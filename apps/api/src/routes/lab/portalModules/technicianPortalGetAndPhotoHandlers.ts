@@ -74,6 +74,7 @@ export async function handleGetPortalOrder(
 			token,
 			order.createdAt,
 			resolveLabSecurityDeps(request),
+			{ orderId: order.id, orgId: order.organizationId },
 		);
 		if (!tokenCheck.valid) {
 			return reply.code(tokenCheck.expired ? 403 : 401).send({
@@ -111,6 +112,16 @@ export async function handleGetPortalOrder(
 			message: "Портал лаборатории временно недоступен. Повторите попытку позже.",
 		});
 	}
+}
+
+const SAFE_IMAGE_DATA_URL_REGEX = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=\s]+$/i;
+
+function isSafePortalPhotoUrl(rawUrl: string): boolean {
+	const trimmed = rawUrl.trim();
+	if (SAFE_IMAGE_DATA_URL_REGEX.test(trimmed)) {
+		return true;
+	}
+	return URL.canParse(trimmed) && (new URL(trimmed).protocol === "https:" || new URL(trimmed).protocol === "http:");
 }
 
 const photoBodySchema = z.object({
@@ -156,6 +167,12 @@ export async function handlePostPortalOrderPhoto(
 			message: "URL или данные фотографии обязательны.",
 		});
 	}
+	if (!isSafePortalPhotoUrl(photoUrl)) {
+		return reply.code(400).send({
+			error: "InvalidPhotoUrl",
+			message: "Разрешены только ссылки https/http или изображения PNG/JPEG/WebP.",
+		});
+	}
 
 	try {
 		const order = await getLabOrderByToken(token);
@@ -170,6 +187,7 @@ export async function handlePostPortalOrderPhoto(
 			token,
 			order.createdAt,
 			resolveLabSecurityDeps(request),
+			{ orderId: order.id, orgId: order.organizationId },
 		);
 		if (!tokenCheck.valid) {
 			return reply.code(tokenCheck.expired ? 403 : 401).send({
@@ -199,7 +217,7 @@ export async function handlePostPortalOrderPhoto(
 				patientId: order.patientId,
 				orderId: order.id,
 				status: order.status,
-				attachedImageUrl: photoUrl,
+				hasPhoto: true,
 			},
 		});
 

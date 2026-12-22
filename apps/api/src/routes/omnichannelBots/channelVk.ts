@@ -38,11 +38,7 @@ export async function handleVkWebhook(
 			.limit(1),
 	);
 
-	const configuredSecret =
-		resolveDecryptedWebhookSecret(cfg?.secretKey, organizationId) ||
-		process.env.VK_WEBHOOK_SECRET?.trim() ||
-		process.env.DENTE_WEBHOOK_SECRET?.trim() ||
-		null;
+	const configuredSecret = resolveDecryptedWebhookSecret(cfg?.secretKey, organizationId);
 
 	if (!configuredSecret || !candidateSecret || !timingSafeSecretEqual(candidateSecret, configuredSecret)) {
 		return {
@@ -60,16 +56,35 @@ export async function handleVkWebhook(
 	}
 
 	if (body.type === "message_new") {
-		const msgObj = (body.object as { message?: Record<string, unknown> })?.message;
+		const rawObject = body.object;
+		const rawMsg =
+			typeof rawObject === "object" && rawObject !== null
+				? Reflect.get(rawObject, "message")
+				: undefined;
+		const msgObj =
+			typeof rawMsg === "object" && rawMsg !== null && !Array.isArray(rawMsg)
+				? rawMsg
+				: null;
 		if (msgObj) {
+			const rawFromId = Reflect.get(msgObj, "from_id");
+			const senderId = String(rawFromId ?? "").trim();
+			if (!senderId) {
+				return {
+					statusCode: 400,
+					payload: "Bad Request: missing senderId",
+				};
+			}
+			const rawId = Reflect.get(msgObj, "id");
+			const rawText = Reflect.get(msgObj, "text");
+			const rawPayload = Reflect.get(msgObj, "payload");
 			const inbound: BotInboundMessage = {
 				channel: "vk",
 				organizationId,
 				botConfigId: "default",
-				senderId: String(msgObj.from_id || ""),
-				messageId: String(msgObj.id || body.event_id || ""),
-				text: String(msgObj.text || ""),
-				payload: typeof msgObj.payload === "string" ? msgObj.payload : null,
+				senderId,
+				messageId: String(rawId || body.event_id || ""),
+				text: String(rawText || ""),
+				payload: typeof rawPayload === "string" ? rawPayload : null,
 				timestamp: Date.now(),
 				rawEvent: body,
 			};

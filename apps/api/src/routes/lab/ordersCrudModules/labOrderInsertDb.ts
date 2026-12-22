@@ -226,6 +226,9 @@ export async function insertLabOrderInDb(
 		: data.expectedLabDate
 			? new Date(data.expectedLabDate)
 			: calculateBusinessDaysDueDate(new Date(), 5);
+	const safeDueDate = Number.isNaN(parsedDueDate.getTime())
+		? calculateBusinessDaysDueDate(new Date(), 5)
+		: parsedDueDate;
 
 	const effectiveToothFdi = data.toothFdi || data.teethFdi || null;
 	const effectiveMaterial = data.material || data.materialName || data.construction || data.materialId || null;
@@ -325,7 +328,7 @@ export async function insertLabOrderInDb(
 					: null,
 			material: effectiveMaterial,
 			colorVita: normalizedColor,
-			dueDate: parsedDueDate,
+			dueDate: safeDueDate,
 			clinicalNotes: structuredNotes.trim() || null,
 			attachedImageUrl: effectiveAttachedImage,
 			priceKopecks: BigInt(finalPriceKopecks),
@@ -345,30 +348,33 @@ export async function insertLabOrderInDb(
 		throw new Error("Не удалось создать заказ в лабораторию");
 	}
 
-	// [LAB-04]: Нормализация зубов и запись в lab_items
+	// [LAB-04]: Нормализация зубов и пакетная запись в lab_items (без N+1)
 	if (Array.isArray(data.items) && data.items.length > 0) {
-		for (const item of data.items) {
-			const itemKopecks = item.priceKopecks != null ? Math.round(Number(item.priceKopecks)) : item.priceRub != null ? rublesToKopecks(item.priceRub) : 0;
-			await tx.insert(labItems).values({
-				organizationId: orgId,
-				labOrderId: createdOrder.id,
-				toothFdi: item.toothFdi,
-				restorationType: item.restorationType,
-				material: item.material,
-				shadeSystem: item.shadeSystem,
-				shadeFinal: item.shadeFinal,
-				shadeStump: item.shadeStump ?? null,
-				shadeGingiva: item.shadeGingiva ?? null,
-				translucencyLevel: item.translucencyLevel,
-				cementGapMicrons: item.cementGapMicrons,
-				extraMarginGapMicrons: item.extraMarginGapMicrons,
-				minimalThicknessMm: item.minimalThicknessMm,
-				implantSystem: item.implantSystem ?? null,
-				implantPlatformDiameterMm: item.implantPlatformDiameterMm ?? null,
-				tiBaseHeightMm: item.tiBaseHeightMm ?? null,
-				priceKopecks: BigInt(itemKopecks),
-			});
-		}
+		await tx.insert(labItems).values(
+			data.items.map((item) => {
+				const rawItemKopecks = item.priceKopecks != null ? Math.round(Number(item.priceKopecks)) : item.priceRub != null ? rublesToKopecks(item.priceRub) : 0;
+				const itemKopecks = isWarranty ? 0 : rawItemKopecks;
+				return {
+					organizationId: orgId,
+					labOrderId: createdOrder.id,
+					toothFdi: item.toothFdi,
+					restorationType: item.restorationType,
+					material: item.material,
+					shadeSystem: item.shadeSystem,
+					shadeFinal: item.shadeFinal,
+					shadeStump: item.shadeStump ?? null,
+					shadeGingiva: item.shadeGingiva ?? null,
+					translucencyLevel: item.translucencyLevel,
+					cementGapMicrons: item.cementGapMicrons,
+					extraMarginGapMicrons: item.extraMarginGapMicrons,
+					minimalThicknessMm: item.minimalThicknessMm,
+					implantSystem: item.implantSystem ?? null,
+					implantPlatformDiameterMm: item.implantPlatformDiameterMm ?? null,
+					tiBaseHeightMm: item.tiBaseHeightMm ?? null,
+					priceKopecks: BigInt(itemKopecks),
+				};
+			}),
+		);
 	} else if (effectiveToothFdi != null) {
 		const rawStr = Array.isArray(effectiveToothFdi) ? effectiveToothFdi.join(",") : String(effectiveToothFdi);
 		const parts = rawStr.split(/[\s,;-]+/).filter(Boolean);
@@ -382,12 +388,8 @@ export async function insertLabOrderInDb(
 			const effectiveRestorationType = data.restorationType || data.workTypeId || data.constructionType || data.construction || "crown_monolithic";
 			const effectiveShadeSystem = data.shadeSystem || "VITA_CLASSICAL";
 
-			for (let i = 0; i < validTeeth.length; i++) {
-				const toothNum = validTeeth[i];
-				if (toothNum === undefined) continue;
-				const toothKopecks = splits[i] ?? 0;
-
-				await tx.insert(labItems).values({
+			await tx.insert(labItems).values(
+				validTeeth.map((toothNum, i) => ({
 					organizationId: orgId,
 					labOrderId: createdOrder.id,
 					toothFdi: toothNum,
@@ -396,9 +398,9 @@ export async function insertLabOrderInDb(
 					shadeSystem: effectiveShadeSystem,
 					shadeFinal: normalizedColor,
 					shadeStump: data.stumpShade || null,
-					priceKopecks: BigInt(toothKopecks),
-				});
-			}
+					priceKopecks: BigInt(splits[i] ?? 0),
+				})),
+			);
 		}
 	}
 

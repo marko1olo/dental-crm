@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
@@ -467,6 +467,7 @@ export async function registerWhiteLabelRoutes(app: FastifyInstance): Promise<vo
 		method: "POST",
 		path: "/api/demo/ephemeral-session/cleanup",
 		reason: "Очистка истекших 2-часовых демо-сессий",
+		rateLimit: { max: 20, timeWindow: "1 minute" },
 		handler: async ({ reply }) => {
 			const summary = purgeExpiredDemoSessions();
 			return reply.send({ ok: true, data: summary });
@@ -560,7 +561,6 @@ export async function registerWhiteLabelRoutes(app: FastifyInstance): Promise<vo
 				try {
 					saved = await runWriteTx(async (tx) => {
 						const now = new Date();
-						const nextVersion = (existingMeta?.manifestVersion ?? 0) + 1;
 						const [row] = await tx
 							.insert(clinicMobileApps)
 							.values({
@@ -572,7 +572,7 @@ export async function registerWhiteLabelRoutes(app: FastifyInstance): Promise<vo
 								backgroundColor: body.backgroundColor,
 								iconSourceStorageKey: sliced.storageKeyPrefix,
 								iconsGeneratedAt: now,
-								manifestVersion: nextVersion,
+								manifestVersion: 1,
 								androidPackageId: body.androidPackageId ?? null,
 								rustoreUrl: body.rustoreUrl ?? null,
 								isEnabled: body.isEnabled,
@@ -589,7 +589,7 @@ export async function registerWhiteLabelRoutes(app: FastifyInstance): Promise<vo
 									backgroundColor: body.backgroundColor,
 									iconSourceStorageKey: sliced.storageKeyPrefix,
 									iconsGeneratedAt: now,
-									manifestVersion: nextVersion,
+									manifestVersion: sql`${clinicMobileApps.manifestVersion} + 1`,
 									androidPackageId: body.androidPackageId ?? null,
 									rustoreUrl: body.rustoreUrl ?? null,
 									isEnabled: body.isEnabled,

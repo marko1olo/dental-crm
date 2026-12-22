@@ -49,7 +49,8 @@ export async function fetchLabPriceFromDb(
 	isEstimated: boolean;
 }> {
 	const normalizedKey = materialOrConstruction.toLowerCase().replace(/[-\s]/g, "_");
-	const likePattern = `%${materialOrConstruction}%`;
+	const escapedPattern = materialOrConstruction.replace(/[\\%_]/g, "\\$&");
+	const likePattern = `%${escapedPattern}%`;
 
 	// 1. Поиск в каталоге услуг клиники (serviceCatalogItems) с детерминированным приоритетом точного совпадения
 	try {

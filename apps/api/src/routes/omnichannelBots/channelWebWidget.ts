@@ -22,15 +22,31 @@ export async function handleSendOperatorMessage(
 	}
 
 	const body = parse.data;
-	const user = request.user as { name?: string; fullName?: string } | undefined;
-	const operatorName = body.operatorName || user?.name || user?.fullName || "Оператор клиники";
+	const rawUserName =
+		request.user && typeof request.user === "object"
+			? Reflect.get(request.user, "name")
+			: undefined;
+	const rawUserFullName =
+		request.user && typeof request.user === "object"
+			? Reflect.get(request.user, "fullName")
+			: undefined;
+	const operatorName =
+		body.operatorName ||
+		(typeof rawUserName === "string" ? rawUserName : undefined) ||
+		(typeof rawUserFullName === "string" ? rawUserFullName : undefined) ||
+		"Оператор клиники";
 
+	const rawIdempotencyKey = request.headers["idempotency-key"] ?? request.headers["x-idempotency-key"];
+	const idempotencyKey = typeof rawIdempotencyKey === "string" && rawIdempotencyKey.trim()
+		? rawIdempotencyKey.trim()
+		: undefined;
 	const result = await omnichannelBotEngine.sendOperatorMessage({
 		channel: body.channel,
 		organizationId: orgId,
 		senderId: body.senderId,
 		message: body.message,
 		operatorName,
+		...(idempotencyKey ? { idempotencyKey } : {}),
 	});
 
 	if (!result.ok) {

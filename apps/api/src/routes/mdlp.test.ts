@@ -325,10 +325,10 @@ describe("MDLP / Chestny Znak API Routes", () => {
 		assert.strictEqual(queueJson.stats.totalCount, 2);
 		assert.strictEqual(queueJson.stats.totalCostRub, 870);
 
-		// 3. Batch dispose from queue
+		// 3. Batch dispose from queue via canonical route
 		const batchRes = await app.inject({
 			method: "POST",
-			url: "/api/mdlp/dispose-batch",
+			url: "/api/mdlp/batch-disposal",
 			headers: clinicHeaders,
 			payload: {
 				useQueue: true,
@@ -406,5 +406,15 @@ describe("MDLP / Chestny Znak API Routes", () => {
 		assert.strictEqual(batchJson.success, true);
 		assert.strictEqual(batchJson.disposedCount, 1);
 		assert.strictEqual(batchJson.disposalDocument.actionId, 10560);
+
+		const removedAliasRes = await app.inject({
+			method: "POST",
+			url: "/api/mdlp/dispose-batch",
+			headers: clinicHeaders,
+			payload: {
+				items: [{ rawBarcode: raw, costRub: 450, reason: "Дубль маршрута" }],
+			},
+		});
+		assert.strictEqual(removedAliasRes.statusCode, 404);
 	});
 });

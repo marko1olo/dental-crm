@@ -1,4 +1,3 @@
-import { generateUuidV7 } from "@dental/shared";
 import {
 	type CryptoProSignResult,
 	executeSignDetachedGost,
@@ -208,24 +207,29 @@ export async function defaultCrptTransport(
 		);
 	}
 
-	let responseData: Record<string, unknown> = {};
+	let responseData: Record<string, unknown>;
 	try {
 		const parsed: unknown = await response.json();
-		if (isPlainRecord(parsed)) {
-			responseData = parsed;
+		if (!isPlainRecord(parsed)) {
+			throw new Error("Шлюз ЦРПТ вернул не-объект в ответе HTTP 200.");
 		}
+		responseData = parsed;
 	} catch (jsonErr: unknown) {
-		mdlpLogger.debug(
+		const reason = jsonErr instanceof Error ? jsonErr.message : String(jsonErr);
+		mdlpLogger.warn(
 			jsonErr,
 			"[mdlpOutboxDaemon] Не удалось распарсить JSON-ответ шлюза ЦРПТ",
 		);
+		throw new Error(`Некорректный JSON-ответ шлюза ЦРПТ на HTTP 200: ${reason}`);
 	}
 	const opId = responseData.operation_id;
 	const docId = responseData.document_id;
 	const crptOperationId =
-		(typeof opId === "string" && opId) ||
-		(typeof docId === "string" && docId) ||
-		`CRPT-${generateUuidV7()}`;
+		(typeof opId === "string" && opId.trim().length > 0 ? opId.trim() : "") ||
+		(typeof docId === "string" && docId.trim().length > 0 ? docId.trim() : "");
+	if (!crptOperationId) {
+		throw new Error("Шлюз ЦРПТ вернул HTTP 200 без operation_id или document_id.");
+	}
 
 	return {
 		crptOperationId,

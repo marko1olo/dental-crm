@@ -16,10 +16,13 @@ import {
 	onboardingV2MyProgressPatchSchema,
 	resolveValidIanaTimeZone,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import {
+	defineStreamRoute,
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
 import {
 	buildPlannedChairNames,
 	countPlannedShiftDates,
@@ -58,25 +61,43 @@ function toFlagsRecord(value: unknown): Record<string, unknown> {
 }
 
 const V2_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 	allowAdminSecretBypass: true,
 } as const;
 
 const V2_READ_AUTH = {
-	...V2_AUTH,
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
 } as const;
 
 const V2_ADMIN_READ_PERMISSION = {
 	anyOf: ["settings.read", "clinical.read"],
 } as const;
 
-const V2_ADMIN_WRITE_PERMISSION = {
-	anyOf: ["settings.write", "clinical.write"],
-} as const;
+const V2_ADMIN_WRITE_PERMISSION = "settings.write" as const;
 
 const V2_STAFF_ANY_PERMISSION = {
 	anyOf: ["patients.read", "settings.read"],
 } as const;
+
+function mergeUniqueStrings(existing: readonly string[] | null | undefined, incoming: readonly string[] | undefined): string[] {
+	const result: string[] = [];
+	const seen = new Set<string>();
+	for (const item of existing ?? []) {
+		if (!seen.has(item)) {
+			seen.add(item);
+			result.push(item);
+		}
+	}
+	for (const item of incoming ?? []) {
+		if (!seen.has(item)) {
+			seen.add(item);
+			result.push(item);
+		}
+	}
+	return result;
+}
 
 export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<void> {
 	/**
@@ -105,7 +126,7 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 				.limit(1);
 
 			const resolvedTimezone = resolveValidIanaTimeZone(
-				body.timezone?.trim() || clinic?.timezone || "Europe/Samara",
+				body.timezone?.trim() || clinic?.timezone || DEFAULT_CLINIC_TIMEZONE,
 			);
 			const explicitChairs = body.chairs?.map((c) => c.name) ?? [];
 			const effectiveChairCount = Math.max(1, body.chairs?.length ?? body.chairsCount);
@@ -153,13 +174,12 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 	 * Single atomic READ WRITE TX under Idempotency-Key.
 	 * Persists STRICTLY selected services in *Kopecks BIGINT.
 	 */
-	defineTenantMutation(app, {
+	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/onboarding/v2/complete",
 		permission: V2_ADMIN_WRITE_PERMISSION,
 		authOptions: V2_AUTH,
-		idempotency: "optional_header",
-		execute: async ({ organizationId, tx, request, reply }) => {
+		handler: async ({ organizationId, principal, request, reply }) => {
 			const parsed = onboardingV2CompleteBodySchema.safeParse(request.body ?? {});
 			if (!parsed.success) {
 				return reply.code(400).send({
@@ -171,6 +191,12 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 			const body = parsed.data;
 			const now = new Date();
 
+			// Pre-hash PINs strictly outside PostgreSQL transaction / FOR UPDATE locks
+			const precomputedPinHashes = await Promise.all(
+				body.staff.map(async () => hashCredential(String(randomInt(1000, 10000)))),
+			);
+
+			return withTenantWriteCtx(organizationId, async (tx) => {
 			const [org] = await tx
 				.select()
 				.from(organizations)
@@ -186,7 +212,7 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 				.limit(1);
 
 			const resolvedTimezone = resolveValidIanaTimeZone(
-				body.profile.timezone?.trim() || existingClinic?.timezone || "Europe/Samara",
+				body.profile.timezone?.trim() || existingClinic?.timezone || DEFAULT_CLINIC_TIMEZONE,
 			);
 
 			const resolvedMode =
@@ -317,14 +343,15 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 				);
 				const inviteExpiry = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
 
-				for (const member of body.staff) {
+				for (let idx = 0; idx < body.staff.length; idx++) {
+					const member = body.staff[idx];
+					const pinCodeHash = precomputedPinHashes[idx];
+					if (!member || !pinCodeHash) continue;
 					const normName = member.fullName.trim().toLowerCase();
 					const normEmail = member.email?.trim().toLowerCase();
 					if (staffByName.has(normName) || (normEmail && staffByEmail.has(normEmail))) {
 						continue;
 					}
-					const oneTimePin = String(randomInt(1000, 10000));
-					const pinCodeHash = await hashCredential(oneTimePin);
 					await tx.insert(users).values({
 						organizationId,
 						fullName: member.fullName.trim(),
@@ -363,8 +390,18 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 				);
 			}
 
+			const actorUserExists = principal.userId
+				? (
+						await tx
+							.select({ id: users.id })
+							.from(users)
+							.where(and(eq(users.id, principal.userId), eq(users.organizationId, organizationId)))
+							.limit(1)
+					).length > 0
+				: false;
 			await tx.insert(auditEvents).values({
 				organizationId,
+				actorUserId: actorUserExists ? principal.userId : null,
 				entityType: "clinic_profile",
 				entityId: organizationId,
 				action: "onboarding.v2.completed",
@@ -381,6 +418,7 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 				staffCreatedCount,
 				onboardingCompleted: true,
 			};
+			});
 		},
 	});
 
@@ -502,7 +540,7 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/onboarding/v2/training-sandbox",
-		permission: V2_STAFF_ANY_PERMISSION,
+		permission: V2_ADMIN_WRITE_PERMISSION,
 		authOptions: V2_AUTH,
 		idempotency: "optional_header",
 		execute: async ({ organizationId, principal, tx }) => {
@@ -516,7 +554,7 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 	defineTenantMutation(app, {
 		method: "DELETE",
 		path: "/api/onboarding/v2/training-sandbox",
-		permission: V2_STAFF_ANY_PERMISSION,
+		permission: V2_ADMIN_WRITE_PERMISSION,
 		authOptions: V2_AUTH,
 		idempotency: "optional_header",
 		execute: async ({ organizationId, principal, tx }) => {
@@ -622,13 +660,20 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 						eq(userOnboardingProgress.userId, principal.userId),
 					),
 				)
+				.orderBy(asc(userOnboardingProgress.id))
+				.for("update")
 				.limit(1);
 
 			const nextRoleTrack = body.roleTrackId ?? existing?.roleTrackId ?? principal.role ?? "owner";
 			const nextStatus = body.status ?? existing?.status ?? "in_progress";
-			const nextCompletedSteps = body.completedStepsJson ?? existing?.completedStepsJson ?? [];
-			const nextDismissedKeys =
-				body.checklistDismissedKeys ?? existing?.checklistDismissedKeys ?? [];
+			const nextCompletedSteps = mergeUniqueStrings(
+				existing?.completedStepsJson,
+				body.completedStepsJson,
+			);
+			const nextDismissedKeys = mergeUniqueStrings(
+				existing?.checklistDismissedKeys,
+				body.checklistDismissedKeys,
+			);
 			const nextStartedAt = existing?.startedAt ?? now;
 			const nextCompletedAt =
 				nextStatus === "completed" ? (existing?.completedAt ?? now) : existing?.completedAt ?? null;
@@ -651,8 +696,20 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 					set: {
 						roleTrackId: nextRoleTrack,
 						status: nextStatus,
-						completedStepsJson: nextCompletedSteps,
-						checklistDismissedKeys: nextDismissedKeys,
+						completedStepsJson: sql`(
+							SELECT COALESCE(jsonb_agg(DISTINCT elem), '[]'::jsonb)
+							FROM jsonb_array_elements_text(
+								COALESCE(${userOnboardingProgress.completedStepsJson}, '[]'::jsonb) ||
+								COALESCE(EXCLUDED.completed_steps_json, '[]'::jsonb)
+							) AS elem
+						)`,
+						checklistDismissedKeys: sql`(
+							SELECT COALESCE(jsonb_agg(DISTINCT elem), '[]'::jsonb)
+							FROM jsonb_array_elements_text(
+								COALESCE(${userOnboardingProgress.checklistDismissedKeys}, '[]'::jsonb) ||
+								COALESCE(EXCLUDED.checklist_dismissed_keys, '[]'::jsonb)
+							) AS elem
+						)`,
 						startedAt: nextStartedAt,
 						completedAt: nextCompletedAt,
 						updatedAt: now,

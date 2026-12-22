@@ -1,4 +1,5 @@
 import {
+	PERMISSION_DEFINITIONS,
 	staffAuthorityStateSchema,
 	staffRoleSchema,
 	updateStaffAuthorityGrantsSchema,
@@ -23,8 +24,12 @@ import {
 	invalidateStaffSessionCache,
 } from "../../../security/identity.js";
 import {
+	BACKEND_TO_GRANULAR_PERMISSIONS_MAP,
 	invalidateRoleMatrixCache,
+	PERMISSIONS,
+	type Permission,
 	requirePermission,
+	roleHasPermission,
 } from "../../../security/permissions.js";
 import { isValidUuid } from "../../../utils/httpIdempotency.js";
 import {
@@ -48,12 +53,100 @@ import {
 	updateDoctorCommissionSchema,
 } from "../types.js";
 
+const ALLOWED_ROLE_MATRIX_PERMISSION_KEYS: ReadonlySet<string> = new Set([
+	...PERMISSIONS,
+	...PERMISSION_DEFINITIONS.map((def) => def.key),
+]);
+
+const NON_EXECUTIVE_ROLES_NO_PNL: ReadonlySet<string> = new Set([
+	"admin",
+	"administrator",
+	"registrar",
+	"curator",
+	"senior_admin",
+	"assistant",
+	"senior_nurse",
+	"call_center_operator",
+	"network_callcenter",
+	"marketer",
+	"dental_technician",
+	"lab_technician",
+]);
+
+const PNL_SENSITIVE_KEYS: ReadonlySet<string> = new Set([
+	"analytics.pnl",
+	"analytics.fraud_audit",
+	"finance.reports_pnl",
+]);
+
+const OWNER_ONLY_GRANT_KEYS: ReadonlySet<string> = new Set([
+	"analytics.pnl",
+	"analytics.fraud_audit",
+	"finance.reports_pnl",
+	"system.it_admin",
+	"system.secrets.read",
+	"system.secrets.write",
+]);
+
+const GRANULAR_TO_BACKEND_PERMISSIONS_MAP: ReadonlyMap<string, readonly Permission[]> = (() => {
+	const map = new Map<string, Permission[]>();
+	for (const [backendPerm, granularList] of Object.entries(BACKEND_TO_GRANULAR_PERMISSIONS_MAP)) {
+		const matched = PERMISSIONS.find((p) => p === backendPerm);
+		if (!matched) continue;
+		for (const gKey of granularList) {
+			const existing = map.get(gKey) ?? [];
+			existing.push(matched);
+			map.set(gKey, existing);
+		}
+	}
+	return map;
+})();
+
+function isGrantedAccessValue(value: string | boolean): boolean {
+	return value !== "none" && value !== false;
+}
+
+function validateRoleMatrixEscalation(
+	actorRole: string | null | undefined,
+	matrix: Record<string, Record<string, string | boolean>>,
+): string | null {
+	const normalizedActor = (actorRole ?? "").trim().toLowerCase();
+	const isOwner = normalizedActor === "owner";
+
+	for (const [targetRole, perms] of Object.entries(matrix)) {
+		const normalizedTarget = targetRole.trim().toLowerCase();
+		for (const [permKey, permValue] of Object.entries(perms)) {
+			if (!isGrantedAccessValue(permValue)) continue;
+			if (NON_EXECUTIVE_ROLES_NO_PNL.has(normalizedTarget) && PNL_SENSITIVE_KEYS.has(permKey)) {
+				return `Роль «${targetRole}» не может получать доступ к финансовой аналитике (${permKey}).`;
+			}
+			if (!isOwner) {
+				if (OWNER_ONLY_GRANT_KEYS.has(permKey)) {
+					return `Только владелец клиники может выдавать право «${permKey}».`;
+				}
+				const directBackend = PERMISSIONS.find((p) => p === permKey);
+				const requiredBackend = directBackend
+					? [directBackend]
+					: (GRANULAR_TO_BACKEND_PERMISSIONS_MAP.get(permKey) ?? []);
+				for (const reqPerm of requiredBackend) {
+					if (!roleHasPermission(normalizedActor, reqPerm)) {
+						return `Нельзя выдать право «${permKey}», превышающее полномочия вашей роли.`;
+					}
+				}
+			}
+		}
+	}
+	return null;
+}
+
 const roleMatrixBodySchema = z
 	.object({
 		matrix: z.record(
 			staffRoleSchema,
 			z.record(
-				z.string().regex(/^[a-z0-9_.]+$/i, "Некорректный ключ права"),
+				z.string().refine((key) => ALLOWED_ROLE_MATRIX_PERMISSION_KEYS.has(key), {
+					message: "Неизвестный ключ права доступа",
+				}),
 				z.union([z.enum(["none", "read", "own", "full"]), z.boolean()]),
 			),
 		),
@@ -105,7 +198,11 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 		method: "GET",
 		path: "/api/settings/staff/commissions",
 		permission: { anyOf: ["settings.read", "payroll.read"] },
-		authOptions: staffSettingsAuth,
+		authOptions: {
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
+			allowAdminSecretBypass: true,
+		},
 		handler: async ({ tx, organizationId }) => {
 			const commissions = await listDoctorCommissionRatesInDb(organizationId, tx);
 			return { commissions };
@@ -238,6 +335,22 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 					message: staffAuthorityEmptyUpdateMessage,
 				};
 			}
+			if (granter.role.toLowerCase().trim() !== "owner") {
+				if (input.canSignMedicalRecords === true && !roleHasPermission(granter.role, "clinical.write")) {
+					reply.code(403);
+					return {
+						error: "PermissionEscalationForbidden",
+						message: "Нельзя выдать право подписи меддокументации без собственных клинических полномочий.",
+					};
+				}
+				if (input.canManageMoney === true && !roleHasPermission(granter.role, "finance.write")) {
+					reply.code(403);
+					return {
+						error: "PermissionEscalationForbidden",
+						message: "Нельзя выдать право работы с кассой без собственных финансовых полномочий.",
+					};
+				}
+			}
 			try {
 				const state = await grantStaffAuthorityInDb(
 					granter.organizationId,
@@ -245,6 +358,26 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 					input,
 					tx,
 				);
+				try {
+					await withSavepoint(tx, (spTx) =>
+						recordAuditEventInDb(
+							granter.organizationId,
+							{
+								entityType: "staff_authority",
+								entityId: authorityStaffIdParam,
+								action: "STAFF_AUTHORITY_UPDATED",
+								actorUserId: granter.userId,
+								reason: JSON.stringify(input),
+							},
+							spTx,
+						),
+					);
+				} catch (auditErr) {
+					request.log.warn(
+						{ error: auditErr },
+						"Не удалось записать аудит полномочий сотрудника",
+					);
+				}
 				onTenantTxCommit(() => {
 					invalidateStaffSessionCache(authorityStaffIdParam, granter.organizationId);
 				});
@@ -277,7 +410,7 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 		permission: staffWritePermission,
 		authOptions: staffSettingsAuth,
 		idempotency: "exempt_idempotent_put_or_delete",
-		handler: async ({ tx, organizationId: orgId, request, reply }) => {
+		handler: async ({ tx, principal, organizationId: orgId, request, reply }) => {
 			const parsedMatrix = roleMatrixBodySchema.safeParse(request.body);
 			if (!parsedMatrix.success) {
 				reply.code(400);
@@ -290,6 +423,14 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 			}
 
 			const updatedOverrides = parsedMatrix.data.matrix;
+			const escalationError = validateRoleMatrixEscalation(principal.role, updatedOverrides);
+			if (escalationError) {
+				reply.code(403);
+				return {
+					error: "PermissionEscalationForbidden",
+					message: escalationError,
+				};
+			}
 
 			const [org] = await tx
 				.select()
@@ -313,6 +454,27 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 					updatedAt: new Date(),
 				})
 				.where(eq(schema.organizations.id, orgId));
+
+			try {
+				await withSavepoint(tx, (spTx) =>
+					recordAuditEventInDb(
+						orgId,
+						{
+							entityType: "role_matrix",
+							entityId: orgId,
+							action: "ROLE_MATRIX_UPDATED",
+							actorUserId: principal.userId ?? null,
+							reason: `Обновлены роли: ${Object.keys(updatedOverrides).join(", ")}`,
+						},
+						spTx,
+					),
+				);
+			} catch (auditErr) {
+				request.log.warn(
+					{ error: auditErr },
+					"Не удалось записать аудит обновления матрицы прав",
+				);
+			}
 
 			onTenantTxCommit(() => {
 				invalidateRoleMatrixCache(orgId);

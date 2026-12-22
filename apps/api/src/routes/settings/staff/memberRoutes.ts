@@ -6,6 +6,7 @@ import {
 } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import {
+	defineStreamRoute,
 	defineTenantMutation,
 	type TenantMutationContext,
 } from "../../../core/routeFactories.js";
@@ -20,6 +21,7 @@ import {
 	updateStaffWorkingHoursInDb,
 } from "../../../db/settingsQuery.js";
 import { safeLogError } from "../../../observability/logger.js";
+import { revokeAllStaffSessionsForUser } from "../../../security/staffSessionService.js";
 import { hashCredential } from "../../../utils/cryptoHelper.js";
 import { isValidUuid } from "../../../utils/httpIdempotency.js";
 import {
@@ -107,14 +109,13 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 		},
 	});
 
-	defineTenantMutation(app, {
+	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/settings/staff/:staffId/credentials",
 		permission: "settings.write",
 		authOptions: staffSettingsAuthOptions,
-		idempotency: "optional_header",
 		schema: staffSettingsMutationSchema,
-		handler: async ({ tx, principal, organizationId: orgId, request, reply }) => {
+		handler: async ({ runWriteTx, principal, organizationId: orgId, request, reply }) => {
 			const staffIdParam = extractRouteParam(request.params, "staffId");
 			if (!staffIdParam || !isValidUuid(staffIdParam)) {
 				reply.code(400);
@@ -142,6 +143,7 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 				};
 			}
 
+			// Pre-hash credentials strictly outside PG TX so DB locks/connections aren't held during scrypt/argon2.
 			const updates: {
 				email?: string;
 				passwordHash?: string;
@@ -157,38 +159,37 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 			if (pinCode) updates.pinCodeHash = await hashCredential(pinCode);
 
 			try {
-				await updateStaffCredentialsInDb(orgId, staffId, updates, tx);
-				if (password || pinCode) {
-					const { revokeAllStaffSessionsForUser } = await import(
-						"../../../security/staffSessionService.js"
-					);
-					await revokeAllStaffSessionsForUser({
-						organizationId: orgId,
-						userId: staffId,
-						reason: "credentials_updated",
-						actorUserId: principal.userId,
-						tx,
-					});
-				}
-				try {
-					await withSavepoint(tx, (spTx) =>
-						recordAuditEventInDb(
-							orgId,
-							{
-								entityType: "user",
-								entityId: staffId,
-								action: "STAFF_CREDENTIALS_UPDATED",
-								actorUserId: principal.userId,
-							},
-							spTx,
-						),
-					);
-				} catch (auditErr) {
-					request.log.warn(
-						{ error: auditErr },
-						"Не удалось записать аудит доступов сотрудника",
-					);
-				}
+				await runWriteTx(async (tx) => {
+					await updateStaffCredentialsInDb(orgId, staffId, updates, tx);
+					if (password || pinCode) {
+						await revokeAllStaffSessionsForUser({
+							organizationId: orgId,
+							userId: staffId,
+							reason: "credentials_updated",
+							actorUserId: principal.userId,
+							tx,
+						});
+					}
+					try {
+						await withSavepoint(tx, (spTx) =>
+							recordAuditEventInDb(
+								orgId,
+								{
+									entityType: "user",
+									entityId: staffId,
+									action: "STAFF_CREDENTIALS_UPDATED",
+									actorUserId: principal.userId,
+								},
+								spTx,
+							),
+						);
+					} catch (auditErr) {
+						request.log.warn(
+							{ error: auditErr },
+							"Не удалось записать аудит доступов сотрудника",
+						);
+					}
+				});
 				reply.code(200);
 				return { ok: true };
 			} catch (err: unknown) {
@@ -303,9 +304,6 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 			try {
 				await updateStaffMemberProfileInDb(orgId, staffId, input, tx);
 				if (input.role !== undefined || input.active === false) {
-					const { revokeAllStaffSessionsForUser } = await import(
-						"../../../security/staffSessionService.js"
-					);
 					await revokeAllStaffSessionsForUser({
 						organizationId: orgId,
 						userId: staffId,
@@ -368,9 +366,6 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 			const staffId = deactivateStaffIdParam;
 			try {
 				await deactivateStaffMemberInDb(orgId, staffId, tx);
-				const { revokeAllStaffSessionsForUser } = await import(
-					"../../../security/staffSessionService.js"
-				);
 				await revokeAllStaffSessionsForUser({
 					organizationId: orgId,
 					userId: staffId,

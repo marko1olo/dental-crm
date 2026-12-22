@@ -6,14 +6,17 @@ import {
 	normalizeVitaShade,
 	rublesToKopecks,
 } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { LabOrderStatus } from "../../../db/labQuery.js";
 import type { TenantDb } from "../../../db/rls.js";
 import {
+	appointments,
+	dentalLabPartners,
 	intraoralScanSessions,
 	labItems,
 	labOrderEvents,
 	labOrders,
+	users,
 } from "../../../db/schema.js";
 import { mapStageToLabOrderStatus } from "../types.js";
 import type { UpdateLabOrderInput } from "./labOrderValidationSchemas.js";
@@ -37,6 +40,8 @@ export async function updateLabOrderInDb(
 		.select()
 		.from(labOrders)
 		.where(and(eq(labOrders.id, id), eq(labOrders.organizationId, orgId)))
+		.orderBy(asc(labOrders.id))
+		.for("update")
 		.limit(1);
 
 	if (!currentOrder) return { kind: "not_found" as const };
@@ -96,13 +101,15 @@ export async function updateLabOrderInDb(
 
 	const rawColor = updateData.colorVita || updateData.shadeCode;
 	const normalizedColor = rawColor ? normalizeVitaShade(rawColor) : undefined;
-	const parsedDueDate = updateData.dueDate
+	const rawDueDate = updateData.dueDate
 		? new Date(updateData.dueDate)
 		: updateData.expectedLabDate
 			? new Date(updateData.expectedLabDate)
 			: updateData.dueDate === null
 				? null
 				: undefined;
+	const parsedDueDate =
+		rawDueDate instanceof Date && Number.isNaN(rawDueDate.getTime()) ? undefined : rawDueDate;
 
 	const effectiveMaterial = updateData.material ?? updateData.materialName ?? updateData.construction ?? updateData.materialId;
 	const effectiveNotes = updateData.clinicalNotes ?? updateData.doctorNotes;
@@ -117,13 +124,52 @@ export async function updateLabOrderInDb(
 	}
 	if (updateData.warrantyLiabilityType !== undefined) updatePayload.warrantyLiabilityType = updateData.warrantyLiabilityType;
 	if (updateData.remakeReason !== undefined) updatePayload.remakeReason = updateData.remakeReason;
-	if (updateData.parentLabOrderId !== undefined) updatePayload.parentLabOrderId = updateData.parentLabOrderId;
-	if (updateData.fittingAppointmentId !== undefined) updatePayload.fittingAppointmentId = updateData.fittingAppointmentId;
+	if (updateData.parentLabOrderId !== undefined) {
+		if (updateData.parentLabOrderId) {
+			const [parentOrder] = await tx
+				.select({ id: labOrders.id })
+				.from(labOrders)
+				.where(and(eq(labOrders.id, updateData.parentLabOrderId), eq(labOrders.organizationId, orgId)))
+				.limit(1);
+			if (!parentOrder) return { kind: "not_found" as const };
+		}
+		updatePayload.parentLabOrderId = updateData.parentLabOrderId;
+	}
+	if (updateData.fittingAppointmentId !== undefined) {
+		if (updateData.fittingAppointmentId) {
+			const [appt] = await tx
+				.select({ id: appointments.id })
+				.from(appointments)
+				.where(and(eq(appointments.id, updateData.fittingAppointmentId), eq(appointments.organizationId, orgId)))
+				.limit(1);
+			if (!appt) return { kind: "not_found" as const };
+		}
+		updatePayload.fittingAppointmentId = updateData.fittingAppointmentId;
+	}
 	if (updateData.laboratoryId !== undefined) {
-		updatePayload.laboratoryId = updateData.laboratoryId && isValidUuid(updateData.laboratoryId) ? updateData.laboratoryId : null;
+		const candidateLabId = updateData.laboratoryId && isValidUuid(updateData.laboratoryId) ? updateData.laboratoryId : null;
+		if (candidateLabId) {
+			const [lab] = await tx
+				.select({ id: dentalLabPartners.id })
+				.from(dentalLabPartners)
+				.where(and(eq(dentalLabPartners.id, candidateLabId), eq(dentalLabPartners.organizationId, orgId)))
+				.limit(1);
+			if (!lab) return { kind: "not_found" as const };
+		}
+		updatePayload.laboratoryId = candidateLabId;
 	}
 	if (updateData.orderNumber !== undefined) updatePayload.orderNumber = updateData.orderNumber;
-	if (updateData.doctorId !== undefined) updatePayload.doctorId = updateData.doctorId;
+	if (updateData.doctorId !== undefined) {
+		if (updateData.doctorId) {
+			const [doc] = await tx
+				.select({ id: users.id })
+				.from(users)
+				.where(and(eq(users.id, updateData.doctorId), eq(users.organizationId, orgId)))
+				.limit(1);
+			if (!doc) return { kind: "not_found" as const };
+		}
+		updatePayload.doctorId = updateData.doctorId;
+	}
 	if (effectiveTooth !== undefined) updatePayload.toothFdi = effectiveTooth;
 	if (effectiveMaterial !== undefined) updatePayload.material = effectiveMaterial;
 	if (normalizedColor !== undefined) updatePayload.colorVita = normalizedColor;
@@ -142,7 +188,7 @@ export async function updateLabOrderInDb(
 				? (updateData.patientPriceRub === null ? 0 : rublesToKopecks(Number(updateData.patientPriceRub)))
 				: (updateData.priceRub == null ? 0 : rublesToKopecks(Number(updateData.priceRub)));
 
-		updatePayload.priceKopecks = effectivePriceKopecks;
+		updatePayload.priceKopecks = BigInt(effectivePriceKopecks);
 	}
 
 	const rawUpdateLabCostKopecks = updateData.labCostKopecks !== undefined
@@ -156,7 +202,7 @@ export async function updateLabOrderInDb(
 				? (updateData.labCostRub === null ? 0 : rublesToKopecks(Number(updateData.labCostRub)))
 				: (updateData.costRub == null ? 0 : rublesToKopecks(Number(updateData.costRub)));
 
-		updatePayload.labCostKopecks = effectiveCostKopecks;
+		updatePayload.labCostKopecks = BigInt(effectiveCostKopecks);
 	}
 
 	if (targetStatus !== undefined) updatePayload.status = toLabOrderStatus(targetStatus);
@@ -201,6 +247,8 @@ export async function deleteLabOrderInDb(tx: TenantDb, orgId: string, id: string
 		.select()
 		.from(labOrders)
 		.where(and(eq(labOrders.id, id), eq(labOrders.organizationId, orgId)))
+		.orderBy(asc(labOrders.id))
+		.for("update")
 		.limit(1);
 
 	if (!existing) return { kind: "not_found" as const };

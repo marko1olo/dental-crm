@@ -1,3 +1,4 @@
+import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as http from "node:http";
 import * as https from "node:https";
@@ -36,8 +37,17 @@ const STREAM_RECORDING_AUTH_OPTIONS = {
 	allowAdminSecretBypass: true,
 } as const;
 
+const MAX_AUDIO_STREAM_BYTES = 100 * 1024 * 1024;
+
+export function maskRecordingUrlForLog(rawUrl: string): string {
+	if (!URL.canParse(rawUrl)) return "[INVALID_URL]";
+	const parsed = new URL(rawUrl);
+	return `${parsed.origin}/[REDACTED]`;
+}
+
 export function getAudioCacheDir(): string {
-	const base = process.cwd().includes("apps/api") ? ".data" : "apps/api/.data";
+	const normalizedCwd = process.cwd().replace(/\\/g, "/");
+	const base = normalizedCwd.includes("apps/api") ? ".data" : "apps/api/.data";
 	return path.resolve(process.cwd(), base, "audio-cache");
 }
 
@@ -165,9 +175,21 @@ async function executeStreamRecording(params: {
 
 				return new Promise<void>((resolve) => {
 					const stream = fs.createReadStream(cacheFilePath, { start, end });
+					const cleanup = () => {
+						if (!stream.destroyed) stream.destroy();
+						resolve();
+					};
+					reply.raw.once("close", cleanup);
+					stream.once("end", () => {
+						reply.raw.off("close", cleanup);
+						resolve();
+					});
+					stream.once("error", () => {
+						reply.raw.off("close", cleanup);
+						if (!reply.raw.writableEnded) reply.raw.end();
+						resolve();
+					});
 					stream.pipe(reply.raw);
-					stream.on("end", () => resolve());
-					stream.on("error", () => resolve());
 				});
 			}
 		}
@@ -184,21 +206,43 @@ async function executeStreamRecording(params: {
 
 		return new Promise<void>((resolve) => {
 			const stream = fs.createReadStream(cacheFilePath);
+			const cleanup = () => {
+				if (!stream.destroyed) stream.destroy();
+				resolve();
+			};
+			reply.raw.once("close", cleanup);
+			stream.once("end", () => {
+				reply.raw.off("close", cleanup);
+				resolve();
+			});
+			stream.once("error", () => {
+				reply.raw.off("close", cleanup);
+				if (!reply.raw.writableEnded) reply.raw.end();
+				resolve();
+			});
 			stream.pipe(reply.raw);
-			stream.on("end", () => resolve());
-			stream.on("error", () => resolve());
 		});
 	}
 
 	// 2. Проксирование и прогрев кэша из удалённой АТС с защитой SSRF
 	const ssrf = await validateSsrfSafeRecordingUrl(eventRow.recordingUrl);
 	if (!ssrf.valid || !ssrf.parsedUrl) {
-		request.log.error({ eventId, url: eventRow.recordingUrl, reason: ssrf.error }, "[TelephonyStream] SSRF check rejected");
+		request.log.error(
+			{ eventId, url: maskRecordingUrlForLog(eventRow.recordingUrl), reason: ssrf.error },
+			"[TelephonyStream] SSRF check rejected",
+		);
 		return reply.status(403).send({ error: "ForbiddenRecordingUrl", message: "Audio URL failed security verification" });
 	}
 
 	const targetUrl = ssrf.parsedUrl;
 	return new Promise<void>((resolve) => {
+		let settled = false;
+		const done = () => {
+			if (!settled) {
+				settled = true;
+				resolve();
+			}
+		};
 		const client = targetUrl.protocol === "https:" ? https : http;
 		const reqHeaders: Record<string, string> = {
 			"User-Agent": "DenteDentalCRM-AudioProxy/1.0",
@@ -210,19 +254,49 @@ async function executeStreamRecording(params: {
 			reqHeaders["If-None-Match"] = request.headers["if-none-match"];
 		}
 
+		let activeCacheStream: fs.WriteStream | null = null;
+		let activeTempFilePath = "";
+		let abortedByClient = false;
+
+		const cleanupTempFile = async (tempPath: string) => {
+			if (!tempPath) return;
+			try {
+				await fs.promises.unlink(tempPath);
+			} catch (unlinkErr: unknown) {
+				if (!isEnoentError(unlinkErr)) {
+					request.log.debug({ err: unlinkErr, tempPath }, "[TelephonyStream] Failed to unlink temp cache file");
+				}
+			}
+		};
+
 		const proxyReq = client.get(targetUrl.href, { timeout: 10000, headers: reqHeaders }, async (proxyRes) => {
 			const statusCode = proxyRes.statusCode || 500;
 			if (statusCode === 304) {
+				proxyRes.resume();
 				reply.raw.writeHead(304, {
 					"Cache-Control": "private, max-age=86400, stale-while-revalidate=3600",
 					"X-Audio-Cache": "MISS",
 				});
 				reply.raw.end();
-				return resolve();
+				return done();
 			}
 			if (statusCode < 200 || statusCode >= 300) {
-				reply.status(502).send({ error: "BadGateway", message: `PBX audio server returned status ${statusCode}` });
-				return resolve();
+				proxyRes.resume();
+				if (!reply.raw.headersSent) {
+					reply.status(502).send({ error: "BadGateway", message: `PBX audio server returned status ${statusCode}` });
+				}
+				return done();
+			}
+
+			const declaredLenRaw = proxyRes.headers["content-length"];
+			const declaredLen = typeof declaredLenRaw === "string" ? Number.parseInt(declaredLenRaw, 10) : Number.NaN;
+			if (Number.isFinite(declaredLen) && declaredLen > MAX_AUDIO_STREAM_BYTES) {
+				proxyRes.destroy();
+				proxyReq.destroy();
+				if (!reply.raw.headersSent) {
+					reply.status(413).send({ error: "RecordingTooLarge", message: "Аудиозапись превышает допустимый размер (100 МБ)." });
+				}
+				return done();
 			}
 
 			const upstreamContentType = proxyRes.headers["content-type"] || contentType;
@@ -246,73 +320,157 @@ async function executeStreamRecording(params: {
 			// Прогрев кэша на диске при получении полного аудиопотока (200 OK)
 			let cacheWriteStream: fs.WriteStream | null = null;
 			let tempFilePath = "";
-			if (statusCode === 200) {
+			if (statusCode === 200 && !abortedByClient) {
 				try {
 					const orgCacheDir = path.dirname(cacheFilePath);
 					await fs.promises.mkdir(orgCacheDir, { recursive: true });
-					tempFilePath = `${cacheFilePath}.tmp-${Date.now()}`;
+					tempFilePath = `${cacheFilePath}.tmp-${crypto.randomUUID()}`;
 					cacheWriteStream = fs.createWriteStream(tempFilePath);
+					activeCacheStream = cacheWriteStream;
+					activeTempFilePath = tempFilePath;
+					cacheWriteStream.on("error", (writeErr) => {
+						request.log.warn({ err: writeErr, eventId }, "[TelephonyStream] Audio cache write error");
+						cacheWriteStream?.destroy();
+						cacheWriteStream = null;
+						activeCacheStream = null;
+						void cleanupTempFile(tempFilePath);
+					});
 				} catch (err) {
 					request.log.warn({ err, eventId }, "[TelephonyStream] Failed to initialize audio cache write stream");
 					cacheWriteStream = null;
 				}
 			}
 
+			if (abortedByClient) {
+				proxyRes.destroy();
+				if (cacheWriteStream) {
+					cacheWriteStream.destroy();
+					void cleanupTempFile(tempFilePath);
+				}
+				return done();
+			}
+
 			reply.raw.writeHead(statusCode === 206 ? 206 : 200, responseHeaders);
 
-			proxyRes.on("data", (chunk: Buffer) => {
-				reply.raw.write(chunk);
+			let streamedBytes = 0;
+			let streamTerminated = false;
+
+			const abortStream = async (reason: string, err?: unknown) => {
+				if (streamTerminated) return;
+				streamTerminated = true;
+				if (err) {
+					request.log.warn({ err, eventId }, reason);
+				} else {
+					request.log.warn({ eventId, streamedBytes }, reason);
+				}
+				if (!proxyRes.destroyed) proxyRes.destroy();
+				if (!proxyReq.destroyed) proxyReq.destroy();
 				if (cacheWriteStream) {
+					cacheWriteStream.destroy();
+					cacheWriteStream = null;
+					activeCacheStream = null;
+				}
+				if (tempFilePath) {
+					await cleanupTempFile(tempFilePath);
+				}
+				if (!reply.raw.headersSent) {
+					reply.status(500).send({ error: "StreamError", message: "Failed to stream audio" });
+				} else if (!reply.raw.writableEnded) {
+					reply.raw.end();
+				}
+				done();
+			};
+
+			const onDrain = () => {
+				if (!streamTerminated && !proxyRes.destroyed) {
+					proxyRes.resume();
+				}
+			};
+			reply.raw.on("drain", onDrain);
+
+			proxyRes.on("data", (chunk: Buffer) => {
+				if (streamTerminated) return;
+				streamedBytes += chunk.length;
+				if (streamedBytes > MAX_AUDIO_STREAM_BYTES) {
+					void abortStream("[TelephonyStream] Audio stream exceeded maxBytes limit (100 MB)");
+					return;
+				}
+				if (!reply.raw.writableEnded && !reply.raw.destroyed) {
+					const canContinue = reply.raw.write(chunk);
+					if (!canContinue) {
+						proxyRes.pause();
+					}
+				}
+				if (cacheWriteStream && !cacheWriteStream.destroyed) {
 					cacheWriteStream.write(chunk);
 				}
 			});
 
 			proxyRes.on("end", () => {
-				reply.raw.end();
+				reply.raw.off("drain", onDrain);
+				if (streamTerminated) return;
+				streamTerminated = true;
+				if (!reply.raw.writableEnded) reply.raw.end();
 				if (cacheWriteStream && tempFilePath) {
-					cacheWriteStream.end(async () => {
+					const finalStream = cacheWriteStream;
+					const finalTempPath = tempFilePath;
+					cacheWriteStream = null;
+					activeCacheStream = null;
+					finalStream.end(async () => {
 						try {
-							await fs.promises.rename(tempFilePath, cacheFilePath);
+							await fs.promises.rename(finalTempPath, cacheFilePath);
 						} catch (renameErr) {
-							request.log.warn({ err: renameErr, tempFilePath, cacheFilePath }, "[TelephonyStream] Failed to commit audio cache file");
-							try {
-								await fs.promises.unlink(tempFilePath);
-							} catch (unlinkErr) {
-								request.log.debug({ err: unlinkErr, tempFilePath }, "[TelephonyStream] Failed to clean up temp cache file");
-							}
+							request.log.warn({ err: renameErr, finalTempPath, cacheFilePath }, "[TelephonyStream] Failed to commit audio cache file");
+							await cleanupTempFile(finalTempPath);
 						}
 					});
 				}
-				resolve();
+				done();
 			});
 
-			proxyRes.on("error", async (proxyErr) => {
-				request.log.warn({ err: proxyErr, eventId }, "[TelephonyStream] Stream error from PBX audio proxy");
-				if (cacheWriteStream && tempFilePath) {
-					try {
-						cacheWriteStream.destroy();
-						await fs.promises.unlink(tempFilePath).catch((unlinkErr) => {
-							request.log.debug({ err: unlinkErr, tempFilePath }, "[TelephonyStream] Failed to unlink temp cache on stream error");
-						});
-					} catch (cleanupErr) {
-						request.log.debug({ err: cleanupErr }, "[TelephonyStream] Cache write stream cleanup error");
-					}
-				}
-				if (!reply.raw.headersSent) reply.status(500).send({ error: "StreamError", message: "Failed to stream audio" });
-				resolve();
+			proxyRes.on("error", (proxyErr) => {
+				reply.raw.off("drain", onDrain);
+				void abortStream("[TelephonyStream] Stream error from PBX audio proxy", proxyErr);
 			});
+		});
+
+		reply.raw.once("close", () => {
+			if (!reply.raw.writableEnded) {
+				abortedByClient = true;
+				if (!proxyReq.destroyed) proxyReq.destroy();
+				if (activeCacheStream && !activeCacheStream.destroyed) {
+					activeCacheStream.destroy();
+					activeCacheStream = null;
+				}
+				if (activeTempFilePath) {
+					void cleanupTempFile(activeTempFilePath);
+				}
+				done();
+			}
 		});
 
 		proxyReq.on("timeout", () => {
 			proxyReq.destroy();
-			if (!reply.raw.headersSent) reply.status(504).send({ error: "GatewayTimeout", message: "Timeout connecting to PBX audio server" });
-			resolve();
+			if (!reply.raw.headersSent) {
+				reply.status(504).send({ error: "GatewayTimeout", message: "Timeout connecting to PBX audio server" });
+			} else if (!reply.raw.writableEnded) {
+				reply.raw.end();
+			}
+			done();
 		});
 
 		proxyReq.on("error", (reqErr) => {
-			request.log.warn({ err: reqErr, eventId, targetUrl: targetUrl.href }, "[TelephonyStream] Connection error to PBX audio storage");
-			if (!reply.raw.headersSent) reply.status(502).send({ error: "BadGateway", message: "Unable to connect to PBX audio storage" });
-			resolve();
+			if (abortedByClient) return done();
+			request.log.warn(
+				{ err: reqErr, eventId, targetUrl: maskRecordingUrlForLog(targetUrl.href) },
+				"[TelephonyStream] Connection error to PBX audio storage",
+			);
+			if (!reply.raw.headersSent) {
+				reply.status(502).send({ error: "BadGateway", message: "Unable to connect to PBX audio storage" });
+			} else if (!reply.raw.writableEnded) {
+				reply.raw.end();
+			}
+			done();
 		});
 	});
 }
@@ -345,7 +503,6 @@ export const telephonyRecordingStreamRoutes: FastifyPluginAsync = async (server)
 	const paths = [
 		"/recordings/:eventId/stream",
 		"/recordings/:eventId",
-		"/recordings/stream",
 	] as const;
 
 	for (const path of paths) {

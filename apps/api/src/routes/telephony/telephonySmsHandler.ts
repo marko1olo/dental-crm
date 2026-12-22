@@ -1,3 +1,4 @@
+import { isValidUuid } from "@dental/shared";
 import { and, eq, ilike, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { onTenantTxCommit, withTenantWriteCtx } from "../../db/rls.js";
@@ -25,7 +26,7 @@ export interface TelephonySmsHandlerDeps {
 }
 
 export async function telephonySmsWebhookHandler(
-	request: FastifyRequest<{ Params: { organizationId?: string } }>,
+	request: FastifyRequest,
 	reply: FastifyReply,
 	deps?: TelephonySmsHandlerDeps,
 ) {
@@ -50,14 +51,46 @@ export async function telephonySmsWebhookHandler(
 	if (!callerPhone.isValid || !messageText) return reply.status(400).send({ error: "Missing 'from' or 'message'" });
 
 	const targetPhone = normalizePhoneNumber(data.to);
-	const resolvedOrgId = await resolveWebhookOrgId(request.params.organizationId, targetPhone);
-
-	if (!resolvedOrgId) {
+	// Досье S62-D5 (P3): сначала АУТЕНТИФИКАЦИЯ, потом доверие параметру пути.
+	// Тенант резолвим только по DID (номеру клиники) — параметр :organizationId
+	// из пути до проверки секрета провайдера не доверяется и не влияет на
+	// выбор тенанта; после аутентификации расхождение с DID-тенантом отклоняется.
+	const phoneResolvedOrgId = await resolveWebhookOrgId(undefined, targetPhone);
+	if (!phoneResolvedOrgId) {
 		return reply.status(404).send({ error: "OrganizationNotFound", message: "Tenant organization could not be resolved" });
 	}
 
-	const isAuthenticated = await authenticatePbxWebhook(request, reply, resolvedOrgId, data as TelephonyWebhookPayload);
+	const isAuthenticated = await authenticatePbxWebhook(request, reply, phoneResolvedOrgId, {
+		...(data.from !== undefined ? { from: data.from } : {}),
+		...(data.to !== undefined ? { to: data.to } : {}),
+		...(data.phone !== undefined ? { phone: data.phone } : {}),
+		...(data.message !== undefined ? { message: data.message } : {}),
+		...(data.text !== undefined ? { text: data.text } : {}),
+		...(data.call_id !== undefined ? { call_id: data.call_id } : {}),
+		...(data.id !== undefined ? { id: data.id } : {}),
+		...(data.timestamp !== undefined ? { timestamp: data.timestamp } : {}),
+		...(data.hash !== undefined ? { hash: data.hash } : {}),
+		...(data.sign !== undefined ? { sign: data.sign } : {}),
+		...(data.signature !== undefined ? { signature: data.signature } : {}),
+		...(data.crm_token !== undefined ? { crm_token: data.crm_token } : {}),
+		...(data.vpbx_api_key !== undefined ? { vpbx_api_key: data.vpbx_api_key } : {}),
+		...(data.api_key !== undefined ? { api_key: data.api_key } : {}),
+		...(data.provider !== undefined ? { provider: data.provider } : {}),
+	});
 	if (!isAuthenticated) return reply;
+
+	const resolvedOrgId = phoneResolvedOrgId;
+	const paramsObj = request.params && typeof request.params === "object" ? request.params : null;
+	const pathOrgId = paramsObj && "organizationId" in paramsObj && typeof paramsObj.organizationId === "string"
+		? paramsObj.organizationId
+		: undefined;
+	if (pathOrgId && pathOrgId !== resolvedOrgId) {
+		request.log.warn(
+			{ pathOrgId, resolvedOrgId },
+			"[TelephonySms] Webhook path organizationId does not match authenticated tenant",
+		);
+		return reply.status(403).send({ error: "TenantMismatch", message: "Webhook tenant mismatch" });
+	}
 
 	if (requireTimestamp && data.timestamp == null) {
 		return reply.status(400).send({ error: "MissingTimestamp", message: "Webhook timestamp is required in production" });
@@ -78,6 +111,9 @@ export async function telephonySmsWebhookHandler(
 	const orgId = resolvedOrgId;
 	const rawIdempotencyKey = request.headers["idempotency-key"] || request.headers["x-idempotency-key"];
 	const idempotencyKey = typeof rawIdempotencyKey === "string" && rawIdempotencyKey.trim() ? rawIdempotencyKey.trim() : null;
+	if (idempotencyKey && !isValidUuid(idempotencyKey)) {
+		return reply.status(400).send({ error: "ValidationError", message: "Invalid Idempotency-Key format (UUID expected)" });
+	}
 	const escapedNational10 = escapeLikePattern(callerPhone.national10);
 
 	try {
@@ -132,11 +168,12 @@ export async function telephonySmsWebhookHandler(
 					.limit(1);
 
 				if (existingLead.length > 0 && existingLead[0]?.id) {
+					const smsNote = `Входящее SMS: ${messageText}`;
 					await tx
 						.update(crmLeads)
 						.set({
 							lastContactedAt: clock?.now() ?? new Date(),
-							notes: `Входящее SMS: ${messageText}`,
+							notes: sql`CASE WHEN ${crmLeads.notes} IS NULL OR ${crmLeads.notes} = '' THEN ${smsNote} ELSE ${crmLeads.notes} || E'\n' || ${smsNote} END`,
 						})
 						.where(
 							and(
@@ -158,17 +195,26 @@ export async function telephonySmsWebhookHandler(
 				}
 			}
 
-			await tx.insert(communicationEvents).values({
-				organizationId: orgId,
-				providerCallId: smsId || null,
-				patientId: patientId || null,
-				callerPhone: callerPhone.e164,
-				channel: "sms",
-				direction: "inbound",
-				status: "delivered",
-				message: messageText,
-				idempotencyKey,
-			});
+			const insertedEvents = await tx
+				.insert(communicationEvents)
+				.values({
+					organizationId: orgId,
+					providerCallId: smsId || null,
+					patientId: patientId || null,
+					callerPhone: callerPhone.e164,
+					channel: "sms",
+					direction: "inbound",
+					status: "delivered",
+					message: messageText,
+					idempotencyKey,
+				})
+				.onConflictDoNothing({
+					target: [communicationEvents.organizationId, communicationEvents.providerCallId],
+				})
+				.returning({ id: communicationEvents.id });
+			if (smsId && insertedEvents.length === 0) {
+				return { success: true, duplicate: true };
+			}
 
 			onTenantTxCommit(() => {
 				eventBus.broadcastToOrganization(orgId, {

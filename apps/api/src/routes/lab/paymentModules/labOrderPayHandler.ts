@@ -14,7 +14,7 @@ const payBodySchema = z.object({
 	cashBoxId: z.string().uuid().optional(),
 	/** @deprecated Legacy float fallback for Fixer-5B transition; prefer integer amountKopecks. */
 	amountRub: positiveMoneyRubSchema.optional(),
-	amountKopecks: z.union([z.number().int().positive(), z.bigint()]).optional(),
+	amountKopecks: z.union([z.number().int().positive(), z.bigint().positive()]).optional(),
 	notes: z.string().trim().max(500).optional(),
 }).strict();
 
@@ -112,13 +112,14 @@ export async function labOrderPayHandler(
 		reply.header("idempotency-replayed", "true");
 	}
 
+	const { secureToken: _omittedSecureToken, ...safeLabOrder } = result.labOrder;
 	const payloadData = {
 		message: `Оплата наряда ЗТЛ на сумму ${kopecksToNumericString(Number(result.operation.amountKopecks ?? 0))} ₽ проведена по статье 11.`,
 		cashOperation: {
 			...result.operation,
 			amountKopecks: result.amountKopecks,
 		},
-		labOrder: result.labOrder,
+		labOrder: safeLabOrder,
 		amountKopecks: result.amountKopecks,
 	};
 

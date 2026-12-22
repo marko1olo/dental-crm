@@ -5,10 +5,10 @@ import {
 	mapStageToCanonicalPgStatus,
 } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { LabOrderStatus } from "../../../db/labQuery.js";
 import { withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
-import { labItems, labOrderEvents, labOrders } from "../../../db/schema.js";
+import { appointments, dentalLabPartners, labItems, labOrderEvents, labOrders } from "../../../db/schema.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { isPermittedLabStatusTransition } from "../ordersCrudModules/labOrderStatusTransitions.js";
 import {
@@ -45,6 +45,8 @@ export async function executeLabOrderPatchTx(
 		.select()
 		.from(labOrders)
 		.where(and(eq(labOrders.id, id), eq(labOrders.organizationId, orgId)))
+		.orderBy(asc(labOrders.id))
+		.for("update")
 		.limit(1);
 
 	if (!currentOrder) return { kind: "not_found" };
@@ -65,6 +67,38 @@ export async function executeLabOrderPatchTx(
 	// запрещено деструктивно затирать его стоимость и сбрасывать статус!
 	// Исходный наряд остается завершенным, а для гарантийной переделки создается сателлитный наряд-переделка.
 	if (isWarrantyRequest && (currentOrder.status === "completed" || currentOrder.isLockedInstalled)) {
+		const [existingSatellite] = await tx
+			.select()
+			.from(labOrders)
+			.where(
+				and(
+					eq(labOrders.organizationId, orgId),
+					eq(labOrders.parentLabOrderId, currentOrder.id),
+					eq(labOrders.isWarranty, true),
+				),
+			)
+			.limit(1);
+		if (existingSatellite) {
+			return { kind: "ok", updated: existingSatellite, satelliteOrder: existingSatellite };
+		}
+
+		if (body.fittingAppointmentId) {
+			const [appt] = await tx
+				.select({ id: appointments.id })
+				.from(appointments)
+				.where(and(eq(appointments.id, body.fittingAppointmentId), eq(appointments.organizationId, orgId)))
+				.limit(1);
+			if (!appt) return { kind: "not_found" };
+		}
+		if (body.laboratoryId) {
+			const [lab] = await tx
+				.select({ id: dentalLabPartners.id })
+				.from(dentalLabPartners)
+				.where(and(eq(dentalLabPartners.id, body.laboratoryId), eq(dentalLabPartners.organizationId, orgId)))
+				.limit(1);
+			if (!lab) return { kind: "not_found" };
+		}
+
 		const satelliteOrderId = crypto.randomUUID();
 		const liabilityType = body.warrantyLiabilityType || "clinic_warranty";
 		const remakeReasonText = body.remakeReason || body.notes || "Гарантийная рекламация / переделка";
@@ -288,24 +322,46 @@ export async function executeLabOrderPatchTx(
 		}
 	}
 
-	if (body.fittingAppointmentId !== undefined) updateValues.fittingAppointmentId = body.fittingAppointmentId;
-	if (body.laboratoryId !== undefined) updateValues.laboratoryId = body.laboratoryId;
+	if (body.fittingAppointmentId !== undefined) {
+		if (body.fittingAppointmentId) {
+			const [appt] = await tx
+				.select({ id: appointments.id })
+				.from(appointments)
+				.where(and(eq(appointments.id, body.fittingAppointmentId), eq(appointments.organizationId, orgId)))
+				.limit(1);
+			if (!appt) return { kind: "not_found" };
+		}
+		updateValues.fittingAppointmentId = body.fittingAppointmentId;
+	}
+	if (body.laboratoryId !== undefined) {
+		if (body.laboratoryId) {
+			const [lab] = await tx
+				.select({ id: dentalLabPartners.id })
+				.from(dentalLabPartners)
+				.where(and(eq(dentalLabPartners.id, body.laboratoryId), eq(dentalLabPartners.organizationId, orgId)))
+				.limit(1);
+			if (!lab) return { kind: "not_found" };
+		}
+		updateValues.laboratoryId = body.laboratoryId;
+	}
 	if (body.warrantyLiabilityType !== undefined) updateValues.warrantyLiabilityType = body.warrantyLiabilityType;
 	if (body.remakeReason !== undefined) updateValues.remakeReason = body.remakeReason;
 
 	if (isWarrantyRequest) {
 		updateValues.isWarranty = true;
 		updateValues.isLockedInstalled = false;
-		// Клинический стандарт: защита гарантий пациента: рекламация ВСЕГДА бесплатна для пациента (0 ₽)
-		updateValues.priceKopecks = 0n;
-		if (body.warrantyLiabilityType === "lab_defect") {
-			updateValues.labCostKopecks = 0n;
+		// Не обнуляем историческую стоимость уже оплаченного наряда без явного возврата средств
+		if (!currentOrder.paidFromCashOperationId) {
+			updateValues.priceKopecks = 0n;
+			if (body.warrantyLiabilityType === "lab_defect") {
+				updateValues.labCostKopecks = 0n;
+			}
+			// [ДЕФЕКТ 6]: Обнуление lab_items при рекламации неоплаченного наряда
+			await tx
+				.update(labItems)
+				.set({ priceKopecks: 0n })
+				.where(and(eq(labItems.labOrderId, id), eq(labItems.organizationId, orgId)));
 		}
-		// [ДЕФЕКТ 6]: Обнуление lab_items при рекламации
-		await tx
-			.update(labItems)
-			.set({ priceKopecks: 0n })
-			.where(and(eq(labItems.labOrderId, id), eq(labItems.organizationId, orgId)));
 		const liabilityLabel = body.warrantyLiabilityType === "lab_defect"
 			? "Брак лаборатории (0 ₽ ЗТЛ, 0 ₽ пациенту)"
 			: "Гарантия клиники (оплата ЗТЛ клиникой, 0 ₽ пациенту)";

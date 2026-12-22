@@ -5,6 +5,7 @@
  * Мандаты 8e, 8n, 8x, 8bf, 8bg, 8bo, 8az.
  */
 
+import { DEFAULT_CLINIC_TIMEZONE, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -12,15 +13,25 @@ import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
+import { recordAuditEventInDb } from "../../db/auditQuery.js";
+import { withSavepoint } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
 import { requireSettingsMutationAccess } from "./helpers.js";
+
+const ianaTimezoneSchema = z
+	.string()
+	.trim()
+	.max(100)
+	.refine((tz) => isValidIanaTimeZone(tz), {
+		message: "Укажите корректный часовой пояс (например, Europe/Moscow).",
+	});
 
 export const createBranchSchema = z
 	.object({
 		name: z.string().trim().min(1, "Наименование филиала обязательно").max(255),
 		address: z.string().trim().max(500).nullable().optional(),
 		phone: z.string().trim().max(80).nullable().optional(),
-		timezone: z.string().trim().max(100).default("Europe/Samara"),
+		timezone: ianaTimezoneSchema.default(DEFAULT_CLINIC_TIMEZONE),
 	})
 	.strict();
 
@@ -29,7 +40,7 @@ export const updateBranchSchema = z
 		name: z.string().trim().min(1).max(255).optional(),
 		address: z.string().trim().max(500).nullable().optional(),
 		phone: z.string().trim().max(80).nullable().optional(),
-		timezone: z.string().trim().max(100).optional(),
+		timezone: ianaTimezoneSchema.optional(),
 	})
 	.strict();
 
@@ -174,7 +185,7 @@ export function registerBranchesRoutes(app: FastifyInstance): void {
 		permission: branchWritePermission,
 		authOptions: branchAuthOptions,
 		idempotency: "optional_header",
-		handler: async ({ tx, organizationId: orgId, request, reply }) => {
+		handler: async ({ tx, principal, organizationId: orgId, request, reply }) => {
 			const parsed = createBranchSchema.safeParse(request.body);
 			if (!parsed.success) {
 				reply.code(400);
@@ -195,9 +206,28 @@ export function registerBranchesRoutes(app: FastifyInstance): void {
 					name,
 					address: address ?? null,
 					phone: phone ?? null,
-					timezone: timezone || "Europe/Samara",
+					timezone: timezone || DEFAULT_CLINIC_TIMEZONE,
 				})
 				.returning();
+
+			if (created) {
+				try {
+					await withSavepoint(tx, (spTx) =>
+						recordAuditEventInDb(
+							orgId,
+							{
+								entityType: "clinic_branch",
+								entityId: created.id,
+								action: "BRANCH_CREATED",
+								actorUserId: principal.userId ?? null,
+							},
+							spTx,
+						),
+					);
+				} catch (auditErr) {
+					request.log.warn({ err: auditErr, branchId: created.id }, "Не удалось записать аудит создания филиала");
+				}
+			}
 
 			reply.code(201);
 			return {
@@ -214,7 +244,7 @@ export function registerBranchesRoutes(app: FastifyInstance): void {
 		permission: branchWritePermission,
 		authOptions: branchAuthOptions,
 		idempotency: "optional_header",
-		handler: async ({ tx, organizationId: orgId, request, reply }) => {
+		handler: async ({ tx, principal, organizationId: orgId, request, reply }) => {
 			const parsedParams = branchIdParamSchema.safeParse(request.params);
 			if (!parsedParams.success) {
 				reply.code(400);
@@ -270,6 +300,23 @@ export function registerBranchesRoutes(app: FastifyInstance): void {
 					error: "NotFound",
 					message: "Филиал не найден.",
 				};
+			}
+
+			try {
+				await withSavepoint(tx, (spTx) =>
+					recordAuditEventInDb(
+						orgId,
+						{
+							entityType: "clinic_branch",
+							entityId: updated.id,
+							action: "BRANCH_UPDATED",
+							actorUserId: principal.userId ?? null,
+						},
+						spTx,
+					),
+				);
+			} catch (auditErr) {
+				request.log.warn({ err: auditErr, branchId: updated.id }, "Не удалось записать аудит обновления филиала");
 			}
 
 			reply.code(200);

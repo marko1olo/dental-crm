@@ -53,6 +53,7 @@ export async function submitMdlpBarcodeScan(
 	rawBarcode: string,
 	autoRegister = true,
 	idempotencyKey = generateUuidV7(),
+	signal?: AbortSignal,
 ): Promise<{ success: boolean; item?: Record<string, unknown> | null; parsed?: unknown; status?: string; error?: string }> {
 	try {
 		const res = await fetch("/api/mdlp/scan", {
@@ -64,6 +65,7 @@ export async function submitMdlpBarcodeScan(
 				...denteClinicalMutationHeaders(),
 			},
 			body: JSON.stringify({ rawBarcode, autoRegister }),
+			...(signal ? { signal } : {}),
 		});
 		if (!res.ok) {
 			let errorMessage: string | undefined;
@@ -89,7 +91,7 @@ export async function submitMdlpBarcodeScan(
 }
 
 /** Реальный health-check статуса связи со шлюзом МДЛП Честный Знак ЦРПТ (Мандат 8e / [MDL-02]) */
-export async function fetchMdlpStatus(): Promise<{
+export async function fetchMdlpStatus(signal?: AbortSignal): Promise<{
 	status: "online" | "degraded" | "offline";
 	mode: string;
 	isConnected: boolean;
@@ -98,43 +100,32 @@ export async function fetchMdlpStatus(): Promise<{
 	disposedItemsCount: number;
 	pendingQueueCount: number;
 	lastCheckAt: string;
+	fetchFailed?: boolean;
 }> {
-	try {
-		const res = await fetch("/api/mdlp/status", {
-			headers: { "Content-Type": "application/json", ...denteClinicalReadHeaders() },
-		});
-		if (!res.ok) throw new Error(`HTTP ${res.status}`);
-		const data = await parseJsonEnvelope(res, mdlpStatusResponseSchema, "Некорректный ответ статуса МДЛП");
-		return {
-			status: data.status ?? "offline",
-			mode: data.mode ?? "offline_autonomous",
-			isConnected: Boolean(data.isConnected),
-			message: data.message ?? "Автономный контур клиники",
-			registeredItemsCount: Number(data.registeredItemsCount ?? 0),
-			disposedItemsCount: Number(data.disposedItemsCount ?? 0),
-			pendingQueueCount: Number(data.pendingQueueCount ?? 0),
-			lastCheckAt: data.lastCheckAt ?? new Date().toISOString(),
-		};
-	} catch (err: unknown) {
-		logger.warn("[MDLP ApiClient] fetchMdlpStatus failed:", err);
-		return {
-			status: "offline",
-			mode: "offline_autonomous",
-			isConnected: false,
-			message: "Автономный контур клиники (офлайн)",
-			registeredItemsCount: 0,
-			disposedItemsCount: 0,
-			pendingQueueCount: 0,
-			lastCheckAt: new Date().toISOString(),
-		};
-	}
+	const res = await fetch("/api/mdlp/status", {
+		headers: { "Content-Type": "application/json", ...denteClinicalReadHeaders() },
+		...(signal ? { signal } : {}),
+	});
+	if (!res.ok) throw new Error(`Не удалось проверить связь с системой маркировки (${res.status})`);
+	const data = await parseJsonEnvelope(res, mdlpStatusResponseSchema, "Некорректный ответ статуса МДЛП");
+	return {
+		status: data.status ?? "offline",
+		mode: data.mode ?? "offline_autonomous",
+		isConnected: Boolean(data.isConnected),
+		message: data.message ?? "Автономный контур клиники",
+		registeredItemsCount: Number(data.registeredItemsCount ?? 0),
+		disposedItemsCount: Number(data.disposedItemsCount ?? 0),
+		pendingQueueCount: Number(data.pendingQueueCount ?? 0),
+		lastCheckAt: data.lastCheckAt ?? new Date().toISOString(),
+	};
 }
 
 /** Запрос реальных препаратов на балансе организации из PostgreSQL для списания смены */
-export async function fetchMdlpInStockItems(limit = 10): Promise<ChestnyZnakScannedItem[]> {
+export async function fetchMdlpInStockItems(limit = 10, signal?: AbortSignal): Promise<ChestnyZnakScannedItem[]> {
 	try {
 		const res = await fetch(`/api/mdlp/items?status=in_stock&limit=${limit}`, {
 			headers: { "Content-Type": "application/json", ...denteClinicalReadHeaders() },
+			...(signal ? { signal } : {}),
 		});
 		if (!res.ok) {
 			throw new Error(`Ошибка загрузки остатков МДЛП (${res.status})`);
@@ -157,6 +148,7 @@ export async function fetchMdlpInStockItems(limit = 10): Promise<ChestnyZnakScan
 /** Синхронизация очереди списаний МДЛП с бэкендом Fastify и БД PostgreSQL */
 export async function syncMdlpQueueToBackend(
 	queue: readonly MdlpOfflinePackage[],
+	signal?: AbortSignal,
 ): Promise<{ syncedCount: number; failedCount: number; updatedQueue: MdlpOfflinePackage[] }> {
 	const queuedPackages = queue.filter((p) => p.status !== "synced");
 	if (queuedPackages.length === 0) return { syncedCount: 0, failedCount: 0, updatedQueue: [...queue] };
@@ -189,9 +181,10 @@ export async function syncMdlpQueueToBackend(
 						rawBarcode: it.rawBarcode, sgtin: it.sgtin, gtin: it.gtin, serialNumber: it.serialNumber, costRub: it.costRub,
 					})),
 				}),
+				...(signal ? { signal } : {}),
 			});
 			if (res.ok) {
-				updated[i] = { ...current, status: "synced" };
+				updated[i] = { ...current, idempotencyKey, status: "synced" };
 				syncedCount++;
 			} else {
 				failedCount++;
@@ -205,10 +198,11 @@ export async function syncMdlpQueueToBackend(
 }
 
 /** Получение активной очереди списания маркировки с сервера */
-export async function fetchMdlpLiveQueue(): Promise<MdlpOfflinePackage[]> {
+export async function fetchMdlpLiveQueue(signal?: AbortSignal): Promise<MdlpOfflinePackage[]> {
 	try {
 		const res = await fetch("/api/mdlp/queue", {
 			headers: { "Content-Type": "application/json", ...denteClinicalReadHeaders() },
+			...(signal ? { signal } : {}),
 		});
 		if (!res.ok) {
 			throw new Error(`Ошибка загрузки очереди МДЛП (${res.status})`);
@@ -227,20 +221,24 @@ export async function fetchMdlpLiveQueue(): Promise<MdlpOfflinePackage[]> {
 		const todayStr = getClinicTodayYmd(clinicTz);
 		const dateCompact = todayStr.replace(/-/g, "");
 
-		return rawQueue.map((item, idx) => ({
-			id: item.id || `live-mdlp-q-${idx}`,
-			createdAt: item.queuedAt || new Date().toISOString(),
-			docNum: `АКТ-ВЫБЫТИЕ-${dateCompact}-${String(idx + 1).padStart(3, "0")}`,
-			docDate: todayStr,
-			mode: "care_dispense" as const,
-			itemsCount: 1,
-			totalCostRub: Number(item.costRub || 0),
-			items: item.rawBarcode ? [createChestnyZnakScannedItem(item.rawBarcode, { costRub: Number(item.costRub || 0) })] : [],
-			status: "queued" as const,
-			reason: "Очередь списания карпул (кабинет)",
-			patientId: item.patientId ?? undefined,
-			visitId: item.visitId ?? undefined,
-		}));
+		return rawQueue.map((item, idx) => {
+			const parsedCost = item.costRub != null ? Number(item.costRub) : Number.NaN;
+			const safeCostRub = Number.isFinite(parsedCost) && parsedCost >= 0 ? parsedCost : 0;
+			return {
+				id: item.id || `live-mdlp-q-${idx}`,
+				createdAt: item.queuedAt || new Date().toISOString(),
+				docNum: `АКТ-ВЫБЫТИЕ-${dateCompact}-${String(idx + 1).padStart(3, "0")}`,
+				docDate: todayStr,
+				mode: "care_dispense" as const,
+				itemsCount: 1,
+				totalCostRub: safeCostRub,
+				items: item.rawBarcode ? [createChestnyZnakScannedItem(item.rawBarcode, { costRub: safeCostRub })] : [],
+				status: "queued" as const,
+				reason: "Очередь списания карпул (кабинет)",
+				patientId: item.patientId ?? undefined,
+				visitId: item.visitId ?? undefined,
+			};
+		});
 	} catch (err: unknown) {
 		logger.warn("[MDLP ApiClient] fetchMdlpLiveQueue failed:", err);
 		throw err instanceof Error ? err : new Error("Не удалось загрузить очередь МДЛП");

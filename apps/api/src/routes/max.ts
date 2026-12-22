@@ -7,7 +7,7 @@
  *
  * Docs: https://business.max.ru (requires business account login)
  */
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { isPlainRecord } from "../lib/safeHttpJson.js";
@@ -31,7 +31,6 @@ import {
 } from "../db/schema.js";
 import { sendMaxTextMessage } from "../maxTransport.js";
 import { safeLogError } from "../observability/logger.js";
-import { verifyWebhookSecret } from "../security/webhookAuth.js";
 import { OmnichannelTokenVault } from "../services/bots/OmnichannelTokenVault.js";
 import {
 	checkWebhookTimestampFreshness,
@@ -124,81 +123,73 @@ function isWebhookPath(url: string): boolean {
 export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 	app.addHook("preHandler", async (request, reply) => {
 		if (isWebhookPath(request.url)) {
-			const hasGlobalSecret = Boolean(
-				process.env.MAX_WEBHOOK_SECRET?.trim() ||
-					process.env.DENTE_WEBHOOK_SECRET?.trim(),
-			);
-			if (!hasGlobalSecret) {
-				const parsedQuery = maxBotIdQuerySchema.safeParse(request.query);
-				const botIdRaw =
-					request.headers["x-max-bot-id"] ??
-					(parsedQuery.success ? parsedQuery.data.botId : undefined);
-				const botId = Array.isArray(botIdRaw) ? botIdRaw[0] : botIdRaw;
-				const secretHeader =
-					request.headers["x-dente-webhook-secret"] ??
-					request.headers["x-max-bot-api-secret"];
-				const providedSecret = Array.isArray(secretHeader)
-					? secretHeader[0]
-					: secretHeader;
+			const parsedQuery = maxBotIdQuerySchema.safeParse(request.query);
+			const botIdRaw =
+				request.headers["x-max-bot-id"] ??
+				(parsedQuery.success ? parsedQuery.data.botId : undefined);
+			const botId = Array.isArray(botIdRaw) ? botIdRaw[0] : botIdRaw;
+			const secretHeader =
+				request.headers["x-dente-webhook-secret"] ??
+				request.headers["x-max-bot-api-secret"];
+			const providedSecret = Array.isArray(secretHeader)
+				? secretHeader[0]
+				: secretHeader;
 
-				if (botId?.trim() && providedSecret?.trim()) {
-					const botResolution = await resolveMaxBotOrganizationId(botId);
-					if (botResolution.status === "ambiguous") {
-						request.log.error(
-							{ botId: botId.trim() },
-							"MAX webhook rejected: ambiguous botId shared across multiple organizations",
-						);
-						return reply.code(409).send({
-							error: "AmbiguousBotId",
-							message: "Идентификатор бота MAX привязан более чем к одной организации.",
-						});
-					}
-					const orgConfig =
-						botResolution.status === "found"
-							? await withTenantReadCtx(botResolution.organizationId, async (tx) => {
-									const [row] = await tx
-										.select({
-											organizationId: denteMaxBotConfigs.organizationId,
-											tokenSecretRef: denteMaxBotConfigs.tokenSecretRef,
-											maxBotToken: denteMaxBotConfigs.maxBotToken,
-										})
-										.from(denteMaxBotConfigs)
-										.where(
-											and(
-												eq(denteMaxBotConfigs.botId, botId.trim()),
-												eq(
-													denteMaxBotConfigs.organizationId,
-													botResolution.organizationId,
-												),
-											),
-										)
-										.limit(1);
-									return row ?? null;
-								})
-							: null;
-					const storedSecret = OmnichannelTokenVault.resolveOperationalToken(
-						orgConfig?.tokenSecretRef ?? orgConfig?.maxBotToken,
-						orgConfig?.organizationId ?? "default",
-					);
-					if (storedSecret && timingSafeSecretEqual(providedSecret.trim(), storedSecret)) {
-						return;
-					}
-					if (orgConfig) {
-						return reply.code(401).send({
-							error: "UnauthorizedWebhook",
-							message: "Неверный секрет MAX вебхука.",
-						});
-					}
-				}
+			if (!botId?.trim() || !providedSecret?.trim()) {
+				return reply.code(401).send({
+					error: "UnauthorizedWebhook",
+					message: "Требуются заголовки идентификатора бота и секрета MAX вебхука.",
+				});
 			}
 
-			if (
-				!verifyWebhookSecret(request, reply, {
-					channel: "max",
-					secretEnvNames: ["MAX_WEBHOOK_SECRET", "DENTE_WEBHOOK_SECRET"],
-				})
-			) {
-				return reply;
+			const botResolution = await resolveMaxBotOrganizationId(botId);
+			if (botResolution.status === "ambiguous") {
+				request.log.error(
+					{ botId: botId.trim() },
+					"MAX webhook rejected: ambiguous botId shared across multiple organizations",
+				);
+				return reply.code(409).send({
+					error: "AmbiguousBotId",
+					message: "Идентификатор бота MAX привязан более чем к одной организации.",
+				});
+			}
+			if (botResolution.status !== "found") {
+				return reply.code(401).send({
+					error: "UnauthorizedWebhook",
+					message: "Бот MAX не найден или не настроен.",
+				});
+			}
+			const orgConfig = await withTenantReadCtx(botResolution.organizationId, async (tx) => {
+				const [row] = await tx
+					.select({
+						organizationId: denteMaxBotConfigs.organizationId,
+						tokenSecretRef: denteMaxBotConfigs.tokenSecretRef,
+					})
+					.from(denteMaxBotConfigs)
+					.where(
+						and(
+							eq(denteMaxBotConfigs.botId, botId.trim()),
+							eq(
+								denteMaxBotConfigs.organizationId,
+								botResolution.organizationId,
+							),
+						),
+					)
+					.limit(1);
+				return row ?? null;
+			});
+			const storedSecret = orgConfig?.tokenSecretRef
+				? resolveDecryptedWebhookSecret(
+						orgConfig.tokenSecretRef,
+						orgConfig.organizationId,
+						request.log,
+					)
+				: null;
+			if (!storedSecret || !timingSafeSecretEqual(providedSecret.trim(), storedSecret)) {
+				return reply.code(401).send({
+					error: "UnauthorizedWebhook",
+					message: "Неверный секрет MAX вебхука.",
+				});
 			}
 			return;
 		}
@@ -296,6 +287,8 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 				.select({ id: denteMaxBotConfigs.id })
 				.from(denteMaxBotConfigs)
 				.where(eq(denteMaxBotConfigs.organizationId, organizationId))
+				.orderBy(asc(denteMaxBotConfigs.id))
+				.for("update")
 				.limit(1);
 
 			if (existing) {
@@ -471,10 +464,8 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 		method: "POST",
 		path: "/api/max/webhook",
 		handler: async ({ request, reply }) => {
-			reply.code(200).send({ ok: true });
-
 			if (!request.body || typeof request.body !== "object") {
-				return;
+				return reply.code(200).send({ ok: true });
 			}
 
 			const parsedQuery = maxBotIdQuerySchema.safeParse(request.query);
@@ -483,13 +474,14 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 				(parsedQuery.success ? parsedQuery.data.botId : undefined);
 			const botIdHeader = Array.isArray(botIdRaw) ? botIdRaw[0] : botIdRaw;
 
-			if (!botIdHeader) return;
+			if (!botIdHeader) return reply.code(400).send({ ok: false, error: "BotIdRequired" });
 
 			const rawEvents: unknown[] = Array.isArray(request.body)
 				? request.body
 				: [request.body];
 
 			const persistedOrgIds = new Set<string>();
+			let failedCount = 0;
 			for (const rawItem of rawEvents) {
 				const parsedItem = maxInboundEventSchema.safeParse(rawItem);
 				if (parsedItem.success && !Array.isArray(rawItem)) {
@@ -503,6 +495,7 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 							persistedOrgIds.add(persistedOrgId);
 						}
 					} catch (err) {
+						failedCount += 1;
 						request.log.warn(
 							{ err: safeLogError(err), botIdHeader },
 							"MAX webhook item processing failed",
@@ -510,6 +503,12 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 					}
 				}
 			}
+
+			if (failedCount > 0 && persistedOrgIds.size === 0) {
+				return reply.code(500).send({ ok: false, error: "MaxPersistenceError" });
+			}
+
+			reply.code(200).send({ ok: true });
 
 			for (const organizationId of persistedOrgIds) {
 				void processInboundEvents({ organizationId }).catch((err) =>
@@ -532,6 +531,25 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 			allowAdminSecretBypass: true,
 		},
 		handler: async ({ organizationId: orgId, runReadTx, request, reply }) => {
+			const rawIdemKey = request.headers["idempotency-key"] ?? request.headers["x-idempotency-key"];
+			const idempotencyKey =
+				typeof rawIdemKey === "string" && rawIdemKey.trim()
+					? rawIdemKey.trim()
+					: Array.isArray(rawIdemKey) && typeof rawIdemKey[0] === "string" && rawIdemKey[0].trim()
+						? rawIdemKey[0].trim()
+						: null;
+			if (
+				idempotencyKey &&
+				!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idempotencyKey)
+			) {
+				return reply.code(400).send({
+					error: "InvalidIdempotencyKey",
+					message: "Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
+				});
+			}
+			if (idempotencyKey) {
+				reply.header("Idempotency-Key", idempotencyKey);
+			}
 
 			const parsed = maxSendBodySchema.safeParse(request.body);
 			if (!parsed.success) {
@@ -544,6 +562,21 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 			const { patientId, message } = parsed.data;
 
 			const preflight = await runReadTx(async (tx) => {
+				if (idempotencyKey) {
+					const [existingEvent] = await tx
+						.select()
+						.from(communicationEvents)
+						.where(
+							and(
+								eq(communicationEvents.organizationId, orgId),
+								eq(communicationEvents.idempotencyKey, idempotencyKey),
+							),
+						)
+						.limit(1);
+					if (existingEvent) {
+						return { kind: "replay" as const, event: existingEvent };
+					}
+				}
 				const [patient] = await tx
 					.select()
 					.from(patients)
@@ -560,6 +593,15 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 					.limit(1);
 				return { kind: "ok" as const, config: config ?? null };
 			});
+
+			if (preflight.kind === "replay") {
+				reply.header("idempotency-replayed", "true");
+				return reply.send({
+					ok: preflight.event.status === "sent",
+					replayed: true,
+					event: preflight.event,
+				});
+			}
 
 			if (preflight.kind === "no_patient") {
 				return reply.code(404).send({
@@ -621,6 +663,7 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 						direction: "outbound",
 						status: sendResult.ok ? "sent" : "failed",
 						message,
+						idempotencyKey,
 					})
 					.returning();
 

@@ -3,6 +3,7 @@ import { generateUuidV7 } from "@dental/shared";
 import { denteClinicalMutationHeaders } from "../../../../lib/denteRequestHeaders";
 import { unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
 import { isPlainRecord } from "../../../../utils/typeGuards";
+import { logger } from "../../../../utils/logger";
 import { showToast } from "../../../GlobalToast";
 import type { DentalLabOrderData } from "../../labMath";
 import { is3DScanUrl } from "../../LabAttachScanModal";
@@ -129,6 +130,9 @@ export function useLabOrderActions(
 
 	const handleBatchStatusChange = useCallback(async (orderIds: string[], newStatus: string, notes?: string) => {
 		if (orderIds.length === 0) return;
+		const lockKey = `batch-${newStatus}-${[...orderIds].sort().join(",")}`;
+		if (inFlightSetRef.current.has(lockKey)) return;
+		inFlightSetRef.current.add(lockKey);
 		try {
 			const res = await fetch("/api/lab/orders/batch-status", {
 				method: "PATCH",
@@ -144,18 +148,40 @@ export function useLabOrderActions(
 					notes: notes ?? "Передали заказы курьеру лаборатории",
 				}),
 			});
-			if (!res.ok) throw new Error("Не удалось обновить статус выбранных заказов — проверьте связь и повторите");
+			if (!res.ok) {
+				let serverMessage = "Не удалось обновить статус выбранных заказов — проверьте связь и повторите";
+				try {
+					const rawErrBody: unknown = await res.json();
+					const unwrappedErr = unwrapApiEnvelope(rawErrBody);
+					const errObj = isPlainRecord(unwrappedErr) ? unwrappedErr : isPlainRecord(rawErrBody) ? rawErrBody : null;
+					if (errObj && typeof errObj.message === "string" && errObj.message.trim()) {
+						serverMessage = errObj.message;
+					}
+				} catch (parseErr: unknown) {
+					logger.warn("[useLabOrderActions] Failed to parse batch-status error JSON", parseErr);
+				}
+				throw new Error(serverMessage);
+			}
 			const rawData: unknown = await res.json();
 			const unwrapped = unwrapApiEnvelope(rawData);
 			const dataRec = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(rawData) ? rawData : null;
-			const updatedCount = typeof dataRec?.updatedCount === "number" ? dataRec.updatedCount : orderIds.length;
-			showToast(`Передали курьеру заказов: ${updatedCount}`, "success");
+			const updatedCount = typeof dataRec?.updatedCount === "number" ? dataRec.updatedCount : 0;
+			const skippedCount = typeof dataRec?.skippedCount === "number" ? dataRec.skippedCount : 0;
+			if (updatedCount === 0 && skippedCount > 0) {
+				showToast(`Не обновлено ни одного заказа (пропущено: ${skippedCount})`, "warning");
+			} else if (skippedCount > 0) {
+				showToast(`Обновлено заказов: ${updatedCount}, пропущено: ${skippedCount}`, "warning");
+			} else {
+				showToast(`Передали курьеру заказов: ${updatedCount}`, "success");
+			}
 			void fetchOrders();
-			if (typeof window !== "undefined") {
+			if (typeof window !== "undefined" && updatedCount > 0) {
 				emitClinicEvent("lab:orders-batch-updated", { orderIds, status: newStatus });
 			}
 		} catch (err: unknown) {
 			showToast(err instanceof Error ? err.message : "Не удалось обновить выбранные заказы — повторите попытку", "error");
+		} finally {
+			inFlightSetRef.current.delete(lockKey);
 		}
 	}, [fetchOrders]);
 

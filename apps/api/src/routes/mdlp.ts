@@ -13,7 +13,7 @@ import {
 } from "../core/routeFactories.js";
 import type { TenantDb } from "../db/rls.js";
 import { isTrainingSandboxRecordInTx } from "../services/finance/trainingSandboxIsolation.js";
-import { mdlpDisposalService, mdlpQueueService } from "../services/mdlp/index.js";
+import { mdlpDisposalService, mdlpQueueService, MdlpQueueService } from "../services/mdlp/index.js";
 
 // ─── Input Validation Schemas ───────────────────────────────────────────────
 
@@ -61,7 +61,10 @@ const mdlpBatchDisposeBodySchema = z
 		doctorId: z.string().uuid().optional().nullable(),
 		doctorName: z.string().trim().optional().nullable(),
 		reason: z.string().trim().optional().nullable(),
-		approverRole: z.string().trim().optional().nullable(),
+		approverRole: z
+			.enum(["senior_nurse", "doctor", "administrator", "authorized_staff"])
+			.optional()
+			.nullable(),
 		approverName: z.string().trim().optional().nullable(),
 		paperJournalAcknowledged: z.boolean().optional().default(true),
 		useQueue: z.boolean().optional().default(false),
@@ -163,9 +166,16 @@ export async function registerMdlpRoutes(
 	app: FastifyInstance,
 	opts?: MdlpRoutesOptions,
 ): Promise<void> {
-	if (opts?.allowInMemoryQueueFallback !== undefined) {
-		mdlpQueueService.setAllowInMemoryFallback(opts.allowInMemoryQueueFallback);
-	}
+	const queueService =
+		opts?.allowInMemoryQueueFallback !== undefined
+			? new MdlpQueueService({ allowInMemoryFallback: opts.allowInMemoryQueueFallback })
+			: mdlpQueueService;
+	const formatSafeMdlpErrorMessage = (err: unknown, fallback: string): string => {
+		if (err && typeof err === "object" && "code" in err && typeof err.code === "string" && /^[0-9A-Z]{5}$/.test(err.code)) {
+			return fallback;
+		}
+		return err instanceof Error && err.message.trim().length > 0 ? err.message : fallback;
+	};
 	/**
 	 * POST /api/mdlp/scan
 	 * Verify GS1 DataMatrix barcode, check checksum, registration, expiration, and recognize drug.
@@ -199,7 +209,8 @@ export async function registerMdlpRoutes(
 				item: result.item,
 			});
 		} catch (err: unknown) {
-			const message = err instanceof Error ? err.message : "Ошибка валидации DataMatrix";
+			request.log.warn({ err, orgId }, "MDLP scan failed");
+			const message = formatSafeMdlpErrorMessage(err, "Ошибка проверки кода маркировки");
 			return reply.status(422).send({
 				success: false,
 				error: "InvalidDataMatrixBarcode",
@@ -255,7 +266,8 @@ export async function registerMdlpRoutes(
 				crptReceiptNumber: result.crptReceiptNumber,
 			});
 		} catch (err: unknown) {
-			const message = err instanceof Error ? err.message : "Ошибка списания по схеме 10560";
+			request.log.warn({ err, orgId }, "MDLP single disposal failed");
+			const message = formatSafeMdlpErrorMessage(err, "Не удалось списать препарат. Повторите попытку.");
 			return reply.status(400).send({
 				error: "DisposalError",
 				message,
@@ -330,7 +342,8 @@ export async function registerMdlpRoutes(
 				crptReceiptNumber: result.crptReceiptNumber,
 			});
 		} catch (err: unknown) {
-			const message = err instanceof Error ? err.message : "Ошибка пакетного списания";
+			request.log.warn({ err, orgId }, "MDLP batch disposal failed");
+			const message = formatSafeMdlpErrorMessage(err, "Не удалось выполнить пакетное списание. Повторите попытку.");
 			return reply.status(400).send({
 				error: "BatchDisposalError",
 				message,
@@ -348,7 +361,7 @@ export async function registerMdlpRoutes(
 		_request: FastifyRequest,
 		reply: FastifyReply,
 	) => {
-		const result = await mdlpQueueService.getQueueAsync(orgId, {}, tx);
+		const result = await queueService.getQueueAsync(orgId, {}, tx);
 		return reply.send({
 			success: true,
 			...result,
@@ -375,7 +388,7 @@ export async function registerMdlpRoutes(
 			});
 		}
 
-		const result = await mdlpQueueService.addToQueueAsync(
+		const result = await queueService.addToQueueAsync(
 			orgId,
 			{
 				...parsedBody.data,
@@ -405,7 +418,7 @@ export async function registerMdlpRoutes(
 			});
 		}
 
-		const result = await mdlpQueueService.removeFromQueueAsync(orgId, parsedBody.data.itemId, tx);
+		const result = await queueService.removeFromQueueAsync(orgId, parsedBody.data.itemId, tx);
 		return reply.send(result);
 	};
 
@@ -419,7 +432,7 @@ export async function registerMdlpRoutes(
 		_request: FastifyRequest,
 		reply: FastifyReply,
 	) => {
-		const result = await mdlpQueueService.clearQueueAsync(orgId, tx);
+		const result = await queueService.clearQueueAsync(orgId, tx);
 		return reply.send(result);
 	};
 
@@ -568,14 +581,6 @@ export async function registerMdlpRoutes(
 		authOptions: mdlpWriteAuthOptions,
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId, request, reply }) => handleDispose(tx, organizationId, request, reply),
-	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/mdlp/dispose-batch",
-		permission: mdlpWritePermission,
-		authOptions: mdlpWriteAuthOptions,
-		idempotency: "optional_header",
-		handler: async ({ tx, organizationId, request, reply }) => handleDisposeBatch(tx, organizationId, request, reply),
 	});
 	defineTenantMutation(app, {
 		method: "POST",

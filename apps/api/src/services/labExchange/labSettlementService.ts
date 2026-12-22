@@ -413,6 +413,14 @@ export async function reconcileLabSettlementActPayment(
 		);
 	}
 
+	if (bankTx.matchStatus === "matched") {
+		throw new LabExchangeDomainError(
+			409,
+			"BankTransactionAlreadyMatched",
+			"Эта строка банковской выписки уже сопоставлена с другим платежом или актом.",
+		);
+	}
+
 	if (bankTx.direction === "incoming" || bankTx.direction === "credit") {
 		throw new LabExchangeDomainError(
 			409,

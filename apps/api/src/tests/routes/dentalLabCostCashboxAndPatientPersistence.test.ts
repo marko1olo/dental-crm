@@ -151,6 +151,16 @@ describe("Dental Lab Red Team Fixer: Cashbox Cost Invariant & Patient Persistenc
 
 			assert.strictEqual(orderRes.kind, "ok");
 			const createdOrder = orderRes.order;
+			// Ensure organization cash box has funds (chk_cash_boxes_balance_nonneg)
+			const { ensureOrganizationCashBoxes } = await import("../../db/seeds/seed_cash_and_reasons.js");
+			const { cashBoxes } = await import("../../db/schema.js");
+			await withTenantWriteCtx(TEST_ORG_ID, async (tx) => {
+				await ensureOrganizationCashBoxes(tx, TEST_ORG_ID);
+				await tx
+					.update(cashBoxes)
+					.set({ balanceKopecks: 2_000_000n })
+					.where(eq(cashBoxes.organizationId, TEST_ORG_ID));
+			});
 
 			try {
 				// Выплачиваем технику ровно себестоимость 8 000 ₽ (800 000 копеек)

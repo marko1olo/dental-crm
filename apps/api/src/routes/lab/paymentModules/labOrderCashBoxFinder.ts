@@ -40,7 +40,7 @@ export async function resolveTargetCashBox(
 			.orderBy(asc(cashBoxes.id))
 			.for("update")
 			.limit(1);
-		if (b) return b;
+		return b;
 	}
 
 	const [accountBox] = await tx

@@ -84,8 +84,8 @@ function extractResolvedValue(raw: unknown, key: string): unknown {
 async function syncRoleMatrixAndOverrides(
 	matrixByRole: Record<string, RolePermissionsMap>,
 	userOverrides: UserPermissionOverridesMap,
-): Promise<boolean> {
-	if (typeof fetch === "undefined") return true;
+): Promise<{ ok: boolean; partialSaved: boolean }> {
+	if (typeof fetch === "undefined") return { ok: true, partialSaved: false };
 	try {
 		const standardMatrix: Record<string, RolePermissionsMap> = {};
 		const extendedMatrix: Record<string, RolePermissionsMap> = {};
@@ -112,7 +112,7 @@ async function syncRoleMatrixAndOverrides(
 				serverMsg = roleMatrixRes.data.message;
 			}
 			showToast(serverMsg, "error");
-			return false;
+			return { ok: false, partialSaved: false };
 		}
 
 		try {
@@ -136,18 +136,18 @@ async function syncRoleMatrixAndOverrides(
 			showToast(
 				readSettingsErrorMessage(
 					batchErr,
-					"Базовые 9 ролей сохранены, но расширенные права и исключения не обновились",
+					"Базовые роли сохранены, но расширенные права и исключения не обновились. Нажмите «Сохранить» ещё раз.",
 				),
 				"warning",
 			);
-			return false;
+			return { ok: false, partialSaved: true };
 		}
 
-		return true;
+		return { ok: true, partialSaved: false };
 	} catch (err) {
 		clientLogger.warn("[useRoleMatrixState] Sync failed", err);
 		showToast("Ошибка соединения при сохранении прав доступа", "error");
-		return false;
+		return { ok: false, partialSaved: false };
 	}
 }
 
@@ -334,32 +334,41 @@ export function useRoleMatrixState(initialRole: MatrixRoleId = "doctor"): RoleMa
 
 	const savePermissions = useCallback(async () => {
 		setIsSaving(true);
-		const ok = await syncRoleMatrixAndOverrides(customOverrides, userOverrides);
+		const result = await syncRoleMatrixAndOverrides(customOverrides, userOverrides);
 		setIsSaving(false);
-		if (ok) {
+		if (result.ok) {
 			setHasUnsavedChanges(false);
 			showToast(
 				`Права роли «${ROLE_DISPLAY_NAMES[selectedRole] || selectedRole}» сохранены`,
 				"success",
 			);
+		} else {
+			setHasUnsavedChanges(true);
 		}
 	}, [customOverrides, userOverrides, selectedRole]);
 
 	const resetToStandard = useCallback(async () => {
 		setIsSaving(true);
+		const prevOverrides = customOverrides;
+		const prevPresetId = activePresetId;
 		const nextMatrix = {
 			...customOverrides,
 			[selectedRole]: getDefaultRolePermissions(selectedRole),
 		};
 		setCustomOverrides(nextMatrix);
 		setActivePresetId(null);
-		const ok = await syncRoleMatrixAndOverrides(nextMatrix, userOverrides);
+		const result = await syncRoleMatrixAndOverrides(nextMatrix, userOverrides);
 		setIsSaving(false);
-		if (ok) {
+		if (result.ok) {
 			setHasUnsavedChanges(false);
 			showToast("Права роли сброшены к клиническому стандарту", "info");
+		} else if (!result.partialSaved) {
+			setCustomOverrides(prevOverrides);
+			setActivePresetId(prevPresetId);
+		} else {
+			setHasUnsavedChanges(true);
 		}
-	}, [customOverrides, userOverrides, selectedRole]);
+	}, [customOverrides, activePresetId, userOverrides, selectedRole]);
 
 	const { grantedCount, blockedCount } = useMemo(() => {
 		const granted = PERMISSION_DEFINITIONS.filter((p) =>

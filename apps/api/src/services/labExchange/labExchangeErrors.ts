@@ -11,6 +11,7 @@ export type LabExchangeErrorCode =
 	| "AppointmentNotFound"
 	| "SettlementActNotFound"
 	| "BankTransactionNotFound"
+	| "BankTransactionAlreadyMatched"
 	| "InvalidSettlementState"
 	| "InvalidWarrantyCost"
 	| "InvalidStageTransition"

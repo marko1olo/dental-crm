@@ -87,25 +87,35 @@ export function useMdlpModalState(props: MdlpScanningModalProps) {
 			return;
 		}
 		const newItem = createChestnyZnakScannedItem(raw);
-		setScannedItems((prev) => [newItem, ...prev]);
 		setBarcodeInput("");
 		xml.setGeneratedXml(null);
-		const isVerified = newItem.status === "verified";
-		actions.playBeep(isVerified);
-		if (isVerified) showToast(`Отсканировано: ${newItem.tradeName}`, "success");
-		else if (newItem.status === "warning") showToast(`Внимание: ${newItem.statusReason}`, "warning");
-		else showToast(`Ошибка маркировки: ${newItem.statusReason}`, "error");
-		inputRef.current?.focus();
+		if (newItem.status === "error") {
+			actions.playBeep(false);
+			showToast(`Ошибка маркировки: ${newItem.statusReason}`, "error");
+			inputRef.current?.focus();
+			return;
+		}
 		try {
 			const scanRes = await submitMdlpBarcodeScan(raw, true);
 			if (!scanRes.success) {
-				showToast(scanRes.error || "Не удалось сохранить сканирование в журнале МДЛП", "warning");
+				actions.playBeep(false);
+				showToast(scanRes.error || "Код маркировки отклонён сервером", "error");
+				inputRef.current?.focus();
+				return;
 			}
+			setScannedItems((prev) => [newItem, ...prev]);
+			const isVerified = newItem.status === "verified";
+			actions.playBeep(isVerified);
+			if (isVerified) showToast(`Отсканировано: ${newItem.tradeName}`, "success");
+			else showToast(`Внимание: ${newItem.statusReason}`, "warning");
 		} catch (err: unknown) {
+			actions.playBeep(false);
 			showToast(
 				err instanceof Error ? err.message : "Сбой при отправке скана в журнал МДЛП",
 				"error",
 			);
+		} finally {
+			inputRef.current?.focus();
 		}
 	};
 

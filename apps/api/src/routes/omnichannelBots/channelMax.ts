@@ -26,18 +26,12 @@ export async function handleMaxWebhook(
 		};
 	}
 
-	const secretFromPayload =
-		typeof body.secret === "string"
-			? body.secret
-			: typeof body.token === "string"
-				? body.token
-				: null;
+	const secretFromPayload = typeof body.secret === "string" ? body.secret : null;
 	const candidateSecret = incomingSecret ?? secretFromPayload;
 
 	const [cfg] = await withTenantReadCtx(organizationId, async (tx) =>
 		tx
 			.select({
-				maxBotToken: denteMaxBotConfigs.maxBotToken,
 				tokenSecretRef: denteMaxBotConfigs.tokenSecretRef,
 			})
 			.from(denteMaxBotConfigs)
@@ -45,12 +39,7 @@ export async function handleMaxWebhook(
 			.limit(1),
 	);
 
-	const configuredSecret =
-		resolveDecryptedWebhookSecret(cfg?.tokenSecretRef, organizationId) ||
-		resolveDecryptedWebhookSecret(cfg?.maxBotToken, organizationId) ||
-		process.env.MAX_WEBHOOK_SECRET?.trim() ||
-		process.env.DENTE_WEBHOOK_SECRET?.trim() ||
-		null;
+	const configuredSecret = resolveDecryptedWebhookSecret(cfg?.tokenSecretRef, organizationId);
 
 	if (!configuredSecret || !candidateSecret || !timingSafeSecretEqual(candidateSecret, configuredSecret)) {
 		return {
@@ -60,11 +49,20 @@ export async function handleMaxWebhook(
 		};
 	}
 
+	const senderId = String(body.user_id || body.chat_id || body.sender_id || "").trim();
+	if (!senderId) {
+		return {
+			ok: false,
+			statusCode: 400,
+			error: "Bad Request: missing senderId",
+		};
+	}
+
 	const inbound: BotInboundMessage = {
 		channel: "max",
 		organizationId,
 		botConfigId: "default",
-		senderId: String(body.user_id || body.chat_id || body.sender_id || ""),
+		senderId,
 		senderName: typeof body.user_name === "string" ? body.user_name : null,
 		messageId: typeof body.message_id === "string" ? body.message_id : null,
 		text: typeof body.text === "string" ? body.text : "",

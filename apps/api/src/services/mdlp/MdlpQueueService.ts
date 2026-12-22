@@ -11,7 +11,7 @@ import {
 	sortQueueByFefo,
 	validateQueueForDisposal,
 } from "@dental/shared";
-import { and, eq, or } from "drizzle-orm";
+import { and, asc, eq, or } from "drizzle-orm";
 import { type TenantDb, withSavepoint, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { mdlpItems } from "../../db/schema.js";
 import { BoundedStringSet, BoundedTtlMap } from "../../lib/boundedTtlMap.js";
@@ -208,6 +208,7 @@ export class MdlpQueueService {
 			cabinetId: input.cabinetId,
 		});
 
+		let blockedAlreadyDisposed = false;
 		try {
 			const writeQueue = async (tx: TenantDb) => {
 				const [existing] = await tx
@@ -219,11 +220,16 @@ export class MdlpQueueService {
 							eq(mdlpItems.sgtin, item.sgtin),
 						),
 					)
-					.limit(1);
+					.orderBy(asc(mdlpItems.id))
+					.limit(1)
+					.for("update");
 
 				if (existing) {
 					if (existing.status === "queued") {
 						warnings.push(`Препарат с SGTIN ${item.sgtin} уже присутствует в очереди.`);
+					} else if (existing.status === "disposed") {
+						blockedAlreadyDisposed = true;
+						warnings.push(`Препарат с SGTIN ${item.sgtin} уже выведен из оборота и не может быть возвращён в очередь.`);
 					} else {
 						await tx
 							.update(mdlpItems)
@@ -285,6 +291,16 @@ export class MdlpQueueService {
 			warnings.push(
 				`Предупреждение: Препарат "${item.drugInfo?.tradeName ?? item.gtin}" истекает в течение 90 дней (${item.expirationDate}).`,
 			);
+		}
+
+		if (blockedAlreadyDisposed) {
+			const currentQueue = this.getCachedOrgQueue(orgId);
+			return {
+				success: false,
+				item,
+				stats: calculateQueueStats(currentQueue),
+				warnings,
+			};
 		}
 
 		// Обновляем локальный кэш
@@ -363,28 +379,28 @@ export class MdlpQueueService {
 		itemIdOrSgtin: string,
 		externalTx?: TenantDb,
 	): Promise<{ success: boolean; removed: boolean; stats: MdlpCarpuleQueueStats }> {
+		let dbRemoved = false;
+		let dbFailed = false;
 		try {
 			const isUuid = UUID_REGEX.test(itemIdOrSgtin);
 			const condition = isUuid
 				? or(eq(mdlpItems.id, itemIdOrSgtin), eq(mdlpItems.sgtin, itemIdOrSgtin))
 				: eq(mdlpItems.sgtin, itemIdOrSgtin);
 
-			const runRemove = async (tx: TenantDb) => {
-				await tx
+			const runRemove = async (tx: TenantDb) =>
+				tx
 					.update(mdlpItems)
 					.set({ status: "in_stock", updatedAt: new Date() })
-					.where(and(eq(mdlpItems.organizationId, orgId), eq(mdlpItems.status, "queued"), condition));
-			};
-			if (externalTx) {
-				if (this.allowInMemoryFallback) {
-					await withSavepoint(externalTx, runRemove);
-				} else {
-					await runRemove(externalTx);
-				}
-			} else {
-				await withTenantWriteCtx(orgId, runRemove);
-			}
+					.where(and(eq(mdlpItems.organizationId, orgId), eq(mdlpItems.status, "queued"), condition))
+					.returning({ id: mdlpItems.id });
+			const updated = externalTx
+				? this.allowInMemoryFallback
+					? await withSavepoint(externalTx, runRemove)
+					: await runRemove(externalTx)
+				: await withTenantWriteCtx(orgId, runRemove);
+			dbRemoved = updated.length > 0;
 		} catch (err) {
+			dbFailed = true;
 			mdlpLogger.warn(err, `[MdlpQueueService] DB remove failed for ${itemIdOrSgtin}`);
 			if (!this.allowInMemoryFallback) throw err;
 		}
@@ -395,7 +411,7 @@ export class MdlpQueueService {
 
 		return {
 			success: true,
-			removed: filtered.length < queue.length,
+			removed: dbFailed ? filtered.length < queue.length : dbRemoved,
 			stats: calculateQueueStats(filtered),
 		};
 	}
@@ -427,6 +443,7 @@ export class MdlpQueueService {
 		externalTx?: TenantDb,
 	): Promise<{ success: boolean; clearedCount: number }> {
 		let count = 0;
+		let dbFailed = false;
 		try {
 			const runClear = async (tx: TenantDb) =>
 				tx
@@ -441,12 +458,13 @@ export class MdlpQueueService {
 				: await withTenantWriteCtx(orgId, runClear);
 			count = updated.length;
 		} catch (err) {
+			dbFailed = true;
 			mdlpLogger.warn(err, `[MdlpQueueService] DB clear failed for org ${orgId}`);
 			if (!this.allowInMemoryFallback) throw err;
 		}
 
 		const queue = this.getCachedOrgQueue(orgId);
-		const clearedCount = Math.max(count, queue.length);
+		const clearedCount = dbFailed ? queue.length : count;
 		this.cacheByOrg.set(orgId, []);
 		this.unpersistedOrgs.delete(orgId);
 

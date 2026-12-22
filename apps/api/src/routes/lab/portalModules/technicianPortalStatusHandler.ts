@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { generateUuidV7, isValidUuid } from "@dental/shared";
@@ -34,7 +34,7 @@ function resolveLabSecurityDeps(request: FastifyRequest): LabPortalTokenSecurity
 	};
 }
 
-const VALID_LAB_ORDER_STATUSES = new Set<string>([
+const VALID_LAB_ORDER_STATUSES: readonly LabOrderStatus[] = [
 	"draft",
 	"sent",
 	"in_progress",
@@ -47,10 +47,10 @@ const VALID_LAB_ORDER_STATUSES = new Set<string>([
 	"completed",
 	"cancelled",
 	"rejected_remake",
-]);
+];
 
 function toLabOrderStatus(status: string): LabOrderStatus {
-	return VALID_LAB_ORDER_STATUSES.has(status) ? (status as LabOrderStatus) : "draft";
+	return VALID_LAB_ORDER_STATUSES.find((allowed) => allowed === status) ?? "draft";
 }
 
 const technicianAllowedStatuses = z.enum([
@@ -118,6 +118,7 @@ export async function handlePostPortalOrderStatus(
 			token,
 			order.createdAt,
 			resolveLabSecurityDeps(request),
+			{ orderId: order.id, orgId: order.organizationId },
 		);
 		if (!tokenCheck.valid) {
 			return reply.code(tokenCheck.expired ? 403 : 401).send({
@@ -128,17 +129,31 @@ export async function handlePostPortalOrderStatus(
 			});
 		}
 
-		const currentStatus = toLabOrderStatus(order.status);
-		const allowed = LAB_ORDER_TECHNICIAN_TRANSITIONS[currentStatus];
+		const txResult = await withTenantWriteCtx(order.organizationId, async (tx) => {
+			const [lockedOrder] = await tx
+				.select()
+				.from(labOrders)
+				.where(
+					and(
+						eq(labOrders.id, order.id),
+						eq(labOrders.secureToken, token),
+						eq(labOrders.organizationId, order.organizationId),
+					),
+				)
+				.orderBy(asc(labOrders.id))
+				.for("update")
+				.limit(1);
 
-		if (!allowed || !allowed.includes(targetStatus)) {
-			return reply.code(409).send({
-				error: "InvalidTechnicianStateTransition",
-				message: `Техник не может перевести заказ из статуса «${currentStatus}» в «${targetStatus}».`,
-			});
-		}
+			if (!lockedOrder) {
+				return { kind: "not_found" as const };
+			}
 
-		const updated = await withTenantWriteCtx(order.organizationId, async (tx) => {
+			const currentStatus = toLabOrderStatus(lockedOrder.status);
+			const allowed = LAB_ORDER_TECHNICIAN_TRANSITIONS[currentStatus];
+			if (!allowed || !allowed.includes(targetStatus)) {
+				return { kind: "invalid_transition" as const, currentStatus };
+			}
+
 			const now = new Date();
 			const auditFields: Partial<{ sentAt: Date; completedAt: Date; cancelledAt: Date }> = {};
 			if (targetStatus === "completed") auditFields.completedAt = now;
@@ -157,13 +172,17 @@ export async function handlePostPortalOrderStatus(
 				.set(updatePayload)
 				.where(
 					and(
+						eq(labOrders.id, lockedOrder.id),
 						eq(labOrders.secureToken, token),
 						eq(labOrders.organizationId, order.organizationId),
+						eq(labOrders.status, lockedOrder.status),
 					),
 				)
 				.returning();
 
-			if (!res) return null;
+			if (!res) {
+				return { kind: "conflict" as const };
+			}
 
 			const milestone = mapStageOrStatusToMilestone(targetStatus);
 			await tx.insert(labOrderEvents).values({
@@ -176,15 +195,29 @@ export async function handlePostPortalOrderStatus(
 				photoUrls: [],
 			});
 
-			return res;
+			return { kind: "ok" as const, order: res };
 		});
 
-		if (!updated) {
+		if (txResult.kind === "not_found") {
+			return reply.code(404).send({
+				error: "OrderNotFound",
+				message: "Наряд-заказ не найден или ссылка устарела.",
+			});
+		}
+		if (txResult.kind === "invalid_transition") {
+			return reply.code(409).send({
+				error: "InvalidTechnicianStateTransition",
+				message: `Техник не может перевести заказ из статуса «${txResult.currentStatus}» в «${targetStatus}».`,
+			});
+		}
+		if (txResult.kind === "conflict") {
 			return reply.code(409).send({
 				error: "LabOrderStatusNotSaved",
 				message: "Статус заказа не обновлен: запись уже изменена или недоступна.",
 			});
 		}
+
+		const updated = txResult.order;
 
 		const eventBus = getApiContainerForRequest(request)?.infra.eventBus ?? wsBroker;
 		eventBus.broadcastToOrganization(updated.organizationId, {

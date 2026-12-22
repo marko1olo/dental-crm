@@ -81,14 +81,20 @@ export interface LabTokenValidationResult {
 	payload?: Record<string, unknown>;
 }
 
+export interface LabTokenExpectedClaims {
+	readonly orderId?: string | undefined;
+	readonly orgId?: string | undefined;
+}
+
 /**
- * Проверяет подлинность HMAC-SHA256 подписи и срок жизни токена (TTL).
+ * Проверяет подлинность HMAC-SHA256 подписи, purpose/orderId/orgId claims и срок жизни токена (TTL).
  * Поддерживает обратную совместимость с ранее выданными UUID-токенами с проверкой по дате создания.
  */
 export function validateLabGuestPortalToken(
 	token: string,
 	orderCreatedAt?: Date | string | null,
 	deps?: LabPortalTokenSecurityDeps,
+	expected?: LabTokenExpectedClaims,
 ): LabTokenValidationResult {
 	if (!token || typeof token !== "string") {
 		return { valid: false, reason: "MissingToken" };
@@ -117,6 +123,15 @@ export function validateLabGuestPortalToken(
 				);
 			}
 			return { valid: false, reason: "InvalidSignature" };
+		}
+		if (verified.purpose !== "ztl_technician_guest_access") {
+			return { valid: false, reason: "InvalidPurpose" };
+		}
+		if (expected?.orderId && verified.orderId !== expected.orderId) {
+			return { valid: false, reason: "OrderMismatch" };
+		}
+		if (expected?.orgId && verified.orgId !== expected.orgId) {
+			return { valid: false, reason: "OrganizationMismatch" };
 		}
 		return { valid: true, payload: verified };
 	}

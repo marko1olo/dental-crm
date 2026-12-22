@@ -4,7 +4,13 @@ import {
 	createChestnyZnakScannedItem,
 	generateUuidV7,
 } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatClinicTimeHm,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { showToast } from "../../GlobalToast";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler.js";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders.js";
 import { isDemoShowcaseMode } from "../../../lib/demoMode.js";
 import { useAppStore } from "../../../store/appStore.js";
@@ -57,42 +63,53 @@ export function useMdlpDisposalActions(
 	const [showOfflineDrawer, setShowOfflineDrawer] = useState(false);
 	const [showEmergencyScannerBypass, setShowEmergencyScannerBypass] = useState(false);
 	const disposalIdempotencyKeyRef = useRef<string | null>(null);
+	const hasLoadedInitialQueueRef = useRef(false);
 
 	useEffect(() => {
 		if (!isOpen) {
 			disposalIdempotencyKeyRef.current = null;
+			hasLoadedInitialQueueRef.current = false;
 			return;
 		}
-		fetchMdlpStatus()
+		const controller = new AbortController();
+		fetchMdlpStatus(controller.signal)
 			.then((statusInfo) => {
 				setCrptStatus(statusInfo.status);
 				setCrptMessage(statusInfo.message);
 			})
 			.catch((err: unknown) => {
+				if (err instanceof DOMException && err.name === "AbortError") return;
 				logger.warn("[useMdlpDisposalActions] fetchMdlpStatus failed:", err);
 				setCrptStatus("offline");
-				setCrptMessage("Автономный режим клиники");
+				setCrptMessage("Не удалось проверить связь с системой маркировки");
 			});
 
-		if (offlineQueue.length === 0) {
-			fetchMdlpLiveQueue()
+		if (!hasLoadedInitialQueueRef.current) {
+			hasLoadedInitialQueueRef.current = true;
+			fetchMdlpLiveQueue(controller.signal)
 				.then((live) => {
 					if (live.length > 0) setOfflineQueue(live);
 				})
 				.catch((err: unknown) => {
+					if (err instanceof DOMException && err.name === "AbortError") return;
 					logger.warn("[useMdlpDisposalActions] fetchMdlpLiveQueue failed:", err);
 					showToast("Не удалось загрузить сохранённую очередь МДЛП", "warning");
 				});
 		}
-	}, [isOpen, offlineQueue.length]);
+		return () => controller.abort();
+	}, [isOpen]);
 
 	useEffect(() => {
 		disposalIdempotencyKeyRef.current = null;
 	}, [scannedItems]);
 
-	const resolveStoreClinicTz = (): string | undefined => {
+	const resolveStoreClinicTz = (): string => {
 		const storeState = useAppStore.getState();
-		return storeState.clinicProfileDraft?.timezone ?? storeState.dashboard?.clinicSettings?.profile?.timezone;
+		const rawTz =
+			storeState.clinicProfileDraft?.timezone ?? storeState.dashboard?.clinicSettings?.profile?.timezone;
+		return typeof rawTz === "string" && isValidIanaTimeZone(rawTz.trim())
+			? rawTz.trim()
+			: DEFAULT_CLINIC_TIMEZONE;
 	};
 
 	const handleDeferredDisposal = async () => {
@@ -114,7 +131,7 @@ export function useMdlpDisposalActions(
 		const pkgId = `MDLP-${Date.now().toString(36).toUpperCase()}`;
 		const newPkg: MdlpOfflinePackage = {
 			id: pkgId,
-			createdAt: new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }),
+			createdAt: formatClinicTimeHm(new Date(), clinicTz),
 			docNum: docNum || `АКТ-ВЫБЫТИЕ-${pkgId}`,
 			docDate, mode, itemsCount: itemsToQueue.length,
 			totalCostRub: itemsToQueue.reduce((acc, it) => acc + (it.costRub ?? 0), 0),
@@ -138,7 +155,15 @@ export function useMdlpDisposalActions(
 				return;
 			}
 		} catch (err: unknown) {
-			logger.warn("[useMdlpDisposalActions] fetchMdlpInStockItems fallback", err);
+			logger.warn("[useMdlpDisposalActions] fetchMdlpInStockItems failed", err);
+			playMdlpBeep(false);
+			showToast(
+				err instanceof Error
+					? `${err.message}. Проверьте доступ и повторите попытку.`
+					: "Не удалось загрузить остатки маркировки. Проверьте связь и повторите попытку.",
+				"error",
+			);
+			return;
 		}
 
 		// Если на складе нет или включен демонстрационный режим
@@ -191,7 +216,19 @@ export function useMdlpDisposalActions(
 		}
 		const result = await syncMdlpQueueToBackend(offlineQueue);
 		setOfflineQueue(result.updatedQueue);
-		showToast(result.syncedCount > 0 ? `Синхронизировано: ${result.syncedCount} пакетов` : "Пакеты сохранены локально", "success");
+		if (result.syncedCount > 0 && result.failedCount === 0) {
+			showToast(`Синхронизировано пакетов: ${result.syncedCount}`, "success");
+		} else if (result.syncedCount > 0 && result.failedCount > 0) {
+			showToast(
+				`Синхронизировано: ${result.syncedCount}, не удалось отправить: ${result.failedCount}`,
+				"warning",
+			);
+		} else {
+			showToast(
+				`Не удалось синхронизировать пакеты (${result.failedCount}). Проверьте связь и повторите попытку.`,
+				"error",
+			);
+		}
 	};
 
 	const handleConfirmDisposal = async () => {
@@ -239,12 +276,28 @@ export function useMdlpDisposalActions(
 			});
 
 			if (!res.ok) {
-				throw new Error(`Ошибка сервера: ${res.status} ${res.statusText}`);
+				let serverMessage = `Ошибка сервера (${res.status})`;
+				try {
+					const rawErrBody: unknown = await res.json();
+					const unwrappedErr = unwrapApiEnvelope(rawErrBody);
+					const errObj = isPlainRecord(unwrappedErr) ? unwrappedErr : isPlainRecord(rawErrBody) ? rawErrBody : null;
+					if (errObj && typeof errObj.message === "string" && errObj.message.trim()) {
+						serverMessage = errObj.message;
+					}
+				} catch (parseErr: unknown) {
+					logger.warn("[useMdlpDisposalActions] Failed to parse batch-disposal error response", parseErr);
+				}
+				if (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429) {
+					playMdlpBeep(false);
+					showToast(serverMessage, "error");
+					return;
+				}
+				throw new Error(serverMessage);
 			}
 
 			disposalIdempotencyKeyRef.current = null;
 			showToast(
-				`✓ Списание успешно подтверждено: ${itemsToDispose.length} упаковок зафиксировано`,
+				`Списание подтверждено: ${itemsToDispose.length} упаковок зафиксировано`,
 				"success",
 			);
 			setScannedItems([]);
@@ -253,7 +306,7 @@ export function useMdlpDisposalActions(
 			const pkgId = `MDLP-${Date.now().toString(36).toUpperCase()}`;
 			const offlinePkg: MdlpOfflinePackage = {
 				id: pkgId,
-				createdAt: new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }),
+				createdAt: formatClinicTimeHm(new Date(), resolveStoreClinicTz()),
 				docNum: docNum || `АКТ-ВЫБЫТИЕ-${pkgId}`,
 				docDate,
 				mode,

@@ -90,11 +90,11 @@ function readOperatorDisplayName(user: unknown): string | null {
 	return null;
 }
 
-function parseBotChannel(raw: unknown): BotChannel {
+function parseBotChannel(raw: unknown): BotChannel | null {
 	if (raw === "vk" || raw === "whatsapp" || raw === "max" || raw === "telegram") {
 		return raw;
 	}
-	return "telegram";
+	return null;
 }
 
 export interface OmnichannelBotRoutesOptions {
@@ -200,18 +200,16 @@ export async function registerOmnichannelBotRoutes(
 		method: "POST",
 		path: "/api/bots/webhook/:channel/:organizationId",
 		paramsSchema: webhookParamsSchema,
-		handler: async ({ params, request, reply }) => {
-			const { channel, organizationId } = params;
-			const body = isPlainRecord(request.body) ? request.body : {};
+		handler: async ({ params, reply }) => {
+			const { channel } = params;
 
 			if (channel === "vk") {
-				const incomingSecret =
-					(typeof body.secret === "string" ? body.secret : null) ||
-					readSingleHeaderValue(request.headers["x-vk-secret"]) ||
-					readSingleHeaderValue(request.headers["x-dente-webhook-secret"]) ||
-					readQueryStringField(request.query, "secret");
-				const res = await handleVkWebhook(body, organizationId, incomingSecret);
-				return reply.code(res.statusCode).send(res.payload);
+				return reply.code(400).send({
+					ok: false,
+					error: "UseCanonicalVkWebhook",
+					message:
+						"Входящие вебхуки ВКонтакте принимаются на каноническом эндпоинте /api/public/:organizationId/vk/webhook.",
+				});
 			}
 
 			if (channel === "telegram") {
@@ -235,22 +233,19 @@ export async function registerOmnichannelBotRoutes(
 			}
 
 			if (channel === "max") {
-				const authHeader = readSingleHeaderValue(request.headers.authorization);
-				const incomingSecret =
-					(typeof body.secret === "string" ? body.secret : null) ||
-					(typeof body.token === "string" ? body.token : null) ||
-					readSingleHeaderValue(request.headers["x-max-secret"]) ||
-					readSingleHeaderValue(request.headers["x-dente-webhook-secret"]) ||
-					(authHeader ? authHeader.replace(/^Bearer\s+/i, "") : null) ||
-					readQueryStringField(request.query, "secret");
-				const res = await handleMaxWebhook(body, organizationId, incomingSecret);
-				if (res.statusCode && res.statusCode !== 200) {
-					return reply.code(res.statusCode).send(res);
-				}
-				return reply.code(200).send(res);
+				return reply.code(400).send({
+					ok: false,
+					error: "UseCanonicalMaxWebhook",
+					message:
+						"Входящие вебхуки MAX принимаются на каноническом эндпоинте /api/max/webhook.",
+				});
 			}
 
-			return reply.code(200).send({ ok: true });
+			return reply.code(400).send({
+				ok: false,
+				error: "UnsupportedChannel",
+				message: "Неподдерживаемый канал вебхука.",
+			});
 		},
 	});
 
@@ -287,7 +282,14 @@ export async function registerOmnichannelBotRoutes(
 				return reply.code(401).send({ error: "AuthRequired" });
 			}
 			const { senderId } = params;
-			const channel = parseBotChannel(readQueryStringField(request.query, "channel"));
+			const rawChannel = readQueryStringField(request.query, "channel");
+			const channel = rawChannel === null ? "telegram" : parseBotChannel(rawChannel);
+			if (!channel) {
+				return reply.code(400).send({
+					error: "UnsupportedChannel",
+					message: "Некорректный канал переписки. Укажите telegram, vk, whatsapp или max.",
+				});
+			}
 
 			const result = await fetchInboxMessages(organizationId, senderId, channel, tx);
 			return reply.send(result);

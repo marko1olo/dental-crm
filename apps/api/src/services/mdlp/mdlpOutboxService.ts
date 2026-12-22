@@ -203,7 +203,9 @@ export class MdlpOutboxService {
 						eq(mdlpItems.status, "queued"),
 					),
 				)
-				.limit(count);
+				.orderBy(asc(mdlpItems.id))
+				.limit(count)
+				.for("update", { skipLocked: true });
 
 			for (const q of availableQueued) {
 				if (q.sgtin) {
@@ -230,8 +232,8 @@ export class MdlpOutboxService {
 							doctorId: doctorId ?? q.doctorId,
 							status: "disposed",
 							disposedAt: new Date(),
-							disposalType: "13",
-							disposalReason: "Оказание медицинской помощи (Схема 10560)",
+							disposalType: "1",
+							disposalReason: "Оказание медицинской помощи (Схема 10531)",
 							updatedAt: new Date(),
 						})
 						.where(eq(mdlpItems.id, q.id));
@@ -316,13 +318,24 @@ export class MdlpOutboxService {
 			.onConflictDoNothing({ target: mdlpOutboxTable.idempotencyKey })
 			.returning({ id: mdlpOutboxTable.id });
 
+		if (!inserted) {
+			mdlpLogger.info(
+				`[mdlpOutboxService] Duplicate outbox task ignored for visit ${visitId} (idempotencyKey: ${idempotencyKey})`,
+			);
+			return {
+				enqueued: false,
+				outboxId: undefined,
+				reason: "DUPLICATE_IDEMPOTENCY_KEY",
+			};
+		}
+
 		mdlpLogger.info(
 			`[mdlpOutboxService] Outbox task registered for visit ${visitId} (idempotencyKey: ${idempotencyKey}, items: ${itemsForDisposal.length})`,
 		);
 
 		return {
 			enqueued: true,
-			outboxId: inserted?.id,
+			outboxId: inserted.id,
 		};
 	}
 
@@ -356,8 +369,12 @@ export class MdlpOutboxService {
 		// поэтому ключ стабилен: повторный вызов с тем же документом и составом позиций
 		// вырождается в ON CONFLICT DO NOTHING.
 		const sgtinsSignature = disposalItems.map((item) => item.sgtin).sort().join(",");
-		const itemsHash = createHash("sha256").update(sgtinsSignature).digest("hex").slice(0, 16);
-		const idempotencyKey = `mdlp_outbox_disposal_552_${docNum}_${itemsHash}`;
+		const itemsHash = createHash("sha256")
+			.update(`${organizationId}:${docNum}:${sgtinsSignature}`)
+			.digest("hex")
+			.slice(0, 24);
+		const safeDocNum = docNum.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32) || "DOC";
+		const idempotencyKey = `mdlp_outbox_552_${organizationId.slice(0, 8)}_${safeDocNum}_${itemsHash}`;
 
 		const payload = {
 			organizationId,
@@ -397,13 +414,24 @@ export class MdlpOutboxService {
 			.onConflictDoNothing({ target: mdlpOutboxTable.idempotencyKey })
 			.returning({ id: mdlpOutboxTable.id });
 
+		if (!inserted) {
+			mdlpLogger.info(
+				`[mdlpOutboxService] Duplicate outbox disposal ignored for doc ${docNum} (idempotencyKey: ${idempotencyKey})`,
+			);
+			return {
+				enqueued: false,
+				outboxId: undefined,
+				reason: "DUPLICATE_IDEMPOTENCY_KEY",
+			};
+		}
+
 		mdlpLogger.info(
 			`[mdlpOutboxService] Outbox task registered for disposal doc ${docNum} (idempotencyKey: ${idempotencyKey}, items: ${disposalItems.length})`,
 		);
 
 		return {
 			enqueued: true,
-			outboxId: inserted?.id,
+			outboxId: inserted.id,
 		};
 	}
 

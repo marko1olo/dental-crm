@@ -29,7 +29,6 @@ import * as net from "node:net";
 import { and, asc, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { getCryptoProCliStatus } from "../../crypto/cryptoProCliEngine.js";
 import { outboundCircuitBreakerRegistry } from "../../lib/outboundCircuitBreaker.js";
-import { db } from "../../db/client.js";
 import {
 	buildDescTimestampIdKeysetCondition,
 	decodeTimestampIdCursor,
@@ -106,6 +105,7 @@ async function probeCrptGatewayHttp(
 	const baseUrl = crptApiUrl.replace(/\/+$/, "");
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), timeoutMs);
+	timer.unref();
 	try {
 		const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
 			"mdlp",
@@ -233,6 +233,7 @@ export interface MdlpDisposeResult {
 	success: boolean;
 	message: string;
 	disposedCount: number;
+	failedSgtins?: string[] | undefined;
 	schema10560Document: MdlpSchema10560Document;
 	items: Record<string, unknown>[];
 	crptReceiptNumber?: string | null | undefined;
@@ -397,6 +398,7 @@ export class MdlpDisposalService {
 		const crptReceiptNumber = input.crptReceiptNumber ?? null;
 
 		const updatedItems: Record<string, unknown>[] = [];
+		const failedSgtins: string[] = [];
 		let disposedSgtins: string[] = [];
 		let schemaDoc: MdlpSchema10560Document | null = null;
 
@@ -438,10 +440,11 @@ export class MdlpDisposalService {
 							doctorName: input.doctorName,
 						});
 					}
-				} else {
+				} else if (mdlpQueueService.isInMemoryFallbackAllowed()) {
 					const fallbackQueue = mdlpQueueService.getQueue(orgId);
 					for (const q of fallbackQueue.items) {
 						rawItems.push({
+							rawBarcode: q.rawBarcode,
 							sgtin: q.sgtin,
 							gtin: q.gtin,
 							serialNumber: q.serialNumber,
@@ -465,13 +468,13 @@ export class MdlpDisposalService {
 
 			const readyToDispose: Array<{
 				item: MdlpDisposalItem;
+				rawBarcode: string;
 				resolvedKopecks: number | null;
 				existingRow: typeof mdlpItems.$inferSelect | null;
 				inventoryItemId: string | null;
 				batchId: string | null;
 				inventoryTransactionId: string | null;
 			}> = [];
-			const failedSgtins: string[] = [];
 			const skippedAlreadyDisposedSgtins: string[] = [];
 			const seenSgtins = new Set<string>();
 			const warehouseId = input.warehouseId ?? null;
@@ -561,6 +564,11 @@ export class MdlpDisposalService {
 				let stockSyncFailed = false;
 				try {
 					await withSavepoint(tx, async (spTx) => {
+						const exactNameMatches = [
+							...(disposalItem.tradeName
+								? [sql`lower(${inventoryItems.name}) = ${disposalItem.tradeName.trim().toLowerCase()}`]
+								: []),
+						];
 						const [inv] = await spTx
 							.select()
 							.from(inventoryItems)
@@ -570,8 +578,7 @@ export class MdlpDisposalService {
 									or(
 										eq(inventoryItems.barcode, disposalItem.gtin),
 										eq(inventoryItems.barcode, disposalItem.sgtin),
-										...(disposalItem.tradeName ? [ilike(inventoryItems.name, `%${escapeLikePattern(disposalItem.tradeName)}%`)] : []),
-										...(disposalItem.inn ? [ilike(inventoryItems.name, `%${escapeLikePattern(disposalItem.inn)}%`)] : []),
+										...exactNameMatches,
 									),
 								),
 							)
@@ -615,6 +622,7 @@ export class MdlpDisposalService {
 
 				readyToDispose.push({
 					item: disposalItem,
+					rawBarcode: parsedBarcode?.rawBarcode ?? rawCode?.trim() ?? disposalItem.sgtin,
 					resolvedKopecks,
 					existingRow: existingRow ?? null,
 					inventoryItemId,
@@ -690,7 +698,7 @@ export class MdlpDisposalService {
 							sgtin: r.item.sgtin,
 							gtin: r.item.gtin,
 							serialNumber: r.item.serialNumber,
-							rawBarcode: r.item.sgtin,
+							rawBarcode: r.rawBarcode,
 							tradeName: r.item.tradeName ?? "Медицинский препарат (МДЛП)",
 							inn: r.item.inn ?? null,
 							series: r.item.series ?? null,
@@ -751,10 +759,14 @@ export class MdlpDisposalService {
 			throw new Error("Не удалось сформировать документ МДЛП Схемы 10560.");
 		}
 
+		const hasPartialFailures = failedSgtins.length > 0;
 		return {
-			success: true,
-			message: `Успешно списано ${disposedSgtins.length} позиций по схеме 10560 (оказание медицинской помощи).`,
+			success: !hasPartialFailures,
+			message: hasPartialFailures
+				? `Списано ${disposedSgtins.length} позиций; не удалось списать со склада: ${failedSgtins.join(", ")}.`
+				: `Успешно списано ${disposedSgtins.length} позиций по схеме 10560 (оказание медицинской помощи).`,
 			disposedCount: disposedSgtins.length,
+			...(hasPartialFailures ? { failedSgtins } : {}),
 			schema10560Document: schemaDoc,
 			items: updatedItems,
 			crptReceiptNumber,

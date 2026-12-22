@@ -1,7 +1,7 @@
-import { and, eq } from "drizzle-orm";
 import type { TenantDb } from "../../db/rls.js";
 import { messengerInboundEvents } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import { namedDevelopmentModeActive } from "../../security/bypass.js";
 import { OmnichannelTokenVault } from "./OmnichannelTokenVault.js";
 
 const logger = createApiLogger("omnichannelWebhookHelpers");
@@ -51,7 +51,7 @@ export function checkWebhookTimestampFreshness(
 	}
 
 	if (!Number.isFinite(parsedTs) || parsedTs <= 0) {
-		return { fresh: true };
+		return namedDevelopmentModeActive() ? { fresh: true } : { fresh: false };
 	}
 
 	const msgTsSec = parsedTs > 1e11 ? Math.floor(parsedTs / 1000) : Math.floor(parsedTs);
@@ -78,26 +78,33 @@ export async function persistInboundWebhookEventIfNew(
 	},
 ): Promise<{ isReplay: boolean }> {
 	if (params.externalId) {
-		const existing = await tx
-			.select({ id: messengerInboundEvents.id })
-			.from(messengerInboundEvents)
-			.where(
-				and(
-					eq(messengerInboundEvents.organizationId, params.organizationId),
-					eq(messengerInboundEvents.externalId, params.externalId),
-				),
-			)
-			.limit(1);
+		const inserted = await tx
+			.insert(messengerInboundEvents)
+			.values({
+				organizationId: params.organizationId,
+				channel: params.channel,
+				externalId: params.externalId,
+				externalChatId: params.externalChatId,
+				messageText: params.messageText,
+				eventKind: "message",
+				rawPayload: params.rawPayload,
+			})
+			.onConflictDoNothing({
+				target: [
+					messengerInboundEvents.organizationId,
+					messengerInboundEvents.channel,
+					messengerInboundEvents.externalId,
+				],
+			})
+			.returning({ id: messengerInboundEvents.id });
 
-		if (existing.length > 0) {
-			return { isReplay: true };
-		}
+		return { isReplay: inserted.length === 0 };
 	}
 
 	await tx.insert(messengerInboundEvents).values({
 		organizationId: params.organizationId,
 		channel: params.channel,
-		externalId: params.externalId,
+		externalId: null,
 		externalChatId: params.externalChatId,
 		messageText: params.messageText,
 		eventKind: "message",

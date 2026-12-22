@@ -1037,7 +1037,6 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"POST /api/loyalty/release",
 	"POST /api/mdlp/disposal-act",
 	"POST /api/mdlp/dispose",
-	"POST /api/mdlp/dispose-batch",
 	"POST /api/mdlp/queue/clear",
 	"POST /api/mdlp/queue/remove",
 	"POST /api/medlegal/egisz/dss-sign",

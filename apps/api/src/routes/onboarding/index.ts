@@ -10,7 +10,8 @@
 
 import type { FastifyInstance } from "fastify";
 import { and, asc, eq, sql } from "drizzle-orm";
-import { clinicOperationalModeSchema } from "@dental/shared";
+import { clinicOperationalModeSchema, isValidUuid } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { z } from "zod";
 import {
 	defineStreamRoute,
@@ -24,6 +25,7 @@ import {
 	clinics,
 	organizations,
 	serviceCatalogItems,
+	users,
 } from "../../db/schema.js";
 import {
 	importPatientsStream,
@@ -43,21 +45,24 @@ function toJsonFlagsRecord(value: unknown): Record<string, unknown> {
 }
 
 const ONBOARDING_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 	allowAdminSecretBypass: true,
 } as const;
 
 const ONBOARDING_READ_AUTH = {
-	...ONBOARDING_AUTH,
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
 } as const;
 
 const ONBOARDING_READ_PERMISSION = {
 	anyOf: ["settings.read", "clinical.read"],
 } as const;
 
-const ONBOARDING_WRITE_PERMISSION = {
-	anyOf: ["settings.write", "clinical.write"],
-} as const;
+const ONBOARDING_WRITE_PERMISSION = "settings.write" as const;
+
+const MAX_IMPORT_FILE_BYTES = 12 * 1024 * 1024;
+const MAX_IMPORT_BASE64_CHARS = Math.ceil((MAX_IMPORT_FILE_BYTES * 4) / 3) + 4;
 
 const hhmmRegex = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -136,7 +141,7 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 				mode: typeof org?.clinicMode === "string" && org.clinicMode ? org.clinicMode : "solo_doctor",
 				clinicName: clinic?.name || org?.name || "Стоматологический кабинет",
 				phone: clinic?.phone || "",
-				timezone: clinic?.timezone || "Europe/Samara",
+				timezone: clinic?.timezone || DEFAULT_CLINIC_TIMEZONE,
 				schedule: org?.clinicSchedule ?? null,
 				defaultVisitMinutes:
 					typeof flags.defaultVisitMinutes === "number" ? flags.defaultVisitMinutes : 30,
@@ -156,7 +161,7 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 		permission: ONBOARDING_WRITE_PERMISSION,
 		authOptions: ONBOARDING_AUTH,
 		idempotency: "optional_header",
-		execute: async ({ organizationId, tx, request, reply }) => {
+		execute: async ({ organizationId, principal, tx, request, reply }) => {
 			const parsed = onboardingCompleteBodySchema.safeParse(request.body ?? {});
 			if (!parsed.success) {
 				return reply.code(400).send({
@@ -175,7 +180,7 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 
 			const clinicName = body.profile?.clinicName?.trim() || "Стоматологический кабинет";
 			const phone = body.profile?.phone?.trim() || "";
-			const timezone = body.profile?.timezone?.trim() || existingClinic?.timezone || "Europe/Samara";
+			const timezone = body.profile?.timezone?.trim() || existingClinic?.timezone || DEFAULT_CLINIC_TIMEZONE;
 			const mode = body.preset || body.profile?.mode || "solo_doctor";
 			const now = new Date();
 
@@ -288,9 +293,19 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 				}
 			}
 
-			// 4. Audit trail
+			// 4. Audit trail (actorUserId FK references users.id — set only if user row exists in org)
+			const actorUserExists = principal.userId
+				? (
+						await tx
+							.select({ id: users.id })
+							.from(users)
+							.where(and(eq(users.id, principal.userId), eq(users.organizationId, organizationId)))
+							.limit(1)
+					).length > 0
+				: false;
 			await tx.insert(auditEvents).values({
 				organizationId,
+				actorUserId: actorUserExists ? principal.userId : null,
 				entityType: "clinic_profile",
 				entityId: organizationId,
 				action: "onboarding_completed",
@@ -372,7 +387,20 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 
 			let bufferOrText: Buffer | string = "";
 			if (body.fileBase64) {
-				bufferOrText = Buffer.from(body.fileBase64, "base64");
+				if (body.fileBase64.length > MAX_IMPORT_BASE64_CHARS) {
+					return reply.code(413).send({
+						error: "PayloadTooLarge",
+						message: "Файл импорта превышает допустимый размер 12 МБ.",
+					});
+				}
+				const decoded = Buffer.from(body.fileBase64, "base64");
+				if (decoded.byteLength > MAX_IMPORT_FILE_BYTES) {
+					return reply.code(413).send({
+						error: "PayloadTooLarge",
+						message: "Файл импорта превышает допустимый размер 12 МБ.",
+					});
+				}
+				bufferOrText = decoded;
 			} else if (body.rawText) {
 				bufferOrText = body.rawText;
 			} else {
@@ -413,6 +441,22 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 		authOptions: ONBOARDING_AUTH,
 		bodyLimit: 16 * 1024 * 1024,
 		handler: async ({ organizationId, request, reply }) => {
+			const rawIdemKey = request.headers["idempotency-key"] ?? request.headers["x-idempotency-key"];
+			const idempotencyKey =
+				typeof rawIdemKey === "string" && rawIdemKey.trim()
+					? rawIdemKey.trim()
+					: Array.isArray(rawIdemKey) && typeof rawIdemKey[0] === "string" && rawIdemKey[0].trim()
+						? rawIdemKey[0].trim()
+						: null;
+			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
+				return reply.code(400).send({
+					error: "InvalidIdempotencyKey",
+					message: "Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
+				});
+			}
+			if (idempotencyKey) {
+				reply.header("Idempotency-Key", idempotencyKey);
+			}
 			const parsed = onboardingImportBodySchema.safeParse(request.body ?? {});
 			if (!parsed.success) {
 				return reply.code(400).send({
@@ -428,7 +472,20 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 
 			let bufferOrText: Buffer | string = "";
 			if (body.fileBase64) {
-				bufferOrText = Buffer.from(body.fileBase64, "base64");
+				if (body.fileBase64.length > MAX_IMPORT_BASE64_CHARS) {
+					return reply.code(413).send({
+						error: "PayloadTooLarge",
+						message: "Файл импорта превышает допустимый размер 12 МБ.",
+					});
+				}
+				const decoded = Buffer.from(body.fileBase64, "base64");
+				if (decoded.byteLength > MAX_IMPORT_FILE_BYTES) {
+					return reply.code(413).send({
+						error: "PayloadTooLarge",
+						message: "Файл импорта превышает допустимый размер 12 МБ.",
+					});
+				}
+				bufferOrText = decoded;
 			} else if (body.rawText) {
 				bufferOrText = body.rawText;
 			} else {

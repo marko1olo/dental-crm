@@ -34,7 +34,8 @@ const batchStatusSchema = z
 	.object({
 		orderIds: z
 			.array(z.string().uuid("Некорректный UUID наряда ЗТЛ"))
-			.min(1, "Выберите хотя бы один наряд ЗТЛ"),
+			.min(1, "Выберите хотя бы один наряд ЗТЛ")
+			.max(200, "За один раз можно обновить не более 200 нарядов ЗТЛ"),
 		status: z.enum([
 			"draft",
 			"sent",
@@ -62,7 +63,7 @@ export async function batchPatchLabOrdersHandler(
 	let orgId = ctx?.organizationId;
 	if (!orgId) {
 		const principal = await requireVerifiedPrincipal(request, reply, "clinical.write", {
-			allowClinicTokenWithoutStaff: true,
+			allowClinicTokenWithoutStaff: false,
 			allowAdminSecretBypass: true,
 			requireStaffToken: true,
 		});
@@ -238,6 +239,19 @@ export async function batchPatchLabOrdersHandler(
 				skipped: skippedOrders,
 			};
 
+			onTenantTxCommit(() => {
+				for (const order of updatedOrders) {
+					wsBroker.broadcastToOrganization(orgId, {
+						type: "LAB_ORDER_UPDATED",
+						payload: {
+							patientId: order.patientId,
+							orderId: order.id,
+							status: order.status,
+						},
+					});
+				}
+			});
+
 			return { kind: "ok" as const, updatedOrders, payload };
 		};
 
@@ -245,19 +259,6 @@ export async function batchPatchLabOrdersHandler(
 		const batchResult = ctx?.tx
 			? await runBatchTx(ctx.tx)
 			: await (ctx?.runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn)))(runBatchTx);
-
-		onTenantTxCommit(() => {
-			for (const order of batchResult.updatedOrders) {
-				wsBroker.broadcastToOrganization(orgId, {
-					type: "LAB_ORDER_UPDATED",
-					payload: {
-						patientId: order.patientId,
-						orderId: order.id,
-						status: order.status,
-					},
-				});
-			}
-		});
 
 		return reply.send(batchResult.payload);
 	} catch (err: unknown) {
@@ -268,7 +269,6 @@ export async function batchPatchLabOrdersHandler(
 		return reply.code(500).send({
 			error: "DatabaseError",
 			message: "Не удалось выполнить пакетное обновление нарядов ЗТЛ. Повторите попытку позже.",
-			details: err instanceof Error ? err.message : String(err),
 		});
 	}
 }

@@ -43,7 +43,6 @@ export async function executeLabOrderPayment(
 			.limit(1);
 
 		if (!order) return { kind: "order_not_found" as const };
-		if (order.paidFromCashOperationId) return { kind: "already_paid" as const };
 
 		if (input.idempotencyKey) {
 			const [existingOp] = await tx
@@ -67,6 +66,8 @@ export async function executeLabOrderPayment(
 				};
 			}
 		}
+
+		if (order.paidFromCashOperationId) return { kind: "already_paid" as const };
 
 		const amountToPayKopecks = resolveAmountToPayKopecks(input, order);
 		if (amountToPayKopecks <= 0) return { kind: "invalid_amount" as const };
@@ -116,7 +117,7 @@ export async function executeLabOrderPayment(
 				balanceAfterKopecks: balanceAfterKopecks,
 				reasonId: reason11?.id ?? null,
 				reasonCode: 11,
-				reasonText: `Оплата услуг зуботехнической лаборатории по заказу ЛО-${order.secureToken.slice(0, 8).toUpperCase()}${input.notes ? ` (${input.notes})` : ""}`,
+				reasonText: `Оплата услуг зуботехнической лаборатории по заказу ${order.orderNumber || `ЛО-${order.id.slice(0, 8).toUpperCase()}`}${input.notes ? ` (${input.notes})` : ""}`,
 				labOrderId: order.id,
 				patientId: order.patientId,
 				metadata: input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : null,

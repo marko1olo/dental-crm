@@ -282,16 +282,20 @@ export async function registerWhatsappWebhookRoutes(
 				}
 			}
 
-			// Immediate ACK to Meta
-			reply.code(200).send({ received: true });
-
 			const body = asPlainRecord(request.body);
 			if (!body) {
-				return;
+				return reply.code(200).send({ received: true });
 			}
 			const entries = Array.isArray(body.entry) ? body.entry : [];
 			const ingestedOrgIds = new Set<string>();
+			const postCommitInteractiveQueue: Array<{
+				inboundOrganizationId: string;
+				orgConfig: typeof denteWhatsappBotConfigs.$inferSelect;
+				patientRecord: { id: string; fullName: string; phone: string | null };
+				action: ParsedWebhookAction;
+			}> = [];
 
+			try {
 			for (const entry of entries) {
 				const e = asPlainRecord(entry);
 				if (!e) {
@@ -430,9 +434,18 @@ export async function registerWhatsappWebhookRoutes(
 									: typeof m.timestamp === "string"
 										? Number.parseInt(m.timestamp, 10)
 										: Number.NaN;
-							if (!Number.isNaN(rawTs) && rawTs > 0) {
-								const msgTsSec =
-									rawTs > 1e11 ? Math.floor(rawTs / 1000) : rawTs;
+							const msgTsSec =
+								Number.isFinite(rawTs) && rawTs > 0
+									? (rawTs > 1e11 ? Math.floor(rawTs / 1000) : rawTs)
+									: null;
+							if (msgTsSec === null && !namedDevelopmentModeActive()) {
+								request.log.warn(
+									{ inboundOrganizationId },
+									"WhatsApp webhook message missing valid timestamp in production, skipping ingestion",
+								);
+								continue;
+							}
+							if (msgTsSec !== null) {
 								const nowSec = Math.floor(Date.now() / 1000);
 								if (Math.abs(nowSec - msgTsSec) > 300) {
 									request.log.warn(
@@ -493,7 +506,7 @@ export async function registerWhatsappWebhookRoutes(
 									.where(
 										and(
 											eq(patients.organizationId, inboundOrganizationId),
-											sql`REPLACE(REPLACE(REPLACE(COALESCE(${patients.phone}, ''), '-', ''), ' ', ''), '+', '') = ${cleanDigits}`,
+											sql`REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(${patients.phone}, ''), '-', ''), ' ', ''), '+', ''), '(', ''), ')', '') = ${cleanDigits}`,
 										),
 									)
 									.limit(1);
@@ -508,7 +521,7 @@ export async function registerWhatsappWebhookRoutes(
 								buttonReplyTitle || resolvedBody || "",
 								fromId,
 								msgId || "unknown",
-								rawTs ? new Date(rawTs * 1000) : new Date(),
+								msgTsSec !== null ? new Date(msgTsSec * 1000) : new Date(),
 							);
 
 							if (
@@ -535,50 +548,84 @@ export async function registerWhatsappWebhookRoutes(
 						}
 
 						if (newEvents.length > 0) {
-							await tx.insert(messengerInboundEvents).values(newEvents);
-							ingestedOrgIds.add(inboundOrganizationId);
+							const inserted = await tx
+								.insert(messengerInboundEvents)
+								.values(newEvents)
+								.onConflictDoNothing({
+									target: [
+										messengerInboundEvents.organizationId,
+										messengerInboundEvents.channel,
+										messengerInboundEvents.externalId,
+									],
+								})
+								.returning({ id: messengerInboundEvents.id });
+							if (inserted.length > 0) {
+								ingestedOrgIds.add(inboundOrganizationId);
+							}
 						}
 					});
 
-					// Интерактивные действия и внешняя отправка квитанций выполняются строго ПОСЛЕ закрытия TX
 					for (const item of pendingInteractiveActions) {
-						try {
-							if (item.action.type === "confirm_appointment") {
-								await processAppointmentConfirmation(
-									inboundOrganizationId,
-									item.patientRecord,
-									item.action,
-									orgConfig,
-								);
-							} else if (item.action.type === "cancel_appointment") {
-								await processAppointmentCancellation(
-									inboundOrganizationId,
-									item.patientRecord,
-									item.action,
-									orgConfig,
-								);
-							} else if (item.action.type === "recall_book") {
-								await processRecallBooking(
-									inboundOrganizationId,
-									item.patientRecord,
-									item.action,
-									orgConfig,
-								);
-							} else if (item.action.type === "recall_snooze") {
-								await processRecallSnooze(
-									inboundOrganizationId,
-									item.patientRecord,
-									item.action,
-									orgConfig,
-								);
-							}
-						} catch (actionErr) {
-							request.log.warn(
-								{ err: actionErr, organizationId: inboundOrganizationId, actionType: item.action.type },
-								"WhatsApp interactive action failed",
-							);
-						}
+						postCommitInteractiveQueue.push({
+							inboundOrganizationId,
+							orgConfig,
+							patientRecord: item.patientRecord,
+							action: item.action,
+						});
 					}
+				}
+			}
+			} catch (persistErr: unknown) {
+				request.log.error(
+					{ err: persistErr },
+					"WhatsApp webhook persistence failed; returning 500 so Meta retries",
+				);
+				return reply.code(500).send({
+					error: "WhatsappPersistenceError",
+					message: "Не удалось сохранить входящие сообщения WhatsApp.",
+				});
+			}
+
+			// ACK 200 strictly AFTER PostgreSQL persistence succeeds
+			reply.code(200).send({ received: true });
+
+			// Интерактивные действия и внешняя отправка квитанций выполняются строго ПОСЛЕ закрытия TX и ACK
+			for (const item of postCommitInteractiveQueue) {
+				try {
+					if (item.action.type === "confirm_appointment") {
+						await processAppointmentConfirmation(
+							item.inboundOrganizationId,
+							item.patientRecord,
+							item.action,
+							item.orgConfig,
+						);
+					} else if (item.action.type === "cancel_appointment") {
+						await processAppointmentCancellation(
+							item.inboundOrganizationId,
+							item.patientRecord,
+							item.action,
+							item.orgConfig,
+						);
+					} else if (item.action.type === "recall_book") {
+						await processRecallBooking(
+							item.inboundOrganizationId,
+							item.patientRecord,
+							item.action,
+							item.orgConfig,
+						);
+					} else if (item.action.type === "recall_snooze") {
+						await processRecallSnooze(
+							item.inboundOrganizationId,
+							item.patientRecord,
+							item.action,
+							item.orgConfig,
+						);
+					}
+				} catch (actionErr) {
+					request.log.warn(
+						{ err: actionErr, organizationId: item.inboundOrganizationId, actionType: item.action.type },
+						"WhatsApp interactive action failed",
+					);
 				}
 			}
 

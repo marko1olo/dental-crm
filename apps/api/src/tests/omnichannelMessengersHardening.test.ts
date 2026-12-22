@@ -135,87 +135,68 @@ describe("Omnichannel & Messengers Hardening Verification Suite", () => {
 	});
 
 	// =========================================================================
-	// 6. VK & MAX WEBHOOK AUTHENTICATION (TIMING SAFE SECRET CHECK)
+	// 6. VK & MAX WEBHOOK AUTHENTICATION (PER-TENANT ONLY, NO GLOBAL FALLBACK)
 	// =========================================================================
-	it("rejects VK webhook when secret is missing or mismatched", async () => {
+	it("rejects VK webhook when secret is missing, mismatched, or only set in global env", async () => {
 		process.env.VK_WEBHOOK_SECRET = "vk_secret_abc123";
 		try {
 			const resNoSecret = await handleVkWebhook(
-				{ type: "message_new" },
+				{ type: "message_new", object: { message: { from_id: 1, text: "hi" } } },
 				"00000000-0000-0000-0000-000000000001",
 				null,
 			);
 			assert.equal(resNoSecret.statusCode, 403, "VK webhook без секрета должен возвращать 403");
 
 			const resWrongSecret = await handleVkWebhook(
-				{ type: "message_new", secret: "wrong_secret" },
+				{ type: "message_new", secret: "wrong_secret", object: { message: { from_id: 1, text: "hi" } } },
 				"00000000-0000-0000-0000-000000000001",
 				"wrong_secret",
 			);
 			assert.equal(resWrongSecret.statusCode, 403, "VK webhook с неверным секретом должен возвращать 403");
-		} finally {
-			delete process.env.VK_WEBHOOK_SECRET;
-		}
-	});
 
-	it("accepts VK webhook when secret matches", async () => {
-		process.env.VK_WEBHOOK_SECRET = "vk_secret_valid_999";
-		try {
-			const res = await handleVkWebhook(
-				{ type: "message_new", secret: "vk_secret_valid_999" },
+			const resGlobalEnv = await handleVkWebhook(
+				{ type: "message_new", secret: "vk_secret_abc123", object: { message: { from_id: 1, text: "hi" } } },
 				"00000000-0000-0000-0000-000000000001",
-				"vk_secret_valid_999",
+				"vk_secret_abc123",
 			);
-			assert.equal(res.statusCode, 200, "VK webhook с верным секретом должен возвращать 200");
-			assert.equal(res.payload, "ok");
+			assert.equal(resGlobalEnv.statusCode, 403, "VK webhook не должен принимать глобальный VK_WEBHOOK_SECRET для чужого/ненастроенного тенанта");
 		} finally {
 			delete process.env.VK_WEBHOOK_SECRET;
 		}
 	});
 
-	it("rejects MAX webhook when secret is missing or mismatched", async () => {
+	it("rejects MAX webhook when secret is missing, mismatched, token-based, or only set in global env", async () => {
 		process.env.MAX_WEBHOOK_SECRET = "max_secret_xyz789";
 		try {
 			const resNoSecret = await handleMaxWebhook(
-				{ text: "test" },
+				{ text: "test", sender_id: "u1" },
 				"00000000-0000-0000-0000-000000000001",
 				null,
 			);
 			assert.equal(resNoSecret.statusCode, 403, "MAX webhook без секрета должен возвращать 403");
 			assert.equal(resNoSecret.ok, false);
 
-			const resWrongSecret = await handleMaxWebhook(
-				{ text: "test", token: "wrong_max_token" },
+			const resTokenFallback = await handleMaxWebhook(
+				{ text: "test", token: "max_secret_xyz789", sender_id: "u1" },
 				"00000000-0000-0000-0000-000000000001",
-				"wrong_max_token",
+				null,
 			);
-			assert.equal(resWrongSecret.statusCode, 403, "MAX webhook с неверным секретом должен возвращать 403");
-			assert.equal(resWrongSecret.ok, false);
+			assert.equal(resTokenFallback.statusCode, 403, "MAX webhook не должен принимать body.token как секрет");
+			assert.equal(resTokenFallback.ok, false);
+
+			const resGlobalEnv = await handleMaxWebhook(
+				{ text: "test", secret: "max_secret_xyz789", sender_id: "u1" },
+				"00000000-0000-0000-0000-000000000001",
+				"max_secret_xyz789",
+			);
+			assert.equal(resGlobalEnv.statusCode, 403, "MAX webhook не должен принимать глобальный MAX_WEBHOOK_SECRET для чужого/ненастроенного тенанта");
+			assert.equal(resGlobalEnv.ok, false);
 		} finally {
 			delete process.env.MAX_WEBHOOK_SECRET;
 		}
 	});
 
-	it("accepts MAX webhook when secret matches", async () => {
-		process.env.MAX_WEBHOOK_SECRET = "max_secret_valid_777";
-		try {
-			const res = await handleMaxWebhook(
-				{ text: "test", token: "max_secret_valid_777" },
-				"00000000-0000-0000-0000-000000000001",
-				"max_secret_valid_777",
-			);
-			assert.equal(res.statusCode, 200, "MAX webhook с верным секретом должен возвращать 200");
-			assert.equal(res.ok, true);
-		} finally {
-			delete process.env.MAX_WEBHOOK_SECRET;
-		}
-	});
-
-	it("idempotencyPlugin exempts POST /api/bots/webhook/vk and /max without Idempotency-Key", async () => {
-		const prevVk = process.env.VK_WEBHOOK_SECRET;
-		const prevMax = process.env.MAX_WEBHOOK_SECRET;
-		process.env.VK_WEBHOOK_SECRET = "vk_idem_secret_123";
-		process.env.MAX_WEBHOOK_SECRET = "max_idem_secret_456";
+	it("closes duplicate POST /api/bots/webhook/vk and /max in favor of canonical routes and rejects unknown channel", async () => {
 		const idemApp = await createIdempotentTenantTestApp();
 		await registerOmnichannelBotRoutes(idemApp);
 		try {
@@ -223,26 +204,30 @@ describe("Omnichannel & Messengers Hardening Verification Suite", () => {
 				method: "POST",
 				url: "/api/bots/webhook/vk/00000000-0000-4000-8000-000000000001",
 				headers: { "content-type": "application/json" },
-				payload: { type: "message_new", secret: "vk_idem_secret_123" },
+				payload: { type: "message_new" },
 			});
-			assert.equal(vkRes.statusCode, 200, vkRes.body);
+			assert.equal(vkRes.statusCode, 400, vkRes.body);
+			assert.equal(vkRes.json().error, "UseCanonicalVkWebhook");
 
 			const maxRes = await idemApp.inject({
 				method: "POST",
 				url: "/api/bots/webhook/max/00000000-0000-4000-8000-000000000001",
-				headers: {
-					"content-type": "application/json",
-					"x-max-secret": "max_idem_secret_456",
-				},
+				headers: { "content-type": "application/json" },
 				payload: { text: "ping" },
 			});
-			assert.equal(maxRes.statusCode, 200, maxRes.body);
+			assert.equal(maxRes.statusCode, 400, maxRes.body);
+			assert.equal(maxRes.json().error, "UseCanonicalMaxWebhook");
+
+			const unknownRes = await idemApp.inject({
+				method: "POST",
+				url: "/api/bots/webhook/unknown_channel/00000000-0000-4000-8000-000000000001",
+				headers: { "content-type": "application/json" },
+				payload: { text: "ping" },
+			});
+			assert.equal(unknownRes.statusCode, 400, unknownRes.body);
+			assert.equal(unknownRes.json().error, "UnsupportedChannel");
 		} finally {
 			await idemApp.close();
-			if (prevVk === undefined) delete process.env.VK_WEBHOOK_SECRET;
-			else process.env.VK_WEBHOOK_SECRET = prevVk;
-			if (prevMax === undefined) delete process.env.MAX_WEBHOOK_SECRET;
-			else process.env.MAX_WEBHOOK_SECRET = prevMax;
 		}
 	});
 

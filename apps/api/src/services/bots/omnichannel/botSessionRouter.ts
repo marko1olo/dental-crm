@@ -143,7 +143,7 @@ export class BotSessionRouter {
 			agentName: operatorName,
 			durationMinutes: 60,
 		}).catch((err) => {
-			botRouterLogger.debug(
+			botRouterLogger.warn(
 				{ err: safeLogError(err), channel, organizationId, senderId },
 				"Async ChatLockService.acquireLock failed; in-memory takeover active",
 			);
@@ -172,7 +172,7 @@ export class BotSessionRouter {
 			chatId,
 			force: true,
 		}).catch((err) => {
-			botRouterLogger.debug(
+			botRouterLogger.warn(
 				{ err: safeLogError(err), channel, organizationId, senderId },
 				"Async ChatLockService.releaseLock failed",
 			);

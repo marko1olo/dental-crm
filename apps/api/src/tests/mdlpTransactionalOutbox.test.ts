@@ -176,9 +176,10 @@ describe("MDLP Transactional Outbox Engine (PostgreSQL 18 + SKIP LOCKED)", () =>
 					},
 				],
 			});
-			// Дубликат предотвращен
-			assert.strictEqual(res2.enqueued, true);
+			// Дубликат предотвращен (честный ответ enqueued: false)
+			assert.strictEqual(res2.enqueued, false);
 			assert.strictEqual(res2.outboxId, undefined);
+			assert.strictEqual(res2.reason, "DUPLICATE_IDEMPOTENCY_KEY");
 		});
 
 		// Проверяем, что в таблице ровно одна запись
@@ -625,11 +626,11 @@ describe("MDLP Transactional Outbox Engine (PostgreSQL 18 + SKIP LOCKED)", () =>
 			);
 
 			assert.strictEqual(signedThumb, thumb);
-			assert.strictEqual(signedRes.crptOperationId, "CRPT-SIGNED-OP-001");
-			const lastReceivedBody = receivedBodies[0];
-			assert.ok(lastReceivedBody);
-			assert.strictEqual(lastReceivedBody.sign, expectedCmsBase64);
-			assert.notStrictEqual(lastReceivedBody.sign, "");
+		assert.strictEqual(signedRes.crptOperationId, "CRPT-SIGNED-OP-001");
+		const lastReceivedBody = receivedBodies[0];
+		assert.ok(lastReceivedBody);
+		assert.strictEqual(lastReceivedBody.sign, expectedCmsBase64);
+		assert.notStrictEqual(lastReceivedBody.sign, "");
 		} finally {
 			mockCrptServer.close();
 			if (prevToken !== undefined) process.env.MDLP_CLIENT_TOKEN = prevToken;

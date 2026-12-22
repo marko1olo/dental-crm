@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import {
 	generateMdlpCanonicalSchemaPayload,
 	generateUuidV7,
@@ -7,9 +8,9 @@ import {
 	resolveValidIanaTimeZone,
 	todayDateKeyInTimeZone,
 } from "@dental/shared";
-import { and, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { recordAuditEventInDb } from "../../db/auditQuery.js";
-import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { type TenantDb, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	clinicHardwareDevices,
 	clinics,
@@ -55,21 +56,49 @@ export function resolveMdlpSchemaForReason(input: {
 	return { schemaCode: "10531", withdrawalType: 1 };
 }
 
+function validateLanRegistrarUrl(rawUrl: string, allowLoopback: boolean): string | null {
+	const trimmed = rawUrl.trim();
+	if (!trimmed || !URL.canParse(trimmed)) return null;
+	const parsed = new URL(trimmed);
+	if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+		return null;
+	}
+	if (parsed.username || parsed.password) {
+		return null;
+	}
+	const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+	if (
+		!host ||
+		host === "169.254.169.254" ||
+		host === "100.100.100.200" ||
+		host === "metadata.google.internal" ||
+		host.endsWith(".metadata.google.internal")
+	) {
+		return null;
+	}
+	const isLoopback =
+		host === "localhost" ||
+		host === "0.0.0.0" ||
+		host === "::1" ||
+		host.startsWith("127.");
+	if (isLoopback && !allowLoopback) {
+		return null;
+	}
+	return parsed.toString().replace(/\/+$/, "");
+}
+
 function isRegistrarEndpointConfigured(device: {
 	protocolTemplate: string;
 	executablePath: string;
 } | null): boolean {
 	const envUrl = process.env.MDLP_REGISTRAR_URL?.trim();
-	if (envUrl && (envUrl.startsWith("http://") || envUrl.startsWith("https://"))) {
+	if (envUrl && validateLanRegistrarUrl(envUrl, true)) {
 		return true;
 	}
 	if (!device) return false;
 	const candidate = (device.protocolTemplate || device.executablePath || "").trim();
-	return (
-		candidate.startsWith("http://") ||
-		candidate.startsWith("https://") ||
-		candidate.startsWith("rv://")
-	);
+	if (candidate.startsWith("rv://")) return true;
+	return Boolean(validateLanRegistrarUrl(candidate, false));
 }
 
 function isCrptTokenConfigured(): boolean {
@@ -219,7 +248,17 @@ export async function routeAndCreateMdlpOutboxInTx(
 			? "Локальный Регистратор Выбытия (РВ) или шлюз ЦРПТ не настроен: операция отложена без имитации отправки."
 			: `Шлюз ЦРПТ не настроен для схемы ${schemaCode}: операция поставлена в офлайн-очередь.`;
 
-	const idempotencyKey = `mdlp_${schemaCode}_${generateUuidV7()}`;
+	const sortedSgtins = items.map((item) => item.sgtin).sort().join("|");
+	const explicitDocNum = body.docNum?.trim() || "";
+	const idempotencyMaterial = explicitDocNum
+		? `${organizationId}:${schemaCode}:${explicitDocNum}:${sortedSgtins}`
+		: `${organizationId}:${schemaCode}:${docDate}:${body.visitId ?? ""}:${body.patientId ?? ""}:${body.disposalReason}:${sortedSgtins}`;
+	const idempotencyDigest = crypto
+		.createHash("sha256")
+		.update(idempotencyMaterial)
+		.digest("hex")
+		.slice(0, 24);
+	const idempotencyKey = `mdlp_${schemaCode}_${idempotencyDigest}`;
 	const [inserted] = await tx
 		.insert(mdlpOutboxTable)
 		.values({
@@ -250,14 +289,54 @@ export async function routeAndCreateMdlpOutboxInTx(
 			maxAttempts: 5,
 			nextRetryAt: now,
 		})
+		.onConflictDoNothing({ target: mdlpOutboxTable.idempotencyKey })
 		.returning();
 
 	if (!inserted) {
-		throw new MedLegalDomainError(
-			500,
-			"MdlpOutboxInsertFailed",
-			"Не удалось сохранить задачу МДЛП в очередь.",
-		);
+		const [existing] = await tx
+			.select()
+			.from(mdlpOutboxTable)
+			.where(
+				and(
+					eq(mdlpOutboxTable.organizationId, organizationId),
+					eq(mdlpOutboxTable.idempotencyKey, idempotencyKey),
+				),
+			)
+			.limit(1);
+		if (!existing) {
+			throw new MedLegalDomainError(
+				409,
+				"MdlpOutboxIdempotencyConflict",
+				"Задача МДЛП с таким ключом идемпотентности уже зарегистрирована.",
+			);
+		}
+		const existingPayload = isPlainRecord(existing.payload) ? existing.payload : {};
+		const existingSchemaDoc = isPlainRecord(existingPayload.schemaDoc)
+			? existingPayload.schemaDoc
+			: null;
+		const existingStatus: "pending" | "queued_offline_pending_gateway" =
+			existing.status === "queued_offline_pending_gateway"
+				? "queued_offline_pending_gateway"
+				: "pending";
+		return {
+			outboxId: existing.id,
+			schemaCode,
+			status: existingStatus,
+			registrarDeviceId: existing.registrarDeviceId ?? null,
+			offlineHoldReason: existing.offlineHoldReason ?? null,
+			docNum:
+				typeof existingPayload.docNum === "string"
+					? existingPayload.docNum
+					: docNum,
+			docDate:
+				typeof existingPayload.docDate === "string"
+					? existingPayload.docDate
+					: docDate,
+			xmlContent:
+				existingSchemaDoc && typeof existingSchemaDoc.xmlContent === "string"
+					? existingSchemaDoc.xmlContent
+					: schemaDoc.xmlContent,
+		};
 	}
 
 	await recordAuditEventInDb(
@@ -284,6 +363,55 @@ export async function routeAndCreateMdlpOutboxInTx(
 	};
 }
 
+async function markOutboxFailedWithBackoff(
+	organizationId: string,
+	outboxId: string,
+	errorMsg: string,
+): Promise<"failed" | "dlq"> {
+	return withTenantWriteCtx(organizationId, async (tx) => {
+		const [locked] = await tx
+			.select({
+				id: mdlpOutboxTable.id,
+				attempts: mdlpOutboxTable.attempts,
+				maxAttempts: mdlpOutboxTable.maxAttempts,
+			})
+			.from(mdlpOutboxTable)
+			.where(
+				and(
+					eq(mdlpOutboxTable.organizationId, organizationId),
+					eq(mdlpOutboxTable.id, outboxId),
+				),
+			)
+			.orderBy(asc(mdlpOutboxTable.id))
+			.for("update")
+			.limit(1);
+		if (!locked) return "failed";
+		const nextAttempts = locked.attempts + 1;
+		const escalatedToDlq = nextAttempts >= locked.maxAttempts;
+		const backoffSeconds = Math.min(3600, 30 * 2 ** Math.min(locked.attempts, 6));
+		const now = new Date();
+		const nextRetryAt = new Date(now.getTime() + backoffSeconds * 1000);
+		await tx
+			.update(mdlpOutboxTable)
+			.set({
+				status: escalatedToDlq ? "dlq" : "failed",
+				attempts: nextAttempts,
+				nextRetryAt,
+				lastError: errorMsg.slice(0, 500),
+				lockedAt: null,
+				lockedBy: null,
+				updatedAt: now,
+			})
+			.where(
+				and(
+					eq(mdlpOutboxTable.organizationId, organizationId),
+					eq(mdlpOutboxTable.id, outboxId),
+				),
+			);
+		return escalatedToDlq ? "dlq" : "failed";
+	});
+}
+
 /**
  * Отправка задачи МДЛП в локальный LAN РВ (схема 10531) или ЦРПТ (531/552 или 10531 fallback)
  * с обязательной отсоединённой УКЭП (ГОСТ) строго ВНЕ TX БД.
@@ -302,9 +430,10 @@ export async function dispatchMdlpOutboxOffTx(
 	crptOperationId: string | null;
 	offlineHoldReason: string | null;
 }> {
-	const snap = await withTenantReadCtx(organizationId, async (tx) => {
-		const [row] = await tx
-			.select()
+	const claimWorkerId = `mdlp_router_${process.pid}_${generateUuidV7().slice(0, 8)}`;
+	const snap = await withTenantWriteCtx(organizationId, async (tx) => {
+		const [existing] = await tx
+			.select({ id: mdlpOutboxTable.id, status: mdlpOutboxTable.status })
 			.from(mdlpOutboxTable)
 			.where(
 				and(
@@ -312,12 +441,42 @@ export async function dispatchMdlpOutboxOffTx(
 					eq(mdlpOutboxTable.id, outboxId),
 				),
 			)
+			.orderBy(asc(mdlpOutboxTable.id))
+			.for("update")
 			.limit(1);
-		if (!row) {
+		if (!existing) {
 			throw new MedLegalDomainError(404, "MdlpOutboxNotFound", "Задача МДЛП не найдена.");
 		}
+		const claimableStatuses: Array<typeof mdlpOutboxTable.$inferSelect.status> = [
+			"pending",
+			"failed",
+			"queued_offline_pending_gateway",
+		];
+		const [claimed] = await tx
+			.update(mdlpOutboxTable)
+			.set({
+				status: "in_flight",
+				lockedAt: new Date(),
+				lockedBy: claimWorkerId,
+				updatedAt: new Date(),
+			})
+			.where(
+				and(
+					eq(mdlpOutboxTable.organizationId, organizationId),
+					eq(mdlpOutboxTable.id, outboxId),
+					inArray(mdlpOutboxTable.status, claimableStatuses),
+				),
+			)
+			.returning();
+		if (!claimed) {
+			throw new MedLegalDomainError(
+				409,
+				"MdlpOutboxAlreadyProcessingOrCompleted",
+				`Задача МДЛП уже находится в статусе «${existing.status}» и не может быть отправлена повторно.`,
+			);
+		}
 		let registrar: { protocolTemplate: string; executablePath: string } | null = null;
-		if (row.registrarDeviceId) {
+		if (claimed.registrarDeviceId) {
 			const [dev] = await tx
 				.select({
 					protocolTemplate: clinicHardwareDevices.protocolTemplate,
@@ -327,21 +486,28 @@ export async function dispatchMdlpOutboxOffTx(
 				.where(
 					and(
 						eq(clinicHardwareDevices.organizationId, organizationId),
-						eq(clinicHardwareDevices.id, row.registrarDeviceId),
+						eq(clinicHardwareDevices.id, claimed.registrarDeviceId),
 					),
 				)
 				.limit(1);
 			registrar = dev ?? null;
 		}
-		return { row, registrar };
+		return { row: claimed, registrar };
 	});
 
 	const { row, registrar } = snap;
 	const schemaCode = row.mdlpSchemaCode || row.documentType || "10531";
 	const token = process.env.MDLP_CLIENT_TOKEN?.trim() || process.env.CRPT_API_KEY?.trim() || "";
-	const lanRegistrarUrl =
-		process.env.MDLP_REGISTRAR_URL?.trim() ||
-		(registrar?.protocolTemplate.startsWith("http") ? registrar.protocolTemplate : "");
+	const envRegistrarUrl = process.env.MDLP_REGISTRAR_URL?.trim() || "";
+	const safeEnvRegistrarUrl = envRegistrarUrl
+		? validateLanRegistrarUrl(envRegistrarUrl, true)
+		: null;
+	const safeDeviceRegistrarUrl =
+		!envRegistrarUrl && registrar?.protocolTemplate
+			? validateLanRegistrarUrl(registrar.protocolTemplate, false)
+			: null;
+	const lanRegistrarUrl = safeEnvRegistrarUrl ?? safeDeviceRegistrarUrl ?? "";
+	const lanRegistrarToken = process.env.MDLP_REGISTRAR_TOKEN?.trim() || "";
 
 	const payloadRec = isPlainRecord(row.payload) ? row.payload : {};
 	const schemaDoc = isPlainRecord(payloadRec.schemaDoc)
@@ -353,33 +519,102 @@ export async function dispatchMdlpOutboxOffTx(
 			: "";
 
 	if (schemaCode === "10531" && lanRegistrarUrl) {
-		const resp = await outboundCircuitBreakerRegistry.fetchWithCircuit(
-			"mdlp_lan_rv",
-			`${lanRegistrarUrl.replace(/\/+$/, "")}/v1/documents/10531`,
-			{
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({
+		try {
+			const headers: Record<string, string> = { "Content-Type": "application/json" };
+			if (lanRegistrarToken) {
+				headers.Authorization = `Bearer ${lanRegistrarToken}`;
+			}
+			const resp = await outboundCircuitBreakerRegistry.fetchWithCircuit(
+				"mdlp_lan_rv",
+				`${lanRegistrarUrl}/v1/documents/10531`,
+				{
+					method: "POST",
+					headers,
+					body: JSON.stringify({
+						outboxId: row.id,
+						schemaCode: "10531",
+						xmlBase64: Buffer.from(xmlContent, "utf-8").toString("base64"),
+					}),
+				},
+				{ requestTimeoutMs: 10_000 },
+			);
+			if (!resp.ok) {
+				const errText = await resp.text();
+				mdlpRouterLogger.warn({ outboxId: row.id, status: resp.status }, "LAN RV rejected 10531");
+				await markOutboxFailedWithBackoff(
+					organizationId,
+					row.id,
+					`LAN РВ HTTP ${resp.status}: ${errText.slice(0, 250)}`,
+				);
+				return {
 					outboxId: row.id,
-					schemaCode: "10531",
-					xmlBase64: Buffer.from(xmlContent, "utf-8").toString("base64"),
-				}),
-			},
-			{ requestTimeoutMs: 10_000 },
-		);
-		if (!resp.ok) {
-			const errText = await resp.text();
-			mdlpRouterLogger.warn({ outboxId: row.id, status: resp.status }, "LAN RV rejected 10531");
+					status: "failed",
+					crptOperationId: null,
+					offlineHoldReason: null,
+				};
+			}
+			let raw: unknown;
+			try {
+				raw = await resp.json();
+			} catch (jsonErr: unknown) {
+				const parseMsg = jsonErr instanceof Error ? jsonErr.message : String(jsonErr);
+				mdlpRouterLogger.warn({ outboxId: row.id, err: parseMsg }, "LAN RV returned invalid JSON");
+				await markOutboxFailedWithBackoff(
+					organizationId,
+					row.id,
+					`LAN РВ вернул некорректный JSON: ${parseMsg}`,
+				);
+				return {
+					outboxId: row.id,
+					status: "failed",
+					crptOperationId: null,
+					offlineHoldReason: null,
+				};
+			}
+			const opId =
+				isPlainRecord(raw) &&
+				typeof raw.operationId === "string" &&
+				raw.operationId.trim().length > 0
+					? raw.operationId.trim()
+					: null;
+			if (!opId) {
+				mdlpRouterLogger.warn({ outboxId: row.id }, "LAN RV HTTP 200 without operationId");
+				await markOutboxFailedWithBackoff(
+					organizationId,
+					row.id,
+					"LAN РВ вернул HTTP 200 без идентификатора операции operationId.",
+				);
+				return {
+					outboxId: row.id,
+					status: "failed",
+					crptOperationId: null,
+					offlineHoldReason: null,
+				};
+			}
 			await withTenantWriteCtx(organizationId, async (tx) => {
 				await tx
 					.update(mdlpOutboxTable)
 					.set({
-						status: "failed",
-						lastError: `LAN РВ HTTP ${resp.status}: ${errText.slice(0, 250)}`,
+						status: "completed",
+						crptOperationId: opId,
+						offlineHoldReason: null,
+						lastError: null,
+						lockedAt: null,
+						lockedBy: null,
 						updatedAt: new Date(),
 					})
 					.where(and(eq(mdlpOutboxTable.organizationId, organizationId), eq(mdlpOutboxTable.id, row.id)));
 			});
+			return {
+				outboxId: row.id,
+				status: "completed",
+				crptOperationId: opId,
+				offlineHoldReason: null,
+			};
+		} catch (lanErr: unknown) {
+			const msg = lanErr instanceof Error ? lanErr.message : String(lanErr);
+			mdlpRouterLogger.warn({ outboxId: row.id, err: msg }, "LAN RV dispatch error");
+			await markOutboxFailedWithBackoff(organizationId, row.id, `Ошибка LAN РВ: ${msg}`);
 			return {
 				outboxId: row.id,
 				status: "failed",
@@ -387,28 +622,6 @@ export async function dispatchMdlpOutboxOffTx(
 				offlineHoldReason: null,
 			};
 		}
-		const raw: unknown = await resp.json();
-		const opId =
-			isPlainRecord(raw) && typeof raw.operationId === "string"
-				? raw.operationId
-				: `RV10531-${row.id.slice(0, 8).toUpperCase()}`;
-		await withTenantWriteCtx(organizationId, async (tx) => {
-			await tx
-				.update(mdlpOutboxTable)
-				.set({
-					status: "completed",
-					crptOperationId: opId,
-					offlineHoldReason: null,
-					updatedAt: new Date(),
-				})
-				.where(and(eq(mdlpOutboxTable.organizationId, organizationId), eq(mdlpOutboxTable.id, row.id)));
-		});
-		return {
-			outboxId: row.id,
-			status: "completed",
-			crptOperationId: opId,
-			offlineHoldReason: null,
-		};
 	}
 
 	if (!token && !options?.crptTransport) {
@@ -535,19 +748,7 @@ export async function dispatchMdlpOutboxOffTx(
 		};
 	} catch (err) {
 		const msg = err instanceof Error ? err.message : String(err);
-		await withTenantWriteCtx(organizationId, async (tx) => {
-			await tx
-				.update(mdlpOutboxTable)
-				.set({
-					status: "failed",
-					attempts: row.attempts + 1,
-					lastError: msg,
-					lockedAt: null,
-					lockedBy: null,
-					updatedAt: new Date(),
-				})
-				.where(and(eq(mdlpOutboxTable.organizationId, organizationId), eq(mdlpOutboxTable.id, row.id)));
-		});
+		await markOutboxFailedWithBackoff(organizationId, row.id, msg);
 		if (msg.includes("УКЭП") || msg.includes("thumbprint")) {
 			throw new MedLegalDomainError(409, "MdlpUkepThumbprintRequired", msg);
 		}

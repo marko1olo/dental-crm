@@ -20,6 +20,7 @@ import {
 } from "./telephonyEngine.js";
 import { handleEndedEvent } from "./telephonyWebhookEndedService.js";
 import { handleRingingEvent } from "./telephonyWebhookRingingService.js";
+import { maskRecordingUrlForLog } from "./telephonyRecordingStreamHandler.js";
 import { escapeLikePattern, telephonyWebhookPayloadSchema } from "./types.js";
 
 export interface TelephonyWebhookHandlerDeps {
@@ -29,7 +30,7 @@ export interface TelephonyWebhookHandlerDeps {
 }
 
 export async function telephonyWebhookHandler(
-	request: FastifyRequest<{ Params: { organizationId?: string } }>,
+	request: FastifyRequest,
 	reply: FastifyReply,
 	deps?: TelephonyWebhookHandlerDeps,
 ) {
@@ -72,7 +73,10 @@ export async function telephonyWebhookHandler(
 	if (!isAuthenticated) return reply;
 
 	const resolvedOrgId = phoneResolvedOrgId;
-	const pathOrgId = request.params.organizationId;
+	const paramsObj = request.params && typeof request.params === "object" ? request.params : null;
+	const pathOrgId = paramsObj && "organizationId" in paramsObj && typeof paramsObj.organizationId === "string"
+		? paramsObj.organizationId
+		: undefined;
 	if (
 		pathOrgId &&
 		pathOrgId !== resolvedOrgId
@@ -137,7 +141,7 @@ export async function telephonyWebhookHandler(
 		if (ssrf.valid) {
 			preVerifiedRecordingUrl = recordingUrl;
 		} else {
-			request.log.warn({ url: recordingUrl, err: ssrf.error }, "[Telephony] SSRF rejected recording URL");
+			request.log.warn({ url: maskRecordingUrlForLog(recordingUrl), err: ssrf.error }, "[Telephony] SSRF rejected recording URL");
 		}
 	}
 

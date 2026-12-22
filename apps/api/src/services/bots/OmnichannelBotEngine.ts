@@ -91,6 +91,7 @@ export class OmnichannelBotEngine {
 		senderId: string;
 		message: string;
 		operatorName?: string | undefined;
+		idempotencyKey?: string | undefined;
 	}): Promise<{ ok: boolean; messageId?: string | null | undefined; error?: string | undefined }> {
 		return await BotOutboundDelivery.sendOperatorMessage(params);
 	}
