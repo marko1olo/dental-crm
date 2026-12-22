@@ -14,10 +14,13 @@ import { fixtureUuid, withFixtureTenant } from "../support/fixtureOrganizations.
 import { registerStudiesRoutes } from "../../routes/imaging/studiesRoutes.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
 
 describe("Dental DICOM & Radiology Measurements SSOT Persistence", () => {
 	const orgId = fixtureUuid("imagingMeas", 1);
 	const patientId = fixtureUuid("imagingMeas", 2);
+	const doctorUserId = fixtureUuid("imagingMeas", 3);
+	const doctorSessionId = randomUUID();
 	const studyId = randomUUID();
 
 	before(async () => {
@@ -25,10 +28,23 @@ describe("Dental DICOM & Radiology Measurements SSOT Persistence", () => {
 			await db.delete(schema.xrayScans).where(eq(schema.xrayScans.organizationId, orgId));
 			await db.insert(schema.organizations).values({ id: orgId, name: "Клиника измерений" }).onConflictDoNothing();
 			await db.insert(schema.patients).values({ id: patientId, organizationId: orgId, fullName: "Пациент Рентгенов" }).onConflictDoNothing();
+			await db.delete(schema.users).where(eq(schema.users.id, doctorUserId));
+			await db.insert(schema.users).values({
+				id: doctorUserId,
+				organizationId: orgId,
+				fullName: "Врач Рентгенолог",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+				isActive: true,
+				currentSessionId: doctorSessionId,
+			});
 		});
+		invalidateStaffSessionCache(doctorUserId, orgId);
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(doctorUserId, orgId);
 		await withFixtureTenant(orgId, async () => {
 			await db.delete(schema.generatedDocuments).where(eq(schema.generatedDocuments.organizationId, orgId));
 			await db.delete(schema.imagingAnnotations).where(eq(schema.imagingAnnotations.organizationId, orgId));
@@ -38,6 +54,7 @@ describe("Dental DICOM & Radiology Measurements SSOT Persistence", () => {
 			await db.delete(schema.xrayScans).where(eq(schema.xrayScans.organizationId, orgId));
 			await db.delete(schema.imagingStudies).where(eq(schema.imagingStudies.organizationId, orgId));
 			await db.delete(schema.patients).where(eq(schema.patients.organizationId, orgId));
+			await db.delete(schema.users).where(eq(schema.users.organizationId, orgId));
 			await db.delete(schema.organizations).where(eq(schema.organizations.id, orgId));
 		});
 	});
@@ -216,7 +233,16 @@ describe("Dental DICOM & Radiology Measurements SSOT Persistence", () => {
 
 		const secret = authTokenSecret();
 		const clinicToken = signToken({ organizationId: orgId }, secret);
-		const staffToken = signToken({ role: "doctor", organizationId: orgId, userId: patientId }, secret);
+		const staffToken = signToken(
+			{
+				role: "doctor",
+				organizationId: orgId,
+				userId: doctorUserId,
+				sessionId: doctorSessionId,
+				isMedicalWorker: true,
+			},
+			secret,
+		);
 
 		const headers = {
 			"x-organization-id": orgId,

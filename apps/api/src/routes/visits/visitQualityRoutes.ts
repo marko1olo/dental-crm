@@ -9,7 +9,6 @@ import {
 
 const VISIT_QUALITY_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const visitQualityControlBodySchema = z

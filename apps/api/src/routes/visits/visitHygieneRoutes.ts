@@ -14,7 +14,6 @@ const UUID_REGEX =
 
 const VISIT_HYGIENE_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 function readVisitParam(rawParams: unknown, key: string): string {

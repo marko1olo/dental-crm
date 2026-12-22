@@ -53,7 +53,6 @@ function rejectDoctorImagingAction(
 
 const DICOM_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const DICOM_READ_PERMISSION = {

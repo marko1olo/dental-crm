@@ -4,7 +4,6 @@ import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 
 export const SANPIN_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 export interface SanpinMutationContext {

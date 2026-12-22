@@ -17,7 +17,6 @@ import {
 
 const VISIT_PERIO_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {

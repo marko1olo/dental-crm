@@ -38,7 +38,6 @@ import { executeFefoBatchDeduction } from "../inventory/writeOffModules/writeOff
 
 const VISIT_CONSUMABLES_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const consumablesItemSchema = z

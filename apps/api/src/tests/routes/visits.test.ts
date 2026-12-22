@@ -1,13 +1,21 @@
 import assert from "node:assert";
-import { afterEach, beforeEach, describe, mock, test } from "node:test";
+import { randomUUID } from "node:crypto";
+import { after, afterEach, before, beforeEach, describe, mock, test } from "node:test";
 import Fastify from "fastify";
+import { organizations, users } from "../../db/schema.js";
 import { TOKEN_SECRET } from "../../routes/auth.js";
 import {
 	registerVisitRoutes,
 	sendVisitDraftMutationError,
 	sendVisitOpenError,
 } from "../../routes/visits.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
 
 /**
  * Маршруты черновика приёма требуют подписанный токен кабинета: они сами
@@ -354,8 +362,39 @@ describe("visits routes - accept visit draft errors", () => {
 
 describe("visits routes - охрана каждого маршрута", () => {
 	const zero = "00000000-0000-0000-0000-000000000000";
-	const org = "123e4567-e89b-12d3-a456-4266141740ff";
+	const ns = `visitsGuard_${Date.now().toString(36)}`;
+	const org = fixtureUuid(ns, 1);
+	const marketerUserId = fixtureUuid(ns, 2);
+	const marketerSessionId = randomUUID();
 	const adminSecret = "test-clinical-admin-secret";
+
+	before(async () => {
+		await purgeFixtureOrganizations([org]);
+		await withFixtureTenant(org, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: org, name: "Клиника охраны маршрутов визитов" })
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: marketerUserId,
+					organizationId: org,
+					fullName: "Маркетолог Тестовый",
+					role: "marketer",
+					isMedicalWorker: false,
+					isActive: true,
+					currentSessionId: marketerSessionId,
+				})
+				.onConflictDoNothing();
+		});
+		invalidateStaffSessionCache(marketerUserId, org);
+	});
+
+	after(async () => {
+		invalidateStaffSessionCache(marketerUserId, org);
+		await purgeFixtureOrganizations([org]);
+	});
 
 	/** Все маршруты файла. Изменяющие помечены, чтобы список читался как контракт. */
 	const routes = [
@@ -436,8 +475,9 @@ describe("visits routes - охрана каждого маршрута", () => {
 					"x-dente-staff-token": signToken(
 						{
 							organizationId: org,
-							userId: "00000000-0000-4000-8000-000000000099",
+							userId: marketerUserId,
 							role: "marketer",
+							sessionId: marketerSessionId,
 						},
 						TOKEN_SECRET(),
 					),

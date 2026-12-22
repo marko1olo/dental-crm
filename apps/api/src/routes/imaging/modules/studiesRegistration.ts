@@ -29,12 +29,10 @@ import { registerColdMediaRoutes } from "./coldMediaRoutes.js";
 export async function registerStudiesRoutes(app: FastifyInstance) {
 	const studiesReadAuthOptions = {
 		allowClinicTokenWithoutStaff: true,
-		allowAdminSecretBypass: true,
 		permissionDeniedPermission: "clinical.imaging.read",
 	};
 	const studiesAuthOptions = {
 		allowClinicTokenWithoutStaff: true,
-		allowAdminSecretBypass: true,
 	};
 	const makeStudiesClinicalPermission = (
 		perms: readonly Permission[],
@@ -45,7 +43,6 @@ export async function registerStudiesRoutes(app: FastifyInstance) {
 			request: FastifyRequest,
 			reply: FastifyReply,
 		) => {
-			if (principal.authMode === "admin_secret") return true;
 			if (
 				principal.authMode === "clinic_token" &&
 				!principal.userId &&

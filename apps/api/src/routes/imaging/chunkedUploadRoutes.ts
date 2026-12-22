@@ -225,7 +225,6 @@ const initChunkSchema = z
 
 const IMAGING_CHUNK_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const IMAGING_CHUNK_READ_PERMISSION = {

@@ -11,7 +11,6 @@ import { sendVisitOpenError } from "./visitOpenErrors.js";
 
 const VISIT_OPEN_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const appointmentIdParamsSchema = z.object({

@@ -34,7 +34,6 @@ import {
 
 const SANPIN_STERILIZATION_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const sanpinMutationSchema = {

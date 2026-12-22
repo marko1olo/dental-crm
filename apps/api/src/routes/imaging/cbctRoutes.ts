@@ -49,7 +49,6 @@ import {
 
 const CBCT_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const CBCT_READ_PERMISSION = {

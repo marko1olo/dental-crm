@@ -17,7 +17,6 @@ import { recordRadiologyAiFeedback } from "../../ai/vision/radiologyFeedbackServ
 
 const CBCT_CRITIC_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const CBCT_CRITIC_WRITE_PERMISSION = {

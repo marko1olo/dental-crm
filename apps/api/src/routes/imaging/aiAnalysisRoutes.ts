@@ -120,7 +120,6 @@ function makeClinicalImagingPermission(
 export async function registerAiAnalysisRoutes(app: FastifyInstance) {
 	const imagingAuthOptions = {
 		allowClinicTokenWithoutStaff: true,
-		allowAdminSecretBypass: true,
 	};
 
 	defineStreamRoute(app, {

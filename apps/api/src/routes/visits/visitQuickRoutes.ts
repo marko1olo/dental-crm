@@ -11,7 +11,6 @@ import { resolveDefaultChairForCreate } from "../appointments/queries/appointmen
 
 const VISIT_QUICK_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 function readRecordString(obj: unknown, key: string): string {
