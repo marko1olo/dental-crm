@@ -7,11 +7,13 @@ description: >-
 ---
 # DENTE Odontogram 2.5D, Spatial UI & CSS DAG
 
-## Mandatory Reading (before coding)
+## Mandatory Reading (before coding — STRICT FOR ALL AGENTS & SUBAGENTS)
 - `.agents/ODONTOGRAM_CLINICAL_ARTISTRY_BIBLE.md`
 - `.agents/architecture/v2-horizon/08K_ODONTOGRAM_PHOTOREALISTIC_3D_HYBRID_ARTISTRY_AND_CLINICAL_OVERLAY_PLAN.md`
 - `.agents/architecture/v2-horizon/08E_UI_UX_SCREEN_BY_SCREEN_DESIGN_BIBLE_AND_SCALING_PLAYBOOK.md`
 - `.agents/UI_STANDARDS.md` and `.agents/MOBILE_DESIGN_APPLE_HIG.md` (if `<=768px`)
+
+> **ЖЁСТКОЕ ПРАВИЛО (ЗАПРЕТ СКИММИНГА):** До ЛЮБОГО анализа, правки или вывода физически прочитай **КАЖДЫЙ** файл выше ЦЕЛИКОМ (`read_file` чанками до EOF), а также все документы, библии, скиллы и целевые файлы, указанные в ТЗ, плане или сообщении L1. Нельзя «вспоминать по памяти», опираться на сводку или пропускать файл. Если путь не найден — найди через `batch_search` и укажи явно, не скипай молча. При спавне субагентов передавай этот список явно и проверяй факт чтения. В отчёте обязательна строка `Прочитано целиком ДО работы: <пути>` — без неё сдача = БРАК и возврат.
 
 ## Core Invariants
 1. **Wheeler 2.5D (`8ar/8as`, `08K`):** Canonical `viewBox="0 0 100 218"`, differential widths `48/54/60/68px`, MODBL surfaces, milk dentition `51–85`, warm VITA A1/A2 palette (no flat outlines, wavy gingiva), unique `const archUid = useId().replace(/:/g, "")` (`idPrefix`) on EVERY SVG `#id`/`url(#...)` (`11–18`/`21–28`), batch updates via `targetTeeth`.

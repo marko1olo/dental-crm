@@ -7,9 +7,11 @@ description: >-
 ---
 # DENTE DB, PG18, FORCE RLS & routeFactories
 
-## Mandatory Reading (before coding)
+## Mandatory Reading (before coding — STRICT FOR ALL AGENTS & SUBAGENTS)
 - `.agents/DATABASE.md`
 - `.agents/architecture/v2-horizon/08F_DEEP_TECHNICAL_CONTRACTS_PG18_PGBOUNCER_ZUSTAND_AND_HARDWARE_SPECS.md`
+
+> **ЖЁСТКОЕ ПРАВИЛО (ЗАПРЕТ СКИММИНГА):** До ЛЮБОГО анализа, правки или вывода физически прочитай **КАЖДЫЙ** файл выше ЦЕЛИКОМ (`read_file` чанками до EOF), а также все документы, библии, скиллы и целевые файлы, указанные в ТЗ, плане или сообщении L1. Нельзя «вспоминать по памяти», опираться на сводку или пропускать файл. Если путь не найден — найди через `batch_search` и укажи явно, не скипай молча. При спавне субагентов передавай этот список явно и проверяй факт чтения. В отчёте обязательна строка `Прочитано целиком ДО работы: <пути>` — без неё сдача = БРАК и возврат.
 
 ## Core Invariants
 1. **Native PostgreSQL 18 only (`127.0.0.1:5432`):** PGlite is NOT used or installed. Folder `dente-db/` is a dead PGlite corpse — never read or write it. Server binaries are NOT declared in `package.json` (`npm ci` will not install PG binaries).

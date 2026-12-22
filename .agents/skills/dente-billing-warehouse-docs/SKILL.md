@@ -7,11 +7,13 @@ description: >-
 ---
 # DENTE Billing, Payroll, Warehouse & Documents
 
-## Mandatory Reading (before coding)
+## Mandatory Reading (before coding — STRICT FOR ALL AGENTS & SUBAGENTS)
 - `.agents/BILLING_AND_FINANCE.md`
 - `.agents/WAREHOUSE_AND_SUPPLY.md`
 - `.agents/DOCUMENTS_LIFECYCLE.md`
 - `.agents/architecture/v2-horizon/08M_COMPETITIVE_PARITY_PLUS_UX_PAYROLL_WAREHOUSE_AND_SECURITY_WAVES.md`
+
+> **ЖЁСТКОЕ ПРАВИЛО (ЗАПРЕТ СКИММИНГА):** До ЛЮБОГО анализа, правки или вывода физически прочитай **КАЖДЫЙ** файл выше ЦЕЛИКОМ (`read_file` чанками до EOF), а также все документы, библии, скиллы и целевые файлы, указанные в ТЗ, плане или сообщении L1. Нельзя «вспоминать по памяти», опираться на сводку или пропускать файл. Если путь не найден — найди через `batch_search` и укажи явно, не скипай молча. При спавне субагентов передавай этот список явно и проверяй факт чтения. В отчёте обязательна строка `Прочитано целиком ДО работы: <пути>` — без неё сдача = БРАК и возврат.
 
 ## Core Invariants
 1. **Zero Float Money:** `*Kopecks BIGINT` only; helpers strictly from `@dental/shared/src/money.ts` (`formatKopecksToRub`, `rublesToKopecks`, `basisPointsFromPercent`, `sumKopecks`). Ban manual `* 100`, `/ 100`, `* 0.01`, float `*Rub`.

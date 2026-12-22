@@ -7,9 +7,11 @@ description: >-
 ---
 # DENTE Auto-Imaging Ingest & Role Action Tasks (08P)
 
-## Mandatory Reading (before coding)
+## Mandatory Reading (before coding — STRICT FOR ALL AGENTS & SUBAGENTS)
 - `.agents/architecture/v2-horizon/08P_AUTO_IMAGING_INGEST_AND_ROLE_ACTION_TASKS_BLUEPRINT.md`
 - `.agents/rules/MANDATE.md`
+
+> **ЖЁСТКОЕ ПРАВИЛО (ЗАПРЕТ СКИММИНГА):** До ЛЮБОГО анализа, правки или вывода физически прочитай **КАЖДЫЙ** файл выше ЦЕЛИКОМ (`read_file` чанками до EOF), а также все документы, библии, скиллы и целевые файлы, указанные в ТЗ, плане или сообщении L1. Нельзя «вспоминать по памяти», опираться на сводку или пропускать файл. Если путь не найден — найди через `batch_search` и укажи явно, не скипай молча. При спавне субагентов передавай этот список явно и проверяй факт чтения. В отчёте обязательна строка `Прочитано целиком ДО работы: <пути>` — без неё сдача = БРАК и возврат.
 
 ## Core Invariants
 1. **Zero Phantom Patients:** Background ingest MUST set `autoCreateDraftIfNotFound: false`. Any study with confidence `< 92%`, birth-year mismatch (`-45`), or homonyms goes to `unmatched_imaging_inbox` with preview + 1-tap manual binding (zero blind `.limit(1)`).

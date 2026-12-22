@@ -7,11 +7,13 @@ description: >-
 ---
 # DENTE Route Topology, Gates, agy-fast & Trackers
 
-## Mandatory Reading (before coding)
+## Mandatory Reading (before coding — STRICT FOR ALL AGENTS & SUBAGENTS)
 - `.agents/architecture/v2-horizon/05C_ROUTE_TOPOLOGY_ORPHANS_DUPLICATES_AND_WIRE_TO_UI_AUDIT.md`
 - `.agents/API_ROUTES_CATALOG.md` (relevant section via `batch_search`)
 - `.agents/COMMANDS_AND_TESTS.md`
 - `.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md` and `SYSTEMIC_ROT_RATCHET.md`
+
+> **ЖЁСТКОЕ ПРАВИЛО (ЗАПРЕТ СКИММИНГА):** До ЛЮБОГО анализа, правки или вывода физически прочитай **КАЖДЫЙ** файл выше ЦЕЛИКОМ (`read_file` чанками до EOF; для огромного `API_ROUTES_CATALOG.md` — нужный раздел целиком), а также все документы, библии, скиллы и целевые файлы, указанные в ТЗ, плане или сообщении L1. Нельзя «вспоминать по памяти», опираться на сводку или пропускать файл. Если путь не найден — найди через `batch_search` и укажи явно, не скипай молча. При спавне субагентов передавай этот список явно и проверяй факт чтения. В отчёте обязательна строка `Прочитано целиком ДО работы: <пути>` — без неё сдача = БРАК и возврат.
 
 ## Core Invariants
 1. **3× Route Closure (`05C`):** Before touching a route, search `batch_search` + `trace_path` + `05C`. Keep 1 canonical URL (0 alias clones, 0 blind `fetch(url)`). Wire every new route immediately to `*Api.ts`/UI + verify `check:route-callers` (`--live`) and `openapi:generate`. **BAN adding new routes to `KNOWN_DEAD_ROUTES`**; Boy-Scout `-1..5` orphan/alias cleanups in the same domain.
