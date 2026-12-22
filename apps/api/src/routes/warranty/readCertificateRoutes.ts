@@ -226,26 +226,24 @@ async function resolvePublicCertificate(certNum: string): Promise<PublicCertific
 
 async function fetchPublicClinicInfo(organizationId: string) {
 	return withTenantReadCtx(organizationId, async (tx) => {
-		const [[clinicOrg], [clinicRow]] = await Promise.all([
-			tx
-				.select({
-					name: organizations.name,
-					legalAddress: organizations.legalAddress,
-					medicalLicenseNumber: organizations.medicalLicenseNumber,
-					email: organizations.email,
-					website: organizations.website,
-				})
-				.from(organizations)
-				.where(eq(organizations.id, organizationId))
-				.limit(1),
-			tx
-				.select({
-					phone: clinics.phone,
-				})
-				.from(clinics)
-				.where(eq(clinics.organizationId, organizationId))
-				.limit(1),
-		]);
+		const [clinicOrg] = await tx
+			.select({
+				name: organizations.name,
+				legalAddress: organizations.legalAddress,
+				medicalLicenseNumber: organizations.medicalLicenseNumber,
+				email: organizations.email,
+				website: organizations.website,
+			})
+			.from(organizations)
+			.where(eq(organizations.id, organizationId))
+			.limit(1);
+		const [clinicRow] = await tx
+			.select({
+				phone: clinics.phone,
+			})
+			.from(clinics)
+			.where(eq(clinics.organizationId, organizationId))
+			.limit(1);
 		return { clinicOrg, clinicRow };
 	});
 }

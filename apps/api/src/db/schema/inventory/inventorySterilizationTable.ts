@@ -55,6 +55,10 @@ export const sterilizationLogs = pgTable(
 			t.organizationId,
 			t.createdAt,
 		),
+		orgTimestampIdx: index("idx_sterilization_logs_org_timestamp").on(
+			t.organizationId,
+			t.timestamp.desc(),
+		),
 	}),
 );
 
@@ -95,6 +99,10 @@ export const preSterilizationCleaningLogs = pgTable(
 		),
 		timestampIdx: index("pre_sterilization_cleaning_logs_timestamp_idx").on(
 			t.timestamp,
+		),
+		orgTimestampIdx: index("idx_pre_sterilization_cleaning_logs_org_timestamp").on(
+			t.organizationId,
+			t.timestamp.desc(),
 		),
 	}),
 );

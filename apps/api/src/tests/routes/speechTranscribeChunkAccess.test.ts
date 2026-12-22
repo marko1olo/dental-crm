@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
-import { organizations, patients, visits } from "../../db/schema.js";
+import { organizations, patients, users, visits } from "../../db/schema.js";
 import { TOKEN_SECRET } from "../../routes/auth.js";
 import { registerSpeechRoutes } from "../../routes/speech.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { resetSpeechTranscriptionCacheForRestart } from "../../speech/storage.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
@@ -67,6 +68,7 @@ const ORG_A = fixtureUuid(FIXTURE, 1);
 const ORG_B = fixtureUuid(FIXTURE, 2);
 const PATIENT_A = fixtureUuid(FIXTURE, 3);
 const VISIT_A = fixtureUuid(FIXTURE, 4);
+const RECEPTIONIST_A = fixtureUuid(FIXTURE, 7);
 
 function chunkPayload(overrides: Record<string, unknown> = {}) {
 	return {
@@ -136,6 +138,13 @@ describe("доступ к записи фрагмента диктовки", () 
 					organizationId: ORG_A,
 					patientId: PATIENT_A,
 					status: "draft",
+				});
+				await db.insert(users).values({
+					id: RECEPTIONIST_A,
+					organizationId: ORG_A,
+					fullName: "Регистратор Диктовки",
+					role: "receptionist",
+					isActive: true,
 				});
 			});
 			await withFixtureTenant(ORG_B, async () => {
@@ -235,22 +244,21 @@ describe("доступ к записи фрагмента диктовки", () 
 	test("с действующим токеном регистратора/администратора фрагмент диктовки сохраняется (Мандат 8e, 8n)", async () => {
 		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
-		const staffTokenReceptionist = signToken(
-			{
-				organizationId: ORG_A,
-				userId: fixtureUuid(FIXTURE, 7),
+		const receptionistSession = await issueStaffSession({
+			organizationId: ORG_A,
+			user: {
+				id: RECEPTIONIST_A,
+				fullName: "Регистратор Диктовки",
 				role: "receptionist",
-				clinicalRole: null,
 			},
-			TOKEN_SECRET(),
-		);
+		});
 
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/speech/transcribe-chunk",
 			headers: {
 				"x-dente-clinic-token": tokenOrgA,
-				"x-dente-staff-token": staffTokenReceptionist,
+				"x-dente-staff-token": receptionistSession.staffToken,
 			},
 			payload: chunkPayload({
 				localTranscript: "Пациент записан на консультацию к терапевту.",

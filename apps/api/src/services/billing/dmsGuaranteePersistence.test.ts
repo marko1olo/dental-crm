@@ -7,14 +7,11 @@
 import { randomUUID } from "node:crypto";
 import { strict as assert } from "node:assert";
 import { after, before, describe, it } from "node:test";
-import Fastify from "fastify";
 import { insuranceRoutes } from "../../routes/insurance.js";
 import { idempotencyPlugin } from "../../plugins/idempotencyPlugin.js";
-import { authTokenSecret } from "../../security/authSecret.js";
-import { signToken } from "../../utils/cryptoHelper.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { and, eq } from "drizzle-orm";
-import { db } from "../../db/client.js";
-import { dmsGuaranteeLetters, organizations, patients } from "../../db/schema.js";
+import { dmsGuaranteeLetters, organizations, patients, users } from "../../db/schema.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -36,16 +33,6 @@ async function buildTestApp() {
 	return app;
 }
 
-function createStaffHeaders(organizationId: string, userId = TEST_USER_ID, role = "admin") {
-	const token = signToken(
-		{ organizationId, userId, role },
-		authTokenSecret(),
-	);
-	return {
-		"x-dente-staff-token": token,
-	};
-}
-
 describe("DMS Guarantee Letters — PostgreSQL Persistence & ACID Limits", () => {
 	before(async () => {
 		await purgeFixtureOrganizations([ORG_ID]);
@@ -58,19 +45,26 @@ describe("DMS Guarantee Letters — PostgreSQL Persistence & ACID Limits", () =>
 	it("persists guarantee letter for SOGAZ, reads from DB, records usage, and prevents overflow", async () => {
 		const orgId = ORG_ID;
 		const app = await buildTestApp();
-		const headers = createStaffHeaders(orgId);
 
 		let testPatientId = "";
 		let testPatientFullName = "Иванов Иван Дмитриевич (ДМС Тест)";
 
-		await withFixtureTenant(orgId, async () => {
-			await db.insert(organizations).values({
+		await withFixtureTenant(orgId, async (tx) => {
+			await tx.insert(organizations).values({
 				id: orgId,
 				name: "Тестовая Стоматология ДМС",
 				loginId: `test_dms_org_${Date.now()}`,
 			});
 
-			const [testPatient] = await db
+			await tx.insert(users).values({
+				id: TEST_USER_ID,
+				organizationId: orgId,
+				fullName: "Администратор ДМС Тест",
+				role: "admin",
+				isActive: true,
+			});
+
+			const [testPatient] = await tx
 				.insert(patients)
 				.values({
 					organizationId: orgId,
@@ -83,6 +77,18 @@ describe("DMS Guarantee Letters — PostgreSQL Persistence & ACID Limits", () =>
 			assert.ok(testPatient, "Test patient must be created in DB");
 			testPatientId = testPatient.id;
 		});
+
+		const issuedSession = await issueStaffSession({
+			organizationId: orgId,
+			user: {
+				id: TEST_USER_ID,
+				fullName: "Администратор ДМС Тест",
+				role: "admin",
+			},
+		});
+		const headers = {
+			"x-dente-staff-token": issuedSession.staffToken,
+		};
 
 		const testPatient = { id: testPatientId, fullName: testPatientFullName };
 
@@ -132,10 +138,12 @@ describe("DMS Guarantee Letters — PostgreSQL Persistence & ACID Limits", () =>
 		const letterId = createJson.id;
 
 		// 2.1 Verify direct DB persistence of kopecks (Mandate 8bm)
-		const [dbRow] = await db
-			.select()
-			.from(dmsGuaranteeLetters)
-			.where(eq(dmsGuaranteeLetters.id, letterId));
+		const [dbRow] = await withFixtureTenant(orgId, async (tx) =>
+			tx
+				.select()
+				.from(dmsGuaranteeLetters)
+				.where(and(eq(dmsGuaranteeLetters.id, letterId), eq(dmsGuaranteeLetters.organizationId, orgId))),
+		);
 		assert.ok(dbRow, "Letter must exist in DB");
 		assert.equal(dbRow.maxCoverageKopecks, 10000000n, "maxCoverageKopecks must be 10000000 in DB");
 		assert.equal(dbRow.usedAmountKopecks, 0n, "usedAmountKopecks must be 0 on creation in DB");

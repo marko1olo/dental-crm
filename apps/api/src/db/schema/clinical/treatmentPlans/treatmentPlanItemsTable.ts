@@ -171,6 +171,9 @@ export const treatmentItems = pgTable(
 			t.treatmentPlanItemId,
 		),
 		invoiceIdIdx: index("treatment_items_invoice_id_idx").on(t.invoiceId),
+		orgInvoicePartialIdx: index("idx_treatment_items_org_invoice_partial")
+			.on(t.organizationId, t.invoiceId)
+			.where(sql`${t.invoiceId} IS NOT NULL`),
 		serviceIdIdx: index("treatment_items_service_id_idx").on(t.serviceId),
 		plannedDoctorUserIdIdx: index(
 			"treatment_items_planned_doctor_user_id_idx",

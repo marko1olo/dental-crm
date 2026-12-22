@@ -424,6 +424,7 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 			const res = await app.inject({
 				method: "POST",
 				url: "/api/portal/auth/send-otp",
+				remoteAddress: testIp,
 				headers: { "x-forwarded-for": testIp },
 				payload: { phone: `+7 999 111-00-0${i}`, organizationId: ORG_A },
 			});
@@ -434,6 +435,7 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 		const rateLimitedRes = await app.inject({
 			method: "POST",
 			url: "/api/portal/auth/send-otp",
+			remoteAddress: testIp,
 			headers: { "x-forwarded-for": testIp },
 			payload: { phone: "+7 999 111-00-99", organizationId: ORG_A },
 		});
@@ -449,6 +451,7 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 			const res = await app.inject({
 				method: "POST",
 				url: "/api/portal/auth/send-otp",
+				remoteAddress: `198.51.100.${10 + i}`,
 				headers: { "x-forwarded-for": `198.51.100.${10 + i}` },
 				payload: { phone: targetPhone, organizationId: ORG_A },
 			});
@@ -468,6 +471,7 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 		const fourthRes = await app.inject({
 			method: "POST",
 			url: "/api/portal/auth/send-otp",
+			remoteAddress: "198.51.100.99",
 			headers: { "x-forwarded-for": "198.51.100.99" },
 			payload: { phone: targetPhone, organizationId: ORG_A },
 		});

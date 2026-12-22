@@ -23,10 +23,11 @@ import { signTreatmentPlanPepSchema } from "./pepTypes.js";
 import { isValidUuid, kopecksToRubles } from "@dental/shared";
 
 export async function handleSignTreatmentPlanPep(
-	request: FastifyRequest<{ Params: { id: string } }>,
+	request: FastifyRequest,
 	reply: FastifyReply,
 	organizationId: string,
 	tx?: TenantDb,
+	planIdParam?: string,
 ) {
 	const idempotencyKey = extractIdempotencyKey(request);
 	if (idempotencyKey) {
@@ -39,7 +40,8 @@ export async function handleSignTreatmentPlanPep(
 		reply.header("Idempotency-Key", idempotencyKey);
 	}
 
-	const planId = request.params.id?.trim();
+	const paramsObj = request.params && typeof request.params === "object" ? request.params : null;
+	const planId = (planIdParam ?? (paramsObj && "id" in paramsObj && typeof paramsObj.id === "string" ? paramsObj.id : "")).trim();
 	if (!planId || !isValidUuid(planId)) {
 		return reply.code(400).send({
 			error: "ValidationError",
@@ -119,31 +121,29 @@ export async function handleSignTreatmentPlanPep(
 			}
 		}
 
-		const [[patientRow], loadedItems, loadedStages] = await Promise.all([
-			executor
-				.select({ id: patients.id, fullName: patients.fullName, phone: patients.phone })
-				.from(patients)
-				.where(and(eq(patients.id, planToLock.patientId), eq(patients.organizationId, organizationId)))
-				.limit(1),
-			executor
-				.select()
-				.from(treatmentPlanItemsNew)
-				.where(
-					and(
-						eq(treatmentPlanItemsNew.planId, planId),
-						eq(treatmentPlanItemsNew.organizationId, organizationId),
-					),
+		const [patientRow] = await executor
+			.select({ id: patients.id, fullName: patients.fullName, phone: patients.phone })
+			.from(patients)
+			.where(and(eq(patients.id, planToLock.patientId), eq(patients.organizationId, organizationId)))
+			.limit(1);
+		const loadedItems = await executor
+			.select()
+			.from(treatmentPlanItemsNew)
+			.where(
+				and(
+					eq(treatmentPlanItemsNew.planId, planId),
+					eq(treatmentPlanItemsNew.organizationId, organizationId),
 				),
-			executor
-				.select()
-				.from(treatmentPlanStages)
-				.where(
-					and(
-						eq(treatmentPlanStages.planId, planId),
-						eq(treatmentPlanStages.organizationId, organizationId),
-					),
+			);
+		const loadedStages = await executor
+			.select()
+			.from(treatmentPlanStages)
+			.where(
+				and(
+					eq(treatmentPlanStages.planId, planId),
+					eq(treatmentPlanStages.organizationId, organizationId),
 				),
-		]);
+			);
 
 		const patientFullName = data.signerName || patientRow?.fullName || "Пациент";
 		const targetPhone = data.phone || patientRow?.phone || "";

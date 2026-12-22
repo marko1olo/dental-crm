@@ -186,6 +186,11 @@ export const crmLeads = pgTable(
 		stageEnteredAtIdx: index("crm_leads_stage_entered_at_idx").on(
 			t.stageEnteredAt,
 		),
+		orgStatusCreatedIdx: index("idx_crm_leads_org_status_created").on(
+			t.organizationId,
+			t.status,
+			t.createdAt.desc(),
+		),
 	}),
 );
 

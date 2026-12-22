@@ -78,6 +78,9 @@ export const patientInvoices = pgTable(
 			t.updatedAt,
 			t.id,
 		),
+		orgVisitPartialIdx: index("idx_patient_invoices_org_visit_partial")
+			.on(t.organizationId, t.visitId)
+			.where(sql`${t.visitId} IS NOT NULL`),
 	}),
 );
 

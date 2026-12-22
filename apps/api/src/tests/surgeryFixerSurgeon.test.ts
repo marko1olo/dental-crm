@@ -9,8 +9,16 @@ import { linkBillingAndOdontogram } from "../routes/clinicalImplants/installatio
 import { registerPassportRoute } from "../routes/clinicalImplants/passportRoute.js";
 import { registerInstallationRoute } from "../routes/clinicalImplants/installationRoute.js";
 import type { DbExecutor } from "../services/treatmentConsumables/types.js";
+import { organizations, users } from "../db/schema.js";
+import { issueStaffSession } from "../security/staffSessionService.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import { authTokenSecret } from "../security/authSecret.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "./support/fixtureOrganizations.js";
+import { createTenantTestApp } from "./support/tenantTestApp.js";
 
 describe("surgeryFixerSurgeon — Red Team Invariants & DoD Gates", () => {
 	const secret = authTokenSecret();
@@ -76,6 +84,9 @@ describe("surgeryFixerSurgeon — Red Team Invariants & DoD Gates", () => {
 							limit: async () => [],
 							orderBy: () => ({
 								limit: async () => [],
+								for: () => ({
+									limit: async () => [],
+								}),
 							}),
 						}),
 					}),
@@ -156,48 +167,85 @@ describe("surgeryFixerSurgeon — Red Team Invariants & DoD Gates", () => {
 
 	describe("3. Atomic Idempotency-Key & Deciduous Gate (Mandates 8bo, 8zp, SEV-1, SEV-2)", () => {
 		test("installationRoute rejects deciduous tooth in teeth array or toothNumberFdi with 422", async () => {
-			const app = Fastify();
+			const testOrgId = fixtureUuid("surgeryFixerSurgeon", 1);
+			const doctorUserId = fixtureUuid("surgeryFixerSurgeon", 2);
+			await purgeFixtureOrganizations([testOrgId]);
+
+			const app = createTenantTestApp();
 			registerInstallationRoute(app);
+			await app.ready();
 
-			const singleDeciduousRes = await app.inject({
-				method: "POST",
-				url: "/api/clinical/implants/installations",
-				headers: {
-					...authHeaders,
-				},
-				payload: {
-					patientId: "a0000000-0000-0000-0000-000000000001",
-					toothNumberFdi: 54,
-					implantBrand: "Osstem",
-					implantDiameterMm: 4.0,
-					implantLengthMm: 10.0,
-					finalInsertionTorqueNcm: 35,
-				},
-			});
+			try {
+				await withFixtureTenant(testOrgId, async (tx) => {
+					await tx.insert(organizations).values({
+						id: testOrgId,
+						name: "Клиника Хирургии Тест",
+					});
+					await tx.insert(users).values({
+						id: doctorUserId,
+						organizationId: testOrgId,
+						fullName: "Хирург-имплантолог Тестов",
+						role: "doctor",
+						isActive: true,
+						isMedicalWorker: true,
+						canSignMedicalRecords: true,
+					});
+				});
 
-			assert.strictEqual(singleDeciduousRes.statusCode, 422);
-			const singleBody = singleDeciduousRes.json();
-			assert.strictEqual(singleBody.error, "DeciduousToothImplantForbidden");
+				const doctorSession = await issueStaffSession({
+					organizationId: testOrgId,
+					user: {
+						id: doctorUserId,
+						fullName: "Хирург-имплантолог Тестов",
+						role: "doctor",
+						isMedicalWorker: true,
+						canSignMedicalRecords: true,
+					},
+				});
+				const staffHeaders = {
+					"x-dente-clinic-token": signToken({ organizationId: testOrgId }, secret),
+					"x-dente-staff-token": doctorSession.staffToken,
+				};
 
-			const batchDeciduousRes = await app.inject({
-				method: "POST",
-				url: "/api/clinical/implants/installations/batch",
-				headers: {
-					...authHeaders,
-				},
-				payload: {
-					patientId: "a0000000-0000-0000-0000-000000000001",
-					teeth: [46, 75],
-					implantBrand: "Osstem",
-					implantDiameterMm: 4.0,
-					implantLengthMm: 10.0,
-					finalInsertionTorqueNcm: 35,
-				},
-			});
+				const singleDeciduousRes = await app.inject({
+					method: "POST",
+					url: "/api/clinical/implants/installations",
+					headers: staffHeaders,
+					payload: {
+						patientId: "a0000000-0000-0000-0000-000000000001",
+						toothNumberFdi: 54,
+						implantBrand: "Osstem",
+						implantDiameterMm: 4.0,
+						implantLengthMm: 10.0,
+						finalInsertionTorqueNcm: 35,
+					},
+				});
 
-			assert.strictEqual(batchDeciduousRes.statusCode, 422);
-			const batchBody = batchDeciduousRes.json();
-			assert.strictEqual(batchBody.error, "DeciduousToothImplantForbidden");
+				assert.strictEqual(singleDeciduousRes.statusCode, 422, singleDeciduousRes.body);
+				const singleBody = singleDeciduousRes.json();
+				assert.strictEqual(singleBody.error, "DeciduousToothImplantForbidden");
+
+				const batchDeciduousRes = await app.inject({
+					method: "POST",
+					url: "/api/clinical/implants/installations/batch",
+					headers: staffHeaders,
+					payload: {
+						patientId: "a0000000-0000-0000-0000-000000000001",
+						teeth: [46, 75],
+						implantBrand: "Osstem",
+						implantDiameterMm: 4.0,
+						implantLengthMm: 10.0,
+						finalInsertionTorqueNcm: 35,
+					},
+				});
+
+				assert.strictEqual(batchDeciduousRes.statusCode, 422, batchDeciduousRes.body);
+				const batchBody = batchDeciduousRes.json();
+				assert.strictEqual(batchBody.error, "DeciduousToothImplantForbidden");
+			} finally {
+				await app.close();
+				await purgeFixtureOrganizations([testOrgId]);
+			}
 		});
 	});
 

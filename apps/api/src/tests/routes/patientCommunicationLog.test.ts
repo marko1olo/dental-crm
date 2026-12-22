@@ -31,7 +31,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../../db/client.js";
+import { db, dbRaw } from "../../db/client.js";
 import {
 	communicationEvents,
 	organizations,
@@ -336,6 +336,7 @@ describe("журнал обращений пациента", () => {
 			ORG_MINE,
 			PATIENT_MAIN,
 			100,
+			dbRaw,
 		).toSQL().sql;
 
 		// Отбор по пациенту обязан идти по колонке ВНЕШНЕЙ таблицы. Голое
@@ -353,6 +354,7 @@ describe("журнал обращений пациента", () => {
 		const totalsSql = buildPatientCommunicationTotalsQuery(
 			ORG_MINE,
 			PATIENT_MAIN,
+			dbRaw,
 		).toSQL().sql;
 		assert.match(totalsSql, /"communication_events"\."status"/);
 		assert.match(totalsSql, /"communication_events"\."created_at"/);

@@ -236,6 +236,9 @@ export const advanceDepositTaggings = pgTable(
 		patientIdIdx: index("advance_deposit_taggings_patient_id_idx").on(
 			t.patientId,
 		),
+		orgPatientOpenIdx: index("idx_advance_deposit_taggings_org_patient_open")
+			.on(t.organizationId, t.patientId, t.id)
+			.where(sql`${t.allocationStatus} IN ('unallocated', 'pinned')`),
 	}),
 );
 

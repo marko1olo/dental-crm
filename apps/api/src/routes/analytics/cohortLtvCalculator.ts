@@ -45,49 +45,48 @@ export async function calculateCohortLtv(
 		const cohortMonthBucket = sql`date_trunc('month', ${inClinicZone(patients.createdAt, cohortZone)})`;
 		const monthOffsetExpr = sql<number>`greatest(0, (date_part('year', age(coalesce(${payments.paidAt}, ${payments.createdAt}), ${patients.createdAt})) * 12 + date_part('month', age(coalesce(${payments.paidAt}, ${payments.createdAt}), ${patients.createdAt})))::int)`;
 
-		const [cohortPatientsRaw, cohortPaymentsRaw] = await Promise.all([
-			tx
-				.select({
-					cohortMonth: sql<string>`to_char(${cohortMonthBucket}, 'YYYY-MM')`,
-					patientCount: sql<number>`count(distinct ${patients.id})::int`,
-				})
-				.from(patients)
-				.where(
-					and(
-						eq(patients.organizationId, orgId),
-						gte(patients.createdAt, ltvStartDate),
-						isNotSandboxPatientSql(),
-					),
-				)
-				.groupBy(cohortMonthBucket)
-				.orderBy(cohortMonthBucket),
-			tx
-				.select({
-					cohortMonth: sql<string>`to_char(${cohortMonthBucket}, 'YYYY-MM')`,
-					monthOffset: monthOffsetExpr,
-					exactNetKopecks: sql<number>`coalesce(sum(${paymentSignedExactFlowKopecksSql()}), 0)::bigint`,
-					legacyNetRub: sql<string>`coalesce(sum(${paymentSignedLegacyFlowRubSql()}), 0)`,
-				})
-				.from(patients)
-				.innerJoin(
-					payments,
-					and(
-						eq(payments.patientId, patients.id),
-						eq(payments.organizationId, orgId),
-						inArray(payments.status, ["paid", "refunded"]),
-						isNotSandboxPaymentSql(),
-						sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${orgId} and pi.status in ('voided', 'cancelled')))`,
-					),
-				)
-				.where(
-					and(
-						eq(patients.organizationId, orgId),
-						gte(patients.createdAt, ltvStartDate),
-						isNotSandboxPatientSql(),
-					),
-				)
-				.groupBy(cohortMonthBucket, monthOffsetExpr),
-		]);
+		const cohortPatientsRaw = await tx
+			.select({
+				cohortMonth: sql<string>`to_char(${cohortMonthBucket}, 'YYYY-MM')`,
+				patientCount: sql<number>`count(distinct ${patients.id})::int`,
+			})
+			.from(patients)
+			.where(
+				and(
+					eq(patients.organizationId, orgId),
+					gte(patients.createdAt, ltvStartDate),
+					isNotSandboxPatientSql(),
+				),
+			)
+			.groupBy(cohortMonthBucket)
+			.orderBy(cohortMonthBucket);
+
+		const cohortPaymentsRaw = await tx
+			.select({
+				cohortMonth: sql<string>`to_char(${cohortMonthBucket}, 'YYYY-MM')`,
+				monthOffset: monthOffsetExpr,
+				exactNetKopecks: sql<number>`coalesce(sum(${paymentSignedExactFlowKopecksSql()}), 0)::bigint`,
+				legacyNetRub: sql<string>`coalesce(sum(${paymentSignedLegacyFlowRubSql()}), 0)`,
+			})
+			.from(patients)
+			.innerJoin(
+				payments,
+				and(
+					eq(payments.patientId, patients.id),
+					eq(payments.organizationId, orgId),
+					inArray(payments.status, ["paid", "refunded"]),
+					isNotSandboxPaymentSql(),
+					sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${orgId} and pi.status in ('voided', 'cancelled')))`,
+				),
+			)
+			.where(
+				and(
+					eq(patients.organizationId, orgId),
+					gte(patients.createdAt, ltvStartDate),
+					isNotSandboxPatientSql(),
+				),
+			)
+			.groupBy(cohortMonthBucket, monthOffsetExpr);
 
 		return { cohortZone, cohortPatientsRaw, cohortPaymentsRaw };
 	};
@@ -116,7 +115,10 @@ export async function calculateCohortLtv(
 			const [yearStr, monthStr] = key.split("-");
 			const yearNum = yearStr ? parseInt(yearStr, 10) : now.getFullYear();
 			const monthIdx = monthStr ? parseInt(monthStr, 10) - 1 : 0;
-			const label = (RU_MONTHS as readonly string[])[monthIdx] ?? key;
+			const label: string =
+				monthIdx >= 0 && monthIdx < RU_MONTHS.length
+					? (RU_MONTHS[monthIdx] ?? key)
+					: key;
 
 			// Честный возраст когорты в месяцах
 			const cohortAgeMonths = Math.max(

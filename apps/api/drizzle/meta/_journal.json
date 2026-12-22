@@ -673,6 +673,13 @@
       "when": 1798920000000,
       "tag": "0351_fix_0320_bypass_rls_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1798921000000,
+      "tag": "0352_hot_path_composite_indexes",
+      "breakpoints": true
     }
   ]
 }

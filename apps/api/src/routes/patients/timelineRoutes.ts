@@ -102,22 +102,83 @@ export function registerPatientTimelineRoutes(app: FastifyInstance) {
 			}
 
 			const visits = await tx
-				.select()
+				.select({
+					id: visitDiaries.id,
+					organizationId: visitDiaries.organizationId,
+					visitId: visitDiaries.visitId,
+					patientId: visitDiaries.patientId,
+					draftAuthorId: visitDiaries.draftAuthorId,
+					authorId: visitDiaries.authorId,
+					doctorId: visitDiaries.doctorId,
+					complaint: visitDiaries.complaint,
+					anamnesis: visitDiaries.anamnesis,
+					statusLocalis: visitDiaries.statusLocalis,
+					diagnosisIcd10: visitDiaries.diagnosisIcd10,
+					diagnosisTooth: visitDiaries.diagnosisTooth,
+					treatmentDescription: visitDiaries.treatmentDescription,
+					complications: visitDiaries.complications,
+					comorbidities: visitDiaries.comorbidities,
+					content: visitDiaries.content,
+					isLocked: visitDiaries.isLocked,
+					lockedAt: visitDiaries.lockedAt,
+					lockedByUserId: visitDiaries.lockedByUserId,
+					coSignedByUserId: visitDiaries.coSignedByUserId,
+					diaryHash: visitDiaries.diaryHash,
+					instrumentTrayBarcode: visitDiaries.instrumentTrayBarcode,
+					version: visitDiaries.version,
+					isSynced: visitDiaries.isSynced,
+					updatedAt: visitDiaries.updatedAt,
+					createdAt: visitDiaries.createdAt,
+				})
 				.from(visitDiaries)
-				.where(and(eq(visitDiaries.patientId, patientId), eq(visitDiaries.organizationId, orgId)));
+				.where(and(eq(visitDiaries.patientId, patientId), eq(visitDiaries.organizationId, orgId)))
+				.orderBy(desc(visitDiaries.createdAt))
+				.limit(100);
 
 			const plans = await tx
 				.select()
 				.from(treatmentPlans)
-				.where(and(eq(treatmentPlans.patientId, patientId), eq(treatmentPlans.organizationId, orgId)));
+				.where(and(eq(treatmentPlans.patientId, patientId), eq(treatmentPlans.organizationId, orgId)))
+				.orderBy(desc(treatmentPlans.createdAt))
+				.limit(50);
 
 			const invoices = await tx
 				.select()
 				.from(patientInvoices)
-				.where(and(eq(patientInvoices.patientId, patientId), eq(patientInvoices.organizationId, orgId)));
+				.where(and(eq(patientInvoices.patientId, patientId), eq(patientInvoices.organizationId, orgId)))
+				.orderBy(desc(patientInvoices.createdAt))
+				.limit(100);
 
 			const documents = await tx
-				.select()
+				.select({
+					id: generatedDocuments.id,
+					organizationId: generatedDocuments.organizationId,
+					patientId: generatedDocuments.patientId,
+					visitId: generatedDocuments.visitId,
+					kind: generatedDocuments.kind,
+					status: generatedDocuments.status,
+					title: generatedDocuments.title,
+					storagePath: generatedDocuments.storagePath,
+					totalAmountKopecks: generatedDocuments.totalAmountKopecks,
+					taxYear: generatedDocuments.taxYear,
+					issuedAt: generatedDocuments.issuedAt,
+					issuedSnapshotSha256: generatedDocuments.issuedSnapshotSha256,
+					issuedSnapshotCreatedAt: generatedDocuments.issuedSnapshotCreatedAt,
+					issuedByUserId: generatedDocuments.issuedByUserId,
+					voidedAt: generatedDocuments.voidedAt,
+					cdaXmlSha256: generatedDocuments.cdaXmlSha256,
+					cdaTemplateOid: generatedDocuments.cdaTemplateOid,
+					cdaDocumentVersion: generatedDocuments.cdaDocumentVersion,
+					doctorSignedAt: generatedDocuments.doctorSignedAt,
+					moSignedAt: generatedDocuments.moSignedAt,
+					frozenPdfPath: generatedDocuments.frozenPdfPath,
+					frozenPdfSha256: generatedDocuments.frozenPdfSha256,
+					frozenPdfSizeBytes: generatedDocuments.frozenPdfSizeBytes,
+					stampedPdfPath: generatedDocuments.stampedPdfPath,
+					stampedPdfSha256: generatedDocuments.stampedPdfSha256,
+					legalSignatureClass: generatedDocuments.legalSignatureClass,
+					createdAt: generatedDocuments.createdAt,
+				})
 				.from(generatedDocuments)
 				.where(
 					and(
@@ -125,7 +186,9 @@ export function registerPatientTimelineRoutes(app: FastifyInstance) {
 						eq(generatedDocuments.organizationId, orgId),
 						eq(generatedDocuments.status, "issued"),
 					),
-				);
+				)
+				.orderBy(desc(generatedDocuments.createdAt))
+				.limit(100);
 
 			const patientAppointments = await tx
 				.select({
@@ -140,7 +203,8 @@ export function registerPatientTimelineRoutes(app: FastifyInstance) {
 				})
 				.from(appointments)
 				.where(and(eq(appointments.patientId, patientId), eq(appointments.organizationId, orgId)))
-				.orderBy(desc(appointments.startsAt));
+				.orderBy(desc(appointments.startsAt))
+				.limit(100);
 
 			const clinicDoctors = await tx
 				.select({

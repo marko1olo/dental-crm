@@ -198,14 +198,12 @@ export async function registerAggregatorsRouteEndpoints(
 			const { slotsResult, channelConfig } = await withTenantReadCtx(
 				organizationId,
 				async (tx) => {
-					const [slots, cfg] = await Promise.all([
-						calculatePublicSlotsForAggregatorInTx(tx, {
-							organizationId,
-							channel: params.channel,
-							query,
-						}),
-						loadAggregatorConfigInTx(tx, organizationId, params.channel, false),
-					]);
+					const slots = await calculatePublicSlotsForAggregatorInTx(tx, {
+						organizationId,
+						channel: params.channel,
+						query,
+					});
+					const cfg = await loadAggregatorConfigInTx(tx, organizationId, params.channel, false);
 					return { slotsResult: slots, channelConfig: cfg };
 				},
 			);

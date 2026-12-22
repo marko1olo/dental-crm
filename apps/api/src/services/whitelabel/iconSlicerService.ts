@@ -66,8 +66,13 @@ function sanitizeHexColor(hex: string, fallback: string): string {
 function isProbablySvg(buf: Buffer): boolean {
 	// GOV-P1-11: проверяем только заголовок файла (первые 512 байт), а не весь бинарный PNG/JPEG
 	const head = buf.subarray(0, 512).toString("utf8").trimStart().toLowerCase();
-	if (head.startsWith("<svg") || head.startsWith("<?xml")) {
-		return head.includes("<svg");
+	if (
+		head.startsWith("<svg") ||
+		head.startsWith("<?xml") ||
+		head.startsWith("<!doctype") ||
+		head.startsWith("<!--")
+	) {
+		return head.includes("<svg") || /<!\s*doctype\s+svg\b/.test(head);
 	}
 	return false;
 }

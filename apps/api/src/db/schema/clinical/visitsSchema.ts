@@ -180,6 +180,11 @@ export const visitDiaries = pgTable(
 			t.organizationId,
 			t.visitId,
 		),
+		orgPatientCreatedIdx: index("idx_visit_diaries_org_patient_created").on(
+			t.organizationId,
+			t.patientId,
+			t.createdAt.desc(),
+		),
 	}),
 );
 
