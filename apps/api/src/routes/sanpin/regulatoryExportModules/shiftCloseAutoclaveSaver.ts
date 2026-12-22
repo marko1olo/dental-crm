@@ -4,9 +4,11 @@
  * Мандат 8b: строго <= 120 строк.
  */
 
+import crypto from "node:crypto";
 import type { TenantDb } from "../../../db/rls.js";
 import { sterilizationLogs } from "../../../db/schema.js";
 import { isPlainRecord, toPlainRecordOrNull } from "../../../lib/safeHttpJson.js";
+import { evaluateAutoclaveCycle } from "../sterilizationModules/sterilizationCycleEngine.js";
 import { executeSterilizationConsumablesDeduction } from "../sterilizationModules/sterilizationStockDeduction.js";
 
 function resolvePackagingType(raw?: string): string {
@@ -34,6 +36,7 @@ export async function saveShiftAutoclaveRecords(
 	body: Record<string, unknown>,
 	operatorId: string | null,
 	dateStr: string,
+	onDeductionWarning?: (msg: string) => void,
 ): Promise<number> {
 	const rawAutoclaveRecords =
 		body.autoclaveCycles ??
@@ -46,54 +49,82 @@ export async function saveShiftAutoclaveRecords(
 		: [];
 	if (autoclaveRecords.length === 0) return 0;
 
-	const sterilInserts = autoclaveRecords.map((f, idx: number) => {
+	const dateCompact = dateStr.replace(/-/g, "");
+	const prepared = autoclaveRecords.map((f, idx: number) => {
 		const sensors = toPlainRecordOrNull(f.sensors);
+		const rawTemp = f.targetTemperatureC ?? f.actualTemperatureCelsius ?? sensors?.actualTemperatureCelsius ?? "134.4";
+		const rawPressure = f.targetPressureBar ?? f.actualPressureBar ?? sensors?.actualPressureBar ?? "2.15";
+		const rawDuration = f.exposureTimeMinutes ?? f.actualExposureMinutes ?? sensors?.actualExposureMinutes ?? 5;
+		const tempNum = Number(rawTemp);
+		const pressNum = Number(rawPressure);
+		const durNum = Number(rawDuration);
+		const safeDuration = Number.isFinite(durNum) ? durNum : 5;
+		const passedIndicator = f.chemicalIndicator5Verified != null ? Boolean(f.chemicalIndicator5Verified) : true;
+		const bioTestResult = typeof f.biologicalTestResult === "string" ? f.biologicalTestResult : undefined;
+		const evaluation = evaluateAutoclaveCycle({
+			temperatureCelsius: Number.isFinite(tempNum) ? tempNum : 0,
+			pressureBar: Number.isFinite(pressNum) ? pressNum : null,
+			durationMin: safeDuration,
+			passedIndicator,
+			...(bioTestResult !== undefined ? { biologicalTestResult: bioTestResult } : {}),
+		});
+		const cycleNum = Number.isFinite(Number(f.cycleNumber)) && Number(f.cycleNumber) > 0 ? Number(f.cycleNumber) : idx + 1;
+		const barcode =
+			typeof f.pouchBatchNumber === "string" && f.pouchBatchNumber.trim().length > 0
+				? f.pouchBatchNumber.trim()
+				: `DNT-STER-${dateCompact}-${cycleNum}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+		const packagingType = resolvePackagingType(typeof f.packagingType === "string" ? f.packagingType : undefined);
+		const rawCount = f.packagedItemsCount ?? f.count ?? body.packagedItemsCount;
+		const numericCount = Number(rawCount);
+		const packsCount = Number.isFinite(numericCount) && numericCount > 0 ? numericCount : 1;
+
 		return {
-			organizationId,
-			deviceName: String(f.sterilizerBrandModel || f.deviceName || "Автоклав класс B"),
-			autoclaveId: String(f.sterilizerEquipmentId || f.sterilizerId || f.autoclaveId || "АК-01"),
-			cycleNumber: Number(f.cycleNumber) || idx + 1,
-			itemsDescription: String(
-				f.itemsDescriptionRu ||
-				f.itemsDescription ||
-				(f.packagedItemsCount
-					? `Стоматологический инструментарий (${f.packagedItemsCount} упак.)`
-					: "Стоматологический инструментарий смены"),
-			),
-			packagingType: resolvePackagingType(typeof f.packagingType === "string" ? f.packagingType : undefined),
-			cycleMode: resolveCycleMode(typeof (f.sterilizationProgram || f.cycleMode) === "string" ? String(f.sterilizationProgram || f.cycleMode) : undefined),
-			temperatureCelsius: String(
-				f.targetTemperatureC || f.actualTemperatureCelsius || sensors?.actualTemperatureCelsius || "134.4",
-			),
-			pressureBar: String(
-				f.targetPressureBar || f.actualPressureBar || sensors?.actualPressureBar || "2.15",
-			),
-			durationMin: Number(
-				f.exposureTimeMinutes || f.actualExposureMinutes || sensors?.actualExposureMinutes || 5,
-			),
-			indicatorType: "class5_integrating",
-			passedIndicator: f.chemicalIndicator5Verified != null ? Boolean(f.chemicalIndicator5Verified) : true,
-			status: "passed" as const,
-			barcode: String(f.pouchBatchNumber || `DNT-STER-${dateStr.replace(/-/g, "")}-${idx + 1}`),
-			operatorId,
+			cycleNum,
+			barcode,
+			packagingType,
+			packsCount,
+			insertRow: {
+				organizationId,
+				deviceName: String(f.sterilizerBrandModel || f.deviceName || "Автоклав класс B"),
+				autoclaveId: String(f.sterilizerEquipmentId || f.sterilizerId || f.autoclaveId || "АК-01"),
+				cycleNumber: cycleNum,
+				itemsDescription: String(
+					f.itemsDescriptionRu ||
+					f.itemsDescription ||
+					(f.packagedItemsCount
+						? `Стоматологический инструментарий (${f.packagedItemsCount} упак.)`
+						: "Стоматологический инструментарий смены"),
+				),
+				packagingType,
+				cycleMode: resolveCycleMode(typeof (f.sterilizationProgram || f.cycleMode) === "string" ? String(f.sterilizationProgram || f.cycleMode) : undefined),
+				temperatureCelsius: Number.isFinite(tempNum) ? String(tempNum) : "0",
+				pressureBar: Number.isFinite(pressNum) ? String(pressNum) : null,
+				durationMin: safeDuration,
+				indicatorType: "class5_integrating",
+				passedIndicator,
+				status: evaluation.status,
+				barcode,
+				operatorId,
+			},
 		};
 	});
 
-	await tx.insert(sterilizationLogs).values(sterilInserts);
+	await tx.insert(sterilizationLogs).values(prepared.map((p) => p.insertRow));
 
-	for (const f of autoclaveRecords) {
-		const rawCount = f.packagedItemsCount ?? f.count ?? body.packagedItemsCount;
-		const packsCount = Number(rawCount) > 0 ? Number(rawCount) : 1;
-		await executeSterilizationConsumablesDeduction({
+	for (const p of prepared) {
+		const deduction = await executeSterilizationConsumablesDeduction({
 			organizationId,
 			userId: operatorId,
-			count: packsCount,
-			packagingType: resolvePackagingType(typeof f.packagingType === "string" ? f.packagingType : undefined),
+			count: p.packsCount,
+			packagingType: p.packagingType,
 			indicatorType: "class5_integrating",
-			cycleNumber: Number(f.cycleNumber) || 1,
-			barcode: String(f.pouchBatchNumber || `DNT-STER-${dateStr.replace(/-/g, "")}-1`),
+			cycleNumber: p.cycleNum,
+			barcode: p.barcode,
 		}, tx);
+		if (!deduction.success) {
+			onDeductionWarning?.(`Не удалось списать расходники автоклава для цикла №${p.cycleNum} (${p.barcode})`);
+		}
 	}
 
-	return sterilInserts.length;
+	return prepared.length;
 }

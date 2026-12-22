@@ -9,6 +9,7 @@ import { z } from "zod";
 import { type TenantDb } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
 import { isNotSandboxEgiszOutboxSql } from "../../../services/finance/trainingSandboxIsolation.js";
+import { clinicTimeZone, DEFAULT_CLINIC_TIME_ZONE } from "../../../services/reports/managerReports/timezone.js";
 import { formatOutboxRowForJournal } from "./outboxRowFormatter.js";
 
 const egiszJournalQuerySchema = z
@@ -95,6 +96,7 @@ export async function handleEgiszJournalQuery(
 		.orderBy(desc(schema.egiszOutbox.createdAt))
 		.limit(limit);
 
-	const items = rows.map(formatOutboxRowForJournal);
+	const tz = (await clinicTimeZone(orgId, tx)) ?? DEFAULT_CLINIC_TIME_ZONE;
+	const items = rows.map((row) => formatOutboxRowForJournal(row, tz));
 	return reply.status(200).send({ success: true, items, totalCount: items.length });
 }

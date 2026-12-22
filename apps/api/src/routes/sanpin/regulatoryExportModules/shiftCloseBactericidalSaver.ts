@@ -4,7 +4,12 @@
  * Мандат 8b: строго <= 120 строк.
  */
 
-import { and, asc, eq } from "drizzle-orm";
+import { getClinicDayBoundsUtc } from "@dental/shared/time/clinicTime";
+import {
+	resolveValidIanaTimeZone,
+	wallClockToUtcInTimeZone,
+} from "@dental/shared";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import type { TenantDb } from "../../../db/rls.js";
 import {
 	bactericidalEquipments,
@@ -16,6 +21,8 @@ import {
 	calculateCumulativeOperatingHours,
 } from "../bactericidalModules/bactericidalHoursCalculator.js";
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function saveShiftBactericidalRecords(
 	tx: TenantDb,
 	organizationId: string,
@@ -23,36 +30,72 @@ export async function saveShiftBactericidalRecords(
 	operatorId: string | null,
 	dateStr: string,
 	operatorName: string,
+	clinicTz?: string | null,
 ): Promise<number> {
+	const tz = resolveValidIanaTimeZone(clinicTz);
+	const startTime =
+		wallClockToUtcInTimeZone(dateStr, 8, 0, tz) ??
+		getClinicDayBoundsUtc(dateStr, tz).startUtc;
+
 	const rawRecords =
 		body.bactericidalRecords ??
 		body.bactericidalLogs ??
 		body.bactericidalIrradiatorLogs;
 
 	if (Array.isArray(rawRecords) && rawRecords.length > 0) {
-		let count = 0;
+		const validRecords: Array<{ rec: Record<string, unknown>; equipmentId: string; durationMinutes: number }> = [];
 		for (const rec of rawRecords) {
 			if (!isPlainRecord(rec)) continue;
-			const equipmentId = rec.equipmentId ? String(rec.equipmentId) : undefined;
-			if (!equipmentId) continue;
+			const equipmentId = typeof rec.equipmentId === "string" ? rec.equipmentId.trim() : "";
+			if (!equipmentId || !UUID_RE.test(equipmentId)) continue;
+			let durationMinutes = 360;
+			if (rec.durationMinutes !== undefined && rec.durationMinutes !== null && rec.durationMinutes !== "") {
+				const parsedDur = Number(rec.durationMinutes);
+				if (!Number.isFinite(parsedDur) || parsedDur <= 0) {
+					throw new RangeError("Длительность работы бактерицидного облучателя (durationMinutes) должна быть положительным числом.");
+				}
+				durationMinutes = Math.round(parsedDur);
+			}
+			validRecords.push({ rec, equipmentId, durationMinutes });
+		}
+		if (validRecords.length === 0) return 0;
 
-			const [eqItem] = await tx
-				.select()
-				.from(bactericidalEquipments)
-				.where(
-					and(
-						eq(bactericidalEquipments.id, equipmentId),
-						eq(bactericidalEquipments.organizationId, organizationId),
-					),
-				)
-				.orderBy(asc(bactericidalEquipments.id))
-				.for("update");
-			if (!eqItem) continue;
+		const sortedIds = Array.from(new Set(validRecords.map((v) => v.equipmentId))).sort();
+		const lockedEquips = await tx
+			.select()
+			.from(bactericidalEquipments)
+			.where(
+				and(
+					eq(bactericidalEquipments.organizationId, organizationId),
+					inArray(bactericidalEquipments.id, sortedIds),
+				),
+			)
+			.orderBy(asc(bactericidalEquipments.id))
+			.for("update");
+		const equipById = new Map(lockedEquips.map((e) => [e.id, e]));
 
-			const durationMinutes = Number(rec.durationMinutes) || 360;
+		const existingLogs = await tx
+			.select({ equipmentId: bactericidalIrradiatorLogs.equipmentId })
+			.from(bactericidalIrradiatorLogs)
+			.where(
+				and(
+					eq(bactericidalIrradiatorLogs.organizationId, organizationId),
+					eq(bactericidalIrradiatorLogs.date, dateStr),
+					inArray(bactericidalIrradiatorLogs.equipmentId, sortedIds),
+				),
+			);
+		const alreadyLogged = new Set(existingLogs.map((l) => l.equipmentId));
+
+		let count = 0;
+		for (const { rec, equipmentId, durationMinutes } of validRecords) {
+			const eqItem = equipById.get(equipmentId);
+			if (!eqItem || alreadyLogged.has(eqItem.id)) continue;
+
 			const prevHours = Number(eqItem.totalOperatingHours);
 			const newTotalHours = calculateCumulativeOperatingHours(prevHours, durationMinutes);
 			const lampLife = calculateBactericidalLampResource(newTotalHours, eqItem.maxLampHours);
+			eqItem.totalOperatingHours = String(newTotalHours);
+			alreadyLogged.add(eqItem.id);
 
 			await tx
 				.update(bactericidalEquipments)
@@ -68,7 +111,6 @@ export async function saveShiftBactericidalRecords(
 					),
 				);
 
-			const startTime = new Date(`${dateStr}T08:00:00Z`);
 			const endTime = new Date(startTime.getTime() + durationMinutes * 60 * 1000);
 
 			await tx.insert(bactericidalIrradiatorLogs).values({
@@ -102,8 +144,21 @@ export async function saveShiftBactericidalRecords(
 
 	if (activeEquipments.length === 0) return 0;
 
+	const existingLogs = await tx
+		.select({ equipmentId: bactericidalIrradiatorLogs.equipmentId })
+		.from(bactericidalIrradiatorLogs)
+		.where(
+			and(
+				eq(bactericidalIrradiatorLogs.organizationId, organizationId),
+				eq(bactericidalIrradiatorLogs.date, dateStr),
+			),
+		);
+	const alreadyLogged = new Set(existingLogs.map((l) => l.equipmentId));
+
 	const durationMinutes = 360;
+	let inserted = 0;
 	for (const eqItem of activeEquipments) {
+		if (alreadyLogged.has(eqItem.id)) continue;
 		const prevHours = Number(eqItem.totalOperatingHours);
 		const newTotalHours = calculateCumulativeOperatingHours(prevHours, durationMinutes);
 		const lampLife = calculateBactericidalLampResource(newTotalHours, eqItem.maxLampHours);
@@ -122,7 +177,6 @@ export async function saveShiftBactericidalRecords(
 				),
 			);
 
-		const startTime = new Date(`${dateStr}T08:00:00Z`);
 		const endTime = new Date(startTime.getTime() + durationMinutes * 60 * 1000);
 
 		await tx.insert(bactericidalIrradiatorLogs).values({
@@ -137,7 +191,8 @@ export async function saveShiftBactericidalRecords(
 			operatorId,
 			notes: `Автоматический учет смены (6 ч / 360 мин). Ответственный: ${operatorName}`,
 		});
+		inserted++;
 	}
 
-	return activeEquipments.length;
+	return inserted;
 }

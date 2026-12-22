@@ -5,6 +5,8 @@ export const psoBatchItemSchema = z
 		instrumentName: z.string(),
 		batchItemCount: z.number().int().nonnegative().optional(),
 		testedSampleCount: z.number().int().nonnegative().optional(),
+		isAzopyramNegative: z.boolean().optional(),
+		isPhenolphthaleinNegative: z.boolean().optional(),
 		detergentBrand: z.string().optional(),
 		notes: z.string().optional(),
 	})
@@ -24,6 +26,9 @@ export const sterilizationBatchItemSchema = z
 		exposureMinutes: z.number().int().positive().optional(),
 		actualExposureMinutes: z.number().int().positive().optional(),
 		chemicalIndicatorControlPassed: z.boolean().optional(),
+		chemicalIndicator5Verified: z.boolean().optional(),
+		passedIndicator: z.boolean().optional(),
+		biologicalTestResult: z.string().optional(),
 		sterilizedPacksSummary: z.string().optional(),
 		itemsDescription: z.string().optional(),
 		itemsDescriptionRu: z.string().optional(),

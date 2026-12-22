@@ -6,7 +6,7 @@ import {
 	validateCertificateStatus,
 	validateGostCmsPkcs7Signature,
 } from "@dental/shared";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { recordAuditEventInDb } from "../../db/auditQuery.js";
@@ -137,6 +137,23 @@ export async function register(app: FastifyInstance) {
 
 			const { id } = parsedParams.data;
 			const { pkcs7Signature } = parsedBody.data;
+
+			const invalidDateFields: string[] = [];
+			for (const [field, value] of [
+				["signedAt", parsedBody.data.signedAt],
+				["validFrom", parsedBody.data.validFrom],
+				["validTo", parsedBody.data.validTo],
+			] as const) {
+				if (value !== undefined && Number.isNaN(new Date(value).getTime())) {
+					invalidDateFields.push(field);
+				}
+			}
+			if (invalidDateFields.length > 0) {
+				return reply.code(400).send({
+					error: "ValidationError",
+					message: `Некорректная дата в полях сертификата или подписания: ${invalidDateFields.join(", ")}.`,
+				});
+			}
 
 			try {
 				const readCheck = await runReadTx(async (tx) => {
@@ -326,7 +343,25 @@ export async function register(app: FastifyInstance) {
 					}
 				}
 
+				const pkcs7Sha256 = createHash("sha256").update(pkcs7Signature).digest("hex");
 				const writeResult = await runWriteTx(async (tx) => {
+					await tx.execute(
+						sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${orgId}:ukep:${pkcs7Sha256}`}, 0))`,
+					);
+					const [replayedInTx] = await tx
+						.select({ id: generatedDocuments.id })
+						.from(generatedDocuments)
+						.where(
+							and(
+								eq(generatedDocuments.organizationId, orgId),
+								eq(generatedDocuments.cryptoSignaturePkcs7, pkcs7Signature),
+							),
+						)
+						.limit(1);
+					if (replayedInTx) {
+						return { ok: false as const, error: "SignatureReplay" as const };
+					}
+
 					const updated = await tx
 						.update(generatedDocuments)
 						.set({
@@ -341,13 +376,14 @@ export async function register(app: FastifyInstance) {
 							and(
 								eq(generatedDocuments.id, id),
 								eq(generatedDocuments.organizationId, orgId),
+								eq(generatedDocuments.status, "issued"),
 								isNull(generatedDocuments.cryptoSignaturePkcs7),
 							),
 						)
 						.returning();
 
 					if (!updated.length) {
-						return { ok: false as const };
+						return { ok: false as const, error: "AlreadySigned" as const };
 					}
 
 					const auditEvt = await recordAuditEventInDb(
@@ -378,11 +414,11 @@ export async function register(app: FastifyInstance) {
 						documentSha256:
 							doc.frozenPdfSha256 ??
 							doc.issuedSnapshotSha256 ??
-							createHash("sha256").update(pkcs7Signature).digest("hex"),
+							pkcs7Sha256,
 						frozenPdfSha256: doc.frozenPdfSha256 ?? null,
 						legalSignatureClass: "ukep_63fz_crypto",
 						verificationLevel: "verified_ukep_pkcs7",
-						signingChannelOrigin: "in_clinic_kiosk",
+						signingChannelOrigin: "doctor_desktop",
 						auditEventId: auditEvt.id,
 						signedAt: signedAtDate,
 					});
@@ -391,6 +427,12 @@ export async function register(app: FastifyInstance) {
 				});
 
 				if (!writeResult.ok) {
+					if (writeResult.error === "SignatureReplay") {
+						return reply.code(409).send({
+							error: "SignatureReplay",
+							message: "Эта крипто-подпись уже использована для другого документа.",
+						});
+					}
 					return reply.code(409).send({
 						error: "AlreadySigned",
 						message: "Документ уже подписан электронной подписью или недоступен.",
@@ -398,7 +440,7 @@ export async function register(app: FastifyInstance) {
 				}
 
 				if (stampedHtmlToWrite) {
-					writeStampedDocumentSnapshot(doc.id, stampedHtmlToWrite);
+					await writeStampedDocumentSnapshot(doc.id, stampedHtmlToWrite);
 				}
 
 				return reply.send({ success: true, id: writeResult.id });

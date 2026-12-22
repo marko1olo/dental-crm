@@ -1,6 +1,6 @@
 import { and, asc, eq } from "drizzle-orm";
 import { type TenantDb, withTenantWriteCtx } from "../../../../db/rls.js";
-import { visitDiaries } from "../../../../db/schema.js";
+import { visitDiaries, visits } from "../../../../db/schema.js";
 import {
 	applyEmergencySterilizationToDiaryTreatment,
 	computeDiaryHashForTrayLink,
@@ -28,6 +28,15 @@ export async function executeLinkDiaryTransaction(params: LinkDiaryTransactionPa
 	} = params;
 
 	const runInTx = async (tx: TenantDb) => {
+		const [ownedVisit] = await tx
+			.select({ id: visits.id })
+			.from(visits)
+			.where(and(eq(visits.id, visitId), eq(visits.organizationId, organizationId)))
+			.limit(1);
+		if (!ownedVisit) {
+			return { kind: "visit_not_found" as const };
+		}
+
 		const [existingDiary] = await tx
 			.select()
 			.from(visitDiaries)
@@ -72,9 +81,23 @@ export async function executeLinkDiaryTransaction(params: LinkDiaryTransactionPa
 					isLocked: false,
 					content: "",
 				})
+				.onConflictDoNothing()
 				.returning();
 
-			if (!autoCreatedDiary) return { kind: "failed_insert" as const };
+			if (!autoCreatedDiary) {
+				const [concurrentDiary] = await tx
+					.select()
+					.from(visitDiaries)
+					.where(
+						and(
+							eq(visitDiaries.visitId, visitId),
+							eq(visitDiaries.organizationId, organizationId),
+						),
+					)
+					.limit(1);
+				if (concurrentDiary) return { kind: "ok" as const, diary: concurrentDiary };
+				return { kind: "failed_insert" as const };
+			}
 			return { kind: "ok" as const, diary: autoCreatedDiary };
 		}
 

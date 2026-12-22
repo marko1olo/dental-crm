@@ -33,8 +33,6 @@ describe("SanPiN Sterilization SSOT Canonical Routes & Red Team Verification", (
 			"/api/sanpin/sterilization/scan",
 			"/api/sanpin/sterilization/link",
 			"/api/registers/pso/quick-norm",
-			"/api/sanpin/shift-autofill",
-			"/api/sanpin/month-autofill",
 			"/api/registers/autofill-shift",
 			"/api/registers/autofill-month",
 			"/api/registers/sanpin/shift-close",

@@ -73,10 +73,18 @@ export async function handleCreateSterilizationLog({
 	const combinedItemsDesc = rawNotes ? `${data.itemsDescription} | ${rawNotes}` : data.itemsDescription;
 
 	const operatorId = data.operatorId ?? principal?.userId ?? null;
-	const batchCount = Math.max(
-		1,
-		Number(rawBody.packagesCount ?? rawBody.batchSize ?? 1),
-	);
+	const rawBatchCount = rawBody.packagesCount ?? rawBody.batchSize;
+	let batchCount = 1;
+	if (rawBatchCount !== undefined && rawBatchCount !== null && rawBatchCount !== "") {
+		const parsedCount = Number(rawBatchCount);
+		if (!Number.isFinite(parsedCount) || !Number.isInteger(parsedCount) || parsedCount < 1) {
+			return reply.code(400).send({
+				error: "ValidationError",
+				message: "Количество упаковок (packagesCount) должно быть целым положительным числом.",
+			});
+		}
+		batchCount = parsedCount;
+	}
 
 	const [log] = await tx
 		.insert(sterilizationLogs)
@@ -103,7 +111,7 @@ export async function handleCreateSterilizationLog({
 		})
 		.returning();
 
-	await executeSterilizationConsumablesDeduction({
+	const stockDeduction = await executeSterilizationConsumablesDeduction({
 		organizationId,
 		userId: operatorId,
 		count: batchCount,
@@ -114,12 +122,27 @@ export async function handleCreateSterilizationLog({
 		logger: req.log,
 	}, tx);
 
+	if (!stockDeduction.success) {
+		req.log.error(
+			{ organizationId, cycleNumber: data.cycleNumber, barcode: generatedBarcode },
+			"[SanPiN] Цикл стерилизации сохранён, но списание расходников завершилось ошибкой",
+		);
+	}
+
 	onTenantTxCommit(() => {
 		wsBroker.broadcastToOrganization(organizationId, {
 			type: "SANPIN_STERILIZATION_ADDED",
 			payload: log,
 		});
 	});
+
+	if (!stockDeduction.success) {
+		return reply.code(207).send({
+			...(log ?? {}),
+			stockDeduction,
+			warning: "Запись стерилизации сохранена, но списать расходники со склада не удалось. Проверьте остатки на складе.",
+		});
+	}
 
 	return reply.code(201).send(log);
 }

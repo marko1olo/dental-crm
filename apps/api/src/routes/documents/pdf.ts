@@ -135,12 +135,13 @@ export async function register(app: FastifyInstance) {
 				specialties: identity.specialties ?? null,
 			});
 
-			const initialSources = await withTenantReadCtx(orgId, async () => {
-				const loadedDoc = await getDocumentById(orgId, id);
+			const initialSources = await withTenantReadCtx(orgId, async (tx) => {
+				const loadedDoc = await getDocumentById(orgId, id, tx);
 				if (!loadedDoc) return { document: null, patient: null };
 				const loadedPatient = await getPatientByIdFromDb(
 					orgId,
 					loadedDoc.patientId,
+					tx,
 				);
 				return { document: loadedDoc, patient: loadedPatient ?? null };
 			});
@@ -373,22 +374,22 @@ export async function register(app: FastifyInstance) {
 				const draftPatient = await getPatientByIdFromDb(
 					orgId,
 					document.patientId,
+					tx,
 				);
 				if (!draftPatient) return { patient: null, context: null, clinicTz: null };
+				const context = await resolveDocumentRenderContext(
+					orgId,
+					document.patientId,
+					request.log,
+					tx,
+				);
 				if (document.kind === "treatment_plan") {
-					const [context, clinicTz] = await Promise.all([
-						resolveDocumentRenderContext(orgId, document.patientId, request.log),
-						clinicTimeZone(orgId, tx),
-					]);
+					const clinicTz = await clinicTimeZone(orgId, tx);
 					return { patient: draftPatient, context, clinicTz };
 				}
 				return {
 					patient: draftPatient,
-					context: await resolveDocumentRenderContext(
-						orgId,
-						document.patientId,
-						request.log,
-					),
+					context,
 					clinicTz: null,
 				};
 			});

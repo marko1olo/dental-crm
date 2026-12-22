@@ -5,7 +5,7 @@
  * Мандат 8b: строго <= 120 строк.
  */
 
-import { and, asc, eq, ilike, inArray, or } from "drizzle-orm";
+import { and, asc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { withSavepoint, withTenantWriteCtx, type TenantDb } from "../../../../db/rls.js";
 import { inventoryItems, inventoryTransactions, stockBatches } from "../../../../db/schema.js";
 import { type SterilizationDeductionParams, type SterilizationDeductionResult, resolveConsumablesToDeduct } from "./sterilizationConsumablesTypes.js";
@@ -52,9 +52,21 @@ export async function executeSterilizationConsumablesDeduction(
 			}
 		}
 
-		// Создаём отсутствующие позиции в детерминированном порядке до пакетной блокировки
+		// Создаём отсутствующие позиции в детерминированном порядке с advisory lock против дублей
 		for (const spec of itemsToDeduct) {
 			if (matchedIdBySpecName.has(spec.name)) continue;
+			await tx.execute(
+				sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${orgId}:steril_item:${spec.name}`}, 0))`,
+			);
+			const [rechecked] = await tx
+				.select({ id: inventoryItems.id })
+				.from(inventoryItems)
+				.where(and(eq(inventoryItems.organizationId, orgId), eq(inventoryItems.name, spec.name)))
+				.limit(1);
+			if (rechecked) {
+				matchedIdBySpecName.set(spec.name, rechecked.id);
+				continue;
+			}
 			const [created] = await tx
 				.insert(inventoryItems)
 				.values({
@@ -70,6 +82,7 @@ export async function executeSterilizationConsumablesDeduction(
 					pricePerUnitKopecks: 0n,
 					notes: "Авто-создано системой учета стерилизации",
 				})
+				.onConflictDoNothing()
 				.returning({ id: inventoryItems.id });
 			if (created) {
 				matchedIdBySpecName.set(spec.name, created.id);
@@ -127,7 +140,7 @@ export async function executeSterilizationConsumablesDeduction(
 				transactionType: isOverdraft ? "emergency_overdraft" : "auto_deduct",
 				qty: String(spec.qty),
 				quantityChanged: String(-spec.qty),
-				unitCostKopecks: item.unitCostKopecks ?? 0,
+				unitCostKopecks: item.unitCostKopecks ?? 0n,
 				isOverdraft,
 				userId: params.userId ?? null,
 				notes: note,

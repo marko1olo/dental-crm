@@ -19,7 +19,7 @@ import {
 	type EmkSendDocumentPayload,
 } from "@dental/shared";
 import { resolveN3HealthConfig } from "./n3Config.js";
-import { emkAddDocumentBodySchema, emkCloseCaseBodySchema, emkSendDocumentBodySchema } from "./n3Schemas.js";
+import { emkAddDocumentBodySchema, emkCloseCaseBodySchema, emkSendDocumentBodySchema, escapeLikePattern } from "./n3Schemas.js";
 
 const N3_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
@@ -127,7 +127,7 @@ export function registerN3EmkRoutes(app: FastifyInstance): void {
 							or(
 								sql`${egiszOutbox.documentId}::text = ${parsed.data.idDocumentMis}`,
 								sql`${egiszOutbox.id}::text = ${parsed.data.idDocumentMis}`,
-								sql`${egiszOutbox.dedupeKey} LIKE ${`${parsed.data.idDocumentMis}%`}`,
+								sql`${egiszOutbox.dedupeKey} LIKE ${`${escapeLikePattern(parsed.data.idDocumentMis)}%`} ESCAPE '\\'`,
 								eq(egiszOutbox.remdDocumentId, parsed.data.idDocumentMis),
 							),
 						),

@@ -91,3 +91,23 @@ export type TaxCertificateAnnualTaxpayerScope = {
 	inn: string;
 	identityKey: string;
 };
+
+const SAFE_HOST_REGEX = /^[a-zA-Z0-9.-]+(?::\d{1,5})?$/;
+
+export function resolveSafeRequestOrigin(
+	request: { headers: Record<string, string | string[] | undefined> },
+	fallbackHost = "127.0.0.1:4100",
+): string {
+	const rawHost = Array.isArray(request.headers.host)
+		? request.headers.host[0]
+		: request.headers.host;
+	const host =
+		typeof rawHost === "string" && SAFE_HOST_REGEX.test(rawHost.trim())
+			? rawHost.trim()
+			: fallbackHost;
+	const rawProto = Array.isArray(request.headers["x-forwarded-proto"])
+		? request.headers["x-forwarded-proto"][0]
+		: request.headers["x-forwarded-proto"];
+	const proto = rawProto === "https" ? "https" : "http";
+	return `${proto}://${host}`;
+}

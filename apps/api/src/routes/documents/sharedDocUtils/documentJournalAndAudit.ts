@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { FastifyBaseLogger } from "fastify";
+import type { TenantDb } from "../../../db/rls.js";
 import {
 	type DocumentIssueSignatureAttestation,
 	type DocumentReleaseJournalEntry,
@@ -182,11 +183,13 @@ export async function resolveDocumentRenderContext(
 	organizationId: string,
 	patientId?: string,
 	logger?: FastifyBaseLogger | undefined,
+	tx?: TenantDb | undefined,
 ): Promise<DocumentRenderContext> {
 	try {
 		return await getDocumentRenderContextFromDb(
 			organizationId,
 			patientId,
+			tx,
 		);
 	} catch (error) {
 		logger?.error({ err: error }, "[documents] Не удалось собрать контекст рендеринга");

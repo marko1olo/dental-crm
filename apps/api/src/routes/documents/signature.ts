@@ -29,7 +29,7 @@ import {
 	verifyPepOtpInTx,
 } from "./pepOtpCore.js";
 import { clinicalDocKinds, isReceptionistAllowedPrimaryDoc } from "./query.js";
-import { apiError, resolveDocumentRenderContext } from "./shared.js";
+import { apiError, resolveDocumentRenderContext, resolveSafeRequestOrigin } from "./shared.js";
 
 function readHeaderString(value: string | string[] | undefined): string | undefined {
 	if (typeof value === "string") {
@@ -416,11 +416,9 @@ export async function register(app: FastifyInstance) {
 					)
 					.limit(1);
 
-				const protoHeader = readHeaderString(request.headers["x-forwarded-proto"]) ?? "http";
-				const hostHeader = readHeaderString(request.headers.host) ?? "127.0.0.1:4100";
 				const renderContext = {
-					...(await resolveDocumentRenderContext(orgId, existing.patientId, request.log)),
-					origin: `${protoHeader}://${hostHeader}`,
+					...(await resolveDocumentRenderContext(orgId, existing.patientId, request.log, tx)),
+					origin: resolveSafeRequestOrigin(request, "127.0.0.1:4100"),
 				};
 
 				return {
@@ -460,16 +458,23 @@ export async function register(app: FastifyInstance) {
 						? ("pep_canvas" as const)
 						: ("pep_sms" as const);
 
+			const serverForwardedIp = readHeaderString(request.headers["x-forwarded-for"])
+				?.split(",")[0]
+				?.trim();
 			const clientIp =
-				auditContext?.ipAddress ||
 				request.ip ||
-				readHeaderString(request.headers["x-forwarded-for"]) ||
+				serverForwardedIp ||
+				auditContext?.ipAddress ||
 				"127.0.0.1";
 			const userAgent =
-				auditContext?.userAgent ||
 				readHeaderString(request.headers["user-agent"]) ||
+				auditContext?.userAgent ||
 				"Dente-Client";
-			const sessionId = auditContext?.sessionId || crypto.randomUUID();
+			const sessionId =
+				identity.sessionId ||
+				readHeaderString(request.headers["x-session-id"]) ||
+				auditContext?.sessionId ||
+				null;
 
 			const signatureAttestation = {
 				mode: mode === "paper_signed" ? ("paper_signed" as const) : ("simple_electronic_signature" as const),
@@ -482,7 +487,7 @@ export async function register(app: FastifyInstance) {
 				documentOpenedAndChecked: true as const,
 				recipientSigned: true as const,
 				clinicRepresentativeSigned: true as const,
-				note: `Подписано ПЭП 63-ФЗ. IP: ${clientIp}, Сессия: ${sessionId}${requiresSmsOtp ? ", Подтверждено СМС ПЭП (63-ФЗ)" : ""}${signingChannelOrigin ? `, Канал: ${signingChannelOrigin}` : ""}${hasPepAgreement ? ", Соглашение ПЭП зафиксировано" : ""}`,
+				note: `Подписано ПЭП 63-ФЗ. IP: ${clientIp}${sessionId ? `, Сессия: ${sessionId}` : ""}${requiresSmsOtp ? ", Подтверждено СМС ПЭП (63-ФЗ)" : ""}${signingChannelOrigin ? `, Канал: ${signingChannelOrigin}` : ""}${hasPepAgreement ? ", Соглашение ПЭП зафиксировано" : ""}`,
 			};
 
 			const txResult = await runWriteTx(async (tx) => {
@@ -695,6 +700,7 @@ export async function register(app: FastifyInstance) {
 					tx,
 				);
 
+				const rawAuditPhone = verifiedOtpPhone || phoneNumber || patient.phone || null;
 				await recordAuditEvent({
 					organizationId: orgId,
 					actorUserId: identity.userId ?? null,
@@ -707,7 +713,7 @@ export async function register(app: FastifyInstance) {
 						signedAt: effectiveSignedAt,
 						patientId: existing.patientId,
 						patientName: effectiveRecipientName,
-						phone: verifiedOtpPhone || phoneNumber || patient.phone || null,
+						phone: rawAuditPhone ? maskPhoneForLog(rawAuditPhone) : null,
 						clientIp,
 						userAgent,
 						sessionId,
@@ -729,7 +735,7 @@ export async function register(app: FastifyInstance) {
 			}
 
 			if (txResult.stampedHtmlToWrite) {
-				writeStampedDocumentSnapshot(id, txResult.stampedHtmlToWrite);
+				await writeStampedDocumentSnapshot(id, txResult.stampedHtmlToWrite);
 			}
 
 			request.log.info(

@@ -97,7 +97,7 @@ export async function createInvoiceForApprovedPlan(
 			patientName: patient?.fullName || "Пациент",
 			treatmentPlanId: planId,
 			visitId: existingInvoice.visitId,
-			totalAmountRub: kopecksToRubles(Number(existingInvoice.totalPriceKopecks ?? 0)),
+			totalAmountRub: kopecksToRubles(existingInvoice.totalPriceKopecks ?? 0n),
 			status: existingInvoice.status || "draft",
 			issuedAt: existingInvoice.issuedAt ? new Date(existingInvoice.issuedAt).toISOString() : now.toISOString(),
 			createdAt: existingInvoice.createdAt ? new Date(existingInvoice.createdAt).toISOString() : now.toISOString(),

@@ -9,6 +9,7 @@ import type {
 } from "@dental/shared";
 import { getAppointmentByIdInDb } from "../../../db/appointmentsQuery.js";
 import { getDocumentsByPatientId } from "../../../db/documentQuery.js";
+import type { TenantDb } from "../../../db/rls.js";
 import { getVisitByIdInDb } from "../../../db/visitsQuery.js";
 import { taxPaymentsForDocumentScope } from "../../../documents/taxPaymentSnapshot.js";
 import { toPlainRecordOrNull } from "../../../lib/safeHttpJson.js";
@@ -221,10 +222,12 @@ function taxApplicationMatchesSelectedPayments(
 
 async function hasIssuedTaxApplicationForCertificate(
 	document: GeneratedDocument,
+	tx?: TenantDb | undefined,
 ): Promise<boolean> {
 	const allDocuments = await getDocumentsByPatientId(
 		document.organizationId,
 		document.patientId,
+		tx,
 	);
 	const expectedForm = taxCertificateExpectedApplicationForm(document);
 	if (!expectedForm || !document.taxYear) return false;
@@ -277,10 +280,12 @@ function releaseReceiptMatchesCopyRequest(
 
 export async function findIssuedMedicalCopyRequestForRelease(
 	document: GeneratedDocument,
+	tx?: TenantDb | undefined,
 ): Promise<GeneratedDocument | null> {
 	const allDocuments = await getDocumentsByPatientId(
 		document.organizationId,
 		document.patientId,
+		tx,
 	);
 	const release = document.payload?.medicalDocumentReleaseReceipt;
 	if (!release) return null;
@@ -303,16 +308,19 @@ export async function findIssuedMedicalCopyRequestForRelease(
 
 async function hasIssuedMedicalCopyRequestForRelease(
 	document: GeneratedDocument,
+	tx?: TenantDb | undefined,
 ): Promise<boolean> {
-	return Boolean(await findIssuedMedicalCopyRequestForRelease(document));
+	return Boolean(await findIssuedMedicalCopyRequestForRelease(document, tx));
 }
 
 async function completedWorksActMatchesIssuedContract(
 	document: GeneratedDocument,
+	tx?: TenantDb | undefined,
 ): Promise<boolean> {
 	const allDocuments = await getDocumentsByPatientId(
 		document.organizationId,
 		document.patientId,
+		tx,
 	);
 	const act = document.payload?.completedWorksAct;
 	if (!act) return false;
@@ -334,11 +342,12 @@ async function completedWorksActMatchesIssuedContract(
 async function medicalRecordExtractVisitDate(
 	organizationId: string,
 	visitId: string,
+	tx?: TenantDb | undefined,
 ): Promise<number | null> {
-	const visit = await getVisitByIdInDb(organizationId, visitId);
+	const visit = await getVisitByIdInDb(organizationId, visitId, tx);
 	if (!visit) return null;
 	const appointment = visit.appointmentId
-		? await getAppointmentByIdInDb(organizationId, visit.appointmentId)
+		? await getAppointmentByIdInDb(organizationId, visit.appointmentId, tx)
 		: null;
 	return (
 		comparableDocumentChainDate(
@@ -366,13 +375,14 @@ async function signedMedicalSourceVisitsAreValid(
 	document: GeneratedDocument,
 	periodStartRaw: string | null | undefined,
 	periodEndRaw: string | null | undefined,
+	tx?: TenantDb | undefined,
 ): Promise<boolean> {
 	const periodStart = comparableDocumentChainDate(periodStartRaw);
 	const periodEnd = comparableDocumentChainDate(periodEndRaw);
 	if (!documentChainDateRangeIsChronological(periodStartRaw, periodEndRaw))
 		return false;
 	for (const visitId of sourceVisitIds) {
-		const visit = await getVisitByIdInDb(document.organizationId, visitId);
+		const visit = await getVisitByIdInDb(document.organizationId, visitId, tx);
 		if (
 			!visit ||
 			visit.patientId !== document.patientId ||
@@ -383,6 +393,7 @@ async function signedMedicalSourceVisitsAreValid(
 		const visitDate = await medicalRecordExtractVisitDate(
 			document.organizationId,
 			visitId,
+			tx,
 		);
 		if (visitDate === null) return false;
 		if (periodStart !== null && visitDate < periodStart) return false;
@@ -394,12 +405,14 @@ async function signedMedicalSourceVisitsAreValid(
 async function medicalRecordExtractSourcesAreValid(
 	payload: MedicalRecordExtractPayload,
 	document: GeneratedDocument,
+	tx?: TenantDb | undefined,
 ): Promise<boolean> {
 	return await signedMedicalSourceVisitsAreValid(
 		payload.sourceVisitIds,
 		document,
 		payload.periodStart,
 		payload.periodEnd,
+		tx,
 	);
 }
 
@@ -430,14 +443,11 @@ export function documentCreateValidationMessageForRequest(
 
 export async function documentIssueChainBlockReason(
 	document: GeneratedDocument,
+	tx?: TenantDb | undefined,
 ): Promise<string | null> {
-	const _allDocuments = await getDocumentsByPatientId(
-		document.organizationId,
-		document.patientId,
-	);
 	if (
 		taxCertificateExpectedApplicationForm(document) &&
-		!(await hasIssuedTaxApplicationForCertificate(document))
+		!(await hasIssuedTaxApplicationForCertificate(document, tx))
 	) {
 		return "Перед выдачей налогового документа нужно выпустить заявление налогоплательщика с тем же годом, формой, ИНН, реквизитами плательщика и точным набором выбранных фискальных чеков.";
 	}
@@ -456,14 +466,14 @@ export async function documentIssueChainBlockReason(
 		if (!medicalDocumentReleaseReceiptDatesAreValid(releaseReceipt)) {
 			return "Расписку о выдаче медицинских документов нельзя выдать: даты выдачи, доступа или периода указаны в нераспознаваемом формате либо период указан в обратном порядке.";
 		}
-		if (!(await hasIssuedMedicalCopyRequestForRelease(document))) {
+		if (!(await hasIssuedMedicalCopyRequestForRelease(document, tx))) {
 			return "Перед распиской о выдаче медицинских документов нужно выбрать конкретный уже выданный запрос пациента или представителя с тем же получателем, форматом, периодом и не меньшим составом документов.";
 		}
 	}
 
 	if (
 		document.kind === "completed_works_act" &&
-		!(await completedWorksActMatchesIssuedContract(document))
+		!(await completedWorksActMatchesIssuedContract(document, tx))
 	) {
 		return "Перед выдачей акта нужно выбрать конкретный уже выданный договор платных медицинских услуг по этому пациенту и визиту.";
 	}
@@ -488,7 +498,7 @@ export async function documentIssueChainBlockReason(
 		if (!medicalRecordExtractPeriodIsChronological(extract)) {
 			return "Выписку нельзя выдать: период выписки указан в обратном порядке.";
 		}
-		if (!(await medicalRecordExtractSourcesAreValid(extract, document))) {
+		if (!(await medicalRecordExtractSourcesAreValid(extract, document, tx))) {
 			return "Выписку нельзя выдать: один или несколько исходных приемов не найдены, принадлежат другому пациенту, еще не подписаны врачом или не входят в период выписки.";
 		}
 	}

@@ -3,7 +3,9 @@
  * Mandate 8b compliant (<= 120 lines).
  */
 
+import { formatDateIsoInTimeZone, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { toPlainRecordOrNull } from "../../../lib/safeHttpJson.js";
+import { DEFAULT_CLINIC_TIME_ZONE } from "../../../services/reports/managerReports/timezone.js";
 import { readGatewayConfig } from "../helpers.js";
 
 function toSafeIsoString(val: unknown, fallback = new Date()): string {
@@ -74,11 +76,15 @@ export interface EgiszRegistrationInfo {
 	channel: string;
 }
 
-export function formatOutboxRowForJournal(row: EgiszOutboxJournalDbRow) {
+export function formatOutboxRowForJournal(
+	row: EgiszOutboxJournalDbRow,
+	clinicTz?: string | null,
+) {
 	const rawAdminProfile = toPlainRecordOrNull(row.patientAdministrativeProfile);
 	const patientSnils = typeof rawAdminProfile?.snils === "string" ? rawAdminProfile.snils : "";
 	const patientCardNumber = typeof rawAdminProfile?.cardNumber === "string" ? rawAdminProfile.cardNumber : "ЭМК";
 	const patientPolisOms = typeof rawAdminProfile?.polisOms === "string" ? rawAdminProfile.polisOms : undefined;
+	const resolvedTz = clinicTz && isValidIanaTimeZone(clinicTz) ? clinicTz : DEFAULT_CLINIC_TIME_ZONE;
 
 	let uiStatus: "draft" | "signed" | "sent" | "registered" | "accepted_by_egisz" | "rejected_by_egisz" | "error" = "draft";
 	if (row.status === "registered_in_remd") uiStatus = "registered";
@@ -111,10 +117,10 @@ export function formatOutboxRowForJournal(row: EgiszOutboxJournalDbRow) {
 	let registrationInfo: EgiszRegistrationInfo | undefined = undefined;
 	if (row.remdDocumentId || row.remdTransactionId || row.status === "registered_in_remd") {
 		registrationInfo = {
-			remdDocId: row.remdDocumentId || `REMD-${row.id.slice(0, 8)}`,
-			regNumber: row.remdTransactionId ? `РЭМД-77-2026-${row.remdTransactionId.slice(0, 8).toUpperCase()}` : (row.remdDocumentId || "—"),
+			remdDocId: row.remdDocumentId || "",
+			regNumber: row.remdTransactionId || row.remdDocumentId || "—",
 			registeredAt: toSafeIsoString(row.updatedAt || row.createdAt),
-			registryOid: "1.2.643.5.1.13.13.11.1527",
+			registryOid: "",
 			documentHashGost: row.payloadHashSha256 || "",
 			channel: "EGISZ_INTEGRATION_GATEWAY_V3",
 		};
@@ -142,10 +148,10 @@ export function formatOutboxRowForJournal(row: EgiszOutboxJournalDbRow) {
 		remdDocumentId: row.remdDocumentId, remdTransactionId: row.remdTransactionId,
 		lastErrorClass: row.lastErrorClass, lastErrorMessage: row.lastErrorMessage,
 		doctorCertSubject: row.doctorCertSubject, doctorSignedAt: row.doctorSignedAt ? toSafeIsoString(row.doctorSignedAt) : null,
-		createdAt: toSafeIsoString(row.createdAt), updatedAt: toSafeIsoString(row.updatedAt), encounterDate: toSafeIsoString(row.createdAt).slice(0, 10),
-		patient: { id: row.patientId, fullName: row.patientFullName || "Пациент", birthDate: row.patientBirthDate || "1990-01-01", snils: patientSnils, cardNumber: patientCardNumber, polisOms: patientPolisOms },
+		createdAt: toSafeIsoString(row.createdAt), updatedAt: toSafeIsoString(row.updatedAt), encounterDate: formatDateIsoInTimeZone(toSafeIsoString(row.createdAt), resolvedTz),
+		patient: { id: row.patientId, fullName: row.patientFullName || "Пациент", birthDate: row.patientBirthDate || "", snils: patientSnils, cardNumber: patientCardNumber, polisOms: patientPolisOms },
 		doctor: { id: row.doctorId, fullName: row.doctorFullName || "Врач", snils: row.doctorSnils || "", position: row.doctorRole || "Врач-стоматолог", specialty: "Стоматология" },
-		clinic: { name: row.organizationName || "Стоматологическая клиника", oid: readGatewayConfig().clinicOid || "1.2.643.5.1.13.13.12.2.77.10425", ogrn: row.organizationOgrn || "", inn: row.organizationInn || "" },
+		clinic: { name: row.organizationName || "Стоматологическая клиника", oid: readGatewayConfig().clinicOid || "", ogrn: row.organizationOgrn || "", inn: row.organizationInn || "" },
 		doctorSignature, moSignature, clinicSignature: moSignature, registrationInfo, validationError,
 	};
 }

@@ -63,7 +63,7 @@ const sanpinAutofillMutationSchema = {
  * Layer 5: shiftAutofillRoutes.ts (Compact Canonical Facade <= 250 lines)
  */
 export function registerSanpinShiftAutofillRoutes(app: FastifyInstance) {
-	// 7. Автопилот смены журналов СанПиН
+	// 7. Автопилот смены журналов СанПиН (единственный канонический URL)
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/registers/autofill-shift",
@@ -73,29 +73,11 @@ export function registerSanpinShiftAutofillRoutes(app: FastifyInstance) {
 		schema: sanpinAutofillMutationSchema,
 		handler: handleAutofillShift,
 	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/sanpin/shift-autofill",
-		permission: "inventory.write",
-		authOptions: SANPIN_AUTH_OPTIONS,
-		idempotency: "optional_header",
-		schema: sanpinAutofillMutationSchema,
-		handler: handleAutofillShift,
-	});
 
-	// 8. Автопилот месяца журналов СанПиН
+	// 8. Автопилот месяца журналов СанПиН (единственный канонический URL)
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/registers/autofill-month",
-		permission: "inventory.write",
-		authOptions: SANPIN_AUTH_OPTIONS,
-		idempotency: "optional_header",
-		schema: sanpinAutofillMutationSchema,
-		handler: handleAutofillMonth,
-	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/sanpin/month-autofill",
 		permission: "inventory.write",
 		authOptions: SANPIN_AUTH_OPTIONS,
 		idempotency: "optional_header",

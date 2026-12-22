@@ -19,7 +19,6 @@ import {
 	handleGetSterilizationLogs,
 	handleQuickNormCycle,
 	handleScanSterilization,
-	handleSterilizationShiftBatch,
 } from "./sterilizationModules/sterilizationLogHandlers.js";
 import {
 	handleGenerateBarcode,

@@ -696,24 +696,30 @@ export function treatmentItemRubAmounts(item: {
 export async function getDocumentRenderContextFromDb(
 	organizationId: string,
 	patientId?: string,
+	tx?: TenantDb | undefined,
 ) {
-	const settings = await getClinicSettingsFromDb(organizationId);
-	const serviceCatalog = await getServiceCatalogForOrganization(organizationId);
+	const settings = await getClinicSettingsFromDb(organizationId, tx);
+	const serviceCatalog = await getServiceCatalogForOrganization(organizationId, tx);
 	let payments: Awaited<ReturnType<typeof getPaymentsByPatientIdInDb>> = [];
 	let documents: GeneratedDocument[] = [];
 	let treatmentPlanItems: TreatmentPlanItem[] = [];
 	if (patientId) {
-		[payments, documents] = await Promise.all([
-			getPaymentsByPatientIdInDb(organizationId, patientId),
-			getDocumentsByPatientId(organizationId, patientId),
-		]);
+		if (tx) {
+			payments = await getPaymentsByPatientIdInDb(organizationId, patientId, tx);
+			documents = await getDocumentsByPatientId(organizationId, patientId, tx);
+		} else {
+			[payments, documents] = await Promise.all([
+				getPaymentsByPatientIdInDb(organizationId, patientId),
+				getDocumentsByPatientId(organizationId, patientId),
+			]);
+		}
 		// Строки treatment_items — это форма базы, а не доменный тип: quantity там
 		// numeric (драйвер отдаёт строку), serviceId может быть NULL, а названия
 		// услуги на момент выдачи (snapshotServiceName) в таблице нет вообще.
 		// Рендер документа печатает именно snapshotServiceName, поэтому подставляем
 		// title строки — он и есть зафиксированное название позиции плана.
 		treatmentPlanItems = (
-			await getTreatmentPlanItemsForPatient(organizationId, patientId)
+			await getTreatmentPlanItemsForPatient(organizationId, patientId, tx)
 		).map(
 			(item): TreatmentPlanItem => {
 				const amounts = treatmentItemRubAmounts(item);

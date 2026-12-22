@@ -4,7 +4,9 @@
  * Мандат 8b: строго <= 120 строк.
  */
 
-import { and, eq, gte, sql } from "drizzle-orm";
+import { getClinicDayBoundsUtc } from "@dental/shared/time/clinicTime";
+import { resolveValidIanaTimeZone } from "@dental/shared";
+import { and, eq, gte, lt, sql } from "drizzle-orm";
 import { type TenantDb, withTenantReadCtx } from "../../../db/rls.js";
 import {
 	bactericidalEquipments,
@@ -15,28 +17,43 @@ import {
 	sterilizerEquipments,
 	temperatureHumidityLogs,
 } from "../../../db/schema.js";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 
 export async function collectSanpinSummary(
 	organizationId: string,
 	todayStr: string,
 	existingTx?: TenantDb,
+	explicitClinicTz?: string | null,
 ) {
-	const startOfDay = new Date(todayStr);
-	const startOfMonth = new Date(todayStr.slice(0, 7) + "-01");
-
 	const runSummaryQueries = async (tx: TenantDb) => {
+		const tz = resolveValidIanaTimeZone(
+			explicitClinicTz ?? (await clinicTimeZone(organizationId, tx)),
+		);
+		const dayBounds = getClinicDayBoundsUtc(todayStr, tz);
+		const startOfDay = dayBounds.startUtc;
+		const endOfDay = dayBounds.endUtc;
+		const startOfMonth = getClinicDayBoundsUtc(`${todayStr.slice(0, 7)}-01`, tz).startUtc;
+
 		const [pso] = await tx.select({
 			totalToday: sql<number>`count(*)::int`,
 			approvedToday: sql<number>`count(*) filter (where ${preSterilizationCleaningLogs.isBatchApproved} = true)::int`,
 		}).from(preSterilizationCleaningLogs).where(
-			and(eq(preSterilizationCleaningLogs.organizationId, organizationId), gte(preSterilizationCleaningLogs.timestamp, startOfDay)),
+			and(
+				eq(preSterilizationCleaningLogs.organizationId, organizationId),
+				gte(preSterilizationCleaningLogs.timestamp, startOfDay),
+				lt(preSterilizationCleaningLogs.timestamp, endOfDay),
+			),
 		);
 
 		const [steril] = await tx.select({
 			totalCyclesToday: sql<number>`count(*)::int`,
 			passedToday: sql<number>`count(*) filter (where ${sterilizationLogs.status} = 'passed')::int`,
 		}).from(sterilizationLogs).where(
-			and(eq(sterilizationLogs.organizationId, organizationId), gte(sterilizationLogs.timestamp, startOfDay)),
+			and(
+				eq(sterilizationLogs.organizationId, organizationId),
+				gte(sterilizationLogs.timestamp, startOfDay),
+				lt(sterilizationLogs.timestamp, endOfDay),
+			),
 		);
 
 		const [sterilizerFleet] = await tx.select({

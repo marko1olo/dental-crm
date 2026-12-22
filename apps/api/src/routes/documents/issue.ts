@@ -3,6 +3,7 @@ import {
 	issueDocumentSchema,
 	type TaxXmlSnapshot,
 } from "@dental/shared";
+import { rublesToKopecks } from "@dental/shared/money";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineStreamRoute } from "../../core/routeFactories.js";
@@ -43,6 +44,7 @@ import {
 	frozenTaxXmlPatient,
 	frozenTaxXmlPayments,
 	resolveDocumentRenderContext,
+	resolveSafeRequestOrigin,
 	taxSnapshotDocument,
 	taxXmlSourceSnapshotForIssue,
 	taxXmlSourceSnapshotSha256,
@@ -89,13 +91,10 @@ export async function register(app: FastifyInstance) {
 				canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
 			});
 
-			const requestHost = request.headers.host ?? "127.0.0.1:4100";
-			const requestProto =
-				(request.headers["x-forwarded-proto"] as string) ?? "http";
-			const origin = `${requestProto}://${requestHost}`;
+			const origin = resolveSafeRequestOrigin(request, "127.0.0.1:4100");
 
-			const prep = await runReadTx(async () => {
-				const existing = await getDocumentById(orgId, id);
+			const prep = await runReadTx(async (tx) => {
+				const existing = await getDocumentById(orgId, id, tx);
 				if (!existing) {
 					return { kind: "error" as const, status: 404, body: apiError("Документ не найден") };
 				}
@@ -128,7 +127,7 @@ export async function register(app: FastifyInstance) {
 					return { kind: "error" as const, status: 409, body: apiError("Документ уже выдан.") };
 				}
 
-				const patient = await getPatientByIdFromDb(orgId, existing.patientId);
+				const patient = await getPatientByIdFromDb(orgId, existing.patientId, tx);
 				if (!patient) {
 					return { kind: "error" as const, status: 404, body: apiError("Пациент не найден") };
 				}
@@ -149,19 +148,20 @@ export async function register(app: FastifyInstance) {
 				const patientPayments =
 					taxDocumentUsesPaymentSnapshot(existing.kind) ||
 					taxDocumentDuplicateSensitive(existing.kind)
-						? await getPaymentsByPatientIdInDb(orgId, existing.patientId)
+						? await getPaymentsByPatientIdInDb(orgId, existing.patientId, tx)
 						: [];
 				const taxPaymentSnapshot = taxDocumentUsesPaymentSnapshot(existing.kind)
 					? buildTaxPaymentSnapshotForIssue(
 							existing,
 							patientPayments,
-							await getDocumentsByPatientId(orgId, existing.patientId),
+							await getDocumentsByPatientId(orgId, existing.patientId, tx),
 						)
 					: null;
 				if (taxDocumentUsesPaymentSnapshot(existing.kind) && !taxPaymentSnapshot) {
 					const duplicateTaxCertificate = await findIssuedDuplicateTaxCertificate(
 						existing,
 						patientPayments,
+						tx,
 					);
 					if (duplicateTaxCertificate) {
 						return {
@@ -183,11 +183,11 @@ export async function register(app: FastifyInstance) {
 
 				const issueCandidate = taxSnapshotDocument(existing, taxPaymentSnapshot);
 				const renderContext = {
-					...(await resolveDocumentRenderContext(orgId, existing.patientId)),
+					...(await resolveDocumentRenderContext(orgId, existing.patientId, request.log, tx)),
 					origin,
 				};
 				const chainBlockReason =
-					await documentIssueChainBlockReason(issueCandidate);
+					await documentIssueChainBlockReason(issueCandidate, tx);
 				if (chainBlockReason) {
 					return { kind: "error" as const, status: 409, body: apiError(chainBlockReason) };
 				}
@@ -201,10 +201,8 @@ export async function register(app: FastifyInstance) {
 				}
 
 				if (issueCandidate.kind === "payment_refund_correction_request") {
-					const [refundPayments, refundDocuments] = await Promise.all([
-						getPaymentsByPatientIdInDb(orgId, existing.patientId),
-						getDocumentsByPatientId(orgId, existing.patientId),
-					]);
+					const refundPayments = await getPaymentsByPatientIdInDb(orgId, existing.patientId, tx);
+					const refundDocuments = await getDocumentsByPatientId(orgId, existing.patientId, tx);
 					const refundLimitError = paymentRefundCorrectionSelectionErrorForDocument(
 						issueCandidate,
 						refundPayments,
@@ -218,6 +216,7 @@ export async function register(app: FastifyInstance) {
 				const duplicateTaxCertificate = await findIssuedDuplicateTaxCertificate(
 					issueCandidate,
 					patientPayments,
+					tx,
 				);
 				if (duplicateTaxCertificate) {
 					return {
@@ -288,6 +287,11 @@ export async function register(app: FastifyInstance) {
 						createdAt: issuedAt,
 						sha256: createHash("sha256").update(xmlResult.xml).digest("hex"),
 					};
+				} else {
+					request.log.warn(
+						{ documentId: id, statusCode: xmlResult.statusCode, reason: xmlResult.error },
+						"[documents/issue] Не удалось сформировать XML КНД 1151156 при выдаче справки",
+					);
 				}
 			}
 
@@ -317,7 +321,9 @@ export async function register(app: FastifyInstance) {
 					taxPaymentSnapshot,
 					taxXmlSourceSnapshot,
 					taxXmlSnapshot,
-					totalAmountRub: issueCandidate.totalAmountRub,
+					totalAmountKopecks: taxPaymentSnapshot
+						? (issueCandidate.totalAmountRub != null ? rublesToKopecks(issueCandidate.totalAmountRub) : null)
+						: issueCandidate.totalAmountKopecks,
 					tx,
 				});
 				if (!issuedDoc) {

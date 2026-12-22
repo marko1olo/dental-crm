@@ -5,6 +5,10 @@
 
 import { z } from "zod";
 
+export function escapeLikePattern(raw: string): string {
+	return raw.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
 export const emkAddDocumentBodySchema = z.object({
 	dryRun: z.boolean().optional().default(false),
 	idDocumentMis: z.string().min(1),

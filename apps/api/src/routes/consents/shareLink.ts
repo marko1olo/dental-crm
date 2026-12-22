@@ -9,6 +9,7 @@ export function generateConsentShareLink(
 	patientIdOrInput: string | ShareConsentLinkInput,
 	maybeInput?: ShareConsentLinkInput,
 	logger?: { warn: (obj: unknown, msg?: string) => void },
+	options?: { qrRenderer?: typeof generateQrCodeSvg | undefined },
 ) {
 	let orgId = "";
 	let patientId = "";
@@ -49,18 +50,23 @@ export function generateConsentShareLink(
 	if (input.visitId) params.set("visitId", input.visitId);
 
 	const signUrl = `${origin.replace(/\/$/, "")}/portal/consents/sign?${params.toString()}`;
-	let qrSvg = "";
+	const qrRenderer = options?.qrRenderer ?? generateQrCodeSvg;
+	let qrSvg: string | null = null;
+	let qrAvailable = false;
 	try {
-		qrSvg = generateQrCodeSvg(signUrl, {
+		qrSvg = qrRenderer(signUrl, {
 			size: 180,
 			margin: 1,
+			errorCorrectionLevel: "L",
 			foregroundColor: "#0f766e",
 			backgroundColor: "#ffffff",
 			title: `Подписание согласия: ${input.title ?? "Информированное согласие"}`,
 		});
+		qrAvailable = Boolean(qrSvg);
 	} catch (err) {
-		logger?.warn({ err }, "[shareLink] Ошибка построения QR-кода, используется векторная заглушка");
-		qrSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" width="180" height="180"><rect width="100%" height="100%" fill="#f8fafc" stroke="#0d9488" stroke-width="2" rx="8"/><text x="90" y="90" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f766e">QR-КОД СОГЛАСИЯ</text><text x="90" y="110" text-anchor="middle" font-size="10" fill="#475569">Сканируйте для подписи</text></svg>`;
+		logger?.warn({ err }, "[shareLink] Ошибка построения QR-кода для ссылки согласия");
+		qrSvg = null;
+		qrAvailable = false;
 	}
 
 	const sharePrompt =
@@ -108,6 +114,7 @@ export function generateConsentShareLink(
 		signUrl,
 		token: shareToken,
 		qrSvg,
+		qrAvailable,
 		smsUrl,
 		telegramUrl,
 		vkUrl,

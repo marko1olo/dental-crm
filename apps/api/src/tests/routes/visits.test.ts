@@ -62,24 +62,35 @@ describe("visits routes integration", () => {
 		},
 	};
 
-	test('PUT /api/visits/:visitId/draft/autosave handles "Визит не найден"', async () => {
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.DENTAL_MOCK_UPSERT_VISIT_DRAFT_AUTOSAVE_ERROR =
-			"Визит не найден";
-
-		const response = await app.inject({
-			method: "PUT",
-			url: `/api/visits/${visitId}/draft/autosave`,
+	test('PUT /api/visits/:visitId/draft/autosave maps "Визит не найден" via DI without env hook', async () => {
+		const { handlePutVisitDraft } = await import(
+			"../../routes/visits/visitDraftAutosaveHandler.js"
+		);
+		const { reply, sent } = captureReply();
+		const fakeRequest = {
+			params: { visitId },
+			body: validPayload,
+			user: { id: "123e4567-e89b-12d3-a456-426614174099", role: "doctor" },
 			headers: clinicHeaders,
-			payload: validPayload,
-		});
+			log: { error() {}, warn() {}, info() {} },
+		};
+		await handlePutVisitDraft(
+			ORG_ID,
+			{} as never,
+			fakeRequest as never,
+			reply,
+			{
+				upsertVisitDraftAutosave: async () => {
+					throw new Error("Визит не найден");
+				},
+			},
+		);
 
-		assert.strictEqual(response.statusCode, 404);
-		const body = JSON.parse(response.body);
-		assert.strictEqual(body.error, "VisitNotFound");
-		assert.strictEqual(body.reason, "visit_not_found");
+		assert.strictEqual(sent.statusCode, 404);
+		assert.strictEqual(sent.body.error, "VisitNotFound");
+		assert.strictEqual(sent.body.reason, "visit_not_found");
 		assert.strictEqual(
-			body.message,
+			sent.body.message,
 			"Прием не найден. Обновите рабочий экран и выберите актуальный прием.",
 		);
 	});

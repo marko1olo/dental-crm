@@ -96,7 +96,7 @@ export function isReceptionistAllowedPrimaryDoc(
 		kind === "medical_record_copy_request" ||
 		kind === "medical_document_release_receipt";
 	if (!isAllowedFrontDeskDoc) return false;
-	if (!role) return true;
+	if (!role) return false;
 	const normalizedRole = role.trim().toLowerCase();
 	return normalizedRole !== "marketer" && normalizedRole !== "marketing";
 }
@@ -163,7 +163,7 @@ export async function registerQuery(app: FastifyInstance) {
 				conditions.push(eq(generatedDocuments.patientId, effectivePatientId));
 			}
 			if (query.kind) {
-				conditions.push(eq(generatedDocuments.kind, query.kind as DocumentKind));
+				conditions.push(eq(generatedDocuments.kind, query.kind));
 			}
 
 			const limit = Math.min(Math.max(Number(query.limit) || 50, 1), 200);
@@ -179,7 +179,7 @@ export async function registerQuery(app: FastifyInstance) {
 
 			const listOutcome = await withTenantReadCtx(orgId, async (tx) => {
 				if (effectivePatientId && !portalPatient) {
-					const patient = await getPatientByIdFromDb(orgId, effectivePatientId);
+					const patient = await getPatientByIdFromDb(orgId, effectivePatientId, tx);
 					if (patient?.status === "archived" && !access.hasClinicalAccess) {
 						return { archivedForbidden: true as const };
 					}
@@ -287,8 +287,8 @@ export async function registerQuery(app: FastifyInstance) {
 				specialties: identity.specialties ?? null,
 			});
 
-			const readOutcome = await withTenantReadCtx(orgId, async () => {
-				const document = await getDocumentById(orgId, id);
+			const readOutcome = await withTenantReadCtx(orgId, async (tx) => {
+				const document = await getDocumentById(orgId, id, tx);
 				if (!document) {
 					return { status: 404 as const, body: apiError("Документ не найден") };
 				}
@@ -318,7 +318,7 @@ export async function registerQuery(app: FastifyInstance) {
 						};
 					}
 
-					const patient = await getPatientByIdFromDb(orgId, document.patientId);
+					const patient = await getPatientByIdFromDb(orgId, document.patientId, tx);
 					if (patient?.status === "archived" && !access.hasClinicalAccess) {
 						return {
 							status: 403 as const,

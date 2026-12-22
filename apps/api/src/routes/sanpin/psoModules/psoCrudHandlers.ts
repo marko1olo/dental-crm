@@ -38,13 +38,13 @@ export async function handleGetPso({
 			detergentBrand: preSterilizationCleaningLogs.detergentBrand,
 			rejectionReason: preSterilizationCleaningLogs.rejectionReason,
 			operatorId: preSterilizationCleaningLogs.operatorId,
-			operatorName: sql<string>`coalesce(${users.fullName}, 'Медсестра ЦСО')`,
+			operatorName: sql<string>`coalesce(${users.fullName}, '')`,
 			notes: sql<string>`case when position(' | ' in coalesce(pre_sterilization_cleaning_logs.notes, '')) > 0 then substring(pre_sterilization_cleaning_logs.notes from position(' | ' in pre_sterilization_cleaning_logs.notes) + 3) else '' end`,
 			timestamp: preSterilizationCleaningLogs.timestamp,
 			createdAt: preSterilizationCleaningLogs.createdAt,
 		})
 		.from(preSterilizationCleaningLogs)
-		.leftJoin(users, eq(users.id, preSterilizationCleaningLogs.operatorId))
+		.leftJoin(users, and(eq(users.id, preSterilizationCleaningLogs.operatorId), eq(users.organizationId, organizationId)))
 		.where(eq(preSterilizationCleaningLogs.organizationId, organizationId))
 		.orderBy(desc(preSterilizationCleaningLogs.timestamp));
 }
@@ -71,9 +71,17 @@ export async function handlePostPso({
 		typeof req.body === "object" && req.body !== null && !Array.isArray(req.body)
 			? { ...req.body }
 			: {};
-	if (typeof rawBody.operatorId === "string") {
+	if (typeof rawBody.operatorId === "string" && rawBody.operatorId.trim().length > 0) {
 		const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-		if (!uuidRe.test(rawBody.operatorId)) delete rawBody.operatorId;
+		if (!uuidRe.test(rawBody.operatorId.trim())) {
+			return reply.code(400).send({
+				error: "ValidationError",
+				message: "Некорректный идентификатор оператора (ожидается UUID).",
+			});
+		}
+		rawBody.operatorId = rawBody.operatorId.trim();
+	} else if (rawBody.operatorId === "") {
+		delete rawBody.operatorId;
 	}
 
 	const parsed = createPsoCleaningLogDtoSchema.safeParse(rawBody);
@@ -85,6 +93,20 @@ export async function handlePostPso({
 	}
 	const data = parsed.data;
 	const actorUserId = principal?.userId ?? null;
+
+	if (data.operatorId) {
+		const [operator] = await tx
+			.select({ id: users.id })
+			.from(users)
+			.where(and(eq(users.id, data.operatorId), eq(users.organizationId, organizationId)))
+			.limit(1);
+		if (!operator) {
+			return reply.code(400).send({
+				error: "ValidationError",
+				message: "Указанный оператор не найден в организации.",
+			});
+		}
+	}
 
 	const evaluation = SanPiNRegulatoryEngine.evaluatePsoSampling(
 		data.batchItemCount,

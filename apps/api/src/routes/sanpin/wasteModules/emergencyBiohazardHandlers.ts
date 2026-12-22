@@ -5,13 +5,16 @@
  */
 
 import crypto from "node:crypto";
+import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import {
 	SanPiNRegulatoryEngine,
 	createEmergencyBiohazardLogDtoSchema,
+	resolveValidIanaTimeZone,
 } from "@dental/shared";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { onTenantTxCommit, type TenantDb } from "../../../db/rls.js";
-import { emergencyBiohazardLogs } from "../../../db/schema.js";
+import { emergencyBiohazardLogs, patients, users } from "../../../db/schema.js";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import type { SanpinStreamContext } from "../sanpinHandlerContext.js";
 
@@ -44,6 +47,37 @@ export async function handlePostEmergencyBiohazard({
 	}
 	const data = parsed.data;
 
+	if (data.victimStaffId) {
+		const [victim] = await tx
+			.select({ id: users.id })
+			.from(users)
+			.where(and(eq(users.id, data.victimStaffId), eq(users.organizationId, organizationId)))
+			.limit(1);
+		if (!victim) {
+			return reply.code(400).send({ error: "ValidationError", message: "Указанный пострадавший сотрудник не найден в организации." });
+		}
+	}
+	if (data.responsibleDoctorId) {
+		const [doctor] = await tx
+			.select({ id: users.id })
+			.from(users)
+			.where(and(eq(users.id, data.responsibleDoctorId), eq(users.organizationId, organizationId)))
+			.limit(1);
+		if (!doctor) {
+			return reply.code(400).send({ error: "ValidationError", message: "Указанный ответственный врач не найден в организации." });
+		}
+	}
+	if (data.patientId) {
+		const [patient] = await tx
+			.select({ id: patients.id })
+			.from(patients)
+			.where(and(eq(patients.id, data.patientId), eq(patients.organizationId, organizationId)))
+			.limit(1);
+		if (!patient) {
+			return reply.code(400).send({ error: "ValidationError", message: "Указанный пациент не найден в организации." });
+		}
+	}
+
 	const protocolEval = SanPiNRegulatoryEngine.evaluateBiohazardEmergencyProtocol({
 		antiHivKitUsed: data.antiHivKitUsed,
 		bloodSampled: data.bloodSampledForTesting,
@@ -52,8 +86,9 @@ export async function handlePostEmergencyBiohazard({
 		chiefPhysicianNotified: data.chiefPhysicianNotified,
 	});
 
-	const year = new Date().getFullYear();
-	const actNumber = data.actSanPiNNumber || `АКТ-ВБИ-${year}-${crypto.randomInt(100, 999)}`;
+	const tz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));
+	const year = getClinicWallClockParts(new Date(), tz).year;
+	const actNumber = data.actSanPiNNumber || `АКТ-ВБИ-${year}-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
 
 	const [log] = await tx
 		.insert(emergencyBiohazardLogs)

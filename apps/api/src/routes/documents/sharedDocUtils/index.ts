@@ -9,6 +9,7 @@ export {
 	documentVoidValidationMessage,
 	issuedArchiveIntegrityError,
 	normalizedDocumentChainValue,
+	resolveSafeRequestOrigin,
 	toPublicGeneratedDocument,
 } from "./types.js";
 

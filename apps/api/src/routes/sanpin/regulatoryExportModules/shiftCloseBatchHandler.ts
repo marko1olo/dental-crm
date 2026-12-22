@@ -5,8 +5,11 @@
  */
 
 import crypto from "node:crypto";
+import { resolveValidIanaTimeZone } from "@dental/shared";
+import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { onTenantTxCommit } from "../../../db/rls.js";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import type { SanpinStreamContext } from "../sanpinHandlerContext.js";
 import { saveShiftAutoclaveRecords } from "./shiftCloseAutoclaveSaver.js";
@@ -74,16 +77,45 @@ export async function handlePostSanpinShiftClose({
 	}
 
 	const operatorName = bodyData.responsibleStaffName || bodyData.operatorStaffFullName || "Дежурная медсестра / ассистент";
+	const contentDigest = crypto
+		.createHash("sha256")
+		.update(JSON.stringify({ organizationId, dateStr, bodyData }))
+		.digest("hex")
+		.slice(0, 16)
+		.toUpperCase();
 	const digitalStampHash =
-		bodyData.digitalStampHash || `DENTE-SANPIN-${dateStr}-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
+		bodyData.digitalStampHash || `DENTE-SANPIN-${dateStr}-${contentDigest}`;
 	const operatorId = principal?.userId || null;
 	const body: Record<string, unknown> = { ...bodyData };
 
-	const insertedPsoCount = await saveShiftPsoRecords(tx, organizationId, body, operatorId, operatorName);
-	const insertedSterilCount = await saveShiftAutoclaveRecords(tx, organizationId, body, operatorId, dateStr);
-	const insertedWasteCount = await saveShiftWasteRecords(tx, organizationId, body, operatorId, dateStr, operatorName);
-	const insertedMicroCount = await saveShiftMicroclimateRecords(tx, organizationId, body, operatorId, dateStr);
-	const insertedBactCount = await saveShiftBactericidalRecords(tx, organizationId, body, operatorId, dateStr, operatorName);
+	await tx.execute(
+		sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${organizationId}:sanpin_shift_close:${dateStr}`}, 0))`,
+	);
+	const clinicTz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));
+	const warnings: string[] = [];
+
+	let insertedPsoCount = 0;
+	let insertedSterilCount = 0;
+	let insertedWasteCount = 0;
+	let insertedMicroCount = 0;
+	let insertedBactCount = 0;
+	try {
+		insertedPsoCount = await saveShiftPsoRecords(tx, organizationId, body, operatorId, operatorName);
+		insertedSterilCount = await saveShiftAutoclaveRecords(tx, organizationId, body, operatorId, dateStr, (msg) => {
+			warnings.push(msg);
+		});
+		insertedWasteCount = await saveShiftWasteRecords(tx, organizationId, body, operatorId, dateStr, operatorName, clinicTz);
+		insertedMicroCount = await saveShiftMicroclimateRecords(tx, organizationId, body, operatorId, dateStr);
+		insertedBactCount = await saveShiftBactericidalRecords(tx, organizationId, body, operatorId, dateStr, operatorName, clinicTz);
+	} catch (err) {
+		if (err instanceof RangeError) {
+			return reply.status(400).send({
+				error: "ValidationError",
+				message: err.message,
+			});
+		}
+		throw err;
+	}
 	const result = {
 		insertedPsoCount,
 		insertedSterilCount,
@@ -92,6 +124,10 @@ export async function handlePostSanpinShiftClose({
 		insertedBactCount,
 	};
 
+	if (warnings.length > 0) {
+		req.log.error({ organizationId, dateStr, warnings }, "[SanPiN ShiftClose] Ошибка списания расходников автоклава");
+	}
+
 	onTenantTxCommit(() => {
 		wsBroker.broadcastToOrganization(organizationId, {
 			type: "SANPIN_SHIFT_AUTO_CLOSED",
@@ -99,10 +135,11 @@ export async function handlePostSanpinShiftClose({
 		});
 	});
 
-	return reply.send({
-		success: true,
+	return reply.code(warnings.length > 0 ? 207 : 200).send({
+		success: warnings.length === 0,
 		date: dateStr,
 		digitalStampHash,
+		...(warnings.length > 0 ? { warnings } : {}),
 		counts: result,
 		savedRecords: {
 			form257: result.insertedSterilCount,
@@ -112,6 +149,9 @@ export async function handlePostSanpinShiftClose({
 			microclimate: result.insertedMicroCount,
 			bactericidal: result.insertedBactCount,
 		},
-		messageRu: `Смена ${dateStr} успешно зафиксирована в журналах СанПиН.`,
+		messageRu:
+			warnings.length > 0
+				? `Смена ${dateStr} зафиксирована частично: не удалось списать часть расходников со склада.`
+				: `Смена ${dateStr} зафиксирована в журналах СанПиН.`,
 	});
 }

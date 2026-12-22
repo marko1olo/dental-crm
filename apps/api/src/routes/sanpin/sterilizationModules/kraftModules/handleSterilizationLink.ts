@@ -44,6 +44,9 @@ export async function handleSterilizationLink({
 			emergencyAdmissionNote: "",
 			tx,
 		});
+		if (result.kind === "visit_not_found") {
+			return reply.code(404).send({ error: "VisitNotFound", message: "Приём не найден в организации." });
+		}
 		return reply.send(result.kind === "ok" ? result.diary : { success: true, visitId });
 	}
 
@@ -110,6 +113,9 @@ export async function handleSterilizationLink({
 		tx,
 	});
 
+	if (diaryResult.kind === "visit_not_found") {
+		return reply.code(404).send({ error: "VisitNotFound", message: "Приём не найден в организации." });
+	}
 	if (diaryResult.kind === "failed_insert") {
 		return reply.code(500).send({ error: "VisitDiaryCreateFailed", message: "Не удалось инициализировать дневник визита." });
 	}

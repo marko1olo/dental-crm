@@ -28,6 +28,7 @@ import {
 	documentRequiresIssuedArchive,
 	issuedArchiveIntegrityError,
 	resolveDocumentRenderContext,
+	resolveSafeRequestOrigin,
 } from "./shared.js";
 
 const documentHtmlParamsSchema = z
@@ -107,7 +108,7 @@ export async function register(app: FastifyInstance) {
 			});
 
 			const readOutcome = await withTenantReadCtx(orgId, async (tx) => {
-				const document = await getDocumentById(orgId, id);
+				const document = await getDocumentById(orgId, id, tx);
 				if (!document) {
 					return { status: 404 as const, body: apiError("Документ не найден") };
 				}
@@ -131,7 +132,7 @@ export async function register(app: FastifyInstance) {
 					}
 				}
 
-				const patient = await getPatientByIdFromDb(orgId, document.patientId);
+				const patient = await getPatientByIdFromDb(orgId, document.patientId, tx);
 				if (!patient) {
 					return { status: 404 as const, body: apiError("Пациент не найден") };
 				}
@@ -149,7 +150,7 @@ export async function register(app: FastifyInstance) {
 				const requiresIssued = documentRequiresIssuedArchive(document);
 				const renderContext = requiresIssued
 					? null
-					: await resolveDocumentRenderContext(orgId, document.patientId, request.log);
+					: await resolveDocumentRenderContext(orgId, document.patientId, request.log, tx);
 				const voidClinicTz =
 					document.status === "voided" && document.voidedAt
 						? ((await clinicTimeZone(orgId, tx)) ?? DEFAULT_CLINIC_TIMEZONE)
@@ -216,15 +217,7 @@ export async function register(app: FastifyInstance) {
 					.send(renderedHtml);
 			}
 
-			const requestHost = request.headers.host ?? "127.0.0.1:4100";
-			const rawProto = request.headers["x-forwarded-proto"];
-			const requestProto =
-				typeof rawProto === "string" && rawProto.trim()
-					? rawProto
-					: Array.isArray(rawProto) && typeof rawProto[0] === "string" && rawProto[0].trim()
-						? rawProto[0]
-						: "http";
-			const origin = `${requestProto}://${requestHost}`;
+			const origin = resolveSafeRequestOrigin(request, "127.0.0.1:4100");
 
 			let rendered = applySignatureStampIfSigned(
 				document,

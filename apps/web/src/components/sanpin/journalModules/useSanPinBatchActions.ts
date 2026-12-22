@@ -37,7 +37,6 @@ export function useSanPinBatchActions(
 			setIsAutofilling(true);
 			const isMonth = targetPeriod === "month";
 			const primaryUrl = isMonth ? "/api/registers/autofill-month" : "/api/registers/autofill-shift";
-			const fallbackUrl = isMonth ? "/api/sanpin/month-autofill" : "/api/sanpin/shift-autofill";
 
 			const now = new Date();
 			const todayStr = getClinicTodayYmd(resolvedTz, now);
@@ -96,21 +95,9 @@ export function useSanPinBatchActions(
 					body: JSON.stringify(body),
 				});
 			} catch (err) {
-				clientLogger.warn("[useSanPinBatchActions] Primary autofill request error:", err);
-			}
-
-			if (!res || !res.ok) {
-				try {
-					res = await fetch(fallbackUrl, {
-						method: "POST",
-						headers: getDenteAuthHeaders({ "Content-Type": "application/json", "Idempotency-Key": idempotencyKey }),
-						body: JSON.stringify(body),
-					});
-				} catch (err) {
-					clientLogger.warn("[useSanPinBatchActions] Fallback autofill request error:", err);
-					showToast("Ошибка сети при заполнении журнала", "error");
-					res = null;
-				}
+				clientLogger.warn("[useSanPinBatchActions] Autofill request error:", err);
+				showToast("Ошибка сети при заполнении журнала", "error");
+				res = null;
 			}
 
 			if (res && res.ok) {

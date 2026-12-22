@@ -2,6 +2,7 @@ import {
 	type VisitDraftAutosave,
 	visitDraftAutosaveRequestSchema,
 	visitDraftAutosaveResponseSchema,
+	visitDraftAutosaveSchema,
 } from "@dental/shared";
 import { safeLogError } from "../../observability/logger.js";
 import { and, eq } from "drizzle-orm";
@@ -97,7 +98,12 @@ export async function handleGetVisitDraft(
 				};
 			}
 
-			const existingDraft = visit.draftAutosave as VisitDraftAutosave | null;
+			const parsedExistingDraft = visitDraftAutosaveSchema.safeParse(
+				visit.draftAutosave,
+			);
+			const existingDraft: VisitDraftAutosave | null = parsedExistingDraft.success
+				? parsedExistingDraft.data
+				: null;
 			const serverDraft: VisitDraftAutosave = existingDraft ?? {
 				visitId: visit.id,
 				patientId: visit.patientId,
@@ -156,6 +162,9 @@ export async function handlePutVisitDraft(
 	tx: TenantDb,
 	request: FastifyRequest,
 	reply: FastifyReply,
+	deps?: {
+		upsertVisitDraftAutosave?: typeof upsertVisitDraftAutosaveInDb | undefined;
+	},
 ) {
 	if (!ensureClinicalStaffAccess(request, reply, "черновику приёма")) return;
 	const visitId = readVisitIdParam(request);
@@ -172,11 +181,9 @@ export async function handlePutVisitDraft(
 	);
 	if (!outcome.ok) return outcome.refusal;
 
+	const upsertDraft = deps?.upsertVisitDraftAutosave ?? upsertVisitDraftAutosaveInDb;
 	try {
-		if (process.env.DENTAL_MOCK_UPSERT_VISIT_DRAFT_AUTOSAVE_ERROR) {
-			throw new Error(process.env.DENTAL_MOCK_UPSERT_VISIT_DRAFT_AUTOSAVE_ERROR);
-		}
-		const serverDraft = await upsertVisitDraftAutosaveInDb(
+		const serverDraft = await upsertDraft(
 			orgId,
 			outcome.data,
 			tx,

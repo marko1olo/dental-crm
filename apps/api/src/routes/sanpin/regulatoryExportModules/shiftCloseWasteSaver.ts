@@ -4,6 +4,13 @@
  * Мандат 8b: строго <= 120 строк.
  */
 
+import crypto from "node:crypto";
+import { getClinicDayBoundsUtc } from "@dental/shared/time/clinicTime";
+import {
+	resolveValidIanaTimeZone,
+	wallClockToUtcInTimeZone,
+} from "@dental/shared";
+import { and, eq, gte, lt } from "drizzle-orm";
 import type { TenantDb } from "../../../db/rls.js";
 import { medicalWasteLogs } from "../../../db/schema.js";
 import { isPlainRecord, toPlainRecordOrNull } from "../../../lib/safeHttpJson.js";
@@ -22,31 +29,65 @@ export async function saveShiftWasteRecords(
 	operatorId: string | null,
 	dateStr: string,
 	defaultOperatorName: string,
+	clinicTz?: string | null,
 ): Promise<number> {
+	const tz = resolveValidIanaTimeZone(clinicTz);
+	const dayBounds = getClinicDayBoundsUtc(dateStr, tz);
+	const localLogDate =
+		wallClockToUtcInTimeZone(dateStr, 18, 0, tz) ?? dayBounds.startUtc;
+
+	const [existingDayWaste] = await tx
+		.select({ id: medicalWasteLogs.id })
+		.from(medicalWasteLogs)
+		.where(
+			and(
+				eq(medicalWasteLogs.organizationId, organizationId),
+				gte(medicalWasteLogs.logDate, dayBounds.startUtc),
+				lt(medicalWasteLogs.logDate, dayBounds.endUtc),
+			),
+		)
+		.limit(1);
+	if (existingDayWaste) {
+		return 0;
+	}
+
 	const wasteRecords = Array.isArray(body.wasteRecords)
 		? body.wasteRecords.filter(isPlainRecord)
 		: [];
 
 	if (wasteRecords.length > 0) {
-		const wasteInserts = wasteRecords.map((w) => {
+		const wasteInserts = wasteRecords.map((w, idx) => {
 			const wasteClass: "class_B" | "class_A" =
 				w.wasteClass === "B" || w.wasteClass === "class_B" ? "class_B" : "class_A";
 			const responsibleStaffName =
 				typeof w.responsibleStaffName === "string" && w.responsibleStaffName
 					? w.responsibleStaffName
 					: defaultOperatorName;
+			const netGrams = finiteNumberOrUndefined(w.netWeightGrams);
+			const rawKg = finiteNumberOrUndefined(w.weightKg);
+			const weightKgStr =
+				netGrams !== undefined && netGrams >= 0
+					? (netGrams / 1000).toFixed(3)
+					: rawKg !== undefined && rawKg >= 0
+						? rawKg.toFixed(3)
+						: "0.000";
+			const pkgCountRaw = finiteNumberOrUndefined(w.packagesCount);
+			const actSuffix = crypto.randomBytes(2).toString("hex").toUpperCase();
 			return {
 				organizationId,
 				operationType: "accumulation" as const,
-				logDate: new Date(dateStr),
+				logDate: localLogDate,
 				wasteClass,
 				wasteDescription: String(w.wasteDescription || "Медицинские отходы смены"),
 				packageType: String(w.packageType || (wasteClass === "class_B" ? "yellow_container_sharps" : "white_bag")),
-				packageCount: Number(w.packagesCount || 1),
-				weightKg: String(w.netWeightGrams ? (Number(w.netWeightGrams) / 1000).toFixed(3) : w.weightKg || "0.350"),
+				packageCount: pkgCountRaw !== undefined && pkgCountRaw > 0 ? Math.floor(pkgCountRaw) : 1,
+				weightKg: weightKgStr,
 				disinfectionMethod: String(w.disinfectionMethod === "chemical" ? "chemical_soaking" : w.disinfectionMethod || "chemical_soaking"),
 				disinfectantUsed: w.disinfectantUsed ? String(w.disinfectantUsed) : "Аламинол 5%",
-				transferActNumber: String(w.barcode || `ACT-W-${dateStr}`),
+				transferActNumber:
+					typeof w.barcode === "string" && w.barcode.trim().length > 0
+						? w.barcode.trim()
+						: `ACT-W-${dateStr}-${idx + 1}-${actSuffix}`,
 				responsibleStaffId: operatorId,
 				notes: `Санитарные нормы. Ответственный: ${responsibleStaffName}`,
 			};
@@ -58,7 +99,7 @@ export async function saveShiftWasteRecords(
 	const w = toPlainRecordOrNull(body.waste);
 	const canonicalRecords = buildCanonicalShiftWasteRecords({
 		organizationId,
-		logDate: new Date(dateStr),
+		logDate: localLogDate,
 		operatorId,
 		dateStr,
 		defaultOperatorName,

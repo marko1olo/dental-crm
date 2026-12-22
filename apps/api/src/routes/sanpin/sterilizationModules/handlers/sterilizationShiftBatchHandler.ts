@@ -5,10 +5,15 @@
  * Мандат 8b: строго <= 120 строк.
  */
 
-import type { SterilizationPackagingType } from "@dental/shared";
+import { getClinicDayBoundsUtc } from "@dental/shared/time/clinicTime";
+import {
+	resolveValidIanaTimeZone,
+	todayDateKeyInTimeZone,
+} from "@dental/shared";
 import { and, desc, eq, gte } from "drizzle-orm";
 import { onTenantTxCommit } from "../../../../db/rls.js";
 import { preSterilizationCleaningLogs, sterilizationLogs } from "../../../../db/schema.js";
+import { clinicTimeZone } from "../../../../services/reports/managerReports/timezone.js";
 import { wsBroker } from "../../../../services/websocketBroker.js";
 import type { SanpinStreamContext } from "../../sanpinHandlerContext.js";
 import { computeSterilizationExpiration, generateSterilizationBarcode } from "../sterilizationCycleEngine.js";
@@ -35,14 +40,17 @@ export async function handleSterilizationShiftBatch({
 	const body = parsed.data;
 	const cyclesCount = Math.min(Math.max(Number(body.cyclesCount) || 1, 1), 5);
 	const deviceName = body.deviceName || "Melag Vacuklav 23 B+ (ЦСО №1)";
-	const packagingType = (body.packagingType as SterilizationPackagingType) || "kraft_heat_sealed";
+	const packagingType = body.packagingType || "kraft_heat_sealed";
 	const itemsDescription = body.itemsDescription || "Базовый стоматологический набор смены (лотки, зеркала, зонды, пинцеты, боры)";
 	const now = new Date();
+	const tz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));
+	const todayKey = todayDateKeyInTimeZone(tz, now);
+	const todayStart = getClinicDayBoundsUtc(todayKey, tz).startUtc;
 
 	const existingToday = await tx
 		.select({ cycleNumber: sterilizationLogs.cycleNumber })
 		.from(sterilizationLogs)
-		.where(and(eq(sterilizationLogs.organizationId, organizationId), gte(sterilizationLogs.timestamp, new Date(now.getFullYear(), now.getMonth(), now.getDate()))))
+		.where(and(eq(sterilizationLogs.organizationId, organizationId), gte(sterilizationLogs.timestamp, todayStart)))
 		.orderBy(desc(sterilizationLogs.cycleNumber))
 		.limit(1);
 

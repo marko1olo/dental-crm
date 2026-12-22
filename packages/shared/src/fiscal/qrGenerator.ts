@@ -16,6 +16,7 @@ export type QrErrorCorrectionLevel = "L" | "M" | "Q" | "H";
 export interface QrSvgOptions {
 	readonly size?: number | undefined;
 	readonly margin?: number | undefined;
+	readonly errorCorrectionLevel?: QrErrorCorrectionLevel | undefined;
 	readonly foregroundColor?: string | undefined;
 	readonly backgroundColor?: string | undefined;
 	readonly colorDark?: string | undefined;
@@ -698,7 +699,7 @@ function sanitizeBoundedNumber(
  * Generates an SVG string representation of a QR Code.
  */
 export function generateQrCodeSvg(text: string, options: QrSvgOptions = {}): string {
-	const { matrix, size } = generateQrMatrix(text, "M");
+	const { matrix, size } = generateQrMatrix(text, options.errorCorrectionLevel ?? "M");
 	const margin = sanitizeBoundedNumber(options.margin, 4, 0, 32);
 	const fg = sanitizeSvgColor(
 		options.colorDark ?? options.color ?? options.foregroundColor ?? options.fgColor,

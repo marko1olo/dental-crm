@@ -1,3 +1,5 @@
+import { getClinicDayBoundsUtc } from "@dental/shared/time/clinicTime";
+import { wallClockToUtcInTimeZone } from "@dental/shared";
 import { and, asc, eq } from "drizzle-orm";
 import { onTenantTxCommit } from "../../../../db/rls.js";
 import { clinicTimeZone, DEFAULT_CLINIC_TIME_ZONE } from "../../../../services/reports/managerReports/timezone.js";
@@ -29,6 +31,12 @@ export async function handleBactericidalShiftAutopilot({
 	}
 	const body = parsed.data;
 	const durationMinutes = typeof body.durationMinutes === "number" ? body.durationMinutes : 360;
+	if (!Number.isFinite(durationMinutes) || durationMinutes <= 0) {
+		return reply.code(400).send({
+			error: "ValidationError",
+			message: "Длительность работы бактерицидного облучателя (durationMinutes) должна быть положительным числом.",
+		});
+	}
 	const explicitDateStr = typeof body.date === "string" && body.date.trim() ? body.date.trim() : null;
 	const now = new Date();
 	const operatingMode: string =
@@ -92,7 +100,9 @@ export async function handleBactericidalShiftAutopilot({
 				),
 			);
 
-		const startTime = new Date(`${dateStr}T08:00:00Z`);
+		const startTime =
+			wallClockToUtcInTimeZone(dateStr, 8, 0, tz) ??
+			getClinicDayBoundsUtc(dateStr, tz).startUtc;
 		const endTime = new Date(startTime.getTime() + durationMinutes * 60 * 1000);
 
 		const notesText: string =
@@ -131,7 +141,7 @@ export async function handleBactericidalShiftAutopilot({
 
 	return reply.code(201).send({
 		success: true,
-		message: `Успешно зафиксирована наработка для ${results.length} облучателей (+${sessionHours} ч)`,
+		message: `Зафиксировали наработку для ${results.length} облучателей (+${sessionHours} ч)`,
 		results,
 	});
 }

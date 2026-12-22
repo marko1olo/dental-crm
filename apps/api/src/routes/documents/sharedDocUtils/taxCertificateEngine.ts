@@ -29,6 +29,7 @@ import {
 } from "@dental/shared";
 import { repairMojibakeText } from "../../../text/repairMojibake.js";
 import { getDocumentsByPatientId } from "../../../db/documentQuery.js";
+import type { TenantDb } from "../../../db/rls.js";
 import {
 	isRetailOrNonMedicalPayment,
 	paymentIdsForTaxDocument,
@@ -115,10 +116,12 @@ function annualTaxpayerScopesOverlap(
 export async function findIssuedDuplicateTaxCertificate(
 	document: GeneratedDocument,
 	payments: readonly Payment[],
+	tx?: TenantDb | undefined,
 ): Promise<GeneratedDocument | null> {
 	const allDocuments = await getDocumentsByPatientId(
 		document.organizationId,
 		document.patientId,
+		tx,
 	);
 	if (!taxDocumentDuplicateSensitive(document.kind) || !document.taxYear)
 		return null;

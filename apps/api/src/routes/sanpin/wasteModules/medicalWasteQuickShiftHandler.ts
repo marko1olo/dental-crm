@@ -4,8 +4,16 @@
  * Мандат 8b: строго <= 120 строк.
  */
 
+import { getClinicDayBoundsUtc } from "@dental/shared/time/clinicTime";
+import {
+	resolveValidIanaTimeZone,
+	todayDateKeyInTimeZone,
+	wallClockToUtcInTimeZone,
+} from "@dental/shared";
+import { and, eq, gte, lt, sql } from "drizzle-orm";
 import { onTenantTxCommit } from "../../../db/rls.js";
 import { medicalWasteLogs } from "../../../db/schema.js";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import type { SanpinStreamContext } from "../sanpinHandlerContext.js";
 
@@ -16,7 +24,30 @@ export async function handlePostMedicalWasteQuickShiftBundle({
 	reply,
 }: SanpinStreamContext) {
 	const responsibleStaffId = principal?.userId ?? null;
-	const now = new Date();
+	const tz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));
+	const todayKey = todayDateKeyInTimeZone(tz);
+	await tx.execute(
+		sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${organizationId}:waste_quick:${todayKey}`}, 0))`,
+	);
+	const dayBounds = getClinicDayBoundsUtc(todayKey, tz);
+	const existingToday = await tx
+		.select()
+		.from(medicalWasteLogs)
+		.where(
+			and(
+				eq(medicalWasteLogs.organizationId, organizationId),
+				gte(medicalWasteLogs.logDate, dayBounds.startUtc),
+				lt(medicalWasteLogs.logDate, dayBounds.endUtc),
+			),
+		);
+	if (existingToday.length > 0) {
+		return reply.code(200).send({
+			message: "Отходы текущей смены уже зафиксированы",
+			deduplicated: true,
+			records: existingToday,
+		});
+	}
+	const now = wallClockToUtcInTimeZone(todayKey, 18, 0, tz) ?? dayBounds.startUtc;
 	const newLogs = await tx
 		.insert(medicalWasteLogs)
 		.values([
@@ -78,7 +109,7 @@ export async function handlePostMedicalWasteQuickShiftBundle({
 	});
 
 	return reply.code(201).send({
-		message: "Отходы смены (Класс А и Класс Б) успешно зафиксированы",
+		message: "Отходы смены (Класс А и Класс Б) зафиксированы",
 		records: newLogs,
 	});
 }

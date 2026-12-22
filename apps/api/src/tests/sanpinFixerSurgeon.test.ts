@@ -266,7 +266,8 @@ describe("SanPiN & Medical Waste Fixer Surgeon — Invariants & SSOT", () => {
 				{ method: "POST", url: "/api/registers/sanpin/shift-close" },
 				{ method: "POST", url: "/api/registers/temperature-humidity/equipments" },
 				{ method: "POST", url: "/api/registers/temperature-humidity/logs" },
-				{ method: "POST", url: "/api/sanpin/shift-autofill" },
+				{ method: "POST", url: "/api/registers/autofill-shift" },
+				{ method: "POST", url: "/api/registers/autofill-month" },
 			];
 
 			for (const ep of mutationEndpoints) {
@@ -277,6 +278,16 @@ describe("SanPiN & Medical Waste Fixer Surgeon — Invariants & SSOT", () => {
 				app.hasRoute({ method: "POST", url: "/api/registers/sanpin" }),
 				false,
 				"Removed alias POST /api/registers/sanpin must not be registered",
+			);
+			assert.equal(
+				app.hasRoute({ method: "POST", url: "/api/sanpin/shift-autofill" }),
+				false,
+				"Removed 2FP alias POST /api/sanpin/shift-autofill must not be registered",
+			);
+			assert.equal(
+				app.hasRoute({ method: "POST", url: "/api/sanpin/month-autofill" }),
+				false,
+				"Removed 2FP alias POST /api/sanpin/month-autofill must not be registered",
 			);
 		});
 

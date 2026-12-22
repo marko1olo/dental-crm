@@ -5,7 +5,7 @@
  */
 
 import { resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { onTenantTxCommit, type TenantDb } from "../../../db/rls.js";
 import {
 	temperatureHumidityEquipments,
@@ -75,14 +75,29 @@ export async function handlePostTemperatureShiftAutopilot({
 	const measurementDate =
 		explicitDate ??
 		todayDateKeyInTimeZone(resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx)));
+	await tx.execute(
+		sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${organizationId}:temp_autopilot:${measurementDate}:${measurementPeriod}`}, 0))`,
+	);
 	const equips = await ensureDefaultEquipments(tx, organizationId);
+	const existingLogs = await tx
+		.select({ equipmentId: temperatureHumidityLogs.equipmentId })
+		.from(temperatureHumidityLogs)
+		.where(
+			and(
+				eq(temperatureHumidityLogs.organizationId, organizationId),
+				eq(temperatureHumidityLogs.measurementDate, measurementDate),
+				eq(temperatureHumidityLogs.measurementPeriod, measurementPeriod),
+			),
+		);
+	const alreadyLoggedIds = new Set(existingLogs.map((l) => l.equipmentId));
+	const equipsToInsert = equips.filter((tEquip) => !alreadyLoggedIds.has(tEquip.id));
 	const createdLogs =
-		equips.length === 0
+		equipsToInsert.length === 0
 			? []
 			: await tx
 					.insert(temperatureHumidityLogs)
 					.values(
-						equips.map((tEquip) => {
+						equipsToInsert.map((tEquip) => {
 							const isFridge = tEquip.equipmentType.includes("refrigerator");
 							return {
 								organizationId,
