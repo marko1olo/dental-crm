@@ -21,7 +21,6 @@ export async function patchLabOrderHandler(
 	if (!orgId) {
 		const principal = await requireVerifiedPrincipal(request, reply, "clinical.write", {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 			requireStaffToken: true,
 		});
 		if (!principal) return;

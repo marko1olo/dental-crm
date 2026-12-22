@@ -11,7 +11,6 @@ import { handleIssueWarrantyPassport } from "./pipelineModules/warrantyPassportI
 
 const LAB_PIPELINE_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const LAB_PIPELINE_READ_PERMISSION = {

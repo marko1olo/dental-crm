@@ -37,7 +37,6 @@ export async function handleLabScanDownloadUrl(
 	if (!orgId) {
 		const principal = await requireVerifiedPrincipal(request, reply, "clinical.read", {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		});
 		if (!principal) return;
 		orgId = principal.organizationId;

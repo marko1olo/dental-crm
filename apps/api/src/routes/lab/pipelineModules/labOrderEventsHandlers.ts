@@ -33,7 +33,6 @@ export async function handleGetLabOrderEvents(
 	if (!orgId) {
 		const principal = await requireVerifiedPrincipal(request, reply, "clinical.read", {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		});
 		if (!principal) return;
 		orgId = principal.organizationId;
@@ -96,7 +95,6 @@ export async function handleCreateLabOrderEvent(
 	if (!orgId) {
 		const principal = await requireVerifiedPrincipal(request, reply, "clinical.write", {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		});
 		if (!principal) return;
 		orgId = principal.organizationId;

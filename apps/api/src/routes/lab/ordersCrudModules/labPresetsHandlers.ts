@@ -17,7 +17,6 @@ export async function handleGetExpressPresets(
 	if (!orgId) {
 		const principal = await requireVerifiedPrincipal(request, reply, "clinical.read", {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		});
 		if (!principal) return reply;
 		orgId = principal.organizationId;
@@ -44,7 +43,6 @@ export async function handleCheckPlanContinuity(
 	if (!orgId) {
 		const principal = await requireVerifiedPrincipal(request, reply, "clinical.read", {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		});
 		if (!principal) return;
 		orgId = principal.organizationId;

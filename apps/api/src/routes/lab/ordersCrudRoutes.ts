@@ -24,12 +24,10 @@ import {
  */
 export const LAB_READ_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 export const LAB_WRITE_AUTH = {
 	allowClinicTokenWithoutStaff: false,
-	allowAdminSecretBypass: true,
 	requireStaffToken: true,
 } as const;
 
@@ -76,7 +74,7 @@ export function labClinicalPermission(
 			request: FastifyRequest,
 			reply: FastifyReply,
 		): Promise<boolean> => {
-			if (principal.authMode === "admin_secret" || principal.authMode === "clinic_token") {
+			if (principal.authMode === "clinic_token") {
 				return true;
 			}
 			const identity = getRequestIdentity(request);

@@ -5,7 +5,6 @@ import { TelegramAccountService } from "../../services/telegram/TelegramAccountS
 
 const TELEGRAM_ACCOUNT_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 };
 
 export function registerTelegramAccountRequestCodeRoute(app: FastifyInstance) {

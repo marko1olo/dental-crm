@@ -4,7 +4,6 @@ import { TelegramBotHostingService } from "../../services/telegram/TelegramBotHo
 
 const TELEGRAM_BOT_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 };
 
 export function registerTelegramBotTokenRoutes(app: FastifyInstance) {

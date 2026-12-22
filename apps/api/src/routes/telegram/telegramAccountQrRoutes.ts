@@ -8,7 +8,6 @@ import { TelegramAccountService } from "../../services/telegram/TelegramAccountS
 
 const TELEGRAM_ACCOUNT_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

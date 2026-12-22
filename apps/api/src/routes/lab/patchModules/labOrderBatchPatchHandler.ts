@@ -1,5 +1,5 @@
 /**
- * labOrderBatchPatchHandler.ts — Пакетное обновление статусов нарядов ЗТЛ (1-клик сдача курьеру).
+ * labOrderBatchPatchHandler.ts — Пакетное обновление статусов нарядов ЗТЛ (пакетная сдача курьеру).
  * Мандаты 8e, 8ba: макро-батч вместо поштучной рутины.
  * Полная ACID-транзакционность и идемпотентность (Мандаты 8d, 8zp, 8bo).
  */
@@ -64,7 +64,6 @@ export async function batchPatchLabOrdersHandler(
 	if (!orgId) {
 		const principal = await requireVerifiedPrincipal(request, reply, "clinical.write", {
 			allowClinicTokenWithoutStaff: false,
-			allowAdminSecretBypass: true,
 			requireStaffToken: true,
 		});
 		if (!principal) return;
