@@ -284,7 +284,8 @@ describe("Marketing, Public Booking & Loyalty First-Principles Integration", () 
 		});
 
 		// 6. Начисление кэшбэка через /api/loyalty/accrue-cashback
-		const cashbackRes = await app.inject({
+		// 6a. Helium-192 ограничивает сумму кэшбэка фактической суммой оплат по счёту (INVOICE_ID оплачен на 2 000 ₽ -> 5% = 100 баллов).
+		const cappedCashbackRes = await app.inject({
 			method: "POST",
 			url: "/api/loyalty/accrue-cashback",
 			headers: ORG_HEADERS,
@@ -293,6 +294,37 @@ describe("Marketing, Public Booking & Loyalty First-Principles Integration", () 
 				paidAmountRub: 5000,
 				invoiceId: INVOICE_ID,
 				cashbackPercent: 5,
+				description: "Кэшбэк 5% с ограничением по оплаченной сумме счёта",
+			},
+		});
+
+		assert.equal(cappedCashbackRes.statusCode, 201);
+		const cappedCashbackBody = cappedCashbackRes.json();
+		assert.equal(cappedCashbackBody.accruedPoints, 100); // min(5000, 2000) * 5% = 100 баллов
+		assert.equal(cappedCashbackBody.activePoints, 100);
+
+		// 6b. Подтверждённый платёж картой на 5 000 ₽ начисляет ровно 250 баллов (5%).
+		const CARD_PAYMENT_ID = fixtureUuid(NAMESPACE, 6);
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(payments).values({
+				id: CARD_PAYMENT_ID,
+				organizationId: ORG_ID,
+				patientId: PATIENT_ID,
+				amountKopecks: 500_000n,
+				method: "card",
+				status: "paid",
+			});
+		});
+
+		const cashbackRes = await app.inject({
+			method: "POST",
+			url: "/api/loyalty/accrue-cashback",
+			headers: ORG_HEADERS,
+			payload: {
+				patientId: PATIENT_ID,
+				paidAmountRub: 5000,
+				paymentId: CARD_PAYMENT_ID,
+				cashbackPercent: 5,
 				description: "Кэшбэк 5% за профгигиену",
 			},
 		});
@@ -300,7 +332,7 @@ describe("Marketing, Public Booking & Loyalty First-Principles Integration", () 
 		assert.equal(cashbackRes.statusCode, 201);
 		const cashbackBody = cashbackRes.json();
 		assert.equal(cashbackBody.accruedPoints, 250); // 5000 * 5% = 250 баллов
-		assert.equal(cashbackBody.activePoints, 250);
+		assert.equal(cashbackBody.activePoints, 350); // 100 + 250 баллов
 	});
 
 	test("3. Сквозная аналитика маркетинга и ROMI без деления на 0 и с реальными расходами", async () => {

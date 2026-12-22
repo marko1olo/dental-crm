@@ -37,7 +37,7 @@ export function settingsUnguardedMutationsAllowed(): boolean {
  * фиксацию нечего.
  */
 export interface SettingsAccessOptions {
-	/** Запрещает доступ по голому clinicToken без личного staffToken (если не передан админ-секрет). */
+	/** Запрещает доступ по голому clinicToken без личного staffToken. */
 	requireStaffSessionForVerifiedClinic?: boolean | undefined;
 	/** Явный DI-контейнер для изоляции зависимостей и политик. */
 	container?: DenteApiContainer | undefined;
@@ -47,24 +47,6 @@ export interface SettingsAccessOptions {
 	verifyStaffSession?: VerifyStaffSessionFn | undefined;
 	/** Явный флаг отключения персистентности (DI). */
 	statePersistenceOff?: boolean | undefined;
-}
-
-function hasValidSettingsAdminSecret(request: FastifyRequest): boolean {
-	const providedSecret = request.headers[denteAdminSecretHeader];
-	const normalizedProvidedSecret = Array.isArray(providedSecret)
-		? providedSecret[0]
-		: providedSecret;
-	const candidate =
-		typeof normalizedProvidedSecret === "string"
-			? normalizedProvidedSecret
-			: null;
-	if (!candidate) return false;
-
-	const settingsSecret = configuredSettingsAdminSecret();
-	if (settingsSecret && timingSafeSecretEqual(candidate, settingsSecret)) {
-		return true;
-	}
-	return false;
 }
 
 export async function requireSettingsAccess(
@@ -102,13 +84,11 @@ export async function requireSettingsAccess(
 		}
 		if (
 			options?.requireStaffSessionForVerifiedClinic &&
-			!hasValidSettingsAdminSecret(request) &&
 			!allowUnguarded
 		) {
 			reply.code(401).send({
 				error: "StaffAuthRequired",
-				message:
-					"Требуется личная авторизация сотрудника (x-dente-staff-token) или секрет администратора клиники.",
+				message: "Требуется личная авторизация сотрудника.",
 			});
 			return null;
 		}

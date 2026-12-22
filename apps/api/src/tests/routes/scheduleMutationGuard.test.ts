@@ -1,16 +1,26 @@
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import type { FastifyInstance } from "fastify";
+import { organizations, users } from "../../db/schema.js";
 import { registerScheduleRoutes } from "../../routes/schedule.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
-const ANY_APPOINTMENT = "00000000-0000-4000-8000-000000000001";
-const ORG_ID = "00000000-0000-4000-8000-000000000099";
-const DOCTOR_ID = "00000000-0000-4000-8000-000000000077";
-const ASSISTANT_ID = "00000000-0000-4000-8000-000000000088";
+const FIXTURE = "scheduleMutationGuardTest";
+const ANY_APPOINTMENT = fixtureUuid(FIXTURE, 1);
+const ORG_ID = fixtureUuid(FIXTURE, 99);
+const DOCTOR_ID = fixtureUuid(FIXTURE, 77);
+const DOCTOR_SESSION_ID = randomUUID();
+const ASSISTANT_ID = fixtureUuid(FIXTURE, 88);
+const ASSISTANT_SESSION_ID = randomUUID();
 
 interface ScheduleMutationTarget {
 	readonly method: "POST" | "PUT" | "PATCH" | "DELETE";
@@ -49,10 +59,45 @@ describe("периметр расписания защищён токеном к
 		process.env.NODE_ENV = "test";
 		process.env.DENTE_STATE_PERSISTENCE = "database";
 
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: ORG_ID, name: "Клиника Тест Периметра Расписания" })
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values([
+					{
+						id: DOCTOR_ID,
+						organizationId: ORG_ID,
+						fullName: "Врач Тестовый",
+						role: "doctor",
+						isActive: true,
+						currentSessionId: DOCTOR_SESSION_ID,
+					},
+					{
+						id: ASSISTANT_ID,
+						organizationId: ORG_ID,
+						fullName: "Ассистент Тестовый",
+						role: "assistant",
+						isActive: true,
+						currentSessionId: ASSISTANT_SESSION_ID,
+					},
+				])
+				.onConflictDoNothing();
+		});
+
 		const secret = authTokenSecret();
 		clinicToken = signToken({ role: "clinic", organizationId: ORG_ID }, secret);
-		doctorToken = signToken({ role: "doctor", organizationId: ORG_ID, userId: DOCTOR_ID }, secret);
-		assistantToken = signToken({ role: "assistant", organizationId: ORG_ID, userId: ASSISTANT_ID }, secret);
+		doctorToken = signToken(
+			{ role: "doctor", organizationId: ORG_ID, userId: DOCTOR_ID, sessionId: DOCTOR_SESSION_ID },
+			secret,
+		);
+		assistantToken = signToken(
+			{ role: "assistant", organizationId: ORG_ID, userId: ASSISTANT_ID, sessionId: ASSISTANT_SESSION_ID },
+			secret,
+		);
 
 		app = createTenantTestApp();
 		await registerScheduleRoutes(app);
@@ -61,6 +106,9 @@ describe("периметр расписания защищён токеном к
 
 	after(async () => {
 		if (app) await app.close();
+		invalidateStaffSessionCache(DOCTOR_ID, ORG_ID);
+		invalidateStaffSessionCache(ASSISTANT_ID, ORG_ID);
+		await purgeFixtureOrganizations([ORG_ID]);
 		if (savedEnvironment.secret === undefined) delete process.env.DENTE_SCHEDULE_ADMIN_SECRET;
 		else process.env.DENTE_SCHEDULE_ADMIN_SECRET = savedEnvironment.secret;
 		if (savedEnvironment.flag === undefined) delete process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS;

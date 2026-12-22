@@ -157,13 +157,23 @@ const HARDENED_PROBES: readonly RouteProbe[] = [
 ];
 
 const STAFF_REQUIRED_PROBES: readonly RouteProbe[] = [
+	{ label: "branches create", method: "POST", url: "/api/branches", payload: {} },
+	{ label: "branches patch", method: "PATCH", url: `/api/branches/${DUMMY_UUID}`, payload: {} },
 	{ label: "branding patch", method: "PATCH", url: "/api/settings/branding", payload: {} },
+	{ label: "chairs create", method: "POST", url: "/api/settings/chairs", payload: {} },
+	{ label: "chairs working-hours", method: "PUT", url: `/api/settings/chairs/${DUMMY_UUID}/working-hours`, payload: {} },
+	{ label: "chairs put", method: "PUT", url: `/api/settings/chairs/${DUMMY_UUID}`, payload: {} },
+	{ label: "chairs delete", method: "DELETE", url: `/api/settings/chairs/${DUMMY_UUID}` },
 	{ label: "clinic fiscal put", method: "PUT", url: "/api/settings/clinic/fiscal", payload: {} },
 	{ label: "clinic fiscal patch", method: "PATCH", url: "/api/settings/clinic/fiscal", payload: {} },
 	{ label: "clinic mode post", method: "POST", url: "/api/settings/clinic/mode", payload: {} },
 	{ label: "clinic scale-preset patch", method: "PATCH", url: "/api/settings/clinic/scale-preset", payload: {} },
 	{ label: "clinic profile put", method: "PUT", url: "/api/settings/clinic/profile", payload: {} },
 	{ label: "clinic patch", method: "PATCH", url: "/api/settings/clinic", payload: {} },
+	{ label: "protocols create", method: "POST", url: "/api/settings/protocols", payload: {} },
+	{ label: "protocols put", method: "PUT", url: `/api/settings/protocols/${DUMMY_UUID}`, payload: {} },
+	{ label: "protocols delete", method: "DELETE", url: `/api/settings/protocols/${DUMMY_UUID}` },
+	{ label: "preferences put", method: "PUT", url: "/api/settings/preferences", payload: {} },
 ];
 
 const FOREIGN_TENANT_RESOURCE_PROBES: readonly RouteProbe[] = [

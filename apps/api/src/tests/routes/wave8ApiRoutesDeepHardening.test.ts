@@ -82,6 +82,7 @@ describe("Wave 8 Deep API Routes Hardening ([D1]..[D11])", { concurrency: 1 }, (
 		process.env.DENTE_ALLOW_DEMO_LOGIN = "1";
 		delete process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS;
 		delete process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS;
+		delete process.env.DENTE_SETTINGS_ALLOW_UNGUARDED_MUTATIONS;
 		process.env.DENTE_CLINICAL_ADMIN_SECRET = "wave8-clinical-secret";
 		process.env.DENTE_SETTINGS_ADMIN_SECRET = "wave8-settings-secret";
 		process.env.DENTE_SCHEDULE_ADMIN_SECRET = "wave8-schedule-secret";
@@ -228,12 +229,24 @@ describe("Wave 8 Deep API Routes Hardening ([D1]..[D11])", { concurrency: 1 }, (
 		await registerSettingsRoutes(app);
 		await app.ready();
 
-		const badPut = await app.inject({
+		const noStaffPut = await app.inject({
 			method: "PUT",
 			url: "/api/settings/protocols/not-a-uuid",
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-admin-secret": "wave8-settings-secret",
+			},
+			payload: { title: "Updated" },
+		});
+		assert.equal(noStaffPut.statusCode, 401);
+		assert.equal(noStaffPut.json().error, "StaffAuthRequired");
+
+		const badPut = await app.inject({
+			method: "PUT",
+			url: "/api/settings/protocols/not-a-uuid",
+			headers: {
+				"x-dente-clinic-token": clinicTokenA,
+				"x-dente-staff-token": adminTokenA,
 			},
 			payload: { title: "Updated" },
 		});
@@ -245,7 +258,7 @@ describe("Wave 8 Deep API Routes Hardening ([D1]..[D11])", { concurrency: 1 }, (
 			url: "/api/settings/protocols/not-a-uuid",
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
-				"x-dente-admin-secret": "wave8-settings-secret",
+				"x-dente-staff-token": adminTokenA,
 			},
 		});
 		assert.equal(badDelete.statusCode, 400);

@@ -37,6 +37,8 @@ const CLINIC_ID = fixtureUuid(FIXTURE, 10);
 const CHAIR_ID = fixtureUuid(FIXTURE, 20);
 const DOCTOR_ID = fixtureUuid(FIXTURE, 30);
 const RECEPTION_ID = fixtureUuid(FIXTURE, 31);
+const OTHER_DOCTOR_ID = fixtureUuid(FIXTURE, 99);
+const OTHER_DOCTOR_SESSION_ID = randomUUID();
 const PATIENT_ID = fixtureUuid(FIXTURE, 40);
 const SERVICE_ID = fixtureUuid(FIXTURE, 50);
 
@@ -97,10 +99,11 @@ describe("Schedule Time Reservations CRUD, Next-Free-Slots & Recent Visits Summa
 
 		tokenOtherOrg = signToken(
 			{
-				userId: fixtureUuid(FIXTURE, 99),
+				userId: OTHER_DOCTOR_ID,
 				organizationId: OTHER_ORG_ID,
 				role: "doctor",
 				fullName: "Чужой Врач",
+				sessionId: OTHER_DOCTOR_SESSION_ID,
 			},
 			authTokenSecret(),
 		);
@@ -193,6 +196,18 @@ describe("Schedule Time Reservations CRUD, Next-Free-Slots & Recent Visits Summa
 			await tx
 				.insert(organizations)
 				.values({ id: OTHER_ORG_ID, name: "Клиника Чужая", inn: "7702345679" })
+				.onConflictDoNothing();
+
+			await tx
+				.insert(users)
+				.values({
+					id: OTHER_DOCTOR_ID,
+					organizationId: OTHER_ORG_ID,
+					fullName: "Чужой Врач",
+					role: "doctor",
+					isActive: true,
+					currentSessionId: OTHER_DOCTOR_SESSION_ID,
+				})
 				.onConflictDoNothing();
 		});
 	});

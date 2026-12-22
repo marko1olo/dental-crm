@@ -67,7 +67,7 @@ export async function register(app: FastifyInstance) {
 
 async function handleGetTaxXml(
 	orgId: string,
-	_tx: TenantDb,
+	tx: TenantDb,
 	request: FastifyRequest,
 	reply: FastifyReply,
 ) {
@@ -82,7 +82,7 @@ async function handleGetTaxXml(
 	const { id } = parsedParams.data;
 
 	const prep = await (async () => {
-		const document = await getDocumentById(orgId, id);
+		const document = await getDocumentById(orgId, id, tx);
 		if (!document) {
 			return { kind: "error" as const, status: 404, body: apiError("Документ не найден") };
 		}
@@ -113,7 +113,7 @@ async function handleGetTaxXml(
 		}
 
 		if (document.taxXmlSnapshot) {
-			const patient = await getPatientByIdFromDb(orgId, document.patientId);
+			const patient = await getPatientByIdFromDb(orgId, document.patientId, tx);
 			const identity = getRequestIdentity(request);
 			const access = evaluateClinicalAccess(identity.role, {
 				clinicalRole: identity.clinicalRole ?? null,
@@ -136,7 +136,7 @@ async function handleGetTaxXml(
 			return { kind: "snapshot" as const, taxXmlSnapshot: document.taxXmlSnapshot };
 		}
 
-		const patient = await getPatientByIdFromDb(orgId, document.patientId);
+		const patient = await getPatientByIdFromDb(orgId, document.patientId, tx);
 		if (!patient) {
 			return { kind: "error" as const, status: 404, body: apiError("Пациент не найден") };
 		}
@@ -164,6 +164,7 @@ async function handleGetTaxXml(
 		const patientPayments = await getPaymentsByPatientIdInDb(
 			orgId,
 			document.patientId,
+			tx,
 		);
 		const taxPaymentSnapshot =
 			document.taxPaymentSnapshot ??
@@ -171,13 +172,14 @@ async function handleGetTaxXml(
 				? buildTaxPaymentSnapshotForIssue(
 						document,
 						patientPayments,
-						await getDocumentsByPatientId(orgId, document.patientId),
+						await getDocumentsByPatientId(orgId, document.patientId, tx),
 					)
 				: null);
 		if (taxDocumentUsesPaymentSnapshot(document.kind) && !taxPaymentSnapshot) {
 			const duplicateTaxCertificate = await findIssuedDuplicateTaxCertificate(
 				document,
 				patientPayments,
+				tx,
 			);
 			if (duplicateTaxCertificate) {
 				return {
@@ -212,15 +214,17 @@ async function handleGetTaxXml(
 		const renderContext = await resolveDocumentRenderContext(
 			orgId,
 			document.patientId,
+			request.log,
+			tx,
 		);
 		const xmlPatient = frozenTaxXmlPatient(xmlDocument, patient);
 		const xmlClinicProfile = frozenTaxXmlClinicProfile(
 			xmlDocument,
-			await getClinicSettingsFromDb(orgId).then((s) => s.profile),
+			await getClinicSettingsFromDb(orgId, tx).then((s) => s.profile),
 		);
 		const xmlPayments = frozenTaxXmlPayments(
 			xmlDocument,
-			await getPaymentsByPatientIdInDb(orgId, xmlDocument.patientId),
+			await getPaymentsByPatientIdInDb(orgId, xmlDocument.patientId, tx),
 		);
 		const xmlRenderContext = {
 			...renderContext,
@@ -243,13 +247,14 @@ async function handleGetTaxXml(
 		if (taxBlockReason) {
 			return { kind: "error" as const, status: 409, body: apiError(taxBlockReason) };
 		}
-		const chainBlockReason = await documentIssueChainBlockReason(xmlDocument);
+		const chainBlockReason = await documentIssueChainBlockReason(xmlDocument, tx);
 		if (chainBlockReason) {
 			return { kind: "error" as const, status: 409, body: apiError(chainBlockReason) };
 		}
 		const duplicateTaxCertificate = await findIssuedDuplicateTaxCertificate(
 			xmlDocument,
 			patientPayments,
+			tx,
 		);
 		if (duplicateTaxCertificate) {
 			return {

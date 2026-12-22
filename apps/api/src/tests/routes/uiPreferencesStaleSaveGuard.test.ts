@@ -88,7 +88,7 @@
  */
 
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
@@ -96,7 +96,11 @@ import { db, pool } from "../../db/client.js";
 import { organizations, users } from "../../db/schema.js";
 import { registerSettingsRoutes } from "../../routes/settings.js";
 import { authTokenSecret } from "../../security/authSecret.js";
-import { CLINIC_TOKEN_HEADER } from "../../security/identity.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	STAFF_TOKEN_HEADER,
+} from "../../security/identity.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -227,14 +231,26 @@ let app: FastifyInstance;
 const savedEnv: Record<string, string | undefined> = {};
 /** Идентификаторы организаций прогона по ключу сценария. */
 const organizationIdByKey = new Map<string, string>();
+/** Владелец и активная сессия на каждую организацию прогона. */
+const ownerSessionByOrgId = new Map<string, { userId: string; sessionId: string }>();
 
 function headersFor(
 	organizationId: string,
 	withBody: boolean,
 ): Record<string, string> {
+	const ownerSession = ownerSessionByOrgId.get(organizationId);
+	assert.ok(ownerSession, `сессия владельца не создана для организации ${organizationId}`);
 	const headers: Record<string, string> = {
-		"x-dente-admin-secret": settingsAdminSecret,
 		[CLINIC_TOKEN_HEADER]: signToken({ organizationId }, authTokenSecret()),
+		[STAFF_TOKEN_HEADER]: signToken(
+			{
+				organizationId,
+				userId: ownerSession.userId,
+				role: "owner",
+				sessionId: ownerSession.sessionId,
+			},
+			authTokenSecret(),
+		),
 	};
 	if (withBody) headers["content-type"] = "application/json";
 	return headers;
@@ -425,7 +441,9 @@ async function seedOrganizations(): Promise<void> {
 	// Каждая клиника — свой вызов: `app.current_tenant` хранит ровно одного
 	// арендатора, и общий сев списком отвергался бы кодом 42501 на второй строке.
 	// Сотрудник заводится под тем же контекстом: настройки живут в его строке.
-	for (const scenario of SCENARIOS) {
+	for (const [index, scenario] of SCENARIOS.entries()) {
+		const ownerId = fixtureUuid(NAMESPACE, 100 + index);
+		const ownerSessionId = randomUUID();
 		const [org] = await withFixtureTenant(scenario.organizationId, async () => {
 			const inserted = await db
 				.insert(organizations)
@@ -435,9 +453,12 @@ async function seedOrganizations(): Promise<void> {
 				})
 				.returning({ id: organizations.id });
 			await db.insert(users).values({
+				id: ownerId,
 				organizationId: scenario.organizationId,
 				fullName: "Владелец клиники проверки настроек",
 				role: "owner",
+				isActive: true,
+				currentSessionId: ownerSessionId,
 			});
 			return inserted;
 		});
@@ -446,7 +467,10 @@ async function seedOrganizations(): Promise<void> {
 				`Посев не состоялся: организация «${scenario.organizationName}»`,
 			);
 		organizationIdByKey.set(scenario.key, org.id);
+		ownerSessionByOrgId.set(org.id, { userId: ownerId, sessionId: ownerSessionId });
 	}
+	const concurrentOwnerId = fixtureUuid(NAMESPACE, 190);
+	const concurrentOwnerSessionId = randomUUID();
 	const [concurrent] = await withFixtureTenant(
 		CONCURRENT_ORGANIZATION_ID,
 		async () => {
@@ -458,9 +482,12 @@ async function seedOrganizations(): Promise<void> {
 				})
 				.returning({ id: organizations.id });
 			await db.insert(users).values({
+				id: concurrentOwnerId,
 				organizationId: CONCURRENT_ORGANIZATION_ID,
 				fullName: "Владелец клиники проверки одновременности",
 				role: "owner",
+				isActive: true,
+				currentSessionId: concurrentOwnerSessionId,
 			});
 			return inserted;
 		},
@@ -470,6 +497,10 @@ async function seedOrganizations(): Promise<void> {
 			`Посев не состоялся: организация «${CONCURRENT_ORGANIZATION_NAME}»`,
 		);
 	organizationIdByKey.set("concurrent", concurrent.id);
+	ownerSessionByOrgId.set(concurrent.id, {
+		userId: concurrentOwnerId,
+		sessionId: concurrentOwnerSessionId,
+	});
 }
 
 /**
@@ -509,6 +540,9 @@ before(async () => {
 
 after(async () => {
 	await app.close();
+	for (const [orgId, ownerSession] of ownerSessionByOrgId.entries()) {
+		invalidateStaffSessionCache(ownerSession.userId, orgId);
+	}
 	const purged = await removeProofOrganizations();
 	for (const [name, value] of Object.entries(savedEnv)) {
 		if (value === undefined) delete process.env[name];
@@ -676,6 +710,22 @@ describe("настройки рабочего места: устаревшее �
 			"owner",
 			"независимый SQL: в базе откатившаяся роль",
 		);
+	});
+
+	test("clinicToken + x-dente-admin-secret без x-dente-staff-token получает 401 StaffAuthRequired", async () => {
+		const organizationId = organizationIdByKey.get("fresh") ?? "";
+		const response = await app.inject({
+			method: "PUT",
+			url: "/api/settings/preferences",
+			headers: {
+				"content-type": "application/json",
+				"x-dente-admin-secret": settingsAdminSecret,
+				[CLINIC_TOKEN_HEADER]: signToken({ organizationId }, authTokenSecret()),
+			},
+			payload: JSON.stringify(preferencesPayload("assistant", "", FRESH_SAVED_AT)),
+		});
+		assert.equal(response.statusCode, 401, response.body);
+		assert.equal(JSON.parse(response.body).error, "StaffAuthRequired");
 	});
 
 	test("путь без базы ведёт себя РОВНО так же, как путь с базой", async () => {

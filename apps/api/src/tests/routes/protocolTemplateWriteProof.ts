@@ -22,16 +22,17 @@
  * настроек генерируется случайным на прогон и в вывод НЕ попадает.
  */
 
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { protocolTemplateSchema } from "@dental/shared";
 import { eq, inArray, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { pool } from "../../db/client.js";
 import { withSuperuserBypass } from "../../db/rls.js";
-import { organizations, protocolTemplates } from "../../db/schema.js";
+import { organizations, protocolTemplates, users } from "../../db/schema.js";
 import { toPlainRecord, toPlainRecordOrNull } from "../../lib/safeHttpJson.js";
 import { registerSettingsRoutes } from "../../routes/settings.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -47,6 +48,14 @@ const PROOF_ORGANIZATION_NAMES = [
 const NAMESPACE = "protocolTemplateWriteProof";
 const ORG_A_ID = fixtureUuid(NAMESPACE, 1);
 const ORG_B_ID = fixtureUuid(NAMESPACE, 2);
+const OWNER_A_ID = fixtureUuid(NAMESPACE, 11);
+const OWNER_B_ID = fixtureUuid(NAMESPACE, 12);
+const OWNER_A_SESSION_ID = randomUUID();
+const OWNER_B_SESSION_ID = randomUUID();
+const ownerSessionByOrg = new Map<string, { userId: string; sessionId: string }>([
+	[ORG_A_ID, { userId: OWNER_A_ID, sessionId: OWNER_A_SESSION_ID }],
+	[ORG_B_ID, { userId: OWNER_B_ID, sessionId: OWNER_B_SESSION_ID }],
+]);
 
 let failures = 0;
 
@@ -93,9 +102,21 @@ function headersFor(
 	organizationId: string,
 	withBody: boolean,
 ): Record<string, string> {
+	const owner = ownerSessionByOrg.get(organizationId);
+	if (!owner) {
+		throw new Error(`Не найдена сессия владельца для организации ${organizationId}`);
+	}
 	const headers: Record<string, string> = {
-		"x-dente-admin-secret": settingsAdminSecret,
 		"x-dente-clinic-token": signToken({ organizationId }, authTokenSecret()),
+		"x-dente-staff-token": signToken(
+			{
+				organizationId,
+				userId: owner.userId,
+				role: "owner",
+				sessionId: owner.sessionId,
+			},
+			authTokenSecret(),
+		),
 	};
 	if (withBody) headers["content-type"] = "application/json";
 	return headers;
@@ -167,27 +188,51 @@ async function proveWrites(
 	app: FastifyInstance,
 	created: string[],
 ): Promise<void> {
-	const own = await withFixtureTenant(ORG_A_ID, async (tx) =>
-		seeded(
+	const own = await withFixtureTenant(ORG_A_ID, async (tx) => {
+		const orgRow = seeded(
 			await tx
 				.insert(organizations)
 				.values({ id: ORG_A_ID, name: PROOF_ORGANIZATION_NAMES[0] })
 				.onConflictDoNothing()
 				.returning({ id: organizations.id }),
 			PROOF_ORGANIZATION_NAMES[0],
-		),
-	);
+		);
+		await tx
+			.insert(users)
+			.values({
+				id: OWNER_A_ID,
+				organizationId: ORG_A_ID,
+				fullName: "Владелец проверки протоколов А",
+				role: "owner",
+				isActive: true,
+				currentSessionId: OWNER_A_SESSION_ID,
+			})
+			.onConflictDoNothing();
+		return orgRow;
+	});
 	created.push(own.id);
-	const foreign = await withFixtureTenant(ORG_B_ID, async (tx) =>
-		seeded(
+	const foreign = await withFixtureTenant(ORG_B_ID, async (tx) => {
+		const orgRow = seeded(
 			await tx
 				.insert(organizations)
 				.values({ id: ORG_B_ID, name: PROOF_ORGANIZATION_NAMES[1] })
 				.onConflictDoNothing()
 				.returning({ id: organizations.id }),
 			PROOF_ORGANIZATION_NAMES[1],
-		),
-	);
+		);
+		await tx
+			.insert(users)
+			.values({
+				id: OWNER_B_ID,
+				organizationId: ORG_B_ID,
+				fullName: "Владелец проверки протоколов Б",
+				role: "owner",
+				isActive: true,
+				currentSessionId: OWNER_B_SESSION_ID,
+			})
+			.onConflictDoNothing();
+		return orgRow;
+	});
 	created.push(foreign.id);
 
 	console.log("\n=== СОЗДАНИЕ ШАБЛОНА (POST /api/settings/protocols) ===");
@@ -486,7 +531,7 @@ async function proveWrites(
 	checkRussianRefusal("текст повторного удаления", deleteAgain.json.message);
 
 	console.log("\n=== ОХРАНА ДОСТУПА ===");
-	const noSecret = await app.inject({
+	const noStaff = await app.inject({
 		method: "POST",
 		url: "/api/settings/protocols",
 		headers: {
@@ -494,18 +539,19 @@ async function proveWrites(
 				{ organizationId: own.id },
 				authTokenSecret(),
 			),
+			"x-dente-admin-secret": settingsAdminSecret,
 			"content-type": "application/json",
 		},
-		payload: JSON.stringify({ title: "Без секрета" }),
+		payload: JSON.stringify({ title: "Без личного токена сотрудника" }),
 	});
 	check(
-		"без секрета администратора запись отклонена",
-		noSecret.statusCode,
-		403,
+		"clinicToken + x-dente-admin-secret без staffToken отклонены с 401",
+		noStaff.statusCode,
+		401,
 	);
 	checkRussianRefusal(
-		"отказ без секрета",
-		(JSON.parse(noSecret.body) as { message?: string }).message,
+		"отказ без личного токена сотрудника",
+		(JSON.parse(noStaff.body) as { message?: string }).message,
 	);
 
 	await proveOverRealHttp(own.id);
@@ -530,7 +576,7 @@ async function proveOverRealHttp(organizationId: string): Promise<void> {
 			body: "{}",
 			headers: { "content-type": "application/json" },
 		});
-		check("живой HTTP без секрета отклонён", anonymous.status, 403);
+		check("живой HTTP без токенов отклонён", anonymous.status, 401);
 
 		const response = await fetch(url, {
 			method: "POST",
@@ -563,6 +609,9 @@ async function cleanup(organizationIds: string[]): Promise<void> {
 			await tx
 				.delete(protocolTemplates)
 				.where(eq(protocolTemplates.organizationId, organizationId));
+			await tx
+				.delete(users)
+				.where(eq(users.organizationId, organizationId));
 			await tx
 				.delete(organizations)
 				.where(eq(organizations.id, organizationId));
@@ -598,6 +647,8 @@ async function main(): Promise<void> {
 		await proveWrites(app, created);
 	} finally {
 		await app.close();
+		invalidateStaffSessionCache(OWNER_A_ID, ORG_A_ID);
+		invalidateStaffSessionCache(OWNER_B_ID, ORG_B_ID);
 		await cleanup(created);
 		await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
 		const leftovers = await withSuperuserBypass(async (tx) =>

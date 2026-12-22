@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import {
 	appointments,
+	auditEvents,
 	chairs,
 	clinics,
 	organizations,
@@ -14,6 +15,7 @@ import {
 } from "../../db/schema.js";
 import { registerScheduleRoutes } from "../../routes/schedule.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -28,6 +30,7 @@ const ORG_ID = fixtureUuid(NAMESPACE, 1);
 const CLINIC_ID = fixtureUuid(NAMESPACE, 2);
 
 const DOCTOR_1_ID = fixtureUuid(NAMESPACE, 10);
+const DOCTOR_1_SESSION_ID = randomUUID();
 const CHAIR_1_ID = fixtureUuid(NAMESPACE, 30);
 const PATIENT_1_ID = fixtureUuid(NAMESPACE, 40);
 const PATIENT_2_ID = fixtureUuid(NAMESPACE, 41);
@@ -38,6 +41,7 @@ const SECRET_VARIABLE = "DENTE_SCHEDULE_ADMIN_SECRET";
 describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sovereignty", () => {
 	let app: FastifyInstance;
 	let clinicToken: string;
+	let doctorToken: string;
 	let databaseAvailable = true;
 	const adminSecret = randomBytes(24).toString("base64url");
 	const savedSecret = process.env[SECRET_VARIABLE];
@@ -50,6 +54,18 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 
 		clinicToken = signToken(
 			{ organizationId: ORG_ID },
+			authTokenSecret(),
+		);
+		doctorToken = signToken(
+			{
+				organizationId: ORG_ID,
+				userId: DOCTOR_1_ID,
+				role: "doctor",
+				clinicalRole: "doctor",
+				canSignMedicalRecords: true,
+				isMedicalWorker: true,
+				sessionId: DOCTOR_1_SESSION_ID,
+			},
 			authTokenSecret(),
 		);
 
@@ -75,7 +91,18 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 					email: "doctor.dnd@dente.ru",
 					phone: "+79001112233",
 					isActive: true,
-				}).onConflictDoNothing();
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+					currentSessionId: DOCTOR_1_SESSION_ID,
+				}).onConflictDoUpdate({
+					target: users.id,
+					set: {
+						isActive: true,
+						isMedicalWorker: true,
+						canSignMedicalRecords: true,
+						currentSessionId: DOCTOR_1_SESSION_ID,
+					},
+				});
 
 				await tx.insert(chairs).values({
 					id: CHAIR_1_ID,
@@ -116,6 +143,7 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 			process.env[SECRET_VARIABLE] = savedSecret;
 		}
 		if (databaseAvailable) {
+			invalidateStaffSessionCache(DOCTOR_1_ID, ORG_ID);
 			await purgeFixtureOrganizations([ORG_ID]);
 		}
 		await app.close();
@@ -298,8 +326,9 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 		assert.ok(createdVisit, "Визит должен быть создан при переходе в in_treatment");
 		assert.strictEqual(createdVisit.status, "draft");
 
-		// 2) Перевод в completed
-		const completedRes = await app.inject({
+		// 2) Перевод в completed БЕЗ личного токена врача (только clinicToken):
+		// Helium-200 запрещает автоподписание медкарты без клинического сотрудника.
+		const completedBareRes = await app.inject({
 			method: "PATCH",
 			url: `/api/appointments/${appt3.id}`,
 			headers: {
@@ -311,17 +340,89 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 				status: "completed",
 			},
 		});
-		assert.strictEqual(completedRes.statusCode, 200);
+		assert.strictEqual(completedBareRes.statusCode, 200);
 
-		// Проверяем, что визит подписан (status: signed)
-		const [signedVisit] = await withFixtureTenant(ORG_ID, (tx) =>
+		const [unsignedVisit] = await withFixtureTenant(ORG_ID, (tx) =>
 			tx
 				.select()
 				.from(visits)
 				.where(and(eq(visits.appointmentId, appt3.id), eq(visits.organizationId, ORG_ID))),
 		);
+		assert.ok(unsignedVisit);
+		assert.strictEqual(unsignedVisit.status, "draft", "Голый clinicToken не имеет права автоподписывать визит");
+		assert.strictEqual(unsignedVisit.signedAt, null);
+
+		// 3) Отдельный приём: перевод в in_treatment и completed с личным токеном врача подписывает визит и пишет аудит.
+		const createRes4 = await app.inject({
+			method: "POST",
+			url: "/api/appointments",
+			headers: {
+				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": doctorToken,
+				"content-type": "application/json",
+				"idempotency-key": fixtureUuid(NAMESPACE, 108),
+			},
+			payload: {
+				patientId: PATIENT_1_ID,
+				doctorUserId: DOCTOR_1_ID,
+				chairId: CHAIR_1_ID,
+				startsAt: "2026-12-01T15:30:00.000Z",
+				endsAt: "2026-12-01T16:30:00.000Z",
+				status: "planned",
+				reason: "Контрольный осмотр",
+			},
+		});
+		assert.strictEqual(createRes4.statusCode, 201);
+		const appt4 = JSON.parse(createRes4.body).appointment;
+
+		const inTreatmentDocRes = await app.inject({
+			method: "PATCH",
+			url: `/api/appointments/${appt4.id}`,
+			headers: {
+				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": doctorToken,
+				"content-type": "application/json",
+			},
+			payload: { status: "in_treatment" },
+		});
+		assert.strictEqual(inTreatmentDocRes.statusCode, 200);
+
+		const completedDocRes = await app.inject({
+			method: "PATCH",
+			url: `/api/appointments/${appt4.id}`,
+			headers: {
+				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": doctorToken,
+				"content-type": "application/json",
+			},
+			payload: { status: "completed" },
+		});
+		assert.strictEqual(completedDocRes.statusCode, 200);
+
+		const [signedVisit] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(visits)
+				.where(and(eq(visits.appointmentId, appt4.id), eq(visits.organizationId, ORG_ID))),
+		);
 		assert.ok(signedVisit);
 		assert.strictEqual(signedVisit.status, "signed");
+		assert.ok(signedVisit.signedAt);
+
+		const signAuditRows = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select({ action: auditEvents.action, actorUserId: auditEvents.actorUserId })
+				.from(auditEvents)
+				.where(
+					and(
+						eq(auditEvents.organizationId, ORG_ID),
+						eq(auditEvents.entityId, signedVisit.id),
+						eq(auditEvents.action, "VISIT_AUTO_SIGNED_ON_COMPLETE"),
+					),
+				),
+		);
+		assert.strictEqual(signAuditRows.length, 1);
+		assert.strictEqual(signAuditRows[0]?.actorUserId, DOCTOR_1_ID);
 	});
 
 	test("5. Schedule clipboard paste: slot without patientId (patientId: null) succeeds for solo practice", async (t) => {

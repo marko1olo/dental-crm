@@ -7,7 +7,6 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../db/client.js";
 import {
 	bonusTransactions,
 	organizations,
@@ -142,16 +141,18 @@ describe("Loyalty Bonus TTL Expiration & FIFO Red Team Inquest [LOY-04]", () => 
 		assert.ok(body.daysUntilNearestExpiration > 0, "Должно остаться > 0 дней до сгорания свежих баллов");
 
 		// Проверяем таблицу bonus_transactions: появилась запись с type = 'expired'
-		const txs = await db
-			.select()
-			.from(bonusTransactions)
-			.where(
-				and(
-					eq(bonusTransactions.organizationId, ORG_ID),
-					eq(bonusTransactions.patientId, PATIENT_A),
-					eq(bonusTransactions.type, "expired"),
+		const txs = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(bonusTransactions)
+				.where(
+					and(
+						eq(bonusTransactions.organizationId, ORG_ID),
+						eq(bonusTransactions.patientId, PATIENT_A),
+						eq(bonusTransactions.type, "expired"),
+					),
 				),
-			);
+		);
 
 		assert.equal(txs.length, 1, "Должна быть ровно 1 запись типа 'expired'");
 		const firstTx = txs[0];
@@ -202,31 +203,35 @@ describe("Loyalty Bonus TTL Expiration & FIFO Red Team Inquest [LOY-04]", () => 
 		// Проверяем unspentPoints в транзакциях:
 		// Ранняя пачка (300 б.) должна быть полностью списана (unspentPoints = 0)
 		// Поздняя пачка (700 б.) должна иметь остаток 600 б. (unspentPoints = 600)
-		const txRows = await db
-			.select()
-			.from(bonusTransactions)
-			.where(
-				and(
-					eq(bonusTransactions.organizationId, ORG_ID),
-					eq(bonusTransactions.patientId, PATIENT_B),
-					eq(bonusTransactions.type, "accrual_promo"),
+		const txRows = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(bonusTransactions)
+				.where(
+					and(
+						eq(bonusTransactions.organizationId, ORG_ID),
+						eq(bonusTransactions.patientId, PATIENT_B),
+						eq(bonusTransactions.type, "accrual_promo"),
+					),
 				),
-			);
+		);
 		assert.equal(txRows.length, 1);
 		const firstTxRow = txRows[0];
 		assert.ok(firstTxRow);
 		assert.equal(Number(firstTxRow.unspentPoints), 0, "Ранняя пачка 300 б. должна быть списана первой в 0");
 
-		const txRows2 = await db
-			.select()
-			.from(bonusTransactions)
-			.where(
-				and(
-					eq(bonusTransactions.organizationId, ORG_ID),
-					eq(bonusTransactions.patientId, PATIENT_B),
-					eq(bonusTransactions.type, "accrual_cashback"),
+		const txRows2 = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(bonusTransactions)
+				.where(
+					and(
+						eq(bonusTransactions.organizationId, ORG_ID),
+						eq(bonusTransactions.patientId, PATIENT_B),
+						eq(bonusTransactions.type, "accrual_cashback"),
+					),
 				),
-			);
+		);
 		assert.equal(txRows2.length, 1);
 		const firstTxRow2 = txRows2[0];
 		assert.ok(firstTxRow2);
@@ -271,29 +276,33 @@ describe("Loyalty Bonus TTL Expiration & FIFO Red Team Inquest [LOY-04]", () => 
 		});
 
 		// Искусственно уменьшаем activePoints в balance до 200 (например, часть была списана внешней операцией)
-		await db
-			.update(patientBonusBalances)
-			.set({ activePoints: "200.00" })
-			.where(
-				and(
-					eq(patientBonusBalances.organizationId, ORG_ID),
-					eq(patientBonusBalances.patientId, PATIENT_C),
+		await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.update(patientBonusBalances)
+				.set({ activePoints: "200.00" })
+				.where(
+					and(
+						eq(patientBonusBalances.organizationId, ORG_ID),
+						eq(patientBonusBalances.patientId, PATIENT_C),
+					),
 				),
-			);
+		);
 
 		// Сгорание не должно уводить activePoints в -800, а строго в 0!
 		const res = await processExpiredBonuses(ORG_ID, new Date());
 		assert.ok(res.totalExpiredPoints > 0);
 
-		const [balance] = await db
-			.select()
-			.from(patientBonusBalances)
-			.where(
-				and(
-					eq(patientBonusBalances.organizationId, ORG_ID),
-					eq(patientBonusBalances.patientId, PATIENT_C),
+		const [balance] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(patientBonusBalances)
+				.where(
+					and(
+						eq(patientBonusBalances.organizationId, ORG_ID),
+						eq(patientBonusBalances.patientId, PATIENT_C),
+					),
 				),
-			);
+		);
 
 		assert.equal(Number(balance?.activePoints), 0, "Баланс должен стать строго 0, а не уйти в минус");
 		assert.equal(Number(balance?.lifetimeExpiredPoints), 200, "Списано по факту 200");
@@ -366,10 +375,12 @@ describe("Loyalty Bonus TTL Expiration & FIFO Red Team Inquest [LOY-04]", () => 
 		const afterExp = new Date(soonExp.getTime() + 86400000);
 		await processExpiredBonuses(ORG_ID, afterExp);
 
-		const [balAfterExp] = await db
-			.select()
-			.from(patientBonusBalances)
-			.where(and(eq(patientBonusBalances.organizationId, ORG_ID), eq(patientBonusBalances.patientId, PATIENT_HOLD)));
+		const [balAfterExp] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(patientBonusBalances)
+				.where(and(eq(patientBonusBalances.organizationId, ORG_ID), eq(patientBonusBalances.patientId, PATIENT_HOLD))),
+		);
 		assert.equal(Number(balAfterExp?.activePoints), 0);
 		assert.equal(Number(balAfterExp?.pendingPoints), 300);
 		assert.equal(Number(balAfterExp?.lifetimeExpiredPoints), 200, "Сгореть должны только свободные 200 баллов, но не 300 в холде");
