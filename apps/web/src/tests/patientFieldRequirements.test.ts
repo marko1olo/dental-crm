@@ -60,7 +60,7 @@ describe("Patient Field Requirements & Validation Engine (Feature #35)", () => {
 			requireAdvertisingSource: true,
 		};
 
-		// Missing source — advisory only per Mandate 8e (does not block patient intake)
+		// Missing source — BLOCKING when the toggle is on (R34 FR-2: code now matches the UI label)
 		const missingRes = validatePatientDraftWithRequirements(
 			{
 				fullName: "Смирнова Елена Васильевна",
@@ -69,10 +69,10 @@ describe("Patient Field Requirements & Validation Engine (Feature #35)", () => {
 			},
 			strictReqs,
 		);
-		assert.equal(missingRes.isValid, true);
-		assert.equal(missingRes.errors.advertisingSource, undefined);
+		assert.equal(missingRes.isValid, false);
+		assert.ok(missingRes.errors.advertisingSource);
 		assert.ok(missingRes.missingRequiredLabels.includes("Рекламный источник"));
-		assert.ok(missingRes.guidanceMessage?.includes("не блокируют регистрацию"));
+		assert.ok(missingRes.guidanceMessage?.includes("Рекламный источник"));
 
 		// Filled source
 		const validRes = validatePatientDraftWithRequirements(
@@ -92,7 +92,7 @@ describe("Patient Field Requirements & Validation Engine (Feature #35)", () => {
 			requireSnils: true,
 		};
 
-		// Missing SNILS — advisory recommendation only per Mandate 8e (never blocks intake)
+		// Missing SNILS — BLOCKING when the toggle is on (R34 FR-2: code now matches the UI label)
 		const missingRes = validatePatientDraftWithRequirements(
 			{
 				fullName: "Кузнецов Петр Сергеевич",
@@ -101,8 +101,8 @@ describe("Patient Field Requirements & Validation Engine (Feature #35)", () => {
 			},
 			egiszReqs,
 		);
-		assert.equal(missingRes.isValid, true);
-		assert.equal(missingRes.errors.snils, undefined);
+		assert.equal(missingRes.isValid, false);
+		assert.ok(missingRes.errors.snils);
 		assert.ok(missingRes.missingRequiredLabels.includes("СНИЛС"));
 
 		// Invalid SNILS format (less than 11 digits)

@@ -51,7 +51,10 @@ describe("Frictionless Patient Registration & Validation (Mandate 8e)", () => {
 		);
 		assert.ok(standardResult.missingRequiredLabels.includes("СНИЛС"));
 		assert.ok(standardResult.missingRequiredLabels.includes("Паспорт"));
-		assert.ok(standardResult.guidanceMessage?.includes("не блокируют регистрацию"));
+		// R34 FR-2: with toggles on, missing fields now BLOCK (code matches the UI label)
+		assert.equal(standardResult.isValid, false);
+		assert.ok(standardResult.errors.snils);
+		assert.ok(standardResult.errors.identityDocument);
 	});
 
 	it("guarantees 2-click patient registration (FIO + Phone) with non-blocking submit (Mandate 8e, 8n)", () => {

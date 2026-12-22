@@ -323,6 +323,10 @@ export async function executeCitoEmergencyIntake({
 		const createPatientBody: Record<string, unknown> = {
 			fullName: cleanName,
 			notes: `Экстренный приём: ${cleanReason}`,
+			// CITO — это экстренный интейк (МАНДАТ 8e): серверная enforce обязательных
+			// полей (R34 FR-1) не должна блокировать создание карточки при отсутствии
+			// телефона/СНИЛС/ДР — то же исключение, что и в клиентской валидации.
+			isEmergencyOrPrimary: true,
 		};
 		if (e164Phone) {
 			createPatientBody.phone = e164Phone;

@@ -12,6 +12,7 @@
 
 import {
 	DEFAULT_PATIENT_FIELD_REQUIREMENTS,
+	evaluatePatientFieldRequirements,
 	PATIENT_FIELD_REQUIREMENTS_STORAGE_KEY,
 	type PatientFieldRequirements,
 	patientFieldRequirementsSchema,
@@ -212,6 +213,24 @@ export async function syncPatientFieldRequirementsToServer(
 	return requirements;
 }
 
+/**
+ * СЕРВЕР-ПЕРВОЕ сохранение (R34 FR-6): сервер — источник правды, localStorage —
+ * только зеркало. При ошибке сервера throw: локальный кэш НЕ засоряется
+ * расходящимся значением, а вызывающий код обязан показать оператору честную
+ * ошибку вместо молчаливого «сохранилось локально».
+ */
+export async function persistPatientFieldRequirementsServerFirst(
+	requirements: PatientFieldRequirements,
+	requestHeaders?: HeadersInit,
+): Promise<PatientFieldRequirements> {
+	const validated = await updatePatientFieldRequirementsApi(requirements, {
+		headers: requestHeaders,
+	});
+	const persisted = validated ?? requirements;
+	savePatientFieldRequirements(persisted);
+	return persisted;
+}
+
 // ─── 4. НЕБЛОКИРУЮЩАЯ ВАЛИДАЦИЯ ДЛЯ БЫСТРОГО ИНТЕЙКА (МАНДАТ 8e, 8n) ──────────
 
 export function validatePatientDraftWithRequirements(
@@ -245,13 +264,14 @@ export function validatePatientDraftWithRequirements(
 		errors.phone = "Номер телефона слишком короткий. Исправьте или очистите поле.";
 	}
 
-	// 3. Рекламный источник: консультативное поле (не блокирует регистрацию)
+	// 3. Рекламный источник: обязателен при включённом тумблере (R34 FR-2: код приведён к подписи UI)
 	const sourceTrimmed = (draft.advertisingSource || "").trim();
 	if (requirements.requireAdvertisingSource && !draft.isEmergencyOrPrimary && !sourceTrimmed) {
 		missingRequiredLabels.push("Рекламный источник");
 	}
 
-	// 4. СНИЛС: 100% опционален, проверяется ТОЛЬКО если пользователь ввел значение (не блокирует регистрацию)
+	// 4. СНИЛС: формат проверяется при введённом значении; пустота при включённом
+	// тумблере — блокирующая ошибка (R34 FR-2: код приведён к подписи UI)
 	const snilsRaw = (draft.snils || "").trim();
 	if (snilsRaw) {
 		const snilsVal = validateStaffSnils(snilsRaw);
@@ -260,26 +280,65 @@ export function validatePatientDraftWithRequirements(
 			missingRequiredLabels.push("СНИЛС (контрольная сумма)");
 		}
 	} else if (requirements.requireSnils && !draft.isAnonymous && !draft.isEmergencyOrPrimary) {
-		// МАНДАТ 8e: пустое поле фиксируется в рекомендациях, но НЕ в errors!
+		errors.snils = "СНИЛС обязателен по настройкам клиники";
 		missingRequiredLabels.push("СНИЛС");
 	}
 
-	// 5. Дата рождения: консультативное поле (не блокирует регистрацию)
+	// 5. Дата рождения: обязательна при включённом тумблере (R34 FR-2)
 	const birthDateTrimmed = (draft.birthDate || "").trim();
 	if (requirements.requireBirthDate && !draft.isEmergencyOrPrimary && !birthDateTrimmed) {
+		errors.birthDate = "Дата рождения обязательна по настройкам клиники";
 		missingRequiredLabels.push("Дата рождения");
 	}
 
-	// 6. Паспорт РФ: 100% опционален (не блокирует регистрацию)
+	// 6. Паспорт РФ: обязателен при включённом тумблере (R34 FR-2)
 	const docTrimmed = (draft.identityDocument || "").trim();
 	if (requirements.requireIdentityDocument && !draft.isAnonymous && !draft.isEmergencyOrPrimary && !docTrimmed) {
+		errors.identityDocument = "Паспортные данные обязательны по настройкам клиники";
 		missingRequiredLabels.push("Паспорт");
 	}
 
-	// Валидность карты: ТОЛЬКО реальные синтаксические ошибки блокируют создание
+	// Валидность карты: синтаксические ошибки + незаполненные обязательные поля.
+	// SSOT-сверка с сервером: evaluatePatientFieldRequirements (@dental/shared)
+	// применяется сервером при POST /api/patients (422) с теми же исключениями
+	// anon/emergency — клиентские blocking-поля не могут расходиться с серверными.
+	const ssotEvaluation = evaluatePatientFieldRequirements(
+		{
+			fullName: draft.fullName,
+			phone: draft.phone,
+			advertisingSource: draft.advertisingSource,
+			snils: draft.snils,
+			birthDate: draft.birthDate,
+			identityDocument: draft.identityDocument,
+			isAnonymous: draft.isAnonymous,
+			isEmergencyOrPrimary: draft.isEmergencyOrPrimary,
+		},
+		requirements,
+	);
+	if (!ssotEvaluation.satisfied) {
+		for (const violation of ssotEvaluation.violations) {
+			if (violation.requirementKey === "requirePhone") continue; // уже проверено выше с форматом
+			const key =
+				violation.requirementKey === "requireSnils" ? "snils"
+				: violation.requirementKey === "requireBirthDate" ? "birthDate"
+				: violation.requirementKey === "requireIdentityDocument" ? "identityDocument"
+				: "advertisingSource";
+			if (!errors[key]) {
+				errors[key] = violation.message;
+			}
+		}
+	}
 	const isValid = Object.keys(errors).length === 0;
-	const blockingLabels = missingRequiredLabels.filter((l) => l === "ФИО" || l.includes("телефон"));
-	const advisoryLabels = missingRequiredLabels.filter((l) => l !== "ФИО" && !l.includes("телефон"));
+	const blockingLabels = missingRequiredLabels.filter((l) => {
+		if (l === "ФИО") return true;
+		if (l.includes("телефон")) return true;
+		if (l === "Рекламный источник") return requirements.requireAdvertisingSource;
+		if (l === "СНИЛС") return requirements.requireSnils;
+		if (l === "Дата рождения") return requirements.requireBirthDate;
+		if (l === "Паспорт") return requirements.requireIdentityDocument;
+		return false;
+	});
+	const advisoryLabels = missingRequiredLabels.filter((l) => !blockingLabels.includes(l));
 
 	let guidanceMessage: string | null = null;
 	if (blockingLabels.length > 0) {
