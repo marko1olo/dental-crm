@@ -4,6 +4,7 @@
  */
 
 import { spawn } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
@@ -17,9 +18,25 @@ import {
 	checkIsLocalWorkstation,
 	DESKTOP_DENIED_RESPONSE,
 	getTenantDropzonePath,
-	isExtensionSafe,
-	isPathSafe,
+	isEditableExtensionAllowed,
+	isPathSafeAsync,
 } from "./desktopSecurity.js";
+
+export async function writeFileAtomic(targetPath: string, data: Buffer | string): Promise<void> {
+	const dir = path.dirname(targetPath);
+	const tmpPath = path.join(dir, `.dente-tmp-${process.pid}-${crypto.randomBytes(6).toString("hex")}`);
+	try {
+		await fs.promises.writeFile(tmpPath, data);
+		await fs.promises.rename(tmpPath, targetPath);
+	} catch (err: unknown) {
+		try {
+			await fs.promises.unlink(tmpPath);
+		} catch (cleanupErr: unknown) {
+			aiLogger.warn("FileWriteTools", "Temp file cleanup skipped", cleanupErr, { tmpPath });
+		}
+		throw err;
+	}
+}
 
 export const writeClinicalFileSchema = z.object({
 	targetFile: z.string().min(1, "Путь к файлу обязателен").describe("Путь к файлу для записи"),
@@ -35,17 +52,17 @@ export type WriteClinicalFileInput = z.input<typeof writeClinicalFileSchema>;
 export async function handleWriteClinicalFile(args: WriteClinicalFileInput, context: DentalToolContext) {
 	if (!checkIsLocalWorkstation(context)) return DESKTOP_DENIED_RESPONSE;
 	const normalized = path.normalize(args.targetFile);
-	if (!isPathSafe(normalized)) {
+	if (!(await isPathSafeAsync(normalized))) {
 		return { success: false, error: "Отказ безопасности: запись в системные директории заблокирована." };
 	}
-	if (!isExtensionSafe(normalized)) {
+	const exists = fs.existsSync(normalized);
+	if (!isEditableExtensionAllowed(normalized, exists)) {
 		return { success: false, error: "Отказ безопасности: запись исполняемых файлов строго запрещена." };
 	}
 	if (args.overwrite && args.append) {
 		return { success: false, error: "Ошибка аргументов: нельзя одновременно указывать overwrite=true и append=true." };
 	}
 	try {
-		const exists = fs.existsSync(normalized);
 		if (exists && !args.overwrite && !args.append) {
 			return { success: false, error: `Файл уже существует по пути '${normalized}'. Укажите overwrite=true или append=true.` };
 		}
@@ -57,7 +74,7 @@ export async function handleWriteClinicalFile(args: WriteClinicalFileInput, cont
 		if (args.append && exists) {
 			await fs.promises.appendFile(normalized, dataBuffer);
 		} else {
-			await fs.promises.writeFile(normalized, dataBuffer);
+			await writeFileAtomic(normalized, dataBuffer);
 		}
 		const stat = await fs.promises.stat(normalized);
 		return {

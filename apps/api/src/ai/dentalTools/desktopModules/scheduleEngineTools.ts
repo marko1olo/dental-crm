@@ -90,20 +90,27 @@ export async function handleSchedule(
 	}
 
 	if (args.cronExpression) {
-		const entry = workstationSchedules.createCron(
-			args.prompt,
-			args.cronExpression,
-			args.maxIterations,
-			args.isDaemon,
-		);
-		return {
-			success: true,
-			scheduleId: entry.scheduleId,
-			mode: "cron",
-			cronExpression: args.cronExpression,
-			firesAtIso: entry.firesAtIso,
-			message: `Периодическое cron-расписание '${args.cronExpression}' успешно активировано.`,
-		};
+		try {
+			const entry = workstationSchedules.createCron(
+				args.prompt,
+				args.cronExpression,
+				args.maxIterations,
+				args.isDaemon,
+			);
+			return {
+				success: true,
+				scheduleId: entry.scheduleId,
+				mode: "cron",
+				cronExpression: args.cronExpression,
+				firesAtIso: entry.firesAtIso,
+				message: `Периодическое cron-расписание '${args.cronExpression}' активировано. Ближайший запуск: ${entry.firesAtIso}.`,
+			};
+		} catch (err: unknown) {
+			return {
+				success: false,
+				error: err instanceof Error ? err.message : String(err),
+			};
+		}
 	}
 
 	return { success: false, error: "Ошибка планирования таймера." };

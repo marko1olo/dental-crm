@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { createReadStream } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import {
@@ -62,8 +63,13 @@ async function computeFileSha256(filePath: string): Promise<string | null> {
 	try {
 		const stat = await fs.stat(filePath);
 		if (!stat.isFile()) return null;
-		const buf = await fs.readFile(filePath);
-		return crypto.createHash("sha256").update(buf).digest("hex");
+		return await new Promise<string>((resolve, reject) => {
+			const hash = crypto.createHash("sha256");
+			const stream = createReadStream(filePath, { highWaterMark: 64 * 1024 });
+			stream.on("data", (chunk) => hash.update(chunk));
+			stream.on("error", reject);
+			stream.on("end", () => resolve(hash.digest("hex")));
+		});
 	} catch (err: unknown) {
 		logger.debug({ err: safeLogError(err), filePath }, "Failed to compute SHA-256 of MCP binary");
 		return null;
@@ -150,8 +156,22 @@ async function withConnectedMcpClient<T>(
 			}
 
 			const childEnv: Record<string, string> = {};
-			if (process.env.PATH) childEnv["PATH"] = process.env.PATH;
-			if (process.env.SystemRoot) childEnv["SystemRoot"] = process.env.SystemRoot;
+			const forwardedEnvKeys = [
+				"PATH",
+				"SystemRoot",
+				"USERPROFILE",
+				"APPDATA",
+				"LOCALAPPDATA",
+				"TEMP",
+				"TMP",
+				"PATHEXT",
+				"PROGRAMFILES",
+				"ComSpec",
+			] as const;
+			for (const envKey of forwardedEnvKeys) {
+				const envVal = process.env[envKey];
+				if (envVal) childEnv[envKey] = envVal;
+			}
 
 			for (const secretKey of spec.envSecretKeys) {
 				const resolved = await resolveOperationalVaultSecret(

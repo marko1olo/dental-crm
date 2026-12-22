@@ -325,6 +325,8 @@ async function startLoopbackHttpServerLifecycle(options = {}, ctx) {
 	const server = createLoopbackServer({
 		webDistDir,
 		getApiBaseUrl: () => supervisorState.apiBaseUrl || apiBaseUrl,
+		getCaCertPem: () => supervisorState.lanTls?.caCertPem || null,
+		getAttestationSecret: () => supervisorState.desktopAttestationSecret || null,
 	});
 
 	const listenWithPort = (portToTry) =>
@@ -388,9 +390,10 @@ async function collectLocalServerStatus(options = {}, ctx) {
 	const pgHost = options.pgHost || process.env.DENTE_PG_HOST || "127.0.0.1";
 	const pgPort = Number.parseInt(String(options.pgPort || process.env.DENTE_PG_PORT || "5432"), 10) || 5432;
 	const apiBaseUrl = options.apiBaseUrl || supervisorState.apiBaseUrl || resolveApiBaseUrl(options);
+	const healthProbeOpts = supervisorState.lanTls?.caCertPem ? { caCertPem: supervisorState.lanTls.caCertPem } : {};
 	const [pgProbe, apiProbe, pgDirInfo] = await Promise.all([
 		probePostgresTcpSocket(pgHost, pgPort, 250),
-		probeApiHealth(apiBaseUrl, 400),
+		probeApiHealth(apiBaseUrl, 400, healthProbeOpts),
 		inspectPgDataDirectory(options.pgDataDir || supervisorState.pgDataDir),
 	]);
 	const pgReachable = pgProbe.connected;

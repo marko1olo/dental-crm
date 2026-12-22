@@ -6,6 +6,15 @@
 import path from "node:path";
 import { isPathSafe } from "./desktopSecurity.js";
 
+export function isCbctToken(fileNameOrPath: string): boolean {
+	const lower = fileNameOrPath.toLowerCase();
+	return (
+		lower.includes("cbct") ||
+		lower.includes("клкт") ||
+		/(?:^|[_\-. \\/])ct(?:[_\-. \\/]|$)/i.test(fileNameOrPath)
+	);
+}
+
 export function detectFileModalityAndCategory(
 	fileName: string,
 	fileSizeBytes: number,
@@ -16,7 +25,7 @@ export function detectFileModalityAndCategory(
 	const ext = path.extname(fileName).toLowerCase().replace(/^\./, "");
 	const lower = fileName.toLowerCase();
 
-	if (ext === "dcm" || lower.includes("dicom") || lower.includes("cbct") || /(?:^|[_\-. ])ct(?:[_\-. ]|$)/i.test(fileName) || fileSizeBytes > 15 * 1024 * 1024) {
+	if (ext === "dcm" || lower.includes("dicom") || isCbctToken(fileName) || fileSizeBytes > 15 * 1024 * 1024) {
 		return { modality: "dicom", category: "xray_study" };
 	}
 	if (ext === "rvg" || lower.includes("sensor") || lower.includes("rvg") || lower.includes("xray") || lower.includes("визиограф")) {
@@ -46,23 +55,30 @@ export function detectFileModalityAndCategory(
 	return { modality: "unknown", category: "general" };
 }
 
+const FORBIDDEN_SEARCH_SEGMENTS = new Set([
+	"windows",
+	"system volume information",
+	"$recycle.bin",
+	"node_modules",
+	".git",
+	".vscode",
+	".idea",
+	".aws",
+	".ssh",
+	"pgdata",
+]);
+
 export function isDirectorySearchable(dirPath: string): boolean {
 	if (!isPathSafe(dirPath)) return false;
-	const lower = dirPath.toLowerCase().replace(/\\/g, "/");
-	const forbiddenSubstrings = [
-		"/windows",
-		"/system volume information",
-		"/$recycle.bin",
-		"/program files/windowsapps",
-		"/node_modules",
-		"/.git",
-		"/.vscode",
-		"/.idea",
-		"/.aws",
-		"/.ssh",
-	];
-	for (const sub of forbiddenSubstrings) {
-		if (lower.includes(sub)) return false;
+	const segments = dirPath
+		.toLowerCase()
+		.replace(/\\/g, "/")
+		.split("/")
+		.filter((s) => s.length > 0);
+	for (let i = 0; i < segments.length; i += 1) {
+		const seg = segments[i] ?? "";
+		if (FORBIDDEN_SEARCH_SEGMENTS.has(seg)) return false;
+		if (seg === "program files" && segments[i + 1] === "windowsapps") return false;
 	}
 	return true;
 }

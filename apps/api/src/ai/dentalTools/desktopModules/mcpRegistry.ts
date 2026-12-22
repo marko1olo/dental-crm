@@ -3,6 +3,7 @@
  * @description Реестр инструментов локальных серверов MCP клиники (Атол, Штрих-М, Честный Знак, TWAIN).
  */
 
+import { canonicalTenderTypeSchema } from "@dental/shared";
 import type { LocalMcpToolInfo } from "./desktopTypes.js";
 
 export const ALL_LOCAL_MCP_TOOLS: readonly LocalMcpToolInfo[] = [
@@ -31,7 +32,7 @@ export const ALL_LOCAL_MCP_TOOLS: readonly LocalMcpToolInfo[] = [
 			properties: {
 				items: { type: "array" },
 				totalKopecks: { type: "number" },
-				paymentType: { type: "string", enum: ["cash", "card", "sbp", "advance"] },
+				paymentType: { type: "string", enum: [...canonicalTenderTypeSchema.options] },
 			},
 			required: ["items", "totalKopecks", "paymentType"],
 		},

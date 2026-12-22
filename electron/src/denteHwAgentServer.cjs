@@ -13,11 +13,13 @@
 const crypto = require("node:crypto");
 const http = require("node:http");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
+const barcodeBridgeDefault = require("./barcodeSerialBridge.cjs");
 const kktDriver = require("./kktHardwareDriver.cjs");
+const { createOsControlBridge, defaultOsControlBridge } = require("./osControlBridge.cjs");
 const posBridge = require("./posTerminalBridge.cjs");
 const printerBridge = require("./printerAndSerialBridge.cjs");
 const secondDisplay = require("./secondDisplayController.cjs");
-const twainBridge = require("./twainWiaScannerBridge.cjs");
+const twainBridgeDefault = require("./twainWiaScannerBridge.cjs");
 
 const logger = createDesktopLogger("DenteHwAgentServer");
 
@@ -102,9 +104,18 @@ function sendJson(res, statusCode, payload, originHeader) {
 
 function startDenteHwAgentServer({
 	port = 4190,
-	pairingToken = crypto.randomBytes(24).toString("hex"),
+	pairingToken = crypto.randomBytes(32).toString("hex"),
 	extraAllowedOrigins = [],
+	osControlBridge = null,
+	twainBridge = twainBridgeDefault,
+	barcodeBridge = barcodeBridgeDefault,
+	getProtectedPids = null,
 } = {}) {
+	const osBridge =
+		osControlBridge ||
+		(typeof getProtectedPids === "function"
+			? createOsControlBridge({ getProtectedPids })
+			: defaultOsControlBridge);
 	const server = http.createServer(async (req, res) => {
 		const origin = typeof req.headers.origin === "string" ? req.headers.origin : "";
 		if (!isAllowedOrigin(origin, extraAllowedOrigins)) {
@@ -152,6 +163,101 @@ function startDenteHwAgentServer({
 					twainBridge.getTwainDevices({ skipWia: process.platform !== "win32" }),
 				]);
 				sendJson(res, 200, { printers, serialPorts, twain }, origin);
+				return;
+			}
+
+			if (req.method === "GET" && reqPath === "/api/hw/twain/devices") {
+				const devices = await twainBridge.getTwainDevices({
+					skipWia: process.platform !== "win32",
+				});
+				sendJson(res, 200, { ok: true, devices }, origin);
+				return;
+			}
+
+			if (req.method === "POST" && reqPath === "/api/hw/twain/acquire") {
+				const body = await readJsonBody(req);
+				const deviceId = body?.deviceId ? String(body.deviceId) : undefined;
+				const opts = body?.options && typeof body.options === "object" ? body.options : {};
+				const result = await twainBridge.acquireTwainImage(deviceId, opts);
+				sendJson(res, result.success ? 200 : 502, result, origin);
+				return;
+			}
+
+			if (req.method === "GET" && reqPath === "/api/hw/scanner/last") {
+				const last = barcodeBridge.getLastScannedBarcode();
+				if (!last) {
+					sendJson(res, 200, { ok: false, code: "NO_BARCODE_SCANNED", record: null }, origin);
+					return;
+				}
+				sendJson(res, 200, { ok: true, record: last }, origin);
+				return;
+			}
+
+			if (req.method === "POST" && reqPath === "/api/hw/scanner/last") {
+				const body = await readJsonBody(req);
+				const rawBarcode = typeof body?.barcode === "string" ? body.barcode : "";
+				if (!rawBarcode.trim()) {
+					sendJson(res, 400, { ok: false, error: "EmptyBarcode" }, origin);
+					return;
+				}
+				const record = barcodeBridge.recordLastScannedBarcode(
+					rawBarcode,
+					typeof body?.symbology === "string" ? body.symbology : "GS1 DataMatrix",
+				);
+				sendJson(res, 200, { ok: true, record }, origin);
+				return;
+			}
+
+			if (reqPath === "/api/os/windows" && (req.method === "GET" || req.method === "POST")) {
+				const body = req.method === "POST" ? await readJsonBody(req) : {};
+				const action = req.method === "GET" ? "list" : String(body?.action || "list");
+				const result = await osBridge.performWindowAction(action, body);
+				sendJson(res, result.ok ? 200 : 400, result, origin);
+				return;
+			}
+
+			if (reqPath === "/api/os/clipboard" && (req.method === "GET" || req.method === "POST")) {
+				const body = req.method === "POST" ? await readJsonBody(req) : {};
+				const action = req.method === "GET" ? "read_text" : String(body?.action || "read_text");
+				const result = await osBridge.performClipboardAction(action, body);
+				sendJson(res, result.ok ? 200 : 400, result, origin);
+				return;
+			}
+
+			if (req.method === "POST" && reqPath === "/api/os/input") {
+				const body = await readJsonBody(req);
+				const result = await osBridge.performInputAction(String(body?.action || ""), body);
+				sendJson(res, result.ok ? 200 : 400, result, origin);
+				return;
+			}
+
+			if (reqPath === "/api/os/ui-tree" && (req.method === "GET" || req.method === "POST")) {
+				const body = req.method === "POST" ? await readJsonBody(req) : {};
+				const action = req.method === "GET" ? "tree" : String(body?.action || "tree");
+				const result = await osBridge.performUiAutomationAction(action, body);
+				sendJson(res, result.ok ? 200 : 400, result, origin);
+				return;
+			}
+
+			if (req.method === "POST" && (reqPath === "/api/os/screen" || reqPath === "/api/os/screen/capture")) {
+				const body = await readJsonBody(req);
+				const result = await osBridge.captureScreen(body);
+				sendJson(res, result.ok ? 200 : 500, result, origin);
+				return;
+			}
+
+			if (reqPath === "/api/os/processes" && (req.method === "GET" || req.method === "POST")) {
+				const body = req.method === "POST" ? await readJsonBody(req) : {};
+				const action = req.method === "GET" ? "list" : String(body?.action || "list");
+				const result = await osBridge.performProcessAction(action, body);
+				const status = result.ok ? 200 : result.code === "PROTECTED_PID" ? 403 : 400;
+				sendJson(res, status, result, origin);
+				return;
+			}
+
+			if (req.method === "GET" && reqPath === "/api/os/system") {
+				const result = await osBridge.getSystemStatus();
+				sendJson(res, result.ok ? 200 : 500, result, origin);
 				return;
 			}
 

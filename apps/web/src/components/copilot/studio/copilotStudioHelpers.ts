@@ -79,11 +79,28 @@ export interface StudioContextSnapshot {
   clinicalContextNote: string | undefined;
 }
 
-const DESKTOP_ONLY_TOOLS = new Set([
-  "capture_workstation_screen",
+export const DESKTOP_ONLY_TOOLS = new Set([
+  "read_clinical_file",
+  "read_local_clinical_file",
+  "write_clinical_file",
+  "replace_file_content",
   "search_workstation_files",
+  "list_patient_study_directory",
+  "open_patient_dropzone_folder",
+  "run_workstation_command",
+  "manage_task",
+  "schedule",
   "launch_workstation_app",
-  "run_workstation_shell",
+  "capture_workstation_screen",
+  "call_local_mcp_tool",
+  "list_local_mcp_tools",
+  "read_local_mcp_resource",
+  "desktop_windows",
+  "desktop_clipboard",
+  "desktop_input",
+  "desktop_ui_tree",
+  "desktop_processes",
+  "desktop_system_status",
 ]);
 
 export function extractSuggestions(text: string): { cleanText: string; suggestions?: string[] | undefined } {

@@ -5,6 +5,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import readline from "node:readline";
 import { z } from "zod";
 import { aiLogger } from "../../aiLogger.js";
 import {
@@ -15,8 +16,9 @@ import {
 import {
 	checkIsLocalWorkstation,
 	DESKTOP_DENIED_RESPONSE,
-	isPathSafe,
+	isPathSafeAsync,
 } from "./desktopSecurity.js";
+import { isCbctToken } from "./fileSearchHelper.js";
 
 export const readClinicalFileSchema = z.object({
 	filePath: z.string().min(1, "Путь к файлу обязателен").describe("Абсолютный путь к файлу на ПК"),
@@ -33,14 +35,19 @@ async function checkDicom(filePath: string, size: number) {
 	if (size < 132) return { isDicom: false, dicomMeta: undefined };
 	const checkBuf = Buffer.alloc(132);
 	const fd = await fs.promises.open(filePath, "r");
-	await fd.read(checkBuf, 0, 132, 0);
-	await fd.close();
-	if (checkBuf.toString("ascii", 128, 132) === "DICM") {
+	let bytesRead = 0;
+	try {
+		const res = await fd.read(checkBuf, 0, 132, 0);
+		bytesRead = res.bytesRead;
+	} finally {
+		await fd.close();
+	}
+	if (bytesRead === 132 && checkBuf.toString("ascii", 128, 132) === "DICM") {
 		return {
 			isDicom: true,
 			dicomMeta: {
 				signature: "DICM",
-				detectedModality: filePath.toLowerCase().includes("ct") ? "CBCT" : "RVG",
+				detectedModality: isCbctToken(filePath) ? "CBCT" : "RVG",
 				preambleBytes: 128,
 			},
 		};
@@ -48,10 +55,42 @@ async function checkDicom(filePath: string, size: number) {
 	return { isDicom: false, dicomMeta: undefined };
 }
 
+async function readLineSliceStreaming(
+	filePath: string,
+	startLine: number,
+	endLine: number | undefined,
+	maxBytes: number,
+): Promise<{ lines: string[]; totalLines: number; truncatedByBytes: boolean; bytesRead: number }> {
+	const collected: string[] = [];
+	let totalLines = 0;
+	let collectedBytes = 0;
+	let truncatedByBytes = false;
+	const stream = fs.createReadStream(filePath, { encoding: "utf8" });
+	const rl = readline.createInterface({ input: stream, crlfDelay: Infinity });
+	try {
+		for await (const line of rl) {
+			totalLines += 1;
+			if (totalLines < startLine) continue;
+			if (endLine !== undefined && totalLines > endLine) continue;
+			const lineBytes = Buffer.byteLength(line, "utf8") + (collected.length > 0 ? 1 : 0);
+			if (collectedBytes + lineBytes > maxBytes) {
+				truncatedByBytes = true;
+				continue;
+			}
+			collected.push(line);
+			collectedBytes += lineBytes;
+		}
+	} finally {
+		rl.close();
+		stream.destroy();
+	}
+	return { lines: collected, totalLines, truncatedByBytes, bytesRead: collectedBytes };
+}
+
 export async function handleReadClinicalFile(args: ReadClinicalFileInput, context: DentalToolContext) {
 	if (!checkIsLocalWorkstation(context)) return DESKTOP_DENIED_RESPONSE;
 	const normalized = path.normalize(args.filePath);
-	if (!isPathSafe(normalized)) {
+	if (!(await isPathSafeAsync(normalized))) {
 		return { success: false, error: "Отказ безопасности: доступ к защищенным системным файлам заблокирован." };
 	}
 	if (!fs.existsSync(normalized)) {
@@ -60,23 +99,63 @@ export async function handleReadClinicalFile(args: ReadClinicalFileInput, contex
 	try {
 		const stat = await fs.promises.stat(normalized);
 		const offset = args.contentOffset ?? 0;
-		const readLimit = Math.min(stat.size - offset, args.maxBytes ?? 200000);
+		const maxBytes = args.maxBytes ?? 200000;
+		const { isDicom, dicomMeta } = await checkDicom(normalized, stat.size);
+
+		if (
+			!args.asBinaryBase64 &&
+			offset === 0 &&
+			(args.startLine !== undefined || args.endLine !== undefined)
+		) {
+			const start = Math.max(1, args.startLine ?? 1);
+			if (args.endLine !== undefined && start > args.endLine) {
+				return { success: false, error: `Некорректный диапазон строк: startLine (${start}) > endLine (${args.endLine}).` };
+			}
+			const streamed = await readLineSliceStreaming(normalized, start, args.endLine, maxBytes);
+			const effectiveEnd =
+				streamed.totalLines === 0
+					? 0
+					: Math.min(streamed.totalLines, args.endLine ?? streamed.totalLines);
+			if (streamed.totalLines > 0 && start > streamed.totalLines) {
+				return { success: false, error: `Некорректный диапазон строк: startLine (${start}) > totalLines (${streamed.totalLines}).` };
+			}
+			return {
+				success: true,
+				filePath: normalized,
+				fileSizeBytes: stat.size,
+				bytesRead: streamed.bytesRead,
+				totalLines: streamed.totalLines,
+				startLine: start,
+				endLine: effectiveEnd,
+				isTruncated: streamed.truncatedByBytes || effectiveEnd < streamed.totalLines,
+				isDicom,
+				dicomMeta,
+				content: streamed.lines.join("\n"),
+			};
+		}
+
+		const readLimit = Math.min(stat.size - offset, maxBytes);
 		if (readLimit <= 0) {
 			return { success: true, filePath: normalized, fileSizeBytes: stat.size, bytesRead: 0, isTruncated: false, content: "" };
 		}
 		const fd = await fs.promises.open(normalized, "r");
 		const buffer = Buffer.alloc(readLimit);
-		await fd.read(buffer, 0, readLimit, offset);
-		await fd.close();
-		const { isDicom, dicomMeta } = await checkDicom(normalized, stat.size);
+		let bytesRead = 0;
+		try {
+			const readRes = await fd.read(buffer, 0, readLimit, offset);
+			bytesRead = readRes.bytesRead;
+		} finally {
+			await fd.close();
+		}
+		const sliceBuf = buffer.subarray(0, bytesRead);
 		if (args.asBinaryBase64) {
 			return {
-				success: true, filePath: normalized, fileSizeBytes: stat.size, bytesRead: readLimit,
-				isTruncated: stat.size > offset + readLimit, isDicom, dicomMeta, isBinaryBase64: true,
-				content: buffer.toString("base64"),
+				success: true, filePath: normalized, fileSizeBytes: stat.size, bytesRead,
+				isTruncated: stat.size > offset + bytesRead, isDicom, dicomMeta, isBinaryBase64: true,
+				content: sliceBuf.toString("base64"),
 			};
 		}
-		const textContent = buffer.toString("utf8");
+		const textContent = sliceBuf.toString("utf8");
 		if (args.startLine !== undefined || args.endLine !== undefined) {
 			const lines = textContent.split(/\r?\n/);
 			const start = Math.max(1, args.startLine ?? 1);
@@ -85,15 +164,15 @@ export async function handleReadClinicalFile(args: ReadClinicalFileInput, contex
 				return { success: false, error: `Некорректный диапазон строк: startLine (${start}) > endLine (${end}).` };
 			}
 			return {
-				success: true, filePath: normalized, fileSizeBytes: stat.size, bytesRead: readLimit,
+				success: true, filePath: normalized, fileSizeBytes: stat.size, bytesRead,
 				totalLines: lines.length, startLine: start, endLine: end,
-				isTruncated: stat.size > offset + readLimit || end < lines.length, isDicom, dicomMeta,
+				isTruncated: stat.size > offset + bytesRead || end < lines.length, isDicom, dicomMeta,
 				content: lines.slice(start - 1, end).join("\n"),
 			};
 		}
 		return {
-			success: true, filePath: normalized, fileSizeBytes: stat.size, bytesRead: readLimit,
-			isTruncated: stat.size > offset + readLimit, isDicom, dicomMeta, content: textContent,
+			success: true, filePath: normalized, fileSizeBytes: stat.size, bytesRead,
+			isTruncated: stat.size > offset + bytesRead, isDicom, dicomMeta, content: textContent,
 		};
 	} catch (err) {
 		const message = err instanceof Error ? err.message : String(err);

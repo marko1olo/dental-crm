@@ -15,7 +15,7 @@ import {
 import {
 	checkIsLocalWorkstation,
 	DESKTOP_DENIED_RESPONSE,
-	isPathSafe,
+	isPathSafeAsync,
 } from "./desktopSecurity.js";
 import type { FoundWorkstationFile } from "./desktopTypes.js";
 import {
@@ -79,9 +79,10 @@ export async function handleSearchWorkstationFiles(args: SearchWorkstationFilesI
 				break;
 			}
 			const full = path.join(norm, entry.name);
-			if (entry.isDirectory() && !entry.isSymbolicLink() && isDirectorySearchable(full)) {
+			if (entry.isSymbolicLink()) continue;
+			if (entry.isDirectory() && isDirectorySearchable(full) && (await isPathSafeAsync(full))) {
 				await walk(full, depth + 1);
-			} else if (entry.isFile() && isPathSafe(full)) {
+			} else if (entry.isFile() && (await isPathSafeAsync(full))) {
 				const ext = path.extname(entry.name).toLowerCase().replace(/^\./, "");
 				if (extFilter?.length && !extFilter.includes(ext)) continue;
 				if (queryRegex && !queryRegex.test(entry.name)) continue;

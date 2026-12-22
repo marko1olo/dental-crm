@@ -1,0 +1,288 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import test, { afterEach, beforeEach, describe } from "node:test";
+import {
+	handleCallLocalMcpTool,
+	handleDesktopClipboard,
+	handleDesktopInput,
+	handleDesktopProcesses,
+	handleDesktopSystemStatus,
+	handleDesktopUiTree,
+	handleDesktopWindows,
+	handleLaunchWorkstationApp,
+	handleReadClinicalFile,
+	handleReadLocalMcpResource,
+	handleReplaceFileContent,
+	handleSchedule,
+	isCommandSafe,
+	isPathSafe,
+	isPathSafeAsync,
+	requestHwAgent,
+	setLastScannedBarcode,
+	workstationSchedules,
+} from "./index.js";
+import type { DentalToolContext } from "../types.js";
+
+const DESKTOP_CTX: DentalToolContext = {
+	organizationId: "org-test-os",
+	patientId: "11111111-2222-3333-4444-555555555555",
+	runtimeMode: "desktop_native",
+	allowLocalExecution: true,
+};
+
+const WEB_CTX: DentalToolContext = {
+	organizationId: "org-test-os",
+	runtimeMode: "web_browser",
+};
+
+describe("DesktopModules Red-Team Hardening & OS Tools", () => {
+	let prevDesktopExe: string | undefined;
+	let prevAgentUrl: string | undefined;
+	let prevAgentToken: string | undefined;
+	let prevKktModel: string | undefined;
+	let prevForceOffline: string | undefined;
+
+	beforeEach(() => {
+		prevDesktopExe = process.env.IS_DESKTOP_EXE;
+		prevAgentUrl = process.env.DENTE_HW_AGENT_URL;
+		prevAgentToken = process.env.DENTE_HW_AGENT_TOKEN;
+		prevKktModel = process.env.KKT_MODEL;
+		prevForceOffline = process.env.KKM_FORCE_OFFLINE;
+		process.env.IS_DESKTOP_EXE = "true";
+	});
+
+	afterEach(() => {
+		if (prevDesktopExe === undefined) delete process.env.IS_DESKTOP_EXE;
+		else process.env.IS_DESKTOP_EXE = prevDesktopExe;
+		if (prevAgentUrl === undefined) delete process.env.DENTE_HW_AGENT_URL;
+		else process.env.DENTE_HW_AGENT_URL = prevAgentUrl;
+		if (prevAgentToken === undefined) delete process.env.DENTE_HW_AGENT_TOKEN;
+		else process.env.DENTE_HW_AGENT_TOKEN = prevAgentToken;
+		if (prevKktModel === undefined) delete process.env.KKT_MODEL;
+		else process.env.KKT_MODEL = prevKktModel;
+		if (prevForceOffline === undefined) delete process.env.KKM_FORCE_OFFLINE;
+		else process.env.KKM_FORCE_OFFLINE = prevForceOffline;
+		workstationSchedules.clear();
+		setLastScannedBarcode(null);
+	});
+
+	test("path & command guards eliminate false positives and block real threats + symlink escape", async () => {
+		// ALLOW legitimate clinical filenames & user paths
+		assert.strictEqual(isPathSafe("C:\\Scans\\shadow_map.dcm"), true);
+		assert.strictEqual(isPathSafe("C:\\Scans\\bone_shadow.png"), true);
+		assert.strictEqual(isPathSafe("C:\\Scans\\radiograph_shadow.rvg"), true);
+		assert.strictEqual(isPathSafe("C:\\Docs\\my.env_notes.txt"), true);
+		assert.strictEqual(isPathSafe("C:\\Users\\WindowsUser\\a.png"), true);
+		assert.strictEqual(isCommandSafe("Remove-Item -Force C:\\temp\\a.png"), true);
+
+		// DENY real sensitive paths & dangerous commands
+		assert.strictEqual(isPathSafe("C:\\Windows\\System32\\config\\SAM"), false);
+		assert.strictEqual(isPathSafe("/etc/shadow"), false);
+		assert.strictEqual(isPathSafe("C:\\app\\.env"), false);
+		assert.strictEqual(isPathSafe("C:\\app\\.env.production"), false);
+		assert.strictEqual(isPathSafe("C:\\app\\.env.example"), true);
+		assert.strictEqual(isPathSafe("C:\\data\\pgdata\\base\\16384"), false);
+		assert.strictEqual(isPathSafe("C:\\app\\vault.secrets.bin"), false);
+		assert.strictEqual(isCommandSafe("vssadmin delete shadows /all"), false);
+		assert.strictEqual(isCommandSafe("powershell -enc SQBFAFgA"), false);
+		assert.strictEqual(isCommandSafe("Remove-Item -Recurse -Force C:\\"), false);
+		assert.strictEqual(isCommandSafe("netsh advfirewall set allprofiles state off"), false);
+
+		// Symlink escape check
+		const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "dente-sym-"));
+		const targetDir = fs.mkdtempSync(path.join(os.tmpdir(), "dente-ext-"));
+		const extFile = path.join(targetDir, "secret.txt");
+		fs.writeFileSync(extFile, "x", "utf8");
+		const linkPath = path.join(tmpDir, "escape.txt");
+		try {
+			fs.symlinkSync(extFile, linkPath);
+			assert.strictEqual(await isPathSafeAsync(linkPath, tmpDir), false);
+		} catch (err: unknown) {
+			const code = typeof err === "object" && err !== null && "code" in err ? String(err.code) : "";
+			if (code !== "EPERM") throw err;
+		} finally {
+			fs.rmSync(tmpDir, { recursive: true, force: true });
+			fs.rmSync(targetDir, { recursive: true, force: true });
+		}
+	});
+
+	test("read_clinical_file streams startLine beyond 200KB and does not classify doctor.dcm as CBCT", async () => {
+		const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "dente-read-"));
+		try {
+			const bigFile = path.join(tmpDir, "big.log");
+			const lines: string[] = [];
+			for (let i = 1; i <= 5000; i += 1) {
+				lines.push(`LINE_${i}_${"A".repeat(60)}`);
+			}
+			fs.writeFileSync(bigFile, lines.join("\n"), "utf8");
+			const readRes = await handleReadClinicalFile(
+				{ filePath: bigFile, startLine: 4500, endLine: 4502, maxBytes: 4096 },
+				DESKTOP_CTX,
+			);
+			assert.strictEqual(readRes.success, true);
+			if (!("content" in readRes) || typeof readRes.content !== "string") {
+				assert.fail("Expected content");
+			}
+			assert.ok(readRes.content.includes("LINE_4500_"));
+			assert.ok(readRes.content.includes("LINE_4502_"));
+			assert.strictEqual(readRes.totalLines, 5000);
+
+			const docDcm = path.join(tmpDir, "doctor_extract.dcm");
+			const dcmBuf = Buffer.alloc(200);
+			dcmBuf.write("DICM", 128, 4, "ascii");
+			fs.writeFileSync(docDcm, dcmBuf);
+			const dcmRes = await handleReadClinicalFile({ filePath: docDcm, maxBytes: 1000 }, DESKTOP_CTX);
+			assert.strictEqual(dcmRes.success, true);
+			if (!("dicomMeta" in dcmRes)) assert.fail("Expected dicomMeta");
+			assert.strictEqual(dcmRes.dicomMeta?.detectedModality, "RVG");
+		} finally {
+			fs.rmSync(tmpDir, { recursive: true, force: true });
+		}
+	});
+
+	test("replace_file_content preserves CRLF and allows editing existing .ps1 outside system dirs", async () => {
+		const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "dente-crlf-"));
+		try {
+			const psPath = path.join(tmpDir, "check.ps1");
+			fs.writeFileSync(psPath, "Write-Host 'OLD'\r\nWrite-Host 'END'\r\n", "utf8");
+			const patchRes = await handleReplaceFileContent(
+				{ targetFile: psPath, targetContent: "OLD", replacementContent: "NEW", startLine: 1, endLine: 1 },
+				DESKTOP_CTX,
+			);
+			assert.strictEqual(patchRes.success, true);
+			const updated = fs.readFileSync(psPath, "utf8");
+			assert.strictEqual(updated, "Write-Host 'NEW'\r\nWrite-Host 'END'\r\n");
+		} finally {
+			fs.rmSync(tmpDir, { recursive: true, force: true });
+		}
+	});
+
+	test("launch_workstation_app rejects unsafe patient folder and does not crash on ENOENT", async () => {
+		const badFolder = await handleLaunchWorkstationApp(
+			{ appType: "explorer_custom", targetPatientFolder: "C:\\Windows\\System32\\config" },
+			DESKTOP_CTX,
+		);
+		assert.strictEqual(badFolder.success, false);
+		const missingExe = await handleLaunchWorkstationApp(
+			{ appType: "custom_executable", customExecutablePath: "C:\\nonexistent\\missing_app.exe" },
+			DESKTOP_CTX,
+		);
+		assert.strictEqual(missingExe.success, false);
+	});
+
+	test("schedule rejects invalid cron expression and arms real timer for valid cron", async () => {
+		const bad = await handleSchedule({ prompt: "bad", cronExpression: "99 99 * * *" }, DESKTOP_CTX);
+		assert.strictEqual(bad.success, false);
+
+		const ok = await handleSchedule({ prompt: "good", cronExpression: "*/5 * * * *" }, DESKTOP_CTX);
+		assert.strictEqual(ok.success, true);
+		assert.strictEqual(ok.mode, "cron");
+	});
+
+	test("hardwareMcpBridge readResource queries real KKT status (no hardcoded ATOL 25F) and supports canonical tenders", async () => {
+		process.env.KKM_FORCE_OFFLINE = "1";
+		const offlineRes = await handleReadLocalMcpResource(
+			{ serverName: "kkt_atol", uri: "kkt://atol/status" },
+			DESKTOP_CTX,
+		);
+		assert.strictEqual(offlineRes.success, false);
+		assert.strictEqual(offlineRes.content.includes("ATOL 25F"), false);
+
+		delete process.env.KKM_FORCE_OFFLINE;
+		process.env.KKT_MODEL = "emulator";
+		const familyRes = await handleCallLocalMcpTool(
+			{
+				serverName: "kkt_atol",
+				toolName: "print_receipt",
+				arguments: { totalKopecks: 150000, paymentType: "family_wallet", items: [{ name: "Услуга", priceKopecks: 150000, quantity: 1 }] },
+			},
+			DESKTOP_CTX,
+		);
+		assert.strictEqual(familyRes.success, true);
+
+		const creditRes = await handleCallLocalMcpTool(
+			{
+				serverName: "kkt_atol",
+				toolName: "print_receipt",
+				arguments: { totalKopecks: 200000, paymentType: "credit", items: [{ name: "Услуга", priceKopecks: 200000, quantity: 1 }] },
+			},
+			DESKTOP_CTX,
+		);
+		assert.strictEqual(creditRes.success, true);
+
+		const tag1217Res = await handleCallLocalMcpTool(
+			{
+				serverName: "kkt_atol",
+				toolName: "print_receipt",
+				arguments: { totalKopecks: 100000, paymentType: "insurance", items: [{ name: "Услуга", priceKopecks: 100000, quantity: 1 }] },
+			},
+			DESKTOP_CTX,
+		);
+		assert.strictEqual(tag1217Res.success, false);
+	});
+
+	test("hwAgentClient and 6 OS tools work against loopback mock agent and deny web_browser", async () => {
+		const calls: Array<{ method: string; url: string; token: string | undefined }> = [];
+		const server = http.createServer((req, res) => {
+			calls.push({ method: req.method ?? "", url: req.url ?? "", token: req.headers["x-dente-agent-token"] as string | undefined });
+			if (req.headers["x-dente-agent-token"] !== "unit-tok") {
+				res.writeHead(401, { "Content-Type": "application/json" });
+				res.end(JSON.stringify({ error: "Unauthorized" }));
+				return;
+			}
+			res.writeHead(200, { "Content-Type": "application/json" });
+			if (req.url === "/api/os/windows") res.end(JSON.stringify({ ok: true, windows: [{ hwnd: 1, title: "Test" }] }));
+			else if (req.url === "/api/os/clipboard") res.end(JSON.stringify({ ok: true, text: "Привет" }));
+			else if (req.url === "/api/os/input") res.end(JSON.stringify({ ok: true, typed: true }));
+			else if (req.url === "/api/os/ui-tree") res.end(JSON.stringify({ ok: true, nodeCount: 1 }));
+			else if (req.url === "/api/os/processes") res.end(JSON.stringify({ ok: true, processes: [{ pid: 444, name: "notepad" }] }));
+			else if (req.url === "/api/os/system") res.end(JSON.stringify({ ok: true, hostname: "PC-1" }));
+			else if (req.url === "/api/hw/twain/devices") res.end(JSON.stringify({ ok: true, devices: [{ id: "dev-1" }] }));
+			else res.end(JSON.stringify({ ok: true }));
+		});
+		await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+		const addr = server.address();
+		const port = typeof addr === "object" && addr ? addr.port : 0;
+
+		try {
+			process.env.DENTE_HW_AGENT_URL = `http://127.0.0.1:${port}`;
+			process.env.DENTE_HW_AGENT_TOKEN = "unit-tok";
+
+			// Rejects non-loopback host
+			const nonLoop = await requestHwAgent("GET", "/api/os/windows", undefined, {
+				configOverride: { baseUrl: "http://8.8.8.8:4190", token: "unit-tok" },
+			});
+			assert.strictEqual(nonLoop.ok, false);
+			if (!nonLoop.ok) assert.strictEqual(nonLoop.code, "DESKTOP_AGENT_INVALID_URL");
+
+			// Web guard rejects all 6 tools
+			assert.strictEqual((await handleDesktopWindows({ action: "list" }, WEB_CTX)).success, false);
+			assert.strictEqual((await handleDesktopClipboard({ action: "read_text" }, WEB_CTX)).success, false);
+			assert.strictEqual((await handleDesktopInput({ action: "press_key", key: "enter" }, WEB_CTX)).success, false);
+			assert.strictEqual((await handleDesktopUiTree({ action: "tree" }, WEB_CTX)).success, false);
+			assert.strictEqual((await handleDesktopProcesses({ action: "list" }, WEB_CTX)).success, false);
+			assert.strictEqual((await handleDesktopSystemStatus({}, WEB_CTX)).success, false);
+
+			// Desktop calls succeed
+			assert.strictEqual((await handleDesktopWindows({ action: "list" }, DESKTOP_CTX)).success, true);
+			assert.strictEqual((await handleDesktopClipboard({ action: "read_text" }, DESKTOP_CTX)).success, true);
+			assert.strictEqual((await handleDesktopInput({ action: "type_text", text: "Привет" }, DESKTOP_CTX)).success, true);
+			assert.strictEqual((await handleDesktopUiTree({ action: "tree" }, DESKTOP_CTX)).success, true);
+			assert.strictEqual((await handleDesktopProcesses({ action: "list" }, DESKTOP_CTX)).success, true);
+			assert.strictEqual((await handleDesktopProcesses({ action: "kill", pid: process.pid }, DESKTOP_CTX)).success, false);
+			assert.strictEqual((await handleDesktopSystemStatus({}, DESKTOP_CTX)).success, true);
+
+			const twainRes = await handleCallLocalMcpTool(
+				{ serverName: "twain_sensor", toolName: "list_devices", arguments: {} },
+				DESKTOP_CTX,
+			);
+			assert.strictEqual(twainRes.success, true);
+			assert.ok(calls.length >= 7);
+		} finally {
+			await new Promise<void>((r) => server.close(() => r()));
+		}
+	});
+});

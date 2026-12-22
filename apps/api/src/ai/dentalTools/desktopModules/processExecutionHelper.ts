@@ -8,18 +8,20 @@ import { aiLogger } from "../../aiLogger.js";
 import type { RunWorkstationCommandInput } from "./processExecutionTools.js";
 import { workstationTasks } from "./taskManager.js";
 
+const UTF8_PS_PREFIX = "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; ";
+
 export function resolveDiagnosticCommand(args: RunWorkstationCommandInput): string {
 	if (args.diagnosticTarget === "com_ports") {
-		return 'powershell -NoProfile -Command "Get-CimInstance Win32_SerialPort | Select-Object DeviceID, Name, Description"';
+		return `powershell -NoProfile -NonInteractive -Command "${UTF8_PS_PREFIX}Get-CimInstance Win32_SerialPort | Select-Object DeviceID, Name, Description"`;
 	}
 	if (args.diagnosticTarget === "kkt_service_status") {
-		return 'powershell -NoProfile -Command "Get-Service -Name *atol*, *kkt*, *shtrih* -ErrorAction SilentlyContinue | Select-Object Name, Status, StartType"';
+		return `powershell -NoProfile -NonInteractive -Command "${UTF8_PS_PREFIX}Get-Service -Name *atol*, *kkt*, *shtrih* -ErrorAction SilentlyContinue | Select-Object Name, Status, StartType"`;
 	}
 	if (args.diagnosticTarget === "xray_device_status") {
-		return "powershell -NoProfile -Command \"Get-PnpDevice -Class USB, Camera -Status OK -ErrorAction SilentlyContinue | Where-Object { $_.FriendlyName -match 'vatech|sensor|dental|camera' } | Select-Object FriendlyName, Status, InstanceId\"";
+		return `powershell -NoProfile -NonInteractive -Command "${UTF8_PS_PREFIX}Get-PnpDevice -Class USB, Camera -Status OK -ErrorAction SilentlyContinue | Where-Object { $_.FriendlyName -match 'vatech|sensor|dental|camera' } | Select-Object FriendlyName, Status, InstanceId"`;
 	}
 	if (args.diagnosticTarget === "twain_devices") {
-		return 'powershell -NoProfile -Command "Get-PnpDevice -Class Image -Status OK -ErrorAction SilentlyContinue | Select-Object FriendlyName, Status, InstanceId"';
+		return `powershell -NoProfile -NonInteractive -Command "${UTF8_PS_PREFIX}Get-PnpDevice -Class Image -Status OK -ErrorAction SilentlyContinue | Select-Object FriendlyName, Status, InstanceId"`;
 	}
 	if (args.diagnosticTarget === "ping_printer") {
 		const host = args.targetHostOrPort || "127.0.0.1";
@@ -61,7 +63,7 @@ export function executeCommandWithTimeout(
 	return new Promise((resolve) => {
 		let child: ChildProcess;
 		try {
-			child = spawn(command, { shell: true, cwd: workingDir });
+			child = spawn(command, { shell: true, cwd: workingDir, windowsHide: true });
 		} catch (err) {
 			const message = err instanceof Error ? err.message : String(err);
 			aiLogger.warn("ProcessExecutionHelper", "Failed to spawn workstation command", err, { workingDir });

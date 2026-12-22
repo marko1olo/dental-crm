@@ -4,6 +4,8 @@
  */
 
 import { parseChestnyZnakDataMatrix } from "@dental/shared";
+import { isPlainRecord } from "../../../lib/safeHttpJson.js";
+import { isHwAgentConfigured, requestHwAgent } from "./hwAgentClient.js";
 
 export interface ScannedBarcodeRecord {
 	barcode: string;
@@ -23,7 +25,28 @@ export function getLastScannedBarcode(): ScannedBarcodeRecord | null {
 	return lastScannedBarcode;
 }
 
-export function handleScannerCall(toolName: string, args: Record<string, unknown>) {
+export async function getLastScannedBarcodeAsync(): Promise<ScannedBarcodeRecord | null> {
+	if (isHwAgentConfigured()) {
+		const res = await requestHwAgent<{ ok?: boolean; record?: unknown }>("GET", "/api/hw/scanner/last");
+		if (res.ok && res.data.ok !== false && isPlainRecord(res.data.record)) {
+			const rec = res.data.record;
+			if (typeof rec.barcode === "string" && rec.barcode.length > 0) {
+				const remoteRecord: ScannedBarcodeRecord = {
+					barcode: rec.barcode,
+					timestamp: typeof rec.timestamp === "string" ? rec.timestamp : new Date().toISOString(),
+					symbology: typeof rec.symbology === "string" ? rec.symbology : "GS1 DataMatrix",
+					gtin: typeof rec.gtin === "string" ? rec.gtin : undefined,
+					serial: typeof rec.serial === "string" ? rec.serial : undefined,
+				};
+				lastScannedBarcode = remoteRecord;
+				return remoteRecord;
+			}
+		}
+	}
+	return lastScannedBarcode;
+}
+
+export async function handleScannerCall(toolName: string, args: Record<string, unknown>) {
 	if (toolName === "parse_chestny_znak") {
 		const barcode = String(args.rawBarcode || "").trim();
 		if (!barcode) return { success: false, error: "Ошибка сканирования: строка штрихкода пуста." };
@@ -64,57 +87,93 @@ export function handleScannerCall(toolName: string, args: Record<string, unknown
 		};
 	}
 	if (toolName === "get_last_scanned_barcode") {
-		if (!lastScannedBarcode) {
+		const record = await getLastScannedBarcodeAsync();
+		if (!record) {
 			return {
 				success: false,
-				status: "NO_BARCODE_SCANNED",
-				error: "Буфер 2D-сканера пуст: штрихкод еще не был отсканирован (NO_BARCODE_SCANNED).",
+				status: isHwAgentConfigured() ? "NO_BARCODE_SCANNED" : "NO_BARCODE_SCANNED",
+				error: "Буфер 2D-сканера пуст: штрихкод ещё не был отсканирован (NO_BARCODE_SCANNED).",
 			};
 		}
 		return {
 			success: true,
-			data: { ...lastScannedBarcode },
+			data: { ...record },
 		};
 	}
 	return null;
 }
 
-export function handleTwainCall(toolName: string, _args: Record<string, unknown>) {
-	const bridgeUrl = process.env.TWAIN_BRIDGE_URL?.trim();
+export async function handleTwainCall(toolName: string, args: Record<string, unknown>) {
 	if (toolName === "list_devices") {
-		if (!bridgeUrl) {
+		if (!isHwAgentConfigured()) {
 			return {
 				success: false,
-				status: "native_bridge_unavailable",
-				data: {
-					devices: [],
-				},
-				message:
-					"Нативный TWAIN-драйвер визиографа не подключён (TWAIN_BRIDGE_URL не настроен).",
-				error:
-					"TWAIN-мост не обнаружен в текущем окружении (native_bridge_unavailable).",
+				status: "DESKTOP_AGENT_UNREACHABLE",
+				data: { devices: [] },
+				message: "Локальный агент оборудования DENTE Desktop не подключён.",
+				error: "TWAIN-мост недоступен: запустите приложение DENTE Desktop (DESKTOP_AGENT_UNREACHABLE).",
 			};
 		}
+		const res = await requestHwAgent<{ ok?: boolean; devices?: unknown[] }>("GET", "/api/hw/twain/devices");
+		if (!res.ok) {
+			return {
+				success: false,
+				status: res.code,
+				data: { devices: [] },
+				error: res.error,
+			};
+		}
+		const devices = Array.isArray(res.data.devices) ? res.data.devices : [];
 		return {
-			success: false,
-			status: "native_bridge_sync_required",
-			data: {
-				devices: [],
-				bridgeUrlConfigured: true,
-			},
-			message:
-				"Опрос TWAIN-устройств требует прямого вызова локального нативного агента визиографа.",
-			error: "Синхронный опрос драйвера TWAIN без IPC-канала недоступен.",
+			success: true,
+			data: { devices },
+			message: devices.length > 0 ? `Найдено датчиков и сканеров: ${devices.length}.` : "Подключённые датчики и сканеры не обнаружены.",
 		};
 	}
 	if (toolName === "acquire_frame") {
+		if (!isHwAgentConfigured()) {
+			return {
+				success: false,
+				status: "DESKTOP_AGENT_UNREACHABLE",
+				message: "Визиограф не обнаружен",
+				error: "Локальный агент DENTE Desktop недоступен для захвата кадра с датчика (DESKTOP_AGENT_UNREACHABLE).",
+			};
+		}
+		const deviceId = typeof args.deviceId === "string" && args.deviceId.trim() ? args.deviceId.trim() : undefined;
+		const res = await requestHwAgent<{
+			success?: boolean;
+			status?: string;
+			error?: string;
+			filePath?: string;
+			dataBase64?: string;
+			vendor?: string;
+			source?: string;
+		}>("POST", "/api/hw/twain/acquire", {
+			...(deviceId ? { deviceId } : {}),
+		});
+		if (!res.ok) {
+			return {
+				success: false,
+				status: res.code === "DESKTOP_AGENT_ERROR" ? "DEVICE_NOT_CONNECTED" : res.code,
+				error: res.error,
+			};
+		}
+		if (res.data.success !== true) {
+			return {
+				success: false,
+				status: res.data.status || "DEVICE_NOT_CONNECTED",
+				error: res.data.error || "Визиограф не передал снимок (DEVICE_NOT_CONNECTED).",
+			};
+		}
 		return {
-			success: false,
-			status: bridgeUrl ? "native_bridge_sync_required" : "device_offline",
-			message: "Визиограф не обнаружен",
-			error: bridgeUrl
-				? "Захват кадра с визиографа должен выполняться через асинхронный нативный TWAIN-мост."
-				: "TWAIN-датчик не подключен к USB-порту или драйвер сенсора не установлен (device_offline)",
+			success: true,
+			data: {
+				filePath: res.data.filePath,
+				dataBase64: res.data.dataBase64,
+				deviceId,
+				vendor: res.data.vendor,
+				source: res.data.source,
+			},
 		};
 	}
 	return null;

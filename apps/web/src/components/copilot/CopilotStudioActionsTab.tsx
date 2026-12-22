@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Calendar, Activity, Receipt, BookOpen, Sparkles, Brain, KeyRound, SlidersHorizontal } from "lucide-react";
+import { Calendar, Activity, Receipt, BookOpen, KeyRound, SlidersHorizontal, Monitor, Camera, Clipboard, FolderSearch, Cpu } from "lucide-react";
 import { rublesToKopecks, type AiUndoLedgerItemSummary } from "@dental/shared";
 import { CRM_FASTIFY_TOOLS_REGISTRY } from "./copilotCatalogData";
 import { showToast } from "../GlobalToast";
@@ -148,20 +148,44 @@ export const CopilotStudioActionsTab: React.FC<CopilotStudioActionsTabProps> = (
             },
             ...(runtimeMode === "desktop_native" ? [
               {
-                title: "Захват визиографа (ROI)",
+                title: "Окна Windows",
                 badge: "Рабочая станция",
-                desc: activeTooth ? `Локальный снимок активного окна визиографа для анализа рентгенограммы зуба ${activeTooth}.` : "Локальный снимок активного окна визиографа для анализа рентгенограммы.",
-                btn: "Захватить снимок визиографа",
-                icon: <Sparkles size={16} className="text-[var(--primary)]" />,
-                fn: () => void executeApiTool("capture_workstation_screen", { diagnosticReason: activeTooth ? `Анализ визиографа зуба ${activeTooth}` : "Анализ визиографа", targetScreenIndex: 0 }),
+                desc: "Показывает открытые программы, чтобы быстро переключиться на нужный просмотрщик.",
+                btn: "Показать открытые окна",
+                icon: <Monitor size={16} className="text-[var(--primary)]" />,
+                fn: () => void executeApiTool("desktop_windows", { action: "list" }),
               },
               {
-                title: "Поиск КЛКТ на диске",
+                title: "Снимок экрана",
+                badge: "Рабочая станция",
+                desc: activeTooth ? `Снимает экран визиографа для разбора снимка зуба ${activeTooth}.` : "Снимает активный экран, чтобы ассистент видел открытый снимок.",
+                btn: "Сделать снимок экрана",
+                icon: <Camera size={16} className="text-[var(--primary)]" />,
+                fn: () => void executeApiTool("capture_workstation_screen", { diagnosticReason: activeTooth ? `Снимок экрана визиографа для зуба ${activeTooth}` : "Снимок экрана рабочей станции", targetScreenIndex: 0 }),
+              },
+              {
+                title: "Буфер обмена",
+                badge: "Рабочая станция",
+                desc: "Читает скопированный текст, чтобы перенести его в карту или смету.",
+                btn: "Прочитать буфер обмена",
+                icon: <Clipboard size={16} className="text-[var(--primary)]" />,
+                fn: () => void executeApiTool("desktop_clipboard", { action: "read_text" }),
+              },
+              {
+                title: "Поиск файлов",
                 badge: "Локальный диск",
-                desc: "Сканирование сетевой папки томографа Romexis/Ez3D на наличие новых срезов.",
-                btn: "Сканировать папку КЛКТ",
-                icon: <Brain size={16} className="text-[var(--primary)]" />,
+                desc: "Ищет свежие снимки и выгрузки в папках клиники на этом компьютере.",
+                btn: "Найти снимки на диске",
+                icon: <FolderSearch size={16} className="text-[var(--primary)]" />,
                 fn: () => void executeApiTool("search_workstation_files", { query: "dicom", category: "xray_study" }),
+              },
+              {
+                title: "Состояние ПК",
+                badge: "Диагностика",
+                desc: "Проверяет память, свободное место на диске, принтеры и подключённые порты.",
+                btn: "Проверить состояние ПК",
+                icon: <Cpu size={16} className="text-[var(--primary)]" />,
+                fn: () => void executeApiTool("desktop_system_status", { includePeripherals: true }),
               },
             ] : []),
             ...(onOpenConfiguratorPrompt

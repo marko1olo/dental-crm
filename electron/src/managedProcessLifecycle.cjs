@@ -2,7 +2,9 @@
  * DENTE Dental CRM — Managed PG18 & Fastify API Child Process Lifecycle (Wave W24)
  */
 
+const crypto = require("node:crypto");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const { setTimeout: delay } = require("node:timers/promises");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
@@ -326,15 +328,38 @@ async function ensureManagedApiStarted(options = {}, ctx) {
 	}
 
 	const { memoryProfile } = ctx.configureMemoryGovernor(options);
+	const hwAgentBaseUrl =
+		options.hwAgentBaseUrl || ctx.supervisorState.hwAgentServer?.baseUrl || undefined;
+	const hwAgentToken =
+		options.hwAgentToken || ctx.supervisorState.hwAgentServer?.pairingToken || undefined;
+	let desktopAttestationSecret =
+		options.desktopAttestationSecret || ctx.supervisorState.desktopAttestationSecret || null;
+	if (!desktopAttestationSecret) {
+		desktopAttestationSecret = crypto.randomBytes(32).toString("hex");
+		ctx.supervisorState.desktopAttestationSecret = desktopAttestationSecret;
+	}
+	const defaultDropzonePath =
+		baseEnv.DENTAL_DROPZONE_PATH ||
+		(options.userDataDir ? path.join(options.userDataDir, "dropzone") : undefined);
+	const defaultCapturesDir =
+		baseEnv.DENTE_CAPTURES_DIR ||
+		(options.userDataDir ? path.join(options.userDataDir, "captures") : path.join(os.tmpdir(), "dente-captures"));
 	const childEnv = {
 		...baseEnv,
 		ELECTRON_RUN_AS_NODE: "1",
+		IS_DESKTOP_EXE: "true",
+		WORKSTATION_MODE: "true",
 		DENTE_NODE_ROLE: nodeRole,
 		API_HOST: resolvedApiHost,
 		API_PORT: String(apiPort),
 		DENTE_PG_HOST: pgHost,
 		DENTE_PG_PORT: String(pgPort),
 		DENTE_HDD_MODE: process.env.DENTE_HDD_MODE || "1",
+		DENTE_DESKTOP_ATTESTATION_SECRET: desktopAttestationSecret,
+		...(hwAgentBaseUrl ? { DENTE_HW_AGENT_URL: hwAgentBaseUrl } : {}),
+		...(hwAgentToken ? { DENTE_HW_AGENT_TOKEN: hwAgentToken } : {}),
+		...(defaultDropzonePath ? { DENTAL_DROPZONE_PATH: defaultDropzonePath } : {}),
+		...(defaultCapturesDir ? { DENTE_CAPTURES_DIR: defaultCapturesDir } : {}),
 		...(isServerHost
 			? {
 					DENTE_LAN_HTTPS_ENABLED: "1",
@@ -391,7 +416,7 @@ async function ensureManagedApiStarted(options = {}, ctx) {
 			{
 				label: "dente-api",
 				env: childEnv,
-				cwd: path.dirname(apiEntryPath),
+				cwd: isPackagedMode ? appDataDir || options.userDataDir || os.homedir() : path.dirname(apiEntryPath),
 				stdio: ["ignore", "pipe", "pipe"],
 				spawnFn: options.spawnFn,
 			},
@@ -504,6 +529,12 @@ async function stopManagedServicesLifecycle(ctx) {
 		} catch (err) {
 			logger.warn("Failed to stop dente-hw-agent cleanly", err);
 		}
+	}
+	try {
+		const { defaultOsControlBridge } = require("./osControlBridge.cjs");
+		await defaultOsControlBridge.dispose();
+	} catch (err) {
+		logger.warn("Failed to dispose OS control bridge cleanly", err);
 	}
 	if (ctx.supervisorState.diskSentinel) {
 		ctx.supervisorState.diskSentinel.stop();

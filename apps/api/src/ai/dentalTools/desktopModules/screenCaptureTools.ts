@@ -3,8 +3,9 @@
  * @description Инструмент capture_workstation_screen для оптического захвата экрана и визиографа.
  */
 
-import { exec } from "node:child_process";
+import { execFile } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { z } from "zod";
@@ -19,11 +20,13 @@ import {
 	DESKTOP_DENIED_RESPONSE,
 	getTenantDropzonePath,
 } from "./desktopSecurity.js";
+import { isHwAgentConfigured, requestHwAgent } from "./hwAgentClient.js";
 import {
 	buildCaptureScript,
+	encodePowerShellCommand,
 } from "./screenCaptureHelper.js";
 
-const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
 
 export const captureWorkstationScreenSchema = z.object({
 	diagnosticReason: z.string().min(3).describe("Клиническая причина снимка экрана"),
@@ -49,7 +52,8 @@ export async function handleCaptureWorkstationScreen(
 ) {
 	if (!checkIsLocalWorkstation(context)) return DESKTOP_DENIED_RESPONSE;
 
-	let targetFolder = path.join(process.cwd(), "scratch", "captures");
+	let targetFolder =
+		process.env.DENTE_CAPTURES_DIR || path.join(os.tmpdir(), "dente-captures");
 	if (args.saveToPatientDropzone && (args.patientId || context.patientId)) {
 		targetFolder = getTenantDropzonePath(
 			context.organizationId,
@@ -64,13 +68,46 @@ export async function handleCaptureWorkstationScreen(
 		}
 
 		const savePath = path.join(targetFolder, `screen_${Date.now()}_diag.png`);
-		const safePathPs = savePath.replace(/\\/g, "/");
-		const script = buildCaptureScript(safePathPs, args.roi);
-
 		let isHardwareCaptured = false;
+
+		if (isHwAgentConfigured()) {
+			const agentRes = await requestHwAgent<{
+				ok?: boolean;
+				savedPath?: string;
+				sizeBytes?: number;
+				dataUriThumbnail?: string | null;
+			}>("POST", "/api/os/screen/capture", {
+				targetScreenIndex: args.targetScreenIndex ?? 0,
+				...(args.roi ? { roi: args.roi } : {}),
+				outputDir: targetFolder,
+				saveToDisk: true,
+			});
+			if (agentRes.ok && agentRes.data.ok !== false && agentRes.data.savedPath) {
+				return {
+					success: true,
+					isHardwareCaptured: true,
+					source: "hw_agent",
+					reason: args.diagnosticReason,
+					savedPath: agentRes.data.savedPath,
+					fileSizeBytes: agentRes.data.sizeBytes ?? 0,
+					dataUriThumbnail: agentRes.data.dataUriThumbnail ?? undefined,
+					timestamp: new Date().toISOString(),
+					message: `Снимок экрана сохранён в '${agentRes.data.savedPath}' и доступен для анализа.`,
+				};
+			}
+			aiLogger.warn("screenCaptureTools", "hw-agent screen capture failed, trying PowerShell fallback", {
+				error: agentRes.ok ? "empty_saved_path" : agentRes.error,
+			});
+		}
+
+		const script = buildCaptureScript(savePath.replace(/\\/g, "/"), args.roi, args.targetScreenIndex ?? 0);
 		if (process.platform === "win32") {
 			try {
-				await execAsync(`powershell -NoProfile -NonInteractive -Command "${script}"`, { timeout: 3000 });
+				await execFileAsync(
+					"powershell.exe",
+					["-NoProfile", "-NonInteractive", "-EncodedCommand", encodePowerShellCommand(script)],
+					{ timeout: 8000, windowsHide: true },
+				);
 				if (fs.existsSync(savePath)) isHardwareCaptured = true;
 			} catch (captureErr) {
 				aiLogger.warn("screenCaptureTools", "PowerShell hardware screen capture failed", captureErr);

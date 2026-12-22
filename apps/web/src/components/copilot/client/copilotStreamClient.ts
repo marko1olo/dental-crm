@@ -128,14 +128,17 @@ export interface CopilotStreamResult {
 export async function streamCopilotChat(
   options: StreamCopilotChatOptions,
 ): Promise<CopilotStreamResult> {
+  const raw = options.rawBody || {};
+  const resolvedRuntimeMode =
+    options.runtimeMode ?? (typeof raw.runtimeMode === "string" ? raw.runtimeMode : undefined) ?? "web_browser";
+
   const requestHeaders: Record<string, string> = denteClinicalMutationHeaders({
     "Content-Type": "application/json",
     Accept: "text/event-stream",
     "Idempotency-Key": generateUuidV7(),
+    "x-agent-runtime": resolvedRuntimeMode,
     ...(options.headers || {}),
   });
-
-  const raw = options.rawBody || {};
 
   // 1. Resolve normalized UUIDs
   const patientId = toCleanUuid(
@@ -192,7 +195,7 @@ export async function streamCopilotChat(
     sessionId,
     activeTooth,
     stream: true,
-    runtimeMode: options.runtimeMode ?? (raw.runtimeMode as string | undefined) ?? "web_browser",
+    runtimeMode: resolvedRuntimeMode,
     interactionMode: options.interactionMode ?? (raw.interactionMode as string | undefined) ?? "agent",
     trustLevel: options.trustLevel ?? (raw.trustLevel as string | undefined) ?? "balanced",
     maskPhiData: options.maskPhiData ?? (raw.maskPhiData as boolean | undefined) ?? true,

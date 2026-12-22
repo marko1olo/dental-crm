@@ -251,6 +251,11 @@ describe("Desktop Agent Harness — Локальный MCP-мост (Model Conte
 	});
 
 	test("call_local_mcp_tool: 2D DataMatrix сканер Честный Знак и TWAIN сенсор", async () => {
+		const prevHwUrl = process.env.DENTE_HW_AGENT_URL;
+		const prevHwToken = process.env.DENTE_HW_AGENT_TOKEN;
+		delete process.env.DENTE_HW_AGENT_URL;
+		delete process.env.DENTE_HW_AGENT_TOKEN;
+		try {
 		const emptyBarcodeRes = expectObject(
 			await handleCallLocalMcpTool(
 				{ serverName: "datamatrix_scanner", toolName: "parse_chestny_znak", arguments: { rawBarcode: "   " } },
@@ -305,15 +310,19 @@ describe("Desktop Agent Harness — Локальный MCP-мост (Model Conte
 		assert.strictEqual(
 			twainRes.success,
 			false,
-			"СЛОМАНО: при отсутствии TWAIN_BRIDGE_URL сервер обязан честно вернуть success: false, а не выдумывать подключённый визиограф.",
+			"СЛОМАНО: при отсутствии DENTE_HW_AGENT_URL сервер обязан честно вернуть success: false, а не выдумывать подключённый визиограф.",
 		);
-		assert.strictEqual(twainRes.status, "native_bridge_unavailable", "СЛОМАНО: ожидался честный статус native_bridge_unavailable.");
+		assert.strictEqual(twainRes.status, "DESKTOP_AGENT_UNREACHABLE", "СЛОМАНО: ожидался честный статус DESKTOP_AGENT_UNREACHABLE.");
 		const twainData = expectObject(twainRes.data, "twain_sensor.list_devices.data");
 		assert.deepEqual(
 			getArray(twainData, "devices", "twain_sensor.list_devices.data"),
 			[],
 			"СЛОМАНО: список TWAIN-устройств без нативного моста обязан быть пустым [].",
 		);
+		} finally {
+			if (prevHwUrl !== undefined) process.env.DENTE_HW_AGENT_URL = prevHwUrl;
+			if (prevHwToken !== undefined) process.env.DENTE_HW_AGENT_TOKEN = prevHwToken;
+		}
 	});
 
 	test("read_local_mcp_resource: чтение ресурса кассы, буфера сканера и отказ по неизвестному URI", async () => {
@@ -488,7 +497,7 @@ describe("Desktop Agent Harness — Отказ выполнения в Web Brows
 				`СЛОМАНО: инструмент "${item.name}" не выставил availableInWeb: false в ответе отказа.`,
 			);
 			assert.ok(
-				getString(res, "error", `web_guard:${item.name}`).includes("только в режиме локальной станции врача"),
+				getString(res, "error", `web_guard:${item.name}`).includes("доступна только в локальной станции врача"),
 				`СЛОМАНО: отказ инструмента "${item.name}" не содержит понятного объяснения ограничений веб-режима.`,
 			);
 		}

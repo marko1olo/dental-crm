@@ -16,7 +16,9 @@ import {
 	checkIsLocalWorkstation,
 	DESKTOP_DENIED_RESPONSE,
 	getTenantDropzonePath,
+	isPathSafeAsync,
 } from "./desktopSecurity.js";
+import { isCbctToken } from "./fileSearchHelper.js";
 
 export const listPatientStudyDirectorySchema = z.object({
 	patientId: z.string().uuid("Некорректный UUID пациента").describe("ID пациента"),
@@ -46,6 +48,9 @@ export async function handleListPatientStudyDirectory(args: ListPatientStudyDire
 		context.localDropzonePath,
 	);
 	const targetFolder = args.customSubfolder ? path.join(base, args.customSubfolder) : base;
+	if (!(await isPathSafeAsync(targetFolder, base))) {
+		return { success: false, error: "Отказ безопасности: выход за пределы папки снимков пациента запрещён." };
+	}
 
 	if (!fs.existsSync(targetFolder)) {
 		return {
@@ -62,15 +67,16 @@ export async function handleListPatientStudyDirectory(args: ListPatientStudyDire
 		for (const entry of entries) {
 			if (filesFound.length >= (args.maxItems ?? 100)) break;
 			const full = path.join(currentDir, entry.name);
+			if (entry.isSymbolicLink()) continue;
 			if (entry.isDirectory() && args.recursive) {
 				await scanDir(full, depth + 1);
-			} else if (entry.isFile()) {
+			} else if (entry.isFile() && (await isPathSafeAsync(full, base))) {
 				const ext = path.extname(entry.name).toLowerCase().replace(/^\./, "");
 				if (args.filterExtension && ext !== args.filterExtension.toLowerCase().replace(/^\./, "")) continue;
 				const stat = await fs.promises.stat(full);
 				const isDicom = ext === "dcm" || entry.name.toLowerCase().includes("dicom");
 				let modality: "cbct" | "rvg" | "photo" | "report" | "unknown" = "unknown";
-				if (isDicom || full.toLowerCase().includes("ct") || stat.size > 15 * 1024 * 1024) {
+				if (isDicom || isCbctToken(entry.name) || isCbctToken(path.relative(base, full)) || stat.size > 15 * 1024 * 1024) {
 					modality = "cbct";
 				} else if (ext === "rvg" || full.toLowerCase().includes("sensor") || full.toLowerCase().includes("rvg")) {
 					modality = "rvg";

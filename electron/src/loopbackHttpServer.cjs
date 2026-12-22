@@ -7,8 +7,10 @@
 
 const fs = require("node:fs");
 const http = require("node:http");
+const https = require("node:https");
 const net = require("node:net");
 const path = require("node:path");
+const tls = require("node:tls");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 
 const logger = createDesktopLogger("LoopbackHttpServer");
@@ -47,8 +49,31 @@ function isStreamingProxyPath(reqUrl) {
 }
 
 const defaultApiKeepAliveAgent = new http.Agent({ keepAlive: true, maxSockets: 8 });
+const defaultApiHttpsKeepAliveAgent = new https.Agent({ keepAlive: true, maxSockets: 8 });
 
-function proxyRequestToApi(req, res, targetApiBaseUrl, agent = defaultApiKeepAliveAgent) {
+const STRIPPED_PROXY_HEADERS = new Set([
+	"x-forwarded-for",
+	"x-forwarded-host",
+	"x-forwarded-proto",
+	"forwarded",
+	"x-dente-loopback-attest",
+]);
+
+function buildSanitizedProxyHeaders(incomingHeaders, targetHost, attestationSecret) {
+	const headers = {};
+	for (const [rawKey, rawVal] of Object.entries(incomingHeaders || {})) {
+		if (rawVal === undefined) continue;
+		if (STRIPPED_PROXY_HEADERS.has(rawKey.toLowerCase())) continue;
+		headers[rawKey] = rawKey.toLowerCase() === "host" ? targetHost : rawVal;
+	}
+	headers.host = targetHost;
+	if (typeof attestationSecret === "string" && attestationSecret.length > 0) {
+		headers["X-Dente-Loopback-Attest"] = attestationSecret;
+	}
+	return headers;
+}
+
+function proxyRequestToApi(req, res, targetApiBaseUrl, agent = defaultApiKeepAliveAgent, options = {}) {
 	let target;
 	try {
 		target = new URL(req.url || "/", targetApiBaseUrl);
@@ -58,21 +83,28 @@ function proxyRequestToApi(req, res, targetApiBaseUrl, agent = defaultApiKeepAli
 		return;
 	}
 
+	const isHttps = target.protocol === "https:";
 	const streaming = isStreamingProxyPath(req.url);
-	const headers = {
-		...req.headers,
-		host: target.host,
+	const headers = buildSanitizedProxyHeaders(req.headers, target.host, options.attestationSecret);
+	const caCertPem = typeof options.caCertPem === "string" && options.caCertPem.trim() ? options.caCertPem : null;
+	const transport = isHttps ? https : http;
+	const effectiveAgent = streaming
+		? false
+		: isHttps
+			? options.httpsAgent || defaultApiHttpsKeepAliveAgent
+			: agent;
+	const requestOptions = {
+		hostname: target.hostname,
+		port: target.port || (isHttps ? 443 : 80),
+		path: `${target.pathname}${target.search}`,
+		method: req.method,
+		headers,
+		agent: effectiveAgent,
+		timeout: streaming ? 0 : 30000,
+		...(isHttps && caCertPem ? { ca: caCertPem, rejectUnauthorized: true } : {}),
 	};
-	const proxyReq = http.request(
-		{
-			hostname: target.hostname,
-			port: target.port || (target.protocol === "https:" ? 443 : 80),
-			path: `${target.pathname}${target.search}`,
-			method: req.method,
-			headers,
-			agent: streaming ? false : agent,
-			timeout: streaming ? 0 : 30000,
-		},
+	const proxyReq = transport.request(
+		requestOptions,
 		(proxyRes) => {
 			res.writeHead(proxyRes.statusCode || 502, proxyRes.headers);
 			proxyRes.pipe(res);
@@ -181,7 +213,7 @@ async function serveStaticAsset(req, res, webDistDir) {
 	stream.pipe(res);
 }
 
-function proxyUpgradeToApi(req, clientSocket, head, targetApiBaseUrl) {
+function proxyUpgradeToApi(req, clientSocket, head, targetApiBaseUrl, options = {}) {
 	let target;
 	try {
 		target = new URL(req.url || "/", targetApiBaseUrl);
@@ -189,16 +221,17 @@ function proxyUpgradeToApi(req, clientSocket, head, targetApiBaseUrl) {
 		clientSocket.destroy();
 		return;
 	}
-	const targetPort = Number(target.port || (target.protocol === "https:" ? 443 : 80));
-	const upstreamSocket = net.connect(targetPort, target.hostname, () => {
+	const isHttps = target.protocol === "https:";
+	const targetPort = Number(target.port || (isHttps ? 443 : 80));
+	const caCertPem = typeof options.caCertPem === "string" && options.caCertPem.trim() ? options.caCertPem : null;
+	const onConnected = () => {
+		const sanitized = buildSanitizedProxyHeaders(req.headers, target.host, options.attestationSecret);
 		const headerLines = [`${req.method || "GET"} ${target.pathname}${target.search} HTTP/${req.httpVersion || "1.1"}`];
-		for (const [rawKey, rawVal] of Object.entries(req.headers || {})) {
-			if (rawVal === undefined) continue;
-			const val = rawKey.toLowerCase() === "host" ? target.host : rawVal;
-			if (Array.isArray(val)) {
-				for (const item of val) headerLines.push(`${rawKey}: ${item}`);
+		for (const [rawKey, rawVal] of Object.entries(sanitized)) {
+			if (Array.isArray(rawVal)) {
+				for (const item of rawVal) headerLines.push(`${rawKey}: ${item}`);
 			} else {
-				headerLines.push(`${rawKey}: ${val}`);
+				headerLines.push(`${rawKey}: ${rawVal}`);
 			}
 		}
 		headerLines.push("", "");
@@ -208,7 +241,18 @@ function proxyUpgradeToApi(req, clientSocket, head, targetApiBaseUrl) {
 		}
 		clientSocket.pipe(upstreamSocket);
 		upstreamSocket.pipe(clientSocket);
-	});
+	};
+	const upstreamSocket = isHttps
+		? tls.connect(
+				{
+					host: target.hostname,
+					port: targetPort,
+					servername: target.hostname,
+					...(caCertPem ? { ca: caCertPem, rejectUnauthorized: true } : {}),
+				},
+				onConnected,
+			)
+		: net.connect(targetPort, target.hostname, onConnected);
 	upstreamSocket.on("error", () => {
 		clientSocket.destroy();
 	});
@@ -217,12 +261,18 @@ function proxyUpgradeToApi(req, clientSocket, head, targetApiBaseUrl) {
 	});
 }
 
-function createLoopbackServer({ webDistDir, getApiBaseUrl }) {
+function createLoopbackServer({ webDistDir, getApiBaseUrl, getCaCertPem, getAttestationSecret }) {
 	const apiKeepAliveAgent = new http.Agent({ keepAlive: true, maxSockets: 8 });
+	const apiHttpsKeepAliveAgent = new https.Agent({ keepAlive: true, maxSockets: 8 });
+	const resolveProxyOptions = () => ({
+		caCertPem: typeof getCaCertPem === "function" ? getCaCertPem() : null,
+		attestationSecret: typeof getAttestationSecret === "function" ? getAttestationSecret() : null,
+		httpsAgent: apiHttpsKeepAliveAgent,
+	});
 	const server = http.createServer((req, res) => {
 		const reqUrl = req.url || "/";
 		if (reqUrl.startsWith("/api/") || reqUrl === "/api" || reqUrl.startsWith("/health")) {
-			proxyRequestToApi(req, res, getApiBaseUrl(), apiKeepAliveAgent);
+			proxyRequestToApi(req, res, getApiBaseUrl(), apiKeepAliveAgent, resolveProxyOptions());
 			return;
 		}
 		void serveStaticAsset(req, res, webDistDir).catch((err) => {
@@ -237,10 +287,11 @@ function createLoopbackServer({ webDistDir, getApiBaseUrl }) {
 		});
 	});
 	server.on("upgrade", (req, socket, head) => {
-		proxyUpgradeToApi(req, socket, head, getApiBaseUrl());
+		proxyUpgradeToApi(req, socket, head, getApiBaseUrl(), resolveProxyOptions());
 	});
 	server.on("close", () => {
 		apiKeepAliveAgent.destroy();
+		apiHttpsKeepAliveAgent.destroy();
 	});
 	return server;
 }

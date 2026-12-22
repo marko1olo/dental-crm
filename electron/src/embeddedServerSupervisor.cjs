@@ -3,6 +3,7 @@
  * Thin Facade (Wave W24 Decomposition: <= 340 lines, 100% export parity)
  */
 
+const crypto = require("node:crypto");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
@@ -72,6 +73,7 @@ const supervisorState = {
 	bootSlotState: null,
 	lanTls: null,
 	hwAgentServer: null,
+	desktopAttestationSecret: null,
 	lastStartupProgress: {
 		stage: "idle",
 		progress: 0,
@@ -202,14 +204,28 @@ async function ensureHwAgentStarted(options = {}) {
 			alreadyRunning: true,
 			port: supervisorState.hwAgentServer.port,
 			baseUrl: supervisorState.hwAgentServer.baseUrl,
+			pairingToken: supervisorState.hwAgentServer.pairingToken,
 		};
 	}
+	const pairingToken = options.hwAgentToken || crypto.randomBytes(32).toString("hex");
+	const requestedPort = options.hwAgentPort ?? 4190;
+	const serverOpts = {
+		pairingToken,
+		extraAllowedOrigins: options.extraAllowedOrigins || [],
+		getProtectedPids: () => [process.pid, supervisorState.apiChildProcess?.pid].filter((p) => Number.isInteger(p) && p > 0),
+	};
 	try {
-		const started = await startDenteHwAgentServer({
-			port: options.hwAgentPort ?? 4190,
-			pairingToken: options.hwAgentToken,
-			extraAllowedOrigins: options.extraAllowedOrigins || [],
-		});
+		let started;
+		try {
+			started = await startDenteHwAgentServer({ ...serverOpts, port: requestedPort });
+		} catch (portErr) {
+			if (requestedPort !== 0 && portErr && portErr.code === "EADDRINUSE") {
+				logger.warn(`dente-hw-agent port ${requestedPort} is busy; retrying on ephemeral port`);
+				started = await startDenteHwAgentServer({ ...serverOpts, port: 0 });
+			} else {
+				throw portErr;
+			}
+		}
 		supervisorState.hwAgentServer = started;
 		return {
 			started: true,
@@ -259,7 +275,10 @@ async function ensureEmbeddedBackendStarted(options = {}) {
 		}
 		let hwAgentResult = { started: false, skipped: true, reason: "not_requested" };
 		if (decision.runHwAgentOnly && options.startHwAgentOnThinClient) {
-			hwAgentResult = await ensureHwAgentStarted(options);
+			const startedHw = await ensureHwAgentStarted(options);
+			hwAgentResult = startedHw.started
+				? { started: true, alreadyRunning: Boolean(startedHw.alreadyRunning), port: startedHw.port, baseUrl: startedHw.baseUrl }
+				: { started: false, error: startedHw.error };
 		}
 		const skippedStatus = {
 			mode: decision.reason === "thin_client_role_no_local_db" ? "thin_client_hw_agent_only" : "remote_or_disabled",
@@ -330,13 +349,27 @@ async function ensureEmbeddedBackendStarted(options = {}) {
 	}
 
 	const effectiveRole = decision.nodeRole || options.nodeRole || "solo_local";
+	if (!supervisorState.desktopAttestationSecret) {
+		supervisorState.desktopAttestationSecret = crypto.randomBytes(32).toString("hex");
+	}
+	const hwAgentStarted = options.skipHwAgent ? { started: false, skipped: true, reason: "skipped_by_option" } : await ensureHwAgentStarted(options);
 	const pgResult = await ensureManagedPostgresStarted({ ...options, nodeRole: effectiveRole, workstationConfig, vaultSecrets, memoryProfile });
 	const apiBaseUrl =
 		options.apiBaseUrl ||
 		supervisorState.apiBaseUrl ||
 		resolveApiBaseUrl({ ...options, nodeRole: effectiveRole }, runtimeConfig);
 	const apiResult = pgResult.started || options.startApiWithoutPg
-		? await ensureManagedApiStarted({ ...options, nodeRole: effectiveRole, workstationConfig, runtimeConfig, apiBaseUrl, vaultSecrets, memoryProfile })
+		? await ensureManagedApiStarted({
+				...options,
+				nodeRole: effectiveRole,
+				workstationConfig,
+				runtimeConfig,
+				apiBaseUrl,
+				vaultSecrets,
+				memoryProfile,
+				...(hwAgentStarted.started ? { hwAgentBaseUrl: hwAgentStarted.baseUrl, hwAgentToken: hwAgentStarted.pairingToken } : {}),
+				desktopAttestationSecret: supervisorState.desktopAttestationSecret,
+			})
 		: (await probeApiHealth(apiBaseUrl, 300)).reachable
 			? { started: true, external: true, apiBaseUrl }
 			: { started: false, skipped: true, apiBaseUrl, reason: pgResult.error || pgResult.reason || "postgres_unavailable" };
@@ -360,6 +393,12 @@ async function ensureEmbeddedBackendStarted(options = {}) {
 		emitStartupProgress("error", 100, apiResult.reason || pgResult.error || "Ошибка запуска локального сервера", options);
 	}
 
+	const hwAgentPublicStatus = hwAgentStarted.started
+		? { started: true, alreadyRunning: Boolean(hwAgentStarted.alreadyRunning), port: hwAgentStarted.port, baseUrl: hwAgentStarted.baseUrl }
+		: hwAgentStarted.skipped
+			? { started: false, skipped: true, reason: hwAgentStarted.reason }
+			: { started: false, error: hwAgentStarted.error };
+
 	const status = {
 		mode: "standalone",
 		reason: "standalone",
@@ -370,6 +409,7 @@ async function ensureEmbeddedBackendStarted(options = {}) {
 		diskSentinel: diskSentinelSnapshot,
 		pg: pgResult,
 		api: apiResult,
+		hwAgent: hwAgentPublicStatus,
 	};
 	supervisorState.embeddedStatus = status;
 	return status;

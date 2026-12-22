@@ -3,9 +3,19 @@
  * @description Вспомогательные действия над системными процессами задач (kill, input, stream listeners).
  */
 
-import { type ChildProcess, exec } from "node:child_process";
+import { type ChildProcess, execFile } from "node:child_process";
 import { aiLogger } from "../../aiLogger.js";
 import type { WorkstationTask } from "./desktopTypes.js";
+
+function collectProtectedPids(): Set<number> {
+	const set = new Set<number>([process.pid]);
+	if (Number.isInteger(process.ppid) && process.ppid > 0) set.add(process.ppid);
+	for (const envName of ["DENTE_API_PID", "DENTE_PG_PID"]) {
+		const val = Number.parseInt(process.env[envName] || "", 10);
+		if (Number.isInteger(val) && val > 0) set.add(val);
+	}
+	return set;
+}
 
 export function attachTaskStreamListeners(
 	task: WorkstationTask,
@@ -35,9 +45,32 @@ export function attachTaskStreamListeners(
 export function executeTaskKill(
 	task: WorkstationTask,
 ): { success: boolean; message: string } {
+	if (!Number.isInteger(task.pid) || task.pid <= 0) {
+		return {
+			success: false,
+			message: `Невозможно завершить задачу '${task.taskId}': некорректный PID (${task.pid}).`,
+		};
+	}
+	if (collectProtectedPids().has(task.pid)) {
+		return {
+			success: false,
+			message: `Отказ безопасности: PID ${task.pid} принадлежит защищённому процессу DENTE.`,
+		};
+	}
 	try {
 		if (process.platform === "win32") {
-			exec(`taskkill /pid ${task.pid} /t /f`);
+			execFile(
+				"taskkill.exe",
+				["/PID", String(task.pid), "/T", "/F"],
+				{ windowsHide: true, timeout: 5000 },
+				(err) => {
+					if (err) {
+						aiLogger.warn("TaskProcessActions", `taskkill callback error for PID ${task.pid}`, err, {
+							taskId: task.taskId,
+						});
+					}
+				},
+			);
 		} else {
 			task.childProcess?.kill("SIGTERM");
 		}

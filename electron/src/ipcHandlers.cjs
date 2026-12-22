@@ -129,6 +129,7 @@ const { createWarmStandbySyncDaemon } = require("./warmStandbySyncDaemon.cjs");
 const { createBranchCacheLeaseDaemon } = require("./branchCacheLeaseDaemon.cjs");
 const { createValidatedHandle } = require("./ipcValidation.cjs");
 const { ipcSchemas } = require("./ipcSchemas.cjs");
+const { defaultOsControlBridge } = require("./osControlBridge.cjs");
 
 function registerIpcHandlers({
 	ipcMain,
@@ -805,6 +806,49 @@ function registerIpcHandlers({
 		ipcSchemas["dente:branch-lease-settle"],
 		async (params) => {
 		return await resolveBranchLeaseDaemon(params || {}).settlePendingOnReconnect(params || {});
+	});
+
+	validatedHandle(
+		"dente:os-windows",
+		ipcSchemas["dente:os-windows"],
+		async (params) => {
+		return await defaultOsControlBridge.performWindowAction(params?.action || "list", params || {});
+	});
+	validatedHandle(
+		"dente:os-clipboard",
+		ipcSchemas["dente:os-clipboard"],
+		async (params) => {
+		return await defaultOsControlBridge.performClipboardAction(params.action, params);
+	});
+	validatedHandle(
+		"dente:os-input",
+		ipcSchemas["dente:os-input"],
+		async (params) => {
+		return await defaultOsControlBridge.performInputAction(params.action, params);
+	});
+	validatedHandle(
+		"dente:os-ui-tree",
+		ipcSchemas["dente:os-ui-tree"],
+		async (params) => {
+		return await defaultOsControlBridge.performUiAutomationAction(params?.action || "tree", params || {});
+	});
+	validatedHandle(
+		"dente:os-screen-capture",
+		ipcSchemas["dente:os-screen-capture"],
+		async (params) => {
+		return await defaultOsControlBridge.captureScreen(params || {});
+	});
+	validatedHandle(
+		"dente:os-processes",
+		ipcSchemas["dente:os-processes"],
+		async (params) => {
+		return await defaultOsControlBridge.performProcessAction(params?.action || "list", params || {});
+	});
+	validatedHandle(
+		"dente:os-system-status",
+		ipcSchemas["dente:os-system-status"],
+		async () => {
+		return await defaultOsControlBridge.getSystemStatus();
 	});
 }
 

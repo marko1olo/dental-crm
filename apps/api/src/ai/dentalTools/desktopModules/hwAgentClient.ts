@@ -1,0 +1,172 @@
+/**
+ * @file hwAgentClient.ts
+ * @description Типизированный loopback HTTP-клиент к локальному Electron dente-hw-agent (`DENTE_HW_AGENT_URL`).
+ */
+
+import { isPlainRecord } from "../../../lib/safeHttpJson.js";
+import { aiLogger } from "../../aiLogger.js";
+
+const DEFAULT_HW_AGENT_TIMEOUT_MS = 10_000;
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
+
+export interface HwAgentConfig {
+	readonly baseUrl: string;
+	readonly token: string;
+}
+
+export type HwAgentResult<T = Record<string, unknown>> =
+	| {
+			readonly ok: true;
+			readonly status: number;
+			readonly data: T;
+	  }
+	| {
+			readonly ok: false;
+			readonly status: number;
+			readonly code:
+				| "DESKTOP_AGENT_UNREACHABLE"
+				| "DESKTOP_AGENT_UNAUTHORIZED"
+				| "DESKTOP_AGENT_INVALID_URL"
+				| "DESKTOP_AGENT_ERROR";
+			readonly error: string;
+	  };
+
+export function resolveHwAgentConfig(): HwAgentConfig | null {
+	const rawUrl = process.env.DENTE_HW_AGENT_URL?.trim();
+	const token = process.env.DENTE_HW_AGENT_TOKEN?.trim() || "";
+	if (!rawUrl || !token) return null;
+	return {
+		baseUrl: rawUrl.replace(/\/+$/, ""),
+		token,
+	};
+}
+
+export function isHwAgentConfigured(): boolean {
+	return resolveHwAgentConfig() !== null;
+}
+
+function validateLoopbackBaseUrl(baseUrl: string): URL | null {
+	try {
+		const parsed = new URL(baseUrl);
+		if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+		if (!LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase())) return null;
+		return parsed;
+	} catch (err: unknown) {
+		aiLogger.warn("HwAgentClient", "Invalid hw-agent base URL", err, { baseUrl });
+		return null;
+	}
+}
+
+export async function requestHwAgent<T = Record<string, unknown>>(
+	method: "GET" | "POST",
+	routePath: string,
+	body?: Record<string, unknown>,
+	options?: {
+		readonly timeoutMs?: number | undefined;
+		readonly signal?: AbortSignal | undefined;
+		readonly configOverride?: HwAgentConfig | null | undefined;
+	},
+): Promise<HwAgentResult<T>> {
+	const cfg = options?.configOverride !== undefined ? options.configOverride : resolveHwAgentConfig();
+	if (!cfg) {
+		return {
+			ok: false,
+			status: 0,
+			code: "DESKTOP_AGENT_UNREACHABLE",
+			error: "Локальный агент оборудования и управления ПК (DENTE Desktop) не подключён.",
+		};
+	}
+
+	const parsedBase = validateLoopbackBaseUrl(cfg.baseUrl);
+	if (!parsedBase) {
+		return {
+			ok: false,
+			status: 0,
+			code: "DESKTOP_AGENT_INVALID_URL",
+			error: "Адрес локального агента должен указывать только на localhost/127.0.0.1.",
+		};
+	}
+
+	const targetUrl = new URL(routePath.startsWith("/") ? routePath : `/${routePath}`, parsedBase);
+	const timeoutMs = Math.max(500, Math.min(30_000, options?.timeoutMs ?? DEFAULT_HW_AGENT_TIMEOUT_MS));
+	const timeoutSignal = AbortSignal.timeout(timeoutMs);
+	const effectiveSignal = options?.signal
+		? AbortSignal.any([options.signal, timeoutSignal])
+		: timeoutSignal;
+
+	try {
+		const headers: Record<string, string> = {
+			"X-Dente-Agent-Token": cfg.token,
+			Accept: "application/json",
+		};
+		if (method === "POST") {
+			headers["Content-Type"] = "application/json";
+		}
+
+		const res = await fetch(targetUrl.toString(), {
+			method,
+			headers,
+			...(method === "POST" ? { body: JSON.stringify(body ?? {}) } : {}),
+			signal: effectiveSignal,
+		});
+
+		let parsed: unknown = null;
+		const rawText = await res.text();
+		if (rawText.trim().length > 0) {
+			try {
+				parsed = JSON.parse(rawText);
+			} catch (parseErr: unknown) {
+				aiLogger.warn("HwAgentClient", "Malformed JSON from local hw-agent", parseErr, { routePath });
+				parsed = null;
+			}
+		}
+
+		if (res.status === 401 || res.status === 403) {
+			return {
+				ok: false,
+				status: res.status,
+				code: "DESKTOP_AGENT_UNAUTHORIZED",
+				error: "Локальный агент отклонил запрос: проверьте пару авторизации приложения.",
+			};
+		}
+
+		if (!res.ok) {
+			const msg =
+				isPlainRecord(parsed) && typeof parsed.error === "string"
+					? parsed.error
+					: isPlainRecord(parsed) && typeof parsed.message === "string"
+						? parsed.message
+						: `Локальный агент вернул ошибку (код ${res.status}).`;
+			return {
+				ok: false,
+				status: res.status,
+				code: "DESKTOP_AGENT_ERROR",
+				error: msg,
+			};
+		}
+
+		if (!isPlainRecord(parsed)) {
+			return {
+				ok: false,
+				status: res.status,
+				code: "DESKTOP_AGENT_ERROR",
+				error: "Локальный агент вернул некорректный формат ответа.",
+			};
+		}
+
+		return {
+			ok: true,
+			status: res.status,
+			data: parsed as T,
+		};
+	} catch (err: unknown) {
+		aiLogger.warn("HwAgentClient", `Request to local hw-agent failed (${method} ${routePath})`, err);
+		const msg = err instanceof Error ? err.message : String(err);
+		return {
+			ok: false,
+			status: 0,
+			code: "DESKTOP_AGENT_UNREACHABLE",
+			error: `Не удалось связаться с локальным агентом DENTE Desktop: ${msg}`,
+		};
+	}
+}

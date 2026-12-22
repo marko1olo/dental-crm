@@ -3,11 +3,53 @@
  * @description Обработчики вызовов фискальных регистраторов Атол и Штрих-М 54-ФЗ.
  */
 
-import { canonicalTenderTypeSchema, multiplyKopecks, rublesToKopecks } from "@dental/shared";
+import {
+	canonicalTenderTypeSchema,
+	multiplyKopecks,
+	rublesToKopecks,
+	type CanonicalTenderType,
+} from "@dental/shared";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import { LanKktDriverService } from "../../../services/hardware/lanKktDriverService.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
 import type { DentalToolContext } from "../types.js";
+
+function mapTenderToReceiptPayments(
+	paymentType: CanonicalTenderType,
+	totalKopecks: number,
+):
+	| {
+			readonly ok: true;
+			readonly cashKopecks: number;
+			readonly electronicCardKopecks: number;
+			readonly sbpKopecks: number;
+			readonly prepaidKopecks: number;
+			readonly creditKopecks: number;
+	  }
+	| { readonly ok: false; readonly error: string } {
+	switch (paymentType) {
+		case "cash":
+			return { ok: true, cashKopecks: totalKopecks, electronicCardKopecks: 0, sbpKopecks: 0, prepaidKopecks: 0, creditKopecks: 0 };
+		case "card":
+		case "bank_transfer":
+		case "other":
+			return { ok: true, cashKopecks: 0, electronicCardKopecks: totalKopecks, sbpKopecks: 0, prepaidKopecks: 0, creditKopecks: 0 };
+		case "sbp":
+			return { ok: true, cashKopecks: 0, electronicCardKopecks: 0, sbpKopecks: totalKopecks, prepaidKopecks: 0, creditKopecks: 0 };
+		case "deposit":
+		case "family_wallet":
+			return { ok: true, cashKopecks: 0, electronicCardKopecks: 0, sbpKopecks: 0, prepaidKopecks: totalKopecks, creditKopecks: 0 };
+		case "credit":
+			return { ok: true, cashKopecks: 0, electronicCardKopecks: 0, sbpKopecks: 0, prepaidKopecks: 0, creditKopecks: totalKopecks };
+		case "insurance":
+		case "certificate":
+		case "loyalty_points":
+			return {
+				ok: false,
+				error: `Способ оплаты '${paymentType}' требует встречного предоставления (тег 1217) — проведите оплату через экран кассы клиники.`,
+			};
+	}
+}
 
 function optionalString(value: unknown): string | undefined {
 	return typeof value === "string" && value.length > 0 ? value : undefined;
@@ -57,13 +99,22 @@ export async function handleAtolCall(
 				error: status.error || "Фискальный регистратор АТОЛ недоступен в локальной сети (DEVICE_NOT_CONNECTED).",
 			};
 		}
+		const shiftOpen =
+			typeof status.shiftOpenedAt === "string" && status.shiftOpenedAt.length > 0
+				? !status.shiftExceeded24h
+				: status.shiftOpenedAt === null
+					? false
+					: null;
 		return {
 			success: true,
 			data: {
 				model: status.modelName,
 				online: status.online,
-				shiftOpen: true,
+				shiftOpen,
+				shiftOpenedAt: status.shiftOpenedAt ?? null,
+				shiftExceeded24h: status.shiftExceeded24h ?? null,
 				paperPresent: status.paperOk,
+				coverClosed: status.coverClosed,
 				fnFiscalized: status.fnFiscalized,
 				fnSerial: status.fnSerial,
 				kktSerialNumber: status.kktSerialNumber,
@@ -109,12 +160,20 @@ export async function handleAtolCall(
 				error: "Ошибка валидации 54-ФЗ: totalKopecks должен быть целым неотрицательным числом копеек (Mandate 8i).",
 			};
 		}
-		const paymentType = String(args.paymentType || "cash");
-		const tenderValidation = canonicalTenderTypeSchema.safeParse(paymentType);
+		const paymentTypeRaw = String(args.paymentType || "cash");
+		const tenderValidation = canonicalTenderTypeSchema.safeParse(paymentTypeRaw);
 		if (!tenderValidation.success) {
 			return {
 				success: false,
-				error: `Ошибка валидации 54-ФЗ: недопустимый способ расчета '${paymentType}'. Разрешены: cash, card, sbp, deposit, family_wallet, credit и др.`,
+				error: `Ошибка валидации оплаты: недопустимый способ расчета '${paymentTypeRaw}'. Разрешены: ${canonicalTenderTypeSchema.options.join(", ")}.`,
+			};
+		}
+		const paymentType = tenderValidation.data;
+		const mappedPayments = mapTenderToReceiptPayments(paymentType, totalKopecks);
+		if (!mappedPayments.ok) {
+			return {
+				success: false,
+				error: mappedPayments.error,
 			};
 		}
 
@@ -145,11 +204,11 @@ export async function handleAtolCall(
 			cashierInn: optionalString(args.cashierInn),
 			customerContact,
 			totalKopecks,
-			cashKopecks: paymentType === "cash" ? totalKopecks : 0,
-			electronicCardKopecks: paymentType === "card" ? totalKopecks : 0,
-			sbpKopecks: paymentType === "sbp" ? totalKopecks : 0,
-			prepaidKopecks:
-				paymentType === "deposit" || paymentType === "prepaid" ? totalKopecks : 0,
+			cashKopecks: mappedPayments.cashKopecks,
+			electronicCardKopecks: mappedPayments.electronicCardKopecks,
+			sbpKopecks: mappedPayments.sbpKopecks,
+			prepaidKopecks: mappedPayments.prepaidKopecks,
+			creditKopecks: mappedPayments.creditKopecks,
 			items:
 				rawItems.length > 0
 					? rawItems.map((item: FiscalReceiptRawItem) => {

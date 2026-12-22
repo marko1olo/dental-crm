@@ -4,7 +4,9 @@
  */
 
 import { spawn } from "node:child_process";
+import os from "node:os";
 import { z } from "zod";
+import { aiLogger } from "../../aiLogger.js";
 import {
 	createOpenAIToolDefinition,
 	type DentalToolContext,
@@ -63,20 +65,26 @@ export async function handleRunWorkstationCommand(
 			error: "Отказ безопасности: команда содержит потенциально деструктивные конструкции и заблокирована (Red Team Guard).",
 		};
 	}
-	const workingDir = args.cwd || process.cwd();
+	const workingDir = args.cwd || process.env.DENTE_DATA_DIR || os.homedir();
 	if (args.isDaemon) {
-		const child = spawn(command, { shell: true, cwd: workingDir });
-		const task = workstationTasks.register(command, workingDir, child, true);
-		return {
-			success: true,
-			status: "background",
-			taskId: task.taskId,
-			pid: task.pid,
-			message: `Фоновый сервис (демон) запущен с taskId: '${task.taskId}'. Отслеживайте через manage_task.`,
-		};
+		try {
+			const child = spawn(command, { shell: true, cwd: workingDir, windowsHide: true });
+			const task = workstationTasks.register(command, workingDir, child, true);
+			return {
+				success: true,
+				status: "background",
+				taskId: task.taskId,
+				pid: task.pid,
+				message: `Фоновый сервис (демон) запущен с taskId: '${task.taskId}'. Отслеживайте через manage_task.`,
+			};
+		} catch (err: unknown) {
+			const msg = err instanceof Error ? err.message : String(err);
+			aiLogger.warn("ProcessExecutionTools", "Failed to spawn daemon command", err, { workingDir });
+			return { success: false, error: `Не удалось запустить фоновый сервис: ${msg}` };
+		}
 	}
 
-	return await executeCommandWithTimeout(command, workingDir, args.waitMsBeforeAsync ?? 3000);
+	return await executeCommandWithTimeout(command, workingDir, args.waitMsBeforeAsync ?? 5000);
 }
 
 export const runWorkstationCommandTool: DentalToolEntry<typeof runWorkstationCommandSchema> = {

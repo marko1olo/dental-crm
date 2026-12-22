@@ -84,6 +84,29 @@ function parseGs1DataMatrixRaw(rawBufferOrString) {
 	};
 }
 
+let lastScannedRecord = null;
+
+function recordLastScannedBarcode(rawBufferOrString, symbology = "GS1 DataMatrix") {
+	const parsed = parseGs1DataMatrixRaw(rawBufferOrString);
+	lastScannedRecord = {
+		barcode: parsed.rawCode,
+		timestamp: new Date().toISOString(),
+		symbology,
+		gtin: parsed.gtin || undefined,
+		serial: parsed.serialNumber || undefined,
+		isChestnyZnak: parsed.isChestnyZnak,
+	};
+	return lastScannedRecord;
+}
+
+function getLastScannedBarcode() {
+	return lastScannedRecord ? { ...lastScannedRecord } : null;
+}
+
+function clearLastScannedBarcode() {
+	lastScannedRecord = null;
+}
+
 /**
  * Raw Buffer 80ms accumulator for Virtual COM CDC barcode scanners (preserves embedded 0x1D GS bytes).
  */
@@ -101,6 +124,14 @@ function createVirtualComScannerAccumulator({ idleFlushMs = 80, onScan } = {}) {
 		chunks = [];
 		if (fullBuf.length === 0) return;
 		const parsed = parseGs1DataMatrixRaw(fullBuf);
+		lastScannedRecord = {
+			barcode: parsed.rawCode,
+			timestamp: new Date().toISOString(),
+			symbology: "GS1 DataMatrix",
+			gtin: parsed.gtin || undefined,
+			serial: parsed.serialNumber || undefined,
+			isChestnyZnak: parsed.isChestnyZnak,
+		};
 		if (typeof onScan === "function") {
 			onScan(parsed);
 		}
@@ -135,5 +166,8 @@ module.exports = {
 	normalizeKeyboardWedgeLayout,
 	stripTrailingLineEndingsOnly,
 	parseGs1DataMatrixRaw,
+	recordLastScannedBarcode,
+	getLastScannedBarcode,
+	clearLastScannedBarcode,
 	createVirtualComScannerAccumulator,
 };

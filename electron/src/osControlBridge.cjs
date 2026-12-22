@@ -1,0 +1,457 @@
+/**
+ * DENTE Dental CRM — Electron Native OS Control Bridge
+ *
+ * Facade combining zero-latency Electron native APIs (`clipboard`, `desktopCapturer`,
+ * `screen`, `nativeImage`, `getPrintersAsync`) with the warm STA Win32 worker
+ * (`win32DesktopWorker.cjs`), hard PID protection, and Cyrillic-safe clipboard typing.
+ */
+
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { execFile } = require("node:child_process");
+const { promisify } = require("node:util");
+const { createDesktopLogger } = require("./desktopLogger.cjs");
+const printerBridge = require("./printerAndSerialBridge.cjs");
+const { Win32DesktopWorker } = require("./win32DesktopWorker.cjs");
+
+const execFileAsync = promisify(execFile);
+const logger = createDesktopLogger("OsControlBridge");
+
+const DEFAULT_MAX_SCREEN_WIDTH = 1600;
+const CYRILLIC_RE = /[\u0400-\u04FF]/;
+
+function loadElectronModule(override) {
+	if (override !== undefined) return override;
+	try {
+		return require("electron");
+	} catch (err) {
+		logger.debug("Electron module unavailable in Node test harness", {
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return null;
+	}
+}
+
+function createOsControlBridge(deps = {}) {
+	const platform = deps.platform || process.platform;
+	const worker = deps.worker || new Win32DesktopWorker({ platform, spawnFn: deps.spawnFn });
+	const getElectron = () => loadElectronModule(deps.electronApi);
+	const getProtectedPids = typeof deps.getProtectedPids === "function" ? deps.getProtectedPids : () => [];
+	const getMainWindow = typeof deps.getMainWindow === "function" ? deps.getMainWindow : () => null;
+	const getCapturesDir = () =>
+		deps.capturesDir ||
+		process.env.DENTE_CAPTURES_DIR ||
+		path.join(os.tmpdir(), "dente-captures");
+	const runExecFile = typeof deps.execFileAsyncFn === "function" ? deps.execFileAsyncFn : execFileAsync;
+
+	function resolveProtectedPidSet() {
+		const set = new Set([process.pid]);
+		if (Number.isInteger(process.ppid) && process.ppid > 0) set.add(process.ppid);
+		for (const pid of getProtectedPids() || []) {
+			if (Number.isInteger(pid) && pid > 0) set.add(pid);
+		}
+		return set;
+	}
+
+	function requireHwnd(params) {
+		const hwnd = Number(params?.hwnd);
+		if (!Number.isInteger(hwnd) || hwnd <= 0) {
+			return null;
+		}
+		return hwnd;
+	}
+
+	async function listWindows() {
+		const res = await worker.call("windows.list", {});
+		if (!res.ok) return res;
+		return { ok: true, windows: Array.isArray(res.data?.windows) ? res.data.windows : [] };
+	}
+
+	async function performWindowAction(action, params = {}) {
+		if (action === "list") return await listWindows();
+		const hwnd = requireHwnd(params);
+		if (!hwnd) {
+			return { ok: false, code: "INVALID_HWND", error: "Valid positive window handle (hwnd) is required." };
+		}
+		if (action === "focus") return await worker.call("windows.focus", { hwnd });
+		if (action === "minimize") return await worker.call("windows.minimize", { hwnd });
+		if (action === "maximize") return await worker.call("windows.maximize", { hwnd });
+		if (action === "restore") return await worker.call("windows.restore", { hwnd });
+		if (action === "close") return await worker.call("windows.close", { hwnd });
+		if (action === "move_resize") {
+			const x = Number(params.x ?? 0);
+			const y = Number(params.y ?? 0);
+			const width = Number(params.width);
+			const height = Number(params.height);
+			if (!Number.isFinite(width) || !Number.isFinite(height) || width < 50 || height < 50) {
+				return { ok: false, code: "INVALID_BOUNDS", error: "width and height must be >= 50." };
+			}
+			return await worker.call("windows.move_resize", { hwnd, x, y, width, height });
+		}
+		return { ok: false, code: "UNKNOWN_WINDOW_ACTION", error: `Unsupported window action: ${action}` };
+	}
+
+	async function readClipboardText() {
+		const el = getElectron();
+		if (el?.clipboard?.readText) {
+			return { ok: true, text: String(el.clipboard.readText() ?? "") };
+		}
+		const res = await worker.call("clipboard.read_text", {});
+		if (!res.ok) return res;
+		return { ok: true, text: String(res.data?.text ?? "") };
+	}
+
+	async function writeClipboardText(text) {
+		const safeText = String(text ?? "");
+		const el = getElectron();
+		if (el?.clipboard?.writeText) {
+			el.clipboard.writeText(safeText);
+			return { ok: true, written: true, length: safeText.length };
+		}
+		const res = await worker.call("clipboard.write_text", { text: safeText });
+		if (!res.ok) return res;
+		return { ok: true, written: true, length: safeText.length };
+	}
+
+	async function readClipboardImage() {
+		const el = getElectron();
+		if (!el?.clipboard?.readImage) {
+			return { ok: false, code: "CLIPBOARD_IMAGE_UNAVAILABLE", error: "Electron clipboard image API is unavailable outside desktop shell." };
+		}
+		const img = el.clipboard.readImage();
+		if (!img || img.isEmpty()) {
+			return { ok: true, empty: true, dataUri: null, width: 0, height: 0 };
+		}
+		const size = img.getSize();
+		return { ok: true, empty: false, dataUri: img.toDataURL(), width: size.width, height: size.height };
+	}
+
+	async function writeClipboardImage(dataUriOrBase64) {
+		const el = getElectron();
+		if (!el?.clipboard?.writeImage || !el?.nativeImage?.createFromBuffer) {
+			return { ok: false, code: "CLIPBOARD_IMAGE_UNAVAILABLE", error: "Electron clipboard image API is unavailable outside desktop shell." };
+		}
+		const raw = String(dataUriOrBase64 || "").trim();
+		if (!raw) return { ok: false, code: "EMPTY_IMAGE", error: "Image payload is empty." };
+		const b64 = raw.includes("base64,") ? raw.slice(raw.indexOf("base64,") + 7) : raw;
+		const img = el.nativeImage.createFromBuffer(Buffer.from(b64, "base64"));
+		if (!img || img.isEmpty()) {
+			return { ok: false, code: "INVALID_IMAGE", error: "Unable to decode clipboard image." };
+		}
+		el.clipboard.writeImage(img);
+		const size = img.getSize();
+		return { ok: true, written: true, width: size.width, height: size.height };
+	}
+
+	async function performClipboardAction(action, params = {}) {
+		if (action === "read_text") return await readClipboardText();
+		if (action === "write_text") return await writeClipboardText(params.text);
+		if (action === "read_image") return await readClipboardImage();
+		if (action === "write_image") return await writeClipboardImage(params.imageBase64 || params.dataUri);
+		return { ok: false, code: "UNKNOWN_CLIPBOARD_ACTION", error: `Unsupported clipboard action: ${action}` };
+	}
+
+	async function typeTextCyrillicSafe(text) {
+		const safeText = String(text ?? "");
+		if (!safeText) return { ok: true, typed: true, length: 0, method: "noop" };
+		const el = getElectron();
+		if (CYRILLIC_RE.test(safeText) && el?.clipboard?.readText && el?.clipboard?.writeText) {
+			let prevText = null;
+			try {
+				prevText = el.clipboard.readText();
+			} catch (err) {
+				logger.debug("Failed to snapshot clipboard before Cyrillic paste", {
+					error: err instanceof Error ? err.message : String(err),
+				});
+			}
+			el.clipboard.writeText(safeText);
+			const pasteRes = await worker.call("input.hotkey", { keys: ["ctrl", "v"] });
+			const restoreTimer = setTimeout(() => {
+				if (prevText !== null) {
+					try {
+						el.clipboard.writeText(prevText);
+					} catch (restoreErr) {
+						logger.debug("Failed to restore clipboard after Cyrillic paste", {
+							error: restoreErr instanceof Error ? restoreErr.message : String(restoreErr),
+						});
+					}
+				}
+			}, 120);
+			if (typeof restoreTimer.unref === "function") restoreTimer.unref();
+			if (pasteRes.ok) {
+				return { ok: true, typed: true, length: safeText.length, method: "clipboard_paste" };
+			}
+		}
+		const uniRes = await worker.call("input.type_text", { text: safeText });
+		if (!uniRes.ok) return uniRes;
+		return { ok: true, typed: true, length: safeText.length, method: "send_input_unicode" };
+	}
+
+	async function performInputAction(action, params = {}) {
+		if (action === "mouse_move") return await worker.call("input.mouse_move", { x: Number(params.x ?? 0), y: Number(params.y ?? 0) });
+		if (action === "mouse_click") return await worker.call("input.mouse_click", params);
+		if (action === "mouse_drag") return await worker.call("input.mouse_drag", params);
+		if (action === "scroll") return await worker.call("input.scroll", params);
+		if (action === "type_text") return await typeTextCyrillicSafe(params.text);
+		if (action === "press_key") return await worker.call("input.press_key", { key: String(params.key || "") });
+		if (action === "hotkey") {
+			const keys = Array.isArray(params.keys) ? params.keys.map((k) => String(k)) : [];
+			if (keys.length === 0) return { ok: false, code: "INVALID_HOTKEY", error: "keys array must not be empty." };
+			return await worker.call("input.hotkey", { keys });
+		}
+		return { ok: false, code: "UNKNOWN_INPUT_ACTION", error: `Unsupported input action: ${action}` };
+	}
+
+	async function performUiAutomationAction(action, params = {}) {
+		if (action === "tree") return await worker.call("ui.tree", params);
+		if (action === "find") return await worker.call("ui.find", params);
+		if (action === "click_element") return await worker.call("ui.click_element", params);
+		if (action === "set_value") return await worker.call("ui.set_value", params);
+		if (action === "read_value") return await worker.call("ui.read_value", params);
+		return { ok: false, code: "UNKNOWN_UI_ACTION", error: `Unsupported UI automation action: ${action}` };
+	}
+
+	async function captureScreen(params = {}) {
+		const screenIndex = Math.max(0, Number(params.targetScreenIndex ?? params.screenIndex ?? 0) || 0);
+		const maxWidth = Math.max(320, Math.min(3840, Number(params.maxWidth) || DEFAULT_MAX_SCREEN_WIDTH));
+		const roi = params.roi && Number.isFinite(params.roi.width) && Number.isFinite(params.roi.height)
+			? {
+					x: Math.max(0, Math.round(Number(params.roi.x) || 0)),
+					y: Math.max(0, Math.round(Number(params.roi.y) || 0)),
+					width: Math.max(10, Math.round(Number(params.roi.width))),
+					height: Math.max(10, Math.round(Number(params.roi.height))),
+				}
+			: null;
+
+		let pngBuffer = null;
+		let width = 0;
+		let height = 0;
+		let source = "win32_worker";
+
+		const el = getElectron();
+		if (el?.desktopCapturer?.getSources && el?.screen?.getAllDisplays) {
+			try {
+				const displays = el.screen.getAllDisplays();
+				const display = displays[Math.min(screenIndex, Math.max(0, displays.length - 1))];
+				const targetSize = display ? display.size : { width: 1920, height: 1080 };
+				const sources = await el.desktopCapturer.getSources({
+					types: ["screen"],
+					thumbnailSize: { width: targetSize.width, height: targetSize.height },
+				});
+				const chosen = sources[Math.min(screenIndex, Math.max(0, sources.length - 1))];
+				if (chosen?.thumbnail && !chosen.thumbnail.isEmpty()) {
+					let img = chosen.thumbnail;
+					if (roi) {
+						const imgSize = img.getSize();
+						const cropRect = {
+							x: Math.min(Math.max(0, roi.x), Math.max(0, imgSize.width - 10)),
+							y: Math.min(Math.max(0, roi.y), Math.max(0, imgSize.height - 10)),
+							width: Math.min(roi.width, Math.max(10, imgSize.width - roi.x)),
+							height: Math.min(roi.height, Math.max(10, imgSize.height - roi.y)),
+						};
+						img = img.crop(cropRect);
+					}
+					const curSize = img.getSize();
+					if (curSize.width > maxWidth) {
+						img = img.resize({ width: maxWidth });
+					}
+					const finalSize = img.getSize();
+					pngBuffer = img.toPNG();
+					width = finalSize.width;
+					height = finalSize.height;
+					source = "electron_desktop_capturer";
+				}
+			} catch (err) {
+				logger.warn("Electron desktopCapturer failed, falling back to Win32 worker", {
+					error: err instanceof Error ? err.message : String(err),
+				});
+			}
+		}
+
+		if (!pngBuffer) {
+			const res = await worker.call("screen.capture", { screenIndex, roi });
+			if (!res.ok) return res;
+			const rawB64 = String(res.data?.pngBase64 || "");
+			if (!rawB64) {
+				return { ok: false, code: "SCREEN_CAPTURE_EMPTY", error: "Screen capture returned empty buffer." };
+			}
+			pngBuffer = Buffer.from(rawB64, "base64");
+			width = Number(res.data?.width) || 0;
+			height = Number(res.data?.height) || 0;
+			if (el?.nativeImage?.createFromBuffer && width > maxWidth) {
+				const resized = el.nativeImage.createFromBuffer(pngBuffer).resize({ width: maxWidth });
+				if (!resized.isEmpty()) {
+					pngBuffer = resized.toPNG();
+					const rs = resized.getSize();
+					width = rs.width;
+					height = rs.height;
+				}
+			}
+		}
+
+		let savedPath = null;
+		if (params.saveToDisk !== false) {
+			const outDir = params.outputDir || getCapturesDir();
+			await fs.promises.mkdir(outDir, { recursive: true });
+			savedPath = path.join(outDir, `screen_${Date.now()}_${screenIndex}.png`);
+			await fs.promises.writeFile(savedPath, pngBuffer);
+		}
+
+		return {
+			ok: true,
+			source,
+			width,
+			height,
+			screenIndex,
+			sizeBytes: pngBuffer.length,
+			savedPath,
+			dataUriThumbnail: pngBuffer.length <= 2 * 1024 * 1024 ? `data:image/png;base64,${pngBuffer.toString("base64")}` : null,
+		};
+	}
+
+	async function listProcesses(filterName) {
+		const filterLower = typeof filterName === "string" ? filterName.trim().toLowerCase() : "";
+		if (platform === "win32") {
+			try {
+				const ps = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Process | Select-Object Id,ProcessName,MainWindowTitle,@{N='MemoryMb';E={[math]::Round($_.WorkingSet64/1MB,1)}},CPU | ConvertTo-Json -Compress";
+				const { stdout } = await runExecFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", ps], {
+					encoding: "utf8",
+					timeout: 5000,
+					windowsHide: true,
+				});
+				const raw = String(stdout || "").trim();
+				const parsed = raw ? JSON.parse(raw) : [];
+				const list = Array.isArray(parsed) ? parsed : [parsed];
+				const protectedSet = resolveProtectedPidSet();
+				const processes = list
+					.filter((p) => p && Number.isInteger(Number(p.Id)))
+					.map((p) => ({
+						pid: Number(p.Id),
+						name: String(p.ProcessName || ""),
+						windowTitle: p.MainWindowTitle ? String(p.MainWindowTitle) : "",
+						memoryMb: Number(p.MemoryMb || 0),
+						cpuSeconds: typeof p.CPU === "number" ? Number(p.CPU.toFixed(2)) : null,
+						protected: protectedSet.has(Number(p.Id)),
+					}))
+					.filter((p) => !filterLower || p.name.toLowerCase().includes(filterLower) || p.windowTitle.toLowerCase().includes(filterLower))
+					.slice(0, 200);
+				return { ok: true, processes };
+			} catch (err) {
+				const msg = err instanceof Error ? err.message : String(err);
+				return { ok: false, code: "PROCESS_LIST_FAILED", error: msg };
+			}
+		}
+		return {
+			ok: true,
+			processes: [{ pid: process.pid, name: path.basename(process.execPath), windowTitle: "", memoryMb: Math.round(process.memoryUsage().rss / (1024 * 1024)), cpuSeconds: null, protected: true }],
+		};
+	}
+
+	async function inspectProcess(pid) {
+		const targetPid = Number(pid);
+		if (!Number.isInteger(targetPid) || targetPid <= 0) {
+			return { ok: false, code: "INVALID_PID", error: "PID must be a positive integer." };
+		}
+		const res = await listProcesses();
+		if (!res.ok) return res;
+		const found = res.processes.find((p) => p.pid === targetPid);
+		if (!found) return { ok: false, code: "PROCESS_NOT_FOUND", error: `Process PID ${targetPid} not found.` };
+		return { ok: true, process: found };
+	}
+
+	async function killProcess(pid) {
+		const targetPid = Number(pid);
+		if (!Number.isInteger(targetPid) || targetPid <= 0) {
+			return { ok: false, code: "INVALID_PID", error: "PID must be a positive integer." };
+		}
+		if (resolveProtectedPidSet().has(targetPid)) {
+			return { ok: false, code: "PROTECTED_PID", error: `Refusing to terminate protected DENTE process PID ${targetPid}.` };
+		}
+		if (platform === "win32") {
+			try {
+				await runExecFile("taskkill.exe", ["/PID", String(targetPid), "/T", "/F"], {
+					timeout: 5000,
+					windowsHide: true,
+				});
+				return { ok: true, killed: true, pid: targetPid };
+			} catch (err) {
+				const msg = err instanceof Error ? err.message : String(err);
+				return { ok: false, code: "PROCESS_KILL_FAILED", error: msg };
+			}
+		}
+		try {
+			process.kill(targetPid, "SIGTERM");
+			return { ok: true, killed: true, pid: targetPid };
+		} catch (err) {
+			const msg = err instanceof Error ? err.message : String(err);
+			return { ok: false, code: "PROCESS_KILL_FAILED", error: msg };
+		}
+	}
+
+	async function performProcessAction(action, params = {}) {
+		if (action === "list") return await listProcesses(params.filterName);
+		if (action === "inspect") return await inspectProcess(params.pid);
+		if (action === "kill") return await killProcess(params.pid);
+		return { ok: false, code: "UNKNOWN_PROCESS_ACTION", error: `Unsupported process action: ${action}` };
+	}
+
+	async function getSystemStatus() {
+		const cpus = os.cpus();
+		const totalMemBytes = os.totalmem();
+		const freeMemBytes = os.freemem();
+		const targetDisk = process.env.DENTE_DATA_DIR || os.homedir() || os.tmpdir();
+		let disk = null;
+		if (typeof fs.promises.statfs === "function") {
+			try {
+				const st = await fs.promises.statfs(targetDisk);
+				const blockSize = Number(st.bsize || 0);
+				disk = {
+					path: targetDisk,
+					totalBytes: Number(st.blocks || 0) * blockSize,
+					freeBytes: Number(st.bavail || st.bfree || 0) * blockSize,
+				};
+			} catch (err) {
+				logger.debug("statfs probe failed", { targetDisk, error: err instanceof Error ? err.message : String(err) });
+			}
+		}
+		const [printers, serialPorts] = await Promise.all([
+			printerBridge.getSystemPrinters(getMainWindow),
+			printerBridge.getWindowsSerialPorts({ platform }),
+		]);
+		return {
+			ok: true,
+			platform,
+			hostname: os.hostname(),
+			uptimeSeconds: Math.round(os.uptime()),
+			cpu: { model: cpus[0]?.model || "unknown", cores: cpus.length, loadAvg: os.loadavg() },
+			memory: { totalBytes: totalMemBytes, freeBytes: freeMemBytes, usedBytes: Math.max(0, totalMemBytes - freeMemBytes) },
+			disk,
+			printers,
+			serialPorts,
+		};
+	}
+
+	async function dispose() {
+		await worker.dispose();
+	}
+
+	return {
+		listWindows,
+		performWindowAction,
+		performClipboardAction,
+		performInputAction,
+		performUiAutomationAction,
+		captureScreen,
+		performProcessAction,
+		getSystemStatus,
+		dispose,
+	};
+}
+
+const defaultOsControlBridge = createOsControlBridge();
+
+module.exports = {
+	createOsControlBridge,
+	defaultOsControlBridge,
+};

@@ -54,9 +54,9 @@ describe("Copilot Studio SSOT & Clinical Voice Suite", () => {
         initialTab="dialog"
       />
     );
-    assert.ok(html.includes("Клинический диалог"), "Вкладка Диалог обязана присутствовать");
-    assert.ok(html.includes("Быстрые действия"), "Вкладка Быстрые действия обязана присутствовать");
-    assert.ok(html.includes("Заметки и правила"), "Вкладка Заметки и правила обязана присутствовать");
+		assert.ok(html.includes("Диалог"), "Вкладка Диалог обязана присутствовать");
+		assert.ok(html.includes("Действия"), "Вкладка Действия обязана присутствовать");
+		assert.ok(html.includes("Заметки"), "Вкладка Заметки обязана присутствовать");
     assert.ok(!html.includes("Станция ПК"), "Фейковая вкладка Станция ПК обязана быть полностью ликвидирована");
     assert.doesNotMatch(html, /Копайлот|Память ИИ|Браузер/i, "Запрещён дев-жаргон в шапке студии");
   });
@@ -254,11 +254,14 @@ describe("Copilot Studio SSOT & Clinical Voice Suite", () => {
     let calledUrl = "";
     let calledMethod = "";
     let idempotencyKey: string | null = null;
+    let capturedRuntimeHeader: string | null = null;
     try {
       globalThis.fetch = (async (input, init) => {
         calledUrl = typeof input === "string" ? input : input.toString();
         calledMethod = init?.method || "GET";
-        idempotencyKey = new Headers(init?.headers).get("Idempotency-Key");
+        const hdrs = new Headers(init?.headers);
+        idempotencyKey = hdrs.get("Idempotency-Key");
+        capturedRuntimeHeader = hdrs.get("x-agent-runtime");
         return new Response(
           new ReadableStream({
             start(controller) {
@@ -271,12 +274,14 @@ describe("Copilot Studio SSOT & Clinical Voice Suite", () => {
 
       const result = await streamCopilotChat({
         message: "Проверь статус зуба 36",
+        runtimeMode: "desktop_native",
         onEvent: () => {},
       });
       assert.equal(result.ok, true);
       assert.ok(calledUrl.endsWith("/api/agent/chat") && calledUrl.startsWith("http"));
       assert.equal(calledMethod, "POST");
       assert.ok(idempotencyKey);
+      assert.equal(capturedRuntimeHeader, "desktop_native", "x-agent-runtime header must mirror runtimeMode");
     } finally {
       globalThis.fetch = originalFetch;
     }

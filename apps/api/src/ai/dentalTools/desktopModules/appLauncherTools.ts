@@ -5,6 +5,7 @@
 
 import { spawn } from "node:child_process";
 import fs from "node:fs";
+import path from "node:path";
 import { z } from "zod";
 import { aiLogger } from "../../aiLogger.js";
 import {
@@ -17,7 +18,43 @@ import {
 	checkIsLocalWorkstation,
 	DESKTOP_DENIED_RESPONSE,
 	getTenantDropzonePath,
+	isPathSafeAsync,
 } from "./desktopSecurity.js";
+
+async function spawnDetachedWithErrorGuard(
+	command: string,
+	args: readonly string[],
+	options: { cwd?: string | undefined; appLabel: string },
+): Promise<{ ok: true; pid?: number | undefined } | { ok: false; error: string }> {
+	return await new Promise((resolve) => {
+		let settled = false;
+		const finish = (result: { ok: true; pid?: number | undefined } | { ok: false; error: string }) => {
+			if (settled) return;
+			settled = true;
+			resolve(result);
+		};
+		try {
+			const child = spawn(command, [...args], {
+				detached: true,
+				stdio: "ignore",
+				...(options.cwd ? { cwd: options.cwd } : {}),
+				windowsHide: false,
+			});
+			child.once("error", (err) => {
+				aiLogger.warn("AppLauncherTools", `Spawn error for ${options.appLabel}`, err, { command });
+				finish({ ok: false, error: err instanceof Error ? err.message : String(err) });
+			});
+			child.once("spawn", () => {
+				child.unref();
+				finish({ ok: true, pid: child.pid });
+			});
+		} catch (err: unknown) {
+			const message = err instanceof Error ? err.message : String(err);
+			aiLogger.warn("AppLauncherTools", `Synchronous spawn failure for ${options.appLabel}`, err, { command });
+			finish({ ok: false, error: message });
+		}
+	});
+}
 
 export const launchWorkstationAppSchema = z.object({
 	appType: z
@@ -60,6 +97,13 @@ export async function handleLaunchWorkstationApp(
 	}
 
 	let patientFolder = args.targetPatientFolder;
+	if (patientFolder && !(await isPathSafeAsync(patientFolder))) {
+		return {
+			success: false,
+			appType: args.appType,
+			error: "Отказ безопасности: переданный путь к папке пациента указывает на защищённую системную область.",
+		};
+	}
 	if (!patientFolder && args.patientId) {
 		patientFolder = getTenantDropzonePath(
 			context.organizationId,
@@ -70,20 +114,27 @@ export async function handleLaunchWorkstationApp(
 
 	if (args.appType === "explorer_custom") {
 		const folderToOpen = patientFolder || process.env.USERPROFILE || "C:\\";
-		try {
-			spawn("explorer.exe", [folderToOpen], { detached: true, stdio: "ignore" }).unref();
+		if (!(await isPathSafeAsync(folderToOpen))) {
 			return {
-				success: true,
+				success: false,
 				appType: args.appType,
-				launchedPath: "explorer.exe",
-				argument: folderToOpen,
-				message: `Проводник Windows успешно открыл папку: '${folderToOpen}'`,
+				error: "Отказ безопасности: открытие системных директорий в проводнике заблокировано.",
 			};
-		} catch (err) {
-			const message = err instanceof Error ? err.message : String(err);
-			aiLogger.warn("AppLauncherTools", "Failed to launch explorer", err, { folderToOpen });
-			return { success: false, error: `Не удалось запустить explorer: ${message}` };
 		}
+		const launched = await spawnDetachedWithErrorGuard("explorer.exe", [folderToOpen], {
+			appLabel: args.appType,
+		});
+		if (!launched.ok) {
+			return { success: false, appType: args.appType, error: `Не удалось запустить explorer: ${launched.error}` };
+		}
+		return {
+			success: true,
+			appType: args.appType,
+			launchedPath: "explorer.exe",
+			pid: launched.pid,
+			argument: folderToOpen,
+			message: `Проводник Windows открыл папку: '${folderToOpen}'`,
+		};
 	}
 
 	if (!exePath || !fs.existsSync(exePath)) {
@@ -95,23 +146,24 @@ export async function handleLaunchWorkstationApp(
 		};
 	}
 
-	try {
-		const procArgs: string[] = [];
-		if (patientFolder) procArgs.push(patientFolder);
-		if (args.commandLineArgs) procArgs.push(...args.commandLineArgs);
-		spawn(exePath, procArgs, { detached: true, stdio: "ignore" }).unref();
-		return {
-			success: true,
-			appType: args.appType,
-			launchedPath: exePath,
-			argumentsPassed: procArgs,
-			message: `Медицинская программа '${args.appType}' успешно запущена на рабочей станции врача.`,
-		};
-	} catch (err) {
-		const message = err instanceof Error ? err.message : String(err);
-		aiLogger.warn("AppLauncherTools", "Failed to launch workstation app", err, { appType: args.appType, exePath });
-		return { success: false, error: `Сбой запуска программы '${args.appType}': ${message}` };
+	const procArgs: string[] = [];
+	if (patientFolder) procArgs.push(patientFolder);
+	if (args.commandLineArgs) procArgs.push(...args.commandLineArgs);
+	const launched = await spawnDetachedWithErrorGuard(exePath, procArgs, {
+		cwd: path.dirname(exePath),
+		appLabel: args.appType,
+	});
+	if (!launched.ok) {
+		return { success: false, appType: args.appType, error: `Сбой запуска программы '${args.appType}': ${launched.error}` };
 	}
+	return {
+		success: true,
+		appType: args.appType,
+		launchedPath: exePath,
+		pid: launched.pid,
+		argumentsPassed: procArgs,
+		message: `Медицинская программа '${args.appType}' запущена на рабочей станции врача.`,
+	};
 }
 
 export const launchWorkstationAppTool: DentalToolEntry<typeof launchWorkstationAppSchema> = {

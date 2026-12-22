@@ -4,11 +4,12 @@
  */
 
 import type { DentalToolContext } from "../types.js";
+import { LanKktDriverService } from "../../../services/hardware/lanKktDriverService.js";
 import type { LocalMcpToolInfo } from "./desktopTypes.js";
 import { handleAtolCall, handleShtrihCall } from "./mcpFiscalHandlers.js";
 import { ALL_LOCAL_MCP_TOOLS } from "./mcpRegistry.js";
 import {
-	getLastScannedBarcode,
+	getLastScannedBarcodeAsync,
 	handleScannerCall,
 	handleTwainCall,
 } from "./mcpSensorHandlers.js";
@@ -50,11 +51,11 @@ export class LocalMcpBridgeManager {
 			if (res) return res;
 		}
 		if (name === "datamatrix_scanner") {
-			const res = handleScannerCall(toolName, args);
+			const res = await handleScannerCall(toolName, args);
 			if (res) return res;
 		}
 		if (name === "twain_sensor") {
-			const res = handleTwainCall(toolName, args);
+			const res = await handleTwainCall(toolName, args);
 			if (res) return res;
 		}
 		return {
@@ -69,15 +70,49 @@ export class LocalMcpBridgeManager {
 	): Promise<{ success: boolean; uri: string; mimeType: string; content: string; error?: string }> {
 		const name = serverName.toLowerCase();
 		if (name === "kkt_atol" && uri.includes("status")) {
+			const status = await LanKktDriverService.checkDeviceStatus();
+			if (!status.online) {
+				return {
+					success: false,
+					uri,
+					mimeType: "application/json",
+					content: JSON.stringify({
+						online: false,
+						status: "DEVICE_NOT_CONNECTED",
+						model: status.modelName,
+						error: status.error ?? "Касса АТОЛ недоступна в локальной сети.",
+					}),
+					error: status.error ?? "Касса АТОЛ недоступна в локальной сети (DEVICE_NOT_CONNECTED).",
+				};
+			}
+			const shiftOpen =
+				typeof status.shiftOpenedAt === "string" && status.shiftOpenedAt.length > 0
+					? !status.shiftExceeded24h
+					: status.shiftOpenedAt === null
+						? false
+						: null;
 			return {
 				success: true,
 				uri,
 				mimeType: "application/json",
-				content: JSON.stringify({ model: "ATOL 25F", status: "READY", fnState: "ACTIVE", cashDrawerOpen: false }),
+				content: JSON.stringify({
+					online: true,
+					status: status.paperOk ? "READY" : "OUT_OF_PAPER",
+					model: status.modelName,
+					shiftOpen,
+					shiftOpenedAt: status.shiftOpenedAt ?? null,
+					paperOk: status.paperOk,
+					coverClosed: status.coverClosed,
+					fnPresent: status.fnPresent,
+					fnFiscalized: status.fnFiscalized,
+					fnSerial: status.fnSerial,
+					kktSerialNumber: status.kktSerialNumber,
+					latencyMs: status.latencyMs,
+				}),
 			};
 		}
 		if (name === "datamatrix_scanner" && uri.includes("buffer")) {
-			const last = getLastScannedBarcode();
+			const last = await getLastScannedBarcodeAsync();
 			if (!last) {
 				return {
 					success: false,

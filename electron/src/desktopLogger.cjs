@@ -18,13 +18,13 @@ const LOG_AUTH_HEADER_RE = /\b(Bearer|Basic)\s+[A-Za-z0-9\-_.~+/=]{8,}\b/gi;
 const LOG_DSN_PASS_RE =
 	/((?:postgres(?:ql)?|mysql|redis|valkey|mongodb|amqps?|https?):\/\/[^:\s/@"']+:)([^@\s"']+)(@)/gi;
 const LOG_SECRET_KV_RE =
-	/(["']?)(password|passwd|pwd|secret|token|apikey|api_key|encryption_key|clinictoken|stafftoken|authtoken|refreshtoken|pairingtoken|authorization|auth_token_secret|clinic_encryption_key|sbp_webhook_secret|vault_kek_hex|pgpassword|database_url|dente_admin_secret|x-dente-admin-secret|x-dente-agent-token|x-api-key|signing_key|private_key)\1\s*[:=]\s*(?:"([^"]*)"|'([^']*)'|([^\s,;'"}\]]+))/gi;
+	/(["']?)(password|passwd|pwd|secret|token|apikey|api_key|encryption_key|clinictoken|stafftoken|authtoken|refreshtoken|pairingtoken|authorization|auth_token_secret|clinic_encryption_key|sbp_webhook_secret|vault_kek_hex|pgpassword|database_url|dente_admin_secret|x-dente-admin-secret|x-dente-agent-token|x-dente-loopback-attest|x-api-key|signing_key|private_key)\1\s*[:=]\s*(?:"([^"]*)"|'([^']*)'|([^\s,;'"}\]]+))/gi;
 const LOG_API_PREFIX_RE = /\b(?:AIza[0-9A-Za-z_-]{20,}|sk-(?:proj-)?[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,})\b/g;
 const LOG_SNILS_RE = /(?<!\d)\d{3}[-\s_]?\d{3}[-\s_]?\d{3}[-\s_]?\d{2}(?!\d)/g;
 const LOG_PHONE_RE = /(?<!\d)(?:\+7|8)[\s\-()_]*\d{3}[\s\-()_]*\d{3}[\s\-()_]*\d{2}[\s\-()_]*\d{2}(?!\d)/g;
 const LOG_EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const LOG_SENSITIVE_KEY_RE =
-	/(password|passwd|pwd|secret|token|apikey|api_key|authorization|cookie|credential|encrypted|dsn|database_url|pgpassword|connectionstring|kek|dek|privatekey|private_key|snils|passport|phone|mobile|email|patientname|fullname)/i;
+	/(password|passwd|pwd|secret|token|apikey|api_key|authorization|cookie|credential|encrypted|dsn|database_url|pgpassword|connectionstring|kek|dek|privatekey|private_key|attestation|snils|passport|phone|mobile|email|patientname|fullname)/i;
 
 function redactLogText(input) {
 	return String(input ?? "")
