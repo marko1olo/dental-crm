@@ -482,8 +482,11 @@ export function exportAnalyticsToCsv(data: ClinicAnalyticsSSOT, clinicName?: str
 	if (typeof window === "undefined" && typeof globalThis.document === "undefined") return;
 
 	const resolvedClinicName = (clinicName || "").trim() || "DENTE CRM";
+	// Разделитель «;» — как в остальных CSV-экспортах (analyticsCsvUtils, doctorPayrollExportUtils,
+	// leadsFunnelExport): в RU-Excel со стандартным списком-разделителем «;» файл с запятой
+	// открывается одним столбцом. SSOT escapeCsvCell умеет оба разделителя.
 	const row = (cells: readonly (string | number | undefined | null)[]): string =>
-		cells.map((c) => escapeCsvCell(c, { delimiter: "," })).join(",");
+		cells.map((c) => escapeCsvCell(c, { delimiter: ";" })).join(";");
 
 	const lines: string[] = [
 		row([`${resolvedClinicName} — Управленческая аналитика и финансовый отчет`]),
@@ -534,10 +537,12 @@ export function exportAnalyticsToCsv(data: ClinicAnalyticsSSOT, clinicName?: str
 	const url = URL.createObjectURL(blob);
 	const link = document.createElement("a");
 	link.setAttribute("href", url);
-	link.setAttribute(
-		"download",
-		`Dente_Analytics_${data.period}_${new Date().toISOString().slice(0, 10)}.csv`,
-	);
+	// Локальная дата (не UTC): должна совпадать с «Дата выгрузки» внутри файла
+	// (toLocaleDateString("ru-RU")) — toISOString().slice(0, 10) даёт UTC-дату,
+	// которая между 00:00 и 03:00 МСК отличается от локальной.
+	const now = new Date();
+	const localDateIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+	link.setAttribute("download", `Dente_Analytics_${data.period}_${localDateIso}.csv`);
 	document.body.appendChild(link);
 	link.click();
 	document.body.removeChild(link);
