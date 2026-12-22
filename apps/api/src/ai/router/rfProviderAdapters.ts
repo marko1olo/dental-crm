@@ -31,6 +31,10 @@ const LOCAL_OLLAMA_PROVIDERS = new Set([
 	"ollama",
 	"local_ollama",
 	"local_vllm",
+	"vllm",
+	"sglang",
+	"local_sglang",
+	"local_self_hosted",
 	"lmstudio",
 	"llamacpp",
 ]);

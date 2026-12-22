@@ -6,6 +6,7 @@ import {
 	StreamingReasoningFilter,
 	stripReasoning,
 } from "@dental/shared/ai";
+import { StreamingDsmlLeakGuard } from "../harness/resilience/deepSeekMessageSanitizer.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import type {
 	AgentRouterChatResponse,
@@ -63,20 +64,94 @@ export async function readSseStream(
 	let fullReasoning = "";
 	let capturedUsage: AgentRouterUsage | undefined = undefined;
 
-	// Tool calls accumulator indexed by tool call index
+	// Tool calls accumulator keyed by canonical slot index (prevents corruption when proxies duplicate index:0 or omit index)
 	const toolCallsMap = new Map<
 		number,
 		{
 			id: string;
+			hasExplicitId: boolean;
 			name: string;
 			arguments: string;
 		}
 	>();
+	const providerIdxToSlot = new Map<number, number>();
+	const toolIdToSlot = new Map<string, number>();
+	let nextToolSlot = 0;
+
+	const resolveToolCallSlot = (tcDelta: {
+		index?: number;
+		id?: string;
+	}): number => {
+		const explicitId =
+			typeof tcDelta.id === "string" && tcDelta.id.trim().length > 0
+				? tcDelta.id.trim()
+				: undefined;
+		if (explicitId) {
+			const existingById = toolIdToSlot.get(explicitId);
+			if (existingById !== undefined) {
+				if (typeof tcDelta.index === "number" && Number.isInteger(tcDelta.index) && tcDelta.index >= 0) {
+					providerIdxToSlot.set(tcDelta.index, existingById);
+				}
+				return existingById;
+			}
+		}
+
+		const hasProviderIdx =
+			typeof tcDelta.index === "number" && Number.isInteger(tcDelta.index) && tcDelta.index >= 0;
+		if (hasProviderIdx && tcDelta.index !== undefined) {
+			const mappedSlot = providerIdxToSlot.get(tcDelta.index);
+			if (mappedSlot !== undefined) {
+				const mappedEntry = toolCallsMap.get(mappedSlot);
+				if (!explicitId || !mappedEntry?.hasExplicitId || mappedEntry.id === explicitId) {
+					if (explicitId && mappedEntry && !mappedEntry.hasExplicitId) {
+						mappedEntry.id = explicitId;
+						mappedEntry.hasExplicitId = true;
+						toolIdToSlot.set(explicitId, mappedSlot);
+					}
+					return mappedSlot;
+				}
+			}
+		}
+
+		if (hasProviderIdx && !explicitId && nextToolSlot === 0 && tcDelta.index !== undefined) {
+			const slot = tcDelta.index;
+			nextToolSlot = Math.max(nextToolSlot, slot + 1);
+			providerIdxToSlot.set(tcDelta.index, slot);
+			return slot;
+		}
+
+		let slot = nextToolSlot++;
+		while (toolCallsMap.has(slot)) {
+			slot = nextToolSlot++;
+		}
+		if (hasProviderIdx && tcDelta.index !== undefined) {
+			providerIdxToSlot.set(tcDelta.index, slot);
+		}
+		if (explicitId) {
+			toolIdToSlot.set(explicitId, slot);
+		}
+		return slot;
+	};
+
+	const dsmlGuard = new StreamingDsmlLeakGuard({
+		onCleanDelta: (text) => {
+			fullContent += text;
+			callbacks.onChunk?.(text);
+		},
+		onLeakDetected: (detection) => {
+			logger.warn(
+				{ targetModel, marker: detection.marker },
+				"[aiStreamParser] Suppressed leaked DSML/tool markup in SSE content stream",
+			);
+			if (!finishReason || finishReason === "stop") {
+				finishReason = "MALFORMED_NATIVE_TOOL_CALL";
+			}
+		},
+	});
 
 	const reasoningFilter = new StreamingReasoningFilter({
 		onTextDelta: (text) => {
-			fullContent += text;
-			callbacks.onChunk?.(text);
+			dsmlGuard.feed(text);
 		},
 		onThinkingDelta: (text) => {
 			fullReasoning += text;
@@ -140,8 +215,8 @@ export async function readSseStream(
 				const delta = choice.delta;
 				if (!delta) continue;
 
-				// 1. Text content delta routed through real-time Reasoning/CoT filter
-				if (delta.content) {
+				// 1. Text content delta routed through Reasoning/CoT filter and DSML leak guard
+				if (delta.content && !dsmlGuard.hasLeaked()) {
 					reasoningFilter.feed(delta.content);
 				}
 
@@ -157,20 +232,29 @@ export async function readSseStream(
 				if (Array.isArray(delta.tool_calls)) {
 					for (const tcDelta of delta.tool_calls) {
 						if (!tcDelta) continue;
-						const idx = tcDelta.index ?? 0;
-						let current = toolCallsMap.get(idx);
+						const slot = resolveToolCallSlot(tcDelta);
+						const explicitId =
+							typeof tcDelta.id === "string" && tcDelta.id.trim().length > 0
+								? tcDelta.id.trim()
+								: undefined;
+						let current = toolCallsMap.get(slot);
 						if (!current) {
 							current = {
-								id: tcDelta.id || `call_${idx}_${Date.now()}`,
+								id: explicitId ?? `call_${slot}_${Date.now()}`,
+								hasExplicitId: Boolean(explicitId),
 								name: "",
 								arguments: "",
 							};
-							toolCallsMap.set(idx, current);
+							toolCallsMap.set(slot, current);
+							if (explicitId) {
+								toolIdToSlot.set(explicitId, slot);
+							}
+						} else if (explicitId && !current.hasExplicitId) {
+							current.id = explicitId;
+							current.hasExplicitId = true;
+							toolIdToSlot.set(explicitId, slot);
 						}
 
-						if (tcDelta.id) {
-							current.id = tcDelta.id;
-						}
 						if (tcDelta.function?.name) {
 							current.name += tcDelta.function.name;
 						}
@@ -179,8 +263,8 @@ export async function readSseStream(
 						}
 
 						callbacks.onToolCallDelta?.({
-							index: idx,
-							...(tcDelta.id ? { id: tcDelta.id } : {}),
+							index: slot,
+							id: current.id,
 							type: "function",
 							...(tcDelta.function ? { function: tcDelta.function } : {}),
 						});
@@ -192,7 +276,10 @@ export async function readSseStream(
 		reader.releaseLock();
 	}
 
-	reasoningFilter.flush();
+	if (!dsmlGuard.hasLeaked()) {
+		reasoningFilter.flush();
+	}
+	dsmlGuard.flush();
 	const cleanContent = stripReasoning(fullContent);
 
 	const aggregatedToolCalls: AgentRouterToolCall[] = Array.from(

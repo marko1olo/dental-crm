@@ -75,6 +75,12 @@ export interface GeminiBidiSetupFrame {
 		systemInstruction: {
 			parts: Array<{ text: string }>;
 		};
+		sessionResumption?: {
+			handle?: string | undefined;
+		} | undefined;
+		contextWindowCompression?: {
+			slidingWindow: Record<string, never>;
+		} | undefined;
 	};
 }
 
@@ -96,10 +102,31 @@ export interface GeminiBidiTranscriptEvent {
 	readonly raw?: unknown;
 }
 
+export interface GeminiBidiGoAwayEvent {
+	readonly timeLeft?: string | undefined;
+}
+
+export interface GeminiBidiSessionResumptionUpdate {
+	readonly newHandle?: string | undefined;
+	readonly resumable?: boolean | undefined;
+}
+
+export interface GeminiBidiUsageMetadata {
+	readonly promptTokenCount?: number | undefined;
+	readonly responseTokenCount?: number | undefined;
+	readonly totalTokenCount?: number | undefined;
+	readonly cachedContentTokenCount?: number | undefined;
+	readonly thoughtsTokenCount?: number | undefined;
+}
+
 export interface GeminiBidiParsedMessage {
 	readonly isSetupComplete: boolean;
 	readonly transcript?: GeminiBidiTranscriptEvent | undefined;
 	readonly turnComplete?: boolean | undefined;
+	readonly interrupted?: boolean | undefined;
+	readonly goAway?: GeminiBidiGoAwayEvent | undefined;
+	readonly sessionResumptionUpdate?: GeminiBidiSessionResumptionUpdate | undefined;
+	readonly usageMetadata?: GeminiBidiUsageMetadata | undefined;
 	readonly error?:
 		| {
 				readonly code: number;

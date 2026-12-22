@@ -6,6 +6,7 @@
 
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
+import { EventEmitter } from "node:events";
 import { describe, it } from "node:test";
 import {
 	BidiAudioStreamer,
@@ -21,10 +22,12 @@ import {
 	DENTAL_ICD10_NOSOLOGY,
 	DENTAL_PHARMACOLOGY_AND_MATERIALS,
 	DENTAL_SURFACES_ODMVSH,
+	GeminiBidiBridge,
 	isBidiKeyRotationError,
 	MANDATORY_DENTAL_BIDI_TERMS,
 	MAX_SINGLE_AUDIO_CHUNK_BYTES,
 	parseBidiServerMessage,
+	type SpeechWebSocketLike,
 } from "./index.js";
 import * as FacadeExports from "../geminiBidiBridge.js";
 
@@ -79,7 +82,7 @@ describe("geminiBidi Modular Domain Architecture", () => {
 			assert.match(instruction, /интраоральный сканер/);
 		});
 
-		it("builds standard Gemini Live setup frame with TEXT response modality", () => {
+		it("builds standard Gemini Live setup frame with TEXT modality, sessionResumption, and contextWindowCompression", () => {
 			const frame = buildBidiSetupFrame({
 				model: "models/test-model",
 				specialty: "surgeon",
@@ -89,6 +92,16 @@ describe("geminiBidi Modular Domain Architecture", () => {
 				"TEXT",
 			]);
 			assert.equal(frame.setup.systemInstruction.parts.length, 1);
+			assert.deepEqual(frame.setup.sessionResumption, {});
+			assert.deepEqual(frame.setup.contextWindowCompression, { slidingWindow: {} });
+
+			const resumedFrame = buildBidiSetupFrame({
+				model: "models/test-model",
+				resumeHandle: "handle-xyz",
+				enableContextWindowCompression: false,
+			});
+			assert.deepEqual(resumedFrame.setup.sessionResumption, { handle: "handle-xyz" });
+			assert.equal("contextWindowCompression" in resumedFrame.setup, false);
 		});
 	});
 
@@ -214,6 +227,193 @@ describe("geminiBidi Modular Domain Architecture", () => {
 			assert.equal(FacadeExports.buildBidiMediaChunkFrame, buildBidiMediaChunkFrame);
 			assert.equal(FacadeExports.parseBidiServerMessage, parseBidiServerMessage);
 			assert.equal(FacadeExports.isBidiKeyRotationError, isBidiKeyRotationError);
+		});
+
+		it("parses goAway, sessionResumptionUpdate, interrupted, and usageMetadata frames", () => {
+			const goAwayMsg = parseBidiServerMessage(
+				JSON.stringify({ goAway: { timeLeft: "30s" } }),
+			);
+			assert.deepEqual(goAwayMsg?.goAway, { timeLeft: "30s" });
+
+			const resumeMsg = parseBidiServerMessage(
+				JSON.stringify({
+					sessionResumptionUpdate: { newHandle: "handle-abc-123", resumable: true },
+				}),
+			);
+			assert.deepEqual(resumeMsg?.sessionResumptionUpdate, {
+				newHandle: "handle-abc-123",
+				resumable: true,
+			});
+
+			const interruptedMsg = parseBidiServerMessage(
+				JSON.stringify({
+					serverContent: {
+						interrupted: true,
+						interimInputTranscription: { text: "прервано" },
+					},
+					usageMetadata: {
+						promptTokenCount: 120,
+						responseTokenCount: 15,
+						totalTokenCount: 135,
+						cachedContentTokenCount: 40,
+						thoughtsTokenCount: 5,
+					},
+				}),
+			);
+			assert.equal(interruptedMsg?.interrupted, true);
+			assert.equal(interruptedMsg?.transcript?.type, "interim");
+			assert.deepEqual(interruptedMsg?.usageMetadata, {
+				promptTokenCount: 120,
+				responseTokenCount: 15,
+				totalTokenCount: 135,
+				cachedContentTokenCount: 40,
+				thoughtsTokenCount: 5,
+			});
+		});
+
+		it("resumes seamlessly on goAway, flushes queued audio before audioStreamEnd, and finalizes guard once on terminal/double close", async () => {
+			const createdSockets: Array<{
+				socket: EventEmitter & SpeechWebSocketLike;
+				sentFrames: string[];
+			}> = [];
+			const createFakeSocket = (): SpeechWebSocketLike => {
+				const emitter = new EventEmitter();
+				const sentFrames: string[] = [];
+				const sock = Object.assign(emitter, {
+					readyState: 1,
+					send(data: string, cb?: (err?: Error) => void) {
+						sentFrames.push(data);
+						cb?.();
+					},
+					close() {
+						sock.readyState = 3;
+					},
+					removeAllListeners: () => {
+						emitter.removeAllListeners();
+						return sock;
+					},
+				}) as EventEmitter & SpeechWebSocketLike;
+				createdSockets.push({ socket: sock, sentFrames });
+				return sock;
+			};
+
+			const bridge = new GeminiBidiBridge({
+				apiKey: "test-byok-key",
+				skipOutboundGuard: true,
+				maxRetryAttempts: 0,
+				wsFactory: () => createFakeSocket(),
+			});
+
+			let releaseCalled = 0;
+			const attachGuard = () => {
+				Reflect.set(bridge, "activeGuard", {
+					organizationId: "00000000-0000-4000-8000-000000000001",
+					userId: null,
+					feature: "speech_live_bidi",
+					provider: "google",
+					policy: {
+						privacyMode: "anonymized_cloud",
+						maskPatientPhi: true,
+						routingMode: "custom_byok",
+						preferredSttProvider: "gemini_live",
+					},
+					quota: {
+						allowed: true,
+						isByok: true,
+						usedTokens: 0,
+						budgetTokens: 1000,
+						remainingTokens: 1000,
+						reservationId: "res-bidi-close-1",
+					},
+					isByok: true,
+					session: {},
+					releaseReservation: async () => {
+						releaseCalled += 1;
+					},
+				});
+				Reflect.set(bridge, "guardConnectedAtMs", null);
+				Reflect.set(bridge, "guardFinalized", false);
+			};
+
+			const connectPromise = bridge.connect();
+			const first = createdSockets[0];
+			assert.ok(first);
+			first.socket.emit("open");
+			await connectPromise;
+			first.socket.emit("message", JSON.stringify({ setupComplete: {} }));
+
+			attachGuard();
+
+			let goAwaySeen = false;
+			let resumeSeen = "";
+			let resumedEventHandle = "";
+			let interruptedSeen = false;
+			bridge.on("go_away", () => {
+				goAwaySeen = true;
+			});
+			bridge.on("session_resumption_update", (ev: { newHandle: string }) => {
+				resumeSeen = ev.newHandle;
+			});
+			bridge.on("session_resumed", (ev: { handle: string }) => {
+				resumedEventHandle = ev.handle;
+			});
+			bridge.on("interrupted", () => {
+				interruptedSeen = true;
+			});
+
+			first.socket.emit("message", JSON.stringify({ sessionResumptionUpdate: { newHandle: "h-999", resumable: true } }));
+			first.socket.emit("message", JSON.stringify({ serverContent: { interimInputTranscription: { text: "черн" } } }));
+			first.socket.emit("message", JSON.stringify({ serverContent: { interrupted: true } }));
+
+			assert.equal(resumeSeen, "h-999");
+			assert.equal(bridge.sessionResumptionHandle, "h-999");
+			assert.equal(interruptedSeen, true);
+			assert.equal(bridge.accumulatedText.trim(), "");
+
+			// Trigger goAway: must open a 2nd socket with handle "h-999" and keep guard active
+			first.socket.emit("message", JSON.stringify({ goAway: { timeLeft: "10s" } }));
+			assert.equal(goAwaySeen, true);
+			assert.equal(createdSockets.length, 2);
+			const second = createdSockets[1];
+			assert.ok(second);
+			assert.equal(first.socket.readyState, 3);
+			assert.equal(releaseCalled, 0, "goAway handoff must not release quota guard");
+
+			// Queue audio while 2nd socket finishes setup, then verify setup frame carries resumeHandle
+			bridge.sendAudio(Buffer.from([0x01, 0x02, 0x03, 0x04]));
+			assert.equal(bridge.queuedChunksCount, 1);
+
+			second.socket.emit("open");
+			await new Promise<void>((resolve) => setImmediate(resolve));
+			assert.equal(resumedEventHandle, "h-999");
+			const resumedSetup = JSON.parse(second.sentFrames[0] ?? "{}") as {
+				setup?: {
+					sessionResumption?: { handle?: string };
+					contextWindowCompression?: { slidingWindow?: Record<string, never> };
+				};
+			};
+			assert.deepEqual(resumedSetup.setup?.sessionResumption, { handle: "h-999" });
+			assert.deepEqual(resumedSetup.setup?.contextWindowCompression, { slidingWindow: {} });
+
+			// When 2nd socket signals setupComplete, queued audio flushes cleanly
+			second.socket.emit("message", JSON.stringify({ setupComplete: {} }));
+			assert.equal(bridge.queuedChunksCount, 0);
+
+			// endAudioStream sends realtimeInput.audioStreamEnd: true
+			bridge.endAudioStream();
+			const lastFrame = JSON.parse(second.sentFrames[second.sentFrames.length - 1] ?? "{}") as Record<string, unknown>;
+			assert.deepEqual(lastFrame, { realtimeInput: { audioStreamEnd: true } });
+
+			// Terminal abnormal close (retries exhausted) must finalize guard and release reservation
+			second.socket.emit("close", 1006, Buffer.from("network drop"));
+			await new Promise<void>((resolve) => setImmediate(resolve));
+			assert.equal(releaseCalled, 1, "Terminal close must release active quota reservation");
+
+			// Double-tap close() must be idempotent and never double-release
+			bridge.close();
+			bridge.close();
+			await new Promise<void>((resolve) => setImmediate(resolve));
+			assert.equal(releaseCalled, 1);
 		});
 	});
 });

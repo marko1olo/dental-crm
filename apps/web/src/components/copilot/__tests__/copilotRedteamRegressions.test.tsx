@@ -4,11 +4,14 @@ import React from "react";
 import { renderToString } from "react-dom/server";
 import {
 	createRemoteSession,
+	executeRemoteAgentAction,
 	fetchRemoteSessions,
 	fetchSpeechGatewayHealth,
+	generateSessionUuid,
 	saveRemoteMemoryFacts,
 	saveRemoteSettings,
 } from "../../../store/copilotSessionApi";
+import { isUuidV7 } from "../../../../../../packages/shared/src/sync/hashing";
 import { executeCopilotAgentRequest } from "../chairside/chairsideAgentExecutor";
 import { CopilotMessageFeed } from "../studio/CopilotMessageFeed";
 import { CopilotVoiceStenographer } from "../CopilotVoiceStenographer";
@@ -180,5 +183,36 @@ describe("AI Copilot & Voice Red Team Runtime Regressions", () => {
 		);
 		assert.ok(html.includes("Раздел: Жалобы"), "Должно выводиться русское клиническое название раздела");
 		assert.equal(html.includes("Раздел: complaint"), false, "Английский enum не должен отображаться");
+	});
+
+	it("5. Neon-18: generateSessionUuid returns RFC 9562 UUIDv7 and executeRemoteAgentAction supports android_capacitor", async () => {
+		const generatedId = generateSessionUuid();
+		assert.equal(isUuidV7(generatedId), true, `Expected UUIDv7, got ${generatedId}`);
+
+		safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, "test-staff-jwt-android");
+		let capturedRuntimeHeader: string | null = null;
+		let capturedRuntimeBody: unknown = undefined;
+		globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+			capturedRuntimeHeader = new Headers(init?.headers).get("x-agent-runtime");
+			const body = JSON.parse(String(init?.body ?? "{}")) as { runtimeMode?: unknown };
+			capturedRuntimeBody = body.runtimeMode;
+			return new Response(
+				JSON.stringify({ data: { ok: false, error: "MOBILE_DENIED", message: "Недоступно на телефоне" } }),
+				{ status: 200, headers: { "Content-Type": "application/json" } },
+			);
+		}) as typeof fetch;
+
+		const res = await executeRemoteAgentAction({
+			toolName: "desktop_ops",
+			args: { action: "shell" },
+			confirmed: true,
+			sessionId: generatedId,
+			runtimeMode: "android_capacitor",
+		});
+
+		assert.equal(capturedRuntimeHeader, "android_capacitor");
+		assert.equal(capturedRuntimeBody, "android_capacitor");
+		assert.equal(res.ok, false);
+		assert.equal(res.errorText, "Недоступно на телефоне");
 	});
 });

@@ -18,9 +18,6 @@ import { clientLogger, logger } from "../utils/logger";
 import type { CopilotThread, AiMemoryFact } from "./copilotStore";
 
 export function generateSessionUuid(): string {
-	if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-		return crypto.randomUUID();
-	}
 	return generateUuidV7();
 }
 
@@ -40,16 +37,46 @@ function getMutationAuthHeaders(): Record<string, string> {
 	});
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function readProp(obj: unknown, key: string): unknown {
-	if (!obj || typeof obj !== "object") return undefined;
+	if (!isRecord(obj)) return undefined;
 	return Reflect.get(obj, key);
 }
 
-function unwrapEnvelope<T>(json: unknown): T {
-	if (json && typeof json === "object" && "data" in json && readProp(json, "data") !== undefined) {
-		return readProp(json, "data") as T;
+function unwrapEnvelope(json: unknown): unknown {
+	if (isRecord(json) && "data" in json) {
+		const inner = readProp(json, "data");
+		if (inner !== undefined) return inner;
 	}
-	return json as T;
+	return json;
+}
+
+function normalizeMemoryCategory(rawCategory: unknown): AiMemoryFact["category"] {
+	switch (rawCategory) {
+		case "materials":
+		case "anesthesia":
+		case "protocols":
+		case "equipment":
+		case "diagnosis":
+		case "custom":
+			return rawCategory;
+		default:
+			return "custom";
+	}
+}
+
+function parseMemoryFact(item: unknown): AiMemoryFact | null {
+	if (!isRecord(item)) return null;
+	const id = readProp(item, "id");
+	const fact = readProp(item, "fact");
+	if (typeof id !== "string" || typeof fact !== "string") return null;
+	const category = normalizeMemoryCategory(readProp(item, "category"));
+	const rawCreatedAt = readProp(item, "createdAt");
+	const createdAt = typeof rawCreatedAt === "string" ? rawCreatedAt : "";
+	return { id, category, fact, createdAt };
 }
 
 export async function fetchRemoteSessions(params?: { patientId?: string; q?: string }): Promise<CopilotThread[] | null> {
@@ -70,15 +97,20 @@ export async function fetchRemoteSessions(params?: { patientId?: string; q?: str
 			return null;
 		}
 		const rawJson: unknown = await res.json();
-		const unwrapped = unwrapEnvelope<{ sessions?: unknown[] } | unknown[]>(rawJson);
-		const rootObj = rawJson as { sessions?: unknown[] } | null;
+		const unwrapped = unwrapEnvelope(rawJson);
+		const unwrappedSessions = readProp(unwrapped, "sessions");
+		const rootSessions = readProp(rawJson, "sessions");
 		const rawSessions = Array.isArray(unwrapped)
 			? unwrapped
-			: Array.isArray(unwrapped?.sessions)
-				? unwrapped.sessions
-				: Array.isArray(rootObj?.sessions)
-					? rootObj.sessions
-					: [];
+			: Array.isArray(unwrappedSessions)
+				? unwrappedSessions
+				: Array.isArray(rootSessions)
+					? rootSessions
+					: null;
+		if (!rawSessions) {
+			clientLogger.warn("[copilotSessionApi] fetchRemoteSessions returned unexpected payload shape");
+			return null;
+		}
 
 		return rawSessions.map((s: unknown): CopilotThread => {
 			const rawId = readProp(s, "id");
@@ -201,11 +233,14 @@ export async function fetchRemoteMessages(sessionId: string): Promise<unknown[] 
 			return null;
 		}
 		const rawJson: unknown = await res.json();
-		const unwrapped = unwrapEnvelope<{ messages?: unknown[] } | unknown[]>(rawJson);
-		const rootObj = rawJson as { messages?: unknown[] } | null;
+		const unwrapped = unwrapEnvelope(rawJson);
 		if (Array.isArray(unwrapped)) return unwrapped;
-		if (Array.isArray(unwrapped?.messages)) return unwrapped.messages;
-		return Array.isArray(rootObj?.messages) ? rootObj.messages : [];
+		const unwrappedMessages = readProp(unwrapped, "messages");
+		if (Array.isArray(unwrappedMessages)) return unwrappedMessages;
+		const rootMessages = readProp(rawJson, "messages");
+		if (Array.isArray(rootMessages)) return rootMessages;
+		clientLogger.warn("[copilotSessionApi] fetchRemoteMessages returned unexpected payload shape");
+		return null;
 	} catch (err) {
 		logger.error("[copilotSessionApi] fetchRemoteMessages failed:", err);
 		return null;
@@ -251,11 +286,23 @@ export async function fetchRemoteMemoryFacts(): Promise<AiMemoryFact[] | null> {
 			return null;
 		}
 		const rawJson: unknown = await res.json();
-		const unwrapped = unwrapEnvelope<{ memoryFacts?: AiMemoryFact[] } | AiMemoryFact[]>(rawJson);
-		const rootObj = rawJson as { memoryFacts?: AiMemoryFact[] } | null;
-		if (Array.isArray(unwrapped)) return unwrapped;
-		if (Array.isArray(unwrapped?.memoryFacts)) return unwrapped.memoryFacts;
-		return Array.isArray(rootObj?.memoryFacts) ? rootObj.memoryFacts : null;
+		const unwrapped = unwrapEnvelope(rawJson);
+		const unwrappedFacts = readProp(unwrapped, "memoryFacts");
+		const rootFacts = readProp(rawJson, "memoryFacts");
+		const rawList = Array.isArray(unwrapped)
+			? unwrapped
+			: Array.isArray(unwrappedFacts)
+				? unwrappedFacts
+				: Array.isArray(rootFacts)
+					? rootFacts
+					: null;
+		if (!rawList) return null;
+		const parsed: AiMemoryFact[] = [];
+		for (const entry of rawList) {
+			const fact = parseMemoryFact(entry);
+			if (fact) parsed.push(fact);
+		}
+		return parsed;
 	} catch (err) {
 		logger.error("[copilotSessionApi] fetchRemoteMemoryFacts failed:", err);
 		return null;
@@ -284,8 +331,6 @@ export async function saveRemoteMemoryFacts(memoryFacts: AiMemoryFact[]): Promis
 	}
 }
 
-type CopilotSessionSettingsMap = { [key: string]: unknown };
-
 export async function fetchRemoteSettings(): Promise<Record<string, unknown> | null> {
 	if (!hasClinicalAuthToken()) return null;
 	try {
@@ -299,14 +344,15 @@ export async function fetchRemoteSettings(): Promise<Record<string, unknown> | n
 			return null;
 		}
 		const rawJson: unknown = await res.json();
-		const unwrapped = unwrapEnvelope<{ settings?: Record<string, unknown> }>(rawJson);
-		const rootObj = rawJson as { settings?: Record<string, unknown> } | null;
-		const candidate = (unwrapped && typeof unwrapped === "object" && "settings" in unwrapped && unwrapped.settings && typeof unwrapped.settings === "object")
-			? unwrapped.settings
-			: (rootObj?.settings && typeof rootObj.settings === "object")
-				? rootObj.settings
-				: (unwrapped && typeof unwrapped === "object" && !("ok" in unwrapped) && !("settings" in unwrapped) ? (unwrapped as CopilotSessionSettingsMap) : null);
-		return candidate as Record<string, unknown> | null;
+		const unwrapped = unwrapEnvelope(rawJson);
+		const unwrappedSettings = readProp(unwrapped, "settings");
+		if (isRecord(unwrappedSettings)) return unwrappedSettings;
+		const rootSettings = readProp(rawJson, "settings");
+		if (isRecord(rootSettings)) return rootSettings;
+		if (isRecord(unwrapped) && !("ok" in unwrapped) && !("settings" in unwrapped)) {
+			return unwrapped;
+		}
+		return null;
 	} catch (err) {
 		logger.error("[copilotSessionApi] fetchRemoteSettings failed:", err);
 		return null;
@@ -343,7 +389,7 @@ export async function executeRemoteAgentAction(payload: {
 	confirmed: boolean;
 	sessionId?: string;
 	patientId?: string;
-	runtimeMode: "web_browser" | "desktop_native";
+	runtimeMode: "web_browser" | "desktop_native" | "android_capacitor";
 }): Promise<{ ok: boolean; errorText?: string }> {
 	const res = await fetch(resolveApiUrl("/api/agent/action"), {
 		method: "POST",
@@ -355,24 +401,25 @@ export async function executeRemoteAgentAction(payload: {
 		}),
 		body: JSON.stringify(payload),
 	});
-	let raw: {
-		ok?: boolean;
-		error?: string;
-		message?: string;
-		data?: { ok?: boolean; error?: string; message?: string };
-	} = {};
+	let raw: unknown = null;
 	try {
-		raw = (await res.json()) as typeof raw;
+		raw = await res.json();
 	} catch (parseErr) {
 		logger.warn("[copilotSessionApi] executeRemoteAgentAction invalid JSON:", parseErr);
 	}
-	const unwrapped = unwrapEnvelope<{ ok?: boolean; error?: string; message?: string }>(raw);
-	const ok = res.ok && raw?.ok !== false && unwrapped?.ok !== false;
+	const unwrapped = unwrapEnvelope(raw);
+	const rawOk = readProp(raw, "ok");
+	const unwrappedOk = readProp(unwrapped, "ok");
+	const ok = res.ok && rawOk !== false && unwrappedOk !== false;
+	const unwrappedMessage = readProp(unwrapped, "message");
+	const rawMessage = readProp(raw, "message");
+	const unwrappedError = readProp(unwrapped, "error");
+	const rawError = readProp(raw, "error");
 	const errorText =
-		unwrapped?.message ||
-		raw?.message ||
-		unwrapped?.error ||
-		raw?.error ||
+		(typeof unwrappedMessage === "string" && unwrappedMessage) ||
+		(typeof rawMessage === "string" && rawMessage) ||
+		(typeof unwrappedError === "string" && unwrappedError) ||
+		(typeof rawError === "string" && rawError) ||
 		res.statusText ||
 		`HTTP ${res.status}`;
 	return ok ? { ok: true } : { ok: false, errorText };
@@ -393,8 +440,8 @@ export async function fetchSpeechGatewayHealth(): Promise<Record<string, unknown
 			return null;
 		}
 		const rawJson: unknown = await res.json();
-		const unwrapped = unwrapEnvelope<Record<string, unknown> | null>(rawJson);
-		return unwrapped && typeof unwrapped === "object" ? unwrapped : null;
+		const unwrapped = unwrapEnvelope(rawJson);
+		return isRecord(unwrapped) ? unwrapped : null;
 	} catch (err) {
 		clientLogger.warn("[copilotSessionApi] Speech gateway health check offline:", err);
 		return null;

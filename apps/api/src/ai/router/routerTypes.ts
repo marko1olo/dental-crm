@@ -112,6 +112,8 @@ export interface AgentRouterChatParams {
 	/** F27/MP-1: when true, server-managed calls must go through the Sealed Relay with an active-manifest model; direct provider endpoints are refused. */
 	enforceSealedRelay?: boolean | undefined;
 	costBucket?: RecordAiUsageInput["costBucket"];
+	/** Override `stream_options: { include_usage: true }` for OpenAI-compatible SSE endpoints. */
+	streamIncludeUsage?: boolean | undefined;
 	/** Pre-authorized outbound guard (avoids duplicate PG TX / quota reservation when caller manages guard lifecycle). */
 	preparedGuard?: PreparedAiOutboundGuard | undefined;
 	/** When true, caller owns `recordAiUsage` and `releaseReservation`; router skips duplicate ledger writes. */
@@ -133,12 +135,15 @@ export interface AgentRouterUsage {
 	prompt_tokens: number;
 	completion_tokens: number;
 	total_tokens: number;
+	prompt_cache_hit_tokens?: number | undefined;
+	prompt_cache_miss_tokens?: number | undefined;
+	reasoning_tokens?: number | undefined;
 	prompt_tokens_details?: {
-		cached_tokens?: number;
-	};
+		cached_tokens?: number | undefined;
+	} | undefined;
 	completion_tokens_details?: {
-		reasoning_tokens?: number;
-	};
+		reasoning_tokens?: number | undefined;
+	} | undefined;
 }
 
 export interface AgentRouterChatResponse {
@@ -190,13 +195,17 @@ export interface AgentRouterOutboundGuardInput {
 	readonly knownPiiNames?: readonly (string | null | undefined)[] | undefined;
 }
 
+export interface RouterRecordUsageInput extends RecordAiUsageInput {
+	readonly reasoningTokens?: number | undefined;
+}
+
 export interface AgentRouterClientConfig {
 	baseUrl?: string;
 	defaultModel?: string;
 	apiKeys?: string[];
 	fetchFn?: typeof fetch;
 	prepareGuard?: ((input: AgentRouterOutboundGuardInput) => Promise<PreparedAiOutboundGuard>) | undefined;
-	recordUsage?: ((input: RecordAiUsageInput) => Promise<void>) | undefined;
+	recordUsage?: ((input: RouterRecordUsageInput) => Promise<void>) | undefined;
 	releaseReservation?: ((organizationId: string | null | undefined, reservationId: string | undefined) => Promise<void>) | undefined;
 }
 

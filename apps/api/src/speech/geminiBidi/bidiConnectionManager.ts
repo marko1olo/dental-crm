@@ -37,7 +37,10 @@ import {
 	DEFAULT_MAX_BIDI_BUFFER_BYTES,
 	DEFAULT_SAMPLE_RATE,
 	type GeminiBidiBridgeOptions,
+	type GeminiBidiGoAwayEvent,
 	type GeminiBidiParsedMessage,
+	type GeminiBidiSessionResumptionUpdate,
+	type GeminiBidiUsageMetadata,
 	type SpeechWebSocketLike,
 } from "./types.js";
 import {
@@ -59,6 +62,29 @@ const logger = createApiLogger("geminiBidiBridge");
 const bidiServerMessageSchema = z
 	.object({
 		setupComplete: z.unknown().optional(),
+		goAway: z
+			.object({
+				timeLeft: z.string().optional(),
+			})
+			.passthrough()
+			.optional(),
+		sessionResumptionUpdate: z
+			.object({
+				newHandle: z.string().optional(),
+				resumable: z.boolean().optional(),
+			})
+			.passthrough()
+			.optional(),
+		usageMetadata: z
+			.object({
+				promptTokenCount: z.number().finite().nonnegative().optional(),
+				responseTokenCount: z.number().finite().nonnegative().optional(),
+				totalTokenCount: z.number().finite().nonnegative().optional(),
+				cachedContentTokenCount: z.number().finite().nonnegative().optional(),
+				thoughtsTokenCount: z.number().finite().nonnegative().optional(),
+			})
+			.passthrough()
+			.optional(),
 		error: z
 			.object({
 				code: z.union([z.number(), z.string()]).optional(),
@@ -70,6 +96,7 @@ const bidiServerMessageSchema = z
 		serverContent: z
 			.object({
 				turnComplete: z.boolean().optional(),
+				interrupted: z.boolean().optional(),
 				interimInputTranscription: z
 					.object({ text: z.string().optional() })
 					.passthrough()
@@ -128,9 +155,53 @@ export function parseBidiServerMessage(
 			};
 		}
 
+		const goAway: GeminiBidiGoAwayEvent | undefined = payload.goAway
+			? {
+					...(payload.goAway.timeLeft !== undefined
+						? { timeLeft: payload.goAway.timeLeft }
+						: {}),
+				}
+			: undefined;
+		const sessionResumptionUpdate: GeminiBidiSessionResumptionUpdate | undefined =
+			payload.sessionResumptionUpdate
+				? {
+						...(payload.sessionResumptionUpdate.newHandle !== undefined
+							? { newHandle: payload.sessionResumptionUpdate.newHandle }
+							: {}),
+						...(payload.sessionResumptionUpdate.resumable !== undefined
+							? { resumable: payload.sessionResumptionUpdate.resumable }
+							: {}),
+					}
+				: undefined;
+		const usageMetadata: GeminiBidiUsageMetadata | undefined = payload.usageMetadata
+			? {
+					...(payload.usageMetadata.promptTokenCount !== undefined
+						? { promptTokenCount: payload.usageMetadata.promptTokenCount }
+						: {}),
+					...(payload.usageMetadata.responseTokenCount !== undefined
+						? { responseTokenCount: payload.usageMetadata.responseTokenCount }
+						: {}),
+					...(payload.usageMetadata.totalTokenCount !== undefined
+						? { totalTokenCount: payload.usageMetadata.totalTokenCount }
+						: {}),
+					...(payload.usageMetadata.cachedContentTokenCount !== undefined
+						? { cachedContentTokenCount: payload.usageMetadata.cachedContentTokenCount }
+						: {}),
+					...(payload.usageMetadata.thoughtsTokenCount !== undefined
+						? { thoughtsTokenCount: payload.usageMetadata.thoughtsTokenCount }
+						: {}),
+				}
+			: undefined;
+		const extraMeta = {
+			...(goAway ? { goAway } : {}),
+			...(sessionResumptionUpdate ? { sessionResumptionUpdate } : {}),
+			...(usageMetadata ? { usageMetadata } : {}),
+		};
+
 		const serverContent = payload.serverContent;
 		if (serverContent) {
 			const isTurnComplete = Boolean(serverContent.turnComplete);
+			const isInterrupted = serverContent.interrupted === true;
 
 			// 1. Interim user input transcription
 			if (
@@ -141,12 +212,14 @@ export function parseBidiServerMessage(
 				return {
 					isSetupComplete: false,
 					turnComplete: isTurnComplete,
+					...(isInterrupted ? { interrupted: true } : {}),
 					transcript: {
 						type: "interim",
 						text,
 						timestampMs: Date.now(),
 						raw: payload,
 					},
+					...extraMeta,
 				};
 			}
 
@@ -159,21 +232,32 @@ export function parseBidiServerMessage(
 				return {
 					isSetupComplete: false,
 					turnComplete: isTurnComplete,
+					...(isInterrupted ? { interrupted: true } : {}),
 					transcript: {
 						type: "final",
 						text,
 						timestampMs: Date.now(),
 						raw: payload,
 					},
+					...extraMeta,
 				};
 			}
 
-			if (isTurnComplete) {
+			if (isTurnComplete || isInterrupted) {
 				return {
 					isSetupComplete: false,
-					turnComplete: true,
+					turnComplete: isTurnComplete,
+					...(isInterrupted ? { interrupted: true } : {}),
+					...extraMeta,
 				};
 			}
+		}
+
+		if (goAway || sessionResumptionUpdate || usageMetadata) {
+			return {
+				isSetupComplete: false,
+				...extraMeta,
+			};
 		}
 
 		return null;
@@ -247,6 +331,9 @@ export class GeminiBidiBridge extends EventEmitter {
 	private activeGuard: PreparedAiOutboundGuard | null = null;
 	private guardConnectedAtMs: number | null = null;
 	private guardFinalized = false;
+	private sessionResumeHandle: string | null = null;
+	private lastUsageMetadata: GeminiBidiUsageMetadata | null = null;
+	private isResumingFromGoAway = false;
 
 	constructor(options: GeminiBidiBridgeOptions = {}) {
 		super();
@@ -277,6 +364,14 @@ export class GeminiBidiBridge extends EventEmitter {
 
 	public get activeKeyFingerprint(): string | null {
 		return this.currentKey?.fingerprint ?? null;
+	}
+
+	public get sessionResumptionHandle(): string | null {
+		return this.sessionResumeHandle;
+	}
+
+	public get latestUsageMetadata(): GeminiBidiUsageMetadata | null {
+		return this.lastUsageMetadata;
 	}
 
 	public get ready(): boolean {
@@ -470,6 +565,7 @@ export class GeminiBidiBridge extends EventEmitter {
 						model: this.options.model,
 						specialty: this.options.specialty,
 						customTerms: this.options.customTerms,
+						resumeHandle: this.sessionResumeHandle,
 					});
 					socket.send(JSON.stringify(setupPayload));
 				} catch (sendErr) {
@@ -533,6 +629,45 @@ export class GeminiBidiBridge extends EventEmitter {
 			}
 			this.safeEmitError(new Error(`[Gemini Live STT ${code}]: ${message}`));
 			return;
+		}
+
+		if (parsed.sessionResumptionUpdate?.newHandle) {
+			this.sessionResumeHandle = parsed.sessionResumptionUpdate.newHandle;
+			this.emit("session_resumption_update", {
+				newHandle: parsed.sessionResumptionUpdate.newHandle,
+				resumable: parsed.sessionResumptionUpdate.resumable ?? true,
+				timestampMs: Date.now(),
+			});
+		}
+
+		if (parsed.usageMetadata) {
+			this.lastUsageMetadata = parsed.usageMetadata;
+			this.emit("usage_metadata", parsed.usageMetadata);
+		}
+
+		if (parsed.goAway) {
+			logger.warn(
+				{ timeLeft: parsed.goAway.timeLeft, hasResumeHandle: Boolean(this.sessionResumeHandle) },
+				"Gemini Live BiDi received goAway warning",
+			);
+			this.emit("go_away", {
+				...(parsed.goAway.timeLeft !== undefined
+					? { timeLeft: parsed.goAway.timeLeft }
+					: {}),
+				resumeHandle: this.sessionResumeHandle,
+				timestampMs: Date.now(),
+			});
+			if (this.sessionResumeHandle && !this.isClosed && !this.isResumingFromGoAway) {
+				void this.resumeFromGoAway(this.sessionResumeHandle);
+			}
+		}
+
+		if (parsed.interrupted) {
+			this.currentInterimText = "";
+			this.emit("interrupted", {
+				finalText: this.fullFinalizedText,
+				timestampMs: Date.now(),
+			});
 		}
 
 		if (parsed.transcript) {
@@ -600,6 +735,7 @@ export class GeminiBidiBridge extends EventEmitter {
 
 		if (this.isClosed) {
 			this.clearReconnectTimer();
+			void this.finalizeActiveGuard(this.guardConnectedAtMs !== null);
 			this.emit("close", code, reason);
 			return;
 		}
@@ -636,6 +772,7 @@ export class GeminiBidiBridge extends EventEmitter {
 			return;
 		}
 
+		void this.finalizeActiveGuard(this.guardConnectedAtMs !== null);
 		this.emit("close", code, reason);
 	}
 
@@ -652,11 +789,13 @@ export class GeminiBidiBridge extends EventEmitter {
 
 		if (this.options.apiKey || this.usingSealedGateway) {
 			// Manual BYOK key or Sealed VPS Gateway — no local key pool rotation
+			void this.finalizeActiveGuard(this.guardConnectedAtMs !== null);
 			this.safeEmitError(triggerError);
 			return;
 		}
 
 		if (this.reconnectAttempts >= this.maxRetries) {
+			void this.finalizeActiveGuard(this.guardConnectedAtMs !== null);
 			this.safeEmitError(
 				new Error(
 					`[GeminiBidiBridge] Max key rotation retries (${this.maxRetries}) exceeded. Last error: ${triggerError.message}`,
@@ -778,21 +917,62 @@ export class GeminiBidiBridge extends EventEmitter {
 		this.sendAudioChunkDirect(buffer);
 	}
 
+	private async resumeFromGoAway(handle: string): Promise<void> {
+		if (this.isClosed || this.isResumingFromGoAway) return;
+		this.isResumingFromGoAway = true;
+		this.clearReconnectTimer();
+
+		const oldSocket = this.ws;
+		this.ws = null;
+		this.isConnected = false;
+		this.isSetupDone = false;
+
+		if (oldSocket) {
+			try {
+				this.detachSocketListeners(oldSocket);
+				oldSocket.on("error", (err) => {
+					logger.debug({ err: safeLogError(err) }, "Ignored error on closing socket during goAway resume");
+				});
+				oldSocket.close(1000, "GoAway Resume");
+			} catch (err) {
+				logger.debug({ err: safeLogError(err) }, "Failed to close previous Bidi socket during goAway resume");
+			}
+		}
+
+		try {
+			await this.initiateSocketConnection();
+			this.emit("session_resumed", {
+				handle,
+				timestampMs: Date.now(),
+			});
+		} catch (err) {
+			logger.warn({ err: safeLogError(err) }, "Gemini Live BiDi goAway resume failed");
+			await this.finalizeActiveGuard(this.guardConnectedAtMs !== null);
+			this.safeEmitError(err instanceof Error ? err : new Error(String(err)));
+		} finally {
+			this.isResumingFromGoAway = false;
+		}
+	}
+
 	/**
-	 * Informs the Gemini service that the current audio turn is complete.
+	 * Informs the Gemini Live service that the current audio stream segment has ended.
+	 * Flushes any queued PCM frames first so trailing speech is never clipped.
 	 */
 	public endAudioStream(): void {
 		if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+			if (this.ready && this.queuedChunksCount > 0) {
+				this.flushQueuedAudio();
+			}
 			try {
 				this.ws.send(
 					JSON.stringify({
-						clientContent: {
-							turnComplete: true,
+						realtimeInput: {
+							audioStreamEnd: true,
 						},
 					}),
 				);
 			} catch (err) {
-				logger.debug({ err: safeLogError(err) }, "Failed to send Bidi turnComplete frame");
+				logger.debug({ err: safeLogError(err) }, "Failed to send Bidi audioStreamEnd frame");
 			}
 		}
 	}

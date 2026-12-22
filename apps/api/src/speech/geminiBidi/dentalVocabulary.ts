@@ -142,6 +142,8 @@ export function buildBidiSetupFrame(options?: {
 	model?: string | undefined;
 	specialty?: DentalSpecialty | null | undefined;
 	customTerms?: string[] | undefined;
+	resumeHandle?: string | null | undefined;
+	enableContextWindowCompression?: boolean | undefined;
 }): GeminiBidiSetupFrame {
 	const model =
 		options?.model ||
@@ -154,6 +156,11 @@ export function buildBidiSetupFrame(options?: {
 		options?.customTerms,
 	);
 
+	const cleanResumeHandle =
+		typeof options?.resumeHandle === "string" && options.resumeHandle.trim().length > 0
+			? options.resumeHandle.trim()
+			: undefined;
+
 	return {
 		setup: {
 			model,
@@ -163,6 +170,10 @@ export function buildBidiSetupFrame(options?: {
 			systemInstruction: {
 				parts: [{ text: systemInstructionText }],
 			},
+			sessionResumption: cleanResumeHandle ? { handle: cleanResumeHandle } : {},
+			...(options?.enableContextWindowCompression !== false
+				? { contextWindowCompression: { slidingWindow: {} } }
+				: {}),
 		},
 	};
 }

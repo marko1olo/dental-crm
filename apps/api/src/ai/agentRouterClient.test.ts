@@ -19,7 +19,16 @@ import {
 	MIN_REASONING_MAX_TOKENS,
 } from "./agentRouterClient.js";
 import { AiPrivacySession } from "./privacy/index.js";
-import type { AgentRouterClientConfig } from "./router/routerTypes.js";
+import type { AgentRouterClientConfig, RouterRecordUsageInput } from "./router/routerTypes.js";
+import {
+	buildChatPayload,
+	isGroqModel,
+	modelForbidsTemperature,
+	resolveEffectiveKeys,
+	supportsStreamIncludeUsage,
+	validateUniversalApiKeyLive,
+} from "./router/modelAdapters.js";
+import { readSseStream } from "./router/streamParser.js";
 
 function unitGuardOptions(): Pick<AgentRouterClientConfig, "prepareGuard" | "recordUsage" | "releaseReservation"> {
 	return {
@@ -153,14 +162,14 @@ test("AgentRouterClient enforces clinical defaults: temperature 0.2 and max_toke
 		assert.equal(capturedBody.max_tokens, MIN_REASONING_MAX_TOKENS);
 		assert.equal(capturedBody.model, DEFAULT_AGENTROUTER_MODEL);
 
-		// Case 2: Attempting low max_tokens (e.g. 500) gets raised to MIN_REASONING_MAX_TOKENS (4096)
+		// Case 2: Explicit low max_tokens (e.g. 500) must be respected instead of forced to 4096
 		await client.createChatCompletion({
 			messages: [{ role: "user", content: "Короткий ответ" }],
 			max_tokens: 500,
 			temperature: 0.1,
 		});
 
-		assert.equal(capturedBody.max_tokens, MIN_REASONING_MAX_TOKENS);
+		assert.equal(capturedBody.max_tokens, 500);
 		assert.equal(capturedBody.temperature, 0.1);
 	} finally {
 		if (prevAllowDirect === undefined) delete process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
@@ -672,4 +681,318 @@ test("AgentRouterClient connects and prioritizes GOOGLE_API_KEYS / GEMINI_API_KE
 		if (prevAllowDirect === undefined) delete process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
 		else process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = prevAllowDirect;
 	}
+});
+
+test("Neon-18: openrouter/deepseek routing, isGroqModel, User-Agent, stream_options, and temperature guard", async () => {
+	const prevDeepSeek = process.env.DEEPSEEK_API_KEY;
+	const prevOpenRouter = process.env.OPENROUTER_API_KEY;
+	const prevGroq = process.env.GROQ_API_KEY;
+	const prevGemini = process.env.GEMINI_API_KEY;
+
+	try {
+		process.env.DEEPSEEK_API_KEY = "sk-ds-env-key-1";
+		process.env.OPENROUTER_API_KEY = "sk-or-env-key-2";
+		process.env.GROQ_API_KEY = "gsk-groq-env-key-3";
+		process.env.GEMINI_API_KEY = "AIza-gem-env-key-4";
+
+		assert.equal(isGroqModel("qwen/qwen3.5-flash"), false);
+		assert.equal(isGroqModel("qwen/qwen3.6-27b"), false);
+		assert.equal(isGroqModel("meta-llama/llama-3.3-70b-instruct:free"), false);
+		assert.equal(isGroqModel("llama-3.3-70b-versatile"), true);
+		assert.equal(isGroqModel("groq/compound"), true);
+
+		assert.deepEqual(
+			resolveEffectiveKeys("qwen/qwen3.5-flash", [], "openrouter"),
+			["sk-or-env-key-2"],
+		);
+		assert.deepEqual(
+			resolveEffectiveKeys("google/gemini-4-hydrogen", [], "openrouter"),
+			["sk-or-env-key-2"],
+		);
+		assert.deepEqual(
+			resolveEffectiveKeys("deepseek-flash", [], "deepseek"),
+			["sk-ds-env-key-1"],
+		);
+		assert.deepEqual(
+			resolveEffectiveKeys("deepseek-v4-pro", []),
+			["sk-ds-env-key-1"],
+		);
+
+		let capturedOrUrl = "";
+		let capturedOrUa = "";
+		let capturedOrBody: Record<string, unknown> = {};
+		const orRes = await validateUniversalApiKeyLive(
+			"openrouter",
+			"sk-or-test-probe",
+			undefined,
+			undefined,
+			async (url, init) => {
+				capturedOrUrl = String(url);
+				const headers = new Headers(init?.headers);
+				capturedOrUa = headers.get("user-agent") ?? "";
+				capturedOrBody = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+				return new Response(JSON.stringify({ choices: [{ message: { content: "pong" } }] }), {
+					status: 200,
+					headers: { "Content-Type": "application/json" },
+				});
+			},
+		);
+		assert.equal(orRes.valid, true);
+		assert.equal(capturedOrUrl, "https://openrouter.ai/api/v1/chat/completions");
+		assert.equal(capturedOrBody.model, "qwen/qwen3.5-flash");
+		assert.equal(capturedOrUa, "DENTE-CRM/1.0");
+		assert.ok(!capturedOrUa.includes("opencode"));
+
+		const ep = resolveRequestEndpoint("deepseek-flash", "https://api.deepseek.com/v1", "sk-ds", true, true);
+		assert.equal(ep.headers["User-Agent"], "DENTE-CRM/1.0");
+		assert.equal(ep.headers["User-Agent"]?.includes("opencode"), false);
+
+		assert.equal(supportsStreamIncludeUsage("deepseek-flash", "deepseek"), true);
+		assert.equal(supportsStreamIncludeUsage("qwen/qwen3.5-flash", "openrouter"), true);
+		assert.equal(supportsStreamIncludeUsage("qwen/qwen3.5-flash:free", "openrouter"), false);
+		assert.equal(supportsStreamIncludeUsage("llama3.1:8b", "ollama", "http://127.0.0.1:11434/v1"), false);
+		assert.equal(supportsStreamIncludeUsage("qwen3:8b", "vllm", "http://127.0.0.1:8000/v1"), false);
+		assert.equal(supportsStreamIncludeUsage("qwen3:8b", "sglang", "http://127.0.0.1:8000/v1"), false);
+		assert.equal(supportsStreamIncludeUsage("custom-model", "custom", "https://proxy.example/v1"), false);
+		assert.equal(supportsStreamIncludeUsage("yandexgpt", "yandexgpt", "https://relay.dentecrm.ru/rf-gateway/v1"), false);
+		assert.deepEqual(resolveEffectiveKeys("qwen3:8b", [], "vllm", "http://127.0.0.1:8000/v1"), ["ollama"]);
+		assert.deepEqual(resolveEffectiveKeys("qwen3:8b", [], "sglang", "http://127.0.0.1:8000/v1"), ["ollama"]);
+
+		assert.equal(modelForbidsTemperature("deepseek-reasoner"), true);
+		assert.equal(modelForbidsTemperature("o3-mini"), true);
+		assert.equal(modelForbidsTemperature("deepseek-flash"), false);
+
+		const dsPayload = buildChatPayload(
+			{
+				model: "deepseek-reasoner",
+				provider: "deepseek",
+				max_tokens: 256,
+				temperature: 0.2,
+				messages: [{ role: "user", content: "Краткий разбор" }],
+			},
+			DEFAULT_AGENTROUTER_MODEL,
+			true,
+		);
+		assert.equal(dsPayload.max_tokens, 256);
+		assert.equal("temperature" in dsPayload, false);
+		assert.deepEqual(dsPayload.stream_options, { include_usage: true });
+
+		const freePayload = buildChatPayload(
+			{
+				model: "qwen/qwen3.5-flash:free",
+				provider: "openrouter",
+				max_tokens: 300,
+				messages: [{ role: "user", content: "Тест" }],
+			},
+			DEFAULT_AGENTROUTER_MODEL,
+			true,
+		);
+		assert.equal(freePayload.max_tokens, 300);
+		assert.equal("stream_options" in freePayload, false);
+	} finally {
+		if (prevDeepSeek === undefined) delete process.env.DEEPSEEK_API_KEY;
+		else process.env.DEEPSEEK_API_KEY = prevDeepSeek;
+		if (prevOpenRouter === undefined) delete process.env.OPENROUTER_API_KEY;
+		else process.env.OPENROUTER_API_KEY = prevOpenRouter;
+		if (prevGroq === undefined) delete process.env.GROQ_API_KEY;
+		else process.env.GROQ_API_KEY = prevGroq;
+		if (prevGemini === undefined) delete process.env.GEMINI_API_KEY;
+		else process.env.GEMINI_API_KEY = prevGemini;
+	}
+});
+
+test("Neon-18: AgentRouterClient forwards cachedPromptTokens and reasoningTokens to recordUsage", async () => {
+	const recorded: RouterRecordUsageInput[] = [];
+	const prevAllowDirect = process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
+	process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = "1";
+	try {
+		// 1. Non-streaming DeepSeek prompt_cache_hit_tokens + completion_tokens_details.reasoning_tokens
+		const nonStreamClient = new AgentRouterClient({
+			...unitGuardOptions(),
+			apiKeys: ["sk-ds-usage-1"],
+			recordUsage: async (input) => {
+				recorded.push(input);
+			},
+			fetchFn: async () =>
+				new Response(
+					JSON.stringify({
+						id: "chatcmpl-usage-1",
+						object: "chat.completion",
+						created: 1728000000,
+						model: "deepseek-flash",
+						choices: [
+							{
+								index: 0,
+								message: { role: "assistant", content: "Осмотр завершён." },
+								finish_reason: "stop",
+							},
+						],
+						usage: {
+							prompt_tokens: 1000,
+							completion_tokens: 250,
+							total_tokens: 1250,
+							prompt_cache_hit_tokens: 800,
+							completion_tokens_details: { reasoning_tokens: 120 },
+						},
+					}),
+					{ status: 200, headers: { "Content-Type": "application/json" } },
+				),
+		});
+
+		await nonStreamClient.createChatCompletion({
+			model: "deepseek-flash",
+			provider: "deepseek",
+			baseUrl: "https://api.deepseek.com/v1",
+			messages: [{ role: "user", content: "Итог осмотра" }],
+		});
+
+		assert.equal(recorded.length, 1);
+		assert.equal(recorded[0]?.promptTokens, 1000);
+		assert.equal(recorded[0]?.completionTokens, 250);
+		assert.equal(recorded[0]?.cachedPromptTokens, 800);
+		assert.equal(recorded[0]?.reasoningTokens, 120);
+
+		// 2. Streaming SSE OpenAI-compat cached_tokens + reasoning_tokens + stream_options.include_usage
+		let capturedStreamBody: Record<string, unknown> = {};
+		const streamClient = new AgentRouterClient({
+			...unitGuardOptions(),
+			apiKeys: ["sk-ds-usage-2"],
+			recordUsage: async (input) => {
+				recorded.push(input);
+			},
+			fetchFn: async (_url, init) => {
+				capturedStreamBody = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+				const sse = [
+					'data: {"id":"chatcmpl-usage-2","model":"deepseek-flash","choices":[{"index":0,"delta":{"content":"Готово."}}]}\n\n',
+					'data: {"id":"chatcmpl-usage-2","model":"deepseek-flash","choices":[],"usage":{"prompt_tokens":500,"completion_tokens":80,"total_tokens":580,"prompt_tokens_details":{"cached_tokens":999},"completion_tokens_details":{"reasoning_tokens":30}}}\n\n',
+					"data: [DONE]\n\n",
+				].join("");
+				return new Response(sse, {
+					status: 200,
+					headers: { "Content-Type": "text/event-stream" },
+				});
+			},
+		});
+
+		await streamClient.createStreamingChatCompletion({
+			model: "deepseek-flash",
+			provider: "deepseek",
+			baseUrl: "https://api.deepseek.com/v1",
+			messages: [{ role: "user", content: "Статус" }],
+		});
+
+		assert.deepEqual(capturedStreamBody.stream_options, { include_usage: true });
+		assert.equal(recorded.length, 2);
+		assert.equal(recorded[1]?.cachedPromptTokens, 500, "cachedPromptTokens must be clamped to promptTokens");
+		assert.equal(recorded[1]?.reasoningTokens, 30);
+	} finally {
+		if (prevAllowDirect === undefined) delete process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
+		else process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = prevAllowDirect;
+	}
+});
+
+test("Neon-18: streamParser suppresses split DSML/tool_call across 4 chunks and preserves pH < 5.5 and < 1 мм", async () => {
+	const encoder = new TextEncoder();
+
+	// Case 1: Split `<｜DSML｜` across 4 tiny chunks
+	const leakedSse = [
+		'data: {"choices":[{"delta":{"content":"Ответ врачу: <"}}]}\n\n',
+		'data: {"choices":[{"delta":{"content":"｜D"}}]}\n\n',
+		'data: {"choices":[{"delta":{"content":"SM"}}]}\n\n',
+		'data: {"choices":[{"delta":{"content":"L｜function_calls><invoke name=\\"bad\\">"}}]}\n\n',
+		'data: {"choices":[{"delta":{"content":"скрытый хвост"}}]}\n\n',
+		"data: [DONE]\n\n",
+	].join("");
+	const leakedChunks: string[] = [];
+	const leakedRes = await readSseStream(
+		new ReadableStream<Uint8Array>({
+			start(controller) {
+				controller.enqueue(encoder.encode(leakedSse));
+				controller.close();
+			},
+		}),
+		"deepseek-flash",
+		{ onChunk: (chunk) => leakedChunks.push(chunk) },
+	);
+	assert.equal(leakedChunks.join(""), "Ответ врачу: ");
+	assert.equal(leakedRes.choices[0]?.message.content, "Ответ врачу:");
+	assert.equal(leakedRes.choices[0]?.finish_reason, "MALFORMED_NATIVE_TOOL_CALL");
+
+	// Case 2: Split `<tool_call>` across 4 chunks
+	const leakedToolSse = [
+		'data: {"choices":[{"delta":{"content":"Начало <to"}}]}\n\n',
+		'data: {"choices":[{"delta":{"content":"ol_"}}]}\n\n',
+		'data: {"choices":[{"delta":{"content":"cal"}}]}\n\n',
+		'data: {"choices":[{"delta":{"content":"l>{\\"name\\":\\"x\\"}"}}]}\n\n',
+		"data: [DONE]\n\n",
+	].join("");
+	const leakedToolChunks: string[] = [];
+	const leakedToolRes = await readSseStream(
+		new ReadableStream<Uint8Array>({
+			start(controller) {
+				controller.enqueue(encoder.encode(leakedToolSse));
+				controller.close();
+			},
+		}),
+		"qwen/qwen3.5-flash",
+		{ onChunk: (chunk) => leakedToolChunks.push(chunk) },
+	);
+	assert.equal(leakedToolChunks.join(""), "Начало ");
+	assert.equal(leakedToolRes.choices[0]?.finish_reason, "MALFORMED_NATIVE_TOOL_CALL");
+
+	// Case 3: Single-character streaming of clinical comparisons must NOT trigger suppression
+	const benignText = "При pH < 5.5 и зазоре < 1 мм, 2 < 3.";
+	const benignSse =
+		Array.from(benignText)
+			.map((ch) => `data: ${JSON.stringify({ choices: [{ delta: { content: ch } }] })}\n\n`)
+			.join("") + "data: [DONE]\n\n";
+	const benignChunks: string[] = [];
+	const benignRes = await readSseStream(
+		new ReadableStream<Uint8Array>({
+			start(controller) {
+				controller.enqueue(encoder.encode(benignSse));
+				controller.close();
+			},
+		}),
+		"deepseek-flash",
+		{ onChunk: (chunk) => benignChunks.push(chunk) },
+	);
+	assert.equal(benignChunks.join(""), benignText);
+	assert.equal(benignRes.choices[0]?.message.content, benignText);
+	assert.equal(benignRes.choices[0]?.finish_reason, "stop");
+});
+
+test("Neon-18: streamParser separates tool_calls with duplicate index:0 and handles missing id/index", async () => {
+	const encoder = new TextEncoder();
+	const sse = [
+		'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_a","type":"function","function":{"name":"patient_search","arguments":"{\\"q\\":\\"Иванов\\"}"}}]}}]}\n\n',
+		'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_b","type":"function","function":{"name":"get_schedule","arguments":"{\\"date\\":"}}]}}]}\n\n',
+		'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\\"2026-12-23\\"}"}}]}}]}\n\n',
+		'data: {"choices":[{"delta":{"tool_calls":[{"type":"function","function":{"name":"ping_status","arguments":"{}"}}]}}]}\n\n',
+		'data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}\n\n',
+		"data: [DONE]\n\n",
+	].join("");
+
+	const res = await readSseStream(
+		new ReadableStream<Uint8Array>({
+			start(controller) {
+				controller.enqueue(encoder.encode(sse));
+				controller.close();
+			},
+		}),
+		"ollama-qwen",
+		{},
+	);
+
+	const calls = res.choices[0]?.message.tool_calls ?? [];
+	assert.equal(calls.length, 3);
+	assert.equal(calls[0]?.id, "call_a");
+	assert.equal(calls[0]?.function.name, "patient_search");
+	assert.equal(calls[0]?.function.arguments, '{"q":"Иванов"}');
+	assert.equal(calls[1]?.id, "call_b");
+	assert.equal(calls[1]?.function.name, "get_schedule");
+	assert.equal(calls[1]?.function.arguments, '{"date":"2026-12-23"}');
+	assert.ok((calls[2]?.id ?? "").startsWith("call_"));
+	assert.equal(calls[2]?.function.name, "ping_status");
+	assert.equal(calls[2]?.function.arguments, "{}");
 });

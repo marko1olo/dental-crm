@@ -11,7 +11,10 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import { useShortDictation } from "../useShortDictation";
-import { useUnifiedDictation } from "../useUnifiedDictation";
+import {
+	resolveSpeechGatewayHealthSummary,
+	useUnifiedDictation,
+} from "../useUnifiedDictation";
 import { useSettingsStore } from "../../store/settingsStore";
 import { useCopilotStore } from "../../store/copilotStore";
 import { AudioStreamTransport, type AudioTransportHost } from "../../services/voice/audioClient/audioStreamTransport";
@@ -189,5 +192,94 @@ describe("F5 useUnifiedDictation & Gemini-First Auth Contracts (6G)", () => {
 			Reflect.set(globalThis, "WebSocket", origWebSocket);
 			globalThis.fetch = origFetch;
 		}
+	});
+
+	it("reports Потоковая диктовка only when geminiReady is true and Серверное распознавание for whisperReady", () => {
+		const geminiUp = resolveSpeechGatewayHealthSummary(
+			{
+				serverTranscriptionEnabled: true,
+				totalAvailableKeys: 1,
+				providers: [{ providerId: "gemini_live", healthLevel: "ready" }],
+			},
+			false,
+			true,
+		);
+		assert.equal(geminiUp.cloudReady, true);
+		assert.equal(geminiUp.geminiReady, true);
+		assert.equal(geminiUp.activeProviderLabel, "Потоковая диктовка");
+
+		const whisperOnly = resolveSpeechGatewayHealthSummary(
+			{
+				serverTranscriptionEnabled: true,
+				totalAvailableKeys: 1,
+				providers: [
+					{ providerId: "gemini_live", healthLevel: "unavailable" },
+					{ providerId: "groq_whisper", healthLevel: "ready" },
+				],
+			},
+			false,
+			true,
+		);
+		assert.equal(whisperOnly.cloudReady, true);
+		assert.equal(whisperOnly.geminiReady, false);
+		assert.equal(whisperOnly.whisperReady, true);
+		assert.equal(whisperOnly.activeProviderLabel, "Серверное распознавание");
+
+		const onDeviceFallback = resolveSpeechGatewayHealthSummary(
+			{
+				serverTranscriptionEnabled: false,
+				totalAvailableKeys: 0,
+				providers: [],
+			},
+			true,
+			false,
+		);
+		assert.equal(onDeviceFallback.cloudReady, false);
+		assert.equal(onDeviceFallback.activeProviderLabel, "Локальный голосовой модуль");
+	});
+
+	it("coalesces double-tap UnifiedAudioClient.stop() calls onto the same in-flight stop promise", async () => {
+		const client = new UnifiedAudioClient({
+			preferredMode: "server_whisper",
+			autoFallback: false,
+		});
+		let stopCalls = 0;
+		let cleanupCalls = 0;
+		let resolveTranscribe: (() => void) | null = null;
+		const transcribePromise = new Promise<void>((resolve) => {
+			resolveTranscribe = resolve;
+		});
+
+		const fakeStreamManager = {
+			stop: () => {
+				stopCalls += 1;
+				return new Int16Array([100, -100, 200]);
+			},
+			dispose: () => {},
+		};
+		const fakeTransport = {
+			transcribePcmViaServerWhisper: async () => {
+				await transcribePromise;
+			},
+			cleanupBackend: () => {
+				cleanupCalls += 1;
+			},
+			clearBufferedPcmChunks: () => {},
+		};
+
+		Reflect.set(client, "state", "listening");
+		Reflect.set(client, "streamManager", fakeStreamManager);
+		Reflect.set(client, "transport", fakeTransport);
+
+		const stop1 = client.stop();
+		const stop2 = client.stop();
+		assert.equal(stop1, stop2);
+		resolveTranscribe?.();
+		await Promise.all([stop1, stop2]);
+
+		assert.equal(stopCalls, 1);
+		assert.equal(cleanupCalls, 1);
+		assert.equal(client.getState(), "idle");
+		client.dispose();
 	});
 });

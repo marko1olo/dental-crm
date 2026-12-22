@@ -49,6 +49,48 @@ const DICTATION_MODE_LABELS: Record<UnifiedAudioMode, string> = {
 	browser_speech: "Браузерная диктовка (требует сеть)",
 };
 
+export function resolveSpeechGatewayHealthSummary(
+	report: Record<string, unknown>,
+	onDeviceReady: boolean,
+	isOnline: boolean,
+): SpeechGatewayHealthSummary {
+	const providers = Array.isArray(report.providers)
+		? report.providers.filter(isSpeechProviderRecord)
+		: [];
+	const gemini = providers.find((p) => String(p.providerId || "").includes("gemini"));
+	const whisper = providers.find(
+		(p) => String(p.providerId || "").includes("whisper") || String(p.providerId || "").includes("groq"),
+	);
+	const geminiReady = Boolean(gemini && (gemini.healthLevel === "ready" || gemini.safeToUseInVisit));
+	const whisperReady = Boolean(whisper && (whisper.healthLevel === "ready" || whisper.safeToUseInVisit));
+	const availableKeys = typeof report.totalAvailableKeys === "number" ? report.totalAvailableKeys : 0;
+	const serverEnabled = report.serverTranscriptionEnabled !== false;
+	const cloudReady = isOnline && serverEnabled && (geminiReady || whisperReady || availableKeys > 0);
+	const activeProviderLabel = cloudReady
+		? geminiReady
+			? DICTATION_MODE_LABELS.gemini_live
+			: DICTATION_MODE_LABELS.server_whisper
+		: onDeviceReady
+			? DICTATION_MODE_LABELS.on_device_stt
+			: DICTATION_MODE_LABELS.browser_speech;
+	const fallbackReason = cloudReady
+		? null
+		: onDeviceReady
+			? "Облачное распознавание недоступно — активен локальный голосовой модуль"
+			: isOnline
+				? "Облачные ключи не настроены; используется браузерная диктовка (требует интернет)"
+				: "Нет сети и не загружен локальный голосовой модуль";
+	return {
+		checked: true,
+		cloudReady,
+		geminiReady,
+		whisperReady,
+		onDeviceReady,
+		activeProviderLabel,
+		fallbackReason,
+	};
+}
+
 function mapCopilotEngineToAudioMode(engine?: string): UnifiedAudioMode {
 	if (engine === "whisper") return "server_whisper";
 	if (engine === "on_device_stt" || engine === "vosk") return "on_device_stt";
@@ -146,42 +188,11 @@ export function useUnifiedDictation(
 			void Promise.all([fetchSpeechGatewayHealth(), fetchOnDeviceSttStatus()])
 				.then(([report, onDeviceRes]) => {
 					if (cancelled || !report) return;
-					const providers = Array.isArray(report.providers)
-						? report.providers.filter(isSpeechProviderRecord)
-						: [];
-					const gemini = providers.find((p) => String(p.providerId || "").includes("gemini"));
-					const whisper = providers.find(
-						(p) => String(p.providerId || "").includes("whisper") || String(p.providerId || "").includes("groq"),
-					);
-					const geminiReady = Boolean(gemini && (gemini.healthLevel === "ready" || gemini.safeToUseInVisit));
-					const whisperReady = Boolean(whisper && (whisper.healthLevel === "ready" || whisper.safeToUseInVisit));
 					const onDeviceReady = isOnDeviceSttRunnable(onDeviceRes.status);
-					const availableKeys = typeof report.totalAvailableKeys === "number" ? report.totalAvailableKeys : 0;
-					const serverEnabled = report.serverTranscriptionEnabled !== false;
 					const isOnline = typeof navigator === "undefined" || navigator.onLine !== false;
-					const cloudReady = isOnline && serverEnabled && (geminiReady || whisperReady || availableKeys > 0);
-					const activeProviderLabel = cloudReady
-						? "Потоковая диктовка"
-						: onDeviceReady
-							? DICTATION_MODE_LABELS.on_device_stt
-							: DICTATION_MODE_LABELS.browser_speech;
-					const fallbackReason = cloudReady
-						? null
-						: onDeviceReady
-							? "Облачное распознавание недоступно — активен локальный голосовой модуль"
-							: isOnline
-								? "Облачные ключи не настроены; используется браузерная диктовка (требует интернет)"
-								: "Нет сети и не загружен локальный голосовой модуль";
-					setSpeechHealth({
-						checked: true,
-						cloudReady,
-						geminiReady,
-						whisperReady,
-						onDeviceReady,
-						activeProviderLabel,
-						fallbackReason,
-					});
-					if (!cloudReady && !options.preferredMode && options.autoFallback !== false && clientRef.current) {
+					const summary = resolveSpeechGatewayHealthSummary(report, onDeviceReady, isOnline);
+					setSpeechHealth(summary);
+					if (!summary.cloudReady && !options.preferredMode && options.autoFallback !== false && clientRef.current) {
 						clientRef.current.setMode(onDeviceReady ? "on_device_stt" : "browser_speech");
 					}
 				})

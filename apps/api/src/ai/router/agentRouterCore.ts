@@ -15,8 +15,10 @@ import {
 	type AgentRouterChatResponse,
 	type AgentRouterClientConfig,
 	type AgentRouterStreamCallbacks,
+	type AgentRouterUsage,
 	type KeyHealthInfo,
 	type ModelHealthInfo,
+	type RouterRecordUsageInput,
 	AgentRouterAllKeysExhaustedError,
 	AgentRouterModelOverloadedError,
 } from "./routerTypes.js";
@@ -164,6 +166,70 @@ function isAgentRouterChatResponse(
 	value: unknown,
 ): value is AgentRouterChatResponse {
 	return isPlainRecord(value) && Array.isArray(value.choices);
+}
+
+function toSafeTokenInt(value: unknown): number {
+	if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return 0;
+	return Math.min(Number.MAX_SAFE_INTEGER, Math.trunc(value));
+}
+
+function extractRouterUsageMetrics(
+	usage: AgentRouterUsage | undefined,
+	fallbackPromptTokens: number,
+	fallbackCompletionTokens: number,
+): {
+	readonly promptTokens: number;
+	readonly completionTokens: number;
+	readonly cachedPromptTokens: number;
+	readonly reasoningTokens: number;
+} {
+	const promptTokens =
+		usage && typeof usage.prompt_tokens === "number" && Number.isFinite(usage.prompt_tokens)
+			? toSafeTokenInt(usage.prompt_tokens)
+			: toSafeTokenInt(fallbackPromptTokens);
+	const completionTokens =
+		usage && typeof usage.completion_tokens === "number" && Number.isFinite(usage.completion_tokens)
+			? toSafeTokenInt(usage.completion_tokens)
+			: toSafeTokenInt(fallbackCompletionTokens);
+	const rawCached =
+		usage?.prompt_cache_hit_tokens !== undefined
+			? toSafeTokenInt(usage.prompt_cache_hit_tokens)
+			: toSafeTokenInt(usage?.prompt_tokens_details?.cached_tokens);
+	const cachedPromptTokens = Math.min(promptTokens, rawCached);
+	const reasoningTokens =
+		usage?.completion_tokens_details?.reasoning_tokens !== undefined
+			? toSafeTokenInt(usage.completion_tokens_details.reasoning_tokens)
+			: toSafeTokenInt(usage?.reasoning_tokens);
+	return {
+		promptTokens,
+		completionTokens,
+		cachedPromptTokens,
+		reasoningTokens,
+	};
+}
+
+function buildUsageRecord(
+	guard: Awaited<ReturnType<NonNullable<AgentRouterClientConfig["prepareGuard"]>>>,
+	model: string,
+	params: AgentRouterChatParams,
+	metrics: ReturnType<typeof extractRouterUsageMetrics>,
+): RouterRecordUsageInput {
+	return {
+		organizationId: guard.organizationId,
+		userId: guard.userId,
+		provider: guard.provider,
+		model,
+		feature: guard.feature,
+		privacyMode: guard.policy.privacyMode,
+		isByok: guard.isByok,
+		promptTokens: metrics.promptTokens,
+		completionTokens: metrics.completionTokens,
+		cachedPromptTokens: metrics.cachedPromptTokens,
+		reasoningTokens: metrics.reasoningTokens,
+		...(params.routingTier !== undefined ? { routingTier: params.routingTier } : {}),
+		...(params.costBucket !== undefined ? { costBucket: params.costBucket } : {}),
+		reservationId: guard.quota.reservationId,
+	};
 }
 
 function estimatePromptTokensForQuota(
@@ -456,31 +522,15 @@ export class AgentRouterClient {
 					if (!params.apiKey && !isAuthOptionalLocal) {
 						this.keyPool.noteKeySuccess(key);
 					}
-					const promptTokens =
-						data.usage?.prompt_tokens ??
-						Math.ceil(JSON.stringify(outboundParams.messages).length / 4);
-					const completionTokens =
-						data.usage?.completion_tokens ??
-						Math.ceil((data.choices?.[0]?.message?.content?.length ?? 0) / 4);
+					const usageMetrics = extractRouterUsageMetrics(
+						data.usage,
+						Math.ceil(JSON.stringify(outboundParams.messages).length / 4),
+						Math.ceil((data.choices?.[0]?.message?.content?.length ?? 0) / 4),
+					);
 					if (!params.skipUsageAccounting) {
-						await this.recordUsageFn({
-							organizationId: guard.organizationId,
-							userId: guard.userId,
-							provider: guard.provider,
-							model: data.model || targetModel,
-							feature: guard.feature,
-							privacyMode: guard.policy.privacyMode,
-							isByok: guard.isByok,
-							promptTokens,
-							completionTokens,
-							...(params.routingTier !== undefined
-								? { routingTier: params.routingTier }
-								: {}),
-							...(params.costBucket !== undefined
-								? { costBucket: params.costBucket }
-								: {}),
-							reservationId: guard.quota.reservationId,
-						});
+						await this.recordUsageFn(
+							buildUsageRecord(guard, data.model || targetModel, params, usageMetrics),
+						);
 					}
 					return data;
 				}
@@ -555,31 +605,15 @@ export class AgentRouterClient {
 					}
 					const data = restoreResponseWithPrivacy(parsedBody, guard.session);
 					if (!params.apiKey) this.keyPool.noteKeySuccess(key);
-					const promptTokens =
-						data.usage?.prompt_tokens ??
-						Math.ceil(body.length / 4);
-					const completionTokens =
-						data.usage?.completion_tokens ??
-						Math.ceil((data.choices?.[0]?.message?.content?.length ?? 0) / 4);
+					const usageMetrics = extractRouterUsageMetrics(
+						data.usage,
+						Math.ceil(body.length / 4),
+						Math.ceil((data.choices?.[0]?.message?.content?.length ?? 0) / 4),
+					);
 					if (!params.skipUsageAccounting) {
-						await this.recordUsageFn({
-							organizationId: guard.organizationId,
-							userId: guard.userId,
-							provider: guard.provider,
-							model: data.model || targetModel,
-							feature: guard.feature,
-							privacyMode: guard.policy.privacyMode,
-							isByok: guard.isByok,
-							promptTokens,
-							completionTokens,
-							...(params.routingTier !== undefined
-								? { routingTier: params.routingTier }
-								: {}),
-							...(params.costBucket !== undefined
-								? { costBucket: params.costBucket }
-								: {}),
-							reservationId: guard.quota.reservationId,
-						});
+						await this.recordUsageFn(
+							buildUsageRecord(guard, data.model || targetModel, params, usageMetrics),
+						);
 					}
 					recordModelCallOutcome({
 						slot: params.manifestSlot ?? "clinical_reasoning",
@@ -952,40 +986,27 @@ export class AgentRouterClient {
 					if (!params.apiKey && !isAuthOptionalLocal) {
 						this.keyPool.noteKeySuccess(key);
 					}
-					const promptTokens =
-						fullResponse.usage?.prompt_tokens ??
-						Math.ceil(JSON.stringify(outboundParams.messages).length / 4);
-					const completionTokens =
-						fullResponse.usage?.completion_tokens ??
-						Math.ceil(
-							(fullResponse.choices?.[0]?.message?.content?.length ?? 0) / 4,
-						);
+					const usageMetrics = extractRouterUsageMetrics(
+						fullResponse.usage,
+						Math.ceil(JSON.stringify(outboundParams.messages).length / 4),
+						Math.ceil((fullResponse.choices?.[0]?.message?.content?.length ?? 0) / 4),
+					);
 					if (!params.skipUsageAccounting) {
-						await this.recordUsageFn({
-							organizationId: guard.organizationId,
-							userId: guard.userId,
-							provider: guard.provider,
-							model: fullResponse.model || targetModel,
-							feature: guard.feature,
-							privacyMode: guard.policy.privacyMode,
-							isByok: guard.isByok,
-							promptTokens,
-							completionTokens,
-							...(params.routingTier !== undefined
-								? { routingTier: params.routingTier }
-								: {}),
-							...(params.costBucket !== undefined
-								? { costBucket: params.costBucket }
-								: {}),
-							reservationId: guard.quota.reservationId,
-						});
+						await this.recordUsageFn(
+							buildUsageRecord(guard, fullResponse.model || targetModel, params, usageMetrics),
+						);
 					}
 					callbacks.onComplete?.(fullResponse);
 					return fullResponse;
 				}
 
 				const body = JSON.stringify(
-					buildChatPayload(outboundParams, this.defaultModel, true),
+					buildChatPayload(outboundParams, this.defaultModel, true, {
+						baseUrl: effectiveBaseUrl,
+						...(params.streamIncludeUsage !== undefined
+							? { supportsStreamIncludeUsage: params.streamIncludeUsage }
+							: {}),
+					}),
 				);
 				const endpoint = resolveRequestEndpoint(
 					targetModel,
@@ -1184,32 +1205,15 @@ export class AgentRouterClient {
 					guard.session,
 				);
 				if (!params.apiKey) this.keyPool.noteKeySuccess(key);
-				const promptTokens =
-					fullResponse.usage?.prompt_tokens ?? Math.ceil(body.length / 4);
-				const completionTokens =
-					fullResponse.usage?.completion_tokens ??
-					Math.ceil(
-						(fullResponse.choices?.[0]?.message?.content?.length ?? 0) / 4,
-					);
+				const usageMetrics = extractRouterUsageMetrics(
+					fullResponse.usage,
+					Math.ceil(body.length / 4),
+					Math.ceil((fullResponse.choices?.[0]?.message?.content?.length ?? 0) / 4),
+				);
 				if (!params.skipUsageAccounting) {
-					await this.recordUsageFn({
-						organizationId: guard.organizationId,
-						userId: guard.userId,
-						provider: guard.provider,
-						model: fullResponse.model || targetModel,
-						feature: guard.feature,
-						privacyMode: guard.policy.privacyMode,
-						isByok: guard.isByok,
-						promptTokens,
-						completionTokens,
-						...(params.routingTier !== undefined
-							? { routingTier: params.routingTier }
-							: {}),
-						...(params.costBucket !== undefined
-							? { costBucket: params.costBucket }
-							: {}),
-						reservationId: guard.quota.reservationId,
-					});
+					await this.recordUsageFn(
+						buildUsageRecord(guard, fullResponse.model || targetModel, params, usageMetrics),
+					);
 				}
 				recordModelCallOutcome({
 						slot: params.manifestSlot ?? "clinical_reasoning",

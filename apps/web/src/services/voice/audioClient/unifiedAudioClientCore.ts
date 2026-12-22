@@ -78,6 +78,7 @@ export class UnifiedAudioClient {
 	private chunkIndex = 0;
 	private listeners = new Set<UnifiedAudioListener>();
 	private isDisposed = false;
+	private stopPromise: Promise<string> | null = null;
 
 	constructor(options: UnifiedAudioClientOptions = {}) {
 		this.options = resolveUnifiedAudioClientOptions(options);
@@ -361,30 +362,36 @@ export class UnifiedAudioClient {
 		this.emitFullTranscript("");
 	}
 
-	public async stop(): Promise<string> {
-		if (this.state === "idle") return this.getTranscript();
+	public stop(): Promise<string> {
+		if (this.stopPromise) return this.stopPromise;
+		if (this.state === "idle") return Promise.resolve(this.getTranscript());
 		this.setState("processing");
 
-		try {
-			if (this.streamManager) {
-				const remainingPcm = this.streamManager.stop();
-				this.streamManager = null;
-				if (remainingPcm.length > 0 && (this.currentMode === "server_whisper" || this.currentMode === "on_device_stt")) {
-					await this.transport.transcribePcmViaServerWhisper(remainingPcm);
+		const activeStop = (async (): Promise<string> => {
+			try {
+				if (this.streamManager) {
+					const remainingPcm = this.streamManager.stop();
+					this.streamManager = null;
+					if (remainingPcm.length > 0 && (this.currentMode === "server_whisper" || this.currentMode === "on_device_stt")) {
+						await this.transport.transcribePcmViaServerWhisper(remainingPcm);
+					}
 				}
+			} catch (err) {
+				this.emitError(err instanceof Error ? err : new Error(String(err)));
+			} finally {
+				this.vadDetector.reset();
+				this.transport.cleanupBackend();
+				this.clearBufferedPcmChunks();
+				this.interimText = "";
+				this.emitInterimText("");
+				this.setState("idle");
+				void soundFeedback.playMicStop();
+				this.stopPromise = null;
 			}
-		} catch (err) {
-			this.emitError(err instanceof Error ? err : new Error(String(err)));
-		} finally {
-			this.vadDetector.reset();
-			this.transport.cleanupBackend();
-			this.clearBufferedPcmChunks();
-			this.interimText = "";
-			this.emitInterimText("");
-			this.setState("idle");
-			void soundFeedback.playMicStop();
-		}
-		return this.getTranscript();
+			return this.getTranscript();
+		})();
+		this.stopPromise = activeStop;
+		return activeStop;
 	}
 
 	public cancel(): void {

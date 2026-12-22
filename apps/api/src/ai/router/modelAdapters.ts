@@ -206,6 +206,10 @@ const ON_PREM_LOCAL_PROVIDERS = new Set([
 	"whisper_local",
 	"local_whisper",
 	"local_vllm",
+	"vllm",
+	"sglang",
+	"local_sglang",
+	"local_self_hosted",
 	"lmstudio",
 	"llamacpp",
 	"vosk_local",
@@ -638,21 +642,30 @@ export async function validateUniversalApiKeyLive(
 		}
 	}
 
+	const normalizedCustomBase = customBaseUrl?.trim().replace(/\/+$/, "");
+	const openRouterBase =
+		normalizedCustomBase && prov === "openrouter" && normalizedCustomBase === "https://openrouter.ai"
+			? "https://openrouter.ai/api/v1"
+			: normalizedCustomBase;
 	const baseUrl = (
-		customBaseUrl ||
+		openRouterBase ||
 		(prov === "deepseek"
 			? "https://api.deepseek.com/v1"
-			: prov === "groq"
-				? "https://api.groq.com/openai/v1"
-				: "https://api.openai.com/v1")
+			: prov === "openrouter"
+				? "https://openrouter.ai/api/v1"
+				: prov === "groq"
+					? "https://api.groq.com/openai/v1"
+					: "https://api.openai.com/v1")
 	).replace(/\/+$/, "");
 	const model =
 		targetModel ||
 		(prov === "deepseek"
 			? "deepseek-chat"
-			: prov === "groq"
-				? "llama-3.3-70b-versatile"
-				: "gpt-4o-mini");
+			: prov === "openrouter"
+				? "qwen/qwen3.5-flash"
+				: prov === "groq"
+					? "llama-3.3-70b-versatile"
+					: "gpt-4o-mini");
 
 	try {
 		const controller = new AbortController();
@@ -663,6 +676,7 @@ export async function validateUniversalApiKeyLive(
 			method: "POST",
 			headers: {
 				"Content-Type": "application/json",
+				"User-Agent": "DENTE-CRM/1.0",
 				Authorization: `Bearer ${apiKey.trim()}`,
 			},
 			body: JSON.stringify({
@@ -710,17 +724,87 @@ export async function validateUniversalApiKeyLive(
 	}
 }
 
+function collectUniqueEnvKeys(envValues: readonly (string | undefined)[]): string[] {
+	const candidates: string[] = [];
+	for (const envVal of envValues) {
+		if (!envVal || typeof envVal !== "string") continue;
+		for (const k of envVal.split(",")) {
+			const trimmed = k.trim();
+			if (trimmed.length > 0 && !candidates.includes(trimmed)) {
+				candidates.push(trimmed);
+			}
+		}
+	}
+	return candidates;
+}
+
+/**
+ * Checks whether the given model name belongs to DeepSeek provider family.
+ */
+export function isDeepSeekModel(model?: string | null): boolean {
+	if (!model || typeof model !== "string") return false;
+	const lower = model.trim().toLowerCase();
+	return lower.includes("deepseek");
+}
+
+/**
+ * Checks whether the given model name targets OpenRouter (provider-prefixed or `:free` models).
+ */
+export function isOpenRouterModel(model?: string | null): boolean {
+	if (!model || typeof model !== "string") return false;
+	const lower = model.trim().toLowerCase();
+	if (!lower) return false;
+	return (
+		lower.includes("openrouter") ||
+		lower.includes(":free") ||
+		lower.startsWith("qwen/") ||
+		lower.startsWith("z-ai/") ||
+		lower.startsWith("moonshotai/") ||
+		lower.startsWith("meta-llama/") ||
+		lower.startsWith("mistralai/")
+	);
+}
+
+/**
+ * Collects DeepSeek API key candidates from environment variables without throwing.
+ */
+export function getDeepSeekApiKeyCandidates(explicitKey?: string | null): string[] {
+	if (explicitKey && typeof explicitKey === "string" && explicitKey.trim()) {
+		return [explicitKey.trim()];
+	}
+	return collectUniqueEnvKeys([
+		process.env.DEEPSEEK_API_KEY,
+		process.env.DEEPSEEK_API_KEYS,
+	]);
+}
+
+/**
+ * Collects OpenRouter API key candidates from environment variables without throwing.
+ */
+export function getOpenRouterApiKeyCandidates(explicitKey?: string | null): string[] {
+	if (explicitKey && typeof explicitKey === "string" && explicitKey.trim()) {
+		return [explicitKey.trim()];
+	}
+	return collectUniqueEnvKeys([
+		process.env.OPENROUTER_API_KEY,
+		process.env.OPENROUTER_API_KEYS,
+	]);
+}
+
 /**
  * Checks whether the given model name belongs to Groq provider family.
+ * Vendor-prefixed models (e.g. `qwen/qwen3.5-flash`, `meta-llama/...:free`) are NOT Groq.
  */
 export function isGroqModel(model?: string | null): boolean {
 	if (!model || typeof model !== "string") return false;
-	const lower = model.toLowerCase();
+	const lower = model.trim().toLowerCase();
+	if (!lower) return false;
+	if (lower.startsWith("groq/")) return true;
+	if (lower.includes("/") || lower.includes(":free")) return false;
 	return (
 		lower.includes("llama") ||
 		lower.includes("mixtral") ||
 		lower.includes("gemma") ||
-		lower.includes("qwen") ||
 		lower.includes("groq")
 	);
 }
@@ -732,28 +816,14 @@ export function getGroqApiKeyCandidates(explicitKey?: string | null): string[] {
 	if (explicitKey && typeof explicitKey === "string" && explicitKey.trim()) {
 		return [explicitKey.trim()];
 	}
-
-	const candidates: string[] = [];
-	const envKeys = [
+	return collectUniqueEnvKeys([
 		process.env.GROQ_API_KEY,
 		process.env.GROQ_API_KEYS,
-	];
-
-	for (const envVal of envKeys) {
-		if (!envVal || typeof envVal !== "string") continue;
-		for (const k of envVal.split(",")) {
-			const trimmed = k.trim();
-			if (trimmed.length > 0 && !candidates.includes(trimmed)) {
-				candidates.push(trimmed);
-			}
-		}
-	}
-
-	return candidates;
+	]);
 }
 
 /**
- * Resolves effective API keys based on the targeted model (e.g. Gemini vs Groq vs AgentRouter).
+ * Resolves effective API keys based on explicit provider/baseUrl and target model.
  */
 export function resolveEffectiveKeys(
 	targetModel: string,
@@ -771,26 +841,55 @@ export function resolveEffectiveKeys(
 		return [localKey || "ollama"];
 	}
 	if (rfKind === "yandexgpt") {
-		const yandexKeys = [
+		const yandexKeys = collectUniqueEnvKeys([
 			process.env.YANDEX_GPT_API_KEY,
 			process.env.YANDEX_CLOUD_API_KEY,
 			process.env.YANDEX_SPEECHKIT_API_KEY,
-		]
-			.filter((v): v is string => typeof v === "string" && v.trim().length > 0)
-			.map((v) => v.trim());
+		]);
 		if (yandexKeys.length > 0) return yandexKeys;
 	}
 	if (rfKind === "gigachat") {
-		const gcKeys = [
+		const gcKeys = collectUniqueEnvKeys([
 			process.env.GIGACHAT_API_KEY,
 			process.env.GIGACHAT_CREDENTIALS,
 			process.env.GIGACHAT_ACCESS_TOKEN,
-		]
-			.filter((v): v is string => typeof v === "string" && v.trim().length > 0)
-			.map((v) => v.trim());
+		]);
 		if (gcKeys.length > 0) return gcKeys;
 	}
-	if (isGeminiModel(targetModel)) {
+
+	const normProv = (explicitProvider ?? "").trim().toLowerCase();
+	const normBase = (explicitBaseUrl ?? "").trim().toLowerCase();
+
+	if (normProv === "openrouter" || normBase.includes("openrouter.ai")) {
+		const orKeys = getOpenRouterApiKeyCandidates();
+		if (orKeys.length > 0) return orKeys;
+		return configuredKeys.length > 0 ? [...configuredKeys] : [];
+	}
+	if (normProv === "deepseek" || normBase.includes("api.deepseek.com")) {
+		const dsKeys = getDeepSeekApiKeyCandidates();
+		if (dsKeys.length > 0) return dsKeys;
+		return configuredKeys.length > 0 ? [...configuredKeys] : [];
+	}
+	if (normProv === "groq" || normBase.includes("api.groq.com")) {
+		const groqKeys = getGroqApiKeyCandidates();
+		if (groqKeys.length > 0) return groqKeys;
+		return configuredKeys.length > 0 ? [...configuredKeys] : [];
+	}
+	if (normProv === "gemini" || normProv === "google" || normBase.includes("generativelanguage.googleapis.com")) {
+		const geminiKeys = getGeminiApiKeyCandidates();
+		if (geminiKeys.length > 0) return geminiKeys;
+		return configuredKeys.length > 0 ? [...configuredKeys] : [];
+	}
+
+	if (isOpenRouterModel(targetModel)) {
+		const orKeys = getOpenRouterApiKeyCandidates();
+		if (orKeys.length > 0) return orKeys;
+		if (configuredKeys.length > 0) return [...configuredKeys];
+	} else if (isDeepSeekModel(targetModel)) {
+		const dsKeys = getDeepSeekApiKeyCandidates();
+		if (dsKeys.length > 0) return dsKeys;
+		if (configuredKeys.length > 0) return [...configuredKeys];
+	} else if (isGeminiModel(targetModel)) {
 		const geminiKeys = getGeminiApiKeyCandidates();
 		if (geminiKeys.length > 0) return geminiKeys;
 		if (configuredKeys.length > 0) return [...configuredKeys];
@@ -830,7 +929,7 @@ export function resolveRequestEndpoint(
 	const headers: Record<string, string> = {
 		"Content-Type": "application/json",
 		Accept: accept,
-		"User-Agent": "opencode/1.18.25",
+		"User-Agent": "DENTE-CRM/1.0",
 	};
 
 	if (key.trim().length > 0) {
@@ -873,6 +972,111 @@ export function safeParseToolArguments(
 	}
 }
 
+const STREAM_USAGE_SUPPORTED_PROVIDERS = new Set([
+	"deepseek",
+	"openai",
+	"openrouter",
+	"groq",
+	"gemini",
+	"google",
+	"agentrouter",
+]);
+
+/**
+ * Returns true when an OpenAI-compatible SSE endpoint safely supports `stream_options.include_usage`.
+ * Level-0 fail-safe default is `false` for unknown endpoints, `:free` models, local engines, and RF gateways.
+ */
+export function supportsStreamIncludeUsage(
+	targetModel: string,
+	provider?: string | null,
+	baseUrl?: string | null,
+	explicitOverride?: boolean | undefined,
+): boolean {
+	if (explicitOverride !== undefined) return explicitOverride;
+
+	const lowerModel = targetModel.trim().toLowerCase();
+	if (!lowerModel || lowerModel.includes(":free")) return false;
+	if (lowerModel.includes("yandexgpt") || lowerModel.includes("gigachat")) return false;
+
+	const lowerProv = (provider ?? "").trim().toLowerCase();
+	if (
+		ON_PREM_LOCAL_PROVIDERS.has(lowerProv) ||
+		lowerProv === "local" ||
+		lowerProv === "yandex" ||
+		lowerProv === "yandexgpt" ||
+		lowerProv === "gigachat" ||
+		lowerProv === "sber" ||
+		lowerProv === "anthropic"
+	) {
+		return false;
+	}
+
+	const lowerBase = (baseUrl ?? "").trim().toLowerCase();
+	if (lowerBase) {
+		if (
+			lowerBase.includes("/rf-gateway/") ||
+			lowerBase.includes(":11434") ||
+			lowerBase.includes("/api/chat") ||
+			lowerBase.includes("127.0.0.1") ||
+			lowerBase.includes("localhost")
+		) {
+			return false;
+		}
+		if (
+			lowerBase.includes("api.deepseek.com") ||
+			lowerBase.includes("api.openai.com") ||
+			lowerBase.includes("openrouter.ai") ||
+			lowerBase.includes("api.groq.com") ||
+			lowerBase.includes("generativelanguage.googleapis.com") ||
+			lowerBase.includes("agentrouter.org") ||
+			lowerBase.includes("/ai-gateway/")
+		) {
+			return true;
+		}
+		if (!STREAM_USAGE_SUPPORTED_PROVIDERS.has(lowerProv)) {
+			return false;
+		}
+	}
+
+	if (lowerProv && STREAM_USAGE_SUPPORTED_PROVIDERS.has(lowerProv)) {
+		return true;
+	}
+
+	return (
+		isDeepSeekModel(lowerModel) ||
+		isGeminiModel(lowerModel) ||
+		isGroqModel(lowerModel) ||
+		lowerModel.startsWith("gpt-") ||
+		lowerModel.startsWith("o1") ||
+		lowerModel.startsWith("o3") ||
+		lowerModel.startsWith("o4")
+	);
+}
+
+/**
+ * Returns true for reasoning models whose APIs reject or forbid explicit `temperature`.
+ */
+export function modelForbidsTemperature(model?: string | null): boolean {
+	if (!model || typeof model !== "string") return false;
+	const lower = model.trim().toLowerCase();
+	const stripped = lower.includes("/") ? (lower.split("/").pop() ?? lower) : lower;
+	return (
+		stripped === "o1" ||
+		stripped.startsWith("o1-") ||
+		stripped === "o3" ||
+		stripped.startsWith("o3-") ||
+		stripped.startsWith("o4-") ||
+		stripped.startsWith("gpt-5") ||
+		stripped.includes("deepseek-reasoner") ||
+		stripped.includes("deepseek-r1")
+	);
+}
+
+export interface BuildChatPayloadOptions {
+	readonly baseUrl?: string | undefined;
+	readonly supportsStreamIncludeUsage?: boolean | undefined;
+}
+
 /**
  * Build HTTP payload conforming to OpenAI Chat Completions standard.
  */
@@ -880,23 +1084,34 @@ export function buildChatPayload(
 	params: AgentRouterChatParams,
 	defaultModel: string,
 	stream: boolean,
+	options?: BuildChatPayloadOptions,
 ): Record<string, unknown> {
 	const targetModel = params.model || defaultModel;
-
-	// DeepSeek / reasoning models need >= 4096 tokens so CoT doesn't eat the response
-	const requestedMax = params.max_tokens;
 	const effectiveMaxTokens =
-		requestedMax !== undefined
-			? Math.max(MIN_REASONING_MAX_TOKENS, requestedMax)
-			: MIN_REASONING_MAX_TOKENS;
+		params.max_tokens !== undefined ? params.max_tokens : MIN_REASONING_MAX_TOKENS;
 
 	const payload: Record<string, unknown> = {
 		model: targetModel,
 		messages: params.messages,
-		temperature: params.temperature ?? DEFAULT_CLINICAL_TEMPERATURE,
 		max_tokens: effectiveMaxTokens,
 		stream,
 	};
+
+	if (!modelForbidsTemperature(targetModel)) {
+		payload.temperature = params.temperature ?? DEFAULT_CLINICAL_TEMPERATURE;
+	}
+
+	if (
+		stream &&
+		supportsStreamIncludeUsage(
+			targetModel,
+			params.provider,
+			options?.baseUrl ?? params.baseUrl,
+			options?.supportsStreamIncludeUsage ?? params.streamIncludeUsage,
+		)
+	) {
+		payload.stream_options = { include_usage: true };
+	}
 
 	if (params.top_p !== undefined) payload.top_p = params.top_p;
 	if (params.frequency_penalty !== undefined)
