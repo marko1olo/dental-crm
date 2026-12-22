@@ -61,7 +61,10 @@ import {
 	UNVERIFIED_MUTATION_REJECTION,
 	verifyActiveStaffSession,
 } from "./identity.js";
-import { hasExplicitValidAdminSecret } from "./identityModules/tokenSignerAndVerifier.js";
+import {
+	hasExplicitValidAdminSecret,
+	isStateChangingRequest,
+} from "./identityModules/tokenSignerAndVerifier.js";
 import {
 	fetchRoleMatrixOverrides,
 	type Permission,
@@ -146,6 +149,26 @@ function hasProvidedClinicOrBearerToken(request: FastifyRequest): boolean {
 	return Boolean(auth && auth.toLowerCase().startsWith("bearer ") && auth.slice(7).trim().length > 0);
 }
 
+const DEMO_FORBIDDEN_WRITE_PERMISSIONS: ReadonlySet<string> = new Set([
+	"finance.write",
+	"payroll.write",
+	"settings.write",
+	"security.write",
+	"integrations.write",
+	"system.secrets.write",
+	"system.it_admin",
+	"egisz.submit",
+]);
+
+function hasDemoStaffTokenHeader(request: FastifyRequest): boolean {
+	const staff = readSingleHeader(request, "x-dente-staff-token");
+	if (isDevelopmentDemoStaffToken(staff)) {
+		return true;
+	}
+	const bearer = readBearerToken(request);
+	return isDevelopmentDemoStaffToken(bearer);
+}
+
 function hasDemoShowcaseHeaders(request: FastifyRequest): boolean {
 	if (!isDemoShowcaseMode()) return false;
 	const clinic = readSingleHeader(request, "x-dente-clinic-token");
@@ -153,7 +176,31 @@ function hasDemoShowcaseHeaders(request: FastifyRequest): boolean {
 		return true;
 	}
 	const staff = readSingleHeader(request, "x-dente-staff-token");
-	return isDevelopmentDemoStaffToken(staff);
+	if (isDevelopmentDemoStaffToken(staff)) {
+		return true;
+	}
+	const bearer = readBearerToken(request);
+	return (
+		isDevelopmentDemoClinicToken(bearer) ||
+		isDevelopmentDemoStaffToken(bearer)
+	);
+}
+
+function isDemoForbiddenWritePermission(
+	request: FastifyRequest,
+	requirement: PermissionRequirement,
+): boolean {
+	if (!isStateChangingRequest(request)) return false;
+	if (requirement === "public") return false;
+	if (typeof requirement === "string") {
+		return DEMO_FORBIDDEN_WRITE_PERMISSIONS.has(requirement);
+	}
+	if ("anyOf" in requirement) {
+		return requirement.anyOf.some((perm) =>
+			DEMO_FORBIDDEN_WRITE_PERMISSIONS.has(perm),
+		);
+	}
+	return false;
 }
 
 function hasValidAdminSecret(request: FastifyRequest): boolean {
@@ -374,9 +421,33 @@ export async function requireVerifiedPrincipal(
 
 	const identity = getRequestIdentity(request);
 
+	if (identityRejectionOf(request) === CROSS_TENANT_TOKEN_MISMATCH_REJECTION) {
+		reply.code(403).send({
+			error: "CrossTenantTokenMismatch",
+			message: CROSS_TENANT_TOKEN_MISMATCH_MESSAGE,
+		});
+		return null;
+	}
+
 	if (hasDemoShowcaseHeaders(request)) {
+		if (options?.requireStaffToken === true && !hasDemoStaffTokenHeader(request)) {
+			reply.code(401).send({
+				error: "StaffAuthRequired",
+				message:
+					"Требуется личная авторизация сотрудника (x-dente-staff-token).",
+			});
+			return null;
+		}
+		if (isDemoForbiddenWritePermission(request, permission)) {
+			reply.code(403).send({
+				error: "DemoWriteForbidden",
+				message:
+					"В демонстрационном режиме финансовые, системные и интеграционные изменения отключены.",
+			});
+			return null;
+		}
 		const demoPrincipal: VerifiedPrincipal = {
-			organizationId: identity.organizationId ?? DEMO_SHOWCASE_ORG_ID,
+			organizationId: DEMO_SHOWCASE_ORG_ID,
 			userId: identity.userId,
 			role: identity.role ?? "doctor",
 			clinicalRole: identity.clinicalRole ?? null,
@@ -385,7 +456,7 @@ export async function requireVerifiedPrincipal(
 				? { isMedicalWorker: identity.isMedicalWorker }
 				: {}),
 			fullName: identity.fullName ?? null,
-			sessionId: identity.sessionId ?? null,
+			sessionId: null,
 			authMode: "demo_showcase",
 		};
 		const permitted = await checkPermissionRequirement(

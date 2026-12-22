@@ -45,7 +45,9 @@ import {
 import {
 	isPersistableVisitId,
 	NIL_VISIT_UUID,
+	useVisitAutosave,
 } from "../hooks/domains/visit/useVisitAutosave";
+import { emptyVisitNoteForm } from "../AppHelpers";
 import { sanitizeDashboardActiveVisit } from "../hooks/domains/useDashboardLoaderLogic";
 import { SidebarNavList } from "../workspaceShellModules/SidebarNavList";
 import { appViews } from "../utils/routeUtils";
@@ -272,6 +274,58 @@ describe("Neon-3 Runtime Boot, 503 Isolation, Autosave 404 Guard & URL Hydration
 			activeVisit: { ...sampleVisit, id: validId },
 		};
 		assert.equal(sanitizeDashboardActiveVisit(dashboardWithValidVisit).activeVisit?.id, validId);
+	});
+
+	it("5b. loadServerVisitDraft(NIL_VISIT_UUID) makes ZERO network fetch calls and returns null draft", async () => {
+		const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		let capturedLoad: ((visitId: string | null | undefined) => Promise<{ serverDraft: unknown }>) | null = null;
+		const lastSigRef = { current: null as string | null };
+
+		function AutosaveHarness(): React.ReactElement | null {
+			const api = useVisitAutosave({
+				auth: {
+					denteClinicalReadHeaders: () => ({}),
+					denteClinicalMutationHeaders: () => ({}),
+				},
+				setError: () => {},
+				dashboard: null,
+				isOnline: true,
+				transcript: "",
+				selectedSpecialty: "therapist",
+				visitNoteForm: emptyVisitNoteForm,
+				hasVisitNoteFormText: false,
+				lastServerDraftSignatureRef: lastSigRef,
+				setServerDraftSyncState: () => {},
+				setLastServerDraftSavedAt: () => {},
+			});
+			capturedLoad = api.loadServerVisitDraft;
+			return null;
+		}
+
+		renderToStaticMarkup(
+			<QueryClientProvider client={queryClient}>
+				<AutosaveHarness />
+			</QueryClientProvider>,
+		);
+		assert.ok(capturedLoad, "useVisitAutosave must expose loadServerVisitDraft");
+
+		const prevFetch = globalThis.fetch;
+		let fetchCalls = 0;
+		globalThis.fetch = async () => {
+			fetchCalls += 1;
+			return new Response("{}", { status: 404 });
+		};
+		try {
+			const nilRes = await capturedLoad(NIL_VISIT_UUID);
+			assert.deepEqual(nilRes, { serverDraft: null });
+			const syntheticRes = await capturedLoad("no-active-visit");
+			assert.deepEqual(syntheticRes, { serverDraft: null });
+			const emptyRes = await capturedLoad("");
+			assert.deepEqual(emptyRes, { serverDraft: null });
+			assert.equal(fetchCalls, 0, "Invalid/NIL visit IDs must trigger 0 network fetch calls");
+		} finally {
+			globalThis.fetch = prevFetch;
+		}
 	});
 
 	it("6. SidebarNavList highlights exactly ONE item on #visit (no Visit+Documents collision), TopBar date uses Sentence case, Overlay & Toast are non-blocking", () => {

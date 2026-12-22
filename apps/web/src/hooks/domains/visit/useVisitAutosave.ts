@@ -17,6 +17,23 @@ import {
 import { fetchWithHandling } from "../../../utils/networkUtils";
 import { visitDraftSignature } from "./helpers";
 import type { UseVisitAutosaveParams, UseVisitAutosaveReturn } from "./types";
+import { NIL_VISIT_UUID } from "../patientLogicModules/patientLogicTypes";
+
+export { NIL_VISIT_UUID };
+
+const VISIT_UUID_RE =
+	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isPersistableVisitId(
+	visitId: string | null | undefined,
+): visitId is string {
+	if (typeof visitId !== "string") return false;
+	const trimmed = visitId.trim();
+	return (
+		VISIT_UUID_RE.test(trimmed) &&
+		trimmed.toLowerCase() !== NIL_VISIT_UUID
+	);
+}
 
 const visitDraftAutosaveResponseSchema = z
 	.object({
@@ -61,9 +78,10 @@ export function useVisitAutosave({
 		async (
 			visitId: string | null | undefined,
 		): Promise<VisitDraftAutosaveResponse> => {
-			if (!visitId) return { serverDraft: null };
+			if (!isPersistableVisitId(visitId)) return { serverDraft: null };
+			const normalizedVisitId = visitId.trim();
 			const response = await fetchWithHandling(
-				`/api/visits/${visitId}/draft/autosave`,
+				`/api/visits/${normalizedVisitId}/draft/autosave`,
 				{
 					cache: "no-store",
 					headers: auth.denteClinicalReadHeaders(),
@@ -83,7 +101,9 @@ export function useVisitAutosave({
 
 	const syncVisitDraftAutosave = useCallback(
 		async (clientSavedAt: string, options: { silent?: boolean } = {}) => {
-			if (!dashboard?.activeVisit?.id) return;
+			const activeVisitId = dashboard?.activeVisit?.id;
+			if (!isPersistableVisitId(activeVisitId)) return;
+			const normalizedVisitId = activeVisitId.trim();
 			const signature = visitDraftSignature(
 				transcript,
 				selectedSpecialty,
@@ -100,7 +120,7 @@ export function useVisitAutosave({
 			setServerDraftSyncState("saving");
 			try {
 				const outcome = await saveDraftMutation.mutateAsync({
-					visitId: dashboard.activeVisit.id,
+					visitId: normalizedVisitId,
 					body: {
 						patientId: dashboard?.activeVisit?.patientId,
 						selectedSpecialty,
@@ -109,7 +129,7 @@ export function useVisitAutosave({
 							"Серверный снимок автосохранения. Перед принятием черновика ЭМК врач все равно проверяет текст.",
 						]),
 						baseRevision: dashboard?.activeVisit?.revision ?? null,
-						clientDraftId: `visit-draft-${dashboard?.activeVisit?.id}`,
+						clientDraftId: `visit-draft-${normalizedVisitId}`,
 						clientSavedAt,
 					},
 				});

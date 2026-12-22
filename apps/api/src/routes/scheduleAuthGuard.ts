@@ -1,7 +1,16 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { DEMO_SHOWCASE_ORG_ID } from "@dental/shared";
-import { isDemoShowcaseMode, unguardedBypassAllowed } from "../security/bypass.js";
-import { getRequestIdentity, verifyActiveStaffSession } from "../security/identity.js";
+import {
+	isDevelopmentDemoClinicToken,
+	unguardedBypassAllowed,
+} from "../security/bypass.js";
+import {
+	CROSS_TENANT_TOKEN_MISMATCH_MESSAGE,
+	CROSS_TENANT_TOKEN_MISMATCH_REJECTION,
+	getRequestIdentity,
+	identityRejectionOf,
+	verifyActiveStaffSession,
+} from "../security/identity.js";
 import { repairMojibakeText } from "../text/repairMojibake.js";
 import {
 	clinicSessionMissingMessage,
@@ -32,14 +41,9 @@ export function scheduleUnguardedMutationsAllowed(): boolean {
 }
 
 function hasDemoClinicTokenHeader(request: FastifyRequest): boolean {
-	if (!isDemoShowcaseMode()) return false;
 	const clinicHeader = request.headers["x-dente-clinic-token"];
 	const clinicToken = Array.isArray(clinicHeader) ? clinicHeader[0] : clinicHeader;
-	return (
-		typeof clinicToken === "string" &&
-		(clinicToken.startsWith("demo-showcase-token") ||
-			clinicToken.startsWith("demo-showcase-clinic-token"))
-	);
+	return isDevelopmentDemoClinicToken(clinicToken);
 }
 
 function hasAnyAuthTokenHeader(request: FastifyRequest): boolean {
@@ -60,11 +64,17 @@ export function requireClinicOrganizationId(
 	request: FastifyRequest,
 	reply: FastifyReply,
 ): string | null {
+	const identity = getRequestIdentity(request);
+	if (identityRejectionOf(request) === CROSS_TENANT_TOKEN_MISMATCH_REJECTION) {
+		reply.code(403).send({
+			error: "CrossTenantTokenMismatch",
+			message: CROSS_TENANT_TOKEN_MISMATCH_MESSAGE,
+		});
+		return null;
+	}
 	if (hasDemoClinicTokenHeader(request)) {
 		return DEMO_SHOWCASE_ORG_ID;
 	}
-
-	const identity = getRequestIdentity(request);
 	if (identity.organizationId && identity.verified) {
 		return identity.organizationId;
 	}
@@ -94,6 +104,14 @@ export async function requireScheduleReadContext(
 	request: FastifyRequest,
 	reply: FastifyReply,
 ): Promise<{ organizationId: string } | null> {
+	const identity = getRequestIdentity(request);
+	if (identityRejectionOf(request) === CROSS_TENANT_TOKEN_MISMATCH_REJECTION) {
+		reply.code(403).send({
+			error: "CrossTenantTokenMismatch",
+			message: CROSS_TENANT_TOKEN_MISMATCH_MESSAGE,
+		});
+		return null;
+	}
 	if (hasDemoClinicTokenHeader(request)) {
 		return { organizationId: DEMO_SHOWCASE_ORG_ID };
 	}
@@ -101,7 +119,6 @@ export async function requireScheduleReadContext(
 	const organizationId = requireClinicOrganizationId(request, reply);
 	if (!organizationId) return null;
 
-	const identity = getRequestIdentity(request);
 	if (identity.userId) {
 		const sessionOk = await verifyActiveStaffSession(
 			request,
@@ -126,6 +143,14 @@ export async function requireScheduleMutationAccess(
 	reply: FastifyReply,
 	protectedArea = "schedule mutation",
 ): Promise<boolean> {
+	const identity = getRequestIdentity(request);
+	if (identityRejectionOf(request) === CROSS_TENANT_TOKEN_MISMATCH_REJECTION) {
+		reply.code(403).send({
+			error: "CrossTenantTokenMismatch",
+			message: CROSS_TENANT_TOKEN_MISMATCH_MESSAGE,
+		});
+		return false;
+	}
 	if (hasDemoClinicTokenHeader(request)) {
 		return true;
 	}
@@ -133,7 +158,6 @@ export async function requireScheduleMutationAccess(
 	// Мандаты 8e & 8n: Авторизованный персонал клиники (токен кабинета, staff-токен, Bearer)
 	// имеет полный суверенный доступ к расписанию без бюрократических паролей,
 	// но при наличии staff-токена (userId) сессия обязана быть активной (не отозванной).
-	const identity = getRequestIdentity(request);
 	if (identity.organizationId && identity.verified) {
 		if (identity.userId) {
 			return await verifyActiveStaffSession(

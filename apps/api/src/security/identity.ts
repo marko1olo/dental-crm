@@ -29,6 +29,7 @@ import {
 	devHeaderOrgAllowed,
 	headerValue,
 	identityRejectionOf,
+	looksLikeDemoToken,
 	resolveDemoTokenIdentity,
 	setIdentityRejection,
 	unverifiedOrganizationUsable,
@@ -68,6 +69,23 @@ function resolveIdentityWithStatus(
 	staffToken?: string | null,
 ): ResolvedIdentityResult {
 	let identity: RequestIdentity = { ...EMPTY_IDENTITY };
+
+	const clinicLooksDemo = looksLikeDemoToken(clinicToken);
+	const staffLooksDemo = looksLikeDemoToken(staffToken);
+	if (clinicLooksDemo || staffLooksDemo) {
+		const nonDemoToken =
+			clinicLooksDemo && staffToken && !staffLooksDemo
+				? staffToken
+				: staffLooksDemo && clinicToken && !clinicLooksDemo
+					? clinicToken
+					: null;
+		if (nonDemoToken) {
+			apiLogger.warn(
+				"[identity] Mixed real and demo tokens rejected (fail-closed CrossTenantTokenMismatch)",
+			);
+			return { identity: { ...EMPTY_IDENTITY }, crossTenantMismatch: true };
+		}
+	}
 
 	const demoIdentity = resolveDemoTokenIdentity(
 		clinicToken ?? null,
@@ -177,15 +195,29 @@ export function getRequestIdentity(request: FastifyRequest): RequestIdentity {
 	let clinicToken = headerValue(request, CLINIC_TOKEN_HEADER);
 	let staffToken = headerValue(request, STAFF_TOKEN_HEADER);
 
-	if (!clinicToken || !staffToken) {
-		const authHeader = headerValue(request, "authorization");
-		if (authHeader && authHeader.toLowerCase().startsWith("bearer ")) {
-			const bearer = authHeader.slice(7).trim();
-			if (bearer) {
-				if (!clinicToken) clinicToken = bearer;
-				if (!staffToken) staffToken = bearer;
-			}
+	const authHeader = headerValue(request, "authorization");
+	const bearer =
+		authHeader && authHeader.toLowerCase().startsWith("bearer ")
+			? authHeader.slice(7).trim() || null
+			: null;
+
+	if (bearer) {
+		const bearerLooksDemo = looksLikeDemoToken(bearer);
+		const clinicMismatch =
+			Boolean(clinicToken) && bearerLooksDemo !== looksLikeDemoToken(clinicToken);
+		const staffMismatch =
+			Boolean(staffToken) && bearerLooksDemo !== looksLikeDemoToken(staffToken);
+		if (clinicMismatch || staffMismatch) {
+			setIdentityRejection(request, CROSS_TENANT_TOKEN_MISMATCH_REJECTION);
+			request.log?.warn?.(
+				`[security] Пара токенов для ${request.method} ${request.url} отклонена: ` +
+					"смешение реального и демонстрационного токена запрещено.",
+			);
+			request.__denteIdentity = { ...EMPTY_IDENTITY };
+			return request.__denteIdentity;
 		}
+		if (!clinicToken) clinicToken = bearer;
+		if (!staffToken) staffToken = bearer;
 	}
 
 	const resolved = resolveIdentityWithStatus(clinicToken, staffToken);
@@ -351,8 +383,14 @@ export function getStaffSessionCacheStatsForTest(): { size: number } {
 	return { size: staffSessionCache.size };
 }
 
-async function extractStaffTokenHash(request: FastifyRequest): Promise<string | null> {
-	let rawStaffToken = headerValue(request, STAFF_TOKEN_HEADER);
+async function extractStaffTokenHash(
+	request: FastifyRequest,
+	rawStaffTokenOverride?: string | null,
+): Promise<string | null> {
+	let rawStaffToken =
+		typeof rawStaffTokenOverride === "string" && rawStaffTokenOverride.trim()
+			? rawStaffTokenOverride.trim()
+			: headerValue(request, STAFF_TOKEN_HEADER);
 	if (!rawStaffToken) {
 		const authHeader = headerValue(request, "authorization");
 		if (authHeader && authHeader.toLowerCase().startsWith("bearer ")) {
@@ -467,13 +505,16 @@ export async function isStaffSessionActive(
 	organizationId: string | null,
 	userId: string,
 	sessionId: string | null,
+	rawStaffTokenOverride?: string | null,
 ): Promise<boolean> {
 	const hasValidUuidUser = UUID_FORMAT_RE.test(userId);
 	const hasValidUuidOrg = organizationId
 		? UUID_FORMAT_RE.test(organizationId)
 		: false;
 
-	const tokenHash = hasValidUuidUser ? await extractStaffTokenHash(request) : null;
+	const tokenHash = hasValidUuidUser
+		? await extractStaffTokenHash(request, rawStaffTokenOverride)
+		: null;
 
 	if (sessionId) {
 		if (!hasValidUuidUser || (organizationId && !hasValidUuidOrg)) {

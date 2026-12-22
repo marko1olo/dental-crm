@@ -21,7 +21,7 @@
  */
 
 import assert from "node:assert/strict";
-import { before, describe, it } from "node:test";
+import { after, before, describe, it } from "node:test";
 import type { FastifyInstance } from "fastify";
 import {
 	DEMO_ADMIN_ID,
@@ -46,8 +46,16 @@ import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 describe("Demo-to-Prod Data Highway & Seeding Parity", () => {
 	let app: FastifyInstance;
+	let prevNodeEnv: string | undefined;
+	let prevDemoMode: string | undefined;
+	let prevAllowDemoLogin: string | undefined;
 
 	before(async () => {
+		prevNodeEnv = process.env.NODE_ENV;
+		prevDemoMode = process.env.DENTE_DEMO_MODE;
+		prevAllowDemoLogin = process.env.DENTE_ALLOW_DEMO_LOGIN;
+		process.env.NODE_ENV = "test";
+		process.env.DENTE_DEMO_MODE = "1";
 		app = createTenantTestApp();
 		await registerDemoRoutes(app);
 		await registerPricelistRoutes(app);
@@ -55,6 +63,16 @@ describe("Demo-to-Prod Data Highway & Seeding Parity", () => {
 		await registerPatientRoutes(app);
 		await registerOdontogramRoutes(app);
 		await app.ready();
+	});
+
+	after(async () => {
+		await app.close();
+		if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+		else process.env.NODE_ENV = prevNodeEnv;
+		if (prevDemoMode === undefined) delete process.env.DENTE_DEMO_MODE;
+		else process.env.DENTE_DEMO_MODE = prevDemoMode;
+		if (prevAllowDemoLogin === undefined) delete process.env.DENTE_ALLOW_DEMO_LOGIN;
+		else process.env.DENTE_ALLOW_DEMO_LOGIN = prevAllowDemoLogin;
 	});
 
 	it("1. POST /api/demo/seed выполняет идемпотентный засев витринного тенанта в PostgreSQL", async () => {
@@ -237,21 +255,35 @@ describe("Demo-to-Prod Data Highway & Seeding Parity", () => {
 		assert.equal(body.success, true);
 	});
 
-	it("8. Изоляция: запросы без валидных демо-токенов блокируются (Fail-Closed)", async () => {
-		const unauthSeed = await app.inject({
-			method: "POST",
-			url: "/api/demo/seed",
-			headers: {
-				"content-type": "application/json",
-			},
-			payload: {},
-		});
-
-		// Без заголовков или разрешающих флагов операция должна быть отклонена
-		// (В dev окружении может быть разрешена если активен namedDevelopmentModeActive, иначе 403)
-		assert.ok(
-			unauthSeed.statusCode === 200 || unauthSeed.statusCode === 403,
-			`Expected 200 (if dev) or 403, got ${unauthSeed.statusCode}`,
-		);
+	it("8. Изоляция: при выключенном DENTE_DEMO_MODE запросы на /api/demo/seed строго блокируются 403 (Fail-Closed)", async () => {
+		const savedMode = process.env.DENTE_DEMO_MODE;
+		const savedLogin = process.env.DENTE_ALLOW_DEMO_LOGIN;
+		const savedShowcase = process.env.DENTE_DEMO_SHOWCASE;
+		delete process.env.DENTE_DEMO_MODE;
+		delete process.env.DENTE_ALLOW_DEMO_LOGIN;
+		delete process.env.DENTE_DEMO_SHOWCASE;
+		try {
+			const blockedSeed = await app.inject({
+				method: "POST",
+				url: "/api/demo/seed",
+				headers: {
+					"content-type": "application/json",
+					"x-dente-clinic-token": "demo-showcase-token",
+				},
+				payload: {},
+			});
+			assert.equal(
+				blockedSeed.statusCode,
+				403,
+				`Expected strict 403 when demo flag is off, got ${blockedSeed.statusCode}: ${blockedSeed.body}`,
+			);
+		} finally {
+			if (savedMode === undefined) delete process.env.DENTE_DEMO_MODE;
+			else process.env.DENTE_DEMO_MODE = savedMode;
+			if (savedLogin === undefined) delete process.env.DENTE_ALLOW_DEMO_LOGIN;
+			else process.env.DENTE_ALLOW_DEMO_LOGIN = savedLogin;
+			if (savedShowcase === undefined) delete process.env.DENTE_DEMO_SHOWCASE;
+			else process.env.DENTE_DEMO_SHOWCASE = savedShowcase;
+		}
 	});
 });

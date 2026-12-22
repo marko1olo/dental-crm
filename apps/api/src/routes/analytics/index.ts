@@ -1,5 +1,4 @@
 import type { FastifyInstance } from "fastify";
-import { registerCohortRoutes } from "./cohortRoutes.js";
 import { registerCuratorRoutes } from "./curatorRoutes.js";
 import { registerDashboardRoutes } from "./dashboardRoutes.js";
 import { registerDiagnocatAnalyticsRoutes } from "./diagnocatRoutes.js";
@@ -15,7 +14,6 @@ export async function registerAnalyticsRoutes(app: FastifyInstance) {
 	await registerCuratorRoutes(app);
 	await registerRebookingRoutes(app);
 	await registerDiagnocatAnalyticsRoutes(app);
-	await registerCohortRoutes(app);
 	await registerUtilizationRoutes(app);
 }
 
@@ -28,7 +26,7 @@ export * from "./types.js";
 export * from "./utils.js";
 
 // Re-export domain logic and route handlers
-export * from "./cohortRoutes.js";
+export * from "./cohortLtvCalculator.js";
 export * from "./curatorRoutes.js";
 export * from "./dashboardRoutes.js";
 export * from "./diagnocatRoutes.js";

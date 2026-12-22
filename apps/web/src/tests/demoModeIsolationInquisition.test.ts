@@ -26,6 +26,14 @@ import {
 	DEMO_SHOWCASE_ORG_ID,
 	DEMO_STUDY_INSTANCE_UID,
 } from "../utils/demoModeEngine.js";
+import {
+	isDemoShowcaseMode as isPredicateDemoMode,
+	setRuntimeDemoMode as setPredicateRuntimeDemoMode,
+} from "../utils/demoModeModules/predicates.js";
+import {
+	getDenteAuthHeaders,
+	isDemoRuntimeContext,
+} from "../lib/denteRequestHeaders.js";
 
 import { createDefaultPaidContract } from "../components/documents/paidContractEngine.js";
 import { WaitingLoungeSignage } from "../components/lounge/WaitingLoungeSignage.js";
@@ -49,6 +57,8 @@ describe("Production Zero-Mock & Demo Mode Quarantine Inquisitor (8c, 8f, 8y)", 
 		assert.equal(isDemoTenant("demo_clinic_spb"), true, "demo_ prefix is demo tenant");
 		assert.equal(isDemoTenant("sample_org"), true, "sample_ prefix is demo tenant");
 		assert.equal(isDemoTenant("f47ac10b-58cc-4372-a567-0e02b2c3d479"), false, "Real clinic UUID is not demo");
+		assert.equal(isDemoTenant("test"), false, "Substring 'test' must NOT mark real clinic as demo");
+		assert.equal(isDemoTenant("clinic-prod-test-2"), false, "Substring 'test' must NOT mark clinic as demo");
 		assert.equal(isDemoTenant(null), false, "null is not demo tenant");
 
 		// 3. Пациенты
@@ -61,7 +71,7 @@ describe("Production Zero-Mock & Demo Mode Quarantine Inquisitor (8c, 8f, 8y)", 
 		assert.equal(isDemoStudyInstanceUid(DEMO_STUDY_INSTANCE_UID), true);
 		assert.equal(isDemoStudyInstanceUid("1.2.826.0.1.3680043.8.demo.kavo"), true);
 		assert.equal(isDemoStudyInstanceUid("demo_cbct_volume_42"), true);
-		assert.equal(isDemoStudyInstanceUid("zakharov_cbct_volume"), true);
+		assert.equal(isDemoStudyInstanceUid("zakharov_cbct_volume"), false, "Real patient surname 'zakharov' must NOT be forced to demo");
 		assert.equal(isDemoStudyInstanceUid("1.2.840.10008.5.1.4.1.1.2.987654321"), false, "Real DICOM study UID is not demo");
 
 		// 5. quarantineDemoData
@@ -86,6 +96,118 @@ describe("Production Zero-Mock & Demo Mode Quarantine Inquisitor (8c, 8f, 8y)", 
 		assert.doesNotThrow(() => {
 			assertProductionPurity("testContext", { organizationId: "real-clinic-uuid" });
 		}, "assertProductionPurity passes for clean production payload");
+	});
+
+	it("URL POISONING & SINGLE SSOT SYNC: #cbct/#rvg/#visiograph/?odontogram/?stand never enable demo or pollute localStorage", () => {
+		const storageMap = new Map<string, string>();
+		const mockStorage: Storage = {
+			get length() {
+				return storageMap.size;
+			},
+			clear: () => storageMap.clear(),
+			getItem: (key: string) => storageMap.get(key) ?? null,
+			key: (index: number) => Array.from(storageMap.keys())[index] ?? null,
+			removeItem: (key: string) => {
+				storageMap.delete(key);
+			},
+			setItem: (key: string, value: string) => {
+				storageMap.set(key, value);
+			},
+		};
+		const prevWindow = Reflect.get(globalThis, "window");
+		const prevLocalStorage = Reflect.get(globalThis, "localStorage");
+
+		const setMockLocation = (pathname: string, search: string, hash: string) => {
+			Reflect.set(globalThis, "localStorage", mockStorage);
+			Reflect.set(globalThis, "window", {
+				location: { pathname, search, hash },
+				localStorage: mockStorage,
+			});
+		};
+
+		try {
+			const nonDemoLocations: ReadonlyArray<readonly [string, string, string]> = [
+				["/", "", "#cbct?patientId=01a297f8-ac17-7826-96dc-71b431305028"],
+				["/", "", "#rvg-capture"],
+				["/", "", "#visiograph"],
+				["/", "?odontogram=1", ""],
+				["/", "?stand=1", ""],
+				["/", "?cbct=true", ""],
+				["/preview.html", "", ""],
+				["/", "", "#demography"],
+			];
+
+			for (const [pathname, search, hash] of nonDemoLocations) {
+				storageMap.clear();
+				setRuntimeDemoMode(null);
+				setMockLocation(pathname, search, hash);
+				assert.equal(
+					isDemoShowcaseMode(),
+					false,
+					`Production URL (${pathname}${search}${hash}) must NEVER activate demo mode`,
+				);
+				assert.equal(
+					isDemoRuntimeContext(),
+					false,
+					`denteRequestHeaders must stay non-demo for (${pathname}${search}${hash})`,
+				);
+				assert.equal(
+					storageMap.get("dente_demo_showcase") ?? null,
+					null,
+					`Production URL (${pathname}${search}${hash}) must NOT write localStorage`,
+				);
+			}
+
+			// Explicit demo URLs DO activate demo mode
+			const validDemoLocations: ReadonlyArray<readonly [string, string, string]> = [
+				["/", "?demo=true", ""],
+				["/", "?demo=1", ""],
+				["/", "?showcase=true", ""],
+				["/", "", "#demo"],
+				["/", "", "#demo?tab=schedule"],
+				["/", "", "#/demo"],
+				["/", "", "#schedule?demo=true"],
+			];
+			for (const [pathname, search, hash] of validDemoLocations) {
+				storageMap.clear();
+				setRuntimeDemoMode(null);
+				setMockLocation(pathname, search, hash);
+				assert.equal(
+					isDemoShowcaseMode(),
+					true,
+					`Explicit demo URL (${pathname}${search}${hash}) must activate demo mode`,
+				);
+			}
+
+			// Single SSOT sync across demoModeEngine, predicates, and denteRequestHeaders
+			storageMap.clear();
+			setMockLocation("/", "", "#schedule");
+			setRuntimeDemoMode(true);
+			assert.equal(isDemoShowcaseMode(), true);
+			assert.equal(isPredicateDemoMode(), true);
+			assert.equal(isDemoRuntimeContext(), true);
+			const demoHeaders = getDenteAuthHeaders();
+			assert.equal(demoHeaders["x-dente-clinic-token"], "demo-showcase-token-owner");
+
+			setPredicateRuntimeDemoMode(false);
+			assert.equal(isDemoShowcaseMode(), false);
+			assert.equal(isPredicateDemoMode(), false);
+			assert.equal(isDemoRuntimeContext(), false);
+			const prodHeaders = getDenteAuthHeaders();
+			assert.equal(prodHeaders["x-dente-clinic-token"], undefined);
+		} finally {
+			setRuntimeDemoMode(null);
+			if (prevWindow === undefined) {
+				Reflect.deleteProperty(globalThis, "window");
+			} else {
+				Reflect.set(globalThis, "window", prevWindow);
+			}
+			if (prevLocalStorage === undefined) {
+				Reflect.deleteProperty(globalThis, "localStorage");
+			} else {
+				Reflect.set(globalThis, "localStorage", prevLocalStorage);
+			}
+		}
 	});
 
 	it("LEGAL PURITY: verifies createDefaultPaidContract generates ZERO mock services and 0 ₽ in production mode", () => {
@@ -218,7 +340,13 @@ describe("Production Zero-Mock & Demo Mode Quarantine Inquisitor (8c, 8f, 8y)", 
 		const { renderToStaticMarkup } = await import("react-dom/server");
 		const { DEMO_ROLES, DemoTourSelector } = await import("../components/auth/DemoTourSelector.js");
 		assert.ok(DEMO_ROLES.some((r) => r.doctorName === "Д-р Соколов А. В."));
-		const tourHtml = renderToStaticMarkup(React.createElement(DemoTourSelector, { onClose: () => {}, onDismiss: () => {} } as unknown as Parameters<typeof DemoTourSelector>[0]));
+		const tourHtml = renderToStaticMarkup(
+			React.createElement(DemoTourSelector, {
+				isOpen: true,
+				onClose: () => {},
+				onSelectRole: async () => {},
+			}),
+		);
 		assert.equal(tourHtml.includes("Демонстрационная Клиника DENTE"), false);
 		assert.equal(tourHtml.includes("Д-р Демонстрационный А. В."), false);
 		assert.ok(tourHtml.includes("Стоматологическая Клиника DENTE") || tourHtml.includes("Д-р Соколов А. В."));

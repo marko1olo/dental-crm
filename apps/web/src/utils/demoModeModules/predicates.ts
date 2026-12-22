@@ -50,49 +50,50 @@ export function isDemoShowcaseMode(explicitOverride?: boolean): boolean {
 		try {
 			const search = window.location?.search || "";
 			const hash = window.location?.hash || "";
+			const searchParams = new URLSearchParams(search);
+			const rawHash = hash.startsWith("#") ? hash.slice(1) : hash;
+			const hashQueryIdx = rawHash.indexOf("?");
+			const hashPath = (
+				hashQueryIdx >= 0 ? rawHash.slice(0, hashQueryIdx) : rawHash
+			)
+				.trim()
+				.toLowerCase();
+			const hashParams =
+				hashQueryIdx >= 0
+					? new URLSearchParams(rawHash.slice(hashQueryIdx + 1))
+					: new URLSearchParams();
 
 			// Явное отключение демо через параметр URL
-			if (search.includes("demo=false") || hash.includes("demo=false") || search.includes("showcase=false")) {
+			if (
+				searchParams.get("demo") === "false" ||
+				searchParams.get("showcase") === "false" ||
+				hashParams.get("demo") === "false" ||
+				hashParams.get("showcase") === "false"
+			) {
 				_runtimeDemoOverride = false;
 				localStorage.removeItem("dente_demo_showcase");
 				return false;
 			}
 
-			// Автоматический демо-режим для страниц предварительного просмотра (*_preview.html)
-			if (window.location?.pathname?.includes("preview")) {
-				return true;
-			}
+			const isDemoParamTrue = (value: string | null): boolean =>
+				value === "true" || value === "1";
 
-			// Включение демо через search (?demo=true, ?demo=1, ?showcase=true, ?cbct=demo, ?cbct=1)
+			// Включение демо строго по явным параметрам (?demo=true|1, ?showcase=true|1)
 			if (
-				search.includes("demo=true") ||
-				search.includes("demo=1") ||
-				search.includes("showcase=true") ||
-				search.includes("showcase=1") ||
-				search.includes("cbct=demo") ||
-				search.includes("cbct=1") ||
-				search.includes("cbct=true") ||
-				search.includes("cbct") ||
-				search.includes("scenarios=demo") ||
-				search.includes("presenter=demo") ||
-				search.includes("odontogram") ||
-				search.includes("stand=")
+				isDemoParamTrue(searchParams.get("demo")) ||
+				isDemoParamTrue(searchParams.get("showcase"))
 			) {
 				localStorage.setItem("dente_demo_showcase", "true");
 				return true;
 			}
 
-			// Включение демо через hash (#demo, #/demo, #/schedule?demo=true, #cbct=demo)
+			// Включение демо строго по точному hash (#demo, #demo?..., #/demo, #/demo/...) или query внутри hash
 			if (
-				hash === "#demo" ||
-				hash.startsWith("#demo") ||
-				hash.startsWith("#/demo") ||
-				hash.includes("demo=true") ||
-				hash.includes("demo=1") ||
-				hash.includes("showcase=true") ||
-				hash.includes("cbct") ||
-				hash.includes("visiograph") ||
-				hash.includes("rvg")
+				hashPath === "demo" ||
+				hashPath === "/demo" ||
+				hashPath.startsWith("/demo/") ||
+				isDemoParamTrue(hashParams.get("demo")) ||
+				isDemoParamTrue(hashParams.get("showcase"))
 			) {
 				localStorage.setItem("dente_demo_showcase", "true");
 				return true;
@@ -150,8 +151,7 @@ export function isDemoTenant(organizationId?: string | null): boolean {
 		lower.startsWith("demo-") ||
 		lower.startsWith("sample_") ||
 		lower.startsWith("test_org") ||
-		lower.startsWith("org-test") ||
-		lower.includes("test")
+		lower.startsWith("org-test")
 	);
 }
 
@@ -184,7 +184,6 @@ export function isDemoStudyInstanceUid(studyUid?: string | null): boolean {
 		lower.startsWith("demo_") ||
 		lower.startsWith("demo-") ||
 		lower.startsWith("sample_") ||
-		lower.includes("zakharov") ||
 		lower.includes("kavo-demo")
 	);
 }

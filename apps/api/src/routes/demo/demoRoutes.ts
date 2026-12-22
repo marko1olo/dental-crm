@@ -25,11 +25,7 @@ import {
 	DEMO_PATIENT_4_ID,
 	DEMO_SHOWCASE_ORG_ID,
 } from "@dental/shared";
-import {
-	isDemoShowcaseMode,
-	namedDevelopmentModeActive,
-	unguardedBypassAllowed,
-} from "../../security/bypass.js";
+import { isDevelopmentDemoShowcaseAllowed } from "../../security/bypass.js";
 import { db } from "../../db/client.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { definePublicRoute } from "../../core/routeFactories.js";
@@ -128,25 +124,8 @@ const ROLE_METADATA_MAP = {
 	},
 } as const;
 
-export function isDemoOperationAllowed(request?: FastifyRequest): boolean {
-	if (unguardedBypassAllowed("DENTE_ALLOW_DEMO_LOGIN")) return true;
-	if (namedDevelopmentModeActive()) return true;
-
-	if (request && isDemoShowcaseMode()) {
-		const clinicToken = request.headers["x-dente-clinic-token"];
-		const staffToken = request.headers["x-dente-staff-token"];
-		const clinicStr = Array.isArray(clinicToken) ? clinicToken[0] : clinicToken;
-		const staffStr = Array.isArray(staffToken) ? staffToken[0] : staffToken;
-
-		if (typeof clinicStr === "string" && clinicStr.startsWith("demo-")) {
-			return true;
-		}
-		if (typeof staffStr === "string" && staffStr.startsWith("demo-")) {
-			return true;
-		}
-	}
-
-	return false;
+export function isDemoOperationAllowed(_request?: FastifyRequest): boolean {
+	return isDevelopmentDemoShowcaseAllowed();
 }
 
 export async function registerDemoRoutes(app: FastifyInstance): Promise<void> {

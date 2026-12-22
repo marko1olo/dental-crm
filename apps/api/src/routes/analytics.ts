@@ -16,7 +16,7 @@ export {
 
 export * from "./analytics/types.js";
 export * from "./analytics/utils.js";
-export * from "./analytics/cohortRoutes.js";
+export * from "./analytics/cohortLtvCalculator.js";
 export * from "./analytics/curatorRoutes.js";
 export * from "./analytics/dashboardRoutes.js";
 export * from "./analytics/diagnocatRoutes.js";

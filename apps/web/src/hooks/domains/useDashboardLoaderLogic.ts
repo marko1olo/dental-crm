@@ -19,6 +19,17 @@ import { denteQueryClient } from "../../lib/queryClient";
 import { clinicQueryKeys, resolveActiveClinicQueryOrgId } from "../../lib/query/clinicQueryKeys";
 import { hasClinicalAuthToken } from "../../lib/denteRequestHeaders";
 import { useSettingsStore } from "../../store/settingsStore";
+import { isPersistableVisitId } from "./visit/useVisitAutosave";
+
+export function sanitizeDashboardActiveVisit(dashboard: Dashboard): Dashboard {
+	if (
+		dashboard.activeVisit &&
+		!isPersistableVisitId(dashboard.activeVisit.id)
+	) {
+		return { ...dashboard, activeVisit: null };
+	}
+	return dashboard;
+}
 
 export interface DashboardLoaderLogicProps {
 	authRef: {
@@ -101,17 +112,20 @@ export function useDashboardLoaderLogic({
 				// Пока ждали ответ, стартовал более свежий запрос — его результат
 				// актуальнее, этот молча игнорируем.
 				if (isStaleResponse()) return;
-				setDashboard(payload);
+				const sanitizedPayload = sanitizeDashboardActiveVisit(payload);
+				setDashboard(sanitizedPayload);
 				if (typeof window !== "undefined") {
 					denteQueryClient.setQueryData(
 						clinicQueryKeys.dashboard(resolveActiveClinicQueryOrgId()),
-						payload,
+						sanitizedPayload,
 					);
 				}
 				useSettingsStore
 					.getState()
-					.setClinicMode(resolveClinicMode(payload?.clinicSettings?.profile?.mode));
-				cacheClinicDashboard(payload);
+					.setClinicMode(
+						resolveClinicMode(sanitizedPayload?.clinicSettings?.profile?.mode),
+					);
+				cacheClinicDashboard(sanitizedPayload);
 				setOfflineAutonomyMode(false);
 				setAccessUnlockRequired(false);
 				setAccessUnlockMessage("");
@@ -134,11 +148,15 @@ export function useDashboardLoaderLogic({
 					// Поднимаем закэшированный снимок клиники, чтобы не блокировать приём
 					const cachedDashboard = getCachedClinicDashboard();
 					if (cachedDashboard) {
-						setDashboard(cachedDashboard);
+						const sanitizedCached =
+							sanitizeDashboardActiveVisit(cachedDashboard);
+						setDashboard(sanitizedCached);
 						useSettingsStore
 							.getState()
 							.setClinicMode(
-								resolveClinicMode(cachedDashboard?.clinicSettings?.profile?.mode),
+								resolveClinicMode(
+									sanitizedCached?.clinicSettings?.profile?.mode,
+								),
 							);
 						setOfflineAutonomyMode(true);
 						showToast(
@@ -148,7 +166,9 @@ export function useDashboardLoaderLogic({
 						setError("");
 					} else {
 						// Если кэша ещё нет (первый запуск без сети) — создаём оффлайн-кабинет
-						const fallbackDashboard = createOfflineFallbackDashboard();
+						const fallbackDashboard = sanitizeDashboardActiveVisit(
+							createOfflineFallbackDashboard(),
+						);
 						setDashboard(fallbackDashboard);
 						useSettingsStore
 							.getState()

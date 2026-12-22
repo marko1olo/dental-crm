@@ -12,22 +12,16 @@ import {
 	isStaffSessionActive,
 	verifyActiveStaffSession,
 } from "../../security/identity.js";
+import { isDevelopmentDemoClinicToken } from "../../security/bypass.js";
+import { resolveDemoTokenIdentity } from "../../security/identityModules/tokenSignerAndVerifier.js";
 import { verifyTokenWithKeyRing } from "../../security/keyRing.js";
 import {
 	listStaffSessionsForUser,
 	revokeAllStaffSessionsForUser,
 	revokeStaffSession,
 } from "../../security/staffSessionService.js";
-import {
-	DEMO_ADMIN_ID,
-	DEMO_DOCTOR_1_ID,
-	DEMO_DOCTOR_2_ID,
-	DEMO_DOCTOR_ORTHOPEDIST_ID,
-	DEMO_DOCTOR_SURGEON_ID,
-	DEMO_OWNER_ID,
-	DEMO_SHOWCASE_ORG_ID,
-} from "../../services/demo/deepDemoSeeder.js";
-import { demoLoginAllowed, readUnderBypass, replyPreTenantPolicyFailure } from "./tokenHelpers.js";
+import { DEMO_SHOWCASE_ORG_ID } from "../../services/demo/deepDemoSeeder.js";
+import { readUnderBypass, replyPreTenantPolicyFailure } from "./tokenHelpers.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
 const sessionRoutesLog = createApiLogger("sessionRoutes");
@@ -51,38 +45,16 @@ function readBearerToken(request: FastifyRequest): string | null {
 	return token || null;
 }
 
-function parseDemoStaffPayload(
+function resolveDemoStaffPayload(
 	staffToken: string | null | undefined,
 ): { userId: string; organizationId: string } | null {
-	if (!demoLoginAllowed()) return null;
-	if (!staffToken || typeof staffToken !== "string") return null;
-	const isDemoStaff =
-		staffToken.startsWith("demo-showcase-staff-token") ||
-		staffToken.startsWith("demo-token-");
-	if (!isDemoStaff) return null;
-
-	const roleHint = staffToken
-		.replace("demo-showcase-staff-token-", "")
-		.replace("demo-token-", "")
-		.toLowerCase()
-		.trim();
-
-	let userId = DEMO_DOCTOR_1_ID;
-	if (roleHint.includes("orthopedist")) {
-		userId = DEMO_DOCTOR_ORTHOPEDIST_ID;
-	} else if (roleHint.includes("orthodontist")) {
-		userId = DEMO_DOCTOR_2_ID;
-	} else if (roleHint.includes("surgeon")) {
-		userId = DEMO_DOCTOR_SURGEON_ID;
-	} else if (roleHint.includes("owner")) {
-		userId = DEMO_OWNER_ID;
-	} else if (roleHint.includes("admin")) {
-		userId = DEMO_ADMIN_ID;
+	const demoIdentity = resolveDemoTokenIdentity(null, staffToken ?? null);
+	if (!demoIdentity?.userId || !demoIdentity.organizationId) {
+		return null;
 	}
-
 	return {
-		userId,
-		organizationId: DEMO_SHOWCASE_ORG_ID,
+		userId: demoIdentity.userId,
+		organizationId: demoIdentity.organizationId,
 	};
 }
 
@@ -117,15 +89,11 @@ export function registerSessionRoutes(app: FastifyInstance): void {
 				readHeaderToken(request, "x-dente-staff-token") ??
 				(bearerIsStaff ? bearer : null);
 
-			const clinicPayload =
-				demoLoginAllowed() &&
-				clinicToken &&
-				(clinicToken.startsWith("demo-showcase-token") ||
-					clinicToken.startsWith("demo-showcase-clinic-token"))
-					? { organizationId: DEMO_SHOWCASE_ORG_ID }
-					: safeVerifyWithKeyRing(clinicToken);
+			const clinicPayload = isDevelopmentDemoClinicToken(clinicToken)
+				? { organizationId: DEMO_SHOWCASE_ORG_ID }
+				: safeVerifyWithKeyRing(clinicToken);
 
-			const demoStaffPayload = parseDemoStaffPayload(staffToken);
+			const demoStaffPayload = resolveDemoStaffPayload(staffToken);
 			let staffPayload: Record<string, unknown> | null =
 				demoStaffPayload ?? safeVerifyWithKeyRing(staffToken);
 
@@ -205,7 +173,7 @@ export function registerSessionRoutes(app: FastifyInstance): void {
 		handler: async ({ request, reply }) => {
 			const staffToken =
 				readHeaderToken(request, "x-dente-staff-token") ?? readBearerToken(request);
-			const demoStaffPayload = parseDemoStaffPayload(staffToken);
+			const demoStaffPayload = resolveDemoStaffPayload(staffToken);
 			const payload = demoStaffPayload ?? safeVerifyWithKeyRing(staffToken);
 
 			if (!payload || typeof payload.userId !== "string") {
@@ -299,33 +267,6 @@ export function registerSessionRoutes(app: FastifyInstance): void {
 			}
 
 			if (!user) {
-				if (
-					demoLoginAllowed() &&
-					staffToken &&
-					staffToken.startsWith("demo-showcase-staff-token")
-				) {
-					return reply.send({
-						ok: true,
-						user: {
-							id: payload.userId,
-							fullName: staffToken.includes("owner")
-								? "Доктор Романов И. В. (Владелец)"
-								: staffToken.includes("admin")
-									? "Смирнова А. К. (Администратор)"
-									: "Д-р Иванов П. С. (Терапевт)",
-							role: staffToken.includes("owner")
-								? "owner"
-								: staffToken.includes("admin")
-									? "administrator"
-									: "doctor",
-							email: "demo@dente.pro",
-							organizationId: DEMO_SHOWCASE_ORG_ID,
-							isActive: true,
-							yandexCalendarId: null,
-							hasYandexCalendar: false,
-						},
-					});
-				}
 				return reply
 					.code(404)
 					.send({ error: "NotFound", message: "Пользователь не найден." });

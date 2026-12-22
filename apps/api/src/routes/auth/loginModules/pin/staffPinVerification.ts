@@ -9,6 +9,7 @@ import { and, eq } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import { withTenantReadCtx } from "../../../../db/rls.js";
 import { users } from "../../../../db/schema.js";
+import { isDevelopmentDemoClinicToken } from "../../../../security/bypass.js";
 import { verifyTokenWithKeyRing } from "../../../../security/keyRing.js";
 import {
 	DEMO_DOCTOR_1_ID,
@@ -50,11 +51,7 @@ export function extractClinicPayload(request: FastifyRequest): {
 
 	if (!clinicToken) return null;
 
-	if (
-		demoLoginAllowed() &&
-		(clinicToken.startsWith("demo-showcase-token") ||
-			clinicToken.startsWith("demo-showcase-clinic-token"))
-	) {
+	if (isDevelopmentDemoClinicToken(clinicToken)) {
 		return { organizationId: DEMO_SHOWCASE_ORG_ID };
 	}
 

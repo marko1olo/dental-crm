@@ -432,6 +432,142 @@ describe("Neon-19 D-01: write routes reject bare clinic_token and accept real st
 			);
 		}
 	});
+
+	it("W71 D-01/D-18: rejects demo tokens in prod/unset NODE_ENV, enforces requireStaffToken & DemoWriteForbidden, and blocks real+demo token mixing with 403", async () => {
+		const prevNodeEnv = process.env.NODE_ENV;
+		const prevDemoMode = process.env.DENTE_DEMO_MODE;
+		const prevAllowDemoLogin = process.env.DENTE_ALLOW_DEMO_LOGIN;
+		const prevDemoShowcase = process.env.DENTE_DEMO_SHOWCASE;
+
+		try {
+			// 1. NODE_ENV=production or unset -> 401 on demo tokens even if DENTE_DEMO_MODE=1
+			process.env.DENTE_DEMO_MODE = "1";
+			for (const envVal of ["production", undefined] as const) {
+				if (envVal === undefined) delete process.env.NODE_ENV;
+				else process.env.NODE_ENV = envVal;
+
+				const prodDemoRes = await app.inject({
+					method: "POST",
+					url: "/api/billing/payments",
+					headers: {
+						[CLINIC_TOKEN_HEADER]: "demo-showcase-token-owner",
+						[STAFF_TOKEN_HEADER]: "demo-showcase-staff-token-owner",
+						"content-type": "application/json",
+						"idempotency-key": generateUuidV7(),
+					},
+					payload: {},
+				});
+				assert.equal(
+					prodDemoRes.statusCode,
+					401,
+					`Demo tokens must return 401 when NODE_ENV=${String(envVal)}, got ${prodDemoRes.statusCode}: ${prodDemoRes.body}`,
+				);
+			}
+
+			// 2. In dev/test + DENTE_DEMO_MODE=1: bare demo clinic token gets 401 StaffAuthRequired on requireStaffToken routes
+			process.env.NODE_ENV = "test";
+			process.env.DENTE_DEMO_MODE = "1";
+			for (const url of ["/api/billing/payments", "/api/invoices", "/api/shifts/auto-close-check"]) {
+				const bareDemoRes = await app.inject({
+					method: "POST",
+					url,
+					headers: {
+						[CLINIC_TOKEN_HEADER]: "demo-showcase-token-owner",
+						"content-type": "application/json",
+						"idempotency-key": generateUuidV7(),
+					},
+					payload: {},
+				});
+				assert.equal(
+					bareDemoRes.statusCode,
+					401,
+					`Bare demo clinic token on ${url} must return 401, got ${bareDemoRes.statusCode}: ${bareDemoRes.body}`,
+				);
+				const parsed: unknown = JSON.parse(bareDemoRes.body);
+				assert.equal(
+					parsed && typeof parsed === "object" && "error" in parsed ? parsed.error : null,
+					"StaffAuthRequired",
+				);
+			}
+
+			// 3. In dev/test + DENTE_DEMO_MODE=1: demo staff token gets 403 DemoWriteForbidden on financial write routes
+			for (const url of ["/api/billing/payments", "/api/invoices", "/api/acquiring/payments"]) {
+				const demoWriteRes = await app.inject({
+					method: "POST",
+					url,
+					headers: {
+						[CLINIC_TOKEN_HEADER]: "demo-showcase-token",
+						[STAFF_TOKEN_HEADER]: "demo-showcase-staff-token-owner",
+						"content-type": "application/json",
+						"idempotency-key": generateUuidV7(),
+					},
+					payload: {},
+				});
+				assert.equal(
+					demoWriteRes.statusCode,
+					403,
+					`Demo staff token on financial write ${url} must return 403 DemoWriteForbidden, got ${demoWriteRes.statusCode}: ${demoWriteRes.body}`,
+				);
+				const parsed: unknown = JSON.parse(demoWriteRes.body);
+				assert.equal(
+					parsed && typeof parsed === "object" && "error" in parsed ? parsed.error : null,
+					"DemoWriteForbidden",
+				);
+			}
+
+			// 4. Mixing real signed token + demo token -> 403 CrossTenantTokenMismatch (all header combinations)
+			const mixCases: ReadonlyArray<Record<string, string>> = [
+				{
+					[CLINIC_TOKEN_HEADER]: clinicToken,
+					[STAFF_TOKEN_HEADER]: "demo-showcase-staff-token-owner",
+				},
+				{
+					[CLINIC_TOKEN_HEADER]: "demo-showcase-token",
+					[STAFF_TOKEN_HEADER]: staffToken,
+				},
+				{
+					[CLINIC_TOKEN_HEADER]: clinicToken,
+					authorization: "Bearer demo-showcase-staff-token-owner",
+				},
+				{
+					[CLINIC_TOKEN_HEADER]: clinicToken,
+					[STAFF_TOKEN_HEADER]: staffToken,
+					authorization: "Bearer demo-showcase-token-owner",
+				},
+			];
+			for (const mixHeaders of mixCases) {
+				const mixRes = await app.inject({
+					method: "POST",
+					url: "/api/billing/payments",
+					headers: {
+						...mixHeaders,
+						"content-type": "application/json",
+						"idempotency-key": generateUuidV7(),
+					},
+					payload: {},
+				});
+				assert.equal(
+					mixRes.statusCode,
+					403,
+					`Mixed real+demo tokens must return 403 CrossTenantTokenMismatch, got ${mixRes.statusCode}: ${mixRes.body}`,
+				);
+				const parsed: unknown = JSON.parse(mixRes.body);
+				assert.equal(
+					parsed && typeof parsed === "object" && "error" in parsed ? parsed.error : null,
+					"CrossTenantTokenMismatch",
+				);
+			}
+		} finally {
+			if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+			else process.env.NODE_ENV = prevNodeEnv;
+			if (prevDemoMode === undefined) delete process.env.DENTE_DEMO_MODE;
+			else process.env.DENTE_DEMO_MODE = prevDemoMode;
+			if (prevAllowDemoLogin === undefined) delete process.env.DENTE_ALLOW_DEMO_LOGIN;
+			else process.env.DENTE_ALLOW_DEMO_LOGIN = prevAllowDemoLogin;
+			if (prevDemoShowcase === undefined) delete process.env.DENTE_DEMO_SHOWCASE;
+			else process.env.DENTE_DEMO_SHOWCASE = prevDemoShowcase;
+		}
+	});
 });
 
 describe("Neon-19 D-13: assertPersistenceModeOnBoot and isStatePersistenceDisabled", () => {

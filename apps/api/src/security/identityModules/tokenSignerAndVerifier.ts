@@ -10,7 +10,9 @@ import {
 } from "@dental/shared";
 import { clinicalAdminSecret } from "../authSecret.js";
 import {
+	isDevelopmentDemoClinicToken,
 	isDevelopmentDemoShowcaseAllowed,
+	isDevelopmentDemoStaffToken,
 	unguardedBypassAllowed,
 } from "../bypass.js";
 import { timingSafeSecretEqual } from "../../utils/timingSafeSecretEqual.js";
@@ -68,6 +70,17 @@ export function setIdentityRejection(
 	request.__denteIdentityRejection = rejection;
 }
 
+export function looksLikeDemoToken(token: string | null | undefined): boolean {
+	if (typeof token !== "string") return false;
+	const trimmed = token.trim();
+	return (
+		trimmed.startsWith("demo-showcase-token") ||
+		trimmed.startsWith("demo-showcase-clinic-token") ||
+		trimmed.startsWith("demo-showcase-staff-token") ||
+		trimmed.startsWith("demo-token-")
+	);
+}
+
 export function resolveDemoTokenIdentity(
 	clinicToken: string | null,
 	staffToken: string | null,
@@ -76,31 +89,27 @@ export function resolveDemoTokenIdentity(
 		return null;
 	}
 
-	const isDemoClinicToken =
-		typeof clinicToken === "string" &&
-		(clinicToken.startsWith("demo-showcase-token") ||
-			clinicToken.startsWith("demo-showcase-clinic-token"));
-	const isDemoStaffToken =
-		typeof staffToken === "string" &&
-		(staffToken.startsWith("demo-showcase-staff-token") ||
-			staffToken.startsWith("demo-token-"));
+	const isDemoClinicToken = isDevelopmentDemoClinicToken(clinicToken);
+	const isDemoStaffToken = isDevelopmentDemoStaffToken(staffToken);
 
 	if (!isDemoClinicToken && !isDemoStaffToken) {
 		return null;
 	}
 
-	const roleHint = (
-		(isDemoStaffToken
-			? (staffToken ?? "")
-					.replace("demo-showcase-staff-token-", "")
-					.replace("demo-token-", "")
-			: "") ||
-		(isDemoClinicToken
-			? (clinicToken ?? "")
-					.replace("demo-showcase-token-", "")
-					.replace("demo-showcase-clinic-token", "")
-			: "")
-	)
+	if (!isDemoStaffToken) {
+		return {
+			organizationId: DEMO_SHOWCASE_ORG_ID,
+			userId: null,
+			role: null,
+			fullName: null,
+			sessionId: null,
+			verified: true,
+		};
+	}
+
+	const roleHint = (staffToken ?? "")
+		.replace("demo-showcase-staff-token-", "")
+		.replace("demo-token-", "")
 		.toLowerCase()
 		.trim();
 
