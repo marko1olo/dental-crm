@@ -22,6 +22,7 @@ import { wsBroker } from "../../services/websocketBroker.js";
 import {
 	batchCompleteTreatmentItems,
 	batchUpdateStageCompletion,
+	chunkBatchRows,
 	type TreatmentItemCompletionUpdateRow,
 	type TreatmentPlanStageCompletionUpdateRow,
 } from "../treatmentPlan/handlers/mutations/treatmentPlanBatchUpdate.js";
@@ -347,7 +348,9 @@ export function registerPlanCompletionRoutes(app: FastifyInstance) {
 				}
 
 				if (itemsToInsert.length > 0) {
-					await tx.insert(treatmentItems).values(itemsToInsert);
+					for (const chunk of chunkBatchRows(itemsToInsert)) {
+						await tx.insert(treatmentItems).values(chunk);
+					}
 				}
 
 				// Проверяем, все ли позиции плана теперь завершены

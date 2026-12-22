@@ -51,7 +51,7 @@ export async function processCashboxLedgerStage(
 		.select()
 		.from(cashBoxes)
 		.where(eq(cashBoxes.organizationId, orgId))
-		.orderBy(cashBoxes.id)
+		.orderBy(asc(cashBoxes.id))
 		.for("update");
 
 	if (boxes.length === 0) {
@@ -135,16 +135,39 @@ export async function processCashboxLedgerStage(
 	ctx.cashlessShift = cashlessShift;
 	ctx.dmsShift = dmsShift;
 
-	// 3. Кассовые проводки в cashOperations (целые копейки без float-дрейфа)
+	// 3. Кассовые проводки в cashOperations (целые копейки без float-дрейфа, пакетный INSERT/UPDATE)
 	const resolveSafeKop = (kopVal: number | bigint | null | undefined): bigint => {
 		return kopVal != null ? BigInt(kopVal) : 0n;
 	};
 
 	const resolvedCashKopBig = BigInt(resolvedCashKop);
 	const resolvedElecKopBig = BigInt(resolvedElecKop);
-	let currentCashDeskBalKop = resolveSafeKop(cashDeskBox?.balanceKopecks);
+	const liveBoxBalances = new Map<string, bigint>(
+		boxes.map((b) => [b.id, resolveSafeKop(b.balanceKopecks)]),
+	);
+	const dirtyBoxBalances = new Map<string, bigint>();
+	const dirtyShiftIncomes = new Map<string, bigint>();
+	const operationsToInsert: Array<typeof cashOperations.$inferInsert> = [];
+
+	const readBoxBalance = (boxId: string): bigint => liveBoxBalances.get(boxId) ?? 0n;
+	const writeBoxBalance = (boxId: string, nextBal: bigint): void => {
+		liveBoxBalances.set(boxId, nextBal);
+		dirtyBoxBalances.set(boxId, nextBal);
+	};
+	const addShiftIncome = (
+		shift: typeof cashBoxShifts.$inferSelect | null,
+		deltaKop: bigint,
+	): void => {
+		if (!shift || deltaKop <= 0n) return;
+		const prevIncomeKop = resolveSafeKop(shift.incomeTotalKopecks);
+		const newIncomeKop = prevIncomeKop + deltaKop;
+		shift.incomeTotalKopecks = newIncomeKop;
+		dirtyShiftIncomes.set(shift.id, newIncomeKop);
+	};
+
+	let currentCashDeskBalKop = cashDeskBox ? readBoxBalance(cashDeskBox.id) : 0n;
 	if (resolvedCashKopBig > 0n && cashDeskBox) {
-		const curBalKop = currentCashDeskBalKop;
+		const curBalKop = readBoxBalance(cashDeskBox.id);
 		const newBalKop = curBalKop + resolvedCashKopBig;
 
 		const reasonTextCash = body.isAdvanceDeposit
@@ -155,7 +178,7 @@ export async function processCashboxLedgerStage(
 				? `Приход наличных в кассу: оплата стоматологических услуг (${receiptNumber})`
 				: "Приход наличных в кассу: оплата стоматологических услуг";
 
-		await tx.insert(cashOperations).values({
+		operationsToInsert.push({
 			organizationId: orgId,
 			cashBoxId: cashDeskBox.id,
 			shiftId: cashDeskShift?.id ?? null,
@@ -173,42 +196,13 @@ export async function processCashboxLedgerStage(
 			},
 		});
 
-		await tx
-			.update(cashBoxes)
-			.set({
-				balanceKopecks: newBalKop,
-				updatedAt: new Date(),
-			})
-			.where(
-				and(
-					eq(cashBoxes.id, cashDeskBox.id),
-					eq(cashBoxes.organizationId, orgId),
-				),
-			);
+		writeBoxBalance(cashDeskBox.id, newBalKop);
 		currentCashDeskBalKop = newBalKop;
-
-		if (cashDeskShift && resolvedCashKopBig > 0n) {
-			const prevIncomeKop = resolveSafeKop(cashDeskShift.incomeTotalKopecks);
-			const newIncomeKop = prevIncomeKop + resolvedCashKopBig;
-			cashDeskShift.incomeTotalKopecks = newIncomeKop;
-
-			await tx
-				.update(cashBoxShifts)
-				.set({
-					incomeTotalKopecks: newIncomeKop,
-					updatedAt: new Date(),
-				})
-				.where(
-					and(
-						eq(cashBoxShifts.id, cashDeskShift.id),
-						eq(cashBoxShifts.organizationId, orgId),
-					),
-				);
-		}
+		addShiftIncome(cashDeskShift, resolvedCashKopBig);
 	}
 
 	if (resolvedElecKopBig > 0n && cashlessBox) {
-		const curBalKop = resolveSafeKop(cashlessBox.balanceKopecks);
+		const curBalKop = readBoxBalance(cashlessBox.id);
 		const newBalKop = curBalKop + resolvedElecKopBig;
 
 		const reasonTextElec = body.isAdvanceDeposit
@@ -219,7 +213,7 @@ export async function processCashboxLedgerStage(
 				? `Безналичное поступление: оплата стоматологических услуг (${receiptNumber})`
 				: "Безналичное поступление: оплата стоматологических услуг";
 
-		await tx.insert(cashOperations).values({
+		operationsToInsert.push({
 			organizationId: orgId,
 			cashBoxId: cashlessBox.id,
 			shiftId: cashlessShift?.id ?? null,
@@ -237,44 +231,15 @@ export async function processCashboxLedgerStage(
 			},
 		});
 
-		await tx
-			.update(cashBoxes)
-			.set({
-				balanceKopecks: newBalKop,
-				updatedAt: new Date(),
-			})
-			.where(
-				and(
-					eq(cashBoxes.id, cashlessBox.id),
-					eq(cashBoxes.organizationId, orgId),
-				),
-			);
+		writeBoxBalance(cashlessBox.id, newBalKop);
 		if (cashlessBox.id === cashDeskBox?.id) {
 			currentCashDeskBalKop = newBalKop;
 		}
-
-		if (cashlessShift && resolvedElecKopBig > 0n) {
-			const prevIncomeKop = resolveSafeKop(cashlessShift.incomeTotalKopecks);
-			const newIncomeKop = prevIncomeKop + resolvedElecKopBig;
-			cashlessShift.incomeTotalKopecks = newIncomeKop;
-
-			await tx
-				.update(cashBoxShifts)
-				.set({
-					incomeTotalKopecks: newIncomeKop,
-					updatedAt: new Date(),
-				})
-				.where(
-					and(
-						eq(cashBoxShifts.id, cashlessShift.id),
-						eq(cashBoxShifts.organizationId, orgId),
-					),
-				);
-		}
+		addShiftIncome(cashlessShift, resolvedElecKopBig);
 	}
 
 	if (requiredDepositKopecks > 0n && cashDeskBox) {
-		await tx.insert(cashOperations).values({
+		operationsToInsert.push({
 			organizationId: orgId,
 			cashBoxId: cashDeskBox.id,
 			shiftId: cashDeskShift?.id ?? null,
@@ -296,7 +261,7 @@ export async function processCashboxLedgerStage(
 	}
 
 	if (requiredBonusKopecks > 0n && cashDeskBox) {
-		await tx.insert(cashOperations).values({
+		operationsToInsert.push({
 			organizationId: orgId,
 			cashBoxId: cashDeskBox.id,
 			shiftId: cashDeskShift?.id ?? null,
@@ -318,7 +283,7 @@ export async function processCashboxLedgerStage(
 	}
 
 	if (requiredCertificateKopecks > 0n && cashDeskBox) {
-		await tx.insert(cashOperations).values({
+		operationsToInsert.push({
 			organizationId: orgId,
 			cashBoxId: cashDeskBox.id,
 			shiftId: cashDeskShift?.id ?? null,
@@ -341,10 +306,10 @@ export async function processCashboxLedgerStage(
 	}
 
 	if (requiredDmsKopecks > 0n && dmsBox) {
-		const dmsBeforeKop = resolveSafeKop(dmsBox.balanceKopecks);
+		const dmsBeforeKop = readBoxBalance(dmsBox.id);
 		const dmsAfterKop = dmsBeforeKop + requiredDmsKopecks;
 
-		await tx.insert(cashOperations).values({
+		operationsToInsert.push({
 			organizationId: orgId,
 			cashBoxId: dmsBox.id,
 			shiftId: dmsShift?.id ?? null,
@@ -363,27 +328,64 @@ export async function processCashboxLedgerStage(
 			},
 		});
 
+		writeBoxBalance(dmsBox.id, dmsAfterKop);
+		addShiftIncome(dmsShift, requiredDmsKopecks);
+	}
+
+	if (operationsToInsert.length > 0) {
+		await tx.insert(cashOperations).values(operationsToInsert);
+	}
+
+	const now = new Date();
+	const boxEntries = Array.from(dirtyBoxBalances.entries()).sort(([a], [b]) =>
+		a.localeCompare(b),
+	);
+	if (boxEntries.length === 1 && boxEntries[0]) {
+		const [boxId, newBalKop] = boxEntries[0];
 		await tx
 			.update(cashBoxes)
-			.set({
-				balanceKopecks: dmsAfterKop,
-				updatedAt: new Date(),
-			})
-			.where(and(eq(cashBoxes.id, dmsBox.id), eq(cashBoxes.organizationId, orgId)));
+			.set({ balanceKopecks: newBalKop, updatedAt: now })
+			.where(and(eq(cashBoxes.id, boxId), eq(cashBoxes.organizationId, orgId)));
+	} else if (boxEntries.length > 1) {
+		const valuesSql = sql.join(
+			boxEntries.map(
+				([boxId, newBalKop]) => sql`(${boxId}::uuid, ${newBalKop.toString()}::bigint)`,
+			),
+			sql`, `,
+		);
+		await tx.execute(sql`
+			UPDATE cash_boxes AS cb
+			SET balance_kopecks = v.balance_kopecks, updated_at = ${now}
+			FROM (VALUES ${valuesSql}) AS v(id, balance_kopecks)
+			WHERE cb.id = v.id
+				AND cb.organization_id = ${orgId}::uuid
+		`);
+	}
 
-		if (dmsShift) {
-			const prevDmsIncomeKop = resolveSafeKop(dmsShift.incomeTotalKopecks);
-			const newDmsIncomeKop = prevDmsIncomeKop + requiredDmsKopecks;
-			dmsShift.incomeTotalKopecks = newDmsIncomeKop;
-
-			await tx
-				.update(cashBoxShifts)
-				.set({
-					incomeTotalKopecks: newDmsIncomeKop,
-					updatedAt: new Date(),
-				})
-				.where(and(eq(cashBoxShifts.id, dmsShift.id), eq(cashBoxShifts.organizationId, orgId)));
-		}
+	const shiftEntries = Array.from(dirtyShiftIncomes.entries()).sort(([a], [b]) =>
+		a.localeCompare(b),
+	);
+	if (shiftEntries.length === 1 && shiftEntries[0]) {
+		const [shiftId, newIncomeKop] = shiftEntries[0];
+		await tx
+			.update(cashBoxShifts)
+			.set({ incomeTotalKopecks: newIncomeKop, updatedAt: now })
+			.where(and(eq(cashBoxShifts.id, shiftId), eq(cashBoxShifts.organizationId, orgId)));
+	} else if (shiftEntries.length > 1) {
+		const valuesSql = sql.join(
+			shiftEntries.map(
+				([shiftId, newIncomeKop]) =>
+					sql`(${shiftId}::uuid, ${newIncomeKop.toString()}::bigint)`,
+			),
+			sql`, `,
+		);
+		await tx.execute(sql`
+			UPDATE cash_box_shifts AS s
+			SET income_total_kopecks = v.income_total_kopecks, updated_at = ${now}
+			FROM (VALUES ${valuesSql}) AS v(id, income_total_kopecks)
+			WHERE s.id = v.id
+				AND s.organization_id = ${orgId}::uuid
+		`);
 	}
 
 	return { success: true };

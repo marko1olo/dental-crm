@@ -26,6 +26,7 @@ import { onTenantTxCommit } from "../../../db/rls.js";
 import { FamilyWalletError } from "../../../services/familyWallet/familyWalletTypes.js";
 import { verifyFamilySpendAuthorization } from "../../../services/familyWallet/modules/familySpendAuthorization.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
+import { chunkBatchRows } from "../../treatmentPlan/handlers/mutations/treatmentPlanBatchUpdate.js";
 import type { PaymentProcessingContext, StageStepResult, TenantTransaction } from "./types.js";
 
 export async function processDepositAndFamilyStage(
@@ -370,9 +371,13 @@ export async function processDepositAndFamilyStage(
 			ctx.advanceRows = advanceRows;
 			const advanceTotalKop = preloadAdvanceTotalKop;
 
-			// Расчёт фактического сальдо лицевого счета (переплата по леджеру без двойного учёта авансовых зачётов)
-			const [patientCharges, patientPayments] = await Promise.all([
-				tx
+			// Доступный личный аванс: при наличии размеченных записей — их точная сумма (без холостых SELECT по леджеру и без Promise.all на tx);
+			// иначе — подтверждённое сальдо переплаты по леджеру.
+			let personalAvailableKop: bigint;
+			if (advanceRows.length > 0) {
+				personalAvailableKop = advanceTotalKop;
+			} else {
+				const patientCharges = await tx
 					.select({
 						patientId: treatmentItems.patientId,
 						status: treatmentItems.status,
@@ -386,8 +391,8 @@ export async function processDepositAndFamilyStage(
 							eq(treatmentItems.organizationId, orgId),
 							eq(treatmentItems.patientId, resolvedPatientId),
 						),
-					),
-				tx
+					);
+				const patientPayments = await tx
 					.select({
 						patientId: payments.patientId,
 						status: payments.status,
@@ -401,31 +406,26 @@ export async function processDepositAndFamilyStage(
 							eq(payments.organizationId, orgId),
 							eq(payments.patientId, resolvedPatientId),
 						),
-					),
-			]);
+					);
 
-			const ledger = buildPatientLedger(
-				resolvedPatientId,
-				patientCharges.map((item) => ({
-					patientId: item.patientId,
-					status: item.status,
-					quantity: item.quantity,
-					unitPriceRub: kopecksToRubles(Number(item.unitPriceKopecks ?? 0)),
-					discountRub: kopecksToRubles(Number(item.discountKopecks ?? 0)),
-				})),
-				patientPayments.map((p) => ({
-					...p,
-					amountRub: kopecksToRubles(Number(p.amountKopecks ?? 0)),
-				})),
-				{ organizationId: orgId },
-			);
-			const ledgerOverpaidKop = BigInt(clinicOwesPatientKopecks(ledger));
-
-			// Доступный личный аванс: при наличии размеченных записей — их точная сумма; иначе — подтверждённое сальдо переплаты
-			const personalAvailableKop =
-				advanceRows.length > 0
-					? advanceTotalKop
-					: (ledgerOverpaidKop > 0n ? ledgerOverpaidKop : 0n);
+				const ledger = buildPatientLedger(
+					resolvedPatientId,
+					patientCharges.map((item) => ({
+						patientId: item.patientId,
+						status: item.status,
+						quantity: item.quantity,
+						unitPriceRub: kopecksToRubles(Number(item.unitPriceKopecks ?? 0)),
+						discountRub: kopecksToRubles(Number(item.discountKopecks ?? 0)),
+					})),
+					patientPayments.map((p) => ({
+						...p,
+						amountRub: kopecksToRubles(Number(p.amountKopecks ?? 0)),
+					})),
+					{ organizationId: orgId },
+				);
+				const ledgerOverpaidKop = BigInt(clinicOwesPatientKopecks(ledger));
+				personalAvailableKop = ledgerOverpaidKop > 0n ? ledgerOverpaidKop : 0n;
+			}
 
 			if (personalAvailableKop < requiredDepositKopecks) {
 				const availableRub = kopecksToNumericString(Number(personalAvailableKop));
@@ -440,13 +440,25 @@ export async function processDepositAndFamilyStage(
 				};
 			}
 
-			// Списание с личного депозита: сначала с размеченных авансов (устранен float round-trip!)
+			// Пакетное FIFO-списание с размеченных авансов (N -> 1..2 SQL round-trips, без float round-trip)
 			let remainingToDeductKop = requiredDepositKopecks;
+			const fullySpentIds: string[] = [];
+			let partialUpdate: { id: string; nextAdvKop: bigint } | null = null;
 			for (const adv of advanceRows) {
 				if (remainingToDeductKop <= 0n) break;
 				const advKop = BigInt(adv.depositAmountKopecks ?? 0);
 				if (advKop <= remainingToDeductKop) {
 					remainingToDeductKop -= advKop;
+					fullySpentIds.push(adv.id);
+				} else {
+					const nextAdvKop = advKop - remainingToDeductKop;
+					remainingToDeductKop = 0n;
+					partialUpdate = { id: adv.id, nextAdvKop };
+				}
+			}
+
+			if (fullySpentIds.length > 0) {
+				for (const chunkIds of chunkBatchRows(fullySpentIds)) {
 					await tx
 						.update(advanceDepositTaggings)
 						.set({
@@ -455,25 +467,24 @@ export async function processDepositAndFamilyStage(
 						})
 						.where(
 							and(
-								eq(advanceDepositTaggings.id, adv.id),
 								eq(advanceDepositTaggings.organizationId, orgId),
-							),
-						);
-				} else {
-					const nextAdvKop = advKop - remainingToDeductKop;
-					remainingToDeductKop = 0n;
-					await tx
-						.update(advanceDepositTaggings)
-						.set({
-							depositAmountKopecks: nextAdvKop,
-						})
-						.where(
-							and(
-								eq(advanceDepositTaggings.id, adv.id),
-								eq(advanceDepositTaggings.organizationId, orgId),
+								inArray(advanceDepositTaggings.id, chunkIds),
 							),
 						);
 				}
+			}
+			if (partialUpdate) {
+				await tx
+					.update(advanceDepositTaggings)
+					.set({
+						depositAmountKopecks: partialUpdate.nextAdvKop,
+					})
+					.where(
+						and(
+							eq(advanceDepositTaggings.id, partialUpdate.id),
+							eq(advanceDepositTaggings.organizationId, orgId),
+						),
+					);
 			}
 
 			// [DEF-DEP-01] Зачёт аванса по леджеру соло-пациента без предварительного тегирования

@@ -3,7 +3,7 @@ import {
 	resolveValidIanaTimeZone,
 	wallClockToUtcInTimeZone,
 } from "@dental/shared";
-import { and, asc, eq, gte, lt } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import type { TenantDb } from "../../../../db/rls.js";
 import {
 	bactericidalEquipments,
@@ -18,99 +18,211 @@ import {
 	getDefaultTemperatureHumidityEquipments,
 } from "../shiftAutofillCalculators.js";
 import { buildCanonicalShiftWasteRecords } from "../../wasteModules/canonicalShiftWasteRecords.js";
+import { chunkBatchRows } from "../../../../routes/treatmentPlan/handlers/mutations/treatmentPlanBatchUpdate.js";
 
-export async function executeShiftBactericidalAndClimateLogs(
+function toClinicDateKey(date: Date, tz: string): string {
+	const parts = new Intl.DateTimeFormat("en-CA", {
+		timeZone: tz,
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit",
+	}).formatToParts(date);
+	const y = parts.find((p) => p.type === "year")?.value ?? "1970";
+	const m = parts.find((p) => p.type === "month")?.value ?? "01";
+	const d = parts.find((p) => p.type === "day")?.value ?? "01";
+	return `${y}-${m}-${d}`;
+}
+
+/**
+ * Пакетное заполнение журналов бакламп, термогигрометров и медотходов сразу для набора дат
+ * (устраняет 8N SQL round-trips при ретроспективном автозаполнении batchDays).
+ */
+export async function executeBatchShiftBactericidalAndClimateLogs(
 	tx: TenantDb,
 	organizationId: string,
-	todayStr: string,
+	rawDates: readonly string[],
 	operatorId: string | null,
+	preloadedTimeZone?: string,
 ) {
-	const tz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));
-	const effectiveDateStr = wallClockToUtcInTimeZone(todayStr, 8, 0, tz)
-		? todayStr
-		: getClinicTodayYmd(tz);
-	const dayBounds = getClinicDayBoundsUtc(effectiveDateStr, tz);
+	if (rawDates.length === 0) return;
 
+	const tz = resolveValidIanaTimeZone(
+		preloadedTimeZone ?? (await clinicTimeZone(organizationId, tx)),
+	);
+	const fallbackToday = getClinicTodayYmd(tz);
+	const uniqueSortedDates = Array.from(
+		new Set(
+			rawDates.map((d) =>
+				wallClockToUtcInTimeZone(d, 8, 0, tz) ? d : fallbackToday,
+			),
+		),
+	).sort((a, b) => a.localeCompare(b));
+	if (uniqueSortedDates.length === 0) return;
+
+	const boundsByDate = new Map(
+		uniqueSortedDates.map((dateStr) => [dateStr, getClinicDayBoundsUtc(dateStr, tz)]),
+	);
+
+	// 1. Бактерицидные облучатели: 1 SELECT equipments + 1 SELECT existing logs + 1 batch INSERT + 1 UPDATE FROM VALUES
 	let activeEquips = await tx
 		.select()
 		.from(bactericidalEquipments)
-		.where(and(eq(bactericidalEquipments.organizationId, organizationId), eq(bactericidalEquipments.isCommissioned, true)))
+		.where(
+			and(
+				eq(bactericidalEquipments.organizationId, organizationId),
+				eq(bactericidalEquipments.isCommissioned, true),
+			),
+		)
 		.orderBy(asc(bactericidalEquipments.id))
 		.for("update");
 
 	if (activeEquips.length === 0) {
-		activeEquips = await tx.insert(bactericidalEquipments).values(getDefaultBactericidalEquipments(organizationId)).returning();
+		activeEquips = await tx
+			.insert(bactericidalEquipments)
+			.values(getDefaultBactericidalEquipments(organizationId))
+			.returning();
 	}
-	if (activeEquips.length > 0) {
-		const existingBactLogs = await tx
-			.select({ equipmentId: bactericidalIrradiatorLogs.equipmentId })
-			.from(bactericidalIrradiatorLogs)
-			.where(
-				and(
-					eq(bactericidalIrradiatorLogs.organizationId, organizationId),
-					eq(bactericidalIrradiatorLogs.date, effectiveDateStr),
-				),
-			);
-		const alreadyLoggedBactIds = new Set(existingBactLogs.map((r) => r.equipmentId));
-		const equipsToLog = activeEquips.filter((e) => !alreadyLoggedBactIds.has(e.id));
 
-		if (equipsToLog.length > 0) {
+	if (activeEquips.length > 0) {
+		const existingBactLogs: Array<{ equipmentId: string; date: string }> = [];
+		for (const chunkDates of chunkBatchRows(uniqueSortedDates)) {
+			const rows = await tx
+				.select({
+					equipmentId: bactericidalIrradiatorLogs.equipmentId,
+					date: bactericidalIrradiatorLogs.date,
+				})
+				.from(bactericidalIrradiatorLogs)
+				.where(
+					and(
+						eq(bactericidalIrradiatorLogs.organizationId, organizationId),
+						inArray(bactericidalIrradiatorLogs.date, chunkDates),
+					),
+				);
+			existingBactLogs.push(...rows);
+		}
+		const existingBactKeys = new Set(
+			existingBactLogs.map((r) => `${r.date}:${r.equipmentId}`),
+		);
+
+		const runningHoursByEquip = new Map<string, number>(
+			activeEquips.map((e) => [e.id, Number(e.totalOperatingHours || 0)]),
+		);
+		const dirtyEquipIds = new Set<string>();
+		const bactLogsToInsert: Array<typeof bactericidalIrradiatorLogs.$inferInsert> = [];
+
+		for (const dateStr of uniqueSortedDates) {
+			const dayBounds = boundsByDate.get(dateStr);
+			if (!dayBounds) continue;
 			const sessStart =
-				wallClockToUtcInTimeZone(effectiveDateStr, 8, 0, tz) ?? dayBounds.startUtc;
+				wallClockToUtcInTimeZone(dateStr, 8, 0, tz) ?? dayBounds.startUtc;
 			const sessEnd =
-				wallClockToUtcInTimeZone(effectiveDateStr, 8, 30, tz) ??
+				wallClockToUtcInTimeZone(dateStr, 8, 30, tz) ??
 				new Date(sessStart.getTime() + 30 * 60_000);
-			const bactLogsToInsert = equipsToLog.map((bactEquip) => {
-				const currentHours = Number(bactEquip.totalOperatingHours || 0);
-				const nextHours = (currentHours + 0.5).toFixed(2);
-				return {
+			for (const bactEquip of activeEquips) {
+				if (existingBactKeys.has(`${dateStr}:${bactEquip.id}`)) continue;
+				const currentHours = runningHoursByEquip.get(bactEquip.id) ?? 0;
+				const nextHoursNum = Number((currentHours + 0.5).toFixed(2));
+				const nextHoursStr = nextHoursNum.toFixed(2);
+				runningHoursByEquip.set(bactEquip.id, nextHoursNum);
+				dirtyEquipIds.add(bactEquip.id);
+				bactLogsToInsert.push({
 					organizationId,
 					equipmentId: bactEquip.id,
-					date: effectiveDateStr,
+					date: dateStr,
 					sessionStartTime: sessStart,
 					sessionEndTime: sessEnd,
 					durationMinutes: 30,
 					operatingMode: "continuous_presence" as const,
-					cumulativeHoursAfterSession: nextHours,
+					cumulativeHoursAfterSession: nextHoursStr,
 					operatorId,
 					notes: "Автопилот смены: предсменная дезинфекция воздуха",
-				};
-			});
-			await tx.insert(bactericidalIrradiatorLogs).values(bactLogsToInsert);
-			for (const bactEquip of equipsToLog) {
-				const currentHours = Number(bactEquip.totalOperatingHours || 0);
-				const nextHours = (currentHours + 0.5).toFixed(2);
-				await tx
-					.update(bactericidalEquipments)
-					.set({ totalOperatingHours: nextHours, updatedAt: new Date() })
-					.where(and(eq(bactericidalEquipments.id, bactEquip.id), eq(bactericidalEquipments.organizationId, organizationId)));
+				});
+			}
+		}
+
+		if (bactLogsToInsert.length > 0) {
+			for (const chunk of chunkBatchRows(bactLogsToInsert)) {
+				await tx.insert(bactericidalIrradiatorLogs).values(chunk);
+			}
+		}
+
+		const equipUpdates = Array.from(dirtyEquipIds)
+			.sort((a, b) => a.localeCompare(b))
+			.map((id) => ({
+				id,
+				totalOperatingHours: (runningHoursByEquip.get(id) ?? 0).toFixed(2),
+			}));
+		const nowEquip = new Date();
+		if (equipUpdates.length === 1 && equipUpdates[0]) {
+			const upd = equipUpdates[0];
+			await tx
+				.update(bactericidalEquipments)
+				.set({ totalOperatingHours: upd.totalOperatingHours, updatedAt: nowEquip })
+				.where(
+					and(
+						eq(bactericidalEquipments.id, upd.id),
+						eq(bactericidalEquipments.organizationId, organizationId),
+					),
+				);
+		} else if (equipUpdates.length > 1) {
+			for (const chunk of chunkBatchRows(equipUpdates)) {
+				const valuesSql = sql.join(
+					chunk.map((u) => sql`(${u.id}::uuid, ${u.totalOperatingHours}::numeric(8,2))`),
+					sql`, `,
+				);
+				await tx.execute(sql`
+					UPDATE bactericidal_equipments AS be
+					SET
+						total_operating_hours = v.total_operating_hours,
+						updated_at = ${nowEquip}
+					FROM (VALUES ${valuesSql}) AS v(id, total_operating_hours)
+					WHERE be.id = v.id
+						AND be.organization_id = ${organizationId}::uuid
+				`);
 			}
 		}
 	}
 
-	let tempEquips = await tx.select().from(temperatureHumidityEquipments).where(eq(temperatureHumidityEquipments.organizationId, organizationId));
+	// 2. Термогигрометры: 1 SELECT equipments + 1 SELECT existing logs + 1 batch INSERT
+	let tempEquips = await tx
+		.select()
+		.from(temperatureHumidityEquipments)
+		.where(eq(temperatureHumidityEquipments.organizationId, organizationId));
 	if (tempEquips.length === 0) {
-		tempEquips = await tx.insert(temperatureHumidityEquipments).values(getDefaultTemperatureHumidityEquipments(organizationId)).returning();
+		tempEquips = await tx
+			.insert(temperatureHumidityEquipments)
+			.values(getDefaultTemperatureHumidityEquipments(organizationId))
+			.returning();
 	}
 	if (tempEquips.length > 0) {
-		const existingTempLogs = await tx
-			.select({ equipmentId: temperatureHumidityLogs.equipmentId })
-			.from(temperatureHumidityLogs)
-			.where(
-				and(
-					eq(temperatureHumidityLogs.organizationId, organizationId),
-					eq(temperatureHumidityLogs.measurementDate, effectiveDateStr),
-					eq(temperatureHumidityLogs.measurementPeriod, "morning"),
-				),
-			);
-		const alreadyLoggedTempIds = new Set(existingTempLogs.map((r) => r.equipmentId));
-		const tempToInsert = tempEquips.filter((te) => !alreadyLoggedTempIds.has(te.id));
-		if (tempToInsert.length > 0) {
-			await tx.insert(temperatureHumidityLogs).values(
-				tempToInsert.map((te) => ({
+		const existingTempLogs: Array<{ equipmentId: string; measurementDate: string }> = [];
+		for (const chunkDates of chunkBatchRows(uniqueSortedDates)) {
+			const rows = await tx
+				.select({
+					equipmentId: temperatureHumidityLogs.equipmentId,
+					measurementDate: temperatureHumidityLogs.measurementDate,
+				})
+				.from(temperatureHumidityLogs)
+				.where(
+					and(
+						eq(temperatureHumidityLogs.organizationId, organizationId),
+						inArray(temperatureHumidityLogs.measurementDate, chunkDates),
+						eq(temperatureHumidityLogs.measurementPeriod, "morning"),
+					),
+				);
+			existingTempLogs.push(...rows);
+		}
+		const existingTempKeys = new Set(
+			existingTempLogs.map((r) => `${r.measurementDate}:${r.equipmentId}`),
+		);
+		const tempToInsert: Array<typeof temperatureHumidityLogs.$inferInsert> = [];
+		for (const dateStr of uniqueSortedDates) {
+			for (const te of tempEquips) {
+				if (existingTempKeys.has(`${dateStr}:${te.id}`)) continue;
+				tempToInsert.push({
 					organizationId,
 					equipmentId: te.id,
-					measurementDate: effectiveDateStr,
+					measurementDate: dateStr,
 					measurementPeriod: "morning" as const,
 					temperatureCelsius: te.equipmentType.includes("refrigerator") ? "4.2" : "21.5",
 					relativeHumidityPercent: te.equipmentType.includes("refrigerator") ? null : "48",
@@ -118,31 +230,76 @@ export async function executeShiftBactericidalAndClimateLogs(
 					deviationReason: null,
 					operatorId,
 					notes: "Автопилот смены: норма микроклимата",
-				})),
-			);
+				});
+			}
+		}
+		if (tempToInsert.length > 0) {
+			for (const chunk of chunkBatchRows(tempToInsert)) {
+				await tx.insert(temperatureHumidityLogs).values(chunk);
+			}
 		}
 	}
 
-	const [existingWasteDay] = await tx
-		.select({ id: medicalWasteLogs.id })
-		.from(medicalWasteLogs)
-		.where(
-			and(
-				eq(medicalWasteLogs.organizationId, organizationId),
-				gte(medicalWasteLogs.logDate, dayBounds.startUtc),
-				lt(medicalWasteLogs.logDate, dayBounds.endUtc),
-			),
-		)
-		.limit(1);
-	if (!existingWasteDay) {
-		const wasteDate = wallClockToUtcInTimeZone(effectiveDateStr, 18, 0, tz) ?? dayBounds.startUtc;
+	// 3. Медицинские отходы: 1 range SELECT + 1 batch INSERT
+	let minStartUtc: Date | null = null;
+	let maxEndUtc: Date | null = null;
+	for (const bounds of boundsByDate.values()) {
+		if (!minStartUtc || bounds.startUtc < minStartUtc) minStartUtc = bounds.startUtc;
+		if (!maxEndUtc || bounds.endUtc > maxEndUtc) maxEndUtc = bounds.endUtc;
+	}
+	const existingWasteDates = new Set<string>();
+	if (minStartUtc && maxEndUtc) {
+		const existingWasteRows = await tx
+			.select({ logDate: medicalWasteLogs.logDate })
+			.from(medicalWasteLogs)
+			.where(
+				and(
+					eq(medicalWasteLogs.organizationId, organizationId),
+					gte(medicalWasteLogs.logDate, minStartUtc),
+					lt(medicalWasteLogs.logDate, maxEndUtc),
+				),
+			);
+		for (const row of existingWasteRows) {
+			if (row.logDate) {
+				existingWasteDates.add(toClinicDateKey(new Date(row.logDate), tz));
+			}
+		}
+	}
+
+	const wasteToInsert: Array<typeof medicalWasteLogs.$inferInsert> = [];
+	for (const dateStr of uniqueSortedDates) {
+		if (existingWasteDates.has(dateStr)) continue;
+		const dayBounds = boundsByDate.get(dateStr);
+		if (!dayBounds) continue;
+		const wasteDate = wallClockToUtcInTimeZone(dateStr, 18, 0, tz) ?? dayBounds.startUtc;
 		const wasteRecords = buildCanonicalShiftWasteRecords({
 			organizationId,
 			logDate: wasteDate,
 			operatorId,
-			dateStr: effectiveDateStr,
+			dateStr,
 			defaultOperatorName: "Медсестра ЦСО",
 		});
-		await tx.insert(medicalWasteLogs).values(wasteRecords);
+		wasteToInsert.push(...wasteRecords);
 	}
+	if (wasteToInsert.length > 0) {
+		for (const chunk of chunkBatchRows(wasteToInsert)) {
+			await tx.insert(medicalWasteLogs).values(chunk);
+		}
+	}
+}
+
+export async function executeShiftBactericidalAndClimateLogs(
+	tx: TenantDb,
+	organizationId: string,
+	todayStr: string,
+	operatorId: string | null,
+	preloadedTimeZone?: string,
+) {
+	return executeBatchShiftBactericidalAndClimateLogs(
+		tx,
+		organizationId,
+		[todayStr],
+		operatorId,
+		preloadedTimeZone,
+	);
 }

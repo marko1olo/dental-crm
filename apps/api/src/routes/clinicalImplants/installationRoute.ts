@@ -6,7 +6,7 @@ import {
 	type ResolvedImplantInstallationInput,
 	createImplantInstallationSchema,
 } from "@dental/shared";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { type SQL, and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineTenantMutation } from "../../core/routeFactories.js";
 import { onTenantTxCommit } from "../../db/rls.js";
@@ -25,6 +25,7 @@ import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { deductConsumables } from "./deductConsumables.js";
 import { deductImplantScrew } from "./deductImplantScrew.js";
 import { linkBillingAndOdontogram } from "./installationBillingAndOdontogram.js";
+import { chunkBatchRows } from "../treatmentPlan/handlers/mutations/treatmentPlanBatchUpdate.js";
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -322,9 +323,10 @@ export function registerInstallationRoute(app: FastifyInstance) {
 					};
 				}
 
+				let existingVisitObjectiveStatus: string | null = null;
 				if (input.visitId) {
 					const [visitScope] = await tx
-						.select({ id: visits.id })
+						.select({ id: visits.id, objectiveStatus: visits.objectiveStatus })
 						.from(visits)
 						.where(
 							and(
@@ -341,15 +343,117 @@ export function registerInstallationRoute(app: FastifyInstance) {
 							message: "Указанный приём не найден у этого пациента.",
 						};
 					}
+					existingVisitObjectiveStatus = visitScope.objectiveStatus ?? null;
+				}
+
+				// Предзагрузка настройки гарантии ОДИН РАЗ на всю операцию (вместо N запросов в цикле)
+				const [warrantySettingRow] = await tx
+					.select({ valueJson: clinicSettingsV2.valueJson })
+					.from(clinicSettingsV2)
+					.where(
+						and(
+							eq(clinicSettingsV2.organizationId, orgId),
+							eq(clinicSettingsV2.scopeType, "org"),
+							eq(clinicSettingsV2.scopeId, orgId),
+							eq(clinicSettingsV2.settingKey, "implantology.warranty"),
+						),
+					)
+					.limit(1);
+				const rawWarrantySetting: unknown = warrantySettingRow?.valueJson;
+				const rawWarrantyMonths =
+					rawWarrantySetting && typeof rawWarrantySetting === "object"
+						? Number(Reflect.get(rawWarrantySetting, "warrantyMonths"))
+						: Number.NaN;
+				const warrantyMonthsValue =
+					Number.isFinite(rawWarrantyMonths) && rawWarrantyMonths > 0
+						? Math.round(rawWarrantyMonths)
+						: 120;
+				const rawServiceLifeMonths =
+					rawWarrantySetting && typeof rawWarrantySetting === "object"
+						? Number(Reflect.get(rawWarrantySetting, "serviceLifeMonths"))
+						: Number.NaN;
+				const serviceLifeMonthsValue =
+					Number.isFinite(rawServiceLifeMonths) && rawServiceLifeMonths > 0
+						? Math.round(rawServiceLifeMonths)
+						: 240;
+
+				// Предзагрузка каталога имплантатов ОДНИМ запросом (вместо 2N запросов в цикле)
+				const catalogCandidateIds = Array.from(
+					new Set(
+						specsToProcess
+							.map((s) => s.implantCatalogItemId ?? s.catalogItemId)
+							.filter((id): id is string => Boolean(id)),
+					),
+				);
+				const candidateBrands = Array.from(
+					new Set(
+						specsToProcess
+							.map((s) => s.implantBrand)
+							.filter((b): b is string => Boolean(b)),
+					),
+				);
+				const catalogOrConditions: SQL[] = [];
+				if (catalogCandidateIds.length > 0) {
+					catalogOrConditions.push(inArray(implantCatalogItems.id, catalogCandidateIds));
+				}
+				if (candidateBrands.length > 0) {
+					catalogOrConditions.push(inArray(implantCatalogItems.brand, candidateBrands));
+				}
+				const preloadedCatalogRows =
+					catalogOrConditions.length > 0
+						? await tx
+								.select({
+									id: implantCatalogItems.id,
+									brand: implantCatalogItems.brand,
+									bodyDiameterMm: implantCatalogItems.bodyDiameterMm,
+									lengthMm: implantCatalogItems.lengthMm,
+								})
+								.from(implantCatalogItems)
+								.where(
+									and(
+										eq(implantCatalogItems.organizationId, orgId),
+										or(...catalogOrConditions),
+									),
+								)
+						: [];
+				const catalogByIdMap = new Map<string, string>();
+				const catalogBySpecKey = new Map<string, string>();
+				for (const row of preloadedCatalogRows) {
+					catalogByIdMap.set(row.id, row.id);
+					const specKey = `${row.brand}|${row.bodyDiameterMm}|${row.lengthMm}`;
+					if (!catalogBySpecKey.has(specKey)) {
+						catalogBySpecKey.set(specKey, row.id);
+					}
 				}
 
 				const explicitSpecs = input.installations ?? input.teethSpecs;
-				const installationResults: unknown[] = [];
 				const allDeductions: unknown[] = [];
 				let primaryFinancials: unknown = null;
-				let firstInstallationRecord: typeof patientImplantInstallations.$inferSelect | null = null;
 				let firstInventoryDeduction: unknown = null;
 				let batchInvoiceId: string | undefined = input.invoiceId ?? undefined;
+
+				interface PreparedImplantEntry {
+					currentItemInput: ResolvedImplantInstallationInput;
+					toothIsqMean: number | null;
+					toothIsqDelta: number | null;
+					toothStabilityStatus: string;
+					toothDecisionRationale: string;
+					toothImmediateLoadingFeasible: boolean;
+					deductionSummary: {
+						transactionId: string;
+						itemId: string;
+						itemName: string;
+						previousStock: number;
+						newStock: number;
+						unitCostRub: string;
+						unitCostKopecks: string;
+						isOverdraft: boolean;
+					};
+					itemDeductions: unknown[];
+					financials: unknown;
+					installationRow: typeof patientImplantInstallations.$inferInsert;
+				}
+				const preparedEntries: PreparedImplantEntry[] = [];
 
 				for (let specIdx = 0; specIdx < specsToProcess.length; specIdx++) {
 					const specItem = specsToProcess[specIdx];
@@ -401,223 +505,208 @@ export function registerInstallationRoute(app: FastifyInstance) {
 						currentItemInput.finalInsertionTorqueNcm <= 55;
 
 					const screw = await deductImplantScrew(tx, orgId, principal.userId ?? null, currentItemInput);
-					const { deductedMaterials, consumablesCostTotalKopecksBigInt } = await deductConsumables(
+					const hasAnyConsumable = Boolean(
+						consumableInput.boneGraftMaterial ||
+							consumableInput.boneGraftItemId ||
+							consumableInput.membraneUsed ||
+							consumableInput.membraneItemId ||
+							consumableInput.sutureMaterial ||
+							consumableInput.sutureItemId,
+					);
+					const { deductedMaterials, consumablesCostTotalKopecksBigInt } = hasAnyConsumable
+						? await deductConsumables(tx, orgId, principal.userId ?? null, consumableInput)
+						: { deductedMaterials: [], consumablesCostTotalKopecksBigInt: 0n };
+					const itemDeductions = [
+						{
+							name: screw.invItem.name,
+							lotNumber: screw.effectiveLotNumber,
+							unitCostRub: screw.implantUnitCostRub,
+							unitCostKopecks: screw.implantUnitCostKopecks,
+							quantity: 1,
+							isOverdraft: screw.isOverdraft,
+						},
+						...deductedMaterials,
+					];
+					allDeductions.push(...itemDeductions);
+
+					const financials = await linkBillingAndOdontogram(
 						tx,
 						orgId,
-						principal.userId ?? null,
-						consumableInput,
+						currentItemInput,
+						screw.implantUnitCostKopecksBigInt,
+						consumablesCostTotalKopecksBigInt,
+						screw.effectiveLotNumber,
+						toothIsqMean,
+						toothProtocol,
 					);
-				const itemDeductions = [
-					{
-						name: screw.invItem.name,
-						lotNumber: screw.effectiveLotNumber,
-						unitCostRub: screw.implantUnitCostRub,
-						unitCostKopecks: screw.implantUnitCostKopecks,
-						quantity: 1,
-						isOverdraft: screw.isOverdraft,
-					},
-					...deductedMaterials,
-				];
-				allDeductions.push(...itemDeductions);
-
-				const financials = await linkBillingAndOdontogram(
-					tx,
-					orgId,
-					currentItemInput,
-					screw.implantUnitCostKopecksBigInt,
-					consumablesCostTotalKopecksBigInt,
-					screw.effectiveLotNumber,
-					toothIsqMean,
-					toothProtocol,
-				);
-				if (!batchInvoiceId && financials.invoiceId) {
-					batchInvoiceId = financials.invoiceId;
-				}
-				if (!primaryFinancials) {
-					primaryFinancials = financials;
-				}
-
-				let resolvedImplantCatalogItemId: string | null = null;
-				const implantCatalogCandidateId =
-					currentItemInput.implantCatalogItemId ?? currentItemInput.catalogItemId;
-				if (implantCatalogCandidateId) {
-					const [catalogById] = await tx
-						.select({ id: implantCatalogItems.id })
-						.from(implantCatalogItems)
-						.where(
-							and(
-								eq(implantCatalogItems.id, implantCatalogCandidateId),
-								eq(implantCatalogItems.organizationId, orgId),
-							),
-						)
-						.limit(1);
-					if (catalogById) {
-						resolvedImplantCatalogItemId = catalogById.id;
+					if (!batchInvoiceId && financials.invoiceId) {
+						batchInvoiceId = financials.invoiceId;
 					}
-				}
-				if (!resolvedImplantCatalogItemId) {
-					const [matchedCatalog] = await tx
-						.select({ id: implantCatalogItems.id })
-						.from(implantCatalogItems)
-						.where(
-							and(
-								eq(implantCatalogItems.organizationId, orgId),
-								eq(implantCatalogItems.brand, currentItemInput.implantBrand),
-								eq(
-									implantCatalogItems.bodyDiameterMm,
-									String(currentItemInput.implantDiameterMm),
-								),
-								eq(
-									implantCatalogItems.lengthMm,
-									String(currentItemInput.implantLengthMm),
-								),
-							),
-						)
-						.limit(1);
-					resolvedImplantCatalogItemId = matchedCatalog?.id ?? null;
-				}
+					if (!primaryFinancials) {
+						primaryFinancials = financials;
+					}
 
-				const [installation] = await tx
-					.insert(patientImplantInstallations)
-					.values({
-						organizationId: orgId,
-						patientId: currentItemInput.patientId,
-						surgeonDoctorId: principal.userId ?? null,
-						visitId: currentItemInput.visitId ?? null,
-						catalogItemId: resolvedImplantCatalogItemId,
-						toothNumberFdi: toothNum,
-						implantBrand: currentItemInput.implantBrand,
-						implantDiameterMm: String(currentItemInput.implantDiameterMm),
-						implantLengthMm: String(currentItemInput.implantLengthMm),
-						lotNumber: screw.effectiveLotNumber,
-						serialNumber: screw.effectiveSerialNumber,
-						catalogArticle: screw.invItem.sku ?? currentItemInput.catalogArticle ?? null,
-						expirationDate: screw.invItem.expirationDate ?? currentItemInput.expirationDate ?? null,
-						connectionType:
-							currentItemInput.connectionType ??
-							currentItemInput.implantConnectionType ??
-							"internal_hex",
-						boneDensityClass: currentItemInput.boneDensityClass,
-						averageHounsfieldUnits: currentItemInput.averageHounsfieldUnits
-							? String(currentItemInput.averageHounsfieldUnits)
-							: null,
-						finalInsertionTorqueNcm: String(currentItemInput.finalInsertionTorqueNcm),
-						baselineIsq: toothIsqMean !== null ? Math.round(toothIsqMean) : null,
-						initialProtocol: toothProtocol,
-						corticalTapUsed: currentItemInput.corticalTapUsed,
-						underdrillingUsed: currentItemInput.underdrillingUsed,
-						boneGraftMaterial: currentItemInput.boneGraftMaterial ?? null,
-						membraneUsed: currentItemInput.membraneUsed ?? null,
-						isGuidedSurgery: Boolean(currentItemInput.isGuidedSurgery),
-						guidedSleeveDiameterMm:
-							currentItemInput.guidedSleeveDiameterMm != null
-								? String(currentItemInput.guidedSleeveDiameterMm)
+					const implantCatalogCandidateId =
+						currentItemInput.implantCatalogItemId ?? currentItemInput.catalogItemId;
+					const resolvedImplantCatalogItemId =
+						(implantCatalogCandidateId ? catalogByIdMap.get(implantCatalogCandidateId) : undefined) ??
+						catalogBySpecKey.get(
+							`${currentItemInput.implantBrand}|${String(currentItemInput.implantDiameterMm)}|${String(currentItemInput.implantLengthMm)}`,
+						) ??
+						null;
+
+					const deductionSummary = {
+						transactionId: screw.implantTx?.id ?? "",
+						itemId: screw.invItem.id,
+						itemName: screw.invItem.name,
+						previousStock: screw.currentStock,
+						newStock: screw.newStock,
+						unitCostRub: String(screw.implantUnitCostRub),
+						unitCostKopecks: screw.implantUnitCostKopecks,
+						isOverdraft: screw.isOverdraft,
+					};
+					if (!firstInventoryDeduction) firstInventoryDeduction = deductionSummary;
+
+					preparedEntries.push({
+						currentItemInput,
+						toothIsqMean,
+						toothIsqDelta,
+						toothStabilityStatus,
+						toothDecisionRationale,
+						toothImmediateLoadingFeasible,
+						deductionSummary,
+						itemDeductions,
+						financials,
+						installationRow: {
+							organizationId: orgId,
+							patientId: currentItemInput.patientId,
+							surgeonDoctorId: principal.userId ?? null,
+							visitId: currentItemInput.visitId ?? null,
+							catalogItemId: resolvedImplantCatalogItemId,
+							toothNumberFdi: toothNum,
+							implantBrand: currentItemInput.implantBrand,
+							implantDiameterMm: String(currentItemInput.implantDiameterMm),
+							implantLengthMm: String(currentItemInput.implantLengthMm),
+							lotNumber: screw.effectiveLotNumber,
+							serialNumber: screw.effectiveSerialNumber,
+							catalogArticle: screw.invItem.sku ?? currentItemInput.catalogArticle ?? null,
+							expirationDate: screw.invItem.expirationDate ?? currentItemInput.expirationDate ?? null,
+							connectionType:
+								currentItemInput.connectionType ??
+								currentItemInput.implantConnectionType ??
+								"internal_hex",
+							boneDensityClass: currentItemInput.boneDensityClass,
+							averageHounsfieldUnits: currentItemInput.averageHounsfieldUnits
+								? String(currentItemInput.averageHounsfieldUnits)
 								: null,
-						guidedSleeveOffsetMm:
-							currentItemInput.guidedSleeveOffsetMm != null
-								? String(currentItemInput.guidedSleeveOffsetMm)
-								: null,
-						surgicalGuideTemplateId: currentItemInput.surgicalGuideTemplateId ?? null,
-						torqueCurveSamplesJson: JSON.stringify(currentItemInput.torqueCurveSamples || []),
-						financialsJsonb: {
-							financials,
-							deductedMaterials: itemDeductions,
-							isImmediateLoadingFeasible: toothImmediateLoadingFeasible,
+							finalInsertionTorqueNcm: String(currentItemInput.finalInsertionTorqueNcm),
+							baselineIsq: toothIsqMean !== null ? Math.round(toothIsqMean) : null,
+							initialProtocol: toothProtocol,
+							corticalTapUsed: currentItemInput.corticalTapUsed,
+							underdrillingUsed: currentItemInput.underdrillingUsed,
+							boneGraftMaterial: currentItemInput.boneGraftMaterial ?? null,
+							membraneUsed: currentItemInput.membraneUsed ?? null,
+							isGuidedSurgery: Boolean(currentItemInput.isGuidedSurgery),
+							guidedSleeveDiameterMm:
+								currentItemInput.guidedSleeveDiameterMm != null
+									? String(currentItemInput.guidedSleeveDiameterMm)
+									: null,
+							guidedSleeveOffsetMm:
+								currentItemInput.guidedSleeveOffsetMm != null
+									? String(currentItemInput.guidedSleeveOffsetMm)
+									: null,
+							surgicalGuideTemplateId: currentItemInput.surgicalGuideTemplateId ?? null,
+							torqueCurveSamplesJson: JSON.stringify(currentItemInput.torqueCurveSamples || []),
+							financialsJsonb: {
+								financials,
+								deductedMaterials: itemDeductions,
+								isImmediateLoadingFeasible: toothImmediateLoadingFeasible,
+							},
+							notes: currentItemInput.notes ?? null,
 						},
-						notes: currentItemInput.notes ?? null,
-					})
-					.returning();
-
-				if (!installation) throw new Error("Не удалось сохранить протокол установки имплантата.");
-				if (!firstInstallationRecord) firstInstallationRecord = installation;
-
-				if (
-					currentItemInput.baselineIsqMesiodistal != null &&
-					currentItemInput.baselineIsqBuccolingual != null &&
-					toothIsqMean != null
-				) {
-					await tx.insert(implantIsqMeasurements).values({
-						organizationId: orgId,
-						installationId: installation.id,
-						measuredByDoctorId: principal.userId ?? null,
-						visitId: currentItemInput.visitId ?? null,
-						daysPostOp: 0,
-						isqMesiodistal: currentItemInput.baselineIsqMesiodistal,
-						isqBuccolingual: currentItemInput.baselineIsqBuccolingual,
-						isqDistopalatal: currentItemInput.baselineIsqDistopalatal ?? null,
-						isqMean: String(toothIsqMean),
-						isqAnisotropyDelta: toothIsqDelta ?? 0,
-						stabilityStatus: toothStabilityStatus,
-						recommendedLoadingDecision: toothDecisionRationale,
-						isBiologicalDipDetected: false,
 					});
 				}
 
-				// Сквозная регистрация в гарантийном реестре клиники при установке имплантата (ACID-транзакция, Мандаты 8bo, 8e)
-				// Гарантия/срок службы — из настроек клиники (clinicSettingsV2,
-				// ключ "implantology.warranty", scope org), а НЕ хардкод 120/240 (досье S07-D2).
-				const [warrantySettingRow] = await tx
-					.select({ valueJson: clinicSettingsV2.valueJson })
-					.from(clinicSettingsV2)
-					.where(
-						and(
-							eq(clinicSettingsV2.organizationId, orgId),
-							eq(clinicSettingsV2.scopeType, "org"),
-							eq(clinicSettingsV2.scopeId, orgId),
-							eq(clinicSettingsV2.settingKey, "implantology.warranty"),
-						),
-					)
-					.limit(1);
-				const rawWarrantySetting: unknown = warrantySettingRow?.valueJson;
-				const rawWarrantyMonths =
-					rawWarrantySetting && typeof rawWarrantySetting === "object"
-						? Number(Reflect.get(rawWarrantySetting, "warrantyMonths"))
-						: Number.NaN;
-				const warrantyMonthsValue =
-					Number.isFinite(rawWarrantyMonths) && rawWarrantyMonths > 0
-						? Math.round(rawWarrantyMonths)
-						: 120;
-				const rawServiceLifeMonths =
-					rawWarrantySetting && typeof rawWarrantySetting === "object"
-						? Number(Reflect.get(rawWarrantySetting, "serviceLifeMonths"))
-						: Number.NaN;
-				const serviceLifeMonthsValue =
-					Number.isFinite(rawServiceLifeMonths) && rawServiceLifeMonths > 0
-						? Math.round(rawServiceLifeMonths)
-						: 240;
-				const canonicalPassportId = `IMP-PASSPORT-${installation.toothNumberFdi}-${installation.id.slice(0, 8).toUpperCase()}`;
-				const expDate = new Date(installation.installedAt.getTime());
-				expDate.setMonth(expDate.getMonth() + warrantyMonthsValue);
-				const recallDate = new Date(installation.installedAt.getTime() + 180 * 24 * 60 * 60 * 1000);
-				const integritySha256 = createHash("sha256")
-					.update(
-						JSON.stringify({
-							orgId,
-							patientId: installation.patientId,
-							canonicalPassportId,
-							brand: installation.implantBrand,
-							lot: installation.lotNumber,
-							sn: installation.serialNumber,
-							installedAt: installation.installedAt,
-						}),
-					)
-					.digest("hex");
+				// Пакетная вставка установок имплантатов, замеров ISQ и гарантийных паспортов (3N -> 3 SQL round-trips!)
+				const insertedInstallations: Array<typeof patientImplantInstallations.$inferSelect> = [];
+				for (const chunk of chunkBatchRows(preparedEntries)) {
+					const rows = await tx
+						.insert(patientImplantInstallations)
+						.values(chunk.map((e) => e.installationRow))
+						.returning();
+					insertedInstallations.push(...rows);
+				}
 
-				const implantItemsPayload = [
-					{
-						toothNumber: String(installation.toothNumberFdi),
-						clinicalWorkTitle: `Дентальный имплантат ${installation.implantBrand} Ø${installation.implantDiameterMm}×${installation.implantLengthMm} мм`,
-						materialName: `Медицинский титан (${installation.implantBrand})`,
-						manufacturer: installation.implantBrand,
-						vitaShade: "—",
-						lotNumber: installation.lotNumber || "б/н",
-						serviceCode804n: "A16.07.054",
-					},
-				];
+				if (insertedInstallations.length !== preparedEntries.length) {
+					throw new Error("Не удалось сохранить протокол установки имплантата.");
+				}
 
-				await tx
-					.insert(warrantyCertificates)
-					.values({
+				const firstInstallationRecord: typeof patientImplantInstallations.$inferSelect | null =
+					insertedInstallations[0] ?? null;
+				const isqRowsToInsert: Array<typeof implantIsqMeasurements.$inferInsert> = [];
+				const warrantyRowsToInsert: Array<typeof warrantyCertificates.$inferInsert> = [];
+				const installationResults: unknown[] = [];
+				const nowWarranty = new Date();
+
+				for (let idx = 0; idx < preparedEntries.length; idx++) {
+					const entry = preparedEntries[idx];
+					const installation = insertedInstallations[idx];
+					if (!entry || !installation) continue;
+
+					const { currentItemInput, toothIsqMean, toothIsqDelta } = entry;
+					if (
+						currentItemInput.baselineIsqMesiodistal != null &&
+						currentItemInput.baselineIsqBuccolingual != null &&
+						toothIsqMean != null
+					) {
+						isqRowsToInsert.push({
+							organizationId: orgId,
+							installationId: installation.id,
+							measuredByDoctorId: principal.userId ?? null,
+							visitId: currentItemInput.visitId ?? null,
+							daysPostOp: 0,
+							isqMesiodistal: currentItemInput.baselineIsqMesiodistal,
+							isqBuccolingual: currentItemInput.baselineIsqBuccolingual,
+							isqDistopalatal: currentItemInput.baselineIsqDistopalatal ?? null,
+							isqMean: String(toothIsqMean),
+							isqAnisotropyDelta: toothIsqDelta ?? 0,
+							stabilityStatus: entry.toothStabilityStatus,
+							recommendedLoadingDecision: entry.toothDecisionRationale,
+							isBiologicalDipDetected: false,
+						});
+					}
+
+					const canonicalPassportId = `IMP-PASSPORT-${installation.toothNumberFdi}-${installation.id.slice(0, 8).toUpperCase()}`;
+					const expDate = new Date(installation.installedAt.getTime());
+					expDate.setMonth(expDate.getMonth() + warrantyMonthsValue);
+					const recallDate = new Date(installation.installedAt.getTime() + 180 * 24 * 60 * 60 * 1000);
+					const integritySha256 = createHash("sha256")
+						.update(
+							JSON.stringify({
+								orgId,
+								patientId: installation.patientId,
+								canonicalPassportId,
+								brand: installation.implantBrand,
+								lot: installation.lotNumber,
+								sn: installation.serialNumber,
+								installedAt: installation.installedAt,
+							}),
+						)
+						.digest("hex");
+
+					const implantItemsPayload = [
+						{
+							toothNumber: String(installation.toothNumberFdi),
+							clinicalWorkTitle: `Дентальный имплантат ${installation.implantBrand} Ø${installation.implantDiameterMm}×${installation.implantLengthMm} мм`,
+							materialName: `Медицинский титан (${installation.implantBrand})`,
+							manufacturer: installation.implantBrand,
+							vitaShade: "—",
+							lotNumber: installation.lotNumber || "б/н",
+							serviceCode804n: "A16.07.054",
+						},
+					];
+
+					warrantyRowsToInsert.push({
 						organizationId: orgId,
 						patientId: installation.patientId,
 						visitId: installation.visitId || null,
@@ -631,46 +720,54 @@ export function registerInstallationRoute(app: FastifyInstance) {
 						nextRecallDate: recallDate,
 						integritySha256,
 						notes: `Гарантийный паспорт имплантата ${canonicalPassportId} (${installation.implantBrand} #${installation.toothNumberFdi}).`,
-						createdAt: new Date(),
-						updatedAt: new Date(),
-					})
-					.onConflictDoUpdate({
-						target: [
-							warrantyCertificates.organizationId,
-							warrantyCertificates.certificateNumber,
-						],
-						set: {
-							status: "active",
-							itemsJson: implantItemsPayload,
-							warrantyMonths: warrantyMonthsValue,
-							serviceLifeMonths: serviceLifeMonthsValue,
-							expiresAt: expDate,
-							nextRecallDate: recallDate,
-							integritySha256,
-							updatedAt: new Date(),
-						},
+						createdAt: nowWarranty,
+						updatedAt: nowWarranty,
 					});
 
-				const deductionSummary = {
-					transactionId: screw.implantTx?.id ?? "",
-					itemId: screw.invItem.id,
-					itemName: screw.invItem.name,
-					previousStock: screw.currentStock,
-					newStock: screw.newStock,
-					unitCostRub: String(screw.implantUnitCostRub),
-					unitCostKopecks: screw.implantUnitCostKopecks,
-					isOverdraft: screw.isOverdraft,
-				};
-				if (!firstInventoryDeduction) firstInventoryDeduction = deductionSummary;
+					installationResults.push({
+						...installation,
+						inventoryDeduction: entry.deductionSummary,
+						deductedMaterials: entry.itemDeductions,
+						financials: entry.financials,
+						isImmediateLoadingFeasible: entry.toothImmediateLoadingFeasible,
+					});
+				}
 
-				installationResults.push({
-					...installation,
-					inventoryDeduction: deductionSummary,
-					deductedMaterials: itemDeductions,
-					financials,
-					isImmediateLoadingFeasible: toothImmediateLoadingFeasible,
-				});
-			}
+				if (isqRowsToInsert.length > 0) {
+					for (const chunk of chunkBatchRows(isqRowsToInsert)) {
+						await tx.insert(implantIsqMeasurements).values(chunk);
+					}
+				}
+
+				if (warrantyRowsToInsert.length > 0) {
+					// Дедуплицируем по certificateNumber внутри одного батча, чтобы ON CONFLICT DO UPDATE не падал с 21000
+					const dedupedWarranties = Array.from(
+						new Map(
+							warrantyRowsToInsert.map((row) => [row.certificateNumber, row]),
+						).values(),
+					);
+					for (const chunk of chunkBatchRows(dedupedWarranties)) {
+						await tx
+							.insert(warrantyCertificates)
+							.values(chunk)
+							.onConflictDoUpdate({
+								target: [
+									warrantyCertificates.organizationId,
+									warrantyCertificates.certificateNumber,
+								],
+								set: {
+									status: "active",
+									itemsJson: sql`excluded.items_json`,
+									warrantyMonths: sql`excluded.warranty_months`,
+									serviceLifeMonths: sql`excluded.service_life_months`,
+									expiresAt: sql`excluded.expires_at`,
+									nextRecallDate: sql`excluded.next_recall_date`,
+									integritySha256: sql`excluded.integrity_sha256`,
+									updatedAt: sql`excluded.updated_at`,
+								},
+							});
+					}
+				}
 
 			// Трансляция протокола SOAP в медицинскую карту приёма EMR (Мандат 8wy)
 			// Досье S07-D6: без явного visitId протокол операции НЕ дописывается
@@ -679,35 +776,22 @@ export function registerInstallationRoute(app: FastifyInstance) {
 			let targetVisitId = effectiveInput.visitId ?? null;
 
 			if (targetVisitId) {
-				const [visit] = await tx
-					.select()
-					.from(visits)
+				const existingObj = existingVisitObjectiveStatus || "";
+				const teethLabel = teethToProcess.join(", #");
+				const soapNote =
+					effectiveInput.notes ||
+					`[ПРОТОКОЛ ИМПЛАНТАЦИИ: Зубы FDI #${teethLabel}]\nУстановлено имплантатов: ${teethToProcess.length} шт. Бренд: ${effectiveInput.implantBrand} Ø${effectiveInput.implantDiameterMm}×${effectiveInput.implantLengthMm} мм. Торк: ${effectiveInput.finalInsertionTorqueNcm} Н·см${isqMean !== null ? `, ISQ: ${Math.round(isqMean)}` : ""}. Протокол: ${protocol}.`;
+				const updatedObj = existingObj ? `${existingObj}\n\n${soapNote}` : soapNote;
+				await tx
+					.update(visits)
+					.set({ objectiveStatus: updatedObj, updatedAt: new Date() })
 					.where(
 						and(
 							eq(visits.id, targetVisitId),
 							eq(visits.organizationId, orgId),
 							eq(visits.patientId, targetPatientId),
 						),
-					)
-					.limit(1);
-				if (visit) {
-					const existingObj = visit.objectiveStatus || "";
-					const teethLabel = teethToProcess.join(", #");
-					const soapNote =
-						effectiveInput.notes ||
-						`[ПРОТОКОЛ ИМПЛАНТАЦИИ: Зубы FDI #${teethLabel}]\nУстановлено имплантатов: ${teethToProcess.length} шт. Бренд: ${effectiveInput.implantBrand} Ø${effectiveInput.implantDiameterMm}×${effectiveInput.implantLengthMm} мм. Торк: ${effectiveInput.finalInsertionTorqueNcm} Н·см${isqMean !== null ? `, ISQ: ${Math.round(isqMean)}` : ""}. Протокол: ${protocol}.`;
-					const updatedObj = existingObj ? `${existingObj}\n\n${soapNote}` : soapNote;
-					await tx
-						.update(visits)
-						.set({ objectiveStatus: updatedObj, updatedAt: new Date() })
-						.where(
-							and(
-								eq(visits.id, visit.id),
-								eq(visits.organizationId, orgId),
-								eq(visits.patientId, targetPatientId),
-							),
-						);
-				}
+					);
 			}
 
 			const primaryInstallation = installationResults[0] ?? firstInstallationRecord;

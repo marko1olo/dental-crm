@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { batchUpdateLeadStageSchema } from "@dental/shared";
@@ -11,6 +11,7 @@ import { onTenantTxCommit } from "../../db/rls.js";
 import { crmLeads, crmLeadStageHistory, users } from "../../db/schema.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { serializeLeadRow } from "./types.js";
+import { chunkBatchRows } from "../treatmentPlan/handlers/mutations/treatmentPlanBatchUpdate.js";
 
 export async function registerLeadBatchOperationsRoutes(app: FastifyInstance): Promise<void> {
 	defineTenantMutation(app, {
@@ -58,17 +59,24 @@ export async function registerLeadBatchOperationsRoutes(app: FastifyInstance): P
 					: null;
 			const now = new Date();
 
-			const leadsToUpdate = await tx
-				.select()
-				.from(crmLeads)
-				.where(
-					and(
-						eq(crmLeads.organizationId, organizationId),
-						inArray(crmLeads.id, leadIds),
-					),
-				)
-				.orderBy(crmLeads.id)
-				.for("update");
+			const uniqueSortedLeadIds = Array.from(new Set(leadIds)).sort((a, b) =>
+				a.localeCompare(b),
+			);
+			const leadsToUpdate: Array<typeof crmLeads.$inferSelect> = [];
+			for (const chunkIds of chunkBatchRows(uniqueSortedLeadIds)) {
+				const lockedChunk = await tx
+					.select()
+					.from(crmLeads)
+					.where(
+						and(
+							eq(crmLeads.organizationId, organizationId),
+							inArray(crmLeads.id, chunkIds),
+						),
+					)
+					.orderBy(asc(crmLeads.id))
+					.for("update");
+				leadsToUpdate.push(...lockedChunk);
+			}
 
 			if (leadsToUpdate.length === 0) {
 				return {
@@ -99,39 +107,40 @@ export async function registerLeadBatchOperationsRoutes(app: FastifyInstance): P
 			}
 
 			if (historyToInsert.length > 0) {
-				await tx.insert(crmLeadStageHistory).values(historyToInsert);
+				for (const chunk of chunkBatchRows(historyToInsert)) {
+					await tx.insert(crmLeadStageHistory).values(chunk);
+				}
 			}
 
-			const updatedLeads: (typeof crmLeads.$inferSelect)[] = [];
-			for (const lead of leadsToUpdate) {
-				const updateFields: Partial<typeof crmLeads.$inferInsert> = {
+			// Пакетный set-based UPDATE всех лидов (N UPDATE -> 1 SQL на чанк <= 200 строк!)
+			const lockedLeadIds = leadsToUpdate.map((l) => l.id);
+			const updatedLeads: Array<typeof crmLeads.$inferSelect> = [];
+			const reasonSuffix = reason ? `[Пакетный перенос]: ${reason}` : null;
+			for (const chunkIds of chunkBatchRows(lockedLeadIds)) {
+				const setPayload: Record<string, unknown> = {
 					status: toStage,
 					stageEnteredAt: now,
 				};
 				if (assignedDoctorId !== undefined) {
-					updateFields.assignedDoctorId = assignedDoctorId;
+					setPayload.assignedDoctorId = assignedDoctorId;
 				}
-				if (reason) {
-					updateFields.notes = lead.notes
-						? `${lead.notes}\n[Пакетный перенос]: ${reason}`
-						: `[Пакетный перенос]: ${reason}`;
+				if (reasonSuffix) {
+					setPayload.notes = sql`CASE WHEN ${crmLeads.notes} IS NOT NULL AND ${crmLeads.notes} <> '' THEN ${crmLeads.notes} || E'\n' || ${reasonSuffix} ELSE ${reasonSuffix} END`;
 				}
 
-				const [updated] = await tx
+				const updatedChunk = await tx
 					.update(crmLeads)
-					.set(updateFields)
+					.set(setPayload)
 					.where(
 						and(
-							eq(crmLeads.id, lead.id),
 							eq(crmLeads.organizationId, organizationId),
+							inArray(crmLeads.id, chunkIds),
 						),
 					)
 					.returning();
-
-				if (updated) {
-					updatedLeads.push(updated);
-				}
+				updatedLeads.push(...updatedChunk);
 			}
+			updatedLeads.sort((a, b) => a.id.localeCompare(b.id));
 
 			const serializedLeads = updatedLeads.map(serializeLeadRow);
 

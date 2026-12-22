@@ -10,6 +10,7 @@ import {
 } from "../../../odontogram/types.js";
 import {
 	batchSyncUpdateTreatmentItems,
+	chunkBatchRows,
 	type TreatmentItemSyncUpdateRow,
 } from "./treatmentPlanBatchUpdate.js";
 
@@ -319,7 +320,9 @@ export async function syncUpsertPlanLedgerItems(
 	}
 
 	if (toInsert.length > 0) {
-		await tx.insert(treatmentItems).values(toInsert);
+		for (const chunk of chunkBatchRows(toInsert)) {
+			await tx.insert(treatmentItems).values(chunk);
+		}
 	}
 
 	// DEF-PLAN-03 / Red Team: Ликвидация слепого DELETE в книге лечения.
@@ -333,17 +336,19 @@ export async function syncUpsertPlanLedgerItems(
 
 	if (obsoleteRows.length > 0) {
 		const obsoleteIds = obsoleteRows.map((r) => r.id);
-		await tx
-			.update(treatmentItems)
-			.set({
-				status: "cancelled",
-			})
-			.where(
-				and(
-					eq(treatmentItems.organizationId, organizationId),
-					inArray(treatmentItems.id, obsoleteIds),
-				),
-			);
+		for (const chunkIds of chunkBatchRows(obsoleteIds)) {
+			await tx
+				.update(treatmentItems)
+				.set({
+					status: "cancelled",
+				})
+				.where(
+					and(
+						eq(treatmentItems.organizationId, organizationId),
+						inArray(treatmentItems.id, chunkIds),
+					),
+				);
+		}
 	}
 }
 

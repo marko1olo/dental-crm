@@ -23,6 +23,7 @@ import {
 	buildStornoJournalNote,
 	type StornoMaterialTarget,
 } from "./stornoAuditAndJournal.js";
+import { chunkBatchRows } from "../../treatmentPlan/handlers/mutations/treatmentPlanBatchUpdate.js";
 
 export interface RestoredStornoItem {
 	inventoryItemId: string;
@@ -196,19 +197,24 @@ export async function restoreStockAndBatchesForMaterial(
 
 	if (itemPreferredBatches && itemPreferredBatches.size > 0) {
 		const preferredIds = Array.from(itemPreferredBatches.keys()).sort();
-		const originalBatches = await tx
-			.select()
-			.from(stockBatches)
-			.where(
-				and(
-					eq(stockBatches.organizationId, organizationId),
-					eq(stockBatches.inventoryItemId, targetItem.id),
-					inArray(stockBatches.id, preferredIds),
-				),
-			)
-			.orderBy(asc(stockBatches.id))
-			.for("update");
+		const originalBatches: Array<typeof stockBatches.$inferSelect> = [];
+		for (const chunkIds of chunkBatchRows(preferredIds)) {
+			const lockedChunk = await tx
+				.select()
+				.from(stockBatches)
+				.where(
+					and(
+						eq(stockBatches.organizationId, organizationId),
+						eq(stockBatches.inventoryItemId, targetItem.id),
+						inArray(stockBatches.id, chunkIds),
+					),
+				)
+				.orderBy(asc(stockBatches.id))
+				.for("update");
+			originalBatches.push(...lockedChunk);
+		}
 
+		const batchUpdates: Array<{ id: string; remainingQty: string; status: string }> = [];
 		for (const origBatch of originalBatches) {
 			if (remainingToRestore <= 0) break;
 			const maxForBatch = itemPreferredBatches.get(origBatch.id) ?? 0;
@@ -217,24 +223,53 @@ export async function restoreStockAndBatchesForMaterial(
 			if (takeRestore <= 0) continue;
 			const currentBatchRemaining = Number(origBatch.remainingQty ?? 0);
 			const newBatchRemaining = Number((currentBatchRemaining + takeRestore).toFixed(3));
-			await tx
-				.update(stockBatches)
-				.set({
-					remainingQty: String(newBatchRemaining),
-					status: newBatchRemaining > 0 ? "active" : origBatch.status,
-					updatedAt: new Date(),
-				})
-				.where(
-					and(
-						eq(stockBatches.id, origBatch.id),
-						eq(stockBatches.organizationId, organizationId),
-					),
-				);
+			batchUpdates.push({
+				id: origBatch.id,
+				remainingQty: String(newBatchRemaining),
+				status: newBatchRemaining > 0 ? "active" : origBatch.status,
+			});
 			restoredBatchAllocations.push({ batchId: origBatch.id, qty: takeRestore });
 			const leftOnBatch = Number((maxForBatch - takeRestore).toFixed(4));
 			if (leftOnBatch > 0) itemPreferredBatches.set(origBatch.id, leftOnBatch);
 			else itemPreferredBatches.delete(origBatch.id);
 			remainingToRestore = Number((remainingToRestore - takeRestore).toFixed(4));
+		}
+
+		const batchUpdateNow = new Date();
+		if (batchUpdates.length === 1 && batchUpdates[0]) {
+			const upd = batchUpdates[0];
+			await tx
+				.update(stockBatches)
+				.set({
+					remainingQty: upd.remainingQty,
+					status: upd.status,
+					updatedAt: batchUpdateNow,
+				})
+				.where(
+					and(
+						eq(stockBatches.id, upd.id),
+						eq(stockBatches.organizationId, organizationId),
+					),
+				);
+		} else if (batchUpdates.length > 1) {
+			for (const chunk of chunkBatchRows(batchUpdates)) {
+				const valuesSql = sql.join(
+					chunk.map(
+						(u) => sql`(${u.id}::uuid, ${u.remainingQty}::numeric(10,3), ${u.status}::text)`,
+					),
+					sql`, `,
+				);
+				await tx.execute(sql`
+					UPDATE stock_batches AS sb
+					SET
+						remaining_qty = v.remaining_qty,
+						status = v.status,
+						updated_at = ${batchUpdateNow}
+					FROM (VALUES ${valuesSql}) AS v(id, remaining_qty, status)
+					WHERE sb.id = v.id
+						AND sb.organization_id = ${organizationId}::uuid
+				`);
+			}
 		}
 	}
 
@@ -248,7 +283,7 @@ export async function restoreStockAndBatchesForMaterial(
 					eq(stockBatches.inventoryItemId, targetItem.id),
 				),
 			)
-			.orderBy(desc(stockBatches.updatedAt))
+			.orderBy(desc(stockBatches.updatedAt), asc(stockBatches.id))
 			.limit(1)
 			.for("update");
 
@@ -306,22 +341,23 @@ export async function restoreStockAndBatchesForMaterial(
 		unitName: targetItem.unit ?? undefined,
 	});
 
-	for (const alloc of allocations) {
-		await tx.insert(inventoryTransactions).values({
-			organizationId,
-			itemId: targetItem.id,
-			inventoryItemId: targetItem.id,
-			batchId: alloc.batchId || null,
-			visitId: safeVisitId ?? null,
-			quantityChanged: String(alloc.qty),
-			qty: String(alloc.qty),
-			unitCostKopecks: BigInt(itemUnitCostKopecks),
-			transactionType: "storno",
-			isOverdraft: false,
-			metadata: idempotencyKey ? { stornoIdempotencyKey: idempotencyKey } : null,
-			notes: baseNote,
-			userId: effectiveUserId,
-		});
+	const txRowsToInsert: Array<typeof inventoryTransactions.$inferInsert> = allocations.map((alloc) => ({
+		organizationId,
+		itemId: targetItem.id,
+		inventoryItemId: targetItem.id,
+		batchId: alloc.batchId || null,
+		visitId: safeVisitId ?? null,
+		quantityChanged: String(alloc.qty),
+		qty: String(alloc.qty),
+		unitCostKopecks: BigInt(itemUnitCostKopecks),
+		transactionType: "storno",
+		isOverdraft: false,
+		metadata: idempotencyKey ? { stornoIdempotencyKey: idempotencyKey } : null,
+		notes: baseNote,
+		userId: effectiveUserId,
+	}));
+	for (const chunk of chunkBatchRows(txRowsToInsert)) {
+		await tx.insert(inventoryTransactions).values(chunk);
 	}
 
 	return {

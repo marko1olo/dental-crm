@@ -9,6 +9,7 @@ import { and, asc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { withSavepoint, withTenantWriteCtx, type TenantDb } from "../../../../db/rls.js";
 import { inventoryItems, inventoryTransactions, stockBatches } from "../../../../db/schema.js";
 import { type SterilizationDeductionParams, type SterilizationDeductionResult, resolveConsumablesToDeduct } from "./sterilizationConsumablesTypes.js";
+import { chunkBatchRows } from "../../../../routes/treatmentPlan/handlers/mutations/treatmentPlanBatchUpdate.js";
 
 export { type SterilizationDeductionParams, type SterilizationDeductionResult };
 
@@ -114,6 +115,9 @@ export async function executeSterilizationConsumablesDeduction(
 		}
 
 		const note = `[Журнал автоклавирования] Списание расходников цикла автоклава${params.cycleNumber ? ` №${params.cycleNumber}` : ""}${params.barcode ? ` (${params.barcode})` : ""}`;
+		const itemStockUpdates = new Map<string, string>();
+		const txRowsToInsert: Array<typeof inventoryTransactions.$inferInsert> = [];
+		const batchUpdatesById = new Map<string, { id: string; remainingQty: string; status: string }>();
 
 		for (const spec of itemsToDeduct) {
 			const itemId = matchedIdBySpecName.get(spec.name);
@@ -124,16 +128,11 @@ export async function executeSterilizationConsumablesDeduction(
 			const nextStock = currentStock - spec.qty;
 			const isOverdraft = nextStock < 0;
 
-			const [updatedItem] = await tx
-				.update(inventoryItems)
-				.set({ currentQty: String(nextStock), stockQuantity: String(nextStock), updatedAt: new Date() })
-				.where(and(eq(inventoryItems.id, item.id), eq(inventoryItems.organizationId, orgId)))
-				.returning();
-			if (updatedItem) {
-				lockedById.set(item.id, updatedItem);
-			}
+			item.currentQty = String(nextStock);
+			item.stockQuantity = String(nextStock);
+			itemStockUpdates.set(item.id, String(nextStock));
 
-			await tx.insert(inventoryTransactions).values({
+			txRowsToInsert.push({
 				organizationId: orgId,
 				itemId: item.id,
 				inventoryItemId: item.id,
@@ -157,13 +156,79 @@ export async function executeSterilizationConsumablesDeduction(
 				batch.remainingQty = String(rem);
 				batch.status = rem <= 0 ? "depleted" : "active";
 				remainingToDeduct -= take;
-				await tx
-					.update(stockBatches)
-					.set({ remainingQty: String(rem), status: batch.status, updatedAt: new Date() })
-					.where(and(eq(stockBatches.id, batch.id), eq(stockBatches.organizationId, orgId)));
+				batchUpdatesById.set(batch.id, {
+					id: batch.id,
+					remainingQty: String(rem),
+					status: batch.status,
+				});
 			}
 
 			deductedSummary.push({ itemName: item.name, quantityDeducted: spec.qty, isOverdraft, remainingStock: nextStock });
+		}
+
+		const nowDeduct = new Date();
+		const sortedItemUpdates = Array.from(itemStockUpdates.entries()).sort(([a], [b]) =>
+			a.localeCompare(b),
+		);
+		if (sortedItemUpdates.length === 1 && sortedItemUpdates[0]) {
+			const [id, stockStr] = sortedItemUpdates[0];
+			await tx
+				.update(inventoryItems)
+				.set({ currentQty: stockStr, stockQuantity: stockStr, updatedAt: nowDeduct })
+				.where(and(eq(inventoryItems.id, id), eq(inventoryItems.organizationId, orgId)));
+		} else if (sortedItemUpdates.length > 1) {
+			for (const chunk of chunkBatchRows(sortedItemUpdates)) {
+				const valuesSql = sql.join(
+					chunk.map(([id, stockStr]) => sql`(${id}::uuid, ${stockStr}::numeric(10,3))`),
+					sql`, `,
+				);
+				await tx.execute(sql`
+					UPDATE inventory_items AS ii
+					SET
+						current_qty = v.qty,
+						stock_quantity = v.qty,
+						updated_at = ${nowDeduct}
+					FROM (VALUES ${valuesSql}) AS v(id, qty)
+					WHERE ii.id = v.id
+						AND ii.organization_id = ${orgId}::uuid
+				`);
+			}
+		}
+
+		if (txRowsToInsert.length > 0) {
+			for (const chunk of chunkBatchRows(txRowsToInsert)) {
+				await tx.insert(inventoryTransactions).values(chunk);
+			}
+		}
+
+		const sortedBatchUpdates = Array.from(batchUpdatesById.values()).sort((a, b) =>
+			a.id.localeCompare(b.id),
+		);
+		if (sortedBatchUpdates.length === 1 && sortedBatchUpdates[0]) {
+			const b = sortedBatchUpdates[0];
+			await tx
+				.update(stockBatches)
+				.set({ remainingQty: b.remainingQty, status: b.status, updatedAt: nowDeduct })
+				.where(and(eq(stockBatches.id, b.id), eq(stockBatches.organizationId, orgId)));
+		} else if (sortedBatchUpdates.length > 1) {
+			for (const chunk of chunkBatchRows(sortedBatchUpdates)) {
+				const valuesSql = sql.join(
+					chunk.map(
+						(b) => sql`(${b.id}::uuid, ${b.remainingQty}::numeric(10,3), ${b.status}::text)`,
+					),
+					sql`, `,
+				);
+				await tx.execute(sql`
+					UPDATE stock_batches AS sb
+					SET
+						remaining_qty = v.remaining_qty,
+						status = v.status,
+						updated_at = ${nowDeduct}
+					FROM (VALUES ${valuesSql}) AS v(id, remaining_qty, status)
+					WHERE sb.id = v.id
+						AND sb.organization_id = ${orgId}::uuid
+				`);
+			}
 		}
 	};
 

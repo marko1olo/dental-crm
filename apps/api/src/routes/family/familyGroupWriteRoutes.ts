@@ -4,7 +4,7 @@ import {
 	parseKopecks,
 	resolveValidIanaTimeZone,
 } from "@dental/shared";
-import { and, asc, eq, inArray, or } from "drizzle-orm";
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import {
 	defineTenantMutation,
@@ -23,6 +23,7 @@ import {
 	updateFamilyGroupSchema,
 	updateFamilyPermissionsSchema,
 } from "./familyFinanceTypes.js";
+import { chunkBatchRows } from "../treatmentPlan/handlers/mutations/treatmentPlanBatchUpdate.js";
 
 function readParamString(params: unknown, key: string): string | undefined {
 	if (!params || typeof params !== "object") return undefined;
@@ -101,6 +102,158 @@ export async function ensureFamilyMemberSpendAuthorization(
 			isPrimaryPayer: canSpend,
 			canViewRecords: false,
 		});
+	}
+}
+
+export interface FamilySpendAuthEntry {
+	memberId: string;
+	canSpend: boolean;
+	relationshipType?: string | undefined;
+}
+
+/**
+ * batchEnsureFamilyMemberSpendAuthorizations — пакетный upsert прав списания семейного кошелька
+ * для набора участников (2N SQL -> 2..3 SQL round-trips, с чанкингом <= 200 строк и детерминированным порядком).
+ */
+export async function batchEnsureFamilyMemberSpendAuthorizations(
+	tx: DbOrTx,
+	organizationId: string,
+	walletOwnerId: string,
+	entries: readonly FamilySpendAuthEntry[],
+): Promise<void> {
+	if (!walletOwnerId || entries.length === 0) return;
+
+	// Дедуплицируем по memberId (последняя запись побеждает), исключаем self-link
+	const byMember = new Map<string, FamilySpendAuthEntry>();
+	for (const entry of entries) {
+		if (!entry.memberId || entry.memberId === walletOwnerId) continue;
+		byMember.set(entry.memberId, entry);
+	}
+	const sortedEntries = Array.from(byMember.values()).sort((a, b) =>
+		a.memberId.localeCompare(b.memberId),
+	);
+	if (sortedEntries.length === 0) return;
+
+	const memberIds = sortedEntries.map((e) => e.memberId);
+	const existingRels: Array<{
+		id: string;
+		patientId: string;
+		relatedPatientId: string;
+	}> = [];
+	for (const chunkIds of chunkBatchRows(memberIds)) {
+		const chunkRows = await tx
+			.select({
+				id: patientRelationships.id,
+				patientId: patientRelationships.patientId,
+				relatedPatientId: patientRelationships.relatedPatientId,
+			})
+			.from(patientRelationships)
+			.where(
+				and(
+					eq(patientRelationships.organizationId, organizationId),
+					or(
+						and(
+							eq(patientRelationships.patientId, walletOwnerId),
+							inArray(patientRelationships.relatedPatientId, chunkIds),
+						),
+						and(
+							inArray(patientRelationships.patientId, chunkIds),
+							eq(patientRelationships.relatedPatientId, walletOwnerId),
+						),
+					),
+				),
+			)
+			.orderBy(asc(patientRelationships.id))
+			.for("update");
+		existingRels.push(...chunkRows);
+	}
+
+	const existingIdByMember = new Map<string, string>();
+	for (const rel of existingRels) {
+		const otherId =
+			rel.patientId === walletOwnerId ? rel.relatedPatientId : rel.patientId;
+		if (!existingIdByMember.has(otherId)) {
+			existingIdByMember.set(otherId, rel.id);
+		}
+	}
+
+	const now = new Date();
+	const rowsToUpdate: Array<{
+		id: string;
+		canSpend: boolean;
+		relationshipType: string | null;
+	}> = [];
+	const rowsToInsert: Array<typeof patientRelationships.$inferInsert> = [];
+
+	for (const entry of sortedEntries) {
+		const existingId = existingIdByMember.get(entry.memberId);
+		const resolvedRelationship = entry.relationshipType?.trim() || null;
+		if (existingId) {
+			rowsToUpdate.push({
+				id: existingId,
+				canSpend: entry.canSpend,
+				relationshipType: resolvedRelationship,
+			});
+		} else {
+			rowsToInsert.push({
+				organizationId,
+				patientId: walletOwnerId,
+				relatedPatientId: entry.memberId,
+				relationshipType: resolvedRelationship ?? "relative",
+				isLegalRepresentative: false,
+				canViewMedicalRecord: false,
+				canSignConsents: false,
+				canSpendFamilyWallet: entry.canSpend,
+				isPrimaryPayer: entry.canSpend,
+				canViewRecords: false,
+			});
+		}
+	}
+
+	if (rowsToUpdate.length === 1 && rowsToUpdate[0]) {
+		const u = rowsToUpdate[0];
+		await tx
+			.update(patientRelationships)
+			.set({
+				canSpendFamilyWallet: u.canSpend,
+				isPrimaryPayer: u.canSpend,
+				...(u.relationshipType ? { relationshipType: u.relationshipType } : {}),
+				updatedAt: now,
+			})
+			.where(
+				and(
+					eq(patientRelationships.id, u.id),
+					eq(patientRelationships.organizationId, organizationId),
+				),
+			);
+	} else if (rowsToUpdate.length > 1) {
+		rowsToUpdate.sort((a, b) => a.id.localeCompare(b.id));
+		for (const chunk of chunkBatchRows(rowsToUpdate)) {
+			const valuesSql = sql.join(
+				chunk.map(
+					(u) =>
+						sql`(${u.id}::uuid, ${u.canSpend}::boolean, ${u.relationshipType}::text)`,
+				),
+				sql`, `,
+			);
+			await tx.execute(sql`
+				UPDATE patient_relationships AS pr
+				SET
+					can_spend_family_wallet = v.can_spend,
+					is_primary_payer = v.can_spend,
+					relationship_type = COALESCE(v.relationship_type, pr.relationship_type),
+					updated_at = ${now}
+				FROM (VALUES ${valuesSql}) AS v(id, can_spend, relationship_type)
+				WHERE pr.id = v.id
+					AND pr.organization_id = ${organizationId}::uuid
+			`);
+		}
+	}
+
+	if (rowsToInsert.length > 0) {
+		for (const chunk of chunkBatchRows(rowsToInsert)) {
+			await tx.insert(patientRelationships).values(chunk);
+		}
 	}
 }
 
@@ -186,11 +339,26 @@ export async function executeCreateFamilyGroup(params: {
 	if (data.headPatientId && Array.isArray(data.memberPatientIds) && data.memberPatientIds.length > 0) {
 		const uniqueMemberIds = Array.from(
 			new Set(data.memberPatientIds.filter((m): m is string => Boolean(m) && m !== data.headPatientId)),
-		);
-		for (const memberId of uniqueMemberIds) {
-			await tx.update(patients).set({ familyGroupId: created.id, updatedAt: new Date() })
-				.where(and(eq(patients.id, memberId), eq(patients.organizationId, organizationId)));
-			await ensureFamilyMemberSpendAuthorization(tx, organizationId, data.headPatientId, memberId, true);
+		).sort((a, b) => a.localeCompare(b));
+		if (uniqueMemberIds.length > 0) {
+			const nowLink = new Date();
+			for (const chunkIds of chunkBatchRows(uniqueMemberIds)) {
+				await tx
+					.update(patients)
+					.set({ familyGroupId: created.id, updatedAt: nowLink })
+					.where(
+						and(
+							inArray(patients.id, chunkIds),
+							eq(patients.organizationId, organizationId),
+						),
+					);
+			}
+			await batchEnsureFamilyMemberSpendAuthorizations(
+				tx,
+				organizationId,
+				data.headPatientId,
+				uniqueMemberIds.map((memberId) => ({ memberId, canSpend: true })),
+			);
 		}
 	}
 
@@ -409,23 +577,52 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 			}
 
 			if (effectiveHeadId) {
-				// Автоматический upsert прав списания для всех существующих членов группы при назначении/смене главы
+				// Автоматический пакетный upsert прав списания для всех существующих и добавленных членов группы
 				const existingMembers = await tx.select({ id: patients.id }).from(patients)
 					.where(and(eq(patients.familyGroupId, id), eq(patients.organizationId, organizationId)));
-				for (const member of existingMembers) {
-					if (member.id !== effectiveHeadId) {
-						await ensureFamilyMemberSpendAuthorization(tx, organizationId, effectiveHeadId, member.id, true);
+
+				const newMemberIds =
+					Array.isArray(data.memberPatientIds) && data.memberPatientIds.length > 0
+						? Array.from(
+								new Set(
+									data.memberPatientIds.filter(
+										(memberId): memberId is string =>
+											Boolean(memberId) && memberId !== effectiveHeadId,
+									),
+								),
+							).sort((a, b) => a.localeCompare(b))
+						: [];
+
+				if (newMemberIds.length > 0) {
+					const nowLink = new Date();
+					for (const chunkIds of chunkBatchRows(newMemberIds)) {
+						await tx
+							.update(patients)
+							.set({ familyGroupId: id, updatedAt: nowLink })
+							.where(
+								and(
+									inArray(patients.id, chunkIds),
+									eq(patients.organizationId, organizationId),
+								),
+							);
 					}
 				}
 
-				if (Array.isArray(data.memberPatientIds) && data.memberPatientIds.length > 0) {
-					for (const memberId of data.memberPatientIds) {
-						if (memberId && memberId !== effectiveHeadId) {
-							await tx.update(patients).set({ familyGroupId: id, updatedAt: new Date() })
-								.where(and(eq(patients.id, memberId), eq(patients.organizationId, organizationId)));
-							await ensureFamilyMemberSpendAuthorization(tx, organizationId, effectiveHeadId, memberId, true);
-						}
-					}
+				const allAuthMemberIds = Array.from(
+					new Set([
+						...existingMembers
+							.map((m) => m.id)
+							.filter((memberId) => memberId !== effectiveHeadId),
+						...newMemberIds,
+					]),
+				);
+				if (allAuthMemberIds.length > 0) {
+					await batchEnsureFamilyMemberSpendAuthorizations(
+						tx,
+						organizationId,
+						effectiveHeadId,
+						allAuthMemberIds.map((memberId) => ({ memberId, canSpend: true })),
+					);
 				}
 			}
 
@@ -590,11 +787,14 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 					.where(and(eq(familyGroups.id, id), eq(familyGroups.organizationId, organizationId)));
 
 				if (nextHeadId) {
-					for (const rem of remainingMembers) {
-						if (rem.id !== nextHeadId) {
-							await ensureFamilyMemberSpendAuthorization(tx, organizationId, nextHeadId, rem.id, true);
-						}
-					}
+					await batchEnsureFamilyMemberSpendAuthorizations(
+						tx,
+						organizationId,
+						nextHeadId,
+						remainingMembers
+							.filter((rem) => rem.id !== nextHeadId)
+							.map((rem) => ({ memberId: rem.id, canSpend: true })),
+					);
 				}
 			}
 
@@ -682,11 +882,17 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 		}
 
 		if (Array.isArray(data.permissions) && data.permissions.length > 0) {
-			for (const item of data.permissions) {
-				if (item.memberId && item.memberId !== headId) {
-					await ensureFamilyMemberSpendAuthorization(tx, organizationId, headId, item.memberId, item.canSpendFamilyWallet);
-				}
-			}
+			await batchEnsureFamilyMemberSpendAuthorizations(
+				tx,
+				organizationId,
+				headId,
+				data.permissions
+					.filter((item) => Boolean(item.memberId) && item.memberId !== headId)
+					.map((item) => ({
+						memberId: item.memberId,
+						canSpend: item.canSpendFamilyWallet,
+					})),
+			);
 		} else if (data.memberId && typeof data.canSpendFamilyWallet === "boolean") {
 			if (data.memberId !== headId) {
 				await ensureFamilyMemberSpendAuthorization(tx, organizationId, headId, data.memberId, data.canSpendFamilyWallet);

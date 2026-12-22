@@ -69,8 +69,10 @@ export async function processSettlementAndBomStage(
 				and(
 					eq(patientInvoices.visitId, effectiveVisitId),
 					eq(patientInvoices.organizationId, orgId),
+					...(body.invoiceId ? [ne(patientInvoices.id, body.invoiceId)] : []),
 				),
-			);
+			)
+			.orderBy(asc(patientInvoices.id));
 
 		for (const inv of visitInvoices) {
 			await reconcileInvoiceBalanceInDb(tx, orgId, inv.id);

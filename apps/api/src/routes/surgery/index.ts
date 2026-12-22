@@ -18,7 +18,7 @@ import {
 	rublesToKopecks,
 	kopecksToRubles,
 } from "@dental/shared";
-import { and, asc, desc, eq, notInArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { onTenantTxCommit, type TenantDb } from "../../db/rls.js";
@@ -35,29 +35,37 @@ import {
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { TreatmentConsumablesService, type UnifiedStockDeductionResult } from "../../services/treatmentConsumablesService.js";
+import { chunkBatchRows } from "../treatmentPlan/handlers/mutations/treatmentPlanBatchUpdate.js";
 
-async function resolveCatalogServicePriceKopecks(
+async function loadCatalogServicePricesByCode(
 	tx: TenantDb,
 	orgId: string,
-	code: string,
-	fallbackKopecks: bigint,
-): Promise<bigint> {
-	if (!code) return fallbackKopecks;
-	const [catalogRow] = await tx
-		.select({
-			priceKopecks: serviceCatalogItems.priceKopecks,
-		})
-		.from(serviceCatalogItems)
-		.where(
-			and(
-				eq(serviceCatalogItems.organizationId, orgId),
-				eq(serviceCatalogItems.code, code),
-				eq(serviceCatalogItems.isActive, true),
-			),
-		)
-		.limit(1);
-	if (!catalogRow) return fallbackKopecks;
-	return BigInt(catalogRow.priceKopecks ?? 0);
+	codes: readonly string[],
+): Promise<Map<string, bigint>> {
+	const uniqueCodes = Array.from(new Set(codes.filter((c): c is string => Boolean(c))));
+	const priceMap = new Map<string, bigint>();
+	if (uniqueCodes.length === 0) return priceMap;
+	for (const chunkCodes of chunkBatchRows(uniqueCodes)) {
+		const rows = await tx
+			.select({
+				code: serviceCatalogItems.code,
+				priceKopecks: serviceCatalogItems.priceKopecks,
+			})
+			.from(serviceCatalogItems)
+			.where(
+				and(
+					eq(serviceCatalogItems.organizationId, orgId),
+					eq(serviceCatalogItems.isActive, true),
+					inArray(serviceCatalogItems.code, chunkCodes),
+				),
+			);
+		for (const row of rows) {
+			if (row.code && !priceMap.has(row.code)) {
+				priceMap.set(row.code, BigInt(row.priceKopecks ?? 0));
+			}
+		}
+	}
+	return priceMap;
 }
 
 function serializeSurgeryBigIntKopecks(value: bigint | number): number | string {
@@ -196,6 +204,8 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 
 			let visitUpdated = false;
 			let targetVisitId = input.visitId ?? null;
+			let targetVisitObjective: string | null = null;
+			let hasTargetVisit = false;
 
 			if (!targetVisitId) {
 				const [lastVisit] = await tx
@@ -204,36 +214,42 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 					.where(and(eq(visits.patientId, targetPatientId), eq(visits.organizationId, orgId)))
 					.orderBy(desc(visits.createdAt))
 					.limit(1);
-				if (lastVisit) targetVisitId = lastVisit.id;
-			}
-
-			// Обновляем объективный статус / дневник операции приёма EMR (Мандат 8wy)
-			if (targetVisitId) {
+				if (lastVisit) {
+					targetVisitId = lastVisit.id;
+					targetVisitObjective = lastVisit.objectiveStatus ?? null;
+					hasTargetVisit = true;
+				}
+			} else {
 				const [visit] = await tx
-					.select()
+					.select({ id: visits.id, objectiveStatus: visits.objectiveStatus })
 					.from(visits)
 					.where(and(eq(visits.id, targetVisitId), eq(visits.organizationId, orgId)))
 					.limit(1);
-
 				if (visit) {
-					const existingObj = visit.objectiveStatus || "";
-					const teethSuffix = targetTeeth.length > 0 ? ` (FDI #${targetTeeth.join(", #")})` : "";
-					const formattedEntry = `[ПРОТОКОЛ ОПЕРАЦИИ: ${norm?.title || effectiveNormId}${teethSuffix}]\n${input.protocolText}`;
-					const updatedObj = existingObj ? `${existingObj}\n\n${formattedEntry}` : formattedEntry;
-
-					await tx
-						.update(visits)
-						.set({
-							objectiveStatus: updatedObj,
-							updatedAt: new Date(),
-						})
-						.where(and(eq(visits.id, visit.id), eq(visits.organizationId, orgId)));
-
-					visitUpdated = true;
+					targetVisitObjective = visit.objectiveStatus ?? null;
+					hasTargetVisit = true;
 				}
 			}
 
-			// Если указаны номера зубов, фиксируем факт вмешательства в состоянии зубов
+			// Обновляем объективный статус и дневник операции в карте приёма
+			if (targetVisitId && hasTargetVisit) {
+				const existingObj = targetVisitObjective || "";
+				const teethSuffix = targetTeeth.length > 0 ? ` (FDI #${targetTeeth.join(", #")})` : "";
+				const formattedEntry = `[ПРОТОКОЛ ОПЕРАЦИИ: ${norm?.title || effectiveNormId}${teethSuffix}]\n${input.protocolText}`;
+				const updatedObj = existingObj ? `${existingObj}\n\n${formattedEntry}` : formattedEntry;
+
+				await tx
+					.update(visits)
+					.set({
+						objectiveStatus: updatedObj,
+						updatedAt: new Date(),
+					})
+					.where(and(eq(visits.id, targetVisitId), eq(visits.organizationId, orgId)));
+
+				visitUpdated = true;
+			}
+
+			// Если указаны номера зубов, пакетно фиксируем вмешательство в tooth_states и tooth_state_history
 			const isExtraction =
 				effectiveNormId.toLowerCase().includes("extract") || norm?.category === "extraction";
 			const newState = isImplant ? "Implant" : isExtraction ? "Extracted" : "Treated";
@@ -243,67 +259,86 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 					? ["extracted_socket"]
 					: ["cured_apical"];
 
-			for (const currentToothNum of targetTeeth) {
-				const [existingTooth] = await tx
-					.select()
+			if (targetTeeth.length > 0) {
+				const sortedTeeth = [...new Set(targetTeeth)].sort((a, b) => a - b);
+				const existingTeethRows = await tx
+					.select({
+						toothNumber: toothStates.toothNumber,
+						surfaces: toothStates.surfaces,
+						notes: toothStates.notes,
+					})
 					.from(toothStates)
 					.where(
 						and(
 							eq(toothStates.organizationId, orgId),
 							eq(toothStates.patientId, targetPatientId),
-							eq(toothStates.toothNumber, currentToothNum),
+							inArray(toothStates.toothNumber, sortedTeeth),
 						),
 					)
-					.limit(1);
-
-				const existingSurfaces = Array.isArray(existingTooth?.surfaces)
-					? existingTooth.surfaces.filter((s): s is string => typeof s === "string")
-					: [];
-				const mergedSurfaces = Array.from(new Set([...existingSurfaces, ...newSurfaces]));
+					.orderBy(asc(toothStates.toothNumber))
+					.for("update");
+				const existingByTooth = new Map(existingTeethRows.map((r) => [r.toothNumber, r]));
 
 				const opNote = `Хирургическая операция: ${norm?.title || effectiveNormId}`;
-				const mergedNotes = existingTooth?.notes
-					? `${existingTooth.notes}; ${opNote}`
-					: opNote;
+				const nowTeeth = new Date();
+				const statesToUpsert: Array<typeof toothStates.$inferInsert> = [];
+				const historyToInsert: Array<typeof toothStateHistory.$inferInsert> = [];
 
-				if (existingTooth) {
-					await tx
-						.update(toothStates)
-						.set({
-							state: newState,
-							surfaces: mergedSurfaces,
-							notes: mergedNotes,
-							updatedAt: new Date(),
-						})
-						.where(
-							and(
-								eq(toothStates.organizationId, orgId),
-								eq(toothStates.patientId, targetPatientId),
-								eq(toothStates.toothNumber, currentToothNum),
-							),
-						);
-				} else {
-					await tx.insert(toothStates).values({
+				for (const currentToothNum of sortedTeeth) {
+					const existingTooth = existingByTooth.get(currentToothNum);
+					const existingSurfaces = Array.isArray(existingTooth?.surfaces)
+						? existingTooth.surfaces.filter((s): s is string => typeof s === "string")
+						: [];
+					const mergedSurfaces = Array.from(new Set([...existingSurfaces, ...newSurfaces]));
+					const mergedNotes = existingTooth?.notes
+						? `${existingTooth.notes}; ${opNote}`
+						: opNote;
+
+					statesToUpsert.push({
 						organizationId: orgId,
 						patientId: targetPatientId,
 						toothNumber: currentToothNum,
 						state: newState,
 						surfaces: mergedSurfaces,
 						notes: mergedNotes,
+						updatedAt: nowTeeth,
+					});
+
+					historyToInsert.push({
+						organizationId: orgId,
+						patientId: targetPatientId,
+						toothNumber: currentToothNum,
+						newState,
+						newSurfaces: mergedSurfaces,
+						reason: opNote,
 					});
 				}
 
-				await tx.insert(toothStateHistory).values({
-					organizationId: orgId,
-					patientId: targetPatientId,
-					toothNumber: currentToothNum,
-					newState,
-					newSurfaces: mergedSurfaces,
-					reason: `Хирургическая операция: ${norm?.title || effectiveNormId}`,
-				});
+				for (const chunk of chunkBatchRows(statesToUpsert)) {
+					await tx
+						.insert(toothStates)
+						.values(chunk)
+						.onConflictDoUpdate({
+							target: [
+								toothStates.organizationId,
+								toothStates.patientId,
+								toothStates.toothNumber,
+							],
+							set: {
+								state: sql`excluded.state`,
+								surfaces: sql`excluded.surfaces`,
+								notes: sql`excluded.notes`,
+								updatedAt: sql`excluded.updated_at`,
+							},
+						});
+				}
+
+				for (const chunk of chunkBatchRows(historyToInsert)) {
+					await tx.insert(toothStateHistory).values(chunk);
+				}
 			}
 
-			// Фиксация в счете/смете пациента (Мандат 8wy, 8bm, SSOT)
+			// Фиксация в счёте пациента — единый пакетный запрос прайса вместо N запросов
 			const candidateServices: Array<{
 				code: string;
 				nameRu: string;
@@ -321,12 +356,17 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 						: null;
 
 			if (incomingServices && incomingServices.length > 0) {
+				const catalogPrices = await loadCatalogServicePricesByCode(
+					tx,
+					orgId,
+					incomingServices.map((s) => s.code),
+				);
 				for (const s of incomingServices) {
 					const fallbackKopecks =
 						s.priceKopecks != null
 							? BigInt(s.priceKopecks)
 							: BigInt(rublesToKopecks(Number(s.priceRub ?? s.suggestedPriceRub ?? 0)));
-					const unitPriceKopecks = await resolveCatalogServicePriceKopecks(tx, orgId, s.code, fallbackKopecks);
+					const unitPriceKopecks = catalogPrices.get(s.code) ?? fallbackKopecks;
 					candidateServices.push({
 						code: s.code,
 						nameRu: s.nameRu ?? s.name ?? norm?.title ?? "Хирургическая манипуляция",
@@ -345,12 +385,17 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 							: [];
 
 				if (fallbackCatalog.length > 0) {
+					const catalogPrices = await loadCatalogServicePricesByCode(
+						tx,
+						orgId,
+						fallbackCatalog.map((s) => s.code),
+					);
 					for (const s of fallbackCatalog) {
 						const fallbackKopecks =
 							s.priceKopecks != null
 								? BigInt(s.priceKopecks)
 								: BigInt(rublesToKopecks(Number(s.priceRub ?? s.suggestedPriceRub ?? 0)));
-						const unitPriceKopecks = await resolveCatalogServicePriceKopecks(tx, orgId, s.code, fallbackKopecks);
+						const unitPriceKopecks = catalogPrices.get(s.code) ?? fallbackKopecks;
 						candidateServices.push({
 							code: s.code,
 							nameRu: s.nameRu ?? s.name ?? norm?.title ?? "Хирургическая манипуляция",
@@ -369,7 +414,8 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 								3500,
 						),
 					);
-					const resolvedCatalogKopecks = await resolveCatalogServicePriceKopecks(tx, orgId, targetCode, fallbackKopecks);
+					const catalogPrices = await loadCatalogServicePricesByCode(tx, orgId, [targetCode]);
+					const resolvedCatalogKopecks = catalogPrices.get(targetCode) ?? fallbackKopecks;
 					candidateServices.push({
 						code: targetCode,
 						nameRu: norm?.title ?? "Амбулаторная хирургическая операция",
@@ -487,8 +533,8 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 				linkedInvoiceId = newInvoice?.id ?? null;
 			}
 
-			for (const item of itemsToInsert) {
-				await tx.insert(treatmentItems).values({
+			if (itemsToInsert.length > 0) {
+				const treatmentRowsToInsert: Array<typeof treatmentItems.$inferInsert> = itemsToInsert.map((item) => ({
 					organizationId: orgId,
 					patientId: targetPatientId,
 					visitId: targetVisitId ?? null,
@@ -500,7 +546,10 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 					quantity: item.quantity,
 					status: "completed",
 					notes: item.notes,
-				});
+				}));
+				for (const chunk of chunkBatchRows(treatmentRowsToInsert)) {
+					await tx.insert(treatmentItems).values(chunk);
+				}
 			}
 
 			// Атомарное списание материалов в этой же транзакции при передаче bundleType / deductMaterials

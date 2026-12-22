@@ -17,6 +17,7 @@ import {
 	DEFAULT_CLINIC_TIME_ZONE,
 	clinicTimeZone,
 } from "../../services/reports/managerReports/timezone.js";
+import { chunkBatchRows } from "../treatmentPlan/handlers/mutations/treatmentPlanBatchUpdate.js";
 
 function formatDoctorShiftDateInTimeZone(date: Date, timeZone: string): string {
 	try {
@@ -376,26 +377,27 @@ export async function registerScheduleDoctorShiftsRoutes(app: FastifyInstance) {
 		if (shifts.length > 0) {
 			const now = new Date();
 			const nowDateStr = formatDoctorShiftDateInTimeZone(now, zone);
-			await tx.insert(doctorShiftRosters).values(
-				shifts.map((s) => {
-					const resolvedDate = s.dateIso || s.shiftDateIso || nowDateStr;
-					return {
-						id: s.id || randomUUID(),
-						organizationId: orgId,
-						clinicId: s.clinicId || s.branchId || null,
-						doctorId: s.doctorId,
-						doctorName: s.doctorName,
-						cabinetId: s.cabinetId || null,
-						chairId: s.chairId || null,
-						dateIso: String(resolvedDate),
-						startTime: s.startTime || "08:00",
-						endTime: s.endTime || "20:00",
-						role: s.role ? String(s.role) : s.doctorRole ? String(s.doctorRole) : null,
-						specialty: s.specialty ? String(s.specialty) : null,
-						updatedAt: now,
-					};
-				}),
-			);
+			const shiftRows = shifts.map((s) => {
+				const resolvedDate = s.dateIso || s.shiftDateIso || nowDateStr;
+				return {
+					id: s.id || randomUUID(),
+					organizationId: orgId,
+					clinicId: s.clinicId || s.branchId || null,
+					doctorId: s.doctorId,
+					doctorName: s.doctorName,
+					cabinetId: s.cabinetId || null,
+					chairId: s.chairId || null,
+					dateIso: String(resolvedDate),
+					startTime: s.startTime || "08:00",
+					endTime: s.endTime || "20:00",
+					role: s.role ? String(s.role) : s.doctorRole ? String(s.doctorRole) : null,
+					specialty: s.specialty ? String(s.specialty) : null,
+					updatedAt: now,
+				};
+			});
+			for (const chunk of chunkBatchRows(shiftRows)) {
+				await tx.insert(doctorShiftRosters).values(chunk);
+			}
 		}
 
 		return reply.send({ ok: true, savedCount: shifts.length });

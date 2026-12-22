@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import { visitDiaries, visitDiaryRevisions, visits } from "../../../db/schema.js";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
@@ -35,65 +35,35 @@ export async function executeSaveOrSignDiaryTx(params: {
 
 	const runInTx = async (tx: TenantDb): Promise<SaveOrSignOutcome> => {
 		const targetTooth = data.diagnosisTooth?.trim() || null;
-		const toothCondition = targetTooth
-			? eq(visitDiaries.diagnosisTooth, targetTooth)
-			: isNull(visitDiaries.diagnosisTooth);
 
-		let existing = (
-			await tx
-				.select()
-				.from(visitDiaries)
-				.where(
-					and(
-						eq(visitDiaries.visitId, data.visitId),
-						eq(visitDiaries.organizationId, orgId),
-						toothCondition,
-					),
-				)
-				.orderBy(asc(visitDiaries.id))
-				.limit(1)
-				.for("update")
-		)[0];
+		// Единая детерминированная выборка всех дневников визита с FOR UPDATE (1 SELECT вместо 3!)
+		const candidateDiaries = await tx
+			.select()
+			.from(visitDiaries)
+			.where(
+				and(
+					eq(visitDiaries.visitId, data.visitId),
+					eq(visitDiaries.organizationId, orgId),
+				),
+			)
+			.orderBy(asc(visitDiaries.id))
+			.for("update");
 
-		if (!existing) {
-			const candidateDiaries = await tx
-				.select()
-				.from(visitDiaries)
-				.where(
-					and(
-						eq(visitDiaries.visitId, data.visitId),
-						eq(visitDiaries.organizationId, orgId),
-					),
-				)
-				.orderBy(asc(visitDiaries.id))
-				.for("update");
-
-			if (targetTooth) {
-				const matchByTooth = candidateDiaries.find((d) => d.diagnosisTooth === targetTooth);
-				if (matchByTooth) {
-					existing = matchByTooth;
-				} else {
-					const unassignedDraft = candidateDiaries.find((d) => !d.diagnosisTooth && !d.isLocked);
-					if (unassignedDraft) {
-						existing = unassignedDraft;
-					}
-				}
-			} else {
-				const lockedDiary = candidateDiaries.find((d) => d.isLocked);
-				if (lockedDiary) {
-					existing = lockedDiary;
-				} else if (candidateDiaries.length === 1) {
-					existing = candidateDiaries[0];
-				} else {
-					const unassignedDraft = candidateDiaries.find((d) => !d.diagnosisTooth && !d.isLocked);
-					if (unassignedDraft) {
-						existing = unassignedDraft;
-					}
-				}
-			}
+		let existing: typeof visitDiaries.$inferSelect | undefined;
+		if (targetTooth) {
+			existing =
+				candidateDiaries.find((d) => d.diagnosisTooth === targetTooth) ??
+				candidateDiaries.find((d) => !d.diagnosisTooth && !d.isLocked);
+		} else {
+			existing =
+				candidateDiaries.find((d) => d.diagnosisTooth === null) ??
+				candidateDiaries.find((d) => d.isLocked) ??
+				(candidateDiaries.length === 1 ? candidateDiaries[0] : undefined) ??
+				candidateDiaries.find((d) => !d.diagnosisTooth && !d.isLocked);
 		}
 
 		let diaryId: string;
+		let savedRow: typeof visitDiaries.$inferSelect | undefined;
 		if (existing) {
 			if (existing.isLocked && isSigning) {
 				throw new DiarySigningError("AlreadyLocked", "Дневник уже подписан.");
@@ -140,8 +110,11 @@ export async function executeSaveOrSignDiaryTx(params: {
 				.update(visitDiaries)
 				.set(updateData)
 				.where(and(eq(visitDiaries.id, existing.id), eq(visitDiaries.organizationId, orgId)))
-				.returning({ id: visitDiaries.id });
-			if (updatedRows.length === 0) throw new DiarySigningError("NotSaved", "Дневник приёма не удалось обновить на сервере.");
+				.returning();
+			if (updatedRows.length === 0 || !updatedRows[0]) {
+				throw new DiarySigningError("NotSaved", "Дневник приёма не удалось обновить на сервере.");
+			}
+			savedRow = updatedRows[0];
 			diaryId = existing.id;
 		} else {
 			const inserted = await tx
@@ -154,8 +127,9 @@ export async function executeSaveOrSignDiaryTx(params: {
 					comorbidities: data.comorbidities, draftAuthorId: userId, authorId: userId, doctorId: userId,
 					instrumentTrayBarcode: typeof data.instrumentTrayBarcode === "string" ? data.instrumentTrayBarcode.trim() || null : (data.instrumentTrayBarcode ?? null),
 				})
-				.returning({ id: visitDiaries.id });
+				.returning();
 			if (!inserted[0]?.id) throw new DiarySigningError("NotSaved", "Дневник приёма не удалось сохранить на сервере.");
+			savedRow = inserted[0];
 			diaryId = inserted[0].id;
 		}
 
@@ -165,21 +139,28 @@ export async function executeSaveOrSignDiaryTx(params: {
 			.where(and(eq(visits.id, data.visitId), eq(visits.organizationId, orgId)))
 			.limit(1);
 
-		// Собираем консолидированный диагноз визита по всем зубам (Multi-Tooth ACID)
-		const allDiariesForVisit = await tx
-			.select({
-				diagnosisIcd10: visitDiaries.diagnosisIcd10,
-				diagnosisTooth: visitDiaries.diagnosisTooth,
-			})
-			.from(visitDiaries)
-			.where(and(eq(visitDiaries.visitId, data.visitId), eq(visitDiaries.organizationId, orgId)));
-
+		// Собираем консолидированный диагноз визита из уже заблокированных строк candidateDiaries + savedRow (0 доп. SELECT!)
 		const toothDiagnosesMap = new Map<string, string>();
-		for (const d of allDiariesForVisit) {
-			if (d.diagnosisIcd10) {
-				const key = d.diagnosisTooth?.trim() || "general";
-				toothDiagnosesMap.set(key, d.diagnosisTooth ? `${d.diagnosisIcd10} (${d.diagnosisTooth})` : d.diagnosisIcd10);
+		for (const d of candidateDiaries) {
+			const effective = d.id === savedRow.id ? savedRow : d;
+			if (effective.diagnosisIcd10) {
+				const key = effective.diagnosisTooth?.trim() || "general";
+				toothDiagnosesMap.set(
+					key,
+					effective.diagnosisTooth
+						? `${effective.diagnosisIcd10} (${effective.diagnosisTooth})`
+						: effective.diagnosisIcd10,
+				);
 			}
+		}
+		if (!existing && savedRow.diagnosisIcd10) {
+			const key = savedRow.diagnosisTooth?.trim() || "general";
+			toothDiagnosesMap.set(
+				key,
+				savedRow.diagnosisTooth
+					? `${savedRow.diagnosisIcd10} (${savedRow.diagnosisTooth})`
+					: savedRow.diagnosisIcd10,
+			);
 		}
 		if (data.diagnosisIcd10) {
 			const key = targetTooth || "general";
@@ -248,7 +229,6 @@ export async function executeSaveOrSignDiaryTx(params: {
 		await tx.update(visits).set(visitSyncData).where(and(eq(visits.id, data.visitId), eq(visits.organizationId, orgId)));
 
 		if (!isSigning) {
-			const [savedRow] = await tx.select().from(visitDiaries).where(and(eq(visitDiaries.id, diaryId), eq(visitDiaries.organizationId, orgId))).limit(1);
 			if (!savedRow) return { diaryId, signing: null, draftHash: null };
 			const draftHash = computeDiaryHash(
 				savedRow.visitId,

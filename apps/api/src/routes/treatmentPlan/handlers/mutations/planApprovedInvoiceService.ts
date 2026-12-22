@@ -10,6 +10,7 @@ import {
 } from "../../../../db/schema.js";
 import { formatInvoiceNumber } from "../../../invoiceRoutes/invoiceCalculationHelpers.js";
 import { calculateEffectivePlanDiscount } from "../treatmentPlanTotalsCalculator.js";
+import { chunkBatchRows } from "./treatmentPlanBatchUpdate.js";
 
 export interface CreatedInvoiceSummary {
 	id: string;
@@ -294,8 +295,8 @@ export async function createInvoiceForApprovedPlan(
 		createdAt: now,
 	});
 
-	if (itemsToInsert.length > 0) {
-		await tx.insert(invoiceItems).values(itemsToInsert);
+	for (const chunk of chunkBatchRows(itemsToInsert)) {
+		await tx.insert(invoiceItems).values(chunk);
 	}
 
 	return {

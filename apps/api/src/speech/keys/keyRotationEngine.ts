@@ -1,5 +1,6 @@
 import { randomInt } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, unlinkSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import type {
 	KeyHealth,
@@ -35,11 +36,20 @@ const logger = createApiLogger("speechKeyRotationEngine");
 
 const keyHealthByFingerprint = new Map<string, KeyHealth>();
 let keyHealthLoadedFromDisk = false;
+let keyHealthPersistChain: Promise<void> = Promise.resolve();
+let keyHealthPersistDirty = false;
+let keyHealthPersistTimer: ReturnType<typeof setTimeout> | null = null;
+const KEY_HEALTH_PERSIST_DEBOUNCE_MS = 250;
 
 export function clearSpeechKeyHealthMemoryForTests(): void {
 	keyHealthByFingerprint.clear();
 	roundRobinIndexByProvider.clear();
 	keyHealthLoadedFromDisk = true;
+	keyHealthPersistDirty = false;
+	if (keyHealthPersistTimer) {
+		clearTimeout(keyHealthPersistTimer);
+		keyHealthPersistTimer = null;
+	}
 	const filePath = keyHealthFilePath();
 	if (filePath && existsSync(filePath)) {
 		try {
@@ -187,13 +197,13 @@ function loadKeyHealthFromDisk(): void {
 	}
 }
 
-function saveKeyHealthToDisk(): void {
-	loadKeyHealthFromDisk();
+async function flushKeyHealthToDiskAsync(): Promise<void> {
+	if (!keyHealthPersistDirty) return;
+	keyHealthPersistDirty = false;
 	const filePath = keyHealthFilePath();
 	if (!filePath) return;
 	try {
 		pruneKeyHealth();
-		mkdirSync(dirname(filePath), { recursive: true });
 		const payload: PersistedKeyHealthFile = {
 			version: 1,
 			savedAt: new Date().toISOString(),
@@ -203,13 +213,33 @@ function saveKeyHealthToDisk(): void {
 				),
 			),
 		};
-		writeFileSync(filePath, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
+		const serialized = `${JSON.stringify(payload, null, 2)}\n`;
+		await mkdir(dirname(filePath), { recursive: true });
+		await writeFile(filePath, serialized, "utf8");
 	} catch (err) {
 		// Key cooldown persistence is a safety cache; request handling must keep working if disk is read-only.
 		logger.debug(
 			{ err: safeLogError(err), filePath },
 			"Failed to persist speech key health cache (non-fatal)",
 		);
+	}
+}
+
+function saveKeyHealthToDisk(): void {
+	loadKeyHealthFromDisk();
+	const filePath = keyHealthFilePath();
+	if (!filePath) return;
+	keyHealthPersistDirty = true;
+	if (keyHealthPersistTimer) return;
+	keyHealthPersistTimer = setTimeout(() => {
+		keyHealthPersistTimer = null;
+		keyHealthPersistChain = keyHealthPersistChain.then(
+			() => flushKeyHealthToDiskAsync(),
+			() => flushKeyHealthToDiskAsync(),
+		);
+	}, KEY_HEALTH_PERSIST_DEBOUNCE_MS);
+	if (typeof keyHealthPersistTimer.unref === "function") {
+		keyHealthPersistTimer.unref();
 	}
 }
 

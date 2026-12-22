@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, unlinkSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { ModelHealthRecord } from "./types.js";
 import {
@@ -12,6 +13,10 @@ const logger = createApiLogger("speechModelHealthEngine");
 
 const modelHealthByName = new Map<string, ModelHealthRecord>();
 let modelHealthLoadedFromDisk = false;
+let modelHealthPersistChain: Promise<void> = Promise.resolve();
+let modelHealthPersistDirty = false;
+let modelHealthPersistTimer: ReturnType<typeof setTimeout> | null = null;
+const MODEL_HEALTH_PERSIST_DEBOUNCE_MS = 250;
 
 function loadModelHealthFromDisk(): void {
 	if (modelHealthLoadedFromDisk) return;
@@ -47,21 +52,41 @@ function loadModelHealthFromDisk(): void {
 	}
 }
 
-function saveModelHealthToDisk(): void {
-	loadModelHealthFromDisk();
+async function flushModelHealthToDiskAsync(): Promise<void> {
+	if (!modelHealthPersistDirty) return;
+	modelHealthPersistDirty = false;
 	const filePath = modelHealthFilePath();
 	if (!filePath) return;
 	try {
-		mkdirSync(dirname(filePath), { recursive: true });
 		const payload = {
 			version: 1,
 			savedAt: new Date().toISOString(),
 			models: Object.fromEntries(modelHealthByName.entries()),
 		};
-		writeFileSync(filePath, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
+		const serialized = `${JSON.stringify(payload, null, 2)}\n`;
+		await mkdir(dirname(filePath), { recursive: true });
+		await writeFile(filePath, serialized, "utf8");
 	} catch (err) {
 		// Non-fatal safety cache
 		logger.debug({ err: safeLogError(err), filePath }, "Failed to persist model health cache (non-fatal)");
+	}
+}
+
+function saveModelHealthToDisk(): void {
+	loadModelHealthFromDisk();
+	const filePath = modelHealthFilePath();
+	if (!filePath) return;
+	modelHealthPersistDirty = true;
+	if (modelHealthPersistTimer) return;
+	modelHealthPersistTimer = setTimeout(() => {
+		modelHealthPersistTimer = null;
+		modelHealthPersistChain = modelHealthPersistChain.then(
+			() => flushModelHealthToDiskAsync(),
+			() => flushModelHealthToDiskAsync(),
+		);
+	}, MODEL_HEALTH_PERSIST_DEBOUNCE_MS);
+	if (typeof modelHealthPersistTimer.unref === "function") {
+		modelHealthPersistTimer.unref();
 	}
 }
 
@@ -194,6 +219,11 @@ export function filterActiveModelCascade(cascade: readonly string[]): string[] {
 export function clearModelHealthMemoryForTests(): void {
 	modelHealthByName.clear();
 	modelHealthLoadedFromDisk = true;
+	modelHealthPersistDirty = false;
+	if (modelHealthPersistTimer) {
+		clearTimeout(modelHealthPersistTimer);
+		modelHealthPersistTimer = null;
+	}
 	const filePath = modelHealthFilePath();
 	if (filePath && existsSync(filePath)) {
 		try {

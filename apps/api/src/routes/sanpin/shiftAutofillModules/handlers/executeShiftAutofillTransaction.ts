@@ -19,7 +19,24 @@ import {
 	normalizePackagingType,
 } from "../shiftAutofillCalculators.js";
 import type { AutofillMonthInput, AutofillShiftInput } from "../shiftAutofillSchemas.js";
-import { executeShiftBactericidalAndClimateLogs } from "./executeShiftSecondaryLogs.js";
+import {
+	executeBatchShiftBactericidalAndClimateLogs,
+	executeShiftBactericidalAndClimateLogs,
+} from "./executeShiftSecondaryLogs.js";
+import { chunkBatchRows } from "../../../../routes/treatmentPlan/handlers/mutations/treatmentPlanBatchUpdate.js";
+
+function dateKeyInClinicTz(date: Date, tz: string): string {
+	const parts = new Intl.DateTimeFormat("en-CA", {
+		timeZone: tz,
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit",
+	}).formatToParts(date);
+	const y = parts.find((p) => p.type === "year")?.value ?? "1970";
+	const m = parts.find((p) => p.type === "month")?.value ?? "01";
+	const d = parts.find((p) => p.type === "day")?.value ?? "01";
+	return `${y}-${m}-${d}`;
+}
 
 export type DatabaseTransaction = TenantDb;
 
@@ -60,33 +77,81 @@ export async function executeShiftAutofillTransaction(
 	const { organizationId, body, operatorId, todayStr } = params;
 	const tz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));
 
-	// Поддержка пакетного массива смен batchDays (ретроспективное сохранение смен)
+	// Поддержка пакетного массива смен batchDays (ретроспективное сохранение смен: 11N -> ~10 SQL round-trips!)
 	if (Array.isArray(body.batchDays) && body.batchDays.length > 0) {
 		const workingDays = body.batchDays.filter(
 			(d) => readProp(d, "isWorkingDay") !== false,
 		);
 		const daysToProcess = workingDays.length > 0 ? workingDays : body.batchDays;
 
-		const psoValues: Array<typeof preSterilizationCleaningLogs.$inferInsert> = [];
-		const sterilValues: Array<typeof sterilizationLogs.$inferInsert> = [];
-		for (const d of daysToProcess) {
+		const dayEntries = daysToProcess.map((d) => {
 			const dayDateStr = readStringOrFallback(d, "date", todayStr);
+			return {
+				raw: d,
+				dayDateStr,
+				bounds: getClinicDayBoundsUtc(dayDateStr, tz),
+			};
+		});
+
+		const uniqueSortedDateKeys = Array.from(
+			new Set(dayEntries.map((e) => e.dayDateStr)),
+		).sort((a, b) => a.localeCompare(b));
+
+		// Детерминированная пачечная блокировка дат в 1 SQL (вместо N advisory locks в цикле)
+		if (uniqueSortedDateKeys.length > 0) {
 			await tx.execute(
-				sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${organizationId}:sanpin_autofill:${dayDateStr}`}, 0))`,
+				sql`SELECT pg_advisory_xact_lock(hashtextextended(v.lock_key, 0)) FROM (VALUES ${sql.join(
+					uniqueSortedDateKeys.map((k) => sql`(${`${organizationId}:sanpin_autofill:${k}`}::text)`),
+					sql`, `,
+				)}) AS v(lock_key) ORDER BY v.lock_key ASC`,
 			);
-			const bounds = getClinicDayBoundsUtc(dayDateStr, tz);
-			const [existingPsoDay] = await tx
-				.select({ id: preSterilizationCleaningLogs.id })
+		}
+
+		// 1 range SELECT для PSO и 1 range SELECT для sterilization вместо 2N SELECT
+		let minStartUtc = dayEntries[0]?.bounds.startUtc;
+		let maxEndUtc = dayEntries[0]?.bounds.endUtc;
+		for (const e of dayEntries) {
+			if (!minStartUtc || e.bounds.startUtc < minStartUtc) minStartUtc = e.bounds.startUtc;
+			if (!maxEndUtc || e.bounds.endUtc > maxEndUtc) maxEndUtc = e.bounds.endUtc;
+		}
+
+		const existingPsoDates = new Set<string>();
+		const existingSterilDates = new Set<string>();
+		if (minStartUtc && maxEndUtc) {
+			const existingPsoRows = await tx
+				.select({ timestamp: preSterilizationCleaningLogs.timestamp })
 				.from(preSterilizationCleaningLogs)
 				.where(
 					and(
 						eq(preSterilizationCleaningLogs.organizationId, organizationId),
-						gte(preSterilizationCleaningLogs.timestamp, bounds.startUtc),
-						lt(preSterilizationCleaningLogs.timestamp, bounds.endUtc),
+						gte(preSterilizationCleaningLogs.timestamp, minStartUtc),
+						lt(preSterilizationCleaningLogs.timestamp, maxEndUtc),
 					),
-				)
-				.limit(1);
-			if (!existingPsoDay) {
+				);
+			for (const r of existingPsoRows) {
+				if (r.timestamp) existingPsoDates.add(dateKeyInClinicTz(new Date(r.timestamp), tz));
+			}
+
+			const existingSterilRows = await tx
+				.select({ timestamp: sterilizationLogs.timestamp })
+				.from(sterilizationLogs)
+				.where(
+					and(
+						eq(sterilizationLogs.organizationId, organizationId),
+						gte(sterilizationLogs.timestamp, minStartUtc),
+						lt(sterilizationLogs.timestamp, maxEndUtc),
+					),
+				);
+			for (const r of existingSterilRows) {
+				if (r.timestamp) existingSterilDates.add(dateKeyInClinicTz(new Date(r.timestamp), tz));
+			}
+		}
+
+		const psoValues: Array<typeof preSterilizationCleaningLogs.$inferInsert> = [];
+		const sterilValues: Array<typeof sterilizationLogs.$inferInsert> = [];
+		for (const { raw: d, dayDateStr, bounds } of dayEntries) {
+			if (!existingPsoDates.has(dayDateStr)) {
+				existingPsoDates.add(dayDateStr);
 				const dayTimestamp =
 					wallClockToUtcInTimeZone(dayDateStr, 10, 0, tz) ?? bounds.startUtc;
 				const batchCountRaw = Number(readProp(d, "traysProcessedCount") ?? readProp(d, "psoBatchCount") ?? 100);
@@ -122,18 +187,8 @@ export async function executeShiftAutofillTransaction(
 				});
 			}
 
-			const [existingSterilDay] = await tx
-				.select({ id: sterilizationLogs.id })
-				.from(sterilizationLogs)
-				.where(
-					and(
-						eq(sterilizationLogs.organizationId, organizationId),
-						gte(sterilizationLogs.timestamp, bounds.startUtc),
-						lt(sterilizationLogs.timestamp, bounds.endUtc),
-					),
-				)
-				.limit(1);
-			if (!existingSterilDay) {
+			if (!existingSterilDates.has(dayDateStr)) {
+				existingSterilDates.add(dayDateStr);
 				const dayTimestamp =
 					wallClockToUtcInTimeZone(dayDateStr, 12, 0, tz) ?? bounds.startUtc;
 				const cyclesCountRaw = Number(readProp(d, "autoclaveCyclesCount") ?? 1);
@@ -177,17 +232,28 @@ export async function executeShiftAutofillTransaction(
 			}
 		}
 
-		const psoRows = psoValues.length > 0 ? await tx.insert(preSterilizationCleaningLogs).values(psoValues).returning() : [];
-		const sterilRows = sterilValues.length > 0 ? await tx.insert(sterilizationLogs).values(sterilValues).returning() : [];
+		const psoRows: Array<typeof preSterilizationCleaningLogs.$inferSelect> = [];
+		for (const chunk of chunkBatchRows(psoValues)) {
+			const rows = await tx.insert(preSterilizationCleaningLogs).values(chunk).returning();
+			psoRows.push(...rows);
+		}
+		const sterilRows: Array<typeof sterilizationLogs.$inferSelect> = [];
+		for (const chunk of chunkBatchRows(sterilValues)) {
+			const rows = await tx.insert(sterilizationLogs).values(chunk).returning();
+			sterilRows.push(...rows);
+		}
 
 		const sterilWithCounts = sterilRows.map((row) =>
 			Object.assign(row, { packagedItemsCount: Math.max(1, Number(body.packagedItemsCount || 1)) }),
 		);
 
-		for (const d of daysToProcess) {
-			const dayDateStr = readStringOrFallback(d, "date", todayStr);
-			await executeShiftBactericidalAndClimateLogs(tx, organizationId, dayDateStr, operatorId);
-		}
+		await executeBatchShiftBactericidalAndClimateLogs(
+			tx,
+			organizationId,
+			uniqueSortedDateKeys,
+			operatorId,
+			tz,
+		);
 
 		return { insertedPso: psoRows, insertedSteril: sterilWithCounts };
 	}
@@ -322,8 +388,8 @@ export async function executeShiftAutofillTransaction(
 		return Object.assign(row, { packagedItemsCount: Number.isFinite(packCount) && packCount > 0 ? packCount : 1 });
 	});
 
-	// 3. Бактерицидная обработка, климат и отходы
-	await executeShiftBactericidalAndClimateLogs(tx, organizationId, todayStr, operatorId);
+	// 3. Бактерицидная обработка, климат и отходы (передаём уже загруженную tz без лишнего SELECT)
+	await executeShiftBactericidalAndClimateLogs(tx, organizationId, todayStr, operatorId, tz);
 
 	return { insertedPso: psoRows, insertedSteril: sterilWithCounts };
 }
