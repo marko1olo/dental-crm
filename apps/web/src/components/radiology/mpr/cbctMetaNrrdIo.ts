@@ -10,7 +10,13 @@
  */
 
 import type { CbctVoxelVolume } from "../cbctMprMath";
-import { NIFTI1_DEFAULT_MAX_VOXELS } from "./cbctNiftiIo";
+import {
+	DEFAULT_MAX_DECOMPRESSED_BYTES,
+	NIFTI1_DEFAULT_MAX_VOXELS,
+	Nifti1IoError,
+	decompressStreamWithLimit,
+	isGzipMagicBytes,
+} from "./cbctNiftiIo";
 
 export type VolumeMetaNrrdKind = "nrrd" | "mhd" | "mha" | "other";
 
@@ -58,6 +64,8 @@ export type ScalarDataType =
 export interface VolumeIoParseOptions {
 	readonly id?: string | undefined;
 	readonly maxVoxels?: number | undefined;
+	readonly maxDecompressedBytes?: number | undefined;
+	readonly signal?: AbortSignal | undefined;
 	readonly patientName?: string | undefined;
 	readonly externalData?: ArrayBuffer | Uint8Array | undefined;
 	readonly rescaleSlope?: number | undefined;
@@ -225,6 +233,61 @@ function decodeBinaryScalarsToInt16(params: {
 	return { data, minHU, maxHU };
 }
 
+function isAsciiScalarDelimiter(code: number): boolean {
+	return (
+		code === 0x20 || // space
+		code === 0x09 || // \t
+		code === 0x0a || // \n
+		code === 0x0d || // \r
+		code === 0x0c || // \f
+		code === 0x0b || // \v
+		code === 0x2c || // ,
+		code === 0x3b // ;
+	);
+}
+
+function parseAsciiTokenNumber(bytes: Uint8Array, start: number, end: number): number {
+	if (start >= end) return Number.NaN;
+	let idx = start;
+	let sign = 1;
+	const first = bytes[idx] ?? 0;
+	if (first === 0x2d) {
+		sign = -1;
+		idx += 1;
+	} else if (first === 0x2b) {
+		idx += 1;
+	}
+	if (idx >= end) return Number.NaN;
+
+	// Zero-allocation fast path for signed integers up to 15 digits (covers 99% of HU volumes).
+	let acc = 0;
+	let digitCount = 0;
+	let fastOk = true;
+	for (let k = idx; k < end; k++) {
+		const code = bytes[k] ?? 0;
+		if (code >= 0x30 && code <= 0x39 && digitCount < 15) {
+			acc = acc * 10 + (code - 0x30);
+			digitCount += 1;
+		} else {
+			fastOk = false;
+			break;
+		}
+	}
+	if (fastOk) {
+		return sign * acc;
+	}
+
+	let token = "";
+	for (let k = start; k < end; k++) {
+		token += String.fromCharCode(bytes[k] ?? 0);
+	}
+	return Number(token);
+}
+
+/**
+ * Streaming byte-level ASCII scalar scanner writing directly into one `Int16Array`.
+ * Eliminates `text.split(/[\s,;]+/)` OOM spikes on large ASCII NRRD / MetaImage files.
+ */
 function decodeAsciiScalarsToInt16(params: {
 	readonly payloadBytes: Uint8Array;
 	readonly totalVoxels: number;
@@ -233,22 +296,32 @@ function decodeAsciiScalarsToInt16(params: {
 	readonly formatLabel: "NRRD" | "MetaImage";
 }): { readonly data: Int16Array; readonly minHU: number; readonly maxHU: number } {
 	const { payloadBytes, totalVoxels, rescaleSlope, rescaleIntercept, formatLabel } = params;
-	const text = ASCII_DECODER.decode(payloadBytes).trim();
-	const tokens = text.length > 0 ? text.split(/[\s,;]+/) : [];
-	if (tokens.length < totalVoxels) {
-		throw new VolumeMetaNrrdError(
-			"TRUNCATED_DATA",
-			`Текстовые данные ${formatLabel} обрезаны: получено ${tokens.length} значений, требуется ${totalVoxels}.`,
-		);
-	}
 	const data = new Int16Array(totalVoxels);
 	const isIdentity = rescaleSlope === 1 && rescaleIntercept === 0;
+	const len = payloadBytes.byteLength;
+	let pos = 0;
+	if (len >= 3 && payloadBytes[0] === 0xef && payloadBytes[1] === 0xbb && payloadBytes[2] === 0xbf) {
+		pos = 3;
+	}
+
 	let minHU = 32767;
 	let maxHU = -32768;
 
 	for (let i = 0; i < totalVoxels; i++) {
-		const token = tokens[i];
-		const parsed = token !== undefined ? Number(token) : Number.NaN;
+		while (pos < len && isAsciiScalarDelimiter(payloadBytes[pos] ?? 0)) {
+			pos += 1;
+		}
+		if (pos >= len) {
+			throw new VolumeMetaNrrdError(
+				"TRUNCATED_DATA",
+				`Текстовые данные ${formatLabel} обрезаны: получено ${i} значений, требуется ${totalVoxels}.`,
+			);
+		}
+		const tokenStart = pos;
+		while (pos < len && !isAsciiScalarDelimiter(payloadBytes[pos] ?? 0)) {
+			pos += 1;
+		}
+		const parsed = parseAsciiTokenNumber(payloadBytes, tokenStart, pos);
 		if (!Number.isFinite(parsed)) {
 			throw new VolumeMetaNrrdError(
 				"INVALID_FORMAT",
@@ -259,6 +332,11 @@ function decodeAsciiScalarsToInt16(params: {
 		data[i] = calibrated;
 		if (calibrated < minHU) minHU = calibrated;
 		if (calibrated > maxHU) maxHU = calibrated;
+	}
+
+	if (totalVoxels === 0) {
+		minHU = 0;
+		maxHU = 0;
 	}
 	return { data, minHU, maxHU };
 }
@@ -356,15 +434,25 @@ function findBlankLineSeparator(bytes: Uint8Array): { readonly headerEnd: number
 	return null;
 }
 
-/**
- * Parses a 3D NRRD (`.nrrd`) buffer into a calibrated `CbctVoxelVolume` (`Int16Array`).
- * Supports `raw` and `ascii`/`txt`/`text` encodings; explicitly rejects compressed or unknown encodings.
- */
-export function parseNrrdVolume(
-	input: ArrayBuffer | Uint8Array,
+interface ParsedNrrdHeader {
+	readonly width: number;
+	readonly height: number;
+	readonly depth: number;
+	readonly totalVoxels: number;
+	readonly dtype: ScalarDataType;
+	readonly encoding: string;
+	readonly littleEndian: boolean;
+	readonly spacingMm: { readonly x: number; readonly y: number; readonly z: number };
+	readonly originMm: { readonly x: number; readonly y: number; readonly z: number };
+	readonly payloadBytes: Uint8Array;
+	readonly rescaleSlope: number;
+	readonly rescaleIntercept: number;
+}
+
+function parseNrrdHeaderAndPayload(
+	bytes: Uint8Array,
 	options?: VolumeIoParseOptions,
-): CbctVoxelVolume {
-	const bytes = toUint8View(input);
+): ParsedNrrdHeader {
 	if (bytes.byteLength < 8) {
 		throw new VolumeMetaNrrdError("TRUNCATED_HEADER", "Файл NRRD слишком короткий или обрезан.");
 	}
@@ -416,19 +504,6 @@ export function parseNrrdVolume(
 	}
 
 	const encoding = (fields.get("encoding") ?? "").trim().toLowerCase();
-	if (encoding === "gzip" || encoding === "gz" || encoding === "bzip2" || encoding === "bz2") {
-		throw new VolumeMetaNrrdError(
-			"COMPRESSED_UNSUPPORTED",
-			`Кодировка NRRD "${encoding}" сжата — сначала распакуйте файл в raw.`,
-		);
-	}
-	if (encoding !== "raw" && encoding !== "ascii" && encoding !== "txt" && encoding !== "text") {
-		throw new VolumeMetaNrrdError(
-			"UNSUPPORTED_ENCODING",
-			`Кодировка NRRD не поддерживается: "${encoding || "не указана"}".`,
-		);
-	}
-
 	const endianRaw = (fields.get("endian") ?? "little").trim().toLowerCase();
 	const littleEndian = endianRaw !== "big";
 
@@ -478,34 +553,43 @@ export function parseNrrdVolume(
 			? options.rescaleIntercept
 			: 0;
 
-	const decoded =
-		encoding === "raw"
-			? decodeBinaryScalarsToInt16({
-					rawBytes: payloadBytes,
-					totalVoxels,
-					dtype,
-					littleEndian,
-					rescaleSlope,
-					rescaleIntercept,
-					formatLabel: "NRRD",
-				})
-			: decodeAsciiScalarsToInt16({
-					payloadBytes,
-					totalVoxels,
-					rescaleSlope,
-					rescaleIntercept,
-					formatLabel: "NRRD",
-				});
-
 	return {
-		id: options?.id ?? "nrrd-volume",
-		dimensions: { width, height, depth },
+		width,
+		height,
+		depth,
+		totalVoxels,
+		dtype,
+		encoding,
+		littleEndian,
 		spacingMm,
 		originMm,
+		payloadBytes,
+		rescaleSlope,
+		rescaleIntercept,
+	};
+}
+
+function buildVolumeResult(
+	id: string,
+	header: {
+		readonly width: number;
+		readonly height: number;
+		readonly depth: number;
+		readonly spacingMm: { readonly x: number; readonly y: number; readonly z: number };
+		readonly originMm: { readonly x: number; readonly y: number; readonly z: number };
+	},
+	decoded: { readonly data: Int16Array; readonly minHU: number; readonly maxHU: number },
+	patientName?: string | undefined,
+): CbctVoxelVolume {
+	return {
+		id,
+		dimensions: { width: header.width, height: header.height, depth: header.depth },
+		spacingMm: header.spacingMm,
+		originMm: header.originMm,
 		physicalSizeMm: {
-			x: width * spacingMm.x,
-			y: height * spacingMm.y,
-			z: depth * spacingMm.z,
+			x: header.width * header.spacingMm.x,
+			y: header.height * header.spacingMm.y,
+			z: header.depth * header.spacingMm.z,
 		},
 		data: decoded.data,
 		minHU: decoded.minHU,
@@ -514,8 +598,136 @@ export function parseNrrdVolume(
 		rescaleIntercept: 0,
 		isCalibrated: true,
 		isDisposed: false,
-		...(options?.patientName !== undefined ? { patientName: options.patientName } : {}),
+		...(patientName !== undefined ? { patientName } : {}),
 	};
+}
+
+function mapDecompressError(err: unknown, formatLabel: "NRRD" | "MetaImage"): never {
+	if (err instanceof Nifti1IoError) {
+		if (err.code === "VOXEL_LIMIT_EXCEEDED") {
+			throw new VolumeMetaNrrdError("VOXEL_LIMIT_EXCEEDED", err.message);
+		}
+		if (err.code === "COMPRESSED_UNSUPPORTED") {
+			throw new VolumeMetaNrrdError("COMPRESSED_UNSUPPORTED", err.message);
+		}
+		if (err.code === "TRUNCATED_DATA") {
+			throw new VolumeMetaNrrdError("TRUNCATED_DATA", err.message);
+		}
+		throw new VolumeMetaNrrdError(
+			"INVALID_FORMAT",
+			`Не удалось распаковать сжатые данные ${formatLabel}: возможно, файл повреждён.`,
+		);
+	}
+	throw err;
+}
+
+function decodeNrrdWithHeader(
+	header: ParsedNrrdHeader,
+	id: string,
+	patientName?: string | undefined,
+): CbctVoxelVolume {
+	const { encoding } = header;
+	if (encoding === "gzip" || encoding === "gz" || encoding === "bzip2" || encoding === "bz2") {
+		throw new VolumeMetaNrrdError(
+			"COMPRESSED_UNSUPPORTED",
+			`Кодировка NRRD "${encoding}" сжата — сначала распакуйте файл в raw.`,
+		);
+	}
+	if (encoding !== "raw" && encoding !== "ascii" && encoding !== "txt" && encoding !== "text") {
+		throw new VolumeMetaNrrdError(
+			"UNSUPPORTED_ENCODING",
+			`Кодировка NRRD не поддерживается: "${encoding || "не указана"}".`,
+		);
+	}
+
+	const decoded =
+		encoding === "raw"
+			? decodeBinaryScalarsToInt16({
+					rawBytes: header.payloadBytes,
+					totalVoxels: header.totalVoxels,
+					dtype: header.dtype,
+					littleEndian: header.littleEndian,
+					rescaleSlope: header.rescaleSlope,
+					rescaleIntercept: header.rescaleIntercept,
+					formatLabel: "NRRD",
+				})
+			: decodeAsciiScalarsToInt16({
+					payloadBytes: header.payloadBytes,
+					totalVoxels: header.totalVoxels,
+					rescaleSlope: header.rescaleSlope,
+					rescaleIntercept: header.rescaleIntercept,
+					formatLabel: "NRRD",
+				});
+
+	return buildVolumeResult(id, header, decoded, patientName);
+}
+
+/**
+ * Parses a 3D NRRD (`.nrrd`) buffer synchronously into a calibrated `CbctVoxelVolume` (`Int16Array`).
+ * Supports `raw` and `ascii`/`txt`/`text` encodings; rejects compressed encodings (use `parseNrrdVolumeAsync` for gzip/gz).
+ */
+export function parseNrrdVolume(
+	input: ArrayBuffer | Uint8Array,
+	options?: VolumeIoParseOptions,
+): CbctVoxelVolume {
+	const header = parseNrrdHeaderAndPayload(toUint8View(input), options);
+	return decodeNrrdWithHeader(header, options?.id ?? "nrrd-volume", options?.patientName);
+}
+
+/**
+ * Async 3D NRRD reader supporting `raw`, `ascii`/`txt`/`text`, and streaming `gzip`/`gz`
+ * with strict output-byte cap during decompression (gzip-bomb guard).
+ */
+export async function parseNrrdVolumeAsync(
+	input: ArrayBuffer | Uint8Array,
+	options?: VolumeIoParseOptions,
+): Promise<CbctVoxelVolume> {
+	const header = parseNrrdHeaderAndPayload(toUint8View(input), options);
+	const { encoding } = header;
+	if (encoding === "bzip2" || encoding === "bz2") {
+		throw new VolumeMetaNrrdError(
+			"COMPRESSED_UNSUPPORTED",
+			`Кодировка NRRD "${encoding}" сжата — пересохраните файл в raw или gzip.`,
+		);
+	}
+	if (encoding === "gzip" || encoding === "gz") {
+		const maxDecompressedBytes =
+			options?.maxDecompressedBytes !== undefined &&
+			Number.isFinite(options.maxDecompressedBytes) &&
+			options.maxDecompressedBytes > 0
+				? Math.floor(options.maxDecompressedBytes)
+				: DEFAULT_MAX_DECOMPRESSED_BYTES;
+		const requiredBytes = header.totalVoxels * bytesPerScalar(header.dtype);
+		if (!Number.isSafeInteger(requiredBytes) || requiredBytes > maxDecompressedBytes) {
+			const maxMb = Math.max(1, Math.round(maxDecompressedBytes / (1024 * 1024)));
+			throw new VolumeMetaNrrdError(
+				"VOXEL_LIMIT_EXCEEDED",
+				`Распакованный объём NRRD превышает предел памяти (${maxMb} МБ).`,
+			);
+		}
+		let rawBytes: Uint8Array;
+		try {
+			rawBytes = await decompressStreamWithLimit(header.payloadBytes, {
+				format: "gzip",
+				maxOutputBytes: Math.min(maxDecompressedBytes, requiredBytes + 64),
+				signal: options?.signal,
+			});
+		} catch (err: unknown) {
+			mapDecompressError(err, "NRRD");
+		}
+		const decoded = decodeBinaryScalarsToInt16({
+			rawBytes,
+			totalVoxels: header.totalVoxels,
+			dtype: header.dtype,
+			littleEndian: header.littleEndian,
+			rescaleSlope: header.rescaleSlope,
+			rescaleIntercept: header.rescaleIntercept,
+			formatLabel: "NRRD",
+		});
+		return buildVolumeResult(options?.id ?? "nrrd-volume", header, decoded, options?.patientName);
+	}
+
+	return decodeNrrdWithHeader(header, options?.id ?? "nrrd-volume", options?.patientName);
 }
 
 function parseMetaImageType(rawType: string): ScalarDataType | null {
@@ -560,14 +772,28 @@ function findMetaLocalDataStart(bytes: Uint8Array): number | null {
 	return null;
 }
 
-/**
- * Parses a 3D MetaImage (`.mhd` + `externalData` `.raw`, or single-file `.mha` with `LOCAL`)
- * into a calibrated `CbctVoxelVolume` (`Int16Array`).
- */
-export function parseMetaImageVolume(
+interface ParsedMetaImageHeader {
+	readonly width: number;
+	readonly height: number;
+	readonly depth: number;
+	readonly totalVoxels: number;
+	readonly dtype: ScalarDataType;
+	readonly compressed: boolean;
+	readonly compressedDataSize: number | null;
+	readonly littleEndian: boolean;
+	readonly isBinary: boolean;
+	readonly spacingMm: { readonly x: number; readonly y: number; readonly z: number };
+	readonly originMm: { readonly x: number; readonly y: number; readonly z: number };
+	readonly payloadBytes: Uint8Array;
+	readonly rescaleSlope: number;
+	readonly rescaleIntercept: number;
+}
+
+function parseMetaImageHeaderAndPayload(
 	headerInput: ArrayBuffer | Uint8Array | string,
-	options?: VolumeIoParseOptions,
-): CbctVoxelVolume {
+	options: VolumeIoParseOptions | undefined,
+	allowCompressed: boolean,
+): ParsedMetaImageHeader {
 	const isStringHeader = typeof headerInput === "string";
 	const headerBytes = isStringHeader ? null : toUint8View(headerInput);
 	const headerText = isStringHeader
@@ -615,12 +841,19 @@ export function parseMetaImageVolume(
 	}
 
 	const compressed = (fields.get("compresseddata") ?? "false").toLowerCase() === "true";
-	if (compressed) {
+	if (compressed && !allowCompressed) {
 		throw new VolumeMetaNrrdError(
 			"COMPRESSED_UNSUPPORTED",
 			"Сжатые данные MetaImage не поддерживаются — сохраните файл без сжатия (.raw).",
 		);
 	}
+	const compressedSizeRaw = fields.get("compresseddatasize");
+	const parsedCompressedSize =
+		compressedSizeRaw !== undefined ? Number.parseInt(compressedSizeRaw, 10) : Number.NaN;
+	const compressedDataSize =
+		Number.isInteger(parsedCompressedSize) && parsedCompressedSize > 0
+			? parsedCompressedSize
+			: null;
 
 	const dims = fields.get("dimsize") ? parseNumberList(fields.get("dimsize") ?? "") : [];
 	const { width, height, depth, totalVoxels } = validate3DDimensions(
@@ -697,41 +930,121 @@ export function parseMetaImageVolume(
 			? options.rescaleIntercept
 			: 0;
 
-	const decoded = isBinary
+	return {
+		width,
+		height,
+		depth,
+		totalVoxels,
+		dtype,
+		compressed,
+		compressedDataSize,
+		littleEndian,
+		isBinary,
+		spacingMm,
+		originMm,
+		payloadBytes,
+		rescaleSlope,
+		rescaleIntercept,
+	};
+}
+
+/**
+ * Parses a 3D MetaImage (`.mhd` + `externalData` `.raw`, or single-file `.mha` with `LOCAL`)
+ * synchronously into a calibrated `CbctVoxelVolume` (`Int16Array`).
+ * Rejects compressed MetaImage payloads (use `parseMetaImageVolumeAsync` for zlib/gzip).
+ */
+export function parseMetaImageVolume(
+	headerInput: ArrayBuffer | Uint8Array | string,
+	options?: VolumeIoParseOptions,
+): CbctVoxelVolume {
+	const header = parseMetaImageHeaderAndPayload(headerInput, options, false);
+
+	const decoded = header.isBinary
 		? decodeBinaryScalarsToInt16({
-				rawBytes: payloadBytes,
-				totalVoxels,
-				dtype,
-				littleEndian,
-				rescaleSlope,
-				rescaleIntercept,
+				rawBytes: header.payloadBytes,
+				totalVoxels: header.totalVoxels,
+				dtype: header.dtype,
+				littleEndian: header.littleEndian,
+				rescaleSlope: header.rescaleSlope,
+				rescaleIntercept: header.rescaleIntercept,
 				formatLabel: "MetaImage",
 			})
 		: decodeAsciiScalarsToInt16({
-				payloadBytes,
-				totalVoxels,
-				rescaleSlope,
-				rescaleIntercept,
+				payloadBytes: header.payloadBytes,
+				totalVoxels: header.totalVoxels,
+				rescaleSlope: header.rescaleSlope,
+				rescaleIntercept: header.rescaleIntercept,
 				formatLabel: "MetaImage",
 			});
 
-	return {
-		id: options?.id ?? "metaimage-volume",
-		dimensions: { width, height, depth },
-		spacingMm,
-		originMm,
-		physicalSizeMm: {
-			x: width * spacingMm.x,
-			y: height * spacingMm.y,
-			z: depth * spacingMm.z,
-		},
-		data: decoded.data,
-		minHU: decoded.minHU,
-		maxHU: decoded.maxHU,
-		rescaleSlope: 1,
-		rescaleIntercept: 0,
-		isCalibrated: true,
-		isDisposed: false,
-		...(options?.patientName !== undefined ? { patientName: options.patientName } : {}),
-	};
+	return buildVolumeResult(options?.id ?? "metaimage-volume", header, decoded, options?.patientName);
+}
+
+/**
+ * Async 3D MetaImage reader supporting uncompressed and `CompressedData = True` (zlib/gzip)
+ * payloads via streaming `DecompressionStream` with strict output-byte cap.
+ */
+export async function parseMetaImageVolumeAsync(
+	headerInput: ArrayBuffer | Uint8Array | string,
+	options?: VolumeIoParseOptions,
+): Promise<CbctVoxelVolume> {
+	const header = parseMetaImageHeaderAndPayload(headerInput, options, true);
+	if (!header.compressed) {
+		return parseMetaImageVolume(headerInput, options);
+	}
+
+	const maxDecompressedBytes =
+		options?.maxDecompressedBytes !== undefined &&
+		Number.isFinite(options.maxDecompressedBytes) &&
+		options.maxDecompressedBytes > 0
+			? Math.floor(options.maxDecompressedBytes)
+			: DEFAULT_MAX_DECOMPRESSED_BYTES;
+	const requiredBytes = header.totalVoxels * bytesPerScalar(header.dtype);
+	if (header.isBinary && (!Number.isSafeInteger(requiredBytes) || requiredBytes > maxDecompressedBytes)) {
+		const maxMb = Math.max(1, Math.round(maxDecompressedBytes / (1024 * 1024)));
+		throw new VolumeMetaNrrdError(
+			"VOXEL_LIMIT_EXCEEDED",
+			`Распакованный объём MetaImage превышает предел памяти (${maxMb} МБ).`,
+		);
+	}
+
+	const compressedSlice =
+		header.compressedDataSize !== null && header.compressedDataSize <= header.payloadBytes.byteLength
+			? header.payloadBytes.subarray(0, header.compressedDataSize)
+			: header.payloadBytes;
+	const format = isGzipMagicBytes(compressedSlice) ? "gzip" : "deflate";
+	const streamCap = header.isBinary
+		? Math.min(maxDecompressedBytes, requiredBytes + 64)
+		: maxDecompressedBytes;
+
+	let rawBytes: Uint8Array;
+	try {
+		rawBytes = await decompressStreamWithLimit(compressedSlice, {
+			format,
+			maxOutputBytes: streamCap,
+			signal: options?.signal,
+		});
+	} catch (err: unknown) {
+		mapDecompressError(err, "MetaImage");
+	}
+
+	const decoded = header.isBinary
+		? decodeBinaryScalarsToInt16({
+				rawBytes,
+				totalVoxels: header.totalVoxels,
+				dtype: header.dtype,
+				littleEndian: header.littleEndian,
+				rescaleSlope: header.rescaleSlope,
+				rescaleIntercept: header.rescaleIntercept,
+				formatLabel: "MetaImage",
+			})
+		: decodeAsciiScalarsToInt16({
+				payloadBytes: rawBytes,
+				totalVoxels: header.totalVoxels,
+				rescaleSlope: header.rescaleSlope,
+				rescaleIntercept: header.rescaleIntercept,
+				formatLabel: "MetaImage",
+			});
+
+	return buildVolumeResult(options?.id ?? "metaimage-volume", header, decoded, options?.patientName);
 }

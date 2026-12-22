@@ -11,8 +11,10 @@ import {
 	NIFTI1_HEADER_SIZE,
 	NIFTI1_VOX_OFFSET,
 	Nifti1IoError,
+	decompressStreamWithLimit,
 	inspectNifti1Header,
 	parseNifti1Volume,
+	parseNifti1VolumeAsync,
 	serializeVolumeToNifti1,
 } from "../cbctNiftiIo";
 import {
@@ -1140,5 +1142,190 @@ describe("CBCT-W6: NIfTI-1 I/O & Rigid ICP Volume Compare", () => {
 		);
 		assert.equal(thickRes.hasThinWalls, false);
 		assert.equal(thickRes.thinWallPixelCount, 0);
+	});
+
+	it("round-trips .nii.gz via CompressionStream, blocks gzip bombs, and flips X/Y/Z in a single allocation", async () => {
+		const compressBytes = async (raw: ArrayBuffer | Uint8Array): Promise<Uint8Array> => {
+			const src = raw instanceof Uint8Array ? raw : new Uint8Array(raw);
+			const owned = new Uint8Array(src.byteLength);
+			owned.set(src);
+			const stream = new ReadableStream<Uint8Array<ArrayBuffer>>({
+				start(controller) {
+					controller.enqueue(owned);
+					controller.close();
+				},
+			}).pipeThrough(new CompressionStream("gzip"));
+			const reader = stream.getReader();
+			const parts: Uint8Array[] = [];
+			let total = 0;
+			while (true) {
+				const step = await reader.read();
+				if (step.done) break;
+				parts.push(step.value);
+				total += step.value.byteLength;
+			}
+			const out = new Uint8Array(total);
+			let off = 0;
+			for (const p of parts) {
+				out.set(p, off);
+				off += p.byteLength;
+			}
+			return out;
+		};
+
+		const original = makeVolume(
+			6,
+			5,
+			4,
+			{ x: 0.2, y: 0.3, z: 0.5 },
+			{ x: -12, y: 4, z: -8 },
+			(x, y, z) => -1000 + x * 120 + y * 55 + z * 210,
+		);
+		const niiBytes = serializeVolumeToNifti1(original);
+		const niiGz = await compressBytes(niiBytes);
+		assert.ok(niiGz.byteLength < niiBytes.byteLength);
+
+		const parsedGz = await parseNifti1VolumeAsync(niiGz, { id: "gz-roundtrip" });
+		assert.deepEqual(parsedGz.dimensions, original.dimensions);
+		assert.equal(parsedGz.minHU, original.minHU);
+		assert.equal(parsedGz.maxHU, original.maxHU);
+		assert.deepEqual(Array.from(parsedGz.data ?? []), Array.from(original.data ?? []));
+
+		// Gzip bomb guard: 256 KB zeros compresses tightly, must abort while streaming past 32 KB limit
+		const bombRaw = new Uint8Array(256 * 1024);
+		const bombGz = await compressBytes(bombRaw);
+		assert.ok(bombGz.byteLength < 8192);
+		await assert.rejects(
+			() => decompressStreamWithLimit(bombGz, { format: "gzip", maxOutputBytes: 32 * 1024 }),
+			(err: unknown) => err instanceof Nifti1IoError && err.code === "VOXEL_LIMIT_EXCEEDED",
+		);
+		await assert.rejects(
+			() => parseNifti1VolumeAsync(bombGz, { maxDecompressedBytes: 32 * 1024 }),
+			(err: unknown) => err instanceof Nifti1IoError && err.code === "VOXEL_LIMIT_EXCEEDED",
+		);
+
+		// Truncated/corrupt gzip fails honestly
+		await assert.rejects(
+			() => parseNifti1VolumeAsync(new Uint8Array([0x1f, 0x8b, 0x08, 0x00, 0xde, 0xad])),
+			(err: unknown) => err instanceof Nifti1IoError && err.code === "DECOMPRESS_FAILED",
+		);
+
+		// Pre-aborted signal rejects with AbortError
+		const ctrl = new AbortController();
+		ctrl.abort();
+		await assert.rejects(
+			() => parseNifti1VolumeAsync(niiGz, { signal: ctrl.signal }),
+			(err: unknown) => err instanceof Error && err.name === "AbortError",
+		);
+
+		// Single-allocation flipX + flipY + flipZ verification on INT16 aligned AND FLOAT32 scaled
+		const w = 3;
+		const h = 2;
+		const d = 2;
+		const flipInt16 = makeRawNiftiBuffer({
+			littleEndian: true,
+			width: w,
+			height: h,
+			depth: d,
+			datatype: NIFTI1_DATATYPE_INT16,
+			bitpix: 16,
+			bytesPerVoxel: 2,
+			sformCode: 1,
+			writeVoxel: (v, off, i, le) => v.setInt16(off, i * 10 + 1, le),
+		});
+		const fv16 = new DataView(flipInt16);
+		fv16.setFloat32(80, 0.5, true);
+		fv16.setFloat32(84, 0.25, true);
+		fv16.setFloat32(88, 1.0, true);
+		fv16.setFloat32(280, -0.5, true); // flipX
+		fv16.setFloat32(292, 10.0, true);
+		fv16.setFloat32(300, -0.25, true); // flipY
+		fv16.setFloat32(308, 20.0, true);
+		fv16.setFloat32(320, -1.0, true); // flipZ
+		fv16.setFloat32(324, 30.0, true);
+
+		const res16 = parseNifti1Volume(flipInt16);
+		assert.equal(res16.isFlippedX, true);
+		assert.equal(res16.isFlippedY, true);
+		// Original (x=0,y=0,z=0) value=1 moves to (2,1,1) -> index 1*6 + 1*3 + 2 = 11
+		assert.equal(res16.data?.[11], 1);
+		// Original (x=2,y=1,z=1) value=111 moves to (0,0,0) -> index 0
+		assert.equal(res16.data?.[0], 111);
+		assert.ok(Math.abs(res16.originMm.x - (10.0 - 2 * 0.5)) < 1e-5);
+		assert.ok(Math.abs(res16.originMm.y - (20.0 - 1 * 0.25)) < 1e-5);
+		assert.ok(Math.abs(res16.originMm.z - (30.0 - 1 * 1.0)) < 1e-5);
+
+		const flipF32 = makeRawNiftiBuffer({
+			littleEndian: true,
+			width: w,
+			height: h,
+			depth: d,
+			datatype: NIFTI1_DATATYPE_FLOAT32,
+			bitpix: 32,
+			bytesPerVoxel: 4,
+			slope: 2,
+			inter: -100,
+			sformCode: 1,
+			writeVoxel: (v, off, i, le) => v.setFloat32(off, i * 10, le),
+		});
+		const fv32 = new DataView(flipF32);
+		fv32.setFloat32(280, -0.2, true);
+		fv32.setFloat32(300, 0.25, true);
+		fv32.setFloat32(320, -0.4, true);
+
+		const res32 = parseNifti1Volume(flipF32);
+		// Original (x=2,y=0,z=1) -> idx 1*6 + 0*3 + 2 = 8 -> raw 80 * 2 - 100 = 60 -> dst (0,0,0)
+		assert.equal(res32.data?.[0], 60);
+		// Original (x=0,y=0,z=0) -> raw 0 * 2 - 100 = -100 -> dst (2,0,1) -> idx 8
+		assert.equal(res32.data?.[8], -100);
+		assert.equal(res32.minHU, -100);
+		assert.equal(res32.maxHU, 120);
+
+		// Exhaustive verification of all 8 (flipX, flipY, flipZ) combinations against reference copy
+		for (const fx of [false, true] as const) {
+			for (const fy of [false, true] as const) {
+				for (const fz of [false, true] as const) {
+					const rawRef = new Int16Array(w * h * d);
+					const buf8 = makeRawNiftiBuffer({
+						littleEndian: true,
+						width: w,
+						height: h,
+						depth: d,
+						datatype: NIFTI1_DATATYPE_INT16,
+						bitpix: 16,
+						bytesPerVoxel: 2,
+						sformCode: 1,
+						writeVoxel: (v, off, i, le) => {
+							const val = -500 + i * 73;
+							rawRef[i] = val;
+							v.setInt16(off, val, le);
+						},
+					});
+					const dv8 = new DataView(buf8);
+					dv8.setFloat32(80, 0.2, true);
+					dv8.setFloat32(84, 0.3, true);
+					dv8.setFloat32(88, 0.4, true);
+					dv8.setFloat32(280, fx ? -0.2 : 0.2, true);
+					dv8.setFloat32(300, fy ? -0.3 : 0.3, true);
+					dv8.setFloat32(320, fz ? -0.4 : 0.4, true);
+
+					const parsed8 = parseNifti1Volume(buf8);
+					assert.equal(Boolean(parsed8.isFlippedX), fx);
+					assert.equal(Boolean(parsed8.isFlippedY), fy);
+					for (let z = 0; z < d; z++) {
+						const dz = fz ? d - 1 - z : z;
+						for (let y = 0; y < h; y++) {
+							const dy = fy ? h - 1 - y : y;
+							for (let x = 0; x < w; x++) {
+								const dx = fx ? w - 1 - x : x;
+								const srcVal = rawRef[z * w * h + y * w + x];
+								const dstVal = parsed8.data?.[dz * w * h + dy * w + dx];
+								assert.equal(dstVal, srcVal, `Mismatch for flip=(${fx},${fy},${fz}) at (${x},${y},${z})`);
+							}
+						}
+					}
+				}
+			}
+		}
 	});
 });

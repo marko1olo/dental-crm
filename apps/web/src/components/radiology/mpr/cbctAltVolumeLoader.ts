@@ -1,23 +1,22 @@
 /**
  * cbctAltVolumeLoader.ts — Safe loader for single-file/paired non-DICOM 3D CBCT volumes:
- * `.nii` (NIfTI-1), `.nrrd` (NRRD raw/ascii), `.mha` (MetaImage LOCAL), `.mhd` + `.raw`.
+ * `.nii` / `.nii.gz` (NIfTI-1), `.nrrd` (NRRD raw/ascii/gzip), `.mha` (MetaImage LOCAL), `.mhd` + `.raw`.
  *
  * 4 GB RAM / HDD safety:
- * - Enforces byte-size and voxel caps BEFORE allocating volume buffers.
- * - Rejects `.nii.gz` and compressed/truncated/corrupt files with clear Russian messages.
- * - Supports `AbortSignal` before/after async file reads.
+ * - Enforces byte-size, decompressed-byte (gzip/zlib-bomb guard), and voxel caps BEFORE allocating volume buffers.
+ * - Uses native streaming `DecompressionStream` with zero extra npm dependencies.
+ * - Supports `AbortSignal` before/during/after async file reads and decompression.
  */
 
 import type { CbctVoxelVolume } from "../cbctMprMath";
 import {
 	classifyNiftiFileName,
-	Nifti1IoError,
-	parseNifti1Volume,
+	parseNifti1VolumeAsync,
 } from "./cbctNiftiIo";
 import {
 	classifyVolumeMetaNrrdFileName,
-	parseMetaImageVolume,
-	parseNrrdVolume,
+	parseMetaImageVolumeAsync,
+	parseNrrdVolumeAsync,
 	VolumeMetaNrrdError,
 } from "./cbctMetaNrrdIo";
 
@@ -136,23 +135,25 @@ export async function loadAlternateCbctVolumeFromFiles(
 			: ALT_VOLUME_DEFAULT_MAX_VOXELS;
 	const signal = options.signal;
 
-	const gzipFile = files.find((f) => classifyNiftiFileName(f.name) === "nifti_gzip");
-	if (gzipFile) {
-		throw new Nifti1IoError(
-			"COMPRESSED_UNSUPPORTED",
-			"Сжатый файл .nii.gz пока не поддерживается — распакуйте его в .nii перед загрузкой.",
-		);
-	}
-
-	const niftiFile = files.find((f) => classifyNiftiFileName(f.name) === "nifti");
+	const niftiFile = files.find((f) => {
+		const kind = classifyNiftiFileName(f.name);
+		return kind === "nifti" || kind === "nifti_gzip";
+	});
 	if (niftiFile) {
 		throwIfAborted(signal);
-		assertFileSizeWithinLimit(niftiFile, maxFileBytes, "NIfTI (.nii)");
+		const isCompressed = classifyNiftiFileName(niftiFile.name) === "nifti_gzip";
+		assertFileSizeWithinLimit(
+			niftiFile,
+			maxFileBytes,
+			isCompressed ? "NIfTI (.nii.gz)" : "NIfTI (.nii)",
+		);
 		const buffer = await niftiFile.arrayBuffer();
 		throwIfAborted(signal);
-		const volume = parseNifti1Volume(buffer, {
+		const volume = await parseNifti1VolumeAsync(buffer, {
 			id: options.id ?? `nifti-${niftiFile.name}`,
 			maxVoxels,
+			maxDecompressedBytes: maxFileBytes,
+			signal,
 			...(options.patientName !== undefined ? { patientName: options.patientName } : {}),
 		});
 		return { handled: true, volume, formatLabel: "NIfTI" };
@@ -178,9 +179,11 @@ export async function loadAlternateCbctVolumeFromFiles(
 			externalData = await companion.arrayBuffer();
 			throwIfAborted(signal);
 		}
-		const volume = parseNrrdVolume(buffer, {
+		const volume = await parseNrrdVolumeAsync(buffer, {
 			id: options.id ?? `nrrd-${nrrdFile.name}`,
 			maxVoxels,
+			maxDecompressedBytes: maxFileBytes,
+			signal,
 			...(externalData !== undefined ? { externalData } : {}),
 			...(options.patientName !== undefined ? { patientName: options.patientName } : {}),
 		});
@@ -193,9 +196,11 @@ export async function loadAlternateCbctVolumeFromFiles(
 		assertFileSizeWithinLimit(mhaFile, maxFileBytes, "MetaImage (.mha)");
 		const buffer = await mhaFile.arrayBuffer();
 		throwIfAborted(signal);
-		const volume = parseMetaImageVolume(buffer, {
+		const volume = await parseMetaImageVolumeAsync(buffer, {
 			id: options.id ?? `mha-${mhaFile.name}`,
 			maxVoxels,
+			maxDecompressedBytes: maxFileBytes,
+			signal,
 			...(options.patientName !== undefined ? { patientName: options.patientName } : {}),
 		});
 		return { handled: true, volume, formatLabel: "MetaImage" };
@@ -221,9 +226,11 @@ export async function loadAlternateCbctVolumeFromFiles(
 			externalData = await companion.arrayBuffer();
 			throwIfAborted(signal);
 		}
-		const volume = parseMetaImageVolume(headerBuffer, {
+		const volume = await parseMetaImageVolumeAsync(headerBuffer, {
 			id: options.id ?? `mhd-${mhdFile.name}`,
 			maxVoxels,
+			maxDecompressedBytes: maxFileBytes,
+			signal,
 			...(externalData !== undefined ? { externalData } : {}),
 			...(options.patientName !== undefined ? { patientName: options.patientName } : {}),
 		});

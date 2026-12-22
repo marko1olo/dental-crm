@@ -270,10 +270,64 @@ describe("Remaining Oraxis atoms live UI wiring", () => {
 		assert.equal(dcmOnly.handled, false);
 	});
 
-	it("5. loadAlternateCbctVolumeFromFiles rejects .nii.gz, missing .raw, oversize buffer, and AbortSignal", async () => {
+	it("5. loadAlternateCbctVolumeFromFiles supports .nii.gz & gzip .nrrd, rejects corrupt gzip, missing .raw, oversize, and AbortSignal", async () => {
+		const compressGzip = async (raw: ArrayBuffer | Uint8Array): Promise<Uint8Array> => {
+			const src = raw instanceof Uint8Array ? raw : new Uint8Array(raw);
+			const owned = new Uint8Array(src.byteLength);
+			owned.set(src);
+			const stream = new ReadableStream<Uint8Array<ArrayBuffer>>({
+				start(controller) {
+					controller.enqueue(owned);
+					controller.close();
+				},
+			}).pipeThrough(new CompressionStream("gzip"));
+			const reader = stream.getReader();
+			const parts: Uint8Array[] = [];
+			let total = 0;
+			while (true) {
+				const step = await reader.read();
+				if (step.done) break;
+				parts.push(step.value);
+				total += step.value.byteLength;
+			}
+			const out = new Uint8Array(total);
+			let off = 0;
+			for (const p of parts) {
+				out.set(p, off);
+				off += p.byteLength;
+			}
+			return out;
+		};
+
+		const srcVol = makeVolume({ id: "src-gz", width: 4, height: 3, depth: 2, spacing: 0.4, fillHu: 320 });
+		const niiGzBytes = await compressGzip(serializeVolumeToNifti1(srcVol));
+		const gzLoaded = await loadAlternateCbctVolumeFromFiles([makeFileLike("scan.nii.gz", niiGzBytes)], {
+			id: "loaded-gz",
+		});
+		assert.equal(gzLoaded.handled, true);
+		if (gzLoaded.handled) {
+			assert.equal(gzLoaded.formatLabel, "NIfTI");
+			assert.equal(gzLoaded.volume.data?.[0], 320);
+			assert.deepEqual(gzLoaded.volume.dimensions, { width: 4, height: 3, depth: 2 });
+		}
+
+		// Gzip NRRD via alt volume loader
+		const rawI16 = new Int16Array([-500, 0, 100, 200, 400, 800, 1200, 1600]);
+		const nrrdGzBytes = concatBytes([
+			asciiBytes("NRRD0004\ntype: short\ndimension: 3\nsizes: 2 2 2\nencoding: gzip\nendian: little\n\n"),
+			await compressGzip(new Uint8Array(rawI16.buffer)),
+		]);
+		const nrrdGzLoaded = await loadAlternateCbctVolumeFromFiles([makeFileLike("jaw_gz.nrrd", nrrdGzBytes)]);
+		assert.equal(nrrdGzLoaded.handled, true);
+		if (nrrdGzLoaded.handled) {
+			assert.equal(nrrdGzLoaded.formatLabel, "NRRD");
+			assert.deepEqual(Array.from(nrrdGzLoaded.volume.data ?? []), Array.from(rawI16));
+		}
+
+		// Truncated 2-byte .nii.gz fails honestly instead of returning empty volume
 		await assert.rejects(
 			() => loadAlternateCbctVolumeFromFiles([makeFileLike("compressed.nii.gz", new Uint8Array([0x1f, 0x8b]))]),
-			(err: unknown) => err instanceof Nifti1IoError && err.code === "COMPRESSED_UNSUPPORTED",
+			(err: unknown) => err instanceof Nifti1IoError && err.code === "DECOMPRESS_FAILED",
 		);
 
 		const mhdOnly = asciiBytes(
@@ -290,6 +344,16 @@ describe("Remaining Oraxis atoms live UI wiring", () => {
 					maxFileBytes: 1024,
 				}),
 			(err: unknown) => err instanceof VolumeMetaNrrdError && err.code === "VOXEL_LIMIT_EXCEEDED",
+		);
+
+		// Gzip bomb guard through loader maxFileBytes
+		const bombGz = await compressGzip(new Uint8Array(128 * 1024));
+		await assert.rejects(
+			() =>
+				loadAlternateCbctVolumeFromFiles([makeFileLike("bomb.nii.gz", bombGz)], {
+					maxFileBytes: 4096,
+				}),
+			(err: unknown) => err instanceof Nifti1IoError && err.code === "VOXEL_LIMIT_EXCEEDED",
 		);
 
 		const ctrl = new AbortController();

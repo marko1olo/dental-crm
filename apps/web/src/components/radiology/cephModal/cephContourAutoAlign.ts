@@ -37,6 +37,10 @@ import {
 	type CephLandmarkDoubt,
 } from "./cephQualityAndWhatIf";
 import {
+	computeOraxisMdLandmarkFromU6AndUit,
+	type OraxisMdLandmarkResult,
+} from "./cephOraxisNorms";
+import {
 	ORAXIS_CEPH_TEMPLATE_EDGES_MM,
 	ORAXIS_CEPH_TEMPLATE_LANDMARKS_MM,
 	type OraxisCephPointMm,
@@ -116,6 +120,10 @@ export interface CephContourAutoAlignOptions {
 	readonly outputHeight?: number | undefined;
 	/** Proportional template source in S->N basis (default: MIT Oraxis anatomical template + preset fallback for non-Oraxis keys). */
 	readonly templateSource?: "oraxis" | "class_i_preset" | undefined;
+	/** Optional projected 2D mandible mask points (in mm) to extract closed mandibular contour per MIT Oraxis `cephoutline.mandible`. */
+	readonly mandibleMaskPointsMm?: readonly CephMandibleMaskPoint2D[] | undefined;
+	/** Optional upper first molar cusp (`U6`) point in pixels to derive distal landmark `Md` (`U6 + 7 mm` along `UIT -> U6`). */
+	readonly u6Anchor?: Point2D | undefined;
 }
 
 export type CephContourAutoAlignErrorCode =
@@ -144,6 +152,8 @@ export type CephContourAutoAlignResult =
 			readonly softTissueProfile?: SoftTissueProfileCurveResult | undefined;
 			readonly softTissueLandmarks?: SoftTissueProfileLandmarks | undefined;
 			readonly softTissueAppliedKeys?: readonly SoftTissueLandmarkMapKey[] | undefined;
+			readonly mandibleOutline?: CephMandibleOutlineResult | undefined;
+			readonly distalMolarMd?: OraxisMdLandmarkResult | undefined;
 	  }
 	| {
 			readonly ok: false;
@@ -2600,6 +2610,23 @@ export function computeContourDraftLandmarks(
 	const finalSella = sxOut === 1 && syOut === 1 ? sella : scalePoint(sella, sxOut, syOut, outMaxX, outMaxY);
 	const finalNasion = sxOut === 1 && syOut === 1 ? nasion : scalePoint(nasion, sxOut, syOut, outMaxX, outMaxY);
 
+	const mandibleOutline =
+		options.mandibleMaskPointsMm !== undefined
+			? extractCephMandibleOutline2D(options.mandibleMaskPointsMm)
+			: undefined;
+
+	let distalMolarMd: OraxisMdLandmarkResult | undefined;
+	const scaledU1t = scaledLandmarks.U1t;
+	if (options.u6Anchor && scaledU1t && options.scaleMmPerPixel !== undefined) {
+		const u6Out =
+			sxOut === 1 && syOut === 1
+				? options.u6Anchor
+				: scalePoint(options.u6Anchor, sxOut, syOut, outMaxX, outMaxY);
+		const outScaleMmPerPx = options.scaleMmPerPixel / (sxOut > 0 ? sxOut : 1);
+		distalMolarMd =
+			computeOraxisMdLandmarkFromU6AndUit(u6Out, scaledU1t, outScaleMmPerPx) ?? undefined;
+	}
+
 	return {
 		ok: true,
 		landmarks: scaledLandmarks,
@@ -2633,6 +2660,496 @@ export function computeContourDraftLandmarks(
 			  }
 			: {}),
 		...(softTissueAppliedKeys.length > 0 ? { softTissueAppliedKeys } : {}),
+		...(mandibleOutline !== undefined ? { mandibleOutline } : {}),
+		...(distalMolarMd !== undefined ? { distalMolarMd } : {}),
+	};
+}
+
+// ============================================================================
+// MIT Oraxis `core/cephoutline.pyd` — `mandible()` 2D sagittal contour
+// SPDX-License-Identifier: MIT | Copyright (c) 2026 Владислав Фисенко, Юрий Понык
+// Source: Oraxis CT 0.4.9 (SHA-256 af71f99982477b3106b55f0e2ef0d7536f31bb0df1a5dbc954278f1ccd3a63a5)
+// Spec: research/oraxis_ct_reference/extracted_specs/ceph_outline_classic_spec.md
+// ============================================================================
+
+export const MANDIBLE_OUTLINE_DEFAULT_STEP_MM = 0.5;
+export const MANDIBLE_OUTLINE_DEFAULT_PAD_PX = 8;
+export const MANDIBLE_OUTLINE_DEFAULT_MIN_POINTS = 100;
+export const MANDIBLE_OUTLINE_DEFAULT_MAX_SAMPLE_POINTS = 600_000;
+export const MANDIBLE_OUTLINE_DEFAULT_MAX_GRID_DIM = 512;
+export const MANDIBLE_OUTLINE_DEFAULT_CLOSING_ITERATIONS = 3;
+export const MANDIBLE_OUTLINE_DEFAULT_OPENING_ITERATIONS = 1;
+export const MANDIBLE_OUTLINE_DEFAULT_GAUSS_SIGMA = 1.5;
+
+export interface CephMandibleMaskPoint2D {
+	readonly anteriorMm: number;
+	readonly superiorMm: number;
+}
+
+export interface ExtractCephMandibleOutlineOptions {
+	/** Rasterization step in mm (default 0.5 mm per Oraxis spec). */
+	readonly stepMm?: number | undefined;
+	/** Padding around bounding box in grid pixels (default 8 px per Oraxis spec). */
+	readonly padPx?: number | undefined;
+	/** Morphological closing iterations (default 3). */
+	readonly closingIterations?: number | undefined;
+	/** Morphological opening iterations (default 1). */
+	readonly openingIterations?: number | undefined;
+	/** Periodic Gaussian smoothing sigma (`mode = "wrap"`, default 1.5). */
+	readonly gaussianSigma?: number | undefined;
+	/** RAM guard: caps grid width/height in pixels (default 512 => <= 262 KB mask). */
+	readonly maxGridDim?: number | undefined;
+	/** Minimum valid mask point count (default 100 per Oraxis spec). */
+	readonly minPoints?: number | undefined;
+	/** Deterministic subsample cap (default 600_000 per Oraxis spec). */
+	readonly maxSamplePoints?: number | undefined;
+}
+
+export interface CephMandibleOutlineResult {
+	readonly ok: boolean;
+	readonly contourMm: readonly CephMandibleMaskPoint2D[];
+	readonly contourPx: readonly Point2D[];
+	readonly gridWidth: number;
+	readonly gridHeight: number;
+	readonly stepMm: number;
+	readonly usedPoints: number;
+	readonly minAnteriorMm: number;
+	readonly minSuperiorMm: number;
+	readonly reasonRu: string | null;
+}
+
+function applyCrossBinaryDilateStep(
+	src: Uint8Array,
+	dst: Uint8Array,
+	width: number,
+	height: number,
+): void {
+	for (let y = 0; y < height; y++) {
+		const row = y * width;
+		for (let x = 0; x < width; x++) {
+			const idx = row + x;
+			if (
+				(src[idx] ?? 0) === 1 ||
+				(x > 0 && (src[idx - 1] ?? 0) === 1) ||
+				(x < width - 1 && (src[idx + 1] ?? 0) === 1) ||
+				(y > 0 && (src[idx - width] ?? 0) === 1) ||
+				(y < height - 1 && (src[idx + width] ?? 0) === 1)
+			) {
+				dst[idx] = 1;
+			} else {
+				dst[idx] = 0;
+			}
+		}
+	}
+}
+
+function applyCrossBinaryErodeStep(
+	src: Uint8Array,
+	dst: Uint8Array,
+	width: number,
+	height: number,
+): void {
+	dst.fill(0);
+	for (let y = 1; y < height - 1; y++) {
+		const row = y * width;
+		const rowUp = row - width;
+		const rowDn = row + width;
+		for (let x = 1; x < width - 1; x++) {
+			const idx = row + x;
+			if (
+				(src[idx] ?? 0) === 1 &&
+				(src[idx - 1] ?? 0) === 1 &&
+				(src[idx + 1] ?? 0) === 1 &&
+				(src[rowUp + x] ?? 0) === 1 &&
+				(src[rowDn + x] ?? 0) === 1
+			) {
+				dst[idx] = 1;
+			}
+		}
+	}
+}
+
+function applyCrossBinaryClosing(
+	grid: Uint8Array,
+	width: number,
+	height: number,
+	iterations: number,
+): Uint8Array {
+	const steps = Math.max(0, Math.floor(iterations));
+	if (steps === 0) return grid;
+	let src: Uint8Array = grid;
+	let dst: Uint8Array = new Uint8Array(width * height);
+	for (let i = 0; i < steps; i++) {
+		applyCrossBinaryDilateStep(src, dst, width, height);
+		const tmp = src;
+		src = dst;
+		dst = tmp;
+	}
+	for (let i = 0; i < steps; i++) {
+		applyCrossBinaryErodeStep(src, dst, width, height);
+		const tmp = src;
+		src = dst;
+		dst = tmp;
+	}
+	return src;
+}
+
+function fillBinaryHoles4Connected(
+	grid: Uint8Array,
+	width: number,
+	height: number,
+): void {
+	const size = width * height;
+	if (size === 0) return;
+	const visited = new Uint8Array(size);
+	const queue = new Int32Array(size);
+	let head = 0;
+	let tail = 0;
+
+	const enqueueIfOutside = (idx: number): void => {
+		if ((visited[idx] ?? 0) === 0 && (grid[idx] ?? 0) === 0) {
+			visited[idx] = 1;
+			queue[tail] = idx;
+			tail += 1;
+		}
+	};
+
+	for (let x = 0; x < width; x++) {
+		enqueueIfOutside(x);
+		enqueueIfOutside((height - 1) * width + x);
+	}
+	for (let y = 1; y < height - 1; y++) {
+		enqueueIfOutside(y * width);
+		enqueueIfOutside(y * width + width - 1);
+	}
+
+	while (head < tail) {
+		const idx = queue[head] ?? 0;
+		head += 1;
+		const x = idx % width;
+		const y = (idx - x) / width;
+		if (x > 0) enqueueIfOutside(idx - 1);
+		if (x < width - 1) enqueueIfOutside(idx + 1);
+		if (y > 0) enqueueIfOutside(idx - width);
+		if (y < height - 1) enqueueIfOutside(idx + width);
+	}
+
+	for (let i = 0; i < size; i++) {
+		if ((grid[i] ?? 0) === 0 && (visited[i] ?? 0) === 0) {
+			grid[i] = 1;
+		}
+	}
+}
+
+// Marching squares lookup at iso-level 0.5: corner bits (TL=8, TR=4, BR=2, BL=1); edges (0=top, 1=right, 2=bottom, 3=left).
+const MARCHING_SQUARES_EDGE_PAIRS: readonly (readonly (readonly [number, number])[])[] = [
+	[], // 0
+	[[3, 2]], // 1: BL
+	[[2, 1]], // 2: BR
+	[[3, 1]], // 3: BL, BR
+	[[0, 1]], // 4: TR
+	[[0, 3], [2, 1]], // 5: TR, BL
+	[[0, 2]], // 6: TR, BR
+	[[0, 3]], // 7: TR, BR, BL
+	[[0, 3]], // 8: TL
+	[[0, 2]], // 9: TL, BL
+	[[0, 1], [3, 2]], // 10: TL, BR
+	[[0, 1]], // 11: TL, BR, BL
+	[[3, 1]], // 12: TL, TR
+	[[2, 1]], // 13: TL, TR, BL
+	[[3, 2]], // 14: TL, TR, BR
+	[], // 15
+];
+
+function edgeMidpointDouble(x: number, y: number, edgeId: number): readonly [number, number] {
+	switch (edgeId) {
+		case 0:
+			return [x * 2 + 1, y * 2];
+		case 1:
+			return [x * 2 + 2, y * 2 + 1];
+		case 2:
+			return [x * 2 + 1, y * 2 + 2];
+		default:
+			return [x * 2, y * 2 + 1];
+	}
+}
+
+function findLongestMarchingSquaresContour(
+	grid: Uint8Array,
+	width: number,
+	height: number,
+): Point2D[] {
+	const stride = width * 2 + 4;
+	const edgeStartKeys: number[] = [];
+	const edgeEndKeys: number[] = [];
+	const adjacency = new Map<number, number[]>();
+
+	const pushVertexEdge = (key: number, edgeIdx: number): void => {
+		const list = adjacency.get(key);
+		if (list) {
+			list.push(edgeIdx);
+		} else {
+			adjacency.set(key, [edgeIdx]);
+		}
+	};
+
+	for (let y = 0; y < height - 1; y++) {
+		const row = y * width;
+		const rowNext = row + width;
+		for (let x = 0; x < width - 1; x++) {
+			const tl = (grid[row + x] ?? 0) !== 0 ? 8 : 0;
+			const tr = (grid[row + x + 1] ?? 0) !== 0 ? 4 : 0;
+			const br = (grid[rowNext + x + 1] ?? 0) !== 0 ? 2 : 0;
+			const bl = (grid[rowNext + x] ?? 0) !== 0 ? 1 : 0;
+			const code = tl | tr | br | bl;
+			const pairs = MARCHING_SQUARES_EDGE_PAIRS[code];
+			if (!pairs || pairs.length === 0) continue;
+
+			for (const [e0, e1] of pairs) {
+				const [ax2, ay2] = edgeMidpointDouble(x, y, e0);
+				const [bx2, by2] = edgeMidpointDouble(x, y, e1);
+				const keyA = ay2 * stride + ax2;
+				const keyB = by2 * stride + bx2;
+				const edgeIdx = edgeStartKeys.length;
+				edgeStartKeys.push(keyA);
+				edgeEndKeys.push(keyB);
+				pushVertexEdge(keyA, edgeIdx);
+				pushVertexEdge(keyB, edgeIdx);
+			}
+		}
+	}
+
+	const totalEdges = edgeStartKeys.length;
+	if (totalEdges === 0) return [];
+
+	const visited = new Uint8Array(totalEdges);
+	let bestKeys: number[] = [];
+
+	for (let startEdge = 0; startEdge < totalEdges; startEdge++) {
+		if ((visited[startEdge] ?? 0) === 1) continue;
+		visited[startEdge] = 1;
+		const startKey = edgeStartKeys[startEdge] ?? 0;
+		const secondKey = edgeEndKeys[startEdge] ?? 0;
+		const chain: number[] = [startKey, secondKey];
+
+		let curKey = secondKey;
+		while (curKey !== startKey) {
+			const incident = adjacency.get(curKey);
+			if (!incident) break;
+			let nextEdge = -1;
+			for (const candidate of incident) {
+				if ((visited[candidate] ?? 0) === 0) {
+					nextEdge = candidate;
+					break;
+				}
+			}
+			if (nextEdge < 0) break;
+			visited[nextEdge] = 1;
+			const ea = edgeStartKeys[nextEdge] ?? 0;
+			const eb = edgeEndKeys[nextEdge] ?? 0;
+			curKey = ea === curKey ? eb : ea;
+			chain.push(curKey);
+		}
+
+		// Drop duplicate closing vertex before periodic wrapped Gaussian smoothing.
+		if (chain.length > 1 && chain[chain.length - 1] === chain[0]) {
+			chain.pop();
+		}
+		if (chain.length > bestKeys.length) {
+			bestKeys = chain;
+		}
+	}
+
+	return bestKeys.map((key) => {
+		const ix2 = key % stride;
+		const iy2 = (key - ix2) / stride;
+		return { x: ix2 * 0.5, y: iy2 * 0.5 };
+	});
+}
+
+function smoothClosedContourGaussianWrap(points: readonly Point2D[], sigma: number): Point2D[] {
+	const n = points.length;
+	if (n < 4 || !Number.isFinite(sigma) || sigma <= 0) {
+		return [...points];
+	}
+	const kernel = buildGaussianKernel1D(sigma);
+	const radius = (kernel.length - 1) >> 1;
+	const out: Point2D[] = new Array<Point2D>(n);
+
+	for (let i = 0; i < n; i++) {
+		let sx = 0;
+		let sy = 0;
+		for (let k = -radius; k <= radius; k++) {
+			const wrappedIdx = ((i + k) % n + n) % n;
+			const pt = points[wrappedIdx];
+			const w = kernel[k + radius] ?? 0;
+			sx += w * (pt?.x ?? 0);
+			sy += w * (pt?.y ?? 0);
+		}
+		out[i] = { x: sx, y: sy };
+	}
+	return out;
+}
+
+/**
+ * Extracts a closed smoothed sagittal mandibular outline from projected 2D mask points (in mm),
+ * matching MIT Oraxis `core/cephoutline.pyd` (`mandible`):
+ * `closing(3) -> fill_holes -> opening(1) -> marching squares (0.5) -> gaussian_filter1d(sigma=1.5, mode='wrap')`.
+ * Enforces `minPoints=100`, deterministic `600_000` subsampling, and `maxGridDim=512` (~262 KB mask cap).
+ */
+export function extractCephMandibleOutline2D(
+	pointsMm: readonly CephMandibleMaskPoint2D[],
+	options?: ExtractCephMandibleOutlineOptions,
+): CephMandibleOutlineResult {
+	const rawStepMm =
+		options?.stepMm !== undefined && Number.isFinite(options.stepMm) && options.stepMm > 0
+			? options.stepMm
+			: MANDIBLE_OUTLINE_DEFAULT_STEP_MM;
+	const padPx = clamp(
+		Math.floor(options?.padPx ?? MANDIBLE_OUTLINE_DEFAULT_PAD_PX),
+		4,
+		32,
+	);
+	const maxGridDim = clamp(
+		Math.floor(options?.maxGridDim ?? MANDIBLE_OUTLINE_DEFAULT_MAX_GRID_DIM),
+		32,
+		1024,
+	);
+	const closingIterations = clamp(
+		Math.floor(options?.closingIterations ?? MANDIBLE_OUTLINE_DEFAULT_CLOSING_ITERATIONS),
+		0,
+		Math.max(0, padPx - 1),
+	);
+	const openingIterations = clamp(
+		Math.floor(options?.openingIterations ?? MANDIBLE_OUTLINE_DEFAULT_OPENING_ITERATIONS),
+		0,
+		6,
+	);
+	const gaussianSigma =
+		options?.gaussianSigma !== undefined && Number.isFinite(options.gaussianSigma) && options.gaussianSigma >= 0
+			? options.gaussianSigma
+			: MANDIBLE_OUTLINE_DEFAULT_GAUSS_SIGMA;
+	const minPoints = Math.max(
+		1,
+		Math.floor(options?.minPoints ?? MANDIBLE_OUTLINE_DEFAULT_MIN_POINTS),
+	);
+	const maxSamplePoints = Math.max(
+		minPoints,
+		Math.floor(options?.maxSamplePoints ?? MANDIBLE_OUTLINE_DEFAULT_MAX_SAMPLE_POINTS),
+	);
+
+	const totalInput = pointsMm.length;
+	const stride = totalInput > maxSamplePoints ? totalInput / maxSamplePoints : 1;
+	const sampleCount = totalInput > maxSamplePoints ? maxSamplePoints : totalInput;
+
+	let validCount = 0;
+	let minA = Number.POSITIVE_INFINITY;
+	let maxA = Number.NEGATIVE_INFINITY;
+	let minS = Number.POSITIVE_INFINITY;
+	let maxS = Number.NEGATIVE_INFINITY;
+
+	for (let k = 0; k < sampleCount; k++) {
+		const idx = stride === 1 ? k : Math.floor(k * stride);
+		const pt = pointsMm[idx];
+		if (!pt || !Number.isFinite(pt.anteriorMm) || !Number.isFinite(pt.superiorMm)) continue;
+		validCount += 1;
+		if (pt.anteriorMm < minA) minA = pt.anteriorMm;
+		if (pt.anteriorMm > maxA) maxA = pt.anteriorMm;
+		if (pt.superiorMm < minS) minS = pt.superiorMm;
+		if (pt.superiorMm > maxS) maxS = pt.superiorMm;
+	}
+
+	if (validCount < minPoints || !Number.isFinite(maxA - minA) || !Number.isFinite(maxS - minS)) {
+		return {
+			ok: false,
+			contourMm: [],
+			contourPx: [],
+			gridWidth: 0,
+			gridHeight: 0,
+			stepMm: rawStepMm,
+			usedPoints: validCount,
+			minAnteriorMm: 0,
+			minSuperiorMm: 0,
+			reasonRu: "Недостаточно точек маски нижней челюсти для построения контура.",
+		};
+	}
+
+	const spanA = Math.max(rawStepMm, maxA - minA);
+	const spanS = Math.max(rawStepMm, maxS - minS);
+	const maxInner = Math.max(16, maxGridDim - 2 * padPx - 1);
+	const effectiveStepMm = Math.max(rawStepMm, spanA / maxInner, spanS / maxInner);
+	const gridWidth = Math.max(2 * padPx + 2, Math.ceil(spanA / effectiveStepMm) + 2 * padPx + 1);
+	const gridHeight = Math.max(2 * padPx + 2, Math.ceil(spanS / effectiveStepMm) + 2 * padPx + 1);
+	const maxInnerX = gridWidth - padPx - 1;
+	const maxInnerY = gridHeight - padPx - 1;
+
+	const grid = new Uint8Array(gridWidth * gridHeight);
+	for (let k = 0; k < sampleCount; k++) {
+		const idx = stride === 1 ? k : Math.floor(k * stride);
+		const pt = pointsMm[idx];
+		if (!pt || !Number.isFinite(pt.anteriorMm) || !Number.isFinite(pt.superiorMm)) continue;
+		const gx = clamp(padPx + Math.round((pt.anteriorMm - minA) / effectiveStepMm), padPx, maxInnerX);
+		const gy = clamp(padPx + Math.round((pt.superiorMm - minS) / effectiveStepMm), padPx, maxInnerY);
+		grid[gy * gridWidth + gx] = 1;
+	}
+
+	const closed = applyCrossBinaryClosing(grid, gridWidth, gridHeight, closingIterations);
+	fillBinaryHoles4Connected(closed, gridWidth, gridHeight);
+
+	let opened: Uint8Array = closed;
+	if (openingIterations === 1) {
+		opened = applyCrossBinaryOpening1(closed, gridWidth, gridHeight);
+	} else if (openingIterations > 1) {
+		let cur: Uint8Array = closed;
+		let tmp: Uint8Array = new Uint8Array(gridWidth * gridHeight);
+		for (let i = 0; i < openingIterations; i++) {
+			applyCrossBinaryErodeStep(cur, tmp, gridWidth, gridHeight);
+			const swap = cur;
+			cur = tmp;
+			tmp = swap;
+		}
+		for (let i = 0; i < openingIterations; i++) {
+			applyCrossBinaryDilateStep(cur, tmp, gridWidth, gridHeight);
+			const swap = cur;
+			cur = tmp;
+			tmp = swap;
+		}
+		opened = cur;
+	}
+
+	const rawContour = findLongestMarchingSquaresContour(opened, gridWidth, gridHeight);
+	if (rawContour.length < 3) {
+		return {
+			ok: false,
+			contourMm: [],
+			contourPx: [],
+			gridWidth,
+			gridHeight,
+			stepMm: effectiveStepMm,
+			usedPoints: validCount,
+			minAnteriorMm: minA,
+			minSuperiorMm: minS,
+			reasonRu: "После очистки маски не осталось замкнутого контура нижней челюсти.",
+		};
+	}
+
+	const smoothedPx = smoothClosedContourGaussianWrap(rawContour, gaussianSigma);
+	const contourMm: CephMandibleMaskPoint2D[] = smoothedPx.map((pt) => ({
+		anteriorMm: minA + (pt.x - padPx) * effectiveStepMm,
+		superiorMm: minS + (pt.y - padPx) * effectiveStepMm,
+	}));
+
+	return {
+		ok: true,
+		contourMm,
+		contourPx: smoothedPx,
+		gridWidth,
+		gridHeight,
+		stepMm: effectiveStepMm,
+		usedPoints: validCount,
+		minAnteriorMm: minA,
+		minSuperiorMm: minS,
+		reasonRu: null,
 	};
 }
 

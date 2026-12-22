@@ -1100,3 +1100,59 @@ export function evaluateRickettsAnsXiPm(angleDeg: number): RickettsAnsXiPmEvalua
 		labelRu,
 	};
 }
+
+// ============================================================================
+// 6. Oraxis CT `cephclassic.auto()` distal upper molar landmark `Md`
+//    Spec: research/oraxis_ct_reference/extracted_specs/ceph_outline_classic_spec.md
+//    MIT | Copyright (c) 2026 Vladislav Fisenko, Yuri Ponyk
+// ============================================================================
+
+export const ORAXIS_MD_DISTAL_OFFSET_MM = 7.0;
+export const ORAXIS_MD_LANDMARK_NOTE_RU =
+	"Поставлена по бугру моляра, на 7 мм дистальнее. Проверьте по коронке.";
+
+export interface OraxisMdLandmarkResult {
+	readonly point: Point2D;
+	readonly offsetMm: typeof ORAXIS_MD_DISTAL_OFFSET_MM;
+	readonly offsetPx: number;
+	readonly unitDirection: Point2D;
+	readonly noteRu: string;
+}
+
+/**
+ * Estimates distal upper-molar landmark `Md` along the occlusal vector from `UIT` through `U6`:
+ * `Md = U6 + 7.0 * (U6 - UIT) / norm`, converted to pixels using `mmPerPx`.
+ * Returns `null` for non-finite coordinates, degenerate `U6 == UIT` (`norm < 1e-6`), or invalid scale.
+ */
+export function computeOraxisMdLandmarkFromU6AndUit(
+	u6: Point2D,
+	uit: Point2D,
+	mmPerPx: number | undefined,
+): OraxisMdLandmarkResult | null {
+	if (!isFiniteCephPoint(u6) || !isFiniteCephPoint(uit) || !isValidCephScale(mmPerPx)) {
+		return null;
+	}
+	const dx = u6.x - uit.x;
+	const dy = u6.y - uit.y;
+	const norm = Math.hypot(dx, dy);
+	if (!Number.isFinite(norm) || norm < 1e-6) {
+		return null;
+	}
+	const ux = dx / norm;
+	const uy = dy / norm;
+	const offsetPx = ORAXIS_MD_DISTAL_OFFSET_MM / mmPerPx;
+	const point: Point2D = {
+		x: u6.x + offsetPx * ux,
+		y: u6.y + offsetPx * uy,
+	};
+	if (!Number.isFinite(offsetPx) || !isFiniteCephPoint(point)) {
+		return null;
+	}
+	return {
+		point,
+		offsetMm: ORAXIS_MD_DISTAL_OFFSET_MM,
+		offsetPx,
+		unitDirection: { x: ux, y: uy },
+		noteRu: ORAXIS_MD_LANDMARK_NOTE_RU,
+	};
+}

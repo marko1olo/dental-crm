@@ -13,10 +13,13 @@
  */
 
 import type { CbctVoxelVolume } from "../cbctMprMath";
+import { clientLogger } from "../../../services/logging/clientLogger";
 
 export const NIFTI1_HEADER_SIZE = 348;
 export const NIFTI1_VOX_OFFSET = 352;
 export const NIFTI1_DEFAULT_MAX_VOXELS = 256_000_000;
+export const DEFAULT_MAX_DECOMPRESSED_BYTES = 160 * 1024 * 1024;
+const DECOMPRESS_INPUT_CHUNK_BYTES = 64 * 1024;
 
 export type NiftiFileKind = "nifti" | "nifti_gzip" | "other";
 
@@ -90,6 +93,8 @@ export interface Nifti1HeaderInfo {
 export interface Nifti1ParseOptions {
 	readonly id?: string | undefined;
 	readonly maxVoxels?: number | undefined;
+	readonly maxDecompressedBytes?: number | undefined;
+	readonly signal?: AbortSignal | undefined;
 	readonly patientName?: string | undefined;
 	/** When true (default), flips axes whose sform diagonal is negative so X/Y/Z follow right-handed LPS/positive-step order. */
 	readonly normalizeAxisOrientation?: boolean | undefined;
@@ -99,6 +104,7 @@ export class Nifti1IoError extends Error {
 	public readonly code:
 		| "TRUNCATED_HEADER"
 		| "COMPRESSED_UNSUPPORTED"
+		| "DECOMPRESS_FAILED"
 		| "INVALID_HEADER_SIZE"
 		| "INVALID_MAGIC"
 		| "INVALID_DIMENSIONS"
@@ -112,6 +118,173 @@ export class Nifti1IoError extends Error {
 		this.name = "Nifti1IoError";
 		this.code = code;
 	}
+}
+
+export type StreamDecompressFormat = "gzip" | "deflate";
+
+export interface StreamDecompressOptions {
+	readonly maxOutputBytes?: number | undefined;
+	readonly signal?: AbortSignal | undefined;
+	readonly format?: StreamDecompressFormat | undefined;
+}
+
+export function isGzipMagicBytes(bytes: Uint8Array): boolean {
+	return bytes.byteLength >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
+}
+
+function createAbortError(message = "Распаковка отменена."): Error {
+	if (typeof DOMException === "function") {
+		return new DOMException(message, "AbortError");
+	}
+	const err = new Error(message);
+	err.name = "AbortError";
+	return err;
+}
+
+function toOwnedArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+	if (
+		bytes.byteOffset === 0 &&
+		bytes.byteLength === bytes.buffer.byteLength &&
+		bytes.buffer instanceof ArrayBuffer
+	) {
+		return bytes.buffer;
+	}
+	const copy = new Uint8Array(bytes.byteLength);
+	copy.set(bytes);
+	return copy.buffer;
+}
+
+/**
+ * Streams compressed volume bytes through native `DecompressionStream` (`gzip` or zlib `deflate`)
+ * while enforcing a strict output byte cap on every chunk to defeat gzip/zlib bombs without extra deps.
+ */
+export async function decompressStreamWithLimit(
+	input: ArrayBuffer | Uint8Array,
+	options: StreamDecompressOptions = {},
+): Promise<Uint8Array> {
+	const signal = options.signal;
+	if (signal?.aborted) {
+		throw createAbortError();
+	}
+	if (typeof DecompressionStream !== "function" || typeof ReadableStream !== "function") {
+		throw new Nifti1IoError(
+			"COMPRESSED_UNSUPPORTED",
+			"В этом браузере недоступна потоковая распаковка архивов. Распакуйте файл вручную.",
+		);
+	}
+
+	const inputBytes =
+		input instanceof Uint8Array
+			? input
+			: new Uint8Array(input);
+	if (inputBytes.byteLength === 0) {
+		throw new Nifti1IoError(
+			"TRUNCATED_DATA",
+			"Сжатый файл пуст или повреждён.",
+		);
+	}
+
+	const maxOutputBytes =
+		options.maxOutputBytes !== undefined &&
+		Number.isFinite(options.maxOutputBytes) &&
+		options.maxOutputBytes > 0
+			? Math.floor(options.maxOutputBytes)
+			: DEFAULT_MAX_DECOMPRESSED_BYTES;
+	const format: StreamDecompressFormat =
+		options.format ?? (isGzipMagicBytes(inputBytes) ? "gzip" : "deflate");
+
+	let offset = 0;
+	const sourceStream = new ReadableStream<Uint8Array<ArrayBuffer>>({
+		pull(controller) {
+			if (signal?.aborted) {
+				controller.error(createAbortError());
+				return;
+			}
+			if (offset >= inputBytes.byteLength) {
+				controller.close();
+				return;
+			}
+			const end = Math.min(offset + DECOMPRESS_INPUT_CHUNK_BYTES, inputBytes.byteLength);
+			const slice = inputBytes.subarray(offset, end);
+			const ownedChunk = new Uint8Array(slice.byteLength);
+			ownedChunk.set(slice);
+			offset = end;
+			controller.enqueue(ownedChunk);
+		},
+	});
+
+	const decompressedStream = sourceStream.pipeThrough(new DecompressionStream(format));
+	const reader = decompressedStream.getReader();
+	const chunks: Uint8Array[] = [];
+	let totalBytes = 0;
+
+	const onAbort = () => {
+		void reader.cancel(createAbortError()).then(undefined, (cancelErr: unknown) => {
+			clientLogger.debug("[cbctNiftiIo] Reader cancel rejected during abort", cancelErr, {
+				module: "cbctNiftiIo",
+			});
+		});
+	};
+	if (signal) {
+		signal.addEventListener("abort", onAbort, { once: true });
+	}
+
+	try {
+		while (true) {
+			if (signal?.aborted) {
+				await reader.cancel(createAbortError());
+				throw createAbortError();
+			}
+			const step = await reader.read();
+			if (step.done) break;
+			const chunk = step.value;
+			if (!chunk || chunk.byteLength === 0) continue;
+			totalBytes += chunk.byteLength;
+			if (totalBytes > maxOutputBytes) {
+				const maxMb = Math.max(1, Math.round(maxOutputBytes / (1024 * 1024)));
+				const limitErr = new Nifti1IoError(
+					"VOXEL_LIMIT_EXCEEDED",
+					`Распакованный объём превышает допустимый предел памяти (${maxMb} МБ).`,
+				);
+				await reader.cancel(limitErr);
+				throw limitErr;
+			}
+			chunks.push(chunk);
+		}
+	} catch (err: unknown) {
+		if (err instanceof Nifti1IoError) throw err;
+		if (signal?.aborted || (err instanceof Error && err.name === "AbortError")) {
+			throw createAbortError();
+		}
+		throw new Nifti1IoError(
+			"DECOMPRESS_FAILED",
+			"Не удалось распаковать сжатый файл исследования — возможно, он повреждён или обрезан.",
+		);
+	} finally {
+		if (signal) {
+			signal.removeEventListener("abort", onAbort);
+		}
+		reader.releaseLock();
+	}
+
+	if (chunks.length === 1) {
+		const single = chunks[0];
+		if (single) {
+			const owned = new Uint8Array(toOwnedArrayBuffer(single));
+			return owned;
+		}
+	}
+
+	const merged = new Uint8Array(totalBytes);
+	let writeOffset = 0;
+	for (let i = 0; i < chunks.length; i++) {
+		const chunk = chunks[i];
+		if (!chunk) continue;
+		merged.set(chunk, writeOffset);
+		writeOffset += chunk.byteLength;
+	}
+	chunks.length = 0;
+	return merged;
 }
 
 function datatypeBytesPerVoxel(datatype: number): { readonly code: Nifti1SupportedDatatype; readonly bytes: number } | null {
@@ -367,82 +540,82 @@ export function inspectNifti1Header(
 	};
 }
 
+function readNiftiVoxel(
+	view: DataView,
+	datatype: Nifti1SupportedDatatype,
+	voxOffset: number,
+	voxelIndex: number,
+	littleEndian: boolean,
+): number {
+	switch (datatype) {
+		case NIFTI1_DATATYPE_UINT8:
+			return view.getUint8(voxOffset + voxelIndex);
+		case NIFTI1_DATATYPE_INT8:
+			return view.getInt8(voxOffset + voxelIndex);
+		case NIFTI1_DATATYPE_INT16:
+			return view.getInt16(voxOffset + voxelIndex * 2, littleEndian);
+		case NIFTI1_DATATYPE_UINT16:
+			return view.getUint16(voxOffset + voxelIndex * 2, littleEndian);
+		case NIFTI1_DATATYPE_INT32:
+			return view.getInt32(voxOffset + voxelIndex * 4, littleEndian);
+		case NIFTI1_DATATYPE_FLOAT32:
+			return view.getFloat32(voxOffset + voxelIndex * 4, littleEndian);
+	}
+}
+
 /**
  * Parses a single-file NIfTI-1 (`.nii`) buffer into a calibrated `CbctVoxelVolume` (`Int16Array`).
+ * Performs axis orientation flips in a single pass with ONE `Int16Array` allocation (saves ~224 MB peak on 512x512x428 CBCT).
  */
 export function parseNifti1Volume(
 	buffer: ArrayBuffer,
 	options?: Nifti1ParseOptions,
 ): CbctVoxelVolume {
 	const header = inspectNifti1Header(buffer, options?.maxVoxels);
-	const totalVoxels = header.width * header.height * header.depth;
+	const { width, height, depth } = header;
+	const sliceStride = width * height;
+	const totalVoxels = sliceStride * depth;
 	const data = new Int16Array(totalVoxels);
 	const view = new DataView(buffer);
 	const { voxOffset, littleEndian, sclSlope, sclInter, datatype } = header;
 	const isIdentityScaling = sclSlope === 1 && sclInter === 0;
-
-	let minHU = 32767;
-	let maxHU = -32768;
-
-	if (
+	const canUseAlignedInt16 =
 		datatype === NIFTI1_DATATYPE_INT16 &&
 		isIdentityScaling &&
 		littleEndian === isHostLittleEndian() &&
-		voxOffset % 2 === 0
-	) {
-		const src = new Int16Array(buffer, voxOffset, totalVoxels);
-		data.set(src);
-		for (let i = 0; i < totalVoxels; i++) {
-			const val = data[i] ?? 0;
-			if (val < minHU) minHU = val;
-			if (val > maxHU) maxHU = val;
-		}
-	} else {
-		for (let i = 0; i < totalVoxels; i++) {
-			let rawVal: number;
-			switch (datatype) {
-				case NIFTI1_DATATYPE_UINT8:
-					rawVal = view.getUint8(voxOffset + i);
-					break;
-				case NIFTI1_DATATYPE_INT8:
-					rawVal = view.getInt8(voxOffset + i);
-					break;
-				case NIFTI1_DATATYPE_INT16:
-					rawVal = view.getInt16(voxOffset + i * 2, littleEndian);
-					break;
-				case NIFTI1_DATATYPE_UINT16:
-					rawVal = view.getUint16(voxOffset + i * 2, littleEndian);
-					break;
-				case NIFTI1_DATATYPE_INT32:
-					rawVal = view.getInt32(voxOffset + i * 4, littleEndian);
-					break;
-				case NIFTI1_DATATYPE_FLOAT32:
-					rawVal = view.getFloat32(voxOffset + i * 4, littleEndian);
-					break;
-			}
-			const calibrated = isIdentityScaling ? clampInt16(rawVal) : clampInt16(rawVal * sclSlope + sclInter);
-			data[i] = calibrated;
-			if (calibrated < minHU) minHU = calibrated;
-			if (calibrated > maxHU) maxHU = calibrated;
-		}
-	}
-
-	if (totalVoxels === 0) {
-		minHU = 0;
-		maxHU = 0;
-	}
+		voxOffset % 2 === 0;
 
 	const normalize = options?.normalizeAxisOrientation !== false;
 	const flipX = normalize && header.axisSigns.x === -1;
 	const flipY = normalize && header.axisSigns.y === -1;
 	const flipZ = normalize && header.axisSigns.z === -1;
+	const needsFlip = flipX || flipY || flipZ;
 
-	let finalData = data;
-	let finalOrigin = header.originMm;
-	if (flipX || flipY || flipZ) {
-		const { width, height, depth } = header;
-		const sliceStride = width * height;
-		const reoriented = new Int16Array(totalVoxels);
+	let minHU = 32767;
+	let maxHU = -32768;
+
+	if (!needsFlip) {
+		if (canUseAlignedInt16) {
+			const src = new Int16Array(buffer, voxOffset, totalVoxels);
+			data.set(src);
+			for (let i = 0; i < totalVoxels; i++) {
+				const val = data[i] ?? 0;
+				if (val < minHU) minHU = val;
+				if (val > maxHU) maxHU = val;
+			}
+		} else {
+			for (let i = 0; i < totalVoxels; i++) {
+				const rawVal = readNiftiVoxel(view, datatype, voxOffset, i, littleEndian);
+				const calibrated = isIdentityScaling
+					? clampInt16(rawVal)
+					: clampInt16(rawVal * sclSlope + sclInter);
+				data[i] = calibrated;
+				if (calibrated < minHU) minHU = calibrated;
+				if (calibrated > maxHU) maxHU = calibrated;
+			}
+		}
+	} else if (canUseAlignedInt16) {
+		const src = new Int16Array(buffer, voxOffset, totalVoxels);
 		for (let z = 0; z < depth; z++) {
 			const dstZ = flipZ ? depth - 1 - z : z;
 			const srcZOff = z * sliceStride;
@@ -453,17 +626,48 @@ export function parseNifti1Volume(
 				const dstYOff = dstZOff + dstY * width;
 				for (let x = 0; x < width; x++) {
 					const dstX = flipX ? width - 1 - x : x;
-					reoriented[dstYOff + dstX] = data[srcYOff + x] ?? 0;
+					const val = src[srcYOff + x] ?? 0;
+					data[dstYOff + dstX] = val;
+					if (val < minHU) minHU = val;
+					if (val > maxHU) maxHU = val;
 				}
 			}
 		}
-		finalData = reoriented;
-		finalOrigin = {
-			x: flipX ? header.originMm.x - (width - 1) * header.spacingMm.x : header.originMm.x,
-			y: flipY ? header.originMm.y - (height - 1) * header.spacingMm.y : header.originMm.y,
-			z: flipZ ? header.originMm.z - (depth - 1) * header.spacingMm.z : header.originMm.z,
-		};
+	} else {
+		for (let z = 0; z < depth; z++) {
+			const dstZ = flipZ ? depth - 1 - z : z;
+			const srcZOff = z * sliceStride;
+			const dstZOff = dstZ * sliceStride;
+			for (let y = 0; y < height; y++) {
+				const dstY = flipY ? height - 1 - y : y;
+				const srcYOff = srcZOff + y * width;
+				const dstYOff = dstZOff + dstY * width;
+				for (let x = 0; x < width; x++) {
+					const dstX = flipX ? width - 1 - x : x;
+					const rawVal = readNiftiVoxel(view, datatype, voxOffset, srcYOff + x, littleEndian);
+					const calibrated = isIdentityScaling
+						? clampInt16(rawVal)
+						: clampInt16(rawVal * sclSlope + sclInter);
+					data[dstYOff + dstX] = calibrated;
+					if (calibrated < minHU) minHU = calibrated;
+					if (calibrated > maxHU) maxHU = calibrated;
+				}
+			}
+		}
 	}
+
+	if (totalVoxels === 0) {
+		minHU = 0;
+		maxHU = 0;
+	}
+
+	const finalOrigin = needsFlip
+		? {
+				x: flipX ? header.originMm.x - (width - 1) * header.spacingMm.x : header.originMm.x,
+				y: flipY ? header.originMm.y - (height - 1) * header.spacingMm.y : header.originMm.y,
+				z: flipZ ? header.originMm.z - (depth - 1) * header.spacingMm.z : header.originMm.z,
+			}
+		: header.originMm;
 
 	return {
 		id: options?.id ?? "nifti1-volume",
@@ -479,7 +683,7 @@ export function parseNifti1Volume(
 			y: header.height * header.spacingMm.y,
 			z: header.depth * header.spacingMm.z,
 		},
-		data: finalData,
+		data,
 		minHU,
 		maxHU,
 		rescaleSlope: 1,
@@ -490,6 +694,26 @@ export function parseNifti1Volume(
 		...(flipY ? { isFlippedY: true } : {}),
 		...(options?.patientName !== undefined ? { patientName: options.patientName } : {}),
 	};
+}
+
+/**
+ * Parses either uncompressed `.nii` or gzip-compressed `.nii.gz` buffers using streaming
+ * `DecompressionStream("gzip")` with a hard output byte cap against gzip bombs.
+ */
+export async function parseNifti1VolumeAsync(
+	buffer: ArrayBuffer | Uint8Array,
+	options?: Nifti1ParseOptions,
+): Promise<CbctVoxelVolume> {
+	const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+	if (isGzipMagicBytes(bytes)) {
+		const rawBytes = await decompressStreamWithLimit(bytes, {
+			format: "gzip",
+			maxOutputBytes: options?.maxDecompressedBytes ?? DEFAULT_MAX_DECOMPRESSED_BYTES,
+			signal: options?.signal,
+		});
+		return parseNifti1Volume(toOwnedArrayBuffer(rawBytes), options);
+	}
+	return parseNifti1Volume(toOwnedArrayBuffer(bytes), options);
 }
 
 /**

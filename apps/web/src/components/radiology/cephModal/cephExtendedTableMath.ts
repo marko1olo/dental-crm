@@ -27,6 +27,7 @@ import {
 	computeJarabakExtendedAnalysis,
 	computeLeganBurstoneSoftTissue,
 	computeMerrifieldHeights,
+	computeOraxisMdLandmarkFromU6AndUit,
 	computeSlavicekIvp,
 	computeSlavicekLfh2010,
 	evaluateRickettsAnsXiPm,
@@ -88,6 +89,7 @@ export interface BuildExtendedCephTableOptions {
 	readonly glabellaPrime?: Point2D | undefined;
 	readonly subnasale?: Point2D | undefined;
 	readonly ansXiPmDeg?: number | null | undefined;
+	readonly u6Point?: Point2D | undefined;
 }
 
 export function formatExtendedNumberRu(value: number): string {
@@ -510,12 +512,19 @@ export function buildExtendedCephTable(
 		anterior_cranial_base: null,
 	};
 
+	const distalMolarMd =
+		options.u6Point && landmarks.U1t
+			? computeOraxisMdLandmarkFromU6AndUit(options.u6Point, landmarks.U1t, scaleMmPerPixel)
+			: null;
+
 	const rickettsHints: Readonly<Record<RickettsAgeMetricId, string | undefined>> = {
 		facial_depth: undefined,
 		mandibular_plane: undefined,
 		convexity_a_npog: !scaleValid ? "Задайте масштаб снимка в мм/пикс." : undefined,
 		mandibular_arc: "Нужны доп. ориентиры: DC, Xi, Pm",
-		u6_to_ptv: "Нужны доп. ориентиры: U6, PTV",
+		u6_to_ptv: distalMolarMd
+			? `Md рассчитана (${Math.round(distalMolarMd.point.x)}, ${Math.round(distalMolarMd.point.y)} пикс.). ${distalMolarMd.noteRu}`
+			: "Нужны доп. ориентиры: U6, PTV",
 		anterior_cranial_base: "Нужен доп. ориентир: CC",
 	};
 

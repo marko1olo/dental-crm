@@ -4,6 +4,7 @@ import {
 	CLASS_I_NORMAL_LANDMARKS_PRESET,
 	type LandmarkMap,
 } from "../../../orthodontics/cephalometricMath";
+import { buildExtendedCephTable } from "../cephExtendedTableMath";
 import {
 	CEPH_DOUBT_FOLLOW_MAP,
 	CEPH_DOUBT_PARAMS,
@@ -24,6 +25,9 @@ import {
 	computeKimIndicators,
 	computeLeganBurstoneSoftTissue,
 	computeMerrifieldHeights,
+	computeOraxisMdLandmarkFromU6AndUit,
+	ORAXIS_MD_DISTAL_OFFSET_MM,
+	ORAXIS_MD_LANDMARK_NOTE_RU,
 	computeSlavicekIvp,
 	computeSlavicekIvpFromAngles,
 	computeSlavicekLfh2010,
@@ -523,5 +527,51 @@ describe("Oraxis MIT parity: cephdoubt constants & 7 FOLLOW cascade pairs", () =
 		for (const d of [...doubts, ...gnDoubts]) {
 			assert.equal(/диагноз|рекоменду|ИИ-диагностик|заключение ИИ/i.test(d.messageRu), false);
 		}
+	});
+});
+
+describe("Oraxis MIT parity: distal upper molar landmark Md (U6 + 7 mm)", () => {
+	it("computes Md = U6 + 7 * (U6 - UIT)/norm across scales and facings, rejects degenerate inputs, and wires into table", () => {
+		assert.equal(ORAXIS_MD_DISTAL_OFFSET_MM, 7.0);
+
+		// Horizontal 3-4-5 diagonal from UIT(100,100) to U6(103,104) => norm=5, unit=(0.6, 0.8)
+		const md1 = computeOraxisMdLandmarkFromU6AndUit({ x: 103, y: 104 }, { x: 100, y: 100 }, 1.0);
+		assert.ok(md1);
+		assert.ok(Math.abs(md1.point.x - (103 + 7 * 0.6)) < 1e-9);
+		assert.ok(Math.abs(md1.point.y - (104 + 7 * 0.8)) < 1e-9);
+		assert.equal(md1.offsetPx, 7.0);
+		assert.equal(md1.noteRu, ORAXIS_MD_LANDMARK_NOTE_RU);
+
+		// mmPerPx = 0.5 => shift is 14 px (= 7 mm)
+		const mdHalf = computeOraxisMdLandmarkFromU6AndUit({ x: 200, y: 300 }, { x: 100, y: 300 }, 0.5);
+		assert.ok(mdHalf);
+		assert.ok(Math.abs(mdHalf.point.x - 214) < 1e-9);
+		assert.ok(Math.abs(mdHalf.point.y - 300) < 1e-9);
+		assert.equal(mdHalf.offsetPx, 14);
+
+		// Mirror / facing left: U6 is left of UIT => shifts further left (distally)
+		const mdLeft = computeOraxisMdLandmarkFromU6AndUit({ x: 100, y: 300 }, { x: 200, y: 300 }, 0.25);
+		assert.ok(mdLeft);
+		assert.ok(Math.abs(mdLeft.point.x - 72) < 1e-9);
+		assert.equal(mdLeft.offsetPx, 28);
+
+		// Degenerate zero-length vector & invalid scales => null
+		assert.equal(computeOraxisMdLandmarkFromU6AndUit({ x: 50, y: 50 }, { x: 50, y: 50 }, 0.2), null);
+		assert.equal(computeOraxisMdLandmarkFromU6AndUit({ x: 50, y: 50 }, { x: 50 + 5e-7, y: 50 }, 0.2), null);
+		assert.equal(computeOraxisMdLandmarkFromU6AndUit({ x: 100, y: 100 }, { x: 50, y: 100 }, 0), null);
+		assert.equal(computeOraxisMdLandmarkFromU6AndUit({ x: 100, y: 100 }, { x: 50, y: 100 }, -0.5), null);
+		assert.equal(computeOraxisMdLandmarkFromU6AndUit({ x: 100, y: 100 }, { x: 50, y: 100 }, Number.NaN), null);
+		assert.equal(computeOraxisMdLandmarkFromU6AndUit({ x: 100, y: 100 }, { x: 50, y: 100 }, undefined), null);
+		assert.equal(computeOraxisMdLandmarkFromU6AndUit({ x: 100, y: 100 }, { x: 50, y: 100 }, 1e-308), null);
+
+		// Live wiring in buildExtendedCephTable surfaces Md note on ricketts_u6_to_ptv hint
+		const table = buildExtendedCephTable({
+			landmarks: CLASS_I_NORMAL_LANDMARKS_PRESET,
+			scaleMmPerPixel: 0.2,
+			u6Point: { x: 350, y: 400 },
+		});
+		const u6Row = table.primaryGroups.flatMap((g) => g.rows).find((r) => r.id === "ricketts_u6_to_ptv");
+		assert.ok(u6Row?.hintRu?.includes("Md рассчитана"));
+		assert.ok(u6Row?.hintRu?.includes(ORAXIS_MD_LANDMARK_NOTE_RU));
 	});
 });

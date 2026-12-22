@@ -3,9 +3,38 @@ import { describe, it } from "node:test";
 import {
 	classifyVolumeMetaNrrdFileName,
 	parseMetaImageVolume,
+	parseMetaImageVolumeAsync,
 	parseNrrdVolume,
+	parseNrrdVolumeAsync,
 	VolumeMetaNrrdError,
 } from "../cbctMetaNrrdIo";
+
+async function compressStream(raw: Uint8Array, format: "gzip" | "deflate"): Promise<Uint8Array> {
+	const owned = new Uint8Array(raw.byteLength);
+	owned.set(raw);
+	const stream = new ReadableStream<Uint8Array<ArrayBuffer>>({
+		start(controller) {
+			controller.enqueue(owned);
+			controller.close();
+		},
+	}).pipeThrough(new CompressionStream(format));
+	const reader = stream.getReader();
+	const parts: Uint8Array[] = [];
+	let total = 0;
+	while (true) {
+		const step = await reader.read();
+		if (step.done) break;
+		parts.push(step.value);
+		total += step.value.byteLength;
+	}
+	const out = new Uint8Array(total);
+	let off = 0;
+	for (const p of parts) {
+		out.set(p, off);
+		off += p.byteLength;
+	}
+	return out;
+}
 
 function concatBytes(header: string, body: Uint8Array): Uint8Array {
 	const headBytes = new TextEncoder().encode(header);
@@ -225,5 +254,108 @@ describe("volio.pyd parity: 3D NRRD and MetaImage (.mhd/.raw, .mha) reader", () 
 				),
 			"TRUNCATED_DATA",
 		);
+	});
+
+	it("parses gzip-encoded NRRD and zlib-compressed MetaImage asynchronously with bomb guard", async () => {
+		const values = new Int16Array([-950, -200, 0, 150, 450, 900, 1500, 2800]);
+		const rawBytes = new Uint8Array(values.buffer);
+		const gzPayload = await compressStream(rawBytes, "gzip");
+		const nrrdHeader = [
+			"NRRD0005",
+			"type: short",
+			"dimension: 3",
+			"sizes: 2 2 2",
+			"spacings: 0.25 0.3 0.5",
+			"space origin: (-5,2,1)",
+			"endian: little",
+			"encoding: gzip",
+			"",
+			"",
+		].join("\n");
+		const nrrdGzVol = await parseNrrdVolumeAsync(concatBytes(nrrdHeader, gzPayload), {
+			id: "nrrd-gz-1",
+		});
+		assert.deepEqual(Array.from(nrrdGzVol.data ?? []), Array.from(values));
+		assert.deepEqual(nrrdGzVol.spacingMm, { x: 0.25, y: 0.3, z: 0.5 });
+		assert.deepEqual(nrrdGzVol.originMm, { x: -5, y: 2, z: 1 });
+		assert.equal(nrrdGzVol.minHU, -950);
+		assert.equal(nrrdGzVol.maxHU, 2800);
+
+		// Gzip bomb inside tiny declared NRRD 2x2x2 (16 bytes expected, 128 KB compressed payload)
+		const bombGz = await compressStream(new Uint8Array(128 * 1024), "gzip");
+		await assert.rejects(
+			() => parseNrrdVolumeAsync(concatBytes(nrrdHeader, bombGz)),
+			(err: unknown) => err instanceof VolumeMetaNrrdError && err.code === "VOXEL_LIMIT_EXCEEDED",
+		);
+
+		// bzip2 remains explicitly unsupported
+		await assert.rejects(
+			() =>
+				parseNrrdVolumeAsync(
+					new TextEncoder().encode(
+						"NRRD0004\ntype: short\ndimension: 3\nsizes: 2 2 2\nencoding: bzip2\n\n1234",
+					),
+				),
+			(err: unknown) => err instanceof VolumeMetaNrrdError && err.code === "COMPRESSED_UNSUPPORTED",
+		);
+
+		// MetaImage zlib-compressed (.mha LOCAL)
+		const deflatePayload = await compressStream(rawBytes, "deflate");
+		const mhaHeader = [
+			"ObjectType = Image",
+			"NDims = 3",
+			"BinaryData = True",
+			"BinaryDataByteOrderMSB = False",
+			"CompressedData = True",
+			`CompressedDataSize = ${deflatePayload.byteLength}`,
+			"DimSize = 2 2 2",
+			"ElementType = MET_SHORT",
+			"ElementDataFile = LOCAL",
+			"",
+		].join("\n");
+		const mhaZlibVol = await parseMetaImageVolumeAsync(concatBytes(mhaHeader, deflatePayload), {
+			id: "mha-zlib",
+		});
+		assert.deepEqual(Array.from(mhaZlibVol.data ?? []), Array.from(values));
+	});
+
+	it("scans ASCII volumes via streaming byte scanner (delimiters, negatives, floats, BOM, truncation, garbage)", () => {
+		const asciiWithBom = [
+			"NRRD0004",
+			"type: float",
+			"dimension: 3",
+			"sizes: 2 2 2",
+			"encoding: ascii",
+			"",
+			"\uFEFF  -1024,  -1.5e2;\t 0\r\n 12.6 , 500; 40000 -40000 +77  ",
+		].join("\n");
+		const vol = parseNrrdVolume(new TextEncoder().encode(asciiWithBom));
+		assert.deepEqual(Array.from(vol.data ?? []), [-1024, -150, 0, 13, 500, 32767, -32768, 77]);
+		assert.equal(vol.minHU, -32768);
+		assert.equal(vol.maxHU, 32767);
+
+		// Truncated ASCII stream
+		assert.throws(
+			() =>
+				parseNrrdVolume(
+					new TextEncoder().encode(
+						"NRRD0004\ntype: int16\ndimension: 3\nsizes: 2 2 2\nencoding: ascii\n\n1 2 3",
+					),
+				),
+			(err: unknown) => err instanceof VolumeMetaNrrdError && err.code === "TRUNCATED_DATA",
+		);
+
+		// Invalid ASCII token
+		for (const badToken of ["abc", "--5", "12abc", "NaN"]) {
+			assert.throws(
+				() =>
+					parseNrrdVolume(
+						new TextEncoder().encode(
+							`NRRD0004\ntype: int16\ndimension: 3\nsizes: 2 1 1\nencoding: ascii\n\n10 ${badToken}`,
+						),
+					),
+				(err: unknown) => err instanceof VolumeMetaNrrdError && err.code === "INVALID_FORMAT",
+			);
+		}
 	});
 });

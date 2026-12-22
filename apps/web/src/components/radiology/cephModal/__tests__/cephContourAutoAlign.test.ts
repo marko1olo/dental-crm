@@ -21,11 +21,13 @@ import {
 	detectCephFacingFromWorkingLum01,
 	detectSoftTissueProfileLandmarks,
 	estimateCranialBaseFromContour,
+	extractCephMandibleOutline2D,
 	extractSagittalBoneContourPoints,
 	extractSoftTissueProfileCurve,
 	resolveCephFacing,
 	toYDownScreenMmPoint,
 	unprojectFromSellaNasionBasis,
+	type CephMandibleMaskPoint2D,
 	type CephPixelImageInput,
 	type SoftTissueBoneAnchors,
 } from "../cephContourAutoAlign";
@@ -1101,5 +1103,85 @@ describe("cephContourAutoAlign: offline S->N contour draft placement", () => {
 		}
 		const chinCurve = extractSoftTissueProfileCurve(chinLum, width, height, "right");
 		assert.equal(chinCurve.maxValidY, height - 1);
+	});
+
+	it("extractCephMandibleOutline2D extracts closed smoothed contour, fills holes, caps grid, and wires into autoAlign", () => {
+		// Synthetic L-shaped mandible with internal 3x3 mm hole and isolated 1-pixel noise speck
+		const maskPts: CephMandibleMaskPoint2D[] = [];
+		for (let a = 0; a <= 40; a += 0.5) {
+			for (let s = 0; s <= 16; s += 0.5) {
+				// Leave an interior hole [18..22] x [6..10]
+				if (a >= 18 && a <= 22 && s >= 6 && s <= 10) continue;
+				maskPts.push({ anteriorMm: a, superiorMm: s });
+			}
+		}
+		// Ascending ramus
+		for (let a = 0; a <= 12; a += 0.5) {
+			for (let s = 16; s <= 44; s += 0.5) {
+				maskPts.push({ anteriorMm: a, superiorMm: s });
+			}
+		}
+		// Isolated far speck (should be removed by opening(1) and excluded from longest contour)
+		maskPts.push({ anteriorMm: 62, superiorMm: 55 });
+
+		const outline = extractCephMandibleOutline2D(maskPts, { stepMm: 0.5 });
+		assert.equal(outline.ok, true);
+		assert.equal(outline.stepMm, 0.5);
+		assert.ok(outline.gridWidth <= 512 && outline.gridHeight <= 512);
+		assert.ok(outline.contourMm.length >= 120, `Expected dense closed contour, got ${outline.contourMm.length}`);
+		// Every contour point stays finite and inside the mandible body (isolated speck dropped!)
+		for (const pt of outline.contourMm) {
+			assert.ok(Number.isFinite(pt.anteriorMm) && Number.isFinite(pt.superiorMm));
+			assert.ok(pt.anteriorMm >= -2 && pt.anteriorMm <= 43, `Speck leaked into contour: a=${pt.anteriorMm}`);
+			assert.ok(pt.superiorMm >= -2 && pt.superiorMm <= 47, `Speck leaked into contour: s=${pt.superiorMm}`);
+		}
+		// Perimeter should wrap cleanly (first and last point close after wrap smoothing)
+		const first = outline.contourMm[0];
+		const last = outline.contourMm[outline.contourMm.length - 1];
+		assert.ok(first && last);
+		const seamDist = Math.hypot(first.anteriorMm - last.anteriorMm, first.superiorMm - last.superiorMm);
+		assert.ok(seamDist < 2.0, `Expected closed wrapped contour seam < 2 mm, got ${seamDist}`);
+
+		// Real Oraxis sagittal skull/mandible edge dataset (1128 points from ceph_template.npz)
+		const realOraxisPts: CephMandibleMaskPoint2D[] = ORAXIS_CEPH_TEMPLATE_EDGES_MM.map(([x, y]) => ({
+			anteriorMm: x,
+			superiorMm: y,
+		}));
+		const realOutline = extractCephMandibleOutline2D(realOraxisPts, { stepMm: 0.5 });
+		assert.equal(realOutline.ok, true);
+		assert.ok(realOutline.contourMm.length >= 40);
+		assert.ok(realOutline.gridWidth <= 512 && realOutline.gridHeight <= 512);
+
+		// Huge span triggers RAM cap (grid <= 512x512, stepMm enlarged automatically)
+		const hugePts: CephMandibleMaskPoint2D[] = [];
+		for (let i = 0; i < 120; i++) {
+			hugePts.push({ anteriorMm: (i % 12) * 180, superiorMm: Math.floor(i / 12) * 180 });
+		}
+		const hugeOutline = extractCephMandibleOutline2D(hugePts, { stepMm: 0.5, maxGridDim: 256, closingIterations: 3 });
+		assert.ok(hugeOutline.gridWidth <= 256 && hugeOutline.gridHeight <= 256);
+		assert.ok(hugeOutline.stepMm > 0.5);
+
+		// Fewer than 100 valid points or all-NaN -> honest ok: false
+		const tooSmall = extractCephMandibleOutline2D(maskPts.slice(0, 50));
+		assert.equal(tooSmall.ok, false);
+		assert.ok(tooSmall.reasonRu && tooSmall.reasonRu.length > 0);
+		const nanPts = Array.from({ length: 120 }, () => ({ anteriorMm: Number.NaN, superiorMm: Number.NaN }));
+		assert.equal(extractCephMandibleOutline2D(nanPts).ok, false);
+
+		// Live integration through computeContourDraftLandmarks returns both mandibleOutline & distalMolarMd
+		const integrated = computeContourDraftLandmarks({
+			frameWidth: 800,
+			frameHeight: 800,
+			sellaAnchor: { x: 260, y: 200 },
+			nasionAnchor: { x: 460, y: 180 },
+			scaleMmPerPixel: 0.5,
+			mandibleMaskPointsMm: maskPts,
+			u6Anchor: { x: 380, y: 360 },
+		});
+		assert.equal(integrated.ok, true);
+		assert.equal(integrated.mandibleOutline?.ok, true);
+		assert.ok(integrated.distalMolarMd);
+		assert.equal(integrated.distalMolarMd.offsetMm, 7.0);
+		assert.equal(integrated.distalMolarMd.offsetPx, 14.0);
 	});
 });
