@@ -20,6 +20,8 @@ import { registerLoyaltyRoutes } from "../../routes/loyalty.js";
 import { registerMarketingRoutes } from "../../routes/marketing.js";
 import { registerPublicBookingRoutes } from "../../routes/publicBooking/index.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { invalidateStaffSessionCache, STAFF_TOKEN_HEADER } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -36,6 +38,7 @@ const DOCTOR_ID = fixtureUuid(NAMESPACE, 2);
 const PATIENT_ID = fixtureUuid(NAMESPACE, 3);
 const INVOICE_ID = fixtureUuid(NAMESPACE, 4);
 const CASH_BOX_ID = fixtureUuid(NAMESPACE, 5);
+const OWNER_ID = fixtureUuid(NAMESPACE, 6);
 
 const clinicToken = signToken(
 	{ organizationId: ORG_ID, role: "clinic" },
@@ -50,6 +53,7 @@ const ORG_HEADERS = {
 describe("Marketing, Public Booking & Loyalty First-Principles Integration", () => {
 	let app: FastifyInstance;
 	let databaseAvailable = true;
+	let staffHeaders: Record<string, string> = ORG_HEADERS;
 
 	before(async () => {
 		try {
@@ -95,6 +99,14 @@ describe("Marketing, Public Booking & Loyalty First-Principles Integration", () 
 						sunday: { isWorking: true, startMinute: 8 * 60, endMinute: 22 * 60 },
 					},
 				});
+				await tx.insert(users).values({
+					id: OWNER_ID,
+					organizationId: ORG_ID,
+					fullName: "Владелец Первых Принципов",
+					role: "owner",
+					email: "owner.firstprinciples@dental.local",
+					isActive: true,
+				});
 
 				await tx.insert(patients).values({
 					id: PATIENT_ID,
@@ -104,6 +116,19 @@ describe("Marketing, Public Booking & Loyalty First-Principles Integration", () 
 					status: "active",
 				});
 			});
+			const session = await issueStaffSession({
+				organizationId: ORG_ID,
+				user: {
+					id: OWNER_ID,
+					role: "owner",
+					fullName: "Владелец Первых Принципов",
+				},
+			});
+			staffHeaders = {
+				...ORG_HEADERS,
+				[STAFF_TOKEN_HEADER]: session.staffToken,
+				authorization: `Bearer ${session.staffToken}`,
+			};
 		} catch (error) {
 			if (!isDatabaseUnavailable(error)) throw error;
 			databaseAvailable = false;
@@ -230,11 +255,26 @@ describe("Marketing, Public Booking & Loyalty First-Principles Integration", () 
 			});
 		});
 
-		// 3. Списываем 2 000 баллов в счет 100% покрытия счета (1 балл = 1 руб)
-		const redeemRes = await app.inject({
+		// 3. Голый clinic_token без staff-сессии обязан получить 401
+		const unauthRedeemRes = await app.inject({
 			method: "POST",
 			url: "/api/loyalty/redeem",
 			headers: ORG_HEADERS,
+			payload: {
+				patientId: PATIENT_ID,
+				invoiceId: INVOICE_ID,
+				invoiceAmountRub: 2000,
+				pointsToRedeem: 2000,
+				allowFullCoverage: true,
+			},
+		});
+		assert.equal(unauthRedeemRes.statusCode, 401, unauthRedeemRes.body);
+
+		// Списываем 2 000 баллов в счет 100% покрытия счета с валидной staff-сессией (1 балл = 1 руб)
+		const redeemRes = await app.inject({
+			method: "POST",
+			url: "/api/loyalty/redeem",
+			headers: staffHeaders,
 			payload: {
 				patientId: PATIENT_ID,
 				invoiceId: INVOICE_ID,

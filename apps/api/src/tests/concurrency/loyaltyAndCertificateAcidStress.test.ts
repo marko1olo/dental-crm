@@ -18,9 +18,12 @@ import {
 	patientInvoices,
 	patients,
 	payments,
+	users,
 } from "../../db/schema.js";
 import { registerLoyaltyRoutes } from "../../routes/loyalty.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { invalidateStaffSessionCache, STAFF_TOKEN_HEADER } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -34,10 +37,12 @@ const NAMESPACE = "loyaltyAcidStress";
 const ORG_ID = fixtureUuid(NAMESPACE, 1);
 const PATIENT_ID = fixtureUuid(NAMESPACE, 2);
 const INVOICE_ID = fixtureUuid(NAMESPACE, 3);
+const OWNER_ID = fixtureUuid(NAMESPACE, 4);
 
 describe("RED TEAM ACID: Loyalty & Certificate Double-Spend Defense", () => {
 	let app: FastifyInstance;
 	let clinicToken: string;
+	let staffToken: string;
 	let databaseAvailable = true;
 
 	before(async () => {
@@ -63,6 +68,15 @@ describe("RED TEAM ACID: Loyalty & Certificate Double-Spend Defense", () => {
 					name: "Стоматология ACID Защиты Лояльности",
 				}).onConflictDoNothing();
 
+				await tx.insert(users).values({
+					id: OWNER_ID,
+					organizationId: ORG_ID,
+					email: "owner-acid@loyalty.local",
+					fullName: "Владелец ACID Лояльности",
+					role: "owner",
+					isActive: true,
+				}).onConflictDoNothing();
+
 				await tx.insert(patients).values({
 					id: PATIENT_ID,
 					organizationId: ORG_ID,
@@ -79,6 +93,15 @@ describe("RED TEAM ACID: Loyalty & Certificate Double-Spend Defense", () => {
 					status: "issued",
 				}).onConflictDoNothing();
 			});
+			const session = await issueStaffSession({
+				organizationId: ORG_ID,
+				user: {
+					id: OWNER_ID,
+					role: "owner",
+					fullName: "Владелец ACID Лояльности",
+				},
+			});
+			staffToken = session.staffToken;
 		} catch (error) {
 			if (!isDatabaseUnavailable(error)) throw error;
 			databaseAvailable = false;
@@ -86,6 +109,7 @@ describe("RED TEAM ACID: Loyalty & Certificate Double-Spend Defense", () => {
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(OWNER_ID);
 		await app?.close();
 		if (databaseAvailable) {
 			await purgeFixtureOrganizations([ORG_ID]);
@@ -300,6 +324,25 @@ describe("RED TEAM ACID: Loyalty & Certificate Double-Spend Defense", () => {
 			},
 		});
 
+		// Голый clinic_token без staff-сессии обязан получить 401 StaffAuthRequired
+		const bareClinicRes = await app.inject({
+			method: "POST",
+			url: "/api/loyalty/redeem",
+			headers: {
+				"x-dente-clinic-token": clinicToken,
+				"x-organization-id": ORG_ID,
+				"Idempotency-Key": "00000000-0000-7000-8000-000000000199",
+			},
+			payload: {
+				patientId: PATIENT_ID,
+				pointsToRedeem: 3000,
+				invoiceId: INVOICE_ID,
+				invoiceAmountRub: 20000,
+				description: "Попытка списания без staff-токена",
+			},
+		});
+		assert.equal(bareClinicRes.statusCode, 401, bareClinicRes.body);
+
 		// 10 параллельных запросов на списание 3 000 бонусов при счете 20 000 ₽
 		const concurrencyCount = 10;
 		const requests = Array.from({ length: concurrencyCount }, (_, idx) =>
@@ -308,6 +351,8 @@ describe("RED TEAM ACID: Loyalty & Certificate Double-Spend Defense", () => {
 				url: "/api/loyalty/redeem",
 				headers: {
 					"x-dente-clinic-token": clinicToken,
+					[STAFF_TOKEN_HEADER]: staffToken,
+					authorization: `Bearer ${staffToken}`,
 					"x-organization-id": ORG_ID,
 					"Idempotency-Key": `00000000-0000-7000-8000-${String(idx + 200).padStart(12, "0")}`,
 				},
@@ -369,6 +414,8 @@ describe("RED TEAM ACID: Loyalty & Certificate Double-Spend Defense", () => {
 				url: "/api/loyalty/redeem",
 				headers: {
 					"x-dente-clinic-token": clinicToken,
+					[STAFF_TOKEN_HEADER]: staffToken,
+					authorization: `Bearer ${staffToken}`,
 					"x-organization-id": ORG_ID,
 					"Idempotency-Key": sharedMutationId,
 				},

@@ -82,8 +82,15 @@ type PersistenceIntegrityWarning =
 	| "state_checksum_mismatch"
 	| "backup_integrity_warning";
 
+export function isStatePersistenceDisabled(
+	env: NodeJS.ProcessEnv = process.env,
+): boolean {
+	const raw = env.DENTAL_STATE_PERSISTENCE?.trim().toLowerCase();
+	return raw === "off" || raw === "memory";
+}
+
 function persistenceEnabled(): boolean {
-	return process.env.DENTAL_STATE_PERSISTENCE !== "off";
+	return !isStatePersistenceDisabled();
 }
 
 function getStateFilePath(): string {

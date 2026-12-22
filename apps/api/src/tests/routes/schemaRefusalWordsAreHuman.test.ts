@@ -148,8 +148,9 @@ function assertHumanRefusal(text: string, where: string): void {
 /* ── Ответы маршрутов ── */
 
 const ADMIN_SECRET = "замок-человеческого-текста-секрет";
-const ORGANIZATION = "7d2f7c6a-1111-4b2b-9aa1-2f0d4c8e1234";
 const RUN = "00000000-0000-4000-8000-000000000000";
+const FIXTURE_NS = "schemaRefusalWordsAreHuman";
+const ORGANIZATION = "7d2f7c6a-1111-4b2b-9aa1-2f0d4c8e1234";
 
 type RouteCase = {
 	label: string;
@@ -217,6 +218,11 @@ const ROUTE_CASES: RouteCase[] = [
 describe("отказ разбора объяснён человеку, а не разборщику", () => {
 	let app: FastifyInstance;
 	let clinicToken: string;
+	let staffToken: string;
+	let seededOrgId: string;
+	let seededOwnerId: string;
+	let invalidateStaffCacheFn: ((userId: string) => void) | null = null;
+	let purgeOrgFn: ((ids: string[]) => Promise<void>) | null = null;
 
 	before(async () => {
 		process.env.NODE_ENV = "test";
@@ -235,10 +241,47 @@ describe("отказ разбора объяснён человеку, а не �
 			"../../routes/publicBooking/index.js"
 		);
 		const { authTokenSecret } = await import("../../security/authSecret.js");
+		const { invalidateStaffSessionCache } = await import("../../security/identity.js");
+		const { issueStaffSession } = await import("../../security/staffSessionService.js");
+		const { organizations, users } = await import("../../db/schema.js");
+		const { withTenantWriteCtx } = await import("../../db/rls.js");
+		const { fixtureUuid, purgeFixtureOrganizations } = await import(
+			"../support/fixtureOrganizations.js"
+		);
 		const { signToken } = await import("../../utils/cryptoHelper.js");
 
+		invalidateStaffCacheFn = invalidateStaffSessionCache;
+		purgeOrgFn = purgeFixtureOrganizations;
+		seededOrgId = fixtureUuid(FIXTURE_NS, 1);
+		seededOwnerId = fixtureUuid(FIXTURE_NS, 2);
+
+		await purgeFixtureOrganizations([seededOrgId]);
+		await withTenantWriteCtx(seededOrgId, async (tx) => {
+			await tx.insert(organizations).values({
+				id: seededOrgId,
+				name: "Клиника проверки текстов отказов",
+			});
+			await tx.insert(users).values({
+				id: seededOwnerId,
+				organizationId: seededOrgId,
+				email: "owner-schema-refusal@dente.local",
+				fullName: "Владелец Проверки",
+				role: "owner",
+				isActive: true,
+			});
+		});
+
+		const session = await issueStaffSession({
+			organizationId: seededOrgId,
+			user: {
+				id: seededOwnerId,
+				role: "owner",
+				fullName: "Владелец Проверки",
+			},
+		});
+		staffToken = session.staffToken;
 		clinicToken = signToken(
-			{ organizationId: ORGANIZATION },
+			{ organizationId: seededOrgId },
 			authTokenSecret(),
 		);
 
@@ -253,7 +296,13 @@ describe("отказ разбора объяснён человеку, а не �
 	});
 
 	after(async () => {
+		if (invalidateStaffCacheFn && seededOwnerId) {
+			invalidateStaffCacheFn(seededOwnerId);
+		}
 		await app?.close();
+		if (purgeOrgFn && seededOrgId) {
+			await purgeOrgFn([seededOrgId]);
+		}
 	});
 
 	for (const routeCase of ROUTE_CASES) {
@@ -264,6 +313,8 @@ describe("отказ разбора объяснён человеку, а не �
 			if (routeCase.authorized) {
 				headers["x-dente-admin-secret"] = ADMIN_SECRET;
 				headers["x-dente-clinic-token"] = clinicToken;
+				headers["x-dente-staff-token"] = staffToken;
+				headers.authorization = `Bearer ${staffToken}`;
 			}
 			const response = await app.inject({
 				method: "POST",

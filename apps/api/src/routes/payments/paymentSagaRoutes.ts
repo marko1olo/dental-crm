@@ -16,7 +16,7 @@ import {
 } from "../../services/payments/paymentSagaEngine.js";
 
 const PAYMENT_SAGA_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
 } as const;
 
 export function registerPaymentSagaRoutes(app: FastifyInstance): void {

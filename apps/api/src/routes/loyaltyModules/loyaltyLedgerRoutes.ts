@@ -12,9 +12,12 @@ import {
 import { executeBonusRedeem, executeBonusHold, executeBonusConfirm, executeBonusRelease } from "./bonusRedemptionService.js";
 import { extractIdempotencyKey, isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 
-const LOYALTY_AUTH = {
+const LOYALTY_READ_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-};
+} as const;
+const LOYALTY_WRITE_AUTH = {
+	requireStaffToken: true,
+} as const;
 const LOYALTY_READ_PERMISSION = {
 	anyOf: ["patients.read", "finance.read", "communications.read"],
 } as const;
@@ -32,7 +35,7 @@ export async function registerLoyaltyLedgerRoutes(app: FastifyInstance) {
 	defineTenantQuery(app, {
 		path: "/api/loyalty/transactions/:patientId",
 		permission: LOYALTY_READ_PERMISSION,
-		authOptions: LOYALTY_AUTH,
+		authOptions: LOYALTY_READ_AUTH,
 		handler: async ({ organizationId: orgId, tx, request, reply }) => {
 			const paramsParsed = patientIdParamSchema.safeParse(request.params ?? {});
 			if (!paramsParsed.success) {
@@ -69,7 +72,7 @@ export async function registerLoyaltyLedgerRoutes(app: FastifyInstance) {
 		method: "POST",
 		path: "/api/loyalty/redeem",
 		permission: LOYALTY_WRITE_PERMISSION,
-		authOptions: LOYALTY_AUTH,
+		authOptions: LOYALTY_WRITE_AUTH,
 		idempotency: "domain_managed",
 		execute: async ({ organizationId: orgId, tx, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
@@ -107,7 +110,7 @@ export async function registerLoyaltyLedgerRoutes(app: FastifyInstance) {
 		method: "POST",
 		path: "/api/loyalty/hold",
 		permission: LOYALTY_WRITE_PERMISSION,
-		authOptions: LOYALTY_AUTH,
+		authOptions: LOYALTY_WRITE_AUTH,
 		idempotency: "optional_header",
 		execute: async ({ organizationId: orgId, tx, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
@@ -145,7 +148,7 @@ export async function registerLoyaltyLedgerRoutes(app: FastifyInstance) {
 		method: "POST",
 		path: "/api/loyalty/confirm",
 		permission: LOYALTY_WRITE_PERMISSION,
-		authOptions: LOYALTY_AUTH,
+		authOptions: LOYALTY_WRITE_AUTH,
 		idempotency: "optional_header",
 		execute: async ({ organizationId: orgId, tx, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
@@ -180,7 +183,7 @@ export async function registerLoyaltyLedgerRoutes(app: FastifyInstance) {
 		method: "POST",
 		path: "/api/loyalty/release",
 		permission: LOYALTY_WRITE_PERMISSION,
-		authOptions: LOYALTY_AUTH,
+		authOptions: LOYALTY_WRITE_AUTH,
 		idempotency: "optional_header",
 		execute: async ({ organizationId: orgId, tx, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);

@@ -48,7 +48,7 @@ const sendShiftSummarySchema = z
 	.strict();
 
 const SHIFTS_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
 } as const;
 
 export async function registerShiftRoutes(app: FastifyInstance): Promise<void> {

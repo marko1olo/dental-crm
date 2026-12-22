@@ -1,3 +1,4 @@
+import { escapeHtml } from "@dental/shared";
 import type { DoctorShiftStats } from "../controlBarModules/shiftControlBarTypes";
 import type { DoctorShiftCompensationModel } from "./doctorShiftCloseTypes";
 
@@ -18,6 +19,9 @@ export interface DoctorShiftStatementHtmlParams {
 	isCashBalanced: boolean;
 	cashboxName: string;
 	fiscalDocNumber: string;
+	fiscalDocumentNumber?: string | null | undefined;
+	fiscalSign?: string | null | undefined;
+	fiscalDriveNumber?: string | null | undefined;
 	compensationModel: DoctorShiftCompensationModel;
 	calculatedPayoutRub: number;
 	labDeductionsRub: number;
@@ -30,14 +34,35 @@ export function renderDoctorShiftStatementHtml(params: DoctorShiftStatementHtmlP
 		doctorFullName, doctorSpecialtyRu, clinicName, todayLabel, shiftStats,
 		cashRub, cardRub, sbpRub, depositRub, effectiveTotalCashRub, emrSigned,
 		countedCashRub, cashDifferenceRub, isCashBalanced, cashboxName, fiscalDocNumber,
+		fiscalDocumentNumber, fiscalSign, fiscalDriveNumber,
 		compensationModel, calculatedPayoutRub, labDeductionsRub, fixedRentRub = 3500, baseSalaryRub = 2500,
 	} = params;
+
+	const safeDoctorFullName = escapeHtml(doctorFullName);
+	const safeDoctorSpecialtyRu = escapeHtml(doctorSpecialtyRu);
+	const safeClinicName = escapeHtml(clinicName);
+	const safeTodayLabel = escapeHtml(todayLabel);
+	const safeCashboxName = escapeHtml(cashboxName);
+	const safeFiscalDocNumber = escapeHtml(fiscalDocNumber);
+
+	const fiscalParts: string[] = [];
+	if (fiscalDocumentNumber?.trim()) {
+		fiscalParts.push(`ФД: ${escapeHtml(fiscalDocumentNumber.trim())}`);
+	}
+	if (fiscalSign?.trim()) {
+		fiscalParts.push(`ФПД: ${escapeHtml(fiscalSign.trim())}`);
+	}
+	if (fiscalDriveNumber?.trim()) {
+		fiscalParts.push(`ФН: ${escapeHtml(fiscalDriveNumber.trim())}`);
+	}
+	const fiscalDetailsText =
+		fiscalParts.length > 0 ? fiscalParts.join(" • ") : "Фискальный документ не привязан";
 
 	const modelLabel = compensationModel === "chair_rental" ? "Аренда кресла (фиксированная плата)"
 		: compensationModel === "salary_plus_bonus" ? "Оклад за смену + % от услуг"
 		: "Сдельщина (% от услуг за вычетом ЗТЛ)";
 
-	return `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Сводка смены — ${doctorFullName}</title>
+	return `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Сводка смены — ${safeDoctorFullName}</title>
 <style>
 @page { size: A4; margin: 15mm; }
 body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11pt; color: #111827; margin: 0; padding: 10px; }
@@ -54,14 +79,14 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .signatures { display: flex; justify-content: space-between; margin-top: 40px; font-size: 10pt; }
 .signature-line { width: 200px; border-bottom: 1px solid #475569; margin-top: 25px; }
 </style></head><body>
-<div class="header"><h1>СВОДКА СМЕНЫ ВРАЧА-СТОМАТОЛОГА</h1><p>${clinicName} • Итоговый расчёт дня и сданной выручки</p></div>
-<div class="grid"><div><strong>Врач:</strong> ${doctorFullName}</div><div><strong>Дата смены:</strong> ${todayLabel}</div><div><strong>Специальность:</strong> ${doctorSpecialtyRu}</div><div><strong>Статус:</strong> Смена закрыта</div></div>
+<div class="header"><h1>СВОДКА СМЕНЫ ВРАЧА-СТОМАТОЛОГА</h1><p>${safeClinicName} • Итоговый расчёт дня и сданной выручки</p></div>
+<div class="grid"><div><strong>Врач:</strong> ${safeDoctorFullName}</div><div><strong>Дата смены:</strong> ${safeTodayLabel}</div><div><strong>Специальность:</strong> ${safeDoctorSpecialtyRu}</div><div><strong>Статус:</strong> Смена закрыта</div></div>
 <h3>1. Приём пациентов</h3>
 <table class="table"><thead><tr><th>Показатель</th><th style="width: 140px; text-align: right;">Значение</th></tr></thead><tbody>
 <tr><td>Всего запланировано визитов</td><td class="num">${shiftStats.totalAppointments}</td></tr>
 <tr><td>Принято и завершено</td><td class="num">${shiftStats.completedCount}</td></tr>
 <tr><td>Пациентов в кресле на момент закрытия</td><td class="num">${shiftStats.inProgressCount}</td></tr>
-<tr><td>Электронных карт заверенно ПЭП (63-ФЗ)</td><td class="num">${emrSigned}</td></tr>
+<tr><td>Электронных карт заверено ПЭП</td><td class="num">${emrSigned}</td></tr>
 </tbody></table>
 <h3>2. Сданная выручка и касса по видам оплат</h3>
 <table class="table"><thead><tr><th>Вид оплаты</th><th style="width: 140px; text-align: right;">Сумма (руб.)</th></tr></thead><tbody>
@@ -73,9 +98,9 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 </tbody></table>
 <h3>3. Сверка кассы и фискальные реквизиты</h3>
 <table class="table"><thead><tr><th>Реквизит / Параметр</th><th style="width: 220px; text-align: right;">Значение</th></tr></thead><tbody>
-<tr><td>Кассовый аппарат (ККТ)</td><td class="num">${cashboxName}</td></tr>
-<tr><td>Фискальный Z-отчёт с гашением</td><td class="num">${fiscalDocNumber}</td></tr>
-<tr><td>Реквизиты фискализации</td><td class="num">ФД: 00042 • ФПД: 3829104812 • ФН: 996044030</td></tr>
+<tr><td>Кассовый аппарат (ККТ)</td><td class="num">${safeCashboxName}</td></tr>
+<tr><td>Фискальный Z-отчёт с гашением</td><td class="num">${safeFiscalDocNumber}</td></tr>
+<tr><td>Реквизиты фискализации</td><td class="num">${fiscalDetailsText}</td></tr>
 <tr><td>Учётный остаток наличных (по чекам)</td><td class="num">${cashRub.toLocaleString("ru-RU")} ₽</td></tr>
 <tr><td>Фактический остаток наличных (в ящике)</td><td class="num">${countedCashRub.toLocaleString("ru-RU")} ₽</td></tr>
 <tr style="background: #f8fafc; font-weight: bold;"><td>Расхождение кассы:</td><td class="num" style="color: ${isCashBalanced ? "#15803d" : "#b91c1c"};">${cashDifferenceRub.toLocaleString("ru-RU")} ₽ (${isCashBalanced ? "Сверено без расхождений" : "Расхождение"})</td></tr>

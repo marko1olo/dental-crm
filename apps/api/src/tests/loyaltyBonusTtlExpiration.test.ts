@@ -12,6 +12,7 @@ import {
 	organizations,
 	patientBonusBalances,
 	patients,
+	users,
 } from "../db/schema.js";
 import { registerLoyaltyRoutes } from "../routes/loyalty.js";
 import {
@@ -21,6 +22,8 @@ import {
 } from "../routes/loyaltyModules/bonusBalanceService.js";
 import { executeBonusRedeem } from "../routes/loyaltyModules/bonusRedemptionService.js";
 import { authTokenSecret } from "../security/authSecret.js";
+import { invalidateStaffSessionCache, STAFF_TOKEN_HEADER } from "../security/identity.js";
+import { issueStaffSession } from "../security/staffSessionService.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -34,6 +37,7 @@ const NAMESPACE = "loyaltyTtlExpiration";
 const ORG_ID = fixtureUuid(NAMESPACE, 1);
 const PATIENT_A = fixtureUuid(NAMESPACE, 2);
 const PATIENT_B = fixtureUuid(NAMESPACE, 3);
+const OWNER_ID = fixtureUuid(NAMESPACE, 4);
 
 const clinicToken = signToken(
 	{ organizationId: ORG_ID, role: "clinic" },
@@ -48,6 +52,7 @@ const ORG_HEADERS = {
 describe("Loyalty Bonus TTL Expiration & FIFO Red Team Inquest [LOY-04]", () => {
 	let app: FastifyInstance;
 	let databaseAvailable = true;
+	let staffHeaders: Record<string, string> = ORG_HEADERS;
 
 	before(async () => {
 		try {
@@ -57,6 +62,15 @@ describe("Loyalty Bonus TTL Expiration & FIFO Red Team Inquest [LOY-04]", () => 
 				await tx.insert(organizations).values({
 					id: ORG_ID,
 					name: "Клиника Лояльности DENTE",
+				});
+
+				await tx.insert(users).values({
+					id: OWNER_ID,
+					organizationId: ORG_ID,
+					email: "owner-loyalty-ttl@dente.local",
+					fullName: "Владелец Лояльности",
+					role: "owner",
+					isActive: true,
 				});
 
 				await tx.insert(patients).values([
@@ -76,6 +90,19 @@ describe("Loyalty Bonus TTL Expiration & FIFO Red Team Inquest [LOY-04]", () => 
 					},
 				]);
 			});
+			const session = await issueStaffSession({
+				organizationId: ORG_ID,
+				user: {
+					id: OWNER_ID,
+					role: "owner",
+					fullName: "Владелец Лояльности",
+				},
+			});
+			staffHeaders = {
+				...ORG_HEADERS,
+				[STAFF_TOKEN_HEADER]: session.staffToken,
+				authorization: `Bearer ${session.staffToken}`,
+			};
 		} catch (error) {
 			if (!isDatabaseUnavailable(error)) throw error;
 			databaseAvailable = false;
@@ -87,6 +114,7 @@ describe("Loyalty Bonus TTL Expiration & FIFO Red Team Inquest [LOY-04]", () => 
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(OWNER_ID);
 		if (databaseAvailable) {
 			try {
 				await purgeFixtureOrganizations([ORG_ID]);
@@ -352,12 +380,30 @@ describe("Loyalty Bonus TTL Expiration & FIFO Red Team Inquest [LOY-04]", () => 
 			expiresAt: soonExp,
 		});
 
-		// Холдируем 300 из 500 баллов
-		const holdRes = await app.inject({
+		// Голый clinic_token без личной сессии сотрудника должен получать 401
+		const unauthHoldRes = await app.inject({
 			method: "POST",
 			url: "/api/loyalty/hold",
 			headers: {
 				...ORG_HEADERS,
+				"Idempotency-Key": "00000000-0000-7000-8000-000000000800",
+			},
+			payload: {
+				patientId: PATIENT_HOLD,
+				invoiceAmountRub: 1000,
+				pointsToHold: 300,
+				allowFullCoverage: true,
+				description: "Попытка без staff-токена",
+			},
+		});
+		assert.equal(unauthHoldRes.statusCode, 401, unauthHoldRes.body);
+
+		// Холдируем 300 из 500 баллов с валидной сессией сотрудника
+		const holdRes = await app.inject({
+			method: "POST",
+			url: "/api/loyalty/hold",
+			headers: {
+				...staffHeaders,
 				"Idempotency-Key": "00000000-0000-7000-8000-000000000801",
 			},
 			payload: {
@@ -389,7 +435,7 @@ describe("Loyalty Bonus TTL Expiration & FIFO Red Team Inquest [LOY-04]", () => 
 		const confirmRes = await app.inject({
 			method: "POST",
 			url: "/api/loyalty/confirm",
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 			payload: { holdId },
 		});
 		assert.equal(confirmRes.statusCode, 200, confirmRes.body);

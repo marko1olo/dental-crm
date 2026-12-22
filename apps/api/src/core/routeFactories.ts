@@ -77,7 +77,10 @@ export interface TenantQueryRouteSpec<
 	querySchema?: TQuery | undefined;
 	bodySchema?: TBody | undefined;
 	validationErrorCode?: string | undefined;
-	validationErrorMessage?: string | undefined;
+	validationErrorMessage?:
+		| string
+		| ((issues: ReadonlyArray<z.ZodIssue>) => string)
+		| undefined;
 	handler?: ((ctx: TenantQueryContext<TParams, TQuery, TBody>) => Promise<TResult>) | undefined;
 	query?: ((ctx: TenantQueryContext<TParams, TQuery, TBody>) => Promise<TResult>) | undefined;
 }
@@ -121,7 +124,10 @@ export interface TenantMutationRouteSpec<
 	querySchema?: TQuery | undefined;
 	bodySchema?: TBody | undefined;
 	validationErrorCode?: string | undefined;
-	validationErrorMessage?: string | undefined;
+	validationErrorMessage?:
+		| string
+		| ((issues: ReadonlyArray<z.ZodIssue>) => string)
+		| undefined;
 	onHandlerError?:
 		| ((err: unknown, reply: FastifyReply) => boolean | Promise<boolean>)
 		| undefined;
@@ -267,16 +273,20 @@ function parseSchemaOrReply<TSchema extends ZodTypeAny | undefined>(
 	rawInput: unknown,
 	reply: FastifyReply,
 	errorCode?: string,
-	errorMessage?: string,
+	errorMessage?: string | ((issues: ReadonlyArray<z.ZodIssue>) => string),
 ): { ok: true; data: InferOrUndefined<TSchema> } | { ok: false } {
 	if (!schema) {
 		return { ok: true, data: undefined as InferOrUndefined<TSchema> };
 	}
 	const parsed = schema.safeParse(rawInput ?? {});
 	if (!parsed.success) {
+		const resolvedMessage =
+			typeof errorMessage === "function"
+				? errorMessage(parsed.error.issues)
+				: (errorMessage ?? "Некорректные параметры запроса.");
 		reply.code(400).send({
 			error: errorCode ?? "ValidationError",
-			message: errorMessage ?? "Некорректные параметры запроса.",
+			message: resolvedMessage,
 			issues: parsed.error.issues,
 		});
 		return { ok: false };

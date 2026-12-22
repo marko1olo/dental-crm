@@ -22,7 +22,10 @@
  */
 
 import { loadAdditionalServerEnv } from "./loadServerEnv.js";
-import { assertRequiredEnv } from "./requiredEnv.js";
+import {
+	assertPersistenceModeOnBoot,
+	assertRequiredEnv,
+} from "./requiredEnv.js";
 
 /*
  * Файлы окружения читаются до проверки: иначе значения из `.env` в корне
@@ -31,4 +34,5 @@ import { assertRequiredEnv } from "./requiredEnv.js";
  * безопасен — значения только дозаписываются, уже заданные не перетираются.
  */
 loadAdditionalServerEnv();
+assertPersistenceModeOnBoot();
 assertRequiredEnv();

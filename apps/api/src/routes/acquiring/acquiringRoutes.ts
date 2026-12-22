@@ -38,10 +38,15 @@ import {
 	safeBigIntToNumber,
 } from "../../services/acquiring/index.js";
 
-const ACQUIRING_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+const ACQUIRING_WRITE_AUTH_OPTIONS = {
+	requireStaffToken: true,
 	// n8n-нода Dente шлёт Bearer dnt_live_... на этот маршрут: доступ по
 	// скоупу ключа (finance:write), а не по роли.
+	allowOpenApiKey: true,
+} as const;
+
+const ACQUIRING_READ_AUTH_OPTIONS = {
+	allowClinicTokenWithoutStaff: true,
 	allowOpenApiKey: true,
 } as const;
 
@@ -172,7 +177,7 @@ export async function registerAcquiringRoutes(
 		method: "POST",
 		path: "/api/acquiring/payments",
 		permission: "finance.write",
-		authOptions: ACQUIRING_AUTH_OPTIONS,
+		authOptions: ACQUIRING_WRITE_AUTH_OPTIONS,
 		bodySchema: createAcquiringPaymentBodySchema,
 		handler: async ({ organizationId, body, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
@@ -278,7 +283,7 @@ export async function registerAcquiringRoutes(
 		method: "GET",
 		path: "/api/acquiring/payments/:provider/:providerPaymentId/status",
 		permission: "finance.read",
-		authOptions: ACQUIRING_AUTH_OPTIONS,
+		authOptions: ACQUIRING_READ_AUTH_OPTIONS,
 		paramsSchema: paymentIdParamsSchema,
 		handler: async ({ organizationId, params, request, reply }) => {
 			try {
@@ -343,7 +348,7 @@ export async function registerAcquiringRoutes(
 		method: "POST",
 		path: "/api/acquiring/payments/:provider/:providerPaymentId/refund",
 		permission: "finance.write",
-		authOptions: ACQUIRING_AUTH_OPTIONS,
+		authOptions: ACQUIRING_WRITE_AUTH_OPTIONS,
 		paramsSchema: paymentIdParamsSchema,
 		bodySchema: refundAcquiringBodySchema,
 		handler: async ({ organizationId, params, body, request, reply }) => {
@@ -417,7 +422,7 @@ export async function registerAcquiringRoutes(
 		method: "POST",
 		path: "/api/acquiring/probe/:provider",
 		permission: "settings.write",
-		authOptions: ACQUIRING_AUTH_OPTIONS,
+		authOptions: ACQUIRING_WRITE_AUTH_OPTIONS,
 		paramsSchema: providerParamSchema,
 		handler: async ({ organizationId, params, reply }) => {
 			try {

@@ -331,6 +331,26 @@ function formatEnvFailure(problems: readonly EnvProblem[]): string {
  * В режиме разработки и в автоматических прогонах только предупреждает: ломать
  * разработку и набор тестов эта проверка не должна.
  */
+/**
+ * Запрещает запуск с `DENTAL_STATE_PERSISTENCE=off|memory` вне явного `development`
+ * или `test` (включая пустой/незаданный `NODE_ENV`, `staging` и `production`).
+ */
+export function assertPersistenceModeOnBoot(
+	env: NodeJS.ProcessEnv = process.env,
+): void {
+	const rawPersistence = env.DENTAL_STATE_PERSISTENCE?.trim().toLowerCase();
+	if (
+		(rawPersistence === "off" || rawPersistence === "memory") &&
+		!isDevelopmentEnvironment(env)
+	) {
+		const rawEnv = env.NODE_ENV?.trim();
+		const envLabel = rawEnv ? rawEnv : "не задано";
+		throw new Error(
+			`ОТКАЗ ПРИ СТАРТЕ: DENTAL_STATE_PERSISTENCE=${rawPersistence} запрещён вне NODE_ENV=development|test (текущее значение NODE_ENV: ${envLabel}).`,
+		);
+	}
+}
+
 export function assertRequiredEnv(env: NodeJS.ProcessEnv = process.env): void {
 	const problems = collectEnvProblems(env);
 	if (problems.length === 0) return;

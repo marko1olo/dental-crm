@@ -211,7 +211,7 @@ export function registerShiftReconciliationRoutes(app: FastifyInstance): void {
 		method: "POST",
 		path: "/api/fiscal/x-report",
 		permission: "finance.write",
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { requireStaffToken: true },
 		handler: handlePostXReport,
 	});
 	defineTenantQuery(app, {

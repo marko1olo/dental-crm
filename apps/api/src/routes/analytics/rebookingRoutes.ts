@@ -64,6 +64,9 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 	const executiveAuthOptions = {
 		allowClinicTokenWithoutStaff: true,
 	} as const;
+	const executiveWriteAuthOptions = {
+		requireStaffToken: true,
+	} as const;
 	const executivePermission = {
 		customCheck: async (
 			_principal: unknown,
@@ -655,7 +658,7 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 		method: "POST",
 		path: "/api/analytics/rebooking-conversion",
 		permission: executivePermission,
-		authOptions: executiveAuthOptions,
+		authOptions: executiveWriteAuthOptions,
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			try {

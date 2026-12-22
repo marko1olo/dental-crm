@@ -29,11 +29,10 @@ const BILLING_READ_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
 } as const;
 
-// Money mutations (finance.write) must never pass through the admin-secret header
-// bypass: an audit record for a real money movement needs a real staff identity
-// (getRequestIdentity returns null on the bypass), so mutations keep the bypass off.
+// Money mutations (finance.write) require a real staff identity (never a bare
+// clinic token or admin-secret header bypass) so audit trails stay attributable.
 const BILLING_MUTATION_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
 } as const;
 
 const billingInvoiceParamsSchema = z

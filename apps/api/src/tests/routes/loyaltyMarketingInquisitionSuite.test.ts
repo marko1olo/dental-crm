@@ -34,6 +34,8 @@ import { registerMarketingRoutes } from "../../routes/marketing.js";
 import { calculateRealMarketingCohorts } from "../../services/marketing/marketingCohortService.js";
 import { verifyFamilySpendAuthorization } from "../../services/familyWallet/modules/familySpendAuthorization.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { invalidateStaffSessionCache, STAFF_TOKEN_HEADER } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -52,6 +54,7 @@ const REFEREE_PATIENT_ID = fixtureUuid(NAMESPACE, 4);
 const DOCTOR_ID = fixtureUuid(NAMESPACE, 5);
 const FAMILY_GROUP_ID = fixtureUuid(NAMESPACE, 6);
 const CASH_BOX_ID = fixtureUuid(NAMESPACE, 7);
+const OWNER_ID = fixtureUuid(NAMESPACE, 8);
 
 const clinicToken = signToken(
 	{ organizationId: ORG_ID, role: "clinic" },
@@ -66,6 +69,7 @@ const ORG_HEADERS = {
 describe("Loyalty, Family Wallet & RFM Marketing Inquisition Suite [LOY-02..11]", () => {
 	let app: FastifyInstance;
 	let databaseAvailable = true;
+	let staffHeaders: Record<string, string> = ORG_HEADERS;
 
 	before(async () => {
 		try {
@@ -90,6 +94,14 @@ describe("Loyalty, Family Wallet & RFM Marketing Inquisition Suite [LOY-02..11]"
 					fullName: "Доктор Васильев П.К.",
 					role: "doctor",
 					email: "vasiliev@loyalty.local",
+					isActive: true,
+				});
+				await tx.insert(users).values({
+					id: OWNER_ID,
+					organizationId: ORG_ID,
+					fullName: "Владелец Лояльности",
+					role: "owner",
+					email: "owner-inq@loyalty.local",
 					isActive: true,
 				});
 
@@ -154,9 +166,25 @@ describe("Loyalty, Family Wallet & RFM Marketing Inquisition Suite [LOY-02..11]"
 		await registerLoyaltyRoutes(app);
 		await registerMarketingRoutes(app);
 		await app.ready();
+		if (databaseAvailable) {
+			const session = await issueStaffSession({
+				organizationId: ORG_ID,
+				user: {
+					id: OWNER_ID,
+					role: "owner",
+					fullName: "Владелец Лояльности",
+				},
+			});
+			staffHeaders = {
+				...ORG_HEADERS,
+				[STAFF_TOKEN_HEADER]: session.staffToken,
+				authorization: `Bearer ${session.staffToken}`,
+			};
+		}
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(OWNER_ID);
 		if (databaseAvailable) {
 			try {
 				await purgeFixtureOrganizations([ORG_ID]);
@@ -497,11 +525,26 @@ describe("Loyalty, Family Wallet & RFM Marketing Inquisition Suite [LOY-02..11]"
 	test("7. [LOY-02 Two-Phase Hold] Тестирование фаз холдирования, подтверждения и отката баллов (/hold, /confirm, /release)", async () => {
 		if (!databaseAvailable) return;
 
+		// Голый clinic_token без staff-сессии должен получать 401
+		const unauthHoldRes = await app.inject({
+			method: "POST",
+			url: "/api/loyalty/hold",
+			headers: ORG_HEADERS,
+			payload: {
+				patientId: HEAD_PATIENT_ID,
+				invoiceAmountRub: 5000,
+				pointsToHold: 500,
+				allowFullCoverage: true,
+				description: "Попытка без staff-токена",
+			},
+		});
+		assert.equal(unauthHoldRes.statusCode, 401, unauthHoldRes.body);
+
 		// 1. Hold 500 баллов
 		const holdRes = await app.inject({
 			method: "POST",
 			url: "/api/loyalty/hold",
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 			payload: {
 				patientId: HEAD_PATIENT_ID,
 				invoiceAmountRub: 5000,
@@ -522,7 +565,7 @@ describe("Loyalty, Family Wallet & RFM Marketing Inquisition Suite [LOY-02..11]"
 		const confirmRes = await app.inject({
 			method: "POST",
 			url: "/api/loyalty/confirm",
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 			payload: {
 				holdId: holdBody.holdId,
 			},
@@ -538,7 +581,7 @@ describe("Loyalty, Family Wallet & RFM Marketing Inquisition Suite [LOY-02..11]"
 		const holdRes2 = await app.inject({
 			method: "POST",
 			url: "/api/loyalty/hold",
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 			payload: {
 				patientId: HEAD_PATIENT_ID,
 				invoiceAmountRub: 3000,
@@ -553,7 +596,7 @@ describe("Loyalty, Family Wallet & RFM Marketing Inquisition Suite [LOY-02..11]"
 		const releaseRes = await app.inject({
 			method: "POST",
 			url: "/api/loyalty/release",
-			headers: ORG_HEADERS,
+			headers: staffHeaders,
 			payload: {
 				holdId: hold2.holdId,
 				reason: "Клиент передумал",

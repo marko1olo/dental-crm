@@ -30,7 +30,7 @@ import { clinicTimeZone } from "../../../services/reports/managerReports/timezon
 import { acceptanceWaybillBodySchema } from "../types.js";
 
 const INVENTORY_WRITE_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
 } as const;
 
 // =========================================================================

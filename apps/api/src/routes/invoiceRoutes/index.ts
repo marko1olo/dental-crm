@@ -17,7 +17,7 @@ export { handleValidatePlan, handleGenerateInvoiceFromPlan };
 export * from "./types.js";
 
 const INVOICE_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
 } as const;
 
 export async function registerInvoiceRoutes(app: FastifyInstance) {

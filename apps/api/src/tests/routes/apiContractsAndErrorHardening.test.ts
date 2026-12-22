@@ -227,10 +227,20 @@ describe("Fastify API Route Contracts & Error Hardening (CWE-209 & SQL 22P02 Def
 	// ==========================================
 	describe("2. Billing & Finance Contracts", () => {
 		test("POST /api/invoices/not-a-uuid/pay returns 400 BillingValidationError (not 500)", async () => {
-			const res = await app.inject({
+			const bareRes = await app.inject({
 				method: "POST",
 				url: "/api/invoices/not-a-uuid/pay",
 				headers: clinicHeaders,
+				payload: {
+					amountRub: 1500,
+				},
+			});
+			assert.strictEqual(bareRes.statusCode, 401);
+
+			const res = await app.inject({
+				method: "POST",
+				url: "/api/invoices/not-a-uuid/pay",
+				headers: staffHeaders,
 				payload: {
 					amountRub: 1500,
 				},

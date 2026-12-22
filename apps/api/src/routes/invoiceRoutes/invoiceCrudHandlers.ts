@@ -17,8 +17,12 @@ export {
 	handleUpdateInvoice,
 };
 
-const INVOICE_CRUD_AUTH_OPTIONS = {
+const INVOICE_CRUD_READ_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
+} as const;
+
+const INVOICE_CRUD_WRITE_AUTH_OPTIONS = {
+	requireStaffToken: true,
 } as const;
 
 export async function registerInvoiceCrudRoutes(app: FastifyInstance): Promise<void> {
@@ -26,7 +30,7 @@ export async function registerInvoiceCrudRoutes(app: FastifyInstance): Promise<v
 		method: "GET",
 		path: "/api/invoices/pending",
 		permission: { anyOf: ["finance.read", "clinical.read"] },
-		authOptions: INVOICE_CRUD_AUTH_OPTIONS,
+		authOptions: INVOICE_CRUD_READ_AUTH_OPTIONS,
 		handler: async ({ request, reply }) => handlePendingInvoices(request, reply),
 	});
 
@@ -35,7 +39,7 @@ export async function registerInvoiceCrudRoutes(app: FastifyInstance): Promise<v
 			method: "GET",
 			path,
 			permission: { anyOf: ["finance.read", "clinical.read"] },
-			authOptions: INVOICE_CRUD_AUTH_OPTIONS,
+			authOptions: INVOICE_CRUD_READ_AUTH_OPTIONS,
 			handler: async ({ request, reply }) => handleListInvoices(request, reply),
 		});
 	}
@@ -48,7 +52,7 @@ export async function registerInvoiceCrudRoutes(app: FastifyInstance): Promise<v
 			method: "POST",
 			path,
 			permission: { anyOf: ["finance.write", "clinical.write"] },
-			authOptions: INVOICE_CRUD_AUTH_OPTIONS,
+			authOptions: INVOICE_CRUD_WRITE_AUTH_OPTIONS,
 			idempotency: "optional_header",
 			handler: async ({ request, reply }) => handleCreateInvoice(request, reply),
 		});
@@ -59,14 +63,14 @@ export async function registerInvoiceCrudRoutes(app: FastifyInstance): Promise<v
 			method: "GET",
 			path,
 			permission: { anyOf: ["finance.read", "clinical.read"] },
-			authOptions: INVOICE_CRUD_AUTH_OPTIONS,
+			authOptions: INVOICE_CRUD_READ_AUTH_OPTIONS,
 			handler: async ({ request, reply }) => handleGetInvoiceById(request, reply),
 		});
 		defineTenantMutation(app, {
 			method: "PATCH",
 			path,
 			permission: { anyOf: ["finance.write", "clinical.write"] },
-			authOptions: INVOICE_CRUD_AUTH_OPTIONS,
+			authOptions: INVOICE_CRUD_WRITE_AUTH_OPTIONS,
 			idempotency: "optional_header",
 			handler: async ({ request, reply }) => handleUpdateInvoice(request, reply),
 		});
@@ -74,7 +78,7 @@ export async function registerInvoiceCrudRoutes(app: FastifyInstance): Promise<v
 			method: "PUT",
 			path,
 			permission: { anyOf: ["finance.write", "clinical.write"] },
-			authOptions: INVOICE_CRUD_AUTH_OPTIONS,
+			authOptions: INVOICE_CRUD_WRITE_AUTH_OPTIONS,
 			idempotency: "exempt_idempotent_put_or_delete",
 			handler: async ({ request, reply }) => handleUpdateInvoice(request, reply),
 		});
