@@ -1,3 +1,5 @@
+import { escapeHtml } from "@dental/shared";
+
 export const CLASS_B_HTML_STYLES = `
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 12px; color: #000; margin: 20px; line-height: 1.4; }
   .title { text-align: center; font-size: 14px; font-weight: bold; margin-bottom: 4px; }
@@ -24,13 +26,13 @@ export function renderClassBMetaTable(
 ): string {
 	return `
   <table class="meta-grid">
-    <tr><td class="label">Медицинская организация:</td><td>${clinicName}</td></tr>
-    <tr><td class="label">Дата и время закрытия смены:</td><td>${actDate}</td></tr>
-    <tr><td class="label">Номер пломбы-стяжки:</td><td><strong>${sealNumber}</strong></td></tr>
-    <tr><td class="label">Штрихкод упаковки / контейнера:</td><td><code>${barcode}</code></td></tr>
+    <tr><td class="label">Медицинская организация:</td><td>${escapeHtml(clinicName)}</td></tr>
+    <tr><td class="label">Дата и время закрытия смены:</td><td>${escapeHtml(actDate)}</td></tr>
+    <tr><td class="label">Номер пломбы-стяжки:</td><td><strong>${escapeHtml(sealNumber)}</strong></td></tr>
+    <tr><td class="label">Штрихкод упаковки / контейнера:</td><td><code>${escapeHtml(barcode)}</code></td></tr>
     <tr><td class="label">Вид тары и упаковки:</td><td>Желтый непрокалываемый контейнер для колюще-режущих отходов / желтый пакет Класса Б</td></tr>
-    <tr><td class="label">Ответственное лицо:</td><td>${staffPosition} — <strong>${staffName}</strong></td></tr>
-    <tr><td class="label">Регламент дезинфекции (СанПиН):</td><td>${disinfectionProtocol}</td></tr>
+    <tr><td class="label">Ответственное лицо:</td><td>${escapeHtml(staffPosition)} — <strong>${escapeHtml(staffName)}</strong></td></tr>
+    <tr><td class="label">Регламент дезинфекции (СанПиН):</td><td>${escapeHtml(disinfectionProtocol)}</td></tr>
   </table>`;
 }
 
@@ -40,7 +42,7 @@ export function renderClassBSignatures(position: string, name: string): string {
     <div class="sig-block">
       <div>Ответственный за сбор медотходов смены:</div>
       <div class="sig-line"></div>
-      <div style="font-size: 10px; color: #666; margin-top: 4px;">(${position} / ${name})</div>
+      <div style="font-size: 10px; color: #666; margin-top: 4px;">(${escapeHtml(position)} / ${escapeHtml(name)})</div>
     </div>
     <div class="sig-block">
       <div>Спецоператор по вывозу медотходов:</div>

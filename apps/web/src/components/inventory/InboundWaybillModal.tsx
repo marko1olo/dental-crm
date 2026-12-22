@@ -123,8 +123,6 @@ export interface InboundWaybillModalProps {
 export type WarehouseInboundInvoiceModalProps = InboundWaybillModalProps;
 export type AcceptanceWaybillsModalProps = InboundWaybillModalProps;
 
-const DEFAULT_SUPPLIERS = getCanonicalDentalSuppliers(true).map((s) => s.name);
-
 const PRESETS = [
 	{ label: "Септанест", items: [{ name: "Септанест с адреналином 1:100 000 (50 карпул/уп)", quantity: 5, priceRub: 5400, unit: "упак", lot: "SEPT-2026-A", exp: "2028-12-31" }] },
 	{ label: "Filtek", items: [{ name: "Filtek Ultimate A2 (шприц 4г)", quantity: 10, priceRub: 3200, unit: "шт.", lot: "FLTK-2026-X", exp: "2027-10-31" }] },
@@ -539,8 +537,8 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 							data-testid="inbound-invoice-supplier-input"
 						/>
 						<datalist id={`sup-list-${defaultId}`}>
-							{DEFAULT_SUPPLIERS.map((s) => (
-								<option key={s} value={s}>{s}</option>
+							{getCanonicalDentalSuppliers().map((s) => (
+								<option key={s.id} value={s.name}>{s.name}</option>
 							))}
 						</datalist>
 					</div>

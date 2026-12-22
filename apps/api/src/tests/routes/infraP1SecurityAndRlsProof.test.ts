@@ -227,19 +227,42 @@ describe("Infra P1 Security, routeFactories, RLS & BoundedTtlMap Proof", () => {
 		assert.equal(ownerGet.statusCode, 200);
 	});
 
-	test("P1-4: backupRoutes blocks bare clinicToken (401) and non-owner staff (403)", async () => {
-		for (const [method, url, payload] of [
-			["GET", "/api/settings/backup/list", undefined],
-			["POST", "/api/settings/backup/create", {}],
-			["POST", "/api/settings/backup/restore", { filename: `org_${ORG_ID}_test.dentalbackup` }],
-		] as const) {
-			const bareRes = await app.inject({
-				method,
-				url,
-				headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
-				...(payload !== undefined ? { payload } : {}),
-			});
-			assert.equal(bareRes.statusCode, 401, `${method} ${url} must reject bare clinicToken`);
+	test("P1-4: backupRoutes blocks bare clinicToken (401), admin-secret without staffToken (401), and non-owner staff (403)", async () => {
+		const prevAdminSecret = process.env.DENTE_CLINICAL_ADMIN_SECRET;
+		const syntheticAdminSecret = "synthetic-backup-admin-secret-".padEnd(40, "z");
+		process.env.DENTE_CLINICAL_ADMIN_SECRET = syntheticAdminSecret;
+		try {
+			for (const [method, url, payload] of [
+				["GET", "/api/settings/backup/list", undefined],
+				["POST", "/api/settings/backup/create", {}],
+				["POST", "/api/settings/backup/restore", { filename: `org_${ORG_ID}_test.dentalbackup` }],
+			] as const) {
+				const bareRes = await app.inject({
+					method,
+					url,
+					headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+					...(payload !== undefined ? { payload } : {}),
+				});
+				assert.equal(bareRes.statusCode, 401, `${method} ${url} must reject bare clinicToken`);
+
+				const adminSecretOnlyRes = await app.inject({
+					method,
+					url,
+					headers: {
+						[CLINIC_TOKEN_HEADER]: clinicToken,
+						"x-dente-admin-secret": syntheticAdminSecret,
+					},
+					...(payload !== undefined ? { payload } : {}),
+				});
+				assert.equal(
+					adminSecretOnlyRes.statusCode,
+					401,
+					`${method} ${url} must reject admin-secret bypass without staffToken`,
+				);
+			}
+		} finally {
+			if (prevAdminSecret === undefined) delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
+			else process.env.DENTE_CLINICAL_ADMIN_SECRET = prevAdminSecret;
 		}
 
 		const adminCreate = await app.inject({

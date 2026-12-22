@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { z } from "zod";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { showToast } from "../../GlobalToast";
@@ -7,6 +9,177 @@ import type {
 	CommunicationSettings, DeliveryCommQueries, GatewayStatus, MessageDeliveryConsoleProps,
 	OutboxItem, TemplateItem, TemplateVariable,
 } from "./types";
+
+const gatewayChannelSchema = z.object({
+	configured: z.boolean(),
+	provider: z.string().nullable().optional(),
+	sender: z.string().nullable().optional(),
+	balance: z.object({ amount: z.number(), currency: z.string() }).nullable().optional(),
+	balanceError: z.string().nullable().optional(),
+	host: z.string().nullable().optional(),
+	from: z.string().nullable().optional(),
+	requireTls: z.boolean().optional(),
+	detail: z.string().optional(),
+}).passthrough();
+
+const gatewayStatusSchema = z.object({
+	channels: z.record(z.string(), gatewayChannelSchema.optional()).optional(),
+	automaticSending: z.object({
+		enabled: z.boolean(),
+		intervalSeconds: z.number().nullable().optional(),
+		batchSize: z.number().nullable().optional(),
+		detail: z.string().optional(),
+		enableWith: z.string().optional(),
+		waiting: z.number(),
+		oldestWaitingAt: z.string().nullable().optional(),
+	}).passthrough().optional(),
+	deliverableChannels: z.array(z.string()).optional(),
+	overallReady: z.boolean().optional(),
+}).passthrough();
+
+const templateItemSchema = z.object({
+	id: z.string(),
+	title: z.string(),
+	channel: z.string(),
+	intent: z.string(),
+	body: z.string(),
+	variables: z.array(z.string()),
+	isActive: z.boolean(),
+}).passthrough();
+
+const outboxItemSchema = z.object({
+	id: z.string(),
+	channel: z.string(),
+	intent: z.string(),
+	status: z.string(),
+	recipientAddress: z.string(),
+	body: z.string(),
+	attempts: z.number(),
+	maxAttempts: z.number(),
+	sentAt: z.string().nullable(),
+	createdAt: z.string(),
+	nextAttemptAt: z.string(),
+	lastErrorClass: z.string().nullable(),
+	lastErrorMessage: z.string().nullable(),
+}).passthrough();
+
+const communicationSettingsSchema = z.object({
+	timezone: z.string(),
+	quietHoursStartMinute: z.number(),
+	quietHoursEndMinute: z.number(),
+	deferServiceInQuietHours: z.boolean(),
+	blockMarketingInQuietHours: z.boolean(),
+	dailyLimitPerPatient: z.number(),
+	channelFallback: z.array(z.string()),
+	appointmentReminderEnabled: z.boolean(),
+	appointmentReminderLeadHours: z.array(z.number()),
+	appointmentReminderWindowMinutes: z.number(),
+}).passthrough();
+
+const variableItemSchema = z.object({
+	key: z.string().trim().min(1),
+	label: z.string(),
+	example: z.string().optional(),
+	phi: z.boolean().optional(),
+}).passthrough();
+
+export interface ValidatedDeliveryResponses {
+	readonly gateway: GatewayStatus;
+	readonly templates: TemplateItem[];
+	readonly outboxItems: OutboxItem[];
+	readonly summary: Record<string, number>;
+	readonly settings: CommunicationSettings | null;
+	readonly variables: TemplateVariable[];
+	readonly quota: { remaining: number; smsQuotaLimit: number } | null;
+}
+
+export function validateDeliveryResponses(raw: {
+	readonly gateway: unknown;
+	readonly templates: unknown;
+	readonly outbox: unknown;
+	readonly settings: unknown;
+	readonly variables: unknown;
+	readonly quota: unknown;
+}): ValidatedDeliveryResponses {
+	const gwParsed = gatewayStatusSchema.safeParse(raw.gateway);
+	if (!gwParsed.success) {
+		throw new Error("Сервер вернул некорректный статус каналов отправки.");
+	}
+	const gateway: GatewayStatus = {
+		...(gwParsed.data.channels !== undefined ? { channels: gwParsed.data.channels } : {}),
+		...(gwParsed.data.automaticSending !== undefined ? { automaticSending: gwParsed.data.automaticSending } : {}),
+		...(gwParsed.data.deliverableChannels !== undefined ? { deliverableChannels: gwParsed.data.deliverableChannels } : {}),
+		...(gwParsed.data.overallReady !== undefined ? { overallReady: gwParsed.data.overallReady } : {}),
+	};
+
+	const tplRec = isPlainRecord(raw.templates) ? raw.templates : null;
+	const outRec = isPlainRecord(raw.outbox) ? raw.outbox : null;
+	const setRec = isPlainRecord(raw.settings) ? raw.settings : null;
+	const varRec = isPlainRecord(raw.variables) ? raw.variables : null;
+	const quotaRec = isPlainRecord(raw.quota) ? raw.quota : null;
+
+	const templates: TemplateItem[] = [];
+	if (tplRec && Array.isArray(tplRec.templates)) {
+		for (const item of tplRec.templates) {
+			const parsed = templateItemSchema.safeParse(item);
+			if (parsed.success) templates.push(parsed.data);
+		}
+	}
+
+	const outboxItems: OutboxItem[] = [];
+	if (outRec && Array.isArray(outRec.items)) {
+		for (const item of outRec.items) {
+			const parsed = outboxItemSchema.safeParse(item);
+			if (parsed.success) outboxItems.push(parsed.data);
+		}
+	}
+
+	const rawSummary = outRec && isPlainRecord(outRec.summary) ? outRec.summary : {};
+	const summary: Record<string, number> = {};
+	for (const [k, v] of Object.entries(rawSummary)) {
+		if (typeof v === "number" && Number.isFinite(v)) {
+			summary[k] = v;
+		}
+	}
+
+	const settingsParsed = setRec ? communicationSettingsSchema.safeParse(setRec.settings) : null;
+	const settings: CommunicationSettings | null =
+		settingsParsed && settingsParsed.success ? settingsParsed.data : null;
+
+	const variables: TemplateVariable[] = [];
+	if (varRec && Array.isArray(varRec.variables)) {
+		for (const item of varRec.variables) {
+			const parsed = variableItemSchema.safeParse(item);
+			if (parsed.success) {
+				variables.push({
+					key: parsed.data.key,
+					label: parsed.data.label,
+					example: parsed.data.example ?? "",
+					phi: parsed.data.phi ?? false,
+				});
+			}
+		}
+	}
+
+	const quota =
+		quotaRec &&
+		typeof quotaRec.remaining === "number" &&
+		Number.isFinite(quotaRec.remaining) &&
+		typeof quotaRec.smsQuotaLimit === "number" &&
+		Number.isFinite(quotaRec.smsQuotaLimit)
+			? { remaining: quotaRec.remaining, smsQuotaLimit: quotaRec.smsQuotaLimit }
+			: null;
+
+	return {
+		gateway,
+		templates,
+		outboxItems,
+		summary,
+		settings,
+		variables,
+		quota,
+	};
+}
 
 export function useDeliveryDataFetch(
 	commQueries: DeliveryCommQueries | null | undefined,
@@ -69,35 +242,44 @@ export function useDeliveryDataFetch(
 				fetchQuota ? fetchQuota() : dummyRes({ remaining: 0, smsQuotaLimit: 0 }),
 			]);
 
-			const rawGateway = await readJson<GatewayStatus>(gwRes);
-			const hasConfigured = Object.values(rawGateway?.channels ?? {}).some((ch) => ch?.configured);
+			const [rawGatewayPayload, tplPayload, outPayload, setPayload, varPayload, qPayload] = await Promise.all([
+				readJson<unknown>(gwRes),
+				readJson<unknown>(tplRes),
+				readJson<unknown>(outRes),
+				readJson<unknown>(setRes),
+				readJson<unknown>(varRes),
+				readJson<unknown>(qRes),
+			]);
+			const validated = validateDeliveryResponses({
+				gateway: rawGatewayPayload,
+				templates: tplPayload,
+				outbox: outPayload,
+				settings: setPayload,
+				variables: varPayload,
+				quota: qPayload,
+			});
+			const hasConfigured = Object.values(validated.gateway.channels ?? {}).some((ch) => ch?.configured);
 			const gatewayData: GatewayStatus = !hasConfigured && isDemoShowcaseMode()
 				? {
-						...rawGateway,
+						...validated.gateway,
 						channels: {
-							...rawGateway.channels,
+							...validated.gateway.channels,
 							sms: { configured: true, provider: "SMS.RU", sender: "DENTE", balance: { amount: 4850, currency: "₽" }, balanceError: null },
 							whatsapp: { configured: true },
 							telegram: { configured: true },
-							email: rawGateway.channels?.email ?? { configured: true, host: "smtp.dente-demo.ru", from: "clinic@dente-demo.ru", requireTls: true },
+							email: validated.gateway.channels?.email ?? { configured: true, host: "smtp.dente-demo.ru", from: "clinic@dente-demo.ru", requireTls: true },
 						},
-						automaticSending: { ...(rawGateway.automaticSending ?? { waiting: 0, oldestWaitingAt: null }), enabled: true },
+						automaticSending: { ...(validated.gateway.automaticSending ?? { waiting: 0, oldestWaitingAt: null }), enabled: true },
 					}
-				: rawGateway;
-
-			const tplData = await readJson<{ templates: TemplateItem[] }>(tplRes);
-			const outData = await readJson<{ items: OutboxItem[]; summary: Record<string, number> }>(outRes);
-			const setData = await readJson<{ settings: CommunicationSettings }>(setRes);
-			const varData = await readJson<{ variables: TemplateVariable[] }>(varRes);
-			const qData = await readJson<{ remaining: number; smsQuotaLimit: number }>(qRes);
+				: validated.gateway;
 
 			setGateways(gatewayData);
-			setTemplates(tplData.templates);
-			setOutbox(outData.items);
-			setSummary(outData.summary);
-			setSettings(setData.settings);
-			setVariableCatalog(Array.isArray(varData.variables) ? varData.variables.filter((v) => v && typeof v.key === "string" && v.key.trim().length > 0 && typeof v.label === "string") : []);
-			setUisQuota(qData);
+			setTemplates(validated.templates);
+			setOutbox(validated.outboxItems);
+			setSummary(validated.summary);
+			setSettings(validated.settings);
+			setVariableCatalog(validated.variables);
+			setUisQuota(validated.quota);
 		} catch (error) {
 			if (isDemoShowcaseMode()) {
 				setGateways({
@@ -122,7 +304,7 @@ export function useDeliveryDataFetch(
 				setLoadError(null);
 				return;
 			}
-			showToast(actionFailureToast("Ошибка выполнения операции", extractHttpStatus(error)), "error");
+			showToast(actionFailureToast("Не удалось загрузить данные отправки сообщений", extractHttpStatus(error)), "error");
 			setLoadError(error instanceof Error ? error.message : String(error));
 		}
 	}, [statusFilter, commQueries]);

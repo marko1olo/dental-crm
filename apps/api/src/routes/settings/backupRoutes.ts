@@ -112,7 +112,6 @@ async function mapWithConcurrency<T, R>(
 export function registerBackupRoutes(app: FastifyInstance): void {
 	const backupAuthOptions = {
 		requireStaffToken: true,
-		allowAdminSecretBypass: true,
 	} as const;
 
 	/**
@@ -523,8 +522,8 @@ export function registerBackupRoutes(app: FastifyInstance): void {
 					success: false,
 					error: isIntegrityOrTenantErr ? "BackupIntegrityFailed" : "BackupRestoreFailed",
 					message: isIntegrityOrTenantErr
-						? "Архив повреждён, подделан или не принадлежит данной клинике; изменения в БД полностью отменены."
-						: "Ошибка восстановления резервной копии; изменения в БД отменены.",
+						? "Архив повреждён, подделан или не принадлежит этой клинике; изменения в базе данных полностью отменены."
+						: "Ошибка восстановления резервной копии; изменения в базе данных отменены.",
 				});
 			} finally {
 				try {

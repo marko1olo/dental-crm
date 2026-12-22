@@ -1,9 +1,26 @@
-import { CLASS_B_WEIGHT_ESTIMATES } from "@dental/shared";
+import { CLASS_B_WEIGHT_ESTIMATES, escapeHtml } from "@dental/shared";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import {
+	resolveInventoryClinicPrintMeta,
+	resolveInventoryClinicTimeZone,
+} from "../clinicDateHelpers.js";
 import {
 	CLASS_B_HTML_STYLES,
 	renderClassBMetaTable,
 	renderClassBSignatures,
 } from "./classBWasteHtmlTemplate.js";
+
+function formatActDateForPrint(actDate: string, clinicTimezone?: string | null): string {
+	const trimmed = String(actDate ?? "").trim();
+	if (/^\d{4}-\d{2}-\d{2}T/.test(trimmed)) {
+		const parsedMs = Date.parse(trimmed);
+		if (Number.isFinite(parsedMs)) {
+			const tz = resolveInventoryClinicTimeZone(clinicTimezone);
+			return formatInClinicTz(parsedMs, tz, "DD.MM.YYYY HH:mm");
+		}
+	}
+	return trimmed;
+}
 
 export function formatShiftCloseClassBWasteActHtml(
 	actNumber: string,
@@ -18,15 +35,19 @@ export function formatShiftCloseClassBWasteActHtml(
 	netKg: number,
 	responsibleStaffName: string,
 	responsibleStaffPosition: string,
-	clinicName = "ООО «ДЕНТЕ» СТОМАТОЛОГИЧЕСКАЯ КЛИНИКА",
+	clinicName?: string,
 	options?: {
 		brokenCarpulesCount?: number | undefined;
 		partiallyUsedCarpulesCount?: number | undefined;
 		disinfectionProtocol?: string | undefined;
 		cabinetId?: string | undefined;
 		chairId?: string | undefined;
+		clinicTimezone?: string | null | undefined;
 	},
 ): string {
+	const resolvedClinicName =
+		clinicName?.trim() || resolveInventoryClinicPrintMeta().clinicName;
+	const formattedActDate = formatActDateForPrint(actDate, options?.clinicTimezone);
 	const totalSharps = needlesCount + sharpsCount;
 	const brokenCount = Math.max(0, options?.brokenCarpulesCount ?? 0);
 	const partialCount = Math.max(0, options?.partiallyUsedCarpulesCount ?? 0);
@@ -36,20 +57,22 @@ export function formatShiftCloseClassBWasteActHtml(
 
 	const standardEmptyCount = Math.max(0, carpulesCount - brokenCount - partialCount);
 	const locationInfo = options?.cabinetId
-		? ` • Кабинет: ${options.cabinetId}${options.chairId ? ` (Кресло ${options.chairId})` : ""}`
+		? ` • Кабинет: ${escapeHtml(options.cabinetId)}${options.chairId ? ` (Кресло ${escapeHtml(options.chairId)})` : ""}`
 		: "";
+	const safeActNumber = escapeHtml(actNumber);
+	const safeDisinfectionProtocol = escapeHtml(disinfectionProtocol);
 
 	return `<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<title>Акт утилизации медицинских отходов Класса Б — ${actNumber}</title>
+<title>Акт утилизации медицинских отходов Класса Б — ${safeActNumber}</title>
 <style>${CLASS_B_HTML_STYLES}</style>
 </head>
 <body>
-  <div class="title">АКТ НАКОПЛЕНИЯ И ПЕРЕДАЧИ МЕДИЦИНСКИХ ОТХОДОВ КЛАССА Б № ${actNumber}</div>
+  <div class="title">АКТ НАКОПЛЕНИЯ И ПЕРЕДАЧИ МЕДИЦИНСКИХ ОТХОДОВ КЛАССА Б № ${safeActNumber}</div>
   <div class="subtitle">Учет по СанПиН 2.1.3684-21 и СанПиН 3.3686-21 • Закрытие рабочей смены${locationInfo}</div>
-  ${renderClassBMetaTable(clinicName, actDate, sealNumber, barcode, responsibleStaffPosition, responsibleStaffName, disinfectionProtocol)}
+  ${renderClassBMetaTable(resolvedClinicName, formattedActDate, sealNumber, barcode, responsibleStaffPosition, responsibleStaffName, disinfectionProtocol)}
   <table class="items">
     <thead>
       <tr>
@@ -105,7 +128,7 @@ export function formatShiftCloseClassBWasteActHtml(
   </table>
   <div style="font-size: 11px; color: #444; margin-bottom: 20px;">
     Масса брутто: <strong>${grossKg.toFixed(3)} кг</strong> | Масса тары: <strong>${tareKg.toFixed(3)} кг</strong> | Масса нетто: <strong>${netKg.toFixed(3)} кг</strong>.<br>
-    Дезинфекция проведена в соответствии с СанПиН 2.1.3684-21 и СанПиН 3.3686-21 (${disinfectionProtocol}).
+    Дезинфекция проведена в соответствии с СанПиН 2.1.3684-21 и СанПиН 3.3686-21 (${safeDisinfectionProtocol}).
   </div>
   ${renderClassBSignatures(responsibleStaffPosition, responsibleStaffName)}
 </body>

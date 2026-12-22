@@ -588,6 +588,121 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 				assert.equal(refereeTxs[0]?.clientMutationId, `ref-start:${refRows[0]?.id}:referee`);
 			});
 		});
+
+		it("omits hardcoded clinic.dente.pro URL when unconfigured, uses org patientPortalBaseUrl when set, and escapes HTML in welcomeMessage", async () => {
+			assert.ok(isDbAvailable, "PostgreSQL 18 (127.0.0.1:5432) обязателен для проверки реферальной ссылки и HTML-экранирования");
+			const prevPublicUrl = process.env.PUBLIC_APP_URL;
+			delete process.env.PUBLIC_APP_URL;
+			let savedBaseUrl: string | null = null;
+			let savedReferrerName = "";
+			const botCfgId = `h188-bot-${randomInt(1000, 9999)}`;
+			let insertedCfg = false;
+			try {
+				await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+					const [ref] = await tx
+						.select({ fullName: patients.fullName })
+						.from(patients)
+						.where(and(eq(patients.organizationId, TEST_ORG_ID), eq(patients.id, REFERRER_PATIENT_ID)))
+						.limit(1);
+					savedReferrerName = ref?.fullName ?? "";
+					await tx
+						.update(patients)
+						.set({ fullName: "<script>alert(1)</script>&Друг" })
+						.where(and(eq(patients.organizationId, TEST_ORG_ID), eq(patients.id, REFERRER_PATIENT_ID)));
+
+					const [cfg] = await tx
+						.select({ id: denteTelegramBotConfigs.id, patientPortalBaseUrl: denteTelegramBotConfigs.patientPortalBaseUrl })
+						.from(denteTelegramBotConfigs)
+						.where(and(eq(denteTelegramBotConfigs.organizationId, TEST_ORG_ID), eq(denteTelegramBotConfigs.isActive, true)))
+						.orderBy(desc(denteTelegramBotConfigs.updatedAt))
+						.limit(1);
+					if (cfg) {
+						savedBaseUrl = cfg.patientPortalBaseUrl;
+						await tx
+							.update(denteTelegramBotConfigs)
+							.set({ patientPortalBaseUrl: null })
+							.where(eq(denteTelegramBotConfigs.id, cfg.id));
+					}
+				});
+
+				const unconfiguredRes = await TelegramReferralLoyaltyService.processReferralStart(
+					TEST_ORG_ID,
+					790_000_000 + randomInt(1, 10_000_000),
+					`ref_${REFERRER_PATIENT_ID}`,
+					{ fullName: "Тест Без УРЛ" },
+				);
+				assert.equal(unconfiguredRes.success, true);
+				assert.equal(unconfiguredRes.webAppUrl, "", "Must not emit hardcoded clinic.dente.pro when unconfigured");
+				assert.equal(unconfiguredRes.welcomeMessage.includes("<script>"), false, "Referrer name must be HTML-escaped");
+				assert.ok(unconfiguredRes.welcomeMessage.includes("&lt;script&gt;alert(1)&lt;/script&gt;&amp;Друг"));
+
+				await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+					const [cfg] = await tx
+						.select({ id: denteTelegramBotConfigs.id })
+						.from(denteTelegramBotConfigs)
+						.where(and(eq(denteTelegramBotConfigs.organizationId, TEST_ORG_ID), eq(denteTelegramBotConfigs.isActive, true)))
+						.orderBy(desc(denteTelegramBotConfigs.updatedAt))
+						.limit(1);
+					if (cfg) {
+						await tx
+							.update(denteTelegramBotConfigs)
+							.set({ patientPortalBaseUrl: "https://portal.my-clinic.example/" })
+							.where(eq(denteTelegramBotConfigs.id, cfg.id));
+					} else {
+						await tx.insert(denteTelegramBotConfigs).values({
+							organizationId: TEST_ORG_ID,
+							clinicId: CLINIC_ID,
+							botConfigId: botCfgId,
+							mode: "clinic_owned_bot",
+							patientPortalBaseUrl: "https://portal.my-clinic.example/",
+							isActive: true,
+						});
+						insertedCfg = true;
+					}
+				});
+
+				const configuredRes = await TelegramReferralLoyaltyService.processReferralStart(
+					TEST_ORG_ID,
+					795_000_000 + randomInt(1, 10_000_000),
+					`ref_${REFERRER_PATIENT_ID}`,
+					{ fullName: "Тест С УРЛ" },
+				);
+				assert.equal(configuredRes.success, true);
+				assert.ok(
+					configuredRes.webAppUrl.startsWith("https://portal.my-clinic.example/#/portal/tgapp?org="),
+					`Expected org portal URL, got ${configuredRes.webAppUrl}`,
+				);
+			} finally {
+				if (prevPublicUrl === undefined) delete process.env.PUBLIC_APP_URL;
+				else process.env.PUBLIC_APP_URL = prevPublicUrl;
+				await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+					if (savedReferrerName) {
+						await tx
+							.update(patients)
+							.set({ fullName: savedReferrerName })
+							.where(and(eq(patients.organizationId, TEST_ORG_ID), eq(patients.id, REFERRER_PATIENT_ID)));
+					}
+					if (insertedCfg) {
+						await tx
+							.delete(denteTelegramBotConfigs)
+							.where(and(eq(denteTelegramBotConfigs.organizationId, TEST_ORG_ID), eq(denteTelegramBotConfigs.botConfigId, botCfgId)));
+					} else {
+						const [cfg] = await tx
+							.select({ id: denteTelegramBotConfigs.id })
+							.from(denteTelegramBotConfigs)
+							.where(and(eq(denteTelegramBotConfigs.organizationId, TEST_ORG_ID), eq(denteTelegramBotConfigs.isActive, true)))
+							.orderBy(desc(denteTelegramBotConfigs.updatedAt))
+							.limit(1);
+						if (cfg) {
+							await tx
+								.update(denteTelegramBotConfigs)
+								.set({ patientPortalBaseUrl: savedBaseUrl })
+								.where(eq(denteTelegramBotConfigs.id, cfg.id));
+						}
+					}
+				});
+			}
+		});
 	});
 
 	// ========================================================================

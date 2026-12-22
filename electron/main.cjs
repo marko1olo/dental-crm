@@ -70,8 +70,10 @@ const {
 	pickDirectoryDialog,
 	saveWorkstationLocalConfig,
 } = require("./src/workstationIdentityBridge.cjs");
-const { createWarmStandbySyncDaemon } = require("./src/warmStandbySyncDaemon.cjs");
-const { createBranchCacheLeaseDaemon } = require("./src/branchCacheLeaseDaemon.cjs");
+const { createWarmLanStandbyDaemon } = require("./src/daemons/warmLanStandbyDaemon.cjs");
+const { createBranchCacheNodeDaemon } = require("./src/daemons/branchCacheNodeDaemon.cjs");
+const { DiskSpaceSentinel } = require("./src/diskSpaceSentinel.cjs");
+const { sharedProcessJobGuard } = require("./src/processJobObjectGuard.cjs");
 const lifecycle = require("./src/windowLifecycleAndUpdater.cjs");
 
 const logger = createDesktopLogger("DesktopMain");
@@ -96,8 +98,190 @@ let backupScheduler = null;
 let manifestWatcher = null;
 let warmStandbyDaemon = null;
 let branchLeaseDaemon = null;
+let diskSentinel = null;
 let diagnosticJournal = null;
 let lastGraphicsDiagnostics = null;
+
+function initializeDesktopPidGuard({ userDataDir, jobGuard = sharedProcessJobGuard, log = logger } = {}) {
+	if (!userDataDir || !jobGuard || typeof jobGuard.cleanupStalePidFiles !== "function") {
+		return { scanned: 0, removed: 0, reapedPids: [] };
+	}
+	try {
+		if (!jobGuard.pidDir) {
+			jobGuard.pidDir = path.join(path.resolve(userDataDir), "pids");
+		}
+		const result = jobGuard.cleanupStalePidFiles({ reapOrphans: false });
+		if (result.removed > 0) {
+			log.info("Removed stale desktop PID files on startup", result);
+		}
+		return result;
+	} catch (err) {
+		const error = err instanceof Error ? err.message : String(err);
+		log.warn("Stale desktop PID cleanup failed during startup", { userDataDir, error });
+		return { scanned: 0, removed: 0, reapedPids: [], error };
+	}
+}
+
+function startRoleBasedBackgroundServices({
+	userDataDir,
+	wsIdentity,
+	getLoopbackBaseUrlFn = getLoopbackBaseUrl,
+	getCachedSecretsFn = getCachedDesktopSecrets,
+	resolveClinicServerUrlFn = resolveConfiguredClinicServerUrl,
+	env = process.env,
+	diskSentinelOptions = {},
+	createDiskSentinelFn = (opts) => new DiskSpaceSentinel(opts),
+	createWarmStandbyFn = createWarmLanStandbyDaemon,
+	createBranchCacheFn = createBranchCacheNodeDaemon,
+	createBackupSchedulerFn = createAutoBackupScheduler,
+	createManifestWatcherFn = createOnlineManifestSyncWatcher,
+	onDiskTransition = null,
+	onNetworkRecovered = null,
+	log = logger,
+} = {}) {
+	const nodeRole = wsIdentity?.nodeRole || null;
+	const handles = {
+		diskSentinel: null,
+		warmStandbyDaemon: null,
+		branchLeaseDaemon: null,
+		backupScheduler: null,
+		manifestWatcher: null,
+	};
+
+	if (userDataDir) {
+		const sentinel = createDiskSentinelFn({ targetDir: userDataDir, ...diskSentinelOptions });
+		if (sentinel && typeof sentinel.subscribe === "function") {
+			sentinel.subscribe((snapshot) => {
+				if (typeof onDiskTransition === "function") {
+					onDiskTransition(snapshot);
+				} else if (snapshot?.level === "warning" || snapshot?.level === "critical") {
+					recordJournalEvent(
+						"disk",
+						snapshot.reason || `Уровень свободного места: ${snapshot.level}`,
+						{ level: snapshot.level, freeGb: snapshot.freeGb, pauseHeavyTasks: Boolean(snapshot.pauseHeavyTasks) },
+						{ sync: snapshot.level === "critical" },
+					);
+				}
+			});
+		}
+		if (sentinel && typeof sentinel.checkNow === "function") {
+			void sentinel.checkNow().catch((err) => {
+				log.warn("Initial DiskSpaceSentinel probe failed", {
+					error: err instanceof Error ? err.message : String(err),
+				});
+			});
+		}
+		if (sentinel && typeof sentinel.start === "function") {
+			sentinel.start();
+		}
+		handles.diskSentinel = sentinel;
+	}
+
+	if (nodeRole === "warm_standby" && userDataDir) {
+		const snapshotPublicKeyPem = env.DENTE_SNAPSHOT_PUBLIC_KEY_PEM?.trim() || undefined;
+		const standby = createWarmStandbyFn({
+			userDataDir,
+			primaryServerUrl: () => wsIdentity.clinicServerUrl || resolveClinicServerUrlFn(),
+			nodeId: wsIdentity.workstationId || wsIdentity.deviceFingerprint || undefined,
+			diskSentinel: handles.diskSentinel,
+			...(snapshotPublicKeyPem ? { snapshotPublicKeyPem } : {}),
+			authToken: () => env.DENTE_STAFF_TOKEN || getCachedSecretsFn(userDataDir)?.vaultServiceToken || "",
+		});
+		standby.start();
+		handles.warmStandbyDaemon = standby;
+	}
+
+	if (nodeRole === "branch_cache" && userDataDir) {
+		const branchNode = createBranchCacheFn({
+			userDataDir,
+			cloudApiBaseUrl: () => wsIdentity.clinicServerUrl || env.DENTE_CLOUD_API_URL || "",
+			clinicId: wsIdentity.clinicId,
+			deviceId: wsIdentity.deviceFingerprint,
+			authToken: () => env.DENTE_STAFF_TOKEN || "",
+		});
+		branchNode.start();
+		handles.branchLeaseDaemon = branchNode;
+	}
+
+	if (nodeRole === "solo_local" || nodeRole === "server_host" || nodeRole === "branch_cache") {
+		const scheduler = createBackupSchedulerFn({
+			userDataDir,
+			apiBaseUrl: () => getLoopbackBaseUrlFn(),
+			authToken: () =>
+				env.DENTE_VAULT_AUTH_TOKEN ||
+				env.DENTE_STAFF_TOKEN ||
+				getCachedSecretsFn(userDataDir)?.vaultServiceToken ||
+				"",
+			encryptionKey: () =>
+				getCachedSecretsFn(userDataDir)?.clinicEncryptionKey ||
+				env.CLINIC_ENCRYPTION_KEY ||
+				"",
+			pgPassword: () =>
+				getCachedSecretsFn(userDataDir)?.pgPassword ||
+				env.DENTE_PG_PASSWORD ||
+				"",
+		});
+		scheduler.start();
+		handles.backupScheduler = scheduler;
+	}
+
+	if (typeof createManifestWatcherFn === "function") {
+		const watcher = createManifestWatcherFn({
+			onOnlineRecovered:
+				typeof onNetworkRecovered === "function"
+					? () => onNetworkRecovered(handles)
+					: async () => {
+							broadcastToRenderer("dente:network-online-recovered", {
+								recoveredAt: new Date().toISOString(),
+							});
+							if (handles.branchLeaseDaemon && typeof handles.branchLeaseDaemon.onWanRecovered === "function") {
+								void handles.branchLeaseDaemon.onWanRecovered();
+							}
+							const staffToken = env.DENTE_STAFF_TOKEN?.trim();
+							if (!staffToken) {
+								return { synced: true, deferredToRenderer: true };
+							}
+							const { triggerLoopbackManifestSync } = require("./src/aiSecretsAndConnectivityBridge.cjs");
+							return triggerLoopbackManifestSync({
+								loopbackUrl: getLoopbackBaseUrlFn(),
+								authToken: staffToken,
+							});
+						},
+		});
+		watcher.start();
+		handles.manifestWatcher = watcher;
+	}
+
+	return handles;
+}
+
+function stopDesktopBackgroundServices(handles, log = logger) {
+	if (!handles || typeof handles !== "object") return { stopped: [] };
+	const stopped = [];
+	const serviceNames = [
+		"diskSentinel",
+		"backupScheduler",
+		"manifestWatcher",
+		"warmStandbyDaemon",
+		"branchLeaseDaemon",
+	];
+	for (const name of serviceNames) {
+		const instance = handles[name];
+		if (!instance) continue;
+		handles[name] = null;
+		try {
+			if (typeof instance.stop === "function") {
+				instance.stop();
+				stopped.push(name);
+			}
+		} catch (err) {
+			log.warn(`Failed to stop desktop background service: ${name}`, {
+				error: err instanceof Error ? err.message : String(err),
+			});
+		}
+	}
+	return { stopped };
+}
 
 function recordJournalEvent(kind, message, meta, { sync = false } = {}) {
 	if (!diagnosticJournal) return;
@@ -465,6 +649,7 @@ if (app && app.whenReady) {
 			const userDataDir = getUserDataDir();
 			configureDesktopLogFile(userDataDir);
 			diagnosticJournal = createJournalRing({ userDataDir });
+			initializeDesktopPidGuard({ userDataDir });
 			recordJournalEvent("lifecycle", "Запуск настольного приложения", {
 				platform: process.platform,
 				version: app.getVersion ? app.getVersion() : "0.1.0",
@@ -517,83 +702,47 @@ if (app && app.whenReady) {
 
 			await createWindow();
 			const wsIdentity = await getWorkstationIdentity({ userDataDir });
-			if (wsIdentity.nodeRole === "warm_standby" && userDataDir) {
-				warmStandbyDaemon = createWarmStandbySyncDaemon({
-					userDataDir,
-					primaryServerUrl: () => wsIdentity.clinicServerUrl || resolveConfiguredClinicServerUrl(),
-					authToken: () => process.env.DENTE_STAFF_TOKEN || getCachedDesktopSecrets(userDataDir)?.vaultServiceToken || "",
-				});
-				warmStandbyDaemon.start();
-			}
-			if (wsIdentity.nodeRole === "branch_cache" && userDataDir) {
-				branchLeaseDaemon = createBranchCacheLeaseDaemon({
-					userDataDir,
-					cloudApiBaseUrl: () => wsIdentity.clinicServerUrl || process.env.DENTE_CLOUD_API_URL || "",
-					clinicId: wsIdentity.clinicId,
-					deviceId: wsIdentity.deviceFingerprint,
-					authToken: () => process.env.DENTE_STAFF_TOKEN || "",
-				});
-				branchLeaseDaemon.start();
-			}
-			if (wsIdentity.nodeRole === "solo_local" || wsIdentity.nodeRole === "server_host" || wsIdentity.nodeRole === "branch_cache") {
-				backupScheduler = createAutoBackupScheduler({
-					userDataDir,
-					apiBaseUrl: () => getLoopbackBaseUrl(),
-					authToken: () =>
-						process.env.DENTE_VAULT_AUTH_TOKEN ||
-						process.env.DENTE_STAFF_TOKEN ||
-						getCachedDesktopSecrets(userDataDir)?.vaultServiceToken ||
-						"",
-					encryptionKey: () =>
-						getCachedDesktopSecrets(userDataDir)?.clinicEncryptionKey ||
-						process.env.CLINIC_ENCRYPTION_KEY ||
-						"",
-					pgPassword: () =>
-						getCachedDesktopSecrets(userDataDir)?.pgPassword ||
-						process.env.DENTE_PG_PASSWORD ||
-						"",
-				});
-				backupScheduler.start();
-			}
-
-			manifestWatcher = createOnlineManifestSyncWatcher({
-				onOnlineRecovered: async () => {
-					broadcastToRenderer("dente:network-online-recovered", {
-						recoveredAt: new Date().toISOString(),
-					});
-					if (branchLeaseDaemon) {
-						void branchLeaseDaemon.onWanRecovered();
-					}
-					const staffToken = process.env.DENTE_STAFF_TOKEN?.trim();
-					if (!staffToken) {
-						return { synced: true, deferredToRenderer: true };
-					}
-					const { triggerLoopbackManifestSync } = require("./src/aiSecretsAndConnectivityBridge.cjs");
-					return triggerLoopbackManifestSync({
-						loopbackUrl: getLoopbackBaseUrl(),
-						authToken: staffToken,
-					});
-				},
+			const startedHandles = startRoleBasedBackgroundServices({
+				userDataDir,
+				wsIdentity,
 			});
-			manifestWatcher.start();
+			diskSentinel = startedHandles.diskSentinel;
+			warmStandbyDaemon = startedHandles.warmStandbyDaemon;
+			branchLeaseDaemon = startedHandles.branchLeaseDaemon;
+			backupScheduler = startedHandles.backupScheduler;
+			manifestWatcher = startedHandles.manifestWatcher;
 
 			app.on("activate", () => {
 				if (BrowserWindow && BrowserWindow.getAllWindows().length === 0) void createWindow();
 			});
 		});
 
+		const stopAllBackgroundHandles = () => {
+			const handles = {
+				diskSentinel,
+				backupScheduler,
+				manifestWatcher,
+				warmStandbyDaemon,
+				branchLeaseDaemon,
+			};
+			stopDesktopBackgroundServices(handles);
+			diskSentinel = handles.diskSentinel;
+			backupScheduler = handles.backupScheduler;
+			manifestWatcher = handles.manifestWatcher;
+			warmStandbyDaemon = handles.warmStandbyDaemon;
+			branchLeaseDaemon = handles.branchLeaseDaemon;
+		};
+
 		app.on("before-quit", () => {
 			recordJournalEvent("lifecycle", "Завершение работы приложения", undefined, { sync: true });
+			stopAllBackgroundHandles();
 			if (diagnosticJournal) diagnosticJournal.dispose();
 		});
 
 		app.on("window-all-closed", async () => {
 			recordJournalEvent("lifecycle", "Все окна закрыты", undefined, { sync: true });
 			closeAllWatchers();
-			if (backupScheduler) backupScheduler.stop();
-			if (manifestWatcher) manifestWatcher.stop();
-			if (warmStandbyDaemon) warmStandbyDaemon.stop();
-			if (branchLeaseDaemon) branchLeaseDaemon.stop();
+			stopAllBackgroundHandles();
 			if (diagnosticJournal) diagnosticJournal.dispose();
 			await stopManagedServices();
 			if (process.platform !== "darwin") app.quit();
@@ -685,4 +834,7 @@ module.exports = {
 	getAllowedAppOrigins,
 	isAppOriginUrl,
 	applyAppOriginIsolationHeaders,
+	initializeDesktopPidGuard,
+	startRoleBasedBackgroundServices,
+	stopDesktopBackgroundServices,
 };

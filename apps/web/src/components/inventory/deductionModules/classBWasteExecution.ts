@@ -55,7 +55,14 @@ export async function executeShiftCloseClassBWasteDisposal(
 	const actHtml = formatShiftCloseClassBWasteActHtml(
 		actNumber, actDate, sealNumber, barcode, carpulesCount, needlesCount, sharpsCount,
 		grossWeightKg, tareWeightKg, netWeightKg, input.responsibleStaffName, pos, clinic,
-		{ brokenCarpulesCount, partiallyUsedCarpulesCount, disinfectionProtocol, cabinetId: input.cabinetId, chairId: input.chairId },
+		{
+			brokenCarpulesCount,
+			partiallyUsedCarpulesCount,
+			disinfectionProtocol,
+			cabinetId: input.cabinetId,
+			chairId: input.chairId,
+			clinicTimezone: input.clinicTimezone,
+		},
 	);
 
 	const brokenNotice = brokenCarpulesCount > 0 ? ` (из них бой: ${brokenCarpulesCount} шт.)` : "";

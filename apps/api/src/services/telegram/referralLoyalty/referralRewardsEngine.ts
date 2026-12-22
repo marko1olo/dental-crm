@@ -5,12 +5,14 @@
  * anti-self-referral validation, and /start ref_... onboarding pipeline.
  */
 
+import { escapeHtml } from "@dental/shared";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "../../../db/client.js";
 import { onTenantTxCommit, withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
 import {
 	denteTelegramBotConfigs,
 	denteTelegramChatLinks,
+	organizations,
 	patientReferralCodes,
 	patientReferrals,
 	patients,
@@ -192,6 +194,27 @@ export async function processReferralStart(
 			refereePatient = p;
 		}
 
+		const [activeBotConfig] = await tx
+			.select({
+				botConfigId: denteTelegramBotConfigs.botConfigId,
+				patientPortalBaseUrl: denteTelegramBotConfigs.patientPortalBaseUrl,
+			})
+			.from(denteTelegramBotConfigs)
+			.where(
+				and(
+					eq(denteTelegramBotConfigs.organizationId, organizationId),
+					eq(denteTelegramBotConfigs.isActive, true),
+				),
+			)
+			.orderBy(desc(denteTelegramBotConfigs.updatedAt))
+			.limit(1);
+
+		const [orgRow] = await tx
+			.select({ name: organizations.name })
+			.from(organizations)
+			.where(eq(organizations.id, organizationId))
+			.limit(1);
+
 		// Если все еще нет — регистрируем нового пациента
 		if (!refereePatient) {
 			const newFullName = refereeProfile?.fullName?.trim() || `Гость Telegram (@${refereeProfile?.username || chatIdStr})`;
@@ -207,17 +230,6 @@ export async function processReferralStart(
 
 			// Привязываем telegram chat link
 			if (refereePatient) {
-				const [activeBotConfig] = await tx
-					.select({ botConfigId: denteTelegramBotConfigs.botConfigId })
-					.from(denteTelegramBotConfigs)
-					.where(
-						and(
-							eq(denteTelegramBotConfigs.organizationId, organizationId),
-							eq(denteTelegramBotConfigs.isActive, true),
-						),
-					)
-					.orderBy(desc(denteTelegramBotConfigs.updatedAt))
-					.limit(1);
 				await tx.insert(denteTelegramChatLinks).values({
 					organizationId,
 					botConfigId: activeBotConfig?.botConfigId ?? "default",
@@ -349,12 +361,25 @@ export async function processReferralStart(
 			}
 		}
 
-		const webAppUrl = `https://clinic.dente.pro/#/portal/tgapp?org=${encodeURIComponent(organizationId)}&patientId=${encodeURIComponent(refereeId)}`;
+		const portalBaseCandidate =
+			activeBotConfig?.patientPortalBaseUrl?.trim() ||
+			process.env.PUBLIC_APP_URL?.trim() ||
+			"";
+		const normalizedPortalBase = /^https?:\/\//i.test(portalBaseCandidate)
+			? portalBaseCandidate.replace(/\/+$/, "")
+			: "";
+		const webAppUrl = normalizedPortalBase
+			? `${normalizedPortalBase}/#/portal/tgapp?org=${encodeURIComponent(organizationId)}&patientId=${encodeURIComponent(refereeId)}`
+			: "";
+		const clinicGreeting = orgRow?.name?.trim()
+			? `Добро пожаловать в ${escapeHtml(orgRow.name.trim())}!`
+			: "Добро пожаловать в нашу стоматологию!";
+		const safeReferrerName = escapeHtml(referrerName);
 
 		const welcomeMessage = [
-			`🎁 <b>Добро пожаловать в стоматологию DENTE!</b>`,
+			`🎁 <b>${clinicGreeting}</b>`,
 			``,
-			`Ваш друг <b>${referrerName}</b> подарил вам персональный бонус <b>${config.refereeWelcomeBonusRub.toLocaleString("ru-RU")} ₽</b> на первый визит!`,
+			`Ваш друг <b>${safeReferrerName}</b> подарил вам персональный бонус <b>${config.refereeWelcomeBonusRub.toLocaleString("ru-RU")} ₽</b> на первый визит!`,
 			``,
 			`✨ Бонус уже начислен на ваш баланс и может быть использован на:`,
 			`• Комплексную чистку зубов (ультразвук + Air-Flow)`,

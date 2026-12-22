@@ -15,6 +15,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
+import { enableDemoShowcaseMode, setRuntimeDemoMode } from "../../../utils/demoModeEngine.js";
 import { AcceptanceWaybillsModal } from "../InboundWaybillModal.js";
 import { createSampleDentalWaybill } from "../acceptanceWaybillsEngine.js";
 
@@ -29,25 +30,30 @@ describe("AcceptanceWaybillsModal — React Presentation & Ergonomics", () => {
 		assert.equal(html, "");
 	});
 
-	it("2. Рендерит модальное окно оприходования накладной со стоматологическими поставщиками и материалами", () => {
-		const sampleWaybill = createSampleDentalWaybill();
-
-		const html = renderToString(
-			<AcceptanceWaybillsModal
-				isOpen={true}
-				onClose={() => {}}
-				initialWaybill={sampleWaybill}
-				inventoryItems={[
-					{
-						id: "item_anesthetic_1",
-						name: "Септанест с адреналином 1:100 000 (50 карпул/уп)",
-						stockQuantity: -4, // Мягкий овердрафт после списания у кресла
-						unitCostRub: "5400",
-						unit: "упак",
-					},
-				]}
-			/>,
-		);
+	it("2. Рендерит модальное окно оприходования накладной со стоматологическими поставщиками и материалами в демо-режиме", () => {
+		enableDemoShowcaseMode();
+		let html = "";
+		try {
+			const sampleWaybill = createSampleDentalWaybill();
+			html = renderToString(
+				<AcceptanceWaybillsModal
+					isOpen={true}
+					onClose={() => {}}
+					initialWaybill={sampleWaybill}
+					inventoryItems={[
+						{
+							id: "item_anesthetic_1",
+							name: "Септанест с адреналином 1:100 000 (50 карпул/уп)",
+							stockQuantity: -4, // Мягкий овердрафт после списания у кресла
+							unitCostRub: "5400",
+							unit: "упак",
+						},
+					]}
+				/>,
+			);
+		} finally {
+			setRuntimeDemoMode(null);
+		}
 
 		// Заголовок модального окна и бейдж FEFO
 		assert.ok(html.includes("Приходная накладная поставщика"), "Заголовок модального окна должен присутствовать");
@@ -79,5 +85,21 @@ describe("AcceptanceWaybillsModal — React Presentation & Ergonomics", () => {
 		assert.ok(!html.includes("начмед"), "Не должно быть начмеда");
 		assert.ok(!html.includes("комиссия из 3 человек"), "Не должно быть больничных комиссий");
 		assert.ok(!html.includes("наркотическ"), "Не должно быть наркотических форм");
+	});
+
+	it("3. Не подставляет синтетических демо-поставщиков в datalist вне демо-режима", () => {
+		setRuntimeDemoMode(false);
+		try {
+			const html = renderToString(
+				<AcceptanceWaybillsModal
+					isOpen={true}
+					onClose={() => {}}
+				/>,
+			);
+			assert.equal(html.includes("Стомторг"), false);
+			assert.equal(html.includes("ВладМиВа"), false);
+		} finally {
+			setRuntimeDemoMode(null);
+		}
 	});
 });
