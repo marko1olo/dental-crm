@@ -27,7 +27,6 @@ export async function registerSigningRoutes(app: FastifyInstance): Promise<void>
 		},
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 			missingOrgPayload: {
 				error: "OrgRequired",
 				message: DIARY_CLINIC_UNKNOWN_SIGN_MESSAGE,

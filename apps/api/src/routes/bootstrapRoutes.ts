@@ -86,7 +86,6 @@ export function registerBootstrapRoutes(app: FastifyInstance): void {
 		},
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		querySchema: bootstrapQuerySchema,
 		handler: async ({ tx, principal, organizationId, query, reply }) => {

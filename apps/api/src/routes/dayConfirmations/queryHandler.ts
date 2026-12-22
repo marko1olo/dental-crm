@@ -27,7 +27,6 @@ export function registerDayConfirmationQueryRoute(app: FastifyInstance): void {
 		permission: "schedule.read",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ tx, organizationId, request, reply }) => {
 			const parsed = dayConfirmationsQuerySchema.safeParse(request.query ?? {});

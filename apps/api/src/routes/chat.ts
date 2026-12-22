@@ -24,7 +24,6 @@ const chatSendSchema = z
 
 const CHAT_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const CHAT_READ_AUTH = {

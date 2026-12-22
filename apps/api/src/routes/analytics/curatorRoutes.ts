@@ -6,7 +6,6 @@ import { updateCuratorStagePayloadSchema } from "./curatorTypes.js";
 import { requireExecutiveAccess } from "./executiveAccessGuard.js";
 
 const CURATOR_AUTH_OPTIONS = {
-	allowAdminSecretBypass: true,
 	allowClinicTokenWithoutStaff: true,
 } as const;
 

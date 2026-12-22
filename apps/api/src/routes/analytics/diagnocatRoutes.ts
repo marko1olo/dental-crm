@@ -125,7 +125,6 @@ export async function registerDiagnocatAnalyticsRoutes(app: FastifyInstance) {
 		path: "/api/analytics/ai-diagnostics",
 		permission: { anyOf: ["analytics.read", "clinical.read"] },
 		authOptions: {
-			allowAdminSecretBypass: true,
 			allowClinicTokenWithoutStaff: true,
 		},
 		handler: async ({ tx, organizationId: orgId, request, reply }) => {

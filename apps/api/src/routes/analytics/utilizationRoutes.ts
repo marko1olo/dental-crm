@@ -256,7 +256,6 @@ export async function registerUtilizationRoutes(app: FastifyInstance) {
 				Boolean(await requireExecutiveAccess(req, rep)),
 		},
 		authOptions: {
-			allowAdminSecretBypass: true,
 			allowClinicTokenWithoutStaff: true,
 		},
 		handler: async ({ tx, organizationId: orgId, request, reply }) => {

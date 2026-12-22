@@ -94,6 +94,7 @@ const PROBES: Probe[] = [
 		name: "врач открывает дневник приёма, кабинет не определён",
 		method: "GET",
 		url: `/api/diaries/visit/${VISIT}`,
+		staffRole: "doctor",
 		expectedStatus: 403,
 		expectedError: "OrgRequired",
 	},
@@ -109,6 +110,7 @@ const PROBES: Probe[] = [
 		name: "сохранение дневника приёма, кабинет не определён",
 		method: "POST",
 		url: "/api/diaries",
+		staffRole: "doctor",
 		payload: { visitId: VISIT, patientId: ORG },
 		expectedStatus: 403,
 		expectedError: "OrgRequired",
@@ -228,8 +230,11 @@ describe("отказ дневника приёма объяснён врачу",
 	): Promise<{ statusCode: number; error: string; message: string }> {
 		const headers: Record<string, string> = {
 			"content-type": "application/json",
-			"x-dente-admin-secret": process.env.DENTE_CLINICAL_ADMIN_SECRET as string,
 		};
+		const adminSecret = process.env.DENTE_CLINICAL_ADMIN_SECRET;
+		if (adminSecret) {
+			headers["x-dente-admin-secret"] = adminSecret;
+		}
 		if (probe.withClinicToken) {
 			headers["x-dente-clinic-token"] = signToken(
 				{ organizationId: ORG },
@@ -262,7 +267,11 @@ describe("отказ дневника приёма объяснён врачу",
 			headers,
 			payload: probe.payload ?? {},
 		});
-		const body = response.json() as { error?: unknown; message?: unknown };
+		const rawBody: unknown = response.json();
+		const body =
+			rawBody !== null && typeof rawBody === "object"
+				? (rawBody as { error?: unknown; message?: unknown })
+				: {};
 		return {
 			statusCode: response.statusCode,
 			error: typeof body.error === "string" ? body.error : "",
@@ -349,6 +358,7 @@ describe("отказ дневника приёма объяснён врачу",
 			name: "создание дневника с пустым телом",
 			method: "POST",
 			url: "/api/diaries",
+			staffRole: "doctor",
 			payload: {},
 			expectedStatus: 403,
 			expectedError: "OrgRequired",
@@ -359,10 +369,20 @@ describe("отказ дневника приёма объяснён врачу",
 			name: "подписание дневника без контекста организации",
 			method: "POST",
 			url: `/api/diaries/${MISSING_DIARY}/lock`,
+			staffRole: "doctor",
 			expectedStatus: 403,
 			expectedError: "OrgRequired",
 		});
 		assert.match(lockMissing.message, /[А-Яа-яЁё]/);
 		assert.equal(LATIN.test(lockMissing.message), false);
+
+		const anonWithAdminSecret = await refusal({
+			name: "запрос только с секретом администратора без токенов клиники и сотрудника",
+			method: "GET",
+			url: `/api/diaries/visit/${VISIT}`,
+			expectedStatus: 401,
+			expectedError: "AuthRequired",
+		});
+		assert.match(anonWithAdminSecret.message, /[А-Яа-яЁё]/);
 	});
 });

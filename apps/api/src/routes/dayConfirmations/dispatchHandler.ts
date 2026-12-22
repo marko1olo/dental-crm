@@ -29,7 +29,6 @@ export function registerDayConfirmationDispatchRoutes(
 		permission: "schedule.write" as const,
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "optional_header" as const,
 		bodySchema: batchDispatchSchema,

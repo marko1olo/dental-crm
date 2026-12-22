@@ -57,7 +57,6 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 				Boolean(await requireExecutiveAccess(request, reply)),
 		},
 		authOptions: {
-			allowAdminSecretBypass: true,
 			allowClinicTokenWithoutStaff: true,
 		},
 		handler: async ({ tx, organizationId: orgId, request, reply }) => {

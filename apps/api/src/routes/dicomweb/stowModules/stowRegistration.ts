@@ -23,7 +23,6 @@ function isStowRequest(req: FastifyRequest): req is StowRequest {
 
 const STOW_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 	permissionDeniedPermission: "clinical.dicom.store",
 } as const;
 

@@ -16,7 +16,6 @@ import {
 
 const PERIOD_AUTH_OPTIONS = {
 	requireStaffToken: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const ADMIN_ROLE_SET: ReadonlySet<string> = new Set(ADMIN_ROLES);
@@ -79,10 +78,7 @@ export async function registerAccountingPeriodsRoutes(app: FastifyInstance): Pro
 			authOptions: PERIOD_AUTH_OPTIONS,
 			idempotency: "optional_header",
 			execute: async ({ tx, principal, request, reply }) => {
-				if (
-					principal.authMode !== "admin_secret" &&
-					!isAdminRole(principal.role)
-				) {
+				if (!isAdminRole(principal.role)) {
 					reply.status(403);
 					return {
 						error: "PermissionDenied",
@@ -124,10 +120,7 @@ export async function registerAccountingPeriodsRoutes(app: FastifyInstance): Pro
 			authOptions: PERIOD_AUTH_OPTIONS,
 			idempotency: "optional_header",
 			execute: async ({ tx, principal, request, reply }) => {
-				if (
-					principal.authMode !== "admin_secret" &&
-					!isAdminRole(principal.role)
-				) {
+				if (!isAdminRole(principal.role)) {
 					reply.status(403);
 					return {
 						error: "PermissionDenied",

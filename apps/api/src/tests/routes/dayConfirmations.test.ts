@@ -18,8 +18,8 @@ import {
 	registerDayConfirmationRoutes,
 	tomorrowInTimeZone,
 } from "../../routes/dayConfirmations.js";
-import { authTokenSecret } from "../../security/authSecret.js";
-import { signToken } from "../../utils/cryptoHelper.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import {
 	fixtureUuid,
 	isDatabaseUnavailable,
@@ -62,12 +62,7 @@ const FIXTURE = "dayConfirmations";
 const ORG_ID = fixtureUuid(FIXTURE, 1);
 const CLINIC_ID = fixtureUuid(FIXTURE, 2);
 const DOCTOR_ID = fixtureUuid(FIXTURE, 3);
-const ORG_HEADERS = {
-	"x-dente-staff-token": signToken(
-		{ organizationId: ORG_ID, userId: DOCTOR_ID, role: "admin" },
-		authTokenSecret(),
-	),
-};
+let orgHeaders: Record<string, string> = {};
 
 // Четыре пациента под четыре разных случая.
 const CONFIRMED_PATIENT = fixtureUuid(FIXTURE, 0x11);
@@ -82,6 +77,8 @@ const NO_REMINDER_APPOINTMENT = fixtureUuid(FIXTURE, 0x24);
 
 /** Чужая организация для проверки изоляции: своя же, но с другим слотом. */
 const FOREIGN_ORG = fixtureUuid(FIXTURE, 0xff);
+const FOREIGN_ADMIN_ID = fixtureUuid(FIXTURE, 0xfe);
+let foreignHeaders: Record<string, string> = {};
 
 /*
  * Ответ маршрута в том виде, в каком его читают проверки ниже. Без этого
@@ -325,6 +322,7 @@ describe("список подтверждений на день", () => {
 					organizationId: ORG_ID,
 					fullName: "Смирнов Сергей Сергеевич",
 					role: "doctor",
+					isActive: true,
 				});
 				await db.insert(patients).values([
 					{
@@ -465,6 +463,36 @@ describe("список подтверждений на день", () => {
 					);
 				}
 			});
+			await withFixtureTenant(FOREIGN_ORG, async () => {
+				await db
+					.insert(organizations)
+					.values({ id: FOREIGN_ORG, name: "Чужая клиника обзвона" });
+				await db.insert(users).values({
+					id: FOREIGN_ADMIN_ID,
+					organizationId: FOREIGN_ORG,
+					fullName: "Чужой Администратор",
+					role: "admin",
+					isActive: true,
+				});
+			});
+			const docSession = await issueStaffSession({
+				organizationId: ORG_ID,
+				user: {
+					id: DOCTOR_ID,
+					fullName: "Смирнов Сергей Сергеевич",
+					role: "admin",
+				},
+			});
+			orgHeaders = { "x-dente-staff-token": docSession.staffToken };
+			const foreignSession = await issueStaffSession({
+				organizationId: FOREIGN_ORG,
+				user: {
+					id: FOREIGN_ADMIN_ID,
+					fullName: "Чужой Администратор",
+					role: "admin",
+				},
+			});
+			foreignHeaders = { "x-dente-staff-token": foreignSession.staffToken };
 		} catch (error) {
 			if (!isDatabaseUnavailable(error)) throw error;
 			databaseAvailable = false;
@@ -473,26 +501,9 @@ describe("список подтверждений на день", () => {
 
 	after(async () => {
 		if (databaseAvailable) {
-			/*
-			 * Уборка тоже идёт под тенант-контекстом. DELETE без него не ошибается —
-			 * политика просто не показывает ни одной строки, и удаляется ноль: хук
-			 * отчитался бы об успехе, оставив клинику в общей базе.
-			 */
-			await withFixtureTenant(ORG_ID, async () => {
-				await db
-					.delete(appointmentActionCodes)
-					.where(eq(appointmentActionCodes.organizationId, ORG_ID));
-				await db
-					.delete(communicationOutbox)
-					.where(eq(communicationOutbox.organizationId, ORG_ID));
-				await db
-					.delete(appointments)
-					.where(eq(appointments.organizationId, ORG_ID));
-				await db.delete(patients).where(eq(patients.organizationId, ORG_ID));
-				await db.delete(users).where(eq(users.organizationId, ORG_ID));
-				await db.delete(clinics).where(eq(clinics.organizationId, ORG_ID));
-				await db.delete(organizations).where(eq(organizations.id, ORG_ID));
-			});
+			invalidateStaffSessionCache(DOCTOR_ID, ORG_ID);
+			invalidateStaffSessionCache(FOREIGN_ADMIN_ID, FOREIGN_ORG);
+			await purgeFixtureOrganizations([ORG_ID, FOREIGN_ORG]);
 		}
 		await app.close();
 		process.env = originalEnv;
@@ -504,7 +515,7 @@ describe("список подтверждений на день", () => {
 		const response = await app.inject({
 			method: "GET",
 			url: "/api/schedule/day-confirmations",
-			headers: ORG_HEADERS,
+			headers: orgHeaders,
 		});
 		assert.equal(response.statusCode, 200, response.body);
 		const body = dayConfirmationsBodySchema.parse(JSON.parse(response.body));
@@ -519,7 +530,7 @@ describe("список подтверждений на день", () => {
 		const response = await app.inject({
 			method: "GET",
 			url: `/api/schedule/day-confirmations?date=${isoDate}`,
-			headers: ORG_HEADERS,
+			headers: orgHeaders,
 		});
 		const body = dayConfirmationsBodySchema.parse(JSON.parse(response.body));
 		const byId = rowsByAppointment(body);
@@ -545,7 +556,7 @@ describe("список подтверждений на день", () => {
 		const response = await app.inject({
 			method: "GET",
 			url: `/api/schedule/day-confirmations?date=${isoDate}`,
-			headers: ORG_HEADERS,
+			headers: orgHeaders,
 		});
 		const body = dayConfirmationsBodySchema.parse(JSON.parse(response.body));
 		const byId = rowsByAppointment(body);
@@ -567,7 +578,7 @@ describe("список подтверждений на день", () => {
 		const response = await app.inject({
 			method: "GET",
 			url: `/api/schedule/day-confirmations?date=${isoDate}`,
-			headers: ORG_HEADERS,
+			headers: orgHeaders,
 		});
 		const body = dayConfirmationsBodySchema.parse(JSON.parse(response.body));
 		const byId = rowsByAppointment(body);
@@ -582,7 +593,7 @@ describe("список подтверждений на день", () => {
 		const response = await app.inject({
 			method: "GET",
 			url: `/api/schedule/day-confirmations?date=${isoDate}`,
-			headers: ORG_HEADERS,
+			headers: orgHeaders,
 		});
 		const body = dayConfirmationsBodySchema.parse(JSON.parse(response.body));
 		const times = body.rows.map((row) => new Date(row.startsAt).getTime());
@@ -605,7 +616,7 @@ describe("список подтверждений на день", () => {
 		const response = await app.inject({
 			method: "GET",
 			url: "/api/schedule/day-confirmations?date=2020-01-01",
-			headers: ORG_HEADERS,
+			headers: orgHeaders,
 		});
 		assert.equal(response.statusCode, 200, response.body);
 		const body = dayConfirmationsBodySchema.parse(JSON.parse(response.body));
@@ -620,7 +631,7 @@ describe("список подтверждений на день", () => {
 		const response = await app.inject({
 			method: "GET",
 			url: "/api/schedule/day-confirmations?date=28.07.2026",
-			headers: ORG_HEADERS,
+			headers: orgHeaders,
 		});
 		assert.equal(response.statusCode, 400, response.body);
 	});
@@ -628,18 +639,10 @@ describe("список подтверждений на день", () => {
 	test("данные чужой организации не видны", async () => {
 		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
-		const foreignToken = signToken(
-			{
-				organizationId: "dce70000-0000-4000-8000-0000000007ff",
-				userId: fixtureUuid(FIXTURE, 0xfe),
-				role: "admin",
-			},
-			authTokenSecret(),
-		);
 		const response = await app.inject({
 			method: "GET",
 			url: `/api/schedule/day-confirmations?date=${isoDate}`,
-			headers: { "x-dente-staff-token": foreignToken },
+			headers: foreignHeaders,
 		});
 		assert.equal(response.statusCode, 200, response.body);
 		assert.equal(JSON.parse(response.body).summary.total, 0);

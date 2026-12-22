@@ -34,7 +34,6 @@ type FrameParams = {
 
 const DICOM_READ_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 function createDicomReadCheck(protectedArea: string) {
@@ -45,9 +44,6 @@ function createDicomReadCheck(protectedArea: string) {
 	): boolean => {
 		if (!UUID_SHAPE.test(principal.organizationId)) {
 			// Let route handler respond with 403 OrganizationUnknown without extra DB lookups
-			return true;
-		}
-		if (principal.authMode === "admin_secret") {
 			return true;
 		}
 		if (principal.authMode === "clinic_token") {

@@ -11,7 +11,6 @@ export async function registerDiaryCrudRoutes(app: FastifyInstance): Promise<voi
 		permission: "clinical.read",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 			missingOrgPayload: {
 				error: "OrgRequired",
 				message: DIARY_CLINIC_UNKNOWN_READ_MESSAGE,

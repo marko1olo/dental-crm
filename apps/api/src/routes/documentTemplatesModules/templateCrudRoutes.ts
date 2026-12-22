@@ -24,7 +24,6 @@ import {
 
 const DOC_TEMPLATES_READ_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const CLINICAL_TEMPLATE_PREFIXES = [

@@ -62,7 +62,6 @@ const rebookingQuerySchema = z
  */
 export async function registerRebookingRoutes(app: FastifyInstance) {
 	const executiveAuthOptions = {
-		allowAdminSecretBypass: true,
 		allowClinicTokenWithoutStaff: true,
 	} as const;
 	const executivePermission = {

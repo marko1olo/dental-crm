@@ -7,9 +7,11 @@ import Fastify from "fastify";
 import { eq } from "drizzle-orm";
 import * as schema from "../../db/schema.js";
 import { registerDicomwebRoutes } from "../../routes/dicomweb/modules/dicomwebRegistration.js";
-import { authTokenSecret } from "../../security/authSecret.js";
-import { STAFF_TOKEN_HEADER } from "../../security/identity.js";
-import { signToken } from "../../utils/cryptoHelper.js";
+import {
+	invalidateStaffSessionCache,
+	STAFF_TOKEN_HEADER,
+} from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -25,26 +27,15 @@ describe("W16-HW-01: WADO Retrieve Frames RLS Tenant Transaction Scope", () => {
 	const studyId = fixtureUuid("wadoFramesStudy", 3);
 	const seriesId = fixtureUuid("wadoFramesSeries", 4);
 	const instanceId = fixtureUuid("wadoFramesInst", 5);
+	const userAId = fixtureUuid("wadoFramesUser", 9);
+	const userBId = fixtureUuid("wadoFramesUser", 10);
 
 	const studyUid = "1.2.826.0.1.3680043.10.100.1";
 	const seriesUid = "1.2.826.0.1.3680043.10.100.2";
 	const instanceUid = "1.2.826.0.1.3680043.10.100.3";
 
-	const createTokenHeaders = (organizationId: string) => {
-		const token = signToken(
-			{
-				userId: fixtureUuid("wadoFramesUser", 9),
-				organizationId,
-				role: "doctor",
-			},
-			authTokenSecret(),
-		);
-		return {
-			[STAFF_TOKEN_HEADER]: token,
-			authorization: `Bearer ${token}`,
-			"x-organization-id": organizationId,
-		};
-	};
+	let headersOrgA: Record<string, string> = {};
+	let headersOrgB: Record<string, string> = {};
 
 	const relativeTestFile = path.posix.join("uploads", "pacs", orgAId, "wado-frame-test.dcm");
 	const absoluteTestFile = path.resolve(process.cwd(), relativeTestFile);
@@ -60,6 +51,18 @@ describe("W16-HW-01: WADO Retrieve Frames RLS Tenant Transaction Scope", () => {
 			await tx
 				.insert(schema.organizations)
 				.values({ id: orgAId, name: "WADO Org A" })
+				.onConflictDoNothing();
+			await tx
+				.insert(schema.users)
+				.values({
+					id: userAId,
+					organizationId: orgAId,
+					fullName: "WADO Doctor A",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+					isActive: true,
+				})
 				.onConflictDoNothing();
 			await tx
 				.insert(schema.imagingStudies)
@@ -106,7 +109,48 @@ describe("W16-HW-01: WADO Retrieve Frames RLS Tenant Transaction Scope", () => {
 				.insert(schema.organizations)
 				.values({ id: orgBId, name: "WADO Org B" })
 				.onConflictDoNothing();
+			await tx
+				.insert(schema.users)
+				.values({
+					id: userBId,
+					organizationId: orgBId,
+					fullName: "WADO Doctor B",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+					isActive: true,
+				})
+				.onConflictDoNothing();
 		});
+
+		const sessionA = await issueStaffSession({
+			organizationId: orgAId,
+			user: {
+				id: userAId,
+				fullName: "WADO Doctor A",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+			},
+		});
+		const sessionB = await issueStaffSession({
+			organizationId: orgBId,
+			user: {
+				id: userBId,
+				fullName: "WADO Doctor B",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+			},
+		});
+		headersOrgA = {
+			[STAFF_TOKEN_HEADER]: sessionA.staffToken,
+			authorization: `Bearer ${sessionA.staffToken}`,
+		};
+		headersOrgB = {
+			[STAFF_TOKEN_HEADER]: sessionB.staffToken,
+			authorization: `Bearer ${sessionB.staffToken}`,
+		};
 	});
 
 	after(async () => {
@@ -122,6 +166,8 @@ describe("W16-HW-01: WADO Retrieve Frames RLS Tenant Transaction Scope", () => {
 					.delete(schema.imagingStudies)
 					.where(eq(schema.imagingStudies.organizationId, orgAId));
 			});
+			invalidateStaffSessionCache(userAId, orgAId);
+			invalidateStaffSessionCache(userBId, orgBId);
 			await purgeFixtureOrganizations([orgAId, orgBId]);
 			await fs.rm(path.resolve(process.cwd(), "uploads", "pacs", orgAId), {
 				recursive: true,
@@ -142,7 +188,7 @@ describe("W16-HW-01: WADO Retrieve Frames RLS Tenant Transaction Scope", () => {
 			const crossTenantRes = await app.inject({
 				method: "GET",
 				url: `/api/dicomweb/studies/${studyUid}/series/${seriesUid}/instances/${instanceUid}/frames/1`,
-				headers: createTokenHeaders(orgBId),
+				headers: headersOrgB,
 			});
 			assert.equal(crossTenantRes.statusCode, 404);
 			assert.equal(crossTenantRes.json().error, "DicomInstanceNotFound");
@@ -151,7 +197,7 @@ describe("W16-HW-01: WADO Retrieve Frames RLS Tenant Transaction Scope", () => {
 			const ownTenantRes = await app.inject({
 				method: "GET",
 				url: `/api/dicomweb/studies/${studyUid}/series/${seriesUid}/instances/${instanceUid}/frames/1`,
-				headers: createTokenHeaders(orgAId),
+				headers: headersOrgA,
 			});
 			assert.ok(
 				ownTenantRes.statusCode === 200 || ownTenantRes.statusCode === 422,

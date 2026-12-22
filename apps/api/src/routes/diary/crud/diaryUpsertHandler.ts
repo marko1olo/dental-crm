@@ -88,7 +88,6 @@ export function registerDiaryUpsertRoute(app: FastifyInstance): void {
 		path: "/api/diaries",
 		idempotency: "optional_header",
 		authOptions: {
-			allowAdminSecretBypass: true,
 			allowClinicTokenWithoutStaff: true,
 			missingOrgPayload: {
 				error: "OrgRequired",
