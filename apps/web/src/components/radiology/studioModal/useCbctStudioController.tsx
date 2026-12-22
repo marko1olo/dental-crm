@@ -15,6 +15,18 @@ import { clientLogger } from "../../../services/logging/clientLogger";
 import { exportEndoToDiary, exportEndoToTreatmentPlan } from "../endoClinicalIntegrationBridge";
 import { getEndoClinicalDataForTooth } from "../mpr/workspaces/endoCanalPipeline";
 import { useCbctStudioExports } from "../mpr/useCbctStudioExports";
+import {
+	addReportSnapshot,
+	captureViewportShotDataUrl,
+	loadStudyReportSnapshots,
+	moveReportSnapshot,
+	removeReportSnapshot,
+	renameReportSnapshot,
+	saveStudyReportSnapshots,
+	toggleReportSnapshotIncluded,
+	type CbctReportShotItem,
+	type ReportShotViewport,
+} from "../mpr/exports/cbctReportSnapshots";
 import type { StudioMode } from "../mpr/cbctStudioTypes";
 import { getDefaultViewportTransforms, resolveViewportWindow } from "../mpr/cbctStudioTypes";
 import { CbctNerveTracingHud } from "../CbctNerveTracingHud";
@@ -84,6 +96,111 @@ export function useCbctStudioController({
 	const effectiveApplyToDiary = onApplyToDiary ?? onApplyToDiary043;
 	const [isLabOrderModalOpen, setIsLabOrderModalOpen] = useState<boolean>(false);
 	const [labOrderDraft, setLabOrderDraft] = useState<DentalLabOrderData | null>(null);
+	const shotScopeKey = `${patientId ?? ""}|${studySeriesUidForPersistence ?? studyIdForPersistence ?? study?.id ?? "default"}`;
+	const [reportShots, setReportShots] = useState<readonly CbctReportShotItem[]>(() =>
+		loadStudyReportSnapshots(shotScopeKey),
+	);
+
+	useEffect(() => {
+		setReportShots(loadStudyReportSnapshots(shotScopeKey));
+	}, [shotScopeKey]);
+
+	const updateReportShots = useCallback(
+		(updater: (prev: readonly CbctReportShotItem[]) => readonly CbctReportShotItem[]) => {
+			setReportShots((prev) => {
+				const next = updater(prev);
+				saveStudyReportSnapshots(shotScopeKey, next);
+				return next;
+			});
+		},
+		[shotScopeKey],
+	);
+
+	const handleCaptureReportShot = useCallback(() => {
+		const viewport: ReportShotViewport =
+			state.studioMode === "volume3d"
+				? "volume3d"
+				: state.activeViewport === "axial" ||
+						state.activeViewport === "coronal" ||
+						state.activeViewport === "sagittal" ||
+						state.activeViewport === "panoramic" ||
+						state.activeViewport === "cross_section"
+					? state.activeViewport
+					: "cross_section";
+		const dataUrl = captureViewportShotDataUrl({
+			viewport,
+			axialBaseCanvasRef: state.axialBaseCanvasRef,
+			axialOverlayCanvasRef: state.axialOverlayCanvasRef,
+			coronalBaseCanvasRef: state.coronalBaseCanvasRef,
+			coronalOverlayCanvasRef: state.coronalOverlayCanvasRef,
+			sagittalBaseCanvasRef: state.sagittalBaseCanvasRef,
+			sagittalOverlayCanvasRef: state.sagittalOverlayCanvasRef,
+			panoBaseCanvasRef: state.panoBaseCanvasRef,
+			panoOverlayCanvasRef: state.panoOverlayCanvasRef,
+			crossSectionBaseCanvasRef: state.crossSectionBaseCanvasRef,
+			crossSectionOverlayCanvasRef: state.crossSectionOverlayCanvasRef,
+		});
+		if (!dataUrl) {
+			showToast("Не удалось сохранить кадр: откройте снимок КЛКТ и попробуйте снова", "warning");
+			return;
+		}
+		const result = addReportSnapshot(reportShots, {
+			viewport,
+			dataUrl,
+			toothFdi: state.activeCrossSection?.nearestToothFdi ?? null,
+		});
+		if (!result.ok) {
+			showToast(result.messageRu || "Не удалось добавить кадр в отчёт", "warning");
+			return;
+		}
+		setReportShots(result.shots);
+		saveStudyReportSnapshots(shotScopeKey, result.shots);
+		showToast(`Кадр добавлен в отчёт А4 (${result.shots.length})`, "success", 2800);
+	}, [
+		reportShots,
+		shotScopeKey,
+		state.studioMode,
+		state.activeViewport,
+		state.activeCrossSection?.nearestToothFdi,
+		state.axialBaseCanvasRef,
+		state.axialOverlayCanvasRef,
+		state.coronalBaseCanvasRef,
+		state.coronalOverlayCanvasRef,
+		state.sagittalBaseCanvasRef,
+		state.sagittalOverlayCanvasRef,
+		state.panoBaseCanvasRef,
+		state.panoOverlayCanvasRef,
+		state.crossSectionBaseCanvasRef,
+		state.crossSectionOverlayCanvasRef,
+	]);
+
+	const handleRenameReportShot = useCallback(
+		(id: string, nextLabel: string) => {
+			updateReportShots((prev) => renameReportSnapshot(prev, id, nextLabel));
+		},
+		[updateReportShots],
+	);
+
+	const handleRemoveReportShot = useCallback(
+		(id: string) => {
+			updateReportShots((prev) => removeReportSnapshot(prev, id));
+		},
+		[updateReportShots],
+	);
+
+	const handleToggleReportShotIncluded = useCallback(
+		(id: string) => {
+			updateReportShots((prev) => toggleReportSnapshotIncluded(prev, id));
+		},
+		[updateReportShots],
+	);
+
+	const handleMoveReportShot = useCallback(
+		(id: string, direction: "up" | "down") => {
+			updateReportShots((prev) => moveReportSnapshot(prev, id, direction));
+		},
+		[updateReportShots],
+	);
 
 	const handleOpenLabOrder = useCallback((draft: DentalLabOrderData) => {
 		setLabOrderDraft(draft);
@@ -581,6 +698,7 @@ export function useCbctStudioController({
 	}, [handleSelectPreset]);
 
 	const {
+		isAnonymized,
 		handleExportToPlan: handleImplantExportToPlan,
 		handleExportToSchedule,
 		handleExportToEmr: handleImplantExportToEmr,
@@ -608,6 +726,7 @@ export function useCbctStudioController({
 		onApplyToPlan,
 		onApplyToDiary043,
 		onOpenLabOrder: handleOpenLabOrder,
+		reportShots,
 	});
 
 	const handleExportToEmr = useCallback(() => {
@@ -774,6 +893,13 @@ export function useCbctStudioController({
 		handleExportCbctToFinance,
 		handleExportToLab,
 		handleExportPdfReport,
+		reportShots,
+		isAnonymized,
+		handleCaptureReportShot,
+		handleRenameReportShot,
+		handleRemoveReportShot,
+		handleToggleReportShotIncluded,
+		handleMoveReportShot,
 		handleResetNerve,
 		handleDeleteSelectedNode,
 		renderViewportOverlays,

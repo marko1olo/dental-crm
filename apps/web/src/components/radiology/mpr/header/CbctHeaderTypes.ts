@@ -5,6 +5,7 @@
 import type React from "react";
 import type { CbctViewportType, CbctVoxelVolume, Point3D, SlabProjectionMode } from "../../cbctMprMath";
 import type { StudioMode, ViewLayoutMode } from "../cbctStudioTypes";
+import type { CbctReportShotItem } from "../exports/cbctReportSnapshots";
 
 export interface CbctHeaderBarProps {
 	readonly modalId: string;
@@ -68,6 +69,14 @@ export interface CbctHeaderBarProps {
 	readonly onChangePanoThicknessMm?: ((th: number) => void) | undefined;
 	readonly onSelectClinicalPreset?: ((presetId: string) => void) | undefined;
 	readonly onCopySnapshotToClipboard?: (() => void) | undefined;
+	readonly reportShots?: readonly CbctReportShotItem[] | undefined;
+	readonly isAnonymized?: boolean | undefined;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly onCaptureReportShot?: (() => void) | undefined;
+	readonly onRenameReportShot?: ((id: string, nextLabel: string) => void) | undefined;
+	readonly onRemoveReportShot?: ((id: string) => void) | undefined;
+	readonly onToggleReportShotIncluded?: ((id: string) => void) | undefined;
+	readonly onMoveReportShot?: ((id: string, direction: "up" | "down") => void) | undefined;
 	readonly onOpenComparisonSplit?: (() => void) | undefined;
 	readonly onOpenPopoutWindow?: (() => void) | undefined;
 	readonly isStandaloneWindow?: boolean | undefined;

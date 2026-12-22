@@ -67,6 +67,7 @@ import type {
 	SettingsVisibilityContext,
 } from "../../shell/types";
 import { downloadSanitizedDiagnosticsBundle } from "../it-admin/itAdminApi";
+import { DesktopResilienceSection } from "./DesktopResilienceSection";
 
 export interface ClinicDiagnosticsPanelProps {
 	readonly visibility?: SettingsVisibilityContext | undefined;
@@ -1117,6 +1118,8 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 						</DenteButton>
 					</div>
 				) : null}
+
+				<DesktopResilienceSection />
 			</div>
 		</DenteCard>
 	);

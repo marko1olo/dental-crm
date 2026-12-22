@@ -6,6 +6,8 @@ import React from "react";
 import { Camera, FileText, Receipt, Sparkles } from "lucide-react";
 import { DenteButton } from "../../../ui";
 import type { StudioMode } from "../cbctStudioTypes";
+import { CbctSnapshotGalleryBar } from "../exports/CbctSnapshotGalleryBar";
+import type { CbctReportShotItem } from "../exports/cbctReportSnapshots";
 
 export interface CbctHeaderExportActionsProps {
 	readonly studioMode?: StudioMode | undefined;
@@ -15,6 +17,14 @@ export interface CbctHeaderExportActionsProps {
 	readonly handleExportCbctToFinance?: (() => void) | undefined;
 	readonly handleExportPdfReport: () => void;
 	readonly onCopySnapshotToClipboard?: (() => void) | undefined;
+	readonly reportShots?: readonly CbctReportShotItem[] | undefined;
+	readonly isAnonymized?: boolean | undefined;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly onCaptureReportShot?: (() => void) | undefined;
+	readonly onRenameReportShot?: ((id: string, nextLabel: string) => void) | undefined;
+	readonly onRemoveReportShot?: ((id: string) => void) | undefined;
+	readonly onToggleReportShotIncluded?: ((id: string) => void) | undefined;
+	readonly onMoveReportShot?: ((id: string, direction: "up" | "down") => void) | undefined;
 }
 
 export const CbctHeaderExportActions: React.FC<CbctHeaderExportActionsProps> = ({
@@ -25,6 +35,14 @@ export const CbctHeaderExportActions: React.FC<CbctHeaderExportActionsProps> = (
 	handleExportCbctToFinance,
 	handleExportPdfReport,
 	onCopySnapshotToClipboard,
+	reportShots,
+	isAnonymized,
+	clinicTimezone,
+	onCaptureReportShot,
+	onRenameReportShot,
+	onRemoveReportShot,
+	onToggleReportShotIncluded,
+	onMoveReportShot,
 }) => {
 	const hideQuickExports = Boolean(isSidebarOpen) || studioMode === "implant" || studioMode === "endo";
 
@@ -73,6 +91,20 @@ export const CbctHeaderExportActions: React.FC<CbctHeaderExportActionsProps> = (
 					</DenteButton>
 				)}
 			</div>
+
+			{onCaptureReportShot && onRenameReportShot && onRemoveReportShot && onToggleReportShotIncluded && onMoveReportShot && (
+				<CbctSnapshotGalleryBar
+					shots={reportShots ?? []}
+					isAnonymized={isAnonymized}
+					clinicTimezone={clinicTimezone}
+					onCaptureShot={onCaptureReportShot}
+					onRenameShot={onRenameReportShot}
+					onRemoveShot={onRemoveReportShot}
+					onToggleShotIncluded={onToggleReportShotIncluded}
+					onMoveShot={onMoveReportShot}
+					onExportPdfReport={handleExportPdfReport}
+				/>
+			)}
 
 			<DenteButton
 				type="button"

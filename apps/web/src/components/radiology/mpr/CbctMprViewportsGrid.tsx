@@ -11,6 +11,7 @@ import { CbctMprGridMobileNav } from "./viewportsGrid/CbctMprGridMobileNav";
 import { CbctMprGridWorkspaceRenderer } from "./viewportsGrid/CbctMprGridWorkspaceRenderer";
 import { CbctMprGridEmptyState } from "./viewportsGrid/CbctMprGridEmptyState";
 import { CbctViewportsRulerOverlay } from "./CbctViewportsRuler";
+import { GraphicsDiagnosticsBanner } from "../../diagnostics/GraphicsDiagnosticsBanner";
 
 export * from "./viewportsGrid/CbctMprGridProps";
 
@@ -58,6 +59,7 @@ export const CbctMprViewportsGrid: React.FC<CbctMprViewportsGridProps> = (props)
 				isTrgFovLimited={isTrgFovLimited}
 				isTmjFovLimited={isTmjFovLimited}
 			/>
+			<GraphicsDiagnosticsBanner className="mx-3 mt-1.5 shrink-0" />
 			{showFovBanner && fovBanner && volume && (
 				<div
 					role="status"

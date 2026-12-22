@@ -15,21 +15,16 @@
  *    - Doctor and diagnostic radiology verification signatures.
  */
 
+import { escapeHtml } from "@dental/shared";
 import {
 	type CbctReportData,
+	type CbctReportGalleryShot,
 	type CbctReportRenderOptions,
 	type CbctReportImplantRow,
 	DEFAULT_CLINIC_VECTOR_LOGO_SVG,
 } from "./cbctExportEngine";
 
-export function escapeHtml(text: string): string {
-	return text
-		.replace(/&/g, "&amp;")
-		.replace(/</g, "&lt;")
-		.replace(/>/g, "&gt;")
-		.replace(/"/g, "&quot;")
-		.replace(/'/g, "&#039;");
-}
+export { escapeHtml };
 
 const SAFE_REPORT_IMAGE_DATA_RE =
 	/^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=_-]+$/i;
@@ -93,6 +88,71 @@ function renderMprImageTag(rawUrl: string | undefined, alt: string, emptyLabel: 
 	return `<img src="${escapeHtml(safeUrl)}" alt="${escapeHtml(alt)}" />`;
 }
 
+const SHOT_VIEWPORT_LABELS_RU: Readonly<Record<CbctReportGalleryShot["viewport"], string>> = {
+	axial: "Аксиальный срез",
+	coronal: "Корональный срез",
+	sagittal: "Сагиттальный срез",
+	panoramic: "Панорама",
+	cross_section: "Кросс-секция",
+	volume3d: "3D-объём",
+};
+
+function renderShotsGallerySection(
+	galleryShots: readonly CbctReportGalleryShot[] | undefined,
+	isAnon: boolean,
+): string {
+	if (!galleryShots || galleryShots.length === 0) {
+		return "";
+	}
+	const validShots = galleryShots
+		.map((shot) => {
+			const safeUrl = sanitizeReportImageUrl(shot.dataUrl);
+			return safeUrl ? { shot, safeUrl } : null;
+		})
+		.filter((item): item is { shot: CbctReportGalleryShot; safeUrl: string } => item !== null);
+
+	if (validShots.length === 0) {
+		return "";
+	}
+
+	const cardsHtml = validShots
+		.map(({ shot, safeUrl }, idx) => {
+			const viewportLabel = SHOT_VIEWPORT_LABELS_RU[shot.viewport] ?? "Срез КЛКТ";
+			const caption = shot.labelRu.trim() || `${viewportLabel} ${idx + 1}`;
+			const metaDate = isAnon
+				? "[СКРЫТО]"
+				: (shot.capturedAtLabel?.trim() || "");
+			return `
+      <figure class="shot-card">
+        <div class="shot-frame">
+          <img src="${escapeHtml(safeUrl)}" alt="${escapeHtml(caption)}" />
+        </div>
+        <figcaption class="shot-caption">
+          <div class="shot-title">${escapeHtml(caption)}</div>
+          <div class="shot-meta">
+            <span>${escapeHtml(viewportLabel)}</span>
+            ${metaDate ? `<span>${escapeHtml(metaDate)}</span>` : ""}
+          </div>
+        </figcaption>
+      </figure>`;
+		})
+		.join("");
+
+	return `
+<section class="page shots-gallery-section" data-testid="cbct-report-shots-gallery">
+  <div class="shots-gallery-header">
+    <div>
+      <div class="shots-gallery-title">Приложенные кадры исследования</div>
+      <div class="shots-gallery-sub">Сохранённые срезы: ${validShots.length} шт.</div>
+    </div>
+    ${isAnon ? `<span class="shots-anon-badge">152-ФЗ: обезличено</span>` : ""}
+  </div>
+  <div class="shots-gallery-grid">
+    ${cardsHtml}
+  </div>
+</section>`;
+}
+
 export function renderStructuredDiary043(text: string): string {
 	const lines = text.split("\n");
 	const output: string[] = [];
@@ -147,7 +207,7 @@ export function renderStructuredDiary043(text: string): string {
  * Generates responsive, high-grade HTML/CSS print protocol for A4 output.
  */
 export function renderCbctReportHtml(data: CbctReportData, options: CbctReportRenderOptions = {}): string {
-	const { patient, targetToothFdi, snapshots, implant, bone, stability, nerve, clinicalRecommendations, diary043Text, implantsTable } = data;
+	const { patient, targetToothFdi, snapshots, galleryShots, implant, bone, stability, nerve, clinicalRecommendations, diary043Text, implantsTable } = data;
 
 	const isAnon = Boolean(options.isAnonymized ?? patient.isAnonymized);
 	const fovText = options.fov || patient.fov || "8×8 см";
@@ -308,6 +368,23 @@ export function renderCbctReportHtml(data: CbctReportData, options: CbctReportRe
   .sig-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 4px; padding-top: 4px; border-top: 1px dashed #cbd5e1; font-size: 8.5px; }
   .sig-line { border-bottom: 1px solid #94a3b8; margin-top: 8px; margin-bottom: 2px; }
   .sig-sub { font-size: 7.5px; color: #64748b; display: flex; justify-content: space-between; }
+  /* Attached Shots Gallery (A4 separate page) */
+  .shots-gallery-section { page-break-before: always; break-before: page; padding-top: 4mm; }
+  .shots-gallery-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1.5px solid #0284c7; padding-bottom: 4px; margin-bottom: 8px; }
+  .shots-gallery-title { font-size: 11px; font-weight: 800; color: #0f172a; }
+  .shots-gallery-sub { font-size: 8.5px; color: #64748b; }
+  .shots-anon-badge { background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; padding: 1px 5px; border-radius: 3px; font-weight: 700; font-size: 7.5px; }
+  .shots-gallery-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .shot-card { border: 1px solid #cbd5e1; border-radius: 4px; overflow: hidden; background: #ffffff; break-inside: avoid; page-break-inside: avoid; }
+  .shot-frame { background: #090d16; height: 68mm; max-height: 68mm; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .shot-frame img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .shot-caption { padding: 4px 6px; border-top: 1px solid #e2e8f0; background: #f8fafc; }
+  .shot-title { font-size: 8.5px; font-weight: 700; color: #0f172a; line-height: 1.25; word-break: break-word; }
+  .shot-meta { display: flex; justify-content: space-between; gap: 6px; font-size: 7.5px; color: #64748b; margin-top: 2px; }
+  @media print {
+    .shots-gallery-section { page-break-before: always !important; break-before: page !important; }
+    .shot-card { break-inside: avoid !important; page-break-inside: avoid !important; }
+  }
 </style>
 </head>
 <body>
@@ -567,6 +644,7 @@ export function renderCbctReportHtml(data: CbctReportData, options: CbctReportRe
     </div>
   </div>
 </div>
+${renderShotsGallerySection(galleryShots, isAnon)}
 </body>
 </html>`;
 }

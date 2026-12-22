@@ -10,6 +10,7 @@ import gfxMod from "../src/diagnostics/graphicsDiagnostics.cjs";
 import { registerIpcHandlers } from "../src/ipcHandlers.cjs";
 import updater from "../src/windowLifecycleAndUpdater.cjs";
 import slotUpdater from "../updater/index.cjs";
+import supportBundleBuilder from "../src/supportBundleBuilder.cjs";
 
 const require = createRequire(import.meta.url);
 
@@ -406,6 +407,168 @@ test("updater rollback persists recovery report when restore or restart throws, 
 		assert.equal(watchdogRes.checkpointRestoreError, "checkpoint corrupt");
 		assert.equal(slotUpdater.readActiveSlotState(layout).active, "a");
 		assert.equal(slotUpdater.readActiveSlotState(layout).quarantinedVersions.includes("1.0.1-bad"), true);
+	} finally {
+		fs.rmSync(tmpDir, { recursive: true, force: true });
+	}
+});
+
+test("journal export IPC re-scrubs PII, tokens, and user-login paths; manual rollback IPC fails closed without populated backup slot", async () => {
+	const tmpDir = makeTmpDir("dente-resilience-ipc-");
+	try {
+		const journal = journalMod.createJournalRing({ userDataDir: tmpDir, flushDelayMs: 60_000 });
+		journal.push(
+			"error",
+			"Сбой чтения C:\\Users\\Ivanov\\AppData\\study.dcm и /home/petrov/logs.txt для Иванов Иван Иванович +7 999 111-22-33",
+			{
+				patientName: "Смирнова Анна",
+				winPathEscaped: "C:\\\\Users\\\\DoctorAlex\\\\Desktop\\\\a.dcm",
+				macPath: "/Users/maria/Documents/scan.zip",
+				token: "Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig999",
+			},
+		);
+		journal.flushSync();
+
+		// Append a raw tampered line directly to disk to verify IPC re-scrubs on read/export
+		fs.appendFileSync(
+			journal.filePath,
+			`${JSON.stringify({
+				timestampIso: "2026-12-22T10:00:00.000Z",
+				kind: "action",
+				message: "Открыт файл C:\\Users\\LegacyUser\\doc.pdf тел 89165554433 СНИЛС 112-233-445 95",
+			})}\n`,
+			"utf8",
+		);
+
+		const pf = path.join(tmpDir, "PF");
+		const pd = path.join(tmpDir, "PD");
+		const layout = slotUpdater.resolveSlotLayout({ programFilesRoot: pf, programDataRoot: pd });
+
+		const registered = new Map();
+		const rollbackEvents = [];
+		registerIpcHandlers({
+			ipcMain: { handle: (ch, fn) => registered.set(ch, fn) },
+			dialog: { async showOpenDialog() { return { canceled: true, filePaths: [] }; } },
+			getMainWindow: () => null,
+			toggleFullScreen: () => ({}),
+			toggleKioskMode: () => ({}),
+			getWindowState: () => ({}),
+			checkForDesktopUpdates: async () => ({}),
+			installDesktopUpdate: async () => ({}),
+			getUserDataDir: () => tmpDir,
+			getDiagnosticJournal: () => journal,
+			getSlotLayout: () => layout,
+			onRollbackCompleted: async (res) => { rollbackEvents.push(res); },
+		});
+
+		// 1. Journal export strips PII, tokens, and Windows/POSIX usernames and never exposes filePath
+		const getJournal = registered.get("dente:get-diagnostic-journal");
+		const exported = await getJournal({}, { limit: 10 });
+		assert.equal(exported.ok, true);
+		assert.equal(exported.fileName, "journal-last.jsonl");
+		assert.equal("filePath" in exported, false);
+		assert.equal(exported.entryCount, 2);
+		for (const forbidden of [
+			"Ivanov",
+			"petrov",
+			"DoctorAlex",
+			"maria",
+			"LegacyUser",
+			"Иванов Иван Иванович",
+			"Смирнова Анна",
+			"111-22-33",
+			"89165554433",
+			"112-233-445",
+			"eyJhbGciOiJIUzI1NiJ9",
+		]) {
+			assert.equal(exported.jsonlText.includes(forbidden), false, `journal export leaked: ${forbidden}`);
+		}
+		assert.equal(exported.jsonlText.includes("[REDACTED_USER]"), true);
+
+		// Support bundle builder also scrubs user-login paths in logsText & journalText
+		const directScrub = supportBundleBuilder.scrubSupportText("C:\\Users\\Ivanov\\file.txt /Users/elena/a /home/oleg/b");
+		assert.equal(directScrub.includes("Ivanov"), false);
+		assert.equal(directScrub.includes("elena"), false);
+		assert.equal(directScrub.includes("oleg"), false);
+
+		// 2. Manual rollback fails closed when active_slot.json is missing
+		const getRollbackStatus = registered.get("dente:get-rollback-status");
+		const runRollback = registered.get("dente:rollback-to-previous-version");
+
+		const noState = await getRollbackStatus({}, undefined);
+		assert.equal(noState.available, false);
+		assert.equal(noState.code, "NO_SLOT_STATE");
+		const refusedNoState = await runRollback({}, { confirmed: true });
+		assert.equal(refusedNoState.ok, false);
+		assert.equal(rollbackEvents.length, 0);
+
+		// 3. Manual rollback fails closed when slot_a directory is empty
+		await fsp.mkdir(layout.slotADir, { recursive: true });
+		await fsp.mkdir(layout.slotBDir, { recursive: true });
+		slotUpdater.writeActiveSlotStateAtomic(layout, {
+			schemaVersion: 1,
+			active: "b",
+			previous: "a",
+			activeVersion: "2.1.0",
+			activeVersionSeq: 210,
+			previousVersion: "2.0.0",
+			previousVersionSeq: 200,
+			pendingVersion: null,
+			pendingVersionSeq: null,
+			pendingVerification: false,
+			failedAttempts: 0,
+			maxFailedAttempts: 2,
+			preUpgradeCheckpointPath: null,
+			quarantinedVersions: [],
+			lastRollbackReason: null,
+			updatedAtIso: new Date().toISOString(),
+		});
+		const emptyPrev = await getRollbackStatus({}, undefined);
+		assert.equal(emptyPrev.available, false);
+		assert.equal(emptyPrev.code, "PREVIOUS_SLOT_EMPTY");
+		const refusedEmpty = await runRollback({}, { confirmed: true });
+		assert.equal(refusedEmpty.ok, false);
+
+		// 4. With populated slot_a, status is available and confirmed rollback atomically flips b -> a
+		await fsp.writeFile(path.join(layout.slotADir, "app.cjs"), "module.exports='2.0.0';\n", "utf8");
+		const ready = await getRollbackStatus({}, undefined);
+		assert.equal(ready.available, true);
+		assert.equal(ready.currentVersion, "2.1.0");
+		assert.equal(ready.previousVersion, "2.0.0");
+		assert.equal("slotADir" in ready, false);
+
+		const rolled = await runRollback({}, { confirmed: true, reason: "Тестовый откат" });
+		assert.equal(rolled.ok, true);
+		assert.equal(rolled.restoredSlot, "a");
+		assert.equal(rolled.restoredVersion, "2.0.0");
+		assert.equal(rollbackEvents.length, 1);
+
+		const afterState = slotUpdater.readActiveSlotState(layout);
+		assert.equal(afterState.active, "a");
+		assert.equal(afterState.previous, "b");
+		assert.equal(afterState.activeVersion, "2.0.0");
+		assert.equal(afterState.previousVersion, "2.1.0");
+		assert.equal(afterState.lastRollbackReason, "Тестовый откат");
+
+		// 5. Rolling back while pendingVerification=true clears previousVersion so unconfirmed build isn't offered again
+		await fsp.writeFile(path.join(layout.slotBDir, "app.cjs"), "module.exports='2.2.0-pending';\n", "utf8");
+		slotUpdater.writeActiveSlotStateAtomic(layout, {
+			...afterState,
+			active: "b",
+			previous: "a",
+			activeVersion: "2.0.0",
+			activeVersionSeq: 200,
+			previousVersion: "2.0.0",
+			previousVersionSeq: 200,
+			pendingVersion: "2.2.0-pending",
+			pendingVersionSeq: 220,
+			pendingVerification: true,
+		});
+		const pendingRollback = await runRollback({}, { confirmed: true });
+		assert.equal(pendingRollback.ok, true);
+		assert.equal(slotUpdater.readActiveSlotState(layout).previousVersion, null);
+		assert.equal(slotUpdater.readActiveSlotState(layout).pendingVerification, false);
+
+		journal.dispose();
 	} finally {
 		fs.rmSync(tmpDir, { recursive: true, force: true });
 	}

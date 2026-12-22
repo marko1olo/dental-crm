@@ -126,6 +126,14 @@ export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
 					hasVolume={Boolean(volume)}
 					handleExportToEmr={handleExportToEmr} handleExportCbctToFinance={handleExportCbctToFinance}
 					handleExportPdfReport={handleExportPdfReport} onCopySnapshotToClipboard={onCopySnapshotToClipboard}
+					reportShots={props.reportShots}
+					isAnonymized={props.isAnonymized}
+					clinicTimezone={props.clinicTimezone}
+					onCaptureReportShot={props.onCaptureReportShot}
+					onRenameReportShot={props.onRenameReportShot}
+					onRemoveReportShot={props.onRemoveReportShot}
+					onToggleReportShotIncluded={props.onToggleReportShotIncluded}
+					onMoveReportShot={props.onMoveReportShot}
 				/>
 
 				<CbctTools3DMenu

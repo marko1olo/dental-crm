@@ -73,11 +73,17 @@ export function exportPdfImplantReport(params: ExportPdfReportParams): void {
 		ridgeWidthMm: effectiveRidgeWidthMm,
 		containment,
 		nerveSafety: params.nerveAuditResult,
+		...(params.galleryShots && params.galleryShots.length > 0 ? { galleryShots: params.galleryShots } : {}),
+		...(params.isAnonymized !== undefined ? { isAnonymized: params.isAnonymized } : {}),
+		...(params.clinicTimezone !== undefined ? { clinicTimezone: params.clinicTimezone } : {}),
 		diary043Text: diaryText,
 		tonerSaving: true,
 	});
 
-	openCbctReportPrintWindow(reportData, { tonerSaving: true });
+	openCbctReportPrintWindow(reportData, {
+		tonerSaving: true,
+		...(params.isAnonymized !== undefined ? { isAnonymized: params.isAnonymized } : {}),
+	});
 	const toothLabel = Number.isFinite(params.targetTooth) && params.targetTooth > 0
 		? `зуба #${params.targetTooth}`
 		: "не указанного зуба";

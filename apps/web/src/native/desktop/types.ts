@@ -479,6 +479,59 @@ export interface DesktopSupportBundleResult {
 	readonly filename?: string | undefined;
 }
 
+export interface DesktopGraphicsDiagnostics {
+	readonly isSoftwareFallback: boolean;
+	readonly isRemoteSession: boolean;
+	readonly isVirtualGpu: boolean;
+	readonly webglStatus: string;
+	readonly webgl2Status: string;
+	readonly compositingStatus: string;
+	readonly gpuRenderer: string | null;
+	readonly gpuVendor: string | null;
+	readonly gpuDisabledByGuard: boolean;
+	readonly reasons: readonly string[];
+	readonly warningMessageRu: string | null;
+	readonly checkedAtIso: string;
+}
+
+export interface DesktopDiagnosticJournalEntry {
+	readonly timestampIso: string;
+	readonly kind: "lifecycle" | "action" | "error" | "gpu" | "update";
+	readonly message: string;
+	readonly meta?: Record<string, unknown> | undefined;
+}
+
+export interface DesktopDiagnosticJournalResult {
+	readonly ok: boolean;
+	readonly fileName: string;
+	readonly entryCount: number;
+	readonly entries: readonly DesktopDiagnosticJournalEntry[];
+	readonly jsonlText: string;
+}
+
+export interface DesktopRollbackStatus {
+	readonly available: boolean;
+	readonly code: string;
+	readonly reasonRu: string | null;
+	readonly currentVersion: string | null;
+	readonly previousVersion: string | null;
+	readonly activeSlot: "a" | "b" | null;
+	readonly previousSlot: "a" | "b" | null;
+	readonly pendingVerification: boolean;
+	readonly lastRollbackReason: string | null;
+}
+
+export interface DesktopRollbackResult {
+	readonly ok: boolean;
+	readonly status?: string | undefined;
+	readonly code?: string | undefined;
+	readonly restoredSlot?: "a" | "b" | undefined;
+	readonly previousSlot?: "a" | "b" | undefined;
+	readonly restoredVersion?: string | null | undefined;
+	readonly messageRu?: string | undefined;
+	readonly error?: string | undefined;
+}
+
 export interface DesktopNativeApi {
 	isDesktop: boolean;
 	platform: "win32" | "darwin" | "linux" | "web";
@@ -559,6 +612,14 @@ export interface DesktopNativeApi {
 	toggleFullScreen?: (flag?: boolean | undefined) => Promise<DesktopWindowState>;
 	toggleKioskMode?: (flag?: boolean | undefined) => Promise<DesktopWindowState>;
 	getWindowState?: () => Promise<DesktopWindowState>;
+	getRuntimeGraphicsDiagnostics?: () => Promise<DesktopGraphicsDiagnostics>;
+	onGraphicsDiagnostics?: (callback: (diag: DesktopGraphicsDiagnostics) => void) => () => void;
+	getDiagnosticJournal?: (options?: { limit?: number | undefined }) => Promise<DesktopDiagnosticJournalResult>;
+	getRollbackStatus?: () => Promise<DesktopRollbackStatus>;
+	rollbackToPreviousVersion?: (params: {
+		reason?: string | undefined;
+		confirmed: true;
+	}) => Promise<DesktopRollbackResult>;
 	getLocalServerStatus?: () => Promise<{
 		isRunning: boolean;
 		engine: string;

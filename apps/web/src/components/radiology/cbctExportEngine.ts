@@ -75,6 +75,15 @@ export interface CbctReportSliceSnapshot {
 	readonly scaleMm?: number | undefined;
 }
 
+export interface CbctReportGalleryShot {
+	readonly id: string;
+	readonly labelRu: string;
+	readonly viewport: "axial" | "coronal" | "sagittal" | "panoramic" | "cross_section" | "volume3d";
+	readonly capturedAtIso: string;
+	readonly capturedAtLabel?: string | undefined;
+	readonly dataUrl: string;
+}
+
 export interface CbctReportImplantData {
 	readonly brandName: string;
 	readonly lineName: string;
@@ -159,6 +168,7 @@ export interface CbctReportData {
 		readonly panoramic?: CbctReportSliceSnapshot | undefined;
 		readonly crossSection?: CbctReportSliceSnapshot | undefined;
 	};
+	readonly galleryShots?: readonly CbctReportGalleryShot[] | undefined;
 	readonly implant: CbctReportImplantData;
 	readonly bone: CbctReportBoneData;
 	readonly stability: CbctReportStabilityData;
@@ -448,6 +458,7 @@ export function buildCbctReportData(params: {
 		readonly panoramic?: CbctReportSliceSnapshot | undefined;
 		readonly crossSection?: CbctReportSliceSnapshot | undefined;
 	} | undefined;
+	readonly galleryShots?: readonly CbctReportGalleryShot[] | undefined;
 	readonly diary043Text?: string | undefined;
 	readonly tonerSaving?: boolean | undefined;
 	readonly isAnonymized?: boolean | undefined;
@@ -472,6 +483,7 @@ export function buildCbctReportData(params: {
 		nerveSafety,
 		additionalImplants,
 		snapshots = {},
+		galleryShots,
 		diary043Text,
 		tonerSaving = true,
 		isAnonymized = false,
@@ -526,6 +538,7 @@ export function buildCbctReportData(params: {
 		},
 		targetToothFdi,
 		snapshots,
+		...(galleryShots && galleryShots.length > 0 ? { galleryShots } : {}),
 		implant: {
 			brandName: spec.brandName,
 			lineName: spec.lineName,

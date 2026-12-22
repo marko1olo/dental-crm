@@ -53,7 +53,7 @@ const {
 	updateSecondDisplayScene,
 } = require("./secondDisplayController.cjs");
 const { runSelfHealingActions } = require("./selfHealingEngine.cjs");
-const { buildAnonymizedSupportBundleBuffer } = require("./supportBundleBuilder.cjs");
+const { buildAnonymizedSupportBundleBuffer, scrubSupportText } = require("./supportBundleBuilder.cjs");
 const {
 	getLocalServerStatus,
 	getLoopbackBaseUrl,
@@ -75,6 +75,16 @@ const { getLastUpdateRecoveryReport } = require("./windowLifecycleAndUpdater.cjs
 const logger = createDesktopLogger("IpcHandlers");
 const MAX_SUPPORT_BUNDLE_INLINE_BYTES = 2 * 1024 * 1024;
 const { collectRuntimeGraphicsDiagnostics } = require("./diagnostics/graphicsDiagnostics.cjs");
+const {
+	DEFAULT_JOURNAL_FILENAME,
+	createJournalRing,
+	sanitizeJournalEntry,
+} = require("./diagnostics/journalRing.cjs");
+const {
+	executeManualRollbackToPreviousSlot,
+	getManualRollbackStatus,
+	resolveSlotLayout,
+} = require("../updater/abSlotManager.cjs");
 const {
 	ElectronResourceLeaseArbitrator,
 	checkDiskFreeSpaceGuard,
@@ -135,6 +145,9 @@ function registerIpcHandlers({
 	getWarmStandbyDaemon,
 	getBranchLeaseDaemon,
 	getRuntimeGraphicsDiagnostics,
+	getDiagnosticJournal,
+	getSlotLayout,
+	onRollbackCompleted,
 } = {}) {
 	if (!ipcMain) return;
 	const { validatedHandle } = createValidatedHandle({ ipcMain });
@@ -289,6 +302,37 @@ function registerIpcHandlers({
 		"dente:get-window-state",
 		ipcSchemas["dente:get-window-state"],
 		async () => getWindowState());
+	const resolveJournalEntries = (limit = 200) => {
+		const injected = typeof getDiagnosticJournal === "function" ? getDiagnosticJournal() : null;
+		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+		let rawEntries = [];
+		if (injected && typeof injected.readEntries === "function") {
+			rawEntries = injected.readEntries();
+		} else if (injected && typeof injected.snapshot === "function") {
+			rawEntries = injected.snapshot();
+		} else if (userDataDir) {
+			const reader = createJournalRing({ userDataDir, loadExisting: true, flushDelayMs: 60_000 });
+			rawEntries = reader.readEntries();
+			reader.dispose();
+		}
+		const safeLimit = Math.max(1, Math.min(200, Number(limit) || 200));
+		const sliced = Array.isArray(rawEntries) ? rawEntries.slice(-safeLimit) : [];
+		return sliced
+			.filter((item) => item && typeof item === "object")
+			.map((item) => {
+				const scrubbed = sanitizeJournalEntry(item.kind, item.message, item.meta);
+				return typeof item.timestampIso === "string" && item.timestampIso
+					? { ...scrubbed, timestampIso: item.timestampIso }
+					: scrubbed;
+			});
+	};
+	const resolveEffectiveSlotLayout = () => {
+		if (typeof getSlotLayout === "function") {
+			return getSlotLayout();
+		}
+		return resolveSlotLayout();
+	};
+
 	validatedHandle(
 		"dente:get-runtime-graphics-diagnostics",
 		ipcSchemas["dente:get-runtime-graphics-diagnostics"],
@@ -302,6 +346,20 @@ function registerIpcHandlers({
 			env: process.env,
 			recordToJournal: false,
 		});
+	});
+	validatedHandle(
+		"dente:get-diagnostic-journal",
+		ipcSchemas["dente:get-diagnostic-journal"],
+		async (params) => {
+		const entries = resolveJournalEntries(params?.limit ?? 200);
+		const jsonlText = entries.length > 0 ? `${entries.map((entry) => JSON.stringify(entry)).join("\n")}\n` : "";
+		return {
+			ok: true,
+			fileName: DEFAULT_JOURNAL_FILENAME,
+			entryCount: entries.length,
+			entries,
+			jsonlText,
+		};
 	});
 
 	validatedHandle(
@@ -385,6 +443,39 @@ function registerIpcHandlers({
 		async () => {
 		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
 		return getLastUpdateRecoveryReport(userDataDir);
+	});
+	validatedHandle(
+		"dente:get-rollback-status",
+		ipcSchemas["dente:get-rollback-status"],
+		async () => {
+		return getManualRollbackStatus(resolveEffectiveSlotLayout());
+	});
+	validatedHandle(
+		"dente:rollback-to-previous-version",
+		ipcSchemas["dente:rollback-to-previous-version"],
+		async (params) => {
+		const safeReason = params?.reason ? scrubSupportText(params.reason).slice(0, 256) : undefined;
+		const result = executeManualRollbackToPreviousSlot({
+			layout: resolveEffectiveSlotLayout(),
+			reason: safeReason,
+		});
+		const injectedJournal = typeof getDiagnosticJournal === "function" ? getDiagnosticJournal() : null;
+		if (injectedJournal && typeof injectedJournal.push === "function") {
+			injectedJournal.push(
+				"update",
+				result.ok
+					? "Запланирован ручной возврат к предыдущей версии"
+					: "Откат к предыдущей версии недоступен",
+				{ ok: result.ok, code: result.ok ? result.status : result.code },
+			);
+			if (typeof injectedJournal.flushSync === "function") {
+				injectedJournal.flushSync();
+			}
+		}
+		if (result.ok && typeof onRollbackCompleted === "function") {
+			await onRollbackCompleted(result);
+		}
+		return result;
 	});
 
 	validatedHandle(
@@ -528,7 +619,15 @@ function registerIpcHandlers({
 		"dente:build-support-bundle",
 		ipcSchemas["dente:build-support-bundle"],
 		async (params) => {
-		const buf = await buildAnonymizedSupportBundleBuffer(params || {});
+		const journalEntries = resolveJournalEntries(200);
+		const journalText =
+			journalEntries.length > 0
+				? `${journalEntries.map((entry) => JSON.stringify(entry)).join("\n")}\n`
+				: undefined;
+		const buf = await buildAnonymizedSupportBundleBuffer({
+			...(params || {}),
+			...(journalText ? { journalText } : {}),
+		});
 		if (buf.length > MAX_SUPPORT_BUNDLE_INLINE_BYTES) {
 			const tempFilePath = path.join(
 				os.tmpdir(),

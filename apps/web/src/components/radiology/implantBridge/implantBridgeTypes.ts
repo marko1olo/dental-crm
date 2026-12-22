@@ -15,6 +15,7 @@ import type {
 import type { AlveolarRidgeCaliperMeasurement } from "../cbctCaliperNerveMath";
 import type { HUZoneSampling, MischClassificationResult } from "../boneDensityMischMath";
 import type { RadiologyStudy } from "../types";
+import type { CbctReportGalleryShot } from "../cbctExportEngine";
 import { resolveRadiologyPrice } from "../radiologyPriceSource";
 import { FALLBACK_CBCT_RUB } from "../radiologyPriceFallback";
 
@@ -80,6 +81,9 @@ export interface ExportPdfReportParams {
 	readonly ridgeHeightMm?: number | null | undefined;
 	readonly ridgeWidthMm?: number | null | undefined;
 	readonly envelope?: AlveolarRidgeEnvelope | null | undefined;
+	readonly galleryShots?: readonly CbctReportGalleryShot[] | undefined;
+	readonly isAnonymized?: boolean | undefined;
+	readonly clinicTimezone?: string | undefined;
 }
 
 export interface AddCbctToFinanceParams {

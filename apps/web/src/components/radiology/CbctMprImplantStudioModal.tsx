@@ -564,6 +564,13 @@ export const CbctMprImplantStudioModal: React.FC<
 					onChangePanoThicknessMm={state.setPanoThicknessMm}
 					onSelectClinicalPreset={ctrl.handleSelectClinicalPreset}
 					onCopySnapshotToClipboard={ctrl.clipboardSnapshot.copySnapshotToClipboard}
+					reportShots={ctrl.reportShots}
+					isAnonymized={ctrl.isAnonymized}
+					onCaptureReportShot={ctrl.handleCaptureReportShot}
+					onRenameReportShot={ctrl.handleRenameReportShot}
+					onRemoveReportShot={ctrl.handleRemoveReportShot}
+					onToggleReportShotIncluded={ctrl.handleToggleReportShotIncluded}
+					onMoveReportShot={ctrl.handleMoveReportShot}
 					onOpenComparisonSplit={() => state.setIsComparisonSplitOpen(true)}
 				/>
 

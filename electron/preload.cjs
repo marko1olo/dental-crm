@@ -69,6 +69,8 @@ contextBridge.exposeInMainWorld("denteDesktopNative", {
 		await ipcRenderer.invoke("dente:get-runtime-graphics-diagnostics"),
 	onGraphicsDiagnostics: (callback) =>
 		subscribeChannel("dente:graphics-diagnostics", callback),
+	getDiagnosticJournal: async (options) =>
+		await ipcRenderer.invoke("dente:get-diagnostic-journal", options),
 
 	getLocalServerStatus: async () => await ipcRenderer.invoke("dente:get-local-server-status"),
 	getLoopbackUrl: async () => await ipcRenderer.invoke("dente:get-loopback-url"),
@@ -88,6 +90,9 @@ contextBridge.exposeInMainWorld("denteDesktopNative", {
 	checkForUpdates: async () => await ipcRenderer.invoke("dente:check-for-updates"),
 	installUpdate: async () => await ipcRenderer.invoke("dente:install-update"),
 	getUpdateRecoveryStatus: async () => await ipcRenderer.invoke("dente:get-update-recovery-status"),
+	getRollbackStatus: async () => await ipcRenderer.invoke("dente:get-rollback-status"),
+	rollbackToPreviousVersion: async (params) =>
+		await ipcRenderer.invoke("dente:rollback-to-previous-version", params),
 	onUpdateAvailable: (callback) => subscribeChannel("dente:update-available", callback),
 	onUpdateStatus: (callback) => subscribeChannel("dente:update-status", callback),
 

@@ -205,6 +205,11 @@ const ipcSchemas = {
 	"dente:toggle-kiosk": z.boolean().optional(),
 	"dente:get-window-state": z.undefined(),
 	"dente:get-runtime-graphics-diagnostics": z.undefined(),
+	"dente:get-diagnostic-journal": z
+		.object({
+			limit: z.number().int().min(1).max(200).optional(),
+		})
+		.optional(),
 
 	// ---------------------------------------------------------------- embedded server / vault / LAN
 	"dente:get-local-server-status": z.undefined(),
@@ -243,6 +248,11 @@ const ipcSchemas = {
 	"dente:check-for-updates": z.undefined(),
 	"dente:install-update": z.undefined(),
 	"dente:get-update-recovery-status": z.undefined(),
+	"dente:get-rollback-status": z.undefined(),
+	"dente:rollback-to-previous-version": z.object({
+		confirmed: z.literal(true),
+		reason: z.string().min(1).max(256).optional(),
+	}),
 
 	// ---------------------------------------------------------------- CT viewer / popout
 	"dente:detect-installed-ct-viewers": z.undefined(),

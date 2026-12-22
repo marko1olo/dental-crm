@@ -698,6 +698,7 @@ if (app && app.whenReady) {
 				getWarmStandbyDaemon: () => warmStandbyDaemon,
 				getBranchLeaseDaemon: () => branchLeaseDaemon,
 				getRuntimeGraphicsDiagnostics,
+				getDiagnosticJournal: () => diagnosticJournal,
 			});
 
 			await createWindow();

@@ -149,6 +149,13 @@ test("Wave S5-A Electron Preload exposes 1:1 parity for all ipcHandlers.cjs chan
 		assert.equal(leaseRefreshRes.ok, false);
 		const leaseSettleRes = await exposedApi.branchLeaseSettle({});
 		assert.equal(leaseSettleRes.ok, true);
+		await exposedApi.getRuntimeGraphicsDiagnostics();
+		const journalRes = await exposedApi.getDiagnosticJournal({ limit: 5 });
+		assert.equal(journalRes.ok, true);
+		const rollbackStatusRes = await exposedApi.getRollbackStatus();
+		assert.equal(rollbackStatusRes.available, false);
+		const rollbackAttemptRes = await exposedApi.rollbackToPreviousVersion({ confirmed: true });
+		assert.equal(rollbackAttemptRes.ok, false);
 		try {
 			await exposedApi.saveSealedAiProviderKey({ providerId: "gemini", apiKey: "dummy-test-key" });
 		} catch (err) {
@@ -183,6 +190,10 @@ test("Wave S5-A Electron Preload exposes 1:1 parity for all ipcHandlers.cjs chan
 			"dente:branch-lease-status",
 			"dente:branch-lease-refresh",
 			"dente:branch-lease-settle",
+			"dente:get-runtime-graphics-diagnostics",
+			"dente:get-diagnostic-journal",
+			"dente:get-rollback-status",
+			"dente:rollback-to-previous-version",
 		];
 		for (const ch of requiredS5aChannels) {
 			assert.equal(registeredHandlers.has(ch), true, `Missing ipcMain handler: ${ch}`);
@@ -197,10 +208,13 @@ test("Wave S5-A Electron Preload exposes 1:1 parity for all ipcHandlers.cjs chan
 		// Subscribe checks
 		const unsubDicom = exposedApi.onDicomFileDetected(() => {});
 		const unsubHw = exposedApi.onHardwareFileDetected(() => {});
+		const unsubGfx = exposedApi.onGraphicsDiagnostics(() => {});
 		assert.equal(subscribedEvents.has("dente:dicom-file-detected"), true);
 		assert.equal(subscribedEvents.has("dente:hardware-file-detected"), true);
+		assert.equal(subscribedEvents.has("dente:graphics-diagnostics"), true);
 		unsubDicom();
 		unsubHw();
+		unsubGfx();
 	} finally {
 		fs.rmSync(tmpDir, { recursive: true, force: true });
 	}

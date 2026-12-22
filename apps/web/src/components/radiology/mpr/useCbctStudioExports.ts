@@ -29,6 +29,7 @@ import {
 	executeExportPdfReport,
 	executeExport300DpiSnapshot,
 } from "./exports/cbctReportGenerator";
+import type { CbctReportShotItem } from "./exports/cbctReportSnapshots";
 
 export interface UseCbctStudioExportsProps {
 	readonly patientId?: string | undefined;
@@ -55,6 +56,8 @@ export interface UseCbctStudioExportsProps {
 	readonly onApplyToDiary043?: ((summary: string) => void) | undefined;
 	readonly onOpenLabOrder?: ((draft: DentalLabOrderData) => void) | undefined;
 	readonly crossSectionCanvasRef?: React.RefObject<HTMLCanvasElement | null> | undefined;
+	readonly reportShots?: readonly CbctReportShotItem[] | undefined;
+	readonly clinicTimezone?: string | undefined;
 }
 
 export function useCbctStudioExports(props: UseCbctStudioExportsProps) {

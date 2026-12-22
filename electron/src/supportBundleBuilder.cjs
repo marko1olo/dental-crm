@@ -34,6 +34,10 @@ const PHONE_RE = /(?<!\d)(?:\+7|8)[\s\-()_]*\d{3}[\s\-()_]*\d{3}[\s\-()_]*\d{2}[
 const INTL_PHONE_RE =
 	/(?<![A-Za-z0-9.])\+(?:998|375|994|995|996|374|971|49|44|33|1)[\s\-()]*(?:\d[\s\-()]*){7,11}\d/g;
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const WIN_USER_PATH_RE =
+	/([A-Za-z]:(?:\\\\|\\|\/)Users(?:\\\\|\\|\/))([^\s\\/"'<>:;*?|,\]]+)(?=(?:\\\\|\\|\/|$|["'\s,;)\]}]))/gi;
+const POSIX_USER_PATH_RE =
+	/(\/(?:Users|home)\/)([^\s/"'<>:;*?|,\]]+)(?=(?:\/|$|["'\s,;)\]}]))/g;
 const ICD_DENTAL_RE =
 	/(^|[^A-Za-z0-9])(?:K[01][0-9]|M2[67]|S0[0-9]|T78|T8[0-8]|Z01|Z9[67]|G50)(?:\.[0-9]{1,2})?(?=$|[^A-Za-z0-9])/gi;
 const FIO_RE =
@@ -53,6 +57,8 @@ function scrubSupportText(input) {
 		.replace(DSN_PASSWORD_RE, "$1[REDACTED_SECRET]$3")
 		.replace(SECRET_KV_RE, "$1$2$1=[REDACTED_SECRET]")
 		.replace(API_KEY_PREFIX_RE, "[REDACTED_API_KEY]")
+		.replace(WIN_USER_PATH_RE, "$1[REDACTED_USER]")
+		.replace(POSIX_USER_PATH_RE, "$1[REDACTED_USER]")
 		.replace(EMAIL_RE, "[REDACTED_EMAIL]")
 		.replace(CARD_PAN_RE, "[REDACTED_CARD]")
 		.replace(PASSPORT_LABELED_RE, "$1 [REDACTED_PASSPORT]")
@@ -205,6 +211,10 @@ function buildAnonymizedSupportBundleBuffer(payload = {}, options = {}) {
 				serializeJsonEntryCapped("friction-telemetry.json", scrubSupportValue(payload.frictionTelemetry), maxJsonEntryBytes),
 				"friction-telemetry.json",
 			);
+		}
+		if (typeof payload.journalText === "string" && payload.journalText.trim().length > 0) {
+			const sanitizedJournal = trimAndScrubLogs(payload.journalText);
+			zip.addBuffer(Buffer.from(sanitizedJournal, "utf8"), "diagnostic-journal.jsonl");
 		}
 
 		zip.end();

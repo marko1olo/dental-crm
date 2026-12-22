@@ -15,6 +15,7 @@ import type { RadiologyStudy } from "../../types";
 import { exportPdfImplantReport } from "../../ctImplantIntegrationBridge";
 import { exportCleanViewportSnapshot } from "../../cbctSnapshotExportMath";
 import { captureSliceFromDOMOrRef } from "./cbctCanvasCapture";
+import { resolveShotsForReport, type CbctReportShotItem } from "./cbctReportSnapshots";
 import { emitClinicEvent } from "../../../../lib/clinicEventBus";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { FALLBACK_SURGICAL_GUIDE_LAB_RUB } from "../../radiologyPriceFallback";
@@ -42,6 +43,8 @@ export interface CbctReportGeneratorParams {
 	readonly mischClassification: MischClassificationResult;
 	readonly onOpenLabOrder?: ((draft: DentalLabOrderData) => void) | undefined;
 	readonly crossSectionCanvasRef?: React.RefObject<HTMLCanvasElement | null> | undefined;
+	readonly reportShots?: readonly CbctReportShotItem[] | undefined;
+	readonly clinicTimezone?: string | undefined;
 }
 
 /**
@@ -150,6 +153,11 @@ export function executeExportPdfReport(params: CbctReportGeneratorParams): void 
 		? Number.parseInt(params.activeCrossSection.nearestToothFdi, 10)
 		: Number.NaN;
 	const targetTooth = Number.isFinite(parsedTooth) && parsedTooth > 0 ? parsedTooth : 0;
+	const galleryShots = resolveShotsForReport(params.reportShots ?? [], {
+		isAnonymized: params.isAnonymized,
+		patientDisplayName: params.patientDisplayName,
+		clinicTimezone: params.clinicTimezone,
+	});
 	exportPdfImplantReport({
 		targetTooth,
 		currentImplantPose: params.currentImplantPose,
@@ -162,6 +170,9 @@ export function executeExportPdfReport(params: CbctReportGeneratorParams): void 
 		activeCaliper: params.activeCaliper,
 		ridgeHeightMm: params.effectiveRidgeHeightMm,
 		ridgeWidthMm: params.effectiveRidgeWidthMm,
+		galleryShots,
+		isAnonymized: params.isAnonymized,
+		clinicTimezone: params.clinicTimezone,
 	});
 }
 

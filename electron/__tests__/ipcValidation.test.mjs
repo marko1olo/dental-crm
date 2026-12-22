@@ -129,14 +129,14 @@ test("E4b: validatedHandle fails fast when the channel has no schema", () => {
 	assert.equal(registered.size, 0, "handler must not be registered without a schema");
 });
 
-test("E4b inventory: all 78 dente:* channels register through validatedHandle — zero bare ipcMain.handle", (t) => {
+test("E4b inventory: all 81 dente:* channels register through validatedHandle — zero bare ipcMain.handle", (t) => {
 	const tmpDir = fs.mkdtempSync(path.join(__dirname, "dente-e4b-inventory-"));
 	t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
 
 	const mockIpcMain = makeMockIpcMain();
 	registerIpcHandlers({ ipcMain: mockIpcMain, ...makeMockDeps(tmpDir) });
 
-	assert.equal(mockIpcMain.registered.size, 78, `expected exactly 78 dente:* channels, got ${mockIpcMain.registered.size}`);
+	assert.equal(mockIpcMain.registered.size, 81, `expected exactly 81 dente:* channels, got ${mockIpcMain.registered.size}`);
 	for (const [channel, fn] of mockIpcMain.registered) {
 		assert.ok(
 			isFlaggedValidated(fn),
@@ -187,11 +187,11 @@ test("E4b inventory: every channel literal in both registrar sources has a schem
 		}
 	}
 	assert.deepEqual(bareHandleSites, [], `bare ipcMain.handle sites must be zero: ${JSON.stringify(bareHandleSites)}`);
-	assert.equal(channels.size, 83, `expected 83 distinct channels across registrars, found ${channels.size}`);
+	assert.equal(channels.size, 86, `expected 86 distinct channels across registrars, found ${channels.size}`);
 
 	const missing = [...channels].filter((ch) => !ipcSchemas[ch]);
 	assert.deepEqual(missing, [], `channels without a schema in ipcSchemas.cjs: ${JSON.stringify(missing)}`);
-	assert.equal(Object.keys(ipcSchemas).length, 83, "ipcSchemas must cover exactly the 83 channels, no more");
+	assert.equal(Object.keys(ipcSchemas).length, 86, "ipcSchemas must cover exactly the 86 channels, no more");
 });
 
 test("E4b smoke: critical handlers reject type-invalid and injection-shaped input", async (t) => {
@@ -210,6 +210,9 @@ test("E4b smoke: critical handlers reject type-invalid and injection-shaped inpu
 		["dente:watch-dicom-folder", { folderPath: "C:\\w%2e%2escape" }, "path must not contain URL-encoded traversal"],
 		["dente:execute-pos-terminal", 42, "command must be a string or object"],
 		["dente:probe-lan-server", "file:///etc/passwd", "only http(s) URLs are probeable"],
+		["dente:get-diagnostic-journal", { limit: 999 }, "limit must not exceed 200"],
+		["dente:rollback-to-previous-version", { confirmed: false }, "rollback requires explicit confirmed=true"],
+		["dente:rollback-to-previous-version", {}, "rollback requires confirmation payload"],
 	];
 	for (const [channel, payload, why] of cases) {
 		const handler = mockIpcMain.registered.get(channel);

@@ -16,6 +16,9 @@ const fs = require("node:fs");
 const fsp = require("node:fs/promises");
 const path = require("node:path");
 const { verifySignedReleaseManifest } = require("./manifestVerifier.cjs");
+const { createDesktopLogger } = require("../src/desktopLogger.cjs");
+
+const logger = createDesktopLogger("AbSlotManager");
 
 const VALID_SLOTS = new Set(["a", "b"]);
 const DEFAULT_MAX_FAILED_ATTEMPTS = 2;
@@ -157,6 +160,8 @@ function initActiveSlotState(
 		previous: getInactiveSlotKey(initialSlot),
 		activeVersion,
 		activeVersionSeq,
+		previousVersion: null,
+		previousVersionSeq: null,
 		pendingVersion: null,
 		pendingVersionSeq: null,
 		pendingVerification: false,
@@ -320,6 +325,8 @@ async function stageAndSwitchSlot({
 		previous: currentState.active,
 		activeVersion: currentState.activeVersion,
 		activeVersionSeq: currentState.activeVersionSeq,
+		previousVersion: currentState.activeVersion,
+		previousVersionSeq: currentState.activeVersionSeq,
 		pendingVersion: manifest.version,
 		pendingVersionSeq: manifest.versionSeq,
 		pendingVerification: true,
@@ -344,12 +351,220 @@ async function stageAndSwitchSlot({
 	};
 }
 
+/**
+ * Inspects whether a populated previous A/B slot is actually present on disk for manual rollback.
+ * Fail-closed: returns `available: false` when slot metadata is missing, corrupt, or the target slot dir is empty.
+ * Never returns absolute filesystem paths to callers.
+ */
+function getManualRollbackStatus(layout) {
+	try {
+		assertDataBinarySeparation(layout);
+	} catch (err) {
+		logger.warn("Data/binary slot separation check failed", {
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return {
+			available: false,
+			code: "DATA_BINARY_ISOLATION_VIOLATION",
+			reasonRu: "Конфигурация слотов обновления повреждена — откат недоступен.",
+			currentVersion: null,
+			previousVersion: null,
+			activeSlot: null,
+			previousSlot: null,
+			pendingVerification: false,
+			lastRollbackReason: null,
+		};
+	}
+
+	let state;
+	try {
+		state = readActiveSlotState(layout);
+	} catch (err) {
+		logger.warn("Failed to read active slot state", {
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return {
+			available: false,
+			code: "CORRUPT_SLOT_STATE",
+			reasonRu: "Не удалось прочитать сведения об установленных версиях.",
+			currentVersion: null,
+			previousVersion: null,
+			activeSlot: null,
+			previousSlot: null,
+			pendingVerification: false,
+			lastRollbackReason: null,
+		};
+	}
+
+	if (!state) {
+		return {
+			available: false,
+			code: "NO_SLOT_STATE",
+			reasonRu: "Резервная копия предыдущей версии пока не создана.",
+			currentVersion: null,
+			previousVersion: null,
+			activeSlot: null,
+			previousSlot: null,
+			pendingVerification: false,
+			lastRollbackReason: null,
+		};
+	}
+
+	if (!VALID_SLOTS.has(state.previous) || state.previous === state.active) {
+		return {
+			available: false,
+			code: "NO_PREVIOUS_SLOT",
+			reasonRu: "Предыдущая версия для возврата не найдена.",
+			currentVersion: typeof state.activeVersion === "string" ? state.activeVersion : null,
+			previousVersion: null,
+			activeSlot: state.active,
+			previousSlot: null,
+			pendingVerification: Boolean(state.pendingVerification),
+			lastRollbackReason: typeof state.lastRollbackReason === "string" ? state.lastRollbackReason : null,
+		};
+	}
+
+	const prevDir = getSlotDirectory(layout, state.previous);
+	let hasFiles = false;
+	try {
+		if (fs.existsSync(prevDir)) {
+			hasFiles = fs.readdirSync(prevDir).length > 0;
+		}
+	} catch (err) {
+		logger.warn("Failed to inspect previous slot directory", {
+			slot: state.previous,
+			error: err instanceof Error ? err.message : String(err),
+		});
+		hasFiles = false;
+	}
+
+	if (!hasFiles) {
+		return {
+			available: false,
+			code: "PREVIOUS_SLOT_EMPTY",
+			reasonRu: "Файлы предыдущей версии отсутствуют на диске.",
+			currentVersion: typeof state.activeVersion === "string" ? state.activeVersion : null,
+			previousVersion: typeof state.previousVersion === "string" ? state.previousVersion : null,
+			activeSlot: state.active,
+			previousSlot: state.previous,
+			pendingVerification: Boolean(state.pendingVerification),
+			lastRollbackReason: typeof state.lastRollbackReason === "string" ? state.lastRollbackReason : null,
+		};
+	}
+
+	return {
+		available: true,
+		code: "READY",
+		reasonRu: null,
+		currentVersion: typeof state.activeVersion === "string" ? state.activeVersion : null,
+		previousVersion: typeof state.previousVersion === "string" ? state.previousVersion : null,
+		activeSlot: state.active,
+		previousSlot: state.previous,
+		pendingVerification: Boolean(state.pendingVerification),
+		lastRollbackReason: typeof state.lastRollbackReason === "string" ? state.lastRollbackReason : null,
+	};
+}
+
+/**
+ * Atomically switches active_slot.json back to the populated previous slot.
+ * Never mutates clinic PG data or backups; fails closed if the previous slot is missing or empty.
+ */
+function executeManualRollbackToPreviousSlot({ layout, reason } = {}) {
+	const status = getManualRollbackStatus(layout);
+	if (!status.available) {
+		return {
+			ok: false,
+			code: status.code,
+			error: status.reasonRu || "Предыдущая версия недоступна для отката.",
+		};
+	}
+
+	let currentState;
+	try {
+		currentState = readActiveSlotState(layout);
+	} catch (err) {
+		logger.warn("Failed to read active slot state before manual rollback", {
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return {
+			ok: false,
+			code: "CORRUPT_SLOT_STATE",
+			error: "Не удалось прочитать сведения об установленных версиях.",
+		};
+	}
+	if (!currentState || !VALID_SLOTS.has(currentState.previous) || currentState.previous === currentState.active) {
+		return {
+			ok: false,
+			code: "NO_PREVIOUS_SLOT",
+			error: "Предыдущая версия для возврата не найдена.",
+		};
+	}
+
+	const nextReason =
+		typeof reason === "string" && reason.trim().length > 0
+			? reason.trim().slice(0, 256)
+			: "Ручной возврат к предыдущей версии";
+	const nextActiveVersion =
+		typeof currentState.previousVersion === "string" && currentState.previousVersion.trim().length > 0
+			? currentState.previousVersion
+			: currentState.activeVersion;
+	const nextActiveVersionSeq =
+		Number.isSafeInteger(currentState.previousVersionSeq) && currentState.previousVersionSeq > 0
+			? currentState.previousVersionSeq
+			: currentState.activeVersionSeq;
+
+	const wasPending = Boolean(currentState.pendingVerification);
+	const nextState = {
+		...currentState,
+		active: currentState.previous,
+		previous: currentState.active,
+		activeVersion: nextActiveVersion,
+		activeVersionSeq: nextActiveVersionSeq,
+		previousVersion: wasPending ? null : (currentState.activeVersion || null),
+		previousVersionSeq: wasPending
+			? null
+			: (Number.isSafeInteger(currentState.activeVersionSeq) && currentState.activeVersionSeq > 0
+				? currentState.activeVersionSeq
+				: null),
+		pendingVersion: null,
+		pendingVersionSeq: null,
+		pendingVerification: false,
+		failedAttempts: 0,
+		lastRollbackReason: nextReason,
+		updatedAtIso: new Date().toISOString(),
+	};
+
+	try {
+		writeActiveSlotStateAtomic(layout, nextState);
+	} catch (err) {
+		logger.warn("Failed to persist manual rollback slot state", {
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return {
+			ok: false,
+			code: "ROLLBACK_WRITE_FAILED",
+			error: "Не удалось записать переключение версии. Проверьте права доступа к папке программы.",
+		};
+	}
+
+	return {
+		ok: true,
+		status: "rollback_scheduled",
+		restoredSlot: nextState.active,
+		previousSlot: nextState.previous,
+		restoredVersion: typeof nextState.activeVersion === "string" ? nextState.activeVersion : null,
+		messageRu: "Переключение на предыдущую версию выполнено. Перезапустите приложение, чтобы применить изменения.",
+	};
+}
+
 module.exports = {
 	DEFAULT_MAX_FAILED_ATTEMPTS,
 	assertDataBinarySeparation,
 	createPreUpgradeCheckpoint,
 	evaluateQuietUpgradeWindow,
+	executeManualRollbackToPreviousSlot,
 	getInactiveSlotKey,
+	getManualRollbackStatus,
 	getSlotDirectory,
 	initActiveSlotState,
 	readActiveSlotState,
