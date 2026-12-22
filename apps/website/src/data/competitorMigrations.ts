@@ -1,3 +1,6 @@
+import { sumKopecks, formatWebsiteRubles } from "../lib/money";
+import { COMPETITOR_TCO_DEFAULTS } from "./tariffsConfig";
+
 export type CompetitorVendorSlug =
 	| "ident"
 	| "dentalpro"

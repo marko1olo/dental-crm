@@ -14,6 +14,7 @@ const STEPS = [
 	{ name: "@dental/api (typecheck)", cmd: "npm", args: ["run", "typecheck", "-w", "@dental/api"] },
 	{ name: "@dental/api (tests typecheck)", cmd: "npm", args: ["run", "typecheck:tests", "-w", "@dental/api"] },
 	{ name: "@dental/web (typecheck)", cmd: "npm", args: ["run", "typecheck", "-w", "@dental/web"] },
+	{ name: "@dental/website (typecheck)", cmd: "npm", args: ["run", "typecheck", "-w", "@dental/website"] },
 ];
 
 console.log("🛡️ [GUARDED TYPECHECK] Запуск сквозной проверки типов во всех пакетах монорепозитория...\n");

@@ -351,6 +351,12 @@ jobs:
       - name: Тесты @dental/web
         run: npm run test -w @dental/web
 
+      - name: Тесты сайта @dental/website
+        run: npm run test -w @dental/website
+
+      - name: Сборка сайта @dental/website (SSG, 27 страниц + бюджет чанка)
+        run: npm run build -w @dental/website
+
       - name: Тесты B7 website-аутентификации (booking-server fail-fast/fail-closed + манифест Android)
         run: |
           npm install --prefix deploy/services/booking-server --no-save --no-package-lock --no-audit --no-fund

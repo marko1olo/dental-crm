@@ -1,22 +1,29 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, FileText, ShieldCheck } from "../components/Icons";
 import { z } from "zod";
 import {
 	type BillingPeriodMonths,
-	type DeploymentMode,
 	TARIFF_PLANS,
 	type TariffCode,
 	calculateTariffQuote,
+	getBillingPeriodLabel,
 	getTariffPlan,
 } from "../data/tariffsConfig";
+import { submitCheckoutOrder } from "../lib/checkoutApi";
 import { formatWebsiteRubles } from "../lib/money";
+import { getCheckoutApiEndpoint } from "../lib/siteConfig";
 
 const CheckoutFormSchema = z.object({
-	contactName: z.string().trim().min(2, "Укажите имя или должность руководителя"),
+	clinicName: z.string().trim().min(2, "Укажите название клиники (минимум 2 символа)"),
+	contactPhone: z
+		.string()
+		.trim()
+		.min(7, "Укажите телефон для связи по заявке (минимум 7 символов)")
+		.max(32, "Телефон слишком длинный"),
 	clinicInn: z
 		.string()
 		.trim()
-		.regex(/^$|^\d{10}$|^\d{12}$/, "ИНН должен содержать 10 цифр для ООО или 12 цифр для ИП"),
+		.regex(/^\d{10}$|^\d{12}$/, "ИНН должен содержать 10 цифр для ООО или 12 цифр для ИП"),
 	contactEmail: z.string().trim().email("Укажите корректную почту для счёта и лицензии"),
 	accepted152FzAndEula: z.literal(true, {
 		errorMap: () => ({ message: "Необходимо подтвердить согласие с лицензионной офертой и поручением по 152-ФЗ" }),
@@ -27,23 +34,46 @@ export interface SelfServiceCheckoutIslandProps {
 	readonly initialTariff?: TariffCode | undefined;
 }
 
+function isTariffCodeValue(value: string | null): value is TariffCode {
+	return value === "start_free" || value === "solo_1_3" || value === "clinic_pro" || value === "network_enterprise";
+}
+
+/** Тариф из ссылки вида #checkout?tariff=network_enterprise или /tariffs?tariff=... */
+function readTariffFromLocation(): TariffCode | undefined {
+	if (typeof window === "undefined") return undefined;
+	const read = (raw: string): TariffCode | undefined => {
+		const query = raw.includes("?") ? raw.slice(raw.indexOf("?") + 1) : "";
+		const candidate = new URLSearchParams(query).get("tariff");
+		return isTariffCodeValue(candidate) ? candidate : undefined;
+	};
+	return read(window.location.hash) ?? read(window.location.search);
+}
+
 export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps> = ({
-	initialTariff = "clinic_pro",
+	initialTariff,
 }) => {
-	const [tariffCode, setTariffCode] = useState<TariffCode>(initialTariff);
+	const [tariffCode, setTariffCode] = useState<TariffCode>(
+		() => readTariffFromLocation() ?? initialTariff ?? "clinic_pro",
+	);
 	const [chairsCount, setChairsCount] = useState<number>(3);
 	const [periodMonths, setPeriodMonths] = useState<BillingPeriodMonths>(12);
-	const [deploymentMode, setDeploymentMode] = useState<DeploymentMode>("hybrid");
 	const [paymentMethod, setPaymentMethod] = useState<"sbp" | "invoice_b2b">("invoice_b2b");
 	const [tradeInVendor, setTradeInVendor] = useState<string>("none");
 	const [tradeInMonths, setTradeInMonths] = useState<number>(0);
 	const [partnerCode, setPartnerCode] = useState<string>("");
+	const [clinicName, setClinicName] = useState<string>("");
 	const [contactName, setContactName] = useState<string>("");
 	const [clinicInn, setClinicInn] = useState<string>("");
+	const [contactPhone, setContactPhone] = useState<string>("");
 	const [contactEmail, setContactEmail] = useState<string>("");
 	const [accepted152Fz, setAccepted152Fz] = useState<boolean>(false);
 	const [errorMsg, setErrorMsg] = useState<string | null>(null);
-	const [submittedSummary, setSubmittedSummary] = useState<string | null>(null);
+	const [submitting, setSubmitting] = useState<boolean>(false);
+	const [orderResult, setOrderResult] = useState<{
+		readonly orderId: string;
+		readonly paymentUrl: string | null;
+		readonly invoiceNumber: string | null;
+	} | null>(null);
 
 	const activePlan = useMemo(() => getTariffPlan(tariffCode), [tariffCode]);
 	const quote = useMemo(
@@ -52,7 +82,6 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 				tariffCode,
 				chairsCount,
 				periodMonths,
-				applyTrialQuickPayDiscount: false,
 			}),
 		[tariffCode, chairsCount, periodMonths],
 	);
@@ -61,14 +90,26 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 		setTariffCode(nextCode);
 		const plan = getTariffPlan(nextCode);
 		setChairsCount((prev) => Math.max(plan.minChairs, Math.min(plan.maxChairs, prev)));
-		setSubmittedSummary(null);
+		setOrderResult(null);
 	};
 
-	const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+	// Переключение тарифа ссылкой «#checkout?tariff=...» на уже гидрированном острове
+	useEffect(() => {
+		const onHashChange = (): void => {
+			const next = readTariffFromLocation();
+			if (next) handlePlanChange(next);
+		};
+		window.addEventListener("hashchange", onHashChange);
+		return () => window.removeEventListener("hashchange", onHashChange);
+	}, []);
+
+	const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
+		if (submitting || tariffCode === "start_free") return;
 		setErrorMsg(null);
 		const parsed = CheckoutFormSchema.safeParse({
-			contactName,
+			clinicName,
+			contactPhone,
 			clinicInn,
 			contactEmail,
 			accepted152FzAndEula: accepted152Fz,
@@ -77,26 +118,38 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 			setErrorMsg(parsed.error.issues[0]?.message ?? "Проверьте заполнение формы");
 			return;
 		}
-		if (paymentMethod === "invoice_b2b" && !parsed.data.clinicInn) {
-			setErrorMsg("Для автосчёта на ООО или ИП укажите ИНН организации (10 или 12 цифр)");
+
+		setSubmitting(true);
+		const result = await submitCheckoutOrder(
+			{
+				tariffCode,
+				chairsCount: quote.chairsCount,
+				periodMonths,
+				paymentMethod,
+				clinicName: parsed.data.clinicName,
+				inn: parsed.data.clinicInn,
+				contactEmail: parsed.data.contactEmail,
+				contactPhone: parsed.data.contactPhone,
+				partnerCode,
+				dpaAccepted: true,
+			},
+			{
+				endpoint: getCheckoutApiEndpoint(),
+				fetchImpl: window.fetch.bind(window),
+				newIdempotencyKey: () => crypto.randomUUID(),
+			},
+		);
+		setSubmitting(false);
+
+		if (result.ok) {
+			setOrderResult({
+				orderId: result.order.id,
+				paymentUrl: result.order.paymentUrl,
+				invoiceNumber: result.order.invoiceNumber,
+			});
 			return;
 		}
-
-		const bonusNote =
-			tradeInVendor !== "none" && tradeInMonths > 0 && periodMonths === 12
-				? ` + зачёт до ${Math.min(6, tradeInMonths)} мес. при переезде`
-				: "";
-		const partnerNote = partnerCode.trim() ? ` (код партнёра: ${partnerCode.trim()})` : "";
-		const actionLabel =
-			tariffCode === "start_free"
-				? "Доступ «Старт» готов к активации"
-				: paymentMethod === "invoice_b2b"
-				? `Сформирована заявка на автосчёт для ИНН ${parsed.data.clinicInn}`
-				: "Сформирована ссылка на оплату по СБП или картой";
-
-		setSubmittedSummary(
-			`${actionLabel}: тариф «${activePlan.name}», ${quote.chairsCount} кресел, ${periodMonths} мес. — ${quote.formattedTotal}${bonusNote}${partnerNote}. Подтверждение и поручение по 152-ФЗ направим на ${parsed.data.contactEmail}.`,
-		);
+		setErrorMsg(result.message);
 	};
 
 	return (
@@ -162,7 +215,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 									aria-pressed={periodMonths === m}
 									onClick={() => setPeriodMonths(m)}
 								>
-									{m === 1 ? "1 мес" : m === 6 ? "6 мес (-10%)" : "12 мес (-20%)"}
+									{getBillingPeriodLabel(activePlan, m)}
 								</button>
 							))}
 						</div>
@@ -170,29 +223,6 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 				</div>
 
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-					<div className="flex flex-col gap-1.5 text-sm">
-						<span className="font-medium text-[var(--ink-2)]">Режим работы базы</span>
-						<div className="dente-segmented w-full" role="group" aria-label="Режим работы">
-							{(
-								[
-									{ id: "desktop_local", label: "ПК клиники" },
-									{ id: "cloud_saas", label: "Облако РФ" },
-									{ id: "hybrid", label: "Гибрид" },
-								] as const
-							).map((mode) => (
-								<button
-									key={mode.id}
-									type="button"
-									className="dente-segmented-btn flex-1 text-xs"
-									aria-pressed={deploymentMode === mode.id}
-									onClick={() => setDeploymentMode(mode.id)}
-								>
-									{mode.label}
-								</button>
-							))}
-						</div>
-					</div>
-
 					<div className="flex flex-col gap-1.5 text-sm">
 						<span className="font-medium text-[var(--ink-2)]">Зачёт остатка старой программы</span>
 						<div className="flex gap-2">
@@ -225,9 +255,31 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 							)}
 						</div>
 					</div>
+
+					<div className="flex flex-col gap-1.5 text-sm">
+						<span className="font-medium text-[var(--ink-2)]">Код партнёра (если есть)</span>
+						<input
+							type="text"
+							maxLength={32}
+							value={partnerCode}
+							onChange={(e) => setPartnerCode(e.target.value)}
+							placeholder="Необязательно"
+							className="dente-input"
+						/>
+					</div>
 				</div>
 
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+					<label className="flex flex-col gap-1 text-sm">
+						<span className="font-medium text-[var(--ink-2)]">Название клиники</span>
+						<input
+							type="text"
+							value={clinicName}
+							onChange={(e) => setClinicName(e.target.value)}
+							placeholder="Стоматология Дента Линия"
+							className="dente-input"
+						/>
+					</label>
 					<label className="flex flex-col gap-1 text-sm">
 						<span className="font-medium text-[var(--ink-2)]">Контактное лицо</span>
 						<input
@@ -235,6 +287,16 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 							value={contactName}
 							onChange={(e) => setContactName(e.target.value)}
 							placeholder="Ирина Соколова, управляющая"
+							className="dente-input"
+						/>
+					</label>
+					<label className="flex flex-col gap-1 text-sm">
+						<span className="font-medium text-[var(--ink-2)]">Телефон для связи по заявке</span>
+						<input
+							type="tel"
+							value={contactPhone}
+							onChange={(e) => setContactPhone(e.target.value)}
+							placeholder="+7 921 123-45-67"
 							className="dente-input"
 						/>
 					</label>
@@ -248,7 +310,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 							className="dente-input"
 						/>
 					</label>
-					<label className="flex flex-col gap-1 text-sm">
+					<label className="flex flex-col gap-1 text-sm sm:col-span-2">
 						<span className="font-medium text-[var(--ink-2)]">ИНН клиники (для ООО или ИП)</span>
 						<input
 							type="text"
@@ -257,17 +319,6 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 							value={clinicInn}
 							onChange={(e) => setClinicInn(e.target.value.replace(/\D/g, ""))}
 							placeholder="10 или 12 цифр"
-							className="dente-input"
-						/>
-					</label>
-					<label className="flex flex-col gap-1 text-sm">
-						<span className="font-medium text-[var(--ink-2)]">Код партнёра (если есть)</span>
-						<input
-							type="text"
-							maxLength={32}
-							value={partnerCode}
-							onChange={(e) => setPartnerCode(e.target.value)}
-							placeholder="Необязательно"
 							className="dente-input"
 						/>
 					</label>
@@ -338,31 +389,60 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 				</label>
 
 				{errorMsg && (
-					<div className="rounded-xl border border-[var(--danger-fg)]/30 bg-[var(--danger-soft)] px-3 py-2 text-xs text-[var(--danger-fg)]">
+					<div
+						className="rounded-xl border border-[var(--danger-fg)]/30 bg-[var(--danger-soft)] px-3 py-2 text-xs text-[var(--danger-fg)]"
+						data-testid="checkout-error"
+					>
 						{errorMsg}
 					</div>
 				)}
 
-				{submittedSummary && (
+				{orderResult && (
 					<div
 						className="rounded-xl border border-[var(--success-fg)]/30 bg-[var(--success-soft)] px-3 py-2.5 text-xs text-[var(--success-fg)] flex items-start gap-2"
 						data-testid="checkout-confirmation"
 					>
 						<CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-						<span>{submittedSummary}</span>
+						<span>
+							Заявка № {orderResult.orderId} создана: тариф «{activePlan.name}», {quote.chairsCount} кресел,{" "}
+							{periodMonths} мес. — {quote.formattedTotal}. Поручение по 152-ФЗ зафиксировано, подтверждение
+							направим на {contactEmail}.
+							{orderResult.invoiceNumber ? ` Номер счёта: ${orderResult.invoiceNumber}.` : ""}
+						</span>
 					</div>
 				)}
 
-				<button type="submit" className="dente-btn-primary w-full">
-					<FileText className="w-4 h-4" />
-					<span>
-						{tariffCode === "start_free"
-							? "Открыть бесплатный старт"
-							: paymentMethod === "invoice_b2b"
-							? "Сформировать счёт на клинику"
-							: "Перейти к оплате по СБП"}
-					</span>
-				</button>
+				{orderResult?.paymentUrl && (
+					<a
+						href={orderResult.paymentUrl}
+						className="dente-btn-primary w-full"
+						data-testid="checkout-payment-link"
+					>
+						<span>Перейти к оплате</span>
+					</a>
+				)}
+
+				{tariffCode === "start_free" ? (
+					<div className="flex flex-col gap-2">
+						<a href="/demo?role=solo_doctor" className="dente-btn-primary w-full">
+							<span>Открыть живое демо</span>
+						</a>
+						<p className="text-xs text-[var(--ink-muted)]">
+							Тариф «Старт» бесплатен и не требует заявки: активируйте программу после входа в демо или загрузки дистрибутива.
+						</p>
+					</div>
+				) : (
+					<button type="submit" className="dente-btn-primary w-full" disabled={submitting}>
+						<FileText className="w-4 h-4" />
+						<span>
+							{submitting
+								? "Отправляем…"
+								: paymentMethod === "invoice_b2b"
+								? "Сформировать счёт на клинику"
+								: "Перейти к оплате по СБП"}
+						</span>
+					</button>
+				)}
 
 				<div className="flex items-center gap-2 text-xs text-[var(--ink-muted)]">
 					<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />

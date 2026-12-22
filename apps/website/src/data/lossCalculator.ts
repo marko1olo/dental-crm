@@ -11,12 +11,20 @@ import {
 } from "../lib/money";
 import { COMPETITOR_TCO_DEFAULTS, calculateTariffQuote } from "./tariffsConfig";
 
+/** Границы входов калькулятора — единый SSOT (докстринг, клэмп и слайдер читают одни константы). */
+export const AVG_CHECK_RUBLES_MIN = 1_500;
+export const AVG_CHECK_RUBLES_MAX = 150_000;
+export const CHAIRS_COUNT_MIN = 1;
+export const CHAIRS_COUNT_MAX = 15;
+export const PRIMARY_PATIENTS_MIN = 5;
+export const PRIMARY_PATIENTS_MAX = 500;
+
 export interface LossCalculatorInput {
-	/** Количество стоматологических кресел (1..15) */
+	/** Количество стоматологических кресел (CHAIRS_COUNT_MIN..CHAIRS_COUNT_MAX) */
 	readonly chairsCount: number;
-	/** Средний чек визита / лечения в рублях (3 000..80 000) */
+	/** Средний чек визита / лечения в рублях (AVG_CHECK_RUBLES_MIN..AVG_CHECK_RUBLES_MAX) */
 	readonly avgCheckRubles: number;
-	/** Первичных пациентов в месяц (10..300) */
+	/** Первичных пациентов в месяц (PRIMARY_PATIENTS_MIN..PRIMARY_PATIENTS_MAX) */
 	readonly primaryPatientsPerMonth: number;
 }
 
@@ -46,19 +54,21 @@ export interface LossCalculatorResult {
 /**
  * Консервативный детерминированный расчёт упущенной выручки клиники в целых копейках.
  * Формула:
- * 1) Зависшие планы: ~22% первичных пациентов не доходят до старта плана без 3-тарифной сметы и напоминаний;
- *    возвратный потенциал ~30% от этих случаев × средний чек × 1.8 (комплексное лечение).
- * 2) Пустые окна от отмен: 2.2 потерянных часа на кресло в месяц (при загрузке без авто-окна листа ожидания) × средний чек × 0.75.
- * 3) Пропущенные профосмотры: 6 визитов на кресло в месяц от активной базы × средний чек × 0.55.
+ * 1) Зависшие планы: 14% первичных пациентов не доходят до старта плана без 3-тарифной
+ *    сметы и напоминаний; потенциал комплекса — 180% (×1.8) среднего чека первичной базы.
+ * 2) Пустые окна от отмен: 2 потерянных окна на кресло в месяц × 75% среднего чека.
+ * 3) Пропущенные профосмотры: 3.5 визита на кресло в месяц (350 б.п. базы кресла) × 60% чека.
+ * Входные значения клэмпятся: кресла CHAIRS_COUNT_MIN..CHAIRS_COUNT_MAX, чек
+ * AVG_CHECK_RUBLES_MIN..AVG_CHECK_RUBLES_MAX, пациенты PRIMARY_PATIENTS_MIN..PRIMARY_PATIENTS_MAX.
  */
 export function calculateClinicLoss(input: LossCalculatorInput): LossCalculatorResult {
-	const chairsCount = Math.max(1, Math.min(15, Math.round(input.chairsCount)));
-	const avgCheckRubles = Math.max(1_500, Math.min(150_000, Math.round(input.avgCheckRubles)));
-	const primaryPatientsPerMonth = Math.max(5, Math.min(500, Math.round(input.primaryPatientsPerMonth)));
+	const chairsCount = Math.max(CHAIRS_COUNT_MIN, Math.min(CHAIRS_COUNT_MAX, Math.round(input.chairsCount)));
+	const avgCheckRubles = Math.max(AVG_CHECK_RUBLES_MIN, Math.min(AVG_CHECK_RUBLES_MAX, Math.round(input.avgCheckRubles)));
+	const primaryPatientsPerMonth = Math.max(PRIMARY_PATIENTS_MIN, Math.min(PRIMARY_PATIENTS_MAX, Math.round(input.primaryPatientsPerMonth)));
 
 	const avgCheckKopecks = rublesToKopecks(avgCheckRubles);
 
-	// 1. Зависшие комплексные планы (в базисных пунктах: 12% от (primary * 1.8 * avgCheck))
+	// 1. Зависшие комплексные планы (в базисных пунктах: 14% от (primary * 1.8 * avgCheck))
 	const primaryBaseKopecks = multiplyKopecks(avgCheckKopecks, primaryPatientsPerMonth);
 	const complexPotentialKopecks = percentageOfKopecks(primaryBaseKopecks, basisPointsFromPercent(180));
 	const stalledPlansLossKopecks = percentageOfKopecks(complexPotentialKopecks, basisPointsFromPercent(14));

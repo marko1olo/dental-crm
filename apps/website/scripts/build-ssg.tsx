@@ -9,6 +9,7 @@ import { z } from "zod";
 import { COMPETITOR_MIGRATIONS } from "../src/data/competitorMigrations";
 import { CASE_STUDIES, FEATURE_PAGES, SUITABLE_ROLES } from "../src/data/siteCatalog";
 import { BaseLayout } from "../src/layouts/BaseLayout";
+import { SITE_URL } from "../src/lib/siteConfig";
 import { HomePage } from "../src/pages/HomePage";
 import {
 	CaseStudyView,
@@ -28,6 +29,11 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, "..");
 const DIST_DIR = path.resolve(ROOT_DIR, "dist");
+
+/** Постоянные редиректы со старых адресов (Static-хостинг: alias-страница с canonical + refresh). */
+const REDIRECT_ALIASES: Readonly<Record<string, string>> = {
+	"/cases/klinitka-3-kresla-vozvrashchenie-planov": "/cases/klinika-3-kresla-vozvrashchenie-planov",
+};
 
 const ManifestEntrySchema = z.object({
 	file: z.string(),

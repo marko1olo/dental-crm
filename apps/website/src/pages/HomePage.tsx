@@ -2,8 +2,10 @@ import React from "react";
 import { ArrowRight, Check, Database, Lock, ShieldCheck, Smartphone, Stethoscope, TrendingUp } from "../components/Icons";
 import { COMPETITOR_MIGRATIONS } from "../data/competitorMigrations";
 import { CASE_STUDIES, FEATURE_PAGES, SUITABLE_ROLES } from "../data/siteCatalog";
+import { COMPETITOR_TCO_DEFAULTS, formatCompetitorPriceRange } from "../data/tariffsConfig";
 import { IslandSlot } from "../layouts/BaseLayout";
 import { LossCalculatorIsland } from "../islands/LossCalculatorIsland";
+import { formatWebsiteRubles } from "../lib/money";
 import { WheelerHeroIsland } from "../islands/WheelerHeroIsland";
 import { WhiteLabelPhonePreviewIsland } from "../islands/WhiteLabelPhonePreviewIsland";
 
@@ -90,12 +92,20 @@ export const HomePage: React.FC = () => {
 								<tbody className="divide-y divide-[var(--line)] text-sm">
 									<tr>
 										<td className="py-3.5 px-5 font-medium text-[var(--ink)]">Базовая лицензия (1–3 кресла)</td>
-										<td className="py-3.5 px-5 text-[var(--ink-2)]">8 892 – 13 180 ₽ в месяц</td>
+										<td className="py-3.5 px-5 text-[var(--ink-2)]">
+										{formatCompetitorPriceRange(
+											COMPETITOR_TCO_DEFAULTS.dentalProBaseMinMonthlyKopecks,
+											COMPETITOR_TCO_DEFAULTS.dentalProBaseMonthlyKopecks,
+										)}{" "}
+										в месяц
+									</td>
 										<td className="py-3.5 px-5 font-semibold text-[var(--ink)] dente-money">3 900 ₽ в месяц (или 0 ₽ на старте)</td>
 									</tr>
 									<tr>
 										<td className="py-3.5 px-5 font-medium text-[var(--ink)]">Перенос базы и запуск</td>
-										<td className="py-3.5 px-5 text-[var(--ink-2)]">40 000 ₽ разово (при оплате менее 6 мес.)</td>
+										<td className="py-3.5 px-5 text-[var(--ink-2)]">
+										{formatWebsiteRubles(COMPETITOR_TCO_DEFAULTS.dentalProOnboardingOnceKopecks)} разово (при оплате менее 6 мес.)
+									</td>
 										<td className="py-3.5 px-5 font-semibold text-[var(--primary)]">0 ₽ (автоперенос за 1 вечер)</td>
 									</tr>
 									<tr>
@@ -218,14 +228,14 @@ export const HomePage: React.FC = () => {
 								<TrendingUp className="w-5 h-5" />
 							</div>
 							<h3 className="text-lg font-bold text-[var(--ink)]">
-								Деньги в кассе на реальных примерах
+								Расчётные примеры экономики клиники
 							</h3>
 							<p className="text-sm text-[var(--ink-2)]">
 								{CASE_STUDIES[0]?.clinicTitle}: {CASE_STUDIES[0]?.netGainRubles} за {CASE_STUDIES[0]?.period}.
 							</p>
 						</div>
 						<a
-							href={`/cases/${CASE_STUDIES[0]?.slug ?? "klinitka-3-kresla-vozvrashchenie-planov"}`}
+							href={`/cases/${CASE_STUDIES[0]?.slug ?? "klinika-3-kresla-vozvrashchenie-planov"}`}
 							className="dente-btn-secondary w-fit"
 						>
 							<span>Открыть разбор кейса</span>
