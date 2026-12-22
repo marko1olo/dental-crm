@@ -17,7 +17,7 @@ import {
 	getDirectStorageSecret,
 } from "../services/labScanDirectUpload.js";
 import { assertSafeOutboundWebhookUrl, WebhookSsrfError } from "../services/openPlatform/ssrfGuard.js";
-import { createDenteApiApp } from "../server.js";
+import { createDenteApiApp, executeGracefulShutdown } from "../server.js";
 import { registerFiscalReceiptRoutes } from "../routes/fiscal/receiptRoutes/index.js";
 import {
 	generateLabGuestPortalToken,
@@ -38,9 +38,10 @@ import { requireSettingsAccess } from "../routes/settings/settingsHelpers/settin
 import { registerTelegramRoutes } from "../routes/telegram/index.js";
 import { authTokenSecret } from "../security/authSecret.js";
 import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../security/identity.js";
+import { deletePublicRouteIndex, upsertPublicRouteIndex } from "../security/publicRouteIndex.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import { db } from "../db/client.js";
-import { organizations } from "../db/schema.js";
+import { organizations, users } from "../db/schema.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -48,10 +49,10 @@ import {
 } from "./support/fixtureOrganizations.js";
 import { createTenantTestApp } from "./support/tenantTestApp.js";
 
-const ORG_A = "01940000-0000-7000-8000-0000000000a1";
-const ORG_B = "01940000-0000-7000-8000-0000000000b2";
-const USER_A = "01940000-0000-7000-8000-0000000000d1";
-const PATIENT_A = "01940000-0000-7000-8000-0000000000e1";
+const ORG_A = fixtureUuid("diContainerAndHooksIsolation6G", 1);
+const ORG_B = fixtureUuid("diContainerAndHooksIsolation6G", 2);
+const USER_A = fixtureUuid("diContainerAndHooksIsolation6G", 3);
+const PATIENT_A = fixtureUuid("diContainerAndHooksIsolation6G", 4);
 
 function createFakeClock(fixedIso: string): SystemClock {
 	const fixedMs = Date.parse(fixedIso);
@@ -78,7 +79,31 @@ describe("DI Container (H-69 / W68) & Fastify Plugin Hook Isolation 6G", () => {
 
 	after(async () => {
 		await Promise.allSettled(appsToClose.map((app) => app.close()));
+		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 	});
+
+	async function seedOwnerSessionUser(orgId: string, userId: string): Promise<void> {
+		await purgeFixtureOrganizations([orgId]);
+		await withFixtureTenant(orgId, async () => {
+			await db
+				.insert(organizations)
+				.values({
+					id: orgId,
+					name: "DI Container Test Clinic",
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(users)
+				.values({
+					id: userId,
+					organizationId: orgId,
+					fullName: "Владелец Тест DI",
+					role: "owner",
+					isActive: true,
+				})
+				.onConflictDoNothing();
+		});
+	}
 
 	it("1. createApiContainer(overrides) isolates allowSyntheticDemoIds, clock, kktPrinter, aiGateway, dadataAddressClient without NODE_ENV hacks", async () => {
 		const fixedClock = createFakeClock("2026-12-16T10:00:00.000Z");
@@ -194,6 +219,7 @@ describe("DI Container (H-69 / W68) & Fastify Plugin Hook Isolation 6G", () => {
 	});
 
 	it("2. Fiscal KKT routes resolve kktPrinter and allowLoopbackKkt strictly from DI container", async () => {
+		await seedOwnerSessionUser(ORG_A, USER_A);
 		const fakeClock = createFakeClock("2026-12-16T11:30:00.000Z");
 		const pinged: string[] = [];
 
@@ -201,6 +227,9 @@ describe("DI Container (H-69 / W68) & Fastify Plugin Hook Isolation 6G", () => {
 			allowSyntheticDemoIds: false,
 			policies: { allowLoopbackKkt: false },
 			clock: fakeClock,
+			security: {
+				verifyActiveStaffSession: async () => true,
+			},
 			kktPrinter: {
 				checkDeviceStatus: async () => ({
 					online: true,
@@ -247,11 +276,15 @@ describe("DI Container (H-69 / W68) & Fastify Plugin Hook Isolation 6G", () => {
 		await app.ready();
 
 		const clinicToken = makeClinicToken(ORG_A);
+		const staffToken = makeStaffToken(ORG_A, USER_A, "owner");
 
 		const statusRes = await app.inject({
 			method: "GET",
 			url: "/api/fiscal/devices/status",
-			headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+			headers: {
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: staffToken,
+			},
 		});
 		assert.equal(statusRes.statusCode, 200);
 		assert.equal(statusRes.json().status.modelName, "DI-FAKE-KKT");
@@ -260,7 +293,10 @@ describe("DI Container (H-69 / W68) & Fastify Plugin Hook Isolation 6G", () => {
 		const blockedPing = await app.inject({
 			method: "POST",
 			url: "/api/fiscal/devices/test-connection",
-			headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+			headers: {
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: staffToken,
+			},
 			payload: { host: "127.0.0.1", port: 5555, timeoutMs: 500 },
 		});
 		assert.equal(blockedPing.statusCode, 400);
@@ -271,7 +307,10 @@ describe("DI Container (H-69 / W68) & Fastify Plugin Hook Isolation 6G", () => {
 		const lanPing = await app.inject({
 			method: "POST",
 			url: "/api/fiscal/devices/test-connection",
-			headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+			headers: {
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: staffToken,
+			},
 			payload: { host: "192.168.1.150", port: 5555, timeoutMs: 500 },
 		});
 		assert.equal(lanPing.statusCode, 200);
@@ -548,9 +587,13 @@ describe("DI Container (H-69 / W68) & Fastify Plugin Hook Isolation 6G", () => {
 	});
 
 	it("7. createDenteApiApp() wires container, encapsulates plugin hooks, and calls container.dispose() on close()", async () => {
+		await seedOwnerSessionUser(ORG_A, USER_A);
 		let disposed = false;
 		const customContainer: DenteApiContainer = createApiContainer({
 			allowSyntheticDemoIds: false,
+			security: {
+				verifyActiveStaffSession: async () => true,
+			},
 			kktPrinter: {
 				checkDeviceStatus: async () => ({
 					online: true,
@@ -603,12 +646,16 @@ describe("DI Container (H-69 / W68) & Fastify Plugin Hook Isolation 6G", () => {
 
 		assert.equal(getApiContainerForFastify(app), customContainer);
 
-		// Doctor token MUST NOT be blocked on health/fiscal by encapsulated max/whatsapp preHandlers
+		// Staff + Clinic token MUST NOT be blocked on health/fiscal by encapsulated max/whatsapp preHandlers
 		const doctorClinic = makeClinicToken(ORG_A);
+		const ownerStaff = makeStaffToken(ORG_A, USER_A, "owner");
 		const kktRes = await app.inject({
 			method: "GET",
 			url: "/api/fiscal/devices/status",
-			headers: { [CLINIC_TOKEN_HEADER]: doctorClinic },
+			headers: {
+				[CLINIC_TOKEN_HEADER]: doctorClinic,
+				[STAFF_TOKEN_HEADER]: ownerStaff,
+			},
 		});
 		assert.equal(kktRes.statusCode, 200);
 		assert.equal(kktRes.json().status.modelName, "BOOT-APP-DI-KKT");
@@ -632,15 +679,24 @@ describe("DI Container (H-69 / W68) & Fastify Plugin Hook Isolation 6G", () => {
 	it("8. Telephony SMS webhook enforces requireTimestamp and clock strictly via DI container", async () => {
 		const TELEPHONY_ORG = fixtureUuid("diContainerTelephonySms", 1);
 		const TELEPHONY_SECRET = "di-telephony-webhook-secret-123";
+		const TELEPHONY_DID = "+74957778899";
+		const TELEPHONY_DID_KEY = "4957778899";
+		await deletePublicRouteIndex("clinic_phone", TELEPHONY_DID_KEY, TELEPHONY_ORG);
 		await purgeFixtureOrganizations([TELEPHONY_ORG]);
 		await withFixtureTenant(TELEPHONY_ORG, async () => {
 			await db.insert(organizations).values({
 				id: TELEPHONY_ORG,
 				name: "DI Telephony Test Clinic",
+				phone: TELEPHONY_DID,
 				workspaceFeatureFlags: {
 					telephonyWebhookSecret: TELEPHONY_SECRET,
 				},
 			});
+		});
+		await upsertPublicRouteIndex({
+			kind: "clinic_phone",
+			rawToken: TELEPHONY_DID_KEY,
+			organizationId: TELEPHONY_ORG,
 		});
 
 		try {
@@ -666,6 +722,7 @@ describe("DI Container (H-69 / W68) & Fastify Plugin Hook Isolation 6G", () => {
 				},
 				payload: {
 					from: "+79991112233",
+					to: TELEPHONY_DID,
 					message: "Подтверждаю приём",
 				},
 			});
@@ -682,6 +739,7 @@ describe("DI Container (H-69 / W68) & Fastify Plugin Hook Isolation 6G", () => {
 				},
 				payload: {
 					from: "+79991112233",
+					to: TELEPHONY_DID,
 					message: "Подтверждаю приём",
 					timestamp: staleTsSec,
 				},
@@ -689,6 +747,7 @@ describe("DI Container (H-69 / W68) & Fastify Plugin Hook Isolation 6G", () => {
 			assert.equal(staleTsRes.statusCode, 400);
 			assert.equal(staleTsRes.json().error, "Timestamp drift window exceeded (>300s)");
 		} finally {
+			await deletePublicRouteIndex("clinic_phone", TELEPHONY_DID_KEY, TELEPHONY_ORG);
 			await purgeFixtureOrganizations([TELEPHONY_ORG]);
 		}
 	});
@@ -801,5 +860,87 @@ describe("DI Container (H-69 / W68) & Fastify Plugin Hook Isolation 6G", () => {
 			if (prevCryptoThumb !== undefined) process.env.CRYPTOPRO_THUMBPRINT = prevCryptoThumb;
 			else delete process.env.CRYPTOPRO_THUMBPRINT;
 		}
+	});
+
+	it("10. executeGracefulShutdown isolates failing non-critical daemons and guarantees WS, Fastify & PG pool teardown", async () => {
+		const order: string[] = [];
+		const warnings: unknown[] = [];
+		const errors: unknown[] = [];
+		const silentLogger = {
+			info: () => {},
+			warn: (...args: unknown[]) => warnings.push(args),
+			error: (...args: unknown[]) => errors.push(args),
+		};
+
+		let reportedExit = -1;
+		const exitCodeOk = await executeGracefulShutdown({
+			signal: "SIGTERM",
+			logger: silentLogger,
+			onComplete: (code) => {
+				reportedExit = code;
+			},
+			steps: [
+				{
+					name: "failingDaemon",
+					run: async () => {
+						order.push("failingDaemon");
+						throw new Error("daemon hung on stop");
+					},
+				},
+				{
+					name: "wsBroker",
+					run: async () => {
+						order.push("wsBroker");
+					},
+				},
+				{
+					name: "fastifyApp",
+					critical: true,
+					run: async () => {
+						order.push("fastifyApp");
+					},
+				},
+				{
+					name: "pgPool",
+					critical: true,
+					run: async () => {
+						order.push("pgPool");
+					},
+				},
+			],
+		});
+
+		assert.equal(exitCodeOk, 0);
+		assert.equal(reportedExit, 0);
+		assert.deepEqual(order, ["failingDaemon", "wsBroker", "fastifyApp", "pgPool"]);
+		assert.equal(warnings.length, 1);
+		assert.equal(errors.length, 0);
+
+		// Critical step failure (e.g. PG pool close throws) must still run remaining steps and return exitCode 1
+		const criticalOrder: string[] = [];
+		const exitCodeFail = await executeGracefulShutdown({
+			signal: "SIGINT",
+			logger: silentLogger,
+			steps: [
+				{
+					name: "fastifyApp",
+					critical: true,
+					run: async () => {
+						criticalOrder.push("fastifyApp");
+						throw new Error("close failure");
+					},
+				},
+				{
+					name: "pgPool",
+					critical: true,
+					run: async () => {
+						criticalOrder.push("pgPool");
+					},
+				},
+			],
+		});
+		assert.equal(exitCodeFail, 1);
+		assert.deepEqual(criticalOrder, ["fastifyApp", "pgPool"]);
+		assert.equal(errors.length, 1);
 	});
 });

@@ -489,6 +489,10 @@ export class InMemoryControlPlaneRepository implements ControlPlaneRepository {
 		return record;
 	}
 
+	async ensureBaselineSchema(): Promise<void> {
+		// No DDL required for in-memory DI repository.
+	}
+
 	async close(): Promise<void> {
 		// Nothing to release for in-memory DI repository.
 	}

@@ -23,6 +23,13 @@ notify_telegram() {
 	fi
 	payload=$(printf '{"chat_id":"%s","text":"[DENTE RF-PROD WAL-G] %s: %s"}' \
 		"${TELEGRAM_ALERT_CHAT_ID}" "${status}" "${summary}")
+	if command -v curl >/dev/null 2>&1; then
+		printf 'url = "https://api.telegram.org/bot%s/sendMessage"\n' "${TELEGRAM_ALERT_BOT_TOKEN}" | \
+			curl -fsS --max-time 10 -K - \
+				-H "Content-Type: application/json" \
+				--data-raw "${payload}" >/dev/null 2>&1 || true
+		return 0
+	fi
 	wget -qO- --header="Content-Type: application/json" \
 		--post-data="${payload}" \
 		"https://api.telegram.org/bot${TELEGRAM_ALERT_BOT_TOKEN}/sendMessage" >/dev/null 2>&1 || true
@@ -64,14 +71,14 @@ run_full_backup() {
 		notify_telegram "WARNING" "PG18 backup succeeded but retention pruning failed"
 	fi
 
-	date -u +"%Y-%m-%d" > "${LAST_FULL_MARKER}"
+	date +"%Y-%m-%d" > "${LAST_FULL_MARKER}"
 	write_heartbeat "full_backup" "ok"
 	echo "[walg-cron] Encrypted full backup completed cleanly."
 }
 
 run_daemon_tick() {
 	current_hour=$(date +"%H")
-	today=$(date -u +"%Y-%m-%d")
+	today=$(date +"%Y-%m-%d")
 	last_day=""
 	if [ -f "${LAST_FULL_MARKER}" ]; then
 		last_day=$(cat "${LAST_FULL_MARKER}" 2>/dev/null || true)
@@ -87,7 +94,10 @@ run_daemon_tick() {
 		# painting the heartbeat green. Without psql this check degrades to the
 		# freshness+status gate in the sidecar healthcheck.
 		if command -v psql >/dev/null 2>&1; then
-			failed_now=$(psql -tAc "SELECT failed_count FROM pg_stat_archiver" 2>/dev/null || echo "")
+			if ! failed_now=$(psql -tAc "SELECT failed_count FROM pg_stat_archiver" 2>/dev/null); then
+				echo "[walg-cron] WARN: Unable to query pg_stat_archiver (database temporarily unavailable?)" >&2
+				failed_now=""
+			fi
 			if [ -n "${failed_now}" ]; then
 				failed_last=""
 				[ -f "${HEARTBEAT_FILE%.json}-archiver-failed" ] && \

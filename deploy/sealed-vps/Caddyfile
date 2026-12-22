@@ -10,6 +10,8 @@
 		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Cross-Origin-Resource-Policy "same-origin"
 		-Server
 	}
 
@@ -20,6 +22,7 @@
 	}
 
 	handle /ai-gateway/* {
+		header Cache-Control "no-store"
 		reverse_proxy cloud-relay:4050 {
 			flush_interval -1
 			header_up X-Real-IP {remote_host}
@@ -70,6 +73,7 @@
 	}
 
 	handle /v1/usage {
+		header Cache-Control "no-store"
 		reverse_proxy cloud-relay:4050
 	}
 

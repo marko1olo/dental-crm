@@ -5,6 +5,7 @@ import { startDenteApiServer } from "./serverModules/index.js";
 
 export {
 	createDenteApiApp,
+	executeGracefulShutdown,
 	startDenteApiServer,
 	setupProxyAndTunnels,
 	resolveLanTlsServerConfig,

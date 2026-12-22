@@ -19,8 +19,9 @@ set -eu
 
 if wal-g wal-push "$1"; then
 	# Atomic-ish marker write on tmpfs; keep the file name stable for the healthcheck.
-	date -u +%s > /tmp/walg-last-successful-push.tmp
-	mv /tmp/walg-last-successful-push.tmp /tmp/walg-last-successful-push
+	tmp_marker="/tmp/walg-last-successful-push.tmp.$$"
+	date -u +%s > "${tmp_marker}"
+	mv "${tmp_marker}" /tmp/walg-last-successful-push
 	exit 0
 fi
 

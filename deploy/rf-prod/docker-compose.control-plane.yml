@@ -65,8 +65,17 @@ services:
       - log_min_duration_statement=500
       - -c
       - shared_preload_libraries=pg_stat_statements
+      - -c
+      - plan_cache_mode=force_custom_plan
+      - -c
+      - idle_in_transaction_session_timeout=30s
+      - -c
+      - statement_timeout=30s
+      - -c
+      - lock_timeout=5s
     volumes:
       - pg18_control_plane_data:/var/lib/postgresql/data
+      - ../../apps/control-plane/drizzle/0001_control_plane_baseline.sql:/docker-entrypoint-initdb.d/0001_control_plane_baseline.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${PG_CONTROL_PLANE_USER:?PG_CONTROL_PLANE_USER is required} -d ${PG_CONTROL_PLANE_DB:-dente_control_plane}"]
       interval: 10s
@@ -110,8 +119,13 @@ services:
       - GATEWAY_STATE_DIR=/var/lib/dente-gateway
       - TZ=${TZ:-Europe/Moscow}
       - CONTROL_PLANE_DATABASE_URL=postgresql://${PG_CONTROL_PLANE_USER:?PG_CONTROL_PLANE_USER is required}:${PG_CONTROL_PLANE_PASSWORD:?PG_CONTROL_PLANE_PASSWORD is required}@pg18-control-plane:5432/${PG_CONTROL_PLANE_DB:-dente_control_plane}?sslmode=prefer
+      - CONTROL_PLANE_REQUIRE_DB=true
+      - CONTROL_PLANE_AUTO_MIGRATE=${CONTROL_PLANE_AUTO_MIGRATE:-true}
+      - CONTROL_PLANE_RATE_LIMIT_PER_MIN=${CONTROL_PLANE_RATE_LIMIT_PER_MIN:-30}
       - CLOUD_RELAY_TOKEN=${RELAY_AUTH_TOKEN:?RELAY_AUTH_TOKEN is required}
       - DENTE_CONTROL_PLANE_ADMIN_SECRET=${CONTROL_PLANE_ADMIN_SECRET:?CONTROL_PLANE_ADMIN_SECRET is required}
+      - DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM=${DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM:?DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM is required}
+      - DENTE_SAAS_LICENSE_KEY_ID=${DENTE_SAAS_LICENSE_KEY_ID:-dente-cp-ed25519-v1}
       - RELAY_MANIFEST_ED25519_PRIVATE_KEY=${RELAY_MANIFEST_ED25519_PRIVATE_KEY:-}
       - RELAY_MANIFEST_ED25519_PUBLIC_KEY=${RELAY_MANIFEST_ED25519_PUBLIC_KEY:-}
       - CLOUD_RELAY_TRUSTED_PROXY_CIDRS=${CLOUD_RELAY_TRUSTED_PROXY_CIDRS:-127.0.0.1/32,172.16.0.0/12}

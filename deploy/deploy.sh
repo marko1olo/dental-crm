@@ -102,9 +102,9 @@ case "$COMMAND" in
         echo ""
         echo "3. Redis PING (с аутентификацией паролем):"
         if [ -n "${REDIS_PASSWORD:-}" ]; then
-            docker compose -f "$COMPOSE_FILE" exec redis redis-cli -a "${REDIS_PASSWORD}" ping || error "Redis auth failed!"
+            docker compose -f "$COMPOSE_FILE" exec -T -e REDISCLI_AUTH="${REDIS_PASSWORD}" redis redis-cli ping || error "Redis auth failed!"
         else
-            docker compose -f "$COMPOSE_FILE" exec redis redis-cli ping || error "Redis недоступен!"
+            docker compose -f "$COMPOSE_FILE" exec -T redis redis-cli ping || error "Redis недоступен!"
         fi
         echo ""
         success "Все внутренние сервисы отвечают 200 OK!"

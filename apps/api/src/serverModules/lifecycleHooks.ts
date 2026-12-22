@@ -34,6 +34,7 @@ import { defaultSanpinDaemonScheduler } from "../services/daemons/sanpinDaemon/d
 import { FiscalHealthChecker } from "../services/fiscalResilience/index.js";
 import { FiscalQueueRetryWorker } from "../services/hardware/queueModules/fiscalQueueWorker.js";
 import { telegramMultiTenantSupervisor } from "../services/telegram/TelegramMultiTenantSupervisor.js";
+import { wsBroker } from "../services/websocketBroker.js";
 import {
 	initializeModelManifestSync,
 	stopModelManifestAutoSync,
@@ -312,6 +313,8 @@ export async function setupBackgroundWorkers(
 		stopCommunicationDispatchWorker();
 		stopBiAnalyticsWorker();
 		stopModelManifestAutoSync();
+		wsBroker.stopHeartbeat();
+		await wsBroker.stopPgBridge();
 		resetLanMeshServiceForTest();
 		resetLanMeshAutoJoinServiceForTest();
 	});

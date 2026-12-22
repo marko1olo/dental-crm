@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import path from "node:path";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -142,11 +143,136 @@ async function enqueueBooking(booking) {
   writeLocalQueue(list);
 }
 
+function escapeHtml(raw) {
+  return String(raw ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function timingSafeStringEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  const bufA = Buffer.from(a, "utf8");
+  const bufB = Buffer.from(b, "utf8");
+  if (bufA.byteLength !== bufB.byteLength) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function generateSecureOtp() {
+  for (let i = 0; i < 8; i += 1) {
+    const candidate = String(crypto.randomInt(1000, 10000));
+    if (candidate !== "1234") return candidate;
+  }
+  return String(crypto.randomInt(2000, 9999));
+}
+
+function buildAllowedCorsOrigins() {
+  const allowed = new Set([
+    `https://${DOMAIN}`,
+    `https://booking.${DOMAIN}`,
+    `https://my.${DOMAIN}`,
+    `https://lab.${DOMAIN}`,
+  ]);
+  const extra = process.env.CORS_ALLOWED_ORIGINS || "";
+  for (const item of extra.split(",")) {
+    const trimmed = item.trim();
+    if (!trimmed || trimmed === "*") continue;
+    try {
+      allowed.add(new URL(trimmed).origin);
+    } catch {
+      console.warn(`[BookingServer:CORS] Ignoring invalid CORS origin: ${trimmed}`);
+    }
+  }
+  return allowed;
+}
+
+const ALLOWED_CORS_ORIGINS = buildAllowedCorsOrigins();
+
+function resolveSafePublicFile(subdir, rawUrlPath) {
+  let decoded;
+  try {
+    decoded = decodeURIComponent(rawUrlPath);
+  } catch {
+    return null;
+  }
+  if (decoded.includes("\0")) return null;
+  const baseDir = path.resolve(__dirname, "public", subdir);
+  const candidate = path.resolve(baseDir, `.${decoded.startsWith("/") ? decoded : `/${decoded}`}`);
+  if (candidate !== baseDir && !candidate.startsWith(baseDir + path.sep)) {
+    return null;
+  }
+  return candidate;
+}
+
+const rateLimitStore = new Map();
+function consumeRateLimit(key, limit, windowMs) {
+  const now = Date.now();
+  if (rateLimitStore.size > 10_000) {
+    for (const [k, entry] of rateLimitStore.entries()) {
+      if (entry.resetAt <= now) rateLimitStore.delete(k);
+    }
+  }
+  const existing = rateLimitStore.get(key);
+  if (!existing || existing.resetAt <= now) {
+    rateLimitStore.set(key, { count: 1, resetAt: now + windowMs });
+    return { allowed: true, remaining: limit - 1 };
+  }
+  existing.count += 1;
+  return { allowed: existing.count <= limit, remaining: Math.max(0, limit - existing.count) };
+}
+
+function extractBearerToken(req) {
+  const header = req.headers.authorization;
+  if (typeof header !== "string" || !header.startsWith("Bearer ")) return null;
+  const token = header.slice(7).trim();
+  return token.length > 0 ? token : null;
+}
+
+function verifyJwtForRoles(req, allowedRoles) {
+  const token = extractBearerToken(req);
+  if (!token) return null;
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ["HS256"] });
+    if (!decoded || typeof decoded !== "object") return null;
+    if (allowedRoles.includes(decoded.role)) {
+      return decoded;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function isLabAuthorized(req) {
+  const jwtPayload = verifyJwtForRoles(req, ["lab", "staff", "admin", "owner"]);
+  if (jwtPayload) return true;
+  const token = extractBearerToken(req);
+  if (token && RELAY_SECRET && RELAY_SECRET.length >= 16) {
+    return timingSafeStringEqual(token, RELAY_SECRET);
+  }
+  return false;
+}
+
+const ALLOWED_LAB_ORDER_STATUSES = new Set([
+  "new",
+  "modeling",
+  "milling",
+  "layering",
+  "quality_check",
+  "ready",
+  "shipped",
+  "completed",
+]);
+
 async function getQueuedCount() {
   if (redis && redis.status === "ready") {
     try {
       return await redis.llen("dente:booking_queue");
-    } catch {}
+    } catch (err) {
+      console.warn("[BookingServer:Redis] Failed to read queue length:", err instanceof Error ? err.message : String(err));
+    }
   }
   return readLocalQueue().length;
 }
@@ -158,9 +284,37 @@ const app = Fastify({
 });
 
 await app.register(fastifyCors, {
-  origin: true,
+  origin: (origin, cb) => {
+    if (!origin) {
+      cb(null, true);
+      return;
+    }
+    cb(null, ALLOWED_CORS_ORIGINS.has(origin));
+  },
   credentials: true,
   methods: ["GET", "POST", "PATCH", "OPTIONS"]
+});
+
+app.setErrorHandler((err, _req, reply) => {
+  console.error("[BookingServer] Unhandled request error:", err instanceof Error ? err.message : String(err));
+  if (reply.sent) return;
+  const status = typeof err?.statusCode === "number" && err.statusCode >= 400 && err.statusCode < 600
+    ? err.statusCode
+    : 500;
+  reply.status(status).send({
+    error: status >= 500 ? "InternalServerError" : "RequestError",
+    message: status >= 500 ? "Временная ошибка сервера. Повторите попытку позже." : "Некорректный запрос.",
+  });
+});
+
+app.addHook("onSend", async (req, reply, payload) => {
+  reply.header("X-Content-Type-Options", "nosniff");
+  reply.header("X-Frame-Options", "DENY");
+  reply.header("Referrer-Policy", "strict-origin-when-cross-origin");
+  if ((req.raw.url || "").startsWith("/api/")) {
+    reply.header("Cache-Control", "no-store");
+  }
+  return payload;
 });
 
 // Serve Static Assets from /public
@@ -186,7 +340,10 @@ app.addHook("onRequest", async (req, reply) => {
       reply.header("Content-Type", "text/html; charset=utf-8");
       return reply.send(fs.createReadStream(path.join(__dirname, "public", "booking", "index.html")));
     }
-    const assetPath = path.join(__dirname, "public", "booking", urlPath);
+    const assetPath = resolveSafePublicFile("booking", urlPath);
+    if (!assetPath) {
+      return reply.status(400).send({ error: "InvalidPath", message: "Некорректный путь запроса" });
+    }
     if (fs.existsSync(assetPath) && fs.statSync(assetPath).isFile()) {
       return reply.sendFile(path.relative(path.join(__dirname, "public"), assetPath), path.join(__dirname, "public"));
     }
@@ -198,7 +355,10 @@ app.addHook("onRequest", async (req, reply) => {
       reply.header("Content-Type", "text/html; charset=utf-8");
       return reply.send(fs.createReadStream(path.join(__dirname, "public", "patient", "index.html")));
     }
-    const assetPath = path.join(__dirname, "public", "patient", urlPath);
+    const assetPath = resolveSafePublicFile("patient", urlPath);
+    if (!assetPath) {
+      return reply.status(400).send({ error: "InvalidPath", message: "Некорректный путь запроса" });
+    }
     if (fs.existsSync(assetPath) && fs.statSync(assetPath).isFile()) {
       return reply.sendFile(path.relative(path.join(__dirname, "public"), assetPath), path.join(__dirname, "public"));
     }
@@ -210,7 +370,10 @@ app.addHook("onRequest", async (req, reply) => {
       reply.header("Content-Type", "text/html; charset=utf-8");
       return reply.send(fs.createReadStream(path.join(__dirname, "public", "lab", "index.html")));
     }
-    const assetPath = path.join(__dirname, "public", "lab", urlPath);
+    const assetPath = resolveSafePublicFile("lab", urlPath);
+    if (!assetPath) {
+      return reply.status(400).send({ error: "InvalidPath", message: "Некорректный путь запроса" });
+    }
     if (fs.existsSync(assetPath) && fs.statSync(assetPath).isFile()) {
       return reply.sendFile(path.relative(path.join(__dirname, "public"), assetPath), path.join(__dirname, "public"));
     }
@@ -218,6 +381,8 @@ app.addHook("onRequest", async (req, reply) => {
 
   // Fallback landing page if accessing via direct IP or main domain
   if (urlPath === "/" || urlPath === "/index.html") {
+    const safeClinicName = escapeHtml(CLINIC_INFO.name);
+    const safeDomain = escapeHtml(DOMAIN);
     reply.header("Content-Type", "text/html; charset=utf-8");
     return reply.send(`
       <!DOCTYPE html>
@@ -225,7 +390,7 @@ app.addHook("onRequest", async (req, reply) => {
       <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>${CLINIC_INFO.name} — Облачные сервисы</title>
+        <title>${safeClinicName} — Облачные сервисы</title>
         <style>
           :root { --primary: #0284c7; --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8; }
           body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 20px; box-sizing: border-box; }
@@ -245,24 +410,24 @@ app.addHook("onRequest", async (req, reply) => {
       </head>
       <body>
         <div class="container">
-          <h1>${CLINIC_INFO.name}</h1>
+          <h1>${safeClinicName}</h1>
           <p class="lead">Облачный шлюз 24/7 DENTE Dental CRM</p>
           <div class="grid">
-            <a class="card" href="https://booking.${DOMAIN}">
+            <a class="card" href="https://booking.${safeDomain}">
               <div class="icon">📅</div>
               <div class="info">
                 <div class="title">Онлайн-запись на приём</div>
                 <div class="desc">Публичный виджет для сайта клиники и Telegram WebApp</div>
               </div>
             </a>
-            <a class="card" href="https://my.${DOMAIN}">
+            <a class="card" href="https://my.${safeDomain}">
               <div class="icon">📱</div>
               <div class="info">
                 <div class="title">Личный кабинет пациента (PWA)</div>
-                <div class="desc">Визиты, планы лечения, чеки 54-ФЗ и справки для налоговой</div>
+                <div class="desc">Визиты, планы лечения, кассовые чеки и справки для налоговой</div>
               </div>
             </a>
-            <a class="card" href="https://lab.${DOMAIN}">
+            <a class="card" href="https://lab.${safeDomain}">
               <div class="icon">🔬</div>
               <div class="info">
                 <div class="title">Портал зуботехнической лаборатории</div>
@@ -310,6 +475,10 @@ app.get("/api/booking/doctors", async () => {
 
 // 4. Slots Generation (Cached / Fallback Engine)
 app.get("/api/booking/slots", async (req, reply) => {
+  const rl = consumeRateLimit(`slots:${req.ip}`, 60, 60_000);
+  if (!rl.allowed) {
+    return reply.status(429).send({ error: "TooManyRequests", message: "Слишком много запросов расписания. Повторите через минуту." });
+  }
   const { doctorId, date } = req.query;
 
   if (!date) {
@@ -347,6 +516,10 @@ app.get("/api/booking/slots", async (req, reply) => {
 
 // 5. Booking Creation (Online & Night Queue Resilient)
 app.post("/api/booking/book", async (req, reply) => {
+  const rl = consumeRateLimit(`book:${req.ip}`, 20, 60_000);
+  if (!rl.allowed) {
+    return reply.status(429).send({ error: "TooManyRequests", message: "Слишком много попыток записи. Повторите через минуту." });
+  }
   const body = req.body || {};
   const { patientName, phone, doctorId, date, time, comment } = body;
 
@@ -438,7 +611,8 @@ app.post("/api/booking/book", async (req, reply) => {
         chat_id: tgChatId,
         text: message,
         parse_mode: "Markdown"
-      })
+      }),
+      signal: AbortSignal.timeout(5000),
     }).catch((tgErr) => console.warn("[TelegramAlert] Failed to send:", tgErr.message));
   }
 
@@ -454,6 +628,10 @@ app.post("/api/booking/book", async (req, reply) => {
 
 // 6. Patient Portal Auth: OTP Request — fail-closed (S6-02/S8-F09)
 app.post("/api/portal/auth/request-otp", async (req, reply) => {
+  const rl = consumeRateLimit(`otp-req:${req.ip}`, 10, 60_000);
+  if (!rl.allowed) {
+    return reply.status(429).send({ error: "TooManyRequests", message: "Слишком много запросов кода. Повторите через минуту." });
+  }
   const { phone } = req.body || {};
   const clean = (phone || "").replace(/\D/g, "");
   if (clean.length < 10) {
@@ -473,10 +651,11 @@ app.post("/api/portal/auth/request-otp", async (req, reply) => {
     });
   }
 
-  // Генерируем одноразовый 4-значный код и держим его ТОЛЬКО в хранилище:
+  // Генерируем криптостойкий одноразовый 4-значный код и держим его ТОЛЬКО в хранилище:
   // печать кода в stdout делала бы fail-closed бессмысленным.
-  const otpCode = String(Math.floor(1000 + Math.random() * 9000));
+  const otpCode = generateSecureOtp();
   await redis.setex(`dente:otp:${clean}`, 300, otpCode);
+  rateLimitStore.delete(`otp-verify-fail:${clean}`);
 
   return {
     success: true,
@@ -487,15 +666,35 @@ app.post("/api/portal/auth/request-otp", async (req, reply) => {
 
 // 7. Patient Portal Auth: OTP Verify
 app.post("/api/portal/auth/verify-otp", async (req, reply) => {
+  const ipRl = consumeRateLimit(`otp-verify-ip:${req.ip}`, 20, 60_000);
+  if (!ipRl.allowed) {
+    return reply.status(429).send({
+      error: "TooManyAttempts",
+      message: "Слишком много попыток входа. Повторите через минуту.",
+    });
+  }
   const { phone, code } = req.body || {};
   const clean = (phone || "").replace(/\D/g, "");
+  if (clean.length < 10) {
+    return reply.status(400).send({ error: "InvalidPhone", message: "Укажите номер телефона" });
+  }
+
+  const verifyFailKey = `otp-verify-fail:${clean}`;
+  const failEntry = rateLimitStore.get(verifyFailKey);
+  if (failEntry && failEntry.resetAt > Date.now() && failEntry.count >= 5) {
+    return reply.status(429).send({
+      error: "TooManyAttempts",
+      message: "Превышено число неверных попыток. Запросите новый код из SMS.",
+    });
+  }
 
   let valid = false;
   if (redis && redis.status === "ready") {
     const saved = await redis.get(`dente:otp:${clean}`);
-    if (saved && saved === String(code).trim()) {
+    if (saved && timingSafeStringEqual(saved, String(code ?? "").trim())) {
       valid = true;
       await redis.del(`dente:otp:${clean}`);
+      rateLimitStore.delete(verifyFailKey);
     }
   }
 
@@ -503,14 +702,24 @@ app.post("/api/portal/auth/verify-otp", async (req, reply) => {
   // выдан в хранилище по request-otp.
 
   if (!valid) {
+    const failRes = consumeRateLimit(verifyFailKey, 5, 300_000);
+    if (!failRes.allowed) {
+      if (redis && redis.status === "ready") {
+        await redis.del(`dente:otp:${clean}`);
+      }
+      return reply.status(429).send({
+        error: "TooManyAttempts",
+        message: "Превышено число неверных попыток. Запросите новый код из SMS.",
+      });
+    }
     return reply.status(400).send({ error: "InvalidCode", message: "Неверный или просроченный код из SMS" });
   }
 
-  // Generate JWT token
+  // Generate JWT token (explicit HS256 algorithm)
   const token = jwt.sign(
     { phone: clean, role: "patient" },
     JWT_SECRET,
-    { expiresIn: "30d" }
+    { algorithm: "HS256", expiresIn: "30d" }
   );
 
   return {
@@ -523,13 +732,21 @@ app.post("/api/portal/auth/verify-otp", async (req, reply) => {
   };
 });
 
-// 8. Patient Portal Mock/Cached Clinical Data
-app.get("/api/portal/data", async (req) => {
+// 8. Patient Portal Cached Clinical Data (Protected by Patient JWT)
+app.get("/api/portal/data", async (req, reply) => {
+  const patientClaims = verifyJwtForRoles(req, ["patient"]);
+  if (!patientClaims) {
+    return reply.status(401).send({
+      error: "Unauthorized",
+      message: "Требуется авторизация пациента по SMS-коду.",
+    });
+  }
   return {
     patient: {
       name: "Смирнова Екатерина Васильевна",
+      phone: `+${patientClaims.phone}`,
       birthDate: "1988-04-12",
-      cardNumber: "043-у/2026-118",
+      cardNumber: "МК-2026-118",
       balanceRub: 12500,
       cashbackRub: 1800
     },
@@ -572,8 +789,14 @@ app.get("/api/portal/data", async (req) => {
   };
 });
 
-// 9. Dental Lab Orders Endpoint
-app.get("/api/lab/orders", async () => {
+// 9. Dental Lab Orders Endpoint (Protected by Lab JWT or RELAY_SECRET)
+app.get("/api/lab/orders", async (req, reply) => {
+  if (!isLabAuthorized(req)) {
+    return reply.status(401).send({
+      error: "Unauthorized",
+      message: "Требуется авторизация зуботехнической лаборатории.",
+    });
+  }
   return {
     orders: [
       {
@@ -614,13 +837,26 @@ app.get("/api/lab/orders", async () => {
 });
 
 app.patch("/api/lab/orders/:id", async (req, reply) => {
+  if (!isLabAuthorized(req)) {
+    return reply.status(401).send({
+      error: "Unauthorized",
+      message: "Требуется авторизация зуботехнической лаборатории.",
+    });
+  }
   const { id } = req.params;
   const { status } = req.body || {};
+  const nextStatus = typeof status === "string" && status.trim() ? status.trim() : "completed";
+  if (!ALLOWED_LAB_ORDER_STATUSES.has(nextStatus)) {
+    return reply.status(400).send({
+      error: "InvalidStatus",
+      message: "Недопустимый статус наряда ЗТЛ.",
+    });
+  }
 
   return {
     success: true,
     orderId: id,
-    newStatus: status || "completed",
+    newStatus: nextStatus,
     updatedAt: new Date().toISOString()
   };
 });
@@ -630,7 +866,7 @@ app.patch("/api/lab/orders/:id", async (req, reply) => {
 // =============================================================================
 // Runs every 30 seconds: checks if clinic is online via Cloud Relay,
 // and flushes pending bookings into clinic CRM database!
-setInterval(async () => {
+const queueFlusherTimer = setInterval(async () => {
   const pending = readLocalQueue();
   if (pending.length === 0) return;
 
@@ -666,6 +902,7 @@ setInterval(async () => {
           console.log(`[QueueFlusher] Successfully synced booking ${item.id} to clinic.`);
         }
       } catch (flushErr) {
+        console.warn(`[QueueFlusher] Sync error for booking ${item.id}:`, flushErr instanceof Error ? flushErr.message : String(flushErr));
         remaining.push(item);
       }
     }
@@ -679,9 +916,34 @@ setInterval(async () => {
       }
     }
   } catch (err) {
-    // Ignore background polling errors
+    console.warn("[QueueFlusher] Relay poll warning:", err instanceof Error ? err.message : String(err));
   }
 }, 30000);
+queueFlusherTimer.unref();
+
+let shuttingDown = false;
+async function gracefulShutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  clearInterval(queueFlusherTimer);
+  app.log.info(`[BookingServer] Received ${signal}, shutting down cleanly...`);
+  try {
+    await app.close();
+  } catch (err) {
+    app.log.error(`[BookingServer] Error closing Fastify: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  if (redis) {
+    try {
+      await redis.quit();
+    } catch (redisErr) {
+      app.log.warn(`[BookingServer] Redis quit failed, forcing disconnect: ${redisErr instanceof Error ? redisErr.message : String(redisErr)}`);
+      redis.disconnect();
+    }
+  }
+  process.exit(0);
+}
+process.once("SIGTERM", () => void gracefulShutdown("SIGTERM"));
+process.once("SIGINT", () => void gracefulShutdown("SIGINT"));
 
 // Start Server
 app.listen({ port: PORT, host: "0.0.0.0" }, (err, address) => {

@@ -165,7 +165,16 @@ function startBookingServer(env, { expectFailFast = false } = {}) {
 		});
 		let stdout = "";
 		let stderr = "";
+		let poll = null;
+		const cleanupTimers = () => {
+			clearTimeout(timer);
+			if (poll) {
+				clearInterval(poll);
+				poll = null;
+			}
+		};
 		const timer = setTimeout(() => {
+			cleanupTimers();
 			child.kill("SIGKILL");
 			reject(
 				new Error(
@@ -175,6 +184,7 @@ function startBookingServer(env, { expectFailFast = false } = {}) {
 				),
 			);
 		}, 10_000);
+		timer.unref();
 		child.stdout.on("data", (d) => {
 			stdout += d.toString();
 		});
@@ -182,31 +192,31 @@ function startBookingServer(env, { expectFailFast = false } = {}) {
 			stderr += d.toString();
 		});
 		child.on("close", (code) => {
-			clearTimeout(timer);
+			cleanupTimers();
 			resolve({ code, stdout, stderr });
 		});
 		child.on("error", (err) => {
-			clearTimeout(timer);
+			cleanupTimers();
 			reject(err);
 		});
 		if (!expectFailFast) {
 			child.on("spawn", () => {});
-			const poll = setInterval(() => {
+			poll = setInterval(() => {
 				const match = stdout.match(/Listening on http:\/\/[^\s]+:(\d+)/);
 				if (match) {
-					clearInterval(poll);
-					clearTimeout(timer);
+					cleanupTimers();
 					resolve({
 						child,
 						port: Number(match[1]),
 						stdout,
 						stop: () => {
-							clearInterval(poll);
+							cleanupTimers();
 							child.kill("SIGKILL");
 						},
 					});
 				}
 			}, 100);
+			poll.unref();
 		}
 	});
 }
@@ -336,9 +346,118 @@ describe("B7: OTP fail-closed (S6-02/S8-F09)", () => {
 			);
 			assert.strictEqual(payload.phone, phone.replace(/\D/g, ""));
 			assert.strictEqual(payload.role, "patient");
+
+			// Защищённый /api/portal/data: без токена 401, с выданным JWT — 200 и 0 шифров 043-у
+			const unauthPortal = await fetch(`http://127.0.0.1:${handle.port}/api/portal/data`);
+			assert.strictEqual(unauthPortal.status, 401);
+
+			const authPortal = await fetch(`http://127.0.0.1:${handle.port}/api/portal/data`, {
+				headers: { Authorization: `Bearer ${verified.json.token}` },
+			});
+			assert.strictEqual(authPortal.status, 200);
+			const portalBody = await authPortal.json();
+			assert.strictEqual(portalBody.patient.phone, `+${phone.replace(/\D/g, "")}`);
+			assert.doesNotMatch(JSON.stringify(portalBody), /043-?у/i);
 		} finally {
 			handle.stop();
 			await stub.stop();
+		}
+	});
+
+	it("защита от перебора OTP (5 неверных попыток -> 429 и удаление кода)", async () => {
+		const stub = createStubRedis();
+		const redisPort = await stub.listen();
+		const handle = await startBookingServer({
+			JWT_SECRET: VALID_JWT_SECRET,
+			SMS_GATEWAY_API_KEY: "test-gateway-key",
+			REDIS_URL: `redis://127.0.0.1:${redisPort}`,
+		});
+		try {
+			const phone = "+79997654321";
+			const otpKey = `dente:otp:${phone.replace(/\D/g, "")}`;
+			const reqRes = await postJson(handle.port, "/api/portal/auth/request-otp", { phone });
+			assert.strictEqual(reqRes.status, 200);
+			assert.ok(stub.store.get(otpKey));
+
+			for (let attempt = 0; attempt < 5; attempt += 1) {
+				const bad = await postJson(handle.port, "/api/portal/auth/verify-otp", {
+					phone,
+					code: "0000",
+				});
+				assert.strictEqual(bad.status, 400);
+			}
+			const locked = await postJson(handle.port, "/api/portal/auth/verify-otp", {
+				phone,
+				code: "0000",
+			});
+			assert.strictEqual(locked.status, 429);
+		} finally {
+			handle.stop();
+			await stub.stop();
+		}
+	});
+});
+
+describe("B7: Hardening booking-server (CORS, Path Traversal, Lab Auth)", () => {
+	it("блокирует чужой CORS origin, path traversal и неавторизованный доступ к /api/lab/orders", async () => {
+		const relaySecret = "prod-relay-secret-at-least-32-chars-0123456789";
+		const handle = await startBookingServer({
+			JWT_SECRET: VALID_JWT_SECRET,
+			DOMAIN: "clinic-test.ru",
+			RELAY_SECRET: relaySecret,
+		});
+		try {
+			// 1. Чужой CORS origin не отражается в access-control-allow-origin
+			const evilCors = await fetch(`http://127.0.0.1:${handle.port}/api/booking/clinic`, {
+				headers: { Origin: "https://evil.attacker.example" },
+			});
+			assert.strictEqual(evilCors.status, 200);
+			assert.strictEqual(evilCors.headers.get("access-control-allow-origin"), null);
+
+			// Доверенный origin разрешён
+			const allowedCors = await fetch(`http://127.0.0.1:${handle.port}/api/booking/clinic`, {
+				headers: { Origin: "https://booking.clinic-test.ru" },
+			});
+			assert.strictEqual(
+				allowedCors.headers.get("access-control-allow-origin"),
+				"https://booking.clinic-test.ru",
+			);
+
+			// 2. Path Traversal на vhost booking.* не отдаёт server.js
+			const traversal = await fetch(`http://127.0.0.1:${handle.port}/..%2f..%2fserver.js`, {
+				headers: { Host: "booking.clinic-test.ru" },
+			});
+			assert.notStrictEqual(traversal.status, 200);
+			const traversalText = await traversal.text();
+			assert.ok(!traversalText.includes("JWT_SECRET"), "Path traversal must never expose server.js");
+
+			// 3. /api/lab/orders защищён авторизацией (401 без токена, 200 с RELAY_SECRET)
+			const unauthLab = await fetch(`http://127.0.0.1:${handle.port}/api/lab/orders`);
+			assert.strictEqual(unauthLab.status, 401);
+
+			const unauthPatch = await fetch(`http://127.0.0.1:${handle.port}/api/lab/orders/ZTL-2026-441`, {
+				method: "PATCH",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ status: "completed" }),
+			});
+			assert.strictEqual(unauthPatch.status, 401);
+
+			const authLab = await fetch(`http://127.0.0.1:${handle.port}/api/lab/orders`, {
+				headers: { Authorization: `Bearer ${relaySecret}` },
+			});
+			assert.strictEqual(authLab.status, 200);
+
+			const badStatusPatch = await fetch(`http://127.0.0.1:${handle.port}/api/lab/orders/ZTL-2026-441`, {
+				method: "PATCH",
+				headers: {
+					"Content-Type": "application/json",
+					Authorization: `Bearer ${relaySecret}`,
+				},
+				body: JSON.stringify({ status: "invalid_status_xyz" }),
+			});
+			assert.strictEqual(badStatusPatch.status, 400);
+		} finally {
+			handle.stop();
 		}
 	});
 });

@@ -72,6 +72,8 @@ export interface CloudRelayServerConfig {
 	readonly controlPlaneDatabaseUrl?: string | undefined;
 	readonly controlPlaneRepository?: ControlPlaneRepository | undefined;
 	readonly controlPlaneRequireDatabase?: boolean | undefined;
+	readonly controlPlaneEnabled?: boolean | undefined;
+	readonly controlPlaneAutoMigrate?: boolean | undefined;
 	readonly trustedProxyCidrs?: readonly string[] | undefined;
 	readonly controlPlaneRateLimitPerMinute?: number | undefined;
 	readonly aiGateway?: AiGatewayRouterConfig | undefined;
@@ -188,7 +190,7 @@ export class CloudRelayServer {
 	private readonly wss: WebSocketServer;
 	private readonly relayPrivateKey: KeyObject | undefined;
 	private readonly relayPublicKey: KeyObject | undefined;
-	readonly saasBilling: ControlPlaneSaasBillingService;
+	readonly saasBilling: ControlPlaneSaasBillingService | null;
 	readonly aiGateway: AiGatewayRouter;
 	readonly geminiLiveProxy: GeminiLiveProxy;
 	private readonly trustedProxyCidrs: readonly string[];
@@ -210,14 +212,17 @@ export class CloudRelayServer {
 		});
 		this.trustedProxyCidrs = config.trustedProxyCidrs ?? [];
 		this.controlPlaneRateLimitPerMinute = config.controlPlaneRateLimitPerMinute ?? 30;
-		this.saasBilling = new ControlPlaneSaasBillingService({
-			repository: config.controlPlaneRepository,
-			connectionString: config.controlPlaneDatabaseUrl,
-			isProduction: config.controlPlaneRequireDatabase,
-			silentLogs: config.silentLogs,
-			logger: this.logger,
-			defaultLicenseKeyId: config.saasLicenseKeyId,
-		});
+		const controlPlaneEnabled = config.controlPlaneEnabled !== false;
+		this.saasBilling = controlPlaneEnabled
+			? new ControlPlaneSaasBillingService({
+					repository: config.controlPlaneRepository,
+					connectionString: config.controlPlaneDatabaseUrl,
+					isProduction: config.controlPlaneRequireDatabase,
+					silentLogs: config.silentLogs,
+					logger: this.logger,
+					defaultLicenseKeyId: config.saasLicenseKeyId,
+				})
+			: null;
 		this.registry = new RelayRegistry();
 		this.aiGateway = new AiGatewayRouter(
 			{
@@ -278,6 +283,9 @@ export class CloudRelayServer {
 			const addr = this.getAddress();
 			if (addr) return addr;
 		}
+		if (this.saasBilling && this.config.controlPlaneAutoMigrate) {
+			await this.saasBilling.ensureBaselineSchema();
+		}
 		const host = this.config.host ?? "127.0.0.1";
 		const port = this.config.port ?? 0;
 
@@ -318,7 +326,9 @@ export class CloudRelayServer {
 				this.httpServer.close(() => resolve());
 			});
 		});
-		await this.saasBilling.close();
+		if (this.saasBilling) {
+			await this.saasBilling.close();
+		}
 		this.aiGateway.close();
 		this.started = false;
 	}
@@ -935,6 +945,14 @@ export class CloudRelayServer {
 		res: ServerResponse,
 		rawUrl: string,
 	): Promise<void> {
+		if (!this.saasBilling) {
+			sendJson(res, 404, {
+				ok: false,
+				error: "CONTROL_PLANE_DISABLED_ON_GATEWAY",
+				message: "Control Plane API отключён на этом узле шлюза.",
+			});
+			return;
+		}
 		const pathOnly = rawUrl.split("?")[0] ?? "/";
 		const readAccessToken = this.readOptionalHeaderString(req, "x-control-plane-access-token");
 		const idempotencyKey = this.readOptionalHeaderString(req, "idempotency-key");
@@ -1197,6 +1215,8 @@ export function loadCloudRelayServerConfigFromEnv(): CloudRelayServerConfig {
 		saasLicensePrivateKeyPem: process.env.DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM || undefined,
 		saasLicenseKeyId: process.env.DENTE_SAAS_LICENSE_KEY_ID || undefined,
 		controlPlaneDatabaseUrl: process.env.CONTROL_PLANE_DATABASE_URL || undefined,
+		controlPlaneEnabled: process.env.CLOUD_RELAY_DISABLE_CONTROL_PLANE_API !== "true",
+		controlPlaneAutoMigrate: process.env.CONTROL_PLANE_AUTO_MIGRATE === "true",
 		controlPlaneRequireDatabase:
 			process.env.CONTROL_PLANE_REQUIRE_DB === "true" ||
 			process.env.NODE_ENV === "production",

@@ -50,7 +50,10 @@ services:
       - ACME_EMAIL=${ACME_EMAIL:?ACME_EMAIL is required}
       - RELAY_UPSTREAM=${RELAY_UPSTREAM:?RELAY_UPSTREAM is required}
       - UPDATES_S3_UPSTREAM=${UPDATES_S3_UPSTREAM:?UPDATES_S3_UPSTREAM is required}
+      - UPDATES_S3_HOST=${UPDATES_S3_HOST:-dente-releases-public.s3.ru-1.storage.selcloud.ru}
       - STATUS_UPSTREAM=${STATUS_UPSTREAM:-uptime-kuma:3001}
+      - RU_DNS_PROVIDER=${RU_DNS_PROVIDER:-selectel}
+      - RU_DNS_API_TOKEN=${RU_DNS_API_TOKEN:-}
     depends_on:
       dente-api-1:
         condition: service_healthy
@@ -134,7 +137,7 @@ services:
       - HOST=0.0.0.0
       - TZ=${TZ:-Europe/Moscow}
       - PG_POOL_MAX=10
-      - DATABASE_URL=postgresql://${PG_TENANT_USER:?PG_TENANT_USER is required}:${PG_TENANT_PASSWORD:?PG_TENANT_PASSWORD is required}@pg18-tenant:5432/${PG_TENANT_DB:-dente_tenant_med}?sslmode=prefer
+      - DATABASE_URL=postgresql://${PG_TENANT_APP_USER:?PG_TENANT_APP_USER is required}:${PG_TENANT_APP_PASSWORD:?PG_TENANT_APP_PASSWORD is required}@pg18-tenant:5432/${PG_TENANT_DB:-dente_tenant_med}?sslmode=prefer
       - VALKEY_URL=redis://:${VALKEY_PASSWORD:?VALKEY_PASSWORD is required}@valkey:6379
       - WEB_ORIGIN=${WEB_ORIGIN:?WEB_ORIGIN is required}
       - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:?CORS_ALLOWED_ORIGINS is required}
@@ -189,7 +192,7 @@ services:
       - HOST=0.0.0.0
       - TZ=${TZ:-Europe/Moscow}
       - PG_POOL_MAX=10
-      - DATABASE_URL=postgresql://${PG_TENANT_USER:?PG_TENANT_USER is required}:${PG_TENANT_PASSWORD:?PG_TENANT_PASSWORD is required}@pg18-tenant:5432/${PG_TENANT_DB:-dente_tenant_med}?sslmode=prefer
+      - DATABASE_URL=postgresql://${PG_TENANT_APP_USER:?PG_TENANT_APP_USER is required}:${PG_TENANT_APP_PASSWORD:?PG_TENANT_APP_PASSWORD is required}@pg18-tenant:5432/${PG_TENANT_DB:-dente_tenant_med}?sslmode=prefer
       - VALKEY_URL=redis://:${VALKEY_PASSWORD:?VALKEY_PASSWORD is required}@valkey:6379
       - WEB_ORIGIN=${WEB_ORIGIN:?WEB_ORIGIN is required}
       - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:?CORS_ALLOWED_ORIGINS is required}
@@ -256,6 +259,8 @@ services:
       - POSTGRES_DB=${PG_TENANT_DB:-dente_tenant_med}
       - POSTGRES_USER=${PG_TENANT_USER:?PG_TENANT_USER is required}
       - POSTGRES_PASSWORD=${PG_TENANT_PASSWORD:?PG_TENANT_PASSWORD is required}
+      - PG_TENANT_APP_USER=${PG_TENANT_APP_USER:?PG_TENANT_APP_USER is required}
+      - PG_TENANT_APP_PASSWORD=${PG_TENANT_APP_PASSWORD:?PG_TENANT_APP_PASSWORD is required}
       - POSTGRES_HOST_AUTH_METHOD=scram-sha-256
       - POSTGRES_INITDB_ARGS=--data-checksums --auth-host=scram-sha-256 --auth-local=scram-sha-256 --encoding=UTF8
       # S61/D1: archive_command (via /opt/dente/bin/dente-wal-push.sh) runs wal-g
@@ -276,6 +281,7 @@ services:
       - config_file=/etc/postgresql/postgresql.conf
     volumes:
       - ./postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+      - ./postgres/init-runtime-role.sh:/docker-entrypoint-initdb.d/0001_init_runtime_role.sh:ro
       - pg18_tenant_data:/var/lib/postgresql/data
       - pg18_wal_archive:/var/lib/postgresql/wal-archive
     healthcheck:
@@ -284,7 +290,7 @@ services:
       # tmpfs) on every successful wal-push; fail the check when that marker is
       # staler than 900s (archive_timeout=60s, so a stalled archiver trips long
       # before this). An ABSENT marker = idle DB, no segment archived yet = pass.
-      test: ["CMD-SHELL", "pg_isready -U ${PG_TENANT_USER:?PG_TENANT_USER is required} -d ${PG_TENANT_DB:-dente_tenant_med} && { [ ! -f /tmp/walg-last-successful-push ] || [ $$$(date -u +%s) - $$(cat /tmp/walg-last-successful-push) -lt 900 ]; }"]
+      test: ["CMD-SHELL", "pg_isready -U ${PG_TENANT_USER:?PG_TENANT_USER is required} -d ${PG_TENANT_DB:-dente_tenant_med} && { [ ! -f /tmp/walg-last-successful-push ] || [ $$(( $$(date -u +%s) - $$(cat /tmp/walg-last-successful-push) )) -lt 900 ]; }"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -310,6 +316,8 @@ services:
       - "6379"
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m
+    environment:
+      - REDISCLI_AUTH=${VALKEY_PASSWORD:?VALKEY_PASSWORD is required}
     command:
       - valkey-server
       - --requirepass
@@ -323,7 +331,7 @@ services:
     volumes:
       - valkey_data:/data
     healthcheck:
-      test: ["CMD-SHELL", "valkey-cli -a ${VALKEY_PASSWORD:?VALKEY_PASSWORD is required} ping | grep -q PONG"]
+      test: ["CMD-SHELL", "valkey-cli ping | grep -q PONG"]
       interval: 10s
       timeout: 3s
       retries: 5

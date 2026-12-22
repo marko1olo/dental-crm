@@ -99,8 +99,11 @@ export class ControlPlaneSaasBillingService {
 	readonly repository: ControlPlaneRepository;
 	private readonly defaultLicenseKeyId: string;
 
-	constructor(options: ControlPlaneSaasBillingServiceOptions = {}) {
-		this.repository = createControlPlaneRepository(options);
+	constructor(
+		options: ControlPlaneSaasBillingServiceOptions = {},
+		env: NodeJS.ProcessEnv = process.env,
+	) {
+		this.repository = createControlPlaneRepository(options, env);
 		this.defaultLicenseKeyId = options.defaultLicenseKeyId ?? DEFAULT_LICENSE_KEY_ID;
 	}
 
@@ -173,6 +176,10 @@ export class ControlPlaneSaasBillingService {
 
 	upsertFleetNodeHeartbeat(input: FleetNodeHeartbeatInput): Promise<FleetNodeRecord> {
 		return this.repository.upsertFleetNodeHeartbeat(input);
+	}
+
+	ensureBaselineSchema(): Promise<void> {
+		return this.repository.ensureBaselineSchema();
 	}
 
 	close(): Promise<void> {

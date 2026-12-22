@@ -50,7 +50,9 @@ export function resolveControlPlaneDatabaseUrl(
 	if (candidate && candidate.length > 0) {
 		return candidate;
 	}
-	if (config.isProduction) {
+	const isProduction =
+		config.isProduction ?? env.NODE_ENV?.trim().toLowerCase() === "production";
+	if (isProduction) {
 		throw new ControlPlaneConfigError(
 			"CONTROL_PLANE_DATABASE_URL_REQUIRED",
 			"CONTROL_PLANE_DATABASE_URL is mandatory in production mode (fail-closed, zero RAM fallback).",

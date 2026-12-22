@@ -153,6 +153,29 @@ function validateCorsOriginValue(varName, rawValue, errors) {
 function validateDualDbIsolation(env, errors) {
 	const tenantUrlRaw = env.DATABASE_URL?.trim();
 	const cpUrlRaw = env.CONTROL_PLANE_DATABASE_URL?.trim();
+	const tenantDbName = env.PG_TENANT_DB?.trim();
+	const cpDbName = env.PG_CONTROL_PLANE_DB?.trim();
+	if (tenantDbName && cpDbName && tenantDbName.toLowerCase() === cpDbName.toLowerCase()) {
+		errors.push({
+			code: "DUAL_DB_ISOLATION_VIOLATION",
+			key: "PG_CONTROL_PLANE_DB",
+			message: "PG_CONTROL_PLANE_DB must be distinct from PG_TENANT_DB (152-FZ Zero-PHI separation)",
+		});
+	}
+	if (!tenantUrlRaw) {
+		errors.push({
+			code: "MISSING_DATABASE_URL",
+			key: "DATABASE_URL",
+			message: "DATABASE_URL is mandatory in production (tenant PHI PostgreSQL 18)",
+		});
+	}
+	if (!cpUrlRaw && String(env.CLOUD_RELAY_DISABLE_CONTROL_PLANE_API ?? "").trim().toLowerCase() !== "true") {
+		errors.push({
+			code: "MISSING_CONTROL_PLANE_DATABASE_URL",
+			key: "CONTROL_PLANE_DATABASE_URL",
+			message: "CONTROL_PLANE_DATABASE_URL is mandatory in production (fail-closed Zero-PHI control plane, zero RAM/tenant-DB fallback)",
+		});
+	}
 	if (!tenantUrlRaw || !cpUrlRaw) {
 		return;
 	}
@@ -168,6 +191,16 @@ function validateDualDbIsolation(env, errors) {
 			message: "DATABASE_URL and CONTROL_PLANE_DATABASE_URL must be valid PostgreSQL URIs",
 		});
 		return;
+	}
+
+	const runtimeDbUser = decodeURIComponent(tenantUrl.username || "").trim().toLowerCase();
+	const adminDbUser = String(env.PG_TENANT_USER ?? "").trim().toLowerCase();
+	if (runtimeDbUser === "postgres" || (adminDbUser && runtimeDbUser === adminDbUser)) {
+		errors.push({
+			code: "RUNTIME_DB_SUPERUSER_FORBIDDEN",
+			key: "DATABASE_URL",
+			message: `DATABASE_URL must connect as a dedicated NOSUPERUSER NOBYPASSRLS runtime role (got admin/superuser role "${runtimeDbUser}")`,
+		});
 	}
 
 	const tenantHostDb = `${tenantUrl.hostname.toLowerCase()}:${tenantUrl.port || "5432"}${tenantUrl.pathname}`;
@@ -347,6 +380,64 @@ export function validateProductionEnv(env) {
 		});
 	}
 
+	// Optional dedicated runtime DB role password check (NOSUPERUSER NOBYPASSRLS)
+	if (env.PG_TENANT_APP_PASSWORD !== undefined && String(env.PG_TENANT_APP_PASSWORD).trim().length > 0) {
+		validateSecretSpec(
+			{ name: "PG_TENANT_APP_PASSWORD", minLength: 20, minEntropyBitsPerChar: 3.0 },
+			env.PG_TENANT_APP_PASSWORD,
+			errors,
+		);
+		if (
+			env.PG_TENANT_PASSWORD &&
+			env.PG_TENANT_APP_PASSWORD.trim() === env.PG_TENANT_PASSWORD.trim()
+		) {
+			errors.push({
+				code: "REUSED_DB_PASSWORD",
+				key: "PG_TENANT_APP_PASSWORD",
+				message: "PG_TENANT_APP_PASSWORD must not reuse admin PG_TENANT_PASSWORD",
+			});
+		}
+	}
+
+	if (
+		env.PG_TENANT_USER &&
+		env.PG_TENANT_APP_USER &&
+		env.PG_TENANT_USER.trim().toLowerCase() === env.PG_TENANT_APP_USER.trim().toLowerCase()
+	) {
+		errors.push({
+			code: "RUNTIME_DB_SUPERUSER_FORBIDDEN",
+			key: "PG_TENANT_APP_USER",
+			message: "PG_TENANT_APP_USER must be distinct from admin/superuser PG_TENANT_USER",
+		});
+	}
+
+	const rawSaasLicenseKey = typeof env.DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM === "string"
+		? env.DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM.trim()
+		: "";
+	if (rawSaasLicenseKey) {
+		for (const pattern of FORBIDDEN_SECRET_PATTERNS) {
+			if (pattern.test(rawSaasLicenseKey)) {
+				errors.push({
+					code: "FORBIDDEN_DEFAULT_SECRET",
+					key: "DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM",
+					message: "DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM matches a forbidden placeholder pattern (value redacted)",
+				});
+				break;
+			}
+		}
+		if (!rawSaasLicenseKey.includes("BEGIN PRIVATE KEY") && rawSaasLicenseKey.length < 32) {
+			errors.push({
+				code: "INVALID_SAAS_LICENSE_PRIVATE_KEY",
+				key: "DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM",
+				message: "DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM must be a valid Ed25519 PKCS#8 PEM key",
+			});
+		}
+	} else {
+		warnings.push(
+			"DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM is not set; control-plane /checkout/:id/confirm will return 503",
+		);
+	}
+
 	validateCorsOriginValue("WEB_ORIGIN", env.WEB_ORIGIN, errors);
 	validateCorsOriginValue("CORS_ALLOWED_ORIGINS", env.CORS_ALLOWED_ORIGINS, errors);
 	validateDualDbIsolation(env, errors);
@@ -450,6 +541,41 @@ function defaultExecChronyc(cmd, args) {
 }
 
 /**
+ * Pure privilege validator for PostgreSQL runtime roles (8az / FORCE RLS safety).
+ * Fails closed when rolsuper=true or rolbypassrls=true because either bypasses FORCE RLS.
+ */
+export function validateRuntimeDbRoleFlags(roleRow) {
+	if (!roleRow || typeof roleRow !== "object") {
+		return {
+			ok: false,
+			code: "DB_ROLE_CHECK_INVALID",
+			message: "Runtime DB role query returned no role record",
+		};
+	}
+	const rolname = typeof roleRow.rolname === "string" ? roleRow.rolname : "unknown";
+	const rolsuper = Boolean(roleRow.rolsuper);
+	const rolbypassrls = Boolean(roleRow.rolbypassrls);
+	if (rolsuper || rolbypassrls) {
+		return {
+			ok: false,
+			code: "DB_ROLE_SUPERUSER_OR_BYPASSRLS",
+			rolname,
+			rolsuper,
+			rolbypassrls,
+			message: `Runtime DB role "${rolname}" has forbidden privileges (rolsuper=${rolsuper}, rolbypassrls=${rolbypassrls}) — FORCE RLS would be bypassed!`,
+		};
+	}
+	return {
+		ok: true,
+		code: "DB_ROLE_LEAST_PRIVILEGE",
+		rolname,
+		rolsuper: false,
+		rolbypassrls: false,
+		message: `Runtime DB role "${rolname}" is least-privilege (NOSUPERUSER NOBYPASSRLS).`,
+	};
+}
+
+/**
  * Full preflight runner combining env validation and optional NTP synchronization gate.
  */
 export function runPreflightCheck({ env, skipNtp = false, execNtpFn, maxSkewSeconds = 1.0 }) {
@@ -471,15 +597,40 @@ export function runPreflightCheck({ env, skipNtp = false, execNtpFn, maxSkewSeco
 	};
 }
 
-function runCli(argv) {
+async function checkLiveDbRoleFlags(databaseUrl) {
+	if (!databaseUrl) {
+		return { ok: false, code: "MISSING_DATABASE_URL", message: "DATABASE_URL is required for --check-db-role" };
+	}
+	const { default: pg } = await import("pg");
+	const client = new pg.Client({ connectionString: databaseUrl, connectionTimeoutMillis: 5000 });
+	try {
+		await client.connect();
+		const res = await client.query(
+			"SELECT current_user AS rolname, r.rolsuper, r.rolbypassrls FROM pg_roles r WHERE r.rolname = current_user",
+		);
+		return validateRuntimeDbRoleFlags(res.rows[0]);
+	} finally {
+		try {
+			await client.end();
+		} catch (endErr) {
+			const msg = endErr instanceof Error ? endErr.message : String(endErr);
+			process.stderr.write(`[preflight-env-check] Warning closing PG client: ${msg}\n`);
+		}
+	}
+}
+
+async function runCli(argv) {
 	let envFilePath = null;
 	let skipNtp = false;
+	let checkDbRole = false;
 	for (let i = 0; i < argv.length; i += 1) {
 		if (argv[i] === "--env-file" && argv[i + 1]) {
 			envFilePath = path.resolve(argv[i + 1]);
 			i += 1;
 		} else if (argv[i] === "--skip-ntp") {
 			skipNtp = true;
+		} else if (argv[i] === "--check-db-role") {
+			checkDbRole = true;
 		}
 	}
 
@@ -494,9 +645,24 @@ function runCli(argv) {
 	}
 
 	const report = runPreflightCheck({ env: envMap, skipNtp });
-	if (!report.ok) {
-		process.stderr.write(`FAIL: RF production preflight failed with ${report.errors.length} error(s):\n`);
-		for (const err of report.errors) {
+	const errors = [...report.errors];
+	if (checkDbRole && errors.every((e) => e.key !== "DATABASE_URL")) {
+		try {
+			const roleCheck = await checkLiveDbRoleFlags(envMap.DATABASE_URL);
+			if (!roleCheck.ok) {
+				errors.push({ code: roleCheck.code, key: "DATABASE_URL", message: roleCheck.message });
+			}
+		} catch (err) {
+			errors.push({
+				code: "DB_ROLE_CHECK_FAILED",
+				key: "DATABASE_URL",
+				message: `Failed to verify runtime DB role flags: ${err instanceof Error ? err.message : String(err)}`,
+			});
+		}
+	}
+	if (errors.length > 0) {
+		process.stderr.write(`FAIL: RF production preflight failed with ${errors.length} error(s):\n`);
+		for (const err of errors) {
 			process.stderr.write(`  - [${err.code}] ${err.key}: ${err.message}\n`);
 		}
 		process.exit(1);
@@ -506,5 +672,5 @@ function runCli(argv) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-	runCli(process.argv.slice(2));
+	void runCli(process.argv.slice(2));
 }

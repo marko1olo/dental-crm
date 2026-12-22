@@ -35,6 +35,11 @@ import { stopBiAnalyticsWorker } from "../services/biAnalyticsWorker.js";
 import { getLanMeshService, resetLanMeshServiceForTest } from "../services/lanMeshService.js";
 import { resetLanMeshAutoJoinServiceForTest } from "../services/lanMeshAutoJoinService.js";
 import { startPoolWatchdog, stopPoolWatchdog } from "../db/poolWatchdog.js";
+import {
+	resolveDenteProcessRole,
+	shouldRunBackgroundWorkersForRole,
+} from "../lib/backgroundTaskGovernor.js";
+import { wsBroker } from "../services/websocketBroker.js";
 import { defaultSanpinDaemonScheduler } from "../services/daemons/sanpinDaemon/daemonScheduler.js";
 import { FiscalHealthChecker } from "../services/fiscalResilience/index.js";
 import { FiscalQueueRetryWorker } from "../services/hardware/queueModules/fiscalQueueWorker.js";
@@ -60,8 +65,61 @@ import type { CreateDenteApiAppOptions } from "./types.js";
 
 loadAdditionalServerEnv();
 applyHddPerformanceDefaults();
-startPoolWatchdog();
 assertSecurityConfiguration();
+
+export interface GracefulShutdownStep {
+	readonly name: string;
+	readonly critical?: boolean | undefined;
+	readonly run: () => void | Promise<void>;
+}
+
+export interface ExecuteGracefulShutdownParams {
+	readonly signal: string;
+	readonly logger: {
+		info: (...args: unknown[]) => void;
+		warn: (...args: unknown[]) => void;
+		error: (...args: unknown[]) => void;
+	};
+	readonly steps: readonly GracefulShutdownStep[];
+	readonly onComplete?: ((exitCode: number) => void) | undefined;
+}
+
+/**
+ * Изолированный пошаговый graceful shutdown (W68 / 8br):
+ * падение одного фонового демона НИКОГДА не блокирует закрытие WS-клиентов, Fastify и PG Pool.
+ */
+export async function executeGracefulShutdown(
+	params: ExecuteGracefulShutdownParams,
+): Promise<number> {
+	params.logger.info(
+		`[Shutdown] Received ${params.signal}, executing ${params.steps.length} shutdown step(s)...`,
+	);
+	let hadCriticalFailure = false;
+	for (const step of params.steps) {
+		try {
+			await step.run();
+		} catch (err: unknown) {
+			if (step.critical) {
+				hadCriticalFailure = true;
+				params.logger.error(
+					{ err: safeLogError(err), step: step.name },
+					`[Shutdown] Critical step "${step.name}" failed`,
+				);
+			} else {
+				params.logger.warn(
+					{ err: safeLogError(err), step: step.name },
+					`[Shutdown] Non-critical step "${step.name}" failed; continuing shutdown`,
+				);
+			}
+		}
+	}
+	const exitCode = hadCriticalFailure ? 1 : 0;
+	if (exitCode === 0) {
+		params.logger.info("[Shutdown] Dente API server closed cleanly.");
+	}
+	params.onComplete?.(exitCode);
+	return exitCode;
+}
 
 export const DENTE_FASTIFY_MAX_PARAM_LENGTH = 1024;
 
@@ -121,6 +179,7 @@ export async function startDenteApiServer(
 			`[Proxy Boot] Failed to run proxy/tunnel diagnostics: ${err}\n`,
 		);
 	});
+	startPoolWatchdog();
 	const app = await createDenteApiApp({
 		...options,
 		startDaemonScheduler: false,
@@ -134,6 +193,9 @@ export async function startDenteApiServer(
 		}, emergencyDrainTimeoutMs);
 		guardTimer.unref();
 		try {
+			wsBroker.clear();
+			await wsBroker.stopPgBridge();
+			stopPoolWatchdog();
 			const { endPool } = await import("../db/client.js");
 			await endPool();
 		} catch (err: unknown) {
@@ -224,9 +286,6 @@ export async function startDenteApiServer(
 			}
 			isShuttingDown = true;
 			shutdownPromise = (async () => {
-				app.log.info(
-					`[Shutdown] Received ${signal}, closing HTTP server and draining database pool...`,
-				);
 				const forceKillTimeout = setTimeout(() => {
 					app.log.error(
 						`[Shutdown] Force killing process after 10s timeout. Pending connections or workers hung.`,
@@ -235,72 +294,120 @@ export async function startDenteApiServer(
 					process.exit(1);
 				}, 10000);
 				forceKillTimeout.unref();
-				try {
-					if (telephonySttWorker) {
-						await telephonySttWorker.stop();
-						telephonySttWorker = null;
-					}
-					if (taskQueueWorker) {
-						await taskQueueWorker.stop();
-						taskQueueWorker = null;
-					}
-					stopBackupDaemon();
-					stopLanDiscoveryService();
-					defaultDaemonScheduler.stop();
-					defaultSanpinDaemonScheduler.stop();
-					FiscalHealthChecker.stopBackgroundWorker();
-					FiscalQueueRetryWorker.stopAutoRetryLoop();
-					await telegramMultiTenantSupervisor.shutdown();
-					dicomCrawlerDaemon.stop();
-					stopCloudRelayClient();
-					stopBiAnalyticsWorker();
-					stopPoolWatchdog();
-					resetLanMeshServiceForTest();
-					resetLanMeshAutoJoinServiceForTest();
-					if (lanTlsHandle) {
-						await lanTlsHandle.close();
-						lanTlsHandle = null;
-					}
-					await app.close();
-					// Единственное закрытие пула на процесс: владелец — процесс, не
-					// приложение. endPool идемпотентен, повторный вызов дожидается
-					// первого вместо отказа pg.
-					const { endPool } = await import("../db/client.js");
-					await endPool();
-					app.log.info("[Shutdown] Dente API server closed cleanly.");
-					flushHddLogger();
-					clearTimeout(forceKillTimeout);
-					process.exit(0);
-				} catch (err) {
-					app.log.error(err, "[Shutdown] Error during server shutdown:");
-					flushHddLogger();
-					clearTimeout(forceKillTimeout);
-					process.exit(1);
-				}
+				const exitCode = await executeGracefulShutdown({
+					signal,
+					logger: app.log,
+					steps: [
+						{
+							name: "lanTlsListener",
+							run: async () => {
+								if (lanTlsHandle) {
+									await lanTlsHandle.close();
+									lanTlsHandle = null;
+								}
+							},
+						},
+						{
+							name: "wsBroker",
+							run: async () => {
+								wsBroker.clear();
+								await wsBroker.stopPgBridge();
+							},
+						},
+						{
+							name: "fastifyApp",
+							critical: true,
+							run: () => app.close(),
+						},
+						{
+							name: "telephonySttWorker",
+							run: async () => {
+								if (telephonySttWorker) {
+									await telephonySttWorker.stop();
+									telephonySttWorker = null;
+								}
+							},
+						},
+						{
+							name: "taskQueueWorker",
+							run: async () => {
+								if (taskQueueWorker) {
+									await taskQueueWorker.stop();
+									taskQueueWorker = null;
+								}
+							},
+						},
+						{ name: "backupDaemon", run: () => stopBackupDaemon() },
+						{ name: "lanDiscovery", run: () => stopLanDiscoveryService() },
+						{ name: "daemonScheduler", run: () => defaultDaemonScheduler.stop() },
+						{ name: "sanpinDaemonScheduler", run: () => defaultSanpinDaemonScheduler.stop() },
+						{ name: "fiscalHealthChecker", run: () => FiscalHealthChecker.stopBackgroundWorker() },
+						{ name: "fiscalQueueRetryWorker", run: () => FiscalQueueRetryWorker.stopAutoRetryLoop() },
+						{ name: "telegramSupervisor", run: () => telegramMultiTenantSupervisor.shutdown() },
+						{ name: "dicomCrawlerDaemon", run: () => dicomCrawlerDaemon.stop() },
+						{ name: "cloudRelayClient", run: () => stopCloudRelayClient() },
+						{ name: "biAnalyticsWorker", run: () => stopBiAnalyticsWorker() },
+						{ name: "poolWatchdog", run: () => stopPoolWatchdog() },
+						{ name: "lanMesh", run: () => resetLanMeshServiceForTest() },
+						{ name: "lanMeshAutoJoin", run: () => resetLanMeshAutoJoinServiceForTest() },
+						{
+							name: "pgPool",
+							critical: true,
+							run: async () => {
+								// Единственное закрытие пула на процесс: владелец — процесс, не приложение.
+								const { endPool } = await import("../db/client.js");
+								await endPool();
+							},
+						},
+					],
+				});
+				flushHddLogger();
+				clearTimeout(forceKillTimeout);
+				process.exit(exitCode);
 			})();
 			return shutdownPromise;
 		};
 
-		// Фоновый обработчик персистентных очередей задач (PostgreSQL FOR UPDATE SKIP LOCKED)
-		registerAllRuntimeTaskHandlers();
-		assertRuntimeTaskQueuesAndHandlersReady([
-			...CANONICAL_MAIN_WORKER_QUEUES,
-			...CANONICAL_DEDICATED_WORKER_QUEUES,
-		]);
-		taskQueueWorker = TaskQueueService.startWorker({
-			queues: [...CANONICAL_MAIN_WORKER_QUEUES],
-			logger: app.log,
+		process.once("SIGINT", () => {
+			void gracefulShutdown("SIGINT");
 		});
-		telephonySttWorker = TaskQueueService.startWorker({
-			queues: [...CANONICAL_DEDICATED_WORKER_QUEUES],
-			concurrency: 1,
-			logger: app.log,
+		process.once("SIGTERM", () => {
+			void gracefulShutdown("SIGTERM");
 		});
 
-		// Резервное копирование базы. БЫЛО: модуль существовал, но startBackupDaemon
-		// не вызывался НИ ОТКУДА — копий не создавалось вообще, при том что в логах
-		// и в интерфейсе всё выглядело так, будто они делаются.
-		startBackupDaemon();
+		const processRole = resolveDenteProcessRole();
+		const allowBackgroundWorkers = shouldRunBackgroundWorkersForRole(processRole);
+
+		if (allowBackgroundWorkers) {
+			// Фоновый обработчик персистентных очередей задач (PostgreSQL FOR UPDATE SKIP LOCKED)
+			registerAllRuntimeTaskHandlers();
+			assertRuntimeTaskQueuesAndHandlersReady([
+				...CANONICAL_MAIN_WORKER_QUEUES,
+				...CANONICAL_DEDICATED_WORKER_QUEUES,
+			]);
+			taskQueueWorker = TaskQueueService.startWorker({
+				queues: [...CANONICAL_MAIN_WORKER_QUEUES],
+				logger: app.log,
+			});
+			telephonySttWorker = TaskQueueService.startWorker({
+				queues: [...CANONICAL_DEDICATED_WORKER_QUEUES],
+				concurrency: 1,
+				logger: app.log,
+			});
+
+			// Резервное копирование базы.
+			startBackupDaemon();
+
+			// Фоновый шедулер клинических демонов (08:00 ZTL, 21:00 EMR Savior, Weekly Retention)
+			if (options.startDaemonScheduler !== false) {
+				defaultDaemonScheduler.start({ logger: app.log });
+			}
+		} else {
+			app.log.info(
+				{ processRole },
+				"[Server] DENTE_PROCESS_ROLE=api: skipping task queue workers, backup daemon, and daemon scheduler",
+			);
+		}
 
 		// Авто-обнаружение сервера в локальной сети (mDNS / UDP discovery responder)
 		startLanDiscoveryService({ logger: app.log });
@@ -313,14 +420,6 @@ export async function startDenteApiServer(
 				app.log.warn({ meshErr }, "[Server] LAN Mesh UDP service start notice");
 			}
 		}
-
-		// Фоновый шедулер клинических демонов (08:00 ZTL, 21:00 EMR Savior, Weekly Retention)
-		if (options.startDaemonScheduler !== false) {
-			defaultDaemonScheduler.start({ logger: app.log });
-		}
-
-		process.on("SIGINT", () => gracefulShutdown("SIGINT"));
-		process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
 	} catch (error) {
 		app.log.error(error);
 		process.exit(1);

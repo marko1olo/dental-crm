@@ -35,6 +35,13 @@ notify_telegram() {
 	fi
 	payload=$(printf '{"chat_id":"%s","text":"[DENTE RF-PROD RESTORE DRILL] %s: %s"}' \
 		"${TELEGRAM_ALERT_CHAT_ID}" "${status}" "${message}")
+	if command -v curl >/dev/null 2>&1; then
+		printf 'url = "https://api.telegram.org/bot%s/sendMessage"\n' "${TELEGRAM_ALERT_BOT_TOKEN}" | \
+			curl -fsS --max-time 10 -K - \
+				-H "Content-Type: application/json" \
+				--data-raw "${payload}" >/dev/null 2>&1 || true
+		return 0
+	fi
 	wget -qO- --header="Content-Type: application/json" \
 		--post-data="${payload}" \
 		"https://api.telegram.org/bot${TELEGRAM_ALERT_BOT_TOKEN}/sendMessage" >/dev/null 2>&1 || true
@@ -45,7 +52,19 @@ if [ -z "${WALG_S3_PREFIX:-}" ]; then
 	exit 1
 fi
 
+if [ -z "${WALG_LIBSODIUM_KEY:-}" ] && [ -z "${WALG_LIBSODIUM_KEY_PATH:-}" ] && [ -z "${WALG_PGP_KEY_PATH:-}" ]; then
+	echo "FATAL: Client-side encryption key (WALG_LIBSODIUM_KEY / WALG_PGP_KEY_PATH) is mandatory for restore drill" >&2
+	exit 1
+fi
+
 PGDATA_DRILL="${DRILL_WORK_DIR}/pgdata"
+case "${PGDATA_DRILL}" in
+	"${DRILL_WORK_DIR}/pgdata") ;;
+	*)
+		echo "FATAL: Refusing unsafe PGDATA_DRILL target: ${PGDATA_DRILL}" >&2
+		exit 1
+		;;
+esac
 mkdir -p "${PGDATA_DRILL}"
 chmod 700 "${PGDATA_DRILL}"
 
@@ -73,8 +92,10 @@ if ! "${PG_BIN_DIR}/pg_ctl" -D "${PGDATA_DRILL}" -l "${DRILL_WORK_DIR}/pg.log" -
 	exit 1
 fi
 
-CHECKSUMS=$("${PG_BIN_DIR}/psql" -h 127.0.0.1 -p "${DRILL_PORT}" -U "${DRILL_USER}" -d "${DRILL_DB}" -tAc "SHOW data_checksums;")
-PATIENT_COUNT=$("${PG_BIN_DIR}/psql" -h 127.0.0.1 -p "${DRILL_PORT}" -U "${DRILL_USER}" -d "${DRILL_DB}" -tAc "SELECT count(*) FROM patients;")
+export PGCONNECT_TIMEOUT="${PGCONNECT_TIMEOUT:-10}"
+CHECKSUMS=$("${PG_BIN_DIR}/psql" -w -h 127.0.0.1 -p "${DRILL_PORT}" -U "${DRILL_USER}" -d "${DRILL_DB}" -tAc "SHOW data_checksums;")
+TABLE_COUNT=$("${PG_BIN_DIR}/psql" -w -h 127.0.0.1 -p "${DRILL_PORT}" -U "${DRILL_USER}" -d "${DRILL_DB}" -tAc "SELECT count(*) FROM pg_tables WHERE schemaname = 'public';")
+PATIENT_COUNT=$("${PG_BIN_DIR}/psql" -w -h 127.0.0.1 -p "${DRILL_PORT}" -U "${DRILL_USER}" -d "${DRILL_DB}" -tAc "SELECT count(*) FROM patients;")
 
 END_EPOCH=$(date -u +%s)
 RTO_SECONDS=$((END_EPOCH - START_EPOCH))
@@ -84,5 +105,10 @@ if [ "${CHECKSUMS}" != "on" ]; then
 	exit 1
 fi
 
-echo "[restore-drill] PASS: data_checksums=on, patients_count=${PATIENT_COUNT}, RTO=${RTO_SECONDS}s"
-notify_telegram "PASS" "PG18 Restore Drill OK (data_checksums=on, patients_count=${PATIENT_COUNT}, RTO=${RTO_SECONDS}s)"
+if ! [ "${TABLE_COUNT}" -gt 0 ] 2>/dev/null; then
+	notify_telegram "CRITICAL" "PG18 Restore Drill FAILED: restored database contains 0 public tables"
+	exit 1
+fi
+
+echo "[restore-drill] PASS: data_checksums=on, tables=${TABLE_COUNT}, patients_count=${PATIENT_COUNT}, RTO=${RTO_SECONDS}s"
+notify_telegram "PASS" "PG18 Restore Drill OK (data_checksums=on, tables=${TABLE_COUNT}, patients_count=${PATIENT_COUNT}, RTO=${RTO_SECONDS}s)"

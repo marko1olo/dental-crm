@@ -30,7 +30,11 @@ import {
 	getPlanEntitlements,
 	issueLicenseTokenV2,
 } from "../services/licenseTokenV2.js";
-import type { ControlPlanePgClient, ControlPlanePgPool } from "./controlPlanePool.js";
+import {
+	applyControlPlaneBaselineDdl,
+	type ControlPlanePgClient,
+	type ControlPlanePgPool,
+} from "./controlPlanePool.js";
 import {
 	buildSlugSuggestions,
 	computeDefaultDpaTextSha256,
@@ -118,6 +122,7 @@ export interface ControlPlaneRepository {
 	getPartnerDashboard(partnerCode: string): Promise<PartnerDashboardResult>;
 	reserveTenantSlug(input: ReserveTenantSlugInput): Promise<ReserveTenantSlugResult>;
 	upsertFleetNodeHeartbeat(input: FleetNodeHeartbeatInput): Promise<FleetNodeRecord>;
+	ensureBaselineSchema(): Promise<void>;
 	close(): Promise<void>;
 }
 
@@ -626,6 +631,10 @@ export class PgControlPlaneRepository implements ControlPlaneRepository {
 
 	upsertFleetNodeHeartbeat(input: FleetNodeHeartbeatInput): Promise<FleetNodeRecord> {
 		return upsertFleetNodeHeartbeatPg(this.pool, input);
+	}
+
+	async ensureBaselineSchema(): Promise<void> {
+		await applyControlPlaneBaselineDdl(this.pool);
 	}
 
 	async close(): Promise<void> {

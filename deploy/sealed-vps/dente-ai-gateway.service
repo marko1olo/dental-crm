@@ -12,6 +12,7 @@ EnvironmentFile=/etc/dente/gateway.env
 Environment=NODE_ENV=production
 Environment=CLOUD_RELAY_HOST=127.0.0.1
 Environment=CLOUD_RELAY_PORT=4050
+Environment=CLOUD_RELAY_DISABLE_CONTROL_PLANE_API=true
 Environment=GATEWAY_STATE_DIR=/var/lib/dente-gateway
 ExecStart=/usr/bin/node --max-old-space-size=512 /opt/dente/apps/cloud-relay/dist/main.js
 Restart=always

@@ -27,6 +27,18 @@
 	}
 }
 
+# Cross-Origin Isolation headers required by SharedArrayBuffer (3D CBCT Darkroom / WASM workers).
+# Uses COEP "credentialless" scoped STRICTLY to the clinical SPA handler (NOT /api/*, NOT portal.*)
+# so payment acquiring redirects/callbacks (SBP/YooKassa/Sber), Telegram WebApp, and Electron loopback
+# frames keep working without CORP breakage.
+(dente_cbct_cross_origin_isolation) {
+	header {
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Embedder-Policy "credentialless"
+		Cross-Origin-Resource-Policy "same-origin"
+	}
+}
+
 # ------------------------------------------------------------------------------
 # 1. PRIMARY CLINICAL WEB SPA + API (app.dentecrm.ru)
 # ------------------------------------------------------------------------------
@@ -107,8 +119,9 @@ app.dentecrm.ru {
 		}
 	}
 
-	# Clinical React 19 SPA static bundle (100% self-hosted assets)
+	# Clinical React 19 SPA static bundle (100% self-hosted assets + SharedArrayBuffer isolation)
 	handle {
+		import dente_cbct_cross_origin_isolation
 		encode zstd gzip
 		reverse_proxy dente-web:80
 	}
@@ -180,6 +193,30 @@ relay.dentecrm.ru {
 	}
 
 	handle /v1/usage {
+		header Cache-Control "no-store"
+		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4050} {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle /api/control-plane/* {
+		encode zstd gzip
+		header Cache-Control "no-store"
+		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4050} {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle /health {
+		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4050} {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle /ready {
 		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4050} {
 			header_up X-Real-IP {remote_host}
 			header_up X-Forwarded-Proto https
@@ -206,6 +243,7 @@ updates.dentecrm.ru {
 
 	header {
 		Cache-Control "public, max-age=300"
+		Cross-Origin-Resource-Policy "cross-origin"
 		X-Dente-Update-Mirror "ru-s3-primary"
 	}
 
