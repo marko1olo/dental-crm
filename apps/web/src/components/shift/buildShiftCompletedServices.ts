@@ -110,7 +110,7 @@ export function buildShiftCompletedServices({
 	for (const app of todayAppointments) {
 		const patient = patientsById.get(app.patientId ?? "") ?? (app.patientId === currentPatient?.id ? currentPatient : null);
 		const patientName = patient?.fullName || app.patientFullName || "Пациент";
-		const medicalCardNumber = patient?.medicalCardNumber || patient?.cardNumber || app.medicalCardNumber || "043/у";
+		const medicalCardNumber = patient?.medicalCardNumber || patient?.cardNumber || app.medicalCardNumber || "—";
 		const docId = app.doctorUserId || shiftActiveDoctorId || undefined;
 		const category = inferCategory(app, docId, staffById);
 

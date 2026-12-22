@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { clinicPublicLookupResponseSchema, type StaffRole } from "@dental/shared";
+import { generateUuidV7, clinicPublicLookupResponseSchema, type StaffRole } from "@dental/shared";
 import { useRef, useState } from "react";
 import {
 	operatorWorkflowFailureMessage,
@@ -15,6 +15,7 @@ import {
 	useClinicDomainInvalidation,
 	useClinicMutation,
 } from "../../lib/query/index";
+import { createStaffMemberApi, SettingsApiError } from "../../services/settingsApi";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { useAppStore } from "../../store/appStore";
 import { useVisitStore } from "../../store/visitStore";
@@ -39,17 +40,6 @@ export function useStaffSettingsLogic({
 }: UseStaffSettingsLogicOptions) {
 	const activeOrgId = resolveActiveClinicQueryOrgId();
 	const invalidateDomains = useClinicDomainInvalidation(activeOrgId);
-	useClinicMutation<Record<string, unknown>, Record<string, unknown>>({
-		endpoint: "/api/settings/staff",
-		method: "POST",
-		responseSchema: z.record(z.string(), z.unknown()),
-		invalidates: () => [
-			clinicQueryKeys.staffSettings.all(activeOrgId),
-			clinicQueryKeys.schedule.all(activeOrgId),
-			clinicQueryKeys.bootstrap(activeOrgId),
-		],
-		offlinePolicy: "online_only_with_retry_toast",
-	});
 	const staffCreateInFlightRef = useRef(false);
 	const chairCreateInFlightRef = useRef(false);
 	const [isStaffCreating, setIsStaffCreating] = useState(false);
@@ -77,28 +67,20 @@ export function useStaffSettingsLogic({
 
 	async function createStaffMember(data: Record<string, unknown>) {
 		try {
-			const response = await fetchWithHandling("/api/settings/staff", {
-				method: "POST",
-				headers: auth.settingsAccessHeaders({
-					"Content-Type": "application/json",
-				}),
-				body: JSON.stringify(data),
+			await createStaffMemberApi(data, {
+				headers: auth.settingsAccessHeaders({}),
+				idempotencyKey: generateUuidV7(),
 			});
-			if (!response.ok) {
-				setError(
-					await responseErrorMessage(
-						response,
-						"Не удалось добавить сотрудника",
-					),
-				);
+			await invalidateDomains(["staffSettings", "schedule", "bootstrap"]);
+		} catch (err: unknown) {
+			if (err instanceof SettingsApiError) {
+				setError(err.message || "Не удалось добавить сотрудника");
 				return;
 			}
-			await invalidateDomains(["staffSettings", "schedule", "bootstrap"]);
-		} catch (_error) {
 			showToast(
 				actionFailureToast(
 					"Сетевая ошибка при добавлении сотрудника",
-					getErrorStatus(_error),
+					getErrorStatus(err),
 				),
 				"error",
 			);
@@ -197,12 +179,8 @@ export function useStaffSettingsLogic({
 			clientLogger.warn("[useStaffSettingsLogic] Не удалось автосохранить профиль перед добавлением сотрудника", { profileErr });
 		}
 		try {
-			const response = await fetchWithHandling("/api/settings/staff", {
-				method: "POST",
-				headers: auth.settingsAccessHeaders({
-					"Content-Type": "application/json",
-				}),
-				body: JSON.stringify({
+			await createStaffMemberApi(
+				{
 					fullName,
 					role,
 					specialties:
@@ -214,17 +192,21 @@ export function useStaffSettingsLogic({
 						clinicProfileDraft.workdayEnd,
 						clinicProfileDraft.workingDays,
 					),
-				}),
-			});
-			if (!response.ok) {
-				setError(await responseErrorMessage(response, "Сотрудник не добавлен"));
-				return;
-			}
+				},
+				{
+					headers: auth.settingsAccessHeaders({}),
+					idempotencyKey: generateUuidV7(),
+				},
+			);
 			setNewStaffName("");
 			setNewStaffRole("doctor");
 			setNewStaffSpecialty(selectedSpecialty);
 			await invalidateDomains(["staffSettings", "schedule", "bootstrap"]);
 		} catch (staffError) {
+			if (staffError instanceof SettingsApiError) {
+				setError(staffError.message || "Сотрудник не добавлен");
+				return;
+			}
 			showToast(
 				actionFailureToast(
 					"Сотрудник не добавлен",

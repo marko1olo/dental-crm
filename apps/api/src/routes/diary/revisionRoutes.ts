@@ -15,7 +15,6 @@ export function registerDiaryRevisionRoutes(app: FastifyInstance): void {
 		permission: "clinical.read",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 			missingOrgPayload: {
 				error: "OrgRequired",
 				message: DIARY_CLINIC_UNKNOWN_REVISIONS_MESSAGE,
@@ -42,7 +41,6 @@ export function registerDiaryRevisionRoutes(app: FastifyInstance): void {
 		},
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 			missingOrgPayload: {
 				error: "OrgRequired",
 				message: DIARY_CLINIC_UNKNOWN_REVISE_MESSAGE,

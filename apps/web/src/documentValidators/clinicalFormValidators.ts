@@ -378,7 +378,7 @@ export function validateDentalMedicalCard043U(
 		payload?.patient?.medicalCardNumber?.trim() ||
 		(documentPatient as { medicalCardNumber?: string; cardNumber?: string; id?: string } | undefined)?.medicalCardNumber?.trim() ||
 		(documentPatient as { medicalCardNumber?: string; cardNumber?: string; id?: string } | undefined)?.cardNumber?.trim() ||
-		(documentPatient?.id ? `043/у-${new Date().getFullYear()}-${patientToken}` : "");
+		(documentPatient?.id ? `МК-${new Date().getFullYear()}-${patientToken}` : "");
 	const visitDate = payload?.visitDate?.trim() || recordExtractPeriodEnd;
 	const complaint =
 		payload?.complaint?.trim() ||
@@ -408,16 +408,16 @@ export function validateDentalMedicalCard043U(
 		payload?.patient?.fullName?.trim() || documentPatient?.fullName || "";
 
 	return (
-		requiredDocumentField(orgName, "карта 043/у, медорганизация") ??
-		requiredDocumentField(cardNumber, "карта 043/у, номер медицинской карты") ??
-		requiredDocumentField(visitDate, "карта 043/у, дата приема") ??
-		requiredDocumentField(patientName, "карта 043/у, пациент") ??
-		requiredDocumentField(complaint, "карта 043/у, жалобы") ??
-		requiredDocumentField(anamnesis, "карта 043/у, анамнез") ??
-		requiredDocumentField(objective, "карта 043/у, объективный статус") ??
-		requiredDocumentField(diagnosis, "карта 043/у, диагноз") ??
-		requiredDocumentField(treatment, "карта 043/у, проведенное лечение") ??
-		requiredDocumentField(doctorName, "карта 043/у, врач")
+		requiredDocumentField(orgName, "медкарта приёма, медорганизация") ??
+		requiredDocumentField(cardNumber, "медкарта приёма, номер медицинской карты") ??
+		requiredDocumentField(visitDate, "медкарта приёма, дата приема") ??
+		requiredDocumentField(patientName, "медкарта приёма, пациент") ??
+		requiredDocumentField(complaint, "медкарта приёма, жалобы") ??
+		requiredDocumentField(anamnesis, "медкарта приёма, анамнез") ??
+		requiredDocumentField(objective, "медкарта приёма, объективный статус") ??
+		requiredDocumentField(diagnosis, "медкарта приёма, диагноз") ??
+		requiredDocumentField(treatment, "медкарта приёма, проведенное лечение") ??
+		requiredDocumentField(doctorName, "медкарта приёма, врач")
 	);
 }
 

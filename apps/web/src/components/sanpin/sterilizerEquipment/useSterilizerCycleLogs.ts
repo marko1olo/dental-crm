@@ -1,16 +1,11 @@
 import { useEffect, useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone } from "@dental/shared/time/clinicTime";
+import {
+	createSterilizationCycleApi,
+	fetchSterilizationCyclesApi,
+} from "../../../services/sanpinApi";
 import { showToast } from "../../GlobalToast";
-import {
-	extractErrorMessageFromPayload,
-	isPlainRecord,
-	unwrapApiEnvelope,
-} from "../../../lib/apiResponseHandler";
-import {
-	denteClinicalMutationHeaders,
-	denteClinicalReadHeaders,
-} from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { SterilizerCycleLogItem } from "./types.js";
 
@@ -24,19 +19,13 @@ interface RawSterilizationCycleItem {
 	readonly temperatureCelsius?: number;
 	readonly pressureBar?: number | string;
 	readonly durationMin?: number;
-	readonly passedIndicator?: boolean;
+	readonly passedIndicator?: boolean | null;
+	readonly batchSize?: number | string | null;
+	readonly packagesCount?: number | string | null;
 	readonly operatorName?: string;
 	readonly barcode?: string;
-}
-
-function getSterilizerHeaders(isJson = false, isMutation = false): Record<string, string> {
-	if (!isMutation) {
-		return denteClinicalReadHeaders(isJson ? { "Content-Type": "application/json" } : {});
-	}
-	return denteClinicalMutationHeaders({
-		...(isJson ? { "Content-Type": "application/json" } : {}),
-		"Idempotency-Key": generateUuidV7(),
-	});
+	readonly notes?: string | null;
+	readonly itemsDescription?: string | null;
 }
 
 export function useSterilizerCycleLogs(equipmentId?: string | null, equipmentName?: string, onCycleLogged?: () => void) {
@@ -47,40 +36,50 @@ export function useSterilizerCycleLogs(equipmentId?: string | null, equipmentNam
 	const fetchCycles = async () => {
 		try {
 			setLoading(true);
-			const res = await fetch("/api/sanpin/sterilization", { headers: getSterilizerHeaders() });
-			if (res.ok) {
-				const data: unknown = unwrapApiEnvelope(await res.json());
-				if (Array.isArray(data)) {
-					const cycleItems = data.filter(
-						(item): item is RawSterilizationCycleItem => isPlainRecord(item),
-					);
-					const matched: SterilizerCycleLogItem[] = cycleItems
-						.filter((item) => !equipmentId || item.autoclaveId === equipmentId || (item.deviceName && item.deviceName.includes(equipmentName || "")))
-						.slice(0, 10)
-						.map((item, idx: number) => ({
-							id: item.id || `cycle-${idx}`,
-							cycleNumber: item.cycleNumber || idx + 1,
-							timestamp: item.timestamp ? new Date(item.timestamp).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : new Date().toLocaleString("ru-RU"),
-							regimeName: item.cycleMode || (item.temperatureCelsius === 121 ? "121°C / 1.1 бар / 20 мин (Щадящий)" : "134°C / 2.1 бар / 5 мин (Универсальный)"),
-							tempC: item.temperatureCelsius || 134,
-							pressureBar: Number(item.pressureBar) || 2.1,
-							exposureMin: item.durationMin || 5,
-							indicatorResult: item.passedIndicator ? "КТ-1..КТ-5: 5/5 Норма (5 класс)" : "Не проверено",
-							testType: "class_5_integrator" as const,
-							packsCount: 14,
-							operatorName: item.operatorName || "Медсестра ЦСО",
-							status: "sterile_passed" as const,
-							...(item.barcode ? { barcode: item.barcode } : {}),
-						}));
-					setLogs(matched);
-					return;
-				}
-				clientLogger.warn("Unexpected non-array sterilizer cycles payload");
-				showToast("Не удалось разобрать данные циклов автоклава — повторите попытку", "error");
-			} else {
-				clientLogger.warn("Failed to fetch sterilizer cycles", { status: res.status });
-				showToast("Не удалось загрузить журнал циклов автоклава — повторите попытку", "error");
-			}
+			const data = await fetchSterilizationCyclesApi();
+			const cycleItems = data as RawSterilizationCycleItem[];
+			const matched: SterilizerCycleLogItem[] = cycleItems
+				.filter((item) => !equipmentId || item.autoclaveId === equipmentId || (item.deviceName && item.deviceName.includes(equipmentName || "")))
+				.slice(0, 10)
+				.map((item, idx: number) => {
+					const rawPackVal = Number(item.packagesCount ?? item.batchSize);
+					const batchMatch =
+						(typeof item.notes === "string" ? item.notes.match(/Партия\s+(\d+)/) : null) ??
+						(typeof item.itemsDescription === "string" ? item.itemsDescription.match(/(\d+)\s*(?:уп|пакет|набор)/i) : null);
+					const parsedPacks = Number.isFinite(rawPackVal) && rawPackVal > 0
+						? rawPackVal
+						: batchMatch?.[1]
+							? Number(batchMatch[1])
+							: null;
+					const indicatorResult =
+						item.passedIndicator === true
+							? "КТ-1..КТ-5: 5/5 Норма (5 класс)"
+							: item.passedIndicator === false
+								? "Брак индикатора"
+								: "Не проверено";
+					const status: SterilizerCycleLogItem["status"] =
+						item.passedIndicator === true
+							? "sterile_passed"
+							: item.passedIndicator === false
+								? "rejected"
+								: "unchecked";
+					return {
+						id: item.id || `cycle-${idx}`,
+						cycleNumber: item.cycleNumber || idx + 1,
+						timestamp: item.timestamp ? new Date(item.timestamp).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : new Date().toLocaleString("ru-RU"),
+						regimeName: item.cycleMode || (item.temperatureCelsius === 121 ? "121°C / 1.1 бар / 20 мин (Щадящий)" : "134°C / 2.1 бар / 5 мин (Универсальный)"),
+						tempC: item.temperatureCelsius || 134,
+						pressureBar: Number(item.pressureBar) || 2.1,
+						exposureMin: item.durationMin || 5,
+						indicatorResult,
+						testType: "class_5_integrator" as const,
+						packsCount: parsedPacks,
+						operatorName: item.operatorName?.trim() || "—",
+						status,
+						...(item.barcode ? { barcode: item.barcode } : {}),
+					};
+				});
+			setLogs(matched);
 		} catch (err) {
 			clientLogger.warn("Failed to fetch sterilizer cycles", err);
 			showToast("Не удалось загрузить журнал циклов автоклава — повторите попытку", "error");
@@ -102,31 +101,16 @@ export function useSterilizerCycleLogs(equipmentId?: string | null, equipmentNam
 				passedIndicator: true, indicatorType: "integral_class_5", packagingType: "kraft_bag_combined", date: todayDateStr,
 			};
 
-			const res = await fetch("/api/sanpin/sterilization", { method: "POST", headers: getSterilizerHeaders(true, true), body: JSON.stringify(payload) });
-
-			if (res.ok) {
-				showToast("Цикл 134°C завершён успешно: индикаторы 5 класса норма", "success");
-				await fetchCycles();
-				if (onCycleLogged) onCycleLogged();
-			} else {
-				let message = "Не удалось зарегистрировать цикл автоклава на сервере";
-				try {
-					const rawErr: unknown = await res.json();
-					const errObj = unwrapApiEnvelope(rawErr);
-					const fallbackMsg =
-						isPlainRecord(errObj) && typeof errObj.message === "string" && errObj.message.trim()
-							? errObj.message.trim()
-							: message;
-					message = extractErrorMessageFromPayload(rawErr, fallbackMsg, res.status);
-				} catch (parseErr) {
-					clientLogger.warn("Failed to parse sterilizer cycle error response", parseErr);
-				}
-				clientLogger.warn("Quick log sterilizer cycle rejected", { status: res.status });
-				showToast(message, "error");
-			}
-		} catch (e) {
-			clientLogger.warn("Quick log sterilizer cycle network error", e);
-			showToast("Сетевая ошибка при регистрации цикла", "error");
+			await createSterilizationCycleApi(payload, { idempotencyKey: generateUuidV7() });
+			showToast("Цикл 134°C завершён успешно: индикаторы 5 класса норма", "success");
+			await fetchCycles();
+			if (onCycleLogged) onCycleLogged();
+		} catch (err: unknown) {
+			clientLogger.warn("Quick log sterilizer cycle failed", err);
+			const message = err instanceof Error && err.message.trim()
+				? err.message
+				: "Не удалось зарегистрировать цикл автоклава на сервере";
+			showToast(message, "error");
 		} finally {
 			setLoggingCycle(false);
 		}

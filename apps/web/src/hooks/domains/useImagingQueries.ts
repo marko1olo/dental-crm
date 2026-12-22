@@ -1,4 +1,6 @@
 import { generateUuidV7 } from "@dental/shared";
+import { createImagingStudyApi } from "../../services/imagingApi";
+import { saveToothStatesBatchCanonicalApi } from "../../services/odontogramApiClient";
 import { fetchWithHandling } from "../../utils/networkUtils";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { useImagingStore } from "../../store/imagingStore";
@@ -42,15 +44,15 @@ export function useImagingQueries(options?: UseImagingQueriesOptions) {
 		});
 	};
 
-	const saveBatchToothStates = async (patientId: string, updates: unknown[]) => {
-		return fetchWithHandling(`/api/patients/${patientId}/tooth-states/batch`, {
-			method: "POST",
-			headers: getMutationHeaders({
-				"content-type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-			}),
-			body: JSON.stringify({ updates }),
-		});
+	const saveBatchToothStates = async (patientId: string, updates: readonly Record<string, unknown>[]) => {
+		return saveToothStatesBatchCanonicalApi(
+			patientId,
+			{ updates },
+			{
+				headers: getMutationHeaders(),
+				idempotencyKey: generateUuidV7(),
+			},
+		);
 	};
 
 	const analyzeVisiograph = async (payload: {
@@ -68,14 +70,10 @@ export function useImagingQueries(options?: UseImagingQueriesOptions) {
 		});
 	};
 
-	const saveScan = async (payload: unknown) => {
-		return fetchWithHandling("/api/imaging/studies", {
-			method: "POST",
-			headers: getMutationHeaders({
-				"content-type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-			}),
-			body: JSON.stringify(payload),
+	const saveScan = async (payload: Record<string, unknown>) => {
+		return createImagingStudyApi(payload, {
+			headers: getMutationHeaders(),
+			idempotencyKey: generateUuidV7(),
 		});
 	};
 

@@ -114,7 +114,6 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 		permission: "clinical.read",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		query: async () => ({
 			success: true,
@@ -134,7 +133,6 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 		permission: "clinical.write",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "optional_header",
 		bodySchema: createSurgicalProtocolSchema,
@@ -580,7 +578,6 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 		permission: "clinical.write",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "optional_header",
 		bodySchema: surgicalQuickDeductSchema,
@@ -639,7 +636,6 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 		permission: "clinical.read",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		query: async ({ tx, organizationId: orgId }) => {
 			const items = await inventoryQuery.getInventoryItems(orgId, tx);

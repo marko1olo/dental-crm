@@ -7,6 +7,7 @@ import React, { Suspense } from "react";
 import type { ImagingStudy as LocalImagingStudy } from "./types.js";
 import { convertImagingStudyToRadiologyStudy } from "../radiology/archive/radiologyStudyAdapter.js";
 import { lazyWithRetry } from "../../lib/lazyWithRetry.js";
+import { isDemoShowcaseMode } from "../../utils/demoModeEngine.js";
 
 const ImagingExportModal = lazyWithRetry(() =>
 	import("./ImagingExportModal.js").then((m) => ({
@@ -110,7 +111,7 @@ export function ImagingAuxiliaryModals({
 									medicalCardNumber: activePatient.medicalCardNumber ?? null,
 								} : null}
 								doctorName={activeAppointment?.doctorName ?? null}
-								clinicName={authClinicName || "ООО «ДЕНТЕ»"}
+								clinicName={authClinicName || (isDemoShowcaseMode() ? "ООО «ДЕНТЕ»" : "")}
 								onClose={() => setIsRadiologyModuleOpen(false)}
 							/>
 						</Suspense>

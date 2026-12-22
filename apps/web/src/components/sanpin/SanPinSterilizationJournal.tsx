@@ -34,8 +34,7 @@ import {
 import { SterilizationBatchCycleModal } from "./SterilizationBatchCycleModal";
 import { SterilizerFleetManager } from "./SterilizerFleetManager";
 import { AutoclaveLogImportCard } from "./AutoclaveLogImportCard";
-import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
-import { isDemoShowcaseMode } from "../../lib/demoMode";
+import { createSterilizationQuickNormApi } from "../../services/sanpinApi";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
@@ -98,7 +97,7 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 	const {
 		period, setPeriod, selectedAutoclave, setSelectedAutoclave,
 		searchQuery, setSearchQuery, isAutofilling, filteredCycles,
-		fetchCyclesFromDb, handleQuickBatchNorm,
+		fetchCyclesFromDb,
 		handlePrintSterilizationLog, handleExportCsv,
 	} = useSanPinJournalLogic({ initialFilterAutoclave });
 
@@ -121,43 +120,26 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 				itemsDescription: itemsSummaryInput || `Смена стерилизации (${packagesCount} крафт-пакетов)`,
 			};
 			const idempotencyKey = generateUuidV7();
-			let res: Response | null = null;
-			try {
-				res = await fetch("/api/sanpin/sterilization/quick-norm", {
-					method: "POST", headers: getDenteAuthHeaders({ "Content-Type": "application/json", "Idempotency-Key": idempotencyKey }),
-					body: JSON.stringify(payload),
-				});
-			} catch (err) {
-				clientLogger.warn("[SanPinSterilizationJournal] Ошибка quick-norm стерилизации", err, { module: "SanPin" });
-			}
-
-			if (!res || !res.ok) {
-				try {
-					res = await fetch("/api/sanpin/sterilization", {
-						method: "POST", headers: getDenteAuthHeaders({ "Content-Type": "application/json", "Idempotency-Key": idempotencyKey }),
-						body: JSON.stringify(payload),
-					});
-				} catch (err) {
-					clientLogger.warn("[SanPinSterilizationJournal] Ошибка fallback /api/sanpin/sterilization", err, { module: "SanPin" });
-				}
-			}
-
-			if (res && res.ok) {
-				showToast(`Цикл стерилизации смены зафиксирован: ${tempCelsius}°C, ${pressureBar} бар. Расходники списаны со склада.`, "success");
-				await fetchCyclesFromDb(period);
-				setActiveTab("journal");
-			} else if (isDemoShowcaseMode()) {
-				showToast(`Цикл стерилизации смены зафиксирован: ${tempCelsius}°C, ${pressureBar} бар. Расходники списаны со склада.`, "success");
-				await fetchCyclesFromDb(period);
-				setActiveTab("journal");
-			} else {
-				await handleQuickBatchNorm(packagesCount, tempCelsius === 121 ? "121" : "134", itemsSummaryInput);
-				setActiveTab("journal");
-			}
+			await createSterilizationQuickNormApi(payload, { idempotencyKey });
+			showToast(`Цикл стерилизации смены зафиксирован: ${tempCelsius}°C, ${pressureBar} бар. Расходники списаны со склада.`, "success");
+			await fetchCyclesFromDb(period);
+			setActiveTab("journal");
+		} catch (err: unknown) {
+			clientLogger.warn("[SanPinSterilizationJournal] Ошибка фиксации цикла стерилизации", err, { module: "SanPin" });
+			const message = err instanceof Error && err.message.trim()
+				? err.message
+				: "Не удалось зафиксировать цикл стерилизации. Данные формы сохранены.";
+			showToast(message, "error", 8000, {
+				label: "Повторить",
+				ariaLabel: "Повторить фиксацию цикла стерилизации",
+				onAction: () => {
+					void handleShiftBatch1Click();
+				},
+			});
 		} finally {
 			setIsBatchSubmitting(false);
 		}
-	}, [isBatchSubmitting, isAutofilling, selectedAutoclaveId, selectedRegime, packagesCount, operatorName, itemsSummaryInput, period, fetchCyclesFromDb, handleQuickBatchNorm]);
+	}, [isBatchSubmitting, isAutofilling, selectedAutoclaveId, selectedRegime, packagesCount, operatorName, itemsSummaryInput, period, fetchCyclesFromDb]);
 
 	const handleOpenNewCycle = onOpenNewCycleModal || (() => setIsCycleDrawerOpen(true));
 

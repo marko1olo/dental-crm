@@ -31,6 +31,7 @@ import {
 	type ServiceBomDetails,
 } from "../../../services/pricelistApi";
 import { showToast as showGlobalToast } from "../../GlobalToast";
+import { isDemoShowcaseMode } from "../../../utils/demoModeEngine";
 import { escapeCsvCell, kopecksToRubles, rublesToKopecks, type DentalSpecialty } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { useAppStore } from "../../../store/appStore";
@@ -122,7 +123,7 @@ export function usePricelistStudioState({
 	onSaveCatalog,
 	onApplyBundleToVisit,
 	onAddServiceToInvoice,
-	clinicName = "Стоматологическая клиника «DENTE»",
+	clinicName = isDemoShowcaseMode() ? "Стоматологическая клиника «DENTE»" : "",
 	clinicAddress,
 	clinicPhone,
 	clinicLicense,

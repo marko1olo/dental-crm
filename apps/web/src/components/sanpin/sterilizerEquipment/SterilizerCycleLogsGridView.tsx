@@ -50,7 +50,11 @@ export function SterilizerCycleLogsGridView({ logs }: SterilizerCycleLogsGridVie
 				key: "packs",
 				header: "Упаковок",
 				align: "right",
-				render: (log) => <span className="tabular-nums">{log.packsCount} уп.</span>,
+				render: (log) => (
+					<span className="tabular-nums">
+						{log.packsCount !== null ? `${log.packsCount} уп.` : "—"}
+					</span>
+				),
 			},
 			{
 				key: "operator",
@@ -63,14 +67,19 @@ export function SterilizerCycleLogsGridView({ logs }: SterilizerCycleLogsGridVie
 				key: "result",
 				header: "Результат",
 				align: "right",
-				render: () => (
-					<DenteBadge
-						tone="success"
-						icon={<CheckCircle2 className="w-3 h-3 shrink-0" strokeWidth={1.75} />}
-					>
-						Стерильно
-					</DenteBadge>
-				),
+				render: (log) =>
+					log.status === "rejected" ? (
+						<DenteBadge tone="danger">Брак</DenteBadge>
+					) : log.status === "unchecked" ? (
+						<DenteBadge tone="neutral">Не проверено</DenteBadge>
+					) : (
+						<DenteBadge
+							tone="success"
+							icon={<CheckCircle2 className="w-3 h-3 shrink-0" strokeWidth={1.75} />}
+						>
+							Стерильно
+						</DenteBadge>
+					),
 			},
 		],
 		[],

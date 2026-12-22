@@ -7,6 +7,7 @@ import {
 	type ApplyPlanItemsToVisitInput,
 	type ApplyPlanItemsToVisitResponse,
 } from "@dental/shared";
+import { saveToothStatesBatchCanonicalApi } from "./odontogramApiClient";
 import { z } from "zod";
 import {
 	HttpResponseError,
@@ -211,16 +212,26 @@ export async function saveToothStatesBatchForVisitApi(
 	},
 	options?: ClinicalRequestOptions,
 ): Promise<void> {
-	const res = await fetch(
-		resolveApiUrl(`/api/patients/${encodeURIComponent(patientId)}/tooth-states/batch`),
+	await saveToothStatesBatchCanonicalApi(
+		patientId,
 		{
-			method: "POST",
+			toothNumbers: payload.toothNumbers,
+			state: payload.state,
+			...(payload.surfaces !== undefined ? { surfaces: payload.surfaces } : {}),
+			...(payload.resorptionStage !== undefined
+				? { resorptionStage: Number(payload.resorptionStage) }
+				: {}),
+			...(payload.mobility !== undefined ? { mobility: payload.mobility } : {}),
+			...(payload.mobilityDegree !== undefined
+				? { mobilityDegree: payload.mobilityDegree }
+				: {}),
+		},
+		{
 			headers: buildClinicalMutationHeaders(options?.headers, options?.idempotencyKey),
-			body: JSON.stringify(payload),
+			...(options?.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : {}),
 			...(options?.signal ? { signal: options.signal } : {}),
 		},
 	);
-	await ensureClinicalResponseOk(res, "Не удалось сохранить состояние зубной формулы");
 }
 
 export async function fetchNextFreeAppointmentSlotsApi(

@@ -3,7 +3,11 @@ import type React from "react";
 import { useState } from "react";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { showToast } from "../../GlobalToast";
-import { reloadStaffList, requestStaffMutation, type SettingsAccessHeaders } from "../staffMutationRequest";
+import {
+	createStaffMemberApi,
+	SettingsApiError,
+} from "../../../services/settingsApi";
+import { reloadStaffList, type SettingsAccessHeaders } from "../staffMutationRequest";
 
 export function useStaffAddForm(accessHeaders?: SettingsAccessHeaders, loadDashboard?: () => Promise<unknown>) {
 	const [loading, setLoading] = useState(false);
@@ -23,12 +27,8 @@ export function useStaffAddForm(accessHeaders?: SettingsAccessHeaders, loadDashb
 		const addedName = name.trim();
 		setLoading(true);
 		try {
-			const outcome = await requestStaffMutation({
-				url: "/api/settings/staff",
-				method: "POST",
-				accessHeaders,
-				logLabel: "сотрудник не добавлен",
-				body: {
+			await createStaffMemberApi(
+				{
 					fullName: addedName,
 					role,
 					phone: phone.trim() || null,
@@ -40,17 +40,24 @@ export function useStaffAddForm(accessHeaders?: SettingsAccessHeaders, loadDashb
 					canManageImports: role === "owner",
 					color: "#3b82f6",
 				},
-			});
-			if (!outcome.ok) {
-				showToast(outcome.message ?? actionFailureToast(`Сотрудник «${addedName}» не добавлен`, outcome.status), "error");
-				return;
-			}
+				{
+					headers:
+						typeof accessHeaders === "function" ? accessHeaders({}) : undefined,
+				},
+			);
 			setName("");
 			setPhone("");
 			setEmail("");
 			setSnils("");
 			const refreshed = await reloadStaffList(loadDashboard);
 			showToast(`Сотрудник «${addedName}» добавлен.${refreshed ? "" : " Обновите страницу."}`, "success");
+		} catch (err: unknown) {
+			const status = err instanceof SettingsApiError ? err.status : null;
+			const msg =
+				err instanceof Error && err.message.trim()
+					? err.message
+					: actionFailureToast(`Сотрудник «${addedName}» не добавлен`, status);
+			showToast(msg, "error");
 		} finally {
 			setLoading(false);
 		}

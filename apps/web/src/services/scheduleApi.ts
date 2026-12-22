@@ -19,6 +19,8 @@ import {
 	type Patient,
 	type UrgentScheduleRequest,
 } from "@dental/shared";
+import { createPatientRecord, PatientConflictError } from "./patientsApi";
+import { createStaffMemberApi } from "./settingsApi";
 import { z } from "zod";
 import {
 	HttpResponseError,
@@ -146,21 +148,21 @@ export async function quickCreateScheduleDoctor(
 	payload: QuickAddDoctorApiPayload,
 	options?: ScheduleRequestOptions,
 ): Promise<Record<string, unknown>> {
-	const res = await fetch(buildUrl("/api/settings/staff", options?.apiUrlPrefix), {
-		method: "POST",
-		headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
-		body: JSON.stringify(payload),
-		...(options?.signal ? { signal: options.signal } : {}),
-	});
-	if (!res.ok) {
-		const message = await readApiErrorMessage(res, "Не удалось добавить врача");
-		throw new HttpResponseError(message, res.status);
+	const headerRecord: Record<string, string> = {};
+	if (options?.headers) {
+		new Headers(options.headers).forEach((value, key) => {
+			headerRecord[key] = value;
+		});
 	}
-	const text = await res.text();
-	if (!text.trim()) return {};
-	const parsed: unknown = JSON.parse(text);
-	const unwrapped = unwrapApiEnvelope(parsed);
-	return isPlainRecord(unwrapped) ? unwrapped : {};
+	return createStaffMemberApi(
+		{ ...payload },
+		{
+			headers: Object.keys(headerRecord).length > 0 ? headerRecord : undefined,
+			idempotencyKey: options?.idempotencyKey,
+			signal: options?.signal,
+			apiUrlPrefix: options?.apiUrlPrefix,
+		},
+	);
 }
 
 // ============================================================================
@@ -989,6 +991,47 @@ export async function quickCreateSchedulePatient(
 	},
 	options?: ScheduleRequestOptions,
 ): Promise<QuickCreateSchedulePatientResult> {
+	if (!options?.apiUrlPrefix) {
+		try {
+			const unwrapped = await createPatientRecord(
+				{ ...payload },
+				{
+					headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
+					idempotencyKey: options?.idempotencyKey,
+					signal: options?.signal,
+				},
+			);
+			return {
+				patient: isPatientRecord(unwrapped) ? unwrapped : null,
+				wasConflict: false,
+			};
+		} catch (err: unknown) {
+			if (err instanceof PatientConflictError && err.status === 409) {
+				const unwrapped = unwrapApiEnvelope(err.duplicateData);
+				let existingPatient: Patient | null = null;
+				let existingPatientId: string | undefined;
+				if (isPlainRecord(unwrapped)) {
+					if (isPatientRecord(unwrapped.existingPatient)) {
+						existingPatient = unwrapped.existingPatient;
+					} else if (
+						isPlainRecord(unwrapped.existingPatient) &&
+						typeof unwrapped.existingPatient.id === "string"
+					) {
+						existingPatientId = unwrapped.existingPatient.id;
+					}
+					if (typeof unwrapped.existingPatientId === "string") {
+						existingPatientId = unwrapped.existingPatientId;
+					}
+				}
+				return {
+					patient: existingPatient,
+					...(existingPatientId ? { existingPatientId } : {}),
+					wasConflict: true,
+				};
+			}
+			throw err;
+		}
+	}
 	const res = await fetch(buildUrl("/api/patients", options?.apiUrlPrefix), {
 		method: "POST",
 		headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),

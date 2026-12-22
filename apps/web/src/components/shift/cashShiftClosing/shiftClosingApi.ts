@@ -18,6 +18,7 @@ import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from "../../../lib/denteRequestHeaders";
+import { searchPatientsList } from "../../../services/patientsApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 
 export interface ZReportData {
@@ -300,50 +301,20 @@ export async function closeCashShift(
 }
 
 export async function fetchPatientsForShiftSaga(): Promise<SagaPatientOption[]> {
-	const res = await fetch("/api/patients?limit=20", {
-		headers: denteClinicalReadHeaders(),
-	});
-	if (!res.ok) {
-		const msg = await readApiErrorMessage(
-			res,
-			`Не удалось загрузить список пациентов (HTTP ${res.status})`,
-		);
+	try {
+		const arr = await searchPatientsList("", 20);
+		return arr.map((item) => ({
+			id: item.id,
+			fullName: item.fullName.trim().length > 0 ? item.fullName : "Пациент",
+		}));
+	} catch (err: unknown) {
 		clientLogger.warn(
 			"[shiftClosingApi] Ошибка загрузки списка пациентов для сверки терминала",
-			{ status: res.status, message: msg },
+			err,
 			{ module: "Shift" },
 		);
-		throw new Error(msg);
+		throw err;
 	}
-	const raw: unknown = await res.json();
-	const unwrapped = unwrapApiEnvelope(raw);
-	const arr = Array.isArray(unwrapped)
-		? unwrapped
-		: isPlainRecord(unwrapped) && Array.isArray(unwrapped.patients)
-			? unwrapped.patients
-			: isPlainRecord(unwrapped) && Array.isArray(unwrapped.items)
-				? unwrapped.items
-				: null;
-	if (!arr) {
-		clientLogger.warn(
-			"[shiftClosingApi] Некорректный формат ответа списка пациентов",
-			{ module: "Shift" },
-		);
-		throw new Error("Сервер вернул некорректный список пациентов");
-	}
-
-	const list: SagaPatientOption[] = [];
-	for (const item of arr) {
-		if (!isPlainRecord(item) || typeof item.id !== "string") continue;
-		const fullName =
-			typeof item.fullName === "string" && item.fullName.trim().length > 0
-				? item.fullName
-				: [item.lastName, item.firstName, item.middleName]
-						.filter((p): p is string => typeof p === "string" && p.trim().length > 0)
-						.join(" ") || "Пациент";
-		list.push({ id: item.id, fullName });
-	}
-	return list;
 }
 
 function parseSagaResponse(unwrapped: unknown, raw: unknown): PaymentExecutionSagaDto {

@@ -8,6 +8,7 @@
  * - Уведомления об успешной синхронизации для одонтограммы
  */
 
+import { uploadImagingFileMultipartApi } from "../imagingApi";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { uploadImagingScanChunked } from "../../components/imaging/upload/chunkedImagingUpload";
 import { logger } from "../../utils/logger";
@@ -167,41 +168,52 @@ export async function uploadSingleMediaItem(
 			"x-dente-media-sync": "1",
 		});
 
-		const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-		const timeoutHandle = controller
-			? setTimeout(() => controller.abort(), MEDIA_UPLOAD_TIMEOUT_MS)
-			: null;
-		if (timeoutHandle && typeof timeoutHandle === "object" && "unref" in timeoutHandle && typeof timeoutHandle.unref === "function") {
-			timeoutHandle.unref();
-		}
-
-		let response: Response;
-		try {
-			response = await fetchFn(uploadUrl, {
-				method: "POST",
-				headers,
-				body: formData,
-				...(controller ? { signal: controller.signal } : {}),
-			});
-		} finally {
-			if (timeoutHandle) clearTimeout(timeoutHandle);
-		}
-
-		if (!response.ok) {
-			let errorText = "";
-			try {
-				errorText = await response.text();
-			} catch (readErr: unknown) {
-				logger.warn("[MediaSyncQueue] Failed to read error response text:", readErr);
-			}
-			throw new Error(`HTTP ${response.status}: ${errorText || response.statusText}`);
-		}
-
 		let rawJson: unknown = null;
-		try {
-			rawJson = await response.json();
-		} catch (parseErr: unknown) {
-			logger.warn("[MediaSyncQueue] Failed to parse media upload JSON response:", parseErr);
+		if (!options.targetUploadUrl && !options.fetchImpl) {
+			const uploadedStudy = await uploadImagingFileMultipartApi(formData, {
+				headers: {
+					"Idempotency-Key": item.mediaId,
+					"x-dente-media-sync": "1",
+				},
+				idempotencyKey: item.mediaId,
+			});
+			rawJson = uploadedStudy ? { data: uploadedStudy } : null;
+		} else {
+			const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+			const timeoutHandle = controller
+				? setTimeout(() => controller.abort(), MEDIA_UPLOAD_TIMEOUT_MS)
+				: null;
+			if (timeoutHandle && typeof timeoutHandle === "object" && "unref" in timeoutHandle && typeof timeoutHandle.unref === "function") {
+				timeoutHandle.unref();
+			}
+
+			let response: Response;
+			try {
+				response = await fetchFn(uploadUrl, {
+					method: "POST",
+					headers,
+					body: formData,
+					...(controller ? { signal: controller.signal } : {}),
+				});
+			} finally {
+				if (timeoutHandle) clearTimeout(timeoutHandle);
+			}
+
+			if (!response.ok) {
+				let errorText = "";
+				try {
+					errorText = await response.text();
+				} catch (readErr: unknown) {
+					logger.warn("[MediaSyncQueue] Failed to read error response text:", readErr);
+				}
+				throw new Error(`HTTP ${response.status}: ${errorText || response.statusText}`);
+			}
+
+			try {
+				rawJson = await response.json();
+			} catch (parseErr: unknown) {
+				logger.warn("[MediaSyncQueue] Failed to parse media upload JSON response:", parseErr);
+			}
 		}
 		const rootObj = typeof rawJson === "object" && rawJson !== null ? rawJson : null;
 		const nestedData =

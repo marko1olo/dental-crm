@@ -14,6 +14,11 @@ import {
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import {
+	createPatientRecord,
+	PatientConflictError,
+	searchPatientsList,
+} from "../../../services/patientsApi";
 import { showToast } from "../../GlobalToast";
 import type { ExtractedOmsData, ExtractedPassportData, ExtractedSnilsData } from "../documentScannerEngine";
 import { DEMO_COCKPIT_PATIENTS, type NewPatientIntakeDraft, type ScannerAttachmentSummary, type ScannerPatientSummary } from "../scannerTypes";
@@ -65,33 +70,22 @@ export function usePatientIntake(
 		setIsSearching(true);
 		const timer = setTimeout(async () => {
 			try {
-				const res = await fetch(`/api/patients?search=${encodeURIComponent(query)}&limit=10`, { headers: denteClinicalReadHeaders() });
-				if (res.ok && !isCancelled) {
-					const data: unknown = unwrapApiEnvelope(await res.json());
-					const rows = Array.isArray(data)
-						? data
-						: isPlainRecord(data) && Array.isArray(data.items)
-							? data.items
-							: null;
-					if (rows) {
-						setSearchResults(
-							rows.filter(isPlainRecord).map((p) => ({
-								id: String(p.id ?? ""),
-								fullName: String(p.fullName ?? p.name ?? "Пациент"),
-								phone: String(p.phone ?? ""),
-								birthDate: p.birthDate ? String(p.birthDate).slice(0, 10) : undefined,
-								cardNumber: typeof p.cardNumber === "string" ? p.cardNumber : undefined,
-							})),
-						);
-						return;
-					}
-				} else if (!res.ok && !isCancelled) {
-					clientLogger.warn("[usePatientIntake] Поиск пациентов вернул ошибку", { status: res.status });
-				}
-				if (isDemoShowcaseMode() && !isCancelled) setSearchResults(DEMO_COCKPIT_PATIENTS.filter((p) => p.fullName.toLowerCase().includes(query.toLowerCase())));
+				const rows = await searchPatientsList(query, 10);
+				if (isCancelled) return;
+				setSearchResults(
+					rows.map((p) => ({
+						id: p.id,
+						fullName: p.fullName,
+						phone: p.phone ?? "",
+					})),
+				);
+				return;
 			} catch (err) {
+				if (isCancelled) return;
 				clientLogger.warn("[usePatientIntake] Ошибка поиска пациентов:", err);
-				if (isDemoShowcaseMode() && !isCancelled) setSearchResults(DEMO_COCKPIT_PATIENTS);
+				if (isDemoShowcaseMode()) {
+					setSearchResults(DEMO_COCKPIT_PATIENTS.filter((p) => p.fullName.toLowerCase().includes(query.toLowerCase())));
+				}
 			} finally { if (!isCancelled) setIsSearching(false); }
 		}, 200);
 		return () => { isCancelled = true; clearTimeout(timer); };
@@ -127,35 +121,30 @@ export function usePatientIntake(
 		if (!fullName) { showToast("Введите ФИО нового пациента для заведения медкарты", "info"); return; }
 		setIsUploading(true);
 		try {
-			const createRes = await fetch("/api/patients", {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({ fullName, phone: newPatientForm.phone.trim() || undefined, birthDate: newPatientForm.birthDate.trim() || undefined }),
-			});
-			if (!createRes.ok) {
-				if (!isDemoShowcaseMode()) {
-					let errMessage = `Ошибка создания карты пациента (${createRes.status})`;
-					try {
-						const rawErr: unknown = await createRes.json();
-						errMessage = extractErrorMessageFromPayload(rawErr, errMessage, createRes.status);
-					} catch (parseErr) {
-						clientLogger.warn("[usePatientIntake] Failed to parse error JSON:", parseErr);
-					}
-					clientLogger.warn("[usePatientIntake] Create patient rejected", { status: createRes.status });
-					throw new Error(errMessage);
-				}
-				clientLogger.warn("[usePatientIntake] Demo mode fallback after create patient failure", { status: createRes.status });
-			}
-			const rawCreated: unknown = createRes.ok ? unwrapApiEnvelope(await createRes.json()) : null;
-			const createdId =
-				isPlainRecord(rawCreated) && typeof rawCreated.id === "string" && rawCreated.id.trim()
-					? rawCreated.id.trim()
-					: isDemoShowcaseMode()
-						? `pat-demo-${Date.now()}`
+			let createdId: string | null = null;
+			try {
+				const rawCreated = await createPatientRecord(
+					{
+						fullName,
+						phone: newPatientForm.phone.trim() || undefined,
+						birthDate: newPatientForm.birthDate.trim() || undefined,
+					},
+					{ idempotencyKey: generateUuidV7() },
+				);
+				createdId =
+					typeof rawCreated.id === "string" && rawCreated.id.trim()
+						? rawCreated.id.trim()
 						: null;
+			} catch (createErr: unknown) {
+				if (!isDemoShowcaseMode()) {
+					if (createErr instanceof PatientConflictError) {
+						clientLogger.warn("[usePatientIntake] Create patient rejected", { status: createErr.status });
+					}
+					throw createErr;
+				}
+				clientLogger.warn("[usePatientIntake] Demo mode fallback after create patient failure", createErr);
+				createdId = `pat-demo-${Date.now()}`;
+			}
 			if (!createdId) {
 				throw new Error("Сервер не вернул идентификатор созданной карты пациента");
 			}

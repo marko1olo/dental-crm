@@ -34,6 +34,10 @@ import {
 	useClinicDomainInvalidation,
 } from "../../../../lib/query/index";
 import { usePatientStore } from "../../../../store/patientStore";
+import {
+	createPatientRecord,
+	PatientConflictError as PatientsApiConflictError,
+} from "../../../../services/patientsApi";
 import { fetchWithHandling } from "../../../../utils/networkUtils";
 import type { PatientMutationAuthContext } from "../patientLogicTypes";
 
@@ -290,28 +294,15 @@ export function usePatientCoreSave({
 		};
 		setIsPatientCreating(true);
 		try {
-			const response = await fetchWithHandling("/api/patients", {
-				method: "POST",
-				headers: auth.denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify(payload),
+			const createdRaw = await createPatientRecord(payload, {
+				headers: auth.denteClinicalMutationHeaders({}),
+				idempotencyKey: generateUuidV7(),
 			});
-			if (!response.ok) {
-				const errorJson = await readApiErrorPayload(response);
-				const errorMsg =
-					isPlainRecord(errorJson) && typeof errorJson.message === "string" && errorJson.message.trim() !== ""
-						? errorJson.message
-						: await responseErrorMessage(response, "Пациент не создан");
-				setError(errorMsg);
-				throw new PatientConflictError(errorMsg, response.status, errorJson);
+			const parsedPatient = patientSchema.safeParse(createdRaw);
+			if (!parsedPatient.success) {
+				throw new Error("Пациент не создан: некорректный ответ сервера.");
 			}
-			const patient = await parseJsonEnvelope(
-				response,
-				patientSchema,
-				"Пациент не создан",
-			);
+			const patient = parsedPatient.data;
 			setNewPatientName("");
 			setNewPatientPhone("");
 			setNewPatientBirthDate("");
@@ -337,6 +328,28 @@ export function usePatientCoreSave({
 			setError(null);
 			return patient;
 		} catch (patientError: unknown) {
+			if (patientError instanceof PatientsApiConflictError) {
+				const conflictErr = new PatientConflictError(
+					patientError.message,
+					patientError.status,
+					patientError.duplicateData,
+				);
+				setError(conflictErr.message);
+				if (isDuplicatePatientError(conflictErr)) {
+					throw conflictErr;
+				}
+				showToast(
+					actionFailureToast(
+						"Пациент не создан",
+						patientError.status,
+					),
+					"error",
+				);
+				setError(
+					operatorWorkflowFailureMessage("Пациент не создан", conflictErr),
+				);
+				return null;
+			}
 			if (isDuplicatePatientError(patientError)) {
 				throw patientError;
 			}

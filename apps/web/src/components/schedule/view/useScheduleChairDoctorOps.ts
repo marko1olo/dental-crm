@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { z } from "zod";
 import type { Dashboard } from "@dental/shared";
+import { createStaffMemberApi } from "../../../services/settingsApi";
 import { saveScheduleChair, saveScheduleShifts } from "../../../services/scheduleApi";
 import {
   clinicQueryKeys,
@@ -85,17 +86,6 @@ export function useScheduleChairDoctorOps({
     buildBody: (input) => input.body,
   });
 
-  const addDoctorMutation = useClinicMutation<
-    Record<string, unknown>,
-    z.infer<typeof genericObjectResponseSchema>
-  >({
-    endpoint: "/api/settings/staff",
-    method: "POST",
-    responseSchema: genericObjectResponseSchema,
-    invalidates: () => [clinicQueryKeys.schedule.all(activeOrgId), clinicQueryKeys.staffSettings.all(activeOrgId)],
-    offlinePolicy: "online_only_with_retry_toast",
-  });
-
   const handleEditChairFromSchedule = useCallback(
     (chairData: QuickAddChairData) => {
       setEditingChairData(chairData);
@@ -164,7 +154,7 @@ export function useScheduleChairDoctorOps({
   const handleAddDoctorFromSchedule = useCallback(
     async (doctorData: QuickAddDoctorData) => {
       try {
-        const outcome = await addDoctorMutation.mutateAsync({
+        const createdData = await createStaffMemberApi({
           fullName: doctorData.fullName,
           role: "doctor",
           specialties: [doctorData.specialty],
@@ -172,7 +162,6 @@ export function useScheduleChairDoctorOps({
           color: doctorData.color,
           preferredChairId: doctorData.preferredChairId || null,
         });
-        const createdData = outcome.status === "synced" ? outcome.data : null;
         await invalidateDomains(["schedule", "staffSettings"]);
         showToast(
           `Врач «${doctorData.fullName}» добавлен в расписание`,
@@ -190,7 +179,7 @@ export function useScheduleChairDoctorOps({
         return null;
       }
     },
-    [addDoctorMutation, invalidateDomains, showToast],
+    [invalidateDomains, showToast],
   );
 
   const handleAssignChairDoctor = useCallback(

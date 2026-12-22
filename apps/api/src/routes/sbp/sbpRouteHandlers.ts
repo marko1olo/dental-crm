@@ -27,7 +27,6 @@ function isSbpStatusRequest(
 
 const sbpAuthOptions = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 export interface RegisterSbpRoutesOptions {

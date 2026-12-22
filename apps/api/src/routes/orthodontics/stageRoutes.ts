@@ -19,7 +19,6 @@ export function registerStageAndMaterialRoutes(app: FastifyInstance, prefix = "/
 		permission: "clinical.write",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "required_header",
 		paramsSchema: patientParamsSchema,
@@ -60,7 +59,7 @@ export function registerStageAndMaterialRoutes(app: FastifyInstance, prefix = "/
 				success: true,
 				action: body.action,
 				deduction,
-				message: `Материал «${deduction.itemName || resolved.defaultName}» успешно списан со склада (мягкий овердрафт).`,
+				message: `Материал «${deduction.itemName || resolved.defaultName}» списан со склада (мягкий овердрафт).`,
 			};
 		},
 	});
@@ -71,7 +70,6 @@ export function registerStageAndMaterialRoutes(app: FastifyInstance, prefix = "/
 		permission: "clinical.write",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "required_header",
 		paramsSchema: patientParamsSchema,
@@ -184,7 +182,6 @@ export function registerStageAndMaterialRoutes(app: FastifyInstance, prefix = "/
 		permission: "clinical.write",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "required_header",
 		paramsSchema: patientParamsSchema,

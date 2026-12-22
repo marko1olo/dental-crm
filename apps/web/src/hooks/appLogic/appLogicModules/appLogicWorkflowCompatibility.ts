@@ -265,7 +265,7 @@ export function buildAppLogicWorkflowCompatibility(
 						detail: "Сохранение черновика визита в браузере",
 					},
 					{
-						label: "Очередь офлайн-мутаций (IndexedDB)",
+						label: "Очередь офлайн-изменений",
 						value: browserContinuity.indexedDbSupported ? "активна" : "недоступна",
 						detail: "Буфер изменений и голосовых записей без сети",
 					},

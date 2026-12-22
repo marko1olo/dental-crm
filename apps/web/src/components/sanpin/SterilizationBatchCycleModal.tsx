@@ -16,6 +16,7 @@ import { ShieldCheck, User, CheckCircle2, PackageCheck, FlaskConical, Printer } 
 import { DenteBadge, DenteButton, DenteCard, DenteInput, DenteSegmented, DenteSelect, ResponsiveModalSurface } from "../ui/index.js";
 import { readApiErrorMessage } from "../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
+import { createSterilizationQuickNormApi } from "../../services/sanpinApi";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { showToast } from "../GlobalToast";
@@ -158,17 +159,7 @@ export function SterilizationBatchCycleModal({
 		};
 		try {
 			const idempotencyKey = generateUuidV7();
-			const res = await fetch("/api/sanpin/sterilization/quick-norm", {
-				method: "POST",
-				headers: {
-					...denteClinicalMutationHeaders(),
-					"Idempotency-Key": idempotencyKey,
-				},
-				body: JSON.stringify(payload),
-			});
-			if (!res.ok) {
-				throw new Error(await readApiErrorMessage(res, "Ошибка запуска цикла стерилизации"));
-			}
+			await createSterilizationQuickNormApi(payload, { idempotencyKey });
 			setFeedbackToast(`Цикл стерилизации запущен: ${packagesCount} пакетов списано со склада`);
 			setTimeout(() => { onSuccess?.(); onCycleApproved?.(payload); onCycleCompleted?.(payload); onCycleCreated?.(payload); onClose(); }, 250);
 		} catch (err) {

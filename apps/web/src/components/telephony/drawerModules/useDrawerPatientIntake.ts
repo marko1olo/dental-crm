@@ -1,9 +1,10 @@
 import { useState } from "react";
-import type { Dashboard, Patient } from "@dental/shared";
+import { patientSchema, type Dashboard, type Patient } from "@dental/shared";
 import type { IncomingCallPayload } from "../../../store/telephonyTypes";
 import type { UseIncomingCallDataResult } from "../useIncomingCallData";
 import type { AppLogicContextValue } from "../../../contexts/AppLogicContext";
-import { readDenteClinicToken, readDenteStaffToken } from "../../../lib/safeLocalStorage";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import { createPatientRecord, PatientConflictError } from "../../../services/patientsApi";
 import { usePatientStore } from "../../../store/patientStore";
 import { useTelephonyStore } from "../../../store/telephonyStore";
 import { showToast } from "../../GlobalToast";
@@ -29,59 +30,71 @@ export function useDrawerPatientIntake(params: {
 		try {
 			const entered = typeof customName === "string" ? customName : newPatientNameInput;
 			const targetName = entered.trim() || `Пациент ${callData.formattedPhone}`;
-			const res = await fetch("/api/patients", {
-				method: "POST",
-				headers: {
-					"Content-Type": "application/json",
-					"Idempotency-Key": crypto.randomUUID(),
-					"x-dente-staff-token": readDenteStaffToken(),
-					"x-dente-clinic-token": readDenteClinicToken(),
-				},
-				body: JSON.stringify({ fullName: targetName, phone: currentCall.phone }),
+			const createdRaw = await createPatientRecord({
+				fullName: targetName,
+				phone: currentCall.phone,
 			});
-			if (!res.ok) {
-				let errMsg = "Ошибка при создании пациента";
-				try {
-					const data = await res.json();
-					if (data && typeof data === "object" && "message" in data && typeof data.message === "string") {
-						errMsg = data.message;
-					}
-				} catch (err: unknown) {
-					clientLogger.warn("[useDrawerPatientIntake] Failed to parse error response:", err);
-				}
-				showToast(errMsg, "error");
-				return;
-			}
-			const rawJson: unknown = await res.json();
-			const payload = (rawJson && typeof rawJson === "object" && "data" in rawJson && rawJson.data)
-				? (rawJson.data as Patient)
-				: (rawJson as Patient);
+			const parsed = patientSchema.safeParse(createdRaw);
+			const createdId = parsed.success
+				? parsed.data.id
+				: typeof createdRaw.id === "string"
+					? createdRaw.id
+					: "";
+			const patientFullName = parsed.success
+				? parsed.data.fullName
+				: typeof createdRaw.fullName === "string" && createdRaw.fullName.trim()
+					? createdRaw.fullName
+					: targetName;
 
-			if (!payload?.id) {
+			if (!createdId) {
 				showToast("Не удалось определить идентификатор созданного пациента", "error");
 				return;
 			}
 
-			const patientFullName = payload.fullName || targetName;
-			setSelectedPatientId(payload.id);
+			setSelectedPatientId(createdId);
 			setNewPatientNameInput("");
 			const active = useTelephonyStore.getState().activeCall;
-			if (active) triggerIncomingCall({ ...active, patientId: payload.id, patientName: patientFullName });
-			if (ctx?.setDashboard) {
+			if (active) {
+				triggerIncomingCall({ ...active, patientId: createdId, patientName: patientFullName });
+			}
+			if (ctx?.setDashboard && parsed.success) {
+				const createdPatient: Patient = parsed.data;
 				ctx.setDashboard((curr: Dashboard | null) =>
 					curr
 						? {
 								...curr,
 								patients: [
-									payload,
-									...curr.patients.filter((p: Patient) => p.id !== payload.id),
+									createdPatient,
+									...curr.patients.filter((p: Patient) => p.id !== createdPatient.id),
 								],
 							}
 						: null,
 				);
 			}
-			showToast(`Создана амбулаторная карта: ${patientFullName} (${callData.formattedPhone})`, "success");
+			showToast(`Создана медкарта: ${patientFullName} (${callData.formattedPhone})`, "success");
 		} catch (err: unknown) {
+			if (err instanceof PatientConflictError && err.status === 409) {
+				const dup = isPlainRecord(err.duplicateData) ? err.duplicateData : null;
+				const existingObj = dup && isPlainRecord(dup.existingPatient) ? dup.existingPatient : null;
+				const existingId =
+					(dup && typeof dup.existingPatientId === "string" ? dup.existingPatientId : "") ||
+					(existingObj && typeof existingObj.id === "string" ? existingObj.id : "");
+				const existingName =
+					(existingObj && typeof existingObj.fullName === "string" && existingObj.fullName.trim()
+						? existingObj.fullName
+						: "") || "существующий пациент";
+				if (existingId) {
+					setSelectedPatientId(existingId);
+					setNewPatientNameInput("");
+					const active = useTelephonyStore.getState().activeCall;
+					if (active) {
+						triggerIncomingCall({ ...active, patientId: existingId, patientName: existingName });
+					}
+					showToast(`Привязана существующая карта: ${existingName} (${callData.formattedPhone})`, "info");
+					return;
+				}
+			}
+			clientLogger.warn("[useDrawerPatientIntake] Quick create patient failed:", err);
 			showToast(err instanceof Error ? err.message : "Не удалось сохранить пациента", "error");
 		} finally {
 			setIsCreatingPatient(false);

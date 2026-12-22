@@ -54,9 +54,9 @@ export interface SterilizerCycleLogItem {
 	exposureMin: number;
 	indicatorResult: string;
 	testType: "bowie_dick" | "helix" | "class_5_integrator" | "class_4_indicator";
-	packsCount: number;
+	packsCount: number | null;
 	operatorName: string;
-	status: "sterile_passed" | "rejected";
+	status: "sterile_passed" | "rejected" | "unchecked";
 	barcode?: string;
 }
 

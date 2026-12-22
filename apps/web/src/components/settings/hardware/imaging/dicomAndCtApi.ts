@@ -17,6 +17,7 @@ import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from "../../../../lib/denteRequestHeaders";
+import { searchPatientsList } from "../../../../services/patientsApi";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 
 export interface WorkstationOption {
@@ -503,8 +504,16 @@ export async function importExternalCtSeries(
 }
 
 export async function fetchClinicPatientsForCtBind(
-	fetchImpl: typeof fetch = fetch,
+	fetchImpl?: typeof fetch,
 ): Promise<readonly PatientSelectOption[]> {
+	if (!fetchImpl || fetchImpl === fetch) {
+		const candidates = await searchPatientsList("", 30);
+		return candidates.map((row) => ({
+			id: row.id,
+			fullName: row.fullName.trim() || "Пациент",
+			birthDate: null,
+		}));
+	}
 	const res = await fetchImpl("/api/patients?limit=30", {
 		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
 	});

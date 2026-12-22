@@ -12,6 +12,7 @@
 import React from "react";
 import "./selfCheckin.css";
 import { ClinicBrandingProvider } from "../../../providers/ClinicBrandingProvider";
+import { isDemoShowcaseMode } from "../../../utils/demoModeEngine";
 import { AuthArtBackground } from "../../auth/AuthArtBackground";
 import { MobileCheckinHeader } from "./MobileCheckinHeader";
 import {
@@ -67,7 +68,7 @@ export const MobileSelfCheckinModal: React.FC<MobileSelfCheckinModalProps> = ({
 	patientId = "",
 	initialPhone,
 	patientName,
-	clinicName = "Стоматологическая клиника «Денте»",
+	clinicName = isDemoShowcaseMode() ? "Стоматологическая клиника «Денте»" : "",
 	doctorName,
 	appointmentTime,
 	cabinetName,

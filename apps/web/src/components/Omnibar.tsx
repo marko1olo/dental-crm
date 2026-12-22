@@ -48,6 +48,7 @@ import { hasCapability, resolveClinicMode } from "../lib/clinicCapabilities";
 import { getVisibleRailViews, viewsHiddenByFeatureFlags } from "../workspaceShellModules/sidebarNavigationData";
 import { isDemoShowcaseMode } from "../lib/demoMode";
 import { useUnifiedDictation } from "../hooks/useUnifiedDictation";
+import { searchPatientsList, type PatientSearchCandidate } from "../services/patientsApi";
 import { searchPatientsQuick } from "./patients/patientSearchFuzzy";
 import { DenteButton } from "./ui/DenteButton";
 import { DenteInput } from "./ui/DenteInput";
@@ -83,7 +84,7 @@ export function Omnibar({ initialQuery }: OmnibarProps = {}) {
 			setSelectedIndex(0);
 		}
 	}, [initialQuery]);
-	const [remotePatients, setRemotePatients] = useState<Patient[]>([]);
+	const [remotePatients, setRemotePatients] = useState<PatientSearchCandidate[]>([]);
 	const inputRef = useRef<HTMLInputElement>(null);
 
 	const {
@@ -152,17 +153,17 @@ export function Omnibar({ initialQuery }: OmnibarProps = {}) {
 		const abortController = new AbortController();
 		const timer = setTimeout(async () => {
 			try {
-				const res = await fetch(`/api/patients?search=${encodeURIComponent(q)}&limit=15`, {
+				const candidates = await searchPatientsList(q, 15, {
 					signal: abortController.signal,
 				});
-				if (res.ok) {
-					const json = await res.json();
-					const payload = json?.data ?? json;
-					const items = Array.isArray(payload) ? payload : (payload?.patients || payload?.items || []);
-					setRemotePatients(items);
-				}
+				if (abortController.signal.aborted) return;
+				setRemotePatients(candidates);
 			} catch (err) {
-				if (err instanceof DOMException && err.name === "AbortError") {
+				if (
+					abortController.signal.aborted ||
+					(err instanceof DOMException && err.name === "AbortError") ||
+					(err instanceof Error && err.name === "AbortError")
+				) {
 					return;
 				}
 				clientLogger.warn("[Omnibar] Remote patient search failed:", err);
@@ -174,20 +175,10 @@ export function Omnibar({ initialQuery }: OmnibarProps = {}) {
 		};
 	}, [query]);
 
-	const mergedPatients = useMemo<Patient[]>(() => {
-		const local = dashboard?.patients ?? [];
-		const map = new Map<string, Patient>();
-		for (const p of local) {
-			if (p?.id) map.set(p.id, p);
-		}
-		for (const p of remotePatients) {
-			if (p?.id) {
-				const existing = map.get(p.id);
-				map.set(p.id, existing ? { ...existing, ...p } : p);
-			}
-		}
-		return Array.from(map.values());
-	}, [dashboard?.patients, remotePatients]);
+	const localPatients = useMemo<Patient[]>(
+		() => (dashboard?.patients ?? []).filter((p): p is Patient => Boolean(p?.id)),
+		[dashboard?.patients],
+	);
 
 	const commands = useMemo(() => {
 		const hiddenByModules = viewsHiddenByFeatureFlags(featureFlags);
@@ -531,10 +522,10 @@ export function Omnibar({ initialQuery }: OmnibarProps = {}) {
 		const allowedByRole = getVisibleRailViews(selectedWorkspaceRole, effectiveClinicMode);
 		if (!allowedByRole.includes("patients")) return [];
 		const q = query.trim();
-		if (q.length < 2 || mergedPatients.length === 0) {
+		if (q.length < 2) {
 			return [];
 		}
-		return searchPatientsQuick(mergedPatients, q, 10).map((res) => {
+		const localMatches = searchPatientsQuick(localPatients, q, 10).map((res) => {
 			const rawCardNum = Reflect.get(res.patient, "cardNumber");
 			const rawChartNum = Reflect.get(res.patient, "chartNumber");
 			const rawMedCardNum = Reflect.get(res.patient, "medicalCardNumber");
@@ -543,6 +534,7 @@ export function Omnibar({ initialQuery }: OmnibarProps = {}) {
 				(typeof rawChartNum === "string" ? rawChartNum : null) ||
 				(typeof rawMedCardNum === "string" ? rawMedCardNum : null);
 			return {
+				patientId: res.patient.id,
 				id: `patient-${res.patient.id}`,
 				title: `${res.patient.fullName || "Пациент"}${res.patient.phone ? ` (${res.patient.phone})` : ""}${cardNum ? ` [Карта: ${cardNum}]` : ""}`,
 				icon: <Users className="text-[var(--teal)]" />,
@@ -558,7 +550,27 @@ export function Omnibar({ initialQuery }: OmnibarProps = {}) {
 				},
 			};
 		});
-	}, [query, mergedPatients, selectedWorkspaceRole, effectiveClinicMode, setActivePatientId, setCurrentView]);
+		const seenIds = new Set(localMatches.map((item) => item.patientId));
+		const remoteOnly = remotePatients
+			.filter((candidate) => candidate.id && !seenIds.has(candidate.id))
+			.map((candidate) => ({
+				patientId: candidate.id,
+				id: `patient-${candidate.id}`,
+				title: `${candidate.fullName || "Пациент"}${candidate.phone ? ` (${candidate.phone})` : ""}`,
+				icon: <Users className="text-[var(--teal)]" />,
+				category: "Пациенты (Медицинская карта)",
+				action: () => {
+					if (setActivePatientId && candidate.id) {
+						setActivePatientId(candidate.id);
+					}
+					setCurrentView("patients");
+					if (candidate.id) {
+						navigateClinicHash({ view: "patients", patientId: candidate.id });
+					}
+				},
+			}));
+		return [...localMatches, ...remoteOnly].slice(0, 10);
+	}, [query, localPatients, remotePatients, selectedWorkspaceRole, effectiveClinicMode, setActivePatientId, setCurrentView]);
 
 	const settingsResults = useMemo(() => {
 		const allowedByRole = getVisibleRailViews(selectedWorkspaceRole, effectiveClinicMode);

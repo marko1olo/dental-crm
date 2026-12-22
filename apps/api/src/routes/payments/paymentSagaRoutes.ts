@@ -17,7 +17,6 @@ import {
 
 const PAYMENT_SAGA_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 export function registerPaymentSagaRoutes(app: FastifyInstance): void {

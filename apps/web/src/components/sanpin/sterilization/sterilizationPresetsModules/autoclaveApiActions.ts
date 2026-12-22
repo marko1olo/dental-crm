@@ -8,6 +8,10 @@ import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from "../../../../lib/denteRequestHeaders.js";
+import {
+	createSterilizationCycleApi,
+	fetchSterilizationCyclesApi,
+} from "../../../../services/sanpinApi.js";
 import { clientLogger } from "../../../../services/logging/clientLogger.js";
 import type { AutoclaveCycleRecord } from "./types.js";
 
@@ -30,29 +34,10 @@ export async function saveQuickAutoclaveCycleToApi(
 			notes: `${cycle.programName || ""} • ${cycle.indicatorPointsStatus || ""}`.trim(),
 		};
 
-		const res = await fetch("/api/sanpin/sterilization", {
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-				...denteClinicalMutationHeaders(),
-			},
-			body: JSON.stringify(payload),
+		const created = await createSterilizationCycleApi(payload, {
+			idempotencyKey: generateUuidV7(),
 		});
-
-		if (!res.ok) {
-			const errorMsg = await readApiErrorMessage(
-				res,
-				"Ошибка сохранения цикла автоклава",
-			);
-			return { ok: false, error: errorMsg };
-		}
-
-		const raw: unknown = await res.json();
-		const unwrapped = unwrapApiEnvelope(raw);
-		const id = isPlainRecord(unwrapped) && typeof unwrapped.id === "string"
-			? unwrapped.id
-			: undefined;
+		const id = typeof created.id === "string" ? created.id : undefined;
 		return id !== undefined ? { ok: true, id } : { ok: true };
 	} catch (err: unknown) {
 		clientLogger.warn("Сетевой сбой при сохранении цикла автоклава", err, {
@@ -65,20 +50,7 @@ export async function saveQuickAutoclaveCycleToApi(
 
 export async function fetchSterilizationLogsFromApi(): Promise<Record<string, unknown>[]> {
 	try {
-		const res = await fetch("/api/sanpin/sterilization", {
-			headers: {
-				"Content-Type": "application/json",
-				...denteClinicalReadHeaders(),
-			},
-		});
-		if (!res.ok) {
-			const errMsg = await readApiErrorMessage(res, "Ошибка загрузки журнала стерилизации");
-			throw new Error(errMsg);
-		}
-		const raw: unknown = await res.json();
-		const unwrapped = unwrapApiEnvelope(raw);
-		if (!Array.isArray(unwrapped)) return [];
-		return unwrapped.filter((item): item is Record<string, unknown> => isPlainRecord(item));
+		return await fetchSterilizationCyclesApi();
 	} catch (err) {
 		clientLogger.warn("[autoclaveApiActions] Failed to fetch sterilization logs:", err);
 		throw err;

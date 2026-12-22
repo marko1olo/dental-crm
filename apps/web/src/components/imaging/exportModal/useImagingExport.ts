@@ -7,6 +7,7 @@ import type { ImagingExportOptions } from "../types";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { fetchActiveTelegramChatLinksCountApi } from "../../../services/imagingApi";
+import { isDemoShowcaseMode } from "../../../utils/demoModeEngine";
 import { exportCanvasToJpeg } from "../../radiology/radiologyDicomExporter.js";
 import { exportSnapshotToClinicalRecord } from "../../radiology/radiologyExportService.js";
 import type { ImagingExportModalProps } from "./types";
@@ -23,7 +24,7 @@ function countActiveTelegramLinks(raw: unknown): number {
 
 export function useImagingExport(props: ImagingExportModalProps) {
 	const {
-		onClose, study, patient, doctorName = "Лечащий врач", clinicName = "ООО «ДЕНТЕ»",
+		onClose, study, patient, doctorName = "Лечащий врач", clinicName = isDemoShowcaseMode() ? "ООО «ДЕНТЕ»" : "",
 		previewUrl, canvasRef, patientId, patientFullName, studyId, toothCode,
 		rulers = [], angles = [], lesions = [], calibration, isCalibrated = false,
 		onSaveToRecord, onPrintProtocol,

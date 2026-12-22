@@ -12,10 +12,11 @@ import {
 	formatInClinicTz,
 } from "@dental/shared/time/clinicTime";
 import { showToast } from "../../GlobalToast";
-import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
-import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
-import { isDemoShowcaseMode } from "../../../lib/demoMode";
+import { generateUuidV7 } from "@dental/shared";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import { fetchSterilizationCyclesApi } from "../../../services/sanpinApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { DEFAULT_CYCLES, type SanPinCycleEntry, type SanPinJournalPeriod } from "./sanpinJournalTypes";
 
 export interface RawSanPinCycleRow {
@@ -85,7 +86,7 @@ function mapCycleRow(d: RawSanPinCycleRow, idx: number): SanPinCycleEntry {
 		isIndicatorNorm: isNorm,
 		pouchCodes: d.barcode ? [d.barcode] : [],
 		itemsSummary: d.itemsDescription || "Стоматологический инструментарий смены",
-		operatorName: d.operatorName || "Медсестра ЦСО",
+		operatorName: d.operatorName?.trim() || "—",
 		status: isNorm ? "passed" : "failed",
 		batchSize: realBatchSize,
 		batchBarcode: d.batchBarcode || "",
@@ -102,38 +103,10 @@ export function useSanPinCyclesFetch(period: SanPinJournalPeriod) {
 	const fetchCyclesFromDb = useCallback(async (targetPeriod: SanPinJournalPeriod = period) => {
 		try {
 			setIsLoading(true);
-			let res: Response | null = null;
-			try {
-				res = await fetch(`/api/sanpin/sterilization?period=${targetPeriod}`, {
-					headers: getDenteAuthHeaders(),
-				});
-			} catch (err) {
-				clientLogger.warn("[useSanPinCyclesFetch] Primary endpoint fetch failed", {
-					error: String(err),
-				});
-			}
-
-			if (res && res.ok) {
-				const data: unknown = unwrapApiEnvelope(await res.json());
-				if (Array.isArray(data) && data.length > 0) {
-					setCycles(data.filter(isRawSanPinCycleRow).map(mapCycleRow));
-					return;
-				}
-				if (Array.isArray(data) && data.length === 0) {
-					setCycles(isDemoShowcaseMode() ? DEFAULT_CYCLES : []);
-					return;
-				}
-				clientLogger.warn("[useSanPinCyclesFetch] Unexpected non-array sterilization cycles payload");
-				if (!isDemoShowcaseMode() && !isTestOrSsr) {
-					showToast("Не удалось разобрать данные журнала автоклавирования — повторите попытку", "error");
-				}
-			} else if (res) {
-				clientLogger.warn("[useSanPinCyclesFetch] Sterilization cycles request failed", { status: res.status });
-				if (!isDemoShowcaseMode() && !isTestOrSsr) {
-					showToast("Не удалось загрузить журнал автоклавирования — повторите попытку", "error");
-				}
-			} else if (!isDemoShowcaseMode() && !isTestOrSsr) {
-				showToast("Не удалось загрузить журнал автоклавирования — повторите попытку", "error");
+			const data = await fetchSterilizationCyclesApi({ period: targetPeriod });
+			if (data.length > 0) {
+				setCycles(data.filter(isRawSanPinCycleRow).map(mapCycleRow));
+				return;
 			}
 			setCycles(isDemoShowcaseMode() ? DEFAULT_CYCLES : []);
 		} catch (err) {

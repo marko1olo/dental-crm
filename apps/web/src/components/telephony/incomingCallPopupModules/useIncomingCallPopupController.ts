@@ -2,8 +2,9 @@ import React, { useEffect, useMemo, useState } from "react";
 import { type Chair, type Dashboard, patientSchema, type Patient, type StaffMember } from "@dental/shared";
 import { logger } from "../../../utils/logger.js";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
-import { readDenteClinicToken, readDenteStaffToken } from "../../../lib/safeLocalStorage";
+import { createPatientRecord, PatientConflictError } from "../../../services/patientsApi";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { useScheduleStore } from "../../../store/scheduleStore";
@@ -225,69 +226,31 @@ export function useIncomingCallPopupController(
 		try {
 			const entered = typeof customName === "string" ? customName : newPatientNameInput;
 			const targetName = entered.trim() || `Пациент ${formattedPhone}`;
-			const idempotencyKey = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `call-pat-${Date.now()}`;
-			const res = await fetch("/api/patients", {
-				method: "POST",
-				headers: {
-					"Content-Type": "application/json",
-					"Idempotency-Key": idempotencyKey,
-					"x-dente-clinic-token": readDenteClinicToken(),
-					"x-dente-staff-token": readDenteStaffToken(),
-				},
-				body: JSON.stringify({ fullName: targetName, phone: currentCall.phone }),
+			const unwrapped = await createPatientRecord({
+				fullName: targetName,
+				phone: currentCall.phone,
 			});
-			if (!res.ok) {
-				let data: {
-					message?: string;
-					existingPatientId?: string;
-					existingPatient?: { id: string; fullName: string };
-				} = {};
-				try {
-					data = (await res.json()) as {
-						message?: string;
-						existingPatientId?: string;
-						existingPatient?: { id: string; fullName: string };
-					};
-				} catch (parseErr) {
-					logger.warn("[IncomingCallPopup] Create patient error JSON parse failed", {
-						status: res.status,
-						error: String(parseErr),
-					});
-				}
-				if (res.status === 409 && (data.existingPatientId || data.existingPatient?.id)) {
-					const existingId = data.existingPatientId || data.existingPatient?.id || "";
-					const existingName = data.existingPatient?.fullName || targetName;
-					setSelectedPatientId(existingId);
-					setNewPatientNameInput("");
-					const active = useTelephonyStore.getState().activeCall;
-					if (active) {
-						useTelephonyStore.getState().triggerIncomingCall({
-							...active,
-							patientId: existingId,
-							patientName: existingName,
-						});
-					}
-					showToast(`Привязана существующая карта: ${existingName} (${formattedPhone})`, "info");
-					return;
-				}
-				throw new Error(data.message || `Ошибка сервера: ${res.status}`);
-			}
-			const rawJson = (await res.json()) as unknown;
-			const unwrapped = (rawJson && typeof rawJson === "object" && "data" in rawJson && rawJson.data)
-				? rawJson.data
-				: rawJson;
 			const parsed = patientSchema.safeParse(unwrapped);
 			const createdPatient: Patient | null = parsed.success ? parsed.data : null;
-			const createdId = createdPatient?.id || (unwrapped && typeof unwrapped === "object" && "id" in unwrapped && typeof unwrapped.id === "string" ? unwrapped.id : null);
-			const createdName = createdPatient?.fullName || (unwrapped && typeof unwrapped === "object" && "fullName" in unwrapped && typeof unwrapped.fullName === "string" ? unwrapped.fullName : targetName);
+			const createdId =
+				createdPatient?.id ||
+				(typeof unwrapped.id === "string" ? unwrapped.id : null);
+			const createdName =
+				createdPatient?.fullName ||
+				(typeof unwrapped.fullName === "string" && unwrapped.fullName.trim()
+					? unwrapped.fullName
+					: targetName);
 
-			if (createdId) {
-				setSelectedPatientId(createdId);
+			if (!createdId) {
+				showToast("Не удалось определить идентификатор созданного пациента", "error");
+				return;
 			}
+
+			setSelectedPatientId(createdId);
 			setNewPatientNameInput("");
 
 			const active = useTelephonyStore.getState().activeCall;
-			if (active && createdId) {
+			if (active) {
 				useTelephonyStore.getState().triggerIncomingCall({
 					...active,
 					patientId: createdId,
@@ -307,8 +270,36 @@ export function useIncomingCallPopupController(
 						: null,
 				);
 			}
-			showToast(`Создана амбулаторная карта: ${createdName} (${formattedPhone})`, "success");
+			showToast(`Создана медкарта: ${createdName} (${formattedPhone})`, "success");
 		} catch (err: unknown) {
+			if (err instanceof PatientConflictError && err.status === 409) {
+				const dup = isPlainRecord(err.duplicateData) ? err.duplicateData : null;
+				const existingObj = dup && isPlainRecord(dup.existingPatient) ? dup.existingPatient : null;
+				const existingId =
+					(dup && typeof dup.existingPatientId === "string" ? dup.existingPatientId : "") ||
+					(existingObj && typeof existingObj.id === "string" ? existingObj.id : "");
+				const existingName =
+					(existingObj && typeof existingObj.fullName === "string" && existingObj.fullName.trim()
+						? existingObj.fullName
+						: "") || newPatientNameInput.trim() || `Пациент ${formattedPhone}`;
+				if (existingId) {
+					setSelectedPatientId(existingId);
+					setNewPatientNameInput("");
+					const active = useTelephonyStore.getState().activeCall;
+					if (active) {
+						useTelephonyStore.getState().triggerIncomingCall({
+							...active,
+							patientId: existingId,
+							patientName: existingName,
+						});
+					}
+					showToast(`Привязана существующая карта: ${existingName} (${formattedPhone})`, "info");
+					return;
+				}
+			}
+			logger.warn("[IncomingCallPopup] Quick create patient failed", {
+				error: err instanceof Error ? err.message : String(err),
+			});
 			showToast(err instanceof Error ? err.message : "Не удалось сохранить пациента", "error");
 		} finally {
 			setIsCreatingPatient(false);

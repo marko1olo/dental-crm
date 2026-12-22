@@ -9,8 +9,8 @@ import type { ToothData, ToothState } from "../../odontogram/ToothChart";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import {
 	fetchPatientToothStatesRawApi,
-	savePatientToothStatesBatchRawApi,
 } from "../../../services/patientsApi";
+import { saveToothStatesBatchCanonicalRawApi } from "../../../services/odontogramApiClient";
 import {
 	generateSoapFromOdontogramFinding,
 	type OdontogramFindingInput,
@@ -77,7 +77,7 @@ export async function savePatientToothStatesBatch(
 	nowIso: string,
 ): Promise<void> {
 	const idempotencyKey = generateUuidV7();
-	const endpoint = `/api/patients/${patientId}/tooth-states/batch`;
+	const endpoint = `/api/patients/${encodeURIComponent(patientId)}/tooth-states/batch`;
 	const payload = {
 		toothNumbers: targets,
 		state: nextState,
@@ -85,7 +85,9 @@ export async function savePatientToothStatesBatch(
 		updatedAt: nowIso,
 	};
 	try {
-		const res = await savePatientToothStatesBatchRawApi(endpoint, payload, idempotencyKey);
+		const res = await saveToothStatesBatchCanonicalRawApi(patientId, payload, {
+			idempotencyKey,
+		});
 		if (!res.ok) {
 			if (res.status >= 500 || res.status === 429 || res.status === 408) {
 				await enqueueOfflineMutation({

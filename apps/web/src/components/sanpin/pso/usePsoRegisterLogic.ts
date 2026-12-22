@@ -4,6 +4,7 @@ import { showToast } from "../../GlobalToast";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
+import { createPsoQuickNormApi } from "../../../services/sanpinApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { DEFAULT_DOM_PAGE_SIZE, sliceDomList } from "../../../utils/domVirtualizationHelper";
 import type { SanpinAppLogicContext } from "../sanpinConsolidatedExportHelpers";
@@ -119,24 +120,17 @@ export function usePsoRegisterLogic(appLogic?: SanpinAppLogicContext | null) {
 				notes: `Азопирамовая и фенолфталеиновая пробы — норма (скрытой крови и щелочи нет). Партия 50 шт. допущена к автоклавированию. [ЭЦП: ${nurseName}]`,
 			};
 
-			const idempotencyKey = crypto.randomUUID();
-			const res = await fetch("/api/registers/pso/quick-norm", {
-				method: "POST",
-				headers: getDenteAuthHeaders({ "Content-Type": "application/json", "Idempotency-Key": idempotencyKey }),
-				body: JSON.stringify(payload),
-			});
-
-			if (res.ok) {
-				showToast("Контроль очистки зафиксирован: азопирам и фенолфталеин отрицательно (100% норма)!", "success");
-				await fetchLogs();
-			} else if (isDemoShowcaseMode()) {
-				showToast("Отметка нормы очистки (скрытая кровь и щелочь отсутствуют)", "success");
-			} else {
-				showToast("Ошибка при фиксации контроля очистки на сервере", "error");
-			}
+			await createPsoQuickNormApi(payload);
+			showToast("Контроль очистки зафиксирован: азопирам и фенолфталеин отрицательно (100% норма)!", "success");
+			await fetchLogs();
 		} catch (err) {
 			clientLogger.warn("[usePsoRegisterLogic] handleQuickMarkBatchNorm failed", { error: String(err) });
-			showToast("Сетевая ошибка при отметке партии", "error");
+			showToast(
+				err instanceof Error && err.message
+					? err.message
+					: "Ошибка при фиксации контроля очистки на сервере",
+				"error",
+			);
 		} finally {
 			inFlightRef.current = false;
 			setSubmitting(false);

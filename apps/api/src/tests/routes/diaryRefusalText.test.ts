@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import Fastify, { type FastifyInstance } from "fastify";
+import { eq } from "drizzle-orm";
+import { dbRaw } from "../../db/client.js";
+import { organizations, users } from "../../db/schema.js";
 import registerDiaryRoutes from "../../routes/diary/index.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { getRequestIdentity } from "../../security/identity.js";
@@ -53,6 +57,10 @@ import { signToken } from "../../utils/cryptoHelper.js";
 
 const ORG = "4a3420d1-6ffb-4459-bd8f-7f7087f5e191";
 const VISIT = "8356141b-7cfa-4221-95f7-70f47e7344b1";
+const ASSISTANT_SESSION = randomUUID();
+const ADMIN_SESSION = randomUUID();
+const DOCTOR_USER = "94a1f4a3-7c52-41a2-9c83-2d6e5f0b7c21";
+const DOCTOR_SESSION = randomUUID();
 /** Номер дневника, которого в базе нет: SELECT вернёт пусто, записи не будет. */
 const MISSING_DIARY = "0c9a1e77-1f4f-4a55-9f1d-6a2f0c3b7e11";
 const LATIN = /[A-Za-z]/;
@@ -93,6 +101,7 @@ const PROBES: Probe[] = [
 		name: "история правок дневника, кабинет не определён",
 		method: "GET",
 		url: `/api/diaries/${MISSING_DIARY}/revisions`,
+		staffRole: "doctor",
 		expectedStatus: 403,
 		expectedError: "OrgRequired",
 	},
@@ -133,6 +142,7 @@ const PROBES: Probe[] = [
 		method: "GET",
 		url: `/api/diaries/${MISSING_DIARY}/revisions`,
 		withClinicToken: true,
+		staffRole: "doctor",
 		expectedStatus: 404,
 		expectedError: "NotFound",
 	},
@@ -155,6 +165,49 @@ describe("отказ дневника приёма объяснён врачу",
 		// clinicalAdminSecret() читает переменную на каждом вызове, поэтому тест не
 		// зависит от настроек машины и не трогает настоящий секрет установки.
 		process.env.DENTE_CLINICAL_ADMIN_SECRET = "секрет-сторожа-текста-дневника";
+		await dbRaw.insert(organizations).values({
+			id: ORG,
+			name: "Diary Refusal Guard Org",
+			inn: "7700009911",
+		}).onConflictDoNothing();
+		await dbRaw.insert(users).values([
+			{
+				id: VISIT,
+				organizationId: ORG,
+				fullName: "Тестовый ассистент",
+				role: "assistant",
+				loginId: `diary-refusal-asst-${VISIT.slice(0, 8)}`,
+				currentSessionId: ASSISTANT_SESSION,
+				isActive: true,
+			},
+			{
+				id: ORG,
+				organizationId: ORG,
+				fullName: "Тестовый администратор",
+				role: "admin",
+				loginId: `diary-refusal-admin-${ORG.slice(0, 8)}`,
+				currentSessionId: ADMIN_SESSION,
+				isActive: true,
+			},
+			{
+				id: DOCTOR_USER,
+				organizationId: ORG,
+				fullName: "Тестовый врач",
+				role: "doctor",
+				loginId: `diary-refusal-doc-${DOCTOR_USER.slice(0, 8)}`,
+				currentSessionId: DOCTOR_SESSION,
+				isActive: true,
+			},
+		]).onConflictDoUpdate({
+			target: users.id,
+			set: {
+				isActive: true,
+				organizationId: ORG,
+			},
+		});
+		await dbRaw.update(users).set({ currentSessionId: ASSISTANT_SESSION }).where(eq(users.id, VISIT));
+		await dbRaw.update(users).set({ currentSessionId: ADMIN_SESSION }).where(eq(users.id, ORG));
+		await dbRaw.update(users).set({ currentSessionId: DOCTOR_SESSION }).where(eq(users.id, DOCTOR_USER));
 		app = Fastify({ logger: false });
 		// Тот же хук, что в apps/api/src/server.ts: именно он наполняет
 		// request.user, из которого diary.ts берёт роль смены.
@@ -184,9 +237,21 @@ describe("отказ дневника приёма объяснён врачу",
 			);
 		}
 		if (probe.staffRole) {
+			const userId =
+				probe.staffRole === "admin"
+					? ORG
+					: probe.staffRole === "doctor"
+						? DOCTOR_USER
+						: VISIT;
+			const sessionId =
+				probe.staffRole === "admin"
+					? ADMIN_SESSION
+					: probe.staffRole === "doctor"
+						? DOCTOR_SESSION
+						: ASSISTANT_SESSION;
 			headers["x-dente-staff-token"] = probe.withClinicToken
 				? signToken(
-						{ userId: VISIT, role: probe.staffRole, organizationId: ORG },
+						{ userId, role: probe.staffRole, organizationId: ORG, sessionId },
 						authTokenSecret(),
 					)
 				: staffTokenWithoutOrg(probe.staffRole);

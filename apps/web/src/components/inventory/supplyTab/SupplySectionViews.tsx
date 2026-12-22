@@ -2,6 +2,7 @@ import React from "react";
 import { AlertTriangle, Building2, CheckCircle2, ClipboardList, Loader2, Lock } from "lucide-react";
 import type {
 	ProcurementForecastData,
+	ProcurementForecastItem,
 	SupplyPurchaseOrder,
 	SupplySupplier,
 } from "../../../lib/managerialPnlApi.js";
@@ -10,6 +11,8 @@ import {
 	DenteButton,
 	DenteEmptyState,
 	DenteStatusBanner,
+	DenteVirtualTable,
+	type DenteVirtualColumn,
 } from "../../ui/index.js";
 import {
 	buildSupplierNameMap,
@@ -160,145 +163,170 @@ export const SupplyForecastSection: React.FC<SupplyForecastSectionProps> = ({
 					testId="supply-forecast-empty"
 				/>
 			) : (
-				<>
-					<div className="hidden md:block border border-[var(--line)] rounded-xl bg-[var(--paper)] overflow-hidden">
-						<table className="w-full border-collapse text-sm">
-							<thead>
-								<tr className="bg-[var(--paper-soft)] border-b border-[var(--line)] text-xs font-medium text-[var(--ink-muted)]">
-									<th className="text-left px-3 py-2.5">Материал</th>
-									<th className="text-right px-3 py-2.5 w-[110px]">Остаток</th>
-									<th className="text-right px-3 py-2.5 w-[150px]">Расход и план</th>
-									<th className="text-right px-3 py-2.5 w-[150px]">К заказу</th>
-									<th className="text-left px-3 py-2.5 w-[180px]">Поставщик</th>
-									<th className="text-right px-3 py-2.5 w-[130px]">Оценка</th>
-								</tr>
-							</thead>
-							<tbody className="divide-y divide-[var(--line)]">
-								{items.map((item) => {
-									const hasDeficit = item.deficitBaseUnits > 0;
-									return (
-										<tr key={item.inventoryItemId} className="hover:bg-[var(--paper-soft)]/50">
-											<td className="px-3 py-2.5 align-top">
-												<div className="font-medium text-[var(--ink)] break-words">
-													{item.inventoryItemName}
-												</div>
-												{item.sku ? (
-													<div className="text-xs font-mono text-[var(--ink-muted)] mt-0.5">
-														{item.sku}
-													</div>
-												) : null}
-											</td>
-											<td className="px-3 py-2.5 text-right align-top font-mono tabular-nums whitespace-nowrap">
-												<span className={item.currentStock < 0 || hasDeficit ? "text-[var(--warn-fg)] font-semibold" : "text-[var(--ink)]"}>
-													{formatStockNumberRu(item.currentStock)} {item.unit}
-												</span>
-											</td>
-											<td className="px-3 py-2.5 text-right align-top text-xs text-[var(--ink-muted)] tabular-nums">
-												<div>{formatStockNumberRu(item.avgDailyUsage30d)} {item.unit}/дн.</div>
-												<div>План 14 дн.: {formatStockNumberRu(item.upcomingBom14d)}</div>
-											</td>
-											<td className="px-3 py-2.5 text-right align-top tabular-nums">
-												{hasDeficit ? (
-													<div>
-														<span className="font-semibold text-[var(--ink)]">
-															{formatStockNumberRu(item.suggestedOrderPacks)} уп.
-														</span>
-														<div className="text-xs text-[var(--ink-muted)]">
-															{formatStockNumberRu(item.suggestedOrderBaseUnits)} {item.unit}
-														</div>
-													</div>
-												) : (
-													<DenteBadge tone="success" size="sm">В запасе</DenteBadge>
-												)}
-											</td>
-											<td className="px-3 py-2.5 align-top text-xs">
-												<div className="text-[var(--ink)] break-words">
-													{item.preferredSupplierName ?? "Не выбран"}
-												</div>
-												<div className="text-[var(--ink-muted)] mt-0.5">
-													Срок: {item.leadTimeDays} дн.
-												</div>
-											</td>
-											<td className="px-3 py-2.5 text-right align-top font-mono tabular-nums whitespace-nowrap text-[var(--ink)] font-medium">
-												{formatSupplyMoneyRu(item.estimatedLineTotalKopecks)}
-											</td>
-										</tr>
-									);
-								})}
-							</tbody>
-							{onlyDeficit ? (
-								<tfoot>
-									<tr className="bg-[var(--paper-soft)] border-t border-[var(--line)]">
-										<td colSpan={5} className="px-3 py-2.5 text-xs font-semibold text-[var(--ink)]">
-											Итого к заказу ({items.length} поз.)
-										</td>
-										<td className="px-3 py-2.5 text-right font-mono tabular-nums text-sm font-bold text-[var(--ink)] whitespace-nowrap">
-											{formatSupplyMoneyRu(totalKopecks)}
-										</td>
-									</tr>
-								</tfoot>
-							) : null}
-						</table>
-					</div>
-
-					<div className="md:hidden flex flex-col gap-2 min-w-0">
-						{items.map((item) => {
-							const hasDeficit = item.deficitBaseUnits > 0;
-							return (
-								<div
-									key={item.inventoryItemId}
-									className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] flex flex-col gap-2 min-w-0"
-								>
-									<div className="flex items-start justify-between gap-2">
-										<div className="min-w-0 flex-1">
-											<div className="text-sm font-semibold text-[var(--ink)] break-words leading-snug">
-												{item.inventoryItemName}
-											</div>
-											<div className="text-xs text-[var(--ink-muted)] mt-0.5 break-words">
-												{item.preferredSupplierName ?? "Поставщик не выбран"} · {item.leadTimeDays} дн.
-											</div>
-										</div>
-										{hasDeficit ? (
-											<DenteBadge tone="warning" size="sm">Дозаказ</DenteBadge>
-										) : (
-											<DenteBadge tone="success" size="sm">В запасе</DenteBadge>
-										)}
+				<DenteVirtualTable<ProcurementForecastItem>
+					rows={items}
+					getRowKey={(item) => item.inventoryItemId}
+					ariaLabel="Прогноз закупки расходных материалов"
+					rowHeightPx={56}
+					containerHeightPx={520}
+					columns={[
+						{
+							key: "material",
+							header: "Материал",
+							render: (item) => (
+								<div className="min-w-0">
+									<div className="font-medium text-[var(--ink)] break-words">
+										{item.inventoryItemName}
 									</div>
-									<div className="grid grid-cols-2 gap-2 pt-2 border-t border-[var(--line)] text-xs">
-										<div>
-											<div className="text-[var(--ink-muted)]">Остаток</div>
-											<div className="font-mono font-semibold tabular-nums text-[var(--ink)]">
-												{formatStockNumberRu(item.currentStock)} {item.unit}
-											</div>
+									{item.sku ? (
+										<div className="text-xs font-mono text-[var(--ink-muted)] mt-0.5">
+											{item.sku}
 										</div>
-										<div className="text-right">
-											<div className="text-[var(--ink-muted)]">К заказу</div>
-											<div className="font-mono font-semibold tabular-nums text-[var(--ink)]">
-												{hasDeficit
-													? `${formatStockNumberRu(item.suggestedOrderPacks)} уп. (${formatStockNumberRu(item.suggestedOrderBaseUnits)} ${item.unit})`
-													: "—"}
-											</div>
-										</div>
-									</div>
-									<div className="flex items-center justify-between text-xs">
-										<span className="text-[var(--ink-muted)]">Оценочная сумма</span>
-										<span className="font-mono font-semibold tabular-nums text-[var(--ink)]">
-											{formatSupplyMoneyRu(item.estimatedLineTotalKopecks)}
+									) : null}
+								</div>
+							),
+						},
+						{
+							key: "stock",
+							header: "Остаток",
+							align: "right",
+							widthClass: "w-[110px]",
+							render: (item) => {
+								const hasDeficit = item.deficitBaseUnits > 0;
+								return (
+									<span className={item.currentStock < 0 || hasDeficit ? "font-mono tabular-nums whitespace-nowrap text-[var(--warn-fg)] font-semibold" : "font-mono tabular-nums whitespace-nowrap text-[var(--ink)]"}>
+										{formatStockNumberRu(item.currentStock)} {item.unit}
+									</span>
+								);
+							},
+						},
+						{
+							key: "usage",
+							header: "Расход и план",
+							align: "right",
+							widthClass: "w-[150px]",
+							render: (item) => (
+								<div className="text-xs text-[var(--ink-muted)] tabular-nums">
+									<div>{formatStockNumberRu(item.avgDailyUsage30d)} {item.unit}/дн.</div>
+									<div>План 14 дн.: {formatStockNumberRu(item.upcomingBom14d)}</div>
+								</div>
+							),
+						},
+						{
+							key: "order",
+							header: "К заказу",
+							align: "right",
+							widthClass: "w-[150px]",
+							render: (item) =>
+								item.deficitBaseUnits > 0 ? (
+									<div className="tabular-nums">
+										<span className="font-semibold text-[var(--ink)]">
+											{formatStockNumberRu(item.suggestedOrderPacks)} уп.
 										</span>
+										<div className="text-xs text-[var(--ink-muted)]">
+											{formatStockNumberRu(item.suggestedOrderBaseUnits)} {item.unit}
+										</div>
+									</div>
+								) : (
+									<DenteBadge tone="success" size="sm">В запасе</DenteBadge>
+								),
+						},
+						{
+							key: "supplier",
+							header: "Поставщик",
+							widthClass: "w-[180px]",
+							render: (item) => (
+								<div className="text-xs min-w-0">
+									<div className="text-[var(--ink)] break-words">
+										{item.preferredSupplierName ?? "Не выбран"}
+									</div>
+									<div className="text-[var(--ink-muted)] mt-0.5">
+										Срок: {item.leadTimeDays} дн.
 									</div>
 								</div>
-							);
-						})}
-						{onlyDeficit ? (
-							<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between text-sm font-semibold">
+							),
+						},
+						{
+							key: "estimate",
+							header: "Оценка",
+							align: "right",
+							widthClass: "w-[130px]",
+							render: (item) => (
+								<span className="font-mono tabular-nums whitespace-nowrap text-[var(--ink)] font-medium">
+									{formatSupplyMoneyRu(item.estimatedLineTotalKopecks)}
+								</span>
+							),
+						},
+					] satisfies readonly DenteVirtualColumn<ProcurementForecastItem>[]}
+					footerCells={
+						onlyDeficit
+							? [
+									`Итого к заказу (${items.length} поз.)`,
+									null,
+									null,
+									null,
+									null,
+									<span key="forecast-total" className="font-mono tabular-nums text-sm font-bold text-[var(--ink)] whitespace-nowrap">
+										{formatSupplyMoneyRu(totalKopecks)}
+									</span>,
+								]
+							: undefined
+					}
+					renderMobileCard={(item) => {
+						const hasDeficit = item.deficitBaseUnits > 0;
+						return (
+							<div className="flex flex-col gap-2 min-w-0 w-full">
+								<div className="flex items-start justify-between gap-2">
+									<div className="min-w-0 flex-1">
+										<div className="text-sm font-semibold text-[var(--ink)] break-words leading-snug">
+											{item.inventoryItemName}
+										</div>
+										<div className="text-xs text-[var(--ink-muted)] mt-0.5 break-words">
+											{item.preferredSupplierName ?? "Поставщик не выбран"} · {item.leadTimeDays} дн.
+										</div>
+									</div>
+									{hasDeficit ? (
+										<DenteBadge tone="warning" size="sm">Дозаказ</DenteBadge>
+									) : (
+										<DenteBadge tone="success" size="sm">В запасе</DenteBadge>
+									)}
+								</div>
+								<div className="grid grid-cols-2 gap-2 pt-2 border-t border-[var(--line)] text-xs">
+									<div>
+										<div className="text-[var(--ink-muted)]">Остаток</div>
+										<div className="font-mono font-semibold tabular-nums text-[var(--ink)]">
+											{formatStockNumberRu(item.currentStock)} {item.unit}
+										</div>
+									</div>
+									<div className="text-right">
+										<div className="text-[var(--ink-muted)]">К заказу</div>
+										<div className="font-mono font-semibold tabular-nums text-[var(--ink)]">
+											{hasDeficit
+												? `${formatStockNumberRu(item.suggestedOrderPacks)} уп. (${formatStockNumberRu(item.suggestedOrderBaseUnits)} ${item.unit})`
+												: "—"}
+										</div>
+									</div>
+								</div>
+								<div className="flex items-center justify-between text-xs">
+									<span className="text-[var(--ink-muted)]">Оценочная сумма</span>
+									<span className="font-mono font-semibold tabular-nums text-[var(--ink)]">
+										{formatSupplyMoneyRu(item.estimatedLineTotalKopecks)}
+									</span>
+								</div>
+							</div>
+						);
+					}}
+					mobileFooter={
+						onlyDeficit ? (
+							<div className="flex items-center justify-between text-sm font-semibold">
 								<span className="text-[var(--ink)]">Итого ({items.length} поз.)</span>
 								<span className="font-mono tabular-nums text-[var(--ink)]">
 									{formatSupplyMoneyRu(totalKopecks)}
 								</span>
 							</div>
-						) : null}
-					</div>
-				</>
+						) : undefined
+					}
+				/>
 			)}
 		</div>
 	);
@@ -471,72 +499,91 @@ export const SupplySuppliersSection: React.FC<SupplySuppliersSectionProps> = ({
 		);
 	}
 
+	const supplierColumns: readonly DenteVirtualColumn<SupplySupplier>[] = [
+		{
+			key: "supplier",
+			header: "Поставщик",
+			render: (sup) => (
+				<div className="min-w-0">
+					<div className="flex flex-wrap items-center gap-2">
+						<span className="font-medium text-[var(--ink)] break-words">
+							{sup.name}
+						</span>
+						{!sup.isActive ? (
+							<DenteBadge tone="neutral" size="sm">Неактивен</DenteBadge>
+						) : null}
+					</div>
+					{sup.inn ? (
+						<div className="text-xs font-mono text-[var(--ink-muted)] mt-0.5">
+							ИНН {sup.inn}
+						</div>
+					) : null}
+				</div>
+			),
+		},
+		{
+			key: "leadTime",
+			header: "Срок поставки",
+			align: "right",
+			widthClass: "w-[130px]",
+			render: (sup) => (
+				<span className="font-mono tabular-nums whitespace-nowrap text-[var(--ink)]">
+					{sup.leadTimeDays} дн.
+				</span>
+			),
+		},
+		...(!isSoloDoctor
+			? [
+					{
+						key: "paymentTerms",
+						header: "Отсрочка оплаты",
+						align: "right" as const,
+						widthClass: "w-[140px]",
+						render: (sup: SupplySupplier) => (
+							<span className="text-xs text-[var(--ink-muted)] whitespace-nowrap">
+								{sup.paymentTermsDays > 0 ? `${sup.paymentTermsDays} дн.` : "Без отсрочки"}
+							</span>
+						),
+					},
+				]
+			: []),
+		{
+			key: "edo",
+			header: "Документы",
+			widthClass: "w-[150px]",
+			render: (sup) => (
+				<span className="text-xs text-[var(--ink)]">
+					{getDocumentChannelLabel(sup.edoOperator)}
+				</span>
+			),
+		},
+		{
+			key: "contacts",
+			header: "Контакты",
+			widthClass: "w-[200px]",
+			render: (sup) =>
+				sup.phone || sup.email ? (
+					<div className="flex flex-col gap-0.5 text-xs text-[var(--ink-muted)] break-words">
+						{sup.phone ? <span>{sup.phone}</span> : null}
+						{sup.email ? <span>{sup.email}</span> : null}
+					</div>
+				) : (
+					<span className="text-xs text-[var(--ink-muted)]">—</span>
+				),
+		},
+	];
+
 	return (
 		<div className="min-w-0" data-testid="supply-suppliers-section">
-			<div className="hidden md:block border border-[var(--line)] rounded-xl bg-[var(--paper)] overflow-hidden">
-				<table className="w-full border-collapse text-sm">
-					<thead>
-						<tr className="bg-[var(--paper-soft)] border-b border-[var(--line)] text-xs font-medium text-[var(--ink-muted)]">
-							<th className="text-left px-3 py-2.5">Поставщик</th>
-							<th className="text-right px-3 py-2.5 w-[130px]">Срок поставки</th>
-							{!isSoloDoctor ? (
-								<th className="text-right px-3 py-2.5 w-[140px]">Отсрочка оплаты</th>
-							) : null}
-							<th className="text-left px-3 py-2.5 w-[150px]">Документы</th>
-							<th className="text-left px-3 py-2.5 w-[200px]">Контакты</th>
-						</tr>
-					</thead>
-					<tbody className="divide-y divide-[var(--line)]">
-						{suppliers.map((sup) => (
-							<tr key={sup.id} className="hover:bg-[var(--paper-soft)]/50">
-								<td className="px-3 py-2.5 align-top">
-									<div className="flex flex-wrap items-center gap-2">
-										<span className="font-medium text-[var(--ink)] break-words">
-											{sup.name}
-										</span>
-										{!sup.isActive ? (
-											<DenteBadge tone="neutral" size="sm">Неактивен</DenteBadge>
-										) : null}
-									</div>
-									{sup.inn ? (
-										<div className="text-xs font-mono text-[var(--ink-muted)] mt-0.5">
-											ИНН {sup.inn}
-										</div>
-									) : null}
-								</td>
-								<td className="px-3 py-2.5 text-right align-top font-mono tabular-nums whitespace-nowrap text-[var(--ink)]">
-									{sup.leadTimeDays} дн.
-								</td>
-								{!isSoloDoctor ? (
-									<td className="px-3 py-2.5 text-right align-top text-xs text-[var(--ink-muted)] whitespace-nowrap">
-										{sup.paymentTermsDays > 0 ? `${sup.paymentTermsDays} дн.` : "Без отсрочки"}
-									</td>
-								) : null}
-								<td className="px-3 py-2.5 align-top text-xs text-[var(--ink)]">
-									{getDocumentChannelLabel(sup.edoOperator)}
-								</td>
-								<td className="px-3 py-2.5 align-top text-xs text-[var(--ink-muted)] break-words">
-									{sup.phone || sup.email ? (
-										<div className="flex flex-col gap-0.5">
-											{sup.phone ? <span>{sup.phone}</span> : null}
-											{sup.email ? <span>{sup.email}</span> : null}
-										</div>
-									) : (
-										<span>—</span>
-									)}
-								</td>
-							</tr>
-						))}
-					</tbody>
-				</table>
-			</div>
-
-			<div className="md:hidden flex flex-col gap-2 min-w-0">
-				{suppliers.map((sup) => (
-					<div
-						key={sup.id}
-						className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] flex flex-col gap-1.5 min-w-0"
-					>
+			<DenteVirtualTable<SupplySupplier>
+				rows={suppliers}
+				columns={supplierColumns}
+				getRowKey={(sup) => sup.id}
+				ariaLabel="Справочник поставщиков расходников"
+				rowHeightPx={56}
+				containerHeightPx={520}
+				renderMobileCard={(sup) => (
+					<div className="flex flex-col gap-1.5 min-w-0 w-full">
 						<div className="flex items-start justify-between gap-2">
 							<span className="text-sm font-semibold text-[var(--ink)] break-words">
 								{sup.name}
@@ -558,8 +605,8 @@ export const SupplySuppliersSection: React.FC<SupplySuppliersSectionProps> = ({
 							</div>
 						) : null}
 					</div>
-				))}
-			</div>
+				)}
+			/>
 		</div>
 	);
 };

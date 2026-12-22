@@ -23,6 +23,7 @@ import {
 import { AlertCircle, Mic, MicOff, Phone, Search, UserPlus } from "lucide-react";
 import { useUnifiedDictation } from "../../hooks/useUnifiedDictation";
 import { useUnsavedGuard } from "../../hooks/useUnsavedGuard";
+import { createPatientRecord, PatientConflictError } from "../../services/patientsApi";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { useHotkeyScope } from "../../lib/hotkeys/HotkeyScopeRegistry";
 import { useClinicDomainInvalidation } from "../../lib/query/useClinicDomainInvalidation";
@@ -329,78 +330,114 @@ export async function executeCitoEmergencyIntake({
 			createPatientBody.phone = e164Phone;
 		}
 
-		const createPatientRes = await fetchImpl("/api/patients", {
-			method: "POST",
-			headers: denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
-				"Idempotency-Key": `${seed}-patient`,
-			}),
-			body: JSON.stringify(createPatientBody),
-		});
-
-		if (createPatientRes.ok) {
-			const json = await createPatientRes.json();
-			const parsed = parsePatientCandidate(unwrapDataEnvelope(json));
-			if (!parsed) {
-				throw new Error("Сервер не вернул идентификатор карточки пациента.");
-			}
-			patient = parsed;
-		} else if (createPatientRes.status === 409) {
-			let conflictPayload: unknown = null;
+		if (fetchImpl === fetch) {
 			try {
-				conflictPayload = await createPatientRes.json();
-			} catch (err: unknown) {
-				clientLogger.warn("[CITO] failed to parse 409 payload", err);
-			}
-			const conflictRec = asRecord(unwrapDataEnvelope(conflictPayload));
-			const candidateObj =
-				parsePatientCandidate(conflictRec?.candidate) ??
-				parsePatientCandidate(conflictRec?.existingPatient) ??
-				parsePatientCandidate(conflictRec?.duplicate);
-
-			if (candidateObj) {
-				patient = candidateObj;
-			} else {
-				const retryRes = await fetchImpl("/api/patients", {
-					method: "POST",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": `${seed}-patient-allow-dup`,
-					}),
-					body: JSON.stringify({
-						...createPatientBody,
-						allowDuplicate: true,
-					}),
+				const rawCreated = await createPatientRecord(createPatientBody, {
+					idempotencyKey: `${seed}-patient`,
 				});
-				if (!retryRes.ok) {
-					let errJson: unknown = null;
-					try {
-						errJson = await retryRes.json();
-					} catch (err: unknown) {
-						clientLogger.warn("[CITO] failed to parse retry patient error", err);
+				const parsed = parsePatientCandidate(rawCreated);
+				if (!parsed) {
+					throw new Error("Сервер не вернул идентификатор карточки пациента.");
+				}
+				patient = parsed;
+			} catch (err: unknown) {
+				if (err instanceof PatientConflictError && err.status === 409) {
+					const conflictRec = asRecord(unwrapDataEnvelope(err.duplicateData));
+					const candidateObj =
+						parsePatientCandidate(conflictRec?.candidate) ??
+						parsePatientCandidate(conflictRec?.existingPatient) ??
+						parsePatientCandidate(conflictRec?.duplicate);
+					if (candidateObj) {
+						patient = candidateObj;
+					} else {
+						const retryRaw = await createPatientRecord(
+							{ ...createPatientBody, allowDuplicate: true },
+							{ idempotencyKey: `${seed}-patient-allow-dup` },
+						);
+						const retryPatient = parsePatientCandidate(retryRaw);
+						if (!retryPatient) {
+							throw new Error("Сервер вернул некорректный ответ при создании пациента.");
+						}
+						patient = retryPatient;
 					}
-					throw new Error(
-						extractApiErrorMessage(errJson, "Не удалось оформить карточку пациента."),
-					);
+				} else {
+					throw err;
 				}
-				const retryPatient = parsePatientCandidate(
-					unwrapDataEnvelope(await retryRes.json()),
-				);
-				if (!retryPatient) {
-					throw new Error("Сервер вернул некорректный ответ при создании пациента.");
-				}
-				patient = retryPatient;
 			}
 		} else {
-			let errJson: unknown = null;
-			try {
-				errJson = await createPatientRes.json();
-			} catch (err: unknown) {
-				clientLogger.warn("[CITO] failed to parse patient error", err);
+			const createPatientRes = await fetchImpl("/api/patients", {
+				method: "POST",
+				headers: denteClinicalMutationHeaders({
+					"Content-Type": "application/json",
+					"Idempotency-Key": `${seed}-patient`,
+				}),
+				body: JSON.stringify(createPatientBody),
+			});
+
+			if (createPatientRes.ok) {
+				const json = await createPatientRes.json();
+				const parsed = parsePatientCandidate(unwrapDataEnvelope(json));
+				if (!parsed) {
+					throw new Error("Сервер не вернул идентификатор карточки пациента.");
+				}
+				patient = parsed;
+			} else if (createPatientRes.status === 409) {
+				let conflictPayload: unknown = null;
+				try {
+					conflictPayload = await createPatientRes.json();
+				} catch (err: unknown) {
+					clientLogger.warn("[CITO] failed to parse 409 payload", err);
+				}
+				const conflictRec = asRecord(unwrapDataEnvelope(conflictPayload));
+				const candidateObj =
+					parsePatientCandidate(conflictRec?.candidate) ??
+					parsePatientCandidate(conflictRec?.existingPatient) ??
+					parsePatientCandidate(conflictRec?.duplicate);
+
+				if (candidateObj) {
+					patient = candidateObj;
+				} else {
+					const retryRes = await fetchImpl("/api/patients", {
+						method: "POST",
+						headers: denteClinicalMutationHeaders({
+							"Content-Type": "application/json",
+							"Idempotency-Key": `${seed}-patient-allow-dup`,
+						}),
+						body: JSON.stringify({
+							...createPatientBody,
+							allowDuplicate: true,
+						}),
+					});
+					if (!retryRes.ok) {
+						let errJson: unknown = null;
+						try {
+							errJson = await retryRes.json();
+						} catch (err: unknown) {
+							clientLogger.warn("[CITO] failed to parse retry patient error", err);
+						}
+						throw new Error(
+							extractApiErrorMessage(errJson, "Не удалось оформить карточку пациента."),
+						);
+					}
+					const retryPatient = parsePatientCandidate(
+						unwrapDataEnvelope(await retryRes.json()),
+					);
+					if (!retryPatient) {
+						throw new Error("Сервер вернул некорректный ответ при создании пациента.");
+					}
+					patient = retryPatient;
+				}
+			} else {
+				let errJson: unknown = null;
+				try {
+					errJson = await createPatientRes.json();
+				} catch (err: unknown) {
+					clientLogger.warn("[CITO] failed to parse patient error", err);
+				}
+				throw new Error(
+					extractApiErrorMessage(errJson, `Ошибка создания пациента (${createPatientRes.status}).`),
+				);
 			}
-			throw new Error(
-				extractApiErrorMessage(errJson, `Ошибка создания пациента (${createPatientRes.status}).`),
-			);
 		}
 	}
 

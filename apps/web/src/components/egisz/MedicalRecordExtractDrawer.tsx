@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Download, Printer, ShieldCheck } from "lucide-react";
 import type { MedicalRecordExtractPayload } from "./egiszRemdPrintTemplates";
+import { isDemoShowcaseMode } from "../../utils/demoModeEngine";
 import { DenteButton, DenteTextarea } from "../ui";
 
 export interface MedicalRecordExtractDrawerProps {
@@ -14,7 +15,7 @@ export interface MedicalRecordExtractDrawerProps {
 export const MedicalRecordExtractDrawer: React.FC<MedicalRecordExtractDrawerProps> = ({
 	patientName,
 	doctorName = "Иванов И.И.",
-	clinicName = "ООО «ДЕНТЕ КЛИНИК»",
+	clinicName = isDemoShowcaseMode() ? "ООО «ДЕНТЕ КЛИНИК»" : "Наименование клиники не указано",
 	onPrintExtract,
 	onDownloadPdf,
 }) => {

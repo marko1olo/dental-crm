@@ -12,7 +12,8 @@ import {
 	isPlainRecord,
 	unwrapApiEnvelope,
 } from "../../../lib/apiResponseHandler";
-import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
+import { generateUuidV7 } from "@dental/shared";
+import { createSterilizationQuickNormApi } from "../../../services/sanpinApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import {
@@ -82,51 +83,9 @@ export function useSterilizationDrawerLogic(
 		});
 
 		try {
-			let res: Response | null = null;
-			try {
-				res = await fetch("/api/sanpin/sterilization/quick-norm", {
-					method: "POST",
-					headers: getDenteAuthHeaders({ "Content-Type": "application/json" }),
-					body: JSON.stringify(payload),
-				});
-			} catch (fetchErr) {
-				clientLogger.warn("[useSterilizationDrawerLogic] quick-norm request failed", {
-					error: String(fetchErr),
-				});
-			}
-
-			if (!res || !res.ok) {
-				let errorMessage = "Не удалось утвердить цикл автоклава";
-				if (res) {
-					try {
-						const rawErr: unknown = await res.json();
-						const errObj = unwrapApiEnvelope(rawErr);
-						const fallbackMsg =
-							isPlainRecord(errObj) && typeof errObj.message === "string" && errObj.message.trim()
-								? errObj.message.trim()
-								: errorMessage;
-						errorMessage = extractErrorMessageFromPayload(rawErr, fallbackMsg, res.status);
-					} catch (parseErr) {
-						clientLogger.warn("[useSterilizationDrawerLogic] quick-norm error body parse failed", {
-							error: String(parseErr),
-						});
-					}
-					clientLogger.warn("[useSterilizationDrawerLogic] quick-norm rejected by server", {
-						status: res.status,
-					});
-				}
-				showToast(errorMessage, "error");
-				return;
-			}
-
-			let approvedRecord: unknown = payload;
-			try {
-				approvedRecord = unwrapApiEnvelope(await res.json());
-			} catch (parseErr) {
-				clientLogger.warn("[useSterilizationDrawerLogic] quick-norm JSON parse failed", {
-					error: String(parseErr),
-				});
-			}
+			const approvedRecord = await createSterilizationQuickNormApi(payload, {
+				idempotencyKey: generateUuidV7(),
+			});
 
 			showToast(
 				`Цикл автоклава (${activePreset.temperatureC}°C / ${activePreset.pressureBar} бар) утверждён: норма, ${packsCount} наборов`,
@@ -140,7 +99,11 @@ export function useSterilizationDrawerLogic(
 			clientLogger.warn("[useSterilizationDrawerLogic] handleApprove unexpected error", {
 				error: String(err),
 			});
-			showToast("Ошибка при утверждении цикла стерилизации", "error");
+			const errorMessage =
+				err instanceof Error && err.message.trim()
+					? err.message
+					: "Не удалось утвердить цикл автоклава";
+			showToast(errorMessage, "error");
 		} finally {
 			inFlightRef.current = false;
 			setIsSubmitting(false);

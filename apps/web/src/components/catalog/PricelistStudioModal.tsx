@@ -23,6 +23,7 @@ import {
 	kopecksToRublesExact,
 } from "./pricelistCatalogData";
 import { PriceItemEditModal } from "../settings/pricesTab/PriceItemEditModal";
+import { isDemoShowcaseMode } from "../../utils/demoModeEngine";
 import { DenteButton, DenteInput, DenteMoney, DenteSelect } from "../ui";
 import { NetworkPricelistOverridesPanel } from "../../features/network-hq/NetworkPricelistOverridesPanel";
 import { useActiveBranchContext } from "../../features/network-hq/useNetworkHqApi";
@@ -52,7 +53,7 @@ export const PricelistStudioModal: React.FC<PricelistStudioModalProps> = ({
 	onSaveCatalog,
 	onApplyBundleToVisit,
 	onAddServiceToInvoice,
-	clinicName = "Стоматологическая клиника «DENTE»",
+	clinicName = isDemoShowcaseMode() ? "Стоматологическая клиника «DENTE»" : "",
 	clinicAddress,
 	clinicPhone,
 	clinicLicense,

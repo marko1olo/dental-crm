@@ -340,6 +340,93 @@ export async function fetchToothHistoryTimelineApi(
 	);
 }
 
+export interface ToothStateBatchPayload {
+	readonly toothNumber?: number | undefined;
+	readonly toothNumbers?: readonly number[] | undefined;
+	readonly state?: string | undefined;
+	readonly surfaces?: readonly string[] | undefined;
+	readonly notes?: string | null | undefined;
+	readonly canalMeasurements?: readonly Record<string, unknown>[] | null | undefined;
+	readonly clinicalData?: Record<string, unknown> | null | undefined;
+	readonly mobility?: number | null | undefined;
+	readonly mobilityDegree?: number | null | undefined;
+	readonly isPrimaryPediatric?: boolean | null | undefined;
+	readonly resorptionStage?: number | null | undefined;
+	readonly pediatricCrownPresent?: boolean | null | undefined;
+	readonly secondaryCariesUnderFilling?: boolean | null | undefined;
+	readonly updates?: readonly Record<string, unknown>[] | undefined;
+	readonly visitId?: string | null | undefined;
+	readonly updatedAt?: string | null | undefined;
+	readonly version?: number | null | undefined;
+	readonly reason?: string | null | undefined;
+}
+
+export interface ToothStateBatchRawOptions extends OdontogramMutationOptions {
+	readonly headers?: HeadersInit | undefined;
+}
+
+/**
+ * Единая каноническая мутация пакетного обновления статусов зубов
+ * (`POST /api/patients/:patientId/tooth-states/batch`, SSOT по `odontogram/statusRoutes.ts:277`).
+ * Гарантирует `encodeURIComponent(patientId)`, UUIDv7 `Idempotency-Key` и `denteClinicalMutationHeaders`.
+ */
+export async function saveToothStatesBatchCanonicalRawApi(
+	patientId: string,
+	payload: ToothStateBatchPayload | Record<string, unknown>,
+	options?: ToothStateBatchRawOptions,
+): Promise<Response> {
+	const idempotencyKey = options?.idempotencyKey?.trim() || generateUuidV7();
+	const url = resolveApiUrl(
+		`/api/patients/${encodeURIComponent(patientId)}/tooth-states/batch`,
+	);
+	return fetch(url, {
+		method: "POST",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Content-Type": "application/json",
+			...stripOdontogramAdminSecret(options?.headers),
+			"Idempotency-Key": idempotencyKey,
+		}),
+		credentials: "same-origin",
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+}
+
+/**
+ * Строгая обёртка над {@link saveToothStatesBatchCanonicalRawApi} с проверкой `res.ok`.
+ */
+export async function saveToothStatesBatchCanonicalApi(
+	patientId: string,
+	payload: ToothStateBatchPayload | Record<string, unknown>,
+	options?: ToothStateBatchRawOptions,
+): Promise<ToothStateMutationResponse> {
+	const res = await saveToothStatesBatchCanonicalRawApi(patientId, payload, options);
+	if (!res.ok) {
+		const message = await readApiErrorMessage(res, "Не удалось сохранить состояние зубной формулы");
+		throw new HttpResponseError(message, res.status);
+	}
+	const text = typeof res.text === "function" ? await res.text() : "";
+	if (!text.trim()) {
+		return { success: true };
+	}
+	let raw: unknown;
+	try {
+		raw = JSON.parse(text);
+	} catch (err: unknown) {
+		clientLogger.warn("[odontogramApiClient] Некорректный JSON-ответ при пакетном обновлении формулы", err, {
+			module: "odontogramApiClient",
+		});
+		return { success: true };
+	}
+	const unwrapped = unwrapApiEnvelope(raw);
+	const parsed = toothStateMutationResponseSchema.safeParse(unwrapped);
+	if (parsed.success) return parsed.data;
+	const rawParsed = toothStateMutationResponseSchema.safeParse(raw);
+	if (rawParsed.success) return rawParsed.data;
+	return { success: true };
+}
+
 /**
  * Сохраняет статус зуба в PG18 с обязательным UUIDv7 Idempotency-Key.
  */

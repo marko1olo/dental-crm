@@ -41,7 +41,7 @@ export const SettingsClinicChairsSection: React.FC<SettingsClinicChairsSectionPr
 		await persistChairDetails(chairId, patch, accessHeaders);
 		await saveChairSchedule(chairId);
 		if (typeof appLogic?.loadDashboard === "function") await appLogic.loadDashboard();
-		showToast("Параметры кресла успешно обновлены", "success");
+		showToast("Параметры кресла обновлены", "success");
 	};
 
 	return (
@@ -96,6 +96,7 @@ export const SettingsClinicChairsSection: React.FC<SettingsClinicChairsSectionPr
 			/>
 
 			<ClinicChairEditModal
+				key={editingChair?.id ?? "chair-edit-closed"}
 				isOpen={Boolean(editingChair)}
 				chair={editingChair}
 				onClose={() => setEditingChair(null)}

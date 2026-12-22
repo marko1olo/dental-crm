@@ -58,11 +58,17 @@ export function useCockpitActions({ onTestHotFolder, hotFolderStatus }: Options)
 					showToast(`Папка автозахвата не найдена на хосте: «${folder}» (проверьте путь)`, "info");
 				}
 			} else {
-				showToast(`Шлюз оборудования опрошен для папки «${folder}»`, "info");
+				showToast(
+					`Не удалось проверить папку автозахвата «${folder}» (код ${res.status}). Проверьте связь со шлюзом оборудования.`,
+					"error",
+				);
 			}
 		} catch (err: unknown) {
 			clientLogger.warn("[useCockpitActions] Sensor status probe failed", err);
-			showToast(`Папка автозахвата «${folder}» (офлайн-режим)`, "info");
+			showToast(
+				`Нет связи со шлюзом оборудования при проверке папки «${folder}». Повторите попытку.`,
+				"error",
+			);
 		} finally {
 			setHotFolderLoading(false);
 		}

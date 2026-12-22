@@ -41,6 +41,7 @@ import {
 	type ToothState,
 } from "../../odontogram/chart/toothChartTypes";
 import type { ClinicalVisitCompletionResult } from "../clinicalVisitWorkflow";
+import { saveToothStatesBatchCanonicalApi } from "../../../services/odontogramApiClient";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface CompletedPlanItemReference {
@@ -673,7 +674,7 @@ export async function executeOdontogramToothHistorySync(
 
 			for (const [targetState, group] of stateGroups.entries()) {
 				const toothBatchKey = generateUuidV7();
-				const toothBatchEndpoint = `/api/patients/${ctx.effectivePatientId}/tooth-states/batch`;
+				const toothBatchEndpoint = `/api/patients/${encodeURIComponent(ctx.effectivePatientId)}/tooth-states/batch`;
 				const toothBatchPayload = {
 					toothNumbers: group.teeth,
 					state: targetState,
@@ -682,23 +683,25 @@ export async function executeOdontogramToothHistorySync(
 						group.reasons.join("; ") || "Завершение визита и оказание услуг",
 				};
 
-				await fetchWithHandling(
-					toothBatchEndpoint,
-					{
-						method: "POST",
-						headers: denteClinicalMutationHeaders({
-							"Content-Type": "application/json",
-							"Idempotency-Key": toothBatchKey,
-						}),
-						body: JSON.stringify(toothBatchPayload),
-					},
-				).catch((batchErr) => {
+				try {
+					await saveToothStatesBatchCanonicalApi(
+						ctx.effectivePatientId,
+						toothBatchPayload,
+						{ idempotencyKey: toothBatchKey },
+					);
+				} catch (batchErr: unknown) {
 					logger.warn(
 						"[visitCompletionPipeline] Мягкое фоновое обновление статуса зубов:",
 						batchErr,
 					);
+					const errStatus =
+						typeof batchErr === "object" && batchErr !== null && "status" in batchErr && typeof batchErr.status === "number"
+							? batchErr.status
+							: null;
 					const isPermanentClientError =
-						batchErr instanceof Error && /^HTTP 4(?!08|29)/.test(batchErr.message);
+						errStatus !== null
+							? errStatus >= 400 && errStatus < 500 && errStatus !== 408 && errStatus !== 429
+							: batchErr instanceof Error && /^HTTP 4(?!08|29)/.test(batchErr.message);
 					if (!isPermanentClientError) {
 						void useOfflineStore.getState().enqueue({
 							entityType: "odontogram_state",
@@ -709,7 +712,7 @@ export async function executeOdontogramToothHistorySync(
 							payload: toothBatchPayload,
 						});
 					}
-				});
+				}
 			}
 		}
 	} catch (toothHistoryErr) {

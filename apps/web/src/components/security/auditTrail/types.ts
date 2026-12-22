@@ -159,10 +159,10 @@ export interface EventTypeMetadata {
 
 export const AUDIT_EVENT_METADATA: Record<AuditEventType, EventTypeMetadata> = {
 	view_patient_card: {
-		labelRu: 'Просмотр медкарты 043/у',
+		labelRu: 'Просмотр медкарты приёма',
 		category: 'patient_pii',
 		defaultSeverity: 'info',
-		descriptionRu: 'Открытие и просмотр амбулаторной стоматологической карты пациента (форма 043/у).',
+		descriptionRu: 'Открытие и просмотр медкарты приёма пациента.',
 	},
 	modify_bill: {
 		labelRu: 'Изменение счета / оплаты',

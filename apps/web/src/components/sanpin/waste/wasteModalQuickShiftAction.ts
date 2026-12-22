@@ -1,6 +1,5 @@
-import { generateUuidV7 } from "@dental/shared";
 import { isDemoShowcaseMode } from "../../../lib/demoMode.js";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders.js";
+import { createMedicalWasteQuickShiftBundleApi } from "../../../services/sanpinApi.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { showToast } from "../../GlobalToast.js";
 import {
@@ -78,21 +77,16 @@ export async function executeModalQuickShiftWaste(
 	};
 
 	try {
-		const res = await fetch("/api/registers/medical-waste/quick-shift-bundle", {
-			method: "POST",
-			headers: denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-			}),
-			body: JSON.stringify({ departmentName }),
-		});
-		if (!res.ok) {
-			throw new Error(`HTTP ${res.status}`);
-		}
+		await createMedicalWasteQuickShiftBundleApi({ departmentName });
 	} catch (err) {
 		clientLogger.warn("API quick-shift-bundle failed:", err);
 		if (!isDemoShowcaseMode()) {
-			showToast("Не удалось зафиксировать отходы смены на сервере", "error");
+			showToast(
+				err instanceof Error && err.message
+					? err.message
+					: "Не удалось зафиксировать отходы смены на сервере",
+				"error",
+			);
 			return [];
 		}
 	}

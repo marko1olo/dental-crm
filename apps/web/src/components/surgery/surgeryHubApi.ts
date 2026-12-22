@@ -9,6 +9,7 @@ import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from "../../lib/denteRequestHeaders";
+import { searchPatientsList } from "../../services/patientsApi";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { fetchPatientImplantInstallationsRawApi } from "./clinicalImplantsPassportApi";
 import {
@@ -188,34 +189,14 @@ export async function fetchSurgeryPricelist(): Promise<Map<string, SurgeryPricel
 }
 
 export async function fetchSurgeryPatients(searchQuery: string): Promise<SurgeryPatientOption[]> {
-	const q = searchQuery.trim();
-	const url = q ? `/api/patients?search=${encodeURIComponent(q)}&limit=20` : "/api/patients?limit=20";
-	const res = await fetch(url, { headers: denteClinicalReadHeaders() });
-	if (!res.ok) {
-		clientLogger.warn("[surgeryHubApi] Ошибка загрузки пациентов", { status: res.status }, { module: "surgeryHubApi" });
-		throw new Error(`Не удалось загрузить список пациентов (HTTP ${res.status})`);
-	}
-	const raw: unknown = await res.json();
-	const envelopeData = isRecord(raw) && "data" in raw ? raw.data : raw;
-	const listCandidate = Array.isArray(envelopeData)
-		? envelopeData
-		: Array.isArray(raw)
-			? raw
-			: isRecord(raw) && Array.isArray(raw.patients)
-				? raw.patients
-				: [];
-	const parsed: SurgeryPatientOption[] = [];
-	if (!Array.isArray(listCandidate)) return parsed;
-	for (const item of listCandidate) {
-		if (isRecord(item) && typeof item.id === "string" && typeof item.fullName === "string" && item.fullName.trim()) {
-			parsed.push({
-				id: item.id,
-				fullName: item.fullName.trim(),
-				phone: typeof item.phone === "string" ? item.phone : undefined,
-			});
-		}
-	}
-	return parsed;
+	const candidates = await searchPatientsList(searchQuery.trim(), 20);
+	return candidates
+		.filter((item) => item.id && item.fullName.trim().length > 0)
+		.map((item) => ({
+			id: item.id,
+			fullName: item.fullName.trim(),
+			phone: typeof item.phone === "string" ? item.phone : undefined,
+		}));
 }
 
 export async function fetchSurgeryDoctors(): Promise<SurgeryDoctorOption[]> {

@@ -25,6 +25,19 @@ export const ClinicChairEditModal: React.FC<ClinicChairEditModalProps> = ({
 	const [isActive, setIsActive] = useState(true);
 	const [isSaving, setIsSaving] = useState(false);
 
+	const resetDraft = () => {
+		setName(chair?.name || "");
+		setRoom(chair?.room || "");
+		setColor(chair?.color || CHAIR_PALETTE[0]?.value || "#0d9488");
+		setSpecialization(chair?.specialization || "");
+		setIsActive(chair?.active !== false);
+	};
+
+	const handleClose = () => {
+		resetDraft();
+		onClose();
+	};
+
 	useEffect(() => {
 		if (chair) {
 			setName(chair.name || "");
@@ -33,7 +46,7 @@ export const ClinicChairEditModal: React.FC<ClinicChairEditModalProps> = ({
 			setSpecialization(chair.specialization || "");
 			setIsActive(chair.active !== false);
 		}
-	}, [chair]);
+	}, [chair, isOpen]);
 
 	if (!isOpen || !chair) return null;
 
@@ -54,7 +67,7 @@ export const ClinicChairEditModal: React.FC<ClinicChairEditModalProps> = ({
 				patch.specialization = specialization;
 			}
 			await onSave(chair.id, patch);
-			onClose();
+			handleClose();
 		} finally {
 			setIsSaving(false);
 		}
@@ -63,13 +76,13 @@ export const ClinicChairEditModal: React.FC<ClinicChairEditModalProps> = ({
 	return (
 		<ResponsiveModalSurface
 			open={isOpen}
-			onClose={onClose}
+			onClose={handleClose}
 			title={`Настройка установки: ${chair.name}`}
 			size="md"
 			testId="clinic-chair-edit-modal"
 			footer={
 				<div className="flex items-center justify-end gap-2 w-full">
-					<DenteButton type="button" variant="secondary" onClick={onClose}>
+					<DenteButton type="button" variant="secondary" onClick={handleClose}>
 						Отмена
 					</DenteButton>
 					<DenteButton
@@ -77,7 +90,7 @@ export const ClinicChairEditModal: React.FC<ClinicChairEditModalProps> = ({
 						form="clinic-chair-edit-form"
 						variant="primary"
 						clinicalAutonomy={false}
-						disabled={isSaving}
+						loading={isSaving}
 						leftIcon={<ShieldCheck size={14} />}
 					>
 						<span>{isSaving ? "Сохраняю..." : "Сохранить"}</span>

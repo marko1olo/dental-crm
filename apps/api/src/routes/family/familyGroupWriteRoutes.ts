@@ -676,7 +676,7 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 				reply.code(404);
 				return {
 					error: "FamilyMemberNotFound",
-					message: "Один или несколько участников не принадлежат данной семейной группе",
+					message: "Один или несколько участников не принадлежат этой семейной группе",
 				};
 			}
 		}

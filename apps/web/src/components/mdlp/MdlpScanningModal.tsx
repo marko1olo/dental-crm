@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { createCarpuleQueueItem } from "@dental/shared";
+import { isDemoShowcaseMode } from "../../utils/demoModeEngine.js";
 import "./mdlpScanning.css";
 export * from "./mdlpScanningPresets.js";
 export type { MdlpScanningModalProps } from "./mdlpModal/types.js";
@@ -19,7 +20,7 @@ import {
  * Реализует регламенты 425-ФЗ, схемы 701, 531, 444, автономность врача и мягкий овердрафт.
  */
 export const MdlpScanningModal: React.FC<MdlpScanningModalProps> = (props) => {
-	const { isOpen, onClose, clinicName = "ООО «Денте Стоматология»" } = props;
+	const { isOpen, onClose, clinicName = isDemoShowcaseMode() ? "ООО «Денте Стоматология»" : "Наименование клиники не указано" } = props;
 	const state = useMdlpModalState(props);
 	const [isSeniorNurseActOpen, setIsSeniorNurseActOpen] = useState(false);
 

@@ -1,7 +1,7 @@
 import React, { useRef, useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
+import { createSterilizationQuickNormApi } from "../../../services/sanpinApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 
@@ -31,17 +31,9 @@ export function useRetroactiveDayCycle({
 				itemsDescription: "Дневной цикл автоклавирования: норма 134°C, 2.1 бар, экспозиция 5 мин, химические индикаторы 5 класса — норма",
 				packagingType: "kraft_self_adhesive",
 			};
-			const res = await fetch("/api/sanpin/sterilization/quick-norm", {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify(payload),
+			await createSterilizationQuickNormApi(payload, {
+				idempotencyKey: generateUuidV7(),
 			});
-			if (!res.ok) {
-				throw new Error(`HTTP ${res.status}`);
-			}
 
 			showToast(
 				"Дневной цикл автоклавирования зафиксирован: 134°C, 2.1 бар, 5 мин, индикаторы 5 класса — норма. Крафт-пакеты списаны со склада.",

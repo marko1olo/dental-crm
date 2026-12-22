@@ -834,6 +834,25 @@ export async function validateStaffDuplicatesApi(
 	);
 }
 
+export async function createStaffMemberApi(
+	payload: Record<string, unknown>,
+	options?: SettingsRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch(resolveTargetUrl("/api/settings/staff", options), {
+		method: "POST",
+		headers: buildSettingsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		throw await buildSettingsHttpError(res, "Не удалось добавить сотрудника");
+	}
+	const text = await res.text();
+	if (!text.trim()) return {};
+	const unwrapped = parseEnvelopeFromText(text);
+	return isPlainRecord(unwrapped) ? unwrapped : {};
+}
+
 export async function deleteStaffMemberApi(
 	staffId: string,
 	options?: SettingsRequestOptions,

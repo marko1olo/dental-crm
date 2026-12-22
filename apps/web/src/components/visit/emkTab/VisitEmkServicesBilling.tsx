@@ -3,6 +3,7 @@ import { Award, Tag } from "lucide-react";
 import { EmkServicesSection } from "../emk/EmkServicesSection";
 import { Icd10ClinicalSelector } from "../../diagnostics/Icd10ClinicalSelector";
 import { useWorkspaceProfile } from "../../../hooks/useWorkspaceProfile";
+import { isDemoShowcaseMode } from "../../../utils/demoModeEngine";
 import type { VisitEmkServicesBillingProps } from "./types";
 import type { LinkedChairsideLabOrderInfo } from "../../orthopedics/OrthopedicsChairsidePanel";
 
@@ -107,7 +108,7 @@ export function VisitEmkServicesBilling({
 				clinicLegalName={
 					(dashboard?.activeDoctor as { clinicName?: string } | undefined)?.clinicName ||
 					((dashboard as Record<string, unknown> | null | undefined)?.organization as { name?: string } | undefined)?.name ||
-					"ООО «ДЕНТЕ»"
+					(isDemoShowcaseMode() ? "ООО «ДЕНТЕ»" : "")
 				}
 			/>
 

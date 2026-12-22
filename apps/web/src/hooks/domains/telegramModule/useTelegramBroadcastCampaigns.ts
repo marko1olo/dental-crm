@@ -1,3 +1,4 @@
+import { generateUuidV7 } from "@dental/shared";
 import {
 	operatorWorkflowFailureMessage,
 	telegramHumanMessage,
@@ -87,10 +88,7 @@ export function useTelegramBroadcastCampaigns({
 		}
 		setTelegramSendingItemId(itemId);
 		try {
-			const mutationId =
-				typeof crypto !== "undefined" && "randomUUID" in crypto
-					? crypto.randomUUID()
-					: `telegram-send-${Date.now()}`;
+			const mutationId = generateUuidV7();
 			const result = await sendTelegramOutboxItemApi(
 				itemId,
 				telegramOutboxActionQueryString(),

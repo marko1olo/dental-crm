@@ -1,6 +1,7 @@
 import React from "react";
 import type { DoctorShiftCashSummary } from "./doctorShiftClose/doctorShiftCloseTypes";
 import { printEncashmentStatement } from "./shiftPrintStatements";
+import { isDemoShowcaseMode } from "../../utils/demoModeEngine";
 import { DoctorShiftCashHeader } from "./cashSection/DoctorShiftCashHeader";
 import { DoctorShiftCashChannelsGrid } from "./cashSection/DoctorShiftCashChannelsGrid";
 import { DoctorShiftEncashmentControls } from "./cashSection/DoctorShiftEncashmentControls";
@@ -32,7 +33,7 @@ export const DoctorShiftCashSection: React.FC<DoctorShiftCashSectionProps> = ({
 	estimatedDoctorPayoutRub,
 	doctorId,
 	doctorFullName = "Лечащий врач",
-	clinicName = "ООО «Денте Стоматология»",
+	clinicName = isDemoShowcaseMode() ? "ООО «Денте Стоматология»" : "",
 	onPrintStatement,
 	className = "",
 	userRole = "doctor",

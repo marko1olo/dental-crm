@@ -14,6 +14,7 @@ import {
 	generateRetrospectiveKraftPackagesFromDailyLoad,
 	generateRetrospectivePsoRecordsFromDailyLoad,
 	mapScheduleAppointmentsToSanpinDailyLoad,
+	shiftCalendarDay,
 	type Appointment,
 	type Dashboard,
 	type Form257Record,
@@ -26,6 +27,7 @@ import {
 } from "@dental/shared";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
+	formatDateIsoInTimeZone,
 	getClinicTodayYmd,
 	isValidIanaTimeZone,
 } from "@dental/shared/time/clinicTime";
@@ -63,18 +65,15 @@ export function getDateRangeFromPreset(
 	}
 
 	if (preset === "yesterday") {
-		const yest = new Date(Date.UTC(baseYear, baseMonth - 1, baseDay - 1));
-		const yestIso = yest.toISOString().slice(0, 10);
+		const yestIso = shiftCalendarDay(todayIso, -1);
 		return { startDate: yestIso, endDate: yestIso };
 	}
 
 	if (preset === "this_week") {
 		const day = todayUtc.getUTCDay() || 7; // 1=Пн..7=Вс
-		const monday = new Date(Date.UTC(baseYear, baseMonth - 1, baseDay - day + 1));
-		const sunday = new Date(Date.UTC(baseYear, baseMonth - 1, baseDay - day + 7));
 		return {
-			startDate: monday.toISOString().slice(0, 10),
-			endDate: sunday.toISOString().slice(0, 10),
+			startDate: shiftCalendarDay(todayIso, -day + 1),
+			endDate: shiftCalendarDay(todayIso, -day + 7),
 		};
 	}
 
@@ -82,8 +81,8 @@ export function getDateRangeFromPreset(
 		const firstDay = new Date(Date.UTC(baseYear, baseMonth - 1, 1));
 		const lastDay = new Date(Date.UTC(baseYear, baseMonth, 0));
 		return {
-			startDate: firstDay.toISOString().slice(0, 10),
-			endDate: lastDay.toISOString().slice(0, 10),
+			startDate: formatDateIsoInTimeZone(firstDay, "UTC"),
+			endDate: formatDateIsoInTimeZone(lastDay, "UTC"),
 		};
 	}
 
@@ -91,8 +90,8 @@ export function getDateRangeFromPreset(
 		const firstDay = new Date(Date.UTC(baseYear, baseMonth - 2, 1));
 		const lastDay = new Date(Date.UTC(baseYear, baseMonth - 1, 0));
 		return {
-			startDate: firstDay.toISOString().slice(0, 10),
-			endDate: lastDay.toISOString().slice(0, 10),
+			startDate: formatDateIsoInTimeZone(firstDay, "UTC"),
+			endDate: formatDateIsoInTimeZone(lastDay, "UTC"),
 		};
 	}
 
@@ -306,7 +305,7 @@ export function useSanpinScheduleSyncLogic(props: UseSanpinScheduleSyncLogicProp
 			if (props.onSaveKraftPackages) props.onSaveKraftPackages(kraftPacks);
 
 			showToast(
-				`Сформированы записи за ${day.date}: ПСО (${psoRecords.length} партий, ${day.totalInstrumentsCount} изд.), Автоклав (${autoRecords.length} циклов, ${day.totalKraftPackagesCount} крафт-пакетов).`,
+				`Сформированы записи за ${day.date}: предстерилизационная очистка (${psoRecords.length} партий, ${day.totalInstrumentsCount} изд.), автоклав (${autoRecords.length} циклов, ${day.totalKraftPackagesCount} крафт-пакетов).`,
 				"success",
 			);
 		},

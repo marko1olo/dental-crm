@@ -19,6 +19,7 @@ import {
 } from "../../../lib/denteRequestHeaders";
 import { showToast } from "../../GlobalToast";
 import { logger } from "../../../utils/logger";
+import { saveToothStatesBatchCanonicalRawApi } from "../../../services/odontogramApiClient";
 import {
 	enqueueOfflineMutation,
 	getPendingOfflineMutations,
@@ -177,13 +178,9 @@ export async function sendToothStatesBatch(
 	}
 
 	try {
-		const res = await fetch(`/api/patients/${patientId}/tooth-states/batch`, {
-			method: "POST",
-			headers: denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-			}),
-			body: JSON.stringify(apiPayload),
+		const idempotencyKey = generateUuidV7();
+		const res = await saveToothStatesBatchCanonicalRawApi(patientId, apiPayload, {
+			idempotencyKey,
 		});
 
 		if (!res.ok) {
@@ -213,7 +210,7 @@ export async function sendToothStatesBatch(
 					entityId: toothBatchEntityId(patientId, toothNumbers),
 					action: "update",
 					payload: offlinePayload,
-					idempotencyKey: generateUuidV7(),
+					idempotencyKey,
 				});
 			} catch (queueErr) {
 				logger.warn("[odontogramApiBatchSync] Failed to enqueue into offline storage:", queueErr);
@@ -314,17 +311,16 @@ export async function flushPendingOdontogramMutations(
 					};
 
 			try {
-				const res = await fetch(`/api/patients/${payloadPatientId}/tooth-states/batch`, {
-					method: "POST",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
+				const res = await saveToothStatesBatchCanonicalRawApi(
+					payloadPatientId,
+					flushBody,
+					{
 						// Тот же ключ, что был при энкью: сервер возвращает закэшированный
 						// replay вместо повторного применения (образец — gateway-дрейн,
 						// syncBatchProcessor.ts). Свежий ключ здесь ломал идемпотентность.
-						"Idempotency-Key": mut.idempotencyKey ?? generateUuidV7(),
-					}),
-					body: JSON.stringify(flushBody),
-				});
+						idempotencyKey: mut.idempotencyKey ?? generateUuidV7(),
+					},
+				);
 
 				if (res.ok) {
 					await removeOfflineMutation(mut.mutationId);
@@ -441,13 +437,9 @@ export async function sendToothResorptionBatch(
 	}
 
 	try {
-		const res = await fetch(`/api/patients/${patientId}/tooth-states/batch`, {
-			method: "POST",
-			headers: denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-			}),
-			body: JSON.stringify(apiPayload),
+		const idempotencyKey = generateUuidV7();
+		const res = await saveToothStatesBatchCanonicalRawApi(patientId, apiPayload, {
+			idempotencyKey,
 		});
 
 		if (!res.ok) {
@@ -475,7 +467,7 @@ export async function sendToothResorptionBatch(
 					entityId: resorptionEntityId(patientId),
 					action: "update",
 					payload: offlinePayload,
-					idempotencyKey: generateUuidV7(),
+					idempotencyKey,
 				});
 			} catch (e) {
 				logger.warn("[odontogramApiBatchSync] Offline queue failed:", e);

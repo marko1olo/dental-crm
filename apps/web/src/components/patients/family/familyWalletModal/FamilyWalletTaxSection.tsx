@@ -144,7 +144,7 @@ function printTaxCertificateHtml(
 	<p><strong>Расчетный налоговый вычет 13% к возврату:</strong> ${cert.estimated13PercentRefundRub.toLocaleString("ru-RU")} ₽</p>
 
 	<div class="stamp-area">
-		М.П. Клиники DENTE • Официальный документ строгой отчетности
+		М.П. клиники • Официальный документ строгой отчетности
 	</div>
 
 	<div class="signatures">

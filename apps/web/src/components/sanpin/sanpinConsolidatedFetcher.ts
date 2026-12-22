@@ -1,4 +1,5 @@
 import type { ConsolidatedSanpinJournalData } from "@dental/shared";
+import { fetchSterilizationCyclesApi } from "../../services/sanpinApi.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import { fetchSterilizerEquipmentsApi } from "./sterilizerEquipment/sterilizerEquipmentFormApi.js";
 import {
@@ -155,7 +156,7 @@ export async function fetchLiveConsolidatedSanpinData(ctx: FetchSanpinContext): 
 		tempLogsRes,
 	] = await Promise.allSettled([
 		fetch("/api/registers/pso", { headers }),
-		fetch("/api/sanpin/sterilization", { headers }),
+		fetchSterilizationCyclesApi(undefined, { headers }),
 		fetchSterilizerEquipmentsApi({ headers }),
 		fetch("/api/registers/bactericidal/logs", { headers }),
 		fetch("/api/registers/bactericidal/equipments", { headers }),
@@ -164,7 +165,10 @@ export async function fetchLiveConsolidatedSanpinData(ctx: FetchSanpinContext): 
 	]);
 
 	const rawPso = await extractJsonList(psoRes, isRawPsoRecordDto);
-	const rawSterilization = await extractJsonList(sterilizationRes, isRawSterilizationCycleDto);
+	const rawSterilization: RawSterilizationCycleDto[] =
+		sterilizationRes.status === "fulfilled"
+			? sterilizationRes.value.filter(isRawSterilizationCycleDto)
+			: [];
 	const rawSterilizers: RawSterilizerEquipmentDto[] =
 		sterilizersRes.status === "fulfilled"
 			? sterilizersRes.value.filter(isRawSterilizerEquipmentDto)

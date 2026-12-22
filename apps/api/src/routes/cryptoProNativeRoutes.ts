@@ -313,12 +313,10 @@ export function mapCryptoErrorToHttpStatus(err: unknown): {
 export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 	const cryptoReadAuthOptions = {
 		allowClinicTokenWithoutStaff: true,
-		allowAdminSecretBypass: true,
 	} as const;
 
 	const cryptoWriteAuthOptions = {
 		allowClinicTokenWithoutStaff: true,
-		allowAdminSecretBypass: true,
 	} as const;
 
 	const handleStatus = async (reply: FastifyReply) => {

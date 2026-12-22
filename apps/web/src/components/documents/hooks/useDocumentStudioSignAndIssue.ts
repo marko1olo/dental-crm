@@ -632,7 +632,7 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 
 	const sendMessengerMutation = useCallback(() => {
 		const nameGreeting = options.patient.fullName ? `, ${options.patient.fullName}` : "";
-		const text = encodeURIComponent(`Здравствуйте${nameGreeting}! Ваш пакет документов клиники «ДЕНТЕ»: готов к ознакомлению.`);
+		const text = encodeURIComponent(`Здравствуйте${nameGreeting}! Ваш пакет документов из клиники: готов к ознакомлению.`);
 		const phoneClean = (options.patient.phone || "").replace(/\D/g, "");
 		const url = phoneClean ? `https://wa.me/${phoneClean}?text=${text}` : `https://wa.me/?text=${text}`;
 		window.open(url, "_blank");

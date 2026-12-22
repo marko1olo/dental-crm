@@ -48,7 +48,6 @@ export async function registerDmsAndCorporateRoutes(
 ): Promise<void> {
 	const clinicalAuthOptions = {
 		allowClinicTokenWithoutStaff: true,
-		allowAdminSecretBypass: true,
 	} as const;
 
 	// Разбор документа гарантийного письма ДМС строго ВНЕ PG-транзакции + короткая TX записи
@@ -58,7 +57,6 @@ export async function registerDmsAndCorporateRoutes(
 		permission: "finance.write",
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		bodySchema: parseDmsGuaranteeDocumentSchema,
 		handler: async ({ organizationId, body, runReadTx, runWriteTx, request, reply }) => {
@@ -267,7 +265,6 @@ export async function registerDmsAndCorporateRoutes(
 		permission: "finance.write",
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "optional_header",
 		bodySchema: createCorporateContractSchema,
@@ -296,7 +293,6 @@ export async function registerDmsAndCorporateRoutes(
 		permission: "finance.write",
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "optional_header",
 		paramsSchema: contractIdParamsSchema,
@@ -327,7 +323,6 @@ export async function registerDmsAndCorporateRoutes(
 		permission: "finance.write",
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "optional_header",
 		paramsSchema: contractIdParamsSchema,
@@ -356,7 +351,6 @@ export async function registerDmsAndCorporateRoutes(
 		permission: "finance.write",
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "optional_header",
 		paramsSchema: contractIdParamsSchema,

@@ -18,6 +18,7 @@ import {
 	type SaveImagingViewerSessionRequestInput,
 	imagingStudySchema,
 } from "@dental/shared";
+import { saveToothStatesBatchCanonicalApi } from "./odontogramApiClient";
 import { z } from "zod";
 import {
 	HttpResponseError,
@@ -1024,16 +1025,15 @@ export async function saveToothStatesBatchApi(
 	state: string,
 	options?: ImagingRequestOptions,
 ): Promise<void> {
-	const res = await fetch(`/api/patients/${encodeURIComponent(patientId)}/tooth-states/batch`, {
-		method: "POST",
-		headers: buildImagingMutationHeaders(options?.headers, options?.idempotencyKey),
-		body: JSON.stringify({ toothNumbers, state }),
-		...(options?.signal ? { signal: options.signal } : {}),
-	});
-	if (!res.ok) {
-		const msg = await readApiErrorMessage(res, "Не удалось обновить зубную формулу");
-		throw new HttpResponseError(msg, res.status);
-	}
+	await saveToothStatesBatchCanonicalApi(
+		patientId,
+		{ toothNumbers, state },
+		{
+			headers: buildImagingMutationHeaders(options?.headers, options?.idempotencyKey),
+			...(options?.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : {}),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
 }
 
 export async function fetchActiveTelegramChatLinksCountApi(

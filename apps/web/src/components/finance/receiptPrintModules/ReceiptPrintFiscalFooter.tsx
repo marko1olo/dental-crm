@@ -72,7 +72,7 @@ export const ReceiptPrintFiscalFooter: React.FC<ReceiptPrintFiscalFooterProps> =
 				)}
 
 				<p className="text-xs font-semibold text-[var(--muted,#64748b)] pt-1">
-					Спасибо за доверие клинике ДЕНТЕ!
+					Спасибо за обращение в нашу клинику!
 				</p>
 			</div>
 		</>

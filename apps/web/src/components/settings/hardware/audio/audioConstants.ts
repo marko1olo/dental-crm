@@ -25,7 +25,7 @@ export const SIGNAL_LABELS: Record<ProceduralSignalType, SignalDescriptor> = {
 	autosave_whisper: {
 		title: "Фоновое автосохранение",
 		freq: "1760 Гц (шелест 30 мс)",
-		desc: "Субтильная фиксация протокола и черновиков в IndexedDB без отвлечения врача и раздражения пациента.",
+		desc: "Тихая фиксация протокола и черновиков в памяти браузера без отвлечения врача и раздражения пациента.",
 		icon: Save,
 	},
 	somatic_danger_chord: {

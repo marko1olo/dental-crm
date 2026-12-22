@@ -13,6 +13,8 @@ import { useState, useRef } from "react";
 import { showToast } from "../../GlobalToast";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
+import { createPsoQuickNormApi, createSterilizationQuickNormApi } from "../../../services/sanpinApi";
+import { generateUuidV7 } from "@dental/shared";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { ClinicAutoclaveDeviceLike } from "../autoclaveMonthlyJournalPrint.js";
 import { DEFAULT_CYCLES, type SanPinCycleEntry, type SanPinJournalPeriod } from "./sanpinJournalTypes";
@@ -139,25 +141,23 @@ export function useSanPinBatchActions(
 				autoclaveId: autoId, itemsDescription: itemsDesc, packagingType: isDelicate ? "kraft_heat_sealed" : "kraft_self_adhesive",
 			};
 
-			const idempotencyKey = crypto.randomUUID();
-			let res: Response | null = null;
+			const idempotencyKey = generateUuidV7();
+			let ok = false;
 			try {
-				res = await fetch("/api/sanpin/sterilization/quick-norm", {
-					method: "POST", headers: getDenteAuthHeaders({ "Content-Type": "application/json", "Idempotency-Key": idempotencyKey }),
-					body: JSON.stringify(payload),
-				});
+				await createSterilizationQuickNormApi(payload, { idempotencyKey });
+				ok = true;
 			} catch (err) {
-				clientLogger.warn("[useSanPinBatchActions] Quick batch network error:", err);
-				showToast("Ошибка сети при проведении цикла автоклава", "error");
+				clientLogger.warn("[useSanPinBatchActions] Quick batch error:", err);
+				if (!isDemoShowcaseMode()) {
+					showToast(err instanceof Error && err.message ? err.message : "Ошибка при проведении цикла автоклава", "error");
+				}
 			}
 
-			if (res && res.ok) {
+			if (ok) {
 				showToast(`${cycleLabel} проведён (${autoId}): ${tempC}°C / ${pressBar} бар, списано`, "success");
 				await fetchCyclesFromDb(period);
 			} else if (isDemoShowcaseMode()) {
 				showToast(`${cycleLabel} проведён (${autoId}): ${tempC}°C (норма)`, "success");
-			} else if (res && !res.ok) {
-				showToast("Сервер отклонил регистрацию цикла автоклава", "error");
 			}
 		} finally {
 			inFlightRef.current = false;
@@ -170,25 +170,31 @@ export function useSanPinBatchActions(
 		inFlightRef.current = true;
 		try {
 			setIsAutofilling(true);
-			const idempotencyKey = crypto.randomUUID();
-			let res: Response | null = null;
+			let ok = false;
 			try {
-				res = await fetch("/api/registers/pso/quick-norm", {
-					method: "POST", headers: getDenteAuthHeaders({ "Content-Type": "application/json", "Idempotency-Key": idempotencyKey }),
-					body: JSON.stringify({ batchItemCount: 50, testedSampleCount: 5, isAzopyramNegative: true, isPhenolphthaleinNegative: true, detergentBrand: "Биолот 0.5% + Аламинол 1%" }),
+				await createPsoQuickNormApi({
+					batchItemCount: 50,
+					testedSampleCount: 5,
+					isAzopyramNegative: true,
+					isPhenolphthaleinNegative: true,
+					detergentBrand: "Биолот 0.5% + Аламинол 1%",
 				});
+				ok = true;
 			} catch (err) {
-				clientLogger.warn("[useSanPinBatchActions] Quick PSO network error:", err);
-				showToast("Ошибка сети при фиксации контроля очистки", "error");
+				clientLogger.warn("[useSanPinBatchActions] Quick PSO error:", err);
+				showToast(
+					err instanceof Error && err.message
+						? err.message
+						: "Сервер отклонил регистрацию контроля очистки",
+					"error",
+				);
 			}
 
-			if (res && res.ok) {
+			if (ok) {
 				showToast("Предстерилизационная очистка зафиксирована: азопирам и фенолфталеин отрицательно (100% норма)", "success");
 				await fetchCyclesFromDb(period);
 			} else if (isDemoShowcaseMode()) {
 				showToast("Предстерилизационная очистка: норма (азопирам отрицательно)", "success");
-			} else if (res && !res.ok) {
-				showToast("Сервер отклонил регистрацию контроля очистки", "error");
 			}
 		} finally {
 			inFlightRef.current = false;

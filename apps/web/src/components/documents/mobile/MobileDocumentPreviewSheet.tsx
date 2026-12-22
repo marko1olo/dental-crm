@@ -68,7 +68,7 @@ export function MobileDocumentPreviewSheet({
 		const raw = (activePatientPhone || "").replace(/[^\d]/g, "");
 		if (raw) {
 			const phone = raw.startsWith("8") && raw.length === 11 ? "7" + raw.slice(1) : raw;
-			window.open(`https://wa.me/${phone}?text=${encodeURIComponent(`Здравствуйте! Ваш документ из клиники «ДЕНТЕ»: ${docLabel}.`)}`, "_blank");
+			window.open(`https://wa.me/${phone}?text=${encodeURIComponent(`Здравствуйте! Ваш документ из клиники: ${docLabel}.`)}`, "_blank");
 		} else {
 			showToast("Укажите номер телефона пациента для отправки через WhatsApp", "warning");
 		}

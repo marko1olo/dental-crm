@@ -35,7 +35,7 @@ export function buildEmrOpenInput(
 			actorUserId: p.actorUserId,
 			actorRole: p.actorRole,
 			actorName: p.actorName,
-			reason: p.reason ?? "Открытие амбулаторной карты 043/у",
+			reason: p.reason ?? "Открытие медкарты приёма",
 			details: {
 				patientId: p.patientId,
 				cardId: p.cardId,

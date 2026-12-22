@@ -93,7 +93,7 @@ export class StaffActionAuditService {
 			actorUserId: params.actorUserId,
 			actorRole: params.actorRole,
 			actorName: params.actorName,
-			reason: params.reason ?? "Открытие амбулаторной карты 043/у",
+			reason: params.reason ?? "Открытие медкарты приёма",
 			details: {
 				patientId: params.patientId,
 				cardId: params.cardId,

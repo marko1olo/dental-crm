@@ -24,6 +24,7 @@ import { useUiSurfaceStore } from "../../../../store/uiSurfaceStore";
 import { useVisitStore } from "../../../../store/visit";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { isPlainRecord, readOptionalStringProp } from "../../../../utils/typeGuards";
+import { isDemoShowcaseMode } from "../../../../utils/demoModeEngine";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	formatDateIsoInTimeZone,
@@ -253,7 +254,7 @@ export const ClinicalSupportModals: React.FC<ClinicalSupportModalsProps> = ({
 						clinicName={
 							readOptionalStringProp(clinicProfileRec, "brandName") ||
 							readOptionalStringProp(organizationRec, "name") ||
-							"ООО «ДЕНТЕ СТОМАТОЛОГИЯ»"
+							(isDemoShowcaseMode() ? "ООО «ДЕНТЕ СТОМАТОЛОГИЯ»" : "Наименование клиники не указано")
 						}
 						initialDiagnosis={
 							visitNoteForm?.diagnosis || "Z01.2 Стоматологическое обследование"
@@ -341,12 +342,12 @@ export const ClinicalSupportModals: React.FC<ClinicalSupportModalsProps> = ({
 					clinicName={
 						readOptionalStringProp(clinicProfileRec, "brandName") ||
 						readOptionalStringProp(organizationRec, "name") ||
-						"ООО «ДЕНТЕ СТОМАТОЛОГИЯ»"
+						(isDemoShowcaseMode() ? "ООО «ДЕНТЕ СТОМАТОЛОГИЯ»" : "Наименование клиники не указано")
 					}
 					licenseNumber={
 						readOptionalStringProp(clinicProfileRec, "medicalLicenseNumber") ||
 						readOptionalStringProp(organizationRec, "licenseNumber") ||
-						"ЛО41-01137-77/00368421"
+						(isDemoShowcaseMode() ? "ЛО41-01137-77/00368421" : "")
 					}
 					diagnosisIcd={
 						visitNoteForm?.diagnosis || "Z01.2 Стоматологическое обследование"

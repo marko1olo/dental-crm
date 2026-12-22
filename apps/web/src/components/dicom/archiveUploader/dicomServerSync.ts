@@ -68,7 +68,7 @@ export async function persistAndSyncDicomStudy(options: SyncStudyOptions): Promi
 	if (!isOnline) {
 		setStatus(`Офлайн: сохранено локально (${validFiles.length} срезов). «Ожидает синхронизации»`);
 		setSyncBadge({ type: "pending", text: "Сохранено локально на этом ПК • Ожидает синхронизации" });
-		showToast(`Офлайн: ${validFiles.length} срезов сохранено в IndexedDB (Ожидает синхронизации)`, "info");
+		showToast(`Офлайн: ${validFiles.length} срезов сохранено на этом компьютере (ждёт отправки)`, "info");
 		return;
 	}
 
