@@ -427,15 +427,36 @@ export class TbankEacqAdapter implements AcquiringProviderAdapter {
 			TerminalKey: this.config.terminalKey,
 			PaymentId: input.providerPaymentId,
 		});
-		const rawStatus = readStringProp(data, "Status") ?? "NEW";
-		const amountKop = readBigIntProp(data, "Amount") ?? 0n;
+		const rawStatus = readStringProp(data, "Status");
+		if (!rawStatus) {
+			throw new AcquiringGatewayError(
+				"tbank",
+				"ACQUIRING_INVALID_RESPONSE",
+				"Т-Банк /GetState вернул ответ без поля Status",
+			);
+		}
+		const normalizedStatus = mapTbankStatusToNormalized(rawStatus);
+		const parsedAmountKop = readBigIntProp(data, "Amount");
+		const requiresAmount =
+			normalizedStatus === "succeeded" ||
+			normalizedStatus === "waiting_for_capture" ||
+			normalizedStatus === "refunded" ||
+			normalizedStatus === "partial_refunded";
+		if (parsedAmountKop === undefined && requiresAmount) {
+			throw new AcquiringGatewayError(
+				"tbank",
+				"ACQUIRING_INVALID_RESPONSE",
+				`Т-Банк /GetState вернул статус ${rawStatus} без суммы Amount`,
+			);
+		}
+		const amountKop = parsedAmountKop ?? 0n;
 		const rrn = readStringProp(data, "RRN");
 		const authCode = readStringProp(data, "AuthCode");
 
 		return {
 			providerCode: "tbank",
 			providerPaymentId: input.providerPaymentId,
-			status: mapTbankStatusToNormalized(rawStatus),
+			status: normalizedStatus,
 			paidKopecks: amountKop,
 			...(rrn ? { rrn } : {}),
 			...(authCode ? { authCode } : {}),

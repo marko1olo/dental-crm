@@ -310,7 +310,10 @@ const ALLOWED_RF_PROVIDER_HOSTS: readonly string[] = [
 
 const DEFAULT_SEALED_RELAY_HOSTS: readonly string[] = ["relay.dentecrm.ru"];
 
-const registeredSealedRelayHosts = new Set<string>();
+const registeredSealedRelayHosts = new BoundedTtlMap<string, true>({
+	maxEntries: 64,
+	touchOnGet: false,
+});
 
 /**
  * Registers an operator-configured Sealed Relay URL (e.g. from the active signed manifest)
@@ -321,7 +324,7 @@ export function registerSealedRelayUrl(rawUrl: string | null | undefined): void 
 	try {
 		const host = new URL(rawUrl.trim()).hostname.toLowerCase();
 		if (host) {
-			registeredSealedRelayHosts.add(host);
+			registeredSealedRelayHosts.set(host, true);
 		}
 	} catch (err: unknown) {
 		logger.debug(
@@ -333,7 +336,7 @@ export function registerSealedRelayUrl(rawUrl: string | null | undefined): void 
 
 function getDynamicSealedRelayHosts(): readonly string[] {
 	const hosts = new Set<string>(DEFAULT_SEALED_RELAY_HOSTS);
-	for (const h of registeredSealedRelayHosts) {
+	for (const h of registeredSealedRelayHosts.keys()) {
 		hosts.add(h);
 	}
 	for (const envUrl of [

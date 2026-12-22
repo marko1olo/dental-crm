@@ -24,7 +24,7 @@ import { BUDGET_LINK_DEFAULT_TTL_MS } from "./budgetLinkLifecycle.js";
 import { wsBroker } from "../websocketBroker.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import type { SignBody } from "./budgetSchemas.js";
-import { buildDerived3TierSummary } from "./budgetTiersSummary.js";
+import { buildDerived3TierSummary, resolvePlanNetKopecks } from "./budgetTiersSummary.js";
 
 const budgetLogger = createApiLogger("budgetSigningService");
 
@@ -369,19 +369,14 @@ export async function generateBudgetPortalToken(
 					.limit(1);
 
 				if (planRow) {
-					const rowTotalKop =
-						planRow.totalPriceKopecks != null &&
-						(Number(planRow.totalPriceKopecks) !== 0 || Number(planRow.totalPrice ?? 0) === 0)
-							? Number(planRow.totalPriceKopecks)
-							: rublesToKopecks(Number(planRow.totalPrice ?? 0) || 0);
-					if (rowTotalKop > 0) {
-						computedTotal = kopecksToRubles(rowTotalKop);
-					}
-					const rowDiscountKop =
-						planRow.planDiscountKopecks != null ? Number(planRow.planDiscountKopecks) : 0;
-					if (rowDiscountKop > 0) {
-						computedDiscount = kopecksToRubles(rowDiscountKop);
-					}
+					const resolved = resolvePlanNetKopecks({
+						totalPriceKopecks: planRow.totalPriceKopecks,
+						totalPrice: planRow.totalPrice,
+						planDiscountKopecks: planRow.planDiscountKopecks,
+					});
+					const rowGrossKop = resolved.netKopecks + resolved.discountKopecks;
+					computedTotal = kopecksToRubles(rowGrossKop);
+					computedDiscount = kopecksToRubles(resolved.discountKopecks);
 
 					// Загрузка пациента с изоляцией тенанта
 					const [patientRow] = await tx
@@ -479,10 +474,11 @@ export async function generateBudgetPortalToken(
 				}
 			});
 		} catch (err: unknown) {
-			budgetLogger.warn(
+			budgetLogger.error(
 				{ err: safeLogError(err), planId: targetPlanId, organizationId: options.organizationId },
-				"[budgetSigningService] Fallback to caller options while loading treatment plan details",
+				"[budgetSigningService] Failed to load treatment plan details from database; refusing unverified fallback amount",
 			);
+			throw err;
 		}
 	}
 

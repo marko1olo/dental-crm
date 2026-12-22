@@ -223,10 +223,19 @@ async function readRawRequestBody(req: IncomingMessage, maxBytes: number): Promi
 	return Buffer.concat(chunks);
 }
 
-function extractUsageFromJsonObject(raw: unknown): {
+interface ExtractedUsageMetrics {
 	readonly promptTokens: number;
+	readonly cachedPromptTokens?: number | undefined;
 	readonly completionTokens: number;
-} | null {
+	readonly reasoningTokens?: number | undefined;
+}
+
+function readOptionalTokenInt(obj: object, key: string): number | undefined {
+	const raw = Reflect.get(obj, key);
+	return typeof raw === "number" && Number.isFinite(raw) && raw > 0 ? Math.trunc(raw) : undefined;
+}
+
+function extractUsageFromJsonObject(raw: unknown): ExtractedUsageMetrics | null {
 	if (!raw || typeof raw !== "object") return null;
 	const usage = Reflect.get(raw, "usage") ?? Reflect.get(raw, "usageMetadata");
 	if (!usage || typeof usage !== "object") return null;
@@ -240,19 +249,32 @@ function extractUsageFromJsonObject(raw: unknown): {
 		Reflect.get(usage, "completionTokens") ??
 		Reflect.get(usage, "output_tokens") ??
 		Reflect.get(usage, "candidatesTokenCount");
+	const promptDetails = Reflect.get(usage, "prompt_tokens_details");
+	const completionDetails = Reflect.get(usage, "completion_tokens_details");
+	const cachedPromptTokens =
+		(promptDetails && typeof promptDetails === "object"
+			? readOptionalTokenInt(promptDetails, "cached_tokens")
+			: undefined) ??
+		readOptionalTokenInt(usage, "prompt_cache_hit_tokens") ??
+		readOptionalTokenInt(usage, "cachedContentTokenCount") ??
+		readOptionalTokenInt(usage, "cache_read_input_tokens");
+	const reasoningTokens =
+		(completionDetails && typeof completionDetails === "object"
+			? readOptionalTokenInt(completionDetails, "reasoning_tokens")
+			: undefined) ??
+		readOptionalTokenInt(usage, "thoughtsTokenCount");
 	if (typeof p === "number" || typeof c === "number") {
 		return {
 			promptTokens: typeof p === "number" && Number.isFinite(p) ? Math.max(0, Math.trunc(p)) : 0,
 			completionTokens: typeof c === "number" && Number.isFinite(c) ? Math.max(0, Math.trunc(c)) : 0,
+			...(cachedPromptTokens !== undefined ? { cachedPromptTokens } : {}),
+			...(reasoningTokens !== undefined ? { reasoningTokens } : {}),
 		};
 	}
 	return null;
 }
 
-function tryExtractUsageFromSseLine(line: string): {
-	readonly promptTokens: number;
-	readonly completionTokens: number;
-} | null {
+function tryExtractUsageFromSseLine(line: string): ExtractedUsageMetrics | null {
 	const trimmed = line.trim();
 	if (!trimmed.startsWith("data:")) return null;
 	const dataStr = trimmed.slice(5).trim();
@@ -433,6 +455,8 @@ export class AiGatewayRouter {
 				this.providerKeys.openaiApiKey ||
 				this.providerKeys.anthropicApiKey ||
 				this.providerKeys.groqApiKey ||
+				this.providerKeys.deepseekApiKey ||
+				this.providerKeys.openrouterApiKey ||
 				this.providerKeys.yandexApiKey ||
 				this.providerKeys.gigachatApiKey ||
 				this.providerKeys.saluteSpeechApiKey ||
@@ -440,6 +464,8 @@ export class AiGatewayRouter {
 				process.env.OPENAI_API_KEY ||
 				process.env.ANTHROPIC_API_KEY ||
 				process.env.GROQ_API_KEY ||
+				process.env.DEEPSEEK_API_KEY ||
+				process.env.OPENROUTER_API_KEY ||
 				process.env.YANDEX_API_KEY ||
 				process.env.GIGACHAT_API_KEY ||
 				process.env.SALUTESPEECH_API_KEY,
@@ -999,9 +1025,11 @@ export class AiGatewayRouter {
 			const estimatedPromptTokens = kind === "audio" ? 0 : Math.max(1, Math.ceil(bodyBuffer.byteLength / 4));
 			const estimatedCostMicroUsd = estimateCostMicroUsd({
 				provider: rfRoute.target.provider,
+				modelId: rfRoute.target.model,
 				promptTokens: estimatedPromptTokens,
 				completionTokens: 0,
 				audioSeconds: effectiveAudioSeconds,
+				nowMs: this.nowFn(),
 			});
 			const quotaCheck = this.costGuard.checkPreRequest({
 				license: authResult.license,
@@ -1152,7 +1180,7 @@ export class AiGatewayRouter {
 					const reader = upstreamRes.body.getReader();
 					const decoder = new TextDecoder();
 					let lineBuffer = "";
-					let finalUsage: { readonly promptTokens: number; readonly completionTokens: number } | null = null;
+					let finalUsage: ExtractedUsageMetrics | null = null;
 					let streamedBytes = 0;
 
 					try {
@@ -1198,7 +1226,7 @@ export class AiGatewayRouter {
 
 					// Only bill when at least one chunk was actually streamed
 					if (streamedBytes > 0) {
-						const usage = finalUsage ?? {
+						const usage: ExtractedUsageMetrics = finalUsage ?? {
 							promptTokens: estimatedPromptTokens,
 							completionTokens: Math.max(1, Math.ceil(streamedBytes / 8)),
 						};
@@ -1209,7 +1237,9 @@ export class AiGatewayRouter {
 							modelId: rfRoute.target.model,
 							provider: rfRoute.target.provider,
 							promptTokens: usage.promptTokens,
+							cachedPromptTokens: usage.cachedPromptTokens,
 							completionTokens: usage.completionTokens,
+							reasoningTokens: usage.reasoningTokens,
 							audioSeconds: effectiveAudioSeconds,
 							reservation: budgetReservation,
 						});
@@ -1374,7 +1404,7 @@ export class AiGatewayRouter {
 					}
 
 					const respBuf = Buffer.concat(bufferedChunks, bufferedBytes);
-					let parsedUsage: { readonly promptTokens: number; readonly completionTokens: number } | null = null;
+					let parsedUsage: ExtractedUsageMetrics | null = null;
 					try {
 						const parsedResp: unknown = JSON.parse(respBuf.toString("utf8"));
 						parsedUsage = extractUsageFromJsonObject(parsedResp);
@@ -1385,7 +1415,7 @@ export class AiGatewayRouter {
 						);
 					}
 
-					const usage = parsedUsage ?? {
+					const usage: ExtractedUsageMetrics = parsedUsage ?? {
 						promptTokens: kind === "audio" ? 0 : estimatedPromptTokens,
 						completionTokens: kind === "audio" ? 0 : Math.max(1, Math.ceil(respBuf.byteLength / 4)),
 					};
@@ -1396,7 +1426,9 @@ export class AiGatewayRouter {
 						modelId: rfRoute.target.model,
 						provider: rfRoute.target.provider,
 						promptTokens: usage.promptTokens,
+						cachedPromptTokens: usage.cachedPromptTokens,
 						completionTokens: usage.completionTokens,
+						reasoningTokens: usage.reasoningTokens,
 						audioSeconds: effectiveAudioSeconds,
 						reservation: budgetReservation,
 					});

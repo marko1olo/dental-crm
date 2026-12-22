@@ -270,6 +270,21 @@ function asNumberOrDefault(val: unknown, fallback: number): number {
 	return typeof val === "number" && Number.isFinite(val) ? val : fallback;
 }
 
+function parseKopecksBigIntOrThrow(val: unknown, fieldName: string, entityId: string): bigint {
+	if (typeof val === "bigint") return val;
+	if (typeof val === "number" && Number.isFinite(val) && Number.isInteger(val)) {
+		return BigInt(val);
+	}
+	if (typeof val === "string" && /^-?\d+$/.test(val.trim())) {
+		return BigInt(val.trim());
+	}
+	throw new UndoConflictError(
+		"UndoStateDiverged",
+		`Не удалось безопасно восстановить сумму (${fieldName}) для записи ${entityId}. Проверьте позицию вручную.`,
+		{ fieldName, entityId, receivedType: typeof val },
+	);
+}
+
 async function applySingleLedgerItemUndo(
 	tx: TenantDb,
 	organizationId: string,
@@ -635,9 +650,9 @@ async function applySingleLedgerItemUndo(
 					.set({
 						toothCode: asNullableString(before.toothCode),
 						title: asNullableString(before.title) ?? "Услуга",
-						priceKopecks: BigInt(asNumberOrDefault(before.priceKopecks, 0)),
-						unitPriceKopecks: BigInt(asNumberOrDefault(before.unitPriceKopecks, 0)),
-						discountKopecks: BigInt(asNumberOrDefault(before.discountKopecks, 0)),
+						priceKopecks: parseKopecksBigIntOrThrow(before.priceKopecks, "priceKopecks", item.entityId),
+						unitPriceKopecks: parseKopecksBigIntOrThrow(before.unitPriceKopecks, "unitPriceKopecks", item.entityId),
+						discountKopecks: parseKopecksBigIntOrThrow(before.discountKopecks, "discountKopecks", item.entityId),
 						notes: asNullableString(before.notes),
 					})
 					.where(
@@ -667,6 +682,12 @@ async function applySingleLedgerItemUndo(
 							eq(patientInvoices.id, item.entityId),
 						),
 					);
+			} else {
+				throw new UndoConflictError(
+					"UndoStateDiverged",
+					"Автоматический откат изменения существующего счёта не поддерживается — проверьте счёт вручную.",
+					{ entityType: item.entityType, entityId: item.entityId, operationKind: item.operationKind },
+				);
 			}
 			break;
 		}

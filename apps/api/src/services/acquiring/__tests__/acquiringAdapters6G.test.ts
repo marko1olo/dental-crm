@@ -1262,4 +1262,56 @@ describe("W49A / H-21: RF Acquiring Bus (T-Bank, YooKassa, Alfa, Tochka) + Fisca
 
 		await app.close();
 	});
+
+	it("D-11: TbankEacqAdapter.checkPaymentStatus fails closed when /GetState omits Status or omits Amount on succeeded status", async () => {
+		const responses: Array<Record<string, unknown>> = [
+			{ Success: true, PaymentId: "9001" },
+			{ Success: true, PaymentId: "9002", Status: "CONFIRMED" },
+			{ Success: true, PaymentId: "9003", Status: "CONFIRMED", Amount: 42_000 },
+			{ Success: true, PaymentId: "9004", Status: "AUTHORIZED" },
+			{ Success: true, PaymentId: "9005", Status: "PARTIAL_REFUNDED" },
+		];
+		let callIdx = 0;
+		const adapter = new TbankEacqAdapter({
+			terminalKey: "TBankTestD11",
+			password: "PasswordD11",
+			transport: {
+				fetchFn: async () => {
+					const body = responses[callIdx++] ?? {};
+					return new Response(JSON.stringify(body), {
+						status: 200,
+						headers: { "content-type": "application/json" },
+					});
+				},
+			},
+		});
+
+		await assert.rejects(
+			() => adapter.checkPaymentStatus({ organizationId: ORG_ID, providerPaymentId: "9001" }),
+			(err: unknown) =>
+				err instanceof AcquiringGatewayError &&
+				err.code === "ACQUIRING_INVALID_RESPONSE",
+		);
+		await assert.rejects(
+			() => adapter.checkPaymentStatus({ organizationId: ORG_ID, providerPaymentId: "9002" }),
+			(err: unknown) =>
+				err instanceof AcquiringGatewayError &&
+				err.code === "ACQUIRING_INVALID_RESPONSE",
+		);
+		const valid = await adapter.checkPaymentStatus({ organizationId: ORG_ID, providerPaymentId: "9003" });
+		assert.equal(valid.status, "succeeded");
+		assert.equal(valid.paidKopecks, 42_000n);
+		await assert.rejects(
+			() => adapter.checkPaymentStatus({ organizationId: ORG_ID, providerPaymentId: "9004" }),
+			(err: unknown) =>
+				err instanceof AcquiringGatewayError &&
+				err.code === "ACQUIRING_INVALID_RESPONSE",
+		);
+		await assert.rejects(
+			() => adapter.checkPaymentStatus({ organizationId: ORG_ID, providerPaymentId: "9005" }),
+			(err: unknown) =>
+				err instanceof AcquiringGatewayError &&
+				err.code === "ACQUIRING_INVALID_RESPONSE",
+		);
+	});
 });

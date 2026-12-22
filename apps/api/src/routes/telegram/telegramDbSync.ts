@@ -95,6 +95,7 @@ export async function persistTelegramChatLinkToDatabase(
 			},
 			"[Telegram] Связка чата не записана в базу: напоминания этому пациенту не уйдут",
 		);
+		throw error;
 	}
 }
 

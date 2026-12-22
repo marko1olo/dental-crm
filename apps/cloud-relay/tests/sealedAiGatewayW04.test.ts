@@ -556,4 +556,147 @@ describe("W04 — Sealed AI Gateway Relay & ModelManifestV2 CDN (MINE-08 / MINE-
 			await server.stop();
 		}
 	});
+
+	it("5. H-04 (08S): tracks DeepSeek cached_tokens/reasoning_tokens with off-peak vs peak tariffs and blocks DeepSeek/OpenRouter in rf_only", async () => {
+		const clinicKeys = generateEd25519KeyPair();
+		const rfKeys = generateEd25519KeyPair();
+		const offPeakMs = Date.UTC(2026, 11, 22, 2, 0, 0); // Tuesday 02:00 UTC -> off-peak
+		const peakMs = Date.UTC(2026, 11, 22, 12, 0, 0); // Tuesday 12:00 UTC -> peak
+		let currentNowMs = offPeakMs;
+		let callCount = 0;
+
+		const server = createCloudRelayServer({
+			silentLogs: true,
+			aiGateway: {
+				nowFn: () => currentNowMs,
+				auth: {
+					licenses: [
+						{
+							licenseId: "lic-ds-std",
+							publicKeyPem: clinicKeys.publicKeyPem,
+							planTier: "clinic_pro",
+							dataResidency: "standard",
+						},
+						{
+							licenseId: "lic-ds-rf",
+							publicKeyPem: rfKeys.publicKeyPem,
+							planTier: "clinic_pro",
+							dataResidency: "rf_only",
+						},
+					],
+				},
+				providerKeys: {
+					deepseekApiKey: "sk-deepseek-secret-test-9999",
+					openrouterApiKey: "sk-openrouter-secret-test-9999",
+				},
+				upstreamFetch: async () => {
+					callCount += 1;
+					return new Response(
+						JSON.stringify({
+							id: `chatcmpl-ds-${callCount}`,
+							choices: [{ message: { role: "assistant", content: "OK" } }],
+							usage: {
+								prompt_tokens: 1_000_000,
+								prompt_cache_hit_tokens: 900_000,
+								completion_tokens: 100_000,
+								completion_tokens_details: { reasoning_tokens: 20_000 },
+							},
+						}),
+						{ status: 200, headers: { "content-type": "application/json" } },
+					);
+				},
+			},
+		});
+
+		const addr = await server.start();
+		try {
+			const baseUrl = `http://${addr.host}:${addr.port}`;
+			const dsBody = Buffer.from(JSON.stringify({ model: "deepseek-flash", messages: [{ role: "user", content: "hi" }] }), "utf8");
+
+			// 5a. rf_only MUST block DeepSeek and OpenRouter before upstream call
+			for (const model of ["deepseek-flash", "qwen/qwen3.5-flash"]) {
+				const body = Buffer.from(JSON.stringify({ model, messages: [] }), "utf8");
+				const headers = signAiGatewayHttpRequest({
+					licenseId: "lic-ds-rf",
+					privateKeyPem: rfKeys.privateKeyPem,
+					method: "POST",
+					path: "/ai-gateway/chat/completions",
+					bodyBuffer: body,
+					timestampSec: Math.floor(currentNowMs / 1000),
+				});
+				const blocked = await fetch(`${baseUrl}/ai-gateway/chat/completions`, {
+					method: "POST",
+					headers: { "content-type": "application/json", ...headers },
+					body,
+				});
+				assert.equal(blocked.status, 403, `Expected 403 for ${model} under rf_only`);
+				const errJson = (await blocked.json()) as { error?: { code?: string } };
+				assert.equal(errJson.error?.code, "RF_ONLY_POLICY_VIOLATION");
+			}
+			assert.equal(callCount, 0);
+
+			// 5b. off-peak deepseek-flash: 100k*$0.15 + 900k*$0.003 + 100k*$0.60 = 15000 + 2700 + 60000 = 77700 microUSD
+			const headersOff = signAiGatewayHttpRequest({
+				licenseId: "lic-ds-std",
+				privateKeyPem: clinicKeys.privateKeyPem,
+				method: "POST",
+				path: "/ai-gateway/chat/completions",
+				bodyBuffer: dsBody,
+				timestampSec: Math.floor(currentNowMs / 1000),
+			});
+			const resOff = await fetch(`${baseUrl}/ai-gateway/chat/completions`, {
+				method: "POST",
+				headers: { "content-type": "application/json", ...headersOff },
+				body: dsBody,
+			});
+			assert.equal(resOff.status, 200);
+
+			// 5c. peak deepseek-flash: exactly 2x off-peak = 155400 microUSD
+			currentNowMs = peakMs;
+			const headersPeak = signAiGatewayHttpRequest({
+				licenseId: "lic-ds-std",
+				privateKeyPem: clinicKeys.privateKeyPem,
+				method: "POST",
+				path: "/ai-gateway/chat/completions",
+				bodyBuffer: dsBody,
+				timestampSec: Math.floor(currentNowMs / 1000),
+			});
+			const resPeak = await fetch(`${baseUrl}/ai-gateway/chat/completions`, {
+				method: "POST",
+				headers: { "content-type": "application/json", ...headersPeak },
+				body: dsBody,
+			});
+			assert.equal(resPeak.status, 200);
+
+			const ledger = server.aiGateway.costGuard.getBillingLedger();
+			assert.equal(ledger.length, 2);
+			assert.equal(ledger[0]?.provider, "deepseek");
+			assert.equal(ledger[0]?.cachedPromptTokens, 900_000);
+			assert.equal(ledger[0]?.reasoningTokens, 20_000);
+			assert.equal(ledger[0]?.costMicroUsd, 77_700);
+			assert.equal(ledger[1]?.costMicroUsd, 155_400);
+
+			// 5d. Readiness check must pass with DeepSeek-only provider key (no Gemini/OpenAI key)
+			const dsOnlyServer = createCloudRelayServer({
+				silentLogs: true,
+				aiGateway: {
+					providerKeys: { deepseekApiKey: "sk-deepseek-only-check" },
+				},
+			});
+			const ready = dsOnlyServer.aiGateway.isReadinessOk();
+			assert.equal(ready.checks.providersConfigured, true, "DeepSeek-only relay must report providersConfigured=true");
+			// Verify OpenRouter custom baseUrl builds /api/v1/chat/completions
+			const { buildProviderEndpointUrl } = await import("../src/services/rfPolicyRouter.js");
+			assert.equal(
+				buildProviderEndpointUrl({ provider: "openrouter", kind: "chat", model: "qwen/qwen3.5-flash", customBase: "https://openrouter.ai" }),
+				"https://openrouter.ai/api/v1/chat/completions",
+			);
+			assert.equal(
+				buildProviderEndpointUrl({ provider: "openrouter", kind: "chat", model: "qwen/qwen3.5-flash", customBase: "https://openrouter.ai/api/v1" }),
+				"https://openrouter.ai/api/v1/chat/completions",
+			);
+		} finally {
+			await server.stop();
+		}
+	});
 });

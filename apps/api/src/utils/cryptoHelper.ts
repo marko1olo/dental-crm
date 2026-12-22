@@ -131,9 +131,10 @@ export function verifyToken(
 			Buffer.from(data, "base64url").toString("utf8"),
 		);
 		if (!isPlainRecord(parsed)) return null;
-		// Check expiry
+		// Check expiry — tokens without a valid numeric `exp` claim must never be accepted.
 		if (
-			typeof parsed.exp === "number" &&
+			typeof parsed.exp !== "number" ||
+			!Number.isFinite(parsed.exp) ||
 			parsed.exp < Math.floor(Date.now() / 1000)
 		) {
 			return null;

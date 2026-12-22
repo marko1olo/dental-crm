@@ -1,6 +1,7 @@
 import assert from "node:assert";
 import { describe, test } from "node:test";
-import { hashCredential, verifyCredential } from "./cryptoHelper.js";
+import { createHmac } from "node:crypto";
+import { hashCredential, verifyCredential, verifyToken } from "./cryptoHelper.js";
 
 describe("cryptoHelper", () => {
 	describe("verifyCredential", () => {
@@ -191,6 +192,28 @@ describe("cryptoHelper", () => {
 					"Это признак возврата к синхронному pbkdf2: вход одного сотрудника снова " +
 					"останавливает расписание, карту приёма и печать документов для всех остальных.",
 			);
+		});
+	});
+
+	describe("verifyToken exp enforcement (D-10)", () => {
+		const secret = "test-secret-key-for-verify-token-exp";
+		function mintRaw(payload: Record<string, unknown>): string {
+			const data = Buffer.from(JSON.stringify(payload)).toString("base64url");
+			const sig = createHmac("sha256", secret).update(data).digest("base64url");
+			return `${data}.${sig}`;
+		}
+
+		test("rejects token without exp claim or non-finite exp", () => {
+			assert.strictEqual(verifyToken(mintRaw({ sub: "u1" }), secret), null);
+			assert.strictEqual(verifyToken(mintRaw({ sub: "u1", exp: "never" }), secret), null);
+			assert.strictEqual(verifyToken(mintRaw({ sub: "u1", exp: null }), secret), null);
+		});
+
+		test("rejects expired token and accepts valid future exp", () => {
+			const nowSec = Math.floor(Date.now() / 1000);
+			assert.strictEqual(verifyToken(mintRaw({ sub: "u1", exp: nowSec - 10 }), secret), null);
+			const valid = verifyToken(mintRaw({ sub: "u1", exp: nowSec + 60 }), secret);
+			assert.strictEqual(valid?.sub, "u1");
 		});
 	});
 });

@@ -112,7 +112,8 @@ export async function resolvePublicRouteIndex(
 	);
 
 	if (!row) return { status: "not_found" };
-	if (options.activeAt && row.expiresAt && row.expiresAt <= options.activeAt) {
+	const effectiveActiveAt = options.activeAt ?? new Date();
+	if (row.expiresAt && row.expiresAt <= effectiveActiveAt) {
 		return { status: "not_found" };
 	}
 

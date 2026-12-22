@@ -15,6 +15,8 @@ export type AiGatewayUpstreamProvider =
 	| "openai"
 	| "anthropic"
 	| "groq"
+	| "deepseek"
+	| "openrouter"
 	| "yandexgpt"
 	| "gigachat"
 	| "salutespeech";
@@ -37,6 +39,8 @@ export interface UpstreamProviderKeys {
 	readonly openaiApiKey?: string | undefined;
 	readonly anthropicApiKey?: string | undefined;
 	readonly groqApiKey?: string | undefined;
+	readonly deepseekApiKey?: string | undefined;
+	readonly openrouterApiKey?: string | undefined;
 	readonly yandexApiKey?: string | undefined;
 	readonly gigachatApiKey?: string | undefined;
 	readonly saluteSpeechApiKey?: string | undefined;
@@ -47,6 +51,8 @@ export interface UpstreamProviderBaseUrls {
 	readonly openaiBaseUrl?: string | undefined;
 	readonly anthropicBaseUrl?: string | undefined;
 	readonly groqBaseUrl?: string | undefined;
+	readonly deepseekBaseUrl?: string | undefined;
+	readonly openrouterBaseUrl?: string | undefined;
 	readonly yandexBaseUrl?: string | undefined;
 	readonly gigachatBaseUrl?: string | undefined;
 	readonly saluteSpeechBaseUrl?: string | undefined;
@@ -73,7 +79,9 @@ export interface ZeroPhiBillingRecord {
 	readonly modelId: string;
 	readonly provider: AiGatewayUpstreamProvider;
 	readonly promptTokens: number;
+	readonly cachedPromptTokens?: number | undefined;
 	readonly completionTokens: number;
+	readonly reasoningTokens?: number | undefined;
 	readonly audioSeconds: number;
 	readonly costMicroUsd: number;
 	readonly timestampUtc: string;
@@ -104,6 +112,8 @@ export const ALLOWED_GLOBAL_UPSTREAM_HOSTS = new Set<string>([
 	"api.openai.com",
 	"api.anthropic.com",
 	"api.groq.com",
+	"api.deepseek.com",
+	"openrouter.ai",
 ]);
 
 export const ALLOWED_RF_UPSTREAM_HOSTS = new Set<string>([
@@ -115,6 +125,17 @@ export const ALLOWED_RF_UPSTREAM_HOSTS = new Set<string>([
 ]);
 
 export const DEFAULT_ALLOWED_MODELS: ReadonlySet<string> = new Set<string>([
+	"deepseek-flash",
+	"deepseek-v4-pro",
+	"deepseek-chat",
+	"deepseek-reasoner",
+	"gemini-4-hydrogen",
+	"gemini-4-neon",
+	"gemini-4-carbon",
+	"qwen/qwen3.5-flash",
+	"qwen/qwen3.6-plus",
+	"z-ai/glm-5",
+	"moonshotai/kimi-k2",
 	"gemini-3.6-flash",
 	"gemini-3.8-flash",
 	"gemini-3.5-flash",
@@ -184,6 +205,18 @@ const DEFAULT_PROVIDER_ENDPOINTS: Readonly<Record<AiGatewayUpstreamProvider, { r
 		embeddings: "https://api.groq.com/openai/v1/embeddings",
 		audio: "https://api.groq.com/openai/v1/audio/transcriptions",
 		vision: "https://api.groq.com/openai/v1/chat/completions",
+	},
+	deepseek: {
+		chat: "https://api.deepseek.com/chat/completions",
+		embeddings: "https://api.deepseek.com/embeddings",
+		audio: "https://api.deepseek.com/audio/transcriptions",
+		vision: "https://api.deepseek.com/chat/completions",
+	},
+	openrouter: {
+		chat: "https://openrouter.ai/api/v1/chat/completions",
+		embeddings: "https://openrouter.ai/api/v1/embeddings",
+		audio: "https://openrouter.ai/api/v1/audio/transcriptions",
+		vision: "https://openrouter.ai/api/v1/chat/completions",
 	},
 	yandexgpt: {
 		chat: "https://llm.api.cloud.yandex.net/foundationModels/v1/completion",
@@ -430,13 +463,25 @@ export function inferProviderFromModelAndHint(
 	) {
 		return "openai";
 	}
+	if (hint === "deepseek" || lowerModel.startsWith("deepseek-")) {
+		return "deepseek";
+	}
+	if (
+		hint === "openrouter" ||
+		lowerModel.startsWith("qwen/") ||
+		lowerModel.startsWith("z-ai/") ||
+		lowerModel.startsWith("moonshotai/") ||
+		lowerModel.startsWith("minimax/")
+	) {
+		return "openrouter";
+	}
 	if (hint === "groq" || lowerModel.includes("llama") || lowerModel.includes("whisper-large")) {
 		return "groq";
 	}
 	return "gemini";
 }
 
-function buildProviderEndpointUrl(input: {
+export function buildProviderEndpointUrl(input: {
 	readonly provider: AiGatewayUpstreamProvider;
 	readonly kind: AiGatewayRequestKind;
 	readonly model: string;
@@ -469,6 +514,13 @@ function buildProviderEndpointUrl(input: {
 			if (input.kind === "audio") return `${cleanBase}/rest/v1/speech:recognize`;
 			if (input.kind === "embeddings") return `${cleanBase}/api/v1/embeddings`;
 			return `${cleanBase}/api/v1/chat/completions`;
+		case "openrouter": {
+			const v1Base = cleanBase.endsWith("/api/v1") ? cleanBase : `${cleanBase}/api/v1`;
+			if (input.kind === "audio") return `${v1Base}/audio/transcriptions`;
+			if (input.kind === "embeddings") return `${v1Base}/embeddings`;
+			return `${v1Base}/chat/completions`;
+		}
+		case "deepseek":
 		case "gemini":
 		case "openai":
 		case "groq":
@@ -544,6 +596,8 @@ export function resolveRfPolicyUpstreamRoute(input: {
 		openai: input.baseUrls?.openaiBaseUrl,
 		anthropic: input.baseUrls?.anthropicBaseUrl,
 		groq: input.baseUrls?.groqBaseUrl,
+		deepseek: input.baseUrls?.deepseekBaseUrl,
+		openrouter: input.baseUrls?.openrouterBaseUrl,
 		yandexgpt: input.baseUrls?.yandexBaseUrl,
 		gigachat: input.baseUrls?.gigachatBaseUrl,
 		salutespeech: input.baseUrls?.saluteSpeechBaseUrl,
@@ -594,6 +648,8 @@ export function resolveRfPolicyUpstreamRoute(input: {
 		openai: keys.openaiApiKey ?? process.env.OPENAI_API_KEY ?? "",
 		anthropic: keys.anthropicApiKey ?? process.env.ANTHROPIC_API_KEY ?? "",
 		groq: keys.groqApiKey ?? process.env.GROQ_API_KEY ?? "",
+		deepseek: keys.deepseekApiKey ?? process.env.DEEPSEEK_API_KEY ?? "",
+		openrouter: keys.openrouterApiKey ?? process.env.OPENROUTER_API_KEY ?? "",
 		yandexgpt: keys.yandexApiKey ?? process.env.YANDEX_API_KEY ?? "",
 		gigachat: keys.gigachatApiKey ?? process.env.GIGACHAT_API_KEY ?? "",
 		salutespeech: keys.saluteSpeechApiKey ?? process.env.SALUTESPEECH_API_KEY ?? "",
@@ -632,28 +688,89 @@ export function resolveRfPolicyUpstreamRoute(input: {
 	};
 }
 
+function isDeepSeekOffPeakUtc(timestampMs: number): boolean {
+	const d = new Date(timestampMs);
+	const day = d.getUTCDay();
+	if (day === 0 || day === 6) return true;
+	const hour = d.getUTCHours();
+	return (hour >= 1 && hour < 4) || (hour >= 6 && hour < 10);
+}
+
+/**
+ * Estimates micro-USD cost using late-2026 provider rates with prefix-cache hit discounts
+ * (DeepSeek disk cache 96.7–98% off; Gemini 4 implicit cache 95% off; OpenRouter ~90% off).
+ */
 export function estimateCostMicroUsd(input: {
 	readonly provider: AiGatewayUpstreamProvider;
+	readonly modelId?: string | undefined;
 	readonly promptTokens: number;
+	readonly cachedPromptTokens?: number | undefined;
 	readonly completionTokens: number;
 	readonly audioSeconds?: number | undefined;
+	readonly offPeak?: boolean | undefined;
+	readonly nowMs?: number | undefined;
 }): number {
-	const inputRatePerMillion =
-		input.provider === "openai" || input.provider === "anthropic"
-			? 2_500_000
-			: input.provider === "yandexgpt" || input.provider === "gigachat"
-				? 600_000
-				: 350_000;
-	const outputRatePerMillion =
-		input.provider === "openai" || input.provider === "anthropic"
-			? 10_000_000
-			: input.provider === "yandexgpt" || input.provider === "gigachat"
-				? 1_200_000
-				: 1_050_000;
+	const lowerModel = (input.modelId ?? "").trim().toLowerCase();
+	let missRate = 350_000;
+	let hitRate = 35_000;
+	let outputRate = 1_050_000;
+
+	if (input.provider === "deepseek") {
+		const offPeak = input.offPeak ?? isDeepSeekOffPeakUtc(input.nowMs ?? Date.now());
+		const isPro = lowerModel.includes("pro") || lowerModel.includes("reasoner");
+		if (isPro) {
+			missRate = offPeak ? 660_000 : 1_320_000;
+			hitRate = offPeak ? 22_000 : 44_000;
+			outputRate = offPeak ? 1_980_000 : 3_960_000;
+		} else {
+			missRate = offPeak ? 150_000 : 300_000;
+			hitRate = offPeak ? 3_000 : 6_000;
+			outputRate = offPeak ? 600_000 : 1_200_000;
+		}
+	} else if (input.provider === "gemini" && lowerModel.startsWith("gemini-4-")) {
+		if (lowerModel.includes("carbon")) {
+			missRate = 4_000_000;
+			hitRate = 200_000;
+			outputRate = 16_000_000;
+		} else if (lowerModel.includes("neon")) {
+			missRate = 3_000_000;
+			hitRate = 150_000;
+			outputRate = 12_000_000;
+		} else {
+			missRate = 1_500_000;
+			hitRate = 75_000;
+			outputRate = 6_000_000;
+		}
+	} else if (input.provider === "openrouter") {
+		if (lowerModel.includes("qwen3.5-flash")) {
+			missRate = 65_000;
+			hitRate = 7_000;
+			outputRate = 260_000;
+		} else if (lowerModel.includes("glm-5")) {
+			missRate = 900_000;
+			hitRate = 90_000;
+			outputRate = 2_700_000;
+		} else {
+			missRate = 330_000;
+			hitRate = 33_000;
+			outputRate = 1_200_000;
+		}
+	} else if (input.provider === "openai" || input.provider === "anthropic") {
+		missRate = 2_500_000;
+		hitRate = 250_000;
+		outputRate = 10_000_000;
+	} else if (input.provider === "yandexgpt" || input.provider === "gigachat") {
+		missRate = 600_000;
+		hitRate = 600_000;
+		outputRate = 1_200_000;
+	}
 	const audioMicroPerSecond = 250;
 
-	const promptCost = Math.ceil((Math.max(0, input.promptTokens) * inputRatePerMillion) / 1_000_000);
-	const completionCost = Math.ceil((Math.max(0, input.completionTokens) * outputRatePerMillion) / 1_000_000);
+	const safePrompt = Math.max(0, input.promptTokens);
+	const safeCached = Math.min(safePrompt, Math.max(0, input.cachedPromptTokens ?? 0));
+	const uncachedPrompt = safePrompt - safeCached;
+	const promptCost = Math.ceil((uncachedPrompt * missRate + safeCached * hitRate) / 1_000_000);
+	const completionCost = Math.ceil((Math.max(0, input.completionTokens) * outputRate) / 1_000_000);
 	const audioCost = Math.ceil(Math.max(0, input.audioSeconds ?? 0) * audioMicroPerSecond);
 	return Math.max(1, promptCost + completionCost + audioCost);
 }
@@ -995,7 +1112,9 @@ export class AiGatewayCostGuard {
 		readonly modelId: string;
 		readonly provider: AiGatewayUpstreamProvider;
 		readonly promptTokens: number;
+		readonly cachedPromptTokens?: number | undefined;
 		readonly completionTokens: number;
+		readonly reasoningTokens?: number | undefined;
 		readonly audioSeconds?: number | undefined;
 		readonly explicitCostMicroUsd?: number | undefined;
 		readonly reservation?: BudgetReservation | null | undefined;
@@ -1004,14 +1123,22 @@ export class AiGatewayCostGuard {
 		const nowMs = this.nowFn();
 		const dayKey = this.utcDayKey();
 		const monthKey = this.utcMonthKey();
+		const safeCached = Math.min(
+			Math.max(0, Math.trunc(input.promptTokens)),
+			Math.max(0, Math.trunc(input.cachedPromptTokens ?? 0)),
+		);
+		const safeReasoning = Math.max(0, Math.trunc(input.reasoningTokens ?? 0));
 		const costMicroUsd =
 			typeof input.explicitCostMicroUsd === "number" && input.explicitCostMicroUsd >= 0
 				? Math.trunc(input.explicitCostMicroUsd)
 				: estimateCostMicroUsd({
 						provider: input.provider,
+						modelId: input.modelId,
 						promptTokens: input.promptTokens,
+						cachedPromptTokens: safeCached,
 						completionTokens: input.completionTokens,
 						audioSeconds: input.audioSeconds,
+						nowMs,
 					});
 
 		let nextGlobal: number;
@@ -1057,7 +1184,9 @@ export class AiGatewayCostGuard {
 			modelId: input.modelId,
 			provider: input.provider,
 			promptTokens: Math.max(0, Math.trunc(input.promptTokens)),
+			...(safeCached > 0 ? { cachedPromptTokens: safeCached } : {}),
 			completionTokens: Math.max(0, Math.trunc(input.completionTokens)),
+			...(safeReasoning > 0 ? { reasoningTokens: safeReasoning } : {}),
 			audioSeconds: Math.max(0, input.audioSeconds ?? 0),
 			costMicroUsd,
 			timestampUtc: new Date(nowMs).toISOString(),

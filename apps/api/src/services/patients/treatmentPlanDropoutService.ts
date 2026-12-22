@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
-import { isValidUuid, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { isValidUuid, kopecksToRubles } from "@dental/shared";
+import { resolvePlanNetKopecks } from "../budget/budgetTiersSummary.js";
 import { onTenantTxCommit, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import { appointments } from "../../db/schema/schedule.js";
 import { patientRecalls } from "../../db/schema/patientsSchema/patientMedicalData.js";
@@ -32,14 +33,12 @@ function resolvePlanAmountKopecks(plan: {
 	totalPriceRub?: string | number | null;
 	totalPrice?: string | number | null;
 }): bigint {
-	if (typeof plan.totalPriceKopecks === "bigint" && plan.totalPriceKopecks > 0n) {
-		return plan.totalPriceKopecks;
-	}
-	if (typeof plan.totalPriceKopecks === "number" && Number.isFinite(plan.totalPriceKopecks) && plan.totalPriceKopecks > 0) {
-		return BigInt(Math.round(plan.totalPriceKopecks));
-	}
-	const fallbackRub = Number(plan.totalPrice) || Number(plan.totalPriceRub) || 0;
-	return fallbackRub > 0 ? BigInt(rublesToKopecks(fallbackRub)) : 0n;
+	const resolved = resolvePlanNetKopecks({
+		totalPriceKopecks: plan.totalPriceKopecks ?? null,
+		totalPriceRub: plan.totalPriceRub,
+		totalPrice: plan.totalPrice ?? null,
+	});
+	return BigInt(Math.max(0, resolved.netKopecks + resolved.discountKopecks));
 }
 
 /**
