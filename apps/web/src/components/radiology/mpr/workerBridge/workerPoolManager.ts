@@ -15,6 +15,23 @@ import type {
 } from "../cbctSliceWorker";
 import type { CbctWorkerBridgeOptions, CbctWorkerLike } from "./types";
 
+export function canUseSharedArrayBuffer(): boolean {
+	return (
+		typeof globalThis !== "undefined" &&
+		"crossOriginIsolated" in globalThis &&
+		globalThis.crossOriginIsolated === true &&
+		typeof SharedArrayBuffer !== "undefined"
+	);
+}
+
+export function isExplicitlyNonIsolated(): boolean {
+	return (
+		typeof globalThis !== "undefined" &&
+		"crossOriginIsolated" in globalThis &&
+		globalThis.crossOriginIsolated === false
+	);
+}
+
 export class WorkerPoolManager {
 	private workers: CbctWorkerLike[] = [];
 	private workerPoolSize = 1;
@@ -34,10 +51,19 @@ export class WorkerPoolManager {
 			typeof navigator.hardwareConcurrency === "number"
 				? navigator.hardwareConcurrency
 				: 4;
-		const defaultPool = options?.workerFactory
-			? (options?.poolSize ?? 1)
-			: calculateDynamicWorkerPoolSize(concurrency);
-		this.workerPoolSize = Math.max(1, options?.poolSize ?? defaultPool);
+		// Without SharedArrayBuffer (crossOriginIsolated !== true), multiple CPU workers
+		// structured-clone the full 224+ MiB volume per worker. Force a single worker in
+		// production and whenever crossOriginIsolated is explicitly false.
+		const sabAllowed = canUseSharedArrayBuffer();
+		const forceSingleWorker =
+			!sabAllowed &&
+			(isExplicitlyNonIsolated() || options?.workerFactory === undefined || options?.poolSize === undefined);
+		const defaultPool = forceSingleWorker
+			? 1
+			: options?.workerFactory
+				? (options?.poolSize ?? 1)
+				: calculateDynamicWorkerPoolSize(concurrency);
+		this.workerPoolSize = forceSingleWorker ? 1 : Math.max(1, options?.poolSize ?? defaultPool);
 
 		if (!this.forceFallback) {
 			this.initializeWorkers(options?.workerFactory);

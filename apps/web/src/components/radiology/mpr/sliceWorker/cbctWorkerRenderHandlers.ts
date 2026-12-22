@@ -11,7 +11,7 @@ import type {
 	RenderCrossSectionSeriesPayload,
 	RenderSlicePayload,
 } from "./cbctSliceWorkerTypes";
-import { cancelledRequestIds } from "./cbctWorkerVolumeLifecycle";
+import { cancelledRequestIds, touchWorkerVolume } from "./cbctWorkerVolumeLifecycle";
 
 function extractTransferableBuffer(view: Uint8ClampedArray): ArrayBuffer {
 	const rawBuf = view.buffer as ArrayBuffer;
@@ -36,6 +36,7 @@ export function handleRenderSlice(
 		postMessage({ type: "ERROR", requestId: msg.requestId, volumeId: msg.volumeId, error: "Volume not found or disposed." });
 		return;
 	}
+	touchWorkerVolume(msg.volumeId, cache);
 	try {
 		const slice = extractObliqueMprSlice(vol, msg.plane, msg.crosshairMm, msg.angles, msg.options);
 		const pixelBuffer = extractTransferableBuffer(slice.data);
@@ -63,6 +64,7 @@ export function handleRenderAllPlanes(
 		postMessage({ type: "ERROR", requestId: msg.requestId, volumeId: msg.volumeId, error: "Volume not found or disposed." });
 		return;
 	}
+	touchWorkerVolume(msg.volumeId, cache);
 	try {
 		const ax = extractObliqueMprSlice(vol, "axial", msg.crosshairMm, msg.angles, msg.options);
 		const cor = extractObliqueMprSlice(vol, "coronal", msg.crosshairMm, msg.angles, msg.options);
@@ -98,6 +100,7 @@ export function handleRenderCrossSectionSeries(
 		postMessage({ type: "ERROR", requestId: msg.requestId, volumeId: msg.volumeId, error: "Volume not found or disposed." });
 		return;
 	}
+	touchWorkerVolume(msg.volumeId, cache);
 	try {
 		const series = extractArchCrossSectionSeries(vol, msg.archCurve, msg.options);
 		const transferList: Transferable[] = [];

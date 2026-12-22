@@ -270,7 +270,8 @@ export async function generateSynchronizedReportSnapshots(
 		const ctx = c.getContext("2d");
 		if (ctx) {
 			const img = ctx.createImageData(c.width, c.height);
-			img.data.set(data.slice(0, c.width * c.height * 4));
+			const expectedLen = c.width * c.height * 4;
+			img.data.set(data.length > expectedLen ? data.subarray(0, expectedLen) : data);
 			ctx.putImageData(img, 0, 0);
 		}
 		return c;

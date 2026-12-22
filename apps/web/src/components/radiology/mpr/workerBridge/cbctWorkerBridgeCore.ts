@@ -32,7 +32,7 @@ import {
 	type WorkerRenderSliceParams,
 } from "./types";
 import { clientLogger } from "../../../../services/logging/clientLogger";
-import { WorkerPoolManager } from "./workerPoolManager";
+import { WorkerPoolManager, canUseSharedArrayBuffer } from "./workerPoolManager";
 import { SliceDispatchEngine } from "./sliceDispatchEngine";
 import {
 	syncDecodeDicomSlices,
@@ -137,13 +137,7 @@ export class CbctWorkerBridge {
 			return data;
 		}
 
-		const canUseSab =
-			typeof globalThis !== "undefined" &&
-			"crossOriginIsolated" in globalThis &&
-			globalThis.crossOriginIsolated === true &&
-			typeof SharedArrayBuffer !== "undefined";
-
-		if (canUseSab && this.getPoolSize() > 1) {
+		if (canUseSharedArrayBuffer() && this.getPoolSize() > 1) {
 			const key = this.getVolumeKey(volume);
 			if (this.sharedVolumeKey === key && this.sharedVolumeData !== null) {
 				return this.sharedVolumeData;

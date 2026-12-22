@@ -236,6 +236,66 @@ function isImmutableAssetUrl(rawUrl) {
 	}
 }
 
+function getAllowedAppOrigins(extraOrigins = []) {
+	const origins = new Set();
+	const candidates = [getLoopbackBaseUrl(), process.env.DENTE_WEB_URL, ...extraOrigins];
+	for (const candidate of candidates) {
+		if (!candidate || typeof candidate !== "string") continue;
+		try {
+			const parsed = new URL(candidate);
+			if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+				origins.add(parsed.origin);
+			}
+		} catch (err) {
+			logger.debug("Ignored malformed app origin candidate", {
+				error: err instanceof Error ? err.message : String(err),
+			});
+		}
+	}
+	return origins;
+}
+
+function isAppOriginUrl(rawUrl, allowedOrigins) {
+	if (!rawUrl || typeof rawUrl !== "string" || !allowedOrigins || allowedOrigins.size === 0) {
+		return false;
+	}
+	try {
+		const parsed = new URL(rawUrl);
+		if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+		return allowedOrigins.has(parsed.origin);
+	} catch (err) {
+		logger.debug("Ignored non-parseable URL in header isolation check", {
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return false;
+	}
+}
+
+function applyAppOriginIsolationHeaders(rawUrl, responseHeaders, allowedOrigins) {
+	const nextHeaders = responseHeaders && typeof responseHeaders === "object" ? { ...responseHeaders } : {};
+	if (isImmutableAssetUrl(rawUrl)) {
+		nextHeaders["Cache-Control"] = ["public, max-age=31536000, immutable"];
+	}
+	// Apply COOP/COEP/CORP strictly to the clinic app origin so SharedArrayBuffer works
+	// without breaking external OAuth pages, payment flows, or remote CDN resources.
+	if (isAppOriginUrl(rawUrl, allowedOrigins)) {
+		for (const key of Object.keys(nextHeaders)) {
+			const lower = key.toLowerCase();
+			if (
+				lower === "cross-origin-opener-policy" ||
+				lower === "cross-origin-embedder-policy" ||
+				lower === "cross-origin-resource-policy"
+			) {
+				delete nextHeaders[key];
+			}
+		}
+		nextHeaders["Cross-Origin-Opener-Policy"] = ["same-origin"];
+		nextHeaders["Cross-Origin-Embedder-Policy"] = ["require-corp"];
+		nextHeaders["Cross-Origin-Resource-Policy"] = ["same-origin"];
+	}
+	return nextHeaders;
+}
+
 async function createWindow() {
 	if (!BrowserWindow) return;
 	const userDataDir = getUserDataDir();
@@ -411,10 +471,11 @@ if (app && app.whenReady) {
 			});
 			if (session?.defaultSession) {
 				session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
-					const responseHeaders = { ...details.responseHeaders };
-					if (isImmutableAssetUrl(details.url)) {
-						responseHeaders["Cache-Control"] = ["public, max-age=31536000, immutable"];
-					}
+					const responseHeaders = applyAppOriginIsolationHeaders(
+						details.url,
+						details.responseHeaders,
+						getAllowedAppOrigins(),
+					);
 					callback({ responseHeaders });
 				});
 			}
@@ -621,4 +682,7 @@ module.exports = {
 	exportRecoveryKeySheet,
 	buildStartupSplashDataUrl,
 	isImmutableAssetUrl,
+	getAllowedAppOrigins,
+	isAppOriginUrl,
+	applyAppOriginIsolationHeaders,
 };

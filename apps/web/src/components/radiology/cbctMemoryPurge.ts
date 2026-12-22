@@ -127,6 +127,12 @@ export function trackCbctObjectUrl(url: string): string {
 	return url;
 }
 
+export function untrackCbctObjectUrl(url: string): void {
+	if (url) {
+		trackedObjectUrls.delete(url);
+	}
+}
+
 export function revokeAllCbctObjectUrls(): number {
 	let revoked = 0;
 	for (const url of trackedObjectUrls) {

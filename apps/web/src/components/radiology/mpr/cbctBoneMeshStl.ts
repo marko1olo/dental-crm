@@ -191,34 +191,36 @@ function filterConnectedComponents(
 
 	const total = nx * ny * nz;
 	const strideZ = nx * ny;
-	const labels = new Int32Array(total);
-	let activeQueue = new Int32Array(Math.max(64, Math.min(total, 65_536)));
+	let labels: Int32Array | null = new Int32Array(total);
+	let activeQueue: Int32Array | null = new Int32Array(Math.max(64, Math.min(total, 65_536)));
 	const sizes: number[] = [0]; // 1-based component id -> voxel count
 	let nextLabel = 1;
 
-	const ensureQueueCapacity = (needed: number): void => {
-		if (needed <= activeQueue.length) return;
-		const nextSize = Math.min(total, Math.max(needed, activeQueue.length * 2));
+	const ensureQueueCapacity = (current: Int32Array, needed: number): Int32Array => {
+		if (needed <= current.length) return current;
+		const nextSize = Math.min(total, Math.max(needed, current.length * 2));
 		const grown = new Int32Array(nextSize);
-		grown.set(activeQueue);
-		activeQueue = grown;
+		grown.set(current);
+		return grown;
 	};
 
+	const labelGrid = labels;
+	let queue = activeQueue;
 	for (let idx = 0; idx < total; idx++) {
 		if ((mask[idx >>> 3] ?? 0) === 0) {
 			idx |= 7;
 			continue;
 		}
-		if (getMaskBit(mask, idx) === 0 || (labels[idx] ?? 0) !== 0) continue;
+		if (getMaskBit(mask, idx) === 0 || (labelGrid[idx] ?? 0) !== 0) continue;
 
 		const label = nextLabel++;
 		let head = 0;
 		let tail = 0;
-		labels[idx] = label;
-		activeQueue[tail++] = idx;
+		labelGrid[idx] = label;
+		queue[tail++] = idx;
 
 		while (head < tail) {
-			const cur = activeQueue[head++] ?? 0;
+			const cur = queue[head++] ?? 0;
 			const z = (cur / strideZ) | 0;
 			const rem = cur - z * strideZ;
 			const y = (rem / nx) | 0;
@@ -226,59 +228,63 @@ function filterConnectedComponents(
 
 			if (x > 0) {
 				const nb = cur - 1;
-				if (getMaskBit(mask, nb) === 1 && (labels[nb] ?? 0) === 0) {
-					labels[nb] = label;
-					ensureQueueCapacity(tail + 1);
-					activeQueue[tail++] = nb;
+				if (getMaskBit(mask, nb) === 1 && (labelGrid[nb] ?? 0) === 0) {
+					labelGrid[nb] = label;
+					queue = ensureQueueCapacity(queue, tail + 1);
+					queue[tail++] = nb;
 				}
 			}
 			if (x + 1 < nx) {
 				const nb = cur + 1;
-				if (getMaskBit(mask, nb) === 1 && (labels[nb] ?? 0) === 0) {
-					labels[nb] = label;
-					ensureQueueCapacity(tail + 1);
-					activeQueue[tail++] = nb;
+				if (getMaskBit(mask, nb) === 1 && (labelGrid[nb] ?? 0) === 0) {
+					labelGrid[nb] = label;
+					queue = ensureQueueCapacity(queue, tail + 1);
+					queue[tail++] = nb;
 				}
 			}
 			if (y > 0) {
 				const nb = cur - nx;
-				if (getMaskBit(mask, nb) === 1 && (labels[nb] ?? 0) === 0) {
-					labels[nb] = label;
-					ensureQueueCapacity(tail + 1);
-					activeQueue[tail++] = nb;
+				if (getMaskBit(mask, nb) === 1 && (labelGrid[nb] ?? 0) === 0) {
+					labelGrid[nb] = label;
+					queue = ensureQueueCapacity(queue, tail + 1);
+					queue[tail++] = nb;
 				}
 			}
 			if (y + 1 < ny) {
 				const nb = cur + nx;
-				if (getMaskBit(mask, nb) === 1 && (labels[nb] ?? 0) === 0) {
-					labels[nb] = label;
-					ensureQueueCapacity(tail + 1);
-					activeQueue[tail++] = nb;
+				if (getMaskBit(mask, nb) === 1 && (labelGrid[nb] ?? 0) === 0) {
+					labelGrid[nb] = label;
+					queue = ensureQueueCapacity(queue, tail + 1);
+					queue[tail++] = nb;
 				}
 			}
 			if (z > 0) {
 				const nb = cur - strideZ;
-				if (getMaskBit(mask, nb) === 1 && (labels[nb] ?? 0) === 0) {
-					labels[nb] = label;
-					ensureQueueCapacity(tail + 1);
-					activeQueue[tail++] = nb;
+				if (getMaskBit(mask, nb) === 1 && (labelGrid[nb] ?? 0) === 0) {
+					labelGrid[nb] = label;
+					queue = ensureQueueCapacity(queue, tail + 1);
+					queue[tail++] = nb;
 				}
 			}
 			if (z + 1 < nz) {
 				const nb = cur + strideZ;
-				if (getMaskBit(mask, nb) === 1 && (labels[nb] ?? 0) === 0) {
-					labels[nb] = label;
-					ensureQueueCapacity(tail + 1);
-					activeQueue[tail++] = nb;
+				if (getMaskBit(mask, nb) === 1 && (labelGrid[nb] ?? 0) === 0) {
+					labelGrid[nb] = label;
+					queue = ensureQueueCapacity(queue, tail + 1);
+					queue[tail++] = nb;
 				}
 			}
 		}
 
 		sizes.push(tail);
 	}
+	// Release BFS queue immediately before sorting/allocating filter tables.
+	activeQueue = null;
+	queue = new Int32Array(0);
 
 	const totalComponents = nextLabel - 1;
 	if (totalComponents === 0) {
+		labels = null;
 		return { keptVoxels: 0, removedVoxels: 0, totalComponents: 0, keptComponents: 0 };
 	}
 
@@ -308,7 +314,7 @@ function filterConnectedComponents(
 			continue;
 		}
 		if (getMaskBit(mask, idx) === 0) continue;
-		const lbl = labels[idx] ?? 0;
+		const lbl = labelGrid[idx] ?? 0;
 		if (keepFlags[lbl] === 1) {
 			keptVoxels++;
 		} else {
@@ -316,6 +322,9 @@ function filterConnectedComponents(
 			removedVoxels++;
 		}
 	}
+	labels = null;
+	void labels;
+	void activeQueue;
 
 	return {
 		keptVoxels,
@@ -677,9 +686,9 @@ function buildSurfaceNetsMeshForStride(
 	return {
 		status: "ok",
 		mesh: {
-			vertices: vertFloatCount === vertBuf.length ? vertBuf : vertBuf.slice(0, vertFloatCount),
-			indices: triElemCount === idxBuf.length ? idxBuf : idxBuf.slice(0, triElemCount),
-			faceNormals: triElemCount === normBuf.length ? normBuf : normBuf.slice(0, triElemCount),
+			vertices: vertFloatCount === vertBuf.length ? vertBuf : vertBuf.subarray(0, vertFloatCount),
+			indices: triElemCount === idxBuf.length ? idxBuf : idxBuf.subarray(0, triElemCount),
+			faceNormals: triElemCount === normBuf.length ? normBuf : normBuf.subarray(0, triElemCount),
 			vertexCount,
 			triangleCount,
 			strideUsed: stride,

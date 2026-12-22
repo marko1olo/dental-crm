@@ -43,6 +43,40 @@ export interface ExtractedDicomFrame {
   readonly sliceThickness: number;
 }
 
+interface UnalignedSliceScratch {
+  bytes: Uint8Array;
+  i16: Int16Array;
+  u16: Uint16Array;
+}
+
+function readAligned16BitSlice(
+  buffer: ArrayBuffer,
+  frameOffset: number,
+  sliceVoxelCount: number,
+  frameByteLength: number,
+  isSigned: boolean,
+  scratchHolder: { value: UnalignedSliceScratch | null },
+): Int16Array | Uint16Array {
+  if (frameOffset % 2 === 0) {
+    return isSigned
+      ? new Int16Array(buffer, frameOffset, sliceVoxelCount)
+      : new Uint16Array(buffer, frameOffset, sliceVoxelCount);
+  }
+  const evenByteLength = frameByteLength - (frameByteLength % 2);
+  if (!scratchHolder.value || scratchHolder.value.bytes.byteLength < evenByteLength) {
+    const scratchBuf = new ArrayBuffer(evenByteLength);
+    scratchHolder.value = {
+      bytes: new Uint8Array(scratchBuf),
+      i16: new Int16Array(scratchBuf),
+      u16: new Uint16Array(scratchBuf),
+    };
+  }
+  const scratch = scratchHolder.value;
+  scratch.bytes.set(new Uint8Array(buffer, frameOffset, evenByteLength), 0);
+  const typed = isSigned ? scratch.i16 : scratch.u16;
+  return typed.length === sliceVoxelCount ? typed : typed.subarray(0, sliceVoxelCount);
+}
+
 /**
  * Extracts an individual frame from a Multi-Frame DICOM ArrayBuffer
  * without allocating the full 3D volume, preventing memory exhaustion and leaks.
@@ -111,17 +145,15 @@ export function extractDicomFrame(
   let maxHU = -32768;
 
   if (bits === 16) {
-    let rawSlice: Int16Array | Uint16Array;
-    if (frameOffset % 2 === 0) {
-      rawSlice = isSigned
-        ? new Int16Array(buffer, frameOffset, sliceVoxelCount)
-        : new Uint16Array(buffer, frameOffset, sliceVoxelCount);
-    } else {
-      const sliceBuf = buffer.slice(frameOffset, frameOffset + frameByteLength);
-      const validEvenLength = sliceBuf.byteLength - (sliceBuf.byteLength % 2);
-      const safeBuf = validEvenLength === sliceBuf.byteLength ? sliceBuf : sliceBuf.slice(0, validEvenLength);
-      rawSlice = isSigned ? new Int16Array(safeBuf) : new Uint16Array(safeBuf);
-    }
+    const singleScratch: { value: UnalignedSliceScratch | null } = { value: null };
+    const rawSlice = readAligned16BitSlice(
+      buffer,
+      frameOffset,
+      sliceVoxelCount,
+      frameByteLength,
+      isSigned,
+      singleScratch,
+    );
 
     for (let i = 0; i < sliceVoxelCount; i++) {
       const raw = rawSlice[i] ?? 0;
@@ -130,6 +162,7 @@ export function extractDicomFrame(
       if (hu < minHU) minHU = hu;
       if (hu > maxHU) maxHU = hu;
     }
+    singleScratch.value = null;
   } else {
     const rawSlice = isSigned
       ? new Int8Array(buffer, frameOffset, sliceVoxelCount)
@@ -253,23 +286,21 @@ export function generateMultiFrameProgressiveLodVolume(
 
   let minHU = 32767;
   let maxHU = -32768;
+  const sliceScratch: { value: UnalignedSliceScratch | null } = { value: null };
 
   for (let lz = 0; lz < lodDepth; lz++) {
     const origZ = sampledIndices[lz] ?? 0;
     const frameOffset = pixelDataOffset + origZ * frameByteLength;
     if (frameOffset + frameByteLength > buffer.byteLength) continue;
 
-    let rawSlice: Int16Array | Uint16Array;
-    if (frameOffset % 2 === 0) {
-      rawSlice = isSigned
-        ? new Int16Array(buffer, frameOffset, sliceVoxelCount)
-        : new Uint16Array(buffer, frameOffset, sliceVoxelCount);
-    } else {
-      const sliceBuf = buffer.slice(frameOffset, frameOffset + frameByteLength);
-      const validEven = sliceBuf.byteLength - (sliceBuf.byteLength % 2);
-      const safeBuf = validEven === sliceBuf.byteLength ? sliceBuf : sliceBuf.slice(0, validEven);
-      rawSlice = isSigned ? new Int16Array(safeBuf) : new Uint16Array(safeBuf);
-    }
+    const rawSlice = readAligned16BitSlice(
+      buffer,
+      frameOffset,
+      sliceVoxelCount,
+      frameByteLength,
+      isSigned,
+      sliceScratch,
+    );
 
     // Align orientation to Inferior -> Superior (Z increasing upwards)
     const targetZ = header.isZDescending ? lodDepth - 1 - lz : lz;
@@ -299,6 +330,7 @@ export function generateMultiFrameProgressiveLodVolume(
       }
     }
   }
+  sliceScratch.value = null;
 
   return {
     id: `progressive-multiframe-lod-${Date.now()}`,
@@ -466,6 +498,7 @@ export async function buildVolumeFromMultiFrameDicom(
   const mask = bitsStored < 16 ? (1 << bitsStored) - 1 : 0xffff;
   const signBit = bitsStored < 16 ? 1 << (bitsStored - 1) : 0x8000;
   const signExt = bitsStored < 16 ? 1 << bitsStored : 0x10000;
+  const sliceScratch: { value: UnalignedSliceScratch | null } = { value: null };
 
   for (let z = 0; z < depth; z++) {
     const frameOffset = pixelDataOffset + z * frameByteLength;
@@ -477,17 +510,14 @@ export async function buildVolumeFromMultiFrameDicom(
     let localMax = maxVoxelHU;
 
     if (bits === 16) {
-      let rawSlice: Int16Array | Uint16Array;
-      if (frameOffset % 2 === 0) {
-        rawSlice = isSigned
-          ? new Int16Array(buffer, frameOffset, sliceVoxelCount)
-          : new Uint16Array(buffer, frameOffset, sliceVoxelCount);
-      } else {
-        const sliceBuf = buffer.slice(frameOffset, frameOffset + frameByteLength);
-        const validEvenLength = sliceBuf.byteLength - (sliceBuf.byteLength % 2);
-        const safeBuf = validEvenLength === sliceBuf.byteLength ? sliceBuf : sliceBuf.slice(0, validEvenLength);
-        rawSlice = isSigned ? new Int16Array(safeBuf) : new Uint16Array(safeBuf);
-      }
+      const rawSlice = readAligned16BitSlice(
+        buffer,
+        frameOffset,
+        sliceVoxelCount,
+        frameByteLength,
+        isSigned,
+        sliceScratch,
+      );
 
       if (bitsStored >= 16) {
         if (isLinearInteger) {
@@ -587,6 +617,7 @@ export async function buildVolumeFromMultiFrameDicom(
       await yieldToEventLoop();
     }
   }
+  sliceScratch.value = null;
 
   onProgress?.(100, "Multi-Frame КЛКТ объем успешно сформирован");
 

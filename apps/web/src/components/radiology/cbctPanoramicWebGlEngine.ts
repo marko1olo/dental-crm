@@ -103,6 +103,8 @@ export class WebGl2PanoramicEngine {
 	private probeColPtY: Float64Array | null = null;
 	private probeColNormX: Float64Array | null = null;
 	private probeColNormY: Float64Array | null = null;
+	private readPixelsScratch: Uint8Array | null = null;
+	private readPixelsClampedView: Uint8ClampedArray | null = null;
 	private uploadDim: { width: number; height: number; depth: number; factor: number } | null = null;
 	private textureFormat: CbctVolumeTextureFormat = "R16I";
 	private uniforms: {
@@ -592,10 +594,26 @@ export class WebGl2PanoramicEngine {
 		// Draw quad
 		gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-		// Read back pixel data
-		const u8 = new Uint8Array(outW * outH * 4);
+		// Read back pixel data: reuse caller outputBuffer, or reusable scratch during coarse arch drag
+		// (full-res frames without outputBuffer keep independent buffers so multi-layer callers never alias).
+		const requiredBytes = outW * outH * 4;
+		let u8: Uint8Array;
+		let pixelData: Uint8ClampedArray;
+		if (options.outputBuffer && options.outputBuffer.length >= requiredBytes) {
+			u8 = new Uint8Array(options.outputBuffer.buffer, options.outputBuffer.byteOffset, requiredBytes);
+			pixelData =
+				options.outputBuffer.length === requiredBytes
+					? options.outputBuffer
+					: options.outputBuffer.subarray(0, requiredBytes);
+		} else if (coarsePreview) {
+			const scratch = this.acquireReadPixelsScratch(requiredBytes);
+			u8 = scratch.u8;
+			pixelData = scratch.clamped;
+		} else {
+			u8 = new Uint8Array(requiredBytes);
+			pixelData = new Uint8ClampedArray(u8.buffer);
+		}
 		gl.readPixels(0, 0, outW, outH, gl.RGBA, gl.UNSIGNED_BYTE, u8);
-		const pixelData = new Uint8ClampedArray(u8.buffer);
 
 		if (autoExp && !coarsePreview && !invert && !effUseSoftKnee && autoExp.localContrastAmount > 0.005) {
 			applyPanoramicLocalContrastRgba(pixelData, outW, outH, autoExp.localContrastAmount);
@@ -615,6 +633,38 @@ export class WebGl2PanoramicEngine {
 			pixelData,
 			toothMarkersOnPano,
 		};
+	}
+
+	private acquireReadPixelsScratch(byteLength: number): {
+		readonly u8: Uint8Array;
+		readonly clamped: Uint8ClampedArray;
+	} {
+		if (!this.readPixelsScratch || this.readPixelsScratch.length < byteLength) {
+			this.readPixelsScratch = new Uint8Array(byteLength);
+			this.readPixelsClampedView = new Uint8ClampedArray(this.readPixelsScratch.buffer);
+		}
+		const baseClamped = this.readPixelsClampedView ?? new Uint8ClampedArray(this.readPixelsScratch.buffer);
+		this.readPixelsClampedView = baseClamped;
+		return {
+			u8:
+				this.readPixelsScratch.length === byteLength
+					? this.readPixelsScratch
+					: this.readPixelsScratch.subarray(0, byteLength),
+			clamped:
+				baseClamped.length === byteLength
+					? baseClamped
+					: baseClamped.subarray(0, byteLength),
+		};
+	}
+
+	releaseScratchBuffers(): void {
+		this.splineBuffer = null;
+		this.probeColPtX = null;
+		this.probeColPtY = null;
+		this.probeColNormX = null;
+		this.probeColNormY = null;
+		this.readPixelsScratch = null;
+		this.readPixelsClampedView = null;
 	}
 
 	dispose(): void {
@@ -644,11 +694,7 @@ export class WebGl2PanoramicEngine {
 		this.volumeWasPreviewRef = null;
 		this.uploadDim = null;
 		this.textureFormat = "R16I";
-		this.splineBuffer = null;
-		this.probeColPtX = null;
-		this.probeColPtY = null;
-		this.probeColNormX = null;
-		this.probeColNormY = null;
+		this.releaseScratchBuffers();
 		if (this.canvas) {
 			this.canvas.width = 0;
 			this.canvas.height = 0;

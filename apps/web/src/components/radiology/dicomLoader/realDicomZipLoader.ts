@@ -3,8 +3,10 @@
  */
 
 import * as fflate from "fflate";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import type { CbctVoxelVolume } from "../cbctMprMath";
 import {
+	createDicomAbortError,
 	type DicomVolumeIngestionOptions,
 	resolveAdaptiveDicomConcurrency,
 	throwIfDicomAborted,
@@ -73,13 +75,288 @@ export async function buildVolumeFromDicomFiles(
 	return volume;
 }
 
+const DEFAULT_ZIP_CHUNK_SIZE = 2 * 1024 * 1024;
+
+export interface StreamUnzipDicomZipOptions {
+	readonly shouldIncludeEntry?: ((fileName: string) => boolean) | undefined;
+	readonly onEntry: (fileName: string, data: Uint8Array) => void | Promise<void>;
+	readonly onProgress?: ((loadedBytes: number, totalBytes: number, entryCount: number) => void) | undefined;
+	readonly signal?: AbortSignal | undefined;
+	readonly chunkSizeBytes?: number | undefined;
+}
+
 function isDicomEntry(name: string): boolean {
 	const l = name.toLowerCase();
-	return !l.includes("__macosx") && !l.startsWith("._") && !name.toUpperCase().includes("DICOMDIR") && (l.endsWith(".dcm") || l.endsWith(".dicom") || !l.includes("."));
+	if (
+		l.endsWith("/") ||
+		l.includes("__macosx") ||
+		l.includes("/._") ||
+		l.includes("\\._") ||
+		l.startsWith("._") ||
+		l.endsWith(".ds_store") ||
+		l.endsWith("thumbs.db") ||
+		l.endsWith("desktop.ini") ||
+		name.toUpperCase().includes("DICOMDIR")
+	) {
+		return false;
+	}
+	return l.endsWith(".dcm") || l.endsWith(".dicom") || !l.includes(".");
+}
+
+function materializeStandaloneUint8Array(chunks: Uint8Array[]): Uint8Array {
+	if (chunks.length === 1 && chunks[0]) {
+		const only = chunks[0];
+		if (
+			only.byteOffset === 0 &&
+			only.byteLength === only.buffer.byteLength &&
+			only.buffer instanceof ArrayBuffer
+		) {
+			return only;
+		}
+		const copy = new Uint8Array(only.byteLength);
+		copy.set(only);
+		return copy;
+	}
+	let totalLen = 0;
+	for (const c of chunks) {
+		totalLen += c.length;
+	}
+	const out = new Uint8Array(totalLen);
+	let offset = 0;
+	for (const c of chunks) {
+		out.set(c, offset);
+		offset += c.length;
+	}
+	return out;
+}
+
+function toStandaloneArrayBuffer(data: Uint8Array): ArrayBuffer {
+	if (
+		data.byteOffset === 0 &&
+		data.byteLength === data.buffer.byteLength &&
+		data.buffer instanceof ArrayBuffer
+	) {
+		return data.buffer;
+	}
+	const copy = new Uint8Array(data.byteLength);
+	copy.set(data);
+	return copy.buffer;
+}
+
+function getBlobStreamReader(source: Blob): ReadableStreamDefaultReader<Uint8Array> | null {
+	if (typeof source.stream === "function") {
+		return source.stream().getReader();
+	}
+	return null;
+}
+
+/**
+ * Streams a ZIP archive entry-by-entry through `fflate.Unzip` without loading the
+ * full compressed archive or an entire unpacked dictionary into RAM at once.
+ */
+export async function streamUnzipDicomZip(
+	source: ArrayBuffer | Blob,
+	options: StreamUnzipDicomZipOptions,
+): Promise<{ readonly totalEntries: number; readonly processedEntries: number }> {
+	const { shouldIncludeEntry, onEntry, onProgress, signal } = options;
+	const chunkSize = Math.max(64 * 1024, options.chunkSizeBytes ?? DEFAULT_ZIP_CHUNK_SIZE);
+	const totalBytes = source instanceof Blob ? source.size : source.byteLength;
+	throwIfDicomAborted(signal);
+
+	let totalEntries = 0;
+	let processedEntries = 0;
+
+	await new Promise<void>((resolve, reject) => {
+		const unzipper = new fflate.Unzip();
+		try {
+			unzipper.register(fflate.AsyncUnzipInflate);
+		} catch (registerErr) {
+			clientLogger.debug("[realDicomZipLoader] AsyncUnzipInflate unavailable, using sync UnzipInflate", registerErr, {
+				module: "realDicomZipLoader",
+			});
+			unzipper.register(fflate.UnzipInflate);
+		}
+
+		let activeTasks = 0;
+		let streamEnded = false;
+		let settled = false;
+		let activeReader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+
+		const cancelReaderQuietly = () => {
+			if (!activeReader) return;
+			const reader = activeReader;
+			activeReader = null;
+			void reader.cancel(createDicomAbortError()).catch((cancelErr: unknown) => {
+				clientLogger.debug("[realDicomZipLoader] Stream reader cancel rejected", cancelErr, {
+					module: "realDicomZipLoader",
+				});
+			});
+		};
+
+		const cleanupAbort = () => {
+			if (signal) {
+				signal.removeEventListener("abort", onAbort);
+			}
+		};
+
+		const fail = (err: unknown) => {
+			if (settled) return;
+			settled = true;
+			cleanupAbort();
+			cancelReaderQuietly();
+			reject(err instanceof Error ? err : new Error(String(err)));
+		};
+
+		const checkDone = () => {
+			if (!settled && streamEnded && activeTasks === 0) {
+				settled = true;
+				cleanupAbort();
+				activeReader = null;
+				resolve();
+			}
+		};
+
+		const onAbort = () => {
+			fail(createDicomAbortError());
+		};
+		signal?.addEventListener("abort", onAbort, { once: true });
+
+		unzipper.onfile = (file: fflate.UnzipFile) => {
+			if (settled) return;
+			totalEntries += 1;
+			if (shouldIncludeEntry && !shouldIncludeEntry(file.name)) {
+				return;
+			}
+			activeTasks += 1;
+			let chunks: Uint8Array[] = [];
+			file.ondata = (err: fflate.FlateError | null, chunk: Uint8Array, final: boolean) => {
+				if (settled) {
+					chunks = [];
+					return;
+				}
+				if (signal?.aborted) {
+					chunks = [];
+					activeTasks -= 1;
+					fail(createDicomAbortError());
+					return;
+				}
+				if (err) {
+					chunks = [];
+					activeTasks -= 1;
+					fail(err);
+					return;
+				}
+				if (chunk && chunk.length > 0) {
+					chunks.push(chunk);
+				}
+				if (final) {
+					const entryData = materializeStandaloneUint8Array(chunks);
+					chunks = [];
+					try {
+						const maybePromise = onEntry(file.name, entryData);
+						if (maybePromise && typeof maybePromise.then === "function") {
+							void maybePromise.then(
+								() => {
+									processedEntries += 1;
+									activeTasks -= 1;
+									checkDone();
+								},
+								(entryErr: unknown) => {
+									activeTasks -= 1;
+									fail(entryErr);
+								},
+							);
+							return;
+						}
+						processedEntries += 1;
+					} catch (entryErr) {
+						activeTasks -= 1;
+						fail(entryErr);
+						return;
+					}
+					activeTasks -= 1;
+					checkDone();
+				}
+			};
+			try {
+				file.start();
+			} catch (startErr) {
+				chunks = [];
+				activeTasks -= 1;
+				fail(startErr);
+			}
+		};
+
+		const pump = async () => {
+			if (source instanceof Blob) {
+				const reader = getBlobStreamReader(source);
+				if (reader) {
+					activeReader = reader;
+					let loadedBytes = 0;
+					try {
+						while (!settled) {
+							throwIfDicomAborted(signal);
+							const { done, value } = await reader.read();
+							if (settled) break;
+							if (done) {
+								unzipper.push(new Uint8Array(0), true);
+								break;
+							}
+							if (value && value.byteLength > 0) {
+								unzipper.push(value, false);
+								loadedBytes += value.byteLength;
+								onProgress?.(loadedBytes, totalBytes, processedEntries);
+								await yieldToEventLoop();
+							}
+						}
+					} finally {
+						if (activeReader === reader) {
+							activeReader = null;
+						}
+						reader.releaseLock();
+					}
+				} else {
+					if (totalBytes === 0) {
+						unzipper.push(new Uint8Array(0), true);
+					} else {
+						for (let offset = 0; offset < totalBytes && !settled; offset += chunkSize) {
+							throwIfDicomAborted(signal);
+							const end = Math.min(offset + chunkSize, totalBytes);
+							const chunkBuf = await source.slice(offset, end).arrayBuffer();
+							if (settled) break;
+							unzipper.push(new Uint8Array(chunkBuf), end >= totalBytes);
+							onProgress?.(end, totalBytes, processedEntries);
+							await yieldToEventLoop();
+						}
+					}
+				}
+			} else {
+				let zipBytes: Uint8Array | null = new Uint8Array(source);
+				if (totalBytes === 0) {
+					unzipper.push(new Uint8Array(0), true);
+				} else {
+					for (let offset = 0; offset < totalBytes && !settled; offset += chunkSize) {
+						throwIfDicomAborted(signal);
+						const end = Math.min(offset + chunkSize, totalBytes);
+						unzipper.push(zipBytes.subarray(offset, end), end >= totalBytes);
+						onProgress?.(end, totalBytes, processedEntries);
+						await yieldToEventLoop();
+					}
+				}
+				zipBytes = null;
+			}
+			streamEnded = true;
+			checkDone();
+		};
+
+		void pump().catch(fail);
+	});
+
+	return { totalEntries, processedEntries };
 }
 
 export async function buildVolumeFromDicomZip(
-	zipBuffer: ArrayBuffer,
+	zipSource: ArrayBuffer | Blob,
 	options?: ((percent: number, message: string) => void) | DicomVolumeIngestionOptions,
 ): Promise<CbctVoxelVolume> {
 	const onProgress = typeof options === "function" ? options : options?.onProgress;
@@ -87,67 +364,24 @@ export async function buildVolumeFromDicomZip(
 	throwIfDicomAborted(signal);
 	onProgress?.(2, "Распаковка архива КТ…");
 
-	const zipBytes = new Uint8Array(zipBuffer);
-	const totalBytes = zipBytes.length;
 	const items: Array<{ buffer: ArrayBuffer; fileName: string }> = [];
-
-	await new Promise<void>((resolve, reject) => {
-		const unzipper = new fflate.Unzip();
-		try { unzipper.register(fflate.AsyncUnzipInflate); } catch { unzipper.register(fflate.UnzipInflate); }
-
-		let activeFiles = 0;
-		let streamEnded = false;
-		const checkDone = () => { if (streamEnded && activeFiles === 0) resolve(); };
-
-		unzipper.onfile = (file: fflate.UnzipFile) => {
-			if (!isDicomEntry(file.name)) return;
-			activeFiles++;
-			let chunks: Uint8Array[] = [];
-			file.ondata = (err: fflate.FlateError | null, chunk: Uint8Array, final: boolean) => {
-				if (signal?.aborted) { activeFiles--; chunks = []; reject(err ?? new Error("Загрузка исследования отменена")); return; }
-				if (err) { activeFiles--; chunks = []; reject(err); return; }
-				if (chunk?.length) chunks.push(chunk);
-				if (final) {
-					let buffer: ArrayBuffer;
-					if (chunks.length === 1 && chunks[0]) {
-						const only = chunks[0];
-						if (only.byteOffset === 0 && only.byteLength === only.buffer.byteLength && only.buffer instanceof ArrayBuffer) {
-							buffer = only.buffer;
-						} else {
-							const copy = new Uint8Array(only.byteLength);
-							copy.set(only);
-							buffer = copy.buffer;
-						}
-					} else {
-						const totalLen = chunks.reduce((acc, c) => acc + c.length, 0);
-						const u8 = new Uint8Array(totalLen);
-						let offset = 0;
-						for (const c of chunks) { u8.set(c, offset); offset += c.length; }
-						buffer = u8.buffer;
-					}
-					items.push({ buffer, fileName: file.name });
-					chunks = [];
-					activeFiles--;
-					checkDone();
-				}
-			};
-			file.start();
-		};
-
-		const CHUNK_SIZE = 2 * 1024 * 1024;
-		(async () => {
-			for (let offset = 0; offset < totalBytes; offset += CHUNK_SIZE) {
-				throwIfDicomAborted(signal);
-				const end = Math.min(offset + CHUNK_SIZE, totalBytes);
-				unzipper.push(zipBytes.subarray(offset, end), end >= totalBytes);
-				const pct = Math.round(5 + (end / Math.max(1, totalBytes)) * 30);
-				onProgress?.(pct, `Распаковка архива КТ: ${pct}% (срезов: ${items.length})`);
-				await yieldToEventLoop();
-			}
-			streamEnded = true;
-			checkDone();
-		})().catch(reject);
-	});
+	try {
+		await streamUnzipDicomZip(zipSource, {
+			shouldIncludeEntry: isDicomEntry,
+			signal,
+			onEntry: (fileName, data) => {
+				items.push({ buffer: toStandaloneArrayBuffer(data), fileName });
+			},
+			onProgress: (loadedBytes, totalBytes, entryCount) => {
+				const denom = Math.max(1, totalBytes);
+				const pct = Math.min(35, Math.round(5 + (loadedBytes / denom) * 30));
+				onProgress?.(pct, `Распаковка архива КТ: ${pct}% (срезов: ${entryCount})`);
+			},
+		});
+	} catch (err) {
+		items.length = 0;
+		throw err;
+	}
 
 	if (items.length === 0) throw new Error("В переданном ZIP-архиве не найдено файлов DICOM (.dcm)");
 	onProgress?.(35, `Распаковано ${items.length} срезов КТ. Построение 3D объема...`);
@@ -155,7 +389,9 @@ export async function buildVolumeFromDicomZip(
 	const chainedOptions: DicomVolumeIngestionOptions = typeof options === "object" && options !== null ? { ...options } : {};
 	chainedOptions.onProgress = (subPct, msg) => onProgress?.(Math.round(35 + subPct * 0.65), msg);
 
-	const volume = await buildVolumeFromDicomBuffers(items, chainedOptions);
-	items.length = 0;
-	return volume;
+	try {
+		return await buildVolumeFromDicomBuffers(items, chainedOptions);
+	} finally {
+		items.length = 0;
+	}
 }

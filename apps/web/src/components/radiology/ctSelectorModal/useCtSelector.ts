@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import * as fflate from "fflate";
 import { showToast } from "../../GlobalToast";
 import { fetchImagingStudiesApi } from "../../../services/imagingApi";
 import { logger } from "../../../utils/logger";
@@ -12,6 +11,8 @@ import {
 	isDicomdirEntry,
 	sortDicomEntries,
 } from "../../dicom/dicomArchiveFilter";
+import { trackCbctObjectUrl, untrackCbctObjectUrl } from "../cbctMemoryPurge";
+import { streamUnzipDicomZip } from "../dicomLoader/realDicomZipLoader";
 import {
 	detectExternalCtViewers,
 	isDesktopApp,
@@ -23,7 +24,36 @@ import {
 } from "../../../native/desktopBridge";
 import type { CtLaunchMode, CtRecentStudyItem, CtSelectorModalProps } from "./types";
 
-const BATCH_PROCESSING_CHUNK_SIZE = 50;
+function createFileFromUint8Array(data: Uint8Array, fileName: string): File {
+	const part: BlobPart =
+		data.byteOffset === 0 &&
+		data.byteLength === data.buffer.byteLength &&
+		data.buffer instanceof ArrayBuffer
+			? data.buffer
+			: new Uint8Array(data);
+	return new File([part], fileName);
+}
+
+function isAbortError(err: unknown): boolean {
+	return err instanceof Error && err.name === "AbortError";
+}
+
+function shouldIncludeZipEntryPath(fileName: string): boolean {
+	const lower = fileName.toLowerCase();
+	if (
+		lower.endsWith("/") ||
+		lower.includes("__macosx") ||
+		lower.includes("/._") ||
+		lower.includes("\\._") ||
+		lower.startsWith("._") ||
+		lower.endsWith(".ds_store") ||
+		lower.endsWith("thumbs.db") ||
+		lower.endsWith("desktop.ini")
+	) {
+		return false;
+	}
+	return !isDicomdirEntry(fileName);
+}
 
 function readStudyStringField(study: unknown, key: "id" | "storagePath"): string | undefined {
 	if (!study || typeof study !== "object") return undefined;
@@ -102,18 +132,29 @@ export function useCtSelector(props: CtSelectorModalProps) {
 	// Initial load + AbortController + DICOM memory cleanup on cancel/unmount
 	const launchedInCrmRef = useRef(false);
 	const fallbackBlobUrlsRef = useRef<Set<string>>(new Set());
+	const zipAbortControllerRef = useRef<AbortController | null>(null);
+	const isMountedRef = useRef(true);
 
 	const revokeFallbackBlobUrls = useCallback(() => {
-		if (typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
-			for (const url of fallbackBlobUrlsRef.current) {
+		for (const url of fallbackBlobUrlsRef.current) {
+			if (typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
 				URL.revokeObjectURL(url);
 			}
+			untrackCbctObjectUrl(url);
 		}
 		fallbackBlobUrlsRef.current.clear();
 	}, []);
 
+	const abortActiveZipExtraction = useCallback(() => {
+		if (zipAbortControllerRef.current && !zipAbortControllerRef.current.signal.aborted) {
+			zipAbortControllerRef.current.abort();
+		}
+		zipAbortControllerRef.current = null;
+	}, []);
+
 	useEffect(() => {
 		if (!isOpen) {
+			abortActiveZipExtraction();
 			if (!launchedInCrmRef.current) {
 				purgeDicomImageLoader();
 				revokeFallbackBlobUrls();
@@ -171,16 +212,19 @@ export function useCtSelector(props: CtSelectorModalProps) {
 		return () => {
 			abortController.abort();
 		};
-	}, [isOpen, refreshDownloads, patientId, propStudies, revokeFallbackBlobUrls]);
+	}, [isOpen, refreshDownloads, patientId, propStudies, revokeFallbackBlobUrls, abortActiveZipExtraction]);
 
 	useEffect(() => {
+		isMountedRef.current = true;
 		return () => {
+			isMountedRef.current = false;
+			abortActiveZipExtraction();
 			if (!launchedInCrmRef.current) {
 				purgeDicomImageLoader();
 				revokeFallbackBlobUrls();
 			}
 		};
-	}, [revokeFallbackBlobUrls]);
+	}, [revokeFallbackBlobUrls, abortActiveZipExtraction]);
 
 	// Close on Escape
 	useEffect(() => {
@@ -290,7 +334,7 @@ export function useCtSelector(props: CtSelectorModalProps) {
 						try {
 							let id = dicomLoader?.wadouri?.fileManager?.add(file);
 							if (!id) {
-								id = URL.createObjectURL(file);
+								id = trackCbctObjectUrl(URL.createObjectURL(file));
 								fallbackBlobUrlsRef.current.add(id);
 							}
 							imageIds.push(id);
@@ -329,126 +373,116 @@ export function useCtSelector(props: CtSelectorModalProps) {
 		[launchStudy],
 	);
 
-	// Process ZIP archive
+	// Process ZIP archive via streaming fflate.Unzip (never loads full compressed ZIP into RAM)
 	const processZipFile = useCallback(
 		async (zipFile: File) => {
+			abortActiveZipExtraction();
+			const abortController = new AbortController();
+			zipAbortControllerRef.current = abortController;
+
 			setIsExtracting(true);
 			setExtractionStatus(`Распаковка архива КТ: ${zipFile.name}...`);
 			setExtractionPercent(0);
 
-			let archiveBuffer: Uint8Array | null = null;
+			const loadedEntries: Array<{ name: string; imageId: string }> = [];
+			const createdFallbackUrls: string[] = [];
+			let committedToCrm = false;
+			let lastProgressUiMs = 0;
+
 			try {
-				archiveBuffer = new Uint8Array(await zipFile.arrayBuffer());
-			} catch (err) {
-				logger.error("[CtSelectorModal] ArrayBuffer failed:", err);
-				showToast("Не удалось прочитать файл архива", "error");
-				setIsExtracting(false);
-				return;
-			}
+				const dicomLoader = await getDicomImageLoader();
+				if (abortController.signal.aborted || !isMountedRef.current) {
+					return;
+				}
 
-			const bufferToUnzip = archiveBuffer;
-			if (!bufferToUnzip) {
-				setIsExtracting(false);
-				return;
-			}
-
-			return new Promise<void>((resolve) => {
-				fflate.unzip(bufferToUnzip, async (err: fflate.FlateError | null, unzipped: fflate.Unzipped) => {
-					archiveBuffer = null; // Free compressed memory
-					if (err) {
-						logger.error("[CtSelectorModal] Unzip error:", err);
-						showToast("Повреждённый ZIP-архив КТ. Проверьте целостность файла.", "error");
-						setIsExtracting(false);
-						setExtractionPercent(null);
-						resolve();
-						return;
-					}
-
-					const entries = sortDicomEntries(Object.keys(unzipped));
-					const totalFiles = entries.length;
-
-					if (totalFiles === 0) {
-						showToast("Архив пуст или не содержит файлов", "error");
-						setIsExtracting(false);
-						resolve();
-						return;
-					}
-
-					const imageIds: string[] = [];
-					let currentIndex = 0;
-					const dicomLoader = await getDicomImageLoader();
-
-					const processNextBatch = () => {
-						const batchEnd = Math.min(
-							currentIndex + BATCH_PROCESSING_CHUNK_SIZE,
-							totalFiles,
-						);
-
-						for (let i = currentIndex; i < batchEnd; i++) {
-							const filename = entries[i];
-							if (!filename) continue;
-
-							if (isDicomdirEntry(filename)) {
-								delete unzipped[filename];
-								continue;
-							}
-
-							const fileData = unzipped[filename];
-							if (!fileData) continue;
-
-							if (isDicomEntry(filename, fileData)) {
-								const file = new File([new Uint8Array(fileData)], filename);
-								let id = dicomLoader?.wadouri?.fileManager?.add(file);
-								if (!id) {
-									id = URL.createObjectURL(file);
-									fallbackBlobUrlsRef.current.add(id);
-								}
-								imageIds.push(id);
-							}
-							delete unzipped[filename]; // Zero-leak GC
+				await streamUnzipDicomZip(zipFile, {
+					shouldIncludeEntry: shouldIncludeZipEntryPath,
+					signal: abortController.signal,
+					onEntry: (filename, fileData) => {
+						if (!isDicomEntry(filename, fileData)) return;
+						const file = createFileFromUint8Array(fileData, filename);
+						let id = dicomLoader?.wadouri?.fileManager?.add(file);
+						if (!id) {
+							id = trackCbctObjectUrl(URL.createObjectURL(file));
+							fallbackBlobUrlsRef.current.add(id);
+							createdFallbackUrls.push(id);
 						}
-
-						currentIndex = batchEnd;
-						const pct = Math.round((currentIndex / totalFiles) * 100);
+						loadedEntries.push({ name: filename, imageId: id });
+					},
+					onProgress: (loadedBytes, totalBytes, entryCount) => {
+						if (!isMountedRef.current || abortController.signal.aborted) return;
+						const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+						if (nowMs - lastProgressUiMs < 60 && loadedBytes < totalBytes) return;
+						lastProgressUiMs = nowMs;
+						const pct = totalBytes > 0 ? Math.min(100, Math.round((loadedBytes / totalBytes) * 100)) : 0;
 						setExtractionPercent(pct);
 						setExtractionStatus(
-							`Обработка срезов КЛКТ: ${currentIndex}/${totalFiles} (найдено ${imageIds.length} DICOM)...`,
+							`Обработка срезов КЛКТ: ${pct}% (обработано ${entryCount}, найдено ${loadedEntries.length} DICOM)...`,
 						);
-
-						if (currentIndex < totalFiles) {
-							setTimeout(processNextBatch, 0);
-						} else {
-							setIsExtracting(false);
-							setExtractionPercent(null);
-							setExtractionStatus("");
-
-							if (imageIds.length === 0) {
-								showToast(
-									"В архиве не найдено корректных срезов КТ/DICOM. Убедитесь, что это архив томограммы.",
-									"error",
-								);
-								resolve();
-								return;
-							}
-
-							showToast(`Распаковано и загружено ${imageIds.length} срезов КТ`, "success");
-							const studyMeta = {
-								id: `zip-${Date.now()}`,
-								title: `КТ из архива: ${zipFile.name} (${imageIds.length} срезов)`,
-								kind: "cbct",
-								sliceCount: imageIds.length,
-								capturedAt: new Date().toISOString(),
-							};
-
-							void launchStudy(studyMeta, imageIds).then(() => resolve());
-						}
-					};
-
-					processNextBatch();
+					},
 				});
-			});
+
+				if (abortController.signal.aborted || !isMountedRef.current) {
+					loadedEntries.length = 0;
+					return;
+				}
+
+				const imageIds = sortDicomEntries(loadedEntries).map((entry) => entry.imageId);
+				loadedEntries.length = 0;
+
+				setIsExtracting(false);
+				setExtractionPercent(null);
+				setExtractionStatus("");
+
+				if (imageIds.length === 0) {
+					showToast(
+						"В архиве не найдено корректных срезов КТ/DICOM. Убедитесь, что это архив томограммы.",
+						"error",
+					);
+					return;
+				}
+
+				showToast(`Распаковано и загружено ${imageIds.length} срезов КТ`, "success");
+				const studyMeta = {
+					id: `zip-${Date.now()}`,
+					title: `КТ из архива: ${zipFile.name} (${imageIds.length} срезов)`,
+					kind: "cbct",
+					sliceCount: imageIds.length,
+					capturedAt: new Date().toISOString(),
+				};
+
+				committedToCrm = launchMode === "crm_window";
+				await launchStudy(studyMeta, imageIds);
+			} catch (err) {
+				loadedEntries.length = 0;
+				if (abortController.signal.aborted || isAbortError(err)) {
+					return;
+				}
+				logger.error("[CtSelectorModal] Unzip error:", err);
+				if (isMountedRef.current) {
+					showToast("Повреждённый ZIP-архив КТ. Проверьте целостность файла.", "error");
+				}
+			} finally {
+				if (!committedToCrm && !launchedInCrmRef.current && createdFallbackUrls.length > 0) {
+					for (const url of createdFallbackUrls) {
+						if (typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+							URL.revokeObjectURL(url);
+						}
+						fallbackBlobUrlsRef.current.delete(url);
+						untrackCbctObjectUrl(url);
+					}
+				}
+				if (zipAbortControllerRef.current === abortController) {
+					zipAbortControllerRef.current = null;
+				}
+				if (isMountedRef.current) {
+					setIsExtracting(false);
+					setExtractionPercent(null);
+					setExtractionStatus("");
+				}
+			}
 		},
-		[launchStudy],
+		[abortActiveZipExtraction, launchMode, launchStudy],
 	);
 
 	// Drag & Drop handlers
