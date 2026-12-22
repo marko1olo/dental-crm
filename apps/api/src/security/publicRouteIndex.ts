@@ -1,7 +1,18 @@
 import crypto from "node:crypto";
-import { and, eq, gt, lt, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, lt, sql } from "drizzle-orm";
 import { dbRaw } from "../db/client.js";
 import { publicRouteIndex } from "../db/schema.js";
+import { createApiLogger } from "../observability/logger.js";
+import {
+	derivePurposeSubkey,
+	deriveTenantDomainKey,
+	resolveBackupDecryptionKeys,
+} from "./keyRing.js";
+
+const publicRouteIndexLog = createApiLogger("publicRouteIndex");
+const PUBLIC_ROUTE_PEPPER_PURPOSE = "public_route_index";
+const PUBLIC_ROUTE_PEPPER_SCOPE = "v1";
+const PUBLIC_ROUTE_PEPPER_ENV_NAMES = ["DENTE_PUBLIC_ROUTE_PEPPER"] as const;
 
 export type PublicRouteIndexKind =
 	| "budget_token"
@@ -46,7 +57,74 @@ export type PublicRouteIndexLookupResult =
 			readonly status: "not_found";
 	  };
 
-export function computePublicRouteTokenHash(
+export function getActivePublicRoutePepper(): Buffer {
+	return deriveTenantDomainKey(
+		PUBLIC_ROUTE_PEPPER_PURPOSE,
+		PUBLIC_ROUTE_PEPPER_SCOPE,
+		{ envNames: PUBLIC_ROUTE_PEPPER_ENV_NAMES },
+	);
+}
+
+export function getActivePublicRoutePepperSetting(): string {
+	return `hex:${getActivePublicRoutePepper().toString("hex")}`;
+}
+
+export function resolvePublicRoutePepperCandidates(): readonly Buffer[] {
+	const peppers: Buffer[] = [];
+	const seenHex = new Set<string>();
+	const addPepper = (buf: Buffer): void => {
+		const hex = buf.toString("hex");
+		if (seenHex.has(hex)) return;
+		seenHex.add(hex);
+		peppers.push(buf);
+	};
+
+	addPepper(getActivePublicRoutePepper());
+
+	const rawPrevious = process.env.DENTE_PUBLIC_ROUTE_PEPPER_PREVIOUS?.trim();
+	if (rawPrevious) {
+		for (const item of rawPrevious.split(",")) {
+			const trimmed = item.trim();
+			if (trimmed.length >= 16) {
+				addPepper(
+					deriveTenantDomainKey(
+						PUBLIC_ROUTE_PEPPER_PURPOSE,
+						PUBLIC_ROUTE_PEPPER_SCOPE,
+						{ explicitSecret: trimmed },
+					),
+				);
+			}
+		}
+	}
+
+	for (const masterKey of resolveBackupDecryptionKeys()) {
+		const derived = crypto
+			.createHmac(
+				"sha256",
+				derivePurposeSubkey(masterKey, PUBLIC_ROUTE_PEPPER_PURPOSE),
+			)
+			.update(`${PUBLIC_ROUTE_PEPPER_PURPOSE}:${PUBLIC_ROUTE_PEPPER_SCOPE}`)
+			.digest();
+		addPepper(derived);
+	}
+
+	return peppers;
+}
+
+export function computePublicRouteTokenHmac(
+	kind: PublicRouteIndexKind,
+	rawToken: string,
+	pepper: Buffer | string = getActivePublicRoutePepper(),
+): string {
+	const keyBuf = Buffer.isBuffer(pepper) ? pepper : Buffer.from(pepper, "utf8");
+	const digest = crypto
+		.createHmac("sha256", keyBuf)
+		.update(`${kind}:${rawToken.trim()}`, "utf8")
+		.digest("hex");
+	return `hmac_v1:${digest}`;
+}
+
+export function computeLegacyPublicRouteTokenHash(
 	kind: PublicRouteIndexKind,
 	rawToken: string,
 ): string {
@@ -54,6 +132,13 @@ export function computePublicRouteTokenHash(
 		.createHash("sha256")
 		.update(`${kind}:${rawToken.trim()}`, "utf8")
 		.digest("hex");
+}
+
+export function computePublicRouteTokenHash(
+	kind: PublicRouteIndexKind,
+	rawToken: string,
+): string {
+	return computePublicRouteTokenHmac(kind, rawToken);
 }
 
 function isPlainRecord(val: unknown): val is Record<string, unknown> {
@@ -84,12 +169,19 @@ export async function resolvePublicRouteIndex(
 ): Promise<PublicRouteIndexLookupResult> {
 	const clean = rawToken.trim();
 	if (!clean) return { status: "not_found" };
-	const tokenHash = computePublicRouteTokenHash(kind, clean);
 
-	const row = await dbRaw.transaction(
-		async (tx) => {
-			const [found] = await tx
+	const peppers = resolvePublicRoutePepperCandidates();
+	const hmacCandidates = peppers.map((pepper) =>
+		computePublicRouteTokenHmac(kind, clean, pepper),
+	);
+	const legacyHash = computeLegacyPublicRouteTokenHash(kind, clean);
+	const orderedCandidates = [...new Set([...hmacCandidates, legacyHash])];
+
+	const rows = await dbRaw.transaction(
+		async (tx) =>
+			tx
 				.select({
+					tokenHash: publicRouteIndex.tokenHash,
 					organizationId: publicRouteIndex.organizationId,
 					resourceId: publicRouteIndex.resourceId,
 					metadataJson: publicRouteIndex.metadataJson,
@@ -98,20 +190,36 @@ export async function resolvePublicRouteIndex(
 				.from(publicRouteIndex)
 				.where(
 					and(
-						eq(publicRouteIndex.tokenHash, tokenHash),
 						eq(publicRouteIndex.kind, kind),
+						inArray(publicRouteIndex.tokenHash, orderedCandidates),
 					),
-				)
-				.limit(1);
-			return found ?? null;
-		},
+				),
 		{
 			isolationLevel: "read committed",
 			accessMode: "read only",
 		},
 	);
 
+	if (rows.length === 0) return { status: "not_found" };
+
+	const byHash = new Map(rows.map((r) => [r.tokenHash, r]));
+	let row: (typeof rows)[number] | null = null;
+	for (const candidateHash of orderedCandidates) {
+		const matched = byHash.get(candidateHash);
+		if (matched) {
+			row = matched;
+			break;
+		}
+	}
 	if (!row) return { status: "not_found" };
+
+	if (row.tokenHash === legacyHash && !hmacCandidates.includes(row.tokenHash)) {
+		publicRouteIndexLog.info(
+			{ kind, legacyHashFallback: true },
+			"[publicRouteIndex] Resolved token via legacy SHA-256 fallback",
+		);
+	}
+
 	const effectiveActiveAt = options.activeAt ?? new Date();
 	if (row.expiresAt && row.expiresAt <= effectiveActiveAt) {
 		return { status: "not_found" };
@@ -145,8 +253,12 @@ export async function upsertPublicRouteIndex(input: {
 	const clean = input.rawToken.trim();
 	if (!clean || !input.organizationId) return;
 	const metadataJsonStr = JSON.stringify(input.metadataJson ?? {});
+	const pepperSetting = getActivePublicRoutePepperSetting();
 	await dbRaw.transaction(
 		async (tx) => {
+			await tx.execute(
+				sql`SELECT set_config('app.public_route_pepper', ${pepperSetting}, true)`,
+			);
 			await tx.execute(
 				sql`SELECT public.dente_upsert_public_route_index(${input.kind}::text, ${clean}::text, ${input.organizationId}::uuid, ${input.resourceId ?? null}::uuid, ${metadataJsonStr}::jsonb, ${input.expiresAt ?? null}::timestamptz)`,
 			);
@@ -165,11 +277,23 @@ export async function deletePublicRouteIndex(
 ): Promise<void> {
 	const clean = rawToken.trim();
 	if (!clean || !organizationId) return;
+	const pepperSetting = getActivePublicRoutePepperSetting();
+	const previousHashes = resolvePublicRoutePepperCandidates()
+		.slice(1)
+		.map((pepper) => computePublicRouteTokenHmac(kind, clean, pepper));
 	await dbRaw.transaction(
 		async (tx) => {
 			await tx.execute(
+				sql`SELECT set_config('app.public_route_pepper', ${pepperSetting}, true)`,
+			);
+			await tx.execute(
 				sql`SELECT public.dente_remove_public_route_index(${kind}::text, ${clean}::text, ${organizationId}::uuid)`,
 			);
+			for (const prevHash of previousHashes) {
+				await tx.execute(
+					sql`SELECT public.dente_remove_public_route_index_by_hash(${prevHash}::text, ${organizationId}::uuid)`,
+				);
+			}
 		},
 		{
 			isolationLevel: "read committed",

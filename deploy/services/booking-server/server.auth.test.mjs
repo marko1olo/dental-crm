@@ -456,6 +456,19 @@ describe("B7: Hardening booking-server (CORS, Path Traversal, Lab Auth)", () => 
 				body: JSON.stringify({ status: "invalid_status_xyz" }),
 			});
 			assert.strictEqual(badStatusPatch.status, 400);
+
+			// 4. W71: zero synthetic Moscow clinic defaults and zero fake emoji doctors
+			const clinicInfo = await allowedCors.json();
+			assert.strictEqual(clinicInfo.address, "");
+			assert.strictEqual(clinicInfo.phone, "");
+			assert.strictEqual(clinicInfo.name, "");
+			assert.ok(!JSON.stringify(clinicInfo).includes("Профсоюзная"));
+			assert.ok(!JSON.stringify(clinicInfo).includes("123-45-67"));
+
+			const doctorsRes = await fetch(`http://127.0.0.1:${handle.port}/api/booking/doctors`);
+			assert.strictEqual(doctorsRes.status, 200);
+			const doctorsList = await doctorsRes.json();
+			assert.deepStrictEqual(doctorsList, []);
 		} finally {
 			handle.stop();
 		}

@@ -27,28 +27,54 @@ import {
 import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import * as schema from "../../db/schema.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import { and, eq, inArray, desc, ne } from "drizzle-orm";
 import { mapImagingStudy } from "../../db/imaging/imagingMappers.js";
 import { recordStudySanpinDose } from "../../services/dicom/ingest/metadataParser.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { validateAndResolvePacsLocalFilePath } from "../../services/imaging/localPacsSanitizer.js";
 
-function rejectDoctorImagingAction(
+async function rejectDoctorImagingAction(
+	organizationId: string,
 	principal: VerifiedPrincipal | null,
+	request: import("fastify").FastifyRequest,
 	reply: import("fastify").FastifyReply,
 	protectedArea: string,
-): boolean {
-	if (principal?.role === "doctor") {
-		reply.code(403).send({
-			error: "DoctorsNotAllowed",
-			protectedArea,
-			message:
-				"Врачам это действие в программе клиники закрыто. " +
-				"Попросите администратора ресепшена, управляющего или владельца клиники выполнить его.",
-		});
-		return true;
+): Promise<boolean> {
+	if (principal?.role !== "doctor") {
+		return false;
 	}
-	return false;
+
+	let clinicMode: string | null = null;
+	try {
+		clinicMode = await withTenantReadCtx(organizationId, async (tx) => {
+			const [org] = await tx
+				.select({ clinicMode: schema.organizations.clinicMode })
+				.from(schema.organizations)
+				.where(eq(schema.organizations.id, organizationId))
+				.limit(1);
+			return org?.clinicMode ?? null;
+		});
+	} catch (err: unknown) {
+		request.log?.warn?.(
+			{ err, organizationId, protectedArea },
+			"[dicomRoutes] Failed to read clinicMode while checking solo_doctor imaging access",
+		);
+	}
+
+	// В режиме одного кабинета (solo_doctor / one_chair) врач самостоятельно управляет приёмом и снимками.
+	if (clinicMode === "solo_doctor" || clinicMode === "one_chair") {
+		return false;
+	}
+
+	reply.code(403).send({
+		error: "DoctorsNotAllowed",
+		protectedArea,
+		message:
+			"Врачам это действие в программе клиники закрыто. " +
+			"Попросите администратора ресепшена, управляющего или владельца клиники выполнить его.",
+	});
+	return true;
 }
 
 const DICOM_AUTH_OPTIONS = {
@@ -127,7 +153,7 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 		permission: { anyOf: ["workstation.write", "settings.write"] },
 		authOptions: DICOM_AUTH_OPTIONS,
 		handler: async ({ organizationId, principal, request, reply }) => {
-			if (rejectDoctorImagingAction(principal, reply, "start dicom daemon")) return;
+			if (await rejectDoctorImagingAction(organizationId, principal, request, reply, "start dicom daemon")) return;
 
 			const currentStatus = dicomCrawlerDaemon.getStatus();
 			if (isDaemonOwnedByOtherTenant(currentStatus, organizationId)) {
@@ -166,7 +192,7 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 		permission: { anyOf: ["workstation.write", "settings.write"] },
 		authOptions: DICOM_AUTH_OPTIONS,
 		handler: async ({ organizationId, principal, request, reply }) => {
-			if (rejectDoctorImagingAction(principal, reply, "stop dicom daemon")) return;
+			if (await rejectDoctorImagingAction(organizationId, principal, request, reply, "stop dicom daemon")) return;
 
 			const currentStatus = dicomCrawlerDaemon.getStatus();
 			if (isDaemonOwnedByOtherTenant(currentStatus, organizationId)) {
@@ -270,7 +296,7 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 		permission: DICOM_WRITE_PERMISSION,
 		authOptions: DICOM_AUTH_OPTIONS,
 		handler: async ({ organizationId, principal, request, reply }) => {
-		if (rejectDoctorImagingAction(principal, reply, "configure dicom daemon")) return;
+		if (await rejectDoctorImagingAction(organizationId, principal, request, reply, "configure dicom daemon")) return;
 
 		const currentStatus = dicomCrawlerDaemon.getStatus();
 		if (isDaemonOwnedByOtherTenant(currentStatus, organizationId)) {

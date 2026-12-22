@@ -48,6 +48,12 @@ import { dicomStudyIngestService } from "../../services/dicom/dicomStudyIngestSe
 import { scanDicomServicesForAutoDraftDefaults } from "./dicomIngestGuardScanner.js";
 import { VatechDirectBridgeService } from "../../services/dicom/vatechDirectBridgeService.js";
 import { getPacsTenantStorageDir } from "../../services/imaging/localPacsSanitizer.js";
+import { registerDicomRoutes } from "../../routes/imaging/dicomRoutes.js";
+import { authTokenSecret } from "../../security/authSecret.js";
+import { CLINIC_TOKEN_HEADER, invalidateStaffSessionCache, STAFF_TOKEN_HEADER } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
+import { signToken } from "../../utils/cryptoHelper.js";
+import { createTenantTestApp } from "../support/tenantTestApp.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -934,6 +940,114 @@ describe("W71 / H-72 (MANDATE §4): Zero Phantom Draft Patients Across All Backg
 						),
 					);
 			});
+		}
+	});
+
+	test("9. W71 solo_doctor vs network_clinic RBAC in dicomRoutes: solo_doctor manages Watch Folder & pending queue, network_clinic doctor gets 403 DoctorsNotAllowed", async () => {
+		const SOLO_ORG = fixtureUuid(NS, 70);
+		const NET_ORG = fixtureUuid(NS, 71);
+		const SOLO_DOC = fixtureUuid(NS, 72);
+		const NET_DOC = fixtureUuid(NS, 73);
+
+		await purgeFixtureOrganizations([SOLO_ORG, NET_ORG]);
+		await withTenantWriteCtx(SOLO_ORG, async (tx) => {
+			await tx.insert(schema.organizations).values({
+				id: SOLO_ORG,
+				name: "W71 Соло Врач КТ",
+				clinicMode: "solo_doctor",
+			});
+			await tx.insert(schema.users).values({
+				id: SOLO_DOC,
+				organizationId: SOLO_ORG,
+				fullName: "Д-р Соло КТ",
+				role: "doctor",
+				isActive: true,
+			});
+		});
+		await withTenantWriteCtx(NET_ORG, async (tx) => {
+			await tx.insert(schema.organizations).values({
+				id: NET_ORG,
+				name: "W71 Сеть Клиник КТ",
+				clinicMode: "network_clinic",
+			});
+			await tx.insert(schema.users).values({
+				id: NET_DOC,
+				organizationId: NET_ORG,
+				fullName: "Д-р Сетевой КТ",
+				role: "doctor",
+				isActive: true,
+			});
+		});
+
+		const secret = authTokenSecret();
+		const soloClinicTok = signToken({ organizationId: SOLO_ORG }, secret, 3600);
+		const netClinicTok = signToken({ organizationId: NET_ORG }, secret, 3600);
+		const soloSess = await issueStaffSession({
+			organizationId: SOLO_ORG,
+			user: { id: SOLO_DOC, role: "doctor", fullName: "Д-р Соло КТ" },
+		});
+		const netSess = await issueStaffSession({
+			organizationId: NET_ORG,
+			user: { id: NET_DOC, role: "doctor", fullName: "Д-р Сетевой КТ" },
+		});
+
+		const app = createTenantTestApp();
+		await registerDicomRoutes(app);
+		await app.ready();
+
+		try {
+			// solo_doctor: allowed to configure Watch Folder and read pending queue
+			const soloConfigRes = await app.inject({
+				method: "POST",
+				url: "/api/imaging/daemon/config",
+				headers: {
+					[CLINIC_TOKEN_HEADER]: soloClinicTok,
+					[STAFF_TOKEN_HEADER]: soloSess.staffToken,
+					"content-type": "application/json",
+				},
+				payload: { autoUnpack: true, enabled: false },
+			});
+			assert.equal(soloConfigRes.statusCode, 200, `solo_doctor must be allowed to configure daemon: ${soloConfigRes.body}`);
+
+			const soloPendingRes = await app.inject({
+				method: "GET",
+				url: "/api/imaging/daemon/pending",
+				headers: {
+					[CLINIC_TOKEN_HEADER]: soloClinicTok,
+					[STAFF_TOKEN_HEADER]: soloSess.staffToken,
+				},
+			});
+			assert.equal(soloPendingRes.statusCode, 200, `solo_doctor must read pending queue: ${soloPendingRes.body}`);
+
+			// network_clinic: doctor stays blocked with 403 DoctorsNotAllowed on daemon management
+			const netConfigRes = await app.inject({
+				method: "POST",
+				url: "/api/imaging/daemon/config",
+				headers: {
+					[CLINIC_TOKEN_HEADER]: netClinicTok,
+					[STAFF_TOKEN_HEADER]: netSess.staffToken,
+					"content-type": "application/json",
+				},
+				payload: { autoUnpack: true },
+			});
+			assert.equal(netConfigRes.statusCode, 403, `network_clinic doctor must get 403: ${netConfigRes.body}`);
+			assert.equal(netConfigRes.json().error, "DoctorsNotAllowed");
+
+			const netStartRes = await app.inject({
+				method: "POST",
+				url: "/api/imaging/daemon/start",
+				headers: {
+					[CLINIC_TOKEN_HEADER]: netClinicTok,
+					[STAFF_TOKEN_HEADER]: netSess.staffToken,
+				},
+			});
+			assert.equal(netStartRes.statusCode, 403, `network_clinic doctor must get 403 on start: ${netStartRes.body}`);
+			assert.equal(netStartRes.json().error, "DoctorsNotAllowed");
+		} finally {
+			invalidateStaffSessionCache(SOLO_DOC, SOLO_ORG);
+			invalidateStaffSessionCache(NET_DOC, NET_ORG);
+			await app.close();
+			await purgeFixtureOrganizations([SOLO_ORG, NET_ORG]);
 		}
 	});
 });

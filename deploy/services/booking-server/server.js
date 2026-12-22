@@ -34,59 +34,40 @@ if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
 
-// Clinic Metadata
+// Clinic Metadata (no synthetic Moscow defaults in production)
 const CLINIC_INFO = {
-  name: process.env.CLINIC_NAME || "Стоматологическая клиника ДЕНТЕ",
-  phone: process.env.CLINIC_PHONE || "+7 (495) 123-45-67",
-  address: process.env.CLINIC_ADDRESS || "г. Москва, ул. Профсоюзная, д. 45",
-  workHours: process.env.CLINIC_WORK_HOURS || "Пн-Вс: 09:00 — 21:00",
-  timezone: process.env.CLINIC_TIMEZONE || "Europe/Moscow",
-  website: process.env.CLINIC_WEBSITE || `https://${DOMAIN}`,
+  name: process.env.CLINIC_NAME?.trim() || "",
+  phone: process.env.CLINIC_PHONE?.trim() || "",
+  address: process.env.CLINIC_ADDRESS?.trim() || "",
+  workHours: process.env.CLINIC_WORK_HOURS?.trim() || "",
+  timezone: process.env.CLINIC_TIMEZONE?.trim() || "Europe/Moscow",
+  website: process.env.CLINIC_WEBSITE?.trim() || `https://${DOMAIN}`,
 };
 
-// Initial Doctors Catalog
-const DOCTORS = [
-  {
-    id: "doc-1",
-    name: "Барабаш Сергей Владимирович",
-    specialty: "Главный врач, стоматолог-ортопед",
-    experienceYears: 16,
-    avatar: "👨‍⚕️",
-    badge: "Ортопедия и виниры"
-  },
-  {
-    id: "doc-2",
-    name: "Смирнова Елена Александровна",
-    specialty: "Стоматолог-терапевт, эндодонтист",
-    experienceYears: 11,
-    avatar: "👩‍⚕️",
-    badge: "Лечение под микроскопом"
-  },
-  {
-    id: "doc-3",
-    name: "Кузнецов Дмитрий Игоревич",
-    specialty: "Хирург-имплантолог, ЧЛХ",
-    experienceYears: 14,
-    avatar: "👨‍⚕️",
-    badge: "All-on-4 / Имплантация"
-  },
-  {
-    id: "doc-4",
-    name: "Волкова Анна Михайловна",
-    specialty: "Стоматолог-ортодонт",
-    experienceYears: 9,
-    avatar: "👩‍⚕️",
-    badge: "Элайнеры и брекеты"
-  },
-  {
-    id: "doc-5",
-    name: "Морозова Ольга Сергеевна",
-    specialty: "Гигиенист, пародонтолог",
-    experienceYears: 8,
-    avatar: "👩‍⚕️",
-    badge: "Профгигиена и отбеливание"
+function loadConfiguredDoctors() {
+  const raw = process.env.CLINIC_DOCTORS_JSON?.trim();
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item) => item && typeof item === "object" && typeof item.id === "string" && typeof item.name === "string")
+      .map((item) => ({
+        id: item.id.trim(),
+        name: item.name.trim(),
+        specialty: typeof item.specialty === "string" ? item.specialty.trim() : "",
+        experienceYears: typeof item.experienceYears === "number" ? item.experienceYears : 0,
+        badge: typeof item.badge === "string" ? item.badge.trim() : "",
+      }))
+      .filter((item) => item.id.length > 0 && item.name.length > 0);
+  } catch (err) {
+    console.warn("[BookingServer] Ignoring invalid CLINIC_DOCTORS_JSON:", err instanceof Error ? err.message : String(err));
+    return [];
   }
-];
+}
+
+// Doctors Catalog (loaded from CLINIC_DOCTORS_JSON or clinic relay; empty by default)
+const DOCTORS = loadConfiguredDoctors();
 
 // Initialize Redis Client
 let redis = null;
@@ -381,7 +362,7 @@ app.addHook("onRequest", async (req, reply) => {
 
   // Fallback landing page if accessing via direct IP or main domain
   if (urlPath === "/" || urlPath === "/index.html") {
-    const safeClinicName = escapeHtml(CLINIC_INFO.name);
+    const safeClinicName = escapeHtml(CLINIC_INFO.name || "Онлайн-запись клиники");
     const safeDomain = escapeHtml(DOMAIN);
     reply.header("Content-Type", "text/html; charset=utf-8");
     return reply.send(`
@@ -537,16 +518,22 @@ app.post("/api/booking/book", async (req, reply) => {
     return reply.status(400).send({ error: "InvalidSlot", message: "Выберите дату и время приёма" });
   }
 
-  const doctor = DOCTORS.find((d) => d.id === doctorId) || DOCTORS[0];
+  const requestedDoctorId = typeof doctorId === "string" && doctorId.trim() ? doctorId.trim() : null;
+  const doctor = requestedDoctorId
+    ? DOCTORS.find((d) => d.id === requestedDoctorId) ?? null
+    : DOCTORS[0] ?? null;
+  if (requestedDoctorId && DOCTORS.length > 0 && !doctor) {
+    return reply.status(400).send({ error: "InvalidDoctor", message: "Выбранный врач не найден в списке клиники" });
+  }
   const bookingId = `DNT-${date.replace(/-/g, "")}-${Math.floor(1000 + Math.random() * 9000)}`;
 
   const bookingRecord = {
     id: bookingId,
     patientName: patientName.trim(),
     phone: cleanPhone.startsWith("8") ? "7" + cleanPhone.slice(1) : cleanPhone.startsWith("7") ? cleanPhone : "7" + cleanPhone,
-    doctorId: doctor.id,
-    doctorName: doctor.name,
-    specialty: doctor.specialty,
+    doctorId: doctor ? doctor.id : requestedDoctorId,
+    doctorName: doctor ? doctor.name : "Дежурный врач",
+    specialty: doctor ? doctor.specialty : "",
     date,
     time,
     comment: (comment || "").trim(),
@@ -621,8 +608,10 @@ app.post("/api/booking/book", async (req, reply) => {
     bookingId: bookingRecord.id,
     status: forwardedDirectly ? "confirmed" : "queued",
     message: forwardedDirectly
-      ? `Вы успешно записаны на приём к ${doctor.name} на ${date} в ${time}.`
-      : `Ваша заявка №${bookingRecord.id} успешно принята! Клиника подтвердит запись в начале рабочего дня.`
+      ? (doctor
+          ? `Вы записаны на приём к ${doctor.name} на ${date} в ${time}.`
+          : `Вы записаны на приём на ${date} в ${time}.`)
+      : `Заявка №${bookingRecord.id} принята. Клиника подтвердит запись в начале рабочего дня.`
   };
 });
 

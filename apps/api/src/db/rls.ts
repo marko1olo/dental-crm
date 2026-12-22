@@ -41,6 +41,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { sql } from "drizzle-orm";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
+import { getActivePublicRoutePepperSetting } from "../security/publicRouteIndex.js";
 import {
 	dbRaw,
 	isPgBouncerTransactionMode,
@@ -321,11 +322,13 @@ async function applyTransactionLocalTenantConfig(
 	tx: TenantDb,
 	organizationId: string,
 ): Promise<void> {
+	const publicRoutePepper = getActivePublicRoutePepperSetting();
 	if (isPgBouncerTransactionMode()) {
 		await tx.execute(
 			sql`SELECT
 				set_config('app.current_tenant', ${organizationId}, true),
 				set_config('app.superuser_bypass', 'off', true),
+				set_config('app.public_route_pepper', ${publicRoutePepper}, true),
 				set_config('plan_cache_mode', ${PG_PLAN_CACHE_MODE}, true),
 				set_config('statement_timeout', ${String(PG_POOL_SESSION_TIMEOUTS.statementTimeoutMs)}, true),
 				set_config('lock_timeout', ${String(PG_POOL_SESSION_TIMEOUTS.lockTimeoutMs)}, true)`,
@@ -336,6 +339,7 @@ async function applyTransactionLocalTenantConfig(
 		sql`SELECT
 			set_config('app.current_tenant', ${organizationId}, true),
 			set_config('app.superuser_bypass', 'off', true),
+			set_config('app.public_route_pepper', ${publicRoutePepper}, true),
 			set_config('plan_cache_mode', ${PG_PLAN_CACHE_MODE}, true)`,
 	);
 }

@@ -4,6 +4,7 @@ import { after, before, describe, it } from "node:test";
 import { and, eq, sql } from "drizzle-orm";
 import fastify from "fastify";
 import WebSocket from "ws";
+import { z } from "zod";
 import {
 	AiPrivacyBlockedError,
 	AiQuotaExceededError,
@@ -27,6 +28,9 @@ import {
 import { registerSpeechRoutes } from "../../routes/speech.js";
 import { registerSpeechLiveRoutes } from "../../routes/speechLive.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
+import { verifyTokenWithKeyRing } from "../../security/keyRing.js";
+import { issueStaffSession, revokeStaffSession } from "../../security/staffSessionService.js";
 import { analyzeAndPersistCallIntelligence } from "../../services/telephony/callIntelligenceAnalyzer.js";
 import type { SpeechWebSocketLike } from "../../speech/geminiBidi/types.js";
 import { transcribeGeminiBatch } from "../../speech/geminiBatchTranscribe.js";
@@ -618,5 +622,156 @@ describe("MINE-38: 152-FZ Speech Privacy, relay.dentecrm.ru Bypass Fix, ScopeTyp
 		assert.equal(res.sttCalled, false);
 		assert.equal(res.sttStatus, "failed");
 		assert.equal(res.skipReason, "ai_privacy_rf_only_blocked");
+	});
+
+	it("8. W71 SpeechLive WS Auth: KeyRing single-use jti ticket, revoked staff_sessions first-frame rejection, and marketer 4003 RBAC", async () => {
+		const MARKETER_ID = fixtureUuid("mine38SpeechPrivacyAndQuota6G", 88);
+		await withTenantWriteCtx(ORG_ID, async (tx) => {
+			await tx
+				.insert(users)
+				.values({
+					id: MARKETER_ID,
+					organizationId: ORG_ID,
+					fullName: "Маркетолог Тест W71",
+					role: "marketer",
+					isActive: true,
+				})
+				.onConflictDoNothing();
+		});
+		await setScopedSetting(ORG_ID, "org", ORG_ID, "ai.privacy.compliance_mode", "anonymized_cloud");
+		await setScopedSetting(ORG_ID, "org", ORG_ID, "ai.llm.routing_mode", "server_managed");
+		await setScopedSetting(ORG_ID, "org", ORG_ID, "ai.llm.monthly_token_budget", 100_000);
+
+		const app = fastify({ logger: false });
+		await registerSpeechLiveRoutes(app);
+		await app.ready();
+		await app.listen({ port: 0, host: "127.0.0.1" });
+		const addr = app.server.address();
+		const port = typeof addr === "object" && addr ? addr.port : 0;
+
+		const secret = authTokenSecret();
+		const clinicToken = signToken({ organizationId: ORG_ID }, secret);
+		const doctorSession = await issueStaffSession({
+			organizationId: ORG_ID,
+			user: { id: USER_ID, role: "doctor", fullName: "Врач Тест MINE-38" },
+		});
+		const marketerSession = await issueStaffSession({
+			organizationId: ORG_ID,
+			user: { id: MARKETER_ID, role: "marketer", fullName: "Маркетолог Тест W71" },
+		});
+
+		const openWsAndSendFirstFrame = (
+			frame: Record<string, unknown>,
+		): Promise<{ closeCode: number; messages: Array<Record<string, unknown>> }> =>
+			new Promise((resolve) => {
+				const ws = new WebSocket(`ws://127.0.0.1:${port}/api/speech/live`);
+				const messages: Array<Record<string, unknown>> = [];
+				let settled = false;
+				const finish = (closeCode: number) => {
+					if (settled) return;
+					settled = true;
+					resolve({ closeCode, messages });
+				};
+				ws.on("open", () => {
+					ws.send(JSON.stringify(frame));
+				});
+				ws.on("message", (raw) => {
+					const parsed: unknown = JSON.parse(raw.toString());
+					if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+						const rec = Object.fromEntries(Object.entries(parsed));
+						messages.push(rec);
+						if (rec.type === "auth_ok") {
+							ws.close(1000, "test_done");
+						}
+					}
+				});
+				ws.on("close", (code) => finish(code));
+				ws.on("error", () => finish(1006));
+				setTimeout(() => {
+					ws.terminate();
+					finish(0);
+				}, 3000);
+			});
+
+		try {
+			// A. Ticket is signed via KeyRing, includes jti, works once, and replay is rejected with 4001
+			const ticketRes = await app.inject({
+				method: "POST",
+				url: "/api/v1/speech/live/ticket",
+				headers: {
+					"x-dente-clinic-token": clinicToken,
+					"x-dente-staff-token": doctorSession.staffToken,
+				},
+				payload: { specialty: "therapist" },
+			});
+			assert.equal(ticketRes.statusCode, 200, ticketRes.body);
+			const ticketBody = z.object({ ticket: z.string() }).parse(ticketRes.json());
+			const verifiedPayload = verifyTokenWithKeyRing(ticketBody.ticket);
+			assert.ok(verifiedPayload && typeof verifiedPayload.jti === "string" && verifiedPayload.jti.length > 0);
+
+			const firstConnect = await openWsAndSendFirstFrame({
+				type: "auth",
+				ticket: ticketBody.ticket,
+			});
+			assert.ok(
+				firstConnect.messages.some((m) => m.type === "auth_ok"),
+				`First ticket connection must receive auth_ok, got ${JSON.stringify(firstConnect)}`,
+			);
+
+			const replayConnect = await openWsAndSendFirstFrame({
+				type: "auth",
+				ticket: ticketBody.ticket,
+			});
+			assert.equal(
+				replayConnect.closeCode,
+				4001,
+				`Replayed single-use ticket must be rejected with 4001, got ${JSON.stringify(replayConnect)}`,
+			);
+
+			// B. Revoked staff session (in staff_sessions) is rejected on first-frame staffToken auth
+			await revokeStaffSession({
+				organizationId: ORG_ID,
+				userId: USER_ID,
+				token: doctorSession.staffToken,
+				sessionId: doctorSession.sessionId,
+				reason: "w71_test_revoke",
+			});
+			invalidateStaffSessionCache(USER_ID, ORG_ID);
+
+			const revokedConnect = await openWsAndSendFirstFrame({
+				type: "auth",
+				clinicToken,
+				staffToken: doctorSession.staffToken,
+			});
+			assert.equal(
+				revokedConnect.closeCode,
+				4001,
+				`Revoked staff session on first-frame auth must be rejected with 4001, got ${JSON.stringify(revokedConnect)}`,
+			);
+			assert.equal(
+				revokedConnect.messages.some((m) => m.type === "auth_ok"),
+				false,
+			);
+
+			// C. Role without speech RBAC permission (marketer) is rejected with 4003 Forbidden on direct first-frame WS auth
+			const marketerConnect = await openWsAndSendFirstFrame({
+				type: "auth",
+				clinicToken,
+				staffToken: marketerSession.staffToken,
+			});
+			assert.equal(
+				marketerConnect.closeCode,
+				4003,
+				`Marketer role must be rejected with 4003 Forbidden, got ${JSON.stringify(marketerConnect)}`,
+			);
+			assert.ok(
+				marketerConnect.messages.some((m) => m.type === "error" && m.code === "PermissionDenied"),
+				`Marketer rejection must include PermissionDenied error frame, got ${JSON.stringify(marketerConnect)}`,
+			);
+		} finally {
+			invalidateStaffSessionCache(USER_ID, ORG_ID);
+			invalidateStaffSessionCache(MARKETER_ID, ORG_ID);
+			await app.close();
+		}
 	});
 });

@@ -101,10 +101,10 @@ services:
     environment:
       - PORT=3000
       - DOMAIN=${DOMAIN:?DOMAIN is required in .env}
-      - CLINIC_NAME=${CLINIC_NAME:-Стоматологическая клиника ДЕНТЕ}
-      - CLINIC_PHONE=${CLINIC_PHONE:-+7 (495) 123-45-67}
-      - CLINIC_ADDRESS=${CLINIC_ADDRESS:-г. Москва, ул. Профсоюзная, д. 45}
-      - CLINIC_WORK_HOURS=${CLINIC_WORK_HOURS:-09:00 — 21:00}
+      - CLINIC_NAME=${CLINIC_NAME:?CLINIC_NAME is required in .env}
+      - CLINIC_PHONE=${CLINIC_PHONE:-}
+      - CLINIC_ADDRESS=${CLINIC_ADDRESS:-}
+      - CLINIC_WORK_HOURS=${CLINIC_WORK_HOURS:-}
       - CLINIC_TIMEZONE=${CLINIC_TIMEZONE:-Europe/Moscow}
       - CLINIC_WEBSITE=${CLINIC_WEBSITE:-https://${DOMAIN}}
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required in .env}

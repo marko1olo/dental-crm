@@ -12,6 +12,7 @@
  */
 
 import { Buffer } from "node:buffer";
+import crypto from "node:crypto";
 import { type DentalSpecialty, dentalSpecialtySchema } from "@dental/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { WebSocket } from "ws";
@@ -44,13 +45,20 @@ import {
 import { getProviderKeyPoolSummary } from "../speech/keyPool.js";
 import { resolveSpeechGeminiLiveWsEndpoint } from "../speech/speechGatewayResolver.js";
 import { defineStreamRoute } from "../core/routeFactories.js";
-import { authTokenSecret } from "../security/authSecret.js";
+import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
 import {
 	getRequestIdentity,
 	isStaffSessionActive,
 	resolveIdentityFromTokens,
 } from "../security/identity.js";
-import { signToken, verifyToken } from "../utils/cryptoHelper.js";
+import {
+	signTokenWithKeyRing,
+	verifyTokenWithKeyRing,
+} from "../security/keyRing.js";
+import {
+	fetchRoleMatrixOverrides,
+	roleHasPermissionWithOverrides,
+} from "../security/permissionsModules/index.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 import { ensureFastifyWebsocketRegistered } from "./websocket.js";
 
@@ -170,10 +178,21 @@ interface VerifiedWsSession {
 	readonly userId: string | null;
 	readonly role: string;
 	readonly sessionId?: string | null | undefined;
+	readonly rawStaffToken?: string | null | undefined;
 }
 
 const WS_TICKET_TTL_SECONDS = 60;
 const WS_FIRST_FRAME_AUTH_TIMEOUT_MS = 1200;
+const SPEECH_LIVE_REQUIRED_PERMISSIONS = [
+	"clinical.read",
+	"agent.read",
+	"schedule.read",
+] as const;
+
+const consumedSpeechWsTickets = new BoundedTtlMap<string, true>({
+	maxEntries: 10_000,
+	ttlMs: (WS_TICKET_TTL_SECONDS + 30) * 1000,
+});
 
 const speechLiveTicketBodySchema = z
 	.object({
@@ -185,21 +204,30 @@ const speechLiveTicketBodySchema = z
 
 function verifySpeechWsTicket(ticket: unknown): VerifiedWsSession | null {
 	if (typeof ticket !== "string" || ticket.trim().length === 0) return null;
-	let secret: string;
+	let payload: Record<string, unknown> | null = null;
 	try {
-		secret = authTokenSecret();
+		payload = verifyTokenWithKeyRing(ticket.trim());
 	} catch (err: unknown) {
 		speechLiveLog.warn(
 			{ err: safeLogError(err) },
-			"Auth token secret unavailable while verifying speech WS ticket",
+			"KeyRing unavailable while verifying speech WS ticket",
 		);
 		return null;
 	}
-	const payload = verifyToken(ticket.trim(), secret);
 	if (!payload || payload.purpose !== "speech_live_ws") return null;
 	if (typeof payload.organizationId !== "string" || payload.organizationId.trim().length === 0) {
 		return null;
 	}
+	const jti = typeof payload.jti === "string" ? payload.jti.trim() : "";
+	if (!jti) return null;
+	if (consumedSpeechWsTickets.has(jti)) {
+		speechLiveLog.warn(
+			{ orgId: payload.organizationId },
+			"[speechLive] Rejected replayed single-use WS ticket",
+		);
+		return null;
+	}
+	consumedSpeechWsTickets.set(jti, true);
 	return {
 		organizationId: payload.organizationId,
 		userId: typeof payload.userId === "string" ? payload.userId : null,
@@ -396,13 +424,24 @@ export async function registerSpeechLiveRoutes(
 			throw guardErr;
 		}
 
-		let secret: string;
+		let ticket: string;
 		try {
-			secret = authTokenSecret();
+			const signed = signTokenWithKeyRing(
+				{
+					purpose: "speech_live_ws",
+					jti: crypto.randomUUID(),
+					organizationId,
+					userId: principal?.userId ?? null,
+					role: principal?.role ?? "staff",
+					...(principal?.sessionId ? { sessionId: principal.sessionId } : {}),
+				},
+				WS_TICKET_TTL_SECONDS,
+			);
+			ticket = signed.token;
 		} catch (secretErr: unknown) {
 			speechLiveLog.warn(
 				{ err: safeLogError(secretErr) },
-				"Auth token secret unavailable while issuing speech WS ticket",
+				"KeyRing unavailable while issuing speech WS ticket",
 			);
 			return reply.status(503).send({
 				ok: false,
@@ -410,18 +449,6 @@ export async function registerSpeechLiveRoutes(
 				message: "Секрет подписи токенов не настроен",
 			});
 		}
-
-		const ticket = signToken(
-			{
-				purpose: "speech_live_ws",
-				organizationId,
-				userId: principal?.userId ?? null,
-				role: principal?.role ?? "staff",
-				...(principal?.sessionId ? { sessionId: principal.sessionId } : {}),
-			},
-			secret,
-			WS_TICKET_TTL_SECONDS,
-		);
 
 		return {
 			ok: true,
@@ -541,10 +568,43 @@ export async function registerSpeechLiveRoutes(
 						session.organizationId,
 						session.userId,
 						session.sessionId ?? null,
+						session.rawStaffToken ?? null,
 					);
 					if (!staffSessionActive) {
 						bridgeStarting = false;
 						rejectUnauthorized("revoked_staff_session");
+						return;
+					}
+					const overrides = isValidPrivacyOrgUuid(session.organizationId)
+						? await fetchRoleMatrixOverrides(session.organizationId)
+						: null;
+					const hasSpeechPermission = SPEECH_LIVE_REQUIRED_PERMISSIONS.some((perm) =>
+						roleHasPermissionWithOverrides(session.role, perm, overrides),
+					);
+					if (!hasSpeechPermission) {
+						bridgeStarting = false;
+						clearAuthTimer();
+						request.log.warn(
+							{
+								route: "/api/speech/live",
+								role: session.role,
+								orgId: session.organizationId,
+							},
+							"[speechLive] Rejected WebSocket connection due to insufficient RBAC role",
+						);
+						if (clientSocket.readyState === clientSocket.OPEN) {
+							clientSocket.send(
+								JSON.stringify({
+									type: "error",
+									code: "PermissionDenied",
+									message: "Недостаточно прав для голосовой диктовки.",
+									timestampMs: Date.now(),
+								}),
+							);
+							clientSocket.close(4003, "Forbidden");
+						} else {
+							safeCloseWsSocket(clientSocket, 4003, "Forbidden");
+						}
 						return;
 					}
 				}
@@ -824,9 +884,13 @@ export async function registerSpeechLiveRoutes(
 
 						let verified: VerifiedWsSession | null = verifySpeechWsTicket(authMsg.ticket ?? authMsg.token);
 						if (!verified && (typeof authMsg.clinicToken === "string" || typeof authMsg.staffToken === "string")) {
+							const rawStaffToken =
+								typeof authMsg.staffToken === "string" && authMsg.staffToken.trim().length > 0
+									? authMsg.staffToken.trim()
+									: null;
 							const tokenIdentity = resolveIdentityFromTokens(
 								typeof authMsg.clinicToken === "string" ? authMsg.clinicToken : null,
-								typeof authMsg.staffToken === "string" ? authMsg.staffToken : null,
+								rawStaffToken,
 							);
 							if (tokenIdentity.verified && tokenIdentity.organizationId) {
 								verified = {
@@ -834,6 +898,7 @@ export async function registerSpeechLiveRoutes(
 									userId: tokenIdentity.userId,
 									role: tokenIdentity.role ?? "staff",
 									sessionId: tokenIdentity.sessionId,
+									rawStaffToken,
 								};
 							}
 						}

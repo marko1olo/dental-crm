@@ -11,6 +11,7 @@ Group=dental
 WorkingDirectory=/var/www/dental-crm/apps/api
 
 # Environment variables
+EnvironmentFile=-/etc/dente/telegram-bot.env
 Environment=NODE_ENV=production
 Environment=PORT=4000
 Environment=HOST=0.0.0.0

@@ -680,6 +680,13 @@
       "when": 1798921000000,
       "tag": "0352_hot_path_composite_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1798922000000,
+      "tag": "0353_public_route_index_hmac_pepper",
+      "breakpoints": true
     }
   ]
 }

@@ -29,7 +29,10 @@ import {
 import { loadAdditionalServerEnv } from "../../env/loadServerEnv.js";
 import { registerOutpatientRoutes } from "../../routes/outpatient.js";
 import {
+	computeLegacyPublicRouteTokenHash,
+	computePublicRouteTokenHmac,
 	deletePublicRouteIndex,
+	resolvePublicRouteIndex,
 	upsertPublicRouteIndex,
 } from "../../security/publicRouteIndex.js";
 import { resolveTenantByPublicToken } from "../../security/publicTokenResolver.js";
@@ -318,11 +321,15 @@ describe("Wave V2.9-B: Bilateral Drift, public_route_index, 57014->504, Keyset P
 				summary: z.object({
 					totalCalls: z.number(),
 					inPublicTokenResolver: z.number(),
+					resolverDisallowed: z.number(),
+					outsidePublicTokenResolver: z.number(),
 					b7bClearedViolations: z.number(),
 				}),
 			})
 			.parse(JSON.parse(bypassGate.stdout));
-		assert.equal(parsedBypass.summary.inPublicTokenResolver, 0);
+		assert.equal(parsedBypass.summary.resolverDisallowed, 0);
+		assert.equal(parsedBypass.summary.outsidePublicTokenResolver, 0);
+		assert.ok(parsedBypass.summary.inPublicTokenResolver <= 1);
 		assert.equal(parsedBypass.summary.b7bClearedViolations, 0);
 		assert.ok(
 			parsedBypass.summary.totalCalls <= 15,
@@ -556,5 +563,159 @@ describe("Wave V2.9-B: Bilateral Drift, public_route_index, 57014->504, Keyset P
 		}
 
 		assert.equal(typeof runMigrations, "function");
+	});
+
+	test("6. W71 D-07: PG18 RFC-2104 SQL HMAC-SHA256 matches Node bit-for-bit (32B & 80B keys), dual-lookup, priority, expiry, rotation & mutation", async () => {
+		const prevPepper = process.env.DENTE_PUBLIC_ROUTE_PEPPER;
+		const prevPepperPrev = process.env.DENTE_PUBLIC_ROUTE_PEPPER_PREVIOUS;
+
+		try {
+			// A. Bit-for-bit parity between PG18 SQL dente_public_route_hash and Node computePublicRouteTokenHmac
+			const key32Buf = Buffer.from("0123456789abcdef0123456789abcdef", "utf8"); // 32 bytes (<= 64)
+			const key80Buf = Buffer.from("k".repeat(80), "utf8"); // 80 bytes (> 64 -> must hash key via sha256 first!)
+			const testToken = "w71-hmac-parity-token-кириллица-42";
+
+			const client = await pool.connect();
+			try {
+				await client.query("BEGIN");
+				await client.query("SELECT set_config('app.public_route_pepper', $1, true)", [
+					`hex:${key32Buf.toString("hex")}`,
+				]);
+				const sql32Hex = await client.query<{ h: string }>(
+					"SELECT public.dente_public_route_hash('budget_token', $1) AS h",
+					[testToken],
+				);
+				assert.equal(
+					sql32Hex.rows[0]?.h,
+					computePublicRouteTokenHmac("budget_token", testToken, key32Buf),
+					"32-byte hex key SQL HMAC must match Node bit-for-bit",
+				);
+
+				await client.query("SELECT set_config('app.public_route_pepper', $1, true)", [
+					key80Buf.toString("utf8"),
+				]);
+				const sql80Raw = await client.query<{ h: string }>(
+					"SELECT public.dente_public_route_hash('budget_token', $1) AS h",
+					[testToken],
+				);
+				assert.equal(
+					sql80Raw.rows[0]?.h,
+					computePublicRouteTokenHmac("budget_token", testToken, key80Buf),
+					"80-byte raw UTF-8 key (>64B RFC-2104 block) SQL HMAC must match Node bit-for-bit",
+				);
+
+				await client.query("SELECT set_config('app.public_route_pepper', $1, true)", [
+					`hex:${key80Buf.toString("hex")}`,
+				]);
+				const sql80Hex = await client.query<{ h: string }>(
+					"SELECT public.dente_public_route_hash('budget_token', $1) AS h",
+					[testToken],
+				);
+				assert.equal(
+					sql80Hex.rows[0]?.h,
+					computePublicRouteTokenHmac("budget_token", testToken, key80Buf),
+					"80-byte hex key (>64B RFC-2104 block) SQL HMAC must match Node bit-for-bit",
+				);
+				await client.query("ROLLBACK");
+			} finally {
+				client.release();
+			}
+
+			// B. New upserts store hmac_v1:% hashes in public_route_index
+			process.env.DENTE_PUBLIC_ROUTE_PEPPER = "w71-active-pepper-secret-0123456789";
+			delete process.env.DENTE_PUBLIC_ROUTE_PEPPER_PREVIOUS;
+
+			const hmacTok = `w71-hmac-${ORG_A.slice(0, 8)}`;
+			await upsertPublicRouteIndex({
+				kind: "photo_bridge_session",
+				rawToken: hmacTok,
+				organizationId: ORG_A,
+				expiresAt: new Date(Date.now() + 3_600_000),
+			});
+
+			const storedHmacRow = await pool.query<{ token_hash: string }>(
+				"SELECT token_hash FROM public_route_index WHERE kind = 'photo_bridge_session' AND organization_id = $1 AND token_hash LIKE 'hmac_v1:%'",
+				[ORG_A],
+			);
+			assert.ok(
+				storedHmacRow.rows.some((r) => r.token_hash === computePublicRouteTokenHmac("photo_bridge_session", hmacTok)),
+				"New public_route_index row must be stored with hmac_v1: prefix",
+			);
+			const foundHmac = await resolvePublicRouteIndex("photo_bridge_session", hmacTok);
+			assert.equal(foundHmac.status, "found");
+			if (foundHmac.status === "found") {
+				assert.equal(foundHmac.organizationId, ORG_A);
+			}
+
+			// C. Legacy unsalted sha256 row resolves via dual-lookup
+			const legacyOnlyTok = `w71-legacy-only-${ORG_A.slice(0, 8)}`;
+			const legacyOnlyHash = computeLegacyPublicRouteTokenHash("photo_bridge_session", legacyOnlyTok);
+			await pool.query(
+				"INSERT INTO public_route_index (token_hash, kind, organization_id, metadata_json, expires_at) VALUES ($1, 'photo_bridge_session', $2, '{}'::jsonb, $3) ON CONFLICT (token_hash) DO NOTHING",
+				[legacyOnlyHash, ORG_B, new Date(Date.now() + 3_600_000)],
+			);
+			const foundLegacy = await resolvePublicRouteIndex("photo_bridge_session", legacyOnlyTok);
+			assert.equal(foundLegacy.status, "found");
+			if (foundLegacy.status === "found") {
+				assert.equal(foundLegacy.organizationId, ORG_B);
+			}
+
+			// D. Priority: when both hmac_v1 (ORG_A) and legacy sha256 (ORG_B) exist, hmac_v1 wins
+			const dualTok = `w71-dual-prio-${ORG_A.slice(0, 8)}`;
+			const dualLegacyHash = computeLegacyPublicRouteTokenHash("photo_bridge_session", dualTok);
+			await pool.query(
+				"INSERT INTO public_route_index (token_hash, kind, organization_id, metadata_json, expires_at) VALUES ($1, 'photo_bridge_session', $2, '{}'::jsonb, $3) ON CONFLICT (token_hash) DO NOTHING",
+				[dualLegacyHash, ORG_B, new Date(Date.now() + 3_600_000)],
+			);
+			await upsertPublicRouteIndex({
+				kind: "photo_bridge_session",
+				rawToken: dualTok,
+				organizationId: ORG_A,
+				expiresAt: new Date(Date.now() + 3_600_000),
+			});
+			const foundDual = await resolvePublicRouteIndex("photo_bridge_session", dualTok);
+			assert.equal(foundDual.status, "found");
+			if (foundDual.status === "found") {
+				assert.equal(foundDual.organizationId, ORG_A, "Active hmac_v1 must take priority over legacy sha256");
+			}
+
+			// E. Expired hmac_v1 row returns not_found
+			const expiredTok = `w71-expired-${ORG_A.slice(0, 8)}`;
+			await upsertPublicRouteIndex({
+				kind: "photo_bridge_session",
+				rawToken: expiredTok,
+				organizationId: ORG_A,
+				expiresAt: new Date(Date.now() - 60_000),
+			});
+			assert.deepEqual(await resolvePublicRouteIndex("photo_bridge_session", expiredTok), {
+				status: "not_found",
+			});
+
+			// F. Mutation: changing active pepper WITHOUT rotation breaks hmac_v1 lookup; adding previous restores it
+			process.env.DENTE_PUBLIC_ROUTE_PEPPER = "w71-rotated-new-pepper-9876543210";
+			assert.deepEqual(
+				await resolvePublicRouteIndex("photo_bridge_session", hmacTok),
+				{ status: "not_found" },
+				"Pepper change without previous-key rotation must fail hmac_v1 lookup",
+			);
+
+			process.env.DENTE_PUBLIC_ROUTE_PEPPER_PREVIOUS = "w71-active-pepper-secret-0123456789";
+			const rotatedHit = await resolvePublicRouteIndex("photo_bridge_session", hmacTok);
+			assert.equal(rotatedHit.status, "found", "Previous pepper rotation candidate must restore lookup");
+
+			// G. Dual-delete cleans both hmac_v1 and legacy rows
+			await deletePublicRouteIndex("photo_bridge_session", hmacTok, ORG_A);
+			await deletePublicRouteIndex("photo_bridge_session", legacyOnlyTok, ORG_B);
+			await deletePublicRouteIndex("photo_bridge_session", dualTok, ORG_A);
+			await deletePublicRouteIndex("photo_bridge_session", dualTok, ORG_B);
+			await deletePublicRouteIndex("photo_bridge_session", expiredTok, ORG_A);
+			assert.deepEqual(await resolvePublicRouteIndex("photo_bridge_session", hmacTok), { status: "not_found" });
+			assert.deepEqual(await resolvePublicRouteIndex("photo_bridge_session", legacyOnlyTok), { status: "not_found" });
+		} finally {
+			if (prevPepper === undefined) delete process.env.DENTE_PUBLIC_ROUTE_PEPPER;
+			else process.env.DENTE_PUBLIC_ROUTE_PEPPER = prevPepper;
+			if (prevPepperPrev === undefined) delete process.env.DENTE_PUBLIC_ROUTE_PEPPER_PREVIOUS;
+			else process.env.DENTE_PUBLIC_ROUTE_PEPPER_PREVIOUS = prevPepperPrev;
+		}
 	});
 });
