@@ -179,26 +179,24 @@ export async function loadRfVpbxClinicContextInTx(
 	} = {},
 ): Promise<ResolvedClinicRfVpbxContext> {
 	const allowEnvSecretFallback = options.allowEnvSecretFallback ?? true;
-	const [settingRows, orgRows] = await Promise.all([
-		tx
-			.select({
-				scopeType: clinicSettingsV2.scopeType,
-				settingKey: clinicSettingsV2.settingKey,
-				valueJson: clinicSettingsV2.valueJson,
-			})
-			.from(clinicSettingsV2)
-			.where(
-				and(
-					eq(clinicSettingsV2.organizationId, organizationId),
-					inArray(clinicSettingsV2.settingKey, [...RF_VPBX_SETTING_KEYS]),
-				),
+	const settingRows = await tx
+		.select({
+			scopeType: clinicSettingsV2.scopeType,
+			settingKey: clinicSettingsV2.settingKey,
+			valueJson: clinicSettingsV2.valueJson,
+		})
+		.from(clinicSettingsV2)
+		.where(
+			and(
+				eq(clinicSettingsV2.organizationId, organizationId),
+				inArray(clinicSettingsV2.settingKey, [...RF_VPBX_SETTING_KEYS]),
 			),
-		tx
-			.select({ flags: organizations.workspaceFeatureFlags })
-			.from(organizations)
-			.where(eq(organizations.id, organizationId))
-			.limit(1),
-	]);
+		);
+	const orgRows = await tx
+		.select({ flags: organizations.workspaceFeatureFlags })
+		.from(organizations)
+		.where(eq(organizations.id, organizationId))
+		.limit(1);
 
 	const settingsMap = new Map<string, unknown>();
 	for (const scope of ["org", "branch", "workstation", "user"] as const) {

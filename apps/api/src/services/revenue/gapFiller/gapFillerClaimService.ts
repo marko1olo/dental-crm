@@ -186,28 +186,26 @@ export async function loadGapOfferPreviewByShortCode(
 	const claimId = resolved.resourceId;
 
 	return withTenantReadCtx(orgId, async (tx) => {
-		const [[claim], [clinicRow], [orgRow]] = await Promise.all([
-			tx
-				.select()
-				.from(waitlistSlotOfferClaims)
-				.where(
-					and(
-						eq(waitlistSlotOfferClaims.organizationId, orgId),
-						eq(waitlistSlotOfferClaims.id, claimId),
-					),
-				)
-				.limit(1),
-			tx
-				.select({ name: clinics.name })
-				.from(clinics)
-				.where(eq(clinics.organizationId, orgId))
-				.limit(1),
-			tx
-				.select({ name: organizations.name })
-				.from(organizations)
-				.where(eq(organizations.id, orgId))
-				.limit(1),
-		]);
+		const [claim] = await tx
+			.select()
+			.from(waitlistSlotOfferClaims)
+			.where(
+				and(
+					eq(waitlistSlotOfferClaims.organizationId, orgId),
+					eq(waitlistSlotOfferClaims.id, claimId),
+				),
+			)
+			.limit(1);
+		const [clinicRow] = await tx
+			.select({ name: clinics.name })
+			.from(clinics)
+			.where(eq(clinics.organizationId, orgId))
+			.limit(1);
+		const [orgRow] = await tx
+			.select({ name: organizations.name })
+			.from(organizations)
+			.where(eq(organizations.id, orgId))
+			.limit(1);
 
 		const clinicName = clinicRow?.name || orgRow?.name || "Клиника";
 		if (!claim) {
@@ -347,28 +345,26 @@ export async function claimWaitlistSlotOffer(params: {
 	}
 
 	const txResult = await withTenantWriteCtx(orgId, async (tx) => {
-		const [[claim], [clinicRow], [orgRow]] = await Promise.all([
-			tx
-				.select()
-				.from(waitlistSlotOfferClaims)
-				.where(
-					and(
-						eq(waitlistSlotOfferClaims.organizationId, orgId),
-						eq(waitlistSlotOfferClaims.id, claimId),
-					),
-				)
-				.limit(1),
-			tx
-				.select({ name: clinics.name })
-				.from(clinics)
-				.where(eq(clinics.organizationId, orgId))
-				.limit(1),
-			tx
-				.select({ name: organizations.name })
-				.from(organizations)
-				.where(eq(organizations.id, orgId))
-				.limit(1),
-		]);
+		const [claim] = await tx
+			.select()
+			.from(waitlistSlotOfferClaims)
+			.where(
+				and(
+					eq(waitlistSlotOfferClaims.organizationId, orgId),
+					eq(waitlistSlotOfferClaims.id, claimId),
+				),
+			)
+			.limit(1);
+		const [clinicRow] = await tx
+			.select({ name: clinics.name })
+			.from(clinics)
+			.where(eq(clinics.organizationId, orgId))
+			.limit(1);
+		const [orgRow] = await tx
+			.select({ name: organizations.name })
+			.from(organizations)
+			.where(eq(organizations.id, orgId))
+			.limit(1);
 
 		const clinicName = clinicRow?.name || orgRow?.name || "Клиника";
 		if (!claim) {

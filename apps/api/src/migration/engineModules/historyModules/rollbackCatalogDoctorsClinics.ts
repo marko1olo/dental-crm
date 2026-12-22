@@ -118,44 +118,42 @@ export async function rollbackCatalogDoctorsAndClinics(
 		const res = await deleteUnreferencedBatch(
 			doctorIds,
 			async (batch) => {
-				const [aRefs, dRefs, tpRefs, sRefs] = await Promise.all([
-					tx
-						.select({ id: appointments.doctorUserId })
-						.from(appointments)
-						.where(
-							and(
-								eq(appointments.organizationId, orgId),
-								inArray(appointments.doctorUserId, batch),
-							),
+				const aRefs = await tx
+					.select({ id: appointments.doctorUserId })
+					.from(appointments)
+					.where(
+						and(
+							eq(appointments.organizationId, orgId),
+							inArray(appointments.doctorUserId, batch),
 						),
-					tx
-						.select({ id: visitDiaries.doctorId })
-						.from(visitDiaries)
-						.where(
-							and(
-								eq(visitDiaries.organizationId, orgId),
-								inArray(visitDiaries.doctorId, batch),
-							),
+					);
+				const dRefs = await tx
+					.select({ id: visitDiaries.doctorId })
+					.from(visitDiaries)
+					.where(
+						and(
+							eq(visitDiaries.organizationId, orgId),
+							inArray(visitDiaries.doctorId, batch),
 						),
-					tx
-						.select({ id: treatmentPlans.doctorId })
-						.from(treatmentPlans)
-						.where(
-							and(
-								eq(treatmentPlans.organizationId, orgId),
-								inArray(treatmentPlans.doctorId, batch),
-							),
+					);
+				const tpRefs = await tx
+					.select({ id: treatmentPlans.doctorId })
+					.from(treatmentPlans)
+					.where(
+						and(
+							eq(treatmentPlans.organizationId, orgId),
+							inArray(treatmentPlans.doctorId, batch),
 						),
-					tx
-						.select({ id: staffSessions.userId })
-						.from(staffSessions)
-						.where(
-							and(
-								eq(staffSessions.organizationId, orgId),
-								inArray(staffSessions.userId, batch),
-							),
+					);
+				const sRefs = await tx
+					.select({ id: staffSessions.userId })
+					.from(staffSessions)
+					.where(
+						and(
+							eq(staffSessions.organizationId, orgId),
+							inArray(staffSessions.userId, batch),
 						),
-				]);
+					);
 				return [
 					...aRefs.map((r) => r.id),
 					...dRefs.map((r) => r.id),

@@ -23,7 +23,7 @@
  *    кампании не отправляет второе сообщение тем, кто его уже получил.
  */
 
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { communicationCampaigns } from "../../db/communicationsSchema.js";
 import {
@@ -372,6 +372,7 @@ export async function launchCampaign(input: {
 					eq(communicationCampaigns.organizationId, input.organizationId),
 				),
 			)
+			.orderBy(asc(communicationCampaigns.id))
 			.for("update")
 			.limit(1);
 		if (!campaign)

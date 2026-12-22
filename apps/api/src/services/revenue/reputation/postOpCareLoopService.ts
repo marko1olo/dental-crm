@@ -158,28 +158,26 @@ export async function dispatchPostOpCareCheckIn(params: {
 }): Promise<{ readonly sent: boolean; readonly reason?: string | undefined }> {
 	const now = params.now ?? new Date();
 	const info = await withTenantReadCtx(params.organizationId, async (tx) => {
-		const [[pat], [clinic], [org]] = await Promise.all([
-			tx
-				.select({ fullName: patients.fullName, status: patients.status })
-				.from(patients)
-				.where(
-					and(
-						eq(patients.organizationId, params.organizationId),
-						eq(patients.id, params.patientId),
-					),
-				)
-				.limit(1),
-			tx
-				.select({ id: clinics.id, name: clinics.name })
-				.from(clinics)
-				.where(eq(clinics.organizationId, params.organizationId))
-				.limit(1),
-			tx
-				.select({ name: organizations.name })
-				.from(organizations)
-				.where(eq(organizations.id, params.organizationId))
-				.limit(1),
-		]);
+		const [pat] = await tx
+			.select({ fullName: patients.fullName, status: patients.status })
+			.from(patients)
+			.where(
+				and(
+					eq(patients.organizationId, params.organizationId),
+					eq(patients.id, params.patientId),
+				),
+			)
+			.limit(1);
+		const [clinic] = await tx
+			.select({ id: clinics.id, name: clinics.name })
+			.from(clinics)
+			.where(eq(clinics.organizationId, params.organizationId))
+			.limit(1);
+		const [org] = await tx
+			.select({ name: organizations.name })
+			.from(organizations)
+			.where(eq(organizations.id, params.organizationId))
+			.limit(1);
 		if (!pat || pat.status !== "active") return null;
 		return {
 			clinicId: clinic?.id ?? null,

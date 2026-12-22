@@ -68,11 +68,9 @@ export async function handleGetPatientEmr(args: GetPatientEmrInput, context: Den
 			return { found: false, message: "Пациент не найден в базе данных организации." };
 		}
 
-		const [allergiesRows, toothRows, visitRows] = await Promise.all([
-			activeDb.select().from(patientDrugAllergies).where(and(eq(patientDrugAllergies.organizationId, orgId), eq(patientDrugAllergies.patientId, targetPatient.id))),
-			activeDb.select().from(toothStates).where(and(eq(toothStates.organizationId, orgId), eq(toothStates.patientId, targetPatient.id))),
-			activeDb.select().from(visits).where(and(eq(visits.organizationId, orgId), eq(visits.patientId, targetPatient.id))).orderBy(desc(visits.createdAt)).limit(5),
-		]);
+		const allergiesRows = await activeDb.select().from(patientDrugAllergies).where(and(eq(patientDrugAllergies.organizationId, orgId), eq(patientDrugAllergies.patientId, targetPatient.id)));
+		const toothRows = await activeDb.select().from(toothStates).where(and(eq(toothStates.organizationId, orgId), eq(toothStates.patientId, targetPatient.id)));
+		const visitRows = await activeDb.select().from(visits).where(and(eq(visits.organizationId, orgId), eq(visits.patientId, targetPatient.id))).orderBy(desc(visits.createdAt)).limit(5);
 
 		const weightNum = targetPatient.weightKg ? Number.parseFloat(targetPatient.weightKg) : null;
 		return {

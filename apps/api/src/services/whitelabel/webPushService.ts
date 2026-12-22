@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import {
 	isSafePublicHttpsUrl,
 	isSafeRelativePortalUrl,
@@ -270,6 +270,7 @@ export async function ensureClinicVapidKeysInTx(
 		})
 		.from(clinicMobileApps)
 		.where(eq(clinicMobileApps.organizationId, organizationId))
+		.orderBy(asc(clinicMobileApps.id))
 		.for("update")
 		.limit(1);
 

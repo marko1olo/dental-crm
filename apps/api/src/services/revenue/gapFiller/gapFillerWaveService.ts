@@ -291,30 +291,28 @@ export async function dispatchGapFillerWave(params: {
 			return { ok: false as const, reason: "no_candidates" };
 		}
 
-		const [[clinicRow], [orgRow], doctorRows] = await Promise.all([
-			tx
-				.select({ name: clinics.name })
-				.from(clinics)
-				.where(eq(clinics.organizationId, params.organizationId))
-				.limit(1),
-			tx
-				.select({ name: organizations.name })
-				.from(organizations)
-				.where(eq(organizations.id, params.organizationId))
-				.limit(1),
-			offer.doctorUserId
-				? tx
-						.select({ fullName: users.fullName })
-						.from(users)
-						.where(
-							and(
-								eq(users.organizationId, params.organizationId),
-								eq(users.id, offer.doctorUserId),
-							),
-						)
-						.limit(1)
-				: Promise.resolve([]),
-		]);
+		const [clinicRow] = await tx
+			.select({ name: clinics.name })
+			.from(clinics)
+			.where(eq(clinics.organizationId, params.organizationId))
+			.limit(1);
+		const [orgRow] = await tx
+			.select({ name: organizations.name })
+			.from(organizations)
+			.where(eq(organizations.id, params.organizationId))
+			.limit(1);
+		const doctorRows = offer.doctorUserId
+			? await tx
+					.select({ fullName: users.fullName })
+					.from(users)
+					.where(
+						and(
+							eq(users.organizationId, params.organizationId),
+							eq(users.id, offer.doctorUserId),
+						),
+					)
+					.limit(1)
+			: [];
 		const tz =
 			(await clinicTimeZone(params.organizationId, tx)) ||
 			DEFAULT_CLINIC_TIME_ZONE;

@@ -41,16 +41,16 @@ export async function calculatePublicSlotsForAggregatorInTx(
 	const { organizationId, channel, query } = params;
 	const now = params.now ?? new Date();
 
-	const [{ clinicId, timezone: clinicRowTz }, rawClinicTz, orgRow] = await Promise.all([
-		resolveClinicPrimaryIdInTx(tx, organizationId),
-		loadClinicTimeZone(organizationId, tx),
-		tx
-			.select({ clinicSchedule: organizations.clinicSchedule })
-			.from(organizations)
-			.where(eq(organizations.id, organizationId))
-			.limit(1)
-			.then((rows) => rows[0] ?? null),
-	]);
+	const { clinicId, timezone: clinicRowTz } = await resolveClinicPrimaryIdInTx(
+		tx,
+		organizationId,
+	);
+	const rawClinicTz = await loadClinicTimeZone(organizationId, tx);
+	const [orgRow = null] = await tx
+		.select({ clinicSchedule: organizations.clinicSchedule })
+		.from(organizations)
+		.where(eq(organizations.id, organizationId))
+		.limit(1);
 
 	const tz = resolveValidIanaTimeZone(
 		rawClinicTz ?? clinicRowTz,
@@ -115,80 +115,78 @@ export async function calculatePublicSlotsForAggregatorInTx(
 	const startBounds = getClinicDayBoundsUtc(effectiveStartYmd, tz);
 	const endBounds = getClinicDayBoundsUtc(effectiveEndYmd, tz);
 
-	const [activeChairs, busyAppts, activeLeases, reservations, catalogItems] = await Promise.all([
-		tx
-			.select({ id: chairs.id, name: chairs.name })
-			.from(chairs)
-			.where(and(eq(chairs.organizationId, organizationId), eq(chairs.isActive, true)))
-			.orderBy(asc(chairs.id))
-			.limit(100),
-		tx
-			.select({
-				doctorUserId: appointments.doctorUserId,
-				chairId: appointments.chairId,
-				startsAt: appointments.startsAt,
-				endsAt: appointments.endsAt,
-			})
-			.from(appointments)
-			.where(
-				and(
-					eq(appointments.organizationId, organizationId),
-					notInArray(appointments.status, [...FREED_STATUSES]),
-					lt(appointments.startsAt, endBounds.endUtc),
-					gt(appointments.endsAt, startBounds.startUtc),
-				),
-			)
-			.limit(2000),
-		tx
-			.select({
-				doctorUserId: scheduleSlotLeases.doctorUserId,
-				chairId: scheduleSlotLeases.chairId,
-				startsAt: scheduleSlotLeases.startsAt,
-				endsAt: scheduleSlotLeases.endsAt,
-			})
-			.from(scheduleSlotLeases)
-			.where(
-				and(
-					eq(scheduleSlotLeases.organizationId, organizationId),
-					gt(scheduleSlotLeases.expiresAt, now),
-					lt(scheduleSlotLeases.startsAt, endBounds.endUtc),
-					gt(scheduleSlotLeases.endsAt, startBounds.startUtc),
-				),
-			)
-			.limit(500),
-		tx
-			.select({
-				chairName: scheduleTimeReservations.chairName,
-				startTime: scheduleTimeReservations.startTime,
-				endTime: scheduleTimeReservations.endTime,
-			})
-			.from(scheduleTimeReservations)
-			.where(
-				and(
-					eq(scheduleTimeReservations.organizationId, organizationId),
-					eq(scheduleTimeReservations.bookingLocked, true),
-				),
-			)
-			.limit(500),
-		tx
-			.select({
-				title: serviceCatalogItems.title,
-				category: serviceCatalogItems.category,
-				specialty: serviceCatalogItems.specialty,
-				priceKopecks: serviceCatalogItems.priceKopecks,
-				basePriceKopecks: serviceCatalogItems.basePriceKopecks,
-				code: serviceCatalogItems.code,
-			})
-			.from(serviceCatalogItems)
-			.where(
-				and(
-					eq(serviceCatalogItems.organizationId, organizationId),
-					eq(serviceCatalogItems.isActive, true),
-				),
-			)
-			.orderBy(asc(serviceCatalogItems.id))
-			.limit(200),
-	]);
+	const activeChairs = await tx
+		.select({ id: chairs.id, name: chairs.name })
+		.from(chairs)
+		.where(and(eq(chairs.organizationId, organizationId), eq(chairs.isActive, true)))
+		.orderBy(asc(chairs.id))
+		.limit(100);
+	const busyAppts = await tx
+		.select({
+			doctorUserId: appointments.doctorUserId,
+			chairId: appointments.chairId,
+			startsAt: appointments.startsAt,
+			endsAt: appointments.endsAt,
+		})
+		.from(appointments)
+		.where(
+			and(
+				eq(appointments.organizationId, organizationId),
+				notInArray(appointments.status, [...FREED_STATUSES]),
+				lt(appointments.startsAt, endBounds.endUtc),
+				gt(appointments.endsAt, startBounds.startUtc),
+			),
+		)
+		.limit(2000);
+	const activeLeases = await tx
+		.select({
+			doctorUserId: scheduleSlotLeases.doctorUserId,
+			chairId: scheduleSlotLeases.chairId,
+			startsAt: scheduleSlotLeases.startsAt,
+			endsAt: scheduleSlotLeases.endsAt,
+		})
+		.from(scheduleSlotLeases)
+		.where(
+			and(
+				eq(scheduleSlotLeases.organizationId, organizationId),
+				gt(scheduleSlotLeases.expiresAt, now),
+				lt(scheduleSlotLeases.startsAt, endBounds.endUtc),
+				gt(scheduleSlotLeases.endsAt, startBounds.startUtc),
+			),
+		)
+		.limit(500);
+	const reservations = await tx
+		.select({
+			chairName: scheduleTimeReservations.chairName,
+			startTime: scheduleTimeReservations.startTime,
+			endTime: scheduleTimeReservations.endTime,
+		})
+		.from(scheduleTimeReservations)
+		.where(
+			and(
+				eq(scheduleTimeReservations.organizationId, organizationId),
+				eq(scheduleTimeReservations.bookingLocked, true),
+			),
+		)
+		.limit(500);
+	const catalogItems = await tx
+		.select({
+			title: serviceCatalogItems.title,
+			category: serviceCatalogItems.category,
+			specialty: serviceCatalogItems.specialty,
+			priceKopecks: serviceCatalogItems.priceKopecks,
+			basePriceKopecks: serviceCatalogItems.basePriceKopecks,
+			code: serviceCatalogItems.code,
+		})
+		.from(serviceCatalogItems)
+		.where(
+			and(
+				eq(serviceCatalogItems.organizationId, organizationId),
+				eq(serviceCatalogItems.isActive, true),
+			),
+		)
+		.orderBy(asc(serviceCatalogItems.id))
+		.limit(200);
 
 	const clinicalServices = catalogItems.filter(
 		(s) => !isInternalTechnicalPosition(s) && toBigIntKopecks(s.priceKopecks, s.basePriceKopecks) > 0n,

@@ -38,35 +38,33 @@ export async function rollbackVisitsAndPatients(
 		const res = await deleteUnreferencedBatch(
 			visitIds,
 			async (batch) => {
-				const [docRefs, payRefs, invRefs] = await Promise.all([
-					tx
-						.select({ id: generatedDocuments.visitId })
-						.from(generatedDocuments)
-						.where(
-							and(
-								eq(generatedDocuments.organizationId, orgId),
-								inArray(generatedDocuments.visitId, batch),
-							),
+				const docRefs = await tx
+					.select({ id: generatedDocuments.visitId })
+					.from(generatedDocuments)
+					.where(
+						and(
+							eq(generatedDocuments.organizationId, orgId),
+							inArray(generatedDocuments.visitId, batch),
 						),
-					tx
-						.select({ id: payments.visitId })
-						.from(payments)
-						.where(
-							and(
-								eq(payments.organizationId, orgId),
-								inArray(payments.visitId, batch),
-							),
+					);
+				const payRefs = await tx
+					.select({ id: payments.visitId })
+					.from(payments)
+					.where(
+						and(
+							eq(payments.organizationId, orgId),
+							inArray(payments.visitId, batch),
 						),
-					tx
-						.select({ id: patientInvoices.visitId })
-						.from(patientInvoices)
-						.where(
-							and(
-								eq(patientInvoices.organizationId, orgId),
-								inArray(patientInvoices.visitId, batch),
-							),
+					);
+				const invRefs = await tx
+					.select({ id: patientInvoices.visitId })
+					.from(patientInvoices)
+					.where(
+						and(
+							eq(patientInvoices.organizationId, orgId),
+							inArray(patientInvoices.visitId, batch),
 						),
-				]);
+					);
 				return [
 					...docRefs.map((r) => r.id),
 					...payRefs.map((r) => r.id),
@@ -149,89 +147,78 @@ export async function rollbackVisitsAndPatients(
 		const res = await deleteUnreferencedBatch(
 			patientIds,
 			async (batch) => {
-				const [
-					aRefs,
-					vRefs,
-					pRefs,
-					invRefs,
-					tpRefs,
-					docRefs,
-					imgRefs,
-					tsRefs,
-				] = await Promise.all([
-					tx
-						.select({ id: appointments.patientId })
-						.from(appointments)
-						.where(
-							and(
-								eq(appointments.organizationId, orgId),
-								inArray(appointments.patientId, batch),
-							),
+				const aRefs = await tx
+					.select({ id: appointments.patientId })
+					.from(appointments)
+					.where(
+						and(
+							eq(appointments.organizationId, orgId),
+							inArray(appointments.patientId, batch),
 						),
-					tx
-						.select({ id: visits.patientId })
-						.from(visits)
-						.where(
-							and(
-								eq(visits.organizationId, orgId),
-								inArray(visits.patientId, batch),
-							),
+					);
+				const vRefs = await tx
+					.select({ id: visits.patientId })
+					.from(visits)
+					.where(
+						and(
+							eq(visits.organizationId, orgId),
+							inArray(visits.patientId, batch),
 						),
-					tx
-						.select({ id: payments.patientId })
-						.from(payments)
-						.where(
-							and(
-								eq(payments.organizationId, orgId),
-								inArray(payments.patientId, batch),
-							),
+					);
+				const pRefs = await tx
+					.select({ id: payments.patientId })
+					.from(payments)
+					.where(
+						and(
+							eq(payments.organizationId, orgId),
+							inArray(payments.patientId, batch),
 						),
-					tx
-						.select({ id: patientInvoices.patientId })
-						.from(patientInvoices)
-						.where(
-							and(
-								eq(patientInvoices.organizationId, orgId),
-								inArray(patientInvoices.patientId, batch),
-							),
+					);
+				const invRefs = await tx
+					.select({ id: patientInvoices.patientId })
+					.from(patientInvoices)
+					.where(
+						and(
+							eq(patientInvoices.organizationId, orgId),
+							inArray(patientInvoices.patientId, batch),
 						),
-					tx
-						.select({ id: treatmentPlans.patientId })
-						.from(treatmentPlans)
-						.where(
-							and(
-								eq(treatmentPlans.organizationId, orgId),
-								inArray(treatmentPlans.patientId, batch),
-							),
+					);
+				const tpRefs = await tx
+					.select({ id: treatmentPlans.patientId })
+					.from(treatmentPlans)
+					.where(
+						and(
+							eq(treatmentPlans.organizationId, orgId),
+							inArray(treatmentPlans.patientId, batch),
 						),
-					tx
-						.select({ id: generatedDocuments.patientId })
-						.from(generatedDocuments)
-						.where(
-							and(
-								eq(generatedDocuments.organizationId, orgId),
-								inArray(generatedDocuments.patientId, batch),
-							),
+					);
+				const docRefs = await tx
+					.select({ id: generatedDocuments.patientId })
+					.from(generatedDocuments)
+					.where(
+						and(
+							eq(generatedDocuments.organizationId, orgId),
+							inArray(generatedDocuments.patientId, batch),
 						),
-					tx
-						.select({ id: imagingStudies.patientId })
-						.from(imagingStudies)
-						.where(
-							and(
-								eq(imagingStudies.organizationId, orgId),
-								inArray(imagingStudies.patientId, batch),
-							),
+					);
+				const imgRefs = await tx
+					.select({ id: imagingStudies.patientId })
+					.from(imagingStudies)
+					.where(
+						and(
+							eq(imagingStudies.organizationId, orgId),
+							inArray(imagingStudies.patientId, batch),
 						),
-					tx
-						.select({ id: toothStates.patientId })
-						.from(toothStates)
-						.where(
-							and(
-								eq(toothStates.organizationId, orgId),
-								inArray(toothStates.patientId, batch),
-							),
+					);
+				const tsRefs = await tx
+					.select({ id: toothStates.patientId })
+					.from(toothStates)
+					.where(
+						and(
+							eq(toothStates.organizationId, orgId),
+							inArray(toothStates.patientId, batch),
 						),
-				]);
+					);
 				return [
 					...aRefs.map((r) => r.id),
 					...vRefs.map((r) => r.id),

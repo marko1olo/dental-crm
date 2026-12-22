@@ -52,6 +52,7 @@ import {
 } from "../../services/dicom/dicomProtocolConstants.js";
 import { db, dbRaw } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
+import { invalidateStaffSessionCache } from "../../security/unifiedAuthPerimeter.js";
 
 const SAMPLE_DICOM_LOCATION = fsSync.existsSync(path.resolve(process.cwd(), ".data/dicom/test.dcm"))
 	? path.resolve(process.cwd(), ".data/dicom/test.dcm")
@@ -68,41 +69,49 @@ const TEST_PATIENT_ID = "11111111-2222-3333-4444-555555555555";
  */
 function setupDbMock(
 	t: TestContext,
-	onInsert?: (vals: any) => void,
-	patientsList: any[] = [{ id: TEST_PATIENT_ID, fullName: "Тестовый Пациент", mergedIntoPatientId: null }],
+	onInsert?: (vals: unknown) => void,
+	patientsList: ReadonlyArray<Record<string, unknown>> = [
+		{ id: TEST_PATIENT_ID, fullName: "Тестовый Пациент", mergedIntoPatientId: null },
+	],
 ) {
 	const select = () => {
-		let currentTable: any = null;
+		let currentTable: unknown = null;
 		const node: Record<string, unknown> = {};
-		node.from = (tbl: any) => {
+		node.from = (tbl: unknown) => {
 			currentTable = tbl;
 			return node;
 		};
 		node.where = () => node;
-		node.limit = () => {
+		node.orderBy = () => node;
+		const resolveRows = () => {
 			if (currentTable === schema.organizations) {
-				return Promise.resolve([{ id: TEST_ORG_ID, name: "Тестовая Клиника" }]);
+				return [{ id: TEST_ORG_ID, name: "Тестовая Клиника" }];
 			}
 			if (currentTable === schema.patients) {
-				return Promise.resolve(patientsList);
+				return [...patientsList];
 			}
-			return Promise.resolve([]);
+			if (currentTable === schema.users) {
+				return [
+					{
+						id: "11111111-3333-4444-5555-666666666666",
+						organizationId: TEST_ORG_ID,
+						role: "doctor",
+						isActive: true,
+						currentSessionId: null,
+					},
+				];
+			}
+			return [];
 		};
-		node.then = (onfulfilled?: ((value: unknown) => unknown) | null) => {
-			if (currentTable === schema.organizations) {
-				return Promise.resolve([{ id: TEST_ORG_ID, name: "Тестовая Клиника" }]).then(onfulfilled);
-			}
-			if (currentTable === schema.patients) {
-				return Promise.resolve(patientsList).then(onfulfilled);
-			}
-			return Promise.resolve([]).then(onfulfilled);
-		};
+		node.limit = () => Promise.resolve(resolveRows());
+		node.then = (onfulfilled?: ((value: unknown) => unknown) | null) =>
+			Promise.resolve(resolveRows()).then(onfulfilled);
 		return node;
 	};
 
 	const insert = () => {
 		const node: Record<string, unknown> = {};
-		node.values = (vals: any) => {
+		node.values = (vals: unknown) => {
 			if (onInsert) onInsert(vals);
 			return node;
 		};
@@ -437,6 +446,7 @@ test("7. Vatech folder bridge — сканирование каталога и �
 });
 
 test("8. Fastify маршруты управления DICOM SCP сервером и мостом Vatech", async (t) => {
+	invalidateStaffSessionCache();
 	setupDbMock(t);
 	const Fastify = (await import("fastify")).default;
 	const { registerRadiologyDicomRoutes } = await import(
@@ -503,6 +513,7 @@ test("8. Fastify маршруты управления DICOM SCP серверо�
 		});
 		assert.strictEqual(resForbidden.statusCode, 403);
 	} finally {
+		invalidateStaffSessionCache();
 		await app.close();
 	}
 });

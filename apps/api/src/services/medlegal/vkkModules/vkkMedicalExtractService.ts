@@ -73,63 +73,61 @@ export async function issueMedicalRecordExtractInTx(
 		throw new MedLegalDomainError(404, "PatientNotFound", "Пациент не найден.");
 	}
 
-	const [visitRows, diaryRows, imagingRows, docRows] = await Promise.all([
-		tx
-			.select()
-			.from(visits)
-			.where(
-				and(
-					eq(visits.organizationId, params.organizationId),
-					eq(visits.patientId, patient.id),
-				),
-			)
-			.orderBy(asc(visits.createdAt)),
-		tx
-			.select()
-			.from(visitDiaries)
-			.where(
-				and(
-					eq(visitDiaries.organizationId, params.organizationId),
-					eq(visitDiaries.patientId, patient.id),
-				),
-			)
-			.orderBy(asc(visitDiaries.createdAt)),
-		params.body.includeImagingLinks
-			? tx
-					.select({
-						id: imagingStudies.id,
-						title: imagingStudies.title,
-						modality: imagingStudies.modality,
-						toothCode: imagingStudies.toothCode,
-						capturedAt: imagingStudies.capturedAt,
-						visitId: imagingStudies.visitId,
-					})
-					.from(imagingStudies)
-					.where(
-						and(
-							eq(imagingStudies.organizationId, params.organizationId),
-							eq(imagingStudies.patientId, patient.id),
-						),
-					)
-					.orderBy(asc(imagingStudies.capturedAt))
-			: Promise.resolve([]),
-		tx
-			.select({
-				id: generatedDocuments.id,
-				kind: generatedDocuments.kind,
-				title: generatedDocuments.title,
-				status: generatedDocuments.status,
-				issuedAt: generatedDocuments.issuedAt,
-			})
-			.from(generatedDocuments)
-			.where(
-				and(
-					eq(generatedDocuments.organizationId, params.organizationId),
-					eq(generatedDocuments.patientId, patient.id),
-				),
-			)
-			.orderBy(asc(generatedDocuments.createdAt)),
-	]);
+	const visitRows = await tx
+		.select()
+		.from(visits)
+		.where(
+			and(
+				eq(visits.organizationId, params.organizationId),
+				eq(visits.patientId, patient.id),
+			),
+		)
+		.orderBy(asc(visits.createdAt));
+	const diaryRows = await tx
+		.select()
+		.from(visitDiaries)
+		.where(
+			and(
+				eq(visitDiaries.organizationId, params.organizationId),
+				eq(visitDiaries.patientId, patient.id),
+			),
+		)
+		.orderBy(asc(visitDiaries.createdAt));
+	const imagingRows = params.body.includeImagingLinks
+		? await tx
+				.select({
+					id: imagingStudies.id,
+					title: imagingStudies.title,
+					modality: imagingStudies.modality,
+					toothCode: imagingStudies.toothCode,
+					capturedAt: imagingStudies.capturedAt,
+					visitId: imagingStudies.visitId,
+				})
+				.from(imagingStudies)
+				.where(
+					and(
+						eq(imagingStudies.organizationId, params.organizationId),
+						eq(imagingStudies.patientId, patient.id),
+					),
+				)
+				.orderBy(asc(imagingStudies.capturedAt))
+		: [];
+	const docRows = await tx
+		.select({
+			id: generatedDocuments.id,
+			kind: generatedDocuments.kind,
+			title: generatedDocuments.title,
+			status: generatedDocuments.status,
+			issuedAt: generatedDocuments.issuedAt,
+		})
+		.from(generatedDocuments)
+		.where(
+			and(
+				eq(generatedDocuments.organizationId, params.organizationId),
+				eq(generatedDocuments.patientId, patient.id),
+			),
+		)
+		.orderBy(asc(generatedDocuments.createdAt));
 
 	const now = new Date();
 	const tripleDeadlines = computeReclamationDeadlines({

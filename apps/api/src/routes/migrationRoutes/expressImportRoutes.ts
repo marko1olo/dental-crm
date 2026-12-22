@@ -7,7 +7,7 @@
 
 import { createHash, randomUUID } from "node:crypto";
 import { kopecksToRubles, safeParseKopecks } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineStreamRoute } from "../../core/routeFactories.js";
@@ -275,6 +275,7 @@ export async function registerExpressImportRoutes(app: FastifyInstance) {
 									eq(idempotencyKeys.key, idempotencyKey),
 								),
 							)
+							.orderBy(asc(idempotencyKeys.id))
 							.for("update")
 							.limit(1);
 

@@ -222,55 +222,35 @@ export async function assembleVkkProtocolDraftInTx(
 	const { targetToothNumbersInt, matchesTargetTooth } =
 		buildTargetToothMatcher(normalizedTeeth);
 
-	const [
-		visitRows,
-		diaryRows,
-		itemRows,
-		toothRows,
-		imagingRows,
-		photoLinkRows,
-		photoProtocolRows,
-		docRows,
-		signatureRows,
-		consentRows,
-		invoiceRows,
-		invoiceItemRows,
-		paymentRows,
-		implantRows,
-		warrantyCycleRows,
-		labOrderRows,
-		orthoCourseRows,
-		orthoHandoverRows,
-		dmsItemRows,
-	] = await Promise.all([
-		tx
-			.select()
-			.from(visits)
-			.where(
-				and(eq(visits.organizationId, params.organizationId), eq(visits.patientId, patient.id)),
-			)
-			.orderBy(asc(visits.createdAt)),
-		tx
-			.select()
-			.from(visitDiaries)
-			.where(
-				and(
-					eq(visitDiaries.organizationId, params.organizationId),
-					eq(visitDiaries.patientId, patient.id),
-				),
-			)
-			.orderBy(asc(visitDiaries.createdAt)),
-		tx
-			.select()
-			.from(treatmentItems)
-			.where(
-				and(
-					eq(treatmentItems.organizationId, params.organizationId),
-					eq(treatmentItems.patientId, patient.id),
-				),
+	const visitRows = await tx
+		.select()
+		.from(visits)
+		.where(
+			and(eq(visits.organizationId, params.organizationId), eq(visits.patientId, patient.id)),
+		)
+		.orderBy(asc(visits.createdAt));
+	const diaryRows = await tx
+		.select()
+		.from(visitDiaries)
+		.where(
+			and(
+				eq(visitDiaries.organizationId, params.organizationId),
+				eq(visitDiaries.patientId, patient.id),
 			),
+		)
+		.orderBy(asc(visitDiaries.createdAt));
+	const itemRows = await tx
+		.select()
+		.from(treatmentItems)
+		.where(
+			and(
+				eq(treatmentItems.organizationId, params.organizationId),
+				eq(treatmentItems.patientId, patient.id),
+			),
+		);
+	const toothRows =
 		targetToothNumbersInt.length > 0
-			? tx
+			? await tx
 					.select()
 					.from(toothStates)
 					.where(
@@ -280,7 +260,7 @@ export async function assembleVkkProtocolDraftInTx(
 							inArray(toothStates.toothNumber, targetToothNumbersInt),
 						),
 					)
-			: tx
+			: await tx
 					.select()
 					.from(toothStates)
 					.where(
@@ -288,150 +268,149 @@ export async function assembleVkkProtocolDraftInTx(
 							eq(toothStates.organizationId, params.organizationId),
 							eq(toothStates.patientId, patient.id),
 						),
-					),
-		tx
-			.select()
-			.from(imagingStudies)
-			.where(
-				and(
-					eq(imagingStudies.organizationId, params.organizationId),
-					eq(imagingStudies.patientId, patient.id),
-				),
-			)
-			.orderBy(asc(imagingStudies.capturedAt)),
-		tx
-			.select()
-			.from(visitExaminationPhotoLinks)
-			.where(
-				and(
-					eq(visitExaminationPhotoLinks.organizationId, params.organizationId),
-					eq(visitExaminationPhotoLinks.patientId, patient.id),
-				),
+					);
+	const imagingRows = await tx
+		.select()
+		.from(imagingStudies)
+		.where(
+			and(
+				eq(imagingStudies.organizationId, params.organizationId),
+				eq(imagingStudies.patientId, patient.id),
 			),
-		tx
-			.select()
-			.from(patientPhotoProtocols)
-			.where(
-				and(
-					eq(patientPhotoProtocols.organizationId, params.organizationId),
-					eq(patientPhotoProtocols.patientId, patient.id),
-				),
+		)
+		.orderBy(asc(imagingStudies.capturedAt));
+	const photoLinkRows = await tx
+		.select()
+		.from(visitExaminationPhotoLinks)
+		.where(
+			and(
+				eq(visitExaminationPhotoLinks.organizationId, params.organizationId),
+				eq(visitExaminationPhotoLinks.patientId, patient.id),
 			),
-		tx
-			.select()
-			.from(generatedDocuments)
-			.where(
-				and(
-					eq(generatedDocuments.organizationId, params.organizationId),
-					eq(generatedDocuments.patientId, patient.id),
-				),
-			)
-			.orderBy(asc(generatedDocuments.createdAt)),
-		tx
-			.select()
-			.from(documentSignatures)
-			.where(
-				and(
-					eq(documentSignatures.organizationId, params.organizationId),
-					eq(documentSignatures.patientId, patient.id),
-				),
+		);
+	const photoProtocolRows = await tx
+		.select()
+		.from(patientPhotoProtocols)
+		.where(
+			and(
+				eq(patientPhotoProtocols.organizationId, params.organizationId),
+				eq(patientPhotoProtocols.patientId, patient.id),
 			),
-		tx
-			.select()
-			.from(patientConsents)
-			.where(
-				and(
-					eq(patientConsents.organizationId, params.organizationId),
-					eq(patientConsents.patientId, patient.id),
-				),
+		);
+	const docRows = await tx
+		.select()
+		.from(generatedDocuments)
+		.where(
+			and(
+				eq(generatedDocuments.organizationId, params.organizationId),
+				eq(generatedDocuments.patientId, patient.id),
 			),
-		tx
-			.select()
-			.from(patientInvoices)
-			.where(
-				and(
-					eq(patientInvoices.organizationId, params.organizationId),
-					eq(patientInvoices.patientId, patient.id),
-				),
+		)
+		.orderBy(asc(generatedDocuments.createdAt));
+	const signatureRows = await tx
+		.select()
+		.from(documentSignatures)
+		.where(
+			and(
+				eq(documentSignatures.organizationId, params.organizationId),
+				eq(documentSignatures.patientId, patient.id),
 			),
-		tx
-			.select({
-				id: invoiceItems.id,
-				invoiceId: invoiceItems.invoiceId,
-				name: invoiceItems.name,
-				toothCode: invoiceItems.toothCode,
-				totalPriceKopecks: invoiceItems.totalPriceKopecks,
-			})
-			.from(invoiceItems)
-			.innerJoin(patientInvoices, eq(invoiceItems.invoiceId, patientInvoices.id))
-			.where(
-				and(
-					eq(invoiceItems.organizationId, params.organizationId),
-					eq(patientInvoices.organizationId, params.organizationId),
-					eq(patientInvoices.patientId, patient.id),
-				),
+		);
+	const consentRows = await tx
+		.select()
+		.from(patientConsents)
+		.where(
+			and(
+				eq(patientConsents.organizationId, params.organizationId),
+				eq(patientConsents.patientId, patient.id),
 			),
-		tx
-			.select()
-			.from(payments)
-			.where(
-				and(eq(payments.organizationId, params.organizationId), eq(payments.patientId, patient.id)),
+		);
+	const invoiceRows = await tx
+		.select()
+		.from(patientInvoices)
+		.where(
+			and(
+				eq(patientInvoices.organizationId, params.organizationId),
+				eq(patientInvoices.patientId, patient.id),
 			),
-		tx
-			.select()
-			.from(patientImplantInstallations)
-			.where(
-				and(
-					eq(patientImplantInstallations.organizationId, params.organizationId),
-					eq(patientImplantInstallations.patientId, patient.id),
-				),
+		);
+	const invoiceItemRows = await tx
+		.select({
+			id: invoiceItems.id,
+			invoiceId: invoiceItems.invoiceId,
+			name: invoiceItems.name,
+			toothCode: invoiceItems.toothCode,
+			totalPriceKopecks: invoiceItems.totalPriceKopecks,
+		})
+		.from(invoiceItems)
+		.innerJoin(patientInvoices, eq(invoiceItems.invoiceId, patientInvoices.id))
+		.where(
+			and(
+				eq(invoiceItems.organizationId, params.organizationId),
+				eq(patientInvoices.organizationId, params.organizationId),
+				eq(patientInvoices.patientId, patient.id),
 			),
-		tx
-			.select()
-			.from(warrantyCheckupCycles)
-			.where(
-				and(
-					eq(warrantyCheckupCycles.organizationId, params.organizationId),
-					eq(warrantyCheckupCycles.patientId, patient.id),
-				),
+		);
+	const paymentRows = await tx
+		.select()
+		.from(payments)
+		.where(
+			and(eq(payments.organizationId, params.organizationId), eq(payments.patientId, patient.id)),
+		);
+	const implantRows = await tx
+		.select()
+		.from(patientImplantInstallations)
+		.where(
+			and(
+				eq(patientImplantInstallations.organizationId, params.organizationId),
+				eq(patientImplantInstallations.patientId, patient.id),
 			),
-		tx
-			.select()
-			.from(labOrders)
-			.where(
-				and(
-					eq(labOrders.organizationId, params.organizationId),
-					eq(labOrders.patientId, patient.id),
-				),
+		);
+	const warrantyCycleRows = await tx
+		.select()
+		.from(warrantyCheckupCycles)
+		.where(
+			and(
+				eq(warrantyCheckupCycles.organizationId, params.organizationId),
+				eq(warrantyCheckupCycles.patientId, patient.id),
 			),
-		tx
-			.select()
-			.from(orthoTreatmentCourses)
-			.where(
-				and(
-					eq(orthoTreatmentCourses.organizationId, params.organizationId),
-					eq(orthoTreatmentCourses.patientId, patient.id),
-				),
+		);
+	const labOrderRows = await tx
+		.select()
+		.from(labOrders)
+		.where(
+			and(
+				eq(labOrders.organizationId, params.organizationId),
+				eq(labOrders.patientId, patient.id),
 			),
-		tx
-			.select()
-			.from(orthodonticHandoverActs)
-			.where(
-				and(
-					eq(orthodonticHandoverActs.organizationId, params.organizationId),
-					eq(orthodonticHandoverActs.patientId, patient.id),
-				),
+		);
+	const orthoCourseRows = await tx
+		.select()
+		.from(orthoTreatmentCourses)
+		.where(
+			and(
+				eq(orthoTreatmentCourses.organizationId, params.organizationId),
+				eq(orthoTreatmentCourses.patientId, patient.id),
 			),
-		tx
-			.select()
-			.from(dmsRegistryItems)
-			.where(
-				and(
-					eq(dmsRegistryItems.organizationId, params.organizationId),
-					eq(dmsRegistryItems.patientId, patient.id),
-				),
+		);
+	const orthoHandoverRows = await tx
+		.select()
+		.from(orthodonticHandoverActs)
+		.where(
+			and(
+				eq(orthodonticHandoverActs.organizationId, params.organizationId),
+				eq(orthodonticHandoverActs.patientId, patient.id),
 			),
-	]);
+		);
+	const dmsItemRows = await tx
+		.select()
+		.from(dmsRegistryItems)
+		.where(
+			and(
+				eq(dmsRegistryItems.organizationId, params.organizationId),
+				eq(dmsRegistryItems.patientId, patient.id),
+			),
+		);
 
 	const diariesByVisit = new Map<string, typeof diaryRows>();
 	for (const d of diaryRows) {

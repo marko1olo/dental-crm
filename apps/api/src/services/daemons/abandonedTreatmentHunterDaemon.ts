@@ -219,74 +219,71 @@ export async function runWeeklyRetentionScan(options?: {
 			const patientIds = Array.from(new Set(openPlans.map((p) => p.patientId)));
 
 			// 2. Batched relational enrichment (0 N+1 queries)
-			const [activePatientRows, futureApptRows, stageRows, portalTokenRows, freezeTokenRows] =
-				await Promise.all([
-					tx
-						.select({
-							id: patients.id,
-							fullName: patients.fullName,
-							phone: patients.phone,
-						})
-						.from(patients)
-						.where(
-							and(
-								eq(patients.organizationId, scopeOrgId),
-								eq(patients.status, "active"),
-								inArray(patients.id, patientIds),
-							),
-						),
-					tx
-						.select({ patientId: appointments.patientId })
-						.from(appointments)
-						.where(
-							and(
-								eq(appointments.organizationId, scopeOrgId),
-								inArray(appointments.patientId, patientIds),
-								gte(appointments.startsAt, now),
-								inArray(appointments.status, ["planned", "confirmed"]),
-							),
-						),
-					tx
-						.select({
-							planId: treatmentPlanStages.planId,
-							stageName: treatmentPlanStages.stageName,
-							completionPercentage: treatmentPlanStages.completionPercentage,
-							autoArchived: treatmentPlanStages.autoArchived,
-						})
-						.from(treatmentPlanStages)
-						.where(
-							and(
-								eq(treatmentPlanStages.organizationId, scopeOrgId),
-								inArray(treatmentPlanStages.planId, planIds),
-							),
-						),
-					tx
-						.select({
-							planId: portalBudgetTokens.planId,
-							viewedAt: portalBudgetTokens.viewedAt,
-							signedAt: portalBudgetTokens.signedAt,
-						})
-						.from(portalBudgetTokens)
-						.where(
-							and(
-								eq(portalBudgetTokens.organizationId, scopeOrgId),
-								inArray(portalBudgetTokens.planId, planIds),
-							),
-						),
-					tx
-						.select({
-							planId: treatmentPlanPriceFreezeTokens.planId,
-							validUntil: treatmentPlanPriceFreezeTokens.validUntil,
-							status: treatmentPlanPriceFreezeTokens.status,
-						})
-						.from(treatmentPlanPriceFreezeTokens)
-						.where(
-							and(
-								eq(treatmentPlanPriceFreezeTokens.organizationId, scopeOrgId),
-								inArray(treatmentPlanPriceFreezeTokens.planId, planIds),
-							),
-						),
-				]);
+			const activePatientRows = await tx
+				.select({
+					id: patients.id,
+					fullName: patients.fullName,
+					phone: patients.phone,
+				})
+				.from(patients)
+				.where(
+					and(
+						eq(patients.organizationId, scopeOrgId),
+						eq(patients.status, "active"),
+						inArray(patients.id, patientIds),
+					),
+				);
+			const futureApptRows = await tx
+				.select({ patientId: appointments.patientId })
+				.from(appointments)
+				.where(
+					and(
+						eq(appointments.organizationId, scopeOrgId),
+						inArray(appointments.patientId, patientIds),
+						gte(appointments.startsAt, now),
+						inArray(appointments.status, ["planned", "confirmed"]),
+					),
+				);
+			const stageRows = await tx
+				.select({
+					planId: treatmentPlanStages.planId,
+					stageName: treatmentPlanStages.stageName,
+					completionPercentage: treatmentPlanStages.completionPercentage,
+					autoArchived: treatmentPlanStages.autoArchived,
+				})
+				.from(treatmentPlanStages)
+				.where(
+					and(
+						eq(treatmentPlanStages.organizationId, scopeOrgId),
+						inArray(treatmentPlanStages.planId, planIds),
+					),
+				);
+			const portalTokenRows = await tx
+				.select({
+					planId: portalBudgetTokens.planId,
+					viewedAt: portalBudgetTokens.viewedAt,
+					signedAt: portalBudgetTokens.signedAt,
+				})
+				.from(portalBudgetTokens)
+				.where(
+					and(
+						eq(portalBudgetTokens.organizationId, scopeOrgId),
+						inArray(portalBudgetTokens.planId, planIds),
+					),
+				);
+			const freezeTokenRows = await tx
+				.select({
+					planId: treatmentPlanPriceFreezeTokens.planId,
+					validUntil: treatmentPlanPriceFreezeTokens.validUntil,
+					status: treatmentPlanPriceFreezeTokens.status,
+				})
+				.from(treatmentPlanPriceFreezeTokens)
+				.where(
+					and(
+						eq(treatmentPlanPriceFreezeTokens.organizationId, scopeOrgId),
+						inArray(treatmentPlanPriceFreezeTokens.planId, planIds),
+					),
+				);
 
 			const patientMap = new Map(activePatientRows.map((p) => [p.id, p]));
 			const scheduledPatientIds = new Set(

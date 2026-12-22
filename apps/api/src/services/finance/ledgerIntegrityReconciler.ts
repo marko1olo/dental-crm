@@ -147,18 +147,16 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 	] as const;
 
 	// 1. Invariant 1: cash_boxes.balance_kopecks vs signed cash_operations (+ negative/anomaly checks)
-	const [orgBoxes, orgCashOps] = await Promise.all([
-		tx
-			.select()
-			.from(cashBoxes)
-			.where(eq(cashBoxes.organizationId, organizationId))
-			.orderBy(asc(cashBoxes.id)),
-		tx
-			.select()
-			.from(cashOperations)
-			.where(eq(cashOperations.organizationId, organizationId))
-			.orderBy(asc(cashOperations.createdAt), asc(cashOperations.id)),
-	]);
+	const orgBoxes = await tx
+		.select()
+		.from(cashBoxes)
+		.where(eq(cashBoxes.organizationId, organizationId))
+		.orderBy(asc(cashBoxes.id));
+	const orgCashOps = await tx
+		.select()
+		.from(cashOperations)
+		.where(eq(cashOperations.organizationId, organizationId))
+		.orderBy(asc(cashOperations.createdAt), asc(cashOperations.id));
 
 	const opsByBoxId = new Map<string, (typeof orgCashOps)[number][]>();
 	const opsByPaymentId = new Map<string, (typeof orgCashOps)[number][]>();
@@ -241,33 +239,31 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 	}
 
 	// 2. Invariant 2: patient_invoices <-> invoice_items and payments settlement
-	const [orgInvoices, orgInvoiceItems, orgPayments] = await Promise.all([
-		tx
-			.select()
-			.from(patientInvoices)
-			.where(
-				and(
-					eq(patientInvoices.organizationId, organizationId),
-					ne(patientInvoices.status, "voided"),
-					ne(patientInvoices.status, "cancelled"),
-					isNotSandboxInvoiceSql(),
-				),
+	const orgInvoices = await tx
+		.select()
+		.from(patientInvoices)
+		.where(
+			and(
+				eq(patientInvoices.organizationId, organizationId),
+				ne(patientInvoices.status, "voided"),
+				ne(patientInvoices.status, "cancelled"),
+				isNotSandboxInvoiceSql(),
 			),
-		tx
-			.select()
-			.from(invoiceItems)
-			.where(eq(invoiceItems.organizationId, organizationId)),
-		tx
-			.select()
-			.from(payments)
-			.where(
-				and(
-					eq(payments.organizationId, organizationId),
-					or(eq(payments.status, "paid"), eq(payments.status, "refunded")),
-					isNotSandboxPaymentSql(),
-				),
+		);
+	const orgInvoiceItems = await tx
+		.select()
+		.from(invoiceItems)
+		.where(eq(invoiceItems.organizationId, organizationId));
+	const orgPayments = await tx
+		.select()
+		.from(payments)
+		.where(
+			and(
+				eq(payments.organizationId, organizationId),
+				or(eq(payments.status, "paid"), eq(payments.status, "refunded")),
+				isNotSandboxPaymentSql(),
 			),
-	]);
+		);
 
 	const itemsByInvoiceId = new Map<string, (typeof orgInvoiceItems)[number][]>();
 	for (const item of orgInvoiceItems) {
@@ -373,16 +369,14 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 		}
 	}
 
-	const [orgFamilies, orgDeposits] = await Promise.all([
-		tx
-			.select()
-			.from(familyGroups)
-			.where(eq(familyGroups.organizationId, organizationId)),
-		tx
-			.select()
-			.from(advanceDepositTaggings)
-			.where(eq(advanceDepositTaggings.organizationId, organizationId)),
-	]);
+	const orgFamilies = await tx
+		.select()
+		.from(familyGroups)
+		.where(eq(familyGroups.organizationId, organizationId));
+	const orgDeposits = await tx
+		.select()
+		.from(advanceDepositTaggings)
+		.where(eq(advanceDepositTaggings.organizationId, organizationId));
 
 	for (const fam of orgFamilies) {
 		const colKop = Number(fam.balanceKopecks);

@@ -98,26 +98,24 @@ export async function patientAccountBalancesRub(
 		paymentPatientFilter,
 	);
 
-	const [rawChargeRows, rawPaymentRows] = await Promise.all([
-		client
-			.select({
-				patientId: schema.treatmentItems.patientId,
-				status: schema.treatmentItems.status,
-				unitPriceKopecks: schema.treatmentItems.unitPriceKopecks,
-				quantity: schema.treatmentItems.quantity,
-				discountKopecks: schema.treatmentItems.discountKopecks,
-			})
-			.from(schema.treatmentItems)
-			.where(chargeScope),
-		client
-			.select({
-				patientId: schema.payments.patientId,
-				status: schema.payments.status,
-				amountKopecks: schema.payments.amountKopecks,
-			})
-			.from(schema.payments)
-			.where(paymentScope),
-	]);
+	const rawChargeRows = await client
+		.select({
+			patientId: schema.treatmentItems.patientId,
+			status: schema.treatmentItems.status,
+			unitPriceKopecks: schema.treatmentItems.unitPriceKopecks,
+			quantity: schema.treatmentItems.quantity,
+			discountKopecks: schema.treatmentItems.discountKopecks,
+		})
+		.from(schema.treatmentItems)
+		.where(chargeScope);
+	const rawPaymentRows = await client
+		.select({
+			patientId: schema.payments.patientId,
+			status: schema.payments.status,
+			amountKopecks: schema.payments.amountKopecks,
+		})
+		.from(schema.payments)
+		.where(paymentScope);
 
 	const chargeRows: TreatmentChargeRow[] = rawChargeRows.map((row) => ({
 		patientId: row.patientId,

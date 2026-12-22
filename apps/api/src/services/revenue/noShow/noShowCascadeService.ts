@@ -45,28 +45,26 @@ export async function runNoShowCascadeCheckpoint(params: {
 	}
 
 	const ctx = await withTenantReadCtx(params.organizationId, async (tx) => {
-		const [[appt], [clinic], [org]] = await Promise.all([
-			tx
-				.select()
-				.from(appointments)
-				.where(
-					and(
-						eq(appointments.organizationId, params.organizationId),
-						eq(appointments.id, params.appointmentId),
-					),
-				)
-				.limit(1),
-			tx
-				.select({ id: clinics.id, name: clinics.name })
-				.from(clinics)
-				.where(eq(clinics.organizationId, params.organizationId))
-				.limit(1),
-			tx
-				.select({ name: organizations.name })
-				.from(organizations)
-				.where(eq(organizations.id, params.organizationId))
-				.limit(1),
-		]);
+		const [appt] = await tx
+			.select()
+			.from(appointments)
+			.where(
+				and(
+					eq(appointments.organizationId, params.organizationId),
+					eq(appointments.id, params.appointmentId),
+				),
+			)
+			.limit(1);
+		const [clinic] = await tx
+			.select({ id: clinics.id, name: clinics.name })
+			.from(clinics)
+			.where(eq(clinics.organizationId, params.organizationId))
+			.limit(1);
+		const [org] = await tx
+			.select({ name: organizations.name })
+			.from(organizations)
+			.where(eq(organizations.id, params.organizationId))
+			.limit(1);
 		if (!appt || !appt.patientId || appt.startsAt <= now) {
 			return null;
 		}

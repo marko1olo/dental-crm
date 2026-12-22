@@ -121,28 +121,26 @@ export async function aggregatePipelineData(
 		const patientIds = Array.from(new Set(plans.map((p) => p.patientId).filter(Boolean)));
 		const planIds = plans.map((p) => p.id);
 
-		const [budgetTokens, apptRows, itemCountRows] = await Promise.all([
-			executor
-				.select({
-					token: portalBudgetTokens.token,
-					planId: portalBudgetTokens.planId,
-					status: portalBudgetTokens.status,
-				})
-				.from(portalBudgetTokens)
-				.where(and(eq(portalBudgetTokens.organizationId, organizationId), inArray(portalBudgetTokens.planId, planIds))),
-			executor
-				.select({ patientId: appointments.patientId, startsAt: appointments.startsAt })
-				.from(appointments)
-				.where(and(eq(appointments.organizationId, organizationId), inArray(appointments.patientId, patientIds), sql`${appointments.status} != 'cancelled'`)),
-			executor
-				.select({
-					planId: treatmentPlanItemsNew.planId,
-					count: sql<number>`count(*)::int`,
-				})
-				.from(treatmentPlanItemsNew)
-				.where(and(eq(treatmentPlanItemsNew.organizationId, organizationId), inArray(treatmentPlanItemsNew.planId, planIds)))
-				.groupBy(treatmentPlanItemsNew.planId),
-		]);
+		const budgetTokens = await executor
+			.select({
+				token: portalBudgetTokens.token,
+				planId: portalBudgetTokens.planId,
+				status: portalBudgetTokens.status,
+			})
+			.from(portalBudgetTokens)
+			.where(and(eq(portalBudgetTokens.organizationId, organizationId), inArray(portalBudgetTokens.planId, planIds)));
+		const apptRows = await executor
+			.select({ patientId: appointments.patientId, startsAt: appointments.startsAt })
+			.from(appointments)
+			.where(and(eq(appointments.organizationId, organizationId), inArray(appointments.patientId, patientIds), sql`${appointments.status} != 'cancelled'`));
+		const itemCountRows = await executor
+			.select({
+				planId: treatmentPlanItemsNew.planId,
+				count: sql<number>`count(*)::int`,
+			})
+			.from(treatmentPlanItemsNew)
+			.where(and(eq(treatmentPlanItemsNew.organizationId, organizationId), inArray(treatmentPlanItemsNew.planId, planIds)))
+			.groupBy(treatmentPlanItemsNew.planId);
 
 		const budgetMap = new Map(
 			budgetTokens.flatMap((b) => (b.planId ? [[b.planId, b] as const] : [])),

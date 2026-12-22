@@ -77,6 +77,8 @@ export interface ParentMemoRecord {
 }
 
 const storedBraveryDiplomaPayloadSchema = z.object({
+	id: z.string().optional(),
+	patientId: z.string().optional(),
 	diplomaNumber: z.string().optional(),
 	patientName: z.string().optional(),
 	patientAgeYears: z.number().int().min(1).max(18).optional(),
@@ -85,9 +87,12 @@ const storedBraveryDiplomaPayloadSchema = z.object({
 	awardReasonRu: z.string().optional(),
 	awardedDateIso: z.string().optional(),
 	issueDateRu: z.string().optional(),
-});
+	createdAt: z.string().optional(),
+}).strict();
 
 const storedParentMemoPayloadSchema = z.object({
+	id: z.string().optional(),
+	patientId: z.string().optional(),
 	memoNumber: z.string().optional(),
 	patientName: z.string().optional(),
 	patientPhone: z.string().optional(),
@@ -107,7 +112,8 @@ const storedParentMemoPayloadSchema = z.object({
 	memoText: z.string().optional(),
 	issuedDateIso: z.string().optional(),
 	issueDateRu: z.string().optional(),
-});
+	createdAt: z.string().optional(),
+}).strict();
 
 const issueDiplomaSchema = z.object({
 	patientName: z.string().min(1).optional(),

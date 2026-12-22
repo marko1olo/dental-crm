@@ -11,7 +11,7 @@
  */
 
 import { Readable } from "node:stream";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
@@ -555,6 +555,7 @@ export async function registerCloudKktRoutes(
 										eq(fiscalReceiptQueue.externalRequestId, externalRequestId),
 									),
 								)
+								.orderBy(asc(fiscalReceiptQueue.id))
 								.for("update")
 								.limit(1);
 

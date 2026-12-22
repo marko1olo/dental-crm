@@ -155,22 +155,19 @@ export async function enqueueViaRevenueDispatchGate(
 		}
 
 		// 3. Читаем настройки автопилота, TZ клиники и коммуникационные настройки
-		const [effectiveSettings, commSettings, tzRaw, credentials] =
-			await Promise.all([
-				resolveEffectiveSettings(input.organizationId, {
-					tx,
-					keys: [
-						"autopilot.general.quiet_hours_start",
-						"autopilot.general.quiet_hours_end",
-						"autopilot.general.rf_holidays_suppress_marketing",
-						"autopilot.general.max_marketing_per_week",
-						"integrations.messengers.rf_messengers_only",
-					],
-				}),
-				resolveCommunicationSettings(input.organizationId, tx),
-				clinicTimeZone(input.organizationId, tx),
-				resolveChannelCredentials(input.organizationId, process.env, tx),
-			]);
+		const effectiveSettings = await resolveEffectiveSettings(input.organizationId, {
+			tx,
+			keys: [
+				"autopilot.general.quiet_hours_start",
+				"autopilot.general.quiet_hours_end",
+				"autopilot.general.rf_holidays_suppress_marketing",
+				"autopilot.general.max_marketing_per_week",
+				"integrations.messengers.rf_messengers_only",
+			],
+		});
+		const commSettings = await resolveCommunicationSettings(input.organizationId, tx);
+		const tzRaw = await clinicTimeZone(input.organizationId, tx);
+		const credentials = await resolveChannelCredentials(input.organizationId, process.env, tx);
 
 		const timeZone = tzRaw || commSettings.timezone || DEFAULT_CLINIC_TIME_ZONE;
 		const quietSettings: QuietHoursSettings = {

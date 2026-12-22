@@ -215,6 +215,7 @@ export async function updateAppointmentInDb(
 							eq(schema.scheduleSlotLeases.leaseToken, input.leaseToken),
 						),
 					)
+					.orderBy(asc(schema.scheduleSlotLeases.id))
 					.limit(1)
 					.for("update");
 

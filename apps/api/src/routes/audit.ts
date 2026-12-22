@@ -1,8 +1,8 @@
-import { randomUUID } from "node:crypto";
 import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
+	generateUuidV7,
 	sanitizeAuditPayload,
 	staffActionAuditEntrySchema,
 } from "@dental/shared";
@@ -493,7 +493,7 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 				});
 			}
 
-			const eventId = entry.id ?? randomUUID();
+			const eventId = entry.id ?? generateUuidV7();
 			if (seenIdsInBatch.has(eventId)) {
 				continue;
 			}
@@ -586,11 +586,18 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 			});
 		}
 
+		// Deterministic ID ASC insertion order for equal server `createdAt: now` timestamps so
+		// PG18 BEFORE INSERT hash-chain trigger links rows in the exact same order that
+		// `verifyAuditHashChain` reads (`ORDER BY created_at ASC, id ASC`).
+		const orderedPendingPairs = [...pendingPairs].sort((a, b) =>
+			a.eventId < b.eventId ? -1 : a.eventId > b.eventId ? 1 : 0,
+		);
+
 		const insertedAuditIdSet = await insertAuditEventsIdempotently(
 			tx,
-			pendingPairs.map((pair) => pair.auditRow),
+			orderedPendingPairs.map((pair) => pair.auditRow),
 		);
-		const pairsToLogClinically = pendingPairs.filter((pair) =>
+		const pairsToLogClinically = orderedPendingPairs.filter((pair) =>
 			insertedAuditIdSet.has(pair.eventId),
 		);
 
@@ -599,7 +606,10 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 			pairsToLogClinically.map((pair) => pair.clinicalRow),
 		);
 
-		const insertedIds = pairsToLogClinically.map((pair) => pair.eventId);
+		// Preserve request order in response `insertedIds` while DB chain stays strictly ID ASC.
+		const insertedIds = pendingPairs
+			.filter((pair) => insertedAuditIdSet.has(pair.eventId))
+			.map((pair) => pair.eventId);
 		const skipped = rawList.length - insertedIds.length;
 		const statusCode = insertedIds.length > 0 ? 201 : 200;
 

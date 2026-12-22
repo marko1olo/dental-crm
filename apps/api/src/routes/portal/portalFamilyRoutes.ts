@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, asc, eq, or, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { definePublicRoute } from "../../core/routeFactories.js";
@@ -64,6 +64,7 @@ export async function registerPortalFamilyRoutes(server: FastifyInstance): Promi
 						eq(patients.organizationId, auth.organizationId),
 					),
 				)
+				.orderBy(asc(patients.id))
 				.limit(1)
 				.for("update");
 

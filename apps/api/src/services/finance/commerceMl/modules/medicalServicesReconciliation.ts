@@ -70,29 +70,27 @@ export async function fetchAndReconcileMedicalServices(
 			),
 		);
 
-	const [catalogRows, doctorRows, patientRows] = await Promise.all([
-		tx
-			.select({
-				id: serviceCatalogItems.id,
-				code: serviceCatalogItems.code,
-				order804nCode: serviceCatalogItems.order804nCode,
-			})
-			.from(serviceCatalogItems)
-			.where(eq(serviceCatalogItems.organizationId, orgId)),
-		tx
-			.select({ id: users.id, fullName: users.fullName })
-			.from(users)
-			.where(eq(users.organizationId, orgId)),
-		tx
-			.select({
-				id: patients.id,
-				fullName: patients.fullName,
-				phone: patients.phone,
-				administrativeProfile: patients.administrativeProfile,
-			})
-			.from(patients)
-			.where(and(eq(patients.organizationId, orgId), isNotSandboxPatientSql())),
-	]);
+	const catalogRows = await tx
+		.select({
+			id: serviceCatalogItems.id,
+			code: serviceCatalogItems.code,
+			order804nCode: serviceCatalogItems.order804nCode,
+		})
+		.from(serviceCatalogItems)
+		.where(eq(serviceCatalogItems.organizationId, orgId));
+	const doctorRows = await tx
+		.select({ id: users.id, fullName: users.fullName })
+		.from(users)
+		.where(eq(users.organizationId, orgId));
+	const patientRows = await tx
+		.select({
+			id: patients.id,
+			fullName: patients.fullName,
+			phone: patients.phone,
+			administrativeProfile: patients.administrativeProfile,
+		})
+		.from(patients)
+		.where(and(eq(patients.organizationId, orgId), isNotSandboxPatientSql()));
 
 	const catalogMap = new Map(catalogRows.map((c) => [c.id, c]));
 	const doctorMap = new Map(doctorRows.map((d) => [d.id, d.fullName || ""]));

@@ -268,20 +268,18 @@ export async function getPdnComplianceOverviewInTx(
 		Number(staffCountRow?.value ?? 1),
 	);
 
-	const [incidents, destructionActs] = await Promise.all([
-		tx
-			.select()
-			.from(pdnSecurityIncidents)
-			.where(eq(pdnSecurityIncidents.organizationId, organizationId))
-			.orderBy(desc(pdnSecurityIncidents.createdAt), desc(pdnSecurityIncidents.id))
-			.limit(30),
-		tx
-			.select()
-			.from(pdnDestructionActs)
-			.where(eq(pdnDestructionActs.organizationId, organizationId))
-			.orderBy(desc(pdnDestructionActs.createdAt), desc(pdnDestructionActs.id))
-			.limit(30),
-	]);
+	const incidents = await tx
+		.select()
+		.from(pdnSecurityIncidents)
+		.where(eq(pdnSecurityIncidents.organizationId, organizationId))
+		.orderBy(desc(pdnSecurityIncidents.createdAt), desc(pdnSecurityIncidents.id))
+		.limit(30);
+	const destructionActs = await tx
+		.select()
+		.from(pdnDestructionActs)
+		.where(eq(pdnDestructionActs.organizationId, organizationId))
+		.orderBy(desc(pdnDestructionActs.createdAt), desc(pdnDestructionActs.id))
+		.limit(30);
 
 	return {
 		profile: profile ?? null,

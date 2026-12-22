@@ -1,7 +1,7 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { dbRaw } from "../db/client.js";
 import { type TenantDb, withSuperuserBypass, withTenantReadCtx } from "../db/rls.js";
-import { organizations, systemBackgroundJobs } from "../db/schema.js";
+import { organizations, systemBackgroundJobs, users } from "../db/schema.js";
 import {
 	listPublicRouteIndexEntries,
 	resolvePublicRouteIndex,
@@ -59,6 +59,55 @@ export async function withCrossTenantInfra<T>(
 	callback: (tx: TenantDb) => Promise<T>,
 ): Promise<T> {
 	return withSuperuserBypass(callback);
+}
+
+/**
+ * Атомарно берёт `pg_advisory_xact_lock('dente_setup_init_lock')` в текущей транзакции
+ * и проверяет, существует ли хотя бы одна организация (0 ПДн, 1 колонка `id`).
+ * Вызывается внутри `withTenantWriteCtx` при первичной инициализации против TOCTOU-гонки.
+ */
+export async function checkAnyOrganizationExistsUnderSetupLockInTx(
+	tx: TenantDb,
+): Promise<boolean> {
+	await tx.execute(
+		sql`SELECT pg_advisory_xact_lock(hashtext('dente_setup_init_lock'))`,
+	);
+	return withCrossTenantInfra(async (bypassTx) => {
+		const existing = await bypassTx
+			.select({ id: organizations.id })
+			.from(organizations)
+			.limit(1);
+		return existing.length > 0;
+	});
+}
+
+/**
+ * Атомарно берёт `pg_advisory_xact_lock('register:<loginId>')` в текущей транзакции
+ * и проверяет занятость `loginId` в `organizations` / `email` в `users` (0 ПДн).
+ * Вызывается внутри `withTenantWriteCtx` при регистрации новой клиники против TOCTOU-гонки.
+ */
+export async function findRegistrationDuplicateUnderLockInTx(
+	tx: TenantDb,
+	loginId: string,
+): Promise<"organization" | "user" | null> {
+	await tx.execute(
+		sql`SELECT pg_advisory_xact_lock(hashtext(${`register:${loginId}`}))`,
+	);
+	return withCrossTenantInfra(async (bypassTx) => {
+		const existingOrg = await bypassTx
+			.select({ id: organizations.id })
+			.from(organizations)
+			.where(eq(organizations.loginId, loginId))
+			.limit(1);
+		if (existingOrg.length > 0) return "organization";
+		const existingUser = await bypassTx
+			.select({ id: users.id })
+			.from(users)
+			.where(eq(users.email, loginId))
+			.limit(1);
+		if (existingUser.length > 0) return "user";
+		return null;
+	});
 }
 
 /**

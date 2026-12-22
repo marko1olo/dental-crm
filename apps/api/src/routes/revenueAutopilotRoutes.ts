@@ -57,40 +57,38 @@ export async function registerRevenueAutopilotRoutes(
 		path: "/api/revenue/autopilot/overview",
 		permission: "communications.read",
 		handler: async ({ tx, organizationId }) => {
-			const [seqStats, offerStats, npsStats, outboxStats] = await Promise.all([
-				tx
-					.select({
-						status: autopilotSequences.status,
-						count: sql<number>`count(*)::int`,
-					})
-					.from(autopilotSequences)
-					.where(eq(autopilotSequences.organizationId, organizationId))
-					.groupBy(autopilotSequences.status),
-				tx
-					.select({
-						status: waitlistSlotOffers.status,
-						count: sql<number>`count(*)::int`,
-					})
-					.from(waitlistSlotOffers)
-					.where(eq(waitlistSlotOffers.organizationId, organizationId))
-					.groupBy(waitlistSlotOffers.status),
-				tx
-					.select({
-						shieldOutcome: npsFeedbackResponses.shieldOutcome,
-						count: sql<number>`count(*)::int`,
-					})
-					.from(npsFeedbackResponses)
-					.where(eq(npsFeedbackResponses.organizationId, organizationId))
-					.groupBy(npsFeedbackResponses.shieldOutcome),
-				tx
-					.select({
-						status: communicationOutbox.status,
-						count: sql<number>`count(*)::int`,
-					})
-					.from(communicationOutbox)
-					.where(eq(communicationOutbox.organizationId, organizationId))
-					.groupBy(communicationOutbox.status),
-			]);
+			const seqStats = await tx
+				.select({
+					status: autopilotSequences.status,
+					count: sql<number>`count(*)::int`,
+				})
+				.from(autopilotSequences)
+				.where(eq(autopilotSequences.organizationId, organizationId))
+				.groupBy(autopilotSequences.status);
+			const offerStats = await tx
+				.select({
+					status: waitlistSlotOffers.status,
+					count: sql<number>`count(*)::int`,
+				})
+				.from(waitlistSlotOffers)
+				.where(eq(waitlistSlotOffers.organizationId, organizationId))
+				.groupBy(waitlistSlotOffers.status);
+			const npsStats = await tx
+				.select({
+					shieldOutcome: npsFeedbackResponses.shieldOutcome,
+					count: sql<number>`count(*)::int`,
+				})
+				.from(npsFeedbackResponses)
+				.where(eq(npsFeedbackResponses.organizationId, organizationId))
+				.groupBy(npsFeedbackResponses.shieldOutcome);
+			const outboxStats = await tx
+				.select({
+					status: communicationOutbox.status,
+					count: sql<number>`count(*)::int`,
+				})
+				.from(communicationOutbox)
+				.where(eq(communicationOutbox.organizationId, organizationId))
+				.groupBy(communicationOutbox.status);
 
 			const openOffers = await tx
 				.select()

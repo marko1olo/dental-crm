@@ -858,6 +858,7 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 							eq(appointments.organizationId, auth.organizationId),
 						),
 					)
+					.orderBy(asc(appointments.id))
 					.limit(1)
 					.for("update");
 				if (!lockedAppRow || lockedAppRow.status === "cancelled" || lockedAppRow.status === "completed") {

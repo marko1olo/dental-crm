@@ -400,6 +400,7 @@ export async function processInboundEvents(
 							isNull(messengerInboundEvents.processedAt),
 						),
 					)
+					.orderBy(asc(messengerInboundEvents.id))
 					.for("update", { skipLocked: true });
 				if (!lockedEvent) {
 					return false;

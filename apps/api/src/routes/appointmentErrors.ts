@@ -299,20 +299,19 @@ export async function readClinicWorkdayWindow(
 		// Канон tenant-доступа (мандат 8bo): под FORCE RLS чтение вне
 		// withTenantReadCtx молча возвращает [] — окно рабочего дня и таймзона
 		// клиники обязаны читаться в RLS-контексте организации.
-		const [orgRow, clinicRow] = await withTenantReadCtx(orgId, async (tx) =>
-			Promise.all([
-				tx
-					.select({ clinicSchedule: organizations.clinicSchedule })
-					.from(organizations)
-					.where(eq(organizations.id, orgId))
-					.limit(1),
-				tx
-					.select({ timezone: clinics.timezone })
-					.from(clinics)
-					.where(eq(clinics.organizationId, orgId))
-					.limit(1),
-			]),
-		);
+		const [orgRow, clinicRow] = await withTenantReadCtx(orgId, async (tx) => {
+			const orgRows = await tx
+				.select({ clinicSchedule: organizations.clinicSchedule })
+				.from(organizations)
+				.where(eq(organizations.id, orgId))
+				.limit(1);
+			const clinicRows = await tx
+				.select({ timezone: clinics.timezone })
+				.from(clinics)
+				.where(eq(clinics.organizationId, orgId))
+				.limit(1);
+			return [orgRows, clinicRows] as const;
+		});
 
 		const parsed = clinicScheduleDefaultsSchema.safeParse(
 			orgRow?.[0]?.clinicSchedule ?? {},

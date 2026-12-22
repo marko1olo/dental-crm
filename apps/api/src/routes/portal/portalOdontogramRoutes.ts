@@ -222,72 +222,69 @@ async function loadPortalOdontogramSummary(
 	organizationId: string,
 	patientId: string,
 ) {
-	const [stateRows, planItemRows, studyRows, scanRows, certRows] = await Promise.all([
-
-		tx
-			.select({
-				toothNumber: toothStates.toothNumber,
-				state: toothStates.state,
-				surfaces: toothStates.surfaces,
-				clinicalData: toothStates.clinicalData,
-				updatedAt: toothStates.updatedAt,
-			})
-			.from(toothStates)
-			.where(
-				and(
-					eq(toothStates.organizationId, organizationId),
-					eq(toothStates.patientId, patientId),
-				),
+	const stateRows = await tx
+		.select({
+			toothNumber: toothStates.toothNumber,
+			state: toothStates.state,
+			surfaces: toothStates.surfaces,
+			clinicalData: toothStates.clinicalData,
+			updatedAt: toothStates.updatedAt,
+		})
+		.from(toothStates)
+		.where(
+			and(
+				eq(toothStates.organizationId, organizationId),
+				eq(toothStates.patientId, patientId),
 			),
-		tx
-			.select({
-				toothNumber: treatmentPlanItemsNew.toothNumber,
-				planStatus: treatmentPlans.status,
-				alternativeStatus: treatmentPlans.alternativeStatus,
-			})
-			.from(treatmentPlanItemsNew)
-			.innerJoin(treatmentPlans, eq(treatmentPlans.id, treatmentPlanItemsNew.planId))
-			.where(
-				and(
-					eq(treatmentPlans.organizationId, organizationId),
-					eq(treatmentPlans.patientId, patientId),
-					ne(treatmentPlans.status, "Rejected"),
-					ne(treatmentPlans.alternativeStatus, "declined"),
-				),
+		);
+	const planItemRows = await tx
+		.select({
+			toothNumber: treatmentPlanItemsNew.toothNumber,
+			planStatus: treatmentPlans.status,
+			alternativeStatus: treatmentPlans.alternativeStatus,
+		})
+		.from(treatmentPlanItemsNew)
+		.innerJoin(treatmentPlans, eq(treatmentPlans.id, treatmentPlanItemsNew.planId))
+		.where(
+			and(
+				eq(treatmentPlans.organizationId, organizationId),
+				eq(treatmentPlans.patientId, patientId),
+				ne(treatmentPlans.status, "Rejected"),
+				ne(treatmentPlans.alternativeStatus, "declined"),
 			),
-		tx
-			.select({ toothCode: imagingStudies.toothCode })
-			.from(imagingStudies)
-			.where(
-				and(
-					eq(imagingStudies.organizationId, organizationId),
-					eq(imagingStudies.patientId, patientId),
-				),
+		);
+	const studyRows = await tx
+		.select({ toothCode: imagingStudies.toothCode })
+		.from(imagingStudies)
+		.where(
+			and(
+				eq(imagingStudies.organizationId, organizationId),
+				eq(imagingStudies.patientId, patientId),
 			),
-		tx
-			.select({ toothCode: xrayScans.toothCode })
-			.from(xrayScans)
-			.where(
-				and(
-					eq(xrayScans.organizationId, organizationId),
-					eq(xrayScans.patientId, patientId),
-				),
+		);
+	const scanRows = await tx
+		.select({ toothCode: xrayScans.toothCode })
+		.from(xrayScans)
+		.where(
+			and(
+				eq(xrayScans.organizationId, organizationId),
+				eq(xrayScans.patientId, patientId),
 			),
-		tx
-			.select({
-				status: warrantyCertificates.status,
-				isPrognosticNoWarranty: warrantyCertificates.isPrognosticNoWarranty,
-				itemsJson: warrantyCertificates.itemsJson,
-				expiresAt: warrantyCertificates.expiresAt,
-			})
-			.from(warrantyCertificates)
+		);
+	const certRows = await tx
+		.select({
+			status: warrantyCertificates.status,
+			isPrognosticNoWarranty: warrantyCertificates.isPrognosticNoWarranty,
+			itemsJson: warrantyCertificates.itemsJson,
+			expiresAt: warrantyCertificates.expiresAt,
+		})
+		.from(warrantyCertificates)
 		.where(
 			and(
 				eq(warrantyCertificates.organizationId, organizationId),
 				eq(warrantyCertificates.patientId, patientId),
 			),
-		),
-	]);
+		);
 
 	const stateMap = new Map<number, (typeof stateRows)[number]>();
 	for (const row of stateRows) {
@@ -459,168 +456,158 @@ export async function registerPortalOdontogramRoutes(
 			const toothStr = String(toothNumber);
 
 			return withTenantReadCtx(auth.organizationId, async (tx) => {
-				const [
-					[stateRow],
-					performedRows,
-					planRows,
-					certRows,
-					studyRows,
-
-					scanRows,
-				] = await Promise.all([
-					tx
-						.select({
-							toothNumber: toothStates.toothNumber,
-							state: toothStates.state,
-							surfaces: toothStates.surfaces,
-							clinicalData: toothStates.clinicalData,
-							updatedAt: toothStates.updatedAt,
-						})
-						.from(toothStates)
-						.where(
-							and(
-								eq(toothStates.organizationId, auth.organizationId),
-								eq(toothStates.patientId, auth.patientId),
-								eq(toothStates.toothNumber, toothNumber),
-							),
-						)
-						.limit(1),
-					tx
-						.select({
-							id: treatmentItems.id,
-							title: treatmentItems.title,
-							status: treatmentItems.status,
-							toothCode: treatmentItems.toothCode,
-							doctorName: users.fullName,
-							visitSignedAt: visits.signedAt,
-							visitCreatedAt: visits.createdAt,
-						})
-						.from(treatmentItems)
-						.leftJoin(users, eq(users.id, treatmentItems.plannedDoctorUserId))
-						.leftJoin(visits, eq(visits.id, treatmentItems.visitId))
-						.where(
-							and(
-								eq(treatmentItems.organizationId, auth.organizationId),
-								eq(treatmentItems.patientId, auth.patientId),
-								eq(treatmentItems.status, "completed"),
-								buildSqlToothMatch(treatmentItems.toothCode, toothNumber),
-							),
-						)
-						.limit(100),
-					tx
-						.select({
-							itemId: treatmentPlanItemsNew.id,
-							planName: treatmentPlans.name,
-							planStatus: treatmentPlans.status,
-							itemName: treatmentPlanItemsNew.name,
-							priceId: treatmentPlanItemsNew.priceId,
-							catalogTitle: serviceCatalogItems.title,
-							phase: treatmentPlanItemsNew.phase,
-							quantity: treatmentPlanItemsNew.quantity,
-							doctorName: users.fullName,
-							createdAt: treatmentPlans.createdAt,
-						})
-						.from(treatmentPlanItemsNew)
-						.innerJoin(
-							treatmentPlans,
-							eq(treatmentPlans.id, treatmentPlanItemsNew.planId),
-						)
-						.leftJoin(
-							serviceCatalogItems,
-							and(
-								eq(serviceCatalogItems.organizationId, auth.organizationId),
-								or(
-									eq(
-										sql`${serviceCatalogItems.id}::text`,
-										sql`split_part(${treatmentPlanItemsNew.priceId}, '::', 1)`,
-									),
-									eq(
-										serviceCatalogItems.code,
-										sql`split_part(${treatmentPlanItemsNew.priceId}, '::', 1)`,
-									),
+				const [stateRow] = await tx
+					.select({
+						toothNumber: toothStates.toothNumber,
+						state: toothStates.state,
+						surfaces: toothStates.surfaces,
+						clinicalData: toothStates.clinicalData,
+						updatedAt: toothStates.updatedAt,
+					})
+					.from(toothStates)
+					.where(
+						and(
+							eq(toothStates.organizationId, auth.organizationId),
+							eq(toothStates.patientId, auth.patientId),
+							eq(toothStates.toothNumber, toothNumber),
+						),
+					)
+					.limit(1);
+				const performedRows = await tx
+					.select({
+						id: treatmentItems.id,
+						title: treatmentItems.title,
+						status: treatmentItems.status,
+						toothCode: treatmentItems.toothCode,
+						doctorName: users.fullName,
+						visitSignedAt: visits.signedAt,
+						visitCreatedAt: visits.createdAt,
+					})
+					.from(treatmentItems)
+					.leftJoin(users, eq(users.id, treatmentItems.plannedDoctorUserId))
+					.leftJoin(visits, eq(visits.id, treatmentItems.visitId))
+					.where(
+						and(
+							eq(treatmentItems.organizationId, auth.organizationId),
+							eq(treatmentItems.patientId, auth.patientId),
+							eq(treatmentItems.status, "completed"),
+							buildSqlToothMatch(treatmentItems.toothCode, toothNumber),
+						),
+					)
+					.limit(100);
+				const planRows = await tx
+					.select({
+						itemId: treatmentPlanItemsNew.id,
+						planName: treatmentPlans.name,
+						planStatus: treatmentPlans.status,
+						itemName: treatmentPlanItemsNew.name,
+						priceId: treatmentPlanItemsNew.priceId,
+						catalogTitle: serviceCatalogItems.title,
+						phase: treatmentPlanItemsNew.phase,
+						quantity: treatmentPlanItemsNew.quantity,
+						doctorName: users.fullName,
+						createdAt: treatmentPlans.createdAt,
+					})
+					.from(treatmentPlanItemsNew)
+					.innerJoin(
+						treatmentPlans,
+						eq(treatmentPlans.id, treatmentPlanItemsNew.planId),
+					)
+					.leftJoin(
+						serviceCatalogItems,
+						and(
+							eq(serviceCatalogItems.organizationId, auth.organizationId),
+							or(
+								eq(
+									sql`${serviceCatalogItems.id}::text`,
+									sql`split_part(${treatmentPlanItemsNew.priceId}, '::', 1)`,
+								),
+								eq(
+									serviceCatalogItems.code,
+									sql`split_part(${treatmentPlanItemsNew.priceId}, '::', 1)`,
 								),
 							),
-						)
-						.leftJoin(users, eq(users.id, treatmentPlanItemsNew.doctorId))
-						.where(
-							and(
-								eq(treatmentPlans.organizationId, auth.organizationId),
-								eq(treatmentPlans.patientId, auth.patientId),
-								eq(treatmentPlanItemsNew.toothNumber, toothNumber),
-								ne(treatmentPlans.status, "Rejected"),
-								ne(treatmentPlans.alternativeStatus, "declined"),
-							),
-						)
-						.orderBy(desc(treatmentPlans.createdAt))
-						.limit(100),
-					tx
-						.select({
-							id: warrantyCertificates.id,
-							certificateNumber: warrantyCertificates.certificateNumber,
-							status: warrantyCertificates.status,
-							isPrognosticNoWarranty: warrantyCertificates.isPrognosticNoWarranty,
-							itemsJson: warrantyCertificates.itemsJson,
-							warrantyMonths: warrantyCertificates.warrantyMonths,
-							serviceLifeMonths: warrantyCertificates.serviceLifeMonths,
-							issuedAt: warrantyCertificates.issuedAt,
-							expiresAt: warrantyCertificates.expiresAt,
-							nextRecallDate: warrantyCertificates.nextRecallDate,
-						})
-						.from(warrantyCertificates)
-						.where(
-							and(
-								eq(warrantyCertificates.organizationId, auth.organizationId),
-								eq(warrantyCertificates.patientId, auth.patientId),
-								sql`EXISTS (
-									SELECT 1 FROM jsonb_array_elements(${warrantyCertificates.itemsJson}) AS elem
-									WHERE COALESCE(elem->>'toothNumber', elem->>'tooth', elem->>'toothFdi', '') = ${toothStr}
-									   OR COALESCE(elem->>'toothNumber', elem->>'tooth', elem->>'toothFdi', '') ~ ${toothBoundaryRegex}
-									   OR COALESCE(elem->>'toothNumber', elem->>'tooth', elem->>'toothFdi', '') ~ '[-–—]'
-								)`,
-							),
-						)
-						.orderBy(desc(warrantyCertificates.issuedAt))
-						.limit(50),
-					tx
-						.select({
-							id: imagingStudies.id,
-							title: imagingStudies.title,
-							kind: imagingStudies.kind,
-							modality: imagingStudies.modality,
-							toothCode: imagingStudies.toothCode,
-							capturedAt: imagingStudies.capturedAt,
-							aiSummary: imagingStudies.aiSummary,
-						})
-						.from(imagingStudies)
-						.where(
-							and(
-								eq(imagingStudies.organizationId, auth.organizationId),
-								eq(imagingStudies.patientId, auth.patientId),
-								buildSqlToothMatch(imagingStudies.toothCode, toothNumber),
-							),
-						)
-						.orderBy(desc(imagingStudies.capturedAt))
-						.limit(50),
-					tx
-						.select({
-							id: xrayScans.id,
-							originalFilename: xrayScans.originalFilename,
-							kind: xrayScans.kind,
-							toothCode: xrayScans.toothCode,
-							capturedAt: xrayScans.capturedAt,
-							aiSummary: xrayScans.aiSummary,
-						})
-						.from(xrayScans)
-						.where(
-							and(
-								eq(xrayScans.organizationId, auth.organizationId),
-								eq(xrayScans.patientId, auth.patientId),
-								buildSqlToothMatch(xrayScans.toothCode, toothNumber),
-							),
-						)
-						.orderBy(desc(xrayScans.capturedAt))
-						.limit(50),
-				]);
+						),
+					)
+					.leftJoin(users, eq(users.id, treatmentPlanItemsNew.doctorId))
+					.where(
+						and(
+							eq(treatmentPlans.organizationId, auth.organizationId),
+							eq(treatmentPlans.patientId, auth.patientId),
+							eq(treatmentPlanItemsNew.toothNumber, toothNumber),
+							ne(treatmentPlans.status, "Rejected"),
+							ne(treatmentPlans.alternativeStatus, "declined"),
+						),
+					)
+					.orderBy(desc(treatmentPlans.createdAt))
+					.limit(100);
+				const certRows = await tx
+					.select({
+						id: warrantyCertificates.id,
+						certificateNumber: warrantyCertificates.certificateNumber,
+						status: warrantyCertificates.status,
+						isPrognosticNoWarranty: warrantyCertificates.isPrognosticNoWarranty,
+						itemsJson: warrantyCertificates.itemsJson,
+						warrantyMonths: warrantyCertificates.warrantyMonths,
+						serviceLifeMonths: warrantyCertificates.serviceLifeMonths,
+						issuedAt: warrantyCertificates.issuedAt,
+						expiresAt: warrantyCertificates.expiresAt,
+						nextRecallDate: warrantyCertificates.nextRecallDate,
+					})
+					.from(warrantyCertificates)
+					.where(
+						and(
+							eq(warrantyCertificates.organizationId, auth.organizationId),
+							eq(warrantyCertificates.patientId, auth.patientId),
+							sql`EXISTS (
+								SELECT 1 FROM jsonb_array_elements(${warrantyCertificates.itemsJson}) AS elem
+								WHERE COALESCE(elem->>'toothNumber', elem->>'tooth', elem->>'toothFdi', '') = ${toothStr}
+								   OR COALESCE(elem->>'toothNumber', elem->>'tooth', elem->>'toothFdi', '') ~ ${toothBoundaryRegex}
+								   OR COALESCE(elem->>'toothNumber', elem->>'tooth', elem->>'toothFdi', '') ~ '[-–—]'
+							)`,
+						),
+					)
+					.orderBy(desc(warrantyCertificates.issuedAt))
+					.limit(50);
+				const studyRows = await tx
+					.select({
+						id: imagingStudies.id,
+						title: imagingStudies.title,
+						kind: imagingStudies.kind,
+						modality: imagingStudies.modality,
+						toothCode: imagingStudies.toothCode,
+						capturedAt: imagingStudies.capturedAt,
+						aiSummary: imagingStudies.aiSummary,
+					})
+					.from(imagingStudies)
+					.where(
+						and(
+							eq(imagingStudies.organizationId, auth.organizationId),
+							eq(imagingStudies.patientId, auth.patientId),
+							buildSqlToothMatch(imagingStudies.toothCode, toothNumber),
+						),
+					)
+					.orderBy(desc(imagingStudies.capturedAt))
+					.limit(50);
+				const scanRows = await tx
+					.select({
+						id: xrayScans.id,
+						originalFilename: xrayScans.originalFilename,
+						kind: xrayScans.kind,
+						toothCode: xrayScans.toothCode,
+						capturedAt: xrayScans.capturedAt,
+						aiSummary: xrayScans.aiSummary,
+					})
+					.from(xrayScans)
+					.where(
+						and(
+							eq(xrayScans.organizationId, auth.organizationId),
+							eq(xrayScans.patientId, auth.patientId),
+							buildSqlToothMatch(xrayScans.toothCode, toothNumber),
+						),
+					)
+					.orderBy(desc(xrayScans.capturedAt))
+					.limit(50);
 
 				const rawState = stateRow?.state ?? "Healthy";
 				const isExternalWork = stateRow

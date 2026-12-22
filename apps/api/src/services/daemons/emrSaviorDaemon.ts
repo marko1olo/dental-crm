@@ -286,39 +286,37 @@ export async function runEmrSaviorScan(options?: {
 				unwrittenVisits.push(...orgVisits);
 				const orgVisitIds = Array.from(new Set(orgVisits.map((v) => v.visitId)));
 
-				const [pRows, tRows] = await Promise.all([
-					tx
-						.select({
-							id: payments.id,
-							organizationId: payments.organizationId,
-							visitId: payments.visitId,
-							amountKopecks: payments.amountKopecks,
-							note: payments.note,
-						})
-						.from(payments)
-						.where(
-							and(
-								eq(payments.organizationId, orgId),
-								inArray(payments.visitId, orgVisitIds),
-							),
+				const pRows = await tx
+					.select({
+						id: payments.id,
+						organizationId: payments.organizationId,
+						visitId: payments.visitId,
+						amountKopecks: payments.amountKopecks,
+						note: payments.note,
+					})
+					.from(payments)
+					.where(
+						and(
+							eq(payments.organizationId, orgId),
+							inArray(payments.visitId, orgVisitIds),
 						),
-					tx
-						.select({
-							id: treatmentItems.id,
-							organizationId: treatmentItems.organizationId,
-							visitId: treatmentItems.visitId,
-							toothCode: treatmentItems.toothCode,
-							title: treatmentItems.title,
-							priceKopecks: treatmentItems.priceKopecks,
-						})
-						.from(treatmentItems)
-						.where(
-							and(
-								eq(treatmentItems.organizationId, orgId),
-								inArray(treatmentItems.visitId, orgVisitIds),
-							),
+					);
+				const tRows = await tx
+					.select({
+						id: treatmentItems.id,
+						organizationId: treatmentItems.organizationId,
+						visitId: treatmentItems.visitId,
+						toothCode: treatmentItems.toothCode,
+						title: treatmentItems.title,
+						priceKopecks: treatmentItems.priceKopecks,
+					})
+					.from(treatmentItems)
+					.where(
+						and(
+							eq(treatmentItems.organizationId, orgId),
+							inArray(treatmentItems.visitId, orgVisitIds),
 						),
-				]);
+					);
 				batchPayments.push(
 					...pRows.map((p) => ({
 						...p,

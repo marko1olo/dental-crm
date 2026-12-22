@@ -4,6 +4,7 @@ import { isValidUuid } from "@dental/shared";
 import type { TenantDb } from "../../db/client.js";
 import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { communicationEvents } from "../../db/schema.js";
+import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { requireVerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import { TelephonyGatewayService } from "../../services/telephony/telephonyGatewayService.js";
 import {
@@ -13,7 +14,11 @@ import {
 import { wsBroker } from "../../services/websocketBroker.js";
 import { telephonyOutboundCallBodySchema } from "./types.js";
 
-const inFlightOutboundDials = new Set<string>();
+const inFlightOutboundDials = new BoundedTtlMap<string, true>({
+	maxEntries: 512,
+	ttlMs: 120_000,
+	touchOnGet: false,
+});
 
 export async function telephonyOutboundCallHandler(
 	request: FastifyRequest,
@@ -143,7 +148,7 @@ export async function telephonyOutboundCallHandler(
 				message: "Исходящий вызов с этим ключом идемпотентности уже выполняется.",
 			});
 		}
-		inFlightOutboundDials.add(inFlightKey);
+		inFlightOutboundDials.set(inFlightKey, true);
 	}
 
 	let outboundResult: Awaited<ReturnType<typeof TelephonyGatewayService.initiateOutboundCall>>;

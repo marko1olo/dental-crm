@@ -136,79 +136,76 @@ export function registerBootstrapRoutes(app: FastifyInstance): void {
 				activeClinic = foundClinic;
 			}
 
-			const [staffRow, progressRows, settingRows, workstationRows] =
-				await Promise.all([
-					principal.userId
-						? tx
-								.select({
-									id: users.id,
-									fullName: users.fullName,
-									role: users.role,
-									permissionOverridesJson: users.permissionOverridesJson,
-								})
-								.from(users)
-								.where(
-									and(
-										eq(users.organizationId, organizationId),
-										eq(users.id, principal.userId),
-									),
-								)
-								.limit(1)
-						: Promise.resolve([]),
-					principal.userId
-						? tx
-								.select({
-									status: userOnboardingProgress.status,
-									trainingSandboxPatientId:
-										userOnboardingProgress.trainingSandboxPatientId,
-									trainingSandboxExpiresAt:
-										userOnboardingProgress.trainingSandboxExpiresAt,
-								})
-								.from(userOnboardingProgress)
-								.where(
-									and(
-										eq(userOnboardingProgress.organizationId, organizationId),
-										eq(userOnboardingProgress.userId, principal.userId),
-									),
-								)
-								.limit(1)
-						: Promise.resolve([]),
-					tx
+			const staffRow = principal.userId
+				? await tx
 						.select({
-							scopeType: clinicSettingsV2.scopeType,
-							scopeId: clinicSettingsV2.scopeId,
-							settingKey: clinicSettingsV2.settingKey,
-							valueJson: clinicSettingsV2.valueJson,
+							id: users.id,
+							fullName: users.fullName,
+							role: users.role,
+							permissionOverridesJson: users.permissionOverridesJson,
 						})
-						.from(clinicSettingsV2)
+						.from(users)
 						.where(
 							and(
-								eq(clinicSettingsV2.organizationId, organizationId),
-								inArray(clinicSettingsV2.settingKey, [...BOOTSTRAP_SETTINGS_KEYS]),
+								eq(users.organizationId, organizationId),
+								eq(users.id, principal.userId),
 							),
-						),
-					query.deviceFingerprint
-						? tx
-								.select({
-									id: workstationProfiles.id,
-									displayName: workstationProfiles.displayName,
-									platform: workstationProfiles.platform,
-									hardwareTier: workstationProfiles.hardwareTier,
-									lowSpecOverride: workstationProfiles.lowSpecOverride,
-								})
-								.from(workstationProfiles)
-								.where(
-									and(
-										eq(workstationProfiles.organizationId, organizationId),
-										eq(
-											workstationProfiles.deviceFingerprint,
-											query.deviceFingerprint,
-										),
-									),
-								)
-								.limit(1)
-						: Promise.resolve([]),
-				]);
+						)
+						.limit(1)
+				: [];
+			const progressRows = principal.userId
+				? await tx
+						.select({
+							status: userOnboardingProgress.status,
+							trainingSandboxPatientId:
+								userOnboardingProgress.trainingSandboxPatientId,
+							trainingSandboxExpiresAt:
+								userOnboardingProgress.trainingSandboxExpiresAt,
+						})
+						.from(userOnboardingProgress)
+						.where(
+							and(
+								eq(userOnboardingProgress.organizationId, organizationId),
+								eq(userOnboardingProgress.userId, principal.userId),
+							),
+						)
+						.limit(1)
+				: [];
+			const settingRows = await tx
+				.select({
+					scopeType: clinicSettingsV2.scopeType,
+					scopeId: clinicSettingsV2.scopeId,
+					settingKey: clinicSettingsV2.settingKey,
+					valueJson: clinicSettingsV2.valueJson,
+				})
+				.from(clinicSettingsV2)
+				.where(
+					and(
+						eq(clinicSettingsV2.organizationId, organizationId),
+						inArray(clinicSettingsV2.settingKey, [...BOOTSTRAP_SETTINGS_KEYS]),
+					),
+				);
+			const workstationRows = query.deviceFingerprint
+				? await tx
+						.select({
+							id: workstationProfiles.id,
+							displayName: workstationProfiles.displayName,
+							platform: workstationProfiles.platform,
+							hardwareTier: workstationProfiles.hardwareTier,
+							lowSpecOverride: workstationProfiles.lowSpecOverride,
+						})
+						.from(workstationProfiles)
+						.where(
+							and(
+								eq(workstationProfiles.organizationId, organizationId),
+								eq(
+									workstationProfiles.deviceFingerprint,
+									query.deviceFingerprint,
+								),
+							),
+						)
+						.limit(1)
+				: [];
 
 			const orgFlags = toPlainRecord(org.workspaceFeatureFlags);
 			const clinicMode = resolveClinicModeValue(org.clinicMode);

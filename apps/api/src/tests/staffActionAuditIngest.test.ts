@@ -928,6 +928,29 @@ test("Staff Action Audit Ingestion & Immutability Suite", async (t) => {
 		assertChainGraphValid(orgBRows.ae, "Tenant B audit_events");
 		assertClinicalChainGraphValid(orgBRows.cal, "Tenant B clinical_audit_logs");
 
+		// Deterministic ID ASC insertion order guarantees verifyAuditHashChain passes even for same-ms multi-row batches
+		const orgBChainCheck = await withFixtureTenant(CHAIN_ORG_B_ID, async (tx) => {
+			const aeChain = await verifyAuditHashChain(tx, {
+				table: "audit_events",
+				organizationId: CHAIN_ORG_B_ID,
+			});
+			const calChain = await verifyAuditHashChain(tx, {
+				table: "clinical_audit_logs",
+				organizationId: CHAIN_ORG_B_ID,
+			});
+			return { aeChain, calChain };
+		});
+		assert.strictEqual(
+			orgBChainCheck.aeChain.valid,
+			true,
+			orgBChainCheck.aeChain.reason ?? "invalid Tenant B audit_events chain",
+		);
+		assert.strictEqual(
+			orgBChainCheck.calChain.valid,
+			true,
+			orgBChainCheck.calChain.reason ?? "invalid Tenant B clinical_audit_logs chain",
+		);
+
 		// Verify Tenant A's newly inserted rows have clamped clientTimestamp meta, valid chain, and matching entryHash digests
 		const orgARowCheck = await withFixtureTenant(CHAIN_ORG_A_ID, async (tx) => {
 			const [aeRow] = await tx

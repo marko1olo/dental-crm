@@ -17,6 +17,7 @@ import { clinicTimeZone } from "../../../services/reports/managerReports/timezon
 import { and, eq, gte, isNull, lte, ne } from "drizzle-orm";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
+import { BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
 import { resolveDicomScpOrganizationId } from "../../../security/publicTokenResolver.js";
 import {
 	COMMAND_C_ECHO_RQ,
@@ -130,7 +131,16 @@ export function resolveCStoreIngestBindingOptions(route: Pick<DicomAeRouteDto, "
  */
 export class DicomCStoreScpServer {
 	private server: net.Server | null = null;
-	private activeSockets = new Set<net.Socket>();
+	private activeSockets = new BoundedTtlMap<net.Socket, true>({
+		maxEntries: DICOM_SCP_MAX_CONNECTIONS,
+		touchOnGet: false,
+		onEvict: (evictedSocket, _val, reason) => {
+			if (reason === "capacity" && !evictedSocket.destroyed) {
+				dicomIngestLogger.warn("DICOM SCP activeSockets capacity reached; destroying oldest socket");
+				evictedSocket.destroy();
+			}
+		},
+	});
 	private isServerRunning = false;
 	private port: number;
 	private calledAeTitle: string;
@@ -201,14 +211,14 @@ export class DicomCStoreScpServer {
 	 */
 	async stop(): Promise<void> {
 		if (!this.server || !this.isServerRunning) {
-			for (const sock of this.activeSockets) {
+			for (const sock of this.activeSockets.keys()) {
 				sock.destroy();
 			}
 			this.activeSockets.clear();
 			return;
 		}
 
-		for (const sock of this.activeSockets) {
+		for (const sock of this.activeSockets.keys()) {
 			sock.destroy();
 		}
 		this.activeSockets.clear();
@@ -387,7 +397,14 @@ export class DicomCStoreScpServer {
 	 * и потоковой записью C-STORE DataSet прямо во временный Part 10 файл на диске.
 	 */
 	private handleConnection(socket: net.Socket): void {
-		this.activeSockets.add(socket);
+		if (this.activeSockets.size >= DICOM_SCP_MAX_CONNECTIONS) {
+			dicomIngestLogger.warn("DICOM SCP max active sockets reached; rejecting new connection", {
+				maxConnections: DICOM_SCP_MAX_CONNECTIONS,
+			});
+			socket.destroy();
+			return;
+		}
+		this.activeSockets.set(socket, true);
 		this.totalAssociations++;
 		this.activeAssociations++;
 		this.lastActivityAt = new Date();
@@ -818,16 +835,26 @@ export class DicomCStoreScpServer {
 			drainQueue();
 		});
 
-		socket.on("error", (socketErr) => {
-			dicomIngestLogger.warn("DICOM SCP socket error", { callingAe, error: socketErr.message });
-		});
-
-		socket.on("close", () => {
+		let socketReleased = false;
+		const releaseSocket = () => {
+			if (socketReleased) return;
+			socketReleased = true;
 			this.activeSockets.delete(socket);
 			socketClosed = true;
 			void cleanupStoreSink(activeStoreSink);
 			activeStoreSink = null;
 			this.activeAssociations = Math.max(0, this.activeAssociations - 1);
+		};
+
+		socket.on("error", (socketErr) => {
+			dicomIngestLogger.warn("DICOM SCP socket error", { callingAe, error: socketErr.message });
+			if (socket.destroyed) {
+				releaseSocket();
+			}
+		});
+
+		socket.on("close", () => {
+			releaseSocket();
 		});
 	}
 

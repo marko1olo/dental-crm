@@ -132,58 +132,56 @@ export async function buildFinancialTimeseries(
 	const previousBucketKeys = enumerateBuckets(prevFromIso, prevToIso, granularity);
 
 	const paymentTimestamp = sql`coalesce(${payments.paidAt}, ${payments.createdAt})`;
-	const [allPayments, allExpenses] = await Promise.all([
-		tx
-			.select({
-				id: payments.id,
-				amountKopecks: payments.amountKopecks,
-				method: payments.method,
-				status: payments.status,
-				fiscalReceipt: payments.fiscalReceipt,
-				paidAt: payments.paidAt,
-				createdAt: payments.createdAt,
-			})
-			.from(payments)
-			.where(
-				and(
-					eq(payments.organizationId, organizationId),
-					inArray(payments.status, ["paid", "refunded"]),
-					gte(paymentTimestamp, prevFrom),
-					lte(paymentTimestamp, to),
-					isNotSandboxPaymentSql(),
-					sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${organizationId} and pi.status in ('voided', 'cancelled')))`,
-				),
+	const allPayments = await tx
+		.select({
+			id: payments.id,
+			amountKopecks: payments.amountKopecks,
+			method: payments.method,
+			status: payments.status,
+			fiscalReceipt: payments.fiscalReceipt,
+			paidAt: payments.paidAt,
+			createdAt: payments.createdAt,
+		})
+		.from(payments)
+		.where(
+			and(
+				eq(payments.organizationId, organizationId),
+				inArray(payments.status, ["paid", "refunded"]),
+				gte(paymentTimestamp, prevFrom),
+				lte(paymentTimestamp, to),
+				isNotSandboxPaymentSql(),
+				sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${organizationId} and pi.status in ('voided', 'cancelled')))`,
 			),
-		tx
-			.select({
-				amountKopecks: cashOperations.amountKopecks,
-				createdAt: cashOperations.createdAt,
-				metadata: cashOperations.metadata,
-			})
-			.from(cashOperations)
-			.where(
-				and(
-					eq(cashOperations.organizationId, organizationId),
-					eq(cashOperations.operationType, "expense"),
-					sql`coalesce(${cashOperations.metadata}->>'isRefund', 'false') != 'true'`,
-					sql`coalesce(${cashOperations.metadata}->>'isAnnulled', 'false') != 'true'`,
-					sql`coalesce(${cashOperations.metadata}->>'isStorno', 'false') != 'true'`,
-					sql`${cashOperations.metadata}->>'refundId' IS NULL`,
-					sql`coalesce(${cashOperations.metadata}->>'type', '') != 'income_return'`,
-					sql`NOT EXISTS (
-						SELECT 1 FROM cash_operations AS st
-						WHERE st.organization_id = ${organizationId}
-							AND (st.metadata->>'isStorno') = 'true'
-							AND (
-								(st.metadata->>'originalCashOperationId') = ${cashOperations.id}::text
-								OR (st.metadata->>'annulledCashOperationId') = ${cashOperations.id}::text
-							)
-					)`,
-					sql`COALESCE((${cashOperations.metadata}->>'expenseDate')::date, (${cashOperations.createdAt} AT TIME ZONE COALESCE(${timeZone}, 'Europe/Moscow'))::date) >= ${prevFromIso}::date`,
-					sql`COALESCE((${cashOperations.metadata}->>'expenseDate')::date, (${cashOperations.createdAt} AT TIME ZONE COALESCE(${timeZone}, 'Europe/Moscow'))::date) <= ${toIso}::date`,
-				),
+		);
+	const allExpenses = await tx
+		.select({
+			amountKopecks: cashOperations.amountKopecks,
+			createdAt: cashOperations.createdAt,
+			metadata: cashOperations.metadata,
+		})
+		.from(cashOperations)
+		.where(
+			and(
+				eq(cashOperations.organizationId, organizationId),
+				eq(cashOperations.operationType, "expense"),
+				sql`coalesce(${cashOperations.metadata}->>'isRefund', 'false') != 'true'`,
+				sql`coalesce(${cashOperations.metadata}->>'isAnnulled', 'false') != 'true'`,
+				sql`coalesce(${cashOperations.metadata}->>'isStorno', 'false') != 'true'`,
+				sql`${cashOperations.metadata}->>'refundId' IS NULL`,
+				sql`coalesce(${cashOperations.metadata}->>'type', '') != 'income_return'`,
+				sql`NOT EXISTS (
+					SELECT 1 FROM cash_operations AS st
+					WHERE st.organization_id = ${organizationId}
+						AND (st.metadata->>'isStorno') = 'true'
+						AND (
+							(st.metadata->>'originalCashOperationId') = ${cashOperations.id}::text
+							OR (st.metadata->>'annulledCashOperationId') = ${cashOperations.id}::text
+						)
+				)`,
+				sql`COALESCE((${cashOperations.metadata}->>'expenseDate')::date, (${cashOperations.createdAt} AT TIME ZONE COALESCE(${timeZone}, 'Europe/Moscow'))::date) >= ${prevFromIso}::date`,
+				sql`COALESCE((${cashOperations.metadata}->>'expenseDate')::date, (${cashOperations.createdAt} AT TIME ZONE COALESCE(${timeZone}, 'Europe/Moscow'))::date) <= ${toIso}::date`,
 			),
-	]);
+		);
 
 	type MutableBucket = {
 		revenueKopecks: number;

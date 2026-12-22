@@ -602,37 +602,35 @@ export async function duplicatesForPatient(
 			return null;
 		}
 
-		const [decisionRows, candidateRows] = await Promise.all([
-			tx
-				.select({
-					leftPatientId: patientDuplicateDecisions.leftPatientId,
-					rightPatientId: patientDuplicateDecisions.rightPatientId,
-				})
-				.from(patientDuplicateDecisions)
-				.where(
-					and(
-						eq(patientDuplicateDecisions.organizationId, organizationId),
-						or(
-							eq(patientDuplicateDecisions.leftPatientId, patientId),
-							eq(patientDuplicateDecisions.rightPatientId, patientId),
-						),
+		const decisionRows = await tx
+			.select({
+				leftPatientId: patientDuplicateDecisions.leftPatientId,
+				rightPatientId: patientDuplicateDecisions.rightPatientId,
+			})
+			.from(patientDuplicateDecisions)
+			.where(
+				and(
+					eq(patientDuplicateDecisions.organizationId, organizationId),
+					or(
+						eq(patientDuplicateDecisions.leftPatientId, patientId),
+						eq(patientDuplicateDecisions.rightPatientId, patientId),
 					),
 				),
-			queryPatientDuplicateCandidates(
-				organizationId,
-				{
-					fullName: targetRow.fullName,
-					phone: targetRow.phone,
-					email: targetRow.email,
-					birthDate: targetRow.birthDate,
-					administrativeProfile: isPlainRecord(targetRow.administrativeProfile)
-						? targetRow.administrativeProfile
-						: null,
-				},
-				tx,
-				patientId,
-			),
-		]);
+			);
+		const candidateRows = await queryPatientDuplicateCandidates(
+			organizationId,
+			{
+				fullName: targetRow.fullName,
+				phone: targetRow.phone,
+				email: targetRow.email,
+				birthDate: targetRow.birthDate,
+				administrativeProfile: isPlainRecord(targetRow.administrativeProfile)
+					? targetRow.administrativeProfile
+					: null,
+			},
+			tx,
+			patientId,
+		);
 
 		return { targetRow, decisionRows, candidateRows };
 	});

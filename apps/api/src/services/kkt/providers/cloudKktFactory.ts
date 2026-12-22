@@ -174,38 +174,36 @@ export async function loadClinicCloudKktContextInTx(
 		readonly transport?: CloudKktHttpTransportOptions | undefined;
 	} = {},
 ): Promise<ResolvedClinicCloudKktContext> {
-	const [settingRows, orgRows, clinicRows, taxProfile] = await Promise.all([
-		tx
-			.select({
-				scopeType: clinicSettingsV2.scopeType,
-				settingKey: clinicSettingsV2.settingKey,
-				valueJson: clinicSettingsV2.valueJson,
-			})
-			.from(clinicSettingsV2)
-			.where(
-				and(
-					eq(clinicSettingsV2.organizationId, organizationId),
-					inArray(clinicSettingsV2.settingKey, [...CLOUD_KKT_SETTING_KEYS]),
-				),
+	const settingRows = await tx
+		.select({
+			scopeType: clinicSettingsV2.scopeType,
+			settingKey: clinicSettingsV2.settingKey,
+			valueJson: clinicSettingsV2.valueJson,
+		})
+		.from(clinicSettingsV2)
+		.where(
+			and(
+				eq(clinicSettingsV2.organizationId, organizationId),
+				inArray(clinicSettingsV2.settingKey, [...CLOUD_KKT_SETTING_KEYS]),
 			),
-		tx
-			.select({
-				inn: organizations.inn,
-				email: organizations.email,
-			})
-			.from(organizations)
-			.where(eq(organizations.id, organizationId))
-			.limit(1),
-		tx
-			.select({
-				timezone: clinics.timezone,
-				legalInn: clinics.legalInn,
-			})
-			.from(clinics)
-			.where(eq(clinics.organizationId, organizationId))
-			.limit(1),
-		resolveClinicTaxProfile(tx, organizationId),
-	]);
+		);
+	const orgRows = await tx
+		.select({
+			inn: organizations.inn,
+			email: organizations.email,
+		})
+		.from(organizations)
+		.where(eq(organizations.id, organizationId))
+		.limit(1);
+	const clinicRows = await tx
+		.select({
+			timezone: clinics.timezone,
+			legalInn: clinics.legalInn,
+		})
+		.from(clinics)
+		.where(eq(clinics.organizationId, organizationId))
+		.limit(1);
+	const taxProfile = await resolveClinicTaxProfile(tx, organizationId);
 
 	const settingsMap = new Map<string, unknown>();
 	for (const scope of ["org", "branch", "workstation", "user"] as const) {

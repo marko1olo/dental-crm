@@ -164,12 +164,12 @@ export async function loadAggregatorConfigInTx(
 		.limit(1);
 
 	const stored = parseStoredConfig(channel, row?.valueJson);
-	const [apiToken, webhookSecret] = includeSecrets
-		? await Promise.all([
-				readVaultSecretSafe(tx, organizationId, aggregatorSecretKey(channel, "api_token")),
-				readVaultSecretSafe(tx, organizationId, aggregatorSecretKey(channel, "webhook_secret")),
-			])
-		: [null, null];
+	const apiToken = includeSecrets
+		? await readVaultSecretSafe(tx, organizationId, aggregatorSecretKey(channel, "api_token"))
+		: null;
+	const webhookSecret = includeSecrets
+		? await readVaultSecretSafe(tx, organizationId, aggregatorSecretKey(channel, "webhook_secret"))
+		: null;
 
 	return {
 		...stored,
@@ -245,10 +245,16 @@ export async function listAggregatorConfigsInTx(
 
 	for (const channel of AGGREGATOR_CHANNELS) {
 		const stored = parseStoredConfig(channel, byKey.get(aggregatorSettingKey(channel)));
-		const [apiToken, webhookSecret] = await Promise.all([
-			readVaultSecretSafe(tx, organizationId, aggregatorSecretKey(channel, "api_token")),
-			readVaultSecretSafe(tx, organizationId, aggregatorSecretKey(channel, "webhook_secret")),
-		]);
+		const apiToken = await readVaultSecretSafe(
+			tx,
+			organizationId,
+			aggregatorSecretKey(channel, "api_token"),
+		);
+		const webhookSecret = await readVaultSecretSafe(
+			tx,
+			organizationId,
+			aggregatorSecretKey(channel, "webhook_secret"),
+		);
 		out.push({
 			channel,
 			displayName: AGGREGATOR_DISPLAY_NAMES_RU[channel],
@@ -509,53 +515,51 @@ export async function computeAggregatorRoiReportInTx(
 	readonly organizationId: string;
 	readonly channels: readonly AggregatorRoiChannelStats[];
 }> {
-	const [eventRows, configs, leadRows, apptRows, paymentRows] = await Promise.all([
-		tx
-			.select({
-				key: clinicSettingsV2.settingKey,
-				responseBody: clinicSettingsV2.valueJson,
-			})
-			.from(clinicSettingsV2)
-			.where(
-				and(
-					eq(clinicSettingsV2.organizationId, organizationId),
-					eq(clinicSettingsV2.scopeType, "org"),
-					eq(clinicSettingsV2.scopeId, organizationId),
-					like(clinicSettingsV2.settingKey, "aggregator-evt:%"),
-				),
-			)
-			.orderBy(desc(clinicSettingsV2.createdAt))
-			.limit(1000),
-		listAggregatorConfigsInTx(tx, organizationId),
-		tx
-			.select({
-				id: crmLeads.id,
-				source: crmLeads.source,
-				phone: crmLeads.phone,
-			})
-			.from(crmLeads)
-			.where(eq(crmLeads.organizationId, organizationId))
-			.limit(1000),
-		tx
-			.select({
-				id: appointments.id,
-				patientId: appointments.patientId,
-				status: appointments.status,
-				attributionReason: appointments.attributionReason,
-			})
-			.from(appointments)
-			.where(eq(appointments.organizationId, organizationId))
-			.limit(1000),
-		tx
-			.select({
-				patientId: payments.patientId,
-				amountKopecks: payments.amountKopecks,
-				status: payments.status,
-			})
-			.from(payments)
-			.where(eq(payments.organizationId, organizationId))
-			.limit(1000),
-	]);
+	const eventRows = await tx
+		.select({
+			key: clinicSettingsV2.settingKey,
+			responseBody: clinicSettingsV2.valueJson,
+		})
+		.from(clinicSettingsV2)
+		.where(
+			and(
+				eq(clinicSettingsV2.organizationId, organizationId),
+				eq(clinicSettingsV2.scopeType, "org"),
+				eq(clinicSettingsV2.scopeId, organizationId),
+				like(clinicSettingsV2.settingKey, "aggregator-evt:%"),
+			),
+		)
+		.orderBy(desc(clinicSettingsV2.createdAt))
+		.limit(1000);
+	const configs = await listAggregatorConfigsInTx(tx, organizationId);
+	const leadRows = await tx
+		.select({
+			id: crmLeads.id,
+			source: crmLeads.source,
+			phone: crmLeads.phone,
+		})
+		.from(crmLeads)
+		.where(eq(crmLeads.organizationId, organizationId))
+		.limit(1000);
+	const apptRows = await tx
+		.select({
+			id: appointments.id,
+			patientId: appointments.patientId,
+			status: appointments.status,
+			attributionReason: appointments.attributionReason,
+		})
+		.from(appointments)
+		.where(eq(appointments.organizationId, organizationId))
+		.limit(1000);
+	const paymentRows = await tx
+		.select({
+			patientId: payments.patientId,
+			amountKopecks: payments.amountKopecks,
+			status: payments.status,
+		})
+		.from(payments)
+		.where(eq(payments.organizationId, organizationId))
+		.limit(1000);
 
 	const targetChannels = filterChannel ? [filterChannel] : [...AGGREGATOR_CHANNELS];
 	const configByChannel = new Map(configs.map((c) => [c.channel, c]));

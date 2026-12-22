@@ -193,22 +193,20 @@ export async function computeProcurementForecast(
 	}
 
 	// 3. Предпочтительные поставщики и упаковка из supplier_sku_mappings
-	const [suppliers, mappings] = await Promise.all([
-		tx
-			.select()
-			.from(inventorySuppliers)
-			.where(
-				and(
-					eq(inventorySuppliers.organizationId, organizationId),
-					eq(inventorySuppliers.isActive, true),
-				),
+	const suppliers = await tx
+		.select()
+		.from(inventorySuppliers)
+		.where(
+			and(
+				eq(inventorySuppliers.organizationId, organizationId),
+				eq(inventorySuppliers.isActive, true),
 			),
-		tx
-			.select()
-			.from(supplierSkuMappings)
-			.where(eq(supplierSkuMappings.organizationId, organizationId))
-			.orderBy(desc(supplierSkuMappings.lastMatchedAt)),
-	]);
+		);
+	const mappings = await tx
+		.select()
+		.from(supplierSkuMappings)
+		.where(eq(supplierSkuMappings.organizationId, organizationId))
+		.orderBy(desc(supplierSkuMappings.lastMatchedAt));
 
 	const supplierById = new Map(suppliers.map((s) => [s.id, s]));
 	const mappingByItemId = new Map<string, typeof supplierSkuMappings.$inferSelect>();

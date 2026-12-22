@@ -19,8 +19,18 @@ import {
 	patients,
 } from "../../db/schema.js";
 import { recordAuditEventInDb } from "../../db/auditQuery.js";
+import { toSafeKopecksNumber } from "../../core/safeJson.js";
 import { streamCadUploadToOrder } from "../labExchange/labCadStreamService.js";
 import { Radiology3dDomainError } from "./radiology3dErrors.js";
+
+function serializeSurgicalGuideExportRow<
+	T extends { guideFeeKopecks: bigint | number },
+>(row: T) {
+	return {
+		...row,
+		guideFeeKopecks: toSafeKopecksNumber(row.guideFeeKopecks),
+	};
+}
 
 export interface SendSurgicalGuideToLabDeps {
 	readonly cadStorageRootDir?: string | undefined;
@@ -216,7 +226,7 @@ export async function sendSurgicalGuideToLab(params: {
 	if (preflight.replay) {
 		return {
 			idempotentReplay: true,
-			exportRecord: preflight.replay,
+			exportRecord: serializeSurgicalGuideExportRow(preflight.replay),
 			labOrderId: preflight.replay.labOrderId,
 			cadFileAssetId: null,
 			manifest: preflight.replay.manifestJson,
@@ -370,7 +380,7 @@ export async function sendSurgicalGuideToLab(params: {
 
 	return {
 		idempotentReplay: false,
-		exportRecord,
+		exportRecord: serializeSurgicalGuideExportRow(exportRecord),
 		labOrderId: createdOrder.id,
 		labOrderNumber: createdOrder.orderNumber,
 		cadFileAssetId: cadUpload.cadFileAssetId,

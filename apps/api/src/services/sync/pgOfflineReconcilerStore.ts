@@ -732,26 +732,24 @@ export class PgOfflineReconcilerStore implements OfflineReconcilerStorePort {
 	}> {
 		if (!isUuid(entityId)) return { items: [], tombstones: [] };
 
-		const [rows, tombRows] = await Promise.all([
-			this.tx
-				.select()
-				.from(treatmentItems)
-				.where(
-					and(
-						eq(treatmentItems.organizationId, organizationId),
-						eq(treatmentItems.treatmentPlanId, entityId),
-					),
+		const rows = await this.tx
+			.select()
+			.from(treatmentItems)
+			.where(
+				and(
+					eq(treatmentItems.organizationId, organizationId),
+					eq(treatmentItems.treatmentPlanId, entityId),
 				),
-			this.tx
-				.select({ entityId: syncTombstones.entityId })
-				.from(syncTombstones)
-				.where(
-					and(
-						eq(syncTombstones.organizationId, organizationId),
-						eq(syncTombstones.entityKind, "treatment_item"),
-					),
+			);
+		const tombRows = await this.tx
+			.select({ entityId: syncTombstones.entityId })
+			.from(syncTombstones)
+			.where(
+				and(
+					eq(syncTombstones.organizationId, organizationId),
+					eq(syncTombstones.entityKind, "treatment_item"),
 				),
-		]);
+			);
 
 		const items: TreatmentPlanMergeItem[] = rows.map((r) => ({
 			id: r.id,

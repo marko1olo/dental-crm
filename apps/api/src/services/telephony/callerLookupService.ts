@@ -334,35 +334,33 @@ export class CallerLookupService {
 
 		// 4. Query Appointments (upcoming & past) and Staff (doctors)
 		const nowIso = new Date().toISOString();
-		const [patientAppts, staffUsers] = await Promise.all([
-			tx
-				.select({
-					id: appointments.id,
-					patientId: appointments.patientId,
-					doctorUserId: appointments.doctorUserId,
-					startsAt: appointments.startsAt,
-					endsAt: appointments.endsAt,
-					status: appointments.status,
-					reason: appointments.reason,
-					comment: appointments.comment,
-				})
-				.from(appointments)
-				.where(
-					and(
-						eq(appointments.organizationId, organizationId),
-						eq(appointments.patientId, matchedPatient.id),
-					),
-				)
-				.orderBy(appointments.startsAt),
-			tx
-				.select({
-					id: users.id,
-					fullName: users.fullName,
-					role: users.role,
-				})
-				.from(users)
-				.where(eq(users.organizationId, organizationId)),
-		]);
+		const patientAppts = await tx
+			.select({
+				id: appointments.id,
+				patientId: appointments.patientId,
+				doctorUserId: appointments.doctorUserId,
+				startsAt: appointments.startsAt,
+				endsAt: appointments.endsAt,
+				status: appointments.status,
+				reason: appointments.reason,
+				comment: appointments.comment,
+			})
+			.from(appointments)
+			.where(
+				and(
+					eq(appointments.organizationId, organizationId),
+					eq(appointments.patientId, matchedPatient.id),
+				),
+			)
+			.orderBy(appointments.startsAt);
+		const staffUsers = await tx
+			.select({
+				id: users.id,
+				fullName: users.fullName,
+				role: users.role,
+			})
+			.from(users)
+			.where(eq(users.organizationId, organizationId));
 
 		const formattedAppts: TelephonyAppointmentLike[] = patientAppts.map((a) => ({
 			id: a.id,

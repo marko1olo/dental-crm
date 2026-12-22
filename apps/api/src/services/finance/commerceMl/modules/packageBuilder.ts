@@ -97,14 +97,12 @@ export async function buildCommerceMlPackage(
 			prefix1C: prefix,
 		};
 
-		const [payRes, medRes, writeoffDoc, payrollDoc] = await Promise.all([
-			fetchAndReconcilePayments(tx, { orgId, startTimestamp, endTimestamp, cleanDate, clinic, chartOfAccounts }),
-			fetchAndReconcileMedicalServices(tx, { orgId, startTimestamp, endTimestamp, cleanDate, startDateIso, prefix }),
-			fetchAndBuildWriteoffDocument(tx, { orgId, startTimestamp, endTimestamp, cleanDate, startDateIso, prefix, clinic, chartOfAccounts }),
-			parsed.includePayroll
-				? fetchAndBuildPayrollDocument(tx, { orgId, cleanDate, startDateIso, endDateIso, prefix, chartOfAccounts })
-				: Promise.resolve(null),
-		]);
+		const payRes = await fetchAndReconcilePayments(tx, { orgId, startTimestamp, endTimestamp, cleanDate, clinic, chartOfAccounts });
+		const medRes = await fetchAndReconcileMedicalServices(tx, { orgId, startTimestamp, endTimestamp, cleanDate, startDateIso, prefix });
+		const writeoffDoc = await fetchAndBuildWriteoffDocument(tx, { orgId, startTimestamp, endTimestamp, cleanDate, startDateIso, prefix, clinic, chartOfAccounts });
+		const payrollDoc = parsed.includePayroll
+			? await fetchAndBuildPayrollDocument(tx, { orgId, cleanDate, startDateIso, endDateIso, prefix, chartOfAccounts })
+			: null;
 
 		const salesDoc: OneCRetailSalesDocument = {
 			id: `doc-sales-${cleanDate}`,

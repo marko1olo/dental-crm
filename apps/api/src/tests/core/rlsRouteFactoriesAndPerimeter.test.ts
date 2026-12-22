@@ -587,12 +587,22 @@ describe("PG18 RLS Read/Write Contexts, Route Factories & Unified Auth Perimeter
 	test("FastifyReply.then inside defineTenantMutation (required/none), defineTenantQuery and defineStreamRoute never deadlocks PG TX", async () => {
 		const deadlockProbeApp = Fastify({ logger: false });
 		let txExecutedCount = 0;
+		const observedBackendPids = new Set<number>();
+
+		const recordTxBackendPid = async (tx: Parameters<Parameters<typeof withTenantReadCtx>[1]>[0]) => {
+			const pidRes = await tx.execute(sql`SELECT pg_backend_pid()::int AS pid`);
+			const pid = Number(pidRes.rows[0]?.pid ?? 0);
+			if (Number.isInteger(pid) && pid > 0) {
+				observedBackendPids.add(pid);
+			}
+		};
 
 		defineTenantQuery(deadlockProbeApp, {
 			path: "/probe/reply-then-query",
 			permission: "patients.read",
 			querySchema: z.object({ mode: z.enum(["bad", "ok"]) }).strict(),
 			handler: async ({ tx, organizationId, query, reply }) => {
+				await recordTxBackendPid(tx);
 				const [row] = await tx
 					.select({ id: patients.id })
 					.from(patients)
@@ -617,6 +627,7 @@ describe("PG18 RLS Read/Write Contexts, Route Factories & Unified Auth Perimeter
 			idempotency: "required_header",
 			bodySchema: mutationBodySchema,
 			handler: async ({ tx, organizationId, body, reply }) => {
+				await recordTxBackendPid(tx);
 				const [row] = await tx
 					.select({ id: patients.id })
 					.from(patients)
@@ -641,6 +652,7 @@ describe("PG18 RLS Read/Write Contexts, Route Factories & Unified Auth Perimeter
 			idempotency: "optional_header",
 			bodySchema: mutationBodySchema,
 			handler: async ({ tx, organizationId, body, reply }) => {
+				await recordTxBackendPid(tx);
 				const [row] = await tx
 					.select({ id: patients.id })
 					.from(patients)
@@ -664,6 +676,7 @@ describe("PG18 RLS Read/Write Contexts, Route Factories & Unified Auth Perimeter
 					throw new Error("Expected organizationId");
 				}
 				return runWriteTx(async (tx) => {
+					await recordTxBackendPid(tx);
 					const [row] = await tx
 						.select({ id: patients.id })
 						.from(patients)
@@ -818,15 +831,20 @@ describe("PG18 RLS Read/Write Contexts, Route Factories & Unified Auth Perimeter
 			assert.equal(txExecutedCount, 9);
 			assert.equal(tenantAlsStorage.getStore(), undefined);
 
-			// 5. Verify 0 dangling idle-in-transaction sessions in PG18
+			// 5. Verify 0 dangling idle-in-transaction sessions on backends used by this test (scoped to avoid CI/PG18 sibling races)
+			assert.ok(observedBackendPids.size > 0, "Expected at least one observed PG backend PID");
+			const observedPidSqlList = sql.join(
+				Array.from(observedBackendPids).map((pid) => sql`${pid}`),
+				sql`, `,
+			);
 			const danglingRes = await withTenantReadCtx(ORG_A, (tx) =>
 				tx.execute(sql`
 					SELECT count(*)::int AS cnt
 					FROM pg_stat_activity
 					WHERE datname = current_database()
 					  AND pid <> pg_backend_pid()
+					  AND pid IN (${observedPidSqlList})
 					  AND state = 'idle in transaction'
-					  AND query LIKE '%app.current_tenant%'
 				`),
 			);
 			const cnt = Number(danglingRes.rows[0]?.cnt ?? 0);

@@ -53,11 +53,9 @@ export async function syncAppointmentStatusWithTxSplit(
 
 	// TX 1: короткая Write TX — обновление статуса в БД и снятие конфига до HTTP-вызова
 	const preSync = await txRunner.runWriteTx(async (tx) => {
-		const [config, rawClinicTz, clinicPrimary] = await Promise.all([
-			loadAggregatorConfigInTx(tx, organizationId, channel, true),
-			loadClinicTimeZone(organizationId, tx),
-			resolveClinicPrimaryIdInTx(tx, organizationId),
-		]);
+		const config = await loadAggregatorConfigInTx(tx, organizationId, channel, true);
+		const rawClinicTz = await loadClinicTimeZone(organizationId, tx);
+		const clinicPrimary = await resolveClinicPrimaryIdInTx(tx, organizationId);
 
 		const tz = resolveValidIanaTimeZone(
 			rawClinicTz ?? clinicPrimary.timezone,

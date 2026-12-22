@@ -117,155 +117,138 @@ export async function gatherJudicialDossierSourceInTx(
 					)
 					.orderBy(asc(visits.createdAt));
 
-	const [
-		diaries,
-		diaryRevisions,
-		docs,
-		signatures,
-		agreements,
-		evidenceSnapshots,
-		warranties,
-		checkupCycles,
-		claims,
-		reclamations,
-		orthoActs,
-		copyRequests,
-		imaging,
-		auditChainCheck,
-	] = await Promise.all([
-		tx
-			.select()
-			.from(visitDiaries)
-			.where(
-				and(
-					eq(visitDiaries.organizationId, params.organizationId),
-					eq(visitDiaries.patientId, patient.id),
-				),
+	const diaries = await tx
+		.select()
+		.from(visitDiaries)
+		.where(
+			and(
+				eq(visitDiaries.organizationId, params.organizationId),
+				eq(visitDiaries.patientId, patient.id),
 			),
-		tx
-			.select()
-			.from(visitDiaryRevisions)
-			.where(eq(visitDiaryRevisions.organizationId, params.organizationId))
-			.orderBy(asc(visitDiaryRevisions.revisedAt)),
-		tx
-			.select()
-			.from(generatedDocuments)
-			.where(
-				and(
-					eq(generatedDocuments.organizationId, params.organizationId),
-					eq(generatedDocuments.patientId, patient.id),
-				),
-			)
-			.orderBy(asc(generatedDocuments.createdAt)),
-		tx
-			.select()
-			.from(documentSignatures)
-			.where(
-				and(
-					eq(documentSignatures.organizationId, params.organizationId),
-					eq(documentSignatures.patientId, patient.id),
-				),
+		);
+	const diaryRevisions = await tx
+		.select()
+		.from(visitDiaryRevisions)
+		.where(eq(visitDiaryRevisions.organizationId, params.organizationId))
+		.orderBy(asc(visitDiaryRevisions.revisedAt));
+	const docs = await tx
+		.select()
+		.from(generatedDocuments)
+		.where(
+			and(
+				eq(generatedDocuments.organizationId, params.organizationId),
+				eq(generatedDocuments.patientId, patient.id),
 			),
-		tx
-			.select()
-			.from(pepAgreements)
-			.where(
-				and(
-					eq(pepAgreements.organizationId, params.organizationId),
-					eq(pepAgreements.patientId, patient.id),
-				),
+		)
+		.orderBy(asc(generatedDocuments.createdAt));
+	const signatures = await tx
+		.select()
+		.from(documentSignatures)
+		.where(
+			and(
+				eq(documentSignatures.organizationId, params.organizationId),
+				eq(documentSignatures.patientId, patient.id),
 			),
-		tx
-			.select()
-			.from(visitLegalEvidenceSnapshots)
-			.where(
-				and(
-					eq(visitLegalEvidenceSnapshots.organizationId, params.organizationId),
-					eq(visitLegalEvidenceSnapshots.patientId, patient.id),
-				),
+		);
+	const agreements = await tx
+		.select()
+		.from(pepAgreements)
+		.where(
+			and(
+				eq(pepAgreements.organizationId, params.organizationId),
+				eq(pepAgreements.patientId, patient.id),
 			),
-		tx
-			.select()
-			.from(warrantyCertificates)
-			.where(
-				and(
-					eq(warrantyCertificates.organizationId, params.organizationId),
-					eq(warrantyCertificates.patientId, patient.id),
-				),
+		);
+	const evidenceSnapshots = await tx
+		.select()
+		.from(visitLegalEvidenceSnapshots)
+		.where(
+			and(
+				eq(visitLegalEvidenceSnapshots.organizationId, params.organizationId),
+				eq(visitLegalEvidenceSnapshots.patientId, patient.id),
 			),
-		tx
-			.select()
-			.from(warrantyCheckupCycles)
-			.where(
-				and(
-					eq(warrantyCheckupCycles.organizationId, params.organizationId),
-					eq(warrantyCheckupCycles.patientId, patient.id),
-				),
+		);
+	const warranties = await tx
+		.select()
+		.from(warrantyCertificates)
+		.where(
+			and(
+				eq(warrantyCertificates.organizationId, params.organizationId),
+				eq(warrantyCertificates.patientId, patient.id),
 			),
-		tx
-			.select()
-			.from(warrantyClaims)
-			.where(
-				and(
-					eq(warrantyClaims.organizationId, params.organizationId),
-					eq(warrantyClaims.patientId, patient.id),
-				),
+		);
+	const checkupCycles = await tx
+		.select()
+		.from(warrantyCheckupCycles)
+		.where(
+			and(
+				eq(warrantyCheckupCycles.organizationId, params.organizationId),
+				eq(warrantyCheckupCycles.patientId, patient.id),
 			),
-		tx
-			.select()
-			.from(patientReclamations)
-			.where(
-				and(
-					eq(patientReclamations.organizationId, params.organizationId),
-					eq(patientReclamations.patientId, patient.id),
-				),
+		);
+	const claims = await tx
+		.select()
+		.from(warrantyClaims)
+		.where(
+			and(
+				eq(warrantyClaims.organizationId, params.organizationId),
+				eq(warrantyClaims.patientId, patient.id),
 			),
-		tx
-			.select()
-			.from(orthodonticHandoverActs)
-			.where(
-				and(
-					eq(orthodonticHandoverActs.organizationId, params.organizationId),
-					eq(orthodonticHandoverActs.patientId, patient.id),
-				),
+		);
+	const reclamations = await tx
+		.select()
+		.from(patientReclamations)
+		.where(
+			and(
+				eq(patientReclamations.organizationId, params.organizationId),
+				eq(patientReclamations.patientId, patient.id),
 			),
-		tx
-			.select()
-			.from(medicalRecordCopyRequests)
-			.where(
-				and(
-					eq(medicalRecordCopyRequests.organizationId, params.organizationId),
-					eq(medicalRecordCopyRequests.patientId, patient.id),
-				),
+		);
+	const orthoActs = await tx
+		.select()
+		.from(orthodonticHandoverActs)
+		.where(
+			and(
+				eq(orthodonticHandoverActs.organizationId, params.organizationId),
+				eq(orthodonticHandoverActs.patientId, patient.id),
 			),
-		params.body.includeMediaManifest
-			? tx
-					.select({
-						id: imagingStudies.id,
-						visitId: imagingStudies.visitId,
-						modality: imagingStudies.modality,
-						createdAt: imagingStudies.createdAt,
-					})
-					.from(imagingStudies)
-					.where(
-						and(
-							eq(imagingStudies.organizationId, params.organizationId),
-							eq(imagingStudies.patientId, patient.id),
-						),
-					)
-			: Promise.resolve([]),
-		params.body.includeAuditChain
-			? verifyAuditHashChain(tx, {
-					table: "audit_events",
-					organizationId: params.organizationId,
+		);
+	const copyRequests = await tx
+		.select()
+		.from(medicalRecordCopyRequests)
+		.where(
+			and(
+				eq(medicalRecordCopyRequests.organizationId, params.organizationId),
+				eq(medicalRecordCopyRequests.patientId, patient.id),
+			),
+		);
+	const imaging = params.body.includeMediaManifest
+		? await tx
+				.select({
+					id: imagingStudies.id,
+					visitId: imagingStudies.visitId,
+					modality: imagingStudies.modality,
+					createdAt: imagingStudies.createdAt,
 				})
-			: Promise.resolve({
-					valid: true,
-					checkedCount: 0,
-					brokenRowId: null,
-					reason: null,
-				}),
-	]);
+				.from(imagingStudies)
+				.where(
+					and(
+						eq(imagingStudies.organizationId, params.organizationId),
+						eq(imagingStudies.patientId, patient.id),
+					),
+				)
+		: [];
+	const auditChainCheck = params.body.includeAuditChain
+		? await verifyAuditHashChain(tx, {
+				table: "audit_events",
+				organizationId: params.organizationId,
+			})
+		: {
+				valid: true,
+				checkedCount: 0,
+				brokenRowId: null,
+				reason: null,
+			};
 
 	const diaryIds = new Set(diaries.map((d) => d.id));
 	const patientDiaryRevisions = diaryRevisions.filter((r) =>

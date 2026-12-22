@@ -125,26 +125,24 @@ export class ReviewCollectionPlugin implements BotPlugin {
 
 		try {
 			await withTenantReadCtx(orgId, async (tx) => {
-				const [[clinic], [orgRow], [botConfig]] = await Promise.all([
-					tx
-						.select({ name: clinics.name })
-						.from(clinics)
-						.where(eq(clinics.organizationId, orgId))
-						.limit(1),
-					tx
-						.select({ name: organizations.name, clinicMode: organizations.clinicMode })
-						.from(organizations)
-						.where(eq(organizations.id, orgId))
-						.limit(1),
-					tx
-						.select({
-							clinicReviewUrl: denteTelegramBotConfigs.clinicReviewUrl,
-							clinicMapsUrl: denteTelegramBotConfigs.clinicMapsUrl,
-						})
-						.from(denteTelegramBotConfigs)
-						.where(eq(denteTelegramBotConfigs.organizationId, orgId))
-						.limit(1),
-				]);
+				const [clinic] = await tx
+					.select({ name: clinics.name })
+					.from(clinics)
+					.where(eq(clinics.organizationId, orgId))
+					.limit(1);
+				const [orgRow] = await tx
+					.select({ name: organizations.name, clinicMode: organizations.clinicMode })
+					.from(organizations)
+					.where(eq(organizations.id, orgId))
+					.limit(1);
+				const [botConfig] = await tx
+					.select({
+						clinicReviewUrl: denteTelegramBotConfigs.clinicReviewUrl,
+						clinicMapsUrl: denteTelegramBotConfigs.clinicMapsUrl,
+					})
+					.from(denteTelegramBotConfigs)
+					.where(eq(denteTelegramBotConfigs.organizationId, orgId))
+					.limit(1);
 
 				if (clinic?.name) clinicName = clinic.name;
 				else if (orgRow?.name) clinicName = orgRow.name;

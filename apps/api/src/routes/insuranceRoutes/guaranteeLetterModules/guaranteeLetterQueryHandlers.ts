@@ -80,19 +80,17 @@ export function registerGuaranteeLetterQueryRoutes(app: FastifyInstance) {
 			const orgId = principal.organizationId;
 			const { letterId } = params;
 
-			const [clinicTz, [letter]] = await Promise.all([
-				resolveClinicTimeZone(tx, orgId),
-				tx
-					.select()
-					.from(dmsGuaranteeLetters)
-					.where(
-						and(
-							eq(dmsGuaranteeLetters.id, letterId),
-							eq(dmsGuaranteeLetters.organizationId, orgId),
-						),
-					)
-					.limit(1),
-			]);
+			const clinicTz = await resolveClinicTimeZone(tx, orgId);
+			const [letter] = await tx
+				.select()
+				.from(dmsGuaranteeLetters)
+				.where(
+					and(
+						eq(dmsGuaranteeLetters.id, letterId),
+						eq(dmsGuaranteeLetters.organizationId, orgId),
+					),
+				)
+				.limit(1);
 
 			if (!letter) {
 				return reply.code(404).send({

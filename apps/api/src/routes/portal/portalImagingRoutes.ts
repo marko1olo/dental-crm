@@ -188,31 +188,29 @@ export async function registerPortalImagingRoutes(server: FastifyInstance): Prom
 			}
 
 			return withTenantReadCtx(auth.organizationId, async (tx) => {
-				const [scans, timeZone] = await Promise.all([
-					tx
-						.select({
-							id: xrayScans.id,
-							kind: xrayScans.kind,
-							toothCode: xrayScans.toothCode,
-							hasInlineAsset: xrayScans.imageDataUri,
-							storagePath: xrayScans.storagePath,
-							mimeType: xrayScans.mimeType,
-							aiSummary: xrayScans.aiSummary,
-							notes: xrayScans.notes,
-							status: xrayScans.status,
-							capturedAt: xrayScans.capturedAt,
-						})
-						.from(xrayScans)
-						.where(
-							and(
-								eq(xrayScans.organizationId, auth.organizationId),
-								eq(xrayScans.patientId, auth.patientId),
-							),
-						)
-						.orderBy(desc(xrayScans.capturedAt))
-						.limit(500),
-					resolveClinicTimeZone(tx, auth.organizationId),
-				]);
+				const scans = await tx
+					.select({
+						id: xrayScans.id,
+						kind: xrayScans.kind,
+						toothCode: xrayScans.toothCode,
+						hasInlineAsset: xrayScans.imageDataUri,
+						storagePath: xrayScans.storagePath,
+						mimeType: xrayScans.mimeType,
+						aiSummary: xrayScans.aiSummary,
+						notes: xrayScans.notes,
+						status: xrayScans.status,
+						capturedAt: xrayScans.capturedAt,
+					})
+					.from(xrayScans)
+					.where(
+						and(
+							eq(xrayScans.organizationId, auth.organizationId),
+							eq(xrayScans.patientId, auth.patientId),
+						),
+					)
+					.orderBy(desc(xrayScans.capturedAt))
+					.limit(500);
+				const timeZone = await resolveClinicTimeZone(tx, auth.organizationId);
 
 				return {
 					success: true,

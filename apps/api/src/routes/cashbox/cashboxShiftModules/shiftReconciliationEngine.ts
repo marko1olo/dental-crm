@@ -209,27 +209,25 @@ export async function calculateShiftTenderTotals(
 	let absorbSbpInMain = false;
 	let absorbDmsInMain = false;
 	if (isMainBox) {
-		const [openShiftsRes, orgBoxesRes] = await Promise.all([
-			tx
-				.select({
-					cashBoxId: cashBoxShifts.cashBoxId,
-				})
-				.from(cashBoxShifts)
-				.where(
-					and(
-						eq(cashBoxShifts.organizationId, orgId),
-						inArray(cashBoxShifts.status, ["open", "closing"]),
-					),
+		const openShiftsRes = await tx
+			.select({
+				cashBoxId: cashBoxShifts.cashBoxId,
+			})
+			.from(cashBoxShifts)
+			.where(
+				and(
+					eq(cashBoxShifts.organizationId, orgId),
+					inArray(cashBoxShifts.status, ["open", "closing"]),
 				),
-			tx
-				.select({
-					id: cashBoxes.id,
-					type: cashBoxes.type,
-					isCashless: cashBoxes.isCashless,
-				})
-				.from(cashBoxes)
-				.where(eq(cashBoxes.organizationId, orgId)),
-		]);
+			);
+		const orgBoxesRes = await tx
+			.select({
+				id: cashBoxes.id,
+				type: cashBoxes.type,
+				isCashless: cashBoxes.isCashless,
+			})
+			.from(cashBoxes)
+			.where(eq(cashBoxes.organizationId, orgId));
 		const boxById = new Map(
 			(Array.isArray(orgBoxesRes) ? orgBoxesRes : []).map((b) => [b.id, b]),
 		);

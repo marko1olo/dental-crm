@@ -4,7 +4,7 @@ import {
 	appointmentStatusSchema,
 	type CreateAppointmentInput,
 } from "@dental/shared";
-import { and, eq, gt, gte, lt, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, gt, gte, lt, or, sql, type SQL } from "drizzle-orm";
 import {
 	createAppointment as createAppointmentInMemory,
 } from "../../sampleData.js";
@@ -226,6 +226,7 @@ export async function createAppointmentInDb(
 						eq(schema.scheduleSlotLeases.leaseToken, input.leaseToken),
 					),
 				)
+				.orderBy(asc(schema.scheduleSlotLeases.id))
 				.limit(1)
 				.for("update");
 

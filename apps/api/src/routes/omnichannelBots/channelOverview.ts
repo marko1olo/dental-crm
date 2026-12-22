@@ -22,24 +22,22 @@ export interface TenantOverviewContext {
  * Все токены гарантированно маскируются через OmnichannelTokenVault.
  */
 export async function getMessengersOverviewHandler({ tx, organizationId: orgId, reply }: TenantOverviewContext) {
-	const [tgConfigs, vkConfigs, waConfigs, maxConfigs] = await Promise.all([
-		tx
-			.select()
-			.from(denteTelegramBotConfigs)
-			.where(eq(denteTelegramBotConfigs.organizationId, orgId)),
-		tx
-			.select()
-			.from(denteVkBotConfigs)
-			.where(eq(denteVkBotConfigs.organizationId, orgId)),
-		tx
-			.select()
-			.from(denteWhatsappBotConfigs)
-			.where(eq(denteWhatsappBotConfigs.organizationId, orgId)),
-		tx
-			.select()
-			.from(denteMaxBotConfigs)
-			.where(eq(denteMaxBotConfigs.organizationId, orgId)),
-	]);
+	const tgConfigs = await tx
+		.select()
+		.from(denteTelegramBotConfigs)
+		.where(eq(denteTelegramBotConfigs.organizationId, orgId));
+	const vkConfigs = await tx
+		.select()
+		.from(denteVkBotConfigs)
+		.where(eq(denteVkBotConfigs.organizationId, orgId));
+	const waConfigs = await tx
+		.select()
+		.from(denteWhatsappBotConfigs)
+		.where(eq(denteWhatsappBotConfigs.organizationId, orgId));
+	const maxConfigs = await tx
+		.select()
+		.from(denteMaxBotConfigs)
+		.where(eq(denteMaxBotConfigs.organizationId, orgId));
 
 	const tgBot = tgConfigs.find((c) => c.botConfigId !== "tg_account" && c.botConfigId !== "account") || tgConfigs[0];
 	const tgAccount = tgConfigs.find((c) => c.botConfigId === "tg_account" || c.botConfigId === "account");

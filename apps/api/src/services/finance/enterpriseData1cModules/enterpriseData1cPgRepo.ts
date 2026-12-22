@@ -171,31 +171,29 @@ export async function exportEnterpriseData1cInTx(
 	let supInvoices: readonly Raw1cSupplierInvoiceRow[] = [];
 	let labActs: readonly Raw1cLabActRow[] = [];
 	if (options.includeReceipts) {
-		[supInvoices, labActs] = await Promise.all([
-			tx
-				.select()
-				.from(inventorySupplierInvoices)
-				.where(
-					and(
-						eq(inventorySupplierInvoices.organizationId, organizationId),
-						gte(inventorySupplierInvoices.invoiceDate, options.startDateIso),
-						lte(inventorySupplierInvoices.invoiceDate, options.endDateIso),
-					),
+		supInvoices = await tx
+			.select()
+			.from(inventorySupplierInvoices)
+			.where(
+				and(
+					eq(inventorySupplierInvoices.organizationId, organizationId),
+					gte(inventorySupplierInvoices.invoiceDate, options.startDateIso),
+					lte(inventorySupplierInvoices.invoiceDate, options.endDateIso),
 				),
-			tx
-				.select({
-					id: labSettlementActs.id,
-					actNumber: labSettlementActs.actNumber,
-					periodYm: labSettlementActs.periodYm,
-					netPayableKopecks: labSettlementActs.netPayableKopecks,
-					partnerId: dentalLabPartners.id,
-					partnerName: dentalLabPartners.name,
-					partnerInn: dentalLabPartners.inn,
-				})
-				.from(labSettlementActs)
-				.innerJoin(dentalLabPartners, eq(dentalLabPartners.id, labSettlementActs.labPartnerId))
-				.where(eq(labSettlementActs.organizationId, organizationId)),
-		]);
+			);
+		labActs = await tx
+			.select({
+				id: labSettlementActs.id,
+				actNumber: labSettlementActs.actNumber,
+				periodYm: labSettlementActs.periodYm,
+				netPayableKopecks: labSettlementActs.netPayableKopecks,
+				partnerId: dentalLabPartners.id,
+				partnerName: dentalLabPartners.name,
+				partnerInn: dentalLabPartners.inn,
+			})
+			.from(labSettlementActs)
+			.innerJoin(dentalLabPartners, eq(dentalLabPartners.id, labSettlementActs.labPartnerId))
+			.where(eq(labSettlementActs.organizationId, organizationId));
 	}
 
 	const pkg = buildEnterpriseDataPackageFromRows({

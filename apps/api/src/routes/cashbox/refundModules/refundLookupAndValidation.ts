@@ -151,33 +151,31 @@ export async function lockAndValidateRefundTargets(
 		// Защита от Over-Refund по исходному платежу через реляционный parentPaymentId,
 		// метаданные очереди и legacy-маркер [ref:<paymentId>]
 		const paymentRefTag = `[ref:${linkedPayment.id}]`;
-		const [taggedRefunds, fiscalLinkedRefunds] = await Promise.all([
-			tx
-				.select({
-					id: payments.id,
-					amountKopecks: payments.amountKopecks,
-				})
-				.from(payments)
-				.where(
-					and(
-						eq(payments.organizationId, orgId),
-						sql`${payments.amountKopecks} < 0`,
-						or(
-							eq(payments.parentPaymentId, linkedPayment.id),
-							sql`strpos(coalesce(${payments.note}, ''), ${paymentRefTag}) > 0`,
-						),
+		const taggedRefunds = await tx
+			.select({
+				id: payments.id,
+				amountKopecks: payments.amountKopecks,
+			})
+			.from(payments)
+			.where(
+				and(
+					eq(payments.organizationId, orgId),
+					sql`${payments.amountKopecks} < 0`,
+					or(
+						eq(payments.parentPaymentId, linkedPayment.id),
+						sql`strpos(coalesce(${payments.note}, ''), ${paymentRefTag}) > 0`,
 					),
 				),
-			tx
-				.select({ paymentId: fiscalReceiptQueue.paymentId })
-				.from(fiscalReceiptQueue)
-				.where(
-					and(
-						eq(fiscalReceiptQueue.organizationId, orgId),
-						sql`${fiscalReceiptQueue.payloadJson}->>'originalPaymentId' = ${linkedPayment.id}`,
-					),
+			);
+		const fiscalLinkedRefunds = await tx
+			.select({ paymentId: fiscalReceiptQueue.paymentId })
+			.from(fiscalReceiptQueue)
+			.where(
+				and(
+					eq(fiscalReceiptQueue.organizationId, orgId),
+					sql`${fiscalReceiptQueue.payloadJson}->>'originalPaymentId' = ${linkedPayment.id}`,
 				),
-		]);
+			);
 
 		const countedIds = new Set(taggedRefunds.map((r) => r.id));
 		let prevRefundKop = 0n;
@@ -249,44 +247,42 @@ export async function lockAndValidateRefundTargets(
 				eq(payments.documentId, linkedInvoice.id),
 				eq(payments.invoiceId, linkedInvoice.id),
 			);
-			const [paidRows, refundRows] = await Promise.all([
-				tx
-					.select()
-					.from(payments)
-					.where(
-						and(
-							eq(payments.organizationId, orgId),
-							invoiceLinkCond,
-							or(
-								eq(payments.status, "paid"),
-								and(
-									eq(payments.status, "refunded"),
-									sql`coalesce((${payments.fiscalReceipt}->>'refundedInPlace')::boolean, false) = true`,
-								),
+			const paidRows = await tx
+				.select()
+				.from(payments)
+				.where(
+					and(
+						eq(payments.organizationId, orgId),
+						invoiceLinkCond,
+						or(
+							eq(payments.status, "paid"),
+							and(
+								eq(payments.status, "refunded"),
+								sql`coalesce((${payments.fiscalReceipt}->>'refundedInPlace')::boolean, false) = true`,
 							),
-							sql`${payments.amountKopecks} > 0`,
 						),
-					)
-					.orderBy(desc(payments.paidAt), desc(payments.createdAt)),
-				tx
-					.select({
-						amountKopecks: payments.amountKopecks,
-					})
-					.from(payments)
-					.where(
-						and(
-							eq(payments.organizationId, orgId),
-							invoiceLinkCond,
-							or(
-								sql`${payments.amountKopecks} < 0`,
-								and(
-									eq(payments.status, "refunded"),
-									sql`coalesce((${payments.fiscalReceipt}->>'refundedInPlace')::boolean, false) = false`,
-								),
+						sql`${payments.amountKopecks} > 0`,
+					),
+				)
+				.orderBy(desc(payments.paidAt), desc(payments.createdAt));
+			const refundRows = await tx
+				.select({
+					amountKopecks: payments.amountKopecks,
+				})
+				.from(payments)
+				.where(
+					and(
+						eq(payments.organizationId, orgId),
+						invoiceLinkCond,
+						or(
+							sql`${payments.amountKopecks} < 0`,
+							and(
+								eq(payments.status, "refunded"),
+								sql`coalesce((${payments.fiscalReceipt}->>'refundedInPlace')::boolean, false) = false`,
 							),
 						),
 					),
-			]);
+				);
 			if (!linkedPayment && paidRows.length > 0) {
 				inferredPayment = paidRows[0];
 			}

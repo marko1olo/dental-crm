@@ -89,26 +89,24 @@ export async function processPatientNpsRating(params: {
 			: 4;
 
 	return withTenantWriteCtx(params.organizationId, async (tx) => {
-		const [[clinicRow], [orgRow], [botCfg]] = await Promise.all([
-			tx
-				.select({ id: clinics.id, name: clinics.name })
-				.from(clinics)
-				.where(eq(clinics.organizationId, params.organizationId))
-				.limit(1),
-			tx
-				.select({ name: organizations.name, clinicMode: organizations.clinicMode })
-				.from(organizations)
-				.where(eq(organizations.id, params.organizationId))
-				.limit(1),
-			tx
-				.select({
-					clinicMapsUrl: denteTelegramBotConfigs.clinicMapsUrl,
-					clinicReviewUrl: denteTelegramBotConfigs.clinicReviewUrl,
-				})
-				.from(denteTelegramBotConfigs)
-				.where(eq(denteTelegramBotConfigs.organizationId, params.organizationId))
-				.limit(1),
-		]);
+		const [clinicRow] = await tx
+			.select({ id: clinics.id, name: clinics.name })
+			.from(clinics)
+			.where(eq(clinics.organizationId, params.organizationId))
+			.limit(1);
+		const [orgRow] = await tx
+			.select({ name: organizations.name, clinicMode: organizations.clinicMode })
+			.from(organizations)
+			.where(eq(organizations.id, params.organizationId))
+			.limit(1);
+		const [botCfg] = await tx
+			.select({
+				clinicMapsUrl: denteTelegramBotConfigs.clinicMapsUrl,
+				clinicReviewUrl: denteTelegramBotConfigs.clinicReviewUrl,
+			})
+			.from(denteTelegramBotConfigs)
+			.where(eq(denteTelegramBotConfigs.organizationId, params.organizationId))
+			.limit(1);
 
 		const clinicName = clinicRow?.name || orgRow?.name || "Клиника";
 		const isSolo = orgRow?.clinicMode === "solo_doctor";

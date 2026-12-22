@@ -109,175 +109,156 @@ export async function computeVisitClinicalEvidenceReadOnlyInTx(
 		throw new MedLegalDomainError(404, "PatientNotFound", "Пациент не найден.");
 	}
 
-	const [
-		appointmentRow,
-		reps,
-		docs,
-		signatures,
-		consents,
-		pepList,
-		diaries,
-		allergies,
-		imaging,
-		photos,
-		implants,
-		orthoCourses,
-		visitLabOrders,
-		warranties,
-		dmsClaims,
-	] = await Promise.all([
-		visit.appointmentId
-			? tx
-					.select()
-					.from(appointments)
-					.where(
-						and(
-							eq(appointments.organizationId, params.organizationId),
-							eq(appointments.id, visit.appointmentId),
-						),
-					)
-					.limit(1)
-					.then((rows) => rows[0] ?? null)
-			: Promise.resolve(null),
-		tx
-			.select({ id: patientRelationships.id })
-			.from(patientRelationships)
-			.where(
-				and(
-					eq(patientRelationships.organizationId, params.organizationId),
-					eq(patientRelationships.patientId, patient.id),
-					eq(patientRelationships.isLegalRepresentative, true),
-				),
-			),
-		tx
-			.select()
-			.from(generatedDocuments)
-			.where(
-				and(
-					eq(generatedDocuments.organizationId, params.organizationId),
-					eq(generatedDocuments.patientId, patient.id),
-				),
-			),
-		tx
-			.select()
-			.from(documentSignatures)
-			.where(
-				and(
-					eq(documentSignatures.organizationId, params.organizationId),
-					eq(documentSignatures.patientId, patient.id),
-				),
-			),
-		tx
-			.select()
-			.from(patientConsents)
-			.where(
-				and(
-					eq(patientConsents.organizationId, params.organizationId),
-					eq(patientConsents.patientId, patient.id),
-					isNull(patientConsents.revokedAt),
-				),
-			),
-		tx
-			.select()
-			.from(pepAgreements)
-			.where(
-				and(
-					eq(pepAgreements.organizationId, params.organizationId),
-					eq(pepAgreements.patientId, patient.id),
-					isNull(pepAgreements.revokedAt),
-				),
-			),
-		tx
-			.select()
-			.from(visitDiaries)
-			.where(
-				and(
-					eq(visitDiaries.organizationId, params.organizationId),
-					eq(visitDiaries.visitId, visit.id),
-				),
-			),
-		tx
-			.select({ id: patientDrugAllergies.id })
-			.from(patientDrugAllergies)
-			.where(
-				and(
-					eq(patientDrugAllergies.organizationId, params.organizationId),
-					eq(patientDrugAllergies.patientId, patient.id),
-				),
-			),
-		tx
-			.select({ id: imagingStudies.id, modality: imagingStudies.modality })
-			.from(imagingStudies)
-			.where(
-				and(
-					eq(imagingStudies.organizationId, params.organizationId),
-					or(
-						eq(imagingStudies.visitId, visit.id),
-						eq(imagingStudies.patientId, patient.id),
+	const [appointmentRow = null] = visit.appointmentId
+		? await tx
+				.select()
+				.from(appointments)
+				.where(
+					and(
+						eq(appointments.organizationId, params.organizationId),
+						eq(appointments.id, visit.appointmentId),
 					),
+				)
+				.limit(1)
+		: [];
+	const reps = await tx
+		.select({ id: patientRelationships.id })
+		.from(patientRelationships)
+		.where(
+			and(
+				eq(patientRelationships.organizationId, params.organizationId),
+				eq(patientRelationships.patientId, patient.id),
+				eq(patientRelationships.isLegalRepresentative, true),
+			),
+		);
+	const docs = await tx
+		.select()
+		.from(generatedDocuments)
+		.where(
+			and(
+				eq(generatedDocuments.organizationId, params.organizationId),
+				eq(generatedDocuments.patientId, patient.id),
+			),
+		);
+	const signatures = await tx
+		.select()
+		.from(documentSignatures)
+		.where(
+			and(
+				eq(documentSignatures.organizationId, params.organizationId),
+				eq(documentSignatures.patientId, patient.id),
+			),
+		);
+	const consents = await tx
+		.select()
+		.from(patientConsents)
+		.where(
+			and(
+				eq(patientConsents.organizationId, params.organizationId),
+				eq(patientConsents.patientId, patient.id),
+				isNull(patientConsents.revokedAt),
+			),
+		);
+	const pepList = await tx
+		.select()
+		.from(pepAgreements)
+		.where(
+			and(
+				eq(pepAgreements.organizationId, params.organizationId),
+				eq(pepAgreements.patientId, patient.id),
+				isNull(pepAgreements.revokedAt),
+			),
+		);
+	const diaries = await tx
+		.select()
+		.from(visitDiaries)
+		.where(
+			and(
+				eq(visitDiaries.organizationId, params.organizationId),
+				eq(visitDiaries.visitId, visit.id),
+			),
+		);
+	const allergies = await tx
+		.select({ id: patientDrugAllergies.id })
+		.from(patientDrugAllergies)
+		.where(
+			and(
+				eq(patientDrugAllergies.organizationId, params.organizationId),
+				eq(patientDrugAllergies.patientId, patient.id),
+			),
+		);
+	const imaging = await tx
+		.select({ id: imagingStudies.id, modality: imagingStudies.modality })
+		.from(imagingStudies)
+		.where(
+			and(
+				eq(imagingStudies.organizationId, params.organizationId),
+				or(
+					eq(imagingStudies.visitId, visit.id),
+					eq(imagingStudies.patientId, patient.id),
 				),
 			),
-		tx
-			.select({ id: visitExaminationPhotoLinks.id })
-			.from(visitExaminationPhotoLinks)
-			.where(
-				and(
-					eq(visitExaminationPhotoLinks.organizationId, params.organizationId),
-					eq(visitExaminationPhotoLinks.visitId, visit.id),
-				),
+		);
+	const photos = await tx
+		.select({ id: visitExaminationPhotoLinks.id })
+		.from(visitExaminationPhotoLinks)
+		.where(
+			and(
+				eq(visitExaminationPhotoLinks.organizationId, params.organizationId),
+				eq(visitExaminationPhotoLinks.visitId, visit.id),
 			),
-		tx
-			.select({ id: patientImplantInstallations.id })
-			.from(patientImplantInstallations)
-			.where(
-				and(
-					eq(
-						patientImplantInstallations.organizationId,
-						params.organizationId,
-					),
-					eq(patientImplantInstallations.visitId, visit.id),
+		);
+	const implants = await tx
+		.select({ id: patientImplantInstallations.id })
+		.from(patientImplantInstallations)
+		.where(
+			and(
+				eq(
+					patientImplantInstallations.organizationId,
+					params.organizationId,
 				),
+				eq(patientImplantInstallations.visitId, visit.id),
 			),
-		tx
-			.select({ id: orthoTreatmentCourses.id })
-			.from(orthoTreatmentCourses)
-			.where(
-				and(
-					eq(orthoTreatmentCourses.organizationId, params.organizationId),
-					eq(orthoTreatmentCourses.patientId, patient.id),
-				),
+		);
+	const orthoCourses = await tx
+		.select({ id: orthoTreatmentCourses.id })
+		.from(orthoTreatmentCourses)
+		.where(
+			and(
+				eq(orthoTreatmentCourses.organizationId, params.organizationId),
+				eq(orthoTreatmentCourses.patientId, patient.id),
 			),
-		tx
-			.select({ id: labOrders.id, appointmentId: labOrders.appointmentId })
-			.from(labOrders)
-			.where(
-				and(
-					eq(labOrders.organizationId, params.organizationId),
-					eq(labOrders.patientId, patient.id),
-				),
+		);
+	const visitLabOrders = await tx
+		.select({ id: labOrders.id, appointmentId: labOrders.appointmentId })
+		.from(labOrders)
+		.where(
+			and(
+				eq(labOrders.organizationId, params.organizationId),
+				eq(labOrders.patientId, patient.id),
 			),
-		tx
-			.select({ id: warrantyCertificates.id })
-			.from(warrantyCertificates)
-			.where(
-				and(
-					eq(warrantyCertificates.organizationId, params.organizationId),
-					eq(warrantyCertificates.patientId, patient.id),
-				),
+		);
+	const warranties = await tx
+		.select({ id: warrantyCertificates.id })
+		.from(warrantyCertificates)
+		.where(
+			and(
+				eq(warrantyCertificates.organizationId, params.organizationId),
+				eq(warrantyCertificates.patientId, patient.id),
 			),
-		tx
-			.select({
-				id: dmsRegistryItems.id,
-				guaranteeLetterId: dmsRegistryItems.guaranteeLetterId,
-			})
-			.from(dmsRegistryItems)
-			.where(
-				and(
-					eq(dmsRegistryItems.organizationId, params.organizationId),
-					eq(dmsRegistryItems.patientId, patient.id),
-				),
+		);
+	const dmsClaims = await tx
+		.select({
+			id: dmsRegistryItems.id,
+			guaranteeLetterId: dmsRegistryItems.guaranteeLetterId,
+		})
+		.from(dmsRegistryItems)
+		.where(
+			and(
+				eq(dmsRegistryItems.organizationId, params.organizationId),
+				eq(dmsRegistryItems.patientId, patient.id),
 			),
-	]);
+		);
 
 	const ageResolution = resolvePatientAgeRegime(
 		patient.birthDate,

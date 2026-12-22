@@ -581,27 +581,25 @@ export class TelegramStaffCockpitService {
 						return null;
 					}
 
-					const [[staffUser], [orgMeta]] = await Promise.all([
-						tx
-							.select({
-								id: users.id,
-								role: users.role,
-								fullName: users.fullName,
-							})
-							.from(users)
-							.where(
-								and(
-									eq(users.organizationId, params.organizationId),
-									eq(users.id, matched.subjectId),
-								),
-							)
-							.limit(1),
-						tx
-							.select({ clinicMode: organizations.clinicMode })
-							.from(organizations)
-							.where(eq(organizations.id, params.organizationId))
-							.limit(1),
-					]);
+					const [staffUser] = await tx
+						.select({
+							id: users.id,
+							role: users.role,
+							fullName: users.fullName,
+						})
+						.from(users)
+						.where(
+							and(
+								eq(users.organizationId, params.organizationId),
+								eq(users.id, matched.subjectId),
+							),
+						)
+						.limit(1);
+					const [orgMeta] = await tx
+						.select({ clinicMode: organizations.clinicMode })
+						.from(organizations)
+						.where(eq(organizations.id, params.organizationId))
+						.limit(1);
 
 					if (!staffUser) return null;
 					return {

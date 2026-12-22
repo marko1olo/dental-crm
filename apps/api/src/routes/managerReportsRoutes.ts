@@ -86,16 +86,14 @@ export async function registerManagerReportsRoutes(app: FastifyInstance): Promis
 				timeZone,
 			};
 
-			const [summary, seriesRes] = await Promise.all([
-				financialExecutiveSummary(scope, tx),
-				buildFinancialTimeseries(tx, {
-					organizationId: orgId,
-					from: range.startDate,
-					to: range.endDate,
-					timeZone,
-					granularity: query.granularity,
-				}),
-			]);
+			const summary = await financialExecutiveSummary(scope, tx);
+			const seriesRes = await buildFinancialTimeseries(tx, {
+				organizationId: orgId,
+				from: range.startDate,
+				to: range.endDate,
+				timeZone,
+				granularity: query.granularity,
+			});
 
 			return {
 				success: true,

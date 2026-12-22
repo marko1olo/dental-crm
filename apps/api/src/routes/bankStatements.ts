@@ -162,18 +162,16 @@ export const registerBankStatementsRoutes: FastifyPluginAsync = async (server) =
 				const sourceHash = sha256Hex(normalizedForHash);
 				const sourceFilename = parsed.data.filename?.trim() || "1c_bank_statement.txt";
 
-				const [[orgMeta], clinicTz] = await Promise.all([
-					tx
-						.select({
-							name: organizations.name,
-							inn: organizations.inn,
-							kpp: organizations.kpp,
-						})
-						.from(organizations)
-						.where(eq(organizations.id, organizationId))
-						.limit(1),
-					resolveClinicTimeZone(tx, organizationId),
-				]);
+				const [orgMeta] = await tx
+					.select({
+						name: organizations.name,
+						inn: organizations.inn,
+						kpp: organizations.kpp,
+					})
+					.from(organizations)
+					.where(eq(organizations.id, organizationId))
+					.limit(1);
+				const clinicTz = await resolveClinicTimeZone(tx, organizationId);
 
 				let registry: ReturnType<typeof parse1CBankStatement>;
 				try {

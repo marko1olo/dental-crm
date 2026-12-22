@@ -204,26 +204,24 @@ export async function renderDmsRegistryExport(
 	items: readonly DmsRegistryItemRow[],
 	format: "xml" | "csv" | "act_html",
 ): Promise<{ contentType: string; filename: string; body: string }> {
-	const [[orgRow], [clinicRow], tz] = await Promise.all([
-		tx
-			.select()
-			.from(organizations)
-			.where(eq(organizations.id, orgId))
-			.limit(1),
-		tx
-			.select()
-			.from(clinics)
-			.where(
-				registry.clinicId
-					? and(
-							eq(clinics.id, registry.clinicId),
-							eq(clinics.organizationId, orgId),
-						)
-					: eq(clinics.organizationId, orgId),
-			)
-			.limit(1),
-		clinicTimeZone(orgId, tx),
-	]);
+	const [orgRow] = await tx
+		.select()
+		.from(organizations)
+		.where(eq(organizations.id, orgId))
+		.limit(1);
+	const [clinicRow] = await tx
+		.select()
+		.from(clinics)
+		.where(
+			registry.clinicId
+				? and(
+						eq(clinics.id, registry.clinicId),
+						eq(clinics.organizationId, orgId),
+					)
+				: eq(clinics.organizationId, orgId),
+		)
+		.limit(1);
+	const tz = await clinicTimeZone(orgId, tx);
 
 	let contractRow: typeof insuranceContracts.$inferSelect | undefined;
 	if (registry.contractId) {

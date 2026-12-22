@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT | Copyright (c) 2026 Vladislav Fisenko, Yuri Ponyk | Source: Oraxis CT 0.4.9 (installed copy, SHA-256 license af71f99982477b3106b55f0e2ef0d7536f31bb0df1a5dbc954278f1ccd3a63a5)
 
 import { normalizeDate } from "@dental/shared";
+import { BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { repairMojibakeText } from "../../../text/repairMojibake.js";
 
@@ -34,7 +35,10 @@ const DICOM_CHARSETS: Readonly<Record<string, string>> = {
 const ISO_2022_ESCAPE_RE = /\x1b[\x20-\x2f]+[\x40-\x7e]/g;
 const UNICODE_LETTER_RE = /\p{L}/u;
 
-const textDecoderCache = new Map<string, TextDecoder | null>();
+const textDecoderCache = new BoundedTtlMap<string, TextDecoder | null>({
+	maxEntries: 64,
+	ttlMs: 30 * 60 * 1000,
+});
 
 function getCachedTextDecoder(
 	encoding: string,

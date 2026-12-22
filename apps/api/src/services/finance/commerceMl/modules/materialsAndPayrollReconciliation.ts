@@ -51,29 +51,30 @@ export async function fetchAndBuildWriteoffDocument(
 ): Promise<OneCMaterialWriteoffDocument> {
 	const { orgId, startTimestamp, endTimestamp, cleanDate, startDateIso, prefix, clinic, chartOfAccounts } = params;
 
-	const [invRows, invItemList] = await Promise.all([
-		tx
-			.select({
-				id: inventoryTransactions.id,
-				itemId: inventoryTransactions.itemId,
-				inventoryItemId: inventoryTransactions.inventoryItemId,
-				transactionType: inventoryTransactions.transactionType,
-				qty: inventoryTransactions.qty,
-				quantityChanged: inventoryTransactions.quantityChanged,
-				unitCostKopecks: inventoryTransactions.unitCostKopecks,
-				notes: inventoryTransactions.notes,
-			})
-			.from(inventoryTransactions)
-			.where(
-				and(
-					eq(inventoryTransactions.organizationId, orgId),
-					gte(inventoryTransactions.createdAt, startTimestamp),
-					lte(inventoryTransactions.createdAt, endTimestamp),
-					isNotSandboxInventoryTransactionSql(),
-				),
+	const invRows = await tx
+		.select({
+			id: inventoryTransactions.id,
+			itemId: inventoryTransactions.itemId,
+			inventoryItemId: inventoryTransactions.inventoryItemId,
+			transactionType: inventoryTransactions.transactionType,
+			qty: inventoryTransactions.qty,
+			quantityChanged: inventoryTransactions.quantityChanged,
+			unitCostKopecks: inventoryTransactions.unitCostKopecks,
+			notes: inventoryTransactions.notes,
+		})
+		.from(inventoryTransactions)
+		.where(
+			and(
+				eq(inventoryTransactions.organizationId, orgId),
+				gte(inventoryTransactions.createdAt, startTimestamp),
+				lte(inventoryTransactions.createdAt, endTimestamp),
+				isNotSandboxInventoryTransactionSql(),
 			),
-		tx.select().from(inventoryItems).where(eq(inventoryItems.organizationId, orgId)),
-	]);
+		);
+	const invItemList = await tx
+		.select()
+		.from(inventoryItems)
+		.where(eq(inventoryItems.organizationId, orgId));
 
 	const invMap = new Map(invItemList.map((i) => [i.id, i]));
 	const aggregatedByItem = new Map<

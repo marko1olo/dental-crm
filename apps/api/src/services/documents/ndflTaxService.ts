@@ -274,27 +274,24 @@ export class NdflTaxService {
 		}
 
 		// 2. Получение оплат, выданных документов пациента и таблицы country_fiscal_codes (W17/W09)
-		const [allPayments, patientDocuments, rawClinicTimeZone, ruFiscalCodeRows] =
-			await Promise.all([
-				getPaymentsByPatientIdInDb(organizationId, patientId, tx),
-				getDocumentsByPatientId(organizationId, patientId, tx),
-				clinicTimeZone(organizationId, tx),
-				tx
-					? tx
-							.select({
-								fiscalCode: schema.countryFiscalCodes.fiscalCode,
-								taxDeductionCode: schema.countryFiscalCodes.taxDeductionCode,
-							})
-							.from(schema.countryFiscalCodes)
-							.where(
-								and(
-									eq(schema.countryFiscalCodes.organizationId, organizationId),
-									eq(schema.countryFiscalCodes.countryCode, "RU"),
-								),
-							)
-							.limit(500)
-					: Promise.resolve([]),
-			]);
+		const allPayments = await getPaymentsByPatientIdInDb(organizationId, patientId, tx);
+		const patientDocuments = await getDocumentsByPatientId(organizationId, patientId, tx);
+		const rawClinicTimeZone = await clinicTimeZone(organizationId, tx);
+		const ruFiscalCodeRows = tx
+			? await tx
+					.select({
+						fiscalCode: schema.countryFiscalCodes.fiscalCode,
+						taxDeductionCode: schema.countryFiscalCodes.taxDeductionCode,
+					})
+					.from(schema.countryFiscalCodes)
+					.where(
+						and(
+							eq(schema.countryFiscalCodes.organizationId, organizationId),
+							eq(schema.countryFiscalCodes.countryCode, "RU"),
+						),
+					)
+					.limit(500)
+			: [];
 		const ruFiscalCodeMap = new Map<string, "1" | "2">();
 		for (const row of ruFiscalCodeRows) {
 			if (row.taxDeductionCode === "1" || row.taxDeductionCode === "2") {

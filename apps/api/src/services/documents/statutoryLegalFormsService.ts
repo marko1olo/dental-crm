@@ -215,36 +215,34 @@ export async function loadClinicAndPatientForStatutoryForm(
 	patient: StatutoryPatientSnapshot;
 	countryCode: CisCountryCode;
 } | null> {
-	const [orgRows, patientRows] = await Promise.all([
-		tx
-			.select({
-				name: schema.organizations.name,
-				inn: schema.organizations.inn,
-				ogrn: schema.organizations.ogrn,
-				legalAddress: schema.organizations.legalAddress,
-				medicalLicenseNumber: schema.organizations.medicalLicenseNumber,
-				countryCode: schema.organizations.countryCode,
-			})
-			.from(schema.organizations)
-			.where(eq(schema.organizations.id, organizationId))
-			.limit(1),
-		tx
-			.select({
-				id: schema.patients.id,
-				fullName: schema.patients.fullName,
-				birthDate: schema.patients.birthDate,
-				phone: schema.patients.phone,
-				administrativeProfile: schema.patients.administrativeProfile,
-			})
-			.from(schema.patients)
-			.where(
-				and(
-					eq(schema.patients.id, patientId),
-					eq(schema.patients.organizationId, organizationId),
-				),
-			)
-			.limit(1),
-	]);
+	const orgRows = await tx
+		.select({
+			name: schema.organizations.name,
+			inn: schema.organizations.inn,
+			ogrn: schema.organizations.ogrn,
+			legalAddress: schema.organizations.legalAddress,
+			medicalLicenseNumber: schema.organizations.medicalLicenseNumber,
+			countryCode: schema.organizations.countryCode,
+		})
+		.from(schema.organizations)
+		.where(eq(schema.organizations.id, organizationId))
+		.limit(1);
+	const patientRows = await tx
+		.select({
+			id: schema.patients.id,
+			fullName: schema.patients.fullName,
+			birthDate: schema.patients.birthDate,
+			phone: schema.patients.phone,
+			administrativeProfile: schema.patients.administrativeProfile,
+		})
+		.from(schema.patients)
+		.where(
+			and(
+				eq(schema.patients.id, patientId),
+				eq(schema.patients.organizationId, organizationId),
+			),
+		)
+		.limit(1);
 
 	const patientRow = patientRows[0];
 	if (!patientRow) return null;

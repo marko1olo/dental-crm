@@ -110,31 +110,29 @@ export function registerDayConfirmationDispatchRoutes(
 				const patientMap = new Map<string, typeof patients.$inferSelect>();
 				const telegramChatMap = new Map<string, string>();
 				if (patientIds.length > 0) {
-					const [foundPatients, foundTgLinks] = await Promise.all([
-						tx
-							.select()
-							.from(patients)
-							.where(
-								and(
-									eq(patients.organizationId, organizationId),
-									inArray(patients.id, patientIds),
-								),
+					const foundPatients = await tx
+						.select()
+						.from(patients)
+						.where(
+							and(
+								eq(patients.organizationId, organizationId),
+								inArray(patients.id, patientIds),
 							),
-						tx
-							.select({
-								subjectId: denteTelegramChatLinks.subjectId,
-								chatTransportRef: denteTelegramChatLinks.chatTransportRef,
-							})
-							.from(denteTelegramChatLinks)
-							.where(
-								and(
-									eq(denteTelegramChatLinks.organizationId, organizationId),
-									eq(denteTelegramChatLinks.subjectType, "patient"),
-									eq(denteTelegramChatLinks.status, "active"),
-									inArray(denteTelegramChatLinks.subjectId, patientIds),
-								),
+						);
+					const foundTgLinks = await tx
+						.select({
+							subjectId: denteTelegramChatLinks.subjectId,
+							chatTransportRef: denteTelegramChatLinks.chatTransportRef,
+						})
+						.from(denteTelegramChatLinks)
+						.where(
+							and(
+								eq(denteTelegramChatLinks.organizationId, organizationId),
+								eq(denteTelegramChatLinks.subjectType, "patient"),
+								eq(denteTelegramChatLinks.status, "active"),
+								inArray(denteTelegramChatLinks.subjectId, patientIds),
 							),
-					]);
+						);
 					for (const p of foundPatients) patientMap.set(p.id, p);
 					for (const l of foundTgLinks) {
 						if (l.chatTransportRef) {

@@ -117,39 +117,35 @@ export function registerRevenueTaskHandlers(): void {
 		}
 
 		const ctx = await withTenantReadCtx(orgId, async (tx) => {
-			const [[appt], [orgRow]] = await Promise.all([
-				tx
-					.select({
-						id: appointments.id,
-						status: appointments.status,
-						patientId: appointments.patientId,
-						doctorUserId: appointments.doctorUserId,
-					})
-					.from(appointments)
-					.where(and(eq(appointments.organizationId, orgId), eq(appointments.id, appointmentId)))
-					.limit(1),
-				tx
-					.select({ name: organizations.name })
-					.from(organizations)
-					.where(eq(organizations.id, orgId))
-					.limit(1),
-			]);
+			const [appt] = await tx
+				.select({
+					id: appointments.id,
+					status: appointments.status,
+					patientId: appointments.patientId,
+					doctorUserId: appointments.doctorUserId,
+				})
+				.from(appointments)
+				.where(and(eq(appointments.organizationId, orgId), eq(appointments.id, appointmentId)))
+				.limit(1);
+			const [orgRow] = await tx
+				.select({ name: organizations.name })
+				.from(organizations)
+				.where(eq(organizations.id, orgId))
+				.limit(1);
 			if (!appt || appt.status !== "completed" || !appt.patientId) return null;
 
-			const [[patientRow], [doctorRow]] = await Promise.all([
-				tx
-					.select({ id: patients.id })
-					.from(patients)
-					.where(and(eq(patients.organizationId, orgId), eq(patients.id, appt.patientId)))
-					.limit(1),
-				appt.doctorUserId
-					? tx
-							.select({ fullName: users.fullName })
-							.from(users)
-							.where(and(eq(users.organizationId, orgId), eq(users.id, appt.doctorUserId)))
-							.limit(1)
-					: Promise.resolve([]),
-			]);
+			const [patientRow] = await tx
+				.select({ id: patients.id })
+				.from(patients)
+				.where(and(eq(patients.organizationId, orgId), eq(patients.id, appt.patientId)))
+				.limit(1);
+			const [doctorRow] = appt.doctorUserId
+				? await tx
+						.select({ fullName: users.fullName })
+						.from(users)
+						.where(and(eq(users.organizationId, orgId), eq(users.id, appt.doctorUserId)))
+						.limit(1)
+				: [];
 			if (!patientRow) return null;
 			return {
 				patientId: patientRow.id,

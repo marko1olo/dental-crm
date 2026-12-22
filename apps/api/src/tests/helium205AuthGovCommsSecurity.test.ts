@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { after, before, describe, test } from "node:test";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import Fastify, { type FastifyInstance } from "fastify";
 import { z } from "zod";
 import { pool } from "../db/client.js";
@@ -558,6 +558,80 @@ describe("Helium-205: Auth, Licensing Ed25519, Audit, Bootstrap, Comms & OpenPla
 		assert.equal(statusRes.statusCode, 200, statusRes.body);
 		assert.equal(statusRes.json().clinicUnlocked, true);
 		assert.equal(statusRes.json().staffUnlocked, false);
+
+		// Concurrent TOCTOU guard: 2 parallel POST /api/auth/register with identical email -> strictly 1×201 + 1×409
+		const raceEmail = `race-register-${RUN_NONCE}@h205.test`;
+		const regAttempts = await Promise.all(
+			Array.from({ length: 2 }, (_, idx) =>
+				app.inject({
+					method: "POST",
+					url: "/api/auth/register",
+					headers: { "x-forwarded-for": `198.51.100.${210 + idx}` },
+					payload: {
+						clinicName: `Race Clinic ${idx + 1}`,
+						ownerName: `Race Owner ${idx + 1}`,
+						email: raceEmail,
+						password: "StrongRacePass2026!",
+						ownerPin: "2468",
+						withDemoData: false,
+					},
+				}),
+			),
+		);
+		const regCreated = regAttempts.filter((r) => r.statusCode === 201);
+		const regConflicts = regAttempts.filter((r) => r.statusCode === 409);
+		assert.equal(
+			regCreated.length,
+			1,
+			`Ожидался ровно 1 успех (201) при гонке register, статусы: ${regAttempts.map((r) => r.statusCode).join(",")}`,
+		);
+		assert.equal(
+			regConflicts.length,
+			1,
+			`Ожидался ровно 1 отказ (409) при гонке register, статусы: ${regAttempts.map((r) => r.statusCode).join(",")}`,
+		);
+		const createdOrgId = z
+			.object({ organizationId: z.string().uuid() })
+			.parse(regCreated[0]?.json()).organizationId;
+		await withTenantWriteCtx(createdOrgId, async (tx) => {
+			await tx.execute(
+				sql`DELETE FROM staff_sessions WHERE organization_id = ${createdOrgId}::uuid`,
+			);
+			await tx.execute(
+				sql`DELETE FROM chairs WHERE organization_id = ${createdOrgId}::uuid`,
+			);
+			await tx.execute(
+				sql`DELETE FROM clinics WHERE organization_id = ${createdOrgId}::uuid`,
+			);
+			await tx.execute(
+				sql`DELETE FROM users WHERE organization_id = ${createdOrgId}::uuid`,
+			);
+			await tx.execute(
+				sql`DELETE FROM organizations WHERE id = ${createdOrgId}::uuid`,
+			);
+		});
+
+		// Concurrent setup/init TOCTOU guard without setup key: both parallel requests must fail 403 when an org already exists
+		const setupRace = await Promise.all(
+			Array.from({ length: 2 }, (_, idx) =>
+				app.inject({
+					method: "POST",
+					url: "/api/auth/setup/init",
+					headers: { "x-forwarded-for": `198.51.100.${220 + idx}` },
+					payload: {
+						clinicName: `Unauthorized Setup ${idx + 1}`,
+						ownerName: "Attacker",
+						email: `unauth-setup-${RUN_NONCE}-${idx}@h205.test`,
+						password: "StrongPassword123!",
+						ownerPin: "1234",
+					},
+				}),
+			),
+		);
+		assert.ok(
+			setupRace.every((r) => r.statusCode === 403),
+			`Параллельные setup/init без ключа обязаны дать 403: ${setupRace.map((r) => r.statusCode).join(",")}`,
+		);
 	});
 
 	test("3. Licensing P0: подделанный Ed25519 не повышает тариф/cloudSync; owner с settings.write -> 403 на PUT /api/licensing/subscription", async () => {
@@ -567,6 +641,7 @@ describe("Helium-205: Auth, Licensing Ed25519, Audit, Bootstrap, Comms & OpenPla
 		const forgedCert = signOfflineLicenseCertificate(
 			{
 				version: 1,
+				issuer: "dente-test-control-plane",
 				licenseId: crypto.randomUUID(),
 				organizationId: ORG_A_ID,
 				planTier: "enterprise",
@@ -667,8 +742,10 @@ describe("Helium-205: Auth, Licensing Ed25519, Audit, Bootstrap, Comms & OpenPla
 				.limit(1),
 		);
 		assert.equal(savedAudit.length, 1);
-		assert.ok(savedAudit[0]?.createdAt.getFullYear() < 2090, "createdAt должен быть серверным, не 2099");
-		assert.equal(Boolean(savedAudit[0]?.reason?.includes("203.0.113.77")), false);
+		const firstSavedAudit = savedAudit[0];
+		assert.ok(firstSavedAudit, "audit row must exist");
+		assert.ok(firstSavedAudit.createdAt.getFullYear() < 2090, "createdAt должен быть серверным, не 2099");
+		assert.equal(Boolean(firstSavedAudit.reason?.includes("203.0.113.77")), false);
 
 		const curatorBoot = await app.inject({
 			method: "GET",
@@ -754,11 +831,9 @@ describe("Helium-205: Auth, Licensing Ed25519, Audit, Bootstrap, Comms & OpenPla
 		await applyReceipts(
 			[
 				{
-					channel: "whatsapp",
 					providerMessageId: "wamid.CROSS_TENANT_H205",
-					status: "delivered",
+					state: "delivered",
 					detail: "spoofed",
-					occurredAt: new Date(),
 				},
 			],
 			new Date(),

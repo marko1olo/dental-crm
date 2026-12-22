@@ -20,32 +20,30 @@ export async function loadClinicEdoAdapterInTx(
 	providerCode: EdoProviderCode,
 	transport?: EdoHttpTransportOptions,
 ): Promise<IEdoDocumentAdapter> {
-	const [settingRows, clinicRows] = await Promise.all([
-		tx
-			.select({
-				scopeType: clinicSettingsV2.scopeType,
-				settingKey: clinicSettingsV2.settingKey,
-				valueJson: clinicSettingsV2.valueJson,
-			})
-			.from(clinicSettingsV2)
-			.where(
-				and(
-					eq(clinicSettingsV2.organizationId, organizationId),
-					inArray(clinicSettingsV2.settingKey, [
-						"integrations.edo.diadoc.api_client_id",
-						"integrations.edo.diadoc.box_id",
-						"integrations.edo.diadoc.base_url",
-						"integrations.edo.sbis.inn",
-						"integrations.edo.sbis.base_url",
-					]),
-				),
+	const settingRows = await tx
+		.select({
+			scopeType: clinicSettingsV2.scopeType,
+			settingKey: clinicSettingsV2.settingKey,
+			valueJson: clinicSettingsV2.valueJson,
+		})
+		.from(clinicSettingsV2)
+		.where(
+			and(
+				eq(clinicSettingsV2.organizationId, organizationId),
+				inArray(clinicSettingsV2.settingKey, [
+					"integrations.edo.diadoc.api_client_id",
+					"integrations.edo.diadoc.box_id",
+					"integrations.edo.diadoc.base_url",
+					"integrations.edo.sbis.inn",
+					"integrations.edo.sbis.base_url",
+				]),
 			),
-		tx
-			.select({ legalInn: clinics.legalInn })
-			.from(clinics)
-			.where(eq(clinics.organizationId, organizationId))
-			.limit(1),
-	]);
+		);
+	const clinicRows = await tx
+		.select({ legalInn: clinics.legalInn })
+		.from(clinics)
+		.where(eq(clinics.organizationId, organizationId))
+		.limit(1);
 
 	const map = new Map<string, string>();
 	for (const row of settingRows) {

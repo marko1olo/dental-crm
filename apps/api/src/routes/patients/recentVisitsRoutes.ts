@@ -162,53 +162,51 @@ export function registerPatientRecentVisitsRoutes(app: FastifyInstance) {
 
 				const visitIds = visitRows.map((v) => v.id);
 
-				const [diaries, tItems, invoicesRows] = await Promise.all([
-					tx
-						.select({
-							visitId: visitDiaries.visitId,
-							complaint: visitDiaries.complaint,
-							statusLocalis: visitDiaries.statusLocalis,
-							diagnosisIcd10: visitDiaries.diagnosisIcd10,
-							treatmentDescription: visitDiaries.treatmentDescription,
-						})
-						.from(visitDiaries)
-						.where(
-							and(
-								eq(visitDiaries.organizationId, orgId),
-								inArray(visitDiaries.visitId, visitIds),
-							),
-						)
-						.orderBy(desc(visitDiaries.createdAt)),
-					tx
-						.select({
-							id: treatmentItems.id,
-							visitId: treatmentItems.visitId,
-							title: treatmentItems.title,
-							toothCode: treatmentItems.toothCode,
-							quantity: treatmentItems.quantity,
-							unitPriceKopecks: treatmentItems.unitPriceKopecks,
-							priceKopecks: treatmentItems.priceKopecks,
-						})
-						.from(treatmentItems)
-						.where(
-							and(
-								eq(treatmentItems.organizationId, orgId),
-								inArray(treatmentItems.visitId, visitIds),
-							),
+				const diaries = await tx
+					.select({
+						visitId: visitDiaries.visitId,
+						complaint: visitDiaries.complaint,
+						statusLocalis: visitDiaries.statusLocalis,
+						diagnosisIcd10: visitDiaries.diagnosisIcd10,
+						treatmentDescription: visitDiaries.treatmentDescription,
+					})
+					.from(visitDiaries)
+					.where(
+						and(
+							eq(visitDiaries.organizationId, orgId),
+							inArray(visitDiaries.visitId, visitIds),
 						),
-					tx
-						.select({
-							id: patientInvoices.id,
-							visitId: patientInvoices.visitId,
-						})
-						.from(patientInvoices)
-						.where(
-							and(
-								eq(patientInvoices.organizationId, orgId),
-								inArray(patientInvoices.visitId, visitIds),
-							),
+					)
+					.orderBy(desc(visitDiaries.createdAt));
+				const tItems = await tx
+					.select({
+						id: treatmentItems.id,
+						visitId: treatmentItems.visitId,
+						title: treatmentItems.title,
+						toothCode: treatmentItems.toothCode,
+						quantity: treatmentItems.quantity,
+						unitPriceKopecks: treatmentItems.unitPriceKopecks,
+						priceKopecks: treatmentItems.priceKopecks,
+					})
+					.from(treatmentItems)
+					.where(
+						and(
+							eq(treatmentItems.organizationId, orgId),
+							inArray(treatmentItems.visitId, visitIds),
 						),
-				]);
+					);
+				const invoicesRows = await tx
+					.select({
+						id: patientInvoices.id,
+						visitId: patientInvoices.visitId,
+					})
+					.from(patientInvoices)
+					.where(
+						and(
+							eq(patientInvoices.organizationId, orgId),
+							inArray(patientInvoices.visitId, visitIds),
+						),
+					);
 
 				const invoiceIds = invoicesRows.map((inv) => inv.id);
 				const invItems =

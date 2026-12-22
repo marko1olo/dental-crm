@@ -10,7 +10,11 @@ import {
 	users,
 } from "../../db/schema.js";
 import { signTokenWithKeyRing } from "../../security/keyRing.js";
-import { withCrossTenantInfra } from "../../security/publicTokenResolver.js";
+import {
+	checkAnyOrganizationExistsUnderSetupLockInTx,
+	findRegistrationDuplicateUnderLockInTx,
+	withCrossTenantInfra,
+} from "../../security/publicTokenResolver.js";
 import { resetRateLimit } from "../../security/rateLimit.js";
 import { issueStaffSession } from "../../security/staffSessionService.js";
 import { hashCredential } from "../../utils/cryptoHelper.js";
@@ -177,14 +181,8 @@ export function registerRegistrationRoutes(app: FastifyInstance): void {
 			};
 			try {
 				created = await withTenantWriteCtx(organizationId, async (tx) => {
-					await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('dente_setup_init_lock'))`);
-					await tx.execute(sql`SELECT set_config('app.superuser_bypass', 'on', true)`);
-					const existingAny = await tx
-						.select({ id: organizations.id })
-						.from(organizations)
-						.limit(1);
-					await tx.execute(sql`SELECT set_config('app.superuser_bypass', 'off', true)`);
-					if (existingAny.length > 0 && !hasValidSetupKey) {
+					const hasAnyOrg = await checkAnyOrganizationExistsUnderSetupLockInTx(tx);
+					if (hasAnyOrg && !hasValidSetupKey) {
 						return { setupAlreadyInitialized: true, organization: null, owner: null };
 					}
 
@@ -397,35 +395,21 @@ export function registerRegistrationRoutes(app: FastifyInstance): void {
 			};
 			try {
 				created = await withTenantWriteCtx(organizationId, async (tx) => {
-					await tx.execute(
-						sql`SELECT pg_advisory_xact_lock(hashtext(${`register:${loginId}`}))`,
-					);
-					await tx.execute(sql`SELECT set_config('app.superuser_bypass', 'on', true)`);
-					const existingOrg = await tx
-						.select({ id: organizations.id })
-						.from(organizations)
-						.where(eq(organizations.loginId, loginId))
-						.limit(1);
-					if (existingOrg.length > 0) {
+					const duplicateKind = await findRegistrationDuplicateUnderLockInTx(tx, loginId);
+					if (duplicateKind === "organization") {
 						return {
 							conflictMessage: "Организация с таким логином уже существует.",
 							organization: null,
 							owner: null,
 						};
 					}
-					const existingUser = await tx
-						.select({ id: users.id })
-						.from(users)
-						.where(eq(users.email, loginId))
-						.limit(1);
-					if (existingUser.length > 0) {
+					if (duplicateKind === "user") {
 						return {
 							conflictMessage: "Пользователь с таким email уже существует.",
 							organization: null,
 							owner: null,
 						};
 					}
-					await tx.execute(sql`SELECT set_config('app.superuser_bypass', 'off', true)`);
 
 					const [organization] = await tx
 						.insert(organizations)

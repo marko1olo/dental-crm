@@ -177,10 +177,8 @@ export async function getWarmStandbyClusterStatusInTx(
 	nowMs = Date.now(),
 ): Promise<WarmStandbyClusterStatus> {
 	const nowIso = new Date(nowMs).toISOString();
-	const [state, headSeq] = await Promise.all([
-		loadClusterStateInTx(tx, organizationId, { forUpdate: false, nowIso }),
-		readChangeLogHeadSeqInTx(tx, organizationId),
-	]);
+	const state = await loadClusterStateInTx(tx, organizationId, { forUpdate: false, nowIso });
+	const headSeq = await readChangeLogHeadSeqInTx(tx, organizationId);
 
 	return evaluateWarmStandbyClusterHealth({
 		organizationId,
@@ -205,10 +203,8 @@ export async function registerWarmStandbyNodeInTx(
 }> {
 	const nowDate = new Date(nowMs);
 	const nowIso = nowDate.toISOString();
-	const [state, headSeq] = await Promise.all([
-		loadClusterStateInTx(tx, organizationId, { forUpdate: true, nowIso }),
-		readChangeLogHeadSeqInTx(tx, organizationId),
-	]);
+	const state = await loadClusterStateInTx(tx, organizationId, { forUpdate: true, nowIso });
+	const headSeq = await readChangeLogHeadSeqInTx(tx, organizationId);
 
 	const normalizedOrigin = normalizeLanServerOrigin(input.lanOrigin);
 	const nextNodes: WarmStandbyNodeRecord[] = state.nodes
@@ -293,10 +289,8 @@ export async function recordWarmStandbyHeartbeatInTx(
 }> {
 	const nowDate = new Date(nowMs);
 	const nowIso = nowDate.toISOString();
-	const [state, headSeq] = await Promise.all([
-		loadClusterStateInTx(tx, organizationId, { forUpdate: true, nowIso }),
-		readChangeLogHeadSeqInTx(tx, organizationId),
-	]);
+	const state = await loadClusterStateInTx(tx, organizationId, { forUpdate: true, nowIso });
+	const headSeq = await readChangeLogHeadSeqInTx(tx, organizationId);
 
 	const targetIndex = state.nodes.findIndex((n) => n.nodeId === input.nodeId);
 	if (targetIndex < 0) {
@@ -378,10 +372,8 @@ export async function promoteWarmStandbyInTx(
 }> {
 	const nowDate = new Date(nowMs);
 	const nowIso = nowDate.toISOString();
-	const [state, headSeq] = await Promise.all([
-		loadClusterStateInTx(tx, organizationId, { forUpdate: true, nowIso }),
-		readChangeLogHeadSeqInTx(tx, organizationId),
-	]);
+	const state = await loadClusterStateInTx(tx, organizationId, { forUpdate: true, nowIso });
+	const headSeq = await readChangeLogHeadSeqInTx(tx, organizationId);
 
 	if (input.expectedFencingEpoch !== state.fencingEpoch) {
 		throw new WarmStandbyError(

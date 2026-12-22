@@ -1,5 +1,4 @@
-import { randomUUID } from "node:crypto";
-import type { AuditEvent } from "@dental/shared";
+import { generateUuidV7, type AuditEvent } from "@dental/shared";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 import { tenantAlsStorage, transactionStorage } from "./client.js";
 import { type TenantDb, withTenantWriteCtx } from "./rls.js";
@@ -61,7 +60,7 @@ export async function recordAuditEventInDb(
 		const [row] = await executor
 			.insert(auditEvents)
 			.values({
-				id: randomUUID(),
+				id: generateUuidV7(),
 				organizationId,
 				actorUserId: input.actorUserId ?? null,
 				entityType: input.entityType,

@@ -274,10 +274,8 @@ export async function findPatientCommunicationLog(
 		if (!(await patientBelongsToOrganization(organizationId, patientId, tx)))
 			return null;
 
-		const [rows, totals] = await Promise.all([
-			buildPatientCommunicationEntriesQuery(organizationId, patientId, limit, tx),
-			buildPatientCommunicationTotalsQuery(organizationId, patientId, tx),
-		]);
+		const rows = await buildPatientCommunicationEntriesQuery(organizationId, patientId, limit, tx);
+		const totals = await buildPatientCommunicationTotalsQuery(organizationId, patientId, tx);
 		return { rows, totals };
 	};
 	const outcome = passedTx

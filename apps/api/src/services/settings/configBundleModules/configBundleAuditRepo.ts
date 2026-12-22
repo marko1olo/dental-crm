@@ -114,7 +114,7 @@ export async function loadSingleBatchClinicalAndSettingsAuditRows(
 				eq(clinicalAuditLogs.entityId, batchId),
 			),
 		)
-		.orderBy(desc(clinicalAuditLogs.createdAt))
+		.orderBy(desc(clinicalAuditLogs.createdAt), desc(clinicalAuditLogs.id))
 		.limit(1);
 
 	const auditRows = await tx
@@ -126,7 +126,7 @@ export async function loadSingleBatchClinicalAndSettingsAuditRows(
 				eq(settingsAuditLog.batchId, batchId),
 			),
 		)
-		.orderBy(desc(settingsAuditLog.createdAt));
+		.orderBy(desc(settingsAuditLog.createdAt), desc(settingsAuditLog.id));
 
 	return { clinicalRow, auditRows };
 }

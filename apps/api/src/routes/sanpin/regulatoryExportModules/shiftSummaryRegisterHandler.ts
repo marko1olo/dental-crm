@@ -121,12 +121,10 @@ export async function handleGetSanpinRegister({
 	const { from: startOfDay, to: endOfDay } = bounds;
 
 	const stats = await fetchSanpinDayStats(tx, organizationId, startOfDay, endOfDay, todayStr);
-	const [sterilizationRecords, psoRecords, wasteRecords, microclimateRecords] = await Promise.all([
-		tx.select().from(sterilizationLogs).where(and(eq(sterilizationLogs.organizationId, organizationId), gte(sterilizationLogs.timestamp, startOfDay), lte(sterilizationLogs.timestamp, endOfDay))),
-		tx.select().from(preSterilizationCleaningLogs).where(and(eq(preSterilizationCleaningLogs.organizationId, organizationId), gte(preSterilizationCleaningLogs.timestamp, startOfDay), lte(preSterilizationCleaningLogs.timestamp, endOfDay))),
-		tx.select().from(medicalWasteLogs).where(and(eq(medicalWasteLogs.organizationId, organizationId), gte(medicalWasteLogs.logDate, startOfDay), lte(medicalWasteLogs.logDate, endOfDay))),
-		tx.select().from(temperatureHumidityLogs).where(and(eq(temperatureHumidityLogs.organizationId, organizationId), eq(temperatureHumidityLogs.measurementDate, todayStr))),
-	]);
+	const sterilizationRecords = await tx.select().from(sterilizationLogs).where(and(eq(sterilizationLogs.organizationId, organizationId), gte(sterilizationLogs.timestamp, startOfDay), lte(sterilizationLogs.timestamp, endOfDay)));
+	const psoRecords = await tx.select().from(preSterilizationCleaningLogs).where(and(eq(preSterilizationCleaningLogs.organizationId, organizationId), gte(preSterilizationCleaningLogs.timestamp, startOfDay), lte(preSterilizationCleaningLogs.timestamp, endOfDay)));
+	const wasteRecords = await tx.select().from(medicalWasteLogs).where(and(eq(medicalWasteLogs.organizationId, organizationId), gte(medicalWasteLogs.logDate, startOfDay), lte(medicalWasteLogs.logDate, endOfDay)));
+	const microclimateRecords = await tx.select().from(temperatureHumidityLogs).where(and(eq(temperatureHumidityLogs.organizationId, organizationId), eq(temperatureHumidityLogs.measurementDate, todayStr)));
 	const { psoStats, sterilStats, wasteStats, microStats, bactStats } = stats;
 
 	const psoCompliant = (psoStats?.total ?? 0) === 0 || (psoStats?.passed ?? 0) === (psoStats?.total ?? 0);

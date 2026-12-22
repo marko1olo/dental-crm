@@ -75,41 +75,39 @@ export async function getPendingTreatmentPlansForPatient(
 		const resolvedOrgId = organizationId;
 
 		const runLoad = async (tx: TenantDb) => {
-			const [[patient], [orgRow], [chatLink]] = await Promise.all([
-				tx
-					.select({
-						id: patients.id,
-						fullName: patients.fullName,
-						phone: patients.phone,
-					})
-					.from(patients)
-					.where(and(eq(patients.id, patientId), eq(patients.organizationId, resolvedOrgId)))
-					.limit(1),
-				tx
-					.select({
-						name: organizations.name,
-						clinicMode: organizations.clinicMode,
-					})
-					.from(organizations)
-					.where(eq(organizations.id, resolvedOrgId))
-					.limit(1),
-				tx
-					.select({
-						id: denteTelegramChatLinks.id,
-						chatTransportRef: denteTelegramChatLinks.chatTransportRef,
-						chatFingerprint: denteTelegramChatLinks.chatFingerprint,
-						status: denteTelegramChatLinks.status,
-					})
-					.from(denteTelegramChatLinks)
-					.where(
-						and(
-							eq(denteTelegramChatLinks.organizationId, resolvedOrgId),
-							eq(denteTelegramChatLinks.subjectId, patientId),
-							eq(denteTelegramChatLinks.status, "active"),
-						),
-					)
-					.limit(1),
-			]);
+			const [patient] = await tx
+				.select({
+					id: patients.id,
+					fullName: patients.fullName,
+					phone: patients.phone,
+				})
+				.from(patients)
+				.where(and(eq(patients.id, patientId), eq(patients.organizationId, resolvedOrgId)))
+				.limit(1);
+			const [orgRow] = await tx
+				.select({
+					name: organizations.name,
+					clinicMode: organizations.clinicMode,
+				})
+				.from(organizations)
+				.where(eq(organizations.id, resolvedOrgId))
+				.limit(1);
+			const [chatLink] = await tx
+				.select({
+					id: denteTelegramChatLinks.id,
+					chatTransportRef: denteTelegramChatLinks.chatTransportRef,
+					chatFingerprint: denteTelegramChatLinks.chatFingerprint,
+					status: denteTelegramChatLinks.status,
+				})
+				.from(denteTelegramChatLinks)
+				.where(
+					and(
+						eq(denteTelegramChatLinks.organizationId, resolvedOrgId),
+						eq(denteTelegramChatLinks.subjectId, patientId),
+						eq(denteTelegramChatLinks.status, "active"),
+					),
+				)
+				.limit(1);
 
 			if (!patient) return [];
 
@@ -149,47 +147,45 @@ export async function getPendingTreatmentPlansForPatient(
 				new Set(rawPlans.map((p) => p.doctorId).filter((id): id is string => Boolean(id))),
 			);
 
-			const emptyDoctors: Array<{ id: string; fullName: string; role: string }> = [];
-			const [docRows, itemRows, stageRows] = await Promise.all([
+			const docRows: Array<{ id: string; fullName: string; role: string }> =
 				doctorIds.length > 0
-					? tx
+					? await tx
 							.select({ id: users.id, fullName: users.fullName, role: users.role })
 							.from(users)
 							.where(and(eq(users.organizationId, resolvedOrgId), inArray(users.id, doctorIds)))
-					: Promise.resolve(emptyDoctors),
-				tx
-					.select({
-						planId: treatmentPlanItemsNew.planId,
-						stageId: treatmentPlanItemsNew.stageId,
-						toothNumber: treatmentPlanItemsNew.toothNumber,
-						priceKopecks: treatmentPlanItemsNew.priceKopecks,
-						quantity: treatmentPlanItemsNew.quantity,
-						phase: treatmentPlanItemsNew.phase,
-					})
-					.from(treatmentPlanItemsNew)
-					.where(
-						and(
-							eq(treatmentPlanItemsNew.organizationId, resolvedOrgId),
-							inArray(treatmentPlanItemsNew.planId, planIds),
-						),
+					: [];
+			const itemRows = await tx
+				.select({
+					planId: treatmentPlanItemsNew.planId,
+					stageId: treatmentPlanItemsNew.stageId,
+					toothNumber: treatmentPlanItemsNew.toothNumber,
+					priceKopecks: treatmentPlanItemsNew.priceKopecks,
+					quantity: treatmentPlanItemsNew.quantity,
+					phase: treatmentPlanItemsNew.phase,
+				})
+				.from(treatmentPlanItemsNew)
+				.where(
+					and(
+						eq(treatmentPlanItemsNew.organizationId, resolvedOrgId),
+						inArray(treatmentPlanItemsNew.planId, planIds),
 					),
-				tx
-					.select({
-						id: treatmentPlanStages.id,
-						planId: treatmentPlanStages.planId,
-						stageOrder: treatmentPlanStages.stageOrder,
-						stageName: treatmentPlanStages.stageName,
-						completionPercentage: treatmentPlanStages.completionPercentage,
-						autoArchived: treatmentPlanStages.autoArchived,
-					})
-					.from(treatmentPlanStages)
-					.where(
-						and(
-							eq(treatmentPlanStages.organizationId, resolvedOrgId),
-							inArray(treatmentPlanStages.planId, planIds),
-						),
+				);
+			const stageRows = await tx
+				.select({
+					id: treatmentPlanStages.id,
+					planId: treatmentPlanStages.planId,
+					stageOrder: treatmentPlanStages.stageOrder,
+					stageName: treatmentPlanStages.stageName,
+					completionPercentage: treatmentPlanStages.completionPercentage,
+					autoArchived: treatmentPlanStages.autoArchived,
+				})
+				.from(treatmentPlanStages)
+				.where(
+					and(
+						eq(treatmentPlanStages.organizationId, resolvedOrgId),
+						inArray(treatmentPlanStages.planId, planIds),
 					),
-			]);
+				);
 
 			const doctorMap = new Map(docRows.map((d) => [d.id, d]));
 			const itemsByPlan = new Map<string, typeof itemRows>();

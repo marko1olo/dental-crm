@@ -20,7 +20,28 @@ import {
 	radiologyAiFindings,
 } from "../../db/schema.js";
 import { recordAuditEventInDb } from "../../db/auditQuery.js";
+import { toSafeKopecksNumber } from "../../core/safeJson.js";
 import { Radiology3dDomainError } from "./radiology3dErrors.js";
+
+function serializeMultiImplantPlanRow<
+	T extends { estimatedProstheticCostKopecks: bigint | number },
+>(row: T) {
+	return {
+		...row,
+		estimatedProstheticCostKopecks: toSafeKopecksNumber(
+			row.estimatedProstheticCostKopecks,
+		),
+	};
+}
+
+function serializeSurgicalGuideExportRow<
+	T extends { guideFeeKopecks: bigint | number },
+>(row: T) {
+	return {
+		...row,
+		guideFeeKopecks: toSafeKopecksNumber(row.guideFeeKopecks),
+	};
+}
 
 async function assertStudyInTenant(
 	tx: TenantDb,
@@ -149,9 +170,13 @@ export async function getDigitalPlanSummary(
 	return {
 		studyId,
 		stlRegistrations,
-		multiImplantPlan: latestMultiImplantPlan ?? null,
+		multiImplantPlan: latestMultiImplantPlan
+			? serializeMultiImplantPlanRow(latestMultiImplantPlan)
+			: null,
 		sinusGbrAssessments,
-		surgicalGuideExports,
+		surgicalGuideExports: surgicalGuideExports.map(
+			serializeSurgicalGuideExportRow,
+		),
 		aiFindings,
 	};
 }
@@ -336,7 +361,7 @@ export async function upsertMultiImplantPlan(
 	);
 
 	return {
-		plan: inserted,
+		plan: serializeMultiImplantPlanRow(inserted),
 		biomechanics,
 	};
 }

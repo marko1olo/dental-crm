@@ -419,20 +419,18 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 							? rublesToKopecks(revenueRub)
 							: 0;
 
-				const [clinicTz, rows] = await Promise.all([
-					resolveClinicTimeZone(tx, organizationId),
-					tx
-						.select()
-						.from(cashOperations)
-						.where(
-							and(
-								eq(cashOperations.organizationId, organizationId),
-								eq(cashOperations.operationType, "expense"),
-								notStornoedExpenseCondition(organizationId),
-							),
-						)
-						.orderBy(desc(cashOperations.createdAt)),
-				]);
+				const clinicTz = await resolveClinicTimeZone(tx, organizationId);
+				const rows = await tx
+					.select()
+					.from(cashOperations)
+					.where(
+						and(
+							eq(cashOperations.organizationId, organizationId),
+							eq(cashOperations.operationType, "expense"),
+							notStornoedExpenseCondition(organizationId),
+						),
+					)
+					.orderBy(desc(cashOperations.createdAt));
 
 				let monthRevenueKop = 0;
 				if (requestedRevenueKop === 0 && month) {

@@ -149,49 +149,47 @@ export async function runSomaticRadarScan(options?: {
 
 			const visitLimit = Math.min(Math.max(patientIds.length * 10, 100), BATCH_VISITS_MAX_ROWS);
 
-			const [batchAllergies, batchVisits, batchPrescriptionItems] = await Promise.all([
-				tx
-					.select({
-						patientId: patientDrugAllergies.patientId,
-						allergenGroup: patientDrugAllergies.allergenGroup,
-						drugInnLatin: patientDrugAllergies.drugInnLatin,
-						reactionSeverity: patientDrugAllergies.reactionSeverity,
-						clinicalManifestations: patientDrugAllergies.clinicalManifestations,
-						hasSamterTriad: patientDrugAllergies.hasSamterTriad,
-						notes: patientDrugAllergies.notes,
-					})
-					.from(patientDrugAllergies)
-					.where(and(...allergyConditions)),
+			const batchAllergies = await tx
+				.select({
+					patientId: patientDrugAllergies.patientId,
+					allergenGroup: patientDrugAllergies.allergenGroup,
+					drugInnLatin: patientDrugAllergies.drugInnLatin,
+					reactionSeverity: patientDrugAllergies.reactionSeverity,
+					clinicalManifestations: patientDrugAllergies.clinicalManifestations,
+					hasSamterTriad: patientDrugAllergies.hasSamterTriad,
+					notes: patientDrugAllergies.notes,
+				})
+				.from(patientDrugAllergies)
+				.where(and(...allergyConditions));
 
-				tx
-					.select({
-						patientId: visits.patientId,
-						complaint: visits.complaint,
-						anamnesis: visits.anamnesis,
-						objectiveStatus: visits.objectiveStatus,
-						diagnosis: visits.diagnosis,
-						treatmentPlan: visits.treatmentPlan,
-						doctorSummary: visits.doctorSummary,
-						createdAt: visits.createdAt,
-					})
-					.from(visits)
-					.where(and(...visitConditions))
-					.orderBy(desc(visits.createdAt))
-					.limit(visitLimit),
+			const batchVisits = await tx
+				.select({
+					patientId: visits.patientId,
+					complaint: visits.complaint,
+					anamnesis: visits.anamnesis,
+					objectiveStatus: visits.objectiveStatus,
+					diagnosis: visits.diagnosis,
+					treatmentPlan: visits.treatmentPlan,
+					doctorSummary: visits.doctorSummary,
+					createdAt: visits.createdAt,
+				})
+				.from(visits)
+				.where(and(...visitConditions))
+				.orderBy(desc(visits.createdAt))
+				.limit(visitLimit);
 
-				tx
-					.select({
-						patientId: electronicPrescriptions.patientId,
-						innLatin: electronicPrescriptionItems.innLatin,
-						signatureDirectionRussian: electronicPrescriptionItems.signatureDirectionRussian,
-					})
-					.from(electronicPrescriptionItems)
-					.innerJoin(
-						electronicPrescriptions,
-						eq(electronicPrescriptionItems.prescriptionId, electronicPrescriptions.id),
-					)
-					.where(and(...rxConditions)),
-			]);
+			const batchPrescriptionItems = await tx
+				.select({
+					patientId: electronicPrescriptions.patientId,
+					innLatin: electronicPrescriptionItems.innLatin,
+					signatureDirectionRussian: electronicPrescriptionItems.signatureDirectionRussian,
+				})
+				.from(electronicPrescriptionItems)
+				.innerJoin(
+					electronicPrescriptions,
+					eq(electronicPrescriptionItems.prescriptionId, electronicPrescriptions.id),
+				)
+				.where(and(...rxConditions));
 
 			return {
 				todayAppointments,

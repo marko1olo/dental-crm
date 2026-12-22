@@ -85,27 +85,15 @@ export async function resolveOrgTelephonySecrets(organizationId: string): Promis
 						? telephony[k2]
 						: undefined;
 
-			const [
-				vaultWebhook,
-				vaultMegafon,
-				vaultBeeline,
-				vaultExolveWebhook,
-				vaultExolveApiKey,
-				vaultSipuniSecret,
-				vaultSipuniUser,
-				vaultRtkClientId,
-				vaultRtkSignKey,
-			] = await Promise.all([
-				resolveVaultStr(tx, organizationId, "telephony.webhook_secret"),
-				resolveVaultStr(tx, organizationId, "telephony.megafon.crm_token"),
-				resolveVaultStr(tx, organizationId, "telephony.beeline.api_token"),
-				resolveVaultStr(tx, organizationId, "telephony.mts_exolve.webhook_secret"),
-				resolveVaultStr(tx, organizationId, "telephony.mts_exolve.api_key"),
-				resolveVaultStr(tx, organizationId, "telephony.sipuni.secret"),
-				resolveVaultStr(tx, organizationId, "telephony.sipuni.user"),
-				resolveVaultStr(tx, organizationId, "telephony.rostelecom.client_id"),
-				resolveVaultStr(tx, organizationId, "telephony.rostelecom.client_sign_key"),
-			]);
+			const vaultWebhook = await resolveVaultStr(tx, organizationId, "telephony.webhook_secret");
+			const vaultMegafon = await resolveVaultStr(tx, organizationId, "telephony.megafon.crm_token");
+			const vaultBeeline = await resolveVaultStr(tx, organizationId, "telephony.beeline.api_token");
+			const vaultExolveWebhook = await resolveVaultStr(tx, organizationId, "telephony.mts_exolve.webhook_secret");
+			const vaultExolveApiKey = await resolveVaultStr(tx, organizationId, "telephony.mts_exolve.api_key");
+			const vaultSipuniSecret = await resolveVaultStr(tx, organizationId, "telephony.sipuni.secret");
+			const vaultSipuniUser = await resolveVaultStr(tx, organizationId, "telephony.sipuni.user");
+			const vaultRtkClientId = await resolveVaultStr(tx, organizationId, "telephony.rostelecom.client_id");
+			const vaultRtkSignKey = await resolveVaultStr(tx, organizationId, "telephony.rostelecom.client_sign_key");
 
 			return {
 				webhookSecret: vaultWebhook ?? readFlag("telephonyWebhookSecret", "webhookSecret"),

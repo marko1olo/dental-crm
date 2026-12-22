@@ -11,7 +11,7 @@
  * Журнал является юридически значимым и защищен от удаления и модификации (append-only).
  */
 
-import { randomUUID } from "node:crypto";
+import { generateUuidV7 } from "@dental/shared";
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import { type TenantDb, withSavepoint, withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
@@ -129,7 +129,7 @@ export async function getPatientActiveDiagnosisFromDb(
 export async function recordMedicalRecordAccessAudit(
 	input: MedicalAccessAuditInput,
 ): Promise<void> {
-	const auditId = randomUUID();
+	const auditId = generateUuidV7();
 	const eventAction = input.action ?? "VIEW_DIAGNOSIS";
 	const diagnosisText = input.diagnosis ?? "Медицинская карта пациента";
 	const eventType = input.eventType ?? "DIAGNOSIS_ACCESS";
@@ -323,14 +323,14 @@ export async function getMedicalAccessAuditTrailFromDb(
 			.select()
 			.from(clinicalAuditLogs)
 			.where(and(...clinicalConditions))
-			.orderBy(desc(clinicalAuditLogs.createdAt))
+			.orderBy(desc(clinicalAuditLogs.createdAt), desc(clinicalAuditLogs.id))
 			.limit(limit);
 
 		const eventRowsInner = await tx
 			.select()
 			.from(auditEvents)
 			.where(and(...eventConditions))
-			.orderBy(desc(auditEvents.createdAt))
+			.orderBy(desc(auditEvents.createdAt), desc(auditEvents.id))
 			.limit(limit);
 
 		return { clinicalRows: clinicalRowsInner, eventRows: eventRowsInner };
@@ -385,6 +385,6 @@ export async function getMedicalAccessAuditTrailFromDb(
 	}
 
 	return Array.from(mergedById.values())
-		.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+		.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
 		.slice(0, limit);
 }

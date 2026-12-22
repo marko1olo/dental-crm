@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineTenantMutation } from "../../core/routeFactories.js";
@@ -68,6 +68,7 @@ export async function registerLifecyclePeriodontogramRoutes(app: FastifyInstance
 						eq(periodontogramSnapshots.organizationId, orgId),
 					),
 				)
+				.orderBy(asc(periodontogramSnapshots.id))
 				.for("update")
 				.limit(1);
 			if (!snapshot) {
@@ -164,6 +165,7 @@ export async function registerLifecyclePeriodontogramRoutes(app: FastifyInstance
 						eq(periodontogramSnapshots.organizationId, orgId),
 					),
 				)
+				.orderBy(asc(periodontogramSnapshots.id))
 				.for("update")
 				.limit(1);
 			if (!snapshot) {
