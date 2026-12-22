@@ -124,7 +124,8 @@ describe("файл вложения не отдаётся запросу без 
 			url: `/api/attachments/${ATTACHMENT}/download`,
 			headers: { ...IMG_TAG_HEADERS, "x-organization-id": ORG },
 		});
-		assert.equal(withDevHeaderOrg.statusCode, 404, withDevHeaderOrg.body);
+		assert.equal(withDevHeaderOrg.statusCode, 401, withDevHeaderOrg.body);
+		assert.equal(withDevHeaderOrg.json().error, "UnverifiedOrganizationCannotMutate");
 
 		delete process.env.DENTE_DEV_ALLOW_HEADER_ORG;
 		try {

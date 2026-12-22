@@ -17,6 +17,7 @@ import {
 	crmLeads,
 	organizations,
 	patients,
+	users,
 } from "../db/schema.js";
 import {
 	registerSlowQueryObserver,
@@ -26,6 +27,7 @@ import { requestLoggingPlugin } from "../observability/requestLoggingPlugin.js";
 import { registerExportRoutes } from "../routes/export.js";
 import { registerPatientCrudRoutes } from "../routes/patients/crudRoutes.js";
 import { authTokenSecret } from "../security/authSecret.js";
+import { issueStaffSession } from "../security/staffSessionService.js";
 import { mergePatients } from "../services/patients/patientMergeModules/patientMergeExecutor.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import {
@@ -632,6 +634,35 @@ describe("Wave B7A: pg_trgm 50k search, audit hash-chain & partitions, keyset ti
 			registerPatientCrudRoutes(app);
 
 			const token = makeClinicToken(FIXTURE_ORG_SEARCH);
+			const exportOwnerId = fixtureUuid(import.meta.url, 99);
+			await withFixtureTenant(FIXTURE_ORG_SEARCH, async (tx) => {
+				await tx
+					.insert(users)
+					.values({
+						id: exportOwnerId,
+						organizationId: FIXTURE_ORG_SEARCH,
+						fullName: "Владелец Экспорт Б7",
+						role: "owner",
+						isMedicalWorker: true,
+						canSignMedicalRecords: true,
+						isActive: true,
+					})
+					.onConflictDoNothing();
+			});
+			const exportOwnerSession = await issueStaffSession({
+				organizationId: FIXTURE_ORG_SEARCH,
+				user: {
+					id: exportOwnerId,
+					fullName: "Владелец Экспорт Б7",
+					role: "owner",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			});
+			const exportStaffHeaders = {
+				"x-dente-clinic-token": token,
+				"x-dente-staff-token": exportOwnerSession.staffToken,
+			};
 
 			const patientPageItemSchema = z
 				.object({
@@ -676,7 +707,7 @@ describe("Wave B7A: pg_trgm 50k search, audit hash-chain & partitions, keyset ti
 			const patientsCsvRes = await app.inject({
 				method: "GET",
 				url: "/api/export/patients?format=csv",
-				headers: { "x-dente-clinic-token": token },
+				headers: exportStaffHeaders,
 			});
 			assert.equal(patientsCsvRes.statusCode, 200);
 			const patientCsvLines = patientsCsvRes.body.trim().split("\n");
@@ -685,7 +716,7 @@ describe("Wave B7A: pg_trgm 50k search, audit hash-chain & partitions, keyset ti
 			const leadsCsvRes = await app.inject({
 				method: "GET",
 				url: "/api/export/leads?format=csv",
-				headers: { "x-dente-clinic-token": token },
+				headers: exportStaffHeaders,
 			});
 			assert.equal(leadsCsvRes.statusCode, 200);
 			const leadCsvLines = leadsCsvRes.body.trim().split("\n");

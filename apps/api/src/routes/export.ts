@@ -119,8 +119,7 @@ export async function registerExportRoutes(app: FastifyInstance) {
 		path: "/api/export/patients",
 		querySchema: exportFormatQuerySchema,
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
+			requireStaffToken: true,
 		},
 		permission: {
 			customCheck: async (principal, _request, reply) => {
@@ -133,12 +132,6 @@ export async function registerExportRoutes(app: FastifyInstance) {
 							"Экспорт базы пациентов маркетологам категорически запрещен (152-ФЗ / 323-ФЗ ст. 13).",
 					});
 					return false;
-				}
-				if (
-					principal.authMode === "admin_secret" ||
-					principal.authMode === "clinic_token"
-				) {
-					return true;
 				}
 				const overrides = await fetchRoleMatrixOverrides(principal.organizationId);
 				if (roleHasPermissionWithOverrides(principal.role, "patients.read", overrides)) {
@@ -408,17 +401,11 @@ export async function registerExportRoutes(app: FastifyInstance) {
 		path: "/api/export/leads",
 		querySchema: exportFormatQuerySchema,
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
+			requireStaffToken: true,
 		},
 		permission: {
 			customCheck: async (principal, _request, reply) => {
-				if (
-					principal.role === "marketer" ||
-					principal.role === "marketing" ||
-					principal.authMode === "admin_secret" ||
-					principal.authMode === "clinic_token"
-				) {
+				if (principal.role === "marketer" || principal.role === "marketing") {
 					return true;
 				}
 				const overrides = await fetchRoleMatrixOverrides(principal.organizationId);

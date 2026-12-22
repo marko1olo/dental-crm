@@ -46,8 +46,7 @@ import {
 import { registerCloudKktRoutes } from "../cloudKktRoutes.js";
 
 const fiscalAuthOptions = {
-	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
+	requireStaffToken: true,
 } as const;
 
 const fiscalMutationSchema = {

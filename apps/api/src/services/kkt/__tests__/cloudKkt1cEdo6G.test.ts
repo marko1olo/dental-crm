@@ -29,7 +29,10 @@ import {
 	authTokenSecret,
 	resetAuthSecretCacheForTests,
 } from "../../../security/authSecret.js";
-import { CLINIC_TOKEN_HEADER } from "../../../security/identity.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	STAFF_TOKEN_HEADER,
+} from "../../../security/identity.js";
 import { signToken } from "../../../utils/cryptoHelper.js";
 import {
 	DiadocEdoAdapter,
@@ -1522,9 +1525,19 @@ describe("H-25 (W51) 6G Inquisition Suite: Cloud KKT + 1C EnterpriseData 1.15 + 
 			authTokenSecret(),
 			3600,
 		);
+		const staffToken = signToken(
+			{
+				organizationId: ORG_ID,
+				userId: "cloud-kkt-test-owner",
+				role: "owner",
+			},
+			authTokenSecret(),
+			3600,
+		);
 		const clinicHeaders = {
 			[CLINIC_TOKEN_HEADER]: clinicToken,
-			Authorization: `Bearer ${clinicToken}`,
+			[STAFF_TOKEN_HEADER]: staffToken,
+			Authorization: `Bearer ${staffToken}`,
 		};
 
 		// Unauthenticated endpoints MUST fail closed (401)

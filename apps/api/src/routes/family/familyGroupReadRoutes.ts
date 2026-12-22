@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineTenantQuery } from "../../core/routeFactories.js";
 import { familyGroups, patients } from "../../db/schema.js";
+import { serializeBigIntsForJson } from "../../lib/moneyBigint.js";
 import {
 	familyGroupForOrganization,
 	familyMembersForOrganization,
@@ -36,8 +37,7 @@ export function registerFamilyGroupReadRoutes(app: FastifyInstance) {
 		path: "/api/finance/family",
 		permission: { anyOf: ["finance.read", "patients.read"] },
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
+			requireStaffToken: true,
 		},
 		handler: async ({ tx, organizationId, request: req, reply }) => {
 			const queryParsed = familySearchQuerySchema.safeParse(req.query ?? {});
@@ -85,7 +85,7 @@ export function registerFamilyGroupReadRoutes(app: FastifyInstance) {
 				.orderBy(desc(familyGroups.createdAt))
 				.limit(20);
 
-			return { success: true, data: families };
+			return { success: true, data: serializeBigIntsForJson(families) };
 		},
 	});
 
@@ -95,8 +95,7 @@ export function registerFamilyGroupReadRoutes(app: FastifyInstance) {
 		path: "/api/finance/family/patient/:patientId",
 		permission: { anyOf: ["finance.read", "patients.read"] },
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
+			requireStaffToken: true,
 		},
 		handler: async ({ tx, organizationId, request: req, reply }) => {
 			const paramsParsed = familyPatientParamsSchema.safeParse(req.params);
@@ -128,7 +127,7 @@ export function registerFamilyGroupReadRoutes(app: FastifyInstance) {
 			if (!family) return reply.code(404).send({ error: "Family group not found" });
 
 			const members = await familyMembersForOrganization(patient.familyGroupId, organizationId);
-			return { success: true, data: { ...family, members } };
+			return { success: true, data: serializeBigIntsForJson({ ...family, members }) };
 		},
 	});
 
@@ -138,8 +137,7 @@ export function registerFamilyGroupReadRoutes(app: FastifyInstance) {
 		path: "/api/finance/family/:familyGroupId",
 		permission: { anyOf: ["finance.read", "patients.read"] },
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
+			requireStaffToken: true,
 		},
 		handler: async ({ organizationId, request: req, reply }) => {
 			const paramsParsed = familyIdParamsSchema.safeParse(req.params);
@@ -164,7 +162,7 @@ export function registerFamilyGroupReadRoutes(app: FastifyInstance) {
 			if (!family) return reply.code(404).send({ error: "Family group not found" });
 
 			const members = await familyMembersForOrganization(familyGroupId, organizationId);
-			return { success: true, data: { ...family, members } };
+			return { success: true, data: serializeBigIntsForJson({ ...family, members }) };
 		},
 	});
 }

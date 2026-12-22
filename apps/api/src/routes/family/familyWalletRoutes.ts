@@ -4,8 +4,10 @@ import {
 	parseKopecks,
 	resolveValidIanaTimeZone,
 } from "@dental/shared";
+import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { familyGroups } from "../../db/schema.js";
 import {
 	requireResolvedOrganizationId,
 	requireResolvedStaffOrAdminOrganizationId,
@@ -57,10 +59,9 @@ export function registerFamilyWalletRoutes(app: FastifyInstance) {
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/finance/family/:familyGroupId/history",
-		permission: { anyOf: ["finance.read", "patients.read"] },
+		permission: "finance.read",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
+			requireStaffToken: true,
 		},
 		handler: async ({ request: req, reply }) => {
 			const organizationId = await requireResolvedOrganizationId(req, reply, "family finance history read");
@@ -168,10 +169,9 @@ export function registerFamilyWalletRoutes(app: FastifyInstance) {
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/finance/family/:familyGroupId/tax-certificates",
-		permission: { anyOf: ["finance.read", "patients.read"] },
+		permission: "finance.read",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
+			requireStaffToken: true,
 		},
 		handler: async ({ tx, request: req, reply }) => {
 			const organizationId = await requireResolvedOrganizationId(
@@ -217,6 +217,23 @@ export function registerFamilyWalletRoutes(app: FastifyInstance) {
 			}
 
 			try {
+				const [ownedFamily] = await tx
+					.select({ id: familyGroups.id })
+					.from(familyGroups)
+					.where(
+						and(
+							eq(familyGroups.id, familyGroupId),
+							eq(familyGroups.organizationId, organizationId),
+						),
+					)
+					.limit(1);
+				if (!ownedFamily) {
+					return reply.code(404).send({
+						error: "FAMILY_NOT_FOUND",
+						message: "Семейная группа не найдена",
+					});
+				}
+
 				const settings = await getClinicSettingsFromDb(organizationId, tx);
 				const profile = settings?.profile;
 				const chiefDoctorName =

@@ -351,7 +351,6 @@ export async function registerHardwareRoutes(
 		permission: { anyOf: ["workstation.read", "settings.read", "clinical.read"] },
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ organizationId, request, reply }) => {
 			const parsedQuery = getDevicesQuerySchema.safeParse(request.query);
@@ -436,7 +435,6 @@ export async function registerHardwareRoutes(
 		permission: { anyOf: ["workstation.read", "settings.read", "clinical.read"] },
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ request, reply }) => {
 			const parsedQuery = probeTcpQuerySchema.safeParse(request.query ?? {});
@@ -481,7 +479,6 @@ export async function registerHardwareRoutes(
 		permission: { anyOf: ["workstation.write", "settings.write", "clinical.write"] },
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ request, reply }) => {
 			const parsedBody = testPrintBodySchema.safeParse(request.body);
@@ -557,7 +554,6 @@ export async function registerHardwareRoutes(
 		permission: { anyOf: ["workstation.read", "settings.read", "clinical.read"] },
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ request, reply }) => {
 			const parsedQuery = sensorStatusQuerySchema.safeParse(request.query ?? {});
@@ -629,7 +625,6 @@ export async function registerHardwareRoutes(
 		permission: "settings.write",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId, request, reply }) => {
@@ -703,7 +698,6 @@ export async function registerHardwareRoutes(
 		permission: "settings.write",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "exempt_idempotent_put_or_delete",
 		handler: async ({ tx, organizationId, request, reply }) => {
@@ -801,7 +795,6 @@ export async function registerHardwareRoutes(
 		permission: "settings.write",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "exempt_idempotent_put_or_delete",
 		handler: async ({ tx, organizationId, request, reply }) => {
@@ -842,7 +835,6 @@ export async function registerHardwareRoutes(
 		permission: "settings.write",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId, request, reply }) => {
@@ -978,7 +970,6 @@ export async function registerHardwareRoutes(
 		permission: { anyOf: ["settings.write", "workstation.write"] },
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ organizationId, request, reply }) => {
 			const parsed = triggerSelfHealRequestSchema.safeParse(request.body ?? {});

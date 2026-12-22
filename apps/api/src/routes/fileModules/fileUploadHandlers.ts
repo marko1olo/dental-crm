@@ -28,7 +28,6 @@ export function registerFileUploadRoutes(app: FastifyInstance) {
 		permission: { anyOf: ["patients.read", "clinical.read"] },
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		paramsSchema: attachmentDownloadParamsSchema,
 		handler: async ({ organizationId, principal, runReadTx, params, request, reply }) => {

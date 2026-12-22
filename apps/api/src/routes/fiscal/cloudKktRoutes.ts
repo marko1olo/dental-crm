@@ -44,8 +44,7 @@ import { isValidUuid } from "../../utils/httpIdempotency.js";
 const logger = createApiLogger("cloudKktRoutes");
 
 const CLOUD_KKT_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
+	requireStaffToken: true,
 } as const;
 
 const providerParamSchema = z

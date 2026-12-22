@@ -43,7 +43,6 @@ export function registerVisitAttachmentsRoutes(app: FastifyInstance) {
 		permission: "clinical.read",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		paramsSchema: visitAttachmentParamsSchema,
 		handler: async ({ organizationId, principal, runReadTx, params, request, reply }) => {
@@ -141,7 +140,6 @@ export function registerVisitAttachmentsRoutes(app: FastifyInstance) {
 		permission: "clinical.write",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		paramsSchema: visitAttachmentParamsSchema,
 		handler: async ({ organizationId, runReadTx, runWriteTx, params, request, reply }) => {

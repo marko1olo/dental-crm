@@ -174,7 +174,6 @@ function rowToExpenseRecord(
 
 const EXPENSE_AUTH_OPTIONS = {
 	requireStaffToken: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
@@ -496,10 +495,7 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 		authOptions: EXPENSE_AUTH_OPTIONS,
 			idempotency: "optional_header",
 			execute: async ({ tx, principal, request, reply }) => {
-				if (
-					principal.authMode !== "admin_secret" &&
-					!isAdminRole(principal.role)
-				) {
+				if (!isAdminRole(principal.role)) {
 					reply.status(403);
 					return {
 						error: "PermissionDenied",

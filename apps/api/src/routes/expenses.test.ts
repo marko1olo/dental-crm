@@ -7,15 +7,17 @@ import { before, describe, it } from "node:test";
 import Fastify from "fastify";
 import { and, eq } from "drizzle-orm";
 import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
+import { issueStaffSession } from "../security/staffSessionService.js";
 import { cashBoxes, organizations, users } from "../db/schema.js";
-import { authTokenSecret } from "../security/authSecret.js";
-import { signToken } from "../utils/cryptoHelper.js";
 import { registerExpensesRoutes } from "./expenses.js";
 
 const ORG_ID_1 = "11111111-1111-1111-1111-111111111111";
 const ORG_ID_2 = "22222222-2222-2222-2222-222222222222";
 const ADMIN_USER_ID = "00000000-0000-0000-0000-000000000001";
+const ADMIN_USER_ID_2 = "00000000-0000-0000-0000-000000000003";
 const DOCTOR_USER_ID = "00000000-0000-0000-0000-000000000002";
+
+const tokenByUser = new Map<string, string>();
 
 async function buildTestApp() {
 	process.env.NODE_ENV = "test";
@@ -25,11 +27,9 @@ async function buildTestApp() {
 	return app;
 }
 
-function createStaffHeaders(organizationId: string, userId = ADMIN_USER_ID, role = "admin") {
-	const token = signToken(
-		{ organizationId, userId, role },
-		authTokenSecret(),
-	);
+function createStaffHeaders(organizationId: string, userId = organizationId === ORG_ID_2 ? ADMIN_USER_ID_2 : ADMIN_USER_ID, _role = "admin") {
+	const token = tokenByUser.get(`${organizationId}:${userId}`);
+	assert.ok(token, `Missing issued staff session for ${organizationId}:${userId}`);
 	return {
 		"x-dente-staff-token": token,
 	};
@@ -68,7 +68,32 @@ describe("Expenses & P&L API Routes", () => {
 				.insert(organizations)
 				.values({ id: ORG_ID_2, name: "Test Expenses Org 2" })
 				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: ADMIN_USER_ID_2,
+					organizationId: ORG_ID_2,
+					fullName: "Тестовый Управляющий 2",
+					role: "admin",
+					email: "admin-exp-2@clinic.com",
+				})
+				.onConflictDoNothing();
 		});
+		const admin1Session = await issueStaffSession({
+			organizationId: ORG_ID_1,
+			user: { id: ADMIN_USER_ID, fullName: "Тестовый Управляющий", role: "admin" },
+		});
+		tokenByUser.set(`${ORG_ID_1}:${ADMIN_USER_ID}`, admin1Session.staffToken);
+		const doctor1Session = await issueStaffSession({
+			organizationId: ORG_ID_1,
+			user: { id: DOCTOR_USER_ID, fullName: "Тестовый Доктор", role: "doctor" },
+		});
+		tokenByUser.set(`${ORG_ID_1}:${DOCTOR_USER_ID}`, doctor1Session.staffToken);
+		const admin2Session = await issueStaffSession({
+			organizationId: ORG_ID_2,
+			user: { id: ADMIN_USER_ID_2, fullName: "Тестовый Управляющий 2", role: "admin" },
+		});
+		tokenByUser.set(`${ORG_ID_2}:${ADMIN_USER_ID_2}`, admin2Session.staffToken);
 	});
 	it("creates a new operating expense via POST /api/expenses", async () => {
 		const app = await buildTestApp();
