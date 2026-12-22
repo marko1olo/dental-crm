@@ -6,13 +6,11 @@
  */
 
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
+import { generateUuidV7 } from "@dental/shared";
 import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../../db/client.js";
 import {
-	chairs,
 	clinics,
 	doctorShiftRosters,
 	organizations,
@@ -25,6 +23,7 @@ import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
 	isDatabaseUnavailable,
+	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
 import { createIdempotentTenantTestApp } from "../support/tenantTestApp.js";
@@ -69,58 +68,73 @@ describe("ДОМЕН 30: Multi-Clinic Chain & Cross-Branch Shifts Verification",
 			authTokenSecret(),
 		);
 
-		await db
-			.insert(organizations)
-			.values({
-				id: ORG_ID,
-				name: "Сеть Клиник ДЕНТЕ",
-				inn: "7701234567",
-			})
-			.onConflictDoNothing();
+		await purgeFixtureOrganizations([ORG_ID]);
 
-		await db
-			.insert(users)
-			.values({
-				id: USER_ID,
-				organizationId: ORG_ID,
-				fullName: "Главврач Сети",
-				role: "owner",
-				isActive: true,
-			})
-			.onConflictDoNothing();
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: ORG_ID,
+					name: "Сеть Клиник ДЕНТЕ",
+					inn: "7701234567",
+				})
+				.onConflictDoNothing();
 
-		// Создаем два тестовых филиала сети
-		await db
-			.insert(clinics)
-			.values([
-				{
-					id: BRANCH_A_ID,
+			await tx
+				.insert(users)
+				.values({
+					id: USER_ID,
 					organizationId: ORG_ID,
-					name: "Филиал Север",
-					address: "ул. Северная, д. 1",
-					phone: "+7 495 111-22-33",
-					timezone: "Europe/Moscow",
-				},
-				{
-					id: BRANCH_B_ID,
-					organizationId: ORG_ID,
-					name: "Филиал Юг",
-					address: "ул. Южная, д. 2",
-					phone: "+7 495 222-33-44",
-					timezone: "Europe/Moscow",
-				},
-			])
-			.onConflictDoNothing();
+					fullName: "Главврач Сети",
+					role: "owner",
+					isActive: true,
+				})
+				.onConflictDoUpdate({
+					target: users.id,
+					set: {
+						fullName: "Главврач Сети",
+						role: "owner",
+						isActive: true,
+					},
+				});
+
+			// Создаем два тестовых филиала сети (идемпотентно с восстановлением имён после PATCH-теста)
+			await tx
+				.insert(clinics)
+				.values([
+					{
+						id: BRANCH_A_ID,
+						organizationId: ORG_ID,
+						name: "Филиал Север",
+						address: "ул. Северная, д. 1",
+						phone: "+7 495 111-22-33",
+						timezone: "Europe/Moscow",
+					},
+					{
+						id: BRANCH_B_ID,
+						organizationId: ORG_ID,
+						name: "Филиал Юг",
+						address: "ул. Южная, д. 2",
+						phone: "+7 495 222-33-44",
+						timezone: "Europe/Moscow",
+					},
+				])
+				.onConflictDoUpdate({
+					target: clinics.id,
+					set: {
+						name: sql`excluded.name`,
+						address: sql`excluded.address`,
+						phone: sql`excluded.phone`,
+						timezone: sql`excluded.timezone`,
+					},
+				});
+		});
 	});
 
 	after(async () => {
-		if (!dbAvailable) return;
-		await db.delete(doctorShiftRosters).where(eq(doctorShiftRosters.organizationId, ORG_ID));
-		await db.delete(chairs).where(eq(chairs.organizationId, ORG_ID));
-		await db.delete(clinics).where(eq(clinics.organizationId, ORG_ID));
-		await db.delete(users).where(eq(users.organizationId, ORG_ID));
-		await db.delete(organizations).where(eq(organizations.id, ORG_ID));
 		if (app) await app.close();
+		if (!dbAvailable) return;
+		await purgeFixtureOrganizations([ORG_ID]);
 	});
 
 	it("1. GET /api/branches возвращает список всех отделений сети клиники", async () => {
@@ -152,7 +166,7 @@ describe("ДОМЕН 30: Multi-Clinic Chain & Cross-Branch Shifts Verification",
 			url: "/api/branches",
 			headers: {
 				authorization: `Bearer ${tokenAdmin}`,
-				"idempotency-key": randomUUID(),
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: {
 				name: "Филиал Восток",
@@ -177,7 +191,7 @@ describe("ДОМЕН 30: Multi-Clinic Chain & Cross-Branch Shifts Verification",
 			url: `/api/branches/${BRANCH_A_ID}`,
 			headers: {
 				authorization: `Bearer ${tokenAdmin}`,
-				"idempotency-key": randomUUID(),
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: {
 				name: "Филиал Север (Флагман)",
@@ -190,11 +204,13 @@ describe("ДОМЕН 30: Multi-Clinic Chain & Cross-Branch Shifts Verification",
 		assert.strictEqual(json.data.name, "Филиал Север (Флагман)");
 
 		// Проверяем, что второй филиал не изменился
-		const [branchB] = await db
-			.select()
-			.from(clinics)
-			.where(and(eq(clinics.id, BRANCH_B_ID), eq(clinics.organizationId, ORG_ID)))
-			.limit(1);
+		const [branchB] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
+				.select()
+				.from(clinics)
+				.where(and(eq(clinics.id, BRANCH_B_ID), eq(clinics.organizationId, ORG_ID)))
+				.limit(1),
+		);
 		assert.strictEqual(branchB?.name, "Филиал Юг");
 	});
 
@@ -229,7 +245,7 @@ describe("ДОМЕН 30: Multi-Clinic Chain & Cross-Branch Shifts Verification",
 			url: "/api/schedule/shifts",
 			headers: {
 				authorization: `Bearer ${tokenAdmin}`,
-				"idempotency-key": randomUUID(),
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: conflictingShiftsPayload,
 		});
@@ -273,7 +289,7 @@ describe("ДОМЕН 30: Multi-Clinic Chain & Cross-Branch Shifts Verification",
 			url: "/api/schedule/shifts",
 			headers: {
 				authorization: `Bearer ${tokenAdmin}`,
-				"idempotency-key": randomUUID(),
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: validShiftsPayload,
 		});
@@ -284,16 +300,18 @@ describe("ДОМЕН 30: Multi-Clinic Chain & Cross-Branch Shifts Verification",
 		assert.strictEqual(json.savedCount, 2);
 
 		// Проверяем сохранение clinicId в базе данных
-		const saved = await db
-			.select()
-			.from(doctorShiftRosters)
-			.where(
-				and(
-					eq(doctorShiftRosters.organizationId, ORG_ID),
-					eq(doctorShiftRosters.doctorId, DOCTOR_ID),
-					eq(doctorShiftRosters.dateIso, "2026-12-02"),
+		const saved = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
+				.select()
+				.from(doctorShiftRosters)
+				.where(
+					and(
+						eq(doctorShiftRosters.organizationId, ORG_ID),
+						eq(doctorShiftRosters.doctorId, DOCTOR_ID),
+						eq(doctorShiftRosters.dateIso, "2026-12-02"),
+					),
 				),
-			);
+		);
 
 		assert.strictEqual(saved.length, 2);
 		const clinicIds = saved.map((s) => s.clinicId);

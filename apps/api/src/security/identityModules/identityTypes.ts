@@ -58,7 +58,13 @@ export const ADMIN_ROLES = ["owner", "admin", "administrator"] as const;
 
 /** Метка отказа: попытка мутации данных под непроверенным заголовком */
 export const UNVERIFIED_MUTATION_REJECTION = "unverified-organization-cannot-mutate";
-export type IdentityRejection = typeof UNVERIFIED_MUTATION_REJECTION;
+/** Метка отказа: токен кабинета и токен сотрудника относятся к разным клиникам */
+export const CROSS_TENANT_TOKEN_MISMATCH_REJECTION = "cross-tenant-token-mismatch";
+export const CROSS_TENANT_TOKEN_MISMATCH_MESSAGE =
+	"Сессия сотрудника относится к другой клинике. Войдите в рабочий кабинет заново.";
+export type IdentityRejection =
+	| typeof UNVERIFIED_MUTATION_REJECTION
+	| typeof CROSS_TENANT_TOKEN_MISMATCH_REJECTION;
 
 declare module "fastify" {
 	interface FastifyRequest {

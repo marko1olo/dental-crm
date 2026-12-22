@@ -149,8 +149,8 @@ async function independentRow(serviceId: string) {
 			       title,
 			       category::text as category,
 			       specialty::text as specialty,
-			       base_price_rub::text as base_price_rub,
-			       price_rub::text as price_rub,
+			       base_price_kopecks::text as base_price_kopecks,
+			       price_kopecks::text as price_kopecks,
 			       duration_minutes,
 			       tax_deductible,
 			       is_active
@@ -169,7 +169,11 @@ async function independentCount(organizationId: string) {
 			  from service_catalog_items
 			 where organization_id = ${organizationId}
 		`);
-		return result.rows[0] as { total: number; active: number };
+		const row = toPlainRecordOrNull(result.rows[0]);
+		return {
+			total: Number(row?.total ?? 0),
+			active: Number(row?.active ?? 0),
+		};
 	});
 }
 
@@ -236,22 +240,27 @@ async function proveWrites(
 	check("услуга легла в базу", rowAfterCreate !== null, true);
 	check("клиника у строки своя", rowAfterCreate?.organization_id, own.id);
 	check(
-		"копейки не потеряны (base_price_rub)",
-		rowAfterCreate?.base_price_rub,
-		"1500.50",
+		"копейки не потеряны (base_price_kopecks)",
+		rowAfterCreate?.base_price_kopecks,
+		"150050",
 	);
 	check(
-		"вторая денежная колонка заполнена тем же (price_rub)",
-		rowAfterCreate?.price_rub,
-		"1500.50",
+		"вторая денежная колонка заполнена тем же (price_kopecks)",
+		rowAfterCreate?.price_kopecks,
+		"150050",
 	);
 	check("длительность записана", rowAfterCreate?.duration_minutes, 45);
 	check("категория записана", rowAfterCreate?.category, "consultation");
 	check("услуга активна", rowAfterCreate?.is_active, true);
 	check(
-		"маршрут вернул цену как число",
-		createResponse.json.basePriceRub,
-		1500.5,
+		"маршрут вернул цену в копейках как число",
+		createResponse.json.basePriceKopecks,
+		150050,
+	);
+	check(
+		"маршрут вернул priceKopecks без потери точности",
+		createResponse.json.priceKopecks,
+		150050,
 	);
 
 	const afterCreate = await independentCount(own.id);
@@ -276,11 +285,11 @@ async function proveWrites(
 	console.log(`  ответ маршрута: ${updateResponse.body}`);
 	const rowAfterUpdate = await independentRow(serviceId);
 	console.log(`  независимый SQL: ${JSON.stringify(rowAfterUpdate)}`);
-	check("новая цена в базе", rowAfterUpdate?.base_price_rub, "1990.99");
+	check("новая цена в базе (base_price_kopecks)", rowAfterUpdate?.base_price_kopecks, "199099");
 	check(
-		"вторая колонка не разошлась с первой",
-		rowAfterUpdate?.price_rub,
-		"1990.99",
+		"вторая колонка не разошлась с первой (price_kopecks)",
+		rowAfterUpdate?.price_kopecks,
+		"199099",
 	);
 	check("новая длительность в базе", rowAfterUpdate?.duration_minutes, 60);
 	check(
@@ -372,8 +381,8 @@ async function proveWrites(
 	const rowAfterRefusals = await independentRow(serviceId);
 	check(
 		"ни один отказ не изменил цену",
-		rowAfterRefusals?.base_price_rub,
-		"1990.99",
+		rowAfterRefusals?.base_price_kopecks,
+		"199099",
 	);
 
 	console.log(`\n=== ИЗОЛЯЦИЯ КЛИНИК ===`);
@@ -398,8 +407,8 @@ async function proveWrites(
 	const rowAfterForeign = await independentRow(serviceId);
 	check(
 		"цена после чужих попыток та же",
-		rowAfterForeign?.base_price_rub,
-		"1990.99",
+		rowAfterForeign?.base_price_kopecks,
+		"199099",
 	);
 	check("услуга после чужих попыток активна", rowAfterForeign?.is_active, true);
 
@@ -424,8 +433,8 @@ async function proveWrites(
 	check("услуга ушла в архив", rowAfterDelete?.is_active, false);
 	check(
 		"цена в архивной строке сохранена",
-		rowAfterDelete?.base_price_rub,
-		"1990.99",
+		rowAfterDelete?.base_price_kopecks,
+		"199099",
 	);
 	check("маршрут вернул active: false", deleteResponse.json.active, false);
 	const afterDelete = await independentCount(own.id);
@@ -441,18 +450,14 @@ async function proveWrites(
 	);
 
 	console.log(`\n=== ОХРАНА ДОСТУПА ===`);
-	const noSecret = await app.inject({
+	const anonymousInject = await app.inject({
 		method: "POST",
 		url: "/api/settings/catalog",
 		headers: {
-			"x-dente-clinic-token": signToken(
-				{ organizationId: own.id },
-				authTokenSecret(),
-			),
 			"content-type": "application/json",
 		},
 		payload: JSON.stringify({
-			title: "Без секрета",
+			title: "Без авторизации",
 			category: "therapy",
 			specialty: "therapist",
 			basePriceRub: 10,
@@ -460,13 +465,49 @@ async function proveWrites(
 		}),
 	});
 	check(
-		"без секрета администратора запись отклонена",
-		noSecret.statusCode,
+		"анонимный запрос отклонён (401 AuthRequired)",
+		anonymousInject.statusCode,
+		401,
+	);
+	checkRussianRefusal(
+		"отказ без авторизации",
+		toPlainRecordOrNull(JSON.parse(anonymousInject.body))?.message,
+	);
+
+	const marketerForbidden = await app.inject({
+		method: "POST",
+		url: "/api/settings/catalog",
+		headers: {
+			"x-dente-clinic-token": signToken(
+				{ organizationId: own.id },
+				authTokenSecret(),
+			),
+			"x-dente-staff-token": signToken(
+				{
+					organizationId: own.id,
+					userId: "user-catalog-proof-marketer",
+					role: "marketer",
+				},
+				authTokenSecret(),
+			),
+			"content-type": "application/json",
+		},
+		payload: JSON.stringify({
+			title: "От маркетолога без прав",
+			category: "therapy",
+			specialty: "therapist",
+			basePriceRub: 10,
+			durationMinutes: 30,
+		}),
+	});
+	check(
+		"непривилегированный сотрудник (marketer) отклонён (403)",
+		marketerForbidden.statusCode,
 		403,
 	);
 	checkRussianRefusal(
-		"отказ без секрета",
-		(JSON.parse(noSecret.body) as { message?: string }).message,
+		"отказ маркетологу",
+		toPlainRecordOrNull(JSON.parse(marketerForbidden.body))?.message,
 	);
 
 	await proveOverRealHttp(own.id);
@@ -494,7 +535,7 @@ async function proveOverRealHttp(organizationId: string): Promise<void> {
 			body: "{}",
 			headers: { "content-type": "application/json" },
 		});
-		check("живой HTTP без секрета отклонён", anonymous.status, 403);
+		check("живой HTTP без токена отклонён (401)", anonymous.status, 401);
 
 		const response = await fetch(url, {
 			method: "POST",
@@ -514,8 +555,8 @@ async function proveOverRealHttp(organizationId: string): Promise<void> {
 		const row = await independentRow(String(body.id ?? ""));
 		check(
 			"услуга из сети лежит в базе с копейками",
-			row?.base_price_rub,
-			"3200.75",
+			row?.base_price_kopecks,
+			"320075",
 		);
 		check("код по умолчанию не выдуман", row?.code, "H01");
 	} finally {

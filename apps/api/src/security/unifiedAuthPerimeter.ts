@@ -51,6 +51,8 @@ import {
 	OpenApiAuthError,
 } from "../services/openPlatform/apiKeysService.js";
 import {
+	CROSS_TENANT_TOKEN_MISMATCH_MESSAGE,
+	CROSS_TENANT_TOKEN_MISMATCH_REJECTION,
 	getRequestIdentity,
 	getStaffSessionCacheStatsForTest,
 	identityRejectionOf,
@@ -397,6 +399,13 @@ export async function requireVerifiedPrincipal(
 	}
 
 	if (!identity.organizationId) {
+		if (identityRejectionOf(request) === CROSS_TENANT_TOKEN_MISMATCH_REJECTION) {
+			reply.code(403).send({
+				error: "CrossTenantTokenMismatch",
+				message: CROSS_TENANT_TOKEN_MISMATCH_MESSAGE,
+			});
+			return null;
+		}
 		const hasClinicToken = hasProvidedClinicOrBearerToken(request);
 		if (
 			options?.distinguishExpiredClinicToken === true &&

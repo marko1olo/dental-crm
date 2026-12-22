@@ -17,7 +17,7 @@ import {
 } from "@dental/shared";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import type { TenantDb } from "../../../db/rls.js";
-import { appointments, labItems, labOrders, patients, treatmentPlans, users, visits } from "../../../db/schema.js";
+import { appointments, dentalLabPartners, labItems, labOrders, patients, treatmentPlans, users, visits } from "../../../db/schema.js";
 import type { LabOrderStatus } from "../../../db/labQuery.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import {
@@ -38,6 +38,7 @@ export async function insertLabOrderInDb(
 ): Promise<
 	| { kind: "patient_not_found"; order?: never }
 	| { kind: "doctor_not_found"; order?: never }
+	| { kind: "laboratory_not_found"; order?: never }
 	| { kind: "ok"; order: Omit<typeof labOrders.$inferSelect, "priceKopecks" | "labCostKopecks"> & { priceKopecks: number; labCostKopecks: number } & Record<string, unknown> }
 > {
 	let effectivePatientId: string | null = null;
@@ -216,6 +217,27 @@ export async function insertLabOrderInDb(
 		return { kind: "doctor_not_found" as const };
 	}
 
+	let effectiveLaboratoryId: string | null = null;
+	if (data.laboratoryId) {
+		const candidateLabId = isValidUuid(data.laboratoryId) ? data.laboratoryId : null;
+		if (candidateLabId) {
+			const [lab] = await tx
+				.select({ id: dentalLabPartners.id })
+				.from(dentalLabPartners)
+				.where(
+					and(
+						eq(dentalLabPartners.id, candidateLabId),
+						eq(dentalLabPartners.organizationId, orgId),
+					),
+				)
+				.limit(1);
+			if (!lab) {
+				return { kind: "laboratory_not_found" as const };
+			}
+			effectiveLaboratoryId = lab.id;
+		}
+	}
+
 	const generatedOrderId = crypto.randomUUID();
 	const secureToken = generateLabGuestPortalToken(generatedOrderId, orgId, securityDeps);
 
@@ -336,7 +358,7 @@ export async function insertLabOrderInDb(
 			isWarranty,
 			parentLabOrderId: data.parentLabOrderId ?? data.originalOrderId ?? null,
 			fittingAppointmentId: data.fittingAppointmentId ?? null,
-			laboratoryId: data.laboratoryId && isValidUuid(data.laboratoryId) ? data.laboratoryId : null,
+			laboratoryId: effectiveLaboratoryId,
 			warrantyLiabilityType: data.warrantyLiabilityType ?? (isWarranty ? "clinic_warranty" : null),
 			remakeReason: data.remakeReason ?? null,
 			status: effectiveStatus,

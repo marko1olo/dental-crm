@@ -1,5 +1,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import {
+	CROSS_TENANT_TOKEN_MISMATCH_MESSAGE,
+	CROSS_TENANT_TOKEN_MISMATCH_REJECTION,
 	getRequestIdentity,
 	identityRejectionOf,
 	ORGANIZATION_HEADER,
@@ -45,6 +47,13 @@ export async function requireResolvedStaffOrAdminOrganizationId(
 	const { organizationId, userId, sessionId, verified } =
 		getRequestIdentity(request);
 	if (!organizationId) {
+		if (identityRejectionOf(request) === CROSS_TENANT_TOKEN_MISMATCH_REJECTION) {
+			reply.code(403).send({
+				error: "CrossTenantTokenMismatch",
+				message: CROSS_TENANT_TOKEN_MISMATCH_MESSAGE,
+			});
+			return null;
+		}
 		if (identityRejectionOf(request) === UNVERIFIED_MUTATION_REJECTION) {
 			reply.code(401).send({
 				error: "UnverifiedOrganizationCannotMutate",

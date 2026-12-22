@@ -17,9 +17,12 @@ import {
 } from "../security/authSecret.js";
 import {
 	ADMIN_ROLES,
+	CROSS_TENANT_TOKEN_MISMATCH_REJECTION,
 	getRequestIdentity,
+	identityRejectionOf,
 	requireOrganizationId,
 	requireStaffIdentity,
+	resolveIdentityFromTokens,
 } from "../security/identity.js";
 import { registerRateLimiting } from "../security/rateLimit.js";
 import { verifyWebhookSecret } from "../security/webhookAuth.js";
@@ -216,8 +219,16 @@ test("изоляция: истёкший токен отвергается", () 
 	});
 });
 
-test("изоляция: токен сотрудника другой клиники не наследует роль", () => {
-	withEnv({ NODE_ENV: "development", AUTH_TOKEN_SECRET: TEST_SECRET }, () => {
+test("изоляция: кросс-тенантная пара токенов отклоняется fail-closed (без деградации до clinic_token)", async () => {
+	const prev = {
+		NODE_ENV: process.env.NODE_ENV,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+	};
+	process.env.NODE_ENV = "development";
+	process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
+	process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
+	try {
 		resetAuthSecretCacheForTests();
 		const clinic = signToken({ organizationId: ORG_A }, TEST_SECRET, 3600);
 		const foreignStaff = signToken(
@@ -225,16 +236,69 @@ test("изоляция: токен сотрудника другой клини�
 			TEST_SECRET,
 			3600,
 		);
-		const identity = getRequestIdentity(
-			fakeRequest({
-				"x-dente-clinic-token": clinic,
-				"x-dente-staff-token": foreignStaff,
-			}),
+		const expiredForeignStaff = signToken(
+			{ userId: "u1", role: "owner", organizationId: ORG_B },
+			TEST_SECRET,
+			-10,
 		);
-		assert.strictEqual(identity.organizationId, ORG_A);
+
+		const directIdentity = resolveIdentityFromTokens(clinic, foreignStaff);
+		assert.strictEqual(directIdentity.organizationId, null);
+		assert.strictEqual(directIdentity.verified, false);
+		assert.strictEqual(directIdentity.userId, null);
+		assert.strictEqual(directIdentity.role, null);
+
+		const mismatchedReq = fakeRequest({
+			"x-dente-clinic-token": clinic,
+			"x-dente-staff-token": foreignStaff,
+			"x-organization-id": ORG_A,
+		});
+		const identity = getRequestIdentity(mismatchedReq);
+		assert.strictEqual(identity.organizationId, null);
+		assert.strictEqual(identity.verified, false);
 		assert.strictEqual(identity.userId, null);
 		assert.strictEqual(identity.role, null);
-	});
+		assert.strictEqual(
+			identityRejectionOf(mismatchedReq),
+			CROSS_TENANT_TOKEN_MISMATCH_REJECTION,
+		);
+
+		const orgReply = fakeReply();
+		assert.strictEqual(requireOrganizationId(mismatchedReq, orgReply), null);
+		assert.strictEqual(orgReply.state.code, 403);
+		assert.strictEqual(orgReply.state.body?.error, "CrossTenantTokenMismatch");
+
+		const staffReply = fakeReply();
+		assert.strictEqual(await requireStaffIdentity(mismatchedReq, staffReply), null);
+		assert.strictEqual(staffReply.state.code, 403);
+		assert.strictEqual(staffReply.state.body?.error, "CrossTenantTokenMismatch");
+
+		// Контрольный позитив: если staffToken отсутствует или честно истёк, clinic_token продолжает работать.
+		const clinicOnly = getRequestIdentity(
+			fakeRequest({ "x-dente-clinic-token": clinic }),
+		);
+		assert.strictEqual(clinicOnly.organizationId, ORG_A);
+		assert.strictEqual(clinicOnly.verified, true);
+		assert.strictEqual(clinicOnly.userId, null);
+
+		const clinicWithExpiredStaff = getRequestIdentity(
+			fakeRequest({
+				"x-dente-clinic-token": clinic,
+				"x-dente-staff-token": expiredForeignStaff,
+			}),
+		);
+		assert.strictEqual(clinicWithExpiredStaff.organizationId, ORG_A);
+		assert.strictEqual(clinicWithExpiredStaff.verified, true);
+		assert.strictEqual(clinicWithExpiredStaff.userId, null);
+	} finally {
+		if (prev.NODE_ENV === undefined) delete process.env.NODE_ENV;
+		else process.env.NODE_ENV = prev.NODE_ENV;
+		if (prev.AUTH_TOKEN_SECRET === undefined) delete process.env.AUTH_TOKEN_SECRET;
+		else process.env.AUTH_TOKEN_SECRET = prev.AUTH_TOKEN_SECRET;
+		if (prev.DENTE_DEV_ALLOW_HEADER_ORG === undefined) delete process.env.DENTE_DEV_ALLOW_HEADER_ORG;
+		else process.env.DENTE_DEV_ALLOW_HEADER_ORG = prev.DENTE_DEV_ALLOW_HEADER_ORG;
+		resetAuthSecretCacheForTests();
+	}
 });
 
 test("изоляция: requireOrganizationId отвечает 401 без токена", () => {

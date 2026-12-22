@@ -113,6 +113,13 @@ export async function createLabOrderHandler(
 		});
 	}
 
+	if (result.kind === "laboratory_not_found") {
+		return reply.code(404).send({
+			error: "LabPartnerNotFound",
+			message: "Зуботехническая лаборатория не найдена в вашей клинике.",
+		});
+	}
+
 	const savedOrder = result.order;
 	if (!savedOrder) {
 		return reply.code(500).send({

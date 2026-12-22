@@ -18,7 +18,7 @@ import { buildLabOrderApiPayload, generateUuidV7 } from "@dental/shared";
 import { db } from "../db/client.js";
 import { withFixtureTenant, fixtureUuid, purgeFixtureOrganizations, isDatabaseUnavailable } from "./support/fixtureOrganizations.js";
 import { createIdempotentTenantTestApp } from "./support/tenantTestApp.js";
-import { organizations, users, patients, labOrders, labItems, appointments } from "../db/schema.js";
+import { organizations, users, patients, labOrders, labItems, appointments, dentalLabPartners } from "../db/schema.js";
 import { registerLabRoutes } from "../routes/lab/index.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import { authTokenSecret } from "../security/authSecret.js";
@@ -93,6 +93,16 @@ describe("Red Team Fixer Surgeon: Dental Lab Warranty, RLS & Idempotency", { con
 					status: "planned",
 					startsAt: now,
 					endsAt: new Date(now.getTime() + 3600000),
+				})
+				.onConflictDoNothing();
+
+			await tx
+				.insert(dentalLabPartners)
+				.values({
+					id: LAB_ID,
+					organizationId: ORGANIZATION_ID,
+					name: "ЗТЛ Рекламации Тест",
+					status: "active",
 				})
 				.onConflictDoNothing();
 
@@ -512,5 +522,33 @@ describe("Red Team Fixer Surgeon: Dental Lab Warranty, RLS & Idempotency", { con
 		assert.equal(payRes.statusCode, 400);
 		const json = JSON.parse(payRes.body);
 		assert.equal(json.error, "AmountExceedsCost");
+	});
+
+	test("POST /api/lab/orders отвергает несуществующую/чужую лабораторию (404 LabPartnerNotFound)", async () => {
+		assert.equal(databaseReady, true, "Database must be available for live PG18 lab partner test");
+
+		const unknownLabId = fixtureUuid(NAMESPACE, 99);
+		const res = await app.inject({
+			method: "POST",
+			url: "/api/lab/orders",
+			headers: {
+				"x-dente-clinic-token": staffToken,
+				"x-dente-staff-token": staffToken,
+				"Idempotency-Key": generateUuidV7(),
+			},
+			payload: {
+				patientId: PATIENT_ID,
+				doctorId: DOCTOR_ID,
+				toothFdi: 22,
+				material: "zirconia",
+				colorVita: "A2",
+				laboratoryId: unknownLabId,
+				priceRub: 10000,
+			},
+		});
+
+		assert.equal(res.statusCode, 404, `Expected 404, got ${res.statusCode}: ${res.body}`);
+		const json = JSON.parse(res.body);
+		assert.equal(json.error, "LabPartnerNotFound");
 	});
 });

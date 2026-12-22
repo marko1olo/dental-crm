@@ -13,6 +13,8 @@ import { isDevelopmentDemoClinicToken } from "./bypass.js";
 import {
 	ADMIN_ROLES,
 	CLINIC_TOKEN_HEADER,
+	CROSS_TENANT_TOKEN_MISMATCH_MESSAGE,
+	CROSS_TENANT_TOKEN_MISMATCH_REJECTION,
 	EMPTY_IDENTITY,
 	ORGANIZATION_HEADER,
 	STAFF_TOKEN_HEADER,
@@ -35,6 +37,8 @@ import {
 export {
 	ADMIN_ROLES,
 	CLINIC_TOKEN_HEADER,
+	CROSS_TENANT_TOKEN_MISMATCH_MESSAGE,
+	CROSS_TENANT_TOKEN_MISMATCH_REJECTION,
 	EMPTY_IDENTITY,
 	identityRejectionOf,
 	ORGANIZATION_HEADER,
@@ -54,14 +58,15 @@ declare module "fastify" {
 	}
 }
 
-/**
- * Разбирает токены клиники и сотрудника без привязки к объекту HTTP-запроса.
- * Используется в HTTP-хэндлерах и полнодуплексных WebSocket-соединениях.
- */
-export function resolveIdentityFromTokens(
+interface ResolvedIdentityResult {
+	identity: RequestIdentity;
+	crossTenantMismatch: boolean;
+}
+
+function resolveIdentityWithStatus(
 	clinicToken?: string | null,
 	staffToken?: string | null,
-): RequestIdentity {
+): ResolvedIdentityResult {
 	let identity: RequestIdentity = { ...EMPTY_IDENTITY };
 
 	const demoIdentity = resolveDemoTokenIdentity(
@@ -70,69 +75,95 @@ export function resolveIdentityFromTokens(
 	);
 	if (demoIdentity) {
 		identity = { ...identity, ...demoIdentity };
-	} else {
-		let clinicPayload: Record<string, unknown> | null = null;
-		let staffPayload: Record<string, unknown> | null = null;
-		try {
-			clinicPayload = clinicToken ? verifyTokenWithKeyRing(clinicToken) : null;
-			staffPayload = staffToken ? verifyTokenWithKeyRing(staffToken) : null;
-		} catch (err) {
-			// Секрет не настроен или невалидный KeyRing в production — токены не принимаем вовсе.
-			apiLogger.debug(
-				{ err: safeLogError(err) },
-				"[identity] Token verification failed during KeyRing resolution",
-			);
-			return identity;
-		}
+		return { identity, crossTenantMismatch: false };
+	}
 
-		if (clinicPayload && typeof clinicPayload.organizationId === "string") {
-			identity.organizationId = clinicPayload.organizationId;
-			identity.verified = true;
-			if (!identity.role && typeof clinicPayload.role === "string") {
-				identity.role = clinicPayload.role;
-			}
-		}
+	let clinicPayload: Record<string, unknown> | null = null;
+	let staffPayload: Record<string, unknown> | null = null;
+	try {
+		clinicPayload = clinicToken ? verifyTokenWithKeyRing(clinicToken) : null;
+		staffPayload = staffToken ? verifyTokenWithKeyRing(staffToken) : null;
+	} catch (err) {
+		// Секрет не настроен или невалидный KeyRing в production — токены не принимаем вовсе.
+		apiLogger.debug(
+			{ err: safeLogError(err) },
+			"[identity] Token verification failed during KeyRing resolution",
+		);
+		return { identity, crossTenantMismatch: false };
+	}
 
-		if (staffPayload && typeof staffPayload.userId === "string") {
-			const staffOrg =
-				typeof staffPayload.organizationId === "string"
-					? staffPayload.organizationId
-					: null;
-			if (!identity.organizationId && staffOrg) {
-				identity.organizationId = staffOrg;
-				identity.verified = true;
-			}
-			if (!staffOrg || staffOrg === identity.organizationId) {
-				identity.userId = staffPayload.userId;
-				identity.role =
-					typeof staffPayload.role === "string" ? staffPayload.role : null;
-				identity.fullName =
-					typeof staffPayload.fullName === "string"
-						? staffPayload.fullName
-						: null;
-				identity.sessionId =
-					typeof staffPayload.sessionId === "string"
-						? staffPayload.sessionId
-						: null;
-				if (typeof staffPayload.clinicalRole === "string") {
-					identity.clinicalRole = staffPayload.clinicalRole;
-				}
-				if (typeof staffPayload.canSignMedicalRecords === "boolean") {
-					identity.canSignMedicalRecords = staffPayload.canSignMedicalRecords;
-				}
-				if (typeof staffPayload.isMedicalWorker === "boolean") {
-					identity.isMedicalWorker = staffPayload.isMedicalWorker;
-				}
-				if (Array.isArray(staffPayload.specialties)) {
-					identity.specialties = staffPayload.specialties.filter(
-						(item): item is string => typeof item === "string",
-					);
-				}
-			}
+	const clinicOrg =
+		clinicPayload &&
+		typeof clinicPayload.organizationId === "string" &&
+		clinicPayload.organizationId.trim()
+			? clinicPayload.organizationId.trim()
+			: null;
+	const staffOrg =
+		staffPayload &&
+		typeof staffPayload.organizationId === "string" &&
+		staffPayload.organizationId.trim()
+			? staffPayload.organizationId.trim()
+			: null;
+
+	// Fail-closed: пара валидных токенов от разных организаций никогда не деградирует до clinic_token.
+	if (clinicOrg && staffOrg && clinicOrg !== staffOrg) {
+		apiLogger.warn(
+			{ clinicOrg, staffOrg },
+			"[identity] Cross-tenant token pair rejected (clinicToken and staffToken belong to different organizations)",
+		);
+		return { identity: { ...EMPTY_IDENTITY }, crossTenantMismatch: true };
+	}
+
+	if (clinicPayload && clinicOrg) {
+		identity.organizationId = clinicOrg;
+		identity.verified = true;
+		if (!identity.role && typeof clinicPayload.role === "string") {
+			identity.role = clinicPayload.role;
 		}
 	}
 
-	return identity;
+	if (staffPayload && typeof staffPayload.userId === "string") {
+		if (!identity.organizationId && staffOrg) {
+			identity.organizationId = staffOrg;
+			identity.verified = true;
+		}
+		identity.userId = staffPayload.userId;
+		identity.role =
+			typeof staffPayload.role === "string" ? staffPayload.role : null;
+		identity.fullName =
+			typeof staffPayload.fullName === "string" ? staffPayload.fullName : null;
+		identity.sessionId =
+			typeof staffPayload.sessionId === "string"
+				? staffPayload.sessionId
+				: null;
+		if (typeof staffPayload.clinicalRole === "string") {
+			identity.clinicalRole = staffPayload.clinicalRole;
+		}
+		if (typeof staffPayload.canSignMedicalRecords === "boolean") {
+			identity.canSignMedicalRecords = staffPayload.canSignMedicalRecords;
+		}
+		if (typeof staffPayload.isMedicalWorker === "boolean") {
+			identity.isMedicalWorker = staffPayload.isMedicalWorker;
+		}
+		if (Array.isArray(staffPayload.specialties)) {
+			identity.specialties = staffPayload.specialties.filter(
+				(item): item is string => typeof item === "string",
+			);
+		}
+	}
+
+	return { identity, crossTenantMismatch: false };
+}
+
+/**
+ * Разбирает токены клиники и сотрудника без привязки к объекту HTTP-запроса.
+ * Используется в HTTP-хэндлерах и полнодуплексных WebSocket-соединениях.
+ */
+export function resolveIdentityFromTokens(
+	clinicToken?: string | null,
+	staffToken?: string | null,
+): RequestIdentity {
+	return resolveIdentityWithStatus(clinicToken, staffToken).identity;
 }
 
 /**
@@ -157,7 +188,18 @@ export function getRequestIdentity(request: FastifyRequest): RequestIdentity {
 		}
 	}
 
-	let identity = resolveIdentityFromTokens(clinicToken, staffToken);
+	const resolved = resolveIdentityWithStatus(clinicToken, staffToken);
+	let identity = resolved.identity;
+
+	if (resolved.crossTenantMismatch) {
+		setIdentityRejection(request, CROSS_TENANT_TOKEN_MISMATCH_REJECTION);
+		request.log?.warn?.(
+			`[security] Пара токенов для ${request.method} ${request.url} отклонена: ` +
+				"сессия сотрудника относится к другой организации.",
+		);
+		request.__denteIdentity = identity;
+		return identity;
+	}
 
 	if (!identity.organizationId && devHeaderOrgAllowed()) {
 		const headerOrg = headerValue(request, ORGANIZATION_HEADER);
@@ -215,6 +257,13 @@ export function requireOrganizationId(
 ): string | null {
 	const identity = getRequestIdentity(request);
 	if (!identity.organizationId) {
+		if (identityRejectionOf(request) === CROSS_TENANT_TOKEN_MISMATCH_REJECTION) {
+			reply.code(403).send({
+				error: "CrossTenantTokenMismatch",
+				message: CROSS_TENANT_TOKEN_MISMATCH_MESSAGE,
+			});
+			return null;
+		}
 		if (identityRejectionOf(request) === UNVERIFIED_MUTATION_REJECTION) {
 			reply.code(401).send({
 				error: "UnverifiedOrganizationCannotMutate",
@@ -509,6 +558,13 @@ export async function requireStaffIdentity(
 ): Promise<RequestIdentity | null> {
 	const identity = getRequestIdentity(request);
 	if (!identity.organizationId || !identity.userId) {
+		if (identityRejectionOf(request) === CROSS_TENANT_TOKEN_MISMATCH_REJECTION) {
+			reply.code(403).send({
+				error: "CrossTenantTokenMismatch",
+				message: CROSS_TENANT_TOKEN_MISMATCH_MESSAGE,
+			});
+			return null;
+		}
 		if (identityRejectionOf(request) === UNVERIFIED_MUTATION_REJECTION) {
 			reply.code(401).send({
 				error: "UnverifiedOrganizationCannotMutate",

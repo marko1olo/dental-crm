@@ -23,6 +23,7 @@ import { requireExecutiveAccess } from "../../routes/analytics/executiveAccessGu
 import { registerIsqRoute } from "../../routes/clinicalImplants/isqRoute.js";
 import { registerDlpExportApprovalRoutes } from "../../routes/sec6/dlpExportApprovalRoutes.js";
 import { registerPatientRevealPhoneRoutes } from "../../routes/sec6/patientRevealPhoneRoutes.js";
+import { registerTelegramBotTokenRoutes } from "../../routes/telegram/telegramBotTokenRoutes.js";
 import { registerFinancialArmorRoutes } from "../../routes/v3b6/financialArmorRoutes.js";
 import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
 import { isDevelopmentSyntheticAdminSecret } from "../../security/bypass.js";
@@ -868,6 +869,103 @@ describe("Wave B2 Phase 1 — Auth Perimeter, CORS, 152-FZ Warden & Route-Factor
 			await app.close();
 			invalidateStaffSessionCache();
 			await purgeFixtureOrganizations([orgId]);
+		}
+	});
+
+	test("7. P1 cross-tenant token pair (clinicToken A + staffToken B) returns 403 CrossTenantTokenMismatch on GET /api/telegram/bot/status and tenant query", async () => {
+		const orgA = fixtureUuid("waveB2CrossTok", 1);
+		const orgB = fixtureUuid("waveB2CrossTok", 2);
+		const ownerB = fixtureUuid("waveB2CrossTok", 3);
+		const ownerBSession = crypto.randomUUID();
+
+		await withSuperuserBypass((tx) => tx.execute(sql`SELECT 1`));
+
+		await purgeFixtureOrganizations([orgA, orgB]);
+		invalidateStaffSessionCache();
+
+		await withFixtureTenant(orgA, async (tx) => {
+			await tx.insert(organizations).values({ id: orgA, name: "CrossTok Clinic A" });
+		});
+		await withFixtureTenant(orgB, async (tx) => {
+			await tx.insert(organizations).values({ id: orgB, name: "CrossTok Clinic B" });
+			await tx.insert(users).values({
+				id: ownerB,
+				organizationId: orgB,
+				fullName: "Владелец Б",
+				role: "owner",
+				isActive: true,
+				currentSessionId: ownerBSession,
+			});
+		});
+
+		const clinicTokenA = signToken({ organizationId: orgA }, TEST_AUTH_SECRET, 3600);
+		const staffTokenB = signToken(
+			{ organizationId: orgB, userId: ownerB, role: "owner", sessionId: ownerBSession },
+			TEST_AUTH_SECRET,
+			3600,
+		);
+		const expiredStaffTokenB = signToken(
+			{ organizationId: orgB, userId: ownerB, role: "owner", sessionId: ownerBSession },
+			TEST_AUTH_SECRET,
+			-60,
+		);
+
+		const app = Fastify({ logger: false });
+		registerTelegramBotTokenRoutes(app);
+		defineTenantQuery(app, {
+			path: "/api/test/cross-token-check",
+			permission: "patients.read",
+			authOptions: { allowClinicTokenWithoutStaff: true },
+			handler: async ({ organizationId }) => ({ organizationId }),
+		});
+		await app.ready();
+
+		try {
+			// Negative: valid clinicToken(A) + valid staffToken(B) MUST fail closed with 403 (never downgrade to clinic_token for A)
+			const tgMismatch = await app.inject({
+				method: "GET",
+				url: "/api/telegram/bot/status",
+				headers: {
+					[CLINIC_TOKEN_HEADER]: clinicTokenA,
+					[STAFF_TOKEN_HEADER]: staffTokenB,
+				},
+			});
+			assert.equal(tgMismatch.statusCode, 403, `Expected 403, got ${tgMismatch.statusCode}: ${tgMismatch.body}`);
+			assert.equal(tgMismatch.json().error, "CrossTenantTokenMismatch");
+
+			const queryMismatch = await app.inject({
+				method: "GET",
+				url: "/api/test/cross-token-check",
+				headers: {
+					[CLINIC_TOKEN_HEADER]: clinicTokenA,
+					[STAFF_TOKEN_HEADER]: staffTokenB,
+				},
+			});
+			assert.equal(queryMismatch.statusCode, 403);
+			assert.equal(queryMismatch.json().error, "CrossTenantTokenMismatch");
+
+			// Positive control: clinicToken(A) alone still returns 200 on allowClinicTokenWithoutStaff routes
+			const tgClinicOnly = await app.inject({
+				method: "GET",
+				url: "/api/telegram/bot/status",
+				headers: { [CLINIC_TOKEN_HEADER]: clinicTokenA },
+			});
+			assert.equal(tgClinicOnly.statusCode, 200, `Clinic-only token must succeed: ${tgClinicOnly.body}`);
+
+			// Positive control: clinicToken(A) + honestly expired staffToken(B) still degrades to clinic_token(A)
+			const tgExpiredStaff = await app.inject({
+				method: "GET",
+				url: "/api/telegram/bot/status",
+				headers: {
+					[CLINIC_TOKEN_HEADER]: clinicTokenA,
+					[STAFF_TOKEN_HEADER]: expiredStaffTokenB,
+				},
+			});
+			assert.equal(tgExpiredStaff.statusCode, 200, `Expired staffToken must not trigger cross-tenant mismatch: ${tgExpiredStaff.body}`);
+		} finally {
+			await app.close();
+			invalidateStaffSessionCache();
+			await purgeFixtureOrganizations([orgA, orgB]);
 		}
 	});
 });
