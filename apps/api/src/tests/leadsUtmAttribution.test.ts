@@ -11,7 +11,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { and, eq } from "drizzle-orm";
-import { db } from "../db/client.js";
 import { crmLeads, crmLeadStageHistory, organizations } from "../db/schema.js";
 import {
 	extractUtmAttribution,
@@ -131,99 +130,103 @@ describe("CRM Lead Stage Transition Audit & Tenant Isolation in PostgreSQL", () 
 	});
 
 	it("records end-to-end stage transitions without gaps: new -> consult_booked -> arrived -> paid", async () => {
-		if (!databaseAvailable) return;
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста leadsUtmAttribution");
 
-		// 1. New -> consult_booked
-		await recordLeadStageTransition({
-			tx: db,
-			organizationId: ORG_A,
-			leadId: LEAD_A1,
-			fromStage: "new",
-			toStage: "consult_booked",
-			stageEnteredAt: new Date(Date.now() - 60000),
-			changedByUserId: null,
+		await withFixtureTenant(ORG_A, async (tx) => {
+			// 1. New -> consult_booked
+			await recordLeadStageTransition({
+				tx,
+				organizationId: ORG_A,
+				leadId: LEAD_A1,
+				fromStage: "new",
+				toStage: "consult_booked",
+				stageEnteredAt: new Date(Date.now() - 60000),
+				changedByUserId: null,
+			});
+
+			// 2. consult_booked -> arrived
+			await recordLeadStageTransition({
+				tx,
+				organizationId: ORG_A,
+				leadId: LEAD_A1,
+				fromStage: "consult_booked",
+				toStage: "arrived",
+				stageEnteredAt: new Date(Date.now() - 30000),
+				changedByUserId: null,
+			});
+
+			// 3. arrived -> paid
+			await recordLeadStageTransition({
+				tx,
+				organizationId: ORG_A,
+				leadId: LEAD_A1,
+				fromStage: "arrived",
+				toStage: "paid",
+				stageEnteredAt: new Date(Date.now() - 10000),
+				changedByUserId: null,
+			});
+
+			// Query stage history
+			const history = await tx
+				.select()
+				.from(crmLeadStageHistory)
+				.where(
+					and(
+						eq(crmLeadStageHistory.organizationId, ORG_A),
+						eq(crmLeadStageHistory.leadId, LEAD_A1),
+					),
+				)
+				.orderBy(crmLeadStageHistory.createdAt);
+
+			assert.equal(history.length, 3, "Должно быть ровно 3 записи переходов статусов в истории");
+			assert.equal(history[0]?.fromStage, "new");
+			assert.equal(history[0]?.toStage, "consult_booked");
+			assert.equal(history[1]?.fromStage, "consult_booked");
+			assert.equal(history[1]?.toStage, "arrived");
+			assert.equal(history[2]?.fromStage, "arrived");
+			assert.equal(history[2]?.toStage, "paid");
+
+			// Verify crmLeads current status
+			const [currentLead] = await tx
+				.select()
+				.from(crmLeads)
+				.where(and(eq(crmLeads.id, LEAD_A1), eq(crmLeads.organizationId, ORG_A)))
+				.limit(1);
+
+			assert.equal(currentLead?.status, "paid", "Текущий статус лида должен обновиться до paid");
 		});
-
-		// 2. consult_booked -> arrived
-		await recordLeadStageTransition({
-			tx: db,
-			organizationId: ORG_A,
-			leadId: LEAD_A1,
-			fromStage: "consult_booked",
-			toStage: "arrived",
-			stageEnteredAt: new Date(Date.now() - 30000),
-			changedByUserId: null,
-		});
-
-		// 3. arrived -> paid
-		await recordLeadStageTransition({
-			tx: db,
-			organizationId: ORG_A,
-			leadId: LEAD_A1,
-			fromStage: "arrived",
-			toStage: "paid",
-			stageEnteredAt: new Date(Date.now() - 10000),
-			changedByUserId: null,
-		});
-
-		// Query stage history
-		const history = await db
-			.select()
-			.from(crmLeadStageHistory)
-			.where(
-				and(
-					eq(crmLeadStageHistory.organizationId, ORG_A),
-					eq(crmLeadStageHistory.leadId, LEAD_A1),
-				),
-			)
-			.orderBy(crmLeadStageHistory.createdAt);
-
-		assert.equal(history.length, 3, "Должно быть ровно 3 записи переходов статусов в истории");
-		assert.equal(history[0]?.fromStage, "new");
-		assert.equal(history[0]?.toStage, "consult_booked");
-		assert.equal(history[1]?.fromStage, "consult_booked");
-		assert.equal(history[1]?.toStage, "arrived");
-		assert.equal(history[2]?.fromStage, "arrived");
-		assert.equal(history[2]?.toStage, "paid");
-
-		// Verify crmLeads current status
-		const [currentLead] = await db
-			.select()
-			.from(crmLeads)
-			.where(and(eq(crmLeads.id, LEAD_A1), eq(crmLeads.organizationId, ORG_A)))
-			.limit(1);
-
-		assert.equal(currentLead?.status, "paid", "Текущий статус лида должен обновиться до paid");
 	});
 
 	it("strictly enforces tenant isolation: Org B cannot see or mutate Org A stage history", async () => {
-		if (!databaseAvailable) return;
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста leadsUtmAttribution");
 
-		const orgBHistoryForLeadA = await db
-			.select()
-			.from(crmLeadStageHistory)
-			.where(
-				and(
-					eq(crmLeadStageHistory.organizationId, ORG_B),
-					eq(crmLeadStageHistory.leadId, LEAD_A1),
-				),
+		await withFixtureTenant(ORG_B, async (tx) => {
+			const orgBHistoryForLeadA = await tx
+				.select()
+				.from(crmLeadStageHistory)
+				.where(
+					and(
+						eq(crmLeadStageHistory.organizationId, ORG_B),
+						eq(crmLeadStageHistory.leadId, LEAD_A1),
+					),
+				);
+
+			assert.equal(
+				orgBHistoryForLeadA.length,
+				0,
+				"Арендатор B не должен видеть историю переходов лида Арендатора A",
 			);
 
-		assert.equal(
-			orgBHistoryForLeadA.length,
-			0,
-			"Арендатор B не должен видеть историю переходов лида Арендатора A",
-		);
+			const orgBHistory = await tx
+				.select()
+				.from(crmLeadStageHistory)
+				.where(eq(crmLeadStageHistory.organizationId, ORG_B));
 
-		const orgBHistory = await db
-			.select()
-			.from(crmLeadStageHistory)
-			.where(eq(crmLeadStageHistory.organizationId, ORG_B));
-
-		assert.equal(
-			orgBHistory.length,
-			0,
-			"У Арендатора B нет записей переходов до совершения действий",
-		);
+			assert.equal(
+				orgBHistory.length,
+				0,
+				"У Арендатора B нет записей переходов до совершения действий",
+			);
+		});
 	});
 });

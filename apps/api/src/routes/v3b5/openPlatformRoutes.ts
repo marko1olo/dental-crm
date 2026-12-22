@@ -132,7 +132,6 @@ export async function registerV3B5OpenPlatformRoutes(
 		permission: "system.secrets.read",
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ tx, organizationId }) => {
 			const keys = await listApiKeysInTx(tx, organizationId);
@@ -146,7 +145,6 @@ export async function registerV3B5OpenPlatformRoutes(
 		permission: "system.secrets.write",
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "optional_header",
 		bodySchema: createOrganizationApiKeySchema,
@@ -167,7 +165,6 @@ export async function registerV3B5OpenPlatformRoutes(
 		permission: "system.secrets.write",
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "optional_header",
 		paramsSchema: uuidParamSchema,
@@ -191,7 +188,6 @@ export async function registerV3B5OpenPlatformRoutes(
 	// Управление ключами API (/api/platform/api-keys) под мост НЕ подпадает.
 	const webhookAuthOptions = {
 		requireStaffToken: true,
-		allowAdminSecretBypass: true,
 		allowOpenApiKey: true,
 	} as const;
 

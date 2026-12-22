@@ -14,8 +14,18 @@ import { createHmac } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import type { FastifyInstance } from "fastify";
 import Fastify from "fastify";
+import { denteMaxBotConfigs, organizations } from "../../db/schema.js";
 import { registerMaxRoutes } from "../../routes/max.js";
 import { registerWhatsappRoutes } from "../../routes/whatsapp.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
+
+const MAX_ORG_ID = fixtureUuid("messengerWebhookBodyMax", 1);
+const TEST_MAX_BOT_ID = "test-max-bot-cast-guard";
+const TEST_MAX_SECRET = "test-max-webhook-secret-synthetic-0123456789";
 
 describe("Messenger webhooks — cast-after-200 body guard", () => {
 	let app: FastifyInstance;
@@ -28,12 +38,25 @@ describe("Messenger webhooks — cast-after-200 body guard", () => {
 		savedEnv.WHATSAPP_APP_SECRET = process.env.WHATSAPP_APP_SECRET;
 		savedEnv.META_APP_SECRET = process.env.META_APP_SECRET;
 
-		// test ≠ production → webhook secret / app secret optional (dev warn path)
 		process.env.NODE_ENV = "test";
-		delete process.env.MAX_WEBHOOK_SECRET;
+		process.env.MAX_WEBHOOK_SECRET = TEST_MAX_SECRET;
 		delete process.env.DENTE_WEBHOOK_SECRET;
 		delete process.env.WHATSAPP_APP_SECRET;
 		delete process.env.META_APP_SECRET;
+
+		await purgeFixtureOrganizations([MAX_ORG_ID]);
+		await withFixtureTenant(MAX_ORG_ID, async (tx) => {
+			await tx.insert(organizations).values({
+				id: MAX_ORG_ID,
+				name: "Клиника MAX Вебхук Тест",
+			});
+			await tx.insert(denteMaxBotConfigs).values({
+				organizationId: MAX_ORG_ID,
+				botId: TEST_MAX_BOT_ID,
+				isActive: true,
+				isEnabled: true,
+			});
+		});
 
 		app = Fastify({ logger: false });
 		await registerMaxRoutes(app);
@@ -43,6 +66,7 @@ describe("Messenger webhooks — cast-after-200 body guard", () => {
 
 	after(async () => {
 		await app.close();
+		await purgeFixtureOrganizations([MAX_ORG_ID]);
 		for (const [key, value] of Object.entries(savedEnv)) {
 			if (value === undefined) delete process.env[key];
 			else process.env[key] = value;
@@ -89,9 +113,21 @@ describe("Messenger webhooks — cast-after-200 body guard", () => {
 		};
 	}
 
+	const maxAuthHeaders = {
+		"x-max-bot-id": TEST_MAX_BOT_ID,
+		"x-dente-webhook-secret": TEST_MAX_SECRET,
+	};
+
+	test("MAX webhook: missing bot/secret headers → 401 UnauthorizedWebhook", async () => {
+		const res = await postWebhook("/api/max/webhook", { body: {} });
+		assert.equal(res.statusCode, 401, res.body);
+		assert.equal(res.json.error, "UnauthorizedWebhook");
+	});
+
 	test("MAX webhook: JSON null body → 200 ok, no throw", async () => {
 		const res = await postWebhook("/api/max/webhook", {
 			rawPayload: "null",
+			headers: maxAuthHeaders,
 		});
 		assert.equal(res.statusCode, 200, res.body);
 		assert.equal(res.json.ok, true);
@@ -100,13 +136,17 @@ describe("Messenger webhooks — cast-after-200 body guard", () => {
 	test("MAX webhook: JSON string body → 200 ok, no throw", async () => {
 		const res = await postWebhook("/api/max/webhook", {
 			rawPayload: '"not-an-object"',
+			headers: maxAuthHeaders,
 		});
 		assert.equal(res.statusCode, 200, res.body);
 		assert.equal(res.json.ok, true);
 	});
 
 	test("MAX webhook: empty object → 200 ok (no payload, silent return)", async () => {
-		const res = await postWebhook("/api/max/webhook", { body: {} });
+		const res = await postWebhook("/api/max/webhook", {
+			body: {},
+			headers: maxAuthHeaders,
+		});
 		assert.equal(res.statusCode, 200, res.body);
 		assert.equal(res.json.ok, true);
 	});
@@ -123,7 +163,7 @@ describe("Messenger webhooks — cast-after-200 body guard", () => {
 					payload: { chat: { chatId: "chat-2" }, text: "Второе сообщение" },
 				},
 			],
-			headers: { "x-max-bot-id": "test-bot" },
+			headers: maxAuthHeaders,
 		});
 		assert.equal(res.statusCode, 200, res.body);
 		assert.equal(res.json.ok, true);

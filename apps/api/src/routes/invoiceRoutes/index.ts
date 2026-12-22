@@ -18,7 +18,6 @@ export * from "./types.js";
 
 const INVOICE_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 export async function registerInvoiceRoutes(app: FastifyInstance) {

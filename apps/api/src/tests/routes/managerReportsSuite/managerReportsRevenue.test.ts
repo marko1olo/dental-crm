@@ -3,9 +3,14 @@ import { after, before, describe, test } from "node:test";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../../db/client.js";
-import { appointments, clinics, patients } from "../../../db/schema.js";
-import { withFixtureTenant } from "../../support/fixtureOrganizations.js";
+import { appointments, clinics, organizations, patients, users } from "../../../db/schema.js";
+import {
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../../support/fixtureOrganizations.js";
 import { authTokenSecret } from "../../../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../../../security/identity.js";
+import { issueStaffSession } from "../../../security/staffSessionService.js";
 import { signToken } from "../../../utils/cryptoHelper.js";
 import {
 	CLINIC_ID,
@@ -226,24 +231,55 @@ describe("отчёты руководителю: выручка и валида�
 		assert.ok(ctx.databaseAvailable, "PostgreSQL 18 недоступен для теста отчётов");
 
 		const otherOrgId = "dce70000-0000-4000-8000-0000000004ff";
+		const otherOwnerId = "dce70000-0000-4000-8000-0000000004ee";
 		const otherSecret = authTokenSecret();
 		const otherClinicToken = signToken({ organizationId: otherOrgId }, otherSecret);
-		const otherStaffToken = signToken(
-			{ organizationId: otherOrgId, userId: "dce70000-0000-4000-8000-0000000004ee", role: "owner" },
-			otherSecret,
-		);
-		const response = await app.inject({
-			method: "GET",
-			url: "/api/reports/revenue",
-			headers: {
-				"x-organization-id": otherOrgId,
-				"x-dente-clinic-token": otherClinicToken,
-				"x-dente-staff-token": otherStaffToken,
-			},
+
+		await purgeFixtureOrganizations([otherOrgId]);
+		await withFixtureTenant(otherOrgId, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: otherOrgId, name: "Чужая клиника отчётов" })
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: otherOwnerId,
+					organizationId: otherOrgId,
+					fullName: "Чужой Руководитель",
+					role: "owner",
+					isActive: true,
+				})
+				.onConflictDoNothing();
 		});
-		assert.equal(response.statusCode, 200, response.body);
-		const body = JSON.parse(response.body);
-		assert.equal(body.totalRub, 0);
-		assert.equal(body.isEmpty, true);
+
+		try {
+			const otherStaffToken = (
+				await issueStaffSession({
+					organizationId: otherOrgId,
+					user: {
+						id: otherOwnerId,
+						fullName: "Чужой Руководитель",
+						role: "owner",
+					},
+				})
+			).staffToken;
+			const response = await app.inject({
+				method: "GET",
+				url: "/api/reports/revenue",
+				headers: {
+					"x-organization-id": otherOrgId,
+					"x-dente-clinic-token": otherClinicToken,
+					"x-dente-staff-token": otherStaffToken,
+				},
+			});
+			assert.equal(response.statusCode, 200, response.body);
+			const body = JSON.parse(response.body);
+			assert.equal(body.totalRub, 0);
+			assert.equal(body.isEmpty, true);
+		} finally {
+			invalidateStaffSessionCache(otherOwnerId, otherOrgId);
+			await purgeFixtureOrganizations([otherOrgId]);
+		}
 	});
 });

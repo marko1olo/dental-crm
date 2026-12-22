@@ -13,7 +13,6 @@ import { connectBotSchema, testVkMessageSchema, verifyBotSchema } from "./schema
 
 const VK_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 export function registerVkBotRoutes(server: FastifyInstance): void {

@@ -32,7 +32,6 @@ const WORKSPACE_READ_PERMISSIONS = {
 
 const WORKSPACE_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 };
 
 export async function workspaceProfileRoutes(

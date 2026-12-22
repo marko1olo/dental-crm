@@ -71,7 +71,7 @@ function verifySlotLeaseOwnership(params: {
 	role: string | null | undefined;
 }): boolean {
 	const isPrivileged = params.role
-		? (ADMIN_ROLES as readonly string[]).includes(params.role) ||
+		? ADMIN_ROLES.some((allowed) => allowed === params.role) ||
 		  params.role === "manager"
 		: false;
 	const matchesSession = Boolean(
@@ -428,7 +428,6 @@ async function executeHeartbeatSlotLease(ctx: {
 export async function registerSlotLeaseRoutes(app: FastifyInstance) {
 	const authOptions = {
 		allowClinicTokenWithoutStaff: true,
-		allowAdminSecretBypass: true,
 	} as const;
 
 	for (const prefix of ["/api/schedule/leases", "/api/v1/schedule/leases"] as const) {

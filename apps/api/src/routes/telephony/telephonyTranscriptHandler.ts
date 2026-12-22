@@ -9,20 +9,24 @@ import { wsBroker } from "../../services/websocketBroker.js";
 import { telephonyTranscriptBodySchema } from "./types.js";
 
 export async function telephonyTranscriptSaveHandler(
-	request: FastifyRequest<{
-		Params: { id: string; organizationId?: string };
-	}>,
+	request: FastifyRequest,
 	reply: FastifyReply,
 	ctx?: { organizationId: string; tx?: TenantDb },
 ) {
-	const rawOrgId = request.params.organizationId;
+	const paramsObj = request.params && typeof request.params === "object" ? request.params : null;
+	const rawOrgId = paramsObj && "organizationId" in paramsObj && typeof paramsObj.organizationId === "string"
+		? paramsObj.organizationId
+		: undefined;
+	const rawId = paramsObj && "id" in paramsObj && typeof paramsObj.id === "string"
+		? paramsObj.id
+		: "";
 	let resolvedOrgId = ctx?.organizationId;
 	if (!resolvedOrgId) {
 		const verified = await requireVerifiedPrincipal(
 			request,
 			reply,
 			{ anyOf: ["communications.write", "schedule.write"] },
-			{ allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
+			{ allowClinicTokenWithoutStaff: true },
 		);
 		if (!verified) return;
 		resolvedOrgId = verified.organizationId;
@@ -34,7 +38,7 @@ export async function telephonyTranscriptSaveHandler(
 		});
 	}
 
-	const rawParamId = (request.params.id || "").trim();
+	const rawParamId = rawId.trim();
 	if (!rawParamId) {
 		return reply.status(400).send({
 			error: "InvalidCallId",

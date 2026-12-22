@@ -50,10 +50,7 @@ function buildTranscriptUtterances(
 }
 
 export async function telephonyCallsListHandler(
-	request: FastifyRequest<{
-		Params: { organizationId?: string };
-		Querystring: { limit?: string | number; cursor?: string };
-	}>,
+	request: FastifyRequest,
 	reply: FastifyReply,
 	ctx?: { organizationId: string; tx?: TenantDb },
 ) {
@@ -63,13 +60,16 @@ export async function telephonyCallsListHandler(
 			request,
 			reply,
 			{ anyOf: ["communications.read", "clinical.read"] },
-			{ allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
+			{ allowClinicTokenWithoutStaff: true },
 		);
 		if (!verified) return;
 		orgId = verified.organizationId;
 	}
 
-	const rawOrgId = request.params?.organizationId;
+	const paramsObj = request.params && typeof request.params === "object" ? request.params : null;
+	const rawOrgId = paramsObj && "organizationId" in paramsObj && typeof paramsObj.organizationId === "string"
+		? paramsObj.organizationId
+		: undefined;
 	if (rawOrgId && rawOrgId !== orgId) {
 		return reply.status(403).send({
 			error: "OrganizationMismatch",
@@ -77,13 +77,15 @@ export async function telephonyCallsListHandler(
 		});
 	}
 
-	const rawLimit = Number(request.query?.limit);
+	const queryObj = request.query && typeof request.query === "object" ? request.query : null;
+	const rawLimit = Number(queryObj && "limit" in queryObj ? queryObj.limit : undefined);
 	const limit =
 		Number.isFinite(rawLimit) && rawLimit > 0
 			? Math.min(Math.max(1, Math.floor(rawLimit)), 100)
 			: 50;
 
-	const cursor = decodeTimestampIdCursor(request.query?.cursor);
+	const rawCursor = queryObj && "cursor" in queryObj && typeof queryObj.cursor === "string" ? queryObj.cursor : undefined;
+	const cursor = decodeTimestampIdCursor(rawCursor);
 	const cursorCond = buildDescTimestampIdKeysetCondition(
 		communicationEvents.createdAt,
 		communicationEvents.id,

@@ -21,7 +21,7 @@ export function registerCreateCertificateRoute(app: FastifyInstance) {
 		path: "/api/warranty/certificates",
 		permission: "clinical.write",
 		idempotency: "optional_header",
-		authOptions: { allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
+		authOptions: { allowClinicTokenWithoutStaff: true },
 		onHandlerError: (err, reply) => {
 			if (err instanceof CrossTenantCertificateConflictError) {
 				reply.code(409).send({

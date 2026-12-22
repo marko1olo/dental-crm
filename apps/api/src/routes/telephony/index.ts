@@ -56,7 +56,6 @@ export interface TelephonyRoutesOptions extends TelephonyWebhookHandlerDeps {
 
 const TELEPHONY_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 };
 
 export const telephonyRoutes: FastifyPluginAsync<TelephonyRoutesOptions> = async (server, options) => {
@@ -81,21 +80,13 @@ export const telephonyRoutes: FastifyPluginAsync<TelephonyRoutesOptions> = async
 		method: "POST",
 		path: "/:organizationId/webhook",
 		handler: async ({ request, reply }) =>
-			telephonyWebhookHandler(
-				request as Parameters<typeof telephonyWebhookHandler>[0],
-				reply,
-				webhookDeps,
-			),
+			telephonyWebhookHandler(request, reply, webhookDeps),
 	});
 	defineWebhookRoute(server, {
 		method: "POST",
 		path: "/webhook",
 		handler: async ({ request, reply }) =>
-			telephonyWebhookHandler(
-				request as Parameters<typeof telephonyWebhookHandler>[0],
-				reply,
-				webhookDeps,
-			),
+			telephonyWebhookHandler(request, reply, webhookDeps),
 	});
 
 	// Instant-Ack Outbox Webhook endpoints (<50ms ACK)
@@ -103,19 +94,13 @@ export const telephonyRoutes: FastifyPluginAsync<TelephonyRoutesOptions> = async
 		method: "POST",
 		path: "/:organizationId/webhook/async",
 		handler: async ({ request, reply }) =>
-			telephonyOutboxService.handleInstantAck(
-				request as Parameters<typeof telephonyOutboxService.handleInstantAck>[0],
-				reply,
-			),
+			telephonyOutboxService.handleInstantAck(request, reply),
 	});
 	defineWebhookRoute(server, {
 		method: "POST",
 		path: "/webhook/async",
 		handler: async ({ request, reply }) =>
-			telephonyOutboxService.handleInstantAck(
-				request as Parameters<typeof telephonyOutboxService.handleInstantAck>[0],
-				reply,
-			),
+			telephonyOutboxService.handleInstantAck(request, reply),
 	});
 
 	// SMS Webhooks
@@ -123,21 +108,13 @@ export const telephonyRoutes: FastifyPluginAsync<TelephonyRoutesOptions> = async
 		method: "POST",
 		path: "/:organizationId/sms/webhook",
 		handler: async ({ request, reply }) =>
-			telephonySmsHandler(
-				request as Parameters<typeof telephonySmsHandler>[0],
-				reply,
-				smsDeps,
-			),
+			telephonySmsHandler(request, reply, smsDeps),
 	});
 	defineWebhookRoute(server, {
 		method: "POST",
 		path: "/sms/webhook",
 		handler: async ({ request, reply }) =>
-			telephonySmsHandler(
-				request as Parameters<typeof telephonySmsHandler>[0],
-				reply,
-				smsDeps,
-			),
+			telephonySmsHandler(request, reply, smsDeps),
 	});
 
 	// Missed calls SLA
@@ -147,11 +124,7 @@ export const telephonyRoutes: FastifyPluginAsync<TelephonyRoutesOptions> = async
 		permission: { anyOf: ["communications.read", "clinical.read"] },
 		authOptions: TELEPHONY_AUTH,
 		handler: async ({ organizationId, tx, request, reply }) =>
-			telephonyMissedCallsHandler(
-				request as Parameters<typeof telephonyMissedCallsHandler>[0],
-				reply,
-				{ organizationId, tx },
-			),
+			telephonyMissedCallsHandler(request, reply, { organizationId, tx }),
 	});
 
 	// Telephony Calls List (GET /api/telephony/calls)
@@ -161,11 +134,7 @@ export const telephonyRoutes: FastifyPluginAsync<TelephonyRoutesOptions> = async
 		permission: { anyOf: ["communications.read", "clinical.read"] },
 		authOptions: TELEPHONY_AUTH,
 		handler: async ({ organizationId, tx, request, reply }) =>
-			telephonyCallsListHandler(
-				request as Parameters<typeof telephonyCallsListHandler>[0],
-				reply,
-				{ organizationId, tx },
-			),
+			telephonyCallsListHandler(request, reply, { organizationId, tx }),
 	});
 
 	// Update Call Note (PATCH /api/telephony/calls/:id)
@@ -176,11 +145,7 @@ export const telephonyRoutes: FastifyPluginAsync<TelephonyRoutesOptions> = async
 		authOptions: TELEPHONY_AUTH,
 		idempotency: "optional_header",
 		handler: async ({ organizationId, tx, request, reply }) =>
-			telephonyCallUpdateHandler(
-				request as Parameters<typeof telephonyCallUpdateHandler>[0],
-				reply,
-				{ organizationId, tx },
-			),
+			telephonyCallUpdateHandler(request, reply, { organizationId, tx }),
 	});
 
 	// Persist / update Call Speech Transcript in uis_call_speech_transcripts
@@ -191,11 +156,7 @@ export const telephonyRoutes: FastifyPluginAsync<TelephonyRoutesOptions> = async
 		authOptions: TELEPHONY_AUTH,
 		idempotency: "optional_header",
 		handler: async ({ organizationId, tx, request, reply }) =>
-			telephonyTranscriptSaveHandler(
-				request as Parameters<typeof telephonyTranscriptSaveHandler>[0],
-				reply,
-				{ organizationId, tx },
-			),
+			telephonyTranscriptSaveHandler(request, reply, { organizationId, tx }),
 	});
 
 	// 1-Click Outbound call (external PBX HTTP/AMI dispatch runs outside PG TX)
@@ -205,11 +166,7 @@ export const telephonyRoutes: FastifyPluginAsync<TelephonyRoutesOptions> = async
 		permission: { anyOf: ["communications.write", "schedule.write"] },
 		authOptions: TELEPHONY_AUTH,
 		handler: async ({ organizationId, runWriteTx, request, reply }) =>
-			telephonyOutboundHandler(
-				request as Parameters<typeof telephonyOutboundHandler>[0],
-				reply,
-				{ organizationId, runWriteTx },
-			),
+			telephonyOutboundHandler(request, reply, { organizationId, runWriteTx }),
 	});
 
 	await server.register(telephonyRecordingStreamRoutes);

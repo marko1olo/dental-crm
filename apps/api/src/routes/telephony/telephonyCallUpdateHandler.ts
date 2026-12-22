@@ -42,21 +42,24 @@ export function preserveCallIdMarker(
 }
 
 export async function telephonyCallUpdateHandler(
-	request: FastifyRequest<{
-		Params: { id: string; organizationId?: string };
-		Body: UpdateCallNoteBody;
-	}>,
+	request: FastifyRequest,
 	reply: FastifyReply,
 	ctx?: { organizationId: string; tx?: TenantDb },
 ) {
-	const rawOrgId = request.params.organizationId;
+	const paramsObj = request.params && typeof request.params === "object" ? request.params : null;
+	const rawOrgId = paramsObj && "organizationId" in paramsObj && typeof paramsObj.organizationId === "string"
+		? paramsObj.organizationId
+		: undefined;
+	const rawId = paramsObj && "id" in paramsObj && typeof paramsObj.id === "string"
+		? paramsObj.id
+		: "";
 	let resolvedOrgId = ctx?.organizationId;
 	if (!resolvedOrgId) {
 		const verified = await requireVerifiedPrincipal(
 			request,
 			reply,
 			{ anyOf: ["communications.write", "schedule.write"] },
-			{ allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
+			{ allowClinicTokenWithoutStaff: true },
 		);
 		if (!verified) return;
 		resolvedOrgId = verified.organizationId;
@@ -69,7 +72,7 @@ export async function telephonyCallUpdateHandler(
 	}
 	const orgId = resolvedOrgId;
 
-	const callId = (request.params.id || "").trim();
+	const callId = rawId.trim();
 	if (!callId) {
 		return reply.status(400).send({
 			error: "InvalidCallId",

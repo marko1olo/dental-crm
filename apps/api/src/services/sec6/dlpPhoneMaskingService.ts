@@ -27,11 +27,11 @@ export function shouldMaskPhonesForActor(
 	if (!resolved.effective.shieldActive || !resolved.policy.maskPhonesInLists) {
 		return false;
 	}
-	if (!principal) {
+	if (
+		!principal ||
+		(principal.authMode !== "staff_token" && principal.authMode !== "demo_showcase")
+	) {
 		return true;
-	}
-	if (principal.authMode === "admin_secret") {
-		return false;
 	}
 	if (isRoleExemptFromDlpMasking(principal.role, resolved.policy)) {
 		return false;

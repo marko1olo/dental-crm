@@ -19,9 +19,15 @@ import { db } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
 import { intraoralScanSessions } from "../../db/schema/intraoralScans.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import { registerIntraoralScansRoutes } from "../../routes/intraoralScansRoutes.js";
-import { fixtureUuid, withFixtureTenant } from "../support/fixtureOrganizations.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 import { createSyntheticZipBuffer } from "./syntheticZipHelper.js";
 
@@ -33,6 +39,7 @@ describe("Universal Intraoral 3D Scans Lifecycle & Ingestion Invariants", () => 
 	const doctorUserId = fixtureUuid("scanLife", 5);
 	const marketerUserId = fixtureUuid("scanLife", 6);
 	const visitId = fixtureUuid("scanLife", 7);
+	const orgBDoctorUserId = fixtureUuid("scanLife", 8);
 
 	let app: ReturnType<typeof createTenantTestApp>;
 	let doctorHeaders: Record<string, string>;
@@ -40,16 +47,33 @@ describe("Universal Intraoral 3D Scans Lifecycle & Ingestion Invariants", () => 
 	let orgBDoctorHeaders: Record<string, string>;
 
 	before(async () => {
-		await withFixtureTenant(orgA, async () => {
-			await db.delete(intraoralScanSessions).where(eq(intraoralScanSessions.organizationId, orgA));
-			await db.delete(schema.visits).where(eq(schema.visits.organizationId, orgA));
-			await db.delete(schema.patients).where(eq(schema.patients.organizationId, orgA));
-			await db.delete(schema.organizations).where(eq(schema.organizations.id, orgA));
+		await purgeFixtureOrganizations([orgA, orgB]);
 
+		await withFixtureTenant(orgA, async () => {
 			await db.insert(schema.organizations).values({
 				id: orgA,
 				name: "Клиника 3D Сканирования Alpha",
 			}).onConflictDoNothing();
+			await db.insert(schema.users).values([
+				{
+					id: doctorUserId,
+					organizationId: orgA,
+					fullName: "Врач 3D Сканирования Alpha",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+					isActive: true,
+				},
+				{
+					id: marketerUserId,
+					organizationId: orgA,
+					fullName: "Маркетолог Alpha",
+					role: "marketer",
+					isMedicalWorker: false,
+					canSignMedicalRecords: false,
+					isActive: true,
+				},
+			]).onConflictDoNothing();
 			await db.insert(schema.patients).values({
 				id: patientId,
 				organizationId: orgA,
@@ -64,13 +88,18 @@ describe("Universal Intraoral 3D Scans Lifecycle & Ingestion Invariants", () => 
 		});
 
 		await withFixtureTenant(orgB, async () => {
-			await db.delete(intraoralScanSessions).where(eq(intraoralScanSessions.organizationId, orgB));
-			await db.delete(schema.patients).where(eq(schema.patients.organizationId, orgB));
-			await db.delete(schema.organizations).where(eq(schema.organizations.id, orgB));
-
 			await db.insert(schema.organizations).values({
 				id: orgB,
 				name: "Клиника 3D Сканирования Beta",
+			}).onConflictDoNothing();
+			await db.insert(schema.users).values({
+				id: orgBDoctorUserId,
+				organizationId: orgB,
+				fullName: "Врач 3D Сканирования Beta",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+				isActive: true,
 			}).onConflictDoNothing();
 			await db.insert(schema.patients).values({
 				id: patientBId,
@@ -84,10 +113,18 @@ describe("Universal Intraoral 3D Scans Lifecycle & Ingestion Invariants", () => 
 
 		const secret = authTokenSecret();
 
-		const doctorStaffToken = signToken(
-			{ role: "doctor", organizationId: orgA, userId: doctorUserId },
-			secret,
-		);
+		const doctorStaffToken = (
+			await issueStaffSession({
+				organizationId: orgA,
+				user: {
+					id: doctorUserId,
+					fullName: "Врач 3D Сканирования Alpha",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
 		const doctorClinicToken = signToken({ organizationId: orgA }, secret);
 		doctorHeaders = {
 			"x-organization-id": orgA,
@@ -95,20 +132,36 @@ describe("Universal Intraoral 3D Scans Lifecycle & Ingestion Invariants", () => 
 			"x-dente-clinic-token": doctorClinicToken,
 		};
 
-		const marketerStaffToken = signToken(
-			{ role: "marketer", organizationId: orgA, userId: marketerUserId },
-			secret,
-		);
+		const marketerStaffToken = (
+			await issueStaffSession({
+				organizationId: orgA,
+				user: {
+					id: marketerUserId,
+					fullName: "Маркетолог Alpha",
+					role: "marketer",
+					isMedicalWorker: false,
+					canSignMedicalRecords: false,
+				},
+			})
+		).staffToken;
 		marketerHeaders = {
 			"x-organization-id": orgA,
 			"x-dente-staff-token": marketerStaffToken,
 			"x-dente-clinic-token": doctorClinicToken,
 		};
 
-		const orgBStaffToken = signToken(
-			{ role: "doctor", organizationId: orgB, userId: doctorUserId },
-			secret,
-		);
+		const orgBStaffToken = (
+			await issueStaffSession({
+				organizationId: orgB,
+				user: {
+					id: orgBDoctorUserId,
+					fullName: "Врач 3D Сканирования Beta",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
 		const orgBClinicToken = signToken({ organizationId: orgB }, secret);
 		orgBDoctorHeaders = {
 			"x-organization-id": orgB,
@@ -118,19 +171,10 @@ describe("Universal Intraoral 3D Scans Lifecycle & Ingestion Invariants", () => 
 	});
 
 	after(async () => {
-		await withFixtureTenant(orgA, async () => {
-			await db.delete(intraoralScanSessions).where(eq(intraoralScanSessions.organizationId, orgA));
-			await db.delete(schema.visits).where(eq(schema.visits.organizationId, orgA));
-			await db.delete(schema.patients).where(eq(schema.patients.organizationId, orgA));
-			await db.delete(schema.organizations).where(eq(schema.organizations.id, orgA));
-		});
-
-		await withFixtureTenant(orgB, async () => {
-			await db.delete(intraoralScanSessions).where(eq(intraoralScanSessions.organizationId, orgB));
-			await db.delete(schema.patients).where(eq(schema.patients.organizationId, orgB));
-			await db.delete(schema.organizations).where(eq(schema.organizations.id, orgB));
-		});
-
+		invalidateStaffSessionCache(doctorUserId, orgA);
+		invalidateStaffSessionCache(marketerUserId, orgA);
+		invalidateStaffSessionCache(orgBDoctorUserId, orgB);
+		await purgeFixtureOrganizations([orgA, orgB]);
 		await app.close();
 	});
 

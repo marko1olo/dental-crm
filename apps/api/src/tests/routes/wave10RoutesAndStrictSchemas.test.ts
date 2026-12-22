@@ -69,32 +69,43 @@ import { registerMigrationValidationRoutes } from "../../routes/migrationRunRout
 import { staffCandidateSchema } from "../../routes/staff/staffSchemas.js";
 import { registerSyncRoutes } from "../../routes/sync/index.js";
 import { registerSystemMaintenanceRoutes } from "../../routes/systemRoutes/systemMaintenanceHandlers.js";
+import { organizations, users } from "../../db/schema.js";
 import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
-import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../../security/identity.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	STAFF_TOKEN_HEADER,
+} from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signBodySchema, verifyBodySchema } from "../../services/budget/budgetSchemas.js";
 import {
 	getLanMeshAutoJoinServiceForOrg,
 	resetLanMeshAutoJoinServiceForTest,
 } from "../../services/lanMeshAutoJoinService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
 
-const ORG_A = "11111111-1111-4111-8111-111111111111";
-const ORG_B = "22222222-2222-4222-8222-222222222222";
-const USER_A = "33333333-3333-4333-8333-333333333333";
+const NS = "wave10RedTeam";
+const ORG_A = fixtureUuid(NS, 1);
+const ORG_B = fixtureUuid(NS, 2);
+const USER_A = fixtureUuid(NS, 10);
+const DOCTOR_A = fixtureUuid(NS, 11);
 const TEST_SECRET = "wave10-redteam-auth-secret-".padEnd(48, "x");
 const TEST_ADMIN_SECRET = "wave10-redteam-admin-secret-".padEnd(36, "a");
 const TEST_SUPERADMIN_SECRET = "wave10-redteam-superadmin-secret-".padEnd(40, "s");
 const TEST_FLEXBE_SECRET = "wave10-redteam-flexbe-secret";
 
-function makeHeaders(organizationId: string, role = "owner"): Record<string, string> {
+let ownerTokenA = "";
+let doctorTokenA = "";
+
+function makeHeaders(organizationId: string, role: "owner" | "doctor" = "owner"): Record<string, string> {
 	return {
 		[CLINIC_TOKEN_HEADER]: signToken({ organizationId }, TEST_SECRET, 3600),
-		[STAFF_TOKEN_HEADER]: signToken(
-			{ organizationId, userId: USER_A, role },
-			TEST_SECRET,
-			3600,
-		),
-		"x-dente-admin-secret": TEST_ADMIN_SECRET,
+		[STAFF_TOKEN_HEADER]: role === "doctor" ? doctorTokenA : ownerTokenA,
 	};
 }
 
@@ -102,7 +113,7 @@ describe("Wave 10 Red Team: Remaining Routes, Multi-Tenant Isolation & Strict Sc
 	const originalEnv = { ...process.env };
 	let tempDir = "";
 
-	before(() => {
+	before(async () => {
 		process.env.NODE_ENV = "test";
 		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
 		process.env.DENTE_CLINICAL_ADMIN_SECRET = TEST_ADMIN_SECRET;
@@ -111,11 +122,82 @@ describe("Wave 10 Red Team: Remaining Routes, Multi-Tenant Isolation & Strict Sc
 		delete process.env.DENTE_DEV_ALLOW_HEADER_ORG;
 		resetAuthSecretCacheForTests();
 		tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "dente-wave10-"));
+
+		await purgeFixtureOrganizations([ORG_A, ORG_B]);
+		await withFixtureTenant(ORG_A, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: ORG_A,
+					name: "Wave 10 Clinic Alpha",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values([
+					{
+						id: USER_A,
+						organizationId: ORG_A,
+						fullName: "Владелец Wave10",
+						role: "owner",
+						isMedicalWorker: true,
+						canSignMedicalRecords: true,
+						isActive: true,
+					},
+					{
+						id: DOCTOR_A,
+						organizationId: ORG_A,
+						fullName: "Врач Wave10",
+						role: "doctor",
+						isMedicalWorker: true,
+						canSignMedicalRecords: true,
+						isActive: true,
+					},
+				])
+				.onConflictDoNothing();
+		});
+		await withFixtureTenant(ORG_B, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: ORG_B,
+					name: "Wave 10 Clinic Beta",
+				})
+				.onConflictDoNothing();
+		});
+
+		ownerTokenA = (
+			await issueStaffSession({
+				organizationId: ORG_A,
+				user: {
+					id: USER_A,
+					fullName: "Владелец Wave10",
+					role: "owner",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
+		doctorTokenA = (
+			await issueStaffSession({
+				organizationId: ORG_A,
+				user: {
+					id: DOCTOR_A,
+					fullName: "Врач Wave10",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
 	});
 
-	after(() => {
+	after(async () => {
 		resetOtaRuntimeState();
 		resetLanMeshAutoJoinServiceForTest();
+		invalidateStaffSessionCache(USER_A, ORG_A);
+		invalidateStaffSessionCache(DOCTOR_A, ORG_A);
+		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 		if (tempDir && fs.existsSync(tempDir)) {
 			fs.rmSync(tempDir, { recursive: true, force: true });
 		}
@@ -222,14 +304,7 @@ describe("Wave 10 Red Team: Remaining Routes, Multi-Tenant Isolation & Strict Sc
 			const doctorPublish = await app.inject({
 				method: "POST",
 				url: "/api/mobile/publish",
-				headers: {
-					[CLINIC_TOKEN_HEADER]: signToken({ organizationId: ORG_A }, TEST_SECRET, 3600),
-					[STAFF_TOKEN_HEADER]: signToken(
-						{ organizationId: ORG_A, userId: USER_A, role: "doctor" },
-						TEST_SECRET,
-						3600,
-					),
-				},
+				headers: makeHeaders(ORG_A, "doctor"),
 				payload: { version: "9.9.9" },
 			});
 			assert.equal(doctorPublish.statusCode, 403);
@@ -371,14 +446,7 @@ describe("Wave 10 Red Team: Remaining Routes, Multi-Tenant Isolation & Strict Sc
 
 		try {
 			// R07: Non-superadmin doctor without admin secret must get 403
-			const doctorHeaders = {
-				[CLINIC_TOKEN_HEADER]: signToken({ organizationId: ORG_A }, TEST_SECRET, 3600),
-				[STAFF_TOKEN_HEADER]: signToken(
-					{ organizationId: ORG_A, userId: USER_A, role: "doctor" },
-					TEST_SECRET,
-					3600,
-				),
-			};
+			const doctorHeaders = makeHeaders(ORG_A, "doctor");
 			const verifyForbidden = await app.inject({
 				method: "GET",
 				url: "/api/system/persistence/verify",

@@ -127,7 +127,6 @@ function resolveSafeConsentOrigin(request: FastifyRequest): string {
 
 const CONSENTS_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 export async function register(app: FastifyInstance) {
@@ -574,7 +573,7 @@ export async function register(app: FastifyInstance) {
 					success: true,
 					verificationLevel,
 					integrityHash: effectiveHash,
-					message: "Согласие успешно подписано и зарегистрировано в медицинской карте.",
+					message: "Согласие подписано и зарегистрировано в медицинской карте.",
 					consent: result,
 				});
 			} catch (error) {

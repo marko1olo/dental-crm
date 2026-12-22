@@ -5,7 +5,6 @@ import { TelegramAccountService } from "../../services/telegram/TelegramAccountS
 
 const TELEGRAM_ACCOUNT_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 };
 
 export function registerTelegramAccountVerifyCodeRoute(app: FastifyInstance) {
@@ -66,7 +65,7 @@ export function registerTelegramAccountVerifyCodeRoute(app: FastifyInstance) {
 				connected: true,
 				requires2fa: false,
 				account: result.account,
-				message: "Аккаунт Telegram успешно подключен.",
+				message: "Аккаунт Telegram подключен.",
 			});
 		},
 	});

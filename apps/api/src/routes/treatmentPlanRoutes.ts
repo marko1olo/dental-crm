@@ -1,5 +1,5 @@
 import { isValidUuid } from "@dental/shared";
-import type { FastifyPluginAsync, FastifyRequest } from "fastify";
+import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { defineTenantMutation, defineTenantQuery } from "../core/routeFactories.js";
 import { treatmentPlanQuerySchema } from "./treatmentPlan/pipelineTypes.js";
@@ -48,7 +48,6 @@ export const dropoutRecallBodySchema = z.object({
 
 const TREATMENT_PLAN_READ_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const TREATMENT_PLAN_WRITE_PERMISSION = {
@@ -57,8 +56,11 @@ const TREATMENT_PLAN_WRITE_PERMISSION = {
 
 const TREATMENT_PLAN_WRITE_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
+
+const treatmentPlanIdParamsSchema = z.object({ id: z.string() });
+const treatmentPlanPatientParamsSchema = z.object({ patientId: z.string() });
+const treatmentPlanStageParamsSchema = z.object({ id: z.string(), stageId: z.string() });
 
 export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 	// 0a. GET /api/treatment-plans/:id — Получение плана лечения по ID со связями
@@ -69,8 +71,9 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 			path: "/api/treatment-plans/:id",
 			permission: "clinical.read",
 			authOptions: TREATMENT_PLAN_READ_AUTH,
-			query: async ({ req, reply, organizationId, tx }) =>
-				handleGetTreatmentPlanById(req as FastifyRequest<{ Params: { id: string } }>, reply, organizationId, tx),
+			paramsSchema: treatmentPlanIdParamsSchema,
+			query: async ({ req, reply, organizationId, tx, params }) =>
+				handleGetTreatmentPlanById(req, reply, organizationId, tx, params.id),
 		});
 	}
 
@@ -87,8 +90,9 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 				path,
 				permission: "clinical.read",
 				authOptions: TREATMENT_PLAN_READ_AUTH,
-				query: async ({ req, reply, organizationId, tx }) =>
-					handleListPatientTreatmentPlans(req as FastifyRequest<{ Params: { patientId: string } }>, reply, organizationId, tx),
+				paramsSchema: treatmentPlanPatientParamsSchema,
+				query: async ({ req, reply, organizationId, tx, params }) =>
+					handleListPatientTreatmentPlans(req, reply, organizationId, tx, params.patientId),
 			});
 		}
 	}
@@ -101,8 +105,9 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 			permission: TREATMENT_PLAN_WRITE_PERMISSION,
 			authOptions: TREATMENT_PLAN_WRITE_AUTH,
 			idempotency: "optional_header",
-			execute: async ({ req, reply, organizationId, tx }) =>
-				handleUpsertPatientTreatmentPlan(req as FastifyRequest<{ Params: { patientId: string } }>, reply, organizationId, tx),
+			paramsSchema: treatmentPlanPatientParamsSchema,
+			execute: async ({ req, reply, organizationId, tx, params }) =>
+				handleUpsertPatientTreatmentPlan(req, reply, organizationId, tx, params.patientId),
 		});
 	}
 
@@ -146,8 +151,9 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 		permission: TREATMENT_PLAN_WRITE_PERMISSION,
 		authOptions: TREATMENT_PLAN_WRITE_AUTH,
 		idempotency: "optional_header",
-		execute: async ({ req, reply, organizationId, tx }) =>
-			handleCreateBudgetLink(req as FastifyRequest<{ Params: { id: string } }>, reply, organizationId, tx),
+		paramsSchema: treatmentPlanIdParamsSchema,
+		execute: async ({ req, reply, organizationId, tx, params }) =>
+			handleCreateBudgetLink(req, reply, organizationId, tx, params.id),
 	});
 
 	// 3. POST /api/treatment-plans — Создание плана лечения с этапами и процедурами
@@ -169,8 +175,9 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 		permission: TREATMENT_PLAN_WRITE_PERMISSION,
 		authOptions: TREATMENT_PLAN_WRITE_AUTH,
 		idempotency: "optional_header",
-		execute: async ({ req, reply, organizationId, tx }) =>
-			handleUpdateTreatmentPlanStage(req as FastifyRequest<{ Params: { id: string; stageId: string } }>, reply, organizationId, tx),
+		paramsSchema: treatmentPlanStageParamsSchema,
+		execute: async ({ req, reply, organizationId, tx, params }) =>
+			handleUpdateTreatmentPlanStage(req, reply, organizationId, tx, params.id, params.stageId),
 	});
 
 	// 5. POST /api/treatment-plans/:id/sign-pep — Подписание плана через ПЭП (СМС / QR-код)
@@ -180,8 +187,9 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 		permission: TREATMENT_PLAN_WRITE_PERMISSION,
 		authOptions: TREATMENT_PLAN_WRITE_AUTH,
 		idempotency: "optional_header",
-		execute: async ({ req, reply, organizationId, tx }) =>
-			handleSignTreatmentPlanPep(req as FastifyRequest<{ Params: { id: string } }>, reply, organizationId, tx),
+		paramsSchema: treatmentPlanIdParamsSchema,
+		execute: async ({ req, reply, organizationId, tx, params }) =>
+			handleSignTreatmentPlanPep(req, reply, organizationId, tx, params.id),
 	});
 
 	// 6. PATCH /api/treatment-plans/:id — Обновление плана лечения
@@ -191,8 +199,9 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 		permission: TREATMENT_PLAN_WRITE_PERMISSION,
 		authOptions: TREATMENT_PLAN_WRITE_AUTH,
 		idempotency: "optional_header",
-		execute: async ({ req, reply, organizationId, tx }) =>
-			handleUpdateTreatmentPlan(req as FastifyRequest<{ Params: { id: string } }>, reply, organizationId, tx),
+		paramsSchema: treatmentPlanIdParamsSchema,
+		execute: async ({ req, reply, organizationId, tx, params }) =>
+			handleUpdateTreatmentPlan(req, reply, organizationId, tx, params.id),
 	});
 
 	// 6b. PATCH /api/treatment-plans/:id/status — Обновление статуса плана лечения
@@ -202,8 +211,9 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 		permission: TREATMENT_PLAN_WRITE_PERMISSION,
 		authOptions: TREATMENT_PLAN_WRITE_AUTH,
 		idempotency: "optional_header",
-		execute: async ({ req, reply, organizationId, tx }) =>
-			handleUpdateTreatmentPlanStatus(req as FastifyRequest<{ Params: { id: string } }>, reply, organizationId, tx),
+		paramsSchema: treatmentPlanIdParamsSchema,
+		execute: async ({ req, reply, organizationId, tx, params }) =>
+			handleUpdateTreatmentPlanStatus(req, reply, organizationId, tx, params.id),
 	});
 
 	// 7. POST /api/treatment-plans/:id/approve — Утверждение плана лечения
@@ -213,8 +223,9 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 		permission: TREATMENT_PLAN_WRITE_PERMISSION,
 		authOptions: TREATMENT_PLAN_WRITE_AUTH,
 		idempotency: "optional_header",
-		execute: async ({ req, reply, organizationId, tx }) =>
-			handleApproveTreatmentPlan(req as FastifyRequest<{ Params: { id: string } }>, reply, organizationId, tx),
+		paramsSchema: treatmentPlanIdParamsSchema,
+		execute: async ({ req, reply, organizationId, tx, params }) =>
+			handleApproveTreatmentPlan(req, reply, organizationId, tx, params.id),
 	});
 
 	// 8. POST /api/v1/treatment-plans/:id/transition-stage — Перемещение плана между этапами воронки
@@ -225,8 +236,9 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 		permission: TREATMENT_PLAN_WRITE_PERMISSION,
 		authOptions: TREATMENT_PLAN_WRITE_AUTH,
 		idempotency: "optional_header",
-		execute: async ({ req, reply, organizationId, tx }) =>
-			handleStageTransition(req as FastifyRequest<{ Params: { id: string } }>, reply, organizationId, tx),
+		paramsSchema: treatmentPlanIdParamsSchema,
+		execute: async ({ req, reply, organizationId, tx, params }) =>
+			handleStageTransition(req, reply, organizationId, tx, params.id),
 	});
 
 	// 9. POST /api/v1/treatment-plans/dropout-prevention/run — Пакетная генерация задач куратора по анти-отвалу (14–21д)

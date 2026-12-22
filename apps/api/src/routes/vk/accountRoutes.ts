@@ -12,7 +12,6 @@ import { connectAccountSchema } from "./schemas.js";
 
 const VK_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 export function registerVkAccountRoutes(server: FastifyInstance): void {

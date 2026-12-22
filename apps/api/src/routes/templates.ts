@@ -101,9 +101,8 @@ type DentalSpecialty = (typeof DENTAL_SPECIALTIES)[number];
 function resolveTemplateSpecialty(val: unknown): DentalSpecialty {
 	if (typeof val === "string") {
 		const normalized = val.trim().toLowerCase();
-		if ((DENTAL_SPECIALTIES as readonly string[]).includes(normalized)) {
-			return normalized as DentalSpecialty;
-		}
+		const match = DENTAL_SPECIALTIES.find((s) => s === normalized);
+		if (match) return match;
 	}
 	return "universal";
 }
@@ -133,7 +132,6 @@ export default async function registerTemplateRoutes(app: FastifyInstance) {
 		permission: { anyOf: ["clinical.read", "settings.read"] },
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 			missingOrgPayload: {
 				error: "OrgRequired",
 				message: TEMPLATES_CLINIC_UNKNOWN_LIST_MESSAGE,
@@ -180,7 +178,6 @@ export default async function registerTemplateRoutes(app: FastifyInstance) {
 		permission: { anyOf: ["clinical.write", "settings.write"] },
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 			missingOrgPayload: {
 				error: "OrgRequired",
 				message: TEMPLATES_CLINIC_UNKNOWN_CREATE_MESSAGE,
@@ -243,7 +240,6 @@ export default async function registerTemplateRoutes(app: FastifyInstance) {
 		permission: { anyOf: ["clinical.write", "settings.write"] },
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 			missingOrgPayload: {
 				error: "OrgRequired",
 				message: TEMPLATES_CLINIC_UNKNOWN_SEED_MESSAGE,

@@ -31,7 +31,6 @@ import { acceptanceWaybillBodySchema } from "../types.js";
 
 const INVENTORY_WRITE_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 // =========================================================================
@@ -63,8 +62,12 @@ export const handleAcceptanceWaybillRequest = async (
 
 	const data = parsed.data;
 	const identity = getRequestIdentity(request);
-	const userContext = request.user as { id?: string } | undefined;
-	const effectiveUserId = identity.userId ?? userContext?.id ?? null;
+	const rawUserId =
+		request.user && typeof request.user === "object"
+			? Reflect.get(request.user, "id")
+			: undefined;
+	const effectiveUserId =
+		identity.userId ?? (typeof rawUserId === "string" ? rawUserId : null);
 	const rawIdempotencyHeader = request.headers["idempotency-key"];
 	const idempotencyKey =
 		(typeof rawIdempotencyHeader === "string" && rawIdempotencyHeader.trim().length > 0

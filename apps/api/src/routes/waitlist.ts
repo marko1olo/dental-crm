@@ -61,7 +61,6 @@ export async function registerWaitlistRoutes(
 ): Promise<void> {
 	const authOptions = {
 		allowClinicTokenWithoutStaff: true,
-		allowAdminSecretBypass: true,
 	} as const;
 
 	/**

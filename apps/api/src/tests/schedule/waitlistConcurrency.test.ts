@@ -16,7 +16,6 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../../db/client.js";
 import {
 	appointments,
 	appointmentWaitlists,
@@ -30,6 +29,8 @@ import { registerAppointmentsRoutes } from "../../routes/appointments.js";
 import { registerWaitlistRoutes } from "../../routes/waitlist.js";
 import { registerWaitlistMatchRoutes } from "../../routes/waitlistMatches.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -54,15 +55,9 @@ const WAITLIST_ENTRY_A = fixtureUuid(FIXTURE, 30);
 const WAITLIST_ENTRY_B = fixtureUuid(FIXTURE, 31);
 
 const clinicToken = signToken({ organizationId: ORG_ID }, authTokenSecret());
-const staffToken = signToken(
-	{ organizationId: ORG_ID, userId: DOCTOR_ID, role: "doctor" },
-	authTokenSecret(),
-);
-
-const HEADERS = {
+let HEADERS: Record<string, string> = {
 	"x-organization-id": ORG_ID,
 	"x-dente-clinic-token": clinicToken,
-	"x-dente-staff-token": staffToken,
 };
 
 function futureSlot(daysAhead: number, hour: number): Date {
@@ -110,6 +105,9 @@ describe("PostgreSQL 18 Waitlist & Hot-Slot ACID Concurrency Protection", () => 
 						organizationId: ORG_ID,
 						fullName: "Д-р Смирнов А. В.",
 						role: "doctor",
+						isMedicalWorker: true,
+						canSignMedicalRecords: true,
+						isActive: true,
 					})
 					.onConflictDoNothing();
 
@@ -213,6 +211,21 @@ describe("PostgreSQL 18 Waitlist & Hot-Slot ACID Concurrency Protection", () => 
 						},
 					});
 			});
+			const issued = await issueStaffSession({
+				organizationId: ORG_ID,
+				user: {
+					id: DOCTOR_ID,
+					fullName: "Д-р Смирнов А. В.",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			});
+			HEADERS = {
+				"x-organization-id": ORG_ID,
+				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": issued.staffToken,
+			};
 		} catch (error) {
 			if (!isDatabaseUnavailable(error)) throw error;
 			databaseAvailable = false;
@@ -220,6 +233,7 @@ describe("PostgreSQL 18 Waitlist & Hot-Slot ACID Concurrency Protection", () => 
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(DOCTOR_ID, ORG_ID);
 		if (databaseAvailable) {
 			await purgeFixtureOrganizations([ORG_ID]);
 		}
@@ -261,10 +275,12 @@ describe("PostgreSQL 18 Waitlist & Hot-Slot ACID Concurrency Protection", () => 
 		assert.equal(waitlistUpdated.status, "fulfilled");
 
 		// Проверяем прямое состояние в PostgreSQL 18
-		const [dbAppt] = await db
-			.select()
-			.from(appointments)
-			.where(and(eq(appointments.id, FREED_SLOT_ID), eq(appointments.organizationId, ORG_ID)));
+		const [dbAppt] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(appointments)
+				.where(and(eq(appointments.id, FREED_SLOT_ID), eq(appointments.organizationId, ORG_ID))),
+		);
 		assert.equal(dbAppt?.status, "planned");
 		assert.equal(dbAppt?.patientId, PATIENT_A);
 	});
@@ -293,10 +309,12 @@ describe("PostgreSQL 18 Waitlist & Hot-Slot ACID Concurrency Protection", () => 
 		);
 
 		// Проверяем, что в базе данных остался Кандидат А (никаких перезаписей при гонке)
-		const [dbAppt] = await db
-			.select()
-			.from(appointments)
-			.where(and(eq(appointments.id, FREED_SLOT_ID), eq(appointments.organizationId, ORG_ID)));
+		const [dbAppt] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(appointments)
+				.where(and(eq(appointments.id, FREED_SLOT_ID), eq(appointments.organizationId, ORG_ID))),
+		);
 		assert.equal(dbAppt?.patientId, PATIENT_A);
 		assert.equal(dbAppt?.status, "planned");
 	});

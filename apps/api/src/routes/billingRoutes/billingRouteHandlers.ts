@@ -2,6 +2,7 @@ import { createPaymentSchema } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
+import { paymentValidationDetail } from "./fiscalReceiptService.js";
 import { handleGetBillingPayments } from "./handlers/billingPaymentsHandler.js";
 import { invoicePayHandler } from "./handlers/invoicePayWrapper.js";
 import { handleCreatePayment } from "./handlers/paymentCreateHandler.js";
@@ -26,7 +27,6 @@ const billingPaymentMutationSchema = {
 // Read endpoints may accept clinic tokens without a staff session.
 const BILLING_READ_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 // Money mutations (finance.write) must never pass through the admin-secret header
@@ -74,6 +74,7 @@ export async function registerBillingRoutes(app: FastifyInstance): Promise<void>
 			idempotency: "domain_managed",
 			bodySchema: createPaymentSchema,
 			validationErrorCode: "BillingValidationError",
+			validationErrorMessage: paymentValidationDetail,
 			handler: async ({ organizationId, tx, request, reply }) =>
 				handleCreatePayment(request, reply, undefined, { organizationId, tx }),
 		});

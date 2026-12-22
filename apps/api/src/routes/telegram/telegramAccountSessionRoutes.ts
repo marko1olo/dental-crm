@@ -5,7 +5,6 @@ import { TelegramAccountService } from "../../services/telegram/TelegramAccountS
 
 const TELEGRAM_ACCOUNT_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 };
 
 const disconnectAccountBodySchema = z
@@ -69,7 +68,7 @@ export function registerTelegramAccountSessionRoutes(app: FastifyInstance) {
 			return reply.code(200).send({
 				ok: true,
 				disconnected: true,
-				message: "Личный аккаунт Telegram успешно отключен.",
+				message: "Личный аккаунт Telegram отключен.",
 			});
 		},
 	});

@@ -25,6 +25,7 @@
 import { isDesktopApp, watchDesktopDicomFolder } from "../../native/desktopBridge.js";
 import { VisiographPacsWatcherService } from "./visiographPacsWatcher.js";
 import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler.js";
+import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders.js";
 import { isDemoShowcaseMode } from "../../lib/demoMode.js";
 import { logger } from "../../utils/logger.js";
 
@@ -223,7 +224,7 @@ export const HARDWARE_PRESETS: readonly HardwarePreset[] = [
 		protocolLabel: "Папка автозахвата снимков",
 		protocolTemplate: '"{exe}"',
 		supportedExtensions: [".dcm", ".dicom", ".png", ".tif"],
-		description: "Инновационные счетно-фотонные датчики прямого преобразования с разрешением до 33 пар линий/мм",
+		description: "Счётно-фотонные датчики прямого преобразования с разрешением до 33 пар линий/мм",
 		manufacturerCountry: "Китай",
 		badgeText: "Photon Counting",
 	},
@@ -619,7 +620,7 @@ export async function testHardwareConnection(
 	try {
 		const queryUrl = `/api/hardware/sensor-status?modelId=${encodeURIComponent(config.presetId)}&hotFolder=${encodeURIComponent(trimmed)}`;
 		const resp = await fetch(queryUrl, {
-			headers: { Accept: "application/json" },
+			headers: denteClinicalReadHeaders({ Accept: "application/json" }),
 			signal: typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(1500) : null,
 		});
 

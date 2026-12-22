@@ -28,7 +28,6 @@ import { signToken, verifyToken } from "../../utils/cryptoHelper.js";
 import { resolveLanCaCertificateMaterial } from "./lanCaRoutes.js";
 
 export const lanAuthOptions = {
-	allowAdminSecretBypass: true,
 	allowClinicTokenWithoutStaff: true,
 } as const;
 

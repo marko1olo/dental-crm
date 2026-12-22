@@ -10,6 +10,7 @@ import {
 import {
 	communicationTemplates,
 	implantIsqMeasurements,
+	invoiceItems,
 	organizations,
 	patientImplantInstallations,
 	patientInvoices,
@@ -33,11 +34,13 @@ import { registerTemplateAndSettingsRoutes } from "../../routes/outbox/templateA
 import { publicBudgetRoutes } from "../../routes/publicBudgetRoutes.js";
 import registerTemplateRoutes from "../../routes/templates.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
 import { PortalBudgetService } from "../../services/portalBudgetService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
 	isDatabaseUnavailable,
+	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
@@ -67,23 +70,9 @@ describe("P1 AuditDoors, Session Revocation, ACID & Contract Regression", () => 
 	let budgetToken = "";
 
 	async function cleanupFixtures() {
-		await withFixtureTenant(ORG_ID, async (tx) => {
-			await tx.delete(portalBudgetTokens).where(eq(portalBudgetTokens.organizationId, ORG_ID));
-			await tx.delete(implantIsqMeasurements).where(eq(implantIsqMeasurements.organizationId, ORG_ID));
-			await tx.delete(warrantyCertificates).where(eq(warrantyCertificates.organizationId, ORG_ID));
-			await tx.delete(toothStateHistory).where(eq(toothStateHistory.organizationId, ORG_ID));
-			await tx.delete(toothStates).where(eq(toothStates.organizationId, ORG_ID));
-			await tx.delete(patientImplantInstallations).where(eq(patientImplantInstallations.organizationId, ORG_ID));
-			await tx.delete(payments).where(eq(payments.organizationId, ORG_ID));
-			await tx.delete(treatmentItems).where(eq(treatmentItems.organizationId, ORG_ID));
-			await tx.delete(patientInvoices).where(eq(patientInvoices.organizationId, ORG_ID));
-			await tx.delete(treatmentPlans).where(eq(treatmentPlans.organizationId, ORG_ID));
-			await tx.delete(visits).where(eq(visits.organizationId, ORG_ID));
-			await tx.delete(protocolTemplates).where(eq(protocolTemplates.organizationId, ORG_ID));
-			await tx.delete(communicationTemplates).where(eq(communicationTemplates.organizationId, ORG_ID));
-			await tx.delete(patients).where(eq(patients.organizationId, ORG_ID));
-			await tx.delete(users).where(eq(users.organizationId, ORG_ID));
-		});
+		invalidateStaffSessionCache(DOCTOR_ID, ORG_ID);
+		invalidateStaffSessionCache(MARKETER_ID, ORG_ID);
+		await purgeFixtureOrganizations([ORG_ID]);
 	}
 
 	before(async () => {
@@ -263,8 +252,8 @@ describe("P1 AuditDoors, Session Revocation, ACID & Contract Regression", () => 
 		}
 	});
 
-	test("1. verifyActiveStaffSession rejects revoked/mismatched & null-session tokens when active session exists", async (t) => {
-		if (!dbAvailable) return t.skip("DB unavailable");
+	test("1. verifyActiveStaffSession rejects revoked/mismatched & null-session tokens when active session exists", async () => {
+		assert.ok(dbAvailable, "DB unavailable");
 
 		const prevReads = process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS;
 		const prevMutations = process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS;
@@ -302,8 +291,8 @@ describe("P1 AuditDoors, Session Revocation, ACID & Contract Regression", () => 
 		}
 	});
 
-	test("2. GET /api/templates and GET /api/communications/templates are 100% read-only (0 DB inserts)", async (t) => {
-		if (!dbAvailable) return t.skip("DB unavailable");
+	test("2. GET /api/templates and GET /api/communications/templates are 100% read-only (0 DB inserts)", async () => {
+		assert.ok(dbAvailable, "DB unavailable");
 
 		const tplRes = await app.inject({
 			method: "GET",
@@ -338,8 +327,8 @@ describe("P1 AuditDoors, Session Revocation, ACID & Contract Regression", () => 
 		assert.equal(counts.cCount, 0);
 	});
 
-	test("3. publicBudgetRoutes GET is read-only; POST /view persists viewed status & viewedAt", async (t) => {
-		if (!dbAvailable) return t.skip("DB unavailable");
+	test("3. publicBudgetRoutes GET is read-only; POST /view persists viewed status & viewedAt", async () => {
+		assert.ok(dbAvailable, "DB unavailable");
 
 		const getRes = await app.inject({
 			method: "GET",
@@ -409,8 +398,8 @@ describe("P1 AuditDoors, Session Revocation, ACID & Contract Regression", () => 
 		assert.equal(JSON.parse(res.body).error, "ValidationError");
 	});
 
-	test("6. refund reconciler leaves treatmentItems completed on partial refund and reverts to approved on 100% refund", async (t) => {
-		if (!dbAvailable) return t.skip("DB unavailable");
+	test("6. refund reconciler leaves treatmentItems completed on partial refund and reverts to approved on 100% refund", async () => {
+		assert.ok(dbAvailable, "DB unavailable");
 
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			await tx.insert(payments).values({
@@ -449,8 +438,8 @@ describe("P1 AuditDoors, Session Revocation, ACID & Contract Regression", () => 
 		});
 	});
 
-	test("7. implant installation route persists distinct per-tooth serial/lot/ISQ without synthetic -T suffixes", async (t) => {
-		if (!dbAvailable) return t.skip("DB unavailable");
+	test("7. implant installation route persists distinct per-tooth serial/lot/ISQ without synthetic -T suffixes", async () => {
+		assert.ok(dbAvailable, "DB unavailable");
 
 		const payload = {
 			patientId: PATIENT_ID,

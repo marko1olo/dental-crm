@@ -10,10 +10,7 @@ import { communicationEvents } from "../../db/schema.js";
 import { requireVerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 
 export async function handleListMissedCalls(
-	request: FastifyRequest<{
-		Params: { organizationId?: string };
-		Querystring: { cursor?: string; limit?: number; onlyOpen?: boolean };
-	}>,
+	request: FastifyRequest,
 	reply: FastifyReply,
 	ctx?: { organizationId: string; tx?: TenantDb },
 ) {
@@ -23,13 +20,16 @@ export async function handleListMissedCalls(
 			request,
 			reply,
 			{ anyOf: ["communications.read", "clinical.read"] },
-			{ allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
+			{ allowClinicTokenWithoutStaff: true },
 		);
 		if (!verified) return;
 		orgId = verified.organizationId;
 	}
 
-	const rawOrgId = request.params?.organizationId;
+	const paramsObj = request.params && typeof request.params === "object" ? request.params : null;
+	const rawOrgId = paramsObj && "organizationId" in paramsObj && typeof paramsObj.organizationId === "string"
+		? paramsObj.organizationId
+		: undefined;
 	if (rawOrgId && rawOrgId !== orgId) {
 		return reply.code(403).send({
 			error: "Forbidden",
@@ -37,13 +37,17 @@ export async function handleListMissedCalls(
 		});
 	}
 
-	const limit = Math.min(100, Math.max(1, Math.floor(Number(request.query.limit) || 20)));
+	const queryObj = request.query && typeof request.query === "object" ? request.query : null;
+	const rawLimit = queryObj && "limit" in queryObj ? queryObj.limit : undefined;
+	const rawCursor = queryObj && "cursor" in queryObj && typeof queryObj.cursor === "string" ? queryObj.cursor : undefined;
+	const rawOnlyOpen = queryObj && "onlyOpen" in queryObj ? queryObj.onlyOpen : undefined;
+	const limit = Math.min(100, Math.max(1, Math.floor(Number(rawLimit) || 20)));
 	const cursorCond = buildDescTimestampIdKeysetCondition(
 		communicationEvents.createdAt,
 		communicationEvents.id,
-		decodeTimestampIdCursor(request.query.cursor),
+		decodeTimestampIdCursor(rawCursor),
 	);
-	const onlyOpen = request.query.onlyOpen !== false;
+	const onlyOpen = rawOnlyOpen !== false;
 
 	const runQuery = async (tx: TenantDb) => {
 		const conditions = [

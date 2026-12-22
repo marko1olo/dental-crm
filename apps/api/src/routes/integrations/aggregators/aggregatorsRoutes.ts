@@ -516,12 +516,12 @@ export async function registerAggregatorsRouteEndpoints(
 		},
 	});
 
-	// 8. ROI и сквозная аналитика по каналам агрегаторов
+	// 8. ROI и сквозная аналитика по каналам агрегаторов (Мандат 8n: только роли с analytics.pnl)
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/integrations/aggregators/roi",
-		permission: { anyOf: ["analytics.read", "settings.read"] },
-		authOptions: AGGREGATORS_AUTH_OPTIONS,
+		permission: "analytics.pnl",
+		authOptions: { requireStaffToken: true },
 		querySchema: aggregatorRoiQuerySchema,
 		handler: async ({ tx, organizationId, query }) => {
 			const report = await computeAggregatorRoiReportInTx(

@@ -327,18 +327,9 @@ export async function authorizeAndConsumeBulkExport(params: {
 		};
 	}
 
-	if (principal.authMode === "admin_secret") {
-		return {
-			allowed: true,
-			stepupUsed: false,
-			approvalId: null,
-			watermarkPdfExports: meta.resolved.policy.watermarkPdfExports,
-			actorFullName: "Системный администратор",
-			timezone: meta.timezone,
-		};
-	}
-
-	if (principal.role !== "owner") {
+	const isVerifiedInteractivePrincipal =
+		principal.authMode === "staff_token" || principal.authMode === "demo_showcase";
+	if (!isVerifiedInteractivePrincipal || principal.role !== "owner") {
 		if (principal.userId) {
 			await persistIncidentAndNotifyOwnerAsync({
 				organizationId,

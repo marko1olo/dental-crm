@@ -86,7 +86,6 @@ export async function registerTemplateManagerRoutes(
 		permission: "communications.read",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId: orgId, reply }) => {

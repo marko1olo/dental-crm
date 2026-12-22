@@ -11,7 +11,6 @@ import { handleSipFailover, handleSipStatus } from "./sip/handleSipStatusAndFail
 
 const SIP_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 };
 
 export const telephonySipRoutes: FastifyPluginAsync = async (server) => {
@@ -22,11 +21,7 @@ export const telephonySipRoutes: FastifyPluginAsync = async (server) => {
 		permission: { anyOf: ["communications.read", "schedule.read", "clinical.read"] },
 		authOptions: SIP_AUTH,
 		handler: async ({ organizationId, principal, request, reply }) =>
-			handleSipCredentials(
-				request as Parameters<typeof handleSipCredentials>[0],
-				reply,
-				{ organizationId, userId: principal.userId },
-			),
+			handleSipCredentials(request, reply, { organizationId, userId: principal.userId }),
 	});
 
 	// Gateway Status (TCP socket probing outside PG TX)
@@ -36,7 +31,7 @@ export const telephonySipRoutes: FastifyPluginAsync = async (server) => {
 		permission: { anyOf: ["communications.read", "settings.read", "clinical.read"] },
 		authOptions: SIP_AUTH,
 		handler: async ({ organizationId, request, reply }) =>
-			handleSipStatus(request as Parameters<typeof handleSipStatus>[0], reply, organizationId),
+			handleSipStatus(request, reply, organizationId),
 	});
 
 	// Failover (TCP socket probing outside PG TX)
@@ -46,7 +41,7 @@ export const telephonySipRoutes: FastifyPluginAsync = async (server) => {
 		permission: { anyOf: ["communications.write", "schedule.write", "settings.write"] },
 		authOptions: SIP_AUTH,
 		handler: async ({ organizationId, request, reply }) =>
-			handleSipFailover(request as Parameters<typeof handleSipFailover>[0], reply, organizationId),
+			handleSipFailover(request, reply, organizationId),
 	});
 
 	// Asterisk AMI / ARI
@@ -57,12 +52,7 @@ export const telephonySipRoutes: FastifyPluginAsync = async (server) => {
 		authOptions: SIP_AUTH,
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId, request, reply }) =>
-			handleAsteriskAmiEvent(
-				request as Parameters<typeof handleAsteriskAmiEvent>[0],
-				reply,
-				organizationId,
-				tx,
-			),
+			handleAsteriskAmiEvent(request, reply, organizationId, tx),
 	});
 
 	// SIP Transfer (external PBX AMI / Cloud HTTP outside PG TX)
@@ -72,10 +62,6 @@ export const telephonySipRoutes: FastifyPluginAsync = async (server) => {
 		permission: { anyOf: ["communications.write", "schedule.write"] },
 		authOptions: SIP_AUTH,
 		handler: async ({ organizationId, principal, request, reply }) =>
-			handleSipCallTransfer(
-				request as Parameters<typeof handleSipCallTransfer>[0],
-				reply,
-				{ organizationId, userId: principal.userId },
-			),
+			handleSipCallTransfer(request, reply, { organizationId, userId: principal.userId }),
 	});
 };

@@ -87,7 +87,6 @@ export async function registerMediaHandlerRoutes(
 		permission: "communications.write",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		bodyLimit: 24 * 1024 * 1024,
 		schema: {

@@ -42,7 +42,6 @@ export async function registerV3B5FleetRoutes(
 		permission: "system.it_admin",
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ tx, organizationId }) => {
 			const nodes = await listFleetNodesInTx(tx, organizationId);
@@ -56,7 +55,6 @@ export async function registerV3B5FleetRoutes(
 		permission: "system.it_admin",
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "optional_header",
 		bodySchema: registerFleetNodeSchema,
@@ -191,7 +189,6 @@ export async function registerV3B5FleetRoutes(
 		permission: "system.it_admin",
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		querySchema: listRunsQuerySchema,
 		handler: async ({ tx, organizationId, query }) => {
@@ -210,7 +207,6 @@ export async function registerV3B5FleetRoutes(
 		permission: "system.it_admin",
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		bodySchema: triggerRestoreDrillBodySchema,
 		handler: async ({ organizationId, body, reply }) => {

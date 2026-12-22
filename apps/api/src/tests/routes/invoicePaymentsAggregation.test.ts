@@ -12,9 +12,10 @@
 
 import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
-import { randomBytes } from "node:crypto";
-import { organizations, patientInvoices, patients, payments } from "../../db/schema.js";
+import { organizations, patientInvoices, patients, payments, users } from "../../db/schema.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import { handleListInvoices } from "../../routes/invoiceRoutes/handlers/listInvoicesHandler.js";
 import {
@@ -72,21 +73,6 @@ describe("Invoice Payments Aggregation SSOT (Mandate 8bm)", () => {
 		const payment2Id = fixtureUuid("invAgg", 5);
 		const staffUserId = fixtureUuid("invAgg", 6);
 
-		const adminSecret = randomBytes(32).toString("base64url");
-		process.env.DENTE_CLINICAL_ADMIN_SECRET = adminSecret;
-
-		const headers = {
-			"x-dente-clinic-token": signToken(
-				{ organizationId: orgId },
-				authTokenSecret(),
-			),
-			"x-dente-staff-token": signToken(
-				{ organizationId: orgId, userId: staffUserId, role: "owner" },
-				authTokenSecret(),
-			),
-			"x-dente-admin-secret": adminSecret,
-		};
-
 		await purgeFixtureOrganizations([orgId]);
 
 		try {
@@ -94,6 +80,13 @@ describe("Invoice Payments Aggregation SSOT (Mandate 8bm)", () => {
 				await tx.insert(organizations).values({
 					id: orgId,
 					name: "Клиника Финансовых Агрегаций Тест",
+				});
+				await tx.insert(users).values({
+					id: staffUserId,
+					organizationId: orgId,
+					fullName: "Владелец Агрегации",
+					role: "owner",
+					isActive: true,
 				});
 				await tx.insert(patients).values({
 					id: patientId,
@@ -109,6 +102,23 @@ describe("Invoice Payments Aggregation SSOT (Mandate 8bm)", () => {
 					totalPriceKopecks: 500000n,
 				});
 			});
+
+			const staffSession = await issueStaffSession({
+				organizationId: orgId,
+				user: {
+					id: staffUserId,
+					fullName: "Владелец Агрегации",
+					role: "owner",
+				},
+			});
+
+			const headers = {
+				"x-dente-clinic-token": signToken(
+					{ organizationId: orgId },
+					authTokenSecret(),
+				),
+				"x-dente-staff-token": staffSession.staffToken,
+			};
 
 			const listReq = {
 				organizationId: orgId,
@@ -182,6 +192,7 @@ describe("Invoice Payments Aggregation SSOT (Mandate 8bm)", () => {
 			assert.equal(inv3.remainingAmountRub, 0, "Remaining must be 0 after full payment");
 			assert.equal(inv3.remainingAmountKopecks, 0, "Remaining kopecks must be 0");
 		} finally {
+			invalidateStaffSessionCache(staffUserId, orgId);
 			await purgeFixtureOrganizations([orgId]);
 		}
 	});

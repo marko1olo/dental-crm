@@ -63,11 +63,8 @@ const PROBES: Probe[] = [
 
 describe("отказ протоколов приёма объяснён врачу", () => {
 	let app: FastifyInstance;
-	let adminSecret = "";
 
 	before(async () => {
-		adminSecret = "секрет-сторожа-текста-протоколов";
-		process.env.DENTE_CLINICAL_ADMIN_SECRET = adminSecret;
 		app = Fastify({ logger: false });
 		app.addHook("onRequest", async (request) => {
 			getRequestIdentity(request);
@@ -85,11 +82,15 @@ describe("отказ протоколов приёма объяснён врач
 	): Promise<{ statusCode: number; error: string; message: string }> {
 		const headers: Record<string, string> = {
 			"content-type": "application/json",
-			"x-dente-admin-secret": adminSecret,
 		};
 		if (probe.withClinicToken) {
 			headers["x-dente-clinic-token"] = signToken(
 				{ organizationId: ORG },
+				authTokenSecret(),
+			);
+		} else {
+			headers["x-dente-staff-token"] = signToken(
+				{ userId: "4a3420d1-6ffb-4459-bd8f-7f7087f5e192", role: "doctor" },
 				authTokenSecret(),
 			);
 		}

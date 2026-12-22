@@ -35,7 +35,7 @@ import {
 } from "../ai/privacy/index.js";
 import { AgentRouterClient } from "../ai/router/agentRouterCore.js";
 import { withTenantWriteCtx } from "../db/rls.js";
-import { aiUsageLedger, clinicSettingsV2, clinics, organizations } from "../db/schema.js";
+import { aiUsageLedger, clinicSettingsV2, clinics, organizations, users } from "../db/schema.js";
 import { taxPaymentsForIssueSnapshot } from "../documents/taxPaymentSnapshot.js";
 import { createTestGeneratedDocument, createTestPayment } from "../documents/testDocumentFixtures.js";
 import { registerPublicAssetsRoutes } from "../routes/publicAssetsRoutes.js";
@@ -43,8 +43,13 @@ import { registerClinicPublicLookupRoutes } from "../routes/settingsV2/clinicPub
 import { formatAtolJsonTask } from "../services/hardware/kktModules/kktProtocolFraming.js";
 import { FiscalReceiptFactory } from "../services/kkt/FiscalReceiptFactory.js";
 import { buildClinicPublicLookup } from "../services/clinicPublicLookupService.js";
-import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../security/identity.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	STAFF_TOKEN_HEADER,
+} from "../security/identity.js";
 import { authTokenSecret } from "../security/authSecret.js";
+import { issueStaffSession } from "../security/staffSessionService.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import { fixtureUuid, purgeFixtureOrganizations } from "./support/fixtureOrganizations.js";
 
@@ -110,10 +115,18 @@ describe("Horizon V2.9-E Live Mines & Fiscal/M5-Prep (6G PG18 Suite)", () => {
 				name: "Сапёр Мед",
 				timezone: "Europe/Moscow",
 			});
+			await tx.insert(users).values({
+				id: USER_ID,
+				organizationId: ORG_ID,
+				fullName: "Админ Сапёр V29E",
+				role: "admin",
+				isActive: true,
+			});
 		});
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(USER_ID, ORG_ID);
 		await purgeFixtureOrganizations([ORG_ID]);
 	});
 
@@ -413,7 +426,16 @@ describe("Horizon V2.9-E Live Mines & Fiscal/M5-Prep (6G PG18 Suite)", () => {
 		registerClinicPublicLookupRoutes(app);
 		try {
 			const clinicToken = signToken({ organizationId: ORG_ID }, authTokenSecret(), 3600);
-			const staffToken = signToken({ organizationId: ORG_ID, userId: USER_ID, role: "admin" }, authTokenSecret(), 3600);
+			const staffToken = (
+				await issueStaffSession({
+					organizationId: ORG_ID,
+					user: {
+						id: USER_ID,
+						fullName: "Админ Сапёр V29E",
+						role: "admin",
+					},
+				})
+			).staffToken;
 			for (const url of [
 				"/api/settings/v2/clinic-public-lookup",
 				"/api/imports/smart/clinic-public-lookup",

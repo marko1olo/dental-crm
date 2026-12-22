@@ -19,7 +19,6 @@ export function registerCandidateRoutes(app: FastifyInstance) {
 		permission: "patients.read" as const,
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({
 			organizationId,
@@ -84,10 +83,6 @@ export function registerCandidateRoutes(app: FastifyInstance) {
 		},
 	};
 
-	defineTenantQuery(app, {
-		...routeSpec,
-		path: "/api/patients/recall-candidates",
-	});
 	defineTenantQuery(app, {
 		...routeSpec,
 		path: "/api/recalls/candidates",

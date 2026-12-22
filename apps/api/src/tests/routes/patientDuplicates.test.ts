@@ -19,10 +19,15 @@ import { registerPatientDuplicateRoutes } from "../../routes/patientDuplicates.j
 import { nameKey } from "../../services/patients/duplicateDetection.js";
 import { patientReferenceColumns } from "../../services/patients/patientMerge.js";
 import { withSuperuserBypass } from "../../db/rls.js";
-import { withFixtureTenant } from "../support/fixtureOrganizations.js";
+import {
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 
 /**
  * Разбор дублей пациентов.
@@ -44,17 +49,13 @@ import { authTokenSecret } from "../../security/authSecret.js";
 const ORG_ID = "dce70000-0000-4000-8000-000000000801";
 const CLINIC_ID = "dce70000-0000-4000-8000-000000000802";
 const DOCTOR_ID = "dce70000-0000-4000-8000-000000000803";
-const STAFF_TOKEN = signToken(
-	{
-		organizationId: ORG_ID,
-		userId: DOCTOR_ID,
-		role: "doctor",
-	},
-	authTokenSecret(),
-);
-const ORG_HEADERS = {
+const ALIEN_ORG_ID = "dce70000-0000-4000-8000-0000000008ff";
+const ALIEN_DOCTOR_ID = "dce70000-0000-4000-8000-0000000008fe";
+const ORG_HEADERS: Record<string, string> = {
 	"x-organization-id": ORG_ID,
-	"x-dente-staff-token": STAFF_TOKEN,
+};
+const ALIEN_ORG_HEADERS: Record<string, string> = {
+	"x-organization-id": ALIEN_ORG_ID,
 };
 
 // Пара настоящих дублей: то же имя, та же дата рождения.
@@ -218,6 +219,7 @@ describe("поиск и слияние дублей", () => {
 						organizationId: ORG_ID,
 						fullName: "Врач Тестовый",
 						role: "doctor",
+						isActive: true,
 					})
 					.onConflictDoNothing();
 
@@ -346,6 +348,55 @@ describe("поиск и слияние дублей", () => {
 					])
 					.onConflictDoNothing();
 			});
+
+			await withFixtureTenant(ALIEN_ORG_ID, async (tx) => {
+				await tx
+					.insert(organizations)
+					.values({ id: ALIEN_ORG_ID, name: "Чужая клиника дублей" })
+					.onConflictDoNothing();
+				await tx
+					.insert(users)
+					.values({
+						id: ALIEN_DOCTOR_ID,
+						organizationId: ALIEN_ORG_ID,
+						fullName: "Чужой Врач Тестовый",
+						role: "doctor",
+						isActive: true,
+					})
+					.onConflictDoNothing();
+			});
+
+			const doctorSession = await issueStaffSession({
+				organizationId: ORG_ID,
+				user: {
+					id: DOCTOR_ID,
+					fullName: "Врач Тестовый",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			});
+			ORG_HEADERS["x-dente-clinic-token"] = signToken(
+				{ organizationId: ORG_ID },
+				authTokenSecret(),
+			);
+			ORG_HEADERS["x-dente-staff-token"] = doctorSession.staffToken;
+
+			const alienSession = await issueStaffSession({
+				organizationId: ALIEN_ORG_ID,
+				user: {
+					id: ALIEN_DOCTOR_ID,
+					fullName: "Чужой Врач Тестовый",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			});
+			ALIEN_ORG_HEADERS["x-dente-clinic-token"] = signToken(
+				{ organizationId: ALIEN_ORG_ID },
+				authTokenSecret(),
+			);
+			ALIEN_ORG_HEADERS["x-dente-staff-token"] = alienSession.staffToken;
 		} catch (error) {
 			if (!isMissingDatabase(error)) throw error;
 			databaseAvailable = false;
@@ -353,8 +404,11 @@ describe("поиск и слияние дублей", () => {
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(DOCTOR_ID, ORG_ID);
+		invalidateStaffSessionCache(ALIEN_DOCTOR_ID, ALIEN_ORG_ID);
 		if (databaseAvailable) {
 			await purgeFixtures();
+			await purgeFixtureOrganizations([ALIEN_ORG_ID]);
 		}
 		await app.close();
 		process.env = originalEnv;
@@ -644,18 +698,10 @@ describe("поиск и слияние дублей", () => {
 	test("карточка чужой организации не сливается", async () => {
 		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
-		const alienOrgId = "dce70000-0000-4000-8000-0000000008ff";
-		const alienToken = signToken(
-			{ organizationId: alienOrgId, userId: DOCTOR_ID, role: "doctor" },
-			authTokenSecret(),
-		);
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/patients/duplicates/merge",
-			headers: {
-				"x-organization-id": alienOrgId,
-				"x-dente-staff-token": alienToken,
-			},
+			headers: ALIEN_ORG_HEADERS,
 			payload: { primaryPatientId: KIN_MOTHER, duplicatePatientId: KIN_CHILD },
 		});
 		assert.equal(response.statusCode, 409, response.body);

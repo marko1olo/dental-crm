@@ -26,8 +26,10 @@ import { telephonyRoutes } from "../../routes/telephony/index.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import {
 	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
 	STAFF_TOKEN_HEADER,
 } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -90,35 +92,11 @@ describe("LEADS BATCH STAGE, SLA METRICS & TELEPHONY AUDITING SUITE (ZERO MOCKS)
 			3600,
 		);
 
-		staffToken1 = signToken(
-			{
-				organizationId: ORG_1_ID,
-				userId: DOCTOR_1_ID,
-				role: "doctor",
-				clinicalRole: "dentist",
-				canSignMedicalRecords: true,
-			},
-			secret,
-			3600,
-		);
-
 		clinicToken2 = signToken(
 			{
 				organizationId: ORG_2_ID,
 				clinicId: CLINIC_2_ID,
 				type: "clinic",
-			},
-			secret,
-			3600,
-		);
-
-		staffToken2 = signToken(
-			{
-				organizationId: ORG_2_ID,
-				userId: DOCTOR_2_ID,
-				role: "doctor",
-				clinicalRole: "dentist",
-				canSignMedicalRecords: true,
 			},
 			secret,
 			3600,
@@ -251,9 +229,37 @@ describe("LEADS BATCH STAGE, SLA METRICS & TELEPHONY AUDITING SUITE (ZERO MOCKS)
 				isActive: true,
 			});
 		});
+
+		staffToken1 = (
+			await issueStaffSession({
+				organizationId: ORG_1_ID,
+				user: {
+					id: DOCTOR_1_ID,
+					fullName: "Др. Барабаш С.В.",
+					role: "doctor",
+					canSignMedicalRecords: true,
+					isMedicalWorker: true,
+				},
+			})
+		).staffToken;
+
+		staffToken2 = (
+			await issueStaffSession({
+				organizationId: ORG_2_ID,
+				user: {
+					id: DOCTOR_2_ID,
+					fullName: "Др. Изолятов И.И.",
+					role: "doctor",
+					canSignMedicalRecords: true,
+					isMedicalWorker: true,
+				},
+			})
+		).staffToken;
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(DOCTOR_1_ID, ORG_1_ID);
+		invalidateStaffSessionCache(DOCTOR_2_ID, ORG_2_ID);
 		if (app) await app.close();
 		try {
 			await purgeFixtureOrganizations([ORG_1_ID, ORG_2_ID]);
@@ -517,7 +523,7 @@ describe("LEADS BATCH STAGE, SLA METRICS & TELEPHONY AUDITING SUITE (ZERO MOCKS)
 			});
 			assert.strictEqual(badLeadRes.statusCode, 400);
 			const badLeadBody = JSON.parse(badLeadRes.body);
-			assert.strictEqual(badLeadBody.error, "ValidationError");
+			assert.strictEqual(badLeadBody.error, "InvalidIdempotencyKey");
 			assert.ok(badLeadBody.message.includes("Idempotency-Key"));
 
 			// 6b. Invalid Idempotency-Key on POST /api/leads/batch-stage returns 400
@@ -537,7 +543,7 @@ describe("LEADS BATCH STAGE, SLA METRICS & TELEPHONY AUDITING SUITE (ZERO MOCKS)
 			});
 			assert.strictEqual(badBatchRes.statusCode, 400);
 			const badBatchBody = JSON.parse(badBatchRes.body);
-			assert.strictEqual(badBatchBody.error, "ValidationError");
+			assert.strictEqual(badBatchBody.error, "InvalidIdempotencyKey");
 			assert.ok(badBatchBody.message.includes("Idempotency-Key"));
 
 			// 6c. Valid Idempotency-Key + expectedRevenue parsed via money.ts without float arithmetic

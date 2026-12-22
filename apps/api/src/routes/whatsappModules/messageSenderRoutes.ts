@@ -72,7 +72,6 @@ export async function registerMessageSenderRoutes(
 		permission: "communications.write",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ organizationId: orgId, runReadTx, runWriteTx, request, reply }) => {
 			if (!orgId) {
@@ -311,7 +310,6 @@ export async function registerMessageSenderRoutes(
 		path: "/api/whatsapp/test-message",
 		permission: "communications.write",
 		authOptions: {
-			allowAdminSecretBypass: true,
 			requireStaffToken: true,
 		},
 		handler: async ({ organizationId: orgId, principal, runReadTx, runWriteTx, request, reply }) => {

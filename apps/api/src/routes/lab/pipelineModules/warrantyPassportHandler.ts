@@ -64,7 +64,6 @@ export async function resolvePassportRequestParams(
 	if (!orgId) {
 		const principal = await requireVerifiedPrincipal(request, reply, permission, {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		});
 		if (!principal) return null;
 		orgId = principal.organizationId;
@@ -97,6 +96,10 @@ export async function resolvePassportRequestParams(
 
 	return { orgId, id };
 }
+
+const LAB_WORK_TYPE_LABELS_MAP = new Map<string, string>(
+	Object.entries(LAB_WORK_TYPE_LABELS_RU),
+);
 
 export async function buildWarrantyPassportSnapshotInTx(
 	tx: TenantDb,
@@ -197,7 +200,7 @@ export async function buildWarrantyPassportSnapshotInTx(
 			const certificateNumber = `WP-${orgShortHash}-${formattedOrderNum}`;
 
 			const restorationTypeRaw = primaryItem?.restorationType ?? "crown_monolithic";
-			const restorationType = LAB_WORK_TYPE_LABELS_RU[restorationTypeRaw as keyof typeof LAB_WORK_TYPE_LABELS_RU]
+			const restorationType = LAB_WORK_TYPE_LABELS_MAP.get(restorationTypeRaw)
 				|| (restorationTypeRaw === "crown_monolithic" ? "Анатомическая коронка / мостовидный протез" : restorationTypeRaw);
 			const frameworkMaterial = primaryItem?.material || order.material || "Конструкционный стоматологический материал";
 			const shade = primaryItem?.shadeFinal || order.colorVita || "По прейскуранту";
@@ -210,7 +213,7 @@ export async function buildWarrantyPassportSnapshotInTx(
 						const matVal = it.material || frameworkMaterial;
 						const shadeVal = it.shadeFinal || shade;
 						const workType = it.restorationType
-							? (LAB_WORK_TYPE_LABELS_RU[it.restorationType as keyof typeof LAB_WORK_TYPE_LABELS_RU] || it.restorationType)
+							? (LAB_WORK_TYPE_LABELS_MAP.get(it.restorationType) || it.restorationType)
 							: restorationType;
 						const itTerms = calculateWarrantyTerms(matVal, workType);
 						return {

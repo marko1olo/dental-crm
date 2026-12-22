@@ -26,10 +26,10 @@ import {
 	type DmsRegistryRecord,
 } from "@dental/shared";
 import { db } from "../../db/client.js";
-import { dmsGuaranteeLetters, insuranceContracts, organizations, patients } from "../../db/schema.js";
+import { dmsGuaranteeLetters, insuranceContracts, organizations, patients, users } from "../../db/schema.js";
 import { registerInsuranceRoutes } from "../../routes/insurance.js";
-import { authTokenSecret } from "../../security/authSecret.js";
-import { signToken } from "../../utils/cryptoHelper.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import {
 	fixtureUuid,
 	isDatabaseUnavailable,
@@ -56,15 +56,6 @@ describe("DMS Claims Registry API & Export Engine", () => {
 		await app.register(registerInsuranceRoutes);
 		await app.ready();
 
-		staffToken = signToken(
-			{
-				organizationId: ORGANIZATION_ID,
-				userId: STAFF_ID,
-				role: "admin",
-			},
-			authTokenSecret(),
-		);
-
 		try {
 			await purgeFixtureOrganizations([ORGANIZATION_ID]);
 		} catch (e) {
@@ -88,6 +79,14 @@ describe("DMS Claims Registry API & Export Engine", () => {
 					medicalLicenseNumber: "ЛО-77-01-019842",
 					signatoryName: "Д-р Смирнов А.А.",
 					signatoryTitle: "Главный врач",
+				});
+
+				await db.insert(users).values({
+					id: STAFF_ID,
+					organizationId: ORGANIZATION_ID,
+					fullName: "Администратор ДМС",
+					role: "admin",
+					isActive: true,
 				});
 
 				await db.insert(insuranceContracts).values({
@@ -147,17 +146,25 @@ describe("DMS Claims Registry API & Export Engine", () => {
 					status: "active",
 				});
 			});
+
+			staffToken = (
+				await issueStaffSession({
+					organizationId: ORGANIZATION_ID,
+					user: {
+						id: STAFF_ID,
+						fullName: "Администратор ДМС",
+						role: "admin",
+					},
+				})
+			).staffToken;
 		}
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(STAFF_ID, ORGANIZATION_ID);
 		if (app) await app.close();
 		if (databaseReady) {
-			try {
-				await purgeFixtureOrganizations([ORGANIZATION_ID]);
-			} catch {
-				// ignore cleanup error
-			}
+			await purgeFixtureOrganizations([ORGANIZATION_ID]);
 		}
 	});
 
@@ -170,8 +177,8 @@ describe("DMS Claims Registry API & Export Engine", () => {
 		assert.equal(res.statusCode, 401);
 	});
 
-	test("2. Validation: rejects invalid patientId with 400", async (ctx) => {
-		if (!databaseReady) return ctx.skip("Database unavailable");
+	test("2. Validation: rejects invalid patientId with 400", async () => {
+		assert.ok(databaseReady, "Database unavailable");
 		const res = await app.inject({
 			method: "GET",
 			url: "/api/insurance/registry?patientId=not-a-uuid",
@@ -180,13 +187,13 @@ describe("DMS Claims Registry API & Export Engine", () => {
 			},
 		});
 
-		assert.equal(res.statusCode, 400);
+		assert.equal(res.statusCode, 400, res.body);
 		const json = res.json();
 		assert.equal(json.error, "ValidationError");
 	});
 
-	test("3. Validation: rejects invalid date format with 400", async (ctx) => {
-		if (!databaseReady) return ctx.skip("Database unavailable");
+	test("3. Validation: rejects invalid date format with 400", async () => {
+		assert.ok(databaseReady, "Database unavailable");
 		const res = await app.inject({
 			method: "GET",
 			url: "/api/insurance/registry?periodStart=31-12-2026",
@@ -195,7 +202,7 @@ describe("DMS Claims Registry API & Export Engine", () => {
 			},
 		});
 
-		assert.equal(res.statusCode, 400);
+		assert.equal(res.statusCode, 400, res.body);
 		const json = res.json();
 		assert.equal(json.error, "ValidationError");
 	});
@@ -469,8 +476,8 @@ describe("DMS Claims Registry API & Export Engine", () => {
 		assert.ok(html.includes("Главный бухгалтер"));
 	});
 
-	test("8. Live Database Integration: returns seeded records if DB available", async (t) => {
-		if (!databaseReady) return t.skip("Database unavailable");
+	test("8. Live Database Integration: returns seeded records if DB available", async () => {
+		assert.ok(databaseReady, "Database unavailable");
 
 		const res = await app.inject({
 			method: "GET",
@@ -480,7 +487,7 @@ describe("DMS Claims Registry API & Export Engine", () => {
 			},
 		});
 
-		assert.equal(res.statusCode, 200);
+		assert.equal(res.statusCode, 200, res.body);
 		const body = res.json();
 		assert.equal(body.clinic.nameRu, "Стоматология «ДЕНТЕ Премиум»");
 		assert.ok(body.records.length >= 1);

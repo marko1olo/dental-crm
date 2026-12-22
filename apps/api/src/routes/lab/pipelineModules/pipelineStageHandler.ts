@@ -24,6 +24,21 @@ const pipelineStageBodySchema = z.object({
 	scheduledDate: z.string().optional().nullable(),
 }).strict();
 
+type PipelineStageDefinition = {
+	shortTitleRu: string;
+	titleRu: string;
+	id: string;
+	step: number;
+	descriptionRu: string;
+	badgeClass: string;
+	iconName: string;
+};
+
+const PIPELINE_STAGE_MAP = new Map<string, PipelineStageDefinition>([
+	...Object.entries(CANONICAL_5STAGE_LAB_PIPELINE),
+	...Object.entries(CANONICAL_7STAGE_LAB_PIPELINE),
+]);
+
 export async function handleUpdatePipelineStage(
 	request: FastifyRequest,
 	reply: FastifyReply,
@@ -33,7 +48,6 @@ export async function handleUpdatePipelineStage(
 	if (!orgId) {
 		const principal = await requireVerifiedPrincipal(request, reply, "clinical.write", {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		});
 		if (!principal) return;
 		orgId = principal.organizationId;
@@ -85,8 +99,7 @@ export async function handleUpdatePipelineStage(
 
 	const { stage, notes, scheduledDate } = parsed.data;
 	const stageDef =
-		(CANONICAL_7STAGE_LAB_PIPELINE as Record<string, { shortTitleRu: string; titleRu: string; id: string; step: number; descriptionRu: string; badgeClass: string; iconName: string }>)[stage] ||
-		(CANONICAL_5STAGE_LAB_PIPELINE as Record<string, { shortTitleRu: string; titleRu: string; id: string; step: number; descriptionRu: string; badgeClass: string; iconName: string }>)[stage] ||
+		PIPELINE_STAGE_MAP.get(stage) ||
 		{ id: stage, step: 1, titleRu: stage, shortTitleRu: stage, descriptionRu: "", badgeClass: "", iconName: "layers" };
 
 	const runStageTx = async (tx: TenantDb) => {

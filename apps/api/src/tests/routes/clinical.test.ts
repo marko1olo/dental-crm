@@ -1,9 +1,15 @@
 import assert from "node:assert";
 import { after, afterEach, before, beforeEach, describe, test } from "node:test";
 import Fastify from "fastify";
-import { organizations } from "../../db/schema.js";
+import { organizations, users } from "../../db/schema.js";
 import { registerClinicalRoutes } from "../../routes/clinical.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	STAFF_TOKEN_HEADER,
+} from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -18,11 +24,14 @@ import {
  * withTenantWriteCtx(tx) -> clinicalQuery -> PostgreSQL 18.
  */
 const ORG_ID = fixtureUuid("clinicalRoutes", 1);
-const RAW_ORG_HEADERS = { "x-organization-id": ORG_ID };
-const ORG_HEADERS = () => ({
-	authorization: `Bearer ${signToken({ organizationId: ORG_ID }, authTokenSecret())}`,
-});
 const PATIENT_ID = fixtureUuid("clinicalRoutes", 2);
+const DOCTOR_ID = fixtureUuid("clinicalRoutes", 3);
+const RAW_ORG_HEADERS = { "x-organization-id": ORG_ID };
+let doctorStaffToken = "";
+const ORG_HEADERS = () => ({
+	[CLINIC_TOKEN_HEADER]: signToken({ organizationId: ORG_ID }, authTokenSecret()),
+	[STAFF_TOKEN_HEADER]: doctorStaffToken,
+});
 
 describe("clinical routes integration", () => {
 	let app: import("fastify").FastifyInstance;
@@ -78,10 +87,32 @@ describe("clinical routes integration", () => {
 				ogrn: "1027700132196",
 				legalAddress: "г. Москва, ул. Клиническая, д. 2",
 			});
+			await tx.insert(users).values({
+				id: DOCTOR_ID,
+				organizationId: ORG_ID,
+				fullName: "Врач Клинических Правил",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+				isActive: true,
+			});
 		});
+		doctorStaffToken = (
+			await issueStaffSession({
+				organizationId: ORG_ID,
+				user: {
+					id: DOCTOR_ID,
+					fullName: "Врач Клинических Правил",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(DOCTOR_ID, ORG_ID);
 		await purgeFixtureOrganizations([ORG_ID]);
 	});
 

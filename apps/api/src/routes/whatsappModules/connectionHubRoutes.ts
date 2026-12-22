@@ -28,11 +28,10 @@ import {
 
 const WA_READ_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const WA_WRITE_AUTH = {
-	allowAdminSecretBypass: true,
+	requireStaffToken: true,
 } as const;
 
 export function maskToken(raw: string): string {

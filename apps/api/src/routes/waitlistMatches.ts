@@ -53,7 +53,6 @@ export async function registerWaitlistMatchRoutes(app: FastifyInstance) {
 		permission: "schedule.read",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ tx, organizationId, request, reply }) => {
 			try {
@@ -167,7 +166,6 @@ export async function registerWaitlistMatchRoutes(app: FastifyInstance) {
 		permission: "schedule.read",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ tx, organizationId, request, reply }) => {
 			try {

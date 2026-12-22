@@ -450,7 +450,6 @@ export async function registerWhiteLabelRoutes(app: FastifyInstance): Promise<vo
 		permission: "settings.write",
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ reply }) => {
 			const summary = purgeExpiredDemoSessions();

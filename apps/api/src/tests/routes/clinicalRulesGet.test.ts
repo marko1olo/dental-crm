@@ -1,163 +1,154 @@
-import assert from "node:assert";
-import { afterEach, beforeEach, describe, mock, test } from "node:test";
-import { and, eq } from "drizzle-orm";
-import Fastify from "fastify";
-import { db, dbRaw } from "../../db/client.js";
-import * as schema from "../../db/schema.js";
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import Fastify, { type FastifyInstance } from "fastify";
+import { clinicalRules, organizations, users } from "../../db/schema.js";
 import { registerClinicalRoutes } from "../../routes/clinical.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	STAFF_TOKEN_HEADER,
+} from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
 
 /**
- * GET /api/clinical/rules — проверка маршрута чтения клинических правил.
- * Ранее функция getClinicalRules в clinicalQuery.ts была сиротой (0 callers в роутах).
- * Тест доказывает изоляцию по organizationId, парсинг JSON-полей и работу авторизации.
+ * GET /api/clinical/rules — проверка маршрута чтения клинических правил на живой PG18 (FORCE RLS).
+ * Доказывает изоляцию по organizationId, парсинг JSON-полей и работу авторизации врачей.
  */
-
-const ORG_A = "11111111-1111-1111-1111-111111111111";
-const ORG_B = "22222222-2222-2222-2222-222222222222";
-const RULE_IN_ORG_A = "33333333-3333-3333-3333-333333333333";
-const RULE_IN_ORG_B = "44444444-4444-4444-4444-444444444444";
-
-const ORG_A_HEADERS = () => ({
-	authorization: `Bearer ${signToken({ organizationId: ORG_A }, authTokenSecret())}`,
-});
-const ORG_B_HEADERS = () => ({
-	authorization: `Bearer ${signToken({ organizationId: ORG_B }, authTokenSecret())}`,
-});
-
-type ClinicalRuleRow = typeof schema.clinicalRules.$inferSelect;
-
-const FIELD_BY_COLUMN = new Map<string, string>();
-for (const [field, column] of Object.entries(
-	schema.clinicalRules as unknown as Record<string, unknown>,
-)) {
-	const candidate = column as { name?: unknown; columnType?: unknown } | null;
-	if (
-		candidate &&
-		typeof candidate.name === "string" &&
-		typeof candidate.columnType === "string"
-	) {
-		FIELD_BY_COLUMN.set(candidate.name, field);
-	}
-}
-
-function boundFilter(condition: unknown): Record<string, unknown> {
-	const filter: Record<string, unknown> = {};
-	let pendingColumn: string | null = null;
-
-	const walk = (node: unknown): void => {
-		if (node === null || typeof node !== "object") return;
-		const shaped = node as {
-			queryChunks?: unknown;
-			name?: unknown;
-			columnType?: unknown;
-			encoder?: unknown;
-			value?: unknown;
-		};
-		if (Array.isArray(shaped.queryChunks)) {
-			for (const chunk of shaped.queryChunks) walk(chunk);
-			return;
-		}
-		if (
-			typeof shaped.name === "string" &&
-			typeof shaped.columnType === "string"
-		) {
-			pendingColumn = shaped.name;
-			return;
-		}
-		if (shaped.encoder && "value" in shaped && pendingColumn) {
-			filter[pendingColumn] = shaped.value;
-			pendingColumn = null;
-		}
-	};
-
-	walk(condition);
-	return filter;
-}
-
-function matchesFilter(
-	row: ClinicalRuleRow,
-	filter: Record<string, unknown>,
-): boolean {
-	return Object.entries(filter).every(([column, value]) => {
-		const field = FIELD_BY_COLUMN.get(column);
-		if (!field) return false;
-		return (row as unknown as Record<string, unknown>)[field] === value;
-	});
-}
-
-function seedRule(
-	id: string,
-	organizationId: string,
-	title: string,
-): ClinicalRuleRow {
-	return {
-		id,
-		organizationId,
-		title,
-		category: "consultation",
-		specialty: "therapist",
-		action: "block_service",
-		severity: "blocker",
-		ownerRole: "doctor",
-		triggerServiceIdsJson: '["s1"]',
-		requiredServiceIdsJson: '["req1"]',
-		requiresCompletedServiceIdsJson: "[]",
-		blockedServiceIdsJson: '["block1"]',
-		condition: "allergies.includes('articaine')",
-		warningText: "Проверьте анестезию",
-		patientText: "Сообщите об аллергии на анестетик",
-		isActive: true,
-		createdAt: new Date(),
-		updatedAt: new Date(),
-	} as ClinicalRuleRow;
-}
+const NS = "clinicalRulesGetPg18";
+const ORG_A = fixtureUuid(NS, 1);
+const ORG_B = fixtureUuid(NS, 2);
+const DOCTOR_A = fixtureUuid(NS, 11);
+const DOCTOR_B = fixtureUuid(NS, 12);
+const RULE_IN_ORG_A = fixtureUuid(NS, 21);
+const RULE_IN_ORG_B = fixtureUuid(NS, 22);
 
 describe("GET /api/clinical/rules", () => {
-	let app: Fastify.FastifyInstance;
-	let rows: ClinicalRuleRow[];
-	const originalEnv = process.env;
+	let app: FastifyInstance;
+	let headersA: Record<string, string>;
+	let headersB: Record<string, string>;
 
-	beforeEach(async () => {
-		process.env = { ...originalEnv };
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.NODE_ENV = "development";
-		process.env.DENTAL_STATE_PERSISTENCE = "on";
-
-		rows = [
-			seedRule(RULE_IN_ORG_A, ORG_A, "Правило Клиники А"),
-			seedRule(RULE_IN_ORG_B, ORG_B, "Правило Клиники Б"),
-		];
-
-		const selectMock = () => ({
-			from: () => ({
-				where: async (condition: unknown) =>
-					rows.filter((row) => matchesFilter(row, boundFilter(condition))),
-			}),
+	before(async () => {
+		await purgeFixtureOrganizations([ORG_A, ORG_B]);
+		await withFixtureTenant(ORG_A, async (tx) => {
+			await tx.insert(organizations).values({
+				id: ORG_A,
+				name: "Клиника А (чтение правил)",
+			});
+			await tx.insert(users).values({
+				id: DOCTOR_A,
+				organizationId: ORG_A,
+				fullName: "Врач А",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+				isActive: true,
+			});
+			await tx.insert(clinicalRules).values({
+				id: RULE_IN_ORG_A,
+				organizationId: ORG_A,
+				title: "Правило Клиники А",
+				category: "consultation",
+				specialty: "therapist",
+				action: "block_service",
+				severity: "blocker",
+				ownerRole: "doctor",
+				triggerServiceIdsJson: '["s1"]',
+				requiredServiceIdsJson: '["req1"]',
+				requiresCompletedServiceIdsJson: "[]",
+				blockedServiceIdsJson: '["block1"]',
+				condition: "allergies.includes('articaine')",
+				warningText: "Проверьте анестезию",
+				patientText: "Сообщите об аллергии на анестетик",
+				isActive: true,
+			});
 		});
 
-		mock.method(db, "select", selectMock);
+		await withFixtureTenant(ORG_B, async (tx) => {
+			await tx.insert(organizations).values({
+				id: ORG_B,
+				name: "Клиника Б (чтение правил)",
+			});
+			await tx.insert(users).values({
+				id: DOCTOR_B,
+				organizationId: ORG_B,
+				fullName: "Врач Б",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+				isActive: true,
+			});
+			await tx.insert(clinicalRules).values({
+				id: RULE_IN_ORG_B,
+				organizationId: ORG_B,
+				title: "Правило Клиники Б",
+				category: "consultation",
+				specialty: "therapist",
+				action: "block_service",
+				severity: "blocker",
+				ownerRole: "doctor",
+				triggerServiceIdsJson: '["s1"]',
+				requiredServiceIdsJson: '["req1"]',
+				requiresCompletedServiceIdsJson: "[]",
+				blockedServiceIdsJson: '["block1"]',
+				condition: "allergies.includes('articaine')",
+				warningText: "Проверьте анестезию",
+				patientText: "Сообщите об аллергии на анестетик",
+				isActive: true,
+			});
+		});
 
-		mock.method(
-			dbRaw,
-			"transaction",
-			async (cb: (tx: unknown) => Promise<unknown>) =>
-				cb({
-					select: selectMock,
-					execute: async () => ({ rows: [] }),
-				}),
-		);
+		const tokenA = (
+			await issueStaffSession({
+				organizationId: ORG_A,
+				user: {
+					id: DOCTOR_A,
+					fullName: "Врач А",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
+		const tokenB = (
+			await issueStaffSession({
+				organizationId: ORG_B,
+				user: {
+					id: DOCTOR_B,
+					fullName: "Врач Б",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
 
-		app = Fastify();
+		const secret = authTokenSecret();
+		headersA = {
+			[CLINIC_TOKEN_HEADER]: signToken({ organizationId: ORG_A }, secret),
+			[STAFF_TOKEN_HEADER]: tokenA,
+		};
+		headersB = {
+			[CLINIC_TOKEN_HEADER]: signToken({ organizationId: ORG_B }, secret),
+			[STAFF_TOKEN_HEADER]: tokenB,
+		};
+
+		app = Fastify({ logger: false });
 		await registerClinicalRoutes(app);
+		await app.ready();
 	});
 
-	afterEach(async () => {
-		await app.close();
-		process.env = originalEnv;
-		mock.restoreAll();
+	after(async () => {
+		await app?.close();
+		invalidateStaffSessionCache(DOCTOR_A, ORG_A);
+		invalidateStaffSessionCache(DOCTOR_B, ORG_B);
+		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 	});
 
 	test("без авторизации отвечает 401 AuthRequired", async () => {
@@ -166,46 +157,46 @@ describe("GET /api/clinical/rules", () => {
 			url: "/api/clinical/rules",
 		});
 
-		assert.strictEqual(response.statusCode, 401, response.body);
-		assert.strictEqual(JSON.parse(response.body).error, "AuthRequired");
+		assert.equal(response.statusCode, 401, response.body);
+		assert.equal(JSON.parse(response.body).error, "AuthRequired");
 	});
 
 	test("возвращает только правила организации из заголовка (строгая multi-tenant изоляция)", async () => {
 		const responseA = await app.inject({
 			method: "GET",
 			url: "/api/clinical/rules",
-			headers: ORG_A_HEADERS(),
+			headers: headersA,
 		});
 
-		assert.strictEqual(responseA.statusCode, 200, responseA.body);
+		assert.equal(responseA.statusCode, 200, responseA.body);
 		const rulesA = JSON.parse(responseA.body);
-		assert.strictEqual(rulesA.length, 1);
-		assert.strictEqual(rulesA[0].id, RULE_IN_ORG_A);
-		assert.strictEqual(rulesA[0].title, "Правило Клиники А");
-		assert.deepStrictEqual(rulesA[0].triggerServiceIds, ["s1"]);
-		assert.deepStrictEqual(rulesA[0].requiredServiceIds, ["req1"]);
-		assert.deepStrictEqual(rulesA[0].blockedServiceIds, ["block1"]);
+		assert.equal(rulesA.length, 1);
+		assert.equal(rulesA[0].id, RULE_IN_ORG_A);
+		assert.equal(rulesA[0].title, "Правило Клиники А");
+		assert.deepEqual(rulesA[0].triggerServiceIds, ["s1"]);
+		assert.deepEqual(rulesA[0].requiredServiceIds, ["req1"]);
+		assert.deepEqual(rulesA[0].blockedServiceIds, ["block1"]);
 
 		const responseB = await app.inject({
 			method: "GET",
 			url: "/api/clinical/rules",
-			headers: ORG_B_HEADERS(),
+			headers: headersB,
 		});
 
-		assert.strictEqual(responseB.statusCode, 200, responseB.body);
+		assert.equal(responseB.statusCode, 200, responseB.body);
 		const rulesB = JSON.parse(responseB.body);
-		assert.strictEqual(rulesB.length, 1);
-		assert.strictEqual(rulesB[0].id, RULE_IN_ORG_B);
-		assert.strictEqual(rulesB[0].title, "Правило Клиники Б");
+		assert.equal(rulesB.length, 1);
+		assert.equal(rulesB[0].id, RULE_IN_ORG_B);
+		assert.equal(rulesB[0].title, "Правило Клиники Б");
 	});
 
 	test("контроль: несуществующий адрес рядом даёт 404", async () => {
 		const response = await app.inject({
 			method: "GET",
 			url: "/api/clinical/rules-non-existent",
-			headers: ORG_A_HEADERS(),
+			headers: headersA,
 		});
 
-		assert.strictEqual(response.statusCode, 404);
+		assert.equal(response.statusCode, 404);
 	});
 });

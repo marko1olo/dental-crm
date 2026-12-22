@@ -19,7 +19,6 @@ export {
 
 const INVOICE_CRUD_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 export async function registerInvoiceCrudRoutes(app: FastifyInstance): Promise<void> {

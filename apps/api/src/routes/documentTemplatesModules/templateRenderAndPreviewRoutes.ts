@@ -42,7 +42,7 @@ export async function registerTemplateRenderAndPreviewRoutes(
 		method: "POST",
 		path: "/api/document-templates/:id/render",
 		permission: { anyOf: ["clinical.read", "patients.read"] },
-		authOptions: { allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
+		authOptions: { allowClinicTokenWithoutStaff: true },
 		handler: async ({ organizationId, tx, request, reply }) => {
 			const rawParams = request.params;
 			const rawId =
@@ -283,8 +283,41 @@ export async function registerTemplateRenderAndPreviewRoutes(
 							}
 						: undefined;
 
+				const readOptStr = (rec: Record<string, unknown> | undefined, key: string): string | undefined =>
+					rec && typeof rec[key] === "string" ? rec[key] : undefined;
+				const readOptStrOrDate = (rec: Record<string, unknown> | undefined, key: string): string | Date | undefined => {
+					const v = rec?.[key];
+					return typeof v === "string" || v instanceof Date ? v : undefined;
+				};
+				const readOptPassport = (rec: Record<string, unknown> | undefined) => {
+					const p = rec?.passport;
+					if (!isPlainRecord(p)) return undefined;
+					return {
+						series: readOptStr(p, "series"),
+						number: readOptStr(p, "number"),
+						issuedDate: readOptStrOrDate(p, "issuedDate"),
+						issuedBy: readOptStr(p, "issuedBy"),
+						divisionCode: readOptStr(p, "divisionCode"),
+					};
+				};
+				const isDentalFormulaValue = (
+					val: unknown,
+				): val is NonNullable<TemplateExecutionContext["dentalFormula"]> =>
+					isPlainRecord(val) || Array.isArray(val);
+				const readOptDentalFormula = (val: unknown): TemplateExecutionContext["dentalFormula"] =>
+					isDentalFormulaValue(val) ? val : undefined;
+				const toStaffOverride = (rec: Record<string, unknown> | undefined): TemplateExecutionContext["doctor"] =>
+					rec
+						? {
+								fullName: readOptStr(rec, "fullName"),
+								initials: readOptStr(rec, "initials"),
+								position: readOptStr(rec, "position"),
+								specialty: readOptStr(rec, "specialty"),
+							}
+						: undefined;
+
 				let dentalFormulaContextData: TemplateExecutionContext["dentalFormula"] =
-					body.dentalFormula as TemplateExecutionContext["dentalFormula"];
+					readOptDentalFormula(body.dentalFormula);
 
 				if (body.visitId && UUID_REGEX.test(body.visitId)) {
 					const [visitRecord] = await tx
@@ -320,26 +353,20 @@ export async function registerTemplateRenderAndPreviewRoutes(
 
 						// Извлечение зубной формулы из черновика визита при наличии
 						if (!dentalFormulaContextData && visitRecord.draftAutosave) {
-							interface AutosaveDraftStructure {
-								draft?: {
-									quality?: {
-										detectedToothStates?: TemplateExecutionContext["dentalFormula"];
-									};
-								};
-								teeth?: TemplateExecutionContext["dentalFormula"];
-								dentalFormula?: TemplateExecutionContext["dentalFormula"];
-							}
-							const autosave =
-								typeof visitRecord.draftAutosave === "object" && visitRecord.draftAutosave !== null
-									? (visitRecord.draftAutosave as AutosaveDraftStructure)
-									: null;
-							if (autosave?.draft?.quality?.detectedToothStates) {
-								dentalFormulaContextData =
-									autosave.draft.quality.detectedToothStates;
-							} else if (autosave?.teeth) {
-								dentalFormulaContextData = autosave.teeth;
-							} else if (autosave?.dentalFormula) {
-								dentalFormulaContextData = autosave.dentalFormula;
+							const autosave = isPlainRecord(visitRecord.draftAutosave)
+								? visitRecord.draftAutosave
+								: null;
+							const draftObj = autosave && isPlainRecord(autosave.draft) ? autosave.draft : null;
+							const qualityObj = draftObj && isPlainRecord(draftObj.quality) ? draftObj.quality : null;
+							const detectedStates = qualityObj ? readOptDentalFormula(qualityObj.detectedToothStates) : undefined;
+							const teethFormula = autosave ? readOptDentalFormula(autosave.teeth) : undefined;
+							const directFormula = autosave ? readOptDentalFormula(autosave.dentalFormula) : undefined;
+							if (detectedStates) {
+								dentalFormulaContextData = detectedStates;
+							} else if (teethFormula) {
+								dentalFormulaContextData = teethFormula;
+							} else if (directFormula) {
+								dentalFormulaContextData = directFormula;
 							}
 						}
 					}
@@ -459,13 +486,19 @@ export async function registerTemplateRenderAndPreviewRoutes(
 				let currentUserContextData: TemplateExecutionContext["currentUser"] =
 					body.currentUser;
 				if (!currentUserContextData) {
-					const sessionUser = request.user as
-						| { fullName?: string; role?: string }
-						| undefined;
-					if (sessionUser?.fullName) {
+					const rawUser = request.user;
+					const sessionUserFullName =
+						rawUser && typeof rawUser === "object" && "fullName" in rawUser && typeof rawUser.fullName === "string"
+							? rawUser.fullName
+							: undefined;
+					const sessionUserRole =
+						rawUser && typeof rawUser === "object" && "role" in rawUser && typeof rawUser.role === "string"
+							? rawUser.role
+							: undefined;
+					if (sessionUserFullName) {
 						currentUserContextData = {
-							fullName: sessionUser.fullName,
-							position: sessionUser.role ?? "Сотрудник клиники",
+							fullName: sessionUserFullName,
+							position: sessionUserRole ?? "Сотрудник клиники",
 							specialty: "Стоматология",
 						};
 					} else if (
@@ -494,36 +527,134 @@ export async function registerTemplateRenderAndPreviewRoutes(
 				const overrides = body.overrides;
 				const allowDoctorOverride =
 					!body.doctorId || doctorContextData.fullName === "___________________";
+				const clinicOverride = overrides?.clinic;
+				const patientOverride = overrides?.patient;
+				const representativeOverride = overrides?.representative;
+				const authorizedPersonOverride = overrides?.authorizedPerson;
+				const doctorOverride = overrides?.doctor;
+				const adminOverride = overrides?.administrator;
+				const appointmentOverride = overrides?.appointment;
+				const clinicalExamOverride = overrides?.clinicalExamination;
 				const executionContext: TemplateExecutionContext = {
-					clinic: !org && overrides?.clinic
-						? (overrides.clinic as TemplateExecutionContext["clinic"])
+					clinic: !org && clinicOverride
+						? {
+								name: readOptStr(clinicOverride, "name"),
+								inn: readOptStr(clinicOverride, "inn"),
+								kpp: readOptStr(clinicOverride, "kpp"),
+								ogrn: readOptStr(clinicOverride, "ogrn"),
+								address: readOptStr(clinicOverride, "address"),
+								phone: readOptStr(clinicOverride, "phone"),
+								licenseNumber: readOptStr(clinicOverride, "licenseNumber"),
+								licenseIssuedDate: readOptStrOrDate(clinicOverride, "licenseIssuedDate"),
+								licenseValidity: readOptStr(clinicOverride, "licenseValidity"),
+								licenseIssuer: readOptStr(clinicOverride, "licenseIssuer"),
+								logoUrl: readOptStr(clinicOverride, "logoUrl"),
+								bankName: readOptStr(clinicOverride, "bankName"),
+								bik: readOptStr(clinicOverride, "bik"),
+								checkingAccount: readOptStr(clinicOverride, "checkingAccount"),
+								corrAccount: readOptStr(clinicOverride, "corrAccount"),
+							}
 						: clinicData,
 					patient:
 						patientContextData ??
-						(overrides?.patient as TemplateExecutionContext["patient"]),
+						(patientOverride
+							? {
+									fullName: readOptStr(patientOverride, "fullName"),
+									lastName: readOptStr(patientOverride, "lastName"),
+									firstName: readOptStr(patientOverride, "firstName"),
+									middleName: readOptStr(patientOverride, "middleName"),
+									gender: readOptStr(patientOverride, "gender"),
+									birthDate: readOptStrOrDate(patientOverride, "birthDate"),
+									address: readOptStr(patientOverride, "address"),
+									actualAddress: readOptStr(patientOverride, "actualAddress"),
+									phone: readOptStr(patientOverride, "phone"),
+									email: readOptStr(patientOverride, "email"),
+									inn: readOptStr(patientOverride, "inn"),
+									snils: readOptStr(patientOverride, "snils"),
+									omsPolicy: readOptStr(patientOverride, "omsPolicy"),
+									dmsPolicy: readOptStr(patientOverride, "dmsPolicy"),
+									specialNotes: readOptStr(patientOverride, "specialNotes"),
+									comment: readOptStr(patientOverride, "comment"),
+									somaticStatus: readOptStr(patientOverride, "somaticStatus"),
+									allergyStatus: readOptStr(patientOverride, "allergyStatus"),
+									drugIntolerance: readOptStr(patientOverride, "drugIntolerance"),
+									passport: readOptPassport(patientOverride),
+								}
+							: undefined),
 					representative:
 						representativeContextData ??
-						(overrides?.representative as TemplateExecutionContext["representative"]),
+						(representativeOverride
+							? {
+									fullName: readOptStr(representativeOverride, "fullName"),
+									initials: readOptStr(representativeOverride, "initials"),
+									phone: readOptStr(representativeOverride, "phone"),
+									birthDate: readOptStrOrDate(representativeOverride, "birthDate"),
+									address: readOptStr(representativeOverride, "address"),
+									snils: readOptStr(representativeOverride, "snils"),
+									basis: readOptStr(representativeOverride, "basis"),
+									relationType: readOptStr(representativeOverride, "relationType"),
+									passport: readOptPassport(representativeOverride),
+								}
+							: undefined),
 					authorizedPerson:
 						authorizedPersonContextData ??
-						(overrides?.authorizedPerson as TemplateExecutionContext["authorizedPerson"]),
-					doctor: allowDoctorOverride && overrides?.doctor
-						? (overrides.doctor as TemplateExecutionContext["doctor"])
+						(authorizedPersonOverride
+							? {
+									fullName: readOptStr(authorizedPersonOverride, "fullName"),
+									initials: readOptStr(authorizedPersonOverride, "initials"),
+									phone: readOptStr(authorizedPersonOverride, "phone"),
+									birthDate: readOptStrOrDate(authorizedPersonOverride, "birthDate"),
+									address: readOptStr(authorizedPersonOverride, "address"),
+									snils: readOptStr(authorizedPersonOverride, "snils"),
+									passport: readOptPassport(authorizedPersonOverride),
+								}
+							: undefined),
+					doctor: allowDoctorOverride && doctorOverride
+						? toStaffOverride(doctorOverride)
 						: doctorContextData,
 					administrator:
 						administratorContextData ??
-						(overrides?.administrator as TemplateExecutionContext["administrator"]),
+						toStaffOverride(adminOverride),
 					currentUser: currentUserContextData,
 					appointment:
 						appointmentContextData ??
-						(overrides?.appointment as TemplateExecutionContext["appointment"]),
+						(appointmentOverride
+							? {
+									id:
+										typeof appointmentOverride.id === "string" || typeof appointmentOverride.id === "number"
+											? appointmentOverride.id
+											: undefined,
+									date: readOptStrOrDate(appointmentOverride, "date"),
+									fullDate: readOptStr(appointmentOverride, "fullDate"),
+									time: readOptStr(appointmentOverride, "time"),
+								}
+							: undefined),
 					financial: financialContextData,
 					clinicalExamination:
 						clinicalExamContextData ??
-						(overrides?.clinicalExamination as TemplateExecutionContext["clinicalExamination"]),
+						(clinicalExamOverride
+							? {
+									examinationDate: readOptStrOrDate(clinicalExamOverride, "examinationDate"),
+									doctorFullName: readOptStr(clinicalExamOverride, "doctorFullName"),
+									doctorInitials: readOptStr(clinicalExamOverride, "doctorInitials"),
+									complaints: readOptStr(clinicalExamOverride, "complaints"),
+									anamnesis: readOptStr(clinicalExamOverride, "anamnesis"),
+									pastDiseases: readOptStr(clinicalExamOverride, "pastDiseases"),
+									diseaseHistory: readOptStr(clinicalExamOverride, "diseaseHistory"),
+									externalExam: readOptStr(clinicalExamOverride, "externalExam"),
+									bite: readOptStr(clinicalExamOverride, "bite"),
+									mucousCondition: readOptStr(clinicalExamOverride, "mucousCondition"),
+									xray: readOptStr(clinicalExamOverride, "xray"),
+									objective: readOptStr(clinicalExamOverride, "objective"),
+									diagnosis: readOptStr(clinicalExamOverride, "diagnosis"),
+									treatment: readOptStr(clinicalExamOverride, "treatment"),
+									recommendations: readOptStr(clinicalExamOverride, "recommendations"),
+									treatmentDateTime: readOptStrOrDate(clinicalExamOverride, "treatmentDateTime"),
+								}
+							: undefined),
 					dentalFormula:
 						dentalFormulaContextData ??
-						(overrides?.dentalFormula as TemplateExecutionContext["dentalFormula"]),
+						readOptDentalFormula(overrides?.dentalFormula),
 					currentDate: new Date(),
 					document: {
 						number: `БЛ-${randomInt(1000, 10000)}`,
