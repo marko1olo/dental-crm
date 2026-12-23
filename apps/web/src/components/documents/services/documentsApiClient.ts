@@ -131,6 +131,61 @@ export async function fetchPatientConsents(
 	);
 }
 
+export function buildPatientConsentsEndpoint(patientId: string): string {
+	return `/api/patients/${encodeURIComponent(patientId)}/consents`;
+}
+
+export async function createPatientConsentRawResponse(
+	patientId: string,
+	payload: Record<string, unknown>,
+	options?: {
+		readonly headers?: Record<string, string> | undefined;
+		readonly idempotencyKey?: string | undefined;
+		readonly signal?: AbortSignal | undefined;
+	},
+): Promise<Response> {
+	return fetch(`/api/patients/${encodeURIComponent(patientId)}/consents`, {
+		method: "POST",
+		headers: denteClinicalMutationHeaders({
+			"Content-Type": "application/json",
+			...(options?.headers ?? {}),
+			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+		}),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+}
+
+export async function createPatientConsentMutationApi(
+	patientId: string,
+	payload: Record<string, unknown>,
+	idempotencyKey: string = generateUuidV7(),
+): Promise<JsonMutationResult> {
+	const res = await createPatientConsentRawResponse(patientId, payload, { idempotencyKey });
+	const raw = await safeReadJsonRecord(res);
+	const unwrapped = raw ? toPlainRecord(unwrapApiEnvelope(raw)) ?? raw : null;
+	if (!res.ok) {
+		const msg =
+			(typeof raw?.message === "string" && raw.message.trim()) ||
+			(typeof unwrapped?.message === "string" && unwrapped.message.trim()) ||
+			null;
+		return {
+			ok: false,
+			status: res.status,
+			data: unwrapped,
+			raw,
+			errorMessage: msg,
+		};
+	}
+	return {
+		ok: true,
+		status: res.status,
+		data: unwrapped,
+		raw,
+		errorMessage: null,
+	};
+}
+
 export async function fetchTaxDeductionPreview(
 	patientId: string,
 	taxYear: number,

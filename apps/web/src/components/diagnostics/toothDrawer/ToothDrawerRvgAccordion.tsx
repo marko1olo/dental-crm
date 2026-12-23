@@ -4,7 +4,7 @@ import { ToothRvgThumbnail } from "../ToothRvgThumbnail";
 import type { ToothData } from "../../odontogram/ToothChart";
 import type { WarmAccordionSection } from "./toothDrawerTypes";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
-import { createImagingStudyApi } from "../../../services/imagingApi";
+import { buildImagingStudyFileUrl, createImagingStudyApi } from "../../../services/imagingApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
@@ -130,7 +130,7 @@ export const ToothDrawerRvgAccordion: React.FC<ToothDrawerRvgAccordionProps> = (
 											);
 											const persistentUrl =
 												created.fileUrl ||
-												(created.id ? `/api/imaging/studies/${created.id}/file` : null);
+												(created.id ? buildImagingStudyFileUrl(created.id) : null);
 											if (persistentUrl) {
 												URL.revokeObjectURL(objectUrl);
 												createdObjectUrlsRef.current.delete(objectUrl);

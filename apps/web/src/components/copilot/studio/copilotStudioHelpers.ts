@@ -4,12 +4,13 @@
  */
 
 import { generateUuidV7 } from "@dental/shared/sync/hashing";
-import { denteClinicalMutationHeaders, denteClinicalReadHeaders, hasClinicalAuthToken } from "../../../lib/denteRequestHeaders";
+import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { isDemoPatientId, isDemoShowcaseMode } from "../../../lib/demoMode";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { isPlainRecord } from "../../../utils/typeGuards";
 import { showToast } from "../../GlobalToast";
 import type { CopilotMessage, ToolExecutionLog } from "../../../store/copilotStore";
+import { fetchRemoteMessages } from "../../../store/copilotSessionApi";
 import { parseActionProposal, parseJsonResponse, type CopilotUiMessage } from "../copilotTypes";
 import { getCurrentCopilotUiContext } from "../contextSync/contextStoreReader";
 import type { ConfiguratorDiffEntryDto } from "../client/c1c4ConfiguratorApi";
@@ -249,29 +250,8 @@ export function parseChatMsgs(
 }
 
 export async function hydrateCopilotThreadMessages(sId: string): Promise<CopilotChatMessage[] | null> {
-  if (!hasClinicalAuthToken()) return null;
   try {
-    const res = await fetch(`/api/agent/sessions/${encodeURIComponent(sId)}/messages`, {
-      method: "GET",
-      credentials: "include",
-      headers: denteClinicalReadHeaders(),
-    });
-    if (!res.ok) {
-      clientLogger.warn(`[CopilotStudioModal] Hydrate session HTTP ${res.status}`);
-      return null;
-    }
-    const rawJson: unknown = await res.json();
-    const unwrapped = isPlainRecord(rawJson) && "data" in rawJson ? rawJson.data : rawJson;
-    const container = isPlainRecord(unwrapped)
-      ? unwrapped
-      : isPlainRecord(rawJson)
-        ? rawJson
-        : null;
-    const list = Array.isArray(unwrapped)
-      ? unwrapped
-      : container && Array.isArray(container.messages)
-        ? container.messages
-        : null;
+    const list = await fetchRemoteMessages(sId);
     if (!list?.length) return null;
     return parseChatMsgs(
       list.map((raw) => {

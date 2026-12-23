@@ -1,5 +1,11 @@
 import { generateUuidV7 } from "@dental/shared";
-import { createImagingStudyApi } from "../../services/imagingApi";
+import {
+	analyzeImagingAiPayloadApi,
+	createImagingStudyApi,
+	fetchImagingStudiesRawApi,
+	fetchStudyViewerSessionRawApi,
+	saveStudyViewerSessionRawApi,
+} from "../../services/imagingApi";
 import { saveToothStatesBatchCanonicalApi } from "../../services/odontogramApiClient";
 import { fetchWithHandling } from "../../utils/networkUtils";
 import { clientLogger } from "../../services/logging/clientLogger";
@@ -39,9 +45,11 @@ export function useImagingQueries(options?: UseImagingQueriesOptions) {
 	};
 
 	const getScans = async (patientId: string) => {
-		return fetchWithHandling(`/api/imaging/studies?patientId=${patientId}`, {
-			headers: getReadHeaders(),
-		});
+		const { raw } = await fetchImagingStudiesRawApi(
+			{ patientId },
+			{ headers: getReadHeaders() },
+		);
+		return raw;
 	};
 
 	const saveBatchToothStates = async (patientId: string, updates: readonly Record<string, unknown>[]) => {
@@ -60,13 +68,9 @@ export function useImagingQueries(options?: UseImagingQueriesOptions) {
 		imageBase64: string;
 		focus?: "caries" | "perio" | "endo" | null;
 	}) => {
-		return fetchWithHandling("/api/imaging/ai-analysis", {
-			method: "POST",
-			headers: getMutationHeaders({
-				"content-type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-			}),
-			body: JSON.stringify(payload),
+		return analyzeImagingAiPayloadApi(payload, {
+			headers: getMutationHeaders(),
+			idempotencyKey: generateUuidV7(),
 		});
 	};
 
@@ -226,7 +230,7 @@ export function useImagingQueries(options?: UseImagingQueriesOptions) {
 	const selectCtPlanningImplant = (_implant: unknown) => {};
 
 	async function loadImagingViewerSession(studyId: string) {
-		return fetchWithHandling(`/api/imaging/studies/${encodeURIComponent(studyId)}/viewer-session`, {
+		return fetchStudyViewerSessionRawApi(studyId, {
 			headers: getReadHeaders(),
 		});
 	}
@@ -234,14 +238,11 @@ export function useImagingQueries(options?: UseImagingQueriesOptions) {
 		studyId: string,
 		payload: Record<string, unknown>,
 	) {
-		return fetchWithHandling(`/api/imaging/studies/${encodeURIComponent(studyId)}/viewer-session`, {
-			method: "PUT",
-			headers: getMutationHeaders({
-				"Content-Type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-			}),
-			body: JSON.stringify(payload),
+		const { raw } = await saveStudyViewerSessionRawApi(studyId, payload, {
+			headers: getMutationHeaders(),
+			idempotencyKey: generateUuidV7(),
 		});
+		return raw;
 	}
 	async function scanImagingFolderSeriesPreview(
 		folderPath: string,

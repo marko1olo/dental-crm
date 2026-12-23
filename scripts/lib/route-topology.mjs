@@ -2937,7 +2937,8 @@ export function classifySurface(routePath) {
 	if (
 		routePath.startsWith("/api/v1/integrations/") ||
 		routePath.startsWith("/api/open/") ||
-		routePath.startsWith("/api/lab-exchange/partner/")
+		routePath.startsWith("/api/lab-exchange/partner/") ||
+		routePath === "/api/licensing/subscription"
 	)
 		return "внешняя интеграция / S2S (1C, OpenAPI, партнёр ЗТЛ)";
 	if (routePath.startsWith("/api/schedule/ical/") || routePath.startsWith("/api/schedule/caldav/"))
@@ -2953,7 +2954,8 @@ export function classifySurface(routePath) {
 		return "LAN Mesh / Warm Standby (узел ↔ узел)";
 	if (
 		routePath.startsWith("/api/demo/") ||
-		routePath === "/api/auth/demo/seed"
+		routePath === "/api/auth/demo/seed" ||
+		routePath === "/api/bots/test-incoming"
 	)
 		return "демо / песочница (showcase / CI)";
 	if (/^\/api\/(?:models|radiology)\/\*$/.test(routePath))

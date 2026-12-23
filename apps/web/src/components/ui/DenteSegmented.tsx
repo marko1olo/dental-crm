@@ -5,6 +5,7 @@ export interface DenteSegmentedOption<T extends string> {
 	readonly value: T;
 	readonly label: string;
 	readonly shortLabel?: string | undefined;
+	readonly title?: string | undefined;
 	readonly icon?: React.ReactNode | undefined;
 	readonly count?: number | undefined;
 	readonly disabled?: boolean | undefined;
@@ -169,6 +170,7 @@ export function DenteSegmented<T extends string>({
 						aria-selected={isActive}
 						tabIndex={isActive ? 0 : -1}
 						disabled={opt.disabled}
+						title={opt.title}
 						data-testid={opt.testId}
 						onClick={() => {
 							if (!opt.disabled) onChange(opt.value);

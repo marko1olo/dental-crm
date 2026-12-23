@@ -11,7 +11,7 @@ import {
 	ResponsiveModalSurface,
 } from "../components/ui";
 import { showToast } from "../components/GlobalToast";
-import { denteClinicalMutationHeaders } from "../lib/denteRequestHeaders";
+import { createPatientConsentRawResponse } from "../components/documents/services/documentsApiClient";
 import { unlockStaffByPinApi } from "../services/authApi";
 import { DENTE_CLINIC_TOKEN_KEY, DENTE_STAFF_TOKEN_KEY, safeLocalStorageGetItem, safeLocalStorageSetItem } from "../lib/safeLocalStorage";
 import { pushModalBackHandler, triggerHaptic } from "../native/mobileBridge";
@@ -272,20 +272,15 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 				return;
 			}
 
-			const response = await fetch(`/api/patients/${encodeURIComponent(patientId)}/consents`, {
-				method: "POST",
-				headers: {
-					...denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-				},
-				body: JSON.stringify({
+			const response = await createPatientConsentRawResponse(
+				patientId,
+				{
 					consentType: "clinical_intervention",
 					accepted: true,
 					signatureDataUrl,
-				}),
-			});
+				},
+				{ idempotencyKey: generateUuidV7() },
+			);
 
 			if (!response.ok) {
 				showToast(`Сервер отклонил сохранение согласия (${response.status})`, "error");
@@ -594,7 +589,7 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 								{consentSaved && (
 									<div className="flex items-center gap-2 text-sm font-medium text-[var(--ok-fg)] bg-[var(--ok-bg)] rounded-xl px-4 py-3">
 										<CheckCircle2 className="w-4 h-4 shrink-0" />
-										<span>Согласие успешно подписано и сохранено</span>
+										<span>Согласие подписано и сохранено</span>
 									</div>
 								)}
 

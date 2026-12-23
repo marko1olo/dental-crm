@@ -60,7 +60,7 @@
   }
 }
 
-/* Apple HIG тактильный хэндл для мобильного Bottom Sheet (36x4px) */
+/* Apple HIG тактильный хэндл для мобильного Bottom Sheet (36x6px) */
 .copilot-studio-drag-handle-wrap {
   display: none; justify-content: center;
   padding-top: 3px; padding-bottom: 1px; touch-action: none;
@@ -69,7 +69,7 @@
   .copilot-studio-drag-handle-wrap { display: flex; }
 }
 .copilot-studio-drag-handle {
-  width: 36px; height: 4px; border-radius: 9999px;
+  width: 36px; height: 6px; border-radius: 9999px;
   background-color: var(--line, rgba(15, 118, 110, 0.25));
   touch-action: none;
 }

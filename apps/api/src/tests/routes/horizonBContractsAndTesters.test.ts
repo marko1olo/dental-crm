@@ -5,7 +5,7 @@ import {
 	bootstrapResponseSchema,
 	connectionTestResultSchema,
 } from "@dental/shared";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
@@ -635,7 +635,12 @@ describe("Horizon-B Backend Contracts: Bootstrap, Keyset+409, Catalogs ETag, 10 
 					lastVerifyOk: clinicEncryptedSecrets.lastVerifyOk,
 				})
 				.from(clinicEncryptedSecrets)
-				.where(eq(clinicEncryptedSecrets.secretKey, "integrations.telegram.bot_token")),
+				.where(
+					and(
+						eq(clinicEncryptedSecrets.organizationId, ORG_CLINIC_ID),
+						eq(clinicEncryptedSecrets.secretKey, "integrations.telegram.bot_token"),
+					),
+				),
 		);
 		assert.ok(secretRow?.lastVerifiedAt);
 		assert.equal(secretRow?.lastVerifyOk, true);

@@ -15,6 +15,7 @@ import {
 	bindImagingStudyToVisitApi,
 	fetchVisitImagingStudiesApi,
 } from "../../../services/visitApi";
+import { buildImagingStudyFileUrl } from "../../../services/imagingApi";
 import { imagingWriteTarget, realVisitFieldId } from "../visitIdentity";
 import type {
 	DiagnosticStudy,
@@ -281,10 +282,10 @@ export function useVisitDiagnosticsTab(props?: VisitDiagnosticsTabProps) {
 									const previewUrl =
 										(typeof st.previewUrl === "string" && st.previewUrl) ||
 										(typeof st.fileUrl === "string" && st.fileUrl) ||
-										`/api/imaging/studies/${id}/file`;
+										buildImagingStudyFileUrl(id);
 									const fileUrl =
 										(typeof st.fileUrl === "string" && st.fileUrl) ||
-										`/api/imaging/studies/${id}/file`;
+										buildImagingStudyFileUrl(id);
 									return {
 										id,
 										...(typeof st.patientId === "string" ? { patientId: st.patientId } : {}),

@@ -11,6 +11,7 @@ import { useWarrantyCertificateBuild } from "./hooks/useWarrantyCertificateBuild
 import { useWarrantyExportActions } from "./hooks/useWarrantyExportActions";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import { fetchPatientReclamationsApi } from "../../../services/patientsApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import type { WarrantyItem, WarrantyRemediationOrder } from "../warrantyEngine.js";
@@ -233,31 +234,21 @@ export function useWarrantyPassportState(props: WarrantyPassportModalProps) {
 				}
 
 				// 2. Загрузка рекламаций и осложнений по пациенту
-				const reclRes = await fetch(`/api/patients/${patientId}/reclamations`, { headers });
-				if (reclRes.ok && isMounted) {
-					let reclRaw: unknown = null;
-					try {
-						reclRaw = await reclRes.json();
-					} catch (parseErr) {
-						clientLogger.warn("[useWarrantyPassportState] reclamations JSON parse failed", {
-							error: String(parseErr),
-						});
+				let reclJson: PatientReclamationResponse[] | null = null;
+				try {
+					const rawReclList = await fetchPatientReclamationsApi(patientId);
+					if (isMounted) {
+						reclJson = rawReclList.filter(
+							(entry): entry is PatientReclamationResponse =>
+								isPlainRecord(entry) && typeof entry.id === "string",
+						);
 					}
-					const reclObj = isPlainRecord(reclRaw) ? reclRaw : null;
-					const rawReclList = Array.isArray(reclRaw)
-						? reclRaw
-						: Array.isArray(reclObj?.data)
-							? reclObj.data
-							: Array.isArray(reclObj?.reclamations)
-								? reclObj.reclamations
-								: null;
-					const reclJson = rawReclList
-						? rawReclList.filter(
-								(entry): entry is PatientReclamationResponse =>
-									isPlainRecord(entry) && typeof entry.id === "string",
-							)
-						: null;
-					if (Array.isArray(reclJson)) {
+				} catch (reclErr) {
+					clientLogger.warn("[useWarrantyPassportState] reclamations fetch failed", {
+						error: String(reclErr),
+					});
+				}
+				if (isMounted && Array.isArray(reclJson)) {
 						const mappedOrders: WarrantyRemediationOrder[] = reclJson.map((rec) => {
 							const formattedTooth = rec.toothNumber !== undefined && rec.toothNumber !== null
 								? (typeof rec.toothNumber === "number"
@@ -305,7 +296,6 @@ export function useWarrantyPassportState(props: WarrantyPassportModalProps) {
 							const fresh = mappedOrders.filter((o) => !existingIds.has(o.id));
 							return [...fresh, ...prev];
 						});
-					}
 				}
 			} catch (err) {
 				clientLogger.error("[useWarrantyPassportState] Не удалось загрузить историю гарантийных паспортов", err, {

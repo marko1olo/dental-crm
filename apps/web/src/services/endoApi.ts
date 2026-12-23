@@ -92,7 +92,7 @@ export async function fetchToothEndoDataApi(
 export async function saveToothEndoProtocolApi(
 	patientId: string,
 	toothNumber: number,
-	payload: SaveToothEndoProtocolPayload | EndoToothClinicalData,
+	payload: SaveToothEndoProtocolPayload | EndoToothClinicalData | Record<string, unknown>,
 	options?: ClinicalRequestOptions & { readonly baseUrl?: string | undefined },
 ): Promise<void> {
 	const path = `/api/patients/${encodeURIComponent(patientId)}/tooth-states/${encodeURIComponent(String(toothNumber))}/endo`;

@@ -145,6 +145,28 @@ export async function fetchMdlpInStockItems(limit = 10, signal?: AbortSignal): P
 	}
 }
 
+/** Пакетное списание медикаментов МДЛП (/api/mdlp/batch-disposal) — SSOT */
+export async function submitMdlpBatchDisposalRawApi(
+	payload: Record<string, unknown>,
+	options?: {
+		readonly idempotencyKey?: string | undefined;
+		readonly signal?: AbortSignal | undefined;
+	},
+): Promise<Response> {
+	const idempotencyKey = options?.idempotencyKey?.trim() || generateUuidV7();
+	return fetch("/api/mdlp/batch-disposal", {
+		method: "POST",
+		headers: {
+			"Content-Type": "application/json",
+			"Idempotency-Key": idempotencyKey,
+			"X-Idempotency-Key": idempotencyKey,
+			...denteClinicalMutationHeaders(),
+		},
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+}
+
 /** Синхронизация очереди списаний МДЛП с бэкендом Fastify и БД PostgreSQL */
 export async function syncMdlpQueueToBackend(
 	queue: readonly MdlpOfflinePackage[],
@@ -163,15 +185,8 @@ export async function syncMdlpQueueToBackend(
 		try {
 			const idempotencyKey = current.idempotencyKey ?? generateUuidV7();
 			updated[i] = { ...current, idempotencyKey };
-			const res = await fetch("/api/mdlp/batch-disposal", {
-				method: "POST",
-				headers: {
-					"Content-Type": "application/json",
-					"Idempotency-Key": idempotencyKey,
-					"X-Idempotency-Key": idempotencyKey,
-					...denteClinicalMutationHeaders(),
-				},
-				body: JSON.stringify({
+			const res = await submitMdlpBatchDisposalRawApi(
+				{
 					docNum: current.docNum,
 					docDate: current.docDate,
 					patientId: current.patientId ?? undefined,
@@ -180,9 +195,9 @@ export async function syncMdlpQueueToBackend(
 					items: current.items.map((it) => ({
 						rawBarcode: it.rawBarcode, sgtin: it.sgtin, gtin: it.gtin, serialNumber: it.serialNumber, costRub: it.costRub,
 					})),
-				}),
-				...(signal ? { signal } : {}),
-			});
+				},
+				{ idempotencyKey, signal },
+			);
 			if (res.ok) {
 				updated[i] = { ...current, idempotencyKey, status: "synced" };
 				syncedCount++;

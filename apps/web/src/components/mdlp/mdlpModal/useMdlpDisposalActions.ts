@@ -11,10 +11,10 @@ import {
 } from "@dental/shared/time/clinicTime";
 import { showToast } from "../../GlobalToast";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler.js";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders.js";
 import { isDemoShowcaseMode } from "../../../lib/demoMode.js";
 import { useAppStore } from "../../../store/appStore.js";
 import { logger } from "../../../utils/logger.js";
+import { submitMdlpBatchDisposalRawApi } from "../mdlpApiClient.js";
 import {
 	type MdlpOfflinePackage,
 	createShiftCarpulesBatch,
@@ -251,15 +251,8 @@ export function useMdlpDisposalActions(
 		disposalIdempotencyKeyRef.current = idempotencyKey;
 		const staffName = getActiveStaffName();
 		try {
-			const res = await fetch("/api/mdlp/batch-disposal", {
-				method: "POST",
-				headers: {
-					"Content-Type": "application/json",
-					"Idempotency-Key": idempotencyKey,
-					"X-Idempotency-Key": idempotencyKey,
-					...denteClinicalMutationHeaders(),
-				},
-				body: JSON.stringify({
+			const res = await submitMdlpBatchDisposalRawApi(
+				{
 					docNum,
 					docDate,
 					patientId: patientId ?? undefined,
@@ -272,8 +265,9 @@ export function useMdlpDisposalActions(
 						sgtin: it.sgtin,
 						costRub: it.costRub,
 					})),
-				}),
-			});
+				},
+				{ idempotencyKey },
+			);
 
 			if (!res.ok) {
 				let serverMessage = `Ошибка сервера (${res.status})`;

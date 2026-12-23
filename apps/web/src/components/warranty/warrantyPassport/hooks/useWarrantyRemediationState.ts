@@ -5,6 +5,7 @@ import { getWarrantyDefectTemplate, type WarrantyDefectType, type WarrantyRemedi
 import { denteClinicalMutationHeaders } from "../../../../lib/denteRequestHeaders";
 import { isPlainRecord, readApiErrorMessage } from "../../../../lib/apiResponseHandler";
 import { createWarrantyClaim } from "../../../../features/medlegal/medlegalApi";
+import { createPatientReclamationApi } from "../../../../services/patientsApi";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { showToast } from "../../../GlobalToast";
 import type { WarrantyPatientMeta } from "../types";
@@ -149,28 +150,28 @@ export function useWarrantyRemediationState({
 						? `${baseDetails} [Паспорт: ${certificateId}]`
 						: baseDetails;
 
-				const reclRes = await fetch(`/api/patients/${patient.id}/reclamations`, {
-					method: "POST",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify({
-						complicationDetails,
-						proposedAction: `Гарантийная переделка (0 ₽): ${customRemediationAction || ""}`,
-						...(effectiveDoctorId ? { doctorId: effectiveDoctorId } : {}),
-						toothNumber: Number.isFinite(numericTooth) ? numericTooth : undefined,
-						warrantyCertificateId: validWarrantyUuid,
-						...(certificateId ? { certificateNumber: certificateId } : {}),
-						defectType: selectedDefectType,
-					}),
-				});
-
-				if (!reclRes.ok) {
-					const errMsg = await readApiErrorMessage(reclRes, `Код ошибки ${reclRes.status}`);
-					clientLogger.warn("[useWarrantyRemediationState] Ошибка фиксации рекламации", { status: reclRes.status, errMsg }, { module: "Warranty" });
+				let reclamationSaved = false;
+				try {
+					await createPatientReclamationApi(
+						patient.id,
+						{
+							complicationDetails,
+							proposedAction: `Гарантийная переделка (0 ₽): ${customRemediationAction || ""}`,
+							...(effectiveDoctorId ? { doctorId: effectiveDoctorId } : {}),
+							toothNumber: Number.isFinite(numericTooth) ? numericTooth : undefined,
+							warrantyCertificateId: validWarrantyUuid,
+							...(certificateId ? { certificateNumber: certificateId } : {}),
+							defectType: selectedDefectType,
+						},
+						{ idempotencyKey: generateUuidV7() },
+					);
+					reclamationSaved = true;
+				} catch (reclErr: unknown) {
+					const errMsg = reclErr instanceof Error ? reclErr.message : "Ошибка сохранения рекламации";
+					clientLogger.warn("[useWarrantyRemediationState] Ошибка фиксации рекламации", { errMsg }, { module: "Warranty" });
 					showToast(`Внимание: рекламация не зафиксирована на сервере (${errMsg})`, "error");
-				} else {
+				}
+				if (reclamationSaved) {
 					if (uuidRegex.test(patient.id)) {
 						try {
 							await createWarrantyClaim({

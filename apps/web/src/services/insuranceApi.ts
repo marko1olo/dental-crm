@@ -589,6 +589,39 @@ export async function transitionDmsLetterStatusApi(
 	);
 }
 
+async function fetchInsuranceRegistryResponse(
+	params?: {
+		readonly insurerKey?: string | undefined;
+		readonly contractId?: string | undefined;
+		readonly patientId?: string | undefined;
+		readonly format?: "xml" | "csv" | undefined;
+	},
+	options?: ReadApiRequestOptions,
+): Promise<Response> {
+	const search = new URLSearchParams();
+	if (params?.insurerKey) search.set("insurerKey", params.insurerKey);
+	if (params?.contractId) search.set("contractId", params.contractId);
+	if (params?.patientId) search.set("patientId", params.patientId);
+	if (params?.format) search.set("format", params.format);
+	const query = buildOptionalQuerySuffix(search);
+	return fetch(`/api/insurance/registry${query}`, {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+}
+
+export async function downloadInsuranceRegistryBlobApi(
+	format: "xml" | "csv",
+	options?: ReadApiRequestOptions,
+): Promise<{ readonly blob: Blob }> {
+	const res = await fetchInsuranceRegistryResponse({ format }, options);
+	if (!res.ok) {
+		throw new HttpResponseError("Не удалось сформировать реестр счетов ДМС", res.status);
+	}
+	return { blob: await res.blob() };
+}
+
 export async function fetchInsuranceRegistryApi(
 	params?: {
 		readonly insurerKey?: string | undefined;
@@ -597,16 +630,7 @@ export async function fetchInsuranceRegistryApi(
 	},
 	options?: ReadApiRequestOptions,
 ): Promise<Record<string, unknown>> {
-	const search = new URLSearchParams();
-	if (params?.insurerKey) search.set("insurerKey", params.insurerKey);
-	if (params?.contractId) search.set("contractId", params.contractId);
-	if (params?.patientId) search.set("patientId", params.patientId);
-	const query = buildOptionalQuerySuffix(search);
-	const res = await fetch(`/api/insurance/registry${query}`, {
-		method: "GET",
-		headers: buildCleanReadHeaders(options?.headers),
-		...(options?.signal ? { signal: options.signal } : {}),
-	});
+	const res = await fetchInsuranceRegistryResponse(params, options);
 	return readAndValidateJsonResponse(
 		res,
 		genericRecordSchema,

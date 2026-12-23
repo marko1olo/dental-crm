@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
@@ -17,6 +17,7 @@ import {
 	withTenantWriteCtx,
 } from "../../db/rls.js";
 import {
+	clinicSettingsV2,
 	clinics,
 	organizations,
 	outpatientVerifications,
@@ -438,13 +439,23 @@ describe("Neon-2 Red-Team: Zero-503 Diagnostics, Auth Perimeter, Instant Revocat
 		});
 		assert.equal(soloPut.statusCode, 200, soloPut.body);
 
-		// solo_doctor clinicToken-only read on analytics/dashboard still works
-		const soloClinicDash = await app.inject({
+		// Hardened analytics/dashboard requires staffToken (401 without staffToken); solo_doctor owner retains 200 access
+		const clinicOnlyDash = await app.inject({
 			method: "GET",
 			url: "/api/analytics/dashboard",
 			headers: clinicHeaders(ORG_A),
 		});
-		assert.equal(soloClinicDash.statusCode, 200, soloClinicDash.body);
+		assert.equal(clinicOnlyDash.statusCode, 401, clinicOnlyDash.body);
+
+		const soloStaffDash = await app.inject({
+			method: "GET",
+			url: "/api/analytics/dashboard",
+			headers: {
+				...clinicHeaders(ORG_A),
+				[STAFF_TOKEN_HEADER]: soloOwnerTokenA,
+			},
+		});
+		assert.equal(soloStaffDash.statusCode, 200, soloStaffDash.body);
 
 		// Non-medical investor owner (isMedicalWorker=false) MUST get 403 on medical secrecy
 		const investorVerify = await app.inject({
@@ -615,13 +626,53 @@ describe("Neon-2 Red-Team: Zero-503 Diagnostics, Auth Perimeter, Instant Revocat
 		assert.equal(leakedPatients.length, 0);
 	});
 
-	it("5. Sealed Relay Default & Explicit rf_only Opt-In: clean clinic defaults to anonymized_cloud + gemini_live with mandatory PHI masking; explicit rf_only blocks foreign LLM/STT", async () => {
-		// Unconfigured clinic defaults to anonymized_cloud + gemini_live (routed via operator Sealed Relay)
-		// with mandatory maskPatientPhi=true so tokens never leak to clients and PHI is scrubbed.
+	it("5. Sealed Relay Default & Explicit Opt-In (maskPatientPhi / rf_only): clean clinic defaults to anonymized_cloud + gemini_live with opt-in PHI masking=false; explicit opt-in activates masking and rf_only blocks foreign LLM/STT", async () => {
+		// Unconfigured clinic defaults to anonymized_cloud + gemini_live with opt-in maskPatientPhi=false
+		// so dates/names/schedules and BYOK are never silently corrupted unless clinic explicitly opts in.
 		const defaultPolicy = await resolveClinicAiPrivacyPolicy(ORG_A);
 		assert.equal(defaultPolicy.privacyMode, "anonymized_cloud");
 		assert.equal(defaultPolicy.preferredSttProvider, "gemini_live");
-		assert.equal(defaultPolicy.maskPatientPhi, true);
+		assert.equal(defaultPolicy.maskPatientPhi, false);
+
+		// Explicit opt-in via clinic_settings_v2 activates maskPatientPhi=true on org scope
+		await withTenantWriteCtx(ORG_A, async (tx) => {
+			await tx
+				.insert(clinicSettingsV2)
+				.values({
+					organizationId: ORG_A,
+					scopeType: "org",
+					scopeId: ORG_A,
+					settingKey: "ai.privacy.mask_patient_phi",
+					valueJson: true,
+				})
+				.onConflictDoUpdate({
+					target: [
+						clinicSettingsV2.organizationId,
+						clinicSettingsV2.scopeType,
+						clinicSettingsV2.scopeId,
+						clinicSettingsV2.settingKey,
+					],
+					set: { valueJson: true, updatedAt: new Date() },
+				});
+		});
+		try {
+			const optInMaskPolicy = await resolveClinicAiPrivacyPolicy(ORG_A);
+			assert.equal(optInMaskPolicy.privacyMode, "anonymized_cloud");
+			assert.equal(optInMaskPolicy.maskPatientPhi, true);
+		} finally {
+			await withTenantWriteCtx(ORG_A, async (tx) => {
+				await tx
+					.delete(clinicSettingsV2)
+					.where(
+						and(
+							eq(clinicSettingsV2.organizationId, ORG_A),
+							eq(clinicSettingsV2.scopeType, "org"),
+							eq(clinicSettingsV2.scopeId, ORG_A),
+							eq(clinicSettingsV2.settingKey, "ai.privacy.mask_patient_phi"),
+						),
+					);
+			});
+		}
 
 		// Explicit rf_only opt-in strictly blocks foreign cloud STT/LLM and downgrades STT to whisper_local
 		let foreignNetworkHit = false;

@@ -17,11 +17,7 @@ import { useAppStore } from "../../../store/appStore";
 import { useVisitStore } from "../../../store/visitStore";
 import { generateUuidV7 } from "@dental/shared";
 import { z } from "zod";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
-
-const aiErrorSchema = z.object({
-	message: z.string().optional(),
-});
+import { analyzeImagingAiPayloadApi } from "../../../services/imagingApi";
 
 const aiAnalysisResponseSchema = z.object({
 	ok: z.boolean().optional(),
@@ -87,32 +83,14 @@ export function useDirectRvgCapture(props: DirectRvgCaptureModalProps) {
 		if (isAnalyzingAi) return;
 		setIsAnalyzingAi(true);
 		try {
-			const res = await fetch("/api/imaging/ai-analysis", {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({
+			const rawJson = await analyzeImagingAiPayloadApi(
+				{
 					imageBase64: sensorAcq.capturedImage,
 					toothCode: primaryTooth,
 					patientId,
-				}),
-			});
-			if (!res.ok) {
-				let errMessage: string | undefined;
-				try {
-					const rawErr: unknown = await res.json();
-					const parsedErr = aiErrorSchema.safeParse(rawErr);
-					if (parsedErr.success) {
-						errMessage = parsedErr.data.message;
-					}
-				} catch (parseErr) {
-					clientLogger.warn("[useDirectRvgCapture] Failed to parse error JSON:", parseErr);
-				}
-				throw new Error(errMessage || `HTTP ${res.status}`);
-			}
-			const rawJson: unknown = await res.json();
+				},
+				{ idempotencyKey: generateUuidV7() },
+			);
 			const parsedData = aiAnalysisResponseSchema.safeParse(rawJson);
 			if (!parsedData.success) {
 				throw new Error("Некорректный формат ответа ИИ-анализа снимка");

@@ -9,8 +9,8 @@
 
 import { generateUuidV7 } from "@dental/shared";
 import { logger } from "../../utils/logger.js";
-import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler.js";
-import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
+import { HttpResponseError } from "../../lib/apiResponseHandler.js";
+import { createImagingStudyApi } from "../../services/imagingApi.js";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -362,14 +362,8 @@ export async function exportSnapshotToClinicalRecord(
 		const summaryTitle = tooth
 			? `Снимок зуба ${tooth} — Протокол лучевого исследования`
 			: "Рентгенологический снимок — Протокол лучевого исследования";
-		const res = await fetch("/api/imaging/studies", {
-			method: "POST",
-			headers: denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-				...authHeaders,
-			}),
-			body: JSON.stringify({
+		const created = await createImagingStudyApi(
+			{
 				patientId: payload.patientId,
 				imageBase64: payload.imageDataUri,
 				title: summaryTitle,
@@ -378,37 +372,24 @@ export async function exportSnapshotToClinicalRecord(
 				sourceName: `snapshot_${payload.viewKind || "xray"}_${tooth || "jaw"}`.slice(0, 160),
 				toothCode: tooth || null,
 				aiSummary: (protocol043 || summaryTitle).slice(0, 2000),
-			}),
-		});
-
-		if (!res.ok) {
-			let errText = "";
-			try {
-				errText = await res.text();
-			} catch (readErr) {
-				logger.warn("[radiologyExportService] Не удалось прочитать тело ошибки ответа сервера:", readErr);
-			}
-			logger.error(`[radiologyExportService] Ошибка сохранения снимка в карту (${res.status}): ${errText}`);
-			return {
-				success: false,
-				message: `Сервер вернул ошибку (${res.status}) при сохранении снимка в медицинскую карту.`,
-				protocol043Text: protocol043,
-			};
-		}
-
-		const rawJson: unknown = unwrapApiEnvelope(await res.json());
-		const scanId =
-			isPlainRecord(rawJson) && typeof rawJson.id === "string"
-				? rawJson.id
-				: undefined;
+			},
+			{ headers: authHeaders, idempotencyKey: generateUuidV7() },
+		);
 		return {
 			success: true,
-			scanId,
+			scanId: created.id,
 			message: "Снимок и протокол лучевого обследования прикреплены к медицинской карте пациента.",
 			protocol043Text: protocol043,
 		};
 	} catch (err) {
 		logger.error("[radiologyExportService] Исключение при экспорте снимка:", err);
+		if (err instanceof HttpResponseError) {
+			return {
+				success: false,
+				message: `Сервер вернул ошибку (${err.status}) при сохранении снимка в медицинскую карту.`,
+				protocol043Text: protocol043,
+			};
+		}
 		return {
 			success: false,
 			message: "Сетевой сбой при отправке снимка в амбулаторную карту пациента.",

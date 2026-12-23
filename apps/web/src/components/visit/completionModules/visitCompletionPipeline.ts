@@ -42,6 +42,11 @@ import {
 } from "../../odontogram/chart/toothChartTypes";
 import type { ClinicalVisitCompletionResult } from "../clinicalVisitWorkflow";
 import { saveToothStatesBatchCanonicalApi } from "../../../services/odontogramApiClient";
+import {
+	createDiaryEntryApi,
+	fetchVisitDiaryByVisitIdApi,
+	lockDiaryEntryApi,
+} from "../../../services/emrApi";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface CompletedPlanItemReference {
@@ -327,31 +332,20 @@ export async function executeDiaryLockUponVisitCompletion(
 		let isAlreadyLocked = false;
 
 		// 1. Поиск дневника по visitId
-		const lookupRes = await fetchWithHandling(`/api/diaries/visit/${ctx.effectiveVisitId}`, {
-			method: "GET",
-			headers: denteClinicalReadHeaders(),
-		}).catch((err) => {
+		const diaryLookup = await fetchVisitDiaryByVisitIdApi(ctx.effectiveVisitId).catch((err) => {
 			logger.warn("[visitCompletionPipeline] Failed to lookup diary for visit:", err);
 			return null;
 		});
 
-		if (lookupRes && typeof lookupRes === "object" && "diary" in lookupRes) {
-			const diary = (lookupRes as { diary?: { id?: string | null; isLocked?: boolean | null } | null }).diary;
-			if (diary?.id && isUuid(diary.id)) {
-				targetDiaryId = diary.id;
-				isAlreadyLocked = Boolean(diary.isLocked);
-			}
+		if (diaryLookup?.id && isUuid(diaryLookup.id)) {
+			targetDiaryId = diaryLookup.id;
+			isAlreadyLocked = Boolean(diaryLookup.isLocked);
 		}
 
 		// 2. Если дневник еще не существует в базе, создаем его со статусом signed
 		if (!targetDiaryId && isUuid(ctx.effectivePatientId)) {
-			const createRes = await fetchWithHandling("/api/diaries", {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({
+			const createRes = await createDiaryEntryApi(
+				{
 					visitId: ctx.effectiveVisitId,
 					patientId: ctx.effectivePatientId,
 					complaint:
@@ -365,8 +359,9 @@ export async function executeDiaryLockUponVisitCompletion(
 					diagnosisTooth: ctx.effectiveDiary.diagnosisTooth || undefined,
 					treatmentDescription: ctx.effectiveDiary.treatmentDescription || "Проведен осмотр, санация / консультация.",
 					status: "signed",
-				}),
-			}).catch((err) => {
+				},
+				{ idempotencyKey: generateUuidV7() },
+			).catch((err) => {
 				logger.warn("[visitCompletionPipeline] Failed to create diary upon visit completion:", err);
 				return null;
 			});
@@ -380,16 +375,13 @@ export async function executeDiaryLockUponVisitCompletion(
 			}
 		}
 
-		// 3. Если дневник найден и еще не заблокирован, вызываем /api/diaries/:id/lock
+		// 3. Если дневник найден и еще не заблокирован, фиксируем подпись дневника
 		if (targetDiaryId && !isAlreadyLocked) {
-			await fetchWithHandling(`/api/diaries/${targetDiaryId}/lock`, {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({}),
-			}).catch((lockErr) => {
+			await lockDiaryEntryApi(
+				targetDiaryId,
+				{},
+				{ idempotencyKey: generateUuidV7() },
+			).catch((lockErr) => {
 				logger.warn("[visitCompletionPipeline] Фоновая блокировка дневника ПЭП завершилась с предупреждением:", lockErr);
 			});
 		}

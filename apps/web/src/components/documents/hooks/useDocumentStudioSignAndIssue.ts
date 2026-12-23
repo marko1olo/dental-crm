@@ -30,7 +30,11 @@ import { generateUuidV7, kopecksToRubles, rublesToKopecks, type TaxDeductionRela
 import { getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { useAppStore } from "../../../store/appStore";
 import { getCurrentClinicTaxYear, resolveClinicTimeZone } from "../ndflXml/fnsNdflXmlPresets";
-import { postDocumentMutation } from "../services/documentsApiClient";
+import {
+	buildPatientConsentsEndpoint,
+	createPatientConsentMutationApi,
+	postDocumentMutation,
+} from "../services/documentsApiClient";
 import { createClinicDocumentResult, DOCUMENTS_ENDPOINT } from "../../../services/documentsApi";
 
 function toPlainRecord(value: unknown): Record<string, unknown> | null {
@@ -120,9 +124,13 @@ export async function executePaperConsentConfirm(
 
 	if (options.effectivePatientId) {
 		const mutationId = generateUuidV7();
-		const endpoint = `/api/patients/${encodeURIComponent(options.effectivePatientId)}/consents`;
+		const endpoint = buildPatientConsentsEndpoint(options.effectivePatientId);
 		try {
-			const consentRes = await postDocumentMutation(endpoint, consentPayload, mutationId);
+			const consentRes = await createPatientConsentMutationApi(
+				options.effectivePatientId,
+				consentPayload,
+				mutationId,
+			);
 			if (!consentRes.ok) {
 				const errMsg =
 					consentRes.errorMessage ||
@@ -444,10 +452,14 @@ export async function executeDocumentIssueAndSign(
 		};
 
 		const consentMutationId = generateUuidV7();
-		const consentEndpoint = `/api/patients/${encodeURIComponent(options.effectivePatientId)}/consents`;
+		const consentEndpoint = buildPatientConsentsEndpoint(options.effectivePatientId);
 		let consentRes: Awaited<ReturnType<typeof postDocumentMutation>>;
 		try {
-			consentRes = await postDocumentMutation(consentEndpoint, consentPayload, consentMutationId);
+			consentRes = await createPatientConsentMutationApi(
+				options.effectivePatientId,
+				consentPayload,
+				consentMutationId,
+			);
 		} catch (networkErr) {
 			clientLogger.warn("[useDocumentStudioSignAndIssue] Сетевой сбой сохранения согласия, ставим в офлайн-очередь:", networkErr);
 			await useOfflineStore.getState().enqueue({

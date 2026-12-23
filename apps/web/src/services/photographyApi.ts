@@ -299,15 +299,30 @@ export async function savePatientPhotoProtocolApi(
 export async function uploadPhotographyAttachmentApi(
 	params: {
 		readonly visitId?: string | null | undefined;
-		readonly patientId: string;
+		readonly patientId?: string | null | undefined;
 		readonly formData: FormData;
 	},
 	options?: PhotographyRequestOptions,
 ): Promise<string> {
-	const uploadEndpoint = params.visitId
-		? `/api/files/visits/${encodeURIComponent(params.visitId)}/attachments`
-		: `/api/files/patients/${encodeURIComponent(params.patientId)}/attachments`;
-	const res = await fetch(uploadEndpoint, {
+	if (params.visitId) {
+		const { uploadVisitAttachmentApi } = await import("./visitApi");
+		const uploadedFile = await uploadVisitAttachmentApi(
+			params.visitId,
+			params.formData,
+			options,
+		);
+		const url = isPlainRecord(uploadedFile)
+			? readOptionalStringProp(uploadedFile, "url")
+			: undefined;
+		if (!url || url.startsWith("blob:")) {
+			throw new HttpResponseError("Сервер не вернул постоянный URL загруженного фото", 502);
+		}
+		return url;
+	}
+	if (!params.patientId) {
+		throw new HttpResponseError("Не указан пациент или визит для загрузки фото", 400);
+	}
+	const res = await fetch(`/api/files/patients/${encodeURIComponent(params.patientId)}/attachments`, {
 		method: "POST",
 		headers: buildPhotographyMutationHeaders(options?.headers, options?.idempotencyKey, {
 			contentType: null,

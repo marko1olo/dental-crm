@@ -5,6 +5,7 @@ import { useWebsocket } from "../../../hooks/useWebsocket";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { showToast } from "../../GlobalToast";
+import { takeoverMobileBotChatApi } from "../../../services/communicationsApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type {
 	BotChannel,
@@ -242,31 +243,30 @@ export function useOmnichannelOperatorDesk({
 	const handleTakeover = async () => {
 		if (!activeConv) return;
 		try {
-			const res = await fetch(`/api/bots/chats/${encodeURIComponent(activeConv.senderId)}/takeover`, {
-				method: "POST",
-				headers: getDenteAuthHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({
+			await takeoverMobileBotChatApi(
+				activeConv.senderId,
+				{
 					channel: activeConv.channel,
 					operatorName,
-				}),
-			});
-			if (res.ok) {
-				showToast("Диалог перехвачен! Автоответчик бота поставлен на паузу.", "success");
-				setConversations((prev) =>
-					prev.map((c) =>
-						c.key === activeConv.key
-							? { ...c, isIntercepted: true, interceptedBy: operatorName }
-							: c,
-					),
-				);
-			} else {
-				showToast("Ошибка при перехвате диалога", "error");
-			}
+				},
+				{ idempotencyKey: generateUuidV7() },
+			);
+			showToast("Диалог перехвачен! Автоответчик бота поставлен на паузу.", "success");
+			setConversations((prev) =>
+				prev.map((c) =>
+					c.key === activeConv.key
+						? { ...c, isIntercepted: true, interceptedBy: operatorName }
+						: c,
+				),
+			);
 		} catch (err) {
-			showToast("Сетевая ошибка при перехвате диалога", "error");
+			clientLogger.warn("[useOmnichannelOperatorDesk] Ошибка перехвата диалога", err);
+			showToast(
+				err instanceof Error && err.message
+					? err.message
+					: "Ошибка при перехвате диалога",
+				"error",
+			);
 		}
 	};
 

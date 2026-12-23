@@ -1,4 +1,9 @@
 import { fetchWithHandling } from "../../utils/networkUtils";
+import {
+	postMarketingCampaignResponseApi,
+	postMarketingOutboxResponseApi,
+	postMarketingTemplateResponseApi,
+} from "../../services/marketingApi";
 
 export interface CommunicationsAuthOptions {
 	denteClinicalReadHeaders?: (extra?: Record<string, string>) => HeadersInit;
@@ -88,13 +93,21 @@ export function useCommunicationsQueries(
 			body: JSON.stringify(payload),
 		});
 
+	const toExtraHeaders = (init: HeadersInit): Record<string, string> => {
+		if (init instanceof Headers) {
+			const out: Record<string, string> = {};
+			init.forEach((v, k) => {
+				out[k] = v;
+			});
+			return out;
+		}
+		if (Array.isArray(init)) return Object.fromEntries(init);
+		return { ...init };
+	};
+
 	const createTemplate = async (payload: unknown) =>
-		fetchWithHandling("/api/communications/templates", {
-			method: "POST",
-			headers: getMutationHeaders(undefined, {
-				"content-type": "application/json",
-			}),
-			body: JSON.stringify(payload),
+		postMarketingTemplateResponseApi(payload, {
+			extraHeaders: toExtraHeaders(getMutationHeaders()),
 		});
 
 	const outboxAction = async (outboxId: string, action: string) =>
@@ -128,12 +141,8 @@ export function useCommunicationsQueries(
 		});
 
 	const addOutboxMessage = async (payload: unknown) =>
-		fetchWithHandling("/api/communications/outbox", {
-			method: "POST",
-			headers: getMutationHeaders(undefined, {
-				"content-type": "application/json",
-			}),
-			body: JSON.stringify(payload),
+		postMarketingOutboxResponseApi(payload, {
+			extraHeaders: toExtraHeaders(getMutationHeaders()),
 		});
 
 	const getCampaigns = async (
@@ -159,12 +168,8 @@ export function useCommunicationsQueries(
 		payload: unknown,
 		authObj?: CommunicationsAuthOptions | null | undefined,
 	) =>
-		fetchWithHandling("/api/communications/campaigns", {
-			method: "POST",
-			headers: getMutationHeaders(authObj, {
-				"content-type": "application/json",
-			}),
-			body: JSON.stringify(payload),
+		postMarketingCampaignResponseApi(payload, {
+			extraHeaders: toExtraHeaders(getMutationHeaders(authObj)),
 		});
 
 	const previewCampaign = async (

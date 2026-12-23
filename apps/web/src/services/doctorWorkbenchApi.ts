@@ -21,6 +21,8 @@ import {
 import {
 	buildCleanReadHeaders,
 	buildStandardReadErrorMessage,
+	fetchVisitDiaryByVisitIdApi,
+	lockDiaryEntryApi,
 	readAndValidateJsonResponse,
 	type ReadApiRequestOptions,
 } from "./emrApi";
@@ -186,15 +188,9 @@ export async function fetchDoctorShiftAppointments(
 export async function persistDoctorShiftBatchSigning(
 	params: PersistDoctorShiftBatchSigningParams,
 ): Promise<PersistDoctorShiftBatchSigningResult> {
-	const shiftRes = await fetch("/api/schedule/shifts", {
-		method: "POST",
-		credentials: "include",
-		headers: denteClinicalMutationHeaders({
-			Accept: "application/json",
-			"Content-Type": "application/json",
-			"Idempotency-Key": generateUuidV7(),
-		}),
-		body: JSON.stringify({
+	const { saveScheduleShifts } = await import("./scheduleApi");
+	await saveScheduleShifts(
+		{
 			shifts: [
 				{
 					doctorId: params.doctorId,
@@ -207,63 +203,26 @@ export async function persistDoctorShiftBatchSigning(
 					appointments: params.updatedAppointments,
 				},
 			],
-		}),
-	});
-
-	await parseJsonResponse(
-		shiftRes,
-		isOkResponse,
-		"Не удалось сохранить статус подписания смены на сервере",
+		},
+		{ idempotencyKey: generateUuidV7() },
 	);
 
 	let lockedDiaryCount = 0;
 	for (const aptId of params.targetIds) {
 		if (!UUID_REGEX.test(aptId)) continue;
 
-		const visitRes = await fetch(
-			`/api/diaries/visit/${encodeURIComponent(aptId)}`,
-			{
-				method: "GET",
-				credentials: "include",
-				headers: denteClinicalReadHeaders({ Accept: "application/json" }),
-			},
-		);
-
-		if (visitRes.status === 404) {
-			continue;
-		}
-
-		const visitPayload = await parseJsonEnvelope(
-			visitRes,
-			isDiaryVisitPayload,
-			"Не удалось загрузить дневник визита для фиксации подписи",
-		);
-		const diary = isPlainRecord(visitPayload.diary) ? visitPayload.diary : null;
-		const diaryId = diary?.id;
+		const diaryLookup = await fetchVisitDiaryByVisitIdApi(aptId, {
+			credentials: "include",
+		});
+		const diaryId = diaryLookup?.id;
 		if (typeof diaryId !== "string" || !UUID_REGEX.test(diaryId)) {
 			continue;
 		}
 
-		const lockRes = await fetch(
-			`/api/diaries/${encodeURIComponent(diaryId)}/lock`,
-			{
-				method: "POST",
-				credentials: "include",
-				headers: denteClinicalMutationHeaders({
-					Accept: "application/json",
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({
-					pkcs7Signature: params.protocolHash,
-				}),
-			},
-		);
-
-		await parseJsonResponse(
-			lockRes,
-			isOkResponse,
-			"Не удалось зафиксировать электронную подпись дневника визита",
+		await lockDiaryEntryApi(
+			diaryId,
+			{ pkcs7Signature: params.protocolHash },
+			{ credentials: "include", idempotencyKey: generateUuidV7() },
 		);
 		lockedDiaryCount += 1;
 	}

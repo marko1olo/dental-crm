@@ -127,7 +127,7 @@ export async function ensureClinicalResponseOk(
 export async function fetchVisitDiaryByVisitIdApi(
 	visitId: string,
 	options?: ClinicalRequestOptions,
-): Promise<{ id: string } | null> {
+): Promise<{ id: string; isLocked?: boolean | undefined } | null> {
 	const res = await fetch(resolveApiUrl(`/api/diaries/visit/${encodeURIComponent(visitId)}`), {
 		method: "GET",
 		headers: buildClinicalReadHeaders(options?.headers),
@@ -142,9 +142,27 @@ export async function fetchVisitDiaryByVisitIdApi(
 	const root = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
 	const diaryObj = root && isPlainRecord(root.diary) ? root.diary : root;
 	if (diaryObj && typeof diaryObj.id === "string" && diaryObj.id.trim().length > 0) {
-		return { id: diaryObj.id };
+		return {
+			id: diaryObj.id,
+			...(typeof diaryObj.isLocked === "boolean" ? { isLocked: diaryObj.isLocked } : {}),
+		};
 	}
 	return null;
+}
+
+export async function lockDiaryEntryApi(
+	diaryId: string,
+	payload: Record<string, unknown> = {},
+	options?: ClinicalRequestOptions,
+): Promise<unknown> {
+	const res = await fetch(resolveApiUrl(`/api/diaries/${encodeURIComponent(diaryId)}/lock`), {
+		method: "POST",
+		headers: buildClinicalMutationHeaders(options?.headers, options?.idempotencyKey),
+		credentials: options?.credentials ?? "same-origin",
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readClinicalJsonStrict(res, "Не удалось зафиксировать подпись дневника приёма", "emrApi");
 }
 
 export async function reviseDiaryEntryApi(

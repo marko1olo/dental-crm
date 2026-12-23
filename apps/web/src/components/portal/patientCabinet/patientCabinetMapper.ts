@@ -2,6 +2,7 @@ import { kopecksMul, kopecksSub, kopecksToRubles, rublesToKopecks, toExactKopeck
 import type { Kopecks } from "@dental/shared";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { buildImagingStudyFileUrl } from "../../../services/imagingApi";
 import {
 	formatPortalCalendarDate,
 	getPortalClinicTodayYmd,
@@ -284,7 +285,7 @@ export function mapServerPortalMeToCabinetData(
 			doseMicroSv: Number(Reflect.get(s, "doseMicroSv") || 2.0),
 			previewUrl:
 				getStr(s, "previewUrl") ||
-				(Reflect.get(s, "storagePath") ? `/api/imaging/studies/${scanId}/file` : undefined),
+				(Reflect.get(s, "storagePath") ? buildImagingStudyFileUrl(scanId) : undefined),
 			conclusionRu:
 				getStr(s, "conclusionRu", "aiSummary") ||
 				"Контрольный снимок без признаков патологических изменений.",

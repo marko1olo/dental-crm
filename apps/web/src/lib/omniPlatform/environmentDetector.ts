@@ -12,6 +12,7 @@ import {
 } from "../../native/mobile/deviceAndNetworkBridge";
 import { isMobileApp, isNativePlatform } from "../../native/mobile/platform";
 import { logger } from "../../utils/logger";
+import { probeServerHealthApi } from "../../services/systemStatusApi";
 import type {
 	OmniEnvironment,
 	PointerType,
@@ -290,14 +291,13 @@ async function defaultProbeClinicOrigin(
 	const timer = setTimeout(() => controller.abort(), timeoutMs);
 	const start = Date.now();
 	try {
-		const res = await fetch(`${clean}/api/health`, {
-			method: "GET",
-			cache: "no-store",
+		const res = await probeServerHealthApi({
+			baseUrl: clean,
 			signal: controller.signal,
 		});
 		return {
 			reachable: res.ok,
-			latencyMs: res.ok ? Math.max(1, Date.now() - start) : null,
+			latencyMs: res.ok ? res.latencyMs : null,
 		};
 	} catch (err: unknown) {
 		logger.debug("[environmentDetector] Origin health probe failed", { origin: clean, err });

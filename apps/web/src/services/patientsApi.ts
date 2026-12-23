@@ -578,21 +578,27 @@ export async function sendPatientMessengerRawApi(
 	},
 	options?: PatientsRequestOptions,
 ): Promise<{ readonly ok: boolean; readonly status: number; readonly rawText: string }> {
-	const endpoint =
-		params.channel === "whatsapp"
-			? "/api/whatsapp/send"
-			: params.channel === "max"
-				? "/api/max/send"
-				: `/api/communications/inbox/${encodeURIComponent(params.patientId)}/send`;
-	const payload =
-		params.channel === "whatsapp" || params.channel === "max"
-			? { patientId: params.patientId, message: params.message }
-			: { message: params.message, channel: "telegram" };
+	if (params.channel === "telegram") {
+		const { sendInboxMessageRawResponseApi } = await import("./communicationsApi");
+		const res = await sendInboxMessageRawResponseApi(
+			params.patientId,
+			{ message: params.message, channel: "telegram" },
+			{
+				headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
+				...(options?.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : {}),
+				...(options?.signal ? { signal: options.signal } : {}),
+			},
+		);
+		const rawText = await res.text();
+		return { ok: res.ok, status: res.status, rawText };
+	}
 
+	const endpoint =
+		params.channel === "whatsapp" ? "/api/whatsapp/send" : "/api/max/send";
 	const res = await fetch(endpoint, {
 		method: "POST",
 		headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
-		body: JSON.stringify(payload),
+		body: JSON.stringify({ patientId: params.patientId, message: params.message }),
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
 	const rawText = await res.text();
@@ -965,12 +971,14 @@ export async function fetchPatientImagingStudiesApi(
 	patientId: string,
 	options?: PatientsRequestOptions,
 ): Promise<ImagingStudy[]> {
-	const res = await fetch(`/api/imaging/studies?patientId=${encodeURIComponent(patientId)}`, {
-		method: "GET",
-		headers: buildPatientsReadHeaders(options?.headers),
-		...(options?.signal ? { signal: options.signal } : {}),
-	});
-	const raw = await readJsonPayloadStrict(res, "Не удалось загрузить снимки с сервера");
+	const { fetchImagingStudiesRawApi } = await import("./imagingApi");
+	const { raw } = await fetchImagingStudiesRawApi(
+		{ patientId },
+		{
+			headers: buildPatientsReadHeaders(options?.headers),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
 	const data = unwrapApiEnvelope(raw);
 	if (!Array.isArray(data)) return [];
 	return data

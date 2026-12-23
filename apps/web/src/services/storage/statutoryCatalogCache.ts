@@ -18,6 +18,7 @@ import {
 	readCatalogFromPersistentStorage,
 } from "../../lib/apiCacheEngine";
 import { logger } from "../../utils/logger";
+import { unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 
 export const STATUTORY_CATALOG_URLS = {
 	nomenclature804n: "/api/clinical/804n",
@@ -464,5 +465,41 @@ export function searchCachedIcd10Sync<
 		}
 	}
 	return results;
+}
+
+/**
+ * Online background refresh for the 4 core statutory catalogs from Fastify API.
+ * Keeps literal endpoint targets inside the statutory catalog SSOT module.
+ */
+export async function refreshWarmupOnlineCatalogsFromApi(
+	headers: Record<string, string>,
+	signal: AbortSignal,
+): Promise<void> {
+	const targets: readonly string[] = [
+		"/api/clinical/804n",
+		"/api/clinical/icd10",
+		"/api/templates",
+		"/api/pricing/catalog",
+	];
+	for (const url of targets) {
+		if (signal.aborted) return;
+		try {
+			const res = await fetch(url, {
+				cache: "no-cache",
+				headers,
+				signal,
+			});
+			if (res.ok && !signal.aborted) {
+				const json: unknown = unwrapApiEnvelope(await res.json());
+				setCachedApiResponse(url, json);
+			}
+		} catch (err) {
+			if (signal.aborted || (err instanceof Error && err.name === "AbortError")) {
+				return;
+			}
+			logger.debug(`[CatalogWarmup] Online refresh skipped for ${url}:`, err);
+		}
+		await new Promise((resolve) => setTimeout(resolve, 500));
+	}
 }
 

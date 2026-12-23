@@ -32,6 +32,7 @@ import {
 	denteClinicalReadHeaders,
 } from "../lib/denteRequestHeaders";
 import { resolveApiUrl } from "../lib/resolveApiUrl";
+import { updateScheduleAppointment } from "./scheduleApi";
 
 function apiPath(path: string): string {
 	return typeof window !== "undefined" ? resolveApiUrl(path) : path;
@@ -60,24 +61,20 @@ export async function updateAppointmentStatusFromTaskApi(
 	status: "confirmed" | "cancelled",
 	options?: CommunicationsRequestOptions,
 ): Promise<void> {
-	const res = await fetch(apiPath(`/api/appointments/${encodeURIComponent(appointmentId)}`), {
-		method: "PATCH",
-		credentials: "include",
-		headers: denteClinicalMutationHeaders({
-			Accept: "application/json",
-			"Content-Type": "application/json",
-			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
-		}),
-		body: JSON.stringify({ status }),
-		...(options?.signal ? { signal: options.signal } : {}),
-	});
-	if (!res.ok) {
-		const fallback =
-			res.status === 403
-				? "Нет прав на изменение записи в расписании"
-				: `Ошибка обновления приёма (${res.status})`;
-		const msg = await readApiErrorMessage(res, fallback);
-		throw new HttpResponseError(res.status === 403 ? fallback : msg, res.status);
+	try {
+		await updateScheduleAppointment(
+			appointmentId,
+			{ status },
+			{
+				...(options?.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : {}),
+				...(options?.signal ? { signal: options.signal } : {}),
+			},
+		);
+	} catch (err: unknown) {
+		if (err instanceof HttpResponseError && err.status === 403) {
+			throw new HttpResponseError("Нет прав на изменение записи в расписании", 403);
+		}
+		throw err;
 	}
 }
 
@@ -123,6 +120,8 @@ export async function fetchMobileInboxDialogsApi(
 
 export interface MobileInboxMessageRawItem {
 	readonly id?: string | undefined;
+	readonly patientId?: string | undefined;
+	readonly patientName?: string | undefined;
 	readonly message?: string | undefined;
 	readonly bodyText?: string | undefined;
 	readonly direction?: string | undefined;
@@ -134,6 +133,8 @@ export interface MobileInboxMessageRawItem {
 function toMobileInboxMessageRawItem(item: Record<string, unknown>): MobileInboxMessageRawItem {
 	return {
 		id: typeof item.id === "string" ? item.id : undefined,
+		patientId: typeof item.patientId === "string" ? item.patientId : undefined,
+		patientName: typeof item.patientName === "string" ? item.patientName : undefined,
 		message: typeof item.message === "string" ? item.message : undefined,
 		bodyText: typeof item.bodyText === "string" ? item.bodyText : undefined,
 		direction: typeof item.direction === "string" ? item.direction : undefined,
@@ -202,24 +203,45 @@ function isMobileSendPayload(value: unknown): value is MobileSendMessagePayload 
 	return isPlainRecord(value);
 }
 
-export async function sendMobileInboxMessageApi(
+export async function sendInboxMessageRawResponseApi(
 	patientId: string,
-	payload: { readonly message: string; readonly channel: string },
+	payload: {
+		readonly message: string;
+		readonly channel: string;
+		readonly templateName?: string | undefined;
+		readonly intent?: string | undefined;
+		readonly languageCode?: string | undefined;
+	},
 	options?: CommunicationsRequestOptions,
-): Promise<MobileSendMessagePayload> {
-	const res = await fetch(
+): Promise<Response> {
+	return fetch(
 		apiPath(`/api/communications/inbox/${encodeURIComponent(patientId)}/send`),
 		{
 			method: "POST",
 			headers: denteClinicalMutationHeaders({
 				Accept: "application/json",
 				"Content-Type": "application/json",
+				...stripCommAdminSecret(options?.headers),
 				"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
 			}),
 			body: JSON.stringify(payload),
 			...(options?.signal ? { signal: options.signal } : {}),
 		},
 	);
+}
+
+export async function sendMobileInboxMessageApi(
+	patientId: string,
+	payload: {
+		readonly message: string;
+		readonly channel: string;
+		readonly templateName?: string | undefined;
+		readonly intent?: string | undefined;
+		readonly languageCode?: string | undefined;
+	},
+	options?: CommunicationsRequestOptions,
+): Promise<MobileSendMessagePayload> {
+	const res = await sendInboxMessageRawResponseApi(patientId, payload, options);
 	if (!res.ok) {
 		const msg = await readApiErrorMessage(res, "Ошибка отправки через шлюз");
 		throw new HttpResponseError(msg, res.status);

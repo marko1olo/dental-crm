@@ -218,7 +218,7 @@ export async function fetchRemoteSessionById(
 			return null;
 		}
 		const rawJson: unknown = await res.json();
-		const unwrapped = unwrapApiEnvelope<unknown>(rawJson);
+		const unwrapped = unwrapEnvelope(rawJson);
 		const candidate = unwrapped && typeof unwrapped === "object" ? unwrapped : rawJson;
 		const parsed = mapRawSessionRecordToThread(candidate);
 		return parsed.id ? parsed : null;
@@ -351,17 +351,20 @@ export async function fetchCopilotSessionEvents(
 ): Promise<DeltaSyncResponse | null> {
 	if (!isSessionUuid(sessionId) || !hasClinicalAuthToken()) return null;
 	try {
-		const url = new URL(`/api/agent/sessions/${encodeURIComponent(sessionId)}/events`, resolveApiOrigin());
-		url.searchParams.set("afterSeq", String(Math.max(0, Math.trunc(afterSeq))));
+		const query = new URLSearchParams();
+		query.set("afterSeq", String(Math.max(0, Math.trunc(afterSeq))));
 		if (options?.limit !== undefined) {
-			url.searchParams.set("limit", String(Math.min(500, Math.max(1, Math.trunc(options.limit)))));
+			query.set("limit", String(Math.min(500, Math.max(1, Math.trunc(options.limit)))));
 		}
-		const res = await fetch(url.toString(), {
-			method: "GET",
-			credentials: "include",
-			signal: options?.signal ?? null,
-			headers: getReadAuthHeaders(),
-		});
+		const res = await fetch(
+			resolveApiUrl(`/api/agent/sessions/${encodeURIComponent(sessionId)}/events?${query.toString()}`),
+			{
+				method: "GET",
+				credentials: "include",
+				signal: options?.signal ?? null,
+				headers: getReadAuthHeaders(),
+			},
+		);
 		if (!res.ok) {
 			clientLogger.warn(`[copilotSessionApi] fetchCopilotSessionEvents HTTP ${res.status}`);
 			return null;

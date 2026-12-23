@@ -152,6 +152,8 @@ test("classifySurface distinguishes Class A external/system surfaces from intern
 	assert.notEqual(classifySurface("/api/telegram/loyalty/nps"), surfaceInternal);
 	assert.notEqual(classifySurface("/api/telegram/family/confirm-booking"), surfaceInternal);
 	assert.notEqual(classifySurface("/api/demo/state"), surfaceInternal);
+	assert.notEqual(classifySurface("/api/bots/test-incoming"), surfaceInternal);
+	assert.notEqual(classifySurface("/api/licensing/subscription"), surfaceInternal);
 	assert.notEqual(classifySurface("/api/radiology/*"), surfaceInternal);
 	assert.notEqual(classifySurface("/api/network/lan-standby/heartbeat"), surfaceInternal);
 
@@ -467,13 +469,13 @@ test("KNOWN_DEAD_ROUTES и MAX_MULTIPLE_IMPLEMENTATIONS в scripts/check-route-c
 	const maxMulti = loadMaxMultipleImplementations();
 
 	assert.ok(
-		deadSet.size > 0 && deadSet.size <= 159,
-		`KNOWN_DEAD_ROUTES нарушил храповик (потолок 159, стало ${deadSet.size}). ` +
+		deadSet.size > 0 && deadSet.size <= 85,
+		`KNOWN_DEAD_ROUTES нарушил храповик (потолок 85, стало ${deadSet.size}). ` +
 			"Запрещено добавлять маршруты в KNOWN_DEAD_ROUTES! Подключи *Api.ts + UI или удали дубль по 2FP (05C).",
 	);
 	assert.ok(
-		maxMulti !== null && maxMulti <= 321,
-		`MAX_MULTIPLE_IMPLEMENTATIONS нарушил храповик (потолок 321, стало ${maxMulti}). ` +
+		maxMulti !== null && maxMulti <= 290,
+		`MAX_MULTIPLE_IMPLEMENTATIONS нарушил храповик (потолок 290, стало ${maxMulti}). ` +
 			"Запрещено поднимать потолок клиентских дублей — консолидируй вызовы в *Api.ts (05C H-57C)!",
 	);
 

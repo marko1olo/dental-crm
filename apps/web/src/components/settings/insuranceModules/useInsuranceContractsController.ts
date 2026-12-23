@@ -12,10 +12,10 @@ import { useAppStore } from "../../../store/appStore";
 import { HttpResponseError, isPlainRecord } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import {
-	settingsDownloadBlob,
 	settingsRequestRawResult,
 	triggerBrowserBlobDownload,
 } from "../../../services/settingsApi";
+import { downloadInsuranceRegistryBlobApi } from "../../../services/insuranceApi";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
 import type { ContractFormData } from "../insurance/InsuranceContractModal";
@@ -135,12 +135,7 @@ export function useInsuranceContractsController() {
 	const handleExportRegistry = useCallback(
 		async (format: "xml" | "csv") => {
 			try {
-				const { blob } = await settingsDownloadBlob(
-					"GET",
-					`/api/insurance/registry?format=${format}`,
-					undefined,
-					"Не удалось сформировать реестр счетов ДМС",
-				);
+				const { blob } = await downloadInsuranceRegistryBlobApi(format);
 				const registryDateYmd = formatDateKeyInTimeZone(
 					new Date(),
 					resolveValidIanaTimeZone(

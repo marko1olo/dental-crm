@@ -4,7 +4,13 @@ import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import {
 	settingsGetUnknown,
 	settingsMutateUnknown,
+	settingsRequestRawResult,
 } from "../../../../services/settingsApi";
+import {
+	fetchTelegramOutboxApi,
+	sendDueTelegramOutboxApi,
+} from "../../../../services/telegramApi";
+import { denteClinicalReadHeaders } from "../../../../lib/denteRequestHeaders";
 
 export type ChannelId = "telegram" | "whatsapp" | "vk" | "max" | "sms";
 
@@ -145,43 +151,52 @@ export async function disconnectTelegramBot(): Promise<void> {
 }
 
 export async function fetchTelegramOutbox(): Promise<readonly TelegramOutboxEntryDto[]> {
-	const payload = await settingsGetUnknown(
-		"/api/telegram/outbox?limit=20",
-		undefined,
-		"Не удалось загрузить очередь сообщений Telegram",
+	const payload = await fetchTelegramOutboxApi(
+		new URLSearchParams({ limit: "20" }),
+		denteClinicalReadHeaders({ Accept: "application/json" }),
 	);
-	const list = isPlainRecord(payload) && Array.isArray(payload.items)
-		? payload.items
-		: Array.isArray(payload)
-			? payload
-			: [];
 	const rows: TelegramOutboxEntryDto[] = [];
-	for (const item of list) {
-		if (!isPlainRecord(item)) continue;
+	for (const item of payload.items) {
 		rows.push({
-			id: typeof item.id === "string" ? item.id : String(rows.length + 1),
-			recipient: typeof item.recipient === "string" ? item.recipient : "Получатель",
-			text: typeof item.text === "string" ? item.text : "",
-			status: typeof item.status === "string" ? item.status : "queued",
-			createdAt: typeof item.createdAt === "string" ? item.createdAt : new Date().toISOString(),
-			error: typeof item.error === "string" ? item.error : null,
+			id: item.id || String(rows.length + 1),
+			recipient: item.chatLinkId || item.subjectId || "Получатель",
+			text: item.previewText || item.title || "",
+			status: item.deliveryStatus || "queued",
+			createdAt: item.scheduledAt || new Date().toISOString(),
+			error: item.blockedReason ?? null,
 		});
 	}
 	return rows;
 }
 
 export async function flushTelegramOutbox(): Promise<number> {
-	const payload = await settingsMutateUnknown(
-		"POST",
-		"/api/telegram/outbox/send-due",
-		{},
-		undefined,
-		"Не удалось отправить очередь Telegram",
+	const payload = await sendDueTelegramOutboxApi(
+		"",
+		{ dryRun: false, limit: 25 },
+		denteClinicalReadHeaders({ Accept: "application/json" }),
 	);
-	if (isPlainRecord(payload) && typeof payload.sent === "number") {
-		return payload.sent;
-	}
-	return 0;
+	return typeof payload.sentCount === "number" ? payload.sentCount : 0;
+}
+
+export interface WhatsappRawApiResult {
+	readonly ok: boolean;
+	readonly status: number;
+	readonly text: string;
+	readonly data: unknown;
+}
+
+export async function startWhatsappQrSessionRaw(params: {
+	readonly phone?: string | null | undefined;
+	readonly forceRefresh?: boolean | undefined;
+}): Promise<WhatsappRawApiResult> {
+	return settingsRequestRawResult("POST", "/api/whatsapp/qr/session/start", {
+		...(params.phone !== undefined ? { phone: params.phone } : {}),
+		...(params.forceRefresh !== undefined ? { forceRefresh: params.forceRefresh } : {}),
+	});
+}
+
+export async function fetchWhatsappQrStatusRaw(): Promise<WhatsappRawApiResult> {
+	return settingsRequestRawResult("GET", "/api/whatsapp/qr/session/status");
 }
 
 export async function startWhatsappQrSession(): Promise<WhatsappGatewayStatusDto> {

@@ -140,7 +140,7 @@ export async function executeSaveOrReviseDiary(
 							? createErr.message
 							: "Ошибка сохранения ревизии дневника приёма";
 					clientLogger.warn(
-						"saveOrReviseDiaryAction: ошибка сохранения ревизии дневника по visitId в /api/diaries",
+						"saveOrReviseDiaryAction: ошибка сохранения ревизии дневника по visitId",
 						createErr,
 						{ module: "saveOrReviseDiaryAction" },
 					);
@@ -184,7 +184,7 @@ export async function executeSaveOrReviseDiary(
 					? diaryErr.message
 					: "Ошибка сохранения дневника приёма";
 			clientLogger.warn(
-				"saveOrReviseDiaryAction: ошибка сохранения дневника в /api/diaries",
+				"saveOrReviseDiaryAction: ошибка сохранения дневника",
 				diaryErr,
 				{ module: "saveOrReviseDiaryAction" },
 			);
@@ -206,7 +206,7 @@ export async function executeSaveOrReviseDiary(
 		return true;
 	} catch (diaryErr) {
 		clientLogger.warn(
-			"saveOrReviseDiaryAction: сетевая ошибка сохранения дневника в /api/diaries",
+			"saveOrReviseDiaryAction: сетевая ошибка сохранения дневника",
 			diaryErr,
 			{ module: "saveOrReviseDiaryAction" },
 		);

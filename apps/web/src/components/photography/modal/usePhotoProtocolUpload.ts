@@ -3,11 +3,13 @@ import { generateUuidV7, photoTriageResultSchema } from '@dental/shared';
 import { PhotoProtocolPreset, PhotoSlotRecord, EXPRESS_6_SLOT_PROTOCOL, getPresetById } from '../photoGridPresets';
 import { compressChairsidePhotoToBlobUrl } from '../chairsidePhotoCompressor';
 import { showToast } from '../../GlobalToast';
-import { isPlainRecord, readApiErrorMessage, unwrapApiEnvelope } from '../../../lib/apiResponseHandler';
+import { isPlainRecord, unwrapApiEnvelope } from '../../../lib/apiResponseHandler';
+import { denteClinicalMutationHeaders } from '../../../lib/denteRequestHeaders';
 import {
-	denteClinicalMutationHeaders,
-	denteClinicalReadHeaders,
-} from '../../../lib/denteRequestHeaders';
+	fetchPatientPhotoProtocolApi,
+	savePatientPhotoProtocolApi,
+	uploadPhotographyAttachmentApi,
+} from '../../../services/photographyApi';
 import { clientLogger } from '../../../services/logging/clientLogger';
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
@@ -95,22 +97,14 @@ export function usePhotoProtocolUpload(
 
 		const fetchSavedProtocol = async () => {
 			try {
-				const res = await fetch(`/api/patients/${patientId}/photo-protocol`, {
-					headers: denteClinicalReadHeaders(),
-				});
-				if (!res.ok) {
-					clientLogger.warn('Failed to fetch saved photo protocol', { status: res.status, patientId }, { module: 'usePhotoProtocolUpload' });
-					return;
-				}
-				const rawJson: unknown = await res.json();
-				const payload = unwrapApiEnvelope(rawJson);
-				if (isCancelled || !isPlainRecord(payload) || !isPlainRecord(payload.protocol)) return;
+				const protocol = await fetchPatientPhotoProtocolApi(patientId);
+				if (isCancelled || !protocol) return;
 
-				const loadedSlots = extractPhotoSlotsRecord(payload.protocol.slots);
+				const loadedSlots = extractPhotoSlotsRecord(protocol.slots);
 				setSlotsData(loadedSlots);
 
-				if (typeof payload.protocol.presetId === 'string' && payload.protocol.presetId && !initialPresetId) {
-					setActivePreset(getPresetById(payload.protocol.presetId));
+				if (typeof protocol.presetId === 'string' && protocol.presetId && !initialPresetId) {
+					setActivePreset(getPresetById(protocol.presetId));
 				}
 			} catch (err) {
 				clientLogger.warn('Network issue fetching photo protocol, trying local cache', err, { module: 'usePhotoProtocolUpload' });
@@ -174,31 +168,17 @@ export function usePhotoProtocolUpload(
 			return null;
 		}
 		try {
-			const url = visitId ? `/api/files/visits/${visitId}/attachments` : `/api/files/patients/${patientId}/attachments`;
 			const fd = new FormData();
 			fd.append('file', blob, rawFilename.endsWith('.webp') ? rawFilename : `${rawFilename}.webp`);
-			const res = await fetch(url, {
-				method: 'POST',
-				headers: denteClinicalMutationHeaders({
-					'Idempotency-Key': generateUuidV7(),
-				}),
-				body: fd,
+			return await uploadPhotographyAttachmentApi({
+				visitId,
+				patientId,
+				formData: fd,
 			});
-			if (!res.ok) {
-				const errMsg = await readApiErrorMessage(res, 'Ошибка загрузки снимка на сервер');
-				clientLogger.warn('Photo attachment upload HTTP error', { status: res.status, slotId, errMsg }, { module: 'usePhotoProtocolUpload' });
-				showToast(errMsg, 'warning');
-				return null;
-			}
-			const rawUploadJson: unknown = await res.json();
-			const uploadPayload = unwrapApiEnvelope(rawUploadJson);
-			if (isPlainRecord(uploadPayload) && isPlainRecord(uploadPayload.file) && typeof uploadPayload.file.url === 'string') {
-				return uploadPayload.file.url;
-			}
-			return null;
 		} catch (uploadErr: unknown) {
+			const errMsg = uploadErr instanceof Error ? uploadErr.message : 'Не удалось загрузить фото на сервер — снимок сохранён локально';
 			clientLogger.warn('Photo attachment upload failed', uploadErr, { module: 'usePhotoProtocolUpload', slotId });
-			showToast('Не удалось загрузить фото на сервер — снимок сохранён локально', 'warning');
+			showToast(errMsg, 'warning');
 			return null;
 		}
 	}, [visitId, patientId]);
@@ -337,27 +317,15 @@ export function usePhotoProtocolUpload(
 		// 1. Персистентность в PostgreSQL 18 через Fastify API (Мандат 8aq / PHO-03)
 		if (patientId) {
 			try {
-				const res = await fetch(`/api/patients/${patientId}/photo-protocol`, {
-					method: 'POST',
-					headers: {
-						...denteClinicalMutationHeaders(),
-						'Content-Type': 'application/json',
-						'Idempotency-Key': generateUuidV7(),
-					},
-					body: JSON.stringify({
-						presetId: activePreset.id,
-						slots: sanitizedSlots,
-						visitId: visitId || null,
-						stage: 'before',
-					}),
+				await savePatientPhotoProtocolApi(patientId, {
+					presetId: activePreset.id,
+					slots: sanitizedSlots,
+					visitId: visitId || null,
+					stage: 'before',
 				});
-				if (res.ok) {
-					persistedInDb = true;
-				} else {
-					clientLogger.warn('Failed to save photo protocol to Fastify API', { status: res.status, patientId }, { module: 'usePhotoProtocolUpload' });
-				}
+				persistedInDb = true;
 			} catch (e) {
-				clientLogger.warn('Network issue saving photo protocol to Fastify API, falling back to local cache', e, { module: 'usePhotoProtocolUpload' });
+				clientLogger.warn('Failed to save photo protocol to Fastify API, falling back to local cache', e, { module: 'usePhotoProtocolUpload' });
 			}
 		}
 

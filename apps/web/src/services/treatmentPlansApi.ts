@@ -299,17 +299,28 @@ export async function patchTreatmentPlanCuratorApi(
 	await ensureClinicalResponseOk(res, "Ошибка сохранения настроек куратора на сервере");
 }
 
-export async function registerWarrantyCertificateApi(
+export async function registerWarrantyCertificateRawApi(
 	payload: Record<string, unknown>,
 	options?: ClinicalRequestOptions,
-): Promise<void> {
+): Promise<unknown> {
 	const res = await fetch(resolveApiUrl("/api/warranty/certificates"), {
 		method: "POST",
 		headers: buildClinicalMutationHeaders(options?.headers, options?.idempotencyKey),
 		body: JSON.stringify(payload),
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
-	await ensureClinicalResponseOk(res, "Не удалось зарегистрировать гарантийный сертификат на сервере");
+	return readClinicalJsonStrict(
+		res,
+		"Не удалось зарегистрировать гарантийный сертификат на сервере",
+		"treatmentPlansApi",
+	);
+}
+
+export async function registerWarrantyCertificateApi(
+	payload: Record<string, unknown>,
+	options?: ClinicalRequestOptions,
+): Promise<void> {
+	await registerWarrantyCertificateRawApi(payload, options);
 }
 
 export async function synthesizeThreeTierPlanViaApi(
@@ -339,10 +350,10 @@ export async function synthesizeThreeTierPlanViaApi(
 	return parsed.data;
 }
 
-export async function createPlanBudgetPublicLinkApi(
+export async function createPlanBudgetPublicLinkRawApi(
 	planId: string,
 	options?: ClinicalRequestOptions,
-): Promise<string | null> {
+): Promise<Record<string, unknown> | null> {
 	const res = await fetch(resolveApiUrl(`/api/treatment-plans/${encodeURIComponent(planId)}/create-budget-link`), {
 		method: "POST",
 		credentials: options?.credentials ?? "include",
@@ -352,7 +363,14 @@ export async function createPlanBudgetPublicLinkApi(
 	});
 	const raw = await readClinicalJsonStrict(res, "Не удалось создать ссылку на смету", "treatmentPlansApi");
 	const unwrapped = unwrapApiEnvelope(raw);
-	const obj = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+	return isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+}
+
+export async function createPlanBudgetPublicLinkApi(
+	planId: string,
+	options?: ClinicalRequestOptions,
+): Promise<string | null> {
+	const obj = await createPlanBudgetPublicLinkRawApi(planId, options);
 	if (!obj) return null;
 	if (typeof obj.shareUrl === "string") return obj.shareUrl;
 	if (typeof obj.publicUrl === "string") return obj.publicUrl;

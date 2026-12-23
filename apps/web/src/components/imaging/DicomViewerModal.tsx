@@ -1,5 +1,6 @@
 import React, { Suspense, useMemo } from "react";
 import { createPortal } from "react-dom";
+import { OverlayLoadingFallback } from "../../app/orchestratorModules/OverlayLoadingFallback.js";
 import type { DicomViewerModalProps } from "./dicomViewerModal/types.js";
 import { useDicomViewerModalController } from "./dicomViewerModal/useDicomViewerModalController.js";
 import { DicomViewerModalHeader } from "./dicomViewerModal/DicomViewerModalHeader.js";
@@ -8,6 +9,7 @@ import { DicomViewerModalBody } from "./dicomViewerModal/DicomViewerModalBody.js
 import { DicomToolboxRibbon } from "./DicomToolboxRibbon.js";
 import { openImagingFilePicker } from "./imagingFilePicker.js";
 import { planVisiographFindings } from "./visiographFindings.js";
+import { buildImagingStudyFileUrl } from "../../services/imagingApi.js";
 import type { RadiologyFilmstripItem } from "../radiology/RadiologyFilmstripDock.js";
 import type { ImagingActiveTool } from "./rvgViewerEngine.js";
 
@@ -35,7 +37,7 @@ export const DicomViewerModal: React.FC<DicomViewerModalProps> = (props) => {
 	const { isOpen, title = "Дентальный снимок (RVG / DICOM)", toothFdiCode, patientName, patientId, studyId, studyDate, studiesHistory, onInsertToProtocol, onConnectRvg, onUploadDicom, onReferToRadiology } = props;
 	const ctrl = useDicomViewerModalController(props);
 
-	const defaultScanSrc = props.imageSrc || (studyId ? `/api/imaging/studies/${studyId}/file` : null);
+	const defaultScanSrc = props.imageSrc || (studyId ? buildImagingStudyFileUrl(studyId) : null);
 
 	const activeImage = ctrl.currentImageSrc || defaultScanSrc;
 
@@ -158,13 +160,13 @@ export const DicomViewerModal: React.FC<DicomViewerModalProps> = (props) => {
 			</div>
 
 			{ctrl.isCtSelectorOpen && (
-				<Suspense fallback={null}>
+				<Suspense fallback={<OverlayLoadingFallback label="Открытие архива КТ…" />}>
 					<CtSelectorModal key={patientId ?? "ct-selector"} isOpen={ctrl.isCtSelectorOpen} onClose={() => ctrl.setIsCtSelectorOpen(false)} patientId={patientId} patientName={patientName} studies={filmstripStudies} />
 				</Suspense>
 			)}
 
 			{ctrl.isCbctStudioOpen && (
-				<Suspense fallback={null}>
+				<Suspense fallback={<OverlayLoadingFallback label="Открытие 3D-студии КЛКТ…" />}>
 					<CbctMprImplantStudioModal
 						key={studyId ?? patientId ?? "cbct-studio"}
 						isOpen={ctrl.isCbctStudioOpen}

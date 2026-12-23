@@ -6,7 +6,7 @@ import { FDI_TOOTH_NAMES } from "../radiologyMath";
 import type { RadiologyStudy } from "../types";
 import type { HotFolderItem } from "../hotFolderTypes";
 import { useVisitStore } from "../../../store/visitStore";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
+import { createImagingStudyApi } from "../../../services/imagingApi";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -116,13 +116,8 @@ export function useHotFolderEmrDispatcher({
 							reader.readAsDataURL(blob);
 						});
 					}
-					const response = await fetch("/api/imaging/studies", {
-						method: "POST",
-						headers: denteClinicalMutationHeaders({
-							"Content-Type": "application/json",
-							"Idempotency-Key": generateUuidV7(),
-						}),
-						body: JSON.stringify({
+					await createImagingStudyApi(
+						{
 							patientId,
 							imageBase64,
 							title: activeItem.filename || `Снимок Hot Folder ${selectedTeeth.join(", ")}`,
@@ -131,19 +126,9 @@ export function useHotFolderEmrDispatcher({
 							sourceName: (activeItem.filename || activeItem.sourceLabel || "hot_folder").slice(0, 160),
 							toothCode: selectedTeeth[0] || null,
 							aiSummary: protocolNote ? protocolNote.slice(0, 2000) : null,
-						}),
-					});
-					if (!response.ok) {
-						clientLogger.warn(
-							"[HotFolderEmrDispatcher] Не удалось сохранить снимок на сервере",
-							{ status: response.status },
-							{ module: "HotFolderEmrDispatcher" },
-						);
-						showToast(
-							"Снимок прикреплён к карте локально, но не удалось сохранить на сервере",
-							"warning",
-						);
-					}
+						},
+						{ idempotencyKey: generateUuidV7() },
+					);
 				} catch (uploadErr) {
 					clientLogger.warn(
 						"[HotFolderEmrDispatcher] Ошибка при сохранении снимка из HotFolder",

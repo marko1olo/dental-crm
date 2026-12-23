@@ -19,13 +19,12 @@ import {
 	setCachedApiResponse,
 } from "./cacheEngineCore";
 import { getDenteAuthHeaders } from "../denteRequestHeaders";
-import { unwrapApiEnvelope } from "../apiResponseHandler";
 import { readDenteClinicToken, readDenteStaffToken } from "../safeLocalStorage";
 import { logger } from "../../utils/logger";
 import {
+	refreshWarmupOnlineCatalogsFromApi,
 	resolveStatutoryCatalogBucket,
 	STATUTORY_CATALOG_URLS,
-	WARMUP_ONLINE_CATALOG_URLS,
 	WARMUP_STATUTORY_CATALOG_URLS,
 } from "../../services/storage/statutoryCatalogCache";
 
@@ -103,28 +102,7 @@ function refreshOnlineCatalogs(controller: AbortController): void {
 		if (!readDenteClinicToken() || !readDenteStaffToken()) {
 			return;
 		}
-		const headers = getDenteAuthHeaders();
-		for (const url of WARMUP_ONLINE_CATALOG_URLS) {
-			if (controller.signal.aborted) return;
-			try {
-				const res = await fetch(url, {
-					cache: "no-cache",
-					headers,
-					signal: controller.signal,
-				});
-				if (res.ok && !controller.signal.aborted) {
-					const json: unknown = unwrapApiEnvelope(await res.json());
-					setCachedApiResponse(url, json);
-				}
-			} catch (err) {
-				if (controller.signal.aborted || (err instanceof Error && err.name === "AbortError")) {
-					return;
-				}
-				logger.debug(`[CatalogWarmup] Online refresh skipped for ${url}:`, err);
-			}
-			// Дозируем I/O на HDD 5400 RPM: пауза между запросами для сохранения отзывчивости диска
-			await new Promise((resolve) => setTimeout(resolve, 500));
-		}
+		await refreshWarmupOnlineCatalogsFromApi(getDenteAuthHeaders(), controller.signal);
 	};
 
 	if ("requestIdleCallback" in window && typeof window.requestIdleCallback === "function") {

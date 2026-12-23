@@ -160,6 +160,46 @@ function isLaunchResponsePayload(value: unknown): value is LaunchCampaignApiResp
 	);
 }
 
+export async function postMarketingOutboxResponseApi(
+	payload: unknown,
+	options?: MarketingRequestOptions,
+): Promise<Response> {
+	return fetch(apiPath("/api/communications/outbox"), {
+		method: "POST",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Content-Type": "application/json",
+			...options?.extraHeaders,
+			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+		}),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+}
+
+export async function createMarketingOutboxRawApi(
+	payload: unknown,
+	options?: MarketingRequestOptions,
+): Promise<unknown> {
+	const res = await postMarketingOutboxResponseApi(payload, options);
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, `HTTP ${res.status}`);
+		throw new HttpResponseError(msg, res.status);
+	}
+	const text = await res.text();
+	if (!text.trim()) return { ok: true };
+	const contentType = res.headers.get("content-type") ?? "";
+	if (
+		contentType.includes("application/json") ||
+		text.trim().startsWith("{") ||
+		text.trim().startsWith("[")
+	) {
+		const raw: unknown = JSON.parse(text);
+		return unwrapApiEnvelope(raw);
+	}
+	return { ok: true };
+}
+
 export async function sendMarketingOutboxTestApi(
 	payload: {
 		readonly channel: string;
@@ -171,21 +211,7 @@ export async function sendMarketingOutboxTestApi(
 	},
 	options?: MarketingRequestOptions,
 ): Promise<void> {
-	const res = await fetch(apiPath("/api/communications/outbox"), {
-		method: "POST",
-		headers: denteClinicalMutationHeaders({
-			Accept: "application/json",
-			"Content-Type": "application/json",
-			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
-			...options?.extraHeaders,
-		}),
-		body: JSON.stringify(payload),
-		...(options?.signal ? { signal: options.signal } : {}),
-	});
-	if (!res.ok) {
-		const msg = await readApiErrorMessage(res, `HTTP ${res.status}`);
-		throw new HttpResponseError(msg, res.status);
-	}
+	await createMarketingOutboxRawApi(payload, options);
 }
 
 export async function fetchMarketingTemplatesApi(
@@ -211,17 +237,11 @@ export async function fetchMarketingTemplatesApi(
 	return parsed.templates ?? [];
 }
 
-export async function createMarketingTemplateApi(
-	payload: {
-		readonly title: string;
-		readonly channel: string;
-		readonly intent: string;
-		readonly body: string;
-		readonly isActive: boolean;
-	},
+export async function postMarketingTemplateResponseApi(
+	payload: unknown,
 	options?: MarketingRequestOptions,
-): Promise<string> {
-	const res = await fetch(apiPath("/api/communications/templates"), {
+): Promise<Response> {
+	return fetch(apiPath("/api/communications/templates"), {
 		method: "POST",
 		headers: denteClinicalMutationHeaders({
 			Accept: "application/json",
@@ -232,6 +252,13 @@ export async function createMarketingTemplateApi(
 		body: JSON.stringify(payload),
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
+}
+
+export async function createMarketingTemplateRawApi(
+	payload: unknown,
+	options?: MarketingRequestOptions,
+): Promise<unknown> {
+	const res = await postMarketingTemplateResponseApi(payload, options);
 	if (!res.ok) {
 		const msg = await readApiErrorMessage(
 			res,
@@ -239,15 +266,55 @@ export async function createMarketingTemplateApi(
 		);
 		throw new HttpResponseError(msg, res.status);
 	}
-	const createdData = await parseJsonEnvelope(
-		res,
-		isCreatedTemplatePayload,
-		"Не удалось подготовить шаблон сообщения",
-	);
-	if (!createdData.template?.id) {
+	const raw: unknown = await res.json();
+	return unwrapApiEnvelope(raw);
+}
+
+export async function createMarketingTemplateApi(
+	payload: {
+		readonly title: string;
+		readonly channel: string;
+		readonly intent: string;
+		readonly body: string;
+		readonly isActive: boolean;
+	},
+	options?: MarketingRequestOptions,
+): Promise<string> {
+	const unwrapped = await createMarketingTemplateRawApi(payload, options);
+	if (!isCreatedTemplatePayload(unwrapped) || !unwrapped.template?.id) {
 		throw new Error("Не удалось подготовить шаблон сообщения для выбранного канала");
 	}
-	return createdData.template.id;
+	return unwrapped.template.id;
+}
+
+export async function postMarketingCampaignResponseApi(
+	payload: unknown,
+	options?: MarketingRequestOptions,
+): Promise<Response> {
+	return fetch(apiPath("/api/communications/campaigns"), {
+		method: "POST",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Content-Type": "application/json",
+			...options?.extraHeaders,
+			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+		}),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+}
+
+export async function createMarketingCampaignRawApi(
+	payload: unknown,
+	options?: MarketingRequestOptions,
+): Promise<unknown> {
+	const res = await postMarketingCampaignResponseApi(payload, options);
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось создать кампанию рассылки");
+		throw new HttpResponseError(msg, res.status);
+	}
+	const raw: unknown = await res.json();
+	return unwrapApiEnvelope(raw);
 }
 
 export async function createMarketingCampaignApi(
@@ -259,30 +326,11 @@ export async function createMarketingCampaignApi(
 	},
 	options?: MarketingRequestOptions,
 ): Promise<string> {
-	const res = await fetch(apiPath("/api/communications/campaigns"), {
-		method: "POST",
-		headers: denteClinicalMutationHeaders({
-			Accept: "application/json",
-			"Content-Type": "application/json",
-			...options?.extraHeaders,
-			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
-		}),
-		body: JSON.stringify(payload),
-		...(options?.signal ? { signal: options.signal } : {}),
-	});
-	if (!res.ok) {
-		const msg = await readApiErrorMessage(res, "Не удалось создать кампанию рассылки");
-		throw new HttpResponseError(msg, res.status);
-	}
-	const campaignData = await parseJsonEnvelope(
-		res,
-		isCreatedCampaignPayload,
-		"Не удалось создать кампанию рассылки",
-	);
-	if (!campaignData.campaign?.id) {
+	const unwrapped = await createMarketingCampaignRawApi(payload, options);
+	if (!isCreatedCampaignPayload(unwrapped) || !unwrapped.campaign?.id) {
 		throw new Error("Сервер не вернул идентификатор созданной кампании");
 	}
-	return campaignData.campaign.id;
+	return unwrapped.campaign.id;
 }
 
 export async function launchMarketingCampaignApi(

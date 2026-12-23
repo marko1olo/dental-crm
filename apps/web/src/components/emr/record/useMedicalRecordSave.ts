@@ -102,7 +102,7 @@ export function useMedicalRecordSave({
 						}
 					} catch (diaryPersistErr) {
 						anyDiaryFailed = true;
-						clientLogger.warn("Ошибка персистентности в /api/diaries", diaryPersistErr, { module: "useMedicalRecordSave" });
+						clientLogger.warn("Ошибка сохранения дневника приёма", diaryPersistErr, { module: "useMedicalRecordSave" });
 						const errorMessage =
 							diaryPersistErr instanceof Error && diaryPersistErr.message
 								? diaryPersistErr.message

@@ -1,5 +1,6 @@
 import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { logger } from "../../utils/logger";
+import { probeServerHealthApi } from "../systemStatusApi";
 import { DEFAULT_LAN_PROBE_TIMEOUT_MS, type DiscoveredLanServer, type LanDiscoveryOptions } from "./types";
 import { cachedDiscoveredServer, persistDiscoveredServer } from "./lanStorageState";
 import { getLanDiscoveryCandidates, getPriorityLanDiscoveryCandidates } from "./lanCandidates";
@@ -36,7 +37,7 @@ export async function probeCandidateServer(
 		if (!res.ok) {
 			logger.debug(`[LanDiscovery] Discovery returned non-OK (${res.status}) for ${baseUrl}`);
 			if (signal?.aborted) return null;
-			const healthRes = await fetch(`${cleanBase}/api/health`, { method: "GET", cache: "no-store", signal: signal || null });
+			const healthRes = await probeServerHealthApi({ baseUrl: cleanBase, signal });
 			if (!healthRes.ok) return null;
 			const latencyMs = Math.max(1, Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - startTime));
 			return createFallbackProbeServer(cleanBase, latencyMs);

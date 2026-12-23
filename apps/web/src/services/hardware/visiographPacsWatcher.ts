@@ -18,6 +18,7 @@ import {
 	type DesktopDicomFileEvent,
 } from "../../native/desktopBridge.js";
 import type { RadiographyScanEvent, VisiographWatchConfig } from "./hardwareTypes.js";
+import { buildImagingStudyFileUrl } from "../imagingApi.js";
 import { logger } from "../../utils/logger.js";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { isPlainRecord } from "../../lib/apiResponseHandler";
@@ -255,7 +256,7 @@ export class VisiographPacsWatcherService {
 		const studyId = String(payload.studyId ?? payload.xrayScanId ?? "");
 		if (!studyId) return null;
 
-		const fileUrl = `/api/imaging/studies/${encodeURIComponent(studyId)}/file`;
+		const fileUrl = buildImagingStudyFileUrl(studyId);
 		const patientId = typeof payload.patientId === "string" ? payload.patientId : this.activeConfig.activePatientId;
 		const patientName = typeof payload.patientFullName === "string" ? payload.patientFullName : undefined;
 		const title = typeof payload.title === "string" ? payload.title : `Снимок визиографа ${studyId.slice(0, 8)}`;

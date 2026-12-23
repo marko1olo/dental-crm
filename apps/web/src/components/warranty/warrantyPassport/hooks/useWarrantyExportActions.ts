@@ -1,7 +1,8 @@
 import { useCallback, useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
 import { generateWarrantyPatientMemo, generateWarrantyRemediationActHtml, type WarrantyCertificateData, type WarrantyRemediationOrder } from "../../warrantyEngine.js";
-import { denteClinicalMutationHeaders } from "../../../../lib/denteRequestHeaders";
+import { registerWarrantyCertificateRawApi } from "../../../../services/treatmentPlansApi";
+import { HttpResponseError } from "../../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { isPlainRecord } from "../../../../utils/typeGuards";
 import { showToast } from "../../../GlobalToast";
@@ -63,13 +64,8 @@ export function useWarrantyExportActions({
 				visitId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(visitId)
 					? visitId
 					: null;
-			const res = await fetch("/api/warranty/certificates", {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({
+			const parsedJson = await registerWarrantyCertificateRawApi(
+				{
 					patientId: patient.id,
 					visitId: cleanVisitId,
 					certificateNumber: certificateData.certificateId,
@@ -89,44 +85,29 @@ export function useWarrantyExportActions({
 					nextRecallDate: certificateData.calculation.nextCheckupDueDate ? new Date(certificateData.calculation.nextCheckupDueDate).toISOString() : null,
 					integritySha256: certificateData.integrityHash,
 					notes: `Оформлен гарантийный паспорт. Врач: ${doctorName || "Лечащий врач"}.`,
-				}),
-			});
-			if (!res.ok) {
-				let errText = "";
-				try {
-					errText = await res.text();
-				} catch (readErr: unknown) {
-					clientLogger.warn("[useWarrantyExportActions] Не удалось прочитать текст ошибки сервера", readErr, {
-						module: "Warranty",
-					});
-				}
+				},
+				{ idempotencyKey: generateUuidV7() },
+			);
+			const jsonRecord = isPlainRecord(parsedJson) ? parsedJson : null;
+			const dataNode = jsonRecord && isPlainRecord(jsonRecord.data) ? jsonRecord.data : null;
+			const rawCert = dataNode?.certificate ?? jsonRecord?.certificate;
+			const savedCert = parseHistoricalWarrantyCertificate(rawCert);
+			if (savedCert) {
+				onCertificatePersisted?.(savedCert);
+			}
+		} catch (err) {
+			if (err instanceof HttpResponseError) {
 				clientLogger.error("[useWarrantyExportActions] Не удалось сохранить гарантийный паспорт", {
-					status: res.status,
-					errText,
+					status: err.status,
+					errText: err.message,
 				}, { module: "Warranty" });
 				showToast("Не удалось сохранить гарантийный паспорт на сервере", "error");
 			} else {
-				let parsedJson: unknown = null;
-				try {
-					parsedJson = await res.json();
-				} catch (jsonErr: unknown) {
-					clientLogger.warn("[useWarrantyExportActions] Invalid JSON response on certificate save", jsonErr, {
-						module: "Warranty",
-					});
-				}
-				const jsonRecord = isPlainRecord(parsedJson) ? parsedJson : null;
-				const dataNode = jsonRecord && isPlainRecord(jsonRecord.data) ? jsonRecord.data : null;
-				const rawCert = dataNode?.certificate ?? jsonRecord?.certificate;
-				const savedCert = parseHistoricalWarrantyCertificate(rawCert);
-				if (savedCert) {
-					onCertificatePersisted?.(savedCert);
-				}
+				clientLogger.error("[useWarrantyExportActions] Сетевой сбой при сохранении гарантийного паспорта", err, {
+					module: "Warranty",
+				});
+				showToast("Сетевая ошибка: гарантийный паспорт не сохранён на сервере", "error");
 			}
-		} catch (err) {
-			clientLogger.error("[useWarrantyExportActions] Сетевой сбой при сохранении гарантийного паспорта", err, {
-				module: "Warranty",
-			});
-			showToast("Сетевая ошибка: гарантийный паспорт не сохранён на сервере", "error");
 		}
 	}, [certificateData, doctorName, onCertificateIssued, onCertificatePersisted, patient?.id, visitId]);
 

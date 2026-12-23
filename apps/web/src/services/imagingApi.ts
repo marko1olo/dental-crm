@@ -19,6 +19,7 @@ import {
 	imagingStudySchema,
 } from "@dental/shared";
 import { saveToothStatesBatchCanonicalApi } from "./odontogramApiClient";
+import { fetchTelegramChatLinksApi } from "./telegramApi";
 import { z } from "zod";
 import {
 	HttpResponseError,
@@ -632,6 +633,10 @@ export async function dismissDicomDaemonStudyApi(
 // 3. IMAGING STUDIES UPLOAD, CHUNKED TRANSFER & CREATION
 // ============================================================================
 
+export function buildImagingStudyFileUrl(studyId: string): string {
+	return `/api/imaging/studies/${encodeURIComponent(studyId)}/file`;
+}
+
 export async function createImagingStudyApi(
 	payload: Record<string, unknown>,
 	options?: ImagingRequestOptions,
@@ -878,16 +883,28 @@ export async function fetchStudyMeasurementsApi(
 	return results;
 }
 
-export async function fetchStudyViewerSessionApi(
+export async function fetchStudyViewerSessionRawApi(
 	studyId: string,
 	options?: ImagingRequestOptions,
-): Promise<Record<string, unknown> | undefined> {
+	errorFallback = "Не удалось загрузить состояние просмотрщика",
+): Promise<unknown> {
 	const res = await fetch(`/api/imaging/studies/${encodeURIComponent(studyId)}/viewer-session`, {
 		method: "GET",
 		headers: buildImagingReadHeaders(options?.headers),
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
-	const raw = await readJsonPayloadStrict(res, "Не удалось загрузить состояние просмотрщика");
+	return readJsonPayloadStrict(res, errorFallback);
+}
+
+export async function fetchStudyViewerSessionApi(
+	studyId: string,
+	options?: ImagingRequestOptions,
+): Promise<Record<string, unknown> | undefined> {
+	const raw = await fetchStudyViewerSessionRawApi(
+		studyId,
+		options,
+		"Не удалось загрузить состояние просмотрщика",
+	);
 	const unwrapped = unwrapApiEnvelope(raw);
 	const obj = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
 	if (obj && isPlainRecord(obj.session) && isPlainRecord(obj.session.state)) {
@@ -900,12 +917,11 @@ export async function fetchStudyViewerSessionFullApi(
 	studyId: string,
 	options?: ImagingRequestOptions,
 ): Promise<ImagingViewerSession | undefined> {
-	const res = await fetch(`/api/imaging/studies/${encodeURIComponent(studyId)}/viewer-session`, {
-		method: "GET",
-		headers: buildImagingReadHeaders(options?.headers),
-		...(options?.signal ? { signal: options.signal } : {}),
-	});
-	const raw = await readJsonPayloadStrict(res, "Не удалось загрузить сеанс просмотра и замеры");
+	const raw = await fetchStudyViewerSessionRawApi(
+		studyId,
+		options,
+		"Не удалось загрузить сеанс просмотра и замеры",
+	);
 	const unwrapped = unwrapApiEnvelope(raw);
 	const candidate = isPlainRecord(unwrapped) ? unwrapped : raw;
 	const parsed = imagingViewerSessionResponseSchema.safeParse(candidate);
@@ -918,11 +934,11 @@ export async function fetchStudyViewerSessionFullApi(
 	return undefined;
 }
 
-export async function saveStudyViewerSessionApi(
+export async function saveStudyViewerSessionRawApi(
 	studyId: string,
-	payload: SaveImagingViewerSessionRequestInput,
+	payload: Record<string, unknown>,
 	options?: ImagingRequestOptions,
-): Promise<ImagingViewerSession> {
+): Promise<{ readonly raw: unknown; readonly status: number }> {
 	const res = await fetch(`/api/imaging/studies/${encodeURIComponent(studyId)}/viewer-session`, {
 		method: "PUT",
 		headers: buildImagingMutationHeaders(options?.headers, options?.idempotencyKey),
@@ -930,13 +946,26 @@ export async function saveStudyViewerSessionApi(
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
 	const raw = await readJsonPayloadStrict(res, "Не удалось сохранить замеры и сеанс просмотра");
+	return { raw, status: res.status };
+}
+
+export async function saveStudyViewerSessionApi(
+	studyId: string,
+	payload: SaveImagingViewerSessionRequestInput,
+	options?: ImagingRequestOptions,
+): Promise<ImagingViewerSession> {
+	const { raw, status } = await saveStudyViewerSessionRawApi(
+		studyId,
+		{ ...payload },
+		options,
+	);
 	const unwrapped = unwrapApiEnvelope(raw);
 	const candidate = isPlainRecord(unwrapped) ? unwrapped : raw;
 	const parsed = imagingViewerSessionResponseSchema.safeParse(candidate);
 	if (!parsed.success) {
 		throw new HttpResponseError(
 			"Ответ сервера при сохранении замеров не удалось прочитать",
-			res.status,
+			status,
 		);
 	}
 	return parsed.data.session;
@@ -995,17 +1024,24 @@ export async function analyzeImagingStudyApi(
 	return analysisResult;
 }
 
+export async function analyzeImagingAiPayloadApi(
+	payload: Record<string, unknown>,
+	options?: ImagingRequestOptions,
+): Promise<unknown> {
+	const res = await fetch("/api/imaging/ai-analysis", {
+		method: "POST",
+		headers: buildImagingMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readJsonPayloadStrict(res, "Сервис анализа снимков недоступен");
+}
+
 export async function analyzeDicomImagePayloadApi(
 	imageBase64: string,
 	options?: ImagingRequestOptions,
 ): Promise<{ readonly report: string; readonly toothStates: Record<string, string> }> {
-	const res = await fetch("/api/imaging/ai-analysis", {
-		method: "POST",
-		headers: buildImagingMutationHeaders(options?.headers, options?.idempotencyKey),
-		body: JSON.stringify({ imageBase64 }),
-		...(options?.signal ? { signal: options.signal } : {}),
-	});
-	const raw = await readJsonPayloadStrict(res, "Сервис анализа снимков недоступен");
+	const raw = await analyzeImagingAiPayloadApi({ imageBase64 }, options);
 	const unwrapped = unwrapApiEnvelope(raw);
 	const obj = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
 	const report = readOptionalStringProp(obj, "report") ?? "";
@@ -1044,20 +1080,12 @@ export async function fetchActiveTelegramChatLinksCountApi(
 		subjectType: "patient",
 		subjectId: patientId,
 	});
-	const res = await fetch(`/api/telegram/chat-links?${params.toString()}`, {
-		method: "GET",
-		headers: buildImagingReadHeaders(options?.headers),
-		...(options?.signal ? { signal: options.signal } : {}),
-	});
-	const raw = await readJsonPayloadStrict(res, "Не удалось проверить привязку Telegram у пациента");
-	const unwrapped = unwrapApiEnvelope(raw);
-	const obj = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
-	if (!obj || !Array.isArray(obj.items)) {
-		return 0;
-	}
-	return obj.items.filter(
-		(item) => isPlainRecord(item) && item.status === "active",
-	).length;
+	const response = await fetchTelegramChatLinksApi(
+		params,
+		headersInitToRecord(buildImagingReadHeaders(options?.headers)),
+		...(options?.signal ? [{ signal: options.signal }] : []),
+	);
+	return response.chatLinks.filter((item) => item.status === "active").length;
 }
 
 export async function savePeriodontogramBatchApi(
@@ -1202,10 +1230,10 @@ export interface FetchImagingStudiesParams {
 	readonly cursor?: string | undefined;
 }
 
-export async function fetchImagingStudiesApi(
+export async function fetchImagingStudiesRawApi(
 	params: FetchImagingStudiesParams = {},
 	options?: ImagingRequestOptions,
-): Promise<SharedImagingStudy[]> {
+): Promise<{ readonly raw: unknown; readonly status: number }> {
 	const searchParams = new URLSearchParams();
 	if (params.patientId) searchParams.set("patientId", params.patientId);
 	if (params.modality) searchParams.set("modality", params.modality);
@@ -1216,13 +1244,21 @@ export async function fetchImagingStudiesApi(
 	if (params.cursor) searchParams.set("cursor", params.cursor);
 
 	const qs = searchParams.toString();
-	const url = qs ? `/api/imaging/studies?${qs}` : "/api/imaging/studies";
-	const res = await fetch(url, {
+	const suffix = qs ? `?${qs}` : "";
+	const res = await fetch(`/api/imaging/studies${suffix}`, {
 		method: "GET",
 		headers: buildImagingReadHeaders(options?.headers),
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
 	const raw = await readJsonPayloadStrict(res, "Не удалось загрузить список снимков");
+	return { raw, status: res.status };
+}
+
+export async function fetchImagingStudiesApi(
+	params: FetchImagingStudiesParams = {},
+	options?: ImagingRequestOptions,
+): Promise<SharedImagingStudy[]> {
+	const { raw, status } = await fetchImagingStudiesRawApi(params, options);
 	const unwrapped = unwrapApiEnvelope(raw);
 	const rawList = Array.isArray(unwrapped)
 		? unwrapped
@@ -1232,7 +1268,7 @@ export async function fetchImagingStudiesApi(
 				? raw
 				: null;
 	if (!rawList) {
-		throw new HttpResponseError("Некорректный формат списка снимков", res.status);
+		throw new HttpResponseError("Некорректный формат списка снимков", status);
 	}
 	const relaxedStudySchema = imagingStudySchema.passthrough();
 	const studies: SharedImagingStudy[] = [];

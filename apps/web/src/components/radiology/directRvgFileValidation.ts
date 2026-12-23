@@ -15,8 +15,7 @@ export {
 	createDicomSecondaryCaptureFile,
 	triggerBinaryDownload,
 };
-import { unwrapApiEnvelope } from "../../lib/apiResponseHandler";
-import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
+import { createImagingStudyApi } from "../../services/imagingApi";
 import { parseDicomSliceHeader } from "./realDicomVolumeLoader";
 import type { RadiologyStudy } from "./types";
 import { UNIVERSAL_SENSOR_CATALOG } from "./sensorGateway/sensorCatalogs.js";
@@ -427,14 +426,8 @@ export async function persistRvgScanToServer({
 		}
 
 		const idempotencyKey = generateUuidV7();
-
-		const response = await fetch("/api/imaging/studies", {
-			method: "POST",
-			headers: denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
-				"Idempotency-Key": idempotencyKey,
-			}),
-			body: JSON.stringify({
+		const created = await createImagingStudyApi(
+			{
 				patientId,
 				imageBase64,
 				title: selectedTeeth.length > 0 ? `Прицельный снимок зуба ${selectedTeeth.join(", ")}` : "Прицельный рентгеновский снимок",
@@ -443,44 +436,10 @@ export async function persistRvgScanToServer({
 				sourceName: selectedTeeth.length > 0 ? `rvg_tooth_${selectedTeeth.join("_")}` : "rvg_scan",
 				toothCode: selectedTeeth[0] || null,
 				aiSummary: clinicalNotes ? clinicalNotes.slice(0, 2000) : null,
-			}),
-		});
-
-		if (!response.ok) {
-			let errorText = "";
-			try {
-				errorText = await response.text();
-			} catch (readErr) {
-				clientLogger.warn("[directRvgFileValidation] Failed to read HTTP error body", readErr, {
-					module: "directRvgFileValidation",
-					status: response.status,
-				});
-			}
-			let errorMessage = `HTTP ${response.status} ${response.statusText}`;
-			if (errorText) {
-				try {
-					const parsed: unknown = JSON.parse(errorText);
-					if (parsed && typeof parsed === "object") {
-						if ("message" in parsed && typeof parsed.message === "string") {
-							errorMessage = parsed.message;
-						} else if ("error" in parsed && typeof parsed.error === "string") {
-							errorMessage = parsed.error;
-						}
-					}
-				} catch {
-					errorMessage = errorText.slice(0, 150);
-				}
-			}
-			return { success: false, error: errorMessage };
-		}
-
-		let data: unknown = {};
-		try {
-			data = unwrapApiEnvelope(await response.json());
-		} catch (parseErr) {
-			clientLogger.warn("[directRvgFileValidation] Failed to parse response JSON:", parseErr);
-		}
-		return { success: true, data };
+			},
+			{ idempotencyKey },
+		);
+		return { success: true, data: created.study ?? created };
 	} catch (err) {
 		const message = err instanceof Error ? err.message : String(err);
 		clientLogger.warn("[DirectRvgCaptureModal] Server save error", err, {

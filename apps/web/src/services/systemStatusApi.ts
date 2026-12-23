@@ -4,7 +4,7 @@
 
 import { generateUuidV7 } from "@dental/shared";
 import { z } from "zod";
-import { resolveApiUrl } from "../lib/resolveApiUrl";
+import { resolveApiOrigin, resolveApiUrl } from "../lib/resolveApiUrl";
 import {
 	buildCleanReadHeaders,
 	buildClinicalMutationHeaders,
@@ -20,12 +20,27 @@ export interface HealthProbeResult {
 	readonly latencyMs: number;
 }
 
-export async function probeServerHealthApi(signal?: AbortSignal): Promise<HealthProbeResult> {
+export interface HealthProbeOptions {
+	readonly baseUrl?: string | null | undefined;
+	readonly method?: "GET" | "HEAD" | undefined;
+	readonly headers?: Record<string, string> | undefined;
+	readonly signal?: AbortSignal | null | undefined;
+}
+
+export async function probeServerHealthApi(
+	signalOrOptions?: AbortSignal | HealthProbeOptions,
+): Promise<HealthProbeResult> {
+	const options: HealthProbeOptions =
+		signalOrOptions && typeof signalOrOptions === "object" && "aborted" in signalOrOptions
+			? { signal: signalOrOptions }
+			: (signalOrOptions ?? {});
 	const startedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
-	const res = await fetch(resolveApiUrl("/api/health"), {
-		method: "GET",
+	const origin = resolveApiOrigin(options.baseUrl);
+	const res = await fetch(`${origin}/api/health`, {
+		method: options.method ?? "GET",
 		cache: "no-store",
-		...(signal ? { signal } : {}),
+		...(options.headers ? { headers: options.headers } : {}),
+		...(options.signal ? { signal: options.signal } : {}),
 	});
 	const finishedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
 	return {

@@ -7,9 +7,12 @@ import {
 	clinicQueryKeys,
 	resolveActiveClinicQueryOrgId,
 	useClinicDomainInvalidation,
-	useClinicMutation,
 	useClinicQuery,
 } from "../../../lib/query/index";
+import {
+	closeCashboxShiftRequest,
+	openCashboxShiftRequest,
+} from "../../../services/cashboxApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../../components/GlobalToast";
 import {
@@ -164,24 +167,6 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 	const deltaKopStorageKey = buildCashShiftStorageKey("dente_cash_shift_delta_kop", activeOrgId, activeBranchId);
 	const deltaStorageKey = buildCashShiftStorageKey("dente_cash_shift_delta", activeOrgId, activeBranchId);
 	const invalidateDomains = useClinicDomainInvalidation(activeOrgId);
-	const shiftGenericSchema = z.record(z.string(), z.unknown());
-
-	const openShiftMutation = useClinicMutation<Record<string, unknown>, z.infer<typeof shiftGenericSchema>>({
-		endpoint: "/api/cashbox/shift/open",
-		method: "POST",
-		responseSchema: shiftGenericSchema,
-		invalidates: () => [clinicQueryKeys.billing.all(activeOrgId), clinicQueryKeys.invoices.all(activeOrgId)],
-		offlinePolicy: "online_only_with_retry_toast",
-		errorTitle: "Не удалось открыть смену",
-	});
-	const closeShiftMutation = useClinicMutation<Record<string, unknown>, z.infer<typeof shiftGenericSchema>>({
-		endpoint: "/api/cashbox/shift/close",
-		method: "POST",
-		responseSchema: shiftGenericSchema,
-		invalidates: () => [clinicQueryKeys.billing.all(activeOrgId), clinicQueryKeys.invoices.all(activeOrgId)],
-		offlinePolicy: "online_only_with_retry_toast",
-		errorTitle: "Не удалось закрыть смену",
-	});
 
 	const [isShiftOpen, setIsShiftOpen] = useState<boolean>(() => readScopedShiftOpen(activeOrgId, activeBranchId));
 	const [shiftNumber, setShiftNumber] = useState<number>(() => readScopedShiftNumber(activeOrgId, activeBranchId));
@@ -353,10 +338,15 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 			await propsOnOpenShift();
 		} else {
 			try {
-				const openResponse = await openShiftMutation.mutateAsync({
+				const openRes = await openCashboxShiftRequest({
 					cashierFullName: paymentFiscalCashierName?.trim() || undefined,
 					openedAt: new Date().toISOString(),
 				});
+				if (!openRes.ok) {
+					const errMsg = await extractShiftMutationErrorMessage(openRes, "Не удалось открыть смену");
+					throw new Error(errMsg);
+				}
+				const openResponse: unknown = await openRes.json();
 				if (openResponse && typeof openResponse === "object") {
 					const directNum = readNumericField(openResponse, "shiftNumber");
 					const nested = Reflect.get(openResponse, "data");
@@ -380,7 +370,7 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 		}
 		void invalidateDomains(["billing", "invoices"]);
 		void fetchServerCashBoxBalance();
-	}, [propsOnOpenShift, openShiftMutation, paymentFiscalCashierName, openStorageKey, numberStorageKey, invalidateDomains, fetchServerCashBoxBalance]);
+	}, [propsOnOpenShift, paymentFiscalCashierName, openStorageKey, numberStorageKey, invalidateDomains, fetchServerCashBoxBalance]);
 
 	const handleCloseShift = useCallback(async () => {
 		if (propsOnCloseShift) {
@@ -391,12 +381,16 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 				const resolvedTz = rawClinicTz && isValidIanaTimeZone(rawClinicTz) ? rawClinicTz : DEFAULT_CLINIC_TIMEZONE;
 				const localDateCompact = getClinicTodayYmd(resolvedTz).replaceAll("-", "");
 				const zNumber = `Z-${localDateCompact}-${shiftNumber}`;
-				await closeShiftMutation.mutateAsync({
+				const closeRes = await closeCashboxShiftRequest({
 					cashierFullName: paymentFiscalCashierName || undefined,
 					zReportNumber: zNumber,
 					shiftNumber,
 					closedAt: new Date().toISOString(),
 				});
+				if (!closeRes.ok) {
+					const errMsg = await extractShiftMutationErrorMessage(closeRes, "Не удалось закрыть смену");
+					throw new Error(errMsg);
+				}
 			} catch (err: unknown) {
 				clientLogger.warn("[useFinanceCashShift] Failed to close shift", err, { module: "Finance" });
 				showToast(err instanceof Error ? err.message : "Не удалось закрыть смену", "error");
@@ -412,7 +406,7 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 		safeLocalStorageRemoveItem(deltaKopStorageKey);
 		void invalidateDomains(["billing", "invoices"]);
 		void fetchServerCashBoxBalance();
-	}, [propsOnCloseShift, closeShiftMutation, paymentFiscalCashierName, shiftNumber, openStorageKey, deltaStorageKey, deltaKopStorageKey, invalidateDomains, fetchServerCashBoxBalance, dashboard?.clinicSettings?.profile?.timezone]);
+	}, [propsOnCloseShift, paymentFiscalCashierName, shiftNumber, openStorageKey, deltaStorageKey, deltaKopStorageKey, invalidateDomains, fetchServerCashBoxBalance, dashboard?.clinicSettings?.profile?.timezone]);
 
 	const handleCashIn = useCallback(
 		async (amountRub: number, basis: string, typeAlias?: string) => {

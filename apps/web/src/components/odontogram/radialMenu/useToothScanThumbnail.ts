@@ -4,6 +4,7 @@ import { useVisitStore } from "../../../store/visitStore";
 import { emitClinicEvent, onClinicEvent } from "../../../lib/clinicEventBus";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { fetchPatientOpgStudiesApi } from "../../../services/odontogramApiClient";
+import { buildImagingStudyFileUrl } from "../../../services/imagingApi";
 import { readOptionalStringProp } from "../../../utils/typeGuards";
 
 export function useToothScanThumbnail(toothNumber: number, selectedPatientId?: string | null) {
@@ -52,7 +53,7 @@ export function useToothScanThumbnail(toothNumber: number, selectedPatientId?: s
 						const originalFilename = readOptionalStringProp(matched, "originalFilename");
 						setToothScanThumbnail({
 							id: matched.id,
-							url: imageDataUri || fileUrl || `/api/imaging/studies/${matched.id}/file`,
+							url: imageDataUri || fileUrl || buildImagingStudyFileUrl(matched.id),
 							title: title || originalFilename || `RVG Зуб #${toothNumber}`,
 						});
 					} else {

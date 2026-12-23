@@ -11,6 +11,7 @@ import { parseJsonResponse, readApiErrorMessage } from "../../../lib/apiResponse
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { createPlanBudgetPublicLinkApi } from "../../../services/treatmentPlansApi";
+import { fetchNextFreeAppointmentSlotsApi } from "../../../services/visitApi";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui/DenteButton";
 import { DenteInput } from "../../ui/DenteInput";
@@ -99,16 +100,12 @@ export const QuickClinicalInsertBar: React.FC<QuickClinicalInsertBarProps> = ({
 		setSlotsLoading(true);
 		setSlotsError(null);
 		try {
-			const res = await fetch(
-				"/api/appointments/next-free-slots?offsetsDays=0,1,2,3&durationMinutes=30",
-				{ headers: getDenteAuthHeaders() },
-			);
-			const json = await parseJsonResponse<Record<string, unknown>>(
-				res,
-				isPlainRecord,
-				"Не удалось получить окна расписания",
-			);
-			const parsed = parseFreeSlots(json);
+			const params = new URLSearchParams({
+				offsetsDays: "0,1,2,3",
+				durationMinutes: "30",
+			});
+			const rawSlots = await fetchNextFreeAppointmentSlotsApi(params);
+			const parsed = parseFreeSlots({ slots: rawSlots });
 			setFreeSlots(parsed);
 		} catch (err) {
 			const message = err instanceof Error ? err.message : "Ошибка загрузки окон";

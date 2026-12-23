@@ -1,17 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { generateUuidV7 } from "@dental/shared";
 import { openWhatsAppChat } from "../../store/telephonyStore";
 import { initiateOutboundCall } from "../telephony/initiateOutboundCall";
+import { HttpResponseError } from "../../lib/apiResponseHandler";
 import {
-	isPlainRecord,
-	parseJsonEnvelope,
-	readApiErrorMessage,
-	unwrapApiEnvelope,
-} from "../../lib/apiResponseHandler";
-import {
-	denteClinicalMutationHeaders,
-	denteClinicalReadHeaders,
-} from "../../lib/denteRequestHeaders";
+	fetchMobileInboxThreadApi,
+	sendMobileInboxMessageApi,
+	uploadWhatsappMediaApi,
+} from "../../services/communicationsApi";
 import { showToast } from "../GlobalToast";
 import { clientLogger } from "../../services/logging/clientLogger";
 import {
@@ -22,40 +17,6 @@ import type { ChatMessage, WhatsAppChatPanelProps } from "./WhatsAppChatPanel";
 import { useWhatsAppPatientDetails } from "./useWhatsAppPatientDetails";
 
 let chatMsgSeq = 0;
-
-interface RawInboxMessage {
-	id?: string;
-	patientId?: string;
-	patientName?: string;
-	message?: string;
-	bodyText?: string;
-	channel?: string;
-	direction?: string;
-	status?: string;
-	createdAt?: string;
-}
-
-function isRawInboxMessage(value: unknown): value is RawInboxMessage {
-	return isPlainRecord(value);
-}
-
-interface SendMessageResponsePayload {
-	readonly warning?: string | undefined;
-}
-
-function isSendMessageResponsePayload(value: unknown): value is SendMessageResponsePayload {
-	return isPlainRecord(value);
-}
-
-interface UploadMediaResponsePayload {
-	readonly ok?: boolean | undefined;
-	readonly mediaUrl?: string | undefined;
-	readonly message?: string | undefined;
-}
-
-function isUploadMediaResponsePayload(value: unknown): value is UploadMediaResponsePayload {
-	return isPlainRecord(value);
-}
 
 function normalizeMessageStatus(rawStatus: unknown): "sent" | "delivered" | "read" | "failed" {
 	if (rawStatus === "failed") return "failed";
@@ -106,48 +67,35 @@ export function useWhatsAppChatLogic(props: WhatsAppChatPanelProps) {
 		}
 		setIsLoading(true);
 		try {
-			const res = await fetch(
-				`/api/communications/inbox/${encodeURIComponent(effectivePatientId)}`,
-				{ headers: denteClinicalReadHeaders() },
-			);
-			if (res.ok) {
-				const raw: unknown = await res.json();
-				const unwrapped = unwrapApiEnvelope(raw);
-				const listCandidate = Array.isArray(unwrapped)
-					? unwrapped
-					: isPlainRecord(unwrapped) && Array.isArray(unwrapped.messages)
-						? unwrapped.messages
-						: [];
-				const list = listCandidate.filter(isRawInboxMessage);
-				const parsed: ChatMessage[] = list.map((m, idx) => {
-					const sender = m.direction === "inbound" ? "patient" : "clinic";
-					const senderName: string =
-						m.direction === "inbound"
-							? String(m.patientName || effectiveName || "Пациент клиники")
-							: "DENTE Администратор";
-					const status =
-						m.direction === "inbound"
-							? undefined
-							: normalizeMessageStatus(m.status);
-					return {
-						id: m.id || `msg-${Date.now()}-${idx}-${++chatMsgSeq}`,
-						sender,
-						senderName,
-						text: m.message || m.bodyText || "",
-						timestamp: m.createdAt || new Date().toISOString(),
-						...(status !== undefined ? { status } : {}),
-					};
-				});
-				setMessages(parsed);
-			} else {
-				const errMsg = await readApiErrorMessage(res, "Не удалось загрузить переписку");
-				clientLogger.warn("[useWhatsAppChatLogic] Ошибка загрузки переписки", { status: res.status, message: errMsg }, { module: "Chat" });
-				showToast(errMsg, "error");
-				setMessages([]);
-			}
+			const list = await fetchMobileInboxThreadApi(effectivePatientId);
+			const parsed: ChatMessage[] = list.map((m, idx) => {
+				const sender = m.direction === "inbound" ? "patient" : "clinic";
+				const senderName: string =
+					m.direction === "inbound"
+						? String(m.patientName || effectiveName || "Пациент клиники")
+						: "DENTE Администратор";
+				const status =
+					m.direction === "inbound"
+						? undefined
+						: normalizeMessageStatus(m.status);
+				return {
+					id: m.id || `msg-${Date.now()}-${idx}-${++chatMsgSeq}`,
+					sender,
+					senderName,
+					text: m.message || m.bodyText || "",
+					timestamp: m.createdAt || new Date().toISOString(),
+					...(status !== undefined ? { status } : {}),
+				};
+			});
+			setMessages(parsed);
 		} catch (err) {
-			clientLogger.error("Failed to load WhatsApp conversation thread:", err);
-			showToast("Сбой сети при загрузке переписки", "error");
+			if (err instanceof HttpResponseError) {
+				clientLogger.warn("[useWhatsAppChatLogic] Ошибка загрузки переписки", { status: err.status, message: err.message }, { module: "Chat" });
+				showToast(err.message, "error");
+			} else {
+				clientLogger.error("Failed to load WhatsApp conversation thread:", err);
+				showToast("Сбой сети при загрузке переписки", "error");
+			}
 			setMessages([]);
 		} finally {
 			setIsLoading(false);
@@ -205,40 +153,13 @@ export function useWhatsAppChatLogic(props: WhatsAppChatPanelProps) {
 		setIsSending(true);
 
 		try {
-			const payload: Record<string, unknown> = {
+			const data = await sendMobileInboxMessageApi(effectivePatientId, {
 				message: text,
 				channel: selectedChannel,
-			};
-			if (options?.templateName) payload.templateName = options.templateName;
-			if (options?.intent) payload.intent = options.intent;
-			if (options?.languageCode) payload.languageCode = options.languageCode;
-
-			const res = await fetch(
-				`/api/communications/inbox/${encodeURIComponent(effectivePatientId)}/send`,
-				{
-					method: "POST",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify(payload),
-				},
-			);
-			if (!res.ok) {
-				const errMsg = await readApiErrorMessage(
-					res,
-					templateLabel ? "Ошибка отправки шаблона через шлюз" : "Ошибка отправки сообщения через шлюз",
-				);
-				clientLogger.warn("[useWhatsAppChatLogic] Ошибка отправки сообщения", { status: res.status, message: errMsg }, { module: "Chat" });
-				showToast(errMsg, "error");
-				setMessages((prev) => prev.map((m) => (m.id === newMsgId ? { ...m, status: "failed" } : m)));
-				return;
-			}
-			const data = await parseJsonEnvelope(
-				res,
-				isSendMessageResponsePayload,
-				"Ошибка отправки сообщения через шлюз",
-			);
+				...(options?.templateName ? { templateName: options.templateName } : {}),
+				...(options?.intent ? { intent: options.intent } : {}),
+				...(options?.languageCode ? { languageCode: options.languageCode } : {}),
+			});
 			if (data.warning) showToast(data.warning, "info");
 			showToast(
 				templateLabel
@@ -247,8 +168,13 @@ export function useWhatsAppChatLogic(props: WhatsAppChatPanelProps) {
 				"success",
 			);
 		} catch (err) {
-			clientLogger.error("Failed to send message via API:", err);
-			showToast(templateLabel ? "Сбой сети при отправке шаблона" : "Сбой сети при отправке сообщения", "error");
+			if (err instanceof HttpResponseError) {
+				clientLogger.warn("[useWhatsAppChatLogic] Ошибка отправки сообщения", { status: err.status, message: err.message }, { module: "Chat" });
+				showToast(err.message, "error");
+			} else {
+				clientLogger.error("Failed to send message via API:", err);
+				showToast(templateLabel ? "Сбой сети при отправке шаблона" : "Сбой сети при отправке сообщения", "error");
+			}
 			setMessages((prev) => prev.map((m) => (m.id === newMsgId ? { ...m, status: "failed" } : m)));
 		} finally {
 			setIsSending(false);
@@ -313,32 +239,12 @@ export function useWhatsAppChatLogic(props: WhatsAppChatPanelProps) {
 
 			showToast(`Загрузка файла «${file.name}»...`, "info");
 			try {
-				const res = await fetch("/api/whatsapp/media/upload", {
-					method: "POST",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify({
-						patientId: effectivePatientId,
-						fileName: file.name,
-						mimeType: file.type || "application/octet-stream",
-						base64Data,
-					}),
+				const data = await uploadWhatsappMediaApi({
+					patientId: effectivePatientId,
+					fileName: file.name,
+					mimeType: file.type || "application/octet-stream",
+					base64Data,
 				});
-
-				if (!res.ok) {
-					const errMsg = await readApiErrorMessage(res, "Ошибка загрузки файла на сервер");
-					clientLogger.warn("[useWhatsAppChatLogic] Ошибка загрузки файла", { status: res.status, message: errMsg }, { module: "Chat" });
-					showToast(errMsg, "error");
-					return;
-				}
-
-				const data = await parseJsonEnvelope(
-					res,
-					isUploadMediaResponsePayload,
-					"Ошибка загрузки файла на сервер",
-				);
 
 				if (data.mediaUrl) {
 					const fullAttachmentText = `[Вложение: ${file.name}] ${data.mediaUrl}`;

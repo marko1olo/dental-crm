@@ -94,8 +94,8 @@ describe("Copilot Auto-Detection & Logical Settings (Zero Hardware Cargo Cult)",
 		assert.equal(settings.globalDictationHotkey, "F9");
 
 		// Ликвидация аппаратного карго-культа (Мандат 8e / Завет Создателя)
-		assert.equal((settings as any).tomographyViewerApp, undefined, "tomographyViewerApp обязан быть полностью удален из стора");
-		assert.equal((settings as any).fiscalRegisterComPort, undefined, "fiscalRegisterComPort обязан быть полностью удален из стора");
+		assert.equal(Reflect.get(settings, "tomographyViewerApp"), undefined, "tomographyViewerApp обязан быть полностью удален из стора");
+		assert.equal(Reflect.get(settings, "fiscalRegisterComPort"), undefined, "fiscalRegisterComPort обязан быть полностью удален из стора");
 	});
 
 	it("3. updateSettings корректно обновляет параметры доверия, температуры и персоны", () => {
@@ -179,8 +179,32 @@ describe("Copilot Auto-Detection & Logical Settings (Zero Hardware Cargo Cult)",
 		assert.ok(!/<button\b[^>]*\sdisabled(?:=""|\s|>)/i.test(html.replace(/class="[^"]*"/g, "")), "Кнопки сохранения не должны блокироваться атрибутом disabled (Мандат 8e)");
 	});
 
-	it("8. CopilotSettingsVoicePrivacyTab рендерит настройки Web Speech, автосейва, горячей клавиши и маскирования PHI", () => {
-		const html = renderToString(
+	it("8. CopilotSettingsVoicePrivacyTab рендерит настройки голоса, автосейва, горячей клавиши и opt-in обезличивания ПДн", () => {
+		const defaultHtml = renderToString(
+			<CopilotSettingsVoicePrivacyTab
+				webSpeechSensitivity="normal"
+				setSpeechSensitivity={() => {}}
+				autoSaveDrafts={true}
+				setAutoSaveDrafts={() => {}}
+				maskPhiData={false}
+				setMaskPhiData={() => {}}
+				autoMicOnAppointmentOpen={false}
+				setAutoMic={() => {}}
+				globalDictationHotkey="F9"
+				setGlobalHotkey={() => {}}
+			/>
+		);
+
+		assert.ok(defaultHtml.includes("Голосовое управление и безопасность данных"));
+		assert.ok(defaultHtml.includes("Чувствительность распознавания речи"));
+		assert.ok(!defaultHtml.includes("Web Speech"));
+		assert.ok(defaultHtml.includes("Автосохранение черновиков дневников приёма"));
+		assert.ok(defaultHtml.includes("Обезличивать ФИО и телефоны перед отправкой (опционально)"));
+		assert.ok(defaultHtml.includes("По умолчанию выключено"));
+		assert.ok(defaultHtml.includes("Горячая клавиша быстрой диктовки"));
+		assert.ok(defaultHtml.includes("F9"));
+
+		const optInHtml = renderToString(
 			<CopilotSettingsVoicePrivacyTab
 				webSpeechSensitivity="normal"
 				setSpeechSensitivity={() => {}}
@@ -194,14 +218,8 @@ describe("Copilot Auto-Detection & Logical Settings (Zero Hardware Cargo Cult)",
 				setGlobalHotkey={() => {}}
 			/>
 		);
-
-		assert.ok(html.includes("Голосовое управление и безопасность данных"));
-		assert.ok(html.includes("Чувствительность распознавания речи"));
-		assert.ok(!html.includes("Web Speech"));
-		assert.ok(html.includes("Автосохранение черновиков дневников приёма"));
-		assert.ok(html.includes("Защита персональных данных пациента"));
-		assert.ok(html.includes("Горячая клавиша быстрой диктовки"));
-		assert.ok(html.includes("F9"));
+		assert.ok(optInHtml.includes("Обезличивать ФИО и телефоны перед отправкой (опционально)"));
+		assert.ok(optInHtml.includes("При включении ФИО и контакты заменяются кодом."));
 	});
 
 	it("9. CopilotSettingsTrustTab рендерит 3 уровня доверия и гранулярные чекбоксы", () => {

@@ -194,9 +194,10 @@ export async function createMedicalWasteQuickShiftBundleApi(
 
 export async function createMedicalWasteEntryApi(
 	payload: Record<string, unknown>,
-	options?: SanpinRequestOptions,
+	options?: SanpinRequestOptions & { readonly fetchImpl?: typeof fetch | undefined },
 ): Promise<Record<string, unknown>> {
-	const res = await fetch("/api/registers/medical-waste", {
+	const fetchFn = options?.fetchImpl ?? fetch;
+	const res = await fetchFn("/api/registers/medical-waste", {
 		method: "POST",
 		headers: buildSanpinMutationHeaders(options?.headers, options?.idempotencyKey),
 		body: JSON.stringify(payload),

@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type React from "react";
 import { generateUuidV7 } from "@dental/shared";
-import { isPlainRecord, unwrapApiEnvelope } from "../../../../lib/apiResponseHandler.js";
 import { clientLogger } from "../../../../services/logging/clientLogger.js";
+import { createImagingStudyApi } from "../../../../services/imagingApi.js";
 import { renderClinicalExportBlob } from "../../dentalViewerCanvasDraw.js";
 import { RADIOLOGY_STANDARD_PROTOCOLS, applyRadiologyProtocolToForm043 } from "../../radiologyProtocols.js";
 import { useVisitStore } from "../../../../store/visitStore.js";
 import { usePatientStore } from "../../../../store/patientStore.js";
 import { showToast } from "../../../GlobalToast.js";
 import { copyToClinicClipboard } from "../../../ui/CopyableValue.js";
-import { denteClinicalMutationHeaders } from "../../../../lib/denteRequestHeaders.js";
 import type { RadiologyFilmstripItem } from "../../RadiologyFilmstripDock.js";
 import type { RadiologyStudy } from "../../types.js";
 import type { ViewerRulerMeasurement, ViewerCurvedMeasurement } from "../../dentalViewerMath.js";
@@ -186,13 +185,8 @@ export function useSensorViewerExportProtocol(p: UseSensorViewerExportProtocolPr
 				return;
 			}
 
-			const res = await fetch("/api/imaging/studies", {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({
+			const created = await createImagingStudyApi(
+				{
 					patientId,
 					title: file.name,
 					imageBase64: dataUrl,
@@ -200,37 +194,25 @@ export function useSensorViewerExportProtocol(p: UseSensorViewerExportProtocolPr
 					sourceName: file.name.slice(0, 160),
 					...(p.effectiveTooth ? { toothCode: p.effectiveTooth } : {}),
 					kind: "periapical",
-				}),
-			});
-
-			if (res.ok) {
-				const rawJson: unknown = await res.json();
-				const unwrapped = unwrapApiEnvelope(rawJson);
-				const savedId =
-					isPlainRecord(unwrapped) && typeof unwrapped.id === "string"
-						? unwrapped.id
-						: initialStudy.id;
-				const savedFileUrl =
-					isPlainRecord(unwrapped) && typeof unwrapped.fileUrl === "string" && unwrapped.fileUrl
-						? unwrapped.fileUrl
-						: null;
-				if (savedFileUrl) {
-					URL.revokeObjectURL(objectUrl);
-					createdObjectUrlsRef.current.delete(objectUrl);
-				}
-				const resolvedUrl = savedFileUrl ?? objectUrl;
-				const persistedStudy: RadiologyFilmstripItem = {
-					...initialStudy,
-					id: savedId,
-					imageUrl: resolvedUrl,
-					thumbnailUrl: resolvedUrl,
-				};
-				p.setActiveStudy(persistedStudy);
-				p.onSelectStudy?.(persistedStudy);
-				showToast(`Снимок «${file.name}» сохранен в хранилище клиники`, "success");
-			} else {
-				showToast(`Снимок «${file.name}» открыт`, "info");
+				},
+				{ idempotencyKey: generateUuidV7() },
+			);
+			const savedId = created.id || initialStudy.id;
+			const savedFileUrl = created.fileUrl || null;
+			if (savedFileUrl) {
+				URL.revokeObjectURL(objectUrl);
+				createdObjectUrlsRef.current.delete(objectUrl);
 			}
+			const resolvedUrl = savedFileUrl ?? objectUrl;
+			const persistedStudy: RadiologyFilmstripItem = {
+				...initialStudy,
+				id: savedId,
+				imageUrl: resolvedUrl,
+				thumbnailUrl: resolvedUrl,
+			};
+			p.setActiveStudy(persistedStudy);
+			p.onSelectStudy?.(persistedStudy);
+			showToast(`Снимок «${file.name}» сохранен в хранилище клиники`, "success");
 		} catch (uploadErr) {
 			clientLogger.warn("[SensorViewerExport] Ошибка сохранения снимка на сервере", uploadErr, {
 				module: "SensorViewerExport",

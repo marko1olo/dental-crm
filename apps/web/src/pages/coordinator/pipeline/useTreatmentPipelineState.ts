@@ -9,6 +9,8 @@ import {
 	useClinicMutation,
 	useClinicQuery,
 } from "../../../lib/query/index";
+import { denteQueryClient } from "../../../lib/queryClient";
+import { createPlanBudgetPublicLinkRawApi } from "../../../services/treatmentPlansApi";
 import type {
 	PipelineCard,
 	PipelineResponse,
@@ -244,18 +246,6 @@ export function useTreatmentPipelineState(): UseTreatmentPipelineStateReturn {
 		buildBody: (input) => ({ notes: input.notes }),
 	});
 
-	const createBudgetLinkMutation = useClinicMutation<
-		{ planId: string },
-		z.infer<typeof pipelineActionResponseSchema>
-	>({
-		endpoint: (input) => `/api/treatment-plans/${input.planId}/create-budget-link`,
-		method: "POST",
-		responseSchema: pipelineActionResponseSchema,
-		invalidates: () => [clinicQueryKeys.treatmentPlans.all(activeOrgId)],
-		offlinePolicy: "online_only_with_retry_toast",
-		buildBody: () => ({}),
-	});
-
 	// Auto-refresh when window regains focus to keep pipeline hydrated with remote signs
 	useEffect(() => {
 		const handleFocus = () => {
@@ -365,8 +355,10 @@ export function useTreatmentPipelineState(): UseTreatmentPipelineStateReturn {
 
 			if (!token) {
 				setIsGeneratingLink(card.id);
-				const outcome = await createBudgetLinkMutation.mutateAsync({ planId: card.id });
-				const payload = outcome.status === "synced" ? outcome.data : {};
+				const payload = (await createPlanBudgetPublicLinkRawApi(card.id)) ?? {};
+				void denteQueryClient.invalidateQueries({
+					queryKey: clinicQueryKeys.treatmentPlans.all(activeOrgId),
+				});
 				const rawToken = Reflect.get(payload, "token");
 				token = typeof rawToken === "string" ? rawToken : null;
 				if (token) {

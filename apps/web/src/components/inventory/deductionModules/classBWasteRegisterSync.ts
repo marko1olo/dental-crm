@@ -1,5 +1,5 @@
 import { generateUuidV7 } from "@dental/shared";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders.js";
+import { createMedicalWasteEntryApi } from "../../../services/sanpinApi.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 
 export async function syncMedicalWasteRegister(
@@ -32,13 +32,8 @@ export async function syncMedicalWasteRegister(
 			.join("; ")
 			.slice(0, 500);
 
-		const res = await fetchFn("/api/registers/medical-waste", {
-			method: "POST",
-			headers: denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-			}),
-			body: JSON.stringify({
+		await createMedicalWasteEntryApi(
+			{
 				logDate: params.actDate,
 				wasteClass: "class_B",
 				operationType: "accumulation",
@@ -49,16 +44,9 @@ export async function syncMedicalWasteRegister(
 				disinfectionMethod: "chemical_soaking",
 				disinfectantUsed: "Аламинол 3% (60 мин)",
 				notes: noteDetails,
-			}),
-		});
-
-		if (!res.ok) {
-			clientLogger.warn(
-				"[classBWasteRegisterSync] Ошибка синхронизации журнала медотходов",
-				{ status: res.status },
-				{ module: "Inventory" },
-			);
-		}
+			},
+			{ idempotencyKey: generateUuidV7(), fetchImpl: fetchFn },
+		);
 	} catch (err: unknown) {
 		clientLogger.warn(
 			"[classBWasteRegisterSync] Сетевая синхронизация журнала медотходов отложена",

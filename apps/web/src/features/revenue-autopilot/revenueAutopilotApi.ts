@@ -9,6 +9,7 @@ import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from "../../lib/denteRequestHeaders";
+import { fetchPatientConsents } from "../../components/documents/services/documentsApiClient";
 import {
 	AUTOPILOT_SETTINGS_KEYS,
 	attributedPaymentsReportSchema,
@@ -534,16 +535,20 @@ export async function fetchPatientAutopilotContext(
 	signal?: AbortSignal,
 ): Promise<PatientAutopilotContextDto> {
 	const headers = denteClinicalReadHeaders({ Accept: "application/json" });
-	const [sequencesRes, consentsRes] = await Promise.all([
+	const [sequencesRes, consentsResult] = await Promise.all([
 		fetch("/api/revenue/autopilot/sequences?status=active&limit=50", {
 			method: "GET",
 			headers,
 			...(signal ? { signal } : {}),
 		}),
-		fetch(`/api/patients/${encodeURIComponent(patientId)}/consents`, {
-			method: "GET",
-			headers,
-			...(signal ? { signal } : {}),
+		fetchPatientConsents(patientId, signal).catch((consentErr: unknown) => {
+			if (consentErr instanceof DOMException && consentErr.name === "AbortError") {
+				throw consentErr;
+			}
+			if (consentErr instanceof HttpResponseError && consentErr.status >= 500) {
+				throw new HttpResponseError("Сервис согласий временно недоступен", consentErr.status);
+			}
+			return null;
 		}),
 	]);
 
@@ -558,13 +563,10 @@ export async function fetchPatientAutopilotContext(
 
 	let serviceConsentGranted = true;
 	let marketingConsentGranted = false;
-	if (consentsRes.ok) {
-		const consentsParsed = await parseJsonEnvelope(
-			consentsRes,
-			patientConsentsResponseSchema,
-			"Не удалось проверить согласия пациента",
-		);
-		for (const item of consentsParsed.consents) {
+	if (consentsResult) {
+		const consentsParsed = patientConsentsResponseSchema.safeParse(consentsResult);
+		const items = consentsParsed.success ? consentsParsed.data.consents : [];
+		for (const item of items) {
 			const kind = (item.kind ?? item.consentKind ?? "").toLowerCase();
 			const scope = (item.scope ?? "").toLowerCase();
 			const status = (item.status ?? item.state ?? "").toLowerCase();
@@ -578,8 +580,6 @@ export async function fetchPatientAutopilotContext(
 				serviceConsentGranted = false;
 			}
 		}
-	} else if (consentsRes.status >= 500) {
-		throw new HttpResponseError("Сервис согласий временно недоступен", consentsRes.status);
 	}
 
 	return {

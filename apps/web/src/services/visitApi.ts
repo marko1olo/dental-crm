@@ -8,6 +8,7 @@ import {
 	type ApplyPlanItemsToVisitResponse,
 } from "@dental/shared";
 import { saveToothStatesBatchCanonicalApi } from "./odontogramApiClient";
+import { fetchImagingStudiesRawApi } from "./imagingApi";
 import { z } from "zod";
 import {
 	HttpResponseError,
@@ -69,15 +70,14 @@ export async function createPatientConsentApi(
 	payload: Record<string, unknown>,
 	options?: ClinicalRequestOptions,
 ): Promise<void> {
-	const res = await fetch(
-		resolveApiUrl(`/api/patients/${encodeURIComponent(patientId)}/consents`),
-		{
-			method: "POST",
-			headers: buildClinicalMutationHeaders(options?.headers, options?.idempotencyKey),
-			body: JSON.stringify(payload),
-			...(options?.signal ? { signal: options.signal } : {}),
-		},
+	const { createPatientConsentRawResponse } = await import(
+		"../components/documents/services/documentsApiClient"
 	);
+	const res = await createPatientConsentRawResponse(patientId, payload, {
+		headers: buildClinicalMutationHeaders(options?.headers, options?.idempotencyKey),
+		...(options?.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : {}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
 	await ensureClinicalResponseOk(res, "Ошибка синхронизации согласия с сервером");
 }
 
@@ -102,15 +102,13 @@ export async function fetchVisitImagingStudiesApi(
 	patientId: string,
 	options?: ClinicalRequestOptions,
 ): Promise<unknown[]> {
-	const res = await fetch(
-		resolveApiUrl(`/api/imaging/studies?patientId=${encodeURIComponent(patientId)}`),
+	const { raw } = await fetchImagingStudiesRawApi(
+		{ patientId },
 		{
-			method: "GET",
 			headers: buildClinicalReadHeaders(options?.headers),
 			...(options?.signal ? { signal: options.signal } : {}),
 		},
 	);
-	const raw = await readClinicalJsonStrict(res, "Не удалось загрузить снимки с сервера", "visitApi");
 	const unwrapped = unwrapApiEnvelope(raw);
 	return Array.isArray(unwrapped) ? unwrapped : Array.isArray(raw) ? raw : [];
 }
@@ -379,16 +377,8 @@ export async function saveToothEndoProtocolApi(
 	payload: Record<string, unknown>,
 	options?: ClinicalRequestOptions,
 ): Promise<void> {
-	const res = await fetch(
-		resolveApiUrl(`/api/patients/${encodeURIComponent(patientId)}/tooth-states/${toothNumber}/endo`),
-		{
-			method: "POST",
-			headers: buildClinicalMutationHeaders(options?.headers, options?.idempotencyKey),
-			body: JSON.stringify(payload),
-			...(options?.signal ? { signal: options.signal } : {}),
-		},
-	);
-	await ensureClinicalResponseOk(res, "Не удалось сохранить протокол каналов на сервере");
+	const { saveToothEndoProtocolApi: saveToothEndoSsot } = await import("./endoApi");
+	await saveToothEndoSsot(patientId, toothNumber, payload, options);
 }
 
 function stripVisitAdminSecret(extra: HeadersInit | undefined): Record<string, string> {
