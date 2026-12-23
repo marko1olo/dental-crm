@@ -252,6 +252,38 @@ export async function executeCopilotConfirmation(
 	return result.ok;
 }
 
+function buildFullAgentUiContextPayload(uiContext: ReturnType<typeof getCurrentCopilotUiContext>) {
+	return {
+		view: uiContext.view,
+		viewLabel: uiContext.viewLabel,
+		...(uiContext.userRole ? { userRole: uiContext.userRole } : {}),
+		...(uiContext.clinicMode ? { clinicMode: uiContext.clinicMode } : {}),
+		...(uiContext.isSoloDoctor !== undefined ? { isSoloDoctor: uiContext.isSoloDoctor } : {}),
+		...(uiContext.clinicTimezone ? { clinicTimezone: uiContext.clinicTimezone } : {}),
+		...(uiContext.todayDateKey ? { todayDateKey: uiContext.todayDateKey } : {}),
+		...(uiContext.patientBirthDate ? { patientBirthDate: uiContext.patientBirthDate } : {}),
+		...(uiContext.activeDoctor ? { activeDoctor: uiContext.activeDoctor } : {}),
+		...(uiContext.todayScheduleSummary ? { todayScheduleSummary: uiContext.todayScheduleSummary } : {}),
+		...(uiContext.activeSurfaceSnapshot ? { activeSurfaceSnapshot: uiContext.activeSurfaceSnapshot } : {}),
+		...(uiContext.toothFormula ? { toothFormula: uiContext.toothFormula } : {}),
+		...(uiContext.diagnosesByTooth ? { diagnosesByTooth: uiContext.diagnosesByTooth } : {}),
+		...(uiContext.selectedTeeth?.length ? { selectedTeeth: uiContext.selectedTeeth } : {}),
+		...(uiContext.clinicalEmkContext ? { clinicalEmkContext: uiContext.clinicalEmkContext } : {}),
+	};
+}
+
+function buildByokSettingsPayload(settings: ReturnType<typeof useCopilotStore.getState>["settings"]) {
+	return {
+		modelRoutingMode: settings.modelRoutingMode,
+		byokProvider: settings.byokProvider,
+		byokApiKey: settings.byokApiKey,
+		byokModel: settings.byokModel,
+		...(settings.byokBaseUrl ? { byokBaseUrl: settings.byokBaseUrl } : {}),
+		speedMode: settings.speedMode,
+		maskPhiData: settings.maskPhiData ?? false,
+	};
+}
+
 export function useCopilotActions({
 	apiBaseUrl,
 	busy,
@@ -311,22 +343,7 @@ export function useCopilotActions({
 				...(uiContext.allergies && uiContext.allergies.length > 0
 					? { patientAllergies: [...uiContext.allergies] }
 					: {}),
-				uiContext: {
-					view: uiContext.view,
-					viewLabel: uiContext.viewLabel,
-					...(uiContext.userRole ? { userRole: uiContext.userRole } : {}),
-					...(uiContext.clinicMode ? { clinicMode: uiContext.clinicMode } : {}),
-					...(uiContext.isSoloDoctor !== undefined ? { isSoloDoctor: uiContext.isSoloDoctor } : {}),
-					...(uiContext.clinicTimezone ? { clinicTimezone: uiContext.clinicTimezone } : {}),
-					...(uiContext.todayDateKey ? { todayDateKey: uiContext.todayDateKey } : {}),
-					...(uiContext.patientBirthDate ? { patientBirthDate: uiContext.patientBirthDate } : {}),
-					...(uiContext.activeDoctor ? { activeDoctor: uiContext.activeDoctor } : {}),
-					...(uiContext.todayScheduleSummary ? { todayScheduleSummary: uiContext.todayScheduleSummary } : {}),
-					...(uiContext.activeSurfaceSnapshot ? { activeSurfaceSnapshot: uiContext.activeSurfaceSnapshot } : {}),
-					...(uiContext.toothFormula ? { toothFormula: uiContext.toothFormula } : {}),
-					...(uiContext.diagnosesByTooth ? { diagnosesByTooth: uiContext.diagnosesByTooth } : {}),
-					...(uiContext.clinicalEmkContext ? { clinicalEmkContext: uiContext.clinicalEmkContext } : {}),
-				},
+				uiContext: buildFullAgentUiContextPayload(uiContext),
 				...(settings.customDoctorInstructions
 					? { customInstructions: settings.customDoctorInstructions }
 					: {}),
@@ -352,16 +369,10 @@ export function useCopilotActions({
 					? { localDropzonePath: settings.localDropzonePath }
 					: {}),
 				stream: true,
-				modelRoutingMode: settings.modelRoutingMode,
-				byokProvider: settings.byokProvider,
-				byokApiKey: settings.byokApiKey,
-				byokModel: settings.byokModel,
-				...(settings.byokBaseUrl ? { byokBaseUrl: settings.byokBaseUrl } : {}),
-				speedMode: settings.speedMode,
+				...buildByokSettingsPayload(settings),
 				trustLevel: normalizedTrust,
 				runtimeMode: settings.runtimeMode,
 				interactionMode: settings.interactionMode ?? "agent",
-				maskPhiData: settings.maskPhiData ?? false,
 			});
 			setBusy(false);
 			setPhase(null);
@@ -490,15 +501,13 @@ export function useCopilotActions({
 							messages: [{ role: "user", content: resumeText }],
 							...(typeof targetMsg?.args?.patientId === "string"
 								? { patientId: targetMsg.args.patientId }
-								: {}),
-							uiContext: {
-								view: currentUiCtx.view,
-								viewLabel: currentUiCtx.viewLabel,
-								...(currentUiCtx.activeSurfaceSnapshot
-									? { activeSurfaceSnapshot: currentUiCtx.activeSurfaceSnapshot }
+								: currentUiCtx.patientId
+									? { patientId: currentUiCtx.patientId }
 									: {}),
-							},
+							...(currentUiCtx.activeVisitId ? { activeVisitId: currentUiCtx.activeVisitId } : {}),
+							uiContext: buildFullAgentUiContextPayload(currentUiCtx),
 							stream: true,
+							...buildByokSettingsPayload(copilotState.settings),
 							runtimeMode: apiRuntimeMode,
 							interactionMode: copilotState.settings.interactionMode ?? "agent",
 						});

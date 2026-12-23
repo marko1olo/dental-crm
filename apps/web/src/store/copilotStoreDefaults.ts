@@ -180,7 +180,6 @@ export function buildRemoteSettingsPayload(next: CopilotSettings): Record<string
 		gloveModeTouchTarget: next.gloveModeTouchTarget,
 		screenWakeLock: next.screenWakeLock,
 		hapticFeedbackEnabled: next.hapticFeedbackEnabled,
-		runtimeMode: next.runtimeMode,
 		...(next.interactionMode ? { interactionMode: next.interactionMode } : {}),
 		...(next.pinnedThreadIds ? { pinnedThreadIds: next.pinnedThreadIds } : {}),
 	};

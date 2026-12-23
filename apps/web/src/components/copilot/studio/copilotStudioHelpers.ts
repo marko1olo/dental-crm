@@ -84,6 +84,7 @@ export interface StudioContextSnapshot {
   } | undefined;
   toothFormula?: Record<string, string> | undefined;
   diagnosesByTooth?: Record<string, string> | undefined;
+  selectedTeeth?: number[] | undefined;
   clinicalEmkContext?: {
     complaints?: string | undefined;
     anamnesis?: string | undefined;
@@ -348,6 +349,7 @@ export function resolveStudioContextSnapshot(params: {
     ...(uiCtx.activeSurfaceSnapshot ? { activeSurfaceSnapshot: uiCtx.activeSurfaceSnapshot } : {}),
     ...(uiCtx.toothFormula ? { toothFormula: uiCtx.toothFormula } : {}),
     ...(uiCtx.diagnosesByTooth ? { diagnosesByTooth: uiCtx.diagnosesByTooth } : {}),
+    ...(uiCtx.selectedTeeth?.length ? { selectedTeeth: uiCtx.selectedTeeth } : {}),
     ...(emk ? { clinicalEmkContext: emk } : {}),
     allergies: uiCtx.allergies,
     somaticHistory: uiCtx.allergies?.length ? `Аллергии: ${uiCtx.allergies.join(", ")}` : undefined,

@@ -64,6 +64,21 @@ export function useCopilotStudioLifecycle(params: {
     }
   }, [threadKey, patientId, hydrateSession, setAndTrackMessages, suppressNextHydrateThreadRef]);
 
+  // Cross-device live sync: merge new remote messages arriving in threadMessages[threadKey]
+  const currentThreadSnapshot = threadMessages[threadKey];
+  useEffect(() => {
+    if (!currentThreadSnapshot || currentThreadSnapshot.length === 0) return;
+    const remoteParsed = parseChatMsgs(currentThreadSnapshot as Array<Record<string, unknown>>);
+    if (remoteParsed.length === 0) return;
+    setAndTrackMessages((prev) => {
+      if (prev.length === 0) return remoteParsed;
+      const existingIds = new Set(prev.map((m) => m.id));
+      const newOnes = remoteParsed.filter((m) => !existingIds.has(m.id));
+      if (newOnes.length === 0) return prev;
+      return [...prev, ...newOnes];
+    });
+  }, [currentThreadSnapshot, setAndTrackMessages]);
+
   useEffect(() => {
     return onClinicEvent("copilot:fill-input", (detail) => {
       const prompt =

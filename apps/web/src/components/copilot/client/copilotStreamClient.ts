@@ -74,6 +74,7 @@ export interface CopilotUiScreenPayload {
   } | undefined;
   toothFormula?: Record<string, string> | undefined;
   diagnosesByTooth?: Record<string, string> | undefined;
+  selectedTeeth?: number[] | undefined;
   clinicalEmkContext?: {
     complaints?: string | undefined;
     anamnesis?: string | undefined;

@@ -370,7 +370,7 @@ export async function handleCrmCall(args: CrmCallInput, context: DentalToolConte
 	const isTainted =
 		context.untrustedDataTainted === true ||
 		isSessionUntrustedTainted(context.copilotSessionId);
-	if (isTainted && spec.taintLocked) {
+	if (isTainted && spec.taintLocked && args.confirmed !== true) {
 		return {
 			success: false,
 			code: "TAINT_LOCKED",

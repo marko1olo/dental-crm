@@ -15,55 +15,79 @@ export function useCopilotContextBuilder({
 	const visitToothStateByCode = useVisitStore((s) => s.visitToothStateByCode);
 	const visitAiDiagnosesByCode = useVisitStore((s) => s.visitAiDiagnosesByCode);
 
-	// Proactive clinical nudge generation based on active tooth & pathology
+	// Proactive clinical nudge generation based on active tooth & explicit pathology (Mandates 8y/8ba)
 	useEffect(() => {
 		if (!activeTooth) return;
 
 		const toothCode = String(activeTooth);
 		const diag = visitAiDiagnosesByCode?.[toothCode] || "";
-		const state = visitToothStateByCode?.[toothCode] || "treatment";
+		const state = visitToothStateByCode?.[toothCode] ?? null;
 		const lowerDiag = diag.toLowerCase();
 
 		const nudgeId = `nudge_tooth_${toothCode}`;
 
-		if (lowerDiag.includes("пульпит") || lowerDiag.includes("k04.0") || lowerDiag.includes("pulpitis") || state === "treatment") {
+		if (
+			lowerDiag.includes("пульпит") ||
+			lowerDiag.includes("k04.0") ||
+			lowerDiag.includes("pulpitis") ||
+			state === "treatment"
+		) {
 			const pulpitisNudge: CopilotNudge = {
-				id: nudgeId, kind: "clinical_tooth_protocol", created_at: new Date().toISOString(),
+				id: nudgeId,
+				kind: "clinical_tooth_protocol",
+				created_at: new Date().toISOString(),
 				payload: {
-					tooth: activeTooth, title: `Клинический протокол: Зуб #${activeTooth} (Пульпит K04.0)`,
-					icd10: "K04.0", anesthesia: "Артикаин 1:100 000 (1.7 мл)",
-					description: "Рекомендован эндодонтический протокол (NaOCl 2.5% + EDTA 17% + Metapex) и анестезия Sol. Ultracaini DS Forte (Артикаин 1:100 000). Заполнить дневник приёма?",
-					actionPrompt: `Заполни дневник приёма для зуба #${activeTooth} по протоколу эндодонтического лечения пульпита K04.0 с анестезией Артикаин 1:100 000.`,
+					tooth: activeTooth,
+					title: `Клинический протокол: зуб #${activeTooth} (пульпит K04.0)`,
+					icd10: "K04.0",
+					description: "Подготовить черновик дневника приёма по эндодонтическому протоколу?",
+					actionPrompt: `Заполни дневник приёма для зуба #${activeTooth} по протоколу эндодонтического лечения пульпита K04.0.`,
 					form043: {
-						tooth: activeTooth, diagnosis: `K04.0 Пульпит зуба #${activeTooth}`,
-						complaint: `Острая самопроизвольная пульсирующая боль в зубе #${activeTooth}, усиливающаяся в ночное время и от температурных раздражителей.`,
-						anamnesis: `Боль появилась 2 дня назад. Ранее зуб лечен по поводу глубокого кариеса.`,
-						objectiveStatus: `На окклюзионной поверхности зуба #${activeTooth} глубокая кариозная полость, сообщающаяся с полостью зуба. Зондирование вскрытого рога пульпы резко болезненно. Термометрия (+). Перкуссия слабо болезненна (+).`,
-						treatmentPlan: `Проводниковая и инфильтрационная анестезия Sol. Ultracaini DS Forte (Артикаин 1:100 000) 1.7 мл. Препарирование полости, раскрытие полости зуба, экстирпация пульпы. Медикаментозная обработка 2.5% NaOCl + 17% EDTA. Временная обтурация гидроксидом кальция (Metapex), герметичная повязка.`,
+						tooth: activeTooth,
+						diagnosis: `K04.0 Пульпит зуба #${activeTooth}`,
+						complaint: `Самопроизвольная боль в зубе #${activeTooth}, усиливающаяся от температурных раздражителей.`,
+						anamnesis: `Жалобы со слов пациента; ранее зуб лечен по поводу кариеса.`,
+						objectiveStatus: `На поверхности зуба #${activeTooth} глубокая кариозная полость. Осмотр и перкуссия зафиксированы врачом.`,
+						treatmentPlan: `Инфильтрационная/проводниковая анестезия по показаниям. Эндодонтическая обработка корневых каналов, временная обтурация и герметичная повязка.`,
 					},
 				},
 			};
 
-			setNudges((prev) => (prev.some((n) => n.id === nudgeId) ? prev : [pulpitisNudge, ...prev.filter((n) => n.kind !== "clinical_tooth_protocol")]));
+			setNudges((prev) =>
+				prev.some((n) => n.id === nudgeId)
+					? prev
+					: [pulpitisNudge, ...prev.filter((n) => n.kind !== "clinical_tooth_protocol")],
+			);
 		} else if (lowerDiag.includes("кариес") || lowerDiag.includes("k02") || state === "watch") {
 			const cariesNudge: CopilotNudge = {
-				id: nudgeId, kind: "clinical_tooth_protocol", created_at: new Date().toISOString(),
+				id: nudgeId,
+				kind: "clinical_tooth_protocol",
+				created_at: new Date().toISOString(),
 				payload: {
-					tooth: activeTooth, title: `Клинический протокол: Зуб #${activeTooth} (Кариес K02.1)`,
-					icd10: "K02.1", anesthesia: "Артикаин 1:200 000 (1.7 мл)",
-					description: "Рекомендован протокол прямой композитной реставрации (OptiBond FL + Filtek Ultimate) и анестезия Sol. Ultracaini DS (1:200 000). Заполнить дневник приёма?",
+					tooth: activeTooth,
+					title: `Клинический протокол: зуб #${activeTooth} (кариес K02.1)`,
+					icd10: "K02.1",
+					description: "Подготовить черновик дневника приёма для прямой композитной реставрации?",
 					actionPrompt: `Заполни дневник приёма для зуба #${activeTooth} по протоколу лечения кариеса дентина K02.1.`,
 					form043: {
-						tooth: activeTooth, diagnosis: `K02.1 Кариес дентина зуба #${activeTooth}`,
-						complaint: `Кратковременные боли от холодного и сладкого в зубе #${activeTooth}, быстро проходящие после устранения раздражителя.`,
-						anamnesis: `Полость обнаружена пациентом 1 месяц назад при гигиенической чистке зубов.`,
-						objectiveStatus: `Кариозная полость средней глубины в пределах плащевого дентина. Зондирование по эмалево-дентинной границе чувствительно. Термометрия кратковременно положительна. Перкуссия безболезненна.`,
-						treatmentPlan: `Инфильтрационная анестезия Sol. Ultracaini DS (1:200 000) 1.7 мл. Препарирование кариозной полости, медикаментозная обработка 2% хлоргексидином. Адгезивный протокол OptiBond FL, послойная реставрация Filtek Ultimate (A2/A3). Шлифовка, полировка.`,
+						tooth: activeTooth,
+						diagnosis: `K02.1 Кариес дентина зуба #${activeTooth}`,
+						complaint: `Кратковременные боли от холодного и сладкого в зубе #${activeTooth}.`,
+						anamnesis: `Жалобы выявлены при осмотре.`,
+						objectiveStatus: `Кариозная полость средней глубины в зубе #${activeTooth}. Перкуссия безболезненна.`,
+						treatmentPlan: `Анестезия по показаниям. Препарирование кариозной полости, адгезивный протокол, послойная композитная реставрация, шлифовка и полировка.`,
 					},
 				},
 			};
 
-			setNudges((prev) => (prev.some((n) => n.id === nudgeId) ? prev : [cariesNudge, ...prev.filter((n) => n.kind !== "clinical_tooth_protocol")]));
+			setNudges((prev) =>
+				prev.some((n) => n.id === nudgeId)
+					? prev
+					: [cariesNudge, ...prev.filter((n) => n.kind !== "clinical_tooth_protocol")],
+			);
+		} else {
+			// Healthy or unset tooth: zero proactive pathology noise (8y / 8ba)
+			setNudges((prev) => prev.filter((n) => n.kind !== "clinical_tooth_protocol"));
 		}
 	}, [activeTooth, visitToothStateByCode, visitAiDiagnosesByCode, setNudges]);
 

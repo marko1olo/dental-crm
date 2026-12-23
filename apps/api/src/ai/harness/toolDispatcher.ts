@@ -25,6 +25,7 @@ import {
 	normalizeToolName,
 } from "../dentalTools.js";
 import { redactPreviewPii, validateAndFormatToolCall } from "./resilience/index.js";
+import { findCrmActionSpec } from "./discovery/domainCatalog.js";
 import type { AgentHarnessEvent, GranularAgentPermissions } from "./harnessTypes.js";
 
 function isTaskPlan(value: unknown): value is TaskPlan {
@@ -108,22 +109,30 @@ export const HARD_LOCK_MULTIPLEXER_ACTIONS: Readonly<Record<string, ReadonlySet<
 		"record_expense",
 		"apply_discount",
 		"issue_invoice",
+		"void_invoice",
 	]),
-	manage_documents_and_consents: new Set(["issue_document"]),
+	manage_documents_and_consents: new Set(["issue_document", "void_document"]),
 	manage_inventory_and_lab: new Set([
 		"writeoff_bom_batch",
+		"storno",
 		"update_lab_order_status",
 		"cancel_lab_order",
+		"pay_order",
 		"create_purchase_order",
 	]),
 	manage_clinical_specialties: new Set(["close_perio_snapshot"]),
-	manage_staff_and_analytics: new Set(["send_staff_chat_message"]),
+	manage_staff_and_analytics: new Set([
+		"send_staff_chat_message",
+		"accrue_payroll",
+		"payout_payroll",
+	]),
 	manage_communications: new Set(["queue_message", "create_campaign", "bind_unmatched_imaging"]),
 	manage_clinic_settings_and_catalog: new Set([
 		"upsert_service",
 		"update_service_price",
 		"update_clinic_capabilities",
 		"update_discount_rules",
+		"block_day",
 	]),
 });
 
@@ -348,17 +357,36 @@ export class ToolDispatcher {
 			}
 		}
 
-		const isDestructive = isDestructiveDentalTool(canonicalToolName, parsedArgs);
+		const crmSpec =
+			canonicalToolName === "crm_call" &&
+			typeof parsedArgs.domain === "string" &&
+			typeof parsedArgs.action === "string"
+				? findCrmActionSpec(parsedArgs.domain, parsedArgs.action)
+				: undefined;
+		const isDestructive =
+			crmSpec !== undefined
+				? crmSpec.riskLevel !== "read"
+				: isDestructiveDentalTool(canonicalToolName, parsedArgs);
 		const isHardLocked =
 			HARD_LOCK_TOOLS.has(canonicalToolName) ||
 			isHardLockedMultiplexerAction(canonicalToolName, parsedArgs) ||
-			isHardLockedDentalTool(canonicalToolName, parsedArgs);
+			isHardLockedDentalTool(canonicalToolName, parsedArgs) ||
+			crmSpec?.riskLevel === "hard_lock";
 		const isTaintedByUntrustedData =
 			this.effectiveToolContext.untrustedDataTainted === true ||
 			isSessionUntrustedTainted(this.effectiveToolContext.copilotSessionId);
 		const isTaintLocked =
 			isTaintedByUntrustedData &&
-			(isTaintLockedToolAction(canonicalToolName, parsedArgs) || isDestructive);
+			(crmSpec !== undefined
+				? crmSpec.taintLocked
+				: isTaintLockedToolAction(canonicalToolName, parsedArgs) || isDestructive);
+		if (isHardLocked || isTaintLocked) {
+			// LLM must NEVER self-confirm hard_lock / taintLocked mutations; only human confirmAction may inject confirmed:true.
+			delete parsedArgs.confirmed;
+			if (canonicalToolName === "crm_call" && isPlainRecord(parsedArgs.args)) {
+				delete parsedArgs.args.confirmed;
+			}
+		}
 		const isCautious = this.trustLevel === "confirm_all" || this.trustLevel === "cautious";
 		const isAutonomous = this.trustLevel === "autonomous";
 		const rawToothState =

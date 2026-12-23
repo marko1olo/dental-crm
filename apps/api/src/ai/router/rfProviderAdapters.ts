@@ -12,7 +12,7 @@ import {
 	parseResponseJsonSafe,
 	readResponseTextSafe,
 } from "../../lib/safeHttpJson.js";
-import { createApiLogger } from "../../observability/logger.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import type {
 	AgentRouterChatMessage,
 	AgentRouterChatParams,
@@ -572,16 +572,40 @@ function buildOllamaRequest(
 	if (isNativeApiChat) {
 		return {
 			model,
-			messages: params.messages.map((m) => ({
-				role: m.role,
-				content: m.content ?? "",
-			})),
+			messages: params.messages.map((m) => {
+				const base: Record<string, unknown> = {
+					role: m.role,
+					content: m.content ?? "",
+				};
+				if (Array.isArray(m.tool_calls) && m.tool_calls.length > 0) {
+					base.tool_calls = m.tool_calls.map((tc) => {
+						let parsedArgs: unknown = {};
+						try {
+							parsedArgs = JSON.parse(tc.function.arguments || "{}");
+						} catch (parseErr: unknown) {
+							logger.debug(
+								{ err: safeLogError(parseErr), toolName: tc.function.name },
+								"[rfProviderAdapters] Failed to parse Ollama tool_call arguments JSON",
+							);
+							parsedArgs = {};
+						}
+						return {
+							function: {
+								name: tc.function.name,
+								arguments: isPlainRecord(parsedArgs) ? parsedArgs : {},
+							},
+						};
+					});
+				}
+				return base;
+			}),
 			stream,
 			options: {
 				temperature: params.temperature ?? 0.2,
 				...(params.max_tokens ? { num_predict: params.max_tokens } : {}),
 			},
 			...(params.response_format?.type === "json_object" ? { format: "json" } : {}),
+			...(params.tools && params.tools.length > 0 ? { tools: params.tools } : {}),
 		};
 	}
 
@@ -609,6 +633,31 @@ function parseNativeOllamaResponse(
 	}
 	const content =
 		typeof payload.message.content === "string" ? payload.message.content : null;
+	const rawToolCalls = Array.isArray(payload.message.tool_calls)
+		? payload.message.tool_calls
+		: [];
+	const parsedToolCalls: AgentRouterToolCall[] = [];
+	for (let i = 0; i < rawToolCalls.length; i += 1) {
+		const tc = rawToolCalls[i];
+		if (!isPlainRecord(tc) || !isPlainRecord(tc.function)) continue;
+		const fnName = typeof tc.function.name === "string" ? tc.function.name.trim() : "";
+		if (!fnName) continue;
+		const rawArgs = tc.function.arguments;
+		const serializedArgs =
+			typeof rawArgs === "string"
+				? rawArgs
+				: isPlainRecord(rawArgs)
+					? JSON.stringify(rawArgs)
+					: "{}";
+		parsedToolCalls.push({
+			id: typeof tc.id === "string" && tc.id.trim() ? tc.id.trim() : `ollama_call_${i}_${Date.now()}`,
+			type: "function",
+			function: {
+				name: fnName,
+				arguments: serializedArgs,
+			},
+		});
+	}
 	const promptTokens =
 		typeof payload.prompt_eval_count === "number"
 			? payload.prompt_eval_count
@@ -630,8 +679,9 @@ function parseNativeOllamaResponse(
 				message: {
 					role: "assistant",
 					content,
+					...(parsedToolCalls.length > 0 ? { tool_calls: parsedToolCalls } : {}),
 				},
-				finish_reason: "stop",
+				finish_reason: parsedToolCalls.length > 0 ? "tool_calls" : "stop",
 			},
 		],
 		usage: {
@@ -665,6 +715,12 @@ export async function executeRfOrLocalChatCompletion(input: {
 					temperature: input.params.temperature ?? 0.2,
 					max_tokens: input.params.max_tokens ?? 2048,
 					stream: false,
+					...(input.params.tools && input.params.tools.length > 0
+						? {
+								tools: input.params.tools,
+								tool_choice: input.params.tool_choice ?? "auto",
+						  }
+						: {}),
 				}
 			: {
 					modelUri: resolveYandexModelUri(targetModel, folderId),

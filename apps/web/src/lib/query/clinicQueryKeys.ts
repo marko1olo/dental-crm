@@ -244,3 +244,123 @@ export function isPersistableClinicQueryKey(queryKey: readonly unknown[]): boole
 	}
 	return false;
 }
+
+const DOMAIN_LEGACY_KEY_ALIASES: Readonly<Record<string, readonly string[]>> = {
+	schedule: ["appointments", "schedule"],
+	appointments: ["appointments", "schedule"],
+	patients: ["patients", "patient"],
+	patient: ["patients", "patient"],
+	visit: ["visits", "visit", "clinicalNotes"],
+	visits: ["visits", "visit", "clinicalNotes"],
+	odontogram: ["odontogram", "visit"],
+	treatmentPlans: ["treatment-plans", "treatmentPlans"],
+	"treatment-plans": ["treatment-plans", "treatmentPlans"],
+	billing: ["billing", "invoices", "cashbox"],
+	invoices: ["invoices", "billing", "cashbox"],
+	cashbox: ["cashbox", "billing", "invoices"],
+	documents: ["documents", "documents-studio-patient"],
+	imaging: ["imaging"],
+	inventory: ["inventory", "warehouse"],
+	warehouse: ["inventory", "warehouse"],
+	sanpin: ["sanpin"],
+	communications: ["communications"],
+	leads: ["leads"],
+	catalog: ["catalog", "services"],
+	services: ["catalog", "services"],
+	settings: ["settings", "clinicSettings"],
+	clinicSettings: ["settings", "clinicSettings"],
+	staffSettings: ["staffSettings", "staff"],
+	staff: ["staffSettings", "staff"],
+	analytics: ["analytics"],
+	dashboard: ["dashboard"],
+	"lab-exchange": ["lab-exchange", "lab"],
+	lab: ["lab-exchange", "lab"],
+};
+
+const DOMAIN_CANONICAL_CLINIC_KEYS: Readonly<Record<string, readonly string[]>> = {
+	appointments: ["schedule"],
+	schedule: ["schedule"],
+	patients: ["patients"],
+	patient: ["patients"],
+	visits: ["visit"],
+	visit: ["visit"],
+	clinicalNotes: ["visit"],
+	odontogram: ["odontogram", "visit"],
+	"treatment-plans": ["treatmentPlans"],
+	treatmentPlans: ["treatmentPlans"],
+	billing: ["billing", "invoices"],
+	invoices: ["invoices", "billing"],
+	cashbox: ["billing", "invoices"],
+	documents: ["documents"],
+	"documents-studio-patient": ["documents"],
+	imaging: ["imaging"],
+	inventory: ["inventory"],
+	warehouse: ["inventory"],
+	sanpin: ["sanpin"],
+	communications: ["communications"],
+	leads: ["leads"],
+	catalog: ["catalog"],
+	services: ["catalog"],
+	settings: ["settings"],
+	clinicSettings: ["settings"],
+	staffSettings: ["staffSettings"],
+	staff: ["staffSettings"],
+	analytics: ["analytics"],
+	dashboard: ["dashboard"],
+	"lab-exchange": ["lab-exchange"],
+	lab: ["lab-exchange"],
+};
+
+export interface QueryInvalidationClientLike {
+	invalidateQueries: (filters: {
+		queryKey?: readonly unknown[];
+		predicate?: (query: { queryKey: readonly unknown[] }) => boolean;
+	}) => unknown;
+}
+
+/**
+ * Инвалидирует как иерархические ключи `["clinic", orgId, domain, ...]`,
+ * так и legacy-плоские ключи + `["documents-studio-patient"]`.
+ */
+export function invalidateClinicDomainQueries(
+	queryClient: QueryInvalidationClientLike,
+	domains: readonly string[],
+	patientId?: string | null,
+): void {
+	const canonicalSet = new Set<string>();
+	const legacySet = new Set<string>();
+	for (const rawDomain of domains) {
+		const trimmed = rawDomain.trim();
+		if (!trimmed) continue;
+		const mappedCanonical = DOMAIN_CANONICAL_CLINIC_KEYS[trimmed] ?? [trimmed];
+		for (const c of mappedCanonical) canonicalSet.add(c);
+		const mappedLegacy = DOMAIN_LEGACY_KEY_ALIASES[trimmed] ?? [trimmed];
+		for (const l of mappedLegacy) legacySet.add(l);
+	}
+	if (canonicalSet.size > 0) {
+		void queryClient.invalidateQueries({
+			predicate: (query) => {
+				const qk = query.queryKey;
+				return qk[0] === "clinic" && typeof qk[2] === "string" && canonicalSet.has(qk[2]);
+			},
+		});
+	}
+	for (const legacyKey of legacySet) {
+		void queryClient.invalidateQueries({ queryKey: [legacyKey] });
+		if (
+			patientId &&
+			(legacyKey === "patient" ||
+				legacyKey === "odontogram" ||
+				legacyKey === "treatment-plans" ||
+				legacyKey === "clinicalNotes" ||
+				legacyKey === "documents-studio-patient")
+		) {
+			void queryClient.invalidateQueries({ queryKey: [legacyKey, patientId] });
+		}
+	}
+	if (canonicalSet.has("documents") || legacySet.has("documents-studio-patient")) {
+		void queryClient.invalidateQueries({
+			queryKey: patientId ? ["documents-studio-patient", patientId] : ["documents-studio-patient"],
+		});
+	}
+}

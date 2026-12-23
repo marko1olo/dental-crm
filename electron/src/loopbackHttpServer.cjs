@@ -34,6 +34,7 @@ const MIME_TYPES = {
 };
 
 const STREAMING_PATH_PREFIXES = [
+	"/api/agent",
 	"/api/copilot",
 	"/api/speech",
 	"/api/imaging",
@@ -43,9 +44,13 @@ const STREAMING_PATH_PREFIXES = [
 	"/api/intraoral",
 ];
 
-function isStreamingProxyPath(reqUrl) {
+function isStreamingProxyPath(reqUrl, headers) {
 	const pathOnly = String(reqUrl || "/").split("?")[0];
-	return STREAMING_PATH_PREFIXES.some((prefix) => pathOnly.startsWith(prefix));
+	if (STREAMING_PATH_PREFIXES.some((prefix) => pathOnly.startsWith(prefix))) {
+		return true;
+	}
+	const accept = headers && typeof headers.accept === "string" ? headers.accept : "";
+	return accept.toLowerCase().includes("text/event-stream");
 }
 
 const defaultApiKeepAliveAgent = new http.Agent({ keepAlive: true, maxSockets: 8 });
@@ -84,8 +89,12 @@ function proxyRequestToApi(req, res, targetApiBaseUrl, agent = defaultApiKeepAli
 	}
 
 	const isHttps = target.protocol === "https:";
-	const streaming = isStreamingProxyPath(req.url);
+	const streaming = isStreamingProxyPath(req.url, req.headers);
 	const headers = buildSanitizedProxyHeaders(req.headers, target.host, options.attestationSecret);
+	if (streaming) {
+		delete headers.connection;
+		delete headers.Connection;
+	}
 	const caCertPem = typeof options.caCertPem === "string" && options.caCertPem.trim() ? options.caCertPem : null;
 	const transport = isHttps ? https : http;
 	const effectiveAgent = streaming

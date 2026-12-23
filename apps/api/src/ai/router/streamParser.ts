@@ -31,6 +31,10 @@ interface SseChatChunk {
 			reasoning_content?: string | null;
 			reasoning?: string | null;
 			thinking?: string | null;
+			function_call?: {
+				name?: string;
+				arguments?: string | Record<string, unknown>;
+			};
 			tool_calls?: Array<{
 				index?: number;
 				id?: string;
@@ -208,7 +212,7 @@ export async function readSseStream(
 				const choice = parsedChunk.choices?.[0];
 				if (!choice) continue;
 
-				if (choice.finish_reason) {
+				if (choice.finish_reason && !dsmlGuard.hasLeaked()) {
 					finishReason = choice.finish_reason;
 				}
 
@@ -269,6 +273,41 @@ export async function readSseStream(
 							...(tcDelta.function ? { function: tcDelta.function } : {}),
 						});
 					}
+				} else if (delta.function_call && typeof delta.function_call === "object") {
+					// GigaChat / legacy OpenAI streaming function_call delta
+					const fc = delta.function_call;
+					const slot = 0;
+					let current = toolCallsMap.get(slot);
+					if (!current) {
+						current = {
+							id: `call_fc_${Date.now()}`,
+							hasExplicitId: false,
+							name: "",
+							arguments: "",
+						};
+						toolCallsMap.set(slot, current);
+					}
+					if (typeof fc.name === "string" && fc.name.length > 0) {
+						current.name = current.name ? `${current.name}${fc.name}` : fc.name;
+					}
+					const argChunk =
+						typeof fc.arguments === "string"
+							? fc.arguments
+							: fc.arguments && typeof fc.arguments === "object"
+								? JSON.stringify(fc.arguments)
+								: "";
+					if (argChunk) {
+						current.arguments += argChunk;
+					}
+					callbacks.onToolCallDelta?.({
+						index: slot,
+						id: current.id,
+						type: "function",
+						function: {
+							...(typeof fc.name === "string" ? { name: fc.name } : {}),
+							...(argChunk ? { arguments: argChunk } : {}),
+						},
+					});
 				}
 			}
 		}
@@ -294,6 +333,16 @@ export async function readSseStream(
 				arguments: tc.arguments,
 			},
 		}));
+
+	if (dsmlGuard.hasLeaked() && aggregatedToolCalls.length === 0) {
+		finishReason = "MALFORMED_NATIVE_TOOL_CALL";
+	} else if (
+		aggregatedToolCalls.length > 0 &&
+		!dsmlGuard.hasLeaked() &&
+		(!finishReason || finishReason === "stop" || finishReason === "function_call")
+	) {
+		finishReason = "tool_calls";
+	}
 
 	return {
 		id: responseId,

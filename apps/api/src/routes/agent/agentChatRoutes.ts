@@ -125,6 +125,7 @@ const uiContextSchema = z
 			.optional(),
 		toothFormula: z.record(z.string(), z.string().max(120)).optional(),
 		diagnosesByTooth: z.record(z.string(), z.string().max(240)).optional(),
+		selectedTeeth: z.array(z.number().int().min(11).max(85)).max(52).optional(),
 		clinicalEmkContext: z
 			.object({
 				complaints: z.string().max(1000).optional(),
@@ -860,7 +861,7 @@ export async function registerAgentChatRoutes(
 				if (trimmed) mergedAllergiesSet.add(trimmed);
 			}
 			const mergedPatientAllergies = mergedAllergiesSet.size > 0 ? Array.from(mergedAllergiesSet) : undefined;
-			const effectiveClinicMode = hydratedContext.clinicMode ?? body.uiContext?.clinicMode;
+			const effectiveClinicMode = hydratedContext.clinicMode ?? "clinic_standard";
 			const effectiveClinicTimezone =
 				hydratedContext.clinicTimezone ??
 				(body.uiContext?.clinicTimezone && isValidIanaTimeZone(body.uiContext.clinicTimezone)
@@ -868,18 +869,25 @@ export async function registerAgentChatRoutes(
 					: DEFAULT_CLINIC_TIMEZONE);
 			const effectiveTodayDateKey =
 				body.uiContext?.todayDateKey ?? getClinicTodayYmd(effectiveClinicTimezone);
+			const {
+				clinicMode: _clientClinicMode,
+				isSoloDoctor: _clientIsSolo,
+				userRole: _clientUserRole,
+				...safeClientUiContext
+			} = body.uiContext ?? {};
 			const mergedUiContext =
 				body.uiContext || hydratedContext.patientBirthDate || effectiveClinicMode
 					? {
-							...(body.uiContext ?? {}),
+							...safeClientUiContext,
 							clinicTimezone: effectiveClinicTimezone,
 							todayDateKey: effectiveTodayDateKey,
-							...(effectiveClinicMode ? { clinicMode: effectiveClinicMode, isSoloDoctor: effectiveClinicMode === "solo_doctor" } : {}),
+							clinicMode: effectiveClinicMode,
+							isSoloDoctor: effectiveClinicMode === "solo_doctor",
 							...(principal.role ? { userRole: principal.role } : {}),
 							...(hydratedContext.patientBirthDate ? { patientBirthDate: hydratedContext.patientBirthDate } : {}),
 					  }
 					: undefined;
-			const runtimeMode = resolveRuntimeMode(request, body.runtimeMode ?? hydratedContext.defaultRuntimeMode);
+			const runtimeMode = resolveRuntimeMode(request, body.runtimeMode);
 			const effectiveLocalDropzonePath = body.localDropzonePath ?? hydratedContext.defaultLocalDropzonePath;
 
 			const firstUserContent = body.messages.find((m) => m.role === "user")?.content;

@@ -422,7 +422,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "hard_lock",
 		taintLocked: true,
-		argsHint: "{ patientId, status: 'archived', reason?, confirmed: true }",
+		argsHint: "{ patientId, status: 'archived', notes?, confirmed: true }",
 		existingToolRef: "manage_patient.update",
 	},
 	{
@@ -463,7 +463,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "hard_lock",
 		taintLocked: true,
-		argsHint: "{ sourcePatientId, targetPatientId, confirmed: true }",
+		argsHint: "{ primaryPatientId, duplicatePatientId, reason?, confirmed: true }",
 		existingToolRef: "manage_patient.merge_duplicates",
 	},
 	{
@@ -491,7 +491,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "write",
 		taintLocked: true,
-		argsHint: "{ patientId, relatedPatientId, relationType }",
+		argsHint: "{ patientId, relatedPatientId, relationshipType, canSpendFamilyWallet?, isLegalRepresentative?, canSignConsents?, groupName? }",
 		existingToolRef: "manage_patient.link_family",
 	},
 	{
@@ -519,7 +519,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "write",
 		taintLocked: true,
-		argsHint: "{ patientId, preferredDates?, priorityLevel?, notes? }",
+		argsHint: "{ patientId, preferredDoctorId?, priorityLevel?, preferredTimeRanges? }",
 		existingToolRef: "manage_patient.add_waitlist",
 	},
 
@@ -549,7 +549,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "write",
 		taintLocked: true,
-		argsHint: "{ patientId, visitId?, complaints, objectiveStatus, diagnosis, treatment }",
+		argsHint: "{ patientId?, visitId, complaint?, anamnesis?, statusLocalis?, diagnosisIcd10?, diagnosisTooth?, treatmentDescription? }",
 		existingToolRef: "manage_clinical_specialties.save_visit_diary",
 	},
 	{
@@ -563,7 +563,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "write",
 		taintLocked: true,
-		argsHint: "{ patientId, visitId?, title, toothCode?, priceRub?, quantity?, notes? }",
+		argsHint: "{ patientId, visitId?, title, toothCode?, priceKopecks?, quantity?, notes? }",
 		existingToolRef: "record_treatment",
 	},
 	{
@@ -660,7 +660,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "hard_lock",
 		taintLocked: true,
-		argsHint: "{ patientId, confirmed: true }",
+		argsHint: "{ patientId, targetTeeth[], state: 'healthy', confirmed: true }",
 		existingToolRef: "update_tooth_status",
 	},
 	{
@@ -705,6 +705,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		riskLevel: "write",
 		taintLocked: true,
 		argsHint: "{ patientId?, startTime, durationMinutes?, doctorId?, chairId?, serviceTitle?, notes? }",
+		exampleArgs: '{"patientId":"<patient_id>","startTime":"2026-12-25T10:00:00+03:00"}',
 		existingToolRef: "create_appointment",
 	},
 	{
@@ -746,7 +747,8 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "hard_lock",
 		taintLocked: true,
-		argsHint: "{ doctorId?, date, startsAt?, endsAt?, reason?, confirmed: true }",
+		argsHint: "{ chairName?, reservationType?, date, startTime?, endTime?, note?, confirmed: true }",
+		existingToolRef: "manage_clinic_settings_and_catalog.block_day",
 	},
 	{
 		domain: "schedule",
@@ -803,7 +805,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "write",
 		taintLocked: true,
-		argsHint: "{ patientId, title, alternativeTier? }",
+		argsHint: "{ patientId, name, diagnosisIcd10?, diagnosisTitle?, alternativeTier?, planGroupId?, groupName?, planDiscountKopecks?, stages?, items? }",
 		existingToolRef: "manage_treatment_plans.create_plan",
 	},
 	{
@@ -817,7 +819,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "write",
 		taintLocked: true,
-		argsHint: "{ planId, title, orderIndex? }",
+		argsHint: "{ planId, stageName, stageOrder? }",
 		existingToolRef: "manage_treatment_plans.add_stage",
 	},
 	{
@@ -831,7 +833,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "write",
 		taintLocked: true,
-		argsHint: "{ planId, stageId?, serviceCode, quantity, unitPriceKopecks, toothNumber? }",
+		argsHint: "{ planId, stageId?, name, priceId?, toothNumber?, quantity?, unitPriceKopecks, discountKopecks?, phase? }",
 		existingToolRef: "manage_treatment_plans.add_item",
 	},
 	{
@@ -859,7 +861,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "hard_lock",
 		taintLocked: true,
-		argsHint: "{ planId, replacementPlanId, confirmed: true }",
+		argsHint: "{ planId, status: 'Active', alternativeStatus?, declinedReason?, confirmed: true }",
 		existingToolRef: "manage_treatment_plans.update_plan_status",
 	},
 	{
@@ -873,7 +875,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "hard_lock",
 		taintLocked: true,
-		argsHint: "{ planId, status: 'Rejected', reason?, confirmed: true }",
+		argsHint: "{ planId, status: 'Rejected', alternativeStatus?, declinedReason?, confirmed: true }",
 		existingToolRef: "manage_treatment_plans.update_plan_status",
 	},
 	{
@@ -901,7 +903,8 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "write",
 		taintLocked: true,
-		argsHint: "{ planId, invoiceId? }",
+		argsHint: "{ planId, invoiceId }",
+		exampleArgs: '{"planId":"<plan_id>","invoiceId":"<invoice_id>"}',
 		existingToolRef: "manage_treatment_plans.link_plan_invoice",
 	},
 
@@ -931,7 +934,8 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "hard_lock",
 		taintLocked: true,
-		argsHint: "{ patientId, planId?, items[], confirmed: true }",
+		argsHint: "{ patientId?, visitId?, items[], discountKopecks?, confirmed: true }",
+		exampleArgs: '{"patientId":"<patient_id>","items":[{"title":"Осмотр","priceKopecks":150000}],"confirmed":true}',
 		existingToolRef: "create_invoice_draft",
 	},
 	{
@@ -960,6 +964,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		riskLevel: "hard_lock",
 		taintLocked: true,
 		argsHint: "{ invoiceId, reason, confirmed: true }",
+		existingToolRef: "manage_billing_and_cashbox.void_invoice",
 	},
 	{
 		domain: "billing",
@@ -1058,7 +1063,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "hard_lock",
 		taintLocked: true,
-		argsHint: "{ shiftId?, actualCashKopecks?, confirmed: true }",
+		argsHint: "{ countedCashKopecks?, note?, idempotencyKey?, confirmed: true }",
 		existingToolRef: "manage_billing_and_cashbox.close_shift",
 	},
 	{
@@ -1072,7 +1077,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "hard_lock",
 		taintLocked: true,
-		argsHint: "{ patientId, invoiceId?, amountKopecks, method, splits?, confirmed: true }",
+		argsHint: "{ patientId?, invoiceId?, visitId?, amountKopecks, method, splitTenders?, note?, idempotencyKey?, confirmed: true }",
 		existingToolRef: "manage_billing_and_cashbox.record_payment",
 	},
 	{
@@ -1086,7 +1091,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "hard_lock",
 		taintLocked: true,
-		argsHint: "{ paymentId, amountKopecks, method, reason, confirmed: true }",
+		argsHint: "{ patientId?, invoiceId?, paymentId?, cashBoxId?, amountKopecks, method, reasonText, refundedItemIds?, idempotencyKey?, confirmed: true }",
 		existingToolRef: "manage_billing_and_cashbox.refund_payment",
 	},
 	{
@@ -1114,7 +1119,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "hard_lock",
 		taintLocked: true,
-		argsHint: "{ amountKopecks, reasonId?, description, paymentMethod?, confirmed: true }",
+		argsHint: "{ amountKopecks, paymentMethod?, reasonCode?, reasonText, idempotencyKey?, confirmed: true }",
 		existingToolRef: "manage_billing_and_cashbox.record_expense",
 	},
 	{
@@ -1186,7 +1191,8 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "write",
 		taintLocked: true,
-		argsHint: "{ patientId, kind, templateId?, visitId? }",
+		argsHint: "{ patientId?, visitId?, kind, title?, totalAmountKopecks?, taxYear?, taxPayerInn? }",
+		exampleArgs: '{"patientId":"<patient_id>","kind":"paid_medical_services_contract"}',
 		existingToolRef: "manage_documents_and_consents.create_document",
 	},
 	{
@@ -1227,7 +1233,8 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "hard_lock",
 		taintLocked: true,
-		argsHint: "{ documentId, reason, confirmed: true }",
+		argsHint: "{ documentId, reason, correctionDocumentId?, confirmed: true }",
+		existingToolRef: "manage_documents_and_consents.void_document",
 	},
 	{
 		domain: "documents",
@@ -1240,7 +1247,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "hard_lock",
 		taintLocked: true,
-		argsHint: "{ documentId, confirmed: true }",
+		argsHint: "{ documentType, patientId, visitId?, format?, printerName? }",
 		existingToolRef: "print_document",
 	},
 	{
@@ -1254,7 +1261,8 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "write",
 		taintLocked: true,
-		argsHint: "{ patientId, visitId?, termsMonths }",
+		argsHint: "{ patientId?, visitId?, warrantyMonths?, serviceLifeMonths?, items[], notes? }",
+		exampleArgs: '{"patientId":"<patient_id>","warrantyMonths":12,"items":[{"title":"Коронка цирконий","toothCode":"36"}]}',
 		existingToolRef: "manage_documents_and_consents.create_warranty_passport",
 	},
 
@@ -1270,7 +1278,8 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "read",
 		taintLocked: false,
-		argsHint: "{ query?, category? }",
+		argsHint: "{ limit? }",
+		exampleArgs: '{"limit":25}',
 		existingToolRef: "manage_inventory_and_lab.list_inventory",
 	},
 	{
@@ -1312,7 +1321,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "write",
 		taintLocked: true,
-		argsHint: "{ items[], supplierId?, documentNumber? }",
+		argsHint: "{ inventoryItemId, batchNumber, expirationDate, quantity, purchasePricePerUnitRub?, notes? }",
 		existingToolRef: "manage_inventory_and_lab.receive_batch",
 	},
 	{
@@ -1326,7 +1335,8 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "hard_lock",
 		taintLocked: true,
-		argsHint: "{ visitIds[] | items[], confirmed: true }",
+		argsHint: "{ items[], visitId?, confirmed: true }",
+		exampleArgs: '{"items":[{"inventoryItemId":"<inventory_item_id>","quantity":1}],"confirmed":true}',
 		existingToolRef: "manage_inventory_and_lab.writeoff_bom_batch",
 	},
 	{
@@ -1340,7 +1350,8 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "hard_lock",
 		taintLocked: true,
-		argsHint: "{ operationId, reason, confirmed: true }",
+		argsHint: "{ transactionId, reason, confirmed: true }",
+		existingToolRef: "manage_inventory_and_lab.storno",
 	},
 	{
 		domain: "inventory",
@@ -1354,6 +1365,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		riskLevel: "hard_lock",
 		taintLocked: true,
 		argsHint: "{ supplierId, items[], notes?, confirmed: true }",
+		exampleArgs: '{"supplierId":"<supplier_id>","items":[{"inventoryItemId":"<inventory_item_id>","orderedPacks":1}],"confirmed":true}',
 		existingToolRef: "manage_inventory_and_lab.create_purchase_order",
 	},
 
@@ -1383,7 +1395,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "hard_lock",
 		taintLocked: true,
-		argsHint: "{ patientId, labPartnerId?, workType, shade?, toothNumbers[], dueDate?, confirmed: true }",
+		argsHint: "{ patientId?, laboratoryName, toothFdi?, material, colorVita?, labCostKopecks?, priceKopecks?, dueDate?, clinicalNotes?, confirmed: true }",
 		existingToolRef: "manage_inventory_and_lab.create_lab_order",
 	},
 	{
@@ -1397,7 +1409,8 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "hard_lock",
 		taintLocked: true,
-		argsHint: "{ orderId, status, notes?, confirmed: true }",
+		argsHint: "{ labOrderId, status, labComments?, confirmed: true }",
+		exampleArgs: '{"labOrderId":"<lab_order_id>","status":"in_progress","confirmed":true}',
 		existingToolRef: "manage_inventory_and_lab.update_lab_order_status",
 	},
 	{
@@ -1425,7 +1438,8 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "hard_lock",
 		taintLocked: true,
-		argsHint: "{ actId | orderId, amountKopecks, confirmed: true }",
+		argsHint: "{ actId?, labOrderId?, bankStatementTxId?, amountKopecks?, note?, confirmed: true }",
+		existingToolRef: "manage_inventory_and_lab.pay_order",
 	},
 
 	// 11. sanpin
@@ -1454,7 +1468,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "write",
 		taintLocked: true,
-		argsHint: "{ batchCount, temperatureC, pressureBar?, durationMin, notes? }",
+		argsHint: "{ dateKey, cycles[] }",
 		existingToolRef: "manage_inventory_and_lab.log_autoclave_batch",
 	},
 	{
@@ -1468,7 +1482,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "write",
 		taintLocked: true,
-		argsHint: "{ testType, result, batchCount? }",
+		argsHint: "{ dateKey?, batches[] }",
 		existingToolRef: "manage_inventory_and_lab.log_pso_batch",
 	},
 	{
@@ -1482,7 +1496,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "hard_lock",
 		taintLocked: true,
-		argsHint: "{ shiftDate, notes?, confirmed: true }",
+		argsHint: "{ dateKey, cycles[], confirmed: true }",
 		existingToolRef: "manage_inventory_and_lab.log_autoclave_batch",
 	},
 	{
@@ -1534,7 +1548,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		summaryRu: "Создать или обновить шаблон сообщения пациенту",
 		whenToUseRu: "когда нужно сохранить текст напоминания, отзыва или рассылки",
 		whenNotToUseRu: "для отправки сообщения конкретному пациенту (send_message)",
-		exampleArgs: '{"title":"Напоминание за сутки","channel":"telegram","intent":"reminder","body":"Ждём вас завтра"}',
+		exampleArgs: '{"title":"Напоминание за сутки","channel":"telegram","intent":"appointment_confirmation","body":"Ждём вас завтра"}',
 		keywords: ["создать шаблон смс", "редактировать шаблон сообщения", "шаблон напоминания", "upsert template"],
 		method: "PATCH",
 		routePrefixes: ["/api/communications/templates", "/api/v1/message-templates"],
@@ -1570,7 +1584,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "hard_lock",
 		taintLocked: true,
-		argsHint: "{ patientId, channel, text, scope?, confirmed: true }",
+		argsHint: "{ patientId?, channel, intent?, scope?, recipientAddress?, subject?, body, templateId?, confirmed: true }",
 		existingToolRef: "manage_communications.queue_message",
 	},
 	{
@@ -1598,7 +1612,8 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "hard_lock",
 		taintLocked: true,
-		argsHint: "{ patientId?, title, dueAt?, priority?, confirmed: true }",
+		argsHint: "{ patientId?, title, body, dueAt?, priority?, confirmed: true }",
+		exampleArgs: '{"patientId":"<patient_id>","title":"Контрольный звонок","body":"Уточнить самочувствие","confirmed":true}',
 		existingToolRef: "create_clinic_follow_up_task",
 	},
 
@@ -1628,7 +1643,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: false,
 		riskLevel: "write",
 		taintLocked: true,
-		argsHint: "{ contactName, phone, source?, notes? }",
+		argsHint: "{ patientName, phone?, source?, notes?, expectedRevenueKopecks?, priority? }",
 		existingToolRef: "manage_patient.create_lead",
 	},
 	{
@@ -1700,7 +1715,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: false,
 		riskLevel: "write",
 		taintLocked: true,
-		argsHint: "{ patientId, dueAt, channel?, notes? }",
+		argsHint: "{ patientId?, dueDate, reason?, cohortType?, channel?, notes? }",
 		existingToolRef: "manage_patient.create_recall",
 	},
 
@@ -1744,7 +1759,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "hard_lock",
 		taintLocked: true,
-		argsHint: "{ inboxItemId, patientId, confirmed: true }",
+		argsHint: "{ studyId, patientId, confirmed: true }",
 		existingToolRef: "manage_communications.bind_unmatched_imaging",
 	},
 	{
@@ -1804,7 +1819,8 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "write",
 		taintLocked: true,
-		argsHint: "{ snapshotId, toothNumber, siteCode, pocketMm, bleeding? }",
+		argsHint: "{ snapshotId, toothNumber, mobility?, sites[] }",
+		exampleArgs: '{"snapshotId":"<snapshot_id>","toothNumber":36,"sites":[{"siteCode":"MV","probingDepthMm":4}]}',
 		existingToolRef: "manage_clinical_specialties.record_perio_measurement",
 	},
 	{
@@ -1846,7 +1862,8 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "write",
 		taintLocked: true,
-		argsHint: "{ patientId, courseType, paymentModel?, notes? }",
+		argsHint: "{ patientId?, courseType, paymentModel?, totalCoursePriceKopecks, plannedStepsCount? }",
+		exampleArgs: '{"patientId":"<patient_id>","courseType":"aligners","totalCoursePriceKopecks":15000000}',
 		existingToolRef: "manage_clinical_specialties.create_ortho_course",
 	},
 	{
@@ -1874,7 +1891,8 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "write",
 		taintLocked: true,
-		argsHint: "{ patientId, toothNumber, brand, serialNumber?, diameterMm?, lengthMm? }",
+		argsHint: "{ patientId?, visitId?, toothNumber, gtin, lotNumber, serialNumber?, manufacturerName?, systemName?, diameterMm?, lengthMm? }",
+		exampleArgs: '{"patientId":"<patient_id>","toothNumber":36,"gtin":"04601234567890","lotNumber":"LOT-01","manufacturerName":"Straumann"}',
 		existingToolRef: "manage_clinical_specialties.create_implant_passport",
 	},
 	{
@@ -1926,7 +1944,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		summaryRu: "Отправить сообщение во внутренний чат команды клиники",
 		whenToUseRu: "когда нужно передать задачу или уточнение коллегам внутри смены",
 		whenNotToUseRu: "для отправки сообщения пациенту (comms.send_message)",
-		exampleArgs: '{"channelId":"<id>","text":"Пациент в первом кресле готов","urgency":"normal"}',
+		exampleArgs: '{"channelSlug":"general","content":"Пациент в первом кресле готов","urgency":"normal","confirmed":true}',
 		keywords: ["внутренний чат", "написать коллеге", "чат сотрудников", "staff chat message"],
 		method: "POST",
 		routePrefixes: ["/api/staff-chat/messages"],
@@ -1934,7 +1952,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: false,
 		riskLevel: "hard_lock",
 		taintLocked: true,
-		argsHint: "{ channelId, text, urgency?: 'normal'|'urgent'|'critical', confirmed: true }",
+		argsHint: "{ channelSlug?, content, urgency?: 'normal'|'urgent'|'critical', confirmed: true }",
 		existingToolRef: "manage_staff_and_analytics.send_staff_chat_message",
 	},
 	{
@@ -1948,7 +1966,8 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: false,
 		riskLevel: "read",
 		taintLocked: false,
-		argsHint: "{ doctorId?, periodFrom, periodTo }",
+		argsHint: "{ doctorId?, fromDate?, toDate? }",
+		exampleArgs: '{"fromDate":"2026-12-01","toDate":"2026-12-31"}',
 		existingToolRef: "manage_staff_and_analytics.get_doctor_payroll",
 	},
 	{
@@ -1962,7 +1981,8 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: false,
 		riskLevel: "hard_lock",
 		taintLocked: true,
-		argsHint: "{ staffId, periodFrom, periodTo, confirmed: true }",
+		argsHint: "{ doctorId, fromDate?, toDate?, confirmed: true }",
+		existingToolRef: "manage_staff_and_analytics.accrue_payroll",
 	},
 	{
 		domain: "staff_payroll",
@@ -1975,7 +1995,8 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: false,
 		riskLevel: "hard_lock",
 		taintLocked: true,
-		argsHint: "{ staffId, amountKopecks, method, confirmed: true }",
+		argsHint: "{ doctorId, fromDate?, toDate?, idempotencyKey?, confirmed: true }",
+		existingToolRef: "manage_staff_and_analytics.payout_payroll",
 	},
 	{
 		domain: "staff_payroll",
@@ -2160,7 +2181,8 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "hard_lock",
 		taintLocked: true,
-		argsHint: "{ discountAllocationModel, maxDiscountPercent?, confirmed: true }",
+		argsHint: "{ maxDiscountPercent, discountAllocationModel?, confirmed: true }",
+		exampleArgs: '{"maxDiscountPercent":15,"discountAllocationModel":"shared_proportional","confirmed":true}',
 		existingToolRef: "manage_clinic_settings_and_catalog.update_discount_rules",
 	},
 	{
@@ -2216,7 +2238,8 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "hard_lock",
 		taintLocked: true,
-		argsHint: "{ entityType: 'pricelist'|'patients', fileFormat?, confirmed: true }",
+		argsHint: "{ filePath, entityType: 'pricelist'|'patients', fileFormat?, dryRun? }",
+		exampleArgs: '{"filePath":"C:\\\\Clinic\\\\pricelist.csv","entityType":"pricelist","dryRun":true}',
 		existingToolRef: "import_clinic_data_file",
 	},
 	{
@@ -2425,7 +2448,8 @@ const rawActions: readonly DomainActionSpec[] = [
 		soloDoctorVisible: true,
 		riskLevel: "hard_lock",
 		taintLocked: true,
-		argsHint: "{ clinicMode, chairs[], doctors[], confirmed: true }",
+		argsHint: "{ clinicName, clinicMode?, chairsCount?, chairNames?, doctors[], dryRun? }",
+		exampleArgs: '{"clinicName":"Клиника ДЕНТА","clinicMode":"solo_doctor","chairsCount":1,"doctors":[{"fullName":"Иванов Иван","specialty":"therapist"}],"dryRun":true}',
 		existingToolRef: "configure_clinic_setup",
 	},
 ];
@@ -2513,4 +2537,16 @@ export function auditRouteRegistrarCoverage(
 		coveragePercent,
 		byDomain: byDomainMutable,
 	};
+}
+
+const CRM_ACTION_SPEC_BY_KEY = new Map<string, DomainActionSpec>(
+	CRM_DOMAIN_ACTIONS.map((spec) => [`${spec.domain}.${spec.action}`, spec]),
+);
+
+export function findCrmActionSpec(
+	domain: string | undefined,
+	action: string | undefined,
+): DomainActionSpec | undefined {
+	if (!domain || !action) return undefined;
+	return CRM_ACTION_SPEC_BY_KEY.get(`${domain.trim().toLowerCase()}.${action.trim().toLowerCase()}`);
 }

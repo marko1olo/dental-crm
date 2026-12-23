@@ -28,6 +28,8 @@ export interface CopilotUiContext {
 	allergies?: string[] | undefined;
 	/** Currently selected tooth FDI number (e.g. 36, 16, 21) */
 	activeTooth: number | string | null;
+	/** Multi-selected teeth FDI numbers (e.g. [36, 37]) */
+	selectedTeeth?: number[] | undefined;
 	/** Active Doctor Full Name (e.g. "Dr. Иванов") */
 	activeDoctor: string | null;
 	/** Active workspace staff role */

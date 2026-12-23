@@ -32,6 +32,7 @@ import {
 import { calculateNoShowHeatmap } from "../../../routes/analytics/noShowHeatmapCalculator.js";
 import { calculateChairUtilization } from "../../../routes/analytics/utilizationRoutes.js";
 import { fetchDoctorPayrollDataset } from "../../../routes/payrollModules/payrollDatasetQuery.js";
+import { closeSettlementPeriodInDb } from "../../../routes/payrollSettlementDbQueries.js";
 import {
 	fetchActiveDoctorProfiles,
 	formatDateIsoInTimeZone,
@@ -48,15 +49,23 @@ import {
 	buildForbiddenOutcome,
 	buildNotFoundOutcome,
 	buildSoloHiddenOutcome,
+	checkCashboxStaffAllowed,
 	checkExecutivePnlPermission,
 	checkToolPermission,
 	checkTwoPhaseConfirmation,
+	createMutationIdempotencyKey,
 	effectiveUserRole,
 	formatMoney,
 	isSoloDoctorMode,
 	readActionName,
 } from "./domainToolGuards.js";
 import { roleHasPermission } from "../../../security/permissions.js";
+
+const HARD_LOCK_ACTIONS = new Set([
+	"send_staff_chat_message",
+	"accrue_payroll",
+	"payout_payroll",
+]);
 
 const READ_ACTIONS = new Set([
 	"list_staff_and_chairs",
@@ -114,6 +123,22 @@ export const manageStaffAnalyticsSchema = z.discriminatedUnion("action", [
 		doctorId: z.string().uuid().optional(),
 		fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 		toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+	}).strict(),
+	z.object({
+		action: z.literal("accrue_payroll"),
+		doctorId: z.string().uuid(),
+		fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+		toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+		idempotencyKey: z.string().uuid().optional(),
+		confirmed: z.boolean().optional(),
+	}).strict(),
+	z.object({
+		action: z.literal("payout_payroll"),
+		doctorId: z.string().uuid(),
+		fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+		toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+		idempotencyKey: z.string().uuid().optional(),
+		confirmed: z.boolean().optional(),
 	}).strict(),
 ]);
 
@@ -496,6 +521,115 @@ export async function handleManageStaffAnalytics(
 				};
 			});
 		}
+
+		case "accrue_payroll":
+		case "payout_payroll": {
+			if (isSoloDoctorMode(context)) {
+				return buildSoloHiddenOutcome("Зарплатная ведомость");
+			}
+			const isPayout = args.action === "payout_payroll";
+			const payrollDenied = checkToolPermission(context, "payroll.read");
+			if (payrollDenied) return payrollDenied;
+			if (isPayout) {
+				const staffDenied = checkCashboxStaffAllowed(context, "выплата зарплаты");
+				if (staffDenied) return staffDenied;
+				const finDenied = checkToolPermission(context, "finance.write");
+				if (finDenied) return finDenied;
+			}
+			const guard = checkTwoPhaseConfirmation(
+				args.confirmed,
+				context,
+				isPayout
+					? `выплата зарплаты сотруднику ${args.doctorId}`
+					: `начисление зарплаты сотруднику ${args.doctorId}`,
+			);
+			if (guard) return guard;
+			const idemKey = createMutationIdempotencyKey(args.idempotencyKey);
+			return withTenantWriteCtx(orgId, async (tx) => {
+				const tz = await resolveClinicTimeZone(tx, orgId);
+				const fromStr = args.fromDate ?? formatDateIsoInTimeZone(new Date(Date.now() - 30 * 86_400_000), tz);
+				const toStr = args.toDate ?? formatDateIsoInTimeZone(new Date(), tz);
+				const { fromDate, toDate } = resolvePeriodDateBoundsInTimeZone(fromStr, toStr, tz);
+				const docs = await fetchActiveDoctorProfiles(orgId, tx);
+				const doc = docs.find((d) => d.id === args.doctorId);
+				if (!doc) {
+					return buildNotFoundOutcome("Врач не найден или неактивен в текущей клинике.");
+				}
+				const commCtx = await resolveDoctorCommissionContext(tx, orgId, doc.id, undefined);
+				const dataset = await fetchDoctorPayrollDataset({
+					orgId,
+					resolvedDocId: doc.id,
+					fromStr,
+					toStr,
+					fromDate,
+					toDate,
+					tx,
+				});
+				const enriched = dataset.completedServices.map((cs) => ({
+					...cs,
+					customCommissionPercent: commCtx.resolveServiceCommissionPercent(
+						cs.category,
+						cs.serviceNameRu,
+						cs.serviceCode,
+					),
+				}));
+				const isRental = doc.payoutModel === "chair_rental";
+				const calc = calculateDoctorPeriodPayroll({
+					doctorId: doc.id,
+					doctorName: doc.name,
+					specialtyId: doc.specialtyId,
+					periodStartIso: fromStr.slice(0, 10),
+					periodEndIso: toStr.slice(0, 10),
+					services: enriched,
+					customBasePercentage: commCtx.basePercent ?? doc.commissionPercent,
+					categoryRates: commCtx.categoryRatesMap,
+					payoutModel: isRental ? "chair_rental" : "percentage",
+					chairRentalKop: isRental ? dataset.shiftsCount * doc.defaultShiftRateKop : 0,
+					advancePayoutKop: 0,
+					taxRegime: doc.taxRegime,
+					refundDeductions: dataset.refundDeductions,
+					unallocatedLabKop: dataset.unallocatedLabKop,
+					priorDebtCarryOverKop: dataset.priorDebtCarryOverKop,
+				});
+				const closed = await closeSettlementPeriodInDb(
+					{
+						organizationId: orgId,
+						doctorId: doc.id,
+						periodKey: fromStr.slice(0, 7),
+						fromDate,
+						toDate,
+						payoutModel: isRental ? "chair_rental" : "percentage",
+						grossRevenueKopecks: calc.totalGrossRevenueKop,
+						labCostKopecks: calc.totalLabDeductionsKop,
+						materialsCostKopecks: calc.totalMaterialDeductionsKop,
+						netBaseRevenueKopecks: calc.totalNetBaseKop,
+						categoryPercent: commCtx.basePercent ?? doc.commissionPercent,
+						totalAccruedKopecks: calc.netPayoutToDoctorKop,
+						netPayoutKopecks: calc.mainPayoutKop ?? calc.netPayoutToDoctorKop,
+						laborCode137DeferredKopecks: calc.laborCode137DeferredKop ?? 0,
+						negativeCarryOverKopecks: calc.negativeCarryOverKop ?? 0,
+						markPaid: isPayout,
+						idempotencyKey: idemKey,
+					},
+					tx,
+				);
+				const payoutKop = calc.mainPayoutKop ?? calc.netPayoutToDoctorKop;
+				return {
+					success: true,
+					statementId: closed.statementId,
+					doctorId: doc.id,
+					doctorName: doc.name,
+					periodKey: fromStr.slice(0, 7),
+					markPaid: isPayout,
+					netPayoutKopecks: String(payoutKop),
+					netPayoutFormatted: formatMoney(payoutKop).formatted,
+					replayed: closed.replayed === true,
+					message: isPayout
+						? `Зарплата врачу ${doc.name} за ${fromStr.slice(0, 7)} выплачена: ${formatMoney(payoutKop).formatted}.`
+						: `Ведомость врачу ${doc.name} за ${fromStr.slice(0, 7)} начислена: ${formatMoney(payoutKop).formatted}.`,
+				};
+			});
+		}
 	}
 }
 
@@ -507,6 +641,7 @@ export const manageStaffAnalyticsTool: DentalToolEntry<typeof manageStaffAnalyti
 	schema: manageStaffAnalyticsSchema,
 	destructive: true,
 	isDestructiveForArgs: (raw) => !READ_ACTIONS.has(readActionName(raw)),
+	isHardLockedForArgs: (raw) => HARD_LOCK_ACTIONS.has(readActionName(raw)),
 	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
 	definition: createOpenAIToolDefinition(
 		"manage_staff_and_analytics",

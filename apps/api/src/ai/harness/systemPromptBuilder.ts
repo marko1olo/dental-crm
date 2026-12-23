@@ -387,6 +387,9 @@ ${runtimeSpecificDirective}
 	if (uiCtx?.activeDoctor) {
 		uiLines.push(`Активный врач: ${uiCtx.activeDoctor}.`);
 	}
+	if (uiCtx?.selectedTeeth && uiCtx.selectedTeeth.length > 0) {
+		uiLines.push(`Выделенные зубы: ${uiCtx.selectedTeeth.join(", ")}.`);
+	}
 	if (uiCtx?.toothFormula && Object.keys(uiCtx.toothFormula).length > 0) {
 		const formulaSlice = Object.entries(uiCtx.toothFormula)
 			.slice(0, 16)

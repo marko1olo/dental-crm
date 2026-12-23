@@ -10,6 +10,7 @@ import type {
 } from "./types";
 import { useCopilotStore } from "../../../store/copilotStore";
 import { denteQueryClient } from "../../../lib/queryClient";
+import { invalidateClinicDomainQueries } from "../../../lib/query/clinicQueryKeys";
 import { isPlainRecord } from "../../../utils/typeGuards";
 
 export function useCopilotState(options: UseCopilotOptions = {}) {
@@ -104,8 +105,7 @@ export function useCopilotState(options: UseCopilotOptions = {}) {
 			short === "get_day_overview" ||
 			short === "get_appointment"
 		) {
-			void denteQueryClient.invalidateQueries({ queryKey: ["appointments"] });
-			void denteQueryClient.invalidateQueries({ queryKey: ["visits"] });
+			invalidateClinicDomainQueries(denteQueryClient, ["appointments", "schedule", "visits"]);
 		} else if (
 			short === "update_tooth_status" ||
 			short === "create_treatment_plan_item" ||
@@ -113,19 +113,15 @@ export function useCopilotState(options: UseCopilotOptions = {}) {
 			short === "get_patient" ||
 			short === "search_patients"
 		) {
-			if (effectivePatientId) {
-				void denteQueryClient.invalidateQueries({ queryKey: ["patient", effectivePatientId] });
-				void denteQueryClient.invalidateQueries({ queryKey: ["odontogram", effectivePatientId] });
-			}
-			void denteQueryClient.invalidateQueries({ queryKey: ["patient"] });
-			void denteQueryClient.invalidateQueries({ queryKey: ["odontogram"] });
-			void denteQueryClient.invalidateQueries({ queryKey: ["treatment-plans"] });
+			invalidateClinicDomainQueries(
+				denteQueryClient,
+				["patients", "odontogram", "treatmentPlans", "visit"],
+				effectivePatientId || undefined,
+			);
 		} else if (short === "create_invoice_draft" || short === "search_clinic_services_and_prices") {
-			void denteQueryClient.invalidateQueries({ queryKey: ["invoices"] });
-			void denteQueryClient.invalidateQueries({ queryKey: ["billing"] });
+			invalidateClinicDomainQueries(denteQueryClient, ["invoices", "billing", "catalog"]);
 		} else if (short === "deduct_inventory_stock") {
-			void denteQueryClient.invalidateQueries({ queryKey: ["inventory"] });
-			void denteQueryClient.invalidateQueries({ queryKey: ["warehouse"] });
+			invalidateClinicDomainQueries(denteQueryClient, ["inventory", "warehouse"]);
 		}
 	}, []);
 

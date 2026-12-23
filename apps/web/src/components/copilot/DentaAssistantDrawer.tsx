@@ -5,7 +5,7 @@
  * и жёсткое разделение прав по 3 средам (web_browser / desktop_native / android_capacitor).
  */
 
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import "./styles/copilotStudio.css";
 import type { AiUndoLedgerItemSummary } from "@dental/shared/ai";
 import { useShallow } from "zustand/react/shallow";
@@ -235,7 +235,15 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
 
   const handleClose = useCallback(() => {
     if (latestMessagesRef.current.length > 0) {
-      saveThreadMessages(threadKey, latestMessagesRef.current);
+      const storeMsgsRaw = useCopilotStore.getState().threadMessages[threadKey];
+      const storeMsgs = Array.isArray(storeMsgsRaw) ? parseChatMsgs(storeMsgsRaw) : [];
+      const localIds = new Set(latestMessagesRef.current.map((m) => m.id));
+      const missingRemote = storeMsgs.filter((m) => !localIds.has(m.id));
+      const merged =
+        missingRemote.length > 0
+          ? [...latestMessagesRef.current, ...missingRemote]
+          : latestMessagesRef.current;
+      saveThreadMessages(threadKey, merged);
     }
     setActiveSecretPrompt(null);
     resetDraft();
@@ -274,6 +282,21 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
   const streamAbortRef = useRef<AbortController | null>(null);
   const activeRunIdRef = useRef<string | null>(null);
   const abortedByUserRef = useRef<boolean>(false);
+
+  const activeThreadRunStatus = useMemo(
+    () => threads.find((t) => t.id === activeThreadId)?.runStatus,
+    [threads, activeThreadId],
+  );
+  useEffect(() => {
+    if (isStreaming && activeThreadRunStatus === "stopped") {
+      abortedByUserRef.current = true;
+      streamAbortRef.current?.abort();
+      streamAbortRef.current = null;
+      activeRunIdRef.current = null;
+      setActiveToolName(null);
+      setIsStreaming(false);
+    }
+  }, [isStreaming, activeThreadRunStatus]);
 
   const handleStopStreaming = useCallback(() => {
     abortedByUserRef.current = true;
@@ -486,6 +509,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
           ...(ctxSnapshot.activeSurfaceSnapshot ? { activeSurfaceSnapshot: ctxSnapshot.activeSurfaceSnapshot } : {}),
           ...(ctxSnapshot.toothFormula ? { toothFormula: ctxSnapshot.toothFormula } : {}),
           ...(ctxSnapshot.diagnosesByTooth ? { diagnosesByTooth: ctxSnapshot.diagnosesByTooth } : {}),
+          ...(ctxSnapshot.selectedTeeth?.length ? { selectedTeeth: ctxSnapshot.selectedTeeth } : {}),
           ...(ctxSnapshot.clinicalEmkContext ? { clinicalEmkContext: ctxSnapshot.clinicalEmkContext } : {}),
         },
         modelRoutingMode: settings.modelRoutingMode,

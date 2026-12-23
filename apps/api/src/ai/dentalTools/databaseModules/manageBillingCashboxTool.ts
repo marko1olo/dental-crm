@@ -70,6 +70,7 @@ const HARD_LOCK_ACTIONS = new Set([
 	"record_expense",
 	"apply_discount",
 	"issue_invoice",
+	"void_invoice",
 ]);
 
 export const manageBillingCashboxSchema = z.discriminatedUnion("action", [
@@ -157,6 +158,12 @@ export const manageBillingCashboxSchema = z.discriminatedUnion("action", [
 	z.object({
 		action: z.literal("issue_invoice"),
 		invoiceId: z.string().uuid(),
+		confirmed: z.boolean().optional(),
+	}).strict(),
+	z.object({
+		action: z.literal("void_invoice"),
+		invoiceId: z.string().uuid(),
+		reason: z.string().trim().min(2).max(400),
 		confirmed: z.boolean().optional(),
 	}).strict(),
 	z.object({
@@ -983,6 +990,67 @@ export async function handleManageBillingCashbox(
 						totalPaidKopecks: r.totalPaidKopecks.toString(),
 					})),
 					message: `ДМС: договоров ${contracts.length}, гарантийных писем ${letters.length}, реестров ${registries.length}.`,
+				};
+			});
+		}
+
+		case "void_invoice": {
+			const guard = checkTwoPhaseConfirmation(
+				args.confirmed,
+				context,
+				`аннулирование счёта ${args.invoiceId} (${args.reason})`,
+			);
+			if (guard) return guard;
+			return withTenantWriteCtx(orgId, async (tx) => {
+				const [existing] = await tx
+					.select()
+					.from(patientInvoices)
+					.where(
+						and(
+							eq(patientInvoices.id, args.invoiceId),
+							eq(patientInvoices.organizationId, orgId),
+						),
+					)
+					.orderBy(asc(patientInvoices.id))
+					.for("update")
+					.limit(1);
+				if (!existing) {
+					return buildNotFoundOutcome("Счёт не найден в текущей клинике.");
+				}
+				if (existing.status === "voided") {
+					return buildConflictOutcome("Счёт уже аннулирован.");
+				}
+				if (existing.status === "paid" || existing.status === "refunded") {
+					return buildConflictOutcome(
+						"Оплаченный счёт нельзя аннулировать напрямую. Сначала оформите возврат платежа в кассе.",
+					);
+				}
+				const [updated] = await tx
+					.update(patientInvoices)
+					.set({
+						status: "voided",
+						version: sql`${patientInvoices.version} + 1`,
+						updatedAt: new Date(),
+					})
+					.where(
+						and(
+							eq(patientInvoices.id, existing.id),
+							eq(patientInvoices.organizationId, orgId),
+						),
+					)
+					.returning();
+				if (!updated) {
+					return buildConflictOutcome("Не удалось аннулировать счёт.");
+				}
+				return {
+					success: true,
+					invoiceId: updated.id,
+					previousStatus: existing.status,
+					status: updated.status,
+					reason: args.reason,
+					totalPriceKopecks: updated.totalPriceKopecks.toString(),
+					totalPriceFormatted: formatMoney(updated.totalPriceKopecks).formatted,
+					message: `Счёт ${updated.id} на сумму ${formatMoney(updated.totalPriceKopecks).formatted} аннулирован.`,
 				};
 			});
 		}

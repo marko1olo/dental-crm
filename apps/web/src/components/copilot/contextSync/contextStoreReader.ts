@@ -1,5 +1,6 @@
 import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { useAppStore } from "../../../store/appStore";
+import { useActivePatientWorkspaceStore } from "../../../store/useActivePatientWorkspaceStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { useVisitStore } from "../../../store/visitStore";
 import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
@@ -114,6 +115,12 @@ export function getCurrentCopilotUiContext(): CopilotUiContext {
 	}
 
 	const activeTooth = patientId ? (appStore.activeTooth ?? visitStore.activeToothNumber ?? null) : null;
+	const rawSelectedTeeth = patientId
+		? useActivePatientWorkspaceStore.getState().selectedTeethFdi
+		: [];
+	const selectedTeeth = rawSelectedTeeth
+		.map((code) => Number.parseInt(String(code).trim(), 10))
+		.filter((n) => Number.isInteger(n) && ((n >= 11 && n <= 48) || (n >= 51 && n <= 85)));
 	let activeDoctor: string | null = appStore.activeDoctorName ?? null;
 	if (!activeDoctor && appStore.dashboard?.clinicSettings?.staff) {
 		const staff = appStore.dashboard.clinicSettings.staff;
@@ -174,6 +181,7 @@ export function getCurrentCopilotUiContext(): CopilotUiContext {
 		activeVisitId,
 		allergies,
 		activeTooth,
+		...(selectedTeeth.length > 0 ? { selectedTeeth } : {}),
 		activeDoctor,
 		...(userRole ? { userRole } : {}),
 		...(clinicMode ? { clinicMode } : {}),

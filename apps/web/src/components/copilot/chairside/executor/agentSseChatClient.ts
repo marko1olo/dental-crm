@@ -200,6 +200,7 @@ export async function requestAgentSseStream(
         ...(liveUiContext.activeDoctor ? { activeDoctor: liveUiContext.activeDoctor } : {}),
         ...(liveUiContext.toothFormula ? { toothFormula: liveUiContext.toothFormula } : {}),
         ...(liveUiContext.diagnosesByTooth ? { diagnosesByTooth: liveUiContext.diagnosesByTooth } : {}),
+        ...(liveUiContext.selectedTeeth?.length ? { selectedTeeth: liveUiContext.selectedTeeth } : {}),
         ...(liveUiContext.clinicalEmkContext ? { clinicalEmkContext: liveUiContext.clinicalEmkContext } : {}),
         ...(liveUiContext.todayScheduleSummary ? { todayScheduleSummary: liveUiContext.todayScheduleSummary } : {}),
         ...(liveUiContext.activeSurfaceSnapshot ? { activeSurfaceSnapshot: liveUiContext.activeSurfaceSnapshot } : {}),

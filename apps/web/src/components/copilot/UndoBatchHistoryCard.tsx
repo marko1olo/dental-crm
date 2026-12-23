@@ -6,6 +6,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, Lock, RotateCcw, ShieldAlert } from "lucide-react";
 import type { AiUndoLedgerItemSummary, AiUndoStatus } from "@dental/shared";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { invalidateClinicDomainQueries } from "../../lib/query/clinicQueryKeys";
 import { denteQueryClient } from "../../lib/queryClient";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
@@ -49,13 +51,34 @@ function formatTimeShort(iso: string): string {
 	return d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
-function invalidateClinicalQueries(): void {
-	void denteQueryClient.invalidateQueries({ queryKey: ["visits"] });
-	void denteQueryClient.invalidateQueries({ queryKey: ["appointments"] });
-	void denteQueryClient.invalidateQueries({ queryKey: ["patients"] });
-	void denteQueryClient.invalidateQueries({ queryKey: ["odontogram"] });
-	void denteQueryClient.invalidateQueries({ queryKey: ["treatment-plans"] });
-	void denteQueryClient.invalidateQueries({ queryKey: ["invoices"] });
+function invalidateClinicalQueries(entityType?: AiUndoLedgerItemSummary["entityType"]): void {
+	invalidateClinicDomainQueries(denteQueryClient, [
+		"visits",
+		"appointments",
+		"schedule",
+		"patients",
+		"odontogram",
+		"treatmentPlans",
+		"invoices",
+		"billing",
+		"documents",
+	]);
+	if (!entityType || entityType === "appointments") {
+		emitClinicEvent("schedule:refresh", { source: "ai_undo_item" });
+	}
+	if (!entityType || entityType === "tooth_states") {
+		emitClinicEvent("odontogram:update", { source: "ai_undo_item" });
+	}
+	if (!entityType || entityType === "visits") {
+		emitClinicEvent("visit:updated", { source: "ai_undo_item" });
+	}
+	if (!entityType || entityType === "treatment_items") {
+		emitClinicEvent("treatment-plan:updated", { source: "ai_undo_item" });
+	}
+	if (!entityType || entityType === "patient_invoices") {
+		emitClinicEvent("invoices:updated", { source: "ai_undo_item" });
+		emitClinicEvent("billing:refresh", { source: "ai_undo_item" });
+	}
 }
 
 export const UndoBatchHistoryCard: React.FC<UndoBatchHistoryCardProps> = ({
@@ -123,7 +146,7 @@ export const UndoBatchHistoryCard: React.FC<UndoBatchHistoryCardProps> = ({
 				);
 				setItems(nextItems);
 				onItemsUpdated?.(nextItems);
-				invalidateClinicalQueries();
+				invalidateClinicalQueries(item.entityType);
 				showToast(outcome?.messageRu ?? "Шаг отменён", "success");
 			} catch (err: unknown) {
 				if (err instanceof AiUndoConflictError) {

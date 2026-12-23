@@ -524,6 +524,7 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 			const remote = await fetchRemoteSessions();
 			if (reqEpoch !== copilotAuthEpoch || !hasClinicalAuthToken()) return;
 			if (!remote || !Array.isArray(remote)) return;
+			let resolvedNextActiveId = "";
 			set((state) => {
 				const existingMap = new Map(state.threads.map((t) => [t.id, t]));
 				const remoteIds = new Set(remote.map((r) => r.id));
@@ -546,9 +547,13 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 					state.activeThreadId && merged.some((t) => t.id === state.activeThreadId)
 						? state.activeThreadId
 						: (merged[0]?.id || "");
+				resolvedNextActiveId = nextActiveId;
 				safeLocalStorageSetJson("dente_copilot_threads", merged);
 				return { threads: merged, activeThreadId: nextActiveId };
 			});
+			getCrossDeviceSyncEngine().setActiveSession(
+				resolvedNextActiveId && isSessionUuid(resolvedNextActiveId) ? resolvedNextActiveId : null,
+			);
 		} catch (err) {
 			logger.warn("[copilotStore] Offline fallback for remote sessions:", err);
 		}
@@ -562,11 +567,16 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 			if (reqEpoch !== copilotAuthEpoch || !hasClinicalAuthToken()) return;
 			if (remoteSettings && typeof remoteSettings === "object" && Object.keys(remoteSettings).length > 0) {
 				set((state) => {
-					const { byokApiKey: _ignoredRemoteKey, ...safeRemoteSettings } = remoteSettings;
+					const {
+						byokApiKey: _ignoredRemoteKey,
+						runtimeMode: _ignoredRemoteRuntimeMode,
+						...safeRemoteSettings
+					} = remoteSettings;
 					const merged = {
 						...state.settings,
 						...safeRemoteSettings,
 						byokApiKey: state.settings.byokApiKey,
+						runtimeMode: detectRuntimeEnvironment(),
 					};
 					safeLocalStorageSetJson("dente_copilot_settings", sanitizeSettingsForLocalStorage(merged));
 					const rawPinned = Reflect.get(remoteSettings, "pinnedThreadIds");

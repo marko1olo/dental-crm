@@ -13,6 +13,7 @@ import {
 	auditEvents,
 	clinics,
 	organizations,
+	scheduleTimeReservations,
 	serviceCatalogItems,
 } from "../../../db/schema.js";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
@@ -28,6 +29,7 @@ import {
 } from "../types.js";
 import {
 	buildNotFoundOutcome,
+	buildValidationOutcome,
 	checkOwnerOrAdminPermission,
 	checkToolPermission,
 	checkTwoPhaseConfirmation,
@@ -48,6 +50,7 @@ const HARD_LOCK_ACTIONS = new Set([
 	"update_service_price",
 	"update_clinic_capabilities",
 	"update_discount_rules",
+	"block_day",
 ]);
 
 export const manageClinicSettingsCatalogSchema = z.discriminatedUnion("action", [
@@ -103,6 +106,16 @@ export const manageClinicSettingsCatalogSchema = z.discriminatedUnion("action", 
 		action: z.literal("list_audit_events"),
 		entityType: z.string().trim().max(80).optional(),
 		limit: z.number().int().min(1).max(50).default(25),
+	}).strict(),
+	z.object({
+		action: z.literal("block_day"),
+		chairName: z.string().trim().min(1).max(160).default("Все кресла"),
+		reservationType: z.enum(["lunch", "maintenance", "meeting", "sanitation", "other"]).default("other"),
+		date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+		startTime: z.string().trim().min(1).optional(),
+		endTime: z.string().trim().min(1).optional(),
+		note: z.string().trim().min(1).max(300).default("День заблокирован в расписании"),
+		confirmed: z.boolean().optional(),
 	}).strict(),
 ]);
 
@@ -420,6 +433,62 @@ export async function handleManageClinicSettingsCatalog(
 					count: rows.length,
 					events: rows.map((e) => ({ ...e, createdAt: e.createdAt.toISOString() })),
 					message: `Найдено записей журнала аудита: ${rows.length}.`,
+				};
+			});
+		}
+
+		case "block_day": {
+			const denied = checkToolPermission(context, "schedule.write", {
+				allowSoloDoctorOverride: true,
+			});
+			if (denied) return denied;
+			const startIso = args.startTime
+				? new Date(args.startTime).toISOString()
+				: args.date
+					? `${args.date}T00:00:00.000Z`
+					: "";
+			const endIso = args.endTime
+				? new Date(args.endTime).toISOString()
+				: args.date
+					? `${args.date}T23:59:59.000Z`
+					: "";
+			if (!startIso || !endIso || Number.isNaN(Date.parse(startIso)) || Number.isNaN(Date.parse(endIso))) {
+				return buildValidationOutcome("Укажите date (YYYY-MM-DD) или пару startTime/endTime.");
+			}
+			if (Date.parse(endIso) <= Date.parse(startIso)) {
+				return buildValidationOutcome("Время окончания резерва должно быть позже времени начала.");
+			}
+			const guard = checkTwoPhaseConfirmation(
+				args.confirmed,
+				context,
+				`блокировка расписания (${args.chairName}: ${args.note})`,
+			);
+			if (guard) return guard;
+			return withTenantWriteCtx(orgId, async (tx) => {
+				const [created] = await tx
+					.insert(scheduleTimeReservations)
+					.values({
+						organizationId: orgId,
+						chairName: args.chairName,
+						reservationType: args.reservationType,
+						startTime: startIso,
+						endTime: endIso,
+						bookingLocked: true,
+						hatchingStyle: "diagonal_red",
+						note: args.note,
+					})
+					.returning();
+				if (!created) {
+					return buildValidationOutcome("Не удалось создать блокировку расписания.");
+				}
+				return {
+					success: true,
+					reservationId: created.id,
+					chairName: created.chairName,
+					startTime: created.startTime,
+					endTime: created.endTime,
+					note: created.note,
+					message: `Расписание заблокировано (${created.chairName}): ${created.note}.`,
 				};
 			});
 		}

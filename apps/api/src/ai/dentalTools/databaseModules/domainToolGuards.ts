@@ -27,15 +27,11 @@ export interface ToolErrorOutcome {
 }
 
 export function isSoloDoctorMode(context: DentalToolContext): boolean {
-	return (
-		context.clinicMode === "solo_doctor" ||
-		context.uiContext?.clinicMode === "solo_doctor" ||
-		context.uiContext?.isSoloDoctor === true
-	);
+	return context.clinicMode === "solo_doctor";
 }
 
 export function effectiveUserRole(context: DentalToolContext): string | undefined {
-	const raw = context.userRole ?? context.uiContext?.userRole;
+	const raw = context.userRole;
 	return typeof raw === "string" && raw.trim().length > 0
 		? raw.trim().toLowerCase()
 		: undefined;

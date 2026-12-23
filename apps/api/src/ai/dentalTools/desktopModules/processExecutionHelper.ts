@@ -4,13 +4,62 @@
  */
 
 import { type ChildProcess, spawn } from "node:child_process";
+import { StringDecoder } from "node:string_decoder";
 import { aiLogger } from "../../aiLogger.js";
 import type { RunWorkstationCommandInput } from "./processExecutionTools.js";
 import { workstationTasks } from "./taskManager.js";
 
 const UTF8_PS_PREFIX = "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; ";
 
-export function resolveDiagnosticCommand(args: RunWorkstationCommandInput): string {
+export function ensureWin32Utf8Command(
+	command: string,
+	platform: NodeJS.Platform = process.platform,
+): string {
+	const trimmed = command.trim();
+	if (!trimmed || platform !== "win32") {
+		return command;
+	}
+	if (/chcp\s+65001/i.test(trimmed) || /OutputEncoding/i.test(trimmed)) {
+		return command;
+	}
+	return `chcp 65001 >nul & ${command}`;
+}
+
+export function killProcessTree(
+	child: ChildProcess,
+	platform: NodeJS.Platform = process.platform,
+): void {
+	const pid = child.pid;
+	if (platform === "win32" && typeof pid === "number" && Number.isInteger(pid) && pid > 0) {
+		try {
+			const killer = spawn("taskkill", ["/PID", String(pid), "/T", "/F"], {
+				windowsHide: true,
+				stdio: "ignore",
+			});
+			killer.on("error", () => {
+				try {
+					child.kill();
+				} catch (fallbackErr: unknown) {
+					aiLogger.warn("ProcessExecutionHelper", "Fallback child.kill() failed after taskkill error", fallbackErr, { pid });
+				}
+			});
+			killer.unref?.();
+			return;
+		} catch (err: unknown) {
+			aiLogger.warn("ProcessExecutionHelper", "taskkill spawn failed, falling back to child.kill()", err, { pid });
+		}
+	}
+	try {
+		child.kill();
+	} catch (err: unknown) {
+		aiLogger.warn("ProcessExecutionHelper", "Failed to kill workstation child process", err, { pid });
+	}
+}
+
+export function resolveDiagnosticCommand(
+	args: RunWorkstationCommandInput,
+	platform: NodeJS.Platform = process.platform,
+): string {
 	if (args.diagnosticTarget === "com_ports") {
 		return `powershell -NoProfile -NonInteractive -Command "${UTF8_PS_PREFIX}Get-CimInstance Win32_SerialPort | Select-Object DeviceID, Name, Description"`;
 	}
@@ -25,9 +74,9 @@ export function resolveDiagnosticCommand(args: RunWorkstationCommandInput): stri
 	}
 	if (args.diagnosticTarget === "ping_printer") {
 		const host = args.targetHostOrPort || "127.0.0.1";
-		return /^[a-zA-Z0-9.-]+$/.test(host) ? `ping -n 2 ${host}` : "";
+		return /^[a-zA-Z0-9.-]+$/.test(host) ? ensureWin32Utf8Command(`ping -n 2 ${host}`, platform) : "";
 	}
-	return args.commandLine || "";
+	return ensureWin32Utf8Command(args.commandLine || "", platform);
 }
 
 export type CommandExecutionResult =
@@ -58,36 +107,96 @@ export function executeCommandWithTimeout(
 	command: string,
 	workingDir: string,
 	waitMs: number,
+	options?: {
+		signal?: AbortSignal | undefined;
+		hardTimeoutMs?: number | undefined;
+	},
 ): Promise<CommandExecutionResult> {
 	const startTime = Date.now();
+	const effectiveCommand = ensureWin32Utf8Command(command);
 	return new Promise((resolve) => {
 		let child: ChildProcess;
 		try {
-			child = spawn(command, { shell: true, cwd: workingDir, windowsHide: true });
+			child = spawn(effectiveCommand, { shell: true, cwd: workingDir, windowsHide: true });
 		} catch (err) {
 			const message = err instanceof Error ? err.message : String(err);
 			aiLogger.warn("ProcessExecutionHelper", "Failed to spawn workstation command", err, { workingDir });
 			return resolve({ success: false, error: `Сбой spawn: ${message}` });
 		}
 		const MAX_OUTPUT_BYTES = 512 * 1024;
+		const stdoutDecoder = new StringDecoder("utf8");
+		const stderrDecoder = new StringDecoder("utf8");
 		let stdoutBuf = "";
 		let stderrBuf = "";
 		let isCompleted = false;
+		let isSettled = false;
 
-		child.stdout?.on("data", (d) => {
-			if (stdoutBuf.length < MAX_OUTPUT_BYTES) {
-				stdoutBuf += d.toString("utf8").slice(0, MAX_OUTPUT_BYTES - stdoutBuf.length);
-			}
+		const appendChunk = (current: string, text: string): string =>
+			current.length < MAX_OUTPUT_BYTES
+				? current + text.slice(0, MAX_OUTPUT_BYTES - current.length)
+				: current;
+
+		child.stdout?.on("data", (d: Buffer) => {
+			stdoutBuf = appendChunk(stdoutBuf, stdoutDecoder.write(d));
 		});
-		child.stderr?.on("data", (d) => {
-			if (stderrBuf.length < MAX_OUTPUT_BYTES) {
-				stderrBuf += d.toString("utf8").slice(0, MAX_OUTPUT_BYTES - stderrBuf.length);
-			}
+		child.stderr?.on("data", (d: Buffer) => {
+			stderrBuf = appendChunk(stderrBuf, stderrDecoder.write(d));
 		});
+
+		let hardTimer: ReturnType<typeof setTimeout> | undefined;
+		const cleanupListeners = () => {
+			clearTimeout(timer);
+			if (hardTimer) clearTimeout(hardTimer);
+			if (options?.signal) {
+				options.signal.removeEventListener("abort", onAbort);
+			}
+		};
+
+		const onAbort = () => {
+			if (isCompleted) return;
+			isCompleted = true;
+			cleanupListeners();
+			killProcessTree(child);
+			if (!isSettled) {
+				isSettled = true;
+				resolve({
+					success: false,
+					status: "failed",
+					error: "Команда остановлена по отмене запроса (дерево процессов завершено).",
+				});
+			}
+		};
+
+		if (options?.signal) {
+			if (options.signal.aborted) {
+				onAbort();
+				return;
+			}
+			options.signal.addEventListener("abort", onAbort, { once: true });
+		}
+
+		if (typeof options?.hardTimeoutMs === "number" && options.hardTimeoutMs > 0) {
+			hardTimer = setTimeout(() => {
+				if (isCompleted) return;
+				isCompleted = true;
+				cleanupListeners();
+				killProcessTree(child);
+				if (!isSettled) {
+					isSettled = true;
+					resolve({
+						success: false,
+						status: "failed",
+						error: `Команда превысила лимит ${options.hardTimeoutMs} мс — мы остановили её вместе с дочерними процессами.`,
+					});
+				}
+			}, options.hardTimeoutMs);
+			hardTimer.unref?.();
+		}
 
 		const timer = setTimeout(() => {
-			if (!isCompleted) {
-				const task = workstationTasks.register(command, workingDir, child, false);
+			if (!isCompleted && !isSettled) {
+				isSettled = true;
+				const task = workstationTasks.register(effectiveCommand, workingDir, child, false);
 				if (stdoutBuf) task.stdout.push(...stdoutBuf.split(/\r?\n/).filter(Boolean));
 				if (stderrBuf) task.stderr.push(...stderrBuf.split(/\r?\n/).filter(Boolean));
 				resolve({
@@ -103,23 +212,33 @@ export function executeCommandWithTimeout(
 		timer.unref?.();
 
 		child.on("close", (exitCode) => {
+			if (isCompleted) return;
 			isCompleted = true;
-			clearTimeout(timer);
-			resolve({
-				success: exitCode === 0,
-				status: "completed",
-				exitCode,
-				durationMs: Date.now() - startTime,
-				stdout: stdoutBuf.trim(),
-				stderr: stderrBuf.trim(),
-				rawOutput: stdoutBuf.trim() || stderrBuf.trim() || "Команда завершилась без вывода.",
-			});
+			stdoutBuf = appendChunk(stdoutBuf, stdoutDecoder.end());
+			stderrBuf = appendChunk(stderrBuf, stderrDecoder.end());
+			cleanupListeners();
+			if (!isSettled) {
+				isSettled = true;
+				resolve({
+					success: exitCode === 0,
+					status: "completed",
+					exitCode,
+					durationMs: Date.now() - startTime,
+					stdout: stdoutBuf.trim(),
+					stderr: stderrBuf.trim(),
+					rawOutput: stdoutBuf.trim() || stderrBuf.trim() || "Команда завершилась без вывода.",
+				});
+			}
 		});
 
 		child.on("error", (err) => {
+			if (isCompleted) return;
 			isCompleted = true;
-			clearTimeout(timer);
-			resolve({ success: false, status: "failed", error: `Ошибка процесса: ${err.message}` });
+			cleanupListeners();
+			if (!isSettled) {
+				isSettled = true;
+				resolve({ success: false, status: "failed", error: `Ошибка процесса: ${err.message}` });
+			}
 		});
 	});
 }

@@ -8,7 +8,14 @@ import { createHash, randomUUID } from "node:crypto";
 import type { DocumentKind } from "@dental/shared";
 import { and, desc, eq, ilike, isNull, or } from "drizzle-orm";
 import { z } from "zod";
-import { createGeneratedDocumentInDb } from "../../../db/documentQuery.js";
+import {
+	createGeneratedDocumentInDb,
+	getDocumentById,
+	voidGeneratedDocumentInDb,
+} from "../../../db/documentQuery.js";
+import { settleRefundedPaymentsForPatient } from "../../../documents/refundSettlement.js";
+import { clinicalDocKinds } from "../../../routes/documents/query.js";
+import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
 import {
 	documentTemplates,
 	generatedDocuments,
@@ -22,14 +29,19 @@ import {
 } from "../types.js";
 import { withToolTenantDb } from "./dbTypes.js";
 import {
+	buildConflictOutcome,
+	buildForbiddenOutcome,
 	buildNotFoundOutcome,
 	buildValidationOutcome,
 	checkToolPermission,
 	checkTwoPhaseConfirmation,
+	effectiveUserRole,
 	formatMoney,
 	readActionName,
 	resolvePatientId,
 } from "./domainToolGuards.js";
+
+const HARD_LOCK_ACTIONS = new Set(["issue_document", "void_document"]);
 
 const READ_ACTIONS = new Set([
 	"list_templates",
@@ -95,6 +107,13 @@ export const manageDocumentsConsentsSchema = z.discriminatedUnion("action", [
 	z.object({
 		action: z.literal("issue_document"),
 		documentId: z.string().uuid(),
+		confirmed: z.boolean().optional(),
+	}).strict(),
+	z.object({
+		action: z.literal("void_document"),
+		documentId: z.string().uuid(),
+		reason: z.string().trim().min(2).max(400),
+		correctionDocumentId: z.string().uuid().optional(),
 		confirmed: z.boolean().optional(),
 	}).strict(),
 	z.object({
@@ -439,6 +458,79 @@ export async function handleManageDocumentsConsents(
 				};
 			});
 		}
+
+		case "void_document": {
+			const guard = checkTwoPhaseConfirmation(
+				args.confirmed,
+				context,
+				`аннулирование документа ${args.documentId} (${args.reason})`,
+			);
+			if (guard) return guard;
+			return withToolTenantDb(context, async (tx) => {
+				const existing = await getDocumentById(orgId, args.documentId, tx);
+				if (!existing) {
+					return buildNotFoundOutcome("Документ не найден в текущей клинике.");
+				}
+				const staffRole = effectiveUserRole(context) ?? null;
+				const evalAccess = evaluateClinicalAccess(staffRole, {
+					clinicalRole: null,
+					canSignMedicalRecords: false,
+				});
+				if (clinicalDocKinds.has(existing.kind) && !evalAccess.hasClinicalAccess) {
+					return buildForbiddenOutcome(
+						"Аннулирование медицинских документов доступно только врачу или главному врачу.",
+					);
+				}
+				if (existing.status === "voided") {
+					return buildConflictOutcome("Документ уже аннулирован.");
+				}
+				if (existing.status !== "issued") {
+					return buildConflictOutcome(
+						"Аннулировать можно только выданный документ. Черновик достаточно изменить или удалить.",
+					);
+				}
+				if (args.correctionDocumentId === args.documentId) {
+					return buildConflictOutcome("Документ не может ссылаться на себя как на исправление.");
+				}
+				const normalizedReason = args.reason.trim();
+				const reasonText =
+					normalizedReason.length >= 12
+						? normalizedReason
+						: `Аннулирование: ${normalizedReason}`;
+				const voidedAt = new Date().toISOString();
+				const voidedDoc = await voidGeneratedDocumentInDb(orgId, args.documentId, {
+					voidedByUserId: context.userId ?? context.doctorId ?? null,
+					voidedAt,
+					voidAttestation: {
+						reasonCode: args.correctionDocumentId ? "medical_release_correction" : "issued_in_error",
+						reasonText,
+						voidedAt,
+						staffFullName: "Сотрудник клиники",
+						staffRole: staffRole ?? "doctor",
+						correctionDocumentId: args.correctionDocumentId ?? null,
+						replacementRequired: Boolean(args.correctionDocumentId),
+						patientOrPayerNotified: false,
+						archivePreserved: true,
+						statusReviewed: true,
+					},
+					tx,
+				});
+				if (!voidedDoc) {
+					return buildConflictOutcome("Статус документа нельзя изменить.");
+				}
+				if (voidedDoc.kind === "payment_refund_correction_request") {
+					await settleRefundedPaymentsForPatient(orgId, voidedDoc.patientId, tx);
+				}
+				return {
+					success: true,
+					documentId: voidedDoc.id,
+					status: voidedDoc.status,
+					kind: voidedDoc.kind,
+					reason: args.reason,
+					message: `Документ «${voidedDoc.title}» аннулирован.`,
+				};
+			});
+		}
 	}
 }
 
@@ -450,6 +542,7 @@ export const manageDocumentsConsentsTool: DentalToolEntry<typeof manageDocuments
 	schema: manageDocumentsConsentsSchema,
 	destructive: true,
 	isDestructiveForArgs: (raw) => !READ_ACTIONS.has(readActionName(raw)),
+	isHardLockedForArgs: (raw) => HARD_LOCK_ACTIONS.has(readActionName(raw)),
 	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
 	definition: createOpenAIToolDefinition(
 		"manage_documents_and_consents",

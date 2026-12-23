@@ -6,6 +6,7 @@
  */
 
 import { denteQueryClient } from "../../lib/queryClient";
+import { invalidateClinicDomainQueries } from "../../lib/query/clinicQueryKeys";
 import { emitClinicEvent, navigateToStudio, onClinicEvent } from "../../lib/clinicEventBus";
 import { navigateClinicHash } from "../../router/hashRouteBus";
 import { useAppStore } from "../../store/appStore";
@@ -31,72 +32,59 @@ export function ensureCopilotUiSyncBridgeRegistered(): void {
 	onClinicEvent("soft-refresh", (detail) => {
 		const rec = isPlainRecord(detail) ? detail : undefined;
 		const source = typeof rec?.source === "string" ? rec.source.toLowerCase() : "";
-		void denteQueryClient.invalidateQueries({ queryKey: ["dashboard"] });
+		const domains: string[] = ["dashboard"];
 		if (source.includes("billing") || source.includes("cashbox") || source.includes("payment")) {
-			void denteQueryClient.invalidateQueries({ queryKey: ["invoices"] });
-			void denteQueryClient.invalidateQueries({ queryKey: ["cashbox"] });
+			domains.push("invoices", "cashbox", "billing");
 		}
 		if (source.includes("document") || source.includes("consent")) {
-			void denteQueryClient.invalidateQueries({ queryKey: ["documents"] });
-			void denteQueryClient.invalidateQueries({ queryKey: ["documents-studio-patient"] });
+			domains.push("documents", "documents-studio-patient");
 		}
 		if (source.includes("sanpin") || source.includes("inventory")) {
-			void denteQueryClient.invalidateQueries({ queryKey: ["sanpin"] });
-			void denteQueryClient.invalidateQueries({ queryKey: ["inventory"] });
+			domains.push("sanpin", "inventory");
 		}
 		if (source.includes("comms")) {
-			void denteQueryClient.invalidateQueries({ queryKey: ["communications"] });
+			domains.push("communications");
 		}
 		if (source.includes("lead")) {
-			void denteQueryClient.invalidateQueries({ queryKey: ["leads"] });
-			void denteQueryClient.invalidateQueries({ queryKey: ["appointments"] });
+			domains.push("leads", "appointments", "schedule");
 		}
 		if (source.includes("settings") || source.includes("catalog")) {
-			void denteQueryClient.invalidateQueries({ queryKey: ["clinicSettings"] });
-			void denteQueryClient.invalidateQueries({ queryKey: ["services"] });
+			domains.push("clinicSettings", "settings", "services", "catalog");
 		}
 		if (source.includes("staff") || source.includes("analytics")) {
-			void denteQueryClient.invalidateQueries({ queryKey: ["staff"] });
-			void denteQueryClient.invalidateQueries({ queryKey: ["analytics"] });
+			domains.push("staff", "staffSettings", "analytics");
 		}
+		invalidateClinicDomainQueries(denteQueryClient, domains);
 	});
 
 	onClinicEvent("patient:updated", (detail) => {
 		const rec = isPlainRecord(detail) ? detail : undefined;
 		const pid = typeof rec?.patientId === "string" ? rec.patientId : undefined;
-		void denteQueryClient.invalidateQueries({ queryKey: ["patients"] });
-		void denteQueryClient.invalidateQueries({ queryKey: ["dashboard"] });
-		if (pid) {
-			void denteQueryClient.invalidateQueries({ queryKey: ["patient", pid] });
-			void denteQueryClient.invalidateQueries({ queryKey: ["documents-studio-patient", pid] });
-		}
+		invalidateClinicDomainQueries(
+			denteQueryClient,
+			["patients", "dashboard", "documents"],
+			pid,
+		);
 	});
 
 	onClinicEvent("emk:updated", (detail) => {
 		const rec = isPlainRecord(detail) ? detail : undefined;
 		const pid = typeof rec?.patientId === "string" ? rec.patientId : undefined;
-		void denteQueryClient.invalidateQueries({ queryKey: ["visits"] });
-		void denteQueryClient.invalidateQueries({ queryKey: ["odontogram"] });
-		void denteQueryClient.invalidateQueries({ queryKey: ["documents"] });
-		if (pid) {
-			void denteQueryClient.invalidateQueries({ queryKey: ["patient", pid] });
-			void denteQueryClient.invalidateQueries({ queryKey: ["odontogram", pid] });
-			void denteQueryClient.invalidateQueries({ queryKey: ["clinicalNotes", pid] });
-			void denteQueryClient.invalidateQueries({ queryKey: ["documents-studio-patient", pid] });
-		} else {
-			void denteQueryClient.invalidateQueries({ queryKey: ["documents-studio-patient"] });
-		}
+		invalidateClinicDomainQueries(
+			denteQueryClient,
+			["visits", "odontogram", "documents", "patients", "clinicalNotes"],
+			pid,
+		);
 	});
 
 	onClinicEvent("billing:refresh", (detail) => {
 		const rec = isPlainRecord(detail) ? detail : undefined;
 		const pid = typeof rec?.patientId === "string" ? rec.patientId : undefined;
-		void denteQueryClient.invalidateQueries({ queryKey: ["invoices"] });
-		void denteQueryClient.invalidateQueries({ queryKey: ["cashbox"] });
-		void denteQueryClient.invalidateQueries({ queryKey: ["billing"] });
-		if (pid) {
-			void denteQueryClient.invalidateQueries({ queryKey: ["patient", pid] });
-		}
+		invalidateClinicDomainQueries(
+			denteQueryClient,
+			["invoices", "cashbox", "billing", "patients"],
+			pid,
+		);
 	});
 
 	onClinicEvent("desktop:new-appointment", (detail) => {
@@ -173,22 +161,22 @@ function readOptionalToothNumber(raw: unknown): number | undefined {
 function invalidateKeys(keys: readonly string[], tracker: string[]): void {
 	for (const key of keys) {
 		tracker.push(key);
-		void denteQueryClient.invalidateQueries({ queryKey: [key] });
 	}
+	invalidateClinicDomainQueries(denteQueryClient, keys);
 }
 
 function invalidatePatientScopedKeys(patientId: string, tracker: string[]): void {
-	const scoped: ReadonlyArray<readonly [string, string]> = [
-		["patient", patientId],
-		["odontogram", patientId],
-		["treatment-plans", patientId],
-		["clinicalNotes", patientId],
-		["documents-studio-patient", patientId],
+	const scoped: readonly string[] = [
+		"patient",
+		"odontogram",
+		"treatment-plans",
+		"clinicalNotes",
+		"documents-studio-patient",
 	];
-	for (const [prefix, id] of scoped) {
-		tracker.push(`${prefix}:${id}`);
-		void denteQueryClient.invalidateQueries({ queryKey: [prefix, id] });
+	for (const prefix of scoped) {
+		tracker.push(`${prefix}:${patientId}`);
 	}
+	invalidateClinicDomainQueries(denteQueryClient, scoped, patientId);
 }
 
 function executeNavigateCrmUiAction(

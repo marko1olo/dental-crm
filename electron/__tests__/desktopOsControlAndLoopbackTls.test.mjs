@@ -259,3 +259,78 @@ test("denteHwAgentServer protects /api/os/* and /api/hw/* with X-Dente-Agent-Tok
 		await agent.close();
 	}
 });
+
+test("loopbackHttpServer SSE proxy: /api/agent/chat and Accept: text/event-stream bypass 30s timeout and keep-alive agent", async () => {
+	const http = await import("node:http");
+	const fs = await import("node:fs");
+	const os = await import("node:os");
+	const path = await import("node:path");
+	const { createLoopbackServer } = await import("../src/loopbackHttpServer.cjs");
+
+	const tempDist = fs.mkdtempSync(path.join(os.tmpdir(), "dente-lb-sse-"));
+	fs.writeFileSync(path.join(tempDist, "index.html"), "<!doctype html><title>ok</title>");
+
+	const seenRequests = [];
+	const upstream = http.createServer((req, res) => {
+		seenRequests.push({
+			url: req.url,
+			accept: req.headers.accept ?? "",
+			connection: req.headers.connection ?? "",
+		});
+		if (req.url === "/api/agent/chat" || req.url === "/api/custom-stream") {
+			res.writeHead(200, {
+				"Content-Type": "text/event-stream; charset=utf-8",
+				"Cache-Control": "no-cache",
+			});
+			res.write("data: {\"type\":\"token\",\"delta\":\"ok\"}\n\n");
+			setTimeout(() => {
+				res.end("data: [DONE]\n\n");
+			}, 40);
+			return;
+		}
+		res.writeHead(200, { "Content-Type": "application/json" });
+		res.end(JSON.stringify({ ok: true }));
+	});
+	await new Promise((resolve) => upstream.listen(0, "127.0.0.1", resolve));
+	const upstreamPort = upstream.address().port;
+
+	const proxyServer = createLoopbackServer({
+		webDistDir: tempDist,
+		getApiBaseUrl: () => `http://127.0.0.1:${upstreamPort}`,
+	});
+	await new Promise((resolve) => proxyServer.listen(0, "127.0.0.1", resolve));
+	const proxyUrl = `http://127.0.0.1:${proxyServer.address().port}`;
+	try {
+		const agentRes = await fetch(`${proxyUrl}/api/agent/chat`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ message: "hi" }),
+		});
+		assert.equal(agentRes.status, 200);
+		assert.equal(agentRes.headers.get("content-type"), "text/event-stream; charset=utf-8");
+		const agentText = await agentRes.text();
+		assert.match(agentText, /\[DONE\]/);
+
+		const customSseRes = await fetch(`${proxyUrl}/api/custom-stream`, {
+			headers: { Accept: "text/event-stream" },
+		});
+		assert.equal(customSseRes.status, 200);
+		assert.match(await customSseRes.text(), /\[DONE\]/);
+
+		const normalRes = await fetch(`${proxyUrl}/api/patients`);
+		assert.equal(normalRes.status, 200);
+		assert.deepEqual(await normalRes.json(), { ok: true });
+
+		// Streaming paths use agent:false (Connection: close), normal REST uses keep-alive
+		assert.equal(seenRequests[0].url, "/api/agent/chat");
+		assert.equal(seenRequests[0].connection.toLowerCase(), "close");
+		assert.equal(seenRequests[1].url, "/api/custom-stream");
+		assert.equal(seenRequests[1].connection.toLowerCase(), "close");
+		assert.equal(seenRequests[2].url, "/api/patients");
+		assert.equal(seenRequests[2].connection.toLowerCase(), "keep-alive");
+	} finally {
+		await new Promise((resolve) => proxyServer.close(resolve));
+		await new Promise((resolve) => upstream.close(resolve));
+		fs.rmSync(tempDist, { recursive: true, force: true });
+	}
+});

@@ -624,7 +624,32 @@ const DEFAULT_EXAMPLE_BY_FIELD: Readonly<Record<string, string>> = {
 	templateId: '"<template_id>"',
 	sourcePatientId: '"<source_id>"',
 	targetPatientId: '"<target_id>"',
+	primaryPatientId: '"<primary_patient_id>"',
+	duplicatePatientId: '"<duplicate_patient_id>"',
 	relatedPatientId: '"<related_id>"',
+	relationshipType: '"parent"',
+	inventoryItemId: '"<inventory_item_id>"',
+	transactionId: '"<transaction_id>"',
+	labOrderId: '"<lab_order_id>"',
+	bankStatementTxId: '"<bank_tx_id>"',
+	batchNumber: '"LOT-2026-01"',
+	expirationDate: '"2027-12-31"',
+	dateKey: '"2026-12-25"',
+	dueDate: '"2026-12-26"',
+	laboratoryName: '"ЗТЛ Премиум"',
+	material: '"Диоксид циркония"',
+	name: '"План лечения"',
+	stageName: '"Терапевтический этап"',
+	patientName: '"Мария Петрова"',
+	reasonText: '"Корректировка операции"',
+	countedCashKopecks: "1200000",
+	documentType: '"emr_card"',
+	cycles: '[{"targetTemperatureC":134,"targetPressureBar":2.1,"exposureTimeMinutes":5,"packagedItemsCount":10}]',
+	batches: '[{"testType":"both","batchItemCount":10,"testedSampleCount":3}]',
+	body: '"Напоминаем о визите завтра в 10:00"',
+	chairName: '"Все кресла"',
+	reservationType: '"other"',
+	note: '"Плановая пауза"',
 	toothNumber: "36",
 	toothId: "36",
 	targetTeeth: "[48]",
@@ -741,7 +766,10 @@ function synthesizeExampleArgs(spec: DomainActionSpec): string {
 		if (pairs.length >= 4) break;
 	}
 	if (spec.riskLevel === "hard_lock" && !pairs.some((p) => p.startsWith('"confirmed":'))) {
-		pairs.push('"confirmed":true');
+		const shouldAppendConfirmed = !spec.existingToolRef || /\bconfirmed\b/.test(spec.argsHint);
+		if (shouldAppendConfirmed) {
+			pairs.push('"confirmed":true');
+		}
 	}
 	return `{${pairs.join(",")}}`;
 }

@@ -47,13 +47,18 @@ import {
 	type AgentHarnessResult,
 	MAX_REACT_ITERATIONS,
 } from "./harnessTypes.js";
-import { buildCompactStaticPrefix, getFrozenCoreTools } from "./discovery/index.js";
+import {
+	buildCompactStaticPrefix,
+	findCrmActionSpec,
+	getFrozenCoreTools,
+} from "./discovery/index.js";
 import {
 	DoomLoopDetector,
 	type ExecutableToolCall,
 	StreamingDsmlLeakGuard,
 	detectDsmlOrMarkupToolLeak,
 	executeToolCallsWithConcurrency,
+	extractSafetyAnchor,
 	maskOldToolObservations,
 	redactPreviewPii,
 	sanitizeMessagesForProvider,
@@ -116,11 +121,13 @@ const MULTIPLEXER_READ_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = 
 		"list_unmatched_imaging",
 	]),
 	manage_patient: new Set(["search", "get", "list_family", "list_waitlist", "list_recalls", "list_leads"]),
-	manage_documents_and_consents: new Set(["list_documents", "list_templates", "get_document", "list_warranties"]),
+	manage_documents_and_consents: new Set(["list_patient_documents", "list_documents", "list_templates", "get_template", "get_document", "list_warranties"]),
 	manage_inventory_and_lab: new Set([
+		"list_inventory",
 		"list_items",
 		"list_low_stock",
 		"list_batches",
+		"list_tech_cards",
 		"list_lab_orders",
 		"list_sterilization_logs",
 		"list_pso_logs",
@@ -128,21 +135,62 @@ const MULTIPLEXER_READ_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = 
 	manage_clinical_specialties: new Set([
 		"get_periodontogram",
 		"list_ortho_courses",
+		"get_pediatric_indices",
 		"list_implant_passports",
+		"list_diary_templates",
 		"get_visit_diary",
 		"get_tooth_history",
 	]),
-	manage_staff_and_analytics: new Set(["list_staff", "get_doctor_payroll", "get_executive_kpi_pnl", "get_revenue_summary", "list_staff_chat"]),
-	manage_clinic_settings_and_catalog: new Set(["list_services", "get_clinic_capabilities", "get_discount_rules", "list_audit_log"]),
+	manage_staff_and_analytics: new Set([
+		"list_staff_and_chairs",
+		"list_staff",
+		"list_shift_rosters",
+		"get_doctor_payroll",
+		"get_executive_kpi_pnl",
+		"get_chair_utilization",
+		"get_noshow_heatmap",
+		"get_curator_queue",
+		"get_marketing_leads_summary",
+		"get_revenue_summary",
+		"list_staff_chat",
+	]),
+	manage_clinic_settings_and_catalog: new Set([
+		"list_catalog",
+		"list_services",
+		"get_clinic_profile_and_capabilities",
+		"get_clinic_capabilities",
+		"get_discount_rules",
+		"list_audit_events",
+		"list_audit_log",
+	]),
 	mcp_gateway: new Set(["catalog", "search", "inspect", "list_resources", "read_resource", "get_prompt"]),
 });
 
-function classifyToolCallForConcurrency(toolName: string, args: Record<string, unknown>): {
+export function classifyToolCallForConcurrency(toolName: string, args: Record<string, unknown>): {
 	readOnly: boolean;
 	hardLocked: boolean;
 	entityKey?: string | undefined;
 } {
 	const canonical = normalizeToolName(toolName);
+	if (canonical === "crm_call") {
+		const domain = typeof args.domain === "string" ? args.domain.trim() : "";
+		const action = typeof args.action === "string" ? args.action.trim() : "";
+		const nestedArgs = isPlainRecord(args.args) ? args.args : undefined;
+		const nestedPatientId =
+			nestedArgs && typeof nestedArgs.patientId === "string" ? nestedArgs.patientId.trim() : "";
+		const outerPatientId = typeof args.patientId === "string" ? args.patientId.trim() : "";
+		const resolvedPatientId = nestedPatientId || outerPatientId;
+		const entityKey = resolvedPatientId ? `patient:${resolvedPatientId}` : undefined;
+		const spec = findCrmActionSpec(domain, action);
+		if (!spec) {
+			return { readOnly: false, hardLocked: false, entityKey };
+		}
+		return {
+			readOnly: spec.riskLevel === "read",
+			hardLocked: spec.riskLevel === "hard_lock",
+			entityKey,
+		};
+	}
 	const hardLocked =
 		HARD_LOCK_TOOLS.has(canonical) ||
 		isHardLockedMultiplexerAction(canonical, args);
@@ -503,16 +551,51 @@ export function applyObservationMaskingPass(
 	}
 	const systemHead = history.slice(0, leadingSystemCount);
 	const body = history.slice(leadingSystemCount);
-	const masked = maskOldToolObservations(body, {
+	const isSafetyAnchorMsg = (msg: AgentRouterChatMessage): boolean =>
+		msg.role === "system" &&
+		typeof msg.content === "string" &&
+		msg.content.trimStart().startsWith("[SAFETY_ANCHOR]");
+	const existingAnchors = body.filter(isSafetyAnchorMsg);
+	const bodyWithoutAnchor =
+		existingAnchors.length > 0 ? body.filter((msg) => !isSafetyAnchorMsg(msg)) : body;
+
+	// Extract safety facts INCLUDING prior [SAFETY_ANCHOR] so facts from already-masked turns are never lost!
+	const seedAnchor =
+		existingAnchors.length > 0 ? extractSafetyAnchor(existingAnchors) : undefined;
+	const masked = maskOldToolObservations(bodyWithoutAnchor, {
 		keepLastTurns: 2,
 		maxUnmaskedToolChars: 600,
+		...(seedAnchor ? { seedAnchor } : {}),
 	});
-	if (masked.maskedCount === 0 && !masked.safetyAnchorBlock.trim()) {
-		return history;
+	const nextAnchor = masked.safetyAnchorBlock.trim();
+
+	// Keep KV-cache prefix byte-identical until observations are actually masked
+	if (masked.maskedCount === 0) {
+		const hasAlreadyMasked = bodyWithoutAnchor.some(
+			(msg) =>
+				msg.role === "tool" &&
+				typeof msg.content === "string" &&
+				msg.content.includes("[masked: call="),
+		);
+		if (!hasAlreadyMasked && existingAnchors.length === 0) {
+			return history;
+		}
+		if (
+			hasAlreadyMasked &&
+			existingAnchors.length === 1 &&
+			typeof existingAnchors[0]?.content === "string" &&
+			existingAnchors[0].content.trim() === nextAnchor
+		) {
+			return history;
+		}
 	}
-	const nextBody = masked.safetyAnchorBlock.trim()
-		? insertDynamicContextBeforeLastUser(masked.messages, masked.safetyAnchorBlock)
-		: masked.messages;
+
+	const nextBody =
+		masked.maskedCount > 0 || existingAnchors.length > 0 || bodyWithoutAnchor.some((msg) => msg.role === "tool" && typeof msg.content === "string" && msg.content.includes("[masked: call="))
+			? nextAnchor
+				? insertDynamicContextBeforeLastUser(masked.messages, nextAnchor)
+				: masked.messages
+			: masked.messages;
 	return [...systemHead, ...nextBody];
 }
 

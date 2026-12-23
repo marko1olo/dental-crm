@@ -7,6 +7,8 @@
 import React, { useCallback, useState } from "react";
 import { ChevronDown, ChevronUp, History, RotateCcw, ShieldAlert } from "lucide-react";
 import type { AiUndoLedgerItemSummary } from "@dental/shared";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { invalidateClinicDomainQueries } from "../../lib/query/clinicQueryKeys";
 import { denteQueryClient } from "../../lib/queryClient";
 import type { CopilotUndoBatchRecord } from "../../store/copilotStoreTypes";
 import { showToast } from "../GlobalToast";
@@ -59,11 +61,23 @@ export const AiActionUndoBar: React.FC<AiActionUndoBarProps> = ({
 				skippedCount: res.skippedCount,
 			});
 
-			void denteQueryClient.invalidateQueries({ queryKey: ["visits"] });
-			void denteQueryClient.invalidateQueries({ queryKey: ["appointments"] });
-			void denteQueryClient.invalidateQueries({ queryKey: ["odontogram"] });
-			void denteQueryClient.invalidateQueries({ queryKey: ["treatment-plans"] });
-			void denteQueryClient.invalidateQueries({ queryKey: ["invoices"] });
+			invalidateClinicDomainQueries(denteQueryClient, [
+				"visits",
+				"appointments",
+				"schedule",
+				"odontogram",
+				"treatmentPlans",
+				"invoices",
+				"billing",
+				"patients",
+				"documents",
+			]);
+			emitClinicEvent("schedule:refresh", { source: "ai_undo_batch" });
+			emitClinicEvent("odontogram:update", { source: "ai_undo_batch" });
+			emitClinicEvent("visit:updated", { source: "ai_undo_batch" });
+			emitClinicEvent("treatment-plan:updated", { source: "ai_undo_batch" });
+			emitClinicEvent("invoices:updated", { source: "ai_undo_batch" });
+			emitClinicEvent("billing:refresh", { source: "ai_undo_batch" });
 
 			const summaryText =
 				res.skippedCount > 0
