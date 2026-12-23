@@ -31,6 +31,12 @@ import {
 	runDiceAudit,
 	sampleLines,
 } from "../dice-audit.mjs";
+import {
+	evaluateRouteFactoryCeilings,
+	inspectRouteFactorySource,
+	ROUTE_FACTORY_CEILINGS,
+	scanRouteFactoriesTree,
+} from "../check-route-factories.mjs";
 import { FAILURE_MANIFESTOS, printFailureManifesto } from "../manifests/failure-manifestos.mjs";
 
 test("PRNG Mulberry32: детерминированность генерации по числовому и строковому сиду", () => {
@@ -814,6 +820,168 @@ test("Gates Inquisition (C, D, F): auditDoors flags GET hardware side-effect (pr
 		assert.equal(bypassDoor?.status, "DEFECT", "1-arg evaluateClinicalAccess + env role override MUST fail auditDoors");
 		assert.ok(bypassDoor.issues.some((i) => /evaluateClinicalAccess/.test(i)));
 		assert.ok(bypassDoor.issues.some((i) => /process\.env/.test(i)));
+	} finally {
+		rmSync(tmpDir, { recursive: true, force: true });
+	}
+});
+
+test("Adversarial hardening (check-route-factories): catches raw HTTP bypasses, mutating/writing defineTenantQuery, aliased imports, unauthorized adminSecretBypass, and financial optional_header", () => {
+	const adversarialRouteTs = `
+		import { defineTenantQuery as dtq, withTenantCtx as runCtx } from "../../core/routeFactories";
+		import * as rf from "../../core/routeFactories";
+		const MUT_METHOD = "PATCH";
+		const ENABLE_BYPASS = true;
+
+		export function registerAdversarialRoutes(app: any, ctx: any) {
+			// 1. Raw HTTP routes bypassing all 5 factories (direct, member receiver, computed bracket, route object)
+			app.post("/api/raw-direct", async () => ({ ok: true }));
+			ctx.server.patch("/api/raw-member", async () => ({ ok: true }));
+			app["delete"]("/api/raw-computed", async () => ({ ok: true }));
+			app.route({ method: "PUT", url: "/api/raw-route-obj", handler: async () => ({ ok: true }) });
+
+			// 2. defineTenantQuery with mutating HTTP methods (literal, constant, array, aliased, namespace)
+			dtq(app, { method: "DELETE", path: "/api/q-del", permission: "patients.read", handler: async () => ({ ok: true }) });
+			rf.defineTenantQuery(app, { method: MUT_METHOD, path: "/api/q-const-patch", permission: "patients.read", handler: async () => ({ ok: true }) });
+			rf.defineTenantQuery(app, { method: ["GET", "PUT"], path: "/api/q-arr-put", permission: "patients.read", handler: async () => ({ ok: true }) });
+
+			// 3. defineTenantQuery performing DB write inside PG18 READ ONLY tx
+			dtq(app, {
+				method: "POST",
+				path: "/api/q-write-bypass",
+				permission: "patients.read",
+				handler: async ({ tx }: any) => tx.insert(patients).values({ id: "1" }),
+			});
+
+			// 4. Unauthorized allowAdminSecretBypass: true (literal + const + !false) & aliased withTenantCtx
+			rf.defineTenantMutation(app, {
+				method: "POST",
+				path: "/api/cashbox/sneaky-pay",
+				permission: "billing.write",
+				idempotency: "optional_header",
+				authOptions: { allowAdminSecretBypass: ENABLE_BYPASS },
+				handler: async ({ organizationId }: any) => runCtx(organizationId, async () => ({ ok: true })),
+			});
+			rf.defineTenantMutation(app, {
+				method: "POST",
+				path: "/api/cashbox/sneaky-refund",
+				permission: "billing.write",
+				idempotency: "optional_header",
+				authOptions: { allowAdminSecretBypass: !false },
+				handler: async () => ({ ok: true }),
+			});
+		}
+	`;
+
+	const inspected = inspectRouteFactorySource("apps/api/src/routes/cashbox/adversarial.ts", adversarialRouteTs);
+	assert.equal(inspected.nonWsRawHttpRoutes.length, 4, `Must catch all 4 non-WS raw HTTP routes, got: ${JSON.stringify(inspected.nonWsRawHttpRoutes)}`);
+	assert.equal(inspected.mutatingMethodInQuery.length, 3, `Must catch DELETE, const PATCH, and ["GET","PUT"] in defineTenantQuery, got: ${JSON.stringify(inspected.mutatingMethodInQuery)}`);
+	assert.equal(inspected.writeInTenantQuery.length, 1, `Must catch tx.insert inside defineTenantQuery, got: ${JSON.stringify(inspected.writeInTenantQuery)}`);
+	assert.equal(inspected.withTenantCtxCalls.length, 1, "Must catch aliased withTenantCtx as runCtx");
+	assert.equal(inspected.allowAdminSecretBypassTrue.length, 2, "Must catch both const true and !false allowAdminSecretBypass");
+	assert.equal(inspected.unauthorizedAdminSecretBypass.length, 2, "Must flag allowAdminSecretBypass: true outside 3 legacy files");
+	assert.equal(inspected.financialOptionalIdempotency.length, 2, "Must count optional_header idempotency in cashbox domain");
+
+	// Clean factory route + WebSocket upgrade route must pass with 0 violations
+	const cleanRouteTs = `
+		import { defineTenantQuery, defineTenantMutation, definePublicRoute, defineWebhookRoute } from "../../core/routeFactories";
+		export function registerCleanRoutes(app: any) {
+			defineTenantQuery(app, { method: "GET", path: "/api/clean/list", permission: "patients.read", handler: async ({ tx }: any) => tx.select().from(patients) });
+			defineTenantMutation(app, { method: "POST", path: "/api/cashbox/pay", permission: "billing.write", idempotency: "required_header", authOptions: { allowAdminSecretBypass: false }, handler: async ({ tx }: any) => tx.insert(payments).values({}) });
+			definePublicRoute(app, { method: "GET", path: "/api/public/health", handler: async () => ({ ok: true }) });
+			defineWebhookRoute(app, { method: "POST", path: "/api/webhooks/tg", handler: async () => ({ ok: true }) });
+			app.get("/api/ws/live", { websocket: true }, async () => {});
+		}
+	`;
+	const cleanInspected = inspectRouteFactorySource("apps/api/src/routes/cashbox/clean.ts", cleanRouteTs);
+	assert.equal(cleanInspected.nonWsRawHttpRoutes.length, 0);
+	assert.equal(cleanInspected.mutatingMethodInQuery.length, 0);
+	assert.equal(cleanInspected.writeInTenantQuery.length, 0);
+	assert.equal(cleanInspected.unauthorizedAdminSecretBypass.length, 0);
+	assert.equal(cleanInspected.financialOptionalIdempotency.length, 0);
+
+	// End-to-end scanRouteFactoriesTree + evaluateRouteFactoryCeilings on synthetic temp dirs
+	const tmpDir = mkdtempSync(path.join(os.tmpdir(), "route-factories-e2e-"));
+	try {
+		const routesDir = path.join(tmpDir, "apps/api/src/routes/cashbox");
+		mkdirSync(routesDir, { recursive: true });
+		writeFileSync(path.join(routesDir, "clean.ts"), cleanRouteTs, "utf8");
+		const cleanReport = scanRouteFactoriesTree(path.join(tmpDir, "apps/api/src/routes"), tmpDir);
+		assert.equal(evaluateRouteFactoryCeilings(cleanReport).ok, true, "Clean factory routes + 1 WS route must pass ceilings");
+
+		writeFileSync(path.join(routesDir, "adversarial.ts"), adversarialRouteTs, "utf8");
+		const badReport = scanRouteFactoriesTree(path.join(tmpDir, "apps/api/src/routes"), tmpDir);
+		const evalBad = evaluateRouteFactoryCeilings(badReport);
+		assert.equal(evalBad.ok, false, "Adversarial raw/mutating/unauthorized routes MUST fail ceiling check");
+		const breachedMetrics = new Set(evalBad.violations.map((v) => v.metric));
+		assert.ok(breachedMetrics.has("nonWsRawHttpRoutes"));
+		assert.ok(breachedMetrics.has("mutatingMethodInQuery"));
+		assert.ok(breachedMetrics.has("writeInTenantQuery"));
+		assert.ok(breachedMetrics.has("unauthorizedAdminSecretBypass"));
+		assert.equal(ROUTE_FACTORY_CEILINGS.nonWsRawHttpRoutes, 0);
+		assert.equal(ROUTE_FACTORY_CEILINGS.allowAdminSecretBypassTrue, 5);
+	} finally {
+		rmSync(tmpDir, { recursive: true, force: true });
+	}
+});
+
+test("Adversarial hardening (dice-audit): catches .catch(() => [] / ({}) / false / function(){}), context double-cast/as-never, and mutating defineTenantQuery", () => {
+	const swallowedCases = [
+		"fetch('/api/x').catch(() => []);",
+		"res.json().catch(() => ({}));",
+		"saveDraft().catch(() => false);",
+		"saveDraft().catch(() => 0);",
+		"saveDraft().catch(function() {});",
+	];
+	for (const line of swallowedCases) {
+		const res = inspectLine({ relPath: "apps/web/src/api/client.ts", lineNum: 12, current: line, before: [], after: [] });
+		assert.equal(res.status, "DEFECT", `Must catch swallowed promise: ${line}`);
+		assert.ok(res.defects.some((d) => d.rule === "MANDATE_8zr_SWALLOWED_PROMISE"), `Expected MANDATE_8zr_SWALLOWED_PROMISE for ${line}`);
+	}
+
+	const ctxDoubleCast = inspectLine({
+		relPath: "apps/api/src/routes/x.ts",
+		lineNum: 10,
+		current: "return { ok: true };",
+		before: ["const coerced = payload as unknown as PatientDto;"],
+		after: [],
+	});
+	assert.equal(ctxDoubleCast.status, "DEFECT");
+	assert.ok(ctxDoubleCast.defects.some((d) => d.rule === "MANDATE_8be_CONTEXT_DOUBLE_CAST"));
+
+	const ctxAsNever = inspectLine({
+		relPath: "apps/api/src/routes/x.ts",
+		lineNum: 10,
+		current: "return { ok: true };",
+		before: [],
+		after: ["const hack = val as never;"],
+	});
+	assert.equal(ctxAsNever.status, "DEFECT");
+	assert.ok(ctxAsNever.defects.some((d) => d.rule === "MANDATE_8be_CONTEXT_AS_NEVER"));
+
+	// auditDoors catches defineTenantQuery with method: "DELETE" and POST defineTenantQuery with tx.insert
+	const tmpDir = mkdtempSync(path.join(os.tmpdir(), "dice-doors-query-mut-"));
+	try {
+		const routesDir = path.join(tmpDir, "apps/api/src/routes");
+		mkdirSync(routesDir, { recursive: true });
+		writeFileSync(
+			path.join(routesDir, "badQueryFactory.ts"),
+			[
+				'import { defineTenantQuery } from "../core/routeFactories";',
+				"export function registerBadQueries(app: unknown) {",
+				'  defineTenantQuery(app, { method: "DELETE", path: "/api/q-del", permission: "patients.read", handler: async () => ({ ok: true }) });',
+				'  defineTenantQuery(app, { method: "POST", path: "/api/q-post-write", permission: "patients.read", handler: async ({ tx }) => tx.insert(patients).values({}) });',
+				"}",
+			].join("\n"),
+			"utf8",
+		);
+		const doors = auditDoors(tmpDir, createPrng(11), 10);
+		assert.equal(doors.totalDoorsFound, 2);
+		const delDoor = doors.sampled.find((d) => d.routeSignature.includes("/api/q-del"));
+		const postWriteDoor = doors.sampled.find((d) => d.routeSignature.includes("/api/q-post-write"));
+		assert.equal(delDoor?.status, "DEFECT");
+		assert.ok(delDoor.issues.some((i) => /мутирующий HTTP-метод DELETE/.test(i)));
+		assert.equal(postWriteDoor?.status, "DEFECT");
+		assert.ok(postWriteDoor.issues.some((i) => /мутацию БД/.test(i)));
 	} finally {
 		rmSync(tmpDir, { recursive: true, force: true });
 	}

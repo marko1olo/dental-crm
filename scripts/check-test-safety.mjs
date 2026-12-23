@@ -25,7 +25,40 @@ import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { scanTestSource } from "./lib/code-health-ast.mjs";
 import { printFailureManifesto } from "./manifests/failure-manifestos.mjs";
+
+const ANTI_FAKE_TEST_RULES = new Set([
+	"test-tautology",
+	"test-no-assertion",
+	"test-swallowed-assertion",
+	"test-source-grep",
+	"test-skipped",
+	"test-only-left",
+]);
+
+/**
+ * Monotonic anti-fake-test ceilings for repo-wide `runTestSafetyAudit`.
+ * Every rule starts at exact current repo debt (never higher) and only tightens to 0.
+ * Legacy 3 hits for `test-source-grep` live in `apps/api/test/diaryRevisionAutonomyWave48.test.ts:39,56,74`.
+ */
+export const ANTI_FAKE_TEST_CEILINGS = {
+	"test-tautology": 0,
+	"test-no-assertion": 0,
+	"test-swallowed-assertion": 0,
+	"test-source-grep": 3,
+	"test-skipped": 0,
+	"test-only-left": 0,
+};
+
+const ANTI_FAKE_TEST_MESSAGES = {
+	"test-tautology": "Tautological assertion (e.g. assert.ok(true), expect(1).toBe(1), assert.deepEqual({}, {})) cannot catch real bugs (Part 6G).",
+	"test-no-assertion": "Test block executes with zero assertions (assert.*/expect/t.assert) and passes even when SUT is broken (Part 6G).",
+	"test-swallowed-assertion": "Silent try/catch swallows assertion or SUT failure inside test without rethrowing or asserting error (Part 6G).",
+	"test-source-grep": "Test greps production source text via fs.readFileSync/readFile (including aliases) instead of executing SUT (Part 6G).",
+	"test-skipped": "Skipped/todo test (.skip/.todo) is hard-zero forbidden (Part 6G).",
+	"test-only-left": "Focused test (.only) silently disables all sibling tests and is hard-zero forbidden (Part 6G).",
+};
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -72,12 +105,28 @@ function isFunctionLikeNode(node) {
 	);
 }
 
+function unwrapExpr(node) {
+	let cur = node;
+	while (cur && (ts.isParenthesizedExpression(cur) || ts.isAsExpression(cur) || ts.isNonNullExpression(cur))) {
+		cur = cur.expression;
+	}
+	return cur;
+}
+
+function isReactDomDynamicImport(expr) {
+	const inner = ts.isAwaitExpression(expr) ? unwrapExpr(expr.expression) : unwrapExpr(expr);
+	if (!inner || !ts.isCallExpression(inner) || inner.expression.kind !== ts.SyntaxKind.ImportKeyword) return false;
+	const modArg = inner.arguments[0];
+	return Boolean(modArg && ts.isStringLiteral(modArg) && (modArg.text === "react-dom/client" || modArg.text === "react-dom"));
+}
+
 /**
  * Scan a TypeScript/JavaScript source string with TypeScript Compiler AST.
  * Ignores comments and string literals automatically because only AST syntax nodes
  * (ImportDeclaration, CallExpression, FunctionDeclaration, VariableDeclaration, MethodDeclaration, PropertyAssignment) are inspected.
+ * Also enforces Part 6G anti-fake-test AST guards (tautology, zero-assertion, silent catch, aliased source-grep, skip/only).
  */
-export function scanTestFileAst(content, filePath = "test.tsx") {
+export function scanTestFileAst(content, filePath = "test.tsx", options = {}) {
 	const sf = ts.createSourceFile(
 		filePath,
 		content,
@@ -100,6 +149,30 @@ export function scanTestFileAst(content, filePath = "test.tsx") {
 			text: snippet(sf, node),
 			rule,
 		});
+	};
+
+	const isCreateRootRef = (expr) => {
+		const e = unwrapExpr(expr);
+		if (!e) return false;
+		if (ts.isIdentifier(e)) return createRootAliases.has(e.text);
+		if (ts.isPropertyAccessExpression(e) && e.name.text === "createRoot") {
+			const obj = unwrapExpr(e.expression);
+			if (ts.isIdentifier(obj) && (reactDomNamespaces.has(obj.text) || /^(ReactDOM|ReactDom|ReactDOMClient)$/i.test(obj.text))) {
+				return true;
+			}
+			if (isReactDomDynamicImport(obj)) return true;
+		}
+		return false;
+	};
+
+	const isSetupMockDomRef = (expr) => {
+		const e = unwrapExpr(expr);
+		if (!e) return false;
+		if (ts.isIdentifier(e)) return setupMockDomAliases.has(e.text);
+		if (ts.isPropertyAccessExpression(e) && e.name.text.toLowerCase() === "setupmockdom") {
+			return true;
+		}
+		return false;
 	};
 
 	walkAst(sf, (node) => {
@@ -136,11 +209,11 @@ export function scanTestFileAst(content, filePath = "test.tsx") {
 			return;
 		}
 
-		// Local aliasing / destructuring: const cr = createRoot; const { createRoot: cr } = ReactDOM;
+		// Local aliasing / destructuring: const cr = createRoot; const mod = await import("react-dom/client"); const { createRoot: cr } = ReactDOM;
 		if (ts.isVariableDeclaration(node) && node.initializer) {
 			if (ts.isIdentifier(node.name)) {
 				const varName = node.name.text;
-				const init = node.initializer;
+				const init = unwrapExpr(node.initializer);
 				// Variable-assigned function/arrow factory: const createMockElement = (...) => ...
 				if (varName.toLowerCase() === "createmockelement" && isFunctionLikeNode(init)) {
 					addFinding(
@@ -149,14 +222,17 @@ export function scanTestFileAst(content, filePath = "test.tsx") {
 						"Handmade cyclic mock DOM node factory (createMockElement) is forbidden (Mandate 8wx).",
 					);
 				}
-				if (ts.isIdentifier(init)) {
+				if (isReactDomDynamicImport(init)) {
+					reactDomNamespaces.add(varName);
+				} else if (ts.isIdentifier(init)) {
 					if (createRootAliases.has(init.text)) createRootAliases.add(varName);
 					if (setupMockDomAliases.has(init.text)) setupMockDomAliases.add(varName);
+					if (reactDomNamespaces.has(init.text)) reactDomNamespaces.add(varName);
 				} else if (
 					ts.isPropertyAccessExpression(init) &&
 					init.name.text === "createRoot" &&
-					ts.isIdentifier(init.expression) &&
-					reactDomNamespaces.has(init.expression.text)
+					(isReactDomDynamicImport(init.expression) ||
+						(ts.isIdentifier(init.expression) && reactDomNamespaces.has(init.expression.text)))
 				) {
 					createRootAliases.add(varName);
 				} else if (
@@ -164,6 +240,17 @@ export function scanTestFileAst(content, filePath = "test.tsx") {
 					init.name.text === "setupMockDom"
 				) {
 					setupMockDomAliases.add(varName);
+				} else if (
+					ts.isCallExpression(init) &&
+					ts.isPropertyAccessExpression(init.expression) &&
+					ts.isIdentifier(init.expression.expression) &&
+					init.expression.expression.text === "Reflect" &&
+					init.expression.name.text === "get" &&
+					init.arguments.length >= 2 &&
+					ts.isStringLiteral(init.arguments[1])
+				) {
+					if (init.arguments[1].text === "createRoot") createRootAliases.add(varName);
+					if (init.arguments[1].text === "setupMockDom") setupMockDomAliases.add(varName);
 				}
 			} else if (ts.isObjectBindingPattern(node.name)) {
 				for (const el of node.name.elements) {
@@ -186,7 +273,7 @@ export function scanTestFileAst(content, filePath = "test.tsx") {
 
 		// Call expressions
 		if (ts.isCallExpression(node)) {
-			const expr = node.expression;
+			const expr = unwrapExpr(node.expression);
 
 			// Direct identifier call: createRoot(...), cr(...), setupMockDom(...), dom(...)
 			if (ts.isIdentifier(expr)) {
@@ -205,19 +292,35 @@ export function scanTestFileAst(content, filePath = "test.tsx") {
 				}
 			}
 
-			// Member call: ReactDOM.createRoot(...), ReactDOMClient.createRoot(...), harness.setupMockDom(...)
+			// Member call: ReactDOM.createRoot(...), (await import("react-dom/client")).createRoot(...), createRoot.call(...), harness.setupMockDom(...)
 			if (ts.isPropertyAccessExpression(expr)) {
 				const propName = expr.name.text;
-				const obj = expr.expression;
+				const obj = unwrapExpr(expr.expression);
 				if (propName === "createRoot") {
 					const objName = ts.isIdentifier(obj) ? obj.text : "";
-					if (reactDomNamespaces.has(objName) || /^(ReactDOM|ReactDom|ReactDOMClient)$/i.test(objName)) {
+					if (
+						reactDomNamespaces.has(objName) ||
+						/^(ReactDOM|ReactDom|ReactDOMClient)$/i.test(objName) ||
+						isReactDomDynamicImport(obj)
+					) {
 						addFinding(
 							"createRoot",
 							node,
 							"createRoot in Node test runner triggers infinite Fiber allocations on mock DOMs. Use SSR renderToStaticMarkup/renderToString from react-dom/server or pure logic tests (Mandate 8wx).",
 						);
 					}
+				} else if ((propName === "call" || propName === "apply" || propName === "bind") && isCreateRootRef(obj)) {
+					addFinding(
+						"createRoot",
+						node,
+						`Indirect createRoot.${propName}(...) bypass is forbidden (Mandate 8wx).`,
+					);
+				} else if ((propName === "call" || propName === "apply" || propName === "bind") && isSetupMockDomRef(obj)) {
+					addFinding(
+						"setupMockDom",
+						node,
+						`Indirect setupMockDom.${propName}(...) bypass is forbidden (Mandate 8wx).`,
+					);
 				} else if (propName.toLowerCase() === "setupmockdom") {
 					addFinding(
 						"setupMockDom",
@@ -231,13 +334,13 @@ export function scanTestFileAst(content, filePath = "test.tsx") {
 					node.arguments.length >= 1
 				) {
 					const targetArg = node.arguments[0];
-					if (ts.isIdentifier(targetArg) && createRootAliases.has(targetArg.text)) {
+					if (isCreateRootRef(targetArg)) {
 						addFinding(
 							"createRoot",
 							node,
 							"Reflect.apply(createRoot, ...) is forbidden — do not bypass createRoot restriction (Mandate 8wx).",
 						);
-					} else if (ts.isIdentifier(targetArg) && setupMockDomAliases.has(targetArg.text)) {
+					} else if (isSetupMockDomRef(targetArg)) {
 						addFinding(
 							"setupMockDom",
 							node,
@@ -249,22 +352,50 @@ export function scanTestFileAst(content, filePath = "test.tsx") {
 					obj.text === "Reflect" &&
 					propName === "get" &&
 					node.arguments.length >= 1 &&
-					node.arguments[0] &&
-					ts.isObjectLiteralExpression(node.arguments[0])
+					node.arguments[0]
 				) {
-					for (const prop of node.arguments[0].properties) {
-						if (ts.isShorthandPropertyAssignment(prop) && createRootAliases.has(prop.name.text)) {
-							addFinding(
-								"createRoot",
-								node,
-								"Indirect createRoot wrapper via Reflect.get({ createRoot }, ...) is forbidden (Mandate 8wx).",
-							);
+					if (ts.isObjectLiteralExpression(node.arguments[0])) {
+						for (const prop of node.arguments[0].properties) {
+							if (ts.isShorthandPropertyAssignment(prop) && createRootAliases.has(prop.name.text)) {
+								addFinding(
+									"createRoot",
+									node,
+									"Indirect createRoot wrapper via Reflect.get({ createRoot }, ...) is forbidden (Mandate 8wx).",
+								);
+							}
 						}
+					} else if (
+						node.arguments.length >= 2 &&
+						ts.isStringLiteral(node.arguments[1]) &&
+						node.arguments[1].text === "createRoot" &&
+						ts.isIdentifier(node.arguments[0]) &&
+						(reactDomNamespaces.has(node.arguments[0].text) || /^(ReactDOM|ReactDom|ReactDOMClient)$/i.test(node.arguments[0].text))
+					) {
+						addFinding(
+							"createRoot",
+							node,
+							"Indirect createRoot wrapper via Reflect.get(ReactDOM, \"createRoot\") is forbidden (Mandate 8wx).",
+						);
 					}
 				}
 			}
 		}
 	});
+
+	if (options.includeAntiFakeTests !== false) {
+		const astTestScan = scanTestSource(content, filePath);
+		for (const f of astTestScan.findings) {
+			if (ANTI_FAKE_TEST_RULES.has(f.rule)) {
+				findings.push({
+					kind: f.rule,
+					file: filePath,
+					line: f.line,
+					text: f.text,
+					rule: ANTI_FAKE_TEST_MESSAGES[f.rule] ?? f.rule,
+				});
+			}
+		}
+	}
 
 	return findings;
 }
@@ -352,32 +483,51 @@ function collectTestFiles(dir, rootDir) {
 
 export function runTestSafetyAudit(rootDir = DEFAULT_ROOT, options = {}) {
 	const strictAllowlist = Boolean(options.strictAllowlist);
+	const strictAntiFake = Boolean(options.strictAntiFake);
+	const ceilings = options.antiFakeCeilings ?? ANTI_FAKE_TEST_CEILINGS;
 	const testFiles = SCAN_DIRS.flatMap((dir) => collectTestFiles(dir, rootDir));
 	const violations = [];
+	const antiFakeFindingsByRule = Object.fromEntries([...ANTI_FAKE_TEST_RULES].map((r) => [r, []]));
 	const staleAllowlist = [];
 	const activeAllowlist = [];
 
 	for (const relPath of testFiles) {
 		const content = readFileSync(join(rootDir, relPath), "utf-8");
 		const hits = scanTestFileAst(content, relPath);
+		const ramHits = hits.filter((h) => !ANTI_FAKE_TEST_RULES.has(h.kind));
+		const fakeHits = hits.filter((h) => ANTI_FAKE_TEST_RULES.has(h.kind));
+
+		for (const fh of fakeHits) {
+			antiFakeFindingsByRule[fh.kind]?.push(fh);
+		}
+
 		if (TEST_SAFETY_ALLOWLIST.has(relPath)) {
-			if (hits.length === 0) {
+			if (ramHits.length === 0) {
 				staleAllowlist.push({ relPath, reason: "already clean (0 forbidden patterns)" });
 			} else {
-				activeAllowlist.push({ relPath, hits: hits.length });
+				activeAllowlist.push({ relPath, hits: ramHits.length });
 				if (strictAllowlist) {
 					violations.push({
 						kind: "strict-allowlist",
 						file: relPath,
-						line: hits[0].line,
-						text: hits[0].text,
-						rule: `Allowlisted file still contains forbidden pattern (${hits.length} hits) under --strict-allowlist.`,
+						line: ramHits[0].line,
+						text: ramHits[0].text,
+						rule: `Allowlisted file still contains forbidden pattern (${ramHits.length} hits) under --strict-allowlist.`,
 					});
 				}
 			}
 			continue;
 		}
-		violations.push(...hits);
+		violations.push(...ramHits);
+	}
+
+	const antiFakeSummary = {};
+	for (const [rule, list] of Object.entries(antiFakeFindingsByRule)) {
+		const limit = strictAntiFake ? 0 : (ceilings[rule] ?? 0);
+		antiFakeSummary[rule] = { count: list.length, limit };
+		if (list.length > limit) {
+			violations.push(...list);
+		}
 	}
 
 	const testFileSet = new Set(testFiles);
@@ -404,6 +554,7 @@ export function runTestSafetyAudit(rootDir = DEFAULT_ROOT, options = {}) {
 		totalPackageJsonFiles: packageJsonFiles.length,
 		allowlistDebt: TEST_SAFETY_ALLOWLIST.size,
 		activeAllowlistCount: activeAllowlist.length,
+		antiFakeSummary,
 		staleAllowlist,
 		violations,
 	};
@@ -430,6 +581,30 @@ export function runSelfTest() {
 			name: "Reflect.apply(createRoot, ...) bypass",
 			code: `import { createRoot } from "react-dom/client"; Reflect.apply(createRoot, undefined, [el]);`,
 			expectKinds: ["createRoot"],
+		},
+		{
+			name: "dynamic import react-dom/client createRoot bypass",
+			code: `const mod = await import("react-dom/client"); mod.createRoot(el);`,
+			expectKinds: ["createRoot"],
+		},
+		{
+			name: "createRoot.call(...) and Reflect.apply(ReactDOM.createRoot, ...) bypass",
+			code: `import * as ReactDOM from "react-dom/client"; ReactDOM.createRoot.call(undefined, el); Reflect.apply(ReactDOM.createRoot, undefined, [el]);`,
+			expectKinds: ["createRoot", "createRoot"],
+		},
+		{
+			name: "anti-fake-test AST guard catches tautology, zero-assertion, silent catch, aliased source-grep",
+			code: `
+				import assert from "node:assert/strict";
+				import { readFileSync as rf } from "node:fs";
+				import { test } from "node:test";
+				import { runBilling } from "../billing";
+				test("tautology", () => { assert.strictEqual(1, 1); });
+				test("zero assert", () => { runBilling(100); });
+				test("silent sut catch", () => { try { runBilling(100); } catch {} assert.equal(runBilling(1), 1); });
+				test("aliased grep", () => { const s = rf("apps/api/src/billing.ts", "utf8"); assert.ok(s.includes("runBilling")); });
+			`,
+			expectKinds: ["test-tautology", "test-no-assertion", "test-swallowed-assertion", "test-source-grep"],
 		},
 		{
 			name: "const createMockElement arrow expression",
@@ -521,6 +696,10 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(__filename)) {
 		console.log(`[check:test-safety] Проверено тестовых файлов: ${result.totalTestFiles}`);
 		console.log(`[check:test-safety] Проверено package.json файлов: ${result.totalPackageJsonFiles}`);
 		console.log(`[check:test-safety] allowlist_debt=${result.allowlistDebt} (active=${result.activeAllowlistCount}, stale=${result.staleAllowlist.length})`);
+		const fakeLine = Object.entries(result.antiFakeSummary ?? {})
+			.map(([k, v]) => `${k}=${v.count}/${v.limit}`)
+			.join(", ");
+		if (fakeLine) console.log(`[check:test-safety] anti_fake_tests: ${fakeLine}`);
 	}
 
 	const hasProblems = result.violations.length > 0 || result.staleAllowlist.length > 0;

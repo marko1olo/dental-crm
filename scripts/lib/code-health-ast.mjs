@@ -324,10 +324,13 @@ const WEAK_MATCHERS = new Set(["toBeDefined", "toBeTruthy", "toBeFalsy", "doesNo
 const NEGATED_WEAK = new Set(["toBeNull", "toBeUndefined", "toThrow", "toBeNaN"]);
 const EQUALITY_MATCHERS = new Set(["equal", "strictEqual", "deepEqual", "deepStrictEqual", "toBe", "toEqual", "toStrictEqual"]);
 const NON_SUT_SPECIFIER = /^(?:node:|vitest$|@vitest\/|assert$|fs$|path$|os$|url$|crypto$|zlib$|child_process$|stream$|events$|http$|https$|util$|timers$|react$|react-dom|@testing-library\/|jsdom$|happy-dom$|pino$|zod$)/;
+const FS_MODULE_SPECIFIER_RE = /^(?:node:)?fs(?:\/promises)?$/;
 const FS_READ_METHODS = new Set(["readFileSync", "readFile", "readdirSync"]);
-const CONTENT_ASSERT_METHODS = new Set(["includes", "match", "test", "toMatch", "toContain"]);
+const CONTENT_ASSERT_METHODS = new Set(["includes", "match", "test", "toMatch", "toContain", "search"]);
 const SIZE_VAR_NAMES = new Set(["lineCount", "countLines", "linesCount"]);
-const SOURCE_PATH_HINT_RE = /\.(?:tsx?|css|mjs|cjs)\b|(?:^|[\\/])src(?:[\\/]|$)|SRC_|_DIR\b|__dirname/;
+const SOURCE_PATH_HINT_RE = /\.(?:[cm]?[jt]sx?)\b|(?:^|[\\/])src(?:[\\/]|$)|SRC_|_DIR\b|__dirname/;
+const NON_SOURCE_FIXTURE_EXT_RE = /\.(?:json|sql|dcm|csv|txt|xml|html|css|webmanifest|png|jpe?g|webp|pdf|zip|gz|bin|wav|mp3|ogg|pem|crt|key|log)\b/i;
+const BINARY_OR_TMP_PATH_RE = /(?:dicom|cbct|demo_cbct|temp|tmp|fixture)/i;
 
 function describeTestCall(call) {
 	const callee = call.expression;
@@ -457,6 +460,16 @@ function analyzeAssertion(call, sf, localLiteralVars, sutSymbols = null) {
 				subject = call.arguments[0] ?? null;
 				expected = call.arguments[1] ?? null;
 			}
+		} else if (names.length >= 2 && names[0] === "assert") {
+			// Node.js 22+ `test("...", (t) => { t.assert.strictEqual(a, b); t.assert.ok(true); })`
+			root = "assert";
+			matcher = callee.name.text;
+			subject = call.arguments[0] ?? null;
+			expected = call.arguments[1] ?? null;
+		} else if (names.length === 1 && names[0] === "assert") {
+			root = "assert";
+			matcher = "ok";
+			subject = call.arguments[0] ?? null;
 		} else if (HELPER_ASSERT_RE.test(callee.name.text)) {
 			return { kind: "helper", weak: false, tautology: false };
 		} else return null;
@@ -498,16 +511,58 @@ function analyzeAssertion(call, sf, localLiteralVars, sutSymbols = null) {
 	else if (negated && NEGATED_WEAK.has(matcher)) weak = true;
 
 	let tautology = false;
-	if (root === "assert" && matcher === "ok" && subject && unwrap(subject).kind === ts.SyntaxKind.TrueKeyword) tautology = true;
+	if (root === "assert" && matcher === "ok" && subject) {
+		const sNode = unwrap(subject);
+		if (
+			sNode.kind === ts.SyntaxKind.TrueKeyword ||
+			(ts.isNumericLiteral(sNode) && Number(sNode.text) !== 0) ||
+			(ts.isStringLiteral(sNode) && sNode.text.length > 0) ||
+			(ts.isNoSubstitutionTemplateLiteral(sNode) && sNode.text.length > 0)
+		) {
+			tautology = true;
+		}
+		// Constant comparison inside assert.ok(1 === 1) / assert.ok(x === x) / assert.ok("a" === "a") / assert.ok(1 <= 2)
+		if (
+			!tautology &&
+			ts.isBinaryExpression(sNode) &&
+			(sNode.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken ||
+				sNode.operatorToken.kind === ts.SyntaxKind.EqualsEqualsToken ||
+				sNode.operatorToken.kind === ts.SyntaxKind.GreaterThanEqualsToken ||
+				sNode.operatorToken.kind === ts.SyntaxKind.LessThanEqualsToken)
+		) {
+			const lNode = unwrap(sNode.left);
+			const rNode = unwrap(sNode.right);
+			const isEqOp =
+				sNode.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken ||
+				sNode.operatorToken.kind === ts.SyntaxKind.EqualsEqualsToken;
+			if (!containsCall(lNode) && !containsCall(rNode)) {
+				if (lNode.getText(sf).trim() === rNode.getText(sf).trim()) tautology = true;
+				if (isAtomicLiteral(lNode) && isAtomicLiteral(rNode)) tautology = true;
+				if (isEqOp && ts.isIdentifier(lNode) && localLiteralVars.has(lNode.text) && isAtomicLiteral(rNode)) tautology = true;
+				if (isEqOp && ts.isIdentifier(rNode) && localLiteralVars.has(rNode.text) && isAtomicLiteral(lNode)) tautology = true;
+			}
+		}
+	}
+	if ((root === "expect" || root === "should") && matcher === "toBeTruthy" && subject && !negated) {
+		const sNode = unwrap(subject);
+		if (
+			sNode.kind === ts.SyntaxKind.TrueKeyword ||
+			(ts.isNumericLiteral(sNode) && Number(sNode.text) !== 0) ||
+			(ts.isStringLiteral(sNode) && sNode.text.length > 0)
+		) {
+			tautology = true;
+		}
+	}
 	if (EQUALITY_MATCHERS.has(matcher) && subject && expected && !negated) {
 		const sNode = unwrap(subject);
 		const eNode = unwrap(expected);
-		// Same expression with NO function calls (e.g. `expect(true).toBe(true)`, `assert.equal(x, x)`).
+		// Same expression with NO function calls (e.g. `expect(true).toBe(true)`, `assert.equal(x, x)`, `assert.deepEqual({}, {})`).
 		// Determinism checks like `assert.equal(fn(x), fn(x))` DO invoke `fn` and are NOT tautologies.
 		if (!containsCall(sNode) && !containsCall(eNode)) {
 			if (sNode.getText(sf).trim() === eNode.getText(sf).trim()) tautology = true;
 			// Local unmutated literal constant compared to an atomic literal: `const blocked = false; assert.equal(blocked, false);`
 			if (ts.isIdentifier(sNode) && localLiteralVars.has(sNode.text) && isAtomicLiteral(eNode)) tautology = true;
+			if (ts.isIdentifier(eNode) && localLiteralVars.has(eNode.text) && isAtomicLiteral(sNode)) tautology = true;
 		}
 	}
 	return { kind: "matcher", weak, tautology };
@@ -592,6 +647,100 @@ function collectSutSymbols(sf) {
 	return sutNames;
 }
 
+/** Collect aliased fs read functions (`import { readFileSync as rf } from "node:fs"`, `const read = fs.readFileSync`) and module-level source path variables. */
+function collectFsReadAliasesAndSourcePaths(sf) {
+	const fsReadAliases = new Set(FS_READ_METHODS);
+	const fsModuleNamespaces = new Set(["fs", "fsp", "fsPromises"]);
+	const sourcePathVars = new Set();
+
+	for (const stmt of sf.statements) {
+		if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue;
+		const mod = stmt.moduleSpecifier.text;
+		if (!FS_MODULE_SPECIFIER_RE.test(mod)) continue;
+		const clause = stmt.importClause;
+		if (!clause || clause.isTypeOnly) continue;
+		if (clause.name) fsModuleNamespaces.add(clause.name.text);
+		const bindings = clause.namedBindings;
+		if (!bindings) continue;
+		if (ts.isNamespaceImport(bindings)) {
+			fsModuleNamespaces.add(bindings.name.text);
+		} else if (ts.isNamedImports(bindings)) {
+			for (const spec of bindings.elements) {
+				if (spec.isTypeOnly) continue;
+				const imported = spec.propertyName ? spec.propertyName.text : spec.name.text;
+				if (FS_READ_METHODS.has(imported)) fsReadAliases.add(spec.name.text);
+				if (imported === "promises") fsModuleNamespaces.add(spec.name.text);
+			}
+		}
+	}
+
+	const isFsReadExpr = (expr) => {
+		const e = unwrap(expr);
+		if (!e) return false;
+		if (ts.isIdentifier(e) && fsReadAliases.has(e.text)) return true;
+		if (ts.isPropertyAccessExpression(e) && FS_READ_METHODS.has(e.name.text)) {
+			const root = rootIdentifier(e.expression);
+			if (!root || fsModuleNamespaces.has(root)) return true;
+		}
+		return false;
+	};
+
+	const looksLikeProjectSourcePathExpr = (expr) => {
+		const txt = expr.getText(sf);
+		if (NON_SOURCE_FIXTURE_EXT_RE.test(txt)) return false;
+		if (SOURCE_PATH_HINT_RE.test(txt)) return true;
+		if (ts.isIdentifier(expr) && sourcePathVars.has(expr.text)) return true;
+		if (ts.isCallExpression(expr)) {
+			const callee = ts.isIdentifier(expr.expression)
+				? expr.expression.text
+				: ts.isPropertyAccessExpression(expr.expression)
+					? expr.expression.name.text
+					: "";
+			if (callee === "resolve" || callee === "join") {
+				const joinedArgs = expr.arguments.map((a) => a.getText(sf)).join(" ");
+				if (NON_SOURCE_FIXTURE_EXT_RE.test(joinedArgs)) return false;
+				return (
+					expr.arguments.some((a) => SOURCE_PATH_HINT_RE.test(a.getText(sf)) || (ts.isIdentifier(a) && sourcePathVars.has(a.text)))
+				);
+			}
+		}
+		return false;
+	};
+
+	// Propagate local aliases (`const rf = fs.readFileSync`, `const { readFileSync: rf } = fs`, `const targetFile = path.resolve(__dirname, "../foo.ts")`)
+	walk(sf, (n) => {
+		if (!ts.isVariableDeclaration(n) || !n.initializer) return;
+		if (ts.isIdentifier(n.name)) {
+			if (isFsReadExpr(n.initializer)) {
+				fsReadAliases.add(n.name.text);
+			}
+			if (looksLikeProjectSourcePathExpr(n.initializer)) {
+				sourcePathVars.add(n.name.text);
+			}
+		} else if (ts.isObjectBindingPattern(n.name)) {
+			const initUnwrapped = ts.isAwaitExpression(n.initializer) ? unwrap(n.initializer.expression) : unwrap(n.initializer);
+			const initRoot = rootIdentifier(initUnwrapped);
+			const isDynamicFsImport =
+				initUnwrapped &&
+				ts.isCallExpression(initUnwrapped) &&
+				initUnwrapped.expression.kind === ts.SyntaxKind.ImportKeyword &&
+				initUnwrapped.arguments[0] &&
+				ts.isStringLiteral(initUnwrapped.arguments[0]) &&
+				FS_MODULE_SPECIFIER_RE.test(initUnwrapped.arguments[0].text);
+			if (isDynamicFsImport || (initRoot && fsModuleNamespaces.has(initRoot))) {
+				for (const el of n.name.elements) {
+					if (!ts.isIdentifier(el.name)) continue;
+					const prop = el.propertyName && ts.isIdentifier(el.propertyName) ? el.propertyName.text : el.name.text;
+					if (FS_READ_METHODS.has(prop)) fsReadAliases.add(el.name.text);
+					if (prop === "promises") fsModuleNamespaces.add(el.name.text);
+				}
+			}
+		}
+	});
+
+	return { fsReadAliases, fsModuleNamespaces, sourcePathVars, looksLikeProjectSourcePathExpr };
+}
+
 /**
  * @param {string} text
  * @param {string} fileName
@@ -601,6 +750,7 @@ export function scanTestSource(text, fileName) {
 	const findings = [];
 	let tests = 0;
 	const sutSymbols = collectSutSymbols(sf);
+	const { fsReadAliases, sourcePathVars, looksLikeProjectSourcePathExpr } = collectFsReadAliasesAndSourcePaths(sf);
 	const baseStem = basename(fileName).replace(/\.(test|spec)\.[cm]?[jt]sx?$/, "");
 
 	// Check for self-mocking (`vi.mock("./foo")` inside `foo.test.ts`) and unsafe fake stub double-casts (`as unknown as` / `as any`).
@@ -678,6 +828,7 @@ export function scanTestSource(text, fileName) {
 		let hasSizeAstNode = false;
 		let hasContentAssertAstNode = false;
 		let hasSourcePathArg = false;
+		let hasVmExecution = false;
 		walk(body, (n) => {
 			if (ts.isCallExpression(n)) {
 				if (n !== node && describeTestCall(n)?.isTest) hasNestedTests = true;
@@ -686,15 +837,35 @@ export function scanTestSource(text, fileName) {
 				if (n.expression.kind === ts.SyntaxKind.ImportKeyword) hasDynamicImportOrFetch = true;
 				const calleeText = ts.isIdentifier(n.expression) ? n.expression.text : ts.isPropertyAccessExpression(n.expression) ? n.expression.name.text : "";
 				if (["fetch", "spawnSync", "execSync", "execFileSync"].includes(calleeText)) hasDynamicImportOrFetch = true;
-				if (FS_READ_METHODS.has(calleeText)) {
+				if (["runInContext", "runInNewContext", "runInThisContext"].includes(calleeText)) hasVmExecution = true;
+				if (FS_READ_METHODS.has(calleeText) || fsReadAliases.has(calleeText)) {
 					hasFsReadCall = true;
-					if (n.arguments.some((arg) => SOURCE_PATH_HINT_RE.test(arg.getText(sf)) || /Path|File|Dir/i.test(arg.getText(sf)))) {
+					const firstArg = n.arguments[0];
+					const argText = firstArg ? firstArg.getText(sf) : "";
+					if (
+						!NON_SOURCE_FIXTURE_EXT_RE.test(argText) &&
+						!BINARY_OR_TMP_PATH_RE.test(argText) &&
+						(n.arguments.some(
+							(arg) =>
+								looksLikeProjectSourcePathExpr(arg) ||
+								(!NON_SOURCE_FIXTURE_EXT_RE.test(arg.getText(sf)) &&
+									!BINARY_OR_TMP_PATH_RE.test(arg.getText(sf)) &&
+									/Path|File|Dir/i.test(arg.getText(sf))),
+						) ||
+							(firstArg && ts.isIdentifier(firstArg) && sourcePathVars.has(firstArg.text)))
+					) {
 						hasSourcePathArg = true;
 					}
 				}
 				if (calleeText === "existsSync") hasFsExistsCall = true;
 				if (calleeText === "resolve" || calleeText === "join") {
-					if (n.arguments.some((arg) => SOURCE_PATH_HINT_RE.test(arg.getText(sf)))) hasSourcePathArg = true;
+					const allArgsText = n.arguments.map((arg) => arg.getText(sf)).join(" ");
+					if (
+						!NON_SOURCE_FIXTURE_EXT_RE.test(allArgsText) &&
+						n.arguments.some((arg) => SOURCE_PATH_HINT_RE.test(arg.getText(sf)) || (ts.isIdentifier(arg) && sourcePathVars.has(arg.text)))
+					) {
+						hasSourcePathArg = true;
+					}
 				}
 				if (CONTENT_ASSERT_METHODS.has(calleeText)) hasContentAssertAstNode = true;
 				if (ts.isPropertyAccessExpression(n.expression) && n.expression.getText(sf) === "assert.match") hasContentAssertAstNode = true;
@@ -726,7 +897,7 @@ export function scanTestSource(text, fileName) {
 		}
 
 		if (readsProjectSource && hasSizeAstNode) at("test-size-assertion");
-		else if (readsProjectSource && hasContentAssertAstNode) at("test-source-grep");
+		else if (readsProjectSource && hasContentAssertAstNode && !hasVmExecution) at("test-source-grep");
 
 		// Early return guard: `if (!row) return;` / `if (!isDbReady) return ctx.skip(...);` inside test flow without prior narrowing assertion
 		const branchHasAssertOrThrow = (branchNode) => {
@@ -806,16 +977,39 @@ export function scanTestSource(text, fileName) {
 		walk(body, (n) => {
 			if (!ts.isTryStatement(n) || !n.catchClause) return;
 			let tryHasAssert = false;
+			let tryCallsSut = false;
 			walk(n.tryBlock, (c) => {
-				if (ts.isCallExpression(c) && analyzeAssertion(c, sf, localLiteralVars)) tryHasAssert = true;
+				if (ts.isCallExpression(c)) {
+					if (analyzeAssertion(c, sf, localLiteralVars, sutSymbols)) {
+						tryHasAssert = true;
+						return;
+					}
+					const callRoot = rootIdentifier(c.expression);
+					if (callRoot && sutSymbols.has(callRoot)) {
+						tryCallsSut = true;
+					}
+				}
 			});
-			if (!tryHasAssert) return;
-			let rethrows = false;
-			walk(n.catchClause.block, (c) => {
-				if (ts.isThrowStatement(c)) rethrows = true;
-				if (ts.isCallExpression(c) && (analyzeAssertion(c, sf, localLiteralVars) || /assert\.fail$|\bfail$/.test(c.expression.getText(sf)))) rethrows = true;
+			const catchBlock = n.catchClause.block;
+			let catchRethrowsOrAsserts = false;
+			let catchHasMeaningfulSideEffect = false;
+			walk(catchBlock, (c) => {
+				if (ts.isThrowStatement(c)) catchRethrowsOrAsserts = true;
+				if (ts.isCallExpression(c) && (analyzeAssertion(c, sf, localLiteralVars, sutSymbols) || /assert\.fail$|\bfail$/.test(c.expression.getText(sf)))) {
+					catchRethrowsOrAsserts = true;
+				}
+				if (ts.isBinaryExpression(c) && isMutationOp(c.operatorToken.kind)) {
+					catchHasMeaningfulSideEffect = true;
+				}
+				if (ts.isCallExpression(c)) {
+					catchHasMeaningfulSideEffect = true;
+				}
 			});
-			if (!rethrows) findings.push({ rule: "test-swallowed-assertion", line: lineOf(sf, n.getStart(sf)), text: "try { assertion } catch { swallowed }" });
+			if (tryHasAssert && !catchRethrowsOrAsserts) {
+				findings.push({ rule: "test-swallowed-assertion", line: lineOf(sf, n.getStart(sf)), text: "try { assertion } catch { swallowed }" });
+			} else if (tryCallsSut && !catchRethrowsOrAsserts && !catchHasMeaningfulSideEffect) {
+				findings.push({ rule: "test-swallowed-assertion", line: lineOf(sf, n.getStart(sf)), text: "try { sutCall } catch { silent swallow }" });
+			}
 		});
 	});
 

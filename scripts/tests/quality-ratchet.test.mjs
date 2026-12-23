@@ -9,13 +9,19 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { scanProductionSource, scanTestSource } from "../lib/code-health-ast.mjs";
 import { scanFileForHygiene } from "../check-systemic-hygiene.mjs";
+import {
+	ANTI_FAKE_TEST_CEILINGS,
+	auditPackageJsonContent,
+	runTestSafetyAudit,
+	scanTestFileAst,
+} from "../check-test-safety.mjs";
 import {
 	buildBaselineFrom,
 	checkBaselineIntegrity,
@@ -463,4 +469,197 @@ test("Gates Inquisition (B): systemic-hygiene catches Большая Полян�
 		'export const clinic = { address: "", ogrn: "", regNumber: "" };\n',
 	);
 	assert.equal(cleanFindings.length, 0);
+});
+
+test("Adversarial AST hardening (code-health-ast): catches t.assert tautologies, literal <= literal, aliased/async fs source-grep, and silent SUT try/catch while sparing data fixtures", () => {
+	const adversarial = `
+		import assert from "node:assert/strict";
+		import fs, { readFileSync as rf } from "node:fs";
+		import { readFile as rfAsync } from "node:fs/promises";
+		import path from "node:path";
+		import { test } from "node:test";
+		import { expect } from "vitest";
+		import { computeFee } from "../billing/fee";
+
+		const targetSrc = path.resolve(__dirname, "../billing/fee.ts");
+
+		test("t.assert and literal tautologies", (t) => {
+			const val = computeFee(10);
+			t.assert.strictEqual(val, val);
+			assert.ok(true);
+			assert.ok(1 === 1);
+			assert.ok("always-truthy");
+			assert.deepEqual({}, {});
+			expect(true).toBe(true);
+			expect(val).toEqual(val);
+			expect(true).toBeTruthy();
+		});
+
+		test("aliased readFileSync source-grep", () => {
+			const code = rf(targetSrc, "utf8");
+			assert.ok(code.includes("computeFee"));
+		});
+
+		test("async promises.readFile source-grep", async () => {
+			const readLocal = fs.readFileSync;
+			const a = readLocal("apps/api/src/billing/fee.ts", "utf8");
+			const b = await rfAsync("apps/api/src/billing/fee.ts", "utf8");
+			assert.ok(a.includes("export") && b.match(/computeFee/));
+		});
+
+		test("dynamic import fs/promises source-grep", async () => {
+			const { readFile: dynRead } = await import("node:fs/promises");
+			const txt = await dynRead("apps/api/src/routes/cashbox.ts", "utf8");
+			assert.ok(txt.includes("cashbox"));
+		});
+
+		test("silent try/catch swallowing SUT failure", async () => {
+			try {
+				await computeFee(100);
+			} catch {
+				// silently ignored!
+			}
+			assert.equal(computeFee(10), 10);
+		});
+
+		test("legitimate fixture reads (.json/.dcm/.sql/.csv/.png/.xml/.css) + env shim try/catch + real SUT are CLEAN", () => {
+			try {
+				Object.defineProperty(globalThis, "__denteTestProbe", { value: true, configurable: true });
+			} catch {}
+			const cfg = rf(path.join(__dirname, "fixtures/sample.json"), "utf8");
+			const dcm = fs.readFileSync(path.join(__dirname, "fixtures/scan.dcm"));
+			const sql = fs.readFileSync(path.join(__dirname, "fixtures/init.sql"), "utf8");
+			const csv = fs.readFileSync(path.join(__dirname, "fixtures/prices.csv"), "utf8");
+			const png = fs.readFileSync(path.join(__dirname, "fixtures/thumb.png"));
+			const xml = fs.readFileSync(path.join(__dirname, "fixtures/export.xml"), "utf8");
+			const css = fs.readFileSync(path.join(__dirname, "fixtures/theme.css"), "utf8");
+			assert.equal(computeFee(100), 15);
+			assert.ok(cfg.includes("ok") && sql.includes("SELECT") && csv.includes("A16") && xml.includes("<root>") && css.includes("--primary") && dcm.length > 0 && png.length > 0);
+		});
+	`;
+
+	const res = scanTestSource(adversarial, "apps/api/src/tests/adversarialAntiFake.test.ts");
+	const rules = rulesIn(res.findings);
+	assert.equal(
+		rules.filter((r) => r === "test-tautology").length,
+		8,
+		`Must catch all 8 tautology variants (t.assert.strictEqual(val,val), assert.ok(true), 1===1, non-empty string, deepEqual({}), expect(true).toBe(true), expect(val).toEqual(val), expect(true).toBeTruthy). Got: ${JSON.stringify(res.findings)}`,
+	);
+	assert.equal(
+		rules.filter((r) => r === "test-source-grep").length,
+		3,
+		`Must catch all 3 aliased/async/dynamic fs source-grep tests while sparing .json/.css/.sql fixtures! Got: ${JSON.stringify(res.findings)}`,
+	);
+	assert.equal(
+		rules.filter((r) => r === "test-swallowed-assertion").length,
+		1,
+		`Must catch silent try { await computeFee(100); } catch {} while sparing non-SUT Object.defineProperty shim! Got: ${JSON.stringify(res.findings)}`,
+	);
+});
+
+test("Adversarial AST hardening (check-test-safety): blocks dynamic/call/Reflect createRoot evasions and Part 6G fake tests, while passing honest SUT tests", () => {
+	const evasionCode = `
+		import assert from "node:assert/strict";
+		import { readFileSync as rf } from "node:fs";
+		import { test } from "node:test";
+		import * as ReactDOM from "react-dom/client";
+		import { calcDiscount } from "../billing/discount";
+
+		test("dynamic import createRoot bypass", async () => {
+			const mod = await import("react-dom/client");
+			mod.createRoot(document.body);
+			(await import("react-dom/client")).createRoot(document.body);
+			ReactDOM.createRoot.call(undefined, document.body);
+			Reflect.apply(ReactDOM.createRoot, undefined, [document.body]);
+			const r = Reflect.get(ReactDOM, "createRoot");
+			r(document.body);
+			assert.equal(calcDiscount(100), 10);
+		});
+
+		test("tautology inside check-test-safety", () => {
+			assert.strictEqual(true, true);
+		});
+
+		test("zero-assertion test body", () => {
+			calcDiscount(500);
+		});
+
+		test("silent swallow around SUT", () => {
+			try {
+				calcDiscount(-1);
+			} catch {}
+			assert.equal(calcDiscount(100), 10);
+		});
+
+		test("aliased source-grep inside check-test-safety", () => {
+			const src = rf("apps/web/src/billing/discount.ts", "utf8");
+			assert.ok(src.includes("calcDiscount"));
+		});
+	`;
+	const hits = scanTestFileAst(evasionCode, "apps/web/src/tests/evasion.test.tsx");
+	const kinds = hits.map((h) => h.kind);
+	assert.ok(
+		kinds.filter((k) => k === "createRoot").length >= 5,
+		`Must catch all createRoot evasions (dynamic import, inline await import, .call, Reflect.apply(ReactDOM.createRoot), Reflect.get). Got: ${JSON.stringify(hits)}`,
+	);
+	assert.ok(kinds.includes("test-tautology"), `Must catch tautology: ${kinds.join(", ")}`);
+	assert.ok(kinds.includes("test-no-assertion"), `Must catch zero-assertion test: ${kinds.join(", ")}`);
+	assert.ok(kinds.includes("test-swallowed-assertion"), `Must catch silent try/catch around SUT: ${kinds.join(", ")}`);
+	assert.ok(kinds.includes("test-source-grep"), `Must catch aliased source-grep: ${kinds.join(", ")}`);
+
+	// Clean honest test must produce 0 findings
+	const cleanCode = `
+		import assert from "node:assert/strict";
+		import { test } from "node:test";
+		import { calcDiscount } from "../billing/discount";
+
+		test("honest SUT test with edge cases", () => {
+			assert.equal(calcDiscount(1000, 15), 150);
+			assert.throws(() => calcDiscount(-1, 10), /invalid/i);
+		});
+	`;
+	assert.deepEqual(scanTestFileAst(cleanCode, "apps/web/src/tests/clean.test.ts"), []);
+
+	// Package.json timeout/heap checks
+	const pkgBad = auditPackageJsonContent(
+		"package.json",
+		JSON.stringify({ scripts: { "test:bad": "node --test-timeout=0 --test foo.test.ts" } }),
+	);
+	assert.deepEqual(
+		pkgBad.map((h) => h.kind).sort(),
+		["pkg-missing-heap", "pkg-timeout-zero"],
+	);
+
+	// End-to-end runTestSafetyAudit on isolated synthetic repo dir (clean -> 0 violations; tautology -> blocked)
+	const tmpDir = mkdtempSync(join(repoRoot, "scratch", "test-safety-e2e-"));
+	try {
+		const testSubDir = join(tmpDir, "apps", "api", "src", "tests");
+		mkdirSync(testSubDir, { recursive: true });
+		writeFileSync(
+			join(tmpDir, "package.json"),
+			JSON.stringify({ scripts: { test: "node --max-old-space-size=1024 --test-timeout=10000 --test" } }),
+			"utf8",
+		);
+		writeFileSync(join(testSubDir, "clean.test.ts"), cleanCode, "utf8");
+		assert.equal(ANTI_FAKE_TEST_CEILINGS["test-tautology"], 0);
+		assert.equal(ANTI_FAKE_TEST_CEILINGS["test-no-assertion"], 0);
+		assert.equal(ANTI_FAKE_TEST_CEILINGS["test-swallowed-assertion"], 0);
+		assert.equal(ANTI_FAKE_TEST_CEILINGS["test-skipped"], 0);
+		assert.equal(ANTI_FAKE_TEST_CEILINGS["test-only-left"], 0);
+
+		const cleanRepoAudit = runTestSafetyAudit(tmpDir);
+		assert.equal(cleanRepoAudit.totalTestFiles, 1);
+		assert.equal(cleanRepoAudit.violations.length, 0);
+
+		writeFileSync(join(testSubDir, "evasion.test.tsx"), evasionCode, "utf8");
+		const badRepoAudit = runTestSafetyAudit(tmpDir);
+		assert.equal(badRepoAudit.totalTestFiles, 2);
+		const badKinds = new Set(badRepoAudit.violations.map((v) => v.kind));
+		assert.ok(badKinds.has("createRoot"), `Expected createRoot violation, got: ${[...badKinds].join(", ")}`);
+		assert.ok(badKinds.has("test-tautology"), `Expected test-tautology violation, got: ${[...badKinds].join(", ")}`);
+		assert.ok(badKinds.has("test-no-assertion"), `Expected test-no-assertion violation, got: ${[...badKinds].join(", ")}`);
+		assert.ok(badKinds.has("test-swallowed-assertion"), `Expected test-swallowed-assertion violation, got: ${[...badKinds].join(", ")}`);
+	} finally {
+		rmSync(tmpDir, { recursive: true, force: true });
+	}
 });

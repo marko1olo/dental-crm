@@ -394,11 +394,15 @@ export function inspectLine(sample) {
 		}
 
 		// Проверка 6.5: Тихое проглатывание промисов и тест-сниффинг в боевом коде
-		if (/\.catch\s*\(\s*(?:\([^)]*\)|[a-zA-Z_$][\w$]*)\s*=>\s*(?:\{\s*\}|undefined|null)\s*\)/.test(currentCode)) {
+		if (
+			/\.catch\s*\(\s*(?:(?:\([^)]*\)|[a-zA-Z_$][\w$]*)\s*=>\s*(?:\{\s*\}|undefined|null|\[\s*\]|\(\s*\{\s*\}\s*\)|false|0|""|'')|function\s*(?:\w+\s*)?\([^)]*\)\s*\{\s*\})\s*\)/.test(
+				currentCode,
+			)
+		) {
 			defects.push({
 				rule: "MANDATE_8zr_SWALLOWED_PROMISE",
 				severity: "HIGH",
-				message: "Тихое проглатывание rejected Promise (.catch(() => {} / null / undefined)).",
+				message: "Тихое проглатывание rejected Promise (.catch(() => {} / null / undefined / [] / ({}) / false)).",
 			});
 		}
 		if (/\bwindow\.(alert|confirm|prompt)\s*\(/.test(currentCode)) {
@@ -423,6 +427,20 @@ export function inspectLine(sample) {
 				rule: "MANDATE_8be_CONTEXT_AS_ANY",
 				severity: "HIGH",
 				message: "В блоке обнаружен слепой каст 'as any'. Требуется строгая типизация.",
+			});
+		}
+		if (/\bas\s+(?:unknown|any)\s+as\b/i.test(contextCode) && !/\bas\s+(?:unknown|any)\s+as\b/i.test(currentCode)) {
+			defects.push({
+				rule: "MANDATE_8be_CONTEXT_DOUBLE_CAST",
+				severity: "HIGH",
+				message: "В блоке обнаружен двойной каст 'as unknown as ...'. Требуется строгая типизация.",
+			});
+		}
+		if (/\bas\s+never\b/.test(contextCode) && !/\bas\s+never\b/.test(currentCode)) {
+			defects.push({
+				rule: "MANDATE_8be_CONTEXT_AS_NEVER",
+				severity: "HIGH",
+				message: "В блоке обнаружен слепой каст 'as never'. Требуется честный тип.",
 			});
 		}
 		if (!isCanonicalMoneyFile && isRawMoneyMathCode(contextCode) && !isRawMoneyMathCode(currentCode)) {
@@ -1111,11 +1129,11 @@ export function auditDoors(rootDir, prng, sampleCount = 5) {
 			}
 
 			if (!routeMethod && factoryName) {
+				const factoryCfgPreview = lines.slice(i, Math.min(lines.length, i + 10)).join("\n");
+				const fMethodMatch = factoryCfgPreview.match(/method:\s*['"](GET|HEAD|POST|PUT|PATCH|DELETE)['"]/i);
 				if (factoryName === "defineTenantQuery") {
-					routeMethod = "GET";
+					routeMethod = fMethodMatch ? fMethodMatch[1].toUpperCase() : "GET";
 				} else {
-					const factoryCfgPreview = lines.slice(i, Math.min(lines.length, i + 10)).join("\n");
-					const fMethodMatch = factoryCfgPreview.match(/method:\s*['"](GET|POST|PUT|PATCH|DELETE)['"]/i);
 					routeMethod = fMethodMatch
 						? fMethodMatch[1].toUpperCase()
 						: factoryName === "defineTenantMutation" || factoryName === "defineWebhookRoute"
@@ -1190,7 +1208,7 @@ export function auditDoors(rootDir, prng, sampleCount = 5) {
 				(isProtectedStreamFactory && /\bpermission:\s*['"](?:public|legacy_public)[^'"]*['"]/.test(codeOnlyCall));
 			const isWebhookRoute = factoryName === "defineWebhookRoute" || WEBHOOK_ROUTE_PATTERN.test(routeUrl);
 
-			if (routeMethod === "GET") {
+			if (routeMethod === "GET" || factoryName === "defineTenantQuery") {
 				// WS-handshake (websocket: true) — не REST GET: сессия обязана резервировать
 				// квоту/аудит внутри guard до исходящего WS (speechLive, ROT-028 follow-up).
 				const isWebSocketRoute = /websocket\s*:\s*true/.test(codeOnlyCall);
@@ -1206,6 +1224,11 @@ export function auditDoors(rootDir, prng, sampleCount = 5) {
 					) || []
 				);
 				const getIssues = [];
+				if (factoryName === "defineTenantQuery" && ["PUT", "PATCH", "DELETE"].includes(routeMethod)) {
+					getIssues.push(
+						`defineTenantQuery использует мутирующий HTTP-метод ${routeMethod} в PG18 READ ONLY транзакции (используйте defineTenantMutation)`,
+					);
+				}
 				if (getMutationMatches.length > 0 && !isWebSocketRoute) {
 					getIssues.push("GET-роут выполняет мутацию БД (insert/update/delete), нарушая read-only семантику GET");
 				}
