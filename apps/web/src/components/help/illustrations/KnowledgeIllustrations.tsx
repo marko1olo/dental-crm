@@ -27,6 +27,7 @@ export type KnowledgeIllustrationId = (typeof KNOWLEDGE_ILLUSTRATION_IDS)[number
 
 export interface KnowledgeIllustrationProps {
 	readonly id: KnowledgeIllustrationId;
+	readonly activeStepNumber?: number | null | undefined;
 	readonly className?: string | undefined;
 }
 
@@ -48,10 +49,22 @@ interface CalloutBadgeProps {
 	readonly cx: number;
 	readonly cy: number;
 	readonly num: 1 | 2 | 3;
+	readonly active?: boolean | undefined;
 }
 
-const CalloutBadge: React.FC<CalloutBadgeProps> = ({ cx, cy, num }) => (
+const CalloutBadge: React.FC<CalloutBadgeProps> = ({ cx, cy, num, active = false }) => (
 	<g aria-hidden="true">
+		{active ? (
+			<circle
+				cx={cx}
+				cy={cy}
+				r={16}
+				fill="none"
+				stroke="var(--primary)"
+				strokeWidth={2}
+				opacity={0.45}
+			/>
+		) : null}
 		<circle
 			cx={cx}
 			cy={cy}
@@ -73,17 +86,27 @@ const CalloutBadge: React.FC<CalloutBadgeProps> = ({ cx, cy, num }) => (
 	</g>
 );
 
-function renderSchemeBody(id: KnowledgeIllustrationId, uid: string): React.ReactNode {
+function renderSchemeBody(
+	id: KnowledgeIllustrationId,
+	uid: string,
+	activeStepNumber?: number | null,
+): React.ReactNode {
+	const isActive = (num: 1 | 2 | 3) => activeStepNumber === num;
 	switch (id) {
 		case "quick_start":
 			return (
 				<g>
 					<rect x="20" y="20" width="96" height="180" rx="10" fill="var(--paper)" stroke="var(--line)" strokeWidth="1.5" />
-					<rect x="32" y="36" width="72" height="14" rx="4" fill="var(--primary-soft)" />
-					<rect x="32" y="60" width="72" height="12" rx="4" fill="var(--paper-soft)" stroke="var(--line)" />
-					<rect x="32" y="80" width="72" height="12" rx="4" fill="var(--paper-soft)" stroke="var(--line)" />
-					<rect x="32" y="100" width="72" height="12" rx="4" fill="var(--paper-soft)" stroke="var(--line)" />
-					<text x="68" y="46" textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--primary)">Разделы</text>
+					<rect x="30" y="34" width="76" height="18" rx="5" fill="var(--primary-soft)" />
+					<text x="68" y="46" textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--primary)">Смена</text>
+					<rect x="30" y="58" width="76" height="18" rx="5" fill="var(--paper-soft)" stroke="var(--line)" />
+					<text x="68" y="70" textAnchor="middle" fontSize="8.5" fill="var(--ink)">Записи</text>
+					<rect x="30" y="82" width="76" height="18" rx="5" fill="var(--paper-soft)" stroke="var(--line)" />
+					<text x="68" y="94" textAnchor="middle" fontSize="8.5" fill="var(--ink)">Пациенты</text>
+					<rect x="30" y="106" width="76" height="18" rx="5" fill="var(--paper-soft)" stroke="var(--line)" />
+					<text x="68" y="118" textAnchor="middle" fontSize="8.5" fill="var(--ink)">Снимки</text>
+					<rect x="30" y="130" width="76" height="18" rx="5" fill="var(--paper-soft)" stroke="var(--line)" />
+					<text x="68" y="142" textAnchor="middle" fontSize="8.5" fill="var(--ink)">Оплаты</text>
 
 					<rect x="132" y="20" width="408" height="36" rx="10" fill="var(--paper)" stroke="var(--line)" strokeWidth="1.5" />
 					<rect x="148" y="28" width="210" height="20" rx="6" fill="var(--paper-soft)" stroke="var(--primary)" strokeWidth="1.2" />
@@ -101,9 +124,9 @@ function renderSchemeBody(id: KnowledgeIllustrationId, uid: string): React.React
 					<rect x="148" y="142" width="376" height="42" rx="8" fill="var(--paper-soft)" stroke="var(--line)" strokeDasharray="4 3" />
 					<text x="160" y="167" fontSize="10" fill="var(--ink-muted)">Открытые задачи смены появляются здесь, а когда всё сделано — экран чист</text>
 
-					<CalloutBadge cx={32} cy={36} num={1} />
-					<CalloutBadge cx={358} cy={38} num={2} />
-					<CalloutBadge cx={524} cy={86} num={3} />
+					<CalloutBadge cx={32} cy={36} num={1} active={isActive(1)} />
+					<CalloutBadge cx={358} cy={38} num={2} active={isActive(2)} />
+					<CalloutBadge cx={524} cy={86} num={3} active={isActive(3)} />
 				</g>
 			);
 
@@ -500,6 +523,7 @@ function renderSchemeBody(id: KnowledgeIllustrationId, uid: string): React.React
 
 export const KnowledgeIllustration: React.FC<KnowledgeIllustrationProps> = React.memo(({
 	id,
+	activeStepNumber = null,
 	className = "",
 }) => {
 	const uid = useId().replace(/:/g, "");
@@ -508,8 +532,6 @@ export const KnowledgeIllustration: React.FC<KnowledgeIllustrationProps> = React
 	return (
 		<svg
 			viewBox="0 0 560 220"
-			width="100%"
-			height="auto"
 			role="img"
 			aria-label={label}
 			data-testid={`knowledge-illustration-${id}`}
@@ -533,7 +555,7 @@ export const KnowledgeIllustration: React.FC<KnowledgeIllustrationProps> = React
 			</defs>
 			<g clipPath={`url(#${uid}-frame)`}>
 				<rect x="0" y="0" width="560" height="220" fill="var(--paper-soft)" />
-				{renderSchemeBody(id, uid)}
+				{renderSchemeBody(id, uid, activeStepNumber)}
 			</g>
 		</svg>
 	);

@@ -1,13 +1,17 @@
 /**
  * apps/web/src/components/onboarding/roleOnboardingCatalog.ts
  *
- * Единый SSOT ролевых треков онбординга DENTE CRM (Wave W81, 08T §2).
- * - Ровно 3–4 шага на каждую ключевую роль (0 перегруза, 0 чужих модулей).
- * - В solo_doctor — ноль упоминаний координаторов, зарплат, ассистентов и сетей.
- * - Каждый шаг написан по стандарту dente-editorial-copy (заголовок до 5 слов + 1–2 предложения пользы).
- * - Каждый шаг связан с валидным targetView (navigateClinicHash) и существующей статьёй Базы знаний (articleId).
+ * Единый SSOT ролевых треков Онбординга 2.0 DENTE CRM (Wave W81, 08T §2.1).
+ * - 5–8 конкретных, насыщенных практикой рабочих сценариев на каждую роль (0 воды и 0 чужих модулей).
+ * - solo_doctor (8 шагов): ноль координаторов, зарплат, ассистентов врача, филиалов и ведомостей (8n).
+ * - doctor (7 шагов): ноль кассы, оплат и P&L (8n).
+ * - admin (7 шагов): ноль аналитики P&L (8n).
+ * - assistant (5 шагов): точный переход в журнал автоклавирования (#scanner?subTab=sterilization).
+ * - owner (7 шагов): канонические subTab (#settings/prices, #settings/staff, #settings/backup).
+ * - Каждый шаг связан с валидным targetView (buildAppViewHashUrl), articleId, хоткеем и targetSelector маячка.
  */
 
+import { buildAppViewHashUrl } from "../../router/hashRouteBus";
 import type { AppView } from "../../utils/routeUtils";
 import type { KnowledgeArticleId } from "../help/knowledgeArticlesData";
 
@@ -22,8 +26,11 @@ export interface RoleOnboardingStep {
 	readonly id: string;
 	readonly title: string;
 	readonly description: string;
+	readonly hotkey?: string | undefined;
 	readonly targetView: AppView;
 	readonly targetSubTab?: string | undefined;
+	readonly targetSelector?: string | undefined;
+	readonly beaconText?: string | undefined;
 	readonly articleId: KnowledgeArticleId;
 }
 
@@ -40,169 +47,366 @@ export const ROLE_ONBOARDING_TRACKS: Readonly<
 	solo_doctor: {
 		key: "solo_doctor",
 		roleLabel: "Соло-врач",
-		headline: "С чего начать в частном кабинете",
+		headline: "Освоение программы для частного кабинета",
 		steps: [
 			{
 				id: "solo_schedule",
-				title: "Настройте график работы",
-				description: "Укажите рабочие часы и длительность приёма, чтобы сразу открывать запись.",
+				title: "График работы и слоты",
+				description: "Настройте рабочие часы и длительность слотов, чтобы расписание сразу открывалось на нужный день.",
+				hotkey: "Space",
 				targetView: "schedule",
+				targetSelector: '[data-testid="schedule-view"], main',
+				beaconText: "Переключайте день, неделю и длительность приёма в верхней панели расписания.",
 				articleId: "schedule",
 			},
 			{
-				id: "solo_first_patient",
-				title: "Запишите первого пациента",
-				description: "Добавьте запись в свободное окно и откройте карту приёма без лишних полей.",
-				targetView: "patients",
+				id: "solo_quick_booking",
+				title: "Быстрая запись и Cito",
+				description: "Нажмите на свободное время для записи нового пациента или добавьте срочный приём Cito в окно.",
+				targetView: "schedule",
+				targetSelector: '[data-testid="schedule-new-appointment-btn"], [data-testid="schedule-view"], main',
+				beaconText: "Нажмите на свободный слот или кнопку новой записи, чтобы записать пациента за 5 секунд.",
+				articleId: "schedule",
+			},
+			{
+				id: "solo_emr_norm",
+				title: "Медкарта: норма и голос",
+				description: "Нажмите Shift+N для заполнения нормы сразу, затем надиктуйте жалобы и лечение голосом у кресла.",
+				hotkey: "Shift+N",
+				targetView: "visit",
+				targetSelector: '[data-testid="visit-workspace"], main',
+				beaconText: "Кнопка «Норма» (Shift+N) заполняет здоровые параметры сразу, черновик сохраняется сам.",
 				articleId: "medical_record",
 			},
 			{
-				id: "solo_formula_plan",
-				title: "Заполните формулу и план",
-				description: "Отметьте состояние зубов группой и соберите понятную смету для пациента.",
+				id: "solo_odontogram",
+				title: "Формула зубов и молочный прикус",
+				description: "Выделяйте зубы по одному или группой, отмечайте поверхности MODBL и переключайте детский прикус.",
+				hotkey: "1..8",
 				targetView: "visit",
+				targetSelector: '[data-testid="odontogram-section"], [data-testid="visit-workspace"], main',
+				beaconText: "Выделите несколько зубов сразу и примените состояние пакетом — отметка перейдёт в смету.",
 				articleId: "odontogram_plans",
 			},
 			{
-				id: "solo_cashbox_print",
-				title: "Проведите оплату и печать",
-				description: "Примите оплату наличными, картой или СБП и распечатайте нужные документы.",
+				id: "solo_plans",
+				title: "Три тарифа и печать сметы",
+				description: "Соберите Эконом, Оптимум и Премиум по этапам и распечатайте понятный план лечения клавишей Ctrl+P.",
+				hotkey: "Ctrl+P",
+				targetView: "visit",
+				targetSelector: '[data-testid="treatment-plan-panel"], [data-testid="visit-workspace"], main',
+				beaconText: "Сравните три варианта сметы с этапами и распечатайте выбранный тариф для пациента.",
+				articleId: "odontogram_plans",
+			},
+			{
+				id: "solo_imaging",
+				title: "Снимки, КЛКТ и очередь",
+				description: "Открывайте рентген и срезы в тёмном просмотрщике Darkroom, а спорные снимки привязывайте из очереди.",
+				hotkey: "F7",
+				targetView: "imaging",
+				targetSelector: '[data-testid="imaging-workspace"], main',
+				beaconText: "Непривязанные снимки ждут подтверждения в очереди — привяжите файл без создания дублей карты.",
+				articleId: "imaging_cbct",
+			},
+			{
+				id: "solo_cashbox",
+				title: "Касса, сплит и вычет 13%",
+				description: "Принимайте оплату наличными, картой, СБП или депозитом без ИНН физлица, оформляйте возврат и справку 13%.",
+				hotkey: "F9",
 				targetView: "finance",
+				targetSelector: '[data-testid="finance-workspace"], main',
+				beaconText: "Разделите счёт на несколько способов оплаты, закройте смену и распечатайте справку на вычет.",
 				articleId: "cashbox",
+			},
+			{
+				id: "solo_backup_helper",
+				title: "Голосовой помощник и копии",
+				description: "Ищите карты через Ctrl+K, давайте команды голосом и проверьте ежедневные шифрованные резервные копии.",
+				hotkey: "Ctrl+K",
+				targetView: "settings",
+				targetSubTab: "backup",
+				targetSelector: '[data-testid="settings-workspace"], main',
+				beaconText: "Выберите папку для ежедневных шифрованных копий, чтобы база работала даже без интернета.",
+				articleId: "lan_backup",
 			},
 		],
 	},
 	doctor: {
 		key: "doctor",
 		roleLabel: "Врач клиники",
-		headline: "С чего начать смену врача",
+		headline: "Освоение программы на смене врача",
 		steps: [
 			{
 				id: "doctor_shift",
-				title: "Откройте свою смену",
-				description: "Посмотрите записи на сегодня, ближайших пациентов и открытые задачи.",
+				title: "Смена и очередь пациентов",
+				description: "Проверьте записи на сегодня, статусы прибытия и начните приём выбранного пациента клавишей Space.",
+				hotkey: "Space",
 				targetView: "schedule",
+				targetSelector: '[data-testid="schedule-view"], main',
+				beaconText: "Нажмите на карточку прибывшего пациента или Space, чтобы сразу открыть его визит.",
 				articleId: "schedule",
 			},
 			{
 				id: "doctor_emr",
-				title: "Ведите приём без рутины",
-				description: "Включите норму по умолчанию и надиктуйте дневник голосом у кресла.",
+				title: "Медкарта: норма и диктовка",
+				description: "Включите физиологическую норму клавишей Shift+N и надиктуйте дневник голосом без ручного набора.",
+				hotkey: "Shift+N",
 				targetView: "visit",
+				targetSelector: '[data-testid="visit-workspace"], main',
+				beaconText: "Норма заполняет базовый осмотр сразу — уточните только жалобы, диагноз и лечение.",
 				articleId: "medical_record",
 			},
 			{
-				id: "doctor_plan",
-				title: "Соберите план лечения",
-				description: "Сравните три варианта сметы по этапам и покажите пациенту на экране или бумаге.",
+				id: "doctor_odontogram",
+				title: "Формула и пакетные отметки",
+				description: "Выделяйте группу зубов на одонтограмме, отмечайте поверхности и переключайте молочный прикус.",
+				hotkey: "1..8",
 				targetView: "visit",
+				targetSelector: '[data-testid="odontogram-section"], [data-testid="visit-workspace"], main',
+				beaconText: "Выберите несколько зубов и назначьте состояние пакетом — позиции сразу появятся в плане.",
+				articleId: "odontogram_plans",
+			},
+			{
+				id: "doctor_plans",
+				title: "Три тарифа и согласование",
+				description: "Сравните три варианта сметы по этапам на экране и распечатайте согласованный план клавишей Ctrl+P.",
+				hotkey: "Ctrl+P",
+				targetView: "visit",
+				targetSelector: '[data-testid="treatment-plan-panel"], [data-testid="visit-workspace"], main',
+				beaconText: "Покажите пациенту Эконом, Оптимум и Премиум — итоговая сумма пересчитается сама.",
 				articleId: "odontogram_plans",
 			},
 			{
 				id: "doctor_imaging",
-				title: "Работайте со снимками и КЛКТ",
-				description: "Откройте снимок зуба или панораму, сделайте замеры и отправьте пациента в кассу.",
+				title: "Снимки, КЛКТ и линейка",
+				description: "Откройте 3D-срезы и панораму в Darkroom, измерьте высоту кости до канала и привяжите снимок к зубу.",
+				hotkey: "F7",
 				targetView: "imaging",
+				targetSelector: '[data-testid="imaging-workspace"], main',
+				beaconText: "Откройте снимок в тёмном просмотрщике и сохраните замеры кости в истории визита.",
 				articleId: "imaging_cbct",
+			},
+			{
+				id: "doctor_lab",
+				title: "Наряды в лабораторию VITA",
+				description: "Оформите наряд технику с оттенком по шкале VITA, фотопротоколом и контролем даты примерки.",
+				hotkey: "Ctrl+L",
+				targetView: "lab",
+				targetSelector: '[data-testid="dental-lab-workspace"], main',
+				beaconText: "Укажите номера зубов, оттенок VITA и дату примерки — просрочка появится в задачах заранее.",
+				articleId: "dental_lab",
+			},
+			{
+				id: "doctor_docs_ai",
+				title: "Документы и ассистент с откатом",
+				description: "Печатайте согласия и выписку по F12, а рутинные правки поручайте ИИ-ассистенту с кнопкой отката.",
+				hotkey: "F12",
+				targetView: "documents",
+				targetSelector: '[data-testid="documents-workspace"], main',
+				beaconText: "По F12 открывается печать комплекта документов, а любой шаг ассистента можно откатить.",
+				articleId: "ai_copilot",
 			},
 		],
 	},
 	admin: {
 		key: "admin",
 		roleLabel: "Администратор",
-		headline: "С чего начать смену на стойке",
+		headline: "Освоение программы на стойке",
 		steps: [
 			{
 				id: "admin_booking",
-				title: "Запишите и подтвердите визит",
-				description: "Найдите свободное окно врача в расписании и отправьте пациенту напоминание.",
+				title: "Запись, перенос и ожидание",
+				description: "Записывайте на свободные окна, переносите визиты перетаскиванием и ведите лист ожидания.",
+				hotkey: "Space",
 				targetView: "schedule",
+				targetSelector: '[data-testid="schedule-view"], main',
+				beaconText: "Перетащите карточку на соседнее время для переноса или откройте лист ожидания.",
+				articleId: "schedule",
+			},
+			{
+				id: "admin_cito_confirm",
+				title: "Срочный Cito и подтверждения",
+				description: "Добавляйте пациентов с острой болью в ближайшее окно и отмечайте подтверждённые визиты.",
+				targetView: "schedule",
+				targetSelector: '[data-testid="schedule-view"], main',
+				beaconText: "Отмечайте подтверждение визита в карточке, чтобы врач видел готовность очереди.",
 				articleId: "schedule",
 			},
 			{
 				id: "admin_card_docs",
-				title: "Оформите карту и согласия",
-				description: "Заполните контакты пациента и распечатайте договор с согласием на лечение.",
+				title: "Карта, договор и пакет ИДС",
+				description: "Оформите контакты пациента и распечатайте договор с информированным согласием клавишей F12.",
+				hotkey: "F12",
 				targetView: "documents",
+				targetSelector: '[data-testid="documents-workspace"], main',
+				beaconText: "Реквизиты клиники и данные пациента подставляются в договор и согласия автоматически.",
 				articleId: "medical_record",
 			},
 			{
-				id: "admin_cashbox",
-				title: "Примите оплату в кассе",
-				description: "Проведите оплату наличными, картой, СБП или депозитом и при необходимости оформите возврат.",
+				id: "admin_cashbox_split",
+				title: "Сплит-оплата без ИНН физлиц",
+				description: "Разделяйте чек между наличными, картой, СБП и депозитом по F9 — ИНН у физлица не требуется.",
+				hotkey: "F9",
 				targetView: "finance",
+				targetSelector: '[data-testid="finance-workspace"], main',
+				beaconText: "Выберите один или несколько способов оплаты и сверьте итог перед печатью чека.",
+				articleId: "cashbox",
+			},
+			{
+				id: "admin_refund_tax",
+				title: "Возврат на карту и вычет 13%",
+				description: "Оформляйте возврат из исходного чека без перекоса ящика и печатайте справку на налоговый вычет.",
+				targetView: "finance",
+				targetSelector: '[data-testid="finance-workspace"], main',
+				beaconText: "Безналичный возврат вернётся на карту и не затронет остаток наличных в ящике.",
 				articleId: "cashbox",
 			},
 			{
 				id: "admin_close_shift",
-				title: "Закройте смену за минуту",
-				description: "Сверьте итог по наличным и безналу в конце дня и сохраните кассовый отчёт.",
+				title: "Закрытие кассовой смены",
+				description: "Сверьте наличные в ящике с итогом за день, проверьте зависшие визиты и сохраните отчёт смены.",
 				targetView: "finance",
+				targetSelector: '[data-testid="finance-workspace"], main',
+				beaconText: "Сверьте наличные и безнал за день и закройте кассовую смену одной операцией.",
 				articleId: "cashbox",
+			},
+			{
+				id: "admin_search_ai",
+				title: "Быстрый поиск и ассистент",
+				description: "Находите карту по фамилии или телефону через Ctrl+K и используйте ассистента для подбора свободных окон.",
+				hotkey: "Ctrl+K",
+				targetView: "shift",
+				targetSelector: '[data-testid="shift-workspace"], main',
+				beaconText: "Нажмите Ctrl+K на любом экране, чтобы мгновенно найти пациента или нужное действие.",
+				articleId: "ai_copilot",
 			},
 		],
 	},
 	assistant: {
 		key: "assistant",
 		roleLabel: "Ассистент и старшая медсестра",
-		headline: "С чего начать подготовку кабинета",
+		headline: "Освоение программы в кабинете и стерилизационной",
 		steps: [
 			{
 				id: "assistant_chair_schedule",
-				title: "Проверьте расписание кресла",
-				description: "Посмотрите список процедур на смену, чтобы подготовить инструменты и материалы заранее.",
+				title: "Расписание кресла и набор",
+				description: "Посмотрите процедуры на ближайшую смену, чтобы заранее подготовить лотки и расходники.",
 				targetView: "schedule",
+				targetSelector: '[data-testid="schedule-view"], main',
+				beaconText: "Откройте колонку своего кресла, чтобы видеть порядок приёмов и подготовить наборы заранее.",
 				articleId: "schedule",
 			},
 			{
 				id: "assistant_autoclave",
-				title: "Проведите цикл автоклава пакетом",
-				description: "Отметьте всю партию инструментов одной записью в журнале автоклавирования.",
+				title: "Пакетный цикл автоклава",
+				description: "Отметьте всю партию стерильных пакетов одной записью в журнале автоклавирования после проверки индикатора.",
 				targetView: "scanner",
+				targetSubTab: "sterilization",
+				targetSelector: '[data-testid="sanpin-sterilization-journal"], main',
+				beaconText: "Здесь открыт журнал автоклавирования: отметьте всю партию инструментов одной записью.",
 				articleId: "warehouse_sanpin",
 			},
 			{
-				id: "assistant_inventory",
-				title: "Проверьте остатки расходников",
-				description: "Посмотрите материалы с низким остатком и внесите приход по свежей накладной.",
+				id: "assistant_inventory_receipt",
+				title: "Остатки и приход накладной",
+				description: "Проверьте материалы с низким остатком и внесите поставку с номером партии и сроком годности.",
+				hotkey: "F8",
 				targetView: "inventory",
+				targetSelector: '[data-testid="inventory-workspace"], main',
+				beaconText: "Внесите приход по накладной — система автоматически списывает партии с ближайшим сроком.",
 				articleId: "warehouse_sanpin",
+			},
+			{
+				id: "assistant_bom_writeoff",
+				title: "Тихое списание по техкарте",
+				description: "Расходники списываются в фоне после приёма. Минусовой остаток не останавливает врача — внесите приход позже.",
+				targetView: "inventory",
+				targetSelector: '[data-testid="inventory-workspace"], main',
+				beaconText: "Материалы с минусовым остатком подсвечены спокойно: скорректируйте их в конце смены.",
+				articleId: "warehouse_sanpin",
+			},
+			{
+				id: "assistant_unmatched_scans",
+				title: "Очередь непривязанных снимков",
+				description: "Сверяйте ФИО и год рождения у входящих рентгенов в очереди, чтобы привязать их к верной карте.",
+				hotkey: "F7",
+				targetView: "imaging",
+				targetSelector: '[data-testid="imaging-workspace"], main',
+				beaconText: "Откройте вкладку входящих снимков и привяжите спорные файлы к нужной карте пациента.",
+				articleId: "imaging_cbct",
 			},
 		],
 	},
 	owner: {
 		key: "owner",
 		roleLabel: "Руководитель и главврач",
-		headline: "С чего начать запуск клиники",
+		headline: "Освоение программы для управления клиникой",
 		steps: [
 			{
 				id: "owner_pricelist_team",
-				title: "Загрузите прайс и команду",
-				description: "Добавьте врачей, кабинеты и актуальные цены услуг. После этого можно сразу записывать пациентов.",
+				title: "Прайс-лист, кресла и команда",
+				description: "Загрузите актуальный прейскурант и добавьте врачей. После этого можно сразу записывать пациентов и считать смету.",
 				targetView: "settings",
-				targetSubTab: "pricelist",
+				targetSubTab: "prices",
+				targetSelector: '[data-testid="settings-workspace"], main',
+				beaconText: "Здесь настраивается прейскурант клиники — цены сразу появятся в планах лечения и кассе.",
 				articleId: "quick_start",
 			},
 			{
-				id: "owner_analytics",
-				title: "Контролируйте выручку и загрузку",
-				description: "Смотрите живую сводку по креслам, среднему чеку и возвратам на одном экране.",
+				id: "owner_rbac_roles",
+				title: "Права доступа по ролям",
+				description: "Настройте 12 ролей сотрудников: закройте финансовую сводку от ролей, которым она не нужна в работе.",
+				targetView: "settings",
+				targetSubTab: "staff",
+				targetSelector: '[data-testid="settings-workspace"], main',
+				beaconText: "Назначьте каждому сотруднику свою роль, чтобы скрыть лишние экраны и выручку.",
+				articleId: "analytics_payroll",
+			},
+			{
+				id: "owner_revenue_load",
+				title: "Выручка, загрузка и возвраты",
+				description: "Контролируйте чистую выручку, загрузку кресел и возвраты из кассовых смен на одном экране.",
 				targetView: "analytics",
+				targetSelector: '[data-testid="analytics-workspace"], main',
+				beaconText: "Сводка обновляется прямо из проведённых кассовых смен и расписания кресел.",
 				articleId: "analytics_payroll",
 			},
 			{
 				id: "owner_payroll",
-				title: "Настройте расчёт зарплат",
-				description: "Задайте проценты врачей, вычеты за лабораторию и правила учёта авансов.",
+				title: "Сдельная зарплата врачей",
+				description: "Задайте проценты врачей, правила скидок, лабораторные вычеты и перенос авансов в ведомости.",
 				targetView: "analytics",
+				targetSelector: '[data-testid="analytics-workspace"], main',
+				beaconText: "Ведомость учитывает оплаченные услуги, наряды лаборатории, аренду кресла и авансы.",
 				articleId: "analytics_payroll",
 			},
 			{
-				id: "owner_lan_backup",
-				title: "Настройте сеть и бэкапы",
-				description: "Подключите второй компьютер по Wi-Fi и проверьте расписание резервных копий.",
+				id: "owner_ops_control",
+				title: "Склад, лаборатория и задачи",
+				description: "Следите за остатками расходников, сроками примерок в лаборатории и открытыми задачами клиники.",
+				targetView: "inventory",
+				targetSelector: '[data-testid="inventory-workspace"], main',
+				beaconText: "Проверьте критические остатки и просроченные работы в одном рабочем контуре.",
+				articleId: "warehouse_sanpin",
+			},
+			{
+				id: "owner_lan_wifi",
+				title: "Сеть кабинетов по Wi-Fi",
+				description: "Подключите компьютеры кабинетов и планшеты по QR-коду или 6-значному PIN с автономной работой без интернета.",
 				targetView: "settings",
 				targetSubTab: "clinic",
+				targetSelector: '[data-testid="settings-workspace"], main',
+				beaconText: "Сформируйте QR-код подключения, чтобы связать кабинеты в единой локальной сети клиники.",
+				articleId: "lan_backup",
+			},
+			{
+				id: "owner_backups",
+				title: "Ежедневные шифрованные копии",
+				description: "Настройте автоматическое сохранение шифрованной резервной копии базы на внешний диск или в сетевую папку.",
+				targetView: "settings",
+				targetSubTab: "backup",
+				targetSelector: '[data-testid="settings-workspace"], main',
+				beaconText: "Проверьте расписание резервных копий и сделайте тестовую выгрузку архива.",
 				articleId: "lan_backup",
 			},
 		],
@@ -259,7 +463,23 @@ export function getRoleOnboardingTrack(
 }
 
 export function buildOnboardingStepTargetHash(step: RoleOnboardingStep): string {
-	return step.targetView === "settings" && step.targetSubTab
-		? `#settings/${step.targetSubTab}`
-		: `#${step.targetView}`;
+	return buildAppViewHashUrl({
+		view: step.targetView,
+		...(step.targetSubTab ? { subTab: step.targetSubTab } : {}),
+	});
+}
+
+export function pluralizeOnboardingSteps(count: number): string {
+	const abs = Math.abs(count) % 100;
+	const mod10 = abs % 10;
+	if (abs >= 11 && abs <= 19) {
+		return `${count} шагов`;
+	}
+	if (mod10 === 1) {
+		return `${count} шаг`;
+	}
+	if (mod10 >= 2 && mod10 <= 4) {
+		return `${count} шага`;
+	}
+	return `${count} шагов`;
 }

@@ -1,21 +1,21 @@
 /**
  * DENTE CRM — Clinical Guidance Host Container
  *
- * Authority: .agents/THE_HAMMER_MASTER_PROMPT.md & Rule 7 Universal 3-Tier Architecture
+ * Authority: .agents/THE_HAMMER_MASTER_PROMPT.md & Wave 08T (W81/W82 Onboarding 2.0 + KB 2.0)
  *
  * Orchestrates:
  * 1. Global Keyboard Shortcuts Modal Overlay (? / F1)
- * 2. Contextual Clinical Help Drawer (Slide-Over Tier 2 Warm Context)
- *
- * Guarantees:
- * - 0 intrusive blocking popups on page load
- * - 1-click on-demand toggle
- * - Event-bus decoupled integration (dente:open-shortcuts-overlay, dente:open-help, dente:close-modals)
+ * 2. Contextual Clinical Help Drawer (Slide-Over Tier 2 Warm Context, React.lazy)
+ * 3. Welcome Slideshow Modal (Layer 1 — skippable visual overview on real WebP screens, React.lazy)
+ * 4. Soft Screen Beacon (Layer 3a — non-blocking gentle highlight without dark backdrop)
+ * 5. Contextual Screen Hint (Layer 3b — compact non-intrusive screen tip, suppressed when Beacon/Copilot/Modal/Drawer open)
  */
 
-import React, { Suspense, useEffect, useRef } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import { lazyWithRetry } from "../../lib/lazyWithRetry";
 import { useAppStore } from "../../store/appStore";
+import { useSettingsStore } from "../../store/settingsStore";
+import { useUiSurfaceStore } from "../../store/uiSurfaceStore";
 import { DoctorClinicalTrainingTour } from "../workspace/DoctorClinicalTrainingTour";
 import { ClinicalGuidanceModal } from "./ClinicalGuidanceModal";
 import { useShallow } from "zustand/react/shallow";
@@ -26,10 +26,35 @@ import { getCachedActiveStaffUser } from "../../lib/offlineStorage";
 import { useWorkspaceProfile } from "../../hooks/useWorkspaceProfile";
 import { useOnboardingMyProgressQuery } from "../../features/settings-onboarding/onboarding/useOnboardingV2Queries";
 import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
+import {
+	getClinicHashRouteSnapshot,
+	subscribeClinicHashRoute,
+} from "../../router/hashRouteBus";
+import type { AppView } from "../../utils/routeUtils";
+import {
+	SoftScreenBeacon,
+	getActiveSoftScreenBeacon,
+	subscribeSoftScreenBeacon,
+} from "../onboarding/SoftScreenBeacon";
+import { ContextualScreenHint } from "../onboarding/ContextualScreenHint";
 
 const HelpDrawer = lazyWithRetry(() =>
 	import("../common/HelpDrawer").then((m) => ({ default: m.HelpDrawer })),
 );
+
+const WelcomeSlideshowModal = lazyWithRetry(() =>
+	import("../onboarding/WelcomeSlideshowModal").then((m) => ({
+		default: m.WelcomeSlideshowModal,
+	})),
+);
+
+function isCopilotSurfaceVisibleInDom(): boolean {
+	if (typeof document === "undefined") return false;
+	return (
+		document.body.classList.contains("copilot-open") ||
+		document.body.classList.contains("copilot-studio-open")
+	);
+}
 
 export const ClinicalGuidanceHost: React.FC = React.memo(() => {
 	const {
@@ -39,13 +64,69 @@ export const ClinicalGuidanceHost: React.FC = React.memo(() => {
 		setHelpDrawerOpen,
 		activeHelpDrawerTab,
 		setActiveHelpDrawerTab,
-	} = useAppStore(useShallow((s) => ({ isShortcutsModalOpen: s.isShortcutsModalOpen, setShortcutsModalOpen: s.setShortcutsModalOpen, isHelpDrawerOpen: s.isHelpDrawerOpen, setHelpDrawerOpen: s.setHelpDrawerOpen, activeHelpDrawerTab: s.activeHelpDrawerTab, setActiveHelpDrawerTab: s.setActiveHelpDrawerTab })));
+		selectedWorkspaceRole,
+	} = useAppStore(
+		useShallow((s) => ({
+			isShortcutsModalOpen: s.isShortcutsModalOpen,
+			setShortcutsModalOpen: s.setShortcutsModalOpen,
+			isHelpDrawerOpen: s.isHelpDrawerOpen,
+			setHelpDrawerOpen: s.setHelpDrawerOpen,
+			activeHelpDrawerTab: s.activeHelpDrawerTab,
+			setActiveHelpDrawerTab: s.setActiveHelpDrawerTab,
+			selectedWorkspaceRole: s.selectedWorkspaceRole,
+		})),
+	);
+
+	const clinicMode = useSettingsStore((s) => s.clinicMode);
+	const activeModal = useModalOrchestratorStore((s) => s.active);
+	const activeDrawer = useUiSurfaceStore((s) => s.activeDrawer);
+	const primaryModal = useUiSurfaceStore((s) => s.primaryModal);
+	const [isSlideshowOpen, setIsSlideshowOpen] = useState(false);
+	const [isBeaconActive, setIsBeaconActive] = useState(() => Boolean(getActiveSoftScreenBeacon()));
+	const [isCopilotOpen, setIsCopilotOpen] = useState(() => isCopilotSurfaceVisibleInDom());
+	const [slideshowRoleOverride, setSlideshowRoleOverride] = useState<string | undefined>(undefined);
+	const [slideshowClinicModeOverride, setSlideshowClinicModeOverride] = useState<string | undefined>(
+		undefined,
+	);
+	const [activeView, setActiveView] = useState<AppView>(() => getClinicHashRouteSnapshot().appView);
 
 	const welcomeCheckedRef = useRef(false);
 	const workspaceProfile = useWorkspaceProfile();
 	const hasStaffSession = Boolean(safeLocalStorageGetItem(DENTE_STAFF_TOKEN_KEY));
 	const isDemo = isDemoShowcaseMode();
 	const myProgressQuery = useOnboardingMyProgressQuery(hasStaffSession && !isDemo);
+
+	useEffect(() => {
+		return subscribeClinicHashRoute((snapshot) => {
+			setActiveView(snapshot.appView);
+		});
+	}, []);
+
+	useEffect(() => {
+		return subscribeSoftScreenBeacon((req) => {
+			setIsBeaconActive(Boolean(req));
+		});
+	}, []);
+
+	useEffect(() => {
+		const unsubOpen = onClinicEvent("copilot:open", () => setIsCopilotOpen(true));
+		const unsubClose = onClinicEvent("copilot:close", () => setIsCopilotOpen(false));
+		let observer: MutationObserver | null = null;
+		if (typeof document !== "undefined" && typeof MutationObserver !== "undefined") {
+			observer = new MutationObserver(() => {
+				setIsCopilotOpen(isCopilotSurfaceVisibleInDom());
+			});
+			observer.observe(document.body, {
+				attributes: true,
+				attributeFilter: ["class"],
+			});
+		}
+		return () => {
+			unsubOpen();
+			unsubClose();
+			observer?.disconnect();
+		};
+	}, []);
 
 	useEffect(() => {
 		if (welcomeCheckedRef.current || isDemo || !hasStaffSession) return;
@@ -63,8 +144,8 @@ export const ClinicalGuidanceHost: React.FC = React.memo(() => {
 		if (userRole === "owner" && !workspaceProfile.onboardingCompleted) {
 			return;
 		}
-		const activeModal = useModalOrchestratorStore.getState().active;
-		if (activeModal) return;
+		const currentActiveModal = useModalOrchestratorStore.getState().active;
+		if (currentActiveModal) return;
 		welcomeCheckedRef.current = true;
 		useModalOrchestratorStore.getState().open({
 			kind: "role_welcome",
@@ -74,10 +155,10 @@ export const ClinicalGuidanceHost: React.FC = React.memo(() => {
 		});
 	}, [hasStaffSession, isDemo, myProgressQuery.data, workspaceProfile.onboardingCompleted, workspaceProfile.workspacePreset]);
 
-	// Global event listeners (KnowledgeBaseHubModal is mounted once via DirectKnowledgeBaseLauncher in AppShell)
 	useEffect(() => {
 		const handleOpenShortcuts = () => {
 			setHelpDrawerOpen(false);
+			setIsSlideshowOpen(false);
 			setShortcutsModalOpen(true);
 		};
 
@@ -86,24 +167,47 @@ export const ClinicalGuidanceHost: React.FC = React.memo(() => {
 				setActiveHelpDrawerTab(detail.tab);
 			}
 			setShortcutsModalOpen(false);
+			setIsSlideshowOpen(false);
 			setHelpDrawerOpen(true);
+		};
+
+		const handleOpenSlideshow = (detail: { readonly role?: string | undefined; readonly clinicMode?: string | undefined } | undefined) => {
+			setShortcutsModalOpen(false);
+			setHelpDrawerOpen(false);
+			setSlideshowRoleOverride(detail?.role);
+			setSlideshowClinicModeOverride(detail?.clinicMode);
+			setIsSlideshowOpen(true);
 		};
 
 		const handleCloseModals = () => {
 			setShortcutsModalOpen(false);
 			setHelpDrawerOpen(false);
+			setIsSlideshowOpen(false);
 		};
 
 		const unsubClinicEv_0 = onClinicEvent("ui:open-shortcuts", () => { handleOpenShortcuts(); });
 		const unsubClinicEv_help = onClinicEvent("ui:open-help", handleOpenHelp);
+		const unsubClinicEv_slideshow = onClinicEvent("ui:open-welcome-slideshow", handleOpenSlideshow);
 		const unsubClinicEv_1 = onClinicEvent("ui:close-modals", () => { handleCloseModals(); });
 
 		return () => {
 			unsubClinicEv_0();
 			unsubClinicEv_help();
+			unsubClinicEv_slideshow();
 			unsubClinicEv_1();
 		};
 	}, [setShortcutsModalOpen, setHelpDrawerOpen, setActiveHelpDrawerTab]);
+
+	const hintsSuppressed = Boolean(
+		activeModal ||
+			primaryModal ||
+			activeDrawer ||
+			isShortcutsModalOpen ||
+			isHelpDrawerOpen ||
+			isSlideshowOpen ||
+			isBeaconActive ||
+			isCopilotOpen,
+	);
 
 	return (
 		<>
@@ -139,6 +243,20 @@ export const ClinicalGuidanceHost: React.FC = React.memo(() => {
 					/>
 				</Suspense>
 			) : null}
+
+			{isSlideshowOpen ? (
+				<Suspense fallback={null}>
+					<WelcomeSlideshowModal
+						open={isSlideshowOpen}
+						onClose={() => setIsSlideshowOpen(false)}
+						role={slideshowRoleOverride ?? selectedWorkspaceRole ?? "doctor"}
+						clinicMode={slideshowClinicModeOverride ?? clinicMode ?? workspaceProfile.workspacePreset}
+					/>
+				</Suspense>
+			) : null}
+
+			<SoftScreenBeacon />
+			<ContextualScreenHint activeView={activeView} suppressed={hintsSuppressed} />
 
 			<DoctorClinicalTrainingTour />
 		</>

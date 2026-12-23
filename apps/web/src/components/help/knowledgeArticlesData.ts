@@ -11,6 +11,7 @@
 
 import type { AppView } from "../../utils/routeUtils";
 import type { ClinicalGuideTab } from "./clinicalHelpCatalog";
+import type { KnowledgeScreenCallout } from "./illustrations/AnnotatedScreenIllustration";
 import type { KnowledgeIllustrationId } from "./illustrations/KnowledgeIllustrations";
 
 export type KnowledgeArticleRole = "doctor" | "admin" | "assistant" | "owner";
@@ -36,8 +37,11 @@ export interface KnowledgeArticle {
 	readonly readTimeLabel: "1 мин" | "2 мин";
 	readonly title: string;
 	readonly shortTitle: string;
+	readonly navSummary: string;
 	readonly summary: string;
 	readonly illustrationId: KnowledgeIllustrationId;
+	readonly callouts: readonly KnowledgeScreenCallout[];
+	readonly assistantPrompt: string;
 	readonly steps: readonly KnowledgeArticleStep[];
 	readonly troubleshooting: readonly KnowledgeTroubleshootingItem[];
 	readonly targetView: AppView;
@@ -57,7 +61,7 @@ export const KNOWLEDGE_ROLE_FILTERS: readonly {
 	{ value: "doctor", label: "Врач", shortLabel: "Врач" },
 	{ value: "admin", label: "Администратор", shortLabel: "Админ" },
 	{ value: "assistant", label: "Ассистент", shortLabel: "Ассистент" },
-	{ value: "owner", label: "Руководитель", shortLabel: "Рук." },
+	{ value: "owner", label: "Руководитель", shortLabel: "Владелец" },
 ];
 
 export const ILLUSTRATED_KB_ARTICLES: readonly KnowledgeArticle[] = [
@@ -69,9 +73,16 @@ export const ILLUSTRATED_KB_ARTICLES: readonly KnowledgeArticle[] = [
 		readTimeLabel: "1 мин",
 		title: "Быстрый старт и рабочая панель",
 		shortTitle: "Быстрый старт",
+		navSummary: "Меню роли, поиск и сводка дня",
 		summary:
 			"Помогает сориентироваться в программе за минуту: переключить рабочий раздел, найти карту пациента по фамилии или телефону и открыть справку или ассистента.",
 		illustrationId: "quick_start",
+		callouts: [
+			{ number: 1, xPct: 16.5, yPct: 24, label: "Боковое меню роли", hint: "Показаны только разделы вашей роли без лишних вкладок" },
+			{ number: 2, xPct: 58, yPct: 5.5, label: "Быстрый поиск Ctrl+K", hint: "Ищет пациента по фамилии, телефону или названию действия" },
+			{ number: 3, xPct: 95.5, yPct: 5.5, label: "Справка F1 и ассистент", hint: "Открывают инструкцию по текущему экрану или голосовой ввод" },
+		],
+		assistantPrompt: "Объясни, как быстро переключать разделы, искать пациента через Ctrl+K и смотреть задачи на смену.",
 		steps: [
 			{
 				number: 1,
@@ -116,9 +127,16 @@ export const ILLUSTRATED_KB_ARTICLES: readonly KnowledgeArticle[] = [
 		readTimeLabel: "2 мин",
 		title: "Расписание и приём пациентов",
 		shortTitle: "Расписание",
+		navSummary: "Сетка кресел, перенос и Cito",
 		summary:
 			"Упорядочивает поток пациентов по креслам и врачам: вы записываете на свободное окно за 5 секунд, переносите визиты и ведёте лист ожидания.",
 		illustrationId: "schedule",
+		callouts: [
+			{ number: 1, xPct: 32, yPct: 14, label: "Выбор дня и вида сетки", hint: "Переключайте день, неделю и кресла на одном экране" },
+			{ number: 2, xPct: 45, yPct: 50, label: "Карточка приёма и статусы", hint: "Нажмите на слот для записи или начните приём клавишей Space" },
+			{ number: 3, xPct: 91, yPct: 14, label: "Новая запись и лист ожидания", hint: "Записывайте на свободное окно или переносите визит перетаскиванием" },
+		],
+		assistantPrompt: "Подскажи, как быстро перенести запись в расписании, записать пациента по Cito и добавить в лист ожидания.",
 		steps: [
 			{
 				number: 1,
@@ -163,9 +181,16 @@ export const ILLUSTRATED_KB_ARTICLES: readonly KnowledgeArticle[] = [
 		readTimeLabel: "2 мин",
 		title: "Карта приёма, норма и голосовая диктовка",
 		shortTitle: "Медкарта и голос",
+		navSummary: "Норма Shift+N, диктовка и печать",
 		summary:
 			"Сокращает заполнение дневника у кресла: здоровые параметры выставляются сразу, текст можно продиктовать голосом, а согласия и выписки уходят на печать по F12.",
 		illustrationId: "medical_record",
+		callouts: [
+			{ number: 1, xPct: 28, yPct: 15, label: "Шапка пациента и риск-отметки", hint: "Контакты и медицинские пометки видны сразу при открытии приёма" },
+			{ number: 2, xPct: 64, yPct: 28, label: "Кнопка «Норма» и дневник", hint: "Клавиша Shift+N выставляет физиологическую норму, остаётся дописать жалобы" },
+			{ number: 3, xPct: 84, yPct: 15, label: "Голосовая диктовка и печать F12", hint: "Диктуйте приём голосом, а согласия и выписку печатайте по F12" },
+		],
+		assistantPrompt: "Покажи, как быстро заполнить медкарту через норму Shift+N, надиктовать дневник голосом и распечатать согласия по F12.",
 		steps: [
 			{
 				number: 1,
@@ -210,9 +235,16 @@ export const ILLUSTRATED_KB_ARTICLES: readonly KnowledgeArticle[] = [
 		readTimeLabel: "2 мин",
 		title: "Одонтограмма и 3-тарифный план лечения",
 		shortTitle: "Формула и планы",
+		navSummary: "Мультивыбор зубов и три тарифа",
 		summary:
 			"Связывает осмотр с понятной сметой: вы отмечаете диагнозы по одному зубу или группой, а затем собираете до трёх вариантов лечения по этапам.",
 		illustrationId: "odontogram_plans",
+		callouts: [
+			{ number: 1, xPct: 38, yPct: 38, label: "Этапы и сметы лечения", hint: "Группируйте процедуры по этапам и отмечайте согласованные позиции" },
+			{ number: 2, xPct: 62, yPct: 38, label: "Сравнение тарифов", hint: "Сравнивайте Эконом, Оптимум и Премиум с учётом скидки" },
+			{ number: 3, xPct: 85, yPct: 16, label: "Печать и согласование плана", hint: "Выдайте пациенту печатную смету или отправьте на оплату" },
+		],
+		assistantPrompt: "Объясни, как отметить несколько зубов пакетом на одонтограмме и собрать 3-тарифный план лечения.",
 		steps: [
 			{
 				number: 1,
@@ -258,9 +290,16 @@ export const ILLUSTRATED_KB_ARTICLES: readonly KnowledgeArticle[] = [
 		readTimeLabel: "2 мин",
 		title: "Снимки, КЛКТ Darkroom и авто-подхват",
 		shortTitle: "Снимки и КЛКТ",
+		navSummary: "Очередь снимков, срезы и линейка",
 		summary:
 			"Подбирает рентген и томограммы из папки аппарата, направляет спорные совпадения в отдельную очередь без дублей и открывает 3D-срезы для замеров кости.",
 		illustrationId: "imaging_cbct",
+		callouts: [
+			{ number: 1, xPct: 4.5, yPct: 19, label: "Инструменты и очередь снимков", hint: "Спорные фамилии попадают сюда, чтобы не плодить дубли карт" },
+			{ number: 2, xPct: 48, yPct: 42, label: "Срезы КЛКТ и панорама Darkroom", hint: "Крутите три проекции и регулируйте контраст кости" },
+			{ number: 3, xPct: 4.5, yPct: 39, label: "Линейка кости и замеры", hint: "Измерьте высоту до канала и сохраните снимок в истории визита" },
+		],
+		assistantPrompt: "Подскажи, как привязать снимок из очереди непривязанных и измерить высоту кости в КЛКТ Darkroom.",
 		steps: [
 			{
 				number: 1,
@@ -305,9 +344,16 @@ export const ILLUSTRATED_KB_ARTICLES: readonly KnowledgeArticle[] = [
 		readTimeLabel: "2 мин",
 		title: "Касса, сплит-оплата, возврат и вычет",
 		shortTitle: "Касса и чеки",
+		navSummary: "Сплит, возврат и справка 13%",
 		summary:
 			"Закрывает расчёт за 10–15 секунд: принимает оплату разными способами в одном чеке, оформляет возврат без перекоса ящика и готовит справку на налоговый вычет 13%.",
 		illustrationId: "cashbox",
+		callouts: [
+			{ number: 1, xPct: 74, yPct: 47, label: "Способы оплаты и сплит", hint: "Разделяйте чек между наличными, картой, СБП и депозитом без ИНН физлица" },
+			{ number: 2, xPct: 76, yPct: 21, label: "Сумма к оплате и аванс", hint: "Проверьте итог счёта и доступный депозит перед проведением операции" },
+			{ number: 3, xPct: 75, yPct: 83, label: "Приём оплаты и закрытие смены", hint: "Пробейте чек, закройте смену и печатайте справку на вычет 13% из карты" },
+		],
+		assistantPrompt: "Как провести смешанную оплату (карта + наличные), оформить возврат на карту и выдать справку на вычет 13%?",
 		steps: [
 			{
 				number: 1,
@@ -357,9 +403,16 @@ export const ILLUSTRATED_KB_ARTICLES: readonly KnowledgeArticle[] = [
 		readTimeLabel: "2 мин",
 		title: "Склад, автосписание и пакетный автоклав",
 		shortTitle: "Склад и автоклав",
+		navSummary: "Приход, тихое списание и циклы",
 		summary:
 			"Снимает бумажную рутину с кабинета: расходники списываются в фоне по процедурам без остановки приёма, а цикл автоклавирования закрывается одной записью на партию.",
 		illustrationId: "warehouse_sanpin",
+		callouts: [
+			{ number: 1, xPct: 58, yPct: 20, label: "Приходная накладная", hint: "Указывайте партию и срок годности при поставке расходников" },
+			{ number: 2, xPct: 29, yPct: 16, label: "Остатки и тихое автосписание", hint: "Списание по техкарте не останавливает приём, даже если остаток в минусе" },
+			{ number: 3, xPct: 7.5, yPct: 70, label: "Журнал автоклавирования", hint: "Отмечайте всю партию пакетов одной записью в разделе Стерилизация" },
+		],
+		assistantPrompt: "Объясни, как внести приход на склад, что делать при минусовом остатке и как провести цикл автоклава пакетом.",
 		steps: [
 			{
 				number: 1,
@@ -405,9 +458,16 @@ export const ILLUSTRATED_KB_ARTICLES: readonly KnowledgeArticle[] = [
 		readTimeLabel: "2 мин",
 		title: "Зуботехническая лаборатория и наряды",
 		shortTitle: "Лаборатория",
+		navSummary: "Наряды VITA, примерки и сроки",
 		summary:
 			"Держит под контролем коронки, виниры и протезы: врач оформляет наряд с оттенком VITA и фото, а клиника отслеживает срок примерки и расчёт с техником.",
 		illustrationId: "dental_lab",
+		callouts: [
+			{ number: 1, xPct: 35, yPct: 21, label: "Новый наряд и оттенок VITA", hint: "Задайте зубы, материал конструкции, цвет VITA и приложите фото" },
+			{ number: 2, xPct: 36, yPct: 28, label: "Этапы и сроки примерки", hint: "Контролируйте работы в лаборатории и предупреждения за 24 часа" },
+			{ number: 3, xPct: 88, yPct: 43, label: "Приёмка работы и коррекция", hint: "Принятый наряд учитывается в расчёте с техником и зарплате врача" },
+		],
+		assistantPrompt: "Как создать наряд в зуботехническую лабораторию с оттенком VITA и перевести его на коррекцию при переделке?",
 		steps: [
 			{
 				number: 1,
@@ -452,9 +512,16 @@ export const ILLUSTRATED_KB_ARTICLES: readonly KnowledgeArticle[] = [
 		readTimeLabel: "2 мин",
 		title: "ИИ-ассистент на ПК и телефоне",
 		shortTitle: "Ассистент",
+		navSummary: "Команды голосом, контекст и откат",
 		summary:
 			"Выполняет рутину по голосовой или текстовой команде с учётом открытого экрана: обновляет формулу, собирает черновик дневника и сметы, синхронизирует историю между ПК и телефоном.",
 		illustrationId: "ai_copilot",
+		callouts: [
+			{ number: 1, xPct: 74, yPct: 92, label: "Голосовая или текстовая команда", hint: "Ассистент видит текущий экран, пациента и выбранный зуб" },
+			{ number: 2, xPct: 76, yPct: 68, label: "Готовые сценарии и шаги работы", hint: "Показывает конкретные зубы, услуги и суммы до сохранения" },
+			{ number: 3, xPct: 90, yPct: 6, label: "Настройки доверия и откат шага", hint: "Оплаты и удаления требуют подтверждения, ошибочный шаг можно откатить" },
+		],
+		assistantPrompt: "Какие рабочие команды я могу давать ассистенту голосом и как отменить ошибочно применённый шаг?",
 		steps: [
 			{
 				number: 1,
@@ -499,9 +566,16 @@ export const ILLUSTRATED_KB_ARTICLES: readonly KnowledgeArticle[] = [
 		readTimeLabel: "2 мин",
 		title: "Сеть кабинетов, офлайн и резервные копии",
 		shortTitle: "Сеть и копии",
+		navSummary: "Wi-Fi по QR, офлайн и бэкапы",
 		summary:
 			"Объединяет компьютеры и планшеты в локальной сети клиники без системного администратора, сохраняет приём при обрыве интернета и делает шифрованные резервные копии.",
 		illustrationId: "lan_backup",
+		callouts: [
+			{ number: 1, xPct: 26, yPct: 24, label: "Разделы настроек клиники и сети", hint: "Добавляйте второй компьютер или планшет в ту же сеть Wi-Fi" },
+			{ number: 2, xPct: 54, yPct: 36, label: "Шифрованные резервные копии", hint: "Ежедневный архив базы на внешний диск или в сетевую папку" },
+			{ number: 3, xPct: 54, yPct: 62, label: "Восстановление и автономная работа", hint: "Записи и оплаты сохраняются локально при обрыве интернета" },
+		],
+		assistantPrompt: "Как подключить второй компьютер по Wi-Fi с помощью QR-кода и настроить ежедневные резервные копии?",
 		steps: [
 			{
 				number: 1,
@@ -547,9 +621,16 @@ export const ILLUSTRATED_KB_ARTICLES: readonly KnowledgeArticle[] = [
 		readTimeLabel: "2 мин",
 		title: "Выручка, загрузка кресел и зарплаты",
 		shortTitle: "Отчёты и зарплаты",
+		navSummary: "Выручка, кресла, ЗП и доступы",
 		summary:
 			"Показывает экономику клиники за день и месяц: чистую выручку, загрузку кресел, расчёт сдельной зарплаты врачей с вычетами и права сотрудников.",
 		illustrationId: "analytics_payroll",
+		callouts: [
+			{ number: 1, xPct: 35, yPct: 22, label: "Выручка, возвраты и средний чек", hint: "Ключевые показатели клиники обновляются прямо из кассовых смен" },
+			{ number: 2, xPct: 52, yPct: 56, label: "Загрузка кресел и расчёт ЗП", hint: "Проценты врачей, лабораторные вычеты и перенос долга считаются автоматически" },
+			{ number: 3, xPct: 70, yPct: 27, label: "Фильтр периода и права доступа", hint: "Закрывайте финансовую сводку от ролей, которым она не нужна" },
+		],
+		assistantPrompt: "Как проверить загрузку кресел, рассчитать сдельную зарплату врача с вычетом лаборатории и ограничить права доступа?",
 		steps: [
 			{
 				number: 1,

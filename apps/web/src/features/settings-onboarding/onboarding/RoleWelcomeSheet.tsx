@@ -7,6 +7,7 @@ import type { QuestTrackId } from "../../../components/workspace/trainingTourMod
 import {
 	type RoleOnboardingStep,
 	getRoleOnboardingTrack,
+	pluralizeOnboardingSteps,
 } from "../../../components/onboarding/roleOnboardingCatalog";
 import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
@@ -216,7 +217,7 @@ export const RoleWelcomeSheet: React.FC<RoleWelcomeSheetProps> = ({
 			<div className="space-y-3" data-testid="role-welcome-body">
 				<DenteCard
 					padding="md"
-					title={`${profile.steps.length} шага для вашей роли`}
+					title={`${pluralizeOnboardingSteps(profile.steps.length)} для вашей роли`}
 					subtitle="Открывайте нужный экран сразу или посмотрите короткую инструкцию со схемой"
 				>
 					<ol className="m-0 p-0 list-none space-y-2.5">

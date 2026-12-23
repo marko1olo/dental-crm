@@ -1,21 +1,23 @@
 /**
  * apps/web/src/components/help/helpCatalog/IllustratedKnowledgeArticleView.tsx
  *
- * Единый рендерер иллюстрированной статьи Базы знаний (SSOT для KnowledgeBaseHubModal и HelpDrawer).
+ * Единый рендерер иллюстрированной статьи Базы знаний 2.0 (SSOT для KnowledgeBaseHubModal и HelpDrawer).
  * 6 блоков по канону dente-editorial-copy:
  * 1) Роль + время чтения + горячие клавиши
  * 2) 1-абзацный итог
- * 3) Векторная SVG-схема с выносками 1–2–3
- * 4) 3–5 пошаговых действий
+ * 3) Реальный аннотированный WebP-скриншот (Light/Dark + Zoom Lightbox + выноски ① ② ③ + честный SVG fallback)
+ * 4) Пошаговые действия, двусторонне синхронизированные с выносками на экране
  * 5) «Если что-то пошло не так» (2–3 жизненные ситуации)
- * 6) Кнопка «Перейти в раздел» (navigateClinicHash) + «Тренажёр по разделу»
+ * 6) 1 Primary CTA «Перейти в раздел» + «Спросить ассистента по этому разделу» + «Интерактивный тренажёр»
  */
 
-import React from "react";
-import { AlertCircle, ArrowUpRight, Clock, Gamepad2 } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { AlertCircle, ArrowUpRight, Clock, Gamepad2, Sparkles } from "lucide-react";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
 import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { DenteBadge, DenteButton } from "../../ui";
-import { KnowledgeIllustration } from "../illustrations/KnowledgeIllustrations";
+import { AnnotatedScreenIllustration } from "../illustrations/AnnotatedScreenIllustration";
 import type { KnowledgeArticle } from "../knowledgeArticlesData";
 import { ClinicalHelpHotkeyBadge } from "./ClinicalHelpHotkeyBadge";
 
@@ -24,6 +26,8 @@ export interface IllustratedKnowledgeArticleViewProps {
 	readonly compact?: boolean | undefined;
 	readonly onNavigateComplete?: (() => void) | undefined;
 	readonly onLaunchTour?: ((trackId?: string) => void) | undefined;
+	readonly onAskAssistant?: ((prompt: string, article: KnowledgeArticle) => void) | undefined;
+	readonly onIllustrationZoomChange?: ((expanded: boolean) => void) | undefined;
 }
 
 export const IllustratedKnowledgeArticleView: React.FC<IllustratedKnowledgeArticleViewProps> = React.memo(({
@@ -31,7 +35,15 @@ export const IllustratedKnowledgeArticleView: React.FC<IllustratedKnowledgeArtic
 	compact = false,
 	onNavigateComplete,
 	onLaunchTour,
+	onAskAssistant,
+	onIllustrationZoomChange,
 }) => {
+	const [activeStepNumber, setActiveStepNumber] = useState<number | null>(1);
+
+	useEffect(() => {
+		setActiveStepNumber(1);
+	}, [article.id]);
+
 	const handleOpenSection = () => {
 		navigateClinicHash({
 			view: article.targetView,
@@ -39,6 +51,101 @@ export const IllustratedKnowledgeArticleView: React.FC<IllustratedKnowledgeArtic
 			preserveParams: true,
 		});
 		onNavigateComplete?.();
+	};
+
+	const handleAskAssistant = () => {
+		if (onAskAssistant) {
+			onAskAssistant(article.assistantPrompt, article);
+			return;
+		}
+		const cleanedPrompt = article.assistantPrompt.trim();
+		safeLocalStorageSetItem("dente_copilot_draft_text", cleanedPrompt);
+
+		if (
+			typeof document === "undefined" ||
+			typeof window === "undefined" ||
+			typeof MutationObserver === "undefined"
+		) {
+			onNavigateComplete?.();
+			emitClinicEvent("copilot:open", { tab: "dialog", prompt: cleanedPrompt });
+			emitClinicEvent("copilot:fill-input", { prompt: cleanedPrompt });
+			return;
+		}
+
+		// D5 fix: wait for lazy DentaAssistantDrawer chunk mount (may take >2s on cold load/HDD)
+		// and re-apply prompt only if input is still empty after mount-time resetDraft().
+		const COPILOT_INPUT_SELECTOR =
+			'input.copilot-text-input, input[aria-label="Запрос ассистенту"], textarea';
+
+		const isCopilotMounted = (): boolean => {
+			if (!document.body.classList.contains("copilot-studio-open")) return false;
+			const root = document.querySelector('[data-testid="chairside-copilot-studio-root"]');
+			return Boolean(root?.querySelector(COPILOT_INPUT_SELECTOR));
+		};
+
+		const hasCopilotInputValue = (): boolean => {
+			const root = document.querySelector('[data-testid="chairside-copilot-studio-root"]');
+			if (!root) return false;
+			const field = root.querySelector<HTMLInputElement | HTMLTextAreaElement>(COPILOT_INPUT_SELECTOR);
+			return Boolean(field && field.value.trim().length > 0);
+		};
+
+		const dispatchFilled = () => {
+			window.requestAnimationFrame(() => {
+				if (document.body.classList.contains("copilot-studio-open")) {
+					emitClinicEvent("copilot:fill-input", { prompt: cleanedPrompt });
+				}
+			});
+			window.setTimeout(() => {
+				if (document.body.classList.contains("copilot-studio-open") && !hasCopilotInputValue()) {
+					emitClinicEvent("copilot:fill-input", { prompt: cleanedPrompt });
+				}
+			}, 180);
+			window.setTimeout(() => {
+				if (document.body.classList.contains("copilot-studio-open") && !hasCopilotInputValue()) {
+					emitClinicEvent("copilot:fill-input", { prompt: cleanedPrompt });
+				}
+			}, 480);
+		};
+
+		const alreadyMounted = isCopilotMounted();
+		let settled = false;
+		let safetyTimer = 0;
+		const observer = alreadyMounted
+			? null
+			: new MutationObserver(() => {
+					if (isCopilotMounted() && !settled) {
+						settled = true;
+						observer?.disconnect();
+						window.clearTimeout(safetyTimer);
+						dispatchFilled();
+					}
+			  });
+
+		if (observer) {
+			observer.observe(document.body, {
+				attributes: true,
+				attributeFilter: ["class"],
+				childList: true,
+				subtree: true,
+			});
+			safetyTimer = window.setTimeout(() => {
+				if (!settled) {
+					settled = true;
+					observer.disconnect();
+					if (document.body.classList.contains("copilot-studio-open") && !hasCopilotInputValue()) {
+						dispatchFilled();
+					}
+				}
+			}, 10000);
+		}
+
+		onNavigateComplete?.();
+		emitClinicEvent("copilot:open", { tab: "dialog", prompt: cleanedPrompt });
+
+		if (alreadyMounted) {
+			dispatchFilled();
+		}
 	};
 
 	return (
@@ -54,7 +161,7 @@ export const IllustratedKnowledgeArticleView: React.FC<IllustratedKnowledgeArtic
 							{roleLabel}
 						</DenteBadge>
 					))}
-					<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink-muted)]">
+					<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink-muted)] whitespace-nowrap">
 						<Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
 						<span>{article.readTimeLabel}</span>
 					</span>
@@ -76,46 +183,66 @@ export const IllustratedKnowledgeArticleView: React.FC<IllustratedKnowledgeArtic
 				</p>
 			</div>
 
-			{/* 3. Иллюстрация с выносками 1–2–3 */}
-			<section aria-label="Схема экрана" className="space-y-1.5">
-				<KnowledgeIllustration id={article.illustrationId} />
+			{/* 3. Реальный аннотированный скриншот экрана с выносками и Zoom Lightbox */}
+			<section aria-label="Скриншот экрана с выносками" className="space-y-1.5">
+				<AnnotatedScreenIllustration
+					screenId={article.illustrationId}
+					fallbackIllustrationId={article.illustrationId}
+					alt={`Экран раздела «${article.title}»`}
+					callouts={article.callouts}
+					activeStepNumber={activeStepNumber}
+					onSelectStep={setActiveStepNumber}
+					onExpandedChange={onIllustrationZoomChange}
+				/>
 				<p className="m-0 text-xs text-[var(--ink-muted)]">
-					Цифры 1, 2 и 3 на схеме соответствуют первым трём шагам инструкции ниже.
+					Нажимайте на цифры на экране или на шаги ниже — область подсветится. Клик по скриншоту откроет увеличенный просмотр.
 				</p>
 			</section>
 
-			{/* 4. Пошаговые действия */}
+			{/* 4. Пошаговые действия, синхронизированные с маркерами */}
 			<section aria-label="Пошаговый порядок действий" className="space-y-2.5">
 				<h3 className="m-0 text-sm font-semibold text-[var(--ink)]">
 					Как работать в разделе
 				</h3>
 				<ol className="m-0 p-0 list-none space-y-2">
-					{article.steps.map((step) => (
-						<li
-							key={step.number}
-							className="flex items-start gap-3 p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]"
-						>
-							<span
+					{article.steps.map((step) => {
+						const isActive = activeStepNumber === step.number;
+						return (
+							<li
+								key={step.number}
+								data-testid={`kb-article-step-${article.id}-${step.number}`}
+								data-active={isActive ? "true" : "false"}
+								onMouseEnter={() => setActiveStepNumber(step.number)}
+								onClick={() => setActiveStepNumber(step.number)}
 								className={[
-									"w-6 h-6 rounded-full inline-flex items-center justify-center text-xs font-bold shrink-0 mt-0.5",
-									step.number <= 3
-										? "bg-[var(--primary)] text-[var(--primary-fg)]"
-										: "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)]",
+									"flex items-start gap-3 p-3 rounded-xl border transition-colors cursor-pointer",
+									isActive
+										? "border-[var(--primary)] bg-[var(--primary-soft)]/35"
+										: "border-[var(--line)] bg-[var(--paper-soft)] hover:border-[var(--line-strong)]",
 								].join(" ")}
-								aria-hidden="true"
 							>
-								{step.number}
-							</span>
-							<div className="min-w-0 flex-1 space-y-0.5">
-								<div className="text-sm font-semibold text-[var(--ink)] leading-snug">
-									{step.title}
+								<span
+									className={[
+										"w-6 h-6 rounded-full inline-flex items-center justify-center text-xs font-bold shrink-0 mt-0.5",
+										isActive || step.number <= 3
+											? "bg-[var(--primary)] text-[var(--primary-fg)]"
+											: "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)]",
+									].join(" ")}
+									aria-hidden="true"
+								>
+									{step.number}
+								</span>
+								<div className="min-w-0 flex-1 space-y-0.5">
+									<div className="text-sm font-semibold text-[var(--ink)] leading-snug">
+										{step.title}
+									</div>
+									<p className="m-0 text-xs sm:text-sm text-[var(--ink-muted)] leading-relaxed">
+										{step.detail}
+									</p>
 								</div>
-								<p className="m-0 text-xs sm:text-sm text-[var(--ink-muted)] leading-relaxed">
-									{step.detail}
-								</p>
-							</div>
-						</li>
-					))}
+							</li>
+						);
+					})}
 				</ol>
 			</section>
 
@@ -142,29 +269,43 @@ export const IllustratedKnowledgeArticleView: React.FC<IllustratedKnowledgeArtic
 				</div>
 			</section>
 
-			{/* 6. Перейти в раздел + тренажёр */}
+			{/* 6. 1 Primary CTA + Спросить ассистента + Тренажёр */}
 			<div
 				className={[
 					"flex flex-wrap items-center gap-2 pt-1",
 					compact ? "justify-start" : "justify-between",
 				].join(" ")}
 			>
-				<DenteButton
-					type="button"
-					variant="primary"
-					size="md"
-					onClick={handleOpenSection}
-					rightIcon={<ArrowUpRight className="w-4 h-4 shrink-0" />}
-					className="max-md:w-full"
-					data-testid={`kb-go-to-section-${article.id}`}
-				>
-					Перейти в раздел
-				</DenteButton>
+				<div className="flex flex-wrap items-center gap-2 max-md:w-full">
+					<DenteButton
+						type="button"
+						variant="primary"
+						size="md"
+						onClick={handleOpenSection}
+						rightIcon={<ArrowUpRight className="w-4 h-4 shrink-0" />}
+						className="max-md:w-full"
+						data-testid={`kb-go-to-section-${article.id}`}
+					>
+						Перейти в раздел
+					</DenteButton>
+
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="md"
+						onClick={handleAskAssistant}
+						leftIcon={<Sparkles className="w-4 h-4 shrink-0" />}
+						className="max-md:w-full"
+						data-testid={`kb-ask-assistant-${article.id}`}
+					>
+						Спросить ассистента по этому разделу
+					</DenteButton>
+				</div>
 
 				{onLaunchTour ? (
 					<DenteButton
 						type="button"
-						variant="secondary"
+						variant="ghost"
 						size="md"
 						onClick={() => onLaunchTour(article.tourTrack)}
 						leftIcon={<Gamepad2 className="w-4 h-4 shrink-0" />}

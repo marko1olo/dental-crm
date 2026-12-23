@@ -5,6 +5,7 @@
 export * from "./clinicalHelpCatalog";
 export * from "./knowledgeArticlesData";
 export * from "./illustrations/KnowledgeIllustrations";
+export * from "./illustrations/AnnotatedScreenIllustration";
 export * from "./helpCatalog/IllustratedKnowledgeArticleView";
 export * from "./helpCatalog/ClinicalHelpHotkeyBadge";
 export * from "./helpCatalog/ClinicalGuideRenderer";

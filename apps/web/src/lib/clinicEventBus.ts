@@ -212,6 +212,17 @@ export interface ClinicEventMap {
 	readonly "ui:open-command-palette": ClinicEventDetail;
 	readonly "ui:open-shortcuts": ClinicEventDetail;
 	readonly "ui:open-help": ClinicEventDetail;
+	readonly "ui:open-welcome-slideshow": {
+		readonly role?: string | undefined;
+		readonly clinicMode?: string | undefined;
+	} | undefined;
+	readonly "ui:soft-screen-beacon": {
+		readonly id: string;
+		readonly title: string;
+		readonly description: string;
+		readonly targetSelector?: string | undefined;
+		readonly articleId?: string | undefined;
+	} | null;
 	readonly "ui:open-theme-switcher": ClinicEventDetail;
 	readonly "ui:open-analytics-studio": ClinicEventDetail;
 	readonly "ui:open-lan-qr": ClinicEventDetail;

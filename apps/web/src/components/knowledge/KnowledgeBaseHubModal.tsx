@@ -1,11 +1,11 @@
 /**
- * DENTE CRM — Единая встроенная База знаний с иллюстрациями (SSOT, Wave W82)
+ * DENTE CRM — Единая встроенная База знаний 2.0 с реальными аннотированными скриншотами (SSOT, Wave W82)
  *
  * - Грузится строго через React.lazy (0 КБ в cold-start бандле).
- * - 11 иллюстрированных разделов с адаптивными SVG-схемами (выноски 1–2–3).
- * - Клиентский поиск по заголовкам и живым синонимам врача/админа + фильтр по роли.
- * - Полностью на Dente*-примитивах (ResponsiveModalSurface, DenteSegmented, DenteInput, DenteButton).
- * - Адаптив 390x844 (>=44px тач-цели, 0px горизонтальный скролл).
+ * - 11 разделов с реальными Light/Dark WebP-скриншотами, интерактивными выносками ① ② ③ и Zoom Lightbox.
+ * - Клиентский поиск по заголовкам и живым синонимам врача/админа + фильтр по роли (без «Рук.»).
+ * - Фиксы VC-14 (0px наезда описаний на хоткеи в сайдбаре, без line-clamp-2), VC-21 (единый ghost-стиль шапки на 390px).
+ * - Кнопки «Обзор программы» (слайд-шоу) и «Показать подсказки снова» (сброс контекстных подсказок).
  */
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -23,7 +23,9 @@ import {
 	HelpCircle,
 	Keyboard,
 	Network,
+	PlayCircle,
 	Printer,
+	RotateCcw,
 	Search,
 	Sparkles,
 	Stethoscope,
@@ -31,8 +33,15 @@ import {
 	Zap,
 } from "lucide-react";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { safeLocalStorageSetItem } from "../../lib/safeLocalStorage";
 import { navigateClinicHash } from "../../router/hashRouteBus";
-import { RoleOnboardingPanel } from "../onboarding/RoleOnboardingPanel";
+import {
+	ROLE_ONBOARDING_DISMISSED_KEY,
+	RoleOnboardingPanel,
+} from "../onboarding/RoleOnboardingPanel";
+import { resetAllContextualScreenHints } from "../onboarding/ContextualScreenHint";
+import { resetWelcomeSlideshowDismissal } from "../onboarding/WelcomeSlideshowModal";
+import { showToast } from "../GlobalToast";
 import { useAppStore } from "../../store/appStore";
 import { useSettingsStore } from "../../store/settingsStore";
 import { DenteButton, DenteEmptyState, DenteInput, DenteSegmented, ResponsiveModalSurface } from "../ui";
@@ -58,6 +67,7 @@ export interface KnowledgeBaseHubModalProps {
 	readonly initialRoleFilter?: KnowledgeRoleFilter | undefined;
 	readonly onStartTour?: ((trackId?: string) => void) | undefined;
 	readonly onOpenShortcuts?: (() => void) | undefined;
+	readonly onOpenWelcomeSlideshow?: (() => void) | undefined;
 }
 
 function getArticleIcon(id: KnowledgeArticleId) {
@@ -96,6 +106,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 	initialRoleFilter = "all",
 	onStartTour,
 	onOpenShortcuts,
+	onOpenWelcomeSlideshow,
 }) => {
 	const resolvedInitialId = resolveKnowledgeArticleId(initialTab);
 	const currentRole = useAppStore((s) => s.selectedWorkspaceRole);
@@ -104,6 +115,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 	const [selectedRole, setSelectedRole] = useState<KnowledgeRoleFilter>(initialRoleFilter);
 	const [searchQuery, setSearchQuery] = useState("");
 	const [mobileView, setMobileView] = useState<"list" | "detail">("list");
+	const [isIllustrationZoomed, setIsIllustrationZoomed] = useState(false);
 	const searchInputRef = useRef<HTMLInputElement>(null);
 
 	useEffect(() => {
@@ -113,6 +125,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 		setSelectedRole(initialRoleFilter);
 		setSearchQuery("");
 		setMobileView(initialTab ? "detail" : "list");
+		setIsIllustrationZoomed(false);
 	}, [isOpen, initialTab, initialRoleFilter]);
 
 	const filteredArticles = useMemo(
@@ -169,6 +182,25 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 		}
 	};
 
+	const handleOpenOverviewSlideshow = () => {
+		onClose();
+		if (onOpenWelcomeSlideshow) {
+			onOpenWelcomeSlideshow();
+		} else {
+			emitClinicEvent("ui:open-welcome-slideshow", {
+				role: currentRole ?? undefined,
+				clinicMode: clinicMode ?? undefined,
+			});
+		}
+	};
+
+	const handleResetHints = () => {
+		resetAllContextualScreenHints();
+		resetWelcomeSlideshowDismissal();
+		safeLocalStorageSetItem(ROLE_ONBOARDING_DISMISSED_KEY, "false");
+		showToast("Контекстные подсказки на экранах снова включены", "info");
+	};
+
 	const roleSegmentOptions = useMemo(
 		() =>
 			KNOWLEDGE_ROLE_FILTERS.map((item) => ({
@@ -186,19 +218,35 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 			onClose={onClose}
 			title="Обучение и База знаний DENTE"
 			mobileTitle="База знаний"
-			subtitle="Короткие инструкции со схемами по 11 разделам работы клиники"
+			subtitle="Пошаговые разборы с аннотированными экранами по 11 разделам клиники"
 			size="studio"
 			mobilePresentation="fullscreen-sheet"
 			testId="knowledge-base-hub-modal"
 			headerActions={
-				<>
+				/* VC-21 fix: единый ghost-стиль и симметричная геометрия на 390x844 (0px сдвига иконок) */
+				<div className="flex items-center gap-1 shrink-0">
 					<DenteButton
 						type="button"
-						variant="secondary"
+						variant="ghost"
+						size="sm"
+						leftIcon={<PlayCircle className="w-4 h-4 shrink-0" />}
+						onClick={handleOpenOverviewSlideshow}
+						title="Открыть визуальный обзор программы"
+						aria-label="Обзор программы"
+						className="max-sm:w-11 max-sm:min-w-[44px] max-sm:px-0 max-sm:gap-0"
+						data-testid="kb-overview-slideshow-btn"
+					>
+						<span className="hidden sm:inline">Обзор программы</span>
+					</DenteButton>
+					<DenteButton
+						type="button"
+						variant="ghost"
 						size="sm"
 						leftIcon={<Keyboard className="w-4 h-4 shrink-0" />}
 						onClick={handleOpenShortcutsOverlay}
 						title="Открыть список горячих клавиш"
+						aria-label="Горячие клавиши"
+						className="max-sm:w-11 max-sm:min-w-[44px] max-sm:px-0 max-sm:gap-0"
 						data-testid="kb-shortcuts-btn"
 					>
 						<span className="hidden sm:inline">Клавиши</span>
@@ -211,17 +259,29 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 						onClick={handlePrint}
 						title="Распечатать инструкцию"
 						aria-label="Распечатать инструкцию"
+						data-testid="kb-print-btn"
 					/>
-				</>
+				</div>
 			}
 			footer={
 				<div className="flex w-full flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
-					<div className="flex items-center gap-2">
+					<div className="hidden sm:flex items-center gap-2">
 						<span>База знаний клиники</span>
 						<span>·</span>
-						<span>{ILLUSTRATED_KB_ARTICLES.length} разделов со схемами</span>
+						<span>{ILLUSTRATED_KB_ARTICLES.length} разделов с экранами</span>
 					</div>
-					<div className="flex items-center gap-2">
+					<div className="flex flex-wrap items-center gap-1.5 max-sm:w-full max-sm:justify-between">
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							leftIcon={<RotateCcw className="w-3.5 h-3.5 shrink-0" />}
+							onClick={handleResetHints}
+							data-testid="kb-reset-hints-btn"
+						>
+							<span className="hidden sm:inline">Показать подсказки снова</span>
+							<span className="sm:hidden">Подсказки снова</span>
+						</DenteButton>
 						<DenteButton
 							type="button"
 							variant="ghost"
@@ -229,7 +289,8 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 							leftIcon={<Gamepad2 className="w-3.5 h-3.5 shrink-0" />}
 							onClick={() => handleLaunchTour(activeArticle.tourTrack)}
 						>
-							Интерактивный тренажёр
+							<span className="hidden sm:inline">Интерактивный тренажёр</span>
+							<span className="sm:hidden">Тренажёр</span>
 						</DenteButton>
 						<kbd className="hidden sm:inline-block px-1.5 py-0.5 bg-[var(--paper)] border border-[var(--line)] rounded text-xs font-mono">
 							Esc
@@ -239,11 +300,15 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 			}
 		>
 			<div className="flex h-full min-h-0 overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--paper)]">
-				{/* Левая колонка: поиск, фильтр по ролям и список статей */}
+				{/* Левая колонка: поиск, фильтр по ролям и список статей (временно сворачивается при Zoom для крупного просмотра в Modal Depth = 1) */}
 				<aside
 					className={`${
-						mobileView === "detail" ? "hidden" : "flex"
-					} sm:flex w-full sm:w-80 md:w-88 border-r border-[var(--line)] bg-[var(--paper-soft)] flex-col shrink-0 min-h-0 h-full overflow-hidden`}
+						isIllustrationZoomed
+							? "hidden"
+							: mobileView === "detail"
+								? "hidden sm:flex"
+								: "flex sm:flex"
+					} w-full sm:w-[360px] md:w-[376px] border-r border-[var(--line)] bg-[var(--paper-soft)] flex-col shrink-0 min-h-0 h-full overflow-hidden`}
 					data-testid="kb-sidebar"
 				>
 					<div className="p-3 border-b border-[var(--line)] space-y-2.5 shrink-0 bg-[var(--paper)]">
@@ -252,7 +317,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 							type="text"
 							value={searchQuery}
 							onChange={(e) => setSearchQuery(e.target.value)}
-							placeholder="Например: возврат чека, вычет, снимок"
+							placeholder="Возврат чека, вычет, снимок"
 							aria-label="Поиск по Базе знаний"
 							leftIcon={<Search className="w-4 h-4 shrink-0" />}
 							onClear={() => setSearchQuery("")}
@@ -264,12 +329,12 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 							value={selectedRole}
 							onChange={setSelectedRole}
 							size="sm"
-							fullWidth
 							ariaLabel="Фильтр статей по роли"
+							className="w-full"
 						/>
 					</div>
 
-					<div className="flex-1 overflow-y-auto p-2 space-y-1 min-h-0 overscroll-contain">
+					<div className="flex-1 overflow-y-auto p-2 space-y-1.5 min-h-0 overscroll-contain">
 						{filteredArticles.length === 0 ? (
 							<DenteEmptyState
 								icon={<HelpCircle className="w-6 h-6" />}
@@ -297,13 +362,14 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 											setActiveArticleId(article.id);
 											setMobileView("detail");
 										}}
-										className={`justify-start p-2.5 min-h-[48px] ${
+										className={`justify-start p-2.5 min-h-[52px] ${
 											isActive
 												? "border-[var(--primary)] bg-[var(--paper)]"
 												: "border-transparent"
 										}`}
 										data-testid={`kb-nav-item-${article.id}`}
 									>
+										{/* VC-14 fix: 0 line-clamp-2 внутри кнопки; чистый 1-строчный navSummary + mt-1.5 на хоткеях */}
 										<div className="flex w-full items-start gap-2.5 text-left min-w-0">
 											<div
 												className={`p-2 rounded-lg shrink-0 mt-0.5 border ${
@@ -315,7 +381,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 												<Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
 											</div>
 
-											<div className="min-w-0 flex-1 space-y-0.5">
+											<div className="min-w-0 flex-1">
 												<div className="flex items-center justify-between gap-2">
 													<span
 														className={`text-xs font-semibold leading-snug ${
@@ -324,15 +390,15 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 													>
 														{article.shortTitle}
 													</span>
-													<span className="text-xs text-[var(--ink-muted)] shrink-0">
+													<span className="text-xs text-[var(--ink-muted)] whitespace-nowrap shrink-0">
 														{article.readTimeLabel}
 													</span>
 												</div>
-												<p className="m-0 text-xs text-[var(--ink-muted)] line-clamp-2 leading-snug">
-													{article.summary}
-												</p>
+												<div className="mt-0.5 text-xs text-[var(--ink-muted)] leading-normal">
+													{article.navSummary}
+												</div>
 												{article.hotkeys.length > 0 ? (
-													<div className="pt-1 flex items-center gap-1 flex-wrap">
+													<div className="mt-1.5 flex items-center gap-1 flex-wrap">
 														{article.hotkeys.slice(0, 2).map((key) => (
 															<ClinicalHelpHotkeyBadge key={key} hotkey={key} />
 														))}
@@ -391,6 +457,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 							article={activeArticle}
 							onNavigateComplete={onClose}
 							onLaunchTour={handleLaunchTour}
+							onIllustrationZoomChange={setIsIllustrationZoomed}
 						/>
 
 						{nextArticle ? (

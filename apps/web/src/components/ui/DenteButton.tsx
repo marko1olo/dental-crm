@@ -17,6 +17,8 @@ export interface DenteButtonProps
 	readonly variant?: DenteButtonVariant | undefined;
 	/** Desktop: sm=32px, md=36px, lg=44px. Mobile (<=768px): >=44px (lg=52px sticky CTA) */
 	readonly size?: DenteButtonSize | undefined;
+	/** Optional circular pin geometry for compact screenshot callout markers (08T §3.1) */
+	readonly shape?: "default" | "pin" | undefined;
 	readonly loading?: boolean | undefined;
 	readonly leftIcon?: React.ReactNode | undefined;
 	readonly rightIcon?: React.ReactNode | undefined;
@@ -68,6 +70,7 @@ export const DenteButton = React.forwardRef<HTMLButtonElement, DenteButtonProps>
 		{
 			variant = "secondary",
 			size = "md",
+			shape = "default",
 			loading = false,
 			leftIcon,
 			rightIcon,
@@ -102,6 +105,13 @@ export const DenteButton = React.forwardRef<HTMLButtonElement, DenteButtonProps>
 			onClick?.(event);
 		};
 
+		const isPin = shape === "pin";
+		const resolvedSizeClass = isPin
+			? "w-8 h-8 min-w-[32px] min-h-[32px] max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] p-0 gap-0 rounded-full bg-transparent hover:bg-transparent border-0 shadow-none"
+			: multiline
+				? MULTILINE_SIZE_CLASSES[size]
+				: SIZE_CLASSES[size];
+
 		return (
 			<button
 				ref={ref}
@@ -114,8 +124,8 @@ export const DenteButton = React.forwardRef<HTMLButtonElement, DenteButtonProps>
 					multiline ? "whitespace-normal" : "whitespace-nowrap",
 					"disabled:opacity-45 disabled:cursor-not-allowed disabled:pointer-events-none",
 					VARIANT_CLASSES[variant],
-					multiline ? MULTILINE_SIZE_CLASSES[size] : SIZE_CLASSES[size],
-					iconOnlySizeClass,
+					resolvedSizeClass,
+					isPin ? "" : iconOnlySizeClass,
 					fullWidth ? "w-full" : "",
 					className,
 				]
@@ -133,7 +143,15 @@ export const DenteButton = React.forwardRef<HTMLButtonElement, DenteButtonProps>
 					</span>
 				) : null}
 				{!isIconOnly ? (
-					<span className={multiline ? "w-full min-w-0 whitespace-normal text-left" : "truncate"}>
+					<span
+						className={
+							isPin
+								? "inline-flex items-center justify-center leading-none"
+								: multiline
+									? "w-full min-w-0 whitespace-normal text-left"
+									: "truncate"
+						}
+					>
 						{children}
 					</span>
 				) : null}

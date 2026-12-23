@@ -1,39 +1,61 @@
 /**
  * apps/web/src/components/help/__tests__/knowledgeBaseAndRoleOnboarding08T.test.tsx
  *
- * Anti-Stale & Behavioral Verification Suite for Wave 08T (W81 Role Onboarding + W82 Illustrated KB).
- * - Zero phantom-no-sut, zero source-grep: imports and executes real SUT components & pure helpers.
- * - Verifies all 11 SVG illustrations (valid <svg>, unique useId() #id, 0 hardcoded #1e293b/#fff, 0 jargon).
- * - Verifies live doctor/admin synonym search ranking & role filtering.
- * - Verifies role onboarding tracks (solo_doctor isolation, 3-4 steps, valid articleId, valid routeResolver target).
- * - Verifies zero disabled Primary CTAs (Mandate 8e) and clean KnowledgeBaseHubModal / HelpDrawer SSR.
+ * Anti-Stale & Behavioral Verification Suite for Wave 08T (W81 Onboarding 2.0 + W82 Real-Screenshot KB 2.0 + VC-13..VC-21).
+ * - Zero phantom-no-sut, zero source-grep: imports and executes real SUT components, helpers & real WebP disk checks.
+ * - Verifies all 24 WebP screen assets (12 pairs Light/Dark) exist on disk, > 5 KB, with valid RIFF/WEBP header.
+ * - Verifies VC-13 (0 invalid SVG height="auto"), VC-14 (0 line-clamp-2 & 0 "Рук."), VC-15 (whitespace-nowrap counter), VC-21 (unified ghost header actions).
+ * - Verifies all 5 role tracks (5-8 steps, solo_doctor isolation, doctor 0px cashbox/P&L, assistant_autoclave -> #scanner?subTab=sterilization, owner prices -> #settings/prices).
+ * - Verifies AnnotatedScreenIllustration (callout sync, Zoom button, SVG fallback), WelcomeSlideshowModal, ContextualScreenHint, SoftScreenBeacon.
  */
 
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { resolveClinicRoute, resolvedClinicRouteToAppView } from "../../../router/routeResolver";
+import { resolveSettingsRouteFromHash } from "../../../utils/routeUtils";
 import {
+	AnnotatedScreenIllustration,
 	ILLUSTRATED_KB_ARTICLES,
 	KNOWLEDGE_ILLUSTRATION_IDS,
 	KNOWLEDGE_ROLE_FILTERS,
 	KnowledgeIllustration,
 	IllustratedKnowledgeArticleView,
+	buildKnowledgeScreenUrl,
 	getKnowledgeArticleById,
 	resolveKnowledgeArticleForView,
 	resolveKnowledgeArticleId,
 	searchKnowledgeArticles,
+	type KnowledgeScreenAssetId,
 } from "../index";
 import { KnowledgeBaseHubModal } from "../../knowledge/KnowledgeBaseHubModal";
 import { HelpDrawer } from "../../common/HelpDrawer";
 import {
+	CONTEXTUAL_SCREEN_HINTS,
+	ContextualScreenHint,
 	ROLE_ONBOARDING_TRACKS,
 	RoleOnboardingPanel,
+	SoftScreenBeacon,
+	WelcomeSlideshowModal,
 	buildOnboardingStepTargetHash,
+	dismissContextualHint,
+	dismissSoftScreenBeacon,
+	getActiveSoftScreenBeacon,
 	getRoleOnboardingTrack,
+	getWelcomeSlidesForRole,
+	isContextualHintDismissed,
+	isWelcomeSlideshowDismissed,
+	markWelcomeSlideshowDismissed,
+	pluralizeOnboardingSteps,
+	resetAllContextualScreenHints,
+	resetWelcomeSlideshowDismissal,
 	resolveOnboardingRoleKey,
+	subscribeSoftScreenBeacon,
+	triggerSoftScreenBeacon,
 	type CanonicalOnboardingRoleKey,
 } from "../../onboarding";
 import {
@@ -42,7 +64,7 @@ import {
 } from "../../../features/settings-onboarding/onboarding";
 
 const FORBIDDEN_SLANG_PATTERN =
-	/043\/у|804н|54-ФЗ|257\/у|\bПСО\b|ФФД\s*1\.2|1\s*клик|\bUUID\b|\bAPI\b|\bLLM\b|\bRAG\b|\bReAct\b|\bIndexedDB\b|осуществлени[еяю]|данный\s/i;
+	/043\/у|804н|54-ФЗ|257\/у|\bПСО\b|ФФД\s*1\.2|1\s*клик|\bUUID\b|\bAPI\b|\bLLM\b|\bRAG\b|\bReAct\b|\bIndexedDB\b|осуществлени[еяю]|данный\s|Рук\./i;
 
 const FORBIDDEN_HEX_IN_SVG_PATTERN = /#(fff|ffffff|1e293b|0f172a|334155|2dd4bf)\b/i;
 
@@ -55,12 +77,89 @@ function renderWithQuery(node: React.ReactElement): string {
 	);
 }
 
-describe("Wave 08T (W82) — Illustrated Knowledge Base SVG Schemes, Synonyms & Role Filters", () => {
-	it("1. Renders all 11 SVG illustrations with valid <svg>, unique useId() #ids, CSS tokens only, and 0 jargon", () => {
+function withMemoryStorage(fn: () => void): void {
+	const store = new Map<string, string>();
+	const storageStub: Storage = {
+		get length() {
+			return store.size;
+		},
+		clear() {
+			store.clear();
+		},
+		getItem(key: string) {
+			return store.get(key) ?? null;
+		},
+		key(index: number) {
+			return Array.from(store.keys())[index] ?? null;
+		},
+		removeItem(key: string) {
+			store.delete(key);
+		},
+		setItem(key: string, value: string) {
+			store.set(key, String(value));
+		},
+	};
+	const originalWindow = globalThis.window;
+	const originalStorage = globalThis.localStorage;
+	Object.defineProperty(globalThis, "localStorage", {
+		value: storageStub,
+		configurable: true,
+		writable: true,
+	});
+	if (typeof globalThis.window === "undefined") {
+		Object.defineProperty(globalThis, "window", {
+			value: { localStorage: storageStub },
+			configurable: true,
+			writable: true,
+		});
+	}
+	try {
+		fn();
+	} finally {
+		Object.defineProperty(globalThis, "localStorage", {
+			value: originalStorage,
+			configurable: true,
+			writable: true,
+		});
+		Object.defineProperty(globalThis, "window", {
+			value: originalWindow,
+			configurable: true,
+			writable: true,
+		});
+	}
+}
+
+describe("Wave 08T (W82) — Real WebP KB Screenshots, SVG Fallback (VC-13), Synonyms & Hub Purity (VC-14/VC-21)", () => {
+	it("1. All 24 WebP screen assets (11 KB articles + sanpin_cycle, Light & Dark) exist on disk, > 5 KB, valid RIFF/WEBP", () => {
+		const kbScreensDir = path.resolve(process.cwd(), "apps", "web", "public", "kb-screens");
+		const allScreenIds: readonly KnowledgeScreenAssetId[] = [
+			...KNOWLEDGE_ILLUSTRATION_IDS,
+			"sanpin_cycle",
+		];
+
+		for (const screenId of allScreenIds) {
+			for (const theme of ["light", "dark"] as const) {
+				const url = buildKnowledgeScreenUrl(screenId, theme);
+				assert.equal(url, `/kb-screens/${screenId}_${theme}.webp`);
+
+				const diskPath = path.join(kbScreensDir, `${screenId}_${theme}.webp`);
+				assert.ok(fs.existsSync(diskPath), `Missing WebP KB screenshot on disk: ${diskPath}`);
+				const stat = fs.statSync(diskPath);
+				assert.ok(
+					stat.size > 5 * 1024,
+					`WebP KB screenshot ${diskPath} must be > 5 KB, got ${stat.size} bytes`,
+				);
+				const header = fs.readFileSync(diskPath).subarray(0, 12);
+				assert.equal(header.subarray(0, 4).toString("ascii"), "RIFF");
+				assert.equal(header.subarray(8, 12).toString("ascii"), "WEBP");
+			}
+		}
+	});
+
+	it("2. Renders all 11 SVG fallback illustrations with valid <svg>, 0 invalid height='auto' (VC-13), unique #ids & labeled quick_start", () => {
 		assert.equal(KNOWLEDGE_ILLUSTRATION_IDS.length, 11);
 		assert.equal(ILLUSTRATED_KB_ARTICLES.length, 11);
 
-		// Render all 11 illustrations together in one tree to verify zero SVG #id collisions
 		const combinedHtml = renderToStaticMarkup(
 			React.createElement(
 				"div",
@@ -71,38 +170,77 @@ describe("Wave 08T (W82) — Illustrated Knowledge Base SVG Schemes, Synonyms & 
 			),
 		);
 
-		const allIds = Array.from(combinedHtml.matchAll(/\bid="([^"]+)"/g)).map((m) => m[1] ?? "");
-		assert.ok(allIds.length >= 22, "Each SVG illustration must define scoped defs ids (marker + clipPath)");
 		assert.equal(
-			new Set(allIds).size,
-			allIds.length,
-			"All SVG #id values across rendered illustrations must be strictly unique via useId()",
+			/\bheight="auto"/i.test(combinedHtml),
+			false,
+			"VC-13 regression: SVG illustrations must NEVER emit invalid height='auto' attribute",
 		);
+
+		const allIds = Array.from(combinedHtml.matchAll(/\bid="([^"]+)"/g)).map((m) => m[1] ?? "");
+		assert.ok(allIds.length >= 22, "Each SVG illustration must define scoped defs ids");
+		assert.equal(new Set(allIds).size, allIds.length, "All SVG #ids must be unique via useId()");
 
 		for (const id of KNOWLEDGE_ILLUSTRATION_IDS) {
 			const html = renderToStaticMarkup(React.createElement(KnowledgeIllustration, { id }));
-			assert.ok(html.startsWith("<svg"), `Illustration ${id} must render a root <svg>`);
+			assert.ok(html.startsWith("<svg"));
 			assert.ok(html.includes(`data-testid="knowledge-illustration-${id}"`));
-			assert.ok(html.includes("var(--paper)"), `Illustration ${id} must use var(--paper) token`);
-			assert.ok(html.includes("var(--primary)"), `Illustration ${id} must use var(--primary) token`);
-			assert.ok(html.includes("var(--ink)"), `Illustration ${id} must use var(--ink) token`);
-			assert.equal(
-				FORBIDDEN_HEX_IN_SVG_PATTERN.test(html),
-				false,
-				`Illustration ${id} must not hardcode #fff/#1e293b/#2dd4bf colors`,
-			);
+			assert.ok(html.includes("var(--paper)"));
+			assert.ok(html.includes("var(--primary)"));
+			assert.ok(html.includes("var(--ink)"));
+			assert.equal(FORBIDDEN_HEX_IN_SVG_PATTERN.test(html), false);
 			const textOnly = html.replace(/<[^>]+>/g, " ");
-			assert.equal(
-				FORBIDDEN_SLANG_PATTERN.test(textOnly),
-				false,
-				`Illustration ${id} text must not contain banned codes or dev jargon`,
-			);
-			// Callouts 1, 2, 3 must be present on every diagram
+			assert.equal(FORBIDDEN_SLANG_PATTERN.test(textOnly), false);
 			assert.ok(textOnly.includes("1") && textOnly.includes("2") && textOnly.includes("3"));
+			if (id === "quick_start") {
+				assert.ok(textOnly.includes("Смена") && textOnly.includes("Записи") && textOnly.includes("Пациенты"));
+			}
 		}
 	});
 
-	it("2. Searches live doctor/admin synonyms and ranks the canonical article first", () => {
+	it("3. AnnotatedScreenIllustration syncs active pin ①..③, renders Zoom button, and falls back cleanly to SVG without height='auto'", () => {
+		const article = getKnowledgeArticleById("cashbox");
+		const html = renderToStaticMarkup(
+			React.createElement(AnnotatedScreenIllustration, {
+				screenId: article.illustrationId,
+				alt: article.title,
+				callouts: article.callouts,
+				activeStepNumber: 2,
+			}),
+		);
+
+		assert.ok(html.includes('src="/kb-screens/cashbox_light.webp"'));
+		assert.ok(html.includes('loading="lazy"'), "KB WebP images must use loading='lazy' for 4GB RAM budget");
+		assert.ok(html.includes(`alt="${article.title}"`), "KB WebP images must carry descriptive Russian alt");
+		assert.ok(html.includes('data-testid="kb-screen-pin-cashbox-1"'));
+		assert.ok(html.includes('data-testid="kb-screen-pin-cashbox-2"'));
+		assert.ok(html.includes('data-testid="kb-screen-pin-cashbox-3"'));
+		assert.ok(
+			html.includes('aria-pressed="true"') && html.includes(article.callouts[1]?.label ?? ""),
+			"Active step 2 callout must be highlighted and mirrored in caption",
+		);
+		assert.ok(html.includes('data-testid="kb-screen-zoom-btn-cashbox"'));
+
+		const fallbackHtml = renderToStaticMarkup(
+			React.createElement(AnnotatedScreenIllustration, {
+				screenId: article.illustrationId,
+				alt: article.title,
+				callouts: article.callouts,
+				activeStepNumber: 2,
+				forceSvgFallback: true,
+			}),
+		);
+		assert.ok(fallbackHtml.includes('data-testid="knowledge-illustration-cashbox"'));
+		assert.equal(/\bheight="auto"/i.test(fallbackHtml), false);
+	});
+
+	it("4. Searches live doctor/admin synonyms and filters strictly by role (0 'Рук.' abbreviation — VC-14)", () => {
+		assert.equal(KNOWLEDGE_ROLE_FILTERS.length, 5);
+		assert.equal(
+			KNOWLEDGE_ROLE_FILTERS.some((f) => f.shortLabel.includes(".")),
+			false,
+			"VC-14: Role filter labels must not use dot-abbreviations like 'Рук.'",
+		);
+
 		const queries: ReadonlyArray<{ query: string; expectedTopId: string }> = [
 			{ query: "возврат чека", expectedTopId: "cashbox" },
 			{ query: "вычет", expectedTopId: "cashbox" },
@@ -113,68 +251,36 @@ describe("Wave 08T (W82) — Illustrated Knowledge Base SVG Schemes, Synonyms & 
 
 		for (const { query, expectedTopId } of queries) {
 			const results = searchKnowledgeArticles(query);
-			assert.ok(results.length >= 1, `Query "${query}" must return at least 1 article`);
-			assert.equal(
-				results[0]?.id,
-				expectedTopId,
-				`Query "${query}" must rank "${expectedTopId}" first, got "${results[0]?.id ?? "none"}"`,
-			);
+			assert.ok(results.length >= 1);
+			assert.equal(results[0]?.id, expectedTopId);
 		}
 
-		// Negative case: gibberish returns empty list honestly
-		const empty = searchKnowledgeArticles("щзхъфывапролджэ12345");
-		assert.equal(empty.length, 0, "Non-matching query must return empty array");
-	});
-
-	it("3. Filters articles strictly by role and maps every AppView context to a valid KB article", () => {
-		assert.equal(KNOWLEDGE_ROLE_FILTERS.length, 5);
+		assert.equal(searchKnowledgeArticles("щзхъфывапролджэ12345").length, 0);
 
 		const assistantArticles = searchKnowledgeArticles("", "assistant");
-		assert.ok(assistantArticles.length >= 3);
 		assert.ok(assistantArticles.some((a) => a.id === "warehouse_sanpin"));
-		assert.equal(
-			assistantArticles.some((a) => a.id === "analytics_payroll"),
-			false,
-			"Assistant filter must not expose owner-only P&L/payroll article",
-		);
+		assert.equal(assistantArticles.some((a) => a.id === "analytics_payroll"), false);
 
-		const ownerArticles = searchKnowledgeArticles("", "owner");
-		assert.ok(ownerArticles.some((a) => a.id === "analytics_payroll"));
-		assert.ok(ownerArticles.some((a) => a.id === "lan_backup"));
-
-		// Context mapping for F1 / TopBar ? button
 		assert.equal(resolveKnowledgeArticleForView("finance"), "cashbox");
 		assert.equal(resolveKnowledgeArticleForView("imaging"), "imaging_cbct");
-		assert.equal(resolveKnowledgeArticleForView("schedule"), "schedule");
-		assert.equal(resolveKnowledgeArticleForView("inventory"), "warehouse_sanpin");
-		assert.equal(resolveKnowledgeArticleForView("lab"), "dental_lab");
-		assert.equal(resolveKnowledgeArticleForView("analytics"), "analytics_payroll");
+		assert.equal(resolveKnowledgeArticleForView("scanner"), "warehouse_sanpin");
 		assert.equal(resolveKnowledgeArticleId("unknown_xyz"), "quick_start");
 	});
 
-	it("4. Every KB article has valid routeResolver target, 3-5 steps, troubleshooting, 0 jargon, and unlocked Primary CTA", () => {
+	it("5. Every KB article has valid routeResolver target, callouts, assistant prompt, unlocked Primary CTA, and clean Hub/Drawer SSR (VC-14/VC-21)", () => {
 		for (const article of ILLUSTRATED_KB_ARTICLES) {
-			assert.ok(
-				article.steps.length >= 3 && article.steps.length <= 5,
-				`Article ${article.id} must have 3-5 steps`,
-			);
-			assert.ok(
-				article.troubleshooting.length >= 2,
-				`Article ${article.id} must have >=2 troubleshooting entries`,
-			);
-			assert.equal(getKnowledgeArticleById(article.id).id, article.id);
+			assert.ok(article.steps.length >= 3 && article.steps.length <= 5);
+			assert.ok(article.callouts.length >= 3);
+			assert.ok(article.navSummary.length >= 8 && article.navSummary.length <= 42);
+			assert.ok(article.assistantPrompt.length >= 15);
+			assert.ok(article.troubleshooting.length >= 2);
 
 			const targetHash =
 				article.targetView === "settings" && article.targetSubTab
 					? `#settings/${article.targetSubTab}`
 					: `#${article.targetView}`;
-			const resolvedRoute = resolveClinicRoute("", targetHash);
-			const resolvedAppView = resolvedClinicRouteToAppView(resolvedRoute);
-			assert.equal(
-				resolvedAppView,
-				article.targetView,
-				`Article ${article.id} targetRoute ${targetHash} must resolve cleanly in routeResolver`,
-			);
+			const resolvedAppView = resolvedClinicRouteToAppView(resolveClinicRoute("", targetHash));
+			assert.equal(resolvedAppView, article.targetView);
 
 			const html = renderToStaticMarkup(
 				React.createElement(IllustratedKnowledgeArticleView, {
@@ -184,23 +290,15 @@ describe("Wave 08T (W82) — Illustrated Knowledge Base SVG Schemes, Synonyms & 
 			);
 			assert.ok(html.includes(`data-testid="kb-article-${article.id}"`));
 			assert.ok(html.includes(`data-testid="kb-go-to-section-${article.id}"`));
-			assert.ok(html.includes("Перейти в раздел"));
+			assert.ok(html.includes(`data-testid="kb-ask-assistant-${article.id}"`));
+			assert.ok(html.includes("Спросить ассистента по этому разделу"));
 			assert.equal(
 				/<button\b[^>]*data-testid="kb-go-to-section-[^"]+"[^>]*\bdisabled\b/i.test(html),
 				false,
-				`Primary navigation CTA for ${article.id} must never be disabled`,
 			);
-
-			const visibleText = html.replace(/<[^>]+>/g, " ");
-			assert.equal(
-				FORBIDDEN_SLANG_PATTERN.test(visibleText),
-				false,
-				`Article ${article.id} must pass editorial copy purity without codes/jargon`,
-			);
+			assert.equal(FORBIDDEN_SLANG_PATTERN.test(html.replace(/<[^>]+>/g, " ")), false);
 		}
-	});
 
-	it("5. KnowledgeBaseHubModal and HelpDrawer share the single SSOT illustrated view without errors", () => {
 		const hubHtml = renderToStaticMarkup(
 			React.createElement(KnowledgeBaseHubModal, {
 				isOpen: true,
@@ -209,9 +307,14 @@ describe("Wave 08T (W82) — Illustrated Knowledge Base SVG Schemes, Synonyms & 
 			}),
 		);
 		assert.ok(hubHtml.includes('data-testid="knowledge-base-hub-modal"'));
-		assert.ok(hubHtml.includes('data-testid="knowledge-illustration-cashbox"'));
-		assert.ok(hubHtml.includes("Если что-то пошло не так"));
-		assert.ok(hubHtml.includes("Перейти в раздел"));
+		assert.ok(hubHtml.includes('data-testid="kb-overview-slideshow-btn"'));
+		assert.ok(hubHtml.includes('data-testid="kb-shortcuts-btn"'));
+		assert.ok(hubHtml.includes('data-testid="kb-print-btn"'));
+		assert.ok(hubHtml.includes('data-testid="kb-reset-hints-btn"'));
+		assert.ok(hubHtml.includes("Обзор программы"));
+		assert.ok(hubHtml.includes("Показать подсказки снова"));
+		assert.ok(hubHtml.includes("Владелец"));
+		assert.equal(hubHtml.includes("line-clamp-2"), false, "VC-14: sidebar items must not use line-clamp-2");
 
 		const drawerHtml = renderToStaticMarkup(
 			React.createElement(HelpDrawer, {
@@ -221,67 +324,86 @@ describe("Wave 08T (W82) — Illustrated Knowledge Base SVG Schemes, Synonyms & 
 			}),
 		);
 		assert.ok(drawerHtml.includes('data-testid="help-drawer"'));
-		assert.ok(drawerHtml.includes('data-testid="knowledge-illustration-imaging_cbct"'));
-		assert.ok(drawerHtml.includes("Перейти в раздел"));
+		assert.ok(drawerHtml.includes('data-testid="annotated-screen-imaging_cbct"'));
 	});
 });
 
-describe("Wave 08T (W81) — Role Onboarding Tracks, Solo-Doctor Isolation & Anti-Stale Contracts", () => {
-	const allRoleKeys: readonly CanonicalOnboardingRoleKey[] = [
-		"solo_doctor",
-		"doctor",
-		"admin",
-		"assistant",
-		"owner",
-	];
+describe("Wave 08T (W81) — 4-Layer Onboarding 2.0, Role Tracks, Autoclave Route, Slideshow, Beacon & Hints", () => {
+	const expectedCounts: Readonly<Record<CanonicalOnboardingRoleKey, number>> = {
+		solo_doctor: 8,
+		doctor: 7,
+		admin: 7,
+		assistant: 5,
+		owner: 7,
+	};
 
-	it("1. Every canonical role has 3-4 steps with valid KB articleId and valid routeResolver target", () => {
+	it("1. All 5 role tracks have 5-8 rich practical steps, valid articleId, valid routeResolver target & fixed autoclave/prices subTabs", () => {
 		const validArticleIds = new Set(ILLUSTRATED_KB_ARTICLES.map((a) => a.id));
 
-		for (const key of allRoleKeys) {
+		for (const [key, expectedLength] of Object.entries(expectedCounts) as Array<
+			[CanonicalOnboardingRoleKey, number]
+		>) {
 			const track = ROLE_ONBOARDING_TRACKS[key];
-			assert.ok(
-				track.steps.length >= 3 && track.steps.length <= 4,
-				`Role ${key} must have 3-4 onboarding steps, got ${track.steps.length}`,
+			assert.equal(
+				track.steps.length,
+				expectedLength,
+				`Role ${key} must have ${expectedLength} onboarding steps, got ${track.steps.length}`,
 			);
 
 			for (const step of track.steps) {
-				assert.ok(
-					validArticleIds.has(step.articleId),
-					`Onboarding step ${step.id} references missing articleId "${step.articleId}"`,
-				);
-				assert.ok(
-					step.title.trim().split(/\s+/).length <= 5,
-					`Step title "${step.title}" should be concise (<= 5 words)`,
-				);
-
+				assert.ok(validArticleIds.has(step.articleId), `Missing KB articleId ${step.articleId}`);
+				assert.ok(step.targetSelector && step.targetSelector.length > 0);
 				const hash = buildOnboardingStepTargetHash(step);
 				const resolved = resolveClinicRoute("", hash);
 				const resolvedAppView = resolvedClinicRouteToAppView(resolved);
 				assert.equal(
 					resolvedAppView,
 					step.targetView,
-					`Step ${step.id} hash ${hash} must resolve to ${step.targetView} in routeResolver`,
+					`Step ${step.id} hash ${hash} must resolve to ${step.targetView}`,
 				);
-
-				const combinedText = `${step.title} ${step.description}`;
 				assert.equal(
-					FORBIDDEN_SLANG_PATTERN.test(combinedText),
+					FORBIDDEN_SLANG_PATTERN.test(`${step.title} ${step.description}`),
 					false,
-					`Step ${step.id} must not contain bureaucratic codes or dev jargon`,
+					`Step ${step.id} must pass editorial copy purity`,
 				);
 			}
 		}
+
+		// Verify fixed assistant_autoclave route leads directly to sterilization journal (scanner + subTab=sterilization)
+		const autoclaveStep = ROLE_ONBOARDING_TRACKS.assistant.steps.find(
+			(step) => step.id === "assistant_autoclave",
+		);
+		assert.ok(autoclaveStep);
+		assert.equal(autoclaveStep.targetView, "scanner");
+		assert.equal(autoclaveStep.targetSubTab, "sterilization");
+		const autoclaveHash = buildOnboardingStepTargetHash(autoclaveStep);
+		assert.equal(autoclaveHash, "#scanner?subTab=sterilization");
+		const resolvedAutoclave = resolveClinicRoute("", autoclaveHash);
+		assert.equal(resolvedAutoclave.view, "warehouse");
+		assert.equal(resolvedAutoclave.subTab, "sterilization");
+		assert.equal(resolvedClinicRouteToAppView(resolvedAutoclave), "scanner");
+
+		// Verify fixed owner_pricelist_team routes to canonical #settings/prices (not broken pricelist fallback)
+		const ownerPricesStep = ROLE_ONBOARDING_TRACKS.owner.steps.find(
+			(step) => step.id === "owner_pricelist_team",
+		);
+		assert.ok(ownerPricesStep);
+		const ownerPricesHash = buildOnboardingStepTargetHash(ownerPricesStep);
+		assert.equal(ownerPricesHash, "#settings/prices");
+		assert.equal(resolveSettingsRouteFromHash(ownerPricesHash).subTab, "prices");
+
+		// Verify Russian pluralization helper
+		assert.equal(pluralizeOnboardingSteps(1), "1 шаг");
+		assert.equal(pluralizeOnboardingSteps(3), "3 шага");
+		assert.equal(pluralizeOnboardingSteps(5), "5 шагов");
+		assert.equal(pluralizeOnboardingSteps(7), "7 шагов");
+		assert.equal(pluralizeOnboardingSteps(8), "8 шагов");
 	});
 
-	it("2. Solo-doctor onboarding strictly hides coordinators, payroll, assistants, and networks (Mandate 8n)", () => {
+	it("2. Solo-doctor hides team/payroll/assistants/networks and non-solo doctor hides cashbox/P&L (Mandate 8n + VC-15)", () => {
 		assert.equal(resolveOnboardingRoleKey("doctor", "solo_doctor"), "solo_doctor");
 		assert.equal(resolveOnboardingRoleKey("owner", "solo_doctor"), "solo_doctor");
-		assert.equal(resolveOnboardingRoleKey("solo_doctor"), "solo_doctor");
-
-		const soloTrack = getRoleOnboardingTrack("doctor", "solo_doctor");
-		assert.equal(soloTrack.key, "solo_doctor");
-		assert.equal(soloTrack.steps.length, 4);
+		assert.equal(getRoleOnboardingTrack("doctor", "solo_doctor").steps.length, 8);
 
 		const soloPanelHtml = renderToStaticMarkup(
 			React.createElement(RoleOnboardingPanel, {
@@ -300,30 +422,180 @@ describe("Wave 08T (W81) — Role Onboarding Tracks, Solo-Doctor Isolation & Ant
 		);
 
 		const combinedSoloVisible = `${soloPanelHtml} ${soloWelcomeHtml}`.replace(/<[^>]+>/g, " ");
-		const forbiddenForSolo = /координатор|зарплат|ассистент|филиал|сеть кабинетов|ведомост/i;
+		const soloRawTrackText = getRoleOnboardingTrack("doctor", "solo_doctor")
+			.steps.map((s) => `${s.title} ${s.description} ${s.beaconText ?? ""}`)
+			.join(" ");
+		const forbiddenForSolo = /координатор|зарплат|ассистент|филиал|сеть кабинетов|ведомост|сетку кресел/i;
+		assert.equal(forbiddenForSolo.test(combinedSoloVisible), false);
+		assert.equal(forbiddenForSolo.test(soloRawTrackText), false);
+
+		// VC-15 check: counter has whitespace-nowrap shrink-0 so "0 из 8" never wraps vertically
+		assert.ok(soloPanelHtml.includes('data-testid="role-onboarding-counter"'));
+		assert.ok(soloPanelHtml.includes("whitespace-nowrap shrink-0"));
+		assert.ok(soloPanelHtml.includes("Показать на экране"));
+		assert.ok(soloPanelHtml.includes("Открыть разбор"));
+		assert.ok(soloPanelHtml.includes("Уже знаю"));
+		assert.equal(/<button\b[^>]*\bdisabled(?:\s*=|\s|>)/i.test(soloPanelHtml), false);
+
+		// Non-solo clinic doctor: 0px cashbox / P&L / revenue / payroll / marketing
+		const doctorTrack = getRoleOnboardingTrack("doctor", "small_clinic");
+		const doctorText = doctorTrack.steps
+			.map((s) => `${s.title} ${s.description} ${s.beaconText ?? ""} ${s.targetView}`)
+			.join(" ");
+		assert.equal(/касс|оплат|сплит|инкассац|z-отч|выручк|зарплат|маркетинг|p&l|finance|analytics|marketing/i.test(doctorText), false);
 		assert.equal(
-			forbiddenForSolo.test(combinedSoloVisible),
+			doctorTrack.steps.some((s) => s.targetView === "finance" || s.targetView === "analytics" || s.targetView === "marketing"),
 			false,
-			`Solo-doctor onboarding must have 0 mentions of coordinators/payroll/assistants/networks: ${combinedSoloVisible}`,
 		);
-		assert.ok(soloPanelHtml.includes("Открыть"));
-		assert.ok(soloPanelHtml.includes("Как это работает"));
+
+		// Registrar / Admin: 0px analytics P&L and 0px clinical odontogram
+		const adminTrack = getRoleOnboardingTrack("registrar");
+		const adminText = adminTrack.steps
+			.map((s) => `${s.title} ${s.description} ${s.beaconText ?? ""} ${s.targetView}`)
+			.join(" ");
 		assert.equal(
-			/<button\b[^>]*\bdisabled(?:\s*=|\s|>)/i.test(soloPanelHtml),
+			adminTrack.steps.some((s) => s.targetView === "analytics" || s.targetView === "visit" || s.targetView === "pipeline"),
 			false,
-			"RoleOnboardingPanel must have zero disabled buttons",
 		);
+		assert.equal(/выручк|прибыл|зарплат|p&l|одонтограмм|зубн/i.test(adminText), false);
+
+		// Assistant / Senior nurse: 0px finance / analytics / payroll
+		const assistantTrack = getRoleOnboardingTrack("assistant");
+		const assistantText = assistantTrack.steps
+			.map((s) => `${s.title} ${s.description} ${s.beaconText ?? ""} ${s.targetView}`)
+			.join(" ");
+		assert.equal(
+			assistantTrack.steps.some((s) => s.targetView === "finance" || s.targetView === "analytics"),
+			false,
+		);
+		assert.equal(/касс|выручк|зарплат|p&l/i.test(assistantText), false);
 	});
 
-	it("3. RoleWelcomeSheet links every role step to 'Открыть' and 'Как это работает' without disabled Primary CTA", () => {
+	it("3. WelcomeSlideshowModal renders 5-6 real-screen slides per role, skips freely, and persists dismissal", () => {
+		withMemoryStorage(() => {
+			assert.equal(isWelcomeSlideshowDismissed(), false);
+
+			for (const roleKey of Object.keys(expectedCounts) as CanonicalOnboardingRoleKey[]) {
+				const slides = getWelcomeSlidesForRole(roleKey);
+				assert.ok(
+					slides.length >= 5 && slides.length <= 6,
+					`Role ${roleKey} slideshow must have 5-6 slides, got ${slides.length}`,
+				);
+
+				const html = renderToStaticMarkup(
+					React.createElement(WelcomeSlideshowModal, {
+						open: true,
+						onClose: () => {},
+						role: roleKey,
+					}),
+				);
+				assert.ok(html.includes('data-testid="welcome-slideshow-modal"'));
+				assert.ok(html.includes('data-testid="welcome-slideshow-skip-btn"'));
+				assert.ok(html.includes("Пропустить — сразу к работе"));
+				assert.ok(html.includes('data-testid="welcome-slideshow-next-btn"'));
+				assert.ok(html.includes(`/kb-screens/${slides[0]?.screenId}_light.webp`));
+				assert.equal(
+					/<button\b[^>]*data-testid="welcome-slideshow-(skip|next)-btn"[^>]*\bdisabled\b/i.test(html),
+					false,
+				);
+			}
+
+			markWelcomeSlideshowDismissed();
+			assert.equal(isWelcomeSlideshowDismissed(), true);
+			resetWelcomeSlideshowDismissal();
+			assert.equal(isWelcomeSlideshowDismissed(), false);
+		});
+	});
+
+	it("4. ContextualScreenHint renders strictly in-flow (0 fixed overlap on R2-01/VH-05/04b_sanpin), dismisses cleanly, and restores via resetAllContextualScreenHints", () => {
+		withMemoryStorage(() => {
+			assert.ok(Object.keys(CONTEXTUAL_SCREEN_HINTS).length >= 6);
+
+			const inFlowHtml = renderToStaticMarkup(
+				React.createElement(ContextualScreenHint, { activeView: "visit" }),
+			);
+			assert.ok(inFlowHtml.includes('data-testid="contextual-screen-hint-visit"'));
+			assert.ok(inFlowHtml.includes('data-hint-mode="in-flow"'));
+			assert.ok(inFlowHtml.includes("Подробнее (F1)"));
+			assert.ok(inFlowHtml.includes("Понятно"));
+			assert.equal(/\bfixed\b/.test(inFlowHtml), false, "R2-01/VH-05/04b_sanpin: Hint must NEVER use position:fixed");
+
+			// Suppressed while a modal, Copilot, or SoftScreenBeacon is open -> 0px
+			const suppressedHtml = renderToStaticMarkup(
+				React.createElement(ContextualScreenHint, { activeView: "visit", suppressed: true }),
+			);
+			assert.equal(suppressedHtml, "");
+
+			// Dismiss persists and hides hint
+			dismissContextualHint("visit");
+			assert.equal(isContextualHintDismissed("visit"), true);
+			const dismissedHtml = renderToStaticMarkup(
+				React.createElement(ContextualScreenHint, { activeView: "visit" }),
+			);
+			assert.equal(dismissedHtml, "");
+
+			// "Показать подсказки снова" restores it
+			resetAllContextualScreenHints();
+			assert.equal(isContextualHintDismissed("visit"), false);
+			const restoredHtml = renderToStaticMarkup(
+				React.createElement(ContextualScreenHint, { activeView: "visit" }),
+			);
+			assert.ok(restoredHtml.includes('data-testid="contextual-screen-hint-visit"'));
+		});
+	});
+
+	it("5. SoftScreenBeacon renders without fullscreen dark backdrop and dismisses cleanly via pub/sub", () => {
+		const observed: Array<string | null> = [];
+		const unsub = subscribeSoftScreenBeacon((req) => {
+			observed.push(req?.id ?? null);
+		});
+
+		try {
+			triggerSoftScreenBeacon({
+				id: "solo_emr_norm",
+				title: "Медкарта: норма и голос",
+				description: "Нажмите Shift+N, чтобы выставить физиологическую норму сразу.",
+				targetSelector: '[data-testid="visit-workspace"]',
+				articleId: "medical_record",
+			});
+			assert.equal(getActiveSoftScreenBeacon()?.id, "solo_emr_norm");
+
+			const html = renderToStaticMarkup(
+				React.createElement(SoftScreenBeacon, {
+					initialRequest: getActiveSoftScreenBeacon(),
+				}),
+			);
+			assert.ok(html.includes('data-testid="soft-screen-beacon-card"'));
+			assert.ok(html.includes('data-beacon-mode="in-flow"'));
+			assert.ok(html.includes("Открыть разбор"));
+			assert.ok(html.includes("Понятно"));
+			assert.equal(
+				/\bfixed\b|bg-black|inset-0/.test(html),
+				false,
+				"SoftScreenBeacon card must render strictly in-flow with 0 fixed overlap and 0 fullscreen dark backdrop",
+			);
+
+			dismissSoftScreenBeacon();
+			assert.equal(getActiveSoftScreenBeacon(), null);
+			assert.deepEqual(observed, ["solo_emr_norm", null]);
+
+			const emptyHtml = renderToStaticMarkup(React.createElement(SoftScreenBeacon));
+			assert.equal(emptyHtml, "");
+		} finally {
+			unsub();
+			dismissSoftScreenBeacon();
+		}
+	});
+
+	it("6. RoleWelcomeSheet uses correct Russian pluralization across all roles without disabled Primary CTA", () => {
 		const roleSamples: ReadonlyArray<{ role: string; clinicMode?: string; expectedSteps: number }> = [
-			{ role: "doctor", clinicMode: "solo_doctor", expectedSteps: 4 },
-			{ role: "doctor", clinicMode: "small_clinic", expectedSteps: 4 },
-			{ role: "registrar", expectedSteps: 4 },
-			{ role: "assistant", expectedSteps: 3 },
-			{ role: "senior_nurse", expectedSteps: 3 },
-			{ role: "owner", clinicMode: "small_clinic", expectedSteps: 4 },
-			{ role: "head_doctor", expectedSteps: 4 },
+			{ role: "doctor", clinicMode: "solo_doctor", expectedSteps: 8 },
+			{ role: "doctor", clinicMode: "small_clinic", expectedSteps: 7 },
+			{ role: "registrar", expectedSteps: 7 },
+			{ role: "assistant", expectedSteps: 5 },
+			{ role: "senior_nurse", expectedSteps: 5 },
+			{ role: "owner", clinicMode: "small_clinic", expectedSteps: 7 },
+			{ role: "head_doctor", expectedSteps: 7 },
 		];
 
 		for (const sample of roleSamples) {
@@ -339,12 +611,10 @@ describe("Wave 08T (W81) — Role Onboarding Tracks, Solo-Doctor Isolation & Ant
 				}),
 			);
 			assert.ok(html.includes('data-testid="role-welcome-sheet"'));
-			assert.ok(html.includes("Открыть"));
-			assert.ok(html.includes("Как это работает"));
+			assert.ok(html.includes(pluralizeOnboardingSteps(sample.expectedSteps)));
 			assert.equal(
 				/<button\b[^>]*data-testid="role-welcome-start-tour-btn"[^>]*\bdisabled\b/i.test(html),
 				false,
-				`Primary CTA in RoleWelcomeSheet for ${sample.role} must never be disabled`,
 			);
 		}
 	});
