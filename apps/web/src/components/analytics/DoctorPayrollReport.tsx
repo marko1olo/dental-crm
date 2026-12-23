@@ -16,11 +16,11 @@ import {
 import { parseJsonEnvelope } from "../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import { useAppStore } from "../../store/appStore";
-import { ALL_TIME_FROM_ISO, analyticsPeriodLabel, todayIso } from "./periodMapping";
+import { analyticsPeriodLabel, boundedReportsAllTimeRange, yesterdayRange } from "./periodMapping";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
 import type { DoctorPayrollStudioModalProps } from "../payroll/DoctorPayrollStudioModal";
-import { DenteButton, DenteCard, DenteMoney, DenteSegmented } from "../ui";
+import { DenteButton, DenteCard, DenteMoney, DenteSegmented, DenteSelect } from "../ui";
 import { AssistantPayrollTable } from "./AssistantPayrollTable";
 import { exportDoctorPayrollReportPdf } from "../finance/shared/financialReportPdfExporter";
 import {
@@ -179,11 +179,13 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 			fetchAbortRef.current = controller;
 			setLoading(true);
 			try {
-				// R30 MC-7: legacy periodQuerySchema не знает custom — «Всё время» уходит честным from/to
+				// HM-01: /api/reports/* ограничивает spanDays <= 400 (MAX_PERIOD_DAYS = 400)
 				const periodParams: Record<string, string> =
 					p === "custom"
-						? { from: ALL_TIME_FROM_ISO, to: todayIso(clinicTimezone) }
-						: { period: p };
+						? { ...boundedReportsAllTimeRange(clinicTimezone) }
+						: p === "yesterday"
+							? { ...yesterdayRange(clinicTimezone) }
+							: { period: p };
 				const docQuery = new URLSearchParams({
 					...periodParams,
 					identSalaryModel: salaryModel,
@@ -352,8 +354,8 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 
 	return (
 		<div className="space-y-6" data-testid="doctor-payroll-report">
-			<div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-1.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
-				<div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1 min-w-0">
+			<div className="flex flex-wrap items-center justify-between gap-2 p-2 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm overflow-hidden">
+				<div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
 					<DenteSegmented
 						options={[
 							{ value: "doctors", label: `Врачи (${rows.length})`, testId: "payroll-role-doctors" },
@@ -363,26 +365,38 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 						onChange={setRoleTab}
 						size="sm"
 						ariaLabel="Категория персонала"
-						className="w-full sm:w-auto"
+						className="w-full sm:w-auto shrink-0"
 					/>
 
-					<div className="h-4 w-px bg-[var(--line)] shrink-0 hidden sm:block" />
+					<div className="h-4 w-px bg-[var(--line)] shrink-0 hidden lg:block" />
 
-					<DenteSegmented
-						options={PERIOD_KEYS.map((p) => ({
-							value: p,
-							label: PERIOD_LABELS[p] ?? analyticsPeriodLabel(p),
-							testId: `payroll-period-${p}`,
-						}))}
-						value={activePeriod}
-						onChange={handlePeriodSelect}
-						size="sm"
-						ariaLabel="Период расчёта зарплаты"
-						className="w-full sm:w-auto"
-					/>
+					<div className="hidden md:block max-w-full overflow-x-auto">
+						<DenteSegmented
+							options={PERIOD_KEYS.map((p) => ({
+								value: p,
+								label: PERIOD_LABELS[p] ?? analyticsPeriodLabel(p),
+								testId: `payroll-period-${p}`,
+							}))}
+							value={activePeriod}
+							onChange={handlePeriodSelect}
+							size="sm"
+							ariaLabel="Период расчёта зарплаты"
+						/>
+					</div>
+					<div className="md:hidden w-full">
+						<DenteSelect
+							ariaLabel="Период расчёта зарплаты"
+							value={activePeriod}
+							onChange={handlePeriodSelect}
+							options={PERIOD_KEYS.map((p) => ({
+								value: p,
+								label: PERIOD_LABELS[p] ?? analyticsPeriodLabel(p),
+							}))}
+						/>
+					</div>
 				</div>
 
-				<div className="flex items-center justify-end gap-2 shrink-0">
+				<div className="flex flex-wrap items-center justify-end gap-1.5 w-full sm:w-auto shrink-0">
 					<DenteButton
 						variant="secondary"
 						size="sm"
@@ -441,26 +455,52 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 			</div>
 
 			{roleTab === "doctors" && (
-				<div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-xs">
-					<div className="flex flex-wrap items-center gap-1.5">
-						<span className="font-medium text-[var(--ink-muted)]">Модель базы:</span>
-						<DenteSegmented
-							options={IDENT_MODEL_OPTIONS}
-							value={identSalaryModel}
-							onChange={setIdentSalaryModel}
-							size="sm"
-							ariaLabel="Модель расчёта базы"
-						/>
+				<div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-xs">
+					<div className="flex flex-col sm:flex-row sm:items-center gap-1.5 min-w-0">
+						<span className="font-medium text-[var(--ink-muted)] shrink-0">Модель базы:</span>
+						<div className="hidden sm:block max-w-full overflow-x-auto">
+							<DenteSegmented
+								options={IDENT_MODEL_OPTIONS}
+								value={identSalaryModel}
+								onChange={setIdentSalaryModel}
+								size="sm"
+								ariaLabel="Модель расчёта базы"
+							/>
+						</div>
+						<div className="sm:hidden w-full">
+							<DenteSelect
+								ariaLabel="Модель расчёта базы"
+								value={identSalaryModel}
+								onChange={(v) => {
+									const hit = IDENT_MODEL_OPTIONS.find((o) => o.value === v);
+									if (hit) setIdentSalaryModel(hit.value);
+								}}
+								options={IDENT_MODEL_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+							/>
+						</div>
 					</div>
-					<div className="flex flex-wrap items-center gap-1.5">
-						<span className="font-medium text-[var(--ink-muted)]">Частичная оплата:</span>
-						<DenteSegmented
-							options={ADVANCE_POLICY_OPTIONS}
-							value={cashAdvancePolicy}
-							onChange={setCashAdvancePolicy}
-							size="sm"
-							ariaLabel="Политика распределения частичной оплаты"
-						/>
+					<div className="flex flex-col sm:flex-row sm:items-center gap-1.5 min-w-0">
+						<span className="font-medium text-[var(--ink-muted)] shrink-0">Частичная оплата:</span>
+						<div className="hidden sm:block max-w-full overflow-x-auto">
+							<DenteSegmented
+								options={ADVANCE_POLICY_OPTIONS}
+								value={cashAdvancePolicy}
+								onChange={setCashAdvancePolicy}
+								size="sm"
+								ariaLabel="Политика распределения частичной оплаты"
+							/>
+						</div>
+						<div className="sm:hidden w-full">
+							<DenteSelect
+								ariaLabel="Политика распределения частичной оплаты"
+								value={cashAdvancePolicy}
+								onChange={(v) => {
+									const hit = ADVANCE_POLICY_OPTIONS.find((o) => o.value === v);
+									if (hit) setCashAdvancePolicy(hit.value);
+								}}
+								options={ADVANCE_POLICY_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+							/>
+						</div>
 					</div>
 				</div>
 			)}

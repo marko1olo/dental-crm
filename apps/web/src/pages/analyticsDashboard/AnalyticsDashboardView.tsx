@@ -52,7 +52,7 @@ function resolveAnalyticsSectionFromLocation(snapshot?: ClinicHashRouteSnapshot)
 }
 
 export function AnalyticsDashboardView() {
-	const [dateRange, setDateRange] = useState<string>("all");
+	const [dateRange, setDateRange] = useState<string>("month");
 	const [branchFilter, setBranchFilter] = useState<string>("all");
 	const { hasLeadsKanban, hasMarketingModule, hasMultipleChairs } = useWorkspaceProfile();
 	const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);

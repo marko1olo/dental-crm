@@ -82,6 +82,14 @@ function formatBucketLabel(bucketKey: string, granularity: FinancialTimeseriesGr
 	return `${d}.${m}.${y}`;
 }
 
+function addMonthsToYm(ym: string, months: number): string {
+	const [yStr, mStr] = ym.split("-");
+	const dt = new Date(Date.UTC(Number(yStr), Number(mStr) - 1 + months, 1));
+	const y = dt.getUTCFullYear();
+	const m = String(dt.getUTCMonth() + 1).padStart(2, "0");
+	return `${y}-${m}`;
+}
+
 function enumerateBuckets(
 	fromIso: string,
 	toIso: string,
@@ -89,9 +97,37 @@ function enumerateBuckets(
 ): string[] {
 	const buckets: string[] = [];
 	const seen = new Set<string>();
+	if (granularity === "month") {
+		let ym = fromIso.slice(0, 7);
+		const endYm = toIso.slice(0, 7);
+		let safety = 0;
+		while (ym <= endYm && safety < 1200) {
+			safety += 1;
+			if (!seen.has(ym)) {
+				seen.add(ym);
+				buckets.push(ym);
+			}
+			ym = addMonthsToYm(ym, 1);
+		}
+		return buckets;
+	}
+	if (granularity === "week") {
+		let cursor = weekStartIso(fromIso);
+		const endWeek = weekStartIso(toIso);
+		let safety = 0;
+		while (cursor <= endWeek && safety < 2600) {
+			safety += 1;
+			if (!seen.has(cursor)) {
+				seen.add(cursor);
+				buckets.push(cursor);
+			}
+			cursor = addDaysToIsoDate(cursor, 7);
+		}
+		return buckets;
+	}
 	let cursor = fromIso;
 	let safety = 0;
-	while (cursor <= toIso && safety < 1100) {
+	while (cursor <= toIso && safety < 1500) {
 		safety += 1;
 		const key = resolveBucketKey(cursor, granularity);
 		if (!seen.has(key)) {
@@ -119,19 +155,57 @@ export async function buildFinancialTimeseries(
 	const { organizationId, from, to, timeZone } = params;
 	const granularity = resolveDefaultTimeseriesGranularity(from, to, params.granularity);
 
-	const durationMs = Math.max(24 * 60 * 60 * 1000, to.getTime() - from.getTime() + 1);
-	const prevTo = new Date(from.getTime() - 1);
+	const rawFromIso = formatDateKeyInTimeZone(from, timeZone);
+	const toIso = formatDateKeyInTimeZone(to, timeZone);
+
+	// HM-01: При «Всё время» (from <= 1971-01-01) ограничиваем левую границу фактическим первым
+	// платежом/расходом организации (или 395 днями), чтобы не плодить 56 пустых лет и не терять
+	// актуальные точки 2026 года.
+	let effectiveFrom = from;
+	const paymentTimestamp = sql`coalesce(${payments.paidAt}, ${payments.createdAt})`;
+	if (rawFromIso <= "1971-01-01") {
+		const [earliestRow] = await tx
+			.select({
+				minPaid: sql<Date | string | null>`min(${paymentTimestamp})`,
+			})
+			.from(payments)
+			.where(
+				and(
+					eq(payments.organizationId, organizationId),
+					inArray(payments.status, ["paid", "refunded"]),
+					gte(paymentTimestamp, from),
+					lte(paymentTimestamp, to),
+					isNotSandboxPaymentSql(),
+				),
+			);
+		const fallbackFrom = new Date(to.getTime() - 395 * 24 * 60 * 60 * 1000);
+		const rawMin = earliestRow?.minPaid;
+		const parsedMin =
+			rawMin instanceof Date
+				? rawMin
+				: typeof rawMin === "string" && rawMin.length > 0
+					? new Date(rawMin)
+					: null;
+		if (parsedMin && !Number.isNaN(parsedMin.getTime()) && parsedMin <= to) {
+			effectiveFrom = parsedMin < fallbackFrom ? parsedMin : fallbackFrom;
+		} else {
+			effectiveFrom = fallbackFrom;
+		}
+		if (effectiveFrom < from) {
+			effectiveFrom = from;
+		}
+	}
+
+	const durationMs = Math.max(24 * 60 * 60 * 1000, to.getTime() - effectiveFrom.getTime() + 1);
+	const prevTo = new Date(effectiveFrom.getTime() - 1);
 	const prevFrom = new Date(prevTo.getTime() - durationMs + 1);
 
-	const fromIso = formatDateKeyInTimeZone(from, timeZone);
-	const toIso = formatDateKeyInTimeZone(to, timeZone);
+	const fromIso = formatDateKeyInTimeZone(effectiveFrom, timeZone);
 	const prevFromIso = formatDateKeyInTimeZone(prevFrom, timeZone);
 	const prevToIso = formatDateKeyInTimeZone(prevTo, timeZone);
 
 	const currentBucketKeys = enumerateBuckets(fromIso, toIso, granularity);
 	const previousBucketKeys = enumerateBuckets(prevFromIso, prevToIso, granularity);
-
-	const paymentTimestamp = sql`coalesce(${payments.paidAt}, ${payments.createdAt})`;
 	const allPayments = await tx
 		.select({
 			id: payments.id,
@@ -274,8 +348,19 @@ export async function buildFinancialTimeseries(
 
 		const bucketKey = resolveBucketKey(dateIso, granularity);
 		if (dateIso >= fromIso && dateIso <= toIso) {
-			const acc = currentMap.get(bucketKey);
-			if (!acc) continue;
+			let acc = currentMap.get(bucketKey);
+			if (!acc) {
+				acc = {
+					revenueKopecks: 0,
+					cashInflowKopecks: 0,
+					depositRealizedKopecks: 0,
+					expensesKopecks: 0,
+					paymentsCount: 0,
+				};
+				currentMap.set(bucketKey, acc);
+				currentBucketKeys.push(bucketKey);
+				currentBucketKeys.sort();
+			}
 			if (!isAdvanceTopup) {
 				acc.revenueKopecks += signedKop;
 				if (isDepositMethod) {

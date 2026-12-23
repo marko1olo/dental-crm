@@ -25,6 +25,7 @@ export interface PatientTreatmentItemsParams {
 	chair1Id: string;
 	chair2Id: string;
 	visitId?: string | undefined;
+	treatmentPlanId?: string | undefined;
 }
 
 export interface PatientVisitAndDiaryParams {

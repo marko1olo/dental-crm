@@ -93,6 +93,7 @@ export async function cleanDemoShowcaseTables(tx: DbTx | DemoCleanupTx): Promise
 		"medflex_integrations",
 		"treatment_consumable_deductions",
 		"treatment_consumables",
+		"inventory_transactions",
 		"doctor_payroll_statements",
 		"cash_operations",
 		"cash_box_shifts",
@@ -103,6 +104,8 @@ export async function cleanDemoShowcaseTables(tx: DbTx | DemoCleanupTx): Promise
 		"staff_chat_channels",
 		"dente_vk_user_accounts",
 		"dente_telegram_account_configs",
+		"call_ai_analyses",
+		"autopilot_sequences",
 		"communication_outbox",
 		"communication_tasks",
 		"communication_events",
@@ -143,6 +146,7 @@ export async function cleanDemoShowcaseTables(tx: DbTx | DemoCleanupTx): Promise
 	}
 
 	await tx.execute(sql`SELECT set_config('app.allow_fixture_cash_ops_purge', 'on', true)`);
+	let failedErr: unknown = null;
 	try {
 		for (const tbl of tablesToClean) {
 			if (tableAllowlist.has(tbl) && validTableNames.has(tbl)) {
@@ -151,8 +155,13 @@ export async function cleanDemoShowcaseTables(tx: DbTx | DemoCleanupTx): Promise
 				);
 			}
 		}
+	} catch (err: unknown) {
+		failedErr = err;
+		throw err;
 	} finally {
-		await tx.execute(sql`SELECT set_config('app.allow_fixture_cash_ops_purge', 'off', true)`);
+		if (!failedErr) {
+			await tx.execute(sql`SELECT set_config('app.allow_fixture_cash_ops_purge', 'off', true)`);
+		}
 	}
 
 	await tx.delete(crmLeads).where(eq(crmLeads.organizationId, DEMO_SHOWCASE_ORG_ID));

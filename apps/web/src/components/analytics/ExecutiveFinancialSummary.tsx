@@ -6,7 +6,7 @@
  * и <DenteProportionBar> по способам оплаты без дублей селекторов и фейков вне демо-режима.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
 	AlertCircle,
 	Banknote,
@@ -22,7 +22,7 @@ import { parseJsonEnvelope } from "../../lib/apiResponseHandler";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import { useAppStore } from "../../store/appStore";
-import { ALL_TIME_FROM_ISO, todayIso } from "./periodMapping";
+import { boundedReportsAllTimeRange, yesterdayRange } from "./periodMapping";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
@@ -359,6 +359,7 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
 	);
 	const [selectedRange, setSelectedRange] = useState<ChartDateRange | null>(null);
+	const fetchAbortRef = useRef<AbortController | null>(null);
 
 	useEffect(() => {
 		setActivePeriod(period);
@@ -384,23 +385,34 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 	}, []);
 
 	const fetchSummary = useCallback(async (p: string) => {
+		fetchAbortRef.current?.abort();
+		const controller = new AbortController();
+		fetchAbortRef.current = controller;
 		setLoading(true);
 		setLoadError(null);
 		try {
-			// R30 MC-7: «Всё время» (custom) — честный диапазон from/to вместо тихого месяца
-			const periodQuery =
+			// HM-01: boundedReportsAllTimeRange (395 дней) исключает 56 пустых лет и потерю точек 2026 года
+			const range =
 				p === "custom"
-					? `from=${encodeURIComponent(ALL_TIME_FROM_ISO)}&to=${encodeURIComponent(todayIso(clinicTimezone))}`
-					: `period=${encodeURIComponent(p)}`;
+					? boundedReportsAllTimeRange(clinicTimezone)
+					: p === "yesterday"
+						? yesterdayRange(clinicTimezone)
+						: null;
+			const periodQuery = range
+				? `from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`
+				: `period=${encodeURIComponent(p)}`;
 			const res = await fetch(`/api/v1/manager/reports/financial?${periodQuery}`, {
 				headers: denteClinicalReadHeaders(),
+				signal: controller.signal,
 			});
+			if (controller.signal.aborted) return;
 			if (res.ok) {
 				const parsed = await parseJsonEnvelope(
 					res,
 					financialSummarySchema,
 					"Ошибка чтения финансовой сводки",
 				);
+				if (controller.signal.aborted) return;
 				setSummary(parsed);
 				setLoadError(null);
 				setLoading(false);
@@ -416,6 +428,9 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 				showToast("Не удалось загрузить финансовую сводку", "warning");
 			}
 		} catch (err: unknown) {
+			if (controller.signal.aborted || (err instanceof Error && err.name === "AbortError")) {
+				return;
+			}
 			clientLogger.warn(
 				"Failed to fetch summary, fallback to empty state",
 				err,
@@ -431,12 +446,16 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 			}
 		}
 
+		if (controller.signal.aborted) return;
 		setSummary(isDemoShowcaseMode() ? buildDemoFinancialSummary() : createEmptySummary());
 		setLoading(false);
 	}, [clinicTimezone]);
 
 	useEffect(() => {
 		void fetchSummary(activePeriod);
+		return () => {
+			fetchAbortRef.current?.abort();
+		};
 	}, [activePeriod, fetchSummary]);
 
 	const data = summary;

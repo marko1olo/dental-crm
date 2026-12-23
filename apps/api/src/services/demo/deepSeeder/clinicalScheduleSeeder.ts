@@ -84,12 +84,9 @@ export async function seedClinicalSchedule(
 	const tomorrow12 = wallClockToUtcInTimeZone(tomorrowIso, 12, 0, resolvedClinicTz) ?? new Date(now);
 	const tomorrow13 = new Date(tomorrow12.getTime() + 60 * 60 * 1000);
 
-	// 1. Очищаем существующие демо-записи канонической демо-организации во избежание конфликта интервалов
-	if (isCanonicalDemoOrg) {
-		await tx.delete(communicationOutbox).where(eq(communicationOutbox.organizationId, organizationId));
-		await tx.delete(communicationTasks).where(eq(communicationTasks.organizationId, organizationId));
-		await tx.delete(appointments).where(eq(appointments.organizationId, organizationId));
-	}
+	// 1. HM-03: Не делаем слепой DELETE FROM appointments — иначе FK visits.appointment_id
+	// (ON DELETE SET NULL) обнуляет связь всех исторических визитов с приёмами!
+	// Канонические ID на сегодня/завтра вставляются идемпотентно через onConflictDoNothing().
 
 	// 2. Засеваем или обновляем визиты в расписании на сегодня и завтра
 	const insertedAppointments = await tx

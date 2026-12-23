@@ -41,6 +41,7 @@ export async function seedDemoFinanceAndPayments(
 	createdVisitId?: string,
 	p1Id?: string,
 	p3Id?: string,
+	treatmentPlanId?: string,
 ): Promise<{
 	invoiceId?: string;
 	paymentId?: string;
@@ -113,6 +114,7 @@ export async function seedDemoFinanceAndPayments(
 			organizationId,
 			patientId: p0Id,
 			visitId: createdVisitId ?? null,
+			treatmentPlanId: treatmentPlanId ?? null,
 			totalPriceKopecks: 1850000n,
 			status: "paid",
 			issuedAt: new Date(Date.now() - 2 * 60 * 60 * 1000),

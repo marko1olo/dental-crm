@@ -50,6 +50,7 @@ export async function seedLabOrders(
 				"Одиночная анатомическая коронка ZrO2 Prettau на зуб 11. Культя витальная, расцветка культи ND2. Высокая прозрачность эмалевого края.",
 			labComments: "3D CAD-моделирование утверждено. Каркас отфрезерован, передан на синтеризацию.",
 			priceKopecks: 1450000n,
+			labCostKopecks: 480000n,
 			isLockedInstalled: false,
 			sentAt: new Date(Date.now() - 24 * 60 * 60 * 1000),
 		})
@@ -157,6 +158,7 @@ export async function seedLabOrders(
 					clinicalNotes: "Мостовидный протез 24–26 с опорой на 24, 26. Уступ круговой 0.8 мм, окклюзия по 1 классу.",
 					labComments: "Глазурование и полировка завершены, работа прошла ОТК и готова к курьерской доставке в клинику.",
 					priceKopecks: 2850000n,
+					labCostKopecks: 920000n,
 					isLockedInstalled: false,
 					sentAt: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000),
 				},
@@ -174,6 +176,7 @@ export async function seedLabOrders(
 					clinicalNotes: "Имплантат Osstem TSIII 4.5x10, шахта винта по центру жевательной фиссуры.",
 					labComments: "Передано в клинику с индивидуальным абатментом и динамометрическим винтом.",
 					priceKopecks: 1900000n,
+					labCostKopecks: 640000n,
 					isLockedInstalled: true,
 					installedAt: new Date(Date.now() - 12 * 60 * 60 * 1000),
 					sentAt: new Date(Date.now() - 6 * 24 * 60 * 60 * 1000),

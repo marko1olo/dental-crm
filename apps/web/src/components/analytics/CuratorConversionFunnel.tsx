@@ -29,13 +29,16 @@ export interface CuratorConversionFunnelProps {
 export function mapCuratorMetricsToFunnelStages(
 	metrics: CuratorConversionMetrics,
 ): FunnelStageItem[] {
-	return metrics.stagesBreakdown.map((stageItem) => {
+	return metrics.stagesBreakdown.map((stageItem, idx) => {
 		const def = CURATOR_STAGE_DEFINITIONS.find((d) => d.stage === stageItem.stage);
 		return {
 			key: stageItem.stage,
 			label: def?.shortTitle ?? stageItem.title,
 			count: stageItem.count,
 			amountKopecks: stageItem.totalKopecks,
+			fromEntryPct: stageItem.conversionFromTopPercent,
+			stepConversionPct: idx === 0 ? null : stageItem.conversionFromPreviousPercent,
+			dropOffCount: stageItem.dropOffCount,
 		};
 	});
 }

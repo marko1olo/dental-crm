@@ -334,7 +334,7 @@ export async function handleGetDoctorMyEarnings(
 			...(ord.salaryPriceKopecks !== undefined ? { salaryPriceKop: ord.salaryPriceKopecks } : {}),
 			labCostKop: ord.labCostKopecks,
 			materialCostKop: ord.materialCostKopecks,
-			isPaid: ord.isPaid54Fz,
+			isPaid: ord.isPaid54Fz || ord.paidKopecks > 0,
 			paidAmountKop: ord.paidKopecks,
 			actuallyPaidGrossKop: ord.paidKopecks,
 		};
@@ -483,7 +483,7 @@ export async function handleGetDoctorMyEarnings(
 			earnedRub: kopecksToRubles(earnedItemKop),
 			earnedKop: earnedItemKop,
 			earnedKopecks: earnedItemKop,
-			isPaid: ord.isPaid54Fz,
+			isPaid: ord.isPaid54Fz || ord.paidKopecks > 0,
 		});
 
 		if (ord.labCostKopecks > 0) {

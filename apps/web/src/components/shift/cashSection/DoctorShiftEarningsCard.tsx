@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Award, FileText, RefreshCw, TrendingUp } from "lucide-react";
-import { rublesToKopecks } from "@dental/shared";
+import { basisPointsFromPercent, percentageOfKopecks, rublesToKopecks } from "@dental/shared";
 import { countLabel } from "../../../lib/russianPlural";
 import { useSettingsStore } from "../../../store/settingsStore";
 import { DenteBadge, DenteButton, DenteCard, DenteMoney, DenteRingGauge } from "../../ui";
@@ -69,6 +69,7 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 
 	const { stats, isLoading, error, refetch } = useDoctorShiftEarnings30d({
 		doctorId,
+		userRole,
 		enabled: isVisible,
 		initialTimeseries: timeseries30d,
 	});
@@ -77,9 +78,30 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 		return null;
 	}
 
-	const payoutKopecks =
+	const effectiveCommissionPct =
+		doctorCommissionPct !== null && doctorCommissionPct !== undefined && doctorCommissionPct > 0
+			? doctorCommissionPct
+			: stats.averageCommissionPercent;
+	const baseRevenueKopecks = totalRevenueKopecks ?? rublesToKopecks(totalRevenueRub);
+	const revenueKopecks =
+		Number(baseRevenueKopecks) > 0
+			? baseRevenueKopecks
+			: stats.todayGrossRevenueKopecks > 0
+				? stats.todayGrossRevenueKopecks
+				: baseRevenueKopecks;
+	const basePayoutKopecks =
 		estimatedDoctorPayoutKopecks ?? rublesToKopecks(estimatedDoctorPayoutRub);
-	const revenueKopecks = totalRevenueKopecks ?? rublesToKopecks(totalRevenueRub);
+	const payoutKopecks =
+		Number(basePayoutKopecks) > 0
+			? basePayoutKopecks
+			: stats.todayEarnedKopecks > 0
+				? stats.todayEarnedKopecks
+				: Number(revenueKopecks) > 0 && effectiveCommissionPct && effectiveCommissionPct > 0
+					? percentageOfKopecks(
+							Number(revenueKopecks),
+							basisPointsFromPercent(effectiveCommissionPct),
+						)
+					: basePayoutKopecks;
 	const queueCount = Math.max(0, totalAppointmentsCount - completedPatientsCount);
 	const has30dData = stats.hasSeriesData || stats.totalEarned30dKopecks > 0;
 	const show30dBlock = Boolean(error) || has30dData;
@@ -112,13 +134,13 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 						</div>
 					</div>
 
-					{doctorCommissionPct !== null && doctorCommissionPct !== undefined && doctorCommissionPct > 0 ? (
+					{effectiveCommissionPct !== null && effectiveCommissionPct !== undefined && effectiveCommissionPct > 0 ? (
 						<div className="flex items-center gap-2 shrink-0">
 							<DenteBadge
 								tone="accent"
 								icon={<Award className="w-3 h-3 shrink-0" aria-hidden="true" />}
 							>
-								{doctorCommissionPct}% гонорар
+								{effectiveCommissionPct}% гонорар
 							</DenteBadge>
 						</div>
 					) : null}
@@ -137,8 +159,8 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 								className="!text-xl !font-extrabold !text-[var(--primary-text,var(--primary))]"
 							/>
 							<span className="text-[11px] text-[var(--ink-muted)]">
-								{doctorCommissionPct !== null && doctorCommissionPct !== undefined && doctorCommissionPct > 0
-									? `Ставка гонорара: ${doctorCommissionPct}%`
+								{effectiveCommissionPct !== null && effectiveCommissionPct !== undefined && effectiveCommissionPct > 0
+									? `Ставка гонорара: ${effectiveCommissionPct}%`
 									: "По нарядам смены"}
 							</span>
 						</div>

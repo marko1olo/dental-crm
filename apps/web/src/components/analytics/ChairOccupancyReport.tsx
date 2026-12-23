@@ -7,7 +7,7 @@
  * - <DenteVirtualTable> с мобильными карточками.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Armchair, CalendarClock, Printer, RefreshCw } from "lucide-react";
 import {
 	getClinicDayBoundsUtc,
@@ -46,7 +46,7 @@ import {
 	type HeatmapCellDatum,
 } from "../ui/charts";
 import { getOccupancyStatus } from "./analyticsCatalogData";
-import { ALL_TIME_FROM_ISO, resolveClinicCalendarTimeZone, todayIso } from "./periodMapping";
+import { boundedReportsAllTimeRange, resolveClinicCalendarTimeZone, yesterdayRange } from "./periodMapping";
 import {
 	isChairBarUnderCorridor,
 	navigateToScheduleFreeSlots,
@@ -341,6 +341,7 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 	const [chairs, setChairs] = useState<ChairLoadItem[]>([]);
 	const [basis, setBasis] = useState<ChairLoadBasis | null>(null);
 	const [noShowHeatmap, setNoShowHeatmap] = useState<NoShowHeatmapData | undefined>(undefined);
+	const fetchAbortRef = useRef<AbortController | null>(null);
 
 	useEffect(() => {
 		if (isOccupancyPeriod(period)) {
@@ -357,22 +358,34 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 	);
 
 	const fetchChairs = useCallback(async (p: string) => {
+		fetchAbortRef.current?.abort();
+		const controller = new AbortController();
+		fetchAbortRef.current = controller;
 		setLoading(true);
 		setLoadError(null);
 		try {
-			// R30 MC-7: «Всё время» (custom) — честный диапазон from/to вместо тихого месяца
-			const periodQuery =
+			// HM-01: boundedReportsAllTimeRange (395 дней) не размывает загрузку кресел на 56 лет
+			const range =
 				p === "custom"
-					? `from=${encodeURIComponent(ALL_TIME_FROM_ISO)}&to=${encodeURIComponent(todayIso(clinicTimezone))}`
-					: `period=${encodeURIComponent(p)}`;
+					? boundedReportsAllTimeRange(clinicTimezone)
+					: p === "yesterday"
+						? yesterdayRange(clinicTimezone)
+						: null;
+			const periodQuery = range
+				? `from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`
+				: `period=${encodeURIComponent(p)}`;
 			const [occRes, kpiRes] = await Promise.allSettled([
 				fetch(`/api/v1/manager/reports/chair-occupancy?${periodQuery}`, {
 					headers: denteClinicalReadHeaders(),
+					signal: controller.signal,
 				}),
 				fetch(`/api/v1/manager/reports/kpi?${periodQuery}`, {
 					headers: denteClinicalReadHeaders(),
+					signal: controller.signal,
 				}),
 			]);
+
+			if (controller.signal.aborted) return;
 
 			if (kpiRes.status === "fulfilled" && kpiRes.value.ok) {
 				try {
@@ -381,8 +394,10 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 						isPlainRecord,
 						"Не удалось разобрать теплокарту неявок",
 					);
+					if (controller.signal.aborted) return;
 					setNoShowHeatmap(parseNoShowHeatmapData(kpiPayload.noShowHeatmap));
 				} catch (kpiParseErr: unknown) {
+					if (controller.signal.aborted) return;
 					clientLogger.warn(
 						"Failed to parse KPI noShowHeatmap",
 						kpiParseErr,
@@ -403,6 +418,7 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 					isPlainRecord,
 					"Не удалось загрузить загрузку кресел",
 				);
+				if (controller.signal.aborted) return;
 				const b = parseChairBasis(payload.basis);
 				const plannedH = Math.round(b.totalMinutesPerChair / 60);
 				const rawRows = parseChairRows(payload.chairs ?? payload.rows);
@@ -445,6 +461,9 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 				showToast("Не удалось загрузить загрузку кресел", "error");
 			}
 		} catch (err: unknown) {
+			if (controller.signal.aborted || (err instanceof Error && err.name === "AbortError")) {
+				return;
+			}
 			clientLogger.warn(
 				"Failed to fetch chair utilization from API",
 				err,
@@ -459,6 +478,8 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 				showToast("Не удалось загрузить загрузку кресел", "error");
 			}
 		}
+
+		if (controller.signal.aborted) return;
 
 		if (isDemoShowcaseMode()) {
 			const demoRows: ChairLoadItem[] = [
@@ -517,6 +538,9 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 
 	useEffect(() => {
 		void fetchChairs(activePeriod);
+		return () => {
+			fetchAbortRef.current?.abort();
+		};
 	}, [activePeriod, fetchChairs]);
 
 	const targetCorridor = useClinicKpiTargetCorridor({
@@ -540,7 +564,8 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 	);
 
 	const totalPlanned = effectiveChairs.reduce((sum, c) => sum + c.plannedHours, 0);
-	const totalWorked = effectiveChairs.reduce((sum, c) => sum + c.workedHours, 0);
+	const totalWorked =
+		Math.round(effectiveChairs.reduce((sum, c) => sum + c.workedHours, 0) * 10) / 10;
 	const totalFree = Math.max(0, Math.round((totalPlanned - totalWorked) * 10) / 10);
 	const clinicAvgUtilization =
 		totalPlanned > 0 ? Math.round((totalWorked / totalPlanned) * 100) : 0;

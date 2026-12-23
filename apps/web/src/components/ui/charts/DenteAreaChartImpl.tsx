@@ -195,13 +195,14 @@ export const DenteAreaChartInner: React.FC<DenteAreaChartProps> = ({
 						<ReferenceLine
 							y={averageValue}
 							stroke="var(--chart-axis)"
-							strokeOpacity={0.65}
+							strokeOpacity={0.6}
 							strokeDasharray="3 4"
 							label={{
-								value: averageLabel ?? `Среднее: ${formatTickByMode(averageValue, valueMode)}`,
-								position: "insideTopRight",
+								value: averageLabel ?? `Ср. ${formatTickByMode(averageValue, valueMode)}`,
+								position: "insideTopLeft",
+								dx: 6,
 								fill: "var(--chart-axis)",
-								fontSize: 10,
+								fontSize: 11,
 							}}
 						/>
 					) : null}

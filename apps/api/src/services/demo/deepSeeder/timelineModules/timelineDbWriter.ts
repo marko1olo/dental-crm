@@ -193,6 +193,7 @@ export async function writePatientTreatmentPlan(
 			title: "Комплексный план санации полости рта",
 			name: "Комплексный план санации полости рта",
 			status: "Active",
+			alternativeTier: "optimum",
 			totalPrice: "18500.00",
 			totalPriceKopecks: BigInt(rublesToKopecks(18500)),
 			approvedAt: new Date(),

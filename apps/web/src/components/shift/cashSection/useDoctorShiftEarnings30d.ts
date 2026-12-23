@@ -48,6 +48,9 @@ export interface Doctor30dSparklineStats {
 	readonly sparklinePoints: readonly DenteSparklinePoint[];
 	readonly totalEarned30dKopecks: number;
 	readonly totalGross30dKopecks: number;
+	readonly todayEarnedKopecks: number;
+	readonly todayGrossRevenueKopecks: number;
+	readonly averageCommissionPercent: number | null;
 	readonly activeDaysCount: number;
 	readonly totalAppointments30d: number;
 	readonly hasSeriesData: boolean;
@@ -68,6 +71,7 @@ export function buildDoctor30dSparklineStats(
 	timeseries: readonly DoctorEarningsTimeseriesPoint[],
 	summaryEarnedKop?: number,
 	summaryGrossKop?: number,
+	averageCommissionPercent?: number | null,
 ): Doctor30dSparklineStats {
 	let seriesEarnedKop = 0;
 	let seriesGrossKop = 0;
@@ -127,11 +131,30 @@ export function buildDoctor30dSparklineStats(
 			}))
 		: [];
 
+	const lastPoint = timeseries[timeseries.length - 1];
+	const todayEarnedKopecks =
+		lastPoint && Number.isFinite(lastPoint.doctorEarnedKopecks)
+			? Math.max(0, Math.round(lastPoint.doctorEarnedKopecks))
+			: 0;
+	const todayGrossRevenueKopecks =
+		lastPoint && Number.isFinite(lastPoint.grossRevenueKopecks)
+			? Math.max(0, Math.round(lastPoint.grossRevenueKopecks))
+			: 0;
+	const resolvedAvgPct =
+		typeof averageCommissionPercent === "number" &&
+		Number.isFinite(averageCommissionPercent) &&
+		averageCommissionPercent > 0
+			? averageCommissionPercent
+			: null;
+
 	return {
 		sparklineValues: hasSeriesData ? effectiveValues : [],
 		sparklinePoints,
 		totalEarned30dKopecks,
 		totalGross30dKopecks,
+		todayEarnedKopecks,
+		todayGrossRevenueKopecks,
+		averageCommissionPercent: resolvedAvgPct,
 		activeDaysCount,
 		totalAppointments30d,
 		hasSeriesData,
@@ -161,6 +184,7 @@ function buildDemoDoctor30dTimeseries(): readonly DoctorEarningsTimeseriesPoint[
 
 export interface UseDoctorShiftEarnings30dOptions {
 	readonly doctorId?: string | undefined;
+	readonly userRole?: string | undefined;
 	readonly enabled?: boolean | undefined;
 	readonly initialTimeseries?: readonly DoctorEarningsTimeseriesPoint[] | undefined;
 }
@@ -174,6 +198,7 @@ export interface UseDoctorShiftEarnings30dResult {
 
 export function useDoctorShiftEarnings30d({
 	doctorId,
+	userRole,
 	enabled = true,
 	initialTimeseries,
 }: UseDoctorShiftEarnings30dOptions): UseDoctorShiftEarnings30dResult {
@@ -184,12 +209,16 @@ export function useDoctorShiftEarnings30d({
 		Boolean(readDenteStaffToken() || (isDemo && hasAuthenticatedSession()));
 	const queryEnabled = Boolean(enabled && !initialTimeseries && hasStaffSession);
 
-	const endpoint = doctorId
-		? `/api/doctor/my-earnings?range=30d&doctorId=${encodeURIComponent(doctorId)}`
+	// Mandate 8n / BOLA guard: обычный врач всегда запрашивает СВОЮ выработку по staffToken
+	// (без подстановки doctorId чужого приёма из общей ленты клиники -> 0 лишних 403!).
+	const canInspectOtherDoctor = userRole === "owner" || userRole === "head_doctor";
+	const effectiveDoctorId = canInspectOtherDoctor ? doctorId : undefined;
+	const endpoint = effectiveDoctorId
+		? `/api/doctor/my-earnings?range=30d&doctorId=${encodeURIComponent(effectiveDoctorId)}`
 		: "/api/doctor/my-earnings?range=30d";
 
 	const query = useClinicQuery<DoctorMyEarnings30dResponse>({
-		queryKey: ["clinic", orgId, "doctor", "my-earnings-30d", doctorId ?? "self"],
+		queryKey: ["clinic", orgId, "doctor", "my-earnings-30d", effectiveDoctorId ?? "self"],
 		endpoint,
 		responseSchema: (raw): raw is DoctorMyEarnings30dResponse =>
 			doctorMyEarnings30dSchema.safeParse(raw).success,
@@ -215,6 +244,7 @@ export function useDoctorShiftEarnings30d({
 				series,
 				query.data.summary.totalDoctorEarnedKop,
 				query.data.summary.totalGrossRevenueKop,
+				query.data.summary.averageCommissionPercent,
 			),
 			isLoading: false,
 			error: null,

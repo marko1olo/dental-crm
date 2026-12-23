@@ -22,7 +22,7 @@ import {
 	exportAnalyticsToCsv,
 	fetchClinicAnalyticsSSOT,
 } from "./analyticsCatalogData";
-import { allTimeCustomRange } from "./periodMapping";
+import { boundedReportsAllTimeRange } from "./periodMapping";
 import {
 	ExecutiveAnalyticsChartsSection,
 	ExecutiveAnalyticsKpiGrid,
@@ -70,7 +70,7 @@ export const ExecutiveAnalyticsStudioModal: React.FC<ExecutiveAnalyticsStudioMod
 		fetchClinicAnalyticsSSOT(
 			period,
 			controller.signal,
-			period === "custom" ? allTimeCustomRange(clinicTimezone) : undefined,
+			period === "custom" ? boundedReportsAllTimeRange(clinicTimezone) : undefined,
 		)
 			.then((res) => {
 				if (isMounted) {
@@ -119,7 +119,7 @@ export const ExecutiveAnalyticsStudioModal: React.FC<ExecutiveAnalyticsStudioMod
 		fetchClinicAnalyticsSSOT(
 			period,
 			undefined,
-			period === "custom" ? allTimeCustomRange(clinicTimezone) : undefined,
+			period === "custom" ? boundedReportsAllTimeRange(clinicTimezone) : undefined,
 		)
 			.then((res) => {
 				setData(res);

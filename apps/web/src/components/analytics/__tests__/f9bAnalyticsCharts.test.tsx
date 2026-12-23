@@ -400,4 +400,31 @@ describe("F9-B Analytics Charts (6G Verification)", () => {
 		assert.equal(model.filteredRevenueKopecks, 500_000);
 		assert.equal(model.brushPoints.length, 3);
 	});
+
+	test("Red-Team Attack #1: buildExecutiveFinancialChartModel delta math on curr=0/prev>0 (-100%) and curr>0/prev=0 (null, no Infinity/NaN)", () => {
+		const dropToZero: FinancialSummaryData = {
+			...createEmptySummary(),
+			totalRevenueKopecks: 0,
+			timeseries: [
+				{ bucketKey: "2026-12-01", label: "01.12", revenueKopecks: 0, previousPeriodKopecks: 250_000, paymentsCount: 0 },
+				{ bucketKey: "2026-12-02", label: "02.12", revenueKopecks: 0, previousPeriodKopecks: 250_000, paymentsCount: 0 },
+			],
+			isEmpty: false,
+		};
+		const dropModel = buildExecutiveFinancialChartModel(dropToZero);
+		assert.ok(dropModel.delta !== null, "curr=0 with prev>0 must yield explicit -100% delta");
+		assert.equal(dropModel.delta.valuePct, -100);
+		assert.ok(Number.isFinite(dropModel.delta.valuePct));
+
+		const fromZeroPrev: FinancialSummaryData = {
+			...createEmptySummary(),
+			totalRevenueKopecks: 500_000,
+			timeseries: [
+				{ bucketKey: "2026-12-01", label: "01.12", revenueKopecks: 500_000, previousPeriodKopecks: 0, paymentsCount: 2 },
+			],
+			isEmpty: false,
+		};
+		const zeroPrevModel = buildExecutiveFinancialChartModel(fromZeroPrev);
+		assert.equal(zeroPrevModel.delta, null, "curr>0 with prev=0 must return null instead of Infinity/NaN");
+	});
 });

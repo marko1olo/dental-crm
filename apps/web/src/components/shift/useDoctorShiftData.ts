@@ -1,6 +1,9 @@
 import { useMemo } from "react";
-import type { Appointment, Dashboard, Patient } from "@dental/shared";
+import { type Appointment, type Dashboard, type Patient, kopecksToRubles } from "@dental/shared";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
+import { useAppStore } from "../../store/appStore";
+import { isDoctorEarningsRoleVisible } from "./cashSection/DoctorShiftEarningsCard";
+import { useDoctorShiftEarnings30d } from "./cashSection/useDoctorShiftEarnings30d";
 import { calendarDateOfInstant, formatClockTime, localCalendarDateString, NIL_UUID } from "./shiftPrintStatements";
 import { useShiftRealtimeTelemetry } from "./useShiftRealtimeTelemetry";
 import { useShiftFinancialSummary } from "./useShiftFinancialSummary";
@@ -50,6 +53,7 @@ export interface UseDoctorShiftDataOptions {
 
 export function useDoctorShiftData({ dashboard }: UseDoctorShiftDataOptions) {
 	const isDemo = isDemoShowcaseMode();
+	const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
 
 	const patientsById = useMemo(() => {
 		const index = new Map<string, ShiftDataPatient>();
@@ -104,6 +108,13 @@ export function useDoctorShiftData({ dashboard }: UseDoctorShiftDataOptions) {
 		todayIso,
 		clinicTimezone: dashboard?.clinicSettings?.profile?.timezone,
 	});
+	const doctorEarnings30d = useDoctorShiftEarnings30d({
+		doctorId: staffMeta.shiftActiveDoctorId,
+		userRole: selectedWorkspaceRole,
+		enabled: isDoctorEarningsRoleVisible(selectedWorkspaceRole),
+	});
+	const resolvedDoctorCommissionPct =
+		staffMeta.shiftActiveDoctorCommissionPct ?? doctorEarnings30d.stats.averageCommissionPercent;
 	const financial = useShiftFinancialSummary({
 		todayAppointments,
 		payments: effectivePayments,
@@ -112,22 +123,34 @@ export function useDoctorShiftData({ dashboard }: UseDoctorShiftDataOptions) {
 		currentPatient: activePatient.currentPatient,
 		shiftActiveDoctorId: staffMeta.shiftActiveDoctorId,
 		todayIso,
-		doctorCommissionPct: staffMeta.shiftActiveDoctorCommissionPct,
+		doctorCommissionPct: resolvedDoctorCommissionPct,
 	});
+	const resolvedTotalRevenueRub =
+		financial.totalRevenueRub > 0
+			? financial.totalRevenueRub
+			: doctorEarnings30d.stats.todayGrossRevenueKopecks > 0
+				? kopecksToRubles(doctorEarnings30d.stats.todayGrossRevenueKopecks)
+				: 0;
+	const resolvedEstimatedDoctorPayoutRub =
+		financial.estimatedDoctorPayoutRub > 0
+			? financial.estimatedDoctorPayoutRub
+			: doctorEarnings30d.stats.todayEarnedKopecks > 0
+				? kopecksToRubles(doctorEarnings30d.stats.todayEarnedKopecks)
+				: 0;
 
 	const shiftStats = useMemo(() => ({
 		totalAppointments: telemetry.totalAppointments,
 		completedCount: telemetry.completedCount,
 		inProgressCount: telemetry.inProgressCount,
-		totalRevenueRub: financial.totalRevenueRub,
+		totalRevenueRub: resolvedTotalRevenueRub,
 		plannedRevenueRub: financial.plannedRevenueRub,
 		directPaymentsRub: financial.directPaymentsRub,
 		appointmentBilledRub: financial.appointmentBilledRub,
 		cashBreakdown: financial.cashBreakdown,
 		doctorCommissionPct: financial.doctorCommissionPct,
-		estimatedDoctorPayoutRub: financial.estimatedDoctorPayoutRub,
+		estimatedDoctorPayoutRub: resolvedEstimatedDoctorPayoutRub,
 		hasActiveOvertime: telemetry.hasActiveOvertime,
-	}), [telemetry, financial]);
+	}), [telemetry, financial, resolvedTotalRevenueRub, resolvedEstimatedDoctorPayoutRub]);
 
 	return {
 		todayIso, patientsById, todayAppointments, inChairAppointment,

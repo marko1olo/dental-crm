@@ -10,6 +10,12 @@ export interface FunnelStageItem {
 	readonly count: number;
 	readonly amountKopecks?: number | bigint | null | undefined;
 	readonly colorVar?: string | undefined;
+	/** Optional pre-computed cohort conversion from top of funnel (0..100%). */
+	readonly fromEntryPct?: number | undefined;
+	/** Optional pre-computed cohort step-to-step conversion (0..100%). */
+	readonly stepConversionPct?: number | null | undefined;
+	/** Optional pre-computed cohort drop-off count from previous stage. */
+	readonly dropOffCount?: number | undefined;
 }
 
 export interface DenteFunnelChartProps {
@@ -55,24 +61,43 @@ export const DenteFunnelChart: React.FC<DenteFunnelChartProps> = ({
 			const count = safeCounts[idx] ?? 0;
 			const prevStage = idx > 0 ? stages[idx - 1] : undefined;
 			const prevCount = idx > 0 ? (safeCounts[idx - 1] ?? 0) : count;
-			const widthPct =
-				maxCount > 0 && count > 0
+			const hasCohortPct = typeof stage.fromEntryPct === "number" && Number.isFinite(stage.fromEntryPct);
+			const fromEntryPct = hasCohortPct
+				? Math.max(0, Math.min(100, stage.fromEntryPct ?? 0))
+				: entryCount > 0
+					? Math.max(0, Math.min(100, (count / entryCount) * 100))
+					: 0;
+			const widthPct = hasCohortPct
+				? fromEntryPct > 0
+					? Math.max(8, Math.round(fromEntryPct))
+					: 0
+				: maxCount > 0 && count > 0
 					? Math.max(8, Math.round((count / maxCount) * 100))
 					: 0;
-			const fromEntryPct = entryCount > 0 ? (count / entryCount) * 100 : 0;
 			const stepConversionPct =
-				idx > 0 && prevCount > 0 ? (count / prevCount) * 100 : null;
-			const dropOffCount = idx > 0 && prevCount > count ? prevCount - count : 0;
+				stage.stepConversionPct !== undefined
+					? stage.stepConversionPct === null
+						? null
+						: Math.max(0, Math.min(100, stage.stepConversionPct))
+					: idx > 0 && prevCount > 0
+						? Math.max(0, Math.min(100, (count / prevCount) * 100))
+						: null;
+			const dropOffCount =
+				typeof stage.dropOffCount === "number" && Number.isFinite(stage.dropOffCount)
+					? Math.max(0, Math.round(stage.dropOffCount))
+					: idx > 0 && prevCount > count
+						? prevCount - count
+						: 0;
 
 			const prevAmt = toSafeKopecksBigInt(prevStage?.amountKopecks);
 			const currAmt = toSafeKopecksBigInt(stage.amountKopecks);
 			const dropOffKopecks =
-				idx > 0 && prevAmt !== null && currAmt !== null && prevAmt > currAmt
+				!hasCohortPct && idx > 0 && prevAmt !== null && currAmt !== null && prevAmt > currAmt
 					? prevAmt - currAmt
 					: null;
 
 			const isBottleneck =
-				stepConversionPct !== null && stepConversionPct < 50 && prevCount > 0;
+				stepConversionPct !== null && stepConversionPct < 50 && (hasCohortPct ? dropOffCount > 0 : prevCount > 0);
 
 			return {
 				stage,
@@ -112,8 +137,8 @@ export const DenteFunnelChart: React.FC<DenteFunnelChartProps> = ({
 								</span>
 							</div>
 							<div className="flex flex-wrap items-center gap-2 shrink-0">
-								<span className="text-xs font-mono tabular-nums font-semibold text-[var(--ink)]">
-									{item.count.toLocaleString("ru-RU")}
+								<span className="inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[11px] font-mono tabular-nums font-semibold text-[var(--ink)] whitespace-nowrap">
+									{`${item.count.toLocaleString("ru-RU")} шт.`}
 								</span>
 								{item.stage.amountKopecks !== undefined ? (
 									<DenteMoney
@@ -121,9 +146,10 @@ export const DenteFunnelChart: React.FC<DenteFunnelChartProps> = ({
 										showKopecks={showKopecks}
 										size="xs"
 										emphasize="muted"
+										className="whitespace-nowrap"
 									/>
 								) : null}
-								<span className="text-xs font-mono tabular-nums text-[var(--ink-muted)] min-w-[40px] text-right">
+								<span className="text-xs font-mono tabular-nums text-[var(--ink-muted)] min-w-[40px] text-right whitespace-nowrap">
 									{formatChartPercent(item.fromEntryPct)}
 								</span>
 							</div>
@@ -153,7 +179,7 @@ export const DenteFunnelChart: React.FC<DenteFunnelChartProps> = ({
 									<span>
 										Конверсия шага:{" "}
 										<strong className="font-mono tabular-nums font-semibold">
-											→ {formatChartPercent(item.stepConversionPct)}
+											{formatChartPercent(item.stepConversionPct)}
 										</strong>
 									</span>
 								</span>
@@ -164,17 +190,18 @@ export const DenteFunnelChart: React.FC<DenteFunnelChartProps> = ({
 											data-funnel-dropoff={item.dropOffCount}
 											className="inline-flex items-center gap-1 text-xs font-mono tabular-nums text-[var(--ink-muted)]"
 										>
-											<span>Потери: −{item.dropOffCount.toLocaleString("ru-RU")}</span>
+											<span>{`Потери: ${item.dropOffCount.toLocaleString("ru-RU")} шт.`}</span>
 											{item.dropOffKopecks !== null ? (
-												<>
-													<span>·</span>
+												<span className="inline-flex items-center gap-0.5">
+													<span>(</span>
 													<DenteMoney
 														kopecks={item.dropOffKopecks}
 														showKopecks={showKopecks}
 														size="xs"
 														emphasize="muted"
 													/>
-												</>
+													<span>)</span>
+												</span>
 											) : null}
 										</span>
 									) : null}

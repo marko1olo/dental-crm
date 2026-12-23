@@ -10,9 +10,10 @@
 import { resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import { withTenantWriteCtx } from "../../../db/rls.js";
-import { doctorShiftRosters, organizations, patients, users } from "../../../db/schema.js";
+import { appointments, doctorShiftRosters, organizations, patients, payments, users } from "../../../db/schema.js";
 import { clinicTimeZone } from "../../reports/managerReports/timezone.js";
 import { seedClinicalSchedule } from "./clinicalScheduleSeeder.js";
+import { seedDemoAnalyticsHistory } from "./demoAnalyticsHistorySeeder.js";
 import {
 	seedCrmLeads,
 	seedDemoFinanceAndPayments,
@@ -31,8 +32,8 @@ import {
 import {
 	type DbTx,
 	DEMO_CHAIR_1_ID, DEMO_CHAIR_2_ID, DEMO_CHAIR_3_ID,
-	DEMO_CLINIC_ID, DEMO_DOCTOR_1_ID, DEMO_DOCTOR_ORTHOPEDIST_ID,
-	DEMO_DOCTOR_SURGEON_ID, DEMO_LAB_ORDER_1_ID, DEMO_SHOWCASE_ORG_ID,
+	DEMO_CLINIC_ID, DEMO_DOCTOR_1_ID, DEMO_DOCTOR_2_ID, DEMO_DOCTOR_ORTHOPEDIST_ID,
+	DEMO_DOCTOR_SURGEON_ID, DEMO_LAB_ORDER_1_ID, DEMO_OWNER_ID, DEMO_SHOWCASE_ORG_ID,
 	DEMO_WAREHOUSE_ID,
 	type DeepDemoSeedResult,
 	type EnsureDemoShowcaseResult,
@@ -140,6 +141,7 @@ export async function seedDeepDemoData(
 		doctorUserId, orthopedistUserId, surgeonUserId,
 		chair1Id: primaryChairId, chair2Id,
 		visitId: createdVisitId,
+		treatmentPlanId: createdPlanId,
 	});
 
 	// 6. Сеем заказ в зуботехническую лабораторию (ЗТЛ)
@@ -174,11 +176,35 @@ export async function seedDeepDemoData(
 		createdVisitId,
 		p1.id,
 		p3.id,
+		createdPlanId,
 	);
+
+	// 12. HM-02/HM-18: Сеем 60-дневную историю приёмов, визитов, оплат, расходов, ЗТЛ и планов лечения
+	const historySummary = await seedDemoAnalyticsHistory(tx, {
+		organizationId,
+		p0Id: p0.id,
+		p1Id: p1.id,
+		p2Id: p2.id,
+		p3Id: p3.id,
+		doctorUserId,
+		orthopedistUserId,
+		surgeonUserId,
+		orthodontistUserId: organizationId === DEMO_SHOWCASE_ORG_ID ? DEMO_DOCTOR_2_ID : doctorUserId,
+		ownerUserId: organizationId === DEMO_SHOWCASE_ORG_ID ? DEMO_OWNER_ID : doctorUserId,
+		primaryChairId,
+		chair2Id,
+		chair3Id,
+		primaryPlanId: createdPlanId,
+	});
+
+	const allOrgAppointments = await tx
+		.select({ id: appointments.id })
+		.from(appointments)
+		.where(eq(appointments.organizationId, organizationId));
 
 	return {
 		patientIds: allPatients.map((p) => p.id),
-		appointmentIds: insertedAppointments.map((a) => a.id),
+		appointmentIds: allOrgAppointments.length > 0 ? allOrgAppointments.map((a) => a.id) : insertedAppointments.map((a) => a.id),
 		visitId: createdVisitId,
 		treatmentPlanId: createdPlanId,
 		treatmentItemIds,
@@ -238,7 +264,17 @@ export async function ensureDemoShowcaseTenant(
 				)
 				.limit(1);
 
-			if (staffRows.length >= 5 && todayShifts.length > 0) {
+			const existingPaymentsSample = await tx
+				.select({ id: payments.id })
+				.from(payments)
+				.where(eq(payments.organizationId, DEMO_SHOWCASE_ORG_ID))
+				.limit(10);
+
+			if (staffRows.length >= 5 && todayShifts.length > 0 && existingPaymentsSample.length >= 10) {
+				const existingAppts = await tx
+					.select({ id: appointments.id })
+					.from(appointments)
+					.where(eq(appointments.organizationId, DEMO_SHOWCASE_ORG_ID));
 				return {
 					alreadyExisted: true,
 					organizationId: DEMO_SHOWCASE_ORG_ID,
@@ -246,56 +282,40 @@ export async function ensureDemoShowcaseTenant(
 					chairsCount: 3,
 					staffCount: staffRows.length,
 					patientsCount: 4,
-					appointmentsCount: 6,
+					appointmentsCount: existingAppts.length,
 					labOrderId: DEMO_LAB_ORDER_1_ID,
 					warehouseId: DEMO_WAREHOUSE_ID,
 					leadsCount: 4,
 				};
 			}
 
-			if (staffRows.length >= 5) {
-				// Сотрудники есть, но смены и расписание на сегодня устарели — обновляем расписание на сегодня
-				const patientRows = await tx
-					.select({ id: patients.id })
-					.from(patients)
-					.where(eq(patients.organizationId, DEMO_SHOWCASE_ORG_ID))
-					.limit(4);
-				const p0Id = patientRows[0]?.id || "01a00000-0000-0000-0000-000000000001";
-				const p1Id = patientRows[1]?.id || "01a00000-0000-0000-0000-000000000002";
-				const p2Id = patientRows[2]?.id || "01a00000-0000-0000-0000-000000000003";
-				const p3Id = patientRows[3]?.id || "01a00000-0000-0000-0000-000000000004";
-
-				await seedClinicalSchedule(tx, {
-					organizationId: DEMO_SHOWCASE_ORG_ID,
-					p0Id,
-					p1Id,
-					p2Id,
-					p3Id,
-					doctorUserId: DEMO_DOCTOR_1_ID,
-					orthopedistUserId: DEMO_DOCTOR_ORTHOPEDIST_ID,
-					surgeonUserId: DEMO_DOCTOR_SURGEON_ID,
-					primaryChairId: DEMO_CHAIR_1_ID,
-					chair2Id: DEMO_CHAIR_2_ID,
-					chair3Id: DEMO_CHAIR_3_ID,
-				});
-
-				return {
-					alreadyExisted: true,
-					organizationId: DEMO_SHOWCASE_ORG_ID,
-					clinicId: DEMO_CLINIC_ID,
-					chairsCount: 3,
-					staffCount: staffRows.length,
-					patientsCount: patientRows.length,
-					appointmentsCount: 6,
-					labOrderId: DEMO_LAB_ORDER_1_ID,
-					warehouseId: DEMO_WAREHOUSE_ID,
-					leadsCount: 4,
-				};
-			}
-		}
-
-		// 2. Если forceReset — очищаем исключительно демо-строки (RLS и WHERE гарантируют изоляцию)
-		if (forceReset && orgExists) {
+			// HM-03: При смене календарного дня (День 2) или неполной старой истории
+			// досеваем/обновляем всё идемпотентно на актуальный todayIso БЕЗ разрушительного DELETE FROM appointments,
+			// чтобы FK visits.appointment_id (ON DELETE SET NULL) никогда не обнулял связи исторических визитов!
+			await seedDemoStaffAndChairs(tx);
+			const refreshed = await seedDeepDemoData(tx, {
+				organizationId: DEMO_SHOWCASE_ORG_ID,
+				doctorUserId: DEMO_DOCTOR_1_ID,
+				primaryChairId: DEMO_CHAIR_1_ID,
+				orthopedistUserId: DEMO_DOCTOR_ORTHOPEDIST_ID,
+				surgeonUserId: DEMO_DOCTOR_SURGEON_ID,
+				chair2Id: DEMO_CHAIR_2_ID,
+				chair3Id: DEMO_CHAIR_3_ID,
+			});
+			return {
+				alreadyExisted: true,
+				organizationId: DEMO_SHOWCASE_ORG_ID,
+				clinicId: DEMO_CLINIC_ID,
+				chairsCount: 3,
+				staffCount: staffRows.length,
+				patientsCount: refreshed.patientIds.length,
+				appointmentsCount: refreshed.appointmentIds.length,
+				labOrderId: refreshed.labOrderId,
+				warehouseId: refreshed.warehouseId,
+				leadsCount: refreshed.leadIds.length,
+			};
+		} else if (forceReset && orgExists) {
+			// 2. Если forceReset — очищаем исключительно демо-строки (RLS и WHERE гарантируют изоляцию)
 			await cleanDemoShowcaseTables(tx);
 		}
 

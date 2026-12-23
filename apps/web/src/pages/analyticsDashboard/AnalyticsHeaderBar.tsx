@@ -243,7 +243,7 @@ export function AnalyticsHeaderBar({
 											) : undefined
 										}
 									>
-										Сквозной маркетинг и окупаемость
+										Окупаемость рекламы
 									</DenteButton>
 								)}
 
@@ -323,7 +323,8 @@ export function AnalyticsHeaderBar({
 				analyticsSection !== "clinic" &&
 				analyticsSection !== "reports" &&
 				analyticsSection !== "operational" &&
-				analyticsSection !== "marketing" && (
+				analyticsSection !== "marketing" &&
+				analyticsSection !== "curators" && (
 				<div
 					className="analytics-toolbar flex flex-wrap items-center gap-2"
 					role="toolbar"

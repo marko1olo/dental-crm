@@ -79,7 +79,7 @@ test("Demo Showcase Seeder & Multi-tenant RLS Isolation Suite (Mandates 8c, 8f, 
 		assert.equal(seedResult.chairsCount, 3);
 		assert.equal(seedResult.staffCount, 6);
 		assert.equal(seedResult.patientsCount, 4);
-		assert.equal(seedResult.appointmentsCount, 6);
+		assert.ok(seedResult.appointmentsCount >= 60, `Expected rich 60d appointments history, got ${seedResult.appointmentsCount}`);
 		assert.equal(seedResult.leadsCount, 4);
 		assert.equal(seedResult.labOrderId, DEMO_LAB_ORDER_1_ID);
 		assert.equal(seedResult.warehouseId, DEMO_WAREHOUSE_ID);
@@ -151,12 +151,12 @@ test("Demo Showcase Seeder & Multi-tenant RLS Isolation Suite (Mandates 8c, 8f, 
 			assert.ok(p0Teeth.some((t) => t.toothNumber === 24 && t.state === "filling"));
 			assert.ok(p0Teeth.some((t) => t.toothNumber === 36 && t.state === "pulpitis"));
 
-			// Расписание
+			// Расписание (60 дней истории + 6 канонических на сегодня/завтра)
 			const appts = await tx
 				.select()
 				.from(appointments)
 				.where(eq(appointments.organizationId, DEMO_SHOWCASE_ORG_ID));
-			assert.equal(appts.length, 6, "Must have 6 appointments across chairs");
+			assert.ok(appts.length >= 60, `Must have rich 60-day appointments history across chairs, got ${appts.length}`);
 			const apptIds = new Set(appts.map((a) => a.id));
 			assert.ok(apptIds.has("01a00000-0000-0000-0001-000000000001"));
 			assert.ok(apptIds.has("01a00000-0000-0000-0001-000000000002"));
@@ -253,7 +253,7 @@ test("Demo Showcase Seeder & Multi-tenant RLS Isolation Suite (Mandates 8c, 8f, 
 				.select()
 				.from(doctorCommissions)
 				.where(eq(doctorCommissions.organizationId, DEMO_SHOWCASE_ORG_ID));
-			assert.equal(commissions.length, 3, "Must have 3 doctor commission rates seeded");
+			assert.ok(commissions.length >= 4, `Must have at least 4 doctor commission rates seeded, got ${commissions.length}`);
 			const therapistComm = commissions.find((c) => c.userId === DEMO_DOCTOR_1_ID);
 			assert.ok(therapistComm, "Therapist commission must exist");
 			assert.equal(Number(therapistComm.commissionPct), 30, "Therapist commission must be 30%");
@@ -297,12 +297,17 @@ test("Demo Showcase Seeder & Multi-tenant RLS Isolation Suite (Mandates 8c, 8f, 
 				.select()
 				.from(cashOperations)
 				.where(eq(cashOperations.organizationId, DEMO_SHOWCASE_ORG_ID));
-			assert.ok(ops.length >= 1, "Must have at least 1 cash operation recorded");
-			assert.equal(Number(ops[0]!.amountKopecks), 1850000);
+			assert.ok(ops.length >= 10, `Must have income + 60d expense cash operations recorded, got ${ops.length}`);
+			assert.ok(ops.some((o) => Number(o.amountKopecks) === 1850000), "Primary 18 500 ₽ therapy cash operation must exist");
+			assert.ok(ops.some((o) => o.operationType === "expense"), "Expense cash operations for P&L must exist");
 		});
 	});
 
 	await t.test("2. Idempotency test: calling ensureDemoShowcaseTenant again does not corrupt or duplicate rows", async () => {
+		const countBefore = await withTenantReadCtx(DEMO_SHOWCASE_ORG_ID, async (tx) => {
+			const rows = await tx.select({ id: appointments.id }).from(appointments).where(eq(appointments.organizationId, DEMO_SHOWCASE_ORG_ID));
+			return rows.length;
+		});
 		const secondRun = await ensureDemoShowcaseTenant(undefined, { forceReset: false });
 		assert.equal(secondRun.alreadyExisted, true, "Should report alreadyExisted on second call");
 
@@ -324,7 +329,7 @@ test("Demo Showcase Seeder & Multi-tenant RLS Isolation Suite (Mandates 8c, 8f, 
 				.select()
 				.from(appointments)
 				.where(eq(appointments.organizationId, DEMO_SHOWCASE_ORG_ID));
-			assert.equal(appts.length, 6, "Appointments count must stay exactly 6");
+			assert.equal(appts.length, countBefore, "Appointments count must stay identical on second call");
 		});
 	});
 
@@ -491,13 +496,23 @@ test("Demo Showcase Seeder & Multi-tenant RLS Isolation Suite (Mandates 8c, 8f, 
 		});
 		assert.equal(badUnlockRes.statusCode, 401, "Invalid PIN must reject with 401");
 
-		// 4) Прямой вход врача через SaaS: POST /api/auth/login
+		// 4) Прямой вход врача через SaaS: POST /api/auth/login (с каноническим демо-паролем dente2026; неверный пароль -> 401)
+		const badDoctorLoginRes = await app.inject({
+			method: "POST",
+			url: "/api/auth/login",
+			payload: {
+				identifier: "doctor@clinic.com",
+				password: "wrong-password",
+			},
+		});
+		assert.equal(badDoctorLoginRes.statusCode, 401, "Invalid demo doctor password must reject with 401");
+
 		const doctorLoginRes = await app.inject({
 			method: "POST",
 			url: "/api/auth/login",
 			payload: {
 				identifier: "doctor@clinic.com",
-				password: "any",
+				password: "dente2026",
 			},
 		});
 		assert.equal(doctorLoginRes.statusCode, 200, "Doctor direct login must return 200 OK");
@@ -511,7 +526,7 @@ test("Demo Showcase Seeder & Multi-tenant RLS Isolation Suite (Mandates 8c, 8f, 
 			url: "/api/auth/login",
 			payload: {
 				identifier: "admin@clinic.ru",
-				password: "any",
+				password: "dente2026",
 			},
 		});
 		assert.equal(adminLoginRes.statusCode, 200, "Admin direct login must return 200 OK");
@@ -531,5 +546,71 @@ test("Demo Showcase Seeder & Multi-tenant RLS Isolation Suite (Mandates 8c, 8f, 
 		assert.equal(seedApiJson.organizationId, DEMO_SHOWCASE_ORG_ID);
 
 		await app.close();
+	});
+
+	await t.test("5. HM-01/02/03/18: 60d demo analytics, 1970-01-01 timeseries safety, chair load, curator funnel & Day-2 non-destructive check", async () => {
+		const { buildFinancialTimeseries } = await import("../../services/reports/managerReports/financialTimeseriesBuilder.js");
+		const { chairLoad, financialExecutiveSummary } = await import("../../services/reports/managerReports/index.js");
+		const { fetchCuratorAnalyticsPayload } = await import("../../routes/analytics/curatorQuery.js");
+		const { fetchDoctorPayrollDataset } = await import("../../routes/payrollModules/payrollDatasetQuery.js");
+
+		const now = new Date();
+		const from30 = new Date(now.getTime() - 29 * 86_400_000);
+		const from1970 = new Date("1970-01-01T00:00:00Z");
+
+		await withTenantReadCtx(DEMO_SHOWCASE_ORG_ID, async (tx) => {
+			const ts30 = await buildFinancialTimeseries(tx, {
+				organizationId: DEMO_SHOWCASE_ORG_ID,
+				from: from30,
+				to: now,
+				timeZone: "Europe/Moscow",
+			});
+			assert.ok(ts30.timeseries.filter((p) => p.revenueKopecks > 0).length >= 15, "30d timeseries must have rich daily revenue points");
+			assert.ok(ts30.timeseries.some((p) => p.previousPeriodKopecks > 0), "30d timeseries must include previous period comparison");
+			assert.ok(ts30.timeseries.some((p) => p.expensesKopecks > 0), "30d timeseries must include OPEX expenses");
+
+			// HM-01 regression: from=1970-01-01 must NOT silently drop 2026 payments
+			const ts1970 = await buildFinancialTimeseries(tx, {
+				organizationId: DEMO_SHOWCASE_ORG_ID,
+				from: from1970,
+				to: now,
+				timeZone: "Europe/Moscow",
+			});
+			const lastMonthBucket = ts1970.timeseries.at(-1);
+			assert.ok(lastMonthBucket && lastMonthBucket.revenueKopecks > 0, "HM-01: 1970-01-01 range must preserve current-month revenue bucket");
+
+			const summary = await financialExecutiveSummary({ organizationId: DEMO_SHOWCASE_ORG_ID, from: from30, to: now }, tx);
+			assert.equal(summary.isEmpty, false);
+			assert.ok(Number(summary.totalRevenueKopecks) > 500_000_00, "30d revenue must exceed 500 000 ₽");
+			assert.ok(summary.paymentBreakdown.cash.amountKopecks > 0, "cash breakdown must be non-zero");
+			assert.ok(summary.paymentBreakdown.card.amountKopecks > 0, "card breakdown must be non-zero");
+			assert.ok(summary.paymentBreakdown.sbp.amountKopecks > 0, "sbp/online breakdown must be non-zero");
+			assert.ok(summary.paymentBreakdown.deposit.amountKopecks > 0, "deposit breakdown must be non-zero");
+
+			const occ = await chairLoad({ organizationId: DEMO_SHOWCASE_ORG_ID, from: from30, to: now }, {}, tx);
+			const chairRows = occ.chairs ?? occ.rows ?? [];
+			assert.equal(chairRows.length, 3);
+			for (const ch of chairRows) {
+				const pct = Math.round(ch.utilization * 100);
+				assert.ok(pct >= 45 && pct <= 98, `Chair ${ch.chairName} occupancy should be realistic (45-98%), got ${pct}%`);
+			}
+
+			const curator = await fetchCuratorAnalyticsPayload(DEMO_SHOWCASE_ORG_ID, {}, tx);
+			assert.ok(curator.queue.length >= 6, `Curator funnel must have >=6 treatment plans, got ${curator.queue.length}`);
+
+			const docPay = await fetchDoctorPayrollDataset({
+				orgId: DEMO_SHOWCASE_ORG_ID,
+				resolvedDocId: DEMO_DOCTOR_1_ID,
+				fromStr: from30.toISOString().slice(0, 10),
+				toStr: now.toISOString().slice(0, 10),
+				fromDate: from30,
+				toDate: now,
+				tx,
+			});
+			assert.ok(docPay.shiftsCount > 0 && docPay.completedServices.length >= 10, "Therapist 30d payroll dataset must be populated");
+
+			const labWithCost = await tx.select({ labCostKopecks: labOrders.labCostKopecks }).from(labOrders).where(eq(labOrders.organizationId, DEMO_SHOWCASE_ORG_ID));
+			assert.ok(labWithCost.every((l) => Number(l.labCostKopecks ?? 0) > 0), "HM-18: All demo lab orders must have labCostKopecks > 0");
+		});
 	});
 });

@@ -205,12 +205,12 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 								/>
 							}
 						>
-							<span className="flex w-full items-center justify-between gap-2">
-								<span className="font-semibold text-[var(--ink)]">Итоги смены</span>
-								<span className="flex items-center gap-2 text-[var(--ink-muted)] font-mono tabular-nums">
-									<span>Услуги: {revenueDisplay}</span>
-									<span className="opacity-40">·</span>
-									<span className="font-semibold text-[var(--primary-text,var(--primary))]">
+							<span className="flex w-full flex-wrap items-center justify-between gap-x-2 gap-y-1">
+								<span className="font-semibold text-[var(--ink)] whitespace-nowrap">Итоги смены</span>
+								<span className="flex items-center gap-1.5 text-[var(--ink-muted)] font-mono tabular-nums whitespace-nowrap">
+									<span className="whitespace-nowrap">Услуги: {revenueDisplay}</span>
+									<span className="opacity-40" aria-hidden="true">·</span>
+									<span className="font-semibold text-[var(--primary-text,var(--primary))] whitespace-nowrap">
 										{payoutDisplay}
 									</span>
 								</span>

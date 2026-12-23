@@ -974,10 +974,25 @@ test("08U W84: DenteSparkline 2.0 interactive & referenceValue, DenteFunnelChart
 		/>,
 	);
 	assertCleanChartMarkup(funnelHtml, "DenteFunnelChart2.0");
-	assert.ok(funnelHtml.includes("→ 70%"), "Must display step conversion with arrow");
+	assert.ok(funnelHtml.includes("40 шт."), "Must separate count with unit pill so it never merges visually with amount");
+	assert.ok(funnelHtml.includes("Конверсия шага:") && funnelHtml.includes("70%"), "Must display step conversion percentage without ASCII arrow");
+	assert.ok(!funnelHtml.includes("->"), "Must not leak ASCII arrow in funnel step conversion");
 	assert.ok(funnelHtml.includes('data-funnel-dropoff="12"'));
-	assert.ok(funnelHtml.includes("Потери: −12"));
+	assert.ok(funnelHtml.includes("Потери: 12 шт."));
 	assert.ok(funnelHtml.includes("12\u00a0000\u00a0₽"), "Must display dropped amount in kopecks");
+
+	// Cohort pre-computed percentages must be respected strictly in 0..100% (no 300% absurdity)
+	const cohortFunnelHtml = renderToStaticMarkup(
+		<DenteFunnelChart
+			stages={[
+				{ key: "c1", label: "Консультация", count: 2, amountKopecks: 14_400_000, fromEntryPct: 100, stepConversionPct: null, dropOffCount: 0 },
+				{ key: "c2", label: "Лечение", count: 3, amountKopecks: 32_950_000, fromEntryPct: 62.5, stepConversionPct: 75, dropOffCount: 1 },
+			]}
+		/>,
+	);
+	assert.ok(cohortFunnelHtml.includes("62,5%") || cohortFunnelHtml.includes("62.5%"));
+	assert.ok(cohortFunnelHtml.includes("75%"));
+	assert.ok(!cohortFunnelHtml.includes("150%") && !cohortFunnelHtml.includes("300%"));
 
 	assert.equal(
 		computeTooltipComparisonDeltaPct(

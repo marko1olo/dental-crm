@@ -60,7 +60,10 @@ export async function registerShiftRoutes(app: FastifyInstance): Promise<void> {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/shifts/auto-close-check",
-		permission: { anyOf: ["schedule.write", "finance.write", "clinical.write"] },
+		// R2-06: «finance.write» попадал в DEMO_FORBIDDEN_WRITE_PERMISSIONS, из-за чего в Демо-Туре
+		// POST /api/shifts/auto-close-check всегда падал 403 DemoWriteForbidden при открытии #shift.
+		// Автозакрытие просроченных смен — операционная синхронизация расписания/клиники.
+		permission: { anyOf: ["schedule.write", "clinical.write"] },
 		authOptions: SHIFTS_AUTH,
 		idempotency: "optional_header",
 		execute: async ({ organizationId: orgId, tx, request, reply }) => {
