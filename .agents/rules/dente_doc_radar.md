@@ -21,7 +21,7 @@ Electron `.exe`, LAN `:4443`, Warm Standby, Omni-Offline | `v2-horizon/08N_*.md`
 Мобильный UI `<=768px` / `html.mobile-touch-shell` | `.agents/MOBILE_DESIGN_APPLE_HIG.md` + `.agents/rules/mobile_hig.md` | —
 Очередь волн, статусы/баги (8az) | `v2-horizon/00_MASTER_EXECUTION_ORDER.md` + `SYSTEMIC_ROT_RATCHET.md` | —
 Тотальный визуальный аудит / DOM X-Ray | `.agents/DESIGNER_VISUAL_INQUISITION_BIBLE.md` | `visual-audit-pipeline`
-UI-тексты, инструкции врачам/админам, ИДС/памятки, SMS, витрина, отчёты | `.agents/skills/dente-editorial-copy/SKILL.md` (`references/`: `ui_microcopy`, `doctor_instructions_and_sop`, `patient_docs_and_comms`, `editing_dictionary_and_qa`) | `dente-editorial-copy`
+UI-тексты, онбординг, База знаний с иллюстрациями, SOP, ИДС, SMS, отчёты | `v2-horizon/08T_*.md` + `.agents/skills/dente-editorial-copy/SKILL.md` (`references/`: `ui_microcopy`, `doctor_instructions_and_sop`, `patient_docs_and_comms`, `editing_dictionary_and_qa`) | `dente-editorial-copy`
 
 ## Узкие места (где агенты чаще всего ломают код)
 1. **БД:** PGlite НЕ стоит, папка `dente-db/` — труп; только нативный PG18 `127.0.0.1:5432` (`npm ci` не ставит бинарники PG!). `onRoute` не снимать до 100% перевода на `routeFactories`. В `tx` передавать `tx` явно; `withSavepoint` оборачивать в `try/catch` строго внутри TX.
