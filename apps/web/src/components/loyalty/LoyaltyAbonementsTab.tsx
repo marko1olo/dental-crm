@@ -18,6 +18,7 @@ import {
 	type PatientAbonementDto,
 } from "../../services/loyaltyApi";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { useOptionalAppLogicSelector } from "../../contexts/AppLogicContext";
 import { useAppStore } from "../../store/appStore";
 import { showToast } from "../GlobalToast";
 import {
@@ -96,12 +97,13 @@ export const LoyaltyAbonementsTab: React.FC<LoyaltyAbonementsTabProps> = ({
 			s.dashboard?.clinicSettings?.profile?.organizationId ||
 			"",
 	);
-	const activeStaffId = useAppStore(
-		(s) =>
-			s.activeStaffUser?.id ||
-			s.dashboard?.clinicSettings?.staff?.[0]?.id ||
-			"",
+	const activeDoctorId = useOptionalAppLogicSelector(
+		(ctx) => ctx?.activeDoctor?.id ?? "",
 	);
+	const fallbackStaffId = useAppStore(
+		(s) => s.dashboard?.clinicSettings?.staff?.[0]?.id || "",
+	);
+	const activeStaffId = activeDoctorId || fallbackStaffId;
 
 	const [items, setItems] = useState<readonly PatientAbonementDto[]>([]);
 	const [isLoading, setIsLoading] = useState(false);

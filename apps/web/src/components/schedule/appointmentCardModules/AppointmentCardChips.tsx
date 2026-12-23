@@ -60,11 +60,10 @@ export const AppointmentCardChip: React.FC<AppointmentCardChipProps> = ({
 		>
 			<DenteBadge
 				tone={tone}
-				size="sm"
 				dot={dot}
 				icon={icon}
 				className={[
-					"font-sans no-underline",
+					"h-5 px-1.5 text-[11px] leading-none gap-1 rounded-md font-sans no-underline",
 					tabularNums ? "tabular-nums" : "",
 					className,
 				]

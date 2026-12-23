@@ -4,7 +4,7 @@
  */
 
 .premium-modal-overlay {
-	position: fixed; inset: 0; z-index: 1050; display: flex; align-items: center; justify-content: center;
+	position: fixed; inset: 0; z-index: var(--z-modal-overlay, 110); display: flex; align-items: center; justify-content: center;
 	padding: 16px; background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(4px);
 }
 

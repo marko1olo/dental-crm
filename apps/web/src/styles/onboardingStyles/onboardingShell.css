@@ -9,7 +9,7 @@
 	width: 100vw;
 	height: 100vh;
 	max-height: none;
-	z-index: 99999;
+	z-index: var(--z-modal-overlay, 110);
 	display: flex;
 	align-items: center;
 	justify-content: center;

@@ -3,7 +3,7 @@
  *
  * Red Team Inquisitor Verification:
  * 1. Clinical Tour Steps Invariant: Exactly 4 key operations (Schedule 1-click, Odontogram FDI/Norm, Diary 043/u, Fast Cashier 54-FZ).
- * 2. Non-blocking Ergonomics & Target Beacon: pointer-events: none, z-index hierarchy (beacon 1049, card 1050, below modal 1100).
+ * 2. Non-blocking Ergonomics & Target Beacon: pointer-events: none, canonical z-index hierarchy (spotlight 160 < halo 170 < beacon 180 < card 190 < toast 200).
  * 3. Doctor Autonomy: Escape handler, outside click dismiss, and permanent persistence (localStorage "dente_tour_completed").
  * 4. Zero Cartoon Emojis: All titles, descriptions, and tips use clinical typography without frivolous emojis.
  * 5. Shell Wiring: workspaceShell and help navigation are correctly instrumented with data-tour selectors.
@@ -22,6 +22,11 @@ import {
 	resetDoctorTour,
 } from "../DoctorClinicalTrainingTour";
 import { TrainingTourTargetBeacon } from "../trainingTourModules/TrainingTourTargetBeacon";
+import {
+	TOUR_BEACON_Z_INDEX,
+	TOUR_CARD_Z_INDEX,
+	computeCardPosition,
+} from "../trainingTour/tourCardPosition";
 import { ScheduleUnifiedToolbar } from "../../schedule/ScheduleUnifiedToolbar";
 import { HelpDrawer } from "../../common/HelpDrawer";
 import { ClinicalGuidanceModal } from "../../guidance/ClinicalGuidanceModal";
@@ -39,26 +44,30 @@ test("DoctorClinicalTrainingTour — Clinical Operations & Ergonomics Verificati
 		);
 
 		// Step 1: Schedule 1-click
-		const step1 = CLINICAL_TRAINING_STEPS[0]!;
+		const step1 = CLINICAL_TRAINING_STEPS[0];
+		assert.ok(step1, "Step 1 must exist");
 		assert.ok(step1.title.includes("расписани"), "Step 1 must cover appointment scheduling");
 		assert.ok(step1.shortcutBadge.includes("Space") || step1.shortcutBadge.includes("Enter"));
 		assert.ok(step1.targetSelector.includes("schedule-booking"));
 
 		// Step 2: Odontogram FDI & Norm
-		const step2 = CLINICAL_TRAINING_STEPS[1]!;
+		const step2 = CLINICAL_TRAINING_STEPS[1];
+		assert.ok(step2, "Step 2 must exist");
 		assert.ok(step2.title.includes("Зубная формула") || step2.title.includes("одонтограмм"));
 		assert.ok(step2.description.includes("Shift+N"), "Step 2 must instruct on Shift+N 1-click norm");
 		assert.ok(step2.description.includes("FDI") || step2.description.includes("1..8"));
 		assert.ok(step2.description.includes("C") && step2.description.includes("P") && step2.description.includes("K"));
 
 		// Step 3: Diary & Form 043/u
-		const step3 = CLINICAL_TRAINING_STEPS[2]!;
+		const step3 = CLINICAL_TRAINING_STEPS[2];
+		assert.ok(step3, "Step 3 must exist");
 		assert.ok(step3.title.includes("043/у") || step3.title.includes("Протокол"));
 		assert.ok(step3.description.includes("Ctrl+S"), "Step 3 must cover Ctrl+S auto-drafts");
 		assert.ok(step3.description.includes("F12"), "Step 3 must cover F12 printing without bureaucracy");
 
 		// Step 4: Fast Cashier 54-FZ
-		const step4 = CLINICAL_TRAINING_STEPS[3]!;
+		const step4 = CLINICAL_TRAINING_STEPS[3];
+		assert.ok(step4, "Step 4 must exist");
 		assert.ok(step4.title.includes("Касса") || step4.title.includes("чек"), "Step 4 title must be clear domain language");
 		assert.ok(step4.description.includes("чекаут") || step4.description.includes("Оплата") || step4.description.includes("чек"), "Step 4 description must describe fast checkout");
 		assert.ok(step4.description.includes("ИНН"), "Step 4 must state no mandatory individual INN");
@@ -116,11 +125,10 @@ test("DoctorClinicalTrainingTour — Clinical Operations & Ergonomics Verificati
 			length: storageMap.size,
 		};
 
-		// Assign global mock
-		const originalWindow = (globalThis as unknown as { window?: { localStorage?: Storage } }).window;
-		(globalThis as unknown as { window: { localStorage: Storage } }).window = {
-			localStorage: mockStorage,
-		};
+		// Assign global mock without blind casts
+		const hadWindow = Object.prototype.hasOwnProperty.call(globalThis, "window");
+		const originalWindow: unknown = Reflect.get(globalThis, "window");
+		Reflect.set(globalThis, "window", { localStorage: mockStorage });
 
 		try {
 			// Initially not completed
@@ -137,23 +145,34 @@ test("DoctorClinicalTrainingTour — Clinical Operations & Ergonomics Verificati
 			assert.strictEqual(isTourCompleted(), false);
 		} finally {
 			// Restore original
-			if (originalWindow) {
-				(globalThis as unknown as { window?: { localStorage?: Storage } }).window = originalWindow;
+			if (hadWindow) {
+				Reflect.set(globalThis, "window", originalWindow);
 			} else {
-				delete (globalThis as unknown as { window?: unknown }).window;
+				Reflect.deleteProperty(globalThis, "window");
 			}
 		}
 	});
 
-	await t.test("4. Non-blocking beacon renders pointer-events: none and z-index 1049 hierarchy", () => {
+	await t.test("4. Non-blocking beacon renders pointer-events: none and canonical z-index <= 200 hierarchy", () => {
 		const closedTourHtml = renderToStaticMarkup(
 			React.createElement(DoctorClinicalTrainingTour, { forceOpen: false }),
 		);
 		assert.equal(closedTourHtml, "", "Closed training tour must render empty markup");
 
+		const targetRect: DOMRect = {
+			top: 100,
+			left: 120,
+			width: 140,
+			height: 36,
+			right: 260,
+			bottom: 136,
+			x: 120,
+			y: 100,
+			toJSON: () => ({}),
+		};
 		const beaconHtml = renderToStaticMarkup(
 			React.createElement(TrainingTourTargetBeacon, {
-				targetRect: { top: 100, left: 120, width: 140, height: 36, right: 260, bottom: 136, x: 120, y: 100, toJSON: () => ({}) },
+				targetRect,
 				arrowDirection: "down",
 				isActionSuccessFlash: false,
 				isActionNudge: false,
@@ -161,7 +180,21 @@ test("DoctorClinicalTrainingTour — Clinical Operations & Ergonomics Verificati
 		);
 		assert.ok(beaconHtml.includes('data-testid="coach-mark-target-beacon"'));
 		assert.ok(beaconHtml.includes("pointer-events:none"));
-		assert.ok(beaconHtml.includes("z-index:1049"));
+
+		const zMatch = /z-index:(\d+)/.exec(beaconHtml);
+		assert.ok(zMatch && zMatch[1], "Beacon must render explicit numeric z-index");
+		const beaconZ = Number(zMatch[1]);
+		assert.strictEqual(beaconZ, TOUR_BEACON_Z_INDEX);
+		assert.ok(beaconZ > 150 && beaconZ <= 200, `Beacon z-index (${beaconZ}) must stay in canonical scale (150..200]`);
+
+		const floatingCardZ = Number(computeCardPosition(null).zIndex);
+		const anchoredCardZ = Number(computeCardPosition(targetRect).zIndex);
+		assert.strictEqual(floatingCardZ, TOUR_CARD_Z_INDEX);
+		assert.strictEqual(anchoredCardZ, TOUR_CARD_Z_INDEX);
+		assert.ok(
+			beaconZ < anchoredCardZ && anchoredCardZ < 200,
+			`Expected beacon (${beaconZ}) < card (${anchoredCardZ}) < toast (200)`,
+		);
 	});
 
 	await t.test("5. Shell wiring: ScheduleUnifiedToolbar & routeResolver expose tour targets cleanly", () => {

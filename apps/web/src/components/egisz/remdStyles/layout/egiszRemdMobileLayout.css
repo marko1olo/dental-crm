@@ -11,7 +11,7 @@
 		align-items: flex-end !important;
 		justify-content: flex-end !important;
 		background: rgba(0, 0, 0, 0.72) !important;
-		z-index: 10050 !important;
+		z-index: var(--z-modal-overlay, 110);
 	}
 
 	.egisz-hub-modal-panel {

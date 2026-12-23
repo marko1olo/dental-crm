@@ -31,6 +31,7 @@ import {
 	safeLocalStorageSetItem,
 } from "../lib/safeLocalStorage";
 import { clientLogger } from "./logger";
+import { isPlainRecord } from "./typeGuards";
 
 export type TelegramLinkSubjectType = DenteTelegramSubjectType;
 
@@ -155,16 +156,85 @@ export const defaultUiPreferences: UiPreferences = {
 	savedAt: "",
 };
 
+const UI_PREF_KEYS: ReadonlyArray<keyof UiPreferences> = [
+	"uiLanguage",
+	"selectedWorkspaceRole",
+	"selectedSpecialty",
+	"selectedProtocolId",
+	"selectedPatientId",
+	"scheduleDoctorFilterId",
+	"scheduleAssistantFilterId",
+	"scheduleChairFilterId",
+	"scheduleDefaultDoctorUserId",
+	"scheduleDefaultAssistantUserId",
+	"scheduleDefaultChairId",
+	"scheduleStatusFilter",
+	"scheduleDateFilter",
+	"paymentMethod",
+	"taxDocumentYear",
+	"selectedDocumentKind",
+	"taxApplicationForm",
+	"taxApplicationDeliveryChannel",
+	"paymentReceiptTaxSupportRequested",
+	"documentIssueSignatureMode",
+	"documentIssueStaffFullName",
+	"documentIssueStaffRole",
+	"procedureConsentProcedureType",
+	"postVisitCareTopic",
+	"pricelistSourceKind",
+	"usePricelistAi",
+	"odontogramUseSurfaces",
+	"odontogramViewMode",
+	"recognitionKind",
+	"recognitionTarget",
+	"importSourceKind",
+	"documentIngestionTarget",
+	"imagingImportSourceKind",
+	"smartImportMode",
+	"imagingKindFilter",
+	"dicomWebEndpointUrl",
+	"ohifBaseUrl",
+	"telegramBotConfigId",
+	"telegramLinkSubjectType",
+	"telegramLinkStaffId",
+	"telegramOutboxStatusFilter",
+	"telegramOutboxTemplateFilter",
+	"onboardingDismissed",
+	"onboardingDismissedAt",
+	"onboardingStep",
+	"onboardingDraftMode",
+	"soundNotificationsMuted",
+	"savedAt",
+];
+
+function mergeStoredUiPreferences(raw: unknown): UiPreferences {
+	if (!isPlainRecord(raw)) {
+		return { ...defaultUiPreferences };
+	}
+	const merged: UiPreferences = { ...defaultUiPreferences };
+	for (const key of UI_PREF_KEYS) {
+		if (!(key in raw)) continue;
+		const candidate = raw[key];
+		const defVal = defaultUiPreferences[key];
+		if (candidate === null && defVal === null) {
+			Reflect.set(merged, key, null);
+		} else if (defVal === null && typeof candidate === "string") {
+			Reflect.set(merged, key, candidate);
+		} else if (typeof candidate === typeof defVal) {
+			if (typeof candidate === "number" && !Number.isFinite(candidate)) continue;
+			Reflect.set(merged, key, candidate);
+		}
+	}
+	return merged;
+}
+
 export function loadUiPreferences(): UiPreferences {
 	if (typeof window === "undefined") return defaultUiPreferences;
 	try {
 		const raw = safeLocalStorageGetItem(uiPreferencesStorageKey);
 		if (!raw) return defaultUiPreferences;
-		const parsed = JSON.parse(raw) as Partial<UiPreferences>;
-		const prefs: UiPreferences = {
-			...defaultUiPreferences,
-			...parsed,
-		};
+		const parsed: unknown = JSON.parse(raw);
+		const prefs = mergeStoredUiPreferences(parsed);
 		// Prevent parasitic yesterday/stale date filter leak into new sessions (Mandates 8d, 8n)
 		if (prefs.scheduleDateFilter) {
 			const todayIso = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);

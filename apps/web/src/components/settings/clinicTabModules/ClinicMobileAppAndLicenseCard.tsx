@@ -10,7 +10,7 @@ import {
 } from "../../../services/settingsApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
-import { DenteBadge, DenteButton, DenteInput } from "../../ui/index.js";
+import { DenteBadge, DenteButton, DenteCheckbox, DenteInput } from "../../ui/index.js";
 
 export const ClinicMobileAppAndLicenseCard: React.FC = () => {
 	const [appConfig, setAppConfig] = useState<ClinicMobileAppSettingsDto | null>(null);
@@ -169,14 +169,11 @@ export const ClinicMobileAppAndLicenseCard: React.FC = () => {
 			</div>
 
 			<div className="flex flex-wrap items-center justify-between gap-3">
-				<label className="inline-flex items-center gap-2 text-xs sm:text-sm text-[var(--ink)] cursor-pointer">
-					<input
-						type="checkbox"
-						checked={isEnabled}
-						onChange={(e) => setIsEnabled(e.target.checked)}
-					/>
-					<span>Включить мобильный кабинет для пациентов клиники</span>
-				</label>
+				<DenteCheckbox
+					checked={isEnabled}
+					onCheckedChange={setIsEnabled}
+					label="Включить мобильный кабинет для пациентов клиники"
+				/>
 
 				<div className="flex flex-wrap items-center gap-2">
 					<DenteButton

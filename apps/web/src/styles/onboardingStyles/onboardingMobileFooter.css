@@ -7,7 +7,7 @@
 		bottom: 0;
 		left: 0;
 		right: 0;
-		z-index: 100001;
+		z-index: var(--z-modal, 115);
 		background: var(--paper-strong, rgba(20, 28, 27, 0.95));
 		backdrop-filter: blur(20px);
 		-webkit-backdrop-filter: blur(20px);

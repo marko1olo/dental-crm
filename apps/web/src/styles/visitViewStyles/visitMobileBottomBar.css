@@ -46,7 +46,7 @@
 		bottom: calc(56px + env(safe-area-inset-bottom, 0px));
 		left: 0;
 		right: 0;
-		z-index: 9000;
+		z-index: var(--z-sheet, 50);
 		background: color-mix(in srgb, var(--paper-strong) 94%, transparent);
 		backdrop-filter: blur(20px);
 		-webkit-backdrop-filter: blur(20px);

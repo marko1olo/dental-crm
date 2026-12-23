@@ -3,7 +3,7 @@
 .mdlp-scanning-overlay {
 	position: fixed;
 	inset: 0;
-	z-index: 100000;
+	z-index: var(--z-modal-overlay, 110);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -74,7 +74,7 @@
 	.mdlp-scanning-overlay {
 		padding: 0;
 		align-items: flex-end;
-		z-index: 100000;
+		z-index: var(--z-modal-overlay, 110);
 	}
 	.mdlp-scanning-modal {
 		width: 100%;

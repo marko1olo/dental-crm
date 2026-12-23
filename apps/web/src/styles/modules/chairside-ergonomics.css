@@ -56,7 +56,7 @@
 	position: fixed;
 	bottom: 72px;
 	right: 24px;
-	z-index: 100005;
+	z-index: var(--z-toast, 200);
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
@@ -228,7 +228,7 @@ body:has(.chairside-privacy-bottom-badge) .chairside-toast-container {
 	bottom: 24px;
 	left: 50%;
 	transform: translateX(-50%);
-	z-index: 100004;
+	z-index: var(--z-modal-popover, 150);
 	display: inline-flex;
 	align-items: center;
 	gap: 8px;

@@ -3,7 +3,7 @@
 .material-boms-modal-backdrop {
 	position: fixed;
 	inset: 0;
-	z-index: 10000;
+	z-index: var(--z-modal-overlay, 110);
 	background: rgba(0, 0, 0, 0.5);
 	backdrop-filter: blur(4px);
 	display: flex;

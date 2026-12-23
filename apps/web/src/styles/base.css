@@ -109,7 +109,7 @@ button:disabled {
 	padding: 0;
 	position: absolute;
 	text-decoration: none;
-	z-index: 1000;
+	z-index: var(--z-toast, 200);
 	clip: rect(0 0 0 0);
 	clip-path: inset(50%);
 	width: 1px;

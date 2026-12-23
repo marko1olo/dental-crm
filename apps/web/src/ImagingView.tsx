@@ -1,7 +1,14 @@
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
-import type { ImagingStudy } from "./components/imaging/types.js";
+import type {
+	ImagingStudyKind,
+	ImagingViewerState as SharedImagingViewerState,
+} from "@dental/shared";
+import type {
+	ImagingStudy,
+	ImagingViewerState as ComponentImagingViewerState,
+} from "./components/imaging/types.js";
 import { useAppLogicContext } from "./contexts/AppLogicContext";
 import { useImagingStore } from "./store/imagingStore";
 import { MobileChairsideRadiologyViewer } from "./components/radiology/MobileChairsideRadiologyViewer.js";
@@ -26,6 +33,54 @@ export function ImagingStudyThumbnail({ study, previewSrc }: { study?: ImagingSt
 		);
 	}
 	return <img src={src} alt="" loading="lazy" decoding="async" className="w-12 h-12 object-cover rounded-lg shrink-0 aspect-square border border-[var(--line)] bg-[var(--paper-soft)]" style={{ width: "48px", height: "48px", minWidth: "48px", minHeight: "48px", aspectRatio: "1 / 1" }} onError={() => setHasError(true)} />;
+}
+
+const IMAGING_STUDY_KINDS: ReadonlySet<ImagingStudyKind> = new Set<ImagingStudyKind>([
+	"cbct",
+	"opg",
+	"periapical",
+	"bitewing",
+	"ceph",
+	"photo",
+	"other",
+]);
+
+function normalizeImagingKindFilter(kind: string): ImagingStudyKind | "all" {
+	if (kind === "all") return "all";
+	for (const candidate of IMAGING_STUDY_KINDS) {
+		if (candidate === kind) return candidate;
+	}
+	return "all";
+}
+
+function mergeViewerStateIntoStore(
+	prev: SharedImagingViewerState,
+	next: ComponentImagingViewerState,
+): SharedImagingViewerState {
+	const nextPanX =
+		typeof next.panX === "number"
+			? next.panX
+			: typeof next.pan?.x === "number"
+				? next.pan.x
+				: prev.panX;
+	const nextPanY =
+		typeof next.panY === "number"
+			? next.panY
+			: typeof next.pan?.y === "number"
+				? next.pan.y
+				: prev.panY;
+	return {
+		...prev,
+		zoom: typeof next.zoom === "number" ? next.zoom : prev.zoom,
+		panX: nextPanX,
+		panY: nextPanY,
+		brightness: typeof next.brightness === "number" ? next.brightness : prev.brightness,
+		contrast: typeof next.contrast === "number" ? next.contrast : prev.contrast,
+		inverted: typeof next.inverted === "boolean" ? next.inverted : prev.inverted,
+		rotationDeg: typeof next.rotationDeg === "number" ? next.rotationDeg : prev.rotationDeg,
+		flipHorizontal:
+			typeof next.flipHorizontal === "boolean" ? next.flipHorizontal : prev.flipHorizontal,
+	};
 }
 
 export function ImagingView(props: ImagingViewProps) {
@@ -73,7 +128,11 @@ export function ImagingView(props: ImagingViewProps) {
 				appLogic?.imagingKindFilter,
 				liveImagingState.imagingKindFilter,
 			),
-			setImagingKindFilter: props.setImagingKindFilter ?? liveImagingState.setImagingKindFilter,
+			setImagingKindFilter:
+				props.setImagingKindFilter ??
+				((kind: string) => {
+					liveImagingState.setImagingKindFilter(normalizeImagingKindFilter(kind));
+				}),
 			imagingToothFilter: resolveLive(
 				props.imagingToothFilter,
 				appLogic?.imagingToothFilter,
@@ -88,7 +147,14 @@ export function ImagingView(props: ImagingViewProps) {
 				liveImagingState.imagingViewerState,
 			),
 			setImagingViewerState:
-				props.setImagingViewerState ?? liveImagingState.setImagingViewerState,
+				props.setImagingViewerState ??
+				((action: React.SetStateAction<ComponentImagingViewerState>) => {
+					liveImagingState.setImagingViewerState((prev) => {
+						const next =
+							typeof action === "function" ? action(prev) : action;
+						return mergeViewerStateIntoStore(prev, next);
+					});
+				}),
 			mprProjection: resolveLive(
 				props["mprProjection"],
 				appLogic?.mprProjection,

@@ -2,11 +2,12 @@
  * TrainingTourTargetBeacon.tsx
  *
  * Non-blocking Target Element Beacon Highlight and Directional Arrow.
- * Mandates 8d (7 Deadly Sins), 8e (Doctor Autonomy: pointerEvents none, zIndex 1049).
+ * Mandates 8d (7 Deadly Sins), 8e (Doctor Autonomy: pointerEvents none, canonical z-index <= 200).
  */
 
 import React from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
+import { TOUR_BEACON_Z_INDEX } from "../trainingTour/tourCardPosition";
 import type { QuestArrowDirection } from "./trainingTourTypes";
 
 export interface TrainingTourTargetBeaconProps {
@@ -19,13 +20,13 @@ export interface TrainingTourTargetBeaconProps {
 export function renderArrowIndicator(dir: QuestArrowDirection): React.ReactNode {
 	switch (dir) {
 		case "down":
-			return <ArrowDown size={14} className="text-teal-500 animate-bounce" />;
+			return <ArrowDown size={14} className="text-current animate-bounce" />;
 		case "up":
-			return <ArrowUp size={14} className="text-teal-500 animate-bounce" />;
+			return <ArrowUp size={14} className="text-current animate-bounce" />;
 		case "left":
-			return <ArrowLeft size={14} className="text-teal-500 animate-pulse" />;
+			return <ArrowLeft size={14} className="text-current animate-pulse" />;
 		case "right":
-			return <ArrowRight size={14} className="text-teal-500 animate-pulse" />;
+			return <ArrowRight size={14} className="text-current animate-pulse" />;
 	}
 }
 
@@ -48,17 +49,17 @@ export const TrainingTourTargetBeacon: React.FC<TrainingTourTargetBeaconProps> =
 				height: targetRect.height + 12,
 				borderRadius: 12,
 				border: isActionSuccessFlash
-					? "3px solid var(--success, #10b981)"
+					? "3px solid var(--success)"
 					: isActionNudge
-						? "3px solid var(--teal, #0d9488)"
-						: "2.5px solid var(--teal, #0d9488)",
+						? "3px solid var(--primary)"
+						: "2.5px solid var(--primary)",
 				boxShadow: isActionSuccessFlash
 					? "0 0 24px rgba(16, 185, 129, 0.75)"
 					: isActionNudge
 						? "0 0 30px rgba(13, 148, 136, 0.9), 0 0 0 6px rgba(13, 148, 136, 0.3)"
 						: "0 0 20px rgba(13, 148, 136, 0.5)",
 				pointerEvents: "none",
-				zIndex: 200,
+				zIndex: TOUR_BEACON_Z_INDEX,
 				transition: "all 0.2s ease-out",
 			}}
 			aria-hidden="true"
@@ -71,8 +72,8 @@ export const TrainingTourTargetBeacon: React.FC<TrainingTourTargetBeaconProps> =
 					bottom: arrowDirection === "up" ? -28 : "auto",
 					left: "50%",
 					transform: "translateX(-50%)",
-					background: "var(--teal, #0d9488)",
-					color: "#ffffff",
+					background: "var(--primary)",
+					color: "var(--on-primary, #ffffff)",
 					padding: "2px 8px",
 					borderRadius: 6,
 					fontSize: 10,
@@ -85,7 +86,7 @@ export const TrainingTourTargetBeacon: React.FC<TrainingTourTargetBeaconProps> =
 				}}
 			>
 				{renderArrowIndicator(arrowDirection)}
-				<span>Кликните сюда</span>
+				<span>Нажмите на элемент</span>
 			</div>
 		</div>
 	);

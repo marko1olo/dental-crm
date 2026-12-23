@@ -15,7 +15,7 @@
 	-webkit-backdrop-filter: blur(8px);
 	position: fixed;
 	inset: 0;
-	z-index: 1050;
+	z-index: var(--z-studio, 100);
 	display: flex;
 	flex-direction: column;
 	justify-content: flex-end;

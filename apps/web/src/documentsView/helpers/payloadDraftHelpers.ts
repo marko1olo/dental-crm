@@ -127,21 +127,35 @@ export function loadDocumentPayloadDraftStore(
 		const localKey = documentPayloadDraftLocalKey(organizationId);
 		const raw = safeLocalStorageGetItem(localKey) ?? (organizationId ? safeLocalStorageGetItem(documentPayloadDraftStorageKey) : null);
 		if (!raw) return emptyDocumentPayloadDraftStore();
-		const parsed = JSON.parse(raw) as Partial<DocumentPayloadDraftStore>;
-		if (parsed?.version !== 1 || !parsed.drafts || typeof parsed.drafts !== "object") return emptyDocumentPayloadDraftStore();
+		const parsed: unknown = JSON.parse(raw);
+		if (!isPlainRecord(parsed) || parsed.version !== 1 || !isPlainRecord(parsed.drafts)) {
+			return emptyDocumentPayloadDraftStore();
+		}
 		const drafts: DocumentPayloadDraftStore["drafts"] = {};
 		for (const [k, v] of Object.entries(parsed.drafts)) {
-			if (!k || !v || typeof v !== "object") continue;
-			const e = v as Partial<DocumentPayloadDraftEntry>;
-			if (e.kind !== "dental_outpatient_card_043u" && e.kind !== "medical_record_extract") continue;
-			if (typeof e.patientId !== "string" || !e.patientId || typeof e.savedAt !== "string" || !e.savedAt) continue;
-			if (!localSavedAtFresh(e.savedAt, sensitiveLocalDraftRetentionMs)) continue;
-			const fields = e.kind === "dental_outpatient_card_043u" ? (e.fields ?? {}) : normalizeMedicalRecordExtractDocumentDraftFields(e.fields);
+			if (!k || !isPlainRecord(v)) continue;
+			const kind = v.kind;
+			if (kind !== "dental_outpatient_card_043u" && kind !== "medical_record_extract") continue;
+			if (typeof v.patientId !== "string" || !v.patientId || typeof v.savedAt !== "string" || !v.savedAt) continue;
+			if (!localSavedAtFresh(v.savedAt, sensitiveLocalDraftRetentionMs)) continue;
+			const fields =
+				kind === "dental_outpatient_card_043u"
+					? isPlainRecord(v.fields)
+						? v.fields
+						: {}
+					: normalizeMedicalRecordExtractDocumentDraftFields(v.fields);
 			if (!fields) continue;
-			drafts[k] = { kind: e.kind, patientId: e.patientId, visitId: typeof e.visitId === "string" ? e.visitId : null, savedAt: e.savedAt, fields };
+			drafts[k] = {
+				kind,
+				patientId: v.patientId,
+				visitId: typeof v.visitId === "string" ? v.visitId : null,
+				savedAt: v.savedAt,
+				fields,
+			};
 		}
 		return { version: 1, drafts };
-	} catch {
+	} catch (error: unknown) {
+		logger.warn("Failed to load document payload draft store", error);
 		return emptyDocumentPayloadDraftStore();
 	}
 }
@@ -152,7 +166,8 @@ export function loadMedicalRecordExtractDocumentDraft(
 ): MedicalRecordExtractDocumentDraftFields | null {
 	if (!key || typeof window === "undefined") return null;
 	const draft = loadDocumentPayloadDraftStore(organizationId).drafts[key];
-	return draft?.kind === "medical_record_extract" ? (draft.fields as MedicalRecordExtractDocumentDraftFields) : null;
+	if (draft?.kind !== "medical_record_extract") return null;
+	return normalizeMedicalRecordExtractDocumentDraftFields(draft.fields);
 }
 
 export function saveMedicalRecordExtractDocumentDraft(

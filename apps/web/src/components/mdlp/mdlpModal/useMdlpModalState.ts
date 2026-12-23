@@ -89,7 +89,7 @@ export function useMdlpModalState(props: MdlpScanningModalProps) {
 		const newItem = createChestnyZnakScannedItem(raw);
 		setBarcodeInput("");
 		xml.setGeneratedXml(null);
-		if (newItem.status === "error") {
+		if (newItem.status === "invalid_format" || newItem.status === "invalid_checksum") {
 			actions.playBeep(false);
 			showToast(`Ошибка маркировки: ${newItem.statusReason}`, "error");
 			inputRef.current?.focus();

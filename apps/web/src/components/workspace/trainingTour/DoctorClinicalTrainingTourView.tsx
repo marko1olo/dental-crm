@@ -100,7 +100,7 @@ export const DoctorClinicalTrainingTour: React.FC<DoctorClinicalTrainingTourProp
 			);
 		}
 
-		// Invariants: zIndex: 1049, pointerEvents: "none"
+		// Invariants: canonical z-index scale (spotlight 160 < halo 170 < beacon 180 < card 190 < toast 200), pointerEvents: "none"
 		return (
 			<>
 				<SpotlightOverlay

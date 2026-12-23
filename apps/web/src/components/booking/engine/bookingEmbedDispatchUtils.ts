@@ -26,8 +26,14 @@ export function resolveBookingOrganizationId(
 			safeLocalStorageGetItem("dente_cached_active_staff_user") ||
 			safeLocalStorageGetItem("dental-crm:active-user:v1");
 		if (cachedUser) {
-			const parsed = JSON.parse(cachedUser) as { organizationId?: unknown };
-			if (typeof parsed.organizationId === "string" && isValidUuid(parsed.organizationId)) {
+			const parsed: unknown = JSON.parse(cachedUser);
+			if (
+				typeof parsed === "object" &&
+				parsed !== null &&
+				"organizationId" in parsed &&
+				typeof parsed.organizationId === "string" &&
+				isValidUuid(parsed.organizationId)
+			) {
 				return parsed.organizationId;
 			}
 		}

@@ -136,7 +136,7 @@
 	box-shadow: var(--shadow-lg, 0 16px 36px rgba(0, 0, 0, 0.16));
 	color: var(--ink);
 	padding: 6px;
-	z-index: 1050;
+	z-index: var(--z-modal-popover, 150);
 	box-sizing: border-box;
 }
 

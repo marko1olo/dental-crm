@@ -5,6 +5,7 @@ import {
 	safeLocalStorageSetItem,
 } from "../../lib/safeLocalStorage";
 import { logger } from "../../utils/logger";
+import { isPlainRecord } from "../../utils/typeGuards";
 import {
 	localConvenienceRetentionMs,
 	localSavedAtFresh,
@@ -80,8 +81,8 @@ export function loadDocumentIssueSignatureDraft(
 				? safeLocalStorageGetItem(documentIssueSignatureStorageKey)
 				: null);
 		if (!raw) return fallback;
-		const parsed = JSON.parse(raw) as Partial<DocumentIssueSignatureDraft>;
-		if (parsed?.version !== 1) return fallback;
+		const parsed: unknown = JSON.parse(raw);
+		if (!isPlainRecord(parsed) || parsed.version !== 1) return fallback;
 		const savedAt = typeof parsed.savedAt === "string" ? parsed.savedAt : "";
 		if (!localSavedAtFresh(savedAt, localConvenienceRetentionMs)) {
 			safeLocalStorageRemoveItem(localKey);

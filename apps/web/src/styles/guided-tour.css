@@ -197,7 +197,7 @@ html.dark:not([data-theme]) {
 	width: 100vw;
 	height: 100vh;
 	pointer-events: none;
-	z-index: 1040;
+	z-index: 160;
 	overflow: hidden;
 }
 
@@ -244,7 +244,7 @@ html.dark:not([data-theme]) {
 .tour-beacon-anchor {
 	position: fixed;
 	pointer-events: none;
-	z-index: 1045;
+	z-index: 170;
 	transition:
 		top 0.32s cubic-bezier(0.16, 1, 0.3, 1),
 		left 0.32s cubic-bezier(0.16, 1, 0.3, 1),
@@ -313,7 +313,7 @@ html.dark:not([data-theme]) {
 	white-space: nowrap;
 	pointer-events: none;
 	user-select: none;
-	z-index: 1046;
+	z-index: 171;
 }
 
 .tour-pointer-badge-top {
@@ -350,7 +350,7 @@ html.dark:not([data-theme]) {
 
 .tour-coach-tooltip {
 	position: fixed;
-	z-index: 1050;
+	z-index: 190;
 	width: calc(100vw - 32px);
 	max-width: 380px;
 	background-color: var(--paper, #ffffff);

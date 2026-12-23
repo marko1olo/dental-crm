@@ -1,7 +1,7 @@
 .warehouse-inventory-overlay {
 	position: fixed;
 	inset: 0;
-	z-index: 1050;
+	z-index: var(--z-modal-overlay, 110);
 	background: rgba(15, 23, 42, 0.7);
 	backdrop-filter: blur(4px);
 	display: flex;

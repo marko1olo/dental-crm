@@ -8,7 +8,7 @@
 .sanpin-studio-backdrop {
 	position: fixed;
 	inset: 0;
-	z-index: 1000;
+	z-index: var(--z-studio, 100);
 	background-color: rgba(9, 13, 12, 0.65);
 	backdrop-filter: blur(8px);
 	-webkit-backdrop-filter: blur(8px);

@@ -10,6 +10,10 @@ import {
 	convertSepaDentitionToPerio,
 	formatDateKeyInTimeZone,
 	type PerioToothRecord,
+	type PeriodontalPrognosis,
+	type SepaFurcationGrade,
+	type SepaSiteCode,
+	type SepaToothValue,
 } from "@dental/shared";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
@@ -38,6 +42,7 @@ import {
 	perioSiteCodeApiSchema,
 	type PerioSiteCodeApi,
 	type PerioSnapshotDto,
+	type PerioToothDto,
 } from "../../services/perioApi";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { useAppStore } from "../../store/appStore";
@@ -53,6 +58,70 @@ const SITE_KEY_TO_SEPA: Readonly<Record<SiteKey, PerioSiteCodeApi>> = {
 	midLingual: "L",
 	distoLingual: "DL",
 };
+
+function toSepaPrognosis(value: string | null | undefined): PeriodontalPrognosis | null {
+	if (value === "good" || value === "fair" || value === "poor" || value === "hopeless") {
+		return value;
+	}
+	return null;
+}
+
+function toSepaFurcation(value: string | null | undefined): SepaFurcationGrade | null {
+	if (value === "0" || value === "I" || value === "II" || value === "III") {
+		return value;
+	}
+	return null;
+}
+
+function toSepaSiteCode(value: string): SepaSiteCode | null {
+	switch (value) {
+		case "MV":
+		case "MB":
+			return "MV";
+		case "V":
+		case "B":
+			return "V";
+		case "DV":
+		case "DB":
+			return "DV";
+		case "ML":
+		case "L":
+		case "DL":
+			return value;
+		default:
+			return null;
+	}
+}
+
+function mapPerioToothDtoToSepa(dto: PerioToothDto): SepaToothValue {
+	const sites: SepaToothValue["sites"] = [];
+	if (Array.isArray(dto.sites)) {
+		for (const site of dto.sites) {
+			const siteCode = toSepaSiteCode(site.siteCode);
+			if (!siteCode) continue;
+			sites.push({
+				siteCode,
+				probingDepthMm: site.probingDepthMm ?? null,
+				gingivalMarginMm: site.gingivalMarginMm ?? null,
+				bleedingOnProbing: Boolean(site.bleedingOnProbing),
+				plaque: Boolean(site.plaque),
+				suppuration: Boolean(site.suppuration),
+				calculus: Boolean(site.calculus),
+			});
+		}
+	}
+	return {
+		toothNumber: dto.toothNumber,
+		isPresent: dto.isPresent ?? true,
+		isImplant: Boolean(dto.isImplant),
+		mobility: dto.mobility ?? null,
+		prognosis: toSepaPrognosis(dto.prognosis),
+		furcationBuccal: toSepaFurcation(dto.furcationBuccal),
+		furcationLingual: toSepaFurcation(dto.furcationLingual),
+		keratinizedGingivaMm: dto.keratinizedGingivaMm ?? null,
+		sites,
+	};
+}
 
 function formatSnapshotDateRu(iso: string | undefined | null, clinicTimezone: string): string {
 	if (!iso) return "Без даты";
@@ -264,7 +333,7 @@ export const PerioSnapshotsHistorySection: React.FC<PerioSnapshotsHistorySection
 		void runMutation(`open_${snapshot.id}`, async () => {
 			const full = await fetchPerioSnapshotByIdApi(snapshot.id);
 			if (Array.isArray(full.teeth) && full.teeth.length > 0) {
-				const converted = convertSepaDentitionToPerio(full.teeth);
+				const converted = convertSepaDentitionToPerio(full.teeth.map(mapPerioToothDtoToSepa));
 				if (converted.length > 0) {
 					const label = formatSnapshotDateRu(full.recordedAt ?? full.closedAt, clinicTimezone);
 					onLoadSnapshotTeeth(normalizePerioDentition(converted), label);

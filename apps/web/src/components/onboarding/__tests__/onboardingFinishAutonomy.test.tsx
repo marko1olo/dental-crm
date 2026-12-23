@@ -19,6 +19,8 @@ import {
 	ClinicLaunchWizard,
 	completeOnboardingV2,
 } from "../../../features/settings-onboarding/onboarding";
+import { HttpResponseError, isPlainRecord } from "../../../lib/apiResponseHandler";
+import { SettingsApiError } from "../../../services/settingsApi";
 
 function renderWithQuery(node: React.ReactElement): string {
 	const client = new QueryClient({
@@ -78,10 +80,15 @@ describe("ClinicLaunchWizard Completion Autonomy & API Fidelity (S2-B, Mandates 
 		let capturedHeaders: Record<string, string> = {};
 		let capturedBody: Record<string, unknown> | null = null;
 
-		globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+		const mockFetch: typeof fetch = async (_input, init) => {
 			const hdrs = new Headers(init?.headers);
 			capturedHeaders = Object.fromEntries(hdrs.entries());
-			capturedBody = typeof init?.body === "string" ? (JSON.parse(init.body) as Record<string, unknown>) : null;
+			if (typeof init?.body === "string") {
+				const parsed: unknown = JSON.parse(init.body);
+				capturedBody = isPlainRecord(parsed) ? parsed : null;
+			} else {
+				capturedBody = null;
+			}
 			return new Response(
 				JSON.stringify({
 					success: true,
@@ -98,7 +105,8 @@ describe("ClinicLaunchWizard Completion Autonomy & API Fidelity (S2-B, Mandates 
 				}),
 				{ status: 200, headers: { "Content-Type": "application/json" } },
 			);
-		}) as typeof fetch;
+		};
+		globalThis.fetch = mockFetch;
 
 		try {
 			const result = await completeOnboardingV2({
@@ -126,8 +134,11 @@ describe("ClinicLaunchWizard Completion Autonomy & API Fidelity (S2-B, Mandates 
 			assert.equal(result.mode, "solo_doctor");
 			assert.ok(typeof capturedHeaders["idempotency-key"] === "string" && capturedHeaders["idempotency-key"].length > 10);
 			assert.ok(capturedBody !== null);
-			const services = capturedBody?.selectedServices as Array<{ basePriceKopecks: number }>;
-			assert.equal(services[0]?.basePriceKopecks, 150000);
+			const rawServices = capturedBody.selectedServices;
+			assert.ok(Array.isArray(rawServices) && rawServices.length === 1);
+			const firstService = rawServices[0];
+			assert.ok(isPlainRecord(firstService));
+			assert.equal(firstService.basePriceKopecks, 150000);
 		} finally {
 			globalThis.fetch = originalFetch;
 		}
@@ -135,24 +146,49 @@ describe("ClinicLaunchWizard Completion Autonomy & API Fidelity (S2-B, Mandates 
 
 	it("4. completeOnboardingV2 throws honestly on HTTP 401/500 without faking success", async () => {
 		const originalFetch = globalThis.fetch;
-		globalThis.fetch = (async () => {
-			return new Response(
-				JSON.stringify({ success: false, error: "Требуется авторизация" }),
-				{ status: 401, headers: { "Content-Type": "application/json" } },
-			);
-		}) as typeof fetch;
+		const payload = {
+			profile: { name: "Тест", phone: "", timezone: "Europe/Moscow" },
+			mode: "solo_doctor" as const,
+			chairs: [{ name: "Кресло 1" }],
+			selectedServices: [],
+			staff: [],
+		};
 
 		try {
+			const unauthorizedFetch: typeof fetch = async () =>
+				new Response(
+					JSON.stringify({ success: false, error: "Требуется авторизация" }),
+					{ status: 401, headers: { "Content-Type": "application/json" } },
+				);
+			globalThis.fetch = unauthorizedFetch;
+
 			await assert.rejects(
-				() =>
-					completeOnboardingV2({
-						profile: { name: "Тест", phone: "", timezone: "Europe/Moscow" },
-						mode: "solo_doctor",
-						chairs: [{ name: "Кресло 1" }],
-						selectedServices: [],
-						staff: [],
-					}),
-				/401/,
+				() => completeOnboardingV2(payload),
+				(err: unknown) => {
+					assert.ok(err instanceof SettingsApiError, "Expected SettingsApiError on HTTP 401");
+					assert.ok(err instanceof HttpResponseError, "Expected HttpResponseError base class");
+					assert.equal(err.status, 401);
+					assert.equal(err.message, "Требуется авторизация");
+					assert.equal(/\b(?:HTTP|401)\b/.test(err.message), false, "UI error text must stay human-readable Russian");
+					return true;
+				},
+			);
+
+			const serverErrorFetch: typeof fetch = async () =>
+				new Response(
+					JSON.stringify({ success: false, error: "Сервер временно недоступен" }),
+					{ status: 500, headers: { "Content-Type": "application/json" } },
+				);
+			globalThis.fetch = serverErrorFetch;
+
+			await assert.rejects(
+				() => completeOnboardingV2(payload),
+				(err: unknown) => {
+					assert.ok(err instanceof SettingsApiError, "Expected SettingsApiError on HTTP 500");
+					assert.equal(err.status, 500);
+					assert.equal(err.message, "Сервер временно недоступен");
+					return true;
+				},
 			);
 		} finally {
 			globalThis.fetch = originalFetch;

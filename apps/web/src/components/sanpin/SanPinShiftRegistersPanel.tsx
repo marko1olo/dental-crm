@@ -302,10 +302,12 @@ export const SanPinShiftRegistersPanel: React.FC<SanPinShiftRegistersPanelProps>
 			data-testid="sanpin-shift-registers-panel"
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2">
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => setIsExpanded((prev) => !prev)}
-					className="inline-flex items-center gap-2 text-left text-xs sm:text-sm font-semibold text-[var(--ink)] hover:text-[var(--primary)] transition"
+					className="justify-start text-left text-xs sm:text-sm font-semibold text-[var(--ink)] hover:text-[var(--primary)]"
 					data-testid="sanpin-shift-registers-toggle"
 				>
 					{isExpanded ? (
@@ -315,7 +317,7 @@ export const SanPinShiftRegistersPanel: React.FC<SanPinShiftRegistersPanelProps>
 					)}
 					<Thermometer className="w-4 h-4 shrink-0 text-[var(--primary)]" strokeWidth={1.75} />
 					<span>Сменные журналы клиники: микроклимат, очистка и выгрузка</span>
-				</button>
+				</DenteButton>
 
 				<div className="flex flex-wrap items-center gap-2">
 					<DenteButton

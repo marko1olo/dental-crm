@@ -1,12 +1,17 @@
 import type React from "react";
 
+export const TOUR_SPOTLIGHT_Z_INDEX = 160;
+export const TOUR_HALO_Z_INDEX = 170;
+export const TOUR_BEACON_Z_INDEX = 180;
+export const TOUR_CARD_Z_INDEX = 190;
+
 export function computeCardPosition(targetRect: DOMRect | null): React.CSSProperties {
 	if (!targetRect) {
 		return {
 			position: "fixed",
 			bottom: 24,
 			right: 24,
-			zIndex: 1050,
+			zIndex: TOUR_CARD_Z_INDEX,
 		};
 	}
 
@@ -33,6 +38,6 @@ export function computeCardPosition(targetRect: DOMRect | null): React.CSSProper
 		top: Math.round(top),
 		left: Math.round(left),
 		maxWidth: "min(390px, calc(100vw - 32px))",
-		zIndex: 1050,
+		zIndex: TOUR_CARD_Z_INDEX,
 	};
 }
