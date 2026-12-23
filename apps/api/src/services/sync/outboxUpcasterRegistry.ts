@@ -650,6 +650,11 @@ function upcastOdontogramV1ToV2(
 	}
 	delete next.condition;
 
+	if ("statusCode" in next && next.state === undefined) {
+		next.state = next.statusCode;
+	}
+	delete next.statusCode;
+
 	if ("surface" in next && next.surfaces === undefined) {
 		const normalizedSurfaces = normalizeSurfacesToken(next.surface);
 		if (normalizedSurfaces) {
@@ -684,6 +689,13 @@ function upcastPaymentV1ToV2(payload: Readonly<Record<string, unknown>>): Record
 				next.amountKopecks = rubToKopecks(legacyRub);
 			}
 		}
+	}
+	// Legacy offline refunds could encode signed negative kopecks (-15000);
+	// canonical v2 stores non-negative integer kopecks + explicit isRefund flag.
+	const signedAmount = toFiniteNumber(next.amountKopecks);
+	if (signedAmount !== null && signedAmount < 0) {
+		next.amountKopecks = Math.abs(Math.round(signedAmount));
+		next.isRefund = true;
 	}
 	delete next.totalKopecks;
 	delete next.amountRub;

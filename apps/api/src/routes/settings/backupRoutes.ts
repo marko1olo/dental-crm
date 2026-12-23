@@ -10,6 +10,10 @@ import { recordAuditEventInDb } from "../../db/auditQuery.js";
 import { requireDatabaseUrl, resolveDirectDatabaseUrl } from "../../db/client.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import {
+	extractIdempotencyKey,
+	isValidUuid,
+} from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import { requireSettingsSensitiveReadAccess } from "./settingsHelpers/settingsGuards.js";
 import {
@@ -21,6 +25,12 @@ import {
 	restoreTenantMediaVault,
 	restoreTenantSnapshotStreaming,
 } from "../../services/backupWorker.js";
+import {
+	pushOffsiteEncryptedSnapshot,
+	pushOffsiteSyncDelta,
+	type OffsiteHttpTransportFn,
+} from "../../services/backup/offsiteDeltaPushService.js";
+import type { IS3StorageAdapter } from "../../services/cloudBackupEngine.js";
 import {
 	authorizeAndConsumeBulkExport,
 	finalizeExportApprovalStats,
@@ -54,6 +64,26 @@ const restoreBackupBodySchema = z
 		includeMedia: z.boolean().optional(),
 	})
 	.strict();
+
+const offsiteBackupPushBodySchema = z
+	.object({
+		mode: z.enum(["delta", "snapshot", "both"]).default("both"),
+		nodeId: z.string().trim().min(1).max(96).optional(),
+		backupType: z.enum(["daily", "weekly", "monthly"]).optional(),
+		fencingEpoch: z.number().int().min(1).max(1_000_000).optional(),
+		batchSize: z.number().int().min(1).max(250).optional(),
+		maxBatches: z.number().int().min(1).max(50).optional(),
+	})
+	.strict()
+	.optional();
+
+export interface BackupRoutesOptions {
+	readonly offsiteStorage?: IS3StorageAdapter | undefined;
+	readonly offsiteHttpTransport?: OffsiteHttpTransportFn | undefined;
+	readonly offsiteBackupUrl?: string | undefined;
+	readonly offsiteAuthToken?: string | undefined;
+	readonly backupDir?: string | undefined;
+}
 
 async function pathExists(targetPath: string): Promise<boolean> {
 	try {
@@ -109,7 +139,10 @@ async function mapWithConcurrency<T, R>(
 	return results;
 }
 
-export function registerBackupRoutes(app: FastifyInstance): void {
+export function registerBackupRoutes(
+	app: FastifyInstance,
+	options: BackupRoutesOptions = {},
+): void {
 	const backupAuthOptions = {
 		requireStaffToken: true,
 	} as const;
@@ -537,6 +570,158 @@ export function registerBackupRoutes(app: FastifyInstance): void {
 					);
 				}
 			}
+		},
+	});
+
+	/**
+	 * Отправить зашифрованный оффсайт-снимок DENTETB2 (GFS 7/4/12) и/или инкрементальную
+	 * дельту `sync_change_log` в S3 Vault / Cloud-Relay с атомарным сдвигом watermark
+	 * `offsite_cloud_backup:<nodeId>` строго ПОСЛЕ подтверждения записи (08V §6).
+	 * Использует `defineStreamRoute` с короткими `runReadTx`/`runWriteTx` (0 открытой PG TX во время сети).
+	 */
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/settings/backup/offsite-push",
+		permission: "settings.write",
+		authOptions: backupAuthOptions,
+		handler: async ({ principal, organizationId, runReadTx, runWriteTx, request, reply }) => {
+			const orgId = organizationId;
+			if (!orgId) {
+				return reply.code(401).send({ error: "StaffAuthRequired" });
+			}
+
+			const identity = getRequestIdentity(request);
+			const actorRole = principal?.role ?? identity.role;
+			const actorUserId = principal?.userId ?? identity.userId;
+			if (actorRole !== "owner" && actorRole !== "system_admin") {
+				return reply.code(403).send({
+					error: "PermissionDenied",
+					message:
+						"Отправка зашифрованного оффсайт-бэкапа доступна только владельцу или системному администратору клиники.",
+				});
+			}
+
+			const idempotencyKey = extractIdempotencyKey(request);
+			if (!idempotencyKey || !isValidUuid(idempotencyKey)) {
+				return reply.code(400).send({
+					error: "IdempotencyKeyRequired",
+					message: "Для отправки оффсайт-бэкапа требуется корректный UUID заголовок Idempotency-Key.",
+				});
+			}
+
+			const bodyParsed = offsiteBackupPushBodySchema.safeParse(request.body);
+			if (!bodyParsed.success) {
+				return reply.code(400).send({
+					error: "ValidationError",
+					message: "Некорректные параметры запроса оффсайт-резервного копирования.",
+				});
+			}
+
+			const mode = bodyParsed.data?.mode ?? "both";
+			const nodeId = bodyParsed.data?.nodeId;
+			const fencingEpoch = bodyParsed.data?.fencingEpoch;
+
+			let deltaResult:
+				| Awaited<ReturnType<typeof pushOffsiteSyncDelta>>
+				| undefined;
+			let snapshotResult:
+				| Awaited<ReturnType<typeof pushOffsiteEncryptedSnapshot>>
+				| undefined;
+
+			if (mode === "delta" || mode === "both") {
+				deltaResult = await pushOffsiteSyncDelta({
+					organizationId: orgId,
+					nodeId,
+					fencingEpoch,
+					batchSize: bodyParsed.data?.batchSize,
+					maxBatches: bodyParsed.data?.maxBatches,
+					storage: options.offsiteStorage,
+					httpTransport: options.offsiteHttpTransport,
+					offsiteBackupUrl: options.offsiteBackupUrl,
+					offsiteAuthToken: options.offsiteAuthToken,
+					runReadTx,
+					runWriteTx,
+				});
+			}
+
+			if (mode === "snapshot" || mode === "both") {
+				snapshotResult = await pushOffsiteEncryptedSnapshot({
+					organizationId: orgId,
+					nodeId,
+					fencingEpoch,
+					backupType: bodyParsed.data?.backupType,
+					storage: options.offsiteStorage,
+					httpTransport: options.offsiteHttpTransport,
+					offsiteBackupUrl: options.offsiteBackupUrl,
+					offsiteAuthToken: options.offsiteAuthToken,
+					backupDir: options.backupDir,
+					runReadTx,
+				});
+			}
+
+			const keyMissing =
+				deltaResult?.status === "encryption_key_missing" ||
+				snapshotResult?.status === "encryption_key_missing";
+			if (keyMissing) {
+				return reply.code(500).send({
+					success: false,
+					error: "EncryptionKeyMissing",
+					message:
+						deltaResult?.error ??
+						snapshotResult?.error ??
+						"Ключ шифрования CLINIC_ENCRYPTION_KEY не настроен.",
+				});
+			}
+
+			const allNotConfigured =
+				(!deltaResult || deltaResult.status === "not_configured") &&
+				(!snapshotResult || snapshotResult.status === "not_configured");
+			const anyDeferred =
+				deltaResult?.status === "deferred_offline" ||
+				snapshotResult?.status === "deferred_offline";
+			const anyFailed =
+				deltaResult?.status === "upload_failed" ||
+				snapshotResult?.status === "upload_failed";
+
+			const overallStatus = allNotConfigured
+				? "not_configured"
+				: anyDeferred
+					? "deferred_offline"
+					: anyFailed
+						? "upload_failed"
+						: "ok";
+
+			if (overallStatus === "ok") {
+				try {
+					await runWriteTx(async (tx) =>
+						recordAuditEventInDb(
+							orgId,
+							{
+								entityType: "backup",
+								entityId: snapshotResult?.backupId ?? deltaResult?.clientId ?? "offsite_push",
+								action: "OFFSITE_BACKUP_PUSHED",
+								actorUserId,
+								reason: `mode=${mode}, idempotencyKey=${idempotencyKey}, deltaRows=${deltaResult?.uploadedRows ?? 0}, watermark=${deltaResult?.watermarkAfter ?? "n/a"}, snapshot=${snapshotResult?.status ?? "skipped"}`,
+							},
+							tx,
+						),
+					);
+				} catch (auditErr: unknown) {
+					request.log.warn(
+						{ err: safeLogError(auditErr), organizationId: orgId },
+						"[backup] Failed to record OFFSITE_BACKUP_PUSHED audit event",
+					);
+				}
+			}
+
+			return {
+				success: overallStatus === "ok" || overallStatus === "not_configured" || overallStatus === "deferred_offline",
+				status: overallStatus,
+				mode,
+				idempotencyKey,
+				...(deltaResult ? { delta: deltaResult } : {}),
+				...(snapshotResult ? { snapshot: snapshotResult } : {}),
+			};
 		},
 	});
 }

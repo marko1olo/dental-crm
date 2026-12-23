@@ -224,3 +224,155 @@ test("G-08 4GB RAM Tier 0 Potato: PG18 dente-hdd.conf writes 128MB/15, backup us
 		fs.rmSync(tmpRoot, { recursive: true, force: true });
 	}
 });
+
+test("08V §6 triggerOffsiteBackupAndDeltaPush runs for solo_local/server_host, skips client_workstation/cloud_saas, defers on KKT/STT or <400MB RAM, and guards re-entrancy", async () => {
+	const received = [];
+	let releaseSlowRequest = null;
+	const srv = http.createServer((req, res) => {
+		let body = "";
+		req.on("data", (c) => {
+			body += c;
+		});
+		req.on("end", () => {
+			const record = {
+				method: req.method,
+				url: req.url,
+				auth: req.headers.authorization,
+				idempotencyKey: req.headers["idempotency-key"],
+				body: body ? JSON.parse(body) : null,
+			};
+			received.push(record);
+			if (record.body?.nodeId === "slow-node") {
+				releaseSlowRequest = () => {
+					res.writeHead(200, { "content-type": "application/json" });
+					res.end(JSON.stringify({ success: true, status: "ok", mode: "delta" }));
+				};
+				return;
+			}
+			res.writeHead(200, { "content-type": "application/json" });
+			res.end(JSON.stringify({ success: true, status: "ok", mode: record.body?.mode || "delta" }));
+		});
+	});
+
+	await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+	const { port } = srv.address();
+	const baseUrl = `http://127.0.0.1:${port}`;
+	const healthyFreeMem = 2 * 1024 * 1024 * 1024;
+
+	try {
+		// 1. Strictly skip non-master roles (0 HTTP calls!)
+		for (const nonMasterRole of ["client_workstation", "cloud_saas", "warm_standby"]) {
+			const skipped = await autoBackupVaultRunner.triggerOffsiteBackupAndDeltaPush({
+				nodeRole: nonMasterRole,
+				apiBaseUrl: baseUrl,
+				authToken: "owner-tok-1",
+				freeMemoryBytes: healthyFreeMem,
+			});
+			assert.equal(skipped.skipped, true);
+			assert.equal(skipped.reason, "role_not_master");
+		}
+		assert.equal(received.length, 0);
+
+		// 2. Defer immediately when OS free RAM < 400 MB
+		const lowRamRes = await autoBackupVaultRunner.triggerOffsiteBackupAndDeltaPush({
+			nodeRole: "solo_local",
+			apiBaseUrl: baseUrl,
+			authToken: "owner-tok-1",
+			freeMemoryBytes: 256 * 1024 * 1024,
+		});
+		assert.equal(lowRamRes.ok, false);
+		assert.equal(lowRamRes.paused, true);
+		assert.equal(lowRamRes.reason, "low_os_memory_under_400mb");
+		assert.equal(received.length, 0);
+
+		// 3. Defer cleanly when KKT + STT occupy priority lease budget
+		const arbitrator = new ElectronResourceLeaseArbitrator(400);
+		const kktLease = arbitrator.acquire({ workload: "kkt_fiscal", holderId: "kkt-1", requestedRamMb: 64 });
+		const sttLease = arbitrator.acquire({ workload: "stt_on_device", holderId: "stt-1", requestedRamMb: 320 });
+		const busyRes = await autoBackupVaultRunner.triggerOffsiteBackupAndDeltaPush({
+			nodeRole: "server_host",
+			apiBaseUrl: baseUrl,
+			authToken: "owner-tok-1",
+			resourceArbitrator: arbitrator,
+			freeMemoryBytes: healthyFreeMem,
+		});
+		assert.equal(busyRes.ok, false);
+		assert.equal(busyRes.paused, true);
+		assert.equal(busyRes.reason, "denied_higher_priority_active");
+		assert.equal(received.length, 0);
+		arbitrator.release(sttLease.lease.leaseId);
+		arbitrator.release(kktLease.lease.leaseId);
+
+		// 4. Master roles (solo_local & server_host) push with UUID Idempotency-Key and <=15 MB/s throttle
+		const soloRes = await autoBackupVaultRunner.triggerOffsiteBackupAndDeltaPush({
+			nodeRole: "solo_local",
+			nodeId: "clinic-solo-1",
+			mode: "both",
+			apiBaseUrl: baseUrl,
+			authToken: "owner-tok-solo",
+			resourceArbitrator: arbitrator,
+			freeMemoryBytes: healthyFreeMem,
+		});
+		assert.equal(soloRes.ok, true);
+		assert.ok(soloRes.throttleBytesPerSec <= 15 * 1024 * 1024);
+		assert.equal(received.length, 1);
+		assert.equal(received[0].url, "/api/settings/backup/offsite-push");
+		assert.equal(received[0].auth, "Bearer owner-tok-solo");
+		assert.match(String(received[0].idempotencyKey), /^[0-9a-f-]{36}$/i);
+		assert.equal(received[0].body.mode, "both");
+
+		const hostRes = await autoBackupVaultRunner.triggerOffsiteBackupAndDeltaPush({
+			nodeRole: "server_host",
+			nodeId: "clinic-host-1",
+			mode: "delta",
+			apiBaseUrl: baseUrl,
+			authToken: "owner-tok-host",
+			resourceArbitrator: arbitrator,
+			freeMemoryBytes: healthyFreeMem,
+		});
+		assert.equal(hostRes.ok, true);
+		assert.equal(received.length, 2);
+		assert.equal(received[1].body.mode, "delta");
+
+		// 5. Re-entrancy lock prevents overlapping double push for the same master node
+		const firstSlow = autoBackupVaultRunner.triggerOffsiteBackupAndDeltaPush({
+			nodeRole: "server_host",
+			nodeId: "slow-node",
+			mode: "delta",
+			apiBaseUrl: baseUrl,
+			authToken: "owner-tok-host",
+			resourceArbitrator: arbitrator,
+			freeMemoryBytes: healthyFreeMem,
+		});
+		const duplicateConcurrent = await autoBackupVaultRunner.triggerOffsiteBackupAndDeltaPush({
+			nodeRole: "server_host",
+			nodeId: "slow-node",
+			mode: "delta",
+			apiBaseUrl: baseUrl,
+			authToken: "owner-tok-host",
+			resourceArbitrator: arbitrator,
+			freeMemoryBytes: healthyFreeMem,
+		});
+		assert.equal(duplicateConcurrent.skipped, true);
+		assert.equal(duplicateConcurrent.reason, "already_in_progress");
+		await new Promise((r) => setTimeout(r, 20));
+		assert.equal(typeof releaseSlowRequest, "function");
+		releaseSlowRequest();
+		const finishedSlow = await firstSlow;
+		assert.equal(finishedSlow.ok, true);
+
+		// 6. WAN = 0% (unreachable loopback port) returns deferred without throwing
+		const offlineRes = await autoBackupVaultRunner.triggerOffsiteBackupAndDeltaPush({
+			nodeRole: "solo_local",
+			nodeId: "offline-node",
+			apiBaseUrl: "http://127.0.0.1:1",
+			authToken: "owner-tok-offline",
+			timeoutMs: 1200,
+			freeMemoryBytes: healthyFreeMem,
+		});
+		assert.equal(offlineRes.ok, false);
+		assert.equal(offlineRes.deferred, true);
+	} finally {
+		await new Promise((r) => srv.close(r));
+	}
+});

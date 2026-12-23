@@ -112,6 +112,31 @@ test("BE-01 legacy v1 odontogram and payment payloads upcast cleanly (MOD string
 		assert.equal(trickyFloatPay.payload.amountKopecks, 1999);
 		assert.equal(trickyFloatPay.payload.paymentMethod, "sbp");
 	}
+
+	const statusCodeOdonto = defaultOutboxUpcasterRegistry.upcastPayload("odontogram_state", 1, {
+		patientId: "pat-203",
+		toothNumber: 16,
+		statusCode: "caries",
+		surfaces: ["mesial", "occlusal"],
+	});
+	assert.equal(statusCodeOdonto.ok, true);
+	if (statusCodeOdonto.ok) {
+		assert.equal(statusCodeOdonto.payload.state, "caries");
+		assert.equal("statusCode" in statusCodeOdonto.payload, false);
+		assert.deepEqual(statusCodeOdonto.payload.surfaces, ["mesial", "occlusal"]);
+	}
+
+	const signedRefundPay = defaultOutboxUpcasterRegistry.upcastPayload("payment", 1, {
+		patientId: "pat-203",
+		amountKopecks: -15000,
+		method: "card",
+	});
+	assert.equal(signedRefundPay.ok, true);
+	if (signedRefundPay.ok) {
+		assert.equal(signedRefundPay.payload.amountKopecks, 15000);
+		assert.equal(signedRefundPay.payload.isRefund, true);
+		assert.equal(signedRefundPay.payload.paymentMethod, "card");
+	}
 });
 
 test("BE-01 legacy v1 patient and appointment payloads upcast cleanly to strict v2", () => {

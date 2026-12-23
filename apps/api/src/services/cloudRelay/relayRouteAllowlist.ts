@@ -65,4 +65,5 @@ export const RELAY_ROUTE_ALLOWLIST: readonly RelayRouteAllowlistEntry[] = [
 	{ path: "/api/webhooks/whatsapp", exact: false },
 	{ path: "/api/webhooks/sbp", exact: false },
 	{ path: "/api/webhooks/sber", exact: false },
+	{ path: "/api/offsite-vault", exact: false },
 ];

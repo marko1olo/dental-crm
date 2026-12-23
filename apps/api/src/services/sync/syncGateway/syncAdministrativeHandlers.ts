@@ -266,7 +266,9 @@ export class SyncAdministrativeHandlers {
 			);
 		}
 		const patientId = String(payload.patientId);
-		const normalizedMethod = normalizeSyncCashboxMethod(payload.method);
+		const normalizedMethod = normalizeSyncCashboxMethod(
+			payload.paymentMethod ?? payload.method,
+		);
 		const isOfflineRefund =
 			payload.isRefund === true ||
 			payload.action === "refund" ||

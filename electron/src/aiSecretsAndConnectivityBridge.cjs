@@ -390,6 +390,15 @@ function createOnlineManifestSyncWatcher(options = {}) {
 				syncOk = false;
 			}
 		}
+		if (transitionedToOnline && typeof options.onWanRecovered === "function") {
+			try {
+				await options.onWanRecovered();
+			} catch (wanErr) {
+				logger.warn("WAN recovery callback failed (non-fatal)", {
+					error: wanErr instanceof Error ? wanErr.message : String(wanErr),
+				});
+			}
+		}
 		// Only latch online if sync succeeded (or not triggered) so transient API startup failure retries on next tick
 		if (!nowOnline || !transitionedToOnline || syncOk) {
 			lastOnline = nowOnline;

@@ -103,6 +103,7 @@ export interface CreateCloudBackupOptions {
 	dumpStats?: CloudBackupMetadata["dumpStats"] | undefined;
 	meta?: Record<string, unknown> | undefined;
 	compression?: "gzip" | "none" | undefined;
+	skipRotation?: boolean | undefined;
 }
 
 export interface CreateCloudBackupResult {
@@ -185,7 +186,9 @@ export async function createCloudBackup(
 		await cleanupTempBackupFile(tempUploadPath);
 	}
 
-	const rotation = await rotateCloudBackups(storage, orgId);
+	const rotation: RotationResult = options.skipRotation
+		? { orgId, retained: [uploadResult.key], deleted: [] }
+		: await rotateCloudBackups(storage, orgId);
 	return {
 		backupId,
 		key: uploadResult.key,

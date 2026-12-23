@@ -5,7 +5,10 @@
  */
 
 import { createHash, randomUUID, type KeyObject } from "node:crypto";
+import fs from "node:fs";
+import fsp from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { WebSocketServer, type WebSocket } from "ws";
 import { z } from "zod";
@@ -78,6 +81,28 @@ export interface CloudRelayServerConfig {
 	readonly controlPlaneRateLimitPerMinute?: number | undefined;
 	readonly aiGateway?: AiGatewayRouterConfig | undefined;
 	readonly geminiLive?: GeminiLiveProxyConfig | undefined;
+	readonly offsiteVault?: {
+		readonly storageDir?: string | undefined;
+		readonly authToken?: string | undefined;
+		readonly maxUploadBytes?: number | undefined;
+	} | undefined;
+}
+
+const OFFSITE_ENCRYPTED_MAGICS: readonly Buffer[] = [
+	Buffer.from("DENTETB2", "ascii"),
+	Buffer.from("DENTEDL1", "ascii"),
+	Buffer.from("DENTE_ZK_BACKUP_V1\n", "utf8"),
+	Buffer.from("DENTEVL2", "ascii"),
+];
+const OFFSITE_MAX_MAGIC_LEN = 19;
+const DEFAULT_OFFSITE_MAX_UPLOAD_BYTES = 256 * 1024 * 1024;
+const SAFE_SEGMENT_RE = /^[a-zA-Z0-9._-]{1,128}$/;
+const SHA256_HEX_RE = /^[a-f0-9]{64}$/i;
+
+function hasAllowedEncryptedOffsiteMagic(prefix: Buffer): boolean {
+	return OFFSITE_ENCRYPTED_MAGICS.some(
+		(magic) => prefix.byteLength >= magic.byteLength && prefix.subarray(0, magic.byteLength).equals(magic),
+	);
 }
 
 const edgeHelloSchema = z
@@ -704,6 +729,10 @@ export class CloudRelayServer {
 		}
 
 		const pathOnly = rawUrl.split("?")[0] ?? "/";
+		if (req.method === "POST" && pathOnly === "/api/offsite-vault/ingest") {
+			await this.handleOffsiteVaultIngest(req, res);
+			return;
+		}
 		if (this.aiGateway.canHandle((req.method || "GET").toUpperCase(), pathOnly)) {
 			await this.aiGateway.handleHttpRequest(req, res, pathOnly);
 			return;
@@ -853,6 +882,175 @@ export class CloudRelayServer {
 			} else if (!res.destroyed) {
 				res.destroy();
 			}
+		}
+	}
+
+	private async handleOffsiteVaultIngest(
+		req: IncomingMessage,
+		res: ServerResponse,
+	): Promise<void> {
+		const storageDir = this.config.offsiteVault?.storageDir?.trim();
+		const expectedToken =
+			this.config.offsiteVault?.authToken?.trim() || this.config.authToken?.trim() || "";
+		if (!storageDir || expectedToken.length < 16) {
+			sendJson(res, 503, {
+				ok: false,
+				error: "OFFSITE_VAULT_NOT_CONFIGURED",
+				message: "Оффсайт-хранилище на этом узле релея не настроено (fail closed).",
+			});
+			return;
+		}
+
+		const authHeader = req.headers.authorization;
+		const presentedBearer =
+			typeof authHeader === "string" && authHeader.startsWith("Bearer ")
+				? authHeader.slice(7).trim()
+				: undefined;
+		if (!verifyBearerTokenTimingSafe(presentedBearer, expectedToken)) {
+			sendJson(res, 401, {
+				ok: false,
+				error: "OFFSITE_VAULT_UNAUTHORIZED",
+				message: "Неверный токен авторизации оффсайт-хранилища.",
+			});
+			return;
+		}
+
+		const clinicId = this.readOptionalHeaderString(req, "x-dente-clinic-id") ?? "";
+		const artifactKind = this.readOptionalHeaderString(req, "x-dente-artifact-kind") ?? "";
+		const expectedSha256 = (this.readOptionalHeaderString(req, "x-dente-payload-sha256") ?? "").toLowerCase();
+		const idempotencyKey = this.readOptionalHeaderString(req, "idempotency-key") ?? "";
+		const rawNodeId = this.readOptionalHeaderString(req, "x-dente-node-id") ?? "master";
+		const nodeId = rawNodeId.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 64) || "master";
+
+		if (!SAFE_SEGMENT_RE.test(clinicId)) {
+			sendJson(res, 400, { ok: false, error: "INVALID_CLINIC_ID" });
+			return;
+		}
+		if (artifactKind !== "snapshot" && artifactKind !== "delta") {
+			sendJson(res, 400, { ok: false, error: "INVALID_ARTIFACT_KIND" });
+			return;
+		}
+		if (!SHA256_HEX_RE.test(expectedSha256)) {
+			sendJson(res, 400, { ok: false, error: "INVALID_PAYLOAD_SHA256" });
+			return;
+		}
+		if (!idempotencyKey || idempotencyKey.length > 128) {
+			sendJson(res, 400, { ok: false, error: "IDEMPOTENCY_KEY_REQUIRED" });
+			return;
+		}
+
+		const maxBytes = Math.max(
+			64 * 1024,
+			this.config.offsiteVault?.maxUploadBytes ?? DEFAULT_OFFSITE_MAX_UPLOAD_BYTES,
+		);
+		const safeIdemp = idempotencyKey.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 64);
+		const ext = artifactKind === "delta" ? "dentedl1.enc" : "dentalbackup.enc";
+		const relativeKey = `${clinicId}/${artifactKind}/${nodeId}_${safeIdemp}_${expectedSha256.slice(0, 12)}.${ext}`;
+		const resolvedRoot = path.resolve(storageDir);
+		const finalPath = path.resolve(resolvedRoot, relativeKey);
+		const relCheck = path.relative(resolvedRoot, finalPath);
+		if (!relCheck || relCheck.startsWith("..") || path.isAbsolute(relCheck)) {
+			sendJson(res, 400, { ok: false, error: "INVALID_OBJECT_PATH" });
+			return;
+		}
+
+		await fsp.mkdir(path.dirname(finalPath), { recursive: true });
+		const partPath = `${finalPath}.${randomUUID()}.part`;
+		const outStream = fs.createWriteStream(partPath, { mode: 0o600 });
+		const hasher = createHash("sha256");
+		let headerProbe = Buffer.alloc(0);
+		let magicVerified = false;
+		let totalBytes = 0;
+
+		const cleanupPart = async (): Promise<void> => {
+			outStream.destroy();
+			try {
+				await fsp.unlink(partPath);
+			} catch (err: unknown) {
+				if (typeof err === "object" && err !== null && Reflect.get(err, "code") !== "ENOENT") {
+					this.logger.warn(
+						{ err: serializeRelayError(err), partPath },
+						"Failed to remove rejected offsite vault partial file",
+					);
+				}
+			}
+		};
+
+		try {
+			for await (const rawChunk of req) {
+				const buf = Buffer.isBuffer(rawChunk) ? rawChunk : Buffer.from(rawChunk);
+				totalBytes += buf.byteLength;
+				if (totalBytes > maxBytes) {
+					await cleanupPart();
+					sendJson(res, 413, { ok: false, error: "OFFSITE_PAYLOAD_TOO_LARGE" });
+					return;
+				}
+				if (!magicVerified) {
+					headerProbe = Buffer.concat([headerProbe, buf.subarray(0, OFFSITE_MAX_MAGIC_LEN - headerProbe.byteLength)]);
+					if (headerProbe.byteLength >= 8) {
+						if (hasAllowedEncryptedOffsiteMagic(headerProbe)) {
+							magicVerified = true;
+						} else if (headerProbe.byteLength >= OFFSITE_MAX_MAGIC_LEN) {
+							await cleanupPart();
+							sendJson(res, 400, {
+								ok: false,
+								error: "PLAINTEXT_PAYLOAD_REJECTED",
+								message: "Релей принимает только зашифрованные контейнеры DENTETB2/DENTEDL1/DENTE_ZK_BACKUP_V1.",
+							});
+							return;
+						}
+					}
+				}
+				hasher.update(buf);
+				if (!outStream.write(buf)) {
+					await new Promise<void>((resolve, reject) => {
+						outStream.once("drain", resolve);
+						outStream.once("error", reject);
+					});
+				}
+			}
+
+			if (!magicVerified && !hasAllowedEncryptedOffsiteMagic(headerProbe)) {
+				await cleanupPart();
+				sendJson(res, 400, {
+					ok: false,
+					error: "PLAINTEXT_PAYLOAD_REJECTED",
+					message: "Релей отклонил нешифрованный или повреждённый оффсайт-пакет.",
+				});
+				return;
+			}
+
+			await new Promise<void>((resolve, reject) => {
+				outStream.once("error", reject);
+				outStream.end(() => resolve());
+			});
+
+			const actualSha256 = hasher.digest("hex");
+			if (actualSha256 !== expectedSha256) {
+				await cleanupPart();
+				sendJson(res, 400, {
+					ok: false,
+					error: "PAYLOAD_SHA256_MISMATCH",
+					message: "Контрольная сумма SHA-256 зашифрованного пакета не совпала.",
+				});
+				return;
+			}
+
+			await fsp.rename(partPath, finalPath);
+			sendJson(res, 200, {
+				ok: true,
+				key: relativeKey,
+				sha256: actualSha256,
+				sizeBytes: totalBytes,
+				receivedAt: new Date().toISOString(),
+			});
+		} catch (err: unknown) {
+			await cleanupPart();
+			this.logger.warn(
+				{ err: serializeRelayError(err), clinicId, artifactKind },
+				"Failed to ingest encrypted offsite backup artifact",
+			);
+			sendJson(res, 500, { ok: false, error: "OFFSITE_INGEST_FAILED" });
 		}
 	}
 
@@ -1278,5 +1476,17 @@ export function loadCloudRelayServerConfigFromEnv(): CloudRelayServerConfig {
 				? Number(process.env.AI_GATEWAY_WS_IDLE_TIMEOUT_MS)
 				: undefined,
 		},
+		offsiteVault: process.env.CLOUD_RELAY_OFFSITE_VAULT_DIR
+			? {
+					storageDir: process.env.CLOUD_RELAY_OFFSITE_VAULT_DIR.trim(),
+					authToken:
+						process.env.CLOUD_RELAY_OFFSITE_VAULT_TOKEN?.trim() ||
+						process.env.CLOUD_RELAY_TOKEN?.trim() ||
+						undefined,
+					maxUploadBytes: process.env.CLOUD_RELAY_OFFSITE_MAX_BYTES
+						? Number(process.env.CLOUD_RELAY_OFFSITE_MAX_BYTES)
+						: undefined,
+				}
+			: undefined,
 	};
 }

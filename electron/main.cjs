@@ -63,6 +63,7 @@ const {
 const {
 	resolveVaultDirectory, listVaultBackups, pruneVaultBackups,
 	runPgDumpStreamBackup, runVaultBackupCycle, createAutoBackupScheduler,
+	triggerOffsiteBackupAndDeltaPush, isMasterOffsiteBackupRole,
 } = require("./src/autoBackupVaultRunner.cjs");
 const { registerIpcHandlers } = require("./src/ipcHandlers.cjs");
 const {
@@ -137,6 +138,7 @@ function startRoleBasedBackgroundServices({
 	createBranchCacheFn = createBranchCacheNodeDaemon,
 	createBackupSchedulerFn = createAutoBackupScheduler,
 	createManifestWatcherFn = createOnlineManifestSyncWatcher,
+	triggerOffsiteBackupFn = triggerOffsiteBackupAndDeltaPush,
 	onDiskTransition = null,
 	onNetworkRecovered = null,
 	log = logger,
@@ -205,15 +207,22 @@ function startRoleBasedBackgroundServices({
 		handles.branchLeaseDaemon = branchNode;
 	}
 
+	const masterNodeId =
+		wsIdentity?.workstationId || wsIdentity?.deviceFingerprint || undefined;
+	const resolveBackupToken = () =>
+		env.DENTE_VAULT_AUTH_TOKEN ||
+		env.DENTE_STAFF_TOKEN ||
+		getCachedSecretsFn(userDataDir)?.vaultServiceToken ||
+		"";
+
 	if (nodeRole === "solo_local" || nodeRole === "server_host" || nodeRole === "branch_cache") {
 		const scheduler = createBackupSchedulerFn({
 			userDataDir,
+			nodeRole,
+			nodeId: masterNodeId,
 			apiBaseUrl: () => getLoopbackBaseUrlFn(),
-			authToken: () =>
-				env.DENTE_VAULT_AUTH_TOKEN ||
-				env.DENTE_STAFF_TOKEN ||
-				getCachedSecretsFn(userDataDir)?.vaultServiceToken ||
-				"",
+			authToken: resolveBackupToken,
+			caCertPem: () => getTrustedLanCaPem(userDataDir),
 			encryptionKey: () =>
 				getCachedSecretsFn(userDataDir)?.clinicEncryptionKey ||
 				env.CLINIC_ENCRYPTION_KEY ||
@@ -228,7 +237,28 @@ function startRoleBasedBackgroundServices({
 	}
 
 	if (typeof createManifestWatcherFn === "function") {
+		const runMasterOffsiteOnWanRecovered = async () => {
+			if (!isMasterOffsiteBackupRole(nodeRole)) return;
+			try {
+				await triggerOffsiteBackupFn({
+					nodeRole,
+					nodeId: masterNodeId,
+					userDataDir,
+					apiBaseUrl: () => getLoopbackBaseUrlFn(),
+					authToken: resolveBackupToken,
+					caCertPem: () => getTrustedLanCaPem(userDataDir),
+					mode: "both",
+				});
+			} catch (offsiteErr) {
+				log.warn("Master offsite backup/delta catch-up after WAN recovery failed", {
+					nodeRole,
+					error: offsiteErr instanceof Error ? offsiteErr.message : String(offsiteErr),
+				});
+			}
+		};
+
 		const watcher = createManifestWatcherFn({
+			onWanRecovered: runMasterOffsiteOnWanRecovered,
 			onOnlineRecovered:
 				typeof onNetworkRecovered === "function"
 					? () => onNetworkRecovered(handles)
@@ -865,6 +895,7 @@ module.exports = {
 	runPgDumpStreamBackup,
 	runVaultBackupCycle,
 	createAutoBackupScheduler,
+	triggerOffsiteBackupAndDeltaPush,
 	loadOrCreateDesktopSecrets,
 	getVaultStatus,
 	exportOneTimeRecoveryKey,

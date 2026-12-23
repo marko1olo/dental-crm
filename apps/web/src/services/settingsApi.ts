@@ -902,6 +902,19 @@ const backupRestoreResponseSchema = z
 	})
 	.passthrough();
 
+const offsiteBackupPushResponseSchema = z
+	.object({
+		success: z.boolean(),
+		status: z.enum(["ok", "not_configured", "deferred_offline", "upload_failed"]),
+		mode: z.enum(["delta", "snapshot", "both"]),
+		idempotencyKey: z.string(),
+		delta: z.record(z.string(), z.unknown()).optional(),
+		snapshot: z.record(z.string(), z.unknown()).optional(),
+	})
+	.passthrough();
+
+export type OffsiteBackupPushResponse = z.infer<typeof offsiteBackupPushResponseSchema>;
+
 const genericSettingsObjectSchema = z.record(z.string(), z.unknown());
 
 export async function probeHardwareTcpDeviceApi(
@@ -1019,6 +1032,41 @@ export async function restoreClinicBackupApi(
 				status,
 				"восстановления резервной копии",
 				"Файл резервной копии не найден.",
+			),
+	);
+}
+
+/**
+ * Запускает отправку зашифрованного оффсайт-бэкапа (DENTETB2) и/или инкрементальной дельты
+ * в облачное хранилище (`POST /api/settings/backup/offsite-push`).
+ */
+export async function triggerOffsiteBackupPushApi(
+	payload?: {
+		readonly mode?: "delta" | "snapshot" | "both" | undefined;
+		readonly nodeId?: string | undefined;
+		readonly backupType?: "daily" | "weekly" | "monthly" | undefined;
+		readonly fencingEpoch?: number | undefined;
+		readonly batchSize?: number | undefined;
+		readonly maxBatches?: number | undefined;
+	},
+	options?: SettingsRequestOptions,
+): Promise<OffsiteBackupPushResponse> {
+	const res = await fetch(resolveTargetUrl("/api/settings/backup/offsite-push", options), {
+		method: "POST",
+		headers: buildSettingsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload ?? { mode: "both" }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		offsiteBackupPushResponseSchema,
+		"settingsApi",
+		"отправки резервной копии в облако",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"отправки резервной копии в облако",
+				"Сервис облачного резервного копирования недоступен.",
 			),
 	);
 }

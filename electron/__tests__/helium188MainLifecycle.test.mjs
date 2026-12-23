@@ -266,4 +266,49 @@ describe("Helium-188 Electron main.cjs lifecycle wiring", () => {
 		assert.equal(extHeaders["Cross-Origin-Embedder-Policy"], undefined);
 		assert.equal(extHeaders["Cross-Origin-Resource-Policy"], undefined);
 	});
+
+	it("5. startRoleBasedBackgroundServices wires WAN recovery offsite push strictly for solo_local/server_host (0 calls for client_workstation)", async () => {
+		const triggered = [];
+		const makeWatcherCapture = (role) => {
+			let capturedOpts = null;
+			const dir = makeTempDir(`dente-wan-${role}-`);
+			const handles = desktopMain.startRoleBasedBackgroundServices({
+				userDataDir: dir,
+				wsIdentity: { nodeRole: role, workstationId: `ws-${role}` },
+				getLoopbackBaseUrlFn: () => "http://127.0.0.1:4100",
+				env: { DENTE_STAFF_TOKEN: "tok-wan" },
+				diskSentinelOptions: {
+					statfsFn: async () => ({ bsize: 4096, bavail: Math.floor((8 * 1024 * 1024 * 1024) / 4096) }),
+					pollIntervalMs: 60_000,
+				},
+				createBackupSchedulerFn: () => createSpyService("backup", []),
+				createManifestWatcherFn: (opts) => {
+					capturedOpts = opts;
+					return createSpyService("manifest", []);
+				},
+				triggerOffsiteBackupFn: async (opts) => {
+					triggered.push({ role: opts.nodeRole, nodeId: opts.nodeId, mode: opts.mode });
+					return { ok: true };
+				},
+			});
+			return { handles, capturedOpts };
+		};
+
+		const solo = makeWatcherCapture("solo_local");
+		await solo.capturedOpts.onWanRecovered();
+		desktopMain.stopDesktopBackgroundServices(solo.handles);
+
+		const host = makeWatcherCapture("server_host");
+		await host.capturedOpts.onWanRecovered();
+		desktopMain.stopDesktopBackgroundServices(host.handles);
+
+		const thin = makeWatcherCapture("client_workstation");
+		await thin.capturedOpts.onWanRecovered();
+		desktopMain.stopDesktopBackgroundServices(thin.handles);
+
+		assert.deepEqual(triggered, [
+			{ role: "solo_local", nodeId: "ws-solo_local", mode: "both" },
+			{ role: "server_host", nodeId: "ws-server_host", mode: "both" },
+		]);
+	});
 });

@@ -30,6 +30,14 @@ const VAULT_GCM_IV_BYTES = 12;
 const VAULT_GCM_TAG_BYTES = 16;
 const PUBLIC_SAMPLE_KEY = "DUMMY_SAMPLE_KEY_NOT_A_REAL_SECRET";
 const BACKUP_VAULT_LEASE_RAM_MB = 48;
+const DEFAULT_OFFSITE_DELTA_INTERVAL_MS = 10 * 60 * 1000;
+const MAX_OFFSITE_BACKOFF_MS = 60 * 60 * 1000;
+const MASTER_OFFSITE_BACKUP_ROLES = new Set(["solo_local", "server_host"]);
+const offsitePushInFlightKeys = new Set();
+
+function isMasterOffsiteBackupRole(nodeRole) {
+	return typeof nodeRole === "string" && MASTER_OFFSITE_BACKUP_ROLES.has(nodeRole.trim());
+}
 
 function resolveOptionStringOrFn(value) {
 	if (typeof value === "function") return String(value() || "").trim();
@@ -510,27 +518,346 @@ async function runPgDumpStreamBackup(options = {}) {
 
 function createAutoBackupScheduler(options = {}) {
 	let intervalHandle = null;
+	let deltaTimerHandle = null;
+	let stopped = true;
+	let consecutiveDeltaFailures = 0;
 	const intervalMs = Math.max(60_000, Number(options.intervalMs || 6 * 60 * 60 * 1000));
+	const deltaIntervalMs = Math.max(
+		60_000,
+		Number(options.deltaIntervalMs || DEFAULT_OFFSITE_DELTA_INTERVAL_MS),
+	);
+	const isMasterNode = isMasterOffsiteBackupRole(options.nodeRole);
+
+	const scheduleNextDeltaTick = () => {
+		if (stopped || !isMasterNode) return;
+		if (deltaTimerHandle) {
+			clearTimeout(deltaTimerHandle);
+			deltaTimerHandle = null;
+		}
+		const backoffFactor = Math.min(6, Math.pow(2, consecutiveDeltaFailures));
+		const nextDelayMs = Math.min(MAX_OFFSITE_BACKOFF_MS, deltaIntervalMs * backoffFactor);
+		deltaTimerHandle = setTimeout(() => {
+			deltaTimerHandle = null;
+			void triggerOffsiteBackupAndDeltaPush({
+				...options,
+				mode: "delta",
+			})
+				.then((res) => {
+					if (res && res.ok) {
+						consecutiveDeltaFailures = 0;
+					} else if (res && (res.deferred || res.paused)) {
+						consecutiveDeltaFailures = Math.min(6, consecutiveDeltaFailures + 1);
+					}
+				})
+				.catch((err) => {
+					consecutiveDeltaFailures = Math.min(6, consecutiveDeltaFailures + 1);
+					logger.warn("Scheduled offsite delta push failed", err);
+				})
+				.finally(() => {
+					scheduleNextDeltaTick();
+				});
+		}, nextDelayMs);
+		if (typeof deltaTimerHandle.unref === "function") {
+			deltaTimerHandle.unref();
+		}
+	};
 
 	return {
 		start() {
-			if (intervalHandle) return;
-			intervalHandle = setInterval(() => {
-				void runVaultBackupCycle(options).catch((err) => {
-					logger.warn("Scheduled backup vault cycle failed", err);
-				});
-			}, intervalMs);
-			if (typeof intervalHandle.unref === "function") {
-				intervalHandle.unref();
+			stopped = false;
+			if (!intervalHandle) {
+				intervalHandle = setInterval(() => {
+					void runVaultBackupCycle(options)
+						.then(async () => {
+							if (isMasterNode) {
+								await triggerOffsiteBackupAndDeltaPush({
+									...options,
+									mode: "both",
+								});
+							}
+						})
+						.catch((err) => {
+							logger.warn("Scheduled backup vault cycle failed", err);
+						});
+				}, intervalMs);
+				if (typeof intervalHandle.unref === "function") {
+					intervalHandle.unref();
+				}
+			}
+			if (isMasterNode && !deltaTimerHandle) {
+				scheduleNextDeltaTick();
 			}
 		},
+		triggerOffsiteNow(mode = "delta") {
+			consecutiveDeltaFailures = 0;
+			return triggerOffsiteBackupAndDeltaPush({
+				...options,
+				mode,
+			});
+		},
 		stop() {
+			stopped = true;
 			if (intervalHandle) {
 				clearInterval(intervalHandle);
 				intervalHandle = null;
 			}
+			if (deltaTimerHandle) {
+				clearTimeout(deltaTimerHandle);
+				deltaTimerHandle = null;
+			}
 		},
 	};
+}
+
+/**
+ * Quietly triggers encrypted offsite snapshot + incremental sync delta push on Master PCs
+ * (`solo_local` / `server_host`) under `ElectronResourceLeaseArbitrator` (`backup_vault`,
+ * <= 15 MB/s throttle, immediate pause when OS free RAM < 400 MB or KKT/STT/CBCT active).
+ * Strictly skipped (0 calls) for `client_workstation` and `cloud_saas`.
+ */
+async function triggerOffsiteBackupAndDeltaPush(options = {}) {
+	if (options.nodeRole !== undefined && !isMasterOffsiteBackupRole(options.nodeRole)) {
+		return {
+			ok: true,
+			skipped: true,
+			reason: "role_not_master",
+			nodeRole: options.nodeRole,
+		};
+	}
+
+	const resolvedBaseUrl =
+		typeof options.apiBaseUrl === "function" ? options.apiBaseUrl() : options.apiBaseUrl;
+	const cachedVault = options.vaultSecrets || getCachedDesktopSecrets(options.userDataDir);
+	const resolvedToken =
+		(typeof options.authToken === "function" ? options.authToken() : options.authToken) ||
+		cachedVault?.vaultServiceToken ||
+		"";
+	if (!resolvedBaseUrl || !resolvedToken) {
+		return {
+			ok: false,
+			skipped: true,
+			reason: "api_or_token_not_configured",
+		};
+	}
+
+	const lockKey = `${String(resolvedBaseUrl).replace(/\/+$/, "")}::${String(options.nodeId || "master")}`;
+	if (offsitePushInFlightKeys.has(lockKey)) {
+		return {
+			ok: true,
+			skipped: true,
+			reason: "already_in_progress",
+		};
+	}
+	offsitePushInFlightKeys.add(lockKey);
+
+	const tuning = resolveBackupPerformanceTuning(options);
+	const resourceArbitrator = options.resourceArbitrator || new ElectronResourceLeaseArbitrator();
+	const memPressure =
+		typeof resourceArbitrator.evaluateOsMemoryPressure === "function"
+			? resourceArbitrator.evaluateOsMemoryPressure(options.freeMemoryBytes)
+			: { lowSpecEmergency: false, freeMemMb: null };
+	if (memPressure?.lowSpecEmergency) {
+		offsitePushInFlightKeys.delete(lockKey);
+		logger.info("Deferred offsite backup/delta push: OS free RAM below 400 MB", {
+			freeMemMb: memPressure.freeMemMb,
+		});
+		return {
+			ok: false,
+			paused: true,
+			reason: "low_os_memory_under_400mb",
+			freeMemMb: memPressure.freeMemMb,
+		};
+	}
+
+	const abortController = new AbortController();
+	let evictedByPriority = false;
+	const lease = resourceArbitrator.acquire({
+		workload: "backup_vault",
+		holderId: options.leaseHolderId || `offsite_push_${process.pid}_${Date.now()}`,
+		requestedRamMb: BACKUP_VAULT_LEASE_RAM_MB,
+		ttlMs: 10 * 60_000,
+		onEvict: () => {
+			evictedByPriority = true;
+			abortController.abort(new Error("OFFSITE_BACKUP_PREEMPTED_BY_PRIORITY_WORKLOAD"));
+		},
+	});
+	if (!lease.granted) {
+		offsitePushInFlightKeys.delete(lockKey);
+		logger.info("Deferred offsite backup/delta push due to higher-priority clinical workload", {
+			reason: lease.reason,
+		});
+		return {
+			ok: false,
+			paused: true,
+			reason: lease.reason,
+		};
+	}
+
+	const releaseLease = () => {
+		offsitePushInFlightKeys.delete(lockKey);
+		const leaseId = lease?.lease?.leaseId;
+		if (leaseId) {
+			resourceArbitrator.release(leaseId);
+		}
+	};
+
+	const timeoutMs = Math.max(1000, Number(options.timeoutMs || 30_000));
+	const idempotencyKey =
+		typeof options.idempotencyKey === "string" && options.idempotencyKey.trim()
+			? options.idempotencyKey.trim()
+			: crypto.randomUUID();
+	const mode =
+		options.mode === "snapshot" || options.mode === "delta" || options.mode === "both"
+			? options.mode
+			: "delta";
+	const bodyObj = {
+		mode,
+		...(options.nodeId ? { nodeId: String(options.nodeId).trim() } : {}),
+		...(options.backupType ? { backupType: options.backupType } : {}),
+		...(Number.isInteger(options.fencingEpoch) && options.fencingEpoch > 0
+			? { fencingEpoch: options.fencingEpoch }
+			: {}),
+		...(Number.isInteger(options.batchSize) && options.batchSize > 0
+			? { batchSize: Math.min(250, options.batchSize) }
+			: {}),
+		...(Number.isInteger(options.maxBatches) && options.maxBatches > 0
+			? { maxBatches: Math.min(50, options.maxBatches) }
+			: {}),
+	};
+	const payloadJson = JSON.stringify(bodyObj);
+	const cleanBase = String(resolvedBaseUrl).replace(/\/+$/, "");
+	const caCertPem =
+		typeof options.caCertPem === "function"
+			? options.caCertPem()
+			: typeof options.caCertPem === "string" && options.caCertPem.trim()
+				? options.caCertPem
+				: null;
+
+	try {
+		if (cleanBase.startsWith("https://") && caCertPem && typeof options.fetchFn !== "function") {
+			return await new Promise((resolve) => {
+				let settled = false;
+				const finish = (result) => {
+					if (settled) return;
+					settled = true;
+					resolve(result);
+				};
+				try {
+					const parsed = new URL(`${cleanBase}/api/settings/backup/offsite-push`);
+					const req = https.request(
+						{
+							hostname: parsed.hostname,
+							port: parsed.port ? Number(parsed.port) : 4443,
+							path: `${parsed.pathname}${parsed.search}`,
+							method: "POST",
+							ca: caCertPem,
+							rejectUnauthorized: true,
+							timeout: timeoutMs,
+							headers: {
+								Authorization: `Bearer ${resolvedToken}`,
+								"Content-Type": "application/json",
+								"Idempotency-Key": idempotencyKey,
+								"Content-Length": Buffer.byteLength(payloadJson),
+							},
+						},
+						(res) => {
+							const chunks = [];
+							res.on("data", (chunk) =>
+								chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)),
+							);
+							res.on("end", () => {
+								const status = res.statusCode || 0;
+								if (status < 200 || status >= 300) {
+									finish({ ok: false, status, deferred: status >= 500, error: `HTTP ${status}` });
+									return;
+								}
+								try {
+									const data = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+									finish({
+										ok: true,
+										mode,
+										idempotencyKey,
+										throttleBytesPerSec: tuning.throttleBytesPerSec,
+										data,
+									});
+								} catch (parseErr) {
+									finish({
+										ok: false,
+										error: parseErr instanceof Error ? parseErr.message : String(parseErr),
+									});
+								}
+							});
+						},
+					);
+					const onAbort = () => req.destroy(new Error("OFFSITE_BACKUP_PREEMPTED"));
+					abortController.signal.addEventListener("abort", onAbort, { once: true });
+					req.on("timeout", () => req.destroy(new Error(`Offsite push timeout (${timeoutMs}ms)`)));
+					req.on("error", (err) => {
+						abortController.signal.removeEventListener("abort", onAbort);
+						finish({
+							ok: false,
+							paused: evictedByPriority,
+							deferred: !evictedByPriority,
+							reason: evictedByPriority ? "preempted_by_priority_workload" : "network_unavailable",
+							error: err instanceof Error ? err.message : String(err),
+						});
+					});
+					req.end(payloadJson);
+				} catch (err) {
+					finish({
+						ok: false,
+						deferred: true,
+						reason: "network_unavailable",
+						error: err instanceof Error ? err.message : String(err),
+					});
+				}
+			});
+		}
+
+		const fetchImpl = typeof options.fetchFn === "function" ? options.fetchFn : globalThis.fetch;
+		const timer = setTimeout(() => abortController.abort(new Error(`Offsite push timeout (${timeoutMs}ms)`)), timeoutMs);
+		if (typeof timer.unref === "function") timer.unref();
+		try {
+			const res = await fetchImpl(`${cleanBase}/api/settings/backup/offsite-push`, {
+				method: "POST",
+				headers: {
+					Authorization: `Bearer ${resolvedToken}`,
+					"Content-Type": "application/json",
+					"Idempotency-Key": idempotencyKey,
+				},
+				body: payloadJson,
+				signal: abortController.signal,
+			});
+			if (!res.ok) {
+				return {
+					ok: false,
+					status: res.status,
+					deferred: res.status >= 500,
+					error: `HTTP ${res.status}`,
+				};
+			}
+			const data = await res.json();
+			return {
+				ok: true,
+				mode,
+				idempotencyKey,
+				throttleBytesPerSec: tuning.throttleBytesPerSec,
+				data,
+			};
+		} catch (err) {
+			return {
+				ok: false,
+				paused: evictedByPriority,
+				deferred: !evictedByPriority,
+				reason: evictedByPriority ? "preempted_by_priority_workload" : "network_unavailable",
+				error: err instanceof Error ? err.message : String(err),
+			};
+		} finally {
+			clearTimeout(timer);
+		}
+	} finally {
+		releaseLease();
+	}
 }
 
 async function runVaultBackupCycle(options = {}) {
@@ -584,6 +911,8 @@ module.exports = {
 	listVaultBackups,
 	pruneVaultBackups,
 	triggerApiBackup,
+	triggerOffsiteBackupAndDeltaPush,
+	isMasterOffsiteBackupRole,
 	runPgDumpStreamBackup,
 	runVaultBackupCycle,
 	createPreUpdateBackupSnapshot,
