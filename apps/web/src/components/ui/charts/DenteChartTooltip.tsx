@@ -1,6 +1,6 @@
 import React from "react";
 import { createPortal } from "react-dom";
-import { formatChartKopecks } from "./chartFormatting";
+import { formatChartKopecks, formatChartPercent } from "./chartFormatting";
 import "../uiPrimitives.css";
 import "./chartsTokens.css";
 
@@ -13,14 +13,29 @@ export interface DenteChartTooltipSeriesItem {
 	readonly unit?: string | undefined;
 }
 
+export interface DenteChartTooltipBadge {
+	readonly label: string;
+	readonly tone: "positive" | "warning" | "negative" | "neutral";
+}
+
 export interface DenteChartTooltipProps {
 	readonly title?: string | undefined;
 	readonly subtitle?: string | undefined;
+	readonly badge?: DenteChartTooltipBadge | undefined;
 	readonly items: readonly DenteChartTooltipSeriesItem[];
 	readonly footer?: React.ReactNode | undefined;
 	readonly showKopecks?: boolean | undefined;
 	readonly className?: string | undefined;
 }
+
+const BADGE_TONE_STYLES: Readonly<
+	Record<DenteChartTooltipBadge["tone"], { readonly bg: string; readonly fg: string }>
+> = {
+	positive: { bg: "var(--chart-delta-pos-bg)", fg: "var(--chart-delta-pos-fg)" },
+	warning: { bg: "var(--warn-bg)", fg: "var(--warn-fg)" },
+	negative: { bg: "var(--chart-delta-neg-bg)", fg: "var(--chart-delta-neg-fg)" },
+	neutral: { bg: "var(--paper-soft)", fg: "var(--ink-muted)" },
+};
 
 /**
  * Tonal DataViz tooltip popover.
@@ -30,28 +45,46 @@ export interface DenteChartTooltipProps {
 export const DenteChartTooltip: React.FC<DenteChartTooltipProps> = ({
 	title,
 	subtitle,
+	badge,
 	items,
 	footer,
 	showKopecks = false,
 	className = "",
 }) => {
-	if (!title && items.length === 0 && !footer) {
+	if (!title && items.length === 0 && !footer && !badge) {
 		return null;
 	}
+
+	const badgeColors = badge ? BADGE_TONE_STYLES[badge.tone] : undefined;
 
 	return (
 		<div
 			role="status"
 			className={[
-				"dente-chart-tooltip-surface box-border min-w-[180px] max-w-[280px] rounded-xl px-3 py-2.5 text-[var(--ink)] pointer-events-none",
+				"dente-chart-tooltip-surface box-border min-w-[184px] max-w-[290px] rounded-xl px-3 py-2.5 text-[var(--ink)] pointer-events-none",
 				className,
 			]
 				.filter(Boolean)
 				.join(" ")}
 		>
-			{title ? (
-				<div className="text-xs font-semibold leading-4 text-[var(--ink)] break-words">
-					{title}
+			{title || badge ? (
+				<div className="flex items-center justify-between gap-2 min-w-0">
+					{title ? (
+						<div className="text-xs font-semibold leading-4 text-[var(--ink)] break-words min-w-0">
+							{title}
+						</div>
+					) : (
+						<span />
+					)}
+					{badge && badgeColors ? (
+						<span
+							data-testid="dente-chart-tooltip-badge"
+							className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] leading-3.5 font-medium whitespace-nowrap shrink-0"
+							style={{ backgroundColor: badgeColors.bg, color: badgeColors.fg }}
+						>
+							{badge.label}
+						</span>
+					) : null}
 				</div>
 			) : null}
 			{subtitle ? (
@@ -60,7 +93,7 @@ export const DenteChartTooltip: React.FC<DenteChartTooltipProps> = ({
 				</div>
 			) : null}
 			{items.length > 0 ? (
-				<div className={title || subtitle ? "mt-2 space-y-1.5" : "space-y-1.5"}>
+				<div className={title || subtitle || badge ? "mt-2 space-y-1.5" : "space-y-1.5"}>
 					{items.map((item) => {
 						const formatted =
 							item.valueFormatted ??
@@ -163,9 +196,38 @@ export interface DenteRechartsTooltipAdapterProps {
 	readonly showKopecks?: boolean | undefined;
 	readonly hideZeroItems?: boolean | undefined;
 	readonly unit?: string | undefined;
+	readonly primaryKey?: string | undefined;
+	readonly comparisonKey?: string | undefined;
+	readonly comparisonLabel?: string | undefined;
+	readonly resolveBadge?:
+		| ((payload: readonly RechartsTooltipPayloadEntry[]) => DenteChartTooltipBadge | undefined)
+		| undefined;
 	readonly resolveFooter?:
 		| ((payload: readonly RechartsTooltipPayloadEntry[]) => React.ReactNode)
 		| undefined;
+}
+
+function extractEntryNumericValue(entry: RechartsTooltipPayloadEntry | undefined): number | null {
+	if (!entry) return null;
+	const rawVal = Array.isArray(entry.value) ? entry.value[0] : entry.value;
+	const numVal = typeof rawVal === "number" ? rawVal : Number(rawVal);
+	return Number.isFinite(numVal) ? numVal : null;
+}
+
+export function computeTooltipComparisonDeltaPct(
+	payload: readonly RechartsTooltipPayloadEntry[],
+	primaryKey: string | undefined,
+	comparisonKey: string | undefined,
+): number | null {
+	if (!comparisonKey) return null;
+	const compEntry = payload.find((e) => String(e.dataKey ?? "") === comparisonKey);
+	const primEntry = primaryKey
+		? payload.find((e) => String(e.dataKey ?? "") === primaryKey)
+		: payload.find((e) => String(e.dataKey ?? "") !== comparisonKey);
+	const compVal = extractEntryNumericValue(compEntry);
+	const primVal = extractEntryNumericValue(primEntry);
+	if (compVal === null || primVal === null || compVal === 0) return null;
+	return Number((((primVal - compVal) / Math.abs(compVal)) * 100).toFixed(1));
 }
 
 export const DenteRechartsTooltipAdapter: React.FC<DenteRechartsTooltipAdapterProps> = ({
@@ -176,6 +238,10 @@ export const DenteRechartsTooltipAdapter: React.FC<DenteRechartsTooltipAdapterPr
 	showKopecks = false,
 	hideZeroItems = false,
 	unit,
+	primaryKey,
+	comparisonKey,
+	comparisonLabel = "К прошлому периоду",
+	resolveBadge,
 	resolveFooter,
 }) => {
 	if (!active || !payload || payload.length === 0) {
@@ -185,9 +251,8 @@ export const DenteRechartsTooltipAdapter: React.FC<DenteRechartsTooltipAdapterPr
 	const filteredPayload = hideZeroItems
 		? payload.filter((entry) => {
 				if (entry.color === "transparent") return false;
-				const rawVal = Array.isArray(entry.value) ? entry.value[0] : entry.value;
-				const numVal = typeof rawVal === "number" ? rawVal : Number(rawVal);
-				return Number.isFinite(numVal) && numVal !== 0;
+				const numVal = extractEntryNumericValue(entry);
+				return numVal !== null && numVal !== 0;
 			})
 		: payload;
 
@@ -196,8 +261,7 @@ export const DenteRechartsTooltipAdapter: React.FC<DenteRechartsTooltipAdapterPr
 	}
 
 	const items: DenteChartTooltipSeriesItem[] = filteredPayload.map((entry, idx) => {
-		const rawVal = Array.isArray(entry.value) ? entry.value[0] : entry.value;
-		const numVal = typeof rawVal === "number" ? rawVal : Number(rawVal);
+		const numVal = extractEntryNumericValue(entry);
 		const key = String(entry.dataKey ?? entry.name ?? idx);
 		const entryLabel = String(entry.name ?? entry.dataKey ?? `Серия ${idx + 1}`);
 
@@ -206,14 +270,15 @@ export const DenteRechartsTooltipAdapter: React.FC<DenteRechartsTooltipAdapterPr
 				key,
 				label: entryLabel,
 				color: entry.color,
-				valueKopecks: Number.isFinite(numVal) ? Math.round(numVal) : null,
+				valueKopecks: numVal !== null ? Math.round(numVal) : null,
 			};
 		}
 
 		if (valueMode === "percent") {
-			const formattedPct = Number.isFinite(numVal)
-				? `${numVal.toLocaleString("ru-RU", { maximumFractionDigits: 1 })}%`
-				: "—";
+			const formattedPct =
+				numVal !== null
+					? `${numVal.toLocaleString("ru-RU", { maximumFractionDigits: 1 })}%`
+					: "—";
 			return {
 				key,
 				label: entryLabel,
@@ -226,18 +291,57 @@ export const DenteRechartsTooltipAdapter: React.FC<DenteRechartsTooltipAdapterPr
 			key,
 			label: entryLabel,
 			color: entry.color,
-			valueFormatted: Number.isFinite(numVal) ? numVal.toLocaleString("ru-RU") : "—",
+			valueFormatted: numVal !== null ? numVal.toLocaleString("ru-RU") : "—",
 			unit,
 		};
 	});
 
-	const footerNode = resolveFooter ? resolveFooter(filteredPayload) : undefined;
+	const comparisonDeltaPct = computeTooltipComparisonDeltaPct(
+		filteredPayload,
+		primaryKey,
+		comparisonKey,
+	);
+	const customFooter = resolveFooter ? resolveFooter(filteredPayload) : undefined;
+	const badgeNode = resolveBadge ? resolveBadge(filteredPayload) : undefined;
+
+	const comparisonNode =
+		comparisonDeltaPct !== null ? (
+			<div
+				data-testid="dente-chart-tooltip-comparison"
+				className="flex items-center justify-between gap-2 text-xs leading-4"
+			>
+				<span className="text-[var(--ink-muted)]">{comparisonLabel}</span>
+				<span
+					className="font-mono tabular-nums font-semibold"
+					style={{
+						color:
+							comparisonDeltaPct >= 0
+								? "var(--chart-delta-pos-fg)"
+								: "var(--chart-delta-neg-fg)",
+					}}
+				>
+					{comparisonDeltaPct > 0 ? "+" : ""}
+					{formatChartPercent(comparisonDeltaPct)}
+				</span>
+			</div>
+		) : null;
+
+	const combinedFooter =
+		comparisonNode && customFooter ? (
+			<div className="space-y-1">
+				{comparisonNode}
+				<div>{customFooter}</div>
+			</div>
+		) : (
+			comparisonNode ?? customFooter
+		);
 
 	return (
 		<DenteChartTooltip
 			title={label !== undefined && label !== null ? String(label) : undefined}
+			badge={badgeNode}
 			items={items}
-			footer={footerNode}
+			footer={combinedFooter}
 			showKopecks={showKopecks}
 		/>
 	);

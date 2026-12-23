@@ -15,8 +15,11 @@ import {
 	DenteRechartsTooltipAdapter,
 	DenteSparkline,
 	DenteWaterfallChart,
+	buildChartCsvContent,
+	buildChartSummaryStats,
 	buildWaterfallChartModel,
 	computeChartBrushRange,
+	computeTooltipComparisonDeltaPct,
 	formatAxisKopecks,
 	formatChartKopecks,
 	formatCompactBarKopecks,
@@ -35,6 +38,8 @@ import {
 	formatBarValueLabel,
 	resolveBarCellFill,
 	resolveBarChartCategoryTickConfig,
+	resolveCorridorTooltipBadge,
+	resolveDonutCenterState,
 	resolveStandardBarRadii,
 	resolveWaterfallBarRadii,
 } from "../DenteRechartsImpl";
@@ -850,4 +855,227 @@ test("H-33 Charts: DenteChartCard switches area|line|bar, toggles smooth, and co
 	);
 	assert.equal(clearedHtml.includes('data-testid="dente-chart-reset-range"'), false);
 	assert.equal(clearedHtml.includes("Сгладить"), false, "Bar chart hides smooth switch");
+});
+
+test("08U W84: DenteDonutChart 2.0 updates center dynamically on activeKey/hover with exact BIGINT share %, and renders interactive side legend", () => {
+	const slices = [
+		{ key: "card", label: "Карты", valueKopecks: 600_000 },
+		{ key: "sbp", label: "СБП", valueKopecks: 300_000 },
+		{ key: "cash", label: "Наличные", valueKopecks: 100_000 },
+	];
+
+	const defaultCenter = resolveDonutCenterState({ data: slices, centerLabel: "Всего" });
+	assert.equal(defaultCenter.label, "Всего");
+	assert.equal(defaultCenter.kopecks, 1_000_000);
+	assert.equal(defaultCenter.sharePct, null);
+
+	const focusedCenter = resolveDonutCenterState({
+		data: slices,
+		activeKey: "card",
+		hoveredKey: "sbp",
+		centerLabel: "Всего",
+	});
+	assert.equal(focusedCenter.label, "СБП", "Hover takes precedence over activeKey");
+	assert.equal(focusedCenter.kopecks, 300_000);
+	assert.equal(focusedCenter.sharePct, 30);
+
+	const activeHtml = renderToStaticMarkup(
+		<DenteDonutChartInner
+			data={slices}
+			activeKey="card"
+			legendPosition="side"
+			onSliceClick={() => {}}
+			disableAnimation
+		/>,
+	);
+	assertCleanChartMarkup(activeHtml, "DenteDonutChart2.0");
+	assert.ok(activeHtml.includes('data-active-slice="card"'));
+	assert.ok(activeHtml.includes('data-testid="dente-donut-center-share"'));
+	assert.ok(activeHtml.includes("60%"));
+	assert.ok(activeHtml.includes('aria-pressed="true"'));
+	assert.ok(activeHtml.includes("6\u00a0000\u00a0₽"));
+});
+
+test("08U W84: DenteChartCard 2.0 renders Chart|Table toggle, summaryStats, and neutralizes CSV Formula Injection", () => {
+	const stats = buildChartSummaryStats({
+		values: [1_000_000, 2_000_000, 3_000_000],
+		valueMode: "kopecks",
+	});
+	assert.equal(stats.length, 4);
+	assert.equal(stats[0]?.valueKopecks, 1_000_000);
+	assert.equal(stats[1]?.valueKopecks, 2_000_000);
+	assert.equal(stats[2]?.valueKopecks, 3_000_000);
+	assert.equal(stats[3]?.valueKopecks, 6_000_000);
+
+	const tableColumns = [
+		{ key: "label", header: "Канал", format: "text" as const },
+		{ key: "revenueKopecks", header: "Выручка", format: "kopecks" as const },
+	];
+	const maliciousRows = [
+		{ label: "=CMD|' /C calc'!A0", revenueKopecks: 150_050 },
+		{ label: "+SUM(A1:A2)", revenueKopecks: 200_000 },
+		{ label: "@HYPERLINK(1)", revenueKopecks: 50_000 },
+		{ label: "-cmd", revenueKopecks: -150_000 },
+	];
+	const csv = buildChartCsvContent(tableColumns, maliciousRows, { showKopecks: true });
+	assert.ok(csv.startsWith("\uFEFF"), "CSV must start with UTF-8 BOM for Excel");
+	assert.ok(csv.includes("'=CMD|' /C calc'!A0"), "Must neutralize leading '=' formula injection");
+	assert.ok(csv.includes("'+SUM(A1:A2)"), "Must neutralize leading '+' formula injection");
+	assert.ok(csv.includes("'@HYPERLINK(1)"), "Must neutralize leading '@' formula injection");
+	assert.ok(csv.includes("'-cmd"), "Must neutralize non-numeric leading '-' formula injection");
+	assert.equal(/(?:^|[;\r\n])=CMD/.test(csv), false, "Raw unescaped =CMD must never appear at cell start");
+
+	const tableCardHtml = renderToStaticMarkup(
+		<DenteChartCard
+			title="Динамика выручки"
+			defaultViewMode="table"
+			summaryStats={stats}
+			dataTableColumns={tableColumns}
+			dataTableRows={maliciousRows}
+			csvExport={{ filename: "revenue.csv" }}
+		>
+			<div>Скрытый график</div>
+		</DenteChartCard>,
+	);
+	assertCleanChartMarkup(tableCardHtml, "DenteChartCard2.0.tableMode");
+	assert.ok(tableCardHtml.includes("График") && tableCardHtml.includes("Таблица"));
+	assert.ok(tableCardHtml.includes('data-testid="dente-chart-data-table"'));
+	assert.ok(tableCardHtml.includes('data-testid="dente-chart-summary-stats"'));
+	assert.ok(tableCardHtml.includes('data-testid="dente-chart-export-csv"'));
+	assert.ok(tableCardHtml.includes("1\u00a0500,50\u00a0₽"));
+});
+
+test("08U W84: DenteSparkline 2.0 interactive & referenceValue, DenteFunnelChart 2.0 drop-offs, and tooltip delta/corridor badge", () => {
+	const sparkHtml = renderToStaticMarkup(
+		<DenteSparkline
+			values={[
+				{ label: "01.12", value: 100_000 },
+				{ label: "02.12", value: 180_000 },
+				{ label: "03.12", value: 140_000 },
+			]}
+			interactive
+			valueMode="kopecks"
+			referenceValue={150_000}
+			ariaLabel="Спарклайн с целью"
+		/>,
+	);
+	assertCleanChartMarkup(sparkHtml, "DenteSparkline2.0");
+	assert.ok(sparkHtml.includes('data-sparkline-interactive="true"'));
+	assert.ok(sparkHtml.includes('data-sparkline-reference="true"'));
+	assert.ok(sparkHtml.includes('tabindex="0"'));
+
+	const funnelHtml = renderToStaticMarkup(
+		<DenteFunnelChart
+			stages={[
+				{ key: "s1", label: "Консультация", count: 40, amountKopecks: 4_000_000 },
+				{ key: "s2", label: "Согласовано", count: 28, amountKopecks: 2_800_000 },
+			]}
+			onStageClick={() => {}}
+		/>,
+	);
+	assertCleanChartMarkup(funnelHtml, "DenteFunnelChart2.0");
+	assert.ok(funnelHtml.includes("→ 70%"), "Must display step conversion with arrow");
+	assert.ok(funnelHtml.includes('data-funnel-dropoff="12"'));
+	assert.ok(funnelHtml.includes("Потери: −12"));
+	assert.ok(funnelHtml.includes("12\u00a0000\u00a0₽"), "Must display dropped amount in kopecks");
+
+	assert.equal(
+		computeTooltipComparisonDeltaPct(
+			[
+				{ dataKey: "curr", value: 125_000 },
+				{ dataKey: "prev", value: 100_000 },
+			],
+			"curr",
+			"prev",
+		),
+		25,
+	);
+	assert.equal(
+		computeTooltipComparisonDeltaPct(
+			[
+				{ dataKey: "curr", value: 80_000 },
+				{ dataKey: "prev", value: 0 },
+			],
+			"curr",
+			"prev",
+		),
+		null,
+	);
+
+	assert.deepEqual(resolveCorridorTooltipBadge(50, [65, 85]), { label: "Ниже нормы", tone: "warning" });
+	assert.deepEqual(resolveCorridorTooltipBadge(75, [65, 85]), { label: "В норме", tone: "positive" });
+	assert.deepEqual(resolveCorridorTooltipBadge(92, [65, 85]), { label: "Перегрузка", tone: "negative" });
+
+	const tooltipWithDeltaHtml = renderToStaticMarkup(
+		<DenteRechartsTooltipAdapter
+			active
+			label="Нед. 2"
+			valueMode="kopecks"
+			primaryKey="curr"
+			comparisonKey="prev"
+			resolveBadge={() => resolveCorridorTooltipBadge(75, [65, 85])}
+			payload={[
+				{ dataKey: "curr", name: "Текущий", value: 125_000, color: "var(--chart-series-1)" },
+				{ dataKey: "prev", name: "Прошлый", value: 100_000, color: "var(--chart-series-2)" },
+			]}
+		/>,
+	);
+	assert.ok(tooltipWithDeltaHtml.includes('data-testid="dente-chart-tooltip-comparison"'));
+	assert.ok(tooltipWithDeltaHtml.includes("+25%"));
+	assert.ok(tooltipWithDeltaHtml.includes("В норме"));
+});
+
+test("08U edge cases: empty arrays, all zeros, single point, large 14.85M RUB amounts, and negative returns produce zero NaN/Infinity", () => {
+	// Large amount formatting without overflow or float drift
+	assert.equal(formatAxisKopecks(1_485_000_000n), "14,8М\u00a0₽");
+	assert.equal(formatChartKopecks(1_485_000_000n), "14\u00a0850\u00a0000\u00a0₽");
+
+	// Empty and all-zero summary stats
+	assert.deepEqual(buildChartSummaryStats({ values: [], valueMode: "kopecks" }), []);
+	const zeroStats = buildChartSummaryStats({ values: [0, 0, 0], valueMode: "kopecks" });
+	assert.equal(zeroStats.length, 4);
+	assert.equal(zeroStats[3]?.valueKopecks, 0);
+
+	// Negative delta (refund / drop)
+	assert.equal(
+		computeTooltipComparisonDeltaPct(
+			[
+				{ dataKey: "curr", value: 75_000 },
+				{ dataKey: "prev", value: 100_000 },
+			],
+			"curr",
+			"prev",
+		),
+		-25,
+	);
+
+	// All-zero and empty donut charts render cleanly without NaN
+	const zeroDonutCenter = resolveDonutCenterState({
+		data: [{ key: "cash", label: "Наличные", valueKopecks: 0 }],
+		activeKey: "cash",
+	});
+	assert.equal(zeroDonutCenter.sharePct, 0);
+
+	const edgeHtml = renderToStaticMarkup(
+		<div>
+			<DenteDonutChartInner data={[]} disableAnimation />
+			<DenteDonutChartInner
+				data={[{ key: "big", label: "Имплантация", valueKopecks: 1_485_000_000 }]}
+				disableAnimation
+			/>
+			<DenteFunnelChart
+				stages={[
+					{ key: "s1", label: "Заявки", count: 0, amountKopecks: 0 },
+					{ key: "s2", label: "Оплаты", count: 0, amountKopecks: 0 },
+				]}
+			/>
+			<DenteSparkline values={[0, 0, 0]} interactive valueMode="kopecks" />
+			<DenteSparkline values={[500_000]} interactive valueMode="kopecks" />
+			<DenteSparkline values={[]} interactive valueMode="kopecks" />
+		</div>,
+	);
+	assertCleanChartMarkup(edgeHtml, "08U.EdgeCases");
+	assert.equal(edgeHtml.includes("NaN"), false, "Must never render NaN on empty/zero datasets");
+	assert.equal(edgeHtml.includes("Infinity"), false, "Must never render Infinity on zero denominator");
+	assert.ok(edgeHtml.includes("14\u00a0850\u00a0000\u00a0₽"), "Large 14.85M RUB amount formats cleanly");
 });

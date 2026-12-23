@@ -59,6 +59,26 @@
 		box-shadow: var(--shadow-1), var(--surface-specular, none);
 	}
 
+	.dente-ui-card--interactive {
+		transition:
+			border-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
+			background-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
+			box-shadow 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+	}
+
+	.dente-ui-card--interactive:hover {
+		border-color: var(--line-strong);
+		box-shadow: var(--shadow-1);
+	}
+
+	.dente-ring-gauge-arc {
+		transition: stroke-dashoffset 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+	}
+
+	.dente-progress-fill {
+		transition: width 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+	}
+
 	[data-density="compact"] .dente-ui-card {
 		padding: 0.75rem;
 	}
@@ -107,7 +127,7 @@
 
 	.dente-tooltip-panel {
 		z-index: var(--z-modal-popover, 150);
-		box-shadow: var(--shadow-lg), var(--surface-specular, none);
+		box-shadow: var(--chart-tooltip-shadow, var(--shadow-lg)), var(--surface-specular, none);
 		animation: denteUiPopoverIn 120ms var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
 	}
 
@@ -363,6 +383,9 @@
 	html.low-spec-mode .dente-drawer-panel--left,
 	html.low-spec-mode .dente-popover-panel,
 	html.low-spec-mode .dente-tooltip-panel,
+	html.low-spec-mode .dente-ring-gauge-arc,
+	html.low-spec-mode .dente-progress-fill,
+	html.low-spec-mode .dente-ui-card--interactive,
 	.low-spec-mode .dente-modal-backdrop,
 	.low-spec-mode .dente-modal-surface,
 	.low-spec-mode .dente-drawer-backdrop,
@@ -370,6 +393,9 @@
 	.low-spec-mode .dente-drawer-panel--left,
 	.low-spec-mode .dente-popover-panel,
 	.low-spec-mode .dente-tooltip-panel,
+	.low-spec-mode .dente-ring-gauge-arc,
+	.low-spec-mode .dente-progress-fill,
+	.low-spec-mode .dente-ui-card--interactive,
 	[data-reduced-motion="true"] .dente-ui-btn,
 	[data-reduced-motion="true"] .dente-modal-backdrop,
 	[data-reduced-motion="true"] .dente-modal-surface,
@@ -377,7 +403,10 @@
 	[data-reduced-motion="true"] .dente-drawer-panel,
 	[data-reduced-motion="true"] .dente-drawer-panel--left,
 	[data-reduced-motion="true"] .dente-popover-panel,
-	[data-reduced-motion="true"] .dente-tooltip-panel {
+	[data-reduced-motion="true"] .dente-tooltip-panel,
+	[data-reduced-motion="true"] .dente-ring-gauge-arc,
+	[data-reduced-motion="true"] .dente-progress-fill,
+	[data-reduced-motion="true"] .dente-ui-card--interactive {
 		animation-duration: 0.001ms;
 		transition-duration: 0.001ms;
 	}
@@ -400,6 +429,9 @@
 		.dente-drawer-panel--left,
 		.dente-popover-panel,
 		.dente-tooltip-panel,
+		.dente-ring-gauge-arc,
+		.dente-progress-fill,
+		.dente-ui-card--interactive,
 		.dente-slider-input::-webkit-slider-thumb,
 		.dente-slider-input::-moz-range-thumb {
 			animation-duration: 0.001ms;

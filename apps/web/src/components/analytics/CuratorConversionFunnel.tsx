@@ -8,8 +8,16 @@ import { DenteButton } from "../ui";
 import {
 	DenteChartCard,
 	DenteFunnelChart,
+	type ChartDataRow,
+	type DenteChartTableColumn,
 	type FunnelStageItem,
 } from "../ui/charts";
+
+const FUNNEL_TABLE_COLUMNS: readonly DenteChartTableColumn[] = [
+	{ key: "label", header: "Этап", format: "text", align: "left" },
+	{ key: "count", header: "Планов", format: "number", align: "right" },
+	{ key: "amountKopecks", header: "Сумма", format: "kopecks", align: "right" },
+];
 
 export interface CuratorConversionFunnelProps {
 	readonly metrics: CuratorConversionMetrics;
@@ -39,6 +47,18 @@ export const CuratorConversionFunnel: React.FC<CuratorConversionFunnelProps> = (
 	className = "",
 }) => {
 	const funnelStages = useMemo(() => mapCuratorMetricsToFunnelStages(metrics), [metrics]);
+	const funnelTableRows = useMemo<readonly ChartDataRow[]>(
+		() =>
+			funnelStages.map((stage) => ({
+				label: stage.label,
+				count: stage.count,
+				amountKopecks:
+					typeof stage.amountKopecks === "bigint"
+						? Number(stage.amountKopecks)
+						: (stage.amountKopecks ?? 0),
+			})),
+		[funnelStages],
+	);
 	const totalPlans = metrics.totalPlansCount;
 
 	return (
@@ -47,6 +67,11 @@ export const CuratorConversionFunnel: React.FC<CuratorConversionFunnelProps> = (
 				title="Воронка конверсии куратора"
 				subtitle={`Сквозная конверсия: ${metrics.overallConversionPercent.toFixed(1)}% · Нажмите на этап для фильтрации очереди`}
 				primaryMetricKopecks={metrics.totalPlansSumKopecks}
+				dataTableColumns={FUNNEL_TABLE_COLUMNS}
+				dataTableRows={funnelTableRows}
+				csvExport={{
+					filename: "DENTE_Curator_Funnel.csv",
+				}}
 				headerRightSlot={
 					selectedStage !== "all" ? (
 						<DenteButton

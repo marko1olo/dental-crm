@@ -5,7 +5,7 @@
  * (Мандат 8e: Автономия врача, Мандат 8n: Малая клиника, честные расчеты).
  */
 
-import React from "react";
+import React, { useMemo, useState } from "react";
 import {
 	Activity,
 	CheckCircle2,
@@ -17,7 +17,8 @@ import {
 	Wallet,
 } from "lucide-react";
 import { type ClinicAnalyticsSSOT, normalizeServiceCategoryRu } from "../analyticsCatalogData";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteProgressBar } from "../../ui";
+import { DenteDonutChart, type DenteDonutDatum } from "../../ui/charts";
 
 export interface ExecutiveAnalyticsChartsSectionProps {
 	readonly data: ClinicAnalyticsSSOT;
@@ -30,6 +31,20 @@ export const ExecutiveAnalyticsChartsSection: React.FC<ExecutiveAnalyticsChartsS
 	activeWhatsappCohort,
 	onCopyWhatsapp,
 }) => {
+	const [selectedServiceCategory, setSelectedServiceCategory] = useState<string | null>(null);
+
+	const serviceDonutData = useMemo<readonly DenteDonutDatum[]>(
+		() =>
+			data.serviceStructure
+				.filter((s) => Number.isFinite(s.revenueKopecks) && s.revenueKopecks > 0)
+				.map((s) => ({
+					key: s.category,
+					label: normalizeServiceCategoryRu(s.category),
+					valueKopecks: Math.round(s.revenueKopecks),
+				})),
+		[data.serviceStructure],
+	);
+
 	return (
 		<div className="space-y-4">
 			{/* 2 Секции: Способы оплаты кассы & Рейтинг врачей */}
@@ -70,11 +85,24 @@ export const ExecutiveAnalyticsChartsSection: React.FC<ExecutiveAnalyticsChartsS
 					</div>
 
 					{/* Направления услуг */}
-					<div className="pt-2 border-t border-[var(--line)] space-y-1.5">
+					<div className="pt-2 border-t border-[var(--line)] space-y-2">
 						<span className="text-[11px] font-semibold text-[var(--ink-muted)] block">
 							Услуги по направлениям
 						</span>
-						{data.serviceStructure.length > 0 ? (
+						{serviceDonutData.length > 0 ? (
+							<DenteDonutChart
+								data={serviceDonutData}
+								centerLabel="Услуги"
+								activeKey={selectedServiceCategory}
+								onSliceClick={(slice) =>
+									setSelectedServiceCategory((prev) =>
+										prev === slice.key ? null : slice.key,
+									)
+								}
+								legendPosition="bottom"
+								height={186}
+							/>
+						) : data.serviceStructure.length > 0 ? (
 							<div className="grid grid-cols-2 gap-1.5 text-xs">
 								{data.serviceStructure.map((s, idx) => (
 									<div
@@ -183,6 +211,15 @@ export const ExecutiveAnalyticsChartsSection: React.FC<ExecutiveAnalyticsChartsS
 											<span className="font-bold text-[var(--ink)]">
 												{cohort.patientsCount} чел.
 											</span>
+										</div>
+										<div className="mt-1.5">
+											<DenteProgressBar
+												valuePct={cohort.recallRatePercent}
+												targetMarkerPct={70}
+												tone={cohort.recallRatePercent >= 70 ? "positive" : "warning"}
+												size="sm"
+												ariaLabel={`Возвращаемость когорты ${cohort.cohortLabel}`}
+											/>
 										</div>
 										<div className="text-[11px] text-[var(--ink)] mt-1 font-medium truncate">
 											{cohort.recommendedService}

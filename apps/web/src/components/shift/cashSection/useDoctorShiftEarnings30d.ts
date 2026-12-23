@@ -6,6 +6,7 @@ import {
 	useClinicQuery,
 } from "../../../lib/query";
 import { readDenteStaffToken } from "../../../lib/safeLocalStorage";
+import type { DenteSparklinePoint } from "../../ui/charts/DenteSparkline";
 
 export interface DoctorEarningsTimeseriesPoint {
 	readonly date: string;
@@ -44,11 +45,20 @@ export type DoctorMyEarnings30dResponse = z.infer<typeof doctorMyEarnings30dSche
 
 export interface Doctor30dSparklineStats {
 	readonly sparklineValues: readonly number[];
+	readonly sparklinePoints: readonly DenteSparklinePoint[];
 	readonly totalEarned30dKopecks: number;
 	readonly totalGross30dKopecks: number;
 	readonly activeDaysCount: number;
 	readonly totalAppointments30d: number;
 	readonly hasSeriesData: boolean;
+}
+
+function formatShortRuDay(isoDate: string): string {
+	const parts = isoDate.slice(0, 10).split("-");
+	if (parts.length === 3 && parts[2] && parts[1]) {
+		return `${parts[2]}.${parts[1]}`;
+	}
+	return isoDate;
 }
 
 /**
@@ -110,8 +120,16 @@ export function buildDoctor30dSparklineStats(
 			? Math.round(summaryGrossKop)
 			: seriesGrossKop;
 
+	const sparklinePoints: DenteSparklinePoint[] = hasSeriesData
+		? effectiveValues.map((value, idx) => ({
+				label: formatShortRuDay(timeseries[idx]?.date ?? ""),
+				value,
+			}))
+		: [];
+
 	return {
 		sparklineValues: hasSeriesData ? effectiveValues : [],
+		sparklinePoints,
 		totalEarned30dKopecks,
 		totalGross30dKopecks,
 		activeDaysCount,

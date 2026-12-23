@@ -140,8 +140,21 @@ export {
 
 export {
 	DenteStatTile,
+	type DenteStatTileAccentTone,
 	type DenteStatTileProps,
 } from "./DenteStatTile";
+
+export {
+	DenteRingGauge,
+	type DenteRingGaugeProps,
+	type DenteRingGaugeTone,
+} from "./DenteRingGauge";
+
+export {
+	DenteProgressBar,
+	type DenteProgressBarProps,
+	type DenteProgressBarTone,
+} from "./DenteProgressBar";
 
 export {
 	DenteKeyValueRow,
@@ -168,6 +181,7 @@ export {
 export {
 	DenteCard,
 	type DenteCardProps,
+	type DenteCardVariant,
 } from "./DenteCard";
 
 export {

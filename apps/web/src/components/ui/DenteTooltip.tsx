@@ -76,6 +76,10 @@ export const DenteTooltip: React.FC<DenteTooltipProps> = ({
 			const minCenter = estW / 2 + 8;
 			const maxCenter = Math.max(minCenter, window.innerWidth - estW / 2 - 8);
 			left = Math.max(minCenter, Math.min(maxCenter, left));
+		} else {
+			const minMiddle = estH / 2 + 8;
+			const maxMiddle = Math.max(minMiddle, window.innerHeight - estH / 2 - 8);
+			top = Math.max(minMiddle, Math.min(maxMiddle, top));
 		}
 
 		setCoords({ left, top, resolvedSide });
@@ -155,7 +159,7 @@ export const DenteTooltip: React.FC<DenteTooltipProps> = ({
 			<span
 				ref={triggerRef}
 				aria-describedby={open ? tooltipId : undefined}
-				className="inline-flex items-center"
+				className="inline-flex items-center focus-visible:outline-2 focus-visible:outline-[var(--primary)] focus-visible:outline-offset-2 rounded"
 				onMouseEnter={showWithDelay}
 				onMouseLeave={hideNow}
 				onFocus={() => {

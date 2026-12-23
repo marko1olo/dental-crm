@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from "react";
-import { BarChart3, RotateCcw, TrendingDown, TrendingUp } from "lucide-react";
+import { BarChart3, Download, RotateCcw, TrendingDown, TrendingUp } from "lucide-react";
 import { DenteButton } from "../DenteButton";
 import { DenteCard } from "../DenteCard";
 import { DenteEmptyState } from "../DenteEmptyState";
@@ -7,10 +7,21 @@ import { DenteMoney } from "../DenteMoney";
 import { DenteSegmented, type DenteSegmentedOption } from "../DenteSegmented";
 import { DenteSkeleton } from "../DenteSkeleton";
 import { formatChartPercent } from "./chartFormatting";
+import {
+	buildChartCsvContent,
+	DenteChartDataTable,
+	DenteChartSummaryStrip,
+	triggerChartCsvDownload,
+	type DenteChartCsvExportConfig,
+	type DenteChartSummaryStat,
+	type DenteChartTableColumn,
+} from "./chartCardDataView";
+import type { ChartDataRow } from "./rechartsShared";
 import "./chartsTokens.css";
 
 export type ChartPeriod = "day" | "week" | "month" | "quarter" | "year";
 export type ChartVisualizationType = "area" | "line" | "bar";
+export type ChartDisplayViewMode = "chart" | "table";
 
 export interface ChartDateRange {
 	readonly fromDate: string;
@@ -117,7 +128,18 @@ export interface DenteChartCardProps {
 	readonly onRangeSelect?: ((range: ChartDateRange | null) => void) | undefined;
 	readonly legend?: readonly ChartLegendItem[] | undefined;
 	readonly hiddenSeriesKeys?: ReadonlySet<string> | readonly string[] | undefined;
+	readonly hoveredSeriesKey?: string | null | undefined;
+	readonly onLegendHover?: ((key: string | null) => void) | undefined;
 	readonly onToggleSeries?: ((key: string) => void) | undefined;
+	/** Optional compact Min / Avg / Max / Total summary bar above the chart canvas. */
+	readonly summaryStats?: readonly DenteChartSummaryStat[] | undefined;
+	/** Optional tabular data enabling the "График | Таблица" view switch. */
+	readonly dataTableColumns?: readonly DenteChartTableColumn[] | undefined;
+	readonly dataTableRows?: readonly ChartDataRow[] | undefined;
+	readonly showDataViewToggle?: boolean | undefined;
+	readonly defaultViewMode?: ChartDisplayViewMode | undefined;
+	/** Optional safe CSV export (Formula-Injection protected via @dental/shared escapeCsvCell). */
+	readonly csvExport?: DenteChartCsvExportConfig | undefined;
 	readonly loading?: boolean | undefined;
 	readonly emptyState?: DenteChartEmptyConfig | undefined;
 	readonly isEmpty?: boolean | undefined;
@@ -143,10 +165,15 @@ const DEFAULT_CHART_TYPE_OPTIONS: readonly DenteSegmentedOption<ChartVisualizati
 	{ value: "bar", label: "Столбцы" },
 ];
 
+const DATA_VIEW_OPTIONS: readonly DenteSegmentedOption<ChartDisplayViewMode>[] = [
+	{ value: "chart", label: "График" },
+	{ value: "table", label: "Таблица" },
+];
+
 /**
- * Stripe-grade analytical container card for DENTE Chart System 1.0.
- * Features compact KPI + delta badge, neutral DenteSegmented period selector,
- * interactive series legend, skeleton/empty states, and mobile Touch Scrubber.
+ * Stripe-grade analytical container card for DENTE Chart System 2.0.
+ * Features compact KPI + delta badge, neutral DenteSegmented period & "График | Таблица" switch,
+ * Min/Avg/Max summary strip, legend hover highlighting, formula-safe CSV export, and mobile Touch Scrubber.
  */
 export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 	title,
@@ -168,7 +195,15 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 	onRangeSelect,
 	legend,
 	hiddenSeriesKeys,
+	hoveredSeriesKey,
+	onLegendHover,
 	onToggleSeries,
+	summaryStats,
+	dataTableColumns,
+	dataTableRows,
+	showDataViewToggle,
+	defaultViewMode = "chart",
+	csvExport,
 	loading = false,
 	emptyState,
 	isEmpty = false,
@@ -182,13 +217,42 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 }) => {
 	const canvasRef = useRef<HTMLDivElement | null>(null);
 	const [scrubIndex, setScrubIndex] = useState<number | null>(null);
+	const [viewMode, setViewMode] = useState<ChartDisplayViewMode>(defaultViewMode);
+	const [localHoveredSeries, setLocalHoveredSeries] = useState<string | null>(null);
 	const dragStartRef = useRef<{ index: number; clientX: number; moved: boolean } | null>(null);
 	const [dragSelection, setDragSelection] = useState<{ start: number; end: number } | null>(null);
+
+	const effectiveHoveredSeries = hoveredSeriesKey ?? localHoveredSeries;
 
 	const hiddenSet = useMemo(() => {
 		if (!hiddenSeriesKeys) return new Set<string>();
 		return hiddenSeriesKeys instanceof Set ? hiddenSeriesKeys : new Set(hiddenSeriesKeys);
 	}, [hiddenSeriesKeys]);
+
+	const hasDataTable = Boolean(
+		dataTableColumns && dataTableColumns.length > 0 && dataTableRows && dataTableRows.length > 0,
+	);
+	const canToggleDataView = Boolean((showDataViewToggle ?? hasDataTable) && hasDataTable);
+	const resolvedCsvColumns = csvExport?.columns ?? dataTableColumns;
+	const resolvedCsvRows = csvExport?.rows ?? dataTableRows;
+	const canExportCsv = Boolean(
+		csvExport &&
+			resolvedCsvColumns &&
+			resolvedCsvColumns.length > 0 &&
+			resolvedCsvRows &&
+			resolvedCsvRows.length > 0,
+	);
+
+	const handleLegendHoverChange = (key: string | null) => {
+		setLocalHoveredSeries(key);
+		onLegendHover?.(key);
+	};
+
+	const handleCsvDownload = () => {
+		if (!canExportCsv || !csvExport || !resolvedCsvColumns || !resolvedCsvRows) return;
+		const csv = buildChartCsvContent(resolvedCsvColumns, resolvedCsvRows, { showKopecks });
+		triggerChartCsvDownload(csv, csvExport.filename);
+	};
 
 	const activeScrubPoint =
 		scrubIndex !== null && scrubPoints && scrubPoints[scrubIndex]
@@ -212,7 +276,8 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 		}
 	};
 
-	const canBrushSelect = Boolean(onRangeSelect && brushPoints && brushPoints.length >= 2);
+	const canBrushSelect =
+		viewMode === "chart" && Boolean(onRangeSelect && brushPoints && brushPoints.length >= 2);
 
 	const resolveBrushIndexFromClientX = (clientX: number): number => {
 		if (!brushPoints || brushPoints.length === 0 || !canvasRef.current) return 0;
@@ -299,8 +364,9 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 	const isPositiveDelta = delta ? (delta.invertPolarity ? delta.valuePct <= 0 : delta.valuePct >= 0) : true;
 	const deltaSignPrefix = delta && delta.valuePct > 0 ? "+" : "";
 
-	const hasTypeControl = chartType !== undefined && onChartTypeChange !== undefined;
+	const hasTypeControl = viewMode === "chart" && chartType !== undefined && onChartTypeChange !== undefined;
 	const hasSmoothControl =
+		viewMode === "chart" &&
 		smooth !== undefined &&
 		onSmoothChange !== undefined &&
 		(chartType === undefined || chartType !== "bar");
@@ -308,6 +374,8 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 		headerRightSlot ||
 		hasTypeControl ||
 		hasSmoothControl ||
+		canToggleDataView ||
+		canExportCsv ||
 		(period !== undefined && onPeriodChange) ||
 		(selectedRange && onRangeSelect) ? (
 			<div className="flex flex-wrap items-center justify-start sm:justify-end gap-2 max-w-full min-w-0">
@@ -321,6 +389,15 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 					>
 						<span>Сбросить период</span>
 					</DenteButton>
+				) : null}
+				{canToggleDataView ? (
+					<DenteSegmented
+						size="sm"
+						ariaLabel={`Режим отображения: ${title}`}
+						options={DATA_VIEW_OPTIONS}
+						value={viewMode}
+						onChange={setViewMode}
+					/>
 				) : null}
 				{hasTypeControl || hasSmoothControl ? (
 					<div className="flex flex-wrap items-center gap-1.5 max-w-full min-w-0">
@@ -360,6 +437,19 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 						) : null}
 					</div>
 				) : null}
+				{canExportCsv ? (
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						onClick={handleCsvDownload}
+						data-testid="dente-chart-export-csv"
+						title="Скачать данные графика в CSV"
+						aria-label={`Скачать данные графика «${title}» в CSV`}
+						leftIcon={<Download className="w-3.5 h-3.5 shrink-0" />}
+					>
+						<span>CSV</span>
+					</DenteButton>
+				) : null}
 				{headerRightSlot}
 				{period !== undefined && onPeriodChange ? (
 					<DenteSegmented
@@ -377,12 +467,13 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 	const displayKopecks = activeScrubPoint ? activeScrubPoint.valueKopecks : primaryMetricKopecks;
 	const displayFormatted = activeScrubPoint ? activeScrubPoint.valueFormatted : primaryMetricFormatted;
 	const showKpiRow =
-		displayKopecks !== undefined || displayFormatted !== undefined || delta !== undefined;
+		displayKopecks !== undefined ||
+		displayFormatted !== undefined ||
+		delta !== undefined ||
+		Boolean(legend && legend.length > 0);
 
 	return (
-		<DenteCard
-			className={`max-w-full overflow-hidden min-w-0 ${className}`}
-		>
+		<DenteCard className={`max-w-full overflow-hidden min-w-0 ${className}`}>
 			<div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-2 sm:mb-3 min-w-0">
 				<div className="min-w-0 flex-1">
 					<h2 className="m-0 text-sm sm:text-base font-semibold leading-snug text-[var(--ink)] break-words">
@@ -409,6 +500,7 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 					<div className="shrink-0 max-w-full min-w-0">{headerControls}</div>
 				) : null}
 			</div>
+
 			{showKpiRow ? (
 				<div className="flex flex-wrap items-baseline justify-between gap-2 pb-2 mb-2 sm:pb-3 sm:mb-3 border-b border-[var(--line)] min-w-0">
 					<div className="flex flex-wrap items-baseline gap-2.5 min-w-0">
@@ -459,19 +551,34 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 					</div>
 
 					{legend && legend.length > 0 ? (
-						<div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+						<div
+							className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full"
+							onMouseLeave={() => handleLegendHoverChange(null)}
+						>
 							{legend.map((item) => {
 								const isHidden = hiddenSet.has(item.key);
+								const isDimmedByLegend =
+									effectiveHoveredSeries !== null &&
+									effectiveHoveredSeries !== undefined &&
+									effectiveHoveredSeries !== item.key;
+
 								if (onToggleSeries) {
 									return (
 										<button
 											key={item.key}
 											type="button"
 											aria-pressed={!isHidden}
+											onMouseEnter={() => handleLegendHoverChange(item.key)}
+											onFocus={() => handleLegendHoverChange(item.key)}
+											onBlur={() => handleLegendHoverChange(null)}
 											onClick={() => onToggleSeries(item.key)}
 											className={[
 												"dente-ui-control appearance-none inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border border-[var(--line)] bg-[var(--paper-soft)]/70 hover:bg-[var(--paper-soft)] text-xs font-medium text-[var(--ink-2)] cursor-pointer transition-opacity max-md:min-h-[44px] max-md:h-11",
-												isHidden ? "opacity-45 line-through" : "",
+												isHidden
+													? "opacity-45 line-through"
+													: isDimmedByLegend
+														? "opacity-50"
+														: "opacity-100",
 											]
 												.filter(Boolean)
 												.join(" ")}
@@ -488,7 +595,11 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 								return (
 									<span
 										key={item.key}
-										className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--paper-soft)]/70 border border-[var(--line)] text-xs font-medium text-[var(--ink-2)]"
+										onMouseEnter={() => handleLegendHoverChange(item.key)}
+										className={[
+											"inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--paper-soft)]/70 border border-[var(--line)] text-xs font-medium text-[var(--ink-2)] transition-opacity",
+											isDimmedByLegend ? "opacity-50" : "opacity-100",
+										].join(" ")}
 									>
 										<span
 											aria-hidden="true"
@@ -502,6 +613,10 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 						</div>
 					) : null}
 				</div>
+			) : null}
+
+			{!loading && !isEmpty && summaryStats && summaryStats.length > 0 ? (
+				<DenteChartSummaryStrip stats={summaryStats} showKopecks={showKopecks} />
 			) : null}
 
 			{loading ? (
@@ -519,10 +634,17 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 					title={emptyState?.title ?? "Недостаточно данных для графика"}
 					description={
 						emptyState?.description ??
-						"Визуализация появится после накопления показателей за выбранный период."
+						"График появится после накопления показателей за выбранный период."
 					}
 					actionLabel={emptyState?.actionLabel}
 					onAction={emptyState?.onAction}
+				/>
+			) : viewMode === "table" && hasDataTable && dataTableColumns && dataTableRows ? (
+				<DenteChartDataTable
+					columns={dataTableColumns}
+					rows={dataTableRows}
+					showKopecks={showKopecks}
+					caption={title}
 				/>
 			) : (
 				<div

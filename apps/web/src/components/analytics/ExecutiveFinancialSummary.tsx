@@ -26,19 +26,25 @@ import { ALL_TIME_FROM_ISO, todayIso } from "./periodMapping";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
-import { DenteButton, DenteCard, DenteMoney, DenteSegmented, DenteSelect } from "../ui";
+import { DenteButton, DenteCard, DenteMoney, DenteSegmented, DenteSelect, DenteStatTile } from "../ui";
 import { DenteVirtualTable } from "../ui/DenteVirtualTable";
 import {
+	buildChartSummaryStats,
 	DenteAreaChart,
 	DenteBarChart,
 	DenteChartCard,
+	DenteDonutChart,
 	DenteProportionBar,
+	formatChartKopecks,
 	type ChartBrushPoint,
 	type ChartDataRow,
 	type ChartDateRange,
 	type ChartDeltaBadge,
 	type ChartScrubPoint,
 	type ChartVisualizationType,
+	type DenteChartTableColumn,
+	type DenteDonutDatum,
+	type DenteSparklinePoint,
 	type ProportionSegment,
 } from "../ui/charts";
 
@@ -327,6 +333,12 @@ const CHART_LEGEND = [
 	{ key: "previousPeriodKopecks", label: "Прошлый период", colorVar: "var(--chart-series-2)" },
 ] as const;
 
+const REVENUE_TABLE_COLUMNS: readonly DenteChartTableColumn[] = [
+	{ key: "label", header: "Период", format: "text", align: "left" },
+	{ key: "revenueKopecks", header: "Текущий период", format: "kopecks", align: "right" },
+	{ key: "previousPeriodKopecks", header: "Прошлый период", format: "kopecks", align: "right" },
+];
+
 export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps> = ({
 	period = "month",
 	onPeriodChange,
@@ -338,6 +350,7 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 	const [loadError, setLoadError] = useState<string | null>(null);
 	const [summary, setSummary] = useState<FinancialSummaryData | null>(null);
 	const [hiddenSeries, setHiddenSeries] = useState<Set<string>>(() => new Set());
+	const [hoveredSeries, setHoveredSeries] = useState<string | null>(null);
 	const [selectedMethod, setSelectedMethod] = useState<string | null>(null);
 	const [chartType, setChartType] = useState<ChartVisualizationType>("area");
 	const [smoothChart, setSmoothChart] = useState<boolean>(false);
@@ -432,6 +445,48 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 		[data, selectedRange],
 	);
 
+	const revenueSparkPoints = useMemo<readonly DenteSparklinePoint[]>(
+		() =>
+			chartModel.hasSeriesData
+				? chartModel.filteredSeries.map((pt) => ({
+						label: pt.label,
+						value: Math.round(pt.revenueKopecks),
+					}))
+				: [],
+		[chartModel.filteredSeries, chartModel.hasSeriesData],
+	);
+
+	const revenueSummaryStats = useMemo(
+		() =>
+			chartModel.hasSeriesData
+				? buildChartSummaryStats({
+						values: chartModel.filteredSeries.map((pt) => Math.round(pt.revenueKopecks)),
+						valueMode: "kopecks",
+						includeTotal: true,
+					})
+				: [],
+		[chartModel.filteredSeries, chartModel.hasSeriesData],
+	);
+
+	const paymentDonutData = useMemo<readonly DenteDonutDatum[]>(
+		() =>
+			chartModel.paymentSegments.map((seg) => ({
+				key: seg.key,
+				label: seg.label,
+				valueKopecks:
+					typeof seg.amountKopecks === "bigint"
+						? Number(seg.amountKopecks)
+						: Math.round(seg.amountKopecks),
+				color: seg.colorVar,
+			})),
+		[chartModel.paymentSegments],
+	);
+
+	const hasPaymentDonutData = useMemo(
+		() => paymentDonutData.some((item) => item.valueKopecks > 0),
+		[paymentDonutData],
+	);
+
 	return (
 		<div className="space-y-2.5 sm:space-y-5 max-md:pb-24" data-testid="executive-financial-summary">
 			{!hidePeriodSelector && (
@@ -504,80 +559,79 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 				</div>
 			)}
 
-			<div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-4">
-				<DenteCard padding="sm">
-					<div className="flex items-center justify-between text-xs font-medium text-[var(--ink-muted)] mb-0.5 sm:mb-1">
-						<span>Выручка кассы</span>
-						<Banknote className="w-4 h-4 text-[var(--primary)] shrink-0" />
-					</div>
-					<div className="text-lg sm:text-3xl font-bold text-[var(--ink)] tracking-tight">
-						{loading || loadError ? (
-							<span className="text-[var(--ink-muted)] font-mono tabular-nums">—</span>
-						) : (
-							<DenteMoney
-								kopecks={chartModel.filteredRevenueKopecks}
-								size={isMobile ? "md" : "hero"}
-								align="left"
-							/>
-						)}
-					</div>
-					<div className="hidden sm:block text-xs text-[var(--ink-muted)] mt-0.5 sm:mt-1">
-						{loadError
+			<div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4">
+				<DenteStatTile
+					label="Выручка кассы"
+					icon={<Banknote className="w-4 h-4 shrink-0" />}
+					accentTone="primary"
+					loading={loading}
+					moneyKopecks={loadError ? null : chartModel.filteredRevenueKopecks}
+					delta={
+						!loadError && chartModel.delta
+							? `${chartModel.delta.valuePct > 0 ? "+" : ""}${chartModel.delta.valuePct.toLocaleString("ru-RU")}%`
+							: undefined
+					}
+					deltaTone={
+						chartModel.delta
+							? chartModel.delta.valuePct >= 0
+								? "positive"
+								: "negative"
+							: "neutral"
+					}
+					sparklineValues={loadError ? undefined : revenueSparkPoints}
+					sparklineValueMode="kopecks"
+					formulaHint="Сумма всех фактических оплат за период: наличные, карты, СБП и списание авансов."
+					hint={
+						loadError
 							? "Данные не загружены"
 							: selectedRange
 								? `Интервал: ${selectedRange.fromDate} — ${selectedRange.toDate}`
-								: `За ${PERIOD_LABELS[activePeriod]?.toLowerCase() || "период"}`}
-					</div>
-				</DenteCard>
+								: `За ${PERIOD_LABELS[activePeriod]?.toLowerCase() || "период"}`
+					}
+				/>
 
-				<DenteCard padding="sm">
-					<div className="flex items-center justify-between text-xs font-medium text-[var(--ink-muted)] mb-0.5 sm:mb-1">
-						<span>Оформлено нарядов</span>
-						<FileText className="w-4 h-4 text-[var(--primary)] shrink-0" />
-					</div>
-					<div className="text-lg sm:text-3xl font-bold text-[var(--ink)] tracking-tight font-mono tabular-nums">
-						{loading || loadError ? (
-							<span className="text-[var(--ink-muted)]">—</span>
-						) : (
-							(data?.invoicesCount || 0).toLocaleString("ru-RU")
-						)}
-					</div>
-					<div className="hidden sm:flex text-xs text-[var(--ink-muted)] mt-0.5 sm:mt-1 items-center gap-1 flex-wrap">
-						<span>На сумму</span>
-						{loadError ? (
-							<span className="font-mono tabular-nums">—</span>
-						) : (
-							<DenteMoney
-								kopecks={resolveKopecks(data?.totalInvoicedKopecks, data?.totalInvoicedRub)}
-								size="xs"
-								align="left"
-							/>
-						)}
-					</div>
-				</DenteCard>
+				<DenteStatTile
+					label="Оформлено нарядов"
+					icon={<FileText className="w-4 h-4 shrink-0" />}
+					accentTone="primary"
+					loading={loading}
+					value={loadError ? "—" : (data?.invoicesCount || 0).toLocaleString("ru-RU")}
+					progressPct={
+						!loadError &&
+						data &&
+						resolveKopecks(data.totalInvoicedKopecks, data.totalInvoicedRub) > 0
+							? Math.min(
+									100,
+									Math.round(
+										(chartModel.totalRevenueKopecks /
+											resolveKopecks(data.totalInvoicedKopecks, data.totalInvoicedRub)) *
+											100,
+									),
+								)
+							: undefined
+					}
+					progressLabel="Оплачено от начисленного"
+					formulaHint="Количество закрытых счетов и нарядов за выбранный период и доля их оплаты."
+					hint={
+						loadError
+							? "Нет связи с сервером"
+							: `Начислено: ${formatChartKopecks(resolveKopecks(data?.totalInvoicedKopecks, data?.totalInvoicedRub))}`
+					}
+				/>
 
-				<div className="col-span-2 sm:col-span-1">
-					<DenteCard padding="sm">
-						<div className="flex items-center justify-between text-xs font-medium text-[var(--ink-muted)] mb-0.5 sm:mb-1 gap-1.5">
-							<span>Средний чек</span>
-							<TrendingUp className="w-4 h-4 text-[var(--primary)] shrink-0" />
-						</div>
-						<div className="text-lg sm:text-3xl font-bold text-[var(--ink)] tracking-tight">
-							{loading || loadError ? (
-								<span className="text-[var(--ink-muted)] font-mono tabular-nums">—</span>
-							) : (
-								<DenteMoney
-									kopecks={resolveKopecks(data?.averageCheckKopecks, data?.averageCheckRub)}
-									size={isMobile ? "md" : "hero"}
-									align="left"
-								/>
-							)}
-						</div>
-						<div className="text-xs text-[var(--ink-muted)] mt-0.5 sm:mt-1">
-							Выручка на один завершённый наряд
-						</div>
-					</DenteCard>
-				</div>
+				<DenteStatTile
+					label="Средний чек"
+					icon={<TrendingUp className="w-4 h-4 shrink-0" />}
+					accentTone="primary"
+					loading={loading}
+					moneyKopecks={
+						loadError
+							? null
+							: resolveKopecks(data?.averageCheckKopecks, data?.averageCheckRub)
+					}
+					formulaHint="Выручка кассы за период, делённая на количество оформленных нарядов."
+					hint="Выручка на один завершённый наряд"
+				/>
 			</div>
 
 			<DenteChartCard
@@ -594,7 +648,15 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 				onRangeSelect={setSelectedRange}
 				legend={CHART_LEGEND}
 				hiddenSeriesKeys={hiddenSeries}
+				hoveredSeriesKey={hoveredSeries}
+				onLegendHover={setHoveredSeries}
 				onToggleSeries={handleToggleSeries}
+				summaryStats={revenueSummaryStats}
+				dataTableColumns={REVENUE_TABLE_COLUMNS}
+				dataTableRows={chartModel.chartRows}
+				csvExport={{
+					filename: `DENTE_Revenue_${activePeriod}.csv`,
+				}}
 				scrubPoints={chartModel.scrubPoints}
 				loading={loading}
 				isEmpty={!loading && !chartModel.hasSeriesData}
@@ -611,6 +673,7 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 						xKey="label"
 						valueMode="kopecks"
 						hiddenKeys={hiddenSeries}
+						highlightedSeriesKey={hoveredSeries}
 						height={isMobile ? 168 : 240}
 						series={[
 							{
@@ -634,6 +697,10 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 						valueMode="kopecks"
 						variant={chartType}
 						smooth={smoothChart}
+						showAverageLine={true}
+						comparisonKey="previousPeriodKopecks"
+						comparisonLabel="К прошлому периоду"
+						highlightedSeriesKey={hoveredSeries}
 						hiddenKeys={hiddenSeries}
 						height={isMobile ? 168 : 240}
 						series={[
@@ -744,6 +811,22 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 					onSelectSegment={(seg) => setSelectedMethod(seg?.key ?? null)}
 					ariaLabel="Распределение оплат по способам расчёта"
 				/>
+
+				{hasPaymentDonutData ? (
+					<div className="mt-4 pt-3.5 border-t border-[var(--line-subtle,var(--line))]">
+						<DenteDonutChart
+							data={paymentDonutData}
+							centerLabel="Итого"
+							centerKopecks={chartModel.totalRevenueKopecks}
+							activeKey={selectedMethod}
+							onSliceClick={(slice) =>
+								setSelectedMethod((prev) => (prev === slice.key ? null : slice.key))
+							}
+							legendPosition="side"
+							height={196}
+						/>
+					</div>
+				) : null}
 
 				<div className="mt-3 pt-2.5 border-t border-[var(--line)] flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--ink-muted)]">
 					<span>Чеков (нал.): <strong className="font-mono tabular-nums text-[var(--ink)]">{data?.paymentBreakdown.cash.count ?? 0}</strong></span>

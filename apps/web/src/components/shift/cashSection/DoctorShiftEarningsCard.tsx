@@ -1,10 +1,10 @@
-import React from "react";
+import React, { useState } from "react";
 import { Award, FileText, RefreshCw, TrendingUp } from "lucide-react";
 import { rublesToKopecks } from "@dental/shared";
 import { countLabel } from "../../../lib/russianPlural";
 import { useSettingsStore } from "../../../store/settingsStore";
-import { DenteBadge, DenteButton, DenteCard, DenteMoney } from "../../ui";
-import { DenteSparkline } from "../../ui/charts";
+import { DenteBadge, DenteButton, DenteCard, DenteMoney, DenteRingGauge } from "../../ui";
+import { DenteSparkline, type DenteSparklineHoverPoint } from "../../ui/charts";
 import {
 	useDoctorShiftEarnings30d,
 	type DoctorEarningsTimeseriesPoint,
@@ -65,6 +65,7 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 	const effectiveClinicMode = clinicModeProp ?? storeClinicMode;
 	const isVisible = isDoctorEarningsRoleVisible(userRole);
 	const isSoloDoctor = effectiveClinicMode === "solo_doctor" || userRole === "solo_doctor";
+	const [hoveredDay, setHoveredDay] = useState<DenteSparklineHoverPoint | null>(null);
 
 	const { stats, isLoading, error, refetch } = useDoctorShiftEarnings30d({
 		doctorId,
@@ -157,23 +158,41 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 							</span>
 						</div>
 
-						<div className="p-2.5 sm:p-3 flex flex-col gap-0.5 sm:gap-1 min-w-0">
-							<span className="text-[11px] font-semibold text-[var(--ink-muted)]">
-								Пациенты за смену
-							</span>
-							<div className="flex items-baseline gap-1 font-mono tabular-nums">
-								<strong className="text-lg font-extrabold text-[var(--ink)]">
-									{completedPatientsCount}
-								</strong>
-								<span className="text-xs text-[var(--ink-muted)]">
-									из {totalAppointmentsCount}
+						<div className="p-2.5 sm:p-3 flex items-center justify-between gap-2.5 min-w-0">
+							<div className="flex flex-col gap-0.5 sm:gap-1 min-w-0">
+								<span className="text-[11px] font-semibold text-[var(--ink-muted)]">
+									Пациенты за смену
+								</span>
+								<div className="flex items-baseline gap-1 font-mono tabular-nums">
+									<strong className="text-lg font-extrabold text-[var(--ink)]">
+										{completedPatientsCount}
+									</strong>
+									<span className="text-xs text-[var(--ink-muted)]">
+										из {totalAppointmentsCount}
+									</span>
+								</div>
+								<span className="text-[11px] text-[var(--ink-muted)]">
+									{completedPatientsCount >= totalAppointmentsCount && totalAppointmentsCount > 0
+										? "Все приёмы выполнены"
+										: `В очереди: ${queueCount}`}
 								</span>
 							</div>
-							<span className="text-[11px] text-[var(--ink-muted)]">
-								{completedPatientsCount >= totalAppointmentsCount && totalAppointmentsCount > 0
-									? "Все приёмы выполнены"
-									: `В очереди: ${queueCount}`}
-							</span>
+							{totalAppointmentsCount > 0 ? (
+								<DenteRingGauge
+									valuePct={Math.round(
+										(completedPatientsCount / totalAppointmentsCount) * 100,
+									)}
+									sizePx={46}
+									strokeWidth={4.5}
+									tone={
+										completedPatientsCount >= totalAppointmentsCount
+											? "positive"
+											: "primary"
+									}
+									ariaLabel="Выполнение приёмов смены"
+									testId="doctor-shift-completion-ring"
+								/>
+							) : null}
 						</div>
 					</div>
 				)}
@@ -204,6 +223,17 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 										<span>Повторить</span>
 									</DenteButton>
 								</div>
+							) : hoveredDay ? (
+								<div className="flex items-baseline gap-2" data-testid="doctor-30d-hovered-day">
+									<span className="text-base font-bold font-mono tabular-nums text-[var(--ink)]">
+										{hoveredDay.formattedValue}
+									</span>
+									{hoveredDay.label ? (
+										<span className="text-[11px] text-[var(--ink-muted)]">
+											{`За ${hoveredDay.label}`}
+										</span>
+									) : null}
+								</div>
 							) : (
 								<div className="flex items-baseline gap-2">
 									<DenteMoney
@@ -224,10 +254,13 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 						{has30dData && (
 							<div className="shrink-0 self-start sm:self-center">
 								<DenteSparkline
-									values={stats.sparklineValues}
+									values={stats.sparklinePoints}
 									width={156}
 									height={42}
 									color="var(--chart-series-1)"
+									valueMode="kopecks"
+									interactive={true}
+									onHoverPoint={setHoveredDay}
 									showArea={true}
 									showEndDot={true}
 									ariaLabel="График заработка врача за 30 дней"

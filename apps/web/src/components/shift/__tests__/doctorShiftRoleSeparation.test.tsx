@@ -141,6 +141,11 @@ describe("Mandate 8e & 8n: Doctor Shift Role Separation Invariant", () => {
 		assert.equal(stats.activeDaysCount, 2);
 		assert.equal(stats.totalAppointments30d, 8);
 		assert.deepEqual(stats.sparklineValues, [840_000, 0, 1_260_000]);
+		assert.deepEqual(stats.sparklinePoints, [
+			{ label: "01.11", value: 840_000 },
+			{ label: "02.11", value: 0 },
+			{ label: "03.11", value: 1_260_000 },
+		]);
 
 		const emptyStats = buildDoctor30dSparklineStats([
 			{ date: "2026-11-01", grossRevenueKopecks: 0, netBaseKopecks: 0, doctorEarnedKopecks: 0, appointmentsCount: 0 },
@@ -178,6 +183,9 @@ describe("Mandate 8e & 8n: Doctor Shift Role Separation Invariant", () => {
 		assert.ok(html.includes("Личный доход за 30 дней"), "Must adapt copy for solo_doctor (Mandate 8n)");
 		assert.ok(html.includes("21 000 ₽"), "Must render exact 30d earned kopecks via DenteMoney");
 		assert.ok(html.includes("2 активных дня · 8 приёмов"), "Must use proper Russian pluralization");
+		assert.ok(html.includes('data-testid="doctor-shift-completion-ring"'), "Must render DenteRingGauge for shift appointment completion");
+		assert.ok(html.includes('aria-valuenow="67"'), "4 of 6 completed appointments should show 67%");
+		assert.ok(html.includes('data-sparkline-interactive="true"'), "30d doctor sparkline must be interactive");
 
 		const proportionalStats = buildDoctor30dSparklineStats(
 			[

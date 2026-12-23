@@ -28,17 +28,21 @@ import {
 	DenteBadge,
 	DenteButton,
 	DenteEmptyState,
+	DenteProgressBar,
+	DenteRingGauge,
 	DenteSegmented,
 	DenteVirtualTable,
 	type DenteSegmentedOption,
 	type DenteVirtualColumn,
 } from "../ui";
 import {
+	buildChartSummaryStats,
 	DenteBarChart,
 	DenteChartCard,
 	DenteHeatmapGrid,
 	useClinicKpiTargetCorridor,
 	type ChartDataRow,
+	type DenteChartTableColumn,
 	type HeatmapCellDatum,
 } from "../ui/charts";
 import { getOccupancyStatus } from "./analyticsCatalogData";
@@ -106,6 +110,11 @@ const PERIOD_OPTIONS: readonly DenteSegmentedOption<OccupancyPeriod>[] = [
 const HEATMAP_MODE_OPTIONS: readonly DenteSegmentedOption<HeatmapViewMode>[] = [
 	{ value: "occupancy", label: "Загрузка кресел" },
 	{ value: "noshow", label: "Неявки" },
+];
+
+const CHAIR_COMPARISON_TABLE_COLUMNS: readonly DenteChartTableColumn[] = [
+	{ key: "chairName", header: "Кресло", format: "text", align: "left" },
+	{ key: "utilizationPercent", header: "Загрузка", format: "percent", align: "right" },
 ];
 
 const HEATMAP_HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] as const;
@@ -311,12 +320,6 @@ function getStatusBadgeMeta(status: ChairLoadItem["status"]): {
 	if (status === "optimal") return { tone: "success", label: "Норма" };
 	if (status === "high") return { tone: "danger", label: "Перегруз" };
 	return { tone: "warning", label: "Резерв" };
-}
-
-function resolveBarColorVar(status: ChairLoadItem["status"]): string {
-	if (status === "optimal") return "var(--chart-series-1)";
-	if (status === "high") return "var(--bad-fg)";
-	return "var(--warn-fg)";
 }
 
 export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
@@ -581,6 +584,14 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 				((noShowHeatmap?.totalCancelled ?? 0) === 0 && (noShowHeatmap?.totalNoShow ?? 0) === 0));
 
 	const comparisonBarData = useMemo(() => buildChairComparisonBarData(chairs), [chairs]);
+	const chairSummaryStats = useMemo(
+		() =>
+			buildChartSummaryStats({
+				values: effectiveChairs.map((c) => c.utilizationPercent),
+				valueMode: "percent",
+			}),
+		[effectiveChairs],
+	);
 
 	const columns = useMemo<readonly DenteVirtualColumn<ChairLoadItem>[]>(
 		() => [
@@ -666,23 +677,11 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 				header: `Шкала нормы ${corridorSpanLabel}`,
 				widthClass: "w-40",
 				render: (chair) => (
-					<div className="relative w-full bg-[var(--line)] h-2.5 rounded-full overflow-hidden">
-						<div
-							aria-hidden="true"
-							className="absolute inset-y-0 bg-[var(--ok-bg)]/70 border-x border-[var(--ok-fg)]/40"
-							style={{
-								left: `${corridorMinPct}%`,
-								width: `${Math.max(1, corridorMaxPct - corridorMinPct)}%`,
-							}}
-						/>
-						<div
-							className="relative h-full transition-all duration-300 rounded-full"
-							style={{
-								width: `${Math.min(100, chair.utilizationPercent)}%`,
-								backgroundColor: resolveBarColorVar(chair.status),
-							}}
-						/>
-					</div>
+					<DenteProgressBar
+						valuePct={chair.utilizationPercent}
+						targetRange={[corridorMinPct, corridorMaxPct]}
+						ariaLabel={`Загрузка ${chair.chairName}`}
+					/>
 				),
 			},
 		],
@@ -749,21 +748,33 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 			)}
 
 			<div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-				<div className="p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
-					<div className="flex items-center justify-between text-xs text-[var(--ink-muted)] mb-1">
-						<span>Средняя загрузка клиники</span>
-						{!loadError && (
-							<DenteBadge tone={clinicStatusMeta.tone}>
-								{clinicStatus === "optimal" ? `Норма ${corridorSpanLabel}` : clinicStatusMeta.label}
-							</DenteBadge>
-						)}
+				<div className="p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm flex items-center justify-between gap-3">
+					<div className="min-w-0 flex-1">
+						<div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)] mb-1">
+							<span>Средняя загрузка клиники</span>
+							{!loadError && (
+								<DenteBadge tone={clinicStatusMeta.tone} dot>
+									{clinicStatus === "optimal" ? `Норма ${corridorSpanLabel}` : clinicStatusMeta.label}
+								</DenteBadge>
+							)}
+						</div>
+						<div className="text-xl font-bold text-[var(--ink)] font-mono tabular-nums">
+							{loading || loadError ? "—" : `${clinicAvgUtilization}%`}
+						</div>
+						<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">
+							{loadError ? "Данные не загружены" : `Кресел в работе: ${chairs.length}`}
+						</div>
 					</div>
-					<div className="text-xl font-bold text-[var(--ink)] tabular-nums">
-						{loading || loadError ? "—" : `${clinicAvgUtilization}%`}
-					</div>
-					<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">
-						{loadError ? "Данные не загружены" : `Кресел в работе: ${chairs.length}`}
-					</div>
+					{!loading && !loadError ? (
+						<DenteRingGauge
+							valuePct={clinicAvgUtilization}
+							targetRange={[corridorMinPct, corridorMaxPct]}
+							sizePx={56}
+							strokeWidth={5}
+							ariaLabel="Средняя загрузка кресел клиники"
+							testId="chair-occupancy-avg-ring"
+						/>
+					) : null}
 				</div>
 
 				<div className="p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
@@ -846,6 +857,12 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 					title="Сравнение загрузки кресел"
 					subtitle={`Фактическая занятость относительно целевой нормы ${corridorSpanLabel}`}
 					primaryMetricFormatted={`${clinicAvgUtilization}%`}
+					summaryStats={chairSummaryStats}
+					dataTableColumns={CHAIR_COMPARISON_TABLE_COLUMNS}
+					dataTableRows={comparisonBarData}
+					csvExport={{
+						filename: `DENTE_Chairs_${activePeriod}.csv`,
+					}}
 					loading={loading}
 					isEmpty={!loading && comparisonBarData.length === 0}
 					emptyState={{
@@ -926,23 +943,12 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 								</div>
 							</div>
 
-							<div className="relative w-full bg-[var(--line)] h-2 rounded-full overflow-hidden">
-								<div
-									aria-hidden="true"
-									className="absolute inset-y-0 bg-[var(--ok-bg)]/70 border-x border-[var(--ok-fg)]/40"
-									style={{
-										left: `${corridorMinPct}%`,
-										width: `${Math.max(1, corridorMaxPct - corridorMinPct)}%`,
-									}}
-								/>
-								<div
-									className="relative h-full transition-all duration-300 rounded-full"
-									style={{
-										width: `${Math.min(100, chair.utilizationPercent)}%`,
-										backgroundColor: resolveBarColorVar(chair.status),
-									}}
-								/>
-							</div>
+							<DenteProgressBar
+								valuePct={chair.utilizationPercent}
+								targetRange={[corridorMinPct, corridorMaxPct]}
+								size="sm"
+								ariaLabel={`Загрузка ${chair.chairName}`}
+							/>
 
 							<div className="grid grid-cols-3 gap-2 pt-1 text-center text-xs">
 								<div className="p-1.5 rounded-lg bg-[var(--paper-soft)]">

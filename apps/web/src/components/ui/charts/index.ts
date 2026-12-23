@@ -38,12 +38,25 @@ export {
 } from "./chartHatchPatterns";
 
 export {
+	buildChartCsvContent,
+	buildChartSummaryStats,
+	DenteChartDataTable,
+	DenteChartSummaryStrip,
+	triggerChartCsvDownload,
+	type DenteChartCsvExportConfig,
+	type DenteChartSummaryStat,
+	type DenteChartTableColumn,
+	type DenteChartTableFormat,
+} from "./chartCardDataView";
+
+export {
 	DenteChartCard,
 	computeChartBrushRange,
 	resolveChartBrushSelectionFromDrag,
 	type ChartBrushPoint,
 	type ChartDateRange,
 	type ChartDeltaBadge,
+	type ChartDisplayViewMode,
 	type ChartLegendItem,
 	type ChartPeriod,
 	type ChartScrubPoint,
@@ -53,9 +66,11 @@ export {
 } from "./DenteChartCard";
 
 export {
+	computeTooltipComparisonDeltaPct,
 	DenteChartTooltip,
 	DentePortalChartTooltip,
 	DenteRechartsTooltipAdapter,
+	type DenteChartTooltipBadge,
 	type DenteChartTooltipProps,
 	type DenteChartTooltipSeriesItem,
 	type DentePortalChartTooltipProps,
@@ -65,6 +80,7 @@ export {
 
 export {
 	DenteSparkline,
+	type DenteSparklineHoverPoint,
 	type DenteSparklinePoint,
 	type DenteSparklineProps,
 } from "./DenteSparkline";

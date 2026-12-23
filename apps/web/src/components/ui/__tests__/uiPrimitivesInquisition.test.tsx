@@ -12,9 +12,12 @@ import {
 	DenteInput,
 	DenteMoney,
 	DentePopover,
+	DenteProgressBar,
+	DenteRingGauge,
 	DenteSegmented,
 	DenteSelect,
 	DenteSkeleton,
+	DenteStatTile,
 	DenteStatusBanner,
 	DenteTextarea,
 	DenteVirtualTable,
@@ -390,4 +393,125 @@ test("DenteVirtualTable keeps <= 35 DOM <tr> rows for 10,000 items and never put
 	const trMatches = tbodyMatch[1]?.match(/<tr\b/gi) ?? [];
 	assert.ok(trMatches.length > 0 && trMatches.length <= 35, `Expected 1..35 <tr> rows for 10,000 items, got ${trMatches.length}`);
 	assert.ok(html.includes('role="list"'), "Must include mobile Apple HIG GroupedList container");
+});
+
+test("08U W83: DenteRingGauge clamps bounds, isolates useId(), classifies targetRange tone, and emits zero inline style=", () => {
+	const html = renderToStaticMarkup(
+		React.createElement(
+			"div",
+			null,
+			React.createElement(DenteRingGauge, {
+				valuePct: 0,
+				testId: "ring-zero",
+				label: "Пусто",
+			}),
+			React.createElement(DenteRingGauge, {
+				valuePct: 50,
+				targetRange: [65, 85],
+				testId: "ring-under",
+			}),
+			React.createElement(DenteRingGauge, {
+				valuePct: 76,
+				targetRange: [65, 85],
+				testId: "ring-optimal",
+			}),
+			React.createElement(DenteRingGauge, {
+				valuePct: 135,
+				targetRange: [65, 85],
+				testId: "ring-over",
+			}),
+			React.createElement(DenteRingGauge, {
+				valuePct: Number.NaN,
+				testId: "ring-nan",
+			}),
+		),
+	);
+	assertCleanRenderedHtml(html, "DenteRingGauge", 0);
+	assert.equal(html.includes("style="), false, "DenteRingGauge must emit zero inline style attributes");
+	assert.ok(html.includes('data-testid="ring-zero"') && html.includes('aria-valuenow="0"'));
+	assert.ok(html.includes('data-testid="ring-under" data-ring-tone="warning"'));
+	assert.ok(html.includes('data-testid="ring-optimal" data-ring-tone="positive"'));
+	assert.ok(html.includes('data-testid="ring-over" data-ring-tone="negative"'));
+	assert.ok(html.includes('aria-valuenow="100"'), "Values >100% must clamp to 100");
+	assert.ok(html.includes('data-ring-norm-zone="65-85"'));
+
+	const titleIds = [...html.matchAll(/<title id="([^"]+)"/g)].map((m) => m[1]);
+	assert.equal(titleIds.length, 5);
+	assert.equal(new Set(titleIds).size, 5, "Each DenteRingGauge instance must isolate SVG title id via useId()");
+});
+
+test("08U W83: DenteProgressBar clamps bounds, renders targetMarkerPct/targetRange, and DenteStatTile supports sparkline, progress, formulaHint, and loading", () => {
+	const barHtml = renderToStaticMarkup(
+		React.createElement(
+			"div",
+			null,
+			React.createElement(DenteProgressBar, {
+				valuePct: 72,
+				targetMarkerPct: 70,
+				label: "Возвращаемость",
+				showValue: true,
+				testId: "bar-marker",
+			}),
+			React.createElement(DenteProgressBar, {
+				valuePct: 140,
+				targetRange: [65, 85],
+				testId: "bar-clamp",
+			}),
+			React.createElement(DenteProgressBar, {
+				valuePct: -15,
+				testId: "bar-neg",
+			}),
+		),
+	);
+	assertCleanRenderedHtml(barHtml, "DenteProgressBar", 0);
+	assert.ok(barHtml.includes('role="progressbar"'));
+	assert.ok(barHtml.includes('aria-valuenow="72"'));
+	assert.ok(barHtml.includes('data-progress-target-marker="70"'));
+	assert.ok(barHtml.includes('data-progress-norm-zone="65-85"'));
+	assert.ok(barHtml.includes('aria-valuenow="100"'));
+	assert.ok(barHtml.includes('aria-valuenow="0"'));
+
+	const tileHtml = renderToStaticMarkup(
+		React.createElement(
+			"div",
+			null,
+			React.createElement(DenteStatTile, {
+				label: "Выручка клиники",
+				moneyKopecks: 12_450_000,
+				delta: "+14,2%",
+				deltaTone: "positive",
+				formulaHint: "Сумма всех оплат за период",
+				sparklineValues: [
+					{ label: "Нед. 1", value: 2_600_000 },
+					{ label: "Нед. 2", value: 3_100_000 },
+					{ label: "Нед. 3", value: 3_750_000 },
+				],
+				progressPct: 84,
+				progressLabel: "План месяца",
+				progressTargetPct: 80,
+				hint: "За текущий месяц",
+			}),
+			React.createElement(DenteStatTile, {
+				label: "Загружается",
+				loading: true,
+				hint: "Обновляем данные",
+				testId: "loading-tile",
+			}),
+			React.createElement(DenteCard, {
+				title: "Аналитика",
+				icon: React.createElement(Plus),
+				badge: React.createElement(DenteBadge, { tone: "success", dot: true, children: "Норма" }),
+				interactive: true,
+				children: "Содержимое",
+			}),
+		),
+	);
+	assertCleanRenderedHtml(tileHtml, "DenteStatTileAndCard08U", 0);
+	assert.ok(tileHtml.includes("124\u00a0500\u00a0₽"));
+	assert.ok(tileHtml.includes('data-testid="dente-stat-tile-formula"'));
+	assert.ok(tileHtml.includes('data-sparkline-interactive="true"'));
+	assert.ok(tileHtml.includes("План месяца"));
+	assert.ok(tileHtml.includes('data-progress-target-marker="80"'));
+	assert.ok(tileHtml.includes('data-testid="loading-tile-skeleton"'));
+	assert.ok(tileHtml.includes("dente-ui-card--interactive"));
 });

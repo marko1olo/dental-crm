@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { ArrowDownRight } from "lucide-react";
 import { DenteMoney } from "../DenteMoney";
 import { formatChartPercent, resolveSeriesColor } from "./chartFormatting";
@@ -16,24 +16,36 @@ export interface DenteFunnelChartProps {
 	readonly stages: readonly FunnelStageItem[];
 	readonly activeStageKey?: string | null | undefined;
 	readonly onStageSelect?: ((stage: FunnelStageItem) => void) | undefined;
+	readonly onStageClick?: ((stage: FunnelStageItem) => void) | undefined;
 	readonly showKopecks?: boolean | undefined;
 	readonly ariaLabel?: string | undefined;
 	readonly className?: string | undefined;
 }
 
+function toSafeKopecksBigInt(value: number | bigint | null | undefined): bigint | null {
+	if (value === null || value === undefined) return null;
+	if (typeof value === "bigint") return value;
+	if (!Number.isFinite(value)) return null;
+	return BigInt(Math.round(value));
+}
+
 /**
- * Zero-dependency conversion funnel for treatment plans and patient pipeline.
- * Displays proportional bar widths, step-to-step conversion ratios, bottleneck callout,
- * and exact BIGINT kopeck amounts without horizontal clipping on 390x844 viewports.
+ * Zero-dependency interactive conversion funnel for treatment plans and patient pipeline.
+ * Displays proportional bar widths, step-to-step conversion ratios (`→ 68%`), exact drop-off counts
+ * and lost amounts in BIGINT kopecks, hover emphasis, and click drill-down.
  */
 export const DenteFunnelChart: React.FC<DenteFunnelChartProps> = ({
 	stages,
 	activeStageKey = null,
 	onStageSelect,
+	onStageClick,
 	showKopecks = false,
 	ariaLabel = "Воронка этапов",
 	className = "",
 }) => {
+	const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+	const handleActivateStage = onStageSelect ?? onStageClick;
+
 	const computed = useMemo(() => {
 		const safeCounts = stages.map((s) => (Number.isFinite(s.count) ? Math.max(0, s.count) : 0));
 		const maxCount = safeCounts.length > 0 ? Math.max(...safeCounts) : 0;
@@ -41,6 +53,7 @@ export const DenteFunnelChart: React.FC<DenteFunnelChartProps> = ({
 
 		return stages.map((stage, idx) => {
 			const count = safeCounts[idx] ?? 0;
+			const prevStage = idx > 0 ? stages[idx - 1] : undefined;
 			const prevCount = idx > 0 ? (safeCounts[idx - 1] ?? 0) : count;
 			const widthPct =
 				maxCount > 0 && count > 0
@@ -49,6 +62,15 @@ export const DenteFunnelChart: React.FC<DenteFunnelChartProps> = ({
 			const fromEntryPct = entryCount > 0 ? (count / entryCount) * 100 : 0;
 			const stepConversionPct =
 				idx > 0 && prevCount > 0 ? (count / prevCount) * 100 : null;
+			const dropOffCount = idx > 0 && prevCount > count ? prevCount - count : 0;
+
+			const prevAmt = toSafeKopecksBigInt(prevStage?.amountKopecks);
+			const currAmt = toSafeKopecksBigInt(stage.amountKopecks);
+			const dropOffKopecks =
+				idx > 0 && prevAmt !== null && currAmt !== null && prevAmt > currAmt
+					? prevAmt - currAmt
+					: null;
+
 			const isBottleneck =
 				stepConversionPct !== null && stepConversionPct < 50 && prevCount > 0;
 
@@ -58,6 +80,8 @@ export const DenteFunnelChart: React.FC<DenteFunnelChartProps> = ({
 				widthPct,
 				fromEntryPct,
 				stepConversionPct,
+				dropOffCount,
+				dropOffKopecks,
 				isBottleneck,
 				color: resolveSeriesColor(idx, stage.colorVar),
 			};
@@ -68,10 +92,14 @@ export const DenteFunnelChart: React.FC<DenteFunnelChartProps> = ({
 		<div
 			role="list"
 			aria-label={ariaLabel}
+			onMouseLeave={() => setHoveredKey(null)}
 			className={`space-y-2.5 min-w-0 max-w-full ${className}`}
 		>
 			{computed.map((item, idx) => {
 				const isActive = activeStageKey === item.stage.key;
+				const isHovered = hoveredKey === item.stage.key;
+				const isDimmed = hoveredKey !== null && !isHovered && !isActive;
+
 				const inner = (
 					<div className="space-y-1.5 w-full min-w-0">
 						<div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
@@ -107,12 +135,12 @@ export const DenteFunnelChart: React.FC<DenteFunnelChartProps> = ({
 									width: `${item.widthPct}%`,
 									background: `linear-gradient(90deg, ${item.color}, color-mix(in srgb, ${item.color} 78%, var(--ink) 22%))`,
 								}}
-								className="h-full rounded-full transition-[width] duration-200"
+								className="dente-progress-fill h-full rounded-full"
 							/>
 						</div>
 
 						{item.stepConversionPct !== null ? (
-							<div className="flex items-center justify-between gap-2 text-xs leading-4 min-w-0">
+							<div className="flex flex-wrap items-center justify-between gap-2 text-xs leading-4 min-w-0">
 								<span
 									className="inline-flex items-center gap-1"
 									style={{
@@ -125,37 +153,65 @@ export const DenteFunnelChart: React.FC<DenteFunnelChartProps> = ({
 									<span>
 										Конверсия шага:{" "}
 										<strong className="font-mono tabular-nums font-semibold">
-											{formatChartPercent(item.stepConversionPct)}
+											→ {formatChartPercent(item.stepConversionPct)}
 										</strong>
 									</span>
 								</span>
-								{item.isBottleneck ? (
-									<span
-										className="text-xs font-medium"
-										style={{ color: "var(--chart-negative)" }}
-									>
-										Зона потерь
-									</span>
-								) : null}
+
+								<div className="inline-flex flex-wrap items-center gap-2 min-w-0">
+									{item.dropOffCount > 0 ? (
+										<span
+											data-funnel-dropoff={item.dropOffCount}
+											className="inline-flex items-center gap-1 text-xs font-mono tabular-nums text-[var(--ink-muted)]"
+										>
+											<span>Потери: −{item.dropOffCount.toLocaleString("ru-RU")}</span>
+											{item.dropOffKopecks !== null ? (
+												<>
+													<span>·</span>
+													<DenteMoney
+														kopecks={item.dropOffKopecks}
+														showKopecks={showKopecks}
+														size="xs"
+														emphasize="muted"
+													/>
+												</>
+											) : null}
+										</span>
+									) : null}
+									{item.isBottleneck ? (
+										<span
+											className="text-xs font-medium"
+											style={{ color: "var(--chart-negative)" }}
+										>
+											Зона потерь
+										</span>
+									) : null}
+								</div>
 							</div>
 						) : null}
 					</div>
 				);
 
-				if (onStageSelect) {
+				if (handleActivateStage) {
 					return (
 						<button
 							key={item.stage.key}
 							type="button"
 							role="listitem"
 							aria-pressed={isActive}
-							onClick={() => onStageSelect(item.stage)}
+							onMouseEnter={() => setHoveredKey(item.stage.key)}
+							onFocus={() => setHoveredKey(item.stage.key)}
+							onBlur={() => setHoveredKey(null)}
+							onClick={() => handleActivateStage(item.stage)}
 							className={[
-								"dente-ui-control appearance-none text-left w-full min-w-0 p-3 rounded-xl border transition-colors cursor-pointer",
+								"dente-ui-control appearance-none text-left w-full min-w-0 p-3 rounded-xl border transition-[opacity,border-color,background-color] duration-150 cursor-pointer",
 								"min-h-[44px]",
 								isActive
-									? "bg-[var(--paper-soft)] border-[var(--line-strong)]"
-									: "bg-[var(--paper)] border-[var(--line)] hover:bg-[var(--paper-soft)]/70",
+									? "bg-[var(--paper-soft)] border-[var(--primary)]"
+									: isHovered
+										? "bg-[var(--paper-soft)]/70 border-[var(--line-strong)]"
+										: "bg-[var(--paper)] border-[var(--line)] hover:bg-[var(--paper-soft)]/70",
+								isDimmed ? "opacity-60" : "opacity-100",
 							].join(" ")}
 						>
 							{inner}
@@ -167,7 +223,14 @@ export const DenteFunnelChart: React.FC<DenteFunnelChartProps> = ({
 					<div
 						key={item.stage.key}
 						role="listitem"
-						className="w-full min-w-0 p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)]"
+						onMouseEnter={() => setHoveredKey(item.stage.key)}
+						className={[
+							"w-full min-w-0 p-3 rounded-xl border transition-[opacity,border-color] duration-150",
+							isHovered
+								? "border-[var(--line-strong)] bg-[var(--paper-soft)]/40"
+								: "border-[var(--line)] bg-[var(--paper)]",
+							isDimmed ? "opacity-60" : "opacity-100",
+						].join(" ")}
 					>
 						{inner}
 					</div>
