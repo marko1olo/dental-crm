@@ -12,6 +12,7 @@ import {
 	AlertOctagon,
 	ChevronDown,
 	ClipboardCheck,
+	HelpCircle,
 	Lock,
 	Moon,
 	Plus,
@@ -211,6 +212,25 @@ export function WorkspaceTopBarActions({
 
 			{/* 3. Тихий статус уведомлений */}
 			<NotificationBell />
+
+			{/* 3.5. Контекстная База знаний с иллюстрациями (F1) */}
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				className="w-8 h-8 min-h-[32px] px-0 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px]"
+				type="button"
+				id="topbar-knowledge-base-btn"
+				data-testid="topbar-knowledge-base-btn"
+				aria-label="База знаний и справка (F1)"
+				title="База знаний со схемами по текущему разделу (F1)"
+				onClick={() => {
+					useModalOrchestratorStore.getState().openStudio({
+						kind: "knowledge_base",
+						initialTab: String(effectiveView || "quick_start"),
+					});
+				}}
+				leftIcon={<HelpCircle className="w-4 h-4 text-current shrink-0" aria-hidden="true" />}
+			/>
 
 			{/* 4. Меню Профиля (User Profile Pill): на мобилке сенсорная иконка 44x44px */}
 			<div className="relative inline-block">

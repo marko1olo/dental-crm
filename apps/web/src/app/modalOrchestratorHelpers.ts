@@ -231,23 +231,31 @@ export function normalizeRecordTab(value: string | undefined): RecordTabType {
 	}
 }
 
-export function normalizeClinicalGuideTab(value: string | undefined): ClinicalGuideTab {
+export function normalizeClinicalGuideTab(value: string | undefined): string {
 	switch (value) {
+		case "quick_start":
 		case "schedule":
 		case "odontogram":
+		case "odontogram_plans":
 		case "medical_record":
 		case "cashier":
+		case "cashbox":
 		case "imaging":
+		case "imaging_cbct":
 		case "treatment_plans":
 		case "dental_lab":
 		case "inventory":
 		case "sanpin":
+		case "warehouse_sanpin":
 		case "leads":
+		case "ai_copilot":
 		case "lan_mesh":
+		case "lan_backup":
 		case "analytics":
+		case "analytics_payroll":
 			return value;
 		default:
-			return "schedule";
+			return "quick_start";
 	}
 }
 

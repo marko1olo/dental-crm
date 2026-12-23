@@ -1,9 +1,11 @@
 /**
- * DENTE CRM — Knowledge Base & Learning Hub Modal (Fullscreen Studio)
+ * DENTE CRM — Единая встроенная База знаний с иллюстрациями (SSOT, Wave W82)
  *
- * Authority: .agents/THE_HAMMER_MASTER_PROMPT.md & Rule 7 Universal 3-Tier Architecture
- * Tier 3 Studio / Knowledge Hub: 2-pane responsive interactive learning center.
- * Apple HIG: Full mobile responsiveness (390x844), 0px horizontal scroll, touch targets >= 44px.
+ * - Грузится строго через React.lazy (0 КБ в cold-start бандле).
+ * - 11 иллюстрированных разделов с адаптивными SVG-схемами (выноски 1–2–3).
+ * - Клиентский поиск по заголовкам и живым синонимам врача/админа + фильтр по роли.
+ * - Полностью на Dente*-примитивах (ResponsiveModalSurface, DenteSegmented, DenteInput, DenteButton).
+ * - Адаптив 390x844 (>=44px тач-цели, 0px горизонтальный скролл).
  */
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -14,94 +16,134 @@ import {
 	BookOpen,
 	Boxes,
 	Calendar,
+	Compass,
 	CreditCard,
-	FileSpreadsheet,
 	FileText,
-	Flame,
 	Gamepad2,
 	HelpCircle,
 	Keyboard,
 	Network,
-	PhoneCall,
 	Printer,
 	Search,
 	Sparkles,
+	Stethoscope,
 	Wrench,
 	Zap,
 } from "lucide-react";
-import { DenteButton } from "../ui/DenteButton";
-import { DenteInput } from "../ui/DenteInput";
-import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
-import {
-	CLINICAL_GUIDES,
-	ClinicalGuideRenderer,
-	ClinicalHelpHotkeyBadge,
-	GUIDE_CATEGORIES,
-	type ClinicalGuideCategory,
-	type ClinicalGuideTab,
-	getGuideById,
-	searchClinicalGuides,
-} from "../help";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { navigateClinicHash } from "../../router/hashRouteBus";
+import { RoleOnboardingPanel } from "../onboarding/RoleOnboardingPanel";
+import { useAppStore } from "../../store/appStore";
+import { useSettingsStore } from "../../store/settingsStore";
+import { DenteButton, DenteEmptyState, DenteInput, DenteSegmented, ResponsiveModalSurface } from "../ui";
+import {
+	ILLUSTRATED_KB_ARTICLES,
+	KNOWLEDGE_ROLE_FILTERS,
+	type KnowledgeArticleId,
+	type KnowledgeRoleFilter,
+	getKnowledgeArticleById,
+	resolveKnowledgeArticleId,
+	searchKnowledgeArticles,
+} from "../help/knowledgeArticlesData";
+import { IllustratedKnowledgeArticleView } from "../help/helpCatalog/IllustratedKnowledgeArticleView";
+import { ClinicalHelpHotkeyBadge } from "../help/helpCatalog/ClinicalHelpHotkeyBadge";
+import type { ClinicalGuideTab } from "../help/clinicalHelpCatalog";
+
+export type KnowledgeBaseInitialTab = KnowledgeArticleId | ClinicalGuideTab | string;
 
 export interface KnowledgeBaseHubModalProps {
 	readonly isOpen: boolean;
 	readonly onClose: () => void;
-	readonly initialTab?: ClinicalGuideTab;
-	readonly onStartTour?: (trackId?: string) => void;
-	readonly onOpenShortcuts?: () => void;
+	readonly initialTab?: KnowledgeBaseInitialTab | undefined;
+	readonly initialRoleFilter?: KnowledgeRoleFilter | undefined;
+	readonly onStartTour?: ((trackId?: string) => void) | undefined;
+	readonly onOpenShortcuts?: (() => void) | undefined;
+}
+
+function getArticleIcon(id: KnowledgeArticleId) {
+	switch (id) {
+		case "quick_start":
+			return Compass;
+		case "schedule":
+			return Calendar;
+		case "medical_record":
+			return FileText;
+		case "odontogram_plans":
+			return Stethoscope;
+		case "imaging_cbct":
+			return Zap;
+		case "cashbox":
+			return CreditCard;
+		case "warehouse_sanpin":
+			return Boxes;
+		case "dental_lab":
+			return Wrench;
+		case "ai_copilot":
+			return Sparkles;
+		case "lan_backup":
+			return Network;
+		case "analytics_payroll":
+			return BarChart3;
+		default:
+			return BookOpen;
+	}
 }
 
 export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React.memo(({
 	isOpen,
 	onClose,
-	initialTab = "schedule",
+	initialTab = "quick_start",
+	initialRoleFilter = "all",
 	onStartTour,
 	onOpenShortcuts,
 }) => {
-	const [activeTab, setActiveTab] = useState<ClinicalGuideTab>(initialTab);
-	const [selectedCategory, setSelectedCategory] = useState<ClinicalGuideCategory | "all">("all");
+	const resolvedInitialId = resolveKnowledgeArticleId(initialTab);
+	const currentRole = useAppStore((s) => s.selectedWorkspaceRole);
+	const clinicMode = useSettingsStore((s) => s.clinicMode);
+	const [activeArticleId, setActiveArticleId] = useState<KnowledgeArticleId>(resolvedInitialId);
+	const [selectedRole, setSelectedRole] = useState<KnowledgeRoleFilter>(initialRoleFilter);
 	const [searchQuery, setSearchQuery] = useState("");
 	const [mobileView, setMobileView] = useState<"list" | "detail">("list");
 	const searchInputRef = useRef<HTMLInputElement>(null);
 
 	useEffect(() => {
-		if (isOpen) {
-			if (initialTab) {
-				setActiveTab(initialTab);
-			}
-			setSearchQuery("");
-			setSelectedCategory("all");
-			setMobileView("list");
-		}
-	}, [isOpen, initialTab]);
+		if (!isOpen) return;
+		const nextId = resolveKnowledgeArticleId(initialTab);
+		setActiveArticleId(nextId);
+		setSelectedRole(initialRoleFilter);
+		setSearchQuery("");
+		setMobileView(initialTab ? "detail" : "list");
+	}, [isOpen, initialTab, initialRoleFilter]);
 
-	const filteredGuides = useMemo(() => {
-		let list = searchQuery.trim() ? searchClinicalGuides(searchQuery) : CLINICAL_GUIDES;
-		if (selectedCategory !== "all") {
-			list = list.filter((g) => g.category === selectedCategory);
-		}
-		return list;
-	}, [searchQuery, selectedCategory]);
+	const filteredArticles = useMemo(
+		() => searchKnowledgeArticles(searchQuery, selectedRole),
+		[searchQuery, selectedRole],
+	);
 
 	useEffect(() => {
-		if (filteredGuides.length > 0 && !filteredGuides.some((g) => g.id === activeTab)) {
-			const first = filteredGuides[0];
+		if (
+			filteredArticles.length > 0 &&
+			!filteredArticles.some((article) => article.id === activeArticleId)
+		) {
+			const first = filteredArticles[0];
 			if (first) {
-				setActiveTab(first.id);
+				setActiveArticleId(first.id);
 			}
 		}
-	}, [filteredGuides, activeTab]);
+	}, [filteredArticles, activeArticleId]);
 
-	const activeGuideMeta = useMemo(() => getGuideById(activeTab), [activeTab]);
+	const activeArticle = useMemo(
+		() => getKnowledgeArticleById(activeArticleId),
+		[activeArticleId],
+	);
 
-	const nextGuide = useMemo(() => {
-		const currentIndex = CLINICAL_GUIDES.findIndex((g) => g.id === activeTab);
-		if (currentIndex >= 0 && currentIndex < CLINICAL_GUIDES.length - 1) {
-			return CLINICAL_GUIDES[currentIndex + 1];
+	const nextArticle = useMemo(() => {
+		const index = filteredArticles.findIndex((article) => article.id === activeArticle.id);
+		if (index >= 0 && index < filteredArticles.length - 1) {
+			return filteredArticles[index + 1] ?? null;
 		}
 		return null;
-	}, [activeTab]);
+	}, [filteredArticles, activeArticle.id]);
 
 	const handlePrint = () => {
 		if (typeof window !== "undefined") {
@@ -127,37 +169,16 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 		}
 	};
 
-	const getGuideIcon = (id: ClinicalGuideTab) => {
-		switch (id) {
-			case "schedule": return Calendar;
-			case "odontogram": return Sparkles;
-			case "medical_record": return FileText;
-			case "cashier": return CreditCard;
-			case "imaging": return Zap;
-			case "treatment_plans": return FileSpreadsheet;
-			case "dental_lab": return Wrench;
-			case "inventory": return Boxes;
-			case "sanpin": return Flame;
-			case "leads": return PhoneCall;
-			case "lan_mesh": return Network;
-			case "analytics": return BarChart3;
-			default: return BookOpen;
-		}
-	};
-
-	const getTourTrackForGuide = (id: ClinicalGuideTab): string => {
-		switch (id) {
-			case "schedule":
-			case "cashier":
-			case "leads":
-			case "analytics":
-				return "reception_admin";
-			case "imaging":
-				return "imaging_diagnostics";
-			default:
-				return "solo_doctor";
-		}
-	};
+	const roleSegmentOptions = useMemo(
+		() =>
+			KNOWLEDGE_ROLE_FILTERS.map((item) => ({
+				value: item.value,
+				label: item.shortLabel,
+				title: item.label,
+				testId: `kb-role-filter-${item.value}`,
+			})),
+		[],
+	);
 
 	return (
 		<ResponsiveModalSurface
@@ -165,28 +186,20 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 			onClose={onClose}
 			title="Обучение и База знаний DENTE"
 			mobileTitle="База знаний"
-			subtitle="Практическое руководство по всем 12 модулям стоматологической CRM без канцелярита"
+			subtitle="Короткие инструкции со схемами по 11 разделам работы клиники"
 			size="studio"
+			mobilePresentation="fullscreen-sheet"
 			testId="knowledge-base-hub-modal"
-			headerActions={(
+			headerActions={
 				<>
-					<DenteButton
-						type="button"
-						variant="primary"
-						size="md"
-						leftIcon={<Gamepad2 className="w-4 h-4 shrink-0" />}
-						onClick={() => handleLaunchTour(getTourTrackForGuide(activeTab))}
-						title="Запустить интерактивный обучающий квест с подсветкой кнопок"
-					>
-						<span className="hidden md:inline">Интерактивный тренажёр</span>
-					</DenteButton>
 					<DenteButton
 						type="button"
 						variant="secondary"
 						size="sm"
-						leftIcon={<Keyboard size={15} className="text-teal-500" />}
+						leftIcon={<Keyboard className="w-4 h-4 shrink-0" />}
 						onClick={handleOpenShortcutsOverlay}
-						title="Шпаргалка горячих клавиш (?)"
+						title="Открыть список горячих клавиш"
+						data-testid="kb-shortcuts-btn"
 					>
 						<span className="hidden sm:inline">Клавиши</span>
 					</DenteButton>
@@ -194,256 +207,209 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 						type="button"
 						variant="ghost"
 						size="sm"
-						leftIcon={<Printer size={16} />}
+						leftIcon={<Printer className="w-4 h-4 shrink-0" />}
 						onClick={handlePrint}
-						title="Печать текущего руководства"
-						aria-label="Печать руководства"
+						title="Распечатать инструкцию"
+						aria-label="Распечатать инструкцию"
 					/>
 				</>
-			)}
-			footer={(
-				<div className="flex w-full items-center justify-between text-[11px] text-[var(--muted)]">
-					<div className="flex items-center gap-3">
-						<span>Система клинического обучения DENTE</span>
-						<span>•</span>
-						<span className="text-[var(--primary)] font-medium">Справочный центр клиники</span>
+			}
+			footer={
+				<div className="flex w-full flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
+					<div className="flex items-center gap-2">
+						<span>База знаний клиники</span>
+						<span>·</span>
+						<span>{ILLUSTRATED_KB_ARTICLES.length} разделов со схемами</span>
 					</div>
 					<div className="flex items-center gap-2">
-						<kbd className="px-1.5 py-0.5 bg-[var(--paper)] border border-[var(--line)] rounded text-[11px] font-mono">
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							leftIcon={<Gamepad2 className="w-3.5 h-3.5 shrink-0" />}
+							onClick={() => handleLaunchTour(activeArticle.tourTrack)}
+						>
+							Интерактивный тренажёр
+						</DenteButton>
+						<kbd className="hidden sm:inline-block px-1.5 py-0.5 bg-[var(--paper)] border border-[var(--line)] rounded text-xs font-mono">
 							Esc
 						</kbd>
-						<span>закрыть</span>
 					</div>
 				</div>
-			)}
+			}
 		>
-			<div className="flex h-full min-h-0 overflow-hidden">
-					{/* Left Sidebar: Navigation & Guide List */}
-					<aside
-						className={`${
-							mobileView === "detail" ? "hidden" : "flex"
-						} sm:flex w-full sm:w-80 md:w-88 border-r border-[var(--line)] bg-[var(--paper-soft)] flex-col shrink-0 min-h-0 h-full overflow-hidden`}
-					>
-						{/* Search Bar */}
-						<div className="p-3 border-b border-[var(--line)] space-y-2 shrink-0 bg-[var(--paper)]">
-							<DenteInput
-								ref={searchInputRef}
-								type="text"
-								value={searchQuery}
-								onChange={(e) => setSearchQuery(e.target.value)}
-								placeholder="Поиск по темам, кнопкам и клавишам..."
-								leftIcon={<Search size={14} />}
-								onClear={() => setSearchQuery("")}
+			<div className="flex h-full min-h-0 overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--paper)]">
+				{/* Левая колонка: поиск, фильтр по ролям и список статей */}
+				<aside
+					className={`${
+						mobileView === "detail" ? "hidden" : "flex"
+					} sm:flex w-full sm:w-80 md:w-88 border-r border-[var(--line)] bg-[var(--paper-soft)] flex-col shrink-0 min-h-0 h-full overflow-hidden`}
+					data-testid="kb-sidebar"
+				>
+					<div className="p-3 border-b border-[var(--line)] space-y-2.5 shrink-0 bg-[var(--paper)]">
+						<DenteInput
+							ref={searchInputRef}
+							type="text"
+							value={searchQuery}
+							onChange={(e) => setSearchQuery(e.target.value)}
+							placeholder="Например: возврат чека, вычет, снимок"
+							aria-label="Поиск по Базе знаний"
+							leftIcon={<Search className="w-4 h-4 shrink-0" />}
+							onClear={() => setSearchQuery("")}
+							data-testid="kb-search-input"
+						/>
+
+						<DenteSegmented
+							options={roleSegmentOptions}
+							value={selectedRole}
+							onChange={setSelectedRole}
+							size="sm"
+							fullWidth
+							ariaLabel="Фильтр статей по роли"
+						/>
+					</div>
+
+					<div className="flex-1 overflow-y-auto p-2 space-y-1 min-h-0 overscroll-contain">
+						{filteredArticles.length === 0 ? (
+							<DenteEmptyState
+								icon={<HelpCircle className="w-6 h-6" />}
+								title="Статьи не найдены"
+								description={`По запросу «${searchQuery}» ничего не совпало. Попробуйте другое слово или сбросьте фильтр.`}
+								actionLabel="Сбросить поиск"
+								onAction={() => {
+									setSearchQuery("");
+									setSelectedRole("all");
+								}}
 							/>
-
-							{/* Category Filters */}
-							<div className="flex flex-wrap items-center gap-1.5 text-xs">
-								<DenteButton
-									type="button"
-									variant="secondary"
-									size="sm"
-									onClick={() => setSelectedCategory("all")}
-									className={`shrink-0 ${
-										selectedCategory === "all"
-											? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/30 font-semibold"
-											: "text-[var(--muted)] hover:text-[var(--ink)]"
-									}`}
-								>
-									<span>{`Все (${CLINICAL_GUIDES.length})`}</span>
-								</DenteButton>
-								{GUIDE_CATEGORIES.map((cat) => (
+						) : (
+							filteredArticles.map((article) => {
+								const isActive = activeArticle.id === article.id;
+								const Icon = getArticleIcon(article.id);
+								return (
 									<DenteButton
-										key={cat.id}
+										key={article.id}
 										type="button"
-										variant="secondary"
-										size="sm"
-										onClick={() => setSelectedCategory(cat.id)}
-										className={`shrink-0 ${
-											selectedCategory === cat.id
-												? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/30 font-semibold"
-												: "text-[var(--muted)] hover:text-[var(--ink)]"
+										variant={isActive ? "secondary" : "ghost"}
+										size="md"
+										multiline
+										fullWidth
+										onClick={() => {
+											setActiveArticleId(article.id);
+											setMobileView("detail");
+										}}
+										className={`justify-start p-2.5 min-h-[48px] ${
+											isActive
+												? "border-[var(--primary)] bg-[var(--paper)]"
+												: "border-transparent"
 										}`}
+										data-testid={`kb-nav-item-${article.id}`}
 									>
-										<span>{cat.label}</span>
-									</DenteButton>
-								))}
-							</div>
-						</div>
-
-						{/* Guides Scrollable List */}
-						<div className="flex-1 overflow-y-auto p-2 space-y-1 min-h-0 overscroll-contain">
-							{filteredGuides.length === 0 ? (
-								<div className="py-12 text-center text-[var(--muted)] space-y-1">
-									<HelpCircle size={24} className="mx-auto text-[var(--muted)]/50" />
-									<p className="text-xs font-semibold">Ничего не найдено</p>
-									<p className="text-[11px]">Попробуйте другой поисковый запрос</p>
-								</div>
-							) : (
-								<>
-									{filteredGuides.map((guide) => {
-										const isActive = activeTab === guide.id;
-										const Icon = getGuideIcon(guide.id);
-
-										return (
-											<DenteButton
-												key={guide.id}
-												type="button"
-												variant={isActive ? "secondary" : "ghost"}
-												size="md"
-												multiline
-												fullWidth
-												onClick={() => {
-													setActiveTab(guide.id);
-													setMobileView("detail");
-												}}
-												className="justify-start p-2 min-h-[48px]"
-												style={isActive ? { borderColor: "#14b8a6" } : undefined}
+										<div className="flex w-full items-start gap-2.5 text-left min-w-0">
+											<div
+												className={`p-2 rounded-lg shrink-0 mt-0.5 border ${
+													isActive
+														? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/30"
+														: "bg-[var(--paper)] text-[var(--ink-muted)] border-[var(--line)]"
+												}`}
 											>
-												<div className="flex w-full items-start gap-2.5 text-left">
-													<div
-														className={`p-2 rounded-lg shrink-0 mt-0.5 ${
-															isActive
-																? "bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/30"
-																: "bg-[var(--paper)] text-[var(--muted)] border border-[var(--line)]"
+												<Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+											</div>
+
+											<div className="min-w-0 flex-1 space-y-0.5">
+												<div className="flex items-center justify-between gap-2">
+													<span
+														className={`text-xs font-semibold leading-snug ${
+															isActive ? "text-[var(--primary)]" : "text-[var(--ink)]"
 														}`}
 													>
-														<Icon size={16} />
-													</div>
-
-													<div className="min-w-0 flex-1">
-													<div className="flex items-center justify-between gap-1 mb-0.5">
-														<span
-															className={`text-xs font-semibold truncate ${
-																isActive ? "text-teal-700 dark:text-teal-300" : "text-[var(--ink)]"
-															}`}
-														>
-															{guide.shortTitle}
-														</span>
-														<span className="text-xs px-1.5 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)] text-[var(--muted)] shrink-0 font-medium">
-															{guide.badge}
-														</span>
-													</div>
-													<p className="text-xs text-[var(--muted)] line-clamp-2 leading-relaxed">
-														{guide.description}
-													</p>
-
-													{guide.hotkeys && guide.hotkeys.length > 0 && (
-														<div className="mt-1 flex items-center gap-1 flex-wrap">
-															{guide.hotkeys.slice(0, 2).map((key) => (
-																<ClinicalHelpHotkeyBadge key={key} hotkey={key} />
-															))}
-														</div>
-													)}
-													</div>
+														{article.shortTitle}
+													</span>
+													<span className="text-xs text-[var(--ink-muted)] shrink-0">
+														{article.readTimeLabel}
+													</span>
 												</div>
-											</DenteButton>
-										);
-									})}
-									<div className="pt-2 mt-1 border-t border-[var(--line)]">
-										<DenteButton
-											type="button"
-											variant="secondary"
-											size="md"
-											fullWidth
-											leftIcon={<Gamepad2 size={15} />}
-											onClick={() => handleLaunchTour("solo_doctor")}
-											className="bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/30 font-semibold hover:bg-[var(--primary)]/15"
-										>
-											<span>Интерактивный тур врача</span>
-										</DenteButton>
-									</div>
-								</>
-							)}
-						</div>
-					</aside>
-
-					{/* Right Pane: Active Guide Full Content */}
-					<main
-						className={`${
-							mobileView === "list" ? "hidden" : "flex"
-						} sm:flex flex-1 flex-col min-w-0 overflow-hidden bg-[var(--paper)]`}
-					>
-						{/* Mobile Back Button Bar */}
-						<div className="sm:hidden px-4 py-2 border-b border-[var(--line)] bg-[var(--paper-soft)] shrink-0">
-							<DenteButton
-								type="button"
-								variant="secondary"
-								size="sm"
-								leftIcon={<ArrowLeft size={14} />}
-								onClick={() => setMobileView("list")}
-								className="text-teal-600 dark:text-teal-400 font-semibold"
-							>
-								<span>Все разделы руководства</span>
-							</DenteButton>
-						</div>
-
-						{/* Guide Content Header */}
-						{activeGuideMeta && (
-							<div className="p-4 border-b border-[var(--line)] bg-[var(--paper-soft)]/50 shrink-0">
-								<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-									<div>
-										<div className="flex items-center gap-2 mb-1 flex-wrap">
-											<span className="text-xs font-semibold tracking-wider text-[var(--primary)] bg-teal-500/10 px-2 py-0.5 rounded border border-teal-500/20">
-												{activeGuideMeta.badge}
-											</span>
-											{activeGuideMeta.hotkeys && activeGuideMeta.hotkeys.length > 0 && (
-												<div className="flex items-center gap-1">
-													{activeGuideMeta.hotkeys.map((h) => (
-														<ClinicalHelpHotkeyBadge key={h} hotkey={h} />
-													))}
-												</div>
-											)}
+												<p className="m-0 text-xs text-[var(--ink-muted)] line-clamp-2 leading-snug">
+													{article.summary}
+												</p>
+												{article.hotkeys.length > 0 ? (
+													<div className="pt-1 flex items-center gap-1 flex-wrap">
+														{article.hotkeys.slice(0, 2).map((key) => (
+															<ClinicalHelpHotkeyBadge key={key} hotkey={key} />
+														))}
+													</div>
+												) : null}
+											</div>
 										</div>
-										<h2 className="text-base font-bold text-[var(--ink)]">
-											{activeGuideMeta.title}
-										</h2>
-										<p className="text-xs text-[var(--muted)] mt-0.5">
-											{activeGuideMeta.description}
-										</p>
-									</div>
-
-									<DenteButton
-										type="button"
-										variant="secondary"
-										size="md"
-										leftIcon={<Gamepad2 className="w-4 h-4 shrink-0" />}
-										onClick={() => handleLaunchTour(getTourTrackForGuide(activeTab))}
-										className="shrink-0 self-start sm:self-auto"
-									>
-										<span>Тренажёр по разделу</span>
 									</DenteButton>
-								</div>
-							</div>
+								);
+							})
 						)}
+					</div>
+				</aside>
 
-						{/* Guide Scrollable Content Area */}
-						<div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-6 min-h-0 overscroll-contain">
-							<ClinicalGuideRenderer activeTab={activeTab} onLaunchTour={handleLaunchTour} />
+				{/* Правая колонка: иллюстрированная статья */}
+				<main
+					className={`${
+						mobileView === "list" ? "hidden" : "flex"
+					} sm:flex flex-1 flex-col min-w-0 overflow-hidden bg-[var(--paper)]`}
+				>
+					<div className="sm:hidden px-3 py-2 border-b border-[var(--line)] bg-[var(--paper-soft)] shrink-0">
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							leftIcon={<ArrowLeft className="w-4 h-4 shrink-0" />}
+							onClick={() => setMobileView("list")}
+						>
+							Все разделы
+						</DenteButton>
+					</div>
 
-							{/* Bottom Navigation Link to Next Guide */}
-							{nextGuide && (
-								<div className="mt-8 pt-4 border-t border-[var(--line)] flex items-center justify-between">
-									<span className="text-xs text-[var(--muted)]">Следующая тема:</span>
-									<DenteButton
-										type="button"
-										variant="ghost"
-										size="sm"
-										onClick={() => setActiveTab(nextGuide.id)}
-										className="hover:underline"
-									>
-										<span
-											className="inline-flex items-center gap-2 text-xs font-semibold"
-											style={{ color: "var(--primary)" }}
-										>
-											<span>{nextGuide.title}</span>
-											<ArrowRight size={14} />
-										</span>
-									</DenteButton>
-								</div>
-							)}
-						</div>
+					<div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 min-h-0 overscroll-contain">
+						{activeArticle.id === "quick_start" ? (
+							<RoleOnboardingPanel
+								role={currentRole}
+								clinicMode={clinicMode}
+								forceVisible
+								onOpenArticle={(articleId) => {
+									setActiveArticleId(articleId);
+									setMobileView("detail");
+								}}
+								onOpenStep={(step) => {
+									onClose();
+									emitClinicEvent("ui:close-modals");
+									navigateClinicHash({
+										view: step.targetView,
+										...(step.targetSubTab ? { subTab: step.targetSubTab } : {}),
+										preserveParams: true,
+									});
+								}}
+							/>
+						) : null}
 
-					</main>
+						<IllustratedKnowledgeArticleView
+							article={activeArticle}
+							onNavigateComplete={onClose}
+							onLaunchTour={handleLaunchTour}
+						/>
+
+						{nextArticle ? (
+							<div className="pt-4 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-2">
+								<span className="text-xs text-[var(--ink-muted)]">Следующий раздел:</span>
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									rightIcon={<ArrowRight className="w-4 h-4 shrink-0" />}
+									onClick={() => setActiveArticleId(nextArticle.id)}
+									className="text-[var(--primary)]"
+								>
+									{nextArticle.title}
+								</DenteButton>
+							</div>
+						) : null}
+					</div>
+				</main>
 			</div>
 		</ResponsiveModalSurface>
 	);

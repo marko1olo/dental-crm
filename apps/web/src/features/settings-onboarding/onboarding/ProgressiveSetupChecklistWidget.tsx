@@ -3,6 +3,7 @@ import { CheckCircle2, ChevronRight, Circle, Rocket, X } from "lucide-react";
 import type { OnboardingV2ChecklistResponse } from "@dental/shared";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { safeLocalStorageGetItem, safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useAppStore } from "../../../store/appStore";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 import { clientLogger } from "../../../services/logging/clientLogger";
@@ -76,13 +77,18 @@ export const ProgressiveSetupChecklistWidget: React.FC<ProgressiveSetupChecklist
 	const handleNavigateItem = (href: string) => {
 		const normalized = href.replace(/^\/+/, "");
 		if (normalized.startsWith("settings")) {
+			const subTab = normalized.split("/")[1];
 			setCurrentView("settings");
-			if (typeof window !== "undefined") window.location.hash = normalized;
+			navigateClinicHash({
+				view: "settings",
+				...(subTab ? { subTab } : {}),
+				preserveParams: true,
+			});
 			return;
 		}
 		if (normalized === "patients") {
 			setCurrentView("patients");
-			if (typeof window !== "undefined") window.location.hash = "patients";
+			navigateClinicHash({ view: "patients", preserveParams: true });
 			return;
 		}
 		openModal({ kind: "rapid_onboarding" });

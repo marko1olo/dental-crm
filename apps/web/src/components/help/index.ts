@@ -3,6 +3,9 @@
  * Authority: Mandate 8b (Facade <= 30 lines), Mandate 8bf (SSOT)
  */
 export * from "./clinicalHelpCatalog";
+export * from "./knowledgeArticlesData";
+export * from "./illustrations/KnowledgeIllustrations";
+export * from "./helpCatalog/IllustratedKnowledgeArticleView";
 export * from "./helpCatalog/ClinicalHelpHotkeyBadge";
 export * from "./helpCatalog/ClinicalGuideRenderer";
 export * from "./ScheduleGuide";

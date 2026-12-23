@@ -1,9 +1,15 @@
 import React from "react";
-import { CheckCircle2, Play, Sparkles } from "lucide-react";
+import { ArrowUpRight, BookOpen, CheckCircle2, Play, Sparkles } from "lucide-react";
 import { staffRoleLabels } from "../../../workspaceUiLabels";
 import { startDoctorTour } from "../../../components/workspace/DoctorClinicalTrainingTour";
 import { resolveQuestTrackForRole } from "../../../components/workspace/trainingTourModules/questCatalogTracks";
 import type { QuestTrackId } from "../../../components/workspace/trainingTourModules/trainingTourTypes";
+import {
+	type RoleOnboardingStep,
+	getRoleOnboardingTrack,
+} from "../../../components/onboarding/roleOnboardingCatalog";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
+import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../../components/GlobalToast";
 import { DenteBadge, DenteButton, DenteCard, ResponsiveModalSurface } from "../../../components/ui";
@@ -17,227 +23,68 @@ export interface RoleWelcomeProfile {
 	readonly title: string;
 	readonly homeLabel: string;
 	readonly actions: readonly string[];
+	readonly steps: readonly RoleOnboardingStep[];
 	readonly supportsSandbox: boolean;
 	readonly trackId: QuestTrackId;
 }
 
-const ROLE_WELCOME_PROFILES: Readonly<Record<string, RoleWelcomeProfile>> = {
-	owner: {
-		roleId: "owner",
-		title: staffRoleLabels.owner,
-		homeLabel: "Сводка клиники и расписание",
-		actions: [
-			"Проверить профиль клиники, филиалы и прайс-лист",
-			"Настроить приём оплат, кассу и процентные ставки",
-			"Включить автоматическое резервное копирование",
-		],
-		supportsSandbox: true,
-		trackId: "owner",
-	},
-	head_doctor: {
-		roleId: "head_doctor",
-		title: staffRoleLabels.head_doctor,
-		homeLabel: "Расписание и клинический контроль",
-		actions: [
-			"Проверить зубную формулу и шаблоны дневника приёма",
-			"Открыть контроль планов лечения и качества медкарт",
-			"Настроить клинические комплексы и прайс для врачей",
-		],
-		supportsSandbox: true,
-		trackId: "head_doctor",
-	},
-	chief_doctor: {
-		roleId: "chief_doctor",
-		title: staffRoleLabels.head_doctor,
-		homeLabel: "Расписание и клинический контроль",
-		actions: [
-			"Проверить зубную формулу и шаблоны дневника приёма",
-			"Открыть контроль планов лечения и качества медкарт",
-			"Настроить клинические комплексы и прайс для врачей",
-		],
-		supportsSandbox: true,
-		trackId: "head_doctor",
-	},
-	senior_admin: {
-		roleId: "senior_admin",
-		title: staffRoleLabels.senior_admin,
-		homeLabel: "Расписание и стойка администратора",
-		actions: [
-			"Записать пациента через быстрый поиск за 5 секунд",
-			"Принять оплату (нал, карта, СБП или депозит) и закрыть смену",
-			"Управлять листом ожидания и графиком кабинетов",
-		],
-		supportsSandbox: true,
-		trackId: "senior_admin",
-	},
-	admin: {
-		roleId: "admin",
-		title: staffRoleLabels.admin,
-		homeLabel: "Расписание и стойка администратора",
-		actions: [
-			"Записать пациента через быстрый поиск за 5 секунд",
-			"Принять оплату и распечатать договор или справку",
-			"Управлять листом ожидания и подтверждениями визитов",
-		],
-		supportsSandbox: true,
-		trackId: "senior_admin",
-	},
-	manager: {
-		roleId: "manager",
-		title: staffRoleLabels.manager,
-		homeLabel: "Операционная сводка и расписание",
-		actions: [
-			"Контролировать загрузку кресел и расписание смен",
-			"Сверять кассу, оплаты и начисления врачей",
-			"Проверять исполнение планов лечения и остатки склада",
-		],
-		supportsSandbox: true,
-		trackId: "senior_admin",
-	},
-	administrator: {
-		roleId: "administrator",
-		title: staffRoleLabels.administrator,
-		homeLabel: "Расписание стойки",
-		actions: [
-			"Найти пациента по ФИО или телефону через Ctrl+K",
-			"Забронировать визит и распечатать договор",
-			"Провести оплату в кассе и отметить статус приёма",
-		],
-		supportsSandbox: true,
-		trackId: "reception_admin",
-	},
-	registrar: {
-		roleId: "registrar",
-		title: staffRoleLabels.registrar,
-		homeLabel: "Расписание стойки",
-		actions: [
-			"Найти пациента по ФИО или телефону за секунду",
-			"Забронировать слот и оформить первичный договор",
-			"Принять базовую оплату и подтвердить визит",
-		],
-		supportsSandbox: true,
-		trackId: "reception_admin",
-	},
-	doctor: {
-		roleId: "doctor",
-		title: staffRoleLabels.doctor,
-		homeLabel: "Мои приёмы сегодня",
-		actions: [
-			"Выбирать зубы в дуге FDI и фиксировать норму одним действием",
-			"Заполнять дневник голосом или готовыми протоколами",
-			"Сформировать смету, план лечения и отправить в кассу",
-		],
-		supportsSandbox: true,
-		trackId: "doctor",
-	},
-	assistant: {
-		roleId: "assistant",
-		title: staffRoleLabels.assistant,
-		homeLabel: "Расписание моего кабинета",
-		actions: [
-			"Видеть поток пациентов своего кабинета",
-			"Быстро прикреплять снимки и фото к визиту",
-			"Закрывать журналы стерилизации пакетом в конце смены",
-		],
-		supportsSandbox: true,
-		trackId: "assistant",
-	},
-	senior_nurse: {
-		roleId: "senior_nurse",
-		title: staffRoleLabels.senior_nurse,
-		homeLabel: "Склад и журналы стерилизации",
-		actions: [
-			"Принимать накладные и следить за остатками материалов",
-			"Вести журнал автоклавирования пакетно без лишней рутины",
-			"Контролировать заказы и готовность работ в лаборатории",
-		],
-		supportsSandbox: false,
-		trackId: "senior_nurse",
-	},
-	accountant: {
-		roleId: "accountant",
-		title: staffRoleLabels.accountant,
-		homeLabel: "Финансы и кассовые смены",
-		actions: [
-			"Проверять кассовые смены, терминалы и возвраты",
-			"Рассчитывать начисления врачей с учётом лаборатории и авансов",
-			"Выгружать реестры в 1С, ДМС и справки НДФЛ",
-		],
-		supportsSandbox: false,
-		trackId: "accountant",
-	},
-	curator: {
-		roleId: "curator",
-		title: staffRoleLabels.curator,
-		homeLabel: "Воронка планов лечения",
-		actions: [
-			"Презентовать пациенту 3 варианта плана (Эконом, Оптимум, Премиум)",
-			"Согласовывать этапы и рассрочку платежей",
-			"Вести задачи сопровождения и повторных касаний",
-		],
-		supportsSandbox: true,
-		trackId: "curator",
-	},
-	marketer: {
-		roleId: "marketer",
-		title: "Маркетолог",
-		homeLabel: "Лиды и маркетинг",
-		actions: [
-			"Анализировать источники обращений и запись по каналам",
-			"Настраивать рассылки, возвратные визиты и сбор отзывов",
-			"Следить за конверсией рекламы без доступа к врачебной тайне",
-		],
-		supportsSandbox: false,
-		trackId: "marketer",
-	},
-	lab_technician: {
-		roleId: "lab_technician",
-		title: "Зубной техник",
-		homeLabel: "Наряды зуботехнической лаборатории",
-		actions: [
-			"Принимать входящие наряды-заказы с расцветкой и примерочными фото",
-			"Отмечать этапы изготовления и прикреплять файлы",
-			"Передавать готовые работы в клинику",
-		],
-		supportsSandbox: false,
-		trackId: "lab_technician",
-	},
-	dental_technician: {
-		roleId: "dental_technician",
-		title: "Зубной техник",
-		homeLabel: "Наряды зуботехнической лаборатории",
-		actions: [
-			"Принимать входящие наряды-заказы с расцветкой и примерочными фото",
-			"Отмечать этапы изготовления и прикреплять файлы",
-			"Передавать готовые работы в клинику",
-		],
-		supportsSandbox: false,
-		trackId: "lab_technician",
-	},
-	call_center_operator: {
-		roleId: "call_center_operator",
-		title: "Оператор колл-центра",
-		homeLabel: "Обращения и запись на приём",
-		actions: [
-			"Принимать входящие обращения и записывать пациентов в расписание",
-			"Подтверждать предстоящие визиты и вести переписку",
-			"Передавать сложные клинические вопросы куратору без доступа к медкартам",
-		],
-		supportsSandbox: false,
-		trackId: "reception_admin",
-	},
-	system_admin: {
-		roleId: "system_admin",
-		title: "Системный администратор",
-		homeLabel: "Оборудование, рабочие места и бэкапы",
-		actions: [
-			"Управлять паспортами ПК, ККТ, принтерами и визиографами",
-			"Хранить ключи интеграций в шифрованном сейфе и тестировать связь",
-			"Контролировать резервные копии и здоровье очередей",
-		],
-		supportsSandbox: false,
-		trackId: "system_admin",
-	},
+const SANDBOX_ENABLED_ROLES = new Set([
+	"owner",
+	"head_doctor",
+	"chief_doctor",
+	"senior_admin",
+	"admin",
+	"manager",
+	"administrator",
+	"registrar",
+	"doctor",
+	"solo_doctor",
+	"assistant",
+	"curator",
+]);
+
+const ROLE_HOME_LABELS: Readonly<Record<string, string>> = {
+	solo_doctor: "Мои приёмы и расписание",
+	owner: "Сводка клиники и расписание",
+	head_doctor: "Расписание и клинический контроль",
+	chief_doctor: "Расписание и клинический контроль",
+	senior_admin: "Расписание и стойка администратора",
+	admin: "Расписание и стойка администратора",
+	manager: "Операционная сводка и расписание",
+	administrator: "Расписание стойки",
+	registrar: "Расписание стойки",
+	doctor: "Мои приёмы сегодня",
+	assistant: "Расписание моего кабинета",
+	senior_nurse: "Склад и журнал автоклавирования",
+	accountant: "Финансы и кассовые смены",
+	curator: "Планы лечения и сопровождение",
+	marketer: "Обращения и рассылки",
+	lab_technician: "Наряды зуботехнической лаборатории",
+	dental_technician: "Наряды зуботехнической лаборатории",
+	call_center_operator: "Обращения и запись на приём",
+	system_admin: "Оборудование, рабочие места и копии",
+};
+
+const ROLE_TITLES: Readonly<Record<string, string>> = {
+	solo_doctor: "Соло-врач",
+	owner: staffRoleLabels.owner,
+	head_doctor: staffRoleLabels.head_doctor,
+	chief_doctor: staffRoleLabels.head_doctor,
+	senior_admin: staffRoleLabels.senior_admin,
+	admin: staffRoleLabels.admin,
+	manager: staffRoleLabels.manager,
+	administrator: staffRoleLabels.administrator,
+	registrar: staffRoleLabels.registrar,
+	doctor: staffRoleLabels.doctor,
+	assistant: staffRoleLabels.assistant,
+	senior_nurse: staffRoleLabels.senior_nurse,
+	accountant: staffRoleLabels.accountant,
+	curator: staffRoleLabels.curator,
+	marketer: "Маркетолог",
+	lab_technician: "Зубной техник",
+	dental_technician: "Зубной техник",
+	call_center_operator: "Оператор колл-центра",
+	system_admin: "Системный администратор",
 };
 
 export function resolveRoleWelcomeProfile(
@@ -245,33 +92,21 @@ export function resolveRoleWelcomeProfile(
 	clinicMode?: string | null,
 ): RoleWelcomeProfile {
 	const normalized = role?.trim().toLowerCase() || "doctor";
-	if (normalized === "doctor" && clinicMode === "solo_doctor") {
-		return {
-			roleId: "solo_doctor",
-			title: "Соло-врач",
-			homeLabel: "Мои приёмы и расписание",
-			actions: [
-				"Быстрая запись и приём без обязательных ассистентов",
-				"Зубная формула с нормой по умолчанию и голосовой дневник",
-				"Экспресс-касса со смешанной оплатой без лишних полей",
-			],
-			supportsSandbox: true,
-			trackId: "solo_doctor",
-		};
-	}
-	const found = ROLE_WELCOME_PROFILES[normalized];
-	if (found) return found;
+	const isSolo =
+		normalized === "solo_doctor" ||
+		((clinicMode === "solo_doctor" || clinicMode === "one_chair") &&
+			(normalized === "doctor" || normalized === "owner"));
+	const roleId = isSolo ? "solo_doctor" : normalized;
+	const track = getRoleOnboardingTrack(roleId, clinicMode);
+
 	return {
-		roleId: normalized,
-		title: "Сотрудник клиники",
-		homeLabel: "Рабочая область DENTE",
-		actions: [
-			"Изучить основные разделы вашей роли за 60 секунд",
-			"Освоить быстрые клавиши и поиск через Ctrl+K",
-			"Приступить к работе без лишних переключений",
-		],
-		supportsSandbox: false,
-		trackId: resolveQuestTrackForRole(normalized, clinicMode),
+		roleId,
+		title: ROLE_TITLES[roleId] ?? track.roleLabel,
+		homeLabel: ROLE_HOME_LABELS[roleId] ?? "Рабочая область DENTE",
+		actions: track.steps.map((step) => `${step.title} — ${step.description}`),
+		steps: track.steps,
+		supportsSandbox: SANDBOX_ENABLED_ROLES.has(roleId),
+		trackId: resolveQuestTrackForRole(roleId, clinicMode),
 	};
 }
 
@@ -324,6 +159,23 @@ export const RoleWelcomeSheet: React.FC<RoleWelcomeSheetProps> = ({
 		onClose();
 	};
 
+	const handleOpenStep = (step: RoleOnboardingStep) => {
+		navigateClinicHash({
+			view: step.targetView,
+			...(step.targetSubTab ? { subTab: step.targetSubTab } : {}),
+			preserveParams: true,
+		});
+		onClose();
+	};
+
+	const handleOpenArticle = (step: RoleOnboardingStep) => {
+		onClose();
+		useModalOrchestratorStore.getState().openStudio({
+			kind: "knowledge_base",
+			initialTab: step.articleId,
+		});
+	};
+
 	const footer = (
 		<div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 w-full">
 			<DenteButton
@@ -334,7 +186,7 @@ export const RoleWelcomeSheet: React.FC<RoleWelcomeSheetProps> = ({
 				className="max-sm:w-full"
 				data-testid="role-welcome-familiar-btn"
 			>
-				Я уже знаком с DENTE
+				Скрыть подсказки
 			</DenteButton>
 			<DenteButton
 				variant="primary"
@@ -345,7 +197,7 @@ export const RoleWelcomeSheet: React.FC<RoleWelcomeSheetProps> = ({
 				className="max-sm:w-full"
 				data-testid="role-welcome-start-tour-btn"
 			>
-				{profile.supportsSandbox ? "Пройти на учебной карточке" : "Пройти тур (60 сек)"}
+				{profile.supportsSandbox ? "Открыть учебную карточку" : "Перейти к работе"}
 			</DenteButton>
 		</div>
 	);
@@ -354,9 +206,9 @@ export const RoleWelcomeSheet: React.FC<RoleWelcomeSheetProps> = ({
 		<ResponsiveModalSurface
 			open={open}
 			onClose={() => void handleAlreadyFamiliar()}
-			title={staffName ? `Добро пожаловать, ${staffName}` : `Добро пожаловать · ${profile.title}`}
+			title={staffName ? `Добро пожаловать, ${staffName}` : `С чего начать · ${profile.title}`}
 			subtitle={`Стартовый экран: ${profile.homeLabel}`}
-			size="md"
+			size="lg"
 			testId="role-welcome-sheet"
 			headerActions={<DenteBadge tone="accent">{profile.title}</DenteBadge>}
 			footer={footer}
@@ -364,26 +216,60 @@ export const RoleWelcomeSheet: React.FC<RoleWelcomeSheetProps> = ({
 			<div className="space-y-3" data-testid="role-welcome-body">
 				<DenteCard
 					padding="md"
-					title="3 главных действия вашей роли"
-					subtitle="Короткий интерактивный гид покажет ключевые кнопки прямо в интерфейсе"
+					title={`${profile.steps.length} шага для вашей роли`}
+					subtitle="Открывайте нужный экран сразу или посмотрите короткую инструкцию со схемой"
 				>
-					<ul className="m-0 p-0 list-none space-y-2.5">
-						{profile.actions.map((action, idx) => (
-							<li key={action} className="flex items-start gap-2.5 text-sm text-[var(--ink)]">
-								<CheckCircle2 className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" />
-								<span>
-									<strong className="font-semibold">{idx + 1}.</strong> {action}
-								</span>
+					<ol className="m-0 p-0 list-none space-y-2.5">
+						{profile.steps.map((step, idx) => (
+							<li
+								key={step.id}
+								data-testid={`role-welcome-step-${step.id}`}
+								className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-3 space-y-2"
+							>
+								<div className="flex items-start gap-2.5">
+									<CheckCircle2 className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" aria-hidden="true" />
+									<div className="min-w-0 flex-1 space-y-0.5">
+										<div className="text-sm font-semibold text-[var(--ink)]">
+											{idx + 1}. {step.title}
+										</div>
+										<p className="m-0 text-xs text-[var(--ink-muted)] leading-relaxed">
+											{step.description}
+										</p>
+									</div>
+								</div>
+								<div className="flex flex-wrap items-center gap-2 pl-6">
+									<DenteButton
+										type="button"
+										variant="secondary"
+										size="sm"
+										onClick={() => handleOpenStep(step)}
+										rightIcon={<ArrowUpRight className="w-3.5 h-3.5 shrink-0" />}
+										data-testid={`role-welcome-open-${step.id}`}
+									>
+										Открыть
+									</DenteButton>
+									<DenteButton
+										type="button"
+										variant="ghost"
+										size="sm"
+										onClick={() => handleOpenArticle(step)}
+										leftIcon={<BookOpen className="w-3.5 h-3.5 shrink-0" />}
+										className="text-[var(--primary)]"
+										data-testid={`role-welcome-help-${step.id}`}
+									>
+										Как это работает
+									</DenteButton>
+								</div>
 							</li>
 						))}
-					</ul>
+					</ol>
 				</DenteCard>
 
 				{profile.supportsSandbox ? (
-					<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-[var(--ink-2)]">
-						<Sparkles className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" />
+					<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-[var(--ink-muted)]">
+						<Sparkles className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" aria-hidden="true" />
 						<span>
-							Учебная карточка создаёт пробного пациента отдельно от кассы, зарплаты и отчётов. Её можно удалить в любой момент.
+							Учебная карточка создаёт пробного пациента отдельно от кассы и отчётов. Её можно удалить в любой момент.
 						</span>
 					</div>
 				) : null}

@@ -1,71 +1,33 @@
 /**
- * DENTE CRM — Contextual Clinical Help Drawer (Slide-Over)
- *
- * Authority: .agents/THE_HAMMER_MASTER_PROMPT.md & Rule 7 Universal 3-Tier Architecture
- * Tier 2 Warm Context: 1-click on-demand slide-over drawer, 0 blocking popups on load.
- * Mandate 8l: Red Team Knowledge Base Hub & Component Wiki
- *
- * Features:
- * - 12 Core Clinical Guides (Schedule, Odontogram, Diary, Cashier, 3D CT, Treatment Plans, Lab, Warehouse, SanPiN, Leads, LAN Mesh, Analytics)
- * - Category filter chips & Real-time search across all guides
- * - 1-Click Game Quest Tour trigger (dente:start-doctor-tour)
- * - 1-Click access to Keyboard Shortcuts overlay (? / F1)
- * - 1-Click expand to Fullscreen Knowledge Base Hub
+ * DENTE CRM — Контекстная шторка Базы знаний (Reuse-First обёртка поверх единого SSOT, Wave W82).
+ * Использует тот же каталог ILLUSTRATED_KB_ARTICLES и рендерер IllustratedKnowledgeArticleView,
+ * без дублирования контента и без раздувания бандла.
  */
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import {
-	BarChart3,
-	BookOpen,
-	Boxes,
-	Calendar,
-	CreditCard,
-	Expand,
-	FileSpreadsheet,
-	FileText,
-	Flame,
-	Gamepad2,
-	HelpCircle,
-	Keyboard,
-	Network,
-	PhoneCall,
-	Printer,
-	Search,
-	Sparkles,
-	Wrench,
-	Zap,
-} from "lucide-react";
-import {
-	CLINICAL_GUIDES,
-	GUIDE_CATEGORIES,
-	AnalyticsReportsGuide,
-	CashierGuide,
-	type ClinicalGuideCategory,
-	type ClinicalGuideTab,
-	DentalLabGuide,
-	Imaging3DGuide,
-	InventoryWarehouseGuide,
-	LanMeshGuide,
-	LeadsTelephonyGuide,
-	MedicalRecordGuide,
-	OdontogramGuide,
-	SanPiNAutoclaveGuide,
-	ScheduleGuide,
-	TreatmentPlansGuide,
-	searchClinicalGuides,
-} from "../help";
-import { GuidanceCheatSheet } from "../guidance/GuidanceCheatSheet";
-import { useUiSurfaceStore } from "../../store/uiSurfaceStore";
+import { BookOpen, Expand, HelpCircle, Keyboard, Printer, Search } from "lucide-react";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
-import { DenteButton, DenteDrawer, DenteInput, DenteSelect } from "../ui";
+import { useUiSurfaceStore } from "../../store/uiSurfaceStore";
+import { GuidanceCheatSheet } from "../guidance/GuidanceCheatSheet";
+import {
+	KNOWLEDGE_ROLE_FILTERS,
+	type KnowledgeArticleId,
+	type KnowledgeRoleFilter,
+	getKnowledgeArticleById,
+	resolveKnowledgeArticleId,
+	searchKnowledgeArticles,
+} from "../help/knowledgeArticlesData";
+import { IllustratedKnowledgeArticleView } from "../help/helpCatalog/IllustratedKnowledgeArticleView";
+import type { ClinicalGuideTab } from "../help/clinicalHelpCatalog";
+import { DenteButton, DenteDrawer, DenteEmptyState, DenteInput, DenteSegmented } from "../ui";
 
 export interface HelpDrawerProps {
 	readonly isOpen: boolean;
 	readonly onClose: () => void;
-	readonly initialTab?: ClinicalGuideTab;
-	readonly onOpenShortcutsModal?: () => void;
-	readonly onOpenKnowledgeHub?: () => void;
+	readonly initialTab?: ClinicalGuideTab | KnowledgeArticleId | string | undefined;
+	readonly onOpenShortcutsModal?: (() => void) | undefined;
+	readonly onOpenKnowledgeHub?: (() => void) | undefined;
 }
 
 export const HelpDrawer: React.FC<HelpDrawerProps> = React.memo(({
@@ -75,46 +37,43 @@ export const HelpDrawer: React.FC<HelpDrawerProps> = React.memo(({
 	onOpenShortcutsModal,
 	onOpenKnowledgeHub,
 }) => {
-	const [activeTab, setActiveTab] = useState<ClinicalGuideTab>(initialTab);
-	const [selectedCategory, setSelectedCategory] = useState<ClinicalGuideCategory | "all">("all");
+	const [activeArticleId, setActiveArticleId] = useState<KnowledgeArticleId>(() =>
+		resolveKnowledgeArticleId(initialTab),
+	);
+	const [selectedRole, setSelectedRole] = useState<KnowledgeRoleFilter>("all");
 	const [searchQuery, setSearchQuery] = useState("");
 	const searchInputRef = useRef<HTMLInputElement>(null);
 
-	// Sync activeTab when initialTab changes or drawer opens
 	useEffect(() => {
-		if (isOpen) {
-			if (initialTab) {
-				setActiveTab(initialTab);
-			}
-			setSearchQuery("");
-			setSelectedCategory("all");
-		}
+		if (!isOpen) return;
+		setActiveArticleId(resolveKnowledgeArticleId(initialTab));
+		setSearchQuery("");
+		setSelectedRole("all");
 	}, [isOpen, initialTab]);
 
-	// Filter guides based on search query and category
-	const filteredGuides = useMemo(() => {
-		let list = searchQuery.trim() ? searchClinicalGuides(searchQuery) : CLINICAL_GUIDES;
+	const filteredArticles = useMemo(
+		() => searchKnowledgeArticles(searchQuery, selectedRole),
+		[searchQuery, selectedRole],
+	);
 
-		if (selectedCategory !== "all") {
-			list = list.filter((g) => g.category === selectedCategory);
-		}
-
-		return list;
-	}, [searchQuery, selectedCategory]);
-
-	// Auto-select tab if activeTab is not in filtered list
 	useEffect(() => {
-		if (filteredGuides.length > 0 && !filteredGuides.some((g) => g.id === activeTab)) {
-			const first = filteredGuides[0];
+		if (
+			filteredArticles.length > 0 &&
+			!filteredArticles.some((article) => article.id === activeArticleId)
+		) {
+			const first = filteredArticles[0];
 			if (first) {
-				setActiveTab(first.id);
+				setActiveArticleId(first.id);
 			}
 		}
-	}, [filteredGuides, activeTab]);
+	}, [filteredArticles, activeArticleId]);
 
-	const isFullScreenStudioActive = useUiSurfaceStore(
-		(s) => s.isFullScreenStudioActive,
+	const activeArticle = useMemo(
+		() => getKnowledgeArticleById(activeArticleId),
+		[activeArticleId],
 	);
+
+	const isFullScreenStudioActive = useUiSurfaceStore((s) => s.isFullScreenStudioActive);
 	const hasPrimaryModal = useUiSurfaceStore((s) => s.hasPrimaryModal);
 
 	useEffect(() => {
@@ -136,47 +95,29 @@ export const HelpDrawer: React.FC<HelpDrawerProps> = React.memo(({
 		if (onOpenKnowledgeHub) {
 			onOpenKnowledgeHub();
 		} else {
-			useModalOrchestratorStore.getState().openStudio({ kind: "knowledge_base" });
+			useModalOrchestratorStore.getState().openStudio({
+				kind: "knowledge_base",
+				initialTab: activeArticle.id,
+			});
 		}
 	};
 
-	const getGuideIcon = (id: ClinicalGuideTab) => {
-		switch (id) {
-			case "schedule":
-				return Calendar;
-			case "odontogram":
-				return Sparkles;
-			case "medical_record":
-				return FileText;
-			case "cashier":
-				return CreditCard;
-			case "imaging":
-				return Zap;
-			case "treatment_plans":
-				return FileSpreadsheet;
-			case "dental_lab":
-				return Wrench;
-			case "inventory":
-				return Boxes;
-			case "sanpin":
-				return Flame;
-			case "leads":
-				return PhoneCall;
-			case "lan_mesh":
-				return Network;
-			case "analytics":
-				return BarChart3;
-			default:
-				return BookOpen;
-		}
-	};
+	const roleOptions = useMemo(
+		() =>
+			KNOWLEDGE_ROLE_FILTERS.map((item) => ({
+				value: item.value,
+				label: item.shortLabel,
+				title: item.label,
+			})),
+		[],
+	);
 
 	return (
 		<DenteDrawer
 			open={isOpen && !isFullScreenStudioActive}
 			onClose={onClose}
-			title="Справка и инструкции"
-			subtitle="Короткие памятки по каждому разделу программы"
+			title="База знаний и справка"
+			subtitle="Иллюстрированные инструкции по разделам программы"
 			panelClassName="w-full max-w-3xl"
 			testId="help-drawer"
 			headerActions={
@@ -186,9 +127,9 @@ export const HelpDrawer: React.FC<HelpDrawerProps> = React.memo(({
 						variant="ghost"
 						size="sm"
 						onClick={handleOpenHub}
-						title="Открыть базу знаний на весь экран"
+						title="Открыть Базу знаний на весь экран"
 						aria-label="Развернуть на весь экран"
-						leftIcon={<Expand className="w-4 h-4" />}
+						leftIcon={<Expand className="w-4 h-4 shrink-0" />}
 					/>
 					<DenteButton
 						type="button"
@@ -197,39 +138,23 @@ export const HelpDrawer: React.FC<HelpDrawerProps> = React.memo(({
 						onClick={handlePrint}
 						title="Распечатать эту памятку"
 						aria-label="Распечатать памятку"
-						leftIcon={<Printer className="w-4 h-4" />}
+						leftIcon={<Printer className="w-4 h-4 shrink-0" />}
 					/>
 				</>
 			}
 			footer={
-				<div className="w-full flex flex-wrap items-center justify-between gap-2 text-[11px]">
-					<div className="flex items-center gap-2">
-						<DenteButton
-							type="button"
-							variant="ghost"
-							size="sm"
-							onClick={handleOpenHub}
-							className="text-[var(--primary)]"
-							leftIcon={<BookOpen className="w-3.5 h-3.5" />}
-						>
-							Открыть базу знаний
-						</DenteButton>
-						<DenteButton
-							type="button"
-							variant="ghost"
-							size="sm"
-							onClick={() => {
-								onClose();
-								emitClinicEvent("ui:start-doctor-tour");
-							}}
-							className="text-[var(--primary)]"
-							leftIcon={<Gamepad2 className="w-3.5 h-3.5" />}
-						>
-							Интерактивный тур
-						</DenteButton>
-					</div>
-					<div className="flex items-center gap-1.5 text-[var(--muted)]">
-						<kbd className="px-1.5 py-0.5 bg-[var(--paper)] border border-[var(--line)] rounded text-[10px] font-mono">
+				<div className="w-full flex flex-wrap items-center justify-between gap-2 text-xs">
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={handleOpenHub}
+						leftIcon={<BookOpen className="w-3.5 h-3.5 shrink-0" />}
+					>
+						Открыть на весь экран
+					</DenteButton>
+					<div className="flex items-center gap-1.5 text-[var(--ink-muted)]">
+						<kbd className="px-1.5 py-0.5 bg-[var(--paper)] border border-[var(--line)] rounded text-xs font-mono">
 							Esc
 						</kbd>
 						<span>закрыть</span>
@@ -237,49 +162,22 @@ export const HelpDrawer: React.FC<HelpDrawerProps> = React.memo(({
 				</div>
 			}
 		>
-			<div className="space-y-3" data-testid="help-drawer-content">
-				{/* Compact 2-Row Filter & Section Navigation */}
-				<div className="pb-2.5 border-b border-[var(--line-strong)] space-y-2">
-					<div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_184px_auto_auto] items-center gap-2">
+			<div className="space-y-4" data-testid="help-drawer-content">
+				<div className="pb-3 border-b border-[var(--line)] space-y-2.5">
+					<div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
 						<DenteInput
 							ref={searchInputRef}
 							type="text"
 							value={searchQuery}
 							onChange={(e) => setSearchQuery(e.target.value)}
 							onClear={() => setSearchQuery("")}
-							leftIcon={<Search className="w-4 h-4" />}
-							placeholder="Например: кариес, сплит, КТ, стерилизация"
-							containerClassName="!w-full min-w-0"
+							leftIcon={<Search className="w-4 h-4 shrink-0" />}
+							placeholder="Например: возврат чека, вычет, снимок"
+							aria-label="Поиск по справке"
+							containerClassName="flex-1 min-w-0"
 						/>
 
-						<DenteSelect
-							ariaLabel="Категория руководств"
-							value={selectedCategory}
-							onChange={(val) => setSelectedCategory(val as ClinicalGuideCategory | "all")}
-							className="!w-full min-w-0 [&_button]:h-9 [&_button]:text-xs"
-							options={[
-								{ value: "all", label: `Все разделы (${CLINICAL_GUIDES.length})` },
-								...GUIDE_CATEGORIES.map((cat) => ({ value: cat.id, label: cat.label })),
-							]}
-						/>
-
-						{/* Interactive Game Tour Button */}
-						<DenteButton
-							type="button"
-							variant="secondary"
-							size="md"
-							onClick={() => {
-								onClose();
-								emitClinicEvent("ui:start-doctor-tour");
-							}}
-							title="Запустить интерактивное обучение с подсветкой кнопок"
-							className="shrink-0"
-							leftIcon={<Gamepad2 className="w-3.5 h-3.5 text-[var(--primary)]" />}
-						>
-							<span className="hidden sm:inline">Обучение</span>
-						</DenteButton>
-
-						{onOpenShortcutsModal && (
+						{onOpenShortcutsModal ? (
 							<DenteButton
 								type="button"
 								variant="secondary"
@@ -288,83 +186,71 @@ export const HelpDrawer: React.FC<HelpDrawerProps> = React.memo(({
 									onClose();
 									onOpenShortcutsModal();
 								}}
-								title="Открыть шпаргалку горячих клавиш (?)"
+								leftIcon={<Keyboard className="w-4 h-4 shrink-0" />}
 								className="shrink-0"
-								leftIcon={<Keyboard className="w-3.5 h-3.5 text-[var(--primary)]" />}
-								rightIcon={
-									<kbd className="px-1.5 py-0.2 bg-[var(--paper-soft)] rounded border border-[var(--line)] text-[10px] font-mono font-bold">
-										?
-									</kbd>
-								}
 							>
-								<span className="hidden sm:inline">Клавиши</span>
+								Клавиши
 							</DenteButton>
-						)}
+						) : null}
 					</div>
 
-					{/* Navigation Tabs: Clean 2x6 grid on desktop, no orphan 3rd row */}
-					<div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-1.5 text-xs">
-						{filteredGuides.map((guide) => {
-							const isActive = activeTab === guide.id;
-							const Icon = getGuideIcon(guide.id);
+					<DenteSegmented
+						options={roleOptions}
+						value={selectedRole}
+						onChange={setSelectedRole}
+						size="sm"
+						fullWidth
+						ariaLabel="Фильтр справки по роли"
+					/>
 
+					<div className="flex flex-wrap gap-1.5">
+						{filteredArticles.map((article) => {
+							const isActive = activeArticle.id === article.id;
 							return (
 								<DenteButton
-									key={guide.id}
+									key={article.id}
 									type="button"
-									variant={isActive ? "primary" : "secondary"}
+									variant={isActive ? "secondary" : "ghost"}
 									size="sm"
-									onClick={() => setActiveTab(guide.id)}
-									className="w-full justify-start px-2.5"
-									leftIcon={<Icon className="w-3.5 h-3.5" />}
+									onClick={() => setActiveArticleId(article.id)}
+									className={
+										isActive
+											? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+											: "text-[var(--ink-muted)]"
+									}
 								>
-									{guide.shortTitle}
+									{article.shortTitle}
 								</DenteButton>
 							);
 						})}
 					</div>
 				</div>
 
-				{/* Drawer Body — Active Guide Content */}
-				<div className="space-y-4">
-					{filteredGuides.length === 0 ? (
-						<div className="py-12 text-center text-[var(--muted)] space-y-2">
-							<HelpCircle size={28} className="mx-auto text-[var(--muted)]/50" />
-							<p className="font-semibold text-xs text-[var(--ink)]">По этому запросу ничего не нашли</p>
-							<p className="text-[11px]">Запрос «{searchQuery}» не совпал ни с одной инструкцией. Попробуйте другое слово или сбросьте фильтр.</p>
-							{(searchQuery || selectedCategory !== "all") && (
-								<DenteButton
-									type="button"
-									variant="secondary"
-									size="sm"
-									onClick={() => {
-										setSearchQuery("");
-										setSelectedCategory("all");
-									}}
-								>
-									Сбросить поиск
-								</DenteButton>
-							)}
-						</div>
-					) : (
-						<>
-							{activeTab === "schedule" && <ScheduleGuide />}
-							{activeTab === "odontogram" && <OdontogramGuide />}
-							{activeTab === "medical_record" && <MedicalRecordGuide />}
-							{activeTab === "cashier" && <CashierGuide />}
-							{activeTab === "imaging" && <Imaging3DGuide />}
-							{activeTab === "treatment_plans" && <TreatmentPlansGuide />}
-							{activeTab === "dental_lab" && <DentalLabGuide />}
-							{activeTab === "inventory" && <InventoryWarehouseGuide />}
-							{activeTab === "sanpin" && <SanPiNAutoclaveGuide />}
-							{activeTab === "leads" && <LeadsTelephonyGuide />}
-							{activeTab === "lan_mesh" && <LanMeshGuide />}
-							{activeTab === "analytics" && <AnalyticsReportsGuide />}
-						</>
-					)}
-					<div className="pt-2">
-						<GuidanceCheatSheet onOpenFullModal={onOpenShortcutsModal} />
-					</div>
+				{filteredArticles.length === 0 ? (
+					<DenteEmptyState
+						icon={<HelpCircle className="w-6 h-6" />}
+						title="Инструкции не найдены"
+						description={`По запросу «${searchQuery}» ничего не совпало. Попробуйте другое слово или сбросьте фильтр.`}
+						actionLabel="Сбросить поиск"
+						onAction={() => {
+							setSearchQuery("");
+							setSelectedRole("all");
+						}}
+					/>
+				) : (
+					<IllustratedKnowledgeArticleView
+						article={activeArticle}
+						compact
+						onNavigateComplete={onClose}
+						onLaunchTour={(trackId) => {
+							onClose();
+							emitClinicEvent("ui:start-doctor-tour", trackId ? { trackId } : undefined);
+						}}
+					/>
+				)}
+
+				<div className="pt-2">
+					<GuidanceCheatSheet onOpenFullModal={onOpenShortcutsModal} />
 				</div>
 			</div>
 		</DenteDrawer>

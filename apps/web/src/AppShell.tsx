@@ -174,6 +174,24 @@ function GlobalKeyboardShortcuts() {
 			},
 		},
 		{
+			id: "global-knowledge-base-f1",
+			combo: "f1",
+			scope: "global",
+			allowInInputs: true,
+			title: "База знаний с иллюстрациями",
+			description: "Открыть инструкцию для текущего раздела программы (F1).",
+			category: "global",
+			context: "Везде",
+			displayKeys: ["F1"],
+			handler: () => {
+				const currentView = useAppStore.getState().currentView;
+				useModalOrchestratorStore.getState().openStudio({
+					kind: "knowledge_base",
+					initialTab: currentView || "quick_start",
+				});
+			},
+		},
+		{
 			id: "global-shortcuts-cheatsheet",
 			combo: "shift+?",
 			scope: "global",

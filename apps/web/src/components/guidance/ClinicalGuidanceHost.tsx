@@ -13,10 +13,9 @@
  * - Event-bus decoupled integration (dente:open-shortcuts-overlay, dente:open-help, dente:close-modals)
  */
 
-import React, { useEffect, useRef } from "react";
+import React, { Suspense, useEffect, useRef } from "react";
+import { lazyWithRetry } from "../../lib/lazyWithRetry";
 import { useAppStore } from "../../store/appStore";
-import { HelpDrawer } from "../common/HelpDrawer";
-import type { ClinicalGuideTab } from "../help";
 import { DoctorClinicalTrainingTour } from "../workspace/DoctorClinicalTrainingTour";
 import { ClinicalGuidanceModal } from "./ClinicalGuidanceModal";
 import { useShallow } from "zustand/react/shallow";
@@ -27,6 +26,10 @@ import { getCachedActiveStaffUser } from "../../lib/offlineStorage";
 import { useWorkspaceProfile } from "../../hooks/useWorkspaceProfile";
 import { useOnboardingMyProgressQuery } from "../../features/settings-onboarding/onboarding/useOnboardingV2Queries";
 import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
+
+const HelpDrawer = lazyWithRetry(() =>
+	import("../common/HelpDrawer").then((m) => ({ default: m.HelpDrawer })),
+);
 
 export const ClinicalGuidanceHost: React.FC = React.memo(() => {
 	const {
@@ -80,7 +83,7 @@ export const ClinicalGuidanceHost: React.FC = React.memo(() => {
 
 		const handleOpenHelp = (detail: unknown) => {
 			if (detail && typeof detail === "object" && "tab" in detail && typeof detail.tab === "string") {
-				setActiveHelpDrawerTab(detail.tab as ClinicalGuideTab);
+				setActiveHelpDrawerTab(detail.tab);
 			}
 			setShortcutsModalOpen(false);
 			setHelpDrawerOpen(true);
@@ -116,22 +119,26 @@ export const ClinicalGuidanceHost: React.FC = React.memo(() => {
 				}}
 			/>
 
-			<HelpDrawer
-				isOpen={isHelpDrawerOpen}
-				onClose={() => setHelpDrawerOpen(false)}
-				initialTab={activeHelpDrawerTab as ClinicalGuideTab}
-				onOpenShortcutsModal={() => {
-					setHelpDrawerOpen(false);
-					setShortcutsModalOpen(true);
-				}}
-				onOpenKnowledgeHub={() => {
-					setHelpDrawerOpen(false);
-					useModalOrchestratorStore.getState().openStudio({
-						kind: "knowledge_base",
-						initialTab: (activeHelpDrawerTab as ClinicalGuideTab) || "schedule",
-					});
-				}}
-			/>
+			{isHelpDrawerOpen ? (
+				<Suspense fallback={null}>
+					<HelpDrawer
+						isOpen={isHelpDrawerOpen}
+						onClose={() => setHelpDrawerOpen(false)}
+						initialTab={activeHelpDrawerTab || "quick_start"}
+						onOpenShortcutsModal={() => {
+							setHelpDrawerOpen(false);
+							setShortcutsModalOpen(true);
+						}}
+						onOpenKnowledgeHub={() => {
+							setHelpDrawerOpen(false);
+							useModalOrchestratorStore.getState().openStudio({
+								kind: "knowledge_base",
+								initialTab: activeHelpDrawerTab || "quick_start",
+							});
+						}}
+					/>
+				</Suspense>
+			) : null}
 
 			<DoctorClinicalTrainingTour />
 		</>
