@@ -1,10 +1,13 @@
 /**
- * TopBarClinicSelector — Идентификатор клиники, кабинет и селектор филиала (Мандат 8b, <= 120 строк).
+ * TopBarClinicSelector — Идентификатор клиники, кабинет и селектор филиала.
  */
 
 import React from "react";
 import { Armchair, ChevronDown, Stethoscope } from "lucide-react";
-import { formatDisplayClinicName } from "../../../workspaceShellModules/topBarModules";
+import {
+	formatDisplayClinicName,
+	formatTopBarDateSentenceCase,
+} from "../../../workspaceShellModules/topBarModules";
 import { workspaceTopbarLabels } from "../../../workspaceUiLabels";
 import { DenteButton } from "../../ui";
 import type { StaffRole } from "@dental/shared";
@@ -39,7 +42,7 @@ export function TopBarClinicSelector({
 			<div className="topbar-clinic flex-1 sm:flex-initial min-w-0 sm:max-w-[360px] lg:max-w-[480px] max-w-full flex flex-col justify-center leading-tight">
 				{formattedDate && (
 					<p className="eyebrow truncate leading-none text-[10px] m-0 mb-0.5 text-[var(--muted)] hidden sm:block">
-						{formattedDate.replace(" г.", "").replace(",", " ·")}
+						{formatTopBarDateSentenceCase(formattedDate)}
 					</p>
 				)}
 				<h1

@@ -67,6 +67,7 @@ export function AppLoadingState({
 	return (
 		<main
 			className="boot-state"
+			data-testid="app-boot-splash"
 			aria-busy={onAction && !isSlowResponse ? undefined : "true"}
 			style={{
 				background: "var(--paper, #090d11)",
@@ -82,10 +83,39 @@ export function AppLoadingState({
 				boxSizing: "border-box",
 			}}
 		>
+			<div
+				className="boot-logo-box"
+				style={{
+					display: "flex",
+					alignItems: "center",
+					justifyContent: "center",
+					width: "56px",
+					height: "56px",
+					borderRadius: "14px",
+					background: "var(--paper-soft, rgba(20, 184, 166, 0.1))",
+					borderWidth: "1px",
+					borderStyle: "solid",
+					borderColor: "var(--line, rgba(20, 184, 166, 0.2))",
+					color: "var(--teal, #14b8a6)",
+				}}
+			>
+				<Stethoscope aria-hidden="true" className="boot-logo" size={32} />
+			</div>
+			<h1
+				className="boot-title"
+				style={{
+					fontSize: "1.75rem",
+					fontWeight: 800,
+					margin: 0,
+					color: "var(--ink, #ffffff)",
+					letterSpacing: "-0.02em",
+				}}
+			>
+				DENTE
+			</h1>
 			<p
 				className="boot-subtitle"
 				style={{
-					order: 2,
 					fontSize: "14px",
 					fontWeight: 500,
 					margin: 0,
@@ -96,36 +126,6 @@ export function AppLoadingState({
 			>
 				{message || "Подготовка рабочего пространства"}
 			</p>
-			<div
-				className="boot-logo-box"
-				style={{
-					order: 0,
-					display: "flex",
-					alignItems: "center",
-					justifyContent: "center",
-					width: "56px",
-					height: "56px",
-					borderRadius: "14px",
-					background: "var(--paper-soft, rgba(20, 184, 166, 0.1))",
-					border: "1px solid var(--line, rgba(20, 184, 166, 0.2))",
-					color: "var(--teal, #14b8a6)",
-				}}
-			>
-				<Stethoscope aria-hidden="true" className="boot-logo" size={32} />
-			</div>
-			<h1
-				className="boot-title"
-				style={{
-					order: 1,
-					fontSize: "1.75rem",
-					fontWeight: 800,
-					margin: 0,
-					color: "var(--ink, #ffffff)",
-					letterSpacing: "-0.02em",
-				}}
-			>
-				DENTE
-			</h1>
 
 			{/* Обычная кнопка повтора, если задана и таймер медленного ответа ещё не сработал */}
 			{onAction && !isSlowResponse ? (
@@ -152,7 +152,9 @@ export function AppLoadingState({
 						padding: "16px 20px",
 						borderRadius: "10px",
 						background: "var(--paper-soft, rgba(255, 255, 255, 0.05))",
-						border: "1px solid var(--line, rgba(255, 255, 255, 0.1))",
+						borderWidth: "1px",
+						borderStyle: "solid",
+						borderColor: "var(--line, rgba(255, 255, 255, 0.1))",
 						maxWidth: "420px",
 						width: "100%",
 						display: "flex",
@@ -206,7 +208,7 @@ export function AppLoadingState({
 							leftIcon={<Radio className="w-4 h-4 shrink-0" aria-hidden="true" />}
 						>
 							{hasCachedData
-								? "Открыть кэшированные данные"
+								? "Открыть сохранённые данные"
 								: "Перейти в автономный режим"}
 						</DenteButton>
 						{onAction ? (

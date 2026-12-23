@@ -7,7 +7,6 @@ import { normalizeToothState } from "../../components/treatment-plans/tierStages
 import { resolveExportStudy } from "../modalOrchestratorHelpers.js";
 import {
 	DenteButton,
-	DenteModalLoadingFallback,
 	ResponsiveModalSurface,
 } from "../../components/ui/index.js";
 import { navigateClinicHash } from "../../router/hashRouteBus.js";
@@ -62,6 +61,7 @@ export interface ResolveOrchestratorMetadataInput {
 	readonly appActivePatientId: string | null;
 	readonly dashboard: Dashboard | null;
 	readonly patientCoreFullName: string | undefined;
+	readonly remotePatient?: { readonly id: string; readonly fullName?: string | null | undefined } | null | undefined;
 	readonly bridgedDoctorFullName: string | undefined;
 	readonly activeDoctorName: string | null | undefined;
 	readonly brandingClinicName: string | undefined;
@@ -83,15 +83,23 @@ export function resolveOrchestratorMetadata(input: ResolveOrchestratorMetadataIn
 	const resolvedPatient = resolvedPatientId
 		? input.dashboard?.patients?.find((p) => p.id === resolvedPatientId)
 		: undefined;
+	const matchingRemotePatientName =
+		resolvedPatientId &&
+		input.remotePatient &&
+		input.remotePatient.id === resolvedPatientId &&
+		typeof input.remotePatient.fullName === "string"
+			? input.remotePatient.fullName.trim() || undefined
+			: undefined;
 	const resolvedPatientName =
 		("patientName" in input.effectiveSurface && typeof input.effectiveSurface.patientName === "string"
 			? input.effectiveSurface.patientName
 			: undefined) ||
 		resolvedPatient?.fullName ||
+		matchingRemotePatientName ||
 		input.patientCoreFullName?.trim() ||
 		undefined;
 	const doctorName =
-		input.bridgedDoctorFullName || input.activeDoctorName?.trim() || "Лечащий врач";
+		input.bridgedDoctorFullName?.trim() || input.activeDoctorName?.trim() || "";
 	const clinicName =
 		input.dashboard?.clinicSettings?.profile?.clinicName ||
 		input.brandingClinicName ||
@@ -167,7 +175,22 @@ export function buildModalOrchestratorContext(
 	};
 }
 
-export const OverlayLoadingFallback = DenteModalLoadingFallback;
+export const OverlayLoadingFallback: React.FC = () => (
+	<div
+		className="pointer-events-none fixed top-0 left-1/2 -translate-x-1/2 z-[var(--z-modal-overlay,110)] pt-2"
+		data-testid="orchestrator-loading-fallback"
+		role="status"
+		aria-live="polite"
+	>
+		<div className="px-4 py-1.5 rounded-full bg-[var(--paper)]/95 border border-[var(--line)] text-xs font-medium text-[var(--ink)] shadow-md flex items-center gap-2">
+			<span
+				aria-hidden="true"
+				className="inline-block w-3.5 h-3.5 rounded-full border-2 border-[var(--primary)] border-t-transparent animate-spin shrink-0"
+			/>
+			<span>Открытие модуля…</span>
+		</div>
+	</div>
+);
 
 export interface HonestPatientPickerProps {
 	readonly onClose: () => void;

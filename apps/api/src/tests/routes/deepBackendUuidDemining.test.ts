@@ -12,6 +12,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import type { FastifyInstance } from "fastify";
+import { organizations, users } from "../../db/schema.js";
 import { createSinglePlanDropoutRecall } from "../../services/patients/treatmentPlanDropoutService.js";
 import { handleCreateBudgetLink } from "../../routes/treatmentPlan/budgetLinkHandler.js";
 import { handleSignTreatmentPlanPep } from "../../routes/treatmentPlan/pep/pepSigner.js";
@@ -19,26 +20,95 @@ import { registerEgiszModularRoutes } from "../../routes/egiszModules/egiszRoute
 import { registerPortalDocumentsRoutes } from "../../routes/portal/portalDocumentsRoutes.js";
 import { registerPortalAppointmentsRoutes } from "../../routes/portal/portalAppointmentsRoutes.js";
 import { registerReadCertificateRoutes } from "../../routes/warranty/readCertificateRoutes.js";
+import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	STAFF_TOKEN_HEADER,
+} from "../../security/identity.js";
+import {
+	issueStaffSession,
+	revokeAllStaffSessionsForUser,
+} from "../../security/staffSessionService.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import { PORTAL_TOKEN_KIND } from "../../routes/portal/types.js";
 
-const TEST_SECRET = "demining-test-secret";
-const ORG_ID = "00000000-0000-0000-0000-000000000001";
-const PATIENT_ID = "00000000-0000-0000-0000-000000000002";
-const DOCTOR_ID = "00000000-0000-0000-0000-000000000003";
+const FIXTURE_NS = "deepBackendUuidDemining";
+const TEST_SECRET = "demining-test-secret-synthetic-key-0123456789abcdef";
+const ORG_ID = fixtureUuid(FIXTURE_NS, 1);
+const PATIENT_ID = fixtureUuid(FIXTURE_NS, 2);
+const DOCTOR_ID = fixtureUuid(FIXTURE_NS, 3);
+const MARKETER_ID = fixtureUuid(FIXTURE_NS, 4);
+const REVOKED_DOCTOR_ID = fixtureUuid(FIXTURE_NS, 5);
 
 describe("Deep Backend UUID Demining & 22P02 Crash Prevention", () => {
+	const originalEnv = { ...process.env };
 	let app: FastifyInstance;
 	let portalToken: string;
+	let clinicToken: string;
 	let staffToken: string;
+	let marketerToken: string;
+	let revokedStaffToken: string;
 
 	before(async () => {
 		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
 		process.env.NODE_ENV = "test";
+		delete process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS;
+		delete process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS;
+		delete process.env.DENTE_DEV_ALLOW_HEADER_ORG;
+		resetAuthSecretCacheForTests();
+		invalidateStaffSessionCache();
+
+		await purgeFixtureOrganizations([ORG_ID]);
+
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: ORG_ID,
+					name: "UUID Demining Test Clinic",
+					clinicMode: "small_clinic",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values([
+					{
+						id: DOCTOR_ID,
+						organizationId: ORG_ID,
+						fullName: "Врач Тестовый",
+						role: "doctor",
+						isMedicalWorker: true,
+						canSignMedicalRecords: true,
+						isActive: true,
+					},
+					{
+						id: MARKETER_ID,
+						organizationId: ORG_ID,
+						fullName: "Маркетолог Тестовый",
+						role: "marketer",
+						isMedicalWorker: false,
+						canSignMedicalRecords: false,
+						isActive: true,
+					},
+					{
+						id: REVOKED_DOCTOR_ID,
+						organizationId: ORG_ID,
+						fullName: "Врач Отозванный",
+						role: "doctor",
+						isMedicalWorker: true,
+						canSignMedicalRecords: true,
+						isActive: true,
+					},
+				])
+				.onConflictDoNothing();
+		});
 
 		portalToken = signToken(
 			{
@@ -48,16 +118,61 @@ describe("Deep Backend UUID Demining & 22P02 Crash Prevention", () => {
 			},
 			TEST_SECRET,
 		);
-		staffToken = signToken(
+		clinicToken = signToken(
 			{
 				organizationId: ORG_ID,
-				userId: DOCTOR_ID,
-				role: "doctor",
 			},
 			TEST_SECRET,
+			3600,
 		);
+		const doctorSession = await issueStaffSession({
+			organizationId: ORG_ID,
+			user: {
+				id: DOCTOR_ID,
+				fullName: "Врач Тестовый",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+			},
+		});
+		staffToken = doctorSession.staffToken;
+
+		const marketerSession = await issueStaffSession({
+			organizationId: ORG_ID,
+			user: {
+				id: MARKETER_ID,
+				fullName: "Маркетолог Тестовый",
+				role: "marketer",
+				isMedicalWorker: false,
+				canSignMedicalRecords: false,
+			},
+		});
+		marketerToken = marketerSession.staffToken;
+
+		const revokedSession = await issueStaffSession({
+			organizationId: ORG_ID,
+			user: {
+				id: REVOKED_DOCTOR_ID,
+				fullName: "Врач Отозванный",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+			},
+		});
+		revokedStaffToken = revokedSession.staffToken;
+		await revokeAllStaffSessionsForUser({
+			organizationId: ORG_ID,
+			userId: REVOKED_DOCTOR_ID,
+			reason: "demining_auth_test_revocation",
+		});
 
 		app = createTenantTestApp();
+		app.post("/__test/budget-link/:id", async (request, reply) =>
+			handleCreateBudgetLink(request, reply, ORG_ID),
+		);
+		app.post("/__test/pep-sign/:id", async (request, reply) =>
+			handleSignTreatmentPlanPep(request, reply, ORG_ID),
+		);
 		await app.register(registerEgiszModularRoutes);
 		await app.register(registerPortalDocumentsRoutes);
 		await app.register(registerPortalAppointmentsRoutes);
@@ -69,6 +184,10 @@ describe("Deep Backend UUID Demining & 22P02 Crash Prevention", () => {
 		if (app) {
 			await app.close();
 		}
+		invalidateStaffSessionCache();
+		await purgeFixtureOrganizations([ORG_ID]);
+		process.env = { ...originalEnv };
+		resetAuthSecretCacheForTests();
 	});
 
 	// --- 1. createSinglePlanDropoutRecall ---
@@ -86,57 +205,28 @@ describe("Deep Backend UUID Demining & 22P02 Crash Prevention", () => {
 
 	// --- 2. budgetLinkHandler & pepSigner ---
 	it("3. handleCreateBudgetLink returns 400 Bad Request when planId is not a valid UUID", async () => {
-		let capturedStatus = 0;
-		let capturedBody: unknown = null;
+		const res = await app.inject({
+			method: "POST",
+			url: "/__test/budget-link/not-a-valid-uuid",
+		});
 
-		const mockRequest: any = {
-			params: { id: "not-a-valid-uuid" },
-			log: { warn: () => {} },
-		};
-		const mockReply: any = {
-			code(status: number) {
-				capturedStatus = status;
-				return this;
-			},
-			send(body: unknown) {
-				capturedBody = body;
-				return this;
-			},
-		};
-
-		await handleCreateBudgetLink(mockRequest, mockReply, ORG_ID);
-
-		assert.equal(capturedStatus, 400);
-		assert.deepEqual(capturedBody, {
+		assert.equal(res.statusCode, 400);
+		assert.deepEqual(JSON.parse(res.body), {
 			error: "ValidationError",
 			message: "Идентификатор плана лечения должен быть валидным UUID.",
 		});
 	});
 
 	it("4. handleSignTreatmentPlanPep returns 400 Bad Request when planId is not a valid UUID", async () => {
-		let capturedStatus = 0;
-		let capturedBody: unknown = null;
+		const res = await app.inject({
+			method: "POST",
+			url: "/__test/pep-sign/malformed-uuid-123",
+			headers: { "content-type": "application/json" },
+			payload: { action: "confirm", method: "sms" },
+		});
 
-		const mockRequest: any = {
-			params: { id: "malformed-uuid-123" },
-			body: { action: "confirm", method: "sms" },
-			log: { warn: () => {} },
-		};
-		const mockReply: any = {
-			code(status: number) {
-				capturedStatus = status;
-				return this;
-			},
-			send(body: unknown) {
-				capturedBody = body;
-				return this;
-			},
-		};
-
-		await handleSignTreatmentPlanPep(mockRequest, mockReply, ORG_ID);
-
-		assert.equal(capturedStatus, 400);
-		assert.deepEqual(capturedBody, {
+		assert.equal(res.statusCode, 400);
+		assert.deepEqual(JSON.parse(res.body), {
 			error: "ValidationError",
 			message: "Идентификатор плана лечения должен быть валидным UUID.",
 		});
@@ -149,8 +239,8 @@ describe("Deep Backend UUID Demining & 22P02 Crash Prevention", () => {
 			url: "/api/integrations/egisz-blank-permissions/not-a-uuid-at-all",
 			headers: {
 				"content-type": "application/json",
-				"x-organization-id": ORG_ID,
-				"x-dente-staff-token": staffToken,
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: staffToken,
 			},
 			payload: {
 				isExportAllowed: true,
@@ -161,6 +251,41 @@ describe("Deep Backend UUID Demining & 22P02 Crash Prevention", () => {
 		const body = JSON.parse(res.body);
 		assert.equal(body.error, "ValidationError");
 		assert.equal(body.message, "Идентификатор правила выгрузки бланка должен быть валидным UUID.");
+	});
+
+	it("5b. PATCH /api/integrations/egisz-blank-permissions/:id enforces auth perimeter (401 unauth/revoked, 403 non-clinical)", async () => {
+		const unauthRes = await app.inject({
+			method: "PATCH",
+			url: "/api/integrations/egisz-blank-permissions/not-a-uuid-at-all",
+			headers: { "content-type": "application/json" },
+			payload: { isExportAllowed: true },
+		});
+		assert.equal(unauthRes.statusCode, 401);
+
+		const revokedRes = await app.inject({
+			method: "PATCH",
+			url: "/api/integrations/egisz-blank-permissions/not-a-uuid-at-all",
+			headers: {
+				"content-type": "application/json",
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: revokedStaffToken,
+			},
+			payload: { isExportAllowed: true },
+		});
+		assert.equal(revokedRes.statusCode, 401);
+		assert.equal(JSON.parse(revokedRes.body).error, "invalid_session");
+
+		const forbiddenRes = await app.inject({
+			method: "PATCH",
+			url: "/api/integrations/egisz-blank-permissions/not-a-uuid-at-all",
+			headers: {
+				"content-type": "application/json",
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: marketerToken,
+			},
+			payload: { isExportAllowed: true },
+		});
+		assert.equal(forbiddenRes.statusCode, 403);
 	});
 
 	// --- 4. portalDocumentsRoutes: /treatment-plans/:planId/select-tier & approve ---
@@ -206,8 +331,8 @@ describe("Deep Backend UUID Demining & 22P02 Crash Prevention", () => {
 			method: "GET",
 			url: "/api/warranty/certificates/corrupted-patient-id",
 			headers: {
-				"x-organization-id": ORG_ID,
-				"x-dente-staff-token": staffToken,
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: staffToken,
 			},
 		});
 
@@ -222,8 +347,8 @@ describe("Deep Backend UUID Demining & 22P02 Crash Prevention", () => {
 			method: "GET",
 			url: "/api/warranty/patient/corrupted-patient-id",
 			headers: {
-				"x-organization-id": ORG_ID,
-				"x-dente-staff-token": staffToken,
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: staffToken,
 			},
 		});
 
@@ -231,6 +356,37 @@ describe("Deep Backend UUID Demining & 22P02 Crash Prevention", () => {
 		const body = JSON.parse(res.body);
 		assert.equal(body.error, "ValidationError");
 		assert.equal(body.message, "Идентификатор пациента должен быть валидным UUID");
+	});
+
+	it("9b. GET /api/warranty/certificates/:patientId & /patient/:patientId enforce auth perimeter (401 unauth/revoked, 403 non-clinical)", async () => {
+		for (const url of [
+			"/api/warranty/certificates/corrupted-patient-id",
+			"/api/warranty/patient/corrupted-patient-id",
+		]) {
+			const unauthRes = await app.inject({ method: "GET", url });
+			assert.equal(unauthRes.statusCode, 401);
+
+			const revokedRes = await app.inject({
+				method: "GET",
+				url,
+				headers: {
+					[CLINIC_TOKEN_HEADER]: clinicToken,
+					[STAFF_TOKEN_HEADER]: revokedStaffToken,
+				},
+			});
+			assert.equal(revokedRes.statusCode, 401);
+			assert.equal(JSON.parse(revokedRes.body).error, "invalid_session");
+
+			const forbiddenRes = await app.inject({
+				method: "GET",
+				url,
+				headers: {
+					[CLINIC_TOKEN_HEADER]: clinicToken,
+					[STAFF_TOKEN_HEADER]: marketerToken,
+				},
+			});
+			assert.equal(forbiddenRes.statusCode, 403);
+		}
 	});
 
 	// --- 6. portalAppointmentsRoutes: PATCH /appointments/:id/cancel & POST /appointments ---
