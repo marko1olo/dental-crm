@@ -43,6 +43,7 @@ export {
 	publicDenteTelegramLinkCode,
 	createDenteTelegramLinkCode,
 	consumeDenteTelegramLinkCode,
+	rollbackConsumedDenteTelegramLinkCode,
 	listDenteTelegramLinkCodes,
 	buildDenteTelegramLinkCodeList,
 	revokeDenteTelegramChatLink,

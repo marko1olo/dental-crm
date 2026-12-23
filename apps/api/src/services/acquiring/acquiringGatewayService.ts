@@ -1518,7 +1518,12 @@ export async function processAcquiringWebhookService(
 				"Rejected invalid acquiring webhook",
 			);
 			return {
-				statusCode: err.statusCode === 403 ? 403 : 401,
+				statusCode:
+					err.statusCode === 403
+						? 403
+						: err.code === "ACQUIRING_AMOUNT_MISMATCH"
+							? 400
+							: 401,
 				body: {
 					error: err.code,
 					message: err.message,
@@ -1598,6 +1603,16 @@ export async function processAcquiringWebhookService(
 			verifiedEvent.eventType === "succeeded" &&
 			verifiedEvent.amountKopecks !== expectedKop
 		) {
+			logger.warn(
+				{
+					provider: input.provider,
+					organizationId,
+					orderId: compositeOrderId,
+					expectedKopecks: expectedKop.toString(),
+					receivedKopecks: verifiedEvent.amountKopecks.toString(),
+				},
+				"Rejected acquiring webhook: paid amount mismatch against registered order",
+			);
 			return {
 				statusCode: 400,
 				body: {
@@ -1631,6 +1646,25 @@ export async function processAcquiringWebhookService(
 
 			const refundKop =
 				verifiedEvent.refundedKopecks ?? verifiedEvent.amountKopecks;
+			if (refundKop <= 0n || refundKop > expectedKop) {
+				logger.warn(
+					{
+						provider: input.provider,
+						organizationId,
+						orderId: compositeOrderId,
+						expectedKopecks: expectedKop.toString(),
+						refundKopecks: refundKop.toString(),
+					},
+					"Rejected acquiring refund webhook: refund amount out of bounds",
+				);
+				return {
+					statusCode: 400,
+					body: {
+						error: "AmountMismatch",
+						message: "Сумма возврата в уведомлении превышает сумму заказа или некорректна.",
+					},
+				};
+			}
 			const isFull = refundKop >= expectedKop;
 
 			if (isFull) {

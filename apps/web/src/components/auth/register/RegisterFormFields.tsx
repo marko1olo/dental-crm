@@ -105,9 +105,20 @@ export function RegisterFormFields({
 				<div
 					role="alert"
 					data-testid="register-error-banner"
-					className="rounded-lg border border-[var(--danger)]/30 bg-[var(--danger-soft)] px-3 py-2 text-xs font-medium text-[var(--danger)]"
+					className="flex flex-col gap-2 rounded-lg border border-[var(--danger)]/30 bg-[var(--danger-soft)] px-3 py-2 text-xs font-medium text-[var(--danger)]"
 				>
-					{errorMessage}
+					<span>{errorMessage}</span>
+					<div className="flex justify-end">
+						<DenteButton
+							type="submit"
+							variant="secondary"
+							size="sm"
+							loading={loading}
+							data-testid="register-retry-btn"
+						>
+							Повторить
+						</DenteButton>
+					</div>
 				</div>
 			)}
 

@@ -442,11 +442,21 @@ export class TbankEacqAdapter implements AcquiringProviderAdapter {
 			normalizedStatus === "waiting_for_capture" ||
 			normalizedStatus === "refunded" ||
 			normalizedStatus === "partial_refunded";
-		if (parsedAmountKop === undefined && requiresAmount) {
+		if (
+			(parsedAmountKop === undefined || parsedAmountKop <= 0n) &&
+			requiresAmount
+		) {
 			throw new AcquiringGatewayError(
 				"tbank",
 				"ACQUIRING_INVALID_RESPONSE",
-				`Т-Банк /GetState вернул статус ${rawStatus} без суммы Amount`,
+				`Т-Банк /GetState вернул статус ${rawStatus} с отсутствующей или неположительной суммой Amount`,
+			);
+		}
+		if (parsedAmountKop !== undefined && parsedAmountKop < 0n) {
+			throw new AcquiringGatewayError(
+				"tbank",
+				"ACQUIRING_INVALID_RESPONSE",
+				`Т-Банк /GetState вернул отрицательную сумму Amount (${parsedAmountKop.toString()})`,
 			);
 		}
 		const amountKop = parsedAmountKop ?? 0n;

@@ -49,8 +49,17 @@ import {
 export type { DemoShowcaseStatusSummary };
 export { ensureDemoPricelistCatalog, cleanDemoShowcaseTables, seedDemoStaffAndChairs };
 
+export class DemoSeedForbiddenError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = "DemoSeedForbiddenError";
+	}
+}
+
 /**
  * Сеет глубокие клинические данные для конкретной организации (в том числе при регистрации с демо-данными).
+ * Жёсткий guard (8wy): вне DEMO_SHOWCASE_ORG_ID требуется явный `allowForNewRegistration: true`
+ * И пустая картотека (0 пациентов), чтобы демо-данные никогда не попали в живую прод-клинику.
  */
 export async function seedDeepDemoData(
 	tx: DbTx,
@@ -64,7 +73,26 @@ export async function seedDeepDemoData(
 		surgeonUserId = doctorUserId,
 		chair2Id = primaryChairId,
 		chair3Id = primaryChairId,
+		allowForNewRegistration = false,
 	} = params;
+
+	if (organizationId !== DEMO_SHOWCASE_ORG_ID) {
+		if (!allowForNewRegistration) {
+			throw new DemoSeedForbiddenError(
+				"Загрузка демонстрационных данных разрешена только для демонстрационной организации или при явном выборе на регистрации новой клиники.",
+			);
+		}
+		const existingPatients = await tx
+			.select({ id: patients.id })
+			.from(patients)
+			.where(eq(patients.organizationId, organizationId))
+			.limit(1);
+		if (existingPatients.length > 0) {
+			throw new DemoSeedForbiddenError(
+				"Запрещено загружать демонстрационные данные в клинику, где уже есть пациенты.",
+			);
+		}
+	}
 
 	// 1. Создаем 4 демо-пациента
 	const patientsBundle = await seedDemoPatients(tx, organizationId);

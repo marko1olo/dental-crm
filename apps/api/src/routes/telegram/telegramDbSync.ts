@@ -67,11 +67,18 @@ export async function hydrateTelegramDomainState(
 	}
 }
 
+export interface TelegramRequestLogHost {
+	readonly log: {
+		error: (obj: unknown, msg?: string) => void;
+		warn: (obj: unknown, msg?: string) => void;
+	};
+}
+
 /**
  * Переносит только что созданную связку чата в таблицу `dente_telegram_chat_links`.
  */
 export async function persistTelegramChatLinkToDatabase(
-	request: FastifyRequest,
+	request: TelegramRequestLogHost,
 	runtime: TelegramRuntimeContext,
 	chatLink: DenteTelegramChatLink,
 ): Promise<void> {

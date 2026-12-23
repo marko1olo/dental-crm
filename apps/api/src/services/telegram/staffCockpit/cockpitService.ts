@@ -349,6 +349,8 @@ export class TelegramStaffCockpitService {
 					chatIdLast4: params.chatId.slice(-4),
 				});
 			} else if (!allowInMemoryFallback) {
+				tokenRecord.usedAt = null;
+				inMemoryStaffTokens.set(token, tokenRecord);
 				return {
 					success: false,
 					staffUserId: tokenRecord.staffUserId,
@@ -366,6 +368,8 @@ export class TelegramStaffCockpitService {
 				"[handleStaffAuthStart] Failed to persist denteTelegramChatLink in database",
 			);
 			if (!allowInMemoryFallback) {
+				tokenRecord.usedAt = null;
+				inMemoryStaffTokens.set(token, tokenRecord);
 				return {
 					success: false,
 					staffUserId: tokenRecord.staffUserId,

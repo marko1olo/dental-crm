@@ -225,14 +225,37 @@ export class TBankSbpAdapter implements SbpBankAdapter {
 			{},
 			timeoutMs,
 		);
+		if (!res.ok || res.data.Success === false) {
+			throw new Error(
+				`T-Bank GetState failed: ${String(res.data.Message || res.status)}`,
+			);
+		}
+		if (typeof res.data.Status !== "string" || !res.data.Status.trim()) {
+			throw new Error("T-Bank GetState response is missing Status");
+		}
 		const status = mapProviderStatus(res.data.Status);
+		const rawAmount = res.data.Amount;
+		const parsedAmount =
+			typeof rawAmount === "number" &&
+			Number.isSafeInteger(rawAmount)
+				? rawAmount
+				: typeof rawAmount === "string" && /^-?\d+$/.test(rawAmount.trim())
+					? Number(rawAmount.trim())
+					: undefined;
+		if (status === "paid" && (parsedAmount === undefined || !Number.isSafeInteger(parsedAmount) || parsedAmount <= 0)) {
+			throw new Error(
+				`T-Bank GetState returned paid status (${res.data.Status}) with missing or non-positive Amount`,
+			);
+		}
+		if (parsedAmount !== undefined && parsedAmount < 0) {
+			throw new Error(`T-Bank GetState returned negative Amount (${parsedAmount})`);
+		}
 		return {
 			provider: "tbank",
 			qrcId: req.qrcId,
 			providerOrderId: req.providerOrderId,
 			status,
-			amountKopecks:
-				typeof res.data.Amount === "number" ? res.data.Amount : 0,
+			amountKopecks: parsedAmount ?? 0,
 			...(typeof res.data.PaymentId === "string" || typeof res.data.PaymentId === "number"
 				? { providerTrxId: String(res.data.PaymentId) }
 				: {}),

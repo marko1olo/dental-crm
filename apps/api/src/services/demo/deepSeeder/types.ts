@@ -65,6 +65,11 @@ export interface SeedDeepDemoDataParams {
 	readonly surgeonUserId?: string;
 	readonly chair2Id?: string;
 	readonly chair3Id?: string;
+	/**
+	 * Явное разрешение на загрузку примеров при регистрации новой пустой клиники.
+	 * Для произвольной существующей организации вне DEMO_SHOWCASE_ORG_ID сид запрещён.
+	 */
+	readonly allowForNewRegistration?: boolean | undefined;
 }
 
 export interface DeepDemoSeedResult {

@@ -485,7 +485,8 @@ export function registerRegistrationRoutes(app: FastifyInstance): void {
 					}
 
 					const primaryChair = createdChairs[0];
-					if (withDemoData !== false && primaryChair) {
+					const shouldSeedDemoData = withDemoData === true && Boolean(primaryChair);
+					if (shouldSeedDemoData && primaryChair) {
 						const { seedDeepDemoData } = await import(
 							"../../services/demo/deepDemoSeeder.js"
 						);
@@ -493,6 +494,7 @@ export function registerRegistrationRoutes(app: FastifyInstance): void {
 							organizationId,
 							doctorUserId: ownerUser.id,
 							primaryChairId: primaryChair.id,
+							allowForNewRegistration: true,
 						});
 					}
 
@@ -553,7 +555,7 @@ export function registerRegistrationRoutes(app: FastifyInstance): void {
 				userId: user.id,
 				generatedOwnerPin,
 				practiceType,
-				demoDataSeeded: withDemoData !== false,
+				demoDataSeeded: withDemoData === true,
 			});
 		},
 	});

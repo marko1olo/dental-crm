@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import type { FastifyRequest } from "fastify";
+import type { TelegramRequestLogHost } from "./telegramDbSync.js";
 import { withTenantWriteCtx } from "../../db/rls.js";
 import { messengerInboundEvents } from "../../db/schema.js";
 import { safeLogError } from "../../observability/logger.js";
@@ -16,6 +16,7 @@ import {
 	type DomainState,
 	extractDenteTelegramLinkCode,
 	consumeDenteTelegramLinkCode,
+	rollbackConsumedDenteTelegramLinkCode,
 } from "./telegramCanonicalStore.js";
 import { updateTelegramDialogSession } from "../../services/telegram/dialogSessions.js";
 import { recordDenteTelegramWebhookEvent } from "../../services/telegram/telegramWebhookEventsService.js";
@@ -57,7 +58,7 @@ export interface WebhookAppointmentCallbackResult {
 }
 
 export async function dispatchWebhookMessage(params: {
-	request: FastifyRequest;
+	request: TelegramRequestLogHost;
 	runtime: TelegramRuntimeContext;
 	settings: DenteTelegramBotSettings;
 	update: UnknownRecord & { update_id: number };
@@ -199,11 +200,21 @@ export async function dispatchWebhookMessage(params: {
 					})
 				: null;
 		if (linkResult?.ok === true && linkResult.chatLink) {
-			await persistTelegramChatLinkToDatabase(
-				request,
-				runtime,
-				linkResult.chatLink,
-			);
+			try {
+				await persistTelegramChatLinkToDatabase(
+					request,
+					runtime,
+					linkResult.chatLink,
+				);
+			} catch (persistErr) {
+				if (linkCode) {
+					rollbackConsumedDenteTelegramLinkCode(linkCode, linkResult.chatLink, {
+						organizationId: runtime.organizationId,
+						botConfigId: runtime.botConfigId,
+					});
+				}
+				throw persistErr;
+			}
 			if (chatHash) {
 				updateTelegramDialogSession(
 					chatHash,

@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { HttpResponseError, sanitizeServerErrorMessage } from "../../../lib/apiResponseHandler";
-import { enableDemoShowcaseMode } from "../../../lib/demoMode";
-import { cacheActiveStaffUser, cacheClinicDashboard, createOfflineFallbackDashboard } from "../../../lib/offlineStorage";
+import { cacheActiveStaffUser } from "../../../lib/offlineStorage";
 import { DENTE_CLINIC_TOKEN_KEY, DENTE_STAFF_TOKEN_KEY, safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
 import { registerClinicApi, type RegisterClinicInput, type RegisterClinicResult } from "../../../services/authApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
@@ -9,10 +8,10 @@ import { useOnboardingStore } from "../../../store/onboardingStore";
 import { showToast, type ToastType } from "../../GlobalToast";
 import { normalizeContactInput, type PracticeScale, type RegisterProps } from "./registerHelpers";
 
-export const OFFLINE_LOCAL_REGISTRATION_WARNING =
-	"Нет связи с сервером — кабинет открыт локально на этом устройстве. Данные отправятся, когда вернётся сеть";
+export const NETWORK_REGISTRATION_ERROR_MESSAGE =
+	"Не удалось создать кабинет — нет связи с сервером. Введённые данные остались в форме. Проверьте подключение и нажмите «Повторить».";
 const DEFAULT_REGISTRATION_ERROR_MESSAGE =
-	"Не удалось создать кабинет. Проверьте данные и попробуйте снова.";
+	"Не удалось создать кабинет — проверьте поля и нажмите «Повторить».";
 
 export function isNetworkUnavailableError(err: unknown): boolean {
 	if (err instanceof HttpResponseError) return false;
@@ -31,7 +30,7 @@ export interface SubmitClinicRegistrationInput {
 export type SubmitClinicRegistrationOutcome =
 	| { readonly outcome: "validation_error"; readonly message: string }
 	| { readonly outcome: "online_success"; readonly organizationId: string; readonly clinicTitle: string }
-	| { readonly outcome: "offline_local"; readonly organizationId: string; readonly clinicTitle: string; readonly message: string }
+	| { readonly outcome: "network_error"; readonly message: string }
 	| { readonly outcome: "server_error"; readonly status?: number | undefined; readonly message: string };
 
 export interface SubmitClinicRegistrationDeps {
@@ -48,13 +47,6 @@ export interface SubmitClinicRegistrationDeps {
 		scale: PracticeScale;
 		data: RegisterClinicResult;
 	}) => void;
-	readonly onOfflineFallback: (params: {
-		clinicTitle: string;
-		ownerTitle: string;
-		loginIdentifier: string;
-		scale: PracticeScale;
-		seedDemoData: boolean;
-	}) => string;
 }
 
 export async function submitClinicRegistration(
@@ -106,32 +98,23 @@ export async function submitClinicRegistration(
 		deps.notify(message, "error", 6000);
 		return { outcome: "server_error", status: regRes.status, message };
 	} catch (err: unknown) {
-		if (!isNetworkUnavailableError(err)) {
-			deps.warn("[useRegister] Registration rejected by server or malformed response", err);
-			const rawMessage = err instanceof Error ? err.message : null;
-			const message = sanitizeServerErrorMessage(rawMessage, DEFAULT_REGISTRATION_ERROR_MESSAGE);
-			const status = err instanceof HttpResponseError ? err.status : undefined;
-			deps.notify(message, "error", 6000);
+		if (isNetworkUnavailableError(err)) {
+			deps.warn("[useRegister] Network unavailable during clinic registration", err);
+			deps.notify(NETWORK_REGISTRATION_ERROR_MESSAGE, "error", 6000);
 			return {
-				outcome: "server_error",
-				...(status !== undefined ? { status } : {}),
-				message,
+				outcome: "network_error",
+				message: NETWORK_REGISTRATION_ERROR_MESSAGE,
 			};
 		}
-		deps.warn("[useRegister] Network unavailable, activating local offline cabinet", err);
-		const localOrgId = deps.onOfflineFallback({
-			clinicTitle,
-			ownerTitle,
-			loginIdentifier,
-			scale: input.scale,
-			seedDemoData: input.seedDemoData,
-		});
-		deps.notify(OFFLINE_LOCAL_REGISTRATION_WARNING, "warning", 7000);
+		deps.warn("[useRegister] Registration rejected by server or malformed response", err);
+		const rawMessage = err instanceof Error ? err.message : null;
+		const message = sanitizeServerErrorMessage(rawMessage, DEFAULT_REGISTRATION_ERROR_MESSAGE);
+		const status = err instanceof HttpResponseError ? err.status : undefined;
+		deps.notify(message, "error", 6000);
 		return {
-			outcome: "offline_local",
-			organizationId: localOrgId,
-			clinicTitle,
-			message: OFFLINE_LOCAL_REGISTRATION_WARNING,
+			outcome: "server_error",
+			...(status !== undefined ? { status } : {}),
+			message,
 		};
 	}
 }
@@ -145,50 +128,6 @@ export function useRegister(onSuccess: RegisterProps["onSuccess"]) {
 	const [seedDemoData, setSeedDemoData] = useState(false);
 	const [loading, setLoading] = useState(false);
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-	const applyLocalFallback = (params: {
-		clinicTitle: string;
-		ownerTitle: string;
-		loginIdentifier: string;
-		scale: PracticeScale;
-		seedDemoData: boolean;
-	}): string => {
-		if (params.seedDemoData) {
-			enableDemoShowcaseMode();
-		}
-		const localOrgId = `org-custom-${Date.now()}`;
-		const localClinic = {
-			organizationId: localOrgId,
-			name: params.clinicTitle,
-			scale: params.scale,
-			hasDemoData: params.seedDemoData,
-			isOfflineLocal: true,
-		};
-		const localUser = {
-			id: `user-${Date.now()}`,
-			fullName: params.ownerTitle,
-			role: "owner",
-			email: params.loginIdentifier,
-			organizationId: localOrgId,
-		};
-		safeLocalStorageSetItem(DENTE_CLINIC_TOKEN_KEY, `local-token-${localOrgId}`);
-		safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, `local-staff-token-${localUser.id}`);
-		cacheActiveStaffUser(localUser);
-		const mode = params.scale === "solo" ? "solo_doctor" : "small_clinic";
-		useOnboardingStore.getState().setOperationalMode(mode);
-		useOnboardingStore.getState().updateProfile({ clinicName: params.clinicTitle, mode });
-		cacheClinicDashboard(
-			createOfflineFallbackDashboard({
-				id: localOrgId,
-				name: params.clinicTitle,
-				mode,
-				scale: params.scale,
-				hasDemoData: params.seedDemoData,
-			}),
-		);
-		onSuccess(localClinic, localUser);
-		return localOrgId;
-	};
 
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
@@ -217,10 +156,13 @@ export function useRegister(onSuccess: RegisterProps["onSuccess"]) {
 						useOnboardingStore.getState().updateProfile({ clinicName: clinicTitle, mode });
 						onSuccess({ organizationId: data.organizationId, name: clinicTitle }, userProfile);
 					},
-					onOfflineFallback: applyLocalFallback,
 				},
 			);
-			if (result.outcome === "server_error" || result.outcome === "validation_error") {
+			if (
+				result.outcome === "server_error" ||
+				result.outcome === "network_error" ||
+				result.outcome === "validation_error"
+			) {
 				setErrorMessage(result.message);
 			}
 		} finally {

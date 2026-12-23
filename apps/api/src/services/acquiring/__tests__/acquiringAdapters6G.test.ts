@@ -1263,13 +1263,15 @@ describe("W49A / H-21: RF Acquiring Bus (T-Bank, YooKassa, Alfa, Tochka) + Fisca
 		await app.close();
 	});
 
-	it("D-11: TbankEacqAdapter.checkPaymentStatus fails closed when /GetState omits Status or omits Amount on succeeded status", async () => {
+	it("D-11: TbankEacqAdapter.checkPaymentStatus fails closed when /GetState omits Status or returns missing/zero/negative Amount on succeeded status", async () => {
 		const responses: Array<Record<string, unknown>> = [
 			{ Success: true, PaymentId: "9001" },
 			{ Success: true, PaymentId: "9002", Status: "CONFIRMED" },
 			{ Success: true, PaymentId: "9003", Status: "CONFIRMED", Amount: 42_000 },
 			{ Success: true, PaymentId: "9004", Status: "AUTHORIZED" },
 			{ Success: true, PaymentId: "9005", Status: "PARTIAL_REFUNDED" },
+			{ Success: true, PaymentId: "9006", Status: "CONFIRMED", Amount: 0 },
+			{ Success: true, PaymentId: "9007", Status: "CONFIRMED", Amount: -100 },
 		];
 		let callIdx = 0;
 		const adapter = new TbankEacqAdapter({
@@ -1313,5 +1315,167 @@ describe("W49A / H-21: RF Acquiring Bus (T-Bank, YooKassa, Alfa, Tochka) + Fisca
 				err instanceof AcquiringGatewayError &&
 				err.code === "ACQUIRING_INVALID_RESPONSE",
 		);
+		await assert.rejects(
+			() => adapter.checkPaymentStatus({ organizationId: ORG_ID, providerPaymentId: "9006" }),
+			(err: unknown) =>
+				err instanceof AcquiringGatewayError &&
+				err.code === "ACQUIRING_INVALID_RESPONSE",
+		);
+		await assert.rejects(
+			() => adapter.checkPaymentStatus({ organizationId: ORG_ID, providerPaymentId: "9007" }),
+			(err: unknown) =>
+				err instanceof AcquiringGatewayError &&
+				err.code === "ACQUIRING_INVALID_RESPONSE",
+		);
+	});
+
+	it("Mine 2: T-Bank signed webhook rejects missing Amount, Amount=0, negative Amount, mismatched paid Amount (100 vs 500000), and excessive refund", async () => {
+		const store = createStore();
+		store.sberbankTransactions.push({
+			id: generateUuidV7(),
+			organizationId: ORG_ID,
+			patientId: PATIENT_ID,
+			visitId: null,
+			documentId: null,
+			invoiceId: null,
+			orderId: buildCompositeOrderId("tbank", "888001"),
+			amountKopecks: 500_000,
+			status: "pending",
+		});
+
+		const txRunner = createInMemoryTxHarness(store);
+		const password = "SignedWebhookPassword123";
+		const terminalKey = "TBankMine2Term";
+		const serviceDeps = {
+			resolveOrganizationIdOverride: async () => ORG_ID,
+			resolveClinicContext: async () => ({
+				providerCode: "tbank" as const,
+				fiscalizationOwner: "local_kkt" as const,
+				providerConfig: {
+					providerCode: "tbank" as const,
+					terminalKey,
+					password,
+				},
+			}),
+		};
+
+		const signPayload = (body: Record<string, unknown>): Record<string, unknown> => ({
+			...body,
+			Token: computeTbankToken(body, password),
+		});
+
+		const badCases: ReadonlyArray<{
+			label: string;
+			payload: Record<string, unknown>;
+			expectedError: string;
+		}> = [
+			{
+				label: "Amount omitted (undefined)",
+				payload: { TerminalKey: terminalKey, PaymentId: "888001", Status: "CONFIRMED" },
+				expectedError: "ACQUIRING_AMOUNT_MISMATCH",
+			},
+			{
+				label: "Amount is null",
+				payload: { TerminalKey: terminalKey, PaymentId: "888001", Status: "CONFIRMED", Amount: null },
+				expectedError: "ACQUIRING_AMOUNT_MISMATCH",
+			},
+			{
+				label: "Amount is 0",
+				payload: { TerminalKey: terminalKey, PaymentId: "888001", Status: "CONFIRMED", Amount: 0 },
+				expectedError: "ACQUIRING_AMOUNT_MISMATCH",
+			},
+			{
+				label: "Amount is negative",
+				payload: { TerminalKey: terminalKey, PaymentId: "888001", Status: "CONFIRMED", Amount: -500 },
+				expectedError: "ACQUIRING_AMOUNT_MISMATCH",
+			},
+			{
+				label: "Amount is fractional number",
+				payload: { TerminalKey: terminalKey, PaymentId: "888001", Status: "CONFIRMED", Amount: 500_000.5 },
+				expectedError: "ACQUIRING_AMOUNT_MISMATCH",
+			},
+			{
+				label: "Amount is non-numeric string",
+				payload: { TerminalKey: terminalKey, PaymentId: "888001", Status: "CONFIRMED", Amount: "500000rub" },
+				expectedError: "ACQUIRING_AMOUNT_MISMATCH",
+			},
+			{
+				label: "Amount 100 mismatched (< 500000 order)",
+				payload: { TerminalKey: terminalKey, PaymentId: "888001", Status: "CONFIRMED", Amount: 100 },
+				expectedError: "AmountMismatch",
+			},
+			{
+				label: "Amount 500001 mismatched (> 500000 order)",
+				payload: { TerminalKey: terminalKey, PaymentId: "888001", Status: "CONFIRMED", Amount: 500_001 },
+				expectedError: "AmountMismatch",
+			},
+			{
+				label: "Refund amount 600000 exceeds 500000 order",
+				payload: { TerminalKey: terminalKey, PaymentId: "888001", Status: "REFUNDED", Amount: 600_000 },
+				expectedError: "AmountMismatch",
+			},
+		];
+
+		for (const tc of badCases) {
+			const signedBody = signPayload(tc.payload);
+			const res = await processAcquiringWebhookService(
+				() => txRunner,
+				{
+					provider: "tbank",
+					rawBodyBuffer: Buffer.from(JSON.stringify(signedBody), "utf8"),
+					parsedBody: signedBody,
+					headers: {},
+				},
+				serviceDeps,
+			);
+			assert.equal(
+				res.statusCode,
+				400,
+				`Expected 400 for "${tc.label}", got ${res.statusCode}: ${JSON.stringify(res.body)}`,
+			);
+			assert.equal(res.body.error, tc.expectedError, `Unexpected error code for "${tc.label}"`);
+			assert.equal(store.payments.length, 0, `No payment row may be created for "${tc.label}"`);
+			assert.equal(
+				store.sberbankTransactions[0]?.status,
+				"pending",
+				`Order status must remain pending for "${tc.label}"`,
+			);
+		}
+
+		// Valid exact match (500_000) settles once; duplicate CONFIRMED webhook is idempotent (no double ledger entry)
+		const validBody = signPayload({
+			TerminalKey: terminalKey,
+			PaymentId: "888001",
+			Status: "CONFIRMED",
+			Amount: 500_000,
+		});
+		const firstValid = await processAcquiringWebhookService(
+			() => txRunner,
+			{
+				provider: "tbank",
+				rawBodyBuffer: Buffer.from(JSON.stringify(validBody), "utf8"),
+				parsedBody: validBody,
+				headers: {},
+			},
+			serviceDeps,
+		);
+		assert.equal(firstValid.statusCode, 200);
+		assert.equal(firstValid.body.processed, true);
+		assert.equal(store.payments.length, 1);
+
+		const duplicateValid = await processAcquiringWebhookService(
+			() => txRunner,
+			{
+				provider: "tbank",
+				rawBodyBuffer: Buffer.from(JSON.stringify(validBody), "utf8"),
+				parsedBody: validBody,
+				headers: {},
+			},
+			serviceDeps,
+		);
+		assert.equal(duplicateValid.statusCode, 200);
+		assert.equal(duplicateValid.body.processed, false);
+		assert.equal(duplicateValid.body.reason, "already_processed");
+		assert.equal(store.payments.length, 1, "Duplicate CONFIRMED webhook must not create a second payment row");
 	});
 });

@@ -319,6 +319,43 @@ export function consumeDenteTelegramLinkCode(
 	};
 }
 
+/**
+ * Откатывает in-memory расход одноразового кода и фантомную связку, если запись в БД не удалась.
+ */
+export function rollbackConsumedDenteTelegramLinkCode(
+	code: string,
+	chatLink: DenteTelegramChatLink,
+	scope: {
+		organizationId?: string | null;
+		botConfigId?: string | null;
+	} = {},
+): void {
+	const organizationId =
+		scope.organizationId?.trim() || denteTelegramBotSettings.organizationId;
+	const botConfigId =
+		scope.botConfigId?.trim() || configuredTelegramBotConfigId();
+	const fingerprint = fingerprintDenteTelegramLinkCode(code);
+	const linkCode = denteTelegramLinkCodes.find(
+		(candidate) =>
+			candidate.organizationId === organizationId &&
+			candidate.botConfigId === botConfigId &&
+			candidate.codeFingerprint === fingerprint,
+	);
+	if (linkCode && linkCode.status === "used") {
+		linkCode.status = "pending";
+		linkCode.usedAt = null;
+	}
+	const linkIdx = denteTelegramChatLinks.findIndex(
+		(candidate) =>
+			candidate.id === chatLink.id &&
+			candidate.organizationId === organizationId &&
+			candidate.botConfigId === botConfigId,
+	);
+	if (linkIdx !== -1) {
+		denteTelegramChatLinks.splice(linkIdx, 1);
+	}
+}
+
 export function listDenteTelegramLinkCodes(
 	limit = 50,
 ): Array<Omit<DenteTelegramLinkCode, "codeFingerprint">> {
