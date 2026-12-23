@@ -21,6 +21,7 @@ import { PerioIndicesPanel } from "./PerioIndicesPanel";
 import { PerioPrintFooter } from "./PerioPrintFooter";
 import { PerioVoiceDictationBar } from "./PerioVoiceDictationBar";
 import { PerioHealingProgressChart } from "./PerioHealingProgressChart";
+import { PerioSnapshotsHistorySection } from "./PerioSnapshotsHistorySection";
 import { usePerioStudioState, type UsePerioStudioStateProps } from "./usePerioStudioState";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { clientLogger } from "../../services/logging/clientLogger";
@@ -155,6 +156,21 @@ export const PerioStudioModal: React.FC<PerioStudioModalProps> = React.memo((pro
 			<PerioHealingProgressChart
 				patientId={patientId}
 				refreshToken={healingRefreshToken}
+			/>
+
+			{/* Серверный черновик и история осмотров (Пародонтограмма v2) */}
+			<PerioSnapshotsHistorySection
+				patientId={patientId}
+				teeth={teeth}
+				selectedToothNum={selectedToothNum}
+				selectedSiteKey={selectedSiteKey}
+				psrNotes={`PSR: ${psrSummary.psrFormula} (${psrSummary.suggestedDiagnosisRu})`}
+				refreshToken={healingRefreshToken}
+				onLoadSnapshotTeeth={(loadedTeeth) => {
+					setTeeth(loadedTeeth);
+					if (!isDetailedExpanded) setIsDetailedExpanded(true);
+				}}
+				onSnapshotsChanged={bumpHealingRefresh}
 			/>
 
 			{/* Анатомическая карта челюстей и углубленное зондирование */}

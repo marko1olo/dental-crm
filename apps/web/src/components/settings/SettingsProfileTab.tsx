@@ -2,6 +2,7 @@ import type React from "react";
 import { PanelLoadFailure } from "../PanelLoadFailure";
 import { PROFILE_PANEL_SUBJECT, type StaffProfile } from "./settingsProfileLoad";
 import { SettingsProfileYandexSection } from "./SettingsProfileYandexSection";
+import { CalendarSyncSettingsCard } from "./integrations/CalendarSyncSettingsCard";
 import { ProfileLoadingStates } from "./profile/ProfileLoadingStates";
 import { ProfilePasswordSection } from "./profile/ProfilePasswordSection";
 import { ProfilePersonalDataSection } from "./profile/ProfilePersonalDataSection";
@@ -48,6 +49,7 @@ export function SettingsProfileTab({ props }: SettingsProfileTabProps) {
 				<ProfilePersonalDataSection profile={profile} />
 				<ProfilePasswordSection />
 				<SettingsProfileYandexSection profile={profile} />
+				<CalendarSyncSettingsCard doctorUserId={profile.id} />
 				<ProfilePinSection />
 			</div>
 		</div>

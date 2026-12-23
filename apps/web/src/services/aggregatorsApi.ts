@@ -8,7 +8,13 @@
  * - Inline template literals inside `fetch(...)` preserve exact route-caller topology.
  */
 
-import { generateUuidV7 } from "@dental/shared";
+import {
+	bookingChannelCodeSchema,
+	bookingCommissionModelSchema,
+	generateUuidV7,
+	type BookingChannelCode,
+	type BookingCommissionModel,
+} from "@dental/shared";
 import { z } from "zod";
 import { HttpResponseError } from "../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../lib/denteRequestHeaders";
@@ -355,6 +361,188 @@ export async function trackAggregatorSlotClickedApi(
 				status,
 				"фиксации перехода по слоту площадки",
 				"Не удалось зафиксировать событие перехода.",
+			),
+	);
+}
+
+// ─── Booking Hub Channels (GET / PUT / resync-slots) ────────────────────────
+
+export const bookingChannelConnectionClientSchema = z
+	.object({
+		id: z.string(),
+		organizationId: z.string().optional(),
+		clinicId: z.string(),
+		channelCode: bookingChannelCodeSchema,
+		externalClinicId: z.string(),
+		secretVaultKey: z.string().nullable().optional(),
+		commissionModel: bookingCommissionModelSchema,
+		commissionValue: z.number().int().nonnegative(),
+		slotHorizonDays: z.number().int().positive(),
+		isEnabled: z.boolean(),
+		lastSyncAt: z.string().nullable().optional(),
+		lastError: z.string().nullable().optional(),
+	})
+	.passthrough();
+export type BookingChannelConnectionClient = z.infer<
+	typeof bookingChannelConnectionClientSchema
+>;
+
+export const bookingChannelEntrySchema = z
+	.object({
+		channelCode: bookingChannelCodeSchema,
+		displayName: z.string(),
+		connections: z.array(bookingChannelConnectionClientSchema),
+	})
+	.passthrough();
+export type BookingChannelEntry = z.infer<typeof bookingChannelEntrySchema>;
+
+const bookingChannelsListResponseSchema = z
+	.object({
+		channels: z.array(bookingChannelEntrySchema),
+	})
+	.passthrough();
+
+const upsertBookingChannelResponseSchema = z
+	.object({
+		connection: bookingChannelConnectionClientSchema,
+	})
+	.passthrough();
+
+export const resyncBookingSlotsResponseSchema = z
+	.object({
+		channelCode: z.string(),
+		horizonDays: z.number().int().positive(),
+		slotsExportedCount: z.number().int().nonnegative(),
+		outcomes: z.array(
+			z
+				.object({
+					connectionId: z.string(),
+					ok: z.boolean(),
+					errorMessage: z.string().nullable().optional(),
+				})
+				.passthrough(),
+		),
+	})
+	.passthrough();
+export type ResyncBookingSlotsResponse = z.infer<
+	typeof resyncBookingSlotsResponseSchema
+>;
+
+export async function fetchBookingChannelsApi(
+	options?: ReadApiRequestOptions,
+): Promise<BookingChannelEntry[]> {
+	const res = await fetch("/api/integrations/booking-channels", {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		bookingChannelsListResponseSchema,
+		"aggregatorsApi",
+		"каналов онлайн-записи",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"каналов онлайн-записи",
+				"Каналы онлайн-записи пока не настроены.",
+			),
+	);
+	return parsed.channels;
+}
+
+export interface UpsertBookingChannelPayload {
+	readonly clinicId: string;
+	readonly externalClinicId: string;
+	readonly webhookSecret?: string | undefined;
+	readonly commissionModel?: BookingCommissionModel | undefined;
+	readonly commissionValue?: number | undefined;
+	readonly slotHorizonDays?: number | undefined;
+	readonly isEnabled?: boolean | undefined;
+}
+
+export async function upsertBookingChannelApi(
+	channelCode: BookingChannelCode,
+	payload: UpsertBookingChannelPayload,
+	options?: AggregatorMutationOptions,
+): Promise<BookingChannelConnectionClient> {
+	const externalClinicId = payload.externalClinicId.trim();
+	if (!externalClinicId) {
+		throw new HttpResponseError("Укажите идентификатор клиники на площадке записи.", 400);
+	}
+	if (!payload.clinicId.trim()) {
+		throw new HttpResponseError("Выберите филиал клиники для подключения канала.", 400);
+	}
+	const res = await fetch(
+		`/api/integrations/booking-channels/${encodeURIComponent(channelCode)}`,
+		{
+			method: "PUT",
+			headers: buildAggregatorMutHeaders(options),
+			body: JSON.stringify({
+				clinicId: payload.clinicId.trim(),
+				externalClinicId,
+				...(payload.webhookSecret?.trim()
+					? { webhookSecret: payload.webhookSecret.trim() }
+					: {}),
+				commissionModel: payload.commissionModel ?? "none",
+				commissionValue: payload.commissionValue ?? 0,
+				slotHorizonDays: payload.slotHorizonDays ?? 30,
+				isEnabled: payload.isEnabled ?? true,
+			}),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		upsertBookingChannelResponseSchema,
+		"aggregatorsApi",
+		"сохранения канала онлайн-записи",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"сохранения канала онлайн-записи",
+				"Проверьте параметры канала записи.",
+			),
+	);
+	return parsed.connection;
+}
+
+export async function resyncBookingChannelSlotsApi(
+	channelCode: BookingChannelCode,
+	payload: {
+		readonly clinicId?: string | undefined;
+		readonly horizonDays?: number | undefined;
+		readonly outboundWebhookUrl?: string | undefined;
+	} = {},
+	options?: AggregatorMutationOptions,
+): Promise<ResyncBookingSlotsResponse> {
+	const res = await fetch(
+		`/api/integrations/booking-channels/${encodeURIComponent(channelCode)}/resync-slots`,
+		{
+			method: "POST",
+			headers: buildAggregatorMutHeaders(options),
+			body: JSON.stringify({
+				...(payload.clinicId?.trim() ? { clinicId: payload.clinicId.trim() } : {}),
+				...(payload.horizonDays !== undefined
+					? { horizonDays: payload.horizonDays }
+					: {}),
+				...(payload.outboundWebhookUrl?.trim()
+					? { outboundWebhookUrl: payload.outboundWebhookUrl.trim() }
+					: {}),
+			}),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return readAndValidateJsonResponse(
+		res,
+		resyncBookingSlotsResponseSchema,
+		"aggregatorsApi",
+		"обновления слотов канала записи",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"обновления слотов канала записи",
+				"Канал ещё не настроен для клиники. Сначала сохраните подключение.",
 			),
 	);
 }

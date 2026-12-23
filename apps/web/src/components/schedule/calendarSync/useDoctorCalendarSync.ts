@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { auth } from "../../../AppConstants";
 import {
-	fetchDoctorCalendarFeedUrl,
-	rotateDoctorCalendarFeedToken,
-} from "../../../services/scheduleApi";
+	fetchCalendarSyncFeedUrlApi,
+	rotateCalendarSyncFeedUrlApi,
+} from "../../../services/integrationsSyncApi";
 import { showToast } from "../../GlobalToast";
 import { copyToClinicClipboard } from "../../ui/CopyableValue";
 import type { CalendarFeedData } from "./DoctorCalendarSyncLinks";
@@ -33,10 +33,16 @@ export function useDoctorCalendarSync(
 		setIsLoading(true);
 		setErrorMessage(null);
 		try {
-			const data = await fetchDoctorCalendarFeedUrl(doctorId, {
+			const data = await fetchCalendarSyncFeedUrlApi(doctorId, {
 				headers: auth.denteClinicalReadHeaders(),
 			});
-			setFeedData(data);
+			setFeedData({
+				doctorId: data.doctorUserId,
+				doctorName: "",
+				feedUrl: data.feedUrl,
+				webcalUrl: data.webcalUrl,
+				tokenVersion: data.tokenVersion ?? 1,
+			});
 		} catch (err: unknown) {
 			setErrorMessage(
 				err instanceof Error
@@ -74,10 +80,16 @@ export function useDoctorCalendarSync(
 		setIsRotating(true);
 		setErrorMessage(null);
 		try {
-			const data = await rotateDoctorCalendarFeedToken(selectedDoctorId, {
+			const data = await rotateCalendarSyncFeedUrlApi(selectedDoctorId, {
 				headers: auth.denteClinicalMutationHeaders(),
 			});
-			setFeedData(data);
+			setFeedData({
+				doctorId: data.doctorUserId,
+				doctorName: "",
+				feedUrl: data.feedUrl,
+				webcalUrl: data.webcalUrl,
+				tokenVersion: data.tokenVersion ?? 1,
+			});
 			showToast(
 				"Токен обновлен. Новая ссылка готова к подключению.",
 				"success",

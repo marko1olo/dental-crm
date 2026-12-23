@@ -8,6 +8,7 @@ import { SourcesDicomCapability } from "./sources/SourcesDicomCapability";
 import { SourcesIntegrationPresets } from "./sources/SourcesIntegrationPresets";
 import { MedflexSettingsTab } from "./integrations/MedflexSettingsTab";
 import { AggregatorsIntegrationCard } from "./integrations/AggregatorsIntegrationCard";
+import { BookingChannelsSettingsCard } from "./integrations/BookingChannelsSettingsCard";
 
 export const DICOM_PG18_SETTING_KEYS = {
 	endpoint: "hardware.imaging.dicomweb_endpoint",
@@ -124,6 +125,7 @@ function SettingsSourcesTabView({
 			<div className="mb-6 space-y-4">
 				<MedflexSettingsTab />
 				<AggregatorsIntegrationCard />
+				<BookingChannelsSettingsCard />
 			</div>
 			<SourcesConnectorGrid />
 			<SourcesDicomCapability />

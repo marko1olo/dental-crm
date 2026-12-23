@@ -5,7 +5,10 @@
  */
 
 import React from "react";
-import { Sparkles, Users, Award, Gift, FileText, Check, Download, Plus, Copy, QrCode } from "lucide-react";
+import { Sparkles, Users, Award, Gift, FileText, Check, Download, Plus, Copy, QrCode, Layers } from "lucide-react";
+import { LoyaltyAbonementsTab } from "./LoyaltyAbonementsTab";
+import { LoyaltyAdvancedBonusPanel } from "./LoyaltyAdvancedBonusPanel";
+import { LoyaltyReferralActionsCard } from "./LoyaltyReferralActionsCard";
 import {
 	GIFT_CERTIFICATE_CATALOG, REFERRAL_HYGIENE_1000_PRESET, QUICK_REDEMPTION_PRESETS_RUB,
 	formatKopecksHumanRu, rublesToKopecks, type Fiscal54FzSplitResult, type LoyaltyLedgerEntry,
@@ -129,6 +132,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 					onChange={state.setActiveTab}
 					options={[
 						{ value: "balance", label: "Баланс и бонусы", shortLabel: "Баланс", icon: <Sparkles className="w-4 h-4" strokeWidth={1.75} /> },
+						{ value: "abonements", label: "Абонементы", icon: <Layers className="w-4 h-4" strokeWidth={1.75} /> },
 						{ value: "family", label: "Семейный счет", shortLabel: "Семья", icon: <Users className="w-4 h-4" strokeWidth={1.75} /> },
 						{ value: "certificates", label: "Сертификаты", icon: <Gift className="w-4 h-4" strokeWidth={1.75} /> },
 						{ value: "referrals", label: "Приведи друга", shortLabel: "Друзья", icon: <Award className="w-4 h-4" strokeWidth={1.75} /> },
@@ -283,7 +287,21 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 								Применить бонусы к оплате
 							</DenteButton>
 						</div>
+						<div className="md:col-span-2">
+							<LoyaltyAdvancedBonusPanel
+								patientId={patientId}
+								currentInvoiceAmountKop={currentInvoiceAmountKop}
+								onBalanceChanged={state.retryLoadLoyalty}
+							/>
+						</div>
 					</div>
+				)}
+
+				{state.activeTab === "abonements" && (
+					<LoyaltyAbonementsTab
+						patientId={patientId}
+						onMutated={state.retryLoadLoyalty}
+					/>
 				)}
 
 				{state.activeTab === "family" && (
@@ -521,6 +539,12 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 									))}
 								</div>
 							)}
+						</div>
+						<div className="md:col-span-2">
+							<LoyaltyReferralActionsCard
+								patientId={patientId}
+								onReferralUpdated={state.retryLoadLoyalty}
+							/>
 						</div>
 					</div>
 				)}

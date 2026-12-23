@@ -5,6 +5,7 @@ import { DenteSelect, ResponsiveModalSurface } from "../ui";
 import { DoctorCalendarSyncLinks } from "./calendarSync/DoctorCalendarSyncLinks";
 import { DoctorCalendarSyncTokenRotation } from "./calendarSync/DoctorCalendarSyncTokenRotation";
 import { useDoctorCalendarSync } from "./calendarSync/useDoctorCalendarSync";
+import { CalendarSyncSettingsCard } from "../settings/integrations/CalendarSyncSettingsCard";
 
 export interface DoctorCalendarSyncModalProps {
 	readonly isOpen: boolean;
@@ -123,6 +124,9 @@ export const DoctorCalendarSyncModal: React.FC<
 						/>
 					</>
 				)}
+				{selectedDoctorId ? (
+					<CalendarSyncSettingsCard doctorUserId={selectedDoctorId} compact />
+				) : null}
 			</div>
 		</ResponsiveModalSurface>
 	);

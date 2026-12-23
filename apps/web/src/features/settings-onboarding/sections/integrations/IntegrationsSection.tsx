@@ -2,6 +2,8 @@ import "./integrationsSection.css";
 import React, { useState } from "react";
 import type { SettingDefinition } from "@dental/shared/settings";
 import { MedflexSettingsTab } from "../../../../components/settings/integrations/MedflexSettingsTab";
+import { BookingChannelsSettingsCard } from "../../../../components/settings/integrations/BookingChannelsSettingsCard";
+import { CalendarSyncSettingsCard } from "../../../../components/settings/integrations/CalendarSyncSettingsCard";
 import { PublicBookingLinkPanel } from "../../../../components/settings/PublicBookingLinkPanel";
 import { SettingsMarketingTab } from "../../../../components/settings/SettingsMarketingTab";
 import { SettingsBpmnTab } from "../../../../components/settings/SettingsBpmnTab";
@@ -26,7 +28,8 @@ type ChannelWorkspaceTab =
 	| "telephony"
 	| "cadence"
 	| "templates"
-	| "autopilot";
+	| "autopilot"
+	| "booking_channels";
 
 export interface IntegrationsSectionProps {
 	readonly resolvedSubTab: string;
@@ -54,7 +57,8 @@ function parseChannelWorkspaceTab(val: string): ChannelWorkspaceTab {
 		val === "telephony" ||
 		val === "cadence" ||
 		val === "templates" ||
-		val === "autopilot"
+		val === "autopilot" ||
+		val === "booking_channels"
 	) {
 		return val;
 	}
@@ -88,6 +92,7 @@ export const IntegrationsSection: React.FC<IntegrationsSectionProps> = ({
 		return (
 			<div className="space-y-6" data-testid="settings-domain-integrations-marketing">
 				<PublicBookingLinkPanel />
+				<BookingChannelsSettingsCard />
 				<SettingsMarketingTab />
 			</div>
 		);
@@ -122,7 +127,11 @@ export const IntegrationsSection: React.FC<IntegrationsSectionProps> = ({
 	}
 
 	const activeOverviewChannel: ChannelId | "cadence" | "templates" =
-		channelTab === "telephony" || channelTab === "autopilot" ? "sms" : channelTab;
+		channelTab === "telephony" ||
+		channelTab === "autopilot" ||
+		channelTab === "booking_channels"
+			? "sms"
+			: channelTab;
 
 	const channelOptions = [
 		{ value: "telegram", label: "Telegram", testId: "integrations-tab-telegram" },
@@ -130,6 +139,7 @@ export const IntegrationsSection: React.FC<IntegrationsSectionProps> = ({
 		{ value: "vk", label: "ВКонтакте", testId: "integrations-tab-vk" },
 		{ value: "max", label: "MAX", testId: "integrations-tab-max" },
 		{ value: "telephony", label: "Телефония и DaData", testId: "integrations-tab-telephony" },
+		{ value: "booking_channels", label: "Запись и календарь", testId: "integrations-tab-booking-channels" },
 		{ value: "cadence", label: "Авторассылки", testId: "integrations-tab-cadence" },
 		{ value: "templates", label: "Шаблоны", testId: "integrations-tab-templates" },
 		{ value: "autopilot", label: "Автопилот", testId: "integrations-tab-autopilot" },
@@ -182,6 +192,11 @@ export const IntegrationsSection: React.FC<IntegrationsSectionProps> = ({
 					publicWebhookBaseUrl={publicWebhookBaseUrl}
 					onChangePublicWebhookBaseUrl={handlePublicUrlChange}
 				/>
+			) : channelTab === "booking_channels" ? (
+				<div className="space-y-6">
+					<BookingChannelsSettingsCard />
+					<CalendarSyncSettingsCard />
+				</div>
 			) : channelTab === "cadence" ? (
 				<ReminderCadencePanel onChangeRegistryValue={onChangeRegistryValue} />
 			) : channelTab === "autopilot" ? (

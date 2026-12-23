@@ -55,7 +55,9 @@ export function useLoyaltyStudioState(params: UseLoyaltyStudioStateParams) {
 		initialPointsBalance = 0, initialLifetimeSpentKop = 0, currentInvoiceAmountKop = 0, onRedeemSuccess,
 	} = params;
 
-	const [activeTab, setActiveTab] = useState<"balance" | "family" | "certificates" | "referrals" | "history">("balance");
+	const [activeTab, setActiveTab] = useState<
+		"balance" | "abonements" | "family" | "certificates" | "referrals" | "history"
+	>("balance");
 	const [pointsBalance, setPointsBalance] = useState<number>(initialPointsBalance);
 	const [lifetimeSpentKop, setLifetimeSpentKop] = useState<number>(initialLifetimeSpentKop);
 	const [nearestExpiringPoints, setNearestExpiringPoints] = useState<number>(0);
