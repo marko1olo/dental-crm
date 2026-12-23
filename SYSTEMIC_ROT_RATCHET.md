@@ -10,6 +10,27 @@
 > 📦 **АРХИВ ЗАКРЫТЫХ ОТЧЁТОВ:** Все закрытые `Claim`-замки (`до 08.12.2026`, в т.ч. `Horizon-Sapper-Batch13`), закрытые пункты `ROT-001/003/004/005/006/012/013/014` и отчёты разделов `## 9..36` перенесены 1:1 без сокращений в [`SYSTEMIC_ROT_RATCHET_ARCHIVE.md`](file:///C:/Clinic_MVP/dental-crm/SYSTEMIC_ROT_RATCHET_ARCHIVE.md). В рутинной работе архив **НЕ читать** (Закон №0 `1..EOF` на него НЕ распространяется) — открывать только для исторической справки.
 ---
 
+## 🔒 АКТИВНЫЕ CLAIM-ЗАМКИ (`2026-12-23 — 08S Agent Harness v2, CBCT R1–R7, Dead Routes Batch 10A/B/C`)
+
+- ✅ **Опубликовано на локальном `main` (`HEAD = 84d6c97cd9` + `Batch 10B` коммитится, `PASSED WITH SKIPS: gitleaks`):**
+  - `bfc0941c47` (`Fixer-Desktop`, 51 файл, `+3638/-286`): `dente-hw-agent` TLS loopback, `win32DesktopWorker.cjs`, `osControlBridge.cjs`, 6 Windows OS тулов, `37/37` Electron + `35/35` API + `26/26` Web PASS.
+  - `1ded7371f9` (`Fixer-Harness`, 39 файлов, `+3039/-712`): Frozen Core `24/25/32`, `discovery/` + `resilience/`, opt-in privacy (`maskPatientPhi=false`), `buildDeterministicActionReport`, mobile History button.
+  - `b9a63fd334` (L1 stitch, 10 файлов): `desktop_native = 38` тулов, cold prefix `-72%`, `HARD_LOCK` на `desktop_processes(kill)` + `TAINT_LOCKED_DESKTOP_ACTIONS`.
+  - `05d0dbf49c` (L1 rules/skills, 13 файлов): Суверенный L1 + автономный само-пропиздон субагентов + восстановление флагов MCP.
+  - `fc2466c84b` + `718740bcc8` (`Fixer-Security-W71`, 33 файла): починен `cohortRoutes`/UUID билд, SSOT `demoMode`, заблокирован demo-auth bypass, DDL **`0353_public_route_index_hmac_pepper.sql`** (чистый SQL RFC-2104 HMAC-SHA256, `check:migration-drift = 0`), `speechLive.ts` WS hardening, разблокирован `solo_doctor` в `dicomRoutes.ts`, fail-closed `deploy/`.
+  - `8b32f38e93` (`Fixer-Frontend-UX`, 67 файлов, `+1481/-893`): `D-08`, `D-09`, `D-14` (`90→73`), `D-15` (`LeadFormModal`→`DenteDrawer`, z-index `20..200`), `AppBootSplash`, `<DenteVirtualList>` на мобильных списках (`207/207 PASS`).
+  - `6246e7266f` (`Neon-1` CBCT R1–R7, 40 файлов, `+11796/-1313`): универсальная FOV-aware Viterbi выпуклая дуга, подавление металл-бликов, film-grade OPG (`82/82 PASS`, слепой критик пройден).
+  - `84d6c97cd9` (`Batch 10A`, 20 файлов, `+3455/-86`): **`apps/api tsc = 0`** + подключены **19/19** живых маршрутов аналитики/отчётов (`ExecutiveDashboard`, `AnalyticsInsightsPanel`, `RebookingConversionPanel`, `79/79 PASS`).
+  - `Batch 10B` (19 файлов, коммитится): подключены **29/29** живых маршрутов PG18 (Perio v2 `10`, Loyalty/Abonements/Referrals `11`, Calendar Sync `5`, Booking Channels `3`, `98/98 PASS`).
+- 🆕 **Том `08S` обновлён (`2026-12-23`):** в [`08S`](./.agents/architecture/v2-horizon/08S_UNIVERSAL_AGENT_HARNESS_TOKEN_ECONOMICS_MCP_AND_CROSS_DEVICE_SYNC.md) (§12.2, §12.4) и [`08S-SYNC`](./.agents/architecture/v2-horizon/08S_CROSS_DEVICE_SYNC_AND_3ENV_RUNTIME.md) (§5.2) добавлена полная Mermaid-схема агентного контура и задокументированы **Мины 13–20** (Cross-Device History Tool-Call Folding, Prompt Cache Poisoning, Screenshot Token Bomb, `crm_call` `.strict()` strip, Live Stepper без фейк-таймеров, Silent UI Drift, `HARD_LOCK` ReAct resume, Tool Output Explosion).
+- 🔒 **Активный рой (`2026-12-23`, 5/6 слотов):**
+  1. **`Fixer-Routes-Clean-C`** (`612263b9`) — Batch 10C: снос 38 `--live` 2FP-алиасов + 5 мёртвых, проводка 19 живых маршрутов (SanPin/Supply/Mobile-App/Surgery), дедуп `H-57C`. После посадки L1 затягивает `KNOWN_DEAD_ROUTES` (`159 → ~80`).
+  2. **`Fixer-Agent-Complete-P0P1`** (`4097ab93`) — P0/P1 харнеса (`crm_call`, `configuratorTools`, `c1c4`, `mcp_gateway`, `ConfigDiffPreviewCard`, `copilotUiActionExecutor`, `confirmAction` ReAct resume, `jsonrepair` + MINE-1, Static Prefix Lock, History Tool-Call Folding PC→Mobile, Observation Masking, SSE `summaryRu`/`durationMs`).
+  3. **`Fixer-Agent-Sync-08S`** (`bd76c0b7`) — DDL `0354_copilot_event_log_and_cross_device_sync.sql` (`FORCE RLS`, `runtime_mode`, atomic `last_seq`, `tainted_labels` union), WS-комнаты post-commit, `GET /events?afterSeq=`, `POST /runs/:runId/stop`, `dente_clinic_outbox_v1`.
+  4. **`Fixer-Agent-LiveUX-Anim`** (`047778ed`) — `copilotToolHumanLabels.ts`, живой степпер `CopilotThinkingIndicator.tsx` (0 фейк-таймеров и `animate-spin`), `.low-spec-mode`-безопасный shimmer + pulse-ring, сворачиваемая сводка `executedSteps` в `CopilotMessageFeed.tsx`, кнопка Stop, чистка 8y-хвоста в `reactTrackerPresets.tsx`.
+  5. **`Fixer-RedTests-Boot-And-Demining`** — починка 3 красных подтестов `runtimeBootHydrationAndResilience.test.tsx` (`#3/#4/#6`) + 3 красных подтестов `deepBackendUuidDemining.test.ts` (`#5/#8/#9`).
+- 📋 **Следующий обязательный этап после сдачи UI-слотов:** 4-State PNG Визуальная Комиссия (`1440x900` & `390x844` Light/Dark через свежего лёгкого критика) по `Frontend-UX`, `Batch 10A/10B/10C`, `Copilot LiveUX` и `CBCT Studio`.
+
 ## 🔒 АКТИВНЫЕ CLAIM-ЗАМКИ (`2026-12-22 — вечер, 08S + CRITIQUE.md + восстановление worktree`)
 
 - ✅ **Опубликовано на локальном `main` (`HEAD = 3f6cdc33a4`, `PASSED WITH SKIPS: gitleaks`):** `3678a5af6a` (`Neon-9`), `b90e31fb37` (`Neon-11`), `724af98002` (`Neon-8`), `6463ca3dfe` (`Neon-10`), `53e60c19a2` (`Neon-12`, 23 файла: 9 `manage_*`, `H-01`/`H-03`), **`3f6cdc33a4` (`Batch B`, 34 файла, `+8771/-67`: `Neon-13` `resilience/` `37/37`, `Neon-16` `08S-SYNC` + `harnessSync/` `12/12`, `Neon-15` `08S-OSS`, `08S-MANUAL`, `H-04` `cloud-relay` `5/5`, `aiPrivacyFirewall`, `aiUndoLedgerService`, `CRITIQUE` `D-02/03/07/10/11/12`)**.

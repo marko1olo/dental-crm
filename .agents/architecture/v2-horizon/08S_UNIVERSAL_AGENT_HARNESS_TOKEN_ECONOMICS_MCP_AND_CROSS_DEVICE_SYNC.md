@@ -397,7 +397,7 @@
 | **Побочный блокер `aiUndoLedgerService.ts:638-672`** | ✅ **Исправлено (L1)** | `parseKopecksBigIntOrThrow` вместо тихого `0n` + fail-closed `UndoStateDiverged` на `patient_invoices` update; `api tsc`: `0` ошибок в файле. |
 | **Побочный блокер `cbctFovTaxonomy.ts:83`** | 🟡 **В работе (`Neon-1` R4)** | Дублирующийся экспорт `cbctArchFitStatusSchema` ронял `neon10AgentContextUiSyncAndVoice6G.test.tsx`. |
 
-### 12.2. Двенадцать боевых мин (проверять на каждом ревью и в авто-тестах!)
+### 12.2. Двадцать боевых мин и неочевидных опасных зон (проверять на каждом ревью и в авто-тестах!)
 
 1. **Мина ремонта JSON на денежных суммах (`jsonrepair` / state machine):** эвристическое дописывание `}` при обрыве `{"amountKopecks": 1500` (вместо `150000`) превращает `1 500 ₽` в `15 ₽`! Правило: замена `'`→`"`, `//`-комментариев и Python `True/False/None` строго **вне** строковых литералов; обрыв посреди числа на критичных числовых полях (`*Kopecks`, `amount`, `price`, `toothNumber`) **никогда** не «чинится» — мгновенный `MALFORMED_TOOL_ARGUMENTS`.
 2. **Мина двойного подсчёта `cached_tokens` (OpenAI/DeepSeek vs Anthropic — ошибка до 50×!):** у OpenAI / DeepSeek / OpenRouter / Gemini поле `prompt_tokens` (`promptTokenCount`) **уже включает** `cached_tokens`; у Anthropic поле `input_tokens` **не включает** `cache_read_input_tokens` и `cache_creation_input_tokens`. В `normalizeProviderUsage()` обязателен единый формат `{ totalPromptTokens, cachedPromptTokens, uncachedPromptTokens, cacheWriteTokens, completionTokens, reasoningTokens }` с клампом `0 <= cached <= total` и защитой от `NaN`/`Infinity`/отрицательных чисел/строк.
@@ -405,12 +405,68 @@
 4. **Мина параллельных вызовов в мультиплексорах (`crm_call`, `manage_*`, `mcp_gateway`) и `pg.Pool LOW_SPEC: 5`:** нельзя классифицировать `readOnly` по одному имени тула — нужен предикат `classifyCall({ name, args })`, знающий конкретный `domain.action`! Плюс `maxConcurrency` должен настраиваться (`4` по умолчанию, `2` на `low-spec` / `pg.Pool max: 5`), чтобы два врача не уронили пул соединений.
 5. **Мина ложного `DoomLoop` после легитимной мутации:** `get_schedule_overview → create_appointment (ok: true) → get_schedule_overview` — это проверка результата, не петля. Успешная мутация обязана сбрасывать/переключать эпоху учёта повторов read-only вызовов!
 6. **Мина DSML-утечки (`U+FF5C` vs ASCII `|`) и меднеравенств:** DeepSeek V4.1-Flash отдаёт как полноширинный `<｜DSML｜` (`\uFF5C`), так и ASCII `<|DSML|`, часто разрезанный между двумя SSE-чанками. Стриминг-буфер обязан ловить границу чанка и **не** трогать легитимные `<` в дневнике врача (`pH < 5.5`, `глубина > 4 мм`, `2 < 3`).
-7. **Мина порога Gemini 4 (`4 096` ток.) на тонком web-профиле:** если `12` Frozen Core тулов (`~2 070` ток.) + `staticPrefix` (`~1 800` ток.) дадут `3 870 < 4 096`, Gemini 4 **молча выключит** `-95%` Implicit Caching. Держать сумму **всех 3 профилей** (`web_browser`, `android_capacitor`, `desktop_native`) строго в коридоре **`4 200..5 800` ток.** за счёт полезной карты 18 доменов и клинических инвариантов (без пустого мусора).
+7. **Мина порога Gemini 4 (`4 096` ток.) на тонком web-профиле:** если Frozen Core тулы + `staticPrefix` дадут `< 4 096`, Gemini 4 **молча выключит** `-95%` Implicit Caching. Держать сумму **всех 3 профилей** (`web_browser`, `android_capacitor`, `desktop_native`) строго выше порога кэширования (`~4 200..7 900` ток.) за счёт полезной карты 18 доменов и клинических инвариантов (без пустого мусора).
 8. **Мина обхода `rf_only` через префикс или регистр модели:** `"DeepSeek-Flash"`, `"deepseek/deepseek-flash"`, `"google/gemini-4-hydrogen"` или новая неизвестная модель обязаны нормализоваться и **fail-closed** получать `rfCompliant: false` в `rf_only`.
 9. **Мина гонки `MAX(seq) + 1` в `copilot_event_log`:** только атомарный `UPDATE copilot_sessions SET last_seq = last_seq + 1 ... RETURNING last_seq` внутри `withTenantWriteCtx` + `FORCE RLS` + `(SELECT current_setting('app.current_tenant', true)::uuid)` `initPlan` + `UNIQUE(organization_id, client_mutation_id)`.
 10. **Мина снятия `taint` и гонки `run_finished` после `run_stopped`:** `tainted_labels` — строго монотонный union (ни одно LWW-обновление или мобильный офлайн-конфликт не снимает метку); `run_finished` с устаревшим `runId` или после `run_stopped` **не** перезаписывает статус в фейковый успех; двойной `confirmation_resolved` — побеждает первый по `seq`.
 11. **Мина распухания HDD на клинике (4 ГБ ОЗУ):** `tool_result` длиннее `32 KB` не пишется inline в `copilot_event_log.payload_json` (ограничивается проекцией с `truncated: true`, `fullByteSize` и ссылкой/архивацией), плюс ретенция/партиционирование по месяцам для busy-клиник.
 12. **Мина коммерческой лицензии и native-зависимостей Electron:** никакой GPL/AGPL/SSPL/BSL в ядре коммерческого SaaS/Desktop РФ, никаких `node-gyp` C++ сборок и внешних Go/Python-демонов на ПК клиники 4 ГБ ОЗУ — каждый `INSTALL_NPM` проходит фильтр `Neon-15` (вес, лицензия, Windows x64 + Linux Docker + Electron).
+13. **Мина смены устройства в одном треде (`desktop_native → android_capacitor / web_browser`):** если врач стартовал диалог на ПК с вызовами `desktop_windows` / `run_pc_command`, а продолжил с телефона, сырые `tool_calls` с `desktop_*` в `messages` роняют строгих провайдеров (имя тула отсутствует в текущем `tools[]`) либо провоцируют few-shot галлюцинацию `DESKTOP_DENIED`. **Защита (History Tool-Call Folding):** в PG18 и UI история остаётся полной с меткой `runtime_mode`, а перед отправкой в LLM все исторические `tool_calls` + парные `role: "tool"`, чьи имена не входят в текущий `allowedToolNames`, детерминированно сворачиваются в текстовую сводку `[Ранее на другом устройстве выполнен инструмент <name>: <итог <= 240 симв.>]` + в динамический хвост хода вставляется 1 строка `[Смена устройства]`.
+14. **Мина отравления KV-кэша (`Prompt Cache Poisoning`):** любая переменная величина внутри `system` или `tools[]` (текущее время/минута, `patientId`, активный экран, динамическое добавление/удаление тулов между итерациями ReAct, меняющийся порядок ключей JSON-схемы) обнуляет `prompt_cache_hit_tokens` (рост стоимости в `10×–50×`!). **Защита:** `systemPrompt` + `tools[]` байтово заморожены на весь `runtimeMode`; весь динамический контекст (время, экран, пациент, зуб, `[Смена устройства]`) идёт строго отдельным блоком в хвосте перед последним `user`-сообщением.
+15. **Мина «скриншотной бомбы» (`Screenshot Token Bomb`):** прикрепление скриншота экрана на каждом ходу стоит `~1 000–1 800` некэшируемых токенов, ломает KV-кэш и вытесняет клинические факты. **Защита:** на каждый ход идёт дешёвый текстовый снимок UI-контекста (`<= 250` ток.); `desktop_screenshot` / анализ КТ/ОПТГ вызывается строго on-demand, а старые image-блоки старше 2 ходов заменяются на 1-строчный текстовый summary вывода.
+16. **Мина `.strict()`-схемы на обёртках `crm_call` (`confirmed` / `idempotencyKey`):** передача служебных мета-полей харнесса (`confirmed`, `idempotencyKey`) внутрь пользовательских `args` падает на Zod `.strict()` у целевых тулов. **Защита:** `crm_call` обязан отрезать служебные поля до валидации `args` целевого тула и прокидывать их через контекст исполнения `ToolExecutionContext`.
+17. **Мина «потёмкинского прогресса» и обрыва фидбэка UI:** таймерные фазы (`>=2с СтАР`, `>=3с смета`) и сырые `crm_call` / `snake_case` разрушают доверие врача, а пропадающий после ответа трекер скрывает, что агент реально сделал. **Защита:** реальные SSE-события `tool_call` / `tool_result` с полями `{ toolName, domain?, action?, ok, durationMs, summaryRu }`, SSOT-словарь человеческих названий (`copilotToolHumanLabels.ts`), сворачиваемая плашка `«Выполнено N действий · X.X с»` у итогового сообщения, кнопка «Остановить» прямо в карточке и обязательное отключение бесконечных CSS-анимаций в `.low-spec-mode` / `prefers-reduced-motion`.
+18. **Мина немого успеха после мутации (`Silent UI Drift`):** агент выполнил мутацию через `crm_call` или `configuratorTools`, но клиентский `copilotUiActionExecutor` / `actionConfirmStoreSync` знает только старые имена тулов — экран врача остаётся со старыми цифрами до F5. **Защита:** единый маппинг `domain -> store/RQ invalidation keys` в `uiSyncHint` (возвращается сервером в `tool_result` и `done`), плюс обязательный текстовый отчёт агента (ID, зубы, суммы, слоты) и `undoBatchId` в `done` SSE.
+19. **Мина зависания ReAct после подтверждения `HARD_LOCK`:** если врач нажал «Подтвердить» в карточке `HARD_LOCK`, а клиент выполнил только одиночный вызов без `confirmed: true` для `crm_call` и не возобновил ReAct-цикл — многошаговый сценарий («поменяй цену -> пересчитай смету -> запиши пациента») обрывается на полуслове. **Защита:** `confirmAction` прокидывает `confirmed: true` + `runtimeMode` (`android_capacitor` включительно), сохраняет результат в `copilot_event_log` и при незавершённом плане автоматически отдаёт результат в следующий ход ReAct.
+20. **Мина «раздутого вывода» (`Tool Output Explosion`):** один вызов чтения прайса/склада/пациентов без потолка способен вернуть 80 КБ JSON и мгновенно выжечь контекст и внимание модели (эффект *Lost in the Middle*). **Защита:** жёсткий структурный cap вывода тула (`maxChars` / `maxRows`), отсечение base64/SVG/HTML, явные поля `{ truncated: true, totalCount, nextCursor, filterHint }` и сжатие старых `role: "tool"` старше последних 2 ходов.
+
+### 12.4. Сквозная архитектура Universal Agent Harness v2 (полный контур `UI ⇄ SSE/WS ⇄ Harness ⇄ PG18 / Electron / MCP`)
+
+```mermaid
+flowchart TB
+    subgraph Clients["3 равноправных клиента (Browser · Mobile APK 390px · Electron Desktop)"]
+        UI["Copilot UI: Live Stepper + Shimmer/Low-Spec + Collapsed Summary + Stop"]
+        CTX["useCopilotContextBuilder (экран, пациент, зуб, визит <= 250 ток.)"]
+        SYNC["copilotCrossDeviceSync + dente_clinic_outbox_v1 (afterSeq + HLC + WS)"]
+    end
+
+    subgraph Edge["Fastify API Perimeter (FORCE RLS + Staff Session + Runtime Attestation)"]
+        AUTH["resolveRuntimeMode() (loopback + workstationId / device token — 0 подмены)"]
+        SSE["SSE Stream (thinking, tool_call, tool_result+summaryRu, action_proposal, done+undoBatchId)"]
+        WS["WS Room (orgId, userId, sessionId) — post-commit COPILOT_EVENT + Stop"]
+        EVLOG["PG18 copilot_event_log (0354: atomic last_seq, runtime_mode, tainted_labels union)"]
+    end
+
+    subgraph Harness["Universal Agent Harness v2 (Provider-Agnostic)"]
+        LOCK["Static Prefix Lock (Frozen Core 24/25/38 + 18-Domain Map) -> 85–92% Prompt Cache"]
+        FOLD["Sanitizer: History Tool-Call Folding (PC->Mob) + Observation Masking (>2 turns) + [Смена устройства]"]
+        T0["Tier 0 Fast-Path (< 2 мс, 0 ₽)"]
+        LOOP["ReAct Loop + DoomLoop v2 (window=8, mutation epoch reset) + DSML Guard"]
+        REPAIR["jsonrepair + MINE-1 Numeric Guard + Strict Zod -> Actionable Retry Feedback"]
+        DISP["ToolDispatcher: Parallel Read (<=4 / low-spec 2) vs Serial Write + HARD_LOCK + TAINT_LOCK"]
+    end
+
+    subgraph Backends["Исполнители и провайдеры"]
+        RELAY["Cloud Relay / BYOK (DeepSeek · Gemini · OpenRouter · Qwen · Local Ollama/vLLM)"]
+        CRM["18 Доменов CRM (crm_discover + crm_call + configuratorTools + PG18 Undo Ledger)"]
+        HW["Electron dente-hw-agent (TLS loopback: Windows OS, UIA, файлы, ККТ, on-demand скриншот)"]
+        MCP["MCP Gateway (internal / external / local_stdio, taint-маркировка)"]
+    end
+
+    UI --> CTX --> AUTH
+    SYNC <--> WS
+    SYNC <--> EVLOG
+    AUTH --> T0
+    T0 -->|сложный запрос| LOCK --> FOLD --> LOOP
+    LOOP <--> RELAY
+    LOOP --> REPAIR --> DISP
+    DISP -->|read/write + uiSyncHint| CRM
+    DISP -->|desktop_native only| HW
+    DISP --> MCP
+    DISP --> EVLOG
+    EVLOG -->|onTenantTxCommit| WS
+    LOOP --> SSE --> UI
+```
 
 ### 12.3. Сводка подключённых задач из `CRITIQUE.md` (`D-01..D-20`)
 
