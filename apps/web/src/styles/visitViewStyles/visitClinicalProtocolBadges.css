@@ -1,81 +1,62 @@
-.clinical-protocol-price-badge {
-	display: inline-flex;
-	align-items: center;
-	font-size: 11px;
-	font-weight: 700;
-	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-	color: var(--teal, #0d9488);
-	white-space: nowrap;
-	line-height: 1;
-}
-
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .clinical-protocol-price-badge {
-	color: #2dd4bf;
-}
-
-.clinical-protocol-applied-badge {
-	display: inline-flex;
-	align-items: center;
-	font-size: 10px;
-	font-weight: 700;
-	color: var(--teal, #0d9488);
-	background: rgba(13, 148, 136, 0.12);
-	border: 1px solid rgba(13, 148, 136, 0.25);
-	padding: 1px 4px;
-	border-radius: 4px;
-	line-height: 1;
-	white-space: nowrap;
-	flex-shrink: 0;
-}
-
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .clinical-protocol-applied-badge {
-	color: #2dd4bf;
-	background: rgba(13, 148, 136, 0.25);
-	border-color: rgba(45, 212, 191, 0.4);
-}
-
-.clinical-protocol-icd-badge {
-	display: inline-flex;
-	align-items: center;
-	padding: 1px 5px;
-	border-radius: 4px;
-	font-size: 10px;
-	font-weight: 700;
-	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-	background: var(--paper-soft, #f1f5f9);
-	border: 1px solid var(--line, #cbd5e1);
-	color: var(--muted, #64748b);
-	flex-shrink: 0;
-	line-height: 1.2;
-}
-
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .clinical-protocol-icd-badge {
-	background: rgba(15, 23, 42, 0.7);
-	border-color: rgba(255, 255, 255, 0.14);
-	color: #94a3b8;
-}
-
-.clinical-protocol-icd-badge.applied-icd {
-	background: rgba(13, 148, 136, 0.15);
-	border-color: rgba(13, 148, 136, 0.4);
-	color: var(--teal, #0d9488);
-}
-
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .clinical-protocol-icd-badge.applied-icd {
-	background: rgba(13, 148, 136, 0.28);
-	border-color: rgba(45, 212, 191, 0.5);
-	color: #2dd4bf;
-}
-
-@media (max-width: 768px) {
-	.clinical-tooth-btn,
-	button.clinical-tooth-btn {
-		height: 44px !important;
-		min-height: 44px !important;
-		min-width: 44px !important;
+@layer components {
+	.clinical-protocol-price-badge {
+		display: inline-flex;
+		align-items: center;
+		font-size: 11px;
+		font-weight: 700;
+		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		font-variant-numeric: tabular-nums;
+		color: var(--primary-text);
+		white-space: nowrap;
+		line-height: 1;
 	}
-	.clinical-fdi-select {
-		height: 44px !important;
-		min-height: 44px !important;
+
+	.clinical-protocol-applied-badge {
+		display: inline-flex;
+		align-items: center;
+		font-size: 10px;
+		font-weight: 700;
+		color: var(--primary-text);
+		background: var(--teal-soft);
+		border: 1px solid var(--teal-border);
+		padding: 1px 4px;
+		border-radius: 4px;
+		line-height: 1;
+		white-space: nowrap;
+		flex-shrink: 0;
+	}
+
+	.clinical-protocol-icd-badge {
+		display: inline-flex;
+		align-items: center;
+		padding: 1px 5px;
+		border-radius: 4px;
+		font-size: 10px;
+		font-weight: 700;
+		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		background: var(--paper-soft);
+		border: 1px solid var(--line);
+		color: var(--ink-muted);
+		flex-shrink: 0;
+		line-height: 1.2;
+	}
+
+	.clinical-protocol-icd-badge.applied-icd {
+		background: var(--teal-soft);
+		border-color: var(--teal-border);
+		color: var(--primary-text);
+	}
+
+	@media (max-width: 768px) {
+		.clinical-tooth-btn,
+		button.clinical-tooth-btn {
+			height: 44px;
+			min-height: 44px;
+			min-width: 44px;
+		}
+		.clinical-fdi-select {
+			height: 44px;
+			min-height: 44px;
+		}
 	}
 }

@@ -7,6 +7,7 @@
 
 import React, { lazy, Suspense } from "react";
 import { generateUuidV7 } from "@dental/shared";
+import { OverlayLoadingFallback } from "../../app/orchestratorModules/OverlayLoadingFallback";
 import { showToast } from "../../components/GlobalToast";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { createMarketingPromoApi } from "../../services/marketingApi";
@@ -47,7 +48,7 @@ export function MarketingDashboardModals({
 	return (
 		<>
 			{isFullAnalyticsOpen && (
-				<Suspense fallback={null}>
+				<Suspense fallback={<OverlayLoadingFallback label="Открытие аналитики воронки…" />}>
 					<LeadsFunnelAnalyticsModal
 						isOpen={isFullAnalyticsOpen}
 						onClose={onCloseFullAnalytics}
@@ -57,7 +58,7 @@ export function MarketingDashboardModals({
 			)}
 
 			{isLeakDetectorOpen && (
-				<Suspense fallback={null}>
+				<Suspense fallback={<OverlayLoadingFallback label="Открытие профосмотров…" />}>
 					<PatientRecallsHubModal
 						isOpen={isLeakDetectorOpen}
 						onClose={onCloseLeakDetector}

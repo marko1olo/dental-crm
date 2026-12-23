@@ -43,6 +43,7 @@ export interface ClinicHashRouteTargetObject {
 	readonly subTab?: string | undefined;
 	readonly patientId?: string | undefined;
 	readonly visitId?: string | undefined;
+	readonly date?: string | undefined;
 	readonly tab?: string | undefined;
 	readonly mode?: string | undefined;
 	readonly demo?: string | undefined;
@@ -67,7 +68,7 @@ interface BusSubscription {
 	readonly listenPopstate: boolean;
 }
 
-const PRESERVED_CROSS_VIEW_PARAMS = ["patientId", "visitId", "mode", "demo"] as const;
+const PRESERVED_CROSS_VIEW_PARAMS = ["patientId", "visitId", "date", "mode", "demo"] as const;
 
 const subscribers = new Set<BusSubscription>();
 let boundWindow: Window | null = null;
@@ -257,6 +258,9 @@ export function buildAppViewHashUrl(
 	}
 	if (target.visitId?.trim()) {
 		params.set("visitId", target.visitId.trim());
+	}
+	if (target.date?.trim()) {
+		params.set("date", target.date.trim());
 	}
 	if (target.tab?.trim()) {
 		params.set("tab", target.tab.trim());

@@ -59,6 +59,7 @@ import { purgePwaCachesOnLogout } from "./omniPlatform/pwaServiceWorkerManager.j
 import { clearClinicQueryCache, denteQueryClient } from "./queryClient.js";
 import { clearMobileOfflineDrafts } from "../native/mobile/offlineStorageBridge.js";
 import { purgeAllCbctOpfsCaches } from "../components/radiology/dicomLoader/StreamingTwoTierVolumeStore.js";
+import { navigateClinicHash } from "../router/hashRouteBus.js";
 
 export const CHAIRSIDE_DRAFT_FLUSH_TIMEOUT_MS = 2500;
 export const STAFF_SESSION_SWITCHED_DOM_EVENT = "dente:staff-session-switched";
@@ -477,8 +478,8 @@ export async function resetRoleScopedClientState(
 
 		if (options.navigate) {
 			options.navigate(targetHash, targetView);
-		} else if (typeof window !== "undefined" && window.location) {
-			window.location.hash = targetHash;
+		} else {
+			navigateClinicHash({ view: targetView });
 		}
 
 		return {

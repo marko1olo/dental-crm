@@ -1,79 +1,58 @@
-.clinical-tooth-btn,
-button.clinical-tooth-btn {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	gap: 5px;
-	height: 28px;
-	min-height: 28px;
-	min-width: 30px;
-	padding: 0 8px;
-	border-radius: 7px;
-	font-size: 12px;
-	font-weight: 600;
-	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-	line-height: 1;
-	background: var(--paper, #ffffff);
-	border: 1px solid var(--line-strong, #cbd5e1);
-	color: var(--ink, #0f172a);
-	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-	cursor: pointer;
-	transition: all 0.15s ease;
-	white-space: nowrap;
-	box-sizing: border-box;
-}
+@layer components {
+	.clinical-tooth-btn,
+	button.clinical-tooth-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 5px;
+		height: 28px;
+		min-height: 28px;
+		min-width: 30px;
+		padding: 0 8px;
+		border-radius: 7px;
+		font-size: 12px;
+		font-weight: 600;
+		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		line-height: 1;
+		background: var(--paper);
+		border: 1px solid var(--line-strong);
+		color: var(--ink);
+		box-shadow: var(--shadow-1);
+		cursor: pointer;
+		transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+		white-space: nowrap;
+		box-sizing: border-box;
+	}
 
-.clinical-tooth-btn:hover:not(.active):not([data-active="true"]),
-button.clinical-tooth-btn:hover:not(.active):not([data-active="true"]) {
-	border-color: var(--teal, #0d9488);
-	color: var(--teal, #0d9488);
-	background: var(--paper-soft, #f8fafc);
-}
+	.clinical-tooth-btn:hover:not(.active):not([data-active="true"]),
+	button.clinical-tooth-btn:hover:not(.active):not([data-active="true"]) {
+		border-color: var(--primary);
+		color: var(--primary-text);
+		background: var(--paper-soft);
+	}
 
-.clinical-tooth-btn.active,
-button.clinical-tooth-btn.active,
-.clinical-tooth-btn[data-active="true"],
-button.clinical-tooth-btn[data-active="true"] {
-	background: var(--teal, #0d9488);
-	border-color: var(--teal, #0d9488);
-	color: #ffffff;
-	font-weight: 700;
-	box-shadow: 0 1px 3px rgba(13, 148, 136, 0.3);
-}
+	.clinical-tooth-btn.active,
+	button.clinical-tooth-btn.active,
+	.clinical-tooth-btn[data-active="true"],
+	button.clinical-tooth-btn[data-active="true"] {
+		background: var(--primary);
+		border-color: var(--primary);
+		color: var(--primary-fg);
+		font-weight: 700;
+		box-shadow: 0 1px 3px var(--primary-shadow);
+	}
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .clinical-tooth-btn,
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) button.clinical-tooth-btn {
-	background: var(--paper, #1e293b);
-	border: 1px solid rgba(255, 255, 255, 0.18);
-	color: var(--ink, #f1f5f9);
-	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-}
-
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .clinical-tooth-btn.active,
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) button.clinical-tooth-btn.active,
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .clinical-tooth-btn[data-active="true"],
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) button.clinical-tooth-btn[data-active="true"] {
-	background: #0d9488;
-	border-color: #2dd4bf;
-	color: #ffffff;
-}
-
-.clinical-fdi-select {
-	height: 28px;
-	min-height: 28px;
-	padding: 0 8px;
-	border-radius: 7px;
-	font-size: 12px;
-	font-weight: 600;
-	background: var(--paper, #ffffff);
-	border: 1px solid var(--line-strong, #cbd5e1);
-	color: var(--ink, #0f172a);
-	cursor: pointer;
-	box-sizing: border-box;
-}
-
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .clinical-fdi-select {
-	background: var(--paper, #1e293b);
-	border: 1px solid rgba(255, 255, 255, 0.18);
-	color: var(--ink, #f1f5f9);
+	.clinical-fdi-select {
+		height: 28px;
+		min-height: 28px;
+		padding: 0 8px;
+		border-radius: 7px;
+		font-size: 12px;
+		font-weight: 600;
+		background: var(--paper);
+		border: 1px solid var(--line-strong);
+		color: var(--ink);
+		cursor: pointer;
+		box-sizing: border-box;
+	}
 }

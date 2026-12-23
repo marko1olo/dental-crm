@@ -1,5 +1,6 @@
 import React from "react";
 import { DenteButton } from "../../ui";
+import { useAppStore } from "../../../store/appStore";
 import { channelLabels, intentLabels } from "./constants";
 import type { ChannelCode, TemplateItem } from "./types";
 
@@ -37,10 +38,14 @@ export function DeliveryTemplateList({
 					size="sm"
 					data-testid="btn-fill-default-confirmation-template"
 					onClick={() => {
+						const clinicTitle =
+							useAppStore.getState().dashboard?.clinicSettings?.profile?.clinicName?.trim() ||
+							useAppStore.getState().dashboard?.clinicName?.trim() ||
+							"{clinic}";
 						setDraftTitle("Подтверждение приёма (SMS)");
 						setDraftChannel("sms");
 						setDraftIntent("appointment_confirmation");
-						setDraftBody("Здравствуйте, {patient}! Напоминаем о приёме {date} в {time}. Клиника ДЕНТЕ.");
+						setDraftBody(`Здравствуйте, {patient}! Напоминаем о приёме {date} в {time}. ${clinicTitle}.`);
 					}}
 				>
 					Заполнить шаблон подтверждения по умолчанию

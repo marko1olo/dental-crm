@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { useIsMobile } from "../../../hooks/useIsMobile";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { sliceDomList } from "../../../utils/domVirtualizationHelper";
 import { documentLabels as DEFAULT_DOCUMENT_LABELS } from "../../../workspaceUiLabels";
 import { summarizeJournal } from "../journalDigest";
@@ -41,7 +42,7 @@ export function useCommunicationsViewController(rawProps?: UseCommunicationsView
 		documentLabels = props.documentLabels ?? DEFAULT_DOCUMENT_LABELS,
 		formatDateTime = defaultFormatDateTime,
 		onCommunicationNoteChange = props.onCommunicationNoteChange ?? props.setCommunicationNote ?? (() => {}),
-		onGoToSchedule = props.onGoToSchedule ?? (() => { window.location.hash = "schedule"; }),
+		onGoToSchedule = props.onGoToSchedule ?? (() => { navigateClinicHash({ view: "schedule", preserveParams: true }); }),
 		openCommunicationTaskDocumentWorkflow = () => {},
 		sortedCommunicationTasks,
 		staffRoleLabels = DEFAULT_STAFF_ROLE_LABELS,

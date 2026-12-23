@@ -1,4 +1,5 @@
 import { lazy, Suspense } from "react";
+import { InlinePanelLoadingFallback } from "../../../app/orchestratorModules/OverlayLoadingFallback";
 import { CommunicationsChatFooterInput } from "./CommunicationsChatFooterInput";
 import { CommunicationsConversationsList } from "./CommunicationsConversationsList";
 import type { CommunicationsViewControllerResult } from "./useCommunicationsViewController";
@@ -17,19 +18,19 @@ export function CommunicationsActiveChatPane({ ctrl }: CommunicationsActiveChatP
 		<>
 			{(ctrl.activeSection === "omnichannel" || ctrl.activeSection === "bot_inbox") && (
 				<div className="flex-1 min-h-0 h-full overflow-hidden flex flex-col w-full">
-					<Suspense fallback={null}><OmnichannelOperatorDesk className="flex-1 min-h-0" /></Suspense>
+					<Suspense fallback={<InlinePanelLoadingFallback label="Загрузка диалогов…" />}><OmnichannelOperatorDesk className="flex-1 min-h-0" /></Suspense>
 				</div>
 			)}
 			{ctrl.activeSection === "autopilot" && (
 				<div className="flex-1 min-h-0 overflow-y-auto mb-5 w-full max-w-full" data-testid="communications-autopilot-pane">
-					<Suspense fallback={null}><RevenueAutopilotView /></Suspense>
+					<Suspense fallback={<InlinePanelLoadingFallback label="Загрузка автопилота…" />}><RevenueAutopilotView /></Suspense>
 				</div>
 			)}
 			{ctrl.activeSection === "staff_chat" && (
-				<div className="h-full min-h-[580px] min-h-0 overflow-hidden flex flex-col mb-5 w-full max-w-full"><Suspense fallback={null}><StaffMessengerPanel /></Suspense></div>
+				<div className="h-full min-h-[580px] min-h-0 overflow-hidden flex flex-col mb-5 w-full max-w-full"><Suspense fallback={<InlinePanelLoadingFallback label="Загрузка чата команды…" />}><StaffMessengerPanel /></Suspense></div>
 			)}
 			{ctrl.activeSection === "notifications" && (
-				<div className="h-full min-h-[580px] min-h-0 overflow-hidden flex flex-col mb-5"><Suspense fallback={null}><PatientNotificationCenter /></Suspense></div>
+				<div className="h-full min-h-[580px] min-h-0 overflow-hidden flex flex-col mb-5"><Suspense fallback={<InlinePanelLoadingFallback label="Загрузка уведомлений…" />}><PatientNotificationCenter /></Suspense></div>
 			)}
 			{ctrl.activeSection === "tasks" && (
 				<>

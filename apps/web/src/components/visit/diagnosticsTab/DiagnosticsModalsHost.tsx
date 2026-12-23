@@ -1,4 +1,5 @@
 import React from "react";
+import { OverlayLoadingFallback } from "../../../app/orchestratorModules/OverlayLoadingFallback";
 import { EMPTY_DIARY } from "../../../lib/protocols/protocolTypes";
 import {
 	type ClinicalPhotoAttachment,
@@ -63,7 +64,7 @@ export interface DiagnosticsPatientContext {
 
 export interface DiagnosticsDashboardContext {
 	readonly activeDoctor?: { fullName?: string | undefined; [key: string]: unknown } | undefined;
-	readonly clinicSettings?: { profile?: { brandName?: string | undefined; [key: string]: unknown } | undefined; [key: string]: unknown } | undefined;
+	readonly clinicSettings?: { profile?: { clinicName?: string | undefined; brandName?: string | undefined; [key: string]: unknown } | undefined; [key: string]: unknown } | undefined;
 	readonly activeVisit?: { id?: string | undefined; [key: string]: unknown } | null | undefined;
 	readonly [key: string]: unknown;
 }
@@ -167,8 +168,13 @@ export function DiagnosticsModalsHost({
 		return { ...activePatient, birthDate: patientBirthDateStr };
 	}, [activePatient, patientBirthDateStr]);
 
+	const resolvedClinicName =
+		dashboard?.clinicSettings?.profile?.clinicName ||
+		dashboard?.clinicSettings?.profile?.brandName ||
+		(isDemoShowcaseMode() ? "Клиника ДЕНТЕ" : "");
+
 	return (
-		<React.Suspense fallback={null}>
+		<React.Suspense fallback={<OverlayLoadingFallback label="Открытие диагностики…" />}>
 			{/* Orthodontic Cephalometric Modal */}
 			{isCephModalOpen && (
 				<CephalometricAnalysisModal
@@ -195,7 +201,7 @@ export function DiagnosticsModalsHost({
 					patient={referralPatient}
 					diary={undefined}
 					doctorName={ctx?.auth?.currentUser?.name || "Лечащий врач стоматолог"}
-					clinicName={dashboard?.clinicSettings?.profile?.brandName || "Клиника ДЕНТЕ"}
+					clinicName={resolvedClinicName}
 				/>
 			)}
 
@@ -208,7 +214,7 @@ export function DiagnosticsModalsHost({
 					visitId={dashboard?.activeVisit?.id || ctx?.dashboard?.activeVisit?.id || undefined}
 					patientName={visitPatientName ?? activePatient?.fullName}
 					doctorName={ctx?.auth?.currentUser?.name || "Лечащий врач стоматолог"}
-					clinicName={dashboard?.clinicSettings?.profile?.brandName || "Клиника ДЕНТЕ"}
+					clinicName={resolvedClinicName}
 					onSaveProtocol={(slots) => {
 						const newAttachments: ClinicalPhotoAttachment[] = Object.entries(slots)
 							.filter(([_, rec]) => typeof rec.imageUrl === "string" && rec.imageUrl.length > 0)
@@ -251,7 +257,7 @@ export function DiagnosticsModalsHost({
 					patientName={visitPatientName ?? activePatient?.fullName}
 					patientCardNumber={activePatient?.cardNumber || activePatient?.medCardNumber}
 					doctorName={dashboard?.activeDoctor?.fullName || ctx?.auth?.currentUser?.name}
-					clinicName={dashboard?.clinicSettings?.profile?.brandName || "Клиника ДЕНТЕ"}
+					clinicName={resolvedClinicName}
 					initialImages={patientStudies.flatMap((s) => {
 						const imageUrl = s.previewUrl || s.viewerUrl;
 						if (!imageUrl) return [];

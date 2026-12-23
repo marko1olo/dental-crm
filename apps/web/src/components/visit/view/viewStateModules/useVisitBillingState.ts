@@ -11,6 +11,7 @@ import { useCallback } from "react";
 import { emitClinicEvent } from "../../../../lib/clinicEventBus";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import { buildClinicHashUrl } from "../../../../router/routeResolver";
+import { navigateClinicHash } from "../../../../router/hashRouteBus";
 import { showToast } from "../../../GlobalToast";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { useVisitStore } from "../../../../store/visitStore";
@@ -73,7 +74,7 @@ export async function executeFinishVisitBillingFlow({
 	if (triggerDetail.handled && triggerDetail.promise) {
 		const ok = await triggerDetail.promise;
 		if (ok && window.location.hash !== financeHash) {
-			window.location.hash = financeHash;
+			navigateClinicHash(financeHash);
 		}
 		return ok;
 	}
@@ -118,7 +119,7 @@ export async function executeFinishVisitBillingFlow({
 
 		emitClinicEvent("pending-checkout:ready", pendingCheckout);
 		if (window.location.hash !== financeHash) {
-			window.location.hash = financeHash;
+			navigateClinicHash(financeHash);
 		}
 		return true;
 	} catch (err) {

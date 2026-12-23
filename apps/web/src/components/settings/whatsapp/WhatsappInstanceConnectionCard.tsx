@@ -328,7 +328,7 @@ export function WhatsappInstanceConnectionCard({
 									type="text"
 									value={phoneInput}
 									onChange={(e) => onPhoneInputChange(e.target.value)}
-									placeholder="+7 (999) 123-45-67"
+									placeholder="+7 (___) ___-__-__"
 									containerClassName="mt-1.5"
 									className="text-xs"
 								/>

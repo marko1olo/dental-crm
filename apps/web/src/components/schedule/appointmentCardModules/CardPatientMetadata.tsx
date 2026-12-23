@@ -1,6 +1,7 @@
 import React from "react";
 import type { Appointment } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { formatPatientDisplayFio } from "./AppointmentCardTeethList";
@@ -33,9 +34,7 @@ export function CardPatientMetadata({
 		const pid = patientId || appointment?.patientId;
 		if (pid) {
 			usePatientStore.getState().setSelectedPatientId(pid);
-			if (typeof window !== "undefined") {
-				window.location.hash = "#visit";
-			}
+			navigateClinicHash({ view: "visit", patientId: pid, preserveParams: true });
 			if (onOpenVisit) {
 				onOpenVisit();
 			} else {

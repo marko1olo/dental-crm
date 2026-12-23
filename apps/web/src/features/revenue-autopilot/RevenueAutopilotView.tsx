@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { showToast } from "../../components/GlobalToast";
 import { DenteSkeleton, DenteStatusBanner } from "../../components/ui";
 import { useSettingsStore } from "../../store/settingsStore";
+import { navigateClinicHash } from "../../router/hashRouteBus";
 import { AttributedPaymentsModal } from "./AttributedPaymentsModal";
 import { AutopilotActionFeed } from "./AutopilotActionFeed";
 import { AutopilotEnginesGrid } from "./AutopilotEnginesGrid";
@@ -252,9 +253,7 @@ export const RevenueAutopilotView: React.FC<RevenueAutopilotViewProps> = ({
 			onNavigateToSettings();
 			return;
 		}
-		if (typeof window !== "undefined") {
-			window.location.hash = "settings";
-		}
+		navigateClinicHash({ view: "settings", preserveParams: true });
 	};
 
 	return (

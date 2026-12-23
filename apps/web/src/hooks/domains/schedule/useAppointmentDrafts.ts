@@ -16,6 +16,7 @@ import {
 import type { ScheduleStore } from "../../../store/scheduleStore";
 import { useWorkspaceProfileStore } from "../../useWorkspaceProfile";
 import { useShallow } from "zustand/react/shallow";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 
 export interface UseAppointmentDraftsProps {
 	dashboard: Dashboard | null | undefined;
@@ -280,28 +281,29 @@ export function useAppointmentDrafts({
 	}
 
 	function openScheduleWarning(warning: ScheduleWarning) {
-		if (warning.actionLabel.toLowerCase().includes("связ")) {
-			window.location.hash = "communications";
+		const lowerLabel = warning.actionLabel.toLowerCase();
+		if (lowerLabel.includes("связ")) {
+			navigateClinicHash({ view: "communications", preserveParams: true });
 			return;
 		}
-		if (warning.actionLabel.toLowerCase().includes("оплат")) {
-			window.location.hash = "finance";
+		if (lowerLabel.includes("оплат")) {
+			navigateClinicHash({ view: "finance", preserveParams: true });
 			return;
 		}
-		if (warning.actionLabel.toLowerCase().includes("документ")) {
-			window.location.hash = "documents";
+		if (lowerLabel.includes("документ")) {
+			navigateClinicHash({ view: "documents", preserveParams: true });
 			return;
 		}
-		if (warning.actionLabel.toLowerCase().includes("роль")) {
-			window.location.hash = "settings";
+		if (lowerLabel.includes("роль")) {
+			navigateClinicHash({ view: "settings", subTab: "clinic", preserveParams: true });
 			setSettingsTab("clinic");
 			return;
 		}
-		if (warning.actionLabel.toLowerCase().includes("пациент")) {
-			window.location.hash = "patients";
+		if (lowerLabel.includes("пациент")) {
+			navigateClinicHash({ view: "patients", preserveParams: true });
 			return;
 		}
-		window.location.hash = "visit";
+		navigateClinicHash({ view: "visit", preserveParams: true });
 	}
 
 	return {

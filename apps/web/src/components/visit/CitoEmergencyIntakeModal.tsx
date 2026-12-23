@@ -32,6 +32,7 @@ import { clientLogger } from "../../services/logging/clientLogger";
 import { useAppStore } from "../../store/appStore";
 import { usePatientStore } from "../../store/patientStore";
 import { fromDateTimeLocalValue } from "../../utils/dateTimeUtils";
+import { navigateClinicHash } from "../../router/hashRouteBus";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteInput } from "../ui/DenteInput";
 import {
@@ -270,6 +271,30 @@ function extractApiErrorMessage(payload: unknown, fallback: string): string {
 	return fallback;
 }
 
+export interface CitoIntakeIdempotencyKeys {
+	readonly patient: string;
+	readonly patientAllowDuplicate: string;
+	readonly appointment: string;
+	readonly visit: string;
+}
+
+const RFC9562_UUID_REGEX =
+	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function createCitoIntakeIdempotencyKeys(): CitoIntakeIdempotencyKeys {
+	return {
+		patient: generateUuidV7(),
+		patientAllowDuplicate: generateUuidV7(),
+		appointment: generateUuidV7(),
+		visit: generateUuidV7(),
+	};
+}
+
+function resolveValidUuidKey(candidate?: string): string {
+	const trimmed = candidate?.trim();
+	return trimmed && RFC9562_UUID_REGEX.test(trimmed) ? trimmed : generateUuidV7();
+}
+
 export interface ExecuteCitoIntakeParams {
 	readonly fullName: string;
 	readonly phone: string;
@@ -279,7 +304,7 @@ export interface ExecuteCitoIntakeParams {
 	readonly dashboard?: Dashboard | null | undefined;
 	readonly initialContext?: CitoInitialSlotContext | null | undefined;
 	readonly fetchImpl?: ApiFetchFn | undefined;
-	readonly idempotencySeed?: string | undefined;
+	readonly idempotencyKeys?: Partial<CitoIntakeIdempotencyKeys> | undefined;
 }
 
 /**
@@ -297,11 +322,16 @@ export async function executeCitoEmergencyIntake({
 	dashboard,
 	initialContext,
 	fetchImpl = fetch,
-	idempotencySeed,
+	idempotencyKeys,
 }: ExecuteCitoIntakeParams): Promise<CitoIntakeSuccessResult> {
 	const cleanName = fullName.trim();
 	const e164Phone = toRfPhoneE164(phone);
-	const seed = idempotencySeed ?? generateUuidV7();
+	const patientIdempotencyKey = resolveValidUuidKey(idempotencyKeys?.patient);
+	const patientAllowDupIdempotencyKey = resolveValidUuidKey(
+		idempotencyKeys?.patientAllowDuplicate,
+	);
+	const appointmentIdempotencyKey = resolveValidUuidKey(idempotencyKeys?.appointment);
+	const visitIdempotencyKey = resolveValidUuidKey(idempotencyKeys?.visit);
 	const cleanReason =
 		toothNumber !== null && toothNumber !== undefined
 			? `${complaint} (зуб ${toothNumber})`
@@ -333,7 +363,7 @@ export async function executeCitoEmergencyIntake({
 		if (fetchImpl === fetch) {
 			try {
 				const rawCreated = await createPatientRecord(createPatientBody, {
-					idempotencyKey: `${seed}-patient`,
+					idempotencyKey: patientIdempotencyKey,
 				});
 				const parsed = parsePatientCandidate(rawCreated);
 				if (!parsed) {
@@ -352,7 +382,7 @@ export async function executeCitoEmergencyIntake({
 					} else {
 						const retryRaw = await createPatientRecord(
 							{ ...createPatientBody, allowDuplicate: true },
-							{ idempotencyKey: `${seed}-patient-allow-dup` },
+							{ idempotencyKey: patientAllowDupIdempotencyKey },
 						);
 						const retryPatient = parsePatientCandidate(retryRaw);
 						if (!retryPatient) {
@@ -369,7 +399,7 @@ export async function executeCitoEmergencyIntake({
 				method: "POST",
 				headers: denteClinicalMutationHeaders({
 					"Content-Type": "application/json",
-					"Idempotency-Key": `${seed}-patient`,
+					"Idempotency-Key": patientIdempotencyKey,
 				}),
 				body: JSON.stringify(createPatientBody),
 			});
@@ -401,7 +431,7 @@ export async function executeCitoEmergencyIntake({
 						method: "POST",
 						headers: denteClinicalMutationHeaders({
 							"Content-Type": "application/json",
-							"Idempotency-Key": `${seed}-patient-allow-dup`,
+							"Idempotency-Key": patientAllowDupIdempotencyKey,
 						}),
 						body: JSON.stringify({
 							...createPatientBody,
@@ -467,7 +497,7 @@ export async function executeCitoEmergencyIntake({
 		method: "POST",
 		headers: denteClinicalMutationHeaders({
 			"Content-Type": "application/json",
-			"Idempotency-Key": `${seed}-appt`,
+			"Idempotency-Key": appointmentIdempotencyKey,
 		}),
 		body: JSON.stringify(appointmentBody),
 	});
@@ -505,7 +535,7 @@ export async function executeCitoEmergencyIntake({
 			method: "POST",
 			headers: denteClinicalMutationHeaders({
 				"Content-Type": "application/json",
-				"Idempotency-Key": `${seed}-visit`,
+				"Idempotency-Key": visitIdempotencyKey,
 			}),
 			body: JSON.stringify({}),
 		},
@@ -555,6 +585,7 @@ export const CitoEmergencyIntakeModal: React.FC<CitoEmergencyIntakeModalProps> =
 
 	const fullNameInputRef = useRef<HTMLInputElement | null>(null);
 	const phoneInputRef = useRef<HTMLInputElement | null>(null);
+	const submitIdempotencyKeysRef = useRef<CitoIntakeIdempotencyKeys | null>(null);
 
 	useHotkeyScope("modal", open, "cito-emergency-intake");
 
@@ -567,6 +598,7 @@ export const CitoEmergencyIntakeModal: React.FC<CitoEmergencyIntakeModalProps> =
 		setValidationError(null);
 		setSubmitError(null);
 		setIsSubmitting(false);
+		submitIdempotencyKeysRef.current = null;
 	}, []);
 
 	const isDirty = Boolean(
@@ -633,6 +665,7 @@ export const CitoEmergencyIntakeModal: React.FC<CitoEmergencyIntakeModalProps> =
 	}, [dashboard?.patients, fullName, phone, selectedPatient]);
 
 	const handlePickExistingPatient = (patient: Patient) => {
+		submitIdempotencyKeysRef.current = null;
 		setSelectedPatient(patient);
 		setFullName(patient.fullName || "");
 		setPhone(patient.phone ? formatRfPhoneMask(patient.phone) : "");
@@ -663,6 +696,9 @@ export const CitoEmergencyIntakeModal: React.FC<CitoEmergencyIntakeModalProps> =
 		setIsSubmitting(true);
 
 		try {
+			if (!submitIdempotencyKeysRef.current) {
+				submitIdempotencyKeysRef.current = createCitoIntakeIdempotencyKeys();
+			}
 			const result = await executeCitoEmergencyIntake({
 				fullName: cleanName || selectedPatient?.fullName || "Срочный пациент",
 				phone,
@@ -671,6 +707,7 @@ export const CitoEmergencyIntakeModal: React.FC<CitoEmergencyIntakeModalProps> =
 				toothNumber,
 				dashboard,
 				initialContext,
+				idempotencyKeys: submitIdempotencyKeysRef.current,
 			});
 
 			usePatientStore.getState().setSelectedPatientId(result.patient.id);
@@ -692,9 +729,12 @@ export const CitoEmergencyIntakeModal: React.FC<CitoEmergencyIntakeModalProps> =
 
 			void invalidateClinicDomains(["dashboard", "patients", "schedule", "visit"]);
 			useAppStore.getState().setCurrentView("visit");
-			if (typeof window !== "undefined") {
-				window.location.hash = "#visit";
-			}
+			navigateClinicHash({
+				view: "visit",
+				patientId: result.patient.id,
+				...(result.visit?.id ? { visitId: result.visit.id } : {}),
+				preserveParams: true,
+			});
 			showToast(`Экстренный приём открыт: ${result.patient.fullName}`, "success");
 			onSuccess?.(result);
 			resetDraft();
@@ -774,6 +814,7 @@ export const CitoEmergencyIntakeModal: React.FC<CitoEmergencyIntakeModalProps> =
 						placeholder="Например: Соколов Алексей"
 						value={fullName}
 						onChange={(e) => {
+							submitIdempotencyKeysRef.current = null;
 							setSelectedPatient(null);
 							setFullName(e.target.value);
 							if (validationError) setValidationError(null);
@@ -802,6 +843,7 @@ export const CitoEmergencyIntakeModal: React.FC<CitoEmergencyIntakeModalProps> =
 						label="Телефон"
 						value={phone}
 						onValueChange={(formatted) => {
+							submitIdempotencyKeysRef.current = null;
 							setSelectedPatient(null);
 							setPhone(formatted);
 							if (validationError) setValidationError(null);

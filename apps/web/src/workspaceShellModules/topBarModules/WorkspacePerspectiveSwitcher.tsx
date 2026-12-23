@@ -11,6 +11,7 @@ import { resolveClinicMode } from "../../lib/clinicCapabilities";
 import { useAppStore } from "../../store/appStore";
 import { useSettingsStore } from "../../store/settingsStore";
 import { getFilteredAppViews } from "../../utils/routeUtils";
+import { navigateClinicHash } from "../../router/hashRouteBus";
 import {
 	perspectiveDescriptions,
 	perspectiveLabels,
@@ -91,11 +92,11 @@ export function PerspectiveSwitcher() {
 								mode === "pediatric" ||
 								mode === "orthodontic"
 							) {
-								window.location.hash = "visit";
+								navigateClinicHash({ view: "visit", preserveParams: true });
 							} else if (mode === "presentation") {
-								window.location.hash = canVisit ? "visit" : "pipeline";
+								navigateClinicHash({ view: canVisit ? "visit" : "pipeline", preserveParams: true });
 							} else if (mode === "frontdesk") {
-								window.location.hash = "schedule";
+								navigateClinicHash({ view: "schedule", preserveParams: true });
 							}
 							event.currentTarget.closest("details")?.removeAttribute("open");
 						}}

@@ -13,6 +13,7 @@ import {
 	AppViewRouter,
 	type AppTopBarProps,
 } from "../components/appLayout";
+import { OverlayLoadingFallback } from "../app/orchestratorModules/OverlayLoadingFallback";
 import { lazyWithRetry } from "../lib/lazyWithRetry";
 import { navigateClinicHash } from "../router/hashRouteBus";
 import { preloadWorkspaceView } from "../workspacePreload";
@@ -335,12 +336,12 @@ export function AppNavigationShell({ appLogic, sessionAuth }: AppNavigationShell
 				allowedViews={allowedMobileViews}
 			/>
 			{(isCallDrawerOpen || hasActiveCall) && (
-				<Suspense fallback={null}>
+				<Suspense fallback={<OverlayLoadingFallback label="Открытие телефонии…" />}>
 					<TelephonyDrawer />
 				</Suspense>
 			)}
 			{isTabletHandoffOpen && (
-				<Suspense fallback={null}>
+				<Suspense fallback={<OverlayLoadingFallback label="Открытие передачи на планшет…" />}>
 					<TabletPatientHandoffOverlay
 						isOpen={isTabletHandoffOpen}
 						onClose={handleCloseTabletHandoff}

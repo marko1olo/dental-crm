@@ -11,6 +11,7 @@ import { DenteButton } from "../ui";
 import { updateAppointmentStatusFromTaskApi } from "../../services/communicationsApi";
 import { getErrorStatus } from "../../lib/apiResponseHandler";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { navigateClinicHash } from "../../router/hashRouteBus";
 import { useAppStore } from "../../store/appStore";
 import { usePatientStore } from "../../store/patientStore";
 import { executeBookAppointmentFromChat } from "./bookFromChatAutonomy";
@@ -133,9 +134,7 @@ export function CommunicationTaskCard({
 		if (!task.patientId) return;
 		usePatientStore.getState().setSelectedPatientId(task.patientId);
 		useAppStore.getState().setCurrentView("patients");
-		if (typeof window !== "undefined") {
-			window.location.hash = `patients?patientId=${encodeURIComponent(task.patientId)}`;
-		}
+		navigateClinicHash({ view: "patients", patientId: task.patientId, preserveParams: true });
 	};
 
 	const handleBookFromTask = () => {

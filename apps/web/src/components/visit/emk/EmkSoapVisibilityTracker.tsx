@@ -112,7 +112,7 @@ export const EmkSoapVisibilityTracker: React.FC<
 
 	return (
 		<div
-			className="emk-soap-visibility-tracker flex items-center justify-between gap-2 flex-nowrap overflow-x-auto no-scrollbar px-2.5 py-1 min-h-[32px] rounded-lg border border-[var(--line-subtle)] bg-[var(--paper-soft)] text-xs text-[var(--ink)] transition-all"
+			className="emk-diary-visibility-tracker flex items-center justify-between gap-2 flex-nowrap overflow-x-auto no-scrollbar px-2.5 py-1 min-h-[32px] rounded-lg border border-[var(--line-subtle)] bg-[var(--paper-soft)] text-xs text-[var(--ink)] transition-all"
 			data-testid="emk-soap-visibility-tracker"
 		>
 			{/* Левая группа: 4 чипа статуса SOAP секций строго в 1 строку без многоточий */}
@@ -128,7 +128,7 @@ export const EmkSoapVisibilityTracker: React.FC<
 					variant="secondary"
 					size="sm"
 					onClick={() => scrollToSection("emk-complaints-section")}
-					className={`soap-status-chip h-6 min-h-[24px] px-1 sm:px-2 rounded-md text-[10.5px] sm:text-[11px] font-medium gap-0.5 sm:gap-1 whitespace-nowrap ${
+					className={`diary-status-chip h-6 min-h-[24px] px-1 sm:px-2 rounded-md text-[10.5px] sm:text-[11px] font-medium gap-0.5 sm:gap-1 whitespace-nowrap ${
 						hasComplaint
 							? "bg-[var(--success-soft)] border-[var(--success-line)] text-[var(--success-ink)] hover:bg-[var(--success-soft)]/80"
 							: "text-[var(--ink-muted)] hover:border-[var(--line-strong)]"
@@ -151,7 +151,7 @@ export const EmkSoapVisibilityTracker: React.FC<
 					variant="secondary"
 					size="sm"
 					onClick={() => scrollToSection("emk-objective-status-section")}
-					className={`soap-status-chip h-6 min-h-[24px] px-1 sm:px-2 rounded-md text-[10.5px] sm:text-[11px] font-medium gap-0.5 sm:gap-1 whitespace-nowrap ${
+					className={`diary-status-chip h-6 min-h-[24px] px-1 sm:px-2 rounded-md text-[10.5px] sm:text-[11px] font-medium gap-0.5 sm:gap-1 whitespace-nowrap ${
 						hasObjective
 							? "bg-[var(--success-soft)] border-[var(--success-line)] text-[var(--success-ink)] hover:bg-[var(--success-soft)]/80"
 							: "text-[var(--ink-muted)] hover:border-[var(--line-strong)]"
@@ -174,7 +174,7 @@ export const EmkSoapVisibilityTracker: React.FC<
 					variant="secondary"
 					size="sm"
 					onClick={() => scrollToSection("emk-diagnosis-protocol-section")}
-					className={`soap-status-chip h-6 min-h-[24px] px-1 sm:px-2 rounded-md text-[10.5px] sm:text-[11px] font-medium gap-0.5 sm:gap-1 whitespace-nowrap ${
+					className={`diary-status-chip h-6 min-h-[24px] px-1 sm:px-2 rounded-md text-[10.5px] sm:text-[11px] font-medium gap-0.5 sm:gap-1 whitespace-nowrap ${
 						hasDiagnosis
 							? "bg-[var(--success-soft)] border-[var(--success-line)] text-[var(--success-ink)] hover:bg-[var(--success-soft)]/80"
 							: "text-[var(--ink-muted)] hover:border-[var(--line-strong)]"
@@ -195,7 +195,7 @@ export const EmkSoapVisibilityTracker: React.FC<
 					variant="secondary"
 					size="sm"
 					onClick={() => scrollToSection("emk-treatment-section")}
-					className={`soap-status-chip h-6 min-h-[24px] px-1 sm:px-2 rounded-md text-[10.5px] sm:text-[11px] font-medium gap-0.5 sm:gap-1 whitespace-nowrap ${
+					className={`diary-status-chip h-6 min-h-[24px] px-1 sm:px-2 rounded-md text-[10.5px] sm:text-[11px] font-medium gap-0.5 sm:gap-1 whitespace-nowrap ${
 						hasTreatment
 							? "bg-[var(--success-soft)] border-[var(--success-line)] text-[var(--success-ink)] hover:bg-[var(--success-soft)]/80"
 							: "text-[var(--ink-muted)] hover:border-[var(--line-strong)]"

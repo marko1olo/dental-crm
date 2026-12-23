@@ -5,6 +5,7 @@
 
 import React from "react";
 import { lazy, Suspense } from "react";
+import { OverlayLoadingFallback } from "../../../app/orchestratorModules/OverlayLoadingFallback";
 import type { Lead } from "../../../store/leadsStore";
 
 const LeadsFunnelAnalyticsModal = lazy(() =>
@@ -41,7 +42,7 @@ export const LeadsKanbanAnalyticsModals: React.FC<
 	return (
 		<>
 			{isAnalyticsOpen && (
-				<Suspense fallback={null}>
+				<Suspense fallback={<OverlayLoadingFallback label="Открытие аналитики воронки…" />}>
 					<LeadsFunnelAnalyticsModal
 						isOpen={isAnalyticsOpen}
 						onClose={onCloseAnalytics}
@@ -52,7 +53,7 @@ export const LeadsKanbanAnalyticsModals: React.FC<
 			)}
 
 			{isLeakDetectorOpen && (
-				<Suspense fallback={null}>
+				<Suspense fallback={<OverlayLoadingFallback label="Открытие профосмотров…" />}>
 					<PatientRecallsHubModal
 						isOpen={isLeakDetectorOpen}
 						onClose={onCloseLeakDetector}

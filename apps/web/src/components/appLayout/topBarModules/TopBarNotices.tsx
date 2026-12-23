@@ -8,6 +8,7 @@ import { useShallow } from "zustand/react/shallow";
 import { isDemoShowcaseMode, disableDemoShowcaseMode } from "../../../lib/demoMode";
 import { clearOfflineClinicCaches } from "../../../lib/offlineStorage";
 import { DENTE_CLINIC_TOKEN_KEY, DENTE_STAFF_TOKEN_KEY, safeLocalStorageRemoveItem } from "../../../lib/safeLocalStorage";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useClinicShellStore } from "../../../store/useClinicShellStore";
 import { useRealtimeSyncAndToastStore } from "../../../store/useRealtimeSyncAndToastStore";
 import { DemoModeBanner } from "../../demo/DemoModeBanner";
@@ -76,7 +77,7 @@ export const TopBarNotices = React.memo(function TopBarNotices({
 		safeLocalStorageRemoveItem(DENTE_CLINIC_TOKEN_KEY);
 		safeLocalStorageRemoveItem(DENTE_STAFF_TOKEN_KEY);
 		if (redirectUrl) {
-			window.location.hash = redirectUrl;
+			navigateClinicHash(redirectUrl);
 			window.location.reload();
 		} else {
 			window.location.href = window.location.pathname;

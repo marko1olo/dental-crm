@@ -1,5 +1,6 @@
 import React, { lazy, Suspense } from "react";
 import { Award, Tag } from "lucide-react";
+import { InlinePanelLoadingFallback } from "../../../app/orchestratorModules/OverlayLoadingFallback";
 import { EmkServicesSection } from "../emk/EmkServicesSection";
 import { Icd10ClinicalSelector } from "../../diagnostics/Icd10ClinicalSelector";
 import { useWorkspaceProfile } from "../../../hooks/useWorkspaceProfile";
@@ -73,7 +74,7 @@ export function VisitEmkServicesBilling({
 	return (
 		<div className="space-y-4 w-full min-w-0" data-testid="emk-treatment-section">
 			{hasDentalLab && (
-				<Suspense fallback={null}>
+				<Suspense fallback={<InlinePanelLoadingFallback label="Загрузка ортопедического протокола…" />}>
 					<details
 						open={Boolean(linkedLabOrder)}
 						className="group border-t border-[var(--line)] pt-2 bg-transparent"

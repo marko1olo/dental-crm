@@ -1,6 +1,6 @@
 import { hasPermission, type Dashboard, type RecommendedAction } from "@dental/shared";
 import React from "react";
-import { buildClinicHashUrl } from "../router/routeResolver";
+import { navigateClinicHash } from "../router/hashRouteBus";
 import { ShiftViewChairStatusCard } from "./ShiftViewChairStatusCard";
 import type {
 	ShiftFinancialMode,
@@ -76,11 +76,11 @@ export const ShiftDesktopCockpitGrid: React.FC<ShiftDesktopCockpitGridProps> = (
 				nextAppointment={p.nextAppointment}
 				nextAppointmentPatient={p.nextAppointmentPatient}
 				todayAppointmentsCount={p.todayAppointments.length}
-				onOpenVisit={(pId) => { p.setSelectedPatientId?.(pId); window.location.hash = buildClinicHashUrl({ view: "visit", entityId: pId }); }}
-				onOpenImaging={(pId) => { p.setSelectedPatientId?.(pId); window.location.hash = buildClinicHashUrl({ view: "imaging", entityId: pId }); }}
+				onOpenVisit={(pId) => { p.setSelectedPatientId?.(pId); navigateClinicHash({ view: "visit", patientId: pId, preserveParams: true }); }}
+				onOpenImaging={(pId) => { p.setSelectedPatientId?.(pId); navigateClinicHash({ view: "imaging", patientId: pId, preserveParams: true }); }}
 				onCallPatientError={(msg) => p.setError?.(msg)}
-				onStartNextAppointment={(pId) => { p.setSelectedPatientId?.(pId); window.location.hash = buildClinicHashUrl({ view: "visit", entityId: pId }); }}
-				onOpenSchedule={() => { window.location.hash = buildClinicHashUrl({ view: "schedule" }); }}
+				onStartNextAppointment={(pId) => { p.setSelectedPatientId?.(pId); navigateClinicHash({ view: "visit", patientId: pId, preserveParams: true }); }}
+				onOpenSchedule={() => { navigateClinicHash({ view: "schedule", preserveParams: true }); }}
 			/>
 
 			<ShiftViewVisitsQueue
@@ -94,10 +94,10 @@ export const ShiftDesktopCockpitGrid: React.FC<ShiftDesktopCockpitGridProps> = (
 				inChairAppointment={p.inChairAppointment}
 				manyDoctors={p.manyDoctors}
 				onSelectPatient={(pId) => p.setSelectedPatientId?.(pId)}
-				onOpenAppointmentEmk={(pId) => { p.setSelectedPatientId?.(pId); window.location.hash = buildClinicHashUrl({ view: "visit", entityId: pId }); }}
-				onOpenCashier={(pId) => { p.setSelectedPatientId?.(pId); window.location.hash = buildClinicHashUrl({ view: "finance", entityId: pId }); }}
+				onOpenAppointmentEmk={(pId) => { p.setSelectedPatientId?.(pId); navigateClinicHash({ view: "visit", patientId: pId, preserveParams: true }); }}
+				onOpenCashier={(pId) => { p.setSelectedPatientId?.(pId); navigateClinicHash({ view: "finance", patientId: pId, preserveParams: true }); }}
 				onOpenQueueBoardModal={() => p.setIsQueueBoardModalOpen(true)}
-				onOpenSchedule={() => { window.location.hash = buildClinicHashUrl({ view: "schedule" }); }}
+				onOpenSchedule={() => { navigateClinicHash({ view: "schedule", preserveParams: true }); }}
 				canOpenCashier={canOpenCashier}
 			/>
 		</div>

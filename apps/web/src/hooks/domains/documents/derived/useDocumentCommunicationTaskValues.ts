@@ -9,6 +9,7 @@ import {
 } from "../../../../communicationTaskData";
 import { patientName } from "../../../../AppHelpers";
 import { documentLabels } from "../../../../workspaceUiLabels";
+import { navigateClinicHash } from "../../../../router/hashRouteBus";
 
 export interface UseDocumentCommunicationTaskProps {
 	dashboard: Dashboard | null;
@@ -40,9 +41,11 @@ export function useDocumentCommunicationTaskValues({
 			changePostVisitCareTopic(careTopic);
 		}
 		setCurrentView("documents");
-		if (typeof window !== "undefined") {
-			window.location.hash = "documents";
-		}
+		navigateClinicHash({
+			view: "documents",
+			...(task.patientId ? { patientId: task.patientId } : {}),
+			preserveParams: true,
+		});
 		if (dashboard && task.patientId !== dashboard?.activeVisit?.patientId) {
 			const taskPatientName = patientName(dashboard.patients, task.patientId);
 			setError(

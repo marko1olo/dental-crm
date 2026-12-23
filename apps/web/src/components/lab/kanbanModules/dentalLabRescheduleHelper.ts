@@ -1,5 +1,6 @@
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { DentalLabWorkflowOrder } from "../dentalLabWorkflowEngine";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 
 export function triggerLabOrderReschedule(
@@ -22,7 +23,11 @@ export function triggerLabOrderReschedule(
 				JSON.stringify(rescheduleDraft),
 			);
 			useModalOrchestratorStore.getState().openStudio({ kind: "quick_booking" });
-			window.location.hash = "#schedule";
+			navigateClinicHash({
+				view: "schedule",
+				...(order.patientId ? { patientId: order.patientId } : {}),
+				preserveParams: true,
+			});
 		} catch (err) {
 			clientLogger.warn("[dentalLabRescheduleHelper] Failed to trigger lab order reschedule draft", err, { module: "DentalLab" });
 		}

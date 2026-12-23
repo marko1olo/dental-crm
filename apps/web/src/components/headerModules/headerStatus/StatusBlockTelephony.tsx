@@ -5,6 +5,7 @@
 
 import React from "react";
 import { Headphones, PhoneCall, Volume2, VolumeX } from "lucide-react";
+import { navigateClinicHash } from "../../../router/hashRouteBus.js";
 import { DenteButton } from "../../ui";
 import type { StatusBlockTelephonyProps } from "./headerStatusTypes.js";
 
@@ -82,9 +83,7 @@ export function StatusBlockTelephony({ status, onClose }: StatusBlockTelephonyPr
 					size="sm"
 					onClick={() => {
 						onClose();
-						if (typeof window !== "undefined") {
-							window.location.hash = "#telephony";
-						}
+						navigateClinicHash("#telephony");
 					}}
 					className="dnt-cc-btn dnt-cc-btn--secondary"
 					title="Открыть журнал вызовов"

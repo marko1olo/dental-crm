@@ -11,6 +11,7 @@ import { useUiSurfaceStore } from "../../store/uiSurfaceStore";
 import { showToast } from "../GlobalToast";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { navigateClinicHash } from "../../router/hashRouteBus";
 
 export interface ChatPatientBookingInfo {
 	id?: string | null | undefined;
@@ -83,9 +84,11 @@ export function executeBookAppointmentFromChat(
 	if (useAppStore.getState().currentView !== "schedule") {
 		useAppStore.getState().setCurrentView("schedule");
 	}
-	if (typeof window !== "undefined") {
-		window.location.hash = "schedule";
-	}
+	navigateClinicHash({
+		view: "schedule",
+		...(patient.id ? { patientId: patient.id } : {}),
+		preserveParams: true,
+	});
 
 	useUiSurfaceStore.getState().openDrawer("quick_booking");
 	showToast(`Запись на приём: ${slotInfo.patientName}`, "info");

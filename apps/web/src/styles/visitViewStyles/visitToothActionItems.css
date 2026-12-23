@@ -5,9 +5,9 @@
 	height: auto;
 	padding: 8px 12px;
 	border-radius: 10px;
-	border: 1.5px solid var(--line-strong, #cbd5e1);
-	background: var(--paper, #fff);
-	color: var(--ink, #1e293b);
+	border: 1.5px solid var(--line-strong);
+	background: var(--paper);
+	color: var(--ink);
 	font-size: 0.8rem;
 	font-weight: 600;
 	text-align: left;

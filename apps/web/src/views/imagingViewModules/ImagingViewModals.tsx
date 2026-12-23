@@ -1,4 +1,5 @@
 import React, { Suspense } from "react";
+import { OverlayLoadingFallback } from "../../app/orchestratorModules/OverlayLoadingFallback";
 import { lazyWithRetry } from "../../lib/lazyWithRetry";
 import type { ImagingStudy } from "./imagingViewTypes";
 
@@ -139,7 +140,7 @@ export function ImagingViewModals(props: ImagingViewModalsProps) {
 			)}
 
 			{(isPanoramicWindowOpen || isRadiologyModuleOpen || isExportModalOpen || isComparisonOpen) && (
-				<Suspense fallback={null}>
+				<Suspense fallback={<OverlayLoadingFallback label="Открытие модуля снимков…" />}>
 					<ImagingAuxiliaryModals
 						isPanoramicWindowOpen={isPanoramicWindowOpen}
 						setIsPanoramicWindowOpen={setIsPanoramicWindowOpen}

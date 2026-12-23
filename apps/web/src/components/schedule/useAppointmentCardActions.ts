@@ -2,6 +2,7 @@ import type { Appointment, Dashboard } from "@dental/shared";
 import React, { useCallback, useState } from "react";
 import { showToast } from "../GlobalToast";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { navigateClinicHash } from "../../router/hashRouteBus";
 import { useAppStore } from "../../store/appStore";
 import { usePatientStore } from "../../store/patientStore";
 import { broadcastVisitStatusChange } from "../../services/storage";
@@ -241,11 +242,13 @@ export function useAppointmentCardActions(options: AppointmentActionsOptions) {
 				copyAppointmentToBuffer(appointment);
 			} else if ((e.code === "KeyX" || e.key === "x" || e.key === "X" || e.key === "ч" || e.key === "Ч") && !e.ctrlKey && !e.metaKey) {
 				e.preventDefault();
-				if (typeof window !== "undefined") {
-					if (appointmentPatient?.id) usePatientStore.getState().setSelectedPatientId(appointmentPatient.id);
-					window.location.hash = "#radiology";
-					showToast(`Открыты снимки и КТ пациента ${appointmentPatientName}`, "info");
-				}
+				if (appointmentPatient?.id) usePatientStore.getState().setSelectedPatientId(appointmentPatient.id);
+				navigateClinicHash({
+					view: "imaging",
+					...(appointmentPatient?.id ? { patientId: appointmentPatient.id } : {}),
+					preserveParams: true,
+				});
+				showToast(`Открыты снимки и КТ пациента ${appointmentPatientName}`, "info");
 			}
 		},
 		[

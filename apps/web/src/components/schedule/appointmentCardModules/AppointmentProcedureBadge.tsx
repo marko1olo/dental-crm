@@ -1,6 +1,7 @@
 import type { Appointment, AppointmentLabStatusInfo, LabSlaAlertDto } from "@dental/shared";
 import { AlertTriangle, Check, Clock, FileText, Globe, Stethoscope } from "lucide-react";
 import React from "react";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useAppStore } from "../../../store/appStore";
 import { showToast } from "../../GlobalToast";
 import { formatTeethCompactLabel, formatTeethTooltip } from "../appointmentCard/nameFormatters";
@@ -98,9 +99,11 @@ export const AppointmentProcedureBadge: React.FC<AppointmentProcedureBadgeProps>
 	const handleLabClick = (e: React.MouseEvent) => {
 		e.stopPropagation();
 		useAppStore.getState().setCurrentView("lab");
-		if (typeof window !== "undefined") {
-			window.location.hash = "#lab";
-		}
+		navigateClinicHash({
+			view: "lab",
+			...(a.patientId ? { patientId: a.patientId } : {}),
+			preserveParams: true,
+		});
 		showToast(
 			`ЗТЛ: ${labStatusInfo?.labelRu || "В клинике"} (${labStatusInfo?.orderNumber || "Наряд"})`,
 			"info",

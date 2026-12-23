@@ -8,6 +8,7 @@
  */
 
 import React, { Suspense } from "react";
+import { OverlayLoadingFallback } from "../../../../app/orchestratorModules/OverlayLoadingFallback";
 import { lazyWithRetry } from "../../../../lib/lazyWithRetry";
 
 const EndodonticStudioModal = lazyWithRetry(() =>
@@ -57,7 +58,7 @@ export const EndoAndImagingModals: React.FC<EndoAndImagingModalsProps> = ({
 		<>
 			{/* Endodontic Root Canal Log Modal */}
 			{effectiveActiveModal === "endo_canal" && endoModalToothNumber && (
-				<Suspense fallback={null}>
+				<Suspense fallback={<OverlayLoadingFallback label="Открытие эндодонтии…" />}>
 				<EndodonticStudioModal
 					key={`${activePatient?.id || "visit"}-${endoModalToothNumber}`}
 					isOpen={isEndoModalOpen || effectiveActiveModal === "endo_canal"}
@@ -117,7 +118,7 @@ export const EndoAndImagingModals: React.FC<EndoAndImagingModalsProps> = ({
 
 			{/* Модальное окно сплит-сравнения визиографа (EzDent-i Dual View) */}
 			{isVisiographComparisonModalOpen && effectiveActiveModal === "visiograph_comparison" && (
-				<Suspense fallback={null}>
+				<Suspense fallback={<OverlayLoadingFallback label="Открытие сравнения снимков…" />}>
 				<RadiologyConsultationSplit
 					key={activePatient?.id || "visiograph_comparison"}
 					isOpen={Boolean(isVisiographComparisonModalOpen)}

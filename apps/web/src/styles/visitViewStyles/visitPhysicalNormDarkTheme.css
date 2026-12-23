@@ -1,83 +1,86 @@
-/* Dark theme overrides */
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn {
-	background: var(--paper, #1e293b);
-	border: 1.5px solid rgba(255, 255, 255, 0.18);
-	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.05);
-	color: var(--ink, #f1f5f9);
-}
-
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn:hover {
-	border-color: rgba(255, 255, 255, 0.32);
-	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.1);
-}
-
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-indicator {
-	box-shadow: 0 0 0 1.5px var(--paper, #1e293b);
-}
-
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn--green {
-	background: color-mix(in srgb, var(--paper, #1e293b) 88%, #064e3b);
-	border: 1.5px solid rgba(16, 185, 129, 0.45);
-	color: #6ee7b7;
-}
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn--green:hover {
-	background: color-mix(in srgb, var(--paper, #1e293b) 78%, #064e3b);
-	border-color: #10b981;
-}
-
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn--cyan {
-	background: color-mix(in srgb, var(--paper, #1e293b) 88%, #164e63);
-	border: 1.5px solid rgba(6, 182, 212, 0.45);
-	color: #67e8f9;
-}
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn--cyan:hover {
-	background: color-mix(in srgb, var(--paper, #1e293b) 78%, #164e63);
-	border-color: #06b6d4;
-}
-
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn--indigo {
-	background: color-mix(in srgb, var(--paper, #1e293b) 88%, #312e81);
-	border: 1.5px solid rgba(99, 102, 241, 0.45);
-	color: #a5b4fc;
-}
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn--indigo:hover {
-	background: color-mix(in srgb, var(--paper, #1e293b) 78%, #312e81);
-	border-color: #6366f1;
-}
-
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn--teal {
-	background: color-mix(in srgb, var(--paper, #1e293b) 88%, #134e4a);
-	border: 1.5px solid rgba(20, 184, 166, 0.45);
-	color: #5eead4;
-}
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn--teal:hover {
-	background: color-mix(in srgb, var(--paper, #1e293b) 78%, #134e4a);
-	border-color: var(--teal, #14b8a6);
-}
-
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn--catalog {
-	background: linear-gradient(180deg, #4f46e5 0%, #3730a3 100%);
-	border: 1.5px solid rgba(165, 180, 252, 0.4);
-	color: #ffffff;
-}
-
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn--neutral {
-	background: var(--paper, #1e293b);
-	border: 1.5px solid rgba(255, 255, 255, 0.18);
-	color: var(--ink, #f1f5f9);
-}
-
-/* Mobile Apple HIG Touch Target: 44px min-height */
-@media (max-width: 768px) {
-	.dente-norm-btn {
-		height: 44px;
-		min-height: 44px;
-		padding: 0 14px;
-		font-size: 13px;
-		border-radius: 10px;
+/* Dark theme semantic token mappings & Apple HIG Mobile Touch Target */
+@layer components {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn {
+		background: var(--paper);
+		border: 1.5px solid var(--line-strong);
+		box-shadow: var(--shadow-1);
+		color: var(--ink);
 	}
-	.dente-norm-indicator {
-		width: 10px;
-		height: 10px;
+
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn:hover {
+		border-color: var(--primary);
+		background: var(--paper-soft);
+		box-shadow: var(--shadow-2);
+	}
+
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-indicator {
+		box-shadow: 0 0 0 1.5px var(--paper);
+	}
+
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn--green {
+		background: var(--ok-bg);
+		border: 1.5px solid color-mix(in srgb, var(--ok-fg) 45%, transparent);
+		color: var(--ok-fg);
+	}
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn--green:hover {
+		background: color-mix(in srgb, var(--ok-bg) 80%, var(--ok-fg) 20%);
+		border-color: var(--ok-fg);
+	}
+
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn--cyan {
+		background: var(--info-bg);
+		border: 1.5px solid color-mix(in srgb, var(--info-fg) 45%, transparent);
+		color: var(--info-fg);
+	}
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn--cyan:hover {
+		background: color-mix(in srgb, var(--info-bg) 80%, var(--info-fg) 20%);
+		border-color: var(--info-fg);
+	}
+
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn--indigo {
+		background: var(--violet-50);
+		border: 1.5px solid var(--violet-200);
+		color: var(--violet-700);
+	}
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn--indigo:hover {
+		background: color-mix(in srgb, var(--violet-50) 75%, var(--violet-700) 25%);
+		border-color: var(--violet-700);
+	}
+
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn--teal {
+		background: var(--teal-soft);
+		border: 1.5px solid var(--teal-border);
+		color: var(--primary-text);
+	}
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn--teal:hover {
+		background: color-mix(in srgb, var(--teal-soft) 75%, var(--primary-text) 25%);
+		border-color: var(--primary-text);
+	}
+
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn--catalog {
+		background: var(--primary);
+		border: 1.5px solid var(--primary);
+		color: var(--primary-fg);
+	}
+
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn--neutral {
+		background: var(--paper);
+		border: 1.5px solid var(--line-strong);
+		color: var(--ink);
+	}
+
+	/* Mobile Apple HIG Touch Target: 44px min-height */
+	@media (max-width: 768px) {
+		.dente-norm-btn {
+			height: 44px;
+			min-height: 44px;
+			padding: 0 14px;
+			font-size: 13px;
+			border-radius: 10px;
+		}
+		.dente-norm-indicator {
+			width: 10px;
+			height: 10px;
+		}
 	}
 }

@@ -5,6 +5,7 @@ import { canAccessMedLegalShield } from "./features/medlegal/medlegalSchemas";
 import { useAppSessionBridgeStore } from "./store/appSessionBridgeStore";
 import { useAppStore } from "./store/appStore";
 import { useSettingsStore } from "./store/settingsStore";
+import { InlinePanelLoadingFallback } from "./app/orchestratorModules/OverlayLoadingFallback";
 import { DocumentsCatalogView } from "./components/documents/DocumentsCatalogView";
 
 const MedLegalShieldStudio = lazy(() =>
@@ -94,7 +95,7 @@ export function DocumentsView(rawProps?: Partial<DocumentsViewProps>) {
 			) : null}
 
 			{showShieldTab && documentsMode === "shield" ? (
-				<Suspense fallback={null}>
+				<Suspense fallback={<InlinePanelLoadingFallback label="Загрузка юридического модуля…" />}>
 					<MedLegalShieldStudio
 						userRole={effectiveRole}
 						clinicMode={clinicMode}

@@ -11,6 +11,7 @@ import {
 } from '@dental/shared';
 import { showToast } from '../GlobalToast';
 import { DenteButton } from '../ui';
+import { OverlayLoadingFallback } from '../../app/orchestratorModules/OverlayLoadingFallback';
 import { buildOneCExportParams } from './one-c/buildOneCExportParams';
 
 const Billing1CExportModal = React.lazy(() =>
@@ -177,7 +178,7 @@ export const OneCExportButton: React.FC<OneCExportButtonProps> = ({
       </DenteButton>
 
       {isModalOpen && (
-        <React.Suspense fallback={null}>
+        <React.Suspense fallback={<OverlayLoadingFallback label="Открытие выгрузки в 1С…" />}>
           <Billing1CExportModal
             isOpen={isModalOpen}
             onClose={() => setIsModalOpen(false)}

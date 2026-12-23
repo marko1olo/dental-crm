@@ -2,6 +2,7 @@ import type { Appointment, Patient } from "@dental/shared";
 import { CalendarCheck, Stethoscope, UserCheck } from "lucide-react";
 import React from "react";
 import { playIntercomChime } from "../../../lib/intercomSound";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { showToast } from "../../GlobalToast";
@@ -36,9 +37,11 @@ export function GridAppointmentPlannedActions({
 		if (pid) {
 			usePatientStore.getState().setSelectedPatientId(pid);
 		}
-		if (typeof window !== "undefined") {
-			window.location.hash = "#visit";
-		}
+		navigateClinicHash({
+			view: "visit",
+			...(pid ? { patientId: pid } : {}),
+			preserveParams: true,
+		});
 		useAppStore.getState().setCurrentView("visit");
 		showToast(`Пациент ${pName} в кресле: открыта медкарта`, "info");
 	};
@@ -51,9 +54,11 @@ export function GridAppointmentPlannedActions({
 		if (pid) {
 			usePatientStore.getState().setSelectedPatientId(pid);
 		}
-		if (typeof window !== "undefined") {
-			window.location.hash = "#visit";
-		}
+		navigateClinicHash({
+			view: "visit",
+			...(pid ? { patientId: pid } : {}),
+			preserveParams: true,
+		});
 		useAppStore.getState().setCurrentView("visit");
 		showToast(`Пациент ${pName} приглашен в кресло: открыта медкарта`, "info");
 	};

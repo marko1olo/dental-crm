@@ -55,13 +55,15 @@
 	box-shadow: 0 2px 6px rgba(79, 70, 229, 0.45), 0 0 0 1px rgba(0, 0, 0, 0.12);
 }
 
-.dente-norm-btn--neutral {
-	background: var(--paper, #ffffff);
-	border: 1.5px solid var(--line-strong, #cbd5e1);
-	color: var(--ink, #334155);
-}
-.dente-norm-btn--neutral:hover {
-	background: var(--paper-soft, #f8fafc);
-	border-color: var(--ink-muted, #64748b);
-	box-shadow: 0 2px 5px rgba(0, 0, 0, 0.08);
+@layer components {
+	.dente-norm-btn--neutral {
+		background: var(--paper);
+		border: 1.5px solid var(--line-strong);
+		color: var(--ink);
+	}
+	.dente-norm-btn--neutral:hover {
+		background: var(--paper-soft);
+		border-color: var(--ink-muted);
+		box-shadow: var(--shadow-1);
+	}
 }

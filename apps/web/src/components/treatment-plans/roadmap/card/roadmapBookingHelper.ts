@@ -1,6 +1,7 @@
 import { clientLogger } from "../../../../services/logging/clientLogger.js";
 import type { RoadmapStageData } from "../types.js";
 import { emitClinicEvent } from "../../../../lib/clinicEventBus";
+import { navigateClinicHash } from "../../../../router/hashRouteBus";
 import { useModalOrchestratorStore } from "../../../../store/modalOrchestratorStore";
 
 export interface RoadmapBookingParams {
@@ -64,5 +65,9 @@ export function dispatchRoadmapBooking(params: RoadmapBookingParams) {
 	emitClinicEvent("schedule:book-stage-appointment", bookingDetail);
 	emitClinicEvent("schedule:quick-appointment-draft", bookingDetail);
 	useModalOrchestratorStore.getState().openStudio({ kind: "quick_booking" });
-	window.location.hash = "#schedule";
+	navigateClinicHash({
+		view: "schedule",
+		...(patientId ? { patientId } : {}),
+		preserveParams: true,
+	});
 }

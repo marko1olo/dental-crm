@@ -49,9 +49,11 @@
 	pointer-events: none;
 }
 
-.clinical-diary__icd-input, .vde-043__icd-input {
-	padding-left: 38px !important;
-	padding-right: 32px !important;
+@layer components {
+	.clinical-diary__icd-input, .vde-043__icd-input {
+		padding-left: 38px;
+		padding-right: 32px;
+	}
 }
 
 .clinical-diary__icd-search-clear, .vde-043__icd-search-clear {

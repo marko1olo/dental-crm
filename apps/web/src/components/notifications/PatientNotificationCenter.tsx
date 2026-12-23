@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
+import { navigateClinicHash } from "../../router/hashRouteBus";
 import { useAppStore } from "../../store/appStore";
 import { usePatientStore } from "../../store/patientStore";
 import {
@@ -323,9 +324,16 @@ export function PatientNotificationCenter({
 			openCallDrawer();
 			showToast(`Набор номера: ${notif.patientName || notif.phone}`, "info");
 		} else if (notif.actionType === "whatsapp" && notif.phone) {
+			const clinicTitle =
+				dashboard?.clinicSettings?.profile?.clinicName?.trim() ||
+				dashboard?.clinicName?.trim() ||
+				"";
+			const clinicGreeting = clinicTitle
+				? `Вас приветствует стоматология «${clinicTitle}».`
+				: "Вас приветствует ваша стоматологическая клиника.";
 			openWhatsAppChat(
 				notif.phone,
-				`Здравствуйте, ${notif.patientName || ""}! Вас приветствует стоматология ${dashboard?.clinicName || "DENTE"}.`,
+				`Здравствуйте, ${notif.patientName || ""}! ${clinicGreeting}`,
 			);
 			showToast(`Открыт диалог в WhatsApp (${notif.patientName || notif.phone})`, "info");
 		} else if (notif.actionType === "schedule") {
@@ -334,9 +342,7 @@ export function PatientNotificationCenter({
 		} else if (notif.patientId) {
 			setSelectedPatientId(notif.patientId);
 			setCurrentView("patients");
-			if (typeof window !== "undefined") {
-				window.location.hash = `patients?patientId=${encodeURIComponent(notif.patientId)}`;
-			}
+			navigateClinicHash({ view: "patients", patientId: notif.patientId, preserveParams: true });
 			showToast(`Открыта карта: ${notif.patientName}`, "info");
 		}
 	};
@@ -359,9 +365,7 @@ export function PatientNotificationCenter({
 		handleMarkRead(notif.id);
 		setSelectedPatientId(notif.patientId);
 		setCurrentView("patients");
-		if (typeof window !== "undefined") {
-			window.location.hash = `patients?patientId=${encodeURIComponent(notif.patientId)}`;
-		}
+		navigateClinicHash({ view: "patients", patientId: notif.patientId, preserveParams: true });
 		showToast(`Открыта карта: ${notif.patientName || "Пациент"}`, "info");
 	};
 

@@ -40,6 +40,7 @@ import {
 	type DemoEstimate,
 } from "./demoClinicalCases.js";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { navigateClinicHash } from "../../router/hashRouteBus.js";
 
 export { generateDemoDiplomaForBravery } from "./demoClinicalCases.js";
 
@@ -592,9 +593,7 @@ export function switchDemoRole(
 				})();
 			}
 
-			if (typeof window !== "undefined" && window.location) {
-				window.location.hash = `#${profile.targetView}`;
-			}
+			navigateClinicHash(`#${profile.targetView}`);
 
 			if (typeof window !== "undefined") {
 				emitClinicEvent("desktop:demo-role-switched", {

@@ -213,11 +213,11 @@ export function WorkspaceTopBarActions({
 			{/* 3. Тихий статус уведомлений */}
 			<NotificationBell />
 
-			{/* 3.5. Контекстная База знаний с иллюстрациями (F1) */}
+			{/* 3.5. Контекстная База знаний с иллюстрациями (F1): на <640px доступна в меню профиля, чтобы не резать заголовок клиники */}
 			<DenteButton
 				variant="ghost"
 				size="sm"
-				className="w-8 h-8 min-h-[32px] px-0 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px]"
+				className="max-sm:hidden w-8 h-8 min-h-[32px] px-0 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px]"
 				type="button"
 				id="topbar-knowledge-base-btn"
 				data-testid="topbar-knowledge-base-btn"
@@ -313,6 +313,27 @@ export function WorkspaceTopBarActions({
 							leftIcon={<QrCode className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />}
 						>
 							{workspaceTopbarLabels.lanQr.label}
+						</DenteButton>
+
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							fullWidth
+							className="justify-start text-left"
+							type="button"
+							id="topbar-profile-knowledge-base-btn"
+							data-testid="topbar-profile-knowledge-base-btn"
+							title="База знаний со схемами по текущему разделу (F1)"
+							onClick={() => {
+								setIsProfileOpen(false);
+								useModalOrchestratorStore.getState().openStudio({
+									kind: "knowledge_base",
+									initialTab: String(effectiveView || "quick_start"),
+								});
+							}}
+							leftIcon={<HelpCircle className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />}
+						>
+							База знаний и справка
 						</DenteButton>
 
 						<DenteButton

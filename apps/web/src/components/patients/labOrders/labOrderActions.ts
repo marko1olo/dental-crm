@@ -1,4 +1,5 @@
 import type { AppointmentScheduleDraft } from "../../../AppHelpers";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { HttpResponseError } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import {
@@ -76,7 +77,7 @@ export function scheduleLabAppointment(
 		appLogic.updateNewAppointmentDraft("reason", draft.reason);
 		if (appLogic.setShowCreateForm) appLogic.setShowCreateForm(true);
 	}
-	window.location.hash = "#schedule";
+	navigateClinicHash({ view: "schedule", patientId: order.patientId, preserveParams: true });
 	showToast(`Визит запланирован на дату готовности: ${new Date(draft.targetDateIso).toLocaleDateString("ru-RU")}`, "success");
 }
 

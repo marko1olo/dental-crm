@@ -1,5 +1,6 @@
 import React from "react";
 import { Plus, Search, Upload, Users } from "lucide-react";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { EmptyState } from "../../EmptyState";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
@@ -45,7 +46,7 @@ export const PatientMasterEmptyState: React.FC<PatientMasterEmptyStateProps> = (
 							className="min-h-[44px] sm:min-h-[36px] px-4 font-semibold"
 							leftIcon={<Upload size={16} aria-hidden="true" />}
 							onClick={() => {
-								window.location.hash = "#settings";
+								navigateClinicHash({ view: "settings", preserveParams: true });
 								showToast("Переход в настройки клиники: раздел «Импорт баз данных из Excel / 1C»", "info", 4000);
 							}}
 							data-testid="empty-state-import-patients-btn"

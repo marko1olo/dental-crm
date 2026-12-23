@@ -4,104 +4,65 @@
  */
 
 /* ─── Apple HIG Medical Filter Chips (Strict 32px height, 8px radius) ────── */
-.anamnesis-chip {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	height: 32px;
-	min-height: 32px;
-	max-height: 32px;
-	padding: 0 12px;
-	border-radius: 8px;
-	font-size: 12px;
-	font-weight: 500;
-	line-height: 1;
-	white-space: nowrap;
-	border: 1px solid var(--line-strong, #cbd5e1);
-	background: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
-	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-	transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-	cursor: pointer;
-	user-select: none;
-}
+@layer components {
+	.anamnesis-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		height: 32px;
+		min-height: 32px;
+		max-height: 32px;
+		padding: 0 12px;
+		border-radius: 8px;
+		font-size: 12px;
+		font-weight: 500;
+		line-height: 1;
+		white-space: nowrap;
+		border: 1px solid var(--line-strong);
+		background: var(--paper);
+		color: var(--ink);
+		box-shadow: var(--shadow-1);
+		transition: background-color 0.15s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.15s cubic-bezier(0.4, 0, 0.2, 1), color 0.15s cubic-bezier(0.4, 0, 0.2, 1), transform 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+		cursor: pointer;
+		user-select: none;
+	}
 
-.anamnesis-chip:hover {
-	background: var(--paper-soft, #f8fafc);
-	border-color: var(--teal, #0d9488);
-	color: var(--ink, #0f172a);
-	transform: translateY(-1px);
-	box-shadow: 0 2px 4px rgba(0, 0, 0, 0.07);
-}
+	.anamnesis-chip:hover {
+		background: var(--paper-soft);
+		border-color: var(--primary);
+		color: var(--ink);
+		transform: translateY(-1px);
+	}
 
-.anamnesis-chip:active {
-	transform: scale(0.98);
-}
+	.anamnesis-chip:active {
+		transform: scale(0.98);
+	}
 
-.dark .anamnesis-chip,
-[data-theme="dark"] .anamnesis-chip,
-[data-theme="night"] .anamnesis-chip,
-[data-theme="cyber_xray"] .anamnesis-chip {
-	background: rgba(255, 255, 255, 0.05);
-	border-color: rgba(255, 255, 255, 0.18);
-	color: #f1f5f9;
-}
+	/* 1. Critical Allergy & Dangerous Stop Factors (Red / Danger) */
+	.anamnesis-chip.anamnesis-chip--active-danger {
+		background: var(--bad-bg);
+		border: 1px solid var(--bad-fg);
+		color: var(--bad-fg);
+		font-weight: 600;
+	}
 
-.dark .anamnesis-chip:hover,
-[data-theme="dark"] .anamnesis-chip:hover {
-	background: rgba(255, 255, 255, 0.1);
-	border-color: rgba(255, 255, 255, 0.35);
-	color: #ffffff;
-}
+	.anamnesis-chip.anamnesis-chip--active-danger:hover {
+		background: color-mix(in srgb, var(--bad-bg) 82%, var(--bad-fg) 18%);
+		border-color: var(--bad-fg);
+		color: var(--bad-fg);
+	}
 
-/* 1. Critical Allergy & Dangerous Stop Factors (Red / Danger) */
-.anamnesis-chip--active-danger {
-	background: rgba(239, 68, 68, 0.1) !important;
-	border: 1px solid #ef4444 !important;
-	color: #991b1b !important;
-	font-weight: 600;
-	box-shadow: 0 1px 3px rgba(239, 68, 68, 0.18) !important;
-}
+	/* 2. Somatic Risks (Amber / Warning: Hypertension, Diabetes, etc.) */
+	.anamnesis-chip.anamnesis-chip--active-warning {
+		background: var(--warn-bg);
+		border: 1px solid var(--warn-fg);
+		color: var(--warn-fg);
+		font-weight: 600;
+	}
 
-.anamnesis-chip--active-danger:hover {
-	background: rgba(239, 68, 68, 0.16) !important;
-	border-color: #dc2626 !important;
-}
-
-.dark .anamnesis-chip--active-danger,
-[data-theme="dark"] .anamnesis-chip--active-danger,
-[data-theme="night"] .anamnesis-chip--active-danger {
-	background: rgba(239, 68, 68, 0.22) !important;
-	border-color: #ef4444 !important;
-	color: #fecaca !important;
-}
-
-.dark .anamnesis-chip--active-danger:hover {
-	background: rgba(239, 68, 68, 0.3) !important;
-}
-
-/* 2. Somatic Risks (Amber / Warning: Hypertension, Diabetes, etc.) */
-.anamnesis-chip--active-warning {
-	background: rgba(245, 158, 11, 0.12) !important;
-	border: 1px solid #f59e0b !important;
-	color: #92400e !important;
-	font-weight: 600;
-	box-shadow: 0 1px 3px rgba(245, 158, 11, 0.18) !important;
-}
-
-.anamnesis-chip--active-warning:hover {
-	background: rgba(245, 158, 11, 0.18) !important;
-	border-color: #d97706 !important;
-}
-
-.dark .anamnesis-chip--active-warning,
-[data-theme="dark"] .anamnesis-chip--active-warning,
-[data-theme="night"] .anamnesis-chip--active-warning {
-	background: rgba(245, 158, 11, 0.2) !important;
-	border-color: #f59e0b !important;
-	color: #fde68a !important;
-}
-
-.dark .anamnesis-chip--active-warning:hover {
-	background: rgba(245, 158, 11, 0.28) !important;
+	.anamnesis-chip.anamnesis-chip--active-warning:hover {
+		background: color-mix(in srgb, var(--warn-bg) 82%, var(--warn-fg) 18%);
+		border-color: var(--warn-fg);
+		color: var(--warn-fg);
+	}
 }

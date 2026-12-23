@@ -1,4 +1,5 @@
 import React, { Suspense } from "react";
+import { OverlayLoadingFallback } from "../../../app/orchestratorModules/OverlayLoadingFallback";
 import { DocumentClinicalModals } from "./modals/DocumentClinicalModals";
 import { DocumentRegulatoryModals } from "./modals/DocumentRegulatoryModals";
 import { DocumentsStudioModal } from "../DocumentsStudioModal";
@@ -24,7 +25,7 @@ export const DocumentModalsContainer: React.FC<DocumentModalsContainerProps> = R
 				: "intake";
 
 		return (
-			<Suspense fallback={null}>
+			<Suspense fallback={<OverlayLoadingFallback label="Открытие документа…" />}>
 				<DocumentClinicalModals {...props} />
 				<DocumentRegulatoryModals {...props} />
 				{isA4PrintPreviewOpen && setIsA4PrintPreviewOpen && (

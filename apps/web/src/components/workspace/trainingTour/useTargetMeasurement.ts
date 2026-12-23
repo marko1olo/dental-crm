@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { QuestStep } from "../trainingTourModules/trainingTourTypes";
 import type { AppView } from "../../../utils/routeUtils";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 
 export function useTargetMeasurement(
 	isOpen: boolean,
@@ -98,7 +99,10 @@ export function useTargetMeasurement(
 				const currentHash = typeof window !== "undefined" ? window.location.hash.replace("#", "") : "";
 				if (currentHash !== currentStep.viewTarget) {
 					setCurrentView(currentStep.viewTarget);
-					window.location.hash = `#${currentStep.viewTarget}`;
+					navigateClinicHash({
+						view: currentStep.viewTarget,
+						preserveParams: true,
+					});
 				}
 			}
 		}, 150);

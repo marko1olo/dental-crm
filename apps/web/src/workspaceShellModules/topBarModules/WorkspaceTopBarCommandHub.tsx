@@ -13,6 +13,7 @@ import { useUnifiedDictation } from "../../hooks/useUnifiedDictation";
 import { useAppStore } from "../../store/appStore";
 import type { AppView } from "../../utils/routeUtils";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { navigateClinicHash } from "../../router/hashRouteBus";
 
 export function WorkspaceTopBarCommandHub() {
 	const handleOpenCommandHud = useCallback((initialQuery?: string) => {
@@ -64,9 +65,7 @@ export function WorkspaceTopBarCommandHub() {
 		for (const [trigger, view] of Object.entries(navMap)) {
 			if (text.includes(trigger)) {
 				useAppStore.getState().setCurrentView(view);
-				if (typeof window !== "undefined") {
-					window.location.hash = view;
-				}
+				navigateClinicHash({ view, preserveParams: true });
 				return;
 			}
 		}

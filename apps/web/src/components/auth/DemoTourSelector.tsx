@@ -32,6 +32,7 @@ import {
 	safeLocalStorageSetItem,
 } from "../../lib/safeLocalStorage";
 import { syncAuthTokensFromStorage } from "../../lib/apiAuthFetch";
+import { navigateClinicHash } from "../../router/hashRouteBus";
 import { useAppStore } from "../../store/appStore";
 import { usePatientStore } from "../../store/patientStore";
 import { showToast } from "../GlobalToast";
@@ -298,9 +299,11 @@ export function DemoTourSelector({
 				usePatientStore.getState().setSelectedPatientId(roleOption.targetPatientId);
 			}
 
-			if (typeof window !== "undefined") {
-				window.location.hash = `#${roleOption.targetView}`;
-			}
+			navigateClinicHash({
+				view: roleOption.targetView,
+				...(roleOption.targetPatientId ? { patientId: roleOption.targetPatientId } : {}),
+				demo: "1",
+			});
 
 			showToast(
 				`Демо-тур активирован: ${roleOption.doctorName} (${roleOption.title})`,

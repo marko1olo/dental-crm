@@ -4,6 +4,7 @@ import type { ClinicMode, Dashboard, StaffRole } from "@dental/shared";
 import { money } from "../../AppHelpers";
 import { resolveClinicMode } from "../../lib/clinicCapabilities";
 import { countLabel } from "../../lib/russianPlural";
+import { navigateClinicHash } from "../../router/hashRouteBus";
 import { useAppStore } from "../../store/appStore";
 import { useSettingsStore } from "../../store/settingsStore";
 import { getFilteredAppViews, type AppView } from "../../utils/routeUtils";
@@ -45,7 +46,7 @@ export const PatientCockpitFeatureGrid: React.FC<PatientCockpitFeatureGridProps>
 	);
 
 	const handleNavigate = (hash: string) => {
-		window.location.hash = hash;
+		navigateClinicHash({ view: hash as AppView, preserveParams: true });
 	};
 
 	const tiles: TileItem[] = [

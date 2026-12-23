@@ -5,6 +5,7 @@
 
 import { Edit2, UserCheck } from "lucide-react";
 import React from "react";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useAppStore } from "../../../store/appStore";
 import type { Lead } from "../../../store/leadsStore";
 import { usePatientStore } from "../../../store/patientStore";
@@ -23,7 +24,7 @@ export const ColumnFocusTableNameCell: React.FC<
 		if (!lead.existingPatient) return;
 		usePatientStore.getState().setSelectedPatientId(lead.existingPatient.id);
 		useAppStore.getState().setCurrentView("patients");
-		if (typeof window !== "undefined") window.location.hash = "patients";
+		navigateClinicHash({ view: "patients", patientId: lead.existingPatient.id, preserveParams: true });
 		onClose();
 	};
 

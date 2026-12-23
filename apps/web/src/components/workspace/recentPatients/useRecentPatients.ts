@@ -3,6 +3,7 @@ import { useAppLogicContext } from "../../../contexts/AppLogicContext";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import {
 	getLastActivePatient,
 	saveLastActivePatient,
@@ -178,9 +179,11 @@ export function useRecentPatients() {
 			setLastPatient(activeData);
 		}
 		selectPatientById?.(patId);
-		if (typeof window !== "undefined") {
-			window.location.hash = "#patients";
-		}
+		navigateClinicHash({
+			view: "patients",
+			patientId: patId,
+			preserveParams: true,
+		});
 		setIsOpen(false);
 	};
 

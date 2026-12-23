@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import type { AppView } from "../../../utils/routeUtils";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import {
 	CLINICAL_QUEST_TRACKS,
 	type QuestProgressState,
@@ -63,7 +64,10 @@ export function useTourActions({
 		const targetStep = track?.steps[updated.currentStepIndex] || track?.steps[0];
 		if (targetStep?.viewTarget) {
 			setCurrentView(targetStep.viewTarget);
-			window.location.hash = `#${targetStep.viewTarget}`;
+			navigateClinicHash({
+				view: targetStep.viewTarget,
+				preserveParams: true,
+			});
 		}
 	}, [setProgress, setCurrentView]);
 
@@ -74,7 +78,10 @@ export function useTourActions({
 		const firstStep = track?.steps[0];
 		if (firstStep?.viewTarget) {
 			setCurrentView(firstStep.viewTarget);
-			window.location.hash = `#${firstStep.viewTarget}`;
+			navigateClinicHash({
+				view: firstStep.viewTarget,
+				preserveParams: true,
+			});
 		}
 	}, [setProgress, setCurrentView]);
 
@@ -88,7 +95,10 @@ export function useTourActions({
 				targetEl.focus?.();
 			} else if (currentStep.viewTarget) {
 				setCurrentView(currentStep.viewTarget);
-				window.location.hash = `#${currentStep.viewTarget}`;
+				navigateClinicHash({
+					view: currentStep.viewTarget,
+					preserveParams: true,
+				});
 			}
 		} catch (err: unknown) {
 			clientLogger.warn("[trainingTour] Focus target element failed", err);

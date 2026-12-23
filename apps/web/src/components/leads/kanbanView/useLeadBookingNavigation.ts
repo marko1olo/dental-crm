@@ -3,6 +3,7 @@
  * Mandate 8e (Doctor Autonomy) & Mandate 8b (<= 120 lines)
  */
 
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useAppStore } from "../../../store/appStore";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { usePatientStore } from "../../../store/patientStore";
@@ -40,7 +41,11 @@ export function useLeadBookingNavigation() {
 				comment: finalComment,
 			});
 			useAppStore.getState().setCurrentView("schedule");
-			if (typeof window !== "undefined") window.location.hash = "schedule";
+			navigateClinicHash({
+				view: "schedule",
+				...(booking.patientId ? { patientId: booking.patientId } : {}),
+				preserveParams: true,
+			});
 		} catch (err: unknown) {
 			clientLogger.warn("[useLeadBookingNavigation] Failed to navigate to schedule booking", err);
 		}
@@ -49,7 +54,7 @@ export function useLeadBookingNavigation() {
 	const handleOpenPatientCard = (patientId: string) => {
 		usePatientStore.getState().setSelectedPatientId(patientId);
 		useAppStore.getState().setCurrentView("patients");
-		if (typeof window !== "undefined") window.location.hash = "patients";
+		navigateClinicHash({ view: "patients", patientId, preserveParams: true });
 	};
 
 	return { navigateToScheduleWithBooking, handleOpenPatientCard };

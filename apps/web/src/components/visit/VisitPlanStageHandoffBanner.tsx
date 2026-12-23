@@ -64,7 +64,7 @@ export function VisitPlanStageHandoffBanner(props: VisitPlanStageHandoffBannerPr
 							)}
 
 							{h.appointmentStageTarget.durationMinutes && h.isTargetedFromAppointment && (
-								<span data-testid="handoff-stage-duration-badge" className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[var(--paper,#ffffff)] dark:bg-[var(--paper-soft,#1e293b)] text-[var(--muted,#64748b)] border border-[var(--line,#e2e8f0)] flex items-center gap-1">
+								<span data-testid="handoff-stage-duration-badge" className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[var(--paper-soft)] text-[var(--ink-muted)] border border-[var(--line)] flex items-center gap-1">
 									<Clock size={11} />
 									<span>{h.appointmentStageTarget.durationMinutes} мин</span>
 								</span>

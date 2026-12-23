@@ -2,6 +2,7 @@ import React from "react";
 import { CheckCircle2, Clock, FileText, Stethoscope } from "lucide-react";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import type { AppointmentCardPrimaryActionsProps } from "./types";
@@ -82,7 +83,11 @@ export function ArrivedInTreatmentActions({
 					e.stopPropagation();
 					const pid = appointmentPatient?.id || appointment.patientId;
 					if (pid) usePatientStore.getState().setSelectedPatientId(pid);
-					if (typeof window !== "undefined") window.location.hash = "#visit";
+					navigateClinicHash({
+						view: "visit",
+						...(pid ? { patientId: pid } : {}),
+						preserveParams: true,
+					});
 					if (onOpenVisit) onOpenVisit();
 					else useAppStore.getState().setCurrentView("visit");
 					showToast(`Открыта карта визита: ${appointmentPatientName}`, "info");

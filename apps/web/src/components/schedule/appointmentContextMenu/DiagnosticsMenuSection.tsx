@@ -2,6 +2,7 @@ import React from "react";
 import { Scan } from "lucide-react";
 import { DenteButton } from "../../ui";
 import { showToast } from "../../GlobalToast";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { usePatientStore } from "../../../store/patientStore";
 
 export function DiagnosticsMenuSection({
@@ -29,13 +30,15 @@ export function DiagnosticsMenuSection({
 				leftIcon={<Scan size={14} className="text-[var(--teal)] shrink-0" />}
 				onClick={() => {
 					onClose();
-					if (typeof window !== "undefined") {
-						if (appointmentPatient?.id) {
-							usePatientStore.getState().setSelectedPatientId(appointmentPatient.id);
-						}
-						window.location.hash = "#radiology";
-						showToast(`Открыты снимки и КТ пациента ${appointmentPatientName}`, "info");
+					if (appointmentPatient?.id) {
+						usePatientStore.getState().setSelectedPatientId(appointmentPatient.id);
 					}
+					navigateClinicHash({
+						view: "imaging",
+						...(appointmentPatient?.id ? { patientId: appointmentPatient.id } : {}),
+						preserveParams: true,
+					});
+					showToast(`Открыты снимки и КТ пациента ${appointmentPatientName}`, "info");
 				}}
 				title="Открыть рентген и 3D КТ (Клавиша X)"
 			>

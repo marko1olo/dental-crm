@@ -59,7 +59,7 @@ function notifyPrintMediaSubscribers(next: boolean): void {
 	}
 }
 
-function subscribePrintMedia(listener: () => void): () => void {
+export function subscribePrintMedia(listener: () => void): () => void {
 	printMediaSubscribers.add(listener);
 	if (typeof window !== "undefined" && detachPrintMediaListeners === null) {
 		const onBeforePrint = () => notifyPrintMediaSubscribers(true);
@@ -90,7 +90,7 @@ function subscribePrintMedia(listener: () => void): () => void {
 	};
 }
 
-function getPrintMediaSnapshot(): boolean {
+export function getPrintMediaSnapshot(): boolean {
 	return isPrintMediaSnapshot;
 }
 

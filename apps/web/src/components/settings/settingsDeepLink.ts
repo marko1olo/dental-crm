@@ -1,5 +1,6 @@
 import { SETTINGS_SECTIONS, type SettingScopeType, type SettingsSectionId } from "@dental/shared/settings";
 import { type SettingsTab, settingsTabs } from "../../AppConstants";
+import { navigateClinicHash } from "../../router/hashRouteBus";
 import { type AppView, resolveLegacyTabToSettingsTarget, viewLabels } from "../../utils/routeUtils";
 
 /** Часть адреса после `#`: `settings/telegram`. */
@@ -39,8 +40,7 @@ export function openSettingsSection(
 		readonly scopeId?: string | null | undefined;
 	},
 ): void {
-	if (typeof window === "undefined") return;
-	window.location.hash = settingsSectionHash(section, options);
+	navigateClinicHash(settingsSectionHash(section, options));
 }
 
 export function resolveLegacyTabToSection(tab: string): SettingsSectionId {
@@ -60,8 +60,7 @@ export function settingsTabTitle(tab: SettingsTab): string {
 
 /** Открыть вкладку настроек. В окружении без браузера ничего не делает. */
 export function openSettingsTab(tab: SettingsTab): void {
-	if (typeof window === "undefined") return;
-	window.location.hash = settingsTabHash(tab);
+	navigateClinicHash(settingsTabHash(tab));
 }
 
 /**
@@ -88,8 +87,7 @@ export const MESSENGERS_SETTINGS_TAB: SettingsTab = "telegram";
  * единого сообщения — ровно как с вкладками настроек.
  */
 export function openWorkspaceView(view: AppView): void {
-	if (typeof window === "undefined") return;
-	window.location.hash = view;
+	navigateClinicHash({ view, preserveParams: true });
 }
 
 /**

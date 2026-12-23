@@ -1,4 +1,6 @@
 import React, { Suspense, lazy } from "react";
+import { InlinePanelLoadingFallback } from "../../../app/orchestratorModules/OverlayLoadingFallback";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { OmnichannelOperatorDesk } from "../../chat/OmnichannelOperatorDesk";
@@ -60,7 +62,7 @@ export const MobileMessengerView: React.FC<MobileMessengerViewProps> = ({ props,
 
 			{logic.activeSection === "autopilot" && (
 				<main className="p-2 pb-24 overflow-y-auto flex-1 min-h-0" data-testid="mobile-autopilot-section">
-					<Suspense fallback={null}>
+					<Suspense fallback={<InlinePanelLoadingFallback label="Загрузка автопилота…" />}>
 						<RevenueAutopilotView />
 					</Suspense>
 				</main>
@@ -91,9 +93,7 @@ export const MobileMessengerView: React.FC<MobileMessengerViewProps> = ({ props,
 									if (!pId) return;
 									usePatientStore.getState().setSelectedPatientId(pId);
 									useAppStore.getState().setCurrentView("patients");
-									if (typeof window !== "undefined") {
-										window.location.hash = `patients?patientId=${encodeURIComponent(pId)}`;
-									}
+									navigateClinicHash({ view: "patients", patientId: pId, preserveParams: true });
 								}
 							: undefined
 					}

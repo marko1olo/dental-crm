@@ -1,4 +1,5 @@
 import React, { lazy, Suspense } from "react";
+import { OverlayLoadingFallback } from "../../../app/orchestratorModules/OverlayLoadingFallback.js";
 import type { InventoryItem } from "../useInventoryLogic.js";
 import type { WarehouseWriteoffItem } from "./useAuditAndManagerWriteoffHandlers.js";
 
@@ -39,7 +40,7 @@ export const InventoryRegulatoryModals: React.FC<InventoryRegulatoryModalsProps>
 	return (
 		<>
 			{isMdlpActive && (
-				<Suspense fallback={null}>
+				<Suspense fallback={<OverlayLoadingFallback label="Открытие маркировки…" />}>
 					<MdlpScanningModal
 						isOpen={isMdlpActive}
 						onClose={handleCloseMdlp}
@@ -48,7 +49,7 @@ export const InventoryRegulatoryModals: React.FC<InventoryRegulatoryModalsProps>
 			)}
 
 			{isWarehouseManagerOpen && (
-				<Suspense fallback={null}>
+				<Suspense fallback={<OverlayLoadingFallback label="Открытие склада…" />}>
 					<WarehouseManagerModal
 						isOpen={isWarehouseManagerOpen}
 						onClose={onCloseWarehouseManager}

@@ -1,6 +1,7 @@
 import React, { Suspense, useState } from "react";
 import { UploadCloud, Layers, Maximize2 } from "lucide-react";
 import { imagingViewerToolSchema, type ImagingViewerTool } from "@dental/shared";
+import { InlinePanelLoadingFallback, OverlayLoadingFallback } from "../../app/orchestratorModules/OverlayLoadingFallback";
 import { DicomArchiveUploader } from "../dicom/DicomArchiveUploader";
 import { lazyWithRetry } from "../../lib/lazyWithRetry";
 import { ImagingMprHeaderSummary } from "./imagingMprPanel/ImagingMprHeaderSummary";
@@ -44,7 +45,7 @@ export function ImagingMprPanel(props: ImagingMprPanelProps) {
 		<section className="clinical-mpr-panel" aria-label="Управление КЛКТ и КТ-срезами">
 			<ImagingMprHeaderSummary {...props} />
 			<ImagingMprRoadmapSection {...props} />
-			<Suspense fallback={null}>
+			<Suspense fallback={<InlinePanelLoadingFallback label="Загрузка инструментов КЛКТ…" />}>
 				<CtPlanningToolsPanel
 					canPlan={mprControlsReady}
 					activeTool={parseViewerTool(props.imagingViewerActiveTool)}
@@ -133,14 +134,14 @@ export function ImagingMprPanel(props: ImagingMprPanelProps) {
 						<p className="text-xs text-[var(--ink-muted)] mb-3 leading-relaxed">
 							Инструменты мультипланарной реконструкции (MPR) активируются при наличии срезов в памяти. Выберите папку с исследованием или ZIP-архив срезов:
 						</p>
-						<Suspense fallback={null}>
+						<Suspense fallback={<InlinePanelLoadingFallback label="Загрузка загрузчика DICOM…" />}>
 							<DicomArchiveUploader onImagesLoaded={setLocalImageIds} className="w-full" />
 						</Suspense>
 					</div>
 				)}
 			</details>
 			{isStudioOpen && (
-				<Suspense fallback={null}>
+				<Suspense fallback={<OverlayLoadingFallback label="Открытие 3D-студии КЛКТ…" />}>
 					<CbctMprImplantStudioModal
 						isOpen={isStudioOpen}
 						onClose={() => setIsStudioOpen(false)}

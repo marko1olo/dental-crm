@@ -1,7 +1,8 @@
-/* visitToothModalDarkTheme.css - dark theme token mappings */
-[data-theme="dark"] .visit-tooth-modal,
-.dark .visit-tooth-modal {
-	background-color: var(--paper, #1e293b);
-	color: var(--ink, #f8fafc);
-	border-color: var(--line, #334155);
+/* visitToothModalDarkTheme.css - semantic dark theme token mappings */
+@layer components {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .visit-tooth-modal {
+		background-color: var(--paper);
+		color: var(--ink);
+		border-color: var(--line);
+	}
 }

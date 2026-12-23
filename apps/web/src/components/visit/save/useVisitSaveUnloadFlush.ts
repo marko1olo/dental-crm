@@ -8,6 +8,7 @@ import {
 	saveVisitDraft,
 } from "../../../services/offline/offlineStorage";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { isPersistableVisitId } from "../../../hooks/domains/visit/useVisitAutosave";
 
 interface UseVisitSaveUnloadFlushParams {
 	isMountedRef: MutableRefObject<boolean>;
@@ -21,6 +22,7 @@ interface UseVisitSaveUnloadFlushParams {
 	activeVisitPatientId?: string | null | undefined;
 	activeVisitOrgId?: string | null | undefined;
 	activeVisitRevision?: number | null | undefined;
+	activeVisitStatus?: string | null | undefined;
 	selectedSpecialty?: DentalSpecialty | string | null | undefined;
 	executeSave: (opts?: { silent?: boolean; force?: boolean }) => Promise<{ success: boolean; error?: string }>;
 }
@@ -29,7 +31,7 @@ export function useVisitSaveUnloadFlush(params: UseVisitSaveUnloadFlushParams): 
 	const {
 		isMountedRef, debounceTimerRef, currentFormRef, currentTranscriptRef,
 		visitId, patientId, organizationId, activeVisitId, activeVisitPatientId,
-		activeVisitOrgId, activeVisitRevision, selectedSpecialty, executeSave,
+		activeVisitOrgId, activeVisitRevision, activeVisitStatus, selectedSpecialty, executeSave,
 	} = params;
 
 	useEffect(() => {
@@ -67,7 +69,11 @@ export function useVisitSaveUnloadFlush(params: UseVisitSaveUnloadFlushParams): 
 					effOrgId,
 				);
 
-				if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
+				const canBeaconServerDraft =
+					isPersistableVisitId(effVisitId) &&
+					isPersistableVisitId(effPatientId) &&
+					!(activeVisitId === effVisitId && (activeVisitStatus === "signed" || activeVisitStatus === "voided"));
+				if (canBeaconServerDraft && typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
 					try {
 						const beaconPayload = JSON.stringify({
 							patientId: effPatientId,
@@ -106,5 +112,5 @@ export function useVisitSaveUnloadFlush(params: UseVisitSaveUnloadFlushParams): 
 				debounceTimerRef.current = null;
 			}
 		};
-	}, [executeSave, visitId, activeVisitId, patientId, activeVisitPatientId, organizationId, activeVisitOrgId, activeVisitRevision, selectedSpecialty, isMountedRef, debounceTimerRef, currentFormRef, currentTranscriptRef]);
+	}, [executeSave, visitId, activeVisitId, patientId, activeVisitPatientId, organizationId, activeVisitOrgId, activeVisitRevision, activeVisitStatus, selectedSpecialty, isMountedRef, debounceTimerRef, currentFormRef, currentTranscriptRef]);
 }

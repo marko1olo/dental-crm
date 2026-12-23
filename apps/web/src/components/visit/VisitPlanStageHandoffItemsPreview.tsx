@@ -16,10 +16,10 @@ export const VisitPlanStageHandoffItemsPreview: React.FC<VisitPlanStageHandoffIt
 	return (
 		<div
 			data-testid="handoff-stage-items-preview"
-			className="text-[11px] text-[var(--muted,#64748b)] bg-[var(--paper,#ffffff)]/60 dark:bg-[var(--paper-soft,#1e293b)]/40 p-2 rounded-lg border border-[var(--teal,#0d9488)]/15 flex items-center gap-1.5 flex-wrap"
+			className="text-[11px] text-[var(--ink-muted)] bg-[var(--paper-soft)] p-2 rounded-lg border border-[var(--line)] flex items-center gap-1.5 flex-wrap"
 		>
-			<span className="font-semibold text-[var(--ink,#0f172a)] shrink-0 flex items-center gap-1">
-				<Tag size={11} className="text-[var(--teal,#0d9488)]" />
+			<span className="font-semibold text-[var(--ink)] shrink-0 flex items-center gap-1">
+				<Tag size={11} className="text-[var(--primary)]" />
 				<span>Включает:</span>
 			</span>
 			{selectedItems.slice(0, 4).map((it, idx) => {
@@ -28,7 +28,7 @@ export const VisitPlanStageHandoffItemsPreview: React.FC<VisitPlanStageHandoffIt
 				return (
 					<span
 						key={it.id || idx}
-						className="px-1.5 py-0.5 rounded bg-[var(--paper,#ffffff)] dark:bg-[var(--paper-strong,#0f172a)] border border-[var(--line-subtle,#e2e8f0)] text-[10px] text-[var(--ink,#0f172a)]"
+						className="px-1.5 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)] text-[10px] text-[var(--ink)]"
 					>
 						{title}
 						{tooth}

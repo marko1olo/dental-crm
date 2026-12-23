@@ -24,6 +24,7 @@ import {
 } from "../lib/safeLocalStorage";
 import { logger } from "../utils/logger";
 import { onClinicEvent } from "../lib/clinicEventBus";
+import { navigateClinicHash } from "../router/hashRouteBus";
 
 interface PairingAuthResponse {
 	ok?: boolean;
@@ -274,8 +275,8 @@ export function useAppSessionAuth(setSelectedWorkspaceRole?: (r: StaffRole) => v
 		setIsSessionLocked(false);
 		if (typeof window !== "undefined") {
 			window.dispatchEvent(new Event("dente:auth-updated"));
-			window.location.hash = "#/auth/login";
 		}
+		navigateClinicHash("#/auth/login");
 	}, []);
 
 	const handleFullStaffLock = useCallback(() => {

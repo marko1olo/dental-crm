@@ -2,6 +2,7 @@ import React from "react";
 import { Calendar } from "lucide-react";
 import { AuthArtBackground } from "../auth/AuthArtBackground";
 import { ClinicBrandingProvider } from "../../providers/ClinicBrandingProvider";
+import { navigateClinicHash } from "../../router/hashRouteBus";
 import { useLoungeQueueState } from "./useLoungeQueueState";
 import { LoungeHeader } from "./LoungeHeader";
 import { LoungeClockCard } from "./LoungeClockCard";
@@ -29,7 +30,7 @@ export function WaitingLoungeSignage({
 	const handleExit = () => {
 		if (onExit) onExit();
 		else if (onClose) onClose();
-		else if (typeof window !== "undefined") window.location.hash = "#schedule";
+		else navigateClinicHash({ view: "schedule", preserveParams: true });
 	};
 
 	return (

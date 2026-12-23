@@ -8,6 +8,7 @@ import { calculateAge } from "@dental/shared";
 import { ChevronDown, ChevronUp, ExternalLink, Smile } from "lucide-react";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
 import { isDemoPatientId, isDemoShowcaseMode } from "../../../lib/demoMode";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { buildClinicHashUrl } from "../../../router/routeResolver";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 import { WheelerToothArch } from "../../odontogram/WheelerToothArch";
@@ -121,17 +122,7 @@ export const PatientFirstScreenOdontogramCard: React.FC<PatientFirstScreenOdonto
 			dentitionMode,
 			...(typeof activeToothFdi === "number" ? { toothFdi: activeToothFdi } : {}),
 		});
-		if (typeof window !== "undefined") {
-			if (window.history?.replaceState) {
-				window.history.replaceState(
-					null,
-					"",
-					`${window.location.pathname ?? "/"}${window.location.search ?? ""}${targetHash}`,
-				);
-			} else {
-				window.location.hash = targetHash;
-			}
-		}
+		navigateClinicHash(targetHash, { replace: true });
 		useModalOrchestratorStore.getState().openStudio({
 			kind: "odontogram_fullscreen",
 			patientId,

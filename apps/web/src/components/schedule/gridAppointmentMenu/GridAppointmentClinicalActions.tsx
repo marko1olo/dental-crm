@@ -1,6 +1,7 @@
 import React from "react";
 import { ClipboardList, FastForward, FileText, HeartPulse } from "lucide-react";
 import type { Appointment, Dashboard, Patient } from "@dental/shared";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { showToast } from "../../GlobalToast";
@@ -25,15 +26,23 @@ export const GridAppointmentClinicalActions: React.FC<Props> = ({
 	dashboard,
 	onCloseMenu,
 }) => {
-	const handleOpenView = (view: "visit" | "patients", hash: string, toastMsg: string) => {
+	const handleOpenView = (
+		view: "visit" | "patients" | "pipeline",
+		subTab: string | undefined,
+		toastMsg: string,
+	) => {
 		onCloseMenu();
-		if (patObj?.id) {
-			usePatientStore.getState().setSelectedPatientId(patObj.id);
+		const pid = patObj?.id || a.patientId || undefined;
+		if (pid) {
+			usePatientStore.getState().setSelectedPatientId(pid);
 		}
 		useAppStore.getState().setCurrentView(view);
-		if (typeof window !== "undefined") {
-			window.location.hash = hash;
-		}
+		navigateClinicHash({
+			view,
+			...(subTab ? { subTab } : {}),
+			...(pid ? { patientId: pid } : {}),
+			preserveParams: true,
+		});
 		showToast(toastMsg, "info");
 	};
 
@@ -69,7 +78,7 @@ export const GridAppointmentClinicalActions: React.FC<Props> = ({
 				variant="ghost"
 				size="sm"
 				fullWidth
-				onClick={() => handleOpenView("visit", "#visit", `Медицинская карта: ${pName}`)}
+				onClick={() => handleOpenView("visit", undefined, `Медицинская карта: ${pName}`)}
 				className="justify-start text-[var(--ink)] font-semibold"
 				title="Открыть медицинскую карту пациента"
 				data-testid={`menu-emr-btn-${a.id}`}
@@ -81,7 +90,7 @@ export const GridAppointmentClinicalActions: React.FC<Props> = ({
 				variant="ghost"
 				size="sm"
 				fullWidth
-				onClick={() => handleOpenView("patients", "#health-anamnesis", `Анкета здоровья: ${pName}`)}
+				onClick={() => handleOpenView("visit", "anamnesis", `Анкета здоровья: ${pName}`)}
 				className="justify-start text-[var(--ink)]"
 				title="Заполнить анкету здоровья / соматический анамнез"
 				data-testid={`menu-anamnesis-btn-${a.id}`}
@@ -93,7 +102,7 @@ export const GridAppointmentClinicalActions: React.FC<Props> = ({
 				variant="ghost"
 				size="sm"
 				fullWidth
-				onClick={() => handleOpenView("patients", "#treatment-plans", `Планы лечения: ${pName}`)}
+				onClick={() => handleOpenView("pipeline", undefined, `Планы лечения: ${pName}`)}
 				className="justify-start text-[var(--ink)]"
 				title="Открыть планы лечения"
 				data-testid={`menu-plans-btn-${a.id}`}

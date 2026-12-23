@@ -6,6 +6,7 @@
  */
 
 import type { NavigationOptions } from "./runtimeRouterTypes.js";
+import { navigateClinicHash } from "../../router/hashRouteBus.js";
 
 /**
  * Programmatically transitions the active route/view without page reload or white flashes.
@@ -40,7 +41,7 @@ export function navigateTo(targetRoute: string, options?: NavigationOptions): vo
 		window.history.replaceState(options.state ?? null, "", currentUrl.toString());
 		window.dispatchEvent(new HashChangeEvent("hashchange"));
 	} else {
-		window.location.hash = finalHash;
+		navigateClinicHash(finalHash);
 	}
 }
 
@@ -73,7 +74,7 @@ export function updateQueryParams(
 		window.history.replaceState(null, "", currentUrl.toString());
 		window.dispatchEvent(new HashChangeEvent("hashchange"));
 	} else {
-		window.location.hash = newHash;
+		navigateClinicHash(newHash);
 	}
 }
 

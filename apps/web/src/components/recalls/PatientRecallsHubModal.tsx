@@ -1,6 +1,7 @@
 import type React from "react";
 import { createPortal } from "react-dom";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
+import { isDemoShowcaseMode } from "../../utils/demoModeEngine";
 import { mapRecallCandidateToRecord } from "./recallCandidateAdapter";
 import { useRecallHubState } from "./useRecallHubState";
 import { useRecallHubActions } from "./useRecallHubActions";
@@ -39,7 +40,8 @@ export const PatientRecallsHubModal: React.FC<PatientRecallsHubModalProps> = ({
 	const effectiveClinicName =
 		clinicName ||
 		appLogic?.dashboard?.clinicSettings?.profile?.clinicName ||
-		"Клиника ДЕНТЕ";
+		appLogic?.dashboard?.clinicName ||
+		(isDemoShowcaseMode() ? "Клиника ДЕНТЕ" : "Стоматологическая клиника");
 	const hub = useRecallHubState(isOpen, initialCandidates ?? []);
 	const actions = useRecallHubActions({
 		clinicName: effectiveClinicName,

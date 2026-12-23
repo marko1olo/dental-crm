@@ -59,9 +59,9 @@
 	font-weight: 600;
 	padding: 1px 6px;
 	border-radius: 9999px;
-	background: var(--paper, #fff);
-	border: 1px solid var(--line, #e2e8f0);
-	color: var(--ink, #334155);
+	background: var(--paper);
+	border: 1px solid var(--line);
+	color: var(--ink);
 	line-height: 1.2;
 }
 

@@ -14,16 +14,16 @@ import { logger } from "../utils/logger";
 export type AppLogicContextType = ReturnType<typeof useAppLogic>;
 export type AppLogicContextValue = AppLogicContextType;
 
-interface AppLogicSubscriptionStore {
-	getSnapshot: () => AppLogicContextType;
+export interface AppLogicSubscriptionStore<T = AppLogicContextType> {
+	getSnapshot: () => T;
 	subscribe: (listener: () => void) => () => void;
-	setValueSync: (next: AppLogicContextType) => void;
-	notifyIfChanged: (next: AppLogicContextType) => void;
+	setValueSync: (next: T) => void;
+	notifyIfChanged: (next: T) => void;
 }
 
-function createAppLogicSubscriptionStore(
-	initialValue: AppLogicContextType,
-): AppLogicSubscriptionStore {
+export function createAppLogicSubscriptionStore<T = AppLogicContextType>(
+	initialValue: T,
+): AppLogicSubscriptionStore<T> {
 	let currentValue = initialValue;
 	let lastNotifiedValue = initialValue;
 	const listeners = new Set<() => void>();
@@ -36,10 +36,10 @@ function createAppLogicSubscriptionStore(
 				listeners.delete(listener);
 			};
 		},
-		setValueSync: (next: AppLogicContextType) => {
+		setValueSync: (next: T) => {
 			currentValue = next;
 		},
-		notifyIfChanged: (next: AppLogicContextType) => {
+		notifyIfChanged: (next: T) => {
 			currentValue = next;
 			if (Object.is(lastNotifiedValue, next)) {
 				return;

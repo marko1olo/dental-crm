@@ -1,6 +1,7 @@
 import type { Appointment, Patient } from "@dental/shared";
 import { Check, CreditCard, Stethoscope } from "lucide-react";
 import React from "react";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { showToast } from "../../GlobalToast";
@@ -27,9 +28,11 @@ export function GridAppointmentInChairActions({
 		if (pid) {
 			usePatientStore.getState().setSelectedPatientId(pid);
 		}
-		if (typeof window !== "undefined") {
-			window.location.hash = "#visit";
-		}
+		navigateClinicHash({
+			view: "visit",
+			...(pid ? { patientId: pid } : {}),
+			preserveParams: true,
+		});
 		useAppStore.getState().setCurrentView("visit");
 		showToast(`Открыта карта приёма: ${pName}`, "info");
 	};

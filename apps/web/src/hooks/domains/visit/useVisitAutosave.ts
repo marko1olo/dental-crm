@@ -80,6 +80,13 @@ export function useVisitAutosave({
 		): Promise<VisitDraftAutosaveResponse> => {
 			if (!isPersistableVisitId(visitId)) return { serverDraft: null };
 			const normalizedVisitId = visitId.trim();
+			const activeVisit = dashboard?.activeVisit;
+			if (
+				activeVisit?.id === normalizedVisitId &&
+				(activeVisit.status === "signed" || activeVisit.status === "voided")
+			) {
+				return { serverDraft: null };
+			}
 			const response = await fetchWithHandling(
 				`/api/visits/${normalizedVisitId}/draft/autosave`,
 				{
@@ -96,13 +103,20 @@ export function useVisitAutosave({
 				);
 			return (await response.json()) as VisitDraftAutosaveResponse;
 		},
-		[auth.denteClinicalReadHeaders],
+		[auth.denteClinicalReadHeaders, dashboard?.activeVisit],
 	);
 
 	const syncVisitDraftAutosave = useCallback(
 		async (clientSavedAt: string, options: { silent?: boolean } = {}) => {
-			const activeVisitId = dashboard?.activeVisit?.id;
-			if (!isPersistableVisitId(activeVisitId)) return;
+			const activeVisit = dashboard?.activeVisit;
+			const activeVisitId = activeVisit?.id;
+			if (
+				!isPersistableVisitId(activeVisitId) ||
+				activeVisit?.status === "signed" ||
+				activeVisit?.status === "voided"
+			) {
+				return;
+			}
 			const normalizedVisitId = activeVisitId.trim();
 			const signature = visitDraftSignature(
 				transcript,

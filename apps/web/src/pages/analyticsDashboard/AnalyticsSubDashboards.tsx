@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { Sparkles } from "lucide-react";
+import { OverlayLoadingFallback } from "../../app/orchestratorModules/OverlayLoadingFallback";
 import { DenteButton } from "../../components/ui/DenteButton";
 import { CuratorDashboard } from "../../components/analytics/CuratorDashboard";
 import { ExecutiveDashboard } from "../../components/analytics/ExecutiveDashboard";
@@ -7,7 +8,7 @@ import { LostPatientsPanel } from "../../components/analytics/LostPatientsPanel"
 import { MarketingAttributionDashboard } from "../../components/analytics/MarketingAttributionDashboard";
 import { FreedSlotsPanel } from "../../components/schedule/FreedSlotsPanel";
 import { emitClinicEvent, navigateToStudio } from "../../lib/clinicEventBus";
-import { buildClinicHashUrl } from "../../router/routeResolver";
+import { navigateClinicHash } from "../../router/hashRouteBus";
 import { useAppStore } from "../../store/appStore";
 import { usePatientStore } from "../../store/patientStore";
 import { useSettingsStore } from "../../store/settingsStore";
@@ -93,16 +94,12 @@ export function AnalyticsSubDashboards({
 					onOpenPatientCard={(patientId) => {
 						usePatientStore.getState().setSelectedPatientId(patientId);
 						useAppStore.getState().setCurrentView("patients");
-						if (typeof window !== "undefined") {
-							window.location.hash = buildClinicHashUrl({ view: "patients", entityId: patientId });
-						}
+						navigateClinicHash({ view: "patients", patientId, preserveParams: true });
 					}}
 					onOpenPatientPlan={(patientId, planId) => {
 						usePatientStore.getState().setSelectedPatientId(patientId);
 						useAppStore.getState().setCurrentView("pipeline");
-						if (typeof window !== "undefined") {
-							window.location.hash = buildClinicHashUrl({ view: "treatment_plans", entityId: patientId });
-						}
+						navigateClinicHash({ view: "pipeline", patientId, preserveParams: true });
 						emitClinicEvent("workspace:navigate", {
 							view: "treatment_plans",
 							entityId: planId,
@@ -144,7 +141,7 @@ export function AnalyticsSubDashboards({
 			)}
 
 			{showPnl && isFinancialAnalyticsOpen && (
-				<Suspense fallback={null}>
+				<Suspense fallback={<OverlayLoadingFallback label="Открытие финансового отчёта…" />}>
 					<ManagerialPnlDashboardModal
 						isOpen={isFinancialAnalyticsOpen}
 						onClose={() => setIsFinancialAnalyticsOpen(false)}

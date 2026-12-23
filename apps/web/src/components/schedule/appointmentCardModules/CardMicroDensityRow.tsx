@@ -3,6 +3,7 @@ import { Stethoscope, Zap } from "lucide-react";
 import type { Appointment, Dashboard, Patient, ScheduleSuggestion } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
 import { DenteBadge, DenteButton } from "../../ui";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { AppointmentStatusBadgeSelector } from "../AppointmentPaymentBadges";
@@ -48,7 +49,11 @@ export function CardMicroDensityRow(props: CardMicroDensityRowProps) {
 	const navigateToVisit = () => {
 		const pid = appointmentPatient?.id || appointment.patientId;
 		if (pid) usePatientStore.getState().setSelectedPatientId(pid);
-		if (typeof window !== "undefined") window.location.hash = "#visit";
+		navigateClinicHash({
+			view: "visit",
+			...(pid ? { patientId: pid } : {}),
+			preserveParams: true,
+		});
 		if (onOpenVisit) onOpenVisit();
 		else useAppStore.getState().setCurrentView("visit");
 	};

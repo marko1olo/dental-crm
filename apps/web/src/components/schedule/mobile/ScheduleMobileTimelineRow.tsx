@@ -37,6 +37,7 @@ import {
 	AppointmentDebtChip,
 } from "../appointmentCardModules/AppointmentCardChips";
 import { resolveAppointmentLabStatus } from "../clinicalBadges/labStatusResolver";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useAppStore } from "../../../store/appStore";
 import type { QuickBookingSlotInfo } from "../QuickBookingDrawer";
 import {
@@ -316,7 +317,11 @@ export const ScheduleMobileTimelineRow: React.FC<
 									onClick={(e) => {
 										e.stopPropagation();
 										useAppStore.getState().setCurrentView("lab");
-										if (typeof window !== "undefined") window.location.hash = "#lab";
+										navigateClinicHash({
+											view: "lab",
+											...(appt.patientId ? { patientId: appt.patientId } : {}),
+											preserveParams: true,
+										});
 									}}
 									data-testid={`mobile-appointment-lab-badge-${appt.id}`}
 								>

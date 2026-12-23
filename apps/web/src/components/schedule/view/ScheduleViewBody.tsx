@@ -16,6 +16,7 @@ import type { DoctorShift } from "../roster/DoctorShiftRosterModal";
 import type { ScheduleDayGroup } from "../scheduleDayGrouping";
 import type { AppointmentScheduleDraft } from "../../../utils/draftDefaults";
 import type { AppointmentScheduleSaveState } from "./scheduleViewTypes";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useIsMobile } from "../../../hooks/useIsMobile";
 import { ScheduleMobileAgendaView } from "../mobile/ScheduleMobileAgendaView";
 import { openVisitWithBackendSync } from "../appointmentCardActions/visitSyncHelper";
@@ -153,9 +154,7 @@ export function ScheduleViewBody(props: ScheduleViewBodyProps) {
     if (appointment) {
       void openVisitWithBackendSync(appointment, null);
     } else {
-      if (typeof window !== "undefined") {
-        window.location.hash = "#visit";
-      }
+      navigateClinicHash({ view: "visit", preserveParams: true });
     }
   };
 

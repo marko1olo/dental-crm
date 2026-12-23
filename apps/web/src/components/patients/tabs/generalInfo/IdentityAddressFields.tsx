@@ -35,7 +35,7 @@ export const IdentityAddressFields: React.FC<IdentityAddressFieldsProps> = ({
 							onUpdatePatient?.("residentialAddress", val);
 						}
 					}}
-					placeholder="г. Москва, ул. Ленина, д. 10, кв. 25"
+					placeholder="Например: ул. Ленина, д. 10, кв. 25"
 					disabled={disabled}
 					data-testid="input-patient-address"
 				/>

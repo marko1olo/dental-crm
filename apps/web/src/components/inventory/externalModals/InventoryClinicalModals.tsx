@@ -1,4 +1,5 @@
 import React, { lazy, Suspense } from "react";
+import { OverlayLoadingFallback } from "../../../app/orchestratorModules/OverlayLoadingFallback.js";
 import { isPlainRecord } from "../../../lib/apiResponseHandler.js";
 import type { WarehouseInventoryAuditDocument } from "../warehouseInventoryEngine.js";
 import type { ClinicalWriteoffDocument } from "../writeoff/clinicalWriteoffEngine.js";
@@ -53,7 +54,7 @@ export const InventoryClinicalModals: React.FC<InventoryClinicalModalsProps> = (
 	return (
 		<>
 			{isClinicalWriteoffOpen && (
-				<Suspense fallback={null}>
+				<Suspense fallback={<OverlayLoadingFallback label="Открытие списания материалов…" />}>
 					<ConsumablesBatchWriteoffModal
 						isOpen={isClinicalWriteoffOpen}
 						onClose={onCloseClinicalWriteoff}
@@ -72,7 +73,7 @@ export const InventoryClinicalModals: React.FC<InventoryClinicalModalsProps> = (
 			)}
 
 			{isInventoryAuditOpen && (
-				<Suspense fallback={null}>
+				<Suspense fallback={<OverlayLoadingFallback label="Открытие инвентаризации…" />}>
 					<WarehouseInventoryAuditModal
 						isOpen={isInventoryAuditOpen}
 						onClose={onCloseInventoryAudit}

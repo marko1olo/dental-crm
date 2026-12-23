@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useState } from "react";
 import type { StaffProfileExtended } from "@dental/shared";
+import { OverlayLoadingFallback } from "../../app/orchestratorModules/OverlayLoadingFallback";
 import { StaffAuthorityPanel } from "./StaffAuthorityPanel";
 import { StaffProfileCard } from "./StaffProfileCard";
 import { StaffActiveList } from "./staff/StaffActiveList";
@@ -85,7 +86,7 @@ export function SettingsStaffTab({ props }: SettingsStaffTabProps) {
 			)}
 
 			{isPayrollModalOpen && (
-				<Suspense fallback={null}>
+				<Suspense fallback={<OverlayLoadingFallback label="Открытие ведомости зарплаты…" />}>
 					<LazyDoctorPayrollStudioModal
 						isOpen={isPayrollModalOpen}
 						onClose={() => setIsPayrollModalOpen(false)}

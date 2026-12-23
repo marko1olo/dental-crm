@@ -7,6 +7,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { motionSafeScrollIntoView } from "../../../../motionPreference";
+import { navigateClinicHash } from "../../../../router/hashRouteBus";
 import {
   groupAppointmentsByClinicDay,
   shiftDayKey,
@@ -101,7 +102,7 @@ export function useScheduleGridNavigation({
   ]);
 
   const openScheduleSuggestion = useCallback((section: string) => {
-    window.location.hash = section;
+    navigateClinicHash(section);
     const sectionId = section.replace(/^#/, "");
     window.requestAnimationFrame(() => {
       motionSafeScrollIntoView(document.getElementById(sectionId), {

@@ -14,6 +14,7 @@ import {
   FlaskConical,
 } from "lucide-react";
 import React from "react";
+import { navigateClinicHash } from "../../router/hashRouteBus";
 import { useAppStore } from "../../store/appStore";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui";
@@ -165,9 +166,11 @@ export function AppointmentModalLabSection({
   const handleNavigateToLab = (orderNumber?: string) => {
     onClose?.();
     useAppStore.getState().setCurrentView("lab");
-    if (typeof window !== "undefined") {
-      window.location.hash = "#lab";
-    }
+    navigateClinicHash({
+      view: "lab",
+      ...(appointment.patientId ? { patientId: appointment.patientId } : {}),
+      preserveParams: true,
+    });
     showToast(
       orderNumber ? `ЗТЛ: открыт наряд ${orderNumber}` : "Открыт журнал лаборатории (#lab)",
       "info",

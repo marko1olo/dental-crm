@@ -24,6 +24,48 @@ import type { VisitNoteForm } from "../../../AppHelpers";
 import type { VisitEmkTabProps } from "./emkTabTypes";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
+export function resolvePersistableAutosaveVisitId(params: {
+	readonly activeVisit?: {
+		readonly id?: string | null | undefined;
+		readonly patientId?: string | null | undefined;
+		readonly status?: string | null | undefined;
+	} | null | undefined;
+	readonly appointments?: readonly { readonly id?: string | null | undefined }[] | null | undefined;
+	readonly activePatientId?: string | null | undefined;
+	readonly openVisitId?: string | null | undefined;
+}): string | null {
+	const { activeVisit, appointments, activePatientId, openVisitId } = params;
+	const activeStatus = activeVisit?.status;
+	const activeVisitIsEditableDraft =
+		activeStatus !== "signed" && activeStatus !== "voided";
+	if (
+		activeVisit?.id &&
+		activeVisitIsEditableDraft &&
+		(!activePatientId || activeVisit.patientId === activePatientId)
+	) {
+		return activeVisit.id;
+	}
+	const trimmedOpen = openVisitId?.trim();
+	if (!trimmedOpen) {
+		return null;
+	}
+	// Если openVisitId — это ID записи расписания (appointments.id), а не созданного визита (visits.id),
+	// серверный PUT /api/visits/:id/draft/autosave вернёт 404. Храним такой черновик локально до открытия визита.
+	const matchesAppointmentOnly = Boolean(
+		appointments?.some(
+			(appt) => appt?.id === trimmedOpen && appt.id !== activeVisit?.id,
+		),
+	);
+	if (matchesAppointmentOnly) {
+		return null;
+	}
+	// Если openVisitId указывает на уже подписанный/аннулированный activeVisit, автосейв в draft не шлём.
+	if (activeVisit?.id === trimmedOpen && !activeVisitIsEditableDraft) {
+		return null;
+	}
+	return trimmedOpen;
+}
+
 export function useVisitEmkTabController(props: VisitEmkTabProps) {
 	const {
 		dashboard, activePatient, noteTextOfAnotherVisit, openVisitId, isDraftAccepting, onSaveVisitNote,
@@ -88,6 +130,12 @@ export function useVisitEmkTabController(props: VisitEmkTabProps) {
 			? dashboard.activeVisit.id
 			: undefined;
 	const resolvedRealVisitId = matchedActiveVisitId ?? openVisitId;
+	const autosaveVisitId = resolvePersistableAutosaveVisitId({
+		activeVisit: dashboard?.activeVisit,
+		appointments: dashboard?.appointments,
+		activePatientId: activePatient?.id,
+		openVisitId,
+	});
 	const hasActivePatient = Boolean(activePatient?.id ?? dashboard?.activeVisit?.patientId);
 	const activeVisitWithTooth = dashboard?.activeVisit as
 		| { diagnosisTooth?: string | number | null }
@@ -104,7 +152,7 @@ export function useVisitEmkTabController(props: VisitEmkTabProps) {
 		lastSavedAt: soloLastSavedAt,
 		flushPendingSave: flushSoloPendingSave,
 	} = useVisitSave({
-		visitId: resolvedRealVisitId ?? null,
+		visitId: autosaveVisitId,
 		patientId: activePatient?.id ?? dashboard?.activeVisit?.patientId ?? null,
 		visitNoteForm: visitNoteForm as VisitNoteForm,
 		onSaveSuccess: () => {

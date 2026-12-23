@@ -197,7 +197,7 @@ function installMockBrowser(initialUrl = "http://127.0.0.1:5173/#shift"): MockBr
 
 const MAX_RAW_HASHCHANGE_FILES_OUTSIDE_ROUTER = 0;
 const MAX_RAW_ONHASHCHANGE_FILES_OUTSIDE_ROUTER = 0;
-const MAX_RAW_LOCATION_HASH_ASSIGN_FILES_OUTSIDE_ROUTER = 73;
+const MAX_RAW_LOCATION_HASH_ASSIGN_FILES_OUTSIDE_ROUTER = 9;
 
 const MIGRATED_HOT_HASH_WRITE_FILES = [
 	"appModules/AppNavigationShell.tsx",
@@ -209,13 +209,21 @@ const MIGRATED_HOT_HASH_WRITE_FILES = [
 	"components/schedule/appointmentCardModules/appointmentCheckoutHelper.ts",
 	"components/schedule/grid/scheduleMobileSheet/ScheduleMobileSheetActions.tsx",
 	"components/schedule/gridAppointmentHoverHudModules/GridAppointmentHudClinicalActions.tsx",
+	"components/visit/CitoEmergencyIntakeModal.tsx",
 	"components/visit/completedServices/index.tsx",
 	"components/visit/emkTab/VisitEmkCompletionSection.tsx",
 	"components/visit/view/VisitTabContent.tsx",
 	"components/visit/view/VisitViewMobileLayout.tsx",
+	"components/visit/view/viewStateModules/useVisitBillingState.ts",
 	"hooks/appLogic/useModalController.ts",
+	"lib/chairsideSessionBarrier.ts",
+	"pages/coordinator/pipeline/PipelineCardItem.tsx",
 	"ShiftView.tsx",
+	"shiftViewModules/ShiftDesktopCockpitGrid.tsx",
 	"views/financeView/modalModules/FinanceModalsHost.tsx",
+	"views/settingsView/useSettingsViewLogic.ts",
+	"workspaceShellModules/topBarModules/WorkspacePerspectiveSwitcher.tsx",
+	"workspaceShellModules/topBarModules/WorkspaceTopBarCommandHub.tsx",
 ] as const;
 
 const MIGRATED_CORE_FILES = [

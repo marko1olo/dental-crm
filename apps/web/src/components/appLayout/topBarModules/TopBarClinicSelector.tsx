@@ -32,7 +32,7 @@ export function TopBarClinicSelector({
 	onRoleChange,
 }: TopBarClinicSelectorProps) {
 	return (
-		<div className="topbar-context shrink-0 min-w-fit flex items-center flex-nowrap overflow-visible gap-2 sm:gap-3 z-10">
+		<div className="topbar-context min-w-0 flex-1 sm:flex-initial sm:shrink-0 flex items-center flex-nowrap overflow-visible gap-1.5 sm:gap-3 z-10">
 			{/* Бренд логотип DENTE */}
 			<div className="topbar-brand flex items-center justify-center text-[var(--primary-text,var(--teal-text,#0f766e))] shrink-0">
 				<Stethoscope size={18} className="text-[var(--primary-text,var(--teal-text,#0f766e))]" aria-hidden="true" />

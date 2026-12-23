@@ -73,7 +73,7 @@ export function useVisitSave(options: UseVisitSaveOptions): UseVisitSaveReturn {
 	}, [canSave, computeSignature, executeSave]);
 
 	// Unload flush: useVisitSaveUnloadFlush performs flushPendingStorageWrites(), flushPendingOfflineDrafts(), and navigator.sendBeacon
-	useVisitSaveUnloadFlush({ isMountedRef, debounceTimerRef, currentFormRef, currentTranscriptRef, visitId, patientId, organizationId, activeVisitId: activeVisit?.id, activeVisitPatientId: activeVisit?.patientId, activeVisitOrgId: activeVisit?.organizationId, activeVisitRevision: activeVisit?.revision, selectedSpecialty, executeSave });
+	useVisitSaveUnloadFlush({ isMountedRef, debounceTimerRef, currentFormRef, currentTranscriptRef, visitId, patientId, organizationId, activeVisitId: activeVisit?.id, activeVisitPatientId: activeVisit?.patientId, activeVisitOrgId: activeVisit?.organizationId, activeVisitRevision: activeVisit?.revision, activeVisitStatus: activeVisit?.status, selectedSpecialty, executeSave });
 
 	const flushPendingSave = useCallback(async () => {
 		if (debounceTimerRef.current) { clearTimeout(debounceTimerRef.current); debounceTimerRef.current = null; }

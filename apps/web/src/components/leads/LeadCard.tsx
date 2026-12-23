@@ -6,6 +6,7 @@
 
 import { motion } from "framer-motion";
 import React from "react";
+import { navigateClinicHash } from "../../router/hashRouteBus";
 import { useAppStore } from "../../store/appStore";
 import type { Lead } from "../../store/leadsStore";
 import { usePatientStore } from "../../store/patientStore";
@@ -57,7 +58,7 @@ export const LeadCard: React.FC<LeadCardProps> = ({
 		try {
 			usePatientStore.getState().setSelectedPatientId(patientId);
 			useAppStore.getState().setCurrentView("patients");
-			if (typeof window !== "undefined") window.location.hash = "patients";
+			navigateClinicHash({ view: "patients", patientId, preserveParams: true });
 		} catch (err: unknown) {
 			logger.warn("[LeadCard] Failed to navigate to patient card:", err);
 			showToast("Не удалось открыть карту пациента", "error");

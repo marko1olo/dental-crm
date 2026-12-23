@@ -1,6 +1,7 @@
 import type React from "react";
 import { lazy, Suspense, useState } from "react";
 import { Lock } from "lucide-react";
+import { OverlayLoadingFallback } from "../../../../app/orchestratorModules/OverlayLoadingFallback";
 import { useAppStore } from "../../../../store/appStore";
 import { useSettingsStore } from "../../../../store/settingsStore";
 import { DenteEmptyState } from "../../../ui";
@@ -101,7 +102,7 @@ export const ManagerialPnlModalAssembler: React.FC<ManagerialPnlDashboardModalPr
 			/>
 
 			{canAccessPnl && isQuickExpenseOpen && (
-				<Suspense fallback={null}>
+				<Suspense fallback={<OverlayLoadingFallback label="Открытие расхода…" />}>
 					<QuickExpenseModal
 						isOpen={isQuickExpenseOpen}
 						onClose={() => setIsQuickExpenseOpen(false)}

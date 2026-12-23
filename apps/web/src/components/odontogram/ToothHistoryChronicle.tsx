@@ -13,6 +13,7 @@ import {
 	X,
 } from "lucide-react";
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { OverlayLoadingFallback } from "../../app/orchestratorModules/OverlayLoadingFallback";
 import { emitClinicEvent, onClinicEvent } from "../../lib/clinicEventBus";
 import { getErrorStatus } from "../../lib/apiResponseHandler";
 import { isDemoPatientId, isDemoShowcaseMode } from "../../lib/demoMode";
@@ -506,7 +507,7 @@ export function ToothHistoryChronicle({
 			</div>
 
 			{isDirectRvgOpen ? (
-				<Suspense fallback={null}>
+				<Suspense fallback={<OverlayLoadingFallback label="Открытие визиографа…" />}>
 					<DirectRvgCaptureModal
 						isOpen={isDirectRvgOpen}
 						onClose={() => setIsDirectRvgOpen(false)}
@@ -520,7 +521,7 @@ export function ToothHistoryChronicle({
 			) : null}
 
 			{selectedViewerScan ? (
-				<Suspense fallback={null}>
+				<Suspense fallback={<OverlayLoadingFallback label="Открытие снимка…" />}>
 					<DicomViewerModal
 						key={`${patientId}_${selectedViewerScan.studyId || toothNumber}`}
 						isOpen={Boolean(selectedViewerScan)}

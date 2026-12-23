@@ -8,6 +8,7 @@ import {
 } from "./components/communications/communicationsViewModules";
 import type { CommunicationsViewProps } from "./components/communications/communicationsViewModules";
 import { DenteButton } from "./components/ui";
+import { InlinePanelLoadingFallback } from "./app/orchestratorModules/OverlayLoadingFallback";
 import { emitClinicEvent } from "./lib/clinicEventBus";
 
 const OmnichannelOperatorDesk = lazy(() =>
@@ -41,7 +42,7 @@ export function CommunicationsView(
 						<span className="text-sm font-semibold text-[var(--ink)]">Диалоги</span>
 					</div>
 					<div className="flex-1 min-h-0 overflow-hidden">
-						<Suspense fallback={null}>
+						<Suspense fallback={<InlinePanelLoadingFallback label="Загрузка диалогов…" />}>
 							<OmnichannelOperatorDesk />
 						</Suspense>
 					</div>

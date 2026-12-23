@@ -17,7 +17,7 @@ import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { fetchPatientRecordById } from "./services/documentsApiClient";
 import { useAppStore } from "../../store/appStore";
-import { buildClinicHashUrl } from "../../router/routeResolver";
+import { navigateClinicHash } from "../../router/hashRouteBus";
 import { getCurrentClinicTaxYear } from "./ndflXml/fnsNdflXmlPresets";
 import { readOptionalStringProp } from "../../utils/typeGuards";
 import { formatKopecksToRubles } from "../consents/consentCatalogData";
@@ -362,9 +362,7 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 		const store = useAppStore.getState();
 		store.setSettingsTab("clinic");
 		store.setCurrentView("settings");
-		if (typeof window !== "undefined") {
-			window.location.hash = buildClinicHashUrl({ view: "settings", subTab: "clinic" });
-		}
+		navigateClinicHash({ view: "settings", subTab: "clinic", preserveParams: true });
 		onClose();
 	}, [onClose]);
 

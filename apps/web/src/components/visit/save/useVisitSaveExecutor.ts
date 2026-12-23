@@ -88,6 +88,12 @@ export function useVisitSaveExecutor(params: UseVisitSaveExecutorParams) {
 			const isOnline = typeof navigator !== "undefined" ? navigator.onLine : true;
 			const hasValidVisitUuid = typeof effectiveVisitId === "string" && UUID_PATTERN.test(effectiveVisitId.trim());
 			const hasValidPatientUuid = typeof effectivePatientId === "string" && UUID_PATTERN.test(effectivePatientId.trim());
+			const activeVisitStatus =
+				activeVisit?.id === effectiveVisitId && typeof activeVisit.status === "string"
+					? activeVisit.status
+					: undefined;
+			const isNonDraftServerVisit =
+				activeVisitStatus === "signed" || activeVisitStatus === "voided";
 			const clientSavedAt = new Date().toISOString();
 			const draftPayload = form ? visitNoteDraftFromForm(form, ["Автосохранение дневника приёма."]) : null;
 
@@ -127,7 +133,7 @@ export function useVisitSaveExecutor(params: UseVisitSaveExecutorParams) {
 				if (isMountedRef.current) setHasUnsavedChanges(computeSignature(currentFormRef.current, currentTranscriptRef.current) !== signature);
 			};
 
-			if (!isOnline || !hasValidPatientUuid || !hasValidVisitUuid || missingVisitIdsRef.current.has(effectiveVisitId)) {
+			if (!isOnline || !hasValidPatientUuid || !hasValidVisitUuid || isNonDraftServerVisit || missingVisitIdsRef.current.has(effectiveVisitId)) {
 				try { await queueSave(); return { success: true }; }
 				catch (e) {
 					logger.warn("[useVisitSaveExecutor] Failed to enqueue offline visit save:", e);

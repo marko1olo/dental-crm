@@ -10,6 +10,7 @@ import {
 	ResponsiveModalSurface,
 } from "../../components/ui/index.js";
 import { navigateClinicHash } from "../../router/hashRouteBus.js";
+import { isDemoShowcaseMode } from "../../utils/demoModeEngine.js";
 import type { BridgedAppSession } from "../../store/appSessionBridgeStore.js";
 import { useAppStore } from "../../store/appStore.js";
 import type {
@@ -103,7 +104,7 @@ export function resolveOrchestratorMetadata(input: ResolveOrchestratorMetadataIn
 	const clinicName =
 		input.dashboard?.clinicSettings?.profile?.clinicName ||
 		input.brandingClinicName ||
-		"Клиника ДЕНТЕ";
+		(isDemoShowcaseMode() ? "Клиника ДЕНТЕ" : "");
 	const exportStudy = resolveExportStudy({
 		allStudies: input.dashboard?.imagingStudies ?? [],
 		selectedImagingStudyId: input.selectedImagingStudyId,
@@ -175,22 +176,7 @@ export function buildModalOrchestratorContext(
 	};
 }
 
-export const OverlayLoadingFallback: React.FC = () => (
-	<div
-		className="pointer-events-none fixed top-0 left-1/2 -translate-x-1/2 z-[var(--z-modal-overlay,110)] pt-2"
-		data-testid="orchestrator-loading-fallback"
-		role="status"
-		aria-live="polite"
-	>
-		<div className="px-4 py-1.5 rounded-full bg-[var(--paper)]/95 border border-[var(--line)] text-xs font-medium text-[var(--ink)] shadow-md flex items-center gap-2">
-			<span
-				aria-hidden="true"
-				className="inline-block w-3.5 h-3.5 rounded-full border-2 border-[var(--primary)] border-t-transparent animate-spin shrink-0"
-			/>
-			<span>Открытие модуля…</span>
-		</div>
-	</div>
-);
+export { InlinePanelLoadingFallback, OverlayLoadingFallback } from "./OverlayLoadingFallback.js";
 
 export interface HonestPatientPickerProps {
 	readonly onClose: () => void;

@@ -5,6 +5,8 @@
  * Мандаты: 8b (Модульность), 8e (Автономия врача), 8zq (Реактивная гидратация).
  */
 
+import { navigateClinicHash } from "../../router/hashRouteBus";
+
 export const DENTE_LAB_EVENTS = {
 	OPEN_ORDER: "dente:lab:open-order",
 	OPEN_REGISTRY: "dente:lab:open-registry",
@@ -68,9 +70,7 @@ export function dispatchLabOpenRegistry(payload?: Record<string, unknown>): void
 	if (typeof window === "undefined") return;
 	window.dispatchEvent(new CustomEvent(DENTE_LAB_EVENTS.OPEN_REGISTRY, { detail: payload }));
 	window.dispatchEvent(new CustomEvent(DENTE_LAB_EVENTS.LEGACY_OPEN_REGISTRY, { detail: payload }));
-	if (window.location.hash !== "#lab") {
-		window.location.hash = "#lab";
-	}
+	navigateClinicHash({ view: "lab", preserveParams: true });
 }
 
 /**

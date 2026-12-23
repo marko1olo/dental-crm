@@ -16,6 +16,8 @@ import {
 } from "@dental/shared";
 import type { SpeechTranscriptUtterance } from "../../store/telephonyTypes";
 import { resolveCanonicalCallStatus } from "../../store/telephonyModules/telephonyStoreTypes";
+import { navigateClinicHash } from "../../router/hashRouteBus";
+import { useAppStore } from "../../store/appStore";
 import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
 
 export { normalizePhoneRu, formatPhoneRu, maskPhoneRu, formatWhatsAppUrl, resolveCanonicalCallStatus };
@@ -112,22 +114,25 @@ export function triggerOpenPatientCard(patientId: string): void {
 	if (typeof window === "undefined") return;
 	useModalOrchestratorStore.getState().openStudio({ kind: "patient_card" });
 	if (patientId) {
-		window.location.hash = `#patient-card?id=${encodeURIComponent(patientId)}`;
+		navigateClinicHash(`#patient-card?id=${encodeURIComponent(patientId)}`);
 	}
 }
 
 export function triggerBookAppointment(patientId?: string, phone?: string, patientName?: string): void {
 	if (typeof window === "undefined") return;
 	useModalOrchestratorStore.getState().openStudio({ kind: "quick_booking" });
-	const query = patientId ? `?patientId=${encodeURIComponent(patientId)}` : "";
-	window.location.hash = `#schedule${query}`;
+	navigateClinicHash({
+		view: "schedule",
+		...(patientId ? { patientId } : {}),
+		preserveParams: true,
+	});
 }
 
 export function triggerCreatePatient(phone?: string): void {
 	if (typeof window === "undefined") return;
 	useModalOrchestratorStore.getState().openStudio({ kind: "patient_card", mode: "create" });
 	const query = phone ? `?phone=${encodeURIComponent(phone)}` : "";
-	window.location.hash = `#new-patient${query}`;
+	navigateClinicHash(`#new-patient${query}`);
 }
 
 /**
@@ -135,13 +140,15 @@ export function triggerCreatePatient(phone?: string): void {
  */
 export function getWhatsAppUrl(phone: string, text?: string): string {
 	const digits = normalizePhoneRu(phone).replace(/\D/g, "");
-	const defaultText = text || "Здравствуйте! Клиника ДЕНТЕ готова ответить на ваши вопросы.";
+	const clinicTitle = useAppStore.getState().dashboard?.clinicName?.trim() || "Стоматологическая клиника";
+	const defaultText = text || `Здравствуйте! ${clinicTitle} готова ответить на ваши вопросы.`;
 	return `https://wa.me/${digits}?text=${encodeURIComponent(defaultText)}`;
 }
 
 export function getSmsUrl(phone: string, text?: string): string {
 	const normalized = normalizePhoneRu(phone);
-	const defaultText = text || "Клиника ДЕНТЕ: подтверждение визита.";
+	const clinicTitle = useAppStore.getState().dashboard?.clinicName?.trim() || "Стоматологическая клиника";
+	const defaultText = text || `${clinicTitle}: подтверждение визита.`;
 	return `sms:${normalized}?body=${encodeURIComponent(defaultText)}`;
 }
 

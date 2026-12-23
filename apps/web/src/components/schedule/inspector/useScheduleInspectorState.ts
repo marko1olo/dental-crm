@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Appointment, Dashboard, Patient, StaffMember } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
 import { copyToClinicClipboard } from "../../ui/CopyableValue";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { usePatientStore } from "../../../store/patientStore";
 import { useAppStore } from "../../../store/appStore";
 import {
@@ -68,7 +69,11 @@ export function useScheduleInspectorState(
     if (onOpenVisit) {
       onOpenVisit(a);
     } else {
-      if (typeof window !== "undefined") window.location.hash = "#visit";
+      navigateClinicHash({
+        view: "visit",
+        ...(a.patientId ? { patientId: a.patientId } : {}),
+        preserveParams: true,
+      });
       useAppStore.getState().setCurrentView("visit");
       showToast(`Открыт приём: ${pName}`, "info");
     }

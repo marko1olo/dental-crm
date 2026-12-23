@@ -2,13 +2,14 @@ import type { DentalSpecialty, SpeechTranscriptionResponse } from "@dental/share
 import type { VisitNoteForm } from "../../../AppHelpers";
 import { motionSafeScrollIntoView } from "../../../motionPreference";
 import { useAppStore } from "../../../store/appStore";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 
 /**
  * Плавный скролл к нужной секции рабочей области визита.
  */
 export function scrollToVisitArea(selector: string): void {
 	if (typeof window === "undefined") return;
-	window.location.hash = "visit";
+	navigateClinicHash({ view: "visit", preserveParams: true });
 	window.requestAnimationFrame(() => {
 		motionSafeScrollIntoView(document.querySelector(selector), {
 			block: "start",

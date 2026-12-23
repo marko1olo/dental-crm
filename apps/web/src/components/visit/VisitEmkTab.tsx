@@ -1,4 +1,5 @@
 import React from "react";
+import { InlinePanelLoadingFallback } from "../../app/orchestratorModules/OverlayLoadingFallback";
 import { SmartMicrophoneButton } from "../SmartMicrophoneButton";
 import { showToast } from "../GlobalToast";
 import { DebouncedEmkTextarea, EmkAnesthesiaSection, EmkToolbar } from "./emk";
@@ -178,7 +179,7 @@ export function VisitEmkTab(props: VisitEmkTabProps) {
 				<VisitFlowProgress result={dashboard?.visitFlowResult ?? null} />
 			</div>
 
-			<React.Suspense fallback={null}>
+			<React.Suspense fallback={<InlinePanelLoadingFallback label="Загрузка дневника приёма…" />}>
 				<VisitEmkCanvas
 					activeEmkTab={activeEmkTab}
 					visitNoteForm={visitNoteForm}

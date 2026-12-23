@@ -18,6 +18,7 @@ import { actionFailureToast } from "../../../../lib/panelStateText";
 import { useVisitStore } from "../../../../store/visitStore";
 import { fetchWithHandling } from "../../../../utils/networkUtils";
 import { useWorkspaceProfileStore } from "../../../useWorkspaceProfile";
+import { navigateClinicHash } from "../../../../router/hashRouteBus";
 import type { ClinicalAuthClient } from "../types";
 
 export interface UseVisitSoapDraftParams {
@@ -291,7 +292,7 @@ export function useVisitSoapDraft({
 			return;
 		}
 
-		window.location.hash = primaryVisitWarning.section;
+		navigateClinicHash(primaryVisitWarning.section);
 	}, [primaryVisitWarning, scrollToVisitArea]);
 
 	return {

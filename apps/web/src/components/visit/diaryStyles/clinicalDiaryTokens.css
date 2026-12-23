@@ -48,15 +48,11 @@
 	--diary-accent-line: var(--teal-soft, rgba(13, 148, 136, 0.25));
 }
 
-[data-theme="dark"] .clinical-diary,
-[data-theme="night"] .clinical-diary,
-[data-theme="cyber_xray"] .clinical-diary,
-html.dark .clinical-diary,
-[data-theme="dark"] .vde-043,
-[data-theme="night"] .vde-043,
-[data-theme="cyber_xray"] .vde-043,
-html.dark .vde-043 {
-	background: var(--paper, #0f172a);
-	color: var(--ink, #f8fafc);
-	border-color: var(--line, #334155);
+@layer components {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="cyber_xray"], html.dark) .clinical-diary,
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="cyber_xray"], html.dark) .vde-043 {
+		background: var(--paper);
+		color: var(--ink);
+		border-color: var(--line);
+	}
 }

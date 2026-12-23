@@ -2,6 +2,7 @@ import { CreditCard, Stethoscope, UserCheck } from "lucide-react";
 import React from "react";
 import { playIntercomChime } from "../../../lib/intercomSound";
 import { resolveClinicMode } from "../../../lib/clinicCapabilities";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { useSettingsStore } from "../../../store/settingsStore";
@@ -48,7 +49,11 @@ export const AppointmentFooterQuickActions: React.FC<
 			if (onQuickStatusChange) onQuickStatusChange(a.id, "in_treatment");
 		}
 		useAppStore.getState().setCurrentView("visit");
-		if (typeof window !== "undefined") window.location.hash = "#visit";
+		navigateClinicHash({
+			view: "visit",
+			...(patientId ? { patientId } : {}),
+			preserveParams: true,
+		});
 		showToast(`Открыт приём: ${pName}`, "info");
 	};
 

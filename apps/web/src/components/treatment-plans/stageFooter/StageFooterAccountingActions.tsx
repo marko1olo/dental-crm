@@ -3,6 +3,7 @@ import { CalendarPlus, CreditCard, Package, Printer } from "lucide-react";
 import type { TreatmentPlanStage } from "../types";
 import type { StageFooterActionFlags } from "./stageFooterHelpers";
 import { DenteButton } from "../../ui/DenteButton";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 
 export interface StageFooterAccountingActionsProps {
 	readonly stage: TreatmentPlanStage;
@@ -28,9 +29,7 @@ export const StageFooterAccountingActions: React.FC<StageFooterAccountingActions
 				size="sm"
 				onClick={() => {
 					onClose();
-					if (typeof window !== "undefined") {
-						window.location.hash = "#schedule";
-					}
+					navigateClinicHash({ view: "schedule", preserveParams: true });
 				}}
 				className="!w-full !justify-start !px-2.5 text-xs font-semibold"
 				title="Перейти в расписание для записи пациента на этот этап"

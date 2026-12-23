@@ -11,6 +11,7 @@ import { AccessibilityModeButton } from "../HeaderUserMenu.js";
 import type { StatusBlockQuickActionsProps } from "./headerStatusTypes.js";
 import { useShallow } from "zustand/react/shallow";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { navigateClinicHash } from "../../../router/hashRouteBus.js";
 import { DenteButton, DenteSegmented } from "../../ui";
 
 const FONT_SIZES = [
@@ -27,7 +28,7 @@ export function StatusBlockQuickActions({ onClose, onLockSession }: StatusBlockQ
 
 	const navigateToSettings = () => {
 		onClose(); setCurrentView("settings");
-		if (typeof window !== "undefined") window.location.hash = "settings";
+		navigateClinicHash({ view: "settings", preserveParams: true });
 	};
 
 	return (

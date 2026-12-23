@@ -18,6 +18,7 @@ import { DenteSelect } from "../../../components/ui/DenteSelect";
 import { DenteMoney } from "../../../components/ui/DenteMoney";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import type { PipelineCard, PipelineStage, PipelineViewMode } from "./types";
 import {
 	resolvePipelineCardDiscountKopecks,
@@ -275,9 +276,12 @@ export const PipelineCardItem: React.FC<PipelineCardItemProps> = ({
 						data-testid="pipeline-card-open-plan-btn"
 						onClick={(e) => {
 							e.stopPropagation();
-							if (typeof window !== "undefined") {
-								(useAppStore.getState().setCurrentView("pipeline"), (window.location.hash = "treatment-plans"));
-							}
+							useAppStore.getState().setCurrentView("pipeline");
+							navigateClinicHash({
+								view: "pipeline",
+								...(card.patientId ? { patientId: card.patientId } : {}),
+								preserveParams: true,
+							});
 							onOpenPlan?.(card);
 						}}
 						title="Открыть студию презентации плана лечения и сметы"

@@ -1,39 +1,41 @@
-html body .visit-monolithic-header .primary-button:not(#_),
-html body .visit-monolithic-header .secondary-button:not(#_) {
-	min-height: 36px !important;
-	height: 36px !important;
-	border-radius: 12px !important;
-	padding-left: 12px !important;
-	padding-right: 12px !important;
-	font-size: 12px !important;
-}
+@layer components {
+	.visit-monolithic-header .primary-button,
+	.visit-monolithic-header .secondary-button {
+		min-height: 36px;
+		height: 36px;
+		border-radius: 12px;
+		padding-left: 12px;
+		padding-right: 12px;
+		font-size: 12px;
+	}
 
-html body .visit-monolithic-header [data-testid="btn-complete-visit-header"]:not(#_) {
-	background: var(--primary, #0f766e) !important;
-	color: #ffffff !important;
-	border-color: transparent !important;
-}
+	.visit-monolithic-header [data-testid="btn-complete-visit-header"] {
+		background: var(--primary);
+		color: var(--primary-fg);
+		border-color: transparent;
+	}
 
-html body .visit-monolithic-header [data-testid="btn-complete-visit-header"]:not(#_):hover {
-	background: var(--primary-hover, #115e59) !important;
-}
+	.visit-monolithic-header [data-testid="btn-complete-visit-header"]:hover {
+		background: var(--primary-hover);
+	}
 
-html body .visit-monolithic-header [data-testid="visit-header-more-actions-btn"]:not(#_) {
-	min-width: 36px !important;
-	width: 36px !important;
-	padding-left: 0 !important;
-	padding-right: 0 !important;
-}
+	.visit-monolithic-header [data-testid="visit-header-more-actions-btn"] {
+		min-width: 36px;
+		width: 36px;
+		padding-left: 0;
+		padding-right: 0;
+	}
 
-/* ── SOAP CLINICAL RECORD VISIBILITY TRACKER ── */
-.emk-soap-visibility-tracker {
-	backdrop-filter: blur(8px);
-}
+	/* ── CLINICAL DIARY VISIBILITY TRACKER ── */
+	.emk-diary-visibility-tracker {
+		background: var(--paper-soft);
+	}
 
-.soap-status-chip {
-	transition: all 0.15s ease-in-out;
-}
+	.diary-status-chip {
+		transition: background-color 0.15s ease-in-out, border-color 0.15s ease-in-out, transform 0.15s ease-in-out;
+	}
 
-.soap-status-chip:active {
-	transform: scale(0.97);
+	.diary-status-chip:active {
+		transform: scale(0.97);
+	}
 }

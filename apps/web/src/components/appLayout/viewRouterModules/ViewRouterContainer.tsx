@@ -17,6 +17,7 @@ import {
 	viewLabels,
 } from "../../../utils/routeUtils";
 import { TrainingSandboxBanner } from "../../../features/settings-onboarding/onboarding";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { DenteButton } from "../../ui";
 import type { AppViewRouterProps } from "../types";
 
@@ -38,9 +39,13 @@ export function ViewRouterContainer(props: AppViewRouterProps) {
 	const clinicMode = resolveClinicMode(dashboard?.clinicSettings?.profile?.mode);
 	const featureFlags = useWorkspaceProfile();
 	const hiddenByModules = viewsHiddenByFeatureFlags(featureFlags);
-	const allowedViews = getVisibleRailViews(effectiveRole, clinicMode).filter(
+	const roleViews = getVisibleRailViews(effectiveRole, clinicMode);
+	const allowedViews = roleViews.filter(
 		(v) => !hiddenByModules.includes(v),
 	);
+	const isHiddenByClinicModule =
+		roleViews.includes(currentView as AppView) &&
+		hiddenByModules.includes(currentView as AppView);
 	const isAllowedView = allowedViews.includes(currentView as AppView);
 	const fallbackView = allowedViews[0] ?? getFallbackAppView(effectiveRole, { clinicMode });
 
@@ -67,21 +72,49 @@ export function ViewRouterContainer(props: AppViewRouterProps) {
 				<div
 					className="m-6 rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-6 shadow-xs flex flex-col items-start gap-3 max-w-lg"
 					role="alert"
+					data-testid={
+						isHiddenByClinicModule
+							? "view-router-module-disabled-card"
+							: "view-router-role-restricted-card"
+					}
 				>
 					<h2 className="text-base font-semibold text-[var(--ink)]">
-						Раздел недоступен для выбранной роли
+						{isHiddenByClinicModule
+							? `Модуль «${viewLabels[currentView as AppView] ?? currentView}» отключён в настройках клиники`
+							: "Раздел недоступен для выбранной роли"}
 					</h2>
 					<p className="text-sm text-[var(--ink-muted)]">
-						У текущей роли нет прав для просмотра раздела «{viewLabels[currentView as AppView] ?? currentView}».
+						{isHiddenByClinicModule
+							? `У вашей роли есть доступ к разделу «${viewLabels[currentView as AppView] ?? currentView}», но модуль сейчас выключен в параметрах клиники.`
+							: `У текущей роли нет прав для просмотра раздела «${viewLabels[currentView as AppView] ?? currentView}».`}
 					</p>
-					<DenteButton
-						type="button"
-						variant="primary"
-						size="md"
-						onClick={() => useAppStore.getState().setCurrentView(fallbackView)}
-					>
-						{`Перейти в раздел «${viewLabels[fallbackView]}»`}
-					</DenteButton>
+					<div className="flex flex-wrap items-center gap-2">
+						<DenteButton
+							type="button"
+							variant="primary"
+							size="md"
+							onClick={() => useAppStore.getState().setCurrentView(fallbackView)}
+						>
+							{`Перейти в раздел «${viewLabels[fallbackView]}»`}
+						</DenteButton>
+						{isHiddenByClinicModule && allowedViews.includes("settings") ? (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="md"
+								onClick={() => {
+									useAppStore.getState().setCurrentView("settings");
+									navigateClinicHash({
+										view: "settings",
+										subTab: "clinic",
+										preserveParams: true,
+									});
+								}}
+							>
+								Настройки модулей
+							</DenteButton>
+						) : null}
+					</div>
 				</div>
 			) : (
 				<>

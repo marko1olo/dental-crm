@@ -9,6 +9,7 @@ import {
 	settingsTabs,
 } from "../../AppConstants";
 import { resolveLegacyTabToSettingsTarget } from "../../utils/routeUtils";
+import { navigateClinicHash } from "../../router/hashRouteBus";
 import type {
 	SettingsStaffUser,
 	SettingsTabItem,
@@ -43,7 +44,7 @@ export function selectSettingsTabHelper(
 	setSettingsTab?.(canonicalTab);
 	if (typeof window !== "undefined") {
 		const target = resolveLegacyTabToSettingsTarget(canonicalTab);
-		window.location.hash = `settings/${target.section}`;
+		navigateClinicHash({ view: "settings", subTab: target.section, preserveParams: true });
 	}
 }
 
