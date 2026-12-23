@@ -540,4 +540,67 @@ CONTROL_PLANE_DATABASE_URL=
    - Обрыв JSON-чанка `usage` ровно посередине → корректный парсинг без потери биллинга.
    - Превышение `2 МБ` (chat) / `25 МБ` (audio) / `4` одновременных WS на организацию → `413` / `429` / close `1008`.
 7. **Падение egress-прокси:** при недоступном `AI_GATEWAY_EGRESS_PROXY_URL` → честный `502 UPSTREAM_ERROR` (`retryable: true`) без утечки прокси-пароля в лог или тело ответа.
-8. **Утечка ключей в клиентские сборки:** автоматический скан `apps/web/dist/**`, `electron/**` (`app.asar` при сборке) и логов шлюза на отсутствие паттернов `AIza`, `sk-proj-`, `sk-ant-`, `gsk_`, `Authorization`, `x-goog-api-key`.
+8. **Утечка ключей в клиентские сборки:** автоматический скан `apps/web/dist/**`, `electron/**` (`app.asar` при сборке) и логов шлюза на отсутствие паттернов `AIza`, `sk-proj-`, `sk-ant-`, `sk-mod-`, `clop_vk_`, `gsk_`, `Authorization`, `x-goog-api-key`.
+
+---
+
+## 7. Проверенные боевые апстримы (`2026-12-24`): Modular Cloud & Cloptima AI Gateway
+
+> **ПРАВИЛО БЕЗОПАСНОСТИ (0 секретов в Git):** реальные API-ключи (`sk-mod-o-*`, `clop_vk_*`) хранятся **исключительно** в серверном `.env` / секрет-менеджере VPS-шлюза (`apps/cloud-relay/`) и **НИКОГДА** не попадают в репозиторий, клиентский код или логи (`maskKeysInText` маскирует `sk-`, `clop_vk_`, `AIza`, `gsk_`).
+
+### 7.1. Modular Cloud — основной рабочий контур для агентного харнесса (`DeepSeek V4.1 Flash 1214`)
+
+Проверено живым запросом (`2026-12-24`):
+- **Base URL:** `https://api.modular.com/v1` (OpenAI-совместимый протокол)
+- **Эндпоинты:**
+  - `GET https://api.modular.com/v1/models` (`$0.00`, проверка здоровья пула ключей)
+  - `POST https://api.modular.com/v1/chat/completions` (JSON + SSE + OpenAI `tools` / `tool_choice`)
+- **Аутентификация:** `Authorization: Bearer <MODULAR_API_KEY>` (формат `sk-mod-o-<org>-<hex>`)
+- **Живой каталог моделей (8 моделей, верифицировано на всех 13 ключах пула `200 OK`):**
+  1. **`deepseek/deepseek-v4.1-flash-1214`** — **основная модель агентного харнесса DENTE** (в ответе возвращает `model: "deepseek-ai/DeepSeek-V4.1-Flash-1214"`, живая проба `tool_calls`: `HTTP 200`, `1891 ms`, корректный JSON-вызов `patient_search`, авто-кэширование `prompt_tokens_details.cached_tokens`, `completion_tokens_details.reasoning_tokens` и `message.reasoning_content`!).
+  2. `deepseek/deepseek-v4.1-flash-1017` — резервная ревизия DeepSeek Flash.
+  3. `qwen/qwen3.8-27b` — быстрый резерв / дешёвый суммаризатор для Tier-2 компакции.
+  4. `zai-org/glm-5.3` и `zai-org/glm-5.3-flash` — резервный агентный/быстрый пул.
+  5. `MiniMaxAI/MiniMax-M3.1-Flash` — ультрабыстрый (`~496 ms`), также поддерживает `cached_tokens` и `reasoning_tokens`.
+  6. `google/gemma-4-31b-it` — открытый универсальный резерв.
+  7. `black-forest-labs/FLUX.2-klein-4B` — генерация изображений (не для чат-харнесса).
+- **Стратегия мульти-ключевого пула (`MODULAR_API_KEYS`):**
+  - В проде загружаем весь пул через `MODULAR_API_KEYS=<key1>,<key2>,...,<keyN>` (`13 × $10 = $130` стартовый бюджет) в `KeyPoolManager`.
+  - **ВАЖНО ДЛЯ KV-CACHE (НЕ крутить round-robin внутри одной сессии!):** привязывать `sessionId` к **липкому ключу (sticky hash `hash(sessionId) % healthyKeys.length`)**, переключая на следующий ключ **только** при `429` / `402` (исчерпан `$10` баланс) / `5xx`! Хаотичный round-robin между 13 аккаунтами разрушает per-org KV-кэш на стороне Modular!
+  - При получении `402` / `insufficient_quota` ключ отправляется в длительный cooldown (`24 ч`) + алерт администратору шлюза о расходе `$10` бакета; `429` → короткий экспоненциальный cooldown (`15–60 с`).
+  - Обязательно снимать `reasoning_content` с завершённых прошлых ходов (до последнего `user`), чтобы не раздувать контекст лишними 2k–8k токенами рассуждений.
+
+### 7.2. Cloptima AI Gateway — мультимодальный, Vision и Voice STT контур (Gemini 3.5 / 3.8 / 4)
+
+Проверено живым запросом (`2026-12-24`):
+- **Base URL:** `https://api.cloptima.ai/v1/ai` (OpenAI-совместимый шлюз с жёстким бюджетным контуром)
+- **Эндпоинты:**
+  - `GET https://api.cloptima.ai/v1/ai/models` (`$0.00`, показывает точный allowlist конкретного виртуального ключа!)
+  - `POST https://api.cloptima.ai/v1/ai/chat/completions` (`10–55 ms` overhead шлюза, заголовки `x-cloptima-budget-mode: hard`, `x-cloptima-upstream-ttfb-ms`, `prompt_tokens_details.cached_tokens`, `cache_write_tokens`)
+- **Аутентификация:** `Authorization: Bearer <CLOPTIMA_AI_TOKEN>` (формат `clop_vk_<token>`, рекомендуемый `User-Agent: dente-crm/1.0`)
+- **Два класса виртуальных ключей в пуле (`CLOPTIMA_API_KEYS`):**
+  - **Лёгкий пул (3 модели):** `gemini-3.5-flash-lite`, `gemini-3.5-flash`, `gemini-3.8-flash` — быстрая диктовка/полировка, дешёвый Tier-2 суммаризатор, chairside-подсказки.
+  - **Полный пул (16 моделей):**
+    - Флагманы и рассуждения / сложный Vision (КЛКТ / ОПТГ / ТРГ критик): `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-argon`, `gemini-3.1-pro-preview`, `gemini-3.8-flash`, `gemini-3.7-flash`, `gemini-3.6-flash`.
+    - **Голос и живой STT:** `gemini-3.5-transcribe`, `gemini-3.5-transcribe-live`.
+    - **Изображения и эмбеддинги (RAG):** `gemini-2.5-flash-image`, `gemini-embedding-001`.
+- **Маршрутизация ролей по слотам (`ModelManifestV2`):**
+  - `chairside_fast` / основной ReAct-агент → **Modular `deepseek/deepseek-v4.1-flash-1214`** (резерв: Cloptima `gemini-3.8-flash` / `gemini-3.5-flash`).
+  - `clinical_reasoning` / тяжёлый разбор → **Cloptima `gemini-4-neon` / `gemini-4-hydrogen`** или Modular `deepseek/deepseek-v4.1-flash-1214`.
+  - `clinical_vision` / `flagship_vision_critic` (КЛКТ/ОПТГ/ТРГ/фотопротокол) → **Cloptima `gemini-4-carbon` / `gemini-4-neon` / `gemini-3.8-flash`**.
+  - `stt_cloud_live` / batch STT → **Cloptima `gemini-3.5-transcribe-live` / `gemini-3.5-transcribe`**.
+  - `embeddings` (RAG) → **Cloptima `gemini-embedding-001`**.
+  - `subagent_offload` (Tier-2 LLM-компакция) → **Cloptima `gemini-3.5-flash-lite`** или **Modular `qwen/qwen3.8-27b` / `MiniMaxAI/MiniMax-M3.1-Flash`**.
+
+### 7.3. Переменные окружения VPS-шлюза (шаблон без секретов)
+
+```env
+# Modular Cloud (13-key pool, sticky per sessionId for KV-cache hit rate)
+MODULAR_BASE_URL=https://api.modular.com/v1
+MODULAR_API_KEYS=sk-mod-o-<org1>-<placeholder>,sk-mod-o-<org2>-<placeholder>
+MODULAR_PRIMARY_MODEL=deepseek/deepseek-v4.1-flash-1214
+
+# Cloptima AI Gateway (Gemini 3.5/3.8/4 + Transcribe + Embeddings)
+CLOPTIMA_BASE_URL=https://api.cloptima.ai/v1/ai
+CLOPTIMA_API_KEYS=clop_vk_<full_pool_placeholder>,clop_vk_<lite_pool_placeholder>
+```
