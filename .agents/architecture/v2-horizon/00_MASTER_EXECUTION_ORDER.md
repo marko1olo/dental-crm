@@ -114,16 +114,19 @@ flowchart TD
   L1 --> A --> B1 --> B2 --> B3 --> C
 ```
 
-### Оперативный 6-слотовый конвейер (`2026-12-15`, `Disjoint File Scopes`)
+### Оперативный конвейер (`2026-12-23`, `HEAD = c8eba79809`, `DDL 0354`, `Disjoint File Scopes`)
 
-| Слот | Замок | Скоуп | Следующий шаг |
+> 📦 *Закрытые срезы `09.12–15.12.2026` перенесены 1:1 в [`_archive/README_ARCHIVE.md`](./_archive/README_ARCHIVE.md) §3; полная история Claim-замков `09.12–22.12.2026` — в [`SYSTEMIC_ROT_RATCHET_ARCHIVE.md`](file:///C:/Clinic_MVP/dental-crm/SYSTEMIC_ROT_RATCHET_ARCHIVE.md).*
+
+| Слот | Агент / Статус (`2026-12-23`) | Скоуп | Следующий шаг |
 |---|---|---|---|
-| 1 | *(закрыт `bb4a54e09a`)* `Neon-OmniOffline-W21` (`834b22a9`) | `0345`, `services/sync/**`, `services/offline/**`, `07B_*`, `08O_*` | **✅ DONE (`bb4a54e09a`)** |
-| 2 | *(закрыт `da193a2d02`)* `Neon-DeepMines` | `MINE-37/38/42`, `speech*`, `mdlp`, `05B_*` | **✅ DONE (`da193a2d02`)** |
-| 3 | *(закрыт `aab11ed8ac`)* `Neon-ElectronLanMobile` | `electron/**`, `:4443`, `Warm Standby`, `08N_*` | **✅ DONE (`aab11ed8ac`)** |
-| ⏸️ | **В `origin/main` (`341e5b6d8b`):** `W21/0345`, `H-54/0346`, `H-53 A..D`, `H-5A+B`, `H-2/W02`, `H-7..H-10`, `W07R`, `W11-Radiology`, `W12A/B2/D`, `W18/0344`, `H-17 W23-A..F`, `H-49 P1+P2`, `H-42`, `H-50` (`MINE-42`), `H-51`, `H-57A/B1`, `H-58B`, `H-61`, `H-62`. **Готово на диске (ожидают коммита L1):** `H-59` (`installer/windows/**`, 1 фикс `test-source-grep`), `H-4` (`7cc8dea3`, `46` файлов). **На паузе квоты 429 (НЕ будить без команды):** `W12C` (`6bf1d34a`), `H-18` (`cfc5b849`), `H-60` (`8044aba6`), `W23-G` (`52909d7b`), `W23-H` (`20bdd9eb`). | 5 Hydrogen-слотов на паузе `429` (`Disjoint Stop-Zones` сохранять неприкосновенными!) | **Приоритет Неон/L1:** (1) ~~`H-64`~~ ✅ (`MINE-46`, `85d22be040`); (2) Докоммитить `H-59` + `openapi:generate` (`H-4` ✅ `28a065266d`); (3) **`H-63`** (`MINE-45` SSOT денег `21` файл); (4) Неон-задачи **`H-55`** (PG18 `apps/control-plane/`) & **`H-56`** (реальный LLM `offloadResearchTask`). |
+| 1 | `a0ee9aaa` (`Fixer-08U`, `✅ 362c904d3a + 8966d0031b`, `idle` до VC R2) | UI-примитивы, Chart System 2.0, `analytics/*`, `shift/*`, `VC-02/03/19/22/23/24`, `ui-purity 0`, `20 tsc -> 0` | Повторная Визуальная Комиссия 4-State PNG |
+| 2 | `97e82c7d` (`Fixer-W69`, `✅ c8eba79809`, `idle` до VC R2) | `W69` Zero-CLS Suspense, `navigateClinicHash 73->9`, Visit dark CSS, P0 `Cito` UUIDv7, `VC-01/12/18` | Повторная Визуальная Комиссия 4-State PNG |
+| 3 | `f83f5f84` (`Fixer-UiPurityZero`, `✅ 2c225fdf16`, `🔒` VC-фиксы) | `VC-04` (`404 /api/telegram/outbox`), `VC-08` (2 CTA стерилизации), `VC-16` (Toast в регистрации), `VC-05..11/17/20` | Сдача → `--only` коммит → VC R2 |
+| 4 | `2cfddf08` (`Fixer-Agent-RedTeam-13SeamFixes`, `🔒` в работе) | Все `13` швов ИИ-ассистента (`RT-AG-01..13`, `7 P0 + 4 P1 + 2 P2`) + последние `7` `web tsc` в `copilot/*` | Сдача → **Red-Team Раунд 2 по интеллекту и сквозному UI-управлению ИИ** |
+| 5 | `9d303609` (`Fixer-08T-Onboarding20-RealScreenshotsKB`, `🔒` в работе) | 4-слойный Онбординг 2.0 (`5–8` шагов/роль, слайд-шоу, мягкий маячок, контекстные подсказки) + База знаний 2.0 на реальных WebP + `VC-13/14/15/21` | Сдача → `--only` коммит → VC R2 |
 
-**Очередь на свободные слоты (`0` DDL сначала → `0347+` строго по 1 DDL-слоту):** ~~`H-64`~~ ✅ (`85d22be040`) → ~~`H-63`~~ ✅ (`b588315fba`) → **`H-55` / `H-56`** (строго Неон) → `H-12` (`W13+W14`) → ~~`H-28`~~ ✅ → `H-49 P3` (в работе) → `H-52` (`.gitignore`/S3 `docs/proofs`) → `H-57B ч.3b/4a/4b/C/D` (`494→0` сирот / `324→<=30` дублей) → **`H-69` (`W68` `DenteApiContainer` + финал `05C`)** → **`H-70` (`W69` Единый URL/Deep-Link кодек + `AddressDto`/`ClinicAddressField`)** → **`H-71` (`W70` Выдрочка 9 модулей до планки `08K` + сквозные связи)** → `H-65..H-68` (Omni-Offline хвосты `07B`) → DDL-волны (резервы `0349..0376`, номер по §1.3 п.5: `H-20`, `H-34..H-48`, `H-19+MA-3`).
+**Очередь после посадки 5 слотов:** (1) `npm run typecheck` (`shared/api/web = 0/0/0`) + `check:ui-purity = 0/0`; (2) **Red-Team Раунд 2 по ИИ-ассистенту (`08S`)**; (3) повторная **Визуальная Комиссия 4-State PNG (`R2`)** по всем доработанным экранам + `08T` Онбординг 2.0 / База знаний 2.0; (4) предрелизные многоволновые аудиты `W78–W80` (`08T`) → `W30/W31`.
 
 ### 2.1. Эшелон XVII — «Правда, Целостность и Приёмка» (`W71–W76`, `H-72..H-77`, `0` DDL, добавлен L1 `2026-12-20`)
 
@@ -138,17 +141,7 @@ flowchart TD
 | **`W75`** | `H-76` | P2 | Пакет закрытия ROT: `ROT-022` (`23 → 0` `check:test-safety`), `ROT-030` детектор `*Rub`-арифметики + остатки billing/warranty/showcase, `ROT-029` снос `vite-plugin-pwa` + android resync, `ROT-023` web heap + `4` ошибки, `ROT-027` дефолт `rf_only` (нужно решение владельца) | Каждый ROT → `✅ FIXED` с командой, давшей `0` |
 | **`W76`** | `H-77` | P1 перед `W30` | Пакетная визуальная приёмка долга «PNG отложены»: все `F*-Revived`/`L1-Solo-*` домены из RATCHET (`schedule` уже принят) — `visual-harness.mjs` 4-State по пресетам, критик `flash` (контекст L1 `>=150k` — бан `read_file(*.png)`) | `0` записей «визуальная приёмка НЕ заявляется» в RATCHET без PNG-пути |
 
-**Порядок:** `W71` (часы) → `W72` (после остановки параллельных сессий) → `W73` ∥ `W74` → `W76` → `W75` → `W30/W31`. `W71` не ждёт `0372`: это снятие опасного дефолта, а не реализация `MatchConfidenceEngine`.
-
-#### История среза `2026-12-09` (все слоты закрыты, оставлено для трассировки)
-1. **Дожиг слотов (закрыты: `b173ca5dc1`, `4df04f2869`):**
-   - `0a6f7d58` (`Horizon-FoundationTopBarPickerAndRotFixes`) — TopBar `390px`, `HonestStudioPatientPicker` loop, `orthopedicCatalogData.ts` float, `outboundCircuitBreaker.ts`.
-   - `bde4432d` (`Horizon-UxLocaleMemoryAndKpiDrilldown`) — `patient.preferredLocale` + KPI drill-down в `components/schedule/**`.
-2. **4 слота Неон (закрыты: `fa9d015d0d`, `d106d7b345`, `d73d3d4910`, `2a9fada7bb`):**
-   - **Неон #1 (`Neon-Pilot0-MinesDetoxMemoryGovernorAndRatchet`):** `MINE-11` (снос `.onnx` + `check-model-licenses.mjs`), `MINE-15` (`embeddedServerSupervisor.cjs` `MemoryTier` + `zeroBrickFleetGuard`), `MINE-13` (`neuralCommentaryCascade.ts` РФ-фолбэк), `MINE-10` (`aiAnalysisRoutes.ts:259` `visualRegionNote` + `check-med-device-redlines.mjs`), `MINE-18` (`SettingsSourcesTab.tsx` PG18), фикс `test-early-return-guard 970→<=969`.
-   - **Неон #2 (`Neon-HYB-PreLoginTopologyLanTlsAndWarmStandby`):** `HYB-01..04` — Pre-Login Мастер топологии Шаг 0 (`Соло/LAN/Cloud/Sync`), `https://dente.local:4443`, 6-зн. LAN PIN, `Warm LAN Standby` + UI `0334` Branch Leases/Escrow.
-   - **Неон #3 (`Neon-ChromeOverhaul-VisitPatientHeaderAndSecretPurge`):** `MINE-33` (`VisitTabNav.tsx` `220→<=110px`, 1 CTA; `PatientCardModalHeader.tsx` `227→<=110px`, 0 `0,00 ₽` бейджа), `clinical_admin_secret_leak 41→0`, `inline_style_token_bypass 20→0`, снос `framer-motion` (`Omnibar`/`SmartParsePreview`).
-   - **Неон #4 (`Neon-RouteFactoriesStreamAuditAndStrictDbTrap`):** `MINE-30` — перевод `>=250` не-IO роутов из `defineStreamRoute` (`644`) в `defineTenantQuery`/`defineTenantMutation`, включение `DENTE_STRICT_TENANT_DB_TRAP=1` в тестах + Boy-Scout ratchet burn.
+**Порядок:** `W71` ✅ (`718740bcc8`) → `W72` → `W73` ∥ `W74` → `W76` → `W75` → `W30/W31`. *(История закрытого среза `2026-12-09` вынесена 1:1 в [`_archive/README_ARCHIVE.md`](./_archive/README_ARCHIVE.md) §3.)*
 
 ---
 

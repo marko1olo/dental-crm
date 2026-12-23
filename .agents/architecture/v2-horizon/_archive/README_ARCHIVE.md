@@ -30,3 +30,8 @@
 | `FINANCE_FISCAL_HYBRID_SYNC_AND_UPGRADE_SAFETY_BLUEPRINT.md` (116 КБ) | `V3-F1/F2` (`DDL 0333..0334`, НДС 5/7/22%, PaymentFiscalSaga, Branch Leases, Zero-Brick) | `✅ BACKEND+ELECTRON DONE` (`6fd2ed11c5`, UI `UK3` на диске) | `embeddedServerSupervisor.cjs:539` (`MemoryTier` на 4 ГБ) → `MINE-15` / `PILOT-0`; `HYB-02` UI → `HYBRID_OFFLINE...md` |
 | `GTM_WEBSITE_WHITELABEL_APPS_AND_DISTRIBUTION_BLUEPRINT.md` (130 КБ) | `G1–G4` (`DDL 0332`, `apps/website`, `/demo`, PWA/APK, Control Plane Billing) | `✅ CODE DONE` (`953b9cc5a2`, `54b1b0742b`) | Боевой деплой Selectel/YC, ФИПС ТЗ, РКН, Реестр ПО Минцифры, RuStore → `04_HORIZON_V4` (`PILOT-0`) |
 | `*_ARCHIVE.md` (3 файла) | Старые выжимки из `BACKEND`/`FRONTEND`/`MIGRATION` | `✅ ARCHIVED` | — |
+
+## 3. Архив оперативных конвейеров и закрытых срезов (`09.12–15.12.2026`, перенесено 1:1 из `00_MASTER_EXECUTION_ORDER.md` `2026-12-23`)
+
+- **Закрытые слоты `2026-12-15`:** `Neon-OmniOffline-W21` (`bb4a54e09a`, DDL `0345`), `Neon-DeepMines` (`da193a2d02`, `MINE-37/38/42`), `Neon-ElectronLanMobile` (`aab11ed8ac`, `:4443`, `Warm Standby`), `H-64`/`MINE-46` (`85d22be040`), `H-4` (`28a065266d`), `H-63`/`MINE-45` (`b588315fba`).
+- **Закрытые слоты `2026-12-09` (`b173ca5dc1`, `4df04f2869`, `fa9d015d0d`, `d106d7b345`, `d73d3d4910`, `2a9fada7bb`):** `Horizon-FoundationTopBarPickerAndRotFixes` (`0a6f7d58`), `Horizon-UxLocaleMemoryAndKpiDrilldown` (`bde4432d`), `Neon-Pilot0-MinesDetoxMemoryGovernorAndRatchet` (`MINE-10/11/13/15/18`), `Neon-HYB-PreLoginTopologyLanTlsAndWarmStandby` (`HYB-01..04`), `Neon-ChromeOverhaul-VisitPatientHeaderAndSecretPurge` (`MINE-33`), `Neon-RouteFactoriesStreamAuditAndStrictDbTrap` (`MINE-30`).
