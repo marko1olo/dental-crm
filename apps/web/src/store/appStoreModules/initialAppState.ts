@@ -189,6 +189,7 @@ export function getInitialModalsAndSelectionState(): SliceDataFields<ModalsAndSe
 		activeDoctorName: null,
 		activePatientId: null,
 		studioBackStack: [],
+		activeSurfaceSnapshot: null,
 	};
 }
 

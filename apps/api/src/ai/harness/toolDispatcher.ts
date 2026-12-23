@@ -226,6 +226,7 @@ export class ToolDispatcher {
 				tool: toolName,
 				toolName,
 				...meta,
+				args: argsObj,
 				ok,
 				durationMs,
 				...(summaryRu ? { summaryRu } : {}),

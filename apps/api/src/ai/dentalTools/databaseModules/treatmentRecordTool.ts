@@ -3,6 +3,7 @@
  * Мандаты: 8b (<= 120 строк), 8e (автономия врача и 2-фазный Guard), 8x (живой клинический язык).
  */
 
+import { formatKopecksToRub, rublesToKopecks } from "@dental/shared";
 import { z } from "zod";
 import { treatmentItems } from "../../../db/schema.js";
 import {
@@ -10,14 +11,15 @@ import {
 	recordAiActionUndoEntry,
 } from "../../harness/aiUndoLedgerService.js";
 import { type DentalToolContext, type DentalToolEntry, createOpenAIToolDefinition } from "../types.js";
-import { rubToKopecks, kopecksToRub, withToolTenantDb } from "./dbTypes.js";
+import { kopecksToRub, withToolTenantDb } from "./dbTypes.js";
 
 export const treatmentRecordSchema = z.object({
 	patientId: z.string().uuid("Некорректный UUID пациента").describe("ID пациента"),
 	visitId: z.string().uuid("Некорректный UUID визита").optional().describe("ID текущего визита"),
 	title: z.string().min(1, "Название процедуры обязательно").describe("Наименование выполненной манипуляции"),
 	toothCode: z.string().optional().describe("Номер зуба (FDI)"),
-	priceRub: z.number().min(0).default(0).describe("Стоимость манипуляции в рублях"),
+	priceKopecks: z.number().int().nonnegative().optional().describe("Стоимость единицы манипуляции в копейках (приоритетное поле)"),
+	priceRub: z.number().min(0).optional().describe("Стоимость манипуляции в рублях (устаревший fallback; предпочтительно priceKopecks)"),
 	quantity: z.number().min(1).default(1).describe("Количество"),
 	notes: z.string().optional().describe("Клинические примечания к манипуляции"),
 	confirmed: z.boolean().optional().default(true).describe("Флаг подтверждения фиксации записи (2-фазный Guard)"),
@@ -31,6 +33,9 @@ export interface TreatmentRecordResult {
 	readonly patientId: string;
 	readonly title: string;
 	readonly toothCode: string | null;
+	readonly unitPriceKopecks: number;
+	readonly totalPriceKopecks: number;
+	readonly totalPriceFormatted: string;
 	readonly totalPriceRub: number;
 	readonly amountKopecks: number;
 	readonly status: string;
@@ -39,10 +44,14 @@ export interface TreatmentRecordResult {
 
 export async function handleTreatmentRecord(args: TreatmentRecordInput, context: DentalToolContext): Promise<TreatmentRecordResult> {
 	const orgId = context.organizationId;
-	const qty = args.quantity ?? 1;
-	const unitKopecks = rubToKopecks(args.priceRub);
+	const qty = Math.max(1, Math.round(args.quantity ?? 1));
+	const unitKopecks =
+		args.priceKopecks !== undefined
+			? BigInt(args.priceKopecks)
+			: BigInt(rublesToKopecks(args.priceRub ?? 0));
 	const kopecks = unitKopecks * BigInt(qty);
 	const totalPrice = kopecksToRub(kopecks);
+	const totalPriceFormatted = formatKopecksToRub(kopecks);
 
 	// 2-Phase Confirmation Guard (Мандат 8e)
 	if (args.confirmed === false || (context.requireConfirmation && args.confirmed !== true)) {
@@ -52,10 +61,13 @@ export async function handleTreatmentRecord(args: TreatmentRecordInput, context:
 			patientId: args.patientId,
 			title: args.title,
 			toothCode: args.toothCode ?? null,
+			unitPriceKopecks: Number(unitKopecks),
+			totalPriceKopecks: Number(kopecks),
+			totalPriceFormatted,
 			totalPriceRub: totalPrice,
 			amountKopecks: Number(kopecks),
 			status: "confirmation_required",
-			message: `Требуется подтверждение фиксации процедуры '${args.title}' в карте пациента.`,
+			message: `Требуется подтверждение фиксации процедуры «${args.title}» (${totalPriceFormatted}) в карте пациента.`,
 		};
 	}
 
@@ -108,10 +120,13 @@ export async function handleTreatmentRecord(args: TreatmentRecordInput, context:
 		patientId: args.patientId,
 		title: args.title,
 		toothCode: args.toothCode ?? null,
+		unitPriceKopecks: Number(unitKopecks),
+		totalPriceKopecks: Number(kopecks),
+		totalPriceFormatted,
 		totalPriceRub: totalPrice,
 		amountKopecks: Number(kopecks),
 		status: "completed",
-		message: `Процедура '${args.title}' успешно зафиксирована в медицинской карте приёма.`,
+		message: `Процедура «${args.title}» (${totalPriceFormatted}) зафиксирована в медицинской карте приёма.`,
 	};
 }
 

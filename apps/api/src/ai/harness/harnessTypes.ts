@@ -40,6 +40,7 @@ export interface AgentHarnessEventToolEnd {
 	toolName?: string | undefined;
 	domain?: string | undefined;
 	action?: string | undefined;
+	args?: Record<string, unknown> | undefined;
 	ok?: boolean | undefined;
 	durationMs?: number | undefined;
 	summaryRu?: string | undefined;
@@ -80,6 +81,7 @@ export interface AgentHarnessEventDone {
 		promptTokens: number;
 		completionTokens: number;
 		totalTokens: number;
+		cachedPromptTokens?: number | undefined;
 		estimatedPromptTokens?: number | undefined;
 	} | undefined;
 	compacted?: boolean | undefined;
@@ -177,6 +179,7 @@ export interface AgentHarnessResult {
 		promptTokens: number;
 		completionTokens: number;
 		totalTokens: number;
+		cachedPromptTokens?: number | undefined;
 		estimatedPromptTokens?: number | undefined;
 	} | undefined;
 }

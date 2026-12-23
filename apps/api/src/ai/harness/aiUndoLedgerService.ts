@@ -52,6 +52,9 @@ function stableSortValue(value: unknown): unknown {
 	if (value === null || value === undefined) {
 		return null;
 	}
+	if (typeof value === "bigint") {
+		return value.toString();
+	}
 	if (value instanceof Date) {
 		return value.toISOString();
 	}
@@ -120,9 +123,9 @@ export function projectTreatmentItemSnapshot(
 		toothCode: row.toothCode ?? null,
 		title: row.title,
 		quantity: row.quantity,
-		priceKopecks: row.priceKopecks,
-		unitPriceKopecks: row.unitPriceKopecks,
-		discountKopecks: row.discountKopecks,
+		priceKopecks: row.priceKopecks.toString(),
+		unitPriceKopecks: row.unitPriceKopecks.toString(),
+		discountKopecks: row.discountKopecks.toString(),
 		status: row.status,
 		notes: row.notes ?? null,
 	};
@@ -135,7 +138,7 @@ export function projectPatientInvoiceSnapshot(
 		id: row.id,
 		patientId: row.patientId,
 		visitId: row.visitId ?? null,
-		totalPriceKopecks: row.totalPriceKopecks,
+		totalPriceKopecks: row.totalPriceKopecks.toString(),
 		status: row.status,
 		paidAt: row.paidAt ? row.paidAt.toISOString() : null,
 	};
@@ -667,6 +670,14 @@ async function applySingleLedgerItemUndo(
 		case "patient_invoices": {
 			if (item.operationKind === "insert" || !before) {
 				await tx
+					.delete(treatmentItems)
+					.where(
+						and(
+							eq(treatmentItems.organizationId, organizationId),
+							eq(treatmentItems.invoiceId, item.entityId),
+						),
+					);
+				await tx
 					.delete(invoiceItems)
 					.where(
 						and(
@@ -702,9 +713,31 @@ async function applySingleLedgerItemUndo(
 						),
 					);
 			} else {
+				const prevStartsAt =
+					typeof before.startsAt === "string" && !Number.isNaN(Date.parse(before.startsAt))
+						? new Date(before.startsAt)
+						: undefined;
+				const prevEndsAt =
+					typeof before.endsAt === "string" && !Number.isNaN(Date.parse(before.endsAt))
+						? new Date(before.endsAt)
+						: undefined;
+				const rawStatus = asNullableString(before.status);
+				const prevStatus =
+					rawStatus === "planned" ||
+					rawStatus === "confirmed" ||
+					rawStatus === "arrived" ||
+					rawStatus === "in_treatment" ||
+					rawStatus === "completed" ||
+					rawStatus === "cancelled" ||
+					rawStatus === "no_show"
+						? rawStatus
+						: undefined;
 				await tx
 					.update(appointments)
 					.set({
+						...(prevStatus ? { status: prevStatus } : {}),
+						...(prevStartsAt ? { startsAt: prevStartsAt } : {}),
+						...(prevEndsAt ? { endsAt: prevEndsAt } : {}),
 						reason: asNullableString(before.reason),
 						comment: asNullableString(before.comment),
 						updatedAt: new Date(),
@@ -770,7 +803,9 @@ async function applySingleLedgerItemUndo(
 		entityType: item.entityType,
 		entityId: item.entityId,
 		status: "reverted",
-		messageRu: "Изменение успешно отменено.",
+		messageRu: item.actionSummaryRu
+			? `Отменили: ${item.actionSummaryRu}.`
+			: "Изменение отменено.",
 	};
 }
 

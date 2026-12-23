@@ -31,6 +31,10 @@ import {
 import { parseClinicalDataFromNotes } from "../../../routes/odontogram/types.js";
 import { computeSnapshotIndices } from "../../../services/periodontogramIndices.js";
 import {
+	projectVisitSnapshot,
+	recordAiActionUndoEntry,
+} from "../../harness/aiUndoLedgerService.js";
+import {
 	createOpenAIToolDefinition,
 	type DentalToolContext,
 	type DentalToolEntry,
@@ -683,7 +687,7 @@ export async function handleManageClinicalSpecialties(
 			if (guard) return guard;
 			return withTenantWriteCtx(orgId, async (tx) => {
 				const [visit] = await tx
-					.select({ id: visits.id, patientId: visits.patientId })
+					.select()
 					.from(visits)
 					.where(and(eq(visits.id, args.visitId), eq(visits.organizationId, orgId)))
 					.limit(1);
@@ -712,11 +716,46 @@ export async function handleManageClinicalSpecialties(
 						content: contentParts.join("\n"),
 					})
 					.returning();
+				let undoRecorded = false;
+				if (visit.status !== "signed" && visit.signedAt === null) {
+					const [updatedVisit] = await tx
+						.update(visits)
+						.set({
+							...(args.complaint !== undefined ? { complaint: args.complaint } : {}),
+							...(args.anamnesis !== undefined ? { anamnesis: args.anamnesis } : {}),
+							...(args.statusLocalis !== undefined ? { objectiveStatus: args.statusLocalis } : {}),
+							...(args.diagnosisIcd10 !== undefined ? { diagnosis: args.diagnosisIcd10 } : {}),
+							...(args.treatmentDescription !== undefined ? { treatmentPlan: args.treatmentDescription } : {}),
+							updatedAt: new Date(),
+						})
+						.where(and(eq(visits.id, visit.id), eq(visits.organizationId, orgId)))
+						.returning();
+					const effectiveDoctorId = context.doctorId || context.userId;
+					if (context.undoBatchId && effectiveDoctorId && updatedVisit && !context.db) {
+						await recordAiActionUndoEntry(tx, {
+							organizationId: orgId,
+							undoBatchId: context.undoBatchId,
+							copilotSessionId: context.copilotSessionId ?? null,
+							visitId: visit.id,
+							patientId: visit.patientId,
+							doctorId: effectiveDoctorId,
+							toolName: "manage_clinical_specialties.save_visit_diary",
+							actionSummaryRu: "Запись дневника приёма",
+							entityType: "visits",
+							entityId: updatedVisit.id,
+							operationKind: "update",
+							beforeSnapshot: projectVisitSnapshot(visit),
+							afterSnapshot: projectVisitSnapshot(updatedVisit),
+						});
+						undoRecorded = true;
+					}
+				}
 				return {
 					success: true,
 					patientId: visit.patientId,
 					visitId: visit.id,
 					diaryId: diary?.id,
+					...(undoRecorded ? { undoRecorded: true } : {}),
 					message: "Дневник приёма сохранён в медицинскую карту.",
 				};
 			});

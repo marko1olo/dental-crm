@@ -39,6 +39,16 @@ export interface CopilotContext {
 	allergies?: string[] | undefined;
 	complaint?: string | undefined;
 	icd10?: string | undefined;
+	activeSurfaceSnapshot?: {
+		readonly studioKind?: string | undefined;
+		readonly subTab?: string | undefined;
+		readonly entityId?: string | undefined;
+		readonly entityType?: string | undefined;
+		readonly periodFilter?: string | undefined;
+		readonly activeShiftId?: string | undefined;
+		readonly activeStudyUid?: string | undefined;
+		readonly lastUiError?: string | undefined;
+	} | null | undefined;
 }
 
 export interface Form043Note {

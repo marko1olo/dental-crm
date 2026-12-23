@@ -412,6 +412,7 @@ class Win32DesktopWorker extends EventEmitter {
 		return new Promise((resolve) => {
 			const timer = setTimeout(() => {
 				this.pending.delete(id);
+				this.restartAfterTimeout(op, timeoutMs);
 				resolve({ ok: false, code: "WIN32_OP_TIMEOUT", error: `Win32 operation '${op}' timed out after ${timeoutMs}ms` });
 			}, timeoutMs);
 			if (typeof timer.unref === "function") timer.unref();
@@ -426,6 +427,46 @@ class Win32DesktopWorker extends EventEmitter {
 				resolve({ ok: false, code: "WORKER_WRITE_FAILED", error: msg });
 			}
 		});
+	}
+
+	restartAfterTimeout(op, timeoutMs) {
+		const hungChild = this.child;
+		this.child = null;
+		this.cleanupStreams();
+
+		// Unblock any queued pending calls stuck behind the hung STA thread
+		for (const [pendingId, entry] of this.pending.entries()) {
+			clearTimeout(entry.timer);
+			this.pending.delete(pendingId);
+			entry.resolve({
+				ok: false,
+				code: "WIN32_WORKER_RESTARTED",
+				error: `Win32 STA worker restarted after '${op}' timed out (${timeoutMs}ms)`,
+			});
+		}
+
+		if (hungChild) {
+			try {
+				if (typeof hungChild.kill === "function") {
+					hungChild.kill();
+				}
+			} catch (killErr) {
+				logger.warn("Failed to kill hung Win32 STA worker", {
+					error: killErr instanceof Error ? killErr.message : String(killErr),
+				});
+			}
+			if (this.jobGuard && typeof this.jobGuard.terminateProcessTree === "function") {
+				void this.jobGuard.terminateProcessTree(hungChild, { gracefulTimeoutMs: 250 }).catch((termErr) => {
+					logger.debug("terminateProcessTree after STA timeout finished with warning", {
+						error: termErr instanceof Error ? termErr.message : String(termErr),
+					});
+				});
+			}
+		}
+
+		if (!this.disposed) {
+			this.ensureStarted();
+		}
 	}
 
 	cleanupStreams() {

@@ -64,6 +64,7 @@ export async function requestAgentSseStream(
     let safetyAlert: ChairsideSafetyAlert | null = null;
     let stepCounter = 0;
     const executedToolSignatures = new Set<string>();
+    const argsByCallId = new Map<string, Record<string, unknown>>();
 
     const processEvent = (event: string, data: Record<string, unknown>) => {
       if (event === "thought" || event === "reasoning" || event === "thinking") {
@@ -85,18 +86,26 @@ export async function requestAgentSseStream(
         }
       } else if (event === "tool_start" || event === "tool_call_started") {
         const toolName = String(data.name || data.tool || "tool");
+        const rawCallId = data.callId ?? data.call_id;
+        const startArgs = isPlainRecord(data.args) ? data.args : isPlainRecord(data.arguments) ? data.arguments : {};
+        if (rawCallId && Object.keys(startArgs).length > 0) {
+          argsByCallId.set(String(rawCallId), startArgs);
+        }
         stepCounter++;
         thoughts.push({
           id: `tool-${stepCounter}`,
           stepNumber: stepCounter,
           title: `Инструмент: ${toolName}`,
           status: "running",
-          detail: JSON.stringify(data.args || data.arguments || {}),
+          detail: JSON.stringify(startArgs),
         });
       } else if (event === "tool_end" || event === "tool_call_finished") {
         const toolName = String(data.name || data.tool || "");
+        const rawCallId = data.callId ?? data.call_id;
         const result = isPlainRecord(data.result) ? data.result : undefined;
-        const toolArgs = isPlainRecord(data.args) ? data.args : isPlainRecord(data.arguments) ? data.arguments : {};
+        const directArgs = isPlainRecord(data.args) ? data.args : isPlainRecord(data.arguments) ? data.arguments : {};
+        const cachedArgs = rawCallId ? argsByCallId.get(String(rawCallId)) : undefined;
+        const toolArgs = Object.keys(directArgs).length > 0 ? directArgs : (cachedArgs ?? {});
         const lastThought = thoughts[thoughts.length - 1];
         if (lastThought && lastThought.status === "running") {
           lastThought.status = "done";
@@ -193,6 +202,7 @@ export async function requestAgentSseStream(
         ...(liveUiContext.diagnosesByTooth ? { diagnosesByTooth: liveUiContext.diagnosesByTooth } : {}),
         ...(liveUiContext.clinicalEmkContext ? { clinicalEmkContext: liveUiContext.clinicalEmkContext } : {}),
         ...(liveUiContext.todayScheduleSummary ? { todayScheduleSummary: liveUiContext.todayScheduleSummary } : {}),
+        ...(liveUiContext.activeSurfaceSnapshot ? { activeSurfaceSnapshot: liveUiContext.activeSurfaceSnapshot } : {}),
       },
       headers,
       onEvent: (event, data) => processEvent(event, data),

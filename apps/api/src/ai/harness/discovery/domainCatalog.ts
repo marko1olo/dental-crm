@@ -1483,6 +1483,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		riskLevel: "hard_lock",
 		taintLocked: true,
 		argsHint: "{ shiftDate, notes?, confirmed: true }",
+		existingToolRef: "manage_inventory_and_lab.log_autoclave_batch",
 	},
 	{
 		domain: "sanpin",

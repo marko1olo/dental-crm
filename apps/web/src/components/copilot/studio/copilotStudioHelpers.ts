@@ -72,6 +72,16 @@ export interface StudioContextSnapshot {
   clinicTimezone?: string | undefined;
   todayDateKey?: string | undefined;
   todayScheduleSummary?: string | undefined;
+  activeSurfaceSnapshot?: {
+    readonly studioKind?: string | undefined;
+    readonly subTab?: string | undefined;
+    readonly entityId?: string | undefined;
+    readonly entityType?: string | undefined;
+    readonly periodFilter?: string | undefined;
+    readonly activeShiftId?: string | undefined;
+    readonly activeStudyUid?: string | undefined;
+    readonly lastUiError?: string | undefined;
+  } | undefined;
   toothFormula?: Record<string, string> | undefined;
   diagnosesByTooth?: Record<string, string> | undefined;
   clinicalEmkContext?: {
@@ -335,6 +345,7 @@ export function resolveStudioContextSnapshot(params: {
     ...(uiCtx.clinicTimezone ? { clinicTimezone: uiCtx.clinicTimezone } : {}),
     ...(uiCtx.todayDateKey ? { todayDateKey: uiCtx.todayDateKey } : {}),
     ...(uiCtx.todayScheduleSummary ? { todayScheduleSummary: uiCtx.todayScheduleSummary } : {}),
+    ...(uiCtx.activeSurfaceSnapshot ? { activeSurfaceSnapshot: uiCtx.activeSurfaceSnapshot } : {}),
     ...(uiCtx.toothFormula ? { toothFormula: uiCtx.toothFormula } : {}),
     ...(uiCtx.diagnosesByTooth ? { diagnosesByTooth: uiCtx.diagnosesByTooth } : {}),
     ...(emk ? { clinicalEmkContext: emk } : {}),

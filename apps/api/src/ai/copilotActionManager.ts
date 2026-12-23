@@ -5,7 +5,13 @@
  */
 
 import { and, eq } from "drizzle-orm";
-import { executeDentalTool, normalizeToolName, type DentalToolContext } from "./dentalTools.js";
+import {
+	executeDentalTool,
+	getDentalToolEntry,
+	normalizeToolName,
+	type DentalToolContext,
+} from "./dentalTools.js";
+import { schemaAcceptsKey } from "./dentalTools/crmCoreMetaTools.js";
 import type { TenantDb } from "../db/client.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import { copilotPendingActions } from "../db/schema/copilot.js";
@@ -456,14 +462,25 @@ export class CopilotActionManager {
 				optionalNonEmptyString(effectiveArgs.idempotencyKey) ??
 				optionalNonEmptyString(ctx.metadata?.idempotencyKey) ??
 				(callId.trim().length >= 8 ? callId.trim() : undefined);
-			const executionArgs: Record<string, unknown> =
-				canonicalToolName === "crm_call"
-					? {
-							...effectiveArgs,
-							confirmed: true,
-							...(resolvedIdempotencyKey ? { idempotencyKey: resolvedIdempotencyKey } : {}),
-						}
-					: effectiveArgs;
+			const toolEntry = getDentalToolEntry(canonicalToolName);
+			const nestedAction =
+				typeof effectiveArgs.action === "string" ? effectiveArgs.action : undefined;
+			const shouldInjectConfirmed =
+				canonicalToolName === "crm_call" ||
+				(toolEntry !== undefined &&
+					schemaAcceptsKey(toolEntry.schema, "confirmed", nestedAction));
+			const shouldInjectIdempotency =
+				Boolean(resolvedIdempotencyKey) &&
+				(canonicalToolName === "crm_call" ||
+					(toolEntry !== undefined &&
+						schemaAcceptsKey(toolEntry.schema, "idempotencyKey", nestedAction)));
+			const executionArgs: Record<string, unknown> = {
+				...effectiveArgs,
+				...(shouldInjectConfirmed ? { confirmed: true } : {}),
+				...(shouldInjectIdempotency && resolvedIdempotencyKey
+					? { idempotencyKey: resolvedIdempotencyKey }
+					: {}),
+			};
 
 			try {
 				const rawRes = await executeDentalTool(

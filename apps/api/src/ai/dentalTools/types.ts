@@ -25,6 +25,17 @@ export interface OpenAIToolDefinition {
 	function: OpenAIFunctionDefinition;
 }
 
+export interface CopilotActiveSurfaceSnapshot {
+	studioKind?: string | undefined;
+	subTab?: string | undefined;
+	entityId?: string | undefined;
+	entityType?: string | undefined;
+	periodFilter?: string | undefined;
+	activeShiftId?: string | undefined;
+	activeStudyUid?: string | undefined;
+	lastUiError?: string | undefined;
+}
+
 export interface CopilotScreenContext {
 	view?: string | undefined;
 	viewLabel?: string | undefined;
@@ -36,6 +47,7 @@ export interface CopilotScreenContext {
 	patientBirthDate?: string | undefined;
 	activeDoctor?: string | undefined;
 	todayScheduleSummary?: string | undefined;
+	activeSurfaceSnapshot?: CopilotActiveSurfaceSnapshot | undefined;
 	toothFormula?: Record<string, string> | undefined;
 	diagnosesByTooth?: Record<string, string> | undefined;
 	clinicalEmkContext?: {

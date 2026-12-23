@@ -16,6 +16,10 @@ import { z } from "zod";
 import { appointments, chairs, patients, users } from "../../../db/schema.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import {
+	projectAppointmentSnapshot,
+	recordAiActionUndoEntry,
+} from "../../harness/aiUndoLedgerService.js";
+import {
 	createOpenAIToolDefinition,
 	type DentalToolContext,
 	type DentalToolEntry,
@@ -347,6 +351,25 @@ export async function handleUpdateAppointment(
 
 		if (!updated) {
 			throw new Error("Не удалось обновить запись в расписании.");
+		}
+
+		const effectiveDoctorId = context.doctorId || context.userId;
+		if (context.undoBatchId && effectiveDoctorId && !context.db) {
+			await recordAiActionUndoEntry(tx, {
+				organizationId: orgId,
+				undoBatchId: context.undoBatchId,
+				copilotSessionId: context.copilotSessionId ?? null,
+				visitId: context.activeVisitId ?? null,
+				patientId: updated.patientId ?? context.patientId ?? null,
+				doctorId: effectiveDoctorId,
+				toolName: "update_appointment_status_or_reschedule",
+				actionSummaryRu: `Изменение записи (${STATUS_LABELS_RU[updated.status as AppointmentStatusValue] ?? updated.status})`,
+				entityType: "appointments",
+				entityId: updated.id,
+				operationKind: "update",
+				beforeSnapshot: projectAppointmentSnapshot(existing),
+				afterSnapshot: projectAppointmentSnapshot(updated),
+			});
 		}
 
 		return {

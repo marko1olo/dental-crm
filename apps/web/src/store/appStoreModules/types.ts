@@ -120,6 +120,17 @@ export interface NavigationAndThemeSlice {
 	setActiveClinicId: (val: string | null) => void;
 }
 
+export interface ActiveSurfaceSnapshot {
+	readonly studioKind?: string | undefined;
+	readonly subTab?: string | undefined;
+	readonly entityId?: string | undefined;
+	readonly entityType?: string | undefined;
+	readonly periodFilter?: string | undefined;
+	readonly activeShiftId?: string | undefined;
+	readonly activeStudyUid?: string | undefined;
+	readonly lastUiError?: string | undefined;
+}
+
 export interface ModalsAndSelectionSlice {
 	isOmnibarOpen: boolean;
 	setOmnibarOpen: (val: boolean) => void;
@@ -229,6 +240,10 @@ export interface ModalsAndSelectionSlice {
 	pushStudioBackStack: (studio: WorkspaceOverlayStudio) => void;
 	popStudioBackStack: () => WorkspaceOverlayStudio | null;
 	clearStudioBackStack: () => void;
+	activeSurfaceSnapshot: ActiveSurfaceSnapshot | null;
+	setActiveSurfaceSnapshot: (
+		val: ActiveSurfaceSnapshot | null | ((prev: ActiveSurfaceSnapshot | null) => ActiveSurfaceSnapshot | null),
+	) => void;
 }
 
 export interface NotificationsAndSyncSlice {

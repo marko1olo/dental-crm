@@ -107,10 +107,13 @@ function startDenteHwAgentServer({
 	pairingToken = crypto.randomBytes(32).toString("hex"),
 	extraAllowedOrigins = [],
 	osControlBridge = null,
+	printerBridge: printerBridgeOverride = null,
 	twainBridge = twainBridgeDefault,
 	barcodeBridge = barcodeBridgeDefault,
 	getProtectedPids = null,
+	getMainWindow = () => null,
 } = {}) {
+	const activePrinterBridge = printerBridgeOverride || printerBridge;
 	const osBridge =
 		osControlBridge ||
 		(typeof getProtectedPids === "function"
@@ -158,8 +161,8 @@ function startDenteHwAgentServer({
 		try {
 			if (req.method === "GET" && reqPath === "/api/hw/devices") {
 				const [printers, serialPorts, twain] = await Promise.all([
-					printerBridge.getSystemPrinters({ skipQuery: process.platform !== "win32" }),
-					printerBridge.getWindowsSerialPorts({ skipQuery: process.platform !== "win32" }),
+					activePrinterBridge.getSystemPrinters(getMainWindow),
+					activePrinterBridge.getWindowsSerialPorts({ skipQuery: process.platform !== "win32" }),
 					twainBridge.getTwainDevices({ skipWia: process.platform !== "win32" }),
 				]);
 				sendJson(res, 200, { printers, serialPorts, twain }, origin);

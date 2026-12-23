@@ -62,6 +62,16 @@ export interface CopilotUiScreenPayload {
   patientBirthDate?: string | undefined;
   activeDoctor?: string | undefined;
   todayScheduleSummary?: string | undefined;
+  activeSurfaceSnapshot?: {
+    studioKind?: string | undefined;
+    subTab?: string | undefined;
+    entityId?: string | undefined;
+    entityType?: string | undefined;
+    periodFilter?: string | undefined;
+    activeShiftId?: string | undefined;
+    activeStudyUid?: string | undefined;
+    lastUiError?: string | undefined;
+  } | undefined;
   toothFormula?: Record<string, string> | undefined;
   diagnosesByTooth?: Record<string, string> | undefined;
   clinicalEmkContext?: {

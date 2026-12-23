@@ -41,8 +41,12 @@ export interface SseProcessState {
   toolCalls?: CopilotStreamToolCallRecord[] | undefined;
   liveSteps?: CopilotLiveStep[] | undefined;
   resolvedServerSessionId: string;
+  activeRunId?: string | undefined;
   undoBatchId?: string | undefined;
   executedToolSignatures?: Set<string> | undefined;
+  argsByCallId?: Map<string, Record<string, unknown>> | undefined;
+  startedCallIds?: Set<string> | undefined;
+  finishedCallIds?: Set<string> | undefined;
 }
 
 export function formatToolCallsBriefSummary(
@@ -80,9 +84,19 @@ export function finalizeLiveSteps(steps?: readonly CopilotLiveStep[]): CopilotLi
 }
 
 function syncCacheTelemetryFromEvent(data: Record<string, unknown>): void {
-  const usage = isPlainRecord(data.usage) ? data.usage : data;
+  const usage = isPlainRecord(data.usage)
+    ? data.usage
+    : isPlainRecord(data.tokenUsage)
+      ? data.tokenUsage
+      : data;
   const cachedRaw =
-    usage.cachedTokens ?? usage.cached_tokens ?? usage.cachedContentTokenCount ?? data.cachedTokens;
+    usage.cachedPromptTokens ??
+    usage.cachedTokens ??
+    usage.cached_tokens ??
+    usage.prompt_cache_hit_tokens ??
+    usage.cachedContentTokenCount ??
+    data.cachedPromptTokens ??
+    data.cachedTokens;
   const promptRaw =
     usage.promptTokens ?? usage.prompt_tokens ?? usage.promptTokenCount ?? data.promptTokens;
   const patch: { cachedTokens?: number; promptTokens?: number } = {};
@@ -220,6 +234,7 @@ export function processCopilotSseEvent(params: {
     applied: boolean;
   }) => void;
   addToolLog: (log: Omit<ToolExecutionLog, "id" | "timestamp">) => void;
+  onRunStarted?: ((runId: string) => void) | undefined;
   onUndoBatchDetected?: ((batch: Omit<CopilotUndoBatchRecord, "createdAt">) => void) | undefined;
   onSecretPromptDetected?: ((prompt: SecretInputPromptPayload) => void) | undefined;
   onPlanUpdated?: ((plan: unknown) => void) | undefined;
@@ -231,12 +246,16 @@ export function processCopilotSseEvent(params: {
   const {
     event, data, state, assistantMsgId, localPendingAction,
     setActiveToolName, setCurrentThought, setLiveSteps, setActiveDiff,
-    addToolLog, onUndoBatchDetected, onSecretPromptDetected, onPlanUpdated, setAndTrackMessages, defaultToolName,
+    addToolLog, onRunStarted, onUndoBatchDetected, onSecretPromptDetected, onPlanUpdated, setAndTrackMessages, defaultToolName,
   } = params;
   const evType = typeof data.type === "string" ? data.type : event;
   syncCacheTelemetryFromEvent(data);
   if (typeof data.sessionId === "string" && UUID_REGEX.test(data.sessionId)) {
     state.resolvedServerSessionId = data.sessionId;
+  }
+  if (typeof data.runId === "string" && UUID_REGEX.test(data.runId) && state.activeRunId !== data.runId) {
+    state.activeRunId = data.runId;
+    onRunStarted?.(data.runId);
   }
   const evUndoBatch =
     typeof data.undoBatchId === "string" && UUID_REGEX.test(data.undoBatchId)
@@ -294,8 +313,22 @@ export function processCopilotSseEvent(params: {
       summaryRu: evSummaryRu,
     });
     const rawCallId = data.callId ?? data.call_id;
-    const stepId = rawCallId ? String(rawCallId) : `${toolName}-${Date.now()}`;
+    const callIdKey = rawCallId ? String(rawCallId) : "";
+    const stepId = callIdKey || `${toolName}-${Date.now()}`;
     const isConfirmEvent = evType === "confirmation_required" || evType === "action_proposal";
+    if (!state.argsByCallId) {
+      state.argsByCallId = new Map<string, Record<string, unknown>>();
+    }
+    if (callIdKey && Object.keys(evArgs).length > 0) {
+      state.argsByCallId.set(callIdKey, evArgs);
+    }
+    if (!state.startedCallIds) {
+      state.startedCallIds = new Set<string>();
+    }
+    const alreadyStartedForCall = Boolean(callIdKey && !isConfirmEvent && state.startedCallIds.has(callIdKey));
+    if (callIdKey && !isConfirmEvent) {
+      state.startedCallIds.add(callIdKey);
+    }
 
     setActiveToolName(toolName);
     if (!state.liveSteps) {
@@ -351,25 +384,32 @@ export function processCopilotSseEvent(params: {
         };
       }
     }
-    addToolLog({
-      toolName,
-      category: humanMeta.category === "desktop" ? "workstation" : humanMeta.category === "finance" ? "financial" : "clinical",
-      status: "pending",
-      args: evArgs,
-      resultSummary: desc,
-    });
+    if (!alreadyStartedForCall) {
+      addToolLog({
+        toolName,
+        category: humanMeta.category === "desktop" ? "workstation" : humanMeta.category === "finance" ? "financial" : "clinical",
+        status: "pending",
+        args: evArgs,
+        resultSummary: desc,
+      });
+    }
   } else if (
     evType === "tool_end" ||
     evType === "tool_call_finished" ||
     evType === "tool_result"
   ) {
     setActiveToolName(null);
+    const rawCallId = data.callId ?? data.call_id;
+    const callIdKey = rawCallId ? String(rawCallId) : "";
+    const cachedStartArgs = callIdKey ? state.argsByCallId?.get(callIdKey) : undefined;
+    const resolvedEvArgs: Record<string, unknown> =
+      Object.keys(evArgs).length > 0 ? evArgs : (cachedStartArgs ?? {});
     state.pendingToolName = String(
       data.name || data.tool || state.pendingAction?.toolName || "",
     );
     state.pendingToolResult = data.result ?? data.data ?? data.payload;
-    const evDomain = readOptionalStringProp(data, "domain") ?? readOptionalStringProp(evArgs, "domain");
-    const evAction = readOptionalStringProp(data, "action") ?? readOptionalStringProp(evArgs, "action");
+    const evDomain = readOptionalStringProp(data, "domain") ?? readOptionalStringProp(resolvedEvArgs, "domain");
+    const evAction = readOptionalStringProp(data, "action") ?? readOptionalStringProp(resolvedEvArgs, "action");
     const isOk =
       data.ok !== false &&
       data.status !== "failed" &&
@@ -380,15 +420,22 @@ export function processCopilotSseEvent(params: {
     const humanMeta = resolveToolHumanLabel(state.pendingToolName, {
       domain: evDomain,
       action: evAction,
-      args: evArgs,
+      args: resolvedEvArgs,
       summaryRu: readOptionalStringProp(data, "summaryRu"),
     });
     const resultSummaryRu = extractStepResultSummaryRu(data, state.pendingToolResult, isOk);
-    const rawCallId = data.callId ?? data.call_id;
     const explicitDurationMs =
       typeof data.durationMs === "number" && Number.isFinite(data.durationMs) && data.durationMs >= 0
         ? Math.round(data.durationMs)
         : undefined;
+
+    if (!state.finishedCallIds) {
+      state.finishedCallIds = new Set<string>();
+    }
+    const alreadyFinishedForCall = Boolean(callIdKey && state.finishedCallIds.has(callIdKey));
+    if (callIdKey) {
+      state.finishedCallIds.add(callIdKey);
+    }
 
     if (!state.liveSteps) {
       state.liveSteps = [];
@@ -445,10 +492,10 @@ export function processCopilotSseEvent(params: {
     if (!state.toolCalls) {
       state.toolCalls = [];
     }
-    if (state.pendingToolName) {
+    if (state.pendingToolName && !alreadyFinishedForCall) {
       state.toolCalls.push({
         toolName: state.pendingToolName,
-        ...(Object.keys(evArgs).length > 0 ? { args: evArgs } : {}),
+        ...(Object.keys(resolvedEvArgs).length > 0 ? { args: resolvedEvArgs } : {}),
         result: state.pendingToolResult,
       });
     }
@@ -458,10 +505,10 @@ export function processCopilotSseEvent(params: {
       onSecretPromptDetected?.(secretPrompt);
     }
     if (
-      isApplySettingsBatchToolCall(state.pendingToolName, evArgs, evDomain, evAction) &&
+      isApplySettingsBatchToolCall(state.pendingToolName, resolvedEvArgs, evDomain, evAction) &&
       isPlainRecord(state.pendingToolResult)
     ) {
-      const cfgArgs = resolveConfigArgsPayload(evArgs);
+      const cfgArgs = resolveConfigArgsPayload(resolvedEvArgs);
       const resultArgs = isPlainRecord(state.pendingToolResult.args)
         ? resolveConfigArgsPayload(state.pendingToolResult.args)
         : undefined;
@@ -473,7 +520,7 @@ export function processCopilotSseEvent(params: {
           previewRec?.patches ??
           resultArgs?.patches ??
           cfgArgs.patches ??
-          evArgs.patches,
+          resolvedEvArgs.patches,
       );
       const initialDiffs = extractConfigDiffsFromRecord(
         state.pendingToolResult.diffs ?? previewRec?.diffs,
@@ -487,20 +534,26 @@ export function processCopilotSseEvent(params: {
             readOptionalStringProp(state.pendingToolResult, "reason") ??
             (resultArgs ? readOptionalStringProp(resultArgs, "reason") : undefined) ??
             readOptionalStringProp(cfgArgs, "reason") ??
-            readOptionalStringProp(evArgs, "reason") ??
+            readOptionalStringProp(resolvedEvArgs, "reason") ??
             "Предпросмотр изменений настроек клиники",
         };
         state.pendingAction = undefined;
       }
     }
     if (
-      evArgs.beforeText ||
-      evArgs.afterText ||
-      state.pendingToolName.includes("file") ||
-      state.pendingToolName.includes("workstation")
+      !alreadyFinishedForCall &&
+      (resolvedEvArgs.beforeText ||
+        resolvedEvArgs.afterText ||
+        state.pendingToolName.includes("file") ||
+        state.pendingToolName.includes("workstation"))
     ) {
       const targetFile = String(
-        evArgs.targetEntity || evArgs.path || evArgs.file || "workstation_document.txt",
+        resolvedEvArgs.targetFile ||
+          resolvedEvArgs.targetEntity ||
+          resolvedEvArgs.path ||
+          resolvedEvArgs.filePath ||
+          resolvedEvArgs.file ||
+          "workstation_document.txt",
       );
       const resultText =
         typeof state.pendingToolResult === "string"
@@ -510,20 +563,36 @@ export function processCopilotSseEvent(params: {
         id: `diff-${Date.now()}`,
         title: `Изменения файла: ${targetFile.split(/[/\\]/).pop() || targetFile}`,
         targetEntity: targetFile,
-        beforeText: String(evArgs.beforeText || "(Исходное состояние файла)"),
-        afterText: String(evArgs.afterText || evArgs.content || resultText || ""),
+        beforeText: String(
+          resolvedEvArgs.beforeText ||
+            resolvedEvArgs.targetContent ||
+            resolvedEvArgs.target ||
+            "(Исходное состояние файла)",
+        ),
+        afterText: String(
+          resolvedEvArgs.afterText ||
+            resolvedEvArgs.replacementContent ||
+            resolvedEvArgs.replacement ||
+            resolvedEvArgs.content ||
+            resultText ||
+            "",
+        ),
         applied: false,
       });
     }
-    addToolLog({
-      toolName: state.pendingToolName,
-      category: humanMeta.category === "desktop" ? "workstation" : humanMeta.category === "finance" ? "financial" : "clinical",
-      status: isOk ? "success" : "rejected",
-      args: evArgs,
-      ...(explicitDurationMs !== undefined ? { durationMs: explicitDurationMs } : {}),
-      resultSummary: resultSummaryRu || humanMeta.doneRu,
-    });
-    const sig = `${state.pendingToolName}:${JSON.stringify(state.pendingToolResult ?? null).slice(0, 120)}`;
+    if (!alreadyFinishedForCall) {
+      addToolLog({
+        toolName: state.pendingToolName,
+        category: humanMeta.category === "desktop" ? "workstation" : humanMeta.category === "finance" ? "financial" : "clinical",
+        status: isOk ? "success" : "rejected",
+        args: resolvedEvArgs,
+        ...(explicitDurationMs !== undefined ? { durationMs: explicitDurationMs } : {}),
+        resultSummary: resultSummaryRu || humanMeta.doneRu,
+      });
+    }
+    const sig = callIdKey
+      ? `${callIdKey}:${state.pendingToolName}`
+      : `${state.pendingToolName}:${JSON.stringify(state.pendingToolResult ?? null).slice(0, 120)}`;
     if (!state.executedToolSignatures) {
       state.executedToolSignatures = new Set<string>();
     }
@@ -532,7 +601,7 @@ export function processCopilotSseEvent(params: {
       if (isOk && state.pendingToolName) {
         executeCopilotToolSideEffects({
           toolName: state.pendingToolName,
-          args: evArgs,
+          args: resolvedEvArgs,
           result: state.pendingToolResult,
           ok: true,
         });
@@ -665,18 +734,20 @@ export async function executePrimaryProposalAction(params: {
     error?: string | undefined;
     result?: unknown | undefined;
     data?: unknown | undefined;
+    undoBatchId?: string | undefined;
   }>;
   isDemoMode: boolean;
   addToolLog: (log: Omit<ToolExecutionLog, "id" | "timestamp">) => void;
   addProtocolMemory: (category: "protocols", fact: string) => void;
   setActionError: (err: string | null) => void;
   onSuccessApplied: (actId: string) => void;
+  onUndoBatchDetected?: ((batch: Omit<CopilotUndoBatchRecord, "createdAt">) => void) | undefined;
   onResumeAfterConfirm?: ((summaryRu: string) => void | Promise<void>) | undefined;
 }): Promise<void> {
   const {
     action, messages, appliedActionIds, ctxSnapshot, activeThreadId, runtimeMode,
     executeConfirm, isDemoMode, addToolLog, addProtocolMemory, setActionError,
-    onSuccessApplied, onResumeAfterConfirm,
+    onSuccessApplied, onUndoBatchDetected, onResumeAfterConfirm,
   } = params;
   setActionError(null);
   const act =
@@ -726,6 +797,12 @@ export async function executePrimaryProposalAction(params: {
         return;
       }
       confirmedData = confirmResult.result ?? confirmResult.data;
+      if (confirmResult.undoBatchId && UUID_REGEX.test(confirmResult.undoBatchId)) {
+        onUndoBatchDetected?.({
+          undoBatchId: confirmResult.undoBatchId,
+          summaryRu: act.description || `Подтверждено: ${act.toolName}`,
+        });
+      }
       addToolLog({
         toolName: act.toolName,
         category: "clinical",

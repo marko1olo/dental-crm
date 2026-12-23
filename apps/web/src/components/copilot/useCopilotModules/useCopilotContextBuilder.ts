@@ -11,6 +11,7 @@ export function useCopilotContextBuilder({
 	setNudges,
 }: UseCopilotContextBuilderParams) {
 	const activeTooth = useAppStore((s) => s.activeTooth);
+	const activeSurfaceSnapshot = useAppStore((s) => s.activeSurfaceSnapshot);
 	const visitToothStateByCode = useVisitStore((s) => s.visitToothStateByCode);
 	const visitAiDiagnosesByCode = useVisitStore((s) => s.visitAiDiagnosesByCode);
 
@@ -79,11 +80,13 @@ export function useCopilotContextBuilder({
 				: diagnosis?.includes("K02")
 					? "K02.1"
 					: undefined,
+			...(activeSurfaceSnapshot ? { activeSurfaceSnapshot } : {}),
 		};
-	}, [activeTooth, visitAiDiagnosesByCode]);
+	}, [activeTooth, activeSurfaceSnapshot, visitAiDiagnosesByCode]);
 
 	return {
 		activeTooth,
+		activeSurfaceSnapshot,
 		visitToothStateByCode,
 		visitAiDiagnosesByCode,
 		buildClinicalContext,

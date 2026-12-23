@@ -3,11 +3,15 @@
  * Мандаты: 8b (<= 120 строк), 8e (свобода скидок до 100%, 2-фазный Guard), 8n (целочисленные копейки amountKopecks).
  */
 
-import { allocateGlobalDiscountCents } from "@dental/shared";
+import { allocateGlobalDiscountCents, formatKopecksToRub, rublesToKopecks } from "@dental/shared";
 import { z } from "zod";
 import { invoiceItems, patientInvoices, treatmentItems } from "../../../db/schema.js";
+import {
+	projectPatientInvoiceSnapshot,
+	recordAiActionUndoEntry,
+} from "../../harness/aiUndoLedgerService.js";
 import { type DentalToolContext, type DentalToolEntry, createOpenAIToolDefinition } from "../types.js";
-import { kopecksToRub, rubToKopecks, type ToolDbClient, withToolTenantDb } from "./dbTypes.js";
+import { kopecksToRub, type ToolDbClient, withToolTenantDb } from "./dbTypes.js";
 
 export const createInvoiceDraftSchema = z
 	.object({
@@ -68,7 +72,7 @@ export async function handleCreateInvoiceDraft(args: CreateInvoiceDraftInput, co
 			? BigInt(item.priceKopecks)
 			: item.unitKopecks !== undefined
 			? BigInt(item.unitKopecks)
-			: rubToKopecks(item.priceRub ?? 0);
+			: BigInt(rublesToKopecks(item.priceRub ?? 0));
 		const lineKopecks = item.lineKopecks !== undefined
 			? BigInt(item.lineKopecks)
 			: unitKopecks * qty;
@@ -85,12 +89,13 @@ export async function handleCreateInvoiceDraft(args: CreateInvoiceDraftInput, co
 
 	const discountKopecks = args.discountKopecks !== undefined && args.discountKopecks > 0
 		? BigInt(args.discountKopecks)
-		: rubToKopecks(args.discountRub ?? 0);
+		: BigInt(rublesToKopecks(args.discountRub ?? 0));
 	const totalKopecks = subtotalKopecks > discountKopecks ? subtotalKopecks - discountKopecks : 0n;
 
 	const subtotalRub = kopecksToRub(subtotalKopecks);
 	const discountRub = kopecksToRub(discountKopecks);
 	const totalAmountRub = kopecksToRub(totalKopecks);
+	const totalFormatted = formatKopecksToRub(totalKopecks);
 
 	// 2-Phase Confirmation Guard (Мандат 8e)
 	if (args.confirmed === false || (context.requireConfirmation && args.confirmed !== true)) {
@@ -106,7 +111,7 @@ export async function handleCreateInvoiceDraft(args: CreateInvoiceDraftInput, co
 			subtotalKopecks: Number(subtotalKopecks),
 			discountKopecks: Number(discountKopecks),
 			status: "confirmation_required",
-			message: `Требуется подтверждение выставления счёта на сумму ${totalAmountRub.toLocaleString("ru-RU")} ₽.`,
+			message: `Требуется подтверждение выставления счёта на сумму ${totalFormatted}.`,
 		};
 	}
 
@@ -124,7 +129,7 @@ export async function handleCreateInvoiceDraft(args: CreateInvoiceDraftInput, co
 				totalPriceKopecks: totalKopecks,
 				status: "pending",
 			})
-			.returning({ id: patientInvoices.id });
+			.returning();
 
 		if (!inserted) {
 			throw new Error("Не удалось создать счет");
@@ -175,6 +180,25 @@ export async function handleCreateInvoiceDraft(args: CreateInvoiceDraftInput, co
 			});
 		}
 
+		const effectiveDoctorId = context.doctorId || context.userId;
+		if (context.undoBatchId && effectiveDoctorId && !context.db) {
+			await recordAiActionUndoEntry(tx, {
+				organizationId: orgId,
+				undoBatchId: context.undoBatchId,
+				copilotSessionId: context.copilotSessionId ?? null,
+				visitId: args.visitId ?? context.activeVisitId ?? null,
+				patientId,
+				doctorId: effectiveDoctorId,
+				toolName: "create_invoice_draft",
+				actionSummaryRu: `Счёт в кассу на ${totalFormatted}`,
+				entityType: "patient_invoices",
+				entityId: inserted.id,
+				operationKind: "insert",
+				beforeSnapshot: null,
+				afterSnapshot: projectPatientInvoiceSnapshot(inserted),
+			});
+		}
+
 		return inserted.id;
 	}
 
@@ -192,7 +216,7 @@ export async function handleCreateInvoiceDraft(args: CreateInvoiceDraftInput, co
 		subtotalKopecks: Number(subtotalKopecks),
 		discountKopecks: Number(discountKopecks),
 		status: "draft_in_cashier",
-		message: `Создали счёт на ${totalAmountRub.toLocaleString("ru-RU")} ₽ и отправили в кассу.`,
+		message: `Создали счёт на ${totalFormatted} и отправили в кассу.`,
 	};
 }
 

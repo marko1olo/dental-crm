@@ -186,6 +186,67 @@ function syncCtActiveAttribute(surface: OrchestratedModalSurface | null): void {
 	document.documentElement.setAttribute("data-ct-active", active ? "true" : "false");
 }
 
+function buildActiveSurfaceSnapshot(
+	surface: OrchestratedModalSurface | null,
+	boundPatientId: string | null,
+): {
+	studioKind: string;
+	subTab?: string | undefined;
+	entityId?: string | undefined;
+	entityType?: string | undefined;
+	activeStudyUid?: string | undefined;
+} | null {
+	if (!surface) return null;
+	const subTab =
+		"initialTab" in surface && typeof surface.initialTab === "string"
+			? surface.initialTab
+			: "section" in surface && typeof surface.section === "string"
+				? surface.section
+				: "mode" in surface && typeof surface.mode === "string"
+					? surface.mode
+					: undefined;
+	const studyUid =
+		"studyId" in surface && typeof surface.studyId === "string"
+			? surface.studyId
+			: "payload" in surface &&
+				  surface.payload &&
+				  typeof surface.payload === "object" &&
+				  "studyId" in surface.payload &&
+				  typeof surface.payload.studyId === "string"
+				? surface.payload.studyId
+				: undefined;
+	const entityId =
+		("invoiceId" in surface && typeof surface.invoiceId === "string" && surface.invoiceId) ||
+		("planId" in surface && typeof surface.planId === "string" && surface.planId) ||
+		("patientId" in surface && typeof surface.patientId === "string" && surface.patientId) ||
+		boundPatientId ||
+		undefined;
+	const entityType =
+		"invoiceId" in surface && typeof surface.invoiceId === "string"
+			? "invoice"
+			: "planId" in surface && typeof surface.planId === "string"
+				? "treatment_plan"
+				: entityId
+					? "patient"
+					: undefined;
+	return {
+		studioKind: surface.kind,
+		...(subTab ? { subTab } : {}),
+		...(entityId ? { entityId } : {}),
+		...(entityType ? { entityType } : {}),
+		...(studyUid ? { activeStudyUid: studyUid } : {}),
+	};
+}
+
+function syncAppActiveSurfaceSnapshot(
+	surface: OrchestratedModalSurface | null,
+	boundPatientId: string | null,
+): void {
+	useAppStore
+		.getState()
+		.setActiveSurfaceSnapshot(buildActiveSurfaceSnapshot(surface, boundPatientId));
+}
+
 function captureOpenerElement(): HTMLElement | null {
 	if (typeof document === "undefined") return null;
 	const el = document.activeElement;
@@ -336,6 +397,7 @@ export const useModalOrchestratorStore = create<ModalOrchestratorStore>((set, ge
 			openedAtLocation: currentLocationSignature(),
 		});
 		syncCtActiveAttribute(surface);
+		syncAppActiveSurfaceSnapshot(surface, resolvedPatientId);
 		emitClinicEvent("studio:opened", { kind: surface.kind });
 	},
 
@@ -354,6 +416,7 @@ export const useModalOrchestratorStore = create<ModalOrchestratorStore>((set, ge
 				draftResetNonce: prev.draftResetNonce + 1,
 			});
 			syncCtActiveAttribute(previousSurface);
+			syncAppActiveSurfaceSnapshot(previousSurface, prev.boundPatientId);
 			return;
 		}
 		get().closeAll();
@@ -380,6 +443,7 @@ export const useModalOrchestratorStore = create<ModalOrchestratorStore>((set, ge
 			openedAtLocation: null,
 		});
 		syncCtActiveAttribute(null);
+		syncAppActiveSurfaceSnapshot(null, null);
 		clearOrchestratedUrlParams();
 
 		const currentSurfaceModal = useUiSurfaceStore.getState().primaryModal;
@@ -424,6 +488,7 @@ export const useModalOrchestratorStore = create<ModalOrchestratorStore>((set, ge
 				openedAtLocation: locSig,
 			}));
 			syncCtActiveAttribute(surface);
+			syncAppActiveSurfaceSnapshot(surface, surfacePatientId ?? get().boundPatientId);
 			return;
 		}
 		const prev = get();
@@ -450,6 +515,7 @@ export const useModalOrchestratorStore = create<ModalOrchestratorStore>((set, ge
 			openedAtLocation: null,
 		});
 		syncCtActiveAttribute(null);
+		syncAppActiveSurfaceSnapshot(null, null);
 		const currentSurfaceModal = useUiSurfaceStore.getState().primaryModal;
 		if (currentSurfaceModal && ORCHESTRATED_PRIMARY_MODAL_IDS.has(currentSurfaceModal.id)) {
 			useUiSurfaceStore.getState().closePrimaryModal(currentSurfaceModal.id);

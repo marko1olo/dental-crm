@@ -4,9 +4,15 @@
  */
 
 import { resolveValidIanaTimeZone } from "@dental/shared";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { createAppointmentInDb } from "../../../db/appointmentsQuery.js";
+import { appointments } from "../../../db/schema.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
+import {
+	projectAppointmentSnapshot,
+	recordAiActionUndoEntry,
+} from "../../harness/aiUndoLedgerService.js";
 import { type DentalToolContext, type DentalToolEntry, createOpenAIToolDefinition } from "../types.js";
 import { withToolTenantDb } from "./dbTypes.js";
 
@@ -102,6 +108,31 @@ export async function handleCreateAppointment(args: CreateAppointmentInput, cont
 			},
 			tx,
 		);
+		const effectiveDoctorId = context.doctorId || context.userId || doctorId;
+		if (context.undoBatchId && effectiveDoctorId && !context.db) {
+			const [fullAppt] = await tx
+				.select()
+				.from(appointments)
+				.where(and(eq(appointments.id, row.id), eq(appointments.organizationId, orgId)))
+				.limit(1);
+			if (fullAppt) {
+				await recordAiActionUndoEntry(tx, {
+					organizationId: orgId,
+					undoBatchId: context.undoBatchId,
+					copilotSessionId: context.copilotSessionId ?? null,
+					visitId: context.activeVisitId ?? null,
+					patientId,
+					doctorId: effectiveDoctorId,
+					toolName: "create_appointment",
+					actionSummaryRu: `Запись на ${formatInClinicTz(start, resolvedTz)}`,
+					entityType: "appointments",
+					entityId: fullAppt.id,
+					operationKind: "insert",
+					beforeSnapshot: null,
+					afterSnapshot: projectAppointmentSnapshot(fullAppt),
+				});
+			}
+		}
 		return { created: row, tz: resolvedTz };
 	});
 

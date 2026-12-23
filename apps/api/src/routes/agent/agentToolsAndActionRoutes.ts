@@ -18,8 +18,10 @@ import {
 	type DentalToolContext,
 } from "../../ai/dentalTools.js";
 import { defaultCopilotActionManager } from "../../ai/copilotActionManager.js";
+import { listUndoItemsForBatch } from "../../ai/harness/aiUndoLedgerService.js";
 import { ensureValidUuid, UUID_REGEX } from "../../ai/session/copilotSessionTypes.js";
 import { isPlainRecord, toPlainRecord } from "../../lib/safeHttpJson.js";
+import { generateUuidV7 } from "../../services/lanMeshModules/lanMeshEnvelope.pure.js";
 import { isDesktopAttested, resolveRuntimeMode } from "./agentChatRoutes.js";
 
 const agentActionBodySchema = z
@@ -172,6 +174,7 @@ export async function registerAgentToolsAndActionRoutes(
 							typeof rawIdempotencyHeader === "string" && rawIdempotencyHeader.trim().length >= 8
 								? rawIdempotencyHeader.trim()
 								: undefined;
+						const confirmUndoBatchId = generateUuidV7();
 						const result = await defaultCopilotActionManager.confirmAction(
 							{
 								organizationId,
@@ -187,6 +190,7 @@ export async function registerAgentToolsAndActionRoutes(
 									clinicTimezone,
 									patientId: body.patientId,
 									activeVisitId: body.visitId,
+									undoBatchId: confirmUndoBatchId,
 									localDropzonePath: effectiveLocalDropzonePath,
 									...(requestIdempotencyKey ? { idempotencyKey: requestIdempotencyKey } : {}),
 								},
@@ -210,10 +214,25 @@ export async function registerAgentToolsAndActionRoutes(
 								error: result.error ?? "Не удалось подтвердить действие",
 							});
 						}
+						let recordedUndoCount = 0;
+						try {
+							const undoItems = await runReadTx((tx) =>
+								listUndoItemsForBatch(tx, organizationId, confirmUndoBatchId),
+							);
+							recordedUndoCount = undoItems.length;
+						} catch (undoErr) {
+							request.log.warn(
+								{ err: undoErr, organizationId, confirmUndoBatchId },
+								"[agentToolsAndActionRoutes] Failed to inspect confirmAction undo batch",
+							);
+						}
 						return reply.code(200).send({
 							ok: true,
 							result: result.data,
 							data: result.data,
+							...(recordedUndoCount > 0
+								? { undoBatchId: confirmUndoBatchId, undoItemCount: recordedUndoCount }
+								: {}),
 						});
 					}
 

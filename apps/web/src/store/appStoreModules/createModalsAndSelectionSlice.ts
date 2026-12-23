@@ -85,5 +85,10 @@ export const createModalsAndSelectionSlice: AppSliceCreator<
 			return previous;
 		},
 		clearStudioBackStack: () => set({ studioBackStack: [] }),
+		setActiveSurfaceSnapshot: (val) =>
+			set((state) => ({
+				activeSurfaceSnapshot:
+					typeof val === "function" ? val(state.activeSurfaceSnapshot) : val,
+			})),
 	};
 };

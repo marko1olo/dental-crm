@@ -213,6 +213,7 @@ async function ensureHwAgentStarted(options = {}) {
 		pairingToken,
 		extraAllowedOrigins: options.extraAllowedOrigins || [],
 		getProtectedPids: () => [process.pid, supervisorState.apiChildProcess?.pid].filter((p) => Number.isInteger(p) && p > 0),
+		...(typeof options.getMainWindow === "function" ? { getMainWindow: options.getMainWindow } : {}),
 	};
 	try {
 		let started;

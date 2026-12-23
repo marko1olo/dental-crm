@@ -1,5 +1,36 @@
-import { useVisitStore } from '../../../store/visitStore';
+import { useVisitStore, type VisitToothUiState } from '../../../store/visitStore';
 import { clientLogger } from '../../../services/logging/clientLogger.js';
+
+function mapRawToothStateToVisitUiState(rawState: string): VisitToothUiState {
+  const lower = rawState.trim().toLowerCase();
+  switch (lower) {
+    case 'idle':
+    case 'healthy':
+      return 'idle';
+    case 'watch':
+      return 'watch';
+    case 'planned':
+      return 'planned';
+    case 'done':
+    case 'filling':
+    case 'filled':
+      return 'done';
+    case 'missing':
+    case 'extracted':
+      return 'missing';
+    case 'caries':
+      return 'caries';
+    case 'pulpitis':
+    case 'periodontitis':
+      return 'pulpitis';
+    case 'crown':
+      return 'crown';
+    case 'planned_crown':
+      return 'planned_crown';
+    default:
+      return 'treatment';
+  }
+}
 
 export function syncVisitStoreWithAction(rawName: string, finalArgs: Record<string, unknown>): void {
   try {
@@ -55,10 +86,11 @@ export function syncVisitStoreWithAction(rawName: string, finalArgs: Record<stri
             : rawState.includes('caries') || rawState.includes('watch')
               ? 'watch'
               : 'planned';
-        const stateMap: Record<string, string> = {};
+        const mappedUiState = mapRawToothStateToVisitUiState(rawState);
+        const stateMap: Record<string, VisitToothUiState> = {};
         const diagMap: Record<string, string> = {};
         for (const t of teethList) {
-          stateMap[t] = rawState || 'treatment';
+          stateMap[t] = mappedUiState;
           if (diagStr) diagMap[t] = diagStr;
         }
         store.applyAiToothCodes(

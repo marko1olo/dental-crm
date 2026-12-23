@@ -494,7 +494,7 @@ function runContextCompactionPass(
 	return { compacted: true, history: nextHistory, summary: nextSummary };
 }
 
-function applyObservationMaskingPass(
+export function applyObservationMaskingPass(
 	history: AgentRouterChatMessage[],
 	leadingSystemCount: number,
 ): AgentRouterChatMessage[] {
@@ -507,10 +507,13 @@ function applyObservationMaskingPass(
 		keepLastTurns: 2,
 		maxUnmaskedToolChars: 600,
 	});
-	if (masked.maskedCount === 0) {
+	if (masked.maskedCount === 0 && !masked.safetyAnchorBlock.trim()) {
 		return history;
 	}
-	return [...systemHead, ...masked.messages];
+	const nextBody = masked.safetyAnchorBlock.trim()
+		? insertDynamicContextBeforeLastUser(masked.messages, masked.safetyAnchorBlock)
+		: masked.messages;
+	return [...systemHead, ...nextBody];
 }
 
 function insertDynamicContextBeforeLastUser(
@@ -595,16 +598,29 @@ function hasRecordedUndoableMutation(
 		if (
 			canonical === "update_tooth_status" ||
 			canonical === "record_treatment" ||
+			canonical === "book_appointment" ||
+			canonical === "update_appointment_status_or_reschedule" ||
+			canonical === "create_invoice_draft" ||
+			rec?.undoRecorded === true ||
 			(typeof rec?.undoBatchId === "string" && rec.undoBatchId.trim().length > 0)
 		) {
 			return true;
+		}
+		if (canonical === "manage_clinical_specialties") {
+			const action = typeof call.args.action === "string" ? call.args.action : "";
+			if (action === "save_visit_diary") {
+				return true;
+			}
 		}
 		if (canonical === "crm_call") {
 			const domain = typeof call.args.domain === "string" ? call.args.domain : "";
 			const action = typeof call.args.action === "string" ? call.args.action : "";
 			if (
 				(domain === "odontogram" && (action === "update_tooth_status" || action === "extract_tooth")) ||
-				(domain === "emk" && action === "record_treatment")
+				(domain === "emk" && (action === "record_treatment" || action === "save_visit_diary")) ||
+				(domain === "schedule" && (action === "book" || action === "reschedule" || action === "update_status")) ||
+				(domain === "billing" && action === "create_invoice_draft") ||
+				(domain === "specialties" && action === "save_visit_diary")
 			) {
 				return true;
 			}
@@ -768,6 +784,13 @@ export async function runAgentHarness(
 					return;
 				}
 				if (event.type === "tool_start" || event.type === "confirmation_required") {
+					onEvent({
+						...event,
+						args: restoreRecordUnknown(privacySession, event.args),
+					});
+					return;
+				}
+				if (event.type === "tool_end" && event.args) {
 					onEvent({
 						...event,
 						args: restoreRecordUnknown(privacySession, event.args),
@@ -1056,10 +1079,18 @@ export async function runAgentHarness(
 			}
 
 			if (completion.usage) {
+				const rawCachedTokens =
+					typeof completion.usage.prompt_cache_hit_tokens === "number"
+						? completion.usage.prompt_cache_hit_tokens
+						: typeof completion.usage.prompt_tokens_details?.cached_tokens === "number"
+							? completion.usage.prompt_tokens_details.cached_tokens
+							: 0;
+				const cachedPromptTokens = Math.max(0, Math.trunc(rawCachedTokens));
 				lastRecordedUsage = {
 					promptTokens: completion.usage.prompt_tokens,
 					completionTokens: completion.usage.completion_tokens,
 					totalTokens: completion.usage.total_tokens,
+					...(cachedPromptTokens > 0 ? { cachedPromptTokens } : {}),
 					estimatedPromptTokens: estimateConversationTokens(sanitizedHistory),
 				};
 			} else {
@@ -1277,6 +1308,7 @@ export async function runAgentHarness(
 							toolName: execCall.name,
 							...(blockedDomain ? { domain: blockedDomain } : {}),
 							...(blockedAction ? { action: blockedAction } : {}),
+							args: execCall.args,
 							ok: false,
 							durationMs: 0,
 							summaryRu: blockedSummary,

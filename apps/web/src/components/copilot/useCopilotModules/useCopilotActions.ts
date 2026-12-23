@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { generateUuidV7 } from "@dental/shared/sync/hashing";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
@@ -12,6 +12,7 @@ import { useAppStore } from "../../../store/appStore";
 import { useCopilotStore } from "../../../store/copilotStore";
 import { toCleanToothNumber, toCleanUuid } from "../client/copilotStreamClient";
 import { getCurrentCopilotUiContext } from "../contextSync/contextStoreReader";
+import { executeCopilotToolSideEffects } from "../copilotUiActionExecutor";
 import type {
 	ConfirmUiMessage,
 	CopilotNudge,
@@ -143,6 +144,7 @@ export interface CopilotConfirmationResult {
 	status?: number | undefined;
 	error?: string | undefined;
 	result?: unknown | undefined;
+	undoBatchId?: string | undefined;
 }
 
 export async function executeCopilotConfirmationWithResult({
@@ -208,6 +210,12 @@ export async function executeCopilotConfirmationWithResult({
 			void denteQueryClient.invalidateQueries({ queryKey: ["warehouse"] });
 
 			const resultPayload = payload.result ?? json.result ?? payload;
+			const undoBatchId =
+				typeof json.undoBatchId === "string" && json.undoBatchId.trim().length > 0
+					? json.undoBatchId.trim()
+					: typeof payload.undoBatchId === "string" && payload.undoBatchId.trim().length > 0
+						? payload.undoBatchId.trim()
+						: undefined;
 			if (typeof window !== "undefined") {
 				emitClinicEvent("copilot:agent-action-confirmed", {
 							callId,
@@ -216,7 +224,12 @@ export async function executeCopilotConfirmationWithResult({
 							result: resultPayload,
 						});
 			}
-			return { ok: true, status: res.status, result: resultPayload };
+			return {
+				ok: true,
+				status: res.status,
+				result: resultPayload,
+				...(undoBatchId ? { undoBatchId } : {}),
+			};
 		}
 		const errText =
 			(typeof json.message === "string" && json.message) ||
@@ -257,9 +270,12 @@ export function useCopilotActions({
 	setProactiveAlerts,
 	setWhatsappHitLCards,
 }: UseCopilotActionsParams) {
+	const autoResumeCountRef = useRef<number>(0);
+
 	const send = useCallback(
 		async (text: string) => {
 			if (!text.trim() || busy) return;
+			autoResumeCountRef.current = 0;
 			const userMsg: TextUiMessage = { kind: "text", role: "user", text };
 			setMessages((prev) => [...prev, userMsg]);
 			setBusy(true);
@@ -306,6 +322,7 @@ export function useCopilotActions({
 					...(uiContext.patientBirthDate ? { patientBirthDate: uiContext.patientBirthDate } : {}),
 					...(uiContext.activeDoctor ? { activeDoctor: uiContext.activeDoctor } : {}),
 					...(uiContext.todayScheduleSummary ? { todayScheduleSummary: uiContext.todayScheduleSummary } : {}),
+					...(uiContext.activeSurfaceSnapshot ? { activeSurfaceSnapshot: uiContext.activeSurfaceSnapshot } : {}),
 					...(uiContext.toothFormula ? { toothFormula: uiContext.toothFormula } : {}),
 					...(uiContext.diagnosesByTooth ? { diagnosesByTooth: uiContext.diagnosesByTooth } : {}),
 					...(uiContext.clinicalEmkContext ? { clinicalEmkContext: uiContext.clinicalEmkContext } : {}),
@@ -417,6 +434,13 @@ export function useCopilotActions({
 				}
 			};
 
+			const activeRuntimeMode = useCopilotStore.getState().settings.runtimeMode;
+			const apiRuntimeMode =
+				activeRuntimeMode === "desktop_native"
+					? "desktop_native"
+					: activeRuntimeMode === "android_capacitor"
+						? "android_capacitor"
+						: "web_browser";
 			try {
 				const res = await executeCopilotConfirmationWithResult({
 					callId,
@@ -428,10 +452,57 @@ export function useCopilotActions({
 					apiBaseUrl,
 					sessionId: sessId,
 					patientId: typeof targetMsg?.args?.patientId === "string" ? targetMsg.args.patientId : undefined,
+					runtimeMode: apiRuntimeMode,
 				});
 				if (!res.ok) {
 					revertConfirmationUi();
 					showToast(res.error || "Не удалось подтвердить действие на сервере", "error");
+				} else if (decision === "confirm") {
+					executeCopilotToolSideEffects({
+						toolName: actionName,
+						args: actionArgs,
+						result: res.result,
+						ok: true,
+					});
+					if (res.undoBatchId) {
+						useCopilotStore.getState().registerUndoBatch({
+							undoBatchId: res.undoBatchId,
+							summaryRu: `Подтверждено: ${actionName}`,
+							...(typeof targetMsg?.args?.patientId === "string"
+								? { patientId: targetMsg.args.patientId }
+								: {}),
+						});
+					}
+					if (autoResumeCountRef.current < 3) {
+						autoResumeCountRef.current += 1;
+						const resRecord = toPlainRecord(res.result);
+						const summaryMsg =
+							resRecord && typeof resRecord.message === "string"
+								? resRecord.message
+								: actionName;
+						const resumeText = `Подтверждено и выполнено (${summaryMsg}). Заверши задачу и кратко отчитайся врачу.`;
+						const copilotState = useCopilotStore.getState();
+						const currentUiCtx = getCurrentCopilotUiContext();
+						await streamRequest("/api/agent/chat", {
+							conversationId: sessId,
+							sessionId: sessId,
+							message: resumeText,
+							messages: [{ role: "user", content: resumeText }],
+							...(typeof targetMsg?.args?.patientId === "string"
+								? { patientId: targetMsg.args.patientId }
+								: {}),
+							uiContext: {
+								view: currentUiCtx.view,
+								viewLabel: currentUiCtx.viewLabel,
+								...(currentUiCtx.activeSurfaceSnapshot
+									? { activeSurfaceSnapshot: currentUiCtx.activeSurfaceSnapshot }
+									: {}),
+							},
+							stream: true,
+							runtimeMode: apiRuntimeMode,
+							interactionMode: copilotState.settings.interactionMode ?? "agent",
+						});
+					}
 				}
 			} catch (e) {
 				clientLogger.error("Error confirming copilot action:", e);

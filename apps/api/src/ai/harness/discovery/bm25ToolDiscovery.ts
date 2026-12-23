@@ -176,6 +176,7 @@ export interface DiscoveryQueryOptions {
 	readonly grantedPermissions?: ReadonlySet<Permission> | readonly Permission[] | undefined;
 	readonly riskLevel?: DomainActionRiskLevel | undefined;
 	readonly limit?: number | undefined;
+	readonly includeUnmapped?: boolean | undefined;
 }
 
 export interface DiscoveryHit {
@@ -392,6 +393,9 @@ function isActionAllowedForCaller(
 	options: DiscoveryQueryOptions,
 	permissionSet: ReadonlySet<Permission> | null,
 ): boolean {
+	if (!options.includeUnmapped && !spec.existingToolRef) {
+		return false;
+	}
 	if (options.domain && spec.domain !== options.domain) {
 		return false;
 	}

@@ -6,7 +6,7 @@
 import { timingSafeEqual } from "node:crypto";
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { z } from "zod";
-import { and, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import type { TenantDb } from "../../db/client.js";
@@ -32,6 +32,16 @@ import { copilotMessages, copilotSessions } from "../../db/schema/copilot.js";
 import { clinics, organizations } from "../../db/schema/auth.js";
 import { patientDrugAllergies, patients } from "../../db/schema/patients.js";
 import { getClinicTodayYmd, isValidIanaTimeZone, DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
+import {
+	getSessionTaintLabels,
+	markSessionUntrustedTainted,
+} from "../../ai/c1c4/untrustedDataGuard.js";
+import {
+	appendCopilotEventInTx,
+	persistSessionTaintedLabels,
+	registerActiveCopilotRun,
+	unregisterActiveCopilotRun,
+} from "../../ai/session/copilotEventLogDb.js";
 import { addMessageToDb } from "../../ai/session/copilotMessageDb.js";
 import { getOrCreateSessionInDb } from "../../ai/session/copilotSessionDb.js";
 import { getDoctorStylePromptHintForHarness } from "../../ai/memory/doctorClinicalStyleService.js";
@@ -41,6 +51,7 @@ import {
 	UUID_REGEX,
 } from "../../ai/session/copilotSessionTypes.js";
 import { isPlainRecord, toPlainRecord } from "../../lib/safeHttpJson.js";
+import { generateUuidV7 } from "../../services/lanMeshModules/lanMeshEnvelope.pure.js";
 import {
 	migrateLegacyCopilotByokToVault,
 	resolveCopilotByokKeyFromVault,
@@ -99,6 +110,19 @@ const uiContextSchema = z
 		patientBirthDate: z.string().max(16).optional(),
 		activeDoctor: z.string().max(160).optional(),
 		todayScheduleSummary: z.string().max(600).optional(),
+		activeSurfaceSnapshot: z
+			.object({
+				studioKind: z.string().max(80).optional(),
+				subTab: z.string().max(80).optional(),
+				entityId: z.string().max(120).optional(),
+				entityType: z.string().max(80).optional(),
+				periodFilter: z.string().max(80).optional(),
+				activeShiftId: z.string().max(120).optional(),
+				activeStudyUid: z.string().max(160).optional(),
+				lastUiError: z.string().max(400).optional(),
+			})
+			.strict()
+			.optional(),
 		toothFormula: z.record(z.string(), z.string().max(120)).optional(),
 		diagnosesByTooth: z.record(z.string(), z.string().max(240)).optional(),
 		clinicalEmkContext: z
@@ -328,7 +352,7 @@ function extractMemoryFactStrings(rawFacts: unknown): string[] | undefined {
 	return facts.length > 0 ? facts : undefined;
 }
 
-async function loadAgentChatContextFromDb(params: {
+export async function loadAgentChatContextFromDb(params: {
 	organizationId: string;
 	doctorId: string | undefined;
 	sessionId: string | undefined;
@@ -364,6 +388,7 @@ async function loadAgentChatContextFromDb(params: {
 	previousRuntimeMode: AgentRuntimeMode | undefined;
 	defaultLocalDropzonePath: string | undefined;
 	doctorStylePrompt: string | undefined;
+	taintedLabels: string[];
 }> {
 	const result: {
 		mergedMessages: AgentRouterChatMessage[];
@@ -393,6 +418,7 @@ async function loadAgentChatContextFromDb(params: {
 		previousRuntimeMode: AgentRuntimeMode | undefined;
 		defaultLocalDropzonePath: string | undefined;
 		doctorStylePrompt: string | undefined;
+		taintedLabels: string[];
 	} = {
 		mergedMessages: params.incomingMessages,
 		initialSummary: undefined,
@@ -421,6 +447,7 @@ async function loadAgentChatContextFromDb(params: {
 		previousRuntimeMode: undefined,
 		defaultLocalDropzonePath: undefined,
 		doctorStylePrompt: undefined,
+		taintedLabels: [],
 	};
 
 	try {
@@ -602,6 +629,7 @@ async function loadAgentChatContextFromDb(params: {
 						id: copilotSessions.id,
 						summary: copilotSessions.summary,
 						lastRuntimeMode: copilotSessions.lastRuntimeMode,
+						taintedLabels: copilotSessions.taintedLabels,
 					})
 					.from(copilotSessions)
 					.where(
@@ -619,6 +647,11 @@ async function loadAgentChatContextFromDb(params: {
 					const sessionLastMode = normalizeOptionalRuntimeMode(existingSession.lastRuntimeMode);
 					if (sessionLastMode) {
 						result.previousRuntimeMode = sessionLastMode;
+					}
+					if (Array.isArray(existingSession.taintedLabels)) {
+						result.taintedLabels = existingSession.taintedLabels
+							.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+							.map((item) => item.trim());
 					}
 					if (params.incomingMessages.length <= 1) {
 						const dbRows = await tx
@@ -643,25 +676,78 @@ async function loadAgentChatContextFromDb(params: {
 									}
 								}
 							}
-							const orderedHistory: AgentRouterChatMessage[] = dbRows
+							const orderedHistory: AgentRouterChatMessage[] = [];
+							const filteredRows = dbRows
 								.reverse()
 								.filter(
 									(r): r is { role: "system" | "user" | "assistant" | "tool"; content: string; toolCalls: unknown; runtimeMode: string | null } =>
 										(r.role === "system" || r.role === "user" || r.role === "assistant" || r.role === "tool") &&
 										typeof r.content === "string",
-								)
-								.map((r) => {
-									if (r.role === "assistant" && Array.isArray(r.toolCalls) && r.toolCalls.length > 0) {
-										const summaryParts = r.toolCalls
-											.filter(isPlainRecord)
-											.map((tc) => (typeof tc.tool === "string" ? tc.tool : typeof tc.toolName === "string" ? tc.toolName : ""))
-											.filter(Boolean);
-										if (summaryParts.length > 0 && !r.content.trim()) {
-											return { role: r.role, content: `Выполненные инструменты: ${summaryParts.join(", ")}` };
-										}
+								);
+							for (let rowIdx = 0; rowIdx < filteredRows.length; rowIdx += 1) {
+								const r = filteredRows[rowIdx];
+								if (!r) continue;
+								if (r.role === "assistant" && Array.isArray(r.toolCalls) && r.toolCalls.length > 0) {
+									const validCalls = r.toolCalls.filter(isPlainRecord);
+									const synthesizedToolCalls: NonNullable<AgentRouterChatMessage["tool_calls"]> = [];
+									const synthesizedToolResults: AgentRouterChatMessage[] = [];
+									for (let tcIdx = 0; tcIdx < validCalls.length; tcIdx += 1) {
+										const tc = validCalls[tcIdx];
+										if (!tc) continue;
+										const toolName =
+											typeof tc.tool === "string" && tc.tool.trim()
+												? tc.tool.trim()
+												: typeof tc.toolName === "string" && tc.toolName.trim()
+													? tc.toolName.trim()
+													: "";
+										if (!toolName) continue;
+										const callId =
+											typeof tc.callId === "string" && tc.callId.trim()
+												? tc.callId.trim()
+												: typeof tc.id === "string" && tc.id.trim()
+													? tc.id.trim()
+													: `hist_${rowIdx}_${tcIdx}`;
+										const argsRaw = isPlainRecord(tc.args)
+											? JSON.stringify(tc.args)
+											: typeof tc.arguments === "string"
+												? tc.arguments
+												: "{}";
+										synthesizedToolCalls.push({
+											id: callId,
+											type: "function",
+											function: {
+												name: toolName,
+												arguments: argsRaw,
+											},
+										});
+										const rawRes =
+											typeof tc.result === "string"
+												? tc.result
+												: tc.result !== undefined
+													? JSON.stringify(tc.result)
+													: '{"ok":true}';
+										synthesizedToolResults.push({
+											role: "tool",
+											tool_call_id: callId,
+											name: toolName,
+											content: rawRes.length > 1200 ? `${rawRes.slice(0, 1200)}…` : rawRes,
+										});
 									}
-									return { role: r.role, content: r.content };
-								});
+									if (synthesizedToolCalls.length > 0) {
+										orderedHistory.push({
+											role: "assistant",
+											content: r.content.trim() ? "" : "",
+											tool_calls: synthesizedToolCalls,
+										});
+										orderedHistory.push(...synthesizedToolResults);
+										if (r.content.trim()) {
+											orderedHistory.push({ role: "assistant", content: r.content });
+										}
+										continue;
+									}
+								}
+								orderedHistory.push({ role: r.role, content: r.content });
+							}
 
 							const firstIncoming = params.incomingMessages[0];
 							const lastStored = orderedHistory[orderedHistory.length - 1];
@@ -711,7 +797,7 @@ export async function registerAgentChatRoutes(
 		path: "/api/agent/chat",
 		permission: "agent.write",
 		authOptions: { allowClinicTokenWithoutStaff: true },
-		handler: async ({ principal, organizationId, runReadTx, request, reply }) => {
+		handler: async ({ principal, organizationId, runReadTx, runWriteTx, request, reply }) => {
 			if (!organizationId) {
 				return reply.code(401).send({
 					error: "Unauthorized",
@@ -840,11 +926,192 @@ export async function registerAgentChatRoutes(
 				(request.headers.accept?.includes("text/event-stream") ?? false);
 
 			const abortController = new AbortController();
+			const runId = generateUuidV7();
+			const requestDeviceIdRaw = request.headers["x-device-id"];
+			const requestDeviceId =
+				typeof requestDeviceIdRaw === "string" && requestDeviceIdRaw.trim().length > 0
+					? requestDeviceIdRaw.trim().slice(0, 128)
+					: undefined;
+
+			// Hydrate persistent session taint from PostgreSQL 18 into RAM guard (RT-AG-04)
+			for (const label of hydratedContext.taintedLabels) {
+				markSessionUntrustedTainted(effectiveSessionId, label);
+			}
+			const sessionHasPersistedTaint = hydratedContext.taintedLabels.length > 0;
+
 			request.raw.on("close", () => {
 				if (!reply.raw.writableEnded) {
 					abortController.abort();
 				}
 			});
+
+			// Cross-device run lifecycle & event log helpers (RT-AG-03 / RT-AG-04)
+			// Strictly short PG18 transactions outside any LLM fetch (pg.Pool max:10 safe).
+			let eventLogChain: Promise<void> = Promise.resolve();
+			const enqueueEventLogWrite = (task: () => Promise<void>): void => {
+				eventLogChain = eventLogChain
+					.then(task)
+					.catch((logErr: unknown) => {
+						request.log.warn(
+							{ err: logErr, organizationId, sessionId: effectiveSessionId, runId },
+							"[agentChatRoutes] Failed writing copilot_event_log entry",
+						);
+					});
+			};
+
+			const startTrackedRun = async (): Promise<void> => {
+				if (!effectiveSessionId) return;
+				registerActiveCopilotRun(organizationId, effectiveSessionId, runId, abortController);
+				try {
+					await runWriteTx(async (tx) => {
+						await tx
+							.update(copilotSessions)
+							.set({
+								runStatus: "running",
+								activeRunId: runId,
+								lastRuntimeMode: runtimeMode,
+								...(requestDeviceId ? { lastDeviceId: requestDeviceId } : {}),
+								updatedAt: new Date(),
+							})
+							.where(
+								and(
+									eq(copilotSessions.id, effectiveSessionId),
+									eq(copilotSessions.organizationId, organizationId),
+								),
+							);
+						await appendCopilotEventInTx(tx, {
+							organizationId,
+							sessionId: effectiveSessionId,
+							userId: doctorId ?? null,
+							eventType: "run_started",
+							runId,
+							deviceId: requestDeviceId,
+							runtimeMode,
+							payload: {
+								runId,
+								...(effectiveByokModel ? { modelId: effectiveByokModel } : {}),
+								interactionMode: body.interactionMode ?? "agent",
+							},
+							sessionWideWs: true,
+						});
+					});
+				} catch (runStartErr: unknown) {
+					request.log.warn(
+						{ err: runStartErr, organizationId, sessionId: effectiveSessionId, runId },
+						"[agentChatRoutes] Failed to record run_started in copilot_event_log",
+					);
+				}
+			};
+
+			const finishTrackedRun = async (params: {
+				status: "completed" | "failed" | "cancelled";
+				toolCallsCount: number;
+				iterations: number;
+				errorMessage?: string | undefined;
+			}): Promise<void> => {
+				if (!effectiveSessionId) return;
+				await eventLogChain;
+				unregisterActiveCopilotRun(effectiveSessionId, runId);
+				const currentTaintLabels = getSessionTaintLabels(effectiveSessionId);
+				try {
+					await runWriteTx(async (tx) => {
+						if (currentTaintLabels.length > 0) {
+							await persistSessionTaintedLabels(
+								tx,
+								organizationId,
+								effectiveSessionId,
+								currentTaintLabels,
+								{
+									userId: doctorId ?? null,
+									deviceId: requestDeviceId,
+									runtimeMode,
+								},
+							);
+						}
+						const [lockedSession] = await tx
+							.select({
+								runStatus: copilotSessions.runStatus,
+								activeRunId: copilotSessions.activeRunId,
+							})
+							.from(copilotSessions)
+							.where(
+								and(
+									eq(copilotSessions.id, effectiveSessionId),
+									eq(copilotSessions.organizationId, organizationId),
+								),
+							)
+							.orderBy(asc(copilotSessions.id))
+							.for("update");
+						const alreadyStoppedExternally =
+							lockedSession?.runStatus === "stopped" &&
+							lockedSession.activeRunId === null;
+						if (alreadyStoppedExternally) {
+							return;
+						}
+						const nextDbStatus =
+							params.status === "cancelled"
+								? "stopped"
+								: params.status === "failed"
+									? "error"
+									: "idle";
+						await tx
+							.update(copilotSessions)
+							.set({
+								runStatus: nextDbStatus,
+								activeRunId: null,
+								updatedAt: new Date(),
+							})
+							.where(
+								and(
+									eq(copilotSessions.id, effectiveSessionId),
+									eq(copilotSessions.organizationId, organizationId),
+								),
+							);
+						if (params.status === "cancelled") {
+							await appendCopilotEventInTx(tx, {
+								organizationId,
+								sessionId: effectiveSessionId,
+								userId: doctorId ?? null,
+								eventType: "run_stopped",
+								runId,
+								deviceId: requestDeviceId,
+								runtimeMode,
+								taintedLabels: currentTaintLabels,
+								payload: {
+									runId,
+									requestedByDeviceId: requestDeviceId ?? "server-api",
+									reason: "client_disconnected_or_aborted",
+								},
+								sessionWideWs: true,
+							});
+						} else {
+							await appendCopilotEventInTx(tx, {
+								organizationId,
+								sessionId: effectiveSessionId,
+								userId: doctorId ?? null,
+								eventType: "run_finished",
+								runId,
+								deviceId: requestDeviceId,
+								runtimeMode,
+								taintedLabels: currentTaintLabels,
+								payload: {
+									runId,
+									status: params.status,
+									...(params.errorMessage ? { errorMessage: params.errorMessage.slice(0, 1000) } : {}),
+									toolCallsCount: Math.max(0, Math.trunc(params.toolCallsCount)),
+									iterations: Math.max(0, Math.trunc(params.iterations)),
+								},
+								sessionWideWs: true,
+							});
+						}
+					});
+				} catch (runFinishErr: unknown) {
+					request.log.warn(
+						{ err: runFinishErr, organizationId, sessionId: effectiveSessionId, runId },
+						"[agentChatRoutes] Failed to finalize copilot_event_log run",
+					);
+				}
+			};
 
 			const privacyContext = {
 				organizationId,
@@ -930,6 +1197,22 @@ export async function registerAgentChatRoutes(
 				reply.raw.setHeader("X-Accel-Buffering", "no");
 				reply.raw.flushHeaders?.();
 
+				await startTrackedRun();
+				if (!reply.raw.writableEnded) {
+					reply.raw.write(
+						formatSseMessage("run_started", {
+							runId,
+							sessionId: effectiveSessionId,
+							runtimeMode,
+						}),
+					);
+				}
+
+				let sseRunStatus: "completed" | "failed" | "cancelled" = "completed";
+				let sseToolCallsCount = 0;
+				let sseIterations = 0;
+				let sseErrorMessage: string | undefined;
+
 				try {
 					const harnessResult = await runWithAiPrivacyContext(privacyContext, () =>
 						runAgentHarness({
@@ -948,6 +1231,7 @@ export async function registerAgentChatRoutes(
 							somaticHistory: body.somaticHistory,
 							runtimeMode,
 							localDropzonePath: effectiveLocalDropzonePath,
+							...(sessionHasPersistedTaint ? { untrustedDataTainted: true } : {}),
 						},
 						runtimeMode,
 						previousRuntimeMode: hydratedContext.previousRuntimeMode,
@@ -979,6 +1263,54 @@ export async function registerAgentChatRoutes(
 						showTypingAnimation: effectiveShowTypingAnimation,
 						signal: abortController.signal,
 						onEvent: (event: AgentHarnessEvent) => {
+							if (event.type === "tool_start" && effectiveSessionId) {
+								enqueueEventLogWrite(() =>
+									runWriteTx(async (tx) => {
+										await appendCopilotEventInTx(tx, {
+											organizationId,
+											sessionId: effectiveSessionId,
+											userId: doctorId ?? null,
+											eventType: "tool_call",
+											runId,
+											deviceId: requestDeviceId,
+											runtimeMode,
+											payload: {
+												callId: event.callId,
+												toolName: event.toolName ?? event.tool,
+												...(event.domain ? { domain: event.domain } : {}),
+												...(event.action ? { action: event.action } : {}),
+												args: event.args,
+											},
+											sessionWideWs: true,
+										});
+									}),
+								);
+							} else if (event.type === "tool_end" && effectiveSessionId) {
+								const curTaint = getSessionTaintLabels(effectiveSessionId);
+								enqueueEventLogWrite(() =>
+									runWriteTx(async (tx) => {
+										await appendCopilotEventInTx(tx, {
+											organizationId,
+											sessionId: effectiveSessionId,
+											userId: doctorId ?? null,
+											eventType: "tool_result",
+											runId,
+											deviceId: requestDeviceId,
+											runtimeMode,
+											taintedLabels: curTaint,
+											payload: {
+												callId: event.callId,
+												toolName: event.toolName ?? event.tool,
+												ok: event.ok !== false,
+												...(event.summaryRu ? { summary: event.summaryRu } : {}),
+												untrusted: curTaint.length > 0,
+												taintedLabels: curTaint,
+											},
+											sessionWideWs: true,
+										});
+									}),
+								);
+							}
 							if (!reply.raw.writableEnded) {
 								if (event.type === "tool_start") {
 									reply.raw.write(
@@ -1001,6 +1333,8 @@ export async function registerAgentChatRoutes(
 											tool: event.tool,
 											toolName: event.toolName ?? event.tool,
 											callId: event.callId,
+											args: event.args ?? {},
+											arguments: event.args ?? {},
 											result: event.result,
 											...(event.domain ? { domain: event.domain } : {}),
 											...(event.action ? { action: event.action } : {}),
@@ -1024,6 +1358,7 @@ export async function registerAgentChatRoutes(
 								} else if (event.type === "done") {
 									const donePayload = {
 										...event,
+										runId,
 										...(effectiveSessionId ? { sessionId: effectiveSessionId } : {}),
 										...(event.undoBatchId ? { undoBatchId: event.undoBatchId } : {}),
 									};
@@ -1037,6 +1372,11 @@ export async function registerAgentChatRoutes(
 					}),
 					);
 
+					sseToolCallsCount = harnessResult.toolCalls.length;
+					sseIterations = harnessResult.iterations;
+					if (harnessResult.aborted || abortController.signal.aborted) {
+						sseRunStatus = "cancelled";
+					}
 					await persistAssistantOutcome(harnessResult, "SSE");
 				} catch (err: unknown) {
 					const isPublicAiError =
@@ -1050,10 +1390,18 @@ export async function registerAgentChatRoutes(
 					const msg = isPublicAiError
 						? err.message
 						: "Не удалось выполнить запрос к ИИ-ассистенту. Повторите попытку.";
+					sseRunStatus = abortController.signal.aborted ? "cancelled" : "failed";
+					sseErrorMessage = msg;
 					if (!reply.raw.writableEnded) {
 						reply.raw.write(formatSseMessage("error", { error: msg }));
 					}
 				} finally {
+					await finishTrackedRun({
+						status: sseRunStatus,
+						toolCallsCount: sseToolCallsCount,
+						iterations: sseIterations,
+						errorMessage: sseErrorMessage,
+					});
 					if (!reply.raw.writableEnded) {
 						reply.raw.end();
 					}
@@ -1062,6 +1410,11 @@ export async function registerAgentChatRoutes(
 			}
 
 			// STANDARD JSON MODE
+			await startTrackedRun();
+			let jsonRunStatus: "completed" | "failed" | "cancelled" = "completed";
+			let jsonToolCallsCount = 0;
+			let jsonIterations = 0;
+			let jsonErrorMessage: string | undefined;
 			try {
 				const result = await runWithAiPrivacyContext(privacyContext, () =>
 					runAgentHarness({
@@ -1080,6 +1433,7 @@ export async function registerAgentChatRoutes(
 						somaticHistory: body.somaticHistory,
 						runtimeMode,
 						localDropzonePath: effectiveLocalDropzonePath,
+						...(sessionHasPersistedTaint ? { untrustedDataTainted: true } : {}),
 					},
 					runtimeMode,
 					previousRuntimeMode: hydratedContext.previousRuntimeMode,
@@ -1111,7 +1465,54 @@ export async function registerAgentChatRoutes(
 					showTypingAnimation: effectiveShowTypingAnimation,
 					signal: abortController.signal,
 					onEvent: (event: AgentHarnessEvent) => {
-						if (event.type === "confirmation_required") {
+						if (event.type === "tool_start" && effectiveSessionId) {
+							enqueueEventLogWrite(() =>
+								runWriteTx(async (tx) => {
+									await appendCopilotEventInTx(tx, {
+										organizationId,
+										sessionId: effectiveSessionId,
+										userId: doctorId ?? null,
+										eventType: "tool_call",
+										runId,
+										deviceId: requestDeviceId,
+										runtimeMode,
+										payload: {
+											callId: event.callId,
+											toolName: event.toolName ?? event.tool,
+											...(event.domain ? { domain: event.domain } : {}),
+											...(event.action ? { action: event.action } : {}),
+											args: event.args,
+										},
+										sessionWideWs: true,
+									});
+								}),
+							);
+						} else if (event.type === "tool_end" && effectiveSessionId) {
+							const curTaint = getSessionTaintLabels(effectiveSessionId);
+							enqueueEventLogWrite(() =>
+								runWriteTx(async (tx) => {
+									await appendCopilotEventInTx(tx, {
+										organizationId,
+										sessionId: effectiveSessionId,
+										userId: doctorId ?? null,
+										eventType: "tool_result",
+										runId,
+										deviceId: requestDeviceId,
+										runtimeMode,
+										taintedLabels: curTaint,
+										payload: {
+											callId: event.callId,
+											toolName: event.toolName ?? event.tool,
+											ok: event.ok !== false,
+											...(event.summaryRu ? { summary: event.summaryRu } : {}),
+											untrusted: curTaint.length > 0,
+											taintedLabels: curTaint,
+										},
+										sessionWideWs: true,
+									});
+								}),
+							);
+						} else if (event.type === "confirmation_required") {
 							const sessId = ensureSessionPersistedForConfirmation();
 							defaultCopilotActionManager.registerPending(
 								sessId,
@@ -1125,10 +1526,16 @@ export async function registerAgentChatRoutes(
 				}),
 				);
 
+				jsonToolCallsCount = result.toolCalls.length;
+				jsonIterations = result.iterations;
+				if (result.aborted || abortController.signal.aborted) {
+					jsonRunStatus = "cancelled";
+				}
 				const targetSessionId = effectiveSessionId;
 				await persistAssistantOutcome(result, "JSON");
 
 				return reply.code(200).send({
+					runId,
 					...(targetSessionId ? { sessionId: targetSessionId } : {}),
 					...(result.undoBatchId ? { undoBatchId: result.undoBatchId } : {}),
 					text: result.text,
@@ -1140,6 +1547,8 @@ export async function registerAgentChatRoutes(
 					tokenUsage: result.tokenUsage,
 				});
 			} catch (err: unknown) {
+				jsonRunStatus = abortController.signal.aborted ? "cancelled" : "failed";
+				jsonErrorMessage = err instanceof Error ? err.message : String(err);
 				if (
 					err instanceof AiByokKeyRequiredError ||
 					err instanceof AiQuotaExceededError ||
@@ -1155,6 +1564,13 @@ export async function registerAgentChatRoutes(
 				return reply.code(500).send({
 					error: "AgentExecutionError",
 					message: "Не удалось выполнить запрос к ИИ-ассистенту. Повторите попытку.",
+				});
+			} finally {
+				await finishTrackedRun({
+					status: jsonRunStatus,
+					toolCallsCount: jsonToolCallsCount,
+					iterations: jsonIterations,
+					errorMessage: jsonErrorMessage,
 				});
 			}
 		},

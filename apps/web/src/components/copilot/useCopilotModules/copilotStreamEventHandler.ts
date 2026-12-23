@@ -131,6 +131,7 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
 
   const completedToolKeys = new Set<string>();
   const startedToolKeys = new Set<string>();
+  const argsByCallId = new Map<string, Record<string, unknown>>();
   const liveSteps: CopilotLiveStep[] = [];
 
   const emitLiveSteps = () => {
@@ -200,22 +201,29 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
       const toolName = String(data.name || data.tool || "tool");
       const rawCallId = data.callId ?? data.call_id;
       const callId = rawCallId ? String(rawCallId) : `${toolName}-${Date.now()}`;
+      const toolArgs: Record<string, unknown> = isPlainRecord(data.args)
+        ? data.args
+        : isPlainRecord(data.arguments)
+          ? data.arguments
+          : {};
+      if (rawCallId && Object.keys(toolArgs).length > 0) {
+        argsByCallId.set(String(rawCallId), toolArgs);
+      }
       const dedupeKey = rawCallId ? String(rawCallId) : toolName;
-      if (event === "tool_call_started" && startedToolKeys.has(dedupeKey)) {
+      if ((event === "tool_call_started" || event === "tool_start") && startedToolKeys.has(dedupeKey)) {
         return;
       }
       if (event === "tool_start" && startedToolKeys.has(toolName)) {
+        startedToolKeys.add(dedupeKey);
         setMessages((prev) =>
           prev.map((m) => (m.kind === "tool" && m.status === "running" && m.name === toolName && m.callId !== callId ? { ...m, callId } : m)),
         );
         return;
       }
       startedToolKeys.add(dedupeKey);
-      const toolArgs: Record<string, unknown> = isPlainRecord(data.args)
-        ? data.args
-        : isPlainRecord(data.arguments)
-          ? data.arguments
-          : {};
+      if (rawCallId) {
+        startedToolKeys.add(toolName);
+      }
       const evDomain = readOptionalStringProp(data, "domain") ?? readOptionalStringProp(toolArgs, "domain");
       const evAction = readOptionalStringProp(data, "action") ?? readOptionalStringProp(toolArgs, "action");
       const evSummaryRu = readOptionalStringProp(data, "summaryRu") ?? readOptionalStringProp(data, "descriptionRu");
@@ -277,11 +285,14 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
       const res = data.result;
       const resRec = isPlainRecord(res) ? res : null;
       const isOk = Boolean(data.ok !== false && data.status !== "failed" && resRec?.success !== false && resRec?.ok !== false);
-      const toolArgs: Record<string, unknown> = isPlainRecord(data.args)
+      const directToolArgs: Record<string, unknown> = isPlainRecord(data.args)
         ? data.args
         : isPlainRecord(data.arguments)
           ? data.arguments
           : {};
+      const cachedStartArgs = callId ? argsByCallId.get(callId) : undefined;
+      const toolArgs: Record<string, unknown> =
+        Object.keys(directToolArgs).length > 0 ? directToolArgs : (cachedStartArgs ?? {});
       const evDomain = readOptionalStringProp(data, "domain") ?? readOptionalStringProp(toolArgs, "domain");
       const evAction = readOptionalStringProp(data, "action") ?? readOptionalStringProp(toolArgs, "action");
       const explicitDurationMs =
@@ -414,16 +425,16 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
           useCopilotStore.getState().setActiveDiff({
             id: `diff-${Date.now()}`,
             title: "Правка файла на ПК",
-            targetEntity: String(toolArgs.path || toolArgs.filePath || "Файл на ПК"),
-            beforeText: String(toolArgs.target || ""),
-            afterText: String(toolArgs.replacement || ""),
+            targetEntity: String(toolArgs.targetFile || toolArgs.path || toolArgs.filePath || "Файл на ПК"),
+            beforeText: String(toolArgs.targetContent || toolArgs.target || ""),
+            afterText: String(toolArgs.replacementContent || toolArgs.replacement || ""),
             applied: true,
           });
         } else if (toolName.includes("write_clinical_file") || toolName.includes("write_file")) {
           useCopilotStore.getState().setActiveDiff({
             id: `diff-${Date.now()}`,
             title: "Запись файла на ПК",
-            targetEntity: String(toolArgs.path || toolArgs.filePath || "Файл на ПК"),
+            targetEntity: String(toolArgs.targetFile || toolArgs.path || toolArgs.filePath || "Файл на ПК"),
             beforeText: "Файл отсутствует или перезаписывается",
             afterText: typeof toolArgs.content === "string" ? toolArgs.content : JSON.stringify(toolArgs.content, null, 2),
             applied: true,

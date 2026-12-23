@@ -40,6 +40,12 @@ const OPEN_SURFACES = [
 	"cbct_viewer",
 	"voice_stenographer",
 	"new_appointment",
+	"knowledge_base",
+	"sanpin",
+	"telephony",
+	"egisz_remd",
+	"documents_studio",
+	"lab_order",
 ] as const;
 
 const VIEW_LABELS_RU: Record<(typeof TARGET_VIEWS)[number], string> = {
@@ -93,7 +99,17 @@ export const navigateCrmUiSchema = z
 		openSurface: z
 			.enum(OPEN_SURFACES)
 			.optional()
-			.describe("Открыть целевую поверхность/модалку (patient_card, cashbox, cbct_viewer, voice_stenographer, new_appointment)"),
+			.describe("Открыть целевую поверхность/студию (patient_card, cashbox, cbct_viewer, voice_stenographer, new_appointment, knowledge_base, sanpin, telephony, egisz_remd, documents_studio, lab_order)"),
+		articleSlug: z
+			.string()
+			.max(80)
+			.optional()
+			.describe("Слаг статьи или раздела для Базы знаний (например quick_start, schedule, cashbox, ai_copilot)"),
+		initialTab: z
+			.string()
+			.max(60)
+			.optional()
+			.describe("Начальная вкладка открываемой студии"),
 		scheduleDate: z
 			.string()
 			.regex(/^\d{4}-\d{2}-\d{2}$/, "Ожидается дата в формате ГГГГ-ММ-ДД")
@@ -119,6 +135,8 @@ export interface NavigateCrmUiResult {
 	readonly toothNumber?: number | undefined;
 	readonly subTab?: string | undefined;
 	readonly openSurface?: (typeof OPEN_SURFACES)[number] | undefined;
+	readonly articleSlug?: string | undefined;
+	readonly initialTab?: string | undefined;
 	readonly scheduleDate?: string | undefined;
 	readonly refreshQueries?: readonly string[] | undefined;
 	readonly message: string;
@@ -196,6 +214,12 @@ export async function handleNavigateCrmUi(
 	if (args.openSurface === "cbct_viewer") actionParts.push("просмотрщик снимков");
 	if (args.openSurface === "voice_stenographer") actionParts.push("голосовой стенограф");
 	if (args.openSurface === "new_appointment") actionParts.push("форма новой записи");
+	if (args.openSurface === "knowledge_base") actionParts.push("база знаний");
+	if (args.openSurface === "sanpin") actionParts.push("журнал автоклавирования");
+	if (args.openSurface === "telephony") actionParts.push("телефония");
+	if (args.openSurface === "egisz_remd") actionParts.push("реестр электронных документов");
+	if (args.openSurface === "documents_studio") actionParts.push("студия документов и согласий");
+	if (args.openSurface === "lab_order") actionParts.push("заказ в лабораторию");
 	if (args.scheduleDate) actionParts.push(`дата ${args.scheduleDate}`);
 
 	return {
@@ -207,6 +231,8 @@ export async function handleNavigateCrmUi(
 		...(args.toothNumber !== undefined ? { toothNumber: args.toothNumber } : {}),
 		...(args.subTab ? { subTab: args.subTab } : {}),
 		...(args.openSurface ? { openSurface: args.openSurface } : {}),
+		...(args.articleSlug ? { articleSlug: args.articleSlug } : {}),
+		...(args.initialTab ? { initialTab: args.initialTab } : {}),
 		...(args.scheduleDate ? { scheduleDate: args.scheduleDate } : {}),
 		...(args.refreshQueries && args.refreshQueries.length > 0
 			? { refreshQueries: args.refreshQueries }

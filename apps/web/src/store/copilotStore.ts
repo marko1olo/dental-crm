@@ -738,7 +738,7 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 		const toolName = isReplace ? "replace_file_content" : "write_clinical_file";
 		const args = isReplace
 			? { targetFile: diff.targetEntity, targetContent: diff.beforeText, replacementContent: diff.afterText }
-			: { filePath: diff.targetEntity, content: diff.afterText };
+			: { targetFile: diff.targetEntity, content: diff.afterText };
 		const fileLabel = diff.targetEntity.split(/[/\\]/).pop() || diff.targetEntity;
 		try {
 			const res = await executeRemoteAgentAction({

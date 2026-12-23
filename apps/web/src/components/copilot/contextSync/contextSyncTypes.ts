@@ -1,3 +1,5 @@
+import type { ActiveSurfaceSnapshot } from "../../../store/appStoreModules/types";
+
 export interface ClinicalEmkSnapshot {
 	complaints?: string | undefined;
 	anamnesis?: string | undefined;
@@ -40,6 +42,8 @@ export interface CopilotUiContext {
 	todayDateKey?: string | undefined;
 	/** Compact summary of today's appointments in clinic timezone */
 	todayScheduleSummary?: string | undefined;
+	/** Currently open modal / studio surface snapshot */
+	activeSurfaceSnapshot?: ActiveSurfaceSnapshot | undefined;
 	/** Active tooth statuses/pathologies map (e.g. { "36": "treatment", "16": "planned" }) */
 	toothFormula?: Record<string, string> | undefined;
 	/** Active diagnoses by tooth code (e.g. { "36": "K02.1 Кариес дентина (глубокий)" }) */

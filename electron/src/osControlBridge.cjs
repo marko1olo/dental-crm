@@ -6,6 +6,7 @@
  * (`win32DesktopWorker.cjs`), hard PID protection, and Cyrillic-safe clipboard typing.
  */
 
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -298,15 +299,32 @@ function createOsControlBridge(deps = {}) {
 			await fs.promises.writeFile(savedPath, pngBuffer);
 		}
 
+		const sha256 = crypto.createHash("sha256").update(pngBuffer).digest("hex");
+		let dataUriThumbnail;
+		if (params.includeThumbnail === true && el?.nativeImage?.createFromBuffer) {
+			const img = el.nativeImage.createFromBuffer(pngBuffer);
+			if (!img.isEmpty()) {
+				const size = img.getSize();
+				const thumb = size.width > 1024 ? img.resize({ width: 1024 }) : img;
+				const jpegBuf = thumb.toJPEG(72);
+				if (jpegBuf.length <= 150 * 1024) {
+					dataUriThumbnail = `data:image/jpeg;base64,${jpegBuf.toString("base64")}`;
+				}
+			}
+		}
+
 		return {
 			ok: true,
 			source,
 			width,
 			height,
 			screenIndex,
+			bytes: pngBuffer.length,
 			sizeBytes: pngBuffer.length,
+			sha256,
+			filePath: savedPath,
 			savedPath,
-			dataUriThumbnail: pngBuffer.length <= 2 * 1024 * 1024 ? `data:image/png;base64,${pngBuffer.toString("base64")}` : null,
+			...(dataUriThumbnail ? { dataUriThumbnail } : {}),
 		};
 	}
 

@@ -135,6 +135,14 @@ export function isSessionUntrustedTainted(
 	return sessionTaintMap.has(sessionId);
 }
 
+export function getSessionTaintLabels(sessionId: string | undefined): string[] {
+	if (!sessionId) {
+		return [];
+	}
+	const entry = sessionTaintMap.get(sessionId);
+	return entry ? [...entry.labels] : [];
+}
+
 export function clearSessionUntrustedTaint(sessionId: string | undefined): void {
 	if (!sessionId) {
 		return;

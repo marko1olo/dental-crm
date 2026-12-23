@@ -1075,6 +1075,67 @@ export function modelForbidsTemperature(model?: string | null): boolean {
 export interface BuildChatPayloadOptions {
 	readonly baseUrl?: string | undefined;
 	readonly supportsStreamIncludeUsage?: boolean | undefined;
+	readonly supportsStrictTools?: boolean | undefined;
+}
+
+/**
+ * Determines whether the target provider/model endpoint natively accepts
+ * OpenAI's `tools[].function.strict: true` structured schema flag.
+ * Non-OpenAI endpoints (Gemini OpenAI-compat, Ollama, YandexGPT, GigaChat,
+ * OpenRouter `:free`, Groq) can reject or degrade when `strict: true` is sent.
+ */
+export function supportsStrictToolCalling(
+	targetModel: string,
+	provider?: string,
+	baseUrl?: string,
+	explicitOverride?: boolean,
+): boolean {
+	if (typeof explicitOverride === "boolean") {
+		return explicitOverride;
+	}
+	const prov = (provider ?? "").trim().toLowerCase();
+	const lowerBase = (baseUrl ?? "").trim().toLowerCase();
+	const lowerModel = targetModel.trim().toLowerCase();
+
+	if (
+		isGeminiModel(targetModel) ||
+		isOpenRouterModel(targetModel) ||
+		isGroqModel(targetModel) ||
+		prov === "gemini" ||
+		prov === "google" ||
+		prov === "ollama" ||
+		prov === "local_ollama" ||
+		prov === "yandexgpt" ||
+		prov === "yandex" ||
+		prov === "gigachat" ||
+		prov === "openrouter" ||
+		prov === "groq" ||
+		lowerBase.includes("generativelanguage.googleapis.com") ||
+		lowerBase.includes("openrouter.ai") ||
+		lowerBase.includes("api.groq.com") ||
+		lowerBase.includes("11434") ||
+		lowerBase.includes("yandex") ||
+		lowerBase.includes("sberbank") ||
+		lowerBase.includes("gigachat")
+	) {
+		return false;
+	}
+
+	if (
+		prov === "openai" ||
+		lowerBase.includes("api.openai.com") ||
+		lowerBase.includes("openai.azure.com") ||
+		(!prov &&
+			!lowerBase &&
+			(lowerModel.startsWith("gpt-") ||
+				lowerModel.startsWith("o1") ||
+				lowerModel.startsWith("o3") ||
+				lowerModel.startsWith("o4")))
+	) {
+		return true;
+	}
+
+	return false;
 }
 
 /**
@@ -1122,7 +1183,27 @@ export function buildChatPayload(
 	if (params.response_format) payload.response_format = params.response_format;
 
 	if (params.tools && params.tools.length > 0) {
-		payload.tools = params.tools;
+		const allowStrict = supportsStrictToolCalling(
+			targetModel,
+			params.provider,
+			options?.baseUrl ?? params.baseUrl,
+			options?.supportsStrictTools,
+		);
+		payload.tools = params.tools.map((tool) => {
+			if (!tool || typeof tool !== "object" || !tool.function) {
+				return tool;
+			}
+			const { strict: _prevStrict, ...fnRest } = tool.function as {
+				strict?: boolean | undefined;
+				name: string;
+				description?: string | undefined;
+				parameters?: Record<string, unknown> | undefined;
+			};
+			return {
+				...tool,
+				function: allowStrict ? { ...fnRest, strict: true } : fnRest,
+			};
+		});
 		payload.tool_choice = params.tool_choice ?? "auto";
 	}
 

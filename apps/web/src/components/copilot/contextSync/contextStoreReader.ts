@@ -2,6 +2,7 @@ import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz, getClinicTodayYmd, isValidIa
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { useVisitStore } from "../../../store/visitStore";
+import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
 import { loadStoredTeethData } from "../../odontogram/odontogramStorage";
 import { type Clinical043Snapshot, type CopilotUiContext, getCanonicalViewName } from "./contextSyncTypes";
 import { formatCopilotUiContextHeader } from "./contextHeaderFormatter";
@@ -37,14 +38,20 @@ export function getCurrentCopilotUiContext(): CopilotUiContext {
 	const patientId = patientStore.selectedPatientId ?? appStore.activePatientId ?? appStore.dashboard?.activeVisit?.patientId ?? null;
 	const activeVisitId = appStore.dashboard?.activeVisit?.id ?? null;
 
-	const rawClinicMode = appStore.dashboard?.clinicSettings?.clinicMode;
+	const rawSettings = appStore.dashboard?.clinicSettings;
+	const rawSettingsRec = isPlainRecord(rawSettings) ? rawSettings : undefined;
+	const rawClinicMode =
+		rawSettings?.profile?.mode ??
+		(rawSettingsRec ? readOptionalStringProp(rawSettingsRec, "clinicMode") : undefined);
 	const clinicMode = typeof rawClinicMode === "string" && rawClinicMode.trim().length > 0 ? rawClinicMode.trim() : undefined;
 	const isSoloDoctor = clinicMode === "solo_doctor";
 	const userRole = typeof appStore.selectedWorkspaceRole === "string" && appStore.selectedWorkspaceRole.trim().length > 0
 		? appStore.selectedWorkspaceRole.trim()
 		: undefined;
 
-	const rawTz = appStore.dashboard?.clinicSettings?.timezone;
+	const rawTz =
+		rawSettings?.profile?.timezone ??
+		(rawSettingsRec ? readOptionalStringProp(rawSettingsRec, "timezone") : undefined);
 	const clinicTimezone =
 		typeof rawTz === "string" && isValidIanaTimeZone(rawTz)
 			? rawTz.trim()
@@ -70,17 +77,36 @@ export function getCurrentCopilotUiContext(): CopilotUiContext {
 
 	let todayScheduleSummary: string | undefined = undefined;
 	const appointments = appStore.dashboard?.appointments;
+	const patientsById = new Map<string, string>();
+	if (Array.isArray(appStore.dashboard?.patients)) {
+		for (const patient of appStore.dashboard.patients) {
+			if (patient?.id && patient.fullName) {
+				patientsById.set(patient.id, patient.fullName);
+			}
+		}
+	}
 	if (Array.isArray(appointments) && appointments.length > 0) {
+		const readApptStart = (appt: (typeof appointments)[number]): string | undefined => {
+			if (!appt) return undefined;
+			if (typeof appt.startsAt === "string" && appt.startsAt) return appt.startsAt;
+			return isPlainRecord(appt) ? readOptionalStringProp(appt, "startAt") : undefined;
+		};
 		const todayItems = appointments.filter((appt) => {
-			if (!appt || !appt.startAt) return false;
-			const parsedMs = new Date(appt.startAt).getTime();
+			const startIso = readApptStart(appt);
+			if (!startIso) return false;
+			const parsedMs = new Date(startIso).getTime();
 			if (Number.isNaN(parsedMs)) return false;
 			return formatInClinicTz(parsedMs, clinicTimezone, "YYYY-MM-DD") === todayDateKey;
 		});
 		if (todayItems.length > 0) {
 			const sample = todayItems.slice(0, 5).map((appt) => {
-				const hhmm = formatInClinicTz(appt.startAt, clinicTimezone, "HH:mm");
-				const pLabel = appt.patientName || (appt.patientId ? `#${appt.patientId.slice(0, 8)}` : "пациент");
+				const startIso = readApptStart(appt) ?? "";
+				const hhmm = formatInClinicTz(startIso, clinicTimezone, "HH:mm");
+				const lookedUpName = appt.patientId ? patientsById.get(appt.patientId) : undefined;
+				const legacyApptName = isPlainRecord(appt)
+					? readOptionalStringProp(appt, "patientName")
+					: undefined;
+				const pLabel = lookedUpName || legacyApptName || (appt.patientId ? `#${appt.patientId.slice(0, 8)}` : "пациент");
 				return `${hhmm} ${pLabel} (${appt.status || "planned"})`;
 			});
 			todayScheduleSummary = `Сегодня (${todayDateKey}): ${todayItems.length} записей. Ближайшие: ${sample.join("; ")}`;
@@ -137,6 +163,8 @@ export function getCurrentCopilotUiContext(): CopilotUiContext {
 		}
 	}
 
+	const activeSurfaceSnapshot = appStore.activeSurfaceSnapshot ?? undefined;
+
 	return {
 		view: canonical.canonicalKey,
 		viewLabel: canonical.labelRu,
@@ -153,6 +181,7 @@ export function getCurrentCopilotUiContext(): CopilotUiContext {
 		clinicTimezone,
 		todayDateKey,
 		...(todayScheduleSummary ? { todayScheduleSummary } : {}),
+		...(activeSurfaceSnapshot ? { activeSurfaceSnapshot } : {}),
 		toothFormula: Object.keys(toothFormula).length > 0 ? toothFormula : undefined,
 		diagnosesByTooth: Object.keys(diagnosesByTooth).length > 0 ? diagnosesByTooth : undefined,
 		clinicalEmkContext: clinical043Context,

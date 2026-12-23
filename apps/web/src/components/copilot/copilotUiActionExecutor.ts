@@ -6,8 +6,10 @@
  */
 
 import { denteQueryClient } from "../../lib/queryClient";
-import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { emitClinicEvent, navigateToStudio, onClinicEvent } from "../../lib/clinicEventBus";
+import { navigateClinicHash } from "../../router/hashRouteBus";
 import { useAppStore } from "../../store/appStore";
+import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
 import { usePatientStore } from "../../store/patientStore";
 import { useVisitStore } from "../../store/visitStore";
 import { isAppView, type AppView } from "../../utils/routeUtils";
@@ -15,6 +17,110 @@ import type { PrimaryWorkspaceView } from "@dental/shared";
 import { isPlainRecord, readOptionalStringProp } from "../../utils/typeGuards";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { syncVisitStoreWithAction } from "./actionConfirm/actionConfirmStoreSync";
+
+let copilotUiSyncBridgeRegistered = false;
+
+/**
+ * Registers global subscribers for clinicEventBus refresh/navigation events emitted by
+ * Copilot tool side effects so zero events are dropped without subscribers (RT-AG-02).
+ */
+export function ensureCopilotUiSyncBridgeRegistered(): void {
+	if (copilotUiSyncBridgeRegistered) return;
+	copilotUiSyncBridgeRegistered = true;
+
+	onClinicEvent("soft-refresh", (detail) => {
+		const rec = isPlainRecord(detail) ? detail : undefined;
+		const source = typeof rec?.source === "string" ? rec.source.toLowerCase() : "";
+		void denteQueryClient.invalidateQueries({ queryKey: ["dashboard"] });
+		if (source.includes("billing") || source.includes("cashbox") || source.includes("payment")) {
+			void denteQueryClient.invalidateQueries({ queryKey: ["invoices"] });
+			void denteQueryClient.invalidateQueries({ queryKey: ["cashbox"] });
+		}
+		if (source.includes("document") || source.includes("consent")) {
+			void denteQueryClient.invalidateQueries({ queryKey: ["documents"] });
+			void denteQueryClient.invalidateQueries({ queryKey: ["documents-studio-patient"] });
+		}
+		if (source.includes("sanpin") || source.includes("inventory")) {
+			void denteQueryClient.invalidateQueries({ queryKey: ["sanpin"] });
+			void denteQueryClient.invalidateQueries({ queryKey: ["inventory"] });
+		}
+		if (source.includes("comms")) {
+			void denteQueryClient.invalidateQueries({ queryKey: ["communications"] });
+		}
+		if (source.includes("lead")) {
+			void denteQueryClient.invalidateQueries({ queryKey: ["leads"] });
+			void denteQueryClient.invalidateQueries({ queryKey: ["appointments"] });
+		}
+		if (source.includes("settings") || source.includes("catalog")) {
+			void denteQueryClient.invalidateQueries({ queryKey: ["clinicSettings"] });
+			void denteQueryClient.invalidateQueries({ queryKey: ["services"] });
+		}
+		if (source.includes("staff") || source.includes("analytics")) {
+			void denteQueryClient.invalidateQueries({ queryKey: ["staff"] });
+			void denteQueryClient.invalidateQueries({ queryKey: ["analytics"] });
+		}
+	});
+
+	onClinicEvent("patient:updated", (detail) => {
+		const rec = isPlainRecord(detail) ? detail : undefined;
+		const pid = typeof rec?.patientId === "string" ? rec.patientId : undefined;
+		void denteQueryClient.invalidateQueries({ queryKey: ["patients"] });
+		void denteQueryClient.invalidateQueries({ queryKey: ["dashboard"] });
+		if (pid) {
+			void denteQueryClient.invalidateQueries({ queryKey: ["patient", pid] });
+			void denteQueryClient.invalidateQueries({ queryKey: ["documents-studio-patient", pid] });
+		}
+	});
+
+	onClinicEvent("emk:updated", (detail) => {
+		const rec = isPlainRecord(detail) ? detail : undefined;
+		const pid = typeof rec?.patientId === "string" ? rec.patientId : undefined;
+		void denteQueryClient.invalidateQueries({ queryKey: ["visits"] });
+		void denteQueryClient.invalidateQueries({ queryKey: ["odontogram"] });
+		void denteQueryClient.invalidateQueries({ queryKey: ["documents"] });
+		if (pid) {
+			void denteQueryClient.invalidateQueries({ queryKey: ["patient", pid] });
+			void denteQueryClient.invalidateQueries({ queryKey: ["odontogram", pid] });
+			void denteQueryClient.invalidateQueries({ queryKey: ["clinicalNotes", pid] });
+			void denteQueryClient.invalidateQueries({ queryKey: ["documents-studio-patient", pid] });
+		} else {
+			void denteQueryClient.invalidateQueries({ queryKey: ["documents-studio-patient"] });
+		}
+	});
+
+	onClinicEvent("billing:refresh", (detail) => {
+		const rec = isPlainRecord(detail) ? detail : undefined;
+		const pid = typeof rec?.patientId === "string" ? rec.patientId : undefined;
+		void denteQueryClient.invalidateQueries({ queryKey: ["invoices"] });
+		void denteQueryClient.invalidateQueries({ queryKey: ["cashbox"] });
+		void denteQueryClient.invalidateQueries({ queryKey: ["billing"] });
+		if (pid) {
+			void denteQueryClient.invalidateQueries({ queryKey: ["patient", pid] });
+		}
+	});
+
+	onClinicEvent("desktop:new-appointment", (detail) => {
+		const rec = isPlainRecord(detail) ? detail : undefined;
+		const pid = typeof rec?.patientId === "string" ? rec.patientId : undefined;
+		const date = typeof rec?.date === "string" ? rec.date : undefined;
+		navigateToStudio({
+			kind: "quick_booking",
+			...(pid ? { patientId: pid } : {}),
+			...(date ? { slotIso: `${date}T10:00:00` } : {}),
+		});
+	});
+
+	onClinicEvent("clinical:open-radiology-viewer", (detail) => {
+		const rec = isPlainRecord(detail) ? detail : undefined;
+		const pid = typeof rec?.patientId === "string" ? rec.patientId : undefined;
+		useModalOrchestratorStore.getState().open({
+			kind: "cbct_direct",
+			...(pid ? { patientId: pid } : {}),
+		});
+	});
+}
+
+ensureCopilotUiSyncBridgeRegistered();
 
 export interface CopilotToolSideEffectInput {
 	readonly toolName: string;
@@ -77,6 +183,7 @@ function invalidatePatientScopedKeys(patientId: string, tracker: string[]): void
 		["odontogram", patientId],
 		["treatment-plans", patientId],
 		["clinicalNotes", patientId],
+		["documents-studio-patient", patientId],
 	];
 	for (const [prefix, id] of scoped) {
 		tracker.push(`${prefix}:${id}`);
@@ -98,6 +205,8 @@ function executeNavigateCrmUiAction(
 	const patientName = readOptionalStringProp(resultRec, "patientName");
 	const subTab = readOptionalStringProp(resultRec, "subTab");
 	const openSurface = readOptionalStringProp(resultRec, "openSurface");
+	const articleSlug = readOptionalStringProp(resultRec, "articleSlug");
+	const initialTab = readOptionalStringProp(resultRec, "initialTab") ?? subTab;
 	const scheduleDate = readOptionalStringProp(resultRec, "scheduleDate");
 	const toothNumber = readOptionalToothNumber(resultRec.toothNumber);
 
@@ -140,6 +249,12 @@ function executeNavigateCrmUiAction(
 				: rawTargetView === "scanner"
 					? "sterilization"
 					: undefined);
+		navigateClinicHash({
+			view: rawTargetView,
+			...(effectiveSubTab ? { subTab: effectiveSubTab } : {}),
+			...(patientId ? { patientId } : {}),
+			...(scheduleDate ? { date: scheduleDate } : {}),
+		});
 		emitClinicEvent("workspace:navigate", {
 			view: WORKSPACE_VIEW_ALIAS[rawTargetView],
 			...(effectiveSubTab ? { subTab: effectiveSubTab } : {}),
@@ -155,20 +270,32 @@ function executeNavigateCrmUiAction(
 
 	if (openSurface) {
 		openedSurface = openSurface;
+		const resolvedSurfacePatientId = patientId ?? appStore.activePatientId ?? undefined;
 		switch (openSurface) {
 			case "patient_card":
 			case "patient_card_modal":
-				emitClinicEvent("patient:open-card-modal", { patientId: patientId ?? appStore.activePatientId });
-				emittedEvents.push("patient:open-card-modal");
+				navigateToStudio({
+					kind: "patient_card",
+					mode: resolvedSurfacePatientId ? "edit" : "create",
+					...(resolvedSurfacePatientId ? { patientId: resolvedSurfacePatientId } : {}),
+				});
+				emittedEvents.push("studio:open:patient_card");
 				break;
 			case "cashbox":
-				emitClinicEvent("cashbox:open", { patientId: patientId ?? appStore.activePatientId });
-				emittedEvents.push("cashbox:open");
+				navigateToStudio({
+					kind: "cashbox",
+					...(resolvedSurfacePatientId ? { patientId: resolvedSurfacePatientId } : {}),
+				});
+				emitClinicEvent("cashbox:open", { patientId: resolvedSurfacePatientId });
+				emittedEvents.push("studio:open:cashbox", "cashbox:open");
 				break;
 			case "cbct_viewer":
 			case "radiology_viewer":
-				emitClinicEvent("clinical:open-radiology-viewer", { patientId: patientId ?? appStore.activePatientId });
-				emittedEvents.push("clinical:open-radiology-viewer");
+				useModalOrchestratorStore.getState().open({
+					kind: "cbct_direct",
+					...(resolvedSurfacePatientId ? { patientId: resolvedSurfacePatientId } : {}),
+				});
+				emittedEvents.push("studio:open:cbct_direct");
 				break;
 			case "voice_stenographer":
 			case "voice":
@@ -176,11 +303,60 @@ function executeNavigateCrmUiAction(
 				emittedEvents.push("voice:open");
 				break;
 			case "new_appointment":
-				emitClinicEvent("desktop:new-appointment", {
-					patientId: patientId ?? appStore.activePatientId,
-					...(scheduleDate ? { date: scheduleDate } : {}),
+				navigateToStudio({
+					kind: "quick_booking",
+					...(resolvedSurfacePatientId ? { patientId: resolvedSurfacePatientId } : {}),
+					...(scheduleDate ? { slotIso: `${scheduleDate}T10:00:00` } : {}),
 				});
-				emittedEvents.push("desktop:new-appointment");
+				emittedEvents.push("studio:open:quick_booking");
+				break;
+			case "knowledge_base":
+				navigateToStudio({
+					kind: "knowledge_base",
+					...(articleSlug || initialTab ? { initialTab: articleSlug ?? initialTab } : {}),
+				});
+				emittedEvents.push("studio:open:knowledge_base");
+				break;
+			case "sanpin": {
+				const sanpinTab =
+					initialTab === "autoclave" || initialTab === "kraft" || initialTab === "cleaning"
+						? initialTab
+						: undefined;
+				navigateToStudio({
+					kind: "sanpin",
+					...(sanpinTab ? { initialTab: sanpinTab } : {}),
+				});
+				emittedEvents.push("studio:open:sanpin");
+				break;
+			}
+			case "telephony":
+				navigateToStudio({ kind: "telephony" });
+				emittedEvents.push("studio:open:telephony");
+				break;
+			case "egisz_remd":
+				useModalOrchestratorStore.getState().open({
+					kind: "egisz_remd",
+					...(initialTab ? { initialTab } : {}),
+				});
+				emittedEvents.push("studio:open:egisz_remd");
+				break;
+			case "documents_studio":
+				navigateToStudio({
+					kind: "consents",
+					...(resolvedSurfacePatientId ? { patientId: resolvedSurfacePatientId } : {}),
+					...(initialTab ? { docId: initialTab } : {}),
+				});
+				emittedEvents.push("studio:open:documents_studio");
+				break;
+			case "lab_order":
+				useModalOrchestratorStore.getState().open({
+					kind: "lab_order",
+					payload: {
+						...(resolvedSurfacePatientId ? { patientId: resolvedSurfacePatientId } : {}),
+						...(initialTab ? { initialTab } : {}),
+					},
+				});
+				emittedEvents.push("studio:open:lab_order");
 				break;
 			default:
 				break;
@@ -429,7 +605,7 @@ export function executeCopilotToolSideEffects(
 				} else if (domain === "documents") {
 					emitClinicEvent("emk:updated", { patientId: crmPatientId });
 					emittedEvents.push("emk:updated");
-					invalidateKeys(["documents", "patients"], invalidatedKeys);
+					invalidateKeys(["documents", "documents-studio-patient", "patients"], invalidatedKeys);
 					if (crmPatientId) invalidatePatientScopedKeys(crmPatientId, invalidatedKeys);
 				} else if (domain === "inventory") {
 					emitClinicEvent("inventory:reload", undefined);

@@ -272,15 +272,21 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
   const [activeToolName, setActiveToolName] = useState<string | null>(null);
   const [liveSteps, setLiveSteps] = useState<CopilotLiveStep[]>([]);
   const streamAbortRef = useRef<AbortController | null>(null);
+  const activeRunIdRef = useRef<string | null>(null);
   const abortedByUserRef = useRef<boolean>(false);
 
   const handleStopStreaming = useCallback(() => {
     abortedByUserRef.current = true;
     streamAbortRef.current?.abort();
     streamAbortRef.current = null;
+    const runIdToStop = activeRunIdRef.current ?? undefined;
+    activeRunIdRef.current = null;
+    if (activeThreadId) {
+      void useCopilotStore.getState().stopActiveRun(activeThreadId, runIdToStop);
+    }
     setActiveToolName(null);
     setIsStreaming(false);
-  }, []);
+  }, [activeThreadId]);
 
   useEffect(() => {
     return () => {
@@ -420,6 +426,9 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
         setLiveSteps,
         setActiveDiff,
         addToolLog,
+        onRunStarted: (runId) => {
+          activeRunIdRef.current = runId;
+        },
         onUndoBatchDetected: (batch) => {
           registerUndoBatch({
             ...batch,
@@ -474,6 +483,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
           ...(ctxSnapshot.patientBirthDate ? { patientBirthDate: ctxSnapshot.patientBirthDate } : {}),
           ...(ctxSnapshot.activeDoctor ? { activeDoctor: ctxSnapshot.activeDoctor } : {}),
           ...(ctxSnapshot.todayScheduleSummary ? { todayScheduleSummary: ctxSnapshot.todayScheduleSummary } : {}),
+          ...(ctxSnapshot.activeSurfaceSnapshot ? { activeSurfaceSnapshot: ctxSnapshot.activeSurfaceSnapshot } : {}),
           ...(ctxSnapshot.toothFormula ? { toothFormula: ctxSnapshot.toothFormula } : {}),
           ...(ctxSnapshot.diagnosesByTooth ? { diagnosesByTooth: ctxSnapshot.diagnosesByTooth } : {}),
           ...(ctxSnapshot.clinicalEmkContext ? { clinicalEmkContext: ctxSnapshot.clinicalEmkContext } : {}),
@@ -505,6 +515,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
       if (streamAbortRef.current === abortController) {
         streamAbortRef.current = null;
       }
+      activeRunIdRef.current = null;
     }
     const completedSteps = finalizeLiveSteps(sseState.liveSteps);
     setLiveSteps([]);
@@ -598,15 +609,21 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
             prev.map((m) => (m.actionProposal?.id === actId ? { ...m, applied: true } : m)),
           );
         },
+        onUndoBatchDetected: (batch) => {
+          registerUndoBatch({
+            ...batch,
+            ...(ctxSnapshot.patientId ? { patientId: ctxSnapshot.patientId } : {}),
+            ...(ctxSnapshot.activeVisitId ? { visitId: ctxSnapshot.activeVisitId } : {}),
+          });
+        },
         onResumeAfterConfirm: async (summaryRu) => {
-          if (
-            !isStreaming &&
-            hasPendingPlanSteps(activePlanRef.current) &&
-            autoResumeCountRef.current < 3
-          ) {
+          if (!isStreaming && autoResumeCountRef.current < 3) {
             autoResumeCountRef.current += 1;
+            const hasRemainingPlan = hasPendingPlanSteps(activePlanRef.current);
             await handleSendMessage(
-              `Подтверждено и выполнено (${summaryRu}). Продолжи выполнение оставшихся шагов плана.`,
+              hasRemainingPlan
+                ? `Подтверждено и выполнено (${summaryRu}). Продолжи выполнение оставшихся шагов плана.`
+                : `Подтверждено и выполнено (${summaryRu}). Заверши задачу и кратко отчитайся врачу.`,
               { isAutoResume: true },
             );
           }

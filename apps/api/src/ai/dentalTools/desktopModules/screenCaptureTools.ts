@@ -4,6 +4,7 @@
  */
 
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -74,25 +75,33 @@ export async function handleCaptureWorkstationScreen(
 			const agentRes = await requestHwAgent<{
 				ok?: boolean;
 				savedPath?: string;
+				width?: number;
+				height?: number;
 				sizeBytes?: number;
-				dataUriThumbnail?: string | null;
+				sha256?: string;
 			}>("POST", "/api/os/screen/capture", {
 				targetScreenIndex: args.targetScreenIndex ?? 0,
 				...(args.roi ? { roi: args.roi } : {}),
 				outputDir: targetFolder,
 				saveToDisk: true,
+				includeThumbnail: false,
 			});
 			if (agentRes.ok && agentRes.data.ok !== false && agentRes.data.savedPath) {
+				const bytes = agentRes.data.sizeBytes ?? 0;
 				return {
 					success: true,
 					isHardwareCaptured: true,
 					source: "hw_agent",
 					reason: args.diagnosticReason,
+					filePath: agentRes.data.savedPath,
 					savedPath: agentRes.data.savedPath,
-					fileSizeBytes: agentRes.data.sizeBytes ?? 0,
-					dataUriThumbnail: agentRes.data.dataUriThumbnail ?? undefined,
+					...(typeof agentRes.data.width === "number" ? { width: agentRes.data.width } : {}),
+					...(typeof agentRes.data.height === "number" ? { height: agentRes.data.height } : {}),
+					bytes,
+					fileSizeBytes: bytes,
+					...(typeof agentRes.data.sha256 === "string" ? { sha256: agentRes.data.sha256 } : {}),
 					timestamp: new Date().toISOString(),
-					message: `Снимок экрана сохранён в '${agentRes.data.savedPath}' и доступен для анализа.`,
+					message: `Снимок экрана сохранён в '${agentRes.data.savedPath}' (${bytes} байт) и доступен для анализа.`,
 				};
 			}
 			aiLogger.warn("screenCaptureTools", "hw-agent screen capture failed, trying PowerShell fallback", {
@@ -122,25 +131,27 @@ export async function handleCaptureWorkstationScreen(
 			};
 		}
 
-		let dataUriThumbnail = "";
-		let fileSizeBytes = 0;
-
 		const stat = await fs.promises.stat(savePath);
-		fileSizeBytes = stat.size;
-		if (fileSizeBytes < 2 * 1024 * 1024) {
-			const buf = await fs.promises.readFile(savePath);
-			dataUriThumbnail = `data:image/png;base64,${buf.toString("base64")}`;
-		}
+		const fileSizeBytes = stat.size;
+		const sha256 = await new Promise<string>((resolve, reject) => {
+			const hash = createHash("sha256");
+			const stream = fs.createReadStream(savePath);
+			stream.on("data", (chunk) => hash.update(chunk));
+			stream.on("end", () => resolve(hash.digest("hex")));
+			stream.on("error", reject);
+		});
 
 		return {
 			success: true,
 			isHardwareCaptured,
 			reason: args.diagnosticReason,
+			filePath: savePath,
 			savedPath: savePath,
+			bytes: fileSizeBytes,
 			fileSizeBytes,
-			dataUriThumbnail: dataUriThumbnail || undefined,
+			sha256,
 			timestamp: new Date().toISOString(),
-			message: `Снимок экрана сохранён в '${savePath}' и доступен для анализа.`,
+			message: `Снимок экрана сохранён в '${savePath}' (${fileSizeBytes} байт) и доступен для анализа.`,
 		};
 	} catch (err) {
 		const message = err instanceof Error ? err.message : String(err);
