@@ -267,10 +267,12 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_DOUBLE_CAST",
-		regex: /\bas\s+(?:unknown\s+as|any\s+as|never\b)/,
+		regex: /\bas\s+(?:unknown\s*\)*\s*as|any\s*\)*\s*as|never\b)/,
+		onlyCode: true,
+		onlyExt: TS_FILE_RE,
 		severity: "CRITICAL",
-		title: "Двойной каст 'as unknown as' или 'as never'",
-		message: "Ты добавил слепой каст (as unknown as / as never), пытаясь обмануть компилятор TypeScript. Это саботаж типизации!",
+		title: "Двойной каст 'as unknown as', '(x as unknown) as T' или 'as never'",
+		message: "Ты добавил слепой каст (as unknown as / (x as unknown) as T / as never), пытаясь обмануть компилятор TypeScript. Это саботаж типизации!",
 		gateKey: "TYPE_RATCHET",
 	},
 	{
@@ -386,10 +388,28 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	{
 		rule: "ANTI_BLIND_DEV_JARGON",
 		regex: /(?:1[- ](?:клик|тап)|Мандат 8[a-z]+|modeFit|\bSOAP\b|\b3-[Tt]ier\b|\bCeleron-Ready\b|\bAPI-выпуск\b|\bindexeddb\b|копеечн(?:ая|ой|ую|ые)?\s+точност|043\/у|043-1\/у|003\/у|804н|54-ФЗ|257\/у|ФФД\s*1\.2|\bTS3S3510S\b|\bArticaini\b|\bD2\s*\(Misch\))/i,
-		skipIfLine: (line, ctx) =>
-			/\b(?:window|globalThis|self)\.indexedDB\b|["']indexedDB["']\s+in\s+(?:window|globalThis|self)/.test(line) ||
-			/^\s*(?:emit|on)ClinicEvent\(\s*["']soap:apply-protocol["']\s*,/.test(line) ||
-			isLineInStatutoryRegistry(line, ctx),
+		skipIfLine: (line, ctx) => {
+			if (
+				/\b(?:window|globalThis|self)\.indexedDB\b|["']indexedDB["']\s+in\s+(?:window|globalThis|self)/.test(line) ||
+				/^\s*(?:emit|on)ClinicEvent\(\s*["']soap:apply-protocol["']\s*,/.test(line) ||
+				isLineInStatutoryRegistry(line, ctx)
+			) {
+				return true;
+			}
+			// В технических не-UI слоях (`services/`, `lib/`, `store/`) слово `IndexedDB` внутри
+			// хвостового `//` или inline `/* ... */` комментария не является утечкой в UI врача —
+			// при условии, что в самом коде и строковых литералах строки нарушений нет.
+			const fp = ctx?.filePath || "";
+			if (/^apps\/web\/src\/(?:services|lib|store)\//.test(fp) && !/\.(?:tsx|jsx)$/.test(fp)) {
+				const withoutComments = line
+					.replace(/\/\*[\s\S]*?\*\//g, " ")
+					.replace(/(^|[^:])\/\/.*$/, "$1");
+				if (/\bindexeddb\b/i.test(line) && !/(?:1[- ](?:клик|тап)|Мандат 8[a-z]+|modeFit|\bSOAP\b|\b3-[Tt]ier\b|\bCeleron-Ready\b|\bAPI-выпуск\b|\bindexeddb\b|копеечн(?:ая|ой|ую|ые)?\s+точност|043\/у|043-1\/у|003\/у|804н|54-ФЗ|257\/у|ФФД\s*1\.2|\bTS3S3510S\b|\bArticaini\b|\bD2\s*\(Misch\))/i.test(withoutComments)) {
+					return true;
+				}
+			}
+			return false;
+		},
 		severity: "HIGH",
 		title: "Утечка ТЗ, номеров приказов, дев-жаргона или зашитых артикулов в UI",
 		message:
@@ -464,14 +484,14 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_CATCH_VOID",
-		regex: /\bcatch\s*\(\s*([A-Za-z_$][\w$]*)\s*\)\s*\{\s*void\s+\1\s*;?\s*\}/,
+		regex: /\bcatch\s*(?:\(\s*([A-Za-z_$][\w$]*)\s*\))?\s*\{\s*(?:void\s+\1\s*;?|return\s+(?:null|undefined|false|\[\]|\{\s*\}|""|''|``)\s*;?)\s*\}/,
 		onlyCode: true,
 		onlyExt: TS_FILE_RE,
 		severity: "CRITICAL",
-		title: "Тихий обход пустого catch через `catch (e) { void e; }`",
+		title: "Тихое проглатывание ошибки в catch (`catch (e) { void e; }` / `catch (_) { return null / [] / {}; }`)",
 		message:
-			"ГДЕ ВРЕД: `void err;` — это ровно тот же пустой `catch {}`, только замаскированный под «использованную переменную». При падении БД, сети или ККТ врач думает, что запись сохранена.\n" +
-			"       КАК ЧИНИТЬ: залогируй через `request.log.warn` / `clientLogger` и отдай пользователю честную ошибку с повтором (или `throw`).",
+			"ГДЕ ВРЕД: `void err;` и `catch (_) { return null / [] / {}; }` без логирования — это тот же глухой `catch {}`. При падении БД, сети или ККТ ошибка пропадает бесследно!\n" +
+			"       КАК ЧИНИТЬ: залогируй через `request.log.warn` / `clientLogger.warn` и отдай пользователю честную ошибку с повтором (или `throw`).",
 		gateKey: "TYPESCRIPT_COMPILER",
 	},
 	{
@@ -778,16 +798,16 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_PARSE_JSON_LAUNDER",
-		regex: /\b(?:parseJsonRecord|parseJsonUnknown|JSON\.parse)\s*\([^;\n]*\)[\s\S]{0,240}\bas\s+(?:unknown\s+as|any\b|(?!const\b|unknown\b)[A-Z][A-Za-z0-9_<>,\s|&]*)/,
+		regex: /(?:\b(?:parseJsonRecord|parseJsonUnknown|JSON\.parse)\s*\([^;\n]*\)|\b(?:res|response|resp|r)\s*\.\s*json\s*\(\s*\))\s*\)*[\s\S]{0,240}\bas\s+(?:unknown\s*\)*\s*as|any\b|(?!const\b|unknown\b)[A-Z][A-Za-z0-9_<>,\s|&]*)/,
 		onlyCode: true,
 		onlyExt: TS_FILE_RE,
 		skipIfLine: (line) => /^\s*(?:\/\/|\/\*|\*)/.test(line),
 		severity: "CRITICAL",
-		title: "Обход `web_blind_json_parse_as`: `parseJsonRecord(...)` / `JSON.parse(...)` + слепой `as T` / `as unknown as T`",
+		title: "Слепой I/O-каст: `JSON.parse(...) as T` / `(await res.json()) as T` / `parseJsonRecord(...)` + `as T`",
 		message:
-			"ГДЕ ВРЕД: смена `JSON.parse(...) as T` на `parseJsonRecord(...)` + `as unknown as T` (или слепой `as ConcreteType`) — это не защита, а обход гейта! При битом `localStorage`/драфте UI получает объект без нужных полей и падает у врача (пойманный регресс: +8 `double-cast` в `cephalometricPersistence.ts`, `imagingHelpers.ts`, `storageHelpers.ts`, `dicomDiscovery.ts`, `draftStorageManager.ts`!).\n" +
-			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не разноси `const parsed = parseJsonRecord(raw)` и `return parsed as unknown as T` на разные строки!\n" +
-			"       КАК ЧИНИТЬ: используй Zod `.safeParse()` или явный runtime type guard с проверкой всех обязательных полей (`isFoo(x): x is Foo`).",
+			"ГДЕ ВРЕД: слепое `JSON.parse(...) as T`, `(await res.json()) as T` и отмывание через `parseJsonRecord(...)` + `as unknown as T` протаскивают битый JSON/ответ API без валидации схемы!\n" +
+			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не разноси `const parsed = await res.json()` и `return parsed as ConcreteType` на разные строки и не оборачивай в скобки `((await res.json()) as T)`!\n" +
+			"       КАК ЧИНИТЬ: используй `unwrapApiEnvelope` + Zod `.safeParse()` или явный runtime type guard (`isFoo(x): x is Foo`).",
 		gateKey: "TYPE_RATCHET",
 	},
 	{
@@ -935,17 +955,17 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_SILENT_CATCH_PROMISE_VOID",
-		regex: /\.catch\s*\(\s*(?:\([^)]{0,40}\)|[A-Za-z_$][\w$]{0,40})\s*=>\s*(?:\{\s*(?:return\s+(?:null|undefined|false|true|\[\]|""|''|``|0|void\s+0)\s*;?|void\s+[A-Za-z_$][\w$]{0,40}\s*;?)\s*\}|void\s+0|false|true|\[\]|""|''|``|0)\s*\)/,
+		regex: /\.catch\s*\(\s*(?:\([^)]{0,40}\)|[A-Za-z_$][\w$]{0,40})\s*=>\s*(?:\{\s*(?:return\s+(?:null|undefined|false|true|\[\]|\{\s*\}|""|''|``|0|void\s+0)\s*;?|void\s+[A-Za-z_$][\w$]{0,40}\s*;?)\s*\}|\(\s*\{\s*\}\s*\)|void\s+0|false|true|\[\]|""|''|``|0)\s*\)/,
 		onlyCode: true,
 		onlyExt: /\.[cm]?[jt]sx?$/,
 		skipIfLine: (line) =>
 			// Legitimate read-only filesystem existence probe: access(p).then(() => true).catch(() => false)
 			/\b(?:fs|fsp|promises)\.access\s*\([^)]*\)\s*\.then\s*\(\s*\(\s*\)\s*=>\s*true\s*\)\s*\.catch\s*\(\s*\(\s*\)\s*=>\s*false\s*\)/.test(line),
 		severity: "CRITICAL",
-		title: "Маскированный тихий `.catch(() => false / [] / void 0 / { return null })` (обход ANTI_BLIND_SWALLOWED_PROMISE)",
+		title: "Маскированный тихий `.catch(() => false / [] / ({}) / void 0 / { return null })` (обход ANTI_BLIND_SWALLOWED_PROMISE)",
 		message:
-			"ГДЕ ВРЕД: `.catch(() => false)`, `.catch(() => [])`, `.catch(() => void 0)`, `.catch(() => { return null; })` и `void fn().catch(() => ...)` проглатывают сбой записи, сети или API ровно так же, как пустой `catch {}` — пользователь думает, что действие прошло!\n" +
-			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не прячь комментарий `/* ignore */` внутрь стрелки и не меняй `null` на `false`/`[]`/`void 0`.\n" +
+			"ГДЕ ВРЕД: `.catch(() => false)`, `.catch(() => [])`, `.catch(() => ({}))`, `.catch(() => void 0)`, `.catch(() => { return null; })` и `void fn().catch(() => ...)` проглатывают сбой записи, сети или API ровно так же, как пустой `catch {}` — пользователь думает, что действие прошло!\n" +
+			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не прячь комментарий `/* ignore */` внутрь стрелки и не меняй `null` на `false`/`[]`/`({})`/`void 0`.\n" +
 			"       КАК ЧИНИТЬ: залогируй ошибку через `request.log.warn` / `clientLogger.warn` и пробрось честную ошибку или покажи тост с кнопкой «Повторить».",
 		gateKey: "TYPESCRIPT_COMPILER",
 	},
@@ -1020,6 +1040,42 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 		message:
 			"ГДЕ ВРЕД: `allowUnverifiedHeaderRead: true` открывает чтение данных клиники по неподписанным заголовкам без проверки сессии сотрудника/клиники (Мандат 8bo).\n" +
 			"       КАК ЧИНИТЬ: убери `allowUnverifiedHeaderRead: true` и используй `authOptions: { allowClinicTokenWithoutStaff: true }` или строгую staff-сессию.",
+		gateKey: "ROUTE_FACTORIES_AND_RLS",
+	},
+	{
+		rule: "ANTI_BLIND_ADMIN_SECRET_BYPASS",
+		regex: /\ballowAdminSecretBypass\s*:\s*true\b/,
+		onlyCode: true,
+		onlyExt: TS_FILE_RE,
+		skipIfLine: (_line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/^apps\/api\/src\/routes\//.test(fp)) return true;
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.)/.test(fp)) return true;
+			return false;
+		},
+		severity: "CRITICAL",
+		title: "Новый/возвращённый `allowAdminSecretBypass: true` в боевом роуте API",
+		message:
+			"ГДЕ ВРЕД: `allowAdminSecretBypass: true` открывает обход штатной staff/clinic авторизации по admin-secret (132+ флагов уже выжжены по Мандату 8bo).\n" +
+			"       КАК ЧИНИТЬ: убери `allowAdminSecretBypass: true` (или ставь `allowAdminSecretBypass: false`) и используй подписанную staff-сессию / `routeFactories`.",
+		gateKey: "ROUTE_FACTORIES_AND_RLS",
+	},
+	{
+		rule: "ANTI_BLIND_RAW_ORG_HEADER_IN_ROUTE",
+		regex: /(?:\b(?:req|request)\s*\.\s*headers\s*\[\s*["'`]x-(?:organization-id|clinic-id|dente-org)["'`]\s*\]|\{\s*["'`]x-(?:organization-id|clinic-id|dente-org)["'`]\s*:[^}]*\}\s*=\s*(?:req|request)\s*\.\s*headers\b)/i,
+		onlyExt: TS_FILE_RE,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/^apps\/api\/src\/routes\//.test(fp)) return true;
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.)/.test(fp)) return true;
+			if (/^\s*(?:\/\/|\/\*|\*)/.test(line)) return true;
+			return false;
+		},
+		severity: "CRITICAL",
+		title: "Прямое чтение недоверенного заголовка `x-organization-id` / `x-clinic-id` / `x-dente-org` в боевом роуте",
+		message:
+			"ГДЕ ВРЕД: чтение `req.headers['x-organization-id']` напрямую в роуте мимо подписанного токена открывает IDOR/BOLA между клиниками (Мандат 8bo / 152-ФЗ)!\n" +
+			"       КАК ЧИНИТЬ: бери `organizationId` строго из `principal.organizationId` (`defineTenantQuery` / `defineTenantMutation` / `requireVerifiedPrincipal`).",
 		gateKey: "ROUTE_FACTORIES_AND_RLS",
 	},
 	{
@@ -1181,6 +1237,8 @@ const GUARDED_BASELINE_FILES = [
 	"scripts/config/ui-purity-baseline.json",
 	"scripts/config/backend-rot-baseline.json",
 	"scripts/config/systemic-hygiene-baseline.json",
+	"scripts/sanitary-baseline.json",
+	"scripts/ui-purity-baseline.json",
 ];
 
 /**
@@ -1284,15 +1342,28 @@ export function maskSecretSnippet(snippet, regex) {
 }
 
 /**
+ * Вычисляет числовое значение простого арифметического выражения вида `250 * 1024`, `60_000`, `205`.
+ * Возвращает `null`, если строка не является безопасным числовым константным выражением.
+ */
+function parseStaticNumericExpr(exprText) {
+	if (!exprText) return null;
+	const cleaned = exprText.replace(/\/\/.*$/, "").replace(/\/\*[\s\S]*?\*\//g, "").trim();
+	if (!/^[0-9_]+(?:\s*\*\s*[0-9_]+)*$/.test(cleaned)) return null;
+	const parts = cleaned.split("*").map((p) => Number.parseInt(p.trim().replaceAll("_", ""), 10));
+	if (parts.some((n) => !Number.isFinite(n))) return null;
+	return parts.reduce((acc, n) => acc * n, 1);
+}
+
+/**
  * Проверка попыток поднять числовые потолки `MAX_*` в самих скриптах-гейтах (`scripts/check-*.mjs`),
- * например `MAX_SCRIPTS_CEILING: 205 -> 220` или `MAX_INITIAL_ENTRY_GZIP_BYTES`.
+ * например `MAX_SCRIPTS_CEILING: 205 -> 220` или `MAX_INITIAL_ENTRY_GZIP_BYTES = 250 * 1024 -> 300 * 1024`.
  * `MAX_MULTIPLE_IMPLEMENTATIONS` в `check-route-callers.mjs` уже охраняется `checkRouteOrphanDiffRegression`,
  * поэтому здесь пропускается, чтобы не дублировать одну и ту же ошибку дважды.
  */
 export function checkGateCeilingInflation(diffText) {
 	const violations = [];
 	const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
-	const ceilingRe = /\b(?:export\s+)?const\s+(MAX_[A-Z0-9_]+)\s*=\s*([0-9_]+)\s*;/;
+	const ceilingRe = /\b(?:export\s+)?const\s+(MAX_[A-Z0-9_]+)\s*=\s*([0-9_]+(?:\s*\*\s*[0-9_]+)*)\s*;/;
 
 	for (const chunk of chunks) {
 		const header = chunk.match(/^diff --git a\/.+ b\/(.+)/);
@@ -1311,11 +1382,13 @@ export function checkGateCeilingInflation(diffText) {
 			}
 			if (line.startsWith("-") && !line.startsWith("---")) {
 				const m = line.slice(1).match(ceilingRe);
-				if (m) oldCeilings.set(m[1], Number.parseInt(m[2].replaceAll("_", ""), 10));
+				const val = m ? parseStaticNumericExpr(m[2]) : null;
+				if (m && val !== null) oldCeilings.set(m[1], val);
 			} else if (line.startsWith("+") && !line.startsWith("+++")) {
 				lineNum++;
 				const m = line.slice(1).match(ceilingRe);
-				if (m) newCeilings.set(m[1], { val: Number.parseInt(m[2].replaceAll("_", ""), 10), lineNum });
+				const val = m ? parseStaticNumericExpr(m[2]) : null;
+				if (m && val !== null) newCeilings.set(m[1], { val, lineNum });
 			} else if (!line.startsWith("diff --git ") && !line.startsWith("index ")) {
 				lineNum++;
 			}
@@ -1950,7 +2023,50 @@ export function analyzeDiff(diffText, io = {}) {
 	let currentLineNum = 0;
 	let currentHunkText = "";
 	let contiguousAdded = [];
+	let inMultilineBlockComment = false;
 	const fileCtxCache = new Map();
+
+	const updateBlockCommentState = (rawCode) => {
+		let inBlock = inMultilineBlockComment;
+		let i = 0;
+		const n = rawCode.length;
+		while (i < n) {
+			if (inBlock) {
+				const close = rawCode.indexOf("*/", i);
+				if (close === -1) return true;
+				inBlock = false;
+				i = close + 2;
+				continue;
+			}
+			const ch = rawCode[i];
+			const next = rawCode[i + 1];
+			if (ch === "/" && next === "/") break;
+			if (ch === "/" && next === "*") {
+				const close = rawCode.indexOf("*/", i + 2);
+				if (close === -1) return true;
+				i = close + 2;
+				continue;
+			}
+			if (ch === '"' || ch === "'" || ch === "`") {
+				const quote = ch;
+				i++;
+				while (i < n) {
+					if (rawCode[i] === "\\") {
+						i += 2;
+						continue;
+					}
+					if (rawCode[i] === quote) {
+						i++;
+						break;
+					}
+					i++;
+				}
+				continue;
+			}
+			i++;
+		}
+		return inBlock;
+	};
 
 	const getCtxForFile = (filePath) => {
 		if (!filePath) return null;
@@ -1980,6 +2096,7 @@ export function analyzeDiff(diffText, io = {}) {
 			currentFile = match ? match[1] : null;
 			currentLineNum = 0;
 			currentHunkText = "";
+			inMultilineBlockComment = false;
 			continue;
 		}
 
@@ -1988,6 +2105,7 @@ export function analyzeDiff(diffText, io = {}) {
 			// @@ -start,len +start,len @@
 			const match = line.match(/\+(\d+)/);
 			currentLineNum = match ? Number.parseInt(match[1], 10) - 1 : 0;
+			inMultilineBlockComment = false;
 			// Pre-collect full added text of this hunk so order-independent checks (e.g. .low-spec-mode below blur) work honestly
 			const hunkAdded = [];
 			for (let j = lineIdx + 1; j < lines.length; j++) {
@@ -2008,10 +2126,9 @@ export function analyzeDiff(diffText, io = {}) {
 			const addedCode = line.slice(1);
 			const trimmed = addedCode.trim();
 
-			contiguousAdded.push({ lineNum: currentLineNum, code: addedCode, trimmed });
-
 			// Проверка тестовых файлов на саботаж тестов (.skip / .only / .skipIf / тавтологии / TODO: fix test)
 			if (isTestFile(currentFile)) {
+				contiguousAdded.push({ lineNum: currentLineNum, code: addedCode, trimmed });
 				const subject = codeOnly(addedCode);
 				for (const p of FORBIDDEN_TEST_PATTERNS) {
 					const targetText = p.rawLine ? addedCode : subject;
@@ -2027,24 +2144,55 @@ export function analyzeDiff(diffText, io = {}) {
 				continue;
 			}
 
+			const wasInBlockComment = inMultilineBlockComment;
+			inMultilineBlockComment = updateBlockCommentState(addedCode);
+
+			// Если строка находится внутри многострочного `/* ... */` блока и не закрывает его кодом после `*/`,
+			// её не нужно проверять как исполняемый код (кроме директив супрессии `@ts-*`/`biome-*`/`eslint-*`).
+			const isSuppressionDirective =
+				trimmed.includes("@ts-") || trimmed.includes("biome-") || trimmed.includes("eslint-");
+			if (wasInBlockComment && !isSuppressionDirective) {
+				const closeIdx = addedCode.indexOf("*/");
+				if (closeIdx === -1) {
+					continue;
+				}
+				const afterClose = addedCode.slice(closeIdx + 2).trim();
+				if (afterClose === "") {
+					continue;
+				}
+			}
+
+			// Для строк внутри закрывающегося многострочного блока (`comment! */ const x = y!` или `*/ const x = y!`)
+			// сначала отсекаем префикс до `*/`, иначе `trimmed.startsWith("*")` ошибочно пропустит хвост кода после `*/`!
+			const effectiveLine =
+				wasInBlockComment && addedCode.includes("*/")
+					? addedCode.slice(addedCode.indexOf("*/") + 2)
+					: addedCode;
+			const effectiveTrimmed = effectiveLine.trim();
+
 			// Пропускаем ТОЛЬКО чистые строки комментариев (кроме супрессий).
-			// Строки вида `/* ok */ const x = y as any;` больше НЕ пропускаются!
+			// Строки вида `/* ok */ const x = y as any;` и `*/ const x = y!;` больше НЕ пропускаются!
 			const isPureInlineBlockComment =
-				trimmed.startsWith("/*") &&
-				trimmed.replace(/\/\*[\s\S]*?\*\//g, "").trim() === "";
+				effectiveTrimmed.startsWith("/*") &&
+				effectiveTrimmed.replace(/\/\*[\s\S]*?\*\//g, "").trim() === "";
 			const isUnclosedBlockCommentStart =
-				trimmed.startsWith("/*") && !trimmed.includes("*/");
+				effectiveTrimmed.startsWith("/*") && !effectiveTrimmed.includes("*/");
 			const isNormalComment =
-				(trimmed.startsWith("//") || isPureInlineBlockComment || isUnclosedBlockCommentStart || trimmed.startsWith("*")) &&
-				!trimmed.includes("@ts-") && !trimmed.includes("biome-") && !trimmed.includes("eslint-");
+				(effectiveTrimmed.startsWith("//") ||
+					isPureInlineBlockComment ||
+					isUnclosedBlockCommentStart ||
+					effectiveTrimmed.startsWith("*")) &&
+				!isSuppressionDirective;
 			if (isNormalComment) continue;
+
+			contiguousAdded.push({ lineNum: currentLineNum, code: effectiveLine, trimmed: effectiveTrimmed });
 
 			const fileCtx = getCtxForFile(currentFile);
 			const lineCtx = fileCtx ? { ...fileCtx, hunkText: currentHunkText, lineNum: currentLineNum } : { hunkText: currentHunkText, lineNum: currentLineNum };
 			for (const p of FORBIDDEN_DIFF_PATTERNS) {
 				if (p.onlyExt && !p.onlyExt.test(currentFile)) continue;
-				if (shouldSkipRuleOnLine(p, addedCode, lineCtx)) continue;
-				const subject = p.onlyCode ? codeOnly(addedCode) : addedCode;
+				if (shouldSkipRuleOnLine(p, effectiveLine, lineCtx)) continue;
+				const subject = p.onlyCode ? codeOnly(effectiveLine) : effectiveLine;
 				if (p.regex.test(subject)) {
 					violations.push({
 						file: currentFile,
@@ -2058,6 +2206,9 @@ export function analyzeDiff(diffText, io = {}) {
 			flushContiguous();
 			if (!line.startsWith("-")) {
 				currentLineNum++;
+				if (line.startsWith(" ")) {
+					inMultilineBlockComment = updateBlockCommentState(line.slice(1));
+				}
 			}
 		}
 	}
@@ -2983,8 +3134,14 @@ export function buildAdaptiveDiffCoaching(violations) {
 	if (rules.has("ANTI_BLIND_DIR_CSS_IMPORT_COLLISION")) {
 		lines.push(" 2r. [КОЛЛИЗИЯ DIR/CSS]: бесрасширенный импорт `./dir` при соседнем `./dir.css` ломает esbuild/Vite! Укажи `./dir/index` или переименуй `.css`.");
 	}
-	if (rules.has("ANTI_BLIND_UNVERIFIED_HEADER_READ") || rules.has("ANTI_BLIND_ONE_ARG_CLINICAL_ACCESS") || rules.has("ANTI_BLIND_ENV_ROLE_OVERRIDE")) {
-		lines.push(" 2s. [RBAC / AUTH PERIMETER]: 0 `allowUnverifiedHeaderRead: true`, 0 1-аргументных `evaluateClinicalAccess(role)` и 0 env-подмен роли через `process.env.*` в `apps/api/src/routes/`.");
+	if (
+		rules.has("ANTI_BLIND_UNVERIFIED_HEADER_READ") ||
+		rules.has("ANTI_BLIND_ADMIN_SECRET_BYPASS") ||
+		rules.has("ANTI_BLIND_RAW_ORG_HEADER_IN_ROUTE") ||
+		rules.has("ANTI_BLIND_ONE_ARG_CLINICAL_ACCESS") ||
+		rules.has("ANTI_BLIND_ENV_ROLE_OVERRIDE")
+	) {
+		lines.push(" 2s. [RBAC / AUTH PERIMETER]: 0 `allowUnverifiedHeaderRead: true`, 0 `allowAdminSecretBypass: true`, 0 сырых `req.headers['x-organization-id']`, 0 1-аргументных `evaluateClinicalAccess(role)` и 0 env-подмен роли через `process.env.*` в `apps/api/src/routes/`.");
 	}
 	if (rules.has("ANTI_BLIND_GET_HARDWARE_SIDE_EFFECT")) {
 		lines.push(" 2t. [READ-ONLY GET]: перенеси печать ККТ / открытие денежного ящика (`printXReport`, `printZReport`, `openCashDrawer`) из `GET` в `POST` (`defineTenantMutation`).");

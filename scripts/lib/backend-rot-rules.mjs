@@ -327,7 +327,24 @@ export function scanBackendRotAst(filePath, content) {
 				...ctx,
 				insideTxScope: introducesTxParam || ctx.insideTxScope,
 				dbShadowed: shadowsDb ? true : introducesTxParam ? false : ctx.dbShadowed,
+				isoStringVars: new Set(ctx.isoStringVars || []),
+				constStringVars: new Map(ctx.constStringVars || []),
 			};
+		}
+
+		// Отслеживаем локальные константы вида `const iso = d.toISOString()` и `const lock = "update"`
+		// внутри текущей области видимости, чтобы обход через промежуточную переменную не скрывал rot.
+		if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+			const init = node.initializer;
+			if (
+				ts.isCallExpression(init) &&
+				ts.isPropertyAccessExpression(init.expression) &&
+				init.expression.name.text === "toISOString"
+			) {
+				nextCtx.isoStringVars?.add(node.name.text);
+			} else if (ts.isStringLiteralLike(init) || ts.isNoSubstitutionTemplateLiteral(init)) {
+				nextCtx.constStringVars?.set(node.name.text, init.text);
+			}
 		}
 
 		if (ts.isCallExpression(node)) {
@@ -501,18 +518,28 @@ export function scanBackendRotAst(filePath, content) {
 				}
 			}
 
-			// 3. `.toISOString().slice(0, 10)` / `.substring(0, 10)` / `.split("T")[0]` in route/service/db business logic
+			// 3. `.toISOString().slice(0, 10)` / `.substring(0, 10)` / `.substr(0, 10)` / `.slice(0, 7)` / `.split("T")[0]`
+			// включая случай, когда `.toISOString()` сохранили в промежуточную переменную (`const iso = new Date().toISOString(); iso.slice(0, 10)`).
 			if (isUtcDatePath && ts.isPropertyAccessExpression(callee)) {
 				const prop = callee.name.text;
 				const innerCall = callee.expression;
-				if (
+				const isDirectIsoCall =
 					ts.isCallExpression(innerCall) &&
 					ts.isPropertyAccessExpression(innerCall.expression) &&
-					innerCall.expression.name.text === "toISOString"
-				) {
+					innerCall.expression.name.text === "toISOString";
+				const isTrackedIsoVar =
+					ts.isIdentifier(innerCall) &&
+					nextCtx.isoStringVars &&
+					nextCtx.isoStringVars.has(innerCall.text);
+				if (isDirectIsoCall || isTrackedIsoVar) {
 					const fullText = getChainText(node);
+					const arg0 = node.arguments[0]?.getText(sf)?.trim();
+					const arg1 = node.arguments[1]?.getText(sf)?.trim();
 					if (
-						((prop === "slice" || prop === "substring") && node.arguments.length === 2 && node.arguments[0]?.getText(sf) === "0" && node.arguments[1]?.getText(sf) === "10") ||
+						((prop === "slice" || prop === "substring" || prop === "substr") &&
+							node.arguments.length === 2 &&
+							arg0 === "0" &&
+							(arg1 === "10" || arg1 === "7")) ||
 						(prop === "split" && node.arguments[0]?.getText(sf)?.includes("T"))
 					) {
 						push("utc_date_slice_shift", node.getStart(sf), fullText);
@@ -520,21 +547,28 @@ export function scanBackendRotAst(filePath, content) {
 				}
 			}
 
-			// 3b. Drizzle `.for("update")` / `.for("no key update")` without `.orderBy(...)` in the chain
+			// 3b. Drizzle `.for("update")` / `.for('update')` / `.for("no key update")` (включая переменную `const lock = "update"` и многострочные цепочки) без `.orderBy(...)`
 			if (
 				ts.isPropertyAccessExpression(callee) &&
 				callee.name.text === "for" &&
-				node.arguments.length >= 1 &&
-				ts.isStringLiteralLike(node.arguments[0]) &&
-				/\bupdate\b/i.test(node.arguments[0].text)
+				node.arguments.length >= 1
 			) {
-				let outer = node;
-				while (outer.parent && (ts.isPropertyAccessExpression(outer.parent) || ts.isCallExpression(outer.parent))) {
-					outer = outer.parent;
+				const lockArg = node.arguments[0];
+				let lockMode = null;
+				if (ts.isStringLiteralLike(lockArg) || ts.isNoSubstitutionTemplateLiteral(lockArg)) {
+					lockMode = lockArg.text;
+				} else if (ts.isIdentifier(lockArg) && nextCtx.constStringVars?.has(lockArg.text)) {
+					lockMode = nextCtx.constStringVars.get(lockArg.text);
 				}
-				const chainTxt = getChainText(outer);
-				if (/\.\s*(?:from|select|selectDistinct)\s*\(/.test(chainTxt) && !/\.\s*orderBy\s*\(/.test(chainTxt)) {
-					push("drizzle_for_update_without_order", node.getStart(sf), chainTxt);
+				if (lockMode && /\bupdate\b/i.test(lockMode)) {
+					let outer = node;
+					while (outer.parent && (ts.isPropertyAccessExpression(outer.parent) || ts.isCallExpression(outer.parent))) {
+						outer = outer.parent;
+					}
+					const chainTxt = getChainText(outer);
+					if (/\.\s*(?:from|select|selectDistinct)\s*\(/.test(chainTxt) && !/\.\s*orderBy\s*\(/.test(chainTxt)) {
+						push("drizzle_for_update_without_order", node.getStart(sf), chainTxt);
+					}
 				}
 			}
 
@@ -710,7 +744,7 @@ export function scanBackendRotAst(filePath, content) {
 			}
 		}
 
-		// 6d. [NEW] Blind `request.body/params/query as T` or `JSON.parse(...) as T` on I/O boundaries
+		// 6d. [NEW] Blind `request.body/params/query as T`, `(await res.json()) as T` or `JSON.parse(...) as T` on I/O boundaries
 		if (
 			isRouteOrService &&
 			(ts.isAsExpression(node) || ts.isTypeAssertionExpression(node))
@@ -720,17 +754,25 @@ export function scanBackendRotAst(filePath, content) {
 				(ts.isTypeReferenceNode(typeNode) && typeNode.typeName.getText(sf) === "const") ||
 				typeNode.kind === ts.SyntaxKind.UnknownKeyword;
 			if (!isConstOrUnknown) {
-				const exprTxt = getChainText(node.expression);
+				let innerExpr = node.expression;
+				while (innerExpr && ts.isParenthesizedExpression(innerExpr)) {
+					innerExpr = innerExpr.expression;
+				}
+				if (innerExpr && ts.isAwaitExpression(innerExpr)) {
+					innerExpr = innerExpr.expression;
+				}
+				const exprTxt = getChainText(innerExpr);
 				if (
 					/^(?:request|req)\s*\.\s*(?:body|params|query)(?:\b|$)/.test(exprTxt) ||
-					/^JSON\s*\.\s*parse\s*\(/.test(exprTxt)
+					/^JSON\s*\.\s*parse\s*\(/.test(exprTxt) ||
+					/^(?:res|response|resp)\s*\.\s*json\s*\(\s*\)$/.test(exprTxt)
 				) {
 					push("unvalidated_req_input_cast", node.getStart(sf), getChainText(node));
 				}
 			}
 		}
 
-		// 7. Raw float money arithmetic (* 100 / 100 / * 0.01) on financial variables in money domains
+			// 7. Raw float money arithmetic (* 100 / 100 / * 0.01) on financial variables in money domains
 		if (
 			isMoneyDomain &&
 			ts.isBinaryExpression(node) &&
@@ -752,8 +794,9 @@ export function scanBackendRotAst(filePath, content) {
 				(node.operatorToken.kind === ts.SyntaxKind.SlashToken && rightTxt === "100n") ||
 				(node.operatorToken.kind === ts.SyntaxKind.AsteriskToken && (rightTxt === "100n" || leftTxt === "100n"));
 			const isScaleConst =
-				(node.operatorToken.kind === ts.SyntaxKind.SlashToken && rightTxt === "100") ||
-				(node.operatorToken.kind === ts.SyntaxKind.AsteriskToken && (rightTxt === "100" || rightTxt === "0.01" || leftTxt === "100" || leftTxt === "0.01")) ||
+				(node.operatorToken.kind === ts.SyntaxKind.SlashToken && /^(?:100(?:\.0+)?)$/.test(rightTxt)) ||
+				(node.operatorToken.kind === ts.SyntaxKind.AsteriskToken &&
+					(/^(?:100(?:\.0+)?|0?\.010*)$/.test(rightTxt) || /^(?:100(?:\.0+)?|0?\.010*)$/.test(leftTxt))) ||
 				isBigIntScale;
 			if (isScaleConst && MONEY_VAR_RE.test(getChainText(node))) {
 				let isPercentageRatio = false;
@@ -934,6 +977,8 @@ export function scanBackendRotAst(filePath, content) {
 		insideMutationTxWrapper: false,
 		insidePostCommitCallback: false,
 		dbShadowed: false,
+		isoStringVars: new Set(),
+		constStringVars: new Map(),
 	});
 	return findings;
 }

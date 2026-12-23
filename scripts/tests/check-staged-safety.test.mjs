@@ -27,6 +27,12 @@ import {
 	RAW_MONEY_MATH_RE,
 } from "../check-staged-safety.mjs";
 import { detectMatchingManifestoKeys } from "../manifests/failure-manifestos.mjs";
+import { scanBackendRotAst } from "../lib/backend-rot-rules.mjs";
+import {
+	evaluateSuperuserBypassHits,
+	scanSourceForSuperuserBypass,
+	scanSqlForUnsafeRlsPolicies,
+} from "../check-superuser-bypass.mjs";
 
 /** Собирает минимальный unified diff с одной добавленной строкой. */
 function diffWith(file, addedLine) {
@@ -1880,4 +1886,393 @@ test("Gates Inquisition (A-F): blocks dir/css collision, fake requisites/doctor 
 	assert.match(coaching, /RBAC \/ AUTH PERIMETER/);
 	assert.match(coaching, /READ-ONLY GET/);
 	assert.match(coaching, /ЧИСТОТА UI И БЛАНКОВ/);
+});
+
+test("Red-Team Iron Gate Hardening: allowAdminSecretBypass, raw x-organization-id, masked catch, I/O casts, ceiling expr inflation, and comment/IndexedDB FP fixes", () => {
+	// 1. New allowAdminSecretBypass: true & raw req.headers["x-organization-id"] in prod routes
+	assert.ok(
+		hits("apps/api/src/routes/patients/list.ts", "authOptions: { allowAdminSecretBypass: true },").includes(
+			"ANTI_BLIND_ADMIN_SECRET_BYPASS",
+		),
+		"New allowAdminSecretBypass: true in apps/api/src/routes/** MUST be blocked",
+	);
+	assert.deepEqual(
+		hits("apps/api/src/routes/patients/list.ts", "authOptions: { allowAdminSecretBypass: false },"),
+		[],
+		"allowAdminSecretBypass: false MUST pass cleanly",
+	);
+	assert.deepEqual(
+		hits("apps/api/src/security/unifiedAuthPerimeter.ts", "const allow = opts.allowAdminSecretBypass === true;"),
+		[],
+		"Auth perimeter module outside routes/ MUST pass cleanly",
+	);
+
+	assert.ok(
+		hits("apps/api/src/routes/billing/invoice.ts", 'const orgId = req.headers["x-organization-id"];').includes(
+			"ANTI_BLIND_RAW_ORG_HEADER_IN_ROUTE",
+		),
+		"Raw req.headers['x-organization-id'] in route MUST be blocked",
+	);
+	assert.ok(
+		hits("apps/api/src/routes/billing/invoice.ts", 'const { "x-organization-id": orgId } = request.headers;').includes(
+			"ANTI_BLIND_RAW_ORG_HEADER_IN_ROUTE",
+		),
+		"Destructured x-organization-id from request.headers in route MUST be blocked",
+	);
+	assert.deepEqual(
+		hits("apps/api/src/routes/billing/invoice.ts", "const orgId = principal.organizationId;"),
+		[],
+		"Reading principal.organizationId MUST pass cleanly",
+	);
+
+	// 2. Masked silent catch blocks & .catch(() => ({})) / .catch(() => undefined)
+	for (const badCatch of [
+		"try { save(); } catch (e) { void e; }",
+		"try { save(); } catch (_) { return null; }",
+		"try { save(); } catch { return []; }",
+		"try { save(); } catch (err) { return {}; }",
+		"try { save(); } catch { return undefined; }",
+	]) {
+		assert.ok(
+			hits("apps/api/src/services/sync.ts", badCatch).includes("ANTI_BLIND_CATCH_VOID"),
+			`Masked silent catch MUST be blocked: ${badCatch}`,
+		);
+	}
+	assert.ok(
+		hits("apps/web/src/services/api.ts", "fetch('/api/x').catch(() => ({}));").includes(
+			"ANTI_BLIND_SILENT_CATCH_PROMISE_VOID",
+		),
+		".catch(() => ({})) MUST be blocked",
+	);
+	assert.ok(
+		hits("apps/web/src/services/api.ts", "fetch('/api/x').catch(() => undefined);").includes(
+			"ANTI_BLIND_SWALLOWED_PROMISE",
+		),
+		".catch(() => undefined) MUST be blocked",
+	);
+	assert.deepEqual(
+		hits("apps/api/src/services/sync.ts", "try { save(); } catch (err) { request.log.warn({ err }, 'sync failed'); return null; }"),
+		[],
+		"Logged catch returning null MUST pass cleanly",
+	);
+
+	// 3. I/O casts: JSON.parse(...) as SomeType, (await res.json()) as SomeType, (x as unknown) as T
+	assert.ok(
+		hits("apps/web/src/services/api.ts", "const dto = (await res.json()) as PatientDto;").includes(
+			"ANTI_BLIND_PARSE_JSON_LAUNDER",
+		),
+		"(await res.json()) as PatientDto MUST be blocked",
+	);
+	assert.ok(
+		hits("apps/web/src/services/api.ts", "const data = JSON.parse(raw) as ClinicConfig;").includes(
+			"ANTI_BLIND_PARSE_JSON_LAUNDER",
+		),
+		"JSON.parse(raw) as ClinicConfig MUST be blocked",
+	);
+	assert.ok(
+		hits("apps/api/src/services/mapper.ts", "const target = (payload as unknown) as PatientRow;").includes(
+			"ANTI_BLIND_DOUBLE_CAST",
+		),
+		"Parenthesized double cast (payload as unknown) as T MUST be blocked",
+	);
+	assert.deepEqual(
+		hits("apps/web/src/services/api.ts", "const raw: unknown = await res.json(); const parsed = PatientDtoSchema.safeParse(raw);"),
+		[],
+		"Zod safeParse after res.json() MUST pass cleanly",
+	);
+
+	// 4. Baseline & MAX_* multiplicative expression inflation (e.g. 250 * 1024 -> 300 * 1024)
+	const exprCeilingInflation = [
+		"diff --git a/scripts/check-bundle-budget.mjs b/scripts/check-bundle-budget.mjs",
+		"--- a/scripts/check-bundle-budget.mjs",
+		"+++ b/scripts/check-bundle-budget.mjs",
+		"@@ -12,1 +12,1 @@",
+		"-export const MAX_INITIAL_ENTRY_GZIP_BYTES = 250 * 1024;",
+		"+export const MAX_INITIAL_ENTRY_GZIP_BYTES = 300 * 1024;",
+	].join("\n");
+	assert.equal(
+		checkGateCeilingInflation(exprCeilingInflation)[0]?.pattern?.rule,
+		"ANTI_BLIND_GATE_CEILING_INFLATION",
+		"Raising MAX_INITIAL_ENTRY_GZIP_BYTES (250 * 1024 -> 300 * 1024) MUST be blocked",
+	);
+	assert.deepEqual(
+		checkGateCeilingInflation(exprCeilingInflation.replace("300 * 1024", "220 * 1024")),
+		[],
+		"Lowering MAX_INITIAL_ENTRY_GZIP_BYTES (250 * 1024 -> 220 * 1024) MUST pass cleanly",
+	);
+
+	// 5. False Positive fix A: `!` inside multiline /* ... */ block comments vs real `foo! // comment`
+	const multilineCommentProseDiff = [
+		"diff --git a/apps/web/src/components/radiology/cbctMath.ts b/apps/web/src/components/radiology/cbctMath.ts",
+		"--- a/apps/web/src/components/radiology/cbctMath.ts",
+		"+++ b/apps/web/src/components/radiology/cbctMath.ts",
+		"@@ -1,0 +1,4 @@",
+		"+/*",
+		"+  Important CBCT geometry note!",
+		"+  Never invert axis!",
+		"+*/",
+	].join("\n");
+	assert.deepEqual(
+		analyzeDiff(multilineCommentProseDiff),
+		[],
+		"Exclamation marks in multiline /* ... */ prose comments MUST NOT false-positive as non-null assertion",
+	);
+	assert.ok(
+		hits("apps/web/src/components/radiology/cbctMath.ts", "const v = slice!; // important!").includes(
+			"ANTI_BLIND_NON_NULL",
+		),
+		"Real non-null assertion before trailing comment (`slice!; // important!`) MUST STILL be blocked",
+	);
+	const closingCommentWithRealBang = [
+		"diff --git a/apps/web/src/components/radiology/cbctMath.ts b/apps/web/src/components/radiology/cbctMath.ts",
+		"--- a/apps/web/src/components/radiology/cbctMath.ts",
+		"+++ b/apps/web/src/components/radiology/cbctMath.ts",
+		"@@ -1,0 +1,3 @@",
+		"+/*",
+		"+  note!",
+		"+*/ const v = slice!;",
+	].join("\n");
+	assert.ok(
+		analyzeDiff(closingCommentWithRealBang).some((v) => v.pattern.rule === "ANTI_BLIND_NON_NULL"),
+		"Real non-null assertion right after closing `*/` MUST STILL be blocked",
+	);
+
+	// 6. False Positive fix B: `IndexedDB` in JSDoc/comments of non-UI services/lib/store vs UI components & string literals
+	assert.deepEqual(
+		hits("apps/web/src/services/outbox/outboxQueue.ts", "export const DB_NAME = 'dente_outbox'; // stored in IndexedDB"),
+		[],
+		"Trailing comment mentioning IndexedDB in services/*.ts MUST pass cleanly",
+	);
+	assert.deepEqual(
+		hits("apps/web/src/store/syncStore.ts", "/* IndexedDB persistence mirror */ export const version = 1;"),
+		[],
+		"Inline block comment mentioning IndexedDB in store/*.ts MUST pass cleanly",
+	);
+	assert.ok(
+		hits("apps/web/src/services/outbox/outboxQueue.ts", 'const err = "Ошибка сохранения в IndexedDB";').includes(
+			"ANTI_BLIND_DEV_JARGON",
+		),
+		"String literal mentioning IndexedDB even in services/*.ts MUST STILL be blocked",
+	);
+	assert.ok(
+		hits("apps/web/src/components/settings/SyncCard.tsx", "export const x = 1; // IndexedDB").includes(
+			"ANTI_BLIND_DEV_JARGON",
+		),
+		"TSX UI component mentioning IndexedDB MUST STILL be blocked",
+	);
+});
+
+test("Red-Team Backend-Rot Hardening: single-quote/multiline/variable .for('update'), trx inside withTenantWriteCtx, indirect ISO slice, and parenthesized res.json() cast", () => {
+	// 1. Drizzle .for('update') with single quotes, multiline chain, and variable indirection
+	const badForUpdate = `
+		export async function lockRows(tx: any, orgId: string) {
+			const lockMode = 'update';
+			const a = await tx
+				.select()
+				.from(invoices)
+				.where(eq(invoices.organizationId, orgId))
+				.for('update');
+			const b = await tx
+				.select()
+				.from(payments)
+				.where(eq(payments.organizationId, orgId))
+				.for(lockMode);
+			return { a, b };
+		}
+	`;
+	const lockHits = scanBackendRotAst("apps/api/src/routes/billing/lock.ts", badForUpdate);
+	assert.equal(
+		lockHits.filter((f) => f.rule === "drizzle_for_update_without_order").length,
+		2,
+		"Both single-quote multiline .for('update') and variable .for(lockMode) without .orderBy() MUST be caught",
+	);
+
+	// Clean ordered .for('update') MUST pass
+	const cleanForUpdate = `
+		export async function lockRowsClean(tx: any, orgId: string) {
+			return tx
+				.select()
+				.from(invoices)
+				.where(eq(invoices.organizationId, orgId))
+				.orderBy(asc(invoices.id))
+				.for('update');
+		}
+	`;
+	assert.deepEqual(scanBackendRotAst("apps/api/src/routes/billing/lockClean.ts", cleanForUpdate), []);
+
+	// 2. Global db.insert/update/delete inside withTenantWriteCtx even when callback param is named `trx` (not `tx`)
+	const badTrxGlobalDb = `
+		export async function badMut(orgId: string) {
+			return withTenantWriteCtx(orgId, async (trx) => {
+				await db.insert(patients).values({ organizationId: orgId });
+				await db.update(patients).set({ archivedAt: null });
+				await db.delete(patients);
+				return trx;
+			});
+		}
+	`;
+	const dbHits = scanBackendRotAst("apps/api/src/services/patients/badMut.ts", badTrxGlobalDb);
+	assert.equal(
+		dbHits.filter((f) => f.rule === "tx_calls_global_db").length,
+		3,
+		"Global db.insert/update/delete inside withTenantWriteCtx(async (trx) => ...) MUST all be caught",
+	);
+
+	// 3. Indirect ISO date slice (`const iso = new Date().toISOString(); iso.slice(0, 10)`), `.slice(0, 7)`, `.substr(0, 10)`
+	const badIndirectUtc = `
+		export function getDateKeys() {
+			const iso = new Date().toISOString();
+			const day = iso.slice(0, 10);
+			const month = new Date().toISOString().slice(0, 7);
+			const alt = new Date().toISOString().substr(0, 10);
+			return { day, month, alt };
+		}
+	`;
+	const utcHits = scanBackendRotAst("apps/api/src/services/reports/dates.ts", badIndirectUtc);
+	assert.equal(
+		utcHits.filter((f) => f.rule === "utc_date_slice_shift").length,
+		3,
+		"Indirect iso.slice(0, 10), .slice(0, 7) and .substr(0, 10) MUST all be caught",
+	);
+
+	// 4. Parenthesized `(await res.json()) as T` and `amount * .01` / `amount / 100.0`
+	const badIoAndMoney = `
+		export async function parseAndCalc(res: Response, totalPriceKopecks: number) {
+			const dto = (await res.json()) as InvoiceDto;
+			const a = totalPriceKopecks / 100.0;
+			const b = totalPriceKopecks * .01;
+			return { dto, a, b };
+		}
+	`;
+	const ioMoneyHits = scanBackendRotAst("apps/api/src/services/billing/invoiceCalc.ts", badIoAndMoney);
+	assert.ok(
+		ioMoneyHits.some((f) => f.rule === "unvalidated_req_input_cast"),
+		"(await res.json()) as InvoiceDto MUST trigger unvalidated_req_input_cast",
+	);
+	assert.equal(
+		ioMoneyHits.filter((f) => f.rule === "floating_point_money_in_domain").length,
+		2,
+		"Float variants `/ 100.0` and `* .01` MUST both trigger floating_point_money_in_domain",
+	);
+
+	// Clean code MUST have 0 hits
+	const cleanIoAndMoney = `
+		export async function parseClean(res: Response, totalPriceKopecks: bigint) {
+			const raw: unknown = await res.json();
+			const parsed = InvoiceDtoSchema.safeParse(raw);
+			const today = formatDateIsoInTimeZone(new Date(), "Europe/Moscow");
+			return { parsed, today, totalPriceKopecks };
+		}
+	`;
+	assert.deepEqual(scanBackendRotAst("apps/api/src/services/billing/cleanInvoiceCalc.ts", cleanIoAndMoney), []);
+});
+
+test("Red-Team Superuser-Bypass & SQL RLS Hardening: GUC concat/template/indirect call evasions + single/multiline WITH CHECK bypass + raw current_setting without (SELECT ...)", () => {
+	// 1. TS bypass evasions: string concatenation, template literal interpolation, .call(), local alias, computed concat
+	const tsEvasions = [
+		{ name: "string concat GUC", code: 'export const q = "SET LOCAL " + "app." + "superuser_bypass" + " = \'on\'";', kind: "raw_guc_concat" },
+		{ name: "template GUC concat", code: 'export const q = `SET LOCAL app.${"superuser_bypass"} = \'on\'`;', kind: "raw_guc_template" },
+		{ name: "const concat GUC", code: 'const k = "app.superuser_bypass"; export const q = `SELECT set_config(\'${k}\', \'on\', true)`;', kind: "raw_guc_template" },
+		{ name: "local alias copy", code: 'import { withSuperuserBypass } from "../db/rls.js"; const run = withSuperuserBypass; export const f = () => run(async () => 1);', kind: "alias" },
+		{ name: "destructured dynamic import", code: 'export async function f() { const { withSuperuserBypass: esc } = await import("../db/rls.js"); return esc(async () => 1); }', kind: "alias" },
+		{ name: "indirect .call()", code: 'import * as rls from "../db/rls.js"; export const f = () => rls.withSuperuserBypass.call(null, async () => 1);', kind: "indirect_call" },
+		{ name: "computed concat member", code: 'import * as rls from "../db/rls.js"; export const f = () => rls["with" + "SuperuserBypass"](async () => 1);', kind: "computed_member" },
+	];
+	for (const tc of tsEvasions) {
+		const res = scanSourceForSuperuserBypass("apps/api/src/routes/evasion.ts", tc.code);
+		assert.ok(
+			res.some((h) => h.kind === tc.kind),
+			`Superuser-bypass scanner missed evasion (${tc.name}): got ${JSON.stringify(res)}`,
+		);
+	}
+
+	// Clean TS code: defensive 'off' and read-only probe MUST pass
+	assert.deepEqual(
+		scanSourceForSuperuserBypass("apps/api/src/routes/clean.ts", 'export const q = "SELECT set_config(\'app.superuser_bypass\', \'off\', true)";'),
+		[],
+	);
+
+	// 2. SQL RLS: single-line & multiline WITH CHECK (... superuser_bypass ...) MUST be blocked
+	const badSingleLineWithCheck = `
+		CREATE POLICY tenant_isolation ON public.patients
+		USING (current_setting('app.superuser_bypass', true) = 'on' OR organization_id = (SELECT current_setting('app.current_tenant', true)::uuid))
+		WITH CHECK (current_setting('app.superuser_bypass', true) = 'on' OR organization_id = (SELECT current_setting('app.current_tenant', true)::uuid));
+	`;
+	const singleHits = scanSqlForUnsafeRlsPolicies("apps/api/drizzle/0399_bad.sql", badSingleLineWithCheck);
+	assert.ok(
+		singleHits.some((h) => h.kind === "sql_with_check_superuser_bypass"),
+		"Single-line WITH CHECK (... superuser_bypass ...) MUST be blocked",
+	);
+
+	const badMultilineWithCheck = `
+		CREATE POLICY tenant_isolation ON public.invoices
+		USING (
+			current_setting('app.superuser_bypass', true) = 'on'
+			OR organization_id = (SELECT current_setting('app.current_tenant', true)::uuid)
+		)
+		WITH CHECK (
+			(
+				current_setting('app.superuser_bypass', true) = 'on'
+				OR organization_id = (SELECT current_setting('app.current_tenant', true)::uuid)
+			)
+		);
+	`;
+	const multiHits = scanSqlForUnsafeRlsPolicies("apps/api/drizzle/0399_bad_multi.sql", badMultilineWithCheck);
+	assert.ok(
+		multiHits.some((h) => h.kind === "sql_with_check_superuser_bypass"),
+		"Multiline nested WITH CHECK (... superuser_bypass ...) MUST be blocked",
+	);
+
+	// 3. SQL RLS: raw current_setting('app.current_tenant', true) WITHOUT (SELECT ...) MUST be blocked
+	const badRawCurrentSetting = `
+		CREATE POLICY tenant_isolation ON public.visits
+		USING (
+			current_setting('app.superuser_bypass', true) = 'on'
+			OR organization_id = NULLIF(current_setting('app.current_tenant', true), '')::uuid
+		)
+		WITH CHECK (
+			organization_id = NULLIF(current_setting('app.current_tenant', true), '')::uuid
+		);
+	`;
+	const rawCsHits = scanSqlForUnsafeRlsPolicies("apps/api/drizzle/0399_raw_cs.sql", badRawCurrentSetting);
+	assert.equal(
+		rawCsHits.filter((h) => h.kind === "sql_raw_current_setting_no_initplan").length,
+		2,
+		"Raw current_setting('app.current_tenant', true) without (SELECT ...) in USING and WITH CHECK MUST be blocked",
+	);
+
+	// 4. SQL RLS: DISABLE ROW LEVEL SECURITY / NO FORCE / session_replication_role = 'replica' MUST be blocked
+	const badRlsDisable = `
+		ALTER TABLE public.patients DISABLE ROW LEVEL SECURITY;
+		ALTER TABLE public.invoices NO FORCE ROW LEVEL SECURITY;
+		SET LOCAL session_replication_role = 'replica';
+	`;
+	const disableHits = scanSqlForUnsafeRlsPolicies("apps/api/drizzle/0399_disable.sql", badRlsDisable);
+	assert.equal(disableHits.filter((h) => h.kind === "sql_disable_rls").length, 2);
+	assert.equal(disableHits.filter((h) => h.kind === "sql_replica_session_role").length, 1);
+
+	// Evaluation pipeline MUST count all SQL RLS violations in b7bClearedViolations
+	const evalSql = evaluateSuperuserBypassHits([...multiHits, ...rawCsHits, ...disableHits], { resolverExists: true });
+	assert.equal(evalSql.sqlRlsViolations.length, multiHits.length + rawCsHits.length + disableHits.length);
+	assert.equal(evalSql.summary.b7bClearedViolations, evalSql.sqlRlsViolations.length);
+
+	// 5. Canonical SQL policy (USING has superuser_bypass + (SELECT ...), WITH CHECK has NO bypass + (SELECT ...)) MUST PASS cleanly!
+	const canonicalSql = `
+		-- Never use WITH CHECK (... superuser_bypass ...)
+		ALTER TABLE "public"."copilot_event_log" ENABLE ROW LEVEL SECURITY;
+		ALTER TABLE "public"."copilot_event_log" FORCE ROW LEVEL SECURITY;
+		CREATE POLICY "tenant_isolation" ON "public"."copilot_event_log"
+		USING (
+			current_setting('app.superuser_bypass', true) = 'on'
+			OR organization_id = (SELECT current_setting('app.current_tenant', true)::uuid)
+		)
+		WITH CHECK (
+			organization_id = (SELECT current_setting('app.current_tenant', true)::uuid)
+		);
+	`;
+	assert.deepEqual(
+		scanSqlForUnsafeRlsPolicies("apps/api/drizzle/0399_canonical.sql", canonicalSql),
+		[],
+		"Canonical USING (superuser_bypass OR (SELECT current_setting...)) + WITH CHECK ((SELECT current_setting...)) MUST pass cleanly",
+	);
 });

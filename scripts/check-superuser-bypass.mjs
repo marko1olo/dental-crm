@@ -23,6 +23,18 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, "..");
 const API_SRC_DIR = path.join(REPO_ROOT, "apps", "api", "src");
+const DRIZZLE_SQL_DIR = path.join(REPO_ROOT, "apps", "api", "drizzle");
+
+/**
+ * Единственная историческая миграция до 0351 с `WITH CHECK (... bypass_rls ...)`,
+ * уже перекрытая forward-fix миграцией `0351_fix_0320_bypass_rls_policies.sql`.
+ */
+const LEGACY_HISTORICAL_SQL_WITH_CHECK_ALLOWLIST = new Set([
+	"apps/api/drizzle/0320_v3_b3b_implants_ortho_zozpp_and_legacy_advance.sql",
+]);
+
+/** Минимальный номер миграции, с которого строго обязателен PG18 initPlan `(SELECT ...)` вокруг `current_setting(...)`. */
+const SQL_INITPLAN_ENFORCE_FROM_NUM = 352;
 
 const SKIP_DIRS = new Set(["node_modules", "dist", "tests", "__tests__", "seeds"]);
 
@@ -116,17 +128,24 @@ function isUnsafeSuperuserBypassGucString(node) {
 		const propName = ts.isIdentifier(node.parent.name) ? node.parent.name.text : "";
 		if (propName === "setting") return false;
 	}
-	// Allow read-only inspection via current_setting('app.superuser_bypass', ...)
-	if (/current_setting\s*\(\s*['"]app\.superuser_bypass['"]/i.test(raw) && !/set_config|\bset\s+(?:local\s+)?app\.superuser_bypass/i.test(raw)) {
+	// Never allow WITH CHECK (... app.superuser_bypass ...) even inside TS strings
+	if (/\bwith\s+check\b[\s\S]*app\.superuser_bypass/i.test(raw)) {
+		return true;
+	}
+	const hasSetConfig = /set_config\s*\(\s*['"]app\.superuser_bypass['"]/i.test(raw);
+	const hasSetStmt = /\bset\s+(?:local\s+)?["']?app\.superuser_bypass["']?\s*(?:=|to)/i.test(raw);
+	// Allow read-only inspection via current_setting('app.superuser_bypass', ...) ONLY when no SET/set_config/WITH CHECK is present
+	if (/current_setting\s*\(\s*['"]app\.superuser_bypass['"]/i.test(raw) && !hasSetConfig && !hasSetStmt) {
 		return false;
 	}
 	// For set_config('app.superuser_bypass', <val>, ...): ONLY literal 'off' is allowed.
 	const setConfigMatches = [...raw.matchAll(/set_config\s*\(\s*['"]app\.superuser_bypass['"]\s*,\s*([^,)]+)/gi)];
 	if (setConfigMatches.length > 0) {
-		return setConfigMatches.some((m) => !/^['"]off['"]$/i.test(m[1].trim()));
+		if (setConfigMatches.some((m) => !/^['"]off['"]$/i.test(m[1].trim()))) return true;
+		if (!hasSetStmt) return false;
 	}
-	// For SET [LOCAL] app.superuser_bypass = <val> / TO <val>: ONLY literal 'off'/off is allowed.
-	const setMatches = [...raw.matchAll(/\bset\s+(?:local\s+)?app\.superuser_bypass\s*(?:=|to)\s*([^\s;,]+)/gi)];
+	// For SET [LOCAL] ["]app.superuser_bypass["] = <val> / TO <val>: ONLY literal 'off'/off is allowed.
+	const setMatches = [...raw.matchAll(/\bset\s+(?:local\s+)?["']?app\.superuser_bypass["']?\s*(?:=|to)\s*([^\s;,]+)/gi)];
 	if (setMatches.length > 0) {
 		return setMatches.some((m) => !/^['"]?off['"]?$/i.test(m[1].trim()));
 	}
@@ -134,17 +153,63 @@ function isUnsafeSuperuserBypassGucString(node) {
 	return true;
 }
 
+function unwrapExpr(node) {
+	let cur = node;
+	while (
+		cur &&
+		(ts.isParenthesizedExpression(cur) ||
+			ts.isAsExpression(cur) ||
+			ts.isTypeAssertionExpression(cur) ||
+			ts.isNonNullExpression(cur))
+	) {
+		cur = cur.expression;
+	}
+	return cur;
+}
+
+function resolveStaticString(node, constStrings, depth = 0) {
+	if (!node || depth > 8) return null;
+	const inner = unwrapExpr(node);
+	if (ts.isStringLiteralLike(inner) || ts.isNoSubstitutionTemplateLiteral(inner)) {
+		return inner.text;
+	}
+	if (ts.isIdentifier(inner) && constStrings.has(inner.text)) {
+		return constStrings.get(inner.text);
+	}
+	if (ts.isBinaryExpression(inner) && inner.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+		const left = resolveStaticString(inner.left, constStrings, depth + 1);
+		const right = resolveStaticString(inner.right, constStrings, depth + 1);
+		if (left !== null && right !== null) return left + right;
+		return null;
+	}
+	if (ts.isTemplateExpression(inner)) {
+		let out = inner.head.text;
+		for (const sp of inner.templateSpans) {
+			const val = resolveStaticString(sp.expression, constStrings, depth + 1);
+			out += val !== null ? val : "${}";
+			out += sp.literal.text;
+		}
+		return out;
+	}
+	return null;
+}
+
 /**
- * AST-сканер, ловящий ВСЕ формы вызова/переэкспорта `withSuperuserBypass`:
+ * AST-сканер, ловящий ВСЕ формы вызова/переэкспорта `withSuperuserBypass` и обходы GUC:
  *  - прямой вызов `withSuperuserBypass(...)`
  *  - алиас импорта `import { withSuperuserBypass as bypass }` -> `bypass(...)`
- *  - namespace-импорт `import * as rls` -> `rls.withSuperuserBypass(...)`
- *  - динамическое свойство `rls["withSuperuserBypass"](...)`
+ *  - локальный алиас / деструктуризация (`const fn = withSuperuserBypass`, `const { withSuperuserBypass: run } = await import(...)`)
+ *  - namespace-импорт / member-вызов `rls.withSuperuserBypass(...)`, `.call(...)` / `.apply(...)` / `.bind(...)`
+ *  - динамическое свойство `rls["withSuperuserBypass"](...)` и конкатенация `rls["with" + "SuperuserBypass"](...)`
  *  - переэкспорт `export { withSuperuserBypass } from ...`
+ *  - сырой GUC `app.superuser_bypass` включая конкатенацию `"app." + "superuser_bypass"` и `` `app.${"superuser_bypass"}` ``
  */
 export function scanSourceForSuperuserBypass(rel, content) {
 	if (EXCLUDED_FILES.has(rel)) return [];
-	if (!content.includes("withSuperuserBypass") && !content.includes("app.superuser_bypass")) {
+	if (
+		!content.includes("SuperuserBypass") &&
+		!content.includes("superuser_bypass")
+	) {
 		return [];
 	}
 
@@ -156,7 +221,7 @@ export function scanSourceForSuperuserBypass(rel, content) {
 		ts.ScriptKind.TS,
 	);
 	const aliases = new Set(["withSuperuserBypass"]);
-	const namespaceAliases = new Set();
+	const constStrings = new Map();
 	const hits = [];
 
 	const pushHit = (node, kind, extra = {}) => {
@@ -171,15 +236,10 @@ export function scanSourceForSuperuserBypass(rel, content) {
 		});
 	};
 
-	function collectImports(node) {
+	function collectBindingsAndConsts(node) {
 		if (ts.isImportDeclaration(node) && node.importClause?.namedBindings) {
 			const bindings = node.importClause.namedBindings;
-			if (ts.isNamespaceImport(bindings)) {
-				const spec = ts.isStringLiteralLike(node.moduleSpecifier) ? node.moduleSpecifier.text : "";
-				if (/rls(?:\.js)?$/.test(spec)) {
-					namespaceAliases.add(bindings.name.text);
-				}
-			} else if (ts.isNamedImports(bindings)) {
+			if (ts.isNamedImports(bindings)) {
 				for (const el of bindings.elements) {
 					const imported = el.propertyName?.text ?? el.name.text;
 					if (imported === "withSuperuserBypass") {
@@ -194,39 +254,87 @@ export function scanSourceForSuperuserBypass(rel, content) {
 					pushHit(el, "reexport");
 				}
 			}
+		} else if (ts.isVariableDeclaration(node) && node.initializer) {
+			const init = unwrapExpr(node.initializer);
+			if (ts.isIdentifier(node.name)) {
+				if (ts.isStringLiteralLike(init) || ts.isNoSubstitutionTemplateLiteral(init)) {
+					constStrings.set(node.name.text, init.text);
+				} else if (ts.isIdentifier(init) && aliases.has(init.text)) {
+					aliases.add(node.name.text);
+				} else if (ts.isPropertyAccessExpression(init) && init.name.text === "withSuperuserBypass") {
+					aliases.add(node.name.text);
+				} else if (ts.isElementAccessExpression(init)) {
+					const key = resolveStaticString(init.argumentExpression, constStrings);
+					if (key === "withSuperuserBypass") {
+						aliases.add(node.name.text);
+					}
+				}
+			} else if (ts.isObjectBindingPattern(node.name)) {
+				for (const el of node.name.elements) {
+					const prop = el.propertyName
+						? ts.isIdentifier(el.propertyName) || ts.isStringLiteralLike(el.propertyName)
+							? el.propertyName.text
+							: ""
+						: ts.isIdentifier(el.name)
+							? el.name.text
+							: "";
+					if (prop === "withSuperuserBypass" && ts.isIdentifier(el.name)) {
+						aliases.add(el.name.text);
+					}
+				}
+			}
 		}
-		ts.forEachChild(node, collectImports);
+		ts.forEachChild(node, collectBindingsAndConsts);
 	}
 
-	collectImports(sf);
+	collectBindingsAndConsts(sf);
+
+	const reportedExprs = new WeakSet();
 
 	function visit(node) {
 		if (ts.isCallExpression(node)) {
-			const expr = node.expression;
+			const expr = unwrapExpr(node.expression);
 			if (ts.isIdentifier(expr) && aliases.has(expr.text)) {
 				pushHit(expr, expr.text === "withSuperuserBypass" ? "direct" : "alias");
-			} else if (
-				ts.isPropertyAccessExpression(expr) &&
-				expr.name.text === "withSuperuserBypass" &&
-				(!ts.isIdentifier(expr.expression) || namespaceAliases.size === 0 || namespaceAliases.has(expr.expression.text))
-			) {
-				pushHit(expr, "member");
-			} else if (
-				ts.isElementAccessExpression(expr) &&
-				ts.isStringLiteralLike(expr.argumentExpression) &&
-				expr.argumentExpression.text === "withSuperuserBypass"
-			) {
-				pushHit(expr, "computed_member");
+			} else if (ts.isPropertyAccessExpression(expr)) {
+				const target = unwrapExpr(expr.expression);
+				if (expr.name.text === "withSuperuserBypass") {
+					pushHit(expr, "member");
+				} else if (
+					(expr.name.text === "call" || expr.name.text === "apply" || expr.name.text === "bind") &&
+					((ts.isIdentifier(target) && aliases.has(target.text)) ||
+						(ts.isPropertyAccessExpression(target) && target.name.text === "withSuperuserBypass"))
+				) {
+					pushHit(expr, "indirect_call");
+				}
+			} else if (ts.isElementAccessExpression(expr)) {
+				const propKey = resolveStaticString(expr.argumentExpression, constStrings);
+				if (propKey === "withSuperuserBypass") {
+					pushHit(expr, "computed_member");
+				}
+			}
+		} else if (
+			ts.isBinaryExpression(node) &&
+			node.operatorToken.kind === ts.SyntaxKind.PlusToken &&
+			!(ts.isBinaryExpression(node.parent) && node.parent.operatorToken.kind === ts.SyntaxKind.PlusToken)
+		) {
+			const resolved = resolveStaticString(node, constStrings);
+			if (resolved && isUnsafeSuperuserBypassGucString({ text: resolved, parent: node.parent })) {
+				reportedExprs.add(node);
+				pushHit(node, "raw_guc_concat");
+				return;
 			}
 		} else if (
 			(ts.isStringLiteralLike(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
+			!reportedExprs.has(node.parent) &&
 			isUnsafeSuperuserBypassGucString(node)
 		) {
 			pushHit(node, "raw_guc");
 		} else if (ts.isTemplateExpression(node)) {
-			const joined = [node.head.text, ...node.templateSpans.map((sp) => `\${}${sp.literal.text}`)].join("");
-			if (isUnsafeSuperuserBypassGucString({ text: joined, parent: node.parent })) {
+			const resolved = resolveStaticString(node, constStrings);
+			if (resolved && isUnsafeSuperuserBypassGucString({ text: resolved, parent: node.parent })) {
 				pushHit(node, "raw_guc_template");
+				return;
 			}
 		}
 		ts.forEachChild(node, visit);
@@ -234,6 +342,260 @@ export function scanSourceForSuperuserBypass(rel, content) {
 
 	visit(sf);
 	return hits;
+}
+
+function stripSqlCommentsPreserveNewlines(sql) {
+	return sql
+		.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "))
+		.replace(/--[^\r\n]*/g, (m) => " ".repeat(m.length));
+}
+
+function extractBalancedParens(text, openParenIdx) {
+	if (text[openParenIdx] !== "(") return null;
+	let depth = 0;
+	let inSingle = false;
+	for (let i = openParenIdx; i < text.length; i++) {
+		const ch = text[i];
+		if (inSingle) {
+			if (ch === "'" && text[i + 1] === "'") {
+				i++;
+				continue;
+			}
+			if (ch === "'") inSingle = false;
+			continue;
+		}
+		if (ch === "'") {
+			inSingle = true;
+			continue;
+		}
+		if (ch === "(") depth++;
+		else if (ch === ")") {
+			depth--;
+			if (depth === 0) {
+				return { inner: text.slice(openParenIdx + 1, i), endIdx: i };
+			}
+		}
+	}
+	return null;
+}
+
+function isCurrentSettingInsideInitPlanSelect(clauseText, csStartIdx) {
+	// Walk backwards from current_setting(...) tracking unmatched opening parens.
+	// If any enclosing '(' begins a scalar subquery `(SELECT ...`, PG18 executes it as an InitPlan.
+	let depth = 0;
+	let inSingle = false;
+	for (let i = csStartIdx - 1; i >= 0; i--) {
+		const ch = clauseText[i];
+		if (inSingle) {
+			if (ch === "'") {
+				if (i > 0 && clauseText[i - 1] === "'") {
+					i--;
+					continue;
+				}
+				inSingle = false;
+			}
+			continue;
+		}
+		if (ch === "'") {
+			inSingle = true;
+			continue;
+		}
+		if (ch === ")") depth++;
+		else if (ch === "(") {
+			if (depth === 0) {
+				if (/^\s*SELECT\b/i.test(clauseText.slice(i + 1, csStartIdx))) {
+					return true;
+				}
+			} else {
+				depth--;
+			}
+		}
+	}
+	return false;
+}
+
+/**
+ * Разворачивает только строковые конкатенации внутри `EXECUTE format(...)` / `DO $$ ... $$`,
+ * сохраняя пустые SQL-строки `''` (как в `COALESCE(..., '')` и `NULLIF(..., '')`) нетронутыми!
+ * Прим.: `.replace(/''/g, "'")` глобально по всему SQL превращал `''` в незакрытую кавычку `'`.
+ */
+function normalizeDynamicFormatSql(sql) {
+	return sql.replace(
+		/\bEXECUTE\s+format\s*\(([\s\S]*?)\)\s*;/gi,
+		(fullMatch) => {
+			if (!/\bCREATE\s+POLICY\b/i.test(fullMatch)) return fullMatch;
+			return fullMatch
+				.replace(/'\s*\|\|\s*\r?\n\s*'/g, "\n")
+				.replace(/'\s*\|\|\s*'/g, "")
+				.replace(/''''/g, "\u0000EMPTY\u0000")
+				.replace(/''/g, "'")
+				.replace(/\u0000EMPTY\u0000/g, "''");
+		},
+	);
+}
+
+/**
+ * Сканер SQL-миграций RLS (`apps/api/drizzle/*.sql`):
+ *  1. Жёстко блокирует `WITH CHECK (... superuser_bypass ...)` и `WITH CHECK (... bypass_rls ...)`
+ *     (однострочные, многострочные, вложенные скобки, внутри `EXECUTE format(...)`).
+ *  2. Жёстко блокирует опасный откат RLS в миграциях (`DISABLE ROW LEVEL SECURITY`,
+ *     `NO FORCE ROW LEVEL SECURITY`, `SET [LOCAL] session_replication_role = 'replica'`).
+ *  3. При `enforceInitPlan: true` (по умолчанию; для репо — миграции >= 0352) блокирует
+ *     сырой `current_setting('app.current_tenant' | 'app.current_organization_id', ...)`
+ *     внутри `USING (...)` или `WITH CHECK (...)` БЕЗ обёртки `(SELECT ...)` (PG18 initPlan).
+ */
+export function scanSqlForUnsafeRlsPolicies(rel, sqlContent, { enforceInitPlan = true, enforceRlsDisable = true } = {}) {
+	if (!sqlContent) return [];
+	const stripped = stripSqlCommentsPreserveNewlines(sqlContent);
+	const normalized = normalizeDynamicFormatSql(stripped);
+	const hits = [];
+
+	const lineAt = (idx) => normalized.slice(0, idx).split("\n").length;
+
+	if (enforceRlsDisable) {
+		const disableRlsRe = /\b(?:DISABLE\s+ROW\s+LEVEL\s+SECURITY|NO\s+FORCE\s+ROW\s+LEVEL\s+SECURITY)\b/gi;
+		let dm;
+		while ((dm = disableRlsRe.exec(normalized)) !== null) {
+			hits.push({
+				file: rel,
+				line: lineAt(dm.index),
+				column: 1,
+				kind: "sql_disable_rls",
+				fn: null,
+				snippet: dm[0].replace(/\s+/g, " "),
+			});
+		}
+
+		const replicaRoleRe = /\bSET\s+(?:LOCAL\s+)?session_replication_role\s*(?:=|TO)\s*['"]?replica['"]?/gi;
+		let rm;
+		while ((rm = replicaRoleRe.exec(normalized)) !== null) {
+			hits.push({
+				file: rel,
+				line: lineAt(rm.index),
+				column: 1,
+				kind: "sql_replica_session_role",
+				fn: null,
+				snippet: rm[0].replace(/\s+/g, " "),
+			});
+		}
+	}
+
+	const policyRe = /\bCREATE\s+POLICY\b/gi;
+	let pm;
+	while ((pm = policyRe.exec(normalized)) !== null) {
+		const startIdx = pm.index;
+		// Find statement terminator `;` (outside single-quoted SQL literals, handling '' escapes)
+		let endIdx = normalized.length;
+		let inSingle = false;
+		for (let i = startIdx; i < normalized.length; i++) {
+			const ch = normalized[i];
+			if (inSingle) {
+				if (ch === "'" && normalized[i + 1] === "'") {
+					i++;
+					continue;
+				}
+				if (ch === "'") inSingle = false;
+				continue;
+			}
+			if (ch === "'") {
+				inSingle = true;
+				continue;
+			}
+			if (ch === ";") {
+				endIdx = i + 1;
+				break;
+			}
+		}
+		const stmt = normalized.slice(startIdx, endIdx);
+
+		// 1. Check WITH CHECK (...) clause for superuser_bypass / bypass_rls
+		const withCheckMatch = /\bWITH\s+CHECK\s*\(/i.exec(stmt);
+		if (withCheckMatch) {
+			const openIdx = withCheckMatch.index + withCheckMatch[0].length - 1;
+			const balanced = extractBalancedParens(stmt, openIdx);
+			const wcBody = balanced ? balanced.inner : stmt.slice(openIdx + 1);
+			if (/\b(?:app\.)?(?:superuser_bypass|bypass_rls)\b/i.test(wcBody)) {
+				hits.push({
+					file: rel,
+					line: lineAt(startIdx + withCheckMatch.index),
+					column: 1,
+					kind: "sql_with_check_superuser_bypass",
+					fn: null,
+					snippet: `WITH CHECK (${wcBody.replace(/\s+/g, " ").trim().slice(0, 110)})`,
+				});
+			}
+
+			if (enforceInitPlan) {
+				const csRe = /\bcurrent_setting\s*\(\s*'app\.(?:current_tenant|current_organization_id)'/gi;
+				let cm;
+				while ((cm = csRe.exec(wcBody)) !== null) {
+					if (!isCurrentSettingInsideInitPlanSelect(wcBody, cm.index)) {
+						hits.push({
+							file: rel,
+							line: lineAt(startIdx + openIdx + 1 + cm.index),
+							column: 1,
+							kind: "sql_raw_current_setting_no_initplan",
+							fn: null,
+							snippet: `WITH CHECK: raw ${cm[0]} without (SELECT ...)`,
+						});
+						break;
+					}
+				}
+			}
+		}
+
+		// 2. Check USING (...) clause for raw current_setting('app.current_tenant' | 'app.current_organization_id') without (SELECT ...)
+		if (enforceInitPlan) {
+			const usingMatch = /\bUSING\s*\(/i.exec(stmt);
+			if (usingMatch) {
+				const openIdx = usingMatch.index + usingMatch[0].length - 1;
+				const balanced = extractBalancedParens(stmt, openIdx);
+				const usingBody = balanced ? balanced.inner : stmt.slice(openIdx + 1);
+				const csRe = /\bcurrent_setting\s*\(\s*'app\.(?:current_tenant|current_organization_id)'/gi;
+				let cm;
+				while ((cm = csRe.exec(usingBody)) !== null) {
+					if (!isCurrentSettingInsideInitPlanSelect(usingBody, cm.index)) {
+						hits.push({
+							file: rel,
+							line: lineAt(startIdx + openIdx + 1 + cm.index),
+							column: 1,
+							kind: "sql_raw_current_setting_no_initplan",
+							fn: null,
+							snippet: `USING: raw ${cm[0]} without (SELECT ...)`,
+						});
+						break;
+					}
+				}
+			}
+		}
+	}
+
+	return hits;
+}
+
+function walkActiveDrizzleSqlFiles(dir) {
+	if (!existsSync(dir)) return [];
+	return readdirSync(dir, { withFileTypes: true })
+		.filter((ent) => ent.isFile() && ent.name.endsWith(".sql"))
+		.map((ent) => path.join(dir, ent.name))
+		.sort();
+}
+
+function extractMigrationNumber(relPosix) {
+	const base = path.posix.basename(relPosix);
+	const m = base.match(/^(\d{4})_/);
+	return m ? Number.parseInt(m[1], 10) : null;
+}
+
+function scanSqlMigrationFile(filePath) {
+	const rel = toRelPosix(filePath);
+	const num = extractMigrationNumber(rel);
+	const enforceInitPlan = num !== null && num >= SQL_INITPLAN_ENFORCE_FROM_NUM;
+	const rawHits = scanSqlForUnsafeRlsPolicies(rel, readFileSync(filePath, "utf8"), { enforceInitPlan });
+	if (LEGACY_HISTORICAL_SQL_WITH_CHECK_ALLOWLIST.has(rel)) {
+		return rawHits.filter((h) => h.kind !== "sql_with_check_superuser_bypass");
+	}
+	return rawHits;
 }
 
 function scanFileForSuperuserBypass(filePath) {
@@ -258,7 +620,14 @@ export function evaluateSuperuserBypassHits(allHits, { resolverExists = true } =
 		(h) => h.file !== SINGLE_DOOR_RESOLVER_FILE,
 	);
 	const rawGucViolations = allHits.filter(
-		(h) => h.kind === "raw_guc" || h.kind === "raw_guc_template",
+		(h) => h.kind === "raw_guc" || h.kind === "raw_guc_template" || h.kind === "raw_guc_concat",
+	);
+	const sqlRlsViolations = allHits.filter(
+		(h) =>
+			h.kind === "sql_with_check_superuser_bypass" ||
+			h.kind === "sql_raw_current_setting_no_initplan" ||
+			h.kind === "sql_disable_rls" ||
+			h.kind === "sql_replica_session_role",
 	);
 
 	const summary = {
@@ -269,8 +638,9 @@ export function evaluateSuperuserBypassHits(allHits, { resolverExists = true } =
 		resolverExists,
 		outsidePublicTokenResolver: outsideResolverHits.length,
 		rawGucViolations: rawGucViolations.length,
+		sqlRlsViolations: sqlRlsViolations.length,
 		b7bClearedViolations:
-			b7bViolations.length + resolverDisallowedHits.length + rawGucViolations.length,
+			b7bViolations.length + resolverDisallowedHits.length + rawGucViolations.length + sqlRlsViolations.length,
 		byFile,
 	};
 
@@ -281,6 +651,7 @@ export function evaluateSuperuserBypassHits(allHits, { resolverExists = true } =
 		resolverDisallowedHits,
 		outsideResolverHits,
 		rawGucViolations,
+		sqlRlsViolations,
 	};
 }
 
@@ -382,6 +753,10 @@ function main() {
 	for (const f of files) {
 		allHits.push(...scanFileForSuperuserBypass(f));
 	}
+	const sqlFiles = walkActiveDrizzleSqlFiles(DRIZZLE_SQL_DIR);
+	for (const sfPath of sqlFiles) {
+		allHits.push(...scanSqlMigrationFile(sfPath));
+	}
 
 	const resolverExists = existsSync(path.join(REPO_ROOT, SINGLE_DOOR_RESOLVER_FILE));
 	const {
@@ -390,13 +765,14 @@ function main() {
 		resolverDisallowedHits,
 		outsideResolverHits,
 		rawGucViolations,
+		sqlRlsViolations,
 	} = evaluateSuperuserBypassHits(allHits, { resolverExists });
 
 	if (isJson) {
 		console.log(JSON.stringify({ summary, hits: allHits }, null, 2));
 	} else {
 		console.log(
-			`[check-superuser-bypass] selfTest=OK total=${summary.totalCalls} files=${summary.uniqueFiles} (inResolver=${summary.inPublicTokenResolver}, resolverDisallowed=${summary.resolverDisallowed}, outsideResolver=${summary.outsidePublicTokenResolver}, rawGuc=${summary.rawGucViolations}, b7bClearedViolations=${summary.b7bClearedViolations})`,
+			`[check-superuser-bypass] selfTest=OK total=${summary.totalCalls} files=${summary.uniqueFiles} sqlChecked=${sqlFiles.length} (inResolver=${summary.inPublicTokenResolver}, resolverDisallowed=${summary.resolverDisallowed}, outsideResolver=${summary.outsidePublicTokenResolver}, rawGuc=${summary.rawGucViolations}, sqlRls=${summary.sqlRlsViolations}, b7bClearedViolations=${summary.b7bClearedViolations})`,
 		);
 		if (isList) {
 			for (const hit of allHits) {
@@ -405,7 +781,8 @@ function main() {
 		} else if (
 			b7bViolations.length > 0 ||
 			resolverDisallowedHits.length > 0 ||
-			rawGucViolations.length > 0
+			rawGucViolations.length > 0 ||
+			sqlRlsViolations.length > 0
 		) {
 			for (const v of b7bViolations) {
 				console.error(`  [VIOLATION:B7B] ${v.file}:${v.line} [${v.kind}]`);
@@ -418,6 +795,9 @@ function main() {
 			for (const v of rawGucViolations) {
 				console.error(`  [VIOLATION:RAW_GUC] ${v.file}:${v.line} [${v.kind}]`);
 			}
+			for (const v of sqlRlsViolations) {
+				console.error(`  [VIOLATION:SQL_RLS] ${v.file}:${v.line} [${v.kind}] ${v.snippet ?? ""}`);
+			}
 		}
 	}
 
@@ -427,7 +807,7 @@ function main() {
 			printFailureManifesto("ROUTE_FACTORIES_AND_RLS", {
 				details: !resolverExists
 					? `Исчез файл единой двери ${SINGLE_DOOR_RESOLVER_FILE}`
-					: `Нарушение периметра withSuperuserBypass/GUC: ${summary.b7bClearedViolations} (B7B=${b7bViolations.length}, resolverScope=${resolverDisallowedHits.length}, rawGuc=${rawGucViolations.length}).`,
+					: `Нарушение периметра withSuperuserBypass/GUC/SQL-RLS: ${summary.b7bClearedViolations} (B7B=${b7bViolations.length}, resolverScope=${resolverDisallowedHits.length}, rawGuc=${rawGucViolations.length}, sqlRls=${sqlRlsViolations.length}).`,
 			});
 		}
 		process.exitCode = 1;
