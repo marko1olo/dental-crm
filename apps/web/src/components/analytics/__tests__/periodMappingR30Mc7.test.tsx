@@ -14,11 +14,19 @@ import { useAppStore } from "../../../store/appStore";
 import {
 	ALL_TIME_FROM_ISO,
 	allTimeCustomRange,
+	boundedReportsAllTimeRange,
 	mapDateRangeToAnalyticsPeriod,
 	mapDateRangeToExecutivePeriod,
 	mapPeriodToDateRange,
+	REPORTS_MAX_LOOKBACK_DAYS,
 	todayIso,
+	yesterdayRange,
 } from "../periodMapping";
+import {
+	classifyReportsLoadError,
+	formatIntervalCountRu,
+} from "../insights/AnalyticsReportsOverviewSubtab";
+import { HttpResponseError } from "../../../lib/apiResponseHandler";
 import { createEmptyAnalyticsState, fetchClinicAnalyticsSSOT } from "../analyticsCatalogData";
 
 describe("R30 MC-7: период «Всё время»", () => {
@@ -145,5 +153,36 @@ describe("R30 MC-7: период «Всё время»", () => {
 		});
 		assert.equal(todayIso(undefined, vladivostokMidnight), "2026-12-19");
 		assert.equal(allTimeCustomRange(undefined, vladivostokMidnight).to, "2026-12-19");
+	});
+
+	test("11. VC-02 & VC-19: boundedReportsAllTimeRange соблюдает лимит 400 дней /api/reports/*, classifyReportsLoadError различает 400 vs сеть, склонение интервалов без обрубков", () => {
+		const fixedNow = new Date("2026-12-23T12:00:00Z");
+		const bounded = boundedReportsAllTimeRange("Europe/Moscow", fixedNow);
+		assert.equal(bounded.to, "2026-12-23");
+		const diffDays = Math.round(
+			(Date.parse(`${bounded.to}T00:00:00Z`) - Date.parse(`${bounded.from}T00:00:00Z`)) / 86_400_000,
+		);
+		assert.equal(diffDays, REPORTS_MAX_LOOKBACK_DAYS);
+		assert.ok(diffDays < 400, "Must stay strictly below backend MAX_PERIOD_DAYS = 400");
+
+		const yest = yesterdayRange("Europe/Moscow", fixedNow);
+		assert.deepEqual(yest, { from: "2026-12-22", to: "2026-12-22" });
+
+		const err400 = classifyReportsLoadError([new HttpResponseError("Период длиннее 400 дней", 400)]);
+		assert.ok(err400.includes("отклонены сервером"));
+		assert.equal(err400.includes("нет связи с сервером"), false);
+
+		const err403 = classifyReportsLoadError([new HttpResponseError("Forbidden", 403)]);
+		assert.ok(err403.includes("Недостаточно прав"));
+
+		const errNet = classifyReportsLoadError([new TypeError("Failed to fetch")]);
+		assert.ok(errNet.includes("нет связи с сервером"));
+
+		assert.equal(formatIntervalCountRu(0), "нет записей");
+		assert.equal(formatIntervalCountRu(1), "1 интервал");
+		assert.equal(formatIntervalCountRu(2), "2 интервала");
+		assert.equal(formatIntervalCountRu(5), "5 интервалов");
+		assert.equal(formatIntervalCountRu(11), "11 интервалов");
+		assert.equal(formatIntervalCountRu(21), "21 интервал");
 	});
 });

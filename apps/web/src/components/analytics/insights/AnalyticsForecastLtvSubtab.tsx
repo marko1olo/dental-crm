@@ -36,6 +36,8 @@ import {
 	DenteEmptyState,
 	DenteMoney,
 	DenteSegmented,
+	DenteVirtualTable,
+	type DenteVirtualColumn,
 } from "../../ui";
 
 export interface AnalyticsForecastLtvSubtabProps {
@@ -215,8 +217,9 @@ export const AnalyticsForecastLtvSubtab: React.FC<AnalyticsForecastLtvSubtabProp
 						) : (
 							<DenteMoney
 								kopecks={forecast?.openingCashBalanceKopecks ?? 0}
-								size="lg"
+								size="md"
 								align="left"
+								className="!text-xl !font-bold"
 							/>
 						)}
 					</div>
@@ -233,8 +236,9 @@ export const AnalyticsForecastLtvSubtab: React.FC<AnalyticsForecastLtvSubtabProp
 						) : (
 							<DenteMoney
 								kopecks={forecast?.totalExpectedInflowKopecks ?? 0}
-								size="lg"
+								size="md"
 								align="left"
+								className="!text-xl !font-bold"
 							/>
 						)}
 					</div>
@@ -251,8 +255,9 @@ export const AnalyticsForecastLtvSubtab: React.FC<AnalyticsForecastLtvSubtabProp
 						) : (
 							<DenteMoney
 								kopecks={forecast?.totalExpectedOutflowKopecks ?? 0}
-								size="lg"
+								size="md"
 								align="left"
+								className="!text-xl !font-bold"
 							/>
 						)}
 					</div>
@@ -269,8 +274,9 @@ export const AnalyticsForecastLtvSubtab: React.FC<AnalyticsForecastLtvSubtabProp
 						) : (
 							<DenteMoney
 								kopecks={forecast?.projectedClosingBalanceKopecks ?? 0}
-								size="lg"
+								size="md"
 								align="left"
+								className="!text-xl !font-bold"
 							/>
 						)}
 					</div>
@@ -335,44 +341,95 @@ export const AnalyticsForecastLtvSubtab: React.FC<AnalyticsForecastLtvSubtabProp
 							)}
 						</div>
 
-						<div className="overflow-x-auto">
-							<table className="w-full text-xs border-collapse">
-								<thead>
-									<tr className="border-b border-[var(--line)] text-[var(--ink-muted)]">
-										<th className="py-2 pr-3 text-left font-medium">Группа</th>
-										<th className="py-2 px-2 text-right font-medium">Визиты</th>
-										<th className="py-2 px-2 text-right font-medium">Оплачено</th>
-										<th className="py-2 px-2 text-right font-medium">Чистый вклад</th>
-										<th className="py-2 px-2 text-right font-medium">Маржа</th>
-										<th className="py-2 pl-2 text-right font-medium">Вклад в час</th>
-									</tr>
-								</thead>
-								<tbody className="divide-y divide-[var(--line)]">
-									{unitEcon.breakdown.map((row) => (
-										<tr key={row.groupKey}>
-											<td className="py-2 pr-3 font-medium text-[var(--ink)]">
-												{row.groupLabel}
-											</td>
-											<td className="py-2 px-2 text-right font-mono tabular-nums text-[var(--ink)]">
+						<DenteVirtualTable
+							ariaLabel="Юнит-экономика визитов"
+							rows={unitEcon.breakdown}
+							getRowKey={(row) => row.groupKey}
+							rowHeightPx={42}
+							containerHeightPx={340}
+							columns={
+								[
+									{
+										key: "group",
+										header: "Группа",
+										render: (row) => (
+											<span className="font-medium text-[var(--ink)]">{row.groupLabel}</span>
+										),
+									},
+									{
+										key: "visits",
+										header: "Визиты",
+										align: "right",
+										render: (row) => (
+											<span className="font-mono tabular-nums text-[var(--ink)]">
 												{row.visitsCount}
-											</td>
-											<td className="py-2 px-2 text-right dente-money font-mono tabular-nums text-[var(--ink-muted)]">
-												{formatKopecksToRub(row.netPaidKopecks)}
-											</td>
-											<td className="py-2 px-2 text-right dente-money font-mono tabular-nums font-semibold text-[var(--ink)]">
-												{formatKopecksToRub(row.netContributionKopecks)}
-											</td>
-											<td className="py-2 px-2 text-right font-mono tabular-nums text-[var(--ink)]">
+											</span>
+										),
+									},
+									{
+										key: "paid",
+										header: "Оплачено",
+										align: "right",
+										render: (row) => (
+											<DenteMoney kopecks={row.netPaidKopecks} size="xs" emphasize="muted" />
+										),
+									},
+									{
+										key: "contribution",
+										header: "Чистый вклад",
+										align: "right",
+										render: (row) => (
+											<DenteMoney
+												kopecks={row.netContributionKopecks}
+												size="xs"
+												className="font-semibold"
+											/>
+										),
+									},
+									{
+										key: "margin",
+										header: "Маржа",
+										align: "right",
+										render: (row) => (
+											<span className="font-mono tabular-nums text-[var(--ink)]">
 												{formatBpsPercent(row.marginBps)}
-											</td>
-											<td className="py-2 pl-2 text-right dente-money font-mono tabular-nums text-[var(--ink-muted)]">
-												{formatKopecksToRub(row.chairHourContributionKopecks)}
-											</td>
-										</tr>
-									))}
-								</tbody>
-							</table>
-						</div>
+											</span>
+										),
+									},
+									{
+										key: "chairHour",
+										header: "Вклад в час",
+										align: "right",
+										render: (row) => (
+											<DenteMoney
+												kopecks={row.chairHourContributionKopecks}
+												size="xs"
+												emphasize="muted"
+											/>
+										),
+									},
+								] satisfies readonly DenteVirtualColumn<UnitEconomicsResponse["breakdown"][number]>[]
+							}
+							renderMobileCard={(row) => (
+								<div className="space-y-1.5 min-w-0">
+									<div className="flex items-center justify-between gap-2">
+										<span className="text-sm font-semibold text-[var(--ink)] truncate">
+											{row.groupLabel}
+										</span>
+										<DenteMoney kopecks={row.netContributionKopecks} size="sm" />
+									</div>
+									<div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
+										<span>Визитов: {row.visitsCount}</span>
+										<span className="font-mono tabular-nums">
+											Маржа: {formatBpsPercent(row.marginBps)}
+										</span>
+										<span>
+											В час: <DenteMoney kopecks={row.chairHourContributionKopecks} size="xs" emphasize="muted" />
+										</span>
+									</div>
+								</div>
+							)}
+						/>
 					</div>
 				) : (
 					<DenteEmptyState
@@ -397,48 +454,95 @@ export const AnalyticsForecastLtvSubtab: React.FC<AnalyticsForecastLtvSubtabProp
 				</div>
 
 				{cohorts && cohorts.cohorts.length > 0 ? (
-					<div className="overflow-x-auto">
-						<table className="w-full text-xs border-collapse">
-							<thead>
-								<tr className="border-b border-[var(--line)] text-[var(--ink-muted)]">
-									<th className="py-2 pr-3 text-left font-medium">Месяц прихода</th>
-									<th className="py-2 px-2 text-right font-medium">Пациенты</th>
-									<th className="py-2 px-2 text-right font-medium">Вернулись</th>
-									<th className="py-2 px-2 text-right font-medium">1 мес.</th>
-									<th className="py-2 px-2 text-right font-medium">3 мес.</th>
-									<th className="py-2 px-2 text-right font-medium">6 мес.</th>
-									<th className="py-2 pl-2 text-right font-medium">12 мес.</th>
-								</tr>
-							</thead>
-							<tbody className="divide-y divide-[var(--line)]">
-								{cohorts.cohorts.map((row) => (
-									<tr key={row.cohortYm}>
-										<td className="py-2 pr-3 font-mono font-medium text-[var(--ink)]">
+					<DenteVirtualTable
+						ariaLabel="Когорты пациентов и накопленная ценность"
+						rows={cohorts.cohorts}
+						getRowKey={(row) => row.cohortYm}
+						rowHeightPx={42}
+						containerHeightPx={340}
+						columns={
+							[
+								{
+									key: "cohortYm",
+									header: "Месяц прихода",
+									render: (row) => (
+										<span className="font-mono font-medium text-[var(--ink)]">
 											{row.cohortYm}
-										</td>
-										<td className="py-2 px-2 text-right font-mono tabular-nums text-[var(--ink)]">
+										</span>
+									),
+								},
+								{
+									key: "patients",
+									header: "Пациенты",
+									align: "right",
+									render: (row) => (
+										<span className="font-mono tabular-nums text-[var(--ink)]">
 											{row.patientsCount}
-										</td>
-										<td className="py-2 px-2 text-right font-mono tabular-nums text-[var(--ink-muted)]">
+										</span>
+									),
+								},
+								{
+									key: "returned",
+									header: "Вернулись",
+									align: "right",
+									render: (row) => (
+										<span className="font-mono tabular-nums text-[var(--ink-muted)]">
 											{row.returnedPatientsCount} ({formatBpsPercent(row.retentionRateBps)})
-										</td>
-										<td className="py-2 px-2 text-right dente-money font-mono tabular-nums text-[var(--ink)]">
-											{formatKopecksToRub(row.ltvM1Kopecks)}
-										</td>
-										<td className="py-2 px-2 text-right dente-money font-mono tabular-nums text-[var(--ink)]">
-											{formatKopecksToRub(row.ltvM3Kopecks)}
-										</td>
-										<td className="py-2 px-2 text-right dente-money font-mono tabular-nums text-[var(--ink)]">
-											{formatKopecksToRub(row.ltvM6Kopecks)}
-										</td>
-										<td className="py-2 pl-2 text-right dente-money font-mono tabular-nums font-semibold text-[var(--ink)]">
-											{formatKopecksToRub(row.ltvM12Kopecks)}
-										</td>
-									</tr>
-								))}
-							</tbody>
-						</table>
-					</div>
+										</span>
+									),
+								},
+								{
+									key: "m1",
+									header: "1 мес.",
+									align: "right",
+									render: (row) => <DenteMoney kopecks={row.ltvM1Kopecks} size="xs" />,
+								},
+								{
+									key: "m3",
+									header: "3 мес.",
+									align: "right",
+									render: (row) => <DenteMoney kopecks={row.ltvM3Kopecks} size="xs" />,
+								},
+								{
+									key: "m6",
+									header: "6 мес.",
+									align: "right",
+									render: (row) => <DenteMoney kopecks={row.ltvM6Kopecks} size="xs" />,
+								},
+								{
+									key: "m12",
+									header: "12 мес.",
+									align: "right",
+									render: (row) => (
+										<DenteMoney kopecks={row.ltvM12Kopecks} size="xs" className="font-semibold" />
+									),
+								},
+							] satisfies readonly DenteVirtualColumn<CohortsLtvResponse["cohorts"][number]>[]
+						}
+						renderMobileCard={(row) => (
+							<div className="space-y-1.5 min-w-0">
+								<div className="flex items-center justify-between gap-2">
+									<span className="font-mono text-sm font-semibold text-[var(--ink)]">
+										{row.cohortYm}
+									</span>
+									<span className="text-xs font-mono tabular-nums text-[var(--ink-muted)]">
+										{row.patientsCount} пац. · вернулись {row.returnedPatientsCount} (
+										{formatBpsPercent(row.retentionRateBps)})
+									</span>
+								</div>
+								<div className="grid grid-cols-2 gap-1.5 text-xs">
+									<div className="flex items-center justify-between gap-1 px-2 py-1 rounded bg-[var(--paper-soft)]">
+										<span className="text-[var(--ink-muted)]">1 мес.</span>
+										<DenteMoney kopecks={row.ltvM1Kopecks} size="xs" />
+									</div>
+									<div className="flex items-center justify-between gap-1 px-2 py-1 rounded bg-[var(--paper-soft)]">
+										<span className="text-[var(--ink-muted)]">12 мес.</span>
+										<DenteMoney kopecks={row.ltvM12Kopecks} size="xs" className="font-semibold" />
+									</div>
+								</div>
+							</div>
+						)}
+					/>
 				) : (
 					<DenteEmptyState
 						compact

@@ -95,14 +95,37 @@ function jsonResponse(payload: unknown, status = 200): Response {
 }
 
 describe("analyticsApi canonical client (Batch 10A)", () => {
-	test("buildReportPeriodSearchParams translates custom/all to from=1970-01-01 and clinicTimezone date", () => {
+	test("buildReportPeriodSearchParams translates custom/all to bounded <=395d range (< MAX_PERIOD_DAYS=400) and yesterday to single day", () => {
 		const customParams = buildReportPeriodSearchParams({
 			period: "custom",
 			clinicTimezone: "Asia/Vladivostok",
 		});
-		assert.equal(customParams.get("from"), "1970-01-01");
-		assert.match(customParams.get("to") ?? "", /^\d{4}-\d{2}-\d{2}$/);
+		const fromIso = customParams.get("from") ?? "";
+		const toIso = customParams.get("to") ?? "";
+		assert.match(fromIso, /^\d{4}-\d{2}-\d{2}$/);
+		assert.match(toIso, /^\d{4}-\d{2}-\d{2}$/);
+		assert.notEqual(fromIso, "1970-01-01", "Legacy /api/reports/* rejects >400 days with HTTP 400");
+		const spanDays = Math.round(
+			(Date.parse(`${toIso}T00:00:00Z`) - Date.parse(`${fromIso}T00:00:00Z`)) / 86_400_000,
+		);
+		assert.ok(spanDays > 300 && spanDays <= 395, `Expected spanDays in (300, 395], got ${spanDays}`);
 		assert.equal(customParams.get("period"), null);
+
+		const allParams = buildReportPeriodSearchParams({
+			period: "all",
+			clinicTimezone: "Europe/Moscow",
+		});
+		assert.match(allParams.get("from") ?? "", /^\d{4}-\d{2}-\d{2}$/);
+		assert.match(allParams.get("to") ?? "", /^\d{4}-\d{2}-\d{2}$/);
+		assert.equal(allParams.get("period"), null);
+
+		const yestParams = buildReportPeriodSearchParams({
+			period: "yesterday",
+			clinicTimezone: "Europe/Moscow",
+		});
+		assert.match(yestParams.get("from") ?? "", /^\d{4}-\d{2}-\d{2}$/);
+		assert.equal(yestParams.get("from"), yestParams.get("to"));
+		assert.equal(yestParams.get("period"), null);
 
 		const monthParams = buildReportPeriodSearchParams({
 			period: "month",

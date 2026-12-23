@@ -64,14 +64,15 @@ export const AnalyticsInsightsPanel: React.FC<AnalyticsInsightsPanelProps> = ({
 
 	return (
 		<div
-			className="space-y-4 max-w-full overflow-x-clip pb-20"
+			className="space-y-2.5 sm:space-y-4 max-w-full overflow-x-clip pb-20"
 			data-testid="analytics-insights-panel"
 		>
 			{subtabOptions.length > 1 && (
-				<div className="flex items-center justify-between gap-2 max-w-full overflow-x-auto">
+				<div className="static flex items-center justify-between gap-1.5 sm:gap-2 max-w-full overflow-x-auto">
 					<DenteSegmented
 						ariaLabel="Подразделы аналитической сводки"
 						size="sm"
+						className="max-sm:w-full max-sm:[&_[role=tab]]:flex-1 max-sm:[&_[role=tab]]:px-2 max-sm:[&_[role=tab]]:text-xs max-sm:[&_[role=tab]_svg]:hidden"
 						value={subtab}
 						onChange={setSubtab}
 						options={subtabOptions}

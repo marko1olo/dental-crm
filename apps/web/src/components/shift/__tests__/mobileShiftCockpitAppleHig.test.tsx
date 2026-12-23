@@ -220,4 +220,51 @@ describe("MobileShiftCockpit Apple iOS HIG & Anti-Desktop-Squeeze Invariants", (
 		));
 		assert.ok(namedDoctorHtml.includes("Д-р Смирнова Е.В. · Кабинет №1"), "Real doctor surname keeps 'Д-р ' prefix");
 	});
+
+	it("5. VC-24: ShiftMetricsHeader renders strictly 1 status pill (no duplicate 'Смена открыта') and MobileShiftCockpit exposes finance summary toggle button", () => {
+		const fallbackTimerHtml = cleanSsrHtml(
+			renderToString(
+				React.createElement(ShiftMetricsHeader, {
+					isShiftOpen: true,
+					onToggleShift: () => {},
+					elapsedTimeDisplay: "Смена открыта",
+					topbarOnly: true,
+				}),
+			),
+		);
+		assert.ok(fallbackTimerHtml.includes('data-testid="shift-status-pill"'));
+		assert.equal(
+			fallbackTimerHtml.includes('data-testid="shift-duration-timer"'),
+			false,
+			"Must NOT render duplicate duration badge when elapsedTimeDisplay is fallback text",
+		);
+		assert.equal(fallbackTimerHtml.includes("Смена открыта"), false);
+
+		const liveTimerHtml = cleanSsrHtml(
+			renderToString(
+				React.createElement(ShiftMetricsHeader, {
+					isShiftOpen: true,
+					onToggleShift: () => {},
+					elapsedTimeDisplay: "03ч 15м",
+					topbarOnly: true,
+				}),
+			),
+		);
+		assert.ok(liveTimerHtml.includes("Открыта"));
+		assert.ok(liveTimerHtml.includes("03ч 15м"));
+		assert.equal((liveTimerHtml.match(/mobile-shift-status-pill/g) ?? []).length, 1);
+
+		const cockpitHtml = renderToString(
+			React.createElement(MobileShiftCockpit, {
+				isShiftOpen: true,
+				onToggleShift: () => {},
+				userRole: "doctor",
+				doctorName: "Смирнова Е.В.",
+				totalRevenueRub: 18000,
+				estimatedDoctorPayoutRub: 5400,
+			}),
+		);
+		assert.ok(cockpitHtml.includes('data-testid="mobile-shift-finance-summary-toggle"'));
+		assert.ok(cockpitHtml.includes('aria-expanded="false"'));
+	});
 });

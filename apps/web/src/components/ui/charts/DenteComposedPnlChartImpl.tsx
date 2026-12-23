@@ -126,18 +126,18 @@ export const DenteComposedPnlChartInner: React.FC<DenteComposedPnlChartProps> = 
 						left: 0,
 						bottom: angleNarrow ? 12 : 4,
 					}}
-					onClick={
-						onPointClick
-							? (state) => {
+					{...(onPointClick
+						? {
+								onClick: (state) => {
 									const idx =
 										typeof state?.activeTooltipIndex === "number"
 											? state.activeTooltipIndex
 											: -1;
 									const row = idx >= 0 ? chartData[idx] : undefined;
 									if (row) onPointClick(row, idx);
-								}
-							: undefined
-					}
+								},
+							}
+						: {})}
 				>
 					<defs>
 						{bars.map((s, idx) => {

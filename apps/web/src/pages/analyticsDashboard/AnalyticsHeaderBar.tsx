@@ -8,8 +8,9 @@ import {
 	RefreshCw,
 	TrendingUp,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { DenteButton } from "../../components/ui/DenteButton";
+import { DentePopover } from "../../components/ui/DentePopover";
 import { DenteSegmented } from "../../components/ui/DenteSegmented";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useWorkspaceProfile } from "../../hooks/useWorkspaceProfile";
@@ -65,31 +66,6 @@ export function AnalyticsHeaderBar({
 
 	const [isSectionMoreOpen, setIsSectionMoreOpen] = useState(false);
 	const [isDateMoreOpen, setIsDateMoreOpen] = useState(false);
-	const sectionMoreRef = useRef<HTMLDivElement>(null);
-	const dateMoreRef = useRef<HTMLDivElement>(null);
-
-	useEffect(() => {
-		const handleClickOutside = (e: MouseEvent) => {
-			if (
-				sectionMoreRef.current &&
-				!sectionMoreRef.current.contains(e.target as Node)
-			) {
-				setIsSectionMoreOpen(false);
-			}
-			if (
-				dateMoreRef.current &&
-				!dateMoreRef.current.contains(e.target as Node)
-			) {
-				setIsDateMoreOpen(false);
-			}
-		};
-		if (isSectionMoreOpen || isDateMoreOpen) {
-			document.addEventListener("mousedown", handleClickOutside);
-		}
-		return () => {
-			document.removeEventListener("mousedown", handleClickOutside);
-		};
-	}, [isSectionMoreOpen, isDateMoreOpen]);
 
 	const sectionTabs = [
 		{ value: "executive" as const, label: "Директор" },
@@ -105,8 +81,8 @@ export function AnalyticsHeaderBar({
 		analyticsSection === "clinic";
 
 	return (
-		<header className="analytics-header flex flex-wrap items-center justify-between gap-1.5 pb-1.5">
-			<div className="analytics-header-title-group flex flex-wrap items-center gap-2 max-w-full">
+		<header className="analytics-header flex flex-wrap items-center justify-between gap-1 sm:gap-1.5 pb-1 sm:pb-1.5">
+			<div className="analytics-header-title-group flex flex-wrap items-center gap-1.5 sm:gap-2 max-w-full">
 				<h2
 					className="analytics-title max-sm:sr-only"
 					title={
@@ -132,50 +108,55 @@ export function AnalyticsHeaderBar({
 						options={sectionTabs}
 					/>
 
-					{/* Контекстное меню «Ещё» для специализированных разделов */}
-					<div className="relative inline-flex items-center shrink-0" ref={sectionMoreRef}>
-						<DenteButton
-							variant="secondary"
-							size="sm"
-							className={`shrink-0 max-md:min-h-[44px] max-md:h-11 max-sm:px-2.5 ${
-								isMoreSectionActive
-									? "border-[var(--primary)] text-[var(--primary)] bg-[var(--primary-soft)]"
-									: ""
-							}`}
-							aria-expanded={isSectionMoreOpen}
-							onClick={() => setIsSectionMoreOpen((prev) => !prev)}
-							title="Дополнительные разделы аналитики (Возврат, Освободившиеся окна, Маркетинг, Сводный пульт)"
-							rightIcon={
-								<ChevronDown
-									size={13}
-									className={`transition-transform duration-150 ${isSectionMoreOpen ? "rotate-180" : ""}`}
-								/>
-							}
-						>
-							{analyticsSection === "curators"
-								? "Кураторы"
-								: analyticsSection === "lost_patients"
-									? "Возврат"
-									: analyticsSection === "freed_slots"
-										? "Окна"
-										: analyticsSection === "marketing"
-											? "Маркетинг"
-											: analyticsSection === "clinic"
-												? "Пульт"
-												: "Ещё"}
-						</DenteButton>
-
-						{isSectionMoreOpen && (
-							<div
-								className="analytics-dropdown-menu absolute left-0 top-full mt-1 z-50 flex flex-col gap-0.5 p-1.5 bg-[var(--paper)] border border-[var(--line)] rounded-xl shadow-2xl min-w-[220px] text-xs animate-in fade-in zoom-in-95 duration-100"
-								role="menu"
+					{/* Контекстное меню «Ещё» для специализированных разделов (портал + clamp к viewport) */}
+					<DentePopover
+						open={isSectionMoreOpen}
+						onOpenChange={setIsSectionMoreOpen}
+						align="end"
+						side="bottom"
+						widthPx={252}
+						ariaLabel="Дополнительные разделы аналитики"
+						className="analytics-dropdown-menu max-w-[calc(100vw-24px)] p-1.5"
+						trigger={
+							<DenteButton
+								variant="secondary"
+								size="sm"
+								className={`shrink-0 max-md:min-h-[44px] max-md:h-11 max-sm:px-2.5 ${
+									isMoreSectionActive
+										? "border-[var(--primary)] text-[var(--primary)] bg-[var(--primary-soft)]"
+										: ""
+								}`}
+								aria-expanded={isSectionMoreOpen}
+								title="Дополнительные разделы аналитики (Возврат, Освободившиеся окна, Маркетинг, Сводный пульт)"
+								rightIcon={
+									<ChevronDown
+										size={13}
+										className={`transition-transform duration-150 ${isSectionMoreOpen ? "rotate-180" : ""}`}
+									/>
+								}
 							>
+								{analyticsSection === "curators"
+									? "Кураторы"
+									: analyticsSection === "lost_patients"
+										? "Возврат"
+										: analyticsSection === "freed_slots"
+											? "Окна"
+											: analyticsSection === "marketing"
+												? "Маркетинг"
+												: analyticsSection === "clinic"
+													? "Пульт"
+													: "Ещё"}
+							</DenteButton>
+						}
+					>
+						{(close) => (
+							<div className="flex flex-col gap-0.5 text-xs" role="menu">
 								{showCurators && (
 									<DenteButton
 										variant="ghost"
 										size="sm"
 										fullWidth
-										className={`justify-between sm:hidden ${
+										className={`justify-start text-left [&>span]:flex-1 [&>span]:text-left sm:hidden ${
 											analyticsSection === "curators"
 												? "bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
 												: ""
@@ -183,7 +164,7 @@ export function AnalyticsHeaderBar({
 										role="menuitem"
 										onClick={() => {
 											setAnalyticsSection("curators");
-											setIsSectionMoreOpen(false);
+											close();
 										}}
 										rightIcon={
 											analyticsSection === "curators" ? (
@@ -199,7 +180,7 @@ export function AnalyticsHeaderBar({
 									variant="ghost"
 									size="sm"
 									fullWidth
-									className={`justify-between ${
+									className={`justify-start text-left [&>span]:flex-1 [&>span]:text-left ${
 										analyticsSection === "lost_patients"
 											? "bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
 											: ""
@@ -207,7 +188,7 @@ export function AnalyticsHeaderBar({
 									role="menuitem"
 									onClick={() => {
 										setAnalyticsSection("lost_patients");
-										setIsSectionMoreOpen(false);
+										close();
 									}}
 									rightIcon={
 										analyticsSection === "lost_patients" ? (
@@ -222,7 +203,7 @@ export function AnalyticsHeaderBar({
 									variant="ghost"
 									size="sm"
 									fullWidth
-									className={`justify-between ${
+									className={`justify-start text-left [&>span]:flex-1 [&>span]:text-left ${
 										analyticsSection === "freed_slots"
 											? "bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
 											: ""
@@ -230,7 +211,7 @@ export function AnalyticsHeaderBar({
 									role="menuitem"
 									onClick={() => {
 										setAnalyticsSection("freed_slots");
-										setIsSectionMoreOpen(false);
+										close();
 									}}
 									rightIcon={
 										analyticsSection === "freed_slots" ? (
@@ -246,7 +227,7 @@ export function AnalyticsHeaderBar({
 										variant="ghost"
 										size="sm"
 										fullWidth
-										className={`justify-between ${
+										className={`justify-start text-left [&>span]:flex-1 [&>span]:text-left ${
 											analyticsSection === "marketing"
 												? "bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
 												: ""
@@ -254,7 +235,7 @@ export function AnalyticsHeaderBar({
 										role="menuitem"
 										onClick={() => {
 											setAnalyticsSection("marketing");
-											setIsSectionMoreOpen(false);
+											close();
 										}}
 										rightIcon={
 											analyticsSection === "marketing" ? (
@@ -270,7 +251,7 @@ export function AnalyticsHeaderBar({
 									variant="ghost"
 									size="sm"
 									fullWidth
-									className={`justify-between ${
+									className={`justify-start text-left [&>span]:flex-1 [&>span]:text-left ${
 										analyticsSection === "clinic"
 											? "bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
 											: ""
@@ -278,7 +259,7 @@ export function AnalyticsHeaderBar({
 									role="menuitem"
 									onClick={() => {
 										setAnalyticsSection("clinic");
-										setIsSectionMoreOpen(false);
+										close();
 									}}
 									rightIcon={
 										analyticsSection === "clinic" ? (
@@ -297,7 +278,7 @@ export function AnalyticsHeaderBar({
 											variant="ghost"
 											size="sm"
 											fullWidth
-											className="justify-start text-[var(--primary)] font-semibold"
+											className="justify-start text-left [&>span:last-child]:flex-1 [&>span:last-child]:text-left text-[var(--primary)] font-semibold"
 											role="menuitem"
 											onClick={() => {
 												if (onOpenExecutiveStudio) {
@@ -305,7 +286,7 @@ export function AnalyticsHeaderBar({
 												} else {
 													setAnalyticsSection("executive");
 												}
-												setIsSectionMoreOpen(false);
+												close();
 											}}
 											data-testid="btn-open-executive-analytics-studio"
 											title="Открыть управленческую аналитику и кассу"
@@ -318,11 +299,11 @@ export function AnalyticsHeaderBar({
 											variant="ghost"
 											size="sm"
 											fullWidth
-											className="justify-start text-[var(--primary)] font-semibold"
+											className="justify-start text-left [&>span:last-child]:flex-1 [&>span:last-child]:text-left text-[var(--primary)] font-semibold"
 											role="menuitem"
 											onClick={() => {
 												onOpenFinancialAnalytics();
-												setIsSectionMoreOpen(false);
+												close();
 											}}
 											data-testid="btn-open-financial-analytics-modal"
 											title="Открыть финансовую аналитику доходов, расходов и кассовых остатков"
@@ -334,7 +315,7 @@ export function AnalyticsHeaderBar({
 								)}
 							</div>
 						)}
-					</div>
+					</DentePopover>
 				</div>
 			</div>
 
@@ -381,41 +362,46 @@ export function AnalyticsHeaderBar({
 						}))}
 					/>
 
-					{/* Меню редких периодов: Год, Всё время */}
-					<div className="relative inline-flex items-center" ref={dateMoreRef}>
-						<DenteButton
-							variant="secondary"
-							size="sm"
-							className={`max-md:min-h-[44px] ${
-								DATE_RANGES.slice(4).some((r) => r.value === dateRange)
-									? "border-[var(--primary)] text-[var(--primary)] bg-[var(--primary-soft)]"
-									: ""
-							}`}
-							onClick={() => setIsDateMoreOpen((prev) => !prev)}
-							aria-expanded={isDateMoreOpen}
-							title="Выбрать расширенный период (Год, Всё время)"
-							rightIcon={
-								<ChevronDown
-									size={11}
-									className={`transition-transform duration-150 ${isDateMoreOpen ? "rotate-180" : ""}`}
-								/>
-							}
-						>
-							{DATE_RANGES.slice(4).find((r) => r.value === dateRange)?.label || "Ещё"}
-						</DenteButton>
-
-						{isDateMoreOpen && (
-							<div
-								className="analytics-dropdown-menu absolute right-0 top-full mt-1 z-50 flex flex-col gap-0.5 p-1.5 bg-[var(--paper)] border border-[var(--line)] rounded-xl shadow-xl min-w-[130px] text-xs animate-in fade-in zoom-in-95 duration-100"
-								role="menu"
+					{/* Меню редких периодов: Год, Всё время (портал + clamp к viewport) */}
+					<DentePopover
+						open={isDateMoreOpen}
+						onOpenChange={setIsDateMoreOpen}
+						align="end"
+						side="bottom"
+						widthPx={160}
+						ariaLabel="Дополнительные периоды"
+						className="analytics-dropdown-menu max-w-[calc(100vw-24px)] p-1.5"
+						trigger={
+							<DenteButton
+								variant="secondary"
+								size="sm"
+								className={`max-md:min-h-[44px] ${
+									DATE_RANGES.slice(4).some((r) => r.value === dateRange)
+										? "border-[var(--primary)] text-[var(--primary)] bg-[var(--primary-soft)]"
+										: ""
+								}`}
+								aria-expanded={isDateMoreOpen}
+								title="Выбрать расширенный период (Год, Всё время)"
+								rightIcon={
+									<ChevronDown
+										size={11}
+										className={`transition-transform duration-150 ${isDateMoreOpen ? "rotate-180" : ""}`}
+									/>
+								}
 							>
+								{DATE_RANGES.slice(4).find((r) => r.value === dateRange)?.label || "Ещё"}
+							</DenteButton>
+						}
+					>
+						{(close) => (
+							<div className="flex flex-col gap-0.5 text-xs" role="menu">
 								{DATE_RANGES.slice(4).map((r) => (
 									<DenteButton
 										key={r.value}
 										variant="ghost"
 										size="sm"
 										fullWidth
-										className={`justify-between ${
+										className={`justify-start text-left [&>span]:flex-1 [&>span]:text-left ${
 											dateRange === r.value
 												? "bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
 												: ""
@@ -423,7 +409,7 @@ export function AnalyticsHeaderBar({
 										role="menuitem"
 										onClick={() => {
 											setDateRange(r.value);
-											setIsDateMoreOpen(false);
+											close();
 										}}
 										rightIcon={
 											dateRange === r.value ? (
@@ -436,7 +422,7 @@ export function AnalyticsHeaderBar({
 								))}
 							</div>
 						)}
-					</div>
+					</DentePopover>
 				</div>
 
 				{/* Тактильные кнопки действий тулбара: Экспорт, Печать, Обновление */}

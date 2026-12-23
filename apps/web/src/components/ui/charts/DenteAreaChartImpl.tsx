@@ -103,18 +103,18 @@ export const DenteAreaChartInner: React.FC<DenteAreaChartProps> = ({
 				<ChartContainer
 					data={chartData}
 					margin={{ top: 14, right: 12, left: 0, bottom: 4 }}
-					onClick={
-						onPointClick
-							? (state) => {
+					{...(onPointClick
+						? {
+								onClick: (state) => {
 									const idx =
 										typeof state?.activeTooltipIndex === "number"
 											? state.activeTooltipIndex
 											: -1;
 									const row = idx >= 0 ? chartData[idx] : undefined;
 									if (row) onPointClick(row, idx);
-								}
-							: undefined
-					}
+								},
+							}
+						: {})}
 				>
 					<defs>
 						{series.map((s, idx) => {

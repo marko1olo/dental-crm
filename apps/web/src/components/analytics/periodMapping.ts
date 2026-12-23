@@ -21,8 +21,28 @@ import { useAppStore } from "../../store/appStore.js";
 /** Каноническая IANA таймзона по умолчанию для клиники РФ. */
 export const DEFAULT_ANALYTICS_CLINIC_TIMEZONE = "Europe/Moscow";
 
-/** Нижняя граница «Всё время» для from= запросов. */
+/** Нижняя граница «Всё время» для /api/v1/manager/reports/* запросов. */
 export const ALL_TIME_FROM_ISO = "1970-01-01";
+
+/**
+ * Безопасная глубина диапазона для /api/reports/* (серверный лимит MAX_PERIOD_DAYS = 400).
+ * 395 календарных дней гарантируют spanDays < 400 даже с учётом 23:59:59.999 и перехода DST.
+ */
+export const REPORTS_MAX_LOOKBACK_DAYS = 395;
+
+/** Сдвиг календарной даты YYYY-MM-DD на deltaDays без зависимости от локальной TZ браузера. */
+export function shiftIsoCalendarDays(isoDate: string, deltaDays: number): string {
+	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+	if (!match) return isoDate;
+	const year = Number(match[1]);
+	const month = Number(match[2]);
+	const day = Number(match[3]);
+	const shifted = new Date(Date.UTC(year, month - 1, day + deltaDays));
+	const y = shifted.getUTCFullYear();
+	const m = String(shifted.getUTCMonth() + 1).padStart(2, "0");
+	const d = String(shifted.getUTCDate()).padStart(2, "0");
+	return `${y}-${m}-${d}`;
+}
 
 /**
  * Определяет действующую IANA-таймзону клиники (явный параметр -> профиль в сторе -> Europe/Moscow).
@@ -60,6 +80,29 @@ export function allTimeCustomRange(
 	now: Date = new Date(),
 ): CustomRange {
 	return { from: ALL_TIME_FROM_ISO, to: todayIso(clinicTimezone, now) };
+}
+
+/**
+ * Максимально широкий валидный диапазон для /api/reports/* (MAX_PERIOD_DAYS = 400).
+ * Используется вместо from=1970-01-01 там, где сервер валидирует spanDays <= 400.
+ */
+export function boundedReportsAllTimeRange(
+	clinicTimezone?: string | null,
+	now: Date = new Date(),
+	maxLookbackDays: number = REPORTS_MAX_LOOKBACK_DAYS,
+): CustomRange {
+	const to = todayIso(clinicTimezone, now);
+	const safeLookback = Math.max(1, Math.min(REPORTS_MAX_LOOKBACK_DAYS, Math.floor(maxLookbackDays)));
+	return { from: shiftIsoCalendarDays(to, -safeLookback), to };
+}
+
+/** Календарный вчерашний день в таймзоне клиники для /api/reports/* (periodQuerySchema не знает yesterday). */
+export function yesterdayRange(
+	clinicTimezone?: string | null,
+	now: Date = new Date(),
+): CustomRange {
+	const yest = shiftIsoCalendarDays(todayIso(clinicTimezone, now), -1);
+	return { from: yest, to: yest };
 }
 
 const DATE_RANGE_TO_PERIOD: Readonly<Record<string, AnalyticsPeriod>> = {

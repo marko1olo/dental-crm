@@ -37,7 +37,11 @@ import { RebookingConversionPanel } from "./RebookingConversionPanel";
 import { useWorkspaceProfile } from "../../hooks/useWorkspaceProfile";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { parseJsonEnvelope } from "../../lib/apiResponseHandler";
-import { ALL_TIME_FROM_ISO, todayIso as todayCalendarIso } from "./periodMapping";
+import {
+	boundedReportsAllTimeRange,
+	todayIso as todayCalendarIso,
+	yesterdayRange,
+} from "./periodMapping";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { useAppStore } from "../../store/appStore";
@@ -329,12 +333,18 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 	}, []);
 
 	const loadExecutiveExportBundle = useCallback(async () => {
-		// R30 MC-7: legacy periodQuerySchema не знает custom — «Всё время» уходит честным from/to
-		const clinicTodayIso = todayCalendarIso(clinicTimezone);
-		const periodQuery =
-			currentPeriod === "custom"
-				? `from=${encodeURIComponent(ALL_TIME_FROM_ISO)}&to=${encodeURIComponent(clinicTodayIso)}`
-				: `period=${encodeURIComponent(currentPeriod)}`;
+		// VC-02: /api/reports/* валидирует spanDays <= 400 (reportsShared.MAX_PERIOD_DAYS)
+		const periodQuery = (() => {
+			if (currentPeriod === "custom") {
+				const range = boundedReportsAllTimeRange(clinicTimezone);
+				return `from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`;
+			}
+			if (currentPeriod === "yesterday") {
+				const range = yesterdayRange(clinicTimezone);
+				return `from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`;
+			}
+			return `period=${encodeURIComponent(currentPeriod)}`;
+		})();
 		const [sumRes, recRes, svcRes] = await Promise.all([
 			fetch(`/api/reports/summary?${periodQuery}`, {
 				headers: denteClinicalReadHeaders(),
@@ -514,10 +524,10 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 
 	return (
 		<div
-			className="executive-dashboard-container space-y-2 sm:space-y-4"
+			className="executive-dashboard-container space-y-1.5 sm:space-y-4"
 			data-testid="executive-dashboard-root"
 		>
-			<div className="flex flex-wrap items-center justify-between gap-2 max-w-full">
+			<div className="static flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 max-w-full">
 				<div className="hidden md:block max-w-full overflow-x-auto">
 					<DenteSegmented
 						options={tabOptions}

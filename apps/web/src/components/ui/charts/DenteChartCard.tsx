@@ -378,7 +378,7 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 		canExportCsv ||
 		(period !== undefined && onPeriodChange) ||
 		(selectedRange && onRangeSelect) ? (
-			<div className="flex flex-wrap items-center justify-start sm:justify-end gap-2 max-w-full min-w-0">
+			<div className="flex flex-row flex-wrap items-center justify-start sm:justify-end gap-1.5 sm:gap-2 max-w-full min-w-0">
 				{selectedRange && onRangeSelect ? (
 					<DenteButton
 						variant="ghost"
@@ -399,43 +399,41 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 						onChange={setViewMode}
 					/>
 				) : null}
-				{hasTypeControl || hasSmoothControl ? (
-					<div className="flex flex-wrap items-center gap-1.5 max-w-full min-w-0">
-						{hasTypeControl ? (
-							<DenteSegmented
-								size="sm"
-								ariaLabel={`Вид графика: ${title}`}
-								options={chartTypeOptions}
-								value={chartType}
-								onChange={onChartTypeChange}
-								className="max-md:[&_[role='tab']]:min-w-[44px] max-md:[&_[role='tab']]:min-h-[44px]"
-							/>
-						) : null}
-						{hasSmoothControl ? (
-							<DenteButton
-								variant="secondary"
-								size="sm"
-								role="switch"
-								aria-checked={smooth}
-								onClick={() => onSmoothChange(!smooth)}
-								className={`max-md:min-h-[44px] gap-2 ${
-									smooth
-										? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
-										: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+				{hasTypeControl ? (
+					<DenteSegmented
+						size="sm"
+						ariaLabel={`Вид графика: ${title}`}
+						options={chartTypeOptions}
+						value={chartType}
+						onChange={onChartTypeChange}
+						className="max-md:[&_[role='tab']]:min-w-[44px] max-md:[&_[role='tab']]:min-h-[44px]"
+					/>
+				) : null}
+				{hasSmoothControl ? (
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						role="switch"
+						aria-checked={smooth}
+						onClick={() => onSmoothChange(!smooth)}
+						leftIcon={
+							<span
+								aria-hidden="true"
+								className={`inline-flex items-center w-7 h-4 rounded-full p-0.5 transition-colors shrink-0 ${
+									smooth ? "bg-[var(--primary)] justify-end" : "bg-[var(--line)] justify-start"
 								}`}
 							>
-								<span
-									aria-hidden="true"
-									className={`inline-flex items-center w-7 h-4 rounded-full p-0.5 transition-colors shrink-0 ${
-										smooth ? "bg-[var(--primary)] justify-end" : "bg-[var(--line)] justify-start"
-									}`}
-								>
-									<span className="w-3 h-3 rounded-full bg-[var(--paper-strong)] shadow-xs" />
-								</span>
-								<span>Сгладить</span>
-							</DenteButton>
-						) : null}
-					</div>
+								<span className="w-3 h-3 rounded-full bg-[var(--paper-strong)] shadow-xs" />
+							</span>
+						}
+						className={`hidden sm:inline-flex gap-2 ${
+							smooth
+								? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+								: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+						}`}
+					>
+						<span>Сгладить</span>
+					</DenteButton>
 				) : null}
 				{canExportCsv ? (
 					<DenteButton

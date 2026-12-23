@@ -11,8 +11,8 @@
 
 import type { z } from "zod";
 import {
-	ALL_TIME_FROM_ISO,
-	todayIso,
+	boundedReportsAllTimeRange,
+	yesterdayRange,
 } from "../components/analytics/periodMapping";
 import {
 	rebookingApiPayloadSchema,
@@ -170,8 +170,13 @@ export function buildReportPeriodSearchParams(
 	}
 	if (!params?.from && !params?.to && params?.period) {
 		if (params.period === "custom" || params.period === "all") {
-			search.set("from", ALL_TIME_FROM_ISO);
-			search.set("to", todayIso(params.clinicTimezone));
+			const range = boundedReportsAllTimeRange(params.clinicTimezone);
+			search.set("from", range.from);
+			search.set("to", range.to);
+		} else if (params.period === "yesterday") {
+			const range = yesterdayRange(params.clinicTimezone);
+			search.set("from", range.from);
+			search.set("to", range.to);
 		} else {
 			search.set("period", params.period);
 		}
@@ -184,7 +189,7 @@ export function buildReportPeriodSearchParams(
 
 function parseRawOrUnwrapped<T>(
 	raw: unknown,
-	schema: z.ZodType<T>,
+	schema: z.ZodType<T, z.ZodTypeDef, unknown>,
 	preferRaw = false,
 ): { readonly ok: true; readonly data: T } | { readonly ok: false } {
 	const unwrapped = unwrapApiEnvelope(raw);
@@ -205,7 +210,7 @@ function parseRawOrUnwrapped<T>(
 
 async function parseAnalyticsResponse<T>(
 	res: Response,
-	schema: z.ZodType<T>,
+	schema: z.ZodType<T, z.ZodTypeDef, unknown>,
 	entityGenitiveRu: string,
 	notFoundMessage: string,
 	options?: { readonly preferRaw?: boolean | undefined },

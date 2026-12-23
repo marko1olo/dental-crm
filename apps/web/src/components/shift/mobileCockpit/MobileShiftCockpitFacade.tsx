@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { Calendar, ChevronDown, ClipboardCheck, Unlock } from "lucide-react";
 import "../../../styles/modules/mobile-shift.css";
 import { money } from "../../../AppHelpers";
@@ -12,6 +12,7 @@ import type { MobileShiftCockpitProps } from "./types";
 
 export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => {
 	const state = useMobileShiftCockpit(props);
+	const [isFinanceSummaryOpen, setIsFinanceSummaryOpen] = useState(false);
 	const showDoctorEarningsCard =
 		props.userRole === "doctor" ||
 		props.userRole === "solo_doctor" ||
@@ -179,39 +180,62 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 
 				{/* Третий блок: компактная сворачиваемая финансовая строка смены */}
 				{showDoctorEarningsCard ? (
-					<details
+					<section
 						className="rounded-2xl bg-[var(--paper)] border border-[var(--line)] overflow-hidden"
 						data-testid="mobile-shift-finance-summary"
+						aria-label="Итоги смены"
 					>
-						<summary className="list-none cursor-pointer px-3.5 py-3 min-h-[48px] flex items-center justify-between gap-2 text-xs">
-							<span className="font-semibold text-[var(--ink)]">Итоги смены</span>
-							<span className="flex items-center gap-2 text-[var(--ink-muted)] font-mono tabular-nums">
-								<span>Услуги: {revenueDisplay}</span>
-								<span className="opacity-40">·</span>
-								<span className="font-semibold text-[var(--primary-text,var(--primary))]">
-									{payoutDisplay}
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="md"
+							fullWidth
+							multiline
+							clinicalAutonomy
+							aria-expanded={isFinanceSummaryOpen}
+							data-testid="mobile-shift-finance-summary-toggle"
+							onClick={() => setIsFinanceSummaryOpen((prev) => !prev)}
+							className="rounded-none border-0 px-3.5 py-3 min-h-[48px] justify-between text-xs hover:bg-[var(--paper-soft)]/50"
+							rightIcon={
+								<ChevronDown
+									className={`w-4 h-4 shrink-0 text-[var(--ink-muted)] transition-transform duration-150 ${
+										isFinanceSummaryOpen ? "rotate-180" : ""
+									}`}
+									aria-hidden="true"
+								/>
+							}
+						>
+							<span className="flex w-full items-center justify-between gap-2">
+								<span className="font-semibold text-[var(--ink)]">Итоги смены</span>
+								<span className="flex items-center gap-2 text-[var(--ink-muted)] font-mono tabular-nums">
+									<span>Услуги: {revenueDisplay}</span>
+									<span className="opacity-40">·</span>
+									<span className="font-semibold text-[var(--primary-text,var(--primary))]">
+										{payoutDisplay}
+									</span>
 								</span>
-								<ChevronDown className="w-4 h-4 shrink-0 text-[var(--ink-muted)]" aria-hidden="true" />
 							</span>
-						</summary>
-						<div className="px-3 pb-3 pt-1 border-t border-[var(--line-subtle,var(--line))]">
-							<DoctorShiftEarningsCard
-								totalRevenueRub={props.totalRevenueRub ?? 0}
-								doctorCommissionPct={props.doctorCommissionPct ?? null}
-								estimatedDoctorPayoutRub={props.estimatedDoctorPayoutRub ?? 0}
-								doctorId={props.doctorId}
-								userRole={props.userRole}
-								doctorFullName={props.doctorName}
-								completedPatientsCount={props.completedCount ?? 0}
-								totalAppointmentsCount={props.totalAppointmentsCount ?? 0}
-								onPrintStatement={() => {
-									if (typeof window !== "undefined") {
-										window.print();
-									}
-								}}
-							/>
-						</div>
-					</details>
+						</DenteButton>
+						{isFinanceSummaryOpen ? (
+							<div className="px-3 pb-3 pt-2 border-t border-[var(--line-subtle,var(--line))]">
+								<DoctorShiftEarningsCard
+									totalRevenueRub={props.totalRevenueRub ?? 0}
+									doctorCommissionPct={props.doctorCommissionPct ?? null}
+									estimatedDoctorPayoutRub={props.estimatedDoctorPayoutRub ?? 0}
+									doctorId={props.doctorId}
+									userRole={props.userRole}
+									doctorFullName={props.doctorName}
+									completedPatientsCount={props.completedCount ?? 0}
+									totalAppointmentsCount={props.totalAppointmentsCount ?? 0}
+									onPrintStatement={() => {
+										if (typeof window !== "undefined") {
+											window.print();
+										}
+									}}
+								/>
+							</div>
+						) : null}
+					</section>
 				) : (
 					<ShiftMetricsHeader {...props} {...state} heroOnly />
 				)}

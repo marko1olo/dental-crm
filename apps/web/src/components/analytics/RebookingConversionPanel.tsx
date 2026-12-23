@@ -135,7 +135,7 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 			setStaffList(
 				(parsedData.byStaff ?? []).map((item, idx) => normalizeStaffItem(item, idx)),
 			);
-			setRecentEvents(parsedData.events ?? []);
+			setRecentEvents([...(parsedData.events ?? [])]);
 		} catch (err) {
 			clientLogger.warn("Сбой загрузки аналитики повторной записи", {
 				module: "RebookingConversionPanel",

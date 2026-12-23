@@ -18,6 +18,7 @@ import {
 	Users,
 } from "lucide-react";
 import { formatKopecksToRub, rublesToKopecks } from "@dental/shared";
+import { HttpResponseError } from "../../../lib/apiResponseHandler";
 import {
 	fetchAiDiagnosticsAnalyticsApi,
 	fetchAnalyticsDashboardApi,
@@ -43,7 +44,15 @@ import {
 	type ScheduleLoadReport,
 } from "../../../services/analyticsApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
-import { DenteBadge, DenteButton, DenteCard, DenteEmptyState, DenteMoney } from "../../ui";
+import {
+	DenteBadge,
+	DenteButton,
+	DenteCard,
+	DenteEmptyState,
+	DenteMoney,
+	DenteVirtualTable,
+	type DenteVirtualColumn,
+} from "../../ui";
 
 export interface AnalyticsReportsOverviewSubtabProps {
 	readonly period: string;
@@ -101,6 +110,37 @@ function mapPeriodToAnalyticsRange(period: string): string {
 function formatRatioPct(ratio: number | null | undefined): string {
 	if (typeof ratio !== "number" || !Number.isFinite(ratio)) return "—";
 	return `${Math.round(ratio * 100)}%`;
+}
+
+export function formatIntervalCountRu(count: number): string {
+	const safe = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
+	if (safe === 0) return "нет записей";
+	const mod100 = safe % 100;
+	const mod10 = safe % 10;
+	if (mod100 >= 11 && mod100 <= 14) return `${safe} интервалов`;
+	if (mod10 === 1) return `${safe} интервал`;
+	if (mod10 >= 2 && mod10 <= 4) return `${safe} интервала`;
+	return `${safe} интервалов`;
+}
+
+export function classifyReportsLoadError(reasons: readonly unknown[]): string {
+	for (const reason of reasons) {
+		if (reason instanceof HttpResponseError) {
+			if (reason.status === 400 || reason.status === 422) {
+				return reason.message
+					? `Параметры отчёта отклонены сервером: ${reason.message}`
+					: "Параметры выбранного периода отклонены сервером. Выберите другой период или нажмите «Повторить».";
+			}
+			if (reason.status === 403) {
+				return "Недостаточно прав для просмотра сводных отчётов клиники.";
+			}
+			if (reason.status >= 500) {
+				return "Сервер отчётов временно недоступен. Попробуйте обновить чуть позже.";
+			}
+			return reason.message || "Не удалось загрузить отчёты клиники. Нажмите «Повторить».";
+		}
+	}
+	return "Не удалось загрузить отчёты клиники — нет связи с сервером. Нажмите «Повторить».";
 }
 
 export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSubtabProps> = ({
@@ -207,9 +247,7 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 				nextState.financialSummary !== null;
 
 			if (!hasAnyLoaded && rejected.length > 0) {
-				setLoadError(
-					"Не удалось загрузить отчёты клиники — нет связи с сервером. Нажмите «Повторить».",
-				);
+				setLoadError(classifyReportsLoadError(rejected.map((r) => r.reason)));
 			}
 			setLoading(false);
 		},
@@ -231,13 +269,13 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 			: "Пока не определился";
 
 	return (
-		<div className="space-y-4" data-testid="analytics-reports-overview-subtab">
-			<div className="flex flex-wrap items-center justify-between gap-2">
-				<div>
-					<h3 className="text-sm font-semibold text-[var(--ink)] m-0">
+		<div className="space-y-3 sm:space-y-4" data-testid="analytics-reports-overview-subtab">
+			<div className="flex items-center justify-between gap-2">
+				<div className="min-w-0">
+					<h3 className="text-sm font-semibold text-[var(--ink)] m-0 truncate">
 						Операционные и сводные отчёты
 					</h3>
-					<p className="text-xs text-[var(--ink-muted)] m-0 mt-0.5">
+					<p className="hidden sm:block text-xs text-[var(--ink-muted)] m-0 mt-0.5">
 						Записи, поток пациентов, пики расписания, эффект напоминаний и анализ снимков
 					</p>
 				</div>
@@ -245,10 +283,13 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 					variant="secondary"
 					size="sm"
 					clinicalAutonomy
+					className="shrink-0"
+					aria-label="Обновить отчёты"
 					leftIcon={<RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />}
 					onClick={() => void loadReports()}
 				>
-					Обновить отчёты
+					<span className="hidden sm:inline">Обновить отчёты</span>
+					<span className="sm:hidden">Обновить</span>
 				</DenteButton>
 			</div>
 
@@ -347,8 +388,9 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 							) : (
 								<DenteMoney
 									kopecks={state.financialSummary?.totalRevenueKopecks ?? 0}
-									size="lg"
+									size="md"
 									align="left"
+									className="!text-xl !font-bold"
 								/>
 							)}
 						</div>
@@ -360,7 +402,7 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 								</span>
 							</div>
 							<div>
-								Динамика по точкам: {state.revenueTimeline?.points.length ?? 0} интерв.
+								Динамика по точкам: {formatIntervalCountRu(state.revenueTimeline?.points.length ?? 0)}
 							</div>
 						</div>
 					</DenteCard>
@@ -376,8 +418,9 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 							) : (
 								<DenteMoney
 									kopecks={state.utilization?.chairHourlyCostKopecks ?? 0}
-									size="lg"
+									size="md"
 									align="left"
+									className="!text-xl !font-bold"
 								/>
 							)}
 						</div>
@@ -491,61 +534,111 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 							onAction={() => void loadReports()}
 						/>
 					) : (
-						<div className="overflow-x-auto">
-							<table className="w-full text-xs border-collapse">
-								<thead>
-									<tr className="border-b border-[var(--line)] text-[var(--ink-muted)]">
-										<th className="py-2 pr-3 text-left font-medium">Врач</th>
-										<th className="py-2 px-2 text-right font-medium">Приёмы</th>
-										<th className="py-2 px-2 text-right font-medium">Явка</th>
-										{showFinancialTab && (
-											<>
-												<th className="py-2 px-2 text-right font-medium">Средний чек</th>
-												<th className="py-2 pl-2 text-right font-medium">Выручка</th>
-											</>
-										)}
-									</tr>
-								</thead>
-								<tbody className="divide-y divide-[var(--line)]">
-									{state.doctors.rows.map((doc) => {
-										const revKop =
-											doc.revenueKopecks !== undefined
-												? doc.revenueKopecks
-												: rublesToKopecks(doc.revenueRub);
-										const ticketKop =
-											doc.averageTicketKopecks !== undefined &&
-											doc.averageTicketKopecks !== null
-												? doc.averageTicketKopecks
-												: doc.averageTicketRub !== null
-													? rublesToKopecks(doc.averageTicketRub)
-													: null;
-										return (
-											<tr key={doc.doctorUserId ?? doc.doctorName}>
-												<td className="py-2 pr-3 font-medium text-[var(--ink)]">
-													{doc.doctorName}
-												</td>
-												<td className="py-2 px-2 text-right font-mono tabular-nums text-[var(--ink)]">
-													{doc.appointmentsCompleted} / {doc.appointmentsTotal}
-												</td>
-												<td className="py-2 px-2 text-right font-mono tabular-nums text-[var(--ink-muted)]">
-													{formatRatioPct(doc.completionRate)}
-												</td>
-												{showFinancialTab && (
-													<>
-														<td className="py-2 px-2 text-right dente-money font-mono tabular-nums text-[var(--ink-muted)]">
-															{ticketKop !== null ? formatKopecksToRub(ticketKop) : "—"}
-														</td>
-														<td className="py-2 pl-2 text-right dente-money font-mono tabular-nums font-semibold text-[var(--ink)]">
-															{formatKopecksToRub(revKop)}
-														</td>
-													</>
-												)}
-											</tr>
-										);
-									})}
-								</tbody>
-							</table>
-						</div>
+						<DenteVirtualTable
+							ariaLabel="Выработка врачей за период"
+							rows={state.doctors.rows}
+							getRowKey={(doc) => doc.doctorUserId ?? doc.doctorName}
+							rowHeightPx={42}
+							containerHeightPx={340}
+							columns={
+								[
+									{
+										key: "doctor",
+										header: "Врач",
+										render: (doc) => (
+											<span className="font-medium text-[var(--ink)]">{doc.doctorName}</span>
+										),
+									},
+									{
+										key: "appointments",
+										header: "Приёмы",
+										align: "right",
+										render: (doc) => (
+											<span className="font-mono tabular-nums text-[var(--ink)]">
+												{doc.appointmentsCompleted} / {doc.appointmentsTotal}
+											</span>
+										),
+									},
+									{
+										key: "completion",
+										header: "Явка",
+										align: "right",
+										render: (doc) => (
+											<span className="font-mono tabular-nums text-[var(--ink-muted)]">
+												{formatRatioPct(doc.completionRate)}
+											</span>
+										),
+									},
+									...(showFinancialTab
+										? ([
+												{
+													key: "ticket",
+													header: "Средний чек",
+													align: "right",
+													render: (doc) => {
+														const ticketKop =
+															doc.averageTicketKopecks !== undefined &&
+															doc.averageTicketKopecks !== null
+																? doc.averageTicketKopecks
+																: doc.averageTicketRub !== null
+																	? rublesToKopecks(doc.averageTicketRub)
+																	: null;
+														return ticketKop !== null ? (
+															<DenteMoney kopecks={ticketKop} size="xs" emphasize="muted" />
+														) : (
+															<span className="font-mono text-[var(--ink-muted)]">—</span>
+														);
+													},
+												},
+												{
+													key: "revenue",
+													header: "Выручка",
+													align: "right",
+													render: (doc) => {
+														const revKop =
+															doc.revenueKopecks !== undefined
+																? doc.revenueKopecks
+																: rublesToKopecks(doc.revenueRub);
+														return (
+															<DenteMoney
+																kopecks={revKop}
+																size="xs"
+																className="font-semibold"
+															/>
+														);
+													},
+												},
+											] satisfies readonly DenteVirtualColumn<
+												DoctorPerformanceReport["rows"][number]
+											>[])
+										: []),
+								] satisfies readonly DenteVirtualColumn<DoctorPerformanceReport["rows"][number]>[]
+							}
+							renderMobileCard={(doc) => {
+								const revKop =
+									doc.revenueKopecks !== undefined
+										? doc.revenueKopecks
+										: rublesToKopecks(doc.revenueRub);
+								return (
+									<div className="space-y-1 min-w-0">
+										<div className="flex items-center justify-between gap-2">
+											<span className="text-sm font-semibold text-[var(--ink)] truncate">
+												{doc.doctorName}
+											</span>
+											{showFinancialTab ? <DenteMoney kopecks={revKop} size="sm" /> : null}
+										</div>
+										<div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
+											<span className="font-mono tabular-nums">
+												Приёмы: {doc.appointmentsCompleted} / {doc.appointmentsTotal}
+											</span>
+											<span className="font-mono tabular-nums">
+												Явка: {formatRatioPct(doc.completionRate)}
+											</span>
+										</div>
+									</div>
+								);
+							}}
+						/>
 					)}
 				</DenteCard>
 			)}

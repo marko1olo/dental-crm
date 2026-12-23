@@ -1079,3 +1079,37 @@ test("08U edge cases: empty arrays, all zeros, single point, large 14.85M RUB am
 	assert.equal(edgeHtml.includes("Infinity"), false, "Must never render Infinity on zero denominator");
 	assert.ok(edgeHtml.includes("14\u00a0850\u00a0000\u00a0₽"), "Large 14.85M RUB amount formats cleanly");
 });
+
+test("VC-23 visual fixes: DenteRingGauge 0% subtle dashed norm arc, DenteHeatmapGrid >=11px font, DenteChartCard smooth leftIcon & mobile wrap", async () => {
+	const { DenteRingGauge } = await import("../../DenteRingGauge");
+	const zeroGaugeHtml = renderToStaticMarkup(
+		<DenteRingGauge valuePct={0} targetRange={[65, 85]} label="Загрузка" />,
+	);
+	assert.ok(zeroGaugeHtml.includes('data-ring-norm-zone="65-85"'));
+	assert.ok(zeroGaugeHtml.includes('stroke-dasharray="2.5 2.5"'));
+	assert.ok(zeroGaugeHtml.includes('stroke-opacity="0.15"'));
+	assert.equal(zeroGaugeHtml.includes("dente-ring-gauge-arc"), false, "0% gauge must not render filled progress arc");
+	assert.equal(zeroGaugeHtml.includes("text-[10px]"), false);
+
+	const heatmapHtml = renderToStaticMarkup(
+		<DenteHeatmapGrid
+			cells={[{ dayIndex: 0, hour: 9, valuePct: 75 }]}
+			hours={[9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
+		/>,
+	);
+	assert.equal(heatmapHtml.includes("text-[10px]"), false, "DenteHeatmapGrid must not trigger MICRO_FONT 10px");
+
+	const smoothCardHtml = renderToStaticMarkup(
+		<DenteChartCard
+			title="Выручка"
+			chartType="area"
+			onChartTypeChange={() => {}}
+			smooth={false}
+			onSmoothChange={() => {}}
+		>
+			<div>canvas</div>
+		</DenteChartCard>,
+	);
+	assert.ok(smoothCardHtml.includes("hidden sm:inline-flex"), "Smooth switch hides on narrow mobile to avoid 4-row stack");
+	assert.ok(smoothCardHtml.includes('role="switch"'));
+});

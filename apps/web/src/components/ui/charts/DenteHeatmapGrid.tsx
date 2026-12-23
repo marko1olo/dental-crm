@@ -245,7 +245,7 @@ export const DenteHeatmapGrid: React.FC<DenteHeatmapGridProps> = ({
 							const valueTextClass =
 								hours.length <= 8
 									? "text-[11px]"
-									: "hidden sm:inline text-[10px]";
+									: "hidden sm:inline text-[11px]";
 
 							return (
 								<div

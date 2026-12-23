@@ -31,6 +31,26 @@ function clampGaugePct(value: number): number {
 	return Math.max(0, Math.min(100, value));
 }
 
+function buildNormArcPath(
+	center: number,
+	radius: number,
+	startPct: number,
+	endPct: number,
+): string | null {
+	const spanPct = endPct - startPct;
+	if (spanPct <= 0) return null;
+	const startDeg = -90 + (startPct / 100) * 360;
+	const endDeg = -90 + (Math.min(endPct, startPct + 99.9) / 100) * 360;
+	const startRad = (startDeg * Math.PI) / 180;
+	const endRad = (endDeg * Math.PI) / 180;
+	const x1 = center + radius * Math.cos(startRad);
+	const y1 = center + radius * Math.sin(startRad);
+	const x2 = center + radius * Math.cos(endRad);
+	const y2 = center + radius * Math.sin(endRad);
+	const largeArc = endDeg - startDeg > 180 ? 1 : 0;
+	return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${radius.toFixed(2)} ${radius.toFixed(2)} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+}
+
 function resolveGaugeTone(
 	clampedPct: number,
 	tone: DenteRingGaugeTone,
@@ -89,8 +109,10 @@ export const DenteRingGauge: React.FC<DenteRingGaugeProps> = ({
 				] as const)
 			: undefined;
 
-	const normArcLength = normRange ? ((normRange[1] - normRange[0]) / 100) * circumference : 0;
-	const normStartDeg = normRange ? -90 + (normRange[0] / 100) * 360 : -90;
+	const normArcPath = normRange
+		? buildNormArcPath(center, radius, normRange[0], normRange[1])
+		: null;
+	const normStrokeWidth = Math.max(1.5, Math.min(2.5, safeStroke * 0.35));
 
 	const centerText = displayValue ?? `${roundedPct}%`;
 	const resolvedAriaLabel = ariaLabel ?? (label ? `${label}: ${centerText}` : `Показатель: ${centerText}`);
@@ -127,17 +149,15 @@ export const DenteRingGauge: React.FC<DenteRingGaugeProps> = ({
 						strokeOpacity={0.75}
 						strokeWidth={safeStroke}
 					/>
-					{normRange && normArcLength > 0 ? (
-						<circle
-							cx={center}
-							cy={center}
-							r={radius}
+					{normRange && normArcPath ? (
+						<path
+							d={normArcPath}
 							fill="none"
 							stroke="var(--chart-positive, var(--ok-fg))"
-							strokeOpacity={0.28}
-							strokeWidth={safeStroke}
-							strokeDasharray={`${normArcLength.toFixed(2)} ${circumference.toFixed(2)}`}
-							transform={`rotate(${normStartDeg.toFixed(2)} ${center} ${center})`}
+							strokeOpacity={clampedPct === 0 ? 0.15 : 0.32}
+							strokeWidth={normStrokeWidth}
+							strokeDasharray="2.5 2.5"
+							strokeLinecap="round"
 							data-ring-norm-zone={`${Math.round(normRange[0])}-${Math.round(normRange[1])}`}
 						/>
 					) : null}
@@ -165,7 +185,7 @@ export const DenteRingGauge: React.FC<DenteRingGaugeProps> = ({
 						{centerText}
 					</span>
 					{centerSubLabel ? (
-						<span className="mt-0.5 text-[10px] leading-none text-[var(--ink-muted)] truncate max-w-[85%]">
+						<span className="mt-0.5 text-[11px] leading-none text-[var(--ink-muted)] truncate max-w-[85%]">
 							{centerSubLabel}
 						</span>
 					) : null}

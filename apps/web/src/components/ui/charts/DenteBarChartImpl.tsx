@@ -78,9 +78,6 @@ export function resolveCorridorTooltipBadge(
 	const status = classifyClinicKpiStatus(value, {
 		minPct: targetRange[0],
 		maxPct: targetRange[1],
-		range: [targetRange[0], targetRange[1]],
-		labelRu: "",
-		shortLabelRu: "",
 	});
 	if (status === "within_norm") return { label: "В норме", tone: "positive" };
 	if (status === "above_norm") return { label: "Перегрузка", tone: "negative" };
