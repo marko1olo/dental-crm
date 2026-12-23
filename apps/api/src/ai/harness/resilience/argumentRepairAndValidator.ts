@@ -1,17 +1,11 @@
 /**
  * @file apps/api/src/ai/harness/resilience/argumentRepairAndValidator.ts
- * @description Tool-call argument repair state machine, strict Zod rejection formatting,
- * Damerau-Levenshtein tool name suggestions, and retryability classification.
- *
- * Open-source design references:
- * - State-machine JSON repair approach inspired by `josdejong/jsonrepair` (MIT License).
- *   Zero-dependency implementation using character-level scanning without `eval` or `new Function`.
- *   Recommendation for L1 follow-up: installing `jsonrepair` (~15 KB, MIT, zero-dep) via npm
- *   can cover exotic cases (string concatenation, JSONP wrappers, deeply corrupted escapes).
- * - Tool-call rejection contract (`UNKNOWN_TOOL`, `MALFORMED_TOOL_ARGUMENTS`, `INVALID_TOOL_ARGS`)
- *   inspired by `anomalyco/opencode` (MIT License) issue analysis (#18108, #25789, #47830).
+ * @description Tool-call argument repair backed by `jsonrepair` (ISC, zero-dep) with strict
+ * MINE-1 numeric truncation guard, Zod rejection formatting, Damerau-Levenshtein tool name
+ * suggestions, and retryability classification.
  */
 
+import { jsonrepair } from "jsonrepair";
 import type { ZodError, ZodIssue, ZodTypeAny } from "zod";
 
 export type ToolErrorCode =
@@ -53,10 +47,13 @@ export interface CompactValidationIssue {
 export interface ToolRejectionPayload {
 	readonly ok: false;
 	readonly code: ToolErrorCode;
+	readonly errorCode?: ToolErrorCode | undefined;
 	readonly tool: string;
 	readonly error: string;
 	readonly retryable: boolean;
 	readonly retryHint: string;
+	readonly hint?: string | undefined;
+	readonly invalidFields?: readonly string[] | undefined;
 	readonly didYouMean?: readonly string[] | undefined;
 	readonly rawPreview?: string | undefined;
 	readonly issues?: readonly CompactValidationIssue[] | undefined;
@@ -106,29 +103,6 @@ const DEFAULT_MAX_ISSUES = 5;
 const DEFAULT_MAX_SUGGESTIONS = 3;
 const MAX_ALLOWED_VALUES_DISPLAY = 8;
 
-function isWhitespace(ch: string): boolean {
-	return ch === " " || ch === "\t" || ch === "\n" || ch === "\r" || ch === "\f" || ch === "\v";
-}
-
-function isIdentStart(ch: string): boolean {
-	const code = ch.charCodeAt(0);
-	return (
-		(code >= 65 && code <= 90) ||
-		(code >= 97 && code <= 122) ||
-		ch === "_" ||
-		ch === "$"
-	);
-}
-
-function isIdentPart(ch: string): boolean {
-	const code = ch.charCodeAt(0);
-	return isIdentStart(ch) || (code >= 48 && code <= 57);
-}
-
-function isQuoteChar(ch: string): boolean {
-	return ch === '"' || ch === "'" || ch === "\u201c" || ch === "\u201d" || ch === "\u2018" || ch === "\u2019";
-}
-
 function recordRepair(repairs: string[], repairSet: Set<string>, label: string): void {
 	if (!repairSet.has(label)) {
 		repairSet.add(label);
@@ -157,7 +131,9 @@ function extractLeadingFenceAndWrapper(
 		recordRepair(repairs, repairSet, "stripped_markdown_fence");
 	}
 
-	if (text.length > 0 && text[0] !== "{" && text[0] !== "[") {
+	// Preserve JSONP wrappers like `callback({"a":1})` so jsonrepair can unwrap them
+	const isJsonpWrapper = /^[A-Za-z_$][A-Za-z0-9_$.]*\s*\(\s*[{\[]/.test(text);
+	if (!isJsonpWrapper && text.length > 0 && text[0] !== "{" && text[0] !== "[") {
 		const objIdx = text.indexOf("{");
 		const arrIdx = text.indexOf("[");
 		let firstJsonIdx = -1;
@@ -177,351 +153,202 @@ function extractLeadingFenceAndWrapper(
 	return text;
 }
 
-function findNextNonWhitespace(text: string, start: number): string {
-	let i = start;
-	while (i < text.length && isWhitespace(text[i] ?? "")) {
-		i++;
-	}
-	return text[i] ?? "";
-}
-
-function peekNextSignificantCharAfterQuote(text: string, quoteIdx: number): string {
-	let i = quoteIdx + 1;
-	while (i < text.length) {
-		const ch = text[i] ?? "";
-		if (isWhitespace(ch)) {
-			i++;
-			continue;
-		}
-		if (ch === "/" && text[i + 1] === "/") {
-			const nl = text.indexOf("\n", i + 2);
-			if (nl === -1) return "";
-			i = nl + 1;
-			continue;
-		}
-		return ch;
-	}
-	return "";
-}
-
-function isObjectKeyContext(stack: readonly ("{" | "[")[], expectKeyInObject: readonly boolean[]): boolean {
-	if (stack.length === 0 || expectKeyInObject.length === 0) return false;
-	return stack[stack.length - 1] === "{" && expectKeyInObject[expectKeyInObject.length - 1] === true;
-}
-
-function scanAndRepairStringLiteral(
-	text: string,
-	startIdx: number,
-	isKey: boolean,
-	repairs: string[],
-	repairSet: Set<string>,
-): { out: string; nextIdx: number; unclosed: boolean } {
-	const openQuote = text[startIdx] ?? '"';
-	const isSmartOrSingle = openQuote !== '"';
-	if (isSmartOrSingle) {
-		recordRepair(repairs, repairSet, "normalized_quotes");
-	}
-
-	const expectedClose =
-		openQuote === "\u201c" ? "\u201d" : openQuote === "\u2018" ? "\u2019" : openQuote;
-
-	let out = '"';
-	let i = startIdx + 1;
-
-	while (i < text.length) {
-		const ch = text[i] ?? "";
-
-		if (ch === "\\") {
-			const next = text[i + 1];
-			if (next === undefined) {
-				recordRepair(repairs, repairSet, "closed_truncated_string");
-				return { out: `${out}"`, nextIdx: text.length, unclosed: true };
-			}
-			if (next === "'") {
-				out += "'";
-				recordRepair(repairs, repairSet, "normalized_escape");
-			} else if (
-				next === '"' ||
-				next === "\\" ||
-				next === "/" ||
-				next === "b" ||
-				next === "f" ||
-				next === "n" ||
-				next === "r" ||
-				next === "t" ||
-				next === "u"
-			) {
-				out += `\\${next}`;
-			} else {
-				out += `\\\\${next}`;
-				recordRepair(repairs, repairSet, "escaped_invalid_backslash");
-			}
-			i += 2;
-			continue;
-		}
-
-		if (ch === expectedClose || (isSmartOrSingle && ch === openQuote)) {
-			const after = peekNextSignificantCharAfterQuote(text, i);
-			const looksLikeTerminator = isKey
-				? after === ":" || after === "" || after === "}"
-				: after === "" || after === "," || after === "}" || after === "]" || after === ":";
-
-			if (looksLikeTerminator || openQuote === "\u201d" || openQuote === "\u201c" || openQuote === "\u2018" || openQuote === "\u2019") {
-				out += '"';
-				return { out, nextIdx: i + 1, unclosed: false };
-			}
-
-			out += openQuote === "'" && ch === "'" ? "'" : '\\"';
-			recordRepair(repairs, repairSet, "escaped_inner_quote");
-			i++;
-			continue;
-		}
-
-		if (ch === '"' && isSmartOrSingle) {
-			out += '\\"';
-			recordRepair(repairs, repairSet, "escaped_inner_quote");
-			i++;
-			continue;
-		}
-
-		if (ch === "\n") {
-			out += "\\n";
-			recordRepair(repairs, repairSet, "escaped_control_chars");
-			i++;
-			continue;
-		}
-		if (ch === "\r") {
-			out += "\\r";
-			recordRepair(repairs, repairSet, "escaped_control_chars");
-			i++;
-			continue;
-		}
-		if (ch === "\t") {
-			out += "\\t";
-			recordRepair(repairs, repairSet, "escaped_control_chars");
-			i++;
-			continue;
-		}
-
-		const code = ch.charCodeAt(0);
-		if (code < 0x20) {
-			out += `\\u${code.toString(16).padStart(4, "0")}`;
-			recordRepair(repairs, repairSet, "escaped_control_chars");
-			i++;
-			continue;
-		}
-
-		out += ch;
-		i++;
-	}
-
-	recordRepair(repairs, repairSet, "closed_truncated_string");
-	return { out: `${out}"`, nextIdx: text.length, unclosed: true };
-}
-
 const CRITICAL_NUMERIC_KEY_RE = /(?:kopecks|amount|price|cost|sum|total|debt|discount|percent|qty|quantity|count|tooth|teeth|dose|dosage|age|balance|salary|bonus|fine|rental)$/i;
 
-function isTruncatedMidNumber(rawTrimmed: string): boolean {
+function isTruncatedMidNumber(rawInput: string): boolean {
 	// Input ends directly on a numeric token character (digit, decimal point, sign, or exponent)
 	// without a trailing delimiter (comma, closing brace/bracket, or whitespace).
-	return /[:\[,\s]-?\d+(?:\.\d*)?(?:[eE][+-]?\d*)?$/.test(rawTrimmed) || /[:\[,\s]-$/.test(rawTrimmed);
+	return /[:\[,\s]-?\d+(?:\.\d*)?(?:[eE][+-]?\d*)?$/.test(rawInput) || /[:\[,\s]-$/.test(rawInput);
 }
 
 function hasOpenCriticalNumericField(rawTrimmed: string): boolean {
-	const match = /"([^"]+)"\s*:\s*-?\d+(?:\.\d*)?(?:[eE][+-]?\d*)?\s*$/.exec(rawTrimmed);
+	const match = /["']?([A-Za-z0-9_]+)["']?\s*:\s*-?\d+(?:\.\d*)?(?:[eE][+-]?\d*)?\s*$/.exec(rawTrimmed);
 	if (!match) return false;
 	const key = match[1] ?? "";
 	return CRITICAL_NUMERIC_KEY_RE.test(key);
 }
 
-function runStateMachineRepair(
-	input: string,
-	repairs: string[],
-	repairSet: Set<string>,
-): { repaired: string; hasUnsupportedLiteral: boolean; truncatedCriticalNumber: boolean } {
-	let out = "";
+interface StructuralPreScan {
+	readonly hasUnclosedStructure: boolean;
+	readonly hasUnsupportedNumericLiteral: boolean;
+	readonly hasUnquotedNonLiteralValue: boolean;
+	readonly hasDanglingColon: boolean;
+	readonly hasCommentOutsideStrings: boolean;
+	readonly hasTrailingText: boolean;
+	readonly hasPythonLiteral: boolean;
+	readonly hasSingleOrSmartQuotes: boolean;
+	readonly hasRawControlCharInString: boolean;
+	readonly hasTrailingComma: boolean;
+	readonly hasUnquotedKey: boolean;
+}
+
+const VALID_BARE_VALUE_LITERALS = new Set([
+	"true",
+	"false",
+	"null",
+	"True",
+	"False",
+	"None",
+	"undefined",
+	"NaN",
+	"Infinity",
+]);
+
+const APOSTROPHE_PLACEHOLDER = "__DENTE_APOS_TOKEN__";
+
+function protectApostrophesInSingleQuotedStrings(input: string): string {
+	// Replace word-internal apostrophes inside single-quoted JSON strings (e.g. `'O'Brien'`)
+	// so `jsonrepair` does not convert the inner apostrophe into an escaped double quote.
+	return input.replace(/([\p{L}])'([\p{L}])/gu, `$1${APOSTROPHE_PLACEHOLDER}$2`);
+}
+
+function restoreApostrophePlaceholder(input: string): string {
+	return input.includes(APOSTROPHE_PLACEHOLDER)
+		? input.replaceAll(APOSTROPHE_PLACEHOLDER, "'")
+		: input;
+}
+
+/**
+ * Single linear scan over `input` before invoking `jsonrepair` to enforce MINE-1 safety guards
+ * (truncated mid-number, dangling colon, unquoted `NaN`/`Infinity`, bareword unquoted values)
+ * and detect repair labels.
+ */
+function prescanStructure(input: string): StructuralPreScan {
 	const stack: ("{" | "[")[] = [];
-	const expectKeyStack: boolean[] = [];
-	let i = 0;
+	let inQuote: string | null = null;
+	let escaped = false;
 	let rootClosed = false;
-	let hasUnsupportedLiteral = false;
+	let hasTrailingText = false;
+	let hasUnsupportedNumericLiteral = false;
+	let hasUnquotedNonLiteralValue = false;
+	let hasCommentOutsideStrings = false;
+	let hasPythonLiteral = false;
+	let hasSingleOrSmartQuotes = false;
+	let hasRawControlCharInString = false;
+	let hasTrailingComma = false;
+	let hasUnquotedKey = false;
 
-	while (i < input.length) {
+	const isIdentStart = (ch: string): boolean => /[A-Za-z_$]/.test(ch);
+	const isIdentPart = (ch: string): boolean => /[A-Za-z0-9_$]/.test(ch);
+
+	for (let i = 0; i < input.length; i++) {
 		const ch = input[i] ?? "";
-
-		if (rootClosed && stack.length === 0) {
-			const rest = input.slice(i).trim();
-			if (rest.length > 0) {
-				recordRepair(repairs, repairSet, "stripped_trailing_text");
-			}
-			break;
-		}
-
-		if (isWhitespace(ch)) {
-			out += ch;
-			i++;
-			continue;
-		}
-
-		// Single-line and block comments outside strings
-		if (ch === "/" && input[i + 1] === "/") {
-			const nl = input.indexOf("\n", i + 2);
-			i = nl === -1 ? input.length : nl + 1;
-			recordRepair(repairs, repairSet, "removed_comment");
-			continue;
-		}
-		if (ch === "/" && input[i + 1] === "*") {
-			const endComment = input.indexOf("*/", i + 2);
-			i = endComment === -1 ? input.length : endComment + 2;
-			recordRepair(repairs, repairSet, "removed_comment");
-			continue;
-		}
-
-		if (isQuoteChar(ch)) {
-			const isKey = isObjectKeyContext(stack, expectKeyStack);
-			const scanned = scanAndRepairStringLiteral(input, i, isKey, repairs, repairSet);
-			out += scanned.out;
-			i = scanned.nextIdx;
-			continue;
-		}
-
-		if (ch === "{") {
-			stack.push("{");
-			expectKeyStack.push(true);
-			out += "{";
-			i++;
-			continue;
-		}
-
-		if (ch === "[") {
-			stack.push("[");
-			expectKeyStack.push(false);
-			out += "[";
-			i++;
-			continue;
-		}
-
-		if (ch === ":") {
-			if (expectKeyStack.length > 0 && stack[stack.length - 1] === "{") {
-				expectKeyStack[expectKeyStack.length - 1] = false;
-			}
-			out += ":";
-			i++;
-			continue;
-		}
-
-		if (ch === ",") {
-			const nextChar = findNextNonWhitespace(input, i + 1);
-			if (nextChar === "}" || nextChar === "]" || nextChar === "") {
-				recordRepair(repairs, repairSet, "removed_trailing_comma");
-				i++;
+		if (inQuote !== null) {
+			if (escaped) {
+				escaped = false;
 				continue;
 			}
-			if (expectKeyStack.length > 0 && stack[stack.length - 1] === "{") {
-				expectKeyStack[expectKeyStack.length - 1] = true;
+			if (ch === "\\") {
+				escaped = true;
+				continue;
 			}
-			out += ",";
-			i++;
+			const expectedClose =
+				inQuote === "\u201c" ? "\u201d" : inQuote === "\u2018" ? "\u2019" : inQuote;
+			if (ch === expectedClose) {
+				inQuote = null;
+				continue;
+			}
+			if (ch === "\n" || ch === "\r" || ch === "\t" || ch.charCodeAt(0) < 0x20) {
+				hasRawControlCharInString = true;
+			}
+			continue;
+		}
+
+		if (rootClosed && stack.length === 0) {
+			if (ch.trim().length > 0 && ch !== ")" && ch !== ";") {
+				hasTrailingText = true;
+			}
+			continue;
+		}
+
+		if (ch === "/" && (input[i + 1] === "/" || input[i + 1] === "*")) {
+			hasCommentOutsideStrings = true;
+			if (input[i + 1] === "/") {
+				const nl = input.indexOf("\n", i + 2);
+				i = nl === -1 ? input.length : nl;
+			} else {
+				const end = input.indexOf("*/", i + 2);
+				i = end === -1 ? input.length : end + 1;
+			}
+			continue;
+		}
+
+		if (ch === '"' || ch === "'" || ch === "\u201c" || ch === "\u2018") {
+			if (ch !== '"') hasSingleOrSmartQuotes = true;
+			inQuote = ch;
+			continue;
+		}
+
+		if (ch === "{" || ch === "[") {
+			stack.push(ch);
 			continue;
 		}
 
 		if (ch === "}" || ch === "]") {
-			const expectedOpen = ch === "}" ? "{" : "[";
-			if (stack.length > 0 && stack[stack.length - 1] === expectedOpen) {
+			if (stack.length > 0) {
 				stack.pop();
-				expectKeyStack.pop();
-				out += ch;
-				if (stack.length === 0) rootClosed = true;
-			} else if (stack.length === 0) {
-				recordRepair(repairs, repairSet, "removed_extra_closing_bracket");
-			} else {
-				const popped = stack.pop();
-				expectKeyStack.pop();
-				out += popped === "{" ? "}" : "]";
-				recordRepair(repairs, repairSet, "fixed_mismatched_bracket");
 				if (stack.length === 0) rootClosed = true;
 			}
-			i++;
+			continue;
+		}
+
+		if (ch === ",") {
+			let k = i + 1;
+			while (k < input.length && /\s/.test(input[k] ?? "")) k++;
+			const next = input[k] ?? "";
+			if (next === "}" || next === "]" || next === "") {
+				hasTrailingComma = true;
+			}
 			continue;
 		}
 
 		if (isIdentStart(ch)) {
 			let j = i + 1;
-			while (j < input.length && isIdentPart(input[j] ?? "")) {
-				j++;
-			}
+			while (j < input.length && isIdentPart(input[j] ?? "")) j++;
 			const word = input.slice(i, j);
-			const nextChar = findNextNonWhitespace(input, j);
-
-			if (isObjectKeyContext(stack, expectKeyStack) && nextChar === ":") {
-				out += `"${word}"`;
-				recordRepair(repairs, repairSet, "quoted_object_key");
-				i = j;
+			let k = j;
+			while (k < input.length && /\s/.test(input[k] ?? "")) k++;
+			const nextNonWs = input[k] ?? "";
+			if (stack.length === 0 && nextNonWs === "(") {
+				// JSONP wrapper function name before root object/array
+				i = j - 1;
 				continue;
 			}
-
-			if (word === "True") {
-				out += "true";
-				recordRepair(repairs, repairSet, "normalized_python_literal");
-				i = j;
-				continue;
+			if (nextNonWs === ":" && stack[stack.length - 1] === "{") {
+				hasUnquotedKey = true;
+			} else if (word === "NaN" || word === "Infinity") {
+				hasUnsupportedNumericLiteral = true;
+			} else if (word === "True" || word === "False" || word === "None" || word === "undefined") {
+				hasPythonLiteral = true;
+			} else if (stack.length > 0 && !VALID_BARE_VALUE_LITERALS.has(word)) {
+				hasUnquotedNonLiteralValue = true;
 			}
-			if (word === "False") {
-				out += "false";
-				recordRepair(repairs, repairSet, "normalized_python_literal");
-				i = j;
-				continue;
-			}
-			if (word === "None" || word === "undefined") {
-				out += "null";
-				recordRepair(repairs, repairSet, "normalized_python_literal");
-				i = j;
-				continue;
-			}
-			if (word === "NaN" || word === "Infinity") {
-				hasUnsupportedLiteral = true;
-				out += word;
-				i = j;
-				continue;
-			}
-			out += word;
-			i = j;
-			continue;
-		}
-
-		out += ch;
-		i++;
-	}
-
-	// Trim trailing whitespace and trailing commas before auto-closing truncated brackets
-	let truncatedCriticalNumber = false;
-	if (stack.length > 0) {
-		const trimmedEnd = out.trimEnd();
-		if (isTruncatedMidNumber(out) || hasOpenCriticalNumericField(trimmedEnd)) {
-			// MINE-1 guard: NEVER silently close a truncated numeric value (e.g. `{"amountKopecks": 1500`
-			// cut mid-number instead of `150000`). Force explicit MALFORMED_TOOL_ARGUMENTS rejection.
-			truncatedCriticalNumber = true;
-		} else {
-			if (trimmedEnd.endsWith(",")) {
-				out = trimmedEnd.slice(0, -1);
-				recordRepair(repairs, repairSet, "removed_trailing_comma");
-			}
-			// Never invent missing values after a dangling ':' (e.g. '{"patientId":')
-			if (!out.trimEnd().endsWith(":")) {
-				while (stack.length > 0) {
-					const open = stack.pop();
-					out += open === "{" ? "}" : "]";
-				}
-				recordRepair(repairs, repairSet, "closed_truncated_brackets");
-			}
+			i = j - 1;
 		}
 	}
 
-	return { repaired: out.trim(), hasUnsupportedLiteral, truncatedCriticalNumber };
+	const trimmedEnd = input.trimEnd();
+	const hasUnclosedStructure = stack.length > 0 || inQuote !== null;
+	const hasDanglingColon = hasUnclosedStructure && inQuote === null && trimmedEnd.endsWith(":");
+
+	return {
+		hasUnclosedStructure,
+		hasUnsupportedNumericLiteral,
+		hasUnquotedNonLiteralValue,
+		hasDanglingColon,
+		hasCommentOutsideStrings,
+		hasTrailingText,
+		hasPythonLiteral,
+		hasSingleOrSmartQuotes,
+		hasRawControlCharInString,
+		hasTrailingComma,
+		hasUnquotedKey,
+	};
 }
 
 /**
- * Attempts deterministic, semantic-preserving repair of malformed JSON produced by an LLM.
+ * Attempts deterministic, semantic-preserving repair of malformed JSON produced by an LLM
+ * via `jsonrepair` (ISC, zero-dep), while enforcing strict MINE-1 numeric truncation guards.
  * Never invents `{}` on failure and rejects unsupported JS numeric literals like `NaN`/`Infinity`.
  */
 export function repairJsonString(raw: string): JsonRepairResult {
@@ -566,8 +393,9 @@ export function repairJsonString(raw: string): JsonRepairResult {
 		};
 	} catch (directErr: unknown) {
 		const directMessage = directErr instanceof Error ? directErr.message : String(directErr);
+		const isJsonp = /^[A-Za-z_$][A-Za-z0-9_$.]*\s*\(\s*[{\[]/.test(unwrapped);
 		// Reject obvious non-JSON text immediately without fabricating structures
-		if (!unwrapped.startsWith("{") && !unwrapped.startsWith("[")) {
+		if (!isJsonp && !unwrapped.startsWith("{") && !unwrapped.startsWith("[")) {
 			return {
 				repaired: trimmed,
 				wasRepaired: false,
@@ -577,8 +405,15 @@ export function repairJsonString(raw: string): JsonRepairResult {
 		}
 	}
 
-	const machine = runStateMachineRepair(unwrapped, repairs, repairSet);
-	if (machine.truncatedCriticalNumber) {
+	const protectedForScan = protectApostrophesInSingleQuotedStrings(unwrapped);
+	const scan = prescanStructure(protectedForScan);
+
+	// MINE-1 guard: NEVER silently close a truncated numeric value (e.g. `{"amountKopecks": 1500`
+	// cut mid-number instead of `150000` or `{"toothNumber": 3`). Force explicit rejection.
+	if (
+		scan.hasUnclosedStructure &&
+		(isTruncatedMidNumber(unwrapped) || hasOpenCriticalNumericField(unwrapped.trimEnd()))
+	) {
 		return {
 			repaired: trimmed,
 			wasRepaired: false,
@@ -586,7 +421,18 @@ export function repairJsonString(raw: string): JsonRepairResult {
 			error: "Аргументы обрезаны посреди числового значения — автодозакрытие отклонено, чтобы не исказить сумму или параметр.",
 		};
 	}
-	if (machine.hasUnsupportedLiteral) {
+
+	// Never fabricate missing values after a dangling ':' (e.g. '{"patientId":')
+	if (scan.hasDanglingColon) {
+		return {
+			repaired: trimmed,
+			wasRepaired: false,
+			repairs,
+			error: "Незавершённое поле после двоеточия — автоподстановка значения отклонена.",
+		};
+	}
+
+	if (scan.hasUnsupportedNumericLiteral) {
 		return {
 			repaired: trimmed,
 			wasRepaired: false,
@@ -595,10 +441,74 @@ export function repairJsonString(raw: string): JsonRepairResult {
 		};
 	}
 
-	try {
-		const parsed: unknown = JSON.parse(machine.repaired);
+	if (scan.hasUnquotedNonLiteralValue) {
 		return {
-			repaired: machine.repaired,
+			repaired: trimmed,
+			wasRepaired: false,
+			repairs,
+			error: "Обнаружено незакавыченное значение — структура аргументов повреждена.",
+		};
+	}
+
+	// Strip trailing prose after a balanced root JSON structure before calling jsonrepair
+	let repairInput = scan.hasSingleOrSmartQuotes ? protectedForScan : unwrapped;
+	if (scan.hasTrailingText && !scan.hasUnclosedStructure) {
+		let depth = 0;
+		let inQ: string | null = null;
+		let esc = false;
+		let rootEnd = -1;
+		for (let i = 0; i < repairInput.length; i++) {
+			const ch = repairInput[i] ?? "";
+			if (inQ !== null) {
+				if (esc) {
+					esc = false;
+					continue;
+				}
+				if (ch === "\\") {
+					esc = true;
+					continue;
+				}
+				const expected = inQ === "\u201c" ? "\u201d" : inQ === "\u2018" ? "\u2019" : inQ;
+				if (ch === expected) inQ = null;
+				continue;
+			}
+			if (ch === '"' || ch === "'" || ch === "\u201c" || ch === "\u2018") {
+				inQ = ch;
+				continue;
+			}
+			if (ch === "{" || ch === "[") depth++;
+			else if (ch === "}" || ch === "]") {
+				depth--;
+				if (depth === 0) {
+					rootEnd = i;
+					break;
+				}
+			}
+		}
+		if (rootEnd >= 0 && rootEnd + 1 < repairInput.length) {
+			repairInput = repairInput.slice(0, rootEnd + 1);
+			recordRepair(repairs, repairSet, "stripped_trailing_text");
+		}
+	}
+
+	try {
+		const repairedText = restoreApostrophePlaceholder(jsonrepair(repairInput).trim());
+		const parsed: unknown = JSON.parse(repairedText);
+		if (scan.hasTrailingComma) recordRepair(repairs, repairSet, "removed_trailing_comma");
+		if (scan.hasSingleOrSmartQuotes) recordRepair(repairs, repairSet, "normalized_quotes");
+		if (scan.hasUnquotedKey) recordRepair(repairs, repairSet, "quoted_object_key");
+		if (scan.hasPythonLiteral) recordRepair(repairs, repairSet, "normalized_python_literal");
+		if (scan.hasUnclosedStructure) recordRepair(repairs, repairSet, "closed_truncated_brackets");
+		if (scan.hasRawControlCharInString) recordRepair(repairs, repairSet, "escaped_control_chars");
+		if (scan.hasCommentOutsideStrings) recordRepair(repairs, repairSet, "removed_comment");
+		if (repairedText.includes('\\"') && !repairInput.includes('\\"')) {
+			recordRepair(repairs, repairSet, "escaped_inner_quote");
+		}
+		if (repairs.length === 0) {
+			recordRepair(repairs, repairSet, "jsonrepair_applied");
+		}
+		return {
+			repaired: repairedText,
 			wasRepaired: true,
 			repairs,
 			parsed,
@@ -939,18 +849,22 @@ export function validateAndFormatToolCall(
 	if (knownTools && knownTools.length > 0 && !knownTools.includes(cleanToolName)) {
 		const didYouMean = findDidYouMeanTools(cleanToolName, knownTools, maxSuggestions);
 		const cls = classifyToolError("UNKNOWN_TOOL", { tool: cleanToolName });
+		const retryHint =
+			didYouMean.length > 0
+				? `Ближайшие инструменты: ${didYouMean.join(", ")}. Для редких действий сначала вызови crm_discover.`
+				: cls.retryHint;
 		return {
 			ok: false,
 			rejection: {
 				ok: false,
 				code: "UNKNOWN_TOOL",
+				errorCode: "UNKNOWN_TOOL",
 				tool: cleanToolName,
 				error: `Инструмент «${cleanToolName}» не зарегистрирован.`,
 				retryable: cls.retryable,
-				retryHint:
-					didYouMean.length > 0
-						? `Ближайшие инструменты: ${didYouMean.join(", ")}. Для редких действий сначала вызови crm_discover.`
-						: cls.retryHint,
+				retryHint,
+				hint: retryHint,
+				invalidFields: ["tool"],
 				didYouMean,
 			},
 		};
@@ -969,10 +883,13 @@ export function validateAndFormatToolCall(
 				rejection: {
 					ok: false,
 					code: "MALFORMED_TOOL_ARGUMENTS",
+					errorCode: "MALFORMED_TOOL_ARGUMENTS",
 					tool: cleanToolName,
 					error: repairResult.error ?? "Некорректная структура аргументов.",
 					retryable: cls.retryable,
 					retryHint: cls.retryHint,
+					hint: cls.retryHint,
+					invalidFields: ["arguments"],
 					rawPreview: redactPreviewPii(rawArguments, maxPreviewChars),
 				},
 			};
@@ -994,10 +911,13 @@ export function validateAndFormatToolCall(
 				rejection: {
 					ok: false,
 					code: "MALFORMED_TOOL_ARGUMENTS",
+					errorCode: "MALFORMED_TOOL_ARGUMENTS",
 					tool: cleanToolName,
 					error: `Ожидался объект аргументов, но получен тип «${describeJsonValueType(parsedValue)}».`,
 					retryable: cls.retryable,
 					retryHint: cls.retryHint,
+					hint: cls.retryHint,
+					invalidFields: ["arguments"],
 					rawPreview: preview,
 				},
 			};
@@ -1014,17 +934,22 @@ export function validateAndFormatToolCall(
 				crmActionSignatures,
 			);
 			const cls = classifyToolError("INVALID_TOOL_ARGS", { tool: cleanToolName });
+			const retryHint = actionSignature
+				? `${cls.retryHint} Сигнатура: ${actionSignature}`
+				: cls.retryHint;
+			const invalidFields = Array.from(new Set(issues.map((i) => i.field)));
 			return {
 				ok: false,
 				rejection: {
 					ok: false,
 					code: "INVALID_TOOL_ARGS",
+					errorCode: "INVALID_TOOL_ARGS",
 					tool: cleanToolName,
 					error: `Аргументы инструмента «${cleanToolName}» не прошли проверку схемы (${validation.error.issues.length} ошибок).`,
 					retryable: cls.retryable,
-					retryHint: actionSignature
-						? `${cls.retryHint} Сигнатура: ${actionSignature}`
-						: cls.retryHint,
+					retryHint,
+					hint: retryHint,
+					invalidFields,
 					issues,
 					...(actionSignature !== undefined ? { actionSignature } : {}),
 				},

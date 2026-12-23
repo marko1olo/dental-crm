@@ -5,7 +5,7 @@
  */
 
 import { and, eq } from "drizzle-orm";
-import { executeDentalTool, type DentalToolContext } from "./dentalTools.js";
+import { executeDentalTool, normalizeToolName, type DentalToolContext } from "./dentalTools.js";
 import type { TenantDb } from "../db/client.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import { copilotPendingActions } from "../db/schema/copilot.js";
@@ -407,14 +407,17 @@ export class CopilotActionManager {
 			const attestationSecret = process.env.DENTE_DESKTOP_ATTESTATION_SECRET?.trim();
 			const desktopAttestedOk =
 				!attestationSecret || ctx.metadata?.desktopAttested === true;
-			const resolvedRuntimeMode =
-				serverAllowsDesktop &&
-				desktopAttestedOk &&
-				ctx.metadata?.runtimeMode === "desktop_native"
-					? "desktop_native"
-					: "web_browser";
+			const requestedRuntimeMode = ctx.metadata?.runtimeMode;
+			const resolvedRuntimeMode: DentalToolContext["runtimeMode"] =
+				requestedRuntimeMode === "android_capacitor"
+					? "android_capacitor"
+					: serverAllowsDesktop &&
+							desktopAttestedOk &&
+							requestedRuntimeMode === "desktop_native"
+						? "desktop_native"
+						: "web_browser";
 
-			// 1. Canonical Dental Tools SSOT execution (Mandates 8e, 8s, 8wy)
+			// 1. Canonical Dental Tools SSOT execution
 			const dentalContext: DentalToolContext = {
 				organizationId: ctx.organizationId,
 				userId: ctx.userId,
@@ -424,6 +427,9 @@ export class CopilotActionManager {
 					typeof ctx.metadata?.clinicMode === "string"
 						? ctx.metadata.clinicMode
 						: undefined,
+				clinicTimezone: optionalNonEmptyString(ctx.metadata?.clinicTimezone),
+				copilotSessionId: optionalNonEmptyString(action.sessionId) ?? optionalNonEmptyString(ctx.sessionId),
+				undoBatchId: optionalNonEmptyString(ctx.metadata?.undoBatchId),
 				patientId:
 					optionalNonEmptyString(effectiveArgs.patientId) ??
 					optionalNonEmptyString(ctx.metadata?.patientId),
@@ -445,10 +451,24 @@ export class CopilotActionManager {
 				allowLocalExecution: resolvedRuntimeMode === "desktop_native",
 			};
 
+			const canonicalToolName = normalizeToolName(action.toolName);
+			const resolvedIdempotencyKey =
+				optionalNonEmptyString(effectiveArgs.idempotencyKey) ??
+				optionalNonEmptyString(ctx.metadata?.idempotencyKey) ??
+				(callId.trim().length >= 8 ? callId.trim() : undefined);
+			const executionArgs: Record<string, unknown> =
+				canonicalToolName === "crm_call"
+					? {
+							...effectiveArgs,
+							confirmed: true,
+							...(resolvedIdempotencyKey ? { idempotencyKey: resolvedIdempotencyKey } : {}),
+						}
+					: effectiveArgs;
+
 			try {
 				const rawRes = await executeDentalTool(
 					action.toolName,
-					effectiveArgs,
+					executionArgs,
 					dentalContext,
 				);
 				const res = toDentalToolResultEnvelope(rawRes);

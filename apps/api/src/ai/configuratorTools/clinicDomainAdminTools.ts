@@ -3,6 +3,7 @@ import { z } from "zod";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	autopilotSequences,
+	doctorCommissions,
 	documentTemplates,
 	patientAbonements,
 	services,
@@ -25,6 +26,7 @@ function actorFrom(context: DentalToolContext): ConfiguratorActorContext {
 		userId: context.userId ?? context.doctorId ?? context.organizationId,
 		userRole: context.userRole ?? "doctor",
 		branchId: context.branchId ?? null,
+		isSoloDoctor: context.clinicMode === "solo_doctor",
 	};
 }
 
@@ -295,8 +297,16 @@ export const manageAutopilotSequencesTool: DentalToolEntry<
 
 const manageStaffRbacSchema = z
 	.object({
-		action: z.enum(["list_staff", "set_role_overrides"]),
+		action: z.enum([
+			"list_staff",
+			"set_role_overrides",
+			"update_staff_role",
+			"update_doctor_rate",
+		]),
+		staffId: z.string().uuid().optional(),
 		role: z.string().trim().min(2).max(60).optional(),
+		rateBasisPoints: z.number().int().min(0).max(10_000).optional(),
+		specialty: z.string().trim().min(2).max(60).optional(),
 		allow: z.array(z.string().trim().min(2).max(80)).max(30).optional(),
 		deny: z.array(z.string().trim().min(2).max(80)).max(30).optional(),
 	})
@@ -343,6 +353,104 @@ export const manageStaffAndRbacTool: DentalToolEntry<
 					.limit(100),
 			);
 			return { staff: rows };
+		}
+
+		if (args.action === "update_staff_role") {
+			if (!args.staffId || !args.role) {
+				throw new Error("Для смены роли сотрудника укажите staffId и role.");
+			}
+			const staffId = args.staffId;
+			const nextRole = args.role;
+			const [updated] = await withTenantWriteCtx(actor.organizationId, async (tx) =>
+				tx
+					.update(users)
+					.set({ role: nextRole })
+					.where(
+						and(
+							eq(users.id, staffId),
+							eq(users.organizationId, actor.organizationId),
+						),
+					)
+					.returning({
+						id: users.id,
+						fullName: users.fullName,
+						role: users.role,
+					}),
+			);
+			if (!updated) {
+				throw new Error("Сотрудник не найден в текущей клинике.");
+			}
+			return {
+				success: true,
+				updatedStaff: updated,
+				message: `Роль сотрудника ${updated.fullName} обновлена на «${updated.role}».`,
+			};
+		}
+
+		if (args.action === "update_doctor_rate") {
+			if (!args.staffId || args.rateBasisPoints === undefined) {
+				throw new Error("Для изменения ставки врача укажите staffId и rateBasisPoints.");
+			}
+			const staffId = args.staffId;
+			const pctStr = (args.rateBasisPoints / 100).toFixed(2);
+			return withTenantWriteCtx(actor.organizationId, async (tx) => {
+				const [staffRow] = await tx
+					.select({ id: users.id, fullName: users.fullName })
+					.from(users)
+					.where(
+						and(
+							eq(users.id, staffId),
+							eq(users.organizationId, actor.organizationId),
+						),
+					)
+					.limit(1);
+				if (!staffRow) {
+					throw new Error("Сотрудник не найден в текущей клинике.");
+				}
+				const [existing] = await tx
+					.select({ id: doctorCommissions.id })
+					.from(doctorCommissions)
+					.where(
+						and(
+							eq(doctorCommissions.organizationId, actor.organizationId),
+							eq(doctorCommissions.userId, staffId),
+							eq(doctorCommissions.isActive, true),
+						),
+					)
+					.limit(1);
+				if (existing) {
+					await tx
+						.update(doctorCommissions)
+						.set({
+							commissionPercent: pctStr,
+							commissionPct: pctStr,
+							...(args.specialty ? { specialty: args.specialty } : {}),
+						})
+						.where(
+							and(
+								eq(doctorCommissions.id, existing.id),
+								eq(doctorCommissions.organizationId, actor.organizationId),
+							),
+						);
+				} else {
+					await tx.insert(doctorCommissions).values({
+						organizationId: actor.organizationId,
+						userId: staffId,
+						doctorId: staffId,
+						specialty: args.specialty ?? "universal",
+						commissionPercent: pctStr,
+						commissionPct: pctStr,
+						isActive: true,
+					});
+				}
+				return {
+					success: true,
+					staffId,
+					rateBasisPoints: args.rateBasisPoints,
+					commissionPercent: pctStr,
+					message: `Ставка сотрудника ${staffRow.fullName} обновлена: ${pctStr}%.`,
+				};
+			});
 		}
 
 		if (!args.role) {

@@ -5,6 +5,7 @@
 import type { TaskPlan } from "@dental/shared";
 import type { AgentRouterToolCall } from "../agentRouterClient.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { evaluateAgentHooks } from "../c1c4/rulesAndHooksService.js";
 import {
 	isSessionUntrustedTainted,
@@ -23,7 +24,7 @@ import {
 	isHardLockedDentalTool,
 	normalizeToolName,
 } from "../dentalTools.js";
-import { validateAndFormatToolCall } from "./resilience/index.js";
+import { redactPreviewPii, validateAndFormatToolCall } from "./resilience/index.js";
 import type { AgentHarnessEvent, GranularAgentPermissions } from "./harnessTypes.js";
 
 function isTaskPlan(value: unknown): value is TaskPlan {
@@ -100,9 +101,21 @@ const REGISTERED_TOOL_NAMES: readonly string[] = Object.freeze(
 export const HARD_LOCK_MULTIPLEXER_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = Object.freeze({
 	manage_patient: new Set(["merge_duplicates", "convert_lead"]),
 	manage_treatment_plans: new Set(["update_plan_status"]),
-	manage_billing_and_cashbox: new Set(["record_payment", "refund_payment", "close_shift", "record_expense"]),
+	manage_billing_and_cashbox: new Set([
+		"record_payment",
+		"refund_payment",
+		"close_shift",
+		"record_expense",
+		"apply_discount",
+		"issue_invoice",
+	]),
 	manage_documents_and_consents: new Set(["issue_document"]),
-	manage_inventory_and_lab: new Set(["writeoff_bom_batch", "update_lab_order_status"]),
+	manage_inventory_and_lab: new Set([
+		"writeoff_bom_batch",
+		"update_lab_order_status",
+		"cancel_lab_order",
+		"create_purchase_order",
+	]),
 	manage_clinical_specialties: new Set(["close_perio_snapshot"]),
 	manage_staff_and_analytics: new Set(["send_staff_chat_message"]),
 	manage_communications: new Set(["queue_message", "create_campaign", "bind_unmatched_imaging"]),
@@ -156,14 +169,77 @@ export class ToolDispatcher {
 		call: AgentRouterToolCall,
 		currentPlan?: TaskPlan,
 	): Promise<ToolDispatchResult> {
+		const startedAt = Date.now();
 		const toolName = call.function.name;
 		const canonicalToolName = normalizeToolName(toolName);
 		const rawArgsInput = call.function.arguments;
 		const looseParsedArgs = safeParseToolArguments<Record<string, unknown>>(call) || {};
 
+		const extractMeta = (argsObj: Record<string, unknown>) => {
+			const domain =
+				(canonicalToolName === "crm_call" || canonicalToolName === "crm_discover") &&
+				typeof argsObj.domain === "string"
+					? argsObj.domain.trim()
+					: undefined;
+			const action =
+				typeof argsObj.action === "string" ? argsObj.action.trim() : undefined;
+			return {
+				...(domain ? { domain } : {}),
+				...(action ? { action } : {}),
+			};
+		};
+
+		const emitToolEnd = (
+			result: unknown,
+			argsObj: Record<string, unknown>,
+		): void => {
+			const durationMs = Math.max(0, Date.now() - startedAt);
+			const meta = extractMeta(argsObj);
+			const rec = isPlainRecord(result) ? result : undefined;
+			const ok = !(
+				rec?.success === false ||
+				rec?.ok === false ||
+				rec?.status === "failed" ||
+				(typeof rec?.error === "string" && rec.error.length > 0)
+			);
+			const rawSummary =
+				typeof rec?.summaryRu === "string" && rec.summaryRu.trim()
+					? rec.summaryRu.trim()
+					: typeof rec?.message === "string" && rec.message.trim()
+						? rec.message.trim()
+						: typeof rec?.error === "string" && rec.error.trim()
+							? rec.error.trim()
+							: undefined;
+			const sanitizedSummary = rawSummary
+				? redactPreviewPii(rawSummary.replace(/\s+/g, " ").trim(), 200)
+				: undefined;
+			const summaryRu =
+				sanitizedSummary && sanitizedSummary.length > 200
+					? `${sanitizedSummary.slice(0, 197)}...`
+					: sanitizedSummary;
+			const uiSyncHint =
+				typeof rec?.uiSyncHint === "string" && rec.uiSyncHint.trim()
+					? rec.uiSyncHint.trim()
+					: meta.domain;
+			this.onEvent?.({
+				type: "tool_end",
+				tool: toolName,
+				toolName,
+				...meta,
+				ok,
+				durationMs,
+				...(summaryRu ? { summaryRu } : {}),
+				...(uiSyncHint ? { uiSyncHint } : {}),
+				result,
+				callId: call.id,
+			});
+		};
+
 		this.onEvent?.({
 			type: "tool_start",
 			tool: toolName,
+			toolName,
+			...extractMeta(looseParsedArgs),
 			args: looseParsedArgs,
 			callId: call.id,
 		});
@@ -190,12 +266,7 @@ export class ToolDispatcher {
 				recoverable: true,
 			};
 
-			this.onEvent?.({
-				type: "tool_end",
-				tool: toolName,
-				result: desktopDeniedResult,
-				callId: call.id,
-			});
+			emitToolEnd(desktopDeniedResult, looseParsedArgs);
 
 			return {
 				toolName,
@@ -215,12 +286,7 @@ export class ToolDispatcher {
 		if (!syntaxCheck.ok) {
 			this.consecutiveFailures++;
 			this.lastFailedToolName = toolName;
-			this.onEvent?.({
-				type: "tool_end",
-				tool: toolName,
-				result: syntaxCheck.rejection,
-				callId: call.id,
-			});
+			emitToolEnd(syntaxCheck.rejection, looseParsedArgs);
 			return {
 				toolName,
 				parsedArgs: {},
@@ -345,17 +411,16 @@ export class ToolDispatcher {
 
 			const pendingResult = {
 				status: "confirmation_required",
+				code: isTaintLocked ? "TAINT_LOCKED" : "CONFIRMATION_REQUIRED",
+				taintLocked: isTaintLocked,
 				destructive: true,
-				message: `Действие '${descRu}' требует подтверждения врача.`,
+				message: isTaintLocked
+					? `Действие '${descRu}' требует ручного подтверждения врача после чтения внешних данных.`
+					: `Действие '${descRu}' требует подтверждения врача.`,
 				args: parsedArgs,
 			};
 
-			this.onEvent?.({
-				type: "tool_end",
-				tool: toolName,
-				result: pendingResult,
-				callId: call.id,
-			});
+			emitToolEnd(pendingResult, parsedArgs);
 
 			return {
 				toolName,
@@ -376,12 +441,7 @@ export class ToolDispatcher {
 		if (!schemaCheck.ok) {
 			this.consecutiveFailures++;
 			this.lastFailedToolName = toolName;
-			this.onEvent?.({
-				type: "tool_end",
-				tool: toolName,
-				result: schemaCheck.rejection,
-				callId: call.id,
-			});
+			emitToolEnd(schemaCheck.rejection, parsedArgs);
 			return {
 				toolName,
 				parsedArgs,
@@ -427,12 +487,7 @@ export class ToolDispatcher {
 							hookOutcome.blockReason ??
 							"Действие заблокировано правилом клиники.",
 					};
-					this.onEvent?.({
-						type: "tool_end",
-						tool: toolName,
-						result: blockedRes,
-						callId: call.id,
-					});
+					emitToolEnd(blockedRes, parsedArgs);
 					return {
 						toolName,
 						parsedArgs,
@@ -511,12 +566,7 @@ export class ToolDispatcher {
 			}
 		}
 
-		this.onEvent?.({
-			type: "tool_end",
-			tool: toolName,
-			result: toolResult,
-			callId: call.id,
-		});
+		emitToolEnd(toolResult, parsedArgs);
 
 		return {
 			toolName,

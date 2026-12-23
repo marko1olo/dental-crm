@@ -20,7 +20,7 @@ function buildActorFromContext(
 		userId: context.userId ?? context.doctorId ?? context.organizationId,
 		userRole: context.userRole ?? "doctor",
 		branchId: context.branchId ?? null,
-		isSoloDoctor: context.userRole === "doctor" && !context.branchId ? false : undefined,
+		isSoloDoctor: context.clinicMode === "solo_doctor",
 	};
 }
 

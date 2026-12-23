@@ -562,13 +562,27 @@ const FROZEN_TOOLS_BY_NAME: Readonly<Record<FrozenCoreToolName, OpenAIToolDefini
 			{
 				type: "object",
 				properties: {
-					action: { type: "string", enum: ["catalog", "search", "inspect", "call", "read_resource", "get_prompt"] },
+					action: {
+						type: "string",
+						enum: [
+							"catalog",
+							"search",
+							"inspect",
+							"call",
+							"list_resources",
+							"read_resource",
+							"get_prompt",
+							"register",
+							"discover_and_test",
+						],
+					},
 					serverSlug: { type: "string" },
 					toolName: { type: "string" },
 					query: { type: "string" },
 					uri: { type: "string" },
 					promptName: { type: "string" },
 					arguments: { type: "object" },
+					serverConfig: { type: "object" },
 				},
 				required: ["action"],
 				additionalProperties: false,

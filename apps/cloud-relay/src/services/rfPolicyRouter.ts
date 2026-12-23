@@ -6,6 +6,10 @@
  */
 
 import net from "node:net";
+import {
+	estimateModelCostMicroUsd,
+	getModelCapabilities,
+} from "@dental/shared/ai/harnessSync";
 import { BoundedTtlMap } from "../boundedTtlMap.js";
 import type { ClinicDataResidencyPolicy, ClinicLicensePlanTier, RegisteredAiGatewayLicense } from "./licenseAuthGuard.js";
 import type { UsagePersistenceStore } from "./usagePersistence.js";
@@ -706,14 +710,50 @@ export function estimateCostMicroUsd(input: {
 	readonly promptTokens: number;
 	readonly cachedPromptTokens?: number | undefined;
 	readonly completionTokens: number;
+	readonly reasoningTokens?: number | undefined;
+	readonly reasoningIncludedInCompletion?: boolean | undefined;
 	readonly audioSeconds?: number | undefined;
 	readonly offPeak?: boolean | undefined;
 	readonly nowMs?: number | undefined;
 }): number {
-	const lowerModel = (input.modelId ?? "").trim().toLowerCase();
+	const audioMicroPerSecond = 250;
+	const audioCost = Math.ceil(Math.max(0, input.audioSeconds ?? 0) * audioMicroPerSecond);
+	const rawModelId = (input.modelId ?? "").trim();
+
+	// SSOT pricing path: delegate all registered models to `@dental/shared/ai/harnessSync`
+	// (`modelCapabilitiesRegistry.ts`) so Gemini 4, DeepSeek V4, Qwen 3.5/3.6, GLM-5, Kimi K2,
+	// YandexGPT, and GigaChat share one authoritative micro-USD tariff + reasoningTokens model.
+	const ssotModelLookupId =
+		rawModelId ||
+		(input.provider === "yandexgpt"
+			? "yandexgpt"
+			: input.provider === "gigachat"
+				? "gigachat"
+				: "");
+	if (ssotModelLookupId) {
+		const capabilitySpec = getModelCapabilities(ssotModelLookupId);
+		if (capabilitySpec) {
+			const tokenCost = estimateModelCostMicroUsd({
+				modelId: capabilitySpec.model,
+				promptTokens: input.promptTokens,
+				cachedPromptTokens: input.cachedPromptTokens,
+				completionTokens: input.completionTokens,
+				reasoningTokens: input.reasoningTokens,
+				reasoningIncludedInCompletion: input.reasoningIncludedInCompletion,
+				timestampMs: input.nowMs ?? Date.now(),
+				offPeak: input.offPeak,
+			});
+			if (tokenCost !== null) {
+				return Math.max(1, tokenCost + audioCost);
+			}
+		}
+	}
+
+	const lowerModel = rawModelId.toLowerCase();
 	let missRate = 350_000;
 	let hitRate = 35_000;
 	let outputRate = 1_050_000;
+	let defaultReasoningIncluded = true;
 
 	if (input.provider === "deepseek") {
 		const offPeak = input.offPeak ?? isDeepSeekOffPeakUtc(input.nowMs ?? Date.now());
@@ -728,50 +768,45 @@ export function estimateCostMicroUsd(input: {
 			outputRate = offPeak ? 600_000 : 1_200_000;
 		}
 	} else if (input.provider === "gemini" && lowerModel.startsWith("gemini-4-")) {
+		defaultReasoningIncluded = false;
 		if (lowerModel.includes("carbon")) {
 			missRate = 4_000_000;
 			hitRate = 200_000;
-			outputRate = 16_000_000;
+			outputRate = 20_000_000;
 		} else if (lowerModel.includes("neon")) {
 			missRate = 3_000_000;
 			hitRate = 150_000;
-			outputRate = 12_000_000;
+			outputRate = 15_000_000;
 		} else {
 			missRate = 1_500_000;
 			hitRate = 75_000;
-			outputRate = 6_000_000;
-		}
-	} else if (input.provider === "openrouter") {
-		if (lowerModel.includes("qwen3.5-flash")) {
-			missRate = 65_000;
-			hitRate = 7_000;
-			outputRate = 260_000;
-		} else if (lowerModel.includes("glm-5")) {
-			missRate = 900_000;
-			hitRate = 90_000;
-			outputRate = 2_700_000;
-		} else {
-			missRate = 330_000;
-			hitRate = 33_000;
-			outputRate = 1_200_000;
+			outputRate = 7_500_000;
 		}
 	} else if (input.provider === "openai" || input.provider === "anthropic") {
 		missRate = 2_500_000;
 		hitRate = 250_000;
 		outputRate = 10_000_000;
-	} else if (input.provider === "yandexgpt" || input.provider === "gigachat") {
-		missRate = 600_000;
-		hitRate = 600_000;
-		outputRate = 1_200_000;
+	} else if (input.provider === "yandexgpt") {
+		missRate = 2_110_000;
+		hitRate = 2_110_000;
+		outputRate = 2_110_000;
+	} else if (input.provider === "gigachat") {
+		missRate = 1_050_000;
+		hitRate = 1_050_000;
+		outputRate = 1_050_000;
 	}
-	const audioMicroPerSecond = 250;
 
 	const safePrompt = Math.max(0, input.promptTokens);
 	const safeCached = Math.min(safePrompt, Math.max(0, input.cachedPromptTokens ?? 0));
 	const uncachedPrompt = safePrompt - safeCached;
+	const safeCompletion = Math.max(0, input.completionTokens);
+	const safeReasoning = Math.max(0, input.reasoningTokens ?? 0);
+	const reasoningIncluded = input.reasoningIncludedInCompletion ?? defaultReasoningIncluded;
+	const billableOutputTokens = reasoningIncluded
+		? safeCompletion
+		: safeCompletion + safeReasoning;
 	const promptCost = Math.ceil((uncachedPrompt * missRate + safeCached * hitRate) / 1_000_000);
-	const completionCost = Math.ceil((Math.max(0, input.completionTokens) * outputRate) / 1_000_000);
-	const audioCost = Math.ceil(Math.max(0, input.audioSeconds ?? 0) * audioMicroPerSecond);
+	const completionCost = Math.ceil((billableOutputTokens * outputRate) / 1_000_000);
 	return Math.max(1, promptCost + completionCost + audioCost);
 }
 
@@ -1137,6 +1172,7 @@ export class AiGatewayCostGuard {
 						promptTokens: input.promptTokens,
 						cachedPromptTokens: safeCached,
 						completionTokens: input.completionTokens,
+						reasoningTokens: safeReasoning,
 						audioSeconds: input.audioSeconds,
 						nowMs,
 					});

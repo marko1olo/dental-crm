@@ -13,10 +13,13 @@ import { z } from "zod";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	inventoryItems,
+	inventorySuppliers,
 	labOrders,
 	patients,
 	preSterilizationCleaningLogs,
 	procedureTechCards,
+	purchaseOrderItems,
+	purchaseOrders,
 	sterilizationLogs,
 	stockBatches,
 } from "../../../db/schema.js";
@@ -44,6 +47,13 @@ const READ_ACTIONS = new Set([
 	"list_tech_cards",
 	"list_lab_orders",
 	"list_sterilization_logs",
+]);
+
+const HARD_LOCK_ACTIONS = new Set([
+	"writeoff_bom_batch",
+	"update_lab_order_status",
+	"cancel_lab_order",
+	"create_purchase_order",
 ]);
 
 export const manageInventoryLabSchema = z.discriminatedUnion("action", [
@@ -135,6 +145,26 @@ export const manageInventoryLabSchema = z.discriminatedUnion("action", [
 			isPhenolphthaleinNegative: z.boolean().default(true),
 			detergentBrand: z.string().max(120).optional(),
 		}).strict()).min(1).max(10),
+		confirmed: z.boolean().optional(),
+	}).strict(),
+	z.object({
+		action: z.literal("cancel_lab_order"),
+		labOrderId: z.string().uuid().optional(),
+		orderId: z.string().uuid().optional(),
+		reason: z.string().trim().min(2).max(400),
+		confirmed: z.boolean().optional(),
+	}).strict(),
+	z.object({
+		action: z.literal("create_purchase_order"),
+		supplierId: z.string().uuid(),
+		items: z.array(z.object({
+			inventoryItemId: z.string().uuid(),
+			itemTitle: z.string().trim().min(1).max(200).optional(),
+			orderedPacks: z.number().positive().default(1),
+			packMultiplier: z.number().positive().default(1),
+			unitCostKopecks: z.number().int().nonnegative().default(0),
+		}).strict()).min(1).max(50),
+		notes: z.string().max(400).optional(),
 		confirmed: z.boolean().optional(),
 	}).strict(),
 ]);
@@ -527,6 +557,121 @@ export async function handleManageInventoryLab(
 				};
 			});
 		}
+
+		case "cancel_lab_order": {
+			const targetOrderId = args.labOrderId ?? args.orderId;
+			if (!targetOrderId) {
+				return buildValidationOutcome("Укажите orderId или labOrderId для отмены наряда лаборатории.");
+			}
+			const guard = checkTwoPhaseConfirmation(
+				args.confirmed,
+				context,
+				`отмена наряда лаборатории (${args.reason})`,
+			);
+			if (guard) return guard;
+			return withTenantWriteCtx(orgId, async (tx) => {
+				const now = new Date();
+				const [updated] = await tx
+					.update(labOrders)
+					.set({
+						status: "cancelled",
+						cancelledAt: now,
+						labComments: args.reason,
+						updatedAt: now,
+					})
+					.where(and(eq(labOrders.id, targetOrderId), eq(labOrders.organizationId, orgId)))
+					.returning({
+						id: labOrders.id,
+						orderNumber: labOrders.orderNumber,
+						status: labOrders.status,
+					});
+				if (!updated) return buildNotFoundOutcome("Наряд лаборатории не найден в текущей клинике.");
+				return {
+					success: true,
+					labOrderId: updated.id,
+					orderNumber: updated.orderNumber,
+					status: updated.status,
+					message: `Наряд №${updated.orderNumber ?? updated.id} отменён.`,
+				};
+			});
+		}
+
+		case "create_purchase_order": {
+			const guard = checkTwoPhaseConfirmation(
+				args.confirmed,
+				context,
+				`создание заказа поставщику (${args.items.length} поз.)`,
+			);
+			if (guard) return guard;
+			return withTenantWriteCtx(orgId, async (tx) => {
+				const [supplier] = await tx
+					.select({ id: inventorySuppliers.id, name: inventorySuppliers.name })
+					.from(inventorySuppliers)
+					.where(
+						and(
+							eq(inventorySuppliers.id, args.supplierId),
+							eq(inventorySuppliers.organizationId, orgId),
+						),
+					)
+					.limit(1);
+				if (!supplier) return buildNotFoundOutcome("Поставщик не найден в текущей клинике.");
+				let totalKop = 0n;
+				const preparedItems = args.items.map((item) => {
+					const orderedBaseUnits = Math.max(1, Math.round(item.orderedPacks * item.packMultiplier));
+					const unitKop = BigInt(item.unitCostKopecks);
+					const lineKop = unitKop * BigInt(orderedBaseUnits);
+					totalKop += lineKop;
+					return {
+						inventoryItemId: item.inventoryItemId,
+						itemTitle: item.itemTitle ?? "Расходный материал",
+						orderedPacks: item.orderedPacks,
+						packMultiplier: item.packMultiplier,
+						orderedBaseUnits,
+						unitCostKopecks: unitKop,
+						lineTotalKopecks: lineKop,
+					};
+				});
+				const orderNumber = `PO-${Date.now().toString().slice(-6)}-${randomBytes(2).toString("hex").toUpperCase()}`;
+				const [createdOrder] = await tx
+					.insert(purchaseOrders)
+					.values({
+						organizationId: orgId,
+						supplierId: supplier.id,
+						orderNumber,
+						status: "draft",
+						totalKopecks: totalKop,
+						notes: args.notes ?? null,
+						createdByUserId: context.userId ?? context.doctorId ?? null,
+					})
+					.returning({ id: purchaseOrders.id, orderNumber: purchaseOrders.orderNumber });
+				if (!createdOrder) {
+					return buildValidationOutcome("Не удалось создать заказ поставщику.");
+				}
+				await tx.insert(purchaseOrderItems).values(
+					preparedItems.map((it) => ({
+						organizationId: orgId,
+						purchaseOrderId: createdOrder.id,
+						inventoryItemId: it.inventoryItemId,
+						itemTitle: it.itemTitle,
+						orderedPacks: it.orderedPacks,
+						packMultiplier: it.packMultiplier,
+						orderedBaseUnits: it.orderedBaseUnits,
+						unitCostKopecks: it.unitCostKopecks,
+						lineTotalKopecks: it.lineTotalKopecks,
+					})),
+				);
+				return {
+					success: true,
+					purchaseOrderId: createdOrder.id,
+					orderNumber: createdOrder.orderNumber,
+					supplierName: supplier.name,
+					itemsCount: preparedItems.length,
+					totalKopecks: totalKop.toString(),
+					totalFormatted: formatMoney(totalKop).formatted,
+					message: `Создан черновик заказа №${createdOrder.orderNumber} поставщику «${supplier.name}» (${preparedItems.length} поз., ${formatMoney(totalKop).formatted}).`,
+				};
+			});
+		}
 	}
 }
 
@@ -538,6 +683,7 @@ export const manageInventoryLabTool: DentalToolEntry<typeof manageInventoryLabSc
 	schema: manageInventoryLabSchema,
 	destructive: true,
 	isDestructiveForArgs: (raw) => !READ_ACTIONS.has(readActionName(raw)),
+	isHardLockedForArgs: (raw) => HARD_LOCK_ACTIONS.has(readActionName(raw)),
 	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
 	definition: createOpenAIToolDefinition(
 		"manage_inventory_and_lab",

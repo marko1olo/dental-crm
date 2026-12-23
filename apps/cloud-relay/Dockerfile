@@ -5,6 +5,7 @@ FROM node:22-alpine AS build
 WORKDIR /repo
 COPY . .
 RUN npm ci --ignore-scripts --no-audit --no-fund \
+	&& npm run build -w @dental/shared \
 	&& npm run build -w @dental/control-plane \
 	&& npm run build -w @dental/cloud-relay \
 	&& npm prune --omit=dev --ignore-scripts
@@ -19,6 +20,8 @@ COPY --from=build /repo/apps/cloud-relay/package.json ./apps/cloud-relay/package
 COPY --from=build /repo/apps/cloud-relay/dist ./apps/cloud-relay/dist
 COPY --from=build /repo/apps/control-plane/package.json ./apps/control-plane/package.json
 COPY --from=build /repo/apps/control-plane/dist ./apps/control-plane/dist
+COPY --from=build /repo/packages/shared/package.json ./packages/shared/package.json
+COPY --from=build /repo/packages/shared/dist ./packages/shared/dist
 # S5-P0: the control-plane DDL SSOT resolves relative to dist/db (../../drizzle)
 # and is read lazily by the relay — ship it or the DDL read fails at first use.
 COPY --from=build /repo/apps/control-plane/drizzle ./apps/control-plane/drizzle

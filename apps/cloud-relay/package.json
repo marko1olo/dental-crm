@@ -6,14 +6,15 @@
 	"main": "dist/index.js",
 	"types": "dist/index.d.ts",
 	"scripts": {
-		"build": "npm run build -w @dental/control-plane && tsc -p tsconfig.json",
-		"typecheck": "npm run build -w @dental/control-plane && node --max-old-space-size=1024 ../../node_modules/typescript/bin/tsc -p tsconfig.json --noEmit",
-		"typecheck:tests": "npm run build -w @dental/control-plane && node --max-old-space-size=1024 ../../node_modules/typescript/bin/tsc -p tsconfig.tests.json --noEmit",
+		"build": "npm run build -w @dental/shared && npm run build -w @dental/control-plane && tsc -p tsconfig.json",
+		"typecheck": "npm run build -w @dental/shared && npm run build -w @dental/control-plane && node --max-old-space-size=1024 ../../node_modules/typescript/bin/tsc -p tsconfig.json --noEmit",
+		"typecheck:tests": "npm run build -w @dental/shared && npm run build -w @dental/control-plane && node --max-old-space-size=1024 ../../node_modules/typescript/bin/tsc -p tsconfig.tests.json --noEmit",
 		"start": "node --max-old-space-size=512 dist/main.js",
 		"test": "node --max-old-space-size=1024 --test-timeout=10000 --import tsx --test \"tests/*.test.ts\""
 	},
 	"dependencies": {
 		"@dental/control-plane": "*",
+		"@dental/shared": "*",
 		"pg": "^8.15.6",
 		"ws": "^8.21.0",
 		"zod": "^3.24.4"

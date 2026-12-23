@@ -9,10 +9,24 @@ import path from "node:path";
 import { performance } from "node:perf_hooks";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { z } from "zod";
 import { ROLE_PERMISSIONS } from "../../../../security/permissions.js";
 import { TAINT_LOCKED_MULTIPLEXER_ACTIONS } from "../../../c1c4/untrustedDataGuard.js";
-import { dentalToolsRegistry, getDentalTools } from "../../../dentalTools/index.js";
-import type { AgentRuntimeMode, OpenAIToolDefinition } from "../../../dentalTools/types.js";
+import { CopilotActionManager } from "../../../copilotActionManager.js";
+import {
+	handleCrmCall,
+	mcpGatewayTool,
+	schemaAcceptsKey,
+	setCrmMetaToolEntryResolver,
+	setCrmMetaToolExecutor,
+} from "../../../dentalTools/crmCoreMetaTools.js";
+import {
+	dentalToolsRegistry,
+	executeDentalTool,
+	getDentalToolEntry,
+	getDentalTools,
+} from "../../../dentalTools/index.js";
+import type { AgentRuntimeMode, DentalToolContext, OpenAIToolDefinition } from "../../../dentalTools/types.js";
 import { buildSplitAgentSystemPrompt } from "../../systemPromptBuilder.js";
 import { HARD_LOCK_MULTIPLEXER_ACTIONS } from "../../toolDispatcher.js";
 import {
@@ -40,23 +54,35 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const API_ROOT = path.resolve(__dirname, "../../../../..");
 const ROUTE_REGISTRAR_PATH = path.join(API_ROOT, "src/serverModules/routeRegistrar.ts");
 const OPENAPI_PATH = path.join(API_ROOT, "openapi.generated.json");
-const DB_MODULES_DIR = path.join(API_ROOT, "src/ai/dentalTools/databaseModules");
 
 const DESTRUCTIVE_ACTION_PATTERN =
 	/(?:refund|delete|void|cancel|payout|merge|archive|sign|backup_restore|secret_input)/i;
 
 function extractRealToolActionSets(): Map<string, Set<string>> {
 	const map = new Map<string, Set<string>>();
-	const files = fs.readdirSync(DB_MODULES_DIR).filter((f) => f.startsWith("manage") && f.endsWith(".ts"));
-	for (const file of files) {
-		const src = fs.readFileSync(path.join(DB_MODULES_DIR, file), "utf8");
-		const nameMatch = /name:\s*"(manage_[a-z_]+)"/.exec(src);
-		if (!nameMatch || !nameMatch[1]) continue;
+	for (const entry of dentalToolsRegistry) {
 		const actions = new Set<string>();
-		for (const m of src.matchAll(/action:\s*z\.literal\("([^"]+)"\)/g)) {
-			if (m[1]) actions.add(m[1]);
+		let schema: z.ZodTypeAny = entry.schema;
+		while (schema instanceof z.ZodEffects) {
+			schema = schema._def.schema;
 		}
-		map.set(nameMatch[1], actions);
+		if (schema instanceof z.ZodDiscriminatedUnion && schema.discriminator === "action") {
+			for (const key of schema.optionsMap.keys()) {
+				if (typeof key === "string") actions.add(key);
+			}
+		} else if (schema instanceof z.ZodObject) {
+			const actionField: unknown = Reflect.get(schema.shape, "action");
+			if (actionField instanceof z.ZodEnum) {
+				for (const val of actionField.options) {
+					if (typeof val === "string") actions.add(val);
+				}
+			} else if (actionField instanceof z.ZodLiteral && typeof actionField.value === "string") {
+				actions.add(actionField.value);
+			}
+		}
+		if (actions.size > 0) {
+			map.set(entry.name, actions);
+		}
 	}
 	return map;
 }
@@ -409,4 +435,266 @@ test("routeRegistrar.ts coverage audit prints exact truth honestly", () => {
 	assert.ok(report.uniqueModules.length >= 100, "Parser failed to capture routeRegistrar modules");
 	assert.ok(report.coveredModules.length >= 100, `Low module coverage: ${report.coveredModules.length}`);
 	assert.ok(report.coveragePercent >= 80, `Coverage percent dropped unexpectedly: ${report.coveragePercent}%`);
+});
+
+test("crm_call schema stripping: ZERO mapped CRM_DOMAIN_ACTIONS fail with Unrecognized key confirmed/idempotencyKey", async () => {
+	const mappedSpecs = CRM_DOMAIN_ACTIONS.filter((s) => Boolean(s.existingToolRef));
+	assert.ok(mappedSpecs.length >= 90, `Expected >= 90 mapped actions, got ${mappedSpecs.length}`);
+
+	const ownerCtx: DentalToolContext = {
+		organizationId: "01945000-0000-7000-8000-000000000111",
+		userId: "01945000-0000-7000-8000-000000000112",
+		userRole: "owner",
+		clinicMode: "team_clinic",
+		runtimeMode: "web_browser",
+	};
+
+	const captured: Array<{ specKey: string; targetTool: string; forwardedArgs: Record<string, unknown> }> = [];
+	setCrmMetaToolEntryResolver(getDentalToolEntry);
+	setCrmMetaToolExecutor(async (toolName, rawArgs) => {
+		const rec =
+			rawArgs && typeof rawArgs === "object" && !Array.isArray(rawArgs)
+				? Object.fromEntries(Object.entries(rawArgs))
+				: {};
+		captured.push({ specKey: "", targetTool: toolName, forwardedArgs: rec });
+		return { success: true, ok: true, message: "ok" };
+	});
+
+	try {
+		const unrecognizedKeyFailures: string[] = [];
+		for (const spec of mappedSpecs) {
+			captured.length = 0;
+			const outcome = await handleCrmCall(
+				{
+					domain: spec.domain,
+					action: spec.action,
+					args: { confirmed: true, idempotencyKey: "01945000-0000-7000-8000-000000000999" },
+					confirmed: true,
+					idempotencyKey: "01945000-0000-7000-8000-000000000999",
+				},
+				ownerCtx,
+			);
+			const call = captured[0];
+			assert.ok(call, `Expected handleCrmCall to delegate ${spec.domain}.${spec.action}, got ${JSON.stringify(outcome)}`);
+
+			const entry = getDentalToolEntry(call.targetTool);
+			assert.ok(entry, `Missing registry entry for ${call.targetTool}`);
+
+			// Validate forwardedArgs against the live .strict() Zod schema:
+			// missing required domain fields are fine in this generic probe,
+			// but unrecognized_keys for `confirmed` or `idempotencyKey` MUST BE ZERO!
+			const parsed = entry.schema.safeParse(call.forwardedArgs);
+			if (!parsed.success) {
+				for (const issue of parsed.error.issues) {
+					if (issue.code === "unrecognized_keys") {
+						const badKeys = issue.keys.filter((k) => k === "confirmed" || k === "idempotencyKey");
+						if (badKeys.length > 0) {
+							unrecognizedKeyFailures.push(
+								`${spec.domain}.${spec.action} -> ${call.targetTool}: rejected ${badKeys.join(",")}`,
+							);
+						}
+					}
+				}
+			}
+
+			// Verify schemaAcceptsKey directly for all 8 hard_lock configurator tools
+			const dotIdx = (spec.existingToolRef ?? "").indexOf(".");
+			const targetAction = dotIdx > 0 ? spec.existingToolRef?.slice(dotIdx + 1) : undefined;
+			if (!schemaAcceptsKey(entry.schema, "confirmed", targetAction)) {
+				assert.equal(
+					"confirmed" in call.forwardedArgs,
+					false,
+					`${spec.domain}.${spec.action} leaked confirmed into ${call.targetTool}`,
+				);
+			}
+			if (!schemaAcceptsKey(entry.schema, "idempotencyKey", targetAction)) {
+				assert.equal(
+					"idempotencyKey" in call.forwardedArgs,
+					false,
+					`${spec.domain}.${spec.action} leaked idempotencyKey into ${call.targetTool}`,
+				);
+			}
+		}
+
+		assert.deepEqual(
+			unrecognizedKeyFailures,
+			[],
+			`Strict schema stripping failures:\n${unrecognizedKeyFailures.join("\n")}`,
+		);
+	} finally {
+		setCrmMetaToolExecutor(executeDentalTool);
+		setCrmMetaToolEntryResolver(getDentalToolEntry);
+	}
+});
+
+test("restored configuratorTools + c1c4 discovery, fixed argsHint, mcp_gateway expansion, and invalid action feedback", async () => {
+	// 1. Verify all 10 restored tools exist in CRM_DOMAIN_ACTIONS
+	const requiredRefs = [
+		"search_and_read_clinic_settings",
+		"manage_pricelist_ui_and_templates_tool",
+		"manage_loyalty_abonements_tool",
+		"manage_autopilot_sequences_tool",
+		"test_clinic_connection_tool",
+		"read_skill_file",
+		"run_skill_script",
+		"manage_agent_hooks",
+		"register_or_test_mcp_server",
+		"offload_research_task",
+	];
+	const allRefs = new Set(CRM_DOMAIN_ACTIONS.map((a) => a.existingToolRef));
+	for (const ref of requiredRefs) {
+		assert.equal(allRefs.has(ref), true, `Restored tool ${ref} missing from domainCatalog`);
+	}
+
+	// 2. Verify Russian doctor/admin discovery queries hit restored tools
+	const queryExpectations: Array<{ query: string; expectedAction: string }> = [
+		{ query: "настроить прайс", expectedAction: "manage_pricelist_templates" },
+		{ query: "проверить настройки клиники", expectedAction: "search_settings" },
+		{ query: "подключить MCP сервер", expectedAction: "register_mcp" },
+		{ query: "создать навык", expectedAction: "upsert_skill" },
+		{ query: "настроить абонементы", expectedAction: "manage_loyalty_abonements" },
+		{ query: "проверить подключение Telegram", expectedAction: "test_connection" },
+	];
+	for (const tc of queryExpectations) {
+		const hits = discoverCrmActions({ query: tc.query, limit: 6 });
+		const found = hits.some((h) => h.spec.action === tc.expectedAction);
+		assert.equal(
+			found,
+			true,
+			`Query "${tc.query}" did not surface ${tc.expectedAction}; got [${hits.map((h) => `${h.spec.domain}.${h.spec.action}`).join(", ")}]`,
+		);
+	}
+
+	// 3. Verify all 5 fixed argsHints match real Zod schema fields
+	const byAction = new Map(CRM_DOMAIN_ACTIONS.map((a) => [`${a.domain}.${a.action}`, a]));
+	assert.ok(byAction.get("settings_ops.apply_batch")?.argsHint.includes("patches"));
+	assert.ok(byAction.get("settings_ops.rollback")?.argsHint.includes("auditId"));
+	assert.ok(byAction.get("settings_ops.upsert_skill")?.argsHint.includes("description"));
+	assert.ok(byAction.get("settings_ops.upsert_skill")?.argsHint.includes("instructionMd"));
+	assert.ok(byAction.get("settings_ops.propose_rule")?.argsHint.includes("layer"));
+	assert.ok(byAction.get("settings_ops.propose_rule")?.argsHint.includes("ruleMarkdown"));
+	assert.ok(byAction.get("settings_ops.secret_input")?.argsHint.includes("secretKey"));
+	assert.ok(byAction.get("settings_ops.secret_input")?.argsHint.includes("providerGroup"));
+
+	// 4. Verify mcp_gateway supports list_resources / register / discover_and_test with HARD_LOCK
+	assert.equal(mcpGatewayTool.schema.safeParse({ action: "list_resources", serverSlug: "srv" }).success, true);
+	assert.equal(mcpGatewayTool.schema.safeParse({ action: "register", serverSlug: "srv", serverConfig: {} }).success, true);
+	assert.equal(mcpGatewayTool.schema.safeParse({ action: "discover_and_test", serverSlug: "srv" }).success, true);
+	assert.equal(mcpGatewayTool.isHardLockedForArgs?.({ action: "list_resources" }), false);
+	assert.equal(mcpGatewayTool.isHardLockedForArgs?.({ action: "register" }), true);
+	assert.equal(mcpGatewayTool.isHardLockedForArgs?.({ action: "discover_and_test" }), true);
+
+	// 5. Verify actionable feedback on invalid domain.action
+	const badActionRes = await handleCrmCall(
+		{ domain: "billing", action: "nonexistent_action", args: {} },
+		{ organizationId: "01945000-0000-7000-8000-000000000111", userRole: "owner" },
+	);
+	assert.equal(Reflect.get(badActionRes as object, "ok"), false);
+	assert.equal(Reflect.get(badActionRes as object, "errorCode"), "INVALID_DOMAIN_ACTION");
+	assert.ok(Array.isArray(Reflect.get(badActionRes as object, "validActionsSample")));
+
+	// 6. Verify .strict() unknown model field returns actionable repair_hint + allowedKeys + invalidFields (no 500, no silent drop)
+	setCrmMetaToolEntryResolver(getDentalToolEntry);
+	setCrmMetaToolExecutor(executeDentalTool);
+	const strictExtraFieldRes = await handleCrmCall(
+		{
+			domain: "settings_ops",
+			action: "apply_batch",
+			confirmed: true,
+			args: {
+				patches: [],
+				inventedModelField: "should_be_rejected",
+			},
+		},
+		{ organizationId: "01945000-0000-7000-8000-000000000111", userRole: "owner" },
+	);
+	assert.equal(Reflect.get(strictExtraFieldRes as object, "ok"), false);
+	assert.equal(Reflect.get(strictExtraFieldRes as object, "errorCode"), "VALIDATION_FAILED");
+	const invalidFields = Reflect.get(strictExtraFieldRes as object, "invalidFields");
+	assert.ok(Array.isArray(invalidFields) && invalidFields.includes("inventedModelField"));
+	const allowedKeys = Reflect.get(strictExtraFieldRes as object, "allowedKeys");
+	assert.ok(Array.isArray(allowedKeys) && allowedKeys.includes("patches") && allowedKeys.includes("reason"));
+	const repairHint = Reflect.get(strictExtraFieldRes as object, "repair_hint");
+	assert.ok(typeof repairHint === "string" && repairHint.includes("Допустимые ключи:") && repairHint.includes("patches"));
+});
+
+test("CopilotActionManager.confirmAction injects confirmed:true for crm_call and preserves android_capacitor + clinicTimezone", async () => {
+	const manager = new CopilotActionManager();
+	const capturedCalls: Array<{ toolName: string; args: unknown; ctx: DentalToolContext }> = [];
+	setCrmMetaToolEntryResolver(getDentalToolEntry);
+	setCrmMetaToolExecutor(async (toolName, rawArgs, ctx) => {
+		capturedCalls.push({ toolName, args: rawArgs, ctx });
+		return { success: true, message: "Выполнено" };
+	});
+
+	try {
+		const orgId = "01945000-0000-7000-8000-000000000111";
+		const userId = "01945000-0000-7000-8000-000000000112";
+		const undoBatchId = "01945000-0000-7000-8000-000000000555";
+		manager.registerPending(
+			"sess-android-1",
+			"call-crm-1",
+			"crm_call",
+			{ domain: "settings_ops", action: "apply_batch", args: { patches: [] } },
+			{ organizationId: orgId, userId },
+		);
+		const fakeTx = {
+			update: () => ({
+				set: () => ({
+					where: () => ({
+						returning: async () => [{ id: "call-crm-1" }],
+					}),
+				}),
+			}),
+		};
+		const confirmRes = await manager.confirmAction(
+			{
+				organizationId: orgId,
+				userId,
+				role: "owner",
+				sessionId: "sess-android-1",
+				mode: "supervised",
+				metadata: {
+					runtimeMode: "android_capacitor",
+					clinicTimezone: "Asia/Yekaterinburg",
+					undoBatchId,
+				},
+			},
+			"call-crm-1",
+			undefined,
+			{
+				runWriteTx: async (fn) => fn(fakeTx as Parameters<typeof fn>[0]),
+			},
+		);
+		assert.equal(confirmRes.ok, true, `confirmAction failed: ${JSON.stringify(confirmRes)}`);
+		assert.equal(capturedCalls.length, 1);
+		assert.equal(capturedCalls[0]?.toolName, "apply_clinic_settings_batch");
+		assert.equal(capturedCalls[0]?.ctx.runtimeMode, "android_capacitor");
+		assert.equal(capturedCalls[0]?.ctx.clinicTimezone, "Asia/Yekaterinburg");
+		assert.equal(capturedCalls[0]?.ctx.copilotSessionId, "sess-android-1");
+		assert.equal(capturedCalls[0]?.ctx.undoBatchId, undoBatchId);
+
+		// Second confirmAction with the same callId MUST fail (idempotent / no duplicate execution)
+		const duplicateRes = await manager.confirmAction(
+			{
+				organizationId: orgId,
+				userId,
+				role: "owner",
+				sessionId: "sess-android-1",
+				mode: "supervised",
+				metadata: { runtimeMode: "android_capacitor" },
+			},
+			"call-crm-1",
+			undefined,
+			{
+				runReadTx: async () => [],
+				runWriteTx: async () => [],
+			},
+		);
+		assert.equal(duplicateRes.ok, false);
+		assert.equal(capturedCalls.length, 1);
+	} finally {
+		setCrmMetaToolExecutor(executeDentalTool);
+		setCrmMetaToolEntryResolver(getDentalToolEntry);
+	}
 });

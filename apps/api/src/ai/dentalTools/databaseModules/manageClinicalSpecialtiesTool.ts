@@ -23,6 +23,7 @@ import {
 	periodontogramSites,
 	periodontogramSnapshots,
 	periodontogramTeeth,
+	toothStateHistory,
 	toothStates,
 	visitDiaries,
 	visits,
@@ -51,6 +52,8 @@ const READ_ACTIONS = new Set([
 	"get_pediatric_indices",
 	"list_implant_passports",
 	"list_diary_templates",
+	"get_visit_diary",
+	"get_tooth_history",
 ]);
 
 export const manageClinicalSpecialtiesSchema = z.discriminatedUnion("action", [
@@ -141,6 +144,19 @@ export const manageClinicalSpecialtiesSchema = z.discriminatedUnion("action", [
 		diagnosisTooth: z.string().max(32).optional(),
 		treatmentDescription: z.string().max(4000).optional(),
 		confirmed: z.boolean().optional(),
+	}).strict(),
+	z.object({
+		action: z.literal("get_visit_diary"),
+		visitId: z.string().uuid().optional(),
+		patientId: z.string().uuid().optional(),
+		limit: z.number().int().min(1).max(20).default(5),
+	}).strict(),
+	z.object({
+		action: z.literal("get_tooth_history"),
+		patientId: z.string().uuid().optional(),
+		toothId: z.union([z.number().int().min(11).max(85), z.string().trim().min(1).max(16)]).optional(),
+		toothNumber: z.number().int().min(11).max(85).optional(),
+		limit: z.number().int().min(1).max(50).default(25),
 	}).strict(),
 ]);
 
@@ -702,6 +718,123 @@ export async function handleManageClinicalSpecialties(
 					visitId: visit.id,
 					diaryId: diary?.id,
 					message: "Дневник приёма сохранён в медицинскую карту.",
+				};
+			});
+		}
+
+		case "get_visit_diary": {
+			const resolvedVisitId = args.visitId ?? context.activeVisitId ?? undefined;
+			const resolvedPatientId = resolvePatientId(args.patientId, context);
+			if (!resolvedVisitId && !resolvedPatientId) {
+				return buildValidationOutcome("Укажите visitId или patientId для просмотра дневника приёма.");
+			}
+			return withTenantReadCtx(orgId, async (tx) => {
+				const conds: SQL[] = [eq(visitDiaries.organizationId, orgId)];
+				if (resolvedVisitId) conds.push(eq(visitDiaries.visitId, resolvedVisitId));
+				if (resolvedPatientId) conds.push(eq(visitDiaries.patientId, resolvedPatientId));
+				const rows = await tx
+					.select({
+						id: visitDiaries.id,
+						visitId: visitDiaries.visitId,
+						patientId: visitDiaries.patientId,
+						complaint: visitDiaries.complaint,
+						anamnesis: visitDiaries.anamnesis,
+						statusLocalis: visitDiaries.statusLocalis,
+						diagnosisIcd10: visitDiaries.diagnosisIcd10,
+						diagnosisTooth: visitDiaries.diagnosisTooth,
+						treatmentDescription: visitDiaries.treatmentDescription,
+						content: visitDiaries.content,
+						createdAt: visitDiaries.createdAt,
+					})
+					.from(visitDiaries)
+					.where(and(...conds))
+					.orderBy(desc(visitDiaries.createdAt))
+					.limit(args.limit);
+				return {
+					success: true,
+					count: rows.length,
+					diaries: rows.map((row) => ({
+						...row,
+						createdAt: row.createdAt.toISOString(),
+					})),
+					message:
+						rows.length > 0
+							? `Найдено записей дневника приёма: ${rows.length}.`
+							: "Записей дневника по выбранному визиту пока нет.",
+				};
+			});
+		}
+
+		case "get_tooth_history": {
+			const patientId = resolvePatientId(args.patientId, context);
+			if (!patientId) {
+				return buildValidationOutcome("Укажите patientId для просмотра истории зуба.");
+			}
+			const parsedTooth =
+				args.toothNumber ??
+				(typeof args.toothId === "number"
+					? args.toothId
+					: typeof args.toothId === "string"
+						? Number.parseInt(args.toothId, 10)
+						: undefined);
+			if (parsedTooth !== undefined && (!Number.isInteger(parsedTooth) || parsedTooth < 11 || parsedTooth > 85)) {
+				return buildValidationOutcome("Укажите корректный номер зуба FDI (11–48 или 51–85).");
+			}
+			return withTenantReadCtx(orgId, async (tx) => {
+				const histConds: SQL[] = [
+					eq(toothStateHistory.organizationId, orgId),
+					eq(toothStateHistory.patientId, patientId),
+				];
+				const stateConds: SQL[] = [
+					eq(toothStates.organizationId, orgId),
+					eq(toothStates.patientId, patientId),
+				];
+				if (parsedTooth !== undefined) {
+					histConds.push(eq(toothStateHistory.toothNumber, parsedTooth));
+					stateConds.push(eq(toothStates.toothNumber, parsedTooth));
+				}
+				const currentStates = await tx
+					.select({
+						toothNumber: toothStates.toothNumber,
+						state: toothStates.state,
+						surfaces: toothStates.surfaces,
+						notes: toothStates.notes,
+						updatedAt: toothStates.updatedAt,
+					})
+					.from(toothStates)
+					.where(and(...stateConds))
+					.limit(parsedTooth !== undefined ? 1 : 32);
+				const historyRows = await tx
+					.select({
+						id: toothStateHistory.id,
+						toothNumber: toothStateHistory.toothNumber,
+						previousState: toothStateHistory.previousState,
+						newState: toothStateHistory.newState,
+						reason: toothStateHistory.reason,
+						visitId: toothStateHistory.visitId,
+						changedAt: toothStateHistory.changedAt,
+					})
+					.from(toothStateHistory)
+					.where(and(...histConds))
+					.orderBy(desc(toothStateHistory.changedAt))
+					.limit(args.limit);
+				return {
+					success: true,
+					patientId,
+					...(parsedTooth !== undefined ? { toothNumber: parsedTooth } : {}),
+					currentStates: currentStates.map((s) => ({
+						...s,
+						updatedAt: s.updatedAt ? s.updatedAt.toISOString() : null,
+					})),
+					historyCount: historyRows.length,
+					history: historyRows.map((h) => ({
+						...h,
+						changedAt: h.changedAt.toISOString(),
+					})),
+					message:
+						parsedTooth !== undefined
+							? `История зуба ${parsedTooth}: записей ${historyRows.length}.`
+							: `История изменений зубной формулы: записей ${historyRows.length}.`,
 				};
 			});
 		}

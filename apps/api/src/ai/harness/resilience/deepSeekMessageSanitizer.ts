@@ -12,7 +12,10 @@
  * - Pairing invariant inspired by `anomalyco/opencode` (MIT) and `cline/cline` (Apache-2.0).
  */
 
+import { createApiLogger, safeLogError } from "../../../observability/index.js";
 import type { AgentRouterChatMessage } from "../../router/routerTypes.js";
+
+const logger = createApiLogger("deepSeekMessageSanitizer");
 
 export interface ProviderMessageCapabilities {
 	readonly provider?: string | undefined;
@@ -30,6 +33,16 @@ export interface ProviderMessageCapabilities {
 	readonly fillEmptyReasoningIfMissing?: boolean | undefined;
 	/** Guarantee strict `assistant.tool_calls` <-> `tool` ordering and pairing (default: true). */
 	readonly ensurePairedToolCalls?: boolean | undefined;
+	/**
+	 * Active tool names available in the current runtime/turn.
+	 * Any historical `assistant.tool_calls` outside this set (e.g. `desktop_*` when
+	 * continuing a PC chat on `android_capacitor` or `web_browser`) are deterministically
+	 * folded into compact text summaries inside `assistant.content` and their paired
+	 * `role: "tool"` messages are removed before sending to the LLM.
+	 */
+	readonly allowedToolNames?: ReadonlySet<string> | readonly string[] | undefined;
+	/** Active runtime mode for cross-device context folding diagnostics. */
+	readonly runtimeMode?: "web_browser" | "desktop_native" | "android_capacitor" | undefined;
 }
 
 export interface ToolCallPairingStats {
@@ -44,6 +57,9 @@ export interface SanitizedMessagesResult {
 	readonly reasoningStrippedCount: number;
 	readonly reasoningFilledCount: number;
 	readonly pairingStats: ToolCallPairingStats;
+	readonly foldedIncompatibleToolCallsCount: number;
+	readonly foldedTaintedToolCallsCount: number;
+	readonly foldedToolNames: readonly string[];
 }
 
 export interface DsmlLeakDetectionResult {
@@ -139,6 +155,193 @@ function cloneMessageWithoutReasoning(msg: AgentRouterChatMessage): AgentRouterC
 	if (msg.tool_call_id !== undefined) copy.tool_call_id = msg.tool_call_id;
 	if (msg.tool_calls !== undefined) copy.tool_calls = msg.tool_calls;
 	return copy;
+}
+
+function summarizeFoldedToolOutput(rawContent: string | null | undefined): {
+	readonly text: string;
+	readonly tainted: boolean;
+	readonly failed: boolean;
+} {
+	if (!rawContent || !rawContent.trim()) {
+		return { text: "выполнено ранее", tainted: false, failed: false };
+	}
+	const trimmed = rawContent.trim();
+	const lowerRaw = trimmed.toLowerCase();
+	let tainted =
+		lowerRaw.includes("<untrusted_data") ||
+		lowerRaw.includes("<<<untrusted_data_") ||
+		lowerRaw.includes("[tainted]") ||
+		lowerRaw.includes("taint_locked");
+	let failed = false;
+	let errorCode: string | undefined;
+	let candidate = trimmed;
+
+	if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+		try {
+			const parsed: unknown = JSON.parse(trimmed);
+			if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+				const rawTainted = Reflect.get(parsed, "tainted");
+				const rawTaintedLabels =
+					Reflect.get(parsed, "taintedLabels") ?? Reflect.get(parsed, "tainted_labels");
+				if (
+					rawTainted === true ||
+					(Array.isArray(rawTaintedLabels) && rawTaintedLabels.length > 0)
+				) {
+					tainted = true;
+				}
+				const rawOk = Reflect.get(parsed, "ok");
+				const rawSuccess = Reflect.get(parsed, "success");
+				const rawStatus = Reflect.get(parsed, "status");
+				const rawError = Reflect.get(parsed, "error");
+				const rawCode = Reflect.get(parsed, "errorCode") ?? Reflect.get(parsed, "code");
+				if (
+					rawOk === false ||
+					rawSuccess === false ||
+					rawStatus === "failed" ||
+					(typeof rawError === "string" && rawError.trim().length > 0)
+				) {
+					failed = true;
+				}
+				if (typeof rawCode === "string" && rawCode.trim().length > 0) {
+					errorCode = rawCode.trim();
+				}
+				const summaryRu = Reflect.get(parsed, "summaryRu");
+				const message = Reflect.get(parsed, "message");
+				if (typeof summaryRu === "string" && summaryRu.trim()) {
+					candidate = summaryRu.trim();
+				} else if (typeof message === "string" && message.trim()) {
+					candidate = message.trim();
+				} else if (typeof rawError === "string" && rawError.trim()) {
+					candidate = rawError.trim();
+				} else if (typeof rawStatus === "string" && rawStatus.trim()) {
+					candidate = `статус ${rawStatus.trim()}`;
+				}
+			}
+		} catch (parseErr: unknown) {
+			logger.debug(
+				{ err: safeLogError(parseErr) },
+				"Folded tool output started with brace/bracket but is not valid JSON",
+			);
+		}
+	}
+
+	const tags: string[] = [];
+	if (tainted) {
+		tags.push("[TAINTED]");
+	}
+	if (failed) {
+		tags.push(errorCode ? `[ok=false code=${errorCode}]` : "[ok=false]");
+	}
+	const prefix = tags.length > 0 ? `${tags.join(" ")} ` : "";
+	const singleLine = `${prefix}${candidate.replace(/\s+/g, " ").trim()}`.trim();
+	const clipped = singleLine.length > 240 ? `${singleLine.slice(0, 237)}...` : singleLine;
+	return { text: clipped, tainted, failed };
+}
+
+function foldIncompatibleHistoryToolCalls(
+	messages: readonly AgentRouterChatMessage[],
+	allowedToolNames?: ReadonlySet<string> | readonly string[] | undefined,
+): {
+	readonly messages: AgentRouterChatMessage[];
+	readonly foldedCount: number;
+	readonly foldedTaintedCount: number;
+	readonly foldedToolNames: readonly string[];
+} {
+	if (!allowedToolNames) {
+		return {
+			messages: messages.map((m) => ({ ...m })),
+			foldedCount: 0,
+			foldedTaintedCount: 0,
+			foldedToolNames: [],
+		};
+	}
+
+	const allowedSet: ReadonlySet<string> =
+		allowedToolNames instanceof Set ? allowedToolNames : new Set(allowedToolNames);
+
+	const toolContentByCallId = new Map<string, string>();
+	for (const msg of messages) {
+		if (msg.role === "tool" && typeof msg.tool_call_id === "string" && msg.tool_call_id.length > 0) {
+			if (typeof msg.content === "string") {
+				toolContentByCallId.set(msg.tool_call_id, msg.content);
+			}
+		}
+	}
+
+	const foldedCallIds = new Set<string>();
+	const foldedToolNamesSet = new Set<string>();
+	let foldedCount = 0;
+	let foldedTaintedCount = 0;
+
+	const firstPass: AgentRouterChatMessage[] = [];
+	for (const msg of messages) {
+		if (msg.role === "assistant" && Array.isArray(msg.tool_calls) && msg.tool_calls.length > 0) {
+			const keptCalls: NonNullable<AgentRouterChatMessage["tool_calls"]> = [];
+			const foldedNotes: string[] = [];
+
+			for (const tc of msg.tool_calls) {
+				const fnName = tc?.function?.name ?? "";
+				if (fnName && allowedSet.has(fnName)) {
+					keptCalls.push(tc);
+				} else {
+					foldedCount++;
+					if (fnName) foldedToolNamesSet.add(fnName);
+					if (tc?.id) foldedCallIds.add(tc.id);
+					const brief = summarizeFoldedToolOutput(tc?.id ? toolContentByCallId.get(tc.id) : undefined);
+					if (brief.tainted) {
+						foldedTaintedCount++;
+					}
+					foldedNotes.push(
+						`[Ранее на другом устройстве выполнен инструмент ${fnName || "unknown"}: ${brief.text}]`,
+					);
+				}
+			}
+
+			if (foldedNotes.length === 0) {
+				firstPass.push({ ...msg });
+				continue;
+			}
+
+			const existingContent = typeof msg.content === "string" ? msg.content.trim() : "";
+			const mergedContent = existingContent
+				? `${existingContent}\n${foldedNotes.join("\n")}`
+				: foldedNotes.join("\n");
+
+			const nextMsg: AgentRouterChatMessage = {
+				role: "assistant",
+				content: mergedContent,
+			};
+			if (msg.name !== undefined) nextMsg.name = msg.name;
+			if (msg.reasoning_content !== undefined) nextMsg.reasoning_content = msg.reasoning_content;
+			if (keptCalls.length > 0) {
+				nextMsg.tool_calls = keptCalls;
+			}
+			firstPass.push(nextMsg);
+			continue;
+		}
+
+		firstPass.push({ ...msg });
+	}
+
+	if (foldedCount === 0) {
+		return {
+			messages: firstPass,
+			foldedCount: 0,
+			foldedTaintedCount: 0,
+			foldedToolNames: [],
+		};
+	}
+
+	const filtered = firstPass.filter(
+		(msg) => !(msg.role === "tool" && msg.tool_call_id && foldedCallIds.has(msg.tool_call_id)),
+	);
+
+	return {
+		messages: filtered,
+		foldedCount,
+		foldedTaintedCount,
+		foldedToolNames: Array.from(foldedToolNamesSet),
+	};
 }
 
 /**
@@ -259,10 +462,13 @@ export function sanitizeMessagesForProvider(
 	const fillEmpty = capabilities?.fillEmptyReasoningIfMissing ?? requiresRoundTrip;
 	const enforcePairing = capabilities?.ensurePairedToolCalls ?? true;
 
+	const folded = foldIncompatibleHistoryToolCalls(messages, capabilities?.allowedToolNames);
+	const workingMessages = folded.messages;
+
 	// Last user message marks the boundary of the active turn
 	let lastUserIdx = -1;
-	for (let i = messages.length - 1; i >= 0; i--) {
-		if (messages[i]?.role === "user") {
+	for (let i = workingMessages.length - 1; i >= 0; i--) {
+		if (workingMessages[i]?.role === "user") {
 			lastUserIdx = i;
 			break;
 		}
@@ -271,7 +477,7 @@ export function sanitizeMessagesForProvider(
 	let reasoningStrippedCount = 0;
 	let reasoningFilledCount = 0;
 
-	const transformed: AgentRouterChatMessage[] = messages.map((msg, idx) => {
+	const transformed: AgentRouterChatMessage[] = workingMessages.map((msg, idx) => {
 		if (msg.role !== "assistant") {
 			return { ...msg };
 		}
@@ -316,6 +522,9 @@ export function sanitizeMessagesForProvider(
 				droppedDuplicates: 0,
 				reordered: 0,
 			},
+			foldedIncompatibleToolCallsCount: folded.foldedCount,
+			foldedTaintedToolCallsCount: folded.foldedTaintedCount,
+			foldedToolNames: folded.foldedToolNames,
 		};
 	}
 
@@ -325,6 +534,9 @@ export function sanitizeMessagesForProvider(
 		reasoningStrippedCount,
 		reasoningFilledCount,
 		pairingStats: paired.stats,
+		foldedIncompatibleToolCallsCount: folded.foldedCount,
+		foldedTaintedToolCallsCount: folded.foldedTaintedCount,
+		foldedToolNames: folded.foldedToolNames,
 	};
 }
 

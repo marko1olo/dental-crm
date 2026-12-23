@@ -7,6 +7,7 @@
  */
 
 import { z } from "zod";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { ROLE_PERMISSIONS, type Permission } from "../../security/permissions.js";
 import {
 	isSessionUntrustedTainted,
@@ -31,6 +32,7 @@ import {
 } from "./databaseModules/domainToolGuards.js";
 import {
 	createOpenAIToolDefinition,
+	type AnyDentalToolEntry,
 	type DentalToolContext,
 	type DentalToolEntry,
 } from "./types.js";
@@ -41,7 +43,10 @@ type MetaToolExecutor = (
 	context: DentalToolContext,
 ) => Promise<unknown>;
 
+type MetaToolEntryResolver = (toolName: string) => AnyDentalToolEntry | undefined;
+
 let boundToolExecutor: MetaToolExecutor | null = null;
+let boundToolEntryResolver: MetaToolEntryResolver | null = null;
 
 /**
  * Регистрирует канонический `executeDentalTool` из `dentalTools/index.ts`,
@@ -49,6 +54,183 @@ let boundToolExecutor: MetaToolExecutor | null = null;
  */
 export function setCrmMetaToolExecutor(fn: MetaToolExecutor): void {
 	boundToolExecutor = fn;
+}
+
+/**
+ * Регистрирует резолвер записей реестра (`getDentalToolEntry`) для проверки
+ * допустимых ключей целевых `.strict()` Zod-схем перед пробросом аргументов.
+ */
+export function setCrmMetaToolEntryResolver(fn: MetaToolEntryResolver): void {
+	boundToolEntryResolver = fn;
+}
+
+function unwrapZodSchema(schema: z.ZodTypeAny): z.ZodTypeAny {
+	let current: z.ZodTypeAny = schema;
+	for (let depth = 0; depth < 12; depth += 1) {
+		if (current instanceof z.ZodEffects) {
+			current = current._def.schema;
+			continue;
+		}
+		if (
+			current instanceof z.ZodOptional ||
+			current instanceof z.ZodNullable ||
+			current instanceof z.ZodDefault ||
+			current instanceof z.ZodReadonly ||
+			current instanceof z.ZodCatch
+		) {
+			current = current._def.innerType;
+			continue;
+		}
+		if (current instanceof z.ZodBranded) {
+			current = current._def.type;
+			continue;
+		}
+		if (current instanceof z.ZodPipeline) {
+			current = current._def.in;
+			continue;
+		}
+		break;
+	}
+	return current;
+}
+
+function extractLiteralActionValue(schema: z.ZodTypeAny): string | undefined {
+	const unwrapped = unwrapZodSchema(schema);
+	if (!(unwrapped instanceof z.ZodObject)) return undefined;
+	const actionProp: unknown = Reflect.get(unwrapped.shape, "action");
+	if (!(actionProp instanceof z.ZodType)) return undefined;
+	const unwrappedProp = unwrapZodSchema(actionProp);
+	if (unwrappedProp instanceof z.ZodLiteral && typeof unwrappedProp.value === "string") {
+		return unwrappedProp.value;
+	}
+	return undefined;
+}
+
+/**
+ * Рекурсивно проверяет, принимает ли целевая Zod-схема ключ `key`
+ * (с учётом `.strict()`, `ZodEffects`, `ZodDiscriminatedUnion`, `ZodUnion` и ветки `action`).
+ */
+export function schemaAcceptsKey(
+	schema: z.ZodTypeAny | undefined,
+	key: string,
+	targetAction?: string | undefined,
+): boolean {
+	if (!schema) return false;
+	const unwrapped = unwrapZodSchema(schema);
+
+	if (unwrapped instanceof z.ZodObject) {
+		if (key in unwrapped.shape) return true;
+		return unwrapped._def.unknownKeys === "passthrough";
+	}
+
+	if (unwrapped instanceof z.ZodDiscriminatedUnion) {
+		if (targetAction !== undefined && unwrapped.discriminator === "action") {
+			const branch = unwrapped.optionsMap.get(targetAction);
+			if (branch) {
+				return schemaAcceptsKey(branch, key, targetAction);
+			}
+			return false;
+		}
+		return unwrapped.options.some((opt: z.ZodTypeAny) =>
+			schemaAcceptsKey(opt, key, targetAction),
+		);
+	}
+
+	if (unwrapped instanceof z.ZodUnion) {
+		const rawOpts: unknown = unwrapped.options;
+		const options: z.ZodTypeAny[] = Array.isArray(rawOpts)
+			? rawOpts.filter((opt): opt is z.ZodTypeAny => opt instanceof z.ZodType)
+			: [];
+		if (targetAction !== undefined) {
+			const exactBranch = options.find((opt) => extractLiteralActionValue(opt) === targetAction);
+			if (exactBranch) {
+				return schemaAcceptsKey(exactBranch, key, targetAction);
+			}
+		}
+		return options.some((opt) => schemaAcceptsKey(opt, key, targetAction));
+	}
+
+	if (unwrapped instanceof z.ZodIntersection) {
+		return (
+			schemaAcceptsKey(unwrapped._def.left, key, targetAction) ||
+			schemaAcceptsKey(unwrapped._def.right, key, targetAction)
+		);
+	}
+
+	return false;
+}
+
+/**
+ * Извлекает список допустимых верхнеуровневых ключей целевой Zod-схемы (для `repair_hint`
+ * при `.strict()` ошибке валидации, чтобы модель за 1 шаг исправляла аргументы).
+ */
+export function extractAllowedSchemaKeys(
+	schema: z.ZodTypeAny | undefined,
+	targetAction?: string | undefined,
+): string[] {
+	if (!schema) return [];
+	const unwrapped = unwrapZodSchema(schema);
+	if (unwrapped instanceof z.ZodObject) {
+		return Object.keys(unwrapped.shape);
+	}
+	if (unwrapped instanceof z.ZodDiscriminatedUnion) {
+		if (targetAction !== undefined && unwrapped.discriminator === "action") {
+			const branch = unwrapped.optionsMap.get(targetAction);
+			return branch ? extractAllowedSchemaKeys(branch, targetAction) : [];
+		}
+		const keys = new Set<string>();
+		for (const opt of unwrapped.options) {
+			for (const k of extractAllowedSchemaKeys(opt, targetAction)) keys.add(k);
+		}
+		return Array.from(keys);
+	}
+	if (unwrapped instanceof z.ZodUnion) {
+		const rawOpts: unknown = unwrapped.options;
+		const options: z.ZodTypeAny[] = Array.isArray(rawOpts)
+			? rawOpts.filter((opt): opt is z.ZodTypeAny => opt instanceof z.ZodType)
+			: [];
+		if (targetAction !== undefined) {
+			const exactBranch = options.find((opt) => extractLiteralActionValue(opt) === targetAction);
+			if (exactBranch) {
+				return extractAllowedSchemaKeys(exactBranch, targetAction);
+			}
+		}
+		const keys = new Set<string>();
+		for (const opt of options) {
+			for (const k of extractAllowedSchemaKeys(opt, targetAction)) keys.add(k);
+		}
+		return Array.from(keys);
+	}
+	if (unwrapped instanceof z.ZodIntersection) {
+		return Array.from(
+			new Set([
+				...extractAllowedSchemaKeys(unwrapped._def.left, targetAction),
+				...extractAllowedSchemaKeys(unwrapped._def.right, targetAction),
+			]),
+		);
+	}
+	return [];
+}
+
+function extractInvalidFieldsFromIssues(rawIssues: unknown): string[] {
+	if (!Array.isArray(rawIssues)) return [];
+	const fields = new Set<string>();
+	for (const issue of rawIssues) {
+		if (!isPlainRecord(issue)) continue;
+		if (issue.code === "unrecognized_keys" && Array.isArray(issue.keys)) {
+			for (const k of issue.keys) {
+				if (typeof k === "string" && k.trim()) fields.add(k.trim());
+			}
+			continue;
+		}
+		if (Array.isArray(issue.path) && issue.path.length > 0) {
+			const joined = issue.path
+				.filter((seg): seg is string | number => typeof seg === "string" || typeof seg === "number")
+				.join(".");
+			if (joined) fields.add(joined);
+		}
+	}
+	return Array.from(fields);
 }
 
 const DOMAIN_SPEC_BY_KEY: ReadonlyMap<string, DomainActionSpec> = new Map(
@@ -155,9 +337,19 @@ export type CrmCallInput = z.infer<typeof crmCallSchema>;
 export async function handleCrmCall(args: CrmCallInput, context: DentalToolContext) {
 	const spec = DOMAIN_SPEC_BY_KEY.get(`${args.domain}.${args.action}`);
 	if (!spec) {
-		return buildNotFoundOutcome(
-			`Операция «${args.domain}.${args.action}» не найдена в каталоге CRM. Сначала выполните crm_discover.`,
-		);
+		const validActionsSample = CRM_DOMAIN_ACTIONS.filter((entry) => entry.domain === args.domain)
+			.slice(0, 8)
+			.map((entry) => `${entry.action} (${entry.argsHint})`);
+		return {
+			...buildNotFoundOutcome(
+				`Операция «${args.domain}.${args.action}» не найдена в каталоге CRM. Выберите допустимое действие из validActionsSample или вызовите crm_discover.`,
+			),
+			ok: false,
+			errorCode: "INVALID_DOMAIN_ACTION",
+			invalidFields: ["action"],
+			hint: `Проверьте имя action для домена «${args.domain}» или выполните crm_discover.`,
+			validActionsSample,
+		};
 	}
 
 	const domainMeta = CRM_DOMAIN_META_BY_ID[spec.domain];
@@ -207,7 +399,7 @@ export async function handleCrmCall(args: CrmCallInput, context: DentalToolConte
 			domain: spec.domain,
 			action: spec.action,
 			routePrefixes: spec.routePrefixes,
-			message: `Операция «${spec.domain}.${spec.action}» пока выполняется через интерфейс CRM (маршрут: ${spec.routePrefixes[0] ?? ""}).`,
+			message: `Операцию «${spec.summaryRu}» нужно выполнить вручную в разделе «${domainMeta.titleRu}» программы.`,
 			recoverable: true,
 		};
 	}
@@ -217,24 +409,98 @@ export async function handleCrmCall(args: CrmCallInput, context: DentalToolConte
 	}
 
 	const dotIdx = spec.existingToolRef.indexOf(".");
-	if (dotIdx > 0) {
-		const targetTool = spec.existingToolRef.slice(0, dotIdx);
-		const targetAction = spec.existingToolRef.slice(dotIdx + 1);
-		const forwardedArgs: Record<string, unknown> = {
-			...args.args,
-			action: targetAction,
-			...(args.confirmed !== undefined ? { confirmed: args.confirmed } : {}),
-			...(args.idempotencyKey ? { idempotencyKey: args.idempotencyKey } : {}),
-		};
-		return boundToolExecutor(targetTool, forwardedArgs, context);
-	}
+	const targetTool = dotIdx > 0 ? spec.existingToolRef.slice(0, dotIdx) : spec.existingToolRef;
+	const targetAction = dotIdx > 0 ? spec.existingToolRef.slice(dotIdx + 1) : undefined;
+	const targetEntry = boundToolEntryResolver?.(targetTool);
+	const effectiveAction =
+		targetAction ??
+		(typeof args.args.action === "string" ? args.args.action : undefined);
 
 	const forwardedArgs: Record<string, unknown> = {
 		...args.args,
-		...(args.confirmed !== undefined ? { confirmed: args.confirmed } : {}),
-		...(args.idempotencyKey ? { idempotencyKey: args.idempotencyKey } : {}),
+		...(targetAction !== undefined ? { action: targetAction } : {}),
 	};
-	return boundToolExecutor(spec.existingToolRef, forwardedArgs, context);
+
+	if (schemaAcceptsKey(targetEntry?.schema, "confirmed", effectiveAction)) {
+		if (args.confirmed !== undefined) {
+			forwardedArgs.confirmed = args.confirmed;
+		}
+	} else {
+		delete forwardedArgs.confirmed;
+	}
+
+	if (schemaAcceptsKey(targetEntry?.schema, "idempotencyKey", effectiveAction)) {
+		if (args.idempotencyKey) {
+			forwardedArgs.idempotencyKey = args.idempotencyKey;
+		}
+	} else {
+		delete forwardedArgs.idempotencyKey;
+	}
+
+	const rawOutcome = await boundToolExecutor(targetTool, forwardedArgs, context);
+	if (isPlainRecord(rawOutcome)) {
+		const rec = rawOutcome;
+		const isFailed =
+			rec.success === false ||
+			rec.ok === false ||
+			rec.status === "failed" ||
+			typeof rec.error === "string";
+		const isPendingConfirm = rec.status === "confirmation_required";
+		if (isFailed && !isPendingConfirm) {
+			const errorCode =
+				typeof rec.errorCode === "string"
+					? rec.errorCode
+					: typeof rec.code === "string"
+						? rec.code
+						: "TOOL_EXECUTION_FAILED";
+			const parsedInvalidFields = extractInvalidFieldsFromIssues(rec.validationIssues);
+			const existingInvalidFields = Array.isArray(rec.invalidFields)
+				? rec.invalidFields.filter((f): f is string => typeof f === "string")
+				: [];
+			const invalidFields = Array.from(new Set([...existingInvalidFields, ...parsedInvalidFields]));
+			const allowedKeys =
+				errorCode === "VALIDATION_FAILED"
+					? extractAllowedSchemaKeys(targetEntry?.schema, effectiveAction).filter(
+							(k) => !(targetAction !== undefined && k === "action"),
+						)
+					: [];
+			const repairHint =
+				typeof rec.repair_hint === "string" && rec.repair_hint.trim()
+					? rec.repair_hint.trim()
+					: allowedKeys.length > 0
+						? `Проверьте параметры ${spec.domain}.${spec.action}. Допустимые ключи: ${allowedKeys.join(", ")}. Подсказка: ${spec.argsHint}`
+						: `Ожидаемые параметры для ${spec.domain}.${spec.action}: ${spec.argsHint}`;
+			const hint =
+				typeof rec.hint === "string" && rec.hint.trim()
+					? rec.hint.trim()
+					: repairHint;
+			return {
+				...rec,
+				ok: false,
+				errorCode,
+				hint,
+				repair_hint: repairHint,
+				invalidFields,
+				...(allowedKeys.length > 0 ? { allowedKeys } : {}),
+				argsHint: spec.argsHint,
+			};
+		}
+		if (!isPendingConfirm) {
+			const summaryRu =
+				typeof rec.summaryRu === "string" && rec.summaryRu.trim()
+					? rec.summaryRu.trim()
+					: typeof rec.message === "string" && rec.message.trim()
+						? rec.message.trim()
+						: spec.summaryRu;
+			return {
+				...rec,
+				ok: true,
+				summaryRu,
+				...(spec.riskLevel !== "read" ? { uiSyncHint: spec.domain } : {}),
+			};
+		}
+	}
+	return rawOutcome;
 }
 
 export const crmCallTool: DentalToolEntry<typeof crmCallSchema> = {
@@ -288,17 +554,34 @@ export const crmCallTool: DentalToolEntry<typeof crmCallSchema> = {
 
 export const mcpGatewaySchema = z
 	.object({
-		action: z.enum(["catalog", "search", "inspect", "call", "read_resource", "get_prompt"]),
+		action: z.enum([
+			"catalog",
+			"search",
+			"inspect",
+			"call",
+			"list_resources",
+			"read_resource",
+			"get_prompt",
+			"register",
+			"discover_and_test",
+		]),
 		serverSlug: z.string().trim().optional(),
 		toolName: z.string().trim().optional(),
 		query: z.string().trim().optional(),
 		uri: z.string().trim().optional(),
 		promptName: z.string().trim().optional(),
 		arguments: z.record(z.unknown()).optional(),
+		serverConfig: z.record(z.unknown()).optional(),
 	})
 	.strict();
 
 export type McpGatewayInput = z.infer<typeof mcpGatewaySchema>;
+
+const MCP_GATEWAY_HARD_LOCK_ACTIONS: ReadonlySet<string> = new Set([
+	"call",
+	"register",
+	"discover_and_test",
+]);
 
 export async function handleMcpGateway(args: McpGatewayInput, context: DentalToolContext) {
 	if (!boundToolExecutor) {
@@ -325,6 +608,12 @@ export async function handleMcpGateway(args: McpGatewayInput, context: DentalToo
 				},
 				context,
 			);
+		case "list_resources":
+			return boundToolExecutor(
+				"list_mcp_resources",
+				{ serverSlug: args.serverSlug ?? "" },
+				context,
+			);
 		case "read_resource":
 			return boundToolExecutor(
 				"read_mcp_resource",
@@ -348,6 +637,25 @@ export async function handleMcpGateway(args: McpGatewayInput, context: DentalToo
 				context,
 			);
 		}
+		case "register":
+			return boundToolExecutor(
+				"register_or_test_mcp_server",
+				{
+					action: "register",
+					slug: args.serverSlug ?? "",
+					...(args.serverConfig ? { serverConfig: args.serverConfig } : {}),
+				},
+				context,
+			);
+		case "discover_and_test":
+			return boundToolExecutor(
+				"register_or_test_mcp_server",
+				{
+					action: "discover_and_test",
+					slug: args.serverSlug ?? "",
+				},
+				context,
+			);
 	}
 }
 
@@ -359,16 +667,18 @@ export const mcpGatewayTool: DentalToolEntry<typeof mcpGatewaySchema> = {
 	destructive: true,
 	isDestructiveForArgs: (raw) => {
 		if (!raw || typeof raw !== "object" || Array.isArray(raw)) return true;
-		return Reflect.get(raw, "action") === "call";
+		const act = Reflect.get(raw, "action");
+		return typeof act === "string" ? MCP_GATEWAY_HARD_LOCK_ACTIONS.has(act) : true;
 	},
 	isHardLockedForArgs: (raw) => {
 		if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
-		return Reflect.get(raw, "action") === "call";
+		const act = Reflect.get(raw, "action");
+		return typeof act === "string" && MCP_GATEWAY_HARD_LOCK_ACTIONS.has(act);
 	},
 	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
 	definition: createOpenAIToolDefinition(
 		"mcp_gateway",
-		"Шлюз к внешним серверам инструментов (catalog/search/inspect/call/read_resource/get_prompt).",
+		"Шлюз к внешним серверам инструментов (catalog/search/inspect/call/list_resources/read_resource/get_prompt/register/discover_and_test).",
 		mcpGatewaySchema,
 	),
 	handler: handleMcpGateway,

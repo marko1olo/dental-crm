@@ -11,7 +11,7 @@
  * - Payment, refund, shift close, and expense recording are HARD_LOCK actions (2-phase confirm).
  */
 
-import { kopecksToRubles } from "@dental/shared";
+import { calculatePercentDiscountKopecks, kopecksToRubles } from "@dental/shared";
 import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
@@ -21,9 +21,13 @@ import {
 	cashBoxShifts,
 	cashExpenseReasons,
 	cashOperations,
+	dmsBillingRegistries,
+	dmsGuaranteeLetters,
 	familyGroups,
 	installmentContracts,
 	installmentTranches,
+	insuranceContracts,
+	patientInvoices,
 	patients,
 } from "../../../db/schema.js";
 import { ensureOrganizationCashBoxes } from "../../../db/seeds/seed_cash_and_reasons.js";
@@ -56,6 +60,7 @@ const READ_ACTIONS = new Set([
 	"list_expenses",
 	"list_installments",
 	"get_family_wallet",
+	"insurance_registry",
 ]);
 
 const HARD_LOCK_ACTIONS = new Set([
@@ -63,6 +68,8 @@ const HARD_LOCK_ACTIONS = new Set([
 	"refund_payment",
 	"close_shift",
 	"record_expense",
+	"apply_discount",
+	"issue_invoice",
 ]);
 
 export const manageBillingCashboxSchema = z.discriminatedUnion("action", [
@@ -138,6 +145,25 @@ export const manageBillingCashboxSchema = z.discriminatedUnion("action", [
 	z.object({
 		action: z.literal("get_family_wallet"),
 		patientId: z.string().uuid().optional(),
+	}).strict(),
+	z.object({
+		action: z.literal("apply_discount"),
+		invoiceId: z.string().uuid(),
+		discountPercent: z.number().min(0).max(100).optional(),
+		discountKopecks: z.number().int().nonnegative().optional(),
+		reason: z.string().trim().min(2).max(400),
+		confirmed: z.boolean().optional(),
+	}).strict(),
+	z.object({
+		action: z.literal("issue_invoice"),
+		invoiceId: z.string().uuid(),
+		confirmed: z.boolean().optional(),
+	}).strict(),
+	z.object({
+		action: z.literal("insurance_registry"),
+		patientId: z.string().uuid().optional(),
+		insurerId: z.string().uuid().optional(),
+		limit: z.number().int().min(1).max(40).default(20),
 	}).strict(),
 ]);
 
@@ -761,6 +787,204 @@ export async function handleManageBillingCashbox(
 						message: `Доступно на семейном и личном депозите: ${formatMoney(totalKop).formatted}.`,
 					};
 				});
+		}
+
+		case "apply_discount": {
+			if (args.discountPercent === undefined && args.discountKopecks === undefined) {
+				return buildValidationOutcome("Укажите discountPercent (0–100) или discountKopecks для применения скидки.");
+			}
+			const guard = checkTwoPhaseConfirmation(
+				args.confirmed,
+				context,
+				`применение скидки к счёту (${args.reason})`,
+			);
+			if (guard) return guard;
+			return withTenantWriteCtx(orgId, async (tx) => {
+				const [inv] = await tx
+					.select()
+					.from(patientInvoices)
+					.where(
+						and(
+							eq(patientInvoices.id, args.invoiceId),
+							eq(patientInvoices.organizationId, orgId),
+						),
+					)
+					.orderBy(asc(patientInvoices.id))
+					.for("update")
+					.limit(1);
+				if (!inv) return buildNotFoundOutcome("Счёт пациента не найден в текущей клинике.");
+				if (inv.status === "paid" || inv.status === "refunded" || inv.status === "voided") {
+					return buildConflictOutcome(`Нельзя применить скидку к счёту в статусе «${inv.status}».`);
+				}
+				const originalKop = inv.totalPriceKopecks;
+				let discountKop: bigint;
+				if (args.discountKopecks !== undefined) {
+					discountKop = BigInt(args.discountKopecks);
+				} else if (args.discountPercent === 100) {
+					discountKop = originalKop;
+				} else {
+					discountKop = BigInt(
+						calculatePercentDiscountKopecks(
+							Number(originalKop),
+							args.discountPercent ?? 0,
+						),
+					);
+				}
+				const clampedDiscount = discountKop > originalKop ? originalKop : discountKop;
+				const nextTotalKop = originalKop - clampedDiscount;
+				await tx
+					.update(patientInvoices)
+					.set({
+						totalPriceKopecks: nextTotalKop,
+						updatedAt: new Date(),
+					})
+					.where(
+						and(
+							eq(patientInvoices.id, inv.id),
+							eq(patientInvoices.organizationId, orgId),
+						),
+					);
+				return {
+					success: true,
+					invoiceId: inv.id,
+					patientId: inv.patientId,
+					previousTotalKopecks: originalKop.toString(),
+					discountKopecks: clampedDiscount.toString(),
+					totalPriceKopecks: nextTotalKop.toString(),
+					totalPriceFormatted: formatMoney(nextTotalKop).formatted,
+					message: `Скидка ${formatMoney(clampedDiscount).formatted} применена. Итого по счёту: ${formatMoney(nextTotalKop).formatted}.`,
+				};
+			});
+		}
+
+		case "issue_invoice": {
+			const guard = checkTwoPhaseConfirmation(
+				args.confirmed,
+				context,
+				"перевод счёта в статус выставленного",
+			);
+			if (guard) return guard;
+			return withTenantWriteCtx(orgId, async (tx) => {
+				const [inv] = await tx
+					.select()
+					.from(patientInvoices)
+					.where(
+						and(
+							eq(patientInvoices.id, args.invoiceId),
+							eq(patientInvoices.organizationId, orgId),
+						),
+					)
+					.orderBy(asc(patientInvoices.id))
+					.for("update")
+					.limit(1);
+				if (!inv) return buildNotFoundOutcome("Счёт пациента не найден в текущей клинике.");
+				if (inv.status === "paid" || inv.status === "refunded" || inv.status === "voided") {
+					return buildConflictOutcome(`Счёт уже в финальном статусе «${inv.status}».`);
+				}
+				if (inv.status === "issued") {
+					return {
+						success: true,
+						invoiceId: inv.id,
+						patientId: inv.patientId,
+						status: inv.status,
+						totalPriceKopecks: inv.totalPriceKopecks.toString(),
+						message: "Счёт уже выставлен к оплате.",
+					};
+				}
+				const now = new Date();
+				await tx
+					.update(patientInvoices)
+					.set({
+						status: "issued",
+						issuedAt: now,
+						updatedAt: now,
+					})
+					.where(
+						and(
+							eq(patientInvoices.id, inv.id),
+							eq(patientInvoices.organizationId, orgId),
+						),
+					);
+				return {
+					success: true,
+					invoiceId: inv.id,
+					patientId: inv.patientId,
+					status: "issued",
+					issuedAt: now.toISOString(),
+					totalPriceKopecks: inv.totalPriceKopecks.toString(),
+					totalPriceFormatted: formatMoney(inv.totalPriceKopecks).formatted,
+					message: `Счёт выставлен на сумму ${formatMoney(inv.totalPriceKopecks).formatted}.`,
+				};
+			});
+		}
+
+		case "insurance_registry": {
+			const patientId = resolvePatientId(args.patientId, context);
+			return withTenantReadCtx(orgId, async (tx) => {
+				const contractConds = [eq(insuranceContracts.organizationId, orgId)];
+				if (args.insurerId) contractConds.push(eq(insuranceContracts.id, args.insurerId));
+				const contracts = await tx
+					.select()
+					.from(insuranceContracts)
+					.where(and(...contractConds))
+					.orderBy(desc(insuranceContracts.createdAt))
+					.limit(args.limit);
+
+				const letterConds = [eq(dmsGuaranteeLetters.organizationId, orgId)];
+				if (patientId) letterConds.push(eq(dmsGuaranteeLetters.patientId, patientId));
+				if (args.insurerId) letterConds.push(eq(dmsGuaranteeLetters.contractId, args.insurerId));
+				const letters = await tx
+					.select()
+					.from(dmsGuaranteeLetters)
+					.where(and(...letterConds))
+					.orderBy(desc(dmsGuaranteeLetters.createdAt))
+					.limit(args.limit);
+
+				const regConds = [eq(dmsBillingRegistries.organizationId, orgId)];
+				if (args.insurerId) regConds.push(eq(dmsBillingRegistries.contractId, args.insurerId));
+				const registries = await tx
+					.select()
+					.from(dmsBillingRegistries)
+					.where(and(...regConds))
+					.orderBy(desc(dmsBillingRegistries.createdAt))
+					.limit(args.limit);
+
+				return {
+					success: true,
+					contractsCount: contracts.length,
+					guaranteeLettersCount: letters.length,
+					registriesCount: registries.length,
+					contracts: contracts.map((c) => ({
+						id: c.id,
+						companyName: c.companyName,
+						isActive: c.isActive,
+						annualLimitKopecks: c.annualLimitKopecks.toString(),
+						annualLimitFormatted: formatMoney(c.annualLimitKopecks).formatted,
+					})),
+					guaranteeLetters: letters.map((l) => ({
+						id: l.id,
+						patientId: l.patientId,
+						insurerName: l.insurerName,
+						letterNumber: l.letterNumber,
+						status: l.status,
+						validFrom: l.validFrom,
+						validUntil: l.validUntil,
+						maxCoverageKopecks: l.maxCoverageKopecks.toString(),
+						usedAmountKopecks: l.usedAmountKopecks.toString(),
+					})),
+					registries: registries.map((r) => ({
+						id: r.id,
+						insurerName: r.insurerName,
+						registryNumber: r.registryNumber,
+						status: r.status,
+						periodStart: r.periodStart,
+						periodEnd: r.periodEnd,
+						totalInsurerClaimedKopecks: r.totalInsurerClaimedKopecks.toString(),
+						totalPaidKopecks: r.totalPaidKopecks.toString(),
+					})),
+					message: `ДМС: договоров ${contracts.length}, гарантийных писем ${letters.length}, реестров ${registries.length}.`,
+				};
+			});
 		}
 	}
 }

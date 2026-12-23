@@ -9,7 +9,7 @@ import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { getDoctorPreferencesFromDb } from "../../db/doctorPreferencesQuery.js";
-import { organizations } from "../../db/schema/auth.js";
+import { clinics, organizations } from "../../db/schema/auth.js";
 import {
 	getDentalTools,
 	executeDentalTool,
@@ -145,20 +145,33 @@ export async function registerAgentToolsAndActionRoutes(
 					}
 				}
 
-				const [orgRow] = await runReadTx((tx) =>
-					tx
+				const { clinicMode, clinicTimezone } = await runReadTx(async (tx) => {
+					const [orgRow] = await tx
 						.select({ clinicMode: organizations.clinicMode })
 						.from(organizations)
 						.where(eq(organizations.id, organizationId))
-						.limit(1),
-				);
-				const clinicMode = orgRow?.clinicMode ?? undefined;
+						.limit(1);
+					const [clinicRow] = await tx
+						.select({ timezone: clinics.timezone })
+						.from(clinics)
+						.where(eq(clinics.organizationId, organizationId))
+						.limit(1);
+					return {
+						clinicMode: orgRow?.clinicMode ?? undefined,
+						clinicTimezone: clinicRow?.timezone ?? undefined,
+					};
+				});
 
 				// 1. Two-phase HITL confirmation / rejection via copilotActionManager (no held PG TX during tool I/O)
 				if (callId) {
 					const decision = body.decision ?? (body.confirmed !== false ? "confirm" : "reject");
 
 					if (decision === "confirm") {
+						const rawIdempotencyHeader = request.headers["idempotency-key"];
+						const requestIdempotencyKey =
+							typeof rawIdempotencyHeader === "string" && rawIdempotencyHeader.trim().length >= 8
+								? rawIdempotencyHeader.trim()
+								: undefined;
 						const result = await defaultCopilotActionManager.confirmAction(
 							{
 								organizationId,
@@ -171,9 +184,11 @@ export async function registerAgentToolsAndActionRoutes(
 									runtimeMode,
 									desktopAttested: isDesktopAttested(request),
 									clinicMode,
+									clinicTimezone,
 									patientId: body.patientId,
 									activeVisitId: body.visitId,
 									localDropzonePath: effectiveLocalDropzonePath,
+									...(requestIdempotencyKey ? { idempotencyKey: requestIdempotencyKey } : {}),
 								},
 							},
 							callId,
@@ -265,6 +280,8 @@ export async function registerAgentToolsAndActionRoutes(
 						doctorId: userId,
 						userRole: principal.role,
 						clinicMode,
+						clinicTimezone,
+						copilotSessionId: sessionId,
 						patientId: (typeof effectiveArgs.patientId === "string" ? effectiveArgs.patientId : undefined) || body.patientId || undefined,
 						activeVisitId: (typeof effectiveArgs.visitId === "string" ? effectiveArgs.visitId : undefined) || body.visitId || undefined,
 						activeTooth: typeof effectiveArgs.toothNumber === "number"

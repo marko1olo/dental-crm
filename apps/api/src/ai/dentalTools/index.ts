@@ -41,7 +41,11 @@ import {
 } from "./crmDatabaseTools.js";
 import { c1c4ToolsRegistry } from "../c1c4/c1c4Tools.js";
 import { configuratorToolsRegistry } from "../configuratorTools/index.js";
-import { crmCoreMetaToolsRegistry, setCrmMetaToolExecutor } from "./crmCoreMetaTools.js";
+import {
+	crmCoreMetaToolsRegistry,
+	setCrmMetaToolEntryResolver,
+	setCrmMetaToolExecutor,
+} from "./crmCoreMetaTools.js";
 import { manageTaskPlanTool } from "./taskPlanTools.js";
 import { desktopSystemTools } from "./desktopSystemTools.js";
 import type {
@@ -526,6 +530,7 @@ export async function executeDentalTool(
 }
 
 setCrmMetaToolExecutor(executeDentalTool);
+setCrmMetaToolEntryResolver(getDentalToolEntry);
 
 /**
  * Реестр имен инструментов, изменяющих персистентное состояние БД или локальной ОС (State Mutation).

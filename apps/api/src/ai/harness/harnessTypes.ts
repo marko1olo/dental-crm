@@ -27,6 +27,9 @@ export interface AgentHarnessEventReasoning {
 export interface AgentHarnessEventToolStart {
 	type: "tool_start";
 	tool: string;
+	toolName?: string | undefined;
+	domain?: string | undefined;
+	action?: string | undefined;
 	args: Record<string, unknown>;
 	callId: string;
 }
@@ -34,6 +37,13 @@ export interface AgentHarnessEventToolStart {
 export interface AgentHarnessEventToolEnd {
 	type: "tool_end";
 	tool: string;
+	toolName?: string | undefined;
+	domain?: string | undefined;
+	action?: string | undefined;
+	ok?: boolean | undefined;
+	durationMs?: number | undefined;
+	summaryRu?: string | undefined;
+	uiSyncHint?: string | undefined;
 	result: unknown;
 	callId: string;
 }
@@ -74,6 +84,7 @@ export interface AgentHarnessEventDone {
 	} | undefined;
 	compacted?: boolean | undefined;
 	plan?: TaskPlan | undefined;
+	undoBatchId?: string | undefined;
 }
 
 export interface AgentHarnessEventError {
@@ -145,6 +156,8 @@ export interface AgentHarnessParams {
 	doctorStylePrompt?: string | undefined;
 	undoBatchId?: string | undefined;
 	autoApplyDraftClinicalSteps?: boolean | undefined;
+	/** Optional runtimeMode of the previous turn in this session (triggers `[Смена устройства]` notice if changed). */
+	previousRuntimeMode?: AgentRuntimeMode | undefined;
 }
 
 export interface AgentHarnessResult {

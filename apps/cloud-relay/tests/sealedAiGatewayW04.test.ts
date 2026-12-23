@@ -249,7 +249,7 @@ describe("W04 — Sealed AI Gateway Relay & ModelManifestV2 CDN (MINE-08 / MINE-
 					],
 				},
 				costGuard: {
-					globalDailySpendCapMicroUsd: 1_200_000,
+					globalDailySpendCapMicroUsd: 2_000_000,
 					onGlobalCapAlert: (summary) => globalAlerts.push(summary),
 				},
 				providerKeys: {
@@ -361,7 +361,7 @@ describe("W04 — Sealed AI Gateway Relay & ModelManifestV2 CDN (MINE-08 / MINE-
 				provider: "yandexgpt",
 				promptTokens: 100,
 				completionTokens: 100,
-				explicitCostMicroUsd: 1_200_000,
+				explicitCostMicroUsd: 2_000_000,
 			});
 			const afterGlobalHeaders = signAiGatewayHttpRequest({
 				licenseId: "lic-rf-clinic",

@@ -258,4 +258,31 @@ describe("validateAndFormatToolCall & helpers", () => {
 			assert.equal(classifyToolError(input).retryable, true, `expected retryable=true for ${String(input)}`);
 		}
 	});
+
+	it("handles jsonrepair exotic cases (JSONP wrapper, string concatenation) while keeping MINE-1 numeric truncation rejected", () => {
+		const jsonp = repairJsonString('callback({"toothNumber": 36, "state": "caries"})');
+		assert.equal(jsonp.error, undefined);
+		assert.deepEqual(jsonp.parsed, { toothNumber: 36, state: "caries" });
+
+		const concat = repairJsonString('{"note": "Зуб 36: " + "глубокий кариес"}');
+		assert.equal(concat.error, undefined);
+		assert.deepEqual(concat.parsed, { note: "Зуб 36: глубокий кариес" });
+
+		// MINE-1 guard MUST still reject truncated numeric values even with jsonrepair backing
+		const mine1Amount = repairJsonString('{"amountKopecks": 150');
+		assert.ok(mine1Amount.error && mine1Amount.error.length > 0);
+		assert.equal(mine1Amount.parsed, undefined);
+
+		// Structured rejection exposes errorCode, invalidFields, and hint alongside code/retryHint
+		const badArgs = validateAndFormatToolCall({
+			toolName: "update_tooth_status",
+			rawArguments: '{"amountKopecks": 150',
+		});
+		assert.equal(badArgs.ok, false);
+		if (!badArgs.ok) {
+			assert.equal(badArgs.rejection.errorCode, "MALFORMED_TOOL_ARGUMENTS");
+			assert.deepEqual(badArgs.rejection.invalidFields, ["arguments"]);
+			assert.ok(typeof badArgs.rejection.hint === "string" && badArgs.rejection.hint.length > 0);
+		}
+	});
 });

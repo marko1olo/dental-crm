@@ -14,6 +14,7 @@ import {
 } from "@dental/shared";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
 import { buildC1C4Zone1IndexSection } from "../c1c4/zone1PromptInjector.js";
+import { markSessionUntrustedTainted } from "../c1c4/untrustedDataGuard.js";
 import {
 	type AgentRouterChatMessage,
 	type AgentRouterChatResponse,
@@ -26,6 +27,7 @@ import {
 	DEFAULT_TIMEOUT_MS,
 } from "../agentRouterClient.js";
 import {
+	type AgentRuntimeMode,
 	type DentalToolContext,
 	getToolDescriptionRu,
 	normalizeToolName,
@@ -53,6 +55,7 @@ import {
 	detectDsmlOrMarkupToolLeak,
 	executeToolCallsWithConcurrency,
 	maskOldToolObservations,
+	redactPreviewPii,
 	sanitizeMessagesForProvider,
 } from "./resilience/index.js";
 import { buildSplitAgentSystemPrompt } from "./systemPromptBuilder.js";
@@ -103,6 +106,7 @@ const MULTIPLEXER_READ_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = 
 		"list_expenses",
 		"list_installments",
 		"get_family_wallet",
+		"insurance_registry",
 	]),
 	manage_communications: new Set([
 		"get_patient_history",
@@ -121,10 +125,16 @@ const MULTIPLEXER_READ_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = 
 		"list_sterilization_logs",
 		"list_pso_logs",
 	]),
-	manage_clinical_specialties: new Set(["get_periodontogram", "list_ortho_courses", "list_implant_passports"]),
+	manage_clinical_specialties: new Set([
+		"get_periodontogram",
+		"list_ortho_courses",
+		"list_implant_passports",
+		"get_visit_diary",
+		"get_tooth_history",
+	]),
 	manage_staff_and_analytics: new Set(["list_staff", "get_doctor_payroll", "get_executive_kpi_pnl", "get_revenue_summary", "list_staff_chat"]),
 	manage_clinic_settings_and_catalog: new Set(["list_services", "get_clinic_capabilities", "get_discount_rules", "list_audit_log"]),
-	mcp_gateway: new Set(["catalog", "search", "inspect", "read_resource", "get_prompt"]),
+	mcp_gateway: new Set(["catalog", "search", "inspect", "list_resources", "read_resource", "get_prompt"]),
 });
 
 function classifyToolCallForConcurrency(toolName: string, args: Record<string, unknown>): {
@@ -488,19 +498,119 @@ function applyObservationMaskingPass(
 	history: AgentRouterChatMessage[],
 	leadingSystemCount: number,
 ): AgentRouterChatMessage[] {
-	if (history.length <= leadingSystemCount + 6) {
+	if (history.length <= leadingSystemCount + 3) {
 		return history;
 	}
 	const systemHead = history.slice(0, leadingSystemCount);
 	const body = history.slice(leadingSystemCount);
 	const masked = maskOldToolObservations(body, {
-		keepLastTurns: 4,
+		keepLastTurns: 2,
 		maxUnmaskedToolChars: 600,
 	});
 	if (masked.maskedCount === 0) {
 		return history;
 	}
 	return [...systemHead, ...masked.messages];
+}
+
+function insertDynamicContextBeforeLastUser(
+	messages: readonly AgentRouterChatMessage[],
+	dynamicContextContent: string,
+): AgentRouterChatMessage[] {
+	const trimmed = dynamicContextContent.trim();
+	if (!trimmed) {
+		return [...messages];
+	}
+	const copy = [...messages];
+	let lastUserIdx = -1;
+	for (let i = copy.length - 1; i >= 0; i--) {
+		if (copy[i]?.role === "user") {
+			lastUserIdx = i;
+			break;
+		}
+	}
+	const dynamicMsg: AgentRouterChatMessage = {
+		role: "system",
+		content: trimmed,
+	};
+	if (lastUserIdx <= 0) {
+		// Single-turn or no user message: place immediately after static prefix
+		return [dynamicMsg, ...copy];
+	}
+	copy.splice(lastUserIdx, 0, dynamicMsg);
+	return copy;
+}
+
+function buildDeviceSwitchContextNote(runtimeMode: AgentRuntimeMode): string {
+	if (runtimeMode === "desktop_native") {
+		return "[Смена устройства: ранее в этом диалоге использовались инструменты другого устройства; сейчас сессия открыта в DENTE Desktop (ПК): доступны все CRM-инструменты и локальные ПК-инструменты (с учётом уровня доверия и подтверждений), но мобильные инструменты телефона (mobile_ops) недоступны.]";
+	}
+	if (runtimeMode === "android_capacitor") {
+		return "[Смена устройства: ранее в этом диалоге использовались локальные инструменты другого устройства; сейчас сессия открыта в мобильном приложении (android_capacitor): доступны CRM-инструменты и mobile_ops, локальные ПК-инструменты недоступны — честно предложи выполнить ПК-действие на компьютере.]";
+	}
+	return "[Смена устройства: ранее в этом диалоге использовались локальные инструменты другого устройства; сейчас сессия открыта в браузере (web_browser): доступны CRM-инструменты, локальные ПК- и мобильные инструменты недоступны — честно скажи, если действие требует настольного приложения или телефона.]";
+}
+
+function serializeToolOutputWithCap(effectiveResult: unknown): string {
+	const rawSerializedResult = JSON.stringify(effectiveResult) ?? "null";
+	const maxChars = C1C4_SEMANTIC_PRUNER_MAX_TOKENS * 3;
+	if (rawSerializedResult.length <= maxChars) {
+		return rawSerializedResult;
+	}
+	const pruned = pruneToolResultToBudget(
+		effectiveResult,
+		C1C4_SEMANTIC_PRUNER_MAX_TOKENS,
+	);
+	let totalCount: number | null = pruned.totalItems;
+	if (totalCount === null && isPlainRecord(effectiveResult)) {
+		for (const key of ["items", "rows", "services", "patients", "appointments", "results", "data"]) {
+			const val = effectiveResult[key];
+			if (Array.isArray(val)) {
+				totalCount = val.length;
+				break;
+			}
+		}
+	}
+	return JSON.stringify({
+		truncated: true,
+		...(totalCount !== null ? { totalCount } : {}),
+		omittedCount: pruned.omittedCount,
+		hint: "Результат сокращён по размеру. Используйте фильтр (query, limit, patientId, period) для уточнения.",
+		preview: pruned.prunedText,
+	});
+}
+
+function hasRecordedUndoableMutation(
+	calls: readonly RecordedToolCallEntry[],
+): boolean {
+	for (const call of calls) {
+		const rec = isPlainRecord(call.result) ? call.result : undefined;
+		const failed =
+			rec?.success === false ||
+			rec?.ok === false ||
+			rec?.status === "failed" ||
+			rec?.status === "confirmation_required";
+		if (failed) continue;
+		const canonical = normalizeToolName(call.tool);
+		if (
+			canonical === "update_tooth_status" ||
+			canonical === "record_treatment" ||
+			(typeof rec?.undoBatchId === "string" && rec.undoBatchId.trim().length > 0)
+		) {
+			return true;
+		}
+		if (canonical === "crm_call") {
+			const domain = typeof call.args.domain === "string" ? call.args.domain : "";
+			const action = typeof call.args.action === "string" ? call.args.action : "";
+			if (
+				(domain === "odontogram" && (action === "update_tooth_status" || action === "extract_tooth")) ||
+				(domain === "emk" && action === "record_treatment")
+			) {
+				return true;
+			}
+		}
+	}
+	return false;
 }
 
 function safeParseArgsObject(raw: string | undefined): Record<string, unknown> {
@@ -616,13 +726,14 @@ export async function runAgentHarness(
 		? messages.map((msg) => scrubChatMessageWithSession(privacySession, msg))
 		: messages;
 
-	const leadingSystemCount = effectiveDynamicPrompt.trim().length > 0 ? 2 : 1;
+	// Prompt Cache Lock contract:
+	// - history[0] is strictly byte-identical `frozenStaticPrefix` (0 dynamic fields).
+	// - Dynamic context (time/screen/patient/tooth/visit/plan/C1-C4) is placed right before
+	//   the latest user message so the entire `[staticPrefix, priorTurns...]` prefix stays cached.
+	const leadingSystemCount = 1;
 	let history: AgentRouterChatMessage[] = [
 		{ role: "system", content: frozenStaticPrefix },
-		...(effectiveDynamicPrompt.trim().length > 0
-			? [{ role: "system" as const, content: effectiveDynamicPrompt }]
-			: []),
-		...effectiveMessages,
+		...insertDynamicContextBeforeLastUser(effectiveMessages, effectiveDynamicPrompt),
 	];
 
 	let hasCompacted = false;
@@ -732,18 +843,20 @@ export async function runAgentHarness(
 
 		iteration++;
 
-		if (params.enableAutoCompaction !== false && iteration > 1) {
+		if (params.enableAutoCompaction !== false) {
 			history = applyObservationMaskingPass(history, leadingSystemCount);
-			const midCompact = runContextCompactionPass(
-				history,
-				currentSummary,
-				params,
-				privacySession,
-			);
-			if (midCompact.compacted) {
-				hasCompacted = true;
-				history = midCompact.history;
-				currentSummary = midCompact.summary;
+			if (iteration > 1) {
+				const midCompact = runContextCompactionPass(
+					history,
+					currentSummary,
+					params,
+					privacySession,
+				);
+				if (midCompact.compacted) {
+					hasCompacted = true;
+					history = midCompact.history;
+					currentSummary = midCompact.summary;
+				}
 			}
 		}
 
@@ -783,11 +896,60 @@ export async function runAgentHarness(
 			const effectiveTurnTools =
 				turnTools && turnTools.length > 0 ? [...turnTools] : undefined;
 
-			// Guarantee strict tool_call pairing & DeepSeek reasoning round-trip invariants before LLM request
-			const sanitizedHistory = sanitizeMessagesForProvider(history, {
+			// Guarantee strict tool_call pairing, PC->Mobile/Web tool-call folding & DeepSeek reasoning invariants
+			const allowedToolNames =
+				interactionMode === "chat"
+					? new Set<string>()
+					: new Set((effectiveTurnTools ?? []).map((t) => t.function.name));
+			const sanitizedResult = sanitizeMessagesForProvider(history, {
 				provider: routing.provider,
 				model: routing.model,
-			}).messages;
+				allowedToolNames,
+				runtimeMode,
+			});
+			if (sanitizedResult.foldedTaintedToolCallsCount > 0) {
+				effectiveToolContext.untrustedDataTainted = true;
+				markSessionUntrustedTainted(
+					effectiveToolContext.copilotSessionId,
+					"folded_cross_device_taint",
+				);
+			}
+			let sanitizedHistory = sanitizedResult.messages;
+			const deviceSwitched =
+				sanitizedResult.foldedIncompatibleToolCallsCount > 0 ||
+				(params.previousRuntimeMode !== undefined &&
+					params.previousRuntimeMode !== runtimeMode);
+			if (deviceSwitched) {
+				const switchNote = buildDeviceSwitchContextNote(runtimeMode);
+				const alreadyHasNote = sanitizedHistory.some(
+					(m) => typeof m.content === "string" && m.content.includes("[Смена устройства:"),
+				);
+				if (!alreadyHasNote) {
+					const headStatic = sanitizedHistory[0];
+					const tailRest = sanitizedHistory.slice(1);
+					// Append switch note to the last system message before the final user message, or insert before final user
+					let lastUserIdx = -1;
+					for (let i = tailRest.length - 1; i >= 0; i--) {
+						if (tailRest[i]?.role === "user") {
+							lastUserIdx = i;
+							break;
+						}
+					}
+					if (lastUserIdx > 0 && tailRest[lastUserIdx - 1]?.role === "system") {
+						const prevSys = tailRest[lastUserIdx - 1];
+						if (prevSys) {
+							tailRest[lastUserIdx - 1] = {
+								...prevSys,
+								content: `${typeof prevSys.content === "string" ? prevSys.content : ""}\n\n${switchNote}`.trim(),
+							};
+						}
+					} else {
+						const insertAt = lastUserIdx >= 0 ? lastUserIdx : tailRest.length;
+						tailRest.splice(insertAt, 0, { role: "system", content: switchNote });
+					}
+					sanitizedHistory = headStatic ? [headStatic, ...tailRest] : tailRest;
+				}
+			}
 
 			const isStreamingRequested =
 				params.stream !== false &&
@@ -986,6 +1148,9 @@ export async function runAgentHarness(
 				if (finalResponseText && !streamEmittedTokens) {
 					emitHarnessEvent?.({ type: "token", text: finalResponseText });
 				}
+				const undoBatchForDone = hasRecordedUndoableMutation(recordedToolCalls)
+					? effectiveUndoBatchId
+					: undefined;
 				emitHarnessEvent?.({
 					type: "done",
 					text: finalResponseText,
@@ -994,6 +1159,7 @@ export async function runAgentHarness(
 					tokenUsage: lastRecordedUsage,
 					compacted: hasCompacted,
 					plan: activePlan,
+					...(undoBatchForDone ? { undoBatchId: undoBatchForDone } : {}),
 				});
 				return {
 					text: finalResponseText,
@@ -1083,13 +1249,40 @@ export async function runAgentHarness(
 						isMutation: !cls.readOnly,
 					});
 					if (!preCheck.allowed) {
+						const blockedSummary = redactPreviewPii(
+							preCheck.reason ?? "Повторный вызов остановлен.",
+							200,
+						);
 						const blockedPayload = {
 							success: false,
 							ok: false,
 							code: preCheck.code ?? "DOOM_LOOP_BREAKER",
 							error: preCheck.reason ?? "Повторный вызов остановлен.",
 							message: preCheck.reason ?? "Повторный вызов остановлен.",
+							summaryRu: blockedSummary,
 						};
+						const canonicalBlocked = normalizeToolName(execCall.name);
+						const blockedDomain =
+							(canonicalBlocked === "crm_call" || canonicalBlocked === "crm_discover") &&
+							typeof execCall.args.domain === "string"
+								? execCall.args.domain.trim()
+								: undefined;
+						const blockedAction =
+							typeof execCall.args.action === "string"
+								? execCall.args.action.trim()
+								: undefined;
+						emitHarnessEvent?.({
+							type: "tool_end",
+							tool: execCall.name,
+							toolName: execCall.name,
+							...(blockedDomain ? { domain: blockedDomain } : {}),
+							...(blockedAction ? { action: blockedAction } : {}),
+							ok: false,
+							durationMs: 0,
+							summaryRu: blockedSummary,
+							result: blockedPayload,
+							callId: execCall.id,
+						});
 						dispatchedByCallId.set(execCall.id, {
 							tool: execCall.name,
 							args: execCall.args,
@@ -1156,14 +1349,7 @@ export async function runAgentHarness(
 					result: effectiveResult,
 				});
 
-				const rawSerializedResult = JSON.stringify(effectiveResult) ?? "null";
-				const serializedResult =
-					rawSerializedResult.length > C1C4_SEMANTIC_PRUNER_MAX_TOKENS * 3
-						? pruneToolResultToBudget(
-								effectiveResult,
-								C1C4_SEMANTIC_PRUNER_MAX_TOKENS,
-							).prunedText
-						: rawSerializedResult;
+				const serializedResult = serializeToolOutputWithCap(effectiveResult);
 				const toolMessageContent = privacySession
 					? privacySession.sanitizeJsonString(serializedResult)
 					: serializedResult;
@@ -1240,6 +1426,9 @@ export async function runAgentHarness(
 					? `${restoredFinal.trim()}\n\n${report}`
 					: report;
 				emitHarnessEvent?.({ type: "token", text: report });
+				const undoBatchForDone = hasRecordedUndoableMutation(recordedToolCalls)
+					? effectiveUndoBatchId
+					: undefined;
 				emitHarnessEvent?.({
 					type: "done",
 					text: finalResponseText,
@@ -1248,6 +1437,7 @@ export async function runAgentHarness(
 					tokenUsage: lastRecordedUsage,
 					compacted: hasCompacted,
 					plan: activePlan,
+					...(undoBatchForDone ? { undoBatchId: undoBatchForDone } : {}),
 				});
 				return {
 					text: finalResponseText,
@@ -1318,6 +1508,9 @@ export async function runAgentHarness(
 		});
 	}
 
+	const finalUndoBatchId = hasRecordedUndoableMutation(recordedToolCalls)
+		? effectiveUndoBatchId
+		: undefined;
 	emitHarnessEvent?.({
 		type: "done",
 		text: finalResponseText,
@@ -1326,6 +1519,7 @@ export async function runAgentHarness(
 		tokenUsage: lastRecordedUsage,
 		compacted: hasCompacted,
 		plan: activePlan,
+		...(finalUndoBatchId ? { undoBatchId: finalUndoBatchId } : {}),
 	});
 
 	return {

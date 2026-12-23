@@ -35,7 +35,11 @@ import { getClinicTodayYmd, isValidIanaTimeZone, DEFAULT_CLINIC_TIMEZONE } from 
 import { addMessageToDb } from "../../ai/session/copilotMessageDb.js";
 import { getOrCreateSessionInDb } from "../../ai/session/copilotSessionDb.js";
 import { getDoctorStylePromptHintForHarness } from "../../ai/memory/doctorClinicalStyleService.js";
-import { ensureValidUuid, UUID_REGEX } from "../../ai/session/copilotSessionTypes.js";
+import {
+	ensureValidUuid,
+	normalizeOptionalRuntimeMode,
+	UUID_REGEX,
+} from "../../ai/session/copilotSessionTypes.js";
 import { isPlainRecord, toPlainRecord } from "../../lib/safeHttpJson.js";
 import {
 	migrateLegacyCopilotByokToVault,
@@ -357,6 +361,7 @@ async function loadAgentChatContextFromDb(params: {
 	defaultContextLimitTokens: number | undefined;
 	defaultShowTypingAnimation: boolean | undefined;
 	defaultRuntimeMode: AgentRuntimeMode | undefined;
+	previousRuntimeMode: AgentRuntimeMode | undefined;
 	defaultLocalDropzonePath: string | undefined;
 	doctorStylePrompt: string | undefined;
 }> {
@@ -385,6 +390,7 @@ async function loadAgentChatContextFromDb(params: {
 		defaultContextLimitTokens: number | undefined;
 		defaultShowTypingAnimation: boolean | undefined;
 		defaultRuntimeMode: AgentRuntimeMode | undefined;
+		previousRuntimeMode: AgentRuntimeMode | undefined;
 		defaultLocalDropzonePath: string | undefined;
 		doctorStylePrompt: string | undefined;
 	} = {
@@ -412,6 +418,7 @@ async function loadAgentChatContextFromDb(params: {
 		defaultContextLimitTokens: undefined,
 		defaultShowTypingAnimation: undefined,
 		defaultRuntimeMode: undefined,
+		previousRuntimeMode: undefined,
 		defaultLocalDropzonePath: undefined,
 		doctorStylePrompt: undefined,
 	};
@@ -594,6 +601,7 @@ async function loadAgentChatContextFromDb(params: {
 					.select({
 						id: copilotSessions.id,
 						summary: copilotSessions.summary,
+						lastRuntimeMode: copilotSessions.lastRuntimeMode,
 					})
 					.from(copilotSessions)
 					.where(
@@ -608,12 +616,17 @@ async function loadAgentChatContextFromDb(params: {
 					if (existingSession.summary) {
 						result.initialSummary = existingSession.summary;
 					}
+					const sessionLastMode = normalizeOptionalRuntimeMode(existingSession.lastRuntimeMode);
+					if (sessionLastMode) {
+						result.previousRuntimeMode = sessionLastMode;
+					}
 					if (params.incomingMessages.length <= 1) {
 						const dbRows = await tx
 							.select({
 								role: copilotMessages.role,
 								content: copilotMessages.content,
 								toolCalls: copilotMessages.toolCalls,
+								runtimeMode: copilotMessages.runtimeMode,
 							})
 							.from(copilotMessages)
 							.where(eq(copilotMessages.sessionId, params.sessionId))
@@ -621,10 +634,19 @@ async function loadAgentChatContextFromDb(params: {
 							.limit(60);
 
 						if (dbRows.length > 0) {
+							if (!result.previousRuntimeMode) {
+								for (const row of dbRows) {
+									const rowMode = normalizeOptionalRuntimeMode(row.runtimeMode);
+									if (rowMode) {
+										result.previousRuntimeMode = rowMode;
+										break;
+									}
+								}
+							}
 							const orderedHistory: AgentRouterChatMessage[] = dbRows
 								.reverse()
 								.filter(
-									(r): r is { role: "system" | "user" | "assistant" | "tool"; content: string; toolCalls: unknown } =>
+									(r): r is { role: "system" | "user" | "assistant" | "tool"; content: string; toolCalls: unknown; runtimeMode: string | null } =>
 										(r.role === "system" || r.role === "user" || r.role === "assistant" || r.role === "tool") &&
 										typeof r.content === "string",
 								)
@@ -652,6 +674,20 @@ async function loadAgentChatContextFromDb(params: {
 							result.mergedMessages = isDuplicateLast
 								? orderedHistory
 								: [...orderedHistory, ...params.incomingMessages];
+						}
+					} else if (!result.previousRuntimeMode) {
+						const recentModeRows = await tx
+							.select({ runtimeMode: copilotMessages.runtimeMode })
+							.from(copilotMessages)
+							.where(eq(copilotMessages.sessionId, params.sessionId))
+							.orderBy(desc(copilotMessages.createdAt))
+							.limit(8);
+						for (const row of recentModeRows) {
+							const rowMode = normalizeOptionalRuntimeMode(row.runtimeMode);
+							if (rowMode) {
+								result.previousRuntimeMode = rowMode;
+								break;
+							}
 						}
 					}
 				}
@@ -771,6 +807,7 @@ export async function registerAgentChatRoutes(
 					userId: doctorId ?? null,
 					patientId: body.patientId ?? null,
 					summary: initialSessionSummary,
+					runtimeMode,
 				});
 			} catch (persistErr: unknown) {
 				request.log.warn(
@@ -832,6 +869,7 @@ export async function registerAgentChatRoutes(
 						userId: doctorId ?? null,
 						role: "user",
 						content: lastUserPrompt,
+						runtimeMode,
 						autoCompact: false,
 					});
 				} catch (persistUserErr) {
@@ -864,6 +902,7 @@ export async function registerAgentChatRoutes(
 						userId: doctorId ?? null,
 						role: "assistant",
 						content: contentToPersist,
+						runtimeMode,
 						toolCalls: toolCalls.length > 0
 							? toolCalls.map((tc): Record<string, unknown> => ({
 									tool: tc.tool,
@@ -911,6 +950,7 @@ export async function registerAgentChatRoutes(
 							localDropzonePath: effectiveLocalDropzonePath,
 						},
 						runtimeMode,
+						previousRuntimeMode: hydratedContext.previousRuntimeMode,
 						interactionMode: body.interactionMode ?? "agent",
 						maskPhiData: effectiveMaskPhiData,
 						enableAutoCompaction: body.enableAutoCompaction,
@@ -941,10 +981,35 @@ export async function registerAgentChatRoutes(
 						onEvent: (event: AgentHarnessEvent) => {
 							if (!reply.raw.writableEnded) {
 								if (event.type === "tool_start") {
-									reply.raw.write(formatSseMessage("tool_call_started", { name: event.tool, arguments: event.args }));
+									reply.raw.write(
+										formatSseMessage("tool_call_started", {
+											name: event.tool,
+											tool: event.tool,
+											toolName: event.toolName ?? event.tool,
+											callId: event.callId,
+											args: event.args,
+											arguments: event.args,
+											...(event.domain ? { domain: event.domain } : {}),
+											...(event.action ? { action: event.action } : {}),
+										}),
+									);
 									reply.raw.write(formatSseMessage("tool_start", event));
 								} else if (event.type === "tool_end") {
-									reply.raw.write(formatSseMessage("tool_call_finished", { name: event.tool, result: event.result }));
+									reply.raw.write(
+										formatSseMessage("tool_call_finished", {
+											name: event.tool,
+											tool: event.tool,
+											toolName: event.toolName ?? event.tool,
+											callId: event.callId,
+											result: event.result,
+											...(event.domain ? { domain: event.domain } : {}),
+											...(event.action ? { action: event.action } : {}),
+											...(event.ok !== undefined ? { ok: event.ok } : {}),
+											...(event.durationMs !== undefined ? { durationMs: event.durationMs } : {}),
+											...(event.summaryRu ? { summaryRu: event.summaryRu } : {}),
+											...(event.uiSyncHint ? { uiSyncHint: event.uiSyncHint } : {}),
+										}),
+									);
 									reply.raw.write(formatSseMessage("tool_end", event));
 								} else if (event.type === "confirmation_required") {
 									const sessId = ensureSessionPersistedForConfirmation();
@@ -957,7 +1022,11 @@ export async function registerAgentChatRoutes(
 									);
 									reply.raw.write(formatSseMessage("confirmation_required", { ...event, sessionId: sessId }));
 								} else if (event.type === "done") {
-									const donePayload = effectiveSessionId ? { ...event, sessionId: effectiveSessionId } : event;
+									const donePayload = {
+										...event,
+										...(effectiveSessionId ? { sessionId: effectiveSessionId } : {}),
+										...(event.undoBatchId ? { undoBatchId: event.undoBatchId } : {}),
+									};
 									reply.raw.write(formatSseMessage("final", donePayload));
 									reply.raw.write(formatSseMessage("done", donePayload));
 								} else {
@@ -1013,6 +1082,7 @@ export async function registerAgentChatRoutes(
 						localDropzonePath: effectiveLocalDropzonePath,
 					},
 					runtimeMode,
+					previousRuntimeMode: hydratedContext.previousRuntimeMode,
 					interactionMode: body.interactionMode ?? "agent",
 					maskPhiData: effectiveMaskPhiData,
 					enableAutoCompaction: body.enableAutoCompaction,

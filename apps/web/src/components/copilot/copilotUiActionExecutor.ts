@@ -45,7 +45,7 @@ const WORKSPACE_VIEW_ALIAS: Readonly<Record<AppView, PrimaryWorkspaceView>> = {
 	communications: "communications",
 	inventory: "warehouse",
 	lab: "lab",
-	scanner: "imaging",
+	scanner: "warehouse",
 	leads: "leads",
 	settings: "settings",
 	marketing: "analytics",
@@ -133,9 +133,16 @@ function executeNavigateCrmUiAction(
 		if (rawTargetView === "settings" && subTab) {
 			appStore.setSettingsTab(subTab);
 		}
+		const effectiveSubTab =
+			subTab ??
+			(rawTargetView === "marketing"
+				? "marketing_view"
+				: rawTargetView === "scanner"
+					? "sterilization"
+					: undefined);
 		emitClinicEvent("workspace:navigate", {
 			view: WORKSPACE_VIEW_ALIAS[rawTargetView],
-			...(subTab ? { subTab } : {}),
+			...(effectiveSubTab ? { subTab: effectiveSubTab } : {}),
 			...(patientId ? { entityId: patientId } : {}),
 		});
 		emittedEvents.push("workspace:navigate");
@@ -338,6 +345,187 @@ export function executeCopilotToolSideEffects(
 				invalidateKeys(["treatment-plans", "patients"], invalidatedKeys);
 				if (activePatientId) invalidatePatientScopedKeys(activePatientId, invalidatedKeys);
 			}
+		} else if (toolName === "crm_call") {
+			const domain = (
+				readOptionalStringProp(args, "domain") ??
+				(resultRec ? readOptionalStringProp(resultRec, "domain") : undefined) ??
+				(resultRec ? readOptionalStringProp(resultRec, "uiSyncHint") : undefined) ??
+				""
+			).toLowerCase();
+			const action = (
+				readOptionalStringProp(args, "action") ??
+				(resultRec ? readOptionalStringProp(resultRec, "action") : undefined) ??
+				""
+			).toLowerCase();
+			const nestedArgs = isPlainRecord(args.args) ? args.args : args;
+			const crmPatientId =
+				readOptionalStringProp(nestedArgs, "patientId") ?? activePatientId;
+			const isPureReadAction =
+				action.startsWith("list_") ||
+				action.startsWith("get_") ||
+				action === "search" ||
+				action === "search_settings" ||
+				action === "find_duplicates" ||
+				action === "day_confirmations" ||
+				action === "insurance_registry" ||
+				action === "test_connection" ||
+				action === "read_skill_file" ||
+				action === "offload_research";
+
+			if (!isPureReadAction && domain) {
+				if (domain === "patients") {
+					emitClinicEvent("patient:updated", { patientId: crmPatientId });
+					emittedEvents.push("patient:updated");
+					if (action === "link_family") {
+						emitClinicEvent("family:data-changed", { patientId: crmPatientId });
+						emittedEvents.push("family:data-changed");
+					}
+					invalidateKeys(["patients"], invalidatedKeys);
+					if (crmPatientId) invalidatePatientScopedKeys(crmPatientId, invalidatedKeys);
+				} else if (domain === "emk") {
+					emitClinicEvent("visit:updated", { patientId: crmPatientId });
+					emitClinicEvent("emk:updated", { patientId: crmPatientId });
+					emittedEvents.push("visit:updated", "emk:updated");
+					invalidateKeys(["visits", "patients"], invalidatedKeys);
+					if (crmPatientId) invalidatePatientScopedKeys(crmPatientId, invalidatedKeys);
+				} else if (domain === "odontogram") {
+					const tooth = readOptionalToothNumber(
+						nestedArgs.toothNumber ?? nestedArgs.tooth ?? resultRec?.toothNumber,
+					);
+					const status =
+						readOptionalStringProp(nestedArgs, "state") ??
+						readOptionalStringProp(nestedArgs, "status") ??
+						(resultRec ? readOptionalStringProp(resultRec, "newState") : undefined);
+					emitClinicEvent("odontogram:update", {
+						patientId: crmPatientId,
+						...(tooth !== undefined ? { toothNumber: tooth } : {}),
+						...(status ? { status } : {}),
+					});
+					emittedEvents.push("odontogram:update");
+					invalidateKeys(["patients", "visits"], invalidatedKeys);
+					if (crmPatientId) invalidatePatientScopedKeys(crmPatientId, invalidatedKeys);
+				} else if (domain === "schedule") {
+					emitClinicEvent("schedule:refresh", { patientId: crmPatientId });
+					emitClinicEvent("schedule:appointment-status-updated", { patientId: crmPatientId });
+					emittedEvents.push("schedule:refresh", "schedule:appointment-status-updated");
+					invalidateKeys(["appointments", "visits"], invalidatedKeys);
+				} else if (domain === "plans") {
+					emitClinicEvent("treatment-plan:updated", { patientId: crmPatientId });
+					emitClinicEvent("treatment-plan:reload", { patientId: crmPatientId });
+					emittedEvents.push("treatment-plan:updated", "treatment-plan:reload");
+					invalidateKeys(["treatment-plans", "patients"], invalidatedKeys);
+					if (crmPatientId) invalidatePatientScopedKeys(crmPatientId, invalidatedKeys);
+				} else if (domain === "billing" || domain === "cashbox") {
+					emitClinicEvent("cashbox:refresh", { patientId: crmPatientId });
+					emitClinicEvent("invoices:updated", { patientId: crmPatientId });
+					emitClinicEvent("billing:refresh", { patientId: crmPatientId });
+					emittedEvents.push("cashbox:refresh", "invoices:updated", "billing:refresh");
+					if (action === "record_payment") {
+						emitClinicEvent("payment:completed", { patientId: crmPatientId });
+						emittedEvents.push("payment:completed");
+					}
+					invalidateKeys(["invoices", "cashbox", "patients"], invalidatedKeys);
+					if (crmPatientId) invalidatePatientScopedKeys(crmPatientId, invalidatedKeys);
+				} else if (domain === "documents") {
+					emitClinicEvent("emk:updated", { patientId: crmPatientId });
+					emittedEvents.push("emk:updated");
+					invalidateKeys(["documents", "patients"], invalidatedKeys);
+					if (crmPatientId) invalidatePatientScopedKeys(crmPatientId, invalidatedKeys);
+				} else if (domain === "inventory") {
+					emitClinicEvent("inventory:reload", undefined);
+					emitClinicEvent("inventory:updated", undefined);
+					emittedEvents.push("inventory:reload", "inventory:updated");
+					invalidateKeys(["inventory"], invalidatedKeys);
+				} else if (domain === "lab") {
+					emitClinicEvent("labOrder:updated", { patientId: crmPatientId });
+					emittedEvents.push("labOrder:updated");
+					invalidateKeys(["labOrders"], invalidatedKeys);
+				} else if (domain === "sanpin") {
+					emitClinicEvent("soft-refresh", { source: `crm_call:sanpin:${action}` });
+					emittedEvents.push("soft-refresh");
+					invalidateKeys(["sanpin", "inventory"], invalidatedKeys);
+				} else if (domain === "comms") {
+					emitClinicEvent("soft-refresh", { source: `crm_call:comms:${action}` });
+					emittedEvents.push("soft-refresh");
+					invalidateKeys(["communications"], invalidatedKeys);
+				} else if (domain === "leads") {
+					emitClinicEvent("schedule:refresh", { patientId: crmPatientId });
+					emitClinicEvent("soft-refresh", { source: `crm_call:leads:${action}` });
+					emittedEvents.push("schedule:refresh", "soft-refresh");
+					invalidateKeys(["leads", "patients", "appointments"], invalidatedKeys);
+				} else if (domain === "imaging") {
+					emitClinicEvent("radiology:xray-updated", { patientId: crmPatientId });
+					emittedEvents.push("radiology:xray-updated");
+					invalidateKeys(["imaging", "patients"], invalidatedKeys);
+				} else if (domain === "specialties") {
+					if (action.includes("perio")) {
+						emitClinicEvent("perio:snapshot-saved", { patientId: crmPatientId });
+						emittedEvents.push("perio:snapshot-saved");
+					}
+					emitClinicEvent("visit:updated", { patientId: crmPatientId });
+					emittedEvents.push("visit:updated");
+					invalidateKeys(["periodontogram", "visits", "patients"], invalidatedKeys);
+					if (crmPatientId) invalidatePatientScopedKeys(crmPatientId, invalidatedKeys);
+				} else if (domain === "staff_payroll") {
+					emitClinicEvent("soft-refresh", { source: `crm_call:staff_payroll:${action}` });
+					emittedEvents.push("soft-refresh");
+					invalidateKeys(["staff", "payroll", "settings", "staffChat"], invalidatedKeys);
+				} else if (domain === "settings_ops") {
+					emitClinicEvent("soft-refresh", { source: `crm_call:settings_ops:${action}` });
+					emittedEvents.push("soft-refresh");
+					invalidateKeys(["settings", "pricelist", "documents", "loyalty", "dashboard"], invalidatedKeys);
+				}
+			}
+		} else if (
+			toolName === "apply_clinic_settings_batch" ||
+			toolName === "rollback_clinic_settings_batch"
+		) {
+			emitClinicEvent("soft-refresh", { source: toolName });
+			emittedEvents.push("soft-refresh");
+			invalidateKeys(["settings", "dashboard", "pricelist"], invalidatedKeys);
+		} else if (toolName === "manage_pricelist_ui_and_templates_tool") {
+			const action = readOptionalStringProp(args, "action") ?? "";
+			if (action !== "list_services" && action !== "list_document_templates") {
+				emitClinicEvent("soft-refresh", { source: toolName });
+				emittedEvents.push("soft-refresh");
+				invalidateKeys(["pricelist", "documents", "settings"], invalidatedKeys);
+			}
+		} else if (toolName === "manage_loyalty_abonements_tool") {
+			const action = readOptionalStringProp(args, "action") ?? "";
+			if (action !== "summary_abonements") {
+				emitClinicEvent("soft-refresh", { source: toolName });
+				emittedEvents.push("soft-refresh");
+				invalidateKeys(["loyalty", "settings", "patients"], invalidatedKeys);
+			}
+		} else if (toolName === "manage_autopilot_sequences_tool") {
+			const action = readOptionalStringProp(args, "action") ?? "";
+			if (action !== "list_sequences") {
+				emitClinicEvent("soft-refresh", { source: toolName });
+				emittedEvents.push("soft-refresh");
+				invalidateKeys(["communications", "settings"], invalidatedKeys);
+			}
+		} else if (toolName === "manage_staff_and_rbac_tool") {
+			const action = readOptionalStringProp(args, "action") ?? "";
+			if (action !== "list_staff") {
+				emitClinicEvent("soft-refresh", { source: toolName });
+				emittedEvents.push("soft-refresh");
+				invalidateKeys(["staff", "payroll", "settings"], invalidatedKeys);
+			}
+		} else if (toolName === "mobile_ops") {
+			const clientAction =
+				readOptionalStringProp(args, "action") ??
+				(resultRec ? readOptionalStringProp(resultRec, "clientAction") : undefined);
+			if (clientAction === "start_voice") {
+				emitClinicEvent("voice:open", undefined);
+				emittedEvents.push("voice:open");
+			} else if (clientAction === "capture_photo") {
+				emitClinicEvent("radiology:xray-updated", { patientId: activePatientId });
+				emittedEvents.push("radiology:xray-updated");
+				invalidateKeys(["imaging", "patients"], invalidatedKeys);
+			} else if (clientAction) {
+				emitClinicEvent("soft-refresh", { source: `mobile_ops:${clientAction}` });
+				emittedEvents.push("soft-refresh");
+			}
 		} else if (toolName === "manage_billing_and_cashbox") {
 			const action = readOptionalStringProp(args, "action") ?? "";
 			if (
@@ -345,7 +533,9 @@ export function executeCopilotToolSideEffects(
 				action === "close_shift" ||
 				action === "record_payment" ||
 				action === "refund_payment" ||
-				action === "record_expense"
+				action === "record_expense" ||
+				action === "apply_discount" ||
+				action === "issue_invoice"
 			) {
 				emitClinicEvent("cashbox:refresh", { patientId: activePatientId });
 				emitClinicEvent("invoices:updated", { patientId: activePatientId });
@@ -368,12 +558,12 @@ export function executeCopilotToolSideEffects(
 			}
 		} else if (toolName === "manage_inventory_and_lab") {
 			const action = readOptionalStringProp(args, "action") ?? "";
-			if (action === "receive_batch" || action === "writeoff_bom_batch") {
+			if (action === "receive_batch" || action === "writeoff_bom_batch" || action === "create_purchase_order") {
 				emitClinicEvent("inventory:reload", undefined);
 				emitClinicEvent("inventory:updated", undefined);
 				emittedEvents.push("inventory:reload", "inventory:updated");
 				invalidateKeys(["inventory"], invalidatedKeys);
-			} else if (action === "create_lab_order" || action === "update_lab_order_status") {
+			} else if (action === "create_lab_order" || action === "update_lab_order_status" || action === "cancel_lab_order") {
 				emitClinicEvent("labOrder:updated", { patientId: activePatientId });
 				emittedEvents.push("labOrder:updated");
 				invalidateKeys(["labOrders"], invalidatedKeys);
