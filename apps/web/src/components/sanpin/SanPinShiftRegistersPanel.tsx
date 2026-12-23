@@ -301,25 +301,31 @@ export const SanPinShiftRegistersPanel: React.FC<SanPinShiftRegistersPanelProps>
 			className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3 flex flex-col gap-3"
 			data-testid="sanpin-shift-registers-panel"
 		>
-			<div className="flex flex-wrap items-center justify-between gap-2">
+			<div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
 				<DenteButton
 					type="button"
 					variant="ghost"
 					size="sm"
+					multiline={true}
 					onClick={() => setIsExpanded((prev) => !prev)}
-					className="justify-start text-left text-xs sm:text-sm font-semibold text-[var(--ink)] hover:text-[var(--primary)]"
+					className="max-w-full min-w-0 justify-start text-left text-xs sm:text-sm font-semibold text-[var(--ink)] hover:text-[var(--primary)]"
 					data-testid="sanpin-shift-registers-toggle"
 				>
-					{isExpanded ? (
-						<ChevronDown className="w-4 h-4 shrink-0" strokeWidth={1.75} />
-					) : (
-						<ChevronRight className="w-4 h-4 shrink-0" strokeWidth={1.75} />
-					)}
-					<Thermometer className="w-4 h-4 shrink-0 text-[var(--primary)]" strokeWidth={1.75} />
-					<span>Сменные журналы клиники: микроклимат, очистка и выгрузка</span>
+					<span className="inline-flex items-center gap-1.5 min-w-0">
+						{isExpanded ? (
+							<ChevronDown className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+						) : (
+							<ChevronRight className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+						)}
+						<Thermometer className="w-4 h-4 shrink-0 text-[var(--primary)]" strokeWidth={1.75} />
+						<span className="min-w-0 break-words">
+							<span className="sm:hidden">Сменные журналы и выгрузка</span>
+							<span className="hidden sm:inline">Сменные журналы клиники: микроклимат, очистка и выгрузка</span>
+						</span>
+					</span>
 				</DenteButton>
 
-				<div className="flex flex-wrap items-center gap-2">
+				<div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto max-w-full">
 					<DenteButton
 						type="button"
 						variant="secondary"
@@ -327,9 +333,11 @@ export const SanPinShiftRegistersPanel: React.FC<SanPinShiftRegistersPanelProps>
 						loading={isAutopilotBusy}
 						onClick={() => void handleRunMicroclimateAutopilot()}
 						leftIcon={<CheckCircle2 strokeWidth={1.75} />}
+						className="w-full sm:w-auto max-md:min-h-[44px]"
 						data-testid="sanpin-microclimate-autopilot-btn"
 					>
-						Записать норму микроклимата
+						<span className="sm:hidden">Микроклимат</span>
+						<span className="hidden sm:inline">Записать норму микроклимата</span>
 					</DenteButton>
 					<DenteButton
 						type="button"
@@ -338,9 +346,11 @@ export const SanPinShiftRegistersPanel: React.FC<SanPinShiftRegistersPanelProps>
 						loading={isExportBusy}
 						onClick={() => void handleExportRegisters()}
 						leftIcon={<Download strokeWidth={1.75} />}
+						className="w-full sm:w-auto max-md:min-h-[44px]"
 						data-testid="sanpin-regulatory-export-btn"
 					>
-						Выгрузить журналы
+						<span className="sm:hidden">Выгрузить</span>
+						<span className="hidden sm:inline">Выгрузить журналы</span>
 					</DenteButton>
 				</div>
 			</div>

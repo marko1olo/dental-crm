@@ -16,7 +16,7 @@ export function ScannerHeaderBar({ activeSubTab, onSelectSubTab }: ScannerHeader
 	return (
 		<header
 			className={`scanner-header-bar flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] ${
-				isSanpin ? "px-3 py-2" : "p-3 sm:p-4 gap-3"
+				isSanpin ? "scanner-header-bar--compact sm:px-3 sm:py-1.5" : "p-3 sm:p-4 gap-3"
 			}`}
 		>
 			{!isSanpin ? (
@@ -58,7 +58,7 @@ export function ScannerHeaderBar({ activeSubTab, onSelectSubTab }: ScannerHeader
 					}`}
 				>
 					<span className="hidden sm:inline">Журналы стерилизации</span>
-					<span className="sm:hidden">Стерилизация</span>
+					<span className="sm:hidden">Журналы ЦСО</span>
 				</DenteButton>
 				<DenteButton
 					type="button"

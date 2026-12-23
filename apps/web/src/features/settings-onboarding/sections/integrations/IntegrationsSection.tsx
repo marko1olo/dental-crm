@@ -7,7 +7,7 @@ import { CalendarSyncSettingsCard } from "../../../../components/settings/integr
 import { PublicBookingLinkPanel } from "../../../../components/settings/PublicBookingLinkPanel";
 import { SettingsMarketingTab } from "../../../../components/settings/SettingsMarketingTab";
 import { SettingsBpmnTab } from "../../../../components/settings/SettingsBpmnTab";
-import { DenteSegmented, DenteSelect } from "../../../../components/ui";
+import { DenteButton, DenteSelect } from "../../../../components/ui";
 import type { SettingsViewFeatureFlags } from "../../../../views/settingsView/types.js";
 import {
 	AutopilotSettingsPanel,
@@ -134,27 +134,53 @@ export const IntegrationsSection: React.FC<IntegrationsSectionProps> = ({
 			: channelTab;
 
 	const channelOptions = [
-		{ value: "telegram", label: "Telegram", testId: "integrations-tab-telegram" },
-		{ value: "whatsapp", label: "WhatsApp", testId: "integrations-tab-whatsapp" },
-		{ value: "vk", label: "ВКонтакте", testId: "integrations-tab-vk" },
-		{ value: "max", label: "MAX", testId: "integrations-tab-max" },
-		{ value: "telephony", label: "Телефония", testId: "integrations-tab-telephony" },
-		{ value: "booking_channels", label: "Онлайн-запись", testId: "integrations-tab-booking-channels" },
-		{ value: "cadence", label: "Авторассылки", testId: "integrations-tab-cadence" },
-		{ value: "templates", label: "Шаблоны", testId: "integrations-tab-templates" },
-		{ value: "autopilot", label: "Автопилот", testId: "integrations-tab-autopilot" },
+		{ value: "telegram", label: "Telegram", shortLabel: "Telegram", testId: "integrations-tab-telegram" },
+		{ value: "whatsapp", label: "WhatsApp", shortLabel: "WhatsApp", testId: "integrations-tab-whatsapp" },
+		{ value: "vk", label: "ВКонтакте", shortLabel: "ВК", testId: "integrations-tab-vk" },
+		{ value: "max", label: "MAX", shortLabel: "MAX", testId: "integrations-tab-max" },
+		{ value: "telephony", label: "Телефония", shortLabel: "Телефония", testId: "integrations-tab-telephony" },
+		{ value: "booking_channels", label: "Запись и календарь", shortLabel: "Запись", testId: "integrations-tab-booking-channels" },
+		{ value: "cadence", label: "Авторассылки", shortLabel: "Рассылки", testId: "integrations-tab-cadence" },
+		{ value: "templates", label: "Шаблоны", shortLabel: "Шаблоны", testId: "integrations-tab-templates" },
+		{ value: "autopilot", label: "Автопилот", shortLabel: "Автопилот", testId: "integrations-tab-autopilot" },
 	] as const;
+
+	const desktopChannelSwitcher = (
+		<div
+			className="hidden sm:flex flex-wrap items-center gap-1"
+			role="group"
+			aria-label="Выбор канала связи или раздела интеграций"
+		>
+			{channelOptions.map((opt) => {
+				const isActive = channelTab === opt.value;
+				return (
+					<DenteButton
+						key={opt.value}
+						type="button"
+						variant={isActive ? "secondary" : "ghost"}
+						size="sm"
+						aria-pressed={isActive}
+						title={opt.label}
+						data-testid={opt.testId}
+						onClick={() => setChannelTab(parseChannelWorkspaceTab(opt.value))}
+						className={
+							isActive
+								? "bg-[var(--paper)] border-[var(--primary)] text-[var(--ink)] font-semibold shadow-2xs"
+								: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+						}
+					>
+						{opt.shortLabel}
+					</DenteButton>
+				);
+			})}
+		</div>
+	);
 
 	return (
 		<div
 			className="dente-integrations-shell"
 			data-testid="settings-domain-integrations"
 		>
-			<IntegrationsOverviewGrid
-				activeChannel={activeOverviewChannel}
-				onSelectChannel={(ch) => setChannelTab(ch)}
-			/>
-
 			<div className="sm:hidden">
 				<DenteSelect
 					ariaLabel="Выбор канала связи или раздела интеграций"
@@ -165,15 +191,11 @@ export const IntegrationsSection: React.FC<IntegrationsSectionProps> = ({
 				/>
 			</div>
 
-			<div className="hidden sm:block dente-integrations-channels-bar">
-				<DenteSegmented
-					size="sm"
-					ariaLabel="Выбор канала связи или раздела интеграций"
-					value={channelTab}
-					onChange={(val) => setChannelTab(parseChannelWorkspaceTab(val))}
-					options={[...channelOptions]}
-				/>
-			</div>
+			<IntegrationsOverviewGrid
+				activeChannel={activeOverviewChannel}
+				onSelectChannel={(ch) => setChannelTab(ch)}
+				channelSwitcher={desktopChannelSwitcher}
+			/>
 
 			{channelTab === "telegram" ? (
 				<TelegramChannelPanel

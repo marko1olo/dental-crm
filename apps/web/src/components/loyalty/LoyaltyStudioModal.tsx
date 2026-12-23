@@ -125,21 +125,51 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 			testId="loyalty-studio-modal"
 		>
 			<div className="space-y-3">
-				<DenteSegmented<typeof state.activeTab>
-					ariaLabel="Разделы программы лояльности"
-					size="sm"
-					className="w-full overflow-x-auto flex-nowrap dente-tabs-scroll"
-					value={state.activeTab}
-					onChange={state.setActiveTab}
-					options={[
-						{ value: "balance", label: "Бонусы", icon: <Sparkles className="hidden sm:inline w-4 h-4" strokeWidth={1.75} /> },
-						{ value: "abonements", label: "Абонементы", icon: <Layers className="hidden sm:inline w-4 h-4" strokeWidth={1.75} /> },
-						{ value: "family", label: "Семейный счет", shortLabel: "Семья", icon: <Users className="hidden sm:inline w-4 h-4" strokeWidth={1.75} /> },
-						{ value: "certificates", label: "Сертификаты", icon: <Gift className="hidden sm:inline w-4 h-4" strokeWidth={1.75} /> },
-						{ value: "referrals", label: "Рекомендации", shortLabel: "Друзья", icon: <Award className="hidden sm:inline w-4 h-4" strokeWidth={1.75} /> },
-						{ value: "history", label: "История", icon: <FileText className="hidden sm:inline w-4 h-4" strokeWidth={1.75} /> },
-					]}
-				/>
+				<div className="sm:hidden w-full">
+					<DenteSelect
+						ariaLabel="Разделы программы лояльности"
+						value={state.activeTab}
+						onChange={(val) => {
+							if (
+								val === "balance" ||
+								val === "abonements" ||
+								val === "family" ||
+								val === "certificates" ||
+								val === "referrals" ||
+								val === "history"
+							) {
+								state.setActiveTab(val);
+							}
+						}}
+						options={[
+							{ value: "balance", label: "Баланс и бонусы" },
+							{ value: "abonements", label: "Абонементы" },
+							{ value: "family", label: "Семейный счет" },
+							{ value: "certificates", label: "Сертификаты" },
+							{ value: "referrals", label: "Приведи друга" },
+							{ value: "history", label: "История операций" },
+						]}
+						testId="loyalty-mobile-tab-select"
+					/>
+				</div>
+
+				<div className="hidden sm:block">
+					<DenteSegmented<typeof state.activeTab>
+						ariaLabel="Разделы программы лояльности"
+						size="sm"
+						className="w-full overflow-x-auto flex-nowrap dente-tabs-scroll"
+						value={state.activeTab}
+						onChange={state.setActiveTab}
+						options={[
+							{ value: "balance", label: "Бонусы", icon: <Sparkles className="w-4 h-4" strokeWidth={1.75} /> },
+							{ value: "abonements", label: "Абонементы", icon: <Layers className="w-4 h-4" strokeWidth={1.75} /> },
+							{ value: "family", label: "Семейный счет", icon: <Users className="w-4 h-4" strokeWidth={1.75} /> },
+							{ value: "certificates", label: "Сертификаты", icon: <Gift className="w-4 h-4" strokeWidth={1.75} /> },
+							{ value: "referrals", label: "Рекомендации", icon: <Award className="w-4 h-4" strokeWidth={1.75} /> },
+							{ value: "history", label: "История", icon: <FileText className="w-4 h-4" strokeWidth={1.75} /> },
+						]}
+					/>
+				</div>
 
 				{state.loyaltyLoadError && (
 					<div className="flex items-center justify-between gap-3 px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-sm text-[var(--ink)]">

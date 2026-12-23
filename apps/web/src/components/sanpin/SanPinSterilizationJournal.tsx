@@ -15,7 +15,6 @@ import { generateUuidV7 } from "@dental/shared";
 import {
 	CheckCircle2, Plus, Search, Printer, Download,
 	Thermometer, Gauge, Timer, Layers, ArrowRight, Sparkles,
-	Wrench,
 } from "lucide-react";
 import {
 	DenteBadge,
@@ -32,7 +31,6 @@ import {
 	type SanPinCycleEntry, type SanPinJournalPeriod, type SanPinSterilizationJournalProps,
 } from "./journalModules";
 import { SterilizationBatchCycleModal } from "./SterilizationBatchCycleModal";
-import { SterilizerFleetManager } from "./SterilizerFleetManager";
 import { AutoclaveLogImportCard } from "./AutoclaveLogImportCard";
 import { SanPinShiftRegistersPanel } from "./SanPinShiftRegistersPanel";
 import { createSterilizationQuickNormApi } from "../../services/sanpinApi";
@@ -45,7 +43,17 @@ import { isPlainRecord, readOptionalStringProp } from "../../utils/typeGuards";
 export type { SanPinCycleEntry, SanPinSterilizationJournalProps } from "./journalModules";
 export { DEFAULT_CYCLES, useSanPinJournalLogic } from "./journalModules";
 
-type ActiveSubTab = "journal" | "cycle" | "equipment";
+type ActiveSubTab = "journal" | "cycle";
+
+function parseActiveSubTab(val: string): ActiveSubTab {
+	if (val === "cycle") return val;
+	return "journal";
+}
+
+function parseJournalPeriod(val: string): SanPinJournalPeriod {
+	if (val === "week" || val === "month") return val;
+	return "day";
+}
 
 export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProps> = ({
 	initialFilterAutoclave = "all", className = "", onOpenNewCycleModal,
@@ -265,53 +273,74 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 			aria-label="Журнал стерилизации инструментов"
 			data-testid="sanpin-sterilization-journal"
 		>
-			{/* СЕНСОРНЫЙ ПЕРЕКЛЮЧАТЕЛЬ 3 КЛЮЧЕВЫХ ВКЛАДОК СТЕРИЛИЗАЦИИ (без дубля заголовка, VC-09) */}
-			<DenteSegmented<ActiveSubTab>
-				value={activeTab}
-				onChange={setActiveTab}
-				size="sm"
-				fullWidth
-				ariaLabel="Разделы журнала стерилизации"
-				options={[
-					{
-						value: "journal",
-						label: `Журнал (${filteredCycles.length})`,
-						shortLabel: `Журнал (${filteredCycles.length})`,
-						icon: <Layers className="hidden sm:inline w-4 h-4 shrink-0" strokeWidth={1.75} />,
-						testId: "tab-journal-view",
-					},
-					{
-						value: "cycle",
-						label: "Провести цикл",
-						shortLabel: "Цикл",
-						icon: <Sparkles className="hidden sm:inline w-4 h-4 shrink-0" strokeWidth={1.75} />,
-						testId: "tab-run-cycle",
-					},
-					{
-						value: "equipment",
-						label: "Оборудование",
-						shortLabel: "Автоклавы",
-						icon: <Wrench className="hidden sm:inline w-4 h-4 shrink-0" strokeWidth={1.75} />,
-						testId: "tab-equipment",
-					},
-				]}
-			/>
+			{/* СЕНСОРНЫЙ ПЕРЕКЛЮЧАТЕЛЬ РЕЖИМОВ ЖУРНАЛА (без дубля «Оборудование», оно в верхней навигации, VC-09 / R3) */}
+			<div className="md:hidden grid grid-cols-2 gap-2 w-full">
+				<DenteSelect
+					ariaLabel="Режим журнала стерилизации"
+					value={activeTab}
+					onChange={(val) => setActiveTab(parseActiveSubTab(val))}
+					options={[
+						{ value: "journal", label: `Журнал (${filteredCycles.length})` },
+						{ value: "cycle", label: "Провести цикл" },
+					]}
+					testId="sanpin-mobile-subtab-select"
+				/>
+				{activeTab === "journal" ? (
+					<DenteSelect
+						ariaLabel="Период журнала"
+						value={period}
+						onChange={(val) => setPeriod(parseJournalPeriod(val))}
+						options={[
+							{ value: "day", label: "Сегодня" },
+							{ value: "week", label: "Неделя" },
+							{ value: "month", label: "Месяц" },
+						]}
+						testId="sanpin-mobile-period-select"
+					/>
+				) : null}
+			</div>
+
+			<div className="hidden md:block">
+				<DenteSegmented<ActiveSubTab>
+					value={activeTab}
+					onChange={setActiveTab}
+					size="sm"
+					fullWidth
+					ariaLabel="Разделы журнала стерилизации"
+					options={[
+						{
+							value: "journal",
+							label: `Журнал (${filteredCycles.length})`,
+							icon: <Layers className="w-4 h-4 shrink-0" strokeWidth={1.75} />,
+							testId: "tab-journal-view",
+						},
+						{
+							value: "cycle",
+							label: "Провести цикл",
+							icon: <Sparkles className="w-4 h-4 shrink-0" strokeWidth={1.75} />,
+							testId: "tab-run-cycle",
+						},
+					]}
+				/>
+			</div>
 
 			{/* ВКЛАДКА 1: ЖУРНАЛ ЦИКЛОВ СТЕРИЛИЗАЦИИ */}
 			{activeTab === "journal" && (
 				<>
 					<div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] shadow-2xs">
 						<div className="flex items-center gap-2 flex-wrap">
-							<DenteSegmented<SanPinJournalPeriod>
-								value={period}
-								onChange={setPeriod}
-								ariaLabel="Период журнала"
-								options={[
-									{ value: "day", label: "Сегодня" },
-									{ value: "week", label: "Неделя" },
-									{ value: "month", label: "Месяц" },
-								]}
-							/>
+							<div className="hidden md:block">
+								<DenteSegmented<SanPinJournalPeriod>
+									value={period}
+									onChange={setPeriod}
+									ariaLabel="Период журнала"
+									options={[
+										{ value: "day", label: "Сегодня" },
+										{ value: "week", label: "Неделя" },
+										{ value: "month", label: "Месяц" },
+									]}
+								/>
+							</div>
 							<DenteSelect
 								value={selectedAutoclave}
 								onChange={setSelectedAutoclave}
@@ -327,11 +356,11 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 						<div className="flex items-center gap-2 flex-wrap sm:flex-nowrap w-full sm:w-auto shrink-0">
 							<DenteInput
 								type="text"
-								placeholder="Поиск по набору/номеру..."
+								placeholder="Номер цикла или набор"
 								value={searchQuery}
 								onChange={(e) => setSearchQuery(e.target.value)}
 								leftIcon={<Search className="w-4 h-4 shrink-0" strokeWidth={1.75} />}
-								containerClassName="w-full sm:w-56"
+								containerClassName="w-full sm:w-64"
 							/>
 							<div className="hidden sm:inline-flex items-center gap-2 shrink-0">
 								<DenteButton
@@ -517,14 +546,11 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 				</div>
 			)}
 
-			{/* ВКЛАДКА 3: ОБОРУДОВАНИЕ И АВТОКЛАВЫ */}
-			{activeTab === "equipment" && <SterilizerFleetManager />}
-
-			{/* Floating Bottom Bar (Natural Thumb Zone для смартфонов, строго над BottomNav, VC-08) */}
+			{/* Docked Bottom Action Bar (Natural Thumb Zone, вплотную над BottomNav без щелей и перекрытий, VC-08/VC-09) */}
 			{!isCycleDrawerOpen && activeTab !== "cycle" && (
 				<div
-					className="md:hidden fixed left-3 right-3 z-20 p-2 bg-[var(--paper)]/95 backdrop-blur-md rounded-2xl border border-[var(--line)] shadow-xl flex items-center"
-					style={{ bottom: "calc(72px + env(safe-area-inset-bottom, 0px))" }}
+					className="md:hidden fixed left-0 right-0 z-20 px-3 py-2 bg-[var(--paper)] border-t border-[var(--line)] shadow-md flex items-center"
+					style={{ bottom: "calc(61px + env(safe-area-inset-bottom, 0px))" }}
 				>
 					<DenteButton
 						type="button"

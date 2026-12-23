@@ -15,6 +15,7 @@ import {
 export interface IntegrationsOverviewGridProps {
 	readonly activeChannel: ChannelId | "cadence" | "templates";
 	readonly onSelectChannel: (channel: ChannelId) => void;
+	readonly channelSwitcher?: React.ReactNode | undefined;
 }
 
 const DEFAULT_CHANNELS: readonly ChannelOverviewEntry[] = [
@@ -35,6 +36,7 @@ function renderChannelIcon(id: ChannelId): React.ReactNode {
 export const IntegrationsOverviewGrid: React.FC<IntegrationsOverviewGridProps> = ({
 	activeChannel,
 	onSelectChannel,
+	channelSwitcher,
 }) => {
 	const [channels, setChannels] = useState<readonly ChannelOverviewEntry[]>(DEFAULT_CHANNELS);
 	const [loading, setLoading] = useState(false);
@@ -75,17 +77,21 @@ export const IntegrationsOverviewGrid: React.FC<IntegrationsOverviewGridProps> =
 
 	return (
 		<div className="space-y-2" data-testid="integrations-overview-grid">
-			<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2">
+			<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-2.5 py-1.5">
 				<div className="flex flex-wrap items-center justify-between gap-2">
-					<div className="flex items-center gap-2 min-w-0">
-						<span className="text-xs sm:text-sm font-semibold text-[var(--ink)] truncate">
-							Каналы связи с пациентами
-						</span>
+					{channelSwitcher ? (
+						<div className="flex-1 min-w-0">{channelSwitcher}</div>
+					) : (
+						<div className="flex items-center gap-2 min-w-0">
+							<span className="text-xs sm:text-sm font-semibold text-[var(--ink)] truncate">
+								Каналы связи с пациентами
+							</span>
+						</div>
+					)}
+					<div className="flex items-center gap-1.5 shrink-0">
 						<DenteBadge tone={configuredCount > 0 ? "success" : "neutral"}>
 							{configuredCount}/{channels.length}
 						</DenteBadge>
-					</div>
-					<div className="flex items-center gap-1.5 shrink-0">
 						<DenteButton
 							type="button"
 							variant="secondary"
@@ -106,7 +112,7 @@ export const IntegrationsOverviewGrid: React.FC<IntegrationsOverviewGridProps> =
 							className="max-sm:min-h-[44px]"
 							rightIcon={<ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform ${isExpanded ? "rotate-180" : ""}`} aria-hidden="true" />}
 						>
-							<span>{isExpanded ? "Свернуть обзор" : "Обзор"}</span>
+							<span>{isExpanded ? "Свернуть" : "Обзор"}</span>
 						</DenteButton>
 					</div>
 				</div>

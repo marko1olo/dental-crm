@@ -1,5 +1,6 @@
 import React from "react";
 import { CheckCircle2, ChevronDown, MoreVertical, Printer } from "lucide-react";
+import { useIsMobile } from "../../hooks/useIsMobile";
 import { DenteButton, DentePopover } from "../ui/index.js";
 import {
 	printConsolidatedBinderAction,
@@ -36,6 +37,7 @@ export const SanpinRegistersHeader: React.FC<SanpinRegistersHeaderProps> = ({
 	onRefreshSummary, onAutofillShift, onOpenRetroactiveBatchModal, onOpenKraftModal,
 	onOpenAutoclaveJournalModal, onOpenAutoclaveLogModal, onOpenSterilizationLogModal, onOpenSterilizationJournalModal,
 }) => {
+	const isMobile = useIsMobile(768);
 	const handleOpenLogModal = onOpenSterilizationJournalModal || onOpenAutoclaveJournalModal || onOpenAutoclaveLogModal || onOpenSterilizationLogModal || (() => {});
 
 	return (
@@ -79,23 +81,37 @@ export const SanpinRegistersHeader: React.FC<SanpinRegistersHeaderProps> = ({
 					align="end"
 					widthPx={280}
 					trigger={
-						<DenteButton
-							type="button"
-							variant="secondary"
-							size="md"
-							className="sanpin-btn-options"
-							leftIcon={<MoreVertical strokeWidth={1.75} />}
-							rightIcon={
-								<ChevronDown
-									className={`sanpin-chevron-icon ${isExportMenuOpen ? "sanpin-chevron-icon--open" : ""}`}
-									strokeWidth={1.75}
-								/>
-							}
-							aria-expanded={isExportMenuOpen}
-							data-testid="sanpin-options-dropdown-btn"
-						>
-							<span className="sanpin-desktop-only-label">Опции</span>
-						</DenteButton>
+						isMobile ? (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="md"
+								className="sanpin-btn-options w-11 min-w-[44px] h-11 min-h-[44px] px-0"
+								leftIcon={<MoreVertical strokeWidth={1.75} />}
+								aria-label="Действия"
+								title="Действия"
+								aria-expanded={isExportMenuOpen}
+								data-testid="sanpin-options-dropdown-btn"
+							/>
+						) : (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="md"
+								className="sanpin-btn-options"
+								leftIcon={<MoreVertical strokeWidth={1.75} />}
+								rightIcon={
+									<ChevronDown
+										className={`sanpin-chevron-icon ${isExportMenuOpen ? "sanpin-chevron-icon--open" : ""}`}
+										strokeWidth={1.75}
+									/>
+								}
+								aria-expanded={isExportMenuOpen}
+								data-testid="sanpin-options-dropdown-btn"
+							>
+								<span>Опции</span>
+							</DenteButton>
+						)
 					}
 				>
 					<SanpinHeaderOptionsMenu
