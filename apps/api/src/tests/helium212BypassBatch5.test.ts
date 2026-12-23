@@ -128,7 +128,6 @@ const HARDENED_PROBES: readonly RouteProbe[] = [
 	{ label: "visit consumables post", method: "POST", url: `/api/visits/${DUMMY_UUID}/consumables`, payload: {} },
 	{ label: "visit draft autosave get", method: "GET", url: `/api/visits/${DUMMY_UUID}/draft/autosave` },
 	{ label: "visit draft autosave put", method: "PUT", url: `/api/visits/${DUMMY_UUID}/draft/autosave`, payload: {} },
-	{ label: "visit draft autosave post", method: "POST", url: `/api/visits/${DUMMY_UUID}/draft/autosave`, payload: {} },
 	{ label: "visit draft accept", method: "POST", url: `/api/visits/${DUMMY_UUID}/draft/accept`, payload: {} },
 	{ label: "visit complete", method: "POST", url: `/api/visits/${DUMMY_UUID}/complete`, payload: {} },
 	{ label: "visit complete v1", method: "POST", url: `/api/v1/visits/${DUMMY_UUID}/complete`, payload: {} },

@@ -49,15 +49,6 @@ export function registerVisitDraftRoutes(app: FastifyInstance) {
 		handler: async ({ organizationId, tx, req, reply }) =>
 			handlePutVisitDraft(organizationId, tx, req, reply),
 	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/visits/:visitId/draft/autosave",
-		permission: "clinical.write",
-		idempotency: "optional_header",
-		authOptions: VISIT_DRAFT_AUTH_OPTIONS,
-		handler: async ({ organizationId, tx, req, reply }) =>
-			handlePutVisitDraft(organizationId, tx, req, reply),
-	});
 
 	defineTenantMutation(app, {
 		method: "POST",

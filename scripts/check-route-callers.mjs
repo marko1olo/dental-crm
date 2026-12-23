@@ -879,7 +879,7 @@ console.log(
 	`НЕИЗВЕСТНО (адрес собран вне вызова):    ${unresolvedProduction.length}`,
 );
 
-const MAX_MULTIPLE_IMPLEMENTATIONS = 290;
+const MAX_MULTIPLE_IMPLEMENTATIONS = 289;
 
 /*
  * ХРАПОВИК: поимённый список известного долга.
