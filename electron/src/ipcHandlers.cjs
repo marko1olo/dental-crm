@@ -58,7 +58,10 @@ const {
 	getLocalServerStatus,
 	getLoopbackBaseUrl,
 	getStartupProgress,
+	setActiveApiBaseUrl,
+	setTrustedLanCaPem,
 	switchLocalDatabaseMode,
+	writeRuntimeConfig,
 } = require("./embeddedServerSupervisor.cjs");
 const {
 	exportOneTimeRecoveryKey,
@@ -121,12 +124,13 @@ const {
 	detectLocalLegacyCrms,
 	exportRecoveryKeySheet,
 	getWorkstationIdentity,
+	isThinClientRole,
 	pickDirectoryDialog,
 	saveWorkstationLocalConfig,
 } = require("./workstationIdentityBridge.cjs");
-const { ensureClinicLanTlsFiles } = require("./lanTlsAndDiscovery.cjs");
-const { createWarmStandbySyncDaemon } = require("./warmStandbySyncDaemon.cjs");
-const { createBranchCacheLeaseDaemon } = require("./branchCacheLeaseDaemon.cjs");
+const { ensureClinicLanTlsFiles, saveTrustedLanCaCert } = require("./lanTlsAndDiscovery.cjs");
+const { createWarmLanStandbyDaemon } = require("./daemons/warmLanStandbyDaemon.cjs");
+const { createBranchCacheNodeDaemon } = require("./daemons/branchCacheNodeDaemon.cjs");
 const { createValidatedHandle } = require("./ipcValidation.cjs");
 const { ipcSchemas } = require("./ipcSchemas.cjs");
 const { defaultOsControlBridge } = require("./osControlBridge.cjs");
@@ -159,11 +163,13 @@ function registerIpcHandlers({
 		if (injected) return injected;
 		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : process.cwd();
 		if (!fallbackStandbyDaemon || overrides.primaryServerUrl) {
-			fallbackStandbyDaemon = createWarmStandbySyncDaemon({
+			const snapshotPublicKeyPem = process.env.DENTE_SNAPSHOT_PUBLIC_KEY_PEM?.trim() || undefined;
+			fallbackStandbyDaemon = createWarmLanStandbyDaemon({
 				userDataDir,
 				primaryServerUrl: overrides.primaryServerUrl || null,
 				authToken: overrides.authToken || "",
 				resourceArbitrator: desktopResourceArbitrator,
+				...(snapshotPublicKeyPem ? { snapshotPublicKeyPem } : {}),
 			});
 		}
 		return fallbackStandbyDaemon;
@@ -173,7 +179,7 @@ function registerIpcHandlers({
 		if (injected) return injected;
 		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : process.cwd();
 		if (!fallbackBranchLeaseDaemon || overrides.cloudApiBaseUrl) {
-			fallbackBranchLeaseDaemon = createBranchCacheLeaseDaemon({
+			fallbackBranchLeaseDaemon = createBranchCacheNodeDaemon({
 				userDataDir,
 				cloudApiBaseUrl: overrides.cloudApiBaseUrl || "",
 				clinicId: overrides.clinicId || null,
@@ -549,7 +555,28 @@ function registerIpcHandlers({
 		ipcSchemas["dente:save-workstation-local-config"],
 		async (patch) => {
 		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
-		return await saveWorkstationLocalConfig(patch || {}, { userDataDir });
+		const saved = await saveWorkstationLocalConfig(patch || {}, { userDataDir });
+		if (saved?.ok && saved.config && userDataDir) {
+			const runtimeConfigPath = path.join(path.resolve(userDataDir), "runtime.json");
+			const role = saved.config.nodeRole || null;
+			const thinClient = Boolean(role && isThinClientRole(role));
+			const nextEngine = thinClient ? "lan_client" : "embedded-postgres";
+			writeRuntimeConfig(runtimeConfigPath, {
+				nodeRole: role,
+				clinicServerUrl: saved.config.clinicServerUrl ?? null,
+				engine: nextEngine,
+			});
+			if (thinClient && saved.config.clinicServerUrl) {
+				setActiveApiBaseUrl(saved.config.clinicServerUrl);
+			} else if (role === "server_host") {
+				const httpsPort = Number(process.env.DENTE_LAN_HTTPS_PORT || 4443);
+				setActiveApiBaseUrl(`https://127.0.0.1:${httpsPort}`);
+			} else if (role === "solo_local" || role === "branch_cache") {
+				const apiPort = Number(process.env.API_PORT || 4100);
+				setActiveApiBaseUrl(`http://127.0.0.1:${apiPort}`);
+			}
+		}
+		return saved;
 	});
 	validatedHandle(
 		"dente:detect-local-legacy-crms",
@@ -770,6 +797,21 @@ function registerIpcHandlers({
 			caCreated: mat.caCreated,
 			leafRefreshed: mat.leafRefreshed,
 		};
+	});
+	validatedHandle(
+		"dente:trust-lan-ca",
+		ipcSchemas["dente:trust-lan-ca"],
+		async (params) => {
+		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : process.cwd();
+		const res = saveTrustedLanCaCert({
+			userDataDir,
+			caCertPem: params.caCertPem,
+			expectedFingerprintSha256: params.expectedFingerprintSha256 ?? null,
+		});
+		if (res.ok) {
+			setTrustedLanCaPem(res.caCertPem);
+		}
+		return res;
 	});
 	validatedHandle(
 		"dente:warm-standby-status",

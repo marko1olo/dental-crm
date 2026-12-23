@@ -6,6 +6,7 @@
  */
 
 const fs = require("node:fs");
+const https = require("node:https");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const zlib = require("node:zlib");
@@ -15,6 +16,12 @@ const { pipeline } = require("node:stream/promises");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 const { getCachedDesktopSecrets } = require("./desktopSecretVault.cjs");
 const { resolvePg18BinPaths } = require("./pg18ProcessManager.cjs");
+const {
+	DEFAULT_HDD_THROTTLE_BPS,
+	ElectronResourceLeaseArbitrator,
+	TokenBucketThrottleTransform,
+} = require("./zeroBrickFleetGuard.cjs");
+const { resolveMemoryGovernorProfile } = require("./resourceLeaseArbitrator.cjs");
 
 const logger = createDesktopLogger("AutoBackupVault");
 
@@ -22,6 +29,7 @@ const VAULT_MAGIC = Buffer.from("DENTEVL2", "ascii");
 const VAULT_GCM_IV_BYTES = 12;
 const VAULT_GCM_TAG_BYTES = 16;
 const PUBLIC_SAMPLE_KEY = "DUMMY_SAMPLE_KEY_NOT_A_REAL_SECRET";
+const BACKUP_VAULT_LEASE_RAM_MB = 48;
 
 function resolveOptionStringOrFn(value) {
 	if (typeof value === "function") return String(value() || "").trim();
@@ -132,7 +140,7 @@ async function pruneVaultBackups(vaultDir, maxBackups = 14) {
 	return removed;
 }
 
-async function triggerApiBackup(apiBaseUrl, authToken, timeoutMs = 15000) {
+async function triggerApiBackup(apiBaseUrl, authToken, timeoutMs = 15000, options = {}) {
 	const resolvedBaseUrl =
 		typeof apiBaseUrl === "function" ? apiBaseUrl() : apiBaseUrl;
 	const resolvedToken =
@@ -140,13 +148,68 @@ async function triggerApiBackup(apiBaseUrl, authToken, timeoutMs = 15000) {
 	if (!resolvedBaseUrl || !resolvedToken) {
 		return { ok: false, skipped: true, reason: "API URL or staff token not configured" };
 	}
+	const cleanBase = String(resolvedBaseUrl).replace(/\/+$/, "");
+	const caCertPem = typeof options.caCertPem === "string" && options.caCertPem.trim() ? options.caCertPem : null;
+	if (cleanBase.startsWith("https://") && caCertPem) {
+		return await new Promise((resolve) => {
+			let settled = false;
+			const finish = (result) => {
+				if (settled) return;
+				settled = true;
+				resolve(result);
+			};
+			try {
+				const parsed = new URL(`${cleanBase}/api/settings/backup/create`);
+				const payload = "{}";
+				const req = https.request(
+					{
+						hostname: parsed.hostname,
+						port: parsed.port ? Number(parsed.port) : 4443,
+						path: `${parsed.pathname}${parsed.search}`,
+						method: "POST",
+						ca: caCertPem,
+						rejectUnauthorized: true,
+						timeout: timeoutMs,
+						headers: {
+							Authorization: `Bearer ${resolvedToken}`,
+							"Content-Type": "application/json",
+							"Content-Length": Buffer.byteLength(payload),
+						},
+					},
+					(res) => {
+						const chunks = [];
+						res.on("data", (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
+						res.on("end", () => {
+							const status = res.statusCode || 0;
+							if (status < 200 || status >= 300) {
+								finish({ ok: false, status, error: `HTTP ${status}` });
+								return;
+							}
+							try {
+								const data = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+								finish({ ok: true, mode: "api", data });
+							} catch (parseErr) {
+								finish({ ok: false, error: parseErr instanceof Error ? parseErr.message : String(parseErr) });
+							}
+						});
+					},
+				);
+				req.on("timeout", () => req.destroy(new Error(`API backup timeout (${timeoutMs}ms)`)));
+				req.on("error", (err) => finish({ ok: false, error: err instanceof Error ? err.message : String(err) }));
+				req.end(payload);
+			} catch (err) {
+				finish({ ok: false, error: err instanceof Error ? err.message : String(err) });
+			}
+		});
+	}
+
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), timeoutMs);
 	if (typeof timer.unref === "function") timer.unref();
 
 	try {
 		const res = await fetch(
-			`${String(resolvedBaseUrl).replace(/\/+$/, "")}/api/settings/backup/create`,
+			`${cleanBase}/api/settings/backup/create`,
 			{
 				method: "POST",
 				headers: {
@@ -169,6 +232,35 @@ async function triggerApiBackup(apiBaseUrl, authToken, timeoutMs = 15000) {
 	}
 }
 
+function resolveBackupPerformanceTuning(options = {}) {
+	const memoryProfile =
+		options.memoryProfile ||
+		resolveMemoryGovernorProfile({
+			totalMemoryBytes: options.totalMemoryBytes,
+			explicitTier: options.memoryTier,
+		});
+	const defaultBps = Math.min(
+		DEFAULT_HDD_THROTTLE_BPS,
+		Number(memoryProfile?.hddThrottleBps) || DEFAULT_HDD_THROTTLE_BPS,
+	);
+	const throttleBytesPerSec = Math.max(
+		64 * 1024,
+		Math.min(
+			DEFAULT_HDD_THROTTLE_BPS,
+			Number(options.throttleBytesPerSec) || defaultBps,
+		),
+	);
+	const defaultGzipLevel = memoryProfile?.tier === "pro" ? 6 : 1;
+	const gzipLevel = Number.isInteger(options.gzipLevel)
+		? Math.max(1, Math.min(9, options.gzipLevel))
+		: defaultGzipLevel;
+	return {
+		memoryTier: memoryProfile?.tier || "standard",
+		throttleBytesPerSec,
+		gzipLevel,
+	};
+}
+
 async function runPgDumpStreamBackup(options = {}) {
 	const keyResult = resolveVaultEncryptionKey(options);
 	if ("error" in keyResult) {
@@ -178,6 +270,40 @@ async function runPgDumpStreamBackup(options = {}) {
 			error: keyResult.error,
 		};
 	}
+
+	const tuning = resolveBackupPerformanceTuning(options);
+	const resourceArbitrator = options.resourceArbitrator || new ElectronResourceLeaseArbitrator();
+	const abortController = new AbortController();
+	let evictedByPriority = false;
+	const lease = resourceArbitrator.acquire({
+		workload: "backup_vault",
+		holderId: options.leaseHolderId || `auto_backup_${process.pid}_${Date.now()}`,
+		requestedRamMb: BACKUP_VAULT_LEASE_RAM_MB,
+		ttlMs: 15 * 60_000,
+		onEvict: () => {
+			evictedByPriority = true;
+			abortController.abort(new Error("BACKUP_PREEMPTED_BY_PRIORITY_WORKLOAD"));
+		},
+	});
+	if (!lease.granted) {
+		logger.info("Deferred local pg_dump backup due to higher-priority clinical workload", {
+			reason: lease.reason,
+		});
+		return {
+			success: false,
+			paused: true,
+			mode: "pg_dump",
+			reason: lease.reason,
+			error: "Резервное копирование отложено: приоритет отдан активной работе кассы или приёму.",
+		};
+	}
+
+	const releaseBackupLease = () => {
+		const leaseId = lease?.lease?.leaseId;
+		if (leaseId) {
+			resourceArbitrator.release(leaseId);
+		}
+	};
 
 	const vaultDir = resolveVaultDirectory(options);
 	await fs.promises.mkdir(vaultDir, { recursive: true });
@@ -211,143 +337,175 @@ async function runPgDumpStreamBackup(options = {}) {
 
 	const spawnFn = typeof options.spawnFn === "function" ? options.spawnFn : spawn;
 
-	return await new Promise((resolve) => {
-		const child = spawnFn(
-			pgDumpBin,
-			["-h", host, "-p", port, "-U", user, "-d", database, "--no-owner", "--no-privileges"],
-			{
-				env: childEnv,
-				stdio: ["ignore", "pipe", "pipe"],
-				windowsHide: true,
-			},
-		);
+	try {
+		return await new Promise((resolve) => {
+			const child = spawnFn(
+				pgDumpBin,
+				["-h", host, "-p", port, "-U", user, "-d", database, "--no-owner", "--no-privileges"],
+				{
+					env: childEnv,
+					stdio: ["ignore", "pipe", "pipe"],
+					windowsHide: true,
+				},
+			);
 
-		let stderr = "";
-		child.stderr.on("data", (chunk) => {
-			if (stderr.length < 4096) stderr += chunk.toString("utf8");
-		});
+			let stderr = "";
+			child.stderr.on("data", (chunk) => {
+				if (stderr.length < 4096) stderr += chunk.toString("utf8");
+			});
 
-		const gzip = zlib.createGzip({ level: 6 });
-		const outStream = fs.createWriteStream(partPath, { mode: 0o600 });
-		outStream.write(Buffer.concat([VAULT_MAGIC, iv]));
+			const gzip = zlib.createGzip({ level: tuning.gzipLevel });
+			const throttle = new TokenBucketThrottleTransform({
+				bytesPerSec: tuning.throttleBytesPerSec,
+			});
+			const outStream = fs.createWriteStream(partPath, { mode: 0o600 });
+			outStream.write(Buffer.concat([VAULT_MAGIC, iv]));
 
-		const sink = new Writable({
-			write(chunk, _encoding, callback) {
-				if (!outStream.write(chunk)) {
-					outStream.once("drain", callback);
-				} else {
-					callback();
-				}
-			},
-		});
+			const sink = new Writable({
+				write(chunk, _encoding, callback) {
+					if (!outStream.write(chunk)) {
+						outStream.once("drain", callback);
+					} else {
+						callback();
+					}
+				},
+			});
 
-		let settled = false;
-		const finish = (result) => {
-			if (settled) return;
-			settled = true;
-			resolve(result);
-		};
-
-		const cleanupPart = async () => {
-			try {
-				if (fs.existsSync(partPath)) {
-					await fs.promises.unlink(partPath);
-				}
-			} catch (unlinkErr) {
-				logger.debug("Cleanup of failed pg_dump partial output skipped", unlinkErr);
-			}
-		};
-
-		const pipePromise = (async () => {
-			try {
-				await pipeline(child.stdout, gzip, cipher, sink);
-				const authTag = cipher.getAuthTag();
-				await new Promise((res, rej) => {
-					outStream.once("error", rej);
-					outStream.end(authTag, (endErr) => (endErr ? rej(endErr) : res()));
-				});
-			} catch (pipeErr) {
-				outStream.destroy();
+			const onAbort = () => {
 				if (child && !child.killed) {
 					child.kill();
 				}
-				throw pipeErr;
-			}
-		})();
+			};
+			abortController.signal.addEventListener("abort", onAbort, { once: true });
 
-		child.on("error", async (err) => {
-			outStream.destroy();
-			await cleanupPart();
-			finish({
-				success: false,
-				mode: "pg_dump",
-				error: `pg_dump unavailable (${err.message})`,
-			});
-		});
+			let settled = false;
+			const finish = (result) => {
+				if (settled) return;
+				settled = true;
+				abortController.signal.removeEventListener("abort", onAbort);
+				resolve(result);
+			};
 
-		child.on("close", async (code) => {
-			let pipeError = null;
-			try {
-				await pipePromise;
-			} catch (pipeErr) {
-				pipeError = pipeErr;
-				logger.warn("Backup stream pipeline error", pipeErr);
-			}
-			if (code !== 0 || pipeError) {
+			const cleanupPart = async () => {
+				try {
+					if (fs.existsSync(partPath)) {
+						await fs.promises.unlink(partPath);
+					}
+				} catch (unlinkErr) {
+					logger.debug("Cleanup of failed pg_dump partial output skipped", unlinkErr);
+				}
+			};
+
+			const pipePromise = (async () => {
+				try {
+					await pipeline(child.stdout, gzip, cipher, throttle, sink, {
+						signal: abortController.signal,
+					});
+					const authTag = cipher.getAuthTag();
+					await new Promise((res, rej) => {
+						outStream.once("error", rej);
+						outStream.end(authTag, (endErr) => (endErr ? rej(endErr) : res()));
+					});
+				} catch (pipeErr) {
+					outStream.destroy();
+					if (child && !child.killed) {
+						child.kill();
+					}
+					throw pipeErr;
+				}
+			})();
+
+			child.on("error", async (err) => {
 				outStream.destroy();
 				await cleanupPart();
 				finish({
 					success: false,
 					mode: "pg_dump",
-					exitCode: code,
-					error:
-						(pipeError instanceof Error ? pipeError.message : null) ||
-						stderr.trim() ||
-						`pg_dump exited with code ${code}`,
+					error: `pg_dump unavailable (${err.message})`,
 				});
-				return;
-			}
+			});
 
-			let fh = null;
-			try {
-				fh = await fs.promises.open(partPath, "r+");
-				await fh.sync();
-				await fh.close();
-				fh = null;
-				await fs.promises.rename(partPath, outPath);
-			} catch (fsErr) {
-				if (fh) {
-					try {
-						await fh.close();
-					} catch (closeErr) {
-						logger.debug("Failed to close pg_dump partial handle", closeErr);
-					}
+			child.on("close", async (code) => {
+				let pipeError = null;
+				try {
+					await pipePromise;
+				} catch (pipeErr) {
+					pipeError = pipeErr;
+					logger.warn("Backup stream pipeline error", pipeErr);
 				}
-				await cleanupPart();
-				finish({
-					success: false,
-					mode: "pg_dump",
-					error: fsErr instanceof Error ? fsErr.message : String(fsErr),
-				});
-				return;
-			}
+				if (evictedByPriority) {
+					outStream.destroy();
+					await cleanupPart();
+					finish({
+						success: false,
+						paused: true,
+						mode: "pg_dump",
+						reason: "preempted_by_priority_workload",
+						error: "Резервное копирование приостановлено ради приоритетной клинической задачи.",
+					});
+					return;
+				}
+				if (code !== 0 || pipeError) {
+					outStream.destroy();
+					await cleanupPart();
+					finish({
+						success: false,
+						mode: "pg_dump",
+						exitCode: code,
+						error:
+							(pipeError instanceof Error ? pipeError.message : null) ||
+							stderr.trim() ||
+							`pg_dump exited with code ${code}`,
+					});
+					return;
+				}
 
-			const stat = await fs.promises.stat(outPath);
-			const pruned = options.skipPrune
-				? []
-				: await pruneVaultBackups(vaultDir, options.maxBackups || 14);
-			finish({
-				success: true,
-				mode: "pg_dump",
-				encryption: "aes-256-gcm",
-				filePath: outPath,
-				fileName,
-				sizeBytes: stat.size,
-				pruned,
-				createdAt: new Date().toISOString(),
+				let fh = null;
+				try {
+					fh = await fs.promises.open(partPath, "r+");
+					await fh.sync();
+					await fh.close();
+					fh = null;
+					await fs.promises.rename(partPath, outPath);
+				} catch (fsErr) {
+					if (fh) {
+						try {
+							await fh.close();
+						} catch (closeErr) {
+							logger.debug("Failed to close pg_dump partial handle", closeErr);
+						}
+					}
+					await cleanupPart();
+					finish({
+						success: false,
+						mode: "pg_dump",
+						error: fsErr instanceof Error ? fsErr.message : String(fsErr),
+					});
+					return;
+				}
+
+				const stat = await fs.promises.stat(outPath);
+				const pruned = options.skipPrune
+					? []
+					: await pruneVaultBackups(vaultDir, options.maxBackups || 14);
+				finish({
+					success: true,
+					mode: "pg_dump",
+					encryption: "aes-256-gcm",
+					memoryTier: tuning.memoryTier,
+					gzipLevel: tuning.gzipLevel,
+					throttleBytesPerSec: tuning.throttleBytesPerSec,
+					filePath: outPath,
+					fileName,
+					sizeBytes: stat.size,
+					pruned,
+					createdAt: new Date().toISOString(),
+				});
 			});
 		});
-	});
+	} finally {
+		releaseBackupLease();
+	}
 }
 
 function createAutoBackupScheduler(options = {}) {
@@ -389,7 +547,8 @@ async function runVaultBackupCycle(options = {}) {
 		"";
 
 	if (resolvedBaseUrl && resolvedToken) {
-		const apiRes = await triggerApiBackup(resolvedBaseUrl, resolvedToken);
+		const caCertPem = typeof options.caCertPem === "function" ? options.caCertPem() : options.caCertPem;
+		const apiRes = await triggerApiBackup(resolvedBaseUrl, resolvedToken, 15000, { caCertPem });
 		if (apiRes.ok) {
 			return { success: true, mode: "api", details: apiRes.data };
 		}
@@ -414,12 +573,14 @@ module.exports = {
 	VAULT_MAGIC,
 	VAULT_GCM_IV_BYTES,
 	VAULT_GCM_TAG_BYTES,
+	BACKUP_VAULT_LEASE_RAM_MB,
 	resolveVaultDirectory,
 	resolvePgDumpBinary,
 	resolvePgRestoreBinary,
 	verifyPg18BackupBinaries,
 	resolveVaultEncryptionKey,
 	resolveVaultPgPassword,
+	resolveBackupPerformanceTuning,
 	listVaultBackups,
 	pruneVaultBackups,
 	triggerApiBackup,

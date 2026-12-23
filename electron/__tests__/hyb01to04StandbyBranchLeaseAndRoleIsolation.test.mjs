@@ -15,7 +15,14 @@ import {
 import {
 	ensureClinicLanTlsFiles,
 	generateIosMobileConfigProfile,
+	generateLocalClinicCa,
+	issueLanLeafCertificate,
+	loadTrustedLanCaCert,
+	saveTrustedLanCaCert,
+	verifyCertificateAgainstTrustedCa,
 } from "../src/lanTlsAndDiscovery.cjs";
+import desktopMain from "../main.cjs";
+import { resolveConfiguredClinicServerUrl } from "../src/lanBeaconDesktopBridge.cjs";
 import { ElectronResourceLeaseArbitrator } from "../src/resourceLeaseArbitrator.cjs";
 import { resolveApiBaseUrl } from "../src/supervisorRuntimeHelpers.cjs";
 import {
@@ -443,5 +450,119 @@ describe("HYB-GAP-3 & HYB-GAP-4 — 4-Role Isolation, LAN HTTPS :4443, Warm Stan
 		assert.equal(receivedSettlePayloads.length, 1);
 		assert.deepEqual(receivedSettlePayloads[0].settledMutationIds, ["mut-spend-001"]);
 		assert.equal(daemon.getLeaseStatus().pendingSettlementsCount, 0);
+	});
+
+	it("6. Local Root CA pinning verifies clinic leaf cert (dente.local & LAN IPv4), rejects foreign self-signed cert & mismatched fingerprint, and wires workstation.json clinicServerUrl", async () => {
+		const clientDir = makeTempDir("dente-hyb-client-ca-");
+		const clinicCa = generateLocalClinicCa("DENTE Clinic Local Root CA");
+		const clinicLeaf = issueLanLeafCertificate({
+			caCertPem: clinicCa.caCertPem,
+			caKeyPem: clinicCa.caKeyPem,
+			clinicHex: "cafe01",
+			lanIps: ["192.168.1.50"],
+		});
+		const attackerCa = generateLocalClinicCa("Rogue Evil Root CA");
+		const attackerLeaf = issueLanLeafCertificate({
+			caCertPem: attackerCa.caCertPem,
+			caKeyPem: attackerCa.caKeyPem,
+			clinicHex: "cafe01",
+			lanIps: ["192.168.1.50"],
+		});
+
+		// Reject tampered fingerprint before persisting
+		const badFp = saveTrustedLanCaCert({
+			userDataDir: clientDir,
+			caCertPem: clinicCa.caCertPem,
+			expectedFingerprintSha256: "f".repeat(64),
+		});
+		assert.equal(badFp.ok, false);
+		assert.equal(badFp.code, "CA_FINGERPRINT_MISMATCH");
+
+		// Reject non-CA leaf cert passed as root CA
+		const leafAsCa = saveTrustedLanCaCert({
+			userDataDir: clientDir,
+			caCertPem: clinicLeaf.certPem,
+		});
+		assert.equal(leafAsCa.ok, false);
+		assert.equal(leafAsCa.code, "NOT_A_CA_CERTIFICATE");
+
+		// Valid CA persists cleanly and reloads from disk
+		const savedCa = saveTrustedLanCaCert({
+			userDataDir: clientDir,
+			caCertPem: clinicCa.caCertPem,
+			expectedFingerprintSha256: clinicCa.caFingerprintSha256,
+		});
+		assert.equal(savedCa.ok, true);
+		const reloaded = loadTrustedLanCaCert(clientDir);
+		assert.equal(reloaded?.caFingerprintSha256, clinicCa.caFingerprintSha256);
+
+		// Verify proc: accepts clinic leaf on both dente.local and direct IPv4 192.168.1.50
+		const verifyProc = desktopMain.createLanCertificateVerifyProc({
+			getTrustedCaPemFn: () => reloaded.caCertPem,
+		});
+		const runVerify = (req) =>
+			new Promise((resolve) => {
+				verifyProc(req, (code) => resolve(code));
+			});
+
+		assert.equal(
+			await runVerify({
+				hostname: "192.168.1.50",
+				verificationResult: "net::ERR_CERT_AUTHORITY_INVALID",
+				errorCode: -202,
+				certificate: { data: clinicLeaf.certPem },
+			}),
+			0,
+		);
+		assert.equal(
+			await runVerify({
+				hostname: "dente.local",
+				verificationResult: "net::ERR_CERT_AUTHORITY_INVALID",
+				errorCode: -202,
+				certificate: { data: clinicLeaf.certPem },
+			}),
+			0,
+		);
+
+		// Foreign self-signed certificate MUST be rejected (-2)
+		assert.equal(
+			await runVerify({
+				hostname: "192.168.1.50",
+				verificationResult: "net::ERR_CERT_AUTHORITY_INVALID",
+				errorCode: -202,
+				certificate: { data: attackerLeaf.certPem },
+			}),
+			-2,
+		);
+
+		// IP mismatch outside SAN MUST be rejected (-2)
+		assert.equal(
+			await runVerify({
+				hostname: "192.168.1.99",
+				verificationResult: "net::ERR_CERT_AUTHORITY_INVALID",
+				errorCode: -202,
+				certificate: { data: clinicLeaf.certPem },
+			}),
+			-2,
+		);
+
+		// Direct helper check for SAN mismatch
+		const sanFail = verifyCertificateAgainstTrustedCa({
+			leafCertPem: clinicLeaf.certPem,
+			trustedCaCertPem: reloaded.caCertPem,
+			hostname: "10.0.0.99",
+		});
+		assert.equal(sanFail.trusted, false);
+		assert.equal(sanFail.reason, "hostname_or_ip_san_mismatch");
+
+		// resolveConfiguredClinicServerUrl respects workstationConfig.clinicServerUrl for client_workstation & cloud_saas
+		assert.equal(
+			resolveConfiguredClinicServerUrl({}, { clinicServerUrl: "https://192.168.1.50:4443" }),
+			"https://192.168.1.50:4443",
+		);
+		assert.equal(
+			resolveConfiguredClinicServerUrl({}, { clinicServerUrl: "https://clinic.dentecrm.ru/app" }),
+			"https://clinic.dentecrm.ru",
+		);
 	});
 });

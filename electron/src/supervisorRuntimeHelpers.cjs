@@ -170,10 +170,11 @@ function writeRuntimeConfig(runtimeConfigPath, patch) {
 
 function resolveApiBaseUrl(options = {}, runtimeConfig = {}) {
 	if (options.apiBaseUrl) return String(options.apiBaseUrl).replace(/\/+$/, "");
-	const clinicUrl = resolveConfiguredClinicServerUrl(runtimeConfig);
+	const clinicUrl = resolveConfiguredClinicServerUrl(runtimeConfig, options.workstationConfig || null);
 	if (clinicUrl) return clinicUrl;
 	const effectiveRole =
 		options.nodeRole ||
+		options.workstationConfig?.nodeRole ||
 		runtimeConfig.nodeRole ||
 		process.env.DENTE_NODE_ROLE ||
 		null;
@@ -325,7 +326,7 @@ async function startLoopbackHttpServerLifecycle(options = {}, ctx) {
 	const server = createLoopbackServer({
 		webDistDir,
 		getApiBaseUrl: () => supervisorState.apiBaseUrl || apiBaseUrl,
-		getCaCertPem: () => supervisorState.lanTls?.caCertPem || null,
+		getCaCertPem: () => supervisorState.trustedLanCaPem || supervisorState.lanTls?.caCertPem || null,
 		getAttestationSecret: () => supervisorState.desktopAttestationSecret || null,
 	});
 
@@ -390,7 +391,8 @@ async function collectLocalServerStatus(options = {}, ctx) {
 	const pgHost = options.pgHost || process.env.DENTE_PG_HOST || "127.0.0.1";
 	const pgPort = Number.parseInt(String(options.pgPort || process.env.DENTE_PG_PORT || "5432"), 10) || 5432;
 	const apiBaseUrl = options.apiBaseUrl || supervisorState.apiBaseUrl || resolveApiBaseUrl(options);
-	const healthProbeOpts = supervisorState.lanTls?.caCertPem ? { caCertPem: supervisorState.lanTls.caCertPem } : {};
+	const effectiveCaPem = supervisorState.trustedLanCaPem || supervisorState.lanTls?.caCertPem || null;
+	const healthProbeOpts = effectiveCaPem ? { caCertPem: effectiveCaPem } : {};
 	const [pgProbe, apiProbe, pgDirInfo] = await Promise.all([
 		probePostgresTcpSocket(pgHost, pgPort, 250),
 		probeApiHealth(apiBaseUrl, 400, healthProbeOpts),

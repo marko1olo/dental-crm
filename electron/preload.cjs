@@ -163,6 +163,8 @@ contextBridge.exposeInMainWorld("denteDesktopNative", {
 		await ipcRenderer.invoke("dente:acquire-resource-lease", params),
 	ensureLanTlsMaterial: async (params) =>
 		await ipcRenderer.invoke("dente:ensure-lan-tls", params),
+	trustLanCaCertificate: async (params) =>
+		await ipcRenderer.invoke("dente:trust-lan-ca", params),
 	warmStandbyGetStatus: async () =>
 		await ipcRenderer.invoke("dente:warm-standby-status"),
 	warmStandbySyncNow: async (params) =>

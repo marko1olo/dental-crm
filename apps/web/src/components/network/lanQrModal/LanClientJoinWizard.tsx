@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { buildCanonicalLanHttpsOrigin, CANONICAL_LAN_PIN_LENGTH } from "@dental/shared";
+import { buildCanonicalLanHttpsOrigin, CANONICAL_LAN_PIN_LENGTH, normalizeLanServerOrigin } from "@dental/shared";
 import { AlertCircle, CheckCircle2, RefreshCw, Search, Server, ShieldCheck } from "lucide-react";
 import { DenteButton, DenteInput, DenteSegmented } from "../../ui";
 import type { DeviceRole } from "../lanQrEngine";
@@ -8,6 +8,7 @@ import { type DiscoveredServerOption, discoverLanServerOptions, submitAutoJoinPi
 export interface LanClientJoinWizardProps {
 	readonly initialOrigin?: string | undefined;
 	readonly initialRole?: DeviceRole | undefined;
+	readonly initialDiscoveredServers?: readonly DiscoveredServerOption[] | undefined;
 	readonly onConnected?: ((origin: string) => void) | undefined;
 	readonly onOpenDiagnostics?: (() => void) | undefined;
 }
@@ -17,11 +18,14 @@ const CANONICAL_DEFAULT_LAN_ORIGIN = buildCanonicalLanHttpsOrigin({ preferLocalM
 export const LanClientJoinWizard: React.FC<LanClientJoinWizardProps> = ({
 	initialOrigin,
 	initialRole = "doctor",
+	initialDiscoveredServers,
 	onConnected,
 	onOpenDiagnostics,
 }) => {
 	const defaultOrigin = initialOrigin || CANONICAL_DEFAULT_LAN_ORIGIN;
-	const [servers, setServers] = useState<DiscoveredServerOption[]>([]);
+	const [servers, setServers] = useState<DiscoveredServerOption[]>(() =>
+		initialDiscoveredServers ? [...initialDiscoveredServers] : [],
+	);
 	const [serverAddress, setServerAddress] = useState(defaultOrigin);
 	const [pin, setPin] = useState("");
 	const [role, setRole] = useState<DeviceRole>(initialRole);
@@ -30,15 +34,36 @@ export const LanClientJoinWizard: React.FC<LanClientJoinWizardProps> = ({
 	const [errorMsg, setErrorMsg] = useState<string | null>(null);
 	const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-	const scanServers = useCallback(async () => {
+	useEffect(() => {
+		if (initialDiscoveredServers && initialDiscoveredServers.length > 0) {
+			setServers([...initialDiscoveredServers]);
+			if (!initialOrigin && initialDiscoveredServers[0]) {
+				setServerAddress(initialDiscoveredServers[0].origin);
+			}
+		}
+	}, [initialDiscoveredServers, initialOrigin]);
+
+	useEffect(() => {
+		if (initialOrigin) {
+			setServerAddress(initialOrigin);
+		}
+	}, [initialOrigin]);
+
+	const scanServers = useCallback(async (signal?: AbortSignal) => {
 		setScanning(true);
-		const found = await discoverLanServerOptions();
+		const found = await discoverLanServerOptions({ timeoutMs: 1800, signal });
+		if (signal?.aborted) return;
 		setServers(found);
 		if (found[0]) setServerAddress(found[0].origin);
 		setScanning(false);
 	}, []);
 
-	useEffect(() => { void scanServers(); }, [scanServers]);
+	useEffect(() => {
+		if (initialDiscoveredServers && initialDiscoveredServers.length > 0) return;
+		const controller = new AbortController();
+		void scanServers(controller.signal);
+		return () => controller.abort();
+	}, [scanServers, initialDiscoveredServers]);
 
 	const handleJoin = async () => {
 		const cleanPin = pin.replace(/\D/g, "");
@@ -48,14 +73,26 @@ export const LanClientJoinWizard: React.FC<LanClientJoinWizardProps> = ({
 		}
 		setSubmitting(true);
 		setErrorMsg(null);
-		const res = await submitAutoJoinPin(serverAddress, cleanPin, role);
+		const matchedServer = servers.find((s) => s.origin === serverAddress);
+		const fallbackOrigins: string[] = [];
+		if (matchedServer?.fallbackIpOrigin) {
+			fallbackOrigins.push(matchedServer.fallbackIpOrigin);
+		}
+		for (const srv of servers) {
+			if (srv.fallbackIpOrigin && !fallbackOrigins.includes(srv.fallbackIpOrigin)) {
+				fallbackOrigins.push(srv.fallbackIpOrigin);
+			}
+		}
+		const res = await submitAutoJoinPin(serverAddress, cleanPin, role, { fallbackOrigins });
 		setSubmitting(false);
 		if (!res.ok) {
 			setErrorMsg(res.message || "Не удалось подключиться к главному компьютеру клиники.");
 			return;
 		}
+		const finalOrigin = res.resolvedOrigin || normalizeLanServerOrigin(serverAddress);
+		setServerAddress(finalOrigin);
 		setSuccessMsg("Компьютер подключён к серверу клиники");
-		onConnected?.(serverAddress);
+		onConnected?.(finalOrigin);
 	};
 
 	return (

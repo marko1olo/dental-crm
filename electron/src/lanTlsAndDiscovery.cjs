@@ -14,7 +14,10 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { createDesktopLogger } = require("./desktopLogger.cjs");
 const { readJsonDurableSync, writeJsonDurableSync } = require("./zeroBrickFleetGuard.cjs");
+
+const logger = createDesktopLogger("LanTlsAndDiscovery");
 
 const DEFAULT_LAN_HTTPS_PORT = 4443;
 const CANONICAL_LAN_MDNS_HOST = "dente.local";
@@ -478,10 +481,143 @@ function generateIosMobileConfigProfile({
 	].join("\n");
 }
 
+const TRUSTED_LAN_CA_FILE_NAME = "trusted-lan-ca.pem";
+
+function resolveTrustedLanCaPath(userDataDir) {
+	if (!userDataDir || typeof userDataDir !== "string") {
+		throw new Error("userDataDir is required for trusted LAN CA storage");
+	}
+	return path.join(path.resolve(userDataDir), "lan-tls", TRUSTED_LAN_CA_FILE_NAME);
+}
+
+/**
+ * Validates and durably persists a clinic Local Root CA certificate on a client workstation.
+ * Rejects malformed PEMs and fingerprint mismatches so a MITM cannot inject a rogue CA.
+ */
+function saveTrustedLanCaCert({ userDataDir, caCertPem, expectedFingerprintSha256 = null } = {}) {
+	const rawPem = typeof caCertPem === "string" ? caCertPem.trim() : "";
+	if (!rawPem.includes("-----BEGIN CERTIFICATE-----")) {
+		return { ok: false, code: "INVALID_CA_PEM", error: "Передан некорректный сертификат локальной сети." };
+	}
+	let x509;
+	try {
+		x509 = new crypto.X509Certificate(rawPem);
+	} catch (err) {
+		return {
+			ok: false,
+			code: "INVALID_CA_X509",
+			error: err instanceof Error ? err.message : String(err),
+		};
+	}
+	if (!x509.ca) {
+		return { ok: false, code: "NOT_A_CA_CERTIFICATE", error: "Сертификат не является корневым центром сертификации (CA)." };
+	}
+	const actualFingerprint = crypto.createHash("sha256").update(x509.raw).digest("hex");
+	const expectedClean =
+		typeof expectedFingerprintSha256 === "string" && expectedFingerprintSha256.trim()
+			? expectedFingerprintSha256.trim().toLowerCase().replace(/:/g, "")
+			: null;
+	if (expectedClean && expectedClean !== actualFingerprint) {
+		return {
+			ok: false,
+			code: "CA_FINGERPRINT_MISMATCH",
+			error: `Отпечаток сертификата не совпадает (ожидался ${expectedClean.slice(0, 12)}..., получен ${actualFingerprint.slice(0, 12)}...).`,
+		};
+	}
+	const normalizedPem = pemFromDer("CERTIFICATE", x509.raw);
+	const caPath = resolveTrustedLanCaPath(userDataDir);
+	writePemDurableSync(caPath, normalizedPem, 0o644);
+	return {
+		ok: true,
+		caPath,
+		caCertPem: normalizedPem,
+		caFingerprintSha256: actualFingerprint,
+		subject: x509.subject,
+	};
+}
+
+function loadTrustedLanCaCert(userDataDir) {
+	if (!userDataDir || typeof userDataDir !== "string") return null;
+	const tlsDir = path.join(path.resolve(userDataDir), "lan-tls");
+	const candidates = [
+		path.join(tlsDir, TRUSTED_LAN_CA_FILE_NAME),
+		path.join(tlsDir, "ca-cert.pem"),
+	];
+	for (const candidatePath of candidates) {
+		if (!fs.existsSync(candidatePath)) continue;
+		try {
+			const pem = fs.readFileSync(candidatePath, "utf8");
+			const x509 = new crypto.X509Certificate(pem);
+			if (!x509.ca) continue;
+			return {
+				caPath: candidatePath,
+				caCertPem: pem,
+				caFingerprintSha256: crypto.createHash("sha256").update(x509.raw).digest("hex"),
+			};
+		} catch (err) {
+			logger.warn("Skipped invalid trusted LAN CA candidate", {
+				candidatePath,
+				error: err instanceof Error ? err.message : String(err),
+			});
+		}
+	}
+	return null;
+}
+
+/**
+ * Cryptographically verifies whether a presented leaf certificate was issued by the pinned
+ * clinic Local Root CA and matches the target hostname/IP. Strictly rejects foreign self-signed certs.
+ */
+function verifyCertificateAgainstTrustedCa({
+	leafCertPem,
+	trustedCaCertPem,
+	hostname = "",
+	nowMs = Date.now(),
+} = {}) {
+	if (!leafCertPem || !trustedCaCertPem) {
+		return { trusted: false, reason: "missing_certificate_material" };
+	}
+	try {
+		const leaf = new crypto.X509Certificate(leafCertPem);
+		const ca = new crypto.X509Certificate(trustedCaCertPem);
+		if (!ca.ca) {
+			return { trusted: false, reason: "trusted_root_not_ca" };
+		}
+		const validFrom = Date.parse(leaf.validFrom);
+		const validTo = Date.parse(leaf.validTo);
+		if (!Number.isFinite(validFrom) || !Number.isFinite(validTo) || nowMs < validFrom || nowMs > validTo) {
+			return { trusted: false, reason: "leaf_certificate_expired_or_not_yet_valid" };
+		}
+		const caValidFrom = Date.parse(ca.validFrom);
+		const caValidTo = Date.parse(ca.validTo);
+		if (!Number.isFinite(caValidFrom) || !Number.isFinite(caValidTo) || nowMs < caValidFrom || nowMs > caValidTo) {
+			return { trusted: false, reason: "ca_certificate_expired" };
+		}
+		if (!leaf.verify(ca.publicKey)) {
+			return { trusted: false, reason: "signature_not_signed_by_clinic_ca" };
+		}
+		const cleanHost = String(hostname || "").trim().toLowerCase().replace(/^\[|\]$/g, "");
+		if (cleanHost) {
+			const isIpv4 = /^\d{1,3}(\.\d{1,3}){3}$/.test(cleanHost);
+			const matched = isIpv4 ? Boolean(leaf.checkIP(cleanHost)) : Boolean(leaf.checkHost(cleanHost));
+			if (!matched) {
+				return { trusted: false, reason: "hostname_or_ip_san_mismatch" };
+			}
+		}
+		return { trusted: true, reason: "verified_by_clinic_local_ca" };
+	} catch (err) {
+		return {
+			trusted: false,
+			reason: err instanceof Error ? err.message : String(err),
+		};
+	}
+}
+
 module.exports = {
 	DEFAULT_LAN_HTTPS_PORT,
 	CANONICAL_LAN_MDNS_HOST,
 	CANONICAL_LAN_DNS_SUFFIX,
+	TRUSTED_LAN_CA_FILE_NAME,
 	isRfc1918Ipv4,
 	getActiveLanIpv4Addresses,
 	computeCaFingerprintSha256,
@@ -490,4 +626,8 @@ module.exports = {
 	needsSanCertificateRefresh,
 	ensureClinicLanTlsFiles,
 	generateIosMobileConfigProfile,
+	resolveTrustedLanCaPath,
+	saveTrustedLanCaCert,
+	loadTrustedLanCaCert,
+	verifyCertificateAgainstTrustedCa,
 };

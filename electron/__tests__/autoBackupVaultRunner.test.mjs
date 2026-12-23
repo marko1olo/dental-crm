@@ -8,6 +8,11 @@ import path from "node:path";
 import test from "node:test";
 import zlib from "node:zlib";
 import autoBackupVaultRunner from "../src/autoBackupVaultRunner.cjs";
+import pg18Manager from "../src/pg18ProcessManager.cjs";
+import {
+	ElectronResourceLeaseArbitrator,
+	resolveMemoryGovernorProfile,
+} from "../src/resourceLeaseArbitrator.cjs";
 
 test("autoBackupVaultRunner fails closed without CLINIC_ENCRYPTION_KEY and never emits plaintext .sql.gz", async () => {
 	const vaultRoot = fs.mkdtempSync(path.join(os.tmpdir(), "dente-vault-nokey-"));
@@ -138,5 +143,84 @@ test("triggerApiBackup and runVaultBackupCycle call /api/settings/backup/create 
 		assert.equal(received[1].url, "/api/settings/backup/create");
 	} finally {
 		await new Promise((r) => srv.close(r));
+	}
+});
+
+test("G-08 4GB RAM Tier 0 Potato: PG18 dente-hdd.conf writes 128MB/15, backup uses gzip level 1 + <=15 MB/s throttle & defers to KKT/STT arbitrator", async () => {
+	const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "dente-g08-potato-"));
+	const pgDataDir = path.join(tmpRoot, "pgdata");
+	const fakeDumpScript = path.join(tmpRoot, "mock_pg_dump.cjs");
+	fs.writeFileSync(fakeDumpScript, 'process.stdout.write("SELECT 1;\\n");\n', "utf8");
+
+	try {
+		const potatoProfile = resolveMemoryGovernorProfile({
+			totalMemoryBytes: 4 * 1024 * 1024 * 1024,
+			env: {},
+		});
+		assert.equal(potatoProfile.tier, "potato");
+		assert.equal(potatoProfile.apiMaxOldSpaceMb, 640);
+		assert.equal(potatoProfile.pg.sharedBuffers, "128MB");
+		assert.equal(potatoProfile.pg.maxConnections, 15);
+
+		const confPath = pg18Manager.applyHddPostgresConfig(pgDataDir, {
+			port: 5432,
+			host: "127.0.0.1",
+			memoryTier: potatoProfile.tier,
+			sharedBuffers: potatoProfile.pg.sharedBuffers,
+			maxConnections: potatoProfile.pg.maxConnections,
+			maintenanceWorkMem: potatoProfile.pg.maintenanceWorkMem,
+			workMem: potatoProfile.pg.workMem,
+			effectiveCacheSize: potatoProfile.pg.effectiveCacheSize,
+			walBuffers: potatoProfile.pg.walBuffers,
+		});
+		const confSettings = new Map();
+		for (const rawLine of fs.readFileSync(confPath, "utf8").split(/\r?\n/)) {
+			const line = rawLine.trim();
+			if (!line || line.startsWith("#")) continue;
+			const sep = line.indexOf("=");
+			if (sep <= 0) continue;
+			confSettings.set(line.slice(0, sep).trim(), line.slice(sep + 1).trim());
+		}
+		assert.equal(confSettings.get("shared_buffers"), "128MB");
+		assert.equal(confSettings.get("max_connections"), "15");
+		assert.notEqual(confSettings.get("shared_buffers"), "256MB");
+		assert.notEqual(confSettings.get("max_connections"), "25");
+
+		const arbitrator = new ElectronResourceLeaseArbitrator(400);
+		const kktLease = arbitrator.acquire({ workload: "kkt_fiscal", holderId: "kkt-0", requestedRamMb: 64 });
+		const sttLease = arbitrator.acquire({ workload: "stt_on_device", holderId: "stt-0", requestedRamMb: 320 });
+		assert.equal(kktLease.granted, true);
+		assert.equal(sttLease.granted, true);
+
+		// While Priority 0 KKT + Priority 2 STT hold RAM pool, backup MUST defer cleanly
+		const deferred = await autoBackupVaultRunner.runPgDumpStreamBackup({
+			vaultDir: path.join(tmpRoot, "vault"),
+			memoryProfile: potatoProfile,
+			resourceArbitrator: arbitrator,
+			pgDumpPath: process.execPath,
+			spawnFn: (_bin, _args, opts) => spawn(process.execPath, [fakeDumpScript], opts),
+			encryptionKey: "0123456789abcdef0123456789abcdef",
+		});
+		assert.equal(deferred.success, false);
+		assert.equal(deferred.paused, true);
+		assert.equal(deferred.reason, "denied_higher_priority_active");
+
+		// Once STT finishes, throttled backup succeeds with gzip level 1 and <= 15 MB/s
+		arbitrator.release(sttLease.lease.leaseId);
+		const okRes = await autoBackupVaultRunner.runPgDumpStreamBackup({
+			vaultDir: path.join(tmpRoot, "vault"),
+			memoryProfile: potatoProfile,
+			resourceArbitrator: arbitrator,
+			pgDumpPath: process.execPath,
+			spawnFn: (_bin, _args, opts) => spawn(process.execPath, [fakeDumpScript], opts),
+			encryptionKey: "0123456789abcdef0123456789abcdef",
+		});
+		assert.equal(okRes.success, true, okRes.error);
+		assert.equal(okRes.memoryTier, "potato");
+		assert.equal(okRes.gzipLevel, 1);
+		assert.ok(okRes.throttleBytesPerSec <= 15 * 1024 * 1024);
+		assert.equal(arbitrator.getSnapshot().activeLeases.some((l) => l.workload === "backup_vault"), false);
+	} finally {
+		fs.rmSync(tmpRoot, { recursive: true, force: true });
 	}
 });

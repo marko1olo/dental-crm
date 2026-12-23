@@ -17,6 +17,8 @@ import {
 	saveTopologyProfile,
 	syncTopologyProfileFromDesktopIdentity,
 } from "../onboarding/preLoginTopologyStorage";
+import { submitAutoJoinPin } from "../../../components/network/lanQrModal/lanConnectionHelpers";
+import { fetchDesktopWarmStandbyStatus } from "../../../native/workstation/workstationStandbyAndLeaseClient";
 import { BranchOfflineLeaseAndStandbyCard } from "../sections/data/BranchOfflineLeaseAndStandbyCard";
 import type {
 	ActiveBranchLeasesPayload,
@@ -256,17 +258,50 @@ describe("HYB-01 & HYB-03 & H-60 UI 6G Render Inquisition", () => {
 		expect(html).not.toContain("http://192.168.1.100:4100");
 	});
 
-	it("3. PreLoginTopologyStep in cloud_hybrid mode exposes branch cache toggle without dev jargon", () => {
+	it("3. PreLoginTopologyStep in cloud_hybrid mode exposes cloud URL input and branch cache toggle without dev jargon", () => {
 		const html = renderToStaticMarkup(
 			<PreLoginTopologyStep initialMode="cloud_hybrid" onComplete={() => {}} />,
 		);
 
 		expect(html).toContain('data-testid="prelogin-topology-branch-cache-box"');
+		expect(html).toContain('data-testid="prelogin-cloud-server-url-input"');
+		expect(html).toContain("https://app.dentecrm.ru");
 		expect(html).toContain('data-testid="prelogin-topology-branch-cache-toggle"');
 		expect(html).toContain("Локальный резерв: включён");
 		expect(html).not.toContain("буфер");
 		expect(html).not.toContain("SQLite");
 		expect(html).not.toContain("0334");
+	});
+
+	it("3b. 08V §1.1: PreLoginTopologyStep shows anti-duplicate-DB LAN banner when clinic server is detected", () => {
+		const detected = [
+			{
+				label: "Главный компьютер клиники (192.168.1.50)",
+				origin: "https://dente.local:4443",
+				fallbackIpOrigin: "https://192.168.1.50:4443",
+				address: "192.168.1.50",
+			},
+		];
+		const soloHtml = renderToStaticMarkup(
+			<PreLoginTopologyStep
+				initialMode="solo_local"
+				initialDetectedLanServers={detected}
+				onComplete={() => {}}
+			/>,
+		);
+		expect(soloHtml).toContain('data-testid="prelogin-topology-lan-detected-banner"');
+		expect(soloHtml).toContain("В сети клиники уже работает главный компьютер");
+		expect(soloHtml).toContain("Подключить этот кабинет");
+
+		// Banner disappears once user switches to lan_client
+		const clientHtml = renderToStaticMarkup(
+			<PreLoginTopologyStep
+				initialMode="lan_client"
+				initialDetectedLanServers={detected}
+				onComplete={() => {}}
+			/>,
+		);
+		expect(clientHtml).not.toContain('data-testid="prelogin-topology-lan-detected-banner"');
 	});
 
 	it("4. AuthHub exposes Pre-Login topology selector button before sign-in", () => {
@@ -429,5 +464,72 @@ describe("HYB-01 & HYB-03 & H-60 UI 6G Render Inquisition", () => {
 		expect(html).not.toContain("DENTETB2");
 		expect(html).not.toContain("SHA-256");
 		expect(html).not.toContain("fencingEpoch");
+	});
+
+	it("10. submitAutoJoinPin falls back from dente.local to direct LAN IPv4 on Windows without Bonjour and pins Local Root CA", async () => {
+		const calls: string[] = [];
+		const trustedCalls: Array<{ caCertPem: string; expectedFingerprintSha256?: string | null | undefined }> = [];
+		const prevFetch = globalThis.fetch;
+		globalThis.fetch = (async (input: RequestInfo | URL) => {
+			const url = String(input);
+			calls.push(url);
+			if (url.startsWith("https://dente.local:4443")) {
+				throw new TypeError("getaddrinfo ENOTFOUND dente.local");
+			}
+			return new Response(
+				JSON.stringify({
+					ok: true,
+					clinicToken: "tok-lan-joined-01",
+					caCertPem: "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n",
+					caFingerprintSha256: "b".repeat(64),
+					join: { clinicToken: "tok-lan-joined-01", meshToken: "mesh-tok-01" },
+				}),
+				{ status: 200, headers: { "Content-Type": "application/json" } },
+			);
+		}) as typeof fetch;
+
+		const restore = setGlobalWindowBridge(
+			createTestDesktopBridge({
+				trustLanCaCertificate: async (params) => {
+					trustedCalls.push(params);
+					return { ok: true, caFingerprintSha256: "b".repeat(64) };
+				},
+			}),
+		);
+
+		try {
+			const res = await submitAutoJoinPin("https://dente.local:4443", "482910", "doctor", {
+				fallbackOrigins: ["https://192.168.1.50:4443"],
+			});
+			expect(res.ok).toBe(true);
+			expect(res.usedIpFallback).toBe(true);
+			expect(res.caTrusted).toBe(true);
+			expect(res.resolvedOrigin).toBe("https://192.168.1.50:4443");
+			expect(calls).toEqual([
+				"https://dente.local:4443/api/network/mesh/auto-join/verify",
+				"https://192.168.1.50:4443/api/network/mesh/auto-join/verify",
+			]);
+			expect(trustedCalls.length).toBe(1);
+			expect(trustedCalls[0]?.expectedFingerprintSha256).toBe("b".repeat(64));
+		} finally {
+			globalThis.fetch = prevFetch;
+			restore();
+		}
+
+		// Verify fenced_split_brain status from WarmLanStandbyDaemon is accepted by Zod schema
+		const restoreStandby = setGlobalWindowBridge(
+			createTestDesktopBridge({
+				warmStandbyGetStatus: async () => ({
+					...SAMPLE_DESKTOP_STANDBY,
+					roleStatus: "fenced_split_brain",
+				}),
+			}),
+		);
+		try {
+			const fencedStatus = await fetchDesktopWarmStandbyStatus();
+			expect(fencedStatus?.roleStatus).toBe("fenced_split_brain");
+		} finally {
+			restoreStandby();
+		}
 	});
 });

@@ -137,6 +137,13 @@ test("Wave S5-A Electron Preload exposes 1:1 parity for all ipcHandlers.cjs chan
 		assert.equal(tlsInfo.httpsPort, 4443);
 		assert.equal(tlsInfo.mdnsOrigin, "https://dente.local:4443");
 		assert.equal(tlsInfo.lanOrigin, "https://server.a1b2c3.lan.dentecrm.ru:4443");
+		const trustRes = await exposedApi.trustLanCaCertificate({
+			caCertPem: tlsInfo.caCertPem,
+			expectedFingerprintSha256: tlsInfo.caFingerprintSha256,
+			serverOrigin: "https://192.168.10.20:4443",
+		});
+		assert.equal(trustRes.ok, true);
+		assert.equal(trustRes.caFingerprintSha256, tlsInfo.caFingerprintSha256);
 		const standbyStatus = await exposedApi.warmStandbyGetStatus();
 		assert.equal(standbyStatus.fencingEpoch, 1);
 		const standbySyncRes = await exposedApi.warmStandbySyncNow({});
@@ -184,6 +191,7 @@ test("Wave S5-A Electron Preload exposes 1:1 parity for all ipcHandlers.cjs chan
 			"dente:get-stt-storage-info",
 			"dente:trigger-ai-manifest-sync",
 			"dente:ensure-lan-tls",
+			"dente:trust-lan-ca",
 			"dente:warm-standby-status",
 			"dente:warm-standby-sync-now",
 			"dente:warm-standby-promote",

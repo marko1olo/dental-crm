@@ -66,6 +66,7 @@ const desktopWarmStandbyStatusSchema = z
 			"paused_for_priority_workload",
 			"error",
 			"promoted_main_host",
+			"fenced_split_brain",
 		]),
 		primaryServerUrl: z.string().nullable(),
 		fencingEpoch: z.number(),

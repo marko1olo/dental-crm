@@ -1,3 +1,4 @@
+import * as crypto from "node:crypto";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { lanMeshRoleSchema, lanPairingPinSchema } from "@dental/shared";
@@ -5,15 +6,26 @@ import {
 	definePublicRoute,
 	defineStreamRoute,
 } from "../../core/routeFactories.js";
+import { authTokenSecret } from "../../security/authSecret.js";
 import { getRequestIdentity } from "../../security/identity.js";
-import { browseMdnsDenteServers } from "../../services/lanDiscoveryService.js";
 import {
+	browseMdnsDenteServers,
+	getLanServerDiscoveryMetadata,
+} from "../../services/lanDiscoveryService.js";
+import {
+	findActiveAutoJoinOrgByPin,
 	getLanMeshAutoJoinServiceForOrg,
+	getSingleActiveAutoJoinOrgId,
 	hasLanMeshAutoJoinServiceForOrg,
 } from "../../services/lanMeshAutoJoinService.js";
 import { getLanMeshService } from "../../services/lanMeshService.js";
+import { signToken } from "../../utils/cryptoHelper.js";
+import { resolveLanCaCertificateMaterial } from "./lanCaRoutes.js";
 import {
 	checkAutoJoinRouteRateLimit,
+	consumeActivePairingEntry,
+	findActivePairingEntryByPin,
+	hasActivePairingNonceForOrg,
 	isPrivateOrLoopbackIp,
 	lanAuthOptions,
 	lanReadPermission,
@@ -200,7 +212,8 @@ export function registerLanMeshDiscoveryAndAutoJoinRoutes(app: FastifyInstance):
 					const isConfiguredLocalClinic =
 						envClinicId !== null && requestedOrgId === envClinicId;
 					const hasActivePairingSession =
-						hasLanMeshAutoJoinServiceForOrg(requestedOrgId);
+						hasLanMeshAutoJoinServiceForOrg(requestedOrgId) ||
+						hasActivePairingNonceForOrg(requestedOrgId);
 					if (!isConfiguredLocalClinic && !hasActivePairingSession) {
 						const failLimit = recordAutoJoinRouteFailure(clientIp);
 						if (failLimit.locked) {
@@ -216,6 +229,15 @@ export function registerLanMeshDiscoveryAndAutoJoinRoutes(app: FastifyInstance):
 					orgId = requestedOrgId;
 				} else if (envClinicId) {
 					orgId = envClinicId;
+				} else {
+					const matchedAutoJoinOrg = findActiveAutoJoinOrgByPin(parseRes.data.pin);
+					const matchedPairEntry = matchedAutoJoinOrg
+						? null
+						: findActivePairingEntryByPin(parseRes.data.pin);
+					orgId =
+						matchedAutoJoinOrg ??
+						matchedPairEntry?.organizationId ??
+						getSingleActiveAutoJoinOrgId();
 				}
 			}
 
@@ -231,6 +253,13 @@ export function registerLanMeshDiscoveryAndAutoJoinRoutes(app: FastifyInstance):
 				});
 			}
 
+			const caMaterial = await resolveLanCaCertificateMaterial();
+			const discoveryMetadata = getLanServerDiscoveryMetadata();
+			const caCertPem = caMaterial?.pem ?? null;
+			const caFingerprintSha256 =
+				caMaterial?.fingerprintSha256 ??
+				(process.env.DENTE_LAN_CA_FINGERPRINT?.trim() || null);
+
 			const autoJoin = getLanMeshAutoJoinServiceForOrg(orgId);
 			const joinResult = autoJoin.verifyAndJoin({
 				...parseRes.data,
@@ -238,6 +267,53 @@ export function registerLanMeshDiscoveryAndAutoJoinRoutes(app: FastifyInstance):
 			});
 
 			if (!joinResult.success) {
+				// Unified 6-digit PIN bridge: also accept an active single-use 6-digit PIN issued by
+				// GET /api/network/lan-info or POST /api/network/pair/generate for the same clinic.
+				const matchingPairEntry =
+					joinResult.error === "INVALID_PIN"
+						? findActivePairingEntryByPin(parseRes.data.pin, orgId)
+						: null;
+				if (matchingPairEntry) {
+					consumeActivePairingEntry(matchingPairEntry.nonce);
+					resetAutoJoinRouteRateLimit(clientIp);
+					autoJoin.resetAllRateLimits();
+					const assignedNodeId =
+						parseRes.data.nodeId?.trim() || `workstation-${crypto.randomUUID().slice(0, 8)}`;
+					const assignedRole = parseRes.data.role ?? matchingPairEntry.role;
+					const clinicToken = signToken(
+						{
+							organizationId: orgId,
+							role: "clinic",
+							nodeId: assignedNodeId,
+							pairedRole: assignedRole,
+							clientIp,
+						},
+						authTokenSecret(),
+						60 * 60 * 24 * 7,
+					);
+					const statusSnapshot = autoJoin.getPairingStatus();
+					return reply.send({
+						ok: true,
+						clinicToken,
+						caCertPem,
+						caFingerprintSha256,
+						lanHttpsOrigin: discoveryMetadata.lanHttpsOrigin,
+						lanMdnsOrigin: discoveryMetadata.lanMdnsOrigin,
+						join: {
+							success: true,
+							clinicId: orgId,
+							masterNodeId: statusSnapshot.masterNodeId,
+							masterIp: discoveryMetadata.primaryIp,
+							masterPort: discoveryMetadata.httpsPort,
+							assignedNodeId,
+							assignedRole,
+							clinicToken,
+							authorizedAt: new Date().toISOString(),
+							peers: [],
+						},
+					});
+				}
+
 				const failLimit = recordAutoJoinRouteFailure(clientIp);
 				const isRateLimited = joinResult.error === "RATE_LIMITED" || failLimit.locked;
 				const statusCode = isRateLimited ? 429 : 403;
@@ -260,6 +336,10 @@ export function registerLanMeshDiscoveryAndAutoJoinRoutes(app: FastifyInstance):
 			return reply.send({
 				ok: true,
 				clinicToken: joinResult.clinicToken,
+				caCertPem,
+				caFingerprintSha256,
+				lanHttpsOrigin: discoveryMetadata.lanHttpsOrigin,
+				lanMdnsOrigin: discoveryMetadata.lanMdnsOrigin,
 				join: joinResult,
 			});
 		},

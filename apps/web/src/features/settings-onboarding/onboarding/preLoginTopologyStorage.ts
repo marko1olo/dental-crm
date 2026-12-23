@@ -173,6 +173,13 @@ export async function saveTopologyProfile(
 	);
 	if (profile.serverOrigin && (input.mode === "lan_server" || input.mode === "lan_client")) {
 		safeLocalStorageSetItem("dente_lan_server_url", profile.serverOrigin, true);
+		safeLocalStorageSetItem("dente_active_api_base_url", `${profile.serverOrigin}/api`, true);
+	} else if (profile.serverOrigin && input.mode === "cloud_hybrid") {
+		safeLocalStorageRemoveItem("dente_lan_server_url");
+		safeLocalStorageSetItem("dente_active_api_base_url", `${profile.serverOrigin}/api`, true);
+	} else if (input.mode === "solo_local") {
+		safeLocalStorageRemoveItem("dente_lan_server_url");
+		safeLocalStorageRemoveItem("dente_active_api_base_url");
 	}
 
 	// Persist exact nodeRole & topologyConfigured to Electron desktop workstation.json when running inside desktop shell

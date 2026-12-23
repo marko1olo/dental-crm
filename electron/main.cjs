@@ -28,7 +28,9 @@ const {
 	startLoopbackHttpServer, stopLoopbackHttpServer, getLoopbackBaseUrl,
 	probePostgresTcpSocket, getLocalServerStatus, switchLocalDatabaseMode, stopManagedServices,
 	ensureEmbeddedBackendStarted, setStartupProgressListener, getStartupProgress,
+	getTrustedLanCaPem, readRuntimeConfig,
 } = require("./src/embeddedServerSupervisor.cjs");
+const { verifyCertificateAgainstTrustedCa } = require("./src/lanTlsAndDiscovery.cjs");
 const {
 	checkKktStatusTcpSocket, printFiscalReceiptTcpSocket, printAtol10FiscalReceipt, printShtrihMFiscalReceipt,
 } = require("./src/kktHardwareDriver.cjs");
@@ -480,6 +482,44 @@ function applyAppOriginIsolationHeaders(rawUrl, responseHeaders, allowedOrigins)
 	return nextHeaders;
 }
 
+/**
+ * Creates a Chromium `session.setCertificateVerifyProc` callback that trusts ONLY certificates
+ * cryptographically signed by the pinned clinic Local Root CA (`trusted-lan-ca.pem` / `ca-cert.pem`)
+ * when Chromium's system store rejects a LAN certificate. All foreign/self-signed certs are rejected (-2),
+ * and standard public HTTPS hosts delegate to Chromium's built-in verifier (-3).
+ */
+function createLanCertificateVerifyProc({ getTrustedCaPemFn = () => getTrustedLanCaPem(getUserDataDir()) } = {}) {
+	return (request, callback) => {
+		const verificationResult = String(request?.verificationResult || "");
+		const errorCode = Number(request?.errorCode || 0);
+		// Let Chromium's standard CA store approve already-valid public certificates untouched.
+		if (verificationResult === "net::OK" || errorCode === 0) {
+			callback(-3);
+			return;
+		}
+		const leafPem = request?.certificate?.data;
+		const trustedCaPem = typeof getTrustedCaPemFn === "function" ? getTrustedCaPemFn() : null;
+		if (!leafPem || !trustedCaPem) {
+			callback(-3);
+			return;
+		}
+		const verdict = verifyCertificateAgainstTrustedCa({
+			leafCertPem: leafPem,
+			trustedCaCertPem: trustedCaPem,
+			hostname: request?.hostname || "",
+		});
+		if (verdict.trusted) {
+			callback(0);
+			return;
+		}
+		logger.warn("Rejected untrusted TLS certificate on LAN/HTTPS connection", {
+			hostname: request?.hostname || "",
+			reason: verdict.reason,
+		});
+		callback(-2);
+	};
+}
+
 async function createWindow() {
 	if (!BrowserWindow) return;
 	const userDataDir = getUserDataDir();
@@ -531,13 +571,14 @@ async function createWindow() {
 	if (embeddedStatus?.mode === "standalone" && (!embeddedStatus.pg?.started || !embeddedStatus.api?.started)) {
 		logger.warn("Standalone embedded backend started in degraded state", embeddedStatus);
 	}
-	const loopback = await startLoopbackHttpServer({ runtimeConfigPath });
+	const loopback = await startLoopbackHttpServer({ runtimeConfigPath, workstationConfig });
 
 	if (!mainWindow || mainWindow.isDestroyed?.()) {
 		return;
 	}
 
-	const configuredClinicServerUrl = resolveConfiguredClinicServerUrl();
+	const runtimeConfig = readRuntimeConfig(runtimeConfigPath);
+	const configuredClinicServerUrl = resolveConfiguredClinicServerUrl(runtimeConfig, workstationConfig);
 	const baseWebUrl = process.env.DENTE_WEB_URL || loopback.url;
 	const targetUrl = configuredClinicServerUrl
 		? `${baseWebUrl}?clinic_server=${encodeURIComponent(configuredClinicServerUrl)}`
@@ -655,6 +696,9 @@ if (app && app.whenReady) {
 				version: app.getVersion ? app.getVersion() : "0.1.0",
 			});
 			if (session?.defaultSession) {
+				if (typeof session.defaultSession.setCertificateVerifyProc === "function") {
+					session.defaultSession.setCertificateVerifyProc(createLanCertificateVerifyProc());
+				}
 				session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
 					const responseHeaders = applyAppOriginIsolationHeaders(
 						details.url,
@@ -838,4 +882,5 @@ module.exports = {
 	initializeDesktopPidGuard,
 	startRoleBasedBackgroundServices,
 	stopDesktopBackgroundServices,
+	createLanCertificateVerifyProc,
 };

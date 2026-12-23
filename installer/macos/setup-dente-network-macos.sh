@@ -4,13 +4,14 @@
 # =============================================================================
 # This script configures and validates network accessibility for DENTE CRM on macOS:
 # 1. Audits availability of required clinic LAN ports:
-#    - TCP 4000: DENTE Web Client & Fastify REST API
-#    - TCP 4100: DENTE Real-time WebSocket Broker
-#    - UDP 5353: mDNS / Bonjour Zero-Config LAN discovery
-#    - UDP 4101: DENTE LAN Discovery Beacon (SSDP/UDP responder)
+#    - TCP 4443: DENTE Unified LAN HTTPS / WSS Gateway
+#    - UDP 5353: mDNS / Bonjour Zero-Config LAN discovery (dente.local)
+#    - UDP 4101: DENTE LAN Discovery Beacon (UDP responder)
+#    - TCP 11112: DICOM SCP Receiver (optional, CT/X-ray LAN devices)
+#    - Security audit: TCP 5432 / 5438 (PostgreSQL) MUST bind strictly to loopback
 # 2. Inspects macOS Application Firewall status (/usr/libexec/ApplicationFirewall/socketfilterfw)
-# 3. Detects physical network interfaces (en0/en1) and displays tablet pairing URLs
-# 4. Provides automated socketfilterfw rules (with sudo) or step-by-step GUI guidance
+# 3. Detects physical network interfaces (en0/en1) and displays HTTPS pairing URLs
+# 4. Provides socketfilterfw rules, macOS 15+ Local Network Permission & Local Root CA trust guidance
 # =============================================================================
 
 set -euo pipefail
@@ -74,10 +75,10 @@ check_ports() {
 
     # Array of ports: protocol, port, description
     local ports=(
-        "TCP:4000:DENTE Web Client & Fastify REST API"
-        "TCP:4100:DENTE Real-time WebSocket Broker"
+        "TCP:4443:DENTE Unified LAN HTTPS / WSS Gateway"
         "UDP:5353:mDNS / Bonjour Zero-Config LAN Discovery"
         "UDP:4101:DENTE LAN Discovery Beacon"
+        "TCP:11112:DICOM SCP Receiver (optional)"
     )
 
     for entry in "${ports[@]}"; do
@@ -98,13 +99,30 @@ check_ports() {
             proc_name="$(echo "$listener" | awk '{print $1}' | head -n 1)"
             local proc_pid
             proc_pid="$(echo "$listener" | awk '{print $2}' | head -n 1)"
-            if [[ "$proc_name" =~ (node|dente|electron) ]]; then
+            if [[ "$proc_name" =~ (node|dente|electron|DENTE) ]]; then
                 log_pass "$proto $port is currently active and bound by $proc_name (PID: $proc_pid) [DENTE active]"
             else
                 log_warn "$proto $port is occupied by another process: $proc_name (PID: $proc_pid)"
             fi
         else
             log_pass "$proto $port is free and available for DENTE CRM"
+        fi
+    done
+
+    # Security audit: PostgreSQL (5432 / 5438) MUST NOT be exposed to the clinic LAN
+    for pg_port in 5432 5438; do
+        local pg_listeners=""
+        if command -v lsof >/dev/null 2>&1; then
+            pg_listeners="$(lsof -nP -iTCP:"$pg_port" -sTCP:LISTEN 2>/dev/null | tail -n +2 || true)"
+        fi
+        if [[ -n "$pg_listeners" ]]; then
+            if echo "$pg_listeners" | grep -Eq '(\*:|0\.0\.0\.0:|\[::\]:)'; then
+                log_fail "SECURITY WARNING: TCP $pg_port (PostgreSQL) is listening on ALL interfaces! Bind strictly to 127.0.0.1 (listen_addresses = '127.0.0.1') and block $pg_port in pf/firewall."
+            else
+                log_pass "Security OK: TCP $pg_port (PostgreSQL) is bound strictly to loopback."
+            fi
+        else
+            log_pass "Security OK: TCP $pg_port (PostgreSQL) is not exposed externally."
         fi
     done
 }
@@ -126,7 +144,7 @@ check_firewall() {
     log_diag "Firewall global state: $fw_state"
 
     if echo "$fw_state" | grep -qi "disabled"; then
-        log_pass "macOS Application Firewall is DISABLED. Inbound connections on ports 4000, 4100, 5353 are permitted."
+        log_pass "macOS Application Firewall is DISABLED. Inbound connections on TCP 4443 (HTTPS/WSS), UDP 4101, UDP 5353, TCP 11112 are permitted (ensure PostgreSQL 5432/5438 stays on 127.0.0.1)."
         return
     fi
 
@@ -192,7 +210,12 @@ print_firewall_instructions() {
     printf "   и установите статус ${GREEN}«Разрешать входящие подключения»${NC}.\n\n"
     printf "Либо выполните команду в Терминале от имени суперпользователя:\n"
     printf "   ${CYAN}sudo /usr/libexec/ApplicationFirewall/socketfilterfw --add \$(which node)${NC}\n"
-    printf "   ${CYAN}sudo /usr/libexec/ApplicationFirewall/socketfilterfw --unblockapp \$(which node)${NC}\n"
+    printf "   ${CYAN}sudo /usr/libexec/ApplicationFirewall/socketfilterfw --unblockapp \$(which node)${NC}\n\n"
+    printf "Для macOS 15+ (Sequoia) дополнительно разрешите доступ к локальной сети:\n"
+    printf "   «Системные настройки» -> «Конфиденциальность и безопасность» -> «Локальная сеть»\n"
+    printf "   -> включите переключатель для DENTE CRM / браузера (Safari / Chrome).\n\n"
+    printf "Чтобы доверять локальному HTTPS-сертификату клиники (Local Root CA):\n"
+    printf "   ${CYAN}sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain \"$HOME/Library/Application Support/DenteCRM/lan-tls/ca-cert.pem\"${NC}\n"
     printf "${YELLOW}====================================================================${NC}\n\n"
 }
 
@@ -258,13 +281,14 @@ audit_lan_topology() {
     printf "${BOLD}   DENTE CLINIC LAN ACCESS URLS FOR DOCTOR / ASSISTANT TABLETS     ${NC}\n"
     printf "${BOLD}====================================================================${NC}\n"
     if [[ "$found_ip" == true && -n "$primary_ip" ]]; then
-        printf "  Primary Web Portal & Doctor UI:  ${GREEN}${BOLD}http://%s:4000${NC}\n" "$primary_ip"
-        printf "  Fastify REST API & Diagnostics:   ${GREEN}${BOLD}http://%s:4100/api/health/lan${NC}\n" "$primary_ip"
-        printf "  Real-time WebSocket Endpoint:    ${GREEN}${BOLD}ws://%s:4100/ws${NC}\n" "$primary_ip"
-        printf "  Local Workstation Access:        ${CYAN}http://localhost:4000${NC}\n"
+        printf "  Primary HTTPS / Web UI (mDNS):   ${GREEN}${BOLD}https://dente.local:4443${NC}\n"
+        printf "  Direct IPv4 HTTPS Fallback:      ${GREEN}${BOLD}https://%s:4443${NC}\n" "$primary_ip"
+        printf "  LAN Health Diagnostics:          ${GREEN}${BOLD}https://%s:4443/api/health/lan${NC}\n" "$primary_ip"
+        printf "  Real-time WebSocket Endpoint:    ${GREEN}${BOLD}wss://dente.local:4443/ws${NC}\n"
+        printf "  Local Workstation Access:        ${CYAN}https://localhost:4443${NC}\n"
     else
         log_warn "No active physical LAN IP detected. Server is running in offline localhost mode."
-        printf "  Local Workstation Access:        ${CYAN}http://localhost:4000${NC}\n"
+        printf "  Local Workstation Access:        ${CYAN}https://localhost:4443${NC}\n"
     fi
     printf "${BOLD}====================================================================${NC}\n\n"
 }

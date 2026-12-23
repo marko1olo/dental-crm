@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
 	buildCanonicalLanHttpsOrigin,
 	CLINIC_TOPOLOGY_MODE_CATALOG,
@@ -17,17 +17,44 @@ import {
 	ShieldCheck,
 } from "lucide-react";
 import { LanClientJoinWizard } from "../../../components/network/lanQrModal/LanClientJoinWizard";
-import { DenteBadge, DenteButton, DenteStatusBanner } from "../../../components/ui";
+import {
+	type DiscoveredServerOption,
+	discoverLanServerOptions,
+} from "../../../components/network/lanQrModal/lanConnectionHelpers";
+import { DenteBadge, DenteButton, DenteInput, DenteStatusBanner } from "../../../components/ui";
+import { logger } from "../../../utils/logger";
 import {
 	readSavedBranchCachePreference,
 	readSavedTopologyProfile,
 	saveTopologyProfile,
 } from "./preLoginTopologyStorage";
 
+const DEFAULT_CLOUD_SERVER_ORIGIN = "https://app.dentecrm.ru";
+
+function normalizeCloudServerOrigin(raw: string): string {
+	const trimmed = raw.trim().replace(/\/+$/, "");
+	if (!trimmed) return DEFAULT_CLOUD_SERVER_ORIGIN;
+	const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+	try {
+		const parsed = new URL(candidate);
+		if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+			return DEFAULT_CLOUD_SERVER_ORIGIN;
+		}
+		return parsed.origin;
+	} catch (err: unknown) {
+		logger.warn("[PreLoginTopologyStep] Invalid cloud server origin, using default:", {
+			raw,
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return DEFAULT_CLOUD_SERVER_ORIGIN;
+	}
+}
+
 export interface PreLoginTopologyStepProps {
 	readonly initialMode?: ClinicTopologyMode | undefined;
 	readonly initialStandbyEnabled?: boolean | undefined;
 	readonly initialBranchCacheEnabled?: boolean | undefined;
+	readonly initialDetectedLanServers?: readonly DiscoveredServerOption[] | undefined;
 	readonly onComplete: (profile: PreLoginTopologyProfile) => void;
 	readonly onBack?: (() => void) | undefined;
 	readonly compact?: boolean | undefined;
@@ -44,6 +71,7 @@ export const PreLoginTopologyStep: React.FC<PreLoginTopologyStepProps> = ({
 	initialMode,
 	initialStandbyEnabled,
 	initialBranchCacheEnabled,
+	initialDetectedLanServers,
 	onComplete,
 	onBack,
 	compact = false,
@@ -62,25 +90,49 @@ export const PreLoginTopologyStep: React.FC<PreLoginTopologyStepProps> = ({
 		if (typeof initialBranchCacheEnabled === "boolean") return initialBranchCacheEnabled;
 		return readSavedBranchCachePreference();
 	});
+	const [cloudServerUrl, setCloudServerUrl] = useState<string>(() => {
+		const saved = readSavedTopologyProfile();
+		if (saved?.mode === "cloud_hybrid" && saved.serverOrigin) {
+			return saved.serverOrigin;
+		}
+		return DEFAULT_CLOUD_SERVER_ORIGIN;
+	});
+	const [detectedLanServers, setDetectedLanServers] = useState<DiscoveredServerOption[]>(() =>
+		initialDetectedLanServers ? [...initialDetectedLanServers] : [],
+	);
 	const [saving, setSaving] = useState(false);
 	const [saveError, setSaveError] = useState<string | null>(null);
+
+	// 08V §1.1: Silent LAN auto-discovery (<= 1.8s) to protect the user from creating a second DB on a 2nd PC.
+	useEffect(() => {
+		if (initialDetectedLanServers && initialDetectedLanServers.length > 0) return;
+		const controller = new AbortController();
+		void discoverLanServerOptions({ timeoutMs: 1800, signal: controller.signal }).then((found) => {
+			if (controller.signal.aborted || found.length === 0) return;
+			setDetectedLanServers(found);
+		});
+		return () => controller.abort();
+	}, [initialDetectedLanServers]);
+
+	const primaryDetectedLan = detectedLanServers[0] ?? null;
 
 	const handleConfirmSelection = async (overrideOrigin?: string | null) => {
 		setSaving(true);
 		setSaveError(null);
 		try {
+			const resolvedOrigin =
+				overrideOrigin !== undefined
+					? overrideOrigin
+					: selectedMode === "lan_server" || selectedMode === "lan_client"
+						? primaryDetectedLan?.origin || buildCanonicalLanHttpsOrigin({ preferLocalMdns: true })
+						: selectedMode === "cloud_hybrid"
+							? normalizeCloudServerOrigin(cloudServerUrl)
+							: null;
 			const saved = await saveTopologyProfile({
 				mode: selectedMode,
 				standbyEnabled: selectedMode === "lan_client" ? standbyEnabled : false,
 				branchCacheEnabled: selectedMode === "cloud_hybrid" ? branchCacheEnabled : false,
-				serverOrigin:
-					overrideOrigin !== undefined
-						? overrideOrigin
-						: selectedMode === "lan_server" || selectedMode === "lan_client"
-							? buildCanonicalLanHttpsOrigin({ preferLocalMdns: true })
-							: selectedMode === "cloud_hybrid"
-								? "https://app.dentecrm.ru"
-								: null,
+				serverOrigin: resolvedOrigin,
 			});
 			onComplete(saved);
 		} catch (err: unknown) {
@@ -115,6 +167,17 @@ export const PreLoginTopologyStep: React.FC<PreLoginTopologyStepProps> = ({
 			</div>
 
 			<div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 sm:space-y-3 pr-0.5">
+				{primaryDetectedLan && !isLanClientSelected ? (
+					<div data-testid="prelogin-topology-lan-detected-banner">
+						<DenteStatusBanner
+							tone="info"
+							message={`В сети клиники уже работает главный компьютер (${primaryDetectedLan.label}) — подключить этот кабинет по 6-значному коду?`}
+							actionLabel="Подключить этот кабинет"
+							onAction={() => setSelectedMode("lan_client")}
+						/>
+					</div>
+				) : null}
+
 				{saveError ? (
 					<DenteStatusBanner
 						tone="warning"
@@ -221,7 +284,8 @@ export const PreLoginTopologyStep: React.FC<PreLoginTopologyStepProps> = ({
 							Подключение кабинета к главному компьютеру клиники
 						</div>
 						<LanClientJoinWizard
-							initialOrigin={buildCanonicalLanHttpsOrigin({ preferLocalMdns: true })}
+							initialOrigin={primaryDetectedLan?.origin || buildCanonicalLanHttpsOrigin({ preferLocalMdns: true })}
+							initialDiscoveredServers={detectedLanServers}
 							onConnected={(connectedOrigin) => {
 								void handleConfirmSelection(connectedOrigin);
 							}}
@@ -231,31 +295,43 @@ export const PreLoginTopologyStep: React.FC<PreLoginTopologyStepProps> = ({
 
 				{isCloudHybridSelected ? (
 					<div
-						className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+						className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3.5 sm:p-4 space-y-3"
 						data-testid="prelogin-topology-branch-cache-box"
 					>
-						<div className="space-y-0.5 min-w-0">
-							<div className="text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5">
-								<ShieldCheck className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
-								<span>Локальный резерв филиала на случай отключения интернета</span>
+						<DenteInput
+							id="prelogin-cloud-server-url"
+							label="Адрес облачного сервера"
+							type="url"
+							value={cloudServerUrl}
+							onChange={(e) => setCloudServerUrl(e.target.value)}
+							placeholder={DEFAULT_CLOUD_SERVER_ORIGIN}
+							className="font-mono"
+							data-testid="prelogin-cloud-server-url-input"
+						/>
+						<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-[var(--line)]">
+							<div className="space-y-0.5 min-w-0">
+								<div className="text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5">
+									<ShieldCheck className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+									<span>Локальный резерв филиала на случай отключения интернета</span>
+								</div>
+								<p className="m-0 text-xs text-[var(--ink-muted)] leading-snug">
+									Сохраняет разрешённую квоту депозитов и очередь приёма на этом компьютере при обрыве связи.
+								</p>
 							</div>
-							<p className="m-0 text-xs text-[var(--ink-muted)] leading-snug">
-								Сохраняет разрешённую квоту депозитов и очередь приёма на этом компьютере при обрыве связи.
-							</p>
+							<DenteButton
+								type="button"
+								variant={branchCacheEnabled ? "secondary" : "ghost"}
+								size="sm"
+								aria-pressed={branchCacheEnabled}
+								onClick={() => setBranchCacheEnabled((prev) => !prev)}
+								data-testid="prelogin-topology-branch-cache-toggle"
+								className={`shrink-0 max-md:w-full ${
+									branchCacheEnabled ? "border-[var(--primary)] font-semibold" : ""
+								}`}
+							>
+								{branchCacheEnabled ? "Локальный резерв: включён" : "Только облачный доступ"}
+							</DenteButton>
 						</div>
-						<DenteButton
-							type="button"
-							variant={branchCacheEnabled ? "secondary" : "ghost"}
-							size="sm"
-							aria-pressed={branchCacheEnabled}
-							onClick={() => setBranchCacheEnabled((prev) => !prev)}
-							data-testid="prelogin-topology-branch-cache-toggle"
-							className={`shrink-0 max-md:w-full ${
-								branchCacheEnabled ? "border-[var(--primary)] font-semibold" : ""
-							}`}
-						>
-							{branchCacheEnabled ? "Локальный резерв: включён" : "Только облачный доступ"}
-						</DenteButton>
 					</div>
 				) : null}
 			</div>

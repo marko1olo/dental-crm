@@ -356,12 +356,12 @@ const ipcSchemas = {
 			displayName: z.string().max(120).optional(),
 			nodeRole: z.string().max(64).nullable().optional(),
 			topologyConfigured: z.boolean().optional(),
-			clinicHexId: z.string().max(64).optional(),
+			clinicHexId: z.string().max(64).nullable().optional(),
 			fencingEpoch: z.number().int().min(1).optional(),
 			lowSpecOverride: z.enum(["auto", "force_low_spec", "force_full"]).optional(),
-			clinicId: z.string().max(64).optional(),
-			chairId: z.string().max(64).optional(),
-			clinicServerUrl: z.string().max(512).optional(),
+			clinicId: z.string().max(64).nullable().optional(),
+			chairId: z.string().max(64).nullable().optional(),
+			clinicServerUrl: z.string().max(512).nullable().optional(),
 			peripherals: looseObject.optional(),
 			localBridges: looseObject.optional(),
 		})
@@ -475,6 +475,11 @@ const ipcSchemas = {
 			lanIps: z.array(z.string().max(45)).max(64).optional(),
 		})
 		.optional(),
+	"dente:trust-lan-ca": z.object({
+		caCertPem: z.string().min(64).max(32_768),
+		expectedFingerprintSha256: z.string().max(128).nullable().optional(),
+		serverOrigin: httpUrl.nullable().optional(),
+	}),
 	"dente:warm-standby-status": z.undefined(),
 	"dente:warm-standby-sync-now": z
 		.object({

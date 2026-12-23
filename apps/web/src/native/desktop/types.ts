@@ -333,7 +333,8 @@ export interface DesktopWarmStandbyStatus {
 		| "paused_low_disk"
 		| "paused_for_priority_workload"
 		| "error"
-		| "promoted_main_host";
+		| "promoted_main_host"
+		| "fenced_split_brain";
 	primaryServerUrl: string | null;
 	fencingEpoch: number;
 	lastSeqId: number;
@@ -700,6 +701,19 @@ export interface DesktopNativeApi {
 		ipAddresses: string[];
 		caCreated: boolean;
 		leafRefreshed: boolean;
+	}>;
+	trustLanCaCertificate?: (params: {
+		caCertPem: string;
+		expectedFingerprintSha256?: string | null | undefined;
+		serverOrigin?: string | null | undefined;
+	}) => Promise<{
+		ok: boolean;
+		caPath?: string | undefined;
+		caCertPem?: string | undefined;
+		caFingerprintSha256?: string | undefined;
+		subject?: string | undefined;
+		code?: string | undefined;
+		error?: string | undefined;
 	}>;
 	warmStandbyGetStatus?: () => Promise<DesktopWarmStandbyStatus>;
 	warmStandbySyncNow?: (options?: Record<string, unknown>) => Promise<DesktopWarmStandbySyncResult>;

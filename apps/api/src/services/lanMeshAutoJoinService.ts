@@ -287,6 +287,23 @@ export class LanMeshAutoJoinService {
 	}
 
 	/**
+	 * Checks whether the supplied 6-digit PIN matches the active or grace-window PIN
+	 * without mutating rate limits (used for safe private-LAN org resolution).
+	 */
+	matchesActivePin(rawPin: string): boolean {
+		const clean = rawPin.trim();
+		if (!/^\d{6}$/.test(clean)) return false;
+		const now = Date.now();
+		if (this.currentPin && now <= this.currentExpiresAt && timingSafeStringEqual(clean, this.currentPin)) {
+			return true;
+		}
+		if (this.previousPin && now <= this.previousExpiresAt && timingSafeStringEqual(clean, this.previousPin)) {
+			return true;
+		}
+		return false;
+	}
+
+	/**
 	 * Verifies an entered 6-digit PIN from a doctor tablet or secondary computer,
 	 * enforces rate limiting against brute force, and completes zero-admin mutual auth.
 	 */
@@ -619,6 +636,31 @@ export function hasLanMeshAutoJoinServiceForOrg(organizationId: string): boolean
 	const orgKey = organizationId.trim();
 	if (!orgKey) return false;
 	return autoJoinServicesByOrg.has(orgKey);
+}
+
+/**
+ * Resolves the unique active clinic organization whose current/grace 6-digit PIN matches.
+ * Returns null if zero or multiple orgs match (prevents cross-tenant ambiguity).
+ */
+export function findActiveAutoJoinOrgByPin(rawPin: string): string | null {
+	const clean = rawPin.trim();
+	if (!/^\d{6}$/.test(clean)) return null;
+	let matchedOrgId: string | null = null;
+	for (const service of autoJoinServicesByOrg.values()) {
+		if (service.matchesActivePin(clean)) {
+			if (matchedOrgId && matchedOrgId !== service.clinicId) {
+				return null;
+			}
+			matchedOrgId = service.clinicId;
+		}
+	}
+	return matchedOrgId;
+}
+
+export function getSingleActiveAutoJoinOrgId(): string | null {
+	if (autoJoinServicesByOrg.size !== 1) return null;
+	const first = autoJoinServicesByOrg.values()[0];
+	return first ? first.clinicId : null;
 }
 
 export function getLanMeshAutoJoinServiceForOrg(

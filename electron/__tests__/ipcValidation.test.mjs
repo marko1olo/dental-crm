@@ -129,14 +129,14 @@ test("E4b: validatedHandle fails fast when the channel has no schema", () => {
 	assert.equal(registered.size, 0, "handler must not be registered without a schema");
 });
 
-test("E4b inventory: all 88 dente:* channels register through validatedHandle — zero bare ipcMain.handle", (t) => {
+test("E4b inventory: all 89 dente:* channels register through validatedHandle — zero bare ipcMain.handle", (t) => {
 	const tmpDir = fs.mkdtempSync(path.join(__dirname, "dente-e4b-inventory-"));
 	t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
 
 	const mockIpcMain = makeMockIpcMain();
 	registerIpcHandlers({ ipcMain: mockIpcMain, ...makeMockDeps(tmpDir) });
 
-	assert.equal(mockIpcMain.registered.size, 88, `expected exactly 88 dente:* channels, got ${mockIpcMain.registered.size}`);
+	assert.equal(mockIpcMain.registered.size, 89, `expected exactly 89 dente:* channels, got ${mockIpcMain.registered.size}`);
 	for (const [channel, fn] of mockIpcMain.registered) {
 		assert.ok(
 			isFlaggedValidated(fn),
@@ -187,11 +187,11 @@ test("E4b inventory: every channel literal in both registrar sources has a schem
 		}
 	}
 	assert.deepEqual(bareHandleSites, [], `bare ipcMain.handle sites must be zero: ${JSON.stringify(bareHandleSites)}`);
-	assert.equal(channels.size, 93, `expected 93 distinct channels across registrars, found ${channels.size}`);
+	assert.equal(channels.size, 94, `expected 94 distinct channels across registrars, found ${channels.size}`);
 
 	const missing = [...channels].filter((ch) => !ipcSchemas[ch]);
 	assert.deepEqual(missing, [], `channels without a schema in ipcSchemas.cjs: ${JSON.stringify(missing)}`);
-	assert.equal(Object.keys(ipcSchemas).length, 93, "ipcSchemas must cover exactly the 93 channels, no more");
+	assert.equal(Object.keys(ipcSchemas).length, 94, "ipcSchemas must cover exactly the 94 channels, no more");
 });
 
 test("E4b smoke: critical handlers reject type-invalid and injection-shaped input", async (t) => {
@@ -216,6 +216,7 @@ test("E4b smoke: critical handlers reject type-invalid and injection-shaped inpu
 		["dente:os-windows", { action: "focus", hwnd: -1 }, "hwnd must be positive integer"],
 		["dente:os-clipboard", { action: "invalid_op" }, "clipboard action must be allowlisted"],
 		["dente:os-processes", { action: "kill", pid: 0 }, "pid must be positive integer"],
+		["dente:trust-lan-ca", { caCertPem: "too-short" }, "caCertPem must be a valid PEM length"],
 	];
 	for (const [channel, payload, why] of cases) {
 		const handler = mockIpcMain.registered.get(channel);
@@ -236,4 +237,19 @@ test("E4b smoke: valid input on a critical handler reaches the bridge with dange
 		() => handler({}, "IMG_0001.jpg"),
 		"valid scalar input must pass validation and reach the bridge",
 	);
+
+	// Regression guard: PreLoginTopologyStep sends clinicServerUrl: null and clinicHexId: null for solo_local.
+	const saveWsHandler = mockIpcMain.registered.get("dente:save-workstation-local-config");
+	const saveSoloRes = await saveWsHandler(
+		{},
+		{
+			nodeRole: "solo_local",
+			topologyConfigured: true,
+			clinicServerUrl: null,
+			clinicHexId: null,
+		},
+	);
+	assert.equal(saveSoloRes.ok, true);
+	assert.equal(saveSoloRes.config.nodeRole, "solo_local");
+	assert.equal(saveSoloRes.config.clinicServerUrl, null);
 });

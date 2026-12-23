@@ -110,9 +110,15 @@ function getLocalPhysicalLanAddresses() {
 	return candidates;
 }
 
-function resolveConfiguredClinicServerUrl(runtimeConfig = {}) {
+function resolveConfiguredClinicServerUrl(runtimeConfig = {}, workstationConfig = null) {
 	const fromEnv = (process.env.DENTE_CLINIC_SERVER_URL || process.env.DENTE_API_URL || "").trim();
-	const raw = fromEnv || (typeof runtimeConfig.clinicServerUrl === "string" ? runtimeConfig.clinicServerUrl.trim() : "");
+	const fromWorkstation =
+		workstationConfig && typeof workstationConfig.clinicServerUrl === "string"
+			? workstationConfig.clinicServerUrl.trim()
+			: "";
+	const fromRuntime =
+		typeof runtimeConfig?.clinicServerUrl === "string" ? runtimeConfig.clinicServerUrl.trim() : "";
+	const raw = fromEnv || fromWorkstation || fromRuntime;
 	if (!raw) return null;
 	try {
 		const parsed = new URL(raw);
@@ -312,13 +318,17 @@ function probeLanServersViaUdp(options = {}) {
 						? parsed.lanHttpsOrigin.replace(/\/+$/, "")
 						: null;
 					const dashedIp = isPrivateIpv4(host) ? host.replace(/\./g, "-") : "";
+					const ipUrl = isPrivateIpv4(host) ? `https://${host}:${httpsPort}` : null;
+					const mdnsUrl = `https://${CANONICAL_LAN_MDNS_HOST}:${httpsPort}`;
 					const url = explicitOrigin
 						|| (dashedIp && safeHex
 							? `https://${dashedIp}.${safeHex}.${CANONICAL_LAN_DNS_SUFFIX}:${httpsPort}`
-							: `https://${CANONICAL_LAN_MDNS_HOST}:${httpsPort}`);
-					found.set(url, {
+							: ipUrl || mdnsUrl);
+					const dedupeKey = isPrivateIpv4(host) ? `${host}:${httpsPort}` : url;
+					found.set(dedupeKey, {
 						url,
-						mdnsUrl: `https://${CANONICAL_LAN_MDNS_HOST}:${httpsPort}`,
+						mdnsUrl,
+						ipUrl,
 						address: host,
 						apiPort,
 						httpsPort,

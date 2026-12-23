@@ -213,6 +213,44 @@ export function clearPairingNoncesForTest(): void {
 	autoJoinRouteRateLimits.clear();
 }
 
+export function hasActivePairingNonceForOrg(organizationId: string): boolean {
+	purgeExpiredPairingNonces();
+	const now = Date.now();
+	for (const entry of activePairingNonces.values()) {
+		if (entry.organizationId === organizationId && entry.expiresAt > now) {
+			return true;
+		}
+	}
+	return false;
+}
+
+export function findActivePairingEntryByPin(
+	rawPin: string,
+	organizationId?: string,
+): ActivePairingNonceEntry | null {
+	purgeExpiredPairingNonces();
+	const clean = rawPin.trim();
+	if (!isValidSixDigitLanPin(clean)) return null;
+	const now = Date.now();
+	let matched: ActivePairingNonceEntry | null = null;
+	for (const entry of activePairingNonces.values()) {
+		if (entry.expiresAt <= now) continue;
+		if (organizationId && entry.organizationId !== organizationId) continue;
+		if (timingSafeStringEqual(clean, entry.pin)) {
+			if (matched && matched.organizationId !== entry.organizationId) {
+				return null;
+			}
+			matched = entry;
+		}
+	}
+	return matched;
+}
+
+export function consumeActivePairingEntry(nonce: string): void {
+	activePairingNonces.delete(nonce);
+	usedPairingNonces.set(nonce, true);
+}
+
 function createPairingTokenRecord(options: {
 	role: "doctor" | "assistant";
 	organizationId: string;
@@ -622,6 +660,9 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 						)
 					: null;
 
+			const caMaterial = await resolveLanCaCertificateMaterial();
+			const metadata = getLanServerDiscoveryMetadata();
+
 			return reply.send({
 				ok: true,
 				valid: true,
@@ -630,6 +671,12 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 				clinicToken,
 				staffToken,
 				user: matchedUser,
+				caCertPem: caMaterial?.pem ?? null,
+				caFingerprintSha256:
+					caMaterial?.fingerprintSha256 ??
+					(process.env.DENTE_LAN_CA_FINGERPRINT?.trim() || null),
+				lanHttpsOrigin: metadata.lanHttpsOrigin,
+				lanMdnsOrigin: metadata.lanMdnsOrigin,
 				pairedAt: new Date().toISOString(),
 			});
 		},

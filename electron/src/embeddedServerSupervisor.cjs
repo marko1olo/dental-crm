@@ -51,6 +51,7 @@ const {
 	readExistingWorkstationJson,
 	resolveWorkstationFilePath,
 } = require("./workstationIdentityBridge.cjs");
+const { loadTrustedLanCaCert } = require("./lanTlsAndDiscovery.cjs");
 
 const logger = createDesktopLogger("EmbeddedServerSupervisor");
 
@@ -72,6 +73,7 @@ const supervisorState = {
 	diskSentinel: null,
 	bootSlotState: null,
 	lanTls: null,
+	trustedLanCaPem: null,
 	hwAgentServer: null,
 	desktopAttestationSecret: null,
 	lastStartupProgress: {
@@ -178,6 +180,34 @@ function getLoopbackBaseUrl() {
 	return supervisorState.loopbackUrl;
 }
 
+function setTrustedLanCaPem(caCertPem) {
+	supervisorState.trustedLanCaPem =
+		typeof caCertPem === "string" && caCertPem.trim() ? caCertPem.trim() : null;
+	return supervisorState.trustedLanCaPem;
+}
+
+function getTrustedLanCaPem(userDataDir = null) {
+	if (supervisorState.trustedLanCaPem) return supervisorState.trustedLanCaPem;
+	if (supervisorState.lanTls?.caCertPem) return supervisorState.lanTls.caCertPem;
+	if (userDataDir) {
+		const loaded = loadTrustedLanCaCert(userDataDir);
+		if (loaded?.caCertPem) {
+			supervisorState.trustedLanCaPem = loaded.caCertPem;
+			return loaded.caCertPem;
+		}
+	}
+	return null;
+}
+
+function setActiveApiBaseUrl(nextBaseUrl) {
+	if (typeof nextBaseUrl === "string" && nextBaseUrl.trim()) {
+		supervisorState.apiBaseUrl = nextBaseUrl.trim().replace(/\/+$/, "");
+	} else {
+		supervisorState.apiBaseUrl = null;
+	}
+	return supervisorState.apiBaseUrl;
+}
+
 function buildLifecycleCtx() {
 	return {
 		supervisorState,
@@ -252,6 +282,12 @@ async function ensureEmbeddedBackendStarted(options = {}) {
 	const workstationConfig =
 		options.workstationConfig ??
 		(options.userDataDir ? readExistingWorkstationJson(resolveWorkstationFilePath(options.userDataDir)) : null);
+	if (options.userDataDir && !supervisorState.trustedLanCaPem) {
+		const loadedCa = loadTrustedLanCaCert(options.userDataDir);
+		if (loadedCa?.caCertPem) {
+			supervisorState.trustedLanCaPem = loadedCa.caCertPem;
+		}
+	}
 	const decision = shouldRunEmbeddedBackend({
 		argv: options.argv || process.argv,
 		env: options.env || process.env,
@@ -468,6 +504,9 @@ module.exports = {
 	startLoopbackHttpServer,
 	stopLoopbackHttpServer,
 	getLoopbackBaseUrl,
+	setTrustedLanCaPem,
+	getTrustedLanCaPem,
+	setActiveApiBaseUrl,
 	probePostgresTcpSocket,
 	probeApiHealth,
 	ensureManagedPostgresStarted,
