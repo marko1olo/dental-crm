@@ -26,6 +26,7 @@ import { useTelephonyStore } from "../store/telephonyStore";
 import type { AppSessionAuthState } from "./appStateTypes";
 import type { useAppLogic } from "../useAppLogic";
 import type { CommunicationTask, GeneratedDocument, ImagingStudy, StaffRole } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { useModalOrchestratorStore } from "../store/modalOrchestratorStore";
 import type { ActiveCitoAlert } from "../hooks/useLanP2P";
 import { initCapacitorHardwareBackStack } from "../native/mobile/modalBackStack";
@@ -168,7 +169,7 @@ export function AppNavigationShell({ appLogic, sessionAuth }: AppNavigationShell
 		() => ({
 			dashboard,
 			clinicName: dashboard?.clinicName ?? "",
-			todayIso: dashboard?.todayIso ?? new Date().toISOString().slice(0, 10),
+			todayIso: dashboard?.todayIso ?? getClinicTodayYmd(dashboard?.clinicSettings?.profile?.timezone || DEFAULT_CLINIC_TIMEZONE),
 			currentView,
 			setCurrentView: handleSelectView,
 			setSettingsTab,

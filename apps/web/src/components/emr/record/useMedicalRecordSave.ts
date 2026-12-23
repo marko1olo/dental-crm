@@ -12,6 +12,7 @@ import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { createDiaryEntryApi, patchPatientEmrRecordApi } from "../../../services/emrApi";
 import { denteQueryClient } from "../../../lib/queryClient";
+import { invalidateClinicDomains } from "../../../lib/query/useClinicDomainInvalidation";
 import { deleteOfflineDraft } from "../../../services/offline/storage/idbDraftOps";
 import type { MedicalRecordData } from "../types/recordDataTypes";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
@@ -130,6 +131,7 @@ export function useMedicalRecordSave({
 						if (effectivePatientId) {
 							void denteQueryClient.invalidateQueries({ queryKey: ["patient", effectivePatientId] });
 						}
+						void invalidateClinicDomains(denteQueryClient, ["visit", "patients", "dashboard"]);
 						if (typeof window !== "undefined") {
 							emitClinicEvent("diary:saved", { visitId: effectiveVisitId, patientId: effectivePatientId });
 							emitClinicEvent("emk:updated", formData);
@@ -176,6 +178,7 @@ export function useMedicalRecordSave({
 
 					void denteQueryClient.invalidateQueries({ queryKey: ["patient", effectivePatientId] });
 					void denteQueryClient.invalidateQueries({ queryKey: ["patients"] });
+					void invalidateClinicDomains(denteQueryClient, ["patients", "visit", "dashboard"]);
 				}
 
 				if (effectivePatientId) {

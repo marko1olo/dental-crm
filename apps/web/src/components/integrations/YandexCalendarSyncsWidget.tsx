@@ -1,3 +1,4 @@
+import { generateUuidV7 } from "@dental/shared";
 import {
 	AlertTriangle,
 	CalendarDays,
@@ -312,10 +313,10 @@ export const YandexCalendarSyncsWidget: React.FC = () => {
 			const timeoutSignal = AbortSignal.timeout(8000);
 			const res = await fetch("/api/integrations/yandex-calendar/sync", {
 				method: "POST",
-				headers: {
-					...auth.denteClinicalReadHeaders(),
+				headers: auth.denteClinicalMutationHeaders({
 					"Content-Type": "application/json",
-				},
+					"Idempotency-Key": generateUuidV7(),
+				}),
 				body: JSON.stringify({
 					horizonDays: 8,
 					timezone: syncTimezone,

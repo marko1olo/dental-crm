@@ -20,6 +20,7 @@ import type {
 	VisitNoteFormExtended,
 	VisitPatientEntity,
 } from "./types";
+import { resolveRealVisitId } from "../../../lib/resolveRealVisitId";
 import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useAppStore } from "../../../store/appStore";
 import { DenteButton } from "../../ui";
@@ -76,11 +77,13 @@ export function VisitTabContent({
 			}
 		: null;
 
+	const resolvedVisitId = resolveRealVisitId(dashboard, activeAppointment);
+
 	return (
 		<ClinicalErrorBoundary
 			workspaceName="Клинические вкладки приёма"
 			workspaceKey="visit"
-			visitId={activeAppointment?.id ?? ""}
+			visitId={resolvedVisitId ?? ""}
 		>
 			<div
 				style={{ display: visitSubViewTab === "odontogram" ? "block" : "none" }}
@@ -98,7 +101,7 @@ export function VisitTabContent({
 					activePatient={activePatient}
 					visitNoteForm={visitNoteForm || {}}
 					updateVisitNoteField={updateVisitNoteField || (() => {})}
-					openVisitId={activeAppointment?.id}
+					openVisitId={resolvedVisitId}
 				/>
 			</div>
 

@@ -23,6 +23,7 @@ import { playIntercomChime } from "../../../lib/intercomSound";
 import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
+import { resolveRealVisitId } from "../../../lib/resolveRealVisitId";
 import { showToast } from "../../GlobalToast";
 
 function getTimelineStripeClass(status: string, isCito: boolean): string {
@@ -203,10 +204,11 @@ export function AppointmentCardContainer(props: AppointmentCardProps) {
 		e.stopPropagation();
 		const pid = appointmentPatient?.id || appointment.patientId;
 		if (pid) usePatientStore.getState().setSelectedPatientId(pid);
+		const realVisitId = resolveRealVisitId(dashboard, appointment);
 		navigateClinicHash({
 			view: "visit",
 			patientId: pid ?? undefined,
-			visitId: appointment.id ?? undefined,
+			visitId: realVisitId,
 			preserveParams: true,
 		});
 		if (onOpenVisit) onOpenVisit();

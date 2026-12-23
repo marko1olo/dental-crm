@@ -9,6 +9,7 @@
  * 5. Lifecycle + WebSocket `lastSeq` catch-up auto-drain
  */
 
+import { generateUuidV7 } from "@dental/shared";
 import { z } from "zod";
 import { logger } from "../../utils/logger";
 import { offlineSyncService } from "../offline/offlineSyncService";
@@ -397,7 +398,7 @@ export class SyncEngine {
 					recordConflictAudit({
 						entityKind: "patient",
 						entityId: "sync-batch",
-						mutationId: `sync-${Date.now()}`,
+						mutationId: generateUuidV7(),
 						conflicts: [c],
 					});
 				}

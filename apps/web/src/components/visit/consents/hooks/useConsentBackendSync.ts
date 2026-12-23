@@ -1,5 +1,7 @@
 import { useEffect, useCallback } from "react";
 import { safeLocalStorageSetItem } from "../../../../lib/safeLocalStorage";
+import { resolveRealVisitId } from "../../../../lib/resolveRealVisitId";
+import { useAppStore } from "../../../../store/appStore";
 import { generateSha256 } from "../../../consents/consentIntegrityHash";
 import { showToast } from "../../../GlobalToast";
 import { clientLogger } from "../../../../services/logging/clientLogger";
@@ -111,6 +113,7 @@ export function useConsentBackendSync({
 			const verificationMethod = methodToVerification[methodKey] || "paper_signed";
 			const signatureType = methodKey === "tablet" ? "tablet_stylus" : "paper_signed";
 
+			const realVisitId = resolveRealVisitId(useAppStore.getState().dashboard, activeAppointment);
 			await createPatientConsentApi(patientId, {
 				kind,
 				consentType: key,
@@ -120,7 +123,7 @@ export function useConsentBackendSync({
 				signatureType,
 				verificationMethod,
 				doctorFullName: record.doctorName || substitutionContext.doctorName || "Врач-стоматолог",
-				visitId: activeAppointment?.id || undefined,
+				visitId: realVisitId,
 				integrityHash: record.integrityHash,
 				notes: record.notes || "Подписано и зафиксировано в медицинской карте",
 				payload: {

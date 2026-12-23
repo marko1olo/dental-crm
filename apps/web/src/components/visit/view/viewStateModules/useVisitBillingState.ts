@@ -10,6 +10,7 @@
 import { useCallback } from "react";
 import { emitClinicEvent } from "../../../../lib/clinicEventBus";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler";
+import { resolveRealVisitId } from "../../../../lib/resolveRealVisitId";
 import { buildClinicHashUrl } from "../../../../router/routeResolver";
 import { navigateClinicHash } from "../../../../router/hashRouteBus";
 import { showToast } from "../../../GlobalToast";
@@ -27,14 +28,6 @@ export interface UseVisitBillingStateParams {
 	visitNoteForm: VisitViewProps["visitNoteForm"];
 	updateVisitNoteField: VisitViewProps["updateVisitNoteField"];
 	flushPendingVisitSaves: VisitViewProps["flushPendingVisitSaves"];
-}
-
-function readDashboardActiveVisitId(dashboard: VisitViewProps["dashboard"]): string | undefined {
-	if (!isPlainRecord(dashboard)) return undefined;
-	const activeVisit = Reflect.get(dashboard, "activeVisit");
-	if (!isPlainRecord(activeVisit)) return undefined;
-	const id = Reflect.get(activeVisit, "id");
-	return typeof id === "string" && id.trim() ? id.trim() : undefined;
 }
 
 function readDashboardActiveDoctorName(dashboard: VisitViewProps["dashboard"]): string | undefined {
@@ -81,7 +74,7 @@ export async function executeFinishVisitBillingFlow({
 
 	try {
 		// Если вкладка ЭМК не смонтирована, собираем реальную смету визита и сохраняем её до перехода в кассу
-		const effectiveVisitId = activeAppointment?.id?.trim() || readDashboardActiveVisitId(dashboard) || undefined;
+		const effectiveVisitId = resolveRealVisitId(dashboard, activeAppointment);
 		const effectivePatientName = activePatient?.fullName?.trim() || activePatient?.name?.trim() || undefined;
 		const effectiveDoctorName =
 			activeDoctor?.fullName?.trim() || readDashboardActiveDoctorName(dashboard) || undefined;

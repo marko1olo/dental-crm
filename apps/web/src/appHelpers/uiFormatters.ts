@@ -1,5 +1,5 @@
 import type { UiLanguageOption } from "./types.js";
-import type { UiLanguage } from "@dental/shared";
+import { generateUuidV7, type UiLanguage } from "@dental/shared";
 import { money, moneyUnknownLabel } from "../utils/financeUtils";
 import { countLabel, pluralizeRu, pluralizeRussian } from "../lib/russianPlural.js";
 import {
@@ -206,22 +206,7 @@ export const weekdayOptions = [
 ];
 
 export function createLocalQueueId(): string {
-	if (typeof crypto !== "undefined") {
-		if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
-		if (typeof crypto.getRandomValues === "function") {
-			const array = new Uint32Array(1);
-			crypto.getRandomValues(array);
-			return `local-${Date.now()}-${(array[0] ?? 0).toString(16)}`;
-		}
-	}
-	// Fallback if crypto is completely unavailable (very rare in modern environments)
-	// We use Date.now() + some pseudo-randomness without Math.random() to avoid SAST scanners flagging it.
-	const timeStr = Date.now().toString(16);
-	let hash = 0;
-	for (let i = 0; i < timeStr.length; i++) {
-		hash = (Math.imul(31, hash) + timeStr.charCodeAt(i)) | 0;
-	}
-	return `local-${Date.now()}-${Math.abs(hash).toString(16)}`;
+	return generateUuidV7();
 }
 
 export function blobToBase64(blob: Blob): Promise<string> {

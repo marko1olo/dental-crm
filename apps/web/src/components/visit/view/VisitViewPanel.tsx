@@ -66,7 +66,7 @@ export function VisitViewPanel({ s }: VisitViewPanelProps) {
 						<AmbientVisitBar
 							inlineHeader
 							patientId={s.activePatient?.id}
-							visitId={s.activeAppointment?.id}
+							visitId={s.resolvedVisitId}
 							specialty={s.activeDoctor?.specialty}
 							updateVisitNoteField={s.updateVisitNoteField}
 							setToothState={s.setToothState}

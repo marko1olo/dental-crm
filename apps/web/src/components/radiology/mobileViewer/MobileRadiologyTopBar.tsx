@@ -1,5 +1,6 @@
 import { Camera, FileText, RefreshCw, X } from "lucide-react";
 import React from "react";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { DenteButton } from "../../ui";
 
 export interface MobileRadiologyTopBarProps {
@@ -109,7 +110,7 @@ export const MobileRadiologyTopBar: React.FC<MobileRadiologyTopBarProps> = ({
 					size="sm"
 					onClick={() => {
 						if (onClose) onClose();
-						else window.location.hash = "visit";
+						else navigateClinicHash({ view: "visit", preserveParams: true });
 					}}
 					className="mobile-radiology-icon-btn rounded-xl px-0 bg-[#141c19] hover:bg-[#1c2623] border-[#293732] text-[#cbd5e1] hover:text-[#ffffff] shadow-none"
 					data-testid="btn-mobile-close-viewer"

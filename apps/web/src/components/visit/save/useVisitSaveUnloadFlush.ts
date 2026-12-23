@@ -1,5 +1,6 @@
 import { useEffect, type MutableRefObject } from "react";
-import type { DentalSpecialty } from "@dental/shared";
+import { generateUuidV7, type DentalSpecialty } from "@dental/shared";
+import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import type { VisitNoteForm } from "../../../AppHelpers";
 import { queuePendingVisitSave, visitNoteDraftFromForm } from "../../../AppHelpers";
 import { flushPendingStorageWrites } from "../../../lib/safeLocalStorage";
@@ -25,6 +26,60 @@ interface UseVisitSaveUnloadFlushParams {
 	activeVisitStatus?: string | null | undefined;
 	selectedSpecialty?: DentalSpecialty | string | null | undefined;
 	executeSave: (opts?: { silent?: boolean; force?: boolean }) => Promise<{ success: boolean; error?: string }>;
+}
+
+export const MAX_KEEPALIVE_PAYLOAD_BYTES = 60 * 1024;
+
+export async function flushVisitDraftKeepaliveOnExit(params: {
+	readonly visitId: string;
+	readonly patientId: string;
+	readonly idempotencyKey?: string | undefined;
+	readonly selectedSpecialty?: DentalSpecialty | string | null | undefined;
+	readonly transcript: string;
+	readonly draftPayload: ReturnType<typeof visitNoteDraftFromForm>;
+	readonly baseRevision: number | null;
+}): Promise<boolean> {
+	if (typeof fetch !== "function") return false;
+	const unloadPayload = JSON.stringify({
+		patientId: params.patientId,
+		selectedSpecialty: params.selectedSpecialty,
+		transcript: params.transcript,
+		draft: params.draftPayload,
+		baseRevision: params.baseRevision,
+		clientDraftId: `visit-draft-${params.visitId}`,
+		clientSavedAt: new Date().toISOString(),
+	});
+	const payloadBytes = new TextEncoder().encode(unloadPayload).byteLength;
+	if (payloadBytes > MAX_KEEPALIVE_PAYLOAD_BYTES) {
+		clientLogger.warn("[useVisitSaveUnloadFlush] Skipping keepalive fetch (>60 KiB); queued in local offline storage for retry", {
+			visitId: params.visitId,
+			payloadBytes,
+			limitBytes: MAX_KEEPALIVE_PAYLOAD_BYTES,
+		});
+		return false;
+	}
+	try {
+		const res = await fetch(`/api/visits/${params.visitId}/draft/autosave`, {
+			method: "PUT",
+			keepalive: true,
+			headers: denteClinicalMutationHeaders({
+				"Content-Type": "application/json",
+				"Idempotency-Key": params.idempotencyKey || generateUuidV7(),
+			}),
+			body: unloadPayload,
+		});
+		if (!res.ok) {
+			clientLogger.warn("[useVisitSaveUnloadFlush] keepalive autosave returned non-OK", {
+				status: res.status,
+				visitId: params.visitId,
+			});
+			return false;
+		}
+		return true;
+	} catch (err) {
+		clientLogger.warn("[useVisitSaveUnloadFlush] keepalive autosave failed on unload", err);
+		return false;
+	}
 }
 
 export function useVisitSaveUnloadFlush(params: UseVisitSaveUnloadFlushParams): void {
@@ -56,10 +111,11 @@ export function useVisitSaveUnloadFlush(params: UseVisitSaveUnloadFlushParams): 
 					"Автосохранение врача solo при закрытии вкладки. Дневник зафиксирован.",
 				]);
 				void saveVisitDraft(effVisitId, draftPayload, effOrgId, { immediate: true });
+				const unloadMutationId = generateUuidV7();
 				void queuePendingVisitSave(
 					{
 						visitId: effVisitId,
-						clientMutationId: `save-unload-${Date.now()}`,
+						clientMutationId: unloadMutationId,
 						baseRevision: activeVisitRevision ?? null,
 						draft: draftPayload,
 						doctorSummary: null,
@@ -69,25 +125,20 @@ export function useVisitSaveUnloadFlush(params: UseVisitSaveUnloadFlushParams): 
 					effOrgId,
 				);
 
-				const canBeaconServerDraft =
+				const canFlushServerDraft =
 					isPersistableVisitId(effVisitId) &&
 					isPersistableVisitId(effPatientId) &&
 					!(activeVisitId === effVisitId && (activeVisitStatus === "signed" || activeVisitStatus === "voided"));
-				if (canBeaconServerDraft && typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
-					try {
-						const beaconPayload = JSON.stringify({
-							patientId: effPatientId,
-							selectedSpecialty,
-							transcript: currentTranscriptRef.current,
-							draft: draftPayload,
-							baseRevision: activeVisitRevision ?? null,
-							clientDraftId: `visit-draft-${effVisitId}`,
-							clientSavedAt: new Date().toISOString(),
-						});
-						navigator.sendBeacon(`/api/visits/${effVisitId}/draft/autosave`, new Blob([beaconPayload], { type: "application/json" }));
-					} catch (err) {
-						clientLogger.warn("[useVisitSaveUnloadFlush] sendBeacon autosave failed on unload", err);
-					}
+				if (canFlushServerDraft && effPatientId) {
+					void flushVisitDraftKeepaliveOnExit({
+						visitId: effVisitId,
+						patientId: effPatientId,
+						idempotencyKey: unloadMutationId,
+						selectedSpecialty,
+						transcript: currentTranscriptRef.current,
+						draftPayload,
+						baseRevision: activeVisitRevision ?? null,
+					});
 				}
 			}
 

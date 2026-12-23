@@ -1,4 +1,5 @@
 import { generateQrCodeSvg, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { Check, Zap } from "lucide-react";
 import React from "react";
 import { InformedConsentModal } from "../../documents/DocumentsStudioModal";
@@ -301,7 +302,7 @@ export function VisitEmkModals({
 								visitDiaries: [
 									{
 										id: `diary-${dashboard?.activeVisit?.id || "active"}`,
-										entryDate: new Date().toISOString().split("T")[0] ?? "",
+										entryDate: getClinicTodayYmd(dashboard?.clinicSettings?.profile?.timezone || DEFAULT_CLINIC_TIMEZONE),
 										entryTime: new Date().toTimeString().slice(0, 5),
 										doctorFullName,
 										doctorSpecialty,

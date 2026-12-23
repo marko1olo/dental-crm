@@ -1,9 +1,13 @@
+import { generateUuidV7 } from "@dental/shared";
 import {
 	extractErrorMessageFromPayload,
 	isPlainRecord,
 	unwrapApiEnvelope,
 } from "../../lib/apiResponseHandler";
-import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
+import {
+	denteClinicalMutationHeaders,
+	getDenteAuthHeaders,
+} from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
 
 export interface PrescriptionItemPayload {
@@ -43,8 +47,9 @@ export async function savePrescriptionToBackend(
 ) {
 	const res = await fetch("/api/prescriptions", {
 		method: "POST",
-		headers: getDenteAuthHeaders({
+		headers: denteClinicalMutationHeaders({
 			"Content-Type": "application/json",
+			"Idempotency-Key": generateUuidV7(),
 		}),
 		body: JSON.stringify(payload),
 	});
@@ -111,8 +116,9 @@ export async function signPrescriptionOnBackend(
 		`/api/prescriptions/${encodeURIComponent(prescriptionId)}/sign-ukep`,
 		{
 			method: "POST",
-			headers: getDenteAuthHeaders({
+			headers: denteClinicalMutationHeaders({
 				"Content-Type": "application/json",
+				"Idempotency-Key": generateUuidV7(),
 			}),
 			body: JSON.stringify(ukepData),
 		},

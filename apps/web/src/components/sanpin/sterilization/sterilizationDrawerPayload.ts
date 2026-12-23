@@ -5,6 +5,8 @@
  * Мандат 8b: строго <= 120 строк.
  */
 
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import { useAppStore } from "../../../store/appStore";
 import type { ClinicalAutoclavePreset } from "../sterilizationModules/sterilizationCycleTypes";
 
 export interface BuildSterilizationPayloadArgs {
@@ -23,7 +25,7 @@ export function buildSterilizationCyclePayload({
 	sessionStaffName,
 }: BuildSterilizationPayloadArgs) {
 	const now = new Date();
-	const cycleDateStr = now.toISOString().slice(0, 10);
+	const cycleDateStr = getClinicTodayYmd(useAppStore.getState().dashboard?.clinicSettings?.profile?.timezone || DEFAULT_CLINIC_TIMEZONE, now);
 	const cycleTimeStr = now.toLocaleTimeString("ru-RU", {
 		hour: "2-digit",
 		minute: "2-digit",

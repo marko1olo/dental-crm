@@ -1,4 +1,6 @@
 import { showToast } from "../GlobalToast.js";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import { useAppStore } from "../../store/appStore.js";
 import { DentePrintEngine } from "../print/DentePrintEngine.js";
 import {
 	createDefault5ChamberPoints,
@@ -63,7 +65,8 @@ export function handleGenerateMonthlySterilizationLog(
 		const dayOfWeek = dayDate.getDay();
 		if (dayOfWeek === 0) continue;
 
-		const dateStr = dayDate.toISOString().slice(0, 10);
+		const clinicTz = useAppStore.getState().dashboard?.clinicSettings?.profile?.timezone || DEFAULT_CLINIC_TIMEZONE;
+		const dateStr = getClinicTodayYmd(clinicTz, dayDate);
 
 		generatedRecords.push(
 			createForm257Record({

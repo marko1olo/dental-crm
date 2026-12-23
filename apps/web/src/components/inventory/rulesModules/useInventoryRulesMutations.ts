@@ -1,4 +1,6 @@
 import { useRef, useState } from "react";
+import { generateUuidV7 } from "@dental/shared";
+import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders.js";
 import { logger } from "../../../utils/logger.js";
 import { showToast } from "../../GlobalToast.js";
 
@@ -52,8 +54,11 @@ export function useInventoryRulesMutations({
 		try {
 			const res = await fetch(`/api/inventory/${organizationId}/rules`, {
 				method: "POST",
-				headers: getHeaders({
-					"Content-Type": "application/json",
+				headers: denteClinicalMutationHeaders({
+					...getHeaders({
+						"Content-Type": "application/json",
+					}),
+					"Idempotency-Key": generateUuidV7(),
 				}),
 				body: JSON.stringify({
 					serviceId: selectedServiceId,
@@ -91,7 +96,10 @@ export function useInventoryRulesMutations({
 						`/api/inventory/${organizationId}/rules/${ruleId}`,
 						{
 							method: "DELETE",
-							headers: getHeaders(),
+							headers: denteClinicalMutationHeaders({
+								...getHeaders(),
+								"Idempotency-Key": generateUuidV7(),
+							}),
 						},
 					);
 

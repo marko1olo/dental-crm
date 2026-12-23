@@ -1,4 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
+import { generateUuidV7 } from "@dental/shared";
+import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders.js";
 import { showToast } from "../../GlobalToast.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import type { InventoryItem } from "../inventoryDataMappers.js";
@@ -64,7 +66,10 @@ export function useMobileInventoryLogic(
 			if (onQuickDeduct) {
 				await onQuickDeduct(item, 1);
 			} else {
-				const headers = getHeaders ? getHeaders({ "Content-Type": "application/json" }) : { "Content-Type": "application/json" };
+				const headers = denteClinicalMutationHeaders({
+					...(getHeaders ? getHeaders({ "Content-Type": "application/json" }) : { "Content-Type": "application/json" }),
+					"Idempotency-Key": generateUuidV7(),
+				});
 				const res = await fetch(`/api/inventory/${organizationId}/${item.id}/stock`, {
 					method: "PATCH",
 					headers,

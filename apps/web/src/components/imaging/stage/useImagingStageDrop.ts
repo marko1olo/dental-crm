@@ -4,6 +4,8 @@
  */
 
 import { useState } from "react";
+import { resolveRealVisitId } from "../../../lib/resolveRealVisitId.js";
+import { useAppStore } from "../../../store/appStore.js";
 import { uploadImagingScanFile } from "../imagingUploadService.js";
 import { showToast } from "../../GlobalToast.js";
 import type { ImagingStudy } from "../types.js";
@@ -36,11 +38,24 @@ export function useImagingStageDrop({ activePatient, activeAppointment, onStudyU
 		setUploadStatus(`Загрузка снимков (${files.length})...`);
 
 		try {
+			const realVisitId = resolveRealVisitId(
+				useAppStore.getState().dashboard,
+				activeAppointment
+					? {
+							id: activeAppointment.id !== undefined ? String(activeAppointment.id) : undefined,
+							visitId:
+								typeof activeAppointment.visitId === "string"
+									? activeAppointment.visitId
+									: undefined,
+							patientId: String(activePatient.id),
+						}
+					: null,
+			);
 			for (const file of files) {
 				setUploadStatus(`Загрузка «${file.name}»...`);
 				const res = await uploadImagingScanFile(file, {
 					patientId: String(activePatient.id),
-					...(activeAppointment?.id ? { visitId: String(activeAppointment.id) } : {}),
+					...(realVisitId ? { visitId: realVisitId } : {}),
 				});
 				if (res.success && res.study && onStudyUploaded) {
 					onStudyUploaded(res.study);

@@ -15,6 +15,7 @@ import { clientLogger } from "../../../services/logging/clientLogger";
 import { startDoctorTour } from "../../../components/workspace/DoctorClinicalTrainingTour";
 import { resolveQuestTrackForRole } from "../../../components/workspace/trainingTourModules/questCatalogTracks";
 import { showToast } from "../../../components/GlobalToast";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { DenteBadge, DenteButton, ResponsiveModalSurface } from "../../../components/ui";
 import {
 	ClinicLaunchStep1Profile,
@@ -408,7 +409,7 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 			onFinished?.(result);
 			if (redirectScheduleImmediately) {
 				setAppView("schedule");
-				if (typeof window !== "undefined") window.location.hash = "schedule";
+				navigateClinicHash({ view: "schedule", preserveParams: true });
 				onClose();
 				return;
 			}
@@ -424,9 +425,7 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 
 	const handleOpenOmniMigrator = () => {
 		setAppView("settings");
-		if (typeof window !== "undefined") {
-			window.location.hash = "settings/imports";
-		}
+		navigateClinicHash({ view: "settings", subTab: "imports", preserveParams: true });
 		handleCollapseWithoutSkip();
 	};
 
@@ -439,7 +438,7 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 			);
 			startDoctorTour(trackId);
 			setAppView("patients");
-			if (typeof window !== "undefined") window.location.hash = "patients";
+			navigateClinicHash({ view: "patients", preserveParams: true });
 			onClose();
 		} catch (err: unknown) {
 			const message =
@@ -568,7 +567,7 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 					size="md"
 					onClick={() => {
 						setAppView("schedule");
-						if (typeof window !== "undefined") window.location.hash = "schedule";
+						navigateClinicHash({ view: "schedule", preserveParams: true });
 						onClose();
 					}}
 					data-testid="clinic-launch-go-schedule-btn"
@@ -731,7 +730,7 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 					}
 					onOpenDocumentsSection={() => {
 						setAppView("documents");
-						if (typeof window !== "undefined") window.location.hash = "documents";
+						navigateClinicHash({ view: "documents", preserveParams: true });
 						onClose();
 					}}
 					onStartTrainingSandbox={() => void handleStartSandboxFromSuccess()}

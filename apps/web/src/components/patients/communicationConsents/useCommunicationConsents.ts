@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { operatorReadableErrorDetail } from "../../../AppHelpers";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { getErrorStatus, isPlainRecord } from "../../../lib/apiResponseHandler";
@@ -22,6 +22,9 @@ export function useCommunicationConsents(patientId?: string | null) {
 	const [matrix, setMatrix] = useState<ConsentMatrix>({});
 	const [baseline, setBaseline] = useState<ConsentMatrix>({});
 	const [loaded, setLoaded] = useState(false);
+	const requestSeqRef = useRef(0);
+	const abortControllerRef = useRef<AbortController | null>(null);
+	const loadedPatientIdRef = useRef<string | null>(null);
 
 	const dirty = useMemo(() => {
 		const keys = new Set([...Object.keys(matrix), ...Object.keys(baseline)]);
@@ -31,18 +34,29 @@ export function useCommunicationConsents(patientId?: string | null) {
 		return false;
 	}, [matrix, baseline]);
 
-	const load = useCallback(async () => {
+	const load = useCallback(async (signalOverride?: AbortSignal) => {
+		const seq = ++requestSeqRef.current;
+		if (!signalOverride) {
+			abortControllerRef.current?.abort();
+			abortControllerRef.current = new AbortController();
+		}
+		const signal = signalOverride ?? abortControllerRef.current?.signal;
 		const pid = (patientId ?? "").trim();
-		if (!pid) { setMatrix({}); setBaseline({}); setLoaded(false); setError(null); return; }
+		if (!pid) { loadedPatientIdRef.current = null; setMatrix({}); setBaseline({}); setLoaded(false); setError(null); setLoading(false); return; }
 		setLoading(true); setError(null);
 		try {
 			const headers = auth && typeof auth.denteClinicalReadHeaders === "function" ? auth.denteClinicalReadHeaders() : undefined;
-			const res = await fetchCommunicationConsentsRawApi(pid, { headers });
+			const res = await fetchCommunicationConsentsRawApi(pid, {
+				...(headers ? { headers } : {}),
+				...(signal ? { signal } : {}),
+			});
+			if (seq !== requestSeqRef.current || signal?.aborted) return;
 			const raw = res.rawText;
 			const json = jsonObjectOrNull(raw);
 			if (!res.ok) {
 				logger.error(`[comm-consents] GET ${res.status} ${raw.slice(0, 300)}`);
 				const detail = operatorReadableErrorDetail(typeof json?.message === "string" ? json.message : null);
+				loadedPatientIdRef.current = null;
 				setError(detail ?? (res.status === 404 ? "Пациент не найден — обновите карточку." : actionFailureToast("Согласия на связь не загружены", res.status)));
 				setLoaded(false); return;
 			}
@@ -53,16 +67,38 @@ export function useCommunicationConsents(patientId?: string | null) {
 				marketing: defaultsRaw?.marketing === "granted" ? ("granted" as const) : ("revoked" as const),
 			};
 			const next = buildMatrix(parseConsentRows(json?.consents), defaults);
+			loadedPatientIdRef.current = pid;
 			setMatrix(next); setBaseline({ ...next }); setLoaded(true);
 		} catch (e) {
+			if (seq !== requestSeqRef.current || signal?.aborted) return;
+			if (e instanceof DOMException && e.name === "AbortError") return;
 			const errStatus = getErrorStatus(e);
 			showToast(actionFailureToast("Ошибка выполнения операции", errStatus), "error");
 			logger.error("[comm-consents] load failed", e);
 			setError(`Согласия не загружены: ${requestFailureCause(null)}.`); setLoaded(false);
-		} finally { setLoading(false); }
+		} finally {
+			if (seq === requestSeqRef.current && !signal?.aborted) {
+				setLoading(false);
+			}
+		}
 	}, [auth, patientId]);
 
-	useEffect(() => { void load(); }, [load]);
+	useEffect(() => {
+		loadedPatientIdRef.current = null;
+		setMatrix({});
+		setBaseline({});
+		setLoaded(false);
+		setError(null);
+		abortControllerRef.current?.abort();
+		const controller = new AbortController();
+		abortControllerRef.current = controller;
+		void load(controller.signal);
+		return () => {
+			controller.abort();
+			requestSeqRef.current += 1;
+			loadedPatientIdRef.current = null;
+		};
+	}, [load, patientId]);
 
 	const toggle = useCallback((channel: Channel, scope: Scope) => {
 		const k = cellKey(channel, scope);
@@ -72,7 +108,7 @@ export function useCommunicationConsents(patientId?: string | null) {
 	const save = useCallback(async () => {
 		const pid = (patientId ?? "").trim();
 		if (!pid) { showToast("Сначала выберите пациента.", "error", 8000); return; }
-		if (!loaded) { showToast("Согласия загружаются, подождите завершения загрузки.", "info", 3000); return; }
+		if (!loaded || loadedPatientIdRef.current !== pid) { showToast("Согласия загружаются, подождите завершения загрузки.", "info", 3000); return; }
 		const entries: Array<{ channel: Channel; scope: Scope; state: ConsentState; source: string }> = [];
 		for (const ch of CHANNELS) {
 			for (const sc of SCOPES) {

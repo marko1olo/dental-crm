@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from "react";
-import { rublesToKopecks } from "@dental/shared";
+import { generateUuidV7, rublesToKopecks } from "@dental/shared";
+import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders.js";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { showToast } from "../../GlobalToast.js";
@@ -61,7 +62,10 @@ export function useInventoryViewAudit(
 		try {
 			const discrepancyItems = doc.items.filter((it) => it.discrepancyQuantity !== 0);
 			if (discrepancyItems.length > 0) {
-				const headers = getHeaders({ "Content-Type": "application/json" });
+				const headers = denteClinicalMutationHeaders({
+					...getHeaders({ "Content-Type": "application/json" }),
+					"Idempotency-Key": generateUuidV7(),
+				});
 				const res = await fetch(`/api/inventory/${organizationId}/stock/batch-adjust`, {
 					method: "POST",
 					headers,

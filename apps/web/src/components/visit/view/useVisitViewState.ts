@@ -23,6 +23,7 @@ import { useVisitBillingState } from "./viewStateModules/useVisitBillingState";
 import { useVisitToothHandlers } from "./viewStateModules/useVisitToothHandlers";
 import { useVisitModalsState } from "./viewStateModules/useVisitModalsState";
 import { emitClinicEvent, onClinicEvent } from "../../../lib/clinicEventBus";
+import { resolveRealVisitId } from "../../../lib/resolveRealVisitId";
 import {
 	getClinicHashRouteSnapshot,
 	subscribeClinicHashRoute,
@@ -67,9 +68,10 @@ export function useVisitViewState(rawProps?: Partial<VisitViewProps>) {
 		setSelectedPatientId,
 	} = props;
 
+	const resolvedVisitId = resolveRealVisitId(dashboard, activeAppointment);
 	const { activePeers, summaryText } = useSoftPresence({
 		patientId: activePatient?.id,
-		visitId: activeAppointment?.id,
+		visitId: resolvedVisitId,
 	});
 
 	const isMobile = useIsMobile(768);
@@ -241,6 +243,7 @@ export function useVisitViewState(rawProps?: Partial<VisitViewProps>) {
 		setIsQueueCockpitForced,
 		...modalsState,
 		loadedTreatmentPlan,
+		resolvedVisitId,
 		...fastPrintState,
 		flushAll,
 		handleFinishVisitAction,

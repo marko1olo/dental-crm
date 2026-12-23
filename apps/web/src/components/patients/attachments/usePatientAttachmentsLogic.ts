@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { operatorReadableErrorDetail } from "../../../AppHelpers";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { AUTHED_API_FILE_FAILURE, fetchAuthedApiFileObjectUrl } from "../../../lib/authedApiFile";
@@ -17,14 +17,30 @@ export function usePatientAttachmentsLogic(patientId?: string | null) {
 	const [uploading, setUploading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [downloadingId, setDownloadingId] = useState<string | null>(null);
+	const requestSeqRef = useRef(0);
+	const abortControllerRef = useRef<AbortController | null>(null);
+	const activePatientIdRef = useRef((patientId ?? "").trim());
+	activePatientIdRef.current = (patientId ?? "").trim();
 
-	const load = useCallback(async () => {
+	const load = useCallback(async (signalOverride?: AbortSignal) => {
+		const seq = ++requestSeqRef.current;
+		if (!signalOverride) {
+			abortControllerRef.current?.abort();
+			abortControllerRef.current = new AbortController();
+		}
+		const signal = signalOverride ?? abortControllerRef.current?.signal;
 		const id = (patientId ?? "").trim();
-		if (!id) { setFiles([]); return; }
+		if (!id) {
+			setFiles([]);
+			setError(null);
+			setLoading(false);
+			return;
+		}
 		setLoading(true);
 		setError(null);
 		try {
-			const res = await fetchPatientAttachmentsRawApi(id);
+			const res = await fetchPatientAttachmentsRawApi(id, signal ? { signal } : undefined);
+			if (seq !== requestSeqRef.current || signal?.aborted) return;
 			const raw = res.rawText;
 			if (!res.ok) {
 				logger.error(`[patient-attachments] GET ${res.status} ${raw.slice(0, 300)}`);
@@ -38,15 +54,30 @@ export function usePatientAttachmentsLogic(patientId?: string | null) {
 			}
 			setFiles(parseFilesPayload(raw));
 		} catch (e) {
+			if (seq !== requestSeqRef.current || signal?.aborted) return;
+			if (e instanceof DOMException && e.name === "AbortError") return;
 			logger.error("[patient-attachments] list failed", e);
 			setError(`Список вложений не загружен: ${requestFailureCause(null)}.`);
 			setFiles([]);
 		} finally {
-			setLoading(false);
+			if (seq === requestSeqRef.current && !signal?.aborted) {
+				setLoading(false);
+			}
 		}
 	}, [patientId]);
 
-	useEffect(() => { void load(); }, [load]);
+	useEffect(() => {
+		setFiles([]);
+		setError(null);
+		abortControllerRef.current?.abort();
+		const controller = new AbortController();
+		abortControllerRef.current = controller;
+		void load(controller.signal);
+		return () => {
+			controller.abort();
+			requestSeqRef.current += 1;
+		};
+	}, [load, patientId]);
 
 	const uploadFile = useCallback(async (file: File) => {
 		const id = (patientId ?? "").trim();
@@ -57,6 +88,7 @@ export function usePatientAttachmentsLogic(patientId?: string | null) {
 			const formData = new FormData();
 			formData.append("file", file, file.name);
 			const res = await uploadPatientAttachmentRawApi(id, formData);
+			if (activePatientIdRef.current !== id) return;
 			const raw = res.rawText;
 			const json = jsonObjectOrNull(raw);
 			const serverMsg = typeof json?.message === "string" ? json.message.trim() : "";

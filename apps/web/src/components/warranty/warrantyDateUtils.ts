@@ -3,14 +3,15 @@
  * Mandate 8b: strict file length budget <= 120 lines.
  */
 
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+
 /**
  * Безопасное добавление месяцев к дате с учетом переходов через год и високосных лет
  */
 export function addMonthsToDate(baseDateInput: string | Date, months: number): string {
 	const base = typeof baseDateInput === "string" ? new Date(baseDateInput) : new Date(baseDateInput.getTime());
 	if (Number.isNaN(base.getTime())) {
-		const now = new Date();
-		return now.toISOString().slice(0, 10);
+		return getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 	}
 
 	const originalDay = base.getUTCDate();
@@ -23,7 +24,7 @@ export function addMonthsToDate(baseDateInput: string | Date, months: number): s
 		base.setUTCDate(0);
 	}
 
-	return base.toISOString().slice(0, 10);
+	return getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE, base);
 }
 
 /**

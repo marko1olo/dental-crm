@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from "react";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { showToast } from "../GlobalToast";
 import {
 	IntakeQueueAndSearchSection,
@@ -47,7 +48,7 @@ export function VisitIntakeCockpit({
 			patientName?: string;
 			[key: string]: unknown;
 		}>;
-		const todayIso = (typeof dashboard?.todayIso === "string" ? dashboard.todayIso : null) || new Date().toISOString().slice(0, 10);
+		const todayIso = (typeof dashboard?.todayIso === "string" ? dashboard.todayIso : null) || getClinicTodayYmd(dashboard?.clinicSettings?.profile?.timezone || DEFAULT_CLINIC_TIMEZONE);
 		return list
 			.filter((app) => {
 				const appDate = (app.startsAt || "").slice(0, 10);

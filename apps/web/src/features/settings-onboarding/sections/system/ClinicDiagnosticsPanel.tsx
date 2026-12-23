@@ -21,6 +21,7 @@ import {
 } from "@dental/shared";
 import type { SettingsSectionId } from "@dental/shared/settings";
 import { showToast } from "../../../../components/GlobalToast";
+import { navigateClinicHash } from "../../../../router/hashRouteBus";
 import {
 	DenteBadge,
 	DenteButton,
@@ -726,13 +727,21 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 			return;
 		}
 		useClinicShellStore.getState().setSettingsTab(sectionId);
+		const qs = new URLSearchParams();
 		if (typeof window !== "undefined") {
-			const qs = new URLSearchParams();
-			if (subTabId) qs.set("tab", subTabId);
-			if (hardwareDomain) qs.set("domain", hardwareDomain);
-			const query = qs.toString();
-			window.location.hash = query ? `settings/${sectionId}?${query}` : `settings/${sectionId}`;
+			const hashQueryIdx = window.location.hash.indexOf("?");
+			if (hashQueryIdx >= 0) {
+				const existing = new URLSearchParams(window.location.hash.slice(hashQueryIdx + 1));
+				for (const key of ["patientId", "demo", "visitId"] as const) {
+					const val = existing.get(key);
+					if (val) qs.set(key, val);
+				}
+			}
 		}
+		if (subTabId) qs.set("tab", subTabId);
+		if (hardwareDomain) qs.set("domain", hardwareDomain);
+		const query = qs.toString();
+		navigateClinicHash(query ? `settings/${sectionId}?${query}` : `settings/${sectionId}`);
 	};
 
 	const handleFrictionCategoryClick = (kind: FrictionEventKind) => {

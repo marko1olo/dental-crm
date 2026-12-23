@@ -1,4 +1,6 @@
-import type { SterilizationLogRecord } from "@dental/shared";
+import { shiftCalendarDay, type SterilizationLogRecord } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import { useAppStore } from "../../store/appStore.js";
 import { useDocumentBrandingStore } from "../../store/documentBrandingStore.js";
 import { showToast } from "../GlobalToast.js";
 import { DentePrintEngine } from "../print/DentePrintEngine.js";
@@ -12,10 +14,9 @@ export function handlePrintBatchPouches(log: SterilizationLogRecord, count = 10)
 		useDocumentBrandingStore.getState().clinicName.trim() || "Стоматологическая клиника";
 
 	const daysLifespan = 30;
-	const packDate = new Date(log.timestamp).toISOString().slice(0, 10);
-	const expDate = new Date(new Date(log.timestamp).getTime() + daysLifespan * 86400000)
-		.toISOString()
-		.slice(0, 10);
+	const clinicTz = useAppStore.getState().dashboard?.clinicSettings?.profile?.timezone || DEFAULT_CLINIC_TIMEZONE;
+	const packDate = getClinicTodayYmd(clinicTz, new Date(log.timestamp));
+	const expDate = shiftCalendarDay(packDate, daysLifespan);
 	const baseBarcode = log.barcode || `STER-${log.id.slice(0, 6).toUpperCase()}`;
 
 	const stickersHtml: string[] = [];

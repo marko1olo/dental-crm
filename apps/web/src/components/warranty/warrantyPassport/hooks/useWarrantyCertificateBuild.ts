@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import { useAppStore } from "../../../../store/appStore";
 import {
 	calculateMultiItemWarrantyTerms,
 	generateCertificateId,
@@ -50,8 +52,9 @@ export function useWarrantyCertificateBuild({
 	const clinicAddress = rawClinicAddress || "Адрес клиники";
 	const clinicPhone = rawClinicPhone || "Телефон клиники";
 	const clinicWebsite = rawClinicWebsite || "";
+	const clinicTz = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.timezone) || DEFAULT_CLINIC_TIMEZONE;
 	const [certificateId, setCertificateId] = useState(() => generateCertificateId("WAR"));
-	const [issueDate, setIssueDate] = useState(() => new Date().toISOString().slice(0, 10));
+	const [issueDate, setIssueDate] = useState(() => getClinicTodayYmd(clinicTz));
 	const [riskFactors, setRiskFactors] = useState<WarrantyRiskFactors>({
 		hygieneScore: 1.0, kpuIndex: 4, bruxism: false, nightGuardPrescribed: false, nightGuardUsed: false,
 		smoking: "none", diabetes: "none", malocclusion: false, periodontitis: "none", poorCompliance: false, osteoporosis: false,

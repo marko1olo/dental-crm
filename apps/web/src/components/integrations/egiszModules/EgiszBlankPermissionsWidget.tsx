@@ -1,3 +1,4 @@
+import { generateUuidV7 } from "@dental/shared";
 import { AlertTriangle, FileText, History, Info, RefreshCcw, ShieldCheck, ShieldOff } from "lucide-react";
 import React, { useCallback, useEffect, useState } from "react";
 import { auth } from "../../../AppConstants";
@@ -52,7 +53,10 @@ export const EgiszBlankPermissionsWidget: React.FC = () => {
 			try {
 				const res = await fetch(`/api/integrations/egisz-blank-permissions/${encodeURIComponent(item.id)}`, {
 					method: "PATCH",
-					headers: { ...auth.denteClinicalReadHeaders(), "Content-Type": "application/json" },
+					headers: auth.denteClinicalMutationHeaders({
+						"Content-Type": "application/json",
+						"Idempotency-Key": generateUuidV7(),
+					}),
 					body: JSON.stringify(patch),
 				});
 				if (!res.ok) {

@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo, useRef } from "react";
-import { rublesToKopecks, shiftCalendarDay, type Appointment } from "@dental/shared";
+import { generateUuidV7, rublesToKopecks, shiftCalendarDay, type Appointment } from "@dental/shared";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	formatInClinicTz,
@@ -329,7 +329,7 @@ export function useVisitSummaryModalState(
 					status: draft.status,
 					reason: draft.reason,
 					comment: draft.comment,
-					clientMutationId: `next-visit-${Date.now()}`,
+					clientMutationId: generateUuidV7(),
 				},
 				customHeaders ? { headers: customHeaders } : undefined,
 			);

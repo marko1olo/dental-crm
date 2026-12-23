@@ -1,4 +1,6 @@
 import type React from "react";
+import { generateUuidV7 } from "@dental/shared";
+import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders.js";
 import type { InventoryItem } from "../useInventoryLogic.js";
 import type { WarehouseInventoryAuditDocument } from "../warehouseInventoryEngine.js";
 import type { InventoryItemFormData } from "../InventoryItemFormModal.js";
@@ -94,7 +96,10 @@ export async function mobileQuickDeduct(
 ) {
 	const res = await fetch(`/api/inventory/${organizationId}/${itemId}/stock`, {
 		method: "PATCH",
-		headers: getHeaders({ "Content-Type": "application/json" }),
+		headers: denteClinicalMutationHeaders({
+			...getHeaders({ "Content-Type": "application/json" }),
+			"Idempotency-Key": generateUuidV7(),
+		}),
 		body: JSON.stringify({ adjustment: -(qty || 1), allowOverdraft: true }),
 	});
 	if (res.ok) fetchItems();
@@ -111,7 +116,10 @@ export async function mobileReceiveItem(
 ) {
 	const res = await fetch(`/api/inventory/${organizationId}/${itemId}/stock`, {
 		method: "PATCH",
-		headers: getHeaders({ "Content-Type": "application/json" }),
+		headers: denteClinicalMutationHeaders({
+			...getHeaders({ "Content-Type": "application/json" }),
+			"Idempotency-Key": generateUuidV7(),
+		}),
 		body: JSON.stringify({
 			adjustment: qty || 1,
 			allowOverdraft: true,

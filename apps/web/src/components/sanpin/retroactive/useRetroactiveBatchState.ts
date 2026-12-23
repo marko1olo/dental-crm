@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import { useAppStore } from "../../../store/appStore";
 import { showToast } from "../../GlobalToast";
 import {
 	calculatePeriodDateRange,
@@ -21,12 +23,13 @@ export function useRetroactiveBatchState({
 	sterilizerModel: string;
 	onSuccess?: (() => void) | undefined;
 }) {
+	const clinicTz = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.timezone) || DEFAULT_CLINIC_TIMEZONE;
 	const [periodPreset, setPeriodPreset] = useState<PeriodPreset>(initialPreset);
 	const [customStartDate, setCustomStartDate] = useState<string>(() => {
-		const d = new Date();
-		return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10);
+		const todayYmd = getClinicTodayYmd(clinicTz);
+		return `${todayYmd.slice(0, 7)}-01`;
 	});
-	const [customEndDate, setCustomEndDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
+	const [customEndDate, setCustomEndDate] = useState<string>(() => getClinicTodayYmd(clinicTz));
 	const [selectedCabinetIds, setSelectedCabinetIds] = useState<string[]>([
 		"cabinet_1", "cabinet_2", "cabinet_3", "sterilization_room",
 	]);

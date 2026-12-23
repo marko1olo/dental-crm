@@ -4,6 +4,7 @@
  * Mandate 8b: strict file length budget <= 120 lines.
  */
 
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { getWarrantyPreset, type WarrantyCategory } from "./warrantyPresets.js";
 import type {
 	CheckupScheduleItem,
@@ -31,8 +32,8 @@ export function calculateWarrantyTerms(input: {
 	const issueDateIso = input.issueDate
 		? typeof input.issueDate === "string"
 			? input.issueDate.slice(0, 10)
-			: input.issueDate.toISOString().slice(0, 10)
-		: new Date().toISOString().slice(0, 10);
+			: getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE, input.issueDate)
+		: getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 
 	const riskData = evaluateClinicalRiskFactors(input.category, preset.standardCheckupIntervalMonths, input.riskFactors);
 

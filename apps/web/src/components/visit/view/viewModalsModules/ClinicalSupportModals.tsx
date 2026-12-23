@@ -24,6 +24,7 @@ import { VisitSummaryModal } from "../../VisitSummaryModal";
 import { useUiSurfaceStore } from "../../../../store/uiSurfaceStore";
 import { useVisitStore } from "../../../../store/visit";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import { resolveRealVisitId } from "../../../../lib/resolveRealVisitId";
 import { isPlainRecord, readOptionalStringProp } from "../../../../utils/typeGuards";
 import { isDemoShowcaseMode } from "../../../../utils/demoModeEngine";
 import {
@@ -329,7 +330,7 @@ export const ClinicalSupportModals: React.FC<ClinicalSupportModalsProps> = ({
 						useUiSurfaceStore.getState().closePrimaryModal("informed_consent");
 					}}
 					patientId={activePatient?.id || undefined}
-					visitId={activeAppointment?.id || readOptionalStringProp(activeVisitRec, "id") || undefined}
+					visitId={resolveRealVisitId(dashboard, activeAppointment)}
 					patient={
 						activePatient
 							? {

@@ -68,9 +68,9 @@ export const MobilePatientToothQuadrantSelector: React.FC<MobilePatientToothQuad
 			setLiveTeeth(propTeethData);
 		} else if (patientId) {
 			const stored = loadStoredTeethData(patientId);
-			if (stored && stored.length > 0) {
-				setLiveTeeth(stored);
-			}
+			setLiveTeeth(stored && stored.length > 0 ? stored : []);
+		} else {
+			setLiveTeeth([]);
 		}
 	}, [propTeethData, patientId]);
 

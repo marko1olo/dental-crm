@@ -4,6 +4,8 @@
  */
 
 import React, { useState } from "react";
+import { shiftCalendarDay } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { UserCheck, Calendar, FileText, CheckCircle2, AlertCircle } from "lucide-react";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { patchTreatmentPlanCuratorApi } from "../../../services/treatmentPlansApi";
@@ -51,8 +53,9 @@ export const StudioCuratorAssignmentTab: React.FC<StudioCuratorAssignmentTabProp
 
 	const [selectedCuratorId, setSelectedCuratorId] = useState<string>(initialCuratorId || "doctor_self");
 	const [funnelStage, setFunnelStage] = useState<string>(() => normalizeToPipelineStage(initialFunnelStage));
+	const clinicTz = dashboard?.clinicSettings?.profile?.timezone || DEFAULT_CLINIC_TIMEZONE;
 	const [nextContactDate, setNextContactDate] = useState<string>(
-		initialNextContactDate || new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().split("T")[0] || ""
+		initialNextContactDate || shiftCalendarDay(getClinicTodayYmd(clinicTz), 3)
 	);
 	const [notes, setNotes] = useState<string>(initialNotes || "");
 	const [saveSuccess, setSaveSuccess] = useState<boolean>(false);

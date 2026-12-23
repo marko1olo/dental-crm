@@ -3,6 +3,7 @@
  * Simple schedule of doctor shifts by days of the week per Mandates 8e, 8n
  */
 
+import { shiftCalendarDay } from "@dental/shared";
 import {
 	type CabinetDefinition,
 	CLINIC_CABINETS_CATALOG,
@@ -23,14 +24,16 @@ export function generatePrintableRosterHtml(
 		(s) => s.dateIso >= weekStartIso && s.dateIso <= weekEndIso && s.status !== "cancelled",
 	);
 
-	// Generate list of days in week
+	// Generate list of days in week (calendar-day shift, DST/TZ safe)
 	const days: string[] = [];
-	const cur = new Date(weekStartIso);
-	const end = new Date(weekEndIso);
-	while (cur <= end) {
-		const dayStr = cur.toISOString().split("T")[0];
-		if (dayStr) days.push(dayStr);
-		cur.setDate(cur.getDate() + 1);
+	const startKey = weekStartIso.slice(0, 10);
+	const endKey = weekEndIso.slice(0, 10);
+	let cursorIso = startKey;
+	let safety = 0;
+	while (cursorIso <= endKey && safety < 370) {
+		days.push(cursorIso);
+		cursorIso = shiftCalendarDay(cursorIso, 1);
+		safety += 1;
 	}
 
 	const dayNamesRu = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];

@@ -1,6 +1,7 @@
 import type { Appointment } from "@dental/shared";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
+import { resolveRealVisitId } from "../../../lib/resolveRealVisitId";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
@@ -34,11 +35,16 @@ export function triggerAppointmentCheckout(
 			? Math.max(0, Number(rawPrice))
 			: 2500;
 
+	const realVisitId = resolveRealVisitId(
+		useAppStore.getState().dashboard,
+		appointment,
+	);
 	const pendingCheckout = {
 		patientId: resolvedPatientId || "",
 		patientName,
 		patientPhone: patientPhone || "",
-		visitId: appointment.id,
+		...(realVisitId ? { visitId: realVisitId } : {}),
+		appointmentId: appointment.id,
 		services: [
 			{
 				name: readOptionalStringProp(appointment, "serviceTitle") || appointment.comment || "Стоматологический приём",
@@ -70,7 +76,7 @@ export function triggerAppointmentCheckout(
 	navigateClinicHash({
 		view: "finance",
 		patientId: resolvedPatientId ?? undefined,
-		visitId: appointment.id ?? undefined,
+		visitId: realVisitId,
 		preserveParams: true,
 	});
 	if (typeof window !== "undefined") {

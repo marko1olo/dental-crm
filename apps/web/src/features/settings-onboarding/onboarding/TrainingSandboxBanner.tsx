@@ -4,6 +4,7 @@ import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { showToast } from "../../../components/GlobalToast";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { DenteBadge, DenteButton } from "../../../components/ui";
 import {
 	useOnboardingMyProgressQuery,
@@ -42,9 +43,7 @@ export const TrainingSandboxBanner: React.FC<TrainingSandboxBannerProps> = ({
 	const handleOpenSandboxPatient = () => {
 		setSelectedPatientId(sandboxPatientId);
 		setCurrentView("visit");
-		if (typeof window !== "undefined") {
-			window.location.hash = "visit";
-		}
+		navigateClinicHash({ view: "visit", patientId: sandboxPatientId, preserveParams: true });
 	};
 
 	const handleConfirmPurge = async () => {

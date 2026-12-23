@@ -16,6 +16,7 @@ import { ensureDomainStoresBridgeInitialized } from "./store/domainStoresBridge"
 import { useClinicShellStore } from "./store/useClinicShellStore";
 import { useClinicalDialogsStore } from "./store/useClinicalDialogsStore";
 import { useModalOrchestratorStore } from "./store/modalOrchestratorStore";
+import { usePatientStore } from "./store/patientStore";
 import { ClinicLocaleProvider } from "./i18n";
 import { subscribeClinicHashRoute } from "./router/hashRouteBus";
 import {
@@ -92,6 +93,12 @@ export function App() {
 					setSettingsTab("prices");
 				} else if (resolved.view === "settings" && resolved.subTab) {
 					setSettingsTab(resolved.subTab);
+				}
+				if ("entityId" in resolved && typeof resolved.entityId === "string" && resolved.entityId.trim()) {
+					const currentPatientId = usePatientStore.getState().selectedPatientId;
+					if (currentPatientId !== resolved.entityId.trim()) {
+						usePatientStore.getState().setSelectedPatientId(resolved.entityId.trim());
+					}
 				}
 			},
 			{ immediate: true },

@@ -1,7 +1,9 @@
-import type {
-	AcceptVisitDraftResponse,
-	VisitNoteDraft,
+import {
+	generateUuidV7,
+	type AcceptVisitDraftResponse,
+	type VisitNoteDraft,
 } from "@dental/shared";
+import { isValidUuidString } from "../../../lib/resolveRealVisitId";
 import { useCallback } from "react";
 import {
 	acceptedVisitSaveFailureIsRetryable,
@@ -137,20 +139,21 @@ export function useVisitOfflineQueue({
 					"Откройте или создайте прием перед сохранением ЭМК.",
 					409,
 				);
+			const safeMutationId = isValidUuidString(options.clientMutationId)
+				? options.clientMutationId.trim()
+				: generateUuidV7();
 			const response = await fetchWithHandling(
 				`/api/visits/${visitId}/draft/accept`,
 				{
 					method: "POST",
 					headers: auth.denteClinicalMutationHeaders({
 						"Content-Type": "application/json",
-						...(options.clientMutationId
-							? { "Idempotency-Key": options.clientMutationId }
-							: {}),
+						"Idempotency-Key": safeMutationId,
 					}),
 					body: JSON.stringify({
 						draft: draftToAccept,
 						doctorSummary,
-						clientMutationId: options.clientMutationId ?? null,
+						clientMutationId: safeMutationId,
 						baseRevision: options.baseRevision ?? null,
 						clientSavedAt: options.clientSavedAt ?? new Date().toISOString(),
 					}),
@@ -180,12 +183,15 @@ export function useVisitOfflineQueue({
 			let remaining = [...pending];
 			try {
 				const promises = pending.map(async (item) => {
+					const safeClientMutationId = isValidUuidString(item.clientMutationId)
+						? item.clientMutationId.trim()
+						: generateUuidV7();
 					const result = await submitAcceptedVisitDraft(
 						item.visitId,
 						item.draft,
 						item.doctorSummary,
 						{
-							clientMutationId: item.clientMutationId,
+							clientMutationId: safeClientMutationId,
 							baseRevision: item.baseRevision,
 							clientSavedAt: item.queuedAt,
 						},

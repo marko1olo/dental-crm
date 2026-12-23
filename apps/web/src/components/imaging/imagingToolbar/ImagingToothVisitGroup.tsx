@@ -1,5 +1,7 @@
 import React from "react";
 import { Check } from "lucide-react";
+import { resolveRealVisitId } from "../../../lib/resolveRealVisitId.js";
+import { useAppStore } from "../../../store/appStore.js";
 import { DenteButton } from "../../ui/DenteButton.js";
 import { DenteSelect } from "../../ui/DenteSelect.js";
 import type { ImagingStudy } from "../types.js";
@@ -37,7 +39,8 @@ export const ImagingToothVisitGroup: React.FC<ImagingToothVisitGroupProps> = ({
 	onAttachToTooth,
 	onAttachToVisit,
 }) => {
-	const isAttachedToCurrentVisit = selectedImagingStudy?.visitId === activeAppointment?.id;
+	const realVisitId = resolveRealVisitId(useAppStore.getState().dashboard, activeAppointment);
+	const isAttachedToCurrentVisit = Boolean(realVisitId && selectedImagingStudy?.visitId === realVisitId);
 
 	return (
 		<div className="flex items-center gap-1.5 shrink-0 flex-wrap">
@@ -52,7 +55,7 @@ export const ImagingToothVisitGroup: React.FC<ImagingToothVisitGroupProps> = ({
 				/>
 			</div>
 
-			{activeAppointment?.id && (
+			{realVisitId && (
 				<DenteButton
 					data-testid="btn-attach-to-visit"
 					id="study-attach-visit-btn"
@@ -65,7 +68,7 @@ export const ImagingToothVisitGroup: React.FC<ImagingToothVisitGroupProps> = ({
 							: "border-[var(--primary)]/50 text-[#5eead4] hover:border-[var(--primary)]"
 					}
 					title={isAttachedToCurrentVisit ? "Снимок прикреплен к текущему приёму" : "Привязать снимок к приёму"}
-					onClick={() => onAttachToVisit?.(activeAppointment.id)}
+					onClick={() => onAttachToVisit?.(realVisitId)}
 					leftIcon={<Check size={14} className={isAttachedToCurrentVisit ? "text-[var(--success)]" : "text-[#5eead4] stroke-[2.5]"} />}
 				>
 					{isAttachedToCurrentVisit ? "В приёме" : "В приём"}

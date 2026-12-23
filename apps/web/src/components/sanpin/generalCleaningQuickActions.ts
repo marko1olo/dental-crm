@@ -1,4 +1,6 @@
 import { generateUuidV7, type CreateGeneralCleaningLogDto } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import { useAppStore } from "../../store/appStore.js";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import { showToast } from "../GlobalToast.js";
@@ -53,7 +55,7 @@ export async function executeQuickRecordNormCleaning(
 		setSubmitting(true);
 		const payload: CreateGeneralCleaningLogDto = {
 			cleaningType: "general",
-			scheduledDate: new Date().toISOString().slice(0, 10),
+			scheduledDate: getClinicTodayYmd(useAppStore.getState().dashboard?.clinicSettings?.profile?.timezone || DEFAULT_CLINIC_TIMEZONE),
 			actualDateTime: new Date().toISOString(),
 			roomName: "Операционная / Хирургический кабинет №1",
 			treatedAreaM2: 32.5,

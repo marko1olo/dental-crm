@@ -1,5 +1,7 @@
 import React from "react";
+import { generateUuidV7 } from "@dental/shared";
 import { AlertTriangle, RefreshCw } from "lucide-react";
+import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import { showToast } from "../GlobalToast.js";
 import { DenteButton, DenteVirtualList } from "../ui/index.js";
@@ -43,7 +45,10 @@ export const MobileInventoryGroupedList: React.FC<MobileInventoryGroupedListProp
 				await onReceiveItem(logic.drawerTargetItem, logic.drawerQuantity, logic.drawerLotNumber, logic.drawerExpDate);
 				showToast(`Оприходовано ${logic.drawerQuantity} ед. «${logic.drawerTargetItem.name}» на склад`, "success");
 			} else {
-				const headers = getHeaders ? getHeaders({ "Content-Type": "application/json" }) : { "Content-Type": "application/json" };
+				const headers = denteClinicalMutationHeaders({
+					...(getHeaders ? getHeaders({ "Content-Type": "application/json" }) : { "Content-Type": "application/json" }),
+					"Idempotency-Key": generateUuidV7(),
+				});
 				const res = await fetch(`/api/inventory/${organizationId}/${logic.drawerTargetItem.id}/stock`, {
 					method: "PATCH",
 					headers,

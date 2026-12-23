@@ -6,6 +6,7 @@
  */
 import { useCallback } from "react";
 import { useQueryClient, useMutation } from "@tanstack/react-query";
+import { invalidateClinicDomainQueries } from "../../../lib/query/clinicQueryKeys";
 import type { IcuParams } from "@dental/shared/intl";
 import type { I18nKey, SupportedUiLocale } from "../../../i18n/types.js";
 import { clientLogger } from "../../../services/logging/clientLogger";
@@ -875,8 +876,10 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 	const paperConfirmMutation = useCallback(async () => {
 		await executePaperConsentConfirm(options, (patientId) => {
 			void queryClient.invalidateQueries({ queryKey: ["documents"] });
+			void queryClient.invalidateQueries({ queryKey: ["documents-studio-patient", patientId] });
 			void queryClient.invalidateQueries({ queryKey: ["patient-consents", patientId] });
 			void queryClient.invalidateQueries({ queryKey: ["patient", patientId] });
+			invalidateClinicDomainQueries(queryClient, ["documents", "patients"], patientId);
 		});
 	}, [options, queryClient]);
 
@@ -886,9 +889,11 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 			if (!applyDocumentIssueSuccess(options, result)) return;
 			void queryClient.invalidateQueries({ queryKey: ["documents"] });
 			if (options.effectivePatientId) {
+				void queryClient.invalidateQueries({ queryKey: ["documents-studio-patient", options.effectivePatientId] });
 				void queryClient.invalidateQueries({ queryKey: ["patient-consents", options.effectivePatientId] });
 				void queryClient.invalidateQueries({ queryKey: ["patient", options.effectivePatientId] });
 			}
+			invalidateClinicDomainQueries(queryClient, ["documents", "patients"], options.effectivePatientId);
 		},
 	});
 

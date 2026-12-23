@@ -1,3 +1,5 @@
+import { generateUuidV7 } from "@dental/shared";
+import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders.js";
 import { normalizeRubAmountInput } from "../../../rubAmountInput.js";
 import { logger } from "../../../utils/logger.js";
 import type { InventoryItem } from "../inventoryDataMappers.js";
@@ -45,7 +47,10 @@ export async function saveInventoryItemApi({
 			: `/api/inventory/${effectiveOrgId}`;
 		const res = await fetch(url, {
 			method: editingItem ? "PUT" : "POST",
-			headers: getHeaders({ "Content-Type": "application/json" }),
+			headers: denteClinicalMutationHeaders({
+				...getHeaders({ "Content-Type": "application/json" }),
+				"Idempotency-Key": generateUuidV7(),
+			}),
 			body: JSON.stringify(editingItem ? bodyData : { ...bodyData, stockQuantity: 0 }),
 		});
 		return { success: res.ok };
@@ -63,7 +68,10 @@ export async function deleteInventoryItemApi(
 	try {
 		const res = await fetch(`/api/inventory/${effectiveOrgId}/${itemId}`, {
 			method: "DELETE",
-			headers: getHeaders(),
+			headers: denteClinicalMutationHeaders({
+				...getHeaders(),
+				"Idempotency-Key": generateUuidV7(),
+			}),
 		});
 		return res.ok;
 	} catch (e) {

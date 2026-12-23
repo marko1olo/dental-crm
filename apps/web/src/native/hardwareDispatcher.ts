@@ -9,6 +9,7 @@
  * Routes hardware calls to the optimal native driver or network fallback.
  */
 
+import { generateUuidV7 } from "@dental/shared";
 import {
 	acquireDesktopVisiographImage,
 	getDesktopNativeApi,
@@ -222,7 +223,7 @@ export async function dispatchFiscalReceiptPrint(
 		try {
 			const { FiscalReceiptQueueManager } = await import("../services/hardware/fiscalReceiptQueueManager.js");
 			FiscalReceiptQueueManager.enqueueReceipt({
-				clientMutationId: `ORD-${Date.now()}`,
+				clientMutationId: generateUuidV7(),
 				customerContact: params.payload.patientEmailOrPhone,
 				operationType: "income",
 				cashierFullName: params.payload.cashierName,

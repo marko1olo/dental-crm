@@ -11,6 +11,7 @@ import {
 	Users,
 } from "lucide-react";
 import { showToast } from "../../../../components/GlobalToast";
+import { navigateClinicHash } from "../../../../router/hashRouteBus";
 import { staffRoleTitle } from "../../../../components/settings/settingsInviteRoles";
 import {
 	DenteBadge,
@@ -227,8 +228,8 @@ export const ProfileSecuritySessionsCard: React.FC<ProfileSecuritySessionsCardPr
 			showToast("Выход на этом устройстве выполнен", "success");
 			if (onSessionLoggedOut) {
 				onSessionLoggedOut();
-			} else if (typeof window !== "undefined") {
-				window.location.hash = "#/auth/login";
+			} else {
+				navigateClinicHash("#/auth/login");
 			}
 		} catch (err: unknown) {
 			const msg = resolveErrorText(err, "Не удалось выйти из сессии");

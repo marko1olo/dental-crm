@@ -9,6 +9,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { rublesToKopecks } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { fetchPatientTreatmentPlansListApi } from "../../../../services/treatmentPlansApi";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { showToast } from "../../../GlobalToast";
@@ -159,7 +160,7 @@ export function useVisitProtocolSync({
 		}
 
 		// 2. Визит со статусом in_treatment / in_chair / in_progress на сегодня
-		const todayIso = (dashboard as { todayIso?: string })?.todayIso || new Date().toISOString().slice(0, 10);
+		const todayIso = (dashboard as { todayIso?: string })?.todayIso || getClinicTodayYmd(dashboard?.clinicSettings?.profile?.timezone || DEFAULT_CLINIC_TIMEZONE);
 		const inProgressApp = (dashboard?.appointments || []).find((a) => {
 			const st = String(a.status || "").toLowerCase();
 			const dt = (a.startsAt || "").slice(0, 10);

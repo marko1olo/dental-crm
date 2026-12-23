@@ -1,5 +1,6 @@
 import { useCallback, useRef, type MutableRefObject } from "react";
 import { dentalSpecialtySchema, generateUuidV7, type DentalSpecialty, type VisitDraftAutosave } from "@dental/shared";
+import { isValidUuidString } from "../../../lib/resolveRealVisitId";
 import type { VisitNoteForm } from "../../../AppHelpers";
 import { queuePendingVisitSave, visitNoteDraftFromForm } from "../../../AppHelpers";
 import { enqueueOfflineMutation } from "../../../services/offline/offlineStorage";
@@ -15,9 +16,6 @@ function toDentalSpecialty(value: DentalSpecialty | string | null | undefined): 
 	const parsed = dentalSpecialtySchema.safeParse(value);
 	return parsed.success ? parsed.data : "universal";
 }
-
-const UUID_PATTERN =
-	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface UseVisitSaveExecutorParams {
 	canSave: boolean;
@@ -86,8 +84,8 @@ export function useVisitSaveExecutor(params: UseVisitSaveExecutorParams) {
 			if (!effectiveVisitId || effectiveVisitId === "no-active-visit") return { success: true };
 
 			const isOnline = typeof navigator !== "undefined" ? navigator.onLine : true;
-			const hasValidVisitUuid = typeof effectiveVisitId === "string" && UUID_PATTERN.test(effectiveVisitId.trim());
-			const hasValidPatientUuid = typeof effectivePatientId === "string" && UUID_PATTERN.test(effectivePatientId.trim());
+			const hasValidVisitUuid = isValidUuidString(effectiveVisitId);
+			const hasValidPatientUuid = isValidUuidString(effectivePatientId);
 			const activeVisitStatus =
 				activeVisit?.id === effectiveVisitId && typeof activeVisit.status === "string"
 					? activeVisit.status
@@ -104,7 +102,7 @@ export function useVisitSaveExecutor(params: UseVisitSaveExecutorParams) {
 				const specialty = toDentalSpecialty(selectedSpecialty);
 				if (draftPayload) {
 					await queuePendingVisitSave({
-						visitId: effectiveVisitId, clientMutationId: `save-${Date.now()}`,
+						visitId: effectiveVisitId, clientMutationId: generateUuidV7(),
 						baseRevision: activeVisit?.revision ?? null, draft: draftPayload,
 						doctorSummary: null, transcript: tr,
 						selectedSpecialty: specialty,

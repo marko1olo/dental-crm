@@ -6,6 +6,7 @@
 
 import type React from "react";
 import type { StaffRole } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import {
 	WorkspaceContentArea,
 	WorkspaceEmergencyBar,
@@ -51,7 +52,7 @@ export function WorkspaceShell({
 	collapsed,
 	onToggleCollapsed,
 	clinicName = "Стоматология",
-	todayIso = new Date().toISOString().slice(0, 10),
+	todayIso = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
 	onRoleChange,
 	onViewIntent,
 	onGoToSchedule,

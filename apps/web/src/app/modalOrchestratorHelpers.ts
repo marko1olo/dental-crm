@@ -6,6 +6,7 @@
  */
 
 import { rublesToKopecks, type DentalSpecialty } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import {
 	ORCHESTRATED_PRIMARY_MODAL_IDS,
 	type DicomViewerModalPayload,
@@ -337,7 +338,7 @@ export function buildDoctorPayrollDetailProps(detail: DoctorPayrollPayload | und
 		? doc.visits.map((v, idx) => ({
 				id: v.visitId || `srv-${idx}`,
 				orderNumber: v.orderNumber || `ОРТ-${idx + 100}`,
-				dateIso: v.closedAt?.slice(0, 10) || new Date().toISOString().slice(0, 10),
+				dateIso: v.closedAt?.slice(0, 10) || getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
 				patientName: v.patientName || "Пациент",
 				medicalCardNumber: v.patientCardNumber || "Карта пациента",
 				serviceNameRu: v.serviceName || "Стоматологическая услуга",

@@ -2,6 +2,8 @@ import {
 	createImagingStudyApi,
 	uploadPatientCameraAttachmentApi,
 } from "../../services/imagingApi";
+import { resolveRealVisitId } from "../../lib/resolveRealVisitId";
+import { useAppStore } from "../../store/appStore";
 import { logger } from "../../utils/logger";
 import { showToast } from "../GlobalToast";
 import { compressCameraFile } from "./cameraCaptureCompressor";
@@ -38,9 +40,15 @@ export async function processCameraPhotoCapture({
 			logger.warn("[cameraCapture] Attachment upload skipped in offline mode", err);
 		}
 
+		const realVisitId = resolveRealVisitId(
+			useAppStore.getState().dashboard,
+			activeAppointmentId
+				? { id: activeAppointmentId, patientId: activePatientId }
+				: null,
+		);
 		const created = await createImagingStudyApi({
 			patientId: activePatientId,
-			visitId: activeAppointmentId || undefined,
+			visitId: realVisitId,
 			kind: "photo",
 			title: "Снимок с камеры (кресло)",
 			region: "полость рта / негатоскоп",

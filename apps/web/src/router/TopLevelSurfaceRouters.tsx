@@ -9,6 +9,7 @@
 import React, { Suspense } from "react";
 import type { PublicPortalRoute } from "../lib/publicPortalRoute.js";
 import { lazyWithRetry } from "../lib/lazyWithRetry.js";
+import { navigateClinicHash } from "./hashRouteBus.js";
 import type { parseCbctStudioRoute, parseCephStudioRoute } from "../utils/runtimeRouter.js";
 
 type CbctStudioRoute = ReturnType<typeof parseCbctStudioRoute>;
@@ -108,9 +109,7 @@ export const AuxDisplayPopoutRouter: React.FC<{ readonly aux: AuxDisplayMode }> 
 		) : (
 			<WaitingLoungeSignage
 				onExit={() => {
-					if (typeof window !== "undefined") {
-						window.location.hash = "shift";
-					}
+					navigateClinicHash({ view: "shift", preserveParams: true });
 				}}
 			/>
 		)}

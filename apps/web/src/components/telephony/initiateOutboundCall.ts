@@ -6,11 +6,12 @@
  * activates softphone HUD, registers communication event and falls back gracefully.
  */
 
+import { generateUuidV7 } from "@dental/shared";
 import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
+import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { formatPhoneDisplay, normalizePhoneDigits, useTelephonyStore } from "../../store/telephonyStore";
 import { showToast } from "../GlobalToast";
 import { clientLogger } from "../../services/logging/clientLogger";
-import { readDenteClinicToken, readDenteStaffToken } from "../../lib/safeLocalStorage";
 
 export interface OutboundCallRequest {
 	phone: string;
@@ -70,15 +71,11 @@ export async function initiateOutboundCall(req: OutboundCallRequest): Promise<bo
 
 	// 2. Dispatch call request to backend API
 	try {
-		const headers: Record<string, string> = {
+		const headers = denteClinicalMutationHeaders({
 			"Content-Type": "application/json",
 			Accept: "application/json",
-			"Idempotency-Key": crypto.randomUUID(),
-		};
-		const clinicToken = readDenteClinicToken();
-		const staffToken = readDenteStaffToken();
-		if (clinicToken) headers["x-dente-clinic-token"] = clinicToken;
-		if (staffToken) headers["x-dente-staff-token"] = staffToken;
+			"Idempotency-Key": generateUuidV7(),
+		});
 
 		const res = await fetch("/api/telephony/outbound-call", {
 			method: "POST",

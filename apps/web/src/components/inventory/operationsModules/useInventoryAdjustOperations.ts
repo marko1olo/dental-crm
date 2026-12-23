@@ -1,4 +1,6 @@
 import React, { useRef, useState } from "react";
+import { generateUuidV7 } from "@dental/shared";
+import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders.js";
 import { logger } from "../../../utils/logger.js";
 import { showToast } from "../../GlobalToast.js";
 import type { InventoryItem } from "../inventoryDataMappers.js";
@@ -37,7 +39,10 @@ export function useInventoryAdjustOperations({
 				`/api/inventory/${effectiveOrgId}/${adjustingItem.id}/stock`,
 				{
 					method: "PATCH",
-					headers: getHeaders({ "Content-Type": "application/json" }),
+					headers: denteClinicalMutationHeaders({
+						...getHeaders({ "Content-Type": "application/json" }),
+						"Idempotency-Key": generateUuidV7(),
+					}),
 					body: JSON.stringify({ adjustment, allowOverdraft: true }),
 				},
 			);
