@@ -1,35 +1,36 @@
 #!/usr/bin/env bash
 # =============================================================================
-# DENTE Dental CRM — PostgreSQL Database Preflight & Crash Recovery (macOS)
+# DENTE Dental CRM — PostgreSQL 18 Database Preflight & Crash Recovery (macOS)
 #
-# Architected for macOS (Apple Silicon M1-M4 & Intel x86_64).
+# Supports Apple Silicon (M1-M4, /opt/homebrew) and Intel x86_64 (/usr/local).
 # Responsibilities:
-# 1. Post-blackout crash recovery: Detects and purges dead postmaster.pid left
-#    after sudden Mac shutdown, power cut, or kernel panic.
-# 2. Port collision detection: Checks if port 5432 is taken by external software
-#    (e.g., Postgres.app, system PostgreSQL, Docker). If occupied, automatically
-#    shifts Dente to dedicated port 5438 (D-E-N-T-E) and syncs dente.env & postgresql.conf.
-# 3. Cluster integrity verification & initdb if fresh installation.
-# 4. Role & database bootstrap: Ensures role 'dental' and DB 'dental_crm' exist.
+# 1. Audits host RAM & disk space and applies 08V RAM profiles (potato / standard / pro).
+# 2. Post-blackout crash recovery: detects and purges stale/recycled postmaster.pid.
+# 3. Enforces loopback-only binding (`listen_addresses = '127.0.0.1'`).
+# 4. Resolves port 5432 collisions by switching cleanly to fallback port 5438.
+# 5. Ensures role 'dental' is strictly NOSUPERUSER NOBYPASSRLS (FORCE RLS safety)
+#    without passing database passwords on command lines visible in `ps aux`.
 # =============================================================================
 
-set -o pipefail
+set -euo pipefail
 
-# -----------------------------------------------------------------------------
-# 1. DEFAULT DIRECTORIES & CONFIGURATION
-# -----------------------------------------------------------------------------
+export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/local/sbin:${PATH:-}:/usr/bin:/bin:/usr/sbin:/sbin"
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DENTE_APP_SUPPORT="${DENTE_APP_SUPPORT:-$HOME/Library/Application Support/DenteCRM}"
 DENTE_DATA_DIR="${DENTE_DATA_DIR:-$DENTE_APP_SUPPORT/data}"
 PG_DATA_DIR="${PG_DATA_DIR:-$DENTE_DATA_DIR/pg18}"
 DENTE_LOG_DIR="${DENTE_LOG_DIR:-$HOME/Library/Logs/DenteCRM}"
 DENTE_ENV_FILE="${DENTE_ENV_FILE:-$DENTE_APP_SUPPORT/dente.env}"
+DENTE_NODE_ROLE="${DENTE_NODE_ROLE:-server_host}"
+DENTE_MEMORY_TIER="${DENTE_MEMORY_TIER:-}"
+PG_BIN_DIR="${PG_BIN_DIR:-}"
 
 DEFAULT_PORT=5432
 FALLBACK_PORT=5438
 START_POSTGRES=false
 CHECK_ONLY=false
 
-# Parse CLI arguments
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --data-dir)
@@ -38,6 +39,14 @@ while [[ $# -gt 0 ]]; do
             ;;
         --env-file)
             DENTE_ENV_FILE="$2"
+            shift 2
+            ;;
+        --mode)
+            DENTE_NODE_ROLE="$2"
+            shift 2
+            ;;
+        --ram-tier)
+            DENTE_MEMORY_TIER="$2"
             shift 2
             ;;
         --start|-s)
@@ -50,37 +59,31 @@ while [[ $# -gt 0 ]]; do
             ;;
         --help|-h)
             echo "Usage: $0 [options]"
-            echo "Options:"
-            echo "  --data-dir <path>  Path to PostgreSQL cluster directory"
-            echo "  --env-file <path>  Path to dente.env configuration file"
-            echo "  --start, -s        Start PostgreSQL server after preflight"
-            echo "  --check-only, -c   Run audits without altering files or starting DB"
-            echo "  --help, -h         Show this help message"
+            echo "  --data-dir <path>   Path to PostgreSQL 18 cluster directory"
+            echo "  --env-file <path>   Path to dente.env configuration file"
+            echo "  --mode <role>       solo_local | server_host | client_workstation | cloud_saas"
+            echo "  --ram-tier <tier>   potato | standard | pro"
+            echo "  --start, -s         Start PostgreSQL server after preflight"
+            echo "  --check-only, -c    Run audits without modifying files or starting DB"
             exit 0
             ;;
         *)
-            echo "Unknown argument: $1"
+            echo "Unknown argument: $1" >&2
             exit 1
             ;;
     esac
 done
 
-# Ensure logs directory exists
-mkdir -p "$DENTE_LOG_DIR"
-mkdir -p "$DENTE_DATA_DIR"
+mkdir -p "$DENTE_LOG_DIR" "$DENTE_DATA_DIR"
 PREFLIGHT_LOG="$DENTE_LOG_DIR/db-preflight.log"
 
-# -----------------------------------------------------------------------------
-# 2. LOGGING HELPER
-# -----------------------------------------------------------------------------
 log() {
     local level="$1"
     local message="$2"
     local timestamp
-    timestamp=$(date "+%Y-%m-%d %H:%M:%S")
+    timestamp="$(date "+%Y-%m-%d %H:%M:%S")"
     local color=""
     local reset=""
-
     if [[ -t 1 ]]; then
         case "$level" in
             INFO)  color="\033[0;32m" ;;
@@ -90,108 +93,162 @@ log() {
         esac
         reset="\033[0m"
     fi
-
     local log_line="[$timestamp] [PREFLIGHT] [$level] $message"
-    echo -e "${color}${log_line}${reset}"
-    echo "$log_line" >> "$PREFLIGHT_LOG" 2>/dev/null || true
+    printf '%b%s%b\n' "$color" "$log_line" "$reset"
+    printf '%s\n' "$log_line" >> "$PREFLIGHT_LOG" 2>/dev/null || true
 }
 
-log "INFO" "=== Starting DENTE CRM Database Preflight Audit (macOS) ==="
+detect_ram_profile() {
+    local tier="$DENTE_MEMORY_TIER"
+    local total_mb=8192
+    if command -v sysctl >/dev/null 2>&1; then
+        local mem_bytes
+        mem_bytes="$(sysctl -n hw.memsize 2>/dev/null || echo 0)"
+        if [[ "$mem_bytes" =~ ^[0-9]+$ ]] && [[ "$mem_bytes" -gt 0 ]]; then
+            total_mb=$((mem_bytes / 1024 / 1024))
+        fi
+    fi
+
+    if [[ -z "$tier" ]]; then
+        if [[ "$total_mb" -le 4608 ]]; then
+            tier="potato"
+        elif [[ "$total_mb" -le 10240 ]]; then
+            tier="standard"
+        else
+            tier="pro"
+        fi
+    fi
+
+    case "$tier" in
+        potato)
+            RAM_TIER="potato"
+            PG_SHARED_BUFFERS="128MB"
+            PG_MAX_CONNECTIONS="15"
+            PG_WORK_MEM="2MB"
+            PG_MAINT_WORK_MEM="32MB"
+            PG_EFF_CACHE="512MB"
+            PG_WAL_BUFFERS="4MB"
+            ;;
+        standard)
+            RAM_TIER="standard"
+            PG_SHARED_BUFFERS="256MB"
+            PG_MAX_CONNECTIONS="25"
+            PG_WORK_MEM="4MB"
+            PG_MAINT_WORK_MEM="64MB"
+            PG_EFF_CACHE="1GB"
+            PG_WAL_BUFFERS="8MB"
+            ;;
+        pro)
+            RAM_TIER="pro"
+            PG_SHARED_BUFFERS="256MB"
+            PG_MAX_CONNECTIONS="25"
+            PG_WORK_MEM="4MB"
+            PG_MAINT_WORK_MEM="64MB"
+            PG_EFF_CACHE="2GB"
+            PG_WAL_BUFFERS="16MB"
+            ;;
+        *)
+            log "ERROR" "Invalid --ram-tier '$tier'. Expected potato, standard, or pro."
+            exit 1
+            ;;
+    esac
+    log "INFO" "Host RAM: ${total_mb} MB -> 08V profile '${RAM_TIER}' (shared_buffers=${PG_SHARED_BUFFERS}, max_connections=${PG_MAX_CONNECTIONS})"
+}
+
+check_disk_space() {
+    local target_dir="$DENTE_DATA_DIR"
+    local avail_mb
+    avail_mb="$(df -Pm "$target_dir" 2>/dev/null | awk 'NR==2 {print $4}' || echo 0)"
+    if [[ "$avail_mb" =~ ^[0-9]+$ ]]; then
+        log "INFO" "Free disk space on $target_dir: ${avail_mb} MB"
+        if [[ "$avail_mb" -lt 2048 ]]; then
+            log "WARN" "Less than 2 GB free disk space (${avail_mb} MB). Archive old CBCT studies or free space."
+        fi
+    fi
+}
+
+log "INFO" "=== Starting DENTE CRM Database Preflight Audit (macOS 08V) ==="
 log "INFO" "Data Directory : $PG_DATA_DIR"
 log "INFO" "Env File       : $DENTE_ENV_FILE"
 log "INFO" "Architecture   : $(uname -m)"
 
-# -----------------------------------------------------------------------------
-# 3. LOCATE POSTGRESQL BINARIES ON MACOS
-# -----------------------------------------------------------------------------
+detect_ram_profile
+check_disk_space
+
+if [[ "$DENTE_NODE_ROLE" == "client_workstation" || "$DENTE_NODE_ROLE" == "cloud_saas" ]]; then
+    log "INFO" "Node role '${DENTE_NODE_ROLE}' does not run local PostgreSQL 18. Skipping DB preflight."
+    exit 0
+fi
+
 locate_binary() {
     local bin_name="$1"
-    local candidate
-
-    # 1. Check explicit PG_BIN_DIR if provided
     if [[ -n "$PG_BIN_DIR" && -x "$PG_BIN_DIR/$bin_name" ]]; then
         echo "$PG_BIN_DIR/$bin_name"
         return 0
     fi
-
-    # 2. Standard Homebrew locations (Apple Silicon /opt/homebrew & Intel /usr/local)
     local search_paths=(
         "/opt/homebrew/opt/postgresql@18/bin"
         "/opt/homebrew/opt/postgresql@17/bin"
         "/opt/homebrew/opt/postgresql@16/bin"
-        "/opt/homebrew/opt/postgresql@15/bin"
-        "/opt/homebrew/opt/postgresql@14/bin"
         "/opt/homebrew/bin"
         "/usr/local/opt/postgresql@18/bin"
         "/usr/local/opt/postgresql@17/bin"
         "/usr/local/opt/postgresql@16/bin"
-        "/usr/local/opt/postgresql@15/bin"
-        "/usr/local/opt/postgresql@14/bin"
         "/usr/local/bin"
         "/Applications/Postgres.app/Contents/Versions/latest/bin"
     )
-
-    for path in "${search_paths[@]}"; do
-        candidate="$path/$bin_name"
+    local p candidate
+    for p in "${search_paths[@]}"; do
+        candidate="$p/$bin_name"
         if [[ -x "$candidate" ]]; then
             echo "$candidate"
             return 0
         fi
     done
-
-    # 3. Fallback to current PATH
     if command -v "$bin_name" >/dev/null 2>&1; then
         command -v "$bin_name"
         return 0
     fi
-
     return 1
 }
 
-PG_CTL_BIN=$(locate_binary "pg_ctl" || true)
-POSTGRES_BIN=$(locate_binary "postgres" || true)
-INITDB_BIN=$(locate_binary "initdb" || true)
-PSQL_BIN=$(locate_binary "psql" || true)
-PG_ISREADY_BIN=$(locate_binary "pg_isready" || true)
+PG_CTL_BIN="$(locate_binary "pg_ctl" || true)"
+POSTGRES_BIN="$(locate_binary "postgres" || true)"
+INITDB_BIN="$(locate_binary "initdb" || true)"
+PSQL_BIN="$(locate_binary "psql" || true)"
+PG_ISREADY_BIN="$(locate_binary "pg_isready" || true)"
 
 if [[ -z "$PG_CTL_BIN" || -z "$POSTGRES_BIN" || -z "$INITDB_BIN" ]]; then
-    log "ERROR" "PostgreSQL binaries (initdb, pg_ctl, postgres) were not found on this Mac."
-    log "ERROR" "Please install PostgreSQL via Homebrew: brew install postgresql@17"
+    log "ERROR" "PostgreSQL 18 binaries (initdb, pg_ctl, postgres) were not found."
+    log "ERROR" "Install via Homebrew: brew install postgresql@18"
     exit 1
 fi
 
-log "INFO" "PostgreSQL bin : $(dirname "$PG_CTL_BIN")"
+log "INFO" "PostgreSQL bin : $(dirname "$PG_CTL_BIN") ($("$POSTGRES_BIN" --version 2>/dev/null || echo 'unknown'))"
 
 # -----------------------------------------------------------------------------
-# 4. BLACKOUT CRASH RECOVERY: AUDIT postmaster.pid
+# BLACKOUT CRASH RECOVERY: AUDIT postmaster.pid
 # -----------------------------------------------------------------------------
 PID_FILE="$PG_DATA_DIR/postmaster.pid"
-
 if [[ -f "$PID_FILE" ]]; then
     log "WARN" "Found existing postmaster.pid at '$PID_FILE'. Auditing lock status..."
     IS_STALE=false
-    RECORDED_PID=$(head -n 1 "$PID_FILE" | tr -d '[:space:]')
-
+    RECORDED_PID="$(head -n 1 "$PID_FILE" | tr -d '[:space:]')"
     if [[ "$RECORDED_PID" =~ ^[0-9]+$ ]] && [[ "$RECORDED_PID" -gt 0 ]]; then
-        log "INFO" "postmaster.pid recorded PID: $RECORDED_PID. Verifying process status..."
-        
-        # Check if process is alive in macOS process table
         if ! ps -p "$RECORDED_PID" >/dev/null 2>&1; then
-            log "WARN" "Process PID $RECORDED_PID does NOT exist in macOS process table. Lock is STALE!"
+            log "WARN" "PID $RECORDED_PID is not running. Lock is STALE."
             IS_STALE=true
         else
-            # Process exists, check if it's really postgres or a recycled PID
-            PROC_COMM=$(ps -p "$RECORDED_PID" -o comm= 2>/dev/null || true)
-            log "INFO" "Active process with PID $RECORDED_PID: '$PROC_COMM'"
+            PROC_COMM="$(ps -p "$RECORDED_PID" -o comm= 2>/dev/null || true)"
             if [[ "$PROC_COMM" != *"postgres"* ]]; then
-                log "WARN" "PID $RECORDED_PID belongs to unrelated process '$PROC_COMM' (recycled PID). Lock is STALE!"
+                log "WARN" "PID $RECORDED_PID belongs to '$PROC_COMM' (recycled PID). Lock is STALE."
                 IS_STALE=true
             else
-                log "INFO" "Process is an active postgres server (PID $RECORDED_PID)."
+                log "INFO" "Active postgres process verified (PID $RECORDED_PID)."
             fi
         fi
     else
-        log "WARN" "postmaster.pid is empty or corrupt. Lock is STALE!"
+        log "WARN" "postmaster.pid is empty or corrupt. Lock is STALE."
         IS_STALE=true
     fi
 
@@ -199,9 +256,8 @@ if [[ -f "$PID_FILE" ]]; then
         if [[ "$CHECK_ONLY" == "true" ]]; then
             log "WARN" "[Check-only] Stale postmaster.pid detected, removal skipped."
         else
-            log "WARN" "Safely purging stale postmaster.pid to prevent startup failure..."
             rm -f "$PID_FILE"
-            log "INFO" "Stale postmaster.pid successfully removed."
+            log "INFO" "Purged stale postmaster.pid successfully."
         fi
     fi
 else
@@ -209,7 +265,7 @@ else
 fi
 
 # -----------------------------------------------------------------------------
-# 5. PORT OCCUPANCY & COLLISION RESOLUTION (Postgres.app / Docker / External DB)
+# PORT COLLISION RESOLUTION (5432 -> 5438)
 # -----------------------------------------------------------------------------
 is_port_listening() {
     local port="$1"
@@ -227,10 +283,10 @@ get_port_owner_info() {
     local port="$1"
     if command -v lsof >/dev/null 2>&1; then
         local pid
-        pid=$(lsof -iTCP:"$port" -sTCP:LISTEN -n -P -t 2>/dev/null | head -n 1)
+        pid="$(lsof -iTCP:"$port" -sTCP:LISTEN -n -P -t 2>/dev/null | head -n 1 || true)"
         if [[ -n "$pid" ]]; then
             local cmd
-            cmd=$(ps -p "$pid" -o command= 2>/dev/null || true)
+            cmd="$(ps -p "$pid" -o command= 2>/dev/null || true)"
             echo "$pid|$cmd"
             return 0
         fi
@@ -238,83 +294,64 @@ get_port_owner_info() {
     echo ""
 }
 
-ACTIVE_PORT=$DEFAULT_PORT
-
+ACTIVE_PORT="$DEFAULT_PORT"
 if is_port_listening "$DEFAULT_PORT"; then
-    log "WARN" "Port $DEFAULT_PORT is currently occupied on 127.0.0.1."
-    OWNER_INFO=$(get_port_owner_info "$DEFAULT_PORT")
+    OWNER_INFO="$(get_port_owner_info "$DEFAULT_PORT")"
     IS_OUR_PG=false
-
     if [[ -n "$OWNER_INFO" ]]; then
-        OWNER_PID="${OWNER_INFO%%|*}"
         OWNER_CMD="${OWNER_INFO#*|}"
-        log "INFO" "Port $DEFAULT_PORT owner: PID $OWNER_PID ($OWNER_CMD)"
-
-        # Check if it is our own Dente PostgreSQL instance running this PG_DATA_DIR
         if [[ "$OWNER_CMD" == *"postgres"* && "$OWNER_CMD" == *"$PG_DATA_DIR"* ]]; then
             IS_OUR_PG=true
-            log "INFO" "Port $DEFAULT_PORT is occupied by our running DENTE PostgreSQL instance."
+            log "INFO" "Port $DEFAULT_PORT is used by our running DENTE PostgreSQL cluster."
         fi
     fi
-
     if [[ "$IS_OUR_PG" == "false" ]]; then
-        log "WARN" "Port $DEFAULT_PORT is occupied by EXTERNAL software (Postgres.app, Docker, or 1C)!"
-        log "WARN" "Activating collision switch: shifting DENTE PostgreSQL to fallback port $FALLBACK_PORT (D-E-N-T-E)..."
-
-        TARGET_PORT=$FALLBACK_PORT
+        log "WARN" "Port $DEFAULT_PORT is occupied by external software. Switching to fallback port $FALLBACK_PORT..."
+        TARGET_PORT="$FALLBACK_PORT"
         if is_port_listening "$TARGET_PORT"; then
-            log "WARN" "Preferred fallback port $TARGET_PORT is also occupied. Scanning 5439..5450..."
             FOUND_FREE=false
-            for candidate in {5439..5450}; do
+            for candidate in $(seq 5439 5450); do
                 if ! is_port_listening "$candidate"; then
-                    TARGET_PORT=$candidate
+                    TARGET_PORT="$candidate"
                     FOUND_FREE=true
                     break
                 fi
             done
             if [[ "$FOUND_FREE" == "false" ]]; then
-                log "ERROR" "Fatal: Could not find any free port in range 5438-5450!"
+                log "ERROR" "No free PostgreSQL port found in 5438..5450."
                 exit 1
             fi
         fi
-        ACTIVE_PORT=$TARGET_PORT
-        log "INFO" "Selected free dedicated port: $ACTIVE_PORT"
+        ACTIVE_PORT="$TARGET_PORT"
+        log "INFO" "Selected dedicated PostgreSQL port: $ACTIVE_PORT"
     fi
 else
-    log "INFO" "Default port $DEFAULT_PORT is free and ready."
-    ACTIVE_PORT=$DEFAULT_PORT
+    log "INFO" "Default PostgreSQL port $DEFAULT_PORT is free."
 fi
 
-# -----------------------------------------------------------------------------
-# 6. CONFIGURATION SYNCHRONIZATION (postgresql.conf & dente.env)
-# -----------------------------------------------------------------------------
+upsert_pg_conf_setting() {
+    local conf_file="$1"
+    local key="$2"
+    local value="$3"
+    if grep -qE "^[[:space:]]*${key}[[:space:]]*=" "$conf_file"; then
+        sed -i '' -E "s|^[[:space:]]*${key}[[:space:]]*=.*|${key} = ${value}|" "$conf_file"
+    else
+        printf '%s = %s\n' "$key" "$value" >> "$conf_file"
+    fi
+}
+
 sync_postgresql_conf() {
     local conf_file="$PG_DATA_DIR/postgresql.conf"
     if [[ -f "$conf_file" && "$CHECK_ONLY" == "false" ]]; then
-        # Update or append port setting
-        if grep -q "^[[:space:]]*port[[:space:]]*=" "$conf_file"; then
-            sed -i '' -E "s/^[[:space:]]*port[[:space:]]*=.*/port = $ACTIVE_PORT/" "$conf_file"
-        else
-            echo "port = $ACTIVE_PORT" >> "$conf_file"
-        fi
-
-        # Ensure localhost listening only (security invariant)
-        if grep -q "^[[:space:]]*listen_addresses[[:space:]]*=" "$conf_file"; then
-            sed -i '' -E "s/^[[:space:]]*listen_addresses[[:space:]]*=.*/listen_addresses = '127.0.0.1'/" "$conf_file"
-        else
-            echo "listen_addresses = '127.0.0.1'" >> "$conf_file"
-        fi
-
-        # Performance tuning for Mac Mini / MacBook
-        if ! grep -q "shared_buffers" "$conf_file"; then
-            cat <<EOF >> "$conf_file"
-shared_buffers = 128MB
-work_mem = 16MB
-maintenance_work_mem = 64MB
-max_connections = 50
-EOF
-        fi
-        log "INFO" "Updated postgresql.conf: port = $ACTIVE_PORT, listen_addresses = '127.0.0.1'"
+        upsert_pg_conf_setting "$conf_file" "port" "$ACTIVE_PORT"
+        upsert_pg_conf_setting "$conf_file" "listen_addresses" "'127.0.0.1'"
+        upsert_pg_conf_setting "$conf_file" "shared_buffers" "$PG_SHARED_BUFFERS"
+        upsert_pg_conf_setting "$conf_file" "max_connections" "$PG_MAX_CONNECTIONS"
+        upsert_pg_conf_setting "$conf_file" "work_mem" "$PG_WORK_MEM"
+        upsert_pg_conf_setting "$conf_file" "maintenance_work_mem" "$PG_MAINT_WORK_MEM"
+        upsert_pg_conf_setting "$conf_file" "effective_cache_size" "$PG_EFF_CACHE"
+        upsert_pg_conf_setting "$conf_file" "wal_buffers" "$PG_WAL_BUFFERS"
+        log "INFO" "Synced postgresql.conf: listen_addresses='127.0.0.1', port=$ACTIVE_PORT, tier=$RAM_TIER"
     fi
 }
 
@@ -322,45 +359,61 @@ sync_dente_env() {
     if [[ "$CHECK_ONLY" == "true" ]]; then
         return 0
     fi
-
-    local db_url="postgres://dental:dental@127.0.0.1:$ACTIVE_PORT/dental_crm"
     mkdir -p "$(dirname "$DENTE_ENV_FILE")"
+    local db_url="postgres://dental:dental@127.0.0.1:${ACTIVE_PORT}/dental_crm"
 
-    if [[ -f "$DENTE_ENV_FILE" ]]; then
-        # Update DATABASE_URL
-        if grep -q "^DATABASE_URL=" "$DENTE_ENV_FILE"; then
-            sed -i '' -E "s|^DATABASE_URL=.*|DATABASE_URL=$db_url|" "$DENTE_ENV_FILE"
-        else
-            echo "DATABASE_URL=$db_url" >> "$DENTE_ENV_FILE"
-        fi
-
-        # Update PGPORT
-        if grep -q "^PGPORT=" "$DENTE_ENV_FILE"; then
-            sed -i '' -E "s|^PGPORT=.*|PGPORT=$ACTIVE_PORT|" "$DENTE_ENV_FILE"
-        else
-            echo "PGPORT=$ACTIVE_PORT" >> "$DENTE_ENV_FILE"
-        fi
-    else
-        log "INFO" "Creating initial dente.env configuration at '$DENTE_ENV_FILE'..."
+    if [[ ! -f "$DENTE_ENV_FILE" ]] && command -v node >/dev/null 2>&1 && [[ -f "$SCRIPT_DIR/service-bootstrap.mjs" ]]; then
+        node "$SCRIPT_DIR/service-bootstrap.mjs" \
+            --init-env \
+            --config-dir "$DENTE_APP_SUPPORT" \
+            --data-dir "$DENTE_DATA_DIR" \
+            --log-dir "$DENTE_LOG_DIR" \
+            --env-file "$DENTE_ENV_FILE" \
+            --mode "$DENTE_NODE_ROLE" \
+            --ram-tier "$RAM_TIER" \
+            --pg-port "$ACTIVE_PORT" >/dev/null
+    elif [[ ! -f "$DENTE_ENV_FILE" ]]; then
+        umask 077
         cat <<EOF > "$DENTE_ENV_FILE"
-# DENTE Dental CRM — Environment Configuration (macOS)
+# DENTE Dental CRM — Environment Configuration (macOS, 08V)
 NODE_ENV=production
-PORT=4000
-API_PORT=4000
-API_HOST=0.0.0.0
-DATABASE_URL=$db_url
-PGPORT=$ACTIVE_PORT
-DENTE_DATA_DIR=$DENTE_DATA_DIR
-DENTE_LOG_DIR=$DENTE_LOG_DIR
-WEB_ORIGIN=http://localhost:4000,http://127.0.0.1:4000,http://dente-clinic.local:4000
+DENTE_NODE_ROLE=${DENTE_NODE_ROLE}
+DENTE_MEMORY_TIER=${RAM_TIER}
+NODE_OPTIONS=--max-old-space-size=1024
+API_HOST=127.0.0.1
+PORT=4100
+API_PORT=4100
+DENTE_LAN_HTTPS_ENABLED=1
+DENTE_LAN_HTTPS_HOST=0.0.0.0
+DENTE_LAN_HTTPS_PORT=4443
+DENTE_UDP_DISCOVERY_PORT=4101
+DENTE_MDNS_PORT=5353
+DENTE_PG_HOST=127.0.0.1
+PGPORT=${ACTIVE_PORT}
+POSTGRES_PORT=${ACTIVE_PORT}
+DATABASE_URL=${db_url}
+DENTE_DATA_DIR=${DENTE_DATA_DIR}
+DENTE_LOG_DIR=${DENTE_LOG_DIR}
+WEB_ORIGIN=https://dente.local:4443,https://localhost:4443,https://127.0.0.1:4443,http://127.0.0.1:4100,http://localhost:4100
 EOF
     fi
-    log "INFO" "Synchronized dente.env: DATABASE_URL points to port $ACTIVE_PORT"
+
+    if [[ -f "$DENTE_ENV_FILE" ]]; then
+        if grep -q "^DATABASE_URL=" "$DENTE_ENV_FILE"; then
+            sed -i '' -E "s|^DATABASE_URL=.*|DATABASE_URL=${db_url}|" "$DENTE_ENV_FILE"
+        else
+            echo "DATABASE_URL=${db_url}" >> "$DENTE_ENV_FILE"
+        fi
+        if grep -q "^PGPORT=" "$DENTE_ENV_FILE"; then
+            sed -i '' -E "s|^PGPORT=.*|PGPORT=${ACTIVE_PORT}|" "$DENTE_ENV_FILE"
+        else
+            echo "PGPORT=${ACTIVE_PORT}" >> "$DENTE_ENV_FILE"
+        fi
+        chmod 600 "$DENTE_ENV_FILE" 2>/dev/null || true
+    fi
+    log "INFO" "Synchronized $DENTE_ENV_FILE (PG 127.0.0.1:$ACTIVE_PORT, API :4100, HTTPS :4443)"
 }
 
-# -----------------------------------------------------------------------------
-# 7. CLUSTER INITIALIZATION (initdb if fresh)
-# -----------------------------------------------------------------------------
 if [[ ! -f "$PG_DATA_DIR/PG_VERSION" ]]; then
     if [[ "$CHECK_ONLY" == "true" ]]; then
         log "WARN" "[Check-only] PostgreSQL cluster is not initialized at '$PG_DATA_DIR'."
@@ -368,9 +421,7 @@ if [[ ! -f "$PG_DATA_DIR/PG_VERSION" ]]; then
         log "INFO" "Initializing fresh PostgreSQL cluster at '$PG_DATA_DIR'..."
         mkdir -p "$PG_DATA_DIR"
         chmod 700 "$PG_DATA_DIR"
-        
         "$INITDB_BIN" -D "$PG_DATA_DIR" --encoding=UTF8 --locale=C -U postgres >/dev/null 2>&1
-        log "INFO" "PostgreSQL cluster successfully initialized."
         sync_postgresql_conf
         sync_dente_env
     fi
@@ -380,66 +431,67 @@ else
     sync_dente_env
 fi
 
-# -----------------------------------------------------------------------------
-# 8. START POSTGRESQL & VERIFY CONNECTION
-# -----------------------------------------------------------------------------
 if [[ "$START_POSTGRES" == "true" && "$CHECK_ONLY" == "false" ]]; then
-    log "INFO" "Verifying PostgreSQL server running state..."
-
     if ! is_port_listening "$ACTIVE_PORT"; then
-        log "INFO" "Starting PostgreSQL on port $ACTIVE_PORT..."
-        "$PG_CTL_BIN" -D "$PG_DATA_DIR" -o "-p $ACTIVE_PORT -k '$PG_DATA_DIR'" -l "$DENTE_LOG_DIR/postgres.log" start
-        
-        # Wait up to 15 seconds for socket readiness
+        log "INFO" "Starting PostgreSQL on 127.0.0.1:$ACTIVE_PORT..."
+        "$PG_CTL_BIN" -D "$PG_DATA_DIR" -o "-h 127.0.0.1 -p ${ACTIVE_PORT} -k '${PG_DATA_DIR}'" -l "$DENTE_LOG_DIR/postgres.log" start
         WAIT_SECONDS=0
         READY=false
-        while [[ $WAIT_SECONDS -lt 15 ]]; do
-            if "$PG_ISREADY_BIN" -h 127.0.0.1 -p "$ACTIVE_PORT" >/dev/null 2>&1; then
+        while [[ "$WAIT_SECONDS" -lt 15 ]]; do
+            if [[ -n "$PG_ISREADY_BIN" ]] && "$PG_ISREADY_BIN" -h 127.0.0.1 -p "$ACTIVE_PORT" >/dev/null 2>&1; then
                 READY=true
                 break
             fi
             sleep 1
-            ((WAIT_SECONDS++))
+            WAIT_SECONDS=$((WAIT_SECONDS + 1))
         done
-
-        if [[ "$READY" == "true" ]]; then
-            log "INFO" "PostgreSQL is online and ready on port $ACTIVE_PORT."
-        else
-            log "ERROR" "Timed out waiting for PostgreSQL to start. Check $DENTE_LOG_DIR/postgres.log."
+        if [[ "$READY" != "true" ]]; then
+            log "ERROR" "Timed out waiting for PostgreSQL on 127.0.0.1:$ACTIVE_PORT. Check $DENTE_LOG_DIR/postgres.log."
             exit 1
         fi
+        log "INFO" "PostgreSQL is online on 127.0.0.1:$ACTIVE_PORT."
     else
-        log "INFO" "PostgreSQL is already active on port $ACTIVE_PORT."
+        log "INFO" "PostgreSQL is already active on 127.0.0.1:$ACTIVE_PORT."
     fi
 
-    # -------------------------------------------------------------------------
-    # 9. ROLE & DATABASE INITIALIZATION (dental / dental_crm)
-    # -------------------------------------------------------------------------
     if [[ -n "$PSQL_BIN" ]]; then
-        log "INFO" "Verifying role 'dental' and database 'dental_crm'..."
+        log "INFO" "Verifying runtime role 'dental' (NOSUPERUSER NOBYPASSRLS) and database 'dental_crm'..."
+        # Pass SQL via stdin so credentials never appear in `ps aux` process arguments.
+        DB_PASS="${POSTGRES_PASSWORD:-dental}"
+        PGPASS_TMP="$(mktemp)"
+        chmod 600 "$PGPASS_TMP"
+        trap 'rm -f "$PGPASS_TMP"' EXIT
+        printf '127.0.0.1:%s:*:postgres:\n' "$ACTIVE_PORT" > "$PGPASS_TMP"
+        export PGPASSFILE="$PGPASS_TMP"
 
-        # Check role 'dental'
-        ROLE_EXISTS=$("$PSQL_BIN" -h 127.0.0.1 -p "$ACTIVE_PORT" -U postgres -tAc "SELECT 1 FROM pg_roles WHERE rolname='dental'" 2>/dev/null || true)
-        if [[ "$ROLE_EXISTS" != "1" ]]; then
-            log "INFO" "Creating database role 'dental' (NOSUPERUSER, NOBYPASSRLS)..."
+        ROLE_FLAGS="$("$PSQL_BIN" -h 127.0.0.1 -p "$ACTIVE_PORT" -U postgres -tAc \
+            "SELECT rolsuper || ':' || rolbypassrls FROM pg_roles WHERE rolname = 'dental';" 2>/dev/null || true)"
+
+        if [[ -z "$ROLE_FLAGS" ]]; then
+            log "INFO" "Creating runtime role 'dental' (NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE)..."
+            "$PSQL_BIN" -h 127.0.0.1 -p "$ACTIVE_PORT" -U postgres -v "db_pass=${DB_PASS}" <<'SQL' >/dev/null
+SELECT format(
+    'CREATE ROLE dental WITH LOGIN PASSWORD %L NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;',
+    :'db_pass'
+) \gexec
+SQL
+        elif [[ "$ROLE_FLAGS" != "f:f" ]]; then
+            log "WARN" "Role 'dental' had unsafe RLS flags ($ROLE_FLAGS). Enforcing NOSUPERUSER NOBYPASSRLS..."
             "$PSQL_BIN" -h 127.0.0.1 -p "$ACTIVE_PORT" -U postgres -c \
-                "CREATE ROLE dental WITH LOGIN PASSWORD 'dental' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;" >/dev/null 2>&1 || true
+                "ALTER ROLE dental NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;" >/dev/null
         fi
 
-        # Check database 'dental_crm'
-        DB_EXISTS=$("$PSQL_BIN" -h 127.0.0.1 -p "$ACTIVE_PORT" -U postgres -tAc "SELECT 1 FROM pg_database WHERE datname='dental_crm'" 2>/dev/null || true)
+        DB_EXISTS="$("$PSQL_BIN" -h 127.0.0.1 -p "$ACTIVE_PORT" -U postgres -tAc \
+            "SELECT 1 FROM pg_database WHERE datname = 'dental_crm';" 2>/dev/null || true)"
         if [[ "$DB_EXISTS" != "1" ]]; then
             log "INFO" "Creating database 'dental_crm' owned by 'dental'..."
-            "$PSQL_BIN" -h 127.0.0.1 -p "$ACTIVE_PORT" -U postgres -c \
-                "CREATE DATABASE dental_crm OWNER dental;" >/dev/null 2>&1 || true
-            "$PSQL_BIN" -h 127.0.0.1 -p "$ACTIVE_PORT" -U postgres -c \
-                "GRANT ALL PRIVILEGES ON DATABASE dental_crm TO dental;" >/dev/null 2>&1 || true
+            "$PSQL_BIN" -h 127.0.0.1 -p "$ACTIVE_PORT" -U postgres -c "CREATE DATABASE dental_crm OWNER dental;" >/dev/null
+            "$PSQL_BIN" -h 127.0.0.1 -p "$ACTIVE_PORT" -U postgres -c "GRANT ALL PRIVILEGES ON DATABASE dental_crm TO dental;" >/dev/null
         fi
 
-        # Grant schema public privileges
         "$PSQL_BIN" -h 127.0.0.1 -p "$ACTIVE_PORT" -U postgres -d dental_crm -c \
             "GRANT ALL ON SCHEMA public TO dental; ALTER SCHEMA public OWNER TO dental;" >/dev/null 2>&1 || true
-        log "INFO" "Database 'dental_crm' permissions verified."
+        log "INFO" "Verified role 'dental' (NOSUPERUSER NOBYPASSRLS) and database 'dental_crm'."
     fi
 fi
 

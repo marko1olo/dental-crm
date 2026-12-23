@@ -1,218 +1,72 @@
-# DENTE Dental CRM — On-Premises Installer & Deployment Hub
+# DENTE Dental CRM — локальная установка на Windows, macOS и Linux (стандарт 08V)
 
-Центральное руководство по локальному развертыванию, сетевой конфигурации и администрированию DENTE Dental CRM в стоматологических клиниках.
+Единое руководство по установке, сетевым портам, профилям памяти и администрированию DENTE Dental CRM на трёх платформах: **Windows**, **macOS** и **Linux** (Ubuntu, Debian, Astra Linux, ALT Linux, RHEL).
 
-Документ описывает установку и эксплуатацию платформы на серверах клиники под управлением **macOS** (Mac mini / MacBook / iMac) и **Windows** (ПК / Рабочая станция / Windows Server).
+## 1. Четыре режима работы (стандарт 08V)
 
----
+Установщики всех трёх систем поддерживают одинаковые роли компьютера:
 
-## 1. Архитектурная концепция локального развертывания
+| Режим (`DENTE_NODE_ROLE`) | Кому подходит | Локальный PostgreSQL 18 | Сетевой вход |
+| :--- | :--- | :---: | :--- |
+| `solo_local` | Частный кабинет, 1 компьютер | Да (`127.0.0.1:5432`) | Локально (`127.0.0.1:4100`) |
+| `server_host` | Главный компьютер клиники (2–15 кабинетов) | Да (`127.0.0.1:5432`) | LAN HTTPS (`https://dente.local:4443`) + 6-значный код |
+| `client_workstation` | Кабинет врача или 2-й ресепшен | Нет (`0 МБ`) | Подключается к главному ПК по 6-значному коду |
+| `cloud_saas` | Работа через облако DENTE | Нет (`0 МБ`) | `https://app.dentecrm.ru` (+ `dente-hw-agent` для ККТ/визиографа) |
 
-DENTE Dental CRM спроектирована для работы непосредственно внутри клиники с обеспечением **100% автономности от внешних облаков**:
-- **Локальное хранение данных**: Все медицинские карты, рентгеновские снимки (визиограф, ортопантомограммы, КЛКТ DICOM) и финансовые документы хранятся локально на сервере клиники.
-- **Работа при обрыве интернета**: Регистратура, врачи у кресел и касса продолжают функционировать в штатном режиме без задержек при падении внешнего интернет-канала.
-- **Работа в Session 0 / Daemon Mode**: Серверные службы запускаются на системном уровне до входа пользователя в операционную систему и продолжают работать при блокировке экрана или смене сеанса пользователя.
-- **Автоматическое устранение последствий блэкаутов**: Скрипты предварительной проверки (Preflight) автоматически устраняют зависшие lock-файлы `postmaster.pid` после внезапного обесточивания клиники.
-- **Разрешение конфликтов портов**: При совпадении порта PostgreSQL 5432 с внешними сервисами (например, базами 1С:Предприятие) система автоматически переключается на резервный порт **5438** (`D-E-N-T-E`).
+## 2. Единая матрица сетевых портов (Windows / macOS / Linux)
 
----
+| Порт | Протокол | Назначение | Область видимости |
+| :--- | :---: | :--- | :--- |
+| **4443** | TCP | Защищённый HTTPS и WebSocket шлюз клиники (`https://dente.local:4443`) | Только локальная сеть клиники (Private / RFC1918) |
+| **4100** | TCP | Внутренний локальный сервер приложения на хосте | Строго `127.0.0.1` (закрыт снаружи) |
+| **4101** | UDP | Автопоиск главного компьютера клиники | Только локальная сеть клиники |
+| **5353** | UDP | Обнаружение `dente.local` (mDNS / Bonjour / Avahi) | Только локальная сеть клиники |
+| **5432** | TCP | PostgreSQL 18 (основной порт) | Строго `127.0.0.1` (заблокирован снаружи) |
+| **5438** | TCP | PostgreSQL 18 (автоматический резервный порт при конфликте с 1С / Docker) | Строго `127.0.0.1` (заблокирован снаружи) |
+| **4190** | TCP | `dente-hw-agent` (ККТ, визиограф, принтеры рабочего места) | Строго `127.0.0.1` |
 
-## 2. Матрица сетевых портов и протоколов
+## 3. Профили памяти (работа на 4 ГБ ОЗУ)
 
-Для корректной работы всех рабочих станций, планшетов у кресел и фискального оборудования в локальной сети клиники используются следующие порты:
+Все три платформы подбирают настройки PostgreSQL 18 и Node.js под реальный объём ОЗУ компьютера:
 
-| Порт | Протокол | Назначение | Область видимости | Примечание |
-| :--- | :---: | :--- | :--- | :--- |
-| **4000** | TCP | Fastify REST API & SPA Web Client | LAN / Localhost | Основная точка входа для браузеров и планшетов |
-| **4100** | TCP | WebSocket Event Broker | LAN / Localhost | Шина мгновенной синхронизации расписания и статусов |
-| **5432** | TCP | PostgreSQL 18 Primary Port | Localhost (127.0.0.1) | Основной порт СУБД для локального ядра |
-| **5438** | TCP | PostgreSQL 18 Fallback Port | Localhost (127.0.0.1) | Резервный порт (D-E-N-T-E) при конфликте со сторонними СУБД |
-| **5353** | UDP | mDNS / Bonjour Discovery | LAN Multicast | Локальное обнаружение сервера в сети клиники (порт `4000`) |
-| **4101** | UDP | LAN Node Discovery Beacon | LAN Broadcast | Автоматическое обнаружение сервера планшетами ассистентов |
+| Профиль | ОЗУ ПК | PostgreSQL 18 | Пул подключений | Node.js heap |
+| :--- | :--- | :--- | :---: | :--- |
+| `potato` | до 4.5 ГБ | `shared_buffers=128MB`, `max_connections=15`, `work_mem=2MB` | `PG_POOL_MAX=5` | `--max-old-space-size=1024` (640 МБ в Electron) |
+| `standard` | 4.5–10 ГБ | `shared_buffers=256MB`, `max_connections=25`, `work_mem=4MB` | `PG_POOL_MAX=8` | `--max-old-space-size=1024` |
+| `pro` | от 10 ГБ | `shared_buffers=256MB`, `max_connections=25`, `effective_cache_size=2GB` | `PG_POOL_MAX=10` | `--max-old-space-size=1536` |
 
----
+## 4. Сравнение путей и служб по ОС
 
-## 3. Сравнение путей хранения данных
+| Компонент | Windows (`installer/windows/`) | macOS (`installer/macos/`) | Linux (`installer/linux/`) |
+| :--- | :--- | :--- | :--- |
+| **Конфигурация (`dente.env`)** | `C:\ProgramData\DenteCRM\dente.env` | `~/Library/Application Support/DenteCRM/dente.env` | `/etc/dente/dente.env` |
+| **Локальный TLS (`lan-tls/`)** | `C:\ProgramData\DenteCRM\lan-tls\` | `~/Library/Application Support/DenteCRM/lan-tls/` | `/etc/dente/lan-tls/` |
+| **Кластер PostgreSQL 18** | `C:\ProgramData\DenteCRM\pgdata` | `~/Library/Application Support/DenteCRM/data/pg18` | `/var/lib/dente/pg18` |
+| **Журналы** | `C:\ProgramData\DenteCRM\logs\` | `~/Library/Logs/DenteCRM/` | `/var/log/dente/` + `journalctl` |
+| **Фоновая служба** | Windows Service `DenteClinicServerSvc` (WinSW v3) | LaunchAgent `com.dente.crm.plist` (`launchd`) | `dente-crm.service` (`systemd`) |
+| **Настройка сети** | `Setup-DenteLanNetwork.ps1` (Private + Firewall + Defender) | `setup-dente-network-macos.sh` (`socketfilterfw` + Bonjour) | `setup-dente-network-linux.sh` (`ufw`/`firewalld` + Avahi + CA) |
+| **Десктопная сборка** | NSIS `.exe` + Portable (`x64`) | `.dmg` + `.zip` (`arm64`, `x64`, `hardenedRuntime`) | `AppImage` + `.deb` (`x64`, `arm64`) |
 
-| Компонент | macOS (`Darwin`) | Windows (`Win32`) |
-| :--- | :--- | :--- |
-| **Программные бинарники** | Репозиторий проекта / Homebrew | `C:\Program Files\DenteCRM` |
-| **Кластер БД PostgreSQL** | `~/Library/Application Support/DenteCRM/data/pg18` | `C:\ProgramData\DenteCRM\data\pg18` |
-| **PDF Медкарты и ИДС** | `~/Library/Application Support/DenteCRM/data/storage/documents` | `C:\ProgramData\DenteCRM\data\storage\documents` |
-| **Снимки КТ / Визиограф** | `~/Library/Application Support/DenteCRM/data/storage/attachments` | `C:\ProgramData\DenteCRM\data\storage\attachments` |
-| **Архивы резервных копий** | `~/Library/Application Support/DenteCRM/backups` | `C:\ProgramData\DenteCRM\data\backups` |
-| **Конфигурация окружения** | `~/Library/Application Support/DenteCRM/dente.env` | `C:\ProgramData\DenteCRM\dente.env` |
-| **Системные журналы (Logs)** | `~/Library/Logs/DenteCRM/` | `C:\ProgramData\DenteCRM\logs\` |
-| **Фоновая служба** | `~/Library/LaunchAgents/com.dente.crm.plist` | Windows Service `DenteService` (WinSW v3) |
+## 5. Пакеты по платформам
 
----
+- **Windows:** подробное руководство в [installer/windows/README.md](windows/README.md).
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File installer\windows\Setup-DenteLanNetwork.ps1
+  ```
+- **macOS:** подробное руководство в [installer/macos/README.md](macos/README.md).
+  ```bash
+  bash installer/macos/install-macos.sh --mode server_host
+  ./installer/macos/manage-macos.sh status
+  ```
+- **Linux:** подробное руководство в [installer/linux/README.md](linux/README.md).
+  ```bash
+  sudo bash installer/linux/install-linux.sh --mode server_host
+  sudo ./installer/linux/manage-linux.sh status
+  ```
 
-## 4. Развертывание на macOS
+## 6. Единые гарантии безопасности и живучести
 
-Подробная документация пакета: [installer/macos/README.md](macos/README.md).
-
-### Требования к системе
-- Компьютер Apple Mac: Mac mini, MacBook Air/Pro, iMac.
-- Процессор: Apple Silicon (M1, M2, M3, M4) или Intel x86_64.
-- Операционная система: macOS 12 Monterey, macOS 13 Ventura, macOS 14 Sonoma, macOS 15 Sequoia.
-- Установленный пакетный менеджер Homebrew (`/opt/homebrew` для Apple Silicon, `/usr/local` для Intel).
-- Node.js LTS (версия >= 22) и PostgreSQL 18 (поддерживается локальный экземпляр на порту 5432 или 5438).
-
-### Шаг 1. Быстрая установка
-Запустите командный файл установщика:
-```bash
-bash installer/macos/install-macos.sh
-```
-Скрипт выполнит:
-1. Проверку системной архитектуры и наличия Homebrew.
-2. Проверку версий Node.js и PostgreSQL (предложит автоустановку через `brew install`).
-3. Инициализацию каталогов данных в `~/Library/Application Support/DenteCRM/`.
-4. Запуск предстартового аудита `db-preflight.sh` (проверка `postmaster.pid` и выбор порта 5432/5438).
-5. Инициализацию кластера `initdb` и создание учетной записи базы данных.
-6. Регистрацию LaunchAgent `com.dente.crm.plist` и его активацию через `launchctl bootstrap`.
-7. Создание ярлыка быстрого запуска `Dente CRM.command` на Рабочем столе.
-
-### Шаг 2. Запуск интерфейса
-- Двойной клик по ярлыку **`Dente CRM.command`** на Рабочем столе.
-- Либо откройте веб-браузер по адресу: **`http://localhost:4000`**.
-- Для планшетов в сети клиники: **`http://<ip-или-хост-сервера>:4000`**.
-
-### Шаг 3. Управление службой через терминал
-Для оперативного контроля состояния используется утилита `manage-macos.sh`:
-```bash
-# Проверить статус службы, процессов и портов
-./installer/macos/manage-macos.sh status
-
-# Запустить сервер DENTE
-./installer/macos/manage-macos.sh start
-
-# Остановить сервер
-./installer/macos/manage-macos.sh stop
-
-# Перезапустить сервер
-./installer/macos/manage-macos.sh restart
-
-# Просмотр журналов в реальном времени
-./installer/macos/manage-macos.sh logs
-
-# Полная аппаратная и сетевая диагностика
-./installer/macos/manage-macos.sh doctor
-```
-
-### Шаг 4. Безопасное удаление
-При необходимости удаления программы запустите:
-```bash
-bash installer/macos/uninstall-macos.sh
-```
-В соответствии с Мандатом 8e (Doctor Autonomy), скрипт **автоматически сформирует резервную копию базы данных и всех документов** в архив `~/Desktop/DenteCRM_Backup_<timestamp>.tar.gz` перед остановкой и очисткой службы.
-
----
-
-## 5. Развертывание на Windows
-
-Подробная документация пакета: [installer/windows/README.md](windows/README.md).
-
-### Требования к системе
-- Компьютер: выделенный сервер, ПК администратора или рабочая станция врача.
-- Операционная система: Windows 10 x64, Windows 11 x64, Windows Server 2019/2022.
-- Права локального администратора Windows.
-- PowerShell версии 5.1 или выше.
-
-### Шаг 1. Настройка сетевого профиля и брандмауэра
-Перед установкой или подключением планшетов запустите скрипт сетевой конфигурации с правами администратора:
-```powershell
-powershell -ExecutionPolicy Bypass -File installer\windows\Setup-DenteLanNetwork.ps1
-```
-Скрипт автоматически:
-1. Определяет активный сетевой адаптер клиники (Ethernet или Wi-Fi).
-2. Переключает сетевой профиль из режима `Public` (Общедоступная) в режим `Private` (Частная). В режиме Public брандмауэр Windows блокирует входящие соединения от планшетов.
-3. Добавляет разрешающие правила в Windows Defender Firewall:
-   - Входящий TCP 4000 (DENTE Web / API Gateway)
-   - Входящий TCP 4100 (DENTE WebSocket Broker)
-   - Входящий UDP 5353 (mDNS Discovery)
-   - Входящий UDP 4101 (DENTE LAN Discovery Beacon)
-
-### Шаг 2. Установка через инсталлятор `DenteSetup.exe`
-1. Запустите инсталлятор `DenteSetup.exe` от имени администратора.
-2. Инсталлятор Inno Setup:
-   - Установит файлы приложения в `C:\Program Files\DenteCRM`.
-   - Инициализирует постоянное хранилище в `C:\ProgramData\DenteCRM`.
-   - Вызовет предстартовую проверку `db-preflight.ps1`.
-   - Зарегистрирует системную службу `DenteService` под учетной записью `LocalSystem` (Session 0).
-   - Настроит автоматический запуск индикатора системного трея при входе пользователя.
-   - Запустит службу DENTE.
-
-### Шаг 3. Индикатор системного трея (`DenteTray.ps1`)
-После установки в области уведомлений Windows (системный трей рядом с часами) появляется индикатор состояния:
-- Автоматический старт без всплывающего окна консоли через `DenteTray.vbs`.
-- Фоновый опрос локального эндпоинта здоровья сервера каждые 30 секунд.
-- Всплывающие уведомления Windows при сбоях питания или перезапуске службы.
-- Контекстное меню по правому клику:
-  - «Открыть DENTE в браузере» (`http://localhost:4000`)
-  - «Перезапустить службу DENTE»
-  - «Журналы сервера»
-  - «Диагностика сети»
-
-### Шаг 4. Управление службой через командную строку
-Для быстрого администрирования в папке установки доступен командный файл `manage-service.cmd`:
-```cmd
-manage-service.cmd status    :: Проверить статус службы WinSW
-manage-service.cmd start     :: Запустить службу
-manage-service.cmd stop      :: Остановить службу
-manage-service.cmd restart   :: Перезапустить службу
-manage-service.cmd logs      :: Открыть папку с журналами
-```
-
----
-
-## 6. Механизм защиты от блэкаутов (Blackout Recovery)
-
-Внезапное отключение электроэнергии в клинике (или аварийное выключение ПК) приводит к тому, что PostgreSQL оставляет файл блокировки `postmaster.pid`. При следующем запуске СУБД считает, что другой экземпляр уже работает, и аварийно завершает работу с ошибкой:
-`FATAL: lock file "postmaster.pid" already exists`.
-
-### Алгоритм работы Preflight-защиты:
-1. Скрипт предстартовой проверки (`db-preflight.sh` на macOS / `db-preflight.ps1` на Windows / `auditPostmasterPid` в Node.js CLI) находит файл `postmaster.pid`.
-2. Из первой строки считывается числовой идентификатор процесса (PID).
-3. Проверяется статус процесса:
-   - В macOS: системный вызов `ps -p <PID> -o comm=`.
-   - В Windows: WMI-запрос `Get-Process -Id <PID>`.
-4. Верификация имени исполняемого файла:
-   - Если процесс жив и принадлежит `postgres`, подключение признается валидным.
-   - Если процесс отсутствует в таблице процессов ОС, либо под данным PID запущен посторонний системный процесс (Recycled PID):
-     * Lock-файл признается зависшим мусором после блэкаута.
-     * Выполняется безопасное удаление (`unlinkSync`).
-     * Запись в журнал аудита: `Purged stale postmaster.pid (PID was dead). Lock unblocked.`
-5. Запуск PostgreSQL выполняется в штатном режиме без сбоев.
-
----
-
-## 7. Разрешение конфликта портов с 1С (Port Collision Switch)
-
-Если на сервере клиники уже установлена система 1С:Предприятие со встроенным сервером PostgreSQL:
-1. Стандартный порт **5432** оказывается занят сторонней службой.
-2. Модуль предварительной проверки выполняет TCP-проверку сокета `127.0.0.1:5432`.
-3. При обнаружении занятости порта 5432 внешним процессом:
-   - DENTE автоматически выбирает резервный порт **5438** (`D-E-N-T-E`).
-   - Обновляет параметр `port = 5438` в конфигурации `postgresql.conf`.
-   - Перезаписывает переменную `DATABASE_URL=postgres://dental:dental@127.0.0.1:5438/dental_crm` в файле конфигурации `dente.env`.
-4. Конфликт устраняется полностью прозрачно для персонала клиники.
-
----
-
-## 8. Проверка работоспособности после установки
-
-После завершения установки на любой платформе выполните проверочный комплекс:
-
-```bash
-# 1. Запуск комплексной диагностики
-npm run dente:doctor
-
-# 2. Проверка генерации сетевой ссылки и QR-кода
-npm run dente:info
-
-# 3. Открытие интерфейса в браузере
-# Нажмите на сгенерированную ссылку или перейдите по адресу:
-http://localhost:4000
-```
-
-При успешной установке экран `dente:doctor` возвратит статус `[OK]` по всем 8 позициям проверки.
+- **Восстановление после отключения света:** скрипты `db-preflight` на всех ОС проверяют `postmaster.pid`, безопасно удаляют зависшие блокировки и при занятом порте `5432` переводят PostgreSQL на `5438`.
+- **Защита прав БД (`FORCE RLS`):** рабочая роль `dental` создаётся и проверяется со строгими флагами `NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`, а пароли не передаются в аргументах командной строки.
+- **Локальный HTTPS без внешних утилит:** модуль `installer/shared/lan-tls-bootstrap.mjs` (и его Windows-версия) создаёт локальный корневой сертификат клиники и автоматически переподписывает сертификат сервера при смене DHCP IP.
+- **Сохранение данных при удалении:** деинсталляторы сохраняют базу пациентов на диске, а полное удаление выполняют только с явным флагом `--purge-data` после резервного копирования.

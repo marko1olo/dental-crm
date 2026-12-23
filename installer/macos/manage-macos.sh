@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 # =============================================================================
-# DENTE Dental CRM — Service Management Console (macOS)
+# DENTE Dental CRM — Service Management Console (macOS, 08V)
 #
 # Commands:
-#   ./manage-macos.sh status   - Check health of Web, API, Database, and LaunchAgent
-#   ./manage-macos.sh start    - Start PostgreSQL & DENTE background service
-#   ./manage-macos.sh stop     - Stop DENTE background service & PostgreSQL
-#   ./manage-macos.sh restart  - Restart entire CRM stack
-#   ./manage-macos.sh logs     - Stream real-time logs from ~/Library/Logs/DenteCRM
-#   ./manage-macos.sh doctor   - Run deep clinical diagnostic of the Mac setup
+#   ./manage-macos.sh status   - Check HTTPS :4443, API :4100, PG18, and LaunchAgent
+#   ./manage-macos.sh start    - Run preflight and start LaunchAgent
+#   ./manage-macos.sh stop     - Stop LaunchAgent and local PostgreSQL 18
+#   ./manage-macos.sh restart  - Restart DENTE CRM stack cleanly
+#   ./manage-macos.sh logs     - Stream logs from ~/Library/Logs/DenteCRM
+#   ./manage-macos.sh doctor   - Run environment, RAM-tier, TLS & port diagnostics
 # =============================================================================
 
-set -o pipefail
+set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/local/sbin:$PATH:/usr/bin:/bin:/usr/sbin:/sbin"
+export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/local/sbin:${PATH:-}:/usr/bin:/bin:/usr/sbin:/sbin"
 
 DENTE_APP_SUPPORT="${DENTE_APP_SUPPORT:-$HOME/Library/Application Support/DenteCRM}"
 DENTE_DATA_DIR="${DENTE_DATA_DIR:-$DENTE_APP_SUPPORT/data}"
@@ -24,7 +24,6 @@ DENTE_ENV_FILE="${DENTE_ENV_FILE:-$DENTE_APP_SUPPORT/dente.env}"
 PLIST_FILE="$HOME/Library/LaunchAgents/com.dente.crm.plist"
 SERVICE_NAME="com.dente.crm"
 
-# Styling & Colors
 GREEN="\033[0;32m"
 YELLOW="\033[0;33m"
 RED="\033[0;31m"
@@ -33,26 +32,31 @@ BOLD="\033[1m"
 RESET="\033[0m"
 
 print_header() {
-    echo -e "${CYAN}${BOLD}"
-    echo "================================================================="
-    echo "           DENTE Dental CRM — macOS Service Manager              "
-    echo "=================================================================${RESET}"
+    printf '%b\n' "${CYAN}${BOLD}=================================================================${RESET}"
+    printf '%b\n' "${CYAN}${BOLD}           DENTE Dental CRM — macOS Service Manager (08V)        ${RESET}"
+    printf '%b\n' "${CYAN}${BOLD}=================================================================${RESET}"
+}
+
+read_env_value() {
+    local key="$1"
+    local fallback="$2"
+    if [[ -f "$DENTE_ENV_FILE" ]]; then
+        local val
+        val="$(grep -E "^${key}=" "$DENTE_ENV_FILE" 2>/dev/null | tail -n 1 | cut -d'=' -f2- | tr -d '[:space:]\r' || true)"
+        if [[ -n "$val" ]]; then
+            echo "$val"
+            return 0
+        fi
+    fi
+    echo "$fallback"
 }
 
 get_active_pg_port() {
-    if [[ -f "$DENTE_ENV_FILE" ]]; then
-        local port_from_env
-        port_from_env=$(grep "^PGPORT=" "$DENTE_ENV_FILE" | cut -d'=' -f2 | tr -d '[:space:]')
-        if [[ -n "$port_from_env" ]]; then
-            echo "$port_from_env"
-            return 0
-        fi
-        local url_port
-        url_port=$(grep "^DATABASE_URL=" "$DENTE_ENV_FILE" | sed -E 's/.*:([0-9]+)\/.*/\1/' | tr -d '[:space:]')
-        if [[ -n "$url_port" ]]; then
-            echo "$url_port"
-            return 0
-        fi
+    local pg_port
+    pg_port="$(read_env_value "PGPORT" "")"
+    if [[ -n "$pg_port" ]]; then
+        echo "$pg_port"
+        return 0
     fi
     echo "5432"
 }
@@ -69,284 +73,221 @@ is_port_listening() {
     return 1
 }
 
-# -----------------------------------------------------------------------------
-# COMMAND: STATUS
-# -----------------------------------------------------------------------------
 cmd_status() {
     print_header
-    echo -e "${BOLD}Current System & Service Status:${RESET}\n"
+    local node_role api_port https_port https_enabled pg_port
+    node_role="$(read_env_value "DENTE_NODE_ROLE" "server_host")"
+    api_port="$(read_env_value "PORT" "4100")"
+    https_port="$(read_env_value "DENTE_LAN_HTTPS_PORT" "4443")"
+    https_enabled="$(read_env_value "DENTE_LAN_HTTPS_ENABLED" "1")"
+    pg_port="$(get_active_pg_port)"
 
-    # 1. LaunchAgent Status
+    printf '\n%b\n\n' "${BOLD}System & Service Status (Role: ${node_role}):${RESET}"
+
     local launchd_status="${RED}Not Registered${RESET}"
-    local launchd_pid=""
-    if launchctl list | grep -q "$SERVICE_NAME"; then
-        launchd_pid=$(launchctl list | grep "$SERVICE_NAME" | awk '{print $1}')
+    local launchd_line=""
+    launchd_line="$(launchctl list 2>/dev/null | grep -F "$SERVICE_NAME" | head -n 1 || true)"
+    if [[ -n "$launchd_line" ]]; then
+        local launchd_pid
+        launchd_pid="$(printf '%s\n' "$launchd_line" | awk '{print $1}')"
         if [[ "$launchd_pid" =~ ^[0-9]+$ ]]; then
-            launchd_status="${GREEN}Active & Running (PID: $launchd_pid)${RESET}"
+            launchd_status="${GREEN}Running (PID: ${launchd_pid})${RESET}"
         else
-            launchd_status="${YELLOW}Registered (Idle / Restarting)${RESET}"
+            launchd_status="${YELLOW}Loaded (Idle / Restarting)${RESET}"
         fi
     elif [[ -f "$PLIST_FILE" ]]; then
         launchd_status="${YELLOW}Plist installed but unloaded${RESET}"
     fi
-    echo -e " • LaunchAgent ($SERVICE_NAME) : $launchd_status"
+    printf ' • LaunchAgent (%s) : %b\n' "$SERVICE_NAME" "$launchd_status"
 
-    # 2. Database Status
-    local pg_port
-    pg_port=$(get_active_pg_port)
-    local pg_status="${RED}Offline${RESET}"
-    if is_port_listening "$pg_port"; then
-        if command -v pg_isready >/dev/null 2>&1; then
-            if pg_isready -h 127.0.0.1 -p "$pg_port" >/dev/null 2>&1; then
-                pg_status="${GREEN}Online (Port $pg_port, Ready)${RESET}"
+    if [[ "$node_role" == "solo_local" || "$node_role" == "server_host" ]]; then
+        local pg_status="${RED}Offline${RESET}"
+        if is_port_listening "$pg_port"; then
+            if command -v pg_isready >/dev/null 2>&1 && pg_isready -h 127.0.0.1 -p "$pg_port" >/dev/null 2>&1; then
+                pg_status="${GREEN}Online (127.0.0.1:${pg_port}, Ready)${RESET}"
             else
-                pg_status="${YELLOW}Listening on $pg_port but not accepting connections${RESET}"
+                pg_status="${YELLOW}Listening on 127.0.0.1:${pg_port}${RESET}"
             fi
-        else
-            pg_status="${GREEN}Online (Listening on port $pg_port)${RESET}"
         fi
+        printf ' • PostgreSQL 18                : %b\n' "$pg_status"
+    else
+        printf ' • PostgreSQL 18                : %bNot used in %s mode%b\n' "$CYAN" "$node_role" "$RESET"
     fi
-    echo -e " • PostgreSQL Database          : $pg_status"
 
-    # 3. Web & API Server Status (Port 4000)
-    local web_status="${RED}Offline${RESET}"
-    if is_port_listening 4000; then
+    local api_status="${RED}Offline${RESET}"
+    if is_port_listening "$api_port"; then
         local http_code
-        http_code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 2 http://127.0.0.1:4000/ || true)
-        if [[ "$http_code" == "200" || "$http_code" == "304" ]]; then
-            web_status="${GREEN}Online (HTTP $http_code at http://localhost:4000)${RESET}"
+        http_code="$(curl -s -o /dev/null -w "%{http_code}" --max-time 2 "http://127.0.0.1:${api_port}/api/health" || true)"
+        if [[ "$http_code" == "200" ]]; then
+            api_status="${GREEN}Online (http://127.0.0.1:${api_port}, HTTP 200)${RESET}"
         else
-            web_status="${YELLOW}Listening (Port 4000, HTTP $http_code)${RESET}"
+            api_status="${YELLOW}Listening (127.0.0.1:${api_port}, HTTP ${http_code})${RESET}"
         fi
     fi
-    echo -e " • DENTE Web & API Server       : $web_status"
+    printf ' • Loopback API (:%s)          : %b\n' "$api_port" "$api_status"
 
-    echo ""
-    echo -e "${CYAN}Access Links:${RESET}"
-    echo " • Local Station  : http://localhost:4000"
-    echo " • Clinic Network : http://$(hostname):4000 (or http://dente-clinic.local:4000)"
-    echo " • Log Files      : $DENTE_LOG_DIR/"
-    echo ""
+    if [[ "$https_enabled" != "0" ]]; then
+        local https_status="${RED}Offline${RESET}"
+        if is_port_listening "$https_port"; then
+            https_status="${GREEN}Online (https://dente.local:${https_port})${RESET}"
+        fi
+        printf ' • Clinic LAN HTTPS (:%s)      : %b\n' "$https_port" "$https_status"
+    fi
+
+    printf '\n%b\n' "${CYAN}Access Links:${RESET}"
+    if [[ "$https_enabled" != "0" ]]; then
+        printf ' • Clinic LAN HTTPS : https://dente.local:%s\n' "$https_port"
+        printf ' • Local HTTPS      : https://localhost:%s\n' "$https_port"
+    fi
+    printf ' • Loopback API     : http://127.0.0.1:%s\n' "$api_port"
+    printf ' • Log Directory    : %s/\n\n' "$DENTE_LOG_DIR"
 }
 
-# -----------------------------------------------------------------------------
-# COMMAND: START
-# -----------------------------------------------------------------------------
 cmd_start() {
     print_header
-    echo -e "${BOLD}Starting DENTE Dental CRM...${RESET}\n"
+    local node_role api_port https_port https_enabled
+    node_role="$(read_env_value "DENTE_NODE_ROLE" "server_host")"
+    api_port="$(read_env_value "PORT" "4100")"
+    https_port="$(read_env_value "DENTE_LAN_HTTPS_PORT" "4443")"
+    https_enabled="$(read_env_value "DENTE_LAN_HTTPS_ENABLED" "1")"
 
-    # 1. Run Preflight
-    echo -e "${CYAN}[1/3] Running database preflight & recovery...${RESET}"
-    if [[ -f "$SCRIPT_DIR/db-preflight.sh" ]]; then
-        bash "$SCRIPT_DIR/db-preflight.sh" --start --env-file "$DENTE_ENV_FILE"
-        if [[ $? -ne 0 ]]; then
-            echo -e "${RED}Preflight failed. Aborting start.${RESET}"
-            exit 1
-        fi
+    printf '\n%b\n' "${CYAN}[1/3] Database preflight...${RESET}"
+    if [[ "$node_role" == "solo_local" || "$node_role" == "server_host" ]] && [[ -f "$SCRIPT_DIR/db-preflight.sh" ]]; then
+        bash "$SCRIPT_DIR/db-preflight.sh" --start --mode "$node_role" --env-file "$DENTE_ENV_FILE"
     fi
 
-    # 2. Check LaunchAgent
-    echo -e "${CYAN}[2/3] Checking LaunchAgent configuration...${RESET}"
-    if [[ ! -f "$PLIST_FILE" ]]; then
-        echo -e "${YELLOW}Notice: $PLIST_FILE not found.${RESET}"
-        echo "Installing service plist via install-macos.sh is recommended."
-        if [[ -f "$SCRIPT_DIR/install-macos.sh" ]]; then
-            echo "Running installer..."
-            bash "$SCRIPT_DIR/install-macos.sh"
-            return $?
-        fi
+    printf '%b\n' "${CYAN}[2/3] Checking LaunchAgent plist...${RESET}"
+    if [[ ! -f "$PLIST_FILE" && -f "$SCRIPT_DIR/install-macos.sh" ]]; then
+        bash "$SCRIPT_DIR/install-macos.sh" --mode "$node_role" --non-interactive
+        return 0
     fi
 
-    # 3. Load or Kickstart via launchctl
-    echo -e "${CYAN}[3/3] Activating LaunchAgent service...${RESET}"
+    printf '%b\n' "${CYAN}[3/3] Activating LaunchAgent service...${RESET}"
     local user_id
-    user_id=$(id -u)
-
-    if launchctl list | grep -q "$SERVICE_NAME"; then
-        # Service is loaded, kickstart it
-        launchctl kickstart -k "gui/$user_id/$SERVICE_NAME" 2>/dev/null || \
-            launchctl stop "$SERVICE_NAME" && launchctl start "$SERVICE_NAME"
+    user_id="$(id -u)"
+    if launchctl list 2>/dev/null | grep -Fq "$SERVICE_NAME"; then
+        launchctl kickstart -k "gui/${user_id}/${SERVICE_NAME}" 2>/dev/null || {
+            launchctl stop "$SERVICE_NAME" 2>/dev/null || true
+            launchctl start "$SERVICE_NAME" 2>/dev/null || true
+        }
     else
-        # Try modern bootout/bootstrap or fallback load
-        launchctl bootstrap "gui/$user_id" "$PLIST_FILE" 2>/dev/null || \
+        launchctl bootstrap "gui/${user_id}" "$PLIST_FILE" 2>/dev/null || \
             launchctl load -w "$PLIST_FILE" 2>/dev/null || true
     fi
 
-    # Wait for web server to become ready
-    echo -n "Waiting for CRM server to respond"
+    local check_port="$api_port"
+    if [[ "$https_enabled" != "0" ]]; then
+        check_port="$https_port"
+    fi
+
+    printf 'Waiting for DENTE server on port %s' "$check_port"
     local count=0
     local is_ready=false
-    while [[ $count -lt 15 ]]; do
-        if is_port_listening 4000; then
+    while [[ "$count" -lt 15 ]]; do
+        if is_port_listening "$check_port" || is_port_listening "$api_port"; then
             is_ready=true
             break
         fi
-        echo -n "."
+        printf '.'
         sleep 1
-        ((count++))
+        count=$((count + 1))
     done
-    echo ""
+    printf '\n'
 
     if [[ "$is_ready" == "true" ]]; then
-        echo -e "${GREEN}${BOLD}✔ DENTE Dental CRM is up and running!${RESET}"
-        echo -e "Open browser: ${BOLD}http://localhost:4000${RESET}"
+        printf '%bDENTE Dental CRM is running.%b\n' "${GREEN}${BOLD}" "$RESET"
+        if [[ "$https_enabled" != "0" ]]; then
+            printf 'Open browser: https://localhost:%s\n' "$https_port"
+        else
+            printf 'Open browser: http://127.0.0.1:%s\n' "$api_port"
+        fi
     else
-        echo -e "${YELLOW}Service was activated, but port 4000 has not responded yet.${RESET}"
-        echo "Check logs: $DENTE_LOG_DIR/service.log"
+        printf '%bService started, but port %s did not respond within 15s. Check %s/service.log%b\n' \
+            "$YELLOW" "$check_port" "$DENTE_LOG_DIR" "$RESET"
     fi
 }
 
-# -----------------------------------------------------------------------------
-# COMMAND: STOP
-# -----------------------------------------------------------------------------
 cmd_stop() {
     print_header
-    echo -e "${BOLD}Stopping DENTE Dental CRM...${RESET}\n"
-
     local user_id
-    user_id=$(id -u)
+    user_id="$(id -u)"
 
-    echo -e "${CYAN}[1/2] Stopping LaunchAgent service...${RESET}"
-    launchctl bootout "gui/$user_id/$SERVICE_NAME" 2>/dev/null || \
+    printf '\n%b\n' "${CYAN}[1/2] Stopping LaunchAgent service...${RESET}"
+    launchctl bootout "gui/${user_id}/${SERVICE_NAME}" 2>/dev/null || \
         launchctl stop "$SERVICE_NAME" 2>/dev/null || \
         launchctl unload "$PLIST_FILE" 2>/dev/null || true
 
-    # Terminate any stray node processes for service-bootstrap
     local stray_pids
-    stray_pids=$(pgrep -f "service-bootstrap.mjs" || true)
+    stray_pids="$(pgrep -f "service-bootstrap.mjs" 2>/dev/null || true)"
     if [[ -n "$stray_pids" ]]; then
-        echo "Terminating stray service processes: $stray_pids"
+        # shellcheck disable=SC2086
         kill $stray_pids 2>/dev/null || true
     fi
 
-    echo -e "${CYAN}[2/2] Stopping PostgreSQL gracefully...${RESET}"
+    printf '%b\n' "${CYAN}[2/2] Stopping local PostgreSQL 18 gracefully...${RESET}"
     if command -v pg_ctl >/dev/null 2>&1 && [[ -d "$PG_DATA_DIR" ]]; then
         pg_ctl -D "$PG_DATA_DIR" stop -m fast 2>/dev/null || true
     fi
-
-    echo -e "${GREEN}${BOLD}✔ DENTE CRM services stopped cleanly.${RESET}"
+    printf '%bDENTE CRM services stopped.%b\n' "${GREEN}${BOLD}" "$RESET"
 }
 
-# -----------------------------------------------------------------------------
-# COMMAND: RESTART
-# -----------------------------------------------------------------------------
 cmd_restart() {
     cmd_stop
     sleep 2
     cmd_start
 }
 
-# -----------------------------------------------------------------------------
-# COMMAND: LOGS
-# -----------------------------------------------------------------------------
 cmd_logs() {
     print_header
-    echo -e "${BOLD}Streaming logs from ${DENTE_LOG_DIR}... (Press Ctrl+C to exit)${RESET}\n"
-    
     local log_files=()
-    [[ -f "$DENTE_LOG_DIR/service.log" ]] && log_files+=("$DENTE_LOG_DIR/service.log")
-    [[ -f "$DENTE_LOG_DIR/service-error.log" ]] && log_files+=("$DENTE_LOG_DIR/service-error.log")
-    [[ -f "$DENTE_LOG_DIR/db-preflight.log" ]] && log_files+=("$DENTE_LOG_DIR/db-preflight.log")
-    [[ -f "$DENTE_LOG_DIR/postgres.log" ]] && log_files+=("$DENTE_LOG_DIR/postgres.log")
-
+    local candidate
+    for candidate in service.log service-error.log db-preflight.log postgres.log; do
+        if [[ -f "$DENTE_LOG_DIR/$candidate" ]]; then
+            log_files+=("$DENTE_LOG_DIR/$candidate")
+        fi
+    done
     if [[ ${#log_files[@]} -eq 0 ]]; then
         echo "No log files found yet in $DENTE_LOG_DIR."
         exit 0
     fi
-
     tail -f -n 50 "${log_files[@]}"
 }
 
-# -----------------------------------------------------------------------------
-# COMMAND: DOCTOR (Diagnostic)
-# -----------------------------------------------------------------------------
 cmd_doctor() {
     print_header
-    echo -e "${BOLD}=== DENTE CRM Mac Doctor Diagnostic ===${RESET}\n"
+    local node_role ram_tier pg_port ca_cert
+    node_role="$(read_env_value "DENTE_NODE_ROLE" "server_host")"
+    ram_tier="$(read_env_value "DENTE_MEMORY_TIER" "auto")"
+    pg_port="$(get_active_pg_port)"
+    ca_cert="$DENTE_APP_SUPPORT/lan-tls/ca-cert.pem"
 
-    # OS & Architecture
-    echo "1. System Information:"
-    echo "   • macOS Version : $(sw_vers -productVersion 2>/dev/null || echo 'Unknown')"
-    echo "   • Architecture  : $(uname -m)"
-    echo "   • User          : $USER (UID: $(id -u))"
-
-    # Homebrew
-    echo "2. Homebrew Package Manager:"
-    if command -v brew >/dev/null 2>&1; then
-        echo -e "   • brew          : ${GREEN}Installed${RESET} ($(brew --prefix))"
-    else
-        echo -e "   • brew          : ${RED}Not found${RESET}"
-    fi
-
-    # Node.js
-    echo "3. Node.js Runtime:"
-    if command -v node >/dev/null 2>&1; then
-        local node_v
-        node_v=$(node -v)
-        echo -e "   • node          : ${GREEN}Installed${RESET} ($node_v at $(which node))"
-    else
-        echo -e "   • node          : ${RED}Not found${RESET}"
-    fi
-
-    # PostgreSQL
-    echo "4. PostgreSQL Database:"
-    local pg_port
-    pg_port=$(get_active_pg_port)
-    echo "   • Target Port   : $pg_port"
-    if command -v psql >/dev/null 2>&1; then
-        echo -e "   • psql          : ${GREEN}Installed${RESET} ($(which psql))"
-    else
-        echo -e "   • psql          : ${YELLOW}Not in PATH (may be in Homebrew opt)${RESET}"
-    fi
-
-    # Directory permissions
-    echo "5. File Permissions & Storage:"
-    echo "   • Data Directory: $DENTE_DATA_DIR $([[ -w "$DENTE_DATA_DIR" ]] && echo -e "${GREEN}(Writable)${RESET}" || echo -e "${RED}(Not writable)${RESET}")"
-    echo "   • Logs Directory: $DENTE_LOG_DIR $([[ -w "$DENTE_LOG_DIR" ]] && echo -e "${GREEN}(Writable)${RESET}" || echo -e "${RED}(Not writable)${RESET}")"
-
-    echo ""
-    echo -e "${BOLD}Diagnostic complete.${RESET}"
+    printf '\n1. Host & Topology:\n'
+    printf '   • macOS Version : %s (%s)\n' "$(sw_vers -productVersion 2>/dev/null || echo 'Unknown')" "$(uname -m)"
+    printf '   • Topology Role : %s\n' "$node_role"
+    printf '   • RAM Tier      : %s\n' "$ram_tier"
+    printf '2. Runtimes:\n'
+    printf '   • node          : %s\n' "$(command -v node 2>/dev/null || echo 'not found')"
+    printf '   • pg_isready    : %s (target 127.0.0.1:%s)\n' "$(command -v pg_isready 2>/dev/null || echo 'not found')" "$pg_port"
+    printf '3. LAN TLS & Ports (08V):\n'
+    printf '   • Local Root CA : %s\n' "$([[ -f "$ca_cert" ]] && echo "present ($ca_cert)" || echo "not generated yet")"
+    printf '   • HTTPS :4443   : %s\n' "$(is_port_listening 4443 && echo 'listening' || echo 'offline')"
+    printf '   • API   :4100   : %s\n' "$(is_port_listening 4100 && echo 'listening' || echo 'offline')"
+    printf '   • Discovery UDP : 4101 / mDNS UDP 5353\n'
 }
 
-# -----------------------------------------------------------------------------
-# CLI ROUTER
-# -----------------------------------------------------------------------------
 case "${1:-status}" in
-    status)
-        cmd_status
-        ;;
-    start)
-        cmd_start
-        ;;
-    stop)
-        cmd_stop
-        ;;
-    restart)
-        cmd_restart
-        ;;
-    logs)
-        cmd_logs
-        ;;
-    doctor)
-        cmd_doctor
-        ;;
+    status)  cmd_status ;;
+    start)   cmd_start ;;
+    stop)    cmd_stop ;;
+    restart) cmd_restart ;;
+    logs)    cmd_logs ;;
+    doctor)  cmd_doctor ;;
     help|--help|-h)
         print_header
-        echo "Usage: ./manage-macos.sh [command]"
-        echo ""
-        echo "Commands:"
-        echo "  status   Show live status of database, web, and LaunchAgent (default)"
-        echo "  start    Perform preflight and start all services"
-        echo "  stop     Gracefully stop CRM service and database"
-        echo "  restart  Restart services cleanly"
-        echo "  logs     Follow unified service and database logs"
-        echo "  doctor   Run complete environment diagnostic for macOS"
-        echo ""
+        echo "Usage: ./manage-macos.sh [status|start|stop|restart|logs|doctor]"
         ;;
     *)
-        echo -e "${RED}Unknown command: $1${RESET}"
-        echo "Run './manage-macos.sh help' for usage instructions."
+        echo "Unknown command: $1" >&2
         exit 1
         ;;
 esac

@@ -32,19 +32,35 @@
     <key>WorkingDirectory</key>
     <string>/Users/Shared/DenteCRM</string>
 
-    <!-- Environment variables for Node & Fastify -->
+    <!-- Environment variables for Node & Fastify (08V canonical ports) -->
     <key>EnvironmentVariables</key>
     <dict>
         <key>PATH</key>
         <string>/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/local/sbin:/usr/bin:/bin:/usr/sbin:/sbin</string>
         <key>NODE_ENV</key>
         <string>production</string>
-        <key>PORT</key>
-        <string>4000</string>
-        <key>API_PORT</key>
-        <string>4000</string>
+        <key>NODE_OPTIONS</key>
+        <string>--max-old-space-size=1024</string>
+        <key>DENTE_NODE_ROLE</key>
+        <string>server_host</string>
         <key>API_HOST</key>
+        <string>127.0.0.1</string>
+        <key>PORT</key>
+        <string>4100</string>
+        <key>API_PORT</key>
+        <string>4100</string>
+        <key>DENTE_LAN_HTTPS_ENABLED</key>
+        <string>1</string>
+        <key>DENTE_LAN_HTTPS_HOST</key>
         <string>0.0.0.0</string>
+        <key>DENTE_LAN_HTTPS_PORT</key>
+        <string>4443</string>
+        <key>DENTE_UDP_DISCOVERY_PORT</key>
+        <string>4101</string>
+        <key>DENTE_MDNS_PORT</key>
+        <string>5353</string>
+        <key>DENTE_PG_HOST</key>
+        <string>127.0.0.1</string>
     </dict>
 
     <!-- Logging destinations in ~/Library/Logs/DenteCRM -->

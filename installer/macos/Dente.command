@@ -1,74 +1,71 @@
 #!/usr/bin/env bash
 # =============================================================================
-# DENTE Dental CRM — 1-Click macOS Launcher (Dente.command)
+# DENTE Dental CRM — macOS Desktop Launcher (Dente.command, 08V)
 #
 # Double-clickable from Finder or Desktop.
-# 1. Checks if the background CRM service is active.
-# 2. If stopped, starts the service via manage-macos.sh.
-# 3. Automatically opens the default browser (Safari/Chrome) to http://localhost:4000.
+# 1. Checks if DENTE CRM is listening on HTTPS :4443 or loopback API :4100.
+# 2. If stopped, starts the LaunchAgent service via manage-macos.sh.
+# 3. Opens the default browser to https://localhost:4443 (or http://127.0.0.1:4100).
 # =============================================================================
 
-# Set macOS Terminal window title
+set -euo pipefail
+
 printf '\e]2;DENTE Dental CRM\a'
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/local/sbin:$PATH:/usr/bin:/bin:/usr/sbin:/sbin"
+export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/local/sbin:${PATH:-}:/usr/bin:/bin:/usr/sbin:/sbin"
 
-# Styling
-GREEN="\033[0;32m"
-CYAN="\033[0;36m"
-YELLOW="\033[0;33m"
-BOLD="\033[1m"
-RESET="\033[0m"
+DENTE_APP_SUPPORT="${DENTE_APP_SUPPORT:-$HOME/Library/Application Support/DenteCRM}"
+DENTE_ENV_FILE="${DENTE_ENV_FILE:-$DENTE_APP_SUPPORT/dente.env}"
 
-clear
-echo -e "${CYAN}${BOLD}"
-echo "================================================================="
-echo "                🦷 DENTE DENTAL CRM — MACOS LAUNCHER             "
-echo "=================================================================${RESET}"
-echo ""
+read_env_value() {
+    local key="$1"
+    local fallback="$2"
+    if [[ -f "$DENTE_ENV_FILE" ]]; then
+        local val
+        val="$(grep -E "^${key}=" "$DENTE_ENV_FILE" 2>/dev/null | tail -n 1 | cut -d'=' -f2- | tr -d '[:space:]\r' || true)"
+        if [[ -n "$val" ]]; then
+            echo "$val"
+            return 0
+        fi
+    fi
+    echo "$fallback"
+}
 
-is_crm_running() {
+API_PORT="$(read_env_value "PORT" "4100")"
+HTTPS_PORT="$(read_env_value "DENTE_LAN_HTTPS_PORT" "4443")"
+HTTPS_ENABLED="$(read_env_value "DENTE_LAN_HTTPS_ENABLED" "1")"
+
+is_port_listening() {
+    local port="$1"
     if command -v lsof >/dev/null 2>&1; then
-        lsof -iTCP:4000 -sTCP:LISTEN -n -P >/dev/null 2>&1
+        lsof -iTCP:"$port" -sTCP:LISTEN -n -P >/dev/null 2>&1
         return $?
     elif command -v nc >/dev/null 2>&1; then
-        nc -z -w 1 127.0.0.1 4000 >/dev/null 2>&1
+        nc -z -w 1 127.0.0.1 "$port" >/dev/null 2>&1
         return $?
     fi
     return 1
 }
 
-if is_crm_running; then
-    echo -e "${GREEN}${BOLD}✔ DENTE Dental CRM is already active and running.${RESET}"
+if is_port_listening "$HTTPS_PORT" || is_port_listening "$API_PORT"; then
+    echo "DENTE Dental CRM is already running."
 else
-    echo -e "${YELLOW}DENTE Dental CRM service is currently inactive.${RESET}"
-    echo -e "${CYAN}Starting local services (PostgreSQL & Fastify API)...${RESET}"
-    echo ""
-
+    echo "Starting DENTE Dental CRM background service..."
     if [[ -f "$SCRIPT_DIR/manage-macos.sh" ]]; then
         bash "$SCRIPT_DIR/manage-macos.sh" start
     else
-        echo "Error: manage-macos.sh not found at $SCRIPT_DIR."
-        read -n 1 -s -r -p "Press any key to exit..."
+        echo "Error: manage-macos.sh not found at $SCRIPT_DIR." >&2
         exit 1
     fi
 fi
 
-# Open browser to local CRM address
-TARGET_URL="http://localhost:4000"
-echo ""
-echo -e "${CYAN}Opening DENTE CRM in your default browser...${RESET}"
-echo -e "URL: ${BOLD}${TARGET_URL}${RESET}"
-open "$TARGET_URL"
+if [[ "$HTTPS_ENABLED" != "0" ]] && is_port_listening "$HTTPS_PORT"; then
+    TARGET_URL="https://localhost:${HTTPS_PORT}"
+else
+    TARGET_URL="http://127.0.0.1:${API_PORT}"
+fi
 
-echo ""
-echo -e "${GREEN}${BOLD}=================================================================${RESET}"
-echo -e "${BOLD}DENTE Dental CRM is running in the background.${RESET}"
-echo "You can safely close this terminal window at any time."
-echo "To manage services later, use ./manage-macos.sh (status/start/stop/logs)."
-echo -e "${GREEN}${BOLD}=================================================================${RESET}"
-echo ""
-echo "Press [Enter] to close this window..."
-read -r
+echo "Opening DENTE Dental CRM: ${TARGET_URL}"
+open "$TARGET_URL"
 exit 0

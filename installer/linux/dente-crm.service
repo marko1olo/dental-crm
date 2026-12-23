@@ -1,0 +1,47 @@
+[Unit]
+Description=DENTE Dental CRM Server (08V LAN HTTPS :4443 / Loopback API :4100)
+Documentation=file:///opt/dente-crm/installer/linux/README.md
+After=network-online.target local-fs.target postgresql.service avahi-daemon.service
+Wants=network-online.target avahi-daemon.service
+
+[Service]
+Type=simple
+User=dente
+Group=dente
+WorkingDirectory=/opt/dente-crm
+EnvironmentFile=/etc/dente/dente.env
+ExecStartPre=/bin/bash /opt/dente-crm/installer/linux/db-preflight.sh --start --env-file /etc/dente/dente.env --data-dir /var/lib/dente/pg18
+ExecStart=/usr/bin/node /opt/dente-crm/installer/linux/service-bootstrap.mjs
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=90
+TimeoutStopSec=30
+KillMode=mixed
+LimitNOFILE=65536
+
+# Security hardening (systemd sandboxing)
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictRealtime=true
+LockPersonality=true
+ReadWritePaths=/var/lib/dente /var/log/dente /etc/dente/lan-tls
+
+# Adaptive RAM budget (08V): override via /etc/systemd/system/dente-crm.service.d/memory.conf
+# - potato   (4 GB host)  : MemoryHigh=900M  / MemoryMax=1200M
+# - standard (8 GB host)  : MemoryHigh=1280M / MemoryMax=1600M
+# - pro      (16+ GB host): MemoryHigh=1800M / MemoryMax=2200M
+MemoryHigh=1280M
+MemoryMax=1600M
+OOMScoreAdjust=-200
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=dente-crm
+
+[Install]
+WantedBy=multi-user.target

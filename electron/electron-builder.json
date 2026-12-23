@@ -75,6 +75,116 @@
     "shortcutName": "DENTE Dental CRM",
     "language": "1049"
   },
+  "mac": {
+    "target": [
+      {
+        "target": "dmg",
+        "arch": ["arm64", "x64"]
+      },
+      {
+        "target": "zip",
+        "arch": ["arm64", "x64"]
+      }
+    ],
+    "category": "public.app-category.medical",
+    "icon": "build/icon.png",
+    "hardenedRuntime": true,
+    "gatekeeperAssess": false,
+    "extendInfo": {
+      "NSLocalNetworkUsageDescription": "DENTE Dental CRM использует локальную сеть клиники для подключения к главному компьютеру и синхронизации расписания.",
+      "NSBonjourServices": ["_dente._tcp", "_https._tcp"]
+    },
+    "fileAssociations": [
+      {
+        "ext": "dcm",
+        "name": "DICOM Dental Radiograph",
+        "description": "Медицинский рентгеновский снимок DICOM",
+        "role": "Viewer"
+      },
+      {
+        "ext": "dicom",
+        "name": "DICOM Dental Radiograph",
+        "description": "Медицинский рентгеновский снимок DICOM",
+        "role": "Viewer"
+      },
+      {
+        "ext": "dente",
+        "name": "DENTE Clinical Export Package",
+        "description": "Клинический архив DENTE Dental CRM",
+        "role": "Editor"
+      }
+    ]
+  },
+  "dmg": {
+    "title": "DENTE Dental CRM ${version}",
+    "contents": [
+      {
+        "x": 130,
+        "y": 220
+      },
+      {
+        "x": 410,
+        "y": 220,
+        "type": "link",
+        "path": "/Applications"
+      }
+    ]
+  },
+  "linux": {
+    "target": [
+      {
+        "target": "AppImage",
+        "arch": ["x64", "arm64"]
+      },
+      {
+        "target": "deb",
+        "arch": ["x64", "arm64"]
+      }
+    ],
+    "icon": "build/icon.png",
+    "category": "Office;MedicalSoftware",
+    "maintainer": "DENTE Dental CRM <support@dentecrm.ru>",
+    "vendor": "DENTE Dental CRM",
+    "mimeTypes": [
+      "application/dicom",
+      "application/x-dente-archive",
+      "x-scheme-handler/dente",
+      "x-scheme-handler/dental-dicom",
+      "x-scheme-handler/dente-ct"
+    ],
+    "desktop": {
+      "entry": {
+        "Name": "DENTE Dental CRM",
+        "Comment": "Клиническая система управления стоматологией",
+        "Categories": "Office;MedicalSoftware;",
+        "StartupWMClass": "dente-dental-crm",
+        "Terminal": "false"
+      }
+    },
+    "fileAssociations": [
+      {
+        "ext": "dcm",
+        "name": "DICOM Dental Radiograph",
+        "description": "Медицинский рентгеновский снимок DICOM",
+        "mimeType": "application/dicom",
+        "role": "Viewer"
+      },
+      {
+        "ext": "dicom",
+        "name": "DICOM Dental Radiograph",
+        "description": "Медицинский рентгеновский снимок DICOM",
+        "mimeType": "application/dicom",
+        "role": "Viewer"
+      },
+      {
+        "ext": "dente",
+        "name": "DENTE Clinical Export Package",
+        "description": "Клинический архив DENTE Dental CRM",
+        "mimeType": "application/x-dente-archive",
+        "role": "Editor"
+      }
+    ]
+  },
   "protocols": [
     {
       "name": "DENTE Clinical Protocol Handler",
