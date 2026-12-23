@@ -21,11 +21,13 @@ const PRESENCE_TTL_MS = 45_000;
 const pgRealtimeEnvelopeSchema = z.object({
 	sourceBrokerId: z.string().min(1),
 	kind: z.enum(["event", "changelog_notice"]).default("event"),
-	target: z.enum(["organization", "patient", "user"]),
+	target: z.enum(["organization", "patient", "user", "copilot_session"]),
 	organizationId: z.string().min(1),
 	branchId: z.string().optional(),
 	patientId: z.string().optional(),
 	userId: z.string().optional(),
+	sessionId: z.string().optional(),
+	sessionWide: z.boolean().optional(),
 	message: z.record(z.string(), z.unknown()),
 });
 
@@ -184,6 +186,7 @@ export type ClientConn = {
 	isClinical?: boolean | undefined;
 	isPatient?: boolean | undefined;
 	presence?: StaffPresenceInfo | undefined;
+	copilotSessions?: Set<string> | undefined;
 	isAlive?: boolean | undefined;
 };
 
@@ -364,6 +367,14 @@ export class WebsocketBrokerInstance {
 				this.deliverToPatientLocal(env.organizationId, env.patientId, env.message);
 			} else if (env.target === "user" && env.userId) {
 				this.deliverToUserLocal(env.organizationId, env.userId, env.message);
+			} else if (env.target === "copilot_session" && env.sessionId) {
+				this.deliverCopilotEventLocal(
+					env.organizationId,
+					env.userId ?? null,
+					env.sessionId,
+					env.message,
+					env.sessionWide === true,
+				);
 			}
 		}
 	}
@@ -829,6 +840,101 @@ export class WebsocketBrokerInstance {
 			userId,
 			message: toPlainObject(message),
 		});
+	}
+
+	public subscribeCopilotSession(ws: WsClientSocket, sessionId: string): boolean {
+		for (const client of this.clients.keys()) {
+			if (client.ws === ws) {
+				if (client.isPatient === true) return false;
+				if (!client.copilotSessions) {
+					client.copilotSessions = new Set<string>();
+				}
+				client.copilotSessions.add(sessionId);
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public unsubscribeCopilotSession(ws: WsClientSocket, sessionId: string): boolean {
+		for (const client of this.clients.keys()) {
+			if (client.ws === ws) {
+				return client.copilotSessions?.delete(sessionId) ?? false;
+			}
+		}
+		return false;
+	}
+
+	public deliverCopilotEventLocal(
+		organizationId: string,
+		ownerUserId: string | null | undefined,
+		sessionId: string,
+		message: object,
+		sessionWide = false,
+	): number {
+		const rawData = JSON.stringify(message);
+		let delivered = 0;
+		for (const client of this.clients.keys()) {
+			if (client.ws.readyState !== 1) {
+				if (client.ws.readyState === 2 || client.ws.readyState === 3) {
+					this.clients.delete(client);
+				}
+				continue;
+			}
+			if (client.organizationId !== organizationId) continue;
+			if (client.isPatient === true) continue;
+			if (ownerUserId && client.userId !== ownerUserId) continue;
+			const isSubscribed = client.copilotSessions?.has(sessionId) === true;
+			if (!isSubscribed && !sessionWide) continue;
+			try {
+				client.ws.send(rawData, (err) => {
+					if (err) this.clients.delete(client);
+				});
+				delivered += 1;
+			} catch (err: unknown) {
+				logger.debug(
+					{ err: safeLogError(err), organizationId, sessionId },
+					"WS COPILOT_EVENT send failed; dropping client",
+				);
+				this.clients.delete(client);
+			}
+		}
+		return delivered;
+	}
+
+	public broadcastCopilotEvent(
+		organizationId: string,
+		ownerUserId: string | null | undefined,
+		sessionId: string,
+		event: object,
+		options?: { sessionWide?: boolean | undefined },
+	): number {
+		const sessionWide = options?.sessionWide === true;
+		const frame = {
+			type: "COPILOT_EVENT",
+			payload: {
+				sessionId,
+				event,
+			},
+		};
+		const delivered = this.deliverCopilotEventLocal(
+			organizationId,
+			ownerUserId,
+			sessionId,
+			frame,
+			sessionWide,
+		);
+		this.publishPgNotify(PG_CHANNEL_REALTIME, {
+			sourceBrokerId: this.brokerInstanceId,
+			kind: "event",
+			target: "copilot_session",
+			organizationId,
+			...(ownerUserId ? { userId: ownerUserId } : {}),
+			sessionId,
+			sessionWide,
+			message: frame,
+		});
+		return delivered;
 	}
 
 	public removeClient(ws: WsClientSocket): boolean {

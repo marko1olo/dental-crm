@@ -1,10 +1,14 @@
 /**
- * copilotSessionTypes.ts — Normalized types and UUID guards for Copilot Sessions.
+ * copilotSessionTypes.ts — Normalized types and UUID guards for Copilot Sessions (08S-SYNC).
  *
- * Sweet Spot: ~70 lines.
+ * Sweet Spot: ~110 lines.
  */
 
-import { generateUuidV7 } from "@dental/shared";
+import {
+	generateUuidV7,
+	normalizeLegacyRuntimeMode,
+	type RuntimeMode,
+} from "@dental/shared";
 
 export type CopilotRole = "user" | "assistant" | "system" | "tool";
 
@@ -15,13 +19,29 @@ export interface CopilotSessionRecord {
 	readonly patientId: string | null;
 	readonly activeView: string | null;
 	readonly summary: string | null;
+	readonly title: string | null;
+	readonly pinned: boolean;
+	readonly archivedAt: Date | null;
+	readonly deletedAt: Date | null;
+	readonly lastSeq: number;
+	readonly hlcTs: string | null;
+	readonly runStatus: string;
+	readonly activeRunId: string | null;
+	readonly pendingDraftJson: unknown | null;
+	readonly taintedLabels: readonly string[];
+	readonly lastDeviceId: string | null;
+	readonly lastRuntimeMode: RuntimeMode | null;
 	readonly createdAt: Date;
 	readonly updatedAt: Date;
 }
 
 export interface CopilotMessageRecord {
 	readonly id: string;
+	readonly organizationId: string;
 	readonly sessionId: string;
+	readonly seq: number | null;
+	readonly deviceId: string | null;
+	readonly runtimeMode: RuntimeMode | null;
 	readonly role: CopilotRole;
 	readonly content: string;
 	readonly toolCalls: Record<string, unknown>[] | null;
@@ -35,6 +55,29 @@ export interface CreateSessionParams {
 	readonly patientId?: string | null | undefined;
 	readonly activeView?: string | null | undefined;
 	readonly summary?: string | null | undefined;
+	readonly title?: string | null | undefined;
+	readonly pinned?: boolean | undefined;
+	readonly hlcTs?: string | null | undefined;
+	readonly deviceId?: string | null | undefined;
+	readonly runtimeMode?: string | null | undefined;
+	readonly clientMutationId?: string | undefined;
+	readonly emitEvent?: boolean | undefined;
+}
+
+export interface UpdateSessionParams {
+	readonly activeView?: string | null | undefined;
+	readonly summary?: string | null | undefined;
+	readonly title?: string | null | undefined;
+	readonly pinned?: boolean | undefined;
+	readonly archivedAt?: Date | string | null | undefined;
+	readonly pendingDraftJson?: unknown | undefined;
+	readonly hlcTs?: string | null | undefined;
+	readonly patientId?: string | null | undefined;
+	readonly userId?: string | null | undefined;
+	readonly deviceId?: string | null | undefined;
+	readonly runtimeMode?: string | null | undefined;
+	readonly clientMutationId?: string | undefined;
+	readonly emitEvent?: boolean | undefined;
 }
 
 export interface AddMessageParams {
@@ -45,6 +88,12 @@ export interface AddMessageParams {
 	readonly content: string;
 	readonly toolCalls?: Record<string, unknown>[] | null | undefined;
 	readonly autoCompact?: boolean | undefined;
+	readonly deviceId?: string | null | undefined;
+	readonly runtimeMode?: string | null | undefined;
+	readonly clientMutationId?: string | undefined;
+	readonly runId?: string | undefined;
+	readonly hlcTs?: string | undefined;
+	readonly emitEvent?: boolean | undefined;
 }
 
 export const UUID_REGEX =
@@ -59,4 +108,21 @@ export function ensureValidUuid(id?: string): string {
 		return id.toLowerCase();
 	}
 	return generateUuidV7();
+}
+
+export function normalizeOptionalRuntimeMode(raw: unknown): RuntimeMode | null {
+	if (typeof raw !== "string" || !raw.trim()) return null;
+	return normalizeLegacyRuntimeMode(raw);
+}
+
+export function normalizeStoredTaintedLabels(raw: unknown): string[] {
+	if (!Array.isArray(raw)) return [];
+	const unique = new Set<string>();
+	for (const entry of raw) {
+		if (typeof entry === "string") {
+			const clean = entry.trim();
+			if (clean) unique.add(clean);
+		}
+	}
+	return [...unique].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }

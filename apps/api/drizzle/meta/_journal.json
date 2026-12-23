@@ -687,6 +687,13 @@
       "when": 1798922000000,
       "tag": "0353_public_route_index_hmac_pepper",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1798923000000,
+      "tag": "0354_copilot_event_log_and_cross_device_sync",
+      "breakpoints": true
     }
   ]
 }

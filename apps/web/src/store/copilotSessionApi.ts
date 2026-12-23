@@ -1,12 +1,16 @@
 /**
  * @file copilotSessionApi.ts
- * @description REST API client for DENTE AI Copilot dialogue sessions and messages.
- * Integrates with Fastify backend /api/agent/sessions backed by PostgreSQL 18.
- * Supports graceful offline fallback and token-based multi-tenant authorization.
- * Mandate 8b <= 150 lines.
+ * @description REST API client for DENTE AI Copilot dialogue sessions, messages,
+ * keyset event deltas, and remote run stop (08S-SYNC).
  */
 
-import { generateUuidV7 } from "@dental/shared";
+import {
+	deltaSyncResponseSchema,
+	generateUuidV7,
+	normalizeLegacyRuntimeMode,
+	type DeltaSyncResponse,
+	type RuntimeMode,
+} from "@dental/shared";
 import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
@@ -16,6 +20,21 @@ import { resolveApiOrigin, resolveApiUrl } from "../lib/resolveApiUrl";
 import { showToast } from "../components/GlobalToast";
 import { clientLogger, logger } from "../utils/logger";
 import type { CopilotThread, AiMemoryFact } from "./copilotStore";
+
+export interface CopilotSessionRequestMeta {
+	readonly idempotencyKey?: string | undefined;
+	readonly deviceId?: string | undefined;
+	readonly runtimeMode?: RuntimeMode | undefined;
+	readonly silentToast?: boolean | undefined;
+	readonly signal?: AbortSignal | undefined;
+}
+
+function buildOptionalSyncHeaders(meta?: CopilotSessionRequestMeta): Record<string, string> {
+	const headers: Record<string, string> = {};
+	if (meta?.deviceId) headers["x-device-id"] = meta.deviceId;
+	if (meta?.runtimeMode) headers["x-agent-runtime"] = meta.runtimeMode;
+	return headers;
+}
 
 export function generateSessionUuid(): string {
 	return generateUuidV7();
@@ -112,37 +131,99 @@ export async function fetchRemoteSessions(params?: { patientId?: string; q?: str
 			return null;
 		}
 
-		return rawSessions.map((s: unknown): CopilotThread => {
-			const rawId = readProp(s, "id");
-			const rawSummary = readProp(s, "summary");
-			const rawUpdatedAt = readProp(s, "updatedAt");
-			const rawCreatedAt = readProp(s, "createdAt");
-			const rawPatientId = readProp(s, "patientId");
-			const rawPatientName = readProp(s, "patientName");
-			const rawMessageCount = readProp(s, "messageCount");
-
-			const id = typeof rawId === "string" ? rawId : "";
-			const title = typeof rawSummary === "string" && rawSummary ? rawSummary : "Клинический диалог";
-			const updatedAtIso = typeof rawUpdatedAt === "string" ? rawUpdatedAt : undefined;
-			const updatedAt = updatedAtIso ? new Date(updatedAtIso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Только что";
-			const createdAt = typeof rawCreatedAt === "string" ? rawCreatedAt : new Date().toISOString();
-			const patientId = typeof rawPatientId === "string" ? rawPatientId : undefined;
-			const patientName = typeof rawPatientName === "string" ? rawPatientName : (patientId ? "Пациент" : undefined);
-			const messageCount = typeof rawMessageCount === "number" ? rawMessageCount : 0;
-			const thread: CopilotThread = {
-				id,
-				title,
-				updatedAt,
-				...(updatedAtIso !== undefined ? { updatedAtIso } : {}),
-				createdAt,
-				messageCount,
-				...(patientId !== undefined ? { patientId } : {}),
-				...(patientName !== undefined ? { patientName } : {}),
-			};
-			return thread;
-		});
+		return rawSessions.map(mapRawSessionRecordToThread);
 	} catch (err) {
 		logger.error("[copilotSessionApi] fetchRemoteSessions failed:", err);
+		return null;
+	}
+}
+
+function mapRawSessionRecordToThread(s: unknown): CopilotThread {
+	const rawId = readProp(s, "id");
+	const rawTitle = readProp(s, "title");
+	const rawSummary = readProp(s, "summary");
+	const rawPinned = readProp(s, "pinned");
+	const rawLastSeq = readProp(s, "lastSeq");
+	const rawHlcTs = readProp(s, "hlcTs");
+	const rawRunStatus = readProp(s, "runStatus");
+	const rawActiveRunId = readProp(s, "activeRunId");
+	const rawLastRuntimeMode = readProp(s, "lastRuntimeMode");
+	const rawTaintedLabels = readProp(s, "taintedLabels");
+	const rawUpdatedAt = readProp(s, "updatedAt");
+	const rawCreatedAt = readProp(s, "createdAt");
+	const rawPatientId = readProp(s, "patientId");
+	const rawPatientName = readProp(s, "patientName");
+	const rawMessageCount = readProp(s, "messageCount");
+
+	const id = typeof rawId === "string" ? rawId : "";
+	const title =
+		(typeof rawTitle === "string" && rawTitle) ||
+		(typeof rawSummary === "string" && rawSummary) ||
+		"Клинический диалог";
+	const updatedAtIso = typeof rawUpdatedAt === "string" ? rawUpdatedAt : undefined;
+	const updatedAt = updatedAtIso
+		? new Date(updatedAtIso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+		: "Только что";
+	const createdAt = typeof rawCreatedAt === "string" ? rawCreatedAt : new Date().toISOString();
+	const patientId = typeof rawPatientId === "string" ? rawPatientId : undefined;
+	const patientName = typeof rawPatientName === "string" ? rawPatientName : (patientId ? "Пациент" : undefined);
+	const messageCount = typeof rawMessageCount === "number" ? rawMessageCount : 0;
+	const pinned = typeof rawPinned === "boolean" ? rawPinned : undefined;
+	const lastSeq =
+		typeof rawLastSeq === "number" && Number.isFinite(rawLastSeq) ? Math.max(0, Math.trunc(rawLastSeq)) : undefined;
+	const hlcTs = typeof rawHlcTs === "string" && rawHlcTs ? rawHlcTs : undefined;
+	const runStatus = typeof rawRunStatus === "string" && rawRunStatus ? rawRunStatus : undefined;
+	const activeRunId =
+		typeof rawActiveRunId === "string" ? rawActiveRunId : rawActiveRunId === null ? null : undefined;
+	const lastRuntimeMode =
+		typeof rawLastRuntimeMode === "string" && rawLastRuntimeMode.trim().length > 0
+			? normalizeLegacyRuntimeMode(rawLastRuntimeMode)
+			: undefined;
+	const taintedLabels = Array.isArray(rawTaintedLabels)
+		? rawTaintedLabels.filter((x): x is string => typeof x === "string" && x.trim().length > 0)
+		: undefined;
+	return {
+		id,
+		title,
+		updatedAt,
+		...(updatedAtIso !== undefined ? { updatedAtIso } : {}),
+		createdAt,
+		messageCount,
+		...(pinned !== undefined ? { pinned } : {}),
+		...(lastSeq !== undefined ? { lastSeq } : {}),
+		...(hlcTs !== undefined ? { hlcTs } : {}),
+		...(runStatus !== undefined ? { runStatus } : {}),
+		...(activeRunId !== undefined ? { activeRunId } : {}),
+		...(lastRuntimeMode !== undefined ? { lastRuntimeMode } : {}),
+		...(taintedLabels !== undefined ? { taintedLabels } : {}),
+		...(patientId !== undefined ? { patientId } : {}),
+		...(patientName !== undefined ? { patientName } : {}),
+	};
+}
+
+export async function fetchRemoteSessionById(
+	id: string,
+	meta?: CopilotSessionRequestMeta,
+): Promise<CopilotThread | null> {
+	if (!isSessionUuid(id) || !hasClinicalAuthToken()) return null;
+	try {
+		const res = await fetch(resolveApiUrl(`/api/agent/sessions/${encodeURIComponent(id)}`), {
+			method: "GET",
+			credentials: "include",
+			signal: meta?.signal ?? null,
+			headers: { ...getReadAuthHeaders(), ...buildOptionalSyncHeaders(meta) },
+		});
+		if (!res.ok) {
+			clientLogger.warn(`[copilotSessionApi] fetchRemoteSessionById HTTP ${res.status}`);
+			return null;
+		}
+		const rawJson: unknown = await res.json();
+		const unwrapped = unwrapApiEnvelope<unknown>(rawJson);
+		const candidate = unwrapped && typeof unwrapped === "object" ? unwrapped : rawJson;
+		const parsed = mapRawSessionRecordToThread(candidate);
+		return parsed.id ? parsed : null;
+	} catch (err) {
+		logger.error("[copilotSessionApi] fetchRemoteSessionById failed:", err);
 		return null;
 	}
 }
@@ -153,71 +234,211 @@ export async function createRemoteSession(payload: {
 	activeView?: string;
 	summary?: string;
 	title?: string;
-}): Promise<boolean> {
+	pinned?: boolean;
+	hlcTs?: string;
+	deviceId?: string;
+	runtimeMode?: RuntimeMode;
+}, meta?: CopilotSessionRequestMeta): Promise<boolean> {
 	if (!isSessionUuid(payload.id) || !hasClinicalAuthToken()) return false;
 	try {
 		const res = await fetch(resolveApiUrl("/api/agent/sessions"), {
 			method: "POST",
 			credentials: "include",
-			headers: { ...getMutationAuthHeaders(), "Idempotency-Key": generateUuidV7() },
+			signal: meta?.signal ?? null,
+			headers: {
+				...getMutationAuthHeaders(),
+				...buildOptionalSyncHeaders(meta),
+				"Idempotency-Key": meta?.idempotencyKey ?? generateUuidV7(),
+			},
 			body: JSON.stringify(payload),
 		});
 		if (!res.ok) {
 			logger.error(`[copilotSessionApi] createRemoteSession HTTP ${res.status}`);
-			showToast("Не удалось сохранить сессию ассистента на сервере", "error");
+			if (!meta?.silentToast) {
+				showToast("Не удалось сохранить сессию ассистента на сервере", "error");
+			}
 			return false;
 		}
 		return true;
 	} catch (err) {
 		logger.error("[copilotSessionApi] createRemoteSession failed:", err);
-		showToast("Не удалось создать сессию ассистента на сервере", "error");
+		if (!meta?.silentToast) {
+			showToast("Не удалось создать сессию ассистента на сервере", "error");
+		}
 		return false;
 	}
 }
 
 export async function updateRemoteSession(id: string, patch: {
 	summary?: string;
+	title?: string;
+	pinned?: boolean;
+	archivedAt?: string | null;
+	pendingDraftJson?: Record<string, unknown> | null;
+	hlcTs?: string;
+	deviceId?: string;
+	runtimeMode?: RuntimeMode;
 	patientId?: string | null;
 	activeView?: string;
-}): Promise<boolean> {
+}, meta?: CopilotSessionRequestMeta): Promise<boolean> {
 	if (!isSessionUuid(id) || !hasClinicalAuthToken()) return false;
 	try {
 		const res = await fetch(resolveApiUrl(`/api/agent/sessions/${encodeURIComponent(id)}`), {
 			method: "PATCH",
 			credentials: "include",
-			headers: { ...getMutationAuthHeaders(), "Idempotency-Key": generateUuidV7() },
+			signal: meta?.signal ?? null,
+			headers: {
+				...getMutationAuthHeaders(),
+				...buildOptionalSyncHeaders(meta),
+				"Idempotency-Key": meta?.idempotencyKey ?? generateUuidV7(),
+			},
 			body: JSON.stringify(patch),
 		});
 		if (!res.ok) {
 			logger.error(`[copilotSessionApi] updateRemoteSession HTTP ${res.status}`);
-			showToast("Не удалось обновить сессию ассистента на сервере", "error");
+			if (!meta?.silentToast) {
+				showToast("Не удалось обновить сессию ассистента на сервере", "error");
+			}
 			return false;
 		}
 		return true;
 	} catch (err) {
 		logger.error("[copilotSessionApi] updateRemoteSession failed:", err);
-		showToast("Не удалось обновить сессию ассистента на сервере", "error");
+		if (!meta?.silentToast) {
+			showToast("Не удалось обновить сессию ассистента на сервере", "error");
+		}
 		return false;
 	}
 }
 
-export async function deleteRemoteSession(id: string): Promise<boolean> {
+export async function deleteRemoteSession(
+	id: string,
+	meta?: CopilotSessionRequestMeta,
+): Promise<boolean> {
 	if (!isSessionUuid(id) || !hasClinicalAuthToken()) return false;
 	try {
 		const res = await fetch(resolveApiUrl(`/api/agent/sessions/${encodeURIComponent(id)}`), {
 			method: "DELETE",
 			credentials: "include",
-			headers: { ...getMutationAuthHeaders(), "Idempotency-Key": generateUuidV7() },
+			signal: meta?.signal ?? null,
+			headers: {
+				...getMutationAuthHeaders(),
+				...buildOptionalSyncHeaders(meta),
+				"Idempotency-Key": meta?.idempotencyKey ?? generateUuidV7(),
+			},
 		});
 		if (!res.ok) {
 			logger.error(`[copilotSessionApi] deleteRemoteSession HTTP ${res.status}`);
-			showToast("Не удалось удалить сессию ассистента на сервере", "error");
+			if (!meta?.silentToast) {
+				showToast("Не удалось удалить сессию ассистента на сервере", "error");
+			}
 			return false;
 		}
 		return true;
 	} catch (err) {
 		logger.error("[copilotSessionApi] deleteRemoteSession failed:", err);
-		showToast("Не удалось удалить сессию ассистента на сервере", "error");
+		if (!meta?.silentToast) {
+			showToast("Не удалось удалить сессию ассистента на сервере", "error");
+		}
+		return false;
+	}
+}
+
+export async function fetchCopilotSessionEvents(
+	sessionId: string,
+	afterSeq = 0,
+	options?: { readonly limit?: number | undefined; readonly signal?: AbortSignal | undefined },
+): Promise<DeltaSyncResponse | null> {
+	if (!isSessionUuid(sessionId) || !hasClinicalAuthToken()) return null;
+	try {
+		const url = new URL(`/api/agent/sessions/${encodeURIComponent(sessionId)}/events`, resolveApiOrigin());
+		url.searchParams.set("afterSeq", String(Math.max(0, Math.trunc(afterSeq))));
+		if (options?.limit !== undefined) {
+			url.searchParams.set("limit", String(Math.min(500, Math.max(1, Math.trunc(options.limit)))));
+		}
+		const res = await fetch(url.toString(), {
+			method: "GET",
+			credentials: "include",
+			signal: options?.signal ?? null,
+			headers: getReadAuthHeaders(),
+		});
+		if (!res.ok) {
+			clientLogger.warn(`[copilotSessionApi] fetchCopilotSessionEvents HTTP ${res.status}`);
+			return null;
+		}
+		const rawJson: unknown = await res.json();
+		const unwrapped = unwrapEnvelope(rawJson);
+		const candidate = deltaSyncResponseSchema.safeParse(unwrapped);
+		if (candidate.success) {
+			return candidate.data;
+		}
+		const rootParsed = deltaSyncResponseSchema.safeParse({
+			sessionId: readProp(rawJson, "sessionId"),
+			events: readProp(rawJson, "events"),
+			latestSeq: readProp(rawJson, "latestSeq"),
+			hasMore: readProp(rawJson, "hasMore"),
+			nextAfterSeq: readProp(rawJson, "nextAfterSeq"),
+			tombstoned: readProp(rawJson, "tombstoned") ?? false,
+			...(readProp(rawJson, "tombstoneHlcTs") !== undefined
+				? { tombstoneHlcTs: readProp(rawJson, "tombstoneHlcTs") }
+				: {}),
+			serverTimeIso: readProp(rawJson, "serverTimeIso"),
+		});
+		if (rootParsed.success) {
+			return rootParsed.data;
+		}
+		clientLogger.warn("[copilotSessionApi] fetchCopilotSessionEvents returned invalid delta schema");
+		return null;
+	} catch (err) {
+		logger.warn("[copilotSessionApi] fetchCopilotSessionEvents failed:", err);
+		return null;
+	}
+}
+
+export async function stopRemoteCopilotRun(
+	sessionId: string,
+	runId: string,
+	options?: {
+		readonly deviceId?: string | undefined;
+		readonly runtimeMode?: RuntimeMode | undefined;
+		readonly reason?: string | undefined;
+		readonly hlcTs?: string | undefined;
+		readonly idempotencyKey?: string | undefined;
+		readonly signal?: AbortSignal | undefined;
+	},
+): Promise<boolean> {
+	if (!isSessionUuid(sessionId) || !isSessionUuid(runId) || !hasClinicalAuthToken()) {
+		return false;
+	}
+	try {
+		const body: Record<string, unknown> = {
+			...(options?.deviceId ? { deviceId: options.deviceId } : {}),
+			...(options?.runtimeMode ? { runtimeMode: options.runtimeMode } : {}),
+			...(options?.reason ? { reason: options.reason } : {}),
+			...(options?.hlcTs ? { hlcTs: options.hlcTs } : {}),
+		};
+		const res = await fetch(
+			resolveApiUrl(`/api/agent/sessions/${encodeURIComponent(sessionId)}/runs/${encodeURIComponent(runId)}/stop`),
+			{
+				method: "POST",
+				credentials: "include",
+				signal: options?.signal ?? null,
+				headers: {
+					...getMutationAuthHeaders(),
+					...(options?.deviceId ? { "x-device-id": options.deviceId } : {}),
+					...(options?.runtimeMode ? { "x-agent-runtime": options.runtimeMode } : {}),
+					"Idempotency-Key": options?.idempotencyKey ?? generateUuidV7(),
+				},
+				body: JSON.stringify(body),
+			},
+		);
+		if (!res.ok) {
+			logger.error(`[copilotSessionApi] stopRemoteCopilotRun HTTP ${res.status}`);
+			return false;
+		}
+		return true;
+	} catch (err) {
+		logger.error("[copilotSessionApi] stopRemoteCopilotRun failed:", err);
 		return false;
 	}
 }
@@ -311,24 +532,36 @@ export async function fetchRemoteMemoryFacts(): Promise<AiMemoryFact[] | null> {
 	}
 }
 
-export async function saveRemoteMemoryFacts(memoryFacts: AiMemoryFact[]): Promise<boolean> {
+export async function saveRemoteMemoryFacts(
+	memoryFacts: AiMemoryFact[],
+	meta?: CopilotSessionRequestMeta,
+): Promise<boolean> {
 	if (!hasClinicalAuthToken()) return false;
 	try {
 		const res = await fetch(resolveApiUrl("/api/agent/memory"), {
 			method: "PUT",
 			credentials: "include",
-			headers: { ...getMutationAuthHeaders(), "Idempotency-Key": generateUuidV7() },
+			signal: meta?.signal ?? null,
+			headers: {
+				...getMutationAuthHeaders(),
+				...buildOptionalSyncHeaders(meta),
+				"Idempotency-Key": meta?.idempotencyKey ?? generateUuidV7(),
+			},
 			body: JSON.stringify({ memoryFacts }),
 		});
 		if (!res.ok) {
 			logger.error(`[copilotSessionApi] saveRemoteMemoryFacts HTTP ${res.status}`);
-			showToast("Не удалось сохранить клиническую память на сервере", "error");
+			if (!meta?.silentToast) {
+				showToast("Не удалось сохранить клиническую память на сервере", "error");
+			}
 			return false;
 		}
 		return true;
 	} catch (err) {
 		logger.error("[copilotSessionApi] saveRemoteMemoryFacts failed:", err);
-		showToast("Не удалось сохранить клиническую память на сервере", "error");
+		if (!meta?.silentToast) {
+			showToast("Не удалось сохранить клиническую память на сервере", "error");
+		}
 		return false;
 	}
 }
@@ -361,24 +594,36 @@ export async function fetchRemoteSettings(): Promise<Record<string, unknown> | n
 	}
 }
 
-export async function saveRemoteSettings(settings: Record<string, unknown>): Promise<boolean> {
+export async function saveRemoteSettings(
+	settings: Record<string, unknown>,
+	meta?: CopilotSessionRequestMeta,
+): Promise<boolean> {
 	if (!hasClinicalAuthToken()) return false;
 	try {
 		const res = await fetch(resolveApiUrl("/api/agent/settings"), {
 			method: "PUT",
 			credentials: "include",
-			headers: { ...getMutationAuthHeaders(), "Idempotency-Key": generateUuidV7() },
+			signal: meta?.signal ?? null,
+			headers: {
+				...getMutationAuthHeaders(),
+				...buildOptionalSyncHeaders(meta),
+				"Idempotency-Key": meta?.idempotencyKey ?? generateUuidV7(),
+			},
 			body: JSON.stringify({ settings }),
 		});
 		if (!res.ok) {
 			logger.error(`[copilotSessionApi] saveRemoteSettings HTTP ${res.status}`);
-			showToast("Не удалось сохранить настройки ассистента на сервере", "error");
+			if (!meta?.silentToast) {
+				showToast("Не удалось сохранить настройки ассистента на сервере", "error");
+			}
 			return false;
 		}
 		return true;
 	} catch (err) {
 		logger.error("[copilotSessionApi] saveRemoteSettings failed:", err);
-		showToast("Не удалось сохранить настройки ассистента на сервере", "error");
+		if (!meta?.silentToast) {
+			showToast("Не удалось сохранить настройки ассистента на сервере", "error");
+		}
 		return false;
 	}
 }

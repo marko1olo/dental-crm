@@ -15,8 +15,10 @@ import { copilotMessages, copilotSessions } from "../../db/schema/copilot.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import {
 	compactMessageHistory,
+	normalizeLegacyRuntimeMode,
 	type CompactorOptions,
 } from "@dental/shared";
+import { appendCopilotEventInTx } from "./copilotEventLogDb.js";
 import { getOrCreateSessionInDb } from "./copilotSessionDb.js";
 
 const DB_SESSION_AUTO_COMPACT_THRESHOLD = 100;
@@ -26,8 +28,24 @@ import {
 	type CopilotRole,
 	type CopilotSessionRecord,
 	ensureValidUuid,
+	normalizeOptionalRuntimeMode,
 	UUID_REGEX,
 } from "./copilotSessionTypes.js";
+
+function mapMessageRow(row: typeof copilotMessages.$inferSelect): CopilotMessageRecord {
+	return {
+		id: row.id,
+		organizationId: row.organizationId,
+		sessionId: row.sessionId,
+		seq: row.seq !== null && row.seq !== undefined ? Number(row.seq) : null,
+		deviceId: row.deviceId ?? null,
+		runtimeMode: normalizeOptionalRuntimeMode(row.runtimeMode),
+		role: normalizeCopilotRole(row.role),
+		content: row.content,
+		toolCalls: normalizeToolCalls(row.toolCalls),
+		createdAt: row.createdAt,
+	};
+}
 
 function normalizeCopilotRole(value: unknown): CopilotRole {
 	if (value === "user" || value === "assistant" || value === "system" || value === "tool") {
@@ -57,6 +75,10 @@ export async function addMessageToDb(
 	const sessionId = ensureValidUuid(params.sessionId);
 	const orgId = params.organizationId;
 	const now = new Date();
+	const resolvedRuntimeMode = params.runtimeMode
+		? normalizeLegacyRuntimeMode(params.runtimeMode)
+		: "web_browser";
+	const resolvedDeviceId = params.deviceId ?? null;
 
 	const execute = async (tx: TenantDb): Promise<CopilotMessageRecord> => {
 		await tx
@@ -68,6 +90,8 @@ export async function addMessageToDb(
 				patientId: null,
 				activeView: null,
 				summary: null,
+				lastDeviceId: resolvedDeviceId,
+				lastRuntimeMode: resolvedRuntimeMode,
 				createdAt: now,
 				updatedAt: now,
 			})
@@ -81,18 +105,64 @@ export async function addMessageToDb(
 				},
 			});
 
+		let assignedSeq: number | null = null;
+		if (
+			params.emitEvent !== false &&
+			(params.role === "user" || params.role === "assistant")
+		) {
+			const eventType = params.role === "user" ? "user_message" : "assistant_message";
+			const eventPayload: Record<string, unknown> =
+				params.role === "user"
+					? { content: params.content, source: "text" }
+					: { content: params.content };
+			const appended = await appendCopilotEventInTx(tx, {
+				organizationId: orgId,
+				sessionId,
+				userId: params.userId,
+				eventType,
+				payload: eventPayload,
+				deviceId: resolvedDeviceId,
+				runtimeMode: resolvedRuntimeMode,
+				clientMutationId: params.clientMutationId,
+				runId: params.runId,
+				hlcTs: params.hlcTs,
+			});
+			assignedSeq = appended.seq;
+		}
+
 		const [row] = await tx
 			.insert(copilotMessages)
 			.values({
+				organizationId: orgId,
 				sessionId,
+				seq: assignedSeq,
+				deviceId: resolvedDeviceId,
+				runtimeMode: resolvedRuntimeMode,
 				role: params.role,
 				content: params.content,
 				toolCalls: params.toolCalls ?? null,
 				createdAt: now,
 			})
+			.onConflictDoNothing()
 			.returning();
 
-		if (!row) {
+		let finalRow = row;
+		if (!finalRow && assignedSeq !== null) {
+			const [existingBySeq] = await tx
+				.select()
+				.from(copilotMessages)
+				.where(
+					and(
+						eq(copilotMessages.organizationId, orgId),
+						eq(copilotMessages.sessionId, sessionId),
+						eq(copilotMessages.seq, assignedSeq),
+					),
+				)
+				.limit(1);
+			finalRow = existingBySeq;
+		}
+
+		if (!finalRow) {
 			throw new Error("Не удалось сохранить сообщение копайлота в PostgreSQL");
 		}
 
@@ -111,21 +181,19 @@ export async function addMessageToDb(
 			const [countRes] = await tx
 				.select({ total: count() })
 				.from(copilotMessages)
-				.where(eq(copilotMessages.sessionId, sessionId));
+				.where(
+					and(
+						eq(copilotMessages.organizationId, orgId),
+						eq(copilotMessages.sessionId, sessionId),
+					),
+				);
 			const messageCount = Number(countRes?.total ?? 0);
 			if (messageCount > DB_SESSION_AUTO_COMPACT_THRESHOLD) {
 				await compactSessionInDb(sessionId, orgId, undefined, tx);
 			}
 		}
 
-		return {
-			id: row.id,
-			sessionId: row.sessionId,
-			role: normalizeCopilotRole(row.role),
-			content: row.content,
-			toolCalls: normalizeToolCalls(row.toolCalls),
-			createdAt: row.createdAt,
-		};
+		return mapMessageRow(finalRow);
 	};
 
 	return existingTx ? execute(existingTx) : withTenantWriteCtx(orgId, execute);
@@ -181,7 +249,10 @@ export async function getMessagesFromDb(
 			return [];
 		}
 
-		const conditions = [eq(copilotMessages.sessionId, sessionId)];
+		const conditions = [
+			eq(copilotMessages.organizationId, organizationId),
+			eq(copilotMessages.sessionId, sessionId),
+		];
 		if (cursorCond) {
 			conditions.push(cursorCond);
 		}
@@ -193,14 +264,7 @@ export async function getMessagesFromDb(
 			.orderBy(orderDirection(copilotMessages.createdAt), orderDirection(copilotMessages.id))
 			.limit(limit);
 
-		return rows.map((r) => ({
-			id: r.id,
-			sessionId: r.sessionId,
-			role: normalizeCopilotRole(r.role),
-			content: r.content,
-			toolCalls: normalizeToolCalls(r.toolCalls),
-			createdAt: r.createdAt,
-		}));
+		return rows.map(mapMessageRow);
 	};
 
 	return existingTx ? execute(existingTx) : withTenantReadCtx(organizationId, execute);
@@ -292,18 +356,16 @@ export async function compactSessionInDb(
 		const rows = await tx
 			.select()
 			.from(copilotMessages)
-			.where(eq(copilotMessages.sessionId, sessionId))
+			.where(
+				and(
+					eq(copilotMessages.organizationId, organizationId),
+					eq(copilotMessages.sessionId, sessionId),
+				),
+			)
 			.orderBy(asc(copilotMessages.createdAt))
 			.limit(500);
 
-		const allMessages: CopilotMessageRecord[] = rows.map((r) => ({
-			id: r.id,
-			sessionId: r.sessionId,
-			role: normalizeCopilotRole(r.role),
-			content: r.content,
-			toolCalls: normalizeToolCalls(r.toolCalls),
-			createdAt: r.createdAt,
-		}));
+		const allMessages: CopilotMessageRecord[] = rows.map(mapMessageRow);
 
 		const compactionResult = compactMessageHistory(
 			allMessages,

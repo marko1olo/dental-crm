@@ -1,6 +1,6 @@
 /**
  * @file copilotStoreTypes.ts
- * @description Type definitions for DENTE AI Copilot Store (Mandate 8b <= 150 lines).
+ * @description Type definitions for DENTE AI Copilot Store.
  */
 
 import type { ContextTelemetryData } from "../components/copilot/telemetry/telemetryTypes";
@@ -40,6 +40,12 @@ export interface CopilotThread {
 	id: string; title: string; updatedAt: string; updatedAtIso?: string | undefined; messageCount: number;
 	createdAt?: string | undefined; pinned?: boolean | undefined;
 	patientName?: string | undefined; patientId?: string | undefined; previewText?: string | undefined;
+	lastSeq?: number | undefined;
+	hlcTs?: string | undefined;
+	runStatus?: string | undefined;
+	activeRunId?: string | null | undefined;
+	lastRuntimeMode?: "web_browser" | "desktop_native" | "android_capacitor" | undefined;
+	taintedLabels?: readonly string[] | undefined;
 }
 
 export interface ToolExecutionLog {
@@ -53,6 +59,9 @@ export type CopilotToolExecutionLog = ToolExecutionLog;
 export interface CopilotMessage {
 	id?: string | undefined; role: "user" | "assistant" | "system"; text?: string | undefined; content?: string | undefined;
 	timestamp?: string | undefined; createdAt?: string | undefined; toolCalls?: unknown; actionProposal?: unknown;
+	seq?: number | undefined;
+	deviceId?: string | undefined;
+	runtimeMode?: "web_browser" | "desktop_native" | "android_capacitor" | undefined;
 }
 
 export interface ActiveDiff {
@@ -137,6 +146,9 @@ export interface CopilotStoreState {
 	hydrateSessionsFromBackend: () => Promise<void>;
 	loadRemoteSettings: () => Promise<void>;
 	loadThreadMessages: (threadId: string) => Promise<CopilotMessage[]>;
+	syncThreadEvents: (threadId: string) => Promise<number>;
+	stopActiveRun: (threadId: string, runId?: string) => Promise<boolean>;
+	flushCopilotOutbox: () => Promise<{ flushed: number; remaining: number }>;
 	resetSessionState: () => void;
 	addToolLog: (log: Omit<ToolExecutionLog, "id" | "timestamp">) => void;
 	setActiveDiff: (diff: ActiveDiff | null) => void;

@@ -69,3 +69,4 @@ export * from "./v6ThreeTierContracts.js";
 export * from "./modelManifestContracts.js";
 export * from "./modelManifestTypes.js";
 export * from "./photoTriageContracts.js";
+export * from "./harnessSync/index.js";

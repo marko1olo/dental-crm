@@ -1,18 +1,22 @@
 import { sql } from "drizzle-orm";
 import {
+	bigint,
+	boolean,
 	index,
 	jsonb,
 	pgTable,
 	text,
 	timestamp,
+	unique,
 	uuid,
 } from "drizzle-orm/pg-core";
 import { organizations, users } from "./auth.js";
 import { patients } from "./patients.js";
 
 /**
- * copilot_sessions — Persistent PostgreSQL storage for AI Copilot dialogue sessions (SQUAD GAMMA).
- * Supports tenant isolation, active workspace view context, and compacted conversation summaries.
+ * copilot_sessions — Persistent PostgreSQL storage for AI Copilot dialogue sessions (SQUAD GAMMA + 08S-SYNC).
+ * Supports tenant isolation, active workspace view context, cross-device HLC metadata,
+ * monotonic event seq, active run status, pending draft LWW, and persistent taint labels.
  */
 export const copilotSessions = pgTable(
 	"copilot_sessions",
@@ -26,6 +30,21 @@ export const copilotSessions = pgTable(
 		patientId: uuid("patient_id").references(() => patients.id, { onDelete: "set null" }),
 		activeView: text("active_view"),
 		summary: text("summary"),
+		title: text("title"),
+		pinned: boolean("pinned").notNull().default(false),
+		archivedAt: timestamp("archived_at", { withTimezone: true }),
+		deletedAt: timestamp("deleted_at", { withTimezone: true }),
+		lastSeq: bigint("last_seq", { mode: "number" }).notNull().default(0),
+		hlcTs: text("hlc_ts"),
+		runStatus: text("run_status").notNull().default("idle"),
+		activeRunId: uuid("active_run_id"),
+		pendingDraftJson: jsonb("pending_draft_json"),
+		taintedLabels: jsonb("tainted_labels")
+			.$type<string[]>()
+			.notNull()
+			.default(sql`'[]'::jsonb`),
+		lastDeviceId: text("last_device_id"),
+		lastRuntimeMode: text("last_runtime_mode"),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),
@@ -47,17 +66,25 @@ export const copilotSessions = pgTable(
 );
 
 /**
- * copilot_messages — Persistent normalized messages for Copilot sessions (SQUAD GAMMA).
- * Maintains exact role-based chat history, tool calls, and created timestamps.
+ * copilot_messages — Persistent normalized messages for Copilot sessions (SQUAD GAMMA + 08S-SYNC).
+ * Maintains exact role-based chat history, direct organization_id RLS, monotonic seq,
+ * originating device/runtimeMode, tool calls, and created timestamps.
  */
 export const copilotMessages = pgTable(
 	"copilot_messages",
 	{
 		id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+		organizationId: uuid("organization_id")
+			.notNull()
+			// SAFE CASCADE: ephemeral AI copilot session message
+			.references(() => organizations.id, { onDelete: "cascade" }),
 		sessionId: uuid("session_id")
 			.notNull()
 			// SAFE CASCADE: ephemeral AI copilot session message
 			.references(() => copilotSessions.id, { onDelete: "cascade" }),
+		seq: bigint("seq", { mode: "number" }),
+		deviceId: text("device_id"),
+		runtimeMode: text("runtime_mode"),
 		role: text("role").notNull(), // 'user' | 'assistant' | 'system' | 'tool'
 		content: text("content").notNull(),
 		toolCalls: jsonb("tool_calls"),
@@ -70,6 +97,56 @@ export const copilotMessages = pgTable(
 		sessionCreatedIdx: index("copilot_messages_session_created_idx").on(
 			t.sessionId,
 			t.createdAt,
+		),
+		orgSessionCreatedIdx: index("idx_copilot_messages_org_session_created_id").on(
+			t.organizationId,
+			t.sessionId,
+			t.createdAt,
+			t.id,
+		),
+	}),
+);
+
+/**
+ * copilot_event_log — Append-only cross-device Copilot event log (08S-SYNC).
+ * Single source of truth for monotonic `seq` ordering, live WS fan-out,
+ * `GET /events?afterSeq=` delta catch-up, remote run stop, and persistent taint tracking.
+ */
+export const copilotEventLog = pgTable(
+	"copilot_event_log",
+	{
+		id: uuid("id").primaryKey().default(sql`uuidv7()`),
+		organizationId: uuid("organization_id")
+			.notNull()
+			// SAFE CASCADE: ephemeral AI copilot event log
+			.references(() => organizations.id, { onDelete: "cascade" }),
+		sessionId: uuid("session_id")
+			.notNull()
+			// SAFE CASCADE: ephemeral AI copilot event log
+			.references(() => copilotSessions.id, { onDelete: "cascade" }),
+		userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+		seq: bigint("seq", { mode: "number" }).notNull(),
+		eventType: text("event_type").notNull(),
+		payload: jsonb("payload").notNull(),
+		deviceId: text("device_id"),
+		runtimeMode: text("runtime_mode"),
+		clientMutationId: uuid("client_mutation_id"),
+		runId: uuid("run_id"),
+		hlcTs: text("hlc_ts"),
+		taintedLabels: jsonb("tainted_labels")
+			.$type<string[]>()
+			.notNull()
+			.default(sql`'[]'::jsonb`),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+	},
+	(t) => ({
+		sessionSeqUq: unique("uq_copilot_event_log_session_seq").on(t.sessionId, t.seq),
+		orgSessionSeqIdx: index("idx_copilot_event_log_org_session_seq").on(
+			t.organizationId,
+			t.sessionId,
+			t.seq,
 		),
 	}),
 );

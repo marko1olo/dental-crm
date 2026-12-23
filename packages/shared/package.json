@@ -267,6 +267,11 @@
 			"import": "./dist/ai/photoTriageContracts.js",
 			"default": "./dist/ai/photoTriageContracts.js"
 		},
+		"./ai/harnessSync": {
+			"types": "./dist/ai/harnessSync/index.d.ts",
+			"import": "./dist/ai/harnessSync/index.js",
+			"default": "./dist/ai/harnessSync/index.js"
+		},
 		"./hardware/hardwareContracts": {
 			"types": "./dist/hardware/hardwareContracts.d.ts",
 			"import": "./dist/hardware/hardwareContracts.js",

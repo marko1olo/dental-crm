@@ -1,8 +1,8 @@
 /**
  * @file copilotStore.ts
  * @description SSOT Zustand store for DENTE AI Copilot: Settings, Trust Levels,
- * Dialog History & Threads, Long-term Clinical Memory, Tool Execution Logs & Diffs (Mandate 8b <= 450 lines).
- * Mandate 8wy: Strict Production vs Showcase separation via isDemoShowcaseMode().
+ * Dialog History & Threads, Long-term Clinical Memory, Tool Execution Logs & Diffs,
+ * and cross-device live sync / offline outbox integration (08S-SYNC).
  */
 
 import { create } from "zustand";
@@ -14,13 +14,18 @@ import {
 } from "../lib/safeLocalStorage";
 import { hasClinicalAuthToken } from "../lib/denteRequestHeaders";
 import { isDemoShowcaseMode } from "../lib/demoMode";
-import { type ContextTelemetryData, PRODUCTION_TELEMETRY, SHOWCASE_TELEMETRY } from "../components/copilot/telemetry/telemetryTypes";
-import { SHOWCASE_MEMORY_FACTS, SHOWCASE_THREADS, SHOWCASE_TOOL_LOGS } from "./copilotShowcaseData";
 import {
-	createRemoteSession, deleteRemoteSession, executeRemoteAgentAction, fetchRemoteMessages,
-	fetchRemoteSessions, fetchRemoteMemoryFacts, saveRemoteMemoryFacts, fetchRemoteSettings,
-	saveRemoteSettings, generateSessionUuid, isSessionUuid, updateRemoteSession,
+	executeRemoteAgentAction, fetchRemoteMessages, fetchRemoteSessionById, fetchRemoteSessions, fetchRemoteMemoryFacts,
+	fetchRemoteSettings, saveRemoteSettings, generateSessionUuid, isSessionUuid, stopRemoteCopilotRun,
 } from "./copilotSessionApi";
+import { normalizeLegacyRuntimeMode, type SessionProjection } from "@dental/shared";
+import {
+	CopilotCrossDeviceSyncEngine,
+	dispatchOrQueueCopilotMutation,
+	flushPendingCopilotOutbox,
+	getCopilotDeviceId,
+	nextCopilotHlcTs,
+} from "../services/sync/copilotCrossDeviceSync";
 import {
 	buildRemoteSettingsPayload,
 	DEFAULT_SETTINGS,
@@ -85,6 +90,102 @@ import type {
 
 const initialState = getInitialCopilotState();
 let copilotAuthEpoch = 0;
+let crossDeviceSyncEngine: CopilotCrossDeviceSyncEngine | null = null;
+
+function applyProjectionToStore(sessionId: string, projection: SessionProjection): void {
+	useCopilotStore.setState((state) => {
+		const nowTime = new Date().toLocaleTimeString("ru-RU", {
+			hour: "2-digit",
+			minute: "2-digit",
+			hour12: false,
+		});
+		const projectedMessages: CopilotMessage[] = projection.messages
+			.filter((m) => m.role === "user" || m.role === "assistant")
+			.map((m) => ({
+				id: m.id,
+				role: m.role === "assistant" ? "assistant" : "user",
+				text: m.content,
+				createdAt: m.createdAtIso,
+				timestamp: new Date(m.createdAtIso).toLocaleTimeString("ru-RU", {
+					hour: "2-digit",
+					minute: "2-digit",
+					hour12: false,
+				}),
+				seq: m.seq,
+				deviceId: m.deviceId,
+				runtimeMode: m.runtimeMode,
+			}));
+
+		const existingThread = state.threads.find((t) => t.id === sessionId);
+		const lastMsg = projectedMessages[projectedMessages.length - 1];
+		const previewText = lastMsg?.text?.trim().slice(0, 120);
+		const updatedThread: CopilotThread = existingThread
+			? {
+					...existingThread,
+					...(projection.title ? { title: projection.title } : {}),
+					pinned: projection.pinned,
+					lastSeq: projection.lastSeq,
+					runStatus: projection.runStatus,
+					activeRunId: projection.activeRunId,
+					...(projection.lastRuntimeMode ? { lastRuntimeMode: projection.lastRuntimeMode } : {}),
+					taintedLabels: projection.taintedLabels,
+					...(projectedMessages.length > 0
+						? { messageCount: projectedMessages.length, updatedAt: nowTime }
+						: {}),
+					...(previewText ? { previewText } : {}),
+				}
+			: {
+					id: sessionId,
+					title: projection.title || "Клинический диалог",
+					updatedAt: nowTime,
+					updatedAtIso: new Date().toISOString(),
+					createdAt: new Date().toISOString(),
+					pinned: projection.pinned,
+					lastSeq: projection.lastSeq,
+					runStatus: projection.runStatus,
+					activeRunId: projection.activeRunId,
+					...(projection.lastRuntimeMode ? { lastRuntimeMode: projection.lastRuntimeMode } : {}),
+					taintedLabels: projection.taintedLabels,
+					messageCount: projectedMessages.length,
+					...(previewText ? { previewText } : {}),
+				};
+
+		const nextThreads = existingThread
+			? state.threads.map((t) => (t.id === sessionId ? updatedThread : t))
+			: [updatedThread, ...state.threads];
+		safeLocalStorageSetJson("dente_copilot_threads", nextThreads);
+
+		if (projectedMessages.length > 0) {
+			const nextMessages = { ...state.threadMessages, [sessionId]: projectedMessages };
+			safeLocalStorageSetJson("dente_copilot_thread_messages", nextMessages);
+			return { threads: nextThreads, threadMessages: nextMessages };
+		}
+		return { threads: nextThreads };
+	});
+}
+
+function getCrossDeviceSyncEngine(): CopilotCrossDeviceSyncEngine {
+	if (!crossDeviceSyncEngine) {
+		crossDeviceSyncEngine = new CopilotCrossDeviceSyncEngine({
+			onProjectionUpdated: (sessionId, projection) => {
+				applyProjectionToStore(sessionId, projection);
+			},
+			onSessionTombstoned: (sessionId) => {
+				useCopilotStore.setState((state) => {
+					const nextThreads = state.threads.filter((t) => t.id !== sessionId);
+					const nextActive =
+						state.activeThreadId === sessionId ? (nextThreads[0]?.id || "") : state.activeThreadId;
+					const { [sessionId]: _removed, ...restMsgs } = state.threadMessages;
+					safeLocalStorageSetJson("dente_copilot_threads", nextThreads);
+					safeLocalStorageSetJson("dente_copilot_thread_messages", restMsgs);
+					return { threads: nextThreads, activeThreadId: nextActive, threadMessages: restMsgs };
+				});
+			},
+			getRuntimeMode: () => normalizeLegacyRuntimeMode(useCopilotStore.getState().settings.runtimeMode),
+		});
+	}
+	return crossDeviceSyncEngine;
+}
 
 export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 	settings: {
@@ -134,10 +235,15 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 			if (!isDemoShowcaseMode()) {
 				const remotePayload = buildRemoteSettingsPayload(next);
 				const rawByokKey = typeof patch.byokApiKey === "string" ? patch.byokApiKey.trim() : "";
+				const runtimeMode = normalizeLegacyRuntimeMode(next.runtimeMode);
 				if (rawByokKey.length > 0 && next.modelRoutingMode === "custom_byok") {
-					void saveRemoteSettings({ ...remotePayload, byokApiKey: rawByokKey });
+					// Security (08S §5.3): never enqueue raw BYOK secret into persistent offline outbox
+					void saveRemoteSettings({ ...remotePayload, byokApiKey: rawByokKey }, { runtimeMode });
 				} else {
-					void saveRemoteSettings(remotePayload);
+					void dispatchOrQueueCopilotMutation(
+						{ kind: "save_settings", settings: remotePayload },
+						{ runtimeMode },
+					);
 				}
 			}
 			return { settings: next };
@@ -154,7 +260,12 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 		set((state) => {
 			const next = [newFact, ...state.memoryFacts];
 			safeLocalStorageSetJson("dente_copilot_memory", next);
-			if (!isDemoShowcaseMode()) void saveRemoteMemoryFacts(next);
+			if (!isDemoShowcaseMode()) {
+				void dispatchOrQueueCopilotMutation(
+					{ kind: "save_memory_facts", memoryFacts: next },
+					{ runtimeMode: state.settings.runtimeMode },
+				);
+			}
 			return { memoryFacts: next };
 		});
 	},
@@ -163,7 +274,12 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 		set((state) => {
 			const next = state.memoryFacts.map((f) => (f.id === id ? { ...f, fact: fact.trim(), ...(category ? { category } : {}) } : f));
 			safeLocalStorageSetJson("dente_copilot_memory", next);
-			if (!isDemoShowcaseMode()) void saveRemoteMemoryFacts(next);
+			if (!isDemoShowcaseMode()) {
+				void dispatchOrQueueCopilotMutation(
+					{ kind: "save_memory_facts", memoryFacts: next },
+					{ runtimeMode: state.settings.runtimeMode },
+				);
+			}
 			return { memoryFacts: next };
 		});
 	},
@@ -172,15 +288,25 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 		set((state) => {
 			const next = state.memoryFacts.filter((f) => f.id !== id);
 			safeLocalStorageSetJson("dente_copilot_memory", next);
-			if (!isDemoShowcaseMode()) void saveRemoteMemoryFacts(next);
+			if (!isDemoShowcaseMode()) {
+				void dispatchOrQueueCopilotMutation(
+					{ kind: "save_memory_facts", memoryFacts: next },
+					{ runtimeMode: state.settings.runtimeMode },
+				);
+			}
 			return { memoryFacts: next };
 		});
 	},
 
 	clearMemory: () => {
-		set(() => {
+		set((state) => {
 			safeLocalStorageSetJson("dente_copilot_memory", []);
-			if (!isDemoShowcaseMode()) void saveRemoteMemoryFacts([]);
+			if (!isDemoShowcaseMode()) {
+				void dispatchOrQueueCopilotMutation(
+					{ kind: "save_memory_facts", memoryFacts: [] },
+					{ runtimeMode: state.settings.runtimeMode },
+				);
+			}
 			return { memoryFacts: [] };
 		});
 	},
@@ -188,6 +314,9 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 	createThread: (patientName = "Новый пациент", title = "Новый клинический диалог", patientId?: string) => {
 		const newId = generateSessionUuid();
 		const nowTime = new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", hour12: false });
+		const hlcTs = nextCopilotHlcTs();
+		const deviceId = getCopilotDeviceId();
+		const runtimeMode = normalizeLegacyRuntimeMode(get().settings.runtimeMode);
 		const newThread: CopilotThread = {
 			id: newId,
 			title,
@@ -196,6 +325,9 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 			patientName,
 			...(patientId ? { patientId } : {}),
 			messageCount: 0,
+			lastSeq: 0,
+			hlcTs,
+			lastRuntimeMode: runtimeMode,
 		};
 		set((state) => {
 			const next = [newThread, ...state.threads];
@@ -203,18 +335,43 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 			return { threads: next, activeThreadId: newId };
 		});
 		if (!isDemoShowcaseMode()) {
-			void createRemoteSession({ id: newId, patientId: patientId || null, title, summary: title, activeView: "Одонтограмма" });
+			void dispatchOrQueueCopilotMutation(
+				{
+					kind: "create_session",
+					sessionId: newId,
+					payload: {
+						id: newId,
+						patientId: patientId || null,
+						title,
+						summary: title,
+						activeView: "Одонтограмма",
+						hlcTs,
+						deviceId,
+						runtimeMode,
+					},
+				},
+				{ runtimeMode },
+			);
+			getCrossDeviceSyncEngine().setActiveSession(newId);
 		}
 		return newId;
 	},
 
 	selectThread: (id) => {
 		set({ activeThreadId: id, isHistoryOpen: false });
-		if (isSessionUuid(id)) void get().loadThreadMessages(id);
+		if (isSessionUuid(id)) {
+			void get().loadThreadMessages(id);
+			if (!isDemoShowcaseMode() && hasClinicalAuthToken()) {
+				getCrossDeviceSyncEngine().setActiveSession(id);
+			}
+		} else {
+			getCrossDeviceSyncEngine().setActiveSession(null);
+		}
 	},
 
 	deleteThread: (id) => {
 		let nextPinnedIds: string[] | null = null;
+		const runtimeMode = normalizeLegacyRuntimeMode(get().settings.runtimeMode);
 		set((state) => {
 			const next = state.threads.filter((t) => t.id !== id);
 			safeLocalStorageSetJson("dente_copilot_threads", next);
@@ -230,13 +387,24 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 			return { threads: next, activeThreadId: activeId };
 		});
 		if (!isDemoShowcaseMode()) {
-			if (nextPinnedIds !== null) void saveRemoteSettings({ pinnedThreadIds: nextPinnedIds });
-			if (isSessionUuid(id)) void deleteRemoteSession(id);
+			if (nextPinnedIds !== null) {
+				void dispatchOrQueueCopilotMutation(
+					{ kind: "save_settings", settings: { pinnedThreadIds: nextPinnedIds } },
+					{ runtimeMode },
+				);
+			}
+			if (isSessionUuid(id)) {
+				void dispatchOrQueueCopilotMutation(
+					{ kind: "delete_session", sessionId: id },
+					{ runtimeMode },
+				);
+			}
 		}
 	},
 
 	clearThreads: () => {
 		const uuidsToDelete = get().threads.map((t) => t.id).filter((id) => isSessionUuid(id));
+		const runtimeMode = normalizeLegacyRuntimeMode(get().settings.runtimeMode);
 		set((state) => {
 			safeLocalStorageSetJson("dente_copilot_threads", []);
 			safeLocalStorageSetJson("dente_copilot_thread_messages", {});
@@ -244,32 +412,76 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 			safeLocalStorageSetJson("dente_copilot_settings", sanitizeSettingsForLocalStorage(nextSettings));
 			return { threads: [], activeThreadId: "", threadMessages: {}, settings: nextSettings };
 		});
+		getCrossDeviceSyncEngine().setActiveSession(null);
 		if (!isDemoShowcaseMode()) {
-			void saveRemoteSettings({ pinnedThreadIds: [] });
-			for (const id of uuidsToDelete) void deleteRemoteSession(id);
+			void dispatchOrQueueCopilotMutation(
+				{ kind: "save_settings", settings: { pinnedThreadIds: [] } },
+				{ runtimeMode },
+			);
+			for (const id of uuidsToDelete) {
+				void dispatchOrQueueCopilotMutation(
+					{ kind: "delete_session", sessionId: id },
+					{ runtimeMode },
+				);
+			}
 		}
 	},
 
 	togglePinThread: (id) => {
 		let nextPinnedIds: string[] = [];
+		let toggledPinned = false;
+		const hlcTs = nextCopilotHlcTs();
+		const deviceId = getCopilotDeviceId();
+		const runtimeMode = normalizeLegacyRuntimeMode(get().settings.runtimeMode);
 		set((state) => {
-			const next = state.threads.map((t) => (t.id === id ? { ...t, pinned: !t.pinned } : t));
+			const next = state.threads.map((t) => {
+				if (t.id !== id) return t;
+				toggledPinned = !t.pinned;
+				return { ...t, pinned: toggledPinned, hlcTs };
+			});
 			safeLocalStorageSetJson("dente_copilot_threads", next);
 			nextPinnedIds = next.filter((t) => t.pinned).map((t) => t.id);
 			const nextSettings = { ...state.settings, pinnedThreadIds: nextPinnedIds };
 			safeLocalStorageSetJson("dente_copilot_settings", sanitizeSettingsForLocalStorage(nextSettings));
 			return { threads: next, settings: nextSettings };
 		});
-		if (!isDemoShowcaseMode()) void saveRemoteSettings({ pinnedThreadIds: nextPinnedIds });
+		if (!isDemoShowcaseMode()) {
+			void dispatchOrQueueCopilotMutation(
+				{ kind: "save_settings", settings: { pinnedThreadIds: nextPinnedIds } },
+				{ runtimeMode },
+			);
+			if (isSessionUuid(id)) {
+				void dispatchOrQueueCopilotMutation(
+					{
+						kind: "update_session",
+						sessionId: id,
+						payload: { pinned: toggledPinned, hlcTs, deviceId, runtimeMode },
+					},
+					{ runtimeMode },
+				);
+			}
+		}
 	},
 
 	renameThread: (id, title) => {
+		const hlcTs = nextCopilotHlcTs();
+		const deviceId = getCopilotDeviceId();
+		const runtimeMode = normalizeLegacyRuntimeMode(get().settings.runtimeMode);
 		set((state) => {
-			const next = state.threads.map((t) => (t.id === id ? { ...t, title } : t));
+			const next = state.threads.map((t) => (t.id === id ? { ...t, title, hlcTs } : t));
 			safeLocalStorageSetJson("dente_copilot_threads", next);
 			return { threads: next };
 		});
-		if (!isDemoShowcaseMode() && isSessionUuid(id)) void updateRemoteSession(id, { summary: title });
+		if (!isDemoShowcaseMode() && isSessionUuid(id)) {
+			void dispatchOrQueueCopilotMutation(
+				{
+					kind: "update_session",
+					sessionId: id,
+					payload: { title, summary: title, hlcTs, deviceId, runtimeMode },
+				},
+				{ runtimeMode },
+			);
+		}
 	},
 
 	setThreadSearchQuery: (query) => set({ threadSearchQuery: query }),
@@ -357,7 +569,7 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 						byokApiKey: state.settings.byokApiKey,
 					};
 					safeLocalStorageSetJson("dente_copilot_settings", sanitizeSettingsForLocalStorage(merged));
-					const rawPinned = (remoteSettings as { pinnedThreadIds?: unknown }).pinnedThreadIds;
+					const rawPinned = Reflect.get(remoteSettings, "pinnedThreadIds");
 					if (Array.isArray(rawPinned)) {
 						const pinnedSet = new Set(rawPinned.filter((x): x is string => typeof x === "string"));
 						const syncedThreads = state.threads.map((t) => ({ ...t, pinned: pinnedSet.has(t.id) }));
@@ -379,26 +591,49 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 		}
 		const reqEpoch = copilotAuthEpoch;
 		try {
+			const hasThreadMeta = get().threads.some((t) => t.id === threadId);
+			if (!hasThreadMeta) {
+				const remoteMeta = await fetchRemoteSessionById(threadId);
+				if (remoteMeta && reqEpoch === copilotAuthEpoch && hasClinicalAuthToken()) {
+					set((state) => {
+						if (state.threads.some((t) => t.id === remoteMeta.id)) return state;
+						const nextThreads = [remoteMeta, ...state.threads];
+						safeLocalStorageSetJson("dente_copilot_threads", nextThreads);
+						return { threads: nextThreads };
+					});
+				}
+			}
 			const remoteMsgs = await fetchRemoteMessages(threadId);
 			if (reqEpoch !== copilotAuthEpoch || !hasClinicalAuthToken()) return cached || [];
 			if (Array.isArray(remoteMsgs) && remoteMsgs.length > 0) {
-				const parsed: CopilotMessage[] = (remoteMsgs as unknown[]).map((raw: unknown, idx: number): CopilotMessage => {
-					const m = (typeof raw === "object" && raw !== null ? raw : {}) as {
-						id?: string;
-						role?: "user" | "assistant" | "system";
-						content?: string;
-						text?: string;
-						createdAt?: string;
-						toolCalls?: unknown;
-					};
+				const parsed: CopilotMessage[] = remoteMsgs.map((raw: unknown, idx: number): CopilotMessage => {
+					const rec = typeof raw === "object" && raw !== null && !Array.isArray(raw) ? raw : {};
+					const rawId = Reflect.get(rec, "id");
+					const rawRole = Reflect.get(rec, "role");
+					const rawContent = Reflect.get(rec, "content");
+					const rawText = Reflect.get(rec, "text");
+					const rawCreatedAt = Reflect.get(rec, "createdAt");
+					const rawToolCalls = Reflect.get(rec, "toolCalls");
+					const rawSeq = Reflect.get(rec, "seq");
+					const rawDeviceId = Reflect.get(rec, "deviceId");
+					const rawRuntimeMode = Reflect.get(rec, "runtimeMode");
 					return {
-						id: m.id || `msg-${idx}`,
-						role: m.role === "assistant" || m.role === "system" ? m.role : "user",
-						text: m.content || m.text || "",
-						timestamp: m.createdAt
-							? new Date(m.createdAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", hour12: false })
-							: "10:00",
-						toolCalls: m.toolCalls,
+						id: typeof rawId === "string" && rawId ? rawId : `msg-${idx}`,
+						role: rawRole === "assistant" || rawRole === "system" ? rawRole : "user",
+						text:
+							(typeof rawContent === "string" ? rawContent : undefined) ??
+							(typeof rawText === "string" ? rawText : undefined) ??
+							"",
+						timestamp:
+							typeof rawCreatedAt === "string" && rawCreatedAt
+								? new Date(rawCreatedAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", hour12: false })
+								: "10:00",
+						toolCalls: rawToolCalls,
+						...(typeof rawSeq === "number" ? { seq: rawSeq } : {}),
+						...(typeof rawDeviceId === "string" && rawDeviceId ? { deviceId: rawDeviceId } : {}),
+						...(typeof rawRuntimeMode === "string" && rawRuntimeMode
+							? { runtimeMode: normalizeLegacyRuntimeMode(rawRuntimeMode) }
+							: {}),
 					};
 				});
 				set((state) => {
@@ -422,8 +657,49 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 		return cached || [];
 	},
 
+	syncThreadEvents: async (threadId: string): Promise<number> => {
+		if (isDemoShowcaseMode() || !isSessionUuid(threadId) || !hasClinicalAuthToken()) {
+			return 0;
+		}
+		return getCrossDeviceSyncEngine().catchUpSession(threadId);
+	},
+
+	stopActiveRun: async (threadId: string, runId?: string): Promise<boolean> => {
+		if (isDemoShowcaseMode() || !isSessionUuid(threadId) || !hasClinicalAuthToken()) {
+			return false;
+		}
+		const targetRunId =
+			runId ??
+			get().threads.find((t) => t.id === threadId)?.activeRunId ??
+			undefined;
+		if (!targetRunId || !isSessionUuid(targetRunId)) {
+			return false;
+		}
+		const ok = await stopRemoteCopilotRun(threadId, targetRunId, {
+			deviceId: getCopilotDeviceId(),
+			runtimeMode: normalizeLegacyRuntimeMode(get().settings.runtimeMode),
+			hlcTs: nextCopilotHlcTs(),
+		});
+		if (ok) {
+			set((state) => ({
+				threads: state.threads.map((t) =>
+					t.id === threadId ? { ...t, runStatus: "stopped", activeRunId: null } : t,
+				),
+			}));
+		}
+		return ok;
+	},
+
+	flushCopilotOutbox: async () => {
+		if (isDemoShowcaseMode() || !hasClinicalAuthToken()) {
+			return { flushed: 0, remaining: 0 };
+		}
+		return flushPendingCopilotOutbox();
+	},
+
 	resetSessionState: () => {
 		copilotAuthEpoch += 1;
+		crossDeviceSyncEngine?.stop();
 		set({
 			memoryFacts: [],
 			threads: [],
@@ -533,7 +809,14 @@ if (typeof window !== "undefined") {
 			}
 			return;
 		}
-		void useCopilotStore.getState().hydrateSessionsFromBackend();
+		const engine = getCrossDeviceSyncEngine();
+		engine.start();
+		void useCopilotStore.getState().hydrateSessionsFromBackend().then(() => {
+			const activeId = useCopilotStore.getState().activeThreadId;
+			if (activeId && isSessionUuid(activeId)) {
+				engine.setActiveSession(activeId);
+			}
+		});
 	};
 	const initialSyncTimer = setTimeout(syncAuthenticatedCopilot, 50);
 	if (typeof initialSyncTimer === "object" && initialSyncTimer !== null && "unref" in initialSyncTimer) {

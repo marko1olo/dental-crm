@@ -649,6 +649,95 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 				return;
 			}
 
+			if (messageType === "COPILOT_SUBSCRIBE") {
+				const rawSessionId =
+					typeof payload.sessionId === "string" ? payload.sessionId.trim() : "";
+				if (
+					!currentOrganizationId ||
+					isPatientSocket ||
+					!UUID_REGEX.test(rawSessionId)
+				) {
+					if (socket.readyState === 1) {
+						try {
+							socket.send(
+								JSON.stringify({
+									type: "COPILOT_SUBSCRIBE_DENIED",
+									payload: { sessionId: rawSessionId, reason: "forbidden" },
+								}),
+							);
+						} catch (err) {
+							request.log.warn({ err }, "Failed to send COPILOT_SUBSCRIBE_DENIED");
+						}
+					}
+					return;
+				}
+
+				const orgIdForSub = currentOrganizationId;
+				const userIdForSub = currentIdentity?.userId ?? null;
+				try {
+					const { withTenantReadCtx } = await import("../db/rls.js");
+					const { copilotSessions } = await import("../db/schema/copilot.js");
+					const { and, eq } = await import("drizzle-orm");
+					const [sessionRow] = await withTenantReadCtx(orgIdForSub, async (tx) =>
+						tx
+							.select({
+								id: copilotSessions.id,
+								userId: copilotSessions.userId,
+								lastSeq: copilotSessions.lastSeq,
+							})
+							.from(copilotSessions)
+							.where(
+								and(
+									eq(copilotSessions.id, rawSessionId),
+									eq(copilotSessions.organizationId, orgIdForSub),
+								),
+							)
+							.limit(1),
+					);
+					const allowed =
+						Boolean(sessionRow) &&
+						(!sessionRow?.userId || !userIdForSub || sessionRow.userId === userIdForSub);
+					if (!allowed || !sessionRow) {
+						if (socket.readyState === 1) {
+							socket.send(
+								JSON.stringify({
+									type: "COPILOT_SUBSCRIBE_DENIED",
+									payload: { sessionId: rawSessionId, reason: "not_found_or_forbidden" },
+								}),
+							);
+						}
+						return;
+					}
+					wsBroker.subscribeCopilotSession(socket, rawSessionId);
+					if (socket.readyState === 1) {
+						socket.send(
+							JSON.stringify({
+								type: "COPILOT_SUBSCRIBED",
+								payload: {
+									sessionId: rawSessionId,
+									latestSeq: Number(sessionRow.lastSeq ?? 0),
+								},
+							}),
+						);
+					}
+				} catch (subErr) {
+					request.log.warn(
+						{ err: subErr, sessionId: rawSessionId, organizationId: orgIdForSub },
+						"Failed to verify Copilot session ownership for COPILOT_SUBSCRIBE",
+					);
+				}
+				return;
+			}
+
+			if (messageType === "COPILOT_UNSUBSCRIBE") {
+				const rawSessionId =
+					typeof payload.sessionId === "string" ? payload.sessionId.trim() : "";
+				if (UUID_REGEX.test(rawSessionId)) {
+					wsBroker.unsubscribeCopilotSession(socket, rawSessionId);
+				}
+				return;
+			}
+
 			// В) Пакетная синхронизация буфера аудита действий персонала (152-ФЗ)
 			// Гигиена источника: клиентские события НЕ доверенные — staff-only,
 			// строгая валидация полей и явная метка источника, чтобы фейковые
