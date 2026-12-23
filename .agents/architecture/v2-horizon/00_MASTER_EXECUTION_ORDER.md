@@ -115,19 +115,23 @@ flowchart TD
   L1 --> A --> B1 --> B2 --> B3 --> C
 ```
 
-### Оперативный конвейер (`2026-12-23`, `HEAD = c8eba79809`, `DDL 0354`, `Disjoint File Scopes`)
+### Оперативный конвейер (`2026-12-24`, `HEAD = c812cf5b86+`, `DDL 0354`, `Disjoint File Scopes`)
 
 > 📦 *Закрытые срезы `09.12–15.12.2026` перенесены 1:1 в [`_archive/README_ARCHIVE.md`](./_archive/README_ARCHIVE.md) §3; полная история Claim-замков `09.12–22.12.2026` — в [`SYSTEMIC_ROT_RATCHET_ARCHIVE.md`](file:///C:/Clinic_MVP/dental-crm/SYSTEMIC_ROT_RATCHET_ARCHIVE.md).*
 
-| Слот | Агент / Статус (`2026-12-23`) | Скоуп | Следующий шаг |
+| Слот | Агент / Статус (`2026-12-24`) | Скоуп | Следующий шаг |
 |---|---|---|---|
-| 1 | `a0ee9aaa` (`Fixer-08U`, `✅ 362c904d3a + 8966d0031b`, `idle` до VC R2) | UI-примитивы, Chart System 2.0, `analytics/*`, `shift/*`, `VC-02/03/19/22/23/24`, `ui-purity 0`, `20 tsc -> 0` | Повторная Визуальная Комиссия 4-State PNG |
-| 2 | `97e82c7d` (`Fixer-W69`, `✅ c8eba79809`, `idle` до VC R2) | `W69` Zero-CLS Suspense, `navigateClinicHash 73->9`, Visit dark CSS, P0 `Cito` UUIDv7, `VC-01/12/18` | Повторная Визуальная Комиссия 4-State PNG |
-| 3 | `f83f5f84` (`Fixer-UiPurityZero`, `✅ 2c225fdf16`, `🔒` VC-фиксы) | `VC-04` (`404 /api/telegram/outbox`), `VC-08` (2 CTA стерилизации), `VC-16` (Toast в регистрации), `VC-05..11/17/20` | Сдача → `--only` коммит → VC R2 |
-| 4 | `2cfddf08` (`Fixer-Agent-RedTeam-13SeamFixes`, `🔒` в работе) | Все `13` швов ИИ-ассистента (`RT-AG-01..13`, `7 P0 + 4 P1 + 2 P2`) + последние `7` `web tsc` в `copilot/*` | Сдача → **Red-Team Раунд 2 по интеллекту и сквозному UI-управлению ИИ** |
-| 5 | `9d303609` (`Fixer-08T-Onboarding20-RealScreenshotsKB`, `🔒` в работе) | 4-слойный Онбординг 2.0 (`5–8` шагов/роль, слайд-шоу, мягкий маячок, контекстные подсказки) + База знаний 2.0 на реальных WebP + `VC-13/14/15/21` | Сдача → `--only` коммит → VC R2 |
+| 1 | `a0ee9aaa` (`Fixer-08U`, `🔒` финал R3-v3) | UI-примитивы, Chart System 2.0, 60d живые графики (`analytics/*`, `ui/charts/*`, `deepSeeder/*`) | 2nd `flash` критик → `--only` коммит → showcase PNG |
+| 2 | `9d303609` (`Fixer-08T`, `🔒` финал R3) | 4-слойный Онбординг 2.0 + База знаний 2.0 (WebP) + `ContextualScreenHint` без перекрытий | 2nd `flash` критик → `--only` коммит |
+| 3 | `7a515501` (`Fixer-VisualHunter`, `🔒` R2) | `VH-01..VH-20` сквозные UI-дефекты (финансы, планы лечения, визиты, документы) | 2nd `flash` критик → `--only` коммит |
+| 4 | `207cdb11` (`Fixer-DeadRoutes-Batch11`, `🔒` в работе) | 22 мёртвых роута (`85 → <= 63`) СТРОГО 1:1 с живым UI (`0` пустых `*Api.ts`!) + `codebase-memory` 2FP снос сирот | L1 аудит 1:1 UI-таблицы + 2nd `flash` + `--only` коммит |
+| 5 | `a049f038` (`Fixer-AgentHarness-R3`, `✅` сдано `65/65 PASS`) | 2026 `1M` окна (`160k`), KV-cache гистерезис, Tier-2/3 компакция, cached SQL-квота, Modular/Cloptima | Посадка `--only` в `main` → `kill` → слот под `ROT-034` UI-reachability храповик |
+| 6 | `37554a4c` (`Fixer-ROT035-ScheduleDesktopCompactChrome`, `🔒`) | **`ROT-035`**: снос пустой 40px дыры `ScheduleChairHeader` (`justify-between`), компактный `ScheduleChairMultiShiftCard`, 1 Primary CTA (`DemoModeBanner.tsx:269`) | 4-State `2× flash` PNG → `--only` коммит |
 
-**Очередь после посадки 5 слотов:** (1) `npm run typecheck` (`shared/api/web = 0/0/0`) + `check:ui-purity = 0/0`; (2) **Red-Team Раунд 2 по ИИ-ассистенту (`08S`)**; (3) повторная **Визуальная Комиссия 4-State PNG (`R2`)** по всем доработанным экранам + `08T` Онбординг 2.0 / База знаний 2.0; (4) предрелизные многоволновые аудиты `W78–W80` (`08T`) → `W30/W31`.
+**Очередь сразу после посадки волны:**
+1. **`ROT-034` (P1 — Ликвидация 181 потёмкинских `*Api.ts` экспортов, `05C` §6):** добавить машинный храповик `ZERO_UI_CALLER_API_EXPORTS <= 181` в `scripts/check-route-callers.mjs` и `check-staged-safety.mjs` (БАН `+1` новой невызываемой функции в `*Api.ts`!), затем волнами разобрать все `181` экспортов — подключить в живой UI или 2FP-снести!
+2. Добить последние 2 raw `window.location.hash =` в `LostPatientsPanel.tsx:60` / `LostPatientActionsMenu.tsx:80` после посадки `a0ee9aaa`.
+3. Полный прогон 15 DoD-гейтов + предрелизные волны `W78–W80` (`08T`) → `W30/W31`.
 
 ### 2.1. Эшелон XVII — «Правда, Целостность и Приёмка» (`W71–W76`, `H-72..H-77`, `0` DDL, добавлен L1 `2026-12-20`)
 
