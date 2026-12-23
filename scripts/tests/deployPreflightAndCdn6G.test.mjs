@@ -195,6 +195,53 @@ describe("W27 RF Production Preflight Gate (preflight-env-check.mjs)", () => {
 			AI_GATEWAY_EGRESS_PROXY_URL: "socks5h://10.8.0.2:1080",
 		});
 		assert.equal(withValidAiGw.ok, true, JSON.stringify(withValidAiGw.errors));
+
+		// G-07: PgBouncer transaction mode requires DATABASE_DIRECT_URL or VALKEY_URL, distinct host:port, and runtime role
+		const pgBouncerMissing = validateProductionEnv({
+			...base,
+			PGBOUNCER_TRANSACTION_MODE: "1",
+			DATABASE_URL: `postgresql://dente_med:${base.PG_TENANT_PASSWORD}@pgbouncer:6432/dente_tenant_med`,
+		});
+		assert.equal(pgBouncerMissing.ok, false);
+		assert.equal(
+			pgBouncerMissing.errors.some((e) => e.code === "MISSING_PGBOUNCER_DIRECT_OR_VALKEY"),
+			true,
+		);
+
+		const pgBouncerSamePort = validateProductionEnv({
+			...base,
+			PGBOUNCER_TRANSACTION_MODE: "1",
+			DATABASE_URL: `postgresql://dente_med:${base.PG_TENANT_PASSWORD}@pgbouncer:6432/dente_tenant_med`,
+			DATABASE_DIRECT_URL: `postgresql://dente_med:${base.PG_TENANT_PASSWORD}@pgbouncer:6432/dente_tenant_med`,
+		});
+		assert.equal(pgBouncerSamePort.ok, false);
+		assert.equal(
+			pgBouncerSamePort.errors.some((e) => e.code === "PGBOUNCER_DIRECT_URL_SAME_AS_POOLED"),
+			true,
+		);
+
+		const pgBouncerSuperDirect = validateProductionEnv({
+			...base,
+			PGBOUNCER_TRANSACTION_MODE: "1",
+			DATABASE_URL: `postgresql://dente_med:${base.PG_TENANT_PASSWORD}@pgbouncer:6432/dente_tenant_med`,
+			DATABASE_DIRECT_URL: `postgresql://postgres:${base.PG_TENANT_PASSWORD}@10.20.0.10:5432/dente_tenant_med`,
+		});
+		assert.equal(pgBouncerSuperDirect.ok, false);
+		assert.equal(
+			pgBouncerSuperDirect.errors.some(
+				(e) => e.key === "DATABASE_DIRECT_URL" && e.code === "RUNTIME_DB_SUPERUSER_FORBIDDEN",
+			),
+			true,
+		);
+
+		const pgBouncerValid = validateProductionEnv({
+			...base,
+			PGBOUNCER_TRANSACTION_MODE: "1",
+			DATABASE_URL: `postgresql://dente_med:${base.PG_TENANT_PASSWORD}@pgbouncer:6432/dente_tenant_med`,
+			DATABASE_DIRECT_URL: `postgresql://dente_med:${base.PG_TENANT_PASSWORD}@10.20.0.10:5432/dente_tenant_med`,
+			VALKEY_URL: `redis://:${base.VALKEY_PASSWORD}@valkey:6379`,
+		});
+		assert.equal(pgBouncerValid.ok, true, JSON.stringify(pgBouncerValid.errors));
 	});
 
 	it("2. Validates NTP synchronization and rejects excessive clock skew or unsynchronized daemon", () => {

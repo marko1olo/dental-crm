@@ -136,8 +136,11 @@ services:
       - PORT=4100
       - HOST=0.0.0.0
       - TZ=${TZ:-Europe/Moscow}
+      - DENTE_DEPLOYMENT_MODE=cloud_saas
+      - PGBOUNCER_TRANSACTION_MODE=1
       - PG_POOL_MAX=10
-      - DATABASE_URL=postgresql://${PG_TENANT_APP_USER:?PG_TENANT_APP_USER is required}:${PG_TENANT_APP_PASSWORD:?PG_TENANT_APP_PASSWORD is required}@pg18-tenant:5432/${PG_TENANT_DB:-dente_tenant_med}?sslmode=prefer
+      - DATABASE_URL=postgresql://${PG_TENANT_APP_USER:?PG_TENANT_APP_USER is required}:${PG_TENANT_APP_PASSWORD:?PG_TENANT_APP_PASSWORD is required}@pgbouncer:6432/${PG_TENANT_DB:-dente_tenant_med}?sslmode=prefer
+      - DATABASE_DIRECT_URL=postgresql://${PG_TENANT_APP_USER:?PG_TENANT_APP_USER is required}:${PG_TENANT_APP_PASSWORD:?PG_TENANT_APP_PASSWORD is required}@pg18-tenant:5432/${PG_TENANT_DB:-dente_tenant_med}?sslmode=prefer
       - VALKEY_URL=redis://:${VALKEY_PASSWORD:?VALKEY_PASSWORD is required}@valkey:6379
       - WEB_ORIGIN=${WEB_ORIGIN:?WEB_ORIGIN is required}
       - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:?CORS_ALLOWED_ORIGINS is required}
@@ -152,6 +155,8 @@ services:
       - VAULT_KEK_HEX=${VAULT_KEK_HEX:?VAULT_KEK_HEX is required}
       - ED25519_MANIFEST_PUBLIC_KEY_B64=${ED25519_MANIFEST_PUBLIC_KEY_B64:?ED25519_MANIFEST_PUBLIC_KEY_B64 is required}
     depends_on:
+      pgbouncer:
+        condition: service_healthy
       pg18-tenant:
         condition: service_healthy
       valkey:
@@ -191,8 +196,11 @@ services:
       - PORT=4100
       - HOST=0.0.0.0
       - TZ=${TZ:-Europe/Moscow}
+      - DENTE_DEPLOYMENT_MODE=cloud_saas
+      - PGBOUNCER_TRANSACTION_MODE=1
       - PG_POOL_MAX=10
-      - DATABASE_URL=postgresql://${PG_TENANT_APP_USER:?PG_TENANT_APP_USER is required}:${PG_TENANT_APP_PASSWORD:?PG_TENANT_APP_PASSWORD is required}@pg18-tenant:5432/${PG_TENANT_DB:-dente_tenant_med}?sslmode=prefer
+      - DATABASE_URL=postgresql://${PG_TENANT_APP_USER:?PG_TENANT_APP_USER is required}:${PG_TENANT_APP_PASSWORD:?PG_TENANT_APP_PASSWORD is required}@pgbouncer:6432/${PG_TENANT_DB:-dente_tenant_med}?sslmode=prefer
+      - DATABASE_DIRECT_URL=postgresql://${PG_TENANT_APP_USER:?PG_TENANT_APP_USER is required}:${PG_TENANT_APP_PASSWORD:?PG_TENANT_APP_PASSWORD is required}@pg18-tenant:5432/${PG_TENANT_DB:-dente_tenant_med}?sslmode=prefer
       - VALKEY_URL=redis://:${VALKEY_PASSWORD:?VALKEY_PASSWORD is required}@valkey:6379
       - WEB_ORIGIN=${WEB_ORIGIN:?WEB_ORIGIN is required}
       - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:?CORS_ALLOWED_ORIGINS is required}
@@ -207,6 +215,8 @@ services:
       - VAULT_KEK_HEX=${VAULT_KEK_HEX:?VAULT_KEK_HEX is required}
       - ED25519_MANIFEST_PUBLIC_KEY_B64=${ED25519_MANIFEST_PUBLIC_KEY_B64:?ED25519_MANIFEST_PUBLIC_KEY_B64 is required}
     depends_on:
+      pgbouncer:
+        condition: service_healthy
       pg18-tenant:
         condition: service_healthy
       valkey:
@@ -219,6 +229,47 @@ services:
       start_period: 15s
     networks:
       - dente-tenant-app-net
+      - dente-tenant-db-net
+
+  # ----------------------------------------------------------------------------
+  # PGBOUNCER TRANSACTION POOLER (100+ CLOUD CLINICS, ZERO PREPARED PLAN POISONING)
+  # ----------------------------------------------------------------------------
+  pgbouncer:
+    image: ${DENTE_PGBOUNCER_IMAGE:-edoburu/pgbouncer:v1.24.1-p1}
+    container_name: dente-rf-pgbouncer
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    cpus: "1.0"
+    expose:
+      - "6432"
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    environment:
+      - TZ=${TZ:-Europe/Moscow}
+      - PG_HOST=pg18-tenant
+      - PG_PORT=5432
+      - PG_TENANT_DB=${PG_TENANT_DB:-dente_tenant_med}
+      - PG_TENANT_APP_USER=${PG_TENANT_APP_USER:?PG_TENANT_APP_USER is required}
+      - PG_TENANT_APP_PASSWORD=${PG_TENANT_APP_PASSWORD:?PG_TENANT_APP_PASSWORD is required}
+    entrypoint: ["/bin/sh", "/etc/pgbouncer-config/entrypoint.sh"]
+    volumes:
+      - ./pgbouncer/pgbouncer.ini:/etc/pgbouncer-config/pgbouncer.ini:ro
+      - ./pgbouncer/entrypoint.sh:/etc/pgbouncer-config/entrypoint.sh:ro
+    depends_on:
+      pg18-tenant:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 6432 -U ${PG_TENANT_APP_USER:?PG_TENANT_APP_USER is required} -d ${PG_TENANT_DB:-dente_tenant_med} >/dev/null 2>&1 || nc -z 127.0.0.1 6432"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+      start_period: 10s
+    networks:
       - dente-tenant-db-net
 
   # ----------------------------------------------------------------------------

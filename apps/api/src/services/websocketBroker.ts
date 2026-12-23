@@ -2,7 +2,12 @@ import crypto from "node:crypto";
 import pg from "pg";
 import type { WebSocket } from "ws";
 import { z } from "zod";
-import { pool } from "../db/client.js";
+import {
+	isPgBouncerTransactionMode,
+	pool,
+	resolveDirectDatabaseUrl,
+	resolveSessionSafeDatabaseUrl,
+} from "../db/client.js";
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 import {
@@ -10,6 +15,7 @@ import {
 	evaluateClinicalAccess,
 	stripDiagnosisPayload,
 } from "../security/medicalSecrecyWarden.js";
+import { ValkeyPubSubBridge } from "./valkeyPubSubBridge.js";
 
 const logger = createApiLogger("wsBroker");
 
@@ -17,6 +23,84 @@ const PG_CHANNEL_REALTIME = "dente_realtime_events";
 const PG_CHANNEL_SESSION_REVOKED = "dente_session_revoked";
 const MAX_PG_NOTIFY_BYTES = 7500;
 const PRESENCE_TTL_MS = 45_000;
+
+export type WsPubSubMode =
+	| "valkey_pubsub"
+	| "pg_listen_direct"
+	| "degraded_pgbouncer_no_direct"
+	| "local_only";
+
+export interface WsPubSubConfigResolution {
+	readonly mode: WsPubSubMode;
+	readonly transport: "valkey" | "pg_direct" | "none";
+	readonly connectionString?: string | undefined;
+	readonly warning?: string | undefined;
+}
+
+export function resolveWsPubSubConfig(
+	env: NodeJS.ProcessEnv = process.env,
+	explicitPgConnectionString?: string,
+): WsPubSubConfigResolution {
+	const valkeyUrl = env.VALKEY_URL?.trim() || env.REDIS_URL?.trim();
+	if (!explicitPgConnectionString && valkeyUrl) {
+		return {
+			mode: "valkey_pubsub",
+			transport: "valkey",
+			connectionString: valkeyUrl,
+		};
+	}
+
+	const pgBouncerTx = isPgBouncerTransactionMode(env);
+	const explicitDirect = resolveDirectDatabaseUrl(env);
+	const pooledUrl = env.DATABASE_URL?.trim();
+
+	if (explicitPgConnectionString) {
+		const trimmedExplicit = explicitPgConnectionString.trim();
+		if (
+			pgBouncerTx &&
+			!explicitDirect &&
+			pooledUrl &&
+			trimmedExplicit === pooledUrl
+		) {
+			return {
+				mode: "degraded_pgbouncer_no_direct",
+				transport: "none",
+				warning:
+					"PGBOUNCER_TRANSACTION_MODE=1 is active without DATABASE_DIRECT_URL or VALKEY_URL; refusing to run PG LISTEN on pooled PgBouncer connection",
+			};
+		}
+		if (trimmedExplicit.length > 0) {
+			return {
+				mode: "pg_listen_direct",
+				transport: "pg_direct",
+				connectionString: trimmedExplicit,
+			};
+		}
+	}
+
+	const sessionSafePg = resolveSessionSafeDatabaseUrl(env);
+	if (sessionSafePg) {
+		return {
+			mode: "pg_listen_direct",
+			transport: "pg_direct",
+			connectionString: sessionSafePg,
+		};
+	}
+
+	if (pgBouncerTx) {
+		return {
+			mode: "degraded_pgbouncer_no_direct",
+			transport: "none",
+			warning:
+				"PGBOUNCER_TRANSACTION_MODE=1 is active without DATABASE_DIRECT_URL or VALKEY_URL; cross-replica WebSocket Pub/Sub disabled (configure DATABASE_DIRECT_URL or VALKEY_URL)",
+		};
+	}
+
+	return {
+		mode: "local_only",
+		transport: "none",
+	};
+}
 
 const pgRealtimeEnvelopeSchema = z.object({
 	sourceBrokerId: z.string().min(1),
@@ -232,10 +316,97 @@ export class WebsocketBrokerInstance {
 	private pgBridgeConnecting: Promise<void> | null = null;
 	private pgReconnectTimer: ReturnType<typeof setTimeout> | null = null;
 	private pgConnectionString: string | undefined;
+	private valkeyBridge: ValkeyPubSubBridge | null = null;
+	private pubSubMode: WsPubSubMode = "local_only";
 
-	public async startPgBridge(connectionString?: string): Promise<void> {
-		const targetConn = connectionString ?? process.env.DATABASE_URL;
-		if (!targetConn) return;
+	public getPubSubMode(): WsPubSubMode {
+		return this.pubSubMode;
+	}
+
+	public getPubSubStatus(): { readonly mode: WsPubSubMode; readonly connected: boolean } {
+		if (this.pubSubMode === "valkey_pubsub") {
+			return {
+				mode: this.pubSubMode,
+				connected: this.valkeyBridge?.isConnected() === true,
+			};
+		}
+		if (this.pubSubMode === "pg_listen_direct") {
+			return {
+				mode: this.pubSubMode,
+				connected: this.pgListenClient !== null,
+			};
+		}
+		return {
+			mode: this.pubSubMode,
+			connected: false,
+		};
+	}
+
+	/**
+	 * Starts the optimal cross-replica realtime Pub/Sub bridge:
+	 *   1. Valkey/Redis Pub/Sub when `VALKEY_URL` / `REDIS_URL` is configured (Cloud SaaS HA);
+	 *   2. Direct PostgreSQL `LISTEN/NOTIFY` via `DATABASE_DIRECT_URL` (or non-PgBouncer `DATABASE_URL`);
+	 *   3. Fail-safe `degraded_pgbouncer_no_direct` warning instead of hanging `LISTEN` on PgBouncer transaction pool.
+	 */
+	public async startPubSubBridge(
+		env: NodeJS.ProcessEnv = process.env,
+	): Promise<{ readonly mode: WsPubSubMode; readonly connected: boolean }> {
+		const config = resolveWsPubSubConfig(env);
+		if (config.transport === "valkey" && config.connectionString) {
+			await this.stopPgBridge();
+			this.pubSubMode = "valkey_pubsub";
+			const bridge = new ValkeyPubSubBridge({
+				url: config.connectionString,
+				channels: [PG_CHANNEL_REALTIME, PG_CHANNEL_SESSION_REVOKED],
+				onMessage: (channel, payload) => {
+					this.handlePgNotification(channel, payload);
+				},
+			});
+			this.valkeyBridge = bridge;
+			await bridge.start();
+			return this.getPubSubStatus();
+		}
+
+		if (config.transport === "pg_direct" && config.connectionString) {
+			await this.startPgBridge(config.connectionString, env);
+			return this.getPubSubStatus();
+		}
+
+		this.pubSubMode = config.mode;
+		if (config.warning) {
+			logger.error(
+				{ brokerId: this.brokerInstanceId, wsPubSubMode: config.mode },
+				config.warning,
+			);
+		}
+		return this.getPubSubStatus();
+	}
+
+	public async startPgBridge(
+		connectionString?: string,
+		env: NodeJS.ProcessEnv = process.env,
+	): Promise<void> {
+		const resolved = resolveWsPubSubConfig(env, connectionString);
+		if (resolved.transport === "none") {
+			this.pubSubMode = resolved.mode;
+			if (resolved.warning) {
+				logger.error(
+					{ brokerId: this.brokerInstanceId, wsPubSubMode: resolved.mode },
+					resolved.warning,
+				);
+			}
+			return;
+		}
+		if (resolved.transport !== "pg_direct" || !resolved.connectionString) {
+			return;
+		}
+		const targetConn = resolved.connectionString;
+		if (this.valkeyBridge) {
+			const previousValkey = this.valkeyBridge;
+			this.valkeyBridge = null;
+			await previousValkey.stop();
+		}
+		this.pubSubMode = "pg_listen_direct";
 		this.pgBridgeWanted = true;
 		this.pgConnectionString = targetConn;
 		if (this.pgListenClient) return;
@@ -316,6 +487,11 @@ export class WebsocketBrokerInstance {
 
 	public async stopPgBridge(): Promise<void> {
 		this.pgBridgeWanted = false;
+		if (this.valkeyBridge) {
+			const vBridge = this.valkeyBridge;
+			this.valkeyBridge = null;
+			await vBridge.stop();
+		}
 		if (this.pgReconnectTimer) {
 			clearTimeout(this.pgReconnectTimer);
 			this.pgReconnectTimer = null;
@@ -332,6 +508,11 @@ export class WebsocketBrokerInstance {
 				logger.debug({ err: safeLogError(err) }, "Closing PG LISTEN client on stopPgBridge");
 			});
 		}
+		this.pubSubMode = "local_only";
+	}
+
+	public async stopPubSubBridge(): Promise<void> {
+		await this.stopPgBridge();
 	}
 
 	public handlePgNotification(channel: string, rawPayload: string | undefined): void {
@@ -380,6 +561,16 @@ export class WebsocketBrokerInstance {
 	}
 
 	private publishPgNotify(channel: string, payloadObj: Record<string, unknown>): void {
+		if (this.valkeyBridge) {
+			const serialized = JSON.stringify(payloadObj);
+			if (!this.valkeyBridge.publish(channel, serialized)) {
+				logger.warn(
+					{ channel, brokerId: this.brokerInstanceId },
+					"Valkey Pub/Sub bridge not connected; WS broadcast remained local",
+				);
+			}
+			return;
+		}
 		if (!this.pgBridgeWanted) return;
 		let serialized = JSON.stringify(payloadObj);
 		if (Buffer.byteLength(serialized, "utf8") > MAX_PG_NOTIFY_BYTES) {

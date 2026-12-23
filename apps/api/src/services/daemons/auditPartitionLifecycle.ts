@@ -1,4 +1,4 @@
-import { pool } from "../../db/client.js";
+import { getDirectPool } from "../../db/client.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
 const partitionLogger = createApiLogger("auditPartitionLifecycle");
@@ -76,7 +76,7 @@ export async function ensureAuditQuarterPartitions(
 	options: EnsureAuditPartitionsOptions = {},
 ): Promise<AuditPartitionLifecycleResult> {
 	const customRunner = options.queryRunner;
-	const lockPool: PartitionLockPool = customRunner ?? pool;
+	const lockPool: PartitionLockPool = customRunner ?? getDirectPool();
 	const now = options.now ?? new Date();
 	const quartersAhead = Math.max(2, Math.min(16, Math.trunc(options.quartersAhead ?? 6)));
 

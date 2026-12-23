@@ -9,22 +9,53 @@
 
 import type { FastifyInstance } from "fastify";
 import { definePublicRoute } from "../core/routeFactories.js";
+import {
+	type DenteDeploymentMode,
+	isPgBouncerTransactionMode,
+	resolveDeploymentMode,
+} from "../db/client.js";
 import { requireClinicalReadAccess } from "../security/clinicalReadGuard.js";
 import { getRequestIdentity } from "../security/identity.js";
 import { ServerHealthWatchdog } from "../services/system/ServerHealthWatchdog.js";
+import { wsBroker, type WsPubSubMode } from "../services/websocketBroker.js";
+
+export interface PublicRuntimeTopologySummary {
+	readonly deploymentMode: DenteDeploymentMode;
+	readonly pgBouncerMode: "transaction" | "disabled";
+	readonly wsPubSubMode: WsPubSubMode;
+}
+
+/**
+ * Pure non-secret runtime topology telemetry for `/api/health` and client Watchdog (`08V` §5).
+ * Never exposes database URLs, passwords, secrets, hostnames, or internal VPC IP addresses.
+ */
+export function getPublicRuntimeTopologySummary(
+	env: NodeJS.ProcessEnv = process.env,
+	wsPubSubMode: WsPubSubMode = wsBroker.getPubSubMode(),
+): PublicRuntimeTopologySummary {
+	return {
+		deploymentMode: resolveDeploymentMode(env),
+		pgBouncerMode: isPgBouncerTransactionMode(env) ? "transaction" : "disabled",
+		wsPubSubMode,
+	};
+}
 
 export async function registerHealthRoutes(app: FastifyInstance): Promise<void> {
 	/**
-	 * Базовый liveness probe.
+	 * Базовый liveness probe + несекретная телеметрия топологии (`08V` §5).
 	 */
 	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/health",
 		handler: async () => {
+			const topology = getPublicRuntimeTopologySummary();
 			return {
 				ok: true,
 				service: "dental-crm-api",
 				status: "healthy",
+				deploymentMode: topology.deploymentMode,
+				pgBouncerMode: topology.pgBouncerMode,
+				wsPubSubMode: topology.wsPubSubMode,
 				time: new Date().toISOString(),
 			};
 		},

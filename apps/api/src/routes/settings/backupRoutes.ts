@@ -7,7 +7,7 @@ import pg from "pg";
 import { z } from "zod";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { recordAuditEventInDb } from "../../db/auditQuery.js";
-import { requireDatabaseUrl } from "../../db/client.js";
+import { requireDatabaseUrl, resolveDirectDatabaseUrl } from "../../db/client.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { getRequestIdentity } from "../../security/identity.js";
@@ -445,7 +445,9 @@ export function registerBackupRoutes(app: FastifyInstance): void {
 			}
 
 			const candidateKeys = resolveBackupCandidateKeys(keyResult.key);
-			const pgClient = new pg.Client({ connectionString: requireDatabaseUrl() });
+			const pgClient = new pg.Client({
+				connectionString: resolveDirectDatabaseUrl() ?? requireDatabaseUrl(),
+			});
 			try {
 				await pgClient.connect();
 				const result = await restoreTenantSnapshotStreaming({

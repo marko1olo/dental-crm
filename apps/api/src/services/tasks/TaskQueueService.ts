@@ -119,6 +119,32 @@ export interface RecoverStaleOptions {
 const DEFAULT_BASE_DELAY_MS = 5000;
 const DEFAULT_MAX_DELAY_MS = 3600_000; // 1 hour
 const DEFAULT_STALE_THRESHOLD_MS = 5 * 60 * 1000; // 5 minutes
+const GLOBAL_QUEUE_ORG_SENTINEL = "__global__";
+const MAX_DISTINCT_CANDIDATE_ORGS_PER_DEQUEUE = 64;
+
+/**
+ * Pure Weighted Fair-Queueing / Round-Robin rotation across active candidate
+ * organizations so a noisy-neighbor clinic with hundreds of bulk jobs cannot
+ * starve other clinics sharing the same worker pool.
+ */
+export function rotateFairQueueCandidates(
+	candidateOrgIds: readonly (string | null)[],
+	lastServedKey: string | undefined,
+): Array<string | null> {
+	if (candidateOrgIds.length <= 1 || !lastServedKey) {
+		return [...candidateOrgIds];
+	}
+	const lastIdx = candidateOrgIds.findIndex(
+		(orgId) => (orgId ?? GLOBAL_QUEUE_ORG_SENTINEL) === lastServedKey,
+	);
+	if (lastIdx === -1) {
+		return [...candidateOrgIds];
+	}
+	return [
+		...candidateOrgIds.slice(lastIdx + 1),
+		...candidateOrgIds.slice(0, lastIdx + 1),
+	];
+}
 
 /**
  * Calculates exponential delay with full jitter to avoid retry storms:
@@ -141,6 +167,18 @@ export class TaskQueueService {
 		maxEntries: 500,
 		touchOnGet: false,
 	});
+	private static fairQueueLastOrgByKey = new BoundedTtlMap<string, string>({
+		maxEntries: 256,
+		ttlMs: 10 * 60_000,
+		touchOnGet: true,
+	});
+
+	/**
+	 * Сброс курсора справедливого планирования (для детерминированных тестов).
+	 */
+	static resetFairQueueCursorForTests(): void {
+		TaskQueueService.fairQueueLastOrgByKey.clear();
+	}
 
 	/**
 	 * Регистрация исполнителя для именованной задачи.
@@ -355,12 +393,17 @@ export class TaskQueueService {
 			return withCrossTenantInfra((tx) => claimCandidate(tx, null));
 		}
 
-		// Lightweight 1-query peek across all watched queues so idle workers never fan out
-		// into O(queues * orgs) empty READ WRITE transactions every second.
+		// Lightweight 1-query DISTINCT-org peek across all watched queues so:
+		// 1. Idle/sleeping clinics (0 pending jobs) trigger ZERO tenant transactions (O(1) idle cost).
+		// 2. A noisy-neighbor clinic with 500+ bulk jobs never hides other clinics behind a flat LIMIT 16.
+		// 3. Round-robin rotation guarantees fair scheduling across all active clinics.
 		const candidateOrgIds = await withCrossTenantInfra(async (tx) => {
 			const now = new Date();
-			const pendingRows = await tx
-				.select({ organizationId: systemBackgroundJobs.organizationId })
+			const pendingOrgRows = await tx
+				.select({
+					organizationId: systemBackgroundJobs.organizationId,
+					earliestScheduled: sql<Date>`MIN(${systemBackgroundJobs.scheduledFor})`,
+				})
 				.from(systemBackgroundJobs)
 				.where(
 					and(
@@ -369,26 +412,25 @@ export class TaskQueueService {
 						lte(systemBackgroundJobs.scheduledFor, now),
 					),
 				)
-				.orderBy(asc(systemBackgroundJobs.scheduledFor), asc(systemBackgroundJobs.id))
-				.limit(16);
+				.groupBy(systemBackgroundJobs.organizationId)
+				.orderBy(
+					sql`MIN(${systemBackgroundJobs.scheduledFor}) ASC`,
+					asc(systemBackgroundJobs.organizationId),
+				)
+				.limit(MAX_DISTINCT_CANDIDATE_ORGS_PER_DEQUEUE);
 
-			const seen = new Set<string | null>();
-			const ordered: Array<string | null> = [];
-			for (const row of pendingRows) {
-				const key = row.organizationId ?? null;
-				if (!seen.has(key)) {
-					seen.add(key);
-					ordered.push(key);
-				}
-			}
-			return ordered;
+			return pendingOrgRows.map((row) => row.organizationId ?? null);
 		});
 
 		if (candidateOrgIds.length === 0) {
 			return null;
 		}
 
-		for (const candidateOrgId of candidateOrgIds) {
+		const queueCursorKey = [...uniqueQueues].sort().join(",");
+		const lastServedKey = TaskQueueService.fairQueueLastOrgByKey.get(queueCursorKey);
+		const fairOrderedOrgIds = rotateFairQueueCandidates(candidateOrgIds, lastServedKey);
+
+		for (const candidateOrgId of fairOrderedOrgIds) {
 			const claimed =
 				candidateOrgId === null
 					? await withCrossTenantInfra((tx) => claimCandidate(tx, null))
@@ -396,6 +438,10 @@ export class TaskQueueService {
 							claimCandidate(tx, candidateOrgId),
 						);
 			if (claimed) {
+				TaskQueueService.fairQueueLastOrgByKey.set(
+					queueCursorKey,
+					candidateOrgId ?? GLOBAL_QUEUE_ORG_SENTINEL,
+				);
 				return claimed;
 			}
 		}

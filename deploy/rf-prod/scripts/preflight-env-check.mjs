@@ -348,6 +348,91 @@ function validateAiGatewayConfig(env, errors, warnings) {
 	}
 }
 
+function validatePgBouncerAndPubSub(env, errors, warnings) {
+	const pgBouncerTx =
+		String(env.PGBOUNCER_TRANSACTION_MODE ?? "").trim() === "1" ||
+		String(env.DENTE_PGBOUNCER_MODE ?? "").trim().toLowerCase() === "transaction";
+	const directUrlRaw = env.DATABASE_DIRECT_URL?.trim();
+	const valkeyUrlRaw = env.VALKEY_URL?.trim() || env.REDIS_URL?.trim();
+	const pooledUrlRaw = env.DATABASE_URL?.trim();
+	const cpUrlRaw = env.CONTROL_PLANE_DATABASE_URL?.trim();
+
+	if (pgBouncerTx && !directUrlRaw && !valkeyUrlRaw) {
+		errors.push({
+			code: "MISSING_PGBOUNCER_DIRECT_OR_VALKEY",
+			key: "DATABASE_DIRECT_URL",
+			message:
+				"PGBOUNCER_TRANSACTION_MODE=1 requires DATABASE_DIRECT_URL (for PG LISTEN/NOTIFY, advisory locks, migrations) or VALKEY_URL (for WS Pub/Sub)",
+		});
+	} else if (pgBouncerTx && !directUrlRaw && valkeyUrlRaw) {
+		warnings.push(
+			"PGBOUNCER_TRANSACTION_MODE=1 is set with VALKEY_URL but without DATABASE_DIRECT_URL; configure DATABASE_DIRECT_URL (:5432) for db:migrate and session advisory locks",
+		);
+	}
+
+	if (!directUrlRaw) {
+		return;
+	}
+
+	let directUrl;
+	try {
+		directUrl = new URL(directUrlRaw);
+	} catch {
+		errors.push({
+			code: "INVALID_DATABASE_DIRECT_URL",
+			key: "DATABASE_DIRECT_URL",
+			message: "DATABASE_DIRECT_URL must be a valid PostgreSQL URI",
+		});
+		return;
+	}
+
+	const directUser = decodeURIComponent(directUrl.username || "").trim().toLowerCase();
+	const adminDbUser = String(env.PG_TENANT_USER ?? "").trim().toLowerCase();
+	if (directUser === "postgres" || (adminDbUser && directUser === adminDbUser)) {
+		errors.push({
+			code: "RUNTIME_DB_SUPERUSER_FORBIDDEN",
+			key: "DATABASE_DIRECT_URL",
+			message: `DATABASE_DIRECT_URL must connect as a dedicated NOSUPERUSER NOBYPASSRLS runtime role (got admin/superuser role "${directUser}")`,
+		});
+	}
+
+	if (cpUrlRaw) {
+		try {
+			const cpUrl = new URL(cpUrlRaw);
+			if (directUrl.hostname.toLowerCase() === cpUrl.hostname.toLowerCase()) {
+				errors.push({
+					code: "DUAL_DB_SHARED_HOST_VIOLATION",
+					key: "DATABASE_DIRECT_URL",
+					message: "DATABASE_DIRECT_URL must not share a PostgreSQL host with CONTROL_PLANE_DATABASE_URL (152-FZ / MINE-02)",
+				});
+			}
+		} catch (err) {
+			warnings.push(
+				`CONTROL_PLANE_DATABASE_URL could not be parsed while checking host isolation (${err instanceof Error ? err.message : String(err)})`,
+			);
+		}
+	}
+
+	if (pgBouncerTx && pooledUrlRaw) {
+		try {
+			const pooledUrl = new URL(pooledUrlRaw);
+			const directHostPort = `${directUrl.hostname.toLowerCase()}:${directUrl.port || "5432"}`;
+			const pooledHostPort = `${pooledUrl.hostname.toLowerCase()}:${pooledUrl.port || "5432"}`;
+			if (directHostPort === pooledHostPort) {
+				errors.push({
+					code: "PGBOUNCER_DIRECT_URL_SAME_AS_POOLED",
+					key: "DATABASE_DIRECT_URL",
+					message: `DATABASE_DIRECT_URL (${directHostPort}) must point directly to PostgreSQL (:5432), not the PgBouncer transaction pool (${pooledHostPort})`,
+				});
+			}
+		} catch (err) {
+			warnings.push(
+				`DATABASE_URL could not be parsed while checking PgBouncer port separation (${err instanceof Error ? err.message : String(err)})`,
+			);
+		}
+	}
+}
+
 /**
  * Validates all production environment variables (pure, side-effect-free).
  */
@@ -441,6 +526,7 @@ export function validateProductionEnv(env) {
 	validateCorsOriginValue("WEB_ORIGIN", env.WEB_ORIGIN, errors);
 	validateCorsOriginValue("CORS_ALLOWED_ORIGINS", env.CORS_ALLOWED_ORIGINS, errors);
 	validateDualDbIsolation(env, errors);
+	validatePgBouncerAndPubSub(env, errors, warnings);
 	validateAiGatewayConfig(env, errors, warnings);
 
 	const awsEndpoint = env.AWS_ENDPOINT?.trim();

@@ -331,7 +331,8 @@ async function applyTransactionLocalTenantConfig(
 				set_config('app.public_route_pepper', ${publicRoutePepper}, true),
 				set_config('plan_cache_mode', ${PG_PLAN_CACHE_MODE}, true),
 				set_config('statement_timeout', ${String(PG_POOL_SESSION_TIMEOUTS.statementTimeoutMs)}, true),
-				set_config('lock_timeout', ${String(PG_POOL_SESSION_TIMEOUTS.lockTimeoutMs)}, true)`,
+				set_config('lock_timeout', ${String(PG_POOL_SESSION_TIMEOUTS.lockTimeoutMs)}, true),
+				set_config('idle_in_transaction_session_timeout', ${String(PG_POOL_SESSION_TIMEOUTS.idleInTransactionTimeoutMs)}, true)`,
 		);
 		return;
 	}
@@ -435,7 +436,8 @@ export async function withTenantReadBatchCtx<T>(
 					sql`SELECT
 						set_config('plan_cache_mode', ${PG_PLAN_CACHE_MODE}, true),
 						set_config('statement_timeout', ${String(PG_POOL_SESSION_TIMEOUTS.statementTimeoutMs)}, true),
-						set_config('lock_timeout', ${String(PG_POOL_SESSION_TIMEOUTS.lockTimeoutMs)}, true)`,
+						set_config('lock_timeout', ${String(PG_POOL_SESSION_TIMEOUTS.lockTimeoutMs)}, true),
+						set_config('idle_in_transaction_session_timeout', ${String(PG_POOL_SESSION_TIMEOUTS.idleInTransactionTimeoutMs)}, true)`,
 				);
 			} else {
 				await tx.execute(
@@ -597,9 +599,20 @@ export async function withSuperuserBypass<T>(
 		}
 	}
 	return dbRaw.transaction(async (tx) => {
-		await tx.execute(
-			sql`SELECT set_config('app.superuser_bypass', 'on', true)`,
-		);
+		if (isPgBouncerTransactionMode()) {
+			await tx.execute(
+				sql`SELECT
+					set_config('app.superuser_bypass', 'on', true),
+					set_config('plan_cache_mode', ${PG_PLAN_CACHE_MODE}, true),
+					set_config('statement_timeout', ${String(PG_POOL_SESSION_TIMEOUTS.statementTimeoutMs)}, true),
+					set_config('lock_timeout', ${String(PG_POOL_SESSION_TIMEOUTS.lockTimeoutMs)}, true),
+					set_config('idle_in_transaction_session_timeout', ${String(PG_POOL_SESSION_TIMEOUTS.idleInTransactionTimeoutMs)}, true)`,
+			);
+		} else {
+			await tx.execute(
+				sql`SELECT set_config('app.superuser_bypass', 'on', true)`,
+			);
+		}
 		const bypassAls: TenantAlsStore = {
 			tx,
 			organizationId: "__superuser_bypass__",

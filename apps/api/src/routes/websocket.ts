@@ -182,9 +182,14 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 	await ensureFastifyWebsocketRegistered(app);
 
 	wsBroker.startHeartbeat(30_000);
-	if (process.env.DATABASE_URL) {
-		void wsBroker.startPgBridge(process.env.DATABASE_URL).catch((err: unknown) => {
-			app.log.warn({ err }, "Failed to initialize wsBroker PG18 LISTEN/NOTIFY bridge");
+	if (
+		process.env.VALKEY_URL ||
+		process.env.REDIS_URL ||
+		process.env.DATABASE_DIRECT_URL ||
+		process.env.DATABASE_URL
+	) {
+		void wsBroker.startPubSubBridge(process.env).catch((err: unknown) => {
+			app.log.warn({ err }, "Failed to initialize wsBroker cross-instance Pub/Sub bridge");
 		});
 	}
 	app.addHook("onClose", async () => {

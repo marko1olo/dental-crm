@@ -29,10 +29,42 @@ const DEFAULT_ALLOWED_ORIGIN_PATTERNS = [
 	/^https:\/\/(?:[a-z0-9-]+\.)+dentecrm\.ru(?::\d+)?$/i,
 ];
 
+function parseConfiguredExtraOrigins(rawValue = process.env.DENTE_HW_AGENT_ALLOWED_ORIGINS) {
+	if (typeof rawValue !== "string" || !rawValue.trim()) {
+		return [];
+	}
+	const out = [];
+	for (const item of rawValue.split(",")) {
+		const trimmed = item.trim();
+		if (!trimmed || trimmed === "*") continue;
+		try {
+			const parsed = new URL(trimmed);
+			const isLoopback =
+				parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost";
+			if (parsed.protocol === "https:" || (parsed.protocol === "http:" && isLoopback)) {
+				out.push(parsed.origin);
+			}
+		} catch (err) {
+			logger.warn("Ignoring malformed origin in DENTE_HW_AGENT_ALLOWED_ORIGINS", {
+				error: err instanceof Error ? err.message : String(err),
+			});
+		}
+	}
+	return out;
+}
+
 function isAllowedOrigin(originHeader, extraOrigins = []) {
 	if (!originHeader) return true; // Non-browser native/curl client with token
 	if (extraOrigins.includes(originHeader)) return true;
 	return DEFAULT_ALLOWED_ORIGIN_PATTERNS.some((re) => re.test(originHeader));
+}
+
+function isPrivateNetworkPreflight(req) {
+	return (
+		String(req.headers["access-control-request-private-network"] || "")
+			.trim()
+			.toLowerCase() === "true"
+	);
 }
 
 function timingSafeTokenEqual(provided, expected) {
@@ -96,7 +128,8 @@ function sendJson(res, statusCode, payload, originHeader) {
 	};
 	if (originHeader) {
 		headers["Access-Control-Allow-Origin"] = originHeader;
-		headers["Vary"] = "Origin";
+		headers["Access-Control-Allow-Private-Network"] = "true";
+		headers["Vary"] = "Origin, Access-Control-Request-Private-Network";
 	}
 	res.writeHead(statusCode, headers);
 	res.end(JSON.stringify(payload));
@@ -114,6 +147,9 @@ function startDenteHwAgentServer({
 	getMainWindow = () => null,
 } = {}) {
 	const activePrinterBridge = printerBridgeOverride || printerBridge;
+	const mergedExtraOrigins = Array.from(
+		new Set([...extraAllowedOrigins, ...parseConfiguredExtraOrigins()]),
+	);
 	const osBridge =
 		osControlBridge ||
 		(typeof getProtectedPids === "function"
@@ -121,17 +157,23 @@ function startDenteHwAgentServer({
 			: defaultOsControlBridge);
 	const server = http.createServer(async (req, res) => {
 		const origin = typeof req.headers.origin === "string" ? req.headers.origin : "";
-		if (!isAllowedOrigin(origin, extraAllowedOrigins)) {
+		if (!isAllowedOrigin(origin, mergedExtraOrigins)) {
 			sendJson(res, 403, { error: "OriginForbidden" }, "");
 			return;
 		}
 
 		if (req.method === "OPTIONS") {
-			res.writeHead(204, {
+			const preflightHeaders = {
 				...(origin ? { "Access-Control-Allow-Origin": origin } : {}),
 				"Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 				"Access-Control-Allow-Headers": "Content-Type, X-Dente-Agent-Token",
-			});
+				"Access-Control-Max-Age": "600",
+				Vary: "Origin, Access-Control-Request-Private-Network",
+				...(isPrivateNetworkPreflight(req)
+					? { "Access-Control-Allow-Private-Network": "true" }
+					: {}),
+			};
+			res.writeHead(204, preflightHeaders);
 			res.end();
 			return;
 		}

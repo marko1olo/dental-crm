@@ -7,7 +7,7 @@
 import { and, eq, isNull, lte, or } from "drizzle-orm";
 import { extractWallTimePartsInTimeZone } from "@dental/shared";
 import { executeScheduledTaskNow } from "../../ai/c1c4/scheduledTasksService.js";
-import { pool } from "../../db/client.js";
+import { getDirectPool } from "../../db/client.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { agentScheduledTasks } from "../../db/schema.js";
 import { listActiveOrganizationIds } from "../../db/tenantIterator.js";
@@ -102,7 +102,7 @@ export type DaemonAdvisoryLockName = DaemonJobName | "sync_watermark_maintenance
 
 export async function acquireSessionAdvisoryLock(
 	jobName: DaemonAdvisoryLockName,
-	lockPool: AdvisoryLockPool = pool,
+	lockPool: AdvisoryLockPool = getDirectPool(),
 ): Promise<{ client: AdvisoryLockClient | null; acquired: boolean }> {
 	let client: AdvisoryLockClient | null = null;
 	try {

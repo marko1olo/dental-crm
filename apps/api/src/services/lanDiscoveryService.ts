@@ -24,6 +24,12 @@ import {
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
 import { isPlainRecord } from "../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
+import {
+	type DenteDeploymentMode,
+	isPgBouncerTransactionMode,
+	resolveDeploymentMode,
+} from "../db/client.js";
+import { wsBroker, type WsPubSubMode } from "./websocketBroker.js";
 
 const logger = createApiLogger("lanDiscoveryService");
 
@@ -70,6 +76,9 @@ export interface LanPublicDiscoverySummary {
 	readonly serverName: string;
 	readonly serverId: string;
 	readonly clinicHexId: string;
+	readonly deploymentMode: DenteDeploymentMode;
+	readonly pgBouncerMode: "transaction" | "disabled";
+	readonly wsPubSubMode: WsPubSubMode;
 	readonly apiPort: number;
 	readonly webPort: number;
 	readonly httpsPort: number;
@@ -640,30 +649,42 @@ export function getLanServerDiscoveryMetadata(): LanDiscoveryMetadata {
  * (no MAC addresses, no multi-NIC topology, no hostnames).
  */
 export function getPublicLanDiscoverySummary(): LanPublicDiscoverySummary {
+	const deploymentMode = resolveDeploymentMode();
+	const pgBouncerMode = isPgBouncerTransactionMode() ? "transaction" : "disabled";
+	const wsPubSubMode = wsBroker.getPubSubMode();
 	const apiPort = Number.parseInt(process.env.API_PORT || "4100", 10);
 	const webPort = Number.parseInt(process.env.WEB_PORT || "4000", 10);
 	const httpsPort = Number.parseInt(
 		process.env.LAN_HTTPS_PORT || String(CANONICAL_LAN_HTTPS_PORT),
 		10,
 	);
-	const lanAddresses = getLocalLanAddresses();
-	const primaryIp = lanAddresses[0] || "127.0.0.1";
 	const clinicHexId = deriveClinicHexId(process.env.DENTE_CLINIC_ID || serverInstanceId);
 	const lanMdnsOrigin = buildCanonicalLanHttpsOrigin({
 		port: httpsPort,
 		preferLocalMdns: true,
 	});
-	const lanHttpsOrigin = buildCanonicalLanHttpsOrigin({
-		ip: primaryIp,
-		clinicHexId,
-		port: httpsPort,
-		preferLocalMdns: primaryIp === "127.0.0.1",
-	});
+	// In cloud_saas mode, never leak internal container/VPC IPv4 addresses on unauthenticated discovery.
+	const primaryIp =
+		deploymentMode === "cloud_saas"
+			? "cloud"
+			: (getLocalLanAddresses()[0] || "127.0.0.1");
+	const lanHttpsOrigin =
+		deploymentMode === "cloud_saas"
+			? (process.env.WEB_ORIGIN?.trim() || lanMdnsOrigin)
+			: buildCanonicalLanHttpsOrigin({
+					ip: primaryIp,
+					clinicHexId,
+					port: httpsPort,
+					preferLocalMdns: primaryIp === "127.0.0.1",
+				});
 
 	return {
 		serverName: "DENTE Dental CRM Server",
 		serverId: serverInstanceId,
 		clinicHexId,
+		deploymentMode,
+		pgBouncerMode,
+		wsPubSubMode,
 		apiPort,
 		webPort,
 		httpsPort,

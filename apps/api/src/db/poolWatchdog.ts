@@ -10,7 +10,7 @@
  */
 
 import pg from "pg";
-import { pool, requireDatabaseUrl } from "./client.js";
+import { pool, requireDatabaseUrl, resolveDirectDatabaseUrl } from "./client.js";
 
 export type PoolHealthStatus =
 	| "healthy"
@@ -377,7 +377,10 @@ class ConnectionPoolWatchdog {
 		const emergencyClient: EmergencyWatchdogClient =
 			this.createEmergencyClient?.() ??
 			new pg.Client({
-				connectionString: this.connectionString ?? requireDatabaseUrl(),
+				connectionString:
+					this.connectionString ??
+					resolveDirectDatabaseUrl() ??
+					requireDatabaseUrl(),
 				connectionTimeoutMillis: Math.min(this.probeTimeoutMs, 5_000),
 			});
 

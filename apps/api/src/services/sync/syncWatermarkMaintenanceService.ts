@@ -17,7 +17,7 @@
  * 3. Uses bounded keyset batch deletes (`batchSize` default 500) to avoid long locks on 4 GB / HDD hosts.
  */
 
-import { and, asc, eq, gte, inArray, lt, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lt, lte, or, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
 import { withTenantWriteCtx } from "../../db/rls.js";
 import {
@@ -25,17 +25,39 @@ import {
 	syncDeviceWatermarks,
 	syncIdempotencyRecords,
 } from "../../db/schema.js";
-import { forEachActiveOrganization } from "../../db/tenantIterator.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import { withCrossTenantInfra } from "../../security/publicTokenResolver.js";
 
 const maintenanceLogger = createApiLogger("syncWatermarkMaintenanceService");
 
 export const DEFAULT_CHANGE_LOG_TTL_DAYS = 7;
 export const DEFAULT_IDEMPOTENCY_TTL_DAYS = 30;
 export const DEFAULT_STALE_DEVICE_OFFLINE_DAYS = 30;
+export const DEFAULT_OFFSITE_MAX_RETENTION_DAYS = 365;
 export const DEFAULT_ORPHAN_CHANGE_LOG_TTL_DAYS = 30;
 export const DEFAULT_PRUNE_BATCH_SIZE = 500;
 export const DEFAULT_MAX_BATCHES_PER_ORG = 100;
+export const DEFAULT_MAX_ORGS_PER_CYCLE = 500;
+
+/**
+ * Watermark client_id prefixes reserved for offsite cloud backup / delta replication
+ * from clinic Master PCs (`solo_local` / `server_host` -> RF Cloud Vault).
+ * Protected from the 30-day stale tablet sweep so offline clinics never lose
+ * un-uploaded `sync_change_log` deltas during extended internet outages.
+ */
+export const OFFSITE_CLOUD_BACKUP_CLIENT_PREFIXES: readonly string[] = [
+	"offsite_cloud_backup",
+	"cloud_vault_replica",
+];
+
+export function isProtectedOffsiteWatermarkClientId(
+	clientId: string,
+	prefixes: readonly string[] = OFFSITE_CLOUD_BACKUP_CLIENT_PREFIXES,
+): boolean {
+	const normalized = clientId.trim().toLowerCase();
+	if (!normalized) return false;
+	return prefixes.some((prefix) => normalized.startsWith(prefix.trim().toLowerCase()));
+}
 
 const MS_PER_DAY = 86_400_000;
 
@@ -44,6 +66,8 @@ export interface SyncWatermarkMaintenanceOptions {
 	readonly changeLogTtlDays?: number | undefined;
 	readonly idempotencyTtlDays?: number | undefined;
 	readonly staleDeviceOfflineDays?: number | undefined;
+	readonly offsiteMaxRetentionDays?: number | undefined;
+	readonly protectedClientPrefixes?: readonly string[] | undefined;
 	readonly orphanChangeLogTtlDays?: number | undefined;
 	readonly batchSize?: number | undefined;
 	readonly maxBatchesPerOrg?: number | undefined;
@@ -53,6 +77,7 @@ export interface SyncWatermarkMaintenanceOrgResult {
 	readonly organizationId: string;
 	readonly activeDeviceCount: number;
 	readonly staleDeviceCount: number;
+	readonly protectedOffsiteClientIds: string[];
 	readonly markedFullSnapshotClientIds: string[];
 	readonly safeMaxSeqId: string | null;
 	readonly deletedChangeLogCount: number;
@@ -65,6 +90,7 @@ export interface RunSyncWatermarkMaintenanceOptions extends SyncWatermarkMainten
 	readonly organizationId?: string | undefined;
 	readonly continueOnError?: boolean | undefined;
 	readonly shouldStop?: (() => boolean) | undefined;
+	readonly maxOrgsPerCycle?: number | undefined;
 }
 
 export interface SyncWatermarkMaintenanceSummary {
@@ -100,6 +126,16 @@ export async function pruneTenantSyncLogsInTx(
 		1,
 		3650,
 	);
+	const offsiteMaxRetentionDays = clampPositiveInt(
+		options.offsiteMaxRetentionDays,
+		Math.max(DEFAULT_OFFSITE_MAX_RETENTION_DAYS, staleDeviceOfflineDays),
+		staleDeviceOfflineDays,
+		3650,
+	);
+	const protectedPrefixes =
+		options.protectedClientPrefixes && options.protectedClientPrefixes.length > 0
+			? options.protectedClientPrefixes
+			: OFFSITE_CLOUD_BACKUP_CLIENT_PREFIXES;
 	const orphanChangeLogTtlDays = clampPositiveInt(
 		options.orphanChangeLogTtlDays,
 		Math.max(changeLogTtlDays, staleDeviceOfflineDays),
@@ -112,24 +148,55 @@ export async function pruneTenantSyncLogsInTx(
 	const changeLogCutoff = new Date(now.getTime() - changeLogTtlDays * MS_PER_DAY);
 	const idempotencyCutoff = new Date(now.getTime() - idempotencyTtlDays * MS_PER_DAY);
 	const staleDeviceCutoff = new Date(now.getTime() - staleDeviceOfflineDays * MS_PER_DAY);
+	const offsiteHardCutoff = new Date(now.getTime() - offsiteMaxRetentionDays * MS_PER_DAY);
 	const orphanCutoff = new Date(now.getTime() - orphanChangeLogTtlDays * MS_PER_DAY);
 
-	// 1. Identify offline devices (> staleDeviceOfflineDays) and mark them for full snapshot
-	//    via canonical `0345` watermark reset (`last_synced_seq_id = 0`, preserving `last_pull_at`).
-	const staleDevices = await tx
+	// 1. Load all registered watermarks once so protected offsite backup/delta consumers
+	//    (`offsite_cloud_backup*`, `cloud_vault_replica*`) are never evicted by the 30d tablet sweep.
+	const allDevices = await tx
 		.select({
 			id: syncDeviceWatermarks.id,
 			clientId: syncDeviceWatermarks.clientId,
 			lastSyncedSeqId: syncDeviceWatermarks.lastSyncedSeqId,
+			lastPullAt: syncDeviceWatermarks.lastPullAt,
 		})
 		.from(syncDeviceWatermarks)
-		.where(
-			and(
-				eq(syncDeviceWatermarks.organizationId, organizationId),
-				lt(syncDeviceWatermarks.lastPullAt, staleDeviceCutoff),
-			),
-		)
+		.where(eq(syncDeviceWatermarks.organizationId, organizationId))
 		.orderBy(asc(syncDeviceWatermarks.id));
+
+	const staleDevices: typeof allDevices = [];
+	const activeDevices: typeof allDevices = [];
+	const protectedOffsiteClientIds: string[] = [];
+
+	for (const device of allDevices) {
+		const isProtectedOffsite = isProtectedOffsiteWatermarkClientId(
+			device.clientId,
+			protectedPrefixes,
+		);
+		if (isProtectedOffsite) {
+			if (device.lastPullAt.getTime() < offsiteHardCutoff.getTime()) {
+				staleDevices.push(device);
+				maintenanceLogger.warn(
+					{
+						organizationId,
+						clientId: device.clientId,
+						lastPullAt: device.lastPullAt.toISOString(),
+						offsiteMaxRetentionDays,
+					},
+					"[SyncWatermarkMaintenance] Offsite backup watermark exceeded max retention; forcing full snapshot reset",
+				);
+			} else {
+				protectedOffsiteClientIds.push(device.clientId);
+				activeDevices.push(device);
+			}
+			continue;
+		}
+		if (device.lastPullAt.getTime() < staleDeviceCutoff.getTime()) {
+			staleDevices.push(device);
+		} else {
+			activeDevices.push(device);
+		}
+	}
 
 	const staleIdsToReset = staleDevices
 		.filter((row) => row.lastSyncedSeqId > 0n)
@@ -153,30 +220,23 @@ export async function pruneTenantSyncLogsInTx(
 
 	const markedFullSnapshotClientIds = staleDevices.map((row) => row.clientId);
 
-	// 2. Compute safe pruning upper bound exclusively over ACTIVE devices (`last_pull_at >= staleDeviceCutoff`).
-	const [activeStats] = await tx
-		.select({
-			activeCount: sql<number>`COUNT(*)::int`,
-			minActiveSeq: sql<string | null>`MIN(${syncDeviceWatermarks.lastSyncedSeqId})::text`,
-		})
-		.from(syncDeviceWatermarks)
-		.where(
-			and(
-				eq(syncDeviceWatermarks.organizationId, organizationId),
-				gte(syncDeviceWatermarks.lastPullAt, staleDeviceCutoff),
-			),
-		);
-
-	const activeDeviceCount = activeStats?.activeCount ?? 0;
+	// 2. Compute safe pruning upper bound exclusively over ACTIVE devices + protected offsite consumers.
+	const activeDeviceCount = activeDevices.length;
 	let safeMaxSeq: bigint | null = null;
 	let effectiveChangeLogCutoff = changeLogCutoff;
 	let shouldPruneChangeLog = true;
 
 	if (activeDeviceCount > 0) {
-		if (activeStats?.minActiveSeq !== null && activeStats?.minActiveSeq !== undefined) {
-			safeMaxSeq = BigInt(activeStats.minActiveSeq);
+		let minSeq: bigint | null = null;
+		for (const dev of activeDevices) {
+			if (minSeq === null || dev.lastSyncedSeqId < minSeq) {
+				minSeq = dev.lastSyncedSeqId;
+			}
+		}
+		if (minSeq !== null) {
+			safeMaxSeq = minSeq;
 			if (safeMaxSeq <= 0n) {
-				// An active device is still at seq 0 (has not pulled initial deltas yet) -> protect all logs
+				// An active device or offsite cloud backup consumer is still at seq 0 -> protect all logs
 				shouldPruneChangeLog = false;
 			}
 		} else {
@@ -272,6 +332,7 @@ export async function pruneTenantSyncLogsInTx(
 		organizationId,
 		activeDeviceCount,
 		staleDeviceCount: staleDevices.length,
+		protectedOffsiteClientIds,
 		markedFullSnapshotClientIds,
 		safeMaxSeqId: safeMaxSeq !== null ? safeMaxSeq.toString() : null,
 		deletedChangeLogCount,
@@ -282,8 +343,132 @@ export async function pruneTenantSyncLogsInTx(
 }
 
 /**
- * Runs watermark-safe retention maintenance for one organization or across all active organizations
- * via `forEachActiveOrganization` (strictly RLS-scoped, concurrency=1 to respect 4 GB / HDD pools).
+ * O(1) cross-tenant index discovery of organizations that actually hold aged
+ * `sync_change_log` rows, expired `sync_idempotency_records`, or stale offline
+ * `sync_device_watermarks` — preventing O(N) empty READ WRITE transactions
+ * across hundreds of sleeping clinics in multi-tenant cloud deployments.
+ */
+export async function discoverOrganizationsNeedingSyncMaintenance(
+	options: Pick<
+		RunSyncWatermarkMaintenanceOptions,
+		| "now"
+		| "changeLogTtlDays"
+		| "idempotencyTtlDays"
+		| "staleDeviceOfflineDays"
+		| "offsiteMaxRetentionDays"
+		| "protectedClientPrefixes"
+		| "maxOrgsPerCycle"
+	> = {},
+): Promise<string[]> {
+	const now = options.now ?? new Date();
+	const changeLogTtlDays = clampPositiveInt(
+		options.changeLogTtlDays,
+		DEFAULT_CHANGE_LOG_TTL_DAYS,
+		1,
+		3650,
+	);
+	const idempotencyTtlDays = clampPositiveInt(
+		options.idempotencyTtlDays,
+		DEFAULT_IDEMPOTENCY_TTL_DAYS,
+		1,
+		3650,
+	);
+	const staleDeviceOfflineDays = clampPositiveInt(
+		options.staleDeviceOfflineDays,
+		DEFAULT_STALE_DEVICE_OFFLINE_DAYS,
+		1,
+		3650,
+	);
+	const offsiteMaxRetentionDays = clampPositiveInt(
+		options.offsiteMaxRetentionDays,
+		Math.max(DEFAULT_OFFSITE_MAX_RETENTION_DAYS, staleDeviceOfflineDays),
+		staleDeviceOfflineDays,
+		3650,
+	);
+	const protectedPrefixes =
+		options.protectedClientPrefixes && options.protectedClientPrefixes.length > 0
+			? options.protectedClientPrefixes
+			: OFFSITE_CLOUD_BACKUP_CLIENT_PREFIXES;
+	const maxOrgsPerCycle = clampPositiveInt(
+		options.maxOrgsPerCycle,
+		DEFAULT_MAX_ORGS_PER_CYCLE,
+		1,
+		5000,
+	);
+
+	const changeLogCutoff = new Date(now.getTime() - changeLogTtlDays * MS_PER_DAY);
+	const idempotencyCutoff = new Date(now.getTime() - idempotencyTtlDays * MS_PER_DAY);
+	const staleDeviceCutoff = new Date(now.getTime() - staleDeviceOfflineDays * MS_PER_DAY);
+	const offsiteHardCutoff = new Date(now.getTime() - offsiteMaxRetentionDays * MS_PER_DAY);
+
+	const notProtectedExprs = protectedPrefixes.map(
+		(prefix) =>
+			sql`lower(${syncDeviceWatermarks.clientId}) NOT LIKE ${`${prefix.trim().toLowerCase()}%`}`,
+	);
+	const staleEligibilityCond = or(
+		and(
+			lt(syncDeviceWatermarks.lastPullAt, staleDeviceCutoff),
+			...notProtectedExprs,
+		),
+		lt(syncDeviceWatermarks.lastPullAt, offsiteHardCutoff),
+	);
+
+	// Execute sequentially inside the single PG transaction (avoids pg@9 parallel-query deprecation).
+	// Interleave / prioritize staleWatermarkOrgs and expiredIdempotencyOrgs before agedChangeLogOrgs
+	// so large multi-tenant deployments (1000+ orgs in sync_change_log) never starve watermark resets
+	// or idempotency cleanups behind an arbitrary alphabetical slice.
+	return withCrossTenantInfra(async (tx) => {
+		const staleWatermarkOrgs = await tx
+			.selectDistinct({ organizationId: syncDeviceWatermarks.organizationId })
+			.from(syncDeviceWatermarks)
+			.where(
+				and(
+					staleEligibilityCond,
+					gt(syncDeviceWatermarks.lastSyncedSeqId, 0n),
+				),
+			)
+			.orderBy(asc(syncDeviceWatermarks.organizationId))
+			.limit(maxOrgsPerCycle);
+
+		const expiredIdempotencyOrgs = await tx
+			.selectDistinct({ organizationId: syncIdempotencyRecords.organizationId })
+			.from(syncIdempotencyRecords)
+			.where(lt(syncIdempotencyRecords.createdAt, idempotencyCutoff))
+			.orderBy(asc(syncIdempotencyRecords.organizationId))
+			.limit(maxOrgsPerCycle);
+
+		const agedChangeLogOrgs = await tx
+			.selectDistinct({ organizationId: syncChangeLog.organizationId })
+			.from(syncChangeLog)
+			.where(lt(syncChangeLog.changedAt, changeLogCutoff))
+			.orderBy(asc(syncChangeLog.organizationId))
+			.limit(maxOrgsPerCycle);
+
+		const result: string[] = [];
+		const seen = new Set<string>();
+		const sources = [staleWatermarkOrgs, expiredIdempotencyOrgs, agedChangeLogOrgs];
+		const maxLen = Math.max(
+			staleWatermarkOrgs.length,
+			expiredIdempotencyOrgs.length,
+			agedChangeLogOrgs.length,
+		);
+		for (let i = 0; i < maxLen && result.length < maxOrgsPerCycle; i += 1) {
+			for (const src of sources) {
+				const row = src[i];
+				if (!row || seen.has(row.organizationId)) continue;
+				seen.add(row.organizationId);
+				result.push(row.organizationId);
+				if (result.length >= maxOrgsPerCycle) break;
+			}
+		}
+		return result;
+	});
+}
+
+/**
+ * Runs watermark-safe retention maintenance for one organization or ONLY across
+ * organizations with eligible aged rows (avoiding O(N) empty write transactions
+ * on sleeping clinics while preserving strict PG18 `FORCE RLS` write isolation).
  */
 export async function runSyncWatermarkMaintenance(
 	options: RunSyncWatermarkMaintenanceOptions = {},
@@ -297,6 +482,8 @@ export async function runSyncWatermarkMaintenance(
 		changeLogTtlDays: options.changeLogTtlDays,
 		idempotencyTtlDays: options.idempotencyTtlDays,
 		staleDeviceOfflineDays: options.staleDeviceOfflineDays,
+		offsiteMaxRetentionDays: options.offsiteMaxRetentionDays,
+		protectedClientPrefixes: options.protectedClientPrefixes,
 		orphanChangeLogTtlDays: options.orphanChangeLogTtlDays,
 		batchSize: options.batchSize,
 		maxBatchesPerOrg: options.maxBatchesPerOrg,
@@ -309,24 +496,33 @@ export async function runSyncWatermarkMaintenance(
 		);
 		perOrgResults.push(result);
 	} else {
-		const orgResults = await forEachActiveOrganization(
-			async (orgId, tx) => pruneTenantSyncLogsInTx(tx, orgId, tenantOpts),
-			{
-				mode: "read_write",
-				concurrency: 1,
-				continueOnError: options.continueOnError ?? true,
-				...(options.shouldStop ? { shouldStop: options.shouldStop } : {}),
-				onError: (orgId, err) => {
-					failedOrganizationIds.push(orgId);
-					maintenanceLogger.warn(
-						{ err: safeLogError(err), organizationId: orgId },
-						"[SyncWatermarkMaintenance] Failed to prune sync logs for organization",
-					);
-				},
-			},
-		);
-		for (const item of orgResults) {
-			perOrgResults.push(item.result);
+		const candidateOrgIds = await discoverOrganizationsNeedingSyncMaintenance({
+			now,
+			changeLogTtlDays: options.changeLogTtlDays,
+			idempotencyTtlDays: options.idempotencyTtlDays,
+			staleDeviceOfflineDays: options.staleDeviceOfflineDays,
+			offsiteMaxRetentionDays: options.offsiteMaxRetentionDays,
+			protectedClientPrefixes: options.protectedClientPrefixes,
+			maxOrgsPerCycle: options.maxOrgsPerCycle,
+		});
+		const continueOnError = options.continueOnError ?? true;
+		for (const orgId of candidateOrgIds) {
+			if (options.shouldStop?.()) break;
+			try {
+				const result = await withTenantWriteCtx(orgId, (tx) =>
+					pruneTenantSyncLogsInTx(tx, orgId, tenantOpts),
+				);
+				perOrgResults.push(result);
+			} catch (err: unknown) {
+				if (!continueOnError) {
+					throw err;
+				}
+				failedOrganizationIds.push(orgId);
+				maintenanceLogger.warn(
+					{ err: safeLogError(err), organizationId: orgId },
+					"[SyncWatermarkMaintenance] Failed to prune sync logs for organization",
+				);
+			}
 		}
 	}
 

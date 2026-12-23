@@ -93,17 +93,31 @@ function isPreflightValidationResult(value: unknown): value is PreflightValidati
 }
 
 async function inspectRfDeployManifests(): Promise<string[]> {
-	const [rfCaddy, rfProdCompose, rfCpCompose, pgConf, sealedCompose, sealedCaddy] =
+	const [rfCaddy, rfProdCompose, rfCpCompose, pgConf, pgBouncerIni, sealedCompose, sealedCaddy] =
 		await Promise.all([
 			readFile(path.join(repoRoot, "deploy/rf-prod/Caddyfile"), "utf8"),
 			readFile(path.join(repoRoot, "deploy/rf-prod/docker-compose.prod.yml"), "utf8"),
 			readFile(path.join(repoRoot, "deploy/rf-prod/docker-compose.control-plane.yml"), "utf8"),
 			readFile(path.join(repoRoot, "deploy/rf-prod/postgres/postgresql.conf"), "utf8"),
+			readFile(path.join(repoRoot, "deploy/rf-prod/pgbouncer/pgbouncer.ini"), "utf8"),
 			readFile(path.join(repoRoot, "deploy/sealed-vps/docker-compose.yml"), "utf8"),
 			readFile(path.join(repoRoot, "deploy/sealed-vps/Caddyfile"), "utf8"),
 		]);
 	const violations: string[] = [];
 	if (!/plan_cache_mode\s*=\s*'force_custom_plan'/.test(pgConf)) violations.push("pgConf missing force_custom_plan");
+	if (!/pool_mode\s*=\s*transaction/.test(pgBouncerIni)) violations.push("pgBouncerIni missing pool_mode = transaction");
+	if (!/max_prepared_statements\s*=\s*0/.test(pgBouncerIni)) violations.push("pgBouncerIni missing max_prepared_statements = 0");
+	if (!/ignore_startup_parameters\s*=\s*extra_float_digits/.test(pgBouncerIni)) violations.push("pgBouncerIni missing ignore_startup_parameters");
+	if (!/pgbouncer:/.test(rfProdCompose)) violations.push("rfProdCompose missing pgbouncer service");
+	if (/"6432:6432"|0\.0\.0\.0:6432/.test(rfProdCompose)) violations.push("rfProdCompose publishes 6432");
+	const txModeFlags = rfProdCompose.match(/PGBOUNCER_TRANSACTION_MODE=1/g) ?? [];
+	if (txModeFlags.length !== 2) violations.push(`Expected 2 dente-api replicas with PGBOUNCER_TRANSACTION_MODE=1, found ${txModeFlags.length}`);
+	const directUrls = rfProdCompose.match(/DATABASE_DIRECT_URL=postgresql:\/\/\$\{PG_TENANT_APP_USER:/g) ?? [];
+	if (directUrls.length !== 2) violations.push(`Expected 2 dente-api replicas with DATABASE_DIRECT_URL runtime user, found ${directUrls.length}`);
+	const cloudModes = rfProdCompose.match(/DENTE_DEPLOYMENT_MODE=cloud_saas/g) ?? [];
+	if (cloudModes.length !== 2) violations.push(`Expected 2 dente-api replicas with DENTE_DEPLOYMENT_MODE=cloud_saas, found ${cloudModes.length}`);
+	if (!/handle \/api\/ws\/\*/.test(rfCaddy)) violations.push("rfCaddy missing unbuffered /api/ws/* handler");
+	if (!/http:\/\/127\.0\.0\.1:4190/.test(rfCaddy)) violations.push("rfCaddy CSP connect-src missing http://127.0.0.1:4190 for dente-hw-agent");
 	if (!/plan_cache_mode=force_custom_plan/.test(rfCpCompose)) violations.push("rfCpCompose missing force_custom_plan");
 	if (!/0001_control_plane_baseline\.sql:\/docker-entrypoint-initdb\.d\//.test(rfCpCompose)) violations.push("rfCpCompose missing initdb baseline");
 	if (!/CONTROL_PLANE_REQUIRE_DB=true/.test(rfCpCompose)) violations.push("rfCpCompose missing CONTROL_PLANE_REQUIRE_DB=true");

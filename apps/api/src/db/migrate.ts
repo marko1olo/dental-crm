@@ -18,6 +18,7 @@ import pg from "pg";
 import { loadAdditionalServerEnv } from "../env/loadServerEnv.js";
 import { createApiLogger, safeLogError } from "../observability/index.js";
 import { carriesConcurrently, splitSqlStatements } from "../scripts/sqlStatements.js";
+import { isPgBouncerTransactionMode, resolveDirectDatabaseUrl } from "./client.js";
 
 loadAdditionalServerEnv();
 const logger = createApiLogger("migrate");
@@ -212,9 +213,15 @@ export async function runMigrations(
 	options: MigrationOptions = {},
 ): Promise<MigrationResult> {
 	const startTime = Date.now();
-	const connectionString = options.connectionString || process.env.DATABASE_URL;
+	const directUrl = resolveDirectDatabaseUrl();
+	const connectionString = options.connectionString || directUrl || process.env.DATABASE_URL;
 	if (!connectionString) {
-		throw new Error("[migrate] DATABASE_URL не задан. Укажите его в .env");
+		throw new Error("[migrate] DATABASE_URL (или DATABASE_DIRECT_URL) не задан. Укажите его в .env");
+	}
+	if (!options.connectionString && !directUrl && isPgBouncerTransactionMode()) {
+		logger.warn(
+			"Running migrations without DATABASE_DIRECT_URL while PGBOUNCER_TRANSACTION_MODE=1; configure DATABASE_DIRECT_URL pointing directly to PostgreSQL 18 (:5432) for session-level advisory locks and DDL",
+		);
 	}
 
 	const migrationsDir = options.migrationsDir ?? DEFAULT_MIGRATIONS_DIR;

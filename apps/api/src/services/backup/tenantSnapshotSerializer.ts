@@ -7,7 +7,7 @@ import { PassThrough, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import zlib from "node:zlib";
 import pg from "pg";
-import { requireDatabaseUrl } from "../../db/client.js";
+import { requireDatabaseUrl, resolveDirectDatabaseUrl } from "../../db/client.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
 import {
 	type BackupResult,
@@ -214,7 +214,7 @@ async function executeTenantEncryptedBackup(
 			partWriteStream,
 		);
 
-		const dbUrl = options?.databaseUrl ?? requireDatabaseUrl();
+		const dbUrl = options?.databaseUrl ?? resolveDirectDatabaseUrl() ?? requireDatabaseUrl();
 		pgClient = new pg.Client({ connectionString: dbUrl });
 		await pgClient.connect();
 

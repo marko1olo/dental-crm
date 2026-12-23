@@ -55,6 +55,8 @@ const DEFAULT_IDLE_IN_TX_TIMEOUT_MS = 25000;
 
 export const PG_PLAN_CACHE_MODE = "force_custom_plan" as const;
 
+export type DenteDeploymentMode = "cloud_saas" | "server_host" | "solo_local";
+
 export function isPgBouncerTransactionMode(
 	env: NodeJS.ProcessEnv = process.env,
 ): boolean {
@@ -63,6 +65,65 @@ export function isPgBouncerTransactionMode(
 	}
 	const mode = env.DENTE_PGBOUNCER_MODE?.trim().toLowerCase();
 	return mode === "transaction";
+}
+
+/**
+ * Returns the explicit direct PostgreSQL connection string bypassing PgBouncer
+ * (`DATABASE_DIRECT_URL`), required for session-scoped features (`LISTEN/NOTIFY`,
+ * `pg_try_advisory_lock`, `db:migrate`, emergency watchdog queries) when
+ * `PGBOUNCER_TRANSACTION_MODE=1` is enabled.
+ */
+export function resolveDirectDatabaseUrl(
+	env: NodeJS.ProcessEnv = process.env,
+): string | undefined {
+	const direct = env.DATABASE_DIRECT_URL?.trim();
+	return direct && direct.length > 0 ? direct : undefined;
+}
+
+/**
+ * Resolves a connection string safe for session-level PostgreSQL operations
+ * (`LISTEN`, `pg_try_advisory_lock`). Returns `undefined` when PgBouncer
+ * transaction pooling is enabled without a dedicated `DATABASE_DIRECT_URL`,
+ * preventing silent hangs or session-state leaks on pooled connections.
+ */
+export function resolveSessionSafeDatabaseUrl(
+	env: NodeJS.ProcessEnv = process.env,
+): string | undefined {
+	const direct = resolveDirectDatabaseUrl(env);
+	if (direct) {
+		return direct;
+	}
+	if (isPgBouncerTransactionMode(env)) {
+		return undefined;
+	}
+	const pooled = env.DATABASE_URL?.trim();
+	return pooled && pooled.length > 0 ? pooled : undefined;
+}
+
+/**
+ * Resolves the active non-secret deployment topology mode for health telemetry
+ * and runtime diagnostics (`08V` §5).
+ */
+export function resolveDeploymentMode(
+	env: NodeJS.ProcessEnv = process.env,
+): DenteDeploymentMode {
+	const explicit = env.DENTE_DEPLOYMENT_MODE?.trim().toLowerCase();
+	if (explicit === "cloud_saas" || explicit === "server_host" || explicit === "solo_local") {
+		return explicit;
+	}
+	if (
+		isPgBouncerTransactionMode(env) ||
+		Boolean(env.VALKEY_URL?.trim()) ||
+		env.DENTE_PROCESS_ROLE?.trim().toLowerCase() === "api" ||
+		(env.NODE_ENV?.trim().toLowerCase() === "production" && env.IS_DESKTOP_EXE !== "true")
+	) {
+		return "cloud_saas";
+	}
+	const nodeRole = env.DENTE_NODE_ROLE?.trim().toLowerCase();
+	if (nodeRole === "server_host" || env.LAN_HTTPS_ENABLED === "1") {
+		return "server_host";
+	}
+	return "solo_local";
 }
 
 export function sanitizeQueryForPgBouncer(
@@ -234,6 +295,39 @@ pool.on("error", (err) => {
 	logger.error({ err: safeLogError(err) }, "Unexpected error on idle PostgreSQL client");
 });
 
+let directPoolInstance: pg.Pool | null = null;
+let directPoolConnString: string | null = null;
+
+/**
+ * Returns a small dedicated direct PostgreSQL pool (`max: 3`) when
+ * `DATABASE_DIRECT_URL` is configured (bypassing PgBouncer transaction pooling
+ * for session advisory locks and maintenance). Falls back to the primary `pool`
+ * when `DATABASE_DIRECT_URL` is not configured.
+ */
+export function getDirectPool(): pg.Pool {
+	const directUrl = resolveDirectDatabaseUrl();
+	if (!directUrl) {
+		return pool;
+	}
+	if (directPoolInstance && directPoolConnString === directUrl) {
+		return directPoolInstance;
+	}
+	const created = new pg.Pool({
+		connectionString: directUrl,
+		max: 3,
+		idleTimeoutMillis: hddPoolConfig.idleTimeoutMillis,
+		connectionTimeoutMillis: hddPoolConfig.connectionTimeoutMillis,
+		allowExitOnIdle: hddPoolConfig.allowExitOnIdle,
+		options: PG_POOL_SESSION_OPTIONS,
+	});
+	created.on("error", (err) => {
+		logger.error({ err: safeLogError(err) }, "Unexpected error on idle direct PostgreSQL client");
+	});
+	directPoolInstance = created;
+	directPoolConnString = directUrl;
+	return created;
+}
+
 /**
  * Закрытие пула, безопасное при повторном вызове.
  *
@@ -257,7 +351,20 @@ export const endPool = (): Promise<void> => {
 	// промис, а каждый повторный endPool() падал в beforeExit. Цель уже достигнута
 	// (пул закрыт) — превращаем этот отказ в разрешённый промис.
 	poolEnding ??= Promise.resolve()
-		.then(() => pool.end())
+		.then(async () => {
+			if (directPoolInstance) {
+				const directToClose = directPoolInstance;
+				directPoolInstance = null;
+				directPoolConnString = null;
+				await directToClose.end().catch((err: unknown) => {
+					if (err instanceof Error && err.message.includes("Called end on pool more than once")) {
+						return;
+					}
+					logger.warn({ err: safeLogError(err) }, "Failed to close direct PostgreSQL pool");
+				});
+			}
+			await pool.end();
+		})
 		.catch((err: unknown) => {
 			if (err instanceof Error && err.message.includes("Called end on pool more than once")) {
 				return;

@@ -360,7 +360,9 @@ test("H5/H6 Electron: GS 0x1D barcode preservation, 2nd display zero-leak, hw-ag
 		await new Promise((r) => upstreamServer.close(r));
 	}
 
-	// 5. dente-hw-agent 127.0.0.1 bridge auth & origin guard
+	// 5. dente-hw-agent 127.0.0.1 bridge auth, origin guard & Chrome Private Network Access (PNA)
+	const prevAllowedOrigins = process.env.DENTE_HW_AGENT_ALLOWED_ORIGINS;
+	process.env.DENTE_HW_AGENT_ALLOWED_ORIGINS = "https://clinic-custom.example.ru,*,http://insecure.example.com";
 	const agent = await denteHwAgentServer.startDenteHwAgentServer({ port: 0, pairingToken: "secret-agent-tok" });
 	try {
 		const healthRes = await fetch(`${agent.baseUrl}/health`);
@@ -369,6 +371,41 @@ test("H5/H6 Electron: GS 0x1D barcode preservation, 2nd display zero-leak, hw-ag
 			headers: { origin: "https://evil.example.com", "x-dente-agent-token": "secret-agent-tok" },
 		});
 		assert.equal(deniedOrigin.status, 403);
+		assert.equal(deniedOrigin.headers.get("access-control-allow-private-network"), null);
+
+		// Chrome PNA preflight from canonical cloud SaaS origin MUST succeed with PNA + Vary headers
+		const pnaPreflightOk = await fetch(`${agent.baseUrl}/api/hw/devices`, {
+			method: "OPTIONS",
+			headers: {
+				origin: "https://app.dentecrm.ru",
+				"access-control-request-method": "GET",
+				"access-control-request-private-network": "true",
+			},
+		});
+		assert.equal(pnaPreflightOk.status, 204);
+		assert.equal(pnaPreflightOk.headers.get("access-control-allow-origin"), "https://app.dentecrm.ru");
+		assert.equal(pnaPreflightOk.headers.get("access-control-allow-private-network"), "true");
+		assert.match(pnaPreflightOk.headers.get("vary") || "", /Access-Control-Request-Private-Network/i);
+
+		// Custom HTTPS origin via DENTE_HW_AGENT_ALLOWED_ORIGINS works; wildcard '*' and non-loopback http:// rejected
+		const pnaCustomOk = await fetch(`${agent.baseUrl}/api/hw/devices`, {
+			method: "OPTIONS",
+			headers: {
+				origin: "https://clinic-custom.example.ru",
+				"access-control-request-private-network": "true",
+			},
+		});
+		assert.equal(pnaCustomOk.status, 204);
+		const pnaHttpDenied = await fetch(`${agent.baseUrl}/api/hw/devices`, {
+			method: "OPTIONS",
+			headers: {
+				origin: "http://insecure.example.com",
+				"access-control-request-private-network": "true",
+			},
+		});
+		assert.equal(pnaHttpDenied.status, 403);
+		assert.equal(pnaHttpDenied.headers.get("access-control-allow-private-network"), null);
+
 		const badTok = await fetch(`${agent.baseUrl}/api/hw/devices`, {
 			headers: { "x-dente-agent-token": "wrong" },
 		});
@@ -381,6 +418,8 @@ test("H5/H6 Electron: GS 0x1D barcode preservation, 2nd display zero-leak, hw-ag
 		assert.equal(okDisplay.status, 200);
 	} finally {
 		await agent.close();
+		if (prevAllowedOrigins === undefined) delete process.env.DENTE_HW_AGENT_ALLOWED_ORIGINS;
+		else process.env.DENTE_HW_AGENT_ALLOWED_ORIGINS = prevAllowedOrigins;
 	}
 
 	// 6. Self-Healing USB COM rebind & Private-only Firewall + PiiAndSecretSanitizer ZIP
