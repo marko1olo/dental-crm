@@ -33,7 +33,9 @@
 
 	.sanpin-kpi-summary-chip {
 		flex-shrink: 0;
-		padding: 0 0.5rem;
+		min-height: 44px;
+		height: 44px;
+		padding: 0 0.75rem;
 		max-width: fit-content;
 		overflow: hidden;
 		text-overflow: ellipsis;

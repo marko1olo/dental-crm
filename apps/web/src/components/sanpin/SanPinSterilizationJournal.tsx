@@ -13,7 +13,7 @@
 import React, { useState, useCallback, useMemo, useEffect } from "react";
 import { generateUuidV7 } from "@dental/shared";
 import {
-	ShieldCheck, CheckCircle2, Plus, Search, Printer, Download,
+	CheckCircle2, Plus, Search, Printer, Download,
 	Thermometer, Gauge, Timer, Layers, ArrowRight, Sparkles,
 	Wrench,
 } from "lucide-react";
@@ -108,7 +108,7 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 		if (isBatchSubmitting || isAutofilling) return;
 		setIsBatchSubmitting(true);
 		try {
-			const activeDeviceName = selectedAutoclaveId === "АК-02" ? "W&H Lina 17 (ЦСО №2)" : "Melag Vacuklav 23 B+ (ЦСО №1)";
+			const activeDeviceName = selectedAutoclaveId === "АК-02" ? "Автоклав ЦСО №2 (АК-02)" : "Основной автоклав (АК-01)";
 			const tempCelsius = selectedRegime === "delicate_121" ? 121 : 134;
 			const pressureBar = selectedRegime === "delicate_121" ? 1.15 : 2.1;
 			const durationMin = selectedRegime === "delicate_121" ? 20 : selectedRegime === "quick_134" ? 3 : 5;
@@ -265,54 +265,37 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 			aria-label="Журнал стерилизации инструментов"
 			data-testid="sanpin-sterilization-journal"
 		>
-			{/* ШАПКА ХАБА СТЕРИЛИЗАЦИИ И СЕНСОРНЫЙ ПЕРЕКЛЮЧАТЕЛЬ 3 КЛЮЧЕВЫХ ВКЛАДОК */}
-			<div className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3 sm:p-4 flex flex-col gap-3 shadow-2xs">
-				<div className="flex items-center justify-between flex-wrap gap-2">
-					<div className="flex items-center gap-2.5">
-						<div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[var(--teal-surface)] text-[var(--primary)] flex items-center justify-center shrink-0">
-							<ShieldCheck className="w-4 h-4 shrink-0" strokeWidth={1.75} />
-						</div>
-						<div>
-							<h3 className="text-xs sm:text-sm font-semibold m-0 text-[var(--ink)]">
-								Журнал автоклавирования и стерилизации
-							</h3>
-							<p className="text-[11px] sm:text-xs text-[var(--ink-muted)] m-0 mt-0.5">
-								Melag Vacuklav 23B+ • Пакетная стерилизация смены • Санитарный регламент клиники
-							</p>
-						</div>
-					</div>
-					<DenteBadge tone="success" icon={<CheckCircle2 strokeWidth={1.75} />}>
-						ЦСО готово к работе
-					</DenteBadge>
-				</div>
-
-				<DenteSegmented<ActiveSubTab>
-					value={activeTab}
-					onChange={setActiveTab}
-					fullWidth
-					ariaLabel="Разделы журнала стерилизации"
-					options={[
-						{
-							value: "journal",
-							label: `Журнал (${filteredCycles.length})`,
-							icon: <Layers className="w-4 h-4 shrink-0" strokeWidth={1.75} />,
-							testId: "tab-journal-view",
-						},
-						{
-							value: "cycle",
-							label: "Провести цикл",
-							icon: <Sparkles className="w-4 h-4 shrink-0" strokeWidth={1.75} />,
-							testId: "tab-run-cycle",
-						},
-						{
-							value: "equipment",
-							label: "Оборудование",
-							icon: <Wrench className="w-4 h-4 shrink-0" strokeWidth={1.75} />,
-							testId: "tab-equipment",
-						},
-					]}
-				/>
-			</div>
+			{/* СЕНСОРНЫЙ ПЕРЕКЛЮЧАТЕЛЬ 3 КЛЮЧЕВЫХ ВКЛАДОК СТЕРИЛИЗАЦИИ (без дубля заголовка, VC-09) */}
+			<DenteSegmented<ActiveSubTab>
+				value={activeTab}
+				onChange={setActiveTab}
+				size="sm"
+				fullWidth
+				ariaLabel="Разделы журнала стерилизации"
+				options={[
+					{
+						value: "journal",
+						label: `Журнал (${filteredCycles.length})`,
+						shortLabel: `Журнал (${filteredCycles.length})`,
+						icon: <Layers className="hidden sm:inline w-4 h-4 shrink-0" strokeWidth={1.75} />,
+						testId: "tab-journal-view",
+					},
+					{
+						value: "cycle",
+						label: "Провести цикл",
+						shortLabel: "Цикл",
+						icon: <Sparkles className="hidden sm:inline w-4 h-4 shrink-0" strokeWidth={1.75} />,
+						testId: "tab-run-cycle",
+					},
+					{
+						value: "equipment",
+						label: "Оборудование",
+						shortLabel: "Автоклавы",
+						icon: <Wrench className="hidden sm:inline w-4 h-4 shrink-0" strokeWidth={1.75} />,
+						testId: "tab-equipment",
+					},
+				]}
+			/>
 
 			{/* ВКЛАДКА 1: ЖУРНАЛ ЦИКЛОВ СТЕРИЛИЗАЦИИ */}
 			{activeTab === "journal" && (
@@ -372,19 +355,20 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 									CSV
 								</DenteButton>
 							</div>
-							<DenteButton
-								type="button"
-								variant="primary"
-								size="md"
-								loading={isBatchSubmitting}
-								onClick={handleOpenNewCycle}
-								className="hidden sm:inline-flex"
-								leftIcon={<Plus strokeWidth={1.75} />}
-								data-testid="start-cycle-primary-btn"
-								title="Пакетная стерилизация смены"
-							>
-								Запустить цикл стерилизации
-							</DenteButton>
+							<div className="hidden md:inline-flex shrink-0">
+								<DenteButton
+									type="button"
+									variant="primary"
+									size="md"
+									loading={isBatchSubmitting}
+									onClick={handleOpenNewCycle}
+									leftIcon={<Plus strokeWidth={1.75} />}
+									data-testid="start-cycle-primary-btn"
+									title="Пакетная стерилизация смены"
+								>
+									Запустить цикл стерилизации
+								</DenteButton>
+							</div>
 						</div>
 					</div>
 
@@ -402,7 +386,7 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 					/>
 
 					{/* ТАБЛИЦА ЖУРНАЛА + МОБИЛЬНЫЕ КАРТОЧКИ */}
-					<div className="autoclave-desktop-view autoclave-mobile-view pb-20 md:pb-0">
+					<div className="autoclave-desktop-view autoclave-mobile-view pb-36 md:pb-0">
 						<DenteVirtualTable
 							rows={filteredCycles}
 							columns={cycleColumns}
@@ -536,11 +520,11 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 			{/* ВКЛАДКА 3: ОБОРУДОВАНИЕ И АВТОКЛАВЫ */}
 			{activeTab === "equipment" && <SterilizerFleetManager />}
 
-			{/* Floating Bottom Bar (Natural Thumb Zone для смартфонов, Мандат 8am: 1 Primary CTA) */}
+			{/* Floating Bottom Bar (Natural Thumb Zone для смартфонов, строго над BottomNav, VC-08) */}
 			{!isCycleDrawerOpen && activeTab !== "cycle" && (
 				<div
-					className="md:hidden fixed left-3 right-3 z-30 p-2 bg-[var(--paper)]/95 backdrop-blur-md rounded-2xl border border-[var(--line)] shadow-xl flex items-center"
-					style={{ bottom: "calc(12px + env(safe-area-inset-bottom, 0px))" }}
+					className="md:hidden fixed left-3 right-3 z-20 p-2 bg-[var(--paper)]/95 backdrop-blur-md rounded-2xl border border-[var(--line)] shadow-xl flex items-center"
+					style={{ bottom: "calc(72px + env(safe-area-inset-bottom, 0px))" }}
 				>
 					<DenteButton
 						type="button"

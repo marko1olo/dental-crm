@@ -92,7 +92,7 @@ export const IntegrationsSection: React.FC<IntegrationsSectionProps> = ({
 		return (
 			<div className="space-y-6" data-testid="settings-domain-integrations-marketing">
 				<PublicBookingLinkPanel />
-				<BookingChannelsSettingsCard />
+				<BookingChannelsSettingsCard primaryAction={false} />
 				<SettingsMarketingTab />
 			</div>
 		);
@@ -138,8 +138,8 @@ export const IntegrationsSection: React.FC<IntegrationsSectionProps> = ({
 		{ value: "whatsapp", label: "WhatsApp", testId: "integrations-tab-whatsapp" },
 		{ value: "vk", label: "ВКонтакте", testId: "integrations-tab-vk" },
 		{ value: "max", label: "MAX", testId: "integrations-tab-max" },
-		{ value: "telephony", label: "Телефония и DaData", testId: "integrations-tab-telephony" },
-		{ value: "booking_channels", label: "Запись и календарь", testId: "integrations-tab-booking-channels" },
+		{ value: "telephony", label: "Телефония", testId: "integrations-tab-telephony" },
+		{ value: "booking_channels", label: "Онлайн-запись", testId: "integrations-tab-booking-channels" },
 		{ value: "cadence", label: "Авторассылки", testId: "integrations-tab-cadence" },
 		{ value: "templates", label: "Шаблоны", testId: "integrations-tab-templates" },
 		{ value: "autopilot", label: "Автопилот", testId: "integrations-tab-autopilot" },
@@ -165,7 +165,7 @@ export const IntegrationsSection: React.FC<IntegrationsSectionProps> = ({
 				/>
 			</div>
 
-			<div className="hidden sm:block dente-integrations-channels-bar pb-1">
+			<div className="hidden sm:block dente-integrations-channels-bar">
 				<DenteSegmented
 					size="sm"
 					ariaLabel="Выбор канала связи или раздела интеграций"

@@ -64,12 +64,10 @@ export async function submitClinicRegistration(
 
 	if (!loginIdentifier) {
 		const message = "Укажите email или телефон для входа";
-		deps.notify(message, "warning");
 		return { outcome: "validation_error", message };
 	}
 	if (!input.password || input.password.length < 6) {
 		const message = "Пароль должен быть не короче 6 символов";
-		deps.notify(message, "warning");
 		return { outcome: "validation_error", message };
 	}
 
@@ -95,12 +93,10 @@ export async function submitClinicRegistration(
 			return { outcome: "online_success", organizationId: regRes.data.organizationId, clinicTitle };
 		}
 		const message = sanitizeServerErrorMessage(regRes.message, DEFAULT_REGISTRATION_ERROR_MESSAGE);
-		deps.notify(message, "error", 6000);
 		return { outcome: "server_error", status: regRes.status, message };
 	} catch (err: unknown) {
 		if (isNetworkUnavailableError(err)) {
 			deps.warn("[useRegister] Network unavailable during clinic registration", err);
-			deps.notify(NETWORK_REGISTRATION_ERROR_MESSAGE, "error", 6000);
 			return {
 				outcome: "network_error",
 				message: NETWORK_REGISTRATION_ERROR_MESSAGE,
@@ -110,7 +106,6 @@ export async function submitClinicRegistration(
 		const rawMessage = err instanceof Error ? err.message : null;
 		const message = sanitizeServerErrorMessage(rawMessage, DEFAULT_REGISTRATION_ERROR_MESSAGE);
 		const status = err instanceof HttpResponseError ? err.status : undefined;
-		deps.notify(message, "error", 6000);
 		return {
 			outcome: "server_error",
 			...(status !== undefined ? { status } : {}),

@@ -91,6 +91,7 @@
 
 .sanpin-kpi-sep {
 	color: var(--muted, #94a3b8);
+	padding: 0 0.2rem;
 }
 
 .sanpin-kpi-metric {

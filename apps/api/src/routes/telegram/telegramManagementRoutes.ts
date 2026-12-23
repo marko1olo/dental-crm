@@ -49,11 +49,15 @@ import {
 	telegramChatLinkNotFoundMessage,
 } from "./types.js";
 import {
+	configuredBotUsername,
+	denteTelegramResolvedOutboxRuntime,
 	hydrateTelegramDomainState,
 	resolveTelegramOutboxRuntimeScopeFromQuery,
 	resolveTelegramRuntimeContext,
 	persistTelegramBotSettingsToDatabase,
 	loadTelegramBotSettingsFromDatabase,
+	telegramBotConfigId,
+	type TelegramResolvedOutboxRuntime,
 } from "./telegramRuntimeContext.js";
 import {
 	deliverTelegramOutboxParts,
@@ -191,6 +195,69 @@ export function registerTelegramSettingsRoutes(
 	});
 }
 
+async function resolveControlPlaneOutboxRuntime(
+	request: FastifyRequest,
+	scopedQuery: Record<string, unknown>,
+): Promise<
+	| { ok: true; runtime: TelegramResolvedOutboxRuntime }
+	| { ok: false; statusCode: number; error: string; message: string }
+> {
+	const scopedOrgId =
+		typeof scopedQuery.organizationId === "string"
+			? scopedQuery.organizationId.trim()
+			: "";
+	const requestedBotConfigId =
+		typeof scopedQuery.botConfigId === "string"
+			? scopedQuery.botConfigId.trim()
+			: "";
+
+	if (scopedOrgId) {
+		const loaded = await loadTelegramBotSettingsFromDatabase(scopedOrgId);
+		if (loaded) {
+			applyLoadedTelegramBotSettings(loaded);
+		}
+	}
+
+	const resolved = resolveTelegramOutboxRuntimeScopeFromQuery(scopedQuery);
+	if (resolved.ok) {
+		return resolved;
+	}
+
+	const identity = getRequestIdentity(request);
+	if (
+		identity.verified &&
+		identity.organizationId &&
+		scopedOrgId === identity.organizationId &&
+		!requestedBotConfigId &&
+		resolved.error === "TelegramTenantNotFound"
+	) {
+		const baseSettings = getDenteTelegramBotSettings();
+		const tenantSettings = {
+			...baseSettings,
+			organizationId: identity.organizationId,
+		};
+		const botUsername = configuredBotUsername(tenantSettings);
+		return {
+			ok: true,
+			runtime: denteTelegramResolvedOutboxRuntime({
+				settings: tenantSettings,
+				organizationId: identity.organizationId,
+				clinicId: null,
+				botConfigId: telegramBotConfigId(tenantSettings, botUsername),
+				botUsername,
+				botToken: null,
+				webhookSecret: null,
+				tokenConfigured: false,
+				webhookSecretConfigured: false,
+				webhookReady: false,
+				clinicOwnedBotReady: false,
+			}),
+		};
+	}
+
+	return resolved;
+}
+
 export function registerTelegramOutboxRoutes(
 	app: FastifyInstance,
 	telegramControlPlaneRouteOptions: {
@@ -204,7 +271,8 @@ export function registerTelegramOutboxRoutes(
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
 			const scopedQuery = resolveAuthorizedTelegramQueryScope(request, reply);
 			if (!scopedQuery) return;
-			const runtimeResult = resolveTelegramOutboxRuntimeScopeFromQuery(
+			const runtimeResult = await resolveControlPlaneOutboxRuntime(
+				request,
 				scopedQuery,
 			);
 			if (!runtimeResult.ok) {
@@ -237,7 +305,8 @@ export function registerTelegramOutboxRoutes(
 			if (!parsedInput.ok) return sendTelegramValidationError(reply);
 			const scopedQuery = resolveAuthorizedTelegramQueryScope(request, reply);
 			if (!scopedQuery) return;
-			const runtimeResult = resolveTelegramOutboxRuntimeScopeFromQuery(
+			const runtimeResult = await resolveControlPlaneOutboxRuntime(
+				request,
 				scopedQuery,
 			);
 			if (!runtimeResult.ok) {
@@ -275,7 +344,8 @@ export function registerTelegramOutboxRoutes(
 				);
 			const scopedQuery = resolveAuthorizedTelegramQueryScope(request, reply);
 			if (!scopedQuery) return;
-			const runtimeResult = resolveTelegramOutboxRuntimeScopeFromQuery(
+			const runtimeResult = await resolveControlPlaneOutboxRuntime(
+				request,
 				scopedQuery,
 			);
 			if (!runtimeResult.ok) {
@@ -394,7 +464,8 @@ export function registerTelegramLinkRoutes(
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
 			const scopedQuery = resolveAuthorizedTelegramQueryScope(request, reply);
 			if (!scopedQuery) return;
-			const runtimeResult = resolveTelegramOutboxRuntimeScopeFromQuery(
+			const runtimeResult = await resolveControlPlaneOutboxRuntime(
+				request,
 				scopedQuery,
 			);
 			if (!runtimeResult.ok) {
@@ -420,7 +491,8 @@ export function registerTelegramLinkRoutes(
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
 			const scopedQuery = resolveAuthorizedTelegramQueryScope(request, reply);
 			if (!scopedQuery) return;
-			const runtimeResult = resolveTelegramOutboxRuntimeScopeFromQuery(
+			const runtimeResult = await resolveControlPlaneOutboxRuntime(
+				request,
 				scopedQuery,
 			);
 			if (!runtimeResult.ok) {
@@ -500,7 +572,8 @@ export function registerTelegramPreviewRoutes(
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
 			const scopedQuery = resolveAuthorizedTelegramQueryScope(request, reply);
 			if (!scopedQuery) return;
-			const runtimeResult = resolveTelegramOutboxRuntimeScopeFromQuery(
+			const runtimeResult = await resolveControlPlaneOutboxRuntime(
+				request,
 				scopedQuery,
 			);
 			if (!runtimeResult.ok) {

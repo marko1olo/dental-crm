@@ -66,8 +66,7 @@ describe("D-04 / Mine 4 useRegister: честные ошибки API, отклю
 				assert.equal(onlineCalled, 0);
 				assert.equal(storageMap.get(DENTE_CLINIC_TOKEN_KEY), undefined);
 				assert.equal(storageMap.get(DENTE_STAFF_TOKEN_KEY), undefined);
-				assert.equal(toasts.some((t) => t.type === "success"), false);
-				assert.equal(toasts.at(-1)?.type, "error");
+				assert.equal(toasts.length, 0, "Ошибка показывается в register-error-banner без дублирующего тоста (VC-16)");
 				if (status === 409) {
 					assert.equal(outcome.message, "Этот email уже зарегистрирован");
 				} else {
@@ -137,9 +136,7 @@ describe("D-04 / Mine 4 useRegister: честные ошибки API, отклю
 			assert.equal(outcome.message, NETWORK_REGISTRATION_ERROR_MESSAGE);
 			assert.equal(onlineCalled, 0);
 			assert.equal(storageMap.size, 0, "При обрыве сети в localStorage не должно записываться ни одного фантомного токена");
-			assert.equal(toasts.length, 1);
-			assert.equal(toasts[0]?.type, "error");
-			assert.equal(toasts[0]?.text, NETWORK_REGISTRATION_ERROR_MESSAGE);
+			assert.equal(toasts.length, 0, "Сетевая ошибка показывается в inline-баннере без перекрывающего тоста (VC-16)");
 		} finally {
 			if (prevStorage === undefined) {
 				Reflect.deleteProperty(globalThis, "localStorage");

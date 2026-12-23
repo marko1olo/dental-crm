@@ -62,7 +62,13 @@ function parseCommissionModel(val: string): BookingCommissionModel {
 	return "none";
 }
 
-export const BookingChannelsSettingsCard: React.FC = () => {
+export interface BookingChannelsSettingsCardProps {
+	readonly primaryAction?: boolean | undefined;
+}
+
+export const BookingChannelsSettingsCard: React.FC<BookingChannelsSettingsCardProps> = ({
+	primaryAction = true,
+}) => {
 	const activeClinicId = useAppStore(
 		(s) =>
 			s.activeClinicId ||
@@ -315,7 +321,7 @@ export const BookingChannelsSettingsCard: React.FC = () => {
 				<div className="flex flex-wrap items-center gap-2">
 					<DenteButton
 						type="button"
-						variant="secondary"
+						variant={primaryAction ? "primary" : "secondary"}
 						size="sm"
 						loading={busyKey === "save"}
 						onClick={handleSaveChannel}

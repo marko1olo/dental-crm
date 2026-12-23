@@ -1,7 +1,7 @@
 import { CheckCircle2, ChevronDown, Globe, MessageCircle, RefreshCw, Send, Smartphone } from "lucide-react";
 import React, { useCallback, useEffect, useState } from "react";
 import { showToast } from "../../../../components/GlobalToast";
-import { DenteBadge, DenteButton, DenteCard, DenteStatusBanner } from "../../../../components/ui";
+import { DenteBadge, DenteButton, DenteStatusBanner } from "../../../../components/ui";
 import {
 	ConnectionTesterCard,
 	type CanonicalTesterTarget,
@@ -74,18 +74,18 @@ export const IntegrationsOverviewGrid: React.FC<IntegrationsOverviewGridProps> =
 	const configuredCount = channels.filter((c) => c.configured || c.connected).length;
 
 	return (
-		<div className="space-y-3" data-testid="integrations-overview-grid">
-			<DenteCard padding="sm">
+		<div className="space-y-2" data-testid="integrations-overview-grid">
+			<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2">
 				<div className="flex flex-wrap items-center justify-between gap-2">
-					<div className="min-w-0">
-						<h3 className="text-sm font-semibold text-[var(--ink)] m-0">
-							Каналы связи с пациентами ({configuredCount}/{channels.length})
-						</h3>
-						<p className="hidden sm:block text-xs text-[var(--ink-muted)] m-0 mt-0.5">
-							Единый центр подключения мессенджеров и уведомлений клиники.
-						</p>
+					<div className="flex items-center gap-2 min-w-0">
+						<span className="text-xs sm:text-sm font-semibold text-[var(--ink)] truncate">
+							Каналы связи с пациентами
+						</span>
+						<DenteBadge tone={configuredCount > 0 ? "success" : "neutral"}>
+							{configuredCount}/{channels.length}
+						</DenteBadge>
 					</div>
-					<div className="flex items-center gap-2 shrink-0">
+					<div className="flex items-center gap-1.5 shrink-0">
 						<DenteButton
 							type="button"
 							variant="secondary"
@@ -112,7 +112,7 @@ export const IntegrationsOverviewGrid: React.FC<IntegrationsOverviewGridProps> =
 				</div>
 
 				{errorText ? (
-					<div className="mt-3">
+					<div className="mt-2">
 						<DenteStatusBanner
 							tone="warning"
 							message="Статус каналов временно недоступен"
@@ -123,7 +123,7 @@ export const IntegrationsOverviewGrid: React.FC<IntegrationsOverviewGridProps> =
 					</div>
 				) : null}
 
-				<div className={isExpanded ? "space-y-3 pt-3 mt-3 border-t border-[var(--line)]" : "hidden"}>
+				<div className={isExpanded ? "space-y-3 pt-2.5 mt-2 border-t border-[var(--line)]" : "hidden"}>
 					<div className="dente-channel-grid">
 						{channels.map((ch) => {
 							const isActive = activeChannel === ch.id;
@@ -162,7 +162,7 @@ export const IntegrationsOverviewGrid: React.FC<IntegrationsOverviewGridProps> =
 
 					<ConnectionTesterCard target={target} compact />
 				</div>
-			</DenteCard>
+			</div>
 		</div>
 	);
 };

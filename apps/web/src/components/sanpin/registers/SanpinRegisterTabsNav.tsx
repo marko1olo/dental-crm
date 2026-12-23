@@ -31,6 +31,7 @@ export const SanpinRegisterTabsNav: React.FC<SanpinRegisterTabsNavProps> = ({
 							size="sm"
 							onClick={() => onSelectTab(tab.id)}
 							data-testid={`tab-${tab.id}-btn`}
+							title={tab.label}
 							leftIcon={<Icon className={`w-4 h-4 ${isActive ? "text-[var(--primary)]" : ""}`} />}
 							className={`sanpin-tab-btn shrink-0 ${
 								isActive
@@ -38,8 +39,7 @@ export const SanpinRegisterTabsNav: React.FC<SanpinRegisterTabsNavProps> = ({
 									: "text-[var(--ink-muted)]"
 							}`}
 						>
-							<span className="hidden sm:inline">{tab.label}</span>
-							<span className="inline sm:hidden">{tab.shortLabel}</span>
+							<span>{tab.shortLabel}</span>
 						</DenteButton>
 					);
 				})}

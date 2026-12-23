@@ -159,15 +159,17 @@ export const SupplyForecastSection: React.FC<SupplyForecastSectionProps> = ({
 							Сформировать заказы по дефициту
 						</DenteButton>
 					) : null}
-					<DenteButton
-						variant="ghost"
-						size="sm"
-						onClick={onToggleOnlyDeficit}
-						clinicalAutonomy={true}
-						data-testid="supply-forecast-filter-toggle"
-					>
-						{onlyDeficit ? "Показать весь расчёт" : "Только дефицит"}
-					</DenteButton>
+					{!(items.length === 0 && onlyDeficit) ? (
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							onClick={onToggleOnlyDeficit}
+							clinicalAutonomy={true}
+							data-testid="supply-forecast-filter-toggle"
+						>
+							{onlyDeficit ? "Показать весь расчёт" : "Только дефицит"}
+						</DenteButton>
+					) : null}
 				</div>
 			</div>
 

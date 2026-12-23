@@ -19,7 +19,7 @@ export function Register({ onSuccess, onSwitchToLogin, onSwitchToDemoTour }: Reg
 					<Shield size={34} />
 				</div>
 				<h2 className="auth-logo-title">DENTE</h2>
-				<p className="auth-logo-subtitle">Быстрый старт за 30 секунд без пейволла</p>
+				<p className="auth-logo-subtitle">Запуск кабинета за минуту — бесплатно и без карты</p>
 			</div>
 
 			<RegisterScaleSelector scale={scale} onScaleChange={setScale} />

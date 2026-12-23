@@ -1,11 +1,13 @@
 import React, { Suspense, useMemo, useState } from "react";
 import type { Chair } from "@dental/shared";
+import { ArrowLeft } from "lucide-react";
 import { lazyWithRetry } from "../lib/lazyWithRetry.js";
-import { DenteModalLoadingFallback, DenteSkeleton } from "./ui/index.js";
+import { DenteButton, DenteModalLoadingFallback, DenteSelect, DenteSkeleton } from "./ui/index.js";
 import { useIsMobile } from "../hooks/useIsMobile.js";
 import { useClinicCapabilities } from "../hooks/useClinicCapabilities.js";
 import { useAppStore } from "../store/appStore.js";
 import { useInventoryLogic } from "./inventory/useInventoryLogic.js";
+import type { InventorySubTab } from "./inventory/useInventoryRules.js";
 import { InventoryTopToolbar } from "./inventory/InventoryTopToolbar.js";
 import { WarehousePackageWriteOffBar } from "./inventory/WarehousePackageWriteOffBar.js";
 import {
@@ -252,54 +254,105 @@ const InventoryViewInner: React.FC<InventoryViewProps> = ({
 		);
 	}
 
+	const MOBILE_SUBTAB_OPTIONS: readonly { readonly value: InventorySubTab; readonly label: string }[] = [
+		{ value: "inventory", label: "Остатки склада" },
+		{ value: "supply", label: "Закупки" },
+		{ value: "waybills", label: "Накладные" },
+		{ value: "audit", label: "Ревизия" },
+		{ value: "rules", label: "Нормы списания" },
+		{ value: "transfers", label: "Перемещения" },
+	];
+
+	const parseInventorySubTab = (val: string): InventorySubTab => {
+		if (
+			val === "inventory" ||
+			val === "supply" ||
+			val === "waybills" ||
+			val === "audit" ||
+			val === "rules" ||
+			val === "transfers"
+		) {
+			return val;
+		}
+		return "inventory";
+	};
+
 	return (
-		<div className="w-full h-full flex flex-col overflow-hidden bg-[var(--paper)] text-[var(--ink)]">
-			<InventoryTopToolbar
-				activeSubTab={activeSubTab}
-				setActiveSubTab={setActiveSubTab}
-				stockViewMode={stockViewMode}
-				setStockViewMode={setStockViewMode}
-				itemsCount={items.length}
-				rulesCount={rulesList.length}
-				totalItems={totalItems}
-				lowStockCount={lowStockCount}
-				totalValue={totalValue}
-				searchQuery={searchQuery}
-				setSearchQuery={setSearchQuery}
-				isQuickPackagesOpen={isQuickPackagesOpen}
-				setIsQuickPackagesOpen={setIsQuickPackagesOpen}
-				isWritingOffCarpules={isWritingOffCarpules}
-				handleQuickWriteoffCarpules={(options?: unknown) => {
-					type CarpuleOptions = NonNullable<Parameters<typeof handleQuickWriteoffCarpules>[0]>;
-					const isCarpuleOptions = (val: unknown): val is CarpuleOptions =>
-						Boolean(val && typeof val === "object");
-					return isCarpuleOptions(options)
-						? handleQuickWriteoffCarpules(options)
-						: handleQuickWriteoffCarpules();
-				}}
-				isOpsMenuOpen={isOpsMenuOpen}
-				setIsOpsMenuOpen={setIsOpsMenuOpen}
-				setIsAcceptanceWaybillsOpen={() => setIsInboundWaybillOpen(true)}
-				setIsWarehouseManagerOpen={() => setIsBatchWriteoffOpen(true)}
-				setIsMdlpScanningOpen={() => setIsMdlpScanningOpen(true)}
-				setIsClinicalWriteoffOpen={() => setIsBatchWriteoffOpen(true)}
-				setIsProcedureDeductionOpen={() => setIsBatchWriteoffOpen(true)}
-				setIsInventoryAuditOpen={setIsInventoryAuditOpen}
-				setIsMdlpDisposalOpen={() => setIsMdlpScanningOpen(true)}
-				onOpenShiftDeductionModal={() => setIsBatchWriteoffOpen(true)}
-				onOpenSterilizationCycleModal={() => setIsSterilizationCycleOpen(true)}
-				onOpenProtocolDeduction={() => setIsBatchWriteoffOpen(true)}
-				handleQuickWriteoffStandardKit={handleQuickWriteoffStandardKit}
-				handleQuickWriteoffAnestheticCarpule={handleQuickWriteoffAnestheticCarpule}
-				handleQuickWriteoffSterilizationKit={handleQuickWriteoffSterilizationKit}
-				handleQuickWriteoffVisitBundle={handleQuickWriteoffVisitBundle}
-				handleQuickWriteoffShiftBundle={handleQuickWriteoffShiftBundle}
-				setIsInboundInvoiceModalOpen={() => setIsInboundWaybillOpen(true)}
-				openAddModal={openAddModal}
-				selectedCategory={selectedCategory}
-				onSelectCategory={(catId) => setSelectedCategory(catId as InventoryCategoryFilter)}
-				categoryOptions={INVENTORY_CATEGORIES}
-			/>
+		<div className="w-full h-full flex flex-col overflow-hidden bg-[var(--paper)] text-[var(--ink)] max-w-full overflow-x-clip">
+			{isMobile ? (
+				<div
+					className="px-3 py-2 bg-[var(--paper)] border-b border-[var(--line)] flex items-center justify-between gap-2 shrink-0 w-full max-w-full overflow-x-clip"
+					data-testid="mobile-inventory-subtab-header"
+				>
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						onClick={() => setActiveSubTab("inventory")}
+						leftIcon={<ArrowLeft className="w-4 h-4 shrink-0" strokeWidth={1.75} />}
+						className="min-h-[44px] shrink-0 px-2"
+						data-testid="mobile-inventory-back-to-stock-btn"
+					>
+						Склад
+					</DenteButton>
+					<div className="flex-1 min-w-0 max-w-[230px]">
+						<DenteSelect
+							ariaLabel="Раздел склада"
+							value={activeSubTab}
+							onChange={(val) => setActiveSubTab(parseInventorySubTab(val))}
+							options={[...MOBILE_SUBTAB_OPTIONS]}
+							testId="mobile-inventory-subtab-select"
+						/>
+					</div>
+				</div>
+			) : (
+				<InventoryTopToolbar
+					activeSubTab={activeSubTab}
+					setActiveSubTab={setActiveSubTab}
+					stockViewMode={stockViewMode}
+					setStockViewMode={setStockViewMode}
+					itemsCount={items.length}
+					rulesCount={rulesList.length}
+					totalItems={totalItems}
+					lowStockCount={lowStockCount}
+					totalValue={totalValue}
+					searchQuery={searchQuery}
+					setSearchQuery={setSearchQuery}
+					isQuickPackagesOpen={isQuickPackagesOpen}
+					setIsQuickPackagesOpen={setIsQuickPackagesOpen}
+					isWritingOffCarpules={isWritingOffCarpules}
+					handleQuickWriteoffCarpules={(options?: unknown) => {
+						type CarpuleOptions = NonNullable<Parameters<typeof handleQuickWriteoffCarpules>[0]>;
+						const isCarpuleOptions = (val: unknown): val is CarpuleOptions =>
+							Boolean(val && typeof val === "object");
+						return isCarpuleOptions(options)
+							? handleQuickWriteoffCarpules(options)
+							: handleQuickWriteoffCarpules();
+					}}
+					isOpsMenuOpen={isOpsMenuOpen}
+					setIsOpsMenuOpen={setIsOpsMenuOpen}
+					setIsAcceptanceWaybillsOpen={() => setIsInboundWaybillOpen(true)}
+					setIsWarehouseManagerOpen={() => setIsBatchWriteoffOpen(true)}
+					setIsMdlpScanningOpen={() => setIsMdlpScanningOpen(true)}
+					setIsClinicalWriteoffOpen={() => setIsBatchWriteoffOpen(true)}
+					setIsProcedureDeductionOpen={() => setIsBatchWriteoffOpen(true)}
+					setIsInventoryAuditOpen={setIsInventoryAuditOpen}
+					setIsMdlpDisposalOpen={() => setIsMdlpScanningOpen(true)}
+					onOpenShiftDeductionModal={() => setIsBatchWriteoffOpen(true)}
+					onOpenSterilizationCycleModal={() => setIsSterilizationCycleOpen(true)}
+					onOpenProtocolDeduction={() => setIsBatchWriteoffOpen(true)}
+					handleQuickWriteoffStandardKit={handleQuickWriteoffStandardKit}
+					handleQuickWriteoffAnestheticCarpule={handleQuickWriteoffAnestheticCarpule}
+					handleQuickWriteoffSterilizationKit={handleQuickWriteoffSterilizationKit}
+					handleQuickWriteoffVisitBundle={handleQuickWriteoffVisitBundle}
+					handleQuickWriteoffShiftBundle={handleQuickWriteoffShiftBundle}
+					setIsInboundInvoiceModalOpen={() => setIsInboundWaybillOpen(true)}
+					openAddModal={openAddModal}
+					selectedCategory={selectedCategory}
+					onSelectCategory={(catId) => setSelectedCategory(catId as InventoryCategoryFilter)}
+					categoryOptions={INVENTORY_CATEGORIES}
+				/>
+			)}
 
 			{activeSubTab === "inventory" && locationScopeBarElement}
 

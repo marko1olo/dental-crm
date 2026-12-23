@@ -124,19 +124,20 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 			size="xl"
 			testId="loyalty-studio-modal"
 		>
-			<div className="space-y-4">
+			<div className="space-y-3">
 				<DenteSegmented<typeof state.activeTab>
 					ariaLabel="Разделы программы лояльности"
-					className="max-sm:flex-wrap max-sm:overflow-visible max-sm:w-full"
+					size="sm"
+					className="w-full overflow-x-auto flex-nowrap dente-tabs-scroll"
 					value={state.activeTab}
 					onChange={state.setActiveTab}
 					options={[
-						{ value: "balance", label: "Баланс и бонусы", shortLabel: "Баланс", icon: <Sparkles className="w-4 h-4" strokeWidth={1.75} /> },
-						{ value: "abonements", label: "Абонементы", icon: <Layers className="w-4 h-4" strokeWidth={1.75} /> },
-						{ value: "family", label: "Семейный счет", shortLabel: "Семья", icon: <Users className="w-4 h-4" strokeWidth={1.75} /> },
-						{ value: "certificates", label: "Сертификаты", icon: <Gift className="w-4 h-4" strokeWidth={1.75} /> },
-						{ value: "referrals", label: "Приведи друга", shortLabel: "Друзья", icon: <Award className="w-4 h-4" strokeWidth={1.75} /> },
-						{ value: "history", label: "История операций", shortLabel: "История", icon: <FileText className="w-4 h-4" strokeWidth={1.75} /> },
+						{ value: "balance", label: "Бонусы", icon: <Sparkles className="hidden sm:inline w-4 h-4" strokeWidth={1.75} /> },
+						{ value: "abonements", label: "Абонементы", icon: <Layers className="hidden sm:inline w-4 h-4" strokeWidth={1.75} /> },
+						{ value: "family", label: "Семейный счет", shortLabel: "Семья", icon: <Users className="hidden sm:inline w-4 h-4" strokeWidth={1.75} /> },
+						{ value: "certificates", label: "Сертификаты", icon: <Gift className="hidden sm:inline w-4 h-4" strokeWidth={1.75} /> },
+						{ value: "referrals", label: "Рекомендации", shortLabel: "Друзья", icon: <Award className="hidden sm:inline w-4 h-4" strokeWidth={1.75} /> },
+						{ value: "history", label: "История", icon: <FileText className="hidden sm:inline w-4 h-4" strokeWidth={1.75} /> },
 					]}
 				/>
 
@@ -212,7 +213,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 							<div className="loyalty-toggle-row">
 								<div className="loyalty-toggle-label">
 									<span className="loyalty-toggle-title">Врачебная гарантия и скидка 100%</span>
-									<span className="loyalty-toggle-desc">Автономия врача: списание бонусов до 100% счета без блокировок</span>
+									<span className="loyalty-toggle-desc">Разрешить списание бонусов до 100% суммы счёта</span>
 								</div>
 								<DenteCheckbox
 									checked={state.isDoctorOverride}
@@ -237,7 +238,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 										size="sm"
 										onClick={() => state.setRequestedPointsRub(amt)}
 									>
-										{amt} ₽
+										{formatKopecksHumanRu(rublesToKopecks(amt))}
 									</DenteButton>
 								))}
 								<DenteButton
@@ -268,7 +269,9 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 								<div className="loyalty-fiscal-row">
 									<span>Оплата бонусами (Чек кассы):</span>
 									<span className="text-[var(--primary)] font-semibold font-mono tabular-nums">
-										-{formatKopecksHumanRu(state.redemption.actualRedeemedPointsKop)}
+										{state.redemption.actualRedeemedPointsKop > 0
+											? `−${formatKopecksHumanRu(state.redemption.actualRedeemedPointsKop)}`
+											: formatKopecksHumanRu(0)}
 									</span>
 								</div>
 								<div className="loyalty-fiscal-row total">
