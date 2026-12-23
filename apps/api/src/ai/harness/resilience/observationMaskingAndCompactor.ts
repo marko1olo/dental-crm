@@ -455,7 +455,32 @@ export function maskOldToolObservations(
 			: 0;
 
 	let maskedCount = 0;
+	let lastUserIdx = -1;
+	for (let i = messages.length - 1; i >= 0; i--) {
+		if (messages[i]?.role === "user") {
+			lastUserIdx = i;
+			break;
+		}
+	}
+
 	const out: AgentRouterChatMessage[] = messages.map((msg, idx) => {
+		// Strip bulky reasoning_content from completed earlier user turns (DeepSeek R1/V4 spec:
+		// reasoning_content is only needed inside the active current user turn, never prior turns).
+		if (
+			msg.role === "assistant" &&
+			lastUserIdx > 0 &&
+			idx < lastUserIdx &&
+			"reasoning_content" in msg &&
+			msg.reasoning_content !== undefined
+		) {
+			const stripped: AgentRouterChatMessage = { role: msg.role };
+			if (msg.content !== undefined) stripped.content = msg.content;
+			if (msg.name !== undefined) stripped.name = msg.name;
+			if (msg.tool_call_id !== undefined) stripped.tool_call_id = msg.tool_call_id;
+			if (msg.tool_calls !== undefined) stripped.tool_calls = msg.tool_calls;
+			return stripped;
+		}
+
 		if (
 			msg.role !== "tool" ||
 			idx >= keepFromIndex ||

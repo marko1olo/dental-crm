@@ -152,6 +152,7 @@ export const agentChatBodySchema = z
 		interactionMode: z.enum(["agent", "chat"]).optional().default("agent"),
 		maskPhiData: z.boolean().optional(),
 		enableAutoCompaction: z.boolean().optional(),
+		forceCompact: z.boolean().optional(),
 		compactThresholdTokens: z.number().int().positive().optional(),
 		slidingWindowRetainedTurns: z.number().int().positive().optional(),
 		initialSummary: z.string().optional(),
@@ -1156,10 +1157,43 @@ export async function registerAgentChatRoutes(
 			}
 
 			const persistAssistantOutcome = async (
-				outcome: { text?: string | undefined; toolCalls?: ReadonlyArray<{ tool: string; args: Record<string, unknown>; result: unknown }> | undefined; iterations?: number | undefined } | undefined,
+				outcome:
+					| {
+							text?: string | undefined;
+							toolCalls?:
+								| ReadonlyArray<{ tool: string; args: Record<string, unknown>; result: unknown }>
+								| undefined;
+							iterations?: number | undefined;
+							compacted?: boolean | undefined;
+							summary?: string | undefined;
+					  }
+					| undefined,
 				modeLabel: "SSE" | "JSON",
 			): Promise<void> => {
 				if (!effectiveSessionId || !outcome) return;
+				if (outcome.compacted && typeof outcome.summary === "string" && outcome.summary.trim().length > 0) {
+					try {
+						await runWriteTx(async (tx) => {
+							await tx
+								.update(copilotSessions)
+								.set({
+									summary: outcome.summary?.trim() ?? null,
+									updatedAt: new Date(),
+								})
+								.where(
+									and(
+										eq(copilotSessions.id, effectiveSessionId),
+										eq(copilotSessions.organizationId, organizationId),
+									),
+								);
+						});
+					} catch (summaryErr: unknown) {
+						request.log.warn(
+							{ err: summaryErr, targetSessionId: effectiveSessionId },
+							`[agentChatRoutes] Failed to persist compacted session summary (${modeLabel})`,
+						);
+					}
+				}
 				const toolCalls = outcome.toolCalls ?? [];
 				const trimmedText = typeof outcome.text === "string" ? outcome.text.trim() : "";
 				if (!trimmedText && toolCalls.length === 0) return;
@@ -1246,6 +1280,7 @@ export async function registerAgentChatRoutes(
 						interactionMode: body.interactionMode ?? "agent",
 						maskPhiData: effectiveMaskPhiData,
 						enableAutoCompaction: body.enableAutoCompaction,
+						forceCompact: body.forceCompact,
 						compactThresholdTokens: body.compactThresholdTokens,
 						slidingWindowRetainedTurns: body.slidingWindowRetainedTurns,
 						initialSummary: effectiveInitialSummary,
@@ -1448,6 +1483,7 @@ export async function registerAgentChatRoutes(
 					interactionMode: body.interactionMode ?? "agent",
 					maskPhiData: effectiveMaskPhiData,
 					enableAutoCompaction: body.enableAutoCompaction,
+					forceCompact: body.forceCompact,
 					compactThresholdTokens: body.compactThresholdTokens,
 					slidingWindowRetainedTurns: body.slidingWindowRetainedTurns,
 					initialSummary: effectiveInitialSummary,
@@ -1551,6 +1587,7 @@ export async function registerAgentChatRoutes(
 					iterations: result.iterations,
 					runtimeMode,
 					compacted: result.compacted,
+					...(result.compactionTier ? { compactionTier: result.compactionTier } : {}),
 					summary: result.summary,
 					tokenUsage: result.tokenUsage,
 				});

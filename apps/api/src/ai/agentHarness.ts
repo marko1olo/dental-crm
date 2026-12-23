@@ -11,6 +11,7 @@
 
 export {
 	MAX_REACT_ITERATIONS,
+	type AgentHarnessTokenUsage,
 	type AgentHarnessEventToken,
 	type AgentHarnessEventReasoning,
 	type AgentHarnessEventToolStart,

@@ -5,7 +5,7 @@
 
 import {
 	estimateConversationTokens,
-	getModelContextSpec,
+	resolveEffectiveContextBudget,
 	type ChatMessageLike,
 } from "../tokenCounter.js";
 
@@ -45,6 +45,31 @@ export interface TokenCompactorOptions {
 	 * Model identifier used to resolve default thresholds.
 	 */
 	readonly model?: string | undefined;
+
+	/**
+	 * Optional explicit context limit override (working ceiling capped at model contextLimit).
+	 */
+	readonly contextLimitTokens?: number | undefined;
+
+	/**
+	 * Frozen tool schemas overhead in tokens (counted toward effective prompt tokens).
+	 */
+	readonly toolsTokens?: number | undefined;
+
+	/**
+	 * Reserved completion tokens overhead (counted toward effective prompt tokens).
+	 */
+	readonly outputReserveTokens?: number | undefined;
+
+	/**
+	 * Force compaction even when below token threshold (e.g. manual `/compact` or reactive overflow).
+	 */
+	readonly forceCompact?: boolean | undefined;
+
+	/**
+	 * Immutable `[SAFETY_ANCHOR]` block pinned permanently at the top of the summary.
+	 */
+	readonly safetyAnchorBlock?: string | null | undefined;
 
 	/**
 	 * Optional existing previous summary.
@@ -142,7 +167,8 @@ export const DEFAULT_COMPACTOR_RETAINED_RECENT_MESSAGES = 6;
 export const DEFAULT_MAX_SUMMARY_LENGTH = 2500;
 
 /**
- * Checks if the message history exceeds the token threshold requiring auto-compaction.
+ * Checks if the message history exceeds the effective token threshold requiring auto-compaction.
+ * Accounts for `toolsTokens`, `outputReserveTokens`, `model`, and `contextLimitTokens`.
  */
 export function shouldCompactContext(
 	messages: ChatMessageLike[],
@@ -152,11 +178,25 @@ export function shouldCompactContext(
 		return false;
 	}
 
-	const spec = getModelContextSpec(options?.model);
-	const threshold = options?.thresholdTokens ?? spec.defaultCompactThreshold;
-	const currentTokens = estimateConversationTokens(messages);
+	if (options?.forceCompact === true) {
+		return true;
+	}
 
-	return currentTokens >= threshold;
+	const hasExplicitOverhead =
+		options?.toolsTokens !== undefined || options?.outputReserveTokens !== undefined;
+	const budget = resolveEffectiveContextBudget({
+		model: options?.model,
+		contextLimitTokens: options?.contextLimitTokens,
+		compactThresholdTokens: options?.thresholdTokens,
+		toolsTokens: options?.toolsTokens,
+		outputReserveTokens: hasExplicitOverhead ? options?.outputReserveTokens : 0,
+	});
+	const effectiveTokens =
+		estimateConversationTokens(messages) +
+		budget.toolsTokens +
+		(hasExplicitOverhead ? budget.outputReserveTokens : 0);
+
+	return effectiveTokens >= budget.tier2ThresholdTokens;
 }
 
 /**
@@ -286,8 +326,8 @@ export function extractEntitiesFromDialogue(text: string): ClinicalEntitiesExtra
 		complaints: complaints.slice(0, 5),
 		diagnoses: diagnoses.slice(0, 5),
 		procedures: procedures.slice(0, 5),
-		financials: Array.from(new Set(financials)).slice(0, 5),
-		workstationFiles: Array.from(new Set(workstationFiles)).slice(0, 5),
+		financials: Array.from(new Set(financials)).slice(0, 12),
+		workstationFiles: Array.from(new Set(workstationFiles)).slice(0, 8),
 		workstationApps: Array.from(new Set(workstationApps)),
 		allergies: Array.from(new Set(allergies)),
 		somaticRisks: Array.from(new Set(somaticRisks)),

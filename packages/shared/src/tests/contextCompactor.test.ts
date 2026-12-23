@@ -18,11 +18,13 @@ import {
 } from "../ai/contextCompactor.js";
 import {
 	buildTokenUsageReport,
+	computeContextFillPct,
 	estimateConversationTokens,
 	estimateMessageTokens,
 	estimateTextTokens,
 	estimateToolCallTokens,
 	getModelContextSpec,
+	resolveEffectiveContextBudget,
 } from "../ai/tokenCounter.js";
 
 describe("contextCompactor — Token Counter & Context Compaction Suite", () => {
@@ -70,10 +72,57 @@ describe("contextCompactor — Token Counter & Context Compaction Suite", () => 
 			assert.ok(tokens >= 10 && tokens <= 25, `Expected 10-25 tokens, got ${tokens}`);
 		});
 
-		it("getModelContextSpec returns default specs and compact thresholds (75%)", () => {
+		it("getModelContextSpec returns 2026 model context limits, working budgets, and 82% compaction thresholds", () => {
 			const defaultSpec = getModelContextSpec();
-			assert.ok(defaultSpec.contextLimit >= 64000);
-			assert.equal(defaultSpec.defaultCompactThreshold, Math.floor(defaultSpec.contextLimit * 0.75));
+			assert.equal(defaultSpec.contextLimit, 64_000);
+			assert.equal(defaultSpec.workingContextBudget, 48_000);
+			assert.equal(defaultSpec.defaultCompactThreshold, Math.floor(defaultSpec.workingContextBudget * 0.82));
+
+			const deepseekV4 = getModelContextSpec("deepseek-v4.1-flash");
+			assert.equal(deepseekV4.contextLimit, 1_000_000);
+			assert.equal(deepseekV4.workingContextBudget, 160_000);
+
+			const gemini4 = getModelContextSpec("gemini-4-carbon");
+			assert.equal(gemini4.contextLimit, 1_000_000);
+			assert.equal(gemini4.workingContextBudget, 160_000);
+
+			const claude56 = getModelContextSpec("claude-5.6-sonnet");
+			assert.equal(claude56.contextLimit, 1_000_000);
+			assert.equal(claude56.workingContextBudget, 160_000);
+
+			const haiku55 = getModelContextSpec("claude-5.5-haiku");
+			assert.equal(haiku55.contextLimit, 1_000_000);
+			assert.equal(haiku55.workingContextBudget, 96_000);
+
+			const gpt6 = getModelContextSpec("gpt-6");
+			assert.equal(gpt6.contextLimit, 1_000_000);
+			assert.equal(gpt6.workingContextBudget, 160_000);
+
+			const qwen4 = getModelContextSpec("qwen4-max");
+			assert.equal(qwen4.contextLimit, 1_000_000);
+			assert.equal(qwen4.workingContextBudget, 160_000);
+
+			const yandex5 = getModelContextSpec("yandexgpt-5");
+			assert.equal(yandex5.contextLimit, 32_000);
+			assert.equal(yandex5.workingContextBudget, 24_000);
+
+			const ollama = getModelContextSpec("ollama");
+			assert.equal(ollama.contextLimit, 32_000);
+			assert.equal(ollama.workingContextBudget, 24_000);
+
+			const effective32k = resolveEffectiveContextBudget({
+				model: "deepseek-v4.1-flash",
+				contextLimitTokens: 32_000,
+				toolsTokens: 4_500,
+			});
+			assert.equal(effective32k.workingContextBudget, 32_000);
+			assert.equal(effective32k.tier2ThresholdTokens, Math.floor(32_000 * 0.82));
+			assert.ok(effective32k.tier2ThresholdTokens < 32_000, "Tier-2 threshold must NEVER be 100%");
+			assert.equal(
+				effective32k.tier2HistoryTokenLimit,
+				effective32k.tier2ThresholdTokens - 4_500 - effective32k.outputReserveTokens,
+			);
+			assert.equal(computeContextFillPct(16_000, 32_000), 50);
 		});
 
 		it("buildTokenUsageReport calculates honest metrics from provider usage metadata", () => {
@@ -242,6 +291,84 @@ describe("contextCompactor — Token Counter & Context Compaction Suite", () => 
 			assert.ok(!summary.includes("043/у"), "Zero 043/у bureaucratic slang");
 			assert.ok(!summary.includes("804н"), "Zero 804н bureaucratic slang");
 			assert.ok(!summary.includes("ФФД 1.2"), "Zero ФФД 1.2 slang in human summary");
+		});
+
+		it("P0 Regression: buildExecutiveSummaryBlock at 15,000 chars with maxSummaryChars=2500 permanently pins [SAFETY_ANCHOR], FDI teeth, ICD-10, and financials", () => {
+			const safetyAnchor =
+				"[SAFETY_ANCHOR] patientId=pat-777 | visitId=vis-999 | allergies=Пенициллин | FDI=16,26,36,46 | amounts=totalKopecks=1450000";
+			const olderMessages: ChatMessageLike[] = [
+				{
+					role: "user",
+					content:
+						"Зуб 16 и зуб 26 кариес K02.1, зуб 36 пульпит K04.0, зуб 46 периодонтит K04.5. Стоимость 14 500 руб. Файл C:\\Clinic\\scan_36.dcm в Romexis.",
+				},
+				...Array.from({ length: 90 }, (_, idx) => ({
+					role: (idx % 2 === 0 ? "user" : "assistant") as "user" | "assistant",
+					content: `Длинный этап обсуждения визита номер ${idx + 1}: уточнение деталей записи, перенос времени и организационные комментарии клиники. `.repeat(2),
+				})),
+			];
+
+			const rawLength = olderMessages.map((m) => m.content || "").join("\n").length;
+			assert.ok(rawLength >= 15_000, `Expected >= 15,000 chars input, got ${rawLength}`);
+
+			const summary = buildExecutiveSummaryBlock(olderMessages, null, 2_500, {
+				safetyAnchorBlock: safetyAnchor,
+			});
+
+			assert.ok(summary.length <= 2_500, `Summary overflowed maxSummaryChars: ${summary.length}`);
+			assert.ok(summary.startsWith(safetyAnchor), "SafetyAnchor MUST be pinned at the very start");
+			assert.ok(summary.includes("[Клинические и системные данные сессии]:"), "Clinical header MUST remain pinned");
+			assert.ok(summary.includes("#16") && summary.includes("#26") && summary.includes("#36") && summary.includes("#46"), "All FDI teeth MUST survive overflow");
+			assert.ok(summary.includes("K02.1") && summary.includes("K04.0") && summary.includes("K04.5"), "All ICD-10 codes MUST survive overflow");
+			assert.ok(summary.includes("14 500 руб"), "Financial amounts MUST survive overflow");
+			assert.ok(summary.includes("этап обсуждения визита номер 90"), "Most recent chronology tail MUST be preserved over oldest turns");
+			assert.equal(summary.includes("этап обсуждения визита номер 1:"), false, "Oldest chronology turns MUST be trimmed first");
+		});
+
+		it("P0 Regression: findCleanTurnCutIndex NEVER splits assistant.tool_calls from tool results in a 1-user + 10-step ReAct chain", () => {
+			const messages: ChatMessageLike[] = [
+				{ role: "user", content: "Проведи полную диагностику и подготовь смету" },
+			];
+			for (let step = 1; step <= 10; step++) {
+				messages.push({
+					role: "assistant",
+					content: null,
+					tool_calls: [
+						{
+							id: `call_step_${step}`,
+							type: "function",
+							function: { name: "get_patient_emr_and_odontogram", arguments: `{"step":${step}}` },
+						},
+					],
+				});
+				messages.push({
+					role: "tool",
+					tool_call_id: `call_step_${step}`,
+					content: JSON.stringify({ ok: true, step, note: "x".repeat(400) }),
+				});
+			}
+
+			for (let target = 1; target < messages.length; target++) {
+				const cutIndex = findCleanTurnCutIndex(messages, target);
+				assert.ok(cutIndex > 0 && cutIndex < messages.length, `Expected clean internal cut for target=${target}, got ${cutIndex}`);
+				assert.notEqual(
+					messages[cutIndex]?.role,
+					"tool",
+					`hotSlice[0] at cutIndex=${cutIndex} (target=${target}) MUST NEVER be role:tool`,
+				);
+				assert.equal(
+					messages[cutIndex]?.role,
+					"assistant",
+					`Expected clean assistant boundary in single-user ReAct chain at target=${target}`,
+				);
+			}
+
+			const compacted = compactConversationHistory(
+				[{ role: "system", content: "STATIC_SYS" }, ...messages],
+				{ thresholdTokens: 100, retainedRecentTurns: 4 },
+			);
+			assert.equal(compacted.compacted, true);
+			assert.notEqual(compacted.hotMessages[0]?.role, "tool", "Hot slice must NEVER start with orphaned tool");
 		});
 	});
 

@@ -33,34 +33,38 @@ import {
 	normalizeToolName,
 } from "../dentalTools.js";
 import {
-	compactConversationHistory,
-	shouldCompactContext,
-	type TokenCompactorOptions,
-} from "../contextCompactor.js";
-import {
+	computeContextFillPct,
 	estimateConversationTokens,
 	estimateTextTokens,
+	resolveEffectiveContextBudget,
 } from "../tokenCounter.js";
 import {
 	type AgentHarnessEvent,
 	type AgentHarnessParams,
 	type AgentHarnessResult,
+	type AgentHarnessTokenUsage,
 	MAX_REACT_ITERATIONS,
 } from "./harnessTypes.js";
 import {
 	buildCompactStaticPrefix,
 	findCrmActionSpec,
 	getFrozenCoreTools,
+	measurePrefixBudget,
 } from "./discovery/index.js";
 import {
+	type CompactionTier,
 	DoomLoopDetector,
 	type ExecutableToolCall,
+	type ObservationMaskingHysteresisOptions,
 	StreamingDsmlLeakGuard,
 	detectDsmlOrMarkupToolLeak,
 	executeToolCallsWithConcurrency,
-	extractSafetyAnchor,
-	maskOldToolObservations,
+	injectInitialSummaryIfNeeded,
+	isContextLengthExceededError,
+	isManualCompactCommand,
 	redactPreviewPii,
+	runObservationMaskingWithHysteresis,
+	runStructuredCompactionPass,
 	sanitizeMessagesForProvider,
 } from "./resilience/index.js";
 import { buildSplitAgentSystemPrompt } from "./systemPromptBuilder.js";
@@ -489,47 +493,84 @@ function restoreRecordUnknown(
 	return isPlainRecord(restored) ? restored : {};
 }
 
-function runContextCompactionPass(
+async function runContextCompactionPass(
 	history: AgentRouterChatMessage[],
+	leadingSystemCount: number,
 	currentSummary: string,
 	params: Pick<
 		AgentHarnessParams,
 		| "contextLimitTokens"
 		| "compactThresholdTokens"
 		| "slidingWindowRetainedTurns"
+		| "forceCompact"
+		| "summarizeWithLlm"
+		| "knownPiiNames"
+		| "signal"
 		| "onEvent"
 	>,
+	meta: {
+		readonly model?: string | undefined;
+		readonly toolsTokens: number;
+		readonly organizationId?: string | undefined;
+		readonly userId?: string | undefined;
+		readonly forceCompact?: boolean | undefined;
+		readonly emergencyOverflow?: boolean | undefined;
+	},
 	privacySession: AiPrivacySession | null,
-): { compacted: boolean; history: AgentRouterChatMessage[]; summary: string } {
-	const compactorOpts: TokenCompactorOptions = {
-		...(params.contextLimitTokens !== undefined ||
-		params.compactThresholdTokens !== undefined
-			? { thresholdTokens: params.contextLimitTokens ?? params.compactThresholdTokens }
-			: {}),
-		...(params.slidingWindowRetainedTurns !== undefined
-			? { retainedRecentTurns: params.slidingWindowRetainedTurns }
-			: {}),
-		previousSummary: currentSummary,
-	};
+	emitEvent?: ((event: AgentHarnessEvent) => void) | undefined,
+): Promise<{
+	compacted: boolean;
+	tier?: CompactionTier | undefined;
+	history: AgentRouterChatMessage[];
+	summary: string;
+	beforeTokens: number;
+	afterTokens: number;
+	tokensSaved: number;
+	workingContextBudgetTokens: number;
+	contextFillPct: number;
+}> {
+	const compactResult = await runStructuredCompactionPass({
+		history,
+		leadingSystemCount,
+		currentSummary,
+		model: meta.model,
+		contextLimitTokens: params.contextLimitTokens,
+		compactThresholdTokens: params.compactThresholdTokens,
+		toolsTokens: meta.toolsTokens,
+		retainedRecentTurns: params.slidingWindowRetainedTurns,
+		forceCompact: meta.forceCompact ?? params.forceCompact,
+		emergencyOverflow: meta.emergencyOverflow,
+		organizationId: meta.organizationId,
+		userId: meta.userId,
+		signal: params.signal,
+		alreadyPhiSanitized: privacySession !== null,
+		knownPiiNames: params.knownPiiNames,
+		summarizeWithLlm: params.summarizeWithLlm,
+	});
 
-	if (!shouldCompactContext(history, compactorOpts)) {
-		return { compacted: false, history, summary: currentSummary };
-	}
-
-	const compactResult = compactConversationHistory(history, compactorOpts);
 	if (!compactResult.compacted) {
-		return { compacted: false, history, summary: currentSummary };
+		return {
+			compacted: false,
+			history,
+			summary: currentSummary,
+			beforeTokens: compactResult.beforeTokens,
+			afterTokens: compactResult.afterTokens,
+			tokensSaved: 0,
+			workingContextBudgetTokens: compactResult.workingContextBudgetTokens,
+			contextFillPct: compactResult.contextFillPct,
+		};
 	}
 
 	const nextSummary = privacySession
 		? privacySession.sanitizeText(compactResult.summary)
 		: compactResult.summary;
-	const compactedMessages = compactResult.compactedMessages;
+	const compactedMessages = compactResult.history;
 	const nextHistory = privacySession
 		? compactedMessages.map((msg) => scrubChatMessageWithSession(privacySession, msg))
 		: compactedMessages;
 
-	params.onEvent?.({
+	const emitTarget = emitEvent ?? params.onEvent;
+	emitTarget?.({
 		type: "compact_triggered",
 		beforeTokens: compactResult.beforeTokens,
 		afterTokens: compactResult.afterTokens,
@@ -537,66 +578,50 @@ function runContextCompactionPass(
 		prunedToolOutputsCount: compactResult.prunedToolOutputsCount,
 		compressedMessagesCount: compactResult.compressedMessagesCount,
 		summary: nextSummary,
+		...(compactResult.tier ? { compactionTier: compactResult.tier } : {}),
+		workingContextBudgetTokens: compactResult.workingContextBudgetTokens,
+		contextFillPct: compactResult.contextFillPct,
 	});
 
-	return { compacted: true, history: nextHistory, summary: nextSummary };
+	return {
+		compacted: true,
+		...(compactResult.tier ? { tier: compactResult.tier } : {}),
+		history: nextHistory,
+		summary: nextSummary,
+		beforeTokens: compactResult.beforeTokens,
+		afterTokens: compactResult.afterTokens,
+		tokensSaved: compactResult.tokensSaved,
+		workingContextBudgetTokens: compactResult.workingContextBudgetTokens,
+		contextFillPct: compactResult.contextFillPct,
+	};
 }
 
+/**
+ * Tier-1 Batch Observation Masking with KV-Cache hysteresis.
+ * When `options` is provided, uses hysteresis (`>= 65%` budget or `>= 6` heavy old tools) so the
+ * prompt prefix remains byte-identical across turns and never churns KV-cache.
+ * When called directly without options (legacy unit tests), preserves safe single-pass masking
+ * with `keepLastTurns: 2` and `maxUnmaskedToolChars: 600` (and zero `[SAFETY_ANCHOR]` churn).
+ */
 export function applyObservationMaskingPass(
 	history: AgentRouterChatMessage[],
 	leadingSystemCount: number,
+	options?: ObservationMaskingHysteresisOptions,
 ): AgentRouterChatMessage[] {
-	if (history.length <= leadingSystemCount + 3) {
-		return history;
-	}
-	const systemHead = history.slice(0, leadingSystemCount);
-	const body = history.slice(leadingSystemCount);
-	const isSafetyAnchorMsg = (msg: AgentRouterChatMessage): boolean =>
-		msg.role === "system" &&
-		typeof msg.content === "string" &&
-		msg.content.trimStart().startsWith("[SAFETY_ANCHOR]");
-	const existingAnchors = body.filter(isSafetyAnchorMsg);
-	const bodyWithoutAnchor =
-		existingAnchors.length > 0 ? body.filter((msg) => !isSafetyAnchorMsg(msg)) : body;
-
-	// Extract safety facts INCLUDING prior [SAFETY_ANCHOR] so facts from already-masked turns are never lost!
-	const seedAnchor =
-		existingAnchors.length > 0 ? extractSafetyAnchor(existingAnchors) : undefined;
-	const masked = maskOldToolObservations(bodyWithoutAnchor, {
-		keepLastTurns: 2,
-		maxUnmaskedToolChars: 600,
-		...(seedAnchor ? { seedAnchor } : {}),
-	});
-	const nextAnchor = masked.safetyAnchorBlock.trim();
-
-	// Keep KV-cache prefix byte-identical until observations are actually masked
-	if (masked.maskedCount === 0) {
-		const hasAlreadyMasked = bodyWithoutAnchor.some(
-			(msg) =>
-				msg.role === "tool" &&
-				typeof msg.content === "string" &&
-				msg.content.includes("[masked: call="),
-		);
-		if (!hasAlreadyMasked && existingAnchors.length === 0) {
-			return history;
-		}
-		if (
-			hasAlreadyMasked &&
-			existingAnchors.length === 1 &&
-			typeof existingAnchors[0]?.content === "string" &&
-			existingAnchors[0].content.trim() === nextAnchor
-		) {
-			return history;
-		}
-	}
-
-	const nextBody =
-		masked.maskedCount > 0 || existingAnchors.length > 0 || bodyWithoutAnchor.some((msg) => msg.role === "tool" && typeof msg.content === "string" && msg.content.includes("[masked: call="))
-			? nextAnchor
-				? insertDynamicContextBeforeLastUser(masked.messages, nextAnchor)
-				: masked.messages
-			: masked.messages;
-	return [...systemHead, ...nextBody];
+	const effectiveOptions: ObservationMaskingHysteresisOptions = options
+		? options
+		: {
+				keepLastTurns: 2,
+				maxUnmaskedToolChars: 600,
+				minHeavyToolOutputsForBatch: 1,
+				minHeavyToolCharsForBatch: 601,
+			};
+	const result = runObservationMaskingWithHysteresis(
+		history,
+		leadingSystemCount,
+		effectiveOptions,
+	);
+	return result.history;
 }
 
 function insertDynamicContextBeforeLastUser(
@@ -836,25 +861,47 @@ export async function runAgentHarness(
 	];
 
 	let hasCompacted = false;
+	let lastCompactionTier: CompactionTier | undefined;
 	let currentSummary =
 		privacySession && params.initialSummary
 			? privacySession.sanitizeText(params.initialSummary)
 			: params.initialSummary || "";
-	let lastRecordedUsage: AgentHarnessResult["tokenUsage"] | undefined;
 
-	if (params.enableAutoCompaction !== false) {
-		const initialCompact = runContextCompactionPass(
-			history,
-			currentSummary,
-			params,
-			privacySession,
-		);
-		if (initialCompact.compacted) {
-			hasCompacted = true;
-			history = initialCompact.history;
-			currentSummary = initialCompact.summary;
-		}
+	// Preserve persisted summary across HTTP turns right after frozenStaticPrefix (without duplicating it)
+	if (currentSummary.trim()) {
+		history = injectInitialSummaryIfNeeded(history, leadingSystemCount, currentSummary);
 	}
+
+	const resolveInitialRoutingModel = (): string | undefined => {
+		try {
+			return routeClinicalTask({
+				messages: effectiveMessages,
+				speedMode: params.speedMode,
+				doctorSpecialization: params.doctorSpecialization,
+				modelRoutingMode: params.modelRoutingMode,
+				byokProvider: params.byokProvider,
+				byokApiKey: params.byokApiKey,
+				byokModel: params.byokModel,
+				byokBaseUrl: params.byokBaseUrl,
+			}).model;
+		} catch (routeErr: unknown) {
+			logger.debug(
+				{ err: safeLogError(routeErr) },
+				"[sessionLifecycle] Deferred initial routing model resolution until ReAct loop",
+			);
+			return params.byokModel;
+		}
+	};
+
+	const initialRoutingModel = resolveInitialRoutingModel();
+	const frozenToolsTokenOverhead =
+		interactionMode === "chat" ? 0 : measurePrefixBudget(runtimeMode).frozenToolsTokens;
+
+	let cumulativePromptTokens = 0;
+	let cumulativeCompletionTokens = 0;
+	let cumulativeCachedPromptTokens = 0;
+	let lastTurnPromptTokens = 0;
+	let lastRecordedUsage: AgentHarnessTokenUsage | undefined;
 
 	const emitHarnessEvent = onEvent
 		? (event: AgentHarnessEvent): void => {
@@ -888,6 +935,94 @@ export async function runAgentHarness(
 			}
 		: undefined;
 
+	const isManualCompact =
+		params.forceCompact === true || isManualCompactCommand(effectiveMessages);
+	const isSlashCompactOnly = isManualCompactCommand(effectiveMessages);
+
+	if (isManualCompact) {
+		const manualCompact = await runContextCompactionPass(
+			history,
+			leadingSystemCount,
+			currentSummary,
+			params,
+			{
+				model: initialRoutingModel,
+				toolsTokens: frozenToolsTokenOverhead,
+				organizationId: effectiveToolContext.organizationId,
+				userId: effectiveToolContext.userId ?? effectiveToolContext.doctorId,
+				forceCompact: true,
+			},
+			privacySession,
+			emitHarnessEvent,
+		);
+		if (manualCompact.compacted) {
+			hasCompacted = true;
+			lastCompactionTier = manualCompact.tier;
+			history = manualCompact.history;
+			currentSummary = manualCompact.summary;
+		}
+
+		// Explicit `/compact` command returns an immediate Russian report without wasting an extra LLM chat turn
+		if (isSlashCompactOnly) {
+			const compactReportText = manualCompact.compacted
+				? `Диалог сжат: сохранены зубы FDI, суммы, план и открытые шаги (сэкономлено ${manualCompact.tokensSaved.toLocaleString("ru-RU")} токенов, заполнение окна ${manualCompact.contextFillPct}%).`
+				: "История диалога пока короткая — сжатие не требуется, весь контекст уже в активном окне.";
+			const usageForManual: AgentHarnessTokenUsage = {
+				promptTokens: manualCompact.afterTokens,
+				completionTokens: 0,
+				totalTokens: manualCompact.afterTokens,
+				estimatedPromptTokens: manualCompact.afterTokens,
+				lastTurnPromptTokens: manualCompact.afterTokens,
+				workingContextBudgetTokens: manualCompact.workingContextBudgetTokens,
+				contextFillPct: manualCompact.contextFillPct,
+				...(lastCompactionTier ? { compactionTier: lastCompactionTier } : {}),
+			};
+			emitHarnessEvent?.({ type: "token", text: compactReportText });
+			emitHarnessEvent?.({
+				type: "done",
+				text: compactReportText,
+				toolCallsCount: 0,
+				iterations: 0,
+				tokenUsage: usageForManual,
+				compacted: hasCompacted,
+				...(lastCompactionTier ? { compactionTier: lastCompactionTier } : {}),
+				plan: activePlan,
+			});
+			return {
+				text: compactReportText,
+				toolCalls: [],
+				iterations: 0,
+				undoBatchId: effectiveUndoBatchId,
+				compacted: hasCompacted,
+				...(lastCompactionTier ? { compactionTier: lastCompactionTier } : {}),
+				summary: currentSummary || undefined,
+				tokenUsage: usageForManual,
+				plan: activePlan,
+			};
+		}
+	} else if (params.enableAutoCompaction !== false) {
+		const initialCompact = await runContextCompactionPass(
+			history,
+			leadingSystemCount,
+			currentSummary,
+			params,
+			{
+				model: initialRoutingModel,
+				toolsTokens: frozenToolsTokenOverhead,
+				organizationId: effectiveToolContext.organizationId,
+				userId: effectiveToolContext.userId ?? effectiveToolContext.doctorId,
+			},
+			privacySession,
+			emitHarnessEvent,
+		);
+		if (initialCompact.compacted) {
+			hasCompacted = true;
+			lastCompactionTier = initialCompact.tier;
+			history = initialCompact.history;
+			currentSummary = initialCompact.summary;
+		}
+	}
+
 	const toolDispatcher = new ToolDispatcher(
 		effectiveToolContext,
 		Boolean(params.requireConfirmationForDestructive),
@@ -910,6 +1045,7 @@ export async function runAgentHarness(
 	let finalResponseText = "";
 	let malformedNativeRetried = false;
 	let lengthRetried = false;
+	let overflowRetried = false;
 	let finishReasonFallback: DeterministicReportReason | null = null;
 	const seenConfirmationCalls = new Set<string>();
 
@@ -949,22 +1085,8 @@ export async function runAgentHarness(
 
 		iteration++;
 
-		if (params.enableAutoCompaction !== false) {
-			history = applyObservationMaskingPass(history, leadingSystemCount);
-			if (iteration > 1) {
-				const midCompact = runContextCompactionPass(
-					history,
-					currentSummary,
-					params,
-					privacySession,
-				);
-				if (midCompact.compacted) {
-					hasCompacted = true;
-					history = midCompact.history;
-					currentSummary = midCompact.summary;
-				}
-			}
-		}
+		let streamEmittedTokens = false;
+		let activeModelForTurn: string | undefined = previousRoutingModel ?? initialRoutingModel;
 
 		try {
 			const routing = routeClinicalTask({
@@ -977,6 +1099,60 @@ export async function runAgentHarness(
 				byokModel: params.byokModel,
 				byokBaseUrl: params.byokBaseUrl,
 			});
+			activeModelForTurn = routing.model;
+
+			const turnBudget = resolveEffectiveContextBudget({
+				model: routing.model,
+				contextLimitTokens: params.contextLimitTokens,
+				compactThresholdTokens: params.compactThresholdTokens,
+				toolsTokens: frozenToolsTokenOverhead,
+			});
+
+			if (params.enableAutoCompaction !== false) {
+				const effectiveBeforeTurnTokens =
+					estimateConversationTokens(history) +
+					turnBudget.toolsTokens +
+					turnBudget.outputReserveTokens;
+				// Tier 1: Batch Observation Masking with KV-cache hysteresis (0 churn below threshold!)
+				const maskedPass = runObservationMaskingWithHysteresis(
+					history,
+					leadingSystemCount,
+					{
+						workingContextBudget: turnBudget.workingContextBudget,
+						effectivePromptTokens: effectiveBeforeTurnTokens,
+						keepLastTurns: 4,
+						maxUnmaskedToolChars: 800,
+					},
+				);
+				if (maskedPass.triggered) {
+					history = maskedPass.history;
+					if (!lastCompactionTier) {
+						lastCompactionTier = "observation_masking";
+					}
+				}
+				if (iteration > 1) {
+					const midCompact = await runContextCompactionPass(
+						history,
+						leadingSystemCount,
+						currentSummary,
+						params,
+						{
+							model: routing.model,
+							toolsTokens: frozenToolsTokenOverhead,
+							organizationId: effectiveToolContext.organizationId,
+							userId: effectiveToolContext.userId ?? effectiveToolContext.doctorId,
+						},
+						privacySession,
+						emitHarnessEvent,
+					);
+					if (midCompact.compacted) {
+						hasCompacted = true;
+						lastCompactionTier = midCompact.tier;
+						history = midCompact.history;
+						currentSummary = midCompact.summary;
+					}
+				}
+			}
 
 			if (
 				iteration > 1 &&
@@ -1093,7 +1269,6 @@ export async function runAgentHarness(
 			};
 
 			let completion: AgentRouterChatResponse;
-			let streamEmittedTokens = false;
 			let pendingStreamTail = "";
 			let streamDsmlLeaked = false;
 
@@ -1161,6 +1336,8 @@ export async function runAgentHarness(
 				throw new Error("AgentRouter returned an empty choices array.");
 			}
 
+			const estimatedTurnPromptTokens =
+				estimateConversationTokens(sanitizedHistory) + frozenToolsTokenOverhead;
 			if (completion.usage) {
 				const rawCachedTokens =
 					typeof completion.usage.prompt_cache_hit_tokens === "number"
@@ -1168,24 +1345,40 @@ export async function runAgentHarness(
 						: typeof completion.usage.prompt_tokens_details?.cached_tokens === "number"
 							? completion.usage.prompt_tokens_details.cached_tokens
 							: 0;
-				const cachedPromptTokens = Math.max(0, Math.trunc(rawCachedTokens));
-				lastRecordedUsage = {
-					promptTokens: completion.usage.prompt_tokens,
-					completionTokens: completion.usage.completion_tokens,
-					totalTokens: completion.usage.total_tokens,
-					...(cachedPromptTokens > 0 ? { cachedPromptTokens } : {}),
-					estimatedPromptTokens: estimateConversationTokens(sanitizedHistory),
-				};
+				const turnPromptTokens = Math.max(0, Math.trunc(completion.usage.prompt_tokens));
+				const turnCompletionTokens = Math.max(0, Math.trunc(completion.usage.completion_tokens));
+				const turnCachedTokens = Math.min(
+					turnPromptTokens,
+					Math.max(0, Math.trunc(rawCachedTokens)),
+				);
+				cumulativePromptTokens += turnPromptTokens;
+				cumulativeCompletionTokens += turnCompletionTokens;
+				cumulativeCachedPromptTokens += turnCachedTokens;
+				lastTurnPromptTokens = turnPromptTokens;
 			} else {
-				const est = estimateConversationTokens(sanitizedHistory);
 				const compEst = estimateTextTokens(choice.message.content || "");
-				lastRecordedUsage = {
-					promptTokens: est,
-					completionTokens: compEst,
-					totalTokens: est + compEst,
-					estimatedPromptTokens: est,
-				};
+				cumulativePromptTokens += estimatedTurnPromptTokens;
+				cumulativeCompletionTokens += compEst;
+				lastTurnPromptTokens = estimatedTurnPromptTokens;
 			}
+			const cumulativeTotalTokens = cumulativePromptTokens + cumulativeCompletionTokens;
+			const contextFillPct = computeContextFillPct(
+				lastTurnPromptTokens,
+				turnBudget.workingContextBudget,
+			);
+			lastRecordedUsage = {
+				promptTokens: cumulativePromptTokens,
+				completionTokens: cumulativeCompletionTokens,
+				totalTokens: cumulativeTotalTokens,
+				...(cumulativeCachedPromptTokens > 0
+					? { cachedPromptTokens: cumulativeCachedPromptTokens }
+					: {}),
+				estimatedPromptTokens: estimatedTurnPromptTokens,
+				lastTurnPromptTokens,
+				workingContextBudgetTokens: turnBudget.workingContextBudget,
+				contextFillPct,
+				...(lastCompactionTier ? { compactionTier: lastCompactionTier } : {}),
+			};
 
 			const message = choice.message;
 			const toolCalls = message.tool_calls;
@@ -1272,6 +1465,7 @@ export async function runAgentHarness(
 					iterations: iteration,
 					tokenUsage: lastRecordedUsage,
 					compacted: hasCompacted,
+					...(lastCompactionTier ? { compactionTier: lastCompactionTier } : {}),
 					plan: activePlan,
 					...(undoBatchForDone ? { undoBatchId: undoBatchForDone } : {}),
 				});
@@ -1281,6 +1475,7 @@ export async function runAgentHarness(
 					iterations: iteration,
 					undoBatchId: effectiveUndoBatchId,
 					compacted: hasCompacted,
+					...(lastCompactionTier ? { compactionTier: lastCompactionTier } : {}),
 					summary: currentSummary || undefined,
 					tokenUsage: lastRecordedUsage,
 					plan: activePlan,
@@ -1551,6 +1746,7 @@ export async function runAgentHarness(
 					iterations: iteration,
 					tokenUsage: lastRecordedUsage,
 					compacted: hasCompacted,
+					...(lastCompactionTier ? { compactionTier: lastCompactionTier } : {}),
 					plan: activePlan,
 					...(undoBatchForDone ? { undoBatchId: undoBatchForDone } : {}),
 				});
@@ -1560,6 +1756,7 @@ export async function runAgentHarness(
 					iterations: iteration,
 					undoBatchId: effectiveUndoBatchId,
 					compacted: hasCompacted,
+					...(lastCompactionTier ? { compactionTier: lastCompactionTier } : {}),
 					summary: currentSummary || undefined,
 					tokenUsage: lastRecordedUsage,
 					plan: activePlan,
@@ -1568,6 +1765,52 @@ export async function runAgentHarness(
 		} catch (turnErr: unknown) {
 			if (signal?.aborted) {
 				return buildAbortedReturn();
+			}
+
+			// Tier-3 Reactive Recovery: HTTP 400 context_length_exceeded -> emergency compact to 45% & retry ONCE
+			// Strictly gated on !streamEmittedTokens so an already-started SSE response is never corrupted.
+			if (
+				!overflowRetried &&
+				!streamEmittedTokens &&
+				isContextLengthExceededError(turnErr)
+			) {
+				overflowRetried = true;
+				logger.warn(
+					{
+						err: safeLogError(turnErr),
+						iteration,
+						model: activeModelForTurn,
+						historyLength: history.length,
+					},
+					"[sessionLifecycle] Provider returned context_length_exceeded — running Tier-3 emergency compaction to 45% budget and retrying once",
+				);
+				const emergencyCompact = await runContextCompactionPass(
+					history,
+					leadingSystemCount,
+					currentSummary,
+					params,
+					{
+						model: activeModelForTurn,
+						toolsTokens: frozenToolsTokenOverhead,
+						organizationId: effectiveToolContext.organizationId,
+						userId: effectiveToolContext.userId ?? effectiveToolContext.doctorId,
+						forceCompact: true,
+						emergencyOverflow: true,
+					},
+					privacySession,
+					emitHarnessEvent,
+				);
+				if (emergencyCompact.compacted) {
+					hasCompacted = true;
+					lastCompactionTier = "reactive_overflow";
+					history = emergencyCompact.history;
+					currentSummary = emergencyCompact.summary;
+					// Allow one extra retry turn without consuming user's logical iteration budget
+					if (iteration >= maxIterations) {
+						iteration = Math.max(0, maxIterations - 1);
+					}
+					continue;
+				}
 			}
 
 			const safeErrMsg =
@@ -1633,6 +1876,7 @@ export async function runAgentHarness(
 		iterations: iteration,
 		tokenUsage: lastRecordedUsage,
 		compacted: hasCompacted,
+		...(lastCompactionTier ? { compactionTier: lastCompactionTier } : {}),
 		plan: activePlan,
 		...(finalUndoBatchId ? { undoBatchId: finalUndoBatchId } : {}),
 	});
@@ -1643,6 +1887,7 @@ export async function runAgentHarness(
 		iterations: iteration,
 		undoBatchId: effectiveUndoBatchId,
 		compacted: hasCompacted,
+		...(lastCompactionTier ? { compactionTier: lastCompactionTier } : {}),
 		summary: currentSummary || undefined,
 		tokenUsage: lastRecordedUsage,
 		plan: activePlan,

@@ -11,6 +11,10 @@ import type {
 	AgentRuntimeMode,
 	DentalToolContext,
 } from "../dentalTools.js";
+import type {
+	CompactionTier,
+	SummarizeWithLlmFn,
+} from "./resilience/structuredCompactionEngine.js";
 
 export const MAX_REACT_ITERATIONS = 6;
 
@@ -65,6 +69,9 @@ export interface AgentHarnessEventCompactTriggered {
 	prunedToolOutputsCount: number;
 	compressedMessagesCount: number;
 	summary: string;
+	compactionTier?: CompactionTier | undefined;
+	workingContextBudgetTokens?: number | undefined;
+	contextFillPct?: number | undefined;
 }
 
 export interface AgentHarnessEventPlanUpdated {
@@ -72,19 +79,26 @@ export interface AgentHarnessEventPlanUpdated {
 	plan: TaskPlan;
 }
 
+export interface AgentHarnessTokenUsage {
+	promptTokens: number;
+	completionTokens: number;
+	totalTokens: number;
+	cachedPromptTokens?: number | undefined;
+	estimatedPromptTokens?: number | undefined;
+	lastTurnPromptTokens?: number | undefined;
+	workingContextBudgetTokens?: number | undefined;
+	contextFillPct?: number | undefined;
+	compactionTier?: CompactionTier | undefined;
+}
+
 export interface AgentHarnessEventDone {
 	type: "done";
 	text: string;
 	toolCallsCount: number;
 	iterations: number;
-	tokenUsage?: {
-		promptTokens: number;
-		completionTokens: number;
-		totalTokens: number;
-		cachedPromptTokens?: number | undefined;
-		estimatedPromptTokens?: number | undefined;
-	} | undefined;
+	tokenUsage?: AgentHarnessTokenUsage | undefined;
 	compacted?: boolean | undefined;
+	compactionTier?: CompactionTier | undefined;
 	plan?: TaskPlan | undefined;
 	undoBatchId?: string | undefined;
 }
@@ -129,6 +143,10 @@ export interface AgentHarnessParams {
 	maskPhiData?: boolean | undefined;
 	// Auto-compaction & Sliding window options
 	enableAutoCompaction?: boolean | undefined;
+	/** Explicit manual compaction trigger (`/compact` command or API flag). */
+	forceCompact?: boolean | undefined;
+	/** Optional DI summarizer for Tier-2 structured clinical LLM compaction (defaults to Lite offload). */
+	summarizeWithLlm?: SummarizeWithLlmFn | undefined;
 	compactThresholdTokens?: number | undefined;
 	slidingWindowRetainedTurns?: number | undefined;
 	initialSummary?: string | undefined;
@@ -173,13 +191,8 @@ export interface AgentHarnessResult {
 	undoBatchId?: string | undefined;
 	aborted?: boolean | undefined;
 	compacted?: boolean | undefined;
+	compactionTier?: CompactionTier | undefined;
 	summary?: string | undefined;
 	plan?: TaskPlan | undefined;
-	tokenUsage?: {
-		promptTokens: number;
-		completionTokens: number;
-		totalTokens: number;
-		cachedPromptTokens?: number | undefined;
-		estimatedPromptTokens?: number | undefined;
-	} | undefined;
+	tokenUsage?: AgentHarnessTokenUsage | undefined;
 }

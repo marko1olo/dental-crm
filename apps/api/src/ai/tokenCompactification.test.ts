@@ -99,17 +99,20 @@ describe("1. Token Counter — BPE Эвристики и Учет Метадан
 		assert.ok(tokens >= 40, `Ожидалось >= 40 токенов для вызова с инструментами, получено ${tokens}`);
 	});
 
-	it("1.5 getModelContextSpec: возвращает корректные лимиты и пороги (75%) для моделей", () => {
+	it("1.5 getModelContextSpec: возвращает корректные лимиты, рабочие бюджеты и пороги (82%) для моделей 2026", () => {
 		const deepseek = getModelContextSpec("deepseek-v4-flash");
-		assert.strictEqual(deepseek.contextLimit, 64_000);
-		assert.strictEqual(deepseek.defaultCompactThreshold, 48_000);
+		assert.strictEqual(deepseek.contextLimit, 1_000_000);
+		assert.strictEqual(deepseek.workingContextBudget, 160_000);
+		assert.strictEqual(deepseek.defaultCompactThreshold, Math.floor(160_000 * 0.82));
 
 		const gpt4o = getModelContextSpec("gpt-4o");
 		assert.strictEqual(gpt4o.contextLimit, 128_000);
-		assert.strictEqual(gpt4o.defaultCompactThreshold, 96_000);
+		assert.strictEqual(gpt4o.workingContextBudget, 96_000);
+		assert.strictEqual(gpt4o.defaultCompactThreshold, Math.floor(96_000 * 0.82));
 
 		const fallback = getModelContextSpec("unknown-model");
 		assert.strictEqual(fallback.contextLimit, 64_000);
+		assert.strictEqual(fallback.workingContextBudget, 48_000);
 	});
 
 	it("1.6 buildTokenUsageReport: объединяет эвристику с метаданными usage от провайдера", () => {
@@ -390,6 +393,7 @@ describe("6. runAgentHarness E2E — Интеграция Автокомпакт
 			messages: dialogueHistory,
 			context: MOCK_TOOL_CONTEXT,
 			client: mockClient,
+			interactionMode: "chat",
 			compactThresholdTokens: 250, // Низкий порог для надежного триггера автокомпактификации
 			slidingWindowRetainedTurns: 2,
 			onEvent: (event) => {

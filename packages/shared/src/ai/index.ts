@@ -15,9 +15,12 @@ export * from "./emergencyProtocols.js";
 export * from "./toothGrammarSsot.js";
 export {
 	type ModelContextSpec,
+	type EffectiveContextBudget,
 	MODEL_CONTEXT_REGISTRY,
 	DEFAULT_MODEL_CONTEXT_SPEC,
 	getModelContextSpec,
+	resolveEffectiveContextBudget,
+	computeContextFillPct,
 	estimateTextTokens,
 	estimateTokenCount,
 	estimateToolCallTokens,

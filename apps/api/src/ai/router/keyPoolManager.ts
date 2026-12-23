@@ -13,7 +13,7 @@ import { aiLogger } from "../aiLogger.js";
 
 /**
  * Sanitizes arbitrary error text or logs, masking secret API keys
- * (sk-..., AIza..., gsk_...) while fully preserving error diagnostic messages.
+ * (sk-..., AIza..., gsk_..., clop_vk_...) while fully preserving error diagnostic messages.
  */
 export function maskKeysInText(text: string): string {
 	if (!text || typeof text !== "string") return "";
@@ -21,6 +21,7 @@ export function maskKeysInText(text: string): string {
 		.replace(/sk-[a-zA-Z0-9_-]{10,}/g, (match) => `sk-***${match.slice(-4)}`)
 		.replace(/AIza[0-9A-Za-z-_]{30,}/g, (match) => `AIza***${match.slice(-4)}`)
 		.replace(/gsk_[a-zA-Z0-9_-]{15,}/g, (match) => `gsk_***${match.slice(-4)}`)
+		.replace(/clop_vk_[a-zA-Z0-9_-]{10,}/g, (match) => `clop_vk_***${match.slice(-4)}`)
 		.replace(/(Bearer\s+)[a-zA-Z0-9._-]{10,}/gi, "$1***REDACTED***");
 }
 
@@ -59,6 +60,10 @@ export function parseApiKeys(envValue?: string | null): string[] {
  */
 export function parseAllConfiguredApiKeys(): string[] {
 	const rawEnvSources = [
+		process.env.MODULAR_API_KEYS,
+		process.env.MODULAR_API_KEY,
+		process.env.CLOPTIMA_API_KEYS,
+		process.env.CLOPTIMA_API_KEY,
 		process.env.AGENTROUTER_API_KEYS,
 		process.env.AGENTROUTER_API_KEY,
 		process.env.GOOGLE_API_KEYS,

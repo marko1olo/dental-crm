@@ -99,10 +99,28 @@ export function generateContextSummary(
 
 	let consolidated = summarySections.join("\n\n").trim();
 
-	// If summary exceeds maxSummaryLength, truncate older sections while keeping the latest lines
+	// If summary exceeds maxSummaryLength, pin any [SAFETY_ANCHOR] / clinical header and trim ONLY older chronology
 	if (consolidated.length > maxSummaryLength) {
-		const overflow = consolidated.length - maxSummaryLength + 40;
-		consolidated = `[...контекст сжат...]\n${consolidated.slice(overflow)}`;
+		const lines = consolidated.split("\n");
+		const pinnedLines: string[] = [];
+		const bodyLines: string[] = [];
+		for (const line of lines) {
+			if (line.trimStart().startsWith("[SAFETY_ANCHOR]")) {
+				pinnedLines.push(line);
+			} else {
+				bodyLines.push(line);
+			}
+		}
+		const pinnedPrefix = pinnedLines.length > 0 ? `${pinnedLines.join("\n")}\n\n` : "";
+		const marker = "[...контекст сжат...]\n";
+		const available = maxSummaryLength - pinnedPrefix.length - marker.length;
+		if (available > 40) {
+			const joinedBody = bodyLines.join("\n");
+			const tail = joinedBody.slice(Math.max(0, joinedBody.length - available));
+			consolidated = `${pinnedPrefix}${marker}${tail}`;
+		} else if (pinnedPrefix) {
+			consolidated = pinnedPrefix.trim();
+		}
 	}
 
 	return consolidated;

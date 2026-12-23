@@ -188,7 +188,7 @@ async function evaluateAndReserveQuotaInTx(
 	if (params.isByok) {
 		const [agg] = await tx
 			.select({
-				totalTokens: sql<number>`COALESCE(SUM(${aiUsageLedger.promptTokens} + ${aiUsageLedger.completionTokens}), 0)::int`,
+				totalTokens: sql<number>`COALESCE(SUM(GREATEST(0, ${aiUsageLedger.promptTokens} - COALESCE(${aiUsageLedger.cachedPromptTokens}, 0)) + CEIL(COALESCE(${aiUsageLedger.cachedPromptTokens}, 0) * 0.15) + ${aiUsageLedger.completionTokens}), 0)::bigint`,
 			})
 			.from(aiUsageLedger)
 			.where(
@@ -201,7 +201,7 @@ async function evaluateAndReserveQuotaInTx(
 		return {
 			allowed: true,
 			isByok: true,
-			usedTokens: agg?.totalTokens ?? 0,
+			usedTokens: Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Number(agg?.totalTokens ?? 0))),
 			budgetTokens,
 			remainingTokens: null,
 		};
@@ -221,7 +221,7 @@ async function evaluateAndReserveQuotaInTx(
 
 	const [agg] = await tx
 		.select({
-			totalTokens: sql<number>`COALESCE(SUM(${aiUsageLedger.promptTokens} + ${aiUsageLedger.completionTokens}), 0)::int`,
+			totalTokens: sql<number>`COALESCE(SUM(GREATEST(0, ${aiUsageLedger.promptTokens} - COALESCE(${aiUsageLedger.cachedPromptTokens}, 0)) + CEIL(COALESCE(${aiUsageLedger.cachedPromptTokens}, 0) * 0.15) + ${aiUsageLedger.completionTokens}), 0)::bigint`,
 		})
 		.from(aiUsageLedger)
 		.where(
@@ -231,7 +231,7 @@ async function evaluateAndReserveQuotaInTx(
 				eq(aiUsageLedger.isByok, false),
 			),
 		);
-	const usedTokens = agg?.totalTokens ?? 0;
+	const usedTokens = Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Number(agg?.totalTokens ?? 0)));
 
 	if (
 		budgetTokens <= 0 ||
@@ -309,35 +309,73 @@ export async function assertAiQuotaAvailable(
 	});
 }
 
-interface ModelPricingKopecks {
+export interface ModelPricingKopecks {
 	readonly inputPer1M: number;
+	readonly cachedInputPer1M: number;
 	readonly outputPer1M: number;
 }
 
+/**
+ * Late-2026 model pricing table in kopecks per 1M tokens (longest/most-specific needle first).
+ * Includes real 90–98% KV-Cache prompt hit discounts (`cachedInputPer1M`).
+ */
 const MODEL_PRICING_KOPECKS_PER_1M: readonly (readonly [string, ModelPricingKopecks])[] = [
-	["ollama", { inputPer1M: 0, outputPer1M: 0 }],
-	["local_ollama", { inputPer1M: 0, outputPer1M: 0 }],
-	["flash-lite", { inputPer1M: 800, outputPer1M: 3200 }],
-	["gemini-3.6-pro", { inputPer1M: 12500, outputPer1M: 100000 }],
-	["gemini-3.6-flash", { inputPer1M: 2500, outputPer1M: 10000 }],
-	["gemini-3.5-flash", { inputPer1M: 2500, outputPer1M: 10000 }],
-	["gemini-3.8-flash", { inputPer1M: 2500, outputPer1M: 10000 }],
-	["gemini-2.5-flash", { inputPer1M: 2000, outputPer1M: 8000 }],
-	["gemini-2.5-pro", { inputPer1M: 12500, outputPer1M: 100000 }],
-	["claude-3-5-sonnet", { inputPer1M: 30000, outputPer1M: 150000 }],
-	["claude", { inputPer1M: 30000, outputPer1M: 150000 }],
-	["gpt-6", { inputPer1M: 30000, outputPer1M: 150000 }],
-	["gpt-5", { inputPer1M: 25000, outputPer1M: 125000 }],
-	["o1", { inputPer1M: 150000, outputPer1M: 600000 }],
-	["o3", { inputPer1M: 100000, outputPer1M: 400000 }],
-	["o4", { inputPer1M: 15000, outputPer1M: 60000 }],
-	["gpt-4o-mini", { inputPer1M: 1500, outputPer1M: 6000 }],
-	["gpt-4o", { inputPer1M: 25000, outputPer1M: 100000 }],
-	["deepseek", { inputPer1M: 2700, outputPer1M: 11000 }],
-	["llama", { inputPer1M: 1000, outputPer1M: 3000 }],
-	["qwen", { inputPer1M: 1000, outputPer1M: 3000 }],
-	["yandex", { inputPer1M: 12000, outputPer1M: 12000 }],
-	["gigachat", { inputPer1M: 10000, outputPer1M: 10000 }],
+	["ollama", { inputPer1M: 0, cachedInputPer1M: 0, outputPer1M: 0 }],
+	["local_ollama", { inputPer1M: 0, cachedInputPer1M: 0, outputPer1M: 0 }],
+	["flash-lite", { inputPer1M: 800, cachedInputPer1M: 80, outputPer1M: 3200 }],
+
+	// DeepSeek 2026 (V4.1 Flash: 50x cache discount $0.15 -> $0.003/1M; V4 Pro: 90% cache discount)
+	["deepseek-v4.1-flash-1214", { inputPer1M: 1500, cachedInputPer1M: 30, outputPer1M: 6000 }],
+	["deepseek-v4.1-flash", { inputPer1M: 1500, cachedInputPer1M: 30, outputPer1M: 6000 }],
+	["deepseek-v4-pro", { inputPer1M: 4000, cachedInputPer1M: 400, outputPer1M: 16000 }],
+	["deepseek-v4-flash", { inputPer1M: 1500, cachedInputPer1M: 75, outputPer1M: 6000 }],
+	["deepseek-v4", { inputPer1M: 3500, cachedInputPer1M: 350, outputPer1M: 14000 }],
+	["deepseek", { inputPer1M: 2700, cachedInputPer1M: 270, outputPer1M: 11000 }],
+
+	// Gemini 2026 (4.x Argon/Carbon/Neon/Hydrogen & 3.8/3.6/3.5/2.5 with 90% implicit/explicit KV-cache discount)
+	["gemini-4-argon", { inputPer1M: 2500, cachedInputPer1M: 250, outputPer1M: 10000 }],
+	["gemini-4-hydrogen", { inputPer1M: 2000, cachedInputPer1M: 200, outputPer1M: 8000 }],
+	["gemini-4-carbon", { inputPer1M: 5000, cachedInputPer1M: 500, outputPer1M: 25000 }],
+	["gemini-4-neon", { inputPer1M: 12500, cachedInputPer1M: 1250, outputPer1M: 100000 }],
+	["gemini-3.8-flash", { inputPer1M: 2500, cachedInputPer1M: 250, outputPer1M: 10000 }],
+	["gemini-3.6-pro", { inputPer1M: 12500, cachedInputPer1M: 1250, outputPer1M: 100000 }],
+	["gemini-3.6-flash", { inputPer1M: 2500, cachedInputPer1M: 250, outputPer1M: 10000 }],
+	["gemini-3.5-flash", { inputPer1M: 2500, cachedInputPer1M: 250, outputPer1M: 10000 }],
+	["gemini-2.5-flash", { inputPer1M: 2000, cachedInputPer1M: 200, outputPer1M: 8000 }],
+	["gemini-2.5-pro", { inputPer1M: 12500, cachedInputPer1M: 1250, outputPer1M: 100000 }],
+
+	// Claude 2026 (5.6 Opus/Sonnet, 5.5 Haiku, 3.5 Sonnet with 90% prompt caching discount)
+	["claude-5.6-opus", { inputPer1M: 50000, cachedInputPer1M: 5000, outputPer1M: 250000 }],
+	["claude-5.6-sonnet", { inputPer1M: 30000, cachedInputPer1M: 3000, outputPer1M: 150000 }],
+	["claude-5.5-haiku", { inputPer1M: 8000, cachedInputPer1M: 800, outputPer1M: 40000 }],
+	["claude-3-5-sonnet", { inputPer1M: 30000, cachedInputPer1M: 3000, outputPer1M: 150000 }],
+	["claude", { inputPer1M: 30000, cachedInputPer1M: 3000, outputPer1M: 150000 }],
+
+	// OpenAI 2026 (GPT-6 / GPT-5 / o-series / GPT-4o with 90% cache discount)
+	["gpt-6-mini", { inputPer1M: 4000, cachedInputPer1M: 400, outputPer1M: 16000 }],
+	["gpt-6", { inputPer1M: 30000, cachedInputPer1M: 3000, outputPer1M: 150000 }],
+	["gpt-5", { inputPer1M: 25000, cachedInputPer1M: 2500, outputPer1M: 125000 }],
+	["o1", { inputPer1M: 150000, cachedInputPer1M: 75000, outputPer1M: 600000 }],
+	["o3", { inputPer1M: 100000, cachedInputPer1M: 25000, outputPer1M: 400000 }],
+	["o4", { inputPer1M: 15000, cachedInputPer1M: 3750, outputPer1M: 60000 }],
+	["gpt-4o-mini", { inputPer1M: 1500, cachedInputPer1M: 750, outputPer1M: 6000 }],
+	["gpt-4o", { inputPer1M: 25000, cachedInputPer1M: 12500, outputPer1M: 100000 }],
+
+	// Qwen / GLM / MiniMax 2026 (90% KV-cache discount)
+	["qwen4-max", { inputPer1M: 6000, cachedInputPer1M: 600, outputPer1M: 24000 }],
+	["qwen3.8-27b", { inputPer1M: 1200, cachedInputPer1M: 120, outputPer1M: 4800 }],
+	["qwen3.8-flash", { inputPer1M: 1000, cachedInputPer1M: 100, outputPer1M: 4000 }],
+	["qwen3.7-plus", { inputPer1M: 3000, cachedInputPer1M: 300, outputPer1M: 12000 }],
+	["glm-5.3", { inputPer1M: 2000, cachedInputPer1M: 200, outputPer1M: 8000 }],
+	["minimax-m3.1-flash", { inputPer1M: 1200, cachedInputPer1M: 120, outputPer1M: 4800 }],
+	["qwen", { inputPer1M: 1000, cachedInputPer1M: 100, outputPer1M: 3000 }],
+	["llama", { inputPer1M: 1000, cachedInputPer1M: 200, outputPer1M: 3000 }],
+
+	// RF Sovereign Models 2026
+	["gigachat-2", { inputPer1M: 10000, cachedInputPer1M: 2000, outputPer1M: 10000 }],
+	["gigachat", { inputPer1M: 10000, cachedInputPer1M: 2000, outputPer1M: 10000 }],
+	["yandexgpt-5", { inputPer1M: 12000, cachedInputPer1M: 2400, outputPer1M: 12000 }],
+	["yandex", { inputPer1M: 12000, cachedInputPer1M: 2400, outputPer1M: 12000 }],
 ];
 
 function matchesModelPricingNeedle(
@@ -356,35 +394,59 @@ function matchesModelPricingNeedle(
 	return modelLower.includes(needle) || providerLower.includes(needle);
 }
 
-function resolveModelPricingKopecks(
+export function resolveModelPricingKopecks(
 	model?: string | undefined,
 	provider?: string | undefined,
 ): ModelPricingKopecks {
 	const modelLower = (model ?? "").trim().toLowerCase();
 	const providerLower = (provider ?? "").trim().toLowerCase();
 	if (providerLower === "ollama" || providerLower === "local_ollama") {
-		return { inputPer1M: 0, outputPer1M: 0 };
+		return { inputPer1M: 0, cachedInputPer1M: 0, outputPer1M: 0 };
 	}
 	for (const [needle, pricing] of MODEL_PRICING_KOPECKS_PER_1M) {
 		if (matchesModelPricingNeedle(modelLower, providerLower, needle)) {
 			return pricing;
 		}
 	}
-	return { inputPer1M: 2000, outputPer1M: 6000 };
+	return { inputPer1M: 2000, cachedInputPer1M: 200, outputPer1M: 6000 };
 }
 
 export function estimateAiCostKopecks(params: {
 	readonly promptTokens: number;
 	readonly completionTokens: number;
+	readonly cachedPromptTokens?: number | undefined;
 	readonly audioSeconds?: number | undefined;
 	readonly model?: string | undefined;
 	readonly provider?: string | undefined;
 }): number {
 	const pricing = resolveModelPricingKopecks(params.model, params.provider);
-	const promptCost = (Math.max(0, params.promptTokens) * pricing.inputPer1M) / 1_000_000;
+	const promptTokens = Math.max(0, Math.trunc(params.promptTokens));
+	const cachedTokens = Math.min(
+		promptTokens,
+		Math.max(0, Math.trunc(params.cachedPromptTokens ?? 0)),
+	);
+	const uncachedPromptTokens = Math.max(0, promptTokens - cachedTokens);
+	const uncachedPromptCost = (uncachedPromptTokens * pricing.inputPer1M) / 1_000_000;
+	const cachedPromptCost = (cachedTokens * pricing.cachedInputPer1M) / 1_000_000;
 	const completionCost = (Math.max(0, params.completionTokens) * pricing.outputPer1M) / 1_000_000;
 	const audioCost = Math.max(0, params.audioSeconds ?? 0) * 1; // ~1 коп / сек STT
-	return Math.max(0, Math.round(promptCost + completionCost + audioCost));
+	return Math.max(0, Math.round(uncachedPromptCost + cachedPromptCost + completionCost + audioCost));
+}
+
+/**
+ * Pure mirror of the PostgreSQL cache-discounted quota accounting formula
+ * (`GREATEST(0, prompt - COALESCE(cached, 0)) + CEIL(COALESCE(cached, 0) * 0.15) + completion`),
+ * used by unit/mutation tests and telemetry without duplicating math.
+ */
+export function computeCacheDiscountedQuotaTokens(params: {
+	readonly promptTokens: number;
+	readonly completionTokens: number;
+	readonly cachedPromptTokens?: number | null | undefined;
+}): number {
+	const prompt = Math.max(0, Math.trunc(params.promptTokens));
+	const cached = Math.min(prompt, Math.max(0, Math.trunc(params.cachedPromptTokens ?? 0)));
+	const completion = Math.max(0, Math.trunc(params.completionTokens));
+	return Math.max(0, prompt - cached) + Math.ceil(cached * 0.15) + completion;
 }
 
 export interface RecordAiUsageInput {
@@ -455,6 +517,10 @@ export async function recordAiUsage(input: RecordAiUsageInput): Promise<void> {
 
 	const promptTokens = Math.max(0, Math.trunc(input.promptTokens ?? 0));
 	const completionTokens = Math.max(0, Math.trunc(input.completionTokens ?? 0));
+	const cachedPromptTokens = Math.min(
+		promptTokens,
+		Math.max(0, Math.round(input.cachedPromptTokens ?? 0)),
+	);
 	const audioSeconds = Math.max(0, Math.trunc(input.audioSeconds ?? 0));
 	const estimatedCostKopecks =
 		input.estimatedCostKopecks !== undefined
@@ -462,6 +528,7 @@ export async function recordAiUsage(input: RecordAiUsageInput): Promise<void> {
 			: estimateAiCostKopecks({
 					promptTokens,
 					completionTokens,
+					cachedPromptTokens,
 					audioSeconds,
 					model: input.model,
 					provider: input.provider,
@@ -473,10 +540,6 @@ export async function recordAiUsage(input: RecordAiUsageInput): Promise<void> {
 			import("../../db/schema.js"),
 		]);
 		await withTenantWriteCtx(resolvedOrgId, async (tx) => {
-			const cachedPromptTokens = Math.max(
-				0,
-				Math.round(input.cachedPromptTokens ?? 0),
-			);
 			const latencyMs = Math.max(0, Math.round(input.latencyMs ?? 0));
 			const routingTier = input.routingTier ?? "chairside_fast";
 			const costBucket = input.costBucket ?? "clinical_copilot";
@@ -564,6 +627,8 @@ export function inferProviderTargetForPrivacy(
 	if (lowerBase.includes("api.groq.com")) return "groq";
 	if (lowerBase.includes("api.openai.com")) return "openai";
 	if (lowerBase.includes("api.anthropic.com")) return "anthropic";
+	if (lowerBase.includes("api.modular.com")) return "modular";
+	if (lowerBase.includes("api.cloptima.ai")) return "cloptima";
 	if (lowerBase.includes("api.deepseek.com")) return "deepseek";
 	if (lowerBase.includes("agentrouter.org")) return "agentrouter";
 	const lowerModel = (model ?? "").toLowerCase();

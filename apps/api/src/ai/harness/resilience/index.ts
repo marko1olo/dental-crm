@@ -55,6 +55,26 @@ export {
 } from "./observationMaskingAndCompactor.js";
 
 export {
+	type CompactionTier,
+	type StructuredLlmSummaryRequest,
+	type SummarizeWithLlmFn,
+	type ObservationMaskingHysteresisOptions,
+	type ObservationMaskingPassResult,
+	type Tier2CompactionParams,
+	type Tier2CompactionResult,
+	CONVERSATION_SUMMARY_MARKER,
+	isConversationSummaryMessage,
+	buildConversationSummarySystemMessage,
+	injectInitialSummaryIfNeeded,
+	runObservationMaskingWithHysteresis,
+	buildStructuredClinicalCompactionPrompt,
+	defaultOffloadLlmSummarizer,
+	runStructuredCompactionPass,
+	isContextLengthExceededError,
+	isManualCompactCommand,
+} from "./structuredCompactionEngine.js";
+
+export {
 	type ExecutableToolCall,
 	type ToolCallClassification,
 	type ToolCallExecutionOutcome,

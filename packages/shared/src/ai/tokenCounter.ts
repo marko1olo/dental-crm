@@ -14,81 +14,234 @@ import { isPlainRecord } from "../apiClient/httpClient.js";
 export interface ModelContextSpec {
 	readonly model: string;
 	readonly contextLimit: number;
-	readonly defaultCompactThreshold: number; // e.g. 75% of contextLimit
+	/** Economic working context ceiling below Long-Context pricing cliffs and Context Rot. */
+	readonly workingContextBudget: number;
+	/** Tier-1 batch observation masking trigger (~65% of workingContextBudget). */
+	readonly tier1MaskingThreshold: number;
+	/** Tier-2 structured compaction trigger (~82% of workingContextBudget). */
+	readonly defaultCompactThreshold: number;
+}
+
+function makeModelContextSpec(
+	model: string,
+	contextLimit: number,
+	workingContextBudget: number,
+): ModelContextSpec {
+	return {
+		model,
+		contextLimit,
+		workingContextBudget,
+		tier1MaskingThreshold: Math.floor(workingContextBudget * 0.65),
+		defaultCompactThreshold: Math.floor(workingContextBudget * 0.82),
+	};
 }
 
 export const MODEL_CONTEXT_REGISTRY: Record<string, ModelContextSpec> = {
-	"deepseek-v4-flash": {
-		model: "deepseek-v4-flash",
-		contextLimit: 64_000,
-		defaultCompactThreshold: 48_000,
-	},
-	"deepseek-chat": {
-		model: "deepseek-chat",
-		contextLimit: 64_000,
-		defaultCompactThreshold: 48_000,
-	},
-	"deepseek-v3": {
-		model: "deepseek-v3",
-		contextLimit: 64_000,
-		defaultCompactThreshold: 48_000,
-	},
-	"deepseek-reasoner": {
-		model: "deepseek-reasoner",
-		contextLimit: 64_000,
-		defaultCompactThreshold: 48_000,
-	},
-	"deepseek-r1": {
-		model: "deepseek-r1",
-		contextLimit: 64_000,
-		defaultCompactThreshold: 48_000,
-	},
-	"gpt-4o": {
-		model: "gpt-4o",
-		contextLimit: 128_000,
-		defaultCompactThreshold: 96_000,
-	},
-	"gpt-4o-mini": {
-		model: "gpt-4o-mini",
-		contextLimit: 128_000,
-		defaultCompactThreshold: 96_000,
-	},
-	"claude-3-5-sonnet": {
-		model: "claude-3-5-sonnet",
-		contextLimit: 200_000,
-		defaultCompactThreshold: 150_000,
-	},
-	default: {
-		model: "default",
-		contextLimit: 64_000,
-		defaultCompactThreshold: 48_000,
-	},
+	// --- 2026 1M+ Frontier & Fast Models (working ceiling 160k: below 256k/272k long-context cliffs & Context Rot) ---
+	"deepseek/deepseek-v4.1-flash-1214": makeModelContextSpec("deepseek/deepseek-v4.1-flash-1214", 1_000_000, 160_000),
+	"deepseek-ai/deepseek-v4.1-flash-1214": makeModelContextSpec("deepseek-ai/deepseek-v4.1-flash-1214", 1_000_000, 160_000),
+	"deepseek-v4.1-flash": makeModelContextSpec("deepseek-v4.1-flash", 1_000_000, 160_000),
+	"deepseek-v4-pro": makeModelContextSpec("deepseek-v4-pro", 1_000_000, 160_000),
+	"deepseek-v4-flash": makeModelContextSpec("deepseek-v4-flash", 1_000_000, 160_000),
+	"deepseek-v4": makeModelContextSpec("deepseek-v4", 1_000_000, 160_000),
+
+	"gemini-4-argon": makeModelContextSpec("gemini-4-argon", 1_000_000, 160_000),
+	"gemini-4-carbon": makeModelContextSpec("gemini-4-carbon", 1_000_000, 160_000),
+	"gemini-4-neon": makeModelContextSpec("gemini-4-neon", 1_000_000, 160_000),
+	"gemini-4-hydrogen": makeModelContextSpec("gemini-4-hydrogen", 1_000_000, 160_000),
+	"gemini-4": makeModelContextSpec("gemini-4", 1_000_000, 160_000),
+	"gemini-3.8-flash": makeModelContextSpec("gemini-3.8-flash", 1_000_000, 160_000),
+	"gemini-3.6-pro": makeModelContextSpec("gemini-3.6-pro", 1_000_000, 160_000),
+	"gemini-3.6-flash": makeModelContextSpec("gemini-3.6-flash", 1_000_000, 160_000),
+	"gemini-3.5-flash": makeModelContextSpec("gemini-3.5-flash", 1_000_000, 160_000),
+	"gemini-2.5-pro": makeModelContextSpec("gemini-2.5-pro", 1_000_000, 160_000),
+	"gemini-2.5-flash": makeModelContextSpec("gemini-2.5-flash", 1_000_000, 160_000),
+
+	"claude-5.6-opus": makeModelContextSpec("claude-5.6-opus", 1_000_000, 160_000),
+	"claude-5.6-sonnet": makeModelContextSpec("claude-5.6-sonnet", 1_000_000, 160_000),
+	// Haiku 5.5 has a 100k long-context pricing step -> keep working ceiling safely under 100k
+	"claude-5.5-haiku": makeModelContextSpec("claude-5.5-haiku", 1_000_000, 96_000),
+	"claude-5": makeModelContextSpec("claude-5", 1_000_000, 160_000),
+
+	"gpt-6-mini": makeModelContextSpec("gpt-6-mini", 1_000_000, 160_000),
+	"gpt-6": makeModelContextSpec("gpt-6", 1_000_000, 160_000),
+	"gpt-5": makeModelContextSpec("gpt-5", 1_000_000, 160_000),
+
+	"qwen4-max": makeModelContextSpec("qwen4-max", 1_000_000, 160_000),
+	"qwen4": makeModelContextSpec("qwen4", 1_000_000, 160_000),
+	"qwen-4": makeModelContextSpec("qwen-4", 1_000_000, 160_000),
+	"qwen/qwen3.8-27b": makeModelContextSpec("qwen/qwen3.8-27b", 1_000_000, 160_000),
+	"qwen3.8-27b": makeModelContextSpec("qwen3.8-27b", 1_000_000, 160_000),
+	"qwen3.8-flash": makeModelContextSpec("qwen3.8-flash", 1_000_000, 160_000),
+	"qwen3.8": makeModelContextSpec("qwen3.8", 1_000_000, 160_000),
+	"qwen3.7-plus": makeModelContextSpec("qwen3.7-plus", 1_000_000, 160_000),
+	"qwen3.7": makeModelContextSpec("qwen3.7", 1_000_000, 160_000),
+	"zai-org/glm-5.3": makeModelContextSpec("zai-org/glm-5.3", 1_000_000, 160_000),
+	"glm-5.3": makeModelContextSpec("glm-5.3", 1_000_000, 160_000),
+	"minimaxai/minimax-m3.1-flash": makeModelContextSpec("minimaxai/minimax-m3.1-flash", 1_000_000, 160_000),
+	"minimax-m3.1-flash": makeModelContextSpec("minimax-m3.1-flash", 1_000_000, 160_000),
+
+	// --- 200k Models ---
+	"claude-3-5-sonnet": makeModelContextSpec("claude-3-5-sonnet", 200_000, 140_000),
+	"claude-3.5-sonnet": makeModelContextSpec("claude-3.5-sonnet", 200_000, 140_000),
+	"claude-3-7-sonnet": makeModelContextSpec("claude-3-7-sonnet", 200_000, 140_000),
+	"claude-3.7-sonnet": makeModelContextSpec("claude-3.7-sonnet", 200_000, 140_000),
+	"claude-4": makeModelContextSpec("claude-4", 200_000, 140_000),
+
+	// --- 128k Models ---
+	"deepseek-v3": makeModelContextSpec("deepseek-v3", 128_000, 96_000),
+	"deepseek-chat": makeModelContextSpec("deepseek-chat", 128_000, 96_000),
+	"deepseek-reasoner": makeModelContextSpec("deepseek-reasoner", 128_000, 96_000),
+	"deepseek-r1": makeModelContextSpec("deepseek-r1", 128_000, 96_000),
+	"gigachat-2": makeModelContextSpec("gigachat-2", 128_000, 96_000),
+	"gigachat-pro": makeModelContextSpec("gigachat-pro", 128_000, 96_000),
+	gigachat: makeModelContextSpec("gigachat", 128_000, 96_000),
+	"gpt-4o-mini": makeModelContextSpec("gpt-4o-mini", 128_000, 96_000),
+	"gpt-4o": makeModelContextSpec("gpt-4o", 128_000, 96_000),
+
+	// --- 32k RF & Local Ollama Models ---
+	"yandexgpt-5": makeModelContextSpec("yandexgpt-5", 32_000, 24_000),
+	yandexgpt: makeModelContextSpec("yandexgpt", 32_000, 24_000),
+	ollama: makeModelContextSpec("ollama", 32_000, 24_000),
+	local_ollama: makeModelContextSpec("local_ollama", 32_000, 24_000),
+	llama3: makeModelContextSpec("llama3", 32_000, 24_000),
+	"qwen2.5": makeModelContextSpec("qwen2.5", 32_000, 24_000),
+	mistral: makeModelContextSpec("mistral", 32_000, 24_000),
+
+	default: makeModelContextSpec("default", 64_000, 48_000),
 };
 
-export const DEFAULT_MODEL_CONTEXT_SPEC: ModelContextSpec = {
-	model: "default",
-	contextLimit: 64_000,
-	defaultCompactThreshold: 48_000,
-};
+export const DEFAULT_MODEL_CONTEXT_SPEC: ModelContextSpec = makeModelContextSpec(
+	"default",
+	64_000,
+	48_000,
+);
+
+const SORTED_MODEL_REGISTRY_KEYS: readonly string[] = Object.keys(MODEL_CONTEXT_REGISTRY)
+	.filter((key) => key !== "default")
+	.sort((a, b) => b.length - a.length);
 
 /**
- * Resolves context limit and compaction threshold for a given model identifier.
+ * Resolves context limit, economic working budget, and compaction thresholds
+ * for a given model identifier using exact match first, then longest-prefix/needle match.
  */
 export function getModelContextSpec(modelName?: string): ModelContextSpec {
 	if (!modelName) {
 		return DEFAULT_MODEL_CONTEXT_SPEC;
 	}
 	const normalized = modelName.trim().toLowerCase();
+	if (!normalized) {
+		return DEFAULT_MODEL_CONTEXT_SPEC;
+	}
 	const exact = MODEL_CONTEXT_REGISTRY[normalized];
 	if (exact) {
 		return exact;
 	}
-	for (const [key, spec] of Object.entries(MODEL_CONTEXT_REGISTRY)) {
+	for (const key of SORTED_MODEL_REGISTRY_KEYS) {
 		if (normalized.includes(key)) {
-			return spec;
+			const matched = MODEL_CONTEXT_REGISTRY[key];
+			if (matched) {
+				return matched;
+			}
 		}
 	}
 	return DEFAULT_MODEL_CONTEXT_SPEC;
+}
+
+export interface EffectiveContextBudget {
+	readonly model: string;
+	readonly modelContextLimit: number;
+	readonly workingContextBudget: number;
+	readonly toolsTokens: number;
+	readonly outputReserveTokens: number;
+	/** Effective prompt token threshold (messages + tools + outputReserve) for Tier-1 observation masking (65%). */
+	readonly tier1ThresholdTokens: number;
+	/** Effective prompt token threshold (messages + tools + outputReserve) for Tier-2 structured compaction (<= 82%). */
+	readonly tier2ThresholdTokens: number;
+	/** Max message history tokens available before Tier-2 compaction triggers (tier2ThresholdTokens - tools - outputReserve). */
+	readonly tier2HistoryTokenLimit: number;
+	/** Target budget for Tier-3 reactive overflow recovery (45% of workingContextBudget). */
+	readonly emergencyTargetTokens: number;
+}
+
+/**
+ * Resolves the effective working context budget and compaction thresholds,
+ * accounting for model context limits, user-provided `contextLimitTokens` (never 100%!),
+ * frozen tool definitions overhead (`toolsTokens`), and output reserve (`outputReserveTokens`).
+ */
+export function resolveEffectiveContextBudget(options?: {
+	readonly model?: string | undefined;
+	readonly contextLimitTokens?: number | undefined;
+	readonly compactThresholdTokens?: number | undefined;
+	readonly toolsTokens?: number | undefined;
+	readonly outputReserveTokens?: number | undefined;
+}): EffectiveContextBudget {
+	const spec = getModelContextSpec(options?.model);
+	const rawLimitOverride =
+		typeof options?.contextLimitTokens === "number" &&
+		Number.isFinite(options.contextLimitTokens) &&
+		options.contextLimitTokens > 0
+			? Math.trunc(options.contextLimitTokens)
+			: undefined;
+
+	const workingContextBudget =
+		rawLimitOverride !== undefined
+			? Math.max(1_024, Math.min(rawLimitOverride, spec.contextLimit))
+			: spec.workingContextBudget;
+
+	const toolsTokens = Math.max(0, Math.trunc(options?.toolsTokens ?? 0));
+	const outputReserveTokens =
+		options?.outputReserveTokens !== undefined && Number.isFinite(options.outputReserveTokens)
+			? Math.max(0, Math.trunc(options.outputReserveTokens))
+			: Math.min(8_192, Math.floor(workingContextBudget * 0.12));
+
+	const tier1ThresholdTokens = Math.floor(workingContextBudget * 0.65);
+	const defaultTier2 = Math.floor(workingContextBudget * 0.82);
+
+	const rawExplicitThreshold =
+		typeof options?.compactThresholdTokens === "number" &&
+		Number.isFinite(options.compactThresholdTokens) &&
+		options.compactThresholdTokens > 0
+			? Math.trunc(options.compactThresholdTokens)
+			: undefined;
+
+	// Explicit threshold can only tighten compaction (never push it to 100% of working budget)
+	const tier2ThresholdTokens =
+		rawExplicitThreshold !== undefined
+			? Math.min(rawExplicitThreshold, defaultTier2)
+			: defaultTier2;
+
+	const tier2HistoryTokenLimit = Math.max(
+		256,
+		tier2ThresholdTokens - toolsTokens - outputReserveTokens,
+	);
+	const emergencyTargetTokens = Math.max(512, Math.floor(workingContextBudget * 0.45));
+
+	return {
+		model: spec.model,
+		modelContextLimit: spec.contextLimit,
+		workingContextBudget,
+		toolsTokens,
+		outputReserveTokens,
+		tier1ThresholdTokens,
+		tier2ThresholdTokens,
+		tier2HistoryTokenLimit,
+		emergencyTargetTokens,
+	};
+}
+
+/**
+ * Computes normalized context fill percentage (0..100) relative to the economic working budget.
+ */
+export function computeContextFillPct(
+	effectivePromptTokens: number,
+	workingContextBudget: number,
+): number {
+	if (!Number.isFinite(workingContextBudget) || workingContextBudget <= 0) {
+		return 0;
+	}
+	const rawPct = Math.round((Math.max(0, effectivePromptTokens) / workingContextBudget) * 100);
+	return Math.min(100, Math.max(0, rawPct));
 }
 
 /**

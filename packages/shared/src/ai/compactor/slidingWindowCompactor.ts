@@ -6,7 +6,7 @@
 import { isPlainRecord } from "../../apiClient/httpClient.js";
 import {
 	estimateConversationTokens,
-	getModelContextSpec,
+	resolveEffectiveContextBudget,
 	type ChatMessageLike,
 } from "../tokenCounter.js";
 import {
@@ -136,24 +136,124 @@ function formatTurnForExecutiveSummary(msg: ChatMessageLike): string | null {
 	return lines.join("\n");
 }
 
+const PINNED_CLINICAL_HEADER = "[Клинические и системные данные сессии]:";
+const CHRONOLOGY_TRUNCATED_MARKER = "[...ранняя хронология сокращена...]";
+
+function extractSafetyAnchorLines(text: string): string[] {
+	if (!text) return [];
+	const seen = new Set<string>();
+	for (const line of text.split(/\r?\n/)) {
+		const trimmed = line.trim();
+		if (trimmed.startsWith("[SAFETY_ANCHOR]") && trimmed.length > "[SAFETY_ANCHOR]".length) {
+			seen.add(trimmed);
+		}
+	}
+	return Array.from(seen);
+}
+
+/**
+ * Strips previously pinned `[SAFETY_ANCHOR]` and `[Клинические и системные данные сессии]`
+ * sections from `previousSummary` before re-merging chronology, so repeated compactions
+ * never duplicate headers while all clinical facts are re-extracted and pinned fresh at top.
+ */
+function extractNarrativeChronologyFromPreviousSummary(previousSummary: string): string {
+	const blocks = previousSummary
+		.trim()
+		.split(/\n{2,}/)
+		.map((b) => b.trim())
+		.filter((b) => b.length > 0);
+	const kept: string[] = [];
+	for (const block of blocks) {
+		if (block.startsWith("[SAFETY_ANCHOR]")) {
+			continue;
+		}
+		if (block.startsWith(PINNED_CLINICAL_HEADER)) {
+			continue;
+		}
+		kept.push(block);
+	}
+	return kept.join("\n\n").trim();
+}
+
+/**
+ * Trims ONLY the oldest start of `chronologyText` to fit `maxChars`, keeping the latest
+ * dialogue turns intact and preferring clean line boundaries.
+ */
+function trimOldestChronology(chronologyText: string, maxChars: number): string {
+	if (maxChars <= 0) return "";
+	if (chronologyText.length <= maxChars) return chronologyText;
+
+	const prefix = `${CHRONOLOGY_TRUNCATED_MARKER}\n`;
+	const available = maxChars - prefix.length;
+	if (available <= 32) {
+		return "";
+	}
+
+	const lines = chronologyText.split("\n");
+	const keptReversed: string[] = [];
+	let used = 0;
+
+	for (let i = lines.length - 1; i >= 0; i--) {
+		const line = lines[i] ?? "";
+		const cost = line.length + (keptReversed.length > 0 ? 1 : 0);
+		if (used + cost > available) {
+			if (keptReversed.length === 0) {
+				// Even the newest single line exceeds budget: keep its tail
+				keptReversed.push(line.slice(Math.max(0, line.length - available)));
+			}
+			break;
+		}
+		keptReversed.push(line);
+		used += cost;
+	}
+
+	return `${prefix}${keptReversed.reverse().join("\n")}`;
+}
+
+export interface BuildExecutiveSummaryOptions {
+	readonly safetyAnchorBlock?: string | null | undefined;
+}
+
 /**
  * Synthesizes an executive structured summary block from compressed messages.
+ *
+ * P0 Invariant (R3): `[SAFETY_ANCHOR]` and `[Клинические и системные данные сессии]`
+ * (FDI teeth, ICD-10 codes, financial amounts, allergies, files) are PERMANENTLY PINNED
+ * at the top of the summary and are NEVER sliced off on overflow — only the oldest
+ * chronology turns are trimmed.
  */
 export function buildExecutiveSummaryBlock(
 	olderMessages: ChatMessageLike[],
 	previousSummary?: string | null,
 	maxSummaryChars: number = DEFAULT_MAX_SUMMARY_CHARS,
+	options?: BuildExecutiveSummaryOptions,
 ): string {
-	const allText = olderMessages.map((m) => m.content || "").join("\n");
-	const entities = extractEntitiesFromDialogue(allText);
+	const messagesText = olderMessages.map((m) => m.content || "").join("\n");
+	const combinedForExtraction = previousSummary
+		? `${previousSummary}\n${messagesText}`
+		: messagesText;
+	const entities = extractEntitiesFromDialogue(combinedForExtraction);
 
-	const summaryParts: string[] = [];
-
-	if (previousSummary && previousSummary.trim()) {
-		summaryParts.push(`[Ранее сохраненный контекст]:\n${previousSummary.trim()}`);
+	// 1. Pinned immutable header: [SAFETY_ANCHOR] + [Клинические и системные данные сессии]
+	const pinnedParts: string[] = [];
+	const anchorLines = new Set<string>();
+	if (options?.safetyAnchorBlock && options.safetyAnchorBlock.trim()) {
+		for (const line of extractSafetyAnchorLines(options.safetyAnchorBlock)) {
+			anchorLines.add(line);
+		}
+	}
+	if (previousSummary) {
+		for (const line of extractSafetyAnchorLines(previousSummary)) {
+			anchorLines.add(line);
+		}
+	}
+	for (const line of extractSafetyAnchorLines(messagesText)) {
+		anchorLines.add(line);
+	}
+	if (anchorLines.size > 0) {
+		pinnedParts.push(Array.from(anchorLines).join("\n"));
 	}
 
-	// Clinical entities header
 	const clinicalLines: string[] = [];
 	if (entities.allergies && entities.allergies.length > 0) {
 		clinicalLines.push(`- ⚠️ Аллергоанамнез: ${entities.allergies.join(", ")}`);
@@ -178,10 +278,23 @@ export function buildExecutiveSummaryBlock(
 	}
 
 	if (clinicalLines.length > 0) {
-		summaryParts.push(`[Клинические и системные данные сессии]:\n${clinicalLines.join("\n")}`);
+		pinnedParts.push(`${PINNED_CLINICAL_HEADER}\n${clinicalLines.join("\n")}`);
 	}
 
-	// Turn-by-turn synopsis
+	const pinnedHeader = pinnedParts.join("\n\n").trim();
+
+	// 2. Trimmable chronology body: previous narrative + newly compressed turns
+	const chronologyParts: string[] = [];
+	if (previousSummary && previousSummary.trim()) {
+		const narrativePrev = extractNarrativeChronologyFromPreviousSummary(previousSummary);
+		if (narrativePrev) {
+			const normalizedPrev = narrativePrev.startsWith("[Ранее сохраненный контекст]:")
+				? narrativePrev
+				: `[Ранее сохраненный контекст]:\n${narrativePrev}`;
+			chronologyParts.push(normalizedPrev);
+		}
+	}
+
 	const turnLines: string[] = [];
 	for (const msg of olderMessages) {
 		const line = formatTurnForExecutiveSummary(msg);
@@ -191,67 +304,121 @@ export function buildExecutiveSummaryBlock(
 	}
 
 	if (turnLines.length > 0) {
-		summaryParts.push(`[Сжатая хронология визита]:\n${turnLines.join("\n")}`);
+		chronologyParts.push(`[Сжатая хронология визита]:\n${turnLines.join("\n")}`);
 	}
 
-	let consolidated = summaryParts.join("\n\n").trim();
+	const chronologyBody = chronologyParts.join("\n\n").trim();
 
-	// Guard against summary overflow
-	if (consolidated.length > maxSummaryChars) {
-		const overflow = consolidated.length - maxSummaryChars + 60;
-		consolidated = `[...контекст оптимизирован...]\n${consolidated.slice(overflow)}`;
+	if (!pinnedHeader) {
+		return chronologyBody.length > maxSummaryChars
+			? trimOldestChronology(chronologyBody, maxSummaryChars)
+			: chronologyBody;
+	}
+	if (!chronologyBody) {
+		return pinnedHeader;
 	}
 
-	return consolidated;
+	const fullConsolidated = `${pinnedHeader}\n\n${chronologyBody}`;
+	if (fullConsolidated.length <= maxSummaryChars) {
+		return fullConsolidated;
+	}
+
+	// Overflow guard: NEVER slice pinnedHeader; trim ONLY oldest chronology lines!
+	const remainingForChronology = maxSummaryChars - pinnedHeader.length - 2;
+	if (remainingForChronology <= 60) {
+		return pinnedHeader;
+	}
+
+	const trimmedChronology = trimOldestChronology(chronologyBody, remainingForChronology);
+	return trimmedChronology ? `${pinnedHeader}\n\n${trimmedChronology}` : pinnedHeader;
+}
+
+function isAssistantToolCallStart(msg: ChatMessageLike | undefined): boolean {
+	return (
+		msg?.role === "assistant" &&
+		Array.isArray(msg.tool_calls) &&
+		msg.tool_calls.length > 0
+	);
 }
 
 /**
- * Finds clean turn boundary for sliding window.
- * Invariant: Never cuts between an assistant message with tool_calls and its corresponding tool responses.
+ * Checks whether cutting right before `idx` is safe:
+ * - Never lands on a `role: "tool"` message.
+ * - Never separates an `assistant(tool_calls)` message from its `role: "tool"` results.
+ */
+function isSafeCutBoundary(messages: readonly ChatMessageLike[], idx: number): boolean {
+	if (idx <= 0 || idx >= messages.length) {
+		return false;
+	}
+	if (messages[idx]?.role === "tool") {
+		return false;
+	}
+	const prev = messages[idx - 1];
+	if (isAssistantToolCallStart(prev) && messages[idx]?.role === "tool") {
+		return false;
+	}
+	return true;
+}
+
+/**
+ * Finds a clean turn boundary for sliding-window compaction.
+ *
+ * P0 Invariants (R3):
+ * 1. Prefers cutting right before a `role: "user"` message (nearest forward, then backward).
+ * 2. In long single-user ReAct chains (`1 user` + `10× assistant(tool_calls) + tool`), falls back
+ *    to the nearest clean `role: "assistant"` boundary instead of blind `total - retained` slicing.
+ * 3. NEVER splits an `assistant(tool_calls)` from its paired `role: "tool"` messages and NEVER
+ *    returns a `cutIndex` where `messages[cutIndex]?.role === "tool"` (prevents HTTP 400 orphaned tool).
  */
 export function findCleanTurnCutIndex(
 	messages: ChatMessageLike[],
 	targetCutIndex: number,
 ): number {
 	const total = messages.length;
-	let cutIndex = Math.max(1, targetCutIndex);
+	if (total <= 1) {
+		return 0;
+	}
 
-	// Prefer cutting right before a user message
-	for (let i = targetCutIndex; i < total; i++) {
-		if (messages[i]?.role === "user") {
-			cutIndex = i;
-			break;
+	const clampedTarget = Math.max(1, Math.min(total - 1, Math.trunc(targetCutIndex)));
+
+	// Pass 1: Prefer cutting right before a user message (forward first, then backward)
+	for (let i = clampedTarget; i < total; i++) {
+		if (messages[i]?.role === "user" && isSafeCutBoundary(messages, i)) {
+			return i;
+		}
+	}
+	for (let i = clampedTarget - 1; i >= 1; i--) {
+		if (messages[i]?.role === "user" && isSafeCutBoundary(messages, i)) {
+			return i;
 		}
 	}
 
-	// If no forward user message, look backwards
-	if (cutIndex === targetCutIndex && messages[cutIndex]?.role !== "user") {
-		for (let i = targetCutIndex - 1; i >= 1; i--) {
-			if (messages[i]?.role === "user") {
-				cutIndex = i;
-				break;
-			}
+	// Pass 2: Single-user multi-step ReAct chain -> find clean assistant boundary (never mid-tool-group)
+	for (let i = clampedTarget; i < total; i++) {
+		if (messages[i]?.role === "assistant" && isSafeCutBoundary(messages, i)) {
+			return i;
+		}
+	}
+	for (let i = clampedTarget - 1; i >= 1; i--) {
+		if (messages[i]?.role === "assistant" && isSafeCutBoundary(messages, i)) {
+			return i;
 		}
 	}
 
-	// If cutIndex lands on a tool response, advance until all tool responses for the previous turn are included
-	while (cutIndex < total && messages[cutIndex]?.role === "tool") {
-		cutIndex++;
+	// Pass 3: Any safe non-tool boundary nearest to clampedTarget
+	for (let i = clampedTarget; i < total; i++) {
+		if (isSafeCutBoundary(messages, i)) {
+			return i;
+		}
 	}
-
-	// If cutIndex lands right after an assistant tool_calls message, we must advance past all tool results
-	const prevMsg = messages[cutIndex - 1];
-	if (prevMsg?.role === "assistant" && Array.isArray(prevMsg.tool_calls) && prevMsg.tool_calls.length > 0) {
-		while (cutIndex < total && messages[cutIndex]?.role === "tool") {
-			cutIndex++;
+	for (let i = clampedTarget - 1; i >= 1; i--) {
+		if (isSafeCutBoundary(messages, i)) {
+			return i;
 		}
 	}
 
-	if (cutIndex <= 0 || cutIndex >= total) {
-		cutIndex = Math.max(1, total - DEFAULT_RETAINED_RECENT_TURNS);
-	}
-
-	return cutIndex;
+	// No safe internal boundary exists (e.g., single atomic assistant+tool group) -> do not split
+	return 0;
 }
 
 /**
@@ -290,11 +457,22 @@ export function compactConversationHistory<TMessage extends ChatMessageLike>(
 	);
 
 	const tokensAfterPruning = estimateConversationTokens(prunedMessages);
-	const spec = getModelContextSpec(options?.model);
-	const targetTokens = options?.targetTokens ?? Math.floor(spec.contextLimit * 0.5);
+	const budget = resolveEffectiveContextBudget({
+		model: options?.model,
+		contextLimitTokens: options?.contextLimitTokens,
+		compactThresholdTokens: options?.thresholdTokens,
+		toolsTokens: options?.toolsTokens,
+		outputReserveTokens: options?.outputReserveTokens,
+	});
+	const targetTokens =
+		options?.targetTokens ?? Math.floor(budget.workingContextBudget * 0.5);
 
-	// Step 2: Check if Level 1 alone brought context comfortably below threshold
-	if (tokensAfterPruning < targetTokens && totalMessagesCount <= retainedTurns + 2) {
+	// Step 2: Check if Level 1 alone brought context comfortably below threshold (unless forceCompact)
+	if (
+		options?.forceCompact !== true &&
+		tokensAfterPruning < targetTokens &&
+		totalMessagesCount <= retainedTurns + 2
+	) {
 		return {
 			compacted: true,
 			beforeTokens,
@@ -321,6 +499,34 @@ export function compactConversationHistory<TMessage extends ChatMessageLike>(
 	const targetCutIndex = Math.max(1, dialogueMessages.length - retainedTurns);
 	const cutIndex = findCleanTurnCutIndex(dialogueMessages, targetCutIndex);
 
+	if (cutIndex <= 0 || cutIndex >= dialogueMessages.length) {
+		// Atomic single turn that cannot be safely split without breaking tool_call pairs
+		if (prunedCount > 0) {
+			return {
+				compacted: true,
+				beforeTokens,
+				afterTokens: tokensAfterPruning,
+				tokensSaved: Math.max(0, beforeTokens - tokensAfterPruning),
+				prunedToolOutputsCount: prunedCount,
+				compressedMessagesCount: 0,
+				summary: options?.previousSummary || "",
+				compactedMessages: prunedMessages,
+				hotMessages: prunedMessages,
+			};
+		}
+		return {
+			compacted: false,
+			beforeTokens,
+			afterTokens: beforeTokens,
+			tokensSaved: 0,
+			prunedToolOutputsCount: 0,
+			compressedMessagesCount: 0,
+			summary: options?.previousSummary || "",
+			compactedMessages: messages,
+			hotMessages: messages,
+		};
+	}
+
 	const olderSlice = dialogueMessages.slice(0, cutIndex);
 	const hotSlice = dialogueMessages.slice(cutIndex);
 
@@ -328,6 +534,9 @@ export function compactConversationHistory<TMessage extends ChatMessageLike>(
 		olderSlice,
 		options?.previousSummary,
 		options?.maxSummaryChars ?? DEFAULT_MAX_SUMMARY_CHARS,
+		options?.safetyAnchorBlock !== undefined
+			? { safetyAnchorBlock: options.safetyAnchorBlock }
+			: undefined,
 	);
 
 	// Construct structured summary message
