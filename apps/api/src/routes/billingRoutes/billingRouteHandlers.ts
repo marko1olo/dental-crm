@@ -24,9 +24,10 @@ const billingPaymentMutationSchema = {
 	},
 };
 
-// Read endpoints may accept clinic tokens without a staff session.
+// Financial read endpoints (finance.read) require a verified staff session so
+// kiosk/reception clinic tokens cannot bypass RBAC (D-01).
 const BILLING_READ_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
 } as const;
 
 // Money mutations (finance.write) require a real staff identity (never a bare
@@ -87,7 +88,7 @@ export async function registerBillingRoutes(app: FastifyInstance): Promise<void>
 			path,
 			permission: "finance.write",
 			authOptions: BILLING_MUTATION_AUTH_OPTIONS,
-			idempotency: "optional_header",
+			idempotency: "required_header",
 			paramsSchema: billingInvoiceParamsSchema,
 			validationErrorCode: "BillingValidationError",
 			validationErrorMessage: "Некорректный идентификатор счёта (ожидается UUID).",

@@ -193,7 +193,7 @@ export async function registerCashboxRefundRoutes(app: FastifyInstance): Promise
 		path: "/api/cashbox/refund",
 		permission: "finance.write",
 		authOptions: { requireStaffToken: true },
-		idempotency: "optional_header",
+		idempotency: "required_header",
 		handler: async ({ organizationId, tx, request, reply }) =>
 			handleCashRefund(request, reply, { organizationId, tx }),
 	});

@@ -238,7 +238,7 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 		path: "/api/cash/cash-introduction",
 		permission: "finance.write",
 		authOptions: { requireStaffToken: true },
-		idempotency: "optional_header",
+		idempotency: "required_header",
 		handler: async ({ organizationId, tx, request, reply }) =>
 			handleCashIntroduction(request, reply, { organizationId, tx }),
 	});
@@ -463,7 +463,7 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 		path: "/api/cash/cash-withdrawal",
 		permission: "finance.write",
 		authOptions: { requireStaffToken: true },
-		idempotency: "optional_header",
+		idempotency: "required_header",
 		handler: async ({ organizationId, tx, request, reply }) =>
 			handleCashWithdrawal(request, reply, { organizationId, tx }),
 	});
@@ -765,7 +765,7 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 		path: "/api/cash/cash-transfer",
 		permission: "finance.write",
 		authOptions: { requireStaffToken: true },
-		idempotency: "optional_header",
+		idempotency: "required_header",
 		handler: async ({ organizationId, tx, request, reply }) =>
 			handleCashBoxTransfer(request, reply, { organizationId, tx }),
 	});

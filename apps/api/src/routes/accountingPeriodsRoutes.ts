@@ -76,7 +76,7 @@ export async function registerAccountingPeriodsRoutes(app: FastifyInstance): Pro
 			path,
 			permission: "finance.write",
 			authOptions: PERIOD_AUTH_OPTIONS,
-			idempotency: "optional_header",
+			idempotency: "required_header",
 			execute: async ({ tx, principal, request, reply }) => {
 				if (!isAdminRole(principal.role)) {
 					reply.status(403);
@@ -118,7 +118,7 @@ export async function registerAccountingPeriodsRoutes(app: FastifyInstance): Pro
 			path,
 			permission: "finance.write",
 			authOptions: PERIOD_AUTH_OPTIONS,
-			idempotency: "optional_header",
+			idempotency: "required_header",
 			execute: async ({ tx, principal, request, reply }) => {
 				if (!isAdminRole(principal.role)) {
 					reply.status(403);

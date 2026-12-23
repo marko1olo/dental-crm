@@ -57,7 +57,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 				Boolean(await requireExecutiveAccess(request, reply)),
 		},
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
 		},
 		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			const queryParse = dashboardQuerySchema.safeParse(request.query ?? {});

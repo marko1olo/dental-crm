@@ -270,7 +270,7 @@ describe("Red Team Fixer Surgeon 1: Cashbox 54-FZ & Billing Defect Verification"
 			assert.equal(json.error, "IdempotencyKeyRequired");
 			assert.ok(
 				typeof json.message === "string" &&
-					json.message.includes("обязателен заголовок Idempotency-Key"),
+					json.message.includes("Idempotency-Key"),
 				"Must inform caller that idempotency key is required",
 			);
 		} finally {

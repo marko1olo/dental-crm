@@ -62,7 +62,7 @@ const rebookingQuerySchema = z
  */
 export async function registerRebookingRoutes(app: FastifyInstance) {
 	const executiveAuthOptions = {
-		allowClinicTokenWithoutStaff: true,
+		requireStaffToken: true,
 	} as const;
 	const executiveWriteAuthOptions = {
 		requireStaffToken: true,
@@ -659,7 +659,7 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 		path: "/api/analytics/rebooking-conversion",
 		permission: executivePermission,
 		authOptions: executiveWriteAuthOptions,
-		idempotency: "optional_header",
+		idempotency: "required_header",
 		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			try {
 				const parseRes = rebookingConversionBodySchema.safeParse(request.body);

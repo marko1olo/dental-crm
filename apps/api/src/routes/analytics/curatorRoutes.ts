@@ -6,7 +6,7 @@ import { updateCuratorStagePayloadSchema } from "./curatorTypes.js";
 import { requireExecutiveAccess } from "./executiveAccessGuard.js";
 
 const CURATOR_READ_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
 } as const;
 
 const CURATOR_WRITE_AUTH_OPTIONS = {
@@ -48,7 +48,7 @@ export async function registerCuratorRoutes(app: FastifyInstance) {
 			anyOf: ["analytics.read", "clinical.write", "schedule.write"],
 		},
 		authOptions: CURATOR_WRITE_AUTH_OPTIONS,
-		idempotency: "optional_header",
+		idempotency: "required_header",
 		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			const parseResult = updateCuratorStagePayloadSchema.safeParse(request.body);
 			if (!parseResult.success) {

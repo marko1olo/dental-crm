@@ -218,7 +218,7 @@ export function registerShiftReconciliationRoutes(app: FastifyInstance): void {
 		method: "GET",
 		path: "/api/fiscal/x-report",
 		permission: "finance.read",
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { requireStaffToken: true },
 		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			const parsed = xReportQueryOrBodySchema.safeParse(request.query ?? {});
 			if (!parsed.success) {
@@ -247,7 +247,7 @@ export function registerShiftReconciliationRoutes(app: FastifyInstance): void {
 		method: "GET",
 		path: "/api/cashbox/shift",
 		permission: "finance.read",
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { requireStaffToken: true },
 		handler: async ({ tx, organizationId: orgId }) =>
 			buildShiftReconciliationPayload(tx, orgId),
 	});

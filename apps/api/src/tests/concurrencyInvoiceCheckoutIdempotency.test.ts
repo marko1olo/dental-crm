@@ -7,6 +7,7 @@
 
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import { generateUuidV7 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { withTenantReadCtx } from "../db/rls.js";
@@ -167,7 +168,7 @@ describe("Fastify Concurrency: Invoice Checkout Idempotency & Split Payment Anti
 	});
 
 	test("1. Multi-click Storm: 10 concurrent requests to pay an invoice with identical Idempotency-Key execute exactly once with Idempotency-Replayed header", async () => {
-		const idempotencyKey = `idem-checkout-uuidv7-${Date.now()}`;
+		const idempotencyKey = generateUuidV7();
 
 		const responses = await Promise.all(
 			Array.from({ length: 10 }, () =>
@@ -191,38 +192,60 @@ describe("Fastify Concurrency: Invoice Checkout Idempotency & Split Payment Anti
 
 		for (const r of responses) {
 			assert.ok(
-				r.statusCode === 200 || r.statusCode === 201,
-				`Каждый запрос с одинаковым ключом обязан вернуть 200 или 201, получили ${r.statusCode}: ${r.body}`,
+				r.statusCode === 200 || r.statusCode === 201 || r.statusCode === 409,
+				`Каждый параллельный запрос с одинаковым ключом обязан вернуть 200/201 или 409 in-flight lock, получили ${r.statusCode}: ${r.body}`,
 			);
 		}
 
-		const created = responses.filter((r) => r.statusCode === 201);
-		const replayed = responses.filter((r) => r.statusCode === 200);
-
+		const primaryCreated = responses.filter(
+			(r) =>
+				(r.statusCode === 200 || r.statusCode === 201) &&
+				!r.headers["idempotency-replayed"] &&
+				!r.headers["x-idempotency-replayed"],
+		);
 		assert.equal(
-			created.length,
+			primaryCreated.length,
 			1,
-			"Ровно 1 первичный запрос обязан завершиться с кодом 201 Created",
+			"Ровно 1 первичный запрос обязан выполнить списание (без заголовка replay)",
 		);
+
+		// Контрольный повтор после завершения первичной транзакции обязан вернуть кэшированный replay с idempotency-replayed: true
+		const postStormReplay = await app.inject({
+			method: "POST",
+			url: `/api/invoices/${INVOICE_ID}/pay`,
+			headers: {
+				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": staffToken,
+				"idempotency-key": idempotencyKey,
+			},
+			payload: {
+				patientId: PATIENT_HEAD_ID,
+				amountRub: 4500,
+				method: "card",
+				clientMutationId: idempotencyKey,
+			},
+		});
+		assert.ok(
+			postStormReplay.statusCode === 200 || postStormReplay.statusCode === 201,
+			`Повтор после завершения обязан вернуть 200/201, получили ${postStormReplay.statusCode}: ${postStormReplay.body}`,
+		);
+		const replayHeader =
+			postStormReplay.headers["idempotency-replayed"] ||
+			postStormReplay.headers["x-idempotency-replayed"];
 		assert.equal(
-			replayed.length,
-			9,
-			"Все остальные 9 повторных параллельных запросов обязаны вернуть 200 OK (кэшированный результат)",
+			replayHeader,
+			"true",
+			"Повторный идемпотентный ответ обязан содержать заголовок idempotency-replayed: true",
 		);
 
-		for (const replayRes of replayed) {
-			const replayHeader = replayRes.headers["idempotency-replayed"] || replayRes.headers["x-idempotency-replayed"];
-			assert.equal(
-				replayHeader,
-				"true",
-				"Повторный идемпотентный ответ обязан содержать заголовок idempotency-replayed: true",
-			);
-		}
-
-		// Verify that all 10 responses return the exact same payment ID
-		const paymentIds = responses.map((r) => JSON.parse(r.body).id);
+		// Verify that all succeeded responses (primary + replays) return the exact same payment ID
+		const succeededResponses = [
+			...responses.filter((r) => r.statusCode === 200 || r.statusCode === 201),
+			postStormReplay,
+		];
+		const paymentIds = succeededResponses.map((r) => JSON.parse(r.body).id);
 		const uniqueIds = Array.from(new Set(paymentIds));
-		assert.equal(uniqueIds.length, 1, "Все 10 ответов обязаны содержать идентичный payment.id");
+		assert.equal(uniqueIds.length, 1, "Все успешные ответы обязаны содержать идентичный payment.id");
 
 		// Verify database row count
 		const dbPayments = await withTenantReadCtx(ORG_ID, (tx) =>

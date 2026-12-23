@@ -256,7 +256,7 @@ export async function registerUtilizationRoutes(app: FastifyInstance) {
 				Boolean(await requireExecutiveAccess(req, rep)),
 		},
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
 		},
 		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			const parsedQuery = utilizationQuerySchema.safeParse(request.query ?? {});

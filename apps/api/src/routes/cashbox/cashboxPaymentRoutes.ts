@@ -61,7 +61,7 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 		path: "/api/cash/cash-box",
 		permission: "finance.read",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
 		},
 		handler: async ({ organizationId: orgId, reply, runReadTx, runWriteTx }) => {
 			let result = await runReadTx((tx) =>
@@ -96,7 +96,7 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 		path: "/api/cash/cash-box/:id",
 		permission: "finance.write",
 		authOptions: { requireStaffToken: true },
-		idempotency: "optional_header",
+		idempotency: "required_header",
 		handler: async ({ organizationId: orgId, tx, request, reply }) => {
 			const parsedParams = patchCashBoxParamsSchema.safeParse(request.params);
 			if (!parsedParams.success) {
@@ -158,7 +158,7 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 		path: "/api/cash/expense-reasons",
 		permission: "finance.read",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
 		},
 		handler: async ({ organizationId: orgId, reply, runReadTx, runWriteTx }) => {
 			let reasons = await runReadTx((tx) =>
@@ -202,7 +202,7 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 		path: "/api/cash/operation-list",
 		permission: "finance.read",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
 		},
 		handler: async ({ organizationId: orgId, tx, request, reply }) => {
 			const parsed = cashOperationListQuerySchema.safeParse(request.query || {});
@@ -371,7 +371,7 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 		path: "/api/cashbox/payments",
 		permission: "finance.write",
 		authOptions: { requireStaffToken: true },
-		idempotency: "optional_header",
+		idempotency: "required_header",
 		handler: handleCashboxPayment,
 	});
 }

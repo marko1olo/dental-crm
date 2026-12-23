@@ -8,10 +8,16 @@ import {
 	organizations,
 	patients,
 	treatmentPlans,
+	users,
 } from "../db/schema.js";
 import { registerAnalyticsRoutes } from "../routes/analytics.js";
 import { authTokenSecret } from "../security/authSecret.js";
-import { CLINIC_TOKEN_HEADER } from "../security/identity.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	STAFF_TOKEN_HEADER,
+} from "../security/identity.js";
+import { issueStaffSession } from "../security/staffSessionService.js";
 import { buildPlanFunnel } from "../services/biAnalyticsWorker.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import {
@@ -78,15 +84,17 @@ const PATIENT_ID = fixtureUuid(NAMESPACE, 2);
 /** Соседняя клиника: её воронка обязана остаться пустой. */
 const OTHER_ORG_ID = fixtureUuid(NAMESPACE, 3);
 const OTHER_PATIENT_ID = fixtureUuid(NAMESPACE, 4);
+const OWNER_ID = fixtureUuid(NAMESPACE, 5);
+const OTHER_OWNER_ID = fixtureUuid(NAMESPACE, 6);
 
-const ORG_HEADERS = {
+let ORG_HEADERS: Record<string, string> = {
 	[CLINIC_TOKEN_HEADER]: signToken(
 		{ organizationId: ORG_ID },
 		authTokenSecret(),
 		3600,
 	),
 };
-const OTHER_ORG_HEADERS = {
+let OTHER_ORG_HEADERS: Record<string, string> = {
 	[CLINIC_TOKEN_HEADER]: signToken(
 		{ organizationId: OTHER_ORG_ID },
 		authTokenSecret(),
@@ -223,6 +231,14 @@ describe("воронка планов лечения на экране анал�
 					id: OTHER_ORG_ID,
 					name: "Соседняя клиника воронки планов",
 				});
+				await db.insert(users).values({
+					id: OTHER_OWNER_ID,
+					organizationId: OTHER_ORG_ID,
+					email: "other-owner-funnel@dente.local",
+					fullName: "Владелец Соседней Клиники",
+					role: "owner",
+					isActive: true,
+				});
 				await db.insert(patients).values({
 					id: OTHER_PATIENT_ID,
 					organizationId: OTHER_ORG_ID,
@@ -233,6 +249,14 @@ describe("воронка планов лечения на экране анал�
 				await db
 					.insert(organizations)
 					.values({ id: ORG_ID, name: "Клиника воронки планов маршрута" });
+				await db.insert(users).values({
+					id: OWNER_ID,
+					organizationId: ORG_ID,
+					email: "owner-funnel@dente.local",
+					fullName: "Владелец Клиники Воронки",
+					role: "owner",
+					isActive: true,
+				});
 				await db.insert(patients).values({
 					id: PATIENT_ID,
 					organizationId: ORG_ID,
@@ -284,6 +308,40 @@ describe("воронка планов лечения на экране анал�
 					),
 				);
 			});
+			const ownerSession = await issueStaffSession({
+				organizationId: ORG_ID,
+				user: {
+					id: OWNER_ID,
+					role: "owner",
+					fullName: "Владелец Клиники Воронки",
+				},
+			});
+			const otherOwnerSession = await issueStaffSession({
+				organizationId: OTHER_ORG_ID,
+				user: {
+					id: OTHER_OWNER_ID,
+					role: "owner",
+					fullName: "Владелец Соседней Клиники",
+				},
+			});
+			ORG_HEADERS = {
+				[CLINIC_TOKEN_HEADER]: signToken(
+					{ organizationId: ORG_ID },
+					authTokenSecret(),
+					3600,
+				),
+				[STAFF_TOKEN_HEADER]: ownerSession.staffToken,
+				authorization: `Bearer ${ownerSession.staffToken}`,
+			};
+			OTHER_ORG_HEADERS = {
+				[CLINIC_TOKEN_HEADER]: signToken(
+					{ organizationId: OTHER_ORG_ID },
+					authTokenSecret(),
+					3600,
+				),
+				[STAFF_TOKEN_HEADER]: otherOwnerSession.staffToken,
+				authorization: `Bearer ${otherOwnerSession.staffToken}`,
+			};
 		} catch (error) {
 			if (!isDatabaseUnavailable(error)) throw error;
 			databaseAvailable = false;
@@ -291,6 +349,8 @@ describe("воронка планов лечения на экране анал�
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(OWNER_ID, ORG_ID);
+		invalidateStaffSessionCache(OTHER_OWNER_ID, OTHER_ORG_ID);
 		if (app) await app.close();
 		if (!databaseAvailable) return;
 		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);

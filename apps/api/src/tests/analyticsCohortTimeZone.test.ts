@@ -3,10 +3,15 @@ import { after, before, describe, test } from "node:test";
 import { eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../db/client.js";
-import { clinics, organizations, patients, payments } from "../db/schema.js";
+import { clinics, organizations, patients, payments, users } from "../db/schema.js";
 import { RU_MONTHS, registerAnalyticsRoutes } from "../routes/analytics.js";
 import { authTokenSecret } from "../security/authSecret.js";
-import { CLINIC_TOKEN_HEADER } from "../security/identity.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	STAFF_TOKEN_HEADER,
+} from "../security/identity.js";
+import { issueStaffSession } from "../security/staffSessionService.js";
 import { runBiAnalyticsAggregation } from "../scripts/cronAnalyticsWorker.js";
 import { computeBiAnalyticsSnapshots } from "../services/biAnalyticsWorker.js";
 import { currentMonthPeriod } from "../services/reports/managerReports.js";
@@ -47,6 +52,7 @@ import { createTenantTestApp } from "./support/tenantTestApp.js";
 const ORG_ID = "dce70000-0000-4000-8000-0000000006a1";
 const CLINIC_ID = "dce70000-0000-4000-8000-0000000006a2";
 const PATIENT_ID = "dce70000-0000-4000-8000-0000000006a3";
+const OWNER_ID = "dce70000-0000-4000-8000-0000000006a4";
 
 /** Пояс +12: западнее его любой пояс сессии на этом хосте. */
 const FAR_ZONE = "Asia/Kamchatka";
@@ -55,7 +61,7 @@ const UNKNOWN_ZONE = "Europe/Nowhereland";
 /** Пояс, к которому фикстура возвращается: тот же, что у фикстур отчётов. */
 const RESTORED_ZONE = "Europe/Moscow";
 
-const ORG_HEADERS = {
+let ORG_HEADERS: Record<string, string> = {
 	[CLINIC_TOKEN_HEADER]: signToken(
 		{ organizationId: ORG_ID },
 		authTokenSecret(),
@@ -118,8 +124,12 @@ async function removeFixtureRows(): Promise<void> {
 		await db.execute(
 			sql`delete from visits where organization_id = ${ORG_ID}`,
 		);
+		await db.execute(
+			sql`delete from staff_sessions where organization_id = ${ORG_ID}`,
+		);
 		await db.delete(payments).where(eq(payments.organizationId, ORG_ID));
 		await db.delete(patients).where(eq(patients.organizationId, ORG_ID));
+		await db.delete(users).where(eq(users.organizationId, ORG_ID));
 		await db.delete(clinics).where(eq(clinics.organizationId, ORG_ID));
 		await db.delete(organizations).where(eq(organizations.id, ORG_ID));
 	});
@@ -227,6 +237,14 @@ describe("месяц когорты берётся в поясе клиники"
 					name: "Главная",
 					timezone: FAR_ZONE,
 				});
+				await db.insert(users).values({
+					id: OWNER_ID,
+					organizationId: ORG_ID,
+					email: "owner-cohort@dente.local",
+					fullName: "Владелец Когорт",
+					role: "owner",
+					isActive: true,
+				});
 				await db.insert(patients).values({
 					id: PATIENT_ID,
 					organizationId: ORG_ID,
@@ -242,6 +260,23 @@ describe("месяц когорты берётся в поясе клиники"
 					createdAt: boundary,
 				});
 			});
+			const session = await issueStaffSession({
+				organizationId: ORG_ID,
+				user: {
+					id: OWNER_ID,
+					role: "owner",
+					fullName: "Владелец Когорт",
+				},
+			});
+			ORG_HEADERS = {
+				[CLINIC_TOKEN_HEADER]: signToken(
+					{ organizationId: ORG_ID },
+					authTokenSecret(),
+					3600,
+				),
+				[STAFF_TOKEN_HEADER]: session.staffToken,
+				authorization: `Bearer ${session.staffToken}`,
+			};
 		} catch (error) {
 			if (!isMissingDatabase(error)) throw error;
 			databaseAvailable = false;
@@ -249,6 +284,7 @@ describe("месяц когорты берётся в поясе клиники"
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(OWNER_ID, ORG_ID);
 		if (app) await app.close();
 		if (!databaseAvailable) return;
 		// Пояс фикстуры возвращается обязательно: он ставится в +12, а остальные

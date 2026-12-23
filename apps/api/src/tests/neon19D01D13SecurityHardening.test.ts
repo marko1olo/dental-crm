@@ -370,10 +370,8 @@ describe("Neon-19 D-01: write routes reject bare clinic_token and accept real st
 		}
 	});
 
-	it("keeps non-executive read routes working with clinic_token and requires staff session on executive read routes", async () => {
+	it("enforces staff session on financial & executive read routes while keeping non-financial read routes working with clinic_token", async () => {
 		const clinicReadPaths = [
-			"/api/billing/payments",
-			"/api/fiscal/x-report",
 			"/api/invoices",
 			`/api/loyalty/transactions/${DUMMY_UUID}`,
 		];
@@ -396,11 +394,13 @@ describe("Neon-19 D-01: write routes reject bare clinic_token and accept real st
 				`GET ${url} unexpectedly failed RBAC with clinic_token: ${res.body}`,
 			);
 		}
-		const execReadPaths = [
+		const staffRequiredReadPaths = [
+			"/api/billing/payments",
+			"/api/fiscal/x-report",
 			"/api/analytics/curators",
 			"/api/analytics/rebooking-conversion",
 		];
-		for (const url of execReadPaths) {
+		for (const url of staffRequiredReadPaths) {
 			const resNoStaff = await app.inject({
 				method: "GET",
 				url,
@@ -409,7 +409,7 @@ describe("Neon-19 D-01: write routes reject bare clinic_token and accept real st
 			assert.equal(
 				resNoStaff.statusCode,
 				401,
-				`GET ${url} should still reject bare clinic_token via requireExecutiveAccess`,
+				`GET ${url} must reject bare clinic_token with 401 StaffAuthRequired (D-01)`,
 			);
 			const resStaff = await app.inject({
 				method: "GET",

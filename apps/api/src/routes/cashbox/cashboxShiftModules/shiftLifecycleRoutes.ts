@@ -247,7 +247,7 @@ export function registerShiftLifecycleRoutes(app: FastifyInstance): void {
 		method: "GET",
 		path: "/api/cashbox/shifts",
 		permission: "finance.read",
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { requireStaffToken: true },
 		handler: async ({ tx, organizationId: orgId }) => {
 			const rows = await tx
 				.select({

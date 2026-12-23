@@ -58,7 +58,7 @@ export function registerBalanceModuleRoutes(app: FastifyInstance): void {
 		method: "GET",
 		path: "/api/cashbox/patients/:patientId/balance",
 		permission: "finance.read",
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { requireStaffToken: true },
 		paramsSchema: patientIdParamsSchema,
 		validationErrorCode: "ValidationError",
 		validationErrorMessage: "Некорректный идентификатор пациента.",
