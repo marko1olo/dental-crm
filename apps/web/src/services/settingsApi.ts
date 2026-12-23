@@ -1134,3 +1134,159 @@ export async function consolidateMultiCurrencyApi(
 			),
 	);
 }
+
+const clinicMobileAppConfigSchema = z
+	.object({
+		id: z.string().optional(),
+		organizationId: z.string().optional(),
+		clinicSlug: z.string(),
+		appName: z.string(),
+		shortName: z.string(),
+		themeColor: z.string(),
+		backgroundColor: z.string(),
+		manifestVersion: z.number().optional(),
+		androidPackageId: z.string().nullable().optional(),
+		rustoreUrl: z.string().nullable().optional(),
+		apkBuildStatus: z.string().optional(),
+		hasSigningKeystore: z.boolean().optional(),
+		isEnabled: z.boolean(),
+	})
+	.passthrough();
+
+const clinicMobileAppEnvelopeSchema = z
+	.object({
+		ok: z.literal(true),
+		data: clinicMobileAppConfigSchema,
+	})
+	.passthrough();
+
+const clinicMobileAppTableTentSchema = z
+	.object({
+		ok: z.literal(true),
+		data: z.record(z.string(), z.unknown()),
+	})
+	.passthrough();
+
+const clinicLicenseStatusSchema = z
+	.object({
+		success: z.literal(true).optional(),
+		license: z
+			.object({
+				planTier: z.string().optional(),
+				status: z.string().optional(),
+				maxChairs: z.number().optional(),
+				expiresAt: z.string().nullable().optional(),
+				isOffline: z.boolean().optional(),
+				isValid: z.boolean().optional(),
+			})
+			.passthrough(),
+	})
+	.passthrough();
+
+export type ClinicMobileAppSettingsDto = z.infer<typeof clinicMobileAppConfigSchema>;
+export type ClinicLicenseStatusDto = z.infer<typeof clinicLicenseStatusSchema>["license"];
+
+export interface UpsertClinicMobileAppSettingsPayload {
+	readonly clinicSlug?: string | undefined;
+	readonly appName: string;
+	readonly shortName: string;
+	readonly themeColor: string;
+	readonly backgroundColor: string;
+	readonly isEnabled: boolean;
+	readonly androidPackageId?: string | null | undefined;
+	readonly rustoreUrl?: string | null | undefined;
+}
+
+export async function fetchClinicMobileAppSettingsApi(
+	options?: ReadApiRequestOptions,
+): Promise<ClinicMobileAppSettingsDto> {
+	const res = await fetch("/api/settings/mobile-app", {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		clinicMobileAppEnvelopeSchema,
+		"settingsApi",
+		"настроек мобильного приложения клиники",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"настроек мобильного приложения клиники",
+				"Настройки мобильного приложения не найдены.",
+			),
+	);
+	return parsed.data;
+}
+
+export async function updateClinicMobileAppSettingsApi(
+	payload: UpsertClinicMobileAppSettingsPayload,
+	options?: SettingsRequestOptions,
+): Promise<ClinicMobileAppSettingsDto> {
+	const res = await fetch(resolveTargetUrl("/api/settings/mobile-app", options), {
+		method: "PUT",
+		headers: buildSettingsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		clinicMobileAppEnvelopeSchema,
+		"settingsApi",
+		"сохранения мобильного приложения клиники",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"сохранения мобильного приложения клиники",
+				"Адрес приложения занят или некорректен.",
+			),
+	);
+	return parsed.data;
+}
+
+export async function fetchClinicMobileAppTableTentApi(
+	options?: ReadApiRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch("/api/settings/mobile-app/table-tent", {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		clinicMobileAppTableTentSchema,
+		"settingsApi",
+		"QR-тейбл-тента мобильного приложения",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"QR-тейбл-тента мобильного приложения",
+				"Сначала сохраните настройки мобильного приложения.",
+			),
+	);
+	return parsed.data;
+}
+
+export async function fetchClinicLicenseStatusApi(
+	options?: ReadApiRequestOptions,
+): Promise<ClinicLicenseStatusDto> {
+	const res = await fetch("/api/licensing/status", {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		clinicLicenseStatusSchema,
+		"settingsApi",
+		"статуса лицензии клиники",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"статуса лицензии клиники",
+				"Данные лицензии клиники не найдены.",
+			),
+	);
+	return parsed.license;
+}

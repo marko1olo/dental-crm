@@ -6,6 +6,10 @@
 import { generateUuidV7, kopecksToRubles } from "@dental/shared";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import {
+	closeCashboxShiftRequest,
+	openCashboxShiftRequest,
+} from "../../../services/cashboxApi.js";
+import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from "../../../lib/denteRequestHeaders.js";
@@ -304,22 +308,10 @@ export async function submitCashboxPaymentApi(params: {
 }
 
 export async function toggleCashboxShiftApi(action: "open" | "close", cashierFullName: string): Promise<void> {
-	const headers = denteClinicalMutationHeaders({
-		"Content-Type": "application/json",
-		"Idempotency-Key": generateUuidV7(),
-	});
-	const res = await fetch(
-		action === "close" ? "/api/cashbox/shift/close" : "/api/cashbox/shift/open",
-		{
-			method: "POST",
-			headers,
-			body: JSON.stringify(
-				action === "close"
-					? { force: true, cashierFullName }
-					: { cashierFullName, openedByUserId: undefined },
-			),
-		},
-	);
+	const res =
+		action === "close"
+			? await closeCashboxShiftRequest({ force: true, cashierFullName })
+			: await openCashboxShiftRequest({ cashierFullName, openedByUserId: undefined });
 	if (!res.ok) {
 		const errRaw = await parseJsonUnknownLogged(res, `shift:${action}:error`);
 		throw new Error(

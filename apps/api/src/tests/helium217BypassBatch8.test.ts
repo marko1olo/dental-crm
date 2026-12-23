@@ -61,7 +61,6 @@ interface RouteProbe {
 const HARDENED_PROBES: readonly RouteProbe[] = [
 	// accountingPeriodsRoutes (1)
 	{ label: "accounting periods list", method: "GET", url: "/api/finance/accounting-periods" },
-	{ label: "accounting periods v1 list", method: "GET", url: "/api/v1/finance/accounting-periods" },
 	{ label: "accounting periods close", method: "POST", url: "/api/finance/accounting-periods/close", payload: { periodMonth: "2026-01" } },
 	{ label: "accounting periods reopen", method: "POST", url: "/api/finance/accounting-periods/reopen", payload: { periodMonth: "2026-01" } },
 	// acquiringRoutes (1)

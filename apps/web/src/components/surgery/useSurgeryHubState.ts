@@ -21,9 +21,9 @@ import type { ToothImplantSpec } from "./SurgeryImplantParametersSection";
 import type { SurgeryHubTab } from "./modules/SurgeryHubNavigation";
 import {
 	buildImplantBatchPayload, fetchSurgeryPatients, fetchSurgeryDoctors,
-	fetchSurgeryImplantStock, fetchPatientImplantContext, fetchSurgeryPricelist, submitSurgeryToApi,
+	fetchSurgeryImplantStock, fetchSurgeryMaterialsOverdraftStatus, fetchPatientImplantContext, fetchSurgeryPricelist, submitSurgeryToApi,
 	type SurgeryPatientOption, type SurgeryDoctorOption, type StockImplantRecord, type BuildImplantBatchPayloadArgs,
-	type SurgeryPricelistEntry,
+	type SurgeryPricelistEntry, type SurgeryMaterialsOverdraftStatus,
 } from "./surgeryHubApi";
 import {
 	buildSurgeryDiaryText, buildSurgeryPassportData,
@@ -136,6 +136,7 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 		return permanent.length > 0 ? permanent : [46];
 	});
 	const [isOverdraftNoticeDismissed, setIsOverdraftNoticeDismissed] = useState<boolean>(false);
+	const [materialsOverdraftStatus, setMaterialsOverdraftStatus] = useState<SurgeryMaterialsOverdraftStatus | null>(null);
 	const [selectedBrand, setSelectedBrand] = useState<string>(initialBrand?.trim() || initialSystem?.brandName || "");
 	const [diameterMm, setDiameterMm] = useState<number>(initialDiameterMm ?? initialSystem?.defaultDiameterMm ?? 0);
 	const [lengthMm, setLengthMm] = useState<number>(initialLengthMm ?? initialSystem?.defaultLengthMm ?? 0);
@@ -208,6 +209,13 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 		void fetchSurgeryPricelist()
 			.then((map) => { if (!isCancelled && map.size > 0) setLivePricelistMap(map); })
 			.catch((err) => { if (!isCancelled) reportApiLoadError("Ошибка загрузки прейскуранта", err); });
+		void fetchSurgeryMaterialsOverdraftStatus()
+			.then((status) => { if (!isCancelled) setMaterialsOverdraftStatus(status); })
+			.catch((err) => {
+				if (!isCancelled) {
+					clientLogger.warn("[useSurgeryHubState] Проверка овердрафта материалов недоступна", err, { module: "useSurgeryHubState" });
+				}
+			});
 		return () => { isCancelled = true; };
 	}, [isOpen, reportApiLoadError]);
 
@@ -555,6 +563,7 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 		patientSearchQuery, setPatientSearchQuery, selectPatient: setManualPatient, selectDoctor: setManualDoctor,
 		activeScenario, scenarioConfig, activeTab, setActiveTab, toothFdi, selectedTeeth, activeEditingTooth,
 		perToothSpecs, getToothSpec, isOverdraftNoticeDismissed, dismissOverdraftNotice: () => setIsOverdraftNoticeDismissed(true),
+		materialsOverdraftStatus,
 		selectedBrand, diameterMm, lengthMm, torqueNcm, boneDensity, setBoneDensity,
 		anesthesiaProtocol, setAnesthesiaProtocol, incisionProtocol, setIncisionProtocol, boneBedProtocol, setBoneBedProtocol,
 		isqValue, capType, lotNumber, serialNumber, catalogArticle,

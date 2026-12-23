@@ -336,27 +336,25 @@ export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 	};
 
 	/**
-	 * GET /api/crypto/status & GET /api/cryptopro/native/status
+	 * GET /api/cryptopro/native/status
 	 * Проверка статуса наличия КриптоПро CSP в операционной системе.
 	 */
-	for (const path of ["/api/crypto/status", "/api/cryptopro/native/status"] as const) {
-		defineStreamRoute(app, {
-			method: "GET",
-			path,
-			permission: { anyOf: ["clinical.read", "settings.read", "workstation.read"] },
-			authOptions: cryptoReadAuthOptions,
-			handler: async ({ organizationId, reply }) => {
-				if (!organizationId) {
-					return reply.status(401).send({
-						success: false,
-						code: "AUTH_REQUIRED",
-						message: "Требуется авторизация организации",
-					});
-				}
-				return handleStatus(reply);
-			},
-		});
-	}
+	defineStreamRoute(app, {
+		method: "GET",
+		path: "/api/cryptopro/native/status",
+		permission: { anyOf: ["clinical.read", "settings.read", "workstation.read"] },
+		authOptions: cryptoReadAuthOptions,
+		handler: async ({ organizationId, reply }) => {
+			if (!organizationId) {
+				return reply.status(401).send({
+					success: false,
+					code: "AUTH_REQUIRED",
+					message: "Требуется авторизация организации",
+				});
+			}
+			return handleStatus(reply);
+		},
+	});
 
 	const handleCertificates = async (
 		request: FastifyRequest,
@@ -774,52 +772,50 @@ export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 	};
 
 	/**
-	 * POST /api/crypto/sign & POST /api/cryptopro/native/sign
+	 * POST /api/cryptopro/native/sign
 	 * Формирование отсоединенной электронной подписи (detached CMS / PKCS#7)
 	 * по ГОСТ Р 34.10-2012 для CDA R3 XML, выгрузок в ЕГИСЗ РЭМД или меддокументов.
 	 * Требует Idempotency-Key и tenant organizationId изоляцию (Мандат 8bo / RFC 9562).
 	 */
-	for (const path of ["/api/crypto/sign", "/api/cryptopro/native/sign"] as const) {
-		defineStreamRoute(app, {
-			method: "POST",
-			path,
-			permission: {
-				anyOf: [
-					"clinical.write",
-					"egisz.submit",
-					"workstation.write",
-					"settings.write",
-					"patients.write",
-				],
-			},
-			authOptions: cryptoWriteAuthOptions,
-			schema: signPayloadRouteSchema,
-			handler: async ({ principal, organizationId, runReadTx, runWriteTx, request, reply }) => {
-				if (!organizationId) {
-					return reply.status(401).send({
-						success: false,
-						code: "AUTH_REQUIRED",
-						message: "Требуется авторизация организации",
-					});
-				}
-				const parsedBody = signPayloadBodySchema.safeParse(request.body);
-				if (!parsedBody.success) {
-					return reply.status(400).send({
-						success: false,
-						code: "VALIDATION_ERROR",
-						message: "Некорректные параметры запроса на подписание",
-						errors: parsedBody.error.issues,
-					});
-				}
-				return handleSign({
-					principal,
-					organizationId,
-					runReadTx,
-					runWriteTx,
-					request,
-					reply,
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/cryptopro/native/sign",
+		permission: {
+			anyOf: [
+				"clinical.write",
+				"egisz.submit",
+				"workstation.write",
+				"settings.write",
+				"patients.write",
+			],
+		},
+		authOptions: cryptoWriteAuthOptions,
+		schema: signPayloadRouteSchema,
+		handler: async ({ principal, organizationId, runReadTx, runWriteTx, request, reply }) => {
+			if (!organizationId) {
+				return reply.status(401).send({
+					success: false,
+					code: "AUTH_REQUIRED",
+					message: "Требуется авторизация организации",
 				});
-			},
-		});
-	}
+			}
+			const parsedBody = signPayloadBodySchema.safeParse(request.body);
+			if (!parsedBody.success) {
+				return reply.status(400).send({
+					success: false,
+					code: "VALIDATION_ERROR",
+					message: "Некорректные параметры запроса на подписание",
+					errors: parsedBody.error.issues,
+				});
+			}
+			return handleSign({
+				principal,
+				organizationId,
+				runReadTx,
+				runWriteTx,
+				request,
+				reply,
+			});
+		},
+	});
 }

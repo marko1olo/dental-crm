@@ -44,7 +44,4 @@ export const telephonyCallerLookupRoutes: FastifyPluginAsync = async (server) =>
 	};
 
 	registerLookupRoute("/lookup");
-
-	// Backward-compatibility alias for CTI screen pop specifications
-	registerLookupRoute("/lookup-caller");
 };

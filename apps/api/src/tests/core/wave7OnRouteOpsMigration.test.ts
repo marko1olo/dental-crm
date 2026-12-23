@@ -338,7 +338,7 @@ describe("Wave 7 Ops/CRM/Settings OnRoute Migration: Live PG18 READ ONLY, FORCE 
 			"GET /api/egisz/outbox",
 			"GET /api/leads/pipeline-metrics",
 			"GET /api/finance/family",
-			"GET /api/integrations/dadata-addresses",
+			"GET /api/integrations/dadata-geocoded-addresses",
 			"POST /api/integrations/flexbe/webhook",
 			"GET /api/sberbank/status/:orderId",
 			"GET /api/insurance/registry",

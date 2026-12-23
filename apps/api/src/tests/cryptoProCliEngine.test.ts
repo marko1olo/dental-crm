@@ -28,6 +28,8 @@ import {
 	registerCryptoProNativeRoutes,
 	type TenantCryptoContext,
 } from "../routes/cryptoProNativeRoutes.js";
+import { authTokenSecret } from "../security/authSecret.js";
+import { signToken } from "../utils/cryptoHelper.js";
 
 describe("CryptoPro CSP Native CLI Engine & Route Bridge", () => {
 	// ─── 1. Binary Discovery & Status ─────────────────────────────────────────
@@ -319,9 +321,12 @@ PrivateKey: Present
 
 	// ─── 6. Fastify Route Endpoints Integration ───────────────────────────────
 
-	describe("6. Fastify Routes Integration (/api/crypto/*)", () => {
+	describe("6. Fastify Routes Integration (/api/cryptopro/native/*)", () => {
 		const prevEnv = { ...process.env };
-		const authHeaders = { "x-dente-clinic-token": "demo-showcase-clinic-token" };
+		const testOrgId = "00000000-0000-4000-8000-00000000c501";
+		const authHeaders = {
+			"x-dente-clinic-token": signToken({ organizationId: testOrgId }, authTokenSecret()),
+		};
 
 		before(() => {
 			process.env.NODE_ENV = "test";
@@ -343,24 +348,16 @@ PrivateKey: Present
 			}
 		});
 
-		it("GET /api/crypto/status and /api/cryptopro/native/status return status structure", async () => {
+		it("GET /api/cryptopro/native/status returns status structure and legacy /api/crypto/status is removed (404)", async () => {
 			const app = Fastify();
 			await registerCryptoProNativeRoutes(app);
 
-			const response = await app.inject({
+			const legacyRes = await app.inject({
 				method: "GET",
 				url: "/api/crypto/status",
 				headers: authHeaders,
 			});
-
-			assert.strictEqual(response.statusCode, 200);
-			const body = JSON.parse(response.body);
-			assert.strictEqual(body.success, true);
-			assert.strictEqual(typeof body.installed, "boolean");
-			assert.ok(body.paths);
-			assert.strictEqual(typeof body.paths.csptest, "boolean");
-			assert.strictEqual(typeof body.paths.cryptcp, "boolean");
-			assert.strictEqual(typeof body.paths.certmgr, "boolean");
+			assert.strictEqual(legacyRes.statusCode, 404);
 
 			const nativeResponse = await app.inject({
 				method: "GET",
@@ -368,8 +365,13 @@ PrivateKey: Present
 				headers: authHeaders,
 			});
 			assert.strictEqual(nativeResponse.statusCode, 200);
-			const nativeBody = JSON.parse(nativeResponse.body);
-			assert.strictEqual(nativeBody.success, true);
+			const body = JSON.parse(nativeResponse.body);
+			assert.strictEqual(body.success, true);
+			assert.strictEqual(typeof body.installed, "boolean");
+			assert.ok(body.paths);
+			assert.strictEqual(typeof body.paths.csptest, "boolean");
+			assert.strictEqual(typeof body.paths.cryptcp, "boolean");
+			assert.strictEqual(typeof body.paths.certmgr, "boolean");
 		});
 
 		it("GET /api/cryptopro/native/certificates returns 503 CSP_NOT_INSTALLED when not installed", async () => {
@@ -390,13 +392,13 @@ PrivateKey: Present
 			}
 		});
 
-		it("POST /api/crypto/sign and /api/cryptopro/native/sign return 503 CSP_NOT_INSTALLED when not installed", async () => {
+		it("POST /api/cryptopro/native/sign returns 503 CSP_NOT_INSTALLED when not installed and legacy /api/crypto/sign returns 404", async () => {
 			const installed = await isCryptoProInstalled();
 			if (!installed) {
 				const app = Fastify();
 				await registerCryptoProNativeRoutes(app);
 
-				const response = await app.inject({
+				const legacyRes = await app.inject({
 					method: "POST",
 					url: "/api/crypto/sign",
 					headers: authHeaders,
@@ -405,12 +407,7 @@ PrivateKey: Present
 						thumbprint: "38F8B1029384756A1029384756A1029384756A10",
 					},
 				});
-
-				assert.strictEqual(response.statusCode, 503);
-				const body = JSON.parse(response.body);
-				assert.strictEqual(body.success, false);
-				assert.strictEqual(body.code, "CSP_NOT_INSTALLED");
-				assert.match(body.message, /КриптоПро CSP не обнаружен/);
+				assert.strictEqual(legacyRes.statusCode, 404);
 
 				const nativeRes = await app.inject({
 					method: "POST",
@@ -424,18 +421,20 @@ PrivateKey: Present
 				});
 				assert.strictEqual(nativeRes.statusCode, 503);
 				const nativeBody = JSON.parse(nativeRes.body);
+				assert.strictEqual(nativeBody.success, false);
 				assert.strictEqual(nativeBody.code, "CSP_NOT_INSTALLED");
+				assert.match(nativeBody.message, /КриптоПро CSP не обнаружен/);
 			}
 		});
 
-		it("POST /api/crypto/sign rejects missing data or thumbprint with 400", async () => {
+		it("POST /api/cryptopro/native/sign rejects missing data or thumbprint with 400", async () => {
 			const app = Fastify();
 			await registerCryptoProNativeRoutes(app);
 
 			// Отсутствует поле data
 			const res1 = await app.inject({
 				method: "POST",
-				url: "/api/crypto/sign",
+				url: "/api/cryptopro/native/sign",
 				headers: authHeaders,
 				payload: {
 					thumbprint: "38F8B1029384756A1029384756A1029384756A10",
@@ -446,7 +445,7 @@ PrivateKey: Present
 			// Отсутствует поле thumbprint
 			const res2 = await app.inject({
 				method: "POST",
-				url: "/api/crypto/sign",
+				url: "/api/cryptopro/native/sign",
 				headers: authHeaders,
 				payload: {
 					data: "Hello world",
@@ -469,13 +468,13 @@ PrivateKey: Present
 			assert.strictEqual(body.code, "INVALID_THUMBPRINT");
 		});
 
-		it("POST /api/crypto/sign rejects invalid thumbprint format with 400", async () => {
+		it("POST /api/cryptopro/native/sign rejects invalid thumbprint format with 400", async () => {
 			const app = Fastify();
 			await registerCryptoProNativeRoutes(app);
 
 			const res = await app.inject({
 				method: "POST",
-				url: "/api/crypto/sign",
+				url: "/api/cryptopro/native/sign",
 				headers: authHeaders,
 				payload: {
 					data: "Test",
@@ -489,7 +488,7 @@ PrivateKey: Present
 			}
 		});
 
-		it("POST /api/crypto/sign rejects unknown fields and non-UUID documentId with 400", async () => {
+		it("POST /api/cryptopro/native/sign rejects unknown fields and non-UUID documentId with 400", async () => {
 			const installed = await isCryptoProInstalled();
 			if (!installed) return;
 
@@ -498,7 +497,7 @@ PrivateKey: Present
 
 			const extraFieldRes = await app.inject({
 				method: "POST",
-				url: "/api/crypto/sign",
+				url: "/api/cryptopro/native/sign",
 				headers: authHeaders,
 				payload: {
 					data: "Test",
@@ -510,7 +509,7 @@ PrivateKey: Present
 
 			const badDocIdRes = await app.inject({
 				method: "POST",
-				url: "/api/crypto/sign",
+				url: "/api/cryptopro/native/sign",
 				headers: authHeaders,
 				payload: {
 					data: "Test",

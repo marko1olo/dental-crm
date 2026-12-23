@@ -310,7 +310,7 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 		for (const periodMonth of ["2026-08", "2026-09"]) {
 			const closeRes = await app.inject({
 				method: "POST",
-				url: "/api/v1/finance/accounting-periods/close",
+				url: "/api/finance/accounting-periods/close",
 				headers: {
 					...makeHeaders(ORG_PERIODS_ID, ownerId, "owner"),
 					"Content-Type": "application/json",
@@ -435,7 +435,7 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 		// Reopen 2026-09 -> backdated expense now succeeds
 		const reopenRes = await app.inject({
 			method: "POST",
-			url: "/api/v1/finance/accounting-periods/reopen",
+			url: "/api/finance/accounting-periods/reopen",
 			headers: {
 				...makeHeaders(ORG_PERIODS_ID, ownerId, "owner"),
 				"Content-Type": "application/json",
@@ -670,7 +670,7 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 
 		const reopenPayrollRes = await app.inject({
 			method: "POST",
-			url: "/api/v1/payroll/reopen-settlement",
+			url: "/api/doctor/settlement-period/reopen",
 			headers: {
 				...makeHeaders(ORG_APPEND_ONLY_ID, ownerId, "owner"),
 				"Content-Type": "application/json",

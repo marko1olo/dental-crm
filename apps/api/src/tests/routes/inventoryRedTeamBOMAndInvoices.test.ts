@@ -302,7 +302,7 @@ describe("Inventory Red Team: BOM SSOT, Relational Invoices & Idempotency", () =
 		// Первое списание с Idempotency-Key
 		const res1 = await app.inject({
 			method: "POST",
-			url: `/api/inventory/${ORG_ID}/shift-deduct`,
+			url: `/api/inventory/${ORG_ID}/shift-batch-deduct`,
 			headers: authHeaders({
 				"content-type": "application/json",
 				"idempotency-key": IDEM_KEY,
@@ -330,7 +330,7 @@ describe("Inventory Red Team: BOM SSOT, Relational Invoices & Idempotency", () =
 		// Повторный запрос с тем же Idempotency-Key (симулируем сетевой повтор)
 		const res2 = await app.inject({
 			method: "POST",
-			url: `/api/inventory/${ORG_ID}/shift-deduct`,
+			url: `/api/inventory/${ORG_ID}/shift-batch-deduct`,
 			headers: authHeaders({
 				"content-type": "application/json",
 				"idempotency-key": IDEM_KEY,

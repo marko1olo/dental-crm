@@ -123,13 +123,11 @@ const HARDENED_PROBES: readonly RouteProbe[] = [
 	// mdlp.ts (2 flags)
 	{ label: "mdlp status", method: "GET", url: "/api/mdlp/status" },
 	{ label: "mdlp scan", method: "POST", url: "/api/mdlp/scan", payload: {} },
-	{ label: "mdlp dispose", method: "POST", url: "/api/mdlp/dispose", payload: {} },
 	{ label: "mdlp batch-disposal", method: "POST", url: "/api/mdlp/batch-disposal", payload: {} },
 	{ label: "mdlp queue", method: "GET", url: "/api/mdlp/queue" },
 	{ label: "mdlp queue add", method: "POST", url: "/api/mdlp/queue/add", payload: {} },
 	{ label: "mdlp queue remove", method: "POST", url: "/api/mdlp/queue/remove", payload: {} },
 	{ label: "mdlp queue clear", method: "POST", url: "/api/mdlp/queue/clear", payload: {} },
-	{ label: "mdlp catalog anesthetics", method: "GET", url: "/api/mdlp/catalog/anesthetics" },
 	{ label: "mdlp disposal-act", method: "POST", url: "/api/mdlp/disposal-act", payload: {} },
 	{ label: "mdlp items", method: "GET", url: "/api/mdlp/items" },
 	// loyaltyModules/ (5 files / 5 flags)

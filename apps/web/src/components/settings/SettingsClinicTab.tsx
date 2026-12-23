@@ -16,6 +16,7 @@ import { TaxationAndFiscalizationCard } from "./clinic/TaxationAndFiscalizationC
 import { useClinicCapabilities } from "../../hooks/useClinicCapabilities";
 import { ClinicGeneralInfoSection } from "./clinicTabModules/ClinicGeneralInfoSection";
 import { ClinicChairsAndCabinetsSection } from "./clinicTabModules/ClinicChairsAndCabinetsSection";
+import { ClinicMobileAppAndLicenseCard } from "./clinicTabModules/ClinicMobileAppAndLicenseCard";
 import type { ArtSettings, SettingsClinicTabPropsBag } from "./clinicTabModules/clinicChairsAndCabinetsTypes";
 
 export function submitNewStaffDraft(params: {
@@ -248,6 +249,9 @@ export function SettingsClinicTab({
 
 			{/* 2. Налогообложение и касса (скрыто при рендере внутри раздела Клиника) */}
 			{!p.hideTaxationCard && <TaxationAndFiscalizationCard />}
+
+			{/* 2b. Мобильное приложение клиники, QR-тейбл-тент и статус лицензии */}
+			<ClinicMobileAppAndLicenseCard />
 
 			{/* 3. Working Hours & Schedule */}
 			<SettingsClinicScheduleSection

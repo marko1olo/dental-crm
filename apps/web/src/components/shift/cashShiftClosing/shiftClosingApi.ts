@@ -19,6 +19,7 @@ import {
 	denteClinicalReadHeaders,
 } from "../../../lib/denteRequestHeaders";
 import { searchPatientsList } from "../../../services/patientsApi";
+import { closeCashboxShiftRequest } from "../../../services/cashboxApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 
 export interface ZReportData {
@@ -243,15 +244,10 @@ export async function closeCashShift(
 	expectedCashInDrawer: number,
 	encashmentAmountRub: number,
 ): Promise<ZReportData> {
-	const res = await fetch("/api/cashbox/shift/close", {
-		method: "POST",
-		headers: {
-			...denteClinicalMutationHeaders(),
-			"Content-Type": "application/json",
-			"Idempotency-Key": payload.idempotencyKey,
-		},
-		body: JSON.stringify(payload),
-	});
+	const res = await closeCashboxShiftRequest(
+		{ ...payload },
+		{ idempotencyKey: payload.idempotencyKey },
+	);
 
 	if (!res.ok) {
 		const msg = await readApiErrorMessage(res, `Ошибка закрытия смены (HTTP ${res.status})`);

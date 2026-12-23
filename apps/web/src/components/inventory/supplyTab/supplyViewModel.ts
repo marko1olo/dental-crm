@@ -3,6 +3,7 @@ import { HttpResponseError, sanitizeServerErrorMessage } from "../../../lib/apiR
 import type {
 	ProcurementForecastData,
 	ProcurementForecastItem,
+	SupplierSkuMapping,
 	SupplyPurchaseOrder,
 	SupplyPurchaseOrderStatus,
 	SupplySupplier,
@@ -23,6 +24,7 @@ export interface SupplyDataBundle {
 	readonly forecast: SupplySectionState<ProcurementForecastData>;
 	readonly orders: SupplySectionState<readonly SupplyPurchaseOrder[]>;
 	readonly suppliers: SupplySectionState<readonly SupplySupplier[]>;
+	readonly skuMappings?: SupplySectionState<readonly SupplierSkuMapping[]> | undefined;
 }
 
 export function toKopecksBigInt(

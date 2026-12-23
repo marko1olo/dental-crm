@@ -99,7 +99,6 @@ const HARDENED_PROBES: readonly RouteProbe[] = [
 		payload: {},
 	},
 	{ label: "telephony lookup", method: "GET", url: "/api/telephony/lookup?phone=+79991234567" },
-	{ label: "telephony lookup-caller", method: "GET", url: "/api/telephony/lookup-caller?phone=+79991234567" },
 	{ label: "telephony recording stream", method: "GET", url: `/api/telephony/recordings/${DUMMY_UUID}/stream` },
 	{ label: "telephony recording direct", method: "GET", url: `/api/telephony/recordings/${DUMMY_UUID}` },
 	// Direct fallback handlers without ctx.organizationId

@@ -109,10 +109,6 @@ const HARDENED_PROBES: readonly RouteProbe[] = [
 	{ label: "inventory overdraft-alert", method: "POST", url: "/overdraft-alert", payload: {} },
 	{ label: "inventory storno org", method: "POST", url: `/${ORG_ID}/storno`, payload: {} },
 	{ label: "inventory storno", method: "POST", url: "/storno", payload: {} },
-	{ label: "inventory storno service org", method: "POST", url: `/${ORG_ID}/storno/service`, payload: {} },
-	{ label: "inventory storno service", method: "POST", url: "/storno/service", payload: {} },
-	{ label: "inventory storno visit org", method: "POST", url: `/${ORG_ID}/storno/visit`, payload: {} },
-	{ label: "inventory storno visit", method: "POST", url: "/storno/visit", payload: {} },
 	// inventory/stockLedgerRoutes.ts (1 flag)
 	{ label: "inventory batch-adjust org", method: "POST", url: `/${ORG_ID}/stock/batch-adjust`, payload: {} },
 	{ label: "inventory batch-adjust", method: "POST", url: "/stock/batch-adjust", payload: {} },
@@ -121,9 +117,6 @@ const HARDENED_PROBES: readonly RouteProbe[] = [
 	// inventory/writeOffModules/writeOffBatchDeduction.ts (2 flags)
 	{ label: "inventory shift-batch-deduct org", method: "POST", url: `/${ORG_ID}/shift-batch-deduct`, payload: {} },
 	{ label: "inventory shift-batch-deduct", method: "POST", url: "/shift-batch-deduct", payload: {} },
-	{ label: "inventory shift-deduct org", method: "POST", url: `/${ORG_ID}/shift-deduct`, payload: {} },
-	{ label: "inventory shift-deduct", method: "POST", url: "/shift-deduct", payload: {} },
-	{ label: "inventory batch-writeoff org", method: "POST", url: `/${ORG_ID}/batch-writeoff`, payload: {} },
 	{ label: "inventory batch-writeoff", method: "POST", url: "/batch-writeoff", payload: {} },
 	{ label: "inventory shift-summary org", method: "GET", url: `/${ORG_ID}/shift-summary` },
 	{ label: "inventory shift-summary", method: "GET", url: "/shift-summary" },

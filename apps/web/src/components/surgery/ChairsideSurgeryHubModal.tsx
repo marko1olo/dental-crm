@@ -137,7 +137,8 @@ export const ChairsideSurgeryHubModal: React.FC<ChairsideSurgeryHubModalProps> =
 				/>
 
 				<div className="surgery-hub-content">
-					{Boolean(inventoryOverdraftActive) && !state.isOverdraftNoticeDismissed && (
+					{(Boolean(inventoryOverdraftActive) || (state.materialsOverdraftStatus?.overdraftItemsCount ?? 0) > 0) &&
+						!state.isOverdraftNoticeDismissed && (
 						<div
 							className="p-3 rounded-xl bg-[var(--amber-surface,rgba(245,158,11,0.1))] border border-[var(--amber-soft,rgba(245,158,11,0.3))] text-xs text-[var(--ink)] flex items-center gap-2.5 shrink-0"
 							data-testid="surgery-hub-overdraft-notice"
@@ -145,7 +146,16 @@ export const ChairsideSurgeryHubModal: React.FC<ChairsideSurgeryHubModalProps> =
 							<AlertTriangle className="w-4 h-4 text-[var(--amber,#f59e0b)] shrink-0" />
 							<div className="flex-1 min-w-0">
 								<strong className="text-[var(--amber,#f59e0b)]">Мягкий овердрафт склада: </strong>
-								<span>Задержка накладной не блокирует операцию. Списание расходников зафиксировано.</span>
+								<span>
+									Задержка накладной не блокирует операцию.
+									{state.materialsOverdraftStatus && state.materialsOverdraftStatus.overdraftItemsCount > 0
+										? ` Позиций с нулевым остатком: ${state.materialsOverdraftStatus.overdraftItemsCount}${
+												state.materialsOverdraftStatus.overdraftItemNames.length > 0
+													? ` (${state.materialsOverdraftStatus.overdraftItemNames.slice(0, 3).join(", ")})`
+													: ""
+											}.`
+										: " Списание расходников зафиксировано."}
+								</span>
 							</div>
 							<DenteButton
 								variant="secondary"
@@ -153,7 +163,7 @@ export const ChairsideSurgeryHubModal: React.FC<ChairsideSurgeryHubModalProps> =
 								onClick={state.dismissOverdraftNotice}
 								className="shrink-0"
 							>
-								Закрыть
+								Понятно
 							</DenteButton>
 						</div>
 					)}

@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { generateUuidV7 } from "@dental/shared";
 import { readApiErrorMessage } from "../../../lib/apiResponseHandler";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
+import { closeCashboxShiftRequest } from "../../../services/cashboxApi";
 import {
 	introduceCashToCashboxApi,
 	withdrawCashFromCashboxApi,
@@ -69,16 +68,9 @@ export function useMobileShiftCashOperations({
 				});
 			}
 
-			const resClose = await fetch("/api/cashbox/shift/close", {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({
-					...(shiftNumber !== undefined ? { shiftNumber } : {}),
-					force: true,
-				}),
+			const resClose = await closeCashboxShiftRequest({
+				...(shiftNumber !== undefined ? { shiftNumber } : {}),
+				force: true,
 			});
 			if (!resClose.ok) {
 				const message = await readApiErrorMessage(resClose, "Ошибка закрытия смены");

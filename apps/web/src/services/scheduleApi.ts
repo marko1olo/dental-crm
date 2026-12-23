@@ -21,6 +21,10 @@ import {
 } from "@dental/shared";
 import { createPatientRecord, PatientConflictError } from "./patientsApi";
 import { createStaffMemberApi } from "./settingsApi";
+import {
+	fetchLabOrdersRequest,
+	patchLabOrderStatusRequest,
+} from "./labOrdersApi";
 import { z } from "zod";
 import {
 	HttpResponseError,
@@ -929,9 +933,10 @@ export async function fetchPatientLabOrdersForSchedule(
 	patientId: string,
 	options?: ScheduleRequestOptions,
 ): Promise<MinimalLabOrderForSchedule[]> {
-	const res = await fetch(
-		buildUrl(`/api/lab/orders?patientId=${encodeURIComponent(patientId)}`, options?.apiUrlPrefix),
+	const res = await fetchLabOrdersRequest(
+		{ patientId },
 		{
+			apiUrlPrefix: options?.apiUrlPrefix,
 			headers: buildScheduleReadHeaders(options?.headers),
 			...(options?.signal ? { signal: options.signal } : {}),
 		},
@@ -957,15 +962,12 @@ export async function confirmLabOrderFittingFromSchedule(
 	payload: { readonly status: string; readonly stage: string; readonly notes: string },
 	options?: ScheduleRequestOptions,
 ): Promise<void> {
-	const res = await fetch(
-		buildUrl(`/api/lab/orders/${encodeURIComponent(orderId)}/status`, options?.apiUrlPrefix),
-		{
-			method: "PATCH",
-			headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
-			body: JSON.stringify(payload),
-			...(options?.signal ? { signal: options.signal } : {}),
-		},
-	);
+	const res = await patchLabOrderStatusRequest(orderId, { ...payload }, {
+		apiUrlPrefix: options?.apiUrlPrefix,
+		headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
+		idempotencyKey: options?.idempotencyKey,
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
 	if (!res.ok) {
 		const message = await readApiErrorMessage(res, "Не удалось подтвердить примерку наряда ЗТЛ");
 		throw new HttpResponseError(message, res.status);

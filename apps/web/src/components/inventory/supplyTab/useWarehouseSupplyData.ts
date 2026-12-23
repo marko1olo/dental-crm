@@ -1,8 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+	createSupplySupplierApi,
 	fetchSupplyProcurementForecastApi,
 	fetchSupplyPurchaseOrdersApi,
+	fetchSupplySkuMappingsApi,
 	fetchSupplySuppliersApi,
+	generateSuggestedPurchaseOrdersApi,
+	updateSupplySupplierApi,
+	upsertSupplySkuMappingApi,
+	type CreateSupplySupplierPayload,
+	type UpdateSupplySupplierPayload,
+	type UpsertSupplierSkuMappingPayload,
 } from "../../../lib/managerialPnlApi.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import {
@@ -17,12 +25,14 @@ const INITIAL_BUNDLE: SupplyDataBundle = {
 	forecast: { status: "idle" },
 	orders: { status: "idle" },
 	suppliers: { status: "idle" },
+	skuMappings: { status: "idle" },
 };
 
 const LOADING_BUNDLE: SupplyDataBundle = {
 	forecast: { status: "loading" },
 	orders: { status: "loading" },
 	suppliers: { status: "loading" },
+	skuMappings: { status: "loading" },
 };
 
 function logSupplyFetchFailure(
@@ -44,8 +54,13 @@ export interface UseWarehouseSupplyDataResult {
 	readonly bundle: SupplyDataBundle;
 	readonly onlyDeficit: boolean;
 	readonly isRefreshing: boolean;
+	readonly isGeneratingOrders: boolean;
 	readonly refresh: () => void;
 	readonly toggleOnlyDeficit: () => void;
+	readonly generateSuggestedOrders: () => Promise<void>;
+	readonly createSupplier: (payload: CreateSupplySupplierPayload) => Promise<void>;
+	readonly updateSupplier: (supplierId: string, payload: UpdateSupplySupplierPayload) => Promise<void>;
+	readonly upsertSkuMapping: (payload: UpsertSupplierSkuMappingPayload) => Promise<void>;
 }
 
 export function useWarehouseSupplyData(
@@ -54,6 +69,7 @@ export function useWarehouseSupplyData(
 	const [bundle, setBundle] = useState<SupplyDataBundle>(INITIAL_BUNDLE);
 	const [onlyDeficit, setOnlyDeficit] = useState(true);
 	const [isRefreshing, setIsRefreshing] = useState(false);
+	const [isGeneratingOrders, setIsGeneratingOrders] = useState(false);
 
 	const allAbortRef = useRef<AbortController | null>(null);
 	const forecastAbortRef = useRef<AbortController | null>(null);
@@ -79,7 +95,7 @@ export function useWarehouseSupplyData(
 				setBundle(LOADING_BUNDLE);
 			}
 
-			const [forecastRes, ordersRes, suppliersRes] = await Promise.allSettled([
+			const [forecastRes, ordersRes, suppliersRes, skuRes] = await Promise.allSettled([
 				fetchSupplyProcurementForecastApi(
 					{ onlyDeficit: deficitOnly, limit: 100 },
 					{ signal: controller.signal },
@@ -89,6 +105,7 @@ export function useWarehouseSupplyData(
 					{ signal: controller.signal },
 				),
 				fetchSupplySuppliersApi({ signal: controller.signal }),
+				fetchSupplySkuMappingsApi(undefined, { signal: controller.signal }),
 			]);
 
 			if (controller.signal.aborted) {
@@ -128,10 +145,22 @@ export function useWarehouseSupplyData(
 							);
 						})();
 
+			const nextSkuMappings: NonNullable<SupplyDataBundle["skuMappings"]> =
+				skuRes.status === "fulfilled"
+					? { status: "ready", data: skuRes.value }
+					: (() => {
+							logSupplyFetchFailure("сопоставлений артикулов", skuRes.reason, organizationId);
+							return toSectionFailureState(
+								skuRes.reason,
+								"Не удалось загрузить сопоставления артикулов поставщиков.",
+							);
+						})();
+
 			setBundle({
 				forecast: nextForecast,
 				orders: nextOrders,
 				suppliers: nextSuppliers,
+				skuMappings: nextSkuMappings,
 			});
 			setIsRefreshing(false);
 		},
@@ -208,11 +237,50 @@ export function useWarehouseSupplyData(
 		void loadForecastOnly(next);
 	}, [loadForecastOnly]);
 
+	const generateSuggestedOrders = useCallback(async () => {
+		setIsGeneratingOrders(true);
+		try {
+			await generateSuggestedPurchaseOrdersApi({});
+			await loadAll(onlyDeficitRef.current, true);
+		} finally {
+			setIsGeneratingOrders(false);
+		}
+	}, [loadAll]);
+
+	const createSupplier = useCallback(
+		async (payload: CreateSupplySupplierPayload) => {
+			await createSupplySupplierApi(payload);
+			await loadAll(onlyDeficitRef.current, true);
+		},
+		[loadAll],
+	);
+
+	const updateSupplier = useCallback(
+		async (supplierId: string, payload: UpdateSupplySupplierPayload) => {
+			await updateSupplySupplierApi(supplierId, payload);
+			await loadAll(onlyDeficitRef.current, true);
+		},
+		[loadAll],
+	);
+
+	const upsertSkuMapping = useCallback(
+		async (payload: UpsertSupplierSkuMappingPayload) => {
+			await upsertSupplySkuMappingApi(payload);
+			await loadAll(onlyDeficitRef.current, true);
+		},
+		[loadAll],
+	);
+
 	return {
 		bundle,
 		onlyDeficit,
 		isRefreshing,
+		isGeneratingOrders,
 		refresh,
 		toggleOnlyDeficit,
+		generateSuggestedOrders,
+		createSupplier,
+		updateSupplier,
+		upsertSkuMapping,
 	};
 }

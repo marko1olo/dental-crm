@@ -9,7 +9,6 @@ import {
 } from "../core/routeFactories.js";
 import { protocolTemplates } from "../db/schema.js";
 import {
-	ensureClinicalTemplatesSeeded,
 	getBuiltInProtocolTemplatesReadOnly,
 } from "../scripts/seedTemplates.js";
 import { clinicNotIdentifiedMessage } from "../utils/clinicSessionRefusal.js";
@@ -70,9 +69,6 @@ const TEMPLATES_CLINIC_UNKNOWN_LIST_MESSAGE = clinicNotIdentifiedMessage(
 const TEMPLATES_CLINIC_UNKNOWN_CREATE_MESSAGE = clinicNotIdentifiedMessage(
 	"новый протокол приёма не сохранить",
 	"заполненная форма остаётся на экране",
-);
-const TEMPLATES_CLINIC_UNKNOWN_SEED_MESSAGE = clinicNotIdentifiedMessage(
-	"встроенные протоколы приёма не установить",
 );
 
 /**
@@ -231,28 +227,6 @@ export default async function registerTemplateRoutes(app: FastifyInstance) {
 			}
 
 			return reply.code(201).send({ template: mapProtocolTemplateToLegacy(inserted) });
-		},
-	});
-
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/templates/seed",
-		permission: { anyOf: ["clinical.write", "settings.write"] },
-		authOptions: {
-			allowClinicTokenWithoutStaff: true,
-			missingOrgPayload: {
-				error: "OrgRequired",
-				message: TEMPLATES_CLINIC_UNKNOWN_SEED_MESSAGE,
-			},
-		},
-		idempotency: "optional_header",
-		handler: async ({ tx, organizationId: orgId, reply }) => {
-			await ensureClinicalTemplatesSeeded(orgId, tx);
-			const templates = await tx
-				.select()
-				.from(protocolTemplates)
-				.where(eq(protocolTemplates.organizationId, orgId));
-			return reply.send({ success: true, count: templates.length });
 		},
 	});
 }

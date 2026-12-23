@@ -274,8 +274,8 @@ describe("Wave B2 Phase 2 (Batch 1) — Typed Route Factories & PG18 RLS Securit
 			{ method: "POST", url: "/api/whatsapp/templates/sync", payload: {} },
 			{ method: "POST", url: "/api/whatsapp/media/upload", payload: {} },
 			{ method: "POST", url: "/api/whatsapp/send", payload: {} },
-			{ method: "GET", url: "/api/crypto/status" },
-			{ method: "POST", url: "/api/crypto/sign", payload: { data: "abc", thumbprint: "0".repeat(40) } },
+			{ method: "GET", url: "/api/cryptopro/native/status" },
+			{ method: "POST", url: "/api/cryptopro/native/sign", payload: { data: "abc", thumbprint: "0".repeat(40) } },
 		];
 
 		for (const target of unauthTargets) {
@@ -387,10 +387,10 @@ describe("Wave B2 Phase 2 (Batch 1) — Typed Route Factories & PG18 RLS Securit
 			sessionId: SESSION_DOCTOR_A,
 		});
 
-		// Шаг 1: прогреваем кэш активной сессии и проверяем успешный доступ врача к /api/crypto/status
+		// Шаг 1: прогреваем кэш активной сессии и проверяем успешный доступ врача к /api/cryptopro/native/status
 		const initialStatus = await app.inject({
 			method: "GET",
-			url: "/api/crypto/status",
+			url: "/api/cryptopro/native/status",
 			headers: doctorAHeaders,
 		});
 		assert.equal(initialStatus.statusCode, 200);
@@ -432,7 +432,7 @@ describe("Wave B2 Phase 2 (Batch 1) — Typed Route Factories & PG18 RLS Securit
 
 		const deactivatedAccess = await app.inject({
 			method: "GET",
-			url: "/api/crypto/status",
+			url: "/api/cryptopro/native/status",
 			headers: doctorAHeaders,
 		});
 		assert.equal(

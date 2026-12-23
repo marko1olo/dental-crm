@@ -34,6 +34,7 @@ import {
 import { SterilizationBatchCycleModal } from "./SterilizationBatchCycleModal";
 import { SterilizerFleetManager } from "./SterilizerFleetManager";
 import { AutoclaveLogImportCard } from "./AutoclaveLogImportCard";
+import { SanPinShiftRegistersPanel } from "./SanPinShiftRegistersPanel";
 import { createSterilizationQuickNormApi } from "../../services/sanpinApi";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
@@ -392,6 +393,12 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 						operatorName={operatorName}
 						defaultCollapsed
 						onImported={() => void fetchCyclesFromDb()}
+					/>
+
+					{/* Сменные журналы клиники: микроклимат, предстерилизационная очистка, аварии и выгрузка */}
+					<SanPinShiftRegistersPanel
+						operatorName={operatorName}
+						onRefreshCycles={() => void fetchCyclesFromDb()}
 					/>
 
 					{/* ТАБЛИЦА ЖУРНАЛА + МОБИЛЬНЫЕ КАРТОЧКИ */}

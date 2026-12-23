@@ -27,6 +27,10 @@ import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../..
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { useWorkspaceProfile } from "../../../hooks/useWorkspaceProfile";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import {
+	fetchLabOrdersRequest,
+	patchLabOrderStatusRequest,
+} from "../../../services/labOrdersApi";
 import { showToast } from "../../GlobalToast";
 import type { DentalLabOrderData } from "../labMath";
 import {
@@ -438,8 +442,8 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 		const abortController = new AbortController();
 		async function loadLiveOrders() {
 			try {
-				const res = await fetch(`${getLabApiBaseUrl()}/api/lab/orders`, {
-					headers: denteClinicalReadHeaders(),
+				const res = await fetchLabOrdersRequest(undefined, {
+					apiUrlPrefix: getLabApiBaseUrl(),
 					signal: abortController.signal,
 				});
 				if (!res.ok) return;
@@ -653,11 +657,11 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 		showTimedFeedback(`Статус обновлён: ${targetMeta?.labelRu ?? "Зафиксировано"}`, 2500);
 		if (typeof window !== "undefined") emitClinicEvent("lab:order-status-changed", { orderId, stage: nextStage, status: STAGE_TO_DB_STATUS[nextStage] || "in_progress" });
 		try {
-			const res = await fetch(`${getLabApiBaseUrl()}/api/lab/orders/${orderId}/status`, {
-				method: "PATCH",
-				headers: { ...denteClinicalMutationHeaders(), "Content-Type": "application/json", "Idempotency-Key": generateUuidV7() },
-				body: JSON.stringify({ status: STAGE_TO_DB_STATUS[nextStage] || "in_progress", stage: nextStage }),
-			});
+			const res = await patchLabOrderStatusRequest(
+				orderId,
+				{ status: STAGE_TO_DB_STATUS[nextStage] || "in_progress", stage: nextStage },
+				{ apiUrlPrefix: getLabApiBaseUrl() },
+			);
 			if (!res.ok) {
 				clientLogger.warn(`[DentalLabStudioModal] Failed to advance lab order status on server: ${res.status}`, { orderId, status: res.status }, { module: "DentalLab" });
 				setOrders(previousOrders);
@@ -676,11 +680,11 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 		showTimedFeedback("Работа отмечена: в клинике", 2500);
 		if (typeof window !== "undefined") emitClinicEvent("lab:order-status-changed", { orderId, stage: "in_clinic", status: "received" });
 		try {
-			const res = await fetch(`${getLabApiBaseUrl()}/api/lab/orders/${orderId}/status`, {
-				method: "PATCH",
-				headers: { ...denteClinicalMutationHeaders(), "Content-Type": "application/json", "Idempotency-Key": generateUuidV7() },
-				body: JSON.stringify({ status: "received", stage: "in_clinic" }),
-			});
+			const res = await patchLabOrderStatusRequest(
+				orderId,
+				{ status: "received", stage: "in_clinic" },
+				{ apiUrlPrefix: getLabApiBaseUrl() },
+			);
 			if (!res.ok) {
 				clientLogger.warn(`[DentalLabStudioModal] Failed to mark lab order in clinic on server: ${res.status}`, { orderId, status: res.status }, { module: "DentalLab" });
 				setOrders(previousOrders);

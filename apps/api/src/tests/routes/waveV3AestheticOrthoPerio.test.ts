@@ -342,7 +342,7 @@ describe("Wave V3-A1..A4: PG18 DDL 0340, FORCE RLS, Perio/DSD/Ceph/Ortho/152.1/G
 
 		const exportRes = await app.inject({
 			method: "POST",
-			url: `/api/dsd/patients/${PAT_A}/export-lab-plan`,
+			url: `/api/aesthetic/dsd/patients/${PAT_A}/export-lab-plan`,
 			headers: {
 				authorization: `Bearer ${tokenDocA}`,
 				"idempotency-key": generateUuidV7(),

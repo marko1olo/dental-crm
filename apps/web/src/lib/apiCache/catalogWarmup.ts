@@ -22,6 +22,12 @@ import { getDenteAuthHeaders } from "../denteRequestHeaders";
 import { unwrapApiEnvelope } from "../apiResponseHandler";
 import { readDenteClinicToken, readDenteStaffToken } from "../safeLocalStorage";
 import { logger } from "../../utils/logger";
+import {
+	resolveStatutoryCatalogBucket,
+	STATUTORY_CATALOG_URLS,
+	WARMUP_ONLINE_CATALOG_URLS,
+	WARMUP_STATUTORY_CATALOG_URLS,
+} from "../../services/storage/statutoryCatalogCache";
 
 /**
  * Гидратирует сохраненные справочники из IndexedDB в оперативную память (L1 RAM кэш).
@@ -51,26 +57,13 @@ export async function hydrateCatalogsFromPersistentStorage(): Promise<number> {
 						}
 						// Synchronize L1 RAM statutory catalog cache for instant 0 ms access
 						if (Array.isArray(entry.data) && entry.data.length > 0) {
-							if (entry.url === "/api/clinical/804n" || entry.url === "/api/clinical/nomenclature") {
+							const bucket = resolveStatutoryCatalogBucket(entry.url);
+							if (bucket) {
 								try {
 									const { setStatutoryCatalogInRam } = await import("../../services/storage/statutoryCatalogCache");
-									setStatutoryCatalogInRam("804n", entry.data);
+									setStatutoryCatalogInRam(bucket.ramKey, entry.data);
 								} catch (err) {
-									logger.warn("[CatalogWarmup] 804n RAM hydration failed:", err);
-								}
-							} else if (entry.url === "/api/clinical/icd10" || entry.url.startsWith("/api/icd10")) {
-								try {
-									const { setStatutoryCatalogInRam } = await import("../../services/storage/statutoryCatalogCache");
-									setStatutoryCatalogInRam("icd10", entry.data);
-								} catch (err) {
-									logger.warn("[CatalogWarmup] ICD-10 RAM hydration failed:", err);
-								}
-							} else if (entry.url === "/api/templates" || entry.url === "/api/emr/templates") {
-								try {
-									const { setStatutoryCatalogInRam } = await import("../../services/storage/statutoryCatalogCache");
-									setStatutoryCatalogInRam("templates", entry.data);
-								} catch (err) {
-									logger.warn("[CatalogWarmup] Templates RAM hydration failed:", err);
+									logger.warn(`[CatalogWarmup] ${bucket.ramKey} RAM hydration failed:`, err);
 								}
 							}
 						}
@@ -111,13 +104,7 @@ function refreshOnlineCatalogs(controller: AbortController): void {
 			return;
 		}
 		const headers = getDenteAuthHeaders();
-		const urlsToRefresh = [
-			"/api/clinical/804n",
-			"/api/clinical/icd10",
-			"/api/templates",
-			"/api/pricing/catalog",
-		];
-		for (const url of urlsToRefresh) {
+		for (const url of WARMUP_ONLINE_CATALOG_URLS) {
 			if (controller.signal.aborted) return;
 			try {
 				const res = await fetch(url, {
@@ -154,20 +141,8 @@ export async function warmupStatutoryCatalogs(): Promise<WarmupCatalogResult> {
 	const hydratedFromStorage = await hydrateCatalogsFromPersistentStorage();
 	let newlySeeded = 0;
 
-	// 2. Список ключевых регламентных справочников, необходимых врачу и регистратору
-	const statutoryUrls = [
-		"/api/clinical/804n",
-		"/api/clinical/nomenclature",
-		"/api/clinical/icd10",
-		"/api/templates",
-		"/api/emr/templates",
-		"/api/pricing/catalog",
-		"/api/pharmacology/references",
-		"/api/pharmacology/medications",
-	];
-
 	// Проверяем, есть ли отсутствующие справочники в L1 кэше
-	const missingUrls = statutoryUrls.filter((url) => {
+	const missingUrls = WARMUP_STATUTORY_CATALOG_URLS.filter((url) => {
 		const cached = getCachedApiResponse(url);
 		return !cached;
 	});
@@ -177,28 +152,28 @@ export async function warmupStatutoryCatalogs(): Promise<WarmupCatalogResult> {
 		try {
 			// 2.1 Номенклатура 804н и каталог услуг
 			if (
-				missingUrls.includes("/api/clinical/804n") ||
-				missingUrls.includes("/api/clinical/nomenclature") ||
-				missingUrls.includes("/api/pricing/catalog")
+				missingUrls.includes(STATUTORY_CATALOG_URLS.nomenclature804n) ||
+				missingUrls.includes(STATUTORY_CATALOG_URLS.nomenclature) ||
+				missingUrls.includes(STATUTORY_CATALOG_URLS.pricingCatalog)
 			) {
 				const { STATUTORY_804N_NOMENCLATURE } = await import(
 					"@dental/shared"
 				);
 				if (STATUTORY_804N_NOMENCLATURE && STATUTORY_804N_NOMENCLATURE.length > 0) {
-					if (!getCachedApiResponse("/api/clinical/804n")) {
-						setCachedApiResponse("/api/clinical/804n", STATUTORY_804N_NOMENCLATURE, {
+					if (!getCachedApiResponse(STATUTORY_CATALOG_URLS.nomenclature804n)) {
+						setCachedApiResponse(STATUTORY_CATALOG_URLS.nomenclature804n, STATUTORY_804N_NOMENCLATURE, {
 							ttlMs: 30 * 60 * 1000,
 						});
 						newlySeeded++;
 					}
-					if (!getCachedApiResponse("/api/clinical/nomenclature")) {
-						setCachedApiResponse("/api/clinical/nomenclature", STATUTORY_804N_NOMENCLATURE, {
+					if (!getCachedApiResponse(STATUTORY_CATALOG_URLS.nomenclature)) {
+						setCachedApiResponse(STATUTORY_CATALOG_URLS.nomenclature, STATUTORY_804N_NOMENCLATURE, {
 							ttlMs: 30 * 60 * 1000,
 						});
 						newlySeeded++;
 					}
-					if (!getCachedApiResponse("/api/pricing/catalog")) {
-						setCachedApiResponse("/api/pricing/catalog", STATUTORY_804N_NOMENCLATURE, {
+					if (!getCachedApiResponse(STATUTORY_CATALOG_URLS.pricingCatalog)) {
+						setCachedApiResponse(STATUTORY_CATALOG_URLS.pricingCatalog, STATUTORY_804N_NOMENCLATURE, {
 							ttlMs: 15 * 60 * 1000,
 						});
 						newlySeeded++;
@@ -207,11 +182,11 @@ export async function warmupStatutoryCatalogs(): Promise<WarmupCatalogResult> {
 			}
 
 			// 2.2 Справочник диагнозов МКБ-10
-			if (missingUrls.includes("/api/clinical/icd10")) {
+			if (missingUrls.includes(STATUTORY_CATALOG_URLS.icd10)) {
 				const { ICD10_DICTIONARY } = await import("../icd10");
 				if (ICD10_DICTIONARY && ICD10_DICTIONARY.length > 0) {
-					if (!getCachedApiResponse("/api/clinical/icd10")) {
-						setCachedApiResponse("/api/clinical/icd10", ICD10_DICTIONARY, {
+					if (!getCachedApiResponse(STATUTORY_CATALOG_URLS.icd10)) {
+						setCachedApiResponse(STATUTORY_CATALOG_URLS.icd10, ICD10_DICTIONARY, {
 							ttlMs: 30 * 60 * 1000,
 						});
 						newlySeeded++;
@@ -221,8 +196,8 @@ export async function warmupStatutoryCatalogs(): Promise<WarmupCatalogResult> {
 
 			// 2.3 Шаблоны дневников ЭМК (043/у)
 			if (
-				missingUrls.includes("/api/templates") ||
-				missingUrls.includes("/api/emr/templates")
+				missingUrls.includes(STATUTORY_CATALOG_URLS.templates) ||
+				missingUrls.includes(STATUTORY_CATALOG_URLS.emrTemplates)
 			) {
 				const { CLINICAL_1CLICK_TEMPLATES_CATALOG } = await import(
 					"../../components/emr/templates/clinicalDiaryTemplatesEngine"
@@ -231,15 +206,15 @@ export async function warmupStatutoryCatalogs(): Promise<WarmupCatalogResult> {
 					CLINICAL_1CLICK_TEMPLATES_CATALOG &&
 					CLINICAL_1CLICK_TEMPLATES_CATALOG.length > 0
 				) {
-					if (!getCachedApiResponse("/api/templates")) {
-						setCachedApiResponse("/api/templates", CLINICAL_1CLICK_TEMPLATES_CATALOG, {
+					if (!getCachedApiResponse(STATUTORY_CATALOG_URLS.templates)) {
+						setCachedApiResponse(STATUTORY_CATALOG_URLS.templates, CLINICAL_1CLICK_TEMPLATES_CATALOG, {
 							ttlMs: 20 * 60 * 1000,
 						});
 						newlySeeded++;
 					}
-					if (!getCachedApiResponse("/api/emr/templates")) {
+					if (!getCachedApiResponse(STATUTORY_CATALOG_URLS.emrTemplates)) {
 						setCachedApiResponse(
-							"/api/emr/templates",
+							STATUTORY_CATALOG_URLS.emrTemplates,
 							CLINICAL_1CLICK_TEMPLATES_CATALOG,
 							{ ttlMs: 20 * 60 * 1000 },
 						);

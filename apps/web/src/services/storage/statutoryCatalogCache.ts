@@ -19,6 +19,83 @@ import {
 } from "../../lib/apiCacheEngine";
 import { logger } from "../../utils/logger";
 
+export const STATUTORY_CATALOG_URLS = {
+	nomenclature804n: "/api/clinical/804n",
+	nomenclature: "/api/clinical/nomenclature",
+	nomenclatureLegacy: "/api/nomenclature",
+	icd10: "/api/clinical/icd10",
+	icd10Legacy: "/api/icd10",
+	outpatientTemplatesClinical: "/api/clinical/outpatient-templates",
+	outpatientTemplates: "/api/outpatient/templates",
+	emrTemplates: "/api/emr/templates",
+	templates: "/api/templates",
+	documentTemplates: "/api/document-templates",
+	pricingCatalog: "/api/pricing/catalog",
+	somaticStatus: "/api/somatic-status",
+	pharmacology: "/api/pharmacology",
+	pharmacologyReferences: "/api/pharmacology/references",
+	pharmacologyMedications: "/api/pharmacology/medications",
+	sanpinReferences: "/api/sanpin/references",
+	clinicalRules: "/api/clinical/rules",
+} as const;
+
+export const GLOBAL_STATUTORY_URL_PREFIXES: readonly string[] = [
+	STATUTORY_CATALOG_URLS.nomenclature804n,
+	STATUTORY_CATALOG_URLS.nomenclature,
+	STATUTORY_CATALOG_URLS.nomenclatureLegacy,
+	STATUTORY_CATALOG_URLS.icd10,
+	STATUTORY_CATALOG_URLS.icd10Legacy,
+	STATUTORY_CATALOG_URLS.emrTemplates,
+	STATUTORY_CATALOG_URLS.templates,
+	STATUTORY_CATALOG_URLS.documentTemplates,
+	STATUTORY_CATALOG_URLS.somaticStatus,
+	STATUTORY_CATALOG_URLS.pharmacology,
+	STATUTORY_CATALOG_URLS.sanpinReferences,
+	STATUTORY_CATALOG_URLS.clinicalRules,
+];
+
+export const WARMUP_ONLINE_CATALOG_URLS: readonly string[] = [
+	STATUTORY_CATALOG_URLS.nomenclature804n,
+	STATUTORY_CATALOG_URLS.icd10,
+	STATUTORY_CATALOG_URLS.templates,
+	STATUTORY_CATALOG_URLS.pricingCatalog,
+];
+
+export const WARMUP_STATUTORY_CATALOG_URLS: readonly string[] = [
+	STATUTORY_CATALOG_URLS.nomenclature804n,
+	STATUTORY_CATALOG_URLS.nomenclature,
+	STATUTORY_CATALOG_URLS.icd10,
+	STATUTORY_CATALOG_URLS.templates,
+	STATUTORY_CATALOG_URLS.emrTemplates,
+	STATUTORY_CATALOG_URLS.pricingCatalog,
+	STATUTORY_CATALOG_URLS.pharmacologyReferences,
+	STATUTORY_CATALOG_URLS.pharmacologyMedications,
+];
+
+export function resolveStatutoryCatalogBucket(
+	normalizedUrl: string,
+): { readonly ramKey: "804n" | "icd10" | "templates"; readonly storageKey: "catalog_804n" | "catalog_icd10" | "catalog_templates" } | null {
+	if (
+		normalizedUrl === STATUTORY_CATALOG_URLS.nomenclature804n ||
+		normalizedUrl === STATUTORY_CATALOG_URLS.nomenclature
+	) {
+		return { ramKey: "804n", storageKey: "catalog_804n" };
+	}
+	if (
+		normalizedUrl === STATUTORY_CATALOG_URLS.icd10 ||
+		normalizedUrl.startsWith(STATUTORY_CATALOG_URLS.icd10Legacy)
+	) {
+		return { ramKey: "icd10", storageKey: "catalog_icd10" };
+	}
+	if (
+		normalizedUrl === STATUTORY_CATALOG_URLS.emrTemplates ||
+		normalizedUrl === STATUTORY_CATALOG_URLS.templates
+	) {
+		return { ramKey: "templates", storageKey: "catalog_templates" };
+	}
+	return null;
+}
+
 // In-memory RAM L1 cache for sub-millisecond synchronous returns
 let ram804nCache: unknown[] | null = null;
 let ramIcd10Cache: unknown[] | null = null;
@@ -42,8 +119,8 @@ export async function getOrLoadNomenclature804n<T = unknown>(): Promise<T[]> {
 
 	// Try apiCacheEngine RAM
 	const apiCached =
-		getCachedApiResponse<T[]>("/api/clinical/804n") ||
-		getCachedApiResponse<T[]>("/api/clinical/nomenclature");
+		getCachedApiResponse<T[]>(STATUTORY_CATALOG_URLS.nomenclature804n) ||
+		getCachedApiResponse<T[]>(STATUTORY_CATALOG_URLS.nomenclature);
 	if (apiCached?.data && Array.isArray(apiCached.data) && apiCached.data.length > 0) {
 		ram804nCache = apiCached.data;
 		return apiCached.data;
@@ -54,7 +131,7 @@ export async function getOrLoadNomenclature804n<T = unknown>(): Promise<T[]> {
 		const idbCached = await getCachedStatutoryCatalog<T[]>("catalog_804n");
 		if (idbCached && Array.isArray(idbCached) && idbCached.length > 0) {
 			ram804nCache = idbCached;
-			setCachedApiResponse("/api/clinical/804n", idbCached, { ttlMs: 24 * 60 * 60 * 1000 });
+			setCachedApiResponse(STATUTORY_CATALOG_URLS.nomenclature804n, idbCached, { ttlMs: 24 * 60 * 60 * 1000 });
 			return idbCached;
 		}
 	} catch (err) {
@@ -64,11 +141,11 @@ export async function getOrLoadNomenclature804n<T = unknown>(): Promise<T[]> {
 	// Try persistent storage (apiCacheEngine)
 	try {
 		const persistentApi =
-			(await readCatalogFromPersistentStorage<T[]>("/api/clinical/804n")) ||
-			(await readCatalogFromPersistentStorage<T[]>("/api/clinical/nomenclature"));
+			(await readCatalogFromPersistentStorage<T[]>(STATUTORY_CATALOG_URLS.nomenclature804n)) ||
+			(await readCatalogFromPersistentStorage<T[]>(STATUTORY_CATALOG_URLS.nomenclature));
 		if (persistentApi?.data && Array.isArray(persistentApi.data) && persistentApi.data.length > 0) {
 			ram804nCache = persistentApi.data;
-			setCachedApiResponse("/api/clinical/804n", persistentApi.data, { ttlMs: 24 * 60 * 60 * 1000 });
+			setCachedApiResponse(STATUTORY_CATALOG_URLS.nomenclature804n, persistentApi.data, { ttlMs: 24 * 60 * 60 * 1000 });
 			void cacheStatutoryCatalog("catalog_804n", persistentApi.data).catch((err: unknown) => {
 				logger.warn("cacheStatutoryCatalog catalog_804n background write failed", err);
 			});
@@ -84,7 +161,7 @@ export async function getOrLoadNomenclature804n<T = unknown>(): Promise<T[]> {
 	);
 	const data = (STATUTORY_804N_NOMENCLATURE ?? []) as T[];
 	ram804nCache = data;
-	setCachedApiResponse("/api/clinical/804n", data, { ttlMs: 24 * 60 * 60 * 1000 });
+	setCachedApiResponse(STATUTORY_CATALOG_URLS.nomenclature804n, data, { ttlMs: 24 * 60 * 60 * 1000 });
 	void cacheStatutoryCatalog("catalog_804n", data).catch((err: unknown) => {
 		logger.warn("cacheStatutoryCatalog catalog_804n preset seed failed", err);
 	});
@@ -100,7 +177,7 @@ export async function getOrLoadIcd10Dictionary<T = unknown>(): Promise<T[]> {
 		return ramIcd10Cache as T[];
 	}
 
-	const apiCached = getCachedApiResponse<T[]>("/api/clinical/icd10");
+	const apiCached = getCachedApiResponse<T[]>(STATUTORY_CATALOG_URLS.icd10);
 	if (apiCached?.data && Array.isArray(apiCached.data) && apiCached.data.length > 0) {
 		ramIcd10Cache = apiCached.data;
 		return apiCached.data;
@@ -110,7 +187,7 @@ export async function getOrLoadIcd10Dictionary<T = unknown>(): Promise<T[]> {
 		const idbCached = await getCachedStatutoryCatalog<T[]>("catalog_icd10");
 		if (idbCached && Array.isArray(idbCached) && idbCached.length > 0) {
 			ramIcd10Cache = idbCached;
-			setCachedApiResponse("/api/clinical/icd10", idbCached, { ttlMs: 24 * 60 * 60 * 1000 });
+			setCachedApiResponse(STATUTORY_CATALOG_URLS.icd10, idbCached, { ttlMs: 24 * 60 * 60 * 1000 });
 			return idbCached;
 		}
 	} catch (err) {
@@ -119,11 +196,11 @@ export async function getOrLoadIcd10Dictionary<T = unknown>(): Promise<T[]> {
 
 	try {
 		const persistentApi = await readCatalogFromPersistentStorage<T[]>(
-			"/api/clinical/icd10",
+			STATUTORY_CATALOG_URLS.icd10,
 		);
 		if (persistentApi?.data && Array.isArray(persistentApi.data) && persistentApi.data.length > 0) {
 			ramIcd10Cache = persistentApi.data;
-			setCachedApiResponse("/api/clinical/icd10", persistentApi.data, { ttlMs: 24 * 60 * 60 * 1000 });
+			setCachedApiResponse(STATUTORY_CATALOG_URLS.icd10, persistentApi.data, { ttlMs: 24 * 60 * 60 * 1000 });
 			void cacheStatutoryCatalog("catalog_icd10", persistentApi.data).catch((err: unknown) => {
 				logger.warn("cacheStatutoryCatalog catalog_icd10 background write failed", err);
 			});
@@ -136,7 +213,7 @@ export async function getOrLoadIcd10Dictionary<T = unknown>(): Promise<T[]> {
 	const { ICD10_DICTIONARY } = await import("../../lib/icd10");
 	const data = (ICD10_DICTIONARY ?? []) as T[];
 	ramIcd10Cache = data;
-	setCachedApiResponse("/api/clinical/icd10", data, { ttlMs: 24 * 60 * 60 * 1000 });
+	setCachedApiResponse(STATUTORY_CATALOG_URLS.icd10, data, { ttlMs: 24 * 60 * 60 * 1000 });
 	void cacheStatutoryCatalog("catalog_icd10", data).catch((err: unknown) => {
 		logger.warn("cacheStatutoryCatalog catalog_icd10 preset seed failed", err);
 	});
@@ -153,10 +230,10 @@ export async function getOrLoadClinical043Templates<T = unknown>(): Promise<T[]>
 	}
 
 	const apiCached =
-		getCachedApiResponse<T[]>("/api/clinical/outpatient-templates") ||
-		getCachedApiResponse<T[]>("/api/outpatient/templates") ||
-		getCachedApiResponse<T[]>("/api/emr/templates") ||
-		getCachedApiResponse<T[]>("/api/templates");
+		getCachedApiResponse<T[]>(STATUTORY_CATALOG_URLS.outpatientTemplatesClinical) ||
+		getCachedApiResponse<T[]>(STATUTORY_CATALOG_URLS.outpatientTemplates) ||
+		getCachedApiResponse<T[]>(STATUTORY_CATALOG_URLS.emrTemplates) ||
+		getCachedApiResponse<T[]>(STATUTORY_CATALOG_URLS.templates);
 	if (apiCached?.data && Array.isArray(apiCached.data) && apiCached.data.length > 0) {
 		ramTemplatesCache = apiCached.data;
 		return apiCached.data;
@@ -166,8 +243,8 @@ export async function getOrLoadClinical043Templates<T = unknown>(): Promise<T[]>
 		const idbCached = await getCachedStatutoryCatalog<T[]>("catalog_templates");
 		if (idbCached && Array.isArray(idbCached) && idbCached.length > 0) {
 			ramTemplatesCache = idbCached;
-			setCachedApiResponse("/api/clinical/outpatient-templates", idbCached, { ttlMs: 24 * 60 * 60 * 1000 });
-			setCachedApiResponse("/api/emr/templates", idbCached, { ttlMs: 24 * 60 * 60 * 1000 });
+			setCachedApiResponse(STATUTORY_CATALOG_URLS.outpatientTemplatesClinical, idbCached, { ttlMs: 24 * 60 * 60 * 1000 });
+			setCachedApiResponse(STATUTORY_CATALOG_URLS.emrTemplates, idbCached, { ttlMs: 24 * 60 * 60 * 1000 });
 			return idbCached;
 		}
 	} catch (err) {
@@ -176,14 +253,14 @@ export async function getOrLoadClinical043Templates<T = unknown>(): Promise<T[]>
 
 	try {
 		const persistentApi =
-			(await readCatalogFromPersistentStorage<T[]>("/api/clinical/outpatient-templates")) ||
-			(await readCatalogFromPersistentStorage<T[]>("/api/outpatient/templates")) ||
-			(await readCatalogFromPersistentStorage<T[]>("/api/emr/templates")) ||
-			(await readCatalogFromPersistentStorage<T[]>("/api/templates"));
+			(await readCatalogFromPersistentStorage<T[]>(STATUTORY_CATALOG_URLS.outpatientTemplatesClinical)) ||
+			(await readCatalogFromPersistentStorage<T[]>(STATUTORY_CATALOG_URLS.outpatientTemplates)) ||
+			(await readCatalogFromPersistentStorage<T[]>(STATUTORY_CATALOG_URLS.emrTemplates)) ||
+			(await readCatalogFromPersistentStorage<T[]>(STATUTORY_CATALOG_URLS.templates));
 		if (persistentApi?.data && Array.isArray(persistentApi.data) && persistentApi.data.length > 0) {
 			ramTemplatesCache = persistentApi.data;
-			setCachedApiResponse("/api/clinical/outpatient-templates", persistentApi.data, { ttlMs: 24 * 60 * 60 * 1000 });
-			setCachedApiResponse("/api/emr/templates", persistentApi.data, { ttlMs: 24 * 60 * 60 * 1000 });
+			setCachedApiResponse(STATUTORY_CATALOG_URLS.outpatientTemplatesClinical, persistentApi.data, { ttlMs: 24 * 60 * 60 * 1000 });
+			setCachedApiResponse(STATUTORY_CATALOG_URLS.emrTemplates, persistentApi.data, { ttlMs: 24 * 60 * 60 * 1000 });
 			void cacheStatutoryCatalog("catalog_templates", persistentApi.data).catch((err: unknown) => {
 				logger.warn("cacheStatutoryCatalog catalog_templates background write failed", err);
 			});
@@ -198,7 +275,7 @@ export async function getOrLoadClinical043Templates<T = unknown>(): Promise<T[]>
 	);
 	const data = (CLINICAL_1CLICK_TEMPLATES_CATALOG ?? []) as T[];
 	ramTemplatesCache = data;
-	setCachedApiResponse("/api/emr/templates", data, { ttlMs: 24 * 60 * 60 * 1000 });
+	setCachedApiResponse(STATUTORY_CATALOG_URLS.emrTemplates, data, { ttlMs: 24 * 60 * 60 * 1000 });
 	void cacheStatutoryCatalog("catalog_templates", data).catch((err: unknown) => {
 		logger.warn("cacheStatutoryCatalog catalog_templates preset seed failed", err);
 	});
@@ -292,8 +369,8 @@ export function getCached804nSync<T = unknown>(): T[] | null {
 		return ram804nCache as T[];
 	}
 	const apiCached =
-		getCachedApiResponse<T[]>("/api/clinical/804n") ||
-		getCachedApiResponse<T[]>("/api/clinical/nomenclature");
+		getCachedApiResponse<T[]>(STATUTORY_CATALOG_URLS.nomenclature804n) ||
+		getCachedApiResponse<T[]>(STATUTORY_CATALOG_URLS.nomenclature);
 	if (apiCached?.data && Array.isArray(apiCached.data) && apiCached.data.length > 0) {
 		ram804nCache = apiCached.data;
 		return apiCached.data;
@@ -309,7 +386,7 @@ export function getCachedIcd10Sync<T = unknown>(): T[] | null {
 	if (ramIcd10Cache && ramIcd10Cache.length > 0) {
 		return ramIcd10Cache as T[];
 	}
-	const apiCached = getCachedApiResponse<T[]>("/api/clinical/icd10");
+	const apiCached = getCachedApiResponse<T[]>(STATUTORY_CATALOG_URLS.icd10);
 	if (apiCached?.data && Array.isArray(apiCached.data) && apiCached.data.length > 0) {
 		ramIcd10Cache = apiCached.data;
 		return apiCached.data;
@@ -326,10 +403,10 @@ export function getCachedTemplatesSync<T = unknown>(): T[] | null {
 		return ramTemplatesCache as T[];
 	}
 	const apiCached =
-		getCachedApiResponse<T[]>("/api/clinical/outpatient-templates") ||
-		getCachedApiResponse<T[]>("/api/outpatient/templates") ||
-		getCachedApiResponse<T[]>("/api/emr/templates") ||
-		getCachedApiResponse<T[]>("/api/templates");
+		getCachedApiResponse<T[]>(STATUTORY_CATALOG_URLS.outpatientTemplatesClinical) ||
+		getCachedApiResponse<T[]>(STATUTORY_CATALOG_URLS.outpatientTemplates) ||
+		getCachedApiResponse<T[]>(STATUTORY_CATALOG_URLS.emrTemplates) ||
+		getCachedApiResponse<T[]>(STATUTORY_CATALOG_URLS.templates);
 	if (apiCached?.data && Array.isArray(apiCached.data) && apiCached.data.length > 0) {
 		ramTemplatesCache = apiCached.data;
 		return apiCached.data;

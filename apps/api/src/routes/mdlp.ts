@@ -1,6 +1,5 @@
 import {
 	createCarpuleQueueItem,
-	getAllAnesthetics,
 	kopecksToRubles,
 	nonNegativeMoneyRubSchema,
 } from "@dental/shared";
@@ -220,63 +219,7 @@ export async function registerMdlpRoutes(
 	};
 
 	/**
-	 * POST /api/mdlp/dispose
-	 * Record single medicine disposal under official MDLP Schema 10560.
-	 */
-	const handleDispose = async (
-		tx: TenantDb,
-		orgId: string,
-		request: FastifyRequest,
-		reply: FastifyReply,
-	) => {
-		const parsedBody = mdlpDisposeBodySchema.safeParse(request.body);
-		if (!parsedBody.success) {
-			return reply.status(400).send({
-				error: "ValidationError",
-				message: "Некорректные данные для списания медикамента по схеме 10560.",
-				details: parsedBody.error.format(),
-			});
-		}
-
-		try {
-			const isSandbox = await isTrainingSandboxRecordInTx(tx, orgId, {
-				patientId: parsedBody.data.patientId,
-				visitId: parsedBody.data.visitId,
-			});
-			if (isSandbox) {
-				return reply.status(403).send({
-					success: false,
-					error: "TrainingSandboxBlocked",
-					message: "Учебная карточка песочницы не подлежит выбытию в системе маркировки МДЛП.",
-				});
-			}
-
-			const disposePayload = {
-				...parsedBody.data,
-				costRub: parsedBody.data.costRub ?? null,
-				costKopecks: parsedBody.data.costKopecks ?? null,
-			};
-			const result = await mdlpDisposalService.disposeSingle(orgId, disposePayload, tx);
-			return reply.send({
-				success: true,
-				message: result.message,
-				sgtin: parsedBody.data.sgtin ?? result.schema10560Document.items[0]?.sgtin,
-				disposalDocument: result.schema10560Document,
-				item: result.items[0] ?? null,
-				crptReceiptNumber: result.crptReceiptNumber,
-			});
-		} catch (err: unknown) {
-			request.log.warn({ err, orgId }, "MDLP single disposal failed");
-			const message = formatSafeMdlpErrorMessage(err, "Не удалось списать препарат. Повторите попытку.");
-			return reply.status(400).send({
-				error: "DisposalError",
-				message,
-			});
-		}
-	};
-
-	/**
-	 * POST /api/mdlp/dispose-batch
+	 * POST /api/mdlp/batch-disposal
 	 * Batch write-off under Schema 10560 (from explicit array or from current queue).
 	 */
 	const handleDisposeBatch = async (
@@ -437,21 +380,6 @@ export async function registerMdlpRoutes(
 	};
 
 	/**
-	 * GET /api/mdlp/catalog/anesthetics
-	 * Returns full dental anesthetics catalog.
-	 */
-	const handleGetAnestheticsCatalog = async (
-		_orgId: string,
-		_request: FastifyRequest,
-		reply: FastifyReply,
-	) => {
-		return reply.send({
-			success: true,
-			catalog: getAllAnesthetics(),
-		});
-	};
-
-	/**
 	 * POST /api/mdlp/disposal-act
 	 * Generates printable Senior Nurse Medication Disposal Act HTML & structured data.
 	 */
@@ -572,14 +500,7 @@ export async function registerMdlpRoutes(
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId, request, reply }) => handleScan(tx, organizationId, request, reply),
 	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/mdlp/dispose",
-		permission: mdlpWritePermission,
-		authOptions: mdlpWriteAuthOptions,
-		idempotency: "optional_header",
-		handler: async ({ tx, organizationId, request, reply }) => handleDispose(tx, organizationId, request, reply),
-	});
+	// Single-item POST /api/mdlp/dispose removed (8v/8aa: batch-only via POST /api/mdlp/batch-disposal)
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/mdlp/batch-disposal",
@@ -619,13 +540,7 @@ export async function registerMdlpRoutes(
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId, request, reply }) => handleQueueClear(tx, organizationId, request, reply),
 	});
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/mdlp/catalog/anesthetics",
-		permission: mdlpReadPermission,
-		authOptions: mdlpReadAuthOptions,
-		handler: async ({ organizationId, request, reply }) => handleGetAnestheticsCatalog(organizationId, request, reply),
-	});
+	// 0-caller static GET /api/mdlp/catalog/anesthetics removed
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/mdlp/disposal-act",

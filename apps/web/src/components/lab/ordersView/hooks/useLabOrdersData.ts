@@ -5,6 +5,7 @@ import { isDemoShowcaseMode } from "../../../../lib/demoMode";
 import { unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
 import { isPlainRecord } from "../../../../utils/typeGuards";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import { fetchLabOrdersRequest } from "../../../../services/labOrdersApi";
 import type { DentalLabOrderData } from "../../labMath";
 import { useAppStore } from "../../../../store/appStore";
 import { CANONICAL_DEMO_LAB_ORDERS } from "../constants";
@@ -212,7 +213,8 @@ export async function fetchLabOrdersList(options?: {
 	try {
 		let res: Response;
 		try {
-			res = await fetchFn("/api/lab/orders", {
+			res = await fetchLabOrdersRequest(undefined, {
+				fetchImpl: fetchFn,
 				headers,
 				...(controller ? { signal: controller.signal } : {}),
 			});

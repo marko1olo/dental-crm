@@ -19,6 +19,7 @@ import { createPortal } from "react-dom";
 import { Calendar, CheckCircle2, FileText, Layers, RefreshCw, ShieldCheck, X } from "lucide-react";
 import { generateUuidV7, kopecksToRub, rubToKopecks } from "@dental/shared";
 import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
+import { closeCashboxShiftRequest } from "../../services/cashboxApi";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { useAppStore } from "../../store/appStore";
 import { showToast } from "../GlobalToast";
@@ -400,15 +401,7 @@ export const ShiftStudioModal: React.FC<ShiftStudioModalProps> = ({
 				closedAt: closedAtIso,
 			};
 
-			const res = await fetch("/api/cashbox/shift/close", {
-				method: "POST",
-				headers: {
-					"Content-Type": "application/json",
-					"Idempotency-Key": idempotencyKey,
-					...denteClinicalMutationHeaders(),
-				},
-				body: JSON.stringify(payload),
-			});
+			const res = await closeCashboxShiftRequest(payload, { idempotencyKey });
 
 			if (!res.ok) {
 				let errorDetail = "";

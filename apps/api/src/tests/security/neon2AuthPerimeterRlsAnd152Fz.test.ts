@@ -411,7 +411,7 @@ describe("Neon-2 Red-Team: Zero-503 Diagnostics, Auth Perimeter, Instant Revocat
 		for (const url of [
 			"/api/analytics/dashboard",
 			"/api/reports/pnl",
-			"/api/integrations/dadata-addresses",
+			"/api/integrations/dadata-geocoded-addresses",
 			`/api/clinical-ai/reports/${PATIENT_A}`,
 			"/api/ai/recognition-jobs",
 			"/api/outpatient/verify",
@@ -461,7 +461,7 @@ describe("Neon-2 Red-Team: Zero-503 Diagnostics, Auth Perimeter, Instant Revocat
 
 		const investorDadata = await app.inject({
 			method: "GET",
-			url: "/api/integrations/dadata-addresses",
+			url: "/api/integrations/dadata-geocoded-addresses",
 			headers: {
 				...clinicHeaders(ORG_A),
 				[STAFF_TOKEN_HEADER]: investorOwnerTokenA,

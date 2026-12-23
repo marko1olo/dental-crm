@@ -1,5 +1,10 @@
 import React, { useState } from "react";
 import { Building2, ClipboardList, Lock, RefreshCw, TrendingDown } from "lucide-react";
+import type {
+	CreateSupplySupplierPayload,
+	UpdateSupplySupplierPayload,
+	UpsertSupplierSkuMappingPayload,
+} from "../../../lib/managerialPnlApi.js";
 import {
 	DenteButton,
 	DenteEmptyState,
@@ -23,11 +28,16 @@ export interface WarehouseSupplyTabViewProps {
 	readonly bundle: SupplyDataBundle;
 	readonly onlyDeficit: boolean;
 	readonly isRefreshing: boolean;
+	readonly isGeneratingOrders?: boolean | undefined;
 	readonly isSoloDoctor?: boolean | undefined;
 	readonly clinicTimezone?: string | null | undefined;
 	readonly initialSection?: SupplySectionKey | undefined;
 	readonly onRefresh: () => void;
 	readonly onToggleOnlyDeficit: () => void;
+	readonly onGenerateSuggestedOrders?: (() => Promise<void>) | undefined;
+	readonly onCreateSupplier?: ((payload: CreateSupplySupplierPayload) => Promise<void>) | undefined;
+	readonly onUpdateSupplier?: ((supplierId: string, payload: UpdateSupplySupplierPayload) => Promise<void>) | undefined;
+	readonly onUpsertSkuMapping?: ((payload: UpsertSupplierSkuMappingPayload) => Promise<void>) | undefined;
 	readonly onOpenWaybills?: (() => void) | undefined;
 	readonly onOpenStock?: (() => void) | undefined;
 }
@@ -36,11 +46,16 @@ export const WarehouseSupplyTabView: React.FC<WarehouseSupplyTabViewProps> = ({
 	bundle,
 	onlyDeficit,
 	isRefreshing,
+	isGeneratingOrders,
 	isSoloDoctor = false,
 	clinicTimezone,
 	initialSection = "forecast",
 	onRefresh,
 	onToggleOnlyDeficit,
+	onGenerateSuggestedOrders,
+	onCreateSupplier,
+	onUpdateSupplier,
+	onUpsertSkuMapping,
 	onOpenWaybills,
 	onOpenStock,
 }) => {
@@ -140,8 +155,10 @@ export const WarehouseSupplyTabView: React.FC<WarehouseSupplyTabViewProps> = ({
 					<SupplyForecastSection
 						state={bundle.forecast}
 						onlyDeficit={onlyDeficit}
+						isGeneratingOrders={isGeneratingOrders}
 						clinicTimezone={clinicTimezone}
 						onToggleOnlyDeficit={onToggleOnlyDeficit}
+						onGenerateSuggestedOrders={onGenerateSuggestedOrders}
 						onRetry={onRefresh}
 						onOpenWaybills={onOpenWaybills}
 						onOpenStock={onOpenStock}
@@ -158,8 +175,12 @@ export const WarehouseSupplyTabView: React.FC<WarehouseSupplyTabViewProps> = ({
 				) : (
 					<SupplySuppliersSection
 						state={bundle.suppliers}
+						skuMappingsState={bundle.skuMappings}
 						isSoloDoctor={isSoloDoctor}
 						onRetry={onRefresh}
+						onCreateSupplier={onCreateSupplier}
+						onUpdateSupplier={onUpdateSupplier}
+						onUpsertSkuMapping={onUpsertSkuMapping}
 						onOpenWaybills={onOpenWaybills}
 						onOpenStock={onOpenStock}
 					/>

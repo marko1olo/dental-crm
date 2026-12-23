@@ -430,7 +430,7 @@ export async function registerSlotLeaseRoutes(app: FastifyInstance) {
 		allowClinicTokenWithoutStaff: true,
 	} as const;
 
-	for (const prefix of ["/api/schedule/leases", "/api/v1/schedule/leases"] as const) {
+	for (const prefix of ["/api/schedule/leases"] as const) {
 		defineTenantMutation(app, {
 			method: "POST",
 			path: `${prefix}/acquire`,

@@ -60,30 +60,24 @@ export async function registerPayrollRoutes(app: FastifyInstance): Promise<void>
 		handler: ({ tx, request, reply }) => closeSettlementHandler(request, reply, tx),
 	});
 
-	const reopenPaths = [
-		"/api/v1/payroll/reopen-settlement",
-		"/api/payroll/reopen-settlement",
-		"/api/doctor/settlement-period/reopen",
-	];
-	for (const routePath of reopenPaths) {
-		// door-validation: none — валидация тела запроса делегирована в канонический reopenSettlementHandler (reopenSettlementSchema.safeParse)
-		defineTenantMutation(app, {
-			method: "POST",
-			path: routePath,
-			permission: "payroll.read",
-			authOptions: { requireStaffToken: true },
-			idempotency: "optional_header",
-			handler: async ({ tx, idempotencyKey, request, reply }) => {
-				const payoutAccess = await requirePayoutAccess(request, reply);
-				if (!payoutAccess) return;
-				const organizationId = payoutAccess.organizationId;
-				if (!organizationId) {
-					return reply.code(403).send({ error: "TenantContextRequired", message: "Требуется контекст организации" });
-				}
-				return reopenSettlementHandler(request, reply, payoutAccess, idempotencyKey, tx);
-			},
-		});
-	}
+	// 0-caller aliases /api/v1/payroll/reopen-settlement and /api/payroll/reopen-settlement removed
+	// door-validation: none — валидация тела запроса делегирована в канонический reopenSettlementHandler (reopenSettlementSchema.safeParse)
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/doctor/settlement-period/reopen",
+		permission: "payroll.read",
+		authOptions: { requireStaffToken: true },
+		idempotency: "optional_header",
+		handler: async ({ tx, idempotencyKey, request, reply }) => {
+			const payoutAccess = await requirePayoutAccess(request, reply);
+			if (!payoutAccess) return;
+			const organizationId = payoutAccess.organizationId;
+			if (!organizationId) {
+				return reply.code(403).send({ error: "TenantContextRequired", message: "Требуется контекст организации" });
+			}
+			return reopenSettlementHandler(request, reply, payoutAccess, idempotencyKey, tx);
+		},
+	});
 
 	// Мобильный кошелек начислений врача (SSOT)
 	defineTenantQuery(app, {

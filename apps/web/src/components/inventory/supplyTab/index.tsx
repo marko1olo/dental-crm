@@ -32,18 +32,33 @@ export const WarehouseSupplyTab: React.FC<WarehouseSupplyTabProps> = ({
 	onOpenWaybills,
 	onOpenStock,
 }) => {
-	const { bundle, onlyDeficit, isRefreshing, refresh, toggleOnlyDeficit } =
-		useWarehouseSupplyData(organizationId);
+	const {
+		bundle,
+		onlyDeficit,
+		isRefreshing,
+		isGeneratingOrders,
+		refresh,
+		toggleOnlyDeficit,
+		generateSuggestedOrders,
+		createSupplier,
+		updateSupplier,
+		upsertSkuMapping,
+	} = useWarehouseSupplyData(organizationId);
 
 	return (
 		<WarehouseSupplyTabView
 			bundle={bundle}
 			onlyDeficit={onlyDeficit}
 			isRefreshing={isRefreshing}
+			isGeneratingOrders={isGeneratingOrders}
 			isSoloDoctor={isSoloDoctor}
 			clinicTimezone={clinicTimezone}
 			onRefresh={refresh}
 			onToggleOnlyDeficit={toggleOnlyDeficit}
+			onGenerateSuggestedOrders={generateSuggestedOrders}
+			onCreateSupplier={createSupplier}
+			onUpdateSupplier={updateSupplier}
+			onUpsertSkuMapping={upsertSkuMapping}
 			onOpenWaybills={onOpenWaybills}
 			onOpenStock={onOpenStock}
 		/>

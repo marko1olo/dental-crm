@@ -32,13 +32,11 @@ interface RouteProbe {
 }
 
 const HARDENED_PROBES: readonly RouteProbe[] = [
-	{ label: "surgery templates", method: "GET", url: "/api/surgery/protocols/templates" },
 	{ label: "surgery protocol", method: "POST", url: "/api/surgery/protocols", payload: {} },
 	{ label: "surgery quick-deduct", method: "POST", url: "/api/surgery/materials/quick-deduct", payload: {} },
 	{ label: "surgery inventory", method: "GET", url: "/api/surgery/materials/overdraft-status" },
 	{ label: "diary revisions", method: "GET", url: `/api/diaries/${DUMMY_UUID}/revisions` },
 	{ label: "diary revise", method: "POST", url: `/api/diaries/${DUMMY_UUID}/revise`, payload: {} },
-	{ label: "crypto status", method: "GET", url: "/api/crypto/status" },
 	{ label: "cryptopro native status", method: "GET", url: "/api/cryptopro/native/status" },
 	{ label: "payment saga initiate", method: "POST", url: "/api/payments/sagas/initiate", payload: {} },
 	{ label: "sbp generate qr", method: "POST", url: "/api/sbp/generate-qr", payload: {} },

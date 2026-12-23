@@ -291,7 +291,7 @@ describe("Wave 7 Clinical Domain Migration off Global onRoute RW Wrapper", () =>
 			"/api/registers/sanpin",
 			"/api/registers/summary",
 			`/api/clinical/implants/patient/${PATIENT_A}`,
-			"/api/surgery/protocols/templates",
+			"/api/surgery/materials/overdraft-status",
 			"/api/clinical/nomenclature",
 			"/api/outpatient/templates",
 			"/api/prescriptions",

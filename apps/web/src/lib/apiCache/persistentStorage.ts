@@ -28,6 +28,7 @@ import {
 	safeLocalStorageRemoveItem,
 	safeLocalStorageSetItem,
 } from "../safeLocalStorage";
+import { resolveStatutoryCatalogBucket } from "../../services/storage/statutoryCatalogCache";
 
 export const CATALOG_DB_NAME = OFFLINE_DB_NAME;
 export const LEGACY_CATALOG_DB_NAME_ALIAS = LEGACY_CATALOG_DB_NAME;
@@ -202,14 +203,7 @@ export async function readCatalogFromPersistentStorage<T = unknown>(
 
 	// 3. Fallback к clinicalCacheStorage (catalog_804n, catalog_icd10, catalog_templates)
 	try {
-		let catalogKey: "catalog_804n" | "catalog_icd10" | "catalog_templates" | null = null;
-		if (key === "/api/clinical/804n" || key === "/api/clinical/nomenclature") {
-			catalogKey = "catalog_804n";
-		} else if (key === "/api/clinical/icd10" || key.startsWith("/api/icd10")) {
-			catalogKey = "catalog_icd10";
-		} else if (key === "/api/emr/templates" || key === "/api/templates") {
-			catalogKey = "catalog_templates";
-		}
+		const catalogKey = resolveStatutoryCatalogBucket(key)?.storageKey ?? null;
 
 		if (catalogKey) {
 			const { getCachedStatutoryCatalog } = await import("../../services/storage/clinicalCacheStorage");

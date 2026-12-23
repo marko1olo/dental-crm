@@ -2,7 +2,7 @@
  * managerialPnlApi.ts — API Client for Dental Managerial P&L Report.
  */
 
-import type { ManagerialPnlReport } from "@dental/shared";
+import { generateUuidV7, type ManagerialPnlReport } from "@dental/shared";
 import { z } from "zod";
 import {
 	bigintKopecksJsonSchema,
@@ -14,6 +14,7 @@ import {
 import { HttpResponseError, handleApiResponse, parseJsonEnvelope } from "./apiResponseHandler.js";
 import {
 	denteAdminSecretHeaderName,
+	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from "./denteRequestHeaders.js";
 
@@ -524,6 +525,229 @@ export async function fetchSupplyProcurementForecastApi(
 		"managerialPnlApi",
 		"прогноза закупок",
 		fallbackForecastError,
+	);
+	return parsed.data;
+}
+
+export interface SupplyMutationOptions {
+	readonly headers?: Readonly<Record<string, string>> | undefined;
+	readonly idempotencyKey?: string | undefined;
+	readonly signal?: AbortSignal | undefined;
+}
+
+function buildSupplyMutationHeaders(
+	options?: SupplyMutationOptions,
+): Record<string, string> {
+	const cleaned = stripAdminSecret(options?.headers);
+	const key =
+		options?.idempotencyKey?.trim() ||
+		cleaned["Idempotency-Key"]?.trim() ||
+		generateUuidV7();
+	return denteClinicalMutationHeaders({
+		Accept: "application/json",
+		"Content-Type": "application/json",
+		...cleaned,
+		"Idempotency-Key": key,
+	});
+}
+
+export const supplierSkuMappingSchema = z
+	.object({
+		id: z.string(),
+		organizationId: z.string(),
+		supplierId: z.string(),
+		supplierSku: z.string(),
+		supplierItemName: z.string(),
+		inventoryItemId: z.string(),
+		packMultiplier: z.number(),
+		lastUnitCostKopecks: bigintKopecksJsonSchema,
+		lastMatchedAt: z.string().nullable().optional(),
+		updatedAt: z.string().optional(),
+	})
+	.passthrough();
+
+export type SupplierSkuMapping = z.infer<typeof supplierSkuMappingSchema>;
+
+const singleSupplierResponseSchema = z
+	.object({
+		ok: z.literal(true),
+		data: supplySupplierSchema,
+	})
+	.passthrough();
+
+const skuMappingsListResponseSchema = z
+	.object({
+		ok: z.literal(true),
+		data: z.array(supplierSkuMappingSchema),
+	})
+	.passthrough();
+
+const singleSkuMappingResponseSchema = z
+	.object({
+		ok: z.literal(true),
+		data: supplierSkuMappingSchema,
+	})
+	.passthrough();
+
+const generatedSuggestedOrdersResponseSchema = z
+	.object({
+		ok: z.literal(true),
+		data: z.unknown(),
+	})
+	.passthrough();
+
+export interface CreateSupplySupplierPayload {
+	readonly name: string;
+	readonly inn?: string | null | undefined;
+	readonly kpp?: string | null | undefined;
+	readonly edoOperator?: SupplySupplier["edoOperator"] | undefined;
+	readonly edoBoxId?: string | null | undefined;
+	readonly leadTimeDays?: number | undefined;
+	readonly paymentTermsDays?: number | undefined;
+	readonly phone?: string | null | undefined;
+	readonly email?: string | null | undefined;
+	readonly isActive?: boolean | undefined;
+}
+
+export type UpdateSupplySupplierPayload = Partial<CreateSupplySupplierPayload>;
+
+export interface UpsertSupplierSkuMappingPayload {
+	readonly supplierId: string;
+	readonly supplierSku: string;
+	readonly supplierItemName: string;
+	readonly inventoryItemId: string;
+	readonly packMultiplier: number;
+	readonly lastUnitCostKopecks?: number | undefined;
+}
+
+export interface GenerateSuggestedPurchaseOrdersPayload {
+	readonly clinicId?: string | undefined;
+	readonly supplierId?: string | undefined;
+	readonly notes?: string | undefined;
+}
+
+export async function generateSuggestedPurchaseOrdersApi(
+	payload: GenerateSuggestedPurchaseOrdersPayload = {},
+	options?: SupplyMutationOptions,
+): Promise<unknown> {
+	const res = await fetch("/api/supply/purchase-orders/generate-suggested", {
+		method: "POST",
+		headers: buildSupplyMutationHeaders(options),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		generatedSuggestedOrdersResponseSchema,
+		"managerialPnlApi",
+		"автозаказа по дефициту",
+		(status) =>
+			buildSupplyReadErrorMessage(
+				status,
+				"автозаказ по дефициту",
+				"автозаказа по дефициту",
+				"Нет позиций с дефицитом для формирования заказа.",
+			),
+	);
+	return parsed.data;
+}
+
+export async function createSupplySupplierApi(
+	payload: CreateSupplySupplierPayload,
+	options?: SupplyMutationOptions,
+): Promise<SupplySupplier> {
+	const res = await fetch("/api/supply/suppliers", {
+		method: "POST",
+		headers: buildSupplyMutationHeaders(options),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		singleSupplierResponseSchema,
+		"managerialPnlApi",
+		"создания поставщика",
+		fallbackSuppliersError,
+	);
+	return parsed.data;
+}
+
+export async function updateSupplySupplierApi(
+	supplierId: string,
+	payload: UpdateSupplySupplierPayload,
+	options?: SupplyMutationOptions,
+): Promise<SupplySupplier> {
+	const trimmed = supplierId.trim();
+	if (!trimmed) {
+		throw new HttpResponseError("Укажите поставщика для обновления.", 400);
+	}
+	const res = await fetch(`/api/supply/suppliers/${encodeURIComponent(trimmed)}`, {
+		method: "PATCH",
+		headers: buildSupplyMutationHeaders(options),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		singleSupplierResponseSchema,
+		"managerialPnlApi",
+		"обновления поставщика",
+		fallbackSuppliersError,
+	);
+	return parsed.data;
+}
+
+export async function fetchSupplySkuMappingsApi(
+	query?: { readonly supplierId?: string | undefined; readonly inventoryItemId?: string | undefined },
+	options?: ReadApiRequestOptions,
+): Promise<SupplierSkuMapping[]> {
+	const search = new URLSearchParams();
+	if (query?.supplierId?.trim()) search.set("supplierId", query.supplierId.trim());
+	if (query?.inventoryItemId?.trim()) search.set("inventoryItemId", query.inventoryItemId.trim());
+	const suffix = buildOptionalQuerySuffix(search);
+	const res = await fetch(`/api/supply/sku-mappings${suffix}`, {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		skuMappingsListResponseSchema,
+		"managerialPnlApi",
+		"сопоставлений артикулов поставщиков",
+		(status) =>
+			buildSupplyReadErrorMessage(
+				status,
+				"сопоставления артикулов",
+				"сопоставлений артикулов",
+				"Сопоставления артикулов не найдены.",
+			),
+	);
+	return parsed.data;
+}
+
+export async function upsertSupplySkuMappingApi(
+	payload: UpsertSupplierSkuMappingPayload,
+	options?: SupplyMutationOptions,
+): Promise<SupplierSkuMapping> {
+	const res = await fetch("/api/supply/sku-mappings", {
+		method: "PUT",
+		headers: buildSupplyMutationHeaders(options),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		singleSkuMappingResponseSchema,
+		"managerialPnlApi",
+		"сохранения сопоставления артикула",
+		(status) =>
+			buildSupplyReadErrorMessage(
+				status,
+				"сопоставление артикула",
+				"сопоставления артикула",
+				"Поставщик или материал не найдены.",
+			),
 	);
 	return parsed.data;
 }

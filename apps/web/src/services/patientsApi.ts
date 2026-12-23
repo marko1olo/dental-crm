@@ -39,6 +39,10 @@ import {
 } from "../lib/denteRequestHeaders";
 import { clientLogger } from "./logging/clientLogger";
 import {
+	fetchLabOrdersRequest,
+	patchLabOrderStatusRequest,
+} from "./labOrdersApi";
+import {
 	buildCleanReadHeaders,
 	buildStandardReadErrorMessage,
 	readAndValidateJsonResponse,
@@ -979,12 +983,13 @@ export async function fetchLabOrdersRawApi(
 	patientId?: string | undefined,
 	options?: PatientsRequestOptions,
 ): Promise<unknown> {
-	const query = patientId ? `?patientId=${encodeURIComponent(patientId)}` : "";
-	const res = await fetch(`/api/lab/orders${query}`, {
-		method: "GET",
-		headers: buildPatientsReadHeaders(options?.headers),
-		...(options?.signal ? { signal: options.signal } : {}),
-	});
+	const res = await fetchLabOrdersRequest(
+		{ patientId },
+		{
+			headers: buildPatientsReadHeaders(options?.headers),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
 	return readJsonPayloadStrict(res, "Не удалось загрузить заказы ЗТЛ");
 }
 
@@ -993,10 +998,9 @@ export async function patchLabOrderStatusApi(
 	payload: Record<string, unknown>,
 	options?: PatientsRequestOptions,
 ): Promise<unknown> {
-	const res = await fetch(`/api/lab/orders/${encodeURIComponent(orderId)}/status`, {
-		method: "PATCH",
+	const res = await patchLabOrderStatusRequest(orderId, payload, {
 		headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
-		body: JSON.stringify(payload),
+		idempotencyKey: options?.idempotencyKey,
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
 	return readJsonPayloadStrict(res, "Ошибка изменения статуса наряда ЗТЛ");

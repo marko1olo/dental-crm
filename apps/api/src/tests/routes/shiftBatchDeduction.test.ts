@@ -208,12 +208,12 @@ describe("Shift Batch Auto-Deduction & Soft Overdraft (Mandates 8e, 8n)", () => 
 		assert.equal(needleItem.deficit, 6);
 	});
 
-	it("2. POST /api/inventory/:orgId/shift-deduct выполняет 1-клик пакетное списание с Soft Negative Stock", async (t) => {
+	it("2. POST /api/inventory/:orgId/shift-batch-deduct выполняет пакетное списание с Soft Negative Stock", async (t) => {
 		if (!databaseReady) return t.skip("Database is down");
 
 		const res = await app.inject({
 			method: "POST",
-			url: `/api/inventory/${ORG_ID}/shift-deduct`,
+			url: `/api/inventory/${ORG_ID}/shift-batch-deduct`,
 			headers: authHeaders({ "content-type": "application/json" }),
 			payload: {
 				notes: "Тестовое пакетное списание смены",
@@ -256,7 +256,7 @@ describe("Shift Batch Auto-Deduction & Soft Overdraft (Mandates 8e, 8n)", () => 
 		});
 	});
 
-	it("3. Dual-Route Parity: GET /api/warehouse/:orgId/shift-summary и POST /shift-deduct", async (t) => {
+	it("3. Dual-Route Parity: GET /api/warehouse/:orgId/shift-summary и POST /shift-batch-deduct", async (t) => {
 		if (!databaseReady) return t.skip("Database is down");
 
 		const summaryRes = await app.inject({
@@ -268,7 +268,7 @@ describe("Shift Batch Auto-Deduction & Soft Overdraft (Mandates 8e, 8n)", () => 
 
 		const deductRes = await app.inject({
 			method: "POST",
-			url: `/api/warehouse/${ORG_ID}/shift-deduct`,
+			url: `/api/warehouse/${ORG_ID}/shift-batch-deduct`,
 			headers: authHeaders({ "content-type": "application/json" }),
 			payload: {
 				items: [{ itemId: ITEM_ARTICAINE_ID, qty: 1 }],

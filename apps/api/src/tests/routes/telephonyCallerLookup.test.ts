@@ -278,12 +278,21 @@ describe("CTI Telephony /api/telephony/lookup and CallerLookupService", () => {
 		assert.ok(ids.includes(CHILD_A_ID));
 	});
 
-	test("7. Resolves caller via /api/telephony/lookup-caller backward compatibility alias", async () => {
+	test("7. Legacy /api/telephony/lookup-caller alias is removed (404) while canonical /api/telephony/lookup works", async () => {
 		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для telephonyCallerLookup");
+
+		const legacyRes = await app.inject({
+			method: "GET",
+			url: "/api/telephony/lookup-caller?phone=%2B79998881122",
+			headers: {
+				"x-dente-staff-token": staffTokenA,
+			},
+		});
+		assert.equal(legacyRes.statusCode, 404);
 
 		const response = await app.inject({
 			method: "GET",
-			url: "/api/telephony/lookup-caller?phone=%2B79998881122",
+			url: "/api/telephony/lookup?phone=%2B79998881122",
 			headers: {
 				"x-dente-staff-token": staffTokenA,
 			},

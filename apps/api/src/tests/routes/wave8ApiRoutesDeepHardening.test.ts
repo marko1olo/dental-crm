@@ -337,7 +337,7 @@ describe("Wave 8 Deep API Routes Hardening ([D1]..[D11])", { concurrency: 1 }, (
 		await app.close();
 	});
 
-	test("[D4] cryptoProNativeRoutes: all 6 routes set config.tenantTxSelfManaged = true", async () => {
+	test("[D4] cryptoProNativeRoutes: all 4 routes set config.tenantTxSelfManaged = true", async () => {
 		const app = Fastify();
 		const registeredRoutes: Array<{ method: string; url: string; tenantTxSelfManaged: boolean }> = [];
 		app.addHook("onRoute", (routeOptions) => {
@@ -353,8 +353,8 @@ describe("Wave 8 Deep API Routes Hardening ([D1]..[D11])", { concurrency: 1 }, (
 			await registerCryptoProNativeRoutes(app);
 			await app.ready();
 
-			// 6 canonical routes remain after removing duplicate 2FP route aliases
-			assert.equal(registeredRoutes.length, 6);
+			// 4 canonical routes remain after removing duplicate /api/crypto/{status,sign} 2FP aliases
+			assert.equal(registeredRoutes.length, 4);
 			for (const r of registeredRoutes) {
 				assert.equal(r.tenantTxSelfManaged, true, `${r.method} ${r.url} must set tenantTxSelfManaged: true`);
 			}
@@ -371,7 +371,7 @@ describe("Wave 8 Deep API Routes Hardening ([D1]..[D11])", { concurrency: 1 }, (
 		// Unauthenticated -> 401 AuthRequired
 		const anonAddresses = await app.inject({
 			method: "GET",
-			url: "/api/integrations/dadata-addresses",
+			url: "/api/integrations/dadata-geocoded-addresses",
 		});
 		assert.equal(anonAddresses.statusCode, 401);
 
@@ -390,7 +390,7 @@ describe("Wave 8 Deep API Routes Hardening ([D1]..[D11])", { concurrency: 1 }, (
 		// Doctor allowed -> 200
 		const doctorAddresses = await app.inject({
 			method: "GET",
-			url: "/api/integrations/dadata-addresses",
+			url: "/api/integrations/dadata-geocoded-addresses",
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-staff-token": doctorTokenA,

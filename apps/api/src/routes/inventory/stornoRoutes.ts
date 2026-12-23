@@ -99,10 +99,6 @@ export const stornoRoutes: FastifyPluginAsync = async (
 	// 2. Автоматическое сторно при отмене услуг / визита (Мандаты 8e, 8n)
 	registerStornoRoute("/:organizationId/storno");
 	registerStornoRoute("/storno");
-	registerStornoRoute("/:organizationId/storno/service");
-	registerStornoRoute("/storno/service");
-	registerStornoRoute("/:organizationId/storno/visit");
-	registerStornoRoute("/storno/visit");
 };
 
 export default stornoRoutes;

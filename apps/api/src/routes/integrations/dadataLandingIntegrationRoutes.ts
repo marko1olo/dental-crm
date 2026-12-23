@@ -39,30 +39,7 @@ const DADATA_ADDRESS_PERMISSION = {
  * Маршруты интеграций DaData и маппинга полей лид-форм / лендингов.
  */
 export async function registerDadataLandingIntegrationRoutes(app: FastifyInstance): Promise<void> {
-	// COMPETITOR FEATURE #60: интеграции::геокодирование_адресов_через_dadata
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/integrations/dadata-addresses",
-		permission: DADATA_ADDRESS_PERMISSION,
-		authOptions: {
-			allowClinicTokenWithoutStaff: true,
-		},
-		handler: async ({ organizationId, tx, request, reply }) => {
-			try {
-				const { getDadataGeocodedAddressesFromDb } = await import(
-					"../../db/dadataGeocodedAddressesQuery.js"
-				);
-				const rows = await getDadataGeocodedAddressesFromDb(organizationId, tx);
-				return reply.status(200).send(rows);
-			} catch (error: unknown) {
-				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
-				return reply.status(500).send({
-					error: "InternalServerError",
-					message: "Внутренняя ошибка сервера при геокодировании адресов через DaData.",
-				});
-			}
-		},
-	});
+	// 0-caller 2FP duplicate GET /api/integrations/dadata-addresses removed (canonical: GET /api/integrations/dadata-geocoded-addresses)
 
 	// COMPETITOR FEATURE #54: маркетинг::маппинг_полей_лендингов_и_лид_форм
 	defineTenantQuery(app, {

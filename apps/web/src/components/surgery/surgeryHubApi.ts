@@ -247,6 +247,44 @@ export async function fetchSurgeryImplantStock(): Promise<readonly StockImplantR
 	return [];
 }
 
+export interface SurgeryMaterialsOverdraftStatus {
+	readonly overdraftItemsCount: number;
+	readonly overdraftItemNames: readonly string[];
+	readonly canProceed: true;
+}
+
+export async function fetchSurgeryMaterialsOverdraftStatus(
+	signal?: AbortSignal,
+): Promise<SurgeryMaterialsOverdraftStatus> {
+	const res = await fetch("/api/surgery/materials/overdraft-status", {
+		method: "GET",
+		headers: denteClinicalReadHeaders(),
+		...(signal ? { signal } : {}),
+	});
+	if (!res.ok) {
+		clientLogger.warn(
+			"[surgeryHubApi] Ошибка загрузки статуса овердрафта хирургических материалов",
+			{ status: res.status },
+			{ module: "surgeryHubApi" },
+		);
+		throw new Error(`Не удалось проверить остатки хирургических материалов (HTTP ${res.status})`);
+	}
+	const raw: unknown = await res.json();
+	const payload = isRecord(raw) && "data" in raw && isRecord(raw.data) ? raw.data : raw;
+	const rec = isRecord(payload) ? payload : {};
+	const names = Array.isArray(rec.overdraftItemNames)
+		? rec.overdraftItemNames.filter((name): name is string => typeof name === "string" && name.trim().length > 0)
+		: [];
+	const count = typeof rec.overdraftItemsCount === "number" && Number.isFinite(rec.overdraftItemsCount)
+		? Math.max(0, rec.overdraftItemsCount)
+		: names.length;
+	return {
+		overdraftItemsCount: count,
+		overdraftItemNames: names,
+		canProceed: true,
+	};
+}
+
 export interface HydratedPatientImplantData {
 	readonly matched: Record<string, unknown>;
 	readonly passport: Record<string, unknown> | null;

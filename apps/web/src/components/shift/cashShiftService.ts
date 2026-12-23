@@ -16,6 +16,10 @@ import {
 	unwrapApiEnvelope,
 } from "../../lib/apiResponseHandler.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
+import {
+	closeCashboxShiftRequest,
+	openCashboxShiftRequest,
+} from "../../services/cashboxApi.js";
 
 export interface CloseShiftPayload {
 	readonly shiftNumber: number;
@@ -40,28 +44,26 @@ function buildShiftMutationHeaders(): Record<string, string> {
 }
 
 export async function executeCloseShiftDbTransaction(payload: CloseShiftPayload): Promise<boolean> {
-	const canonicalEndpoint = "/api/cashbox/shift/close";
-
-	const body = JSON.stringify({
+	const bodyPayload = {
 		shiftNumber: payload.shiftNumber,
 		cashierFullName: payload.cashierName || "Дежурный администратор",
 		countedCashRub: payload.countedCashRub ?? payload.cashInDrawerRub ?? 0,
 		netRevenueRub: payload.netRevenueRub ?? 0,
 		force: true,
 		closedAt: new Date().toISOString(),
-	});
+	};
 
 	let succeeded = false;
 	let errorReason = "";
 	try {
-		const res = await fetch(canonicalEndpoint, { method: "POST", headers: buildShiftMutationHeaders(), body });
+		const res = await closeCashboxShiftRequest(bodyPayload);
 		if (res.ok) {
 			succeeded = true;
 		} else {
 			errorReason = await readApiErrorMessage(res, "Ошибка закрытия смены");
 		}
 	} catch (endpointErr: unknown) {
-		clientLogger.warn(`[executeCloseShiftDbTransaction] Сбой при вызове ${canonicalEndpoint}`, endpointErr, { module: "Shift" });
+		clientLogger.warn("[executeCloseShiftDbTransaction] Сбой при закрытии кассовой смены", endpointErr, { module: "Shift" });
 		errorReason = endpointErr instanceof Error ? endpointErr.message : "Сетевой сбой при закрытии смены";
 	}
 
@@ -91,23 +93,22 @@ export async function executeCloseShiftDbTransaction(payload: CloseShiftPayload)
 }
 
 export async function executeOpenShiftDbTransaction(payload: OpenShiftPayload): Promise<boolean> {
-	const canonicalEndpoint = "/api/cashbox/shift/open";
-	const body = JSON.stringify({
+	const bodyPayload = {
 		cashierFullName: payload.cashierName || "Дежурный администратор",
 		openedAt: new Date().toISOString(),
-	});
+	};
 
 	try {
-		const res = await fetch(canonicalEndpoint, { method: "POST", headers: buildShiftMutationHeaders(), body });
+		const res = await openCashboxShiftRequest(bodyPayload);
 		if (res.ok) return true;
 		const errorMessage = await readApiErrorMessage(res, "Ошибка открытия смены");
 		clientLogger.warn(
-			`[executeOpenShiftDbTransaction] Ошибка ответа ${canonicalEndpoint}`,
+			"[executeOpenShiftDbTransaction] Ошибка ответа при открытии кассовой смены",
 			{ status: res.status, message: errorMessage },
 			{ module: "Shift" },
 		);
 	} catch (endpointErr: unknown) {
-		clientLogger.warn(`[executeOpenShiftDbTransaction] Сбой при вызове ${canonicalEndpoint}`, endpointErr, { module: "Shift" });
+		clientLogger.warn("[executeOpenShiftDbTransaction] Сбой при открытии кассовой смены", endpointErr, { module: "Shift" });
 	}
 	return false;
 }

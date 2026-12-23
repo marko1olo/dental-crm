@@ -1,9 +1,10 @@
 import { useState, useEffect, useMemo } from "react";
 import { generateUuidV7, getAppointmentDoctorId, type Dashboard } from "@dental/shared";
+import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../lib/denteRequestHeaders";
 import {
-	denteClinicalMutationHeaders,
-	denteClinicalReadHeaders,
-} from "../lib/denteRequestHeaders";
+	closeCashboxShiftRequest,
+	openCashboxShiftRequest,
+} from "../services/cashboxApi";
 import { unwrapApiEnvelope } from "../lib/apiResponseHandler";
 import { safeLocalStorageGetItem, safeLocalStorageSetItem, safeLocalStorageRemoveItem } from "../lib/safeLocalStorage";
 import { staffTelemetryService } from "./../services/logging/staffTelemetryService";
@@ -84,16 +85,9 @@ export function useShiftViewController({
 			reason,
 		});
 		try {
-			await fetch("/api/cashbox/shift/close", {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({
-					force: true,
-					closedByUserId: meta?.activeAppointment?.doctorId,
-				}),
+			await closeCashboxShiftRequest({
+				force: true,
+				closedByUserId: meta?.activeAppointment?.doctorId,
 			});
 		} catch (err) {
 			logger.warn("[useShiftViewController] Auto-close shift request failed:", err);
@@ -213,13 +207,8 @@ export function useShiftViewController({
 			const meta = getDashboardRuntimeMeta(dashboard);
 			staffTelemetryService.logShiftOpen("SHIFT-ACTIVE", meta?.activeAppointment?.doctorId, meta?.activeAppointment?.doctorName);
 			try {
-				await fetch("/api/cashbox/shift/open", {
-					method: "POST",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify({ openedByUserId: meta?.activeAppointment?.doctorId }),
+				await openCashboxShiftRequest({
+					openedByUserId: meta?.activeAppointment?.doctorId,
 				});
 			} catch (err) {
 				logger.warn("[useShiftViewController] Shift open request failed:", err);
@@ -245,22 +234,15 @@ export function useShiftViewController({
 			countedCashRub: summary?.countedCashRub,
 		});
 		try {
-			await fetch("/api/cashbox/shift/close", {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({
-					force: true,
-					closedByUserId: meta?.activeAppointment?.doctorId,
-					countedCashRub: summary?.countedCashRub,
-					incomeCashRub: shiftStats?.cashBreakdown?.cashRub,
-					incomeElectronicRub: shiftStats?.cashBreakdown?.cardRub,
-					incomeSbpRub: shiftStats?.cashBreakdown?.sbpRub,
-					advanceOffsetRub: shiftStats?.cashBreakdown?.depositRub,
-					netRevenueRub: shiftStats?.totalRevenueRub,
-				}),
+			await closeCashboxShiftRequest({
+				force: true,
+				closedByUserId: meta?.activeAppointment?.doctorId,
+				countedCashRub: summary?.countedCashRub,
+				incomeCashRub: shiftStats?.cashBreakdown?.cashRub,
+				incomeElectronicRub: shiftStats?.cashBreakdown?.cardRub,
+				incomeSbpRub: shiftStats?.cashBreakdown?.sbpRub,
+				advanceOffsetRub: shiftStats?.cashBreakdown?.depositRub,
+				netRevenueRub: shiftStats?.totalRevenueRub,
 			});
 		} catch (err) {
 			logger.warn("[useShiftViewController] Shift close request failed:", err);

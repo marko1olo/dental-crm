@@ -132,12 +132,20 @@ describe("MDLP / Chestny Znak API Routes", () => {
 		assert.strictEqual(response.statusCode, 400);
 	});
 
-	test("POST /api/mdlp/dispose records medical care write-off under Schema 10560 and blocks double disposal", async () => {
+	test("POST /api/mdlp/batch-disposal records medical care write-off under Schema 10560 and blocks double disposal (legacy /dispose is 404)", async () => {
 		const gtin = "03400930000038";
 		const serial = makeUniqueSerial("DISP");
 		const sgtin = `${gtin}${serial}`;
 		const rawBarcode =
 			`01${gtin}21${serial}\x1d91KEYX\x1d92SIG1234567890abcdefghijklmnopqrstuvwxyz1234`;
+
+		const legacyRes = await app.inject({
+			method: "POST",
+			url: "/api/mdlp/dispose",
+			headers: clinicHeaders,
+			payload: { rawBarcode },
+		});
+		assert.strictEqual(legacyRes.statusCode, 404);
 
 		// 1. First scan the item
 		await app.inject({
@@ -147,24 +155,28 @@ describe("MDLP / Chestny Znak API Routes", () => {
 			payload: { rawBarcode },
 		});
 
-		// 2. Dispose for patient medical care
+		// 2. Batch dispose for patient medical care (Mandate 8v/8aa: batch-only)
 		const disposeRes = await app.inject({
 			method: "POST",
-			url: "/api/mdlp/dispose",
+			url: "/api/mdlp/batch-disposal",
 			headers: clinicHeaders,
 			payload: {
-				rawBarcode,
-				series: "SER-2026-X",
-				costRub: 420.0,
-				reason: "Анестезия при лечении пульпита зуба 2.6",
+				items: [
+					{
+						rawBarcode,
+						series: "SER-2026-X",
+						costRub: 420.0,
+						reason: "Анестезия при лечении пульпита зуба 2.6",
+					},
+				],
 			},
 		});
 
 		assert.strictEqual(disposeRes.statusCode, 200);
 		const disposeJson = disposeRes.json();
 		assert.strictEqual(disposeJson.success, true);
-		assert.strictEqual(disposeJson.sgtin, sgtin);
-		assert.strictEqual(disposeJson.item.status, "disposed");
+		assert.strictEqual(disposeJson.disposedCount, 1);
+		assert.strictEqual(disposeJson.items[0].status, "disposed");
 		assert.strictEqual(
 			disposeJson.disposalDocument.withdrawalType,
 			13,
@@ -172,21 +184,25 @@ describe("MDLP / Chestny Znak API Routes", () => {
 		assert(disposeJson.disposalDocument.xmlContent.includes('<withdrawal action_id="10560">'));
 		assert(disposeJson.disposalDocument.xmlContent.includes(`<sgtin>${sgtin}</sgtin>`));
 
-		// 3. Repeat disposal of the same SGTIN MUST be blocked with 400 DisposalError
+		// 3. Repeat disposal of the same SGTIN MUST be blocked with 400 BatchDisposalError
 		const repeatDisposeRes = await app.inject({
 			method: "POST",
-			url: "/api/mdlp/dispose",
+			url: "/api/mdlp/batch-disposal",
 			headers: clinicHeaders,
 			payload: {
-				rawBarcode,
-				series: "SER-2026-X",
-				costRub: 420.0,
-				reason: "Повторная попытка списания",
+				items: [
+					{
+						rawBarcode,
+						series: "SER-2026-X",
+						costRub: 420.0,
+						reason: "Повторная попытка списания",
+					},
+				],
 			},
 		});
 		assert.strictEqual(repeatDisposeRes.statusCode, 400);
 		const repeatDisposeJson = repeatDisposeRes.json();
-		assert.strictEqual(repeatDisposeJson.error, "DisposalError");
+		assert.strictEqual(repeatDisposeJson.error, "BatchDisposalError");
 		assert.match(String(repeatDisposeJson.message), /Повторное выбытие заблокировано/);
 		assert.ok(String(repeatDisposeJson.message).includes(sgtin));
 	});
@@ -270,18 +286,14 @@ describe("MDLP / Chestny Znak API Routes", () => {
 		}
 	});
 
-	test("GET /api/mdlp/catalog/anesthetics returns catalog of dental anesthetics", async () => {
+	test("Removed 0-caller GET /api/mdlp/catalog/anesthetics returns 404", async () => {
 		const response = await app.inject({
 			method: "GET",
 			url: "/api/mdlp/catalog/anesthetics",
 			headers: clinicHeaders,
 		});
 
-		assert.strictEqual(response.statusCode, 200);
-		const json = response.json();
-		assert.strictEqual(json.success, true);
-		assert(Array.isArray(json.catalog));
-		assert(json.catalog.length >= 6);
+		assert.strictEqual(response.statusCode, 404);
 	});
 
 	test("MDLP Queue workflow: add, list, remove, batch dispose under Schema 10560", async () => {

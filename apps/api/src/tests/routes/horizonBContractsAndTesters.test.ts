@@ -693,15 +693,21 @@ describe("Horizon-B Backend Contracts: Bootstrap, Keyset+409, Catalogs ETag, 10 
 
 		const mdlpDisposeRes = await app.inject({
 			method: "POST",
-			url: "/api/mdlp/dispose",
+			url: "/api/mdlp/batch-disposal",
 			headers: {
 				authorization: `Bearer ${ownerToken}`,
 				"idempotency-key": randomUUID(),
 			},
 			payload: {
-				rawBarcode: "0104607027760015215abc123def456",
 				patientId: PAT_SANDBOX_ID,
 				visitId: VISIT_SANDBOX_ID,
+				items: [
+					{
+						rawBarcode: "0104607027760015215abc123def456",
+						patientId: PAT_SANDBOX_ID,
+						visitId: VISIT_SANDBOX_ID,
+					},
+				],
 			},
 		});
 		assert.equal(mdlpDisposeRes.statusCode, 403);

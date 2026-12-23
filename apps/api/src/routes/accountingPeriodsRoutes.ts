@@ -154,10 +154,7 @@ export async function registerAccountingPeriodsRoutes(app: FastifyInstance): Pro
 		});
 	};
 
-	registerList("/api/v1/finance/accounting-periods");
 	registerList("/api/finance/accounting-periods");
-	registerClose("/api/v1/finance/accounting-periods/close");
 	registerClose("/api/finance/accounting-periods/close");
-	registerReopen("/api/v1/finance/accounting-periods/reopen");
 	registerReopen("/api/finance/accounting-periods/reopen");
 }

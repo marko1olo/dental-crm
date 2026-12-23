@@ -37,6 +37,10 @@ import {
 	deleteCatalogFromPersistentStorage,
 	saveCatalogToPersistentStorage,
 } from "./persistentStorage";
+import {
+	GLOBAL_STATUTORY_URL_PREFIXES,
+	resolveStatutoryCatalogBucket,
+} from "../../services/storage/statutoryCatalogCache";
 
 // ---------------------------------------------------------------------------
 // ВНУТРЕННЕЕ СОСТОЯНИЕ КЭША
@@ -59,20 +63,7 @@ let ttlPruneVisibilityCleanup: (() => void) | null = null;
  */
 export function isGlobalStatutoryUrl(rawUrl: string): boolean {
 	const normalized = normalizeApiUrl(rawUrl);
-	return (
-		normalized.startsWith("/api/clinical/804n") ||
-		normalized.startsWith("/api/clinical/nomenclature") ||
-		normalized.startsWith("/api/nomenclature") ||
-		normalized.startsWith("/api/clinical/icd10") ||
-		normalized.startsWith("/api/icd10") ||
-		normalized.startsWith("/api/emr/templates") ||
-		normalized.startsWith("/api/templates") ||
-		normalized.startsWith("/api/document-templates") ||
-		normalized.startsWith("/api/somatic-status") ||
-		normalized.startsWith("/api/pharmacology") ||
-		normalized.startsWith("/api/sanpin/references") ||
-		normalized.startsWith("/api/clinical/rules")
-	);
+	return GLOBAL_STATUTORY_URL_PREFIXES.some((prefix) => normalized.startsWith(prefix));
 }
 
 /**
@@ -225,14 +216,7 @@ export function setCachedApiResponse<T = unknown>(
 
 	// Synchronize dedicated RAM L1 pointers and persistent mirror for statutory reference catalogs
 	if (Array.isArray(data) && data.length > 0) {
-		let target: { ramKey: "804n" | "icd10" | "templates"; storageKey: "catalog_804n" | "catalog_icd10" | "catalog_templates" } | null = null;
-		if (normalizedUrl === "/api/clinical/804n" || normalizedUrl === "/api/clinical/nomenclature") {
-			target = { ramKey: "804n", storageKey: "catalog_804n" };
-		} else if (normalizedUrl === "/api/clinical/icd10" || normalizedUrl.startsWith("/api/icd10")) {
-			target = { ramKey: "icd10", storageKey: "catalog_icd10" };
-		} else if (normalizedUrl === "/api/emr/templates" || normalizedUrl === "/api/templates") {
-			target = { ramKey: "templates", storageKey: "catalog_templates" };
-		}
+		const target = resolveStatutoryCatalogBucket(normalizedUrl);
 
 		if (target) {
 			const { ramKey, storageKey } = target;

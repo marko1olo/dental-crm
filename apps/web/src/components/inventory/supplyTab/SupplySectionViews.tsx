@@ -1,19 +1,25 @@
-import React from "react";
-import { AlertTriangle, Building2, CheckCircle2, ClipboardList, Loader2, Lock } from "lucide-react";
+import React, { useState } from "react";
+import { AlertTriangle, Building2, CheckCircle2, ClipboardList, Link2, Loader2, Lock, Plus, Sparkles } from "lucide-react";
 import type {
+	CreateSupplySupplierPayload,
 	ProcurementForecastData,
 	ProcurementForecastItem,
+	SupplierSkuMapping,
 	SupplyPurchaseOrder,
 	SupplySupplier,
+	UpdateSupplySupplierPayload,
+	UpsertSupplierSkuMappingPayload,
 } from "../../../lib/managerialPnlApi.js";
 import {
 	DenteBadge,
 	DenteButton,
 	DenteEmptyState,
+	DenteInput,
 	DenteStatusBanner,
 	DenteVirtualTable,
 	type DenteVirtualColumn,
 } from "../../ui/index.js";
+import { showToast } from "../../GlobalToast";
 import {
 	buildSupplierNameMap,
 	formatClinicDateRu,
@@ -80,8 +86,10 @@ function SectionError({
 export interface SupplyForecastSectionProps {
 	readonly state: SupplySectionState<ProcurementForecastData>;
 	readonly onlyDeficit: boolean;
+	readonly isGeneratingOrders?: boolean | undefined;
 	readonly clinicTimezone?: string | null | undefined;
 	readonly onToggleOnlyDeficit: () => void;
+	readonly onGenerateSuggestedOrders?: (() => Promise<void>) | undefined;
 	readonly onRetry: () => void;
 	readonly onOpenWaybills?: (() => void) | undefined;
 	readonly onOpenStock?: (() => void) | undefined;
@@ -90,8 +98,10 @@ export interface SupplyForecastSectionProps {
 export const SupplyForecastSection: React.FC<SupplyForecastSectionProps> = ({
 	state,
 	onlyDeficit,
+	isGeneratingOrders = false,
 	clinicTimezone,
 	onToggleOnlyDeficit,
+	onGenerateSuggestedOrders,
 	onRetry,
 	onOpenWaybills,
 	onOpenStock,
@@ -123,15 +133,42 @@ export const SupplyForecastSection: React.FC<SupplyForecastSectionProps> = ({
 				<span className="text-xs text-[var(--ink-muted)]">
 					Расчёт от {generatedDate} по расходу за 30 дн. и записям на 14 дн.
 				</span>
-				<DenteButton
-					variant="ghost"
-					size="sm"
-					onClick={onToggleOnlyDeficit}
-					clinicalAutonomy={true}
-					data-testid="supply-forecast-filter-toggle"
-				>
-					{onlyDeficit ? "Показать весь расчёт" : "Только дефицит"}
-				</DenteButton>
+				<div className="flex flex-wrap items-center gap-2">
+					{onGenerateSuggestedOrders && items.some((it) => it.deficitBaseUnits > 0) ? (
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							loading={isGeneratingOrders}
+							leftIcon={<Sparkles strokeWidth={1.75} />}
+							onClick={() => {
+								void onGenerateSuggestedOrders()
+									.then(() => {
+										showToast("Черновики заказов по дефициту сформированы", "success");
+									})
+									.catch((err: unknown) => {
+										showToast(
+											err instanceof Error && err.message.trim()
+												? err.message
+												: "Не удалось сформировать заказ по дефициту",
+											"error",
+										);
+									});
+							}}
+							data-testid="supply-generate-suggested-orders-btn"
+						>
+							Сформировать заказы по дефициту
+						</DenteButton>
+					) : null}
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						onClick={onToggleOnlyDeficit}
+						clinicalAutonomy={true}
+						data-testid="supply-forecast-filter-toggle"
+					>
+						{onlyDeficit ? "Показать весь расчёт" : "Только дефицит"}
+					</DenteButton>
+				</div>
 			</div>
 
 			<DenteStatusBanner
@@ -228,7 +265,7 @@ export const SupplyForecastSection: React.FC<SupplyForecastSectionProps> = ({
 										</div>
 									</div>
 								) : (
-									<DenteBadge tone="success" size="sm">В запасе</DenteBadge>
+									<DenteBadge tone="success">В запасе</DenteBadge>
 								),
 						},
 						{
@@ -286,9 +323,9 @@ export const SupplyForecastSection: React.FC<SupplyForecastSectionProps> = ({
 										</div>
 									</div>
 									{hasDeficit ? (
-										<DenteBadge tone="warning" size="sm">Дозаказ</DenteBadge>
+										<DenteBadge tone="warning">Дозаказ</DenteBadge>
 									) : (
-										<DenteBadge tone="success" size="sm">В запасе</DenteBadge>
+										<DenteBadge tone="success">В запасе</DenteBadge>
 									)}
 								</div>
 								<div className="grid grid-cols-2 gap-2 pt-2 border-t border-[var(--line)] text-xs">
@@ -403,7 +440,7 @@ export const SupplyOrdersSection: React.FC<SupplyOrdersSectionProps> = ({
 									<span className="text-sm font-semibold font-mono text-[var(--ink)]">
 										{order.orderNumber}
 									</span>
-									<DenteBadge tone={statusMeta.tone} size="sm">
+									<DenteBadge tone={statusMeta.tone}>
 										{statusMeta.label}
 									</DenteBadge>
 								</div>
@@ -456,19 +493,41 @@ export const SupplyOrdersSection: React.FC<SupplyOrdersSectionProps> = ({
 
 export interface SupplySuppliersSectionProps {
 	readonly state: SupplySectionState<readonly SupplySupplier[]>;
+	readonly skuMappingsState?: SupplySectionState<readonly SupplierSkuMapping[]> | undefined;
 	readonly isSoloDoctor?: boolean | undefined;
 	readonly onRetry: () => void;
+	readonly onCreateSupplier?: ((payload: CreateSupplySupplierPayload) => Promise<void>) | undefined;
+	readonly onUpdateSupplier?: ((supplierId: string, payload: UpdateSupplySupplierPayload) => Promise<void>) | undefined;
+	readonly onUpsertSkuMapping?: ((payload: UpsertSupplierSkuMappingPayload) => Promise<void>) | undefined;
 	readonly onOpenWaybills?: (() => void) | undefined;
 	readonly onOpenStock?: (() => void) | undefined;
 }
 
 export const SupplySuppliersSection: React.FC<SupplySuppliersSectionProps> = ({
 	state,
+	skuMappingsState,
 	isSoloDoctor = false,
 	onRetry,
+	onCreateSupplier,
+	onUpdateSupplier,
+	onUpsertSkuMapping,
 	onOpenWaybills,
 	onOpenStock,
 }) => {
+	const [showAddSupplier, setShowAddSupplier] = useState(false);
+	const [supplierName, setSupplierName] = useState("");
+	const [supplierInn, setSupplierInn] = useState("");
+	const [supplierLeadDays, setSupplierLeadDays] = useState("3");
+	const [isSavingSupplier, setIsSavingSupplier] = useState(false);
+
+	const [showSkuForm, setShowSkuForm] = useState(false);
+	const [skuSupplierId, setSkuSupplierId] = useState("");
+	const [skuCode, setSkuCode] = useState("");
+	const [skuTitle, setSkuTitle] = useState("");
+	const [skuInventoryId, setSkuInventoryId] = useState("");
+	const [skuPackMultiplier, setSkuPackMultiplier] = useState("1");
+	const [isSavingSku, setIsSavingSku] = useState(false);
+
 	if (state.status === "idle" || state.status === "loading") {
 		return <SectionLoading label="Загружаем список поставщиков" />;
 	}
@@ -486,16 +545,205 @@ export const SupplySuppliersSection: React.FC<SupplySuppliersSectionProps> = ({
 	}
 
 	const suppliers = state.data;
+	const skuMappings = skuMappingsState?.status === "ready" ? skuMappingsState.data : [];
+
+	const handleSubmitSupplier = async () => {
+		const trimmedName = supplierName.trim();
+		if (!trimmedName || !onCreateSupplier) {
+			showToast("Укажите название поставщика", "warning");
+			return;
+		}
+		setIsSavingSupplier(true);
+		try {
+			await onCreateSupplier({
+				name: trimmedName,
+				inn: supplierInn.trim() || null,
+				leadTimeDays: Math.max(0, Number(supplierLeadDays) || 3),
+			});
+			setSupplierName("");
+			setSupplierInn("");
+			setShowAddSupplier(false);
+			showToast(`Поставщик «${trimmedName}» добавлен`, "success");
+		} catch (err: unknown) {
+			showToast(
+				err instanceof Error && err.message.trim() ? err.message : "Не удалось добавить поставщика",
+				"error",
+			);
+		} finally {
+			setIsSavingSupplier(false);
+		}
+	};
+
+	const handleToggleSupplierActive = async (sup: SupplySupplier) => {
+		if (!onUpdateSupplier) return;
+		try {
+			await onUpdateSupplier(sup.id, { isActive: !sup.isActive });
+			showToast(
+				sup.isActive ? `Поставщик «${sup.name}» отключён` : `Поставщик «${sup.name}» снова активен`,
+				"success",
+			);
+		} catch (err: unknown) {
+			showToast(
+				err instanceof Error && err.message.trim() ? err.message : "Не удалось обновить поставщика",
+				"error",
+			);
+		}
+	};
+
+	const handleSaveSkuMapping = async () => {
+		const targetSupplierId = skuSupplierId.trim() || suppliers[0]?.id || "";
+		if (!onUpsertSkuMapping || !targetSupplierId || !skuCode.trim() || !skuTitle.trim() || !skuInventoryId.trim()) {
+			showToast("Заполните поставщика, артикул, название и код позиции склада", "warning");
+			return;
+		}
+		setIsSavingSku(true);
+		try {
+			await onUpsertSkuMapping({
+				supplierId: targetSupplierId,
+				supplierSku: skuCode.trim(),
+				supplierItemName: skuTitle.trim(),
+				inventoryItemId: skuInventoryId.trim(),
+				packMultiplier: Math.max(1, Number(skuPackMultiplier) || 1),
+			});
+			setSkuCode("");
+			setSkuTitle("");
+			setShowSkuForm(false);
+			showToast("Сопоставление артикула сохранено", "success");
+		} catch (err: unknown) {
+			showToast(
+				err instanceof Error && err.message.trim()
+					? err.message
+					: "Не удалось сохранить сопоставление артикула",
+				"error",
+			);
+		} finally {
+			setIsSavingSku(false);
+		}
+	};
+
+	const supplierToolbar = (
+		<div className="flex flex-col gap-2.5">
+			<div className="flex flex-wrap items-center justify-between gap-2 px-1">
+				<span className="text-xs text-[var(--ink-muted)]">
+					Поставщиков: {suppliers.length} · Привязок артикулов: {skuMappings.length}
+				</span>
+				<div className="flex flex-wrap items-center gap-2">
+					{onUpsertSkuMapping ? (
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							leftIcon={<Link2 strokeWidth={1.75} />}
+							onClick={() => setShowSkuForm((v) => !v)}
+							data-testid="supply-toggle-sku-form-btn"
+						>
+							Связать артикул
+						</DenteButton>
+					) : null}
+					{onCreateSupplier ? (
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							leftIcon={<Plus strokeWidth={1.75} />}
+							onClick={() => setShowAddSupplier((v) => !v)}
+							data-testid="supply-toggle-add-supplier-btn"
+						>
+							Добавить поставщика
+						</DenteButton>
+					) : null}
+				</div>
+			</div>
+
+			{showAddSupplier ? (
+				<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex flex-wrap items-center gap-2">
+					<DenteInput
+						value={supplierName}
+						onChange={(e) => setSupplierName(e.target.value)}
+						placeholder="Название поставщика"
+						containerClassName="flex-1 min-w-[180px]"
+					/>
+					<DenteInput
+						value={supplierInn}
+						onChange={(e) => setSupplierInn(e.target.value)}
+						placeholder="ИНН (необязательно)"
+						containerClassName="w-40"
+					/>
+					<DenteInput
+						value={supplierLeadDays}
+						onChange={(e) => setSupplierLeadDays(e.target.value)}
+						placeholder="Срок, дн."
+						containerClassName="w-28"
+					/>
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						loading={isSavingSupplier}
+						onClick={() => void handleSubmitSupplier()}
+						data-testid="supply-save-supplier-btn"
+					>
+						Сохранить
+					</DenteButton>
+				</div>
+			) : null}
+
+			{showSkuForm ? (
+				<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex flex-wrap items-center gap-2">
+					<DenteInput
+						value={skuSupplierId || suppliers[0]?.id || ""}
+						onChange={(e) => setSkuSupplierId(e.target.value)}
+						placeholder="Идентификатор поставщика"
+						containerClassName="flex-1 min-w-[160px]"
+					/>
+					<DenteInput
+						value={skuCode}
+						onChange={(e) => setSkuCode(e.target.value)}
+						placeholder="Артикул поставщика"
+						containerClassName="w-40"
+					/>
+					<DenteInput
+						value={skuTitle}
+						onChange={(e) => setSkuTitle(e.target.value)}
+						placeholder="Наименование в накладной"
+						containerClassName="flex-1 min-w-[160px]"
+					/>
+					<DenteInput
+						value={skuInventoryId}
+						onChange={(e) => setSkuInventoryId(e.target.value)}
+						placeholder="Код позиции склада"
+						containerClassName="w-44"
+					/>
+					<DenteInput
+						value={skuPackMultiplier}
+						onChange={(e) => setSkuPackMultiplier(e.target.value)}
+						placeholder="В упаковке"
+						containerClassName="w-28"
+					/>
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						loading={isSavingSku}
+						onClick={() => void handleSaveSkuMapping()}
+						data-testid="supply-save-sku-mapping-btn"
+					>
+						Привязать
+					</DenteButton>
+				</div>
+			) : null}
+		</div>
+	);
+
 	if (suppliers.length === 0) {
 		return (
-			<DenteEmptyState
-				icon={<Building2 className="w-10 h-10" strokeWidth={1.5} />}
-				title="Список поставщиков пуст"
-				description="Добавьте поставщиков расходников, чтобы учитывать сроки доставки и формировать заказы. Оприходовать накладную можно и без заполненного справочника."
-				actionLabel={onOpenWaybills ? "Открыть накладные" : undefined}
-				onAction={onOpenWaybills}
-				testId="supply-suppliers-empty"
-			/>
+			<div className="flex flex-col gap-3 min-w-0">
+				{supplierToolbar}
+				<DenteEmptyState
+					icon={<Building2 className="w-10 h-10" strokeWidth={1.5} />}
+					title="Список поставщиков пуст"
+					description="Добавьте поставщиков расходников, чтобы учитывать сроки доставки и формировать заказы. Оприходовать накладную можно и без заполненного справочника."
+					actionLabel={onOpenWaybills ? "Открыть накладные" : undefined}
+					onAction={onOpenWaybills}
+					testId="supply-suppliers-empty"
+				/>
+			</div>
 		);
 	}
 
@@ -510,7 +758,7 @@ export const SupplySuppliersSection: React.FC<SupplySuppliersSectionProps> = ({
 							{sup.name}
 						</span>
 						{!sup.isActive ? (
-							<DenteBadge tone="neutral" size="sm">Неактивен</DenteBadge>
+							<DenteBadge tone="neutral">Неактивен</DenteBadge>
 						) : null}
 					</div>
 					{sup.inn ? (
@@ -561,20 +809,33 @@ export const SupplySuppliersSection: React.FC<SupplySuppliersSectionProps> = ({
 			key: "contacts",
 			header: "Контакты",
 			widthClass: "w-[200px]",
-			render: (sup) =>
-				sup.phone || sup.email ? (
-					<div className="flex flex-col gap-0.5 text-xs text-[var(--ink-muted)] break-words">
-						{sup.phone ? <span>{sup.phone}</span> : null}
-						{sup.email ? <span>{sup.email}</span> : null}
-					</div>
-				) : (
-					<span className="text-xs text-[var(--ink-muted)]">—</span>
-				),
+			render: (sup) => (
+				<div className="flex items-center justify-between gap-2">
+					{sup.phone || sup.email ? (
+						<div className="flex flex-col gap-0.5 text-xs text-[var(--ink-muted)] break-words">
+							{sup.phone ? <span>{sup.phone}</span> : null}
+							{sup.email ? <span>{sup.email}</span> : null}
+						</div>
+					) : (
+						<span className="text-xs text-[var(--ink-muted)]">—</span>
+					)}
+					{onUpdateSupplier ? (
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							onClick={() => void handleToggleSupplierActive(sup)}
+						>
+							{sup.isActive ? "Отключить" : "Включить"}
+						</DenteButton>
+					) : null}
+				</div>
+			),
 		},
 	];
 
 	return (
-		<div className="min-w-0" data-testid="supply-suppliers-section">
+		<div className="min-w-0 flex flex-col gap-3" data-testid="supply-suppliers-section">
+			{supplierToolbar}
 			<DenteVirtualTable<SupplySupplier>
 				rows={suppliers}
 				columns={supplierColumns}
@@ -589,7 +850,7 @@ export const SupplySuppliersSection: React.FC<SupplySuppliersSectionProps> = ({
 								{sup.name}
 							</span>
 							{!sup.isActive ? (
-								<DenteBadge tone="neutral" size="sm">Неактивен</DenteBadge>
+								<DenteBadge tone="neutral">Неактивен</DenteBadge>
 							) : null}
 						</div>
 						<div className="text-xs text-[var(--ink-muted)]">

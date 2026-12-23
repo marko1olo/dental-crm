@@ -15,6 +15,7 @@ import { unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { readOptionalStringProp } from "../../utils/typeGuards";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { generateUuidV7 } from "@dental/shared";
+import { patchLabOrderStatusRequest } from "../../services/labOrdersApi";
 import { onClinicEvent } from "../../lib/clinicEventBus";
 if (typeof document !== "undefined") { void import("./dentalLab.css"); }
 
@@ -103,17 +104,10 @@ export function DentalLabOrdersView({
 						await logic.handleStatusChange(orderId, newStage);
 					}}
 					onFittingDateUpdate={async (orderId, dates) => {
-						const res = await fetch(`/api/lab/orders/${encodeURIComponent(orderId)}/status`, {
-							method: "PATCH",
-							headers: denteClinicalMutationHeaders({
-								"Content-Type": "application/json",
-								"Idempotency-Key": generateUuidV7(),
-							}),
-							body: JSON.stringify({
-								frameworkTrialDate: dates.frameworkTrialDate ?? null,
-								ceramicTrialDate: dates.ceramicTrialDate ?? null,
-								deliveryDate: dates.deliveryDate ?? null,
-							}),
+						const res = await patchLabOrderStatusRequest(orderId, {
+							frameworkTrialDate: dates.frameworkTrialDate ?? null,
+							ceramicTrialDate: dates.ceramicTrialDate ?? null,
+							deliveryDate: dates.deliveryDate ?? null,
 						});
 						if (!res.ok) {
 							let errMessage = "Ошибка обновления дат примерки";

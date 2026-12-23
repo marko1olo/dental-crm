@@ -68,67 +68,8 @@ async function loadCatalogServicePricesByCode(
 	return priceMap;
 }
 
-function serializeSurgeryBigIntKopecks(value: bigint | number): number | string {
-	if (typeof value === "number") return value;
-	if (
-		value >= BigInt(Number.MIN_SAFE_INTEGER) &&
-		value <= BigInt(Number.MAX_SAFE_INTEGER)
-	) {
-		return Number(value);
-	}
-	return value.toString();
-}
-
-function serializeSurgicalNormsForJson(
-	norms: typeof CANONICAL_SURGICAL_OPERATION_NORMS,
-) {
-	return norms.map((norm) => ({
-		...norm,
-		...(norm.priceKopecks !== undefined
-			? { priceKopecks: serializeSurgeryBigIntKopecks(norm.priceKopecks) }
-			: {}),
-		...(norm.catalogServices
-			? {
-					catalogServices: norm.catalogServices.map((srv) => ({
-						...srv,
-						...(srv.priceKopecks !== undefined
-							? { priceKopecks: serializeSurgeryBigIntKopecks(srv.priceKopecks) }
-							: {}),
-					})),
-				}
-			: {}),
-		...(norm.order804nServices
-			? {
-					order804nServices: norm.order804nServices.map((srv) => ({
-						...srv,
-						...(srv.priceKopecks !== undefined
-							? { priceKopecks: serializeSurgeryBigIntKopecks(srv.priceKopecks) }
-							: {}),
-					})),
-				}
-			: {}),
-	}));
-}
-
 export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void> {
-	/**
-	 * 1. GET /api/surgery/protocols/templates
-	 * Возвращает шаблоны хирургических протоколов с физиологической нормой по умолчанию
-	 * (Код услуги прейскуранта, Медицинская карта приёма, Мандаты 8e, 8i).
-	 */
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/surgery/protocols/templates",
-		permission: "clinical.read",
-		authOptions: {
-			allowClinicTokenWithoutStaff: true,
-		},
-		query: async () => ({
-			success: true,
-			count: CANONICAL_SURGICAL_OPERATION_NORMS.length,
-			templates: serializeSurgicalNormsForJson(CANONICAL_SURGICAL_OPERATION_NORMS),
-		}),
-	});
+	// 0-caller static GET /api/surgery/protocols/templates removed (norms live in @dental/shared)
 
 	/**
 	 * 2. POST /api/surgery/protocols

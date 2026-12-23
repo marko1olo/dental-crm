@@ -137,7 +137,7 @@ export async function registerAestheticOrthoPerioRoutes(
 	// =========================================================================
 	// 1. DSD 2.0 (Image-Space [0..1] Designs & Lab/Plan Export)
 	// =========================================================================
-	for (const basePrefix of ["/api/dsd", "/api/aesthetic/dsd"]) {
+	for (const basePrefix of ["/api/aesthetic/dsd"] as const) {
 		defineTenantQuery(app, {
 			path: `${basePrefix}/patients/:patientId/designs`,
 			permission: "clinical.read",

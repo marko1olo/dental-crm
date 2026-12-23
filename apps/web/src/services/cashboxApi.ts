@@ -1445,3 +1445,27 @@ export async function probeCloudKktProviderApi(
 			),
 	);
 }
+
+export async function openCashboxShiftRequest(
+	payload: Record<string, unknown> = {},
+	options?: CashboxRequestOptions,
+): Promise<Response> {
+	return fetch("/api/cashbox/shift/open", {
+		method: "POST",
+		headers: buildCashboxMutHeaders(options),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+}
+
+export async function closeCashboxShiftRequest(
+	payload: Record<string, unknown> = {},
+	options?: CashboxRequestOptions,
+): Promise<Response> {
+	return fetch("/api/cashbox/shift/close", {
+		method: "POST",
+		headers: buildCashboxMutHeaders(options),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+}

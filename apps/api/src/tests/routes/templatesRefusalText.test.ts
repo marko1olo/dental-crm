@@ -44,13 +44,6 @@ const PROBES: Probe[] = [
 		expectedError: "OrgRequired",
 	},
 	{
-		name: "переустановка встроенных протоколов, кабинет не определён",
-		method: "POST",
-		url: "/api/templates/seed",
-		expectedStatus: 403,
-		expectedError: "OrgRequired",
-	},
-	{
 		name: "у нового протокола не заполнено название",
 		method: "POST",
 		url: "/api/templates",

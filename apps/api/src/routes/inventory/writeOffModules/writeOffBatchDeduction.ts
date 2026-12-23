@@ -238,30 +238,6 @@ export async function registerBatchDeductionRoutes(server: FastifyInstance): Pro
 	});
 	defineTenantMutation(server, {
 		method: "POST",
-		path: "/:organizationId/shift-deduct",
-		permission: "inventory.write",
-		authOptions: INVENTORY_WRITE_AUTH,
-		idempotency: "optional_header",
-		handler: handleShiftDeduct,
-	});
-	defineTenantMutation(server, {
-		method: "POST",
-		path: "/shift-deduct",
-		permission: "inventory.write",
-		authOptions: INVENTORY_WRITE_AUTH,
-		idempotency: "optional_header",
-		handler: handleShiftDeduct,
-	});
-	defineTenantMutation(server, {
-		method: "POST",
-		path: "/:organizationId/batch-writeoff",
-		permission: "inventory.write",
-		authOptions: INVENTORY_WRITE_AUTH,
-		idempotency: "optional_header",
-		handler: handleShiftDeduct,
-	});
-	defineTenantMutation(server, {
-		method: "POST",
 		path: "/batch-writeoff",
 		permission: "inventory.write",
 		authOptions: INVENTORY_WRITE_AUTH,
