@@ -30,7 +30,7 @@ export const StaffActiveList: React.FC<StaffActiveListProps> = ({
 
 	return (
 		<article className="settings-card col-span-full form-span-2 w-full" data-testid="active-staff-list-card">
-			<div className="settings-card-header flex items-center justify-between gap-2">
+			<div className="settings-card-header flex flex-wrap items-center justify-between gap-2 mb-3">
 				<h4 className="m-0 text-sm font-semibold text-[var(--ink)]">Активный персонал</h4>
 				{handleOpenPayroll && (
 					<DenteButton

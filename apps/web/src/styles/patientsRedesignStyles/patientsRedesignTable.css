@@ -80,6 +80,13 @@
 	border: 1px solid var(--teal-ring);
 }
 
+.patient-row-meta .patient-row-chip--debt,
+.patient-row-meta [data-testid^="patient-row-debt-"] {
+	background: var(--bad-bg);
+	color: var(--bad-fg);
+	border: 1px solid color-mix(in srgb, var(--bad-fg) 35%, transparent);
+}
+
 /* Accessible Focus States & Keyboard Navigation (WCAG AAA) */
 .patient-row:focus-visible {
 	outline: 2px solid var(--teal);
@@ -113,4 +120,13 @@
 	background: var(--teal-surface);
 	color: var(--teal);
 	border: 1px solid var(--teal-ring);
+}
+
+[data-theme="dark"] .patient-row-meta .patient-row-chip--debt, [data-theme="night"] .patient-row-meta .patient-row-chip--debt,
+[data-theme="contrast"] .patient-row-meta .patient-row-chip--debt, [data-theme="cyber_xray"] .patient-row-meta .patient-row-chip--debt,
+[data-theme="dark"] .patient-row-meta [data-testid^="patient-row-debt-"], [data-theme="night"] .patient-row-meta [data-testid^="patient-row-debt-"],
+[data-theme="contrast"] .patient-row-meta [data-testid^="patient-row-debt-"], [data-theme="cyber_xray"] .patient-row-meta [data-testid^="patient-row-debt-"] {
+	background: var(--bad-bg);
+	color: var(--bad-fg);
+	border: 1px solid color-mix(in srgb, var(--bad-fg) 40%, transparent);
 }

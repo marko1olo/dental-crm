@@ -70,31 +70,23 @@ export function PatientTopHeaderIdentity({
 					) : null}
 				</div>
 
-				<div className="flex items-center gap-2 text-xs text-[var(--muted)] flex-wrap min-w-0">
-					{birthDateStr && <span>{birthDateStr}</span>}
-					{cardNumber && (
-						<>
-							<span className="opacity-40">•</span>
-							<span className="font-mono font-semibold">{cardNumber}</span>
-						</>
-					)}
+				<div className="flex items-center gap-x-3 gap-y-0.5 text-xs text-[var(--muted)] flex-wrap min-w-0">
+					{birthDateStr && <span className="whitespace-nowrap">{birthDateStr}</span>}
+					{cardNumber && <span className="font-mono font-semibold whitespace-nowrap">{cardNumber}</span>}
 					{formattedPhone && (
-						<>
-							<span className="opacity-40">•</span>
-							<span className="inline-flex items-center gap-1 font-mono font-semibold text-[var(--ink)]">
-								<span>{formattedPhone}</span>
-								<DenteButton
-									type="button"
-									variant="ghost"
-									size="sm"
-									onClick={handleCopyPhone}
-									className="w-7 h-7 min-w-0 min-h-0 p-0 text-[var(--muted)] hover:text-[var(--primary)] shrink-0"
-									title="Скопировать телефон"
-									aria-label="Скопировать телефон"
-									leftIcon={<Copy className="w-3.5 h-3.5 shrink-0 text-current" aria-hidden="true" />}
-								/>
-							</span>
-						</>
+						<span className="inline-flex items-center gap-1 font-mono font-semibold text-[var(--ink)] whitespace-nowrap">
+							<span>{formattedPhone}</span>
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="sm"
+								onClick={handleCopyPhone}
+								className="w-7 h-7 min-w-0 min-h-0 p-0 text-[var(--muted)] hover:text-[var(--primary)] shrink-0"
+								title="Скопировать телефон"
+								aria-label="Скопировать телефон"
+								leftIcon={<Copy className="w-3.5 h-3.5 shrink-0 text-current" aria-hidden="true" />}
+							/>
+						</span>
 					)}
 				</div>
 			</div>

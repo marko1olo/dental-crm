@@ -33,8 +33,8 @@ export function FinanceToolbarActions({
 					aria-label="Оплатить долг"
 					data-testid="btn-finance-pay-debt-quick"
 					data-tour="cashier-pay"
+					leftIcon={<CreditCard className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<CreditCard className="w-3.5 h-3.5 shrink-0" />
 					<span className="truncate hidden sm:inline dente-money font-mono tabular-nums">
 						Оплатить долг ({money(billingSummary.totalDueRub)})
 					</span>

@@ -123,6 +123,9 @@ export function useStudioPlanLifecycle({
 	const [approvedSuccessMessage, setApprovedSuccessMessage] = useState<string | null>(null);
 	const [approvalErrorMessage, setApprovalErrorMessage] = useState<string | null>(null);
 	const [synthesized3TierPlan, setSynthesized3TierPlan] = useState<Synthesize3TierPlanResponse | null>(null);
+	const [hydratedAlternativeTiers, setHydratedAlternativeTiers] = useState<readonly TreatmentPlanTier[] | null>(null);
+	const [hydratedAlternativePlanIds, setHydratedAlternativePlanIds] = useState<Partial<Record<TreatmentPlanTierId, string>>>({});
+	const [isHydratingPlans, setIsHydratingPlans] = useState<boolean>(false);
 	const [highlightedTooth, setHighlightedTooth] = useState<number | null>(null);
 	const [hydratedPatientTeeth, setHydratedPatientTeeth] = useState<readonly OdontogramToothData[]>([]);
 	const [draftSavedNotice, setDraftSavedNotice] = useState<string | null>(null);
@@ -167,6 +170,9 @@ export function useStudioPlanLifecycle({
 		setDraftSavedNotice(null);
 		setExportSuccessNotice(null);
 		setSynthesized3TierPlan(null);
+		setHydratedAlternativeTiers(null);
+		setHydratedAlternativePlanIds({});
+		setIsHydratingPlans(false);
 		setHighlightedTooth(null);
 		if (typeof window !== "undefined") {
 			try {
@@ -197,6 +203,7 @@ export function useStudioPlanLifecycle({
 		let isCancelled = false;
 
 		const fetchPatientPlans = async () => {
+			setIsHydratingPlans(true);
 			try {
 				const plansSource = await fetchPatientTreatmentPlansListApi(patientId);
 				if (isCancelled) return;
@@ -220,7 +227,11 @@ export function useStudioPlanLifecycle({
 					}
 					interface RemotePlanLike {
 						id?: string;
+						name?: string | null;
 						status?: string | null;
+						planGroupId?: string | null;
+						alternativeTier?: string | null;
+						isAlternative?: boolean;
 						items?: RemotePlanItemLike[];
 						stages?: Array<{ id: string; stageName: string; stageOrder: number }>;
 					}
@@ -243,30 +254,16 @@ export function useStudioPlanLifecycle({
 							...(typeof raw.isCompleted === "boolean" ? { isCompleted: raw.isCompleted } : {}),
 						};
 					};
-					const plansList: RemotePlanLike[] = [];
-					for (const entry of plansSource) {
-						if (!isPlainRecord(entry)) continue;
-						const parsedItems = Array.isArray(entry.items)
-							? entry.items.map(parseRemoteItem).filter((x): x is RemotePlanItemLike => x !== null)
-							: undefined;
-						const parsedStages = Array.isArray(entry.stages)
-							? entry.stages
-									.filter((s): s is Record<string, unknown> => isPlainRecord(s))
-									.filter(
-										(s): s is { id: string; stageName: string; stageOrder: number } =>
-											typeof s.id === "string" && typeof s.stageName === "string" && typeof s.stageOrder === "number",
-									)
-							: undefined;
-						plansList.push({
-							...(typeof entry.id === "string" ? { id: entry.id } : {}),
-							...(typeof entry.status === "string" || entry.status === null ? { status: entry.status } : {}),
-							...(parsedItems ? { items: parsedItems } : {}),
-							...(parsedStages ? { stages: parsedStages } : {}),
-						});
-					}
-					const activePlan = plansList.find((p) => p.status === "Approved" || p.status === "InProgress") || plansList[0];
-					if (activePlan && Array.isArray(activePlan.items) && activePlan.items.length > 0) {
-						const stageDefs = Array.isArray(activePlan.stages) ? activePlan.stages : [];
+					const normalizeRemoteTierId = (rawTier?: string | null): TreatmentPlanTierId | null => {
+						const normalized = (rawTier ?? "").trim().toLowerCase();
+						if (normalized === "economy" || normalized === "econom" || normalized === "basic" || normalized === "base") return "economy";
+						if (normalized === "optimum" || normalized === "standard" || normalized === "optimal") return "optimum";
+						if (normalized === "premium" || normalized === "vip") return "premium";
+						return null;
+					};
+					const buildStagesFromRemotePlan = (plan: RemotePlanLike): TreatmentPlanStage[] => {
+						if (!Array.isArray(plan.items) || plan.items.length === 0) return [];
+						const stageDefs = Array.isArray(plan.stages) ? plan.stages : [];
 						const stageDefMap = new Map<number, { id: string; stageName: string; stageOrder: number }>();
 						for (const sd of stageDefs) {
 							if (typeof sd.stageOrder === "number") {
@@ -275,7 +272,7 @@ export function useStudioPlanLifecycle({
 						}
 
 						const phaseMap = new Map<number, TreatmentPlanItem[]>();
-						for (const it of activePlan.items) {
+						for (const it of plan.items) {
 							const phase = it.phase || 1;
 							const phaseList = phaseMap.get(phase) ?? [];
 							phaseList.push({
@@ -296,7 +293,7 @@ export function useStudioPlanLifecycle({
 							phaseMap.set(phase, phaseList);
 						}
 
-						const hydrated: TreatmentPlanStage[] = [];
+						const built: TreatmentPlanStage[] = [];
 						const allOrders = new Set([...phaseMap.keys(), ...stageDefMap.keys()]);
 						const sortedPhases = Array.from(allOrders).sort((a, b) => a - b);
 						for (const ph of sortedPhases) {
@@ -311,13 +308,11 @@ export function useStudioPlanLifecycle({
 								? "Этап 3: Ортопедия и протезирование"
 								: `Этап ${ph}: Клинический этап`;
 
-							const title = stageDef?.stageName || defaultTitle;
-
-							hydrated.push({
-								id: stageDef?.id || `stage-${ph}-${activePlan.id || "hydrated"}`,
+							built.push({
+								id: stageDef?.id || `stage-${ph}-${plan.id || "hydrated"}`,
 								stageNumber: ph,
 								stageKind: ph === 1 ? "stage_1_therapy" : ph === 2 ? "stage_2_surgery" : "stage_3_orthopedics",
-								title,
+								title: stageDef?.stageName || defaultTitle,
 								subtitle:
 									ph === 1
 										? "Терапия"
@@ -331,9 +326,95 @@ export function useStudioPlanLifecycle({
 								totalKopecks: rublesToKopecks(sRub),
 								estimatedVisits: groupItems.length || 1,
 								estimatedWeeks: ph * 2,
-								status: activePlan.status === "Approved" ? "agreed" : "draft",
+								status: plan.status === "Approved" ? "agreed" : "draft",
 								items: groupItems,
 							});
+						}
+						return built;
+					};
+					const plansList: RemotePlanLike[] = [];
+					for (const entry of plansSource) {
+						if (!isPlainRecord(entry)) continue;
+						const parsedItems = Array.isArray(entry.items)
+							? entry.items.map(parseRemoteItem).filter((x): x is RemotePlanItemLike => x !== null)
+							: undefined;
+						const parsedStages = Array.isArray(entry.stages)
+							? entry.stages
+									.filter((s): s is Record<string, unknown> => isPlainRecord(s))
+									.filter(
+										(s): s is { id: string; stageName: string; stageOrder: number } =>
+											typeof s.id === "string" && typeof s.stageName === "string" && typeof s.stageOrder === "number",
+									)
+							: undefined;
+						plansList.push({
+							...(typeof entry.id === "string" ? { id: entry.id } : {}),
+							...(typeof entry.name === "string" || entry.name === null ? { name: entry.name } : {}),
+							...(typeof entry.status === "string" || entry.status === null ? { status: entry.status } : {}),
+							...(typeof entry.planGroupId === "string" || entry.planGroupId === null ? { planGroupId: entry.planGroupId } : {}),
+							...(typeof entry.alternativeTier === "string" || entry.alternativeTier === null ? { alternativeTier: entry.alternativeTier } : {}),
+							...(typeof entry.isAlternative === "boolean" ? { isAlternative: entry.isAlternative } : {}),
+							...(parsedItems ? { items: parsedItems } : {}),
+							...(parsedStages ? { stages: parsedStages } : {}),
+						});
+					}
+					const activePlan =
+						(propPlanId ? plansList.find((p) => p.id === propPlanId) : undefined) ||
+						plansList.find((p) => p.status === "Approved" || p.status === "InProgress") ||
+						plansList[0];
+					if (activePlan && Array.isArray(activePlan.items) && activePlan.items.length > 0) {
+						const hydrated = buildStagesFromRemotePlan(activePlan);
+
+						// Собираем реальные альтернативные планы группы (economy / optimum / premium)
+						const groupId = activePlan.planGroupId;
+						const siblingCandidates = groupId
+							? plansList.filter((p) => p.planGroupId === groupId && Array.isArray(p.items) && p.items.length > 0)
+							: plansList.filter((p) => normalizeRemoteTierId(p.alternativeTier) !== null && Array.isArray(p.items) && p.items.length > 0);
+
+						const tierOrder: readonly TreatmentPlanTierId[] = ["economy", "optimum", "premium"];
+						const tierDefaults: Record<TreatmentPlanTierId, { title: string; subtitle: string; warrantyYears: number }> = {
+							economy: { title: "Эконом", subtitle: "Базовый вариант из плана пациента", warrantyYears: 1 },
+							standard: { title: "Оптимум", subtitle: "Рекомендуемый план пациента", warrantyYears: 3 },
+							optimum: { title: "Оптимум", subtitle: "Рекомендуемый план пациента", warrantyYears: 3 },
+							premium: { title: "Премиум", subtitle: "Расширенный вариант из плана пациента", warrantyYears: 5 },
+						};
+						const tiersByKey = new Map<TreatmentPlanTierId, TreatmentPlanTier>();
+						const planIdsByKey: Partial<Record<TreatmentPlanTierId, string>> = {};
+						for (const sibling of siblingCandidates) {
+							const mappedTierId = normalizeRemoteTierId(sibling.alternativeTier) ?? (sibling.id === activePlan.id ? "optimum" : null);
+							if (!mappedTierId || tiersByKey.has(mappedTierId)) continue;
+							const siblingStages = buildStagesFromRemotePlan(sibling);
+							if (siblingStages.length === 0) continue;
+							const totalKopecks = siblingStages.reduce((acc, st) => acc + (st.totalKopecks ?? rublesToKopecks(st.totalRub)), 0);
+							const meta = tierDefaults[mappedTierId];
+							if (sibling.id) {
+								planIdsByKey[mappedTierId] = sibling.id;
+							}
+							tiersByKey.set(mappedTierId, {
+								tierId: mappedTierId,
+								title: meta.title,
+								subtitle: sibling.name?.trim() || meta.subtitle,
+								isRecommended: mappedTierId === "optimum",
+								totalRub: kopecksToRubles(totalKopecks),
+								totalKopecks,
+								amountKopecks: BigInt(totalKopecks),
+								warrantyYears: meta.warrantyYears,
+								stages: siblingStages,
+							});
+						}
+						const sortedAltTiers = tierOrder
+							.map((id) => tiersByKey.get(id))
+							.filter((t): t is TreatmentPlanTier => Boolean(t));
+
+						if (sortedAltTiers.length >= 2) {
+							setHydratedAlternativeTiers(sortedAltTiers);
+							setHydratedAlternativePlanIds(planIdsByKey);
+							const activeTierKey = normalizeRemoteTierId(activePlan.alternativeTier);
+							if (activeTierKey && tiersByKey.has(activeTierKey)) {
+								setSelectedTierId(activeTierKey);
+							}
+						} else {
+							setHydratedAlternativeTiers(null);
+							setHydratedAlternativePlanIds({});
 						}
 
 						if (hydrated.length > 0) {
@@ -352,6 +433,7 @@ export function useStudioPlanLifecycle({
 						try {
 							const parsed = JSON.parse(localDraft);
 							if (Array.isArray(parsed.stages) && parsed.stages.length > 0) {
+								setHydratedAlternativeTiers(null);
 								setStages(parsed.stages);
 								if (parsed.selectedTierId) setSelectedTierId(parsed.selectedTierId);
 								if (typeof parsed.doctorDiscountPercent === "number") setDoctorDiscountPercent(parsed.doctorDiscountPercent);
@@ -364,10 +446,15 @@ export function useStudioPlanLifecycle({
 				}
 
 				if (!isDemo) {
+					setHydratedAlternativeTiers(null);
 					setStages([]);
 				}
 			} catch (err) {
 				clientLogger.warn("[TreatmentPlanStudioModal] Ошибка реактивной гидратации планов лечения", err, { module: "TreatmentPlans" });
+			} finally {
+				if (!isCancelled) {
+					setIsHydratingPlans(false);
+				}
 			}
 		};
 
@@ -385,15 +472,17 @@ export function useStudioPlanLifecycle({
 			unsubClinicEv_0();
 			unsubClinicEv_1();
 		};
-	}, [isOpen, patientId, isDemo]);
+	}, [isOpen, patientId, isDemo, propPlanId]);
 
-	// 1. Расчет 3 канонических тарифов с учетом текущих этапов и скидки врача
+	// 1. Расчет 3 канонических тарифов с учетом текущих этапов, альтернативных планов БД и скидки врача
 	const computedTiers = useMemo(() => {
 		const baseTiers = synthesized3TierPlan
 			? mapSynthesized3TierResponseToStudioTiers(synthesized3TierPlan)
-			: buildCanonical3TierPlans(stages);
+			: hydratedAlternativeTiers && hydratedAlternativeTiers.length >= 2
+				? hydratedAlternativeTiers
+				: buildCanonical3TierPlans(stages);
 		return applyDoctorDiscountToTiers(baseTiers, doctorDiscountPercent);
-	}, [stages, doctorDiscountPercent, synthesized3TierPlan]);
+	}, [stages, doctorDiscountPercent, synthesized3TierPlan, hydratedAlternativeTiers]);
 
 	const handleApplySynthesizedPlan = useCallback(
 		(result: Synthesize3TierPlanResponse) => {
@@ -422,6 +511,21 @@ export function useStudioPlanLifecycle({
 		[],
 	);
 
+	const handleSelectTierId = useCallback((nextTierId: TreatmentPlanTierId) => {
+		setSelectedTierId(nextTierId);
+		const linkedPlanId = hydratedAlternativePlanIds[nextTierId];
+		if (linkedPlanId) {
+			setCurrentPlanId(linkedPlanId);
+		}
+		const matchedAlt = hydratedAlternativeTiers?.find((t) => t.tierId === nextTierId);
+		if (matchedAlt) {
+			setStages(matchedAlt.stages);
+			if (matchedAlt.stages[0]?.id) {
+				setExpandedStageId(matchedAlt.stages[0].id);
+			}
+		}
+	}, [hydratedAlternativePlanIds, hydratedAlternativeTiers]);
+
 	// 2. Активный выбранный вариант
 	const activeTier = useMemo(() => {
 		return (
@@ -449,6 +553,7 @@ export function useStudioPlanLifecycle({
 
 	// 3. Быстрый выбор типового плана по коду диагноза МКБ-10 (Мандат 8n)
 	const handleSelectDiagnosisPreset = useCallback((diagCode: string) => {
+		setHydratedAlternativeTiers(null);
 		const newStages = generateTreatmentPlanFromDiagnosis(diagCode);
 		setStages(newStages);
 		if (newStages.length > 0 && newStages[0]?.id) setExpandedStageId(newStages[0].id);
@@ -458,6 +563,7 @@ export function useStudioPlanLifecycle({
 	// 3.1. Генерация плана из реальной зубной формулы пациента
 	const handleGenerateFromTeeth = useCallback(() => {
 		if (!teeth || teeth.length === 0) return;
+		setHydratedAlternativeTiers(null);
 		const tiersFromTeeth = buildPresenterTiersFromTeeth(teeth);
 		const optTier = tiersFromTeeth.find((t) => t.tierId === "optimum") || tiersFromTeeth[0];
 		if (optTier && optTier.stages.length > 0) {
@@ -480,6 +586,7 @@ export function useStudioPlanLifecycle({
 
 	// 3.2. Добавление кастомного клинического этапа
 	const handleAddCustomStage = useCallback(() => {
+		setHydratedAlternativeTiers(null);
 		const newStageNumber = stages.length + 1;
 		const newStageId = `stage-custom-${Date.now()}`;
 		const defaultItem: TreatmentPlanItem = {
@@ -514,6 +621,7 @@ export function useStudioPlanLifecycle({
 
 	// 4. Добавление клинического пакета в этапы плана
 	const handleAddBundleToStages = useCallback((bundle: ClinicalBundleDefinition, toothNumber?: number) => {
+		setHydratedAlternativeTiers(null);
 		setStages((prevStages) => {
 			const newItems: TreatmentPlanItem[] = bundle.items.map((it, idx) => ({
 				id: `bundle-item-${Date.now()}-${idx}`,
@@ -556,6 +664,7 @@ export function useStudioPlanLifecycle({
 
 	// 4.1 Добавление и удаление процедур из этапов (связь с прейскурантом)
 	const handleAddItemToStage = useCallback((stageId: string, item: TreatmentPlanItem) => {
+		setHydratedAlternativeTiers(null);
 		setStages((prevStages) =>
 			prevStages.map((stg) => {
 				if (stg.id !== stageId) return stg;
@@ -572,6 +681,7 @@ export function useStudioPlanLifecycle({
 	}, []);
 
 	const handleRemoveItemFromStage = useCallback((stageId: string, itemId: string) => {
+		setHydratedAlternativeTiers(null);
 		setStages((prevStages) =>
 			prevStages.map((stg) => {
 				if (stg.id !== stageId) return stg;
@@ -884,7 +994,7 @@ export function useStudioPlanLifecycle({
 		activeTab,
 		setActiveTab,
 		selectedTierId,
-		setSelectedTierId,
+		setSelectedTierId: handleSelectTierId,
 		stages,
 		setStages,
 		doctorDiscountPercent,
@@ -917,6 +1027,7 @@ export function useStudioPlanLifecycle({
 		resetDraft,
 		handleCloseWithReset,
 		synthesized3TierPlan,
+		isHydratingPlans,
 		highlightedTooth,
 		setHighlightedTooth,
 		studioTeethData,

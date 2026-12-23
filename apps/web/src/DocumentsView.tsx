@@ -72,7 +72,7 @@ export function DocumentsView(rawProps?: Partial<DocumentsViewProps>) {
 	return (
 		<div className="panel documents-panel" id="documents">
 			{showShieldTab ? (
-				<div className="mb-3 max-w-xl w-full min-w-0">
+				<div className="mb-1.5 max-w-xl w-full min-w-0">
 					<DenteSegmented<"registry" | "shield">
 						value={documentsMode}
 						onChange={setDocumentsMode}

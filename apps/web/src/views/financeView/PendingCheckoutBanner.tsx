@@ -29,16 +29,16 @@ export function PendingCheckoutBanner({
 
 	return (
 		<div
-			className="clinical-checkout-handoff-banner rounded-xl border border-[var(--primary)]/40 bg-[var(--paper-soft)] p-2.5 text-xs flex flex-wrap items-center justify-between gap-2 mb-2 sm:mb-3 shadow-xs animate-in fade-in"
+			className="clinical-checkout-handoff-banner rounded-xl border border-[var(--primary)]/40 bg-[var(--paper-soft)] px-2.5 py-1.5 text-xs flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-1.5 sm:mb-2 shadow-xs animate-in fade-in"
 			data-testid="clinical-checkout-handoff-banner"
 		>
-			<div className="flex items-center gap-2 min-w-0">
-				<div className="w-2.5 h-2.5 rounded-full bg-[var(--ok-fg)] animate-pulse shrink-0" />
-				<div className="flex items-center gap-1.5 min-w-0">
-					<span className="font-bold text-[var(--ink)] shrink-0">
-						{patientLabel ? `Счёт по приёму (${patientLabel}):` : "Счёт по приёму:"}
+			<div className="flex items-start sm:items-center gap-2 min-w-0 flex-1 basis-[200px]">
+				<div className="w-2.5 h-2.5 rounded-full bg-[var(--ok-fg)] animate-pulse shrink-0 mt-1 sm:mt-0" />
+				<div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 min-w-0">
+					<span className="font-bold text-[var(--ink)] break-words">
+						{patientLabel ? `Счёт (${patientLabel}):` : "Счёт по приёму:"}
 					</span>
-					<span className="text-[var(--ink-muted)] font-medium truncate">{serviceText}</span>
+					<span className="text-[var(--ink-muted)] font-medium break-words min-w-0">{serviceText}</span>
 				</div>
 			</div>
 			<div className="flex items-center gap-2 shrink-0">

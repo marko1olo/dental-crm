@@ -92,8 +92,6 @@ export function WhatsappStatusHeader({
 				{phoneHint && (
 					<div className="mt-1 flex items-center gap-2 text-xs text-[var(--muted)]">
 						<span className="font-mono tabular-nums">{formatPhoneDisplay(phoneHint)}</span>
-						<span aria-hidden="true">·</span>
-						<span>подставим ФИО, врача и время визита</span>
 					</div>
 				)}
 			</div>

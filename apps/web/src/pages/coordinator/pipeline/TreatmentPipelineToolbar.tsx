@@ -60,7 +60,7 @@ export const TreatmentPipelineToolbar: React.FC<TreatmentPipelineToolbarProps> =
 						leftIcon={<Search className="w-4 h-4" aria-hidden="true" />}
 						value={searchQuery}
 						onChange={(e) => onSearchQueryChange(e.target.value)}
-						placeholder="Поиск по пациенту, телефону или плану..."
+						placeholder="Имя, телефон или план..."
 						className="w-full h-11 md:h-9 min-h-[44px] md:min-h-[36px] pl-10 pr-4 text-xs rounded-xl border border-[var(--line)] bg-[var(--bg)] text-[var(--text)] focus:border-[var(--primary)] outline-none transition"
 						data-testid="pipeline-search-input"
 					/>

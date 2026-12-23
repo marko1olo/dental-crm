@@ -11,6 +11,7 @@ import {
 	type ClinicProfileDraft,
 	clinicLegalMissingFields,
 	clinicLegalReadinessPercent,
+	money as formatMoney,
 } from "../../../../AppHelpers";
 import type { LegacyStubsAndFallbacks, ProfileAndLegalCompatibility, AppLogicCompatibilityInputParams } from "./appLogicCompatibilityTypes.js";
 
@@ -87,7 +88,10 @@ const STATIC_LEGACY_STUBS_AND_FALLBACKS: LegacyStubsAndFallbacks = {
 	setSelectedProtocolId: () => {},
 	visitToothStateByCode: EMPTY_RECORD,
 	serviceTitle: (serviceId: string) => serviceId,
-	money: (v: unknown) => `${v ?? 0} ₽`,
+	money: (v: unknown) =>
+		typeof v === "number" || typeof v === "string" || v === null || v === undefined
+			? formatMoney(v)
+			: formatMoney(null),
 	activeCommunicationTasks: null,
 	addImagingViewerNoteAnnotation: null,
 	applyProtocolTemplate: null,

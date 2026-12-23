@@ -164,6 +164,7 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 		handleExportPdf,
 		handleCloseWithReset,
 		synthesized3TierPlan,
+		isHydratingPlans,
 		highlightedTooth,
 		setHighlightedTooth,
 		studioTeethData,
@@ -418,6 +419,7 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 							}
 							teethData={studioTeethData}
 							synthesized3TierPlan={synthesized3TierPlan}
+							isHydratingPlans={isHydratingPlans}
 							highlightedTooth={highlightedTooth}
 							onHighlightTooth={setHighlightedTooth}
 							onApplySynthesizedPlan={handleApplySynthesizedPlan}

@@ -37,7 +37,7 @@ export function MobileCategoryChips({
 
 	return (
 		<div
-			className="flex flex-nowrap items-center gap-1 px-3 pr-6 py-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_0%,black_calc(100%-24px),transparent_100%)]"
+			className="flex flex-wrap items-center gap-1 px-3 py-0.5 w-full min-w-0 max-w-full"
 			role="tablist"
 			aria-label="Категории документов"
 		>
@@ -56,8 +56,8 @@ export function MobileCategoryChips({
 							triggerTactile();
 							onSelectCategory(cat.id);
 						}}
-						leftIcon={renderCategoryIcon(cat.iconName)}
-						className={`[&.dente-ui-btn]:min-h-[44px] [&.dente-ui-btn]:h-11 [&.dente-ui-btn]:px-2 [&.dente-ui-btn]:py-1.5 rounded-[12px] text-xs font-semibold whitespace-nowrap shrink-0 gap-1 ${
+						leftIcon={<span className="hidden min-[420px]:inline-flex">{renderCategoryIcon(cat.iconName)}</span>}
+						className={`[&.dente-ui-btn]:min-h-[44px] [&.dente-ui-btn]:h-11 [&.dente-ui-btn]:px-2 [&.dente-ui-btn]:py-1 rounded-[12px] text-xs font-semibold whitespace-nowrap shrink-0 gap-1 ${
 							isActive
 								? "[&.dente-ui-btn]:bg-[var(--paper-soft)] [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)] shadow-2xs"
 								: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--line-strong)]"

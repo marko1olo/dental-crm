@@ -30,10 +30,10 @@ export function PatientFamilyAndInsuranceWidget({
 			className="patient-family-insurance-widget flex flex-col p-3.5 rounded-2xl bg-[var(--paper)] border border-[var(--line)] text-xs text-[var(--ink)] shadow-2xs"
 			data-testid="patient-family-and-insurance-widget"
 		>
-			<div className="flex items-center justify-between gap-2 border-b border-[var(--line-subtle)] pb-2.5 flex-nowrap">
+			<div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line-subtle)] pb-2.5">
 				<div className="flex items-center gap-2 min-w-0">
 					<CreditCard className="w-4 h-4 text-[var(--primary-text,var(--accent-text))] shrink-0" aria-hidden="true" />
-					<span className="font-semibold text-sm text-[var(--ink)] truncate">
+					<span className="font-semibold text-sm text-[var(--ink)] break-words">
 						Финансы и семейный счёт
 					</span>
 				</div>

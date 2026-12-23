@@ -24,7 +24,7 @@ export const ChairsideBottomStickyActions: React.FC<ChairsideBottomStickyActions
 }) => {
   return (
     <footer
-      className="mobile-chairside-floating-bar bg-[var(--paper)]/95 border-t border-[var(--line)]"
+      className="mobile-chairside-floating-bar bg-[var(--paper)] border-t border-[var(--line)]"
       data-testid={`${testId}-bottom-bar`}
     >
       {currentStep !== "complaints" && (

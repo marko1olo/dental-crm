@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
 import { subscribeClinicHashRoute } from "../../../router/hashRouteBus";
+import { resolveClinicRoute } from "../../../router/routeResolver";
+
+function isOrchestratorCashboxRouteActive(): boolean {
+	if (typeof window === "undefined") return false;
+	return resolveClinicRoute(window.location.search, window.location.hash).studio?.kind === "cashbox";
+}
 
 /**
  * useFinanceModalsNavigation — Управление состоянием всех модальных окон экрана финансов.
@@ -17,6 +23,7 @@ export function useFinanceModalsNavigation() {
 
 	const [isCashboxOpen, setIsCashboxOpen] = useState(() => {
 		if (typeof window !== "undefined") {
+			if (isOrchestratorCashboxRouteActive()) return false;
 			const h = window.location.hash.toLowerCase();
 			return h.includes("cashbox") || h.includes("cashdesk");
 		}
@@ -45,7 +52,9 @@ export function useFinanceModalsNavigation() {
 			(snap) => {
 				const h = snap.hash.toLowerCase();
 				setIsInvoicesOpen(h.includes("invoices"));
-				if (h.includes("cashbox") || h.includes("cashdesk")) {
+				if (isOrchestratorCashboxRouteActive()) {
+					setIsCashboxOpen(false);
+				} else if (h.includes("cashbox") || h.includes("cashdesk")) {
 					setIsCashboxOpen(true);
 				}
 				if (h.includes("accounting-export") || h.includes("1c-export")) {

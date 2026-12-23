@@ -25,7 +25,7 @@
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
   padding: 4px 12px;
-  padding-bottom: calc(176px + env(safe-area-inset-bottom, 20px));
+  padding-bottom: calc(204px + env(safe-area-inset-bottom, 24px));
   display: flex;
   flex-direction: column;
   gap: 8px;

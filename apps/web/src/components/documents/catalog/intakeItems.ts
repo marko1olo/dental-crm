@@ -41,7 +41,7 @@ export function getIntakeItems(h: IntakeActionHandlers): DocumentCatalogItem[] {
 		{
 			id: "personal_data_processing_consent",
 			kind: "personal_data_processing_consent",
-			titleRu: "Согласие на обработку персданных",
+			titleRu: "Согласие на обработку персональных данных",
 			category: "intake",
 			descriptionRu:
 				"Правовое основание для ведения медкарты, связи и оповещений",

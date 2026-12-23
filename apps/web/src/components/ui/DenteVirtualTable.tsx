@@ -259,15 +259,32 @@ export function DenteVirtualTable<T>({
 
 						if (onRowClick) {
 							return (
-								<button
+								<div
 									key={key}
-									type="button"
 									role="listitem"
-									onClick={() => onRowClick(row, rowIndex)}
-									className="appearance-none border-0 font-[inherit] text-[var(--ink)] w-full min-h-[52px] px-4 py-3 text-left bg-transparent hover:bg-[var(--paper-soft)] cursor-pointer transition-colors min-w-0"
+									tabIndex={0}
+									onClick={(event) => {
+										const target = event.target;
+										if (
+											target instanceof Element &&
+											target !== event.currentTarget &&
+											target.closest("button, a, input, select, textarea, [role='checkbox'], [role='button']")
+										) {
+											return;
+										}
+										onRowClick(row, rowIndex);
+									}}
+									onKeyDown={(event) => {
+										if (event.target !== event.currentTarget) return;
+										if (event.key === "Enter" || event.key === " ") {
+											event.preventDefault();
+											onRowClick(row, rowIndex);
+										}
+									}}
+									className="w-full min-h-[52px] px-4 py-3 text-left text-[var(--ink)] bg-transparent hover:bg-[var(--paper-soft)] cursor-pointer transition-colors min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/40"
 								>
 									{cardContent}
-								</button>
+								</div>
 							);
 						}
 

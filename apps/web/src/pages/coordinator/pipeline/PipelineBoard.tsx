@@ -124,7 +124,7 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({
 	return (
 		<>
 			{/* MOBILE VIEW (Single Stage Grouped View according to Apple HIG) */}
-			<div className="md:hidden flex-1 space-y-3 pb-6">
+			<div className="md:hidden flex-1 space-y-3 pb-32">
 				<div className="bg-[var(--paper)] border border-[var(--line)] rounded-2xl shadow-sm overflow-hidden">
 					{/* Mobile Stage Header */}
 					<div

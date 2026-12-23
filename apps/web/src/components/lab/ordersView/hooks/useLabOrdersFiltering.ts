@@ -56,17 +56,17 @@ export function useLabOrdersFiltering(orders: DentalLabOrderData[]) {
 
 	const metrics: DentalLabMetrics = useMemo(() => {
 		const total = orders.length;
-		const inProgress = orders.filter((o) => o.status === "in_progress" || o.status === "sent").length;
-		const tryIn = orders.filter((o) => o.status === "fitting" || o.status === "refitting").length;
-		const ready = orders.filter((o) => ["ready", "ready_in_clinic", "shipped", "delivered", "received", "completed"].includes(o.status || "")).length;
-		const completed = orders.filter((o) => o.status === "completed").length;
+		const inProgress = stageCounts.in_progress ?? 0;
+		const tryIn = stageCounts.fitting ?? 0;
+		const ready = (stageCounts.in_clinic ?? 0) + (stageCounts.completed ?? 0);
+		const completed = stageCounts.completed ?? 0;
 		const overdue = orders.filter((o) => {
 			if (!o.dueDate || o.status === "completed" || o.status === "cancelled") return false;
 			const due = new Date(o.dueDate).getTime();
 			return !Number.isNaN(due) && due < Date.now();
 		}).length;
 		return { total, inProgress, tryIn, ready, completed, overdue };
-	}, [orders]);
+	}, [orders, stageCounts]);
 
 	const doctorsList = useMemo(() => {
 		const set = new Set<string>();

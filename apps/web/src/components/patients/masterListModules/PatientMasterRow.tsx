@@ -132,16 +132,16 @@ export const PatientMasterRow: React.FC<PatientMasterRowProps> = ({
 							В архиве
 						</span>
 					)}
-					{riskDistinguishes && patientInsightRiskLabels && (
+					{riskDistinguishes && patientInsightRiskLabels && patientInsightRiskLabels[insight?.riskLevel || ""] && (
 						<span className="patient-risk-label" title={patientInsightRiskLabels[insight?.riskLevel || ""]}>{patientInsightRiskLabels[insight?.riskLevel || ""]}</span>
 					)}
 					{nextActionDistinguishes && insight?.nextBestAction && (
-						<strong className="patient-next-action" title={insight.nextBestAction}>
-							{insight.nextBestAction.length > 28 ? "Контроль оплат" : insight.nextBestAction}
+						<strong className="patient-next-action break-words" title={insight.nextBestAction}>
+							{insight.nextBestAction}
 						</strong>
 					)}
 					{insight?.balanceDueRub ? (
-						<span className="patient-row-chip dente-money font-mono tabular-nums shrink-0" data-testid={`patient-row-debt-${patient.id}`}>
+						<span className="patient-row-chip patient-row-chip--debt dente-money font-mono tabular-nums shrink-0" data-testid={`patient-row-debt-${patient.id}`}>
 							Долг {money(insight.balanceDueRub)}
 						</span>
 					) : patient.balanceRub > 0 ? (

@@ -104,8 +104,8 @@ describe("MobileDocumentsHub & Share Sheet (Apple HIG 390x844)", () => {
 		assert.ok(html.includes("mobile-doc-item-doc-3333-4444-5555-666677778888"));
 		assert.ok(html.includes("mobile-doc-item-doc-4444-5555-6666-777788889999"));
 
-		// PEP status badge
-		assert.ok(html.includes("Подписан ПЭП"));
+		// SMS signature status badge
+		assert.ok(html.includes("СМС-подпись"));
 		// Draft status badge
 		assert.ok(html.includes("Требует подписи"));
 

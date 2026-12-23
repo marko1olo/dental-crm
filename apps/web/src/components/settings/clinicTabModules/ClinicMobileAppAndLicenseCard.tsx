@@ -12,6 +12,25 @@ import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import { DenteBadge, DenteButton, DenteCheckbox, DenteInput } from "../../ui/index.js";
 
+const PLAN_TIER_LABELS: Readonly<Record<string, string>> = {
+	solo_doctor: "Частный кабинет",
+	solo: "Частный кабинет",
+	small_clinic: "Стандартная клиника",
+	standard_clinic: "Стандартная клиника",
+	network_clinic: "Сеть филиалов",
+	network_center: "Сеть филиалов",
+	enterprise: "Сеть филиалов",
+};
+
+function formatLicensePlanTierLabel(rawTier?: string | null): string {
+	const key = (rawTier ?? "").trim().toLowerCase();
+	if (!key) return "Лицензия активна";
+	const mapped = PLAN_TIER_LABELS[key];
+	if (mapped) return `Тариф: ${mapped}`;
+	if (/^[a-z0-9_]+$/.test(key)) return "Лицензия активна";
+	return `Тариф: ${rawTier}`;
+}
+
 export const ClinicMobileAppAndLicenseCard: React.FC = () => {
 	const [appConfig, setAppConfig] = useState<ClinicMobileAppSettingsDto | null>(null);
 	const [license, setLicense] = useState<ClinicLicenseStatusDto | null>(null);
@@ -138,7 +157,7 @@ export const ClinicMobileAppAndLicenseCard: React.FC = () => {
 				{license ? (
 					<div className="flex flex-wrap items-center gap-2">
 						<DenteBadge tone={license.isValid === false ? "warning" : "success"} icon={<ShieldCheck strokeWidth={1.75} />}>
-							{license.planTier ? `Тариф: ${license.planTier}` : "Лицензия активна"}
+							{formatLicensePlanTierLabel(license.planTier)}
 						</DenteBadge>
 						{typeof license.maxChairs === "number" ? (
 							<DenteBadge tone="neutral">До {license.maxChairs} кресел</DenteBadge>

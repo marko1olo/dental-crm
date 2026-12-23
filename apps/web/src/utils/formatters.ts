@@ -79,8 +79,9 @@ export function money(value: number | string | null | undefined): string {
 	const parsedKopecks = Math.abs(amount) <= maxSafeRub ? safeParseKopecks(amount) : null;
 	const hasCents = parsedKopecks !== null ? parsedKopecks % 100 !== 0 : false;
 	const fractionDigits = hasCents ? 2 : 0;
+	const safeAmount = Object.is(amount, -0) || parsedKopecks === 0 ? 0 : amount;
 
-	return `${amount.toLocaleString("ru-RU", {
+	return `${safeAmount.toLocaleString("ru-RU", {
 		minimumFractionDigits: fractionDigits,
 		maximumFractionDigits: fractionDigits,
 	})} ₽`;

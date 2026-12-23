@@ -65,7 +65,7 @@ export function FinanceTabsNavBar({
 
 	return (
 		<div
-			className="finance-tabs-nav-bar mb-0 sm:mb-3 max-w-full flex items-center justify-between gap-1.5 sm:pb-2.5 sm:border-b sm:border-[var(--line)]"
+			className="finance-tabs-nav-bar mb-0 sm:mb-2 max-w-full flex items-center justify-between gap-1.5 sm:pb-1.5 sm:border-b sm:border-[var(--line)]"
 			data-tabs-count={options.length}
 		>
 			<DenteSegmented

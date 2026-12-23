@@ -34,17 +34,17 @@ export const DocumentHeaderSection: React.FC<DocumentHeaderSectionProps> = React
 		};
 
 		return (
-			<div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-[var(--line)] flex-wrap">
-				<div className="flex items-center gap-2.5 min-w-0 flex-wrap">
-					<h2 className="text-lg font-semibold text-[var(--ink)] m-0 shrink-0">
+			<div className="flex items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-[var(--line)] flex-wrap">
+				<div className="flex items-center gap-2 min-w-0 flex-wrap">
+					<h2 className="text-base font-semibold text-[var(--ink)] m-0 shrink-0">
 						Документы и реестр
 					</h2>
 					<div
-						className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-[var(--paper-soft)] border border-[var(--line)] text-xs text-[var(--ink-2)] min-w-0 max-w-[380px]"
+						className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-[var(--paper-soft)] border border-[var(--line)] text-xs text-[var(--ink-2)] min-w-0 max-w-full xl:max-w-[520px]"
 						title={activePatient ? activePatient.fullName : "Все пациенты клиники"}
 					>
 						<UserRound className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" aria-hidden="true" />
-						<span className="font-medium text-[var(--ink)] truncate">
+						<span className="font-medium text-[var(--ink)] whitespace-nowrap">
 							{activePatient ? activePatient.fullName : "Все пациенты клиники"}
 						</span>
 						{activePatient?.birthDate && (

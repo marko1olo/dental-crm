@@ -29,8 +29,8 @@ export function MobileStatusSegmentedBar({
 					},
 					{
 						value: "signed",
-						label: "Подписан ПЭП",
-						shortLabel: "ПЭП",
+						label: "СМС-подпись",
+						shortLabel: "СМС-подпись",
 						testId: "mobile-status-signed",
 					},
 					{

@@ -84,9 +84,6 @@ export const PatientDemographicsBasicCard: React.FC<PatientDemographicsBasicCard
 							</p>
 						</div>
 					</div>
-					<span className="max-md:hidden text-[11px] px-2.5 py-0.5 rounded-full font-bold bg-teal-50 dark:bg-teal-950/50 text-[var(--teal)] border border-teal-200 dark:border-teal-800 shrink-0">
-						Быстрое заполнение
-					</span>
 				</div>
 
 				{/* Основные поля ввода: ФИО, Телефон, Дата рождения */}

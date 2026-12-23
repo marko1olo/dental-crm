@@ -159,7 +159,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "orderNumber",
 				header: "№ Наряда",
-				widthClass: "w-[74px]",
+				widthClass: "w-[64px]",
 				render: (order) => (
 					<span className="font-mono font-bold text-xs text-[var(--primary)] whitespace-nowrap">
 						{formatLabOrderDisplayNumber(order)}
@@ -169,10 +169,10 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "patient",
 				header: "Пациент",
-				widthClass: "w-[110px]",
+				widthClass: "min-w-[130px] w-[150px]",
 				render: (order) => (
-					<div className="flex items-center gap-1 flex-nowrap min-w-0">
-						<span className="font-bold text-xs text-[var(--ink)] truncate max-w-[92px]" title={order.patientName}>
+					<div className="flex items-center gap-1.5 flex-wrap min-w-0">
+						<span className="font-bold text-xs text-[var(--ink)] break-words" title={order.patientName}>
 							{order.patientName || "Пациент"}
 						</span>
 						{order.stageNumber ? (
@@ -186,7 +186,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "tooth",
 				header: "Зуб",
-				widthClass: "w-[68px]",
+				widthClass: "w-[56px]",
 				align: "center",
 				render: (order) => (
 					<span className="inline-block max-w-[64px] truncate px-1.5 py-0.5 rounded text-xs font-bold bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] font-mono" title={order.toothFdi ? `№ ${order.toothFdi}` : "Челюсть"}>
@@ -197,14 +197,14 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "construction",
 				header: "Конструкция и материал",
-				widthClass: "w-[156px] max-w-[160px]",
+				widthClass: "min-w-[140px] w-[172px]",
 				render: (order) => {
 					const title = formatLabConstructionTitle(order.constructionType, order.material ?? undefined);
 					const displayMaterial = formatLabMaterial(order.material);
 					const showMaterial = Boolean(displayMaterial) && displayMaterial.trim().toLowerCase() !== title.trim().toLowerCase();
 					return (
-						<div className="flex flex-col min-w-0 max-w-[152px]">
-							<span className="font-semibold text-xs text-[var(--ink)] leading-snug truncate" title={`${order.constructionType || ""} ${displayMaterial}`}>
+						<div className="flex flex-col min-w-0">
+							<span className="font-semibold text-xs text-[var(--ink)] leading-snug break-words" title={`${order.constructionType || ""} ${displayMaterial}`}>
 								{title}
 							</span>
 							{showMaterial && (
@@ -235,13 +235,13 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "status",
 				header: "Статус ЗТЛ",
-				widthClass: "w-[116px] whitespace-nowrap",
+				widthClass: "w-[100px] whitespace-nowrap",
 				render: (order) => rowProps.getStatusBadge(order.status),
 			},
 			{
 				key: "dueDate",
 				header: "Срок",
-				widthClass: "w-[100px]",
+				widthClass: "w-[82px]",
 				render: (order) => renderLabDueBadge(order),
 			},
 			{
@@ -278,7 +278,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "actions",
 				header: "Действия",
-				widthClass: "w-[228px]",
+				widthClass: "w-[244px] whitespace-nowrap",
 				render: (order) => (
 					<div onClick={(e) => e.stopPropagation()}>
 						<LabOrdersTableRowButtons

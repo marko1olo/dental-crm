@@ -19,6 +19,7 @@ import { DenteMoney } from "../../../components/ui/DenteMoney";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { navigateClinicHash } from "../../../router/hashRouteBus";
+import { formatPhoneNumber } from "../../../utils/inputSanitation";
 import type { PipelineCard, PipelineStage, PipelineViewMode } from "./types";
 import {
 	resolvePipelineCardDiscountKopecks,
@@ -135,11 +136,11 @@ export const PipelineCardItem: React.FC<PipelineCardItemProps> = ({
 							<a
 								href={`tel:${card.patientPhone}`}
 								onClick={(e) => e.stopPropagation()}
-								className="min-h-[32px] sm:min-h-0 py-1 sm:py-0 text-xs text-[var(--muted)] hover:text-[var(--teal,#0d9488)] transition inline-flex items-center gap-1 whitespace-nowrap shrink-0 touch-manipulation"
+								className="min-h-[44px] sm:min-h-0 py-1 sm:py-0 text-xs text-[var(--muted)] hover:text-[var(--teal,#0d9488)] transition inline-flex items-center gap-1 whitespace-nowrap shrink-0 touch-manipulation font-mono tabular-nums"
 								title="Позвонить пациенту"
 							>
 								<Phone className="w-3.5 h-3.5 text-[var(--teal,#0d9488)] shrink-0" />
-								<span>{card.patientPhone}</span>
+								<span>{formatPhoneNumber(card.patientPhone)}</span>
 							</a>
 						)}
 					</div>
@@ -176,7 +177,7 @@ export const PipelineCardItem: React.FC<PipelineCardItemProps> = ({
 					<span className="font-medium text-[var(--text)]">
 						{planTitle}
 					</span>
-					<span className="text-[var(--line-strong)]">•</span>
+					<span className="hidden sm:inline text-[var(--line-strong)]" aria-hidden="true">•</span>
 					<span className="text-[var(--muted)]">
 						Врач:{" "}
 						<strong className="font-medium text-[var(--text)]">

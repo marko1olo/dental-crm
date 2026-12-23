@@ -88,19 +88,15 @@
 	cursor: pointer;
 }
 
-/* Single horizontal scroll strip for mobile filter pills without clipping or body overflow-x */
+/* Mobile filter pills wrap cleanly within 390px without viewport clipping */
 .mobile-patients-chips-scroller {
 	display: flex;
 	flex: 1 1 0%;
-	flex-wrap: nowrap;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: 4px;
 	min-width: 0;
 	max-width: 100%;
-	overflow-x: auto;
-	overflow-y: hidden;
-	scrollbar-width: none;
-	-webkit-overflow-scrolling: touch;
 	padding-bottom: 0;
 }
 

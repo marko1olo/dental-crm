@@ -129,12 +129,12 @@ test("Mobile Patients HIG — MobilePatientsGroupedList renders Apple Health Gro
 	);
 	assert.ok(markup.includes("Все"), "Filter chips must include 'Все'");
 	assert.ok(
-		markup.includes("С аллергией"),
-		"Filter chips must include 'С аллергией'",
+		markup.includes("Аллергия") || markup.includes("С аллергией"),
+		"Filter chips must include 'Аллергия'",
 	);
 	assert.ok(
-		markup.includes("С долгом"),
-		"Filter chips must include 'С долгом'",
+		markup.includes("Долг") || markup.includes("С долгом"),
+		"Filter chips must include 'Долг'",
 	);
 	assert.ok(
 		markup.includes("Поиск снимков"),

@@ -21,6 +21,7 @@ import {
 	CheckoutMixedVatPreviewPanel,
 } from "./checkout/index.js";
 import { useAppStore } from "../../../store/appStore";
+import { formatPhoneNumber } from "../../../utils/inputSanitation";
 import { DenteButton } from "../../ui/DenteButton";
 
 export interface CashRegisterCheckoutSectionProps {
@@ -215,7 +216,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 							)}
 						</div>
 						<div className="text-[var(--ink-muted)]">
-							{patientPhone ? `${patientPhone} · ` : ""}Врач: {doctorFullName || "Не назначен"}
+							{patientPhone ? `${formatPhoneNumber(patientPhone)} · ` : ""}Врач: {doctorFullName || "Не назначен"}
 						</div>
 					</div>
 					<div className="text-right">

@@ -56,9 +56,9 @@ export function LabOrdersFilterBar({
 			return (
 				<span
 					key={filterId}
-					className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md whitespace-nowrap shrink-0 ${baseClass}`}
+					className={`inline-flex items-center px-1.5 py-0.5 rounded-md whitespace-nowrap shrink-0 ${baseClass}`}
 				>
-					<span>{label}:</span>
+					<span className="whitespace-pre">{label}: </span>
 					<strong className={resolvedValueClass}>{count}</strong>
 				</span>
 			);
@@ -81,7 +81,7 @@ export function LabOrdersFilterBar({
 				onClick={() => handleKpiClick(filterId)}
 				aria-pressed={isActive}
 				data-testid={`lab-kpi-${filterId}`}
-				className={`px-2 py-0.5 rounded-md text-[11px] gap-1 font-mono ${
+				className={`px-2 py-0.5 rounded-md text-[11px] gap-0 font-mono ${
 					isOverdue
 						? "font-semibold"
 						: isActive
@@ -89,7 +89,7 @@ export function LabOrdersFilterBar({
 							: "text-[var(--ink-muted)]"
 				}`}
 			>
-				<span>{label}:</span>
+				<span className="whitespace-pre">{label}: </span>
 				<strong className={resolvedValueClass}>{count}</strong>
 			</DenteButton>
 		);

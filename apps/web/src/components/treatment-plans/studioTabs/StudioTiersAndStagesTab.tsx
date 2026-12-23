@@ -46,6 +46,7 @@ export interface StudioTiersAndStagesTabProps {
 	readonly selectedTeeth?: readonly number[] | undefined;
 	readonly teethData?: readonly OdontogramToothData[] | undefined;
 	readonly synthesized3TierPlan?: Synthesize3TierPlanResponse | null | undefined;
+	readonly isHydratingPlans?: boolean | undefined;
 	readonly highlightedTooth?: number | null | undefined;
 	readonly onHighlightTooth?: ((toothNumber: number | null) => void) | undefined;
 	readonly onApplySynthesizedPlan?: ((result: Synthesize3TierPlanResponse) => void) | undefined;
@@ -87,6 +88,7 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 	selectedTeeth = [],
 	teethData,
 	synthesized3TierPlan = null,
+	isHydratingPlans = false,
 	highlightedTooth = null,
 	onHighlightTooth,
 	onApplySynthesizedPlan,
@@ -100,7 +102,7 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 	const [newItemPriceRub, setNewItemPriceRub] = useState<number>(3500);
 	const [newItemTooth, setNewItemTooth] = useState<string>("");
 	const [isToothFilterExpanded, setIsToothFilterExpanded] = useState<boolean>(
-		() => activeTier.stages.length > 0 || highlightedTooth !== null,
+		() => highlightedTooth !== null,
 	);
 	const [isSynthesizerOpen, setIsSynthesizerOpen] = useState<boolean>(false);
 
@@ -276,7 +278,7 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 			)}
 
 			{/* Типовые сметы (для пустого плана до генерации вариантов) */}
-			{!synthesized3TierPlan && activeTier.stages.length === 0 && (
+			{!isHydratingPlans && !synthesized3TierPlan && activeTier.stages.length === 0 && (
 				<div className="hidden sm:flex sm:items-center gap-2 text-xs pb-1">
 					<span className="text-[var(--muted)] font-medium shrink-0 flex items-center gap-1">
 						<Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />
@@ -311,7 +313,7 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 			)}
 
 			{/* Быстрый подбор 3 вариантов по прейскуранту и снимку (Волна V6) */}
-			{onApplySynthesizedPlan && (isSynthesizerOpen || activeTier.stages.length === 0) && (
+			{!isHydratingPlans && onApplySynthesizedPlan && (isSynthesizerOpen || activeTier.stages.length === 0) && (
 				<ThreeTierQuickSynthesizerBar
 					patientId={patientId}
 					selectedTeeth={selectedTeeth}
@@ -324,7 +326,20 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 			)}
 
 			{/* Клинические этапы лечения и процедуры FDI 11–48 (в Экспресс-режиме этапы уже встроены в карточки тарифов выше) */}
-			{(!isExpressMode || activeTier.stages.length === 0) && (
+			{isHydratingPlans && activeTier.stages.length === 0 ? (
+				<div
+					className="p-6 rounded-2xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-3 animate-pulse"
+					data-testid="treatment-plan-hydrating-skeleton"
+					aria-label="Загружаем план лечения"
+				>
+					<div className="h-4 w-48 rounded bg-[var(--line)]/60" />
+					<div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+						<div className="h-28 rounded-xl bg-[var(--line)]/40" />
+						<div className="h-28 rounded-xl bg-[var(--line)]/40" />
+						<div className="h-28 rounded-xl bg-[var(--line)]/40" />
+					</div>
+				</div>
+			) : (!isExpressMode || activeTier.stages.length === 0) && (
 			<div className="space-y-3">
 				<div className={`${activeTier.stages.length === 0 ? "hidden sm:flex" : "flex"} items-center justify-between flex-wrap gap-2`}>
 					<h4 className="text-xs sm:text-sm font-bold tracking-wider text-[var(--muted)] m-0">

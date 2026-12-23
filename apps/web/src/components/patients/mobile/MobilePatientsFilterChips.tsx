@@ -28,10 +28,10 @@ export function MobilePatientsFilterChips({
 	onOpenTactileSearch,
 }: MobilePatientsFilterChipsProps) {
 	const chipCls =
-		"mobile-filter-chip rounded-full px-2.5 text-[11.5px] gap-1 min-h-[44px] h-11 [&>span.truncate]:inline-flex [&>span.truncate]:items-center [&>span.truncate]:gap-1";
+		"mobile-filter-chip rounded-full px-2 text-[11px] gap-1 min-h-[44px] h-11 [&>span.truncate]:inline-flex [&>span.truncate]:items-center [&>span.truncate]:gap-1";
 
 	return (
-		<div className="flex items-center gap-1 w-full min-w-0 max-w-full overflow-hidden" role="group" aria-label="Фильтры пациентов">
+		<div className="flex items-start gap-1 w-full min-w-0 max-w-full overflow-hidden" role="group" aria-label="Фильтры пациентов">
 			<div className="mobile-patients-chips-scroller flex-1 min-w-0 pr-0.5">
 				<DenteButton
 					type="button"
@@ -62,7 +62,7 @@ export function MobilePatientsFilterChips({
 					aria-pressed={activeFilter === "allergy"}
 					data-testid="mobile-chip-allergy"
 				>
-					<span>С аллергией</span>
+					<span>Аллергия</span>
 					{countAllergy > 0 && <span className="mobile-filter-chip-count">{countAllergy}</span>}
 				</DenteButton>
 
@@ -78,7 +78,7 @@ export function MobilePatientsFilterChips({
 					aria-pressed={activeFilter === "debt"}
 					data-testid="mobile-chip-debt"
 				>
-					<span>С долгом</span>
+					<span>Долг</span>
 					{countDebt > 0 && <span className="mobile-filter-chip-count">{countDebt}</span>}
 				</DenteButton>
 
@@ -94,7 +94,7 @@ export function MobilePatientsFilterChips({
 					aria-pressed={showLostPatientsOnly}
 					data-testid="mobile-chip-lost"
 				>
-					<span>{isLoadingLost ? "Загружаем" : "Потерянные"}</span>
+					<span>{isLoadingLost ? "Загрузка" : "Потеряны"}</span>
 				</DenteButton>
 			</div>
 

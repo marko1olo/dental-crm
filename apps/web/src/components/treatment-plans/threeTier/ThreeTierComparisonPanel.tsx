@@ -141,6 +141,22 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 		[normalizedTiers],
 	);
 
+	// Когда план один и у позиций нет дифференцированных tierPrices,
+	// не дублируем одну цену в 3 псевдо-тарифа — честно показываем один план.
+	const isSingleIdenticalPlan = useMemo(() => {
+		if (data || normalizedTiers.length < 2) return false;
+		const first = normalizedTiers[0];
+		if (!first || first.totalKopecks <= 0) return false;
+		const getSignature = (opt: NormalizedThreeTierOption) =>
+			opt.stages
+				.flatMap((s) => s.items.map((it) => `${it.title}:${it.totalKopecks}`))
+				.join("|");
+		const firstSignature = getSignature(first);
+		return normalizedTiers.every(
+			(t) => t.totalKopecks === first.totalKopecks && getSignature(t) === firstSignature,
+		);
+	}, [data, normalizedTiers]);
+
 	const mobileTierOptions = useMemo<readonly DenteSegmentedOption<TreatmentPlanTierId>[]>(
 		() =>
 			normalizedTiers.map((t) => ({
@@ -193,7 +209,12 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 		);
 	}
 
-	const renderTierCard = (variant: NormalizedThreeTierOption, testIdPrefix: string) => {
+	const renderTierCard = (
+		variant: NormalizedThreeTierOption,
+		testIdPrefix: string,
+		options?: { readonly singlePlanMode?: boolean },
+	) => {
+		const isSingleMode = Boolean(options?.singlePlanMode);
 		const isSelected = variant.tierId === activeOption?.tierId;
 		const isHighlightMatch =
 			highlightedTooth !== null && variant.highlightedTeeth.includes(highlightedTooth);
@@ -220,7 +241,7 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 					<div className="flex items-start justify-between gap-2">
 						<div className="min-w-0">
 							<h4 className="text-sm sm:text-base font-semibold text-[var(--ink)] m-0">
-								{variant.labelRu}
+								{isSingleMode ? (variant.stages[0]?.titleRu || variant.labelRu) : variant.labelRu}
 							</h4>
 							{variant.materialFocusRu && (
 								<p className="text-xs text-[var(--ink-muted)] mt-0.5 m-0 leading-snug">
@@ -228,9 +249,11 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 								</p>
 							)}
 						</div>
-						{variant.isRecommended && (
+						{isSingleMode ? (
+							<DenteBadge tone="neutral">1 вариант</DenteBadge>
+						) : variant.isRecommended ? (
 							<DenteBadge tone="accent">Рекомендуемый</DenteBadge>
-						)}
+						) : null}
 					</div>
 
 					<div className="rounded-xl bg-[var(--paper-soft)] px-2.5 py-1 space-y-0.5">
@@ -286,14 +309,14 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 						</span>
 					</div>
 
-					<div className={`${variant.stages.length > 0 && !expandedDetails ? "hidden md:block" : "block"} space-y-0.5 border-t border-[var(--line)] pt-1`}>
+					<div className="space-y-0.5 border-t border-[var(--line)] pt-1">
 						{variant.stages.length === 0 ? (
 							<p className="text-xs text-[var(--ink-muted)] m-0">
 								В активном прейскуранте не найдены подходящие позиции для этого варианта.
 							</p>
 						) : (
 							<>
-								<div className={`${expandedDetails ? "block" : "hidden md:block"} space-y-1`}>
+								<div className={`${expandedDetails || isSingleMode ? "block" : "hidden md:block"} space-y-1`}>
 									{variant.stages.map((stage) => {
 										const stageMatchesHighlight = stage.items.some(
 											(item) =>
@@ -312,7 +335,7 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 											>
 												<div className="flex items-center justify-between gap-2 font-medium">
 													<span className="min-w-0 leading-snug">
-														{stage.stageOrder}. {stage.specialtyRu} ({stage.items.length})
+														{stage.stageOrder}. {stage.titleRu || stage.specialtyRu} ({stage.items.length})
 													</span>
 													<DenteMoney
 														kopecks={stage.subtotalKopecks}
@@ -321,7 +344,7 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 													/>
 												</div>
 
-												{(expandedDetails || stageMatchesHighlight) && (
+												{(expandedDetails || stageMatchesHighlight || isSingleMode) && (
 													<ul className="mt-0.5 space-y-0.5 m-0 p-0 list-none border-t border-[var(--line)]/60 pt-0.5">
 														{stage.items.map((item) => {
 															const isItemHighlighted =
@@ -652,28 +675,41 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 
 			{/* Мобильный Apple HIG Segmented Control: ровно 1 активная карточка */}
 			<div className="md:hidden space-y-1.5">
-				<div data-testid="treatment-3tier-segmented-control">
-					<DenteSegmented
-						size="sm"
-						options={mobileTierOptions}
-						value={activeOption?.tierId ?? "optimum"}
-						onChange={(nextId) => {
-							const match = normalizedTiers.find((t) => t.tierId === nextId);
-							if (match) handleSelectOption(match);
-						}}
-						fullWidth
-						ariaLabel="Выбор варианта плана лечения"
-					/>
-				</div>
-				{activeOption && renderTierCard(activeOption, "tier-card-mobile")}
+				{!isSingleIdenticalPlan && (
+					<div data-testid="treatment-3tier-segmented-control">
+						<DenteSegmented
+							size="sm"
+							options={mobileTierOptions}
+							value={activeOption?.tierId ?? "optimum"}
+							onChange={(nextId) => {
+								const match = normalizedTiers.find((t) => t.tierId === nextId);
+								if (match) handleSelectOption(match);
+							}}
+							fullWidth
+							ariaLabel="Выбор варианта плана лечения"
+						/>
+					</div>
+				)}
+				{activeOption &&
+					renderTierCard(activeOption, "tier-card-mobile", {
+						singlePlanMode: isSingleIdenticalPlan,
+					})}
 			</div>
 
-			{/* Десктоп: 3 варианта рядом */}
+			{/* Десктоп: 3 варианта рядом либо честная 1 карточка при одном плане без tierPrices */}
 			<div
-				className="hidden md:grid md:grid-cols-3 gap-3 items-stretch"
+				className={
+					isSingleIdenticalPlan
+						? "hidden md:grid md:grid-cols-1 max-w-2xl mx-auto gap-3 items-stretch"
+						: normalizedTiers.length === 2
+							? "hidden md:grid md:grid-cols-2 gap-3 items-stretch"
+							: "hidden md:grid md:grid-cols-3 gap-3 items-stretch"
+				}
 				data-testid="three-tier-comparison-panel"
 			>
-				{normalizedTiers.map((variant) => renderTierCard(variant, "tier-card"))}
+				{isSingleIdenticalPlan && activeOption
+					? renderTierCard(activeOption, "tier-card", { singlePlanMode: true })
+					: normalizedTiers.map((variant) => renderTierCard(variant, "tier-card"))}
 			</div>
 
 			{/* Десктопная панель утверждения выбранного тарифа (ровно 1 Primary CTA #0d9488) */}

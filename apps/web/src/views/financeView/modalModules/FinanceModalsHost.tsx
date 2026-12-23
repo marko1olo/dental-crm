@@ -7,6 +7,7 @@ import { DenteModalLoadingFallback } from "../../../components/ui";
 import { CashRegisterStudioModal } from "../../../components/cashbox/CashRegisterStudioModal";
 import { FinanceInvoicesModal } from "../../../components/finance/FinanceInvoicesModal";
 import { QuickExpenseModal } from "../../../components/finance/QuickExpenseModal";
+import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 import { FinancePatientModalsSubhost } from "./FinancePatientModalsSubhost";
 import type { FinanceViewState } from "../useFinanceView";
 
@@ -69,6 +70,9 @@ export function FinanceModalsHost({
 	const clinicKpp = profile?.kpp || "";
 	const depositRub = resolvePatientDepositRub(docPat);
 	const effDepositRub = resolvePatientDepositRub(effPat);
+	const isOverlayCashboxActive = useModalOrchestratorStore(
+		(st) => st.active?.kind === "cashbox",
+	);
 
 	return (
 		<>
@@ -95,7 +99,7 @@ export function FinanceModalsHost({
 
 			<CashRegisterStudioModal
 				key={s.pendingCheckout?.invoiceId || docPat?.id || "cashbox-studio"}
-				isOpen={s.isCashboxOpen}
+				isOpen={s.isCashboxOpen && !isOverlayCashboxActive}
 				onClose={() => s.setIsCashboxOpen(false)}
 				mode="studio"
 				isShiftOpen={s.isShiftOpen}

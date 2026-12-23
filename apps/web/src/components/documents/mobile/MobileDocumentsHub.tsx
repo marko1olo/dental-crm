@@ -98,7 +98,7 @@ export function MobileDocumentsHub(props: MobileDocumentsHubProps): React.JSX.El
 
 	return (
 		<div
-			className="w-full flex flex-col space-y-2 pb-[calc(140px+env(safe-area-inset-bottom,0px))] overflow-x-clip"
+			className="w-full flex flex-col space-y-1.5 pb-[calc(140px+env(safe-area-inset-bottom,0px))] overflow-x-clip"
 			data-testid="mobile-documents-hub"
 			style={{ maxWidth: "100vw" }}
 		>
