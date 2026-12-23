@@ -12,6 +12,8 @@ export interface ContextTelemetryData {
 	latencyMs: number;
 	activeTokens: number;
 	maxTokens: number;
+	cachedTokens?: number | undefined;
+	promptTokens?: number | undefined;
 	gatewayStatus: "cloud_active" | "local_deterministic";
 }
 

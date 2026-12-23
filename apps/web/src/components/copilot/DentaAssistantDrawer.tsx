@@ -43,10 +43,12 @@ import {
 } from "./studio/copilotStudioHelpers";
 import {
   type SseProcessState,
+  finalizeLiveSteps,
   formatToolCallsBriefSummary,
   processCopilotSseEvent,
   executePrimaryProposalAction,
 } from "./studio/copilotStudioStreamHelpers";
+import type { CopilotLiveStep } from "./copilotToolHumanLabels";
 
 export type { CopilotStudioTab, CopilotChatMessage };
 
@@ -75,6 +77,17 @@ function resolveApiRuntimeMode(
   if (mode === "desktop_native") return "desktop_native";
   if (mode === "android_capacitor") return "android_capacitor";
   return "web_browser";
+}
+
+function hasPendingPlanSteps(plan: unknown): boolean {
+  if (!plan || typeof plan !== "object" || Array.isArray(plan)) return false;
+  const items = Reflect.get(plan, "items");
+  if (!Array.isArray(items)) return false;
+  return items.some((item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return false;
+    const st = Reflect.get(item, "status");
+    return st === "pending" || st === "in_progress";
+  });
 }
 
 export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
@@ -159,7 +172,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
   const [messages, setMessages] = useState<CopilotChatMessage[]>(() => {
     if (initialMessages?.length) return parseChatMsgs(initialMessages);
     if (threadMessages[threadKey]?.length) return parseChatMsgs(threadMessages[threadKey]);
-    return isDemoShowcaseMode() ? (SHOWCASE_INITIAL_MESSAGES as CopilotChatMessage[]) : [];
+    return isDemoShowcaseMode() ? parseChatMsgs(SHOWCASE_INITIAL_MESSAGES) : [];
   });
   const latestMessagesRef = useRef<CopilotChatMessage[]>(messages);
   const suppressNextHydrateThreadRef = useRef<string | null>(null);
@@ -257,6 +270,24 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
   const [isStreaming, setIsStreaming] = useState<boolean>(false);
   const [currentThought, setCurrentThought] = useState<string>("");
   const [activeToolName, setActiveToolName] = useState<string | null>(null);
+  const [liveSteps, setLiveSteps] = useState<CopilotLiveStep[]>([]);
+  const streamAbortRef = useRef<AbortController | null>(null);
+  const abortedByUserRef = useRef<boolean>(false);
+
+  const handleStopStreaming = useCallback(() => {
+    abortedByUserRef.current = true;
+    streamAbortRef.current?.abort();
+    streamAbortRef.current = null;
+    setActiveToolName(null);
+    setIsStreaming(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      streamAbortRef.current?.abort();
+      streamAbortRef.current = null;
+    };
+  }, []);
 
   const unifiedVoice = useUnifiedDictation({
     context: "chat",
@@ -307,9 +338,18 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
     [updateSettings],
   );
 
-  const handleSendMessage = async (textToSend?: string) => {
+  const activePlanRef = useRef<unknown>(null);
+  const autoResumeCountRef = useRef<number>(0);
+
+  const handleSendMessage = async (
+    textToSend?: string,
+    opts?: { readonly isAutoResume?: boolean | undefined },
+  ) => {
     const query = (textToSend ?? inputText).trim();
     if (!query) return;
+    if (!opts?.isAutoResume) {
+      autoResumeCountRef.current = 0;
+    }
     if (voice.isListening) await voice.stopListening();
     const nowTime = new Date().toLocaleTimeString("ru-RU", {
       hour: "2-digit",
@@ -329,6 +369,11 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
     voice.clearTranscript();
     setCurrentThought("");
     setActiveToolName(null);
+    setLiveSteps([]);
+    streamAbortRef.current?.abort();
+    const abortController = new AbortController();
+    streamAbortRef.current = abortController;
+    abortedByUserRef.current = false;
     setIsStreaming(true);
 
     const { fallbackText, pendingAction: localPendingAction } = handleClinicalSpeechOrText(
@@ -355,6 +400,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
       accumulatedText: "",
       accumulatedThought: "",
       toolCalls: [],
+      liveSteps: [],
       resolvedServerSessionId: activeServerSessionId,
     };
     const localProposal =
@@ -371,6 +417,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
         localPendingAction: localProposal,
         setActiveToolName,
         setCurrentThought,
+        setLiveSteps,
         setActiveDiff,
         addToolLog,
         onUndoBatchDetected: (batch) => {
@@ -382,6 +429,9 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
         },
         onSecretPromptDetected: (prompt) => {
           setActiveSecretPrompt(prompt);
+        },
+        onPlanUpdated: (plan) => {
+          activePlanRef.current = plan;
         },
         setAndTrackMessages,
         defaultToolName: CRM_FASTIFY_TOOLS_REGISTRY.updateToothStatus,
@@ -433,19 +483,32 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
         byokApiKey: settings.byokApiKey,
         byokModel: settings.byokModel,
         byokBaseUrl: settings.byokBaseUrl,
+        signal: abortController.signal,
         onEvent: handleSseEvent,
       });
-      if (!streamResult.ok) streamFailed = true;
+      if (!streamResult.ok && !abortedByUserRef.current) streamFailed = true;
     } catch (err) {
-      streamFailed = true;
-      clientLogger.warn("[DentaAssistantDrawer] Streaming error:", err);
-      showToast("Сбой соединения со шлюзом ИИ. Нажмите «Повторить».", "error", 6000, {
-        label: "Повторить",
-        onAction: () => {
-          void handleSendMessage(query);
-        },
-      });
+      const isUserAbort =
+        abortedByUserRef.current ||
+        (err instanceof Error && err.name === "AbortError");
+      if (!isUserAbort) {
+        streamFailed = true;
+        clientLogger.warn("[DentaAssistantDrawer] Streaming error:", err);
+        showToast("Сбой соединения со шлюзом ИИ. Нажмите «Повторить».", "error", 6000, {
+          label: "Повторить",
+          onAction: () => {
+            void handleSendMessage(query);
+          },
+        });
+      }
+    } finally {
+      if (streamAbortRef.current === abortController) {
+        streamAbortRef.current = null;
+      }
     }
+    const completedSteps = finalizeLiveSteps(sseState.liveSteps);
+    setLiveSteps([]);
+    setActiveToolName(null);
     setIsStreaming(false);
     const syncedThreadId = syncCopilotStreamThread({
       resolvedServerSessionId: sseState.resolvedServerSessionId,
@@ -460,7 +523,19 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
       suppressNextHydrateThreadRef.current = syncedThreadId;
       sseState.resolvedServerSessionId = syncedThreadId;
     }
-    if (!sseState.accumulatedText.trim() || streamFailed) {
+    if (abortedByUserRef.current) {
+      setAndTrackMessages((prev) =>
+        prev.map((m) =>
+          m.id === assistantMsgId
+            ? {
+                ...m,
+                text: m.text.trim() || "Генерация ответа остановлена.",
+                ...(completedSteps.length > 0 ? { executedSteps: completedSteps } : {}),
+              }
+            : m,
+        ),
+      );
+    } else if (!sseState.accumulatedText.trim() || streamFailed) {
       const executedToolSummary =
         sseState.toolCalls && sseState.toolCalls.length > 0
           ? formatToolCallsBriefSummary(sseState.toolCalls)
@@ -487,9 +562,16 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
                         ? "Клинический протокол СтАР"
                         : undefined),
                 actionProposal: m.actionProposal ?? localProposal,
+                ...(completedSteps.length > 0 ? { executedSteps: completedSteps } : {}),
                 ...(isFallback ? { isOfflineFallback: true } : {}),
               }
             : m,
+        ),
+      );
+    } else if (completedSteps.length > 0) {
+      setAndTrackMessages((prev) =>
+        prev.map((m) =>
+          m.id === assistantMsgId ? { ...m, executedSteps: completedSteps } : m,
         ),
       );
     }
@@ -516,9 +598,22 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
             prev.map((m) => (m.actionProposal?.id === actId ? { ...m, applied: true } : m)),
           );
         },
+        onResumeAfterConfirm: async (summaryRu) => {
+          if (
+            !isStreaming &&
+            hasPendingPlanSteps(activePlanRef.current) &&
+            autoResumeCountRef.current < 3
+          ) {
+            autoResumeCountRef.current += 1;
+            await handleSendMessage(
+              `Подтверждено и выполнено (${summaryRu}). Продолжи выполнение оставшихся шагов плана.`,
+              { isAutoResume: true },
+            );
+          }
+        },
       });
     },
-    [ctxSnapshot, messages, appliedActionIds, activeThreadId, runtimeMode, addToolLog],
+    [ctxSnapshot, messages, appliedActionIds, activeThreadId, runtimeMode, addToolLog, isStreaming],
   );
 
   const executeApiTool = async (toolKey: string, payload: Record<string, unknown>) => {
@@ -606,6 +701,8 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
           thoughtProcess={thoughtProcess}
           currentThought={currentThought}
           activeToolName={activeToolName}
+          liveSteps={liveSteps}
+          onStopStreaming={handleStopStreaming}
           messages={messages}
           setMessages={setMessages}
           isStreaming={isStreaming}
@@ -658,12 +755,13 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
         onClose={() => setActiveSecretPrompt(null)}
         onSaved={({ secretKey, maskedHint }) => {
           const hintLabel = maskedHint ? ` (${maskedHint})` : "";
+          const savedLabel = activeSecretPrompt?.labelRu ?? secretKey;
           setAndTrackMessages((prev) => [
             ...prev,
             {
               id: `secret-saved-${Date.now()}`,
               role: "assistant",
-              text: `Ключ «${activeSecretPrompt?.labelRu ?? secretKey}» сохранён в защищённое хранилище клиники${hintLabel}.`,
+              text: `Ключ «${savedLabel}» сохранён в защищённое хранилище клиники${hintLabel}.`,
               timestamp: new Date().toLocaleTimeString("ru-RU", {
                 hour: "2-digit",
                 minute: "2-digit",
@@ -671,6 +769,17 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
               }),
             },
           ]);
+          if (
+            !isStreaming &&
+            hasPendingPlanSteps(activePlanRef.current) &&
+            autoResumeCountRef.current < 3
+          ) {
+            autoResumeCountRef.current += 1;
+            void handleSendMessage(
+              `Ключ «${savedLabel}» сохранён в сейф клиники. Продолжи настройку по плану.`,
+              { isAutoResume: true },
+            );
+          }
         }}
       />
     </>

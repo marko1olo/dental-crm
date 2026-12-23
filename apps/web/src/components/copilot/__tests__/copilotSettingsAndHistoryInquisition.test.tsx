@@ -118,11 +118,11 @@ describe("AI Copilot Workstation Settings & History Inquisitor", () => {
 		assert.ok(!/(Gemini Live|Whisper Cascade|Web Speech|500мс)/i.test(html));
 	});
 
-	it("4. Generation milestones: Stopwatch, phases [ Размышление... | Инструменты | Синтез ] and cursor", () => {
-		assert.equal(getClinicalThinkingPhase(0.2), "ИИ формирует клинический протокол...");
-		assert.equal(getClinicalThinkingPhase(1.5), "Дифференциальный диагноз по МКБ-10...");
-		assert.equal(getClinicalThinkingPhase(2.5), "Проверка противопоказаний и СтАР...");
-		assert.equal(getClinicalThinkingPhase(3.2), "Синтез рекомендаций и сметы...");
+	it("4. Honest live progress: zero fake timer phases, human Russian tool labels, timer and cursor", () => {
+		assert.equal(getClinicalThinkingPhase(0.2), "Анализирую запрос и контекст экрана...");
+		assert.equal(getClinicalThinkingPhase(2.5), "Анализирую запрос и контекст экрана...");
+		assert.equal(getClinicalThinkingPhase(3.5), "Анализирую запрос и контекст экрана...");
+		assert.equal(getClinicalThinkingPhase(0.5, false, "updateToothStatus"), "Обновляю зубную формулу...");
 
 		const html = renderToString(
 			<CopilotThinkingIndicator
@@ -136,12 +136,12 @@ describe("AI Copilot Workstation Settings & History Inquisitor", () => {
 			/>
 		);
 
-		assert.ok(html.includes("Размышление"));
-		assert.ok(html.includes("Инструменты"));
-		assert.ok(html.includes("Синтез"));
+		assert.ok(html.includes("copilot-agent-shimmer-bar"));
+		assert.ok(html.includes("copilot-agent-pulse-ring"));
 		assert.ok(html.includes("FDI 46"));
 		assert.ok(html.includes("K04.0"));
-		assert.ok(html.includes("Вызов инструмента: updateToothStatus"));
+		assert.ok(html.includes("Обновляю зубную формулу..."));
+		assert.equal(html.includes("updateToothStatus"), false, "Raw camelCase/snake_case tool name must not leak");
 		assert.ok(html.includes("copilot-thinking-cursor"));
 
 		const htmlZeroNoise = renderToString(

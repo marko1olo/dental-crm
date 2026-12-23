@@ -357,12 +357,14 @@ describe("Copilot Auto-Detection & Logical Settings (Zero Hardware Cargo Cult)",
 		assert.equal(html.includes("128k"), false);
 	});
 
-	it("16. CopilotThinkingIndicator отображает живой секундомер, фазы размышления и CoT", () => {
-		// Тест фаз размышления
-		assert.equal(getClinicalThinkingPhase(0.5), "ИИ формирует клинический протокол...");
-		assert.equal(getClinicalThinkingPhase(1.2), "Дифференциальный диагноз по МКБ-10...");
-		assert.equal(getClinicalThinkingPhase(2.0), "Проверка противопоказаний и СтАР...");
-		assert.equal(getClinicalThinkingPhase(3.5), "Синтез рекомендаций и сметы...");
+	it("16. CopilotThinkingIndicator отображает честный прогресс без фейковых таймерных фаз", () => {
+		assert.equal(getClinicalThinkingPhase(0.5), "Анализирую запрос и контекст экрана...");
+		assert.equal(getClinicalThinkingPhase(2.0), "Анализирую запрос и контекст экрана...");
+		assert.equal(getClinicalThinkingPhase(3.5), "Анализирую запрос и контекст экрана...");
+		assert.equal(
+			getClinicalThinkingPhase(0.5, false, null, null, "Анализ зуба 36: кариес дентина K02.1"),
+			"Анализ зуба 36: кариес дентина K02.1",
+		);
 
 		const html = renderToString(
 			<CopilotThinkingIndicator
@@ -371,8 +373,9 @@ describe("Copilot Auto-Detection & Logical Settings (Zero Hardware Cargo Cult)",
 			/>
 		);
 
-		assert.ok(html.includes("Ход клинических рассуждений"));
+		assert.ok(html.includes("Мышление модели"));
 		assert.ok(html.includes("K02.1"));
+		assert.equal(html.includes("animate-spin"), false);
 	});
 
 	it("17. getThreadDateCategory и CopilotHistoryDrawer группируют треды по датам", () => {

@@ -10,9 +10,11 @@ import { DenteButton } from "../../ui/index.js";
 import { ActiveDiffCard } from "../cards/ActiveDiffCard";
 import { ConfigDiffPreviewCard } from "../ConfigDiffPreviewCard";
 import { CopilotResultCard } from "../CopilotResultCard";
+import { CopilotExecutedStepsSummary } from "../CopilotExecutedStepsSummary";
 import { CopilotStudioToolProposalCard } from "../CopilotStudioToolProposalCard";
 import { CopilotThinkingIndicator } from "../CopilotThinkingIndicator";
 import { CopilotVisitClinicalDigest } from "../CopilotVisitClinicalDigest";
+import type { CopilotLiveStep } from "../copilotToolHumanLabels";
 import type { SecretInputPromptPayload } from "../SecretInputSheet";
 import type { CopilotChatMessage } from "./copilotStudioHelpers";
 
@@ -39,6 +41,8 @@ export interface CopilotMessageFeedProps {
   thoughtProcess?: string | undefined;
   currentThought: string;
   activeToolName: string | null;
+  liveSteps?: readonly CopilotLiveStep[] | undefined;
+  onStopStreaming?: (() => void) | undefined;
   messagesEndRef: React.RefObject<HTMLDivElement | null>;
 }
 
@@ -73,6 +77,8 @@ export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
   thoughtProcess,
   currentThought,
   activeToolName,
+  liveSteps,
+  onStopStreaming,
   messagesEndRef,
 }) => {
   const lastMsgId = messages[messages.length - 1]?.id;
@@ -114,6 +120,15 @@ export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
                 <span>Автономный режим: используется локальный клинический словарь (без ИИ)</span>
               </div>
             )}
+            {m.role === "assistant" &&
+              m.executedSteps &&
+              m.executedSteps.length > 0 &&
+              !(isStreaming && m.id === lastMsgId) && (
+                <CopilotExecutedStepsSummary
+                  steps={m.executedSteps}
+                  showTechnicalKeys={showTechnicalKeys}
+                />
+              )}
             <p className="whitespace-pre-wrap m-0">
               {formatVisibleAssistantText(m.text) || (isStreaming ? "Формирование ответа..." : "")}
               {isStreaming && showTypingAnimation !== false && m.id === lastMsgId && m.role === "assistant" && (
@@ -121,7 +136,7 @@ export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
               )}
             </p>
 
-            {m.actionProposal && m.actionProposal.toolName !== "apply_clinic_settings_batch" && (
+            {m.actionProposal && !m.configDiffProposal && m.actionProposal.toolName !== "apply_clinic_settings_batch" && (
               <CopilotStudioToolProposalCard
                 message={m}
                 isActionApplied={Boolean(
@@ -204,6 +219,9 @@ export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
         showThinkingProcess={showThinkingProcess}
         thoughtProcess={thoughtProcess || currentThought || undefined}
         currentToolName={activeToolName}
+        liveSteps={liveSteps}
+        onStop={isStreaming ? onStopStreaming : undefined}
+        showTechnicalKeys={showTechnicalKeys}
       />
       <div ref={messagesEndRef} />
     </div>

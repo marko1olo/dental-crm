@@ -7,8 +7,14 @@
  */
 
 import { useCopilotStore } from "../../../store/copilotStore";
-import { isPlainRecord } from "../../../utils/typeGuards";
+import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
 import { executeCopilotToolSideEffects } from "../copilotUiActionExecutor";
+import {
+  type CopilotLiveStep,
+  extractStepResultSummaryRu,
+  resolveToolHumanLabel,
+  sanitizeHumanStepText,
+} from "../copilotToolHumanLabels";
 import type {
   ConfirmUiMessage,
   CopilotPhase,
@@ -20,6 +26,86 @@ import type {
   WhatsAppApprovalCard,
 } from "./types";
 
+function isReactStepItem(value: unknown): value is ReactStepItem {
+  return (
+    isPlainRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.stepNumber === "number" &&
+    typeof value.title === "string" &&
+    (value.status === "pending" ||
+      value.status === "running" ||
+      value.status === "done" ||
+      value.status === "failed")
+  );
+}
+
+function parseAlertUrgency(value: unknown): ProactiveAlertCardData["urgency"] {
+  return value === "URGENT" || value === "CRITICAL" ? value : "NORMAL";
+}
+
+function parseAlertCategory(value: unknown): ProactiveAlertCardData["category"] {
+  switch (value) {
+    case "whatsapp_emergency":
+    case "ztl_status":
+    case "retention":
+    case "gap_filler":
+    case "emr_draft":
+    case "clinical_alert":
+    case "general_message":
+      return value;
+    default:
+      return "clinical_alert";
+  }
+}
+
+function parseAlertActions(value: unknown): ProactiveAlertCardData["actions"] {
+  if (!Array.isArray(value)) return [];
+  const actions: ProactiveAlertCardData["actions"] = [];
+  for (const item of value) {
+    if (!isPlainRecord(item) || typeof item.id !== "string" || typeof item.label !== "string") {
+      continue;
+    }
+    const kind = item.kind === "primary" || item.kind === "danger" ? item.kind : "secondary";
+    actions.push({
+      id: item.id,
+      label: item.label,
+      kind,
+      ...(typeof item.prompt === "string" ? { prompt: item.prompt } : {}),
+      ...(typeof item.actionType === "string" ? { actionType: item.actionType } : {}),
+      ...(isPlainRecord(item.payload) ? { payload: item.payload } : {}),
+    });
+  }
+  return actions;
+}
+
+function parseWhatsAppApprovalCard(value: unknown): WhatsAppApprovalCard | undefined {
+  if (!isPlainRecord(value) || typeof value.approvalId !== "string") return undefined;
+  const channel =
+    value.channel === "telegram" || value.channel === "sms" ? value.channel : "whatsapp";
+  const status =
+    value.status === "pending" ||
+    value.status === "approved" ||
+    value.status === "rejected" ||
+    value.status === "sent"
+      ? value.status
+      : undefined;
+  return {
+    approvalId: value.approvalId,
+    patientId: typeof value.patientId === "string" ? value.patientId : "",
+    patientName: typeof value.patientName === "string" ? value.patientName : "",
+    phone: typeof value.phone === "string" ? value.phone : "",
+    intent: typeof value.intent === "string" ? value.intent : "",
+    urgency: parseAlertUrgency(value.urgency),
+    incomingSnippet: typeof value.incomingSnippet === "string" ? value.incomingSnippet : "",
+    draftReply: typeof value.draftReply === "string" ? value.draftReply : "",
+    channel,
+    confidenceScore: typeof value.confidenceScore === "number" ? value.confidenceScore : 0,
+    ...(typeof value.actionPrompt === "string" ? { actionPrompt: value.actionPrompt } : {}),
+    ...(typeof value.createdAt === "string" ? { createdAt: value.createdAt } : {}),
+    ...(status ? { status } : {}),
+  };
+}
+
 export interface StreamEventHandlerParams {
   apiBaseUrl: string;
   setPhase: (phase: CopilotPhase) => void;
@@ -28,6 +114,7 @@ export interface StreamEventHandlerParams {
   setProactiveAlerts: React.Dispatch<React.SetStateAction<ProactiveAlertCardData[]>>;
   setWhatsappHitLCards: React.Dispatch<React.SetStateAction<WhatsAppApprovalCard[]>>;
   cacheNames: (toolName: string, result: unknown, args?: Record<string, unknown>) => void;
+  onLiveStepsChange?: ((steps: CopilotLiveStep[]) => void) | undefined;
 }
 
 export function createStreamEventHandler(params: StreamEventHandlerParams) {
@@ -39,13 +126,19 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
     setProactiveAlerts,
     setWhatsappHitLCards,
     cacheNames,
+    onLiveStepsChange,
   } = params;
 
   const completedToolKeys = new Set<string>();
   const startedToolKeys = new Set<string>();
+  const liveSteps: CopilotLiveStep[] = [];
+
+  const emitLiveSteps = () => {
+    onLiveStepsChange?.([...liveSteps]);
+  };
 
   return (event: string, data: Record<string, unknown>) => {
-    if (event === "thought" || event === "reasoning") {
+    if (event === "thought" || event === "thinking" || event === "reasoning") {
       setPhase("thinking");
       setMessages((prev) => {
         const last = prev[prev.length - 1];
@@ -64,6 +157,15 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
           },
         ];
       });
+    } else if (event === "status") {
+      const statusText = sanitizeHumanStepText(
+        readOptionalStringProp(data, "summaryRu") ??
+          readOptionalStringProp(data, "message") ??
+          readOptionalStringProp(data, "text"),
+      );
+      if (statusText) {
+        setPhase("thinking");
+      }
     } else if (event === "token" || event === "delta") {
       setPhase("writing");
       setMessages((prev) => {
@@ -114,27 +216,59 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
         : isPlainRecord(data.arguments)
           ? data.arguments
           : {};
+      const evDomain = readOptionalStringProp(data, "domain") ?? readOptionalStringProp(toolArgs, "domain");
+      const evAction = readOptionalStringProp(data, "action") ?? readOptionalStringProp(toolArgs, "action");
+      const evSummaryRu = readOptionalStringProp(data, "summaryRu") ?? readOptionalStringProp(data, "descriptionRu");
+      const humanMeta = resolveToolHumanLabel(toolName, {
+        domain: evDomain,
+        action: evAction,
+        args: toolArgs,
+        summaryRu: evSummaryRu,
+      });
+      const stepIdx = liveSteps.findIndex((s) => s.id === callId);
+      const existingStartStep = stepIdx >= 0 ? liveSteps[stepIdx] : undefined;
+      const nextLiveStep: CopilotLiveStep = {
+        id: callId,
+        toolName,
+        ...(evDomain ? { domain: evDomain } : {}),
+        ...(evAction ? { action: evAction } : {}),
+        category: humanMeta.category,
+        labelInProgressRu: humanMeta.inProgressRu,
+        labelDoneRu: humanMeta.doneRu,
+        status: "running",
+        startedAtMs: existingStartStep ? existingStartStep.startedAtMs : Date.now(),
+        ...(humanMeta.technicalCode ? { technicalCode: humanMeta.technicalCode } : {}),
+      };
+      if (stepIdx >= 0) {
+        liveSteps[stepIdx] = nextLiveStep;
+      } else {
+        liveSteps.push(nextLiveStep);
+      }
+      emitLiveSteps();
+
       const toolMsg: ToolUiMessage = {
         kind: "tool",
         callId,
         name: toolName,
         status: "running",
         args: toolArgs,
+        ...(evDomain ? { domain: evDomain } : {}),
+        ...(evAction ? { action: evAction } : {}),
+        ...(evSummaryRu ? { summaryRu: evSummaryRu } : {}),
       };
       setMessages((prev) => [...prev, toolMsg]);
 
-      // Telemetry log in SSOT store
-      const category = toolName.includes("file") || toolName.includes("workstation") || toolName.includes("dropzone")
+      const category = humanMeta.category === "desktop"
         ? "workstation"
-        : toolName.includes("invoice") || toolName.includes("price")
-        ? "financial"
-        : "clinical";
+        : humanMeta.category === "finance"
+          ? "financial"
+          : "clinical";
       useCopilotStore.getState().addToolLog({
         toolName,
         category,
         status: "running",
         args: toolArgs,
-        resultSummary: "Выполняется...",
+        resultSummary: humanMeta.inProgressRu,
       });
     } else if (event === "tool_result" || event === "tool_end" || event === "tool_call_finished") {
       const rawCallId = data.callId ?? data.call_id;
@@ -142,12 +276,71 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
       const callId = rawCallId ? String(rawCallId) : "";
       const res = data.result;
       const resRec = isPlainRecord(res) ? res : null;
-      const isOk = Boolean(data.ok !== false && data.status !== "failed" && resRec?.success !== false);
+      const isOk = Boolean(data.ok !== false && data.status !== "failed" && resRec?.success !== false && resRec?.ok !== false);
       const toolArgs: Record<string, unknown> = isPlainRecord(data.args)
         ? data.args
         : isPlainRecord(data.arguments)
           ? data.arguments
           : {};
+      const evDomain = readOptionalStringProp(data, "domain") ?? readOptionalStringProp(toolArgs, "domain");
+      const evAction = readOptionalStringProp(data, "action") ?? readOptionalStringProp(toolArgs, "action");
+      const explicitDurationMs =
+        typeof data.durationMs === "number" && Number.isFinite(data.durationMs) && data.durationMs >= 0
+          ? Math.round(data.durationMs)
+          : undefined;
+      const humanMeta = resolveToolHumanLabel(toolName, {
+        domain: evDomain,
+        action: evAction,
+        args: toolArgs,
+        summaryRu: readOptionalStringProp(data, "summaryRu"),
+      });
+      const resultSummaryRu = extractStepResultSummaryRu(data, res, isOk);
+
+      let stepIdx = callId ? liveSteps.findIndex((s) => s.id === callId) : -1;
+      if (stepIdx < 0 && toolName) {
+        for (let idx = liveSteps.length - 1; idx >= 0; idx -= 1) {
+          const item = liveSteps[idx];
+          if (item && item.toolName === toolName && item.status === "running") {
+            stepIdx = idx;
+            break;
+          }
+        }
+      }
+      const matchedLiveStep = stepIdx >= 0 ? liveSteps[stepIdx] : undefined;
+      if (matchedLiveStep) {
+        const computedDuration =
+          explicitDurationMs ??
+          (matchedLiveStep.startedAtMs > 0 ? Math.max(1, Date.now() - matchedLiveStep.startedAtMs) : undefined);
+        liveSteps[stepIdx] = {
+          ...matchedLiveStep,
+          ...(evDomain ? { domain: evDomain } : {}),
+          ...(evAction ? { action: evAction } : {}),
+          category: humanMeta.category,
+          labelInProgressRu: humanMeta.inProgressRu,
+          labelDoneRu: humanMeta.doneRu,
+          status: isOk ? "done" : "error",
+          ...(computedDuration !== undefined ? { durationMs: computedDuration } : {}),
+          ...(resultSummaryRu ? { resultSummaryRu } : {}),
+          ...(humanMeta.technicalCode ? { technicalCode: humanMeta.technicalCode } : {}),
+        };
+        emitLiveSteps();
+      } else if (toolName) {
+        liveSteps.push({
+          id: callId || `${toolName}-${Date.now()}`,
+          toolName,
+          ...(evDomain ? { domain: evDomain } : {}),
+          ...(evAction ? { action: evAction } : {}),
+          category: humanMeta.category,
+          labelInProgressRu: humanMeta.inProgressRu,
+          labelDoneRu: humanMeta.doneRu,
+          status: isOk ? "done" : "error",
+          startedAtMs: Date.now(),
+          ...(explicitDurationMs !== undefined ? { durationMs: explicitDurationMs } : {}),
+          ...(resultSummaryRu ? { resultSummaryRu } : {}),
+          ...(humanMeta.technicalCode ? { technicalCode: humanMeta.technicalCode } : {}),
+        });
+        emitLiveSteps();
+      }
 
       // Server emits pair: tool_call_finished -> tool_end; deduplicate side effects & store logs.
       const dedupeSignature = `${callId || toolName}:${JSON.stringify(res ?? null).slice(0, 120)}`;
@@ -167,6 +360,11 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
               ...m,
               status: isOk ? "done" as const : "failed" as const,
               result: res,
+              ok: isOk,
+              ...(explicitDurationMs !== undefined ? { durationMs: explicitDurationMs } : {}),
+              ...(resultSummaryRu ? { summaryRu: resultSummaryRu } : {}),
+              ...(evDomain ? { domain: evDomain } : {}),
+              ...(evAction ? { action: evAction } : {}),
             };
           }
           return m;
@@ -179,6 +377,11 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
                 ...m,
                 status: isOk ? "done" as const : "failed" as const,
                 result: res,
+                ok: isOk,
+                ...(explicitDurationMs !== undefined ? { durationMs: explicitDurationMs } : {}),
+                ...(resultSummaryRu ? { summaryRu: resultSummaryRu } : {}),
+                ...(evDomain ? { domain: evDomain } : {}),
+                ...(evAction ? { action: evAction } : {}),
               };
             }
             return m;
@@ -191,18 +394,18 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
         return;
       }
 
-      // Log completion in store
-      const category = toolName.includes("file") || toolName.includes("workstation") || toolName.includes("dropzone")
+      const category = humanMeta.category === "desktop"
         ? "workstation"
-        : toolName.includes("invoice") || toolName.includes("price") || toolName.includes("billing")
-        ? "financial"
-        : "clinical";
+        : humanMeta.category === "finance"
+          ? "financial"
+          : "clinical";
       useCopilotStore.getState().addToolLog({
         toolName: toolName || "tool",
         category,
         status: isOk ? "success" : "rejected",
         args: toolArgs,
-        resultSummary: isOk ? (typeof res === "string" ? res : "Успешно выполнено") : "Ошибка выполнения",
+        ...(explicitDurationMs !== undefined ? { durationMs: explicitDurationMs } : {}),
+        resultSummary: resultSummaryRu || (isOk ? humanMeta.doneRu : "Ошибка выполнения"),
       });
 
       // Active diff synchronization for workstation & clinical state mutations
@@ -239,17 +442,44 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
       }
     } else if (
       event === "confirmation_required" ||
-      event === "tool_confirmation_required"
+      event === "tool_confirmation_required" ||
+      event === "action_proposal"
     ) {
-      const cToolName = String(data.name || "action");
+      const cToolName = String(data.name || data.tool || "action");
       const cArgs: Record<string, unknown> = isPlainRecord(data.args)
         ? data.args
         : isPlainRecord(data.arguments)
           ? data.arguments
           : {};
+      const cCallId = String(data.callId || data.call_id || Date.now());
+      const cMeta = resolveToolHumanLabel(cToolName, {
+        domain: readOptionalStringProp(data, "domain") ?? readOptionalStringProp(cArgs, "domain"),
+        action: readOptionalStringProp(data, "action") ?? readOptionalStringProp(cArgs, "action"),
+        args: cArgs,
+        summaryRu: readOptionalStringProp(data, "summaryRu"),
+      });
+      const existingConfirmIdx = liveSteps.findIndex((s) => s.id === cCallId);
+      const existingConfirmStep = existingConfirmIdx >= 0 ? liveSteps[existingConfirmIdx] : undefined;
+      const confirmStep: CopilotLiveStep = {
+        id: cCallId,
+        toolName: cToolName,
+        category: cMeta.category,
+        labelInProgressRu: cMeta.inProgressRu,
+        labelDoneRu: cMeta.doneRu,
+        status: "awaiting_confirm",
+        startedAtMs: existingConfirmStep ? existingConfirmStep.startedAtMs : Date.now(),
+        ...(cMeta.technicalCode ? { technicalCode: cMeta.technicalCode } : {}),
+      };
+      if (existingConfirmIdx >= 0) {
+        liveSteps[existingConfirmIdx] = confirmStep;
+      } else {
+        liveSteps.push(confirmStep);
+      }
+      emitLiveSteps();
+
       const cMsg: ConfirmUiMessage = {
         kind: "confirmation",
-        callId: String(data.callId || data.call_id || Date.now()),
+        callId: cCallId,
         name: cToolName,
         args: cArgs,
       };
@@ -277,7 +507,9 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
         });
       }
     } else if (event === "react_steps" || event === "react_pipeline") {
-      const steps = (data.steps as ReactStepItem[]) || [];
+      const steps: ReactStepItem[] = Array.isArray(data.steps)
+        ? data.steps.filter(isReactStepItem)
+        : [];
       const title = typeof data.title === "string" ? data.title : undefined;
       const isComplete = typeof data.isComplete === "boolean" ? data.isComplete : false;
       const currentStepIndex =
@@ -317,7 +549,7 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
       if (typeof raw.id === "string") {
         const alertData: ProactiveAlertCardData = {
           id: raw.id,
-          urgency: (raw.urgency as ProactiveAlertCardData["urgency"]) || "routine",
+          urgency: parseAlertUrgency(raw.urgency),
           title: String(raw.title || "Оповещение"),
           subtitle: typeof raw.subtitle === "string" ? raw.subtitle : undefined,
           description: String(raw.description || ""),
@@ -325,15 +557,15 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
           patientId: typeof raw.patientId === "string" ? raw.patientId : null,
           patientName: typeof raw.patientName === "string" ? raw.patientName : null,
           patientPhone: typeof raw.patientPhone === "string" ? raw.patientPhone : null,
-          category: (raw.category as ProactiveAlertCardData["category"]) || "clinical_alert",
-          actions: Array.isArray(raw.actions) ? (raw.actions as ProactiveAlertCardData["actions"]) : [],
+          category: parseAlertCategory(raw.category),
+          actions: parseAlertActions(raw.actions),
           data: isPlainRecord(raw.data) ? raw.data : undefined,
         };
         setProactiveAlerts((prev) => {
           if (prev.some((a) => a.id === alertData.id)) return prev;
           return [alertData, ...prev];
         });
-        const hitl = alertData.data?.approvalCard as WhatsAppApprovalCard | undefined;
+        const hitl = parseWhatsAppApprovalCard(alertData.data?.approvalCard);
         if (hitl?.approvalId) {
           setWhatsappHitLCards((prev) => {
             if (prev.some((c) => c.approvalId === hitl.approvalId)) return prev;
@@ -377,12 +609,33 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
               : "Изменения ассистента в приёме",
         });
       }
-      setPhase(null);
-      setMessages((prev) =>
-        prev.map((m) =>
-          (m.kind === "text" || m.kind === "thinking") && m.streaming ? { ...m, streaming: false } : m,
-        ),
+      const finalizedSteps = liveSteps.map((s) =>
+        s.status === "running"
+          ? {
+              ...s,
+              status: "done" as const,
+              durationMs: s.startedAtMs > 0 ? Math.max(1, Date.now() - s.startedAtMs) : s.durationMs,
+            }
+          : s,
       );
+      if (finalizedSteps.length > 0) {
+        onLiveStepsChange?.(finalizedSteps);
+      }
+      setPhase(null);
+      setMessages((prev) => {
+        const next = prev.map((m) =>
+          (m.kind === "text" || m.kind === "thinking") && m.streaming ? { ...m, streaming: false } : m,
+        );
+        if (finalizedSteps.length === 0) return next;
+        for (let idx = next.length - 1; idx >= 0; idx -= 1) {
+          const item = next[idx];
+          if (item && item.kind === "text" && item.role === "assistant") {
+            next[idx] = { ...item, executedSteps: finalizedSteps };
+            break;
+          }
+        }
+        return next;
+      });
     } else if (event === "budget_exceeded") {
       setPhase(null);
       setMessages((prev) => [

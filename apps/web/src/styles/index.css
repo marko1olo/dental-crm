@@ -43,6 +43,7 @@
 @import "../components/schedule/roster/doctorShiftRoster.css" layer(components);
 @import "../components/schedule/chairSchedule.css" layer(components);
 @import "../components/catalog/pricelist/servicePricelist.css" layer(components);
+@import "../components/copilot/styles/copilotLiveAgent.css";
 
 /* ── 5. UTILITIES (TAILWIND v4) ───────────────────────────────────────────── */
 @import "./tailwind.css";

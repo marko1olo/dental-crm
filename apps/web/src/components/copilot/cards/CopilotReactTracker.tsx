@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from "react";
-import { Brain, CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Sparkles } from "lucide-react";
 import type { CopilotReactTrackerProps } from "./types";
 import { DEFAULT_DENTE_REACT_STEPS, getReactStepIcon } from "./reactTrackerPresets";
 
@@ -48,7 +48,7 @@ export const CopilotReactTracker: React.FC<CopilotReactTrackerProps> = ({
       >
         <div className="copilot-rt-title-block">
           <div className="copilot-rt-badge" aria-hidden="true">
-            {allDone ? <CheckCircle2 size={18} /> : <Brain size={18} className={isIdle ? "" : "animate-pulse"} />}
+            {allDone ? <CheckCircle2 size={18} /> : <Sparkles size={18} className={isIdle ? "" : "copilot-agent-soft-pulse"} />}
           </div>
           <div>
             <h4 className="copilot-rt-title">{title}</h4>

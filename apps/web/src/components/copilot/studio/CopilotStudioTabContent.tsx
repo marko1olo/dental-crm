@@ -24,6 +24,7 @@ import { CopilotStudioActionsTab } from "../CopilotStudioActionsTab";
 import { CopilotMessageFeed } from "./CopilotMessageFeed";
 import { CopilotVoiceDock } from "./CopilotVoiceDock";
 import type { SecretInputPromptPayload } from "../SecretInputSheet";
+import type { CopilotLiveStep } from "../copilotToolHumanLabels";
 import {
   type CopilotChatMessage,
   type CopilotStudioTab,
@@ -41,6 +42,8 @@ export interface CopilotStudioTabContentProps {
   thoughtProcess?: string | undefined;
   currentThought: string;
   activeToolName: string | null;
+  liveSteps?: readonly CopilotLiveStep[] | undefined;
+  onStopStreaming?: (() => void) | undefined;
   messages: CopilotChatMessage[];
   setMessages: React.Dispatch<React.SetStateAction<CopilotChatMessage[]>>;
   isStreaming: boolean;
@@ -88,7 +91,7 @@ export interface CopilotStudioTabContentProps {
 
 export const CopilotStudioTabContent: React.FC<CopilotStudioTabContentProps> = ({
   activeTab, setActiveTab, ctxSnapshot, runtimeMode, speedMode, showThinkingProcess,
-  thoughtProcess, currentThought, activeToolName, messages, setMessages, isStreaming,
+  thoughtProcess, currentThought, activeToolName, liveSteps, onStopStreaming, messages, setMessages, isStreaming,
   showTypingAnimation, isThinking, activeDiff, setActiveDiff, applyActiveDiff, rejectActiveDiff,
   toolExecutionLogs, appliedActionIds, actionError, setActionError, onApplyAction,
   onSendMessage, executeApiTool, onOpenSecretPrompt, onOpenConfiguratorPrompt, showTechnicalKeys = false,
@@ -174,6 +177,8 @@ export const CopilotStudioTabContent: React.FC<CopilotStudioTabContentProps> = (
               thoughtProcess={thoughtProcess}
               currentThought={currentThought}
               activeToolName={activeToolName}
+              liveSteps={liveSteps}
+              onStopStreaming={onStopStreaming}
               messagesEndRef={messagesEndRef}
             />
             {undoBatches.length > 0 && (

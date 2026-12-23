@@ -1,5 +1,6 @@
 import type { DesktopNativeApi } from "../../../native/desktop/types";
 import { isPlainRecord } from "../../../utils/typeGuards";
+import type { CopilotLiveStep } from "../copilotToolHumanLabels";
 
 export interface TextUiMessage {
 	id?: string | undefined;
@@ -9,6 +10,7 @@ export interface TextUiMessage {
 	timestamp?: string | undefined;
 	streaming?: boolean | undefined;
 	toolCalls?: Array<{ id: string; name: string; args: Record<string, unknown> }> | undefined;
+	executedSteps?: ReadonlyArray<CopilotLiveStep> | undefined;
 }
 
 export interface ToolUiMessage {
@@ -20,6 +22,10 @@ export interface ToolUiMessage {
 	result?: unknown;
 	durationMs?: number | undefined;
 	error?: string | undefined;
+	domain?: string | undefined;
+	action?: string | undefined;
+	summaryRu?: string | undefined;
+	ok?: boolean | undefined;
 }
 
 export interface ConfirmUiMessage {
@@ -96,13 +102,12 @@ export interface DesktopHostWindow extends Window {
 }
 
 export function parseActionProposal(val: unknown): CopilotActionProposal | undefined {
-	if (typeof val === "object" && val !== null && "id" in val && "toolName" in val) {
-		const rec = val as { id: unknown; toolName: unknown; description?: unknown; payload?: unknown };
+	if (isPlainRecord(val) && "id" in val && "toolName" in val) {
 		return {
-			id: String(rec.id),
-			toolName: String(rec.toolName),
-			description: typeof rec.description === "string" ? rec.description : "",
-			payload: isPlainRecord(rec.payload) ? rec.payload : {},
+			id: String(val.id),
+			toolName: String(val.toolName),
+			description: typeof val.description === "string" ? val.description : "",
+			payload: isPlainRecord(val.payload) ? val.payload : {},
 		};
 	}
 	return undefined;

@@ -6,9 +6,9 @@ export const DEFAULT_DENTE_REACT_STEPS: ReactStepItem[] = [
   {
     id: "step_patient_anamnesis",
     stepNumber: 1,
-    title: "Поиск карты пациента и проверка анамнеза...",
+    title: "Поиск карты пациента и открытого визита...",
     status: "pending",
-    detail: "Идентификация пациента и аллергоанамнез",
+    detail: "Идентификация пациента и данных приёма",
     icon: "search",
   },
   {
@@ -20,11 +20,11 @@ export const DEFAULT_DENTE_REACT_STEPS: ReactStepItem[] = [
     icon: "xray",
   },
   {
-    id: "step_ddi_safety",
+    id: "step_clinic_context",
     stepNumber: 3,
-    title: "Проверка лекарственной безопасности...",
+    title: "Проверка контекста и ограничений клиники",
     status: "pending",
-    detail: "Контроль соматических стоп-факторов",
+    detail: "Сверка настроек клиники и активного визита",
     icon: "shield",
   },
   {
@@ -39,13 +39,13 @@ export const DEFAULT_DENTE_REACT_STEPS: ReactStepItem[] = [
 
 export function getReactStepIcon(step: ReactStepItem): React.ReactNode {
   if (step.status === "running") {
-    return <Loader2 size={16} className="copilot-rt-step-icon running animate-spin" />;
+    return <Loader2 size={16} className="copilot-rt-step-icon running copilot-agent-step-spinner text-[var(--primary-text,var(--primary))]" />;
   }
   if (step.status === "done") {
-    return <CheckCircle2 size={16} className="copilot-rt-step-icon done text-[var(--teal)]" />;
+    return <CheckCircle2 size={16} className="copilot-rt-step-icon done text-[var(--success)]" />;
   }
   if (step.status === "failed") {
-    return <AlertTriangle size={16} className="copilot-rt-step-icon failed text-[var(--rust)]" />;
+    return <AlertTriangle size={16} className="copilot-rt-step-icon failed text-[var(--danger)]" />;
   }
-  return <Clock size={16} className="copilot-rt-step-icon pending text-[var(--muted)]" />;
+  return <Clock size={16} className="copilot-rt-step-icon pending text-[var(--ink-muted)]" />;
 }

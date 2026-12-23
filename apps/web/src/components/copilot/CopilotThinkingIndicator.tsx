@@ -1,11 +1,26 @@
 /**
- * @file CopilotThinkingIndicator.tsx
- * @description Real-time CoT stream with milestones, timer & monospace accents (Mandate 8b <= 140 lines).
+ * CopilotThinkingIndicator.tsx — Карточка живой работы ассистента:
+ * честный статус, пошаговая лента реальных действий, таймер и кнопка остановки.
  */
 
 import React, { useEffect, useState } from "react";
-import { Brain, Check, ChevronDown, Sparkles, Terminal, Wrench } from "lucide-react";
+import {
+	AlertTriangle,
+	Check,
+	CheckCircle2,
+	ChevronDown,
+	Loader2,
+	ShieldAlert,
+	Square,
+} from "lucide-react";
 import { DenteButton } from "../ui/index.js";
+import { renderCopilotCategoryIcon } from "./CopilotExecutedStepsSummary";
+import {
+	type CopilotLiveStep,
+	formatStepDurationRu,
+	resolveToolHumanLabel,
+	sanitizeHumanStepText,
+} from "./copilotToolHumanLabels";
 
 export type ClinicalPhaseType = "thinking" | "tool_call" | "synthesis";
 
@@ -19,7 +34,13 @@ export interface CopilotThinkingIndicatorProps {
 	showThinkingProcess?: boolean | undefined;
 	currentToolName?: string | null | undefined;
 	phaseOverride?: string | null | undefined;
+	liveSteps?: readonly CopilotLiveStep[] | undefined;
+	onStop?: (() => void) | undefined;
+	showTechnicalKeys?: boolean | undefined;
 }
+
+const DEFAULT_IDLE_STATUS = "Анализирую запрос и контекст экрана...";
+const LEGACY_PLACEHOLDER_THOUGHT = "Анализ клинического контекста...";
 
 export function getClinicalThinkingPhase(
 	elapsed: number,
@@ -28,112 +49,290 @@ export function getClinicalThinkingPhase(
 	phaseOverride?: string | null,
 	thoughtProcess?: string | null,
 ): string {
-	if (toolName) return `Исполнение инструмента: ${toolName}`;
-	if (phaseOverride) return phaseOverride;
-	if (thoughtProcess && thoughtProcess.trim().length > 0 && thoughtProcess.trim() !== "Анализ клинического контекста...") {
-		const firstLine = thoughtProcess.trim().split("\n")[0];
-		return firstLine || thoughtProcess.trim();
+	let label = DEFAULT_IDLE_STATUS;
+	if (toolName && toolName.trim().length > 0) {
+		label = resolveToolHumanLabel(toolName).inProgressRu;
+	} else if (phaseOverride && phaseOverride.trim().length > 0) {
+		const sanitized = sanitizeHumanStepText(phaseOverride);
+		label = sanitized || DEFAULT_IDLE_STATUS;
+	} else if (thoughtProcess && thoughtProcess.trim().length > 0) {
+		const trimmed = thoughtProcess.trim();
+		if (trimmed !== LEGACY_PLACEHOLDER_THOUGHT) {
+			const firstLine = trimmed.split("\n").find((line) => line.trim().length > 0)?.trim();
+			if (firstLine) {
+				label = firstLine.length > 110 ? `${firstLine.slice(0, 107)}...` : firstLine;
+			}
+		}
 	}
-	let p = "ИИ формирует клинический протокол...";
-	if (elapsed >= 3.0) p = "Синтез рекомендаций и сметы...";
-	else if (elapsed >= 2.0) p = "Проверка противопоказаний и СтАР...";
-	else if (elapsed >= 1.0) p = "Дифференциальный диагноз по МКБ-10...";
-	return includeSeconds && elapsed > 0 ? `${p} (${elapsed.toFixed(1)}с)` : p;
+	return includeSeconds && elapsed > 0 ? `${label} (${elapsed.toFixed(1)} с)` : label;
 }
 
 export function CopilotThinkingIndicator({
-	isThinking, activeTooth, icd10Code, thoughtProcess = "Анализ клинического контекста...",
-	thoughtLog, speedMode = "turbo", showThinkingProcess = true, currentToolName, phaseOverride,
+	isThinking,
+	activeTooth,
+	icd10Code,
+	thoughtProcess,
+	thoughtLog,
+	speedMode = "turbo",
+	showThinkingProcess = true,
+	currentToolName,
+	phaseOverride,
+	liveSteps,
+	onStop,
+	showTechnicalKeys = false,
 }: CopilotThinkingIndicatorProps) {
-	const resolvedThought = thoughtLog || thoughtProcess;
+	const resolvedThought = thoughtLog || thoughtProcess || DEFAULT_IDLE_STATUS;
 	const [elapsedMs, setElapsedMs] = useState(0);
 	const [isExpanded, setIsExpanded] = useState(false);
 
 	useEffect(() => {
-		if (!isThinking) { setElapsedMs(0); return; }
+		if (!isThinking) {
+			setElapsedMs(0);
+			return;
+		}
 		const start = performance.now();
-		const t = setInterval(() => setElapsedMs(Math.round(performance.now() - start)), 50);
-		return () => clearInterval(t);
+		const isLowSpec =
+			typeof document !== "undefined" &&
+			document.documentElement.classList.contains("low-spec-mode");
+		const tickMs = isLowSpec ? 500 : 250;
+		const timerId = setInterval(() => {
+			setElapsedMs(Math.round(performance.now() - start));
+		}, tickMs);
+		return () => clearInterval(timerId);
 	}, [isThinking]);
 
 	if (!isThinking) return null;
 
-	const elapsedSec = Number((elapsedMs / 1000).toFixed(1));
-	const durationText = `${elapsedSec} с`;
-	const phaseType: ClinicalPhaseType = currentToolName || (phaseOverride && phaseOverride.toLowerCase().includes("инструмент"))
-		? "tool_call"
-		: phaseOverride?.toLowerCase().includes("синтез")
-			? "synthesis"
-			: "thinking";
-	const phaseLabel = phaseOverride || (currentToolName ? `Вызов инструмента: ${currentToolName}` : getClinicalThinkingPhase(elapsedSec, true, currentToolName, phaseOverride, thoughtProcess));
+	const elapsedSec = elapsedMs / 1000;
+	const durationText = `${elapsedSec.toFixed(1)} с`;
+
+	const effectiveSteps: readonly CopilotLiveStep[] =
+		liveSteps && liveSteps.length > 0
+			? liveSteps
+			: currentToolName && currentToolName.trim().length > 0
+				? [
+						(() => {
+							const meta = resolveToolHumanLabel(currentToolName);
+							return {
+								id: `live-fallback-${currentToolName}`,
+								toolName: currentToolName,
+								category: meta.category,
+								labelInProgressRu: meta.inProgressRu,
+								labelDoneRu: meta.doneRu,
+								status: "running" as const,
+								startedAtMs: 0,
+								...(meta.technicalCode ? { technicalCode: meta.technicalCode } : {}),
+							};
+						})(),
+					]
+				: [];
+
+	const activeRunningStep =
+		[...effectiveSteps].reverse().find((s) => s.status === "running" || s.status === "awaiting_confirm") ??
+		null;
+	const doneStepsCount = effectiveSteps.filter((s) => s.status === "done").length;
+
+	const headlineLabel = activeRunningStep
+		? activeRunningStep.status === "awaiting_confirm"
+			? `Ожидает подтверждения: ${activeRunningStep.labelDoneRu.toLowerCase()}`
+			: activeRunningStep.labelInProgressRu
+		: getClinicalThinkingPhase(elapsedSec, false, currentToolName, phaseOverride, thoughtProcess);
+
+	const hasContextBadges = Boolean(activeTooth || icd10Code);
+	const hasReasoningDetail =
+		Boolean(thoughtLog && thoughtLog.trim().length > 0) ||
+		Boolean(thoughtProcess && thoughtProcess.trim().length > 0 && thoughtProcess.trim() !== LEGACY_PLACEHOLDER_THOUGHT);
 
 	return (
-		<div className="copilot-thinking-card my-2 rounded-xl border border-[var(--primary)]/30 bg-[var(--primary-soft)] text-xs overflow-hidden shadow-xs" data-testid="copilot-thinking-indicator">
-			<DenteButton
-				variant="ghost"
-				onClick={() => setIsExpanded((p) => !p)}
-				className="w-full p-2.5 h-auto flex items-center justify-between gap-2 text-left hover:bg-[var(--primary)]/5 select-none"
-				aria-expanded={isExpanded}
-			>
-				<div className="flex items-center gap-2 min-w-0">
-					<div className="w-5 h-5 rounded-md bg-[var(--primary)]/20 flex items-center justify-center text-[var(--primary)] shrink-0 animate-pulse">
-						<Brain size={12} className="animate-spin" style={{ animationDuration: "3.5s" }} />
-					</div>
-					<div className="min-w-0">
-						<div className="font-semibold text-[var(--ink)] flex items-center gap-1.5 truncate">
-							<span>{`Мышление модели (${durationText}) • Ход клинических рассуждений • ${isExpanded ? "Свернуть" : "Раскрыть"}`}</span>
+		<div
+			className="copilot-live-card copilot-thinking-card my-2 rounded-xl overflow-hidden shadow-xs text-xs"
+			data-testid="copilot-thinking-indicator"
+			role="status"
+			aria-live="polite"
+		>
+			<div className="copilot-agent-shimmer-bar" aria-hidden="true" />
+
+			<div className="px-3 py-2.5 flex flex-wrap sm:flex-nowrap items-start sm:items-center justify-between gap-2 bg-[var(--paper-soft)]">
+				<div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
+					<span className="copilot-agent-pulse-wrap mt-0.5 sm:mt-0" aria-hidden="true">
+						<span className="copilot-agent-pulse-ring" />
+						<span className="copilot-agent-pulse-dot" />
+					</span>
+
+					<div className="min-w-0 flex-1">
+						<div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)] leading-snug">
+							<span className="line-clamp-2 break-words">{headlineLabel}</span>
+							<span
+								className="copilot-agent-cursor inline-block w-1.5 h-3.5 bg-[var(--primary)] rounded-[1px] shrink-0"
+								data-testid="copilot-thinking-cursor"
+								aria-hidden="true"
+							/>
 						</div>
-						<div className="flex items-center gap-1 text-xs text-[var(--primary)] font-medium truncate">
-							<span>{phaseLabel}</span>
-							<span className="inline-block w-1.5 h-3 bg-[var(--primary)] animate-pulse rounded-[1px] ml-0.5 align-middle" data-testid="copilot-thinking-cursor" />
+
+						<div className="mt-0.5 flex items-center gap-2 text-[11px] text-[var(--ink-muted)]">
+							{effectiveSteps.length > 0 ? (
+								<span className="break-words">
+									{activeRunningStep
+										? `Шаг ${Math.min(doneStepsCount + 1, effectiveSteps.length)} из ${effectiveSteps.length}`
+										: `Выполнено шагов: ${doneStepsCount}`}
+								</span>
+							) : (
+								<span className="break-words">
+									{speedMode === "deep_reasoning"
+										? "Консилиум · Печатает"
+										: "Ассистент работает · Печатает"}
+								</span>
+							)}
 						</div>
 					</div>
 				</div>
-				<div className="flex items-center gap-1.5 shrink-0">
-					<span className="px-1.5 py-0.5 rounded text-xs font-bold bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/20">
-						{speedMode === "turbo" ? "Быстрый поток" : "Консилиум"}
+
+				<div className={`flex items-center gap-1.5 shrink-0 ${onStop ? "max-sm:w-full max-sm:justify-between" : ""}`}>
+					<span
+						className="font-mono tabular-nums text-[11px] text-[var(--ink-muted)] px-1.5 py-0.5 rounded-md bg-[var(--paper)] border border-[var(--line)]"
+						data-testid="copilot-thinking-timer"
+					>
+						{durationText}
 					</span>
-					<ChevronDown size={13} className={`text-[var(--muted)] transition-transform duration-200 ${isExpanded ? "rotate-180" : ""}`} />
+
+					{onStop && (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={onStop}
+							className="h-7 px-2.5 max-md:min-h-[44px] max-md:min-w-[44px] max-md:px-3.5 rounded-lg text-xs"
+							leftIcon={<Square className="w-3 h-3 shrink-0 fill-current" aria-hidden="true" />}
+							data-testid="copilot-stop-stream-btn"
+						>
+							Остановить
+						</DenteButton>
+					)}
 				</div>
-			</DenteButton>
-
-			<div className="px-2.5 py-1 border-t border-[var(--line)]/40 bg-[var(--paper)]/60 flex items-center gap-1.5 text-xs">
-				<span className={`flex items-center gap-1 px-1.5 py-0.5 rounded ${phaseType === "thinking" ? "bg-[var(--primary)] text-[var(--primary-fg)] font-bold" : "text-[var(--primary)] font-semibold"}`}>{phaseType !== "thinking" ? <Check size={10} className="stroke-[2.5]" /> : <Brain size={10} />}<span>Размышление</span></span>
-				<span className="text-[var(--muted)]">›</span>
-				<span className={`flex items-center gap-1 px-1.5 py-0.5 rounded ${phaseType === "tool_call" ? "bg-[var(--primary)] text-[var(--primary-fg)] font-bold animate-pulse" : "text-[var(--primary)] font-semibold"}`}><Wrench size={10} /><span>Инструменты</span></span>
-				<span className="text-[var(--muted)]">›</span>
-				<span className={`flex items-center gap-1 px-1.5 py-0.5 rounded ${phaseType === "synthesis" ? "bg-[var(--primary)] text-[var(--primary-fg)] font-bold animate-pulse" : "text-[var(--muted)]"}`}><Sparkles size={10} /><span>Синтез</span></span>
-				<span className="ml-auto font-mono text-xs text-[var(--muted)] flex items-center gap-1"><Terminal size={9} /><span>{durationText}</span></span>
 			</div>
 
-			<div className="px-2.5 py-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar text-xs border-t border-[var(--line)]/30">
-				{activeTooth ? (
-					<span className="px-1.5 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)] text-[var(--primary)] font-medium whitespace-nowrap flex items-center gap-1">
-						<Check size={9} className="stroke-[2.5]" />
-						<span>{`FDI ${activeTooth}`}</span>
-					</span>
-				) : null}
-				{icd10Code ? (
-					<span className="px-1.5 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)] text-[var(--primary)] font-medium whitespace-nowrap flex items-center gap-1">
-						<Check size={9} className="stroke-[2.5]" />
-						<span>{`МКБ-10 ${icd10Code}`}</span>
-					</span>
-				) : null}
-				<span className="ml-auto inline-flex items-center gap-1 text-[var(--primary)] shrink-0 font-medium text-xs">
-					<span>Печатает</span>
-					<span className="inline-flex gap-0.5 items-center">
-						<span className="w-1 h-1 rounded-full bg-[var(--primary)] animate-pulse" />
-						<span className="w-1 h-1 rounded-full bg-[var(--primary)] animate-pulse [animation-delay:150ms]" />
-						<span className="w-1 h-1 rounded-full bg-[var(--primary)] animate-pulse [animation-delay:300ms]" />
-					</span>
-				</span>
+			{effectiveSteps.length > 0 && (
+				<ol
+					className="px-3 py-2 border-t border-[var(--line)] bg-[var(--paper)] space-y-1.5 list-none m-0"
+					data-testid="copilot-live-steps-list"
+				>
+					{effectiveSteps.map((step) => {
+						const rowClass =
+							step.status === "running"
+								? "copilot-live-step-row--running"
+								: step.status === "error"
+									? "copilot-live-step-row--error"
+									: step.status === "awaiting_confirm"
+										? "copilot-live-step-row--awaiting"
+										: "copilot-live-step-row--done";
+						const stepDuration = formatStepDurationRu(step.durationMs);
+						const stepLabel =
+							step.status === "running"
+								? step.labelInProgressRu
+								: step.status === "awaiting_confirm"
+									? `Ожидает подтверждения: ${step.labelDoneRu.toLowerCase()}`
+									: step.labelDoneRu;
+
+						return (
+							<li
+								key={step.id}
+								className={`copilot-live-step-row ${rowClass} flex items-start gap-2 rounded-lg border px-2.5 py-1.5 text-xs`}
+								data-testid="copilot-live-step"
+								data-step-status={step.status}
+							>
+								<span className="mt-0.5 shrink-0" aria-hidden="true">
+									{step.status === "running" ? (
+										<Loader2 className="w-3.5 h-3.5 text-[var(--primary-text,var(--primary))] copilot-agent-step-spinner" />
+									) : step.status === "done" ? (
+										<CheckCircle2 className="w-3.5 h-3.5 text-[var(--success)]" />
+									) : step.status === "error" ? (
+										<AlertTriangle className="w-3.5 h-3.5 text-[var(--danger)]" />
+									) : (
+										<ShieldAlert className="w-3.5 h-3.5 text-[var(--warn)]" />
+									)}
+								</span>
+
+								<span className="mt-0.5 shrink-0">{renderCopilotCategoryIcon(step.category)}</span>
+
+								<div className="min-w-0 flex-1">
+									<div className="text-[var(--ink)] font-medium leading-snug break-words">
+										{stepLabel}
+									</div>
+									{step.resultSummaryRu && (
+										<div className="text-[11px] text-[var(--ink-muted)] leading-snug break-words mt-0.5">
+											{step.resultSummaryRu}
+										</div>
+									)}
+									{showTechnicalKeys && step.technicalCode && (
+										<details className="mt-1">
+											<summary className="text-[10px] text-[var(--ink-muted)] cursor-pointer select-none">
+												Технический код
+											</summary>
+											<div className="mt-0.5 font-mono text-[10px] text-[var(--ink-muted)] break-all">
+												{step.technicalCode}
+											</div>
+										</details>
+									)}
+								</div>
+
+								{stepDuration && (
+									<span className="font-mono tabular-nums text-[11px] text-[var(--ink-muted)] shrink-0 mt-0.5">
+										{stepDuration}
+									</span>
+								)}
+							</li>
+						);
+					})}
+				</ol>
+			)}
+
+			{(hasContextBadges || showThinkingProcess) && (
+				<div className="px-3 py-1.5 border-t border-[var(--line)] bg-[var(--paper-soft)]/70 flex items-center justify-between gap-2 flex-wrap text-[11px]">
+					<div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+						{activeTooth ? (
+							<span className="px-1.5 py-0.5 rounded-md bg-[var(--paper)] border border-[var(--line)] text-[var(--primary-text,var(--primary))] font-medium whitespace-nowrap inline-flex items-center gap-1">
+								<Check className="w-3 h-3 shrink-0" aria-hidden="true" />
+								<span>{`FDI ${activeTooth}`}</span>
+							</span>
+						) : null}
+						{icd10Code ? (
+							<span className="px-1.5 py-0.5 rounded-md bg-[var(--paper)] border border-[var(--line)] text-[var(--primary-text,var(--primary))] font-medium whitespace-nowrap inline-flex items-center gap-1">
+								<Check className="w-3 h-3 shrink-0" aria-hidden="true" />
+								<span>{`МКБ-10 ${icd10Code}`}</span>
+							</span>
+						) : null}
+					</div>
+
+					{showThinkingProcess && (
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => setIsExpanded((prev) => !prev)}
+							className="h-6 max-md:min-h-[44px] px-1.5 text-[11px] font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] ml-auto"
+							aria-expanded={isExpanded}
+							data-testid="copilot-thinking-accordion-toggle"
+							rightIcon={
+								<ChevronDown
+									className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${isExpanded ? "rotate-180" : ""}`}
+									aria-hidden="true"
+								/>
+							}
+						>
+							{`Мышление модели · ${isExpanded ? "Свернуть" : "Раскрыть"}`}
+						</DenteButton>
+					)}
+				</div>
+			)}
+
+			<div className="sr-only" data-testid="copilot-thought-log">
+				{resolvedThought}
 			</div>
 
-			<div className="sr-only" data-testid="copilot-thought-log">{resolvedThought}</div>
 			{showThinkingProcess && isExpanded && (
-				<div className="p-2.5 pt-2 border-t border-[var(--primary)]/15 bg-[var(--paper)]/80">
-					<div className="p-2 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[11px] font-mono leading-relaxed text-[var(--ink)] whitespace-pre-wrap max-h-40 overflow-y-auto">
-						{resolvedThought}
+				<div className="px-3 pb-2.5 pt-2 border-t border-[var(--line)] bg-[var(--paper)]">
+					<div className="p-2 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-[11px] font-mono leading-relaxed text-[var(--ink)] whitespace-pre-wrap max-h-40 overflow-y-auto">
+						{hasReasoningDetail ? resolvedThought : DEFAULT_IDLE_STATUS}
 					</div>
 				</div>
 			)}

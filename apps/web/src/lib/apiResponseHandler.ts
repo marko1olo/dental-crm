@@ -380,6 +380,25 @@ export function applyApiFieldErrors(
 
 const RAW_TECH_LEAK_RE =
 	/\b(?:HTTP\s*\d{3}|SQLSTATE|SQL|UUID|ECONNREFUSED|InternalServerError)\b/i;
+const UUID_FRAGMENT_RE = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
+const SNAKE_TECH_TOKEN_RE = /\b[a-z]+_[a-z0-9_]+\b/g;
+const RAW_DEV_AND_STATUTORY_RE =
+	/\b(?:API|UUID|LLM|RAG|ReAct|BiDi|WebSocket)\b|(?:\b\d{3}(?:-\d)?\/у|\b\d{3}н|\b\d{2}-ФЗ)(?=$|[\s,.;:!?()'"«»])/gi;
+
+/**
+ * Strips raw technical tokens, UUIDs, snake_case tool names, and statutory form numbers
+ * from short assistant/system step summaries before rendering in the UI.
+ */
+export function stripTechnicalJargon(raw: string | null | undefined): string {
+	if (!raw) return "";
+	return raw
+		.replace(UUID_FRAGMENT_RE, "")
+		.replace(RAW_DEV_AND_STATUTORY_RE, "")
+		.replace(SNAKE_TECH_TOKEN_RE, "")
+		.replace(/\s{2,}/g, " ")
+		.replace(/\(\s*\)/g, "")
+		.trim();
+}
 
 /**
  * Strips raw technical error leaks from server messages before surfacing them in the UI.

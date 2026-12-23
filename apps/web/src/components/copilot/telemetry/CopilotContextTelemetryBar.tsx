@@ -17,6 +17,7 @@ export interface CopilotContextTelemetryBarProps {
 	activeView?: string | null;
 	allergies?: string[] | null;
 	compact?: boolean;
+	className?: string | undefined;
 }
 
 export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProps> = ({
@@ -27,6 +28,7 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 	activeView,
 	allergies,
 	compact = false,
+	className,
 }) => {
 	const liveTelemetry = useCopilotStore((s) => s.telemetry);
 	const liveSettings = useCopilotStore((s) => s.settings);
@@ -42,6 +44,22 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 	const maxTokens = telemetry.maxTokens || 128000;
 	const tokenRatio = Math.min(1, Math.max(0, activeTokens / maxTokens));
 	const tokenPercent = Math.round(tokenRatio * 100);
+	const cachedTokens =
+		typeof telemetry.cachedTokens === "number" && Number.isFinite(telemetry.cachedTokens) && telemetry.cachedTokens > 0
+			? telemetry.cachedTokens
+			: 0;
+	const cacheDenominator =
+		typeof telemetry.promptTokens === "number" && Number.isFinite(telemetry.promptTokens) && telemetry.promptTokens > 0
+			? telemetry.promptTokens
+			: activeTokens;
+	const cachedRatio =
+		cachedTokens > 0 && cacheDenominator > 0
+			? Math.min(100, Math.round((cachedTokens / cacheDenominator) * 100))
+			: 0;
+	const contextTooltip =
+		cachedRatio > 0
+			? `Объём диалога: ${activeTokens.toLocaleString("ru-RU")} из ${maxTokens.toLocaleString("ru-RU")} · Кэш контекста: ${cachedRatio}%`
+			: `Объём диалога: ${activeTokens.toLocaleString("ru-RU")} из ${maxTokens.toLocaleString("ru-RU")}`;
 
 	const isLocal =
 		settings.runtimeMode === "desktop_native" ||
@@ -65,6 +83,7 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 				"border-b border-[var(--line)] bg-[var(--paper-soft)]",
 				"text-xs text-[var(--ink)] flex flex-wrap items-center gap-x-2 gap-y-1 transition-colors",
 				compact ? "text-xs py-1.5" : "",
+				className ?? "",
 			].filter(Boolean).join(" ")}
 			data-testid="copilot-context-telemetry-bar"
 			data-patient-id={resolvedPatientId ?? undefined}
@@ -134,7 +153,7 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 					<span className="text-[var(--line)] shrink-0 select-none">•</span>
 					<div
 						className="flex items-center gap-2 px-2 py-0.5 rounded-md bg-[var(--paper)] border border-[var(--line)] text-xs shrink-0"
-						title={`Объём диалога: ${activeTokens.toLocaleString("ru-RU")} из ${maxTokens.toLocaleString("ru-RU")}`}
+						title={contextTooltip}
 					>
 						<Cpu size={11} className="text-[var(--muted)] shrink-0" />
 						<span className="font-mono text-xs text-[var(--ink)]">
@@ -143,6 +162,15 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 						<div className="w-12 h-1.5 rounded-full bg-[var(--line)] overflow-hidden flex shrink-0">
 							<div className="h-full rounded-full transition-all duration-300" style={{ width: `${tokenPercent}%`, backgroundColor: progressColor }} />
 						</div>
+						{cachedRatio > 0 && (
+							<span
+								className="px-1.5 py-0.5 rounded text-[11px] font-medium bg-[var(--success-soft)] text-[var(--success)] border border-[var(--success)]/25 font-mono tabular-nums shrink-0"
+								title={`Повторно использовано из кэша: ${cachedRatio}%`}
+								data-testid="copilot-cache-efficiency-badge"
+							>
+								{`Кэш ${cachedRatio}%`}
+							</span>
+						)}
 						{isSlidingWindow && (
 							<span
 								className={[

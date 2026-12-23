@@ -15,6 +15,11 @@ import { getCurrentCopilotUiContext } from "../contextSync/contextStoreReader";
 import type { ConfiguratorDiffEntryDto } from "../client/c1c4ConfiguratorApi";
 import type { ConfigDiffPatchInput } from "../ConfigDiffPreviewCard";
 import type { SecretInputPromptPayload } from "../SecretInputSheet";
+import {
+  type CopilotLiveStep,
+  extractStepResultSummaryRu,
+  resolveToolHumanLabel,
+} from "../copilotToolHumanLabels";
 
 export type CopilotStudioTab = "dialog" | "actions" | "memory";
 
@@ -47,6 +52,7 @@ export interface CopilotChatMessage {
   toolResult?: unknown | undefined;
   toolName?: string | undefined;
   toolCalls?: ReadonlyArray<{ toolName: string; args?: Record<string, unknown>; result: unknown }> | undefined;
+  executedSteps?: ReadonlyArray<CopilotLiveStep> | undefined;
   isOfflineFallback?: boolean | undefined;
 }
 
@@ -129,16 +135,15 @@ function parseConfigDiffProposal(raw: unknown): ConfigDiffProposal | undefined {
   if (typeof r.id !== "string" || !Array.isArray(r.patches)) return undefined;
   const patches: ConfigDiffPatchInput[] = [];
   for (const p of r.patches) {
-    if (typeof p === "object" && p !== null && "key" in p && typeof p.key === "string") {
-      const pRec = p as { key: string; value?: unknown; scopeType?: unknown; scopeId?: unknown };
-      const st = pRec.scopeType;
+    if (isPlainRecord(p) && typeof p.key === "string") {
+      const st = p.scopeType;
       const scopeType =
         st === "org" || st === "branch" || st === "workstation" || st === "user" ? st : undefined;
       patches.push({
-        key: pRec.key,
-        value: pRec.value,
+        key: p.key,
+        value: p.value,
         ...(scopeType ? { scopeType } : {}),
-        ...(typeof pRec.scopeId === "string" || pRec.scopeId === null ? { scopeId: pRec.scopeId } : {}),
+        ...(typeof p.scopeId === "string" || p.scopeId === null ? { scopeId: p.scopeId } : {}),
       });
     }
   }
@@ -153,23 +158,15 @@ function parseConfigDiffProposal(raw: unknown): ConfigDiffProposal | undefined {
 }
 
 function parseSecretInputPrompt(raw: unknown): SecretInputPromptPayload | undefined {
-  if (typeof raw !== "object" || raw === null) return undefined;
-  if (!("secretKey" in raw) || typeof raw.secretKey !== "string") return undefined;
-  const r = raw as {
-    secretKey: string;
-    providerGroup?: unknown;
-    labelRu?: unknown;
-    messageRu?: unknown;
-    allowedEgressHosts?: unknown;
-  };
-  const hosts = Array.isArray(r.allowedEgressHosts)
-    ? r.allowedEgressHosts.filter((h): h is string => typeof h === "string")
+  if (!isPlainRecord(raw) || typeof raw.secretKey !== "string") return undefined;
+  const hosts = Array.isArray(raw.allowedEgressHosts)
+    ? raw.allowedEgressHosts.filter((h): h is string => typeof h === "string")
     : undefined;
   return {
-    secretKey: r.secretKey,
-    providerGroup: typeof r.providerGroup === "string" ? r.providerGroup : "network",
-    labelRu: typeof r.labelRu === "string" ? r.labelRu : "Защищённый ввод ключа",
-    ...(typeof r.messageRu === "string" ? { messageRu: r.messageRu } : {}),
+    secretKey: raw.secretKey,
+    providerGroup: typeof raw.providerGroup === "string" ? raw.providerGroup : "network",
+    labelRu: typeof raw.labelRu === "string" ? raw.labelRu : "Защищённый ввод ключа",
+    ...(typeof raw.messageRu === "string" ? { messageRu: raw.messageRu } : {}),
     ...(hosts ? { allowedEgressHosts: hosts } : {}),
   };
 }
@@ -185,7 +182,7 @@ export function parseChatMsgs(
         : typeof rec.content === "string"
           ? rec.content
           : rec.kind === "tool"
-            ? `Выполнен инструмент: ${String(rec.name || "")}`
+            ? resolveToolHumanLabel(String(rec.name || "")).doneRu
             : "";
     const { cleanText, suggestions } = extractSuggestions(raw);
     const role = rec.role === "assistant" || rec.kind === "tool" ? "assistant" : "user";
@@ -200,6 +197,37 @@ export function parseChatMsgs(
             isPlainRecord(tc) && typeof tc.toolName === "string",
         )
       : undefined;
+    const explicitSteps = Array.isArray(rec.executedSteps)
+      ? rec.executedSteps.filter(
+          (s): s is CopilotLiveStep =>
+            isPlainRecord(s) &&
+            typeof s.id === "string" &&
+            typeof s.toolName === "string" &&
+            typeof s.labelDoneRu === "string",
+        )
+      : undefined;
+    const derivedSteps: CopilotLiveStep[] | undefined =
+      explicitSteps && explicitSteps.length > 0
+        ? explicitSteps
+        : rawToolCalls && rawToolCalls.length > 0
+          ? rawToolCalls.map((tc, idx): CopilotLiveStep => {
+              const meta = resolveToolHumanLabel(tc.toolName, { args: tc.args });
+              const resRec = isPlainRecord(tc.result) ? tc.result : undefined;
+              const isOk = !(resRec?.success === false || resRec?.ok === false);
+              const summaryRu = extractStepResultSummaryRu({}, tc.result, isOk);
+              return {
+                id: `hydrated-step-${i}-${idx}`,
+                toolName: tc.toolName,
+                category: meta.category,
+                labelInProgressRu: meta.inProgressRu,
+                labelDoneRu: meta.doneRu,
+                status: isOk ? "done" : "error",
+                startedAtMs: 0,
+                ...(summaryRu ? { resultSummaryRu: summaryRu } : {}),
+                ...(meta.technicalCode ? { technicalCode: meta.technicalCode } : {}),
+              };
+            })
+          : undefined;
     return {
       id: typeof rec.id === "string" ? rec.id : typeof rec.callId === "string" ? rec.callId : `msg-${i}`,
       role,
@@ -214,6 +242,7 @@ export function parseChatMsgs(
       toolResult: rec.toolResult,
       toolName: typeof rec.toolName === "string" ? rec.toolName : undefined,
       ...(rawToolCalls && rawToolCalls.length > 0 ? { toolCalls: rawToolCalls } : {}),
+      ...(derivedSteps && derivedSteps.length > 0 ? { executedSteps: derivedSteps } : {}),
       isOfflineFallback: Boolean(rec.isOfflineFallback),
     };
   });
@@ -232,36 +261,31 @@ export async function hydrateCopilotThreadMessages(sId: string): Promise<Copilot
       return null;
     }
     const rawJson: unknown = await res.json();
-    const unwrapped =
-      rawJson && typeof rawJson === "object" && "data" in rawJson
-        ? (rawJson as { data?: unknown }).data
-        : rawJson;
-    const container = (unwrapped && typeof unwrapped === "object" ? unwrapped : rawJson) as {
-      messages?: unknown[];
-    } | null;
+    const unwrapped = isPlainRecord(rawJson) && "data" in rawJson ? rawJson.data : rawJson;
+    const container = isPlainRecord(unwrapped)
+      ? unwrapped
+      : isPlainRecord(rawJson)
+        ? rawJson
+        : null;
     const list = Array.isArray(unwrapped)
       ? unwrapped
-      : Array.isArray(container?.messages)
+      : container && Array.isArray(container.messages)
         ? container.messages
         : null;
     if (!list?.length) return null;
     return parseChatMsgs(
       list.map((raw) => {
-        const m = (typeof raw === "object" && raw !== null ? raw : {}) as {
-          id?: string;
-          role?: "user" | "assistant";
-          content?: string;
-          text?: string;
-          createdAt?: string;
-          toolCalls?: unknown;
-        };
+        const m = isPlainRecord(raw) ? raw : {};
+        const role = m.role === "assistant" ? "assistant" : "user";
+        const content = typeof m.content === "string" ? m.content : typeof m.text === "string" ? m.text : undefined;
+        const createdAt = typeof m.createdAt === "string" ? m.createdAt : undefined;
         return {
-          id: m.id,
-          role: m.role,
-          content: m.content || m.text,
+          ...(typeof m.id === "string" ? { id: m.id } : {}),
+          role,
+          ...(content !== undefined ? { content } : {}),
           ...(Array.isArray(m.toolCalls) ? { toolCalls: m.toolCalls } : {}),
-          timestamp: m.createdAt
-            ? new Date(m.createdAt).toLocaleTimeString("ru-RU", {
+          timestamp: createdAt
+            ? new Date(createdAt).toLocaleTimeString("ru-RU", {
                 hour: "2-digit",
                 minute: "2-digit",
                 hour12: false,
@@ -387,10 +411,7 @@ export async function executeCopilotStudioApiTool(params: {
     } catch (parseErr) {
       clientLogger.warn("[copilotStudioHelpers] Invalid JSON response:", parseErr);
     }
-    const unwrapped =
-      rawJson && typeof rawJson === "object" && "data" in rawJson
-        ? (rawJson as { data?: unknown }).data
-        : rawJson;
+    const unwrapped = isPlainRecord(rawJson) && "data" in rawJson ? rawJson.data : rawJson;
     const data = parseJsonResponse(unwrapped);
     const ok = res.ok && data.ok !== false;
     const errDetail =
