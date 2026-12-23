@@ -14,7 +14,7 @@ export function registerDiaryRevisionRoutes(app: FastifyInstance): void {
 		path: "/api/diaries/:id/revisions",
 		permission: "clinical.read",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
 			missingOrgPayload: {
 				error: "OrgRequired",
 				message: DIARY_CLINIC_UNKNOWN_REVISIONS_MESSAGE,
@@ -40,13 +40,13 @@ export function registerDiaryRevisionRoutes(app: FastifyInstance): void {
 			},
 		},
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
 			missingOrgPayload: {
 				error: "OrgRequired",
 				message: DIARY_CLINIC_UNKNOWN_REVISE_MESSAGE,
 			},
 		},
-		idempotency: "optional_header",
+		idempotency: "required_header",
 		handler: async (ctx) => handleDiaryRevisePost(ctx),
 	});
 }

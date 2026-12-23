@@ -26,13 +26,13 @@ export async function registerSigningRoutes(app: FastifyInstance): Promise<void>
 			},
 		},
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
 			missingOrgPayload: {
 				error: "OrgRequired",
 				message: DIARY_CLINIC_UNKNOWN_SIGN_MESSAGE,
 			},
 		},
-		idempotency: "optional_header",
+		idempotency: "required_header",
 		handler: async (ctx) => handleDiaryLockPost(ctx),
 	});
 }

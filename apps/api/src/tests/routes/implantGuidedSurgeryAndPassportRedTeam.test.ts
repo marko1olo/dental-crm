@@ -44,6 +44,7 @@ describe("RED TEAM FIXER: GUIDED SURGERY, IMPLANT PASSPORT & IDEMPOTENCY VERIFIC
 	let app: FastifyInstance;
 	let tokenDoctor: string;
 	let dbAvailable = true;
+	const sharedInstallIdempKey = generateUuidV7();
 
 	before(async () => {
 		try {
@@ -60,6 +61,9 @@ describe("RED TEAM FIXER: GUIDED SURGERY, IMPLANT PASSPORT & IDEMPOTENCY VERIFIC
 		}
 
 		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.delete(idempotencyKeys).where(eq(idempotencyKeys.clinicId, ORG_ID));
+		});
 
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			await tx.insert(organizations).values({
@@ -129,13 +133,19 @@ describe("RED TEAM FIXER: GUIDED SURGERY, IMPLANT PASSPORT & IDEMPOTENCY VERIFIC
 
 	after(async () => {
 		if (app) await app.close();
+		if (dbAvailable) {
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx.delete(idempotencyKeys).where(eq(idempotencyKeys.clinicId, ORG_ID));
+			});
+			await purgeFixtureOrganizations([ORG_ID]);
+		}
 	});
 
 	it("1. Сохраняет физические колонки паспорта и параметры навигационной хирургии без JSON-in-Text антипаттерна", async () => {
 		assert.ok(dbAvailable, "PostgreSQL 18 недоступен для интеграционного теста имплантации");
 
 		const diarySoap = "ДНЕВНИК ОПЕРАЦИИ:\nРазрез по гребню, фиксация шаблона SG-2026-T46, препарирование ложа фрезами с охлаждением 0.9% NaCl, установка имплантата с торком 40 Н·см.";
-		const idempKey = fixtureUuid(FIXTURE, 90);
+		const idempKey = sharedInstallIdempKey;
 
 		const installRes = await app.inject({
 			method: "POST",
@@ -143,7 +153,7 @@ describe("RED TEAM FIXER: GUIDED SURGERY, IMPLANT PASSPORT & IDEMPOTENCY VERIFIC
 			headers: {
 				"x-dente-clinic-token": tokenDoctor,
 				"x-dente-staff-token": tokenDoctor,
-				"X-Idempotency-Key": idempKey,
+				"Idempotency-Key": idempKey,
 			},
 			body: {
 				patientId: PATIENT_ID,
@@ -227,7 +237,7 @@ describe("RED TEAM FIXER: GUIDED SURGERY, IMPLANT PASSPORT & IDEMPOTENCY VERIFIC
 		assert.ok(dbAvailable, "PostgreSQL 18 недоступен для интеграционного теста имплантации");
 
 		const diarySoap = "ДНЕВНИК ОПЕРАЦИИ:\nРазрез по гребню, фиксация шаблона SG-2026-T46, препарирование ложа фрезами с охлаждением 0.9% NaCl, установка имплантата с торком 40 Н·см.";
-		const idempKey = fixtureUuid(FIXTURE, 90);
+		const idempKey = sharedInstallIdempKey;
 
 		// Отправляем точный повторный запрос, симулируя повторный клик или ретрай сети
 		const replayRes = await app.inject({
@@ -236,7 +246,7 @@ describe("RED TEAM FIXER: GUIDED SURGERY, IMPLANT PASSPORT & IDEMPOTENCY VERIFIC
 			headers: {
 				"x-dente-clinic-token": tokenDoctor,
 				"x-dente-staff-token": tokenDoctor,
-				"X-Idempotency-Key": idempKey,
+				"Idempotency-Key": idempKey,
 			},
 			body: {
 				patientId: PATIENT_ID,
@@ -369,7 +379,7 @@ describe("RED TEAM FIXER: GUIDED SURGERY, IMPLANT PASSPORT & IDEMPOTENCY VERIFIC
 			headers: {
 				"x-dente-clinic-token": tokenDoctor,
 				"x-dente-staff-token": tokenDoctor,
-				"Idempotency-Key": fixtureUuid(FIXTURE, 91),
+				"Idempotency-Key": generateUuidV7(),
 			},
 			body: {
 				daysPostOp: 0,
@@ -388,7 +398,7 @@ describe("RED TEAM FIXER: GUIDED SURGERY, IMPLANT PASSPORT & IDEMPOTENCY VERIFIC
 			headers: {
 				"x-dente-clinic-token": tokenDoctor,
 				"x-dente-staff-token": tokenDoctor,
-				"Idempotency-Key": fixtureUuid(FIXTURE, 92),
+				"Idempotency-Key": generateUuidV7(),
 			},
 			body: {
 				daysPostOp: 14,

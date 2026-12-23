@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
+import { generateUuidV7 } from "@dental/shared";
 import Fastify, { type FastifyInstance } from "fastify";
 import { eq } from "drizzle-orm";
 import { dbRaw } from "../../db/client.js";
@@ -231,6 +232,9 @@ describe("отказ дневника приёма объяснён врачу",
 		const headers: Record<string, string> = {
 			"content-type": "application/json",
 		};
+		if (probe.method === "POST") {
+			headers["idempotency-key"] = generateUuidV7();
+		}
 		const adminSecret = process.env.DENTE_CLINICAL_ADMIN_SECRET;
 		if (adminSecret) {
 			headers["x-dente-admin-secret"] = adminSecret;

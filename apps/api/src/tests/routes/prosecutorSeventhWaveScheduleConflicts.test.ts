@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { and, eq } from "drizzle-orm";
+import { generateUuidV7 } from "@dental/shared";
+import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
 import {
@@ -13,6 +14,7 @@ import {
 } from "../../db/schema.js";
 import { registerScheduleRoutes } from "../../routes/schedule.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -64,6 +66,11 @@ describe("PROSECUTOR 2: СЕДЬМАЯ ВОЛНА (SCHEDULE CONFLICTS, RESERVES 
 	let app: FastifyInstance;
 	let clinicHeaders: Record<string, string>;
 	let databaseAvailable = true;
+	const doctorSessionId = generateUuidV7();
+	const mutationHeaders = (): Record<string, string> => ({
+		...clinicHeaders,
+		"idempotency-key": generateUuidV7(),
+	});
 
 	before(async () => {
 		process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS = "1";
@@ -81,9 +88,19 @@ describe("PROSECUTOR 2: СЕДЬМАЯ ВОЛНА (SCHEDULE CONFLICTS, RESERVES 
 				{ organizationId: ORG_ID, clinicId: CLINIC_ID },
 				authTokenSecret(),
 			),
+			"x-dente-staff-token": signToken(
+				{
+					organizationId: ORG_ID,
+					userId: DOCTOR_1_ID,
+					role: "doctor",
+					sessionId: doctorSessionId,
+				},
+				authTokenSecret(),
+			),
 			"x-organization-id": ORG_ID,
 			"content-type": "application/json",
 		};
+		invalidateStaffSessionCache(DOCTOR_1_ID, ORG_ID);
 
 		try {
 			await withFixtureTenant(ORG_ID, async () => {
@@ -127,14 +144,23 @@ describe("PROSECUTOR 2: СЕДЬМАЯ ВОЛНА (SCHEDULE CONFLICTS, RESERVES 
 						organizationId: ORG_ID,
 						fullName: "Доктор Ортопедов О.О.",
 						role: "doctor",
+						isActive: true,
+						currentSessionId: doctorSessionId,
 					},
 					{
 						id: DOCTOR_2_ID,
 						organizationId: ORG_ID,
 						fullName: "Доктор Терапевтов Т.Т.",
 						role: "doctor",
+						isActive: true,
 					},
-				]).onConflictDoNothing();
+				]).onConflictDoUpdate({
+					target: users.id,
+					set: {
+						currentSessionId: sql`excluded.current_session_id`,
+						isActive: true,
+					},
+				});
 				// 3 пациента
 				await db.insert(patients).values([
 					{
@@ -192,7 +218,7 @@ describe("PROSECUTOR 2: СЕДЬМАЯ ВОЛНА (SCHEDULE CONFLICTS, RESERVES 
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/appointments",
-			headers: clinicHeaders,
+			headers: mutationHeaders(),
 			payload: {
 				patientId: PATIENT_1_ID,
 				doctorUserId: DOCTOR_1_ID,
@@ -218,7 +244,7 @@ describe("PROSECUTOR 2: СЕДЬМАЯ ВОЛНА (SCHEDULE CONFLICTS, RESERVES 
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/appointments",
-			headers: clinicHeaders,
+			headers: mutationHeaders(),
 			payload: {
 				patientId: PATIENT_2_ID,
 				doctorUserId: DOCTOR_2_ID,
@@ -253,7 +279,7 @@ describe("PROSECUTOR 2: СЕДЬМАЯ ВОЛНА (SCHEDULE CONFLICTS, RESERVES 
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/appointments",
-			headers: clinicHeaders,
+			headers: mutationHeaders(),
 			payload: {
 				patientId: PATIENT_2_ID,
 				doctorUserId: DOCTOR_2_ID,
@@ -279,7 +305,7 @@ describe("PROSECUTOR 2: СЕДЬМАЯ ВОЛНА (SCHEDULE CONFLICTS, RESERVES 
 		const resLeft = await app.inject({
 			method: "POST",
 			url: "/api/appointments",
-			headers: clinicHeaders,
+			headers: mutationHeaders(),
 			payload: {
 				patientId: PATIENT_2_ID,
 				doctorUserId: DOCTOR_2_ID,
@@ -294,7 +320,7 @@ describe("PROSECUTOR 2: СЕДЬМАЯ ВОЛНА (SCHEDULE CONFLICTS, RESERVES 
 		const resEngulf = await app.inject({
 			method: "POST",
 			url: "/api/appointments",
-			headers: clinicHeaders,
+			headers: mutationHeaders(),
 			payload: {
 				patientId: PATIENT_2_ID,
 				doctorUserId: DOCTOR_2_ID,
@@ -321,7 +347,7 @@ describe("PROSECUTOR 2: СЕДЬМАЯ ВОЛНА (SCHEDULE CONFLICTS, RESERVES 
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/appointments",
-			headers: clinicHeaders,
+			headers: mutationHeaders(),
 			payload: {
 				patientId: PATIENT_2_ID,
 				doctorUserId: DOCTOR_1_ID, // Тот же доктор!
@@ -358,7 +384,7 @@ describe("PROSECUTOR 2: СЕДЬМАЯ ВОЛНА (SCHEDULE CONFLICTS, RESERVES 
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/appointments",
-			headers: clinicHeaders,
+			headers: mutationHeaders(),
 			payload: {
 				patientId: PATIENT_1_ID, // Тот же пациент!
 				doctorUserId: DOCTOR_2_ID, // Другой врач!
@@ -397,7 +423,7 @@ describe("PROSECUTOR 2: СЕДЬМАЯ ВОЛНА (SCHEDULE CONFLICTS, RESERVES 
 		const resBefore = await app.inject({
 			method: "POST",
 			url: "/api/appointments",
-			headers: clinicHeaders,
+			headers: mutationHeaders(),
 			payload: {
 				patientId: PATIENT_2_ID,
 				doctorUserId: DOCTOR_1_ID,
@@ -417,7 +443,7 @@ describe("PROSECUTOR 2: СЕДЬМАЯ ВОЛНА (SCHEDULE CONFLICTS, RESERVES 
 		const resAfter = await app.inject({
 			method: "POST",
 			url: "/api/appointments",
-			headers: clinicHeaders,
+			headers: mutationHeaders(),
 			payload: {
 				patientId: PATIENT_2_ID,
 				doctorUserId: DOCTOR_1_ID,
@@ -449,7 +475,7 @@ describe("PROSECUTOR 2: СЕДЬМАЯ ВОЛНА (SCHEDULE CONFLICTS, RESERVES 
 		const reserveRes = await app.inject({
 			method: "POST",
 			url: "/api/appointments",
-			headers: clinicHeaders,
+			headers: mutationHeaders(),
 			payload: {
 				patientId: PATIENT_RESERVE_ID, // Служебный тех-пациент
 				doctorUserId: DOCTOR_2_ID,
@@ -467,7 +493,7 @@ describe("PROSECUTOR 2: СЕДЬМАЯ ВОЛНА (SCHEDULE CONFLICTS, RESERVES 
 		const attackRes = await app.inject({
 			method: "POST",
 			url: "/api/appointments",
-			headers: clinicHeaders,
+			headers: mutationHeaders(),
 			payload: {
 				patientId: PATIENT_1_ID,
 				doctorUserId: DOCTOR_1_ID, // Доктор 1 свободен, но КРЕСЛО 2 занято кварцеванием!
@@ -505,7 +531,7 @@ describe("PROSECUTOR 2: СЕДЬМАЯ ВОЛНА (SCHEDULE CONFLICTS, RESERVES 
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/appointments",
-			headers: clinicHeaders,
+			headers: mutationHeaders(),
 			payload: {
 				patientId: PATIENT_1_ID,
 				doctorUserId: DOCTOR_1_ID,

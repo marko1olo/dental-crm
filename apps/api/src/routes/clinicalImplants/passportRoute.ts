@@ -80,7 +80,7 @@ export function registerPassportRoute(app: FastifyInstance) {
 		method: "GET",
 		path: "/api/clinical/implants/:installationId/passport",
 		permission: "clinical.read",
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { requireStaffToken: true },
 		handler: async ({ organizationId: orgId, principal, tx, request, reply, afterRead }) => {
 			const staffRole = principal.role ?? null;
 			const evalAccess = evaluateClinicalAccess(staffRole, {

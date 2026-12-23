@@ -1,5 +1,6 @@
 import assert from "node:assert";
 import { after, afterEach, before, beforeEach, describe, test } from "node:test";
+import { generateUuidV7 } from "@dental/shared";
 import Fastify from "fastify";
 import { organizations, users } from "../../db/schema.js";
 import { registerClinicalRoutes } from "../../routes/clinical.js";
@@ -32,6 +33,10 @@ const ORG_HEADERS = () => ({
 	[CLINIC_TOKEN_HEADER]: signToken({ organizationId: ORG_ID }, authTokenSecret()),
 	[STAFF_TOKEN_HEADER]: doctorStaffToken,
 });
+const ORG_MUTATION_HEADERS = () => ({
+	...ORG_HEADERS(),
+	"idempotency-key": generateUuidV7(),
+});
 
 describe("clinical routes integration", () => {
 	let app: import("fastify").FastifyInstance;
@@ -41,7 +46,7 @@ describe("clinical routes integration", () => {
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/clinical/rules",
-			headers: ORG_HEADERS(),
+			headers: ORG_MUTATION_HEADERS(),
 			payload: {
 				title: "Анестезия обязательна при удалении",
 				category: "surgery",
@@ -72,7 +77,7 @@ describe("clinical routes integration", () => {
 		await app.inject({
 			method: "DELETE",
 			url: `/api/clinical/rules/${ruleId}`,
-			headers: ORG_HEADERS(),
+			headers: ORG_MUTATION_HEADERS(),
 		});
 	}
 
@@ -269,7 +274,7 @@ describe("clinical routes integration", () => {
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/clinical/rules",
-			headers: ORG_HEADERS(),
+			headers: ORG_MUTATION_HEADERS(),
 			payload: {},
 		});
 
@@ -323,7 +328,7 @@ describe("clinical routes integration", () => {
 		const response = await app.inject({
 			method: "PATCH",
 			url: "/api/clinical/rules/00000000-0000-0000-0000-000000000101",
-			headers: ORG_HEADERS(),
+			headers: ORG_MUTATION_HEADERS(),
 			payload: { action: "invalid" },
 		});
 
@@ -334,7 +339,7 @@ describe("clinical routes integration", () => {
 		const response = await app.inject({
 			method: "PATCH",
 			url: "/api/clinical/rules/rule1",
-			headers: ORG_HEADERS(),
+			headers: ORG_MUTATION_HEADERS(),
 			payload: { title: "t" },
 		});
 
@@ -362,7 +367,7 @@ describe("clinical routes integration", () => {
 			const response = await app.inject({
 				method: "PATCH",
 				url: `/api/clinical/rules/${created.id}`,
-				headers: ORG_HEADERS(),
+				headers: ORG_MUTATION_HEADERS(),
 				payload: {
 					title: "Обновлённый контроль анестезии",
 					warningText: "Проверьте наличие анестезии",

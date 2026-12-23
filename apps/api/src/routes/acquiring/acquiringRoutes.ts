@@ -46,7 +46,7 @@ const ACQUIRING_WRITE_AUTH_OPTIONS = {
 } as const;
 
 const ACQUIRING_READ_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
 	allowOpenApiKey: true,
 } as const;
 

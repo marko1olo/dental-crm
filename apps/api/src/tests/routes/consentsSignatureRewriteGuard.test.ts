@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
+import { generateUuidV7 } from "@dental/shared";
 import Fastify from "fastify";
 import { eq } from "drizzle-orm";
 import { generatedDocuments, organizations, patients, users } from "../../db/schema.js";
@@ -50,6 +51,7 @@ function staffHeaders() {
 	return {
 		authorization: `Bearer ${token}`,
 		"content-type": "application/json",
+		"idempotency-key": generateUuidV7(),
 	};
 }
 

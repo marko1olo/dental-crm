@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { after, before, describe, test } from "node:test";
+import { generateUuidV7 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
@@ -84,7 +85,10 @@ describe("Multi-Tooth SOAP Diary ACID & Isolation (Domain 40, Mandates 8e, 8n)",
 		const res16 = await app.inject({
 			method: "POST",
 			url: "/api/diaries",
-			headers: { "x-dente-staff-token": staffToken },
+			headers: {
+				"x-dente-staff-token": staffToken,
+				"idempotency-key": generateUuidV7(),
+			},
 			payload: {
 				visitId,
 				patientId,
@@ -102,7 +106,10 @@ describe("Multi-Tooth SOAP Diary ACID & Isolation (Domain 40, Mandates 8e, 8n)",
 		const res26 = await app.inject({
 			method: "POST",
 			url: "/api/diaries",
-			headers: { "x-dente-staff-token": staffToken },
+			headers: {
+				"x-dente-staff-token": staffToken,
+				"idempotency-key": generateUuidV7(),
+			},
 			payload: {
 				visitId,
 				patientId,
@@ -120,7 +127,10 @@ describe("Multi-Tooth SOAP Diary ACID & Isolation (Domain 40, Mandates 8e, 8n)",
 		const res36 = await app.inject({
 			method: "POST",
 			url: "/api/diaries",
-			headers: { "x-dente-staff-token": staffToken },
+			headers: {
+				"x-dente-staff-token": staffToken,
+				"idempotency-key": generateUuidV7(),
+			},
 			payload: {
 				visitId,
 				patientId,
@@ -170,7 +180,10 @@ describe("Multi-Tooth SOAP Diary ACID & Isolation (Domain 40, Mandates 8e, 8n)",
 		const update16 = await app.inject({
 			method: "POST",
 			url: "/api/diaries",
-			headers: { "x-dente-staff-token": staffToken },
+			headers: {
+				"x-dente-staff-token": staffToken,
+				"idempotency-key": generateUuidV7(),
+			},
 			payload: {
 				visitId,
 				patientId,

@@ -20,6 +20,7 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { after, before, describe, test } from "node:test";
+import { generateUuidV7 } from "@dental/shared";
 import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
@@ -435,7 +436,10 @@ describe("церемония подписания дневника одинак�
 			const draft = await app.inject({
 				method: "POST",
 				url: "/api/diaries",
-				headers: { "x-dente-staff-token": staffToken },
+				headers: {
+				"x-dente-staff-token": staffToken,
+				"idempotency-key": generateUuidV7(),
+			},
 				payload: {
 					visitId: scenario.visitId,
 					patientId,
@@ -474,7 +478,10 @@ describe("церемония подписания дневника одинак�
 		const postSign = await app.inject({
 			method: "POST",
 			url: "/api/diaries",
-			headers: { "x-dente-staff-token": staffToken },
+			headers: {
+				"x-dente-staff-token": staffToken,
+				"idempotency-key": generateUuidV7(),
+			},
 			payload: {
 				visitId: viaPost.visitId,
 				patientId,
@@ -504,7 +511,10 @@ describe("церемония подписания дневника одинак�
 		const lockSign = await app.inject({
 			method: "POST",
 			url: `/api/diaries/${lockDiary.id}/lock`,
-			headers: { "x-dente-staff-token": staffToken },
+			headers: {
+				"x-dente-staff-token": staffToken,
+				"idempotency-key": generateUuidV7(),
+			},
 			payload: { pkcs7Signature: PKCS7 },
 		});
 		assert.equal(lockSign.statusCode, 200, lockSign.body);
@@ -564,7 +574,10 @@ describe("церемония подписания дневника одинак�
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/diaries",
-			headers: { "x-dente-staff-token": staffToken },
+			headers: {
+				"x-dente-staff-token": staffToken,
+				"idempotency-key": generateUuidV7(),
+			},
 			payload: {
 				visitId: scenario.visitId,
 				patientId,
@@ -600,7 +613,10 @@ describe("церемония подписания дневника одинак�
 		const draft = await app.inject({
 			method: "POST",
 			url: "/api/diaries",
-			headers: { "x-dente-staff-token": staffToken },
+			headers: {
+				"x-dente-staff-token": staffToken,
+				"idempotency-key": generateUuidV7(),
+			},
 			payload: {
 				visitId: scenario.visitId,
 				patientId,
@@ -616,7 +632,10 @@ describe("церемония подписания дневника одинак�
 		const sign = await app.inject({
 			method: "POST",
 			url: "/api/diaries",
-			headers: { "x-dente-staff-token": staffToken },
+			headers: {
+				"x-dente-staff-token": staffToken,
+				"idempotency-key": generateUuidV7(),
+			},
 			payload: { visitId: scenario.visitId, patientId, status: "signed" },
 		});
 		assert.equal(sign.statusCode, 200, sign.body);
@@ -661,7 +680,10 @@ describe("церемония подписания дневника одинак�
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/diaries",
-			headers: { "x-dente-staff-token": staffToken },
+			headers: {
+				"x-dente-staff-token": staffToken,
+				"idempotency-key": generateUuidV7(),
+			},
 			payload: {
 				visitId: scenario.visitId,
 				patientId,
@@ -734,7 +756,10 @@ describe("церемония подписания дневника одинак�
 		const first = await app.inject({
 			method: "POST",
 			url: "/api/diaries",
-			headers: { "x-dente-staff-token": staffToken },
+			headers: {
+				"x-dente-staff-token": staffToken,
+				"idempotency-key": generateUuidV7(),
+			},
 			payload: {
 				visitId: scenario.visitId,
 				patientId,
@@ -751,7 +776,10 @@ describe("церемония подписания дневника одинак�
 		const again = await app.inject({
 			method: "POST",
 			url: "/api/diaries",
-			headers: { "x-dente-staff-token": staffToken },
+			headers: {
+				"x-dente-staff-token": staffToken,
+				"idempotency-key": generateUuidV7(),
+			},
 			payload: { visitId: scenario.visitId, patientId, status: "signed" },
 		});
 		assert.equal(again.statusCode, 403, again.body);
@@ -772,7 +800,10 @@ describe("церемония подписания дневника одинак�
 		const lockAgain = await app.inject({
 			method: "POST",
 			url: `/api/diaries/${diary.id}/lock`,
-			headers: { "x-dente-staff-token": staffToken },
+			headers: {
+				"x-dente-staff-token": staffToken,
+				"idempotency-key": generateUuidV7(),
+			},
 			payload: { pkcs7Signature: PKCS7 },
 		});
 		assert.equal(lockAgain.statusCode, 409, lockAgain.body);
@@ -782,7 +813,10 @@ describe("церемония подписания дневника одинак�
 		const reviseDraft = await app.inject({
 			method: "POST",
 			url: "/api/diaries",
-			headers: { "x-dente-staff-token": staffToken },
+			headers: {
+				"x-dente-staff-token": staffToken,
+				"idempotency-key": generateUuidV7(),
+			},
 			payload: {
 				visitId: scenario.visitId,
 				patientId,
@@ -834,7 +868,10 @@ describe("церемония подписания дневника одинак�
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/diaries",
-			headers: { "x-dente-staff-token": staffToken },
+			headers: {
+				"x-dente-staff-token": staffToken,
+				"idempotency-key": generateUuidV7(),
+			},
 			payload: {
 				visitId: scenario.visitId,
 				patientId,
@@ -878,7 +915,10 @@ describe("церемония подписания дневника одинак�
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/diaries",
-			headers: { "x-dente-staff-token": staffToken },
+			headers: {
+				"x-dente-staff-token": staffToken,
+				"idempotency-key": generateUuidV7(),
+			},
 			payload: {
 				visitId: scenario.visitId,
 				patientId,
@@ -916,7 +956,10 @@ describe("церемония подписания дневника одинак�
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/diaries",
-			headers: { "x-dente-staff-token": staffToken },
+			headers: {
+				"x-dente-staff-token": staffToken,
+				"idempotency-key": generateUuidV7(),
+			},
 			payload: {
 				visitId: scenario.visitId,
 				patientId,
@@ -1001,7 +1044,10 @@ describe("церемония подписания дневника одинак�
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/diaries",
-			headers: { "x-dente-staff-token": staffToken },
+			headers: {
+				"x-dente-staff-token": staffToken,
+				"idempotency-key": generateUuidV7(),
+			},
 			payload: {
 				visitId: scenario.visitId,
 				patientId,
@@ -1025,7 +1071,10 @@ describe("церемония подписания дневника одинак�
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/diaries",
-			headers: { "x-dente-staff-token": staffToken },
+			headers: {
+				"x-dente-staff-token": staffToken,
+				"idempotency-key": generateUuidV7(),
+			},
 			payload: {
 				visitId: scenario.visitId,
 				patientId,
@@ -1049,7 +1098,10 @@ describe("церемония подписания дневника одинак�
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/diaries",
-			headers: { "x-dente-staff-token": staffToken },
+			headers: {
+				"x-dente-staff-token": staffToken,
+				"idempotency-key": generateUuidV7(),
+			},
 			payload: {
 				visitId: scenario.visitId,
 				patientId,

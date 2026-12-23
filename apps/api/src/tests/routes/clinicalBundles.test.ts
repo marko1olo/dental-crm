@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import { generateUuidV7 } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import {
 	organizations,
@@ -151,7 +152,7 @@ describe("Clinical Bundles API (Mandate 8e, 8n & 8ao)", () => {
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/clinical-bundles/apply",
-			headers: testHeaders,
+			headers: { ...testHeaders, "idempotency-key": generateUuidV7() },
 			payload: {
 				bundleId: "caries_turnkey",
 				toothNumber: 26,
@@ -180,7 +181,7 @@ describe("Clinical Bundles API (Mandate 8e, 8n & 8ao)", () => {
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/clinical-bundles/apply",
-			headers: testHeaders,
+			headers: { ...testHeaders, "idempotency-key": generateUuidV7() },
 			payload: {
 				bundleId: "hygiene_turnkey",
 				planId: PLAN_ID,

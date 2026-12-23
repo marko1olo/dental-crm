@@ -40,13 +40,13 @@ const ANTI_FAKE_TEST_RULES = new Set([
 /**
  * Monotonic anti-fake-test ceilings for repo-wide `runTestSafetyAudit`.
  * Every rule starts at exact current repo debt (never higher) and only tightens to 0.
- * Legacy 3 hits for `test-source-grep` live in `apps/api/test/diaryRevisionAutonomyWave48.test.ts:39,56,74`.
+ * All legacy `test-source-grep` hits (`apps/api/test/diaryRevisionAutonomyWave48.test.ts`) are burned to 0.
  */
 export const ANTI_FAKE_TEST_CEILINGS = {
 	"test-tautology": 0,
 	"test-no-assertion": 0,
 	"test-swallowed-assertion": 0,
-	"test-source-grep": 3,
+	"test-source-grep": 0,
 	"test-skipped": 0,
 	"test-only-left": 0,
 };

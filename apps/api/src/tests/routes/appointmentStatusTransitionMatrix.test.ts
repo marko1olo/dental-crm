@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import type { Appointment } from "@dental/shared";
+import { generateUuidV7, type Appointment } from "@dental/shared";
+import { sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
+import { organizations, users } from "../../db/schema.js";
 import {
 	AppointmentStatusTransitionError,
 	assertAppointmentStatusTransition,
@@ -13,13 +15,21 @@ import { TOKEN_SECRET } from "../../routes/auth.js";
 import { auditEvents } from "../../sampleData/audit.js";
 import {
 	chairId as CHAIR_ID,
-	doctorUserId as DOCTOR_ID,
-	organizationId as ORG_ID,
 	marinaPatientId as PATIENT_ID,
 } from "../../sampleData/fixtureIds.js";
 import { appointments as inMemoryAppointments } from "../../sampleData.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
+
+const ORG_ID = fixtureUuid("appointmentStatusTransitionMatrix", 1);
+const DOCTOR_ID = fixtureUuid("appointmentStatusTransitionMatrix", 2);
+const SESSION_ID = generateUuidV7();
 
 /**
  * ХРАПОВИК: матрица переходов статуса приёма (досье R16, P0).
@@ -66,17 +76,44 @@ describe("матрица переходов статуса приёма (дос�
 
 	before(async () => {
 		process.env.DENTAL_STATE_PERSISTENCE = "off";
+		await purgeFixtureOrganizations([ORG_ID]);
+		invalidateStaffSessionCache(DOCTOR_ID, ORG_ID);
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: ORG_ID,
+					name: "Status Matrix Test Clinic",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: DOCTOR_ID,
+					organizationId: ORG_ID,
+					fullName: "Врач Матрица Статусов",
+					role: "doctor",
+					isActive: true,
+					currentSessionId: SESSION_ID,
+				})
+				.onConflictDoUpdate({
+					target: users.id,
+					set: { currentSessionId: sql`excluded.current_session_id`, isActive: true },
+				});
+		});
 		app = createTenantTestApp();
 		await registerAppointmentsRoutes(app);
 		await app.ready();
 		token = signToken(
-			{ organizationId: ORG_ID, userId: DOCTOR_ID, role: "doctor" },
+			{ organizationId: ORG_ID, userId: DOCTOR_ID, role: "doctor", sessionId: SESSION_ID },
 			TOKEN_SECRET(),
 		);
 	});
 
 	after(async () => {
 		await app?.close();
+		invalidateStaffSessionCache(DOCTOR_ID, ORG_ID);
+		await purgeFixtureOrganizations([ORG_ID]);
 		if (savedPersistence === undefined)
 			delete process.env.DENTAL_STATE_PERSISTENCE;
 		else process.env.DENTAL_STATE_PERSISTENCE = savedPersistence;
@@ -91,6 +128,8 @@ describe("матрица переходов статуса приёма (дос�
 			url: `/api/appointments/${APPOINTMENT_ID}/status`,
 			headers: {
 				"x-dente-clinic-token": token,
+				"x-dente-staff-token": token,
+				"idempotency-key": generateUuidV7(),
 				"x-organization-id": ORG_ID,
 				"x-user-id": DOCTOR_ID,
 				"x-user-role": "doctor",
@@ -222,6 +261,8 @@ describe("матрица переходов статуса приёма (дос�
 			url: `/api/appointments/${APPOINTMENT_ID}`,
 			headers: {
 				"x-dente-clinic-token": token,
+				"x-dente-staff-token": token,
+				"idempotency-key": generateUuidV7(),
 				"x-organization-id": ORG_ID,
 				"x-user-id": DOCTOR_ID,
 				"x-user-role": "doctor",

@@ -6,7 +6,7 @@ import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { recentPatientViewBodySchema } from "./types.js";
 
 const CLINICAL_DIAGNOSIS_AUTH = {
-	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
 } as const;
 
 const catalog804nQuerySchema = z
@@ -119,7 +119,7 @@ export async function registerClinicalDiagnosisRoutes(app: FastifyInstance) {
 		path: "/api/hr/recent-patients",
 		permission: { anyOf: ["clinical.read", "patients.read", "patients.write"] },
 		authOptions: { requireStaffToken: true },
-		idempotency: "optional_header",
+		idempotency: "required_header",
 		handler: async ({ principal, organizationId, tx, request, reply }) => {
 			try {
 				const userId = principal?.userId;

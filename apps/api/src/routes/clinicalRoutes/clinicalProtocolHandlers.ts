@@ -27,11 +27,11 @@ import {
 } from "./types.js";
 
 const CLINICAL_PROTOCOL_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
 } as const;
 
 const CLINICAL_TEMPLATES_AUTH = {
-	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
 } as const;
 
 /**
@@ -140,7 +140,7 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 		path: "/api/clinical/rules",
 		permission: "clinical.write",
 		authOptions: CLINICAL_PROTOCOL_AUTH,
-		idempotency: "optional_header",
+		idempotency: "required_header",
 		handler: async ({ principal, organizationId: orgId, tx, request, reply }) => {
 			try {
 				const staffRole = principal?.role ?? resolveClinicalStaffRole(request);
@@ -185,7 +185,7 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 		path: "/api/clinical/rules/:ruleId",
 		permission: "clinical.write",
 		authOptions: CLINICAL_PROTOCOL_AUTH,
-		idempotency: "optional_header",
+		idempotency: "required_header",
 		handler: async ({ principal, organizationId: orgId, tx, request, reply }) => {
 			try {
 				const staffRole = principal?.role ?? resolveClinicalStaffRole(request);
@@ -253,7 +253,7 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 		path: "/api/clinical/rules/:ruleId",
 		permission: "clinical.write",
 		authOptions: CLINICAL_PROTOCOL_AUTH,
-		idempotency: "optional_header",
+		idempotency: "required_header",
 		handler: async ({ principal, organizationId: orgId, tx, request, reply }) => {
 			try {
 				const rawParams = request.params;

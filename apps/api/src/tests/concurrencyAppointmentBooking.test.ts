@@ -7,7 +7,8 @@
 
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { and, eq } from "drizzle-orm";
+import { generateUuidV7 } from "@dental/shared";
+import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../db/client.js";
 import {
@@ -20,6 +21,7 @@ import {
 } from "../db/schema.js";
 import { registerAppointmentsRoutes } from "../routes/appointments/appointmentsMutationRoutes.js";
 import { authTokenSecret } from "../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../security/identity.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -43,6 +45,7 @@ describe("Fastify Concurrency: Appointment Booking Slot Lock & Anti-Double-Booki
 	let app: FastifyInstance;
 	let clinicToken: string;
 	let staffToken: string;
+	const doctorSessionId = generateUuidV7();
 
 	before(async () => {
 		process.env.NODE_ENV = "test";
@@ -50,6 +53,7 @@ describe("Fastify Concurrency: Appointment Booking Slot Lock & Anti-Double-Booki
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
 
 		await purgeFixtureOrganizations([ORG_ID]);
+		invalidateStaffSessionCache(DOCTOR_1_ID, ORG_ID);
 
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			await tx
@@ -79,6 +83,7 @@ describe("Fastify Concurrency: Appointment Booking Slot Lock & Anti-Double-Booki
 						fullName: "Доктор Стресс-Тестов 1",
 						role: "doctor",
 						isActive: true,
+						currentSessionId: doctorSessionId,
 					},
 					{
 						id: DOCTOR_2_ID,
@@ -88,7 +93,11 @@ describe("Fastify Concurrency: Appointment Booking Slot Lock & Anti-Double-Booki
 						isActive: true,
 					},
 				])
-				.onConflictDoNothing();
+				.onConflictDoUpdate({
+					target: users.id,
+					set: { currentSessionId: sql`excluded.current_session_id`, isActive: true },
+				});
+			await tx.delete(appointments).where(eq(appointments.organizationId, ORG_ID));
 
 			await tx
 				.insert(chairs)
@@ -157,6 +166,7 @@ describe("Fastify Concurrency: Appointment Booking Slot Lock & Anti-Double-Booki
 				userId: DOCTOR_1_ID,
 				role: "admin",
 				scope: "staff",
+				sessionId: doctorSessionId,
 				permissions: [
 					"schedule.write",
 					"schedule.read",
@@ -172,6 +182,7 @@ describe("Fastify Concurrency: Appointment Booking Slot Lock & Anti-Double-Booki
 	after(async () => {
 		await app.close();
 		await purgeFixtureOrganizations([ORG_ID]);
+		invalidateStaffSessionCache(DOCTOR_1_ID, ORG_ID);
 	});
 
 	test("1. Two concurrent requests to book identical slot: exactly 1 wins (201 Created), 1 receives structured 409 Conflict", async () => {
@@ -185,6 +196,7 @@ describe("Fastify Concurrency: Appointment Booking Slot Lock & Anti-Double-Booki
 				headers: {
 					"x-dente-clinic-token": clinicToken,
 					"x-dente-staff-token": staffToken,
+					"idempotency-key": generateUuidV7(),
 				},
 				payload: {
 					patientId: PATIENT_1_ID,
@@ -202,6 +214,7 @@ describe("Fastify Concurrency: Appointment Booking Slot Lock & Anti-Double-Booki
 				headers: {
 					"x-dente-clinic-token": clinicToken,
 					"x-dente-staff-token": staffToken,
+					"idempotency-key": generateUuidV7(),
 				},
 				payload: {
 					patientId: PATIENT_2_ID,
@@ -234,16 +247,18 @@ describe("Fastify Concurrency: Appointment Booking Slot Lock & Anti-Double-Booki
 			"Конфликтный ответ обязан содержать массив альтернативных окон suggestedSlots",
 		);
 
-		const dbAppointments = await db
-			.select()
-			.from(appointments)
-			.where(
-				and(
-					eq(appointments.organizationId, ORG_ID),
-					eq(appointments.chairId, CHAIR_1_ID),
-					eq(appointments.startsAt, new Date(startsAt)),
+		const dbAppointments = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(appointments)
+				.where(
+					and(
+						eq(appointments.organizationId, ORG_ID),
+						eq(appointments.chairId, CHAIR_1_ID),
+						eq(appointments.startsAt, new Date(startsAt)),
+					),
 				),
-			);
+		);
 
 		assert.equal(
 			dbAppointments.length,
@@ -264,6 +279,7 @@ describe("Fastify Concurrency: Appointment Booking Slot Lock & Anti-Double-Booki
 					headers: {
 						"x-dente-clinic-token": clinicToken,
 						"x-dente-staff-token": staffToken,
+						"idempotency-key": generateUuidV7(),
 					},
 					payload: {
 						patientId: idx % 2 === 0 ? PATIENT_1_ID : PATIENT_2_ID,
@@ -299,16 +315,18 @@ describe("Fastify Concurrency: Appointment Booking Slot Lock & Anti-Double-Booki
 			assert.equal(body.collisionCode, "CHAIR_OVERBOOKING_COLLISION");
 		}
 
-		const slotAppointments = await db
-			.select()
-			.from(appointments)
-			.where(
-				and(
-					eq(appointments.organizationId, ORG_ID),
-					eq(appointments.chairId, CHAIR_1_ID),
-					eq(appointments.startsAt, new Date(startsAt)),
+		const slotAppointments = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(appointments)
+				.where(
+					and(
+						eq(appointments.organizationId, ORG_ID),
+						eq(appointments.chairId, CHAIR_1_ID),
+						eq(appointments.startsAt, new Date(startsAt)),
+					),
 				),
-			);
+		);
 
 		assert.equal(
 			slotAppointments.length,
@@ -328,6 +346,7 @@ describe("Fastify Concurrency: Appointment Booking Slot Lock & Anti-Double-Booki
 				headers: {
 					"x-dente-clinic-token": clinicToken,
 					"x-dente-staff-token": staffToken,
+					"idempotency-key": generateUuidV7(),
 				},
 				payload: {
 					patientId: PATIENT_1_ID,
@@ -345,6 +364,7 @@ describe("Fastify Concurrency: Appointment Booking Slot Lock & Anti-Double-Booki
 				headers: {
 					"x-dente-clinic-token": clinicToken,
 					"x-dente-staff-token": staffToken,
+					"idempotency-key": generateUuidV7(),
 				},
 				payload: {
 					patientId: PATIENT_2_ID,
@@ -387,6 +407,7 @@ describe("Fastify Concurrency: Appointment Booking Slot Lock & Anti-Double-Booki
 					headers: {
 						"x-dente-clinic-token": clinicToken,
 						"x-dente-staff-token": staffToken,
+						"idempotency-key": generateUuidV7(),
 					},
 					payload: {
 						patientId: s.patientId,

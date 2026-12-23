@@ -213,10 +213,10 @@ export function registerInstallationRoute(app: FastifyInstance) {
 			path,
 			permission: "clinical.write",
 			authOptions: {
-				allowClinicTokenWithoutStaff: false,
+				requireStaffToken: true,
 				permissionDeniedPermission: "clinical.implants.write",
 			},
-			idempotency: "optional_header",
+			idempotency: "required_header",
 			execute: async ({ tx, principal, organizationId: orgId, request, reply }) => {
 				const evalAccess = evaluateClinicalAccess(principal.role ?? null, {
 					clinicalRole: principal.clinicalRole ?? null,

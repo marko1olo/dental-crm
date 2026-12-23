@@ -15,11 +15,11 @@ import {
 } from "./types.js";
 
 const CLINICAL_TREATMENT_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
 } as const;
 
 const CLINICAL_TREATMENT_STRICT_AUTH = {
-	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
 } as const;
 
 const clinicalTaskStatusUpdateSchema = z
@@ -54,7 +54,7 @@ export async function registerClinicalTreatmentRoutes(app: FastifyInstance) {
 		path: "/api/clinical/phase-completions",
 		permission: "clinical.write",
 		authOptions: CLINICAL_TREATMENT_STRICT_AUTH,
-		idempotency: "optional_header",
+		idempotency: "required_header",
 		handler: async ({ principal, organizationId: orgId, tx, request, reply }) => {
 			const staffRole = principal?.role ?? resolveClinicalStaffRole(request);
 			const evalAccess = evaluateClinicalAccess(staffRole, {
@@ -242,7 +242,7 @@ export async function registerClinicalTreatmentRoutes(app: FastifyInstance) {
 		path: "/api/clinical/tasks/:taskId",
 		permission: "clinical.write",
 		authOptions: CLINICAL_TREATMENT_STRICT_AUTH,
-		idempotency: "optional_header",
+		idempotency: "required_header",
 		handler: handleClinicalTaskStatusUpdate,
 	});
 

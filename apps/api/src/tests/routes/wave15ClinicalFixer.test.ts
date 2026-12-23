@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { denteTelegramChatLinkPublicSchema } from "@dental/shared";
+import { denteTelegramChatLinkPublicSchema, generateUuidV7 } from "@dental/shared";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
@@ -369,7 +369,7 @@ describe("Wave 15 Clinical Visits / Communications / Documents / Hygiene Fixer",
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/clinical-bundles/apply",
-			headers: doctorHeaders,
+			headers: { ...doctorHeaders, "idempotency-key": generateUuidV7() },
 			payload: {
 				bundleId: "hygiene_turnkey",
 				patientId: PATIENT_A2,

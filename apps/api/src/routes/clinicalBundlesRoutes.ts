@@ -64,11 +64,11 @@ function checkBundleClinicalAccess(
 
 export const clinicalBundlesRoutes: FastifyPluginAsync = async (server) => {
 	const bundleAuthRead = {
-		allowClinicTokenWithoutStaff: true,
+		requireStaffToken: true,
 	} as const;
 
 	const bundleAuthWrite = {
-		allowClinicTokenWithoutStaff: true,
+		requireStaffToken: true,
 	} as const;
 
 	const registerListBundles = (path: string) => {
@@ -125,7 +125,7 @@ export const clinicalBundlesRoutes: FastifyPluginAsync = async (server) => {
 			path,
 			permission: "clinical.write",
 			authOptions: bundleAuthWrite,
-			idempotency: "optional_header",
+			idempotency: "required_header",
 			bodySchema: applyBundleBodySchema,
 			validationErrorMessage: "Некорректные параметры применения клинического пакета",
 			execute: async ({ tx, principal, body: data, reply }) => {

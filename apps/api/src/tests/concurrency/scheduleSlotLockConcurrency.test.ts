@@ -26,7 +26,8 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { after, before, describe, it } from "node:test";
-import { and, eq } from "drizzle-orm";
+import { generateUuidV7 } from "@dental/shared";
+import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
 import {
@@ -39,6 +40,7 @@ import {
 } from "../../db/schema.js";
 import { registerScheduleRoutes } from "../../routes/schedule.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -71,7 +73,9 @@ const SECRET_VARIABLE = "DENTE_SCHEDULE_ADMIN_SECRET";
 describe("RED TEAM: Schedule Slot Lock & 4D Collision Invariants (15-Thread Concurrency)", () => {
 	let app: FastifyInstance;
 	let clinicToken: string;
+	let staffToken: string;
 	let databaseAvailable = true;
+	const doctorSessionId = generateUuidV7();
 	const adminSecret = randomBytes(24).toString("base64url");
 	const savedSecret = process.env[SECRET_VARIABLE];
 
@@ -89,6 +93,16 @@ describe("RED TEAM: Schedule Slot Lock & 4D Collision Invariants (15-Thread Conc
 			{ organizationId: ORG_ID, role: "owner", scope: "clinic" },
 			authTokenSecret(),
 		);
+		staffToken = signToken(
+			{
+				organizationId: ORG_ID,
+				userId: DOCTOR_ALPHA_ID,
+				role: "doctor",
+				sessionId: doctorSessionId,
+			},
+			authTokenSecret(),
+		);
+		invalidateStaffSessionCache(DOCTOR_ALPHA_ID, ORG_ID);
 
 		try {
 			await purgeFixtureOrganizations([ORG_ID]);
@@ -119,6 +133,7 @@ describe("RED TEAM: Schedule Slot Lock & 4D Collision Invariants (15-Thread Conc
 							fullName: "Врач-Хирург Барабаш С.В.",
 							role: "doctor",
 							isActive: true,
+							currentSessionId: doctorSessionId,
 						},
 						{
 							id: DOCTOR_BETA_ID,
@@ -142,7 +157,13 @@ describe("RED TEAM: Schedule Slot Lock & 4D Collision Invariants (15-Thread Conc
 							isActive: true,
 						},
 					])
-					.onConflictDoNothing();
+					.onConflictDoUpdate({
+						target: users.id,
+						set: {
+							currentSessionId: sql`excluded.current_session_id`,
+							isActive: true,
+						},
+					});
 
 				await tx
 					.insert(chairs)
@@ -222,6 +243,8 @@ describe("RED TEAM: Schedule Slot Lock & 4D Collision Invariants (15-Thread Conc
 			headers: {
 				"content-type": "application/json",
 				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": staffToken,
+				"idempotency-key": generateUuidV7(),
 				[ADMIN_SECRET_HEADER]: adminSecret,
 			},
 			payload: {

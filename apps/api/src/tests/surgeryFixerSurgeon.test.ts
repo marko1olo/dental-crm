@@ -207,10 +207,11 @@ describe("surgeryFixerSurgeon — Red Team Invariants & DoD Gates", () => {
 					"x-dente-staff-token": doctorSession.staffToken,
 				};
 
+				const { generateUuidV7 } = await import("@dental/shared");
 				const singleDeciduousRes = await app.inject({
 					method: "POST",
 					url: "/api/clinical/implants/installations",
-					headers: staffHeaders,
+					headers: { ...staffHeaders, "idempotency-key": generateUuidV7() },
 					payload: {
 						patientId: "a0000000-0000-0000-0000-000000000001",
 						toothNumberFdi: 54,
@@ -228,7 +229,7 @@ describe("surgeryFixerSurgeon — Red Team Invariants & DoD Gates", () => {
 				const batchDeciduousRes = await app.inject({
 					method: "POST",
 					url: "/api/clinical/implants/installations/batch",
-					headers: staffHeaders,
+					headers: { ...staffHeaders, "idempotency-key": generateUuidV7() },
 					payload: {
 						patientId: "a0000000-0000-0000-0000-000000000001",
 						teeth: [46, 75],

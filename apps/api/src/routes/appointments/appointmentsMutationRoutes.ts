@@ -857,7 +857,7 @@ export const createNextStageAppointmentHandler = async (
 
 export async function registerAppointmentsRoutes(app: FastifyInstance) {
 	const authOptions = {
-		allowClinicTokenWithoutStaff: true,
+		requireStaffToken: true,
 		distinguishExpiredClinicToken: true,
 	} as const;
 
@@ -891,7 +891,7 @@ export async function registerAppointmentsRoutes(app: FastifyInstance) {
 		path: "/api/appointments",
 		permission: "schedule.write",
 		authOptions,
-		idempotency: "optional_header",
+		idempotency: "required_header",
 		handler: async ({ organizationId, tx, request, reply }) =>
 			createAppointmentHandler(request, reply, { organizationId, tx }),
 	});
@@ -900,7 +900,7 @@ export async function registerAppointmentsRoutes(app: FastifyInstance) {
 		path: "/api/appointments/:appointmentId/next-stage",
 		permission: "schedule.write",
 		authOptions,
-		idempotency: "optional_header",
+		idempotency: "required_header",
 		handler: async ({ organizationId, tx, request, reply }) =>
 			createNextStageAppointmentHandler(request, reply, { organizationId, tx }),
 	});
@@ -909,7 +909,7 @@ export async function registerAppointmentsRoutes(app: FastifyInstance) {
 		path: "/api/appointments/:appointmentId",
 		permission: "schedule.write",
 		authOptions,
-		idempotency: "optional_header",
+		idempotency: "required_header",
 		handler: async ({ organizationId, tx, request, reply }) =>
 			updateAppointmentHandler(request, reply, { organizationId, tx }),
 	});

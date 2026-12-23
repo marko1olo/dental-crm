@@ -48,6 +48,7 @@ import {
 	CANONICAL_SOMATIC_HEALTHY_NORM_TEXT,
 	evaluateSomaticSafety,
 	generateMedicalRecordPrintHtml,
+	generateUuidV7,
 	type MedicalRecordData,
 } from "@dental/shared";
 
@@ -373,6 +374,7 @@ describe("Клинический жизненный цикл ЭМК, форму�
 				headers: {
 					authorization: `Bearer ${doctorToken}`,
 					"content-type": "application/json",
+					"idempotency-key": generateUuidV7(),
 				},
 				payload: {
 					visitId,
@@ -390,6 +392,7 @@ describe("Клинический жизненный цикл ЭМК, форму�
 				headers: {
 					authorization: `Bearer ${doctorToken}`,
 					"content-type": "application/json",
+					"idempotency-key": generateUuidV7(),
 				},
 				payload: {
 					visitId,
@@ -438,6 +441,7 @@ describe("Клинический жизненный цикл ЭМК, форму�
 				headers: {
 					authorization: `Bearer ${doctorToken}`,
 					"content-type": "application/json",
+					"idempotency-key": generateUuidV7(),
 				},
 				payload: {
 					visitId,
@@ -508,6 +512,7 @@ describe("Клинический жизненный цикл ЭМК, форму�
 				headers: {
 					authorization: `Bearer ${doctorToken}`,
 					"content-type": "application/json",
+					"idempotency-key": generateUuidV7(),
 				},
 				payload: {
 					visitId,
@@ -542,6 +547,7 @@ describe("Клинический жизненный цикл ЭМК, форму�
 				headers: {
 					authorization: `Bearer ${doctorToken}`,
 					"content-type": "application/json",
+					"idempotency-key": generateUuidV7(),
 				},
 				payload: {
 					statusLocalis: updatedStatusLocalis,

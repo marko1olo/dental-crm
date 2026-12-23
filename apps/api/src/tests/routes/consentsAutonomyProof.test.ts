@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
+import { generateUuidV7 } from "@dental/shared";
 import Fastify from "fastify";
 import { organizations, patients, users, visits } from "../../db/schema.js";
 import { registerConsentRoutes } from "../../routes/consents/index.js";
@@ -149,6 +150,7 @@ describe("Consents & Legal Contracts Red Team Autonomy API Proof", () => {
 			headers: {
 				authorization: `Bearer ${token}`,
 				"content-type": "application/json",
+				"idempotency-key": generateUuidV7(),
 			},
 			body: JSON.stringify({
 				kind: "informed_consent",
@@ -188,7 +190,9 @@ describe("Consents & Legal Contracts Red Team Autonomy API Proof", () => {
 		assert.strictEqual(getRes.statusCode, 200);
 		const getBody = getRes.json();
 		assert.ok(Array.isArray(getBody.consents), "Consents must be array");
-		const found = getBody.consents.find((c: any) => c.kind === "informed_consent");
+		const found = (getBody.consents as Array<{ kind?: unknown; signatureSvg?: unknown; integrityHash?: unknown }>).find(
+			(c) => c.kind === "informed_consent",
+		);
 		assert.ok(found, "Must find saved consent");
 		assert.strictEqual(found.signatureSvg, testSvg, "GET must return signatureSvg from joined generatedDocuments");
 		assert.strictEqual(
@@ -211,6 +215,7 @@ describe("Consents & Legal Contracts Red Team Autonomy API Proof", () => {
 			headers: {
 				authorization: `Bearer ${token}`,
 				"content-type": "application/json",
+				"idempotency-key": generateUuidV7(),
 			},
 			body: JSON.stringify({
 				consentType: "implant",
@@ -239,7 +244,9 @@ describe("Consents & Legal Contracts Red Team Autonomy API Proof", () => {
 
 		assert.strictEqual(getRes.statusCode, 200);
 		const getBody = getRes.json();
-		const found = getBody.consents.find((c: any) => c.kind === "implant");
+		const found = (getBody.consents as Array<{ kind?: unknown; grantedAt?: unknown }>).find(
+			(c) => c.kind === "implant",
+		);
 		assert.ok(found, "Must find saved implant consent in database");
 		assert.ok(found.grantedAt, "Must have grantedAt timestamp");
 	});
@@ -328,6 +335,7 @@ describe("Consents & Legal Contracts Red Team Autonomy API Proof", () => {
 			headers: {
 				authorization: `Bearer ${staffToken}`,
 				"content-type": "application/json",
+				"idempotency-key": generateUuidV7(),
 			},
 			body: JSON.stringify({
 				kind: "radiation_xray",
@@ -350,6 +358,7 @@ describe("Consents & Legal Contracts Red Team Autonomy API Proof", () => {
 			headers: {
 				authorization: `Bearer ${staffToken}`,
 				"content-type": "application/json",
+				"idempotency-key": generateUuidV7(),
 			},
 			body: JSON.stringify({
 				documentId: docId,
@@ -395,6 +404,7 @@ describe("Consents & Legal Contracts Red Team Autonomy API Proof", () => {
 				headers: {
 					authorization: `Bearer ${staffToken}`,
 					"content-type": "application/json",
+					"idempotency-key": generateUuidV7(),
 				},
 				body: JSON.stringify({
 					kind: "informed_consent",
@@ -412,6 +422,7 @@ describe("Consents & Legal Contracts Red Team Autonomy API Proof", () => {
 			headers: {
 				authorization: `Bearer ${staffToken}`,
 				"content-type": "application/json",
+				"idempotency-key": generateUuidV7(),
 			},
 			body: JSON.stringify({
 				documentId: "00000000-0000-4000-8000-000000009999",

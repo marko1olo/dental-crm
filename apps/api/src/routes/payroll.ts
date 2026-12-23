@@ -32,7 +32,7 @@ export async function registerPayrollRoutes(app: FastifyInstance): Promise<void>
 		path: "/api/v1/doctors",
 		permission: { anyOf: ["payroll.read", "payroll.read.own", "schedule.read", "clinical.read"] },
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
 			missingOrgStatusCode: 401,
 			missingOrgPayload: {
 				error: "AuthRequired",
@@ -56,7 +56,7 @@ export async function registerPayrollRoutes(app: FastifyInstance): Promise<void>
 		path: "/api/doctor/close-settlement-period",
 		permission: { anyOf: ["payroll.read", "payroll.read.own"] },
 		authOptions: { requireStaffToken: true },
-		idempotency: "optional_header",
+		idempotency: "required_header",
 		handler: ({ tx, request, reply }) => closeSettlementHandler(request, reply, tx),
 	});
 
@@ -67,7 +67,7 @@ export async function registerPayrollRoutes(app: FastifyInstance): Promise<void>
 		path: "/api/doctor/settlement-period/reopen",
 		permission: "payroll.read",
 		authOptions: { requireStaffToken: true },
-		idempotency: "optional_header",
+		idempotency: "required_header",
 		handler: async ({ tx, idempotencyKey, request, reply }) => {
 			const payoutAccess = await requirePayoutAccess(request, reply);
 			if (!payoutAccess) return;
@@ -94,7 +94,7 @@ export async function registerPayrollRoutes(app: FastifyInstance): Promise<void>
 		path: "/api/doctor-portal/today-summary",
 		permission: { anyOf: ["payroll.read", "payroll.read.own", "clinical.read"] },
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
 		},
 		handler: ({ tx, request, reply }) => handleGetDoctorTodaySummary(request, reply, tx),
 	});

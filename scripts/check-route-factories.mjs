@@ -101,7 +101,7 @@ export const ROUTE_FACTORY_CEILINGS = {
 	/** 0 `allowAdminSecretBypass: true` за пределами 3 legacy-файлов (анти-подмена). */
 	unauthorizedAdminSecretBypass: 0,
 	/** Монотонный потолок на `idempotency: "optional_header"` в финансовых доменах (cashbox/billingRoutes/payroll: осталось 2 в payroll.ts). */
-	financialOptionalIdempotency: 2,
+	financialOptionalIdempotency: 0,
 };
 
 const ALL_FACTORY_NAMES = new Set([

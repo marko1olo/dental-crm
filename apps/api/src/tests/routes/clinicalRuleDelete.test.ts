@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, test } from "node:test";
+import { generateUuidV7 } from "@dental/shared";
 import { eq } from "drizzle-orm";
 import Fastify, { type FastifyInstance } from "fastify";
 import { getClinicalRules } from "../../db/clinicalQuery.js";
@@ -173,7 +174,7 @@ describe("DELETE /api/clinical/rules/:ruleId", () => {
 		const response = await app.inject({
 			method: "DELETE",
 			url: `/api/clinical/rules/${RULE_IN_ORG_A}`,
-			headers: headersB,
+			headers: { ...headersB, "idempotency-key": generateUuidV7() },
 		});
 
 		assert.equal(response.statusCode, 404, response.body);
@@ -190,7 +191,7 @@ describe("DELETE /api/clinical/rules/:ruleId", () => {
 		const response = await app.inject({
 			method: "DELETE",
 			url: `/api/clinical/rules/${MISSING_RULE_ID}`,
-			headers: headersA,
+			headers: { ...headersA, "idempotency-key": generateUuidV7() },
 		});
 
 		assert.equal(response.statusCode, 404, response.body);
@@ -210,7 +211,7 @@ describe("DELETE /api/clinical/rules/:ruleId", () => {
 		const response = await app.inject({
 			method: "DELETE",
 			url: `/api/clinical/rules/${RULE_IN_ORG_A}`,
-			headers: headersA,
+			headers: { ...headersA, "idempotency-key": generateUuidV7() },
 		});
 
 		assert.equal(response.statusCode, 200, response.body);
@@ -229,14 +230,14 @@ describe("DELETE /api/clinical/rules/:ruleId", () => {
 		const first = await app.inject({
 			method: "DELETE",
 			url: `/api/clinical/rules/${RULE_IN_ORG_A}`,
-			headers: headersA,
+			headers: { ...headersA, "idempotency-key": generateUuidV7() },
 		});
 		assert.equal(first.statusCode, 200, first.body);
 
 		const second = await app.inject({
 			method: "DELETE",
 			url: `/api/clinical/rules/${RULE_IN_ORG_A}`,
-			headers: headersA,
+			headers: { ...headersA, "idempotency-key": generateUuidV7() },
 		});
 		assert.equal(second.statusCode, 404, second.body);
 	});
@@ -245,7 +246,7 @@ describe("DELETE /api/clinical/rules/:ruleId", () => {
 		const response = await app.inject({
 			method: "DELETE",
 			url: "/api/clinical/rules/rule1",
-			headers: headersA,
+			headers: { ...headersA, "idempotency-key": generateUuidV7() },
 		});
 
 		assert.equal(response.statusCode, 400, response.body);

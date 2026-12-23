@@ -16,7 +16,7 @@ export function registerStockRoute(app: FastifyInstance) {
 		method: "GET",
 		path: "/api/clinical/implants/stock",
 		permission: { anyOf: ["clinical.read", "inventory.read"] },
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { requireStaffToken: true },
 		querySchema: stockQuerySchema,
 		handler: async ({ organizationId: orgId, query, tx, reply }) => {
 			const items = await tx

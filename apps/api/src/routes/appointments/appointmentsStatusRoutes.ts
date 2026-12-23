@@ -339,7 +339,7 @@ export function registerAppointmentStatusRoutes(
 	) => Promise<unknown>,
 ) {
 	const authOptions = {
-		allowClinicTokenWithoutStaff: true,
+		requireStaffToken: true,
 		distinguishExpiredClinicToken: true,
 	} as const;
 
@@ -348,7 +348,7 @@ export function registerAppointmentStatusRoutes(
 		path: "/api/appointments/:appointmentId/status",
 		permission: "schedule.write",
 		authOptions,
-		idempotency: "optional_header",
+		idempotency: "required_header",
 		handler: async ({ organizationId, tx, request, reply }) =>
 			statusHandler(request, reply, { organizationId, tx }),
 	});

@@ -126,7 +126,7 @@ function resolveSafeConsentOrigin(request: FastifyRequest): string {
 }
 
 const CONSENTS_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
 } as const;
 
 export async function register(app: FastifyInstance) {
@@ -153,7 +153,7 @@ export async function register(app: FastifyInstance) {
 		path: "/api/patients/:patientId/consents",
 		permission: { anyOf: ["clinical.write", "patients.write"] },
 		authOptions: CONSENTS_AUTH,
-		idempotency: "optional_header",
+		idempotency: "required_header",
 		onHandlerError: (error, reply) => {
 			if (error instanceof PatientNotFoundError) {
 				reply.code(404).send({

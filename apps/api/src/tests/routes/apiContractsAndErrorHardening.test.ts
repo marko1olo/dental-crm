@@ -1,5 +1,6 @@
 import assert from "node:assert";
 import { after, before, describe, test } from "node:test";
+import { generateUuidV7 } from "@dental/shared";
 import Fastify, { type FastifyInstance } from "fastify";
 import { TOKEN_SECRET } from "../../routes/auth.js";
 import { organizations, users } from "../../db/schema.js";
@@ -309,7 +310,7 @@ describe("Fastify API Route Contracts & Error Hardening (CWE-209 & SQL 22P02 Def
 			const res = await app.inject({
 				method: "GET",
 				url: "/api/appointments?doctorId=not-a-uuid",
-				headers: clinicHeaders,
+				headers: staffHeaders,
 			});
 
 			assert.strictEqual(res.statusCode, 400);
@@ -322,7 +323,7 @@ describe("Fastify API Route Contracts & Error Hardening (CWE-209 & SQL 22P02 Def
 			const res = await app.inject({
 				method: "GET",
 				url: "/api/appointments?patientId=not-a-uuid",
-				headers: clinicHeaders,
+				headers: staffHeaders,
 			});
 
 			assert.strictEqual(res.statusCode, 400);
@@ -335,7 +336,7 @@ describe("Fastify API Route Contracts & Error Hardening (CWE-209 & SQL 22P02 Def
 			const res = await app.inject({
 				method: "GET",
 				url: "/api/appointments?date=invalid-date",
-				headers: clinicHeaders,
+				headers: staffHeaders,
 			});
 
 			assert.strictEqual(res.statusCode, 400);
@@ -348,7 +349,7 @@ describe("Fastify API Route Contracts & Error Hardening (CWE-209 & SQL 22P02 Def
 			const res = await app.inject({
 				method: "GET",
 				url: "/api/appointments/not-a-uuid",
-				headers: clinicHeaders,
+				headers: staffHeaders,
 			});
 
 			assert.strictEqual(res.statusCode, 400);
@@ -501,7 +502,7 @@ describe("Fastify API Route Contracts & Error Hardening (CWE-209 & SQL 22P02 Def
 			const res = await app.inject({
 				method: "POST",
 				url: "/api/patients/not-a-uuid/consents",
-				headers: staffHeaders,
+				headers: { ...staffHeaders, "idempotency-key": generateUuidV7() },
 				payload: {
 					templateId: "general_treatment",
 				},

@@ -86,9 +86,9 @@ export function registerDiaryUpsertRoute(app: FastifyInstance): void {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/diaries",
-		idempotency: "optional_header",
+		idempotency: "required_header",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
 			missingOrgPayload: {
 				error: "OrgRequired",
 				message: DIARY_CLINIC_UNKNOWN_SAVE_MESSAGE,
