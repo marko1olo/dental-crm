@@ -197,7 +197,7 @@ export function useRefundServiceModalController(props: RefundServiceModalProps) 
 		originalFiscalSign,
 		fnSerial,
 		cashierFullName,
-		doctorName = "Лечащий врач",
+		doctorName = "",
 		doctorCommissionPct = 0,
 		services = [],
 		clinicInfo: propsClinicInfo,

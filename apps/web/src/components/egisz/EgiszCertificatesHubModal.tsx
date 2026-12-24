@@ -127,9 +127,9 @@ export const TaxDeductionCertificateDrawer: React.FC<TaxDeductionCertificateDraw
 			</div>
 
 			<div className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-2.5 sm:p-3">
-				<div className="text-sm font-semibold text-[var(--ink)]">{patientName}</div>
+				<div className="text-sm font-semibold text-[var(--ink)]">{patientName.trim() || "—"}</div>
 				<div className="text-xs text-[var(--ink-muted)] mt-0.5">
-					ИНН: {patientInn || "не указан"} • Справка для налогового вычета (13% НДФЛ)
+					{patientInn.trim() ? `ИНН: ${patientInn.trim()} • ` : ""}Справка для налогового вычета (13% НДФЛ)
 				</div>
 			</div>
 
@@ -218,7 +218,7 @@ export const EgiszCertificatesHubModal: React.FC<EgiszCertificatesHubModalProps>
 	isOpen = true,
 	onClose,
 	initialSection = "queue",
-	patientName = "Пациент",
+	patientName = "",
 	patientInn = "",
 	clinicName: directClinicName,
 	clinicInn: directClinicInn,

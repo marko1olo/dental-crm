@@ -72,8 +72,13 @@ import type { EgiszDentalCdaPayload } from "./cdaR2/cdaTypes";
  * Устранена самодельная конкатенация строк в браузере.
  */
 export function generateEgiszDentalCdaXml(payload: EgiszDentalCdaPayload): string {
-	const [patFamily = "Пациент", patGiven = "", patPatronymic = ""] = (payload.patient.patientFullName || "Пациент").trim().split(/\s+/);
-	const [docFamily = "Врач", docGiven = "", docPatronymic = ""] = (payload.doctor.doctorFullName || "Врач").trim().split(/\s+/);
+	const patientParts = (payload.patient.patientFullName ?? "").trim().split(/\s+/).filter(Boolean);
+	const [patFamily = "", patGiven = "", patPatronymic = ""] = patientParts;
+	const doctorParts = (payload.doctor.doctorFullName ?? "").trim().split(/\s+/).filter(Boolean);
+	const [docFamily = "", docGiven = "", docPatronymic = ""] = doctorParts;
+	if (!patFamily || !patGiven) {
+		return "<!-- Ошибка генерации CDA R2: Не указано ФИО пациента (требуются фамилия и имя) -->";
+	}
 	const gender: "male" | "female" | "other" =
 		payload.patient.patientGender === "male" || payload.patient.patientGender === "female"
 			? payload.patient.patientGender
@@ -103,14 +108,14 @@ export function generateEgiszDentalCdaXml(payload: EgiszDentalCdaPayload): strin
 
 	const patient = {
 		patientId: payload.patient.patientId || "pat",
-		name: { first: patGiven || "Пациент", last: patFamily || "Пациент", middle: patPatronymic || undefined },
+		name: { first: patGiven, last: patFamily, middle: patPatronymic || undefined },
 		snils: payload.patient.patientSnils,
 		birthDate: payload.patient.patientBirthDate || "1980-01-01",
 		gender,
 		polisOms: payload.patient.patientPolisOms,
 	};
 	const doctor = {
-		name: { first: docGiven || "Врач", last: docFamily || "Врач", middle: docPatronymic || undefined },
+		name: { first: docGiven, last: docFamily, middle: docPatronymic || undefined },
 		snils: payload.doctor.doctorSnils,
 		position: payload.doctor.doctorPosition,
 		positionCode: payload.doctor.doctorPositionCode,

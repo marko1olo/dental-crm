@@ -26,19 +26,21 @@ export function generateForm043uPrintHtml(payload: EgiszDentalCdaPayload): strin
 		return `<div class="tooth-cell"><div class="tooth-num">${t}</div><div class="tooth-sym ${st !== "Healthy" ? "abnormal" : ""}">${stObj.shortSymbol}</div>${surfs.length > 0 ? `<div class="tooth-surf">${surfs.join("")}</div>` : ""}</div>`;
 	}).join("");
 
+	const doctorNameDisplay = payload.doctor.doctorFullName.trim();
+	const patientNameDisplay = payload.patient.patientFullName.trim();
 	const signatureHtml = payload.doctorSignature ? generateGostSignatureStampHtml({
-		signerName: payload.doctor.doctorFullName,
+		signerName: doctorNameDisplay,
 		certificateNumber: payload.doctorSignature.certificateSerialNumber,
 		validFrom: payload.doctorSignature.validFrom || new Date().toISOString(),
 		validTo: payload.doctorSignature.validTo || new Date().toISOString(),
 		orgName: payload.clinic.clinicName,
-	}) : `<div style="text-align: right;"><div style="font-weight: bold; color: #b91c1c; font-size: 11px; margin-bottom: 4px;">ШТАМП: ЧЕРНОВИК</div><div style="border: 1px dashed #b91c1c; padding: 4px 8px; margin-bottom: 6px; display: inline-block; color: #b91c1c; font-weight: bold; font-size: 10px;">ДОКУМЕНТ НЕ ЗАВЕРЕН ЭЦП — ПРЕДВАРИТЕЛЬНЫЙ ЭКЗЕМПЛЯР</div><div>Подпись врача: ___________________ / ${escapeXml(payload.doctor.doctorFullName)}</div></div>`;
+	}) : `<div style="text-align: right;"><div style="font-weight: bold; color: #b91c1c; font-size: 11px; margin-bottom: 4px;">ШТАМП: ЧЕРНОВИК</div><div style="border: 1px dashed #b91c1c; padding: 4px 8px; margin-bottom: 6px; display: inline-block; color: #b91c1c; font-weight: bold; font-size: 10px;">ДОКУМЕНТ НЕ ЗАВЕРЕН ЭЦП — ПРЕДВАРИТЕЛЬНЫЙ ЭКЗЕМПЛЯР</div><div>Подпись врача: ___________________${doctorNameDisplay ? ` / ${escapeXml(doctorNameDisplay)}` : ""}</div></div>`;
 
 	return `<!DOCTYPE html>
 <html lang="ru">
 <head>
 	<meta charset="UTF-8">
-	<title>Медицинская карта ф. 043/у — ${escapeXml(payload.patient.patientFullName)}</title>
+	<title>Медицинская карта приёма${patientNameDisplay ? ` — ${escapeXml(patientNameDisplay)}` : ""}</title>
 	<style>
 		@page { size: A4 portrait; margin: 12mm; }
 		body { font-family: 'Times New Roman', Times, serif; font-size: 13px; line-height: 1.35; color: #000; background: #fff; margin: 0; padding: 8px; }
@@ -71,7 +73,7 @@ export function generateForm043uPrintHtml(payload: EgiszDentalCdaPayload): strin
 	</div>
 	${!payload.doctorSignature ? `<div style="border: 2px dashed #b91c1c; color: #b91c1c; font-weight: bold; text-align: center; padding: 6px; margin-bottom: 12px; font-size: 13px; text-transform: uppercase;">[ ЧЕРНОВИК — ДЛЯ ПРЕДВАРИТЕЛЬНОГО ОЗНАКОМЛЕНИЯ / БЕЗ ЭЦП ]</div>` : ""}
 	<div class="field-row"><span class="field-label">Номер карты:</span> ${escapeXml(payload.patient.cardNumber || "б/н")} &nbsp;&nbsp;|&nbsp;&nbsp; <span class="field-label">Дата приема:</span> ${visitDateStr}</div>
-	<div class="field-row"><span class="field-label">Пациент (ФИО):</span> <strong>${escapeXml(payload.patient.patientFullName)}</strong> &nbsp;&nbsp;|&nbsp;&nbsp; <span class="field-label">Дата рождения:</span> ${birthDateStr} &nbsp;&nbsp;|&nbsp;&nbsp; <span class="field-label">СНИЛС:</span> ${escapeXml(payload.patient.patientSnils || "Не указан")}</div>
+	<div class="field-row"><span class="field-label">Пациент (ФИО):</span> <strong>${escapeXml(patientNameDisplay || "—")}</strong> &nbsp;&nbsp;|&nbsp;&nbsp; <span class="field-label">Дата рождения:</span> ${birthDateStr} &nbsp;&nbsp;|&nbsp;&nbsp; <span class="field-label">СНИЛС:</span> ${escapeXml(payload.patient.patientSnils?.trim() || "—")}</div>
 	<div class="field-row"><span class="field-label">Полис ОМС:</span> ${escapeXml(payload.patient.patientPolisOms || "—")} &nbsp;&nbsp;|&nbsp;&nbsp; <span class="field-label">Телефон:</span> ${escapeXml(payload.patient.patientPhone || "—")}</div>
 
 	<div class="section-title">1. ЖАЛОБЫ И АНАМНЕЗ</div>
@@ -96,7 +98,7 @@ export function generateForm043uPrintHtml(payload: EgiszDentalCdaPayload): strin
 
 	<div class="signature-box">
 		<div>
-			<div><strong>Лечащий врач:</strong> ${escapeXml(payload.doctor.doctorFullName)}</div>
+			<div><strong>Лечащий врач:</strong> ${escapeXml(doctorNameDisplay || "—")}</div>
 			<div>${escapeXml(payload.doctor.doctorPosition)}</div>
 			<div>СНИЛС: ${escapeXml(payload.doctor.doctorSnils)}</div>
 		</div>

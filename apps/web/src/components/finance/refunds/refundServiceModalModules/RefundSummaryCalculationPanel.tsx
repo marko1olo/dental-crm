@@ -156,8 +156,16 @@ export const RefundSummaryCalculationPanel: React.FC<RefundSummaryCalculationPan
 			<p className="text-xs text-[var(--ink-muted,#64748b)] leading-relaxed m-0 flex items-start gap-2">
 				<Info className="w-4 h-4 shrink-0 mt-0.5 text-[var(--primary)]" />
 				<span>
-					Сумма возврата будет автоматически вычтена из сдельной ведомости врача{" "}
-					<strong className="text-[var(--ink,#0f172a)]">{doctorName}</strong>. Клиника не выплатит зарплату за возвращённую работу.
+					{doctorName.trim() ? (
+						<>
+							Сумма возврата будет автоматически вычтена из сдельной ведомости врача{" "}
+							<strong className="text-[var(--ink,#0f172a)]">{doctorName.trim()}</strong>. Клиника не выплатит зарплату за возвращённую работу.
+						</>
+					) : (
+						<>
+							Сумма возврата будет автоматически учтена в ведомости начислений. Клиника не выплатит зарплату за возвращённую работу.
+						</>
+					)}
 				</span>
 			</p>
 		</div>

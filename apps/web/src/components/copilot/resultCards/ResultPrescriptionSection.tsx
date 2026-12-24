@@ -58,11 +58,11 @@ export function renderPrescriptionSection(tool: string, obj: Obj): React.ReactNo
       typeof rawRx.validityDays === 'number' || typeof rawRx.validityDays === 'string'
         ? rawRx.validityDays
         : 60,
-    patientName: String(rawRx.patientName || rawRx.patientFullName || 'Пациент клиники'),
+    patientName: String(rawRx.patientName || rawRx.patientFullName || '').trim(),
     patientBirthDate: typeof rawRx.patientBirthDate === 'string' ? rawRx.patientBirthDate : undefined,
     patientAgeYears: typeof rawRx.patientAgeYears === 'number' ? rawRx.patientAgeYears : undefined,
     patientAddress: typeof rawRx.patientAddress === 'string' ? rawRx.patientAddress : undefined,
-    doctorName: String(rawRx.doctorName || rawRx.doctorFullName || 'Лечащий врач'),
+    doctorName: String(rawRx.doctorName || rawRx.doctorFullName || '').trim(),
     doctorSpecialty: typeof rawRx.doctorSpecialty === 'string' ? rawRx.doctorSpecialty : 'Врач-стоматолог',
     clinicName: typeof rawRx.clinicName === 'string' ? rawRx.clinicName : typeof rawRx.clinicLegalName === 'string' ? rawRx.clinicLegalName : undefined,
     clinicOgrn: typeof rawRx.clinicOgrn === 'string' ? rawRx.clinicOgrn : undefined,

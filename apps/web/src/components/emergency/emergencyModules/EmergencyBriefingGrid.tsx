@@ -26,7 +26,7 @@ export function EmergencyBriefingGrid({
 	accessDetails = '',
 	clinicPhone = '',
 	doctorFullName = 'Врач-стоматолог',
-	patientFullName = 'Пациент',
+	patientFullName = '',
 	patientAgeYears = 35,
 	patientGender = 'male',
 	patientWeightKg = 70,
@@ -61,7 +61,7 @@ export function EmergencyBriefingGrid({
 					<span>Телефон клиники</span>
 				</div>
 				<div className="emergency-briefing-value">
-					{trimmedPhone || 'Не указан'}
+					{trimmedPhone || '—'}
 				</div>
 				<div className="emergency-briefing-sub">
 					Врач: {doctorFullName || 'Врач-стоматолог'}
@@ -74,7 +74,7 @@ export function EmergencyBriefingGrid({
 					<span>Пациент</span>
 				</div>
 				<div className="emergency-briefing-value">
-					{patientFullName || 'Пациент'}
+					{patientFullName.trim() || '—'}
 				</div>
 				<div className="emergency-briefing-sub">
 					{patientAgeYears} лет • {patientGender === 'male' ? 'Мужчина' : 'Женщина'} • {patientWeightKg} кг

@@ -24,8 +24,13 @@ export {
  * Устранена самодельная конкатенация строк в браузере.
  */
 export function buildCdaXml(data: CdaExportData): string {
-	const [patFamily = "Пациент", patGiven = "", patPatronymic = ""] = (data.patientFullName || "Пациент").trim().split(/\s+/);
-	const [docFamily = "Врач", docGiven = "", docPatronymic = ""] = (data.doctorFullName || "Врач").trim().split(/\s+/);
+	const patientParts = (data.patientFullName ?? "").trim().split(/\s+/).filter(Boolean);
+	const [patFamily = "", patGiven = "", patPatronymic = ""] = patientParts;
+	const doctorParts = (data.doctorFullName ?? "").trim().split(/\s+/).filter(Boolean);
+	const [docFamily = "", docGiven = "", docPatronymic = ""] = doctorParts;
+	if (!patFamily) {
+		return "<!-- Ошибка генерации CDA: Не указано ФИО пациента -->";
+	}
 	const res = generateCdaXml({
 		docKind: "101",
 		documentId: data.documentId || data.visitId || `DOC-${Date.now()}`,
@@ -33,7 +38,7 @@ export function buildCdaXml(data: CdaExportData): string {
 		visitDate: data.encounterDate ? new Date(data.encounterDate) : new Date(),
 		patient: {
 			patientId: data.patientId || "pat",
-			name: { first: patGiven || "Пациент", last: patFamily || "Пациент", middle: patPatronymic || undefined },
+			name: { first: patGiven, last: patFamily, middle: patPatronymic || undefined },
 			snils: data.patientSnils,
 			birthDate: data.patientBirthDate || "1980-01-01",
 			gender: data.patientGender || "other",
@@ -41,7 +46,7 @@ export function buildCdaXml(data: CdaExportData): string {
 			address: data.patientAddress,
 		},
 		doctor: {
-			name: { first: docGiven || "Врач", last: docFamily || "Врач", middle: docPatronymic || undefined },
+			name: { first: docGiven, last: docFamily, middle: docPatronymic || undefined },
 			snils: data.doctorSnils,
 			position: data.doctorPosition,
 			positionCode: data.doctorPositionCode,

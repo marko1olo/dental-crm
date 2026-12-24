@@ -217,8 +217,8 @@ export function getCurrentCopilotUiContext(): CopilotUiContext {
 				const legacyApptName =
 					appt.patientName ||
 					(isPlainRecord(appt) ? readOptionalStringProp(appt, "patientName") : undefined);
-				const pLabel = lookedUpName || legacyApptName || (appt.patientId ? `#${appt.patientId.slice(0, 8)}` : "пациент");
-				return `${hhmm} ${pLabel} (${appt.status || "planned"})`;
+				const pLabel = lookedUpName || legacyApptName || (appt.patientId ? `#${appt.patientId.slice(0, 8)}` : "");
+				return `${hhmm}${pLabel ? ` ${pLabel}` : ""} (${appt.status || "planned"})`;
 			});
 			todayScheduleSummary = `Сегодня (${todayDateKey}): ${todayItems.length} записей. Ближайшие: ${sample.join("; ")}`;
 		}

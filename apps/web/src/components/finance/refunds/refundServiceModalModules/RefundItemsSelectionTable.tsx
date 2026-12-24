@@ -91,8 +91,12 @@ export const RefundItemsSelectionTable: React.FC<RefundItemsSelectionTableProps>
 
 									<div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[var(--ink-muted,#64748b)] mt-1">
 										<span>Код: {srv.code || srv.code804n || "A16.07.002"}</span>
-										<span aria-hidden="true">•</span>
-										<span>Врач: {srv.doctorName || doctorName}</span>
+										{(srv.doctorName || doctorName).trim() ? (
+											<>
+												<span aria-hidden="true">•</span>
+												<span>Врач: {(srv.doctorName || doctorName).trim()}</span>
+											</>
+										) : null}
 										<span aria-hidden="true">•</span>
 										<span className="text-[var(--warning,#d97706)] font-medium">
 											Вычет з/п: -{itemClawback.toLocaleString("ru-RU")} ₽ ({srv.commissionPct ?? doctorCommissionPct}%)

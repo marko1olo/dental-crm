@@ -11,15 +11,22 @@ export function checkPatientAndClinicalRules(
 	hasDoctorSignature: boolean,
 	rules: SemanticValidationRuleResult[],
 ): void {
-	// 6. Patient SNILS & Polis OMS
+	// 6. Patient Full Name, SNILS & Polis OMS
+	const hasPatientFullName = Boolean(data.patientFullName && data.patientFullName.trim().length > 0);
 	const patSnilsRaw = normalizeSnils(data.patientSnils);
 	const isPatSnilsValid = isValidSnils(patSnilsRaw);
 	const hasPolis = Boolean(data.patientPolisOms && data.patientPolisOms.trim().length > 0);
 	rules.push({
-		id: "RULE_PATIENT_IDENTITY", name: "Идентификация пациента (СНИЛС / Полис ОМС)", category: "patient",
-		status: isPatSnilsValid || hasPolis ? "passed" : "failed",
-		message: isPatSnilsValid ? `СНИЛС пациента валиден: ${formatSnils(patSnilsRaw)}` : hasPolis ? `СНИЛС отсутствует, указан полис ОМС: ${data.patientPolisOms}` : "У пациента должен быть заполнен корректный СНИЛС или полис ОМС.",
-		details: `СНИЛС: ${patSnilsRaw || "нет"}, ОМС: ${data.patientPolisOms || "нет"}`, xpathOrOid: "ClinicalDocument/recordTarget/patientRole/id",
+		id: "RULE_PATIENT_IDENTITY", name: "Идентификация пациента (ФИО, СНИЛС / Полис ОМС)", category: "patient",
+		status: hasPatientFullName && (isPatSnilsValid || hasPolis) ? "passed" : "failed",
+		message: !hasPatientFullName
+			? "Не указано ФИО пациента."
+			: isPatSnilsValid
+				? `СНИЛС пациента валиден: ${formatSnils(patSnilsRaw)}`
+				: hasPolis
+					? `СНИЛС отсутствует, указан полис ОМС: ${data.patientPolisOms}`
+					: "У пациента должен быть заполнен корректный СНИЛС или полис ОМС.",
+		details: `ФИО: ${data.patientFullName?.trim() || "нет"}, СНИЛС: ${patSnilsRaw || "нет"}, ОМС: ${data.patientPolisOms || "нет"}`, xpathOrOid: "ClinicalDocument/recordTarget/patientRole/id",
 	});
 
 	// 7. Patient Birth Date & Gender

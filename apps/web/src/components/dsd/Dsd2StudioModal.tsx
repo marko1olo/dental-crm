@@ -149,7 +149,7 @@ export const Dsd2StudioModal: React.FC<Dsd2StudioModalProps> = ({
 	isOpen,
 	onClose,
 	patientId,
-	patientName = "Пациент",
+	patientName = "",
 	visitId,
 }) => {
 	const svgUid = useId().replace(/:/g, "");
@@ -426,7 +426,7 @@ export const Dsd2StudioModal: React.FC<Dsd2StudioModalProps> = ({
 			open={isOpen}
 			onClose={onClose}
 			title="Дизайн улыбки"
-			subtitle={`${patientName} · Цифровое моделирование и согласование`}
+			subtitle={[patientName.trim(), "Цифровое моделирование и согласование"].filter(Boolean).join(" · ")}
 			size="studio"
 			testId="dsd2-studio-modal"
 			initialFocus="surface"

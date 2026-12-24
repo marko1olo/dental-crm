@@ -188,10 +188,10 @@ export function buildAddendumConsentSummary(data: {
 	toothNumbers?: string;
 	uncoveredTemplateKeys?: string[];
 }): string {
-	const patient = data.patientName || "Пациент";
-	const doctor = data.doctorName || "Лечащий врач";
-	const clinic = data.clinicName || "ООО «Стоматологическая клиника ДЕНТЕ»";
-	const teeth = data.toothNumbers || "—";
+	const patient = data.patientName?.trim() || "—";
+	const doctor = data.doctorName?.trim() || "—";
+	const clinic = data.clinicName?.trim() || "—";
+	const teeth = data.toothNumbers?.trim() || "—";
 
 	return `ДОПОЛНИТЕЛЬНОЕ ИНФОРМИРОВАННОЕ ДОБРОВОЛЬНОЕ СОГЛАСИЕ
 (По клиническим показаниям)

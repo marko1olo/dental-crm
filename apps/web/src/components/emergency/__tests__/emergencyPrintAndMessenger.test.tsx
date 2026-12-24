@@ -102,7 +102,8 @@ describe("Wave 53: Interactive Print & Messenger Notice", () => {
 		assert.ok(!notice.includes("+7 (495) 123-45-67"));
 		assert.ok(!notice.includes("ул. Клиническая"));
 		assert.ok(notice.includes("[укажите адрес клиники]"));
-		assert.ok(notice.includes("Контактный телефон клиники для связи: не указан"));
+		assert.ok(notice.includes("Контактный телефон клиники для связи: —"));
+		assert.ok(!notice.includes("не указан"));
 
 		const cheatSheet = generateSmpDispatchCheatSheet({
 			clinicName: "",

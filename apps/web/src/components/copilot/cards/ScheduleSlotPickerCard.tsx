@@ -67,7 +67,7 @@ export const ScheduleSlotPickerCard: React.FC<ScheduleSlotPickerCardProps> = ({
 					</div>
 					<div>
 						<div className="copilot-sp-doctor-name">
-							{data.doctorName || "Врач клиники"}
+							{data.doctorName?.trim() || "—"}
 						</div>
 						<div className="copilot-sp-doctor-meta">
 							{data.doctorSpecialty && <span>{data.doctorSpecialty}</span>}

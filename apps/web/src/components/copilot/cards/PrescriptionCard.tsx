@@ -87,12 +87,12 @@ export const PrescriptionCard: React.FC<PrescriptionCardProps> = ({
       <div className="copilot-rx-meta-grid">
         <div className="copilot-rx-meta-col">
           <span className="copilot-rx-meta-label">Пациент</span>
-          <span className="copilot-rx-meta-val">{prescription.patientName}</span>
+          <span className="copilot-rx-meta-val">{prescription.patientName.trim() || "—"}</span>
           {prescription.patientBirthDate && <span className="text-[11px] text-[var(--muted)]">Дата рожд.: {prescription.patientBirthDate}</span>}
         </div>
         <div className="copilot-rx-meta-col">
           <span className="copilot-rx-meta-label">Врач</span>
-          <span className="copilot-rx-meta-val">{prescription.doctorName}</span>
+          <span className="copilot-rx-meta-val">{prescription.doctorName.trim() || "—"}</span>
           {prescription.doctorSpecialty && <span className="text-[11px] text-[var(--muted)]">{prescription.doctorSpecialty}</span>}
         </div>
       </div>

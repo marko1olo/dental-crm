@@ -23,7 +23,7 @@ export const RefundServiceModal: React.FC<RefundServiceModalProps> = (props) => 
 		onClose,
 		invoiceNumber,
 		patientName,
-		doctorName = "Лечащий врач",
+		doctorName = "",
 		doctorCommissionPct = 0,
 	} = props;
 	const controller = useRefundServiceModalController(props);
@@ -33,7 +33,7 @@ export const RefundServiceModal: React.FC<RefundServiceModalProps> = (props) => 
 			open={isOpen}
 			onClose={onClose}
 			title="Оформление частичного возврата"
-			subtitle={`Счёт: ${invoiceNumber} · Пациент: ${patientName}`}
+			subtitle={[invoiceNumber ? `Счёт: ${invoiceNumber}` : null, patientName?.trim() ? `Пациент: ${patientName.trim()}` : null].filter(Boolean).join(" · ")}
 			size="lg"
 			mobilePresentation="bottom-sheet"
 			testId="refund-service-modal"

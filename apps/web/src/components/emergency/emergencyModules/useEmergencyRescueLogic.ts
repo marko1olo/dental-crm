@@ -15,7 +15,7 @@ import { useEmergencyCprMetronome } from './useEmergencyCprMetronome';
 export function useEmergencyRescueLogic(props: EmergencyRescueModalProps) {
 	const {
 		isOpen,
-		initialPatientName = 'Пациент',
+		initialPatientName = '',
 		initialPatientAgeYears = 38,
 		initialPatientWeightKg = 75,
 		initialPatientGender = 'male',
@@ -55,7 +55,7 @@ export function useEmergencyRescueLogic(props: EmergencyRescueModalProps) {
 		intercomCode: props.intercomCode,
 		doctorFullName: doctorFullName || 'Лечащий врач-стоматолог',
 		assistantFullName: assistantFullName || 'Ассистент врача',
-		patientFullName: initialPatientName || 'Пациент',
+		patientFullName: (initialPatientName ?? '').trim(),
 		patientAgeYears,
 		patientWeightKg,
 		patientGender: initialPatientGender || 'male',

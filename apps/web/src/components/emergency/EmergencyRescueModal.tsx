@@ -130,7 +130,7 @@ export function EmergencyRescueModal(props: EmergencyRescueModalProps): React.Re
 			clinicAddress: resolvedClinicAddress,
 			clinicPhone: resolvedClinicPhone,
 			cabinetNumber: cabinetNumber || '1',
-			patientName: initialPatientName || 'Пациент',
+			patientName: (initialPatientName ?? '').trim(),
 			scenarioTitleRu: logic.activeScenario.nameRu,
 			doctorFullName: resolvedDoctorFullName
 		});

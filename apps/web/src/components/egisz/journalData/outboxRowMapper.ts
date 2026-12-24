@@ -261,8 +261,8 @@ export function mapOutboxRowToRemdRecord(raw: unknown, clinicFallback?: unknown)
 	const rawDoctor = readObj(item, "doctor");
 	const rawClinic = readObj(item, "clinic");
 
-	const patientName = readStr(item, "patientFullName") || readStr(rawPatient, "fullName") || readStr(item, "patientName") || "Пациент";
-	const doctorName = readStr(item, "doctorFullName") || readStr(rawDoctor, "fullName") || readStr(item, "doctorName") || "Врач";
+	const patientName = readStr(item, "patientFullName") || readStr(rawPatient, "fullName") || readStr(item, "patientName") || "";
+	const doctorName = readStr(item, "doctorFullName") || readStr(rawDoctor, "fullName") || readStr(item, "doctorName") || "";
 	const id = String(item.id || `REMD-${Date.now()}`);
 	const docTypeCode = parseJournalDocTypeCode(item.docTypeCode || item.docTypeNsiCode || item.docType || "108");
 
@@ -327,7 +327,7 @@ export function mapOutboxRowToRemdRecord(raw: unknown, clinicFallback?: unknown)
 	if (!moSignature && item.moSignaturePkcs7) {
 		moSignature = {
 			signatureBase64: String(item.moSignaturePkcs7), certificateSerialNumber: String(item.moCertSerial || ""),
-			certificateSubject: String(item.moCertSubject || "Клиника"), signedAt: String(item.moSignedAt || new Date().toISOString()),
+			certificateSubject: String(item.moCertSubject || rawClinic.name || clinicObj.clinicName || ""), signedAt: String(item.moSignedAt || new Date().toISOString()),
 			algorithmOid: "1.2.643.7.1.1.1.1", digestAlgorithmOid: "1.2.643.7.1.1.2.2",
 		};
 	}

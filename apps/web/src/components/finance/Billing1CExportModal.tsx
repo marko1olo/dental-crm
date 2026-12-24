@@ -16,13 +16,13 @@ import { OneCExportFooter } from "./one-c/OneCExportFooter";
 export type { Billing1CExportModalProps };
 
 export function Billing1CExportModal(props: Billing1CExportModalProps): React.ReactElement | null {
-	const patientName = props.patientName || "Пациент";
+	const patientName = (props.patientName ?? "").trim();
 	const patientId = (props.patientId ?? "").trim();
 	const clinicName = props.clinicName?.trim() || "";
 	const clinicInn = props.clinicInn || "";
 	const clinicKpp = props.clinicKpp?.trim() || "";
 	const contractNumber = props.contractNumber || "Д-2026/01";
-	const doctorName = props.doctorName || "Врач стоматолог";
+	const doctorName = (props.doctorName ?? "").trim();
 
 	const state = useOneCExportModalState({
 		isOpen: props.isOpen,
@@ -51,7 +51,7 @@ export function Billing1CExportModal(props: Billing1CExportModalProps): React.Re
 			open={props.isOpen}
 			onClose={props.onClose}
 			title="1С:Предприятие 8.3 / Экспорт в CommerceML 2.09"
-			subtitle={`Пациент: ${patientName} · Итого: ${state.calculatedTotalRub.toLocaleString("ru-RU")} ₽`}
+			subtitle={[patientName ? `Пациент: ${patientName}` : null, `Итого: ${state.calculatedTotalRub.toLocaleString("ru-RU")} ₽`].filter(Boolean).join(" · ")}
 			size="xl"
 			testId="billing-1c-export-modal"
 			footer={

@@ -39,16 +39,18 @@ export function formatEmergencyRelativeNotice(
 	const clinicHeader = clinicNameTrimmed ? `клиника «${clinicNameTrimmed}»` : 'Стоматологическая клиника';
 	const clinicAddressDisplay = params.clinicAddress.trim() || '[укажите адрес клиники]';
 	const cabinetDisplay = params.cabinetNumber.trim() || '1';
-	const clinicPhoneDisplay = params.clinicPhone.trim() || 'не указан';
+	const clinicPhoneTrimmed = params.clinicPhone.trim();
+	const patientNameDisplay = params.patientName.trim() || '—';
+	const doctorDisplay = params.doctorFullName.trim();
 
 	return `Экстренное медицинское извещение (${clinicHeader}):\n` +
-		`Пациент: ${params.patientName}\n` +
+		`Пациент: ${patientNameDisplay}\n` +
 		`Клиническое состояние: ${params.scenarioTitleRu}\n` +
 		`Оказана неотложная медицинская помощь врачебной бригадой клиники по стандарту Минздрава РФ.\n` +
 		`Вызвана бригада скорой медицинской помощи (СМП 112).\n` +
 		`Адрес нахождения пациента: ${clinicAddressDisplay}, кабинет ${cabinetDisplay}.\n` +
-		`Лечащий врач: ${params.doctorFullName}.\n` +
-		`Контактный телефон клиники для связи: ${clinicPhoneDisplay}.`;
+		(doctorDisplay ? `Лечащий врач: ${doctorDisplay}.\n` : '') +
+		`Контактный телефон клиники для связи: ${clinicPhoneTrimmed ? `${clinicPhoneTrimmed}.` : '—'}`;
 }
 
 export interface EmergencyRescueModalProps {

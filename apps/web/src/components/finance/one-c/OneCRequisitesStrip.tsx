@@ -87,7 +87,7 @@ export const OneCRequisitesStrip: React.FC<OneCRequisitesStripProps> = ({
 				</span>
 				<span className="text-[var(--muted,#64748b)]/60">•</span>
 				<span className="text-[var(--muted,#64748b)] whitespace-nowrap">
-					Врач: <strong className="text-[var(--ink,#0f172a)] font-semibold">{customDoctorName || "Не указан"}</strong>
+					Врач: <strong className="text-[var(--ink,#0f172a)] font-semibold">{customDoctorName.trim() || "—"}</strong>
 				</span>
 			</div>
 			<DenteButton type="button" variant="ghost" size="sm" onClick={() => setIsEditingRequisites(true)} className="shrink-0 ml-2">

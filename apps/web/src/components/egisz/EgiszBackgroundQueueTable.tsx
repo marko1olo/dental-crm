@@ -20,7 +20,7 @@ type RemdQueueRecordView = RemdDocumentRecord & {
 const getDocTitle = (r: RemdQueueRecordView): string =>
 	r.docTitle || r.docTypeName || `СЭМД ${r.semdDocCode || r.docTypeCode || "105"}`;
 const getPatientName = (r: RemdQueueRecordView): string =>
-	r.patientFullName || r.patient?.fullName || "Пациент";
+	r.patientFullName?.trim() || r.patient?.fullName?.trim() || "—";
 
 export const EgiszBackgroundQueueTable: React.FC<EgiszBackgroundQueueTableProps> = ({
 	records,

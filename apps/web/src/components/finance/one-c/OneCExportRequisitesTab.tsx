@@ -60,12 +60,12 @@ export const OneCExportRequisitesTab: React.FC<OneCExportRequisitesTabProps> = (
 				</h4>
 				<div>
 					<label className="text-[11px] font-semibold text-[var(--muted,#64748b)] block">ФИО Пациента:</label>
-					<p className="font-bold text-[var(--ink,#0f172a)] mt-0.5">{patientName}</p>
+					<p className="font-bold text-[var(--ink,#0f172a)] mt-0.5">{patientName.trim() || "—"}</p>
 				</div>
 				<div className="grid grid-cols-2 gap-2">
 					<div>
 						<label className="text-[11px] font-semibold text-[var(--muted,#64748b)] block">Телефон:</label>
-						<p className="font-mono text-[var(--ink,#0f172a)] mt-0.5">{patientPhone || "Не указан"}</p>
+						<p className="font-mono text-[var(--ink,#0f172a)] mt-0.5">{patientPhone.trim() || "—"}</p>
 					</div>
 					<div>
 						<label className="text-[11px] font-semibold text-[var(--muted,#64748b)] block">ИНН пациента:</label>

@@ -46,7 +46,7 @@ export const OneCExportHeader: React.FC<OneCExportHeaderProps> = ({
 			/>
 
 			<div className="flex items-center gap-2 text-xs text-[var(--ink-muted)] flex-wrap">
-				<span>Пациент: <strong className="text-[var(--ink)]">{patientName}</strong></span>
+				<span>Пациент: <strong className="text-[var(--ink)]">{patientName.trim() || "—"}</strong></span>
 				<span aria-hidden="true">·</span>
 				<span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
 					{formatMoney(calculatedTotalRub)}

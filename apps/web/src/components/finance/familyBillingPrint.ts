@@ -204,10 +204,10 @@ export interface PrintFamilyLedgerOptions {
 	}[];
 }
 
-export function printFamilyLedgerStatement(options: PrintFamilyLedgerOptions): void {
+export function buildFamilyLedgerStatementHtml(options: PrintFamilyLedgerOptions): string {
 	const { clinicName, familyGroupName, headFullName, currentBalanceRub, entries } = options;
 
-	const html = `
+	return `
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -238,7 +238,7 @@ export function printFamilyLedgerStatement(options: PrintFamilyLedgerOptions): v
 	<div class="summary-box">
 		<div>
 			<strong>Семейная группа:</strong> ${familyGroupName}<br>
-			<strong>Глава семьи (ответственный):</strong> ${headFullName || "Не указан"}
+			<strong>Глава семьи (ответственный):</strong> ${headFullName.trim() || "—"}
 		</div>
 		<div style="text-align: right;">
 			<strong>Текущий доступный баланс:</strong><br>
@@ -308,6 +308,10 @@ export function printFamilyLedgerStatement(options: PrintFamilyLedgerOptions): v
 </body>
 </html>
 	`;
+}
+
+export function printFamilyLedgerStatement(options: PrintFamilyLedgerOptions): void {
+	const html = buildFamilyLedgerStatementHtml(options);
 
 	DentePrintEngine.printHtml(html, {
 		iframeId: "dente-family-ledger-print-iframe",

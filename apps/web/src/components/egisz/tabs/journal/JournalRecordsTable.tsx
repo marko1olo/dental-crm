@@ -70,8 +70,8 @@ export const JournalRecordsTable: React.FC<JournalRecordsTableProps> = ({
 					className="!h-auto !px-1 !py-0.5 !justify-start !text-left w-full min-w-0"
 				>
 					<div className="min-w-0 text-left">
-						<div className="truncate font-medium text-[var(--ink)]" title={rec.patient.fullName}>
-							{rec.patient.fullName}
+						<div className="truncate font-medium text-[var(--ink)]" title={rec.patient.fullName || "—"}>
+							{rec.patient.fullName || "—"}
 						</div>
 						{rec.patient.snils ? (
 							<div className="truncate font-mono text-xs text-[var(--ink-muted)]" title={rec.patient.snils}>
@@ -87,8 +87,8 @@ export const JournalRecordsTable: React.FC<JournalRecordsTableProps> = ({
 			header: "Врач",
 			render: (rec) => (
 				<div className="min-w-0">
-					<div className="truncate text-[var(--ink)]" title={rec.doctor.fullName}>
-						{rec.doctor.fullName}
+					<div className="truncate text-[var(--ink)]" title={rec.doctor.fullName || "—"}>
+						{rec.doctor.fullName || "—"}
 					</div>
 					<div className="truncate text-xs text-[var(--ink-muted)]" title={rec.doctor.position}>
 						{rec.doctor.position}

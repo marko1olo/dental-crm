@@ -51,7 +51,7 @@ export const CopilotVoiceStenographer: React.FC<CopilotVoiceStenographerProps> =
   embedded = false,
   patientId,
   activeTooth = null,
-  patientName = "Пациент",
+  patientName = "",
   initialTranscript = "",
   onClose,
   onApplySoap,
@@ -231,11 +231,13 @@ export const CopilotVoiceStenographer: React.FC<CopilotVoiceStenographerProps> =
           <div>
             <h3 className="copilot-stenographer-title">Голосовой стенограф приёма</h3>
             <p className="copilot-stenographer-subtitle">
-              {patientName} {activeTooth ? `• Зуб ${activeTooth}` : ""}
-              {" • "}
-              {activeAudioMode === "browser_speech" || (speechHealth.checked && !speechHealth.cloudReady)
-                ? "Локальная диктовка"
-                : "Диктовка готова"}
+              {[
+                patientName.trim(),
+                activeTooth ? `Зуб ${activeTooth}` : "",
+                activeAudioMode === "browser_speech" || (speechHealth.checked && !speechHealth.cloudReady)
+                  ? "Локальная диктовка"
+                  : "Диктовка готова",
+              ].filter(Boolean).join(" • ")}
             </p>
           </div>
         </div>
