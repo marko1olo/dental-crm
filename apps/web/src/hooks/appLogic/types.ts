@@ -325,6 +325,8 @@ export interface SettingsAndIntegrationsLogicSlice {
 		outcome: CommunicationTaskOutcome,
 	) => Promise<void>;
 	createClinicalRuleFromSettings: () => Promise<void>;
+	toggleClinicalRule: (ruleId: string, active: boolean) => Promise<void>;
+	removeClinicalRule: (ruleId: string) => Promise<void>;
 	documentWorkflow: DocumentWorkflowReturn;
 	dicomWorkbenchModule: DicomWorkbenchReturn;
 	telegram: TelegramModuleReturn;

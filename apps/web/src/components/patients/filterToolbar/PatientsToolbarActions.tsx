@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Filter, Plus, RotateCcw, SlidersHorizontal, UserX } from "lucide-react";
+import { Check, ChevronDown, Download, Filter, Plus, RotateCcw, SlidersHorizontal, UserX } from "lucide-react";
+import { exportPatientsStream } from "../../../services/patientsApi";
+import { clientLogger } from "../../../services/logging/clientLogger";
+import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
 
 export interface PatientsToolbarActionsProps {
@@ -20,7 +23,44 @@ export const PatientsToolbarActions: React.FC<PatientsToolbarActionsProps> = ({
 	onOpenCreatePatient,
 }) => {
 	const [isFiltersOpen, setIsFiltersOpen] = useState(false);
+	const [isExportingCsv, setIsExportingCsv] = useState(false);
 	const menuRef = useRef<HTMLDivElement | null>(null);
+
+	const handleExportPatientsCsv = async () => {
+		if (isExportingCsv) return;
+		setIsExportingCsv(true);
+		let objectUrl: string | null = null;
+		try {
+			const exported = await exportPatientsStream("csv");
+			const blob = await exported.response.blob();
+			if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+				objectUrl = URL.createObjectURL(blob);
+				const anchor = document.createElement("a");
+				anchor.href = objectUrl;
+				anchor.download = exported.filename || "patients-export.csv";
+				anchor.style.display = "none";
+				document.body.appendChild(anchor);
+				anchor.click();
+				document.body.removeChild(anchor);
+			}
+			showToast("Список пациентов выгружен в CSV", "success");
+		} catch (err: unknown) {
+			clientLogger.warn("[PatientsToolbarActions] Ошибка экспорта пациентов в CSV", err, {
+				module: "PatientsToolbarActions",
+			});
+			showToast(
+				err instanceof Error
+					? err.message
+					: "Не удалось выгрузить список пациентов — проверьте связь и повторите попытку",
+				"error",
+			);
+		} finally {
+			if (objectUrl && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+				URL.revokeObjectURL(objectUrl);
+			}
+			setIsExportingCsv(false);
+		}
+	};
 
 	useEffect(() => {
 		if (!isFiltersOpen) return;
@@ -119,6 +159,24 @@ export const PatientsToolbarActions: React.FC<PatientsToolbarActionsProps> = ({
 								<UserX size={14} aria-hidden="true" className="shrink-0" />
 								<span>{isLoadingLost ? "Загружаем список" : "Потерянные пациенты"}</span>
 							</span>
+						</DenteButton>
+
+						<div className="h-px bg-[var(--line-subtle)] my-0.5" />
+
+						<DenteButton
+							type="button"
+							variant="ghost"
+							role="menuitem"
+							data-testid="btn-export-patients-csv"
+							disabled={isExportingCsv}
+							onClick={() => {
+								setIsFiltersOpen(false);
+								void handleExportPatientsCsv();
+							}}
+							className="w-full justify-start px-2.5 text-xs font-medium gap-2 text-left"
+							leftIcon={<Download size={14} aria-hidden="true" className="shrink-0 text-[var(--muted)]" />}
+						>
+							<span>{isExportingCsv ? "Выгружаем CSV" : "Скачать список (CSV)"}</span>
 						</DenteButton>
 					</div>
 				)}

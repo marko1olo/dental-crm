@@ -1,4 +1,4 @@
-import { AlertOctagon, HeartPulse, ShieldCheck } from "lucide-react";
+import { HeartPulse, ShieldAlert, ShieldCheck } from "lucide-react";
 import React, { useCallback } from "react";
 import type { PatientCoreDraft } from "../../../AppConstants";
 import { showToast } from "../../GlobalToast";
@@ -39,19 +39,14 @@ export function MobilePatientSafetyAlertsSection({
 		<div className="px-3.5 pt-1.5 flex flex-col gap-1.5" data-testid="mobile-safety-alerts-section">
 			{allergyText ? (
 				<div
-					className="p-3 rounded-xl bg-[var(--danger-soft)] border border-[var(--danger)]/30 text-[var(--ink)] flex items-start gap-2.5 shadow-2xs"
-					role="alert"
+					className="inline-flex w-fit max-w-full items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--paper-soft)] border border-[var(--line)] text-xs text-[var(--ink-secondary)]"
 					data-testid="mobile-allergy-alert"
+					title={`Аллергия: ${allergyText}`}
 				>
-					<AlertOctagon size={18} className="text-[var(--danger)] shrink-0 mt-0.5" />
-					<div className="flex-1 min-w-0">
-						<div className="text-xs font-semibold text-[var(--danger)]">
-							Аллергический статус:
-						</div>
-						<div className="text-xs font-bold text-[var(--ink)] break-words mt-0.5">
-							{allergyText}
-						</div>
-					</div>
+					<ShieldAlert size={13} className="shrink-0 text-rose-500/80 dark:text-rose-400/80" aria-hidden="true" />
+					<span className="font-medium break-words leading-snug">
+						Аллергия: {allergyText}
+					</span>
 				</div>
 			) : null}
 

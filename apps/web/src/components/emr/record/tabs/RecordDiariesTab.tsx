@@ -33,10 +33,13 @@ import { useAppStore } from "../../../../store/appStore";
 import { reviseDiaryEntryApi } from "../../../../services/emrApi";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { DiaryRevisionHistoryPanel } from "../../../../features/medlegal/chairside/DiaryRevisionHistoryPanel";
+import { EmrCatalogPickerPanel } from "./EmrCatalogPickerPanel";
+import { RecordAnesthesiaLogStrip } from "./RecordAnesthesiaLogStrip";
 import { RecordNewDiaryInlineForm } from "./RecordNewDiaryInlineForm";
 
 export interface RecordDiariesTabProps {
 	readonly formData: MedicalRecordData;
+	readonly patientId?: string | null | undefined;
 	readonly activeTooth?: number | string | null | undefined;
 	readonly clinicTimezone?: string | undefined;
 	readonly onOpenProtocolGenerator?: (() => void) | undefined;
@@ -52,6 +55,7 @@ const COMMON_TEETH = [11, 21, 16, 26, 36, 46, 14, 24] as const;
 export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 	function RecordDiariesTab({
 		formData,
+		patientId,
 		activeTooth,
 		clinicTimezone,
 		onOpenProtocolGenerator,
@@ -455,8 +459,43 @@ ${diary.anesthesiaDetails ? `Анестезия: ${diary.anesthesiaDetails}\n` :
 								onClear={handleClearDraft}
 								onSave={handleSaveNewDiary}
 							/>
+
+							<EmrCatalogPickerPanel
+								onSelectMkb={(code, title) => {
+									setIcd10Code(code);
+									setDiagnosisText(title);
+									triggerAutosave({
+										subjective,
+										objective,
+										diagnosisText: title,
+										icd10Code: code,
+										protocol,
+										anesthesia,
+										materials,
+										selectedTooth,
+									});
+								}}
+								onSelectDefect={(defectTitle) => {
+									const nextObj = objective.trim()
+										? `${objective.trim()}; ${defectTitle}`
+										: defectTitle;
+									setObjective(nextObj);
+									triggerAutosave({
+										subjective,
+										objective: nextObj,
+										diagnosisText,
+										icd10Code,
+										protocol,
+										anesthesia,
+										materials,
+										selectedTooth,
+									});
+								}}
+							/>
 						</div>
 					)}
+
+					<RecordAnesthesiaLogStrip patientId={patientId} />
 
 					{/* Список уже существующих записей визитов */}
 					{formData.visitDiaries.map((diary, index) => (

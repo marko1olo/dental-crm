@@ -139,6 +139,8 @@ export function useSettingsAndIntegrationsLogic({
 			completeCommunicationTask: clinicProfileAndRules.completeCommunicationTask,
 			createClinicalRuleFromSettings:
 				clinicProfileAndRules.createClinicalRuleFromSettings,
+			toggleClinicalRule: clinicProfileAndRules.toggleClinicalRule,
+			removeClinicalRule: clinicProfileAndRules.removeClinicalRule,
 			documentWorkflow,
 			dicomWorkbenchModule: imagingAndDicom.dicomWorkbenchModule,
 			telegram,
@@ -157,6 +159,8 @@ export function useSettingsAndIntegrationsLogic({
 			clinicProfileAndRules.analyzePricelist,
 			clinicProfileAndRules.completeCommunicationTask,
 			clinicProfileAndRules.createClinicalRuleFromSettings,
+			clinicProfileAndRules.toggleClinicalRule,
+			clinicProfileAndRules.removeClinicalRule,
 			documentWorkflow,
 			imagingAndDicom.dicomWorkbenchModule,
 			telegram,

@@ -26,6 +26,7 @@ import { showToast } from "../../../components/GlobalToast";
 import { getErrorStatus, isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { useClinicDomainInvalidation } from "../../../lib/query/index";
+import { deleteClinicalRuleApi, updateClinicalRuleApi } from "../../../services/emrApi";
 import { useAppStore } from "../../../store/appStore";
 import { useShallow } from "zustand/react/shallow";
 
@@ -436,11 +437,80 @@ export function useClinicProfileAndRulesLogic({
 		setNewRuleWarningText,
 	]);
 
+	const toggleClinicalRule = useCallback(
+		async (ruleId: string, active: boolean) => {
+			if (!ruleId.trim() || isClinicalRuleSaving) return;
+			setIsClinicalRuleSaving(true);
+			try {
+				await updateClinicalRuleApi(
+					ruleId,
+					{ active },
+					{ headers: auth.denteClinicalMutationHeaders() },
+				);
+				await invalidateDomains(["staffSettings", "visit", "bootstrap"]);
+				setError(null);
+				showToast(
+					active ? "Клиническое правило включено." : "Клиническое правило отключено.",
+					"success",
+				);
+			} catch (ruleError: unknown) {
+				showToast(
+					ruleError instanceof Error
+						? ruleError.message
+						: actionFailureToast("Не удалось обновить клиническое правило", getErrorStatus(ruleError)),
+					"error",
+				);
+				setError(
+					operatorWorkflowFailureMessage(
+						"Не удалось обновить клиническое правило",
+						ruleError,
+					),
+				);
+			} finally {
+				setIsClinicalRuleSaving(false);
+			}
+		},
+		[auth, invalidateDomains, isClinicalRuleSaving, setError, setIsClinicalRuleSaving],
+	);
+
+	const removeClinicalRule = useCallback(
+		async (ruleId: string) => {
+			if (!ruleId.trim() || isClinicalRuleSaving) return;
+			setIsClinicalRuleSaving(true);
+			try {
+				await deleteClinicalRuleApi(ruleId, {
+					headers: auth.denteClinicalMutationHeaders(),
+				});
+				await invalidateDomains(["staffSettings", "visit", "bootstrap"]);
+				setError(null);
+				showToast("Клиническое правило удалено.", "success");
+			} catch (ruleError: unknown) {
+				showToast(
+					ruleError instanceof Error
+						? ruleError.message
+						: actionFailureToast("Не удалось удалить клиническое правило", getErrorStatus(ruleError)),
+					"error",
+				);
+				setError(
+					operatorWorkflowFailureMessage(
+						"Не удалось удалить клиническое правило",
+						ruleError,
+					),
+				);
+			} finally {
+				setIsClinicalRuleSaving(false);
+			}
+		},
+		[auth, invalidateDomains, isClinicalRuleSaving, setError, setIsClinicalRuleSaving],
+	);
+
 	return {
 		saveClinicProfileFromDraft,
 		saveClinicProfileIfDirty,
 		analyzePricelist,
 		completeCommunicationTask,
 		createClinicalRuleFromSettings,
+		toggleClinicalRule,
+		removeClinicalRule,
 	};
 }

@@ -253,7 +253,7 @@ export const ContextualScreenHint: React.FC<ContextualScreenHintProps> = React.m
 			aria-label={spec.title}
 			data-testid={`contextual-screen-hint-${activeView}`}
 			data-hint-mode="in-flow"
-			className="mx-4 mt-2 mb-1 max-md:mx-3 max-md:mt-1.5 max-md:mb-1 shrink-0 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+			className="mx-4 mt-2 mb-1 max-md:hidden shrink-0 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2 flex flex-wrap items-center justify-between gap-2"
 		>
 			<div className="flex items-start gap-2 min-w-0 flex-1">
 				<Lightbulb className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" aria-hidden="true" />

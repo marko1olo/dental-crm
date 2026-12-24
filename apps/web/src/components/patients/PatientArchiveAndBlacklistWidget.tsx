@@ -49,7 +49,7 @@ export const PatientArchiveAndBlacklistWidget: React.FC<{
 								? "Запись на прием заблокирована во всех клиниках сети. Снимите блокировку, если причина больше не действует."
 								: panelStateText(BLACKLIST_SUBJECT, { phase: "empty" }).hint}
 						</p>
-						<div className="flex items-center space-x-2">
+						<div className="flex flex-wrap items-center gap-2">
 							<DenteButton
 								type="button"
 								variant="secondary"
@@ -79,6 +79,20 @@ export const PatientArchiveAndBlacklistWidget: React.FC<{
 										? "Восстановить из черного списка"
 										: "Добавить в черный список"}
 							</DenteButton>
+
+							{logic.isArchived && (
+								<DenteButton
+									type="button"
+									variant="secondary"
+									onClick={() => void logic.handleUnarchivePatient()}
+									disabled={logic.loading || logic.isUnarchiving}
+									data-testid="btn-unarchive-patient"
+									title="Вернуть карту пациента из архива"
+									className="px-4 min-h-[44px] sm:min-h-[32px] rounded-xl text-xs font-bold hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 hover:border-emerald-500 shadow-2xs"
+								>
+									{logic.isUnarchiving ? "Восстанавливаем" : "Восстановить из архива"}
+								</DenteButton>
+							)}
 						</div>
 
 						{logic.isBlacklisted && <EmergencyCareAlertBanner />}
@@ -96,6 +110,10 @@ export const PatientArchiveAndBlacklistWidget: React.FC<{
 					setModalIsBlacklisted={logic.setModalIsBlacklisted}
 					blacklistReason={logic.blacklistReason}
 					setBlacklistReason={logic.setBlacklistReason}
+					archiveCatalogReasons={logic.archiveCatalogReasons}
+					archiveReasonsLoading={logic.archiveReasonsLoading}
+					archiveReasonsError={logic.archiveReasonsError}
+					onRetryLoadReasons={() => void logic.loadArchiveCatalogReasons()}
 					isApplying={logic.isApplying}
 					onConfirm={logic.handleApplyStatus}
 					onCancel={() => logic.setConfirmModalOpen(false)}

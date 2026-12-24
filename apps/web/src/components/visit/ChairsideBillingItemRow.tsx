@@ -27,12 +27,16 @@ export interface ChairsideBillingItemRowProps {
 	onRemoveService: (id: string) => void;
 	onStornoService?: (item: VisitBillingServiceItem, materials: ServiceBomMaterial[]) => void;
 	onOpenMaterialDeduction?: (item: VisitBillingServiceItem) => void;
+	visitId?: string | undefined;
+	deductedConsumablesCount?: number | undefined;
+	onConsumablesDeducted?: (() => void) | undefined;
 	hasOverdraftWarning?: boolean;
 }
 
 export const ChairsideBillingItemRow: React.FC<ChairsideBillingItemRowProps> = ({
 	item, index, isWarranty100, readOnly = false, onToggleWarranty, onQuantityChange, onStepPrice,
-	onPriceChange, onRemoveService, onStornoService, onOpenMaterialDeduction, hasOverdraftWarning = false,
+	onPriceChange, onRemoveService, onStornoService, onOpenMaterialDeduction,
+	visitId, deductedConsumablesCount, onConsumablesDeducted, hasOverdraftWarning = false,
 }) => {
 	const rowGrossRub = item.unitPriceRub * item.quantity;
 	const isItemWarranty = item.isWarranty || isWarranty100;
@@ -96,7 +100,16 @@ export const ChairsideBillingItemRow: React.FC<ChairsideBillingItemRowProps> = (
 							</span>
 						)}
 					</div>
-					<ChairsideBomChips item={item} materials={bomMaterials} showOverdraft={showOverdraft} onOpenMaterialDeduction={onOpenMaterialDeduction} />
+					<ChairsideBomChips
+						item={item}
+						materials={bomMaterials}
+						showOverdraft={showOverdraft}
+						visitId={visitId}
+						deductedConsumablesCount={deductedConsumablesCount}
+						readOnly={readOnly}
+						onConsumablesDeducted={onConsumablesDeducted}
+						onOpenMaterialDeduction={onOpenMaterialDeduction}
+					/>
 				</div>
 
 				<div className="flex items-center gap-2 sm:gap-3 flex-wrap sm:flex-nowrap shrink-0 self-end sm:self-auto">

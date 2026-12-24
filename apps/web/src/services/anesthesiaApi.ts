@@ -8,6 +8,7 @@ import { HttpResponseError } from "../lib/apiResponseHandler";
 import { resolveApiUrl } from "../lib/resolveApiUrl";
 import {
 	buildClinicalMutationHeaders,
+	buildClinicalReadHeaders,
 	buildStandardReadErrorMessage,
 	ensureClinicalResponseOk,
 	readAndValidateJsonResponse,
@@ -78,10 +79,7 @@ export async function createAnesthesiaLogApi(
 	options?: ClinicalRequestOptions,
 ): Promise<void> {
 	const idempotencyKey = options?.idempotencyKey?.trim() || generateUuidV7();
-	const endpoint = patientId
-		? `/api/anesthesia/patients/${encodeURIComponent(patientId)}/logs`
-		: "/api/anesthesia/logs";
-	const res = await fetch(resolveApiUrl(endpoint), {
+	const requestInit: RequestInit = {
 		method: "POST",
 		headers: buildClinicalMutationHeaders(options?.headers, idempotencyKey),
 		credentials: options?.credentials ?? "include",
@@ -90,8 +88,79 @@ export async function createAnesthesiaLogApi(
 			idempotencyKey,
 		}),
 		...(options?.signal ? { signal: options.signal } : {}),
-	});
+	};
+	const res = patientId
+		? await fetch(
+				resolveApiUrl(`/api/anesthesia/patients/${encodeURIComponent(patientId)}/logs`),
+				requestInit,
+			)
+		: await fetch(resolveApiUrl("/api/anesthesia/logs"), requestInit);
 	await ensureClinicalResponseOk(res, "Не удалось сохранить запись об анестезии");
+}
+
+const anesthesiaLogRowSchema = z
+	.object({
+		id: z.string(),
+		drugBrandName: z.string().nullable().optional(),
+		drug: z.string().nullable().optional(),
+		carpulesAdministered: z.number().nullable().optional(),
+		createdAt: z.string().nullable().optional(),
+	})
+	.passthrough();
+
+const patientAnesthesiaLogsResponseSchema = z
+	.object({
+		logs: z.array(anesthesiaLogRowSchema).optional(),
+	})
+	.passthrough();
+
+export interface PatientAnesthesiaLogRow {
+	readonly id: string;
+	readonly drugBrandName: string;
+	readonly carpulesAdministered: number;
+	readonly createdAt: string;
+}
+
+export async function fetchPatientAnesthesiaLogsApi(
+	patientId: string,
+	options?: ClinicalRequestOptions,
+): Promise<PatientAnesthesiaLogRow[]> {
+	const trimmedId = patientId.trim();
+	if (!trimmedId) return [];
+	const res = await fetch(
+		resolveApiUrl(`/api/anesthesia/patients/${encodeURIComponent(trimmedId)}/logs`),
+		{
+			method: "GET",
+			headers: buildClinicalReadHeaders(options?.headers),
+			...(options?.credentials ? { credentials: options.credentials } : {}),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		patientAnesthesiaLogsResponseSchema,
+		"anesthesiaApi",
+		"загрузки журнала анестезии",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"загрузки журнала анестезии",
+				"Записи журнала анестезии не найдены.",
+			),
+	);
+	return (parsed.logs ?? []).map((entry) => ({
+		id: entry.id,
+		drugBrandName:
+			(entry.drugBrandName && entry.drugBrandName.trim()) ||
+			(entry.drug && entry.drug.trim()) ||
+			"Анестезия",
+		carpulesAdministered:
+			typeof entry.carpulesAdministered === "number" &&
+			Number.isFinite(entry.carpulesAdministered)
+				? entry.carpulesAdministered
+				: 1,
+		createdAt: entry.createdAt ?? "",
+	}));
 }
 
 const deleteAnesthesiaLogResponseSchema = z

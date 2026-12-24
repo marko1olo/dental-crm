@@ -31,6 +31,7 @@ export interface PatientRecallsHubTabRouterProps {
 	readonly onWhatsApp: (candidate: PatientRecallRecord) => void;
 	readonly onTelegram: (candidate: PatientRecallRecord) => void;
 	readonly onCopySms: (candidate: PatientRecallRecord) => void;
+	readonly onInviteCheckup?: ((candidate: PatientRecallRecord) => void) | undefined;
 	readonly onStatusUpdate: (candidateId: string, status: RecallContactStatus) => void;
 }
 
@@ -41,7 +42,7 @@ export const PatientRecallsHubTabRouter: React.FC<PatientRecallsHubTabRouterProp
 	selectedTaskCallType = "all", onSelectTaskCallType = () => {},
 	activeTaskCallScriptType = null, onToggleTaskCallScriptType = () => {},
 	searchQuery, onSearchChange,
-	onBook, onToggleScript, onTogglePreview, onWhatsApp, onTelegram, onCopySms, onStatusUpdate,
+	onBook, onToggleScript, onTogglePreview, onWhatsApp, onTelegram, onCopySms, onInviteCheckup, onStatusUpdate,
 }) => {
 	if (activeTab === "registry") {
 		return (
@@ -64,6 +65,7 @@ export const PatientRecallsHubTabRouter: React.FC<PatientRecallsHubTabRouterProp
 				onWhatsApp={onWhatsApp}
 				onTelegram={onTelegram}
 				onCopySms={onCopySms}
+				onInviteCheckup={onInviteCheckup}
 				onStatusUpdate={onStatusUpdate}
 			/>
 		);

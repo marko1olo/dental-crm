@@ -7,8 +7,12 @@
 
 import React from "react";
 import { Activity, Sparkles } from "lucide-react";
+import { fetchCatalogTeethApi } from "../../../../services/emrApi";
+import { clientLogger } from "../../../../services/logging/clientLogger";
 import { DenteButton, DenteSegmented, type DenteSegmentedOption } from "../../../ui";
 import type { MedicalRecordData } from "../../types/recordDataTypes";
+
+let cachedCatalogTeethCount: number | null = null;
 
 type EmrDentitionMode = "adult" | "pediatric" | "mixed";
 
@@ -44,6 +48,27 @@ export const RecordOdontogramTab: React.FC<RecordOdontogramTabProps> = React.mem
 		const [dentitionMode, setDentitionMode] = React.useState<
 			"adult" | "pediatric" | "mixed"
 		>(hasPediatricTeeth ? "pediatric" : "adult");
+		const [catalogTeethCount, setCatalogTeethCount] = React.useState<number | null>(
+			cachedCatalogTeethCount,
+		);
+
+		React.useEffect(() => {
+			if (cachedCatalogTeethCount !== null) return;
+			const controller = new AbortController();
+			void fetchCatalogTeethApi({ signal: controller.signal })
+				.then((catalog) => {
+					if (controller.signal.aborted) return;
+					cachedCatalogTeethCount = catalog.count;
+					setCatalogTeethCount(catalog.count);
+				})
+				.catch((err: unknown) => {
+					if (err instanceof DOMException && err.name === "AbortError") return;
+					clientLogger.debug("[RecordOdontogramTab] Не удалось загрузить справочник зубов FDI", err, {
+						module: "RecordOdontogramTab",
+					});
+				});
+			return () => controller.abort();
+		}, []);
 
 		React.useEffect(() => {
 			if (hasPediatricTeeth && dentitionMode === "adult") {
@@ -111,6 +136,11 @@ export const RecordOdontogramTab: React.FC<RecordOdontogramTabProps> = React.mem
 								: dentitionMode === "mixed"
 									? "Зубная формула сменного прикуса (FDI 11–85) · Wheeler 2.5D:"
 									: "Зубная формула постоянного прикуса (FDI 11–48) · Wheeler 2.5D:"}
+							{catalogTeethCount !== null && (
+								<span className="ml-1.5 text-[11px] font-normal text-[var(--muted)]">
+									(справочник: {catalogTeethCount})
+								</span>
+							)}
 						</div>
 						<DenteSegmented<EmrDentitionMode>
 							options={EMR_DENTITION_OPTIONS}

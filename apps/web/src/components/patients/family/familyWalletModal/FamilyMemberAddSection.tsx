@@ -6,7 +6,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { Plus, UserPlus, Users, Search, Check, X } from "lucide-react";
-import { searchPatientsList } from "../../../../services/patientsApi";
+import { searchPatientsList, type FamilyGroupListItem } from "../../../../services/patientsApi";
 import { DenteButton, DenteCheckbox, DenteInput } from "../../../ui";
 import { logger } from "../../../../utils/logger";
 import { showToast } from "../../../GlobalToast";
@@ -23,6 +23,8 @@ export interface FamilyMemberAddSectionProps {
 	readonly currentPatientName?: string | null | undefined;
 	readonly existingMemberIds: readonly string[];
 	readonly onCreateFamilyGroup?: ((name: string) => Promise<void>) | undefined;
+	readonly onSearchFamilyGroups?: ((search?: string) => Promise<FamilyGroupListItem[]>) | undefined;
+	readonly onJoinFamilyGroup?: ((familyGroupId: string) => Promise<void>) | undefined;
 	readonly onAddMember?: ((targetPatientId: string, canSpend: boolean) => Promise<void>) | undefined;
 }
 
@@ -33,10 +35,15 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 		currentPatientName,
 		existingMemberIds,
 		onCreateFamilyGroup,
+		onSearchFamilyGroups,
+		onJoinFamilyGroup,
 		onAddMember,
 	}) {
 		const [isOpen, setIsOpen] = useState(false);
 		const [groupName, setGroupName] = useState("");
+		const [groupSearchQuery, setGroupSearchQuery] = useState("");
+		const [existingGroups, setExistingGroups] = useState<FamilyGroupListItem[]>([]);
+		const [isSearchingGroups, setIsSearchingGroups] = useState(false);
 		const [searchQuery, setSearchQuery] = useState("");
 		const [searchResults, setSearchResults] = useState<PatientSearchResult[]>([]);
 		const [selectedPatient, setSelectedPatient] = useState<PatientSearchResult | null>(null);
@@ -117,8 +124,8 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 
 		if (!familyGroupId) {
 			return (
-				<div className="p-4 rounded-xl border border-dashed border-[var(--line)] bg-[var(--paper-soft)]/50 flex flex-col gap-3">
-					<div className="flex items-start gap-3">
+				<div className="p-3 sm:p-4 rounded-xl border border-dashed border-[var(--line)] bg-[var(--paper-soft)]/50 flex flex-col gap-2.5 sm:gap-3">
+					<div className="flex items-start gap-2.5 sm:gap-3">
 						<div className="w-8 h-8 rounded-lg bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center shrink-0">
 							<Users className="w-4 h-4" />
 						</div>
@@ -126,13 +133,13 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 							<h4 className="text-xs font-bold text-[var(--ink)] leading-snug">
 								Создать семейный кошелёк
 							</h4>
-							<p className="text-[11px] text-[var(--muted)] leading-relaxed mt-0.5">
-								Объедините балансы родственников для оплаты лечения со скидкой и совместного списания.
+							<p className="text-[11px] text-[var(--muted)] leading-snug mt-0.5">
+								Объедините балансы родственников для совместной оплаты лечения.
 							</p>
 						</div>
 					</div>
 
-					<form onSubmit={handleCreateGroup} className="flex flex-col sm:flex-row gap-2 mt-1">
+					<form onSubmit={handleCreateGroup} className="flex flex-col sm:flex-row gap-2">
 						<DenteInput
 							type="text"
 							value={groupName}
@@ -153,6 +160,65 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 							<span>Создать семью</span>
 						</DenteButton>
 					</form>
+
+					{onSearchFamilyGroups && onJoinFamilyGroup && (
+						<div className="pt-2 border-t border-[var(--line-subtle)] flex flex-col gap-2">
+							<div className="flex flex-row items-center gap-2">
+								<DenteInput
+									type="text"
+									value={groupSearchQuery}
+									onChange={(e) => setGroupSearchQuery(e.target.value)}
+									placeholder="Название семьи"
+									containerClassName="flex-1 min-w-0"
+									leftIcon={<Search className="w-3.5 h-3.5" />}
+									data-testid="input-search-existing-family-groups"
+								/>
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="sm"
+									disabled={isSearchingGroups}
+									className="shrink-0"
+									onClick={() => {
+										setIsSearchingGroups(true);
+										void onSearchFamilyGroups(groupSearchQuery)
+											.then((items) => setExistingGroups(items))
+											.finally(() => setIsSearchingGroups(false));
+									}}
+									data-testid="btn-search-existing-family-groups"
+								>
+									{isSearchingGroups ? "Ищем" : "Найти"}
+								</DenteButton>
+							</div>
+							{existingGroups.length > 0 && (
+								<div className="max-h-36 overflow-y-auto rounded-lg border border-[var(--line)] bg-[var(--paper)] divide-y divide-[var(--line)]">
+									{existingGroups.map((group) => (
+										<div
+											key={group.id}
+											className="flex items-center justify-between gap-2 px-2.5 py-2 text-xs"
+										>
+											<span className="font-semibold text-[var(--ink)] truncate">
+												{group.name}
+											</span>
+											<DenteButton
+												type="button"
+												variant="secondary"
+												size="sm"
+												disabled={isSubmitting}
+												onClick={() => {
+													setIsSubmitting(true);
+													void onJoinFamilyGroup(group.id).finally(() => setIsSubmitting(false));
+												}}
+												data-testid={`btn-join-family-group-${group.id}`}
+											>
+												Присоединить
+											</DenteButton>
+										</div>
+									))}
+								</div>
+							)}
+						</div>
+					)}
 				</div>
 			);
 		}

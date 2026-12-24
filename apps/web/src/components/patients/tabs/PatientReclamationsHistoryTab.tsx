@@ -5,16 +5,19 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
-import { AlertCircle, AlertTriangle, CheckCircle2, FileText, Plus, RefreshCw, ShieldAlert, ShieldCheck, Wrench, X } from "lucide-react";
+import { AlertCircle, AlertTriangle, CheckCircle2, FileText, Plus, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, Trash2, Wrench, X } from "lucide-react";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import {
 	createPatientReclamationApi,
+	deletePatientReclamationApi,
 	fetchPatientReclamationsApi,
+	updatePatientReclamationStatusApi,
 } from "../../../services/patientsApi";
 import { showToast } from "../../GlobalToast";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { ReclamationMedLegalActions } from "../../../features/medlegal/patient/ReclamationMedLegalActions";
 import { DenteButton, DenteInput, DenteSelect, DenteTextarea } from "../../ui";
+import { PatientCardTicketsSection } from "./PatientCardTicketsSection";
 
 export interface PatientReclamationRecord {
 	readonly id: string;
@@ -77,6 +80,7 @@ export interface PatientReclamationsHistoryTabProps {
 	readonly doctorId?: string | null | undefined;
 	readonly doctorName?: string | null | undefined;
 	readonly onOpenWarrantyPassport?: (() => void) | undefined;
+	readonly ctaVariant?: "primary" | "secondary" | undefined;
 }
 
 export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryTabProps> = React.memo(
@@ -86,6 +90,7 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 		doctorId,
 		doctorName,
 		onOpenWarrantyPassport,
+		ctaVariant = "primary",
 	}) {
 		const [reclamations, setReclamations] = useState<PatientReclamationRecord[]>([]);
 		const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -97,6 +102,8 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 		const [toothNumber, setToothNumber] = useState<string>("");
 		const [defectType, setDefectType] = useState<string>("Скол пломбы / реставрации");
 		const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+		const [busyReclamationId, setBusyReclamationId] = useState<string | null>(null);
+		const [confirmDeleteReclamationId, setConfirmDeleteReclamationId] = useState<string | null>(null);
 
 		const fetchReclamations = useCallback(async () => {
 			if (!patientId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(patientId)) {
@@ -182,6 +189,57 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 			}
 		};
 
+		const handleToggleReclamationStatus = async (rec: PatientReclamationRecord) => {
+			if (!patientId || busyReclamationId) return;
+			const nextStatus = rec.status === "resolved" ? "under_review" : "resolved";
+			setBusyReclamationId(rec.id);
+			try {
+				await updatePatientReclamationStatusApi(patientId, rec.id, nextStatus);
+				setReclamations((prev) =>
+					prev.map((item) =>
+						item.id === rec.id
+							? {
+									...item,
+									status: nextStatus,
+									resolvedAt: nextStatus === "resolved" ? new Date().toISOString() : null,
+								}
+							: item,
+					),
+				);
+				showToast(
+					nextStatus === "resolved"
+						? "Обращение отмечено как урегулированное."
+						: "Обращение возвращено на рассмотрение.",
+					"success",
+				);
+			} catch (err: unknown) {
+				showToast(
+					err instanceof Error ? err.message : "Не удалось обновить статус обращения.",
+					"error",
+				);
+			} finally {
+				setBusyReclamationId(null);
+			}
+		};
+
+		const handleDeleteReclamation = async (reclamationId: string) => {
+			if (!patientId || busyReclamationId) return;
+			setBusyReclamationId(reclamationId);
+			try {
+				await deletePatientReclamationApi(patientId, reclamationId);
+				setReclamations((prev) => prev.filter((item) => item.id !== reclamationId));
+				setConfirmDeleteReclamationId(null);
+				showToast("Обращение удалено из журнала.", "success");
+			} catch (err: unknown) {
+				showToast(
+					err instanceof Error ? err.message : "Не удалось удалить обращение.",
+					"error",
+				);
+			} finally {
+				setBusyReclamationId(null);
+			}
+		};
+
 		const handleOpenWarranty = () => {
 			if (onOpenWarrantyPassport) {
 				onOpenWarrantyPassport();
@@ -237,10 +295,10 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 						{!isCreateFormOpen && (
 							<DenteButton
 								type="button"
-								variant="secondary"
+								variant={ctaVariant}
 								size="sm"
 								onClick={() => setIsCreateFormOpen(true)}
-								className="max-sm:min-h-[44px] border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300"
+								className="max-sm:min-h-[44px]"
 								title="Зафиксировать новое клиническое осложнение или жалобу пациента"
 								leftIcon={<Plus className="w-3.5 h-3.5 shrink-0" />}
 							>
@@ -430,19 +488,8 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 							Претензий и рекламаций по качеству не зафиксировано
 						</h4>
 						<p className="text-xs text-[var(--muted)] max-w-md m-0 leading-relaxed">
-							Все выполненные клинические работы находятся на штатной гарантии клиники. Пациент {patientName} не предъявлял претензий по качеству лечения.
+							Все выполненные клинические работы находятся на штатной гарантии клиники. По карте пациента {patientName} претензий по качеству лечения не зафиксировано.
 						</p>
-						<DenteButton
-							type="button"
-							variant="secondary"
-							size="sm"
-							onClick={() => setIsCreateFormOpen(true)}
-							className="mt-1 hover:border-[var(--teal)] shadow-2xs"
-							leftIcon={<Plus className="w-3.5 h-3.5 shrink-0 text-amber-600" />}
-						>
-							<span className="sm:hidden">Новое обращение</span>
-							<span className="hidden sm:inline">Зафиксировать обращение по гарантии</span>
-						</DenteButton>
 					</div>
 				)}
 
@@ -518,7 +565,26 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 											</div>
 										</div>
 
-										<div className="flex items-center gap-1.5 shrink-0 self-end sm:self-auto">
+										<div className="flex items-center gap-1.5 shrink-0 self-end sm:self-auto flex-wrap">
+											<DenteButton
+												type="button"
+												variant="secondary"
+												size="sm"
+												disabled={busyReclamationId === rec.id}
+												onClick={() => void handleToggleReclamationStatus(rec)}
+												data-testid={`btn-toggle-reclamation-status-${rec.id}`}
+												className="h-7 px-2.5 text-[11px]"
+												leftIcon={
+													isResolved ? (
+														<RotateCcw className="w-3 h-3 shrink-0" />
+													) : (
+														<CheckCircle2 className="w-3 h-3 shrink-0 text-emerald-600" />
+													)
+												}
+											>
+												<span>{isResolved ? "На рассмотрение" : "Урегулировано"}</span>
+											</DenteButton>
+
 											<DenteButton
 												type="button"
 												variant="secondary"
@@ -530,6 +596,44 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 											>
 												<span>Акт (0 ₽)</span>
 											</DenteButton>
+
+											{confirmDeleteReclamationId === rec.id ? (
+												<>
+													<DenteButton
+														type="button"
+														variant="destructive"
+														size="sm"
+														disabled={busyReclamationId === rec.id}
+														onClick={() => void handleDeleteReclamation(rec.id)}
+														data-testid={`btn-confirm-delete-reclamation-${rec.id}`}
+														className="h-7 px-2.5 text-[11px]"
+													>
+														Удалить обращение
+													</DenteButton>
+													<DenteButton
+														type="button"
+														variant="secondary"
+														size="sm"
+														onClick={() => setConfirmDeleteReclamationId(null)}
+														className="h-7 px-2 text-[11px]"
+													>
+														Отмена
+													</DenteButton>
+												</>
+											) : (
+												<DenteButton
+													type="button"
+													variant="destructive-ghost"
+													size="sm"
+													disabled={busyReclamationId === rec.id}
+													onClick={() => setConfirmDeleteReclamationId(rec.id)}
+													data-testid={`btn-delete-reclamation-${rec.id}`}
+													className="w-7 h-7 px-0"
+													title="Удалить ошибочную запись обращения"
+													aria-label="Удалить обращение"
+													leftIcon={<Trash2 className="w-3.5 h-3.5 shrink-0" />}
+												/>
+											)}
 										</div>
 									</div>
 									<ReclamationMedLegalActions
@@ -548,6 +652,8 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 						})}
 					</div>
 				)}
+				{/* Задачи и поручения по карте пациента */}
+				<PatientCardTicketsSection patientId={patientId} />
 			</div>
 		);
 	},

@@ -121,13 +121,32 @@ export function useMobilePatientSafetyAlerts(patient: PatientWithSafetyFields | 
 				description: a.label,
 			}));
 
-		// Объединяем аллергии
-		const combinedAllergies = new Set<string>();
-		for (const a of structuredAllergies) combinedAllergies.add(a);
-		if (directAllergyText) combinedAllergies.add(directAllergyText);
-		for (const a of textAllergies) combinedAllergies.add(a);
+		// Объединяем аллергии с дедупликацией смысловых дублей (напр. «пенициллины (Амоксиклав)» vs «Аллергия на пенициллиновый ряд»)
+		const dedupedAllergies: string[] = [];
+		const addAllergyUnique = (rawLabel: string) => {
+			const clean = rawLabel.trim();
+			if (!clean) return;
+			const tokens = clean
+				.toLowerCase()
+				.replace(/[^a-zа-яё0-9]+/gi, " ")
+				.split(/\s+/)
+				.filter((w) => w.length >= 5 && !/^аллерги/.test(w));
+			const isDuplicate = dedupedAllergies.some((existing) => {
+				const existingLow = existing.toLowerCase();
+				if (existingLow.includes(clean.toLowerCase()) || clean.toLowerCase().includes(existingLow)) {
+					return true;
+				}
+				return tokens.some((tok) => existingLow.includes(tok.slice(0, 6)));
+			});
+			if (!isDuplicate) {
+				dedupedAllergies.push(clean);
+			}
+		};
+		for (const a of structuredAllergies) addAllergyUnique(a);
+		if (directAllergyText) addAllergyUnique(directAllergyText);
+		for (const a of textAllergies) addAllergyUnique(a);
 
-		const finalAllergyText = Array.from(combinedAllergies).join(", ");
+		const finalAllergyText = dedupedAllergies.join(", ");
 
 		// Объединяем соматические риски с дедупликацией по заголовку
 		const somaticResult = [...structuredSomatic];

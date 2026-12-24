@@ -1,5 +1,5 @@
 import React from "react";
-import { Check } from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
 import { money } from "../../../AppHelpers";
 import {
 	PRICE_UNKNOWN_TEXT,
@@ -7,7 +7,7 @@ import {
 	planLineTotalRub,
 } from "../completedServicesPlan";
 import { serviceTitleOf, toothSuffixOf } from "./serviceChecklistHelpers";
-import { DenteCheckbox } from "../../ui";
+import { DenteButton, DenteCheckbox } from "../../ui";
 import type {
 	CompletedServiceRowItemProps,
 	PreliminaryTreatmentPlanSectionProps,
@@ -50,16 +50,33 @@ export const CompletedServiceRowItem: React.FC<CompletedServiceRowItemProps> = (
 
 export const PreliminaryTreatmentPlanSection: React.FC<
 	PreliminaryTreatmentPlanSectionProps
-> = ({ planItems, isMarked, onTogglePlanItem }) => {
+> = ({ planItems, isMarked, onTogglePlanItem, onApplyMarkedToVisit, isApplyingPlanBatch = false }) => {
 	if ((planItems ?? []).length === 0) {
 		return null;
 	}
+	const markedCount = (planItems ?? []).filter((item) => isMarked(item)).length;
 
 	return (
 		<div className="mb-3">
-			<div className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
-				<Check className="w-3.5 h-3.5 text-teal-600" />
-				Позиции из плана лечения пациента:
+			<div className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center justify-between gap-2 flex-wrap">
+				<div className="flex items-center gap-1.5">
+					<Check className="w-3.5 h-3.5 text-teal-600" />
+					<span>Позиции из плана лечения пациента:</span>
+				</div>
+				{onApplyMarkedToVisit && markedCount > 0 && (
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={onApplyMarkedToVisit}
+						disabled={isApplyingPlanBatch}
+						data-testid="btn-apply-plan-items-to-visit"
+						className="h-7 px-2.5 text-xs font-medium"
+						leftIcon={isApplyingPlanBatch ? <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" /> : undefined}
+					>
+						<span>Перенести отмеченные в наряд ({markedCount})</span>
+					</DenteButton>
+				)}
 			</div>
 			<div className="flex flex-col gap-1.5">
 				{(planItems ?? []).map((item, index: number) => (

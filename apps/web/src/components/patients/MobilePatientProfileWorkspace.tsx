@@ -4,6 +4,7 @@
 
 import React from "react";
 import { TaxDeductionCertificateModal } from "../documents/DocumentsStudioModal";
+import { PatientReclamationsHistoryTab } from "./tabs/PatientReclamationsHistoryTab";
 import {
 	MobilePatientDocumentsTab,
 	MobilePatientFinanceTab,
@@ -107,6 +108,15 @@ export const MobilePatientProfileWorkspace: React.FC<MobilePatientProfileWorkspa
 					<MobilePatientDocumentsTab patient={patient} onOpenTaxModal={() => setIsTaxModalOpen(true)} />
 				)}
 				{activeTab === "scans" && <MobilePatientScansTab patientStudies={patientStudies} />}
+				{activeTab === "reclamations" && (
+					<div data-testid="mobile-panel-reclamations">
+						<PatientReclamationsHistoryTab
+							patientId={patient.id}
+							patientName={patient.fullName}
+							ctaVariant="secondary"
+						/>
+					</div>
+				)}
 			</main>
 			<MobileProfileFloatingBar onStartVisit={handleStartVisit} onBookAppointment={handleBookAppointment} />
 			{isTaxModalOpen && (

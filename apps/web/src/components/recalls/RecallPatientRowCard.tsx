@@ -18,6 +18,7 @@ export interface RecallPatientRowCardProps {
 	readonly onWhatsApp: (candidate: PatientRecallRecord) => void;
 	readonly onTelegram: (candidate: PatientRecallRecord) => void;
 	readonly onCopySms: (candidate: PatientRecallRecord) => void;
+	readonly onInviteCheckup?: ((candidate: PatientRecallRecord) => void) | undefined;
 	readonly onStatusUpdate: (candidateId: string, status: RecallContactStatus) => void;
 }
 
@@ -30,6 +31,7 @@ export const RecallPatientRowCard: React.FC<RecallPatientRowCardProps> = ({
 	onWhatsApp,
 	onTelegram,
 	onCopySms,
+	onInviteCheckup,
 	onStatusUpdate,
 }) => {
 	const cycleDef = RECALL_CYCLE_CATALOG[candidate.cycleType];
@@ -105,6 +107,7 @@ export const RecallPatientRowCard: React.FC<RecallPatientRowCardProps> = ({
 				onWhatsApp={onWhatsApp}
 				onTelegram={onTelegram}
 				onCopySms={onCopySms}
+				onInviteCheckup={onInviteCheckup}
 				onStatusUpdate={onStatusUpdate}
 			/>
 		</article>

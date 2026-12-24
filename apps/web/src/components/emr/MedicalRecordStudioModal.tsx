@@ -37,6 +37,7 @@ import {
 import { useRecordExports } from "./record/useRecordExports";
 import { useMedicalRecordSave } from "./record/useMedicalRecordSave";
 import { RecordHeaderMoreMenu } from "./record/RecordHeaderMoreMenu";
+import { EmrVerificationStatusBadge } from "./record/EmrVerificationStatusBadge";
 import { DenteButton, DenteSelect } from "../ui";
 import { ClinicalProtocolsCatalogModal } from "../visit/clinicalCatalog/ClinicalProtocolsCatalogModal";
 import { RecordPassportTab } from "./record/tabs/RecordPassportTab";
@@ -313,6 +314,7 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 										<ShieldCheck className="w-3 h-3 text-current shrink-0" />
 										<span className="tabular-nums font-semibold">{validation.completenessScore}%</span>
 									</span>
+									<EmrVerificationStatusBadge visitId={visitId} patientId={effectivePatientId} />
 								</div>
 								<div className="w-full max-w-full max-md:whitespace-normal max-md:break-words md:truncate leading-snug text-xs text-[var(--muted,#64748b)]">
 									Пациент: <strong>{formData.passport.patientFullName || "Пациент"}</strong> ({ageText}) • Врач:{" "}
@@ -431,7 +433,7 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 							{activeTab === "passport" && <RecordPassportTab formData={formData} ageText={ageText} onUpdatePassport={handleUpdatePassport} />}
 							{activeTab === "anamnesis" && <RecordAnamnesisTab formData={formData} onApplyNorm={handleApplyNorm} onUpdateAnamnesis={handleUpdateAnamnesis} />}
 							{activeTab === "odontogram" && <RecordOdontogramTab formData={formData} dmft={dmft} cpitn={cpitn} onApplyNorm={handleApplyNorm} />}
-							{activeTab === "diaries" && <RecordDiariesTab formData={formData} activeTooth={activeTooth} onOpenProtocolGenerator={onOpenProtocolGenerator} onOpenInternalProtocolGenerator={handleOpenProtocolGenerator} onAddDiary={handleAddDiary} onDeleteDiary={handleDeleteDiary} />}
+							{activeTab === "diaries" && <RecordDiariesTab formData={formData} patientId={effectivePatientId} activeTooth={activeTooth} onOpenProtocolGenerator={onOpenProtocolGenerator} onOpenInternalProtocolGenerator={handleOpenProtocolGenerator} onAddDiary={handleAddDiary} onDeleteDiary={handleDeleteDiary} />}
 							{activeTab === "epicrisis" && <RecordEpicrisisTab formData={formData} />}
 						</main>
 

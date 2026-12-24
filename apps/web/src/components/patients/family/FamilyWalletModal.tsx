@@ -58,6 +58,7 @@ export const FamilyWalletModal: React.FC<FamilyWalletModalProps> = React.memo(
 						<FamilyWalletModalFooterActions
 							activeTab={logic.activeTab}
 							savingPermissions={logic.savingPermissions}
+							hasMembers={logic.membersList.length > 0}
 							inline={true}
 							onNavigateTab={logic.setActiveTab}
 							onSavePermissions={logic.handleSavePermissions}
@@ -86,6 +87,7 @@ export const FamilyWalletModal: React.FC<FamilyWalletModalProps> = React.memo(
 					<FamilyWalletModalFooterActions
 						activeTab={logic.activeTab}
 						savingPermissions={logic.savingPermissions}
+						hasMembers={logic.membersList.length > 0}
 						inline={false}
 						onNavigateTab={logic.setActiveTab}
 						onSavePermissions={logic.handleSavePermissions}

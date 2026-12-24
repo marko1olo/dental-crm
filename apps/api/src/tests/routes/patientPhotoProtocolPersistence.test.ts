@@ -101,7 +101,7 @@ describe("Patient Photo Protocol Persistence API (PostgreSQL 18, Mandate 8aq / P
 		assert.ok(Array.isArray(json.photos));
 	});
 
-	it("2. POST /api/patients/:patientId/photos persists photo protocol slots in PostgreSQL 18", async () => {
+	it("2. POST /api/patients/:patientId/photo-protocol persists photo protocol slots in PostgreSQL 18", async () => {
 		const payload = {
 			presetId: "express_6_slots",
 			stage: "before",
@@ -124,7 +124,7 @@ describe("Patient Photo Protocol Persistence API (PostgreSQL 18, Mandate 8aq / P
 
 		const res = await app.inject({
 			method: "POST",
-			url: `/api/patients/${PATIENT_ID}/photos`,
+			url: `/api/patients/${PATIENT_ID}/photo-protocol`,
 			headers: clinicHeaders,
 			payload,
 		});

@@ -65,9 +65,11 @@ export const PatientRecallsHubModal: React.FC<PatientRecallsHubModalProps> = ({
 			data-testid="patient-recalls-hub-modal"
 			style={embedded ? { width: "100%", maxWidth: "100%", maxHeight: "none", boxShadow: "none" } : undefined}
 		>
-			<div className="recall-drag-handle-wrap" aria-hidden="true">
-				<div className="recall-drag-handle" />
-			</div>
+			{!embedded ? (
+				<div className="recall-drag-handle-wrap" aria-hidden="true">
+					<div className="recall-drag-handle" />
+				</div>
+			) : null}
 			<RecallHubHeader
 				activeTab={hub.activeTab}
 				onTabChange={hub.setActiveTab}
@@ -101,6 +103,7 @@ export const PatientRecallsHubModal: React.FC<PatientRecallsHubModalProps> = ({
 					onWhatsApp={actions.handleWhatsApp}
 					onTelegram={actions.handleTelegram}
 					onCopySms={actions.handleCopySms}
+					onInviteCheckup={actions.handleInviteCheckup}
 					onStatusUpdate={actions.handleStatusUpdate}
 				/>
 			</main>

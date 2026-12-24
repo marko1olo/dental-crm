@@ -13,8 +13,11 @@ import { clientLogger } from "../../../services/logging/clientLogger";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import {
 	bindImagingStudyToVisitApi,
+	fetchVisitAttachmentsApi,
 	fetchVisitImagingStudiesApi,
+	saveVisitPhotoProtocolApi,
 } from "../../../services/visitApi";
+import { fetchVisitPhotoProtocolApi } from "../../../services/photographyApi";
 import { buildImagingStudyFileUrl } from "../../../services/imagingApi";
 import { imagingWriteTarget, realVisitFieldId } from "../visitIdentity";
 import type {
@@ -85,6 +88,8 @@ export function useVisitDiagnosticsTab(props?: VisitDiagnosticsTabProps) {
 	}, [isCbctMenuOpen]);
 
 	const [photoAttachments, setPhotoAttachments] = useState<ClinicalPhotoAttachment[]>([]);
+	const [isSavingPhotoProtocol, setIsSavingPhotoProtocol] = useState<boolean>(false);
+	const [photoProtocolError, setPhotoProtocolError] = useState<string | null>(null);
 	const storeActiveToothNumber = useVisitStore((s) => s.activeToothNumber);
 	const visitToothRaw = (ctx?.dashboard?.activeVisit as { diagnosisTooth?: unknown; toothNumber?: unknown } | null | undefined)?.diagnosisTooth ?? (ctx?.dashboard?.activeVisit as { diagnosisTooth?: unknown; toothNumber?: unknown } | null | undefined)?.toothNumber;
 	const initialToothNumber =
@@ -93,6 +98,205 @@ export function useVisitDiagnosticsTab(props?: VisitDiagnosticsTabProps) {
 	const [selectedToothForPhoto, setSelectedToothForPhoto] = useState<number>(initialToothNumber);
 	const [selectedPhotoType, setSelectedPhotoType] = useState<PhotoStageType>("before");
 	const [photoComment, setPhotoComment] = useState<string>("");
+
+	const activeVisitIdRaw =
+		(ctx?.dashboard?.activeVisit as { id?: string } | null | undefined)?.id ?? null;
+	const activeVisitUuid =
+		typeof activeVisitIdRaw === "string" &&
+		/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(activeVisitIdRaw)
+			? activeVisitIdRaw
+			: null;
+
+	const buildSlotsPayload = (list: readonly ClinicalPhotoAttachment[]) => {
+		const slots: Record<string, Record<string, unknown>> = {};
+		list.forEach((photo, idx) => {
+			const slotKey = photo.id || `slot_${idx + 1}`;
+			const safeImageUrl =
+				photo.photoUrl && !photo.photoUrl.startsWith("blob:") ? photo.photoUrl : undefined;
+			slots[slotKey] = {
+				id: photo.id,
+				slotId: slotKey,
+				stage: photo.photoType,
+				...(photo.toothNumber !== undefined ? { toothCode: String(photo.toothNumber) } : {}),
+				...(photo.description ? { notes: photo.description } : {}),
+				...(photo.capturedAtIso ? { timestamp: photo.capturedAtIso } : {}),
+				...(safeImageUrl ? { imageUrl: safeImageUrl } : {}),
+			};
+		});
+		return slots;
+	};
+
+	const persistVisitPhotoProtocol = async (
+		list: readonly ClinicalPhotoAttachment[],
+		notifySuccess: boolean,
+	) => {
+		if (!activeVisitUuid || isDemoShowcaseMode()) return;
+		setIsSavingPhotoProtocol(true);
+		setPhotoProtocolError(null);
+		try {
+			await saveVisitPhotoProtocolApi(activeVisitUuid, {
+				presetId: "express_6_slots",
+				stage: selectedPhotoType,
+				slots: buildSlotsPayload(list),
+				notes: photoComment.trim() || null,
+			});
+			if (notifySuccess) {
+				showToast("Фотопротокол приёма сохранён", "success", 2500);
+			}
+		} catch (err) {
+			clientLogger.warn("Не удалось сохранить фотопротокол приёма", err, {
+				module: "useVisitDiagnosticsTab",
+				visitId: activeVisitUuid,
+			});
+			const msg =
+				err instanceof Error && err.message
+					? err.message
+					: "Не удалось сохранить фотопротокол приёма. Повторите попытку.";
+			setPhotoProtocolError(msg);
+			showToast(msg, "error", 3500);
+		} finally {
+			setIsSavingPhotoProtocol(false);
+		}
+	};
+
+	const loadPersistedVisitPhotoProtocol = React.useCallback(
+		async (signal?: AbortSignal) => {
+			if (!activeVisitUuid || isDemoShowcaseMode()) return;
+			setPhotoProtocolError(null);
+			try {
+				const [protocol, rawAttachments] = await Promise.all([
+					fetchVisitPhotoProtocolApi(
+						activeVisitUuid,
+						signal ? { signal } : undefined,
+					),
+					fetchVisitAttachmentsApi(
+						activeVisitUuid,
+						signal ? { signal } : undefined,
+					).catch((attachErr) => {
+						if (attachErr instanceof DOMException && attachErr.name === "AbortError") {
+							throw attachErr;
+						}
+						clientLogger.debug("Не удалось загрузить файловые вложения приёма", attachErr, {
+							module: "useVisitDiagnosticsTab",
+							visitId: activeVisitUuid,
+						});
+						return [];
+					}),
+				]);
+				if (signal?.aborted) return;
+				const parsed: ClinicalPhotoAttachment[] = [];
+				const seenIds = new Set<string>();
+				if (protocol && isPlainRecord(protocol.slots)) {
+					for (const [slotKey, rawSlot] of Object.entries(protocol.slots)) {
+						if (slotKey === "dsdAnalysis") continue;
+						if (typeof rawSlot === "string") {
+							if (rawSlot.startsWith("blob:")) continue;
+							seenIds.add(slotKey);
+							parsed.push({
+								id: slotKey,
+								photoType:
+									protocol.stage === "after" ||
+									protocol.stage === "process" ||
+									protocol.stage === "intraoral_macro" ||
+									protocol.stage === "face_portrait"
+										? protocol.stage
+										: "before",
+								photoUrl: rawSlot,
+								capturedAtIso: protocol.updatedAt ?? protocol.createdAt ?? new Date().toISOString(),
+							});
+						} else if (isPlainRecord(rawSlot)) {
+							const rawUrl =
+								(typeof rawSlot.imageUrl === "string" && rawSlot.imageUrl) ||
+								(typeof rawSlot.url === "string" && rawSlot.url) ||
+								"";
+							if (rawUrl.startsWith("blob:")) continue;
+							const rawStage = typeof rawSlot.stage === "string" ? rawSlot.stage : protocol.stage;
+							const photoType: PhotoStageType =
+								rawStage === "after" ||
+								rawStage === "process" ||
+								rawStage === "intraoral_macro" ||
+								rawStage === "face_portrait"
+									? rawStage
+									: "before";
+							const toothNum =
+								rawSlot.toothCode !== undefined && Number(rawSlot.toothCode) > 0
+									? Number(rawSlot.toothCode)
+									: undefined;
+							const entryId = typeof rawSlot.id === "string" && rawSlot.id ? rawSlot.id : slotKey;
+							seenIds.add(entryId);
+							parsed.push({
+								id: entryId,
+								...(toothNum !== undefined ? { toothNumber: toothNum } : {}),
+								photoType,
+								photoUrl: rawUrl,
+								...(typeof rawSlot.notes === "string" && rawSlot.notes
+									? { description: rawSlot.notes }
+									: typeof rawSlot.label === "string" && rawSlot.label
+										? { description: rawSlot.label }
+										: {}),
+								capturedAtIso:
+									(typeof rawSlot.timestamp === "string" && rawSlot.timestamp) ||
+									protocol.updatedAt ||
+									new Date().toISOString(),
+							});
+						}
+					}
+				}
+				for (const item of rawAttachments) {
+					if (!isPlainRecord(item) || typeof item.id !== "string" || seenIds.has(item.id)) {
+						continue;
+					}
+					const url =
+						(typeof item.url === "string" && item.url) ||
+						(typeof item.downloadUrl === "string" && item.downloadUrl) ||
+						(typeof item.fileUrl === "string" && item.fileUrl) ||
+						"";
+					if (!url || url.startsWith("blob:")) continue;
+					const mime = typeof item.mimeType === "string" ? item.mimeType : "";
+					if (mime && !mime.startsWith("image/")) continue;
+					seenIds.add(item.id);
+					parsed.push({
+						id: item.id,
+						photoType: "before",
+						photoUrl: url,
+						...(typeof item.originalName === "string" && item.originalName
+							? { description: item.originalName }
+							: typeof item.fileName === "string" && item.fileName
+								? { description: item.fileName }
+								: {}),
+						capturedAtIso:
+							(typeof item.createdAt === "string" && item.createdAt) ||
+							new Date().toISOString(),
+					});
+				}
+				if (parsed.length > 0) {
+					setPhotoAttachments(parsed);
+				}
+			} catch (err) {
+				if (err instanceof DOMException && err.name === "AbortError") return;
+				clientLogger.warn("Не удалось загрузить фотопротокол приёма", err, {
+					module: "useVisitDiagnosticsTab",
+					visitId: activeVisitUuid,
+				});
+				setPhotoProtocolError(
+					err instanceof Error && err.message
+						? err.message
+						: "Не удалось загрузить фотопротокол приёма.",
+				);
+			}
+		},
+		[activeVisitUuid],
+	);
+
+	useEffect(() => {
+		const controller = new AbortController();
+		void loadPersistedVisitPhotoProtocol(controller.signal);
+		return () => controller.abort();
+	}, [loadPersistedVisitPhotoProtocol]);
+
+	const handleSavePhotoProtocol = () => {
+		void persistVisitPhotoProtocol(photoAttachments, true);
+	};
 
 	const handleAddPhoto = () => {
 		const newPhoto: ClinicalPhotoAttachment = {
@@ -106,6 +310,7 @@ export function useVisitDiagnosticsTab(props?: VisitDiagnosticsTabProps) {
 		const updated = [...photoAttachments, newPhoto];
 		setPhotoAttachments(updated);
 		setPhotoComment("");
+		void persistVisitPhotoProtocol(updated, false);
 
 		const statement = generatePhotoProtocolAttachmentsStatement(updated);
 		if (props?.onInsertToProtocol) {
@@ -129,6 +334,7 @@ export function useVisitDiagnosticsTab(props?: VisitDiagnosticsTabProps) {
 	const handleRemovePhoto = (id: string) => {
 		const updated = photoAttachments.filter((p) => p.id !== id);
 		setPhotoAttachments(updated);
+		void persistVisitPhotoProtocol(updated, false);
 	};
 
 	useEffect(() => {
@@ -491,6 +697,11 @@ export function useVisitDiagnosticsTab(props?: VisitDiagnosticsTabProps) {
 		setPhotoComment,
 		handleAddPhoto,
 		handleRemovePhoto,
+		handleSavePhotoProtocol,
+		isSavingPhotoProtocol,
+		photoProtocolError,
+		onRetryLoadPhotoProtocol: () => void loadPersistedVisitPhotoProtocol(),
+		canPersistVisitPhotoProtocol: Boolean(activeVisitUuid && !isDemoShowcaseMode()),
 		patientStudies,
 		isAdvancedDiagnosticsOpen,
 		setIsAdvancedDiagnosticsOpen,

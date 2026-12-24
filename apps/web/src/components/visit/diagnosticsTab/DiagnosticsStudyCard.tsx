@@ -40,10 +40,20 @@ export function DiagnosticsStudyCard({
 			? "/radiology/sample_rvg_tooth16.jpg"
 			: "");
 
+	const modalityLabel = is3DScan
+		? "3D"
+		: study.kind === "cbct"
+			? "КТ"
+			: study.kind === "opg"
+				? "ОПТГ"
+				: study.kind === "cephalometric" || study.kind === "trg"
+					? "ТРГ"
+					: "RVG";
+	const studyLabel = `${modalityLabel}${study.toothCode ? ` #${study.toothCode}` : ""}`;
+
 	return (
 		<div
-			className="group relative rounded-lg overflow-hidden border border-[var(--line-subtle)] bg-[#030712] cursor-pointer shadow-2xs hover:border-[var(--teal)] hover:shadow-md transition-all shrink-0 select-none"
-			style={{ aspectRatio: "1 / 1", width: "48px", height: "48px" }}
+			className="group flex items-center gap-2 pr-2 rounded-lg overflow-hidden border border-[var(--line-subtle)] bg-[var(--paper)] cursor-pointer shadow-2xs hover:border-[var(--teal)] transition-all shrink-0 select-none"
 			data-testid={`visit-scan-thumbnail-${study.id}`}
 			onClick={() => {
 				if (is3DScan) {
@@ -57,89 +67,76 @@ export function DiagnosticsStudyCard({
 				}
 			}}
 			title={
-				is3DScan
-					? "Открыть в 3D Просмотрщике сканов"
-					: isCbct
-						? "Открыть в 3D КЛКТ Студии"
-						: "Загрузить во вьюер визиографа"
+				`${
+					is3DScan
+						? "Открыть в 3D Просмотрщике сканов"
+						: isCbct
+							? "Открыть в 3D КЛКТ Студии"
+							: "Загрузить во вьюер визиографа"
+				}${study.effectiveDoseMicrosv ? ` · Доза: ${study.effectiveDoseMicrosv} мкЗв` : ""}`
 			}
 		>
-			{thumbSrc ? (
-				<img
-					src={thumbSrc}
-					alt={study.title || "Рентген-снимок"}
-					loading="lazy"
-					decoding="async"
-					className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-					style={{ width: "100%", height: "100%", objectFit: "cover" }}
-				/>
-			) : (
-				<div className="w-full h-full flex flex-col items-center justify-center bg-zinc-950 text-zinc-500">
-					<ImageIcon size={18} className="text-zinc-500" />
-				</div>
-			)}
-			{/* Modality, Tooth & Dose Badges */}
-			<div className="absolute top-1 left-1 right-1 flex items-center justify-between pointer-events-none gap-0.5">
-				<span className="text-[9px] font-bold px-1 py-0.2 rounded bg-black/85 text-[var(--teal,#0d9488)] border border-[var(--teal,#0d9488)]/40 shadow-xs backdrop-blur-xs leading-none">
-					{is3DScan
-						? "3D"
-						: study.kind === "cbct"
-							? "КТ"
-							: study.kind === "opg"
-								? "ОПТГ"
-								: study.kind === "cephalometric" || study.kind === "trg"
-									? "ТРГ"
-									: "RVG"}
-					{study.toothCode ? ` #${study.toothCode}` : ""}
-				</span>
-				{study.effectiveDoseMicrosv ? (
-					<span className="text-[8.5px] font-semibold px-1 py-0.2 rounded bg-black/85 text-zinc-300 border border-white/15 shadow-xs leading-none">
-						{study.effectiveDoseMicrosv}
-					</span>
-				) : null}
+			{/* 100% чистая область превью-изображения: 0 текста, бейджей или иконок поверх снимка */}
+			<div
+				className="shrink-0 bg-[#030712] overflow-hidden"
+				style={{ width: "44px", height: "44px" }}
+			>
+				{thumbSrc ? (
+					<img
+						src={thumbSrc}
+						alt={study.title || "Рентген-снимок"}
+						loading="lazy"
+						decoding="async"
+						className="w-full h-full object-cover"
+						style={{ width: "100%", height: "100%", objectFit: "cover" }}
+					/>
+				) : (
+					<div className="w-full h-full flex items-center justify-center bg-zinc-950 text-zinc-500">
+						<ImageIcon size={16} className="text-zinc-500" />
+					</div>
+				)}
 			</div>
-			{/* Bottom Action Controls (Clean, 0 Truncation, No Duplicate Text) */}
-			<div className="absolute bottom-0 inset-x-0 p-1 bg-gradient-to-t from-black/95 via-black/60 to-transparent flex items-center justify-end text-white text-[9px]">
-				<div className="flex items-center gap-1">
-					{isCbct && (
-						<DenteButton
-							type="button"
-							variant="ghost"
-							size="sm"
-							onClick={(e) => {
-								e.stopPropagation();
-								openCbctPopoutWindow({
-									studyId: study.id,
-									patientId: effectiveTargetPatientId || undefined,
-									patientName: visitPatientName || undefined,
-									title: `3D КТ - ${study.title || "Исследование"}`,
-								});
-							}}
-							className="w-4 h-4 min-h-0 px-0 text-cyan-300 hover:text-white hover:bg-transparent"
-							title="Открыть на 2-м мониторе (в отдельном окне)"
-							aria-label="Открыть на 2-м мониторе"
-							data-testid={`visit-scan-popout-${study.id}`}
-							leftIcon={<ExternalLink className="w-2.5 h-2.5 shrink-0 text-current" />}
-						/>
-					)}
+
+			{/* Внешняя подпись и контролы СТРОГО вне области изображения */}
+			<div className="flex items-center gap-1.5 min-w-0">
+				<span className="text-[11px] font-semibold text-[var(--ink)] whitespace-nowrap">
+					{studyLabel}
+				</span>
+				{isCbct && (
 					<DenteButton
 						type="button"
 						variant="ghost"
 						size="sm"
 						onClick={(e) => {
 							e.stopPropagation();
-							onOpenDicom(thumbSrc);
+							openCbctPopoutWindow({
+								studyId: study.id,
+								patientId: effectiveTargetPatientId || undefined,
+								patientName: visitPatientName || undefined,
+								title: `3D КТ - ${study.title || "Исследование"}`,
+							});
 						}}
-						className="w-4 h-4 min-h-0 px-0 text-zinc-300 hover:text-[var(--teal,#0d9488)] hover:bg-transparent"
-						title="На весь экран / окно"
-						aria-label="На весь экран"
-						data-testid={`visit-scan-maximize-${study.id}`}
-						leftIcon={<Maximize2 className="w-2.5 h-2.5 shrink-0 text-current" />}
+						className="w-6 h-6 min-w-0 min-h-0 px-0 text-[var(--muted)] hover:text-[var(--primary)]"
+						title="Открыть на 2-м мониторе (в отдельном окне)"
+						aria-label="Открыть на 2-м мониторе"
+						data-testid={`visit-scan-popout-${study.id}`}
+						leftIcon={<ExternalLink className="w-3 h-3 shrink-0 text-current" />}
 					/>
-					<span className="text-[var(--teal,#0d9488)] group-hover:text-white transition-colors" title="Открыть во вьюере">
-						<Eye size={9} />
-					</span>
-				</div>
+				)}
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size="sm"
+					onClick={(e) => {
+						e.stopPropagation();
+						onOpenDicom(thumbSrc);
+					}}
+					className="w-6 h-6 min-w-0 min-h-0 px-0 text-[var(--muted)] hover:text-[var(--primary)]"
+					title="На весь экран / окно"
+					aria-label="На весь экран"
+					data-testid={`visit-scan-maximize-${study.id}`}
+					leftIcon={<Maximize2 className="w-3 h-3 shrink-0 text-current" />}
+				/>
 			</div>
 		</div>
 	);

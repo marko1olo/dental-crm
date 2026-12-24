@@ -4,11 +4,13 @@ import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { getErrorStatus, isPlainRecord } from "../../../lib/apiResponseHandler";
 import { actionFailureToast, requestFailureCause } from "../../../lib/panelStateText";
 import {
+	createPatientConsentShareLinkApi,
 	fetchCommunicationConsentsRawApi,
 	saveCommunicationConsentsRawApi,
 } from "../../../services/patientsApi";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
+import { copyToClinicClipboard } from "../../ui/CopyableValue";
 import { CHANNELS, SCOPES, cellKey, type Channel, type ConsentMatrix, type ConsentState, type Scope } from "./types";
 import { buildMatrix, jsonObjectOrNull, parseConsentRows } from "./consentsApi";
 
@@ -18,6 +20,7 @@ export function useCommunicationConsents(patientId?: string | null) {
 
 	const [loading, setLoading] = useState(false);
 	const [saving, setSaving] = useState(false);
+	const [creatingShareLink, setCreatingShareLink] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [matrix, setMatrix] = useState<ConsentMatrix>({});
 	const [baseline, setBaseline] = useState<ConsentMatrix>({});
@@ -143,5 +146,65 @@ export function useCommunicationConsents(patientId?: string | null) {
 		} finally { setSaving(false); }
 	}, [auth, baseline, load, matrix, loaded, patientId]);
 
-	return { loading, saving, error, matrix, loaded, dirty, load, save, toggle };
+	const copyConsentShareLink = useCallback(async () => {
+		const pid = (patientId ?? "").trim();
+		if (!pid || creatingShareLink) return;
+		setCreatingShareLink(true);
+		setError(null);
+		try {
+			const headers =
+				auth && typeof auth.denteClinicalMutationHeaders === "function"
+					? auth.denteClinicalMutationHeaders({ "Content-Type": "application/json" })
+					: undefined;
+			const result = await createPatientConsentShareLinkApi(
+				pid,
+				{
+					kind: "informed_consent",
+					title: "Согласие пациента на каналы связи",
+					channel: "qr",
+				},
+				{ ...(headers ? { headers } : {}) },
+			);
+			const shareUrl =
+				(typeof result.shareUrl === "string" && result.shareUrl.trim()) ||
+				(typeof result.url === "string" && result.url.trim()) ||
+				(typeof result.link === "string" && result.link.trim()) ||
+				"";
+			if (!shareUrl) {
+				showToast("Ссылка создана, но сервер не вернул адрес для копирования.", "warning");
+				return;
+			}
+			const copied = await copyToClinicClipboard(shareUrl);
+			showToast(
+				copied
+					? "Ссылка на подписание согласия скопирована в буфер."
+					: `Ссылка готова: ${shareUrl}`,
+				copied ? "success" : "info",
+			);
+		} catch (e: unknown) {
+			logger.error("[comm-consents] create share-link failed", e);
+			const msg =
+				e instanceof Error
+					? e.message
+					: `Не удалось создать ссылку на согласие: ${requestFailureCause(null)}.`;
+			setError(msg);
+			showToast(msg, "error");
+		} finally {
+			setCreatingShareLink(false);
+		}
+	}, [auth, creatingShareLink, patientId]);
+
+	return {
+		loading,
+		saving,
+		creatingShareLink,
+		error,
+		matrix,
+		loaded,
+		dirty,
+		load,
+		save,
+		toggle,
+		copyConsentShareLink,
+	};
 }

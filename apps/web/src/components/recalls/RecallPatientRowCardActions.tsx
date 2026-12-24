@@ -12,6 +12,7 @@ export interface RecallPatientRowCardActionsProps {
 	readonly onWhatsApp: (candidate: PatientRecallRecord) => void;
 	readonly onTelegram: (candidate: PatientRecallRecord) => void;
 	readonly onCopySms: (candidate: PatientRecallRecord) => void;
+	readonly onInviteCheckup?: ((candidate: PatientRecallRecord) => void) | undefined;
 	readonly onStatusUpdate: (candidateId: string, status: RecallContactStatus) => void;
 }
 
@@ -24,6 +25,7 @@ export const RecallPatientRowCardActions: React.FC<RecallPatientRowCardActionsPr
 	onWhatsApp,
 	onTelegram,
 	onCopySms,
+	onInviteCheckup,
 }) => {
 	const [isMenuOpen, setIsMenuOpen] = useState(false);
 	const menuRef = useRef<HTMLDivElement>(null);
@@ -127,6 +129,25 @@ export const RecallPatientRowCardActions: React.FC<RecallPatientRowCardActionsPr
 					>
 						Telegram сообщение
 					</DenteButton>
+
+					{onInviteCheckup && (
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							role="menuitem"
+							fullWidth
+							className="justify-start text-left px-3 py-2 font-normal"
+							onClick={() => {
+								setIsMenuOpen(false);
+								onInviteCheckup(candidate);
+							}}
+							data-testid={`recall-invite-checkup-btn-${candidate.id}`}
+							leftIcon={<Send size={15} className="text-[var(--primary)] shrink-0" />}
+						>
+							Пригласить на осмотр
+						</DenteButton>
+					)}
 
 					<DenteButton
 						type="button"

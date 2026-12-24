@@ -17,7 +17,7 @@ export const PatientRecallsRegistryView: React.FC<PatientRecallsRegistryViewProp
 	filteredCandidates, activeScriptCandidateId, uniqueDoctors, selectedDoctorId,
 	onDoctorChange, selectedPeriod, onPeriodChange, selectedStatus = "all", onStatusChangeFilter,
 	statusCounts, searchQuery, onSearchChange, onBook, onToggleScript, onTogglePreview,
-	onWhatsApp, onTelegram, onCopySms, onStatusUpdate,
+	onWhatsApp, onTelegram, onCopySms, onInviteCheckup, onStatusUpdate,
 }) => {
 	const [viewMode, setViewMode] = useState<"list" | "kanban">("list");
 
@@ -84,6 +84,7 @@ export const PatientRecallsRegistryView: React.FC<PatientRecallsRegistryViewProp
 							onWhatsApp={onWhatsApp}
 							onTelegram={onTelegram}
 							onCopySms={onCopySms}
+							onInviteCheckup={onInviteCheckup}
 							onStatusUpdate={onStatusUpdate}
 						/>
 					))}

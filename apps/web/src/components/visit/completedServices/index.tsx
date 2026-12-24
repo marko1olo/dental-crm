@@ -105,6 +105,8 @@ export const CompletedServicesChecklist: React.FC<
 				planItems={c.planItems}
 				isMarked={c.isMarked}
 				onTogglePlanItem={c.togglePlanItem}
+				onApplyMarkedToVisit={() => void c.applyMarkedPlanItemsToVisit(c.planItems)}
+				isApplyingPlanBatch={c.isApplyingPlanBatch}
 			/>
 
 			<CompletedServicesList
@@ -116,6 +118,8 @@ export const CompletedServicesChecklist: React.FC<
 			<CompletedServicesChecklistFooter
 				summary={c.summary}
 				onPushAllToInvoice={c.handlePushAllToInvoice}
+				onCompleteWorkOrder={() => void c.handleCompleteWorkOrder()}
+				isCompletingWorkOrder={c.isCompletingWorkOrder}
 			/>
 		</div>
 	);

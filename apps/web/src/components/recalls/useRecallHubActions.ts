@@ -3,6 +3,7 @@ import { navigateToStudio } from "../../lib/clinicEventBus";
 import { showToast } from "../GlobalToast";
 import { copyToClinicClipboard } from "../ui/CopyableValue";
 import { useScheduleStore } from "../../store/scheduleStore";
+import { inviteRecallCandidateApi } from "../../services/patientsApi";
 import { clientLogger } from "../../services/logging/clientLogger";
 import type { QuickBookingSlotInfo } from "../schedule/QuickBookingDrawerTypes";
 import { buildRecallQuickBookingSlot } from "./recallBookingHelper";
@@ -190,5 +191,35 @@ export function useRecallHubActions({
 		}
 	};
 
-	return { handleStatusUpdate, handleWhatsApp, handleTelegram, handleCopySms, handleBook };
+	const handleInviteCheckup = async (candidate: PatientRecallRecord) => {
+		const message = generatePdnProtectedRecallMessage(candidate, { clinicName });
+		try {
+			const res = await inviteRecallCandidateApi(
+				{
+					patientId: candidate.patientId,
+					channel: "sms",
+					body: message,
+				},
+				{ ...(authHeaders ? { headers: authHeaders } : {}) },
+			);
+			handleStatusUpdate(candidate.id, "invited", "sms");
+			const msg =
+				typeof res.message === "string" && res.message.trim()
+					? res.message
+					: "Приглашение на профилактический осмотр поставлено в очередь.";
+			setStatusNotice(msg);
+			showToast(msg, "success");
+		} catch (err: unknown) {
+			clientLogger.warn("[RecallActions] Invite checkup failed:", err);
+			const msg =
+				err instanceof Error
+					? err.message
+					: "Не удалось отправить приглашение на профилактический осмотр.";
+			setStatusNotice(msg);
+			showToast(msg, "error");
+		}
+		scheduleNoticeClear();
+	};
+
+	return { handleStatusUpdate, handleWhatsApp, handleTelegram, handleCopySms, handleInviteCheckup, handleBook };
 }

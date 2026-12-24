@@ -7,6 +7,8 @@
 
 import { Camera } from "lucide-react";
 import React from "react";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { DenteButton } from "../../ui";
 
 export interface PatientStudyItem {
 	id: string;
@@ -25,10 +27,20 @@ export const MobilePatientScansTab: React.FC<MobilePatientScansTabProps> = ({
 }) => {
 	return (
 		<div className="flex flex-col gap-3" data-testid="mobile-panel-scans">
-			<div className="flex items-center justify-between">
+			<div className="flex items-center justify-between gap-2">
 				<h3 className="text-xs font-bold text-[var(--muted)] m-0">
 					Рентгенологические снимки и КТ ({patientStudies.length})
 				</h3>
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="sm"
+					onClick={() => emitClinicEvent("patient:open-photo-protocol", {})}
+					data-testid="mobile-open-photo-protocol-btn"
+					leftIcon={<Camera className="w-3.5 h-3.5 shrink-0" />}
+				>
+					<span>Фотопротокол</span>
+				</DenteButton>
 			</div>
 
 			{patientStudies.length === 0 ? (

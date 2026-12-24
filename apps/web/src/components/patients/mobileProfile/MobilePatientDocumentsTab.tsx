@@ -64,18 +64,20 @@ export const MobilePatientDocumentsTab: React.FC<MobilePatientDocumentsTabProps>
 							key={item.testId}
 							type="button"
 							variant="secondary"
+							multiline
+							fullWidth
 							onClick={item.onClick}
-							className="w-full h-auto p-3.5 rounded-2xl hover:border-[var(--teal)] justify-between text-left shadow-2xs"
+							className="min-h-[64px] p-3.5 rounded-2xl hover:border-[var(--teal)] justify-between text-left shadow-2xs"
 							data-testid={item.testId}
-							rightIcon={<ChevronRight size={16} className="text-[var(--muted)]" />}
+							rightIcon={<ChevronRight size={16} className="text-[var(--muted)] shrink-0" />}
 						>
-							<div className="flex items-center gap-3">
+							<div className="flex items-center gap-3 min-w-0 flex-1">
 								<div className={`w-10 h-10 rounded-xl ${item.iconBg} flex items-center justify-center shrink-0`}>
 									<Icon size={18} />
 								</div>
-								<div>
-									<h4 className="text-xs font-bold text-[var(--ink)] m-0">{item.title}</h4>
-									<p className="text-[11px] text-[var(--muted)] m-0">{item.desc}</p>
+								<div className="min-w-0 flex-1">
+									<h4 className="text-xs font-bold text-[var(--ink)] m-0 leading-snug break-words whitespace-normal">{item.title}</h4>
+									<p className="text-[11px] text-[var(--muted)] m-0 mt-0.5 leading-snug break-words whitespace-normal">{item.desc}</p>
 								</div>
 							</div>
 						</DenteButton>

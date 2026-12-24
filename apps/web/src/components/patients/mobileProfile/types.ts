@@ -15,6 +15,7 @@ export type MobilePatientTab =
 	| "finance"
 	| "documents"
 	| "scans"
+	| "reclamations"
 	| "plans";
 
 export interface MobilePatientProfileWorkspaceProps {

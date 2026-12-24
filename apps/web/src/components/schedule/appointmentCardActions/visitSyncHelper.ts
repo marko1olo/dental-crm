@@ -2,6 +2,7 @@ import type { Appointment, Dashboard } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { openVisitForAppointment } from "../../../services/scheduleApi";
+import { fetchVisitByAppointmentApi } from "../../../services/visitApi";
 import { playIntercomChime } from "../../../lib/intercomSound";
 import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useAppStore } from "../../../store/appStore";
@@ -21,15 +22,36 @@ export async function openVisitWithBackendSync(
 		usePatientStore.getState().setSelectedPatientId(pid);
 	}
 	let syncedVisitId: string | undefined;
+	const isUuidAppointment =
+		typeof appointment.id === "string" &&
+		/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(appointment.id);
 	if (appointment.id) {
 		try {
-			const data = await openVisitForAppointment(appointment.id);
-			if (isActiveVisitObject(data.visit)) {
-				const syncedVisit = data.visit;
+			let syncedVisit: NonNullable<Dashboard["activeVisit"]> | null = null;
+			if (isUuidAppointment) {
+				try {
+					const existingVisit = await fetchVisitByAppointmentApi(appointment.id);
+					if (isActiveVisitObject(existingVisit)) {
+						syncedVisit = existingVisit;
+					}
+				} catch (lookupErr) {
+					clientLogger.warn("Не удалось проверить существующий приём по записи, открываем через расписание", lookupErr, {
+						module: "openVisitWithBackendSync",
+					});
+				}
+			}
+			if (!syncedVisit) {
+				const data = await openVisitForAppointment(appointment.id);
+				if (isActiveVisitObject(data.visit)) {
+					syncedVisit = data.visit;
+				}
+			}
+			if (syncedVisit) {
 				syncedVisitId = syncedVisit.id;
+				const resolvedVisit = syncedVisit;
 				useAppStore.setState((state) => ({
 					dashboard: state.dashboard
-						? { ...state.dashboard, activeVisit: syncedVisit }
+						? { ...state.dashboard, activeVisit: resolvedVisit }
 						: state.dashboard,
 				}));
 			}

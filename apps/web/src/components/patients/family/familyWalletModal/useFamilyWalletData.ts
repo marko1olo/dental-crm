@@ -3,18 +3,22 @@
  * Query and state synchronization hook for family wallet details, relationships and history.
  * Mandate 8b: strictly modular and resilient.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
 import {
 	addFamilyMemberApi,
 	createFamilyGroupApi,
 	createPatientRelationshipApi,
+	deleteFamilyGroup,
+	fetchFamilyGroupsApi,
 	fetchFamilyWalletHistoryRawApi,
 	fetchPatientFamilyGroupRawApi,
 	fetchPatientRelationshipsRawApi,
 	removeFamilyMemberApi,
+	updateFamilyGroup,
 	updateFamilyPermissionsBatchApi,
 	updatePatientRelationshipApi,
+	type FamilyGroupListItem,
 } from "../../../../services/patientsApi";
 import { logger } from "../../../../utils/logger";
 import { showToast } from "../../../GlobalToast";
@@ -158,6 +162,8 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 	>({});
 	const [relationships, setRelationships] = useState<RelationshipRecord[]>([]);
 	const [transactions, setTransactions] = useState<FamilyTransactionItem[]>([]);
+	const loadSeqRef = useRef(0);
+	const searchGroupsSeqRef = useRef(0);
 
 	const loadFamilyHistory = useCallback(async (familyGroupId: string) => {
 		try {
@@ -171,6 +177,7 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 
 	const loadFamilyDetails = useCallback(async () => {
 		if (!patientId) return;
+		const reqSeq = ++loadSeqRef.current;
 		setLoading(true);
 		try {
 			const [famOutcome, relData] = await Promise.all([
@@ -183,6 +190,7 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 					},
 				),
 			]);
+			if (reqSeq !== loadSeqRef.current) return;
 
 			let activeRels: RelationshipRecord[] = [];
 			if (isPlainRecord(relData) && Array.isArray(relData.relationships)) {
@@ -219,7 +227,9 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 		} catch (err) {
 			logger.error("Failed to load family wallet details", err);
 		} finally {
-			setLoading(false);
+			if (reqSeq === loadSeqRef.current) {
+				setLoading(false);
+			}
 		}
 	}, [patientId, loadFamilyHistory]);
 
@@ -231,6 +241,12 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 			} else {
 				loadFamilyDetails();
 			}
+		} else {
+			loadSeqRef.current += 1;
+			searchGroupsSeqRef.current += 1;
+			setFamilyData(initialFamilyData ?? null);
+			setTransactions([]);
+			setSpendingPermissions({});
 		}
 	}, [isOpen, initialFamilyData, loadFamilyDetails, loadFamilyHistory]);
 
@@ -423,6 +439,108 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 		[familyData?.id, patientId, loadFamilyDetails, props],
 	);
 
+	const handleUpdateFamilyGroup = useCallback(
+		async (name: string) => {
+			if (!familyData?.id) return;
+			const trimmed = name.trim();
+			if (!trimmed) {
+				showToast("Введите название семейной группы", "warning");
+				return;
+			}
+			setLoading(true);
+			try {
+				await updateFamilyGroup(familyData.id, { name: trimmed });
+				showToast(`Название группы обновлено: «${trimmed}»`, "success");
+				await loadFamilyDetails();
+				props.onFamilyDataChanged?.();
+				if (typeof window !== "undefined") {
+					emitClinicEvent("family:data-changed", { patientId, familyGroupId: familyData.id });
+				}
+			} catch (err: unknown) {
+				logger.error("Failed to update family group", err);
+				showToast(
+					err instanceof Error ? err.message : "Не удалось обновить семейную группу",
+					"error",
+				);
+			} finally {
+				setLoading(false);
+			}
+		},
+		[familyData?.id, patientId, loadFamilyDetails, props],
+	);
+
+	const handleDeleteFamilyGroup = useCallback(async () => {
+		if (!familyData?.id) return;
+		const targetGroupId = familyData.id;
+		setLoading(true);
+		try {
+			await deleteFamilyGroup(targetGroupId);
+			setFamilyData(null);
+			setTransactions([]);
+			setSpendingPermissions({});
+			showToast("Семейная группа удалена", "success");
+			props.onFamilyDataChanged?.();
+			if (typeof window !== "undefined") {
+				emitClinicEvent("family:data-changed", { patientId, familyGroupId: targetGroupId });
+			}
+		} catch (err: unknown) {
+			logger.error("Failed to delete family group", err);
+			showToast(
+				err instanceof Error ? err.message : "Не удалось удалить семейную группу",
+				"error",
+			);
+		} finally {
+			setLoading(false);
+		}
+	}, [familyData?.id, patientId, props]);
+
+	const handleSearchFamilyGroups = useCallback(
+		async (search?: string): Promise<FamilyGroupListItem[]> => {
+			const reqSeq = ++searchGroupsSeqRef.current;
+			try {
+				const groups = await fetchFamilyGroupsApi(search);
+				return reqSeq === searchGroupsSeqRef.current ? groups : [];
+			} catch (err: unknown) {
+				if (reqSeq !== searchGroupsSeqRef.current) return [];
+				logger.warn("Failed to search family groups", err);
+				showToast(
+					err instanceof Error ? err.message : "Не удалось загрузить семейные группы",
+					"error",
+				);
+				return [];
+			}
+		},
+		[],
+	);
+
+	const handleJoinExistingFamilyGroup = useCallback(
+		async (targetFamilyGroupId: string) => {
+			if (!patientId || !targetFamilyGroupId) return;
+			setLoading(true);
+			try {
+				await addFamilyMemberApi(targetFamilyGroupId, {
+					patientId,
+					canSpendFamilyWallet: true,
+				});
+				showToast("Пациент добавлен в семейную группу", "success");
+				await loadFamilyDetails();
+				props.onFamilyDataChanged?.();
+				if (typeof window !== "undefined") {
+					emitClinicEvent("family:data-changed", { patientId, familyGroupId: targetFamilyGroupId });
+				}
+			} catch (err: unknown) {
+				logger.error("Failed to join existing family group", err);
+				showToast(
+					err instanceof Error ? err.message : "Не удалось присоединить к семейной группе",
+					"error",
+				);
+			} finally {
+				setLoading(false);
+			}
+		},
+		[patientId, loadFamilyDetails, props],
+	);
+
 	return {
 		loading,
 		savingPermissions,
@@ -439,6 +557,10 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 		handleTogglePermission,
 		handleSavePermissions,
 		handleCreateFamilyGroup,
+		handleUpdateFamilyGroup,
+		handleDeleteFamilyGroup,
+		handleSearchFamilyGroups,
+		handleJoinExistingFamilyGroup,
 		handleAddMember,
 		handleRemoveMember,
 	};

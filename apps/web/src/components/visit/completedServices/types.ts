@@ -57,4 +57,6 @@ export interface PreliminaryTreatmentPlanSectionProps {
 	planItems: readonly VisitPlanItemLike[];
 	isMarked: (item: VisitPlanItemLike) => boolean;
 	onTogglePlanItem: (item: VisitPlanItemLike) => void;
+	onApplyMarkedToVisit?: (() => void) | undefined;
+	isApplyingPlanBatch?: boolean | undefined;
 }

@@ -74,6 +74,7 @@ export const FamilyWalletModalView: React.FC<FamilyWalletModalViewProps> =
 				<FamilyWalletModalFooterActions
 					activeTab={activeTab}
 					savingPermissions={logic.savingPermissions}
+					hasMembers={logic.membersList.length > 0}
 					inline={inline}
 					onNavigateTab={setActiveTab}
 					onSavePermissions={handleSavePermissions}

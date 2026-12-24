@@ -37,7 +37,7 @@ export function DiagnosticsStudyList({
 	return (
 		<div
 			data-testid="visit-diagnostics-attached-scans-gallery"
-			className="px-2 py-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle)] shadow-2xs flex items-center gap-2 overflow-hidden h-[54px] min-h-[50px] max-h-[56px]"
+			className="px-2 py-1.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle)] shadow-2xs flex items-center gap-2 overflow-hidden min-h-[58px]"
 		>
 			<div className="flex items-center gap-1.5 shrink-0 pr-2 border-r border-[var(--line-subtle)] select-none">
 				<Scan size={13} className="text-[var(--teal)] shrink-0" />

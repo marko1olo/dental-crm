@@ -229,7 +229,6 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 
 	/**
 	 * Сохранение фотопротокола пациента в PostgreSQL 18
-	 * POST /api/patients/:patientId/photos
 	 * POST /api/patients/:patientId/photo-protocol
 	 */
 	const postPatientPhotosHandler = async ({
@@ -384,14 +383,6 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 		permission: "patients.read",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
 		handler: getPatientPhotosHandler,
-	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/patients/:patientId/photos",
-		permission: "patients.write",
-		idempotency: "optional_header",
-		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
-		handler: postPatientPhotosHandler,
 	});
 	defineTenantMutation(app, {
 		method: "POST",

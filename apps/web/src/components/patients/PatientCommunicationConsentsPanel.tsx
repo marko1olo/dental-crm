@@ -35,12 +35,24 @@ export const PatientCommunicationConsentsPanel: React.FC<
 						«разрешено» реклама не уходит.
 					</p>
 				</div>
-				<div className="flex items-center gap-2 shrink-0">
+				<div className="flex flex-wrap items-center gap-2 shrink-0">
 					{state.dirty && (
 						<span className="text-xs px-2.5 py-1 rounded-lg border border-amber-600/30 dark:border-amber-400/30 bg-amber-500/15 dark:bg-amber-500/10 text-amber-800 dark:text-amber-200 font-semibold">
 							Есть изменения
 						</span>
 					)}
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						data-testid="patient-comm-consents-share-link"
+						disabled={state.creatingShareLink}
+						aria-busy={state.creatingShareLink}
+						onClick={() => void state.copyConsentShareLink()}
+						className="px-3.5 min-h-[44px] sm:min-h-[32px] text-xs rounded-xl font-medium"
+					>
+						{state.creatingShareLink ? "Создаём ссылку" : "Ссылка на согласие"}
+					</DenteButton>
 					<DenteButton
 						type="button"
 						variant="secondary"

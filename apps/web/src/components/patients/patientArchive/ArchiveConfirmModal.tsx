@@ -1,6 +1,7 @@
 import React from "react";
 import { AlertTriangle } from "lucide-react";
-import { DenteButton, DenteCheckbox, DenteInput, DenteTextarea } from "../../ui";
+import type { PatientArchiveReason } from "../../../services/emrApi";
+import { DenteButton, DenteCheckbox, DenteInput, DenteSelect, DenteTextarea } from "../../ui";
 
 interface ArchiveConfirmModalProps {
 	isBlacklisted: boolean;
@@ -11,6 +12,10 @@ interface ArchiveConfirmModalProps {
 	setModalIsBlacklisted: (b: boolean) => void;
 	blacklistReason: string;
 	setBlacklistReason: (r: string) => void;
+	archiveCatalogReasons?: readonly PatientArchiveReason[] | undefined;
+	archiveReasonsLoading?: boolean | undefined;
+	archiveReasonsError?: string | null | undefined;
+	onRetryLoadReasons?: (() => void) | undefined;
 	isApplying: boolean;
 	onConfirm: () => void;
 	onCancel: () => void;
@@ -25,6 +30,10 @@ export const ArchiveConfirmModal: React.FC<ArchiveConfirmModalProps> = ({
 	setModalIsBlacklisted,
 	blacklistReason,
 	setBlacklistReason,
+	archiveCatalogReasons = [],
+	archiveReasonsLoading = false,
+	archiveReasonsError = null,
+	onRetryLoadReasons,
 	isApplying,
 	onConfirm,
 	onCancel,
@@ -43,6 +52,41 @@ export const ArchiveConfirmModal: React.FC<ArchiveConfirmModalProps> = ({
 
 			{!isBlacklisted && (
 				<div className="space-y-3 mt-2">
+					{archiveCatalogReasons.length > 0 && (
+						<DenteSelect
+							id="patient-archive-reason-catalog"
+							label="Стандартная причина из справочника"
+							value={archiveCatalogReasons.some((item) => item.name === archiveReason) ? archiveReason : ""}
+							onChange={(val) => {
+								if (val) setArchiveReason(val);
+							}}
+							options={[
+								{ value: "", label: "Выберите причину или введите ниже" },
+								...archiveCatalogReasons.map((item) => ({
+									value: item.name,
+									label: item.name,
+								})),
+							]}
+						/>
+					)}
+					{archiveReasonsLoading && archiveCatalogReasons.length === 0 && (
+						<p className="text-[11px] text-rose-700/80 dark:text-rose-300/80 m-0">
+							Загружаем справочник причин архивации…
+						</p>
+					)}
+					{archiveReasonsError && onRetryLoadReasons && (
+						<div className="flex items-center justify-between gap-2 text-[11px] text-rose-700 dark:text-rose-300">
+							<span>{archiveReasonsError}</span>
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="sm"
+								onClick={onRetryLoadReasons}
+							>
+								Повторить
+							</DenteButton>
+						</div>
+					)}
 					<DenteInput
 						id="patient-archive-reason"
 						label="Причина архивации *"

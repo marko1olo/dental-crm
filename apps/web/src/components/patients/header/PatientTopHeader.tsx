@@ -80,6 +80,7 @@ export function PatientTopHeader({
 		>
 			<div className="min-w-0 flex-1">
 				<PatientTopHeaderIdentity
+					patientId={selectedPatient.id}
 					fullName={fullName}
 					initials={initials}
 					birthDateStr={birthDateStr}

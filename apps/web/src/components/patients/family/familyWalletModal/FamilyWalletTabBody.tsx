@@ -22,7 +22,7 @@ export const FamilyWalletTabBody: React.FC<FamilyWalletTabBodyProps> =
 		const isInfoTab = activeTab === "info" || activeTab === "overview";
 
 		return (
-			<div className="p-4 sm:p-5 overflow-y-auto flex-1 flex flex-col gap-4">
+			<div className="p-3 pb-4 sm:p-5 overflow-y-auto flex-1 flex flex-col gap-3 sm:gap-4">
 				{isInfoTab && (
 					<FamilyMembersBalanceList
 						familyData={logic.familyData}
@@ -33,6 +33,10 @@ export const FamilyWalletTabBody: React.FC<FamilyWalletTabBodyProps> =
 						onTogglePermission={logic.handleTogglePermission}
 						onNavigateTab={logic.setActiveTab}
 						onCreateFamilyGroup={logic.handleCreateFamilyGroup}
+						onUpdateFamilyGroup={logic.handleUpdateFamilyGroup}
+						onDeleteFamilyGroup={logic.handleDeleteFamilyGroup}
+						onSearchFamilyGroups={logic.handleSearchFamilyGroups}
+						onJoinFamilyGroup={logic.handleJoinExistingFamilyGroup}
 						onAddMember={logic.handleAddMember}
 						onRemoveMember={logic.handleRemoveMember}
 					/>

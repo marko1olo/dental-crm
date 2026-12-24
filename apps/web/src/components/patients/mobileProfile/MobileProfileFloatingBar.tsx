@@ -20,19 +20,19 @@ export const MobileProfileFloatingBar: React.FC<MobileProfileFloatingBarProps> =
 				type="button"
 				variant="primary"
 				onClick={onBookAppointment}
-				className="flex-1 min-h-[44px] h-11 rounded-xl font-bold text-sm gap-2 shadow-sm"
+				className="flex-1 min-h-[44px] h-11 px-3 rounded-xl font-bold text-sm gap-1.5 shadow-sm"
 				data-testid="mobile-floating-book-btn"
-				leftIcon={<Plus size={18} />}
+				leftIcon={<Plus size={16} className="shrink-0" />}
 			>
-				<span>Записать на приём</span>
+				<span>Записать</span>
 			</DenteButton>
 			<DenteButton
 				type="button"
 				variant="secondary"
 				onClick={onStartVisit}
-				className="min-h-[44px] h-11 px-4 rounded-xl font-semibold text-sm gap-1.5"
+				className="flex-1 min-h-[44px] h-11 px-3 rounded-xl font-semibold text-sm gap-1.5"
 				data-testid="mobile-floating-start-visit-btn"
-				leftIcon={<Stethoscope size={18} className="text-[var(--primary)]" />}
+				leftIcon={<Stethoscope size={16} className="text-[var(--primary)] shrink-0" />}
 			>
 				<span>Начать приём</span>
 			</DenteButton>

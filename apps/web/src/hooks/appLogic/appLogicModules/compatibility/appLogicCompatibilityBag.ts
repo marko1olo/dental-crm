@@ -179,6 +179,8 @@ export function buildAppLogicCompatibilityBag(
 		completeCommunicationTask: settingsAndIntegrations.completeCommunicationTask,
 		createAppointmentFromDraft: scheduleRecord.createAppointmentFromDraft ?? innerSchedule.createAppointmentFromDraft ?? ASYNC_NOOP,
 		createClinicalRuleFromSettings: settingsAndIntegrations.createClinicalRuleFromSettings,
+		toggleClinicalRule: settingsAndIntegrations.toggleClinicalRule,
+		removeClinicalRule: settingsAndIntegrations.removeClinicalRule,
 		...serviceCatalog,
 		dashboard,
 		documentFactoryGroups: appLogicBag.documentFactoryGroups ?? EMPTY_ARRAY,

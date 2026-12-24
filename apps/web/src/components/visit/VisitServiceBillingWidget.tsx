@@ -4,7 +4,7 @@
  * Decomposed into modular subcomponents; compliant with Mandate 8b (<= 120 lines).
  */
 
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useEffect } from "react";
 import { ShieldCheck } from "lucide-react";
 import { kopecksToRubles } from "@dental/shared";
 import { showToast } from "../GlobalToast.js";
@@ -12,6 +12,9 @@ import { VisitBillingModals } from "./VisitBillingModals.js";
 import { isDemoShowcaseMode, isDemoPatientId } from "../../lib/demoMode.js";
 import { printVisitBillingEstimate } from "./visitBillingPrint.js";
 import { staffTelemetryService } from "../../services/logging/staffTelemetryService.js";
+import { clientLogger } from "../../services/logging/clientLogger";
+import { fetchVisitConsumablesApi } from "../../services/visitApi";
+import { useAppStore } from "../../store/appStore";
 import { ChairsideBillingItemRow } from "./ChairsideBillingItemRow.js";
 import { useVisitStore } from "../../store/visitStore.js";
 import {
@@ -40,6 +43,38 @@ export const VisitServiceBillingWidget: React.FC<VisitServiceBillingWidgetProps>
 	availableDmsCoverageRub, initialSplitDmsRub, readOnly = false, className = "",
 }) => {
 	const isDemo = isDemoShowcaseMode() || isDemoPatientId(patientId);
+	const storeVisitId = useAppStore((s) => s.dashboard?.activeVisit?.id);
+	const effectiveVisitId = visitId ?? storeVisitId ?? undefined;
+	const [deductedConsumablesCount, setDeductedConsumablesCount] = useState<number>(0);
+
+	const loadVisitConsumables = useCallback(async (signal?: AbortSignal) => {
+		const isUuidVisit =
+			typeof effectiveVisitId === "string" &&
+			/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(effectiveVisitId);
+		if (!isUuidVisit || isDemo) {
+			setDeductedConsumablesCount(0);
+			return;
+		}
+		try {
+			const res = await fetchVisitConsumablesApi(
+				effectiveVisitId,
+				signal ? { signal } : undefined,
+			);
+			setDeductedConsumablesCount(res.count);
+		} catch (err) {
+			if (err instanceof DOMException && err.name === "AbortError") return;
+			clientLogger.warn("Не удалось загрузить списанные расходники приёма", err, {
+				module: "VisitServiceBillingWidget",
+				visitId: effectiveVisitId,
+			});
+		}
+	}, [effectiveVisitId, isDemo]);
+
+	useEffect(() => {
+		const controller = new AbortController();
+		void loadVisitConsumables(controller.signal);
+		return () => controller.abort();
+	}, [loadVisitConsumables]);
 	const [services, setServices] = useState<VisitBillingServiceItem[]>(() => {
 		if (initialServices && initialServices.length > 0) return [...initialServices];
 		const storeItems = useVisitStore.getState().completedServices || [];
@@ -96,7 +131,7 @@ export const VisitServiceBillingWidget: React.FC<VisitServiceBillingWidgetProps>
 			)}
 			<div className="space-y-2" data-testid="chairside-services-list">
 				{services.length === 0 ? <VisitBillingEmptyState readOnly={readOnly} onAddService={itemActions.handleAddService} /> : services.map((item, index) => (
-					<ChairsideBillingItemRow key={item.id} item={item} index={index} isWarranty100={totals.isWarranty100} readOnly={readOnly} onToggleWarranty={itemActions.handleToggleWarranty} onQuantityChange={itemActions.handleQuantityChange} onStepPrice={itemActions.handleStepPrice} onPriceChange={itemActions.handlePriceChange} onRemoveService={itemActions.handleRemoveService} onOpenMaterialDeduction={(it) => setSelectedBomService(it)} />
+					<ChairsideBillingItemRow key={item.id} item={item} index={index} isWarranty100={totals.isWarranty100} readOnly={readOnly} visitId={effectiveVisitId} deductedConsumablesCount={deductedConsumablesCount} onConsumablesDeducted={() => void loadVisitConsumables()} onToggleWarranty={itemActions.handleToggleWarranty} onQuantityChange={itemActions.handleQuantityChange} onStepPrice={itemActions.handleStepPrice} onPriceChange={itemActions.handlePriceChange} onRemoveService={itemActions.handleRemoveService} onOpenMaterialDeduction={(it) => setSelectedBomService(it)} />
 				))}
 			</div>
 			<div className="p-3.5 rounded-xl bg-[var(--paper-soft,#f8fafc)] border border-[var(--line,#e2e8f0)] space-y-3">

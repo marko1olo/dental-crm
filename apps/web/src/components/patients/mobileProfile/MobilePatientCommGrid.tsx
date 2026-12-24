@@ -43,23 +43,23 @@ export function MobilePatientCommGrid({ phone, cleanPhone, fullName }: MobilePat
 	}, [cleanPhone]);
 
 	return (
-		<div className="mobile-comm-grid pt-1" data-testid="mobile-comm-grid">
+		<div className="grid grid-cols-2 gap-2 pt-1" data-testid="mobile-comm-grid">
 			{phone ? (
 				<a
 					href={`tel:${phone}`}
-					className="mobile-comm-btn bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--ink)]"
+					className="inline-flex items-center justify-center gap-2 w-full min-h-[44px] px-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--ink)] text-xs font-semibold transition-colors"
 					title={`Позвонить: ${phone}`}
 					data-testid="mobile-btn-call"
 				>
-					<Phone size={17} className="text-teal-600 dark:text-teal-400" />
+					<Phone size={16} className="text-teal-600 dark:text-teal-400 shrink-0" />
 					<span>Звонок</span>
 				</a>
 			) : (
 				<div
-					className="mobile-comm-btn bg-[var(--paper-soft)] opacity-50 text-[var(--muted)] cursor-not-allowed"
+					className="inline-flex items-center justify-center gap-2 w-full min-h-[44px] px-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] opacity-50 text-[var(--muted)] text-xs font-semibold cursor-not-allowed"
 					title="Телефон не указан"
 				>
-					<Phone size={17} />
+					<Phone size={16} className="shrink-0" />
 					<span>Звонок</span>
 				</div>
 			)}
@@ -68,10 +68,10 @@ export function MobilePatientCommGrid({ phone, cleanPhone, fullName }: MobilePat
 				type="button"
 				variant="secondary"
 				onClick={handleOpenWhatsapp}
-				className="mobile-comm-btn bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border-emerald-500/20"
+				className="w-full min-h-[44px] px-3 justify-center text-xs font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border-emerald-500/20"
 				title="Написать в WhatsApp"
 				data-testid="mobile-btn-whatsapp"
-				leftIcon={<MessageSquare size={17} className="text-emerald-600 dark:text-emerald-400" />}
+				leftIcon={<MessageSquare size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" />}
 			>
 				<span>WhatsApp</span>
 			</DenteButton>
@@ -80,10 +80,10 @@ export function MobilePatientCommGrid({ phone, cleanPhone, fullName }: MobilePat
 				type="button"
 				variant="secondary"
 				onClick={handleOpenTelegram}
-				className="mobile-comm-btn bg-sky-500/10 hover:bg-sky-500/20 text-sky-800 dark:text-sky-300 border-sky-500/20"
+				className="w-full min-h-[44px] px-3 justify-center text-xs font-semibold bg-sky-500/10 hover:bg-sky-500/20 text-sky-800 dark:text-sky-300 border-sky-500/20"
 				title="Написать в Telegram"
 				data-testid="mobile-btn-telegram"
-				leftIcon={<Send size={17} className="text-sky-600 dark:text-sky-400" />}
+				leftIcon={<Send size={16} className="text-sky-600 dark:text-sky-400 shrink-0" />}
 			>
 				<span>Telegram</span>
 			</DenteButton>
@@ -92,12 +92,12 @@ export function MobilePatientCommGrid({ phone, cleanPhone, fullName }: MobilePat
 				type="button"
 				variant="secondary"
 				onClick={handleCopyPhone}
-				className="mobile-comm-btn bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--ink)]"
+				className="w-full min-h-[44px] px-3 justify-center text-xs font-semibold bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--ink)]"
 				title="Скопировать номер телефона"
 				data-testid="mobile-btn-copy-phone"
-				leftIcon={<Copy size={17} className="text-[var(--muted)]" />}
+				leftIcon={<Copy size={16} className="text-[var(--muted)] shrink-0" />}
 			>
-				<span>Копия</span>
+				<span>Копировать</span>
 			</DenteButton>
 		</div>
 	);

@@ -155,12 +155,12 @@
 .mobile-profile-chips-scroller {
 	display: flex;
 	align-items: center;
-	gap: 8px;
+	gap: 6px;
 	overflow-x: auto;
 	overscroll-behavior-x: contain;
 	-webkit-overflow-scrolling: touch;
 	scrollbar-width: none;
-	padding: 12px 14px;
+	padding: 10px 12px;
 	margin: 0;
 	background: var(--bg);
 }
@@ -172,16 +172,16 @@
 .mobile-tab-chip {
 	height: 44px;
 	min-height: 44px;
-	padding: 0 14px;
+	padding: 0 11px;
 	border-radius: 12px;
 	background: var(--paper);
 	border: 1px solid var(--line);
 	color: var(--ink);
-	font-size: 13px;
+	font-size: 12.5px;
 	font-weight: 600;
 	display: inline-flex;
 	align-items: center;
-	gap: 6px;
+	gap: 5px;
 	white-space: nowrap;
 	flex-shrink: 0;
 	cursor: pointer;

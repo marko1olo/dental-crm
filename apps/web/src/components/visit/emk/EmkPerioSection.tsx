@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect } from "react";
-import { Activity, BarChart2, ChevronDown, ChevronUp } from "lucide-react";
+import { Activity, BarChart2, ChevronDown, ChevronUp, Loader2, Save } from "lucide-react";
 import type { EmkSectionProps } from "./EmkTypes";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { EmkPerioSummary } from "./EmkPerioSummary";
@@ -7,8 +7,16 @@ import { EmkPerioMeasurements } from "./EmkPerioMeasurements";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
-import { fetchPatientPeriodontogramApi } from "../../../services/visitApi";
+import {
+	fetchPatientPeriodontogramApi,
+	fetchVisitPerioApi,
+	saveVisitPerioApi,
+} from "../../../services/visitApi";
+import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
+
+const UUID_PATTERN =
+	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface EmkPerioSectionProps extends EmkSectionProps {
 	readonly onOpenPerioModal?: (() => void) | undefined;
@@ -84,36 +92,125 @@ export function EmkPerioSection({
 	const [pocketDepthMm, setPocketDepthMm] = useState<number>(4);
 	const [hasBop, setHasBop] = useState<boolean>(true);
 	const [mobilityLevel, setMobilityLevel] = useState<0 | 1 | 2 | 3>(0);
+	const [isSavingPerio, setIsSavingPerio] = useState<boolean>(false);
 
 	const effectivePatientId = patientId?.trim() || (typeof visitNoteForm?.patientId === "string" ? visitNoteForm.patientId.trim() : "");
 	const rawVisitPatientName = isPlainRecord(visitNoteForm) ? visitNoteForm.patientName : undefined;
 	const effectivePatientName = patientName?.trim() || (typeof rawVisitPatientName === "string" ? rawVisitPatientName.trim() : "");
 	const effectiveVisitId = typeof visitNoteForm?.visitId === "string" && visitNoteForm.visitId.trim() ? visitNoteForm.visitId.trim() : undefined;
+	const hasValidVisitUuid = Boolean(effectiveVisitId && UUID_PATTERN.test(effectiveVisitId));
 
-	// Загрузка последнего среза пародонта для пациента (SSOT)
+	const buildPerioPayload = useCallback(
+		(overrideDepth?: number, overrideBop?: boolean) => {
+			const depthVal = Math.max(0, Math.min(15, Math.round(overrideDepth ?? pocketDepthMm)));
+			const bopVal = overrideBop ?? hasBop;
+			const validTeeth = selectedTeeth.filter((n) => Number.isInteger(n) && n >= 11 && n <= 48);
+			const targetTeeth = validTeeth.length > 0 ? validTeeth : [defaultActiveTooth];
+			return {
+				teeth: targetTeeth.map((toothNumber) => ({
+					toothNumber,
+					isPresent: true,
+					mobility: mobilityLevel,
+				})),
+				sites: targetTeeth.map((toothNumber) => ({
+					toothNumber,
+					siteCode: "V",
+					probingDepthMm: depthVal,
+					bleedingOnProbing: bopVal,
+				})),
+				notes: `Статус: ${perioStatus}${hygieneLevel ? `, гигиена: ${hygieneLevel}` : ""}`,
+				status: "draft" as const,
+			};
+		},
+		[pocketDepthMm, hasBop, selectedTeeth, defaultActiveTooth, mobilityLevel, perioStatus, hygieneLevel],
+	);
+
+	const persistVisitPerio = useCallback(
+		async (notifySuccess: boolean, overrideDepth?: number, overrideBop?: boolean) => {
+			if (!effectiveVisitId || !UUID_PATTERN.test(effectiveVisitId)) return;
+			setIsSavingPerio(true);
+			try {
+				await saveVisitPerioApi(
+					effectiveVisitId,
+					buildPerioPayload(overrideDepth, overrideBop),
+				);
+				if (notifySuccess) {
+					showToast("Пародонтологический скрининг сохранён в приём", "success", 2500);
+				}
+			} catch (err) {
+				clientLogger.warn("Не удалось сохранить пародонтограмму приёма", err, {
+					module: "EmkPerioSection",
+					visitId: effectiveVisitId,
+				});
+				showToast(
+					err instanceof Error && err.message
+						? err.message
+						: "Не удалось сохранить пародонтограмму. Повторите попытку.",
+					"error",
+					3500,
+				);
+			} finally {
+				setIsSavingPerio(false);
+			}
+		},
+		[effectiveVisitId, buildPerioPayload],
+	);
+
+	// Загрузка последнего среза пародонта для приёма/пациента (SSOT)
 	useEffect(() => {
-		if (!effectivePatientId) return;
+		if (!effectivePatientId && !hasValidVisitUuid) return;
 		let isMounted = true;
+		const controller = new AbortController();
+
+		const applySnapshotRecord = (data: Record<string, unknown>) => {
+			const ind = isPlainRecord(data.indices) ? data.indices : {};
+			const sum = isPlainRecord(data.summary) ? data.summary : {};
+			const deepPockets = Number(ind.deep_pockets_count ?? ind.deepPocketsCount ?? sum.deepPocketsCount ?? 0);
+			const bopVal = Number(ind.bop_pct ?? ind.bopPercent ?? sum.bleedingSitesCount ?? 0);
+			const { maxDepth, anyBop } = extractPerioTeethStats(Array.isArray(data.teeth) ? data.teeth : undefined);
+			setPocketDepthMm(maxDepth);
+			setHasBop(anyBop);
+			if (deepPockets > 0 || maxDepth >= 5) setPerioStatus("periodontitis_moderate");
+			else if (maxDepth >= 4) setPerioStatus("periodontitis_mild");
+			else if (bopVal > 0 || anyBop) setPerioStatus("gingivitis");
+			else setPerioStatus("healthy");
+		};
+
 		async function loadLatestSnapshot() {
 			try {
-				const data = await fetchPatientPeriodontogramApi(effectivePatientId);
-				if (isMounted && isPlainRecord(data)) {
-					const ind = isPlainRecord(data.indices) ? data.indices : {};
-					const sum = isPlainRecord(data.summary) ? data.summary : {};
-					const deepPockets = Number(ind.deep_pockets_count ?? ind.deepPocketsCount ?? sum.deepPocketsCount ?? 0);
-					const bopVal = Number(ind.bop_pct ?? ind.bopPercent ?? sum.bleedingSitesCount ?? 0);
-					const { maxDepth, anyBop } = extractPerioTeethStats(Array.isArray(data.teeth) ? data.teeth : undefined);
-					setPocketDepthMm(maxDepth);
-					setHasBop(anyBop);
-					if (deepPockets > 0 || maxDepth >= 5) setPerioStatus("periodontitis_moderate");
-					else if (maxDepth >= 4) setPerioStatus("periodontitis_mild");
-					else if (bopVal > 0 || anyBop) setPerioStatus("gingivitis");
-					else setPerioStatus("healthy");
+				let resolvedRecord: Record<string, unknown> | null = null;
+				if (effectiveVisitId && UUID_PATTERN.test(effectiveVisitId)) {
+					try {
+						const visitPerio = await fetchVisitPerioApi(effectiveVisitId, {
+							signal: controller.signal,
+						});
+						if (isPlainRecord(visitPerio.data)) {
+							resolvedRecord = visitPerio.data;
+						}
+					} catch (visitErr) {
+						if (visitErr instanceof DOMException && visitErr.name === "AbortError") return;
+						clientLogger.warn("Не удалось загрузить пародонтограмму приёма, проверяем карту пациента", visitErr, {
+							module: "EmkPerioSection",
+							visitId: effectiveVisitId,
+						});
+					}
+				}
+				if (!resolvedRecord && effectivePatientId) {
+					const data = await fetchPatientPeriodontogramApi(effectivePatientId);
+					if (isPlainRecord(data)) {
+						resolvedRecord = data;
+					}
+				}
+				if (isMounted && resolvedRecord) {
+					applySnapshotRecord(resolvedRecord);
 				}
 			} catch (fetchErr) {
+				if (fetchErr instanceof DOMException && fetchErr.name === "AbortError") return;
 				clientLogger.warn("Failed to load periodontal snapshot, checking cache", fetchErr, { module: "EmkPerioSection" });
 				try {
-					const cached = localStorage.getItem(`dente_perio_cache_${effectivePatientId}`);
+					const cached = effectivePatientId
+						? localStorage.getItem(`dente_perio_cache_${effectivePatientId}`)
+						: null;
 					if (cached && isMounted) {
 						const parsed: unknown = JSON.parse(cached);
 						const parsedTeeth = isPlainRecord(parsed) && Array.isArray(parsed.teeth) ? parsed.teeth : undefined;
@@ -131,8 +228,11 @@ export function EmkPerioSection({
 			}
 		}
 		void loadLatestSnapshot();
-		return () => { isMounted = false; };
-	}, [effectivePatientId]);
+		return () => {
+			isMounted = false;
+			controller.abort();
+		};
+	}, [effectivePatientId, effectiveVisitId, hasValidVisitUuid]);
 
 	// Слушатель сохранения в подробной модалке (PerioStudioModal)
 	useEffect(() => {
@@ -175,8 +275,11 @@ export function EmkPerioSection({
 					clientLogger.warn("Failed to persist periodontal screening to localStorage", storageErr, { module: "EmkPerioSection" });
 				}
 			}
+			if (hasValidVisitUuid) {
+				void persistVisitPerio(false, depth, bop);
+			}
 		});
-	}, [effectivePatientId, effectiveVisitId]);
+	}, [effectivePatientId, effectiveVisitId, hasValidVisitUuid, persistVisitPerio]);
 
 	const handleOpenModal = useCallback(() => {
 		if (onOpenPerioModal) {
@@ -208,6 +311,28 @@ export function EmkPerioSection({
 				</div>
 
 				<div className="flex items-center gap-1.5 shrink-0">
+					{hasValidVisitUuid && !isLocked && (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={() => void persistVisitPerio(true)}
+							disabled={isSavingPerio}
+							className="secondary-button bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] font-semibold"
+							title="Сохранить результаты пародонтологического скрининга в приём"
+							data-testid="emk-perio-save-visit-btn"
+							leftIcon={
+								isSavingPerio ? (
+									<Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+								) : (
+									<Save className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+								)
+							}
+						>
+							<span className="hidden sm:inline">Сохранить скрининг</span>
+						</DenteButton>
+					)}
+
 					<DenteButton
 						type="button"
 						variant="secondary"

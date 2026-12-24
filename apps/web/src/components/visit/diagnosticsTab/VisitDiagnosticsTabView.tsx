@@ -88,6 +88,11 @@ export function VisitDiagnosticsTabView(props?: VisitDiagnosticsTabProps) {
 				onAddPhoto={state.handleAddPhoto}
 				onRemovePhoto={state.handleRemovePhoto}
 				onOpenPhotoProtocol={() => state.setIsPhotoProtocolModalOpen(true)}
+				onSavePhotoProtocol={state.handleSavePhotoProtocol}
+				isSavingPhotoProtocol={state.isSavingPhotoProtocol}
+				photoProtocolError={state.photoProtocolError}
+				onRetryLoadPhotoProtocol={state.onRetryLoadPhotoProtocol}
+				canPersistVisitPhotoProtocol={state.canPersistVisitPhotoProtocol}
 			/>
 
 			<DiagnosticsCbctSection

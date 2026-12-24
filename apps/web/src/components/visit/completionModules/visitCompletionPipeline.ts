@@ -47,6 +47,7 @@ import {
 	fetchVisitDiaryByVisitIdApi,
 	lockDiaryEntryApi,
 } from "../../../services/emrApi";
+import { completeVisitWorkOrderApi } from "../../../services/visitApi";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface CompletedPlanItemReference {
@@ -195,11 +196,26 @@ export async function executeDraftAutosave(
 }
 
 /**
- * 3. Фоновое закрытие наряда приёма на бэкенде (делегирует в канонический эндпоинт завершения)
+ * 3. Фоновое закрытие наряда приёма на бэкенде (`POST /api/visits/:visitId/complete-work-order`)
+ * с отказоустойчивым резервом на канонический эндпоинт завершения визита.
  */
 export async function executeWorkOrderCompletion(
 	ctx: VisitPostCompletionContext,
 ): Promise<void> {
+	if (!isUuid(ctx.effectiveVisitId)) return;
+	try {
+		await completeVisitWorkOrderApi(
+			ctx.effectiveVisitId,
+			{ status: "completed" },
+			{ idempotencyKey: generateUuidV7() },
+		);
+		return;
+	} catch (err) {
+		logger.warn(
+			"[visitCompletionPipeline] completeVisitWorkOrderApi failed, falling back to visit complete endpoint:",
+			err,
+		);
+	}
 	await executeVisitCompletionEndpoint(ctx);
 }
 

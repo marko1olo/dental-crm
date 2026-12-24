@@ -12,6 +12,7 @@ import type { FamilyWalletTab } from "./types";
 export interface FamilyWalletModalFooterActionsProps {
 	readonly activeTab: FamilyWalletTab;
 	readonly savingPermissions?: boolean | undefined;
+	readonly hasMembers?: boolean | undefined;
 	readonly inline?: boolean | undefined;
 	readonly onNavigateTab: (tab: FamilyWalletTab) => void;
 	readonly onSavePermissions: () => void;
@@ -22,17 +23,20 @@ export const FamilyWalletModalFooterActions: React.FC<FamilyWalletModalFooterAct
 	React.memo(function FamilyWalletModalFooterActions({
 		activeTab,
 		savingPermissions = false,
+		hasMembers = false,
 		inline = false,
 		onSavePermissions,
 		onClose,
 	}) {
+		const showSavePermissions =
+			hasMembers && (activeTab === "info" || activeTab === "overview");
 		return (
-			<div className="flex flex-col sm:flex-row items-center justify-between w-full gap-3">
+			<div className="flex flex-col sm:flex-row items-center justify-between w-full gap-2.5">
 				<span className="text-[11px] text-[var(--muted)] text-center sm:text-left">
 					Общий счёт семьи без комиссии
 				</span>
 
-				<div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto justify-end shrink-0">
+				<div className="flex flex-row items-center gap-2 w-full sm:w-auto justify-end shrink-0">
 					{!inline && (
 						<DenteButton
 							type="button"
@@ -45,7 +49,7 @@ export const FamilyWalletModalFooterActions: React.FC<FamilyWalletModalFooterAct
 						</DenteButton>
 					)}
 
-					{(activeTab === "info" || activeTab === "overview") && (
+					{showSavePermissions && (
 						<DenteButton
 							type="button"
 							variant={inline ? "secondary" : "primary"}

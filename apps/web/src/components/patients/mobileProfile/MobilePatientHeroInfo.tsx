@@ -19,6 +19,14 @@ export function MobilePatientHeroInfo({
 	isCurrentlyInVisit,
 	upcomingAppointment,
 }: MobilePatientHeroInfoProps) {
+	const cardNumber =
+		"cardNumber" in patient && typeof patient.cardNumber === "string" && patient.cardNumber.trim()
+			? patient.cardNumber.trim()
+			: "medicalCardNumber" in patient &&
+				  typeof patient.medicalCardNumber === "string" &&
+				  patient.medicalCardNumber.trim()
+				? patient.medicalCardNumber.trim()
+				: null;
 	return (
 		<div className="flex items-start gap-3 min-w-0">
 			<div
@@ -68,9 +76,11 @@ export function MobilePatientHeroInfo({
 						<span className="text-[11px] text-[var(--muted)]">Запланированных визитов нет</span>
 					)}
 
-					<span className="text-[11px] font-mono px-2 py-0.5 rounded bg-[var(--paper-soft)] text-[var(--muted)] border border-[var(--line)]">
-						{patient.id ? `№ ${String(patient.id).slice(0, 8)}` : "—"}
-					</span>
+					{cardNumber ? (
+						<span className="text-[11px] font-mono px-2 py-0.5 rounded bg-[var(--paper-soft)] text-[var(--muted)] border border-[var(--line)] whitespace-nowrap">
+							{`Карта № ${cardNumber}`}
+						</span>
+					) : null}
 				</div>
 			</div>
 		</div>

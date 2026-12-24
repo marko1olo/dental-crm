@@ -23,7 +23,7 @@ export const FamilyPooledBalanceCard: React.FC<FamilyPooledBalanceCardProps> =
 		return (
 			<div
 				data-testid="family-wallet-pooled-balance"
-				className="pb-4 border-b border-[var(--line)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
+				className="pb-3 sm:pb-4 border-b border-[var(--line)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 sm:gap-3"
 			>
 				<div>
 					<div className="flex items-center gap-1.5 text-xs text-[var(--muted)] font-medium">

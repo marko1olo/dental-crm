@@ -1,6 +1,10 @@
 import React from "react";
 import { useAppLogicContext } from "../../../contexts/AppLogicContext";
 import { useVisitStore } from "../../../store/visitStore";
+import { completeVisitWorkOrderApi } from "../../../services/visitApi";
+import { clientLogger } from "../../../services/logging/clientLogger";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { showToast } from "../../GlobalToast";
 import {
 	calculateCompletedServicesSummary,
 	visitOwnedPlanItems,
@@ -81,12 +85,58 @@ export function useCompletedServicesChecklist(overrideCatalog?: readonly Diagnos
 		[planLines],
 	);
 
+	const activeVisitRecord =
+		dashboard?.activeVisit && typeof dashboard.activeVisit === "object"
+			? dashboard.activeVisit
+			: null;
+	const rawActivePlanId =
+		activeVisitRecord && "treatmentPlanId" in activeVisitRecord
+			? Reflect.get(activeVisitRecord, "treatmentPlanId")
+			: undefined;
+	const activeTreatmentPlanId = typeof rawActivePlanId === "string" ? rawActivePlanId : null;
+
 	const planSync = useCompletedServicesPlanSync({
 		planText,
 		planLines,
 		updateVisitNoteField,
 		selectedTooth,
+		visitId,
+		activeTreatmentPlanId,
 	});
+
+	const [isCompletingWorkOrder, setIsCompletingWorkOrder] = React.useState(false);
+
+	const handleCompleteWorkOrder = React.useCallback(async () => {
+		const isUuidVisit =
+			typeof visitId === "string" &&
+			/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(visitId);
+		if (!isUuidVisit || isCompletingWorkOrder) return;
+		setIsCompletingWorkOrder(true);
+		try {
+			await completeVisitWorkOrderApi(visitId, { status: "completed" });
+			if (typeof window !== "undefined") {
+				emitClinicEvent("emk:updated", {
+					visitId,
+					...(visitPatientId ? { patientId: visitPatientId } : {}),
+				});
+			}
+			showToast("Наряд приёма закрыт, расходники учтены", "success", 2500);
+		} catch (err) {
+			clientLogger.warn("Не удалось закрыть наряд приёма", err, {
+				module: "useCompletedServicesChecklist",
+				visitId,
+			});
+			showToast(
+				err instanceof Error && err.message
+					? err.message
+					: "Не удалось закрыть наряд приёма. Повторите попытку.",
+				"error",
+				3500,
+			);
+		} finally {
+			setIsCompletingWorkOrder(false);
+		}
+	}, [visitId, visitPatientId, isCompletingWorkOrder]);
 
 	const addActions = useCompletedServicesAddActions({
 		planText,
@@ -117,6 +167,8 @@ export function useCompletedServicesChecklist(overrideCatalog?: readonly Diagnos
 		planItems,
 		completedLinesList,
 		summary,
+		isCompletingWorkOrder,
+		handleCompleteWorkOrder,
 		...search,
 		...planSync,
 		...addActions,

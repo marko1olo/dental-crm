@@ -434,21 +434,6 @@ export async function fetchPatientToothStatesRawApi(
 	return isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
 }
 
-export async function savePatientToothStatesBatchRawApi(
-	endpoint: string,
-	payload: Record<string, unknown>,
-	idempotencyKey: string,
-	options?: PatientsRequestOptions,
-): Promise<{ readonly ok: boolean; readonly status: number }> {
-	const res = await fetch(endpoint, {
-		method: "POST",
-		headers: buildPatientsMutationHeaders(options?.headers, idempotencyKey),
-		body: JSON.stringify(payload),
-		...(options?.signal ? { signal: options.signal } : {}),
-	});
-	return { ok: res.ok, status: res.status };
-}
-
 // ============================================================================
 // 4. ARCHIVE / BLACKLIST & RELATIONSHIPS
 // ============================================================================
@@ -1397,29 +1382,6 @@ export async function createPatientConsentShareLinkApi(
 		},
 	);
 	const raw = await readJsonPayloadStrict(res, "Не удалось создать ссылку для подписания согласия");
-	const unwrapped = unwrapApiEnvelope(raw);
-	return isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : {};
-}
-
-export async function savePatientPhotoProtocolApi(
-	patientId: string,
-	payload: Record<string, unknown>,
-	options?: PatientsRequestOptions,
-): Promise<Record<string, unknown>> {
-	const trimmedPatientId = patientId.trim();
-	if (!trimmedPatientId) {
-		throw new HttpResponseError("Укажите идентификатор пациента.", 400);
-	}
-	const res = await fetch(
-		`/api/patients/${encodeURIComponent(trimmedPatientId)}/photos`,
-		{
-			method: "POST",
-			headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
-			body: JSON.stringify(payload),
-			...(options?.signal ? { signal: options.signal } : {}),
-		},
-	);
-	const raw = await readJsonPayloadStrict(res, "Не удалось сохранить фотопротокол пациента");
 	const unwrapped = unwrapApiEnvelope(raw);
 	return isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : {};
 }

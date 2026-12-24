@@ -82,10 +82,10 @@ export function MobilePatientsGroupedList({
 				<DenteVirtualList
 					items={displayItems}
 					itemHeightPx={76}
-					containerHeightPx={560}
+					containerHeightPx={480}
 					overscan={3}
 					getItemKey={(p) => p.id}
-					className="mobile-grouped-inset-card"
+					className="mobile-grouped-inset-card pb-20"
 					dataTestId="mobile-grouped-inset-card"
 					renderItem={(p) => (
 						<MobilePatientCardItem

@@ -82,25 +82,25 @@ export function MobilePatientFamilySection({
 
 	return (
 		<section className="mobile-family-box" data-testid="mobile-family-box">
-			<div className="flex items-center justify-between gap-2">
-				<div className="flex items-center gap-2">
+			<div className="flex items-center justify-between gap-2 flex-wrap">
+				<div className="flex items-center gap-2 min-w-0">
 					<DenteButton
 						type="button"
 						variant="ghost"
 						size="sm"
 						onClick={() => setIsWalletModalOpen(true)}
-						className="px-1 text-left group justify-start gap-1.5"
+						className="px-1 text-left group justify-start gap-1.5 whitespace-nowrap shrink-0"
 						title="Открыть семейный кошелек"
 						data-testid="btn-open-mobile-family-wallet"
 						leftIcon={<Users size={16} className="text-[var(--primary)] shrink-0" />}
 					>
-						<span className="text-xs font-bold text-[var(--ink)] group-hover:text-[var(--primary)] transition-colors">
+						<span className="text-xs font-bold text-[var(--ink)] group-hover:text-[var(--primary)] transition-colors whitespace-nowrap">
 							{familyData?.name || "Семейный счёт"}
 						</span>
 					</DenteButton>
 				</div>
 
-				<div className="flex items-center gap-2">
+				<div className="flex items-center gap-2 ml-auto shrink-0">
 					<div className="text-right">
 						<span className="text-[11px] text-[var(--muted)] block">Баланс семьи:</span>
 						<span className={`text-sm font-black font-mono ${balanceColor}`} data-testid="mobile-family-balance-sum">

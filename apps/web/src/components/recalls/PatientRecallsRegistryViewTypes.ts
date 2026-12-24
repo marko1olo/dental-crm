@@ -29,5 +29,6 @@ export interface PatientRecallsRegistryViewProps {
 	readonly onWhatsApp: (candidate: PatientRecallRecord) => void;
 	readonly onTelegram: (candidate: PatientRecallRecord) => void;
 	readonly onCopySms: (candidate: PatientRecallRecord) => void;
+	readonly onInviteCheckup?: ((candidate: PatientRecallRecord) => void) | undefined;
 	readonly onStatusUpdate: (candidateId: string, status: RecallContactStatus) => void;
 }

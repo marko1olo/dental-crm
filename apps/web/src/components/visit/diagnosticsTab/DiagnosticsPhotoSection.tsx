@@ -1,4 +1,4 @@
-import { Camera, Plus, QrCode } from "lucide-react";
+import { Camera, Loader2, Plus, QrCode, RefreshCw, Save } from "lucide-react";
 import React from "react";
 import type { ClinicalPhotoAttachment } from "../../../lib/clinicalProtocols";
 import { DiagnosticsPhotoCard } from "./DiagnosticsStudyCard";
@@ -19,6 +19,11 @@ export interface DiagnosticsPhotoSectionProps {
 	onRemovePhoto: (id: string) => void;
 	onOpenPhotoProtocol: () => void;
 	onOpenLanQr?: () => void;
+	onSavePhotoProtocol?: (() => void) | undefined;
+	isSavingPhotoProtocol?: boolean | undefined;
+	photoProtocolError?: string | null | undefined;
+	onRetryLoadPhotoProtocol?: (() => void) | undefined;
+	canPersistVisitPhotoProtocol?: boolean | undefined;
 }
 
 export function DiagnosticsPhotoSection({
@@ -34,6 +39,11 @@ export function DiagnosticsPhotoSection({
 	onRemovePhoto,
 	onOpenPhotoProtocol,
 	onOpenLanQr,
+	onSavePhotoProtocol,
+	isSavingPhotoProtocol = false,
+	photoProtocolError = null,
+	onRetryLoadPhotoProtocol,
+	canPersistVisitPhotoProtocol = false,
 }: DiagnosticsPhotoSectionProps) {
 	return (
 		<div className={isVisible ? "flex flex-col gap-3" : "hidden"}>
@@ -62,6 +72,27 @@ export function DiagnosticsPhotoSection({
 					</div>
 
 					<div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+						{canPersistVisitPhotoProtocol && onSavePhotoProtocol && (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={onSavePhotoProtocol}
+								disabled={isSavingPhotoProtocol}
+								data-testid="btn-save-visit-photo-protocol"
+								title="Сохранить фотопротокол в карту приёма"
+								leftIcon={
+									isSavingPhotoProtocol ? (
+										<Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" />
+									) : (
+										<Save className="w-3.5 h-3.5 shrink-0" />
+									)
+								}
+							>
+								<span>Сохранить протокол</span>
+							</DenteButton>
+						)}
+
 						<DenteButton
 							type="button"
 							variant="secondary"
@@ -82,11 +113,10 @@ export function DiagnosticsPhotoSection({
 
 						<DenteButton
 							type="button"
-							variant="primary"
+							variant="secondary"
 							size="sm"
 							onClick={onOpenPhotoProtocol}
 							data-testid="open-visit-photo-protocol-modal-btn"
-							className="diag-btn-teal"
 							title="Сетка фотопротокола (12 слотов)"
 							leftIcon={<Camera className="w-3.5 h-3.5 shrink-0" />}
 						>
@@ -94,6 +124,27 @@ export function DiagnosticsPhotoSection({
 						</DenteButton>
 					</div>
 				</div>
+
+				{photoProtocolError && (
+					<div
+						role="alert"
+						data-testid="visit-photo-protocol-error"
+						className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300"
+					>
+						<span>{photoProtocolError}</span>
+						{onRetryLoadPhotoProtocol && (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={onRetryLoadPhotoProtocol}
+								leftIcon={<RefreshCw className="w-3.5 h-3.5 shrink-0" />}
+							>
+								<span>Повторить</span>
+							</DenteButton>
+						)}
+					</div>
+				)}
 
 				{/* Quick-Attach Form */}
 				<div className="pt-2.5 border-t border-[var(--line-subtle)] flex flex-wrap items-center gap-2">
@@ -147,7 +198,7 @@ export function DiagnosticsPhotoSection({
 						<DenteInput
 							id="photo-comment-input"
 							type="text"
-							placeholder="Клинический комментарий (цвет, анатомическая моделировка)..."
+							placeholder="Клинический комментарий (цвет, анатомическая моделировка)"
 							value={photoComment}
 							onChange={(e) => setPhotoComment(e.target.value)}
 							className="text-xs font-medium"
@@ -156,9 +207,10 @@ export function DiagnosticsPhotoSection({
 
 					<DenteButton
 						type="button"
-						variant="primary"
+						variant="secondary"
 						size="sm"
 						onClick={onAddPhoto}
+						data-testid="btn-attach-visit-photo"
 						className="diag-btn-teal"
 						leftIcon={<Plus className="w-3.5 h-3.5 shrink-0" />}
 					>

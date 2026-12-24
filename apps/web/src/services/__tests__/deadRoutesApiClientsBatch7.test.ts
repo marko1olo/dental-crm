@@ -47,10 +47,7 @@ import {
 } from "../documentsApi";
 import { deleteClinicalRuleApi, updateClinicalRuleApi } from "../emrApi";
 import { fetchAiRecognitionJobsApi } from "../imagingApi";
-import {
-	inviteRecallCandidateApi,
-	savePatientPhotoProtocolApi,
-} from "../patientsApi";
+import { inviteRecallCandidateApi } from "../patientsApi";
 import { fetchScheduleAppointmentByIdApi } from "../scheduleApi";
 import {
 	consolidateMultiCurrencyApi,
@@ -453,10 +450,6 @@ describe("Batch 7 wired clinic *Api.ts clients (45 routes)", () => {
 		mockFetch(200, JSON.stringify({ ok: true }));
 		await saveTelephonyCallTranscriptApi("call-1", { transcript: "Текст" });
 		assert.equal(calls.at(-1)?.url, "http://127.0.0.1:5173/api/telephony/calls/call-1/transcript");
-		assertMutationAuth(calls.at(-1), "POST");
-
-		await savePatientPhotoProtocolApi("p-1", { presetId: "express_6_slots", slots: {} });
-		assert.equal(calls.at(-1)?.url, "/api/patients/p-1/photos");
 		assertMutationAuth(calls.at(-1), "POST");
 
 		await inviteRecallCandidateApi({ patientId: "p-1", channel: "sms", body: "Приглашаем" });
