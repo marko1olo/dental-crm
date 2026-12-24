@@ -7,9 +7,11 @@
  * - Строго 1 компактный `<DenteSegmented>` без стен кнопок на 1-м слое.
  */
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { BarChart3, ShieldAlert, TrendingUp } from "lucide-react";
+import { useAppStore } from "../../store/appStore";
 import { DenteSegmented, type DenteSegmentedOption } from "../ui";
+import { canAccessFraudAudit } from "./fraudAuditAccess";
 import { AnalyticsForecastLtvSubtab } from "./insights/AnalyticsForecastLtvSubtab";
 import { AnalyticsFraudAuditSubtab } from "./insights/AnalyticsFraudAuditSubtab";
 import { AnalyticsReportsOverviewSubtab } from "./insights/AnalyticsReportsOverviewSubtab";
@@ -19,6 +21,9 @@ export type AnalyticsInsightsSubtab = "overview" | "forecast" | "fraud";
 export interface AnalyticsInsightsPanelProps {
 	readonly period: string;
 	readonly showFinancialTab: boolean;
+	readonly showFraudAuditTab?: boolean | undefined;
+	readonly initialSubtab?: AnalyticsInsightsSubtab | undefined;
+	readonly workspaceRole?: string | undefined;
 	readonly isSoloDoctor: boolean;
 	readonly clinicTimezone?: string | null | undefined;
 }
@@ -26,16 +31,46 @@ export interface AnalyticsInsightsPanelProps {
 export const AnalyticsInsightsPanel: React.FC<AnalyticsInsightsPanelProps> = ({
 	period,
 	showFinancialTab,
+	showFraudAuditTab,
+	initialSubtab,
+	workspaceRole,
 	isSoloDoctor,
 	clinicTimezone,
 }) => {
-	const [subtab, setSubtab] = useState<AnalyticsInsightsSubtab>("overview");
+	const storeWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
+	const effectiveRole = workspaceRole ?? storeWorkspaceRole;
+	const canShowFraudTab = isSoloDoctor
+		? false
+		: showFraudAuditTab !== undefined
+			? showFraudAuditTab
+			: showFinancialTab && canAccessFraudAudit(effectiveRole, false);
+
+	const resolveAllowedSubtab = useCallback(
+		(requested: AnalyticsInsightsSubtab | undefined): AnalyticsInsightsSubtab => {
+			if (requested === "fraud" && canShowFraudTab) return "fraud";
+			if (requested === "forecast" && showFinancialTab) return "forecast";
+			return "overview";
+		},
+		[canShowFraudTab, showFinancialTab],
+	);
+
+	const [subtab, setSubtab] = useState<AnalyticsInsightsSubtab>(() =>
+		resolveAllowedSubtab(initialSubtab),
+	);
 
 	useEffect(() => {
-		if (!showFinancialTab && subtab !== "overview") {
+		if (initialSubtab) {
+			setSubtab(resolveAllowedSubtab(initialSubtab));
+		}
+	}, [initialSubtab, resolveAllowedSubtab]);
+
+	useEffect(() => {
+		if (!showFinancialTab && subtab === "forecast") {
+			setSubtab("overview");
+		} else if (!canShowFraudTab && subtab === "fraud") {
 			setSubtab("overview");
 		}
-	}, [showFinancialTab, subtab]);
+	}, [showFinancialTab, canShowFraudTab, subtab]);
 
 	const subtabOptions: DenteSegmentedOption<AnalyticsInsightsSubtab>[] = [
 		{
@@ -52,6 +87,10 @@ export const AnalyticsInsightsPanel: React.FC<AnalyticsInsightsPanelProps> = ({
 						icon: <TrendingUp className="w-4 h-4" />,
 						testId: "insights-subtab-forecast",
 					},
+				]
+			: []),
+		...(canShowFraudTab
+			? [
 					{
 						value: "fraud" as const,
 						label: "Контроль",
@@ -93,7 +132,9 @@ export const AnalyticsInsightsPanel: React.FC<AnalyticsInsightsPanelProps> = ({
 				<AnalyticsForecastLtvSubtab isSoloDoctor={isSoloDoctor} />
 			)}
 
-			{subtab === "fraud" && showFinancialTab && <AnalyticsFraudAuditSubtab />}
+			{subtab === "fraud" && canShowFraudTab && (
+				<AnalyticsFraudAuditSubtab clinicTimezone={clinicTimezone} />
+			)}
 		</div>
 	);
 };

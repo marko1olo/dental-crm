@@ -97,6 +97,7 @@ export const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
 		"finance.read",
 		"analytics.read",
 		"analytics.pnl",
+		"analytics.fraud_audit",
 		"payroll.read",
 		"payroll.read.own",
 		"inventory.read",
@@ -123,6 +124,7 @@ export const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
 		"finance.write",
 		"analytics.read",
 		"analytics.pnl",
+		"analytics.fraud_audit",
 		// Управляющий считает зарплату врачей — это его работа.
 		"payroll.read",
 		"inventory.read",
@@ -139,6 +141,7 @@ export const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
 		"finance.write",
 		"analytics.read",
 		"analytics.pnl",
+		"analytics.fraud_audit",
 		"payroll.read",
 		"payroll.read.own",
 		"inventory.read",

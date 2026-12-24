@@ -28,12 +28,13 @@ import {
 } from "lucide-react";
 import { canViewAllDoctorPayrolls, canViewFinancialReports } from "@dental/shared";
 import { z } from "zod";
-import { AnalyticsInsightsPanel } from "./AnalyticsInsightsPanel";
+import { AnalyticsInsightsPanel, type AnalyticsInsightsSubtab } from "./AnalyticsInsightsPanel";
 import { ChairOccupancyReport } from "./ChairOccupancyReport";
 import { DoctorPayrollReport } from "./DoctorPayrollReport";
 import { ExecutiveFinancialSummary } from "./ExecutiveFinancialSummary";
 import { ExecutiveReceivablesPanel } from "./ExecutiveReceivablesPanel";
 import { RebookingConversionPanel } from "./RebookingConversionPanel";
+import { canAccessFraudAudit } from "./fraudAuditAccess";
 import { useWorkspaceProfile } from "../../hooks/useWorkspaceProfile";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { parseJsonEnvelope } from "../../lib/apiResponseHandler";
@@ -96,12 +97,22 @@ export function resolveExecutiveDashboardVisibility(params: {
 		params.hasPayrollModule &&
 		!isSoloDoctor &&
 		canViewAllDoctorPayrolls(params.selectedWorkspaceRole);
-	const showChairsTab = !isSoloDoctor || params.hasMultipleChairs;
 	const showFinancialTab =
 		canViewFinancialReports(params.selectedWorkspaceRole) ||
 		(params.selectedWorkspaceRole === "doctor" && (isSoloDoctor || params.clinicMode === "one_chair"));
+	const showChairsTab = showFinancialTab && (!isSoloDoctor || params.hasMultipleChairs);
+	const showRebookingTab = showFinancialTab;
+	const showFraudAuditTab = canAccessFraudAudit(params.selectedWorkspaceRole, isSoloDoctor);
 	const showPnlButton = showFinancialTab;
-	return { isSoloDoctor, showPayrollTab, showChairsTab, showFinancialTab, showPnlButton };
+	return {
+		isSoloDoctor,
+		showPayrollTab,
+		showChairsTab,
+		showRebookingTab,
+		showFinancialTab,
+		showFraudAuditTab,
+		showPnlButton,
+	};
 }
 
 const exportSummaryEnvelopeSchema = z.object({
@@ -237,7 +248,14 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 	const clinicMode = useSettingsStore((s) => s.clinicMode);
 	const { isSoloDoctor, isMultiBranch, canViewExecutiveHq } = useActiveBranchContext();
 	const showNetworkHqTab = !isSoloDoctor && isMultiBranch && canViewExecutiveHq;
-	const { showPayrollTab, showChairsTab, showFinancialTab, showPnlButton } = resolveExecutiveDashboardVisibility({
+	const {
+		showPayrollTab,
+		showChairsTab,
+		showRebookingTab,
+		showFinancialTab,
+		showFraudAuditTab,
+		showPnlButton,
+	} = resolveExecutiveDashboardVisibility({
 		clinicMode,
 		selectedWorkspaceRole,
 		hasPayrollModule,
@@ -247,13 +265,15 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 		? "financial"
 		: showChairsTab
 			? "chairs"
-			: "rebooking";
+			: "insights";
 
 	const [activeTab, setActiveTab] = useState<ExecutiveActiveTab>(() => {
 		if (
 			initialTab &&
 			(initialTab !== "payroll" || showPayrollTab) &&
-			(initialTab !== "financial" || showFinancialTab)
+			(initialTab !== "chairs" || showChairsTab) &&
+			(initialTab !== "financial" || showFinancialTab) &&
+			(initialTab !== "network_hq" || showNetworkHqTab)
 		) {
 			return initialTab;
 		}
@@ -267,8 +287,8 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 				(savedTab === "network_hq" && showNetworkHqTab) ||
 				(savedTab === "financial" && showFinancialTab) ||
 				(savedTab === "receivables" && showFinancialTab) ||
-				savedTab === "insights" ||
-				savedTab === "rebooking"
+				(savedTab === "rebooking" && showRebookingTab) ||
+				savedTab === "insights"
 			) {
 				return savedTab;
 			}
@@ -291,29 +311,62 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 			if (showChairsTab && (h.includes("chairs") || s.includes("chairs"))) {
 				return "chairs";
 			}
-			if (h.includes("rebooking") || s.includes("rebooking") || h.includes("retention") || s.includes("retention")) {
+			if (
+				showRebookingTab &&
+				(h.includes("rebooking") || s.includes("rebooking") || h.includes("retention") || s.includes("retention"))
+			) {
 				return "rebooking";
 			}
 			if (showFinancialTab && (h.includes("receivables") || s.includes("receivables") || h.includes("debt"))) {
 				return "receivables";
 			}
+			if (
+				h.includes("insights") ||
+				s.includes("insights") ||
+				(showFraudAuditTab && (h.includes("subtab=fraud") || s.includes("subtab=fraud")))
+			) {
+				return "insights";
+			}
 		}
 		return fallbackTab;
 	});
+	const [insightsInitialSubtab, setInsightsInitialSubtab] = useState<AnalyticsInsightsSubtab>(() => {
+		if (typeof window !== "undefined" && showFraudAuditTab) {
+			const h = window.location.hash.toLowerCase();
+			const s = window.location.search.toLowerCase();
+			if (h.includes("subtab=fraud") || s.includes("subtab=fraud")) {
+				return "fraud";
+			}
+		}
+		return "overview";
+	});
 	const [currentPeriod, setCurrentPeriod] = useState<string>(period);
 	const [isPnlModalOpen, setIsPnlModalOpen] = useState(false);
+
+	const handleOpenFraudAudit = useCallback(() => {
+		if (!showFraudAuditTab) return;
+		setInsightsInitialSubtab("fraud");
+		setActiveTab("insights");
+	}, [showFraudAuditTab]);
 
 	useEffect(() => {
 		if (
 			initialTab &&
 			(initialTab !== "payroll" || showPayrollTab) &&
-			(initialTab !== "financial" || showFinancialTab)
+			(initialTab !== "chairs" || showChairsTab) &&
+			(initialTab !== "financial" || showFinancialTab) &&
+			(initialTab !== "network_hq" || showNetworkHqTab)
 		) {
 			setActiveTab(initialTab);
-		} else if (!showFinancialTab && (activeTab === "financial" || activeTab === "receivables")) {
+		} else if (
+			(!showFinancialTab && (activeTab === "financial" || activeTab === "receivables")) ||
+			(!showChairsTab && activeTab === "chairs") ||
+			(!showRebookingTab && activeTab === "rebooking") ||
+			(!showPayrollTab && activeTab === "payroll")
+		) {
 			setActiveTab(fallbackTab);
 		}
-	}, [activeTab, fallbackTab, initialTab, showFinancialTab, showPayrollTab]);
+	}, [activeTab, fallbackTab, initialTab, showChairsTab, showFinancialTab, showNetworkHqTab, showPayrollTab, showRebookingTab]);
 
 	// R30 MC-7: внешний селектор должен вести внутренний период (сегменты синхронны)
 	useEffect(() => {
@@ -484,13 +537,17 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 					},
 				]
 			: []),
-		{
-			value: "rebooking",
-			label: "Повторы",
-			shortLabel: "Повторы",
-			icon: <Repeat className="w-4 h-4" />,
-			testId: "executive-tab-rebooking",
-		},
+		...(showRebookingTab
+			? [
+					{
+						value: "rebooking" as const,
+						label: "Повторы",
+						shortLabel: "Повторы",
+						icon: <Repeat className="w-4 h-4" />,
+						testId: "executive-tab-rebooking",
+					},
+				]
+			: []),
 		...(showFinancialTab
 			? [
 					{
@@ -741,6 +798,9 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 						period={currentPeriod}
 						onPeriodChange={handlePeriodSelect}
 						hidePeriodSelector
+						workspaceRole={selectedWorkspaceRole}
+						isSoloDoctor={isSoloDoctor}
+						onOpenFraudAudit={showFraudAuditTab ? handleOpenFraudAudit : undefined}
 					/>
 				)}
 
@@ -752,7 +812,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 					/>
 				)}
 
-				{activeTab === "chairs" && (
+				{activeTab === "chairs" && showChairsTab && (
 					<ChairOccupancyReport
 						period={currentPeriod}
 						onPeriodChange={handlePeriodSelect}
@@ -760,7 +820,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 					/>
 				)}
 
-				{activeTab === "rebooking" && (
+				{activeTab === "rebooking" && showRebookingTab && (
 					<RebookingConversionPanel
 						period={currentPeriod}
 						onPeriodChange={handlePeriodSelect}
@@ -777,6 +837,8 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 					<AnalyticsInsightsPanel
 						period={currentPeriod}
 						showFinancialTab={showFinancialTab}
+						showFraudAuditTab={showFraudAuditTab}
+						initialSubtab={insightsInitialSubtab}
 						isSoloDoctor={isSoloDoctor}
 						clinicTimezone={clinicTimezone}
 					/>

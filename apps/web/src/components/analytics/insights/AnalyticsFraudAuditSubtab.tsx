@@ -10,12 +10,20 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
 	AlertCircle,
+	ArrowUpRight,
 	CheckCircle2,
+	Clock,
+	FileText,
 	RefreshCw,
 	ShieldAlert,
 	ShieldCheck,
+	Sparkles,
+	Stethoscope,
+	User,
 } from "lucide-react";
-import { formatKopecksToRub } from "@dental/shared";
+import { formatDateTimeRu, formatKopecksToRub } from "@dental/shared";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import {
 	fetchFraudAuditAlertsApi,
 	resolveFraudAuditAlertApi,
@@ -33,6 +41,11 @@ import {
 	DenteSegmented,
 	type DenteBadgeTone,
 } from "../../ui";
+import {
+	buildFraudAlertCopilotPrompt,
+	resolveFraudAlertNavigationAction,
+} from "../fraudAuditAccess";
+import { resolveClinicCalendarTimeZone } from "../periodMapping";
 
 type AlertStatusFilter = "open" | "all";
 
@@ -61,14 +74,25 @@ const STATUS_LABELS_RU: Readonly<Record<string, string>> = {
 	false_positive: "Ложный сигнал",
 };
 
-export const AnalyticsFraudAuditSubtab: React.FC = () => {
+export interface AnalyticsFraudAuditSubtabProps {
+	readonly clinicTimezone?: string | null | undefined;
+	readonly initialAlerts?: readonly FraudAuditAlert[] | undefined;
+}
+
+export const AnalyticsFraudAuditSubtab: React.FC<AnalyticsFraudAuditSubtabProps> = ({
+	clinicTimezone,
+	initialAlerts,
+}) => {
 	const [statusFilter, setStatusFilter] = useState<AlertStatusFilter>("open");
-	const [loading, setLoading] = useState<boolean>(true);
+	const [loading, setLoading] = useState<boolean>(() => initialAlerts === undefined);
 	const [scanning, setScanning] = useState<boolean>(false);
 	const [loadError, setLoadError] = useState<string | null>(null);
-	const [alerts, setAlerts] = useState<FraudAuditAlert[]>([]);
+	const [alerts, setAlerts] = useState<FraudAuditAlert[]>(() =>
+		initialAlerts ? [...initialAlerts] : [],
+	);
 	const [resolvingAlertId, setResolvingAlertId] = useState<string | null>(null);
 	const [resolutionNotes, setResolutionNotes] = useState<Record<string, string>>({});
+	const resolvedTimezone = resolveClinicCalendarTimeZone(clinicTimezone);
 
 	const loadAlerts = useCallback(
 		async (signal?: AbortSignal) => {
@@ -103,10 +127,15 @@ export const AnalyticsFraudAuditSubtab: React.FC = () => {
 	);
 
 	useEffect(() => {
+		if (initialAlerts !== undefined) {
+			setAlerts([...initialAlerts]);
+			setLoading(false);
+			return;
+		}
 		const controller = new AbortController();
 		void loadAlerts(controller.signal);
 		return () => controller.abort();
-	}, [loadAlerts]);
+	}, [initialAlerts, loadAlerts]);
 
 	const handleRunScan = useCallback(async () => {
 		setScanning(true);
@@ -202,7 +231,7 @@ export const AnalyticsFraudAuditSubtab: React.FC = () => {
 						]}
 					/>
 					<DenteButton
-						variant="primary"
+						variant="secondary"
 						size="sm"
 						clinicalAutonomy
 						loading={scanning}
@@ -239,8 +268,8 @@ export const AnalyticsFraudAuditSubtab: React.FC = () => {
 				<DenteCard padding="md">
 					<DenteEmptyState
 						icon={<ShieldCheck className="w-10 h-10 text-[var(--success)]" />}
-						title="Открытых расхождений не обнаружено"
-						description="Новые сигналы появятся после запуска проверки, если найдутся расхождения по кассе, возвратам или приёмам без счёта."
+						title="Открытых расхождений нет"
+						description="Новые сигналы появятся после проверки, если найдутся расхождения по кассе, возвратам или приёмам без счёта."
 						actionLabel="Обновить список"
 						onAction={() => void loadAlerts()}
 						actionIcon={<RefreshCw className="w-4 h-4" />}
@@ -255,10 +284,20 @@ export const AnalyticsFraudAuditSubtab: React.FC = () => {
 						};
 						const isOpen = alert.status === "open" || alert.status === "acknowledged";
 						const isBusy = resolvingAlertId === alert.id;
+						const navAction = resolveFraudAlertNavigationAction(alert);
+						const occurredTimestamp = alert.occurredAt ?? alert.detectedAt ?? null;
+						const occurredLabel = occurredTimestamp
+							? formatDateTimeRu(occurredTimestamp, resolvedTimezone)
+							: null;
 						return (
-							<DenteCard key={alert.id} padding="md" className="space-y-3">
-								<div className="flex flex-wrap items-start justify-between gap-2">
-									<div className="space-y-1 min-w-0">
+							<DenteCard
+								key={alert.id}
+								padding="md"
+								className="space-y-3"
+								data-testid={`fraud-alert-card-${alert.id}`}
+							>
+								<div className="flex flex-wrap items-start justify-between gap-3">
+									<div className="space-y-1.5 min-w-0 flex-1">
 										<div className="flex flex-wrap items-center gap-2">
 											<DenteBadge tone={sev.tone}>{sev.label}</DenteBadge>
 											<DenteBadge tone={isOpen ? "warning" : "success"}>
@@ -268,6 +307,37 @@ export const AnalyticsFraudAuditSubtab: React.FC = () => {
 												{RULE_TITLES_RU[alert.ruleCode] ?? "Финансовое расхождение"}
 											</span>
 										</div>
+
+										<div
+											className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-[var(--ink-muted)]"
+											data-testid={`fraud-alert-context-${alert.id}`}
+										>
+											{alert.patientName && (
+												<span className="inline-flex items-center gap-1 text-[var(--ink)] font-medium">
+													<User className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />
+													<span>{alert.patientName}</span>
+												</span>
+											)}
+											{alert.doctorName && (
+												<span className="inline-flex items-center gap-1">
+													<Stethoscope className="w-3.5 h-3.5 shrink-0" />
+													<span>{alert.doctorName}</span>
+												</span>
+											)}
+											{alert.entityTitle && (
+												<span className="inline-flex items-center gap-1">
+													<FileText className="w-3.5 h-3.5 shrink-0" />
+													<span>{alert.entityTitle}</span>
+												</span>
+											)}
+											{occurredLabel && occurredLabel !== "—" && (
+												<span className="inline-flex items-center gap-1 font-mono tabular-nums">
+													<Clock className="w-3.5 h-3.5 shrink-0" />
+													<span>{occurredLabel}</span>
+												</span>
+											)}
+										</div>
+
 										{alert.resolutionNote && (
 											<p className="text-xs text-[var(--ink-muted)] m-0">
 												Итог разбора: {alert.resolutionNote}
@@ -275,11 +345,52 @@ export const AnalyticsFraudAuditSubtab: React.FC = () => {
 										)}
 									</div>
 
-									<div className="text-right shrink-0">
-										<div className="text-[11px] text-[var(--ink-muted)]">Оценка риска</div>
-										<div className="dente-money font-mono tabular-nums font-semibold text-sm text-[var(--ink)]">
-											{formatKopecksToRub(alert.estimatedExposureKopecks)}
+									<div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 shrink-0 max-sm:w-full">
+										<div className="flex items-center justify-between gap-2 sm:contents">
+											<div className="text-right max-sm:text-left">
+												<div className="text-[11px] text-[var(--ink-muted)]">Оценка риска</div>
+												<div className="dente-money font-mono tabular-nums font-semibold text-sm text-[var(--ink)]">
+													{formatKopecksToRub(alert.estimatedExposureKopecks)}
+												</div>
+											</div>
+											{navAction && (
+												<DenteButton
+													variant="secondary"
+													size="sm"
+													clinicalAutonomy
+													className="sm:order-3 max-sm:min-h-[44px]"
+													rightIcon={<ArrowUpRight className="w-3.5 h-3.5" />}
+													onClick={() => navigateClinicHash(navAction.target)}
+													data-testid={`fraud-alert-nav-btn-${alert.id}`}
+												>
+													{navAction.label}
+												</DenteButton>
+											)}
 										</div>
+										<DenteButton
+											variant="ghost"
+											size="sm"
+											clinicalAutonomy
+											className="sm:order-2 max-sm:w-full max-sm:min-h-[44px]"
+											leftIcon={<Sparkles className="w-3.5 h-3.5" />}
+											onClick={() => {
+												const prompt = buildFraudAlertCopilotPrompt({
+													alert,
+													ruleTitle: RULE_TITLES_RU[alert.ruleCode] ?? "Финансовое расхождение",
+													formattedExposure: formatKopecksToRub(alert.estimatedExposureKopecks),
+													formattedOccurredAt: occurredLabel,
+												});
+												emitClinicEvent("copilot:open", {
+													tab: "dialog",
+													prompt,
+													...(alert.patientId ? { patientId: alert.patientId } : {}),
+													...(alert.patientName ? { patientName: alert.patientName } : {}),
+												});
+											}}
+											data-testid={`fraud-alert-copilot-btn-${alert.id}`}
+										>
+											Разобрать с ассистентом
+										</DenteButton>
 									</div>
 								</div>
 
@@ -288,7 +399,7 @@ export const AnalyticsFraudAuditSubtab: React.FC = () => {
 										<div className="flex-1 min-w-0">
 											<DenteInput
 												label="Комментарий разбора"
-												placeholder="Например: возврат согласован руководителем"
+												placeholder="Итог проверки по сигналу"
 												value={resolutionNotes[alert.id] ?? ""}
 												onChange={(e) =>
 													setResolutionNotes((prev) => ({
@@ -298,12 +409,13 @@ export const AnalyticsFraudAuditSubtab: React.FC = () => {
 												}
 											/>
 										</div>
-										<div className="flex items-center gap-2 shrink-0">
+										<div className="flex items-center gap-2 shrink-0 max-sm:w-full">
 											<DenteButton
 												variant="secondary"
 												size="sm"
 												clinicalAutonomy
 												loading={isBusy}
+												className="max-sm:flex-1 max-sm:min-h-[44px]"
 												leftIcon={<CheckCircle2 className="w-4 h-4" />}
 												onClick={() => void handleResolveAlert(alert.id, "resolved")}
 											>
@@ -314,6 +426,7 @@ export const AnalyticsFraudAuditSubtab: React.FC = () => {
 												size="sm"
 												clinicalAutonomy
 												loading={isBusy}
+												className="max-sm:flex-1 max-sm:min-h-[44px]"
 												onClick={() =>
 													void handleResolveAlert(alert.id, "false_positive")
 												}

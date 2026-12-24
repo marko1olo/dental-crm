@@ -22,7 +22,11 @@ import { parseJsonEnvelope } from "../../lib/apiResponseHandler";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import { useAppStore } from "../../store/appStore";
+import { useSettingsStore } from "../../store/settingsStore";
+import { navigateClinicHash } from "../../router/hashRouteBus";
 import { boundedReportsAllTimeRange, yesterdayRange } from "./periodMapping";
+import { ExecutiveDailyRisksStrip } from "./ExecutiveDailyRisksStrip";
+import { type FraudAuditAlert } from "../../services/analyticsApi";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
@@ -97,6 +101,10 @@ export interface ExecutiveFinancialSummaryProps {
 	readonly onPeriodChange?: ((period: string) => void) | undefined;
 	readonly onPrint?: (() => void) | undefined;
 	readonly hidePeriodSelector?: boolean | undefined;
+	readonly workspaceRole?: string | undefined;
+	readonly isSoloDoctor?: boolean | undefined;
+	readonly onOpenFraudAudit?: (() => void) | undefined;
+	readonly initialDailyRiskAlerts?: readonly FraudAuditAlert[] | undefined;
 }
 
 const paymentBreakdownItemSchema = z.object({
@@ -344,6 +352,10 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 	onPeriodChange,
 	onPrint,
 	hidePeriodSelector = false,
+	workspaceRole,
+	isSoloDoctor,
+	onOpenFraudAudit,
+	initialDailyRiskAlerts,
 }) => {
 	const [activePeriod, setActivePeriod] = useState<string>(period);
 	const [loading, setLoading] = useState<boolean>(true);
@@ -355,6 +367,17 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 	const [chartType, setChartType] = useState<ChartVisualizationType>("area");
 	const [smoothChart, setSmoothChart] = useState<boolean>(false);
 	const isMobile = useIsMobile();
+	const storeWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
+	const storeClinicMode = useSettingsStore((s) => s.clinicMode);
+	const effectiveWorkspaceRole = workspaceRole ?? storeWorkspaceRole;
+	const effectiveIsSoloDoctor = isSoloDoctor ?? storeClinicMode === "solo_doctor";
+	const handleOpenFraudAudit = useCallback(() => {
+		if (onOpenFraudAudit) {
+			onOpenFraudAudit();
+			return;
+		}
+		navigateClinicHash({ view: "analytics", tab: "insights", subTab: "fraud" });
+	}, [onOpenFraudAudit]);
 	const clinicTimezone = useAppStore(
 		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
 	);
@@ -508,6 +531,13 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 
 	return (
 		<div className="space-y-2.5 sm:space-y-5 max-md:pb-24" data-testid="executive-financial-summary">
+			<ExecutiveDailyRisksStrip
+				workspaceRole={effectiveWorkspaceRole}
+				isSoloDoctor={effectiveIsSoloDoctor}
+				onOpenFraudAudit={handleOpenFraudAudit}
+				initialAlerts={initialDailyRiskAlerts}
+			/>
+
 			{!hidePeriodSelector && (
 				<div className="flex items-center justify-between gap-1.5 sm:gap-2 max-w-full">
 					<div className="hidden sm:block">

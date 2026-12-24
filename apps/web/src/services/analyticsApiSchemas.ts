@@ -421,6 +421,14 @@ export const fraudAuditAlertSchema = z
 		resolutionNote: z.string().nullable().optional(),
 		detectedAt: z.string().optional(),
 		resolvedAt: z.string().nullable().optional(),
+		patientId: z.string().nullable().optional(),
+		patientName: z.string().nullable().optional(),
+		doctorName: z.string().nullable().optional(),
+		occurredAt: z.string().nullable().optional(),
+		entityTitle: z.string().nullable().optional(),
+		visitId: z.string().nullable().optional(),
+		invoiceId: z.string().nullable().optional(),
+		shiftId: z.string().nullable().optional(),
 	})
 	.passthrough();
 

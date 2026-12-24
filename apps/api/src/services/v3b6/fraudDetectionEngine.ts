@@ -9,6 +9,10 @@ import {
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/rls.js";
 import { clinicAnomalyAlerts, clinics, users } from "../../db/schema.js";
+import {
+	enrichFraudAuditAlertsInTx,
+	type EnrichedFraudAuditAlert,
+} from "./fraudAlertContextEnricher.js";
 import { reconcileOrganizationLedgerIntegrityInTx } from "../finance/ledgerIntegrityReconciler.js";
 import { PG_TIMEZONE_SQL_LITERALS } from "../reports/managerReports/pgTimeZoneLiterals.js";
 import {
@@ -560,7 +564,7 @@ export async function listFraudAuditAlertsInTx(
 	tx: TenantDb,
 	organizationId: string,
 	query: ListFraudAuditAlertsQuery,
-) {
+): Promise<EnrichedFraudAuditAlert[]> {
 	const conditions = [eq(clinicAnomalyAlerts.organizationId, organizationId)];
 	if (query.status) {
 		conditions.push(eq(clinicAnomalyAlerts.status, query.status));
@@ -575,12 +579,14 @@ export async function listFraudAuditAlertsInTx(
 		conditions.push(eq(clinicAnomalyAlerts.clinicId, query.clinicId));
 	}
 
-	return tx
+	const rows = await tx
 		.select()
 		.from(clinicAnomalyAlerts)
 		.where(and(...conditions))
 		.orderBy(desc(clinicAnomalyAlerts.detectedAt))
 		.limit(query.limit);
+
+	return enrichFraudAuditAlertsInTx(tx, organizationId, rows);
 }
 
 export async function resolveFraudAuditAlertInTx(
@@ -590,7 +596,7 @@ export async function resolveFraudAuditAlertInTx(
 	actorUserId: string | null | undefined,
 	body: ResolveFraudAuditAlertBody,
 ): Promise<
-	| { ok: true; alert: typeof clinicAnomalyAlerts.$inferSelect }
+	| { ok: true; alert: EnrichedFraudAuditAlert }
 	| { ok: false; statusCode: number; error: string; message: string }
 > {
 	const [existing] = await tx
@@ -647,8 +653,15 @@ export async function resolveFraudAuditAlertInTx(
 		throw new Error("Не удалось обновить статус сигнала финансовой аномалии");
 	}
 
+	const [enriched] = await enrichFraudAuditAlertsInTx(tx, organizationId, [
+		updated,
+	]);
+	if (!enriched) {
+		throw new Error("Не удалось обогатить сигнал финансовой аномалии");
+	}
+
 	return {
 		ok: true,
-		alert: updated,
+		alert: enriched,
 	};
 }
