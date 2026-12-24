@@ -14,6 +14,7 @@ import {
 	type SbpDynamicQrResult,
 	calculateSbpMultiTenderSplit,
 } from "../messaging/sbpPaymentEngine.js";
+import { getClinicYear } from "../time/clinicTime.js";
 
 export type FamilyRelationshipType = "self" | "spouse" | "parent" | "child";
 
@@ -93,6 +94,8 @@ export interface CombinedFamilyBillingDraft {
 	readonly items: readonly FamilyMemberBillingItem[];
 	readonly clinicName?: string | undefined;
 	readonly clinicInn?: string | undefined;
+	readonly clinicTimezone?: string | undefined;
+	readonly referenceDate?: Date | string | undefined;
 }
 
 export interface CombinedFamilyBillingResult {
@@ -237,7 +240,7 @@ export function compileFamilyBillingDraft(
 	);
 
 	// Generate Tax Deduction Certificates
-	const currentYear = new Date().getFullYear();
+	const currentYear = getClinicYear(draft.clinicTimezone, draft.referenceDate);
 	const taxDeductionCertificates: FamilyTaxDeductionCertificateRecord[] = membersSummary.map(
 		(m, idx) => {
 			const code01Rub = m.code01Rub;

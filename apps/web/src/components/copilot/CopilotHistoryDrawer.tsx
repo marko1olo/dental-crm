@@ -8,7 +8,14 @@ import React, { useEffect, useState } from "react";
 import {
 	ArrowLeft, Calendar, MessageSquare, Pin, Plus, Search, Trash2, User
 } from "lucide-react";
+import { shiftCalendarDay } from "@dental/shared";
+import {
+	formatInClinicTz,
+	getClinicTodayYmd,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { useCopilotStore, type CopilotThread } from "../../store/copilotStore";
+import { useAppStore } from "../../store/appStore";
 import { DenteButton, DenteInput, ResponsiveModalSurface } from "../ui/index.js";
 import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../hooks/useOverlayEscapeStack";
 import { fetchRemoteSessions } from "../../store/copilotSessionApi";
@@ -23,42 +30,49 @@ export interface CopilotHistoryDrawerProps {
 	onSelectThread: (threadId: string) => void;
 }
 
-function formatLocalYmd(date: Date): string {
-	const year = date.getFullYear();
-	const month = String(date.getMonth() + 1).padStart(2, "0");
-	const day = String(date.getDate()).padStart(2, "0");
-	return `${year}-${month}-${day}`;
+function resolveHistoryTimeZone(clinicTimezone?: string | null): string {
+	if (clinicTimezone && clinicTimezone.trim().length > 0) {
+		return resolveClinicTimeZone(clinicTimezone);
+	}
+	const runtimeTz =
+		typeof Intl !== "undefined" && typeof Intl.DateTimeFormat === "function"
+			? Intl.DateTimeFormat().resolvedOptions().timeZone
+			: undefined;
+	return resolveClinicTimeZone(runtimeTz);
 }
 
-function resolveThreadLocalYmd(rawDate: string): string | null {
+function resolveThreadClinicYmd(rawDate: string, tz: string): string | null {
 	const trimmed = rawDate.trim();
 	if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
 		return trimmed;
 	}
 	const parsed = new Date(trimmed);
 	if (!Number.isNaN(parsed.getTime())) {
-		return formatLocalYmd(parsed);
+		return formatInClinicTz(parsed, tz, "YYYY-MM-DD");
 	}
 	return null;
 }
 
-export function getThreadDateCategory(thread: {
-	id?: string | undefined;
-	title?: string | undefined;
-	pinned?: boolean | undefined;
-	createdAt?: string | undefined;
-	updatedAt?: string | undefined;
-	updatedAtIso?: string | undefined;
-}): "pinned" | "today" | "yesterday" | "earlier" {
+export function getThreadDateCategory(
+	thread: {
+		id?: string | undefined;
+		title?: string | undefined;
+		pinned?: boolean | undefined;
+		createdAt?: string | undefined;
+		updatedAt?: string | undefined;
+		updatedAtIso?: string | undefined;
+	},
+	clinicTimezone?: string | null,
+): "pinned" | "today" | "yesterday" | "earlier" {
 	if (thread.pinned) return "pinned";
+	const tz = resolveHistoryTimeZone(clinicTimezone);
 	const now = new Date();
-	const todayStr = formatLocalYmd(now);
-	const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-	const yesterdayStr = formatLocalYmd(yesterday);
+	const todayStr = getClinicTodayYmd(tz, now);
+	const yesterdayStr = shiftCalendarDay(todayStr, -1);
 
 	const primaryCandidate = thread.updatedAtIso ?? thread.updatedAt ?? thread.createdAt;
 	if (primaryCandidate) {
-		const threadDateStr = resolveThreadLocalYmd(primaryCandidate);
+		const threadDateStr = resolveThreadClinicYmd(primaryCandidate, tz);
 		if (threadDateStr === todayStr) return "today";
 		if (threadDateStr === yesterdayStr) return "yesterday";
 		if (threadDateStr !== null) return "earlier";
@@ -67,7 +81,7 @@ export function getThreadDateCategory(thread: {
 		if (lower.includes("вчера")) return "yesterday";
 	}
 	if (thread.createdAt && primaryCandidate !== thread.createdAt) {
-		const threadDateStr = resolveThreadLocalYmd(thread.createdAt);
+		const threadDateStr = resolveThreadClinicYmd(thread.createdAt, tz);
 		if (threadDateStr === todayStr) return "today";
 		if (threadDateStr === yesterdayStr) return "yesterday";
 	}
@@ -75,6 +89,7 @@ export function getThreadDateCategory(thread: {
 }
 
 export function CopilotHistoryDrawer({ isOpen, embedded = false, onClose, onSelectThread }: CopilotHistoryDrawerProps) {
+	const clinicTimezone = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.timezone);
 	const threads = useCopilotStore((s) => s.threads);
 	const threadMessages = useCopilotStore((s) => s.threadMessages);
 	const activeThreadId = useCopilotStore((s) => s.activeThreadId);
@@ -137,9 +152,9 @@ export function CopilotHistoryDrawer({ isOpen, embedded = false, onClose, onSele
 
 	const pinnedThreads = filteredThreads.filter((t) => t.pinned);
 	const unpinned = filteredThreads.filter((t) => !t.pinned);
-	const todayThreads = unpinned.filter((t) => getThreadDateCategory(t) === "today");
-	const yesterdayThreads = unpinned.filter((t) => getThreadDateCategory(t) === "yesterday");
-	const earlierThreads = unpinned.filter((t) => getThreadDateCategory(t) === "earlier");
+	const todayThreads = unpinned.filter((t) => getThreadDateCategory(t, clinicTimezone) === "today");
+	const yesterdayThreads = unpinned.filter((t) => getThreadDateCategory(t, clinicTimezone) === "yesterday");
+	const earlierThreads = unpinned.filter((t) => getThreadDateCategory(t, clinicTimezone) === "earlier");
 
 	const handleCreateNew = () => {
 		const newId = createThread("Новый пациент", "Клинический диалог");

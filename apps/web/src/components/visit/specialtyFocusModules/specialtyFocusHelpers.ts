@@ -1,3 +1,5 @@
+import { getClinicWallClockParts, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
+
 export const SPECIALTY_DICTIONARY: Record<string, string> = {
 	therapy: "Терапия",
 	surgery: "Хирургия",
@@ -11,17 +13,54 @@ export const SPECIALTY_DICTIONARY: Record<string, string> = {
 	diagnostics: "Диагностика",
 };
 
-export function computePatientAgeYears(activePatient?: { birthDate?: string | Date | null | undefined; age?: number | string | null | undefined } | null | undefined): number | undefined {
+export function computePatientAgeYears(
+	activePatient?: { birthDate?: string | Date | null | undefined; age?: number | string | null | undefined } | null | undefined,
+	clinicTimezone?: string | null,
+	referenceDate?: Date | string,
+): number | undefined {
 	if (activePatient?.birthDate) {
-		const birth = new Date(activePatient.birthDate);
-		if (!Number.isNaN(birth.getTime())) {
-			const now = new Date();
-			let age = now.getFullYear() - birth.getFullYear();
-			const m = now.getMonth() - birth.getMonth();
-			if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) {
+		const tz = resolveClinicTimeZone(clinicTimezone);
+		const rawNow = referenceDate !== undefined ? new Date(referenceDate) : new Date();
+		const safeNow = Number.isNaN(rawNow.getTime()) ? new Date() : rawNow;
+		const nowParts = getClinicWallClockParts(safeNow, tz);
+
+		let birthYear: number | null = null;
+		let birthMonth: number | null = null;
+		let birthDay: number | null = null;
+
+		if (typeof activePatient.birthDate === "string") {
+			const trimmed = activePatient.birthDate.trim();
+			const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+			const ru = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(trimmed);
+			if (ymd) {
+				birthYear = Number.parseInt(ymd[1] ?? "", 10);
+				birthMonth = Number.parseInt(ymd[2] ?? "", 10);
+				birthDay = Number.parseInt(ymd[3] ?? "", 10);
+			} else if (ru) {
+				birthDay = Number.parseInt(ru[1] ?? "", 10);
+				birthMonth = Number.parseInt(ru[2] ?? "", 10);
+				birthYear = Number.parseInt(ru[3] ?? "", 10);
+			}
+		}
+
+		if (birthYear === null || birthMonth === null || birthDay === null) {
+			const birth = activePatient.birthDate instanceof Date
+				? activePatient.birthDate
+				: new Date(activePatient.birthDate);
+			if (!Number.isNaN(birth.getTime())) {
+				const birthParts = getClinicWallClockParts(birth, tz);
+				birthYear = birthParts.year;
+				birthMonth = birthParts.month;
+				birthDay = birthParts.day;
+			}
+		}
+
+		if (birthYear !== null && birthMonth !== null && birthDay !== null) {
+			let age = nowParts.year - birthYear;
+			if (nowParts.month < birthMonth || (nowParts.month === birthMonth && nowParts.day < birthDay)) {
 				age--;
 			}
-			return age;
+			return age >= 0 ? age : undefined;
 		}
 	}
 	if (typeof activePatient?.age === "number") return activePatient.age;

@@ -18,6 +18,7 @@ import {
 	sanitizeImageDataUrl,
 	sanitizeSignatureSvg,
 } from "@dental/shared";
+import { getClinicYear } from "@dental/shared/time/clinicTime";
 import type React from "react";
 import {
 	ClipboardList,
@@ -481,6 +482,8 @@ export interface DocumentLegalContext {
 	readonly documentNumber: string;
 	readonly documentDate: string;
 	readonly taxYear?: number | undefined;
+	readonly clinicTimezone?: string | undefined;
+	readonly referenceDate?: Date | string | undefined;
 	readonly services: readonly DocumentServiceItem[];
 	readonly totalAmountKopecks: number;
 	readonly diagnosisRu?: string | undefined;
@@ -741,7 +744,7 @@ ${itemsRows}
 }
 
 export function generateTaxCertificateTemplate(ctx: DocumentLegalContext): string {
-	const year = ctx.taxYear || new Date().getFullYear();
+	const year = ctx.taxYear || getClinicYear(ctx.clinicTimezone, ctx.referenceDate);
 
 	const splitLines: Array<{ amountKopecks: bigint; deductionCode: "1" | "2" }> = [];
 	if (ctx.services && ctx.services.length > 0) {

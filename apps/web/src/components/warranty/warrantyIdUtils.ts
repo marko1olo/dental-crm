@@ -4,6 +4,7 @@
  */
 
 import { generateQrCodeSvg, sha256Hex } from "@dental/shared";
+import { getClinicYear } from "@dental/shared/time/clinicTime";
 
 export { generateQrCodeSvg, sha256Hex };
 
@@ -13,8 +14,15 @@ let certificateSequenceCounter = 0;
  * Генерация уникального детерминированного серийного номера гарантийного паспорта
  * Формат: WAR-ГГГГ-NNNNN
  */
-export function generateCertificateId(prefix = "WAR", seqNumber?: number | string | null | undefined): string {
-	const year = new Date().getFullYear();
+export function generateCertificateId(
+	prefix = "WAR",
+	seqNumber?: number | string | null | undefined,
+	options?: {
+		readonly clinicTimezone?: string | undefined;
+		readonly referenceDate?: Date | string | undefined;
+	},
+): string {
+	const year = getClinicYear(options?.clinicTimezone, options?.referenceDate);
 	let seqStr: string;
 	if (seqNumber !== undefined && seqNumber !== null && String(seqNumber).trim() !== "") {
 		const numOnly = String(seqNumber).replace(/\D/g, "");
@@ -71,7 +79,15 @@ let remediationOrderCounter = 0;
  * Генерация регламентного номера наряда на гарантийную переделку/рекламацию
  * Формат: ГП-ГГГГ-NNNN
  */
-export function generateRemediationOrderNumber(year = new Date().getFullYear(), seq?: number | string | null | undefined): string {
+export function generateRemediationOrderNumber(
+	year?: number,
+	seq?: number | string | null | undefined,
+	options?: {
+		readonly clinicTimezone?: string | undefined;
+		readonly referenceDate?: Date | string | undefined;
+	},
+): string {
+	const effectiveYear = year ?? getClinicYear(options?.clinicTimezone, options?.referenceDate);
 	let seqStr: string;
 	if (seq !== undefined && seq !== null && String(seq).trim() !== "") {
 		const numOnly = String(seq).replace(/\D/g, "");
@@ -81,5 +97,5 @@ export function generateRemediationOrderNumber(year = new Date().getFullYear(), 
 		if (remediationOrderCounter === 0) remediationOrderCounter = 1;
 		seqStr = String(remediationOrderCounter).padStart(4, "0");
 	}
-	return `ГП-${year}-${seqStr}`;
+	return `ГП-${effectiveYear}-${seqStr}`;
 }

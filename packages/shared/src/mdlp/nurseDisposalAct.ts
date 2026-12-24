@@ -4,7 +4,11 @@ import type {
 	SeniorNurseDisposalActItem,
 } from "./types.js";
 import { formatKopecksToRubles, kopecksToRubles, rublesToKopecks } from "../money.js";
-import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone } from "../time/clinicTime.js";
+import {
+	formatDateIsoInTimeZone,
+	getClinicWallClockParts,
+	resolveClinicTimeZone,
+} from "../time/clinicTime.js";
 
 // ─── Russian Number to Words Formatter (Сумма прописью) ─────────────────────
 
@@ -156,14 +160,19 @@ export function formatSeniorNurseDisposalActData(options: {
 	notes?: string | undefined;
 	isSingleSigner?: boolean | undefined;
 	requireCommission?: boolean | undefined;
+	clinicTimezone?: string | undefined;
+	referenceDate?: Date | string | undefined;
 	items: readonly MdlpCarpuleQueueItem[];
 }): SeniorNurseDisposalActData {
-	const now = new Date();
+	const tz = resolveClinicTimeZone(options.clinicTimezone);
+	const rawNow = options.referenceDate !== undefined ? new Date(options.referenceDate) : new Date();
+	const now = Number.isNaN(rawNow.getTime()) ? new Date() : rawNow;
+	const parts = getClinicWallClockParts(now, tz);
 	actSequenceCounter = (actSequenceCounter + 1) % 1000;
 	const actNumber =
 		options.actNumber ??
-		`СПИС-${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, "0")}-${String(actSequenceCounter).padStart(3, "0")}`;
-	const actDate = options.actDate ?? formatDateIsoInTimeZone(now, DEFAULT_CLINIC_TIMEZONE);
+		`СПИС-${parts.year}/${String(parts.month).padStart(2, "0")}-${String(actSequenceCounter).padStart(3, "0")}`;
+	const actDate = options.actDate ?? formatDateIsoInTimeZone(now, tz);
 
 	let totalCostKopecks = 0;
 	const actItems: SeniorNurseDisposalActItem[] = options.items.map((it, idx) => {

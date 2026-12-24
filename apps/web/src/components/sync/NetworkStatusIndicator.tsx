@@ -18,7 +18,12 @@ import {
 	Wifi,
 	WifiOff,
 } from "lucide-react";
+import {
+	getClinicTodayYmd,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { DenteButton } from "../ui/DenteButton";
+import { useAppStore } from "../../store/appStore";
 import { useOfflineSync } from "../../hooks/useOfflineSync";
 import { resolveConfiguredLanBaseOrigin } from "../../lib/apiAuthFetch";
 import {
@@ -199,8 +204,10 @@ export const NetworkStatusIndicator: React.FC<NetworkStatusIndicatorProps> = ({
 			});
 			const url = URL.createObjectURL(blob);
 			try {
-				const now = new Date();
-				const localDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+				const clinicTimezone = resolveClinicTimeZone(
+					useAppStore.getState().dashboard?.clinicSettings?.profile?.timezone,
+				);
+				const localDate = getClinicTodayYmd(clinicTimezone);
 				const anchor = document.createElement("a");
 				anchor.href = url;
 				anchor.download = `dente-drafts-backup-${localDate}.json`;

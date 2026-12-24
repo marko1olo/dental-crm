@@ -20,12 +20,23 @@ import {
 	type IdentSalaryModel,
 	type Kopecks,
 } from "@dental/shared";
+import {
+	getClinicWallClockParts,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
 
-export function getDefaultPayrollPeriod(): { start: string; end: string } {
-	const now = new Date();
-	const year = now.getFullYear();
-	const month = String(now.getMonth() + 1).padStart(2, "0");
-	const lastDay = new Date(year, now.getMonth() + 1, 0).getDate();
+export function getDefaultPayrollPeriod(
+	clinicTimezone?: string | null,
+	referenceDate?: Date | string,
+): { start: string; end: string } {
+	const rawNow = referenceDate !== undefined ? new Date(referenceDate) : new Date();
+	const safeNow = Number.isNaN(rawNow.getTime()) ? new Date() : rawNow;
+	const { year, month: monthNum } = getClinicWallClockParts(
+		safeNow,
+		resolveClinicTimeZone(clinicTimezone),
+	);
+	const month = String(monthNum).padStart(2, "0");
+	const lastDay = new Date(Date.UTC(year, monthNum, 0)).getUTCDate();
 	return {
 		start: `${year}-${month}-01`,
 		end: `${year}-${month}-${String(lastDay).padStart(2, "0")}`,
@@ -34,27 +45,34 @@ export function getDefaultPayrollPeriod(): { start: string; end: string } {
 
 export type PeriodPresetType = "current_month" | "previous_month" | "quarter" | "custom";
 
-export function getDatesForPeriodPreset(preset: PeriodPresetType): { start?: string; end?: string } {
-	const now = new Date();
-	const y = now.getFullYear();
-	const m = now.getMonth();
+export function getDatesForPeriodPreset(
+	preset: PeriodPresetType,
+	clinicTimezone?: string | null,
+	referenceDate?: Date | string,
+): { start?: string; end?: string } {
+	const rawNow = referenceDate !== undefined ? new Date(referenceDate) : new Date();
+	const safeNow = Number.isNaN(rawNow.getTime()) ? new Date() : rawNow;
+	const { year: y, month: month1 } = getClinicWallClockParts(
+		safeNow,
+		resolveClinicTimeZone(clinicTimezone),
+	);
 	if (preset === "current_month") {
-		const em = String(m + 1).padStart(2, "0");
-		const lastD = String(new Date(y, m + 1, 0).getDate()).padStart(2, "0");
+		const em = String(month1).padStart(2, "0");
+		const lastD = String(new Date(Date.UTC(y, month1, 0)).getUTCDate()).padStart(2, "0");
 		return { start: `${y}-${em}-01`, end: `${y}-${em}-${lastD}` };
 	}
 	if (preset === "previous_month") {
-		const prev = new Date(y, m - 1, 1);
-		const py = prev.getFullYear();
-		const pm = String(prev.getMonth() + 1).padStart(2, "0");
-		const lastD = String(new Date(py, prev.getMonth() + 1, 0).getDate()).padStart(2, "0");
+		const py = month1 === 1 ? y - 1 : y;
+		const pmNum = month1 === 1 ? 12 : month1 - 1;
+		const pm = String(pmNum).padStart(2, "0");
+		const lastD = String(new Date(Date.UTC(py, pmNum, 0)).getUTCDate()).padStart(2, "0");
 		return { start: `${py}-${pm}-01`, end: `${py}-${pm}-${lastD}` };
 	}
 	if (preset === "quarter") {
-		const q = Math.floor(m / 3);
+		const q = Math.floor((month1 - 1) / 3);
 		const sm = String(q * 3 + 1).padStart(2, "0");
 		const em = q * 3 + 3;
-		const lastD = String(new Date(y, em, 0).getDate()).padStart(2, "0");
+		const lastD = String(new Date(Date.UTC(y, em, 0)).getUTCDate()).padStart(2, "0");
 		return { start: `${y}-${sm}-01`, end: `${y}-${String(em).padStart(2, "0")}-${lastD}` };
 	}
 	return {};

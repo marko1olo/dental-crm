@@ -1,3 +1,4 @@
+import { DEFAULT_CLINIC_TIMEZONE, getClinicYear } from "@dental/shared/time/clinicTime";
 import { createSetter } from "../createSetter";
 import { loadUiPreferences } from "../../../utils/preferencesUtils";
 import type { TaxSliceState } from "../types/coreTypes";
@@ -55,6 +56,6 @@ export const createTaxSlice = (
 		"taxApplicationDuplicateWarningAccepted",
 	),
 	taxDocumentYear:
-		initialUiPreferences?.taxDocumentYear ?? new Date().getFullYear(),
+		initialUiPreferences?.taxDocumentYear ?? getClinicYear(DEFAULT_CLINIC_TIMEZONE),
 	setTaxDocumentYear: createSetter(set, "taxDocumentYear"),
 });

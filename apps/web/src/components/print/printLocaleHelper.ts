@@ -1,4 +1,5 @@
 import type { IcuParams } from "@dental/shared/intl";
+import { getClinicYear } from "@dental/shared/time/clinicTime";
 import type { I18nKey, SupportedUiLocale } from "../../i18n/types.js";
 
 /**
@@ -21,6 +22,8 @@ export interface LocalizedA4BodyParams {
 	readonly birthDate: string;
 	readonly doctorName: string;
 	readonly taxYear?: number | undefined;
+	readonly clinicTimezone?: string | undefined;
+	readonly referenceDate?: Date | string | undefined;
 }
 
 /**
@@ -107,7 +110,7 @@ export function buildLocalizedA4DocumentBodyLines(
 			`${translatePatient("print.patientLabel")}: ${safePatient}`,
 			"",
 			translatePatient("print.taxCertNoPayments", {
-				year: String(params.taxYear ?? new Date().getFullYear()),
+				year: String(params.taxYear ?? getClinicYear(params.clinicTimezone, params.referenceDate)),
 			}),
 		];
 	}

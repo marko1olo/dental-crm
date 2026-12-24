@@ -21,6 +21,8 @@ import { VisitDiaryAnesthesiaBar } from "../anesthesiaBar/VisitDiaryAnesthesiaBa
 import { postQuickCarpuleWriteoff } from "../../anesthesia/anesthesiaEngine";
 import { ChairsideTeethQuickSelector } from "./ChairsideTeethQuickSelector";
 import { EmkEndoSection } from "../emk/EmkEndoSection";
+import { computePatientAgeYears } from "../specialtyFocusModules/specialtyFocusHelpers";
+import { useAppStore } from "../../../store/appStore";
 import {
   COMMON_DENTAL_DIAGNOSES,
   PAYMENT_METHOD_OPTIONS,
@@ -52,21 +54,12 @@ export const ChairsideProtocolsSection: React.FC<ChairsideProtocolsSectionProps>
   testId = "mobile-chairside-workspace",
 }) => {
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<"sbp" | "card" | "cash">("sbp");
+  const clinicTimezone = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.timezone);
 
-  const patientAgeYears = React.useMemo(() => {
-    if (activePatient?.birthDate) {
-      const birth = new Date(activePatient.birthDate);
-      if (!Number.isNaN(birth.getTime())) {
-        const now = new Date();
-        let age = now.getFullYear() - birth.getFullYear();
-        const m = now.getMonth() - birth.getMonth();
-        if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) age--;
-        return age;
-      }
-    }
-    if (typeof activePatient?.age === "number") return activePatient.age;
-    return undefined;
-  }, [activePatient?.birthDate, activePatient?.age]);
+  const patientAgeYears = React.useMemo(
+    () => computePatientAgeYears(activePatient, clinicTimezone),
+    [activePatient, clinicTimezone],
+  );
 
   return (
     <>

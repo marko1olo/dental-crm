@@ -113,6 +113,8 @@ export interface GeneratePurchaseOrderParams {
 	readonly expectedDeliveryDate?: string;
 	readonly defaultVatRate?: VatRate;
 	readonly id?: string;
+	readonly clinicTimezone?: string | undefined;
+	readonly referenceDate?: Date | string | undefined;
 }
 
 /** Receipt line item input */

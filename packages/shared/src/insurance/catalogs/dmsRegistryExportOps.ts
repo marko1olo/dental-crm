@@ -11,7 +11,7 @@ import type { DmsSplitLineResult } from "../../schemas/dmsSplitAndScalePresetSch
 
 // Re-export Bilateral Acceptance Acts & Printables
 export * from "./dmsBilateralActPrintable.js";
-import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../../time/clinicTime.js";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, getClinicYear } from "../../time/clinicTime.js";
 
 export interface DmsRegistryServiceRecord {
 	readonly id?: string | undefined;
@@ -236,12 +236,16 @@ export function exportRegistryToCsv(
 	clinicInfo?: { name: string; inn: string; kpp?: string | undefined } | undefined,
 	insurerName?: string | undefined,
 	periodStr?: string | undefined,
+	options?: {
+		readonly clinicTimezone?: string | undefined;
+		readonly referenceDate?: Date | string | undefined;
+	},
 ): string {
 	if (isDmsRecordArray(recordsOrRegistry)) {
 		const records = recordsOrRegistry;
 		const info = clinicInfo || { name: "", inn: "" };
 		const insName = insurerName || "Все компании";
-		const pStr = periodStr || String(new Date().getFullYear());
+		const pStr = periodStr || String(getClinicYear(options?.clinicTimezone, options?.referenceDate));
 		const esc = (v: unknown) => (v == null ? '""' : escapeCsvCell(typeof v === "number" ? v : String(v)));
 		const headers = [
 			`# Реестр оказанных услуг по ДМС;${esc(info.name)};ИНН: ${esc(info.inn)}`,

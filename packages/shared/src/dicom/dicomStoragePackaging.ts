@@ -3,6 +3,12 @@
  * именование исследований, сортировка срезов и генерация ярлыков прямого запуска DENTE.
  */
 
+import {
+	formatDateIsoInTimeZone,
+	getClinicTodayYmd,
+	resolveClinicTimeZone,
+} from "../time/clinicTime.js";
+
 export interface DicomStorageResolutionOptions {
 	platform?: string | undefined;
 	env?: Record<string, string | undefined> | undefined;
@@ -174,6 +180,8 @@ export interface BuildStudyFolderNameParams {
 	modality?: string | null | undefined;
 	sliceCount?: number | null | undefined;
 	studyInstanceUid: string;
+	clinicTimezone?: string | undefined;
+	referenceDate?: Date | string | undefined;
 }
 
 /**
@@ -236,18 +244,22 @@ export function formatDicomModalityRussian(modality?: string | null, sliceCount?
 }
 
 /**
- * Преобразование даты в формат ГГГГ-ММ-ДД
+ * Преобразование даты в формат ГГГГ-ММ-ДД в часовом поясе клиники (SSOT clinicTime.ts).
  */
-export function formatDicomDateIso(rawDate?: string | null): string {
+export function formatDicomDateIso(
+	rawDate?: string | null,
+	clinicTimezone?: string | null,
+	referenceDate?: Date | string,
+): string {
+	const tz = resolveClinicTimeZone(clinicTimezone);
 	if (!rawDate) {
-		const now = new Date();
-		const y = now.getFullYear();
-		const m = String(now.getMonth() + 1).padStart(2, "0");
-		const d = String(now.getDate()).padStart(2, "0");
-		return `${y}-${m}-${d}`;
+		return getClinicTodayYmd(tz, referenceDate);
 	}
 
 	const trimmed = rawDate.trim();
+	if (!trimmed) {
+		return getClinicTodayYmd(tz, referenceDate);
+	}
 	// Случай DICOM DA: YYYYMMDD (например, 20261003)
 	if (/^\d{8}$/.test(trimmed)) {
 		const y = trimmed.slice(0, 4);
@@ -256,21 +268,23 @@ export function formatDicomDateIso(rawDate?: string | null): string {
 		return `${y}-${m}-${d}`;
 	}
 
-	// Случай ISO YYYY-MM-DD
+	// Случай чистой календарной даты ISO YYYY-MM-DD (без времени)
+	if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+		return trimmed;
+	}
+
+	// Попытка спарсить стандартный Date / ISO timestamp в часовом поясе клиники
+	const parsed = new Date(trimmed);
+	if (!Number.isNaN(parsed.getTime())) {
+		return formatDateIsoInTimeZone(parsed, tz);
+	}
+
+	// Случай нестандартного префикса ISO YYYY-MM-DD...
 	if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) {
 		return trimmed.slice(0, 10);
 	}
 
-	// Попытка спарсить стандартный Date
-	const parsed = new Date(trimmed);
-	if (!Number.isNaN(parsed.getTime())) {
-		const y = parsed.getFullYear();
-		const m = String(parsed.getMonth() + 1).padStart(2, "0");
-		const d = String(parsed.getDate()).padStart(2, "0");
-		return `${y}-${m}-${d}`;
-	}
-
-	return "2026-01-01";
+	return getClinicTodayYmd(tz, referenceDate);
 }
 
 /**
@@ -315,7 +329,7 @@ export function extractShortStudyUid(studyInstanceUid: string): string {
  * Пример: 2026-10-03_Захаров_Иван_КЛКТ_312ср_a1b2c3d4
  */
 export function buildStudyStorageFolderName(params: BuildStudyFolderNameParams): string {
-	const dateStr = formatDicomDateIso(params.studyDate);
+	const dateStr = formatDicomDateIso(params.studyDate, params.clinicTimezone, params.referenceDate);
 	const nameStr = formatPatientNameForFolder(params.patientName);
 	const modalityStr = formatDicomModalityRussian(params.modality, params.sliceCount);
 	const sliceCount = Math.max(1, params.sliceCount ?? 1);

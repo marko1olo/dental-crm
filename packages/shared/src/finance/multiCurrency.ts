@@ -5,7 +5,11 @@
 
 import { kopecksToNumericString, kopecksToRub, rubToKopecks } from "../fiscal/kopecksArithmetic.js";
 import { basisPointsFromPercent } from "../money.js";
-import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone } from "../time/clinicTime.js";
+import {
+	formatDateIsoInTimeZone,
+	getClinicYear,
+	resolveClinicTimeZone,
+} from "../time/clinicTime.js";
 
 const RATE_SCALE = 100_000_000n;
 const BPS_SCALE = 10_000n;
@@ -87,6 +91,8 @@ export interface MedicalTourismQuoteInput {
 	readonly clinicNameEn?: string | undefined;
 	readonly quoteSequenceNumber?: number | undefined;
 	readonly quoteNumberOverride?: string | undefined;
+	readonly clinicTimezone?: string | undefined;
+	readonly referenceDate?: Date | string | undefined;
 }
 
 const DEFAULT_QUOTE_SEQUENCE = 1000;
@@ -175,7 +181,9 @@ export function convertForeignCurrencyToRub(params: { foreignAmountMinor: number
 }
 
 export function calculateMedicalTourismQuote(input: MedicalTourismQuoteInput): MedicalTourismQuoteResult {
-	const now = new Date();
+	const tz = resolveClinicTimeZone(input.clinicTimezone);
+	const rawNow = input.referenceDate !== undefined ? new Date(input.referenceDate) : new Date();
+	const now = Number.isNaN(rawNow.getTime()) ? new Date() : rawNow;
 	const validUntil = new Date(now.getTime() + (input.validDays ?? 14) * 86400000);
 	let grossKop = 0;
 	for (const it of input.items) grossKop += rubToKopecks(it.priceRub || 0) * (it.quantity || 1);
@@ -188,10 +196,11 @@ export function calculateMedicalTourismQuote(input: MedicalTourismQuoteInput): M
 		return { serviceNameRu: item.serviceNameRu, serviceNameEn: item.serviceNameEn, quantity: item.quantity || 1, priceRub: item.priceRub, totalRub: kopecksToRub(lineKop), totalForeignDecimal: conv.targetAmountDecimal, totalForeignFormatted: conv.targetFormatted };
 	});
 	const seq = input.quoteSequenceNumber ?? getNextMedicalTourismQuoteSequence();
-	const quoteNumber = input.quoteNumberOverride || `MED-TOUR-${now.getFullYear()}-${String(seq).padStart(4, "0")}`;
+	const quoteYear = getClinicYear(tz, now);
+	const quoteNumber = input.quoteNumberOverride || `MED-TOUR-${quoteYear}-${String(seq).padStart(4, "0")}`;
 	return {
 		quoteNumber,
-		patientFullName: input.patientFullName, dateIso: formatDateIsoInTimeZone(now, DEFAULT_CLINIC_TIMEZONE), validUntilIso: formatDateIsoInTimeZone(validUntil, DEFAULT_CLINIC_TIMEZONE),
+		patientFullName: input.patientFullName, dateIso: formatDateIsoInTimeZone(now, tz), validUntilIso: formatDateIsoInTimeZone(validUntil, tz),
 		targetCurrency: input.targetCurrency, targetSymbol: netConv.targetSymbol, officialCbrRate: netConv.officialCbrRateRub, effectiveRate: netConv.effectiveRateRub,
 		totalGrossRub: kopecksToRub(grossKop), totalGrossRubKopecks: grossKop, discountRub: kopecksToRub(discountKop), totalNetRub: kopecksToRub(netKop), totalNetRubKopecks: netKop,
 		totalNetForeignDecimal: netConv.targetAmountDecimal, totalNetForeignFormatted: netConv.targetFormatted, items,

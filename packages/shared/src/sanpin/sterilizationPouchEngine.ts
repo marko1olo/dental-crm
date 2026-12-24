@@ -20,7 +20,13 @@ import {
 	createCanonicalShiftAutoclaveBatch,
 	type CanonicalShiftAutoclaveOptions,
 } from "./shiftAutopilot/autoclaveShiftGenerator.js";
-import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, getClinicTodayYmd } from "../time/clinicTime.js";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatDateIsoInTimeZone,
+	getClinicTodayYmd,
+	getClinicWallClockParts,
+	resolveClinicTimeZone,
+} from "../time/clinicTime.js";
 
 export { createCanonicalShiftAutoclaveBatch, type CanonicalShiftAutoclaveOptions };
 
@@ -175,13 +181,21 @@ export function generateChairsidePouchCode(
 	date: Date | string = new Date(),
 	sequence = 14,
 	prefix = "КП",
+	clinicTimezone?: string | undefined,
 ): string {
+	const seq = String(Math.max(1, sequence)).padStart(2, "0");
+	if (typeof date === "string") {
+		const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date.trim());
+		if (ymd) {
+			return `${prefix}-${ymd[2]}${ymd[3]}-${seq}`;
+		}
+	}
 	const dt = typeof date === "string" ? new Date(date) : date;
 	const validDt = Number.isNaN(dt.getTime()) ? new Date() : dt;
+	const parts = getClinicWallClockParts(validDt, resolveClinicTimeZone(clinicTimezone));
 
-	const mm = String(validDt.getMonth() + 1).padStart(2, "0");
-	const dd = String(validDt.getDate()).padStart(2, "0");
-	const seq = String(Math.max(1, sequence)).padStart(2, "0");
+	const mm = String(parts.month).padStart(2, "0");
+	const dd = String(parts.day).padStart(2, "0");
 
 	return `${prefix}-${mm}${dd}-${seq}`;
 }
@@ -190,7 +204,11 @@ export function generateChairsidePouchCode(
  * Нормализует введенный номер крафт-пакета или штрихкод.
  * Исправляет латинские буквы KP/КП, удаляет лишние пробелы.
  */
-export function normalizeChairsidePouchCode(raw: string): string {
+export function normalizeChairsidePouchCode(
+	raw: string,
+	clinicTimezone?: string | undefined,
+	referenceDate?: Date | string | undefined,
+): string {
 	const trimmed = (raw || "").trim().toUpperCase();
 	if (!trimmed) return "";
 
@@ -203,9 +221,11 @@ export function normalizeChairsidePouchCode(raw: string): string {
 	}
 	// Если передали просто цифры (например «14» или «0925-14»)
 	if (/^\d{1,3}$/.test(trimmed)) {
-		const now = new Date();
-		const mm = String(now.getMonth() + 1).padStart(2, "0");
-		const dd = String(now.getDate()).padStart(2, "0");
+		const rawRef = referenceDate !== undefined ? new Date(referenceDate) : new Date();
+		const validRef = Number.isNaN(rawRef.getTime()) ? new Date() : rawRef;
+		const parts = getClinicWallClockParts(validRef, resolveClinicTimeZone(clinicTimezone));
+		const mm = String(parts.month).padStart(2, "0");
+		const dd = String(parts.day).padStart(2, "0");
 		return `КП-${mm}${dd}-${trimmed.padStart(2, "0")}`;
 	}
 

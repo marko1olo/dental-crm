@@ -8,33 +8,34 @@ import {
 	generateDoctorEarningsPayslipHtml,
 	kopecksToRubles,
 	rublesToKopecks,
-	todayDateKeyInTimeZone,
+	shiftCalendarDay,
 	type CashAdvanceAllocationPolicy,
 	type IdentSalaryModel,
 } from "@dental/shared";
+import {
+	getClinicTodayYmd,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { fetchDoctorMyEarnings } from "../../../services/doctorWorkbenchApi.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
+import { useAppStore } from "../../../store/appStore";
 import { useDocumentBrandingStore } from "../../../store/documentBrandingStore";
 import { showToast } from "../../GlobalToast.js";
 import { closeSettlementPeriodApi } from "../../payroll/closeSettlementPeriodApi.js";
 import { DentePrintEngine } from "../../print/DentePrintEngine.js";
 import type { EarningsDataState } from "./types.js";
 
-function toLocalYmd(date: Date): string {
-	const y = date.getFullYear();
-	const m = String(date.getMonth() + 1).padStart(2, "0");
-	const d = String(date.getDate()).padStart(2, "0");
-	return `${y}-${m}-${d}`;
-}
-
 export function useDoctorWalletLogic(
 	doctorId: string,
 	initialDateIso: string,
 	onPrintPayslipProp?: (() => void) | undefined,
 ) {
+	const clinicTimezone = resolveClinicTimeZone(
+		useAppStore((s) => s.dashboard?.clinicSettings?.profile?.timezone),
+	);
 	const initialTargetDate =
 		(initialDateIso ? initialDateIso.split("T")[0] : "") ||
-		todayDateKeyInTimeZone();
+		getClinicTodayYmd(clinicTimezone);
 	const [selectedDate, setSelectedDate] = useState<string>(initialTargetDate);
 	const [activePeriodFilter, setActivePeriodFilter] = useState<
 		"today" | "yesterday" | "custom"
@@ -109,15 +110,14 @@ export function useDoctorWalletLogic(
 	}, [selectedDate, identSalaryModel, cashAdvancePolicy, fetchEarnings]);
 
 	const handleSelectToday = () => {
-		const today = todayDateKeyInTimeZone();
+		const today = getClinicTodayYmd(clinicTimezone);
 		setSelectedDate(today);
 		setActivePeriodFilter("today");
 	};
 
 	const handleSelectYesterday = () => {
-		const d = new Date();
-		d.setDate(d.getDate() - 1);
-		setSelectedDate(toLocalYmd(d));
+		const yesterday = shiftCalendarDay(getClinicTodayYmd(clinicTimezone), -1);
+		setSelectedDate(yesterday);
 		setActivePeriodFilter("yesterday");
 	};
 

@@ -1,5 +1,12 @@
 import { useState } from "react";
+import {
+	formatInClinicTz,
+	getClinicDayBoundsUtc,
+	getClinicWallClockParts,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { useAppLogicContext } from "../../../contexts/AppLogicContext";
+import { useAppStore } from "../../../store/appStore";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { showToast } from "../../GlobalToast";
 import { failNotice, type Notice } from "../deliveryReportNotice.js";
@@ -7,8 +14,29 @@ import { type CampaignCriteria, type CampaignItem, type CampaignPanelProps, read
 import { useCampaignDataLoader } from "./useCampaignDataLoader.js";
 import { useCampaignExecution } from "./useCampaignExecution.js";
 
+export function computeCampaignMonthsCutoffIso(
+	months: number,
+	clinicTimezone?: string | null,
+	referenceDate?: Date | string,
+): string {
+	const tz = resolveClinicTimeZone(clinicTimezone);
+	const rawNow = referenceDate !== undefined ? new Date(referenceDate) : new Date();
+	const safeNow = Number.isNaN(rawNow.getTime()) ? new Date() : rawNow;
+	const parts = getClinicWallClockParts(safeNow, tz);
+	const totalMonths = parts.year * 12 + (parts.month - 1) - months;
+	const targetYear = Math.floor(totalMonths / 12);
+	const targetMonth = (((totalMonths % 12) + 12) % 12) + 1;
+	const maxDay = new Date(Date.UTC(targetYear, targetMonth, 0)).getUTCDate();
+	const targetDay = Math.min(parts.day, maxDay);
+	const targetYmd = `${String(targetYear).padStart(4, "0")}-${String(targetMonth).padStart(2, "0")}-${String(targetDay).padStart(2, "0")}`;
+	return getClinicDayBoundsUtc(targetYmd, tz).startUtc.toISOString();
+}
+
 export function useCampaignPanel(initialProps: CampaignPanelProps = {}) {
 	const commQueries = useAppLogicContext();
+	const clinicTimezone = resolveClinicTimeZone(
+		useAppStore((s) => s.dashboard?.clinicSettings?.profile?.timezone),
+	);
 	const [notice, setNotice] = useState<Notice | null>(null);
 	const [busy, setBusy] = useState(false);
 
@@ -25,9 +53,7 @@ export function useCampaignPanel(initialProps: CampaignPanelProps = {}) {
 		const criteria: CampaignCriteria = { status: "active" };
 		const months = Number.parseInt(monthsSinceVisit, 10);
 		if (Number.isFinite(months) && months > 0) {
-			const cutoff = new Date();
-			cutoff.setMonth(cutoff.getMonth() - months);
-			criteria.lastVisitBefore = cutoff.toISOString();
+			criteria.lastVisitBefore = computeCampaignMonthsCutoffIso(months, clinicTimezone);
 		}
 		if (excludeBooked) criteria.hasFutureAppointment = false;
 		return criteria;
@@ -36,7 +62,7 @@ export function useCampaignPanel(initialProps: CampaignPanelProps = {}) {
 	async function createCampaign() {
 		let campaignTitle = title.trim();
 		if (!campaignTitle) {
-			campaignTitle = `Сервисная рассылка ${new Date().toLocaleDateString("ru-RU")}`;
+			campaignTitle = `Сервисная рассылка ${formatInClinicTz(new Date(), clinicTimezone, "DD.MM.YYYY")}`;
 			setTitle(campaignTitle);
 		}
 		let selectedTemplateId = templateId;

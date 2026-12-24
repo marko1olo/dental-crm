@@ -20,6 +20,7 @@ import type {
 	TaxDeductionApplicationForm,
 	UiLanguage,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicYear } from "@dental/shared/time/clinicTime";
 import {
 	denteAdminSecretHeaderName,
 	denteClinicalMutationHeaders,
@@ -49,7 +50,7 @@ export const defaultUiPreferences: UiPreferences = {
 	scheduleStatusFilter: "all",
 	scheduleDateFilter: "",
 	paymentMethod: "card",
-	taxDocumentYear: new Date().getFullYear(),
+	taxDocumentYear: getClinicYear(DEFAULT_CLINIC_TIMEZONE),
 	selectedDocumentKind: "patient_intake_questionnaire",
 	taxApplicationForm: "knd_1151156",
 	taxApplicationDeliveryChannel: "paper",

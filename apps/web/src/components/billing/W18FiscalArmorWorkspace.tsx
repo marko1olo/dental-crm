@@ -30,7 +30,12 @@ import {
 	DenteSelect,
 	type DenteSegmentedOption,
 } from "../ui";
+import {
+	getClinicWallClockParts,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { useActiveBranchContext } from "../../features/network-hq/useNetworkHqApi.js";
+import { useAppStore } from "../../store/appStore.js";
 import { showToast } from "../GlobalToast.js";
 import { AcquiringGatewayControlPanel } from "./AcquiringGatewayControlPanel.js";
 import {
@@ -187,19 +192,17 @@ export const W18FiscalArmorWorkspace: React.FC<W18FiscalArmorWorkspaceProps> = (
 	const [isUploadingStatement, setIsUploadingStatement] = useState(false);
 
 	// Clearing state
+	const clinicTimezone = resolveClinicTimeZone(
+		useAppStore((s) => s.dashboard?.clinicSettings?.profile?.timezone),
+	);
 	const currentPeriodYm = useMemo(() => {
-		const now = new Date();
-		const yyyy = now.getFullYear();
-		const mm = String(now.getMonth() + 1).padStart(2, "0");
-		return `${yyyy}-${mm}`;
-	}, []);
+		const { year, month } = getClinicWallClockParts(new Date(), clinicTimezone);
+		return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}`;
+	}, [clinicTimezone]);
 
 	const currentPeriodLabel = useMemo(
-		() =>
-			new Intl.DateTimeFormat("ru-RU", { month: "long", year: "numeric" })
-				.format(new Date())
-				.replace(/\s*г\.$/, ""),
-		[],
+		() => formatPeriodYmRu(currentPeriodYm),
+		[currentPeriodYm],
 	);
 	const [clearingSummary, setClearingSummary] = useState<W18UiClearingSummary | null>(null);
 	const [fromClinicId, setFromClinicId] = useState<string>("");

@@ -16,6 +16,7 @@ import { z } from "zod";
 import { EGISZ_OIDS } from "../cda/oids.js";
 import { canonicalizeCdaXml, computeCdaSha256Hex, escapeXml, formatHl7DateTime } from "../cda/c14n.js";
 import { generateUuidV7 } from "../sync/hashing.js";
+import { getClinicYear } from "../time/clinicTime.js";
 import {
 	computeGost3411_2012_256Hex,
 	type CadesBesSignature,
@@ -484,6 +485,8 @@ export function transitionSemdDocumentState(
 		error?: RemdErrorDiagnostic | string | undefined;
 		notes?: string | undefined;
 		metadata?: Record<string, unknown> | undefined;
+		clinicTimezone?: string | undefined;
+		referenceDate?: Date | string | undefined;
 	},
 ): SemdDocumentLifecycleRecord {
 	if (!canTransitionSemdState(record.currentState, action)) {
@@ -521,7 +524,8 @@ export function transitionSemdDocumentState(
 	let regAt = record.remdRegisteredAt;
 
 	if (nextState === "REGISTERED_SUCCESS") {
-		regNumber = payload?.remdRegistrationNumber || `EGISZ-REMD-${new Date().getFullYear()}-${generateUuidV7().slice(0, 8).toUpperCase()}`;
+		const regYear = getClinicYear(payload?.clinicTimezone, payload?.referenceDate ?? now);
+		regNumber = payload?.remdRegistrationNumber || `EGISZ-REMD-${regYear}-${generateUuidV7().slice(0, 8).toUpperCase()}`;
 		regAt = now;
 	}
 

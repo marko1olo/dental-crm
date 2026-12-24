@@ -8,6 +8,13 @@
  * - Deterministic, repeatable sequence derivation based on dates, patient ID, visit ID, and sequential counters.
  */
 
+import {
+	formatDateIsoInTimeZone,
+	getClinicWallClockParts,
+	getClinicYear,
+	resolveClinicTimeZone,
+} from "../time/clinicTime.js";
+
 let globalSequenceCounter = 1000;
 
 /**
@@ -115,13 +122,15 @@ export function generatePrescriptionSeriesNumber(
 		readonly seedKey?: string | undefined; // patientId, visitId, etc.
 		readonly sequenceNumber?: number | undefined;
 		readonly customSeriesNumber?: string | undefined;
+		readonly clinicTimezone?: string | undefined;
+		readonly referenceDate?: Date | string | undefined;
 	},
 ): string {
 	if (options?.customSeriesNumber && options.customSeriesNumber.trim().length > 0) {
 		return options.customSeriesNumber.trim();
 	}
 
-	const year = options?.year ?? new Date().getFullYear();
+	const year = options?.year ?? getClinicYear(options?.clinicTimezone, options?.referenceDate);
 	if (formPrefix === "ПКУ") {
 		const num = generateDeterministicOrSecureInteger(
 			100000,
@@ -153,12 +162,14 @@ export function generateAnesthesiaRecordNumber(
 		readonly seedKey?: string | undefined;
 		readonly sequenceNumber?: number | undefined;
 		readonly customRecordNumber?: string | undefined;
+		readonly clinicTimezone?: string | undefined;
+		readonly referenceDate?: Date | string | undefined;
 	},
 ): string {
 	if (options?.customRecordNumber && options.customRecordNumber.trim().length > 0) {
 		return options.customRecordNumber.trim();
 	}
-	const y = year ?? new Date().getFullYear();
+	const y = year ?? getClinicYear(options?.clinicTimezone, options?.referenceDate);
 	const num = generateDeterministicOrSecureInteger(100, 999, options?.seedKey, options?.sequenceNumber);
 	return `АН-${y}/${num}`;
 }
@@ -217,13 +228,21 @@ export function generateTreatmentPlanNumber(
 		readonly seedKey?: string | undefined;
 		readonly sequenceNumber?: number | undefined;
 		readonly customPlanNumber?: string | undefined;
+		readonly clinicTimezone?: string | undefined;
+		readonly referenceDate?: Date | string | undefined;
 	},
 ): string {
 	if (options?.customPlanNumber && options.customPlanNumber.trim().length > 0) {
 		return options.customPlanNumber.trim();
 	}
-	const d = date ? (typeof date === "string" ? new Date(date) : date) : new Date();
-	const year = Number.isNaN(d.getFullYear()) ? new Date().getFullYear() : d.getFullYear();
+	let year: number;
+	if (typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date.trim())) {
+		year = Number.parseInt(date.trim().slice(0, 4), 10);
+	} else {
+		const rawDate = date !== undefined ? (typeof date === "string" ? new Date(date) : date) : undefined;
+		const validDate = rawDate && !Number.isNaN(rawDate.getTime()) ? rawDate : options?.referenceDate;
+		year = getClinicYear(options?.clinicTimezone, validDate);
+	}
 	const num = generateDeterministicOrSecureInteger(1000, 9999, options?.seedKey, options?.sequenceNumber);
 	return `ПЛ-${year}-${num}`;
 }
@@ -244,12 +263,14 @@ export function generatePurchaseOrderNumber(
 		readonly seedKey?: string | undefined;
 		readonly sequenceNumber?: number | undefined;
 		readonly customOrderNumber?: string | undefined;
+		readonly clinicTimezone?: string | undefined;
+		readonly referenceDate?: Date | string | undefined;
 	},
 ): string {
 	if (options?.customOrderNumber && options.customOrderNumber.trim().length > 0) {
 		return options.customOrderNumber.trim();
 	}
-	const y = year ?? new Date().getFullYear();
+	const y = year ?? getClinicYear(options?.clinicTimezone, options?.referenceDate);
 	const num = generateDeterministicOrSecureInteger(100, 999, options?.seedKey, options?.sequenceNumber);
 	return `PO-${y}-${num}`;
 }
@@ -283,11 +304,14 @@ export function generateClassBWasteSealAndBarcode(
 	options?: {
 		readonly seedKey?: string | undefined;
 		readonly sequenceNumber?: number | undefined;
+		readonly clinicTimezone?: string | undefined;
 	},
 ): { sealNumber: string; barcode: string } {
-	const year = referenceDate.getFullYear();
-	const month = String(referenceDate.getMonth() + 1).padStart(2, "0");
-	const day = String(referenceDate.getDate()).padStart(2, "0");
+	const validRef = Number.isNaN(referenceDate.getTime()) ? new Date() : referenceDate;
+	const parts = getClinicWallClockParts(validRef, resolveClinicTimeZone(options?.clinicTimezone));
+	const year = parts.year;
+	const month = String(parts.month).padStart(2, "0");
+	const day = String(parts.day).padStart(2, "0");
 	const seq = generateDeterministicOrSecureInteger(1000, 9999, options?.seedKey, options?.sequenceNumber);
 
 	const sealNumber = `ПЛ-Б-${year}-${String(seq).padStart(5, "0")}`;
@@ -306,19 +330,22 @@ export function generateDoctorShiftNumber(
 		readonly seedKey?: string | undefined;
 		readonly sequenceNumber?: number | undefined;
 		readonly customShiftNumber?: string | undefined;
+		readonly clinicTimezone?: string | undefined;
 	},
 ): string {
 	if (options?.customShiftNumber && options.customShiftNumber.trim().length > 0) {
 		return options.customShiftNumber.trim();
 	}
-	const d = shiftDate
-		? (typeof shiftDate === "string" ? new Date(shiftDate) : shiftDate)
-		: new Date();
-	const validDate = Number.isNaN(d.getTime()) ? new Date() : d;
-	const year = validDate.getFullYear();
-	const month = String(validDate.getMonth() + 1).padStart(2, "0");
-	const day = String(validDate.getDate()).padStart(2, "0");
-	const datePart = `${year}${month}${day}`;
+	let datePart: string;
+	if (typeof shiftDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(shiftDate.trim())) {
+		datePart = shiftDate.trim().replace(/-/g, "");
+	} else {
+		const d = shiftDate
+			? (typeof shiftDate === "string" ? new Date(shiftDate) : shiftDate)
+			: new Date();
+		const validDate = Number.isNaN(d.getTime()) ? new Date() : d;
+		datePart = formatDateIsoInTimeZone(validDate, resolveClinicTimeZone(options?.clinicTimezone)).replace(/-/g, "");
+	}
 
 	const seq = options?.sequenceNumber !== undefined
 		? String(Math.abs(options.sequenceNumber) % 100).padStart(2, "0")
@@ -330,12 +357,16 @@ export function generateDoctorShiftNumber(
 /**
  * Generates Doctor Shift ID without Math.random.
  */
-export function generateDoctorShiftId(doctorId: string, shiftDate?: Date | string): string {
+export function generateDoctorShiftId(
+	doctorId: string,
+	shiftDate?: Date | string,
+	clinicTimezone?: string | undefined,
+): string {
 	const d = shiftDate
 		? (typeof shiftDate === "string" ? new Date(shiftDate) : shiftDate)
 		: new Date();
 	const validDate = Number.isNaN(d.getTime()) ? new Date() : d;
-	const datePart = formatDateIsoInTimeZone(validDate, DEFAULT_CLINIC_TIMEZONE).replace(/-/g, "");
+	const datePart = formatDateIsoInTimeZone(validDate, resolveClinicTimeZone(clinicTimezone)).replace(/-/g, "");
 	const cleanDocId = doctorId.replace(/[^a-zA-Z0-9_-]/g, "");
 	return `shift_${cleanDocId}_${datePart}_${generateSecureAlphanumericId(6)}`;
 }
@@ -430,5 +461,4 @@ export function isValidUuidV7(id: unknown): boolean {
 }
 
 export { generateUuidV7 } from "../sync/hashing.js";
-import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone } from "../time/clinicTime.js";
 

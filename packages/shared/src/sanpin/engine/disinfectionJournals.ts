@@ -22,7 +22,14 @@ import type {
 	SterileTrayCheck,
 	SurfaceDisinfectionCheck,
 } from "./types.js";
-import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, getClinicTodayYmd, isValidIanaTimeZone } from "../../time/clinicTime.js";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatDateIsoInTimeZone,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+	resolveClinicTimeZone,
+} from "../../time/clinicTime.js";
+import { shiftCalendarDay } from "../../datetime/index.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. BACTERICIDAL LAMP HOURS & FLEET ENGINE (Р 3.5.1904-04)
@@ -176,19 +183,24 @@ export function evaluateLampFleetHealth(
 export function calculateNextGeneralCleaningDate(
 	lastCleaningDate: string,
 	roomType: "surgical" | "therapeutic" | "cso_sterile" | "xray" | "utility" = "therapeutic",
+	clinicTimezone?: string | undefined,
+	referenceDate?: Date | string | undefined,
 ): string {
-	const baseDate = new Date(lastCleaningDate);
-	if (Number.isNaN(baseDate.getTime())) {
-		const d = new Date();
-		d.setDate(d.getDate() + 7);
-		return formatDateIsoInTimeZone(d, DEFAULT_CLINIC_TIMEZONE);
-	}
-
+	const tz = resolveClinicTimeZone(clinicTimezone);
+	const trimmed = typeof lastCleaningDate === "string" ? lastCleaningDate.trim() : "";
 	const preset = GENERAL_CLEANING_PRESETS.find((p) => p.roomType === roomType);
 	const intervalDays = preset?.statutoryFrequencyDays || 7;
 
-	const nextDate = new Date(baseDate.getTime() + intervalDays * 24 * 60 * 60 * 1000);
-	return formatDateIsoInTimeZone(nextDate, DEFAULT_CLINIC_TIMEZONE);
+	if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+		return shiftCalendarDay(trimmed, intervalDays);
+	}
+
+	const baseDate = new Date(trimmed);
+	if (Number.isNaN(baseDate.getTime())) {
+		return shiftCalendarDay(getClinicTodayYmd(tz, referenceDate), 7);
+	}
+
+	return shiftCalendarDay(formatDateIsoInTimeZone(baseDate, tz), intervalDays);
 }
 
 export function validateCleaningScheduleCompliance(

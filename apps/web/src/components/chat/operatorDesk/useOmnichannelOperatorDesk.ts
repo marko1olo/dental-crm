@@ -1,5 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { generateUuidV7 } from "@dental/shared";
+import { generateUuidV7, shiftCalendarDay } from "@dental/shared";
+import {
+	getClinicTodayYmd,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { useWebsocket } from "../../../hooks/useWebsocket";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
@@ -25,13 +29,14 @@ export function useOmnichannelOperatorDesk({
 	const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
 	// Быстрая запись на прием из чата (Мандат 8e)
+	const appLogic = useOptionalAppLogicContext();
+	const clinicTimezone = resolveClinicTimeZone(
+		appLogic?.dashboard?.clinicSettings?.profile?.timezone,
+	);
 	const [isQuickBookingOpen, setIsQuickBookingOpen] = useState(false);
-	const [bookingDate, setBookingDate] = useState(() => {
-		const d = new Date();
-		d.setDate(d.getDate() + 1);
-		const iso = d.toISOString().split("T");
-		return iso[0] ?? "";
-	});
+	const [bookingDate, setBookingDate] = useState(() =>
+		shiftCalendarDay(getClinicTodayYmd(clinicTimezone), 1),
+	);
 	const [bookingTime, setBookingTime] = useState("11:00");
 	const [bookingReason, setBookingReason] = useState("Первичная консультация и осмотр");
 	const [bookingDoctorId, setBookingDoctorId] = useState<string>("");
@@ -45,7 +50,6 @@ export function useOmnichannelOperatorDesk({
 	const [isLinkingSubmitting, setIsLinkingSubmitting] = useState(false);
 
 	// Список врачей для назначения (Мандат 8z / 8e - динамически из staff)
-	const appLogic = useOptionalAppLogicContext();
 	const staffList = appLogic?.dashboard?.clinicSettings?.staff ?? [];
 
 	interface StaffMemberRecord {

@@ -1,4 +1,8 @@
-import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import {
+	getClinicTodayYmd,
+	getClinicYear,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { textToNumbers } from "./stringUtils";
 
 export interface ParsedPatientData {
@@ -16,7 +20,11 @@ export interface ParsedPatientData {
  * сверяем разобранные части с тем, что получилось. Дата рождения в будущем
  * невозможна и означает ошибку разбора, а не данные пациента.
  */
-function isRealPastDateOnly(value: string): boolean {
+function isRealPastDateOnly(
+	value: string,
+	clinicTimezone?: string | null,
+	referenceDate?: Date | string,
+): boolean {
 	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
 	if (!match) return false;
 	const year = Number(match[1]);
@@ -30,10 +38,18 @@ function isRealPastDateOnly(value: string): boolean {
 		probe.getUTCDate() !== day
 	)
 		return false;
-	return value <= getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
+	return value <= getClinicTodayYmd(resolveClinicTimeZone(clinicTimezone), referenceDate);
 }
 
-export function parsePatientDictationLocal(input: string): ParsedPatientData {
+export function parsePatientDictationLocal(
+	input: string,
+	options?: {
+		readonly clinicTimezone?: string | undefined;
+		readonly referenceDate?: Date | string | undefined;
+	},
+): ParsedPatientData {
+	const tz = resolveClinicTimeZone(options?.clinicTimezone);
+	const referenceDate = options?.referenceDate;
 	const result: ParsedPatientData = { fullName: "", phone: "", birthDate: "" };
 	let normalizedInput = textToNumbers(input);
 
@@ -162,7 +178,7 @@ export function parsePatientDictationLocal(input: string): ParsedPatientData {
          годом: двузначный год не больше текущего — это наш век, больше —
          предыдущий. Тогда «30» это 1930, а «05» — 2005. */
 			const twoDigitYear = parseInt(year, 10);
-			const currentTwoDigitYear = new Date().getFullYear() % 100;
+			const currentTwoDigitYear = getClinicYear(tz, referenceDate) % 100;
 			year = twoDigitYear <= currentTwoDigitYear ? `20${year}` : `19${year}`;
 		}
 		const candidate = `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
@@ -171,7 +187,7 @@ export function parsePatientDictationLocal(input: string): ParsedPatientData {
        «1990-13-12», «00.05.1990» -> «1990-05-00». Сервер такие значения
        отклоняет, но оператор видел в предпросмотре правдоподобную дату и не
        понимал, за что отказ. Пустое поле честнее подставленной ошибки. */
-		if (isRealPastDateOnly(candidate)) {
+		if (isRealPastDateOnly(candidate, tz, referenceDate)) {
 			result.birthDate = candidate;
 			remaining = remaining.replace(dobMatchNum[0].trim(), " ");
 		}
@@ -239,13 +255,13 @@ export function parsePatientDictationLocal(input: string): ParsedPatientData {
 						if (year.length === 2) {
 							// Тот же порог по текущему году, что и в числовой ветке выше.
 							const twoDigitYear = parseInt(year, 10);
-							const currentTwoDigitYear = new Date().getFullYear() % 100;
+							const currentTwoDigitYear = getClinicYear(tz, referenceDate) % 100;
 							year =
 								twoDigitYear <= currentTwoDigitYear ? `20${year}` : `19${year}`;
 						}
 						const candidate = `${year}-${String(matchedMonth).padStart(2, "0")}-${String(dayNum).padStart(2, "0")}`;
 						// «31 февраля 1990» существовать не может, как и дата в будущем.
-						if (!isRealPastDateOnly(candidate)) continue;
+						if (!isRealPastDateOnly(candidate, tz, referenceDate)) continue;
 						result.birthDate = candidate;
 
 						const matchedTokensRegex = wordsTokens

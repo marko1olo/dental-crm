@@ -24,6 +24,11 @@ import {
 } from "lucide-react";
 import type { CrdtSyncSummary } from "@dental/shared";
 import {
+	formatInClinicTz,
+	getClinicTodayYmd,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
+import {
 	syncPushBatchRequestSchema,
 	type SyncPushBatchRequest,
 	type SyncPushBatchResponse,
@@ -52,6 +57,7 @@ import {
 	requestPersistentStorageGuard,
 } from "../../lib/omniPlatform/pwaServiceWorkerManager";
 import { exportPatientOfflineBackupJson } from "../../pwa/patientOfflineStorage";
+import { useAppStore } from "../../store/appStore";
 import { useOfflineStore } from "../../store/offlineStore";
 import { showToast } from "../GlobalToast";
 import { DenteBadge, type DenteBadgeTone } from "../ui/DenteBadge";
@@ -207,16 +213,14 @@ function formatAuditFieldRu(field: string): string {
 	}
 }
 
-function formatAuditDateTimeRu(iso: string): string {
+function formatAuditDateTimeRu(iso: string, clinicTimezone?: string | null): string {
 	const parsed = Date.parse(iso);
 	if (Number.isNaN(parsed)) return iso;
-	const dt = new Date(parsed);
-	const dd = String(dt.getDate()).padStart(2, "0");
-	const mm = String(dt.getMonth() + 1).padStart(2, "0");
-	const yyyy = dt.getFullYear();
-	const hh = String(dt.getHours()).padStart(2, "0");
-	const min = String(dt.getMinutes()).padStart(2, "0");
-	return `${dd}.${mm}.${yyyy} · ${hh}:${min}`;
+	return formatInClinicTz(
+		parsed,
+		resolveClinicTimeZone(clinicTimezone),
+		"DD.MM.YYYY HH:mm",
+	).replace(" ", " · ");
 }
 
 function formatAuditValuePreview(value: unknown): string {
@@ -594,8 +598,10 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 			const url = URL.createObjectURL(blob);
 			const anchor = document.createElement("a");
 			try {
-				const now = new Date();
-				const localDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+				const clinicTimezone = resolveClinicTimeZone(
+					useAppStore.getState().dashboard?.clinicSettings?.profile?.timezone,
+				);
+				const localDate = getClinicTodayYmd(clinicTimezone);
 				anchor.href = url;
 				anchor.download = `dente-offline-vault-${localDate}.json`;
 				document.body.appendChild(anchor);

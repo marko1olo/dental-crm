@@ -113,6 +113,26 @@ export function assertValidIanaTimeZone(tz: string): string {
 	return trimmed;
 }
 
+/**
+ * Safely normalizes an optional IANA timezone string to a valid canonical zone,
+ * falling back to {@link DEFAULT_CLINIC_TIMEZONE} ("Europe/Moscow").
+ */
+export function resolveClinicTimeZone(ianaTz?: string | null): string {
+	const trimmed = typeof ianaTz === "string" ? ianaTz.trim() : "";
+	return trimmed && isValidIanaTimeZone(trimmed) ? trimmed : DEFAULT_CLINIC_TIMEZONE;
+}
+
+/**
+ * Returns the 4-digit calendar year of `now` in `ianaTz` (defaults to {@link DEFAULT_CLINIC_TIMEZONE}).
+ * SSOT replacement for `new Date().getFullYear()` across year-boundary timezones.
+ */
+export function getClinicYear(
+	ianaTz?: string | null,
+	now: Date | string | number = new Date(),
+): number {
+	return getClinicWallClockParts(now, resolveClinicTimeZone(ianaTz)).year;
+}
+
 function getPartsFormatter(ianaTz: string): Intl.DateTimeFormat {
 	const tz = assertValidIanaTimeZone(ianaTz);
 	const cached = partsFormatterCache.get(tz);

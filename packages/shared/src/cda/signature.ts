@@ -13,6 +13,7 @@ import {
 	buildGenuineGostCmsPkcs7Der,
 	validateGostCmsPkcs7Signature,
 } from "../crypto/index.js";
+import { getClinicYear } from "../time/clinicTime.js";
 
 /**
  * Validates detached CMS PKCS#7 / CAdES-BES signature structure against GOST R 34.10-2012.
@@ -167,8 +168,11 @@ export function createDemonstrationGostSignature(params: {
 	doctorSnils: string;
 	clinicName: string;
 	isMoSignature?: boolean | undefined;
+	clinicTimezone?: string | undefined;
+	referenceDate?: Date | string | undefined;
 }): DetachedSignature {
-	const now = new Date();
+	const rawNow = params.referenceDate !== undefined ? new Date(params.referenceDate) : new Date();
+	const now = Number.isNaN(rawNow.getTime()) ? new Date() : rawNow;
 	const randomBytes = new Uint8Array(4);
 	if (typeof globalThis !== "undefined" && globalThis.crypto?.getRandomValues) {
 		globalThis.crypto.getRandomValues(randomBytes);
@@ -178,8 +182,9 @@ export function createDemonstrationGostSignature(params: {
 		.toUpperCase();
 	const serialHex = `00E4A28B${randomHex}`;
 
-	const validFrom = new Date(now.getFullYear() - 1, 0, 1).toISOString();
-	const validTo = new Date(now.getFullYear() + 1, 11, 31).toISOString();
+	const clinicYear = getClinicYear(params.clinicTimezone, now);
+	const validFrom = new Date(Date.UTC(clinicYear - 1, 0, 1)).toISOString();
+	const validTo = new Date(Date.UTC(clinicYear + 1, 11, 31, 23, 59, 59, 999)).toISOString();
 
 	const subject = params.isMoSignature
 		? `CN=${params.clinicName}, O=${params.clinicName}, C=RU`

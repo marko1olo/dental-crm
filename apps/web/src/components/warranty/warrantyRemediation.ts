@@ -4,6 +4,7 @@
  * Mandate 8b: strict file length budget <= 120 lines.
  */
 
+import { getClinicYear } from "@dental/shared/time/clinicTime";
 import {
 	getWarrantyDefectTemplate,
 	type WarrantyDefectType,
@@ -26,12 +27,16 @@ export function createWarrantyRemediationOrder(params: {
 	customAction?: string | undefined;
 	materials?: WarrantyRemediationMaterialItem[] | undefined;
 	notes?: string | undefined;
+	clinicTimezone?: string | undefined;
+	referenceDate?: Date | string | undefined;
 }): WarrantyRemediationOrder {
 	const template = getWarrantyDefectTemplate(params.defectType);
 	const id = `remed_${generateUuidV7()}`;
-	const year = new Date().getFullYear();
+	const rawNow = params.referenceDate !== undefined ? new Date(params.referenceDate) : new Date();
+	const effectiveNow = Number.isNaN(rawNow.getTime()) ? new Date() : rawNow;
+	const year = getClinicYear(params.clinicTimezone, effectiveNow);
 	const orderNumber = generateRemediationOrderNumber(year);
-	const performedAtIso = new Date().toISOString();
+	const performedAtIso = effectiveNow.toISOString();
 
 	const clinicalFinding = params.customFinding?.trim() || template.clinicalDescription;
 	const remediationAction = params.customAction?.trim() || template.recommendedAction;

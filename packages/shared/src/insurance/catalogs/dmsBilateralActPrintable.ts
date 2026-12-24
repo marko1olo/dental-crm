@@ -23,7 +23,12 @@ import {
 	type DmsRegistrySummary,
 	calculateRegistryTotals,
 } from "./dmsRegistryExportOps.js";
-import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../../time/clinicTime.js";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	getClinicYear,
+	resolveClinicTimeZone,
+} from "../../time/clinicTime.js";
 
 export function generateBilateralAcceptanceActHtml(params: {
 	records?: readonly DmsRegistryServiceRecord[] | undefined;
@@ -66,8 +71,15 @@ export function convertRecordsToDmsRegistryData(
 	contract: StatutoryInsuranceContract,
 	period: string,
 	regNum: string,
+	options?: {
+		readonly clinicTimezone?: string | undefined;
+		readonly referenceDate?: Date | string | undefined;
+	},
 ): DmsRegistryData {
-	const todayIso = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
+	const todayIso = getClinicTodayYmd(
+		resolveClinicTimeZone(options?.clinicTimezone),
+		options?.referenceDate,
+	);
 	return {
 		registryNumber: regNum,
 		registryDate: todayIso,
@@ -140,12 +152,18 @@ export function generateDmsClaimXml(params: {
 	records?: readonly DmsRegistryServiceRecord[] | undefined;
 	clinic?: ClinicLegalInfo | undefined;
 	contract?: StatutoryInsuranceContract | undefined;
+	clinicTimezone?: string | undefined;
+	referenceDate?: Date | string | undefined;
 }): string {
-	const currentYear = new Date().getFullYear().toString();
+	const tz = resolveClinicTimeZone(params.clinicTimezone);
+	const currentYear = String(getClinicYear(tz, params.referenceDate));
 	const regNum = `CLM-${Date.now().toString().slice(-6)}`;
 	const clinic = params.clinic || DEFAULT_CLINIC_PROFILE;
 	const contract = params.contract || DEFAULT_STATUTORY_INSURANCE_CONTRACT;
-	const regData = convertRecordsToDmsRegistryData(params.records || [], clinic, contract, currentYear, regNum);
+	const regData = convertRecordsToDmsRegistryData(params.records || [], clinic, contract, currentYear, regNum, {
+		clinicTimezone: tz,
+		referenceDate: params.referenceDate,
+	});
 	return generateDmsRegistryXml(regData);
 }
 
@@ -153,9 +171,14 @@ export function generateDmsClaimCsv(
 	records: readonly DmsRegistryServiceRecord[],
 	clinic: ClinicLegalInfo,
 	insurer: string | { name: string; inn?: string; contractNumber?: string },
+	options?: {
+		readonly clinicTimezone?: string | undefined;
+		readonly referenceDate?: Date | string | undefined;
+	},
 ): string {
 	const insurerTitle = typeof insurer === "string" ? insurer : insurer.name;
-	const currentYear = new Date().getFullYear().toString();
+	const tz = resolveClinicTimeZone(options?.clinicTimezone);
+	const currentYear = String(getClinicYear(tz, options?.referenceDate));
 	const regNum = `CSV-${Date.now().toString().slice(-6)}`;
 	const contract: StatutoryInsuranceContract = {
 		insurerKey: "custom",
@@ -164,7 +187,10 @@ export function generateDmsClaimCsv(
 		contractNumber: typeof insurer === "object" && insurer.contractNumber ? insurer.contractNumber : "",
 		defaultFranchisePct: 0,
 	};
-	const regData = convertRecordsToDmsRegistryData(records, clinic, contract, currentYear, regNum);
+	const regData = convertRecordsToDmsRegistryData(records, clinic, contract, currentYear, regNum, {
+		clinicTimezone: tz,
+		referenceDate: options?.referenceDate,
+	});
 	return generateDmsRegistryCsv(regData);
 }
 
@@ -173,8 +199,10 @@ export function generateDmsConsolidatedInvoiceHtml(params: {
 	clinicInfo?: ClinicLegalInfo | undefined;
 	contract?: StatutoryInsuranceContract | undefined;
 	actNumber?: string | undefined;
+	clinicTimezone?: string | undefined;
+	referenceDate?: Date | string | undefined;
 }): string {
-	const currentYear = new Date().getFullYear().toString();
+	const currentYear = String(getClinicYear(params.clinicTimezone, params.referenceDate));
 	return generateDmsA4PrintableHtml(
 		params.records || [],
 		params.clinicInfo || DEFAULT_CLINIC_PROFILE,

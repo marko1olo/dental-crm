@@ -83,6 +83,8 @@ export interface ClinicalVisitCompletionInput {
 	readonly form043uSaved?: boolean | undefined;
 	readonly emkSaved?: boolean | undefined;
 	readonly medicalCardSaved?: boolean | undefined;
+	readonly clinicTimezone?: string | undefined;
+	readonly referenceDate?: Date | string | undefined;
 }
 
 export type ClinicalVisitStatus =

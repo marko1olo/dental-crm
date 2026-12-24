@@ -12,6 +12,7 @@
  */
 
 import type { Appointment } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { create } from "zustand";
 import { defaultUiPreferences, loadUiPreferences } from "../utils/preferencesUtils";
 import { type Updater, resolveUpdater } from "./updater";
@@ -33,14 +34,6 @@ const INITIAL_FREE_SLOTS_MODAL_STATE: FreeSlotsModalState = Object.freeze({
 	dateYmd: null,
 	sourceKpiPct: null,
 });
-
-function formatLocalTodayYmd(): string {
-	const now = new Date();
-	const y = now.getFullYear();
-	const m = String(now.getMonth() + 1).padStart(2, "0");
-	const d = String(now.getDate()).padStart(2, "0");
-	return `${y}-${m}-${d}`;
-}
 
 export interface ScheduleSurfaceState {
 	readonly selectedDateYmd: string;
@@ -82,7 +75,7 @@ function createInitialScheduleSurfaceData() {
 		: EMPTY_SCHEDULE_FILTER_IDS;
 
 	return {
-		selectedDateYmd: prefs.scheduleDateFilter || formatLocalTodayYmd(),
+		selectedDateYmd: prefs.scheduleDateFilter || getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
 		viewMode: "day" as ScheduleSurfaceViewMode,
 		selectedDoctorIds: initialDoctors,
 		selectedCabinetIds: initialCabinets,

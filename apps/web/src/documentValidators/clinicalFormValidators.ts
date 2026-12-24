@@ -1,3 +1,4 @@
+import { DEFAULT_CLINIC_TIMEZONE, getClinicYear } from "@dental/shared/time/clinicTime";
 import { resolveDocumentState } from "../documentLogic/documentStateHydrator";
 import { requiredDocumentField as defaultRequiredDocumentField } from "./regexRules";
 import type { DocumentState, ValidationResult } from "./types";
@@ -378,7 +379,7 @@ export function validateDentalMedicalCard043U(
 		payload?.patient?.medicalCardNumber?.trim() ||
 		(documentPatient as { medicalCardNumber?: string; cardNumber?: string; id?: string } | undefined)?.medicalCardNumber?.trim() ||
 		(documentPatient as { medicalCardNumber?: string; cardNumber?: string; id?: string } | undefined)?.cardNumber?.trim() ||
-		(documentPatient?.id ? `МК-${new Date().getFullYear()}-${patientToken}` : "");
+		(documentPatient?.id ? `МК-${getClinicYear(DEFAULT_CLINIC_TIMEZONE)}-${patientToken}` : "");
 	const visitDate = payload?.visitDate?.trim() || recordExtractPeriodEnd;
 	const complaint =
 		payload?.complaint?.trim() ||

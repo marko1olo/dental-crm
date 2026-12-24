@@ -24,6 +24,12 @@
  *   - Время отклика UI < 16 мс (60 FPS без сетевых запросов при переключении зубов).
  */
 
+import { shiftCalendarDay } from "@dental/shared";
+import {
+	formatInClinicTz,
+	getClinicTodayYmd,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
 import type { DiaryState } from "./protocolTypes.js";
 
 /** Интерфейс элемента каталога услуг клиники (без any) */
@@ -198,18 +204,30 @@ export function clearEndoHistoryIndex(patientId?: string): void {
 }
 
 /** Форматирование читаемой даты визита */
-export function formatVisitDateRu(rawDate?: string | Date | null): string {
+export function formatVisitDateRu(
+	rawDate?: string | Date | null,
+	clinicTimezone?: string | null,
+	referenceDate?: Date | string,
+): string {
+	const tz = resolveClinicTimeZone(clinicTimezone);
 	if (!rawDate) {
-		const d = new Date();
-		d.setDate(d.getDate() - 7);
-		return d.toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" });
+		const sevenDaysAgoYmd = shiftCalendarDay(getClinicTodayYmd(tz, referenceDate), -7);
+		const [y, m, d] = sevenDaysAgoYmd.split("-");
+		return y && m && d ? `${d}.${m}.${y}` : sevenDaysAgoYmd;
+	}
+	if (typeof rawDate === "string") {
+		const trimmed = rawDate.trim();
+		const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+		if (ymd) {
+			return `${ymd[3]}.${ymd[2]}.${ymd[1]}`;
+		}
 	}
 	try {
 		const d = new Date(rawDate);
 		if (Number.isNaN(d.getTime())) {
 			return String(rawDate);
 		}
-		return d.toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" });
+		return formatInClinicTz(d, tz, "DD.MM.YYYY");
 	} catch {
 		return String(rawDate);
 	}

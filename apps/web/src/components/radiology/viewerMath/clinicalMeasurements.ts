@@ -3,6 +3,11 @@
  * Gauss Shoelace periapical lesion area, curved canal working length, angles, FDI teeth, DAP radiation.
  */
 
+import {
+	formatInClinicTz,
+	getClinicWallClockParts,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
 import type { ViewerPoint2D } from "./types.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 
@@ -186,7 +191,10 @@ export function calculatePolygonPerimeterMm(
  * Formats clinical acquisition date into clean Russian format: DD.MM.YYYY HH:mm.
  * Replaces ugly raw ISO timestamps like "2026-10-01T10:14:20.000Z".
  */
-export function formatHumanStudyDate(dateStr?: string | null): string {
+export function formatHumanStudyDate(
+	dateStr?: string | null,
+	clinicTimezone?: string | null,
+): string {
 	if (!dateStr || dateStr.trim() === "" || dateStr === "—") {
 		return "—";
 	}
@@ -195,15 +203,15 @@ export function formatHumanStudyDate(dateStr?: string | null): string {
 	if (/^\d{2}\.\d{2}\.\d{4}/.test(trimmed)) {
 		return trimmed;
 	}
+	// Pure ISO calendar date without time component
+	const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+	if (ymd) {
+		return `${ymd[3]}.${ymd[2]}.${ymd[1]}`;
+	}
 	try {
 		const d = new Date(trimmed);
 		if (Number.isNaN(d.getTime())) return trimmed;
-		const day = String(d.getDate()).padStart(2, "0");
-		const month = String(d.getMonth() + 1).padStart(2, "0");
-		const year = d.getFullYear();
-		const hours = String(d.getHours()).padStart(2, "0");
-		const mins = String(d.getMinutes()).padStart(2, "0");
-		return `${day}.${month}.${year} ${hours}:${mins}`;
+		return formatInClinicTz(d, resolveClinicTimeZone(clinicTimezone), "DD.MM.YYYY HH:mm");
 	} catch (err: unknown) {
 		clientLogger.warn("[clinicalMeasurements] Failed to parse study date", { dateStr, err }, {
 			module: "clinicalMeasurements",
@@ -219,6 +227,8 @@ export function formatHumanStudyDate(dateStr?: string | null): string {
 export function formatPatientAge(
 	birthDateStr?: string | null,
 	ageFallback?: string | number | null,
+	clinicTimezone?: string | null,
+	referenceDate?: Date | string,
 ): { formattedAge: string; formattedBirthDate: string } {
 	let formattedBirthDate = "—";
 	let formattedAge = "—";
@@ -230,26 +240,48 @@ export function formatPatientAge(
 
 	if (birthDateStr && birthDateStr.trim() !== "" && birthDateStr !== "—") {
 		const trimmed = birthDateStr.trim();
-		if (/^\d{2}\.\d{2}\.\d{4}$/.test(trimmed)) {
+		const tz = resolveClinicTimeZone(clinicTimezone);
+		const rawNow = referenceDate !== undefined ? new Date(referenceDate) : new Date();
+		const safeNow = Number.isNaN(rawNow.getTime()) ? new Date() : rawNow;
+		const nowParts = getClinicWallClockParts(safeNow, tz);
+
+		const computeAge = (bYear: number, bMonth: number, bDay: number): number => {
+			let age = nowParts.year - bYear;
+			if (nowParts.month < bMonth || (nowParts.month === bMonth && nowParts.day < bDay)) {
+				age--;
+			}
+			return Math.max(0, age);
+		};
+
+		const ruMatch = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(trimmed);
+		const ymdMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+		if (ruMatch) {
 			formattedBirthDate = trimmed;
-			const parts = trimmed.split(".");
-			const yearPart = parts[2];
-			const birthYear = yearPart ? Number.parseInt(yearPart, 10) : Number.NaN;
-			if (!Number.isNaN(birthYear)) {
-				const currentYear = new Date().getFullYear();
-				const calcAge = Math.max(0, currentYear - birthYear);
+			const birthDay = Number.parseInt(ruMatch[1] ?? "", 10);
+			const birthMonth = Number.parseInt(ruMatch[2] ?? "", 10);
+			const birthYear = Number.parseInt(ruMatch[3] ?? "", 10);
+			if (!Number.isNaN(birthYear) && !Number.isNaN(birthMonth) && !Number.isNaN(birthDay)) {
+				const calcAge = computeAge(birthYear, birthMonth, birthDay);
+				formattedAge = `${calcAge} лет (${calcAge}Y)`;
+			}
+		} else if (ymdMatch) {
+			const birthYear = Number.parseInt(ymdMatch[1] ?? "", 10);
+			const birthMonth = Number.parseInt(ymdMatch[2] ?? "", 10);
+			const birthDay = Number.parseInt(ymdMatch[3] ?? "", 10);
+			formattedBirthDate = `${ymdMatch[3]}.${ymdMatch[2]}.${ymdMatch[1]}`;
+			if (!Number.isNaN(birthYear) && !Number.isNaN(birthMonth) && !Number.isNaN(birthDay)) {
+				const calcAge = computeAge(birthYear, birthMonth, birthDay);
 				formattedAge = `${calcAge} лет (${calcAge}Y)`;
 			}
 		} else {
 			try {
 				const d = new Date(trimmed);
 				if (!Number.isNaN(d.getTime())) {
-					const day = String(d.getDate()).padStart(2, "0");
-					const month = String(d.getMonth() + 1).padStart(2, "0");
-					const year = d.getFullYear();
-					formattedBirthDate = `${day}.${month}.${year}`;
-					const currentYear = new Date().getFullYear();
-					const calcAge = Math.max(0, currentYear - year);
+					const birthParts = getClinicWallClockParts(d, tz);
+					const day = String(birthParts.day).padStart(2, "0");
+					const month = String(birthParts.month).padStart(2, "0");
+					formattedBirthDate = `${day}.${month}.${birthParts.year}`;
+					const calcAge = computeAge(birthParts.year, birthParts.month, birthParts.day);
 					formattedAge = `${calcAge} лет (${calcAge}Y)`;
 				}
 			} catch (err: unknown) {

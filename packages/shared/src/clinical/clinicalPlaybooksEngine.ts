@@ -18,6 +18,7 @@
 
 import { z } from "zod";
 import { formatKopecksToRubles, kopecksToRubles } from "../money.js";
+import { getClinicWallClockParts, resolveClinicTimeZone } from "../time/clinicTime.js";
 
 // ============================================================================
 // 1. SCHEMAS: MORNING DOCTOR BRIEFING
@@ -532,16 +533,41 @@ export function recoverCancellationGap(
 // ============================================================================
 
 /**
- * Calculates patient age from birthDate.
+ * Calculates patient age from birthDate in the clinic's IANA timezone.
  */
-function calculateAge(birthDateStr?: string): number | null {
+function calculateAge(
+  birthDateStr?: string,
+  clinicTimezone?: string | null,
+  referenceDate?: Date | string,
+): number | null {
   if (!birthDateStr) return null;
-  const birth = new Date(birthDateStr);
-  if (isNaN(birth.getTime())) return null;
-  const now = new Date();
-  let age = now.getFullYear() - birth.getFullYear();
-  const m = now.getMonth() - birth.getMonth();
-  if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) {
+  const trimmed = birthDateStr.trim();
+  if (!trimmed) return null;
+  const tz = resolveClinicTimeZone(clinicTimezone);
+  const rawNow = referenceDate !== undefined ? new Date(referenceDate) : new Date();
+  const refNow = Number.isNaN(rawNow.getTime()) ? new Date() : rawNow;
+  const nowParts = getClinicWallClockParts(refNow, tz);
+
+  let birthYear: number;
+  let birthMonth: number;
+  let birthDay: number;
+
+  const ymdMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (ymdMatch) {
+    birthYear = Number.parseInt(ymdMatch[1] ?? "", 10);
+    birthMonth = Number.parseInt(ymdMatch[2] ?? "", 10);
+    birthDay = Number.parseInt(ymdMatch[3] ?? "", 10);
+  } else {
+    const birth = new Date(trimmed);
+    if (Number.isNaN(birth.getTime())) return null;
+    const birthParts = getClinicWallClockParts(birth, tz);
+    birthYear = birthParts.year;
+    birthMonth = birthParts.month;
+    birthDay = birthParts.day;
+  }
+
+  let age = nowParts.year - birthYear;
+  if (nowParts.month < birthMonth || (nowParts.month === birthMonth && nowParts.day < birthDay)) {
     age--;
   }
   return age >= 0 ? age : null;
@@ -552,7 +578,11 @@ function calculateAge(birthDateStr?: string): number | null {
  * before the patient sits down.
  */
 export function generatePreAppointmentSummary(
-  input: PreAppointmentSummaryInput
+  input: PreAppointmentSummaryInput,
+  options?: {
+    readonly clinicTimezone?: string | undefined;
+    readonly referenceDate?: Date | string | undefined;
+  },
 ): PreAppointmentSummary {
   const v = PreAppointmentSummaryInputSchema.parse(input);
   const p = v.patient;
@@ -561,7 +591,7 @@ export function generatePreAppointmentSummary(
   const d = v.dentalHistory;
   const f = v.financialStatus;
 
-  const age = calculateAge(p.birthDate);
+  const age = calculateAge(p.birthDate, options?.clinicTimezone, options?.referenceDate);
   const criticalAlerts: string[] = [];
 
   for (const alert of s.alerts) {

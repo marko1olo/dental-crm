@@ -10,7 +10,11 @@ import type {
 	SupplierPurchaseOrder,
 	SupplierPurchaseOrderItem,
 } from "./types.js";
-import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../../time/clinicTime.js";
+import {
+	getClinicTodayYmd,
+	getClinicYear,
+	resolveClinicTimeZone,
+} from "../../time/clinicTime.js";
 
 /**
  * Pure function: Generates a 1-click supplier purchase order draft from critical alerts or shortfalls.
@@ -22,11 +26,14 @@ export function generateSupplierPurchaseOrder(params: {
 	visitId?: string | undefined;
 	clinicNameRu?: string | undefined;
 	reorderBufferMultiplier?: number | undefined;
+	clinicTimezone?: string | undefined;
+	referenceDate?: Date | string | undefined;
 }): SupplierPurchaseOrder | null {
 	const clinicName = params.clinicNameRu || "Стоматологическая клиника DENTE";
 	const bufferMultiplier = params.reorderBufferMultiplier ?? 2;
-	const dateStr = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
-	const orderNumber = generatePurchaseOrderNumber(new Date().getFullYear(), {
+	const tz = resolveClinicTimeZone(params.clinicTimezone);
+	const dateStr = getClinicTodayYmd(tz, params.referenceDate);
+	const orderNumber = generatePurchaseOrderNumber(getClinicYear(tz, params.referenceDate), {
 		seedKey: params.visitId ?? dateStr,
 	});
 

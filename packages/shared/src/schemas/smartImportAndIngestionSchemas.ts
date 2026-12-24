@@ -13,6 +13,7 @@ import { appointmentStatusSchema } from "../schedule/index.js";
 import { paymentMethodSchema } from "../fiscal/index.js";
 import { documentKindSchema, legacyTaxDeductionCertificateMinYear } from "../documents/index.js";
 import { procedureSpecificConsentProcedureSchema } from "../legal/legalContractsAndConsents.js";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicYear } from "../time/clinicTime.js";
 
 export const importIntakeResponseSchema: z.ZodType<ImportIntakeResponse> = z.object({
 	sourceName: z.string(),
@@ -262,7 +263,7 @@ export const uiPreferencesSchema = z.object({
 		.int()
 		.min(legacyTaxDeductionCertificateMinYear)
 		.max(2100)
-		.default(new Date().getFullYear()),
+		.default(() => getClinicYear(DEFAULT_CLINIC_TIMEZONE)),
 	selectedDocumentKind: documentKindSchema.default(
 		"patient_intake_questionnaire",
 	),

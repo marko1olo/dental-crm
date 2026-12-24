@@ -1,5 +1,6 @@
 import { roundToKopecks } from "../completedServicesPlan";
 import { calculatePercentDiscountKopecks, kopecksToRub, rublesToKopecks } from "@dental/shared";
+import { getClinicYear } from "@dental/shared/time/clinicTime";
 import { isDemoShowcaseMode, isDemoPatientId } from "../../../lib/demoMode.js";
 import type {
 	ClinicalVisitCompletionInput,
@@ -39,7 +40,8 @@ export function assembleClinicalVisitEstimate(
 		};
 	});
 
-	const now = new Date();
+	const rawNow = input.referenceDate !== undefined ? new Date(input.referenceDate) : new Date();
+	const now = Number.isNaN(rawNow.getTime()) ? new Date() : rawNow;
 
 	const isAborted =
 		input.completionMode === "aborted" ||
@@ -57,10 +59,11 @@ export function assembleClinicalVisitEstimate(
 	// Номер счёта присваивается реальным Fastify API в PostgreSQL 18,
 	// а платежный QR предоставляется реальным эквайрингом/кассой.
 	const isDemo = isDemoShowcaseMode() || isDemoPatientId(input.patientId);
+	const receiptYear = getClinicYear(input.clinicTimezone, now);
 	const receiptNumber =
 		input.receiptNumber ||
 		(isDemo
-			? `ЧЕК-${now.getFullYear()}-${(input.visitId || "00001").replace(/-/g, "").slice(-5)}`
+			? `ЧЕК-${receiptYear}-${(input.visitId || "00001").replace(/-/g, "").slice(-5)}`
 			: input.visitId
 				? `СМЕТА-${input.visitId}`
 				: "СМЕТА");

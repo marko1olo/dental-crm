@@ -7,6 +7,7 @@
 
 import { isValidFdiToothNumber } from "../../clinical/dentalFormulaFdi.js";
 import { type ParsedDicomDataset } from "../../imaging/dicomParser.js";
+import { getClinicTodayYmd, resolveClinicTimeZone } from "../../time/clinicTime.js";
 import type {
 	DentalStudyType,
 	ExtractedRadiologyMetadata,
@@ -156,6 +157,10 @@ export function detectRadiologySoftwareVendor(filename: string): RadiologySoftwa
 export function extractRadiologyMetadata(
 	filename: string,
 	dicomDataset?: ParsedDicomDataset | undefined,
+	options?: {
+		readonly clinicTimezone?: string | undefined;
+		readonly referenceDate?: Date | string | undefined;
+	},
 ): ExtractedRadiologyMetadata {
 	const cleanName = filename.replace(/\.[^/.]+$/, "");
 	const tokens = cleanName.split(/[\s_\-#.]+/).filter((t) => t.length > 0);
@@ -354,11 +359,10 @@ export function extractRadiologyMetadata(
 	}
 
 	if (!acquisitionDate) {
-		const now = new Date();
-		const y = now.getFullYear();
-		const m = String(now.getMonth() + 1).padStart(2, "0");
-		const d = String(now.getDate()).padStart(2, "0");
-		acquisitionDate = `${y}${m}${d}`;
+		acquisitionDate = getClinicTodayYmd(
+			resolveClinicTimeZone(options?.clinicTimezone),
+			options?.referenceDate,
+		).replace(/-/g, "");
 	}
 
 	return {

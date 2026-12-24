@@ -49,6 +49,11 @@ import {
 	generatePurchaseOrderId,
 	generatePurchaseReceiptId,
 } from "../../utils/idGenerators.js";
+import {
+	formatInClinicTz,
+	getClinicYear,
+	resolveClinicTimeZone,
+} from "../../time/clinicTime.js";
 
 // ─── 1. STATUS TRANSITION VALIDATION ──────────────────────────────────────────
 
@@ -161,7 +166,7 @@ export function generatePurchaseOrderFromReorderSuggestions(
 			? crypto.randomUUID()
 			: `po-${Date.now()}`);
 	const defaultVat = params.defaultVatRate ?? "EXEMPT";
-	const currentYear = new Date().getFullYear();
+	const currentYear = getClinicYear(params.clinicTimezone, params.referenceDate);
 	const orderNumber =
 		params.orderNumber ??
 		generatePurchaseOrderNumber(currentYear, {
@@ -341,13 +346,15 @@ export function applyPurchaseReceipt(
  * Formats integer kopecks as human-readable Russian rubles string with 2 decimals.
  * Example: 150000 -> "1 500,00 ₽"
  */
-function formatDateRu(isoString: string): string {
-	const d = new Date(isoString);
+function formatDateRu(isoString: string, clinicTimezone?: string | undefined): string {
+	const trimmed = isoString.trim();
+	const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+	if (ymd) {
+		return `${ymd[3]}.${ymd[2]}.${ymd[1]}`;
+	}
+	const d = new Date(trimmed);
 	if (Number.isNaN(d.getTime())) return isoString;
-	const day = String(d.getDate()).padStart(2, "0");
-	const month = String(d.getMonth() + 1).padStart(2, "0");
-	const year = d.getFullYear();
-	return `${day}.${month}.${year}`;
+	return formatInClinicTz(d, resolveClinicTimeZone(clinicTimezone), "DD.MM.YYYY");
 }
 
 /**
