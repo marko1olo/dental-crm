@@ -1,5 +1,7 @@
 import React from "react";
 import { AlertCircle, Bot, Check, CheckCheck } from "lucide-react";
+import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
+import { useAppStore } from "../../../store/appStore";
 import { DenteButton } from "../../ui";
 import type { MobileChatMessageItem } from "./types";
 
@@ -16,6 +18,11 @@ export const MessageBubbleList: React.FC<MessageBubbleListProps> = ({
 	onTakeover,
 	messagesEndRef,
 }) => {
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
+	const resolvedClinicTz = resolveClinicTimeZone(clinicTimezone);
+
 	return (
 		<div className="mobile-chat-messages-area" data-testid="mobile-chat-messages-area">
 			{/* Баннер перехвата диалога, если диалог ещё у бота */}
@@ -45,10 +52,10 @@ export const MessageBubbleList: React.FC<MessageBubbleListProps> = ({
 
 			{chatMessages.map((msg) => {
 				const isClinic = msg.direction === "outbound";
-				const timeStr = new Date(msg.timestamp).toLocaleTimeString("ru-RU", {
-					hour: "2-digit",
-					minute: "2-digit",
-				});
+				const parsed = new Date(msg.timestamp);
+				const timeStr = Number.isNaN(parsed.getTime())
+					? "—"
+					: formatInClinicTz(parsed, resolvedClinicTz, "HH:mm");
 
 				return (
 					<div

@@ -16,6 +16,8 @@ import {
 	resolveInvoiceTotalAmountRub,
 	rublesToKopecks,
 } from "@dental/shared";
+import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
+import { useAppStore } from "../../store/appStore.js";
 import {
 	extractInvoicesFromResponse,
 	resolveActiveClinicQueryOrgId,
@@ -96,11 +98,32 @@ function extractBillingInvoiceDetail(evt: Event | undefined): BillingInvoice | u
 	return parsed.success ? parsed.data : undefined;
 }
 
+export function formatInvoiceDateInClinicTz(
+	rawDate: unknown,
+	rawCreatedAt: unknown,
+	clinicTimezone?: string | null,
+	now: Date | string | number = new Date(),
+): string {
+	if (typeof rawDate === "string" && rawDate.trim().length > 0) {
+		return rawDate;
+	}
+	const tz = resolveClinicTimeZone(clinicTimezone);
+	if (typeof rawCreatedAt === "string" && rawCreatedAt.trim().length > 0) {
+		const parsed = new Date(rawCreatedAt);
+		if (Number.isNaN(parsed.getTime())) return "—";
+		return formatInClinicTz(parsed, tz, "DD.MM.YYYY");
+	}
+	const fallbackDate = now instanceof Date ? now : new Date(now);
+	if (Number.isNaN(fallbackDate.getTime())) return "—";
+	return formatInClinicTz(fallbackDate, tz, "DD.MM.YYYY");
+}
+
 export interface UseInvoicesDataParams {
 	readonly initialInvoices?: BillingInvoice[] | undefined;
 	readonly patientId?: string | undefined;
 	readonly patientName?: string | undefined;
 	readonly currentDoctorName?: string | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 	readonly memoryGuard: ReturnType<typeof useMemoryLeakGuard>;
 }
 
@@ -109,8 +132,13 @@ export function useInvoicesData({
 	patientId,
 	patientName,
 	currentDoctorName = "",
+	clinicTimezone: propClinicTimezone,
 	memoryGuard,
 }: UseInvoicesDataParams) {
+	const storeClinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
+	const resolvedClinicTz = resolveClinicTimeZone(propClinicTimezone ?? storeClinicTimezone);
 	const [invoices, setInvoices] = useState<BillingInvoice[]>(() => {
 		if (initialInvoices && initialInvoices.length > 0) {
 			return initialInvoices;
@@ -283,12 +311,7 @@ export function useInvoicesData({
 						? raw.patientPhone
 						: undefined,
 				doctorName: String(raw.doctorName || currentDoctorName),
-				date:
-					typeof raw.date === "string"
-						? raw.date
-						: typeof raw.createdAt === "string"
-							? new Date(raw.createdAt).toLocaleDateString("ru-RU")
-							: new Date().toLocaleDateString("ru-RU"),
+				date: formatInvoiceDateInClinicTz(raw.date, raw.createdAt, resolvedClinicTz),
 				totalAmountRub: total,
 				totalAmountKopecks,
 				paidAmountRub: paid,
@@ -327,7 +350,7 @@ export function useInvoicesData({
 			saveStoredInvoices(merged);
 			return merged;
 		});
-	}, [invoicesQuery.data, invoicesQuery.error, patientId, patientName, currentDoctorName, memoryGuard]);
+	}, [invoicesQuery.data, invoicesQuery.error, patientId, patientName, currentDoctorName, resolvedClinicTz, memoryGuard]);
 
 	const loadNextInvoicesPage = useCallback(() => {
 		const nextUpdatedAt = invoicesQuery.data?.nextCursorUpdatedAt ?? null;

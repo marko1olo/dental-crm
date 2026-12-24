@@ -5,6 +5,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { rublesToKopecks } from "@dental/shared";
+import { resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
+import { useAppStore } from "../../../store/appStore";
 import {
 	Calendar,
 	FileText,
@@ -202,7 +204,7 @@ function parsePortalSnapshot(portalPayload: unknown, callsPayload: unknown): Pat
 	return { balanceKopecks, nextVisit, activePlan, recentCalls };
 }
 
-function formatDateRu(iso: string): string {
+function formatDateRu(iso: string, clinicTimezone?: string | null): string {
 	const parsed = Date.parse(iso);
 	if (!Number.isFinite(parsed)) return iso;
 	return new Date(parsed).toLocaleString("ru-RU", {
@@ -210,6 +212,7 @@ function formatDateRu(iso: string): string {
 		month: "short",
 		hour: "2-digit",
 		minute: "2-digit",
+		timeZone: resolveClinicTimeZone(clinicTimezone),
 	});
 }
 
@@ -221,6 +224,10 @@ export const PatientChatContextPane: React.FC<PatientChatContextPaneProps> = ({
 	onInsertTextToComposer,
 	externalRefreshKey = 0,
 }) => {
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
+	const resolvedClinicTz = resolveClinicTimeZone(clinicTimezone);
 	const [snapshot, setSnapshot] = useState<PatientContextSnapshot | null>(null);
 	const [isLoading, setIsLoading] = useState(false);
 	const [loadError, setLoadError] = useState<string | null>(null);
@@ -343,7 +350,7 @@ export const PatientChatContextPane: React.FC<PatientChatContextPaneProps> = ({
 			return `Здравствуйте! Подскажите, пожалуйста, остались ли вопросы по плану лечения «${snapshot.activePlan.title}»? Подберём удобное время для начала приёма.`;
 		}
 		if (snapshot?.nextVisit) {
-			return `Напоминаем о вашем визите ${formatDateRu(snapshot.nextVisit.startsAt)}${snapshot.nextVisit.doctorName ? ` к врачу ${snapshot.nextVisit.doctorName}` : ""}. Подтвердите, пожалуйста, удобно ли это время?`;
+			return `Напоминаем о вашем визите ${formatDateRu(snapshot.nextVisit.startsAt, resolvedClinicTz)}${snapshot.nextVisit.doctorName ? ` к врачу ${snapshot.nextVisit.doctorName}` : ""}. Подтвердите, пожалуйста, удобно ли это время?`;
 		}
 		if (
 			autopilotContext?.activeSequence?.sequenceKind === "plan_stage_gap" ||
@@ -352,7 +359,7 @@ export const PatientChatContextPane: React.FC<PatientChatContextPaneProps> = ({
 			return "Здравствуйте! Подскажите, пожалуйста, готовы ли вы обсудить этапы предложенного плана лечения? Подберём удобное окно на приём.";
 		}
 		return "Здравствуйте! Подскажите, какое время визита на ближайшие дни было бы вам удобнее? Подберём подходящее окно у врача.";
-	}, [autopilotContext?.activeSequence?.sequenceKind, snapshot?.activePlan, snapshot?.nextVisit]);
+	}, [autopilotContext?.activeSequence?.sequenceKind, resolvedClinicTz, snapshot?.activePlan, snapshot?.nextVisit]);
 
 	if (!activeConv) {
 		return (
@@ -474,7 +481,7 @@ export const PatientChatContextPane: React.FC<PatientChatContextPaneProps> = ({
 					</div>
 					{snapshot?.nextVisit ? (
 						<div className="space-y-1">
-							<p className="text-xs font-semibold text-[var(--ink)]">{formatDateRu(snapshot.nextVisit.startsAt)}</p>
+							<p className="text-xs font-semibold text-[var(--ink)]">{formatDateRu(snapshot.nextVisit.startsAt, resolvedClinicTz)}</p>
 							{snapshot.nextVisit.doctorName && (
 								<p className="text-xs text-[var(--ink-muted)] truncate">{snapshot.nextVisit.doctorName}</p>
 							)}
@@ -486,7 +493,7 @@ export const PatientChatContextPane: React.FC<PatientChatContextPaneProps> = ({
 								className="px-0 text-[var(--primary)]"
 								onClick={() =>
 									onInsertTextToComposer(
-										`Напоминаем о записи на приём: ${formatDateRu(snapshot.nextVisit?.startsAt ?? "")}${snapshot.nextVisit?.doctorName ? ` (${snapshot.nextVisit.doctorName})` : ""}.`,
+										`Напоминаем о записи на приём: ${formatDateRu(snapshot.nextVisit?.startsAt ?? "", resolvedClinicTz)}${snapshot.nextVisit?.doctorName ? ` (${snapshot.nextVisit.doctorName})` : ""}.`,
 									)
 								}
 							>
@@ -637,7 +644,7 @@ export const PatientChatContextPane: React.FC<PatientChatContextPaneProps> = ({
 									)}
 									<div className="min-w-0 flex-1">
 										<p className="font-medium text-[var(--ink)] truncate">{callItem.summary}</p>
-										<p className="text-[11px] text-[var(--ink-muted)]">{formatDateRu(callItem.happenedAt)}</p>
+										<p className="text-[11px] text-[var(--ink-muted)]">{formatDateRu(callItem.happenedAt, resolvedClinicTz)}</p>
 									</div>
 								</div>
 							))}

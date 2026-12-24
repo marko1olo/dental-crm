@@ -1,20 +1,31 @@
 import React from "react";
 import { Phone } from "lucide-react";
+import {
+	formatInClinicTz,
+	getClinicTodayYmd,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { clientLogger } from "../../../services/logging/clientLogger";
 
-export function formatLastMessageTime(dateIso: string): string {
-	try {
-		const d = new Date(dateIso);
-		const now = new Date();
-		const isToday = d.toDateString() === now.toDateString();
-		if (isToday) {
-			return d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
-		}
-		return d.toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
-	} catch (err: unknown) {
-		clientLogger.warn("[mobileMessenger/utils] Invalid date format:", String(err));
+export function formatLastMessageTime(
+	dateIso: string,
+	clinicTimezone?: string | null,
+	now: Date | string | number = new Date(),
+): string {
+	const d = new Date(dateIso);
+	if (Number.isNaN(d.getTime())) {
+		clientLogger.warn("[mobileMessenger/utils] Invalid date format:", dateIso);
 		return "";
 	}
+	const tz = resolveClinicTimeZone(clinicTimezone);
+	const nowDate = now instanceof Date ? now : new Date(now);
+	const isToday =
+		!Number.isNaN(nowDate.getTime()) &&
+		getClinicTodayYmd(tz, d) === getClinicTodayYmd(tz, nowDate);
+	if (isToday) {
+		return formatInClinicTz(d, tz, "HH:mm");
+	}
+	return d.toLocaleDateString("ru-RU", { day: "numeric", month: "short", timeZone: tz });
 }
 
 export function renderChannelIcon(ch: string): React.ReactElement {

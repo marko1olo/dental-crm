@@ -14,6 +14,7 @@
 
 import React, { Component, type ErrorInfo, type ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, FileText, RefreshCw } from "lucide-react";
+import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { isPlainRecord } from "../../lib/apiResponseHandler";
 import { logger } from "../../utils/logger";
 import { showToast } from "../GlobalToast";
@@ -118,9 +119,17 @@ export class ClinicalErrorBoundary extends Component<
 							diagnosis: typeof form.diagnosis === "string" ? form.diagnosis : "",
 							treatmentPlan: typeof form.treatmentPlan === "string" ? form.treatmentPlan : "",
 						});
+						const clinicTz = resolveClinicTimeZone(
+							useAppStore.getState().clinicProfileDraft?.timezone ??
+								useAppStore.getState().dashboard?.clinicSettings?.profile?.timezone,
+						);
+						const draftTime = new Date(draft.updatedAt);
+						const formattedDraftTime = Number.isNaN(draftTime.getTime())
+							? "—"
+							: formatInClinicTz(draftTime, clinicTz, "HH:mm:ss");
 						this.setState({
 							draftRecovered: true,
-							recoveredSummary: `Восстановлен черновик приёма от ${new Date(draft.updatedAt).toLocaleTimeString("ru-RU")}.`,
+							recoveredSummary: `Восстановлен черновик приёма от ${formattedDraftTime}.`,
 						});
 						showToast("Черновик медицинской карты восстановлен из памяти", "success");
 						this.handleRetry();
@@ -185,9 +194,17 @@ export class ClinicalErrorBoundary extends Component<
 					<p className="text-[var(--ink-muted)] mb-1">
 						Все данные, введённые до сбоя, зафиксированы в оперативной памяти и локальной памяти браузера.
 					</p>
-					{occurredAt && (
+					{occurredAt && !Number.isNaN(occurredAt.getTime()) && (
 						<p className="text-[11px] text-[var(--ink-muted)] opacity-80">
-							Время фиксации: {occurredAt.toLocaleTimeString("ru-RU")}
+							Время фиксации:{" "}
+							{formatInClinicTz(
+								occurredAt,
+								resolveClinicTimeZone(
+									useAppStore.getState().clinicProfileDraft?.timezone ??
+										useAppStore.getState().dashboard?.clinicSettings?.profile?.timezone,
+								),
+								"HH:mm:ss",
+							)}
 						</p>
 					)}
 					{error && import.meta.env?.DEV && (

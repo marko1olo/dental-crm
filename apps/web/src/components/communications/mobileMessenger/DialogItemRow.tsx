@@ -1,4 +1,5 @@
 import React from "react";
+import { useAppStore } from "../../../store/appStore";
 import { formatPatientInitials, getAvatarColor } from "../../../store/telephonyStore";
 import type { MobilePatientDialogSummary } from "./types";
 import { formatLastMessageTime, renderChannelIcon } from "./utils";
@@ -9,6 +10,9 @@ export interface DialogItemRowProps {
 }
 
 export const DialogItemRow: React.FC<DialogItemRowProps> = ({ dialog, onSelectDialog }) => {
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
 	const initials = formatPatientInitials(dialog.patientName);
 	const avatarColor = getAvatarColor(dialog.patientName);
 
@@ -28,7 +32,7 @@ export const DialogItemRow: React.FC<DialogItemRowProps> = ({ dialog, onSelectDi
 			<div className="mobile-dialog-content">
 				<div className="mobile-dialog-top-line">
 					<span className="mobile-dialog-patient-name">{dialog.patientName}</span>
-					<span className="mobile-dialog-time">{formatLastMessageTime(dialog.lastMessageAt)}</span>
+					<span className="mobile-dialog-time">{formatLastMessageTime(dialog.lastMessageAt, clinicTimezone)}</span>
 				</div>
 
 				<div className="mobile-dialog-bottom-line">

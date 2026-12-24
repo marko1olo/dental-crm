@@ -7,6 +7,7 @@
 
 import React, { useEffect, useState } from "react";
 import { generateUuidV7, rublesToKopecks } from "@dental/shared";
+import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { useClinicLocale } from "../../i18n/ClinicLocaleContext.js";
 import { useMemoryLeakGuard } from "../../hooks/useMemoryLeakGuard.js";
 import { useAppStore } from "../../store/appStore.js";
@@ -63,6 +64,10 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
 		if (!patientId) return null;
 		return state.dashboard?.patients?.find((p) => p.id === patientId) ?? null;
 	});
+	const clinicTimezone = useAppStore(
+		(state) => state.clinicProfileDraft?.timezone ?? state.dashboard?.clinicSettings?.profile?.timezone,
+	);
+	const resolvedClinicTz = resolveClinicTimeZone(clinicTimezone);
 	const savedPatientLocale = resolvePatientPreferredLocale(matchedPatient);
 	const {
 		clinicDefaultLocale,
@@ -95,7 +100,14 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
 			}),
 	};
 
-	const { invoices, setInvoices } = useInvoicesData({ initialInvoices, patientId, patientName, currentDoctorName, memoryGuard });
+	const { invoices, setInvoices } = useInvoicesData({
+		initialInvoices,
+		patientId,
+		patientName,
+		currentDoctorName,
+		clinicTimezone: resolvedClinicTz,
+		memoryGuard,
+	});
 	const logic = useInvoicesViewLogic(invoices, setInvoices, memoryGuard);
 
 	// Modals State
@@ -194,7 +206,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
 			patientId,
 			patientName: p.patientName,
 			doctorName: currentDoctorName,
-			date: new Date().toLocaleDateString("ru-RU"),
+			date: formatInClinicTz(new Date(), resolvedClinicTz, "DD.MM.YYYY"),
 			totalAmountRub: finalAmount,
 			paidAmountRub: 0,
 			status: p.isWarranty100 ? "warranty_100" : "issued",

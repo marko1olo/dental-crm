@@ -10,6 +10,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, RefreshCw, ShieldAlert, WifiOff } from "lucide-react";
 import { generateUuidV7 } from "@dental/shared";
+import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
+import { useAppStore } from "../../../store/appStore.js";
 import { DenteBadge } from "../../ui/DenteBadge.js";
 import { DenteButton } from "../../ui/DenteButton.js";
 import { DenteInlineConfirm } from "../../ui/DenteInlineConfirm.js";
@@ -48,6 +50,10 @@ export const CashRegisterFiscalSagaPanel: React.FC<CashRegisterFiscalSagaPanelPr
 	cashierFullName,
 	patientId,
 }) => {
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
+	const resolvedClinicTz = resolveClinicTimeZone(clinicTimezone);
 	const [sagas, setSagas] = useState<readonly FiscalSagaAttemptDto[]>([]);
 	const [leases, setLeases] = useState<readonly BranchOfflineLeaseDto[]>([]);
 	const [reserves, setReserves] = useState<readonly BranchDepositEscrowReserveDto[]>([]);
@@ -420,7 +426,15 @@ export const CashRegisterFiscalSagaPanel: React.FC<CashRegisterFiscalSagaPanelPr
 											Рабочая станция {lease.deviceId} · лимит {lease.maxOfflineReceipts} чеков
 										</div>
 										<div className="text-[11px] text-[var(--ink-muted)] flex flex-wrap items-center gap-2">
-											<span>Действует до: {new Date(lease.expiresAt).toLocaleString("ru-RU")}</span>
+											<span>
+												Действует до:{" "}
+												{(() => {
+													const parsed = new Date(lease.expiresAt);
+													return Number.isNaN(parsed.getTime())
+														? "—"
+														: formatInClinicTz(parsed, resolvedClinicTz, "DD.MM.YYYY HH:mm");
+												})()}
+											</span>
 											{leaseReserves.length > 0 ? (
 												<span className="inline-flex items-center gap-1">
 													<span>Резерв депозитов:</span>

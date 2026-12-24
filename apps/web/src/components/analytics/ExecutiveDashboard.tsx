@@ -469,7 +469,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 	const handleExportCsv = useCallback(async () => {
 		try {
 			const { fromIso, toIso, bundle } = await loadExecutiveExportBundle();
-			const csv = generateManagerReportsCsv(bundle);
+			const csv = generateManagerReportsCsv(bundle, { clinicTimezone });
 			const filename = `DENTE_Analytics_${fromIso}_${toIso}.csv`;
 			triggerCsvDownload(csv, filename);
 			showToast(`Сводный отчёт (${filename}) выгружен в CSV`, "success");
@@ -480,7 +480,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 			});
 			showToast("Не удалось выгрузить сводный отчёт в CSV", "error");
 		}
-	}, [loadExecutiveExportBundle]);
+	}, [clinicTimezone, loadExecutiveExportBundle]);
 
 	const handleExportPdf = useCallback(async () => {
 		try {

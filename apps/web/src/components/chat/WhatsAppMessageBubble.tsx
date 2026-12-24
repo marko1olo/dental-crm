@@ -1,20 +1,25 @@
 import { AlertCircle, Check, CheckCheck } from "lucide-react";
+import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
+import { useAppStore } from "../../store/appStore";
 import type { ChatMessage } from "./WhatsAppChatPanel";
 
 export interface WhatsAppMessageBubbleProps {
 	msg: ChatMessage;
+	clinicTimezone?: string | null | undefined;
 }
 
 /**
  * Message bubble with upgraded typography, responsive layout for 390px mobile viewports (min-w-0 break-words),
  * and status indicators (sent, delivered, read, failed).
  */
-export function WhatsAppMessageBubble({ msg }: WhatsAppMessageBubbleProps) {
+export function WhatsAppMessageBubble({ msg, clinicTimezone: propClinicTimezone }: WhatsAppMessageBubbleProps) {
+	const storeClinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
+	const tz = resolveClinicTimeZone(propClinicTimezone ?? storeClinicTimezone);
 	const isClinic = msg.sender === "clinic";
-	const timeStr = new Date(msg.timestamp).toLocaleTimeString("ru-RU", {
-		hour: "2-digit",
-		minute: "2-digit",
-	});
+	const parsed = new Date(msg.timestamp);
+	const timeStr = Number.isNaN(parsed.getTime()) ? "—" : formatInClinicTz(parsed, tz, "HH:mm");
 
 	return (
 		<div

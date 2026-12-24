@@ -19,6 +19,7 @@ import {
 	type Dashboard,
 	type StaffRole,
 } from "@dental/shared";
+import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DenteButton } from "./components/ui/index.js";
@@ -120,6 +121,9 @@ export function ClinicalRulePanel({
 	const appLogic = useAppLogicContext();
 	const auth = appLogic?.auth;
 	const dashboard = appLogic?.dashboard;
+	const clinicTimezone = resolveClinicTimeZone(
+		dashboard?.clinicSettings?.profile?.timezone,
+	);
 
 	const [liveEvaluations, setLiveEvaluations] = useState<
 		ClinicalRuleEvaluation[] | null
@@ -335,10 +339,12 @@ export function ClinicalRulePanel({
 			{liveAt ? (
 				<span className="ops-note">
 					Живой пересчёт:{" "}
-					{new Date(liveAt).toLocaleTimeString("ru-RU", {
-						hour: "2-digit",
-						minute: "2-digit",
-					})}
+					{(() => {
+						const parsed = new Date(liveAt);
+						return Number.isNaN(parsed.getTime())
+							? ""
+							: formatInClinicTz(parsed, clinicTimezone, "HH:mm");
+					})()}
 				</span>
 			) : (
 				<span className="ops-note">

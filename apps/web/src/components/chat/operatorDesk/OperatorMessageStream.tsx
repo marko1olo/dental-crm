@@ -8,6 +8,8 @@ import {
 	Sparkles,
 	UserCheck,
 } from "lucide-react";
+import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
+import { useAppStore } from "../../../store/appStore";
 import { formatPatientInitials, formatPhoneDisplay, getAvatarColor } from "../../../store/telephonyStore";
 import { DenteButton } from "../../ui/DenteButton";
 import { getSourceBadgeInfo } from "./constants";
@@ -42,6 +44,10 @@ export function OperatorMessageStream({
 	onTakeover,
 	onRelease,
 }: OperatorMessageStreamProps) {
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
+	const resolvedClinicTz = resolveClinicTimeZone(clinicTimezone);
 	const activeSourceInfo = getSourceBadgeInfo(activeConv);
 
 	return (
@@ -253,10 +259,12 @@ export function OperatorMessageStream({
 									)}
 									<span>•</span>
 									<span>
-										{new Date(m.createdAt).toLocaleTimeString("ru-RU", {
-											hour: "2-digit",
-											minute: "2-digit",
-										})}
+										{(() => {
+											const parsed = new Date(m.createdAt);
+											return Number.isNaN(parsed.getTime())
+												? ""
+												: formatInClinicTz(parsed, resolvedClinicTz, "HH:mm");
+										})()}
 									</span>
 								</div>
 

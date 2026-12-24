@@ -240,7 +240,7 @@ export const ExecutiveReceivablesPanel: React.FC<ExecutiveReceivablesPanelProps>
 				scheduleLoad: null,
 			};
 
-			const csv = generateManagerReportsCsv(bundle);
+			const csv = generateManagerReportsCsv(bundle, { clinicTimezone });
 			const filename = `DENTE_Manager_Report_${periodBounds.from}_${periodBounds.to}.csv`;
 			triggerCsvDownload(csv, filename);
 			showToast(`Отчёт CSV (${filename}) сформирован и скачан`, "success");
@@ -248,7 +248,7 @@ export const ExecutiveReceivablesPanel: React.FC<ExecutiveReceivablesPanelProps>
 			clientLogger.error("[ExecutiveReceivablesPanel] CSV export failed", err);
 			showToast("Не удалось сформировать CSV-файл отчёта", "error");
 		}
-	}, [period, periodBounds, receivables, summary]);
+	}, [clinicTimezone, period, periodBounds, receivables, summary]);
 
 	const rows = receivables?.rows ?? [];
 	const prepayments = receivables?.prepayments ?? [];

@@ -6,6 +6,7 @@
  */
 
 import { escapeCsvCell, formatInitialsOnly } from "@dental/shared";
+import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 
 export function safeDivide(
 	numerator: unknown,
@@ -116,11 +117,25 @@ export interface ManagerReportsDataBundle {
 	readonly scheduleLoad: unknown;
 }
 
-export function buildManagerReportsRows(bundle: ManagerReportsDataBundle): unknown[][] {
+export interface ManagerReportsCsvOptions {
+	readonly clinicTimezone?: string | null | undefined;
+	readonly exportedAt?: Date | string | number | undefined;
+}
+
+export function buildManagerReportsRows(
+	bundle: ManagerReportsDataBundle,
+	options?: ManagerReportsCsvOptions,
+): unknown[][] {
+	const tz = resolveClinicTimeZone(options?.clinicTimezone);
+	const exportedInstant =
+		options?.exportedAt !== undefined ? new Date(options.exportedAt) : new Date();
+	const exportedAtLabel = Number.isNaN(exportedInstant.getTime())
+		? "—"
+		: formatInClinicTz(exportedInstant, tz, "DD.MM.YYYY HH:mm");
 	const rows: unknown[][] = [];
 	rows.push(["Отчёт руководителя клиники (DENTE CRM)"]);
 	rows.push(["Период", `${bundle.period.from} — ${bundle.period.to}`]);
-	rows.push(["Дата выгрузки", new Date().toLocaleString("ru-RU")]);
+	rows.push(["Дата выгрузки", exportedAtLabel]);
 	rows.push([]);
 
 	if (bundle.summary) {
@@ -218,7 +233,10 @@ export function buildManagerReportsRows(bundle: ManagerReportsDataBundle): unkno
 	return rows;
 }
 
-export function generateManagerReportsCsv(bundle: ManagerReportsDataBundle): string {
-	const rows = buildManagerReportsRows(bundle);
+export function generateManagerReportsCsv(
+	bundle: ManagerReportsDataBundle,
+	options?: ManagerReportsCsvOptions,
+): string {
+	const rows = buildManagerReportsRows(bundle, options);
 	return buildRfc4180Csv(rows, ";");
 }

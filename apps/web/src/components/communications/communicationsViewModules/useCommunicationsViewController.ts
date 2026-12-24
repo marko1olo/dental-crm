@@ -40,7 +40,7 @@ export function useCommunicationsViewController(rawProps?: UseCommunicationsView
 		dashboard = logicContext?.dashboard,
 		documentKindsForCommunicationTask = () => [],
 		documentLabels = props.documentLabels ?? DEFAULT_DOCUMENT_LABELS,
-		formatDateTime = defaultFormatDateTime,
+		formatDateTime: propFormatDateTime,
 		onCommunicationNoteChange = props.onCommunicationNoteChange ?? props.setCommunicationNote ?? (() => {}),
 		onGoToSchedule = props.onGoToSchedule ?? (() => { navigateClinicHash({ view: "schedule", preserveParams: true }); }),
 		openCommunicationTaskDocumentWorkflow = () => {},
@@ -50,6 +50,9 @@ export function useCommunicationsViewController(rawProps?: UseCommunicationsView
 
 	const isDemo = isDemoShowcaseMode();
 	const clinicMode = dashboard?.clinicSettings?.profile?.mode ?? null;
+	const clinicTimezone = dashboard?.clinicSettings?.profile?.timezone ?? null;
+	const formatDateTime =
+		propFormatDateTime ?? ((value: string) => defaultFormatDateTime(value, clinicTimezone));
 	const effectiveEvents = resolveEffectiveCommunicationEvents(dashboard, isDemo);
 	const journal = summarizeJournal<CommunicationEvent>(effectiveEvents);
 	const closingNoteArmed = typeof communicationNote === "string" && communicationNote.trim().length > 0;

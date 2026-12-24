@@ -1,6 +1,8 @@
 import { FileText, PhoneMissed, RefreshCw } from "lucide-react";
 import React, { useCallback, useEffect, useState } from "react";
+import { resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { isPlainRecord } from "../../lib/apiResponseHandler";
+import { useAppStore } from "../../store/appStore";
 import {
 	fetchMissedCallsApi,
 	saveTelephonyCallTranscriptApi,
@@ -17,7 +19,8 @@ interface MissedCallItem {
 	readonly transcriptSnippet: string;
 }
 
-function parseMissedCallsPayload(raw: unknown): MissedCallItem[] {
+function parseMissedCallsPayload(raw: unknown, clinicTimezone?: string | null): MissedCallItem[] {
+	const tz = resolveClinicTimeZone(clinicTimezone);
 	const list = Array.isArray(raw)
 		? raw
 		: isPlainRecord(raw) && Array.isArray(raw.missedCalls)
@@ -45,15 +48,19 @@ function parseMissedCallsPayload(raw: unknown): MissedCallItem[] {
 					? row.callerName.trim()
 					: "Неизвестный абонент";
 		const rawDate = row.startedAt ?? row.createdAt ?? row.calledAt;
-		const calledAtLabel =
-			typeof rawDate === "string" && rawDate.trim()
-				? new Date(rawDate).toLocaleString("ru-RU", {
+		let calledAtLabel = "Сегодня";
+		if (typeof rawDate === "string" && rawDate.trim()) {
+			const parsed = new Date(rawDate);
+			calledAtLabel = Number.isNaN(parsed.getTime())
+				? "—"
+				: parsed.toLocaleString("ru-RU", {
 						day: "2-digit",
 						month: "2-digit",
 						hour: "2-digit",
 						minute: "2-digit",
-					})
-				: "Сегодня";
+						timeZone: tz,
+					});
+		}
 		const transcriptSnippet =
 			typeof row.transcriptText === "string"
 				? row.transcriptText
@@ -66,6 +73,10 @@ function parseMissedCallsPayload(raw: unknown): MissedCallItem[] {
 }
 
 export const MissedCallsQuickPanel: React.FC = () => {
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
+	const resolvedClinicTz = resolveClinicTimeZone(clinicTimezone);
 	const [calls, setCalls] = useState<readonly MissedCallItem[]>([]);
 	const [loading, setLoading] = useState(false);
 	const [errorText, setErrorText] = useState<string | null>(null);
@@ -79,7 +90,7 @@ export const MissedCallsQuickPanel: React.FC = () => {
 		try {
 			const raw = await fetchMissedCallsApi({ limit: 8 }, signal ? { signal } : undefined);
 			if (signal?.aborted) return;
-			setCalls(parseMissedCallsPayload(raw));
+			setCalls(parseMissedCallsPayload(raw, resolvedClinicTz));
 		} catch (err: unknown) {
 			if (signal?.aborted) return;
 			clientLogger.warn("[MissedCallsQuickPanel] Failed to fetch missed calls", err);
@@ -91,7 +102,7 @@ export const MissedCallsQuickPanel: React.FC = () => {
 		} finally {
 			if (!signal?.aborted) setLoading(false);
 		}
-	}, []);
+	}, [resolvedClinicTz]);
 
 	useEffect(() => {
 		const controller = new AbortController();

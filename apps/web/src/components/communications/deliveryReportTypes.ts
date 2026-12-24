@@ -2,6 +2,8 @@
  * Types & Core Voice Engines for Delivery Report Notices
  */
 
+import { resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
+
 export type Notice = { kind: "done" | "fail"; text: string };
 
 export function failNotice(error: unknown, hint: string): Notice {
@@ -9,7 +11,7 @@ export function failNotice(error: unknown, hint: string): Notice {
 	return { kind: "fail", text: `${hint} Причина: ${reason}` };
 }
 
-export function formatMoment(value: string | null): string {
+export function formatMoment(value: string | null, clinicTimezone?: string | null): string {
 	if (!value) return "—";
 	const parsed = new Date(value);
 	if (Number.isNaN(parsed.getTime())) return "—";
@@ -18,6 +20,7 @@ export function formatMoment(value: string | null): string {
 		month: "2-digit",
 		hour: "2-digit",
 		minute: "2-digit",
+		timeZone: resolveClinicTimeZone(clinicTimezone),
 	});
 }
 

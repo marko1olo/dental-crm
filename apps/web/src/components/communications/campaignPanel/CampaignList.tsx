@@ -1,4 +1,5 @@
 import { Megaphone } from "lucide-react";
+import { useAppStore } from "../../../store/appStore.js";
 import { DenteBadge, DenteEmptyState, DenteVirtualTable, type DenteVirtualColumn } from "../../ui";
 import { formatMoment, type Notice } from "../deliveryReportNotice.js";
 import { CampaignRow } from "./CampaignRow.js";
@@ -16,6 +17,9 @@ export type CampaignListProps = {
 export function CampaignList({
 	campaigns, busy, notice, openPreview, loadProgress, campaignAction,
 }: CampaignListProps) {
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
 	const rows = campaigns || [];
 	const columns: readonly DenteVirtualColumn<CampaignItem>[] = [
 		{
@@ -55,7 +59,7 @@ export function CampaignList({
 		{
 			key: "launchedAt",
 			header: "Запущена",
-			render: (campaign) => <span className="font-mono text-xs text-[var(--muted)]">{formatMoment(campaign.launchedAt)}</span>,
+			render: (campaign) => <span className="font-mono text-xs text-[var(--muted)]">{formatMoment(campaign.launchedAt, clinicTimezone)}</span>,
 		},
 		{
 			key: "actions",
@@ -117,7 +121,7 @@ export function CampaignList({
 							</div>
 							<div className="flex items-center justify-between text-[var(--muted)]">
 								<span>{channelLabels[campaign.channel] ?? campaign.channel} · {campaign.scope === "marketing" ? "Рекламная" : "Сервисная"}</span>
-								<span className="font-mono">{formatMoment(campaign.launchedAt)}</span>
+								<span className="font-mono">{formatMoment(campaign.launchedAt, clinicTimezone)}</span>
 							</div>
 							<div className="pt-1 flex flex-wrap gap-1.5">
 								<CampaignRow

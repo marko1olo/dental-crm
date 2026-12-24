@@ -1,5 +1,7 @@
 import React, { useState } from "react";
 import { MessageSquare } from "lucide-react";
+import { resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
+import { useAppStore } from "../../../store/appStore";
 import { ChannelConversationList } from "./ChannelConversationList";
 import { LinkPatientModal } from "./LinkPatientModal";
 import { OperatorInputBar } from "./OperatorInputBar";
@@ -78,6 +80,10 @@ export function OmnichannelOperatorDeskView({
 	} = desk;
 	const [isContextDrawerOpen, setIsContextDrawerOpen] = useState(false);
 	const [contextRefreshKey, setContextRefreshKey] = useState(0);
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
+	const resolvedClinicTz = resolveClinicTimeZone(clinicTimezone);
 
 	const handleInsertText = (snippet: string) => {
 		setInputText(inputText.trim().length > 0 ? `${inputText.trimEnd()}\n${snippet}` : snippet);
@@ -226,12 +232,16 @@ export function OmnichannelOperatorDeskView({
 				} : null}
 				onAppointmentCreated={(appt) => {
 					setIsQuickBookingOpen(false);
-					const dateFormatted = new Date(appt.startsAt).toLocaleString("ru-RU", {
-						day: "numeric",
-						month: "long",
-						hour: "2-digit",
-						minute: "2-digit",
-					});
+					const parsed = new Date(appt.startsAt);
+					const dateFormatted = Number.isNaN(parsed.getTime())
+						? appt.startsAt
+						: parsed.toLocaleString("ru-RU", {
+								day: "numeric",
+								month: "long",
+								hour: "2-digit",
+								minute: "2-digit",
+								timeZone: resolvedClinicTz,
+							});
 					showToast(`✓ Запись на приём оформлена на ${dateFormatted}!`, "success");
 				}}
 			/>

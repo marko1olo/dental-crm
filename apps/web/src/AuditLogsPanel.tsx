@@ -1,6 +1,7 @@
 import {
-	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
 	getClinicTodayYmd,
+	resolveClinicTimeZone,
 } from "@dental/shared/time/clinicTime";
 import type { AuditEvent } from "@dental/shared";
 import { FileText, RefreshCw } from "lucide-react";
@@ -54,7 +55,7 @@ function resolveActorLabel(event: AuditEvent): string {
 	return event.actorUserId ? "Сотрудник клиники" : "Система";
 }
 
-function formatMoment(iso: string): string {
+function formatMoment(iso: string, clinicTimezone?: string | null): string {
 	const parsed = new Date(iso);
 	if (Number.isNaN(parsed.getTime())) return iso;
 	return parsed.toLocaleString("ru-RU", {
@@ -64,6 +65,7 @@ function formatMoment(iso: string): string {
 		hour: "2-digit",
 		minute: "2-digit",
 		second: "2-digit",
+		timeZone: resolveClinicTimeZone(clinicTimezone),
 	});
 }
 
@@ -148,6 +150,9 @@ function loadFailureText(status: number, serverMessage: string | null): string {
 export const AuditLogsPanel: React.FC = () => {
 	const appLogic = useAppLogicContext();
 	const auth = appLogic?.auth;
+	const clinicTimezone = resolveClinicTimeZone(
+		appLogic?.dashboard?.clinicSettings?.profile?.timezone,
+	);
 
 	const [logs, setLogs] = useState<AuditEvent[] | null>(null);
 	const [error, setError] = useState<string | null>(null);
@@ -248,7 +253,7 @@ export const AuditLogsPanel: React.FC = () => {
 		const lines: string[] = [
 			"# Журнал аудита клиники",
 			"",
-			`Сформирован: ${new Date().toLocaleString("ru-RU")}`,
+			`Сформирован: ${formatInClinicTz(new Date(), clinicTimezone, "DD.MM.YYYY HH:mm")}`,
 			`Записей в выборке: ${rows.length}`,
 			"",
 			"| Время | Событие | Раздел | Инициатор | Детали |",
@@ -256,7 +261,7 @@ export const AuditLogsPanel: React.FC = () => {
 		];
 		for (const ev of rows) {
 			const cols = [
-				formatMoment(ev.createdAt),
+				formatMoment(ev.createdAt, clinicTimezone),
 				humanizeAction(ev.action),
 				humanizeEntityType(ev.entityType),
 				resolveActorLabel(ev),
@@ -265,7 +270,7 @@ export const AuditLogsPanel: React.FC = () => {
 			lines.push(`| ${cols.join(" | ")} |`);
 		}
 		const content = lines.join("\n");
-		const fileName = `dente-audit-report-${getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE)}.md`;
+		const fileName = `dente-audit-report-${getClinicTodayYmd(clinicTimezone)}.md`;
 		if (typeof window !== "undefined" && typeof document !== "undefined") {
 			const blob = new Blob([content], { type: "text/markdown;charset=utf-8" });
 			const url = URL.createObjectURL(blob);
@@ -281,7 +286,7 @@ export const AuditLogsPanel: React.FC = () => {
 			}
 		}
 		showToast(`Отчёт сохранён: ${fileName}`, "success");
-	}, [filteredLogs]);
+	}, [clinicTimezone, filteredLogs]);
 
 	const count = filteredLogs?.length ?? 0;
 
@@ -307,7 +312,7 @@ export const AuditLogsPanel: React.FC = () => {
 				) : null}
 			</div>
 			<span className="text-xs text-[var(--ink-muted)] shrink-0 whitespace-nowrap">
-				{formatMoment(event.createdAt)}
+				{formatMoment(event.createdAt, clinicTimezone)}
 			</span>
 		</li>
 	);

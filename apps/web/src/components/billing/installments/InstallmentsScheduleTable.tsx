@@ -6,6 +6,8 @@
 
 import React, { useMemo } from "react";
 import { Check, CheckCircle2, Receipt } from "lucide-react";
+import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
+import { useAppStore } from "../../../store/appStore.js";
 import {
 	DenteBadge,
 	DenteButton,
@@ -16,9 +18,20 @@ import {
 } from "../../ui";
 import type { InstallmentPlan, InternalInstallmentScheduleItem } from "../installmentsEngine.js";
 
+export function formatInstallmentDateInClinicTz(
+	iso: string | null | undefined,
+	clinicTimezone?: string | null,
+): string {
+	if (!iso) return "—";
+	const parsed = new Date(iso);
+	if (Number.isNaN(parsed.getTime())) return "—";
+	return formatInClinicTz(parsed, resolveClinicTimeZone(clinicTimezone), "DD.MM.YYYY");
+}
+
 interface InstallmentsScheduleTableProps {
 	readonly plan: InstallmentPlan;
 	readonly onInitiateQuickPay: (itemId?: string) => void;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 function getStatusMeta(item: InternalInstallmentScheduleItem) {
@@ -38,7 +51,13 @@ function getStatusMeta(item: InternalInstallmentScheduleItem) {
 export const InstallmentsScheduleTable: React.FC<InstallmentsScheduleTableProps> = ({
 	plan,
 	onInitiateQuickPay,
+	clinicTimezone: propClinicTimezone,
 }) => {
+	const storeClinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
+	const resolvedTz = resolveClinicTimeZone(propClinicTimezone ?? storeClinicTimezone);
+
 	const columns = useMemo<readonly DenteVirtualColumn<InternalInstallmentScheduleItem>[]>(
 		() => [
 			{
@@ -60,7 +79,7 @@ export const InstallmentsScheduleTable: React.FC<InstallmentsScheduleTableProps>
 				header: "Срок оплаты",
 				render: (item) => (
 					<span className="font-mono text-xs text-[var(--ink-muted)]">
-						{new Date(item.dueDateIso).toLocaleDateString("ru-RU")}
+						{formatInstallmentDateInClinicTz(item.dueDateIso, resolvedTz)}
 					</span>
 				),
 			},
@@ -97,7 +116,7 @@ export const InstallmentsScheduleTable: React.FC<InstallmentsScheduleTableProps>
 							<span>{item.fiscalReceiptNumber}</span>
 							{item.paidAtIso && (
 								<span className="text-[11px] text-[var(--ink-muted)]">
-									({new Date(item.paidAtIso).toLocaleDateString("ru-RU")})
+									({formatInstallmentDateInClinicTz(item.paidAtIso, resolvedTz)})
 								</span>
 							)}
 						</div>
@@ -135,7 +154,7 @@ export const InstallmentsScheduleTable: React.FC<InstallmentsScheduleTableProps>
 				},
 			},
 		],
-		[onInitiateQuickPay],
+		[onInitiateQuickPay, resolvedTz],
 	);
 
 	return (
@@ -161,7 +180,7 @@ export const InstallmentsScheduleTable: React.FC<InstallmentsScheduleTableProps>
 								<div className="min-w-0">
 									<div className="font-semibold text-xs text-[var(--ink)] truncate">{item.title}</div>
 									<div className="text-[11px] font-mono text-[var(--ink-muted)]">
-										Срок: {new Date(item.dueDateIso).toLocaleDateString("ru-RU")}
+										Срок: {formatInstallmentDateInClinicTz(item.dueDateIso, resolvedTz)}
 									</div>
 								</div>
 								<DenteBadge tone={meta.tone}>{meta.label}</DenteBadge>

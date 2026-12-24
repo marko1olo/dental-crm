@@ -3,6 +3,7 @@
  * Mandate 8b: <= 120 lines. Zero Soviet bureaucracy.
  */
 import { kopecksToNumericString, rubToKopecks } from "@dental/shared";
+import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import {
 	type CashShiftReconciliationResult,
 	type ClinicFiscalDetails,
@@ -16,10 +17,19 @@ export interface FiscalTapeParams {
 	readonly tapeWidth?: "58mm" | "80mm" | undefined;
 	readonly fiscalDocNumber?: string | undefined;
 	readonly fiscalSign?: string | undefined;
+	readonly clinicTimezone?: string | null | undefined;
+}
+
+function formatFiscalTapeTimestamp(iso: string | null | undefined, tz: string): string {
+	if (!iso) return "—";
+	const parsed = new Date(iso);
+	if (Number.isNaN(parsed.getTime())) return "—";
+	return formatInClinicTz(parsed, tz, "DD.MM.YYYY HH:mm");
 }
 
 export function generateMonospacedTapeText(params: FiscalTapeParams): string {
 	const { reportType, reconciliation: rec, tapeWidth = "58mm", fiscalDocNumber = "00042", fiscalSign = "3920194821" } = params;
+	const tz = resolveClinicTimeZone(params.clinicTimezone);
 	const clinic: ClinicFiscalDetails = { ...DEFAULT_CLINIC_FISCAL_DETAILS, ...(params.clinic || {}) };
 	const cols = tapeWidth === "80mm" ? 44 : 32;
 	const divLine = "=".repeat(cols);
@@ -54,8 +64,8 @@ export function generateMonospacedTapeText(params: FiscalTapeParams): string {
 		center(title),
 		center(`СМЕНА № ${rec.shiftNumber}`),
 		subLine,
-		row("Открыта:", new Date(rec.openedAtIso).toLocaleString("ru-RU")),
-		row("Закрыта:", new Date(rec.closedAtIso).toLocaleString("ru-RU")),
+		row("Открыта:", formatFiscalTapeTimestamp(rec.openedAtIso, tz)),
+		row("Закрыта:", formatFiscalTapeTimestamp(rec.closedAtIso, tz)),
 		row("Кассир:", rec.cashierFullName),
 		subLine,
 		center("--- ПРИХОД ---"),

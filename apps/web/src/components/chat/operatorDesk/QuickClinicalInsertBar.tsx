@@ -5,6 +5,7 @@
 
 import React, { useState } from "react";
 import { generateUuidV7, rublesToKopecks } from "@dental/shared";
+import { getClinicDayBoundsUtc, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { CalendarClock, FileText, MapPin, QrCode, RefreshCw } from "lucide-react";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { parseJsonResponse, readApiErrorMessage } from "../../../lib/apiResponseHandler";
@@ -68,13 +69,31 @@ function parseFreeSlots(payload: unknown): FreeSlotOption[] {
 	return slots;
 }
 
-function formatSlotDateRu(dateIso: string): string {
-	const ms = Date.parse(`${dateIso}T12:00:00`);
-	if (!Number.isFinite(ms)) return dateIso;
-	return new Date(ms).toLocaleDateString("ru-RU", {
+export function formatSlotDateRu(dateIso: string, clinicTimezone?: string | null): string {
+	const trimmed = dateIso.trim();
+	if (!trimmed) return dateIso;
+	const tz = resolveClinicTimeZone(clinicTimezone);
+	if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+		try {
+			const { startUtc } = getClinicDayBoundsUtc(trimmed, tz);
+			return startUtc.toLocaleDateString("ru-RU", {
+				weekday: "short",
+				day: "numeric",
+				month: "short",
+				timeZone: tz,
+			});
+		} catch (err: unknown) {
+			clientLogger.warn("[QuickClinicalInsertBar] Некорректная дата слота YYYY-MM-DD", { dateIso, err });
+			return dateIso;
+		}
+	}
+	const parsed = new Date(trimmed);
+	if (Number.isNaN(parsed.getTime())) return dateIso;
+	return parsed.toLocaleDateString("ru-RU", {
 		weekday: "short",
 		day: "numeric",
 		month: "short",
+		timeZone: tz,
 	});
 }
 
@@ -85,6 +104,7 @@ export const QuickClinicalInsertBar: React.FC<QuickClinicalInsertBarProps> = ({
 }) => {
 	const appLogic = useOptionalAppLogicContext();
 	const clinicProfile = appLogic?.dashboard?.clinicSettings?.profile;
+	const resolvedClinicTz = resolveClinicTimeZone(clinicProfile?.timezone);
 
 	const [slotsOpen, setSlotsOpen] = useState(false);
 	const [slotsLoading, setSlotsLoading] = useState(false);
@@ -276,9 +296,10 @@ export const QuickClinicalInsertBar: React.FC<QuickClinicalInsertBarProps> = ({
 						) : (
 							<div className="space-y-1.5 max-h-56 overflow-y-auto">
 								{freeSlots.map((slot) => {
+									const formattedDate = formatSlotDateRu(slot.actualDate, resolvedClinicTz);
 									const label = slot.doctorName
-										? `${formatSlotDateRu(slot.actualDate)}, ${slot.localTime} · ${slot.doctorName}`
-										: `${formatSlotDateRu(slot.actualDate)}, ${slot.localTime}`;
+										? `${formattedDate}, ${slot.localTime} · ${slot.doctorName}`
+										: `${formattedDate}, ${slot.localTime}`;
 									return (
 										<DenteButton
 											key={`${slot.actualDate}-${slot.localTime}-${slot.doctorName || slot.chairName}`}
@@ -287,7 +308,7 @@ export const QuickClinicalInsertBar: React.FC<QuickClinicalInsertBarProps> = ({
 											size="sm"
 											multiline
 											onClick={() => {
-												onInsertText(`Можем предложить свободное окно для записи: ${formatSlotDateRu(slot.actualDate)} в ${slot.localTime}${slot.doctorName ? ` (${slot.doctorName})` : ""}. Подходит ли вам это время?`);
+												onInsertText(`Можем предложить свободное окно для записи: ${formattedDate} в ${slot.localTime}${slot.doctorName ? ` (${slot.doctorName})` : ""}. Подходит ли вам это время?`);
 												close();
 											}}
 											className="w-full"

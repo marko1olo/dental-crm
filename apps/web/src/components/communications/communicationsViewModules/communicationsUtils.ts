@@ -1,12 +1,16 @@
 import type { Dashboard } from "@dental/shared";
+import { resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import type { CommunicationEvent, CommunicationTask } from "./types";
 
-export function defaultFormatDateTime(value: string): string {
-	return new Date(value).toLocaleString("ru-RU", {
+export function defaultFormatDateTime(value: string, clinicTimezone?: string | null): string {
+	const parsed = new Date(value);
+	if (Number.isNaN(parsed.getTime())) return "—";
+	return parsed.toLocaleString("ru-RU", {
 		day: "2-digit",
 		month: "2-digit",
 		hour: "2-digit",
 		minute: "2-digit",
+		timeZone: resolveClinicTimeZone(clinicTimezone),
 	});
 }
 

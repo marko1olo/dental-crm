@@ -7,7 +7,9 @@ import {
 	UserCheck,
 	X,
 } from "lucide-react";
+import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
+import { useAppStore } from "../../../store/appStore";
 import { formatPatientInitials, formatPhoneDisplay, getAvatarColor } from "../../../store/telephonyStore";
 import { DenteButton } from "../../ui/DenteButton";
 import { DenteInput } from "../../ui/DenteInput";
@@ -48,6 +50,11 @@ export function ChannelConversationList({
 	onSetStatusFilter,
 	onSetSearchQuery,
 }: ChannelConversationListProps) {
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
+	const resolvedClinicTz = resolveClinicTimeZone(clinicTimezone);
+
 	return (
 		<div
 			className={`w-full md:w-[292px] 2xl:w-[312px] shrink-0 border-r border-[var(--line,#e2e8f0)] flex flex-col bg-[var(--paper-soft,#f8fafc)] ${
@@ -209,10 +216,12 @@ export function ChannelConversationList({
 											{conv.patientName}
 										</strong>
 										<span className="text-[10px] text-[var(--muted,#64748b)] shrink-0">
-											{new Date(conv.lastMessageAt).toLocaleTimeString("ru-RU", {
-												hour: "2-digit",
-												minute: "2-digit",
-											})}
+											{(() => {
+												const parsed = new Date(conv.lastMessageAt);
+												return Number.isNaN(parsed.getTime())
+													? ""
+													: formatInClinicTz(parsed, resolvedClinicTz, "HH:mm");
+											})()}
 										</span>
 									</div>
 

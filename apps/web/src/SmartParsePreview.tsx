@@ -1,6 +1,7 @@
 import { AlertTriangle, Check, CheckCircle2, X, Zap } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
+import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { z } from "zod";
 import { useAppLogicContext } from "./contexts/AppLogicContext";
 import { unwrapApiEnvelope } from "./lib/apiResponseHandler";
@@ -128,7 +129,10 @@ export function SmartParsePreview({
 	onManual,
 	onClose,
 }: SmartParsePreviewProps) {
-	const { auth } = useAppLogicContext();
+	const { auth, dashboard } = useAppLogicContext();
+	const clinicTimezone = resolveClinicTimeZone(
+		dashboard?.clinicSettings?.profile?.timezone,
+	);
 	const [internalData, setInternalData] = useState<SmartParsedPayload | null>(
 		parsedData,
 	);
@@ -188,17 +192,18 @@ export function SmartParsePreview({
 		if (!iso) return "";
 		const d = new Date(iso);
 		if (Number.isNaN(d.getTime())) return iso;
-		return d.toLocaleTimeString("ru-RU", {
-			hour: "2-digit",
-			minute: "2-digit",
-		});
+		return formatInClinicTz(d, clinicTimezone, "HH:mm");
 	};
 
 	const formatDate = (iso: string) => {
 		if (!iso) return "";
 		const d = new Date(iso);
 		if (Number.isNaN(d.getTime())) return iso;
-		return d.toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
+		return d.toLocaleDateString("ru-RU", {
+			day: "numeric",
+			month: "short",
+			timeZone: clinicTimezone,
+		});
 	};
 
 	const renderComplexNotice = () => (

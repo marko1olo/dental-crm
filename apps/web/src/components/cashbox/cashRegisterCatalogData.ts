@@ -11,6 +11,7 @@ import {
 	formatRubles,
 	formatKopecksToRub,
 } from "@dental/shared";
+import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 
 export type CashboxTenderType = "card" | "cash" | "sbp" | "deposit" | "split" | "warranty" | "installment" | "certificate" | "insurance";
 export type ClientPayerType = "physical_person" | "legal_entity" | "sole_proprietor";
@@ -318,7 +319,9 @@ export function generateFiscalTapeText(params: {
 	advanceOffsetRub?: number | undefined;
 	operations?: readonly FiscalTapeOperationItem[] | undefined;
 	width?: "tape_80mm" | "tape_58mm" | undefined;
+	clinicTimezone?: string | null | undefined;
 }): string {
+	const tz = resolveClinicTimeZone(params.clinicTimezone);
 	const w = params.width === "tape_58mm" ? 32 : 42;
 	const div = "=".repeat(w);
 	const line = "-".repeat(w);
@@ -357,9 +360,13 @@ export function generateFiscalTapeText(params: {
 		tapeLines.push(line);
 		tapeLines.push("ПОСЛЕДНИЕ ОПЕРАЦИИ (БД):");
 		for (const op of params.operations.slice(0, 5)) {
-			const timeStr = op.createdAt
-				? new Date(op.createdAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })
-				: "";
+			let timeStr = "";
+			if (op.createdAt) {
+				const parsed = new Date(op.createdAt);
+				if (!Number.isNaN(parsed.getTime())) {
+					timeStr = formatInClinicTz(parsed, tz, "HH:mm");
+				}
+			}
 			const typeLabel = op.operationType === "income" ? "ПРИХОД" : "РАСХОД";
 			const opKop = toKopecksBigInt(op.amountKopecks, op.amountRub);
 			tapeLines.push(pad(`${timeStr} ${typeLabel}:`, formatKopecksToRub(opKop)));

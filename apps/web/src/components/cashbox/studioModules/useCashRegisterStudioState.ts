@@ -5,6 +5,7 @@
 
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { generateUuidV7, formatKopecksToRub, kopecksToRubles, calculatePercentDiscountKopecks, rublesToKopecks } from "@dental/shared";
+import { useAppStore } from "../../../store/appStore.js";
 import { showToast } from "../../GlobalToast.js";
 import { copyToClinicClipboard } from "../../ui/CopyableValue.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
@@ -630,13 +631,17 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 		[propNetRevenueKopecks, totalShiftKopecks],
 	);
 
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
 	const tapeText = useMemo(() => generateFiscalTapeText({
 		shiftNumber, cashierFullName, clinicLegalName, kktRegNumber: effectiveKktRegNumber,
 		ofdName: effectiveOfdName, netRevenueKopecks: calculatedNetRevenueKopecks,
 		cashInDrawerKopecks: initialCashDrawerKopecks, cardSumKopecks: initialCardSumKopecks,
 		sbpSumKopecks: initialSbpSumKopecks, advanceOffsetKopecks: initialAdvanceSumKopecks,
 		operations: recentOperations, width: printFormat === "tape_58mm" ? "tape_58mm" : "tape_80mm",
-	}), [shiftNumber, cashierFullName, clinicLegalName, effectiveKktRegNumber, effectiveOfdName, calculatedNetRevenueKopecks, initialCashDrawerKopecks, initialCardSumKopecks, initialSbpSumKopecks, initialAdvanceSumKopecks, recentOperations, printFormat]);
+		clinicTimezone,
+	}), [shiftNumber, cashierFullName, clinicLegalName, effectiveKktRegNumber, effectiveOfdName, calculatedNetRevenueKopecks, initialCashDrawerKopecks, initialCardSumKopecks, initialSbpSumKopecks, initialAdvanceSumKopecks, recentOperations, printFormat, clinicTimezone]);
 
 	const notifyPaymentSuccess = useCallback((result: Record<string, unknown>) => {
 		if (props.onSuccess) {
