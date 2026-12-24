@@ -23,7 +23,8 @@ export function ConsentSheetPage2({
 		passportIssuedDate: "",
 		passportDepartmentCode: "",
 	};
-	const doctor = effectiveConsentData?.doctorFullName ?? "Лечащий врач";
+	const patientFullName = pt.fullName?.trim() || "____________________________________";
+	const doctor = effectiveConsentData?.doctorFullName?.trim() || "________________________";
 
 	return (
 		<section className="pro-a4-page-sheet print-paper-sheet">
@@ -32,7 +33,7 @@ export function ConsentSheetPage2({
 					<span>
 						{cl.legalName || cl.name} · Информированное добровольное согласие
 					</span>
-					<span>Пациент: {pt.fullName} · Лист 2 из 2</span>
+					<span>Пациент: {patientFullName} · Лист 2 из 2</span>
 				</div>
 
 				<h2 className="a4-section-heading">4. Альтернативные методы лечения</h2>
@@ -98,14 +99,14 @@ export function ConsentSheetPage2({
 						<br />
 						<div className="a4-sign-line" />
 						<div className="a4-sign-hint">
-							/ {pt.fullName} / (согласие дано добровольно)
+							/ {patientFullName} / (согласие дано добровольно)
 						</div>
 					</div>
 				</div>
 			</div>
 
 			<div className="a4-running-footer">
-				<span>ИДС на медицинское вмешательство — Пациент: {pt.fullName}</span>
+				<span>ИДС на медицинское вмешательство — Пациент: {patientFullName}</span>
 				<span>Лист 2 из 2</span>
 			</div>
 		</section>

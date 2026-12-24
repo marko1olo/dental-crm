@@ -77,7 +77,7 @@ export function useInformedConsentStore({
 				birthDate: patientCoreDraft.birthDate?.trim() || "«___» _________ _____ г.",
 				passport: patientAdministrativeProfileDraft.identityDocument?.trim() || "серия ______ № ________ выдан ____________________",
 				phone: patientCoreDraft.phone?.trim() || "+7 (___) ___-__-__",
-				doctorName: docStore.informedConsentDoctorFullName?.trim() || activeDoctorFullName?.trim() || "Врач-стоматолог клиники",
+				doctorName: docStore.informedConsentDoctorFullName?.trim() || activeDoctorFullName?.trim() || "________________________",
 				toothNumbers: docStore.informedConsentToothOrArea?.trim() || inferredTreatmentArea?.trim() || "Полость рта (все квадранты)",
 				diagnosisIcd: docStore.informedConsentDiagnosisOrIndication?.trim() || activeVisitComplaint?.trim() || "Санация полости рта",
 				date: docStore.informedConsentConfirmedAt?.trim() || new Date().toLocaleDateString("ru-RU"),
@@ -92,12 +92,14 @@ export function useInformedConsentStore({
 		const resolvedClinicTitle =
 			clinicProfile?.legalName?.trim() ||
 			clinicProfile?.clinicName?.trim() ||
-			(isDemoShowcaseMode() ? "ООО «Стоматологическая клиника ДЕНТЕ»" : "Клиника");
+			(isDemoShowcaseMode() ? "ООО «Стоматологическая клиника ДЕНТЕ»" : "");
 		const lines = [
-			`Информированное добровольное согласие (${resolvedClinicTitle}):`,
-			`Пациент: ${patientCoreDraft.fullName?.trim() || "Пациент"}`,
+			resolvedClinicTitle
+				? `Информированное добровольное согласие (${resolvedClinicTitle}):`
+				: "Информированное добровольное согласие:",
+			`Пациент: ${patientCoreDraft.fullName?.trim() || "—"}`,
 			`Вмешательство: ${docStore.informedConsentIntervention?.trim() || "Стоматологический осмотр / лечение"}`,
-			`Врач: ${docStore.informedConsentDoctorFullName?.trim() || activeDoctorFullName?.trim() || "Лечащий врач"}`,
+			`Врач: ${docStore.informedConsentDoctorFullName?.trim() || activeDoctorFullName?.trim() || "—"}`,
 			`Область: ${docStore.informedConsentToothOrArea?.trim() || inferredTreatmentArea?.trim() || "По плану лечения"}`,
 			`Диагноз: ${docStore.informedConsentDiagnosisOrIndication?.trim() || activeVisitComplaint?.trim() || "По клиническим показаниям"}`,
 			"Памятка: после вмешательства возможно появление локальной чувствительности (1-3 дня). Строго соблюдайте рекомендации врача.",
@@ -127,7 +129,9 @@ export function useInformedConsentStore({
 		docStore.setInformedConsentAlternatives(BASE_INFORMED_CONSENT_PRESET.alternatives.join("\n"));
 		docStore.setInformedConsentAftercare(BASE_INFORMED_CONSENT_PRESET.aftercareRequirements.join("\n"));
 		if (!docStore.informedConsentToothOrArea.trim()) docStore.setInformedConsentToothOrArea(inferredTreatmentArea || "Полость рта (все квадранты)");
-		if (!docStore.informedConsentDoctorFullName.trim()) docStore.setInformedConsentDoctorFullName(activeDoctorFullName || "Врач-стоматолог клиники");
+		if (!docStore.informedConsentDoctorFullName.trim() && activeDoctorFullName?.trim()) {
+			docStore.setInformedConsentDoctorFullName(activeDoctorFullName.trim());
+		}
 		docStore.setInformedConsentQuestionsAnswered(true); docStore.setInformedConsentRisksUnderstood(true);
 		docStore.setInformedConsentWithdrawUnderstood(true);
 		showToast("Согласие заполнено нормой", "success", 3000);

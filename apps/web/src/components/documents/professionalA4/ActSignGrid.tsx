@@ -16,7 +16,7 @@ export function ActSignGrid({
 				<br />
 				<div className="a4-sign-line" />
 				<div className="a4-sign-hint">
-					/ {actData.doctorFullName} / <span className="stamp-box">М.П.</span>
+					/ {actData.doctorFullName || "________________________"} / <span className="stamp-box">М.П.</span>
 				</div>
 			</div>
 			<div className="a4-sign-col">
@@ -26,7 +26,7 @@ export function ActSignGrid({
 				Пациент / Заказчик:
 				<br />
 				<div className="a4-sign-line" />
-				<div className="a4-sign-hint">/ {actData.patient.fullName} /</div>
+				<div className="a4-sign-hint">/ {actData.patient.fullName || "________________________________________"} /</div>
 			</div>
 		</div>
 	);

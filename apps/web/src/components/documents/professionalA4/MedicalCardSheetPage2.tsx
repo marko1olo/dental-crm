@@ -14,7 +14,7 @@ export function MedicalCardSheetPage2({
 						{medicalCardData.clinic.legalName || medicalCardData.clinic.name} ·
 						Карта № {medicalCardData.cardNumber}
 					</span>
-					<span>Пациент: {medicalCardData.patient.fullName} · Лист 2 из 2</span>
+					<span>Пациент: {medicalCardData.patient.fullName || "________________________________________"} · Лист 2 из 2</span>
 				</div>
 
 				<h2 className="a4-section-heading">4. Клинический диагноз (МКБ-10)</h2>
@@ -63,10 +63,14 @@ export function MedicalCardSheetPage2({
 						<strong>ЛЕЧАЩИЙ ВРАЧ:</strong>
 						<br />
 						<br />
-						{medicalCardData.doctorSpecialty || "Врач-стоматолог"}:<br />
+						{medicalCardData.doctorSpecialty ? (
+							<>
+								{medicalCardData.doctorSpecialty}:<br />
+							</>
+						) : null}
 						<div className="a4-sign-line" />
 						<div className="a4-sign-hint">
-							/ {medicalCardData.doctorFullName} /{" "}
+							/ {medicalCardData.doctorFullName || "________________________"} /{" "}
 							<span className="stamp-box">М.П.</span>
 						</div>
 						{medicalCardData.isClosedOrSigned ? (
@@ -110,7 +114,7 @@ export function MedicalCardSheetPage2({
 						<br />
 						<div className="a4-sign-line" />
 						<div className="a4-sign-hint">
-							/ {medicalCardData.patient.fullName} /
+							/ {medicalCardData.patient.fullName || "________________________________________"} /
 						</div>
 					</div>
 				</div>
@@ -119,7 +123,7 @@ export function MedicalCardSheetPage2({
 			<div className="a4-running-footer">
 				<span>
 					Медицинская карта № {medicalCardData.cardNumber} — Пациент:{" "}
-					{medicalCardData.patient.fullName}
+					{medicalCardData.patient.fullName || "________________________________________"}
 				</span>
 				<span>Лист 2 из 2</span>
 			</div>

@@ -42,13 +42,13 @@ export function MobileDocumentMiniBlankCard({
 				<div>
 					<div className="text-[11px] text-[var(--muted)]">Пациент:</div>
 					<div className="font-semibold text-[var(--ink)] break-words leading-tight">
-						{activePatientName || "Пациент клиники"}
+						{activePatientName?.trim() || "—"}
 					</div>
 				</div>
 				<div>
 					<div className="text-[11px] text-[var(--muted)]">Врач:</div>
 					<div className="font-semibold text-[var(--ink)] break-words leading-tight">
-						{activeDoctorName || "Лечащий врач"}
+						{activeDoctorName?.trim() || "—"}
 					</div>
 				</div>
 				{document.totalAmountRub != null && document.totalAmountRub > 0 && (

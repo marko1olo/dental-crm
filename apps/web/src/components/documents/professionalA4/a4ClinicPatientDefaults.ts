@@ -50,7 +50,7 @@ export function buildA4ClinicRequisites(
 	const clinicName =
 		getString("clinicName") ||
 		getString("name") ||
-		'ООО "Стоматологическая клиника"';
+		"«________________________________________»";
 	const legalName =
 		getString("legalName") ||
 		clinicName;
@@ -85,7 +85,7 @@ export function buildA4ClinicRequisites(
 		bik: getString("bik") || "_________",
 		checkingAccount: getString("checkingAccount") || "____________________",
 		correspondentAccount: getString("correspondentAccount") || "____________________",
-		directorTitle: getString("directorTitle") || "Руководитель",
+		directorTitle: getString("directorTitle") || "Уполномоченное лицо",
 		directorFullName: getString("directorFullName") || "____________________________________",
 		city: getString("city") || "г. ____________",
 	};

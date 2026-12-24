@@ -42,7 +42,7 @@ export function renderContractRequisites(contract: PaidContractData): string {
 	return `<div class="requisites-grid">
     <div class="req-col">
       <strong>ИСПОЛНИТЕЛЬ:</strong><br>
-      <strong>${escapeHtml(cl.fullName)}</strong><br>
+      <strong>${escapeHtml(cl.fullName) || "«________________________________________»"}</strong><br>
       Юр. адрес: ${escapeHtml(cl.legalAddress)}<br>
       ИНН/КПП: ${escapeHtml(cl.inn)} / ${escapeHtml(cl.kpp) || "—"}<br>
       ОГРН: ${escapeHtml(cl.ogrn)}<br>
@@ -51,7 +51,7 @@ export function renderContractRequisites(contract: PaidContractData): string {
       БИК: ${escapeHtml(cl.bik)} · К/с: ${escapeHtml(cl.correspondentAccount)}<br>
       Тел: ${escapeHtml(cl.phone)} · E-mail: ${escapeHtml(cl.email)}<br>
       <div class="sign-block">
-        ${escapeHtml(cl.directorTitle) || "Руководитель"}:<br>
+        ${escapeHtml(cl.directorTitle) || "Уполномоченное лицо"}:<br>
         <div class="sign-underline"></div>
         / ${escapeHtml(cl.directorFullName) || "________________________"} /<br>
         М.П. / ЭЦП
@@ -59,7 +59,7 @@ export function renderContractRequisites(contract: PaidContractData): string {
     </div>
     <div class="req-col">
       <strong>ПАЦИЕНТ:</strong><br>
-      <strong>${escapeHtml(pt.fullName)}</strong><br>
+      <strong>${escapeHtml(pt.fullName) || "________________________________________"}</strong><br>
       Паспорт: ${patientPassport}<br>
       Выдан: ${escapeHtml(pt.passportIssuedBy) || "___________________________________"}, ${escapeHtml(pt.passportIssuedDate) || "«___» _______ 20__ г."}<br>
       Адрес: ${escapeHtml(pt.registrationAddress) || "____________________________________________"}<br>
@@ -91,7 +91,7 @@ export function renderContractRequisites(contract: PaidContractData): string {
 			contract.customer.isDifferentFromPatient
 				? `<div class="req-col">
         <strong>ЗАКАЗЧИК (ПЛАТЕЛЬЩИК):</strong><br>
-        <strong>${escapeHtml(cust.fullName)}</strong><br>
+        <strong>${escapeHtml(cust.fullName) || "________________________________________"}</strong><br>
         Паспорт: ${cust.passportSeries && cust.passportNumber ? `${escapeHtml(cust.passportSeries)} ${escapeHtml(cust.passportNumber)}` : "серия _____ № __________"}<br>
         Выдан: ${escapeHtml(cust.passportIssuedBy) || "___________________________________"}, ${escapeHtml(cust.passportIssuedDate) || "«___» _______ 20__ г."}<br>
         Адрес: ${escapeHtml(cust.registrationAddress) || "____________________________________________"}<br>

@@ -107,7 +107,7 @@ export function useUkepSigningEngine(options?: UseUkepSigningEngineOptions | rea
 						id: d.id,
 						title: d.title || "Медицинский документ",
 						type: mapDocKindToType(d.kind || undefined),
-						patientFullName: patientFullName || (patientId ? "Пациент клиники" : "Пациент"),
+						patientFullName: patientFullName?.trim() || "",
 						date: d.createdAt ? new Date(d.createdAt).toLocaleDateString("ru-RU") : new Date().toLocaleDateString("ru-RU"),
 						documentNumber: d.id.slice(0, 8),
 						hashHex: d.issuedSnapshotSha256 || "",
@@ -167,7 +167,7 @@ export function useUkepSigningEngine(options?: UseUkepSigningEngineOptions | rea
 				selectedThumbprint || selectedCert.thumbprint,
 			);
 
-			const certSubject = selectedCert.subjectName || selectedCert.name || "Врач-стоматолог";
+			const certSubject = (selectedCert.subjectName || selectedCert.name || "").trim();
 			const certSerial = selectedCert.serialNumber || selectedCert.thumbprint;
 			const certIssuer = selectedCert.issuerName || "Удостоверяющий центр";
 			const res = await postUkepDocumentSignature(selectedDoc.id, {
@@ -217,15 +217,16 @@ export function useUkepSigningEngine(options?: UseUkepSigningEngineOptions | rea
 		setStatusMessage(null);
 
 		try {
-			const staffName = selectedCert?.subjectName || "Врач клиники";
+			const staffName = selectedCert?.subjectName?.trim() || "";
 			const signedAt = new Date().toISOString();
-			const signatureSvg = `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='280' height='60'><text x='10' y='35' font-family='sans-serif' font-size='14' fill='%230d9488'>ПЭП врача: ${encodeURIComponent(staffName)}</text></svg>`;
+			const signatureLabel = staffName ? `ПЭП врача: ${staffName}` : "ПЭП врача";
+			const signatureSvg = `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='280' height='60'><text x='10' y='35' font-family='sans-serif' font-size='14' fill='%230d9488'>${encodeURIComponent(signatureLabel)}</text></svg>`;
 
 			await postPepDocumentSignature(selectedDoc.id, {
 				signatureSvg,
 				mode: "simple_electronic_signature",
 				signedAt,
-				recipientFullName: selectedDoc.patientFullName || "Пациент",
+				recipientFullName: selectedDoc.patientFullName?.trim() || "",
 				recipientRole: "пациент",
 				staffFullName: staffName,
 				staffRole: "врач",
@@ -238,7 +239,7 @@ export function useUkepSigningEngine(options?: UseUkepSigningEngineOptions | rea
 								...doc,
 								status: "signed_pep",
 								signedAt,
-								signerFullName: `${staffName} (ПЭП врача)`,
+								signerFullName: staffName ? `${staffName} (ПЭП врача)` : "ПЭП врача",
 						  }
 						: doc,
 				),

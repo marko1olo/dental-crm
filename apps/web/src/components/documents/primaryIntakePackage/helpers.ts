@@ -12,7 +12,7 @@ export function buildIntakeRequisitesContext(options: PrimaryIntakePackagePrintO
 	const todayYmd = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 	const todayFormatted = formatDateRu(todayYmd);
 
-	const clinicName = escapeHtml(clinic?.legalName || clinic?.fullName || clinic?.clinicName) || (isDemo ? "ООО «Стоматологическая клиника ДЕНТЕ»" : "Стоматологическая клиника");
+	const clinicName = escapeHtml(clinic?.legalName || clinic?.fullName || clinic?.clinicName) || (isDemo ? "ООО «Стоматологическая клиника ДЕНТЕ»" : "«________________________________________»");
 	const clinicAddress = escapeHtml(clinic?.actualAddress || clinic?.address) || (isDemo ? "г. Москва, ул. Стоматологическая, д. 10" : "«________________________________________»");
 	const clinicCity = escapeHtml(clinic?.city) || (clinicAddress && !clinicAddress.includes("«") && clinicAddress.includes(",") ? clinicAddress.split(",")[0]?.trim() || (isDemo ? "г. Москва" : "«___________»") : (isDemo ? "г. Москва" : "«___________»"));
 	const clinicWebsite = escapeHtml(clinic?.website) || (isDemo ? "клиника-денте.рф" : "");
@@ -24,7 +24,7 @@ export function buildIntakeRequisitesContext(options: PrimaryIntakePackagePrintO
 	const dirName = escapeHtml(clinic?.directorFullName);
 	const clinicDirector = dirName || (isDemo ? "Иванов И.И." : "");
 	const clinicDirectorDecoding = clinicDirector ? ` / ${clinicDirector} /` : "";
-	const clinicDirectorTitle = escapeHtml(clinic?.directorTitle) || "Главный врач";
+	const clinicDirectorTitle = escapeHtml(clinic?.directorTitle) || "Уполномоченное лицо";
 
 	const hasRep = Boolean(representative?.fullName);
 	const repFullName = escapeHtml(representative?.fullName) || "";
@@ -69,6 +69,6 @@ export function buildIntakeRequisitesContext(options: PrimaryIntakePackagePrintO
 		hasRep, repFullName, repRelation, repBasis, repPhone, repPassport,
 		ptName, ptSignatureDecoding, ptBirthDate, ptPhone, ptAddress, ptSnils, ptPassport,
 		docDoctorName: escapeHtml(doctorFullName) || "________________________",
-		patientCardNumber: patient?.cardNumber || "01",
+		patientCardNumber: escapeHtml(patient?.cardNumber) || "____",
 	};
 }

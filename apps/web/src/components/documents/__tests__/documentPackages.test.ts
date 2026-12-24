@@ -165,7 +165,7 @@ describe("Document Packages and 1-Click Intake Scenarios", () => {
 		assert.ok(html.includes("ФЗ № 323-ФЗ ст. 20"), "Must cite Federal Law 323-FZ");
 		assert.ok(html.includes("1051н"), "Must cite Order 1051n");
 		assert.ok(html.includes("Информированное согласие и протокол на проведение местной и проводниковой анестезии"), "Must contain anesthesia consent");
-		assert.ok(html.includes("Памятка пациента после терапевтического стоматологического лечения зубов и пломбирования"), "Must contain post-treatment memo");
+		assert.ok(html.includes("Памятка после лечения зуба и пломбирования"), "Must contain post-treatment memo");
 		assert.ok(html.includes("Закон РФ № 2300-1"), "Must cite Consumer Protection Law 2300-1");
 		assert.ok(html.includes("page-break-after: always"), "Must include page-breaks between sheets");
 		assert.ok(html.includes("Иванова Ольга Петровна"), "Must render patient name");

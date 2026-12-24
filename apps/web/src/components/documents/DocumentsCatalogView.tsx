@@ -22,7 +22,7 @@ export const DocumentsCatalogView: React.FC<DocumentsCatalogViewProps> = (
 ) => {
 	const {
 		patient,
-		patientName = "Пациент",
+		patientName = "",
 		patientAgeYears,
 		doctorName,
 		clinicName,

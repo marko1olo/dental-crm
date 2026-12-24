@@ -85,11 +85,15 @@ export function generateA4PrintHtml(options: GenerateA4PrintHtmlOptions): string
 	const formattedAmount =
 		options.formattedTotalAmount ?? formatKopecksToRubles(options.totalAmountKopecks);
 
+	const clinicDisplayName = options.clinic.name.trim() || "«________________________________________»";
+	const doctorDisplayName = options.doctorFullName.trim() || "______________________";
+	const docTitleParts = [options.clinic.name.trim(), options.patient.fullName.trim() || titleFallback].filter(Boolean);
+
 	return `<!DOCTYPE html>
 <html lang="${escapeHtml(locale)}" dir="${direction}">
 <head>
   <meta charset="utf-8">
-  <title>${escapeHtml(options.clinic.name)} — ${escapeHtml(options.patient.fullName || titleFallback)}</title>
+  <title>${escapeHtml(docTitleParts.join(" — "))}</title>
   <style>
     @page { size: A4 portrait; margin: 15mm 12mm 15mm 14mm; }
     html, body { background: #ffffff !important; color: #000000 !important; color-scheme: light !important; }
@@ -113,7 +117,7 @@ export function generateA4PrintHtml(options: GenerateA4PrintHtmlOptions): string
 <body>
   <div class="sheet-header">
     <div>
-      <div class="clinic-title">${escapeHtml(options.clinic.name)}</div>
+      <div class="clinic-title">${escapeHtml(clinicDisplayName)}</div>
       ${clinicContactsLine ? `<div class="clinic-sub">${escapeHtml(clinicContactsLine)}</div>` : ""}
       ${clinicLicenseLine ? `<div class="clinic-sub">${escapeHtml(licenseLabel)} ${escapeHtml(clinicLicenseLine)}</div>` : ""}
     </div>
@@ -126,7 +130,7 @@ export function generateA4PrintHtml(options: GenerateA4PrintHtmlOptions): string
   <div class="sheet-footer">
     <div class="sig-block">
       <div style="font-weight: 600;">${escapeHtml(executorLabel)}:</div>
-      <div>${escapeHtml(options.doctorFullName)}</div>
+      <div>${escapeHtml(doctorDisplayName)}</div>
       <div style="margin-top: 18px; color: #64748b;">${escapeHtml(signaturePlaceholder)} ${escapeHtml(stampShort)}</div>
     </div>
     <div class="sig-block" style="text-align: ${direction === "rtl" ? "left" : "right"};">

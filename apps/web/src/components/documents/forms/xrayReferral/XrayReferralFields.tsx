@@ -133,7 +133,7 @@ export const XrayReferralFields: React.FC<XrayReferralFieldsProps> = React.memo(
 					label="Назначил"
 					value={xrayRequestedBy}
 					onChange={(e) => setXrayRequestedBy(e.target.value)}
-					placeholder={activeDoctorFullName ?? "лечащий врач"}
+					placeholder={activeDoctorFullName || "ФИО врача"}
 				/>
 				<div className="document-payload-row">
 					<DenteInput

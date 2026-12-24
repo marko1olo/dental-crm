@@ -233,7 +233,7 @@ export const TreatmentPlanAcceptanceForm: React.FC<
 							onChange={(event) =>
 								setTreatmentAcceptanceDoctorFullName(event.target.value)
 							}
-							placeholder={activeDoctorFullName ?? "лечащий врач"}
+							placeholder={activeDoctorFullName || "ФИО врача"}
 						/>
 						<DenteInput
 							label="Дата согласования"

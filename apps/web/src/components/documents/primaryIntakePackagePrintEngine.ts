@@ -12,6 +12,7 @@ import { renderConsentSheet } from "./primaryIntakePackage/consentSheet";
 import { renderPersonalDataSheet } from "./primaryIntakePackage/personalDataSheet";
 import { renderQuestionnaireSheet } from "./primaryIntakePackage/questionnaireSheet";
 import type { PrimaryIntakePackagePrintOptions, IntakeRequisitesContext } from "./primaryIntakePackage/types";
+import { escapeHtml } from "./documentPrintFormatters";
 import { printHtmlViaIframe } from "./printHtmlViaIframe";
 import { useDocumentStore } from "../../store/documentStore";
 import { readOptionalStringProp } from "../../utils/typeGuards";
@@ -81,7 +82,7 @@ export interface UsePrimaryIntakePrintProps {
 
 export function resolveClinicPrintPayload(c?: ClinicPrintProfileDraft | null) {
 	return {
-		clinicName: c?.clinicName || "Стоматологическая клиника",
+		clinicName: c?.clinicName || "",
 		legalName: c?.legalName || c?.clinicName || "",
 		fullName: c?.legalName || c?.clinicName || "",
 		shortName: c?.clinicName || "",
@@ -93,7 +94,7 @@ export function resolveClinicPrintPayload(c?: ClinicPrintProfileDraft | null) {
 		address: c?.address || "",
 		actualAddress: c?.address || "",
 		phone: c?.phone || "",
-		directorTitle: c?.directorTitle || "Руководитель",
+		directorTitle: c?.directorTitle || "",
 		directorFullName: c?.directorFullName || "",
 		city: c?.city || "",
 		website: c?.website || "",
@@ -199,12 +200,15 @@ export function generatePrimaryIntakePackageHtml(
 	options: PrimaryIntakePackagePrintOptions,
 ): string {
 	const ctx: IntakeRequisitesContext = buildIntakeRequisitesContext(options);
+	const titlePatientSuffix = options.patient?.fullName?.trim()
+		? ` — ${escapeHtml(options.patient.fullName.trim())}`
+		: "";
 
 	return `<!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <title>Первичный пакет документов — ${ctx.ptName || "Пациент"}</title>
+  <title>Первичный пакет документов${titlePatientSuffix}</title>
   <style>${PRIMARY_INTAKE_PACKAGE_CSS}</style>
 </head>
 <body>

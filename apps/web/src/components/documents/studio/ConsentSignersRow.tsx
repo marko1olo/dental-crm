@@ -112,13 +112,13 @@ export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
 			<div className="text-xs text-[var(--ink-muted,#64748b)] space-y-1 pt-1.5 border-t border-[var(--line,#e2e8f0)]">
 				<div className="font-semibold text-[var(--ink,#0f172a)] flex items-center gap-1.5">
 					<Building2 size={13} className="text-[var(--primary)] shrink-0" />
-					<span className="truncate">{clinicName.trim() || "Стоматологическая клиника"}</span>
+					<span className="truncate">{clinicName.trim() || "Реквизиты клиники не заполнены"}</span>
 				</div>
 				<div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
 					{clinicLicense ? <span>Лицензия: {clinicLicense}</span> : null}
 					<span className="inline-flex items-center gap-1">
 						<User size={13} className="shrink-0" />
-						<span>Врач: {doctorFullName || "не указан"}</span>
+						<span>Врач: {doctorFullName || "—"}</span>
 					</span>
 				</div>
 				{!isDemoShowcaseMode() && hasMissingClinicRequisites && (

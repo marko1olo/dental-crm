@@ -64,7 +64,7 @@ export const ActSheet: React.FC<ActSheetProps> = ({ actData }) => {
 									Заказчик / Пациент:
 								</td>
 								<td>
-									<strong>{actData.patient.fullName}</strong>
+									<strong>{actData.patient.fullName || "________________________________________"}</strong>
 								</td>
 							</tr>
 							<tr>
@@ -72,8 +72,8 @@ export const ActSheet: React.FC<ActSheetProps> = ({ actData }) => {
 									Лечащий врач:
 								</td>
 								<td>
-									<strong>{actData.doctorFullName}</strong> (
-									{actData.doctorSpecialty || "Врач-стоматолог"})
+									<strong>{actData.doctorFullName || "________________________"}</strong>
+									{actData.doctorSpecialty ? ` (${actData.doctorSpecialty})` : ""}
 								</td>
 							</tr>
 						</tbody>

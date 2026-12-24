@@ -14,10 +14,10 @@ function renderImplantTable(details: SurgicalOperationProtocolContext["surgeryDe
       <tbody>
         <tr>
           <td><strong>${escapeHtml(details.implantBrand)} ${escapeHtml(details.implantModel || "")}</strong></td>
-          <td>${escapeHtml(String(details.diameterMm || "4.0"))} мм</td>
-          <td>${escapeHtml(String(details.lengthMm || "10.0"))} мм</td>
-          <td>${escapeHtml(String(details.torqueNcm || "35"))} Н·см</td>
-          <td>${escapeHtml(String(details.isq || "72"))}</td>
+          <td>${details.diameterMm !== undefined && details.diameterMm !== null && String(details.diameterMm).trim() !== "" ? `${escapeHtml(String(details.diameterMm))} мм` : "—"}</td>
+          <td>${details.lengthMm !== undefined && details.lengthMm !== null && String(details.lengthMm).trim() !== "" ? `${escapeHtml(String(details.lengthMm))} мм` : "—"}</td>
+          <td>${details.torqueNcm !== undefined && details.torqueNcm !== null && String(details.torqueNcm).trim() !== "" ? `${escapeHtml(String(details.torqueNcm))} Н·см` : "—"}</td>
+          <td>${details.isq !== undefined && details.isq !== null && String(details.isq).trim() !== "" ? escapeHtml(String(details.isq)) : "—"}</td>
           <td>${details.capType === "plug" ? "Винт-заглушка (двухэтапный)" : "ФДМ (формирователь десны)"}</td>
           <td>${escapeHtml(details.lotNumber || "—")}</td>
         </tr>
@@ -35,11 +35,15 @@ export function generateSurgicalOperationProtocolHtml(
 		anesthesiaText, protocolBody, stampHtml, surgeryDetails,
 	} = ctx;
 
+	const titlePatientSuffix = options.patient?.fullName?.trim()
+		? ` — ${escapeHtml(options.patient.fullName.trim())}`
+		: "";
+
 	return `<!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <title>Протокол операции — ${escapeHtml(options.patient?.fullName || "Пациент")}</title>
+  <title>Протокол операции${titlePatientSuffix}</title>
   <style>${SURGICAL_OPERATION_PROTOCOL_CSS}</style>
 </head>
 <body>

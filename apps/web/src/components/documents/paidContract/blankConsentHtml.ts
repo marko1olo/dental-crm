@@ -10,7 +10,7 @@ export function generateBlankConsentFallbackHtml(
 	patient?: BlankContractPatientInfo | null,
 	options?: BlankContractOptions,
 ): string {
-	const clinicName = options?.clinicName?.trim() || "ООО «Стоматологическая клиника»";
+	const clinicName = options?.clinicName?.trim() || "«________________________________________»";
 	const clinicAddress = options?.clinicAddress?.trim() || "________________________________________________";
 	const clinicInn = options?.clinicInn?.trim() || "____________";
 	const clinicOgrn = options?.clinicOgrn?.trim() || "_____________";

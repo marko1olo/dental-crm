@@ -3,6 +3,7 @@
  * Blank Informed Consent HTML with underlines for handwriting (Mandate 8b <= 120 lines, Mandate 8e)
  */
 
+import { escapeHtml } from "@dental/shared";
 import type { BlankContractOptions, BlankContractPatientInfo } from "./blankContractTypes";
 import { getContractPrintStyles } from "./contractPrintStyles";
 
@@ -10,10 +11,12 @@ export function generateBlankConsentHtml(
 	patient?: BlankContractPatientInfo,
 	options?: BlankContractOptions,
 ): string {
-	const clinicTitle = options?.clinicName?.trim() || "Стоматологическая клиника";
-	const patientName = patient?.fullName || "________________________________________________";
-	const birthDate = patient?.birthDate || "«___» _________ ______ г.";
-	const address = patient?.administrativeProfile?.registrationAddress || "________________________________________________________";
+	const clinicTitle = escapeHtml(options?.clinicName?.trim()) || "«________________________________________»";
+	const patientName = escapeHtml(patient?.fullName?.trim()) || "________________________________________________";
+	const birthDate = escapeHtml(patient?.birthDate?.trim()) || "«___» _________ ______ г.";
+	const address = escapeHtml(patient?.administrativeProfile?.registrationAddress?.trim()) || "________________________________________________________";
+	const doctorName = escapeHtml(options?.doctorName?.trim()) || "____________________";
+	const contractDate = escapeHtml(options?.contractDate?.trim()) || "___";
 
 	return `<!DOCTYPE html>
 <html lang="ru">
@@ -42,9 +45,9 @@ export function generateBlankConsentHtml(
 
   <div style="margin-top:24px; display:flex; justify-content:space-between; font-size:8pt;">
     <div>Пациент: ___________________ / ${patientName} /</div>
-    <div>Врач: ___________________ / ${options?.doctorName || "____________________"} /</div>
+    <div>Врач: ___________________ / ${doctorName} /</div>
   </div>
-  <div style="margin-top:10px; font-size:7.5pt; color:#64748b;">Дата: «${options?.contractDate || "___"}» _________ 20___ г.</div>
+  <div style="margin-top:10px; font-size:7.5pt; color:#64748b;">Дата: «${contractDate}» _________ 20___ г.</div>
 </div>
 </body>
 </html>`;

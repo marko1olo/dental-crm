@@ -190,7 +190,7 @@ export const TreatmentCostEstimateForm: React.FC<TreatmentCostEstimateFormProps>
 								onChange={(event) =>
 									setTreatmentEstimateDoctorFullName(event.target.value)
 								}
-								placeholder={activeDoctorFullName ?? "лечащий врач"}
+								placeholder={activeDoctorFullName || "ФИО врача"}
 							/>
 						</div>
 						<DenteTextarea

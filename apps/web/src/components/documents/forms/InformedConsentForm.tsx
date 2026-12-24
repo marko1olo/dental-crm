@@ -49,7 +49,7 @@ export const InformedConsentForm = React.memo(function InformedConsentForm(props
 					isOpen={isConsentModalOpen}
 					onClose={() => setIsConsentModalOpen(false)}
 					patient={patientModalData}
-					doctorName={docStore.informedConsentDoctorFullName?.trim() || props.activeDoctorFullName?.trim() || "Врач-стоматолог клиники"}
+					doctorName={docStore.informedConsentDoctorFullName?.trim() || props.activeDoctorFullName?.trim() || ""}
 					diagnosisIcd={docStore.informedConsentDiagnosisOrIndication?.trim() || props.activeVisitComplaint?.trim() || "Санация полости рта"}
 					toothNumbers={docStore.informedConsentToothOrArea?.trim() || props.inferredTreatmentArea?.trim() || "Полость рта"}
 					isSigned={isClosedOrSigned}

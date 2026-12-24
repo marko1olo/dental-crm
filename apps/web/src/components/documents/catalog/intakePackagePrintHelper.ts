@@ -47,7 +47,7 @@ export function executeFastPrintPrimaryIntake({
 	const clinicPrintPayload = draftRecord
 		? {
 				clinicName:
-					readOptionalStringProp(draftRecord, "clinicName") || "Стоматологическая клиника",
+					readOptionalStringProp(draftRecord, "clinicName") || "",
 				legalName:
 					readOptionalStringProp(draftRecord, "legalName") ||
 					readOptionalStringProp(draftRecord, "clinicName") ||
@@ -69,7 +69,7 @@ export function executeFastPrintPrimaryIntake({
 				city: readOptionalStringProp(draftRecord, "city") ?? "",
 			}
 		: {
-				clinicName: clinicName || "Стоматологическая клиника",
+				clinicName: clinicName || "",
 				legalName: clinicName || "",
 				directorFullName: "",
 				city: "",

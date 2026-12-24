@@ -27,7 +27,8 @@ import type {
 	DocumentPackageKey,
 	PatientRequisites,
 } from "../../consents/consentCatalogData";
-import { generateUuidV7, kopecksToRubles, rublesToKopecks, type TaxDeductionRelationship } from "@dental/shared";
+import { generateUuidV7, kopecksToRubles, type TaxDeductionRelationship } from "@dental/shared";
+import { parseStrictRublesToKopecks } from "../../../utils/strictNumberParsing";
 import { getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { useAppStore } from "../../../store/appStore";
 import { getCurrentClinicTaxYear, resolveClinicTimeZone } from "../ndflXml/fnsNdflXmlPresets";
@@ -278,8 +279,8 @@ export async function executeDocumentIssueAndSign(
 					: "Договор на оказание платных медицинских услуг";
 
 		const totalRub = kopecksToRubles(options.totalAmountKopecks);
-		const effectiveDoctor = options.effectiveDoctorName || "Врач-стоматолог";
-		const effectivePayerName = options.taxpayer?.fullName || options.directPayerFullName || options.patient.fullName.trim() || "Пациент";
+		const effectiveDoctor = options.effectiveDoctorName.trim();
+		const effectivePayerName = (options.taxpayer?.fullName || options.directPayerFullName || options.patient.fullName).trim();
 
 		let structuredPayload: Record<string, unknown> | undefined;
 
@@ -584,7 +585,7 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 	const queryClient = useQueryClient();
 
 	const buildCertParams = useCallback((): TaxDeductionCertificateParams => {
-		const payerFullName = options.taxpayer?.fullName || options.directPayerFullName || options.patient.fullName.trim() || "Пациент Не Указан";
+		const payerFullName = (options.taxpayer?.fullName || options.directPayerFullName || options.patient.fullName).trim();
 		const payerInn = options.taxpayer?.inn || options.directPayerInn || options.patient.inn || undefined;
 		const payerBirthDate = options.taxpayer?.birthDate || options.directPayerBirthDate || options.patient.birthDate || undefined;
 		const payerRelationship = options.taxpayer?.relationship || options.directPayerRelationship || "patient";
@@ -609,7 +610,7 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 				relationship: payerRelationship,
 			},
 			patient: {
-				fullName: options.patient.fullName.trim() || "Пациент Не Указан",
+				fullName: options.patient.fullName.trim(),
 				inn: options.patient.inn || undefined,
 				birthDate: options.patient.birthDate || undefined,
 			},
@@ -742,17 +743,21 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 				ward: "5",
 			};
 			const payerFio = parseFio(certParams.payer.fullName);
+			if (!payerFio.family.trim() || !payerFio.given.trim()) {
+				options.showToast("Укажите ФИО налогоплательщика (фамилию и имя) для выгрузки XML ФНС", "error");
+				return;
+			}
 			const patientFio = parseFio(certParams.patient.fullName);
 			const payerPassport = options.taxpayer?.passport || options.directPayerPassport || options.patient.passport;
 			const clinicInn = certParams.clinic.inn.replace(/\D/g, "");
 			const clinicOgrn = (certParams.clinic.ogrn || "").replace(/\D/g, "");
 			const receipts = certParams.payments
 				.filter((item) => {
-					const kop = typeof item.amountKopecks === "number" ? item.amountKopecks : rublesToKopecks(item.amountRub || 0);
+					const kop = typeof item.amountKopecks === "number" ? item.amountKopecks : (parseStrictRublesToKopecks(item.amountRub) ?? 0);
 					return kop > 0;
 				})
 				.map((item, idx) => {
-					const kop = typeof item.amountKopecks === "number" ? item.amountKopecks : rublesToKopecks(item.amountRub || 0);
+					const kop = typeof item.amountKopecks === "number" ? item.amountKopecks : (parseStrictRublesToKopecks(item.amountRub) ?? 0);
 					const deductionCode: "1" | "2" = item.taxCode === "2" ? "2" : "1";
 					return {
 						id: item.id || `receipt-${idx + 1}`,
@@ -787,8 +792,8 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 				},
 				payer: {
 					fullName: {
-						family: payerFio.family || "Не указано",
-						given: payerFio.given || "Не указано",
+						family: payerFio.family.trim(),
+						given: payerFio.given.trim(),
 						patronymic: payerFio.patronymic ?? null,
 					},
 					inn: certParams.payer.inn || null,
@@ -800,8 +805,8 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 				patient: {
 					patientKinshipCode: kinshipMap[certParams.payer.relationship || "patient"] ?? "1",
 					fullName: {
-						family: patientFio.family || payerFio.family || "Не указано",
-						given: patientFio.given || payerFio.given || "Не указано",
+						family: patientFio.family.trim() || payerFio.family.trim(),
+						given: patientFio.given.trim() || payerFio.given.trim(),
 						patronymic: patientFio.patronymic ?? null,
 					},
 					inn: certParams.patient.inn || null,

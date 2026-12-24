@@ -63,14 +63,14 @@ export const RadiationDoseSheetForm: React.FC<RadiationDoseSheetFormProps> = Rea
 			const assessment = calculateAnnualRadiationDose(newRecords, year);
 			onChange({
 				formNumber: "Лист дозовых нагрузок",
-				clinicLegalName: rawPayload?.clinicLegalName || "Стоматологическая клиника",
+				clinicLegalName: rawPayload?.clinicLegalName || "",
 				clinicAddress: rawPayload?.clinicAddress,
 				clinicOgrn: rawPayload?.clinicOgrn,
 				clinicLicenseNumber: rawPayload?.clinicLicenseNumber,
-				patientFullName: rawPayload?.patientFullName || "Пациент",
-				patientBirthDate: rawPayload?.patientBirthDate || "1990-01-01",
+				patientFullName: rawPayload?.patientFullName || "",
+				patientBirthDate: rawPayload?.patientBirthDate || "",
 				patientSex: rawPayload?.patientSex || "male",
-				medicalCardNumber: rawPayload?.medicalCardNumber || "Медкарта",
+				medicalCardNumber: rawPayload?.medicalCardNumber || "",
 				reportingYear: year,
 				exposureEntries: newRecords,
 				annualSummary: {
@@ -80,7 +80,7 @@ export const RadiationDoseSheetForm: React.FC<RadiationDoseSheetFormProps> = Rea
 					safetyZoneLabel: assessment.safetyZoneLabel,
 					safetyRecommendation: assessment.safetyRecommendation,
 				},
-				responsibleOfficerFullName: rawPayload?.responsibleOfficerFullName || "Врач-рентгенолог",
+				responsibleOfficerFullName: rawPayload?.responsibleOfficerFullName || "",
 			});
 		};
 
@@ -97,7 +97,7 @@ export const RadiationDoseSheetForm: React.FC<RadiationDoseSheetFormProps> = Rea
 				exposureTimeSeconds: 0.1,
 				effectiveDoseMsv: standardDose,
 				effectiveDoseMicrosieverts: standardDose * 1000,
-				radiologistFullName: "Врач клиники",
+				radiologistFullName: rawPayload?.responsibleOfficerFullName || "",
 				notes: null,
 			};
 			const nextRecords = [...records, newEntry];

@@ -76,7 +76,7 @@ export const DocumentAuditSignatureSection: React.FC<DocumentAuditSignatureSecti
 							<ShieldCheck className="w-4 h-4 text-[var(--teal)] shrink-0" />
 							<span>Подписано электронной подписью (УКЭП ГОСТ)</span>
 						</div>
-						<div className="text-xs text-[var(--ink)]"><strong>Владелец сертификата:</strong> {facts.doctorCertSubject || attestation?.staffFullName || "Врач клиники"}</div>
+						<div className="text-xs text-[var(--ink)]"><strong>Владелец сертификата:</strong> {facts.doctorCertSubject || attestation?.staffFullName || "—"}</div>
 						{facts.doctorCertSerial && <div className="text-[11px] text-[var(--muted)] font-mono break-all"><strong>Серийный номер:</strong> {facts.doctorCertSerial}</div>}
 					</div>
 				) : facts.status === "issued" ? (

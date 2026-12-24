@@ -191,7 +191,7 @@ export const PostVisitRecommendationsForm: React.FC<
 								handleManualEdit();
 								setPostVisitDoctorFullName(event.target.value);
 							}}
-							placeholder={activeDoctorFullName ?? "лечащий врач"}
+							placeholder={activeDoctorFullName || "ФИО врача"}
 						/>
 					</div>
 					<div className="document-payload-actions">

@@ -85,7 +85,7 @@ export const PaidContractRequisitesSection = React.memo(
 						label="Ответственный врач"
 						value={paidContractDoctorFullName}
 						onChange={(e) => setPaidContractDoctorFullName(e.target.value)}
-						placeholder={activeDoctorFullName ?? "лечащий врач"}
+						placeholder={activeDoctorFullName || "ФИО врача"}
 					/>
 				</div>
 			</>

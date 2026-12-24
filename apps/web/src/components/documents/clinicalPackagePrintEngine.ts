@@ -13,6 +13,7 @@ import { buildClinicalRequisitesContext } from "./clinicalPackage/helpers";
 import { renderClinicalConsentSheet } from "./clinicalPackage/consentSheet";
 import { renderClinicalAnesthesiaSheet } from "./clinicalPackage/anesthesiaSheet";
 import { renderClinicalMemoSheet } from "./clinicalPackage/memoSheet";
+import { escapeHtml } from "./documentPrintFormatters";
 import { printHtmlViaIframe } from "./printHtmlViaIframe";
 import type { ClinicalPackagePrintOptions, ClinicalRequisitesContext } from "./clinicalPackage/types";
 
@@ -30,12 +31,15 @@ export function generateClinicalPackageHtml(
 	options: ClinicalPackagePrintOptions,
 ): string {
 	const ctx: ClinicalRequisitesContext = buildClinicalRequisitesContext(options);
+	const titlePatientSuffix = options.patient?.fullName?.trim()
+		? ` — ${escapeHtml(options.patient.fullName.trim())}`
+		: "";
 
 	return `<!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <title>Терапевтический пакет документов — ${ctx.ptName || "Пациент"}</title>
+  <title>Терапевтический пакет документов${titlePatientSuffix}</title>
   <style>${CLINICAL_PACKAGE_CSS}</style>
 </head>
 <body>

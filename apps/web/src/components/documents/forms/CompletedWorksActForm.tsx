@@ -172,7 +172,7 @@ export const CompletedWorksActForm: React.FC<CompletedWorksActFormProps> = React
 							label="Врач-исполнитель"
 							value={completedActDoctorFullName}
 							onChange={(event) => setCompletedActDoctorFullName(event.target.value)}
-							placeholder={activeDoctorFullName ?? "лечащий врач"}
+							placeholder={activeDoctorFullName || "ФИО врача"}
 						/>
 						<DenteTextarea
 							label="Состав работ"

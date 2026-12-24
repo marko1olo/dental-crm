@@ -233,7 +233,7 @@ export const DocumentsA4Preview: React.FC<DocumentsA4PreviewProps> = ({
 				<div className="dente-a4-sheet-header gap-3">
 					<div className="min-w-0">
 						<div className="dente-a4-clinic-name">
-							<bdi>{resolvedClinic.name || "Стоматологическая клиника"}</bdi>
+							<bdi>{resolvedClinic.name || "Реквизиты клиники не заполнены"}</bdi>
 						</div>
 						{clinicAddress || clinicPhone ? (
 							<div className="dente-a4-clinic-sub">

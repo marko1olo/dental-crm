@@ -8,6 +8,7 @@
 import { useMemo } from "react";
 import type { Patient } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { parseStrictRublesToKopecks } from "../../../utils/strictNumberParsing";
 import { formatInClinicTz, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { getCurrentClinicTaxYear } from "../ndflXml/fnsNdflXmlPresets";
 import { useAppSessionBridgeStore } from "../../../store/appSessionBridgeStore";
@@ -96,6 +97,21 @@ function asPlainObject(value: unknown): object {
 function readStrField(obj: object, key: string): string | undefined {
 	const val = Reflect.get(obj, key);
 	return typeof val === "string" ? val : undefined;
+}
+
+function readPaymentAmountKopecks(p: object): number {
+	const rawAmtKopecks = Reflect.get(p, "amountKopecks");
+	if (typeof rawAmtKopecks === "number" && Number.isFinite(rawAmtKopecks)) {
+		return rawAmtKopecks;
+	}
+	if (typeof rawAmtKopecks === "bigint") {
+		return Number(rawAmtKopecks);
+	}
+	const rawRub = Reflect.get(p, "amountRub") ?? Reflect.get(p, "amount");
+	if (typeof rawRub === "string" || typeof rawRub === "number") {
+		return parseStrictRublesToKopecks(rawRub) ?? 0;
+	}
+	return 0;
 }
 
 export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions) {
@@ -272,11 +288,7 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 					idx: number,
 				) => {
 					const p = asPlainObject(pmt);
-					const rawAmtKopecks = Reflect.get(p, "amountKopecks");
-					const amtKopecks =
-						typeof rawAmtKopecks === "number"
-							? rawAmtKopecks
-							: rublesToKopecks(Number(Reflect.get(p, "amountRub") || Reflect.get(p, "amount") || 0) || 0);
+					const amtKopecks = readPaymentAmountKopecks(p);
 					const code804n = readStrField(p, "code804n");
 					const srvName = readStrField(p, "serviceName") ?? readStrField(p, "description");
 					const rcptNo = readStrField(p, "receiptNumber");
@@ -309,11 +321,7 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 		if (Array.isArray(payments) && payments.length > 0) {
 			return payments.map((pmt: unknown, idx: number) => {
 				const p = asPlainObject(pmt);
-				const rawAmtKop = Reflect.get(p, "amountKopecks");
-				const amtKop =
-					typeof rawAmtKop === "number"
-						? rawAmtKop
-						: rublesToKopecks(Number(Reflect.get(p, "amountRub") || Reflect.get(p, "amount") || 0) || 0);
+				const amtKop = readPaymentAmountKopecks(p);
 				const code804n = readStrField(p, "code804n");
 				const serviceName = readStrField(p, "serviceName") ?? readStrField(p, "description") ?? "Оплата медицинских услуг";
 				const rawTaxCode = readStrField(p, "taxCode") ?? resolveTaxDeductionCategory(code804n || "", serviceName);

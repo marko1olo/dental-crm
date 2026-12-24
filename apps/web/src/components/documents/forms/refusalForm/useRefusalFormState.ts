@@ -53,10 +53,10 @@ export function useRefusalFormState({
 			patientAddress: patientAdministrativeProfileDraft.registrationAddress?.trim() || "__________________________________________________",
 			patientPhone: patientCoreDraft.phone?.trim() || "+7 (___) ___-__-__",
 			patientSnils: patientAdministrativeProfileDraft.snils?.trim() || null,
-			doctorFullName: refusalDoctorFullName?.trim() || activeDoctorFullName?.trim() || "Врач-стоматолог",
+			doctorFullName: refusalDoctorFullName?.trim() || activeDoctorFullName?.trim() || "________________________",
 			refusedIntervention: refusalIntervention?.trim() || "Стоматологическое медицинское вмешательство",
 			clinicalIndication: refusalClinicalIndication?.trim() || activeVisitComplaint?.trim() || "Клинические показания",
-			patientReason: refusalPatientReason?.trim() || "Не указана",
+			patientReason: refusalPatientReason?.trim() || "________________________",
 			explainedRisks: refusalExplainedRisks ? refusalExplainedRisks.split("\n").filter(Boolean) : undefined,
 			alternativesOffered: refusalAlternatives ? refusalAlternatives.split("\n").filter(Boolean) : undefined,
 			urgentWarningSigns: refusalUrgentWarningSigns ? refusalUrgentWarningSigns.split("\n").filter(Boolean) : undefined,
@@ -81,11 +81,11 @@ export function useRefusalFormState({
 	const handleCopySummary = () => {
 		const summary = [
 			"Отказ от медицинского вмешательства (ИДС):",
-			`Пациент: ${patientCoreDraft.fullName?.trim() || "Пациент"}`,
+			`Пациент: ${patientCoreDraft.fullName?.trim() || "—"}`,
 			`Вмешательство: ${refusalIntervention?.trim() || "Стоматологическое лечение"}`,
 			`Показания: ${refusalClinicalIndication?.trim() || "По клиническим показаниям"}`,
-			`Врач: ${refusalDoctorFullName?.trim() || activeDoctorFullName?.trim() || "Лечащий врач"}`,
-			`Причина отказа: ${refusalPatientReason?.trim() || "Не указана"}`,
+			`Врач: ${refusalDoctorFullName?.trim() || activeDoctorFullName?.trim() || "—"}`,
+			`Причина отказа: ${refusalPatientReason?.trim() || "—"}`,
 			"Последствия: пациенту разъяснен риск прогрессирования процесса, одонтогенных осложнений и потери зуба.",
 		].join("\n");
 		void copyToClinicClipboard(summary).then(

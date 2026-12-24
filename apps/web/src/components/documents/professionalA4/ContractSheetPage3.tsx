@@ -54,7 +54,7 @@ export function ContractSheetPage3({
 						БИК: {cl.bik || "_________"}, Тел: {cl.phone}
 						<br />
 						<br />
-						{cl.directorTitle || "Руководитель / Врач"}:
+						{cl.directorTitle || "Уполномоченное лицо"}:
 						<br />
 						<div className="a4-sign-line" />
 						<div className="a4-sign-hint">
@@ -68,7 +68,7 @@ export function ContractSheetPage3({
 					<div className="a4-sign-col">
 						<strong>ЗАКАЗЧИК (ПАЦИЕНТ):</strong>
 						<br />
-						<strong>{contractData.patient.fullName}</strong>
+						<strong>{contractData.patient.fullName || "____________________________________"}</strong>
 						<br />
 						Дата рождения:{" "}
 						{contractData.patient.birthDate || "«___» _________ _____ г."}
@@ -93,7 +93,7 @@ export function ContractSheetPage3({
 						<br />
 						<div className="a4-sign-line" />
 						<div className="a4-sign-hint">
-							/ {contractData.patient.fullName} /
+							/ {contractData.patient.fullName || "____________________________________"} /
 						</div>
 					</div>
 				</div>

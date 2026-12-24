@@ -38,10 +38,10 @@ export function ContractSheetPage1({
 					<strong>{cl.legalName || cl.name}</strong>
 					{cl.shortName ? ` (${cl.shortName})` : ""}, именуемое в дальнейшем{" "}
 					<strong>«Исполнитель»</strong>, в лице{" "}
-					{cl.directorTitle || "Руководителя"}{" "}
+					{cl.directorTitle ? `${cl.directorTitle} ` : ""}
 					{cl.directorFullName || "уполномоченного лица"}, действующего на
 					основании Устава и лицензии № {cl.licenseNumber}, с одной стороны, и
-					гражданин(ка) <strong>{contractData.patient.fullName}</strong>,
+					гражданин(ка) <strong>{contractData.patient.fullName || "____________________________________"}</strong>,
 					именуемый(ая) в дальнейшем <strong>«Пациент» (Заказчик)</strong>, с
 					другой стороны, заключили настоящий Договор о нижеследующем:
 				</p>

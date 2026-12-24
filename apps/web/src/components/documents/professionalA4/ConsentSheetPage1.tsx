@@ -25,7 +25,8 @@ export function ConsentSheetPage1({
 		passportIssuedDate: "",
 		passportDepartmentCode: "",
 	};
-	const doctor = effectiveConsentData?.doctorFullName ?? "Лечащий врач";
+	const patientFullName = pt.fullName?.trim() || "____________________________________";
+	const doctor = effectiveConsentData?.doctorFullName?.trim() || "________________________";
 	const contractDate =
 		effectiveConsentData?.consentDate ??
 		effectiveConsentData?.contractDate ??
@@ -37,7 +38,7 @@ export function ConsentSheetPage1({
 				<ConsentSheetHeader cl={cl} contractDate={contractDate} />
 
 				<p className="a4-p">
-					Я, гражданин(ка) <strong>{pt.fullName}</strong>, дата рождения:{" "}
+					Я, гражданин(ка) <strong>{patientFullName}</strong>, дата рождения:{" "}
 					{pt.birthDate || "«___» _________ _____ г."}, документ, удостоверяющий
 					личность: {formatPassportString(pt)}, проживающий(ая) по адресу:{" "}
 					{pt.registrationAddress ||
@@ -100,7 +101,7 @@ export function ConsentSheetPage1({
 			</div>
 
 			<div className="a4-running-footer">
-				<span>ИДС на медицинское вмешательство — Пациент: {pt.fullName}</span>
+				<span>ИДС на медицинское вмешательство — Пациент: {patientFullName}</span>
 				<span>Лист 1 из 2</span>
 			</div>
 		</section>

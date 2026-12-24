@@ -1,7 +1,7 @@
 export const DEFAULT_VOID_REASON_TEXT =
 	"Аннулирование по согласованию с пациентом / техническая ошибка ввода";
 export const DEFAULT_VOID_STAFF_ROLE = "Сотрудник клиники";
-export const DEFAULT_VOID_STAFF_NAME = "Администратор";
+export const DEFAULT_VOID_STAFF_NAME = "";
 
 export const EXTRACT_DIAGNOSIS_CHIPS = [
 	"Кариес",

@@ -245,7 +245,7 @@ export const TreatmentPlanDocumentForm: React.FC<
 							label="Врач"
 							value={treatmentPlanDoctorFullName}
 							onChange={(event) => setTreatmentPlanDoctorFullName(event.target.value)}
-							placeholder={activeDoctorFullName ?? "лечащий врач"}
+							placeholder={activeDoctorFullName || "ФИО врача"}
 						/>
 						<DenteInput
 							label="Дата плана"

@@ -4,6 +4,7 @@
  * (Mandate 8b <= 120 lines, Mandate 8e, Mandate 8x)
  */
 
+import { escapeHtml } from "@dental/shared";
 import type { BlankContractOptions, BlankContractPatientInfo } from "./blankContractTypes";
 import { getContractPrintStyles } from "./contractPrintStyles";
 import { generateBlankConsentHtml } from "./blankConsentGenerator";
@@ -39,11 +40,15 @@ export function generatePrimaryVisitPackageHtml(
 		return m ? m[1] : h;
 	};
 
+	const titlePatientSuffix = patient?.fullName?.trim()
+		? ` — ${escapeHtml(patient.fullName.trim())}`
+		: "";
+
 	return `<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<title>Комплект документов первичного приёма — ${patient?.fullName || "Пациент"}</title>
+<title>Комплект документов первичного приёма${titlePatientSuffix}</title>
 <style>${getContractPrintStyles()}</style>
 </head>
 <body>

@@ -4,6 +4,7 @@ import { getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { useAppStore } from "../../../../store/appStore";
 import { useDocumentStore } from "../../../../store/documentStore";
 import { getCurrentClinicTaxYear, resolveClinicTimeZone } from "../../ndflXml/fnsNdflXmlPresets";
+import { parseStrictFiniteNumber } from "../../../../utils/strictNumberParsing";
 import { parseRublesToKopecks, createDefaultPaidContract, generatePaidContractNumber, generatePaidContractText, printPaidContract736 } from "../../paidContractEngine";
 import { type PaidContractRequiredFieldsReview, paidContractRequiredFieldsReview } from "../../paidContractRequiredFields";
 import { showToast } from "../../../GlobalToast";
@@ -62,10 +63,15 @@ export function usePaidContractStore(props: {
 		if (!store.paidContractServiceScope.trim()) store.setPaidContractServiceScope(props.activeVisitTreatmentPlan || props.activeVisitDoctorSummary || "Комплекс стоматологических услуг согласно согласованному плану лечения");
 		if (totalRubVal > 0) {
 			store.setPaidContractTotalRub(String(totalRubVal));
-		} else if (!store.paidContractTotalRub.trim() || Number(store.paidContractTotalRub) < 0) {
-			store.setPaidContractTotalRub("0");
+		} else {
+			const parsedExistingTotal = parseStrictFiniteNumber(store.paidContractTotalRub);
+			if (parsedExistingTotal === null || parsedExistingTotal < 0) {
+				store.setPaidContractTotalRub("0");
+			}
 		}
-		if (!store.paidContractDoctorFullName.trim()) store.setPaidContractDoctorFullName(props.activeDoctorFullName || "Врач-стоматолог клиники");
+		if (!store.paidContractDoctorFullName.trim() && props.activeDoctorFullName?.trim()) {
+			store.setPaidContractDoctorFullName(props.activeDoctorFullName.trim());
+		}
 		if (!store.paidContractSignedAt.trim()) store.setPaidContractSignedAt(todayIso);
 		store.setPaidContractClinicInfoConfirmed(true); store.setPaidContractServiceListConfirmed(true);
 		store.setPaidContractPaidBasisConfirmed(true); store.setPaidContractWrittenChangesConfirmed(true);

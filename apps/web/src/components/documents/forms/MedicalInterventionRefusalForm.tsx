@@ -86,7 +86,7 @@ export const MedicalInterventionRefusalForm = React.memo(
 							snils: s.patientAdministrativeProfileDraft.snils || undefined,
 							address: s.patientAdministrativeProfileDraft.registrationAddress || undefined,
 						}}
-						doctorName={s.refusalDoctorFullName || hints.activeDoctorFullName || "Врач-стоматолог"}
+						doctorName={s.refusalDoctorFullName?.trim() || hints.activeDoctorFullName?.trim() || ""}
 						toothNumbers={hints.inferredTreatmentArea || undefined}
 						diagnosisIcd={s.refusalClinicalIndication || hints.activeVisitComplaint || undefined}
 						onConsentSigned={() => {

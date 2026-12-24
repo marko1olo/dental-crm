@@ -60,7 +60,7 @@ export async function executeDocumentVoidAutonomy(
 		String(params.documentVoidReasonText || "").trim() ||
 		DEFAULT_VOID_REASON_TEXT;
 
-	if (!params.documentVoidStaffFullName?.trim()) {
+	if (!params.documentVoidStaffFullName?.trim() && effectiveStaffFullName) {
 		params.setDocumentVoidStaffFullName?.(effectiveStaffFullName);
 	}
 	if (!params.documentVoidStaffRole?.trim()) {

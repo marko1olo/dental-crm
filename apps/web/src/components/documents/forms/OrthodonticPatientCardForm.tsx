@@ -14,6 +14,7 @@ import {
 	type Patient,
 } from "@dental/shared";
 import { loadLatestCephalometricStudy } from "../../orthodontics/cephalometricPersistence";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing";
 
 type LipCompetenceType = "competent_closed" | "incompetent_open" | "closed_with_strain";
 
@@ -188,22 +189,22 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 
 			const payload: OrthodonticCard043_1uPayload = {
 				formNumber: "ortho_card",
-				clinicLegalName: initialPayload?.clinicLegalName ?? "Стоматологическая клиника",
+				clinicLegalName: initialPayload?.clinicLegalName ?? "",
 				clinicAddress: initialPayload?.clinicAddress ?? null,
 				clinicOgrn: initialPayload?.clinicOgrn ?? null,
 				clinicInn: initialPayload?.clinicInn ?? null,
 				clinicLicenseNumber: initialPayload?.clinicLicenseNumber ?? null,
 				clinicLicenseDate: initialPayload?.clinicLicenseDate ?? null,
 				clinicLicenseIssuer: initialPayload?.clinicLicenseIssuer ?? null,
-				medicalCardNumber: initialPayload?.medicalCardNumber ?? "ОРТО-01",
+				medicalCardNumber: initialPayload?.medicalCardNumber ?? "",
 				cardOpenedDate: initialPayload?.cardOpenedDate ?? getClinicTodayYmd(resolvedClinicTz),
-				patientFullName: initialPayload?.patientFullName ?? "Пациент",
-				patientBirthDate: initialPayload?.patientBirthDate ?? "1995-01-01",
+				patientFullName: initialPayload?.patientFullName ?? "",
+				patientBirthDate: initialPayload?.patientBirthDate ?? "",
 				patientSex: initialPayload?.patientSex ?? "female",
 				patientPhone: initialPayload?.patientPhone ?? null,
 				patientAddress: initialPayload?.patientAddress ?? null,
 				legalRepresentativeFullName: initialPayload?.legalRepresentativeFullName ?? null,
-				orthodontistFullName: initialPayload?.orthodontistFullName ?? "Врач-ортодонт",
+				orthodontistFullName: initialPayload?.orthodontistFullName ?? "",
 				orthodonticDiagnosis: initialPayload?.orthodonticDiagnosis ?? "Скученное положение зубов фронтального отдела",
 				icd10DiagnosisCode: initialPayload?.icd10DiagnosisCode ?? "K07.2",
 				angleMolarClassRight: initialPayload?.angleMolarClassRight ?? "class_1",
@@ -345,7 +346,10 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 												type="number"
 												step="0.1"
 												value={upperIncisors[k]}
-												onChange={(e) => setUpperIncisors((prev) => ({ ...prev, [k]: Number(e.target.value) }))}
+												onChange={(e) => {
+													const parsed = parseStrictFiniteNumber(e.target.value);
+													if (parsed !== null) setUpperIncisors((prev) => ({ ...prev, [k]: parsed }));
+												}}
 											/>
 										))}
 									</div>
@@ -361,7 +365,10 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 												type="number"
 												step="0.1"
 												value={lowerIncisors[k]}
-												onChange={(e) => setLowerIncisors((prev) => ({ ...prev, [k]: Number(e.target.value) }))}
+												onChange={(e) => {
+													const parsed = parseStrictFiniteNumber(e.target.value);
+													if (parsed !== null) setLowerIncisors((prev) => ({ ...prev, [k]: parsed }));
+												}}
 											/>
 										))}
 									</div>
@@ -375,14 +382,20 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 									type="number"
 									step="0.5"
 									value={premolarWidthActual}
-									onChange={(e) => setPremolarWidthActual(Number(e.target.value))}
+									onChange={(e) => {
+										const parsed = parseStrictFiniteNumber(e.target.value);
+										if (parsed !== null) setPremolarWidthActual(parsed);
+									}}
 								/>
 								<DenteInput
 									label="Молярная ширина (между 16-26 / 46-36)"
 									type="number"
 									step="0.5"
 									value={molarWidthActual}
-									onChange={(e) => setMolarWidthActual(Number(e.target.value))}
+									onChange={(e) => {
+										const parsed = parseStrictFiniteNumber(e.target.value);
+										if (parsed !== null) setMolarWidthActual(parsed);
+									}}
 								/>
 							</div>
 						</div>
@@ -417,21 +430,30 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 									type="number"
 									step="0.5"
 									value={snaAngle}
-									onChange={(e) => setSnaAngle(Number(e.target.value))}
+									onChange={(e) => {
+										const parsed = parseStrictFiniteNumber(e.target.value);
+										if (parsed !== null) setSnaAngle(parsed);
+									}}
 								/>
 								<DenteInput
 									label="Угол SNB (Норма: 80° ± 2°)"
 									type="number"
 									step="0.5"
 									value={snbAngle}
-									onChange={(e) => setSnbAngle(Number(e.target.value))}
+									onChange={(e) => {
+										const parsed = parseStrictFiniteNumber(e.target.value);
+										if (parsed !== null) setSnbAngle(parsed);
+									}}
 								/>
 								<DenteInput
 									label="Угол ANB (Норма: 2° ± 2°)"
 									type="number"
 									step="0.5"
 									value={anbAngle}
-									onChange={(e) => setAnbAngle(Number(e.target.value))}
+									onChange={(e) => {
+										const parsed = parseStrictFiniteNumber(e.target.value);
+										if (parsed !== null) setAnbAngle(parsed);
+									}}
 								/>
 							</div>
 							<div style={{ fontSize: "13px", color: "var(--muted)" }}>
@@ -518,7 +540,10 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 									min={1}
 									max={60}
 									value={durationMonths}
-									onChange={(e) => setDurationMonths(Number(e.target.value))}
+									onChange={(e) => {
+										const parsed = parseStrictFiniteNumber(e.target.value);
+										if (parsed !== null) setDurationMonths(parsed);
+									}}
 								/>
 							</div>
 						</div>

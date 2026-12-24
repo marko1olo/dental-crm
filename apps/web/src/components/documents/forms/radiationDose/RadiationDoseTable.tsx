@@ -4,6 +4,19 @@ import {
 	dentalRadiologyStudyLabels,
 } from "@dental/shared";
 import { DenteBadge, DenteCard, DenteEmptyState, DenteVirtualTable, type DenteVirtualColumn } from "../../../ui/index.js";
+import { parseStrictFiniteNumber } from "../../../../utils/strictNumberParsing";
+
+function formatDoseValue(value: unknown, digits: number): string {
+	const parsed = parseStrictFiniteNumber(value);
+	return parsed === null ? "—" : parsed.toFixed(digits);
+}
+
+function formatMicrosieverts(record: PatientRadiationExposureRecord): string {
+	const direct = parseStrictFiniteNumber(record.effectiveDoseMicrosieverts);
+	if (direct !== null) return direct.toFixed(1);
+	const msv = parseStrictFiniteNumber(record.effectiveDoseMsv);
+	return msv === null ? "—" : (msv * 1000).toFixed(1);
+}
 
 export interface RadiationDoseTableProps {
 	records: PatientRadiationExposureRecord[];
@@ -46,7 +59,7 @@ export const RadiationDoseTable: React.FC<RadiationDoseTableProps> = ({ records 
 			widthClass: "w-24",
 			render: (r) => (
 				<span className="font-mono font-semibold text-xs text-[var(--ink)] tabular-nums">
-					{Number(r.effectiveDoseMsv ?? 0).toFixed(4)}
+					{formatDoseValue(r.effectiveDoseMsv, 4)}
 				</span>
 			),
 		},
@@ -57,7 +70,7 @@ export const RadiationDoseTable: React.FC<RadiationDoseTableProps> = ({ records 
 			widthClass: "w-24",
 			render: (r) => (
 				<span className="font-mono text-xs text-[var(--ink-muted)] tabular-nums">
-					{Number(r.effectiveDoseMicrosieverts ?? (r.effectiveDoseMsv ? r.effectiveDoseMsv * 1000 : 0)).toFixed(1)}
+					{formatMicrosieverts(r)}
 				</span>
 			),
 		},
@@ -65,7 +78,7 @@ export const RadiationDoseTable: React.FC<RadiationDoseTableProps> = ({ records 
 			key: "radiologist",
 			header: "Исполнитель",
 			widthClass: "w-36",
-			render: (r) => <span className="text-xs text-[var(--ink)]">{r.radiologistFullName}</span>,
+			render: (r) => <span className="text-xs text-[var(--ink)]">{r.radiologistFullName || "—"}</span>,
 		},
 	];
 
@@ -86,13 +99,13 @@ export const RadiationDoseTable: React.FC<RadiationDoseTableProps> = ({ records 
 					<div className="flex items-center justify-between gap-2">
 						<span className="text-xs font-semibold text-[var(--ink)]">{getStudyLabel(r.studyType)}</span>
 						<DenteBadge tone="info">
-							{Number(r.effectiveDoseMsv ?? 0).toFixed(4)} мЗв
+							{formatDoseValue(r.effectiveDoseMsv, 4)} мЗв
 						</DenteBadge>
 					</div>
 					<div className="text-xs text-[var(--ink-muted)]">
 						{r.studyDate} · {r.anatomicalArea} · {r.apparatusModel}
 					</div>
-					<div className="text-[11px] text-[var(--ink-muted)]">Исполнитель: {r.radiologistFullName}</div>
+					<div className="text-[11px] text-[var(--ink-muted)]">Исполнитель: {r.radiologistFullName || "—"}</div>
 				</DenteCard>
 			)}
 		/>

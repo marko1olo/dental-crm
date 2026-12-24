@@ -219,7 +219,7 @@ export function buildSurgicalRequisitesContext(options: SurgicalPackagePrintOpti
 export function buildSurgicalClinic(draft: ClinicProfileDraft | null | undefined): SurgicalClinicRequisites | null {
 	if (!draft) return null;
 	return {
-		clinicName: draft.clinicName || "Стоматологическая клиника",
+		clinicName: draft.clinicName || "",
 		legalName: draft.legalName || draft.clinicName || "",
 		fullName: draft.legalName || draft.clinicName || "",
 		shortName: draft.clinicName || "",
@@ -500,12 +500,15 @@ export function generateSurgicalPackageHtml(
 	options: SurgicalPackagePrintOptions,
 ): string {
 	const ctx: SurgicalRequisitesContext = buildSurgicalRequisitesContext(options);
+	const titlePatientSuffix = options.patient?.fullName?.trim()
+		? ` — ${escapeHtml(options.patient.fullName.trim())}`
+		: "";
 
 	return `<!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <title>Хирургический пакет документов — ${ctx.ptName || "Пациент"}</title>
+  <title>Хирургический пакет документов${titlePatientSuffix}</title>
   <style>${SURGICAL_PACKAGE_CSS}</style>
 </head>
 <body>

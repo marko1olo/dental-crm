@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { classifyNdflServiceCode, rublesToKopecks } from "@dental/shared";
+import { classifyNdflServiceCode, kopecksToRubles } from "@dental/shared";
+import { parseStrictRublesToKopecks } from "../../../utils/strictNumberParsing";
 import type { TaxPaymentRecord } from "../taxCertificateEngine";
 import type { DocumentsCatalogViewProps } from "./types";
 
@@ -11,14 +12,14 @@ export function useTaxPaymentsMapper(
 			return undefined;
 		}
 		return eligibleTaxPayments.map((p, idx) => {
-			const amountRub = Number(p.amountRub ?? p.amount ?? 0);
 			const rawAmountKopecks = p.amountKopecks;
 			const amountKopecks =
 				typeof rawAmountKopecks === "bigint"
 					? Number(rawAmountKopecks)
-					: typeof rawAmountKopecks === "number"
+					: typeof rawAmountKopecks === "number" && Number.isFinite(rawAmountKopecks)
 						? rawAmountKopecks
-						: rublesToKopecks(amountRub);
+						: (parseStrictRublesToKopecks(p.amountRub ?? p.amount) ?? 0);
+			const amountRub = kopecksToRubles(amountKopecks);
 			const rawCode804n = p.code804n ? String(p.code804n).trim() : undefined;
 			const serviceName = String(
 				p.description ||

@@ -133,7 +133,7 @@ export const InstallmentScheduleForm: React.FC<InstallmentScheduleFormProps> =
 								label="Ответственный"
 								value={installmentScheduleResponsibleFullName}
 								onChange={(event) => setInstallmentScheduleResponsibleFullName(event.target.value)}
-								placeholder={activeDoctorFullName ?? "администратор"}
+								placeholder={activeDoctorFullName || "ФИО ответственного"}
 							/>
 						</div>
 						<div className="document-payload-row">
