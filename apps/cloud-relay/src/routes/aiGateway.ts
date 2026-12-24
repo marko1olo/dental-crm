@@ -457,6 +457,14 @@ export class AiGatewayRouter {
 				this.providerKeys.groqApiKey ||
 				this.providerKeys.deepseekApiKey ||
 				this.providerKeys.openrouterApiKey ||
+				this.providerKeys.modularApiKey ||
+				(Array.isArray(this.providerKeys.modularApiKeys)
+					? this.providerKeys.modularApiKeys.length > 0
+					: Boolean(this.providerKeys.modularApiKeys)) ||
+				this.providerKeys.cloptimaApiKey ||
+				(Array.isArray(this.providerKeys.cloptimaApiKeys)
+					? this.providerKeys.cloptimaApiKeys.length > 0
+					: Boolean(this.providerKeys.cloptimaApiKeys)) ||
 				this.providerKeys.yandexApiKey ||
 				this.providerKeys.gigachatApiKey ||
 				this.providerKeys.saluteSpeechApiKey ||
@@ -466,6 +474,10 @@ export class AiGatewayRouter {
 				process.env.GROQ_API_KEY ||
 				process.env.DEEPSEEK_API_KEY ||
 				process.env.OPENROUTER_API_KEY ||
+				process.env.MODULAR_API_KEYS ||
+				process.env.MODULAR_API_KEY ||
+				process.env.CLOPTIMA_API_KEYS ||
+				process.env.CLOPTIMA_API_KEY ||
 				process.env.YANDEX_API_KEY ||
 				process.env.GIGACHAT_API_KEY ||
 				process.env.SALUTESPEECH_API_KEY,
@@ -975,6 +987,11 @@ export class AiGatewayRouter {
 				typeof req.headers["x-dente-data-residency"] === "string"
 					? req.headers["x-dente-data-residency"]
 					: undefined;
+			const headerSessionId =
+				typeof req.headers["x-dente-session-id"] === "string" &&
+				req.headers["x-dente-session-id"].trim().length > 0
+					? req.headers["x-dente-session-id"].trim()
+					: undefined;
 			const rfRoute = resolveRfPolicyUpstreamRoute({
 				kind,
 				model,
@@ -983,6 +1000,7 @@ export class AiGatewayRouter {
 				forceRfGateway: endpoint.forceRfGateway,
 				licenseDataResidency: authResult.license.dataResidency,
 				headerDataResidency: headerResidency,
+				sessionId: headerSessionId,
 				providerKeys: this.providerKeys,
 				baseUrls: this.providerBaseUrls,
 				allowedModels: this.allowedModels,

@@ -16,7 +16,7 @@ import type {
 	SummarizeWithLlmFn,
 } from "./resilience/structuredCompactionEngine.js";
 
-export const MAX_REACT_ITERATIONS = 6;
+export const MAX_REACT_ITERATIONS = 14;
 
 export interface AgentHarnessEventToken {
 	type: "token";

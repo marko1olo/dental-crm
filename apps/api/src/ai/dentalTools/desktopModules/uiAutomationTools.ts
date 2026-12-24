@@ -13,6 +13,7 @@ import {
 	checkIsLocalWorkstation,
 	DESKTOP_DENIED_RESPONSE,
 } from "./desktopSecurity.js";
+import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import { requestHwAgent } from "./hwAgentClient.js";
 
 export const desktopUiTreeSchema = z.object({
@@ -58,8 +59,14 @@ export async function handleDesktopUiTree(args: DesktopUiTreeInput, context: Den
 	if (!res.ok) {
 		return { success: false, code: res.code, error: res.error };
 	}
+	const nested = isPlainRecord(res.data.data) ? res.data.data : null;
+	const okFlag =
+		res.data.ok !== false &&
+		res.data.found !== false &&
+		nested?.ok !== false &&
+		nested?.found !== false;
 	return {
-		success: res.data.ok !== false && res.data.found !== false,
+		success: okFlag,
 		action,
 		...res.data,
 	};

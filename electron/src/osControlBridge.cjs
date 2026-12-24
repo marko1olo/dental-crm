@@ -13,6 +13,7 @@ const path = require("node:path");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
+const { readPostmasterPid } = require("./pg18ProcessManager.cjs");
 const printerBridge = require("./printerAndSerialBridge.cjs");
 const { Win32DesktopWorker } = require("./win32DesktopWorker.cjs");
 
@@ -21,6 +22,35 @@ const logger = createDesktopLogger("OsControlBridge");
 
 const DEFAULT_MAX_SCREEN_WIDTH = 1600;
 const CYRILLIC_RE = /[\u0400-\u04FF]/;
+const PROTECTED_PROCESS_NAMES = new Set(["postgres", "pg_ctl"]);
+
+function unpackWorkerResult(res) {
+	if (!res || !res.ok) {
+		return res || { ok: false, code: "WIN32_OP_FAILED", error: "Win32 worker returned empty response." };
+	}
+	const data = res.data && typeof res.data === "object" && !Array.isArray(res.data) ? res.data : {};
+	const failed = data.found === false || data.ok === false || data.focused === false;
+	if (failed) {
+		const code =
+			typeof data.code === "string" && data.code
+				? data.code
+				: data.found === false
+					? "UI_ELEMENT_NOT_FOUND"
+					: data.focused === false
+						? "WINDOW_FOCUS_FAILED"
+						: "WIN32_OP_FAILED";
+		const error =
+			typeof data.error === "string" && data.error
+				? data.error
+				: data.found === false
+					? "UI element not found"
+					: data.focused === false
+						? "Failed to focus target window"
+						: "Win32 operation did not succeed";
+		return { ...data, ok: false, code, error, data };
+	}
+	return { ...data, ok: true, data };
+}
 
 function loadElectronModule(override) {
 	if (override !== undefined) return override;
@@ -49,6 +79,13 @@ function createOsControlBridge(deps = {}) {
 	function resolveProtectedPidSet() {
 		const set = new Set([process.pid]);
 		if (Number.isInteger(process.ppid) && process.ppid > 0) set.add(process.ppid);
+		for (const envName of ["DENTE_PG_PID", "DENTE_ELECTRON_PID", "DENTE_API_PID"]) {
+			const envPid = Number.parseInt(String(process.env[envName] || ""), 10);
+			if (Number.isInteger(envPid) && envPid > 0) set.add(envPid);
+		}
+		const pgDataDir = deps.pgDataDir || process.env.DENTE_PGDATA || null;
+		const postmasterPid = pgDataDir ? readPostmasterPid(pgDataDir) : null;
+		if (Number.isInteger(postmasterPid) && postmasterPid > 0) set.add(postmasterPid);
 		for (const pid of getProtectedPids() || []) {
 			if (Number.isInteger(pid) && pid > 0) set.add(pid);
 		}
@@ -75,11 +112,11 @@ function createOsControlBridge(deps = {}) {
 		if (!hwnd) {
 			return { ok: false, code: "INVALID_HWND", error: "Valid positive window handle (hwnd) is required." };
 		}
-		if (action === "focus") return await worker.call("windows.focus", { hwnd });
-		if (action === "minimize") return await worker.call("windows.minimize", { hwnd });
-		if (action === "maximize") return await worker.call("windows.maximize", { hwnd });
-		if (action === "restore") return await worker.call("windows.restore", { hwnd });
-		if (action === "close") return await worker.call("windows.close", { hwnd });
+		if (action === "focus") return unpackWorkerResult(await worker.call("windows.focus", { hwnd }));
+		if (action === "minimize") return unpackWorkerResult(await worker.call("windows.minimize", { hwnd }));
+		if (action === "maximize") return unpackWorkerResult(await worker.call("windows.maximize", { hwnd }));
+		if (action === "restore") return unpackWorkerResult(await worker.call("windows.restore", { hwnd }));
+		if (action === "close") return unpackWorkerResult(await worker.call("windows.close", { hwnd }));
 		if (action === "move_resize") {
 			const x = Number(params.x ?? 0);
 			const y = Number(params.y ?? 0);
@@ -88,7 +125,7 @@ function createOsControlBridge(deps = {}) {
 			if (!Number.isFinite(width) || !Number.isFinite(height) || width < 50 || height < 50) {
 				return { ok: false, code: "INVALID_BOUNDS", error: "width and height must be >= 50." };
 			}
-			return await worker.call("windows.move_resize", { hwnd, x, y, width, height });
+			return unpackWorkerResult(await worker.call("windows.move_resize", { hwnd, x, y, width, height }));
 		}
 		return { ok: false, code: "UNKNOWN_WINDOW_ACTION", error: `Unsupported window action: ${action}` };
 	}
@@ -107,7 +144,11 @@ function createOsControlBridge(deps = {}) {
 		const safeText = String(text ?? "");
 		const el = getElectron();
 		if (el?.clipboard?.writeText) {
-			el.clipboard.writeText(safeText);
+			if (safeText === "" && typeof el.clipboard.clear === "function") {
+				el.clipboard.clear();
+			} else {
+				el.clipboard.writeText(safeText);
+			}
 			return { ok: true, written: true, length: safeText.length };
 		}
 		const res = await worker.call("clipboard.write_text", { text: safeText });
@@ -171,14 +212,18 @@ function createOsControlBridge(deps = {}) {
 			const restoreTimer = setTimeout(() => {
 				if (prevText !== null) {
 					try {
-						el.clipboard.writeText(prevText);
+						if (prevText === "" && typeof el.clipboard.clear === "function") {
+							el.clipboard.clear();
+						} else {
+							el.clipboard.writeText(prevText);
+						}
 					} catch (restoreErr) {
 						logger.debug("Failed to restore clipboard after Cyrillic paste", {
 							error: restoreErr instanceof Error ? restoreErr.message : String(restoreErr),
 						});
 					}
 				}
-			}, 120);
+			}, 350);
 			if (typeof restoreTimer.unref === "function") restoreTimer.unref();
 			if (pasteRes.ok) {
 				return { ok: true, typed: true, length: safeText.length, method: "clipboard_paste" };
@@ -205,11 +250,11 @@ function createOsControlBridge(deps = {}) {
 	}
 
 	async function performUiAutomationAction(action, params = {}) {
-		if (action === "tree") return await worker.call("ui.tree", params);
-		if (action === "find") return await worker.call("ui.find", params);
-		if (action === "click_element") return await worker.call("ui.click_element", params);
-		if (action === "set_value") return await worker.call("ui.set_value", params);
-		if (action === "read_value") return await worker.call("ui.read_value", params);
+		if (action === "tree") return unpackWorkerResult(await worker.call("ui.tree", params));
+		if (action === "find") return unpackWorkerResult(await worker.call("ui.find", params));
+		if (action === "click_element") return unpackWorkerResult(await worker.call("ui.click_element", params));
+		if (action === "set_value") return unpackWorkerResult(await worker.call("ui.set_value", params));
+		if (action === "read_value") return unpackWorkerResult(await worker.call("ui.read_value", params));
 		return { ok: false, code: "UNKNOWN_UI_ACTION", error: `Unsupported UI automation action: ${action}` };
 	}
 
@@ -350,7 +395,9 @@ function createOsControlBridge(deps = {}) {
 						windowTitle: p.MainWindowTitle ? String(p.MainWindowTitle) : "",
 						memoryMb: Number(p.MemoryMb || 0),
 						cpuSeconds: typeof p.CPU === "number" ? Number(p.CPU.toFixed(2)) : null,
-						protected: protectedSet.has(Number(p.Id)),
+						protected:
+							protectedSet.has(Number(p.Id)) ||
+							PROTECTED_PROCESS_NAMES.has(String(p.ProcessName || "").toLowerCase()),
 					}))
 					.filter((p) => !filterLower || p.name.toLowerCase().includes(filterLower) || p.windowTitle.toLowerCase().includes(filterLower))
 					.slice(0, 200);
@@ -370,6 +417,44 @@ function createOsControlBridge(deps = {}) {
 		const targetPid = Number(pid);
 		if (!Number.isInteger(targetPid) || targetPid <= 0) {
 			return { ok: false, code: "INVALID_PID", error: "PID must be a positive integer." };
+		}
+		if (platform === "win32") {
+			try {
+				const ps = `[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Process -Id ${targetPid} -ErrorAction SilentlyContinue | Select-Object Id,ProcessName,MainWindowTitle,@{N='MemoryMb';E={[math]::Round($_.WorkingSet64/1MB,1)}},CPU | ConvertTo-Json -Compress`;
+				const { stdout } = await runExecFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", ps], {
+					encoding: "utf8",
+					timeout: 5000,
+					windowsHide: true,
+				});
+				const raw = String(stdout || "").replace(/^\uFEFF+/, "").trim();
+				if (!raw) {
+					return { ok: false, code: "PROCESS_NOT_FOUND", error: `Process PID ${targetPid} not found.` };
+				}
+				const parsed = JSON.parse(raw);
+				const p = Array.isArray(parsed) ? parsed[0] : parsed;
+				if (!p || !Number.isInteger(Number(p.Id))) {
+					return { ok: false, code: "PROCESS_NOT_FOUND", error: `Process PID ${targetPid} not found.` };
+				}
+				const protectedSet = resolveProtectedPidSet();
+				const procPid = Number(p.Id);
+				const procName = String(p.ProcessName || "");
+				return {
+					ok: true,
+					process: {
+						pid: procPid,
+						name: procName,
+						windowTitle: p.MainWindowTitle ? String(p.MainWindowTitle) : "",
+						memoryMb: Number(p.MemoryMb || 0),
+						cpuSeconds: typeof p.CPU === "number" ? Number(p.CPU.toFixed(2)) : null,
+						protected:
+							protectedSet.has(procPid) ||
+							PROTECTED_PROCESS_NAMES.has(procName.toLowerCase()),
+					},
+				};
+			} catch (err) {
+				const msg = err instanceof Error ? err.message : String(err);
+				return { ok: false, code: "PROCESS_INSPECT_FAILED", error: msg };
+			}
 		}
 		const res = await listProcesses();
 		if (!res.ok) return res;

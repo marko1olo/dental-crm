@@ -6,7 +6,7 @@
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import { aiLogger } from "../../aiLogger.js";
 
-const DEFAULT_HW_AGENT_TIMEOUT_MS = 10_000;
+const DEFAULT_HW_AGENT_TIMEOUT_MS = 20_000;
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 
 export interface HwAgentConfig {

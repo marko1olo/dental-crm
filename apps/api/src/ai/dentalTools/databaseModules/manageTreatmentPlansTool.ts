@@ -32,6 +32,7 @@ import {
 } from "./domainToolGuards.js";
 
 const READ_ACTIONS = new Set(["list_plans", "get_plan", "list_bundles"]);
+const HARD_LOCK_ACTIONS = new Set(["update_plan_status", "delete_item"]);
 
 export const manageTreatmentPlansSchema = z.discriminatedUnion("action", [
 	z.object({
@@ -86,6 +87,25 @@ export const manageTreatmentPlansSchema = z.discriminatedUnion("action", [
 		unitPriceKopecks: z.number().int().nonnegative(),
 		discountKopecks: z.number().int().nonnegative().default(0),
 		phase: z.number().int().min(1).max(20).default(1),
+		confirmed: z.boolean().optional(),
+	}).strict(),
+	z.object({
+		action: z.literal("update_item"),
+		planId: z.string().uuid(),
+		itemId: z.string().uuid(),
+		stageId: z.string().uuid().optional(),
+		name: z.string().trim().min(1).max(240).optional(),
+		toothNumber: z.number().int().min(11).max(85).optional(),
+		quantity: z.number().int().min(1).max(99).optional(),
+		unitPriceKopecks: z.number().int().nonnegative().optional(),
+		discountKopecks: z.number().int().nonnegative().optional(),
+		phase: z.number().int().min(1).max(20).optional(),
+		confirmed: z.boolean().optional(),
+	}).strict(),
+	z.object({
+		action: z.literal("delete_item"),
+		planId: z.string().uuid(),
+		itemId: z.string().uuid(),
 		confirmed: z.boolean().optional(),
 	}).strict(),
 	z.object({
@@ -498,6 +518,98 @@ export async function handleManageTreatmentPlans(
 			});
 		}
 
+		case "update_item": {
+			const guard = checkTwoPhaseConfirmation(
+				args.confirmed,
+				context,
+				"обновление позиции в плане лечения",
+			);
+			if (guard) return guard;
+			return withToolTenantDb(context, async (tx) => {
+				const [existing] = await tx
+					.select()
+					.from(treatmentPlanItemsNew)
+					.where(
+						and(
+							eq(treatmentPlanItemsNew.id, args.itemId),
+							eq(treatmentPlanItemsNew.planId, args.planId),
+							eq(treatmentPlanItemsNew.organizationId, orgId),
+						),
+					)
+					.limit(1);
+				if (!existing) return buildNotFoundOutcome("Позиция плана лечения не найдена в текущей клинике.");
+				const patch: Partial<typeof treatmentPlanItemsNew.$inferInsert> = {};
+				if (args.stageId !== undefined) patch.stageId = args.stageId;
+				if (args.name !== undefined) patch.name = args.name;
+				if (args.toothNumber !== undefined) patch.toothNumber = args.toothNumber;
+				if (args.quantity !== undefined) patch.quantity = args.quantity;
+				if (args.phase !== undefined) patch.phase = args.phase;
+				if (args.unitPriceKopecks !== undefined) {
+					const unitKop = BigInt(args.unitPriceKopecks);
+					patch.priceKopecks = unitKop;
+					patch.price = kopecksToNumericString(Number(unitKop));
+				}
+				if (args.discountKopecks !== undefined) {
+					const discKop = BigInt(args.discountKopecks);
+					patch.discountKopecks = discKop;
+					patch.discount = kopecksToNumericString(Number(discKop));
+				}
+				await tx
+					.update(treatmentPlanItemsNew)
+					.set(patch)
+					.where(
+						and(
+							eq(treatmentPlanItemsNew.id, args.itemId),
+							eq(treatmentPlanItemsNew.organizationId, orgId),
+						),
+					);
+				const total = await recomputePlanTotalInTx(tx, orgId, args.planId);
+				const money = formatMoney(total);
+				return {
+					success: true,
+					planId: args.planId,
+					itemId: args.itemId,
+					totalPriceKopecks: money.kopecks,
+					totalPriceFormatted: money.formatted,
+					message: `Позиция плана обновлена. Новый итог плана: ${money.formatted}.`,
+				};
+			});
+		}
+
+		case "delete_item": {
+			const guard = checkTwoPhaseConfirmation(
+				args.confirmed,
+				context,
+				"удаление позиции из плана лечения",
+			);
+			if (guard) return guard;
+			return withToolTenantDb(context, async (tx) => {
+				const deleted = await tx
+					.delete(treatmentPlanItemsNew)
+					.where(
+						and(
+							eq(treatmentPlanItemsNew.id, args.itemId),
+							eq(treatmentPlanItemsNew.planId, args.planId),
+							eq(treatmentPlanItemsNew.organizationId, orgId),
+						),
+					)
+					.returning({ id: treatmentPlanItemsNew.id, name: treatmentPlanItemsNew.name });
+				if (deleted.length === 0) {
+					return buildNotFoundOutcome("Позиция плана лечения не найдена в текущей клинике.");
+				}
+				const total = await recomputePlanTotalInTx(tx, orgId, args.planId);
+				const money = formatMoney(total);
+				return {
+					success: true,
+					planId: args.planId,
+					deletedItemId: args.itemId,
+					totalPriceKopecks: money.kopecks,
+					totalPriceFormatted: money.formatted,
+					message: `Позиция «${deleted[0]?.name ?? args.itemId}» удалена. Новый итог плана: ${money.formatted}.`,
+				};
+			});
+		}
+
 		case "update_plan_status": {
 			const guard = checkTwoPhaseConfirmation(
 				args.confirmed,
@@ -636,6 +748,7 @@ export const manageTreatmentPlansTool: DentalToolEntry<typeof manageTreatmentPla
 	schema: manageTreatmentPlansSchema,
 	destructive: true,
 	isDestructiveForArgs: (raw) => !READ_ACTIONS.has(readActionName(raw)),
+	isHardLockedForArgs: (raw) => HARD_LOCK_ACTIONS.has(readActionName(raw)),
 	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
 	definition: createOpenAIToolDefinition(
 		"manage_treatment_plans",

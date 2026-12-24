@@ -63,6 +63,7 @@ import {
 	isContextLengthExceededError,
 	isManualCompactCommand,
 	redactPreviewPii,
+	repairJsonString,
 	runObservationMaskingWithHysteresis,
 	runStructuredCompactionPass,
 	sanitizeMessagesForProvider,
@@ -123,6 +124,7 @@ const MULTIPLEXER_READ_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = 
 		"list_outbox_status",
 		"list_patient_imaging",
 		"list_unmatched_imaging",
+		"list_clinical_tasks",
 	]),
 	manage_patient: new Set(["search", "get", "list_family", "list_waitlist", "list_recalls", "list_leads"]),
 	manage_documents_and_consents: new Set(["list_patient_documents", "list_documents", "list_templates", "get_template", "get_document", "list_warranties"]),
@@ -166,6 +168,8 @@ const MULTIPLEXER_READ_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = 
 		"get_discount_rules",
 		"list_audit_events",
 		"list_audit_log",
+		"list_chairs",
+		"get_bots_and_backup_status",
 	]),
 	mcp_gateway: new Set(["catalog", "search", "inspect", "list_resources", "read_resource", "get_prompt"]),
 });
@@ -624,15 +628,15 @@ export function applyObservationMaskingPass(
 	return result.history;
 }
 
-function insertDynamicContextBeforeLastUser(
+function injectDynamicContextIntoLastUser(
 	messages: readonly AgentRouterChatMessage[],
 	dynamicContextContent: string,
 ): AgentRouterChatMessage[] {
 	const trimmed = dynamicContextContent.trim();
+	const copy = messages.map((m) => ({ ...m }));
 	if (!trimmed) {
-		return [...messages];
+		return copy;
 	}
-	const copy = [...messages];
 	let lastUserIdx = -1;
 	for (let i = copy.length - 1; i >= 0; i--) {
 		if (copy[i]?.role === "user") {
@@ -640,15 +644,61 @@ function insertDynamicContextBeforeLastUser(
 			break;
 		}
 	}
-	const dynamicMsg: AgentRouterChatMessage = {
-		role: "system",
-		content: trimmed,
-	};
-	if (lastUserIdx <= 0) {
-		// Single-turn or no user message: place immediately after static prefix
-		return [dynamicMsg, ...copy];
+	const contextBlock = `<turn_context>\n${trimmed}\n</turn_context>`;
+	if (lastUserIdx === -1) {
+		copy.push({ role: "user", content: contextBlock });
+		return copy;
 	}
-	copy.splice(lastUserIdx, 0, dynamicMsg);
+	const target = copy[lastUserIdx];
+	if (target) {
+		const existingContent = typeof target.content === "string" ? target.content : "";
+		copy[lastUserIdx] = {
+			...target,
+			content: existingContent.trim()
+				? `${contextBlock}\n\n${existingContent}`
+				: contextBlock,
+		};
+	}
+	return copy;
+}
+
+function appendNoteToLastUserTurnContext(
+	messages: readonly AgentRouterChatMessage[],
+	note: string,
+): AgentRouterChatMessage[] {
+	const trimmed = note.trim();
+	if (!trimmed) return messages.map((m) => ({ ...m }));
+	const copy = messages.map((m) => ({ ...m }));
+	let lastUserIdx = -1;
+	for (let i = copy.length - 1; i >= 0; i--) {
+		if (copy[i]?.role === "user") {
+			lastUserIdx = i;
+			break;
+		}
+	}
+	if (lastUserIdx === -1) {
+		copy.push({ role: "user", content: `<turn_context>\n${trimmed}\n</turn_context>` });
+		return copy;
+	}
+	const target = copy[lastUserIdx];
+	if (target) {
+		const existing = typeof target.content === "string" ? target.content : "";
+		const closeTag = "</turn_context>";
+		const closeIdx = existing.indexOf(closeTag);
+		if (closeIdx >= 0) {
+			copy[lastUserIdx] = {
+				...target,
+				content: `${existing.slice(0, closeIdx)}\n${trimmed}\n${existing.slice(closeIdx)}`,
+			};
+		} else {
+			copy[lastUserIdx] = {
+				...target,
+				content: existing.trim()
+					? `<turn_context>\n${trimmed}\n</turn_context>\n\n${existing}`
+					: `<turn_context>\n${trimmed}\n</turn_context>`,
+			};
+		}
+	}
 	return copy;
 }
 
@@ -706,7 +756,7 @@ function hasRecordedUndoableMutation(
 		if (
 			canonical === "update_tooth_status" ||
 			canonical === "record_treatment" ||
-			canonical === "book_appointment" ||
+			canonical === "create_appointment" ||
 			canonical === "update_appointment_status_or_reschedule" ||
 			canonical === "create_invoice_draft" ||
 			rec?.undoRecorded === true ||
@@ -743,6 +793,10 @@ function safeParseArgsObject(raw: string | undefined): Record<string, unknown> {
 		const parsed: unknown = JSON.parse(raw);
 		return isPlainRecord(parsed) ? parsed : {};
 	} catch (err: unknown) {
+		const repaired = repairJsonString(raw);
+		if (repaired.repaired && isPlainRecord(repaired.parsed)) {
+			return repaired.parsed;
+		}
 		logger.debug({ err: safeLogError(err) }, "[sessionLifecycle] Non-JSON tool args passed to concurrency classifier");
 		return {};
 	}
@@ -850,14 +904,16 @@ export async function runAgentHarness(
 		? messages.map((msg) => scrubChatMessageWithSession(privacySession, msg))
 		: messages;
 
-	// Prompt Cache Lock contract:
+	// Prompt Cache Lock contract (RT-R2-16):
 	// - history[0] is strictly byte-identical `frozenStaticPrefix` (0 dynamic fields).
-	// - Dynamic context (time/screen/patient/tooth/visit/plan/C1-C4) is placed right before
-	//   the latest user message so the entire `[staticPrefix, priorTurns...]` prefix stays cached.
+	// - Dynamic context (time/screen/patient/tooth/visit/plan/C1-C4) is embedded as a
+	//   `<turn_context>...</turn_context>` prefix inside the last `user` message (never as a
+	//   mid-array `role: "system"` message) so `[staticPrefix, ...immutablePriorTurns]` stays
+	//   100% byte-identical for KV-cache and clean user text is preserved in PG18 history.
 	const leadingSystemCount = 1;
 	let history: AgentRouterChatMessage[] = [
 		{ role: "system", content: frozenStaticPrefix },
-		...insertDynamicContextBeforeLastUser(effectiveMessages, effectiveDynamicPrompt),
+		...injectDynamicContextIntoLastUser(effectiveMessages, effectiveDynamicPrompt),
 	];
 
 	let hasCompacted = false;
@@ -1207,29 +1263,10 @@ export async function runAgentHarness(
 					(m) => typeof m.content === "string" && m.content.includes("[Смена устройства:"),
 				);
 				if (!alreadyHasNote) {
-					const headStatic = sanitizedHistory[0];
-					const tailRest = sanitizedHistory.slice(1);
-					// Append switch note to the last system message before the final user message, or insert before final user
-					let lastUserIdx = -1;
-					for (let i = tailRest.length - 1; i >= 0; i--) {
-						if (tailRest[i]?.role === "user") {
-							lastUserIdx = i;
-							break;
-						}
-					}
-					if (lastUserIdx > 0 && tailRest[lastUserIdx - 1]?.role === "system") {
-						const prevSys = tailRest[lastUserIdx - 1];
-						if (prevSys) {
-							tailRest[lastUserIdx - 1] = {
-								...prevSys,
-								content: `${typeof prevSys.content === "string" ? prevSys.content : ""}\n\n${switchNote}`.trim(),
-							};
-						}
-					} else {
-						const insertAt = lastUserIdx >= 0 ? lastUserIdx : tailRest.length;
-						tailRest.splice(insertAt, 0, { role: "system", content: switchNote });
-					}
-					sanitizedHistory = headStatic ? [headStatic, ...tailRest] : tailRest;
+					sanitizedHistory = appendNoteToLastUserTurnContext(
+						sanitizedHistory,
+						switchNote,
+					);
 				}
 			}
 
@@ -1258,6 +1295,7 @@ export async function runAgentHarness(
 				isByok: routing.tier === "custom_byok",
 				organizationId: effectiveToolContext.organizationId,
 				userId: effectiveToolContext.doctorId,
+				...(params.sessionId !== undefined ? { sessionId: params.sessionId } : {}),
 				feature: "agent_copilot",
 				knownPiiNames: params.knownPiiNames,
 				...(effectiveTurnTools
@@ -1393,21 +1431,23 @@ export async function runAgentHarness(
 				streamDsmlLeaked ||
 				dsmlLeakCheck.leaked;
 
-			// Honest retry once on malformed native tool call / leaked DSML markup
-			if (isMalformedNativeTool && !malformedNativeRetried && iteration < maxIterations) {
+			// Honest retry once on malformed native tool call / leaked DSML markup without burning user iteration budget
+			if (isMalformedNativeTool && !malformedNativeRetried) {
 				malformedNativeRetried = true;
+				iteration = Math.max(0, iteration - 1);
 				history.push({
-					role: "system",
+					role: "user",
 					content:
-						"Предыдущий ответ содержал некорректную внутреннюю разметку вызова инструмента. Повтори корректный вызов инструмента либо дай короткий ясный отчёт на русском языке без служебных тегов.",
+						"[Корректировка ответа] Предыдущий ответ содержал некорректную внутреннюю разметку вызова инструмента. Повтори корректный вызов инструмента либо дай короткий ясный отчёт на русском языке без служебных тегов.",
 				});
 				continue;
 			}
 
 			// CASE 1: Model returned text without tool calls -> Final Answer reached
 			if (!toolCalls || toolCalls.length === 0) {
-				if (rawFinishReason === "length" && !lengthRetried && iteration < maxIterations) {
+				if (rawFinishReason === "length" && !lengthRetried) {
 					lengthRetried = true;
+					iteration = Math.max(0, iteration - 1);
 					if (content && content.trim()) {
 						history.push({ role: "assistant", content });
 					}
@@ -1726,12 +1766,54 @@ export async function runAgentHarness(
 				const restoredFinal = privacySession
 					? privacySession.restoreText(finalResponseText)
 					: finalResponseText;
-				const report = buildDeterministicActionReport(recordedToolCalls, {
-					reason: "max_iterations",
-					iterations: iteration,
-					maxIterations,
-					clinicTimezone: effectiveClinicTimezone,
-				});
+				let synthesizedText = "";
+				try {
+					const synthesisMessages: AgentRouterChatMessage[] = [
+						...sanitizeMessagesForProvider(history, {
+							provider: routing.provider,
+							model: routing.model,
+							allowedToolNames,
+							runtimeMode,
+						}).messages,
+						{
+							role: "user",
+							content:
+								"Достигнут потолок шагов инструментов. Не вызывай инструменты — кратко и предметно отчитайся врачу на русском языке по выполненным действиям, найденным данным и следующим шагам.",
+						},
+					];
+					const { tools: _omitTools, tool_choice: _omitChoice, ...synthesisBaseParams } = commonChatParams;
+					const synthesisParams = {
+						...synthesisBaseParams,
+						messages: synthesisMessages,
+					};
+					const synthCompletion = isStreamingRequested
+						? await client.createStreamingChatCompletion(synthesisParams, {})
+						: await client.createChatCompletion(synthesisParams);
+					const synthMsg = synthCompletion.choices[0]?.message;
+					const synthHasToolCalls = Boolean(synthMsg?.tool_calls && synthMsg.tool_calls.length > 0);
+					if (!synthHasToolCalls && typeof synthMsg?.content === "string" && synthMsg.content.trim()) {
+						const synthLeak = detectDsmlOrMarkupToolLeak(synthMsg.content);
+						const cleanSynth = synthLeak.leaked ? synthLeak.cleanPrefix : synthMsg.content;
+						const restoredSynth = privacySession
+							? privacySession.restoreText(cleanSynth)
+							: cleanSynth;
+						synthesizedText = sanitizeClinicalAiOutput(stripReasoning(restoredSynth)).trim();
+					}
+				} catch (synthErr: unknown) {
+					logger.warn(
+						{ err: safeLogError(synthErr), iteration, maxIterations },
+						"[sessionLifecycle] Final max-iterations synthesis call failed; falling back to deterministic report",
+					);
+				}
+
+				const report = synthesizedText
+					? synthesizedText
+					: buildDeterministicActionReport(recordedToolCalls, {
+							reason: "max_iterations",
+							iterations: iteration,
+							maxIterations,
+							clinicTimezone: effectiveClinicTimezone,
+						});
 				finalResponseText = restoredFinal.trim()
 					? `${restoredFinal.trim()}\n\n${report}`
 					: report;

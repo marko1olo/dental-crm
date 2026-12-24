@@ -9,6 +9,10 @@
 
 import { and, desc, eq, isNull, or } from "drizzle-orm";
 import { z } from "zod";
+import {
+	getAllTaskTicketsFromDb,
+	setTaskTicketStatusByIdInDb,
+} from "../../../db/patientTaskTicketsQuery.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	communicationCampaigns,
@@ -41,9 +45,10 @@ const READ_ACTIONS = new Set([
 	"list_outbox_status",
 	"list_patient_imaging",
 	"list_unmatched_imaging",
+	"list_clinical_tasks",
 ]);
 
-const HARD_LOCK_ACTIONS = new Set(["queue_message", "create_campaign"]);
+const HARD_LOCK_ACTIONS = new Set(["queue_message", "create_campaign", "bind_unmatched_imaging", "delete_study"]);
 
 const CHANNEL_SCHEMA = z.enum(["phone", "sms", "whatsapp", "telegram", "email", "in_person", "vk", "max"]);
 
@@ -121,6 +126,25 @@ export const manageCommunicationsSchema = z.discriminatedUnion("action", [
 		patientId: z.string().uuid(),
 		confirmed: z.boolean().optional(),
 	}).strict(),
+	z.object({
+		action: z.literal("delete_study"),
+		studyId: z.string().uuid(),
+		reason: z.string().trim().min(2).max(400).optional(),
+		confirmed: z.boolean().optional(),
+	}).strict(),
+	z.object({
+		action: z.literal("list_clinical_tasks"),
+		patientId: z.string().uuid().optional(),
+		status: z.enum(["pending", "in_progress", "completed", "cancelled"]).optional(),
+		assignedToId: z.string().uuid().optional(),
+		limit: z.number().int().min(1).max(60).default(25),
+	}).strict(),
+	z.object({
+		action: z.literal("resolve_clinical_task"),
+		taskId: z.string().uuid(),
+		status: z.enum(["pending", "in_progress", "completed", "cancelled"]).default("completed"),
+		confirmed: z.boolean().optional(),
+	}).strict(),
 ]);
 
 export type ManageCommunicationsInput = z.infer<typeof manageCommunicationsSchema>;
@@ -131,10 +155,18 @@ export async function handleManageCommunications(
 ): Promise<unknown> {
 	const orgId = context.organizationId;
 
-	if (args.action === "list_patient_imaging" || args.action === "list_unmatched_imaging") {
+	if (
+		args.action === "list_patient_imaging" ||
+		args.action === "list_unmatched_imaging" ||
+		args.action === "list_clinical_tasks"
+	) {
 		const permDenied = checkToolPermission(context, "clinical.read");
 		if (permDenied) return permDenied;
-	} else if (args.action === "bind_unmatched_imaging") {
+	} else if (
+		args.action === "bind_unmatched_imaging" ||
+		args.action === "delete_study" ||
+		args.action === "resolve_clinical_task"
+	) {
 		const permDenied = checkToolPermission(context, "clinical.write");
 		if (permDenied) return permDenied;
 	} else if (READ_ACTIONS.has(args.action)) {
@@ -458,6 +490,79 @@ export async function handleManageCommunications(
 					patientId: pat.id,
 					study: updated,
 					message: `Снимок «${updated.title}» привязан к карте «${pat.fullName}».`,
+				};
+			});
+		}
+
+		case "delete_study": {
+			const guard = checkTwoPhaseConfirmation(
+				args.confirmed,
+				context,
+				"удаление ошибочно загруженного снимка",
+			);
+			if (guard) return guard;
+			return withTenantWriteCtx(orgId, async (tx) => {
+				const deleted = await tx
+					.delete(imagingStudies)
+					.where(
+						and(
+							eq(imagingStudies.id, args.studyId),
+							eq(imagingStudies.organizationId, orgId),
+						),
+					)
+					.returning({ id: imagingStudies.id, title: imagingStudies.title });
+				if (deleted.length === 0) {
+					return buildNotFoundOutcome("Снимок не найден в текущей клинике.");
+				}
+				return {
+					success: true,
+					deletedStudyId: args.studyId,
+					message: `Снимок «${deleted[0]?.title ?? args.studyId}» удалён.`,
+				};
+			});
+		}
+
+		case "list_clinical_tasks": {
+			return withTenantReadCtx(orgId, async (tx) => {
+				const filters: {
+					patientId?: string;
+					status?: "pending" | "in_progress" | "completed" | "cancelled";
+					assignedToId?: string;
+				} = {};
+				if (args.patientId) filters.patientId = args.patientId;
+				if (args.status) filters.status = args.status;
+				if (args.assignedToId) filters.assignedToId = args.assignedToId;
+				const tasks = await getAllTaskTicketsFromDb(orgId, filters, tx);
+				const sliced = tasks.slice(0, args.limit);
+				return {
+					success: true,
+					count: sliced.length,
+					totalCount: tasks.length,
+					tasks: sliced,
+					message: `Найдено задач клиники: ${sliced.length}.`,
+				};
+			});
+		}
+
+		case "resolve_clinical_task": {
+			const guard = checkTwoPhaseConfirmation(
+				args.confirmed,
+				context,
+				`обновление статуса задачи клиники на «${args.status}»`,
+			);
+			if (guard) return guard;
+			return withTenantWriteCtx(orgId, async (tx) => {
+				const updated = await setTaskTicketStatusByIdInDb(
+					orgId,
+					args.taskId,
+					args.status,
+					tx,
+				);
+				if (!updated) return buildNotFoundOutcome("Задача не найдена в текущей клинике.");
+				return {
+					success: true,
+					task: updated,
+					message: `Статус задачи «${updated.title}» изменён на «${updated.status}».`,
 				};
 			});
 		}

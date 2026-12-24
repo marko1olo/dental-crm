@@ -299,6 +299,23 @@ async function initializePg18Cluster({
 	}
 }
 
+function readPostmasterPid(pgDataDir) {
+	if (!pgDataDir || typeof pgDataDir !== "string") return null;
+	const pidFile = path.join(pgDataDir, "postmaster.pid");
+	if (!fs.existsSync(pidFile)) return null;
+	try {
+		const firstLine = fs.readFileSync(pidFile, "utf8").split(/\r?\n/)[0]?.trim() || "";
+		const pid = Number.parseInt(firstLine, 10);
+		return Number.isInteger(pid) && pid > 0 ? pid : null;
+	} catch (err) {
+		logger.debug("Failed to read postmaster.pid", {
+			pgDataDir,
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return null;
+	}
+}
+
 /**
  * Crash recovery guard (08N §1.4): removes orphaned `postmaster.pid` left after sudden
  * power loss ONLY when the recorded PID is dead; never touches an active PostgreSQL process.
@@ -478,6 +495,7 @@ module.exports = {
 	resolvePg18BinPaths,
 	buildHddPostgresConfigText,
 	applyHddPostgresConfig,
+	readPostmasterPid,
 	cleanupStalePostmasterPid,
 	initializePg18Cluster,
 	startPg18Cluster,

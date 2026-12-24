@@ -50,6 +50,7 @@ export interface CreateAppointmentResult {
 	readonly endTime: string;
 	readonly durationMinutes: number;
 	readonly status: string;
+	readonly undoRecorded?: boolean | undefined;
 	readonly message: string;
 }
 
@@ -90,7 +91,7 @@ export async function handleCreateAppointment(args: CreateAppointmentInput, cont
 		};
 	}
 
-	const { created, tz } = await withToolTenantDb(context, async (tx) => {
+	const { created, tz, undoRecorded } = await withToolTenantDb(context, async (tx) => {
 		const resolvedTz = resolveValidIanaTimeZone(
 			context.clinicTimezone ?? (await clinicTimeZone(orgId, tx)),
 		);
@@ -108,6 +109,7 @@ export async function handleCreateAppointment(args: CreateAppointmentInput, cont
 			},
 			tx,
 		);
+		let recordedUndo = false;
 		const effectiveDoctorId = context.doctorId || context.userId || doctorId;
 		if (context.undoBatchId && effectiveDoctorId && !context.db) {
 			const [fullAppt] = await tx
@@ -131,9 +133,10 @@ export async function handleCreateAppointment(args: CreateAppointmentInput, cont
 					beforeSnapshot: null,
 					afterSnapshot: projectAppointmentSnapshot(fullAppt),
 				});
+				recordedUndo = true;
 			}
 		}
-		return { created: row, tz: resolvedTz };
+		return { created: row, tz: resolvedTz, undoRecorded: recordedUndo };
 	});
 
 	return {
@@ -145,6 +148,7 @@ export async function handleCreateAppointment(args: CreateAppointmentInput, cont
 		endTime: end.toISOString(),
 		durationMinutes: duration,
 		status: "planned",
+		...(undoRecorded ? { undoRecorded: true } : {}),
 		message: `Запись добавлена в расписание клиники на ${formatInClinicTz(start, tz)} (${tz}).`,
 	};
 }

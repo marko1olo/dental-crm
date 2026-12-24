@@ -20,6 +20,7 @@ const {
 const {
 	ensureTargetDatabaseExists,
 	initializePg18Cluster,
+	readPostmasterPid,
 	resolvePg18BinPaths,
 	startPg18Cluster,
 	stopPg18Cluster,
@@ -344,6 +345,12 @@ async function ensureManagedApiStarted(options = {}, ctx) {
 	const defaultCapturesDir =
 		baseEnv.DENTE_CAPTURES_DIR ||
 		(options.userDataDir ? path.join(options.userDataDir, "captures") : path.join(os.tmpdir(), "dente-captures"));
+	const pgDataDirForPid =
+		options.pgDataDir ||
+		ctx.supervisorState.pgDataDir ||
+		ctx.supervisorState.managedPg?.pgDataDir ||
+		(options.userDataDir ? path.join(options.userDataDir, "pgdata") : null);
+	const pgPostmasterPid = pgDataDirForPid ? readPostmasterPid(pgDataDirForPid) : null;
 	const childEnv = {
 		...baseEnv,
 		ELECTRON_RUN_AS_NODE: "1",
@@ -354,6 +361,8 @@ async function ensureManagedApiStarted(options = {}, ctx) {
 		API_PORT: String(apiPort),
 		DENTE_PG_HOST: pgHost,
 		DENTE_PG_PORT: String(pgPort),
+		DENTE_ELECTRON_PID: String(process.pid),
+		...(pgPostmasterPid ? { DENTE_PG_PID: String(pgPostmasterPid) } : {}),
 		DENTE_HDD_MODE: process.env.DENTE_HDD_MODE || "1",
 		DENTE_DESKTOP_ATTESTATION_SECRET: desktopAttestationSecret,
 		...(hwAgentBaseUrl ? { DENTE_HW_AGENT_URL: hwAgentBaseUrl } : {}),

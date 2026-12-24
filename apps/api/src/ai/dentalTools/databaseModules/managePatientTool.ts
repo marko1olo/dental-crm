@@ -4,15 +4,17 @@
  * Reuses `mergePatients` (`patientMergeExecutor.ts`) and PG18 tables with strict tenant isolation.
  */
 
-import { and, desc, eq, ilike, ne, or } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import {
 	appointmentWaitlists,
 	crmLeads,
 	familyGroups,
+	patientInvoices,
 	patientRecalls,
 	patientRelationships,
 	patients,
+	visits,
 } from "../../../db/schema.js";
 import { mergePatients } from "../../../services/patients/patientMergeModules/patientMergeExecutor.js";
 import {
@@ -42,7 +44,7 @@ const READ_ACTIONS = new Set([
 	"list_leads",
 ]);
 
-const HARD_LOCK_ACTIONS = new Set(["merge_duplicates"]);
+const HARD_LOCK_ACTIONS = new Set(["merge_duplicates", "delete_draft", "bulk_assign_leads"]);
 
 export const managePatientSchema = z.discriminatedUnion("action", [
 	z.object({
@@ -149,6 +151,18 @@ export const managePatientSchema = z.discriminatedUnion("action", [
 		leadId: z.string().uuid(),
 		confirmed: z.boolean().optional(),
 	}).strict(),
+	z.object({
+		action: z.literal("delete_draft"),
+		patientId: z.string().uuid(),
+		confirmed: z.boolean().optional(),
+	}).strict(),
+	z.object({
+		action: z.literal("bulk_assign_leads"),
+		leadIds: z.array(z.string().uuid()).min(1).max(100),
+		assigneeId: z.string().uuid(),
+		stage: z.enum(["new", "contacted", "consult_booked", "converted", "lost"]).optional(),
+		confirmed: z.boolean().optional(),
+	}).strict(),
 ]);
 
 export type ManagePatientInput = z.infer<typeof managePatientSchema>;
@@ -173,7 +187,8 @@ export async function handleManagePatient(
 		args.action === "list_leads" ||
 		args.action === "create_lead" ||
 		args.action === "update_lead_status" ||
-		args.action === "convert_lead";
+		args.action === "convert_lead" ||
+		args.action === "bulk_assign_leads";
 	if (isLeadAction && isSoloDoctorMode(context)) {
 		return buildSoloHiddenOutcome("Обращения и воронка заявок");
 	}
@@ -803,6 +818,78 @@ export async function handleManagePatient(
 					leadId: lead.id,
 					patientName: patient.fullName,
 					message: `Обращение конвертировано в карточку пациента «${patient.fullName}».`,
+				};
+			});
+		}
+
+		case "delete_draft": {
+			const guard = checkTwoPhaseConfirmation(
+				args.confirmed,
+				context,
+				"удаление ошибочного черновика карточки пациента",
+			);
+			if (guard) return guard;
+			return withToolTenantDb(context, async (tx) => {
+				const [pat] = await tx
+					.select({ id: patients.id, fullName: patients.fullName })
+					.from(patients)
+					.where(and(eq(patients.id, args.patientId), eq(patients.organizationId, orgId)))
+					.limit(1);
+				if (!pat) return buildNotFoundOutcome("Пациент не найден в текущей клинике.");
+				const [hasVisit] = await tx
+					.select({ id: visits.id })
+					.from(visits)
+					.where(and(eq(visits.patientId, pat.id), eq(visits.organizationId, orgId)))
+					.limit(1);
+				if (hasVisit) {
+					return buildConflictOutcome("Нельзя удалить карту с историей визитов — используйте архивацию.");
+				}
+				const [hasInvoice] = await tx
+					.select({ id: patientInvoices.id })
+					.from(patientInvoices)
+					.where(and(eq(patientInvoices.patientId, pat.id), eq(patientInvoices.organizationId, orgId)))
+					.limit(1);
+				if (hasInvoice) {
+					return buildConflictOutcome("Нельзя удалить карту с выставленными счетами — используйте архивацию.");
+				}
+				await tx
+					.delete(patients)
+					.where(and(eq(patients.id, pat.id), eq(patients.organizationId, orgId)));
+				return {
+					success: true,
+					deletedPatientId: pat.id,
+					message: `Черновик карточки пациента «${pat.fullName}» удалён.`,
+				};
+			});
+		}
+
+		case "bulk_assign_leads": {
+			const guard = checkTwoPhaseConfirmation(
+				args.confirmed,
+				context,
+				`массовое распределение обращений (${args.leadIds.length} шт.)`,
+			);
+			if (guard) return guard;
+			return withToolTenantDb(context, async (tx) => {
+				const updated = await tx
+					.update(crmLeads)
+					.set({
+						assignedDoctorId: args.assigneeId,
+						...(args.stage ? { status: args.stage, stageEnteredAt: new Date() } : {}),
+					})
+					.where(
+						and(
+							eq(crmLeads.organizationId, orgId),
+							inArray(crmLeads.id, args.leadIds),
+						),
+					)
+					.returning({ id: crmLeads.id, status: crmLeads.status });
+				return {
+					success: true,
+					updatedCount: updated.length,
+					assigneeId: args.assigneeId,
+					leadIds: updated.map((u) => u.id),
+					message: `Обращений распределено ответственному: ${updated.length}.`,
 				};
 			});
 		}

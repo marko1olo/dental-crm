@@ -17,6 +17,7 @@ import { settleRefundedPaymentsForPatient } from "../../../documents/refundSettl
 import { clinicalDocKinds } from "../../../routes/documents/query.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
 import {
+	documentTemplateCategories,
 	documentTemplates,
 	generatedDocuments,
 	patients,
@@ -134,6 +135,16 @@ export const manageDocumentsConsentsSchema = z.discriminatedUnion("action", [
 			shadeVita: z.string().trim().max(24).optional(),
 		}).strict()).min(1).max(30),
 		notes: z.string().max(1000).optional(),
+		confirmed: z.boolean().optional(),
+	}).strict(),
+	z.object({
+		action: z.literal("upsert_template"),
+		templateId: z.string().uuid().optional(),
+		name: z.string().trim().min(2).max(200),
+		systemAlias: z.string().trim().min(2).max(80).optional(),
+		type: z.enum(["common", "special"]).default("common"),
+		contentHtml: z.string().min(1).max(60_000),
+		categoryId: z.number().int().min(1).optional(),
 		confirmed: z.boolean().optional(),
 	}).strict(),
 ]);
@@ -528,6 +539,83 @@ export async function handleManageDocumentsConsents(
 					kind: voidedDoc.kind,
 					reason: args.reason,
 					message: `Документ «${voidedDoc.title}» аннулирован.`,
+				};
+			});
+		}
+
+		case "upsert_template": {
+			const guard = checkTwoPhaseConfirmation(
+				args.confirmed,
+				context,
+				`сохранение шаблона документа «${args.name}»`,
+			);
+			if (guard) return guard;
+			return withToolTenantDb(context, async (tx) => {
+				if (args.templateId) {
+					const [updated] = await tx
+						.update(documentTemplates)
+						.set({
+							name: args.name,
+							...(args.systemAlias ? { systemAlias: args.systemAlias } : {}),
+							type: args.type,
+							contentHtml: args.contentHtml,
+							updatedAt: new Date(),
+						})
+						.where(
+							and(
+								eq(documentTemplates.id, args.templateId),
+								eq(documentTemplates.organizationId, orgId),
+							),
+						)
+						.returning({
+							id: documentTemplates.id,
+							name: documentTemplates.name,
+							systemAlias: documentTemplates.systemAlias,
+							type: documentTemplates.type,
+						});
+					if (!updated) {
+						return buildNotFoundOutcome("Пользовательский шаблон документа не найден в текущей клинике.");
+					}
+					return {
+						success: true,
+						operation: "updated",
+						template: updated,
+						message: `Шаблон документа «${updated.name}» обновлён.`,
+					};
+				}
+
+				let resolvedCategoryId = args.categoryId;
+				if (!resolvedCategoryId) {
+					const [cat] = await tx
+						.select({ id: documentTemplateCategories.id })
+						.from(documentTemplateCategories)
+						.limit(1);
+					resolvedCategoryId = cat?.id ?? 1;
+				}
+				const alias =
+					args.systemAlias ??
+					`custom_${randomUUID().slice(0, 8)}`;
+				const [created] = await tx
+					.insert(documentTemplates)
+					.values({
+						organizationId: orgId,
+						categoryId: resolvedCategoryId,
+						name: args.name,
+						systemAlias: alias,
+						type: args.type,
+						contentHtml: args.contentHtml,
+					})
+					.returning({
+						id: documentTemplates.id,
+						name: documentTemplates.name,
+						systemAlias: documentTemplates.systemAlias,
+						type: documentTemplates.type,
+					});
+				return {
+					success: true,
+					operation: "created",
+					template: created,
+					message: `Шаблон документа «${args.name}» создан.`,
 				};
 			});
 		}

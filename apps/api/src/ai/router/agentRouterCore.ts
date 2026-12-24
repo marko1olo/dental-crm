@@ -62,7 +62,11 @@ import {
 const logger = createApiLogger("aiAgentRouterCore");
 import {
 	buildChatPayload,
+	getCloptimaBaseUrl,
+	getModularBaseUrl,
+	isCloptimaModel,
 	isGeminiModel,
+	isModularModel,
 	resolveEffectiveKeys,
 	resolveRequestEndpoint,
 } from "./modelAdapters.js";
@@ -378,7 +382,14 @@ export class AgentRouterClient {
 			);
 		}
 
-		let effectiveBaseUrl = params.baseUrl || this.baseUrl;
+		const normalizedProvider = (params.provider ?? "").trim().toLowerCase();
+		let effectiveBaseUrl =
+			params.baseUrl ||
+			(normalizedProvider === "modular" || (!normalizedProvider && isModularModel(targetModel))
+				? getModularBaseUrl()
+				: normalizedProvider === "cloptima" || (!normalizedProvider && isCloptimaModel(targetModel))
+					? getCloptimaBaseUrl()
+					: this.baseUrl);
 		const rfProviderKind = normalizeRfOrLocalChatProvider(
 			params.provider,
 			targetModel,
@@ -471,7 +482,10 @@ export class AgentRouterClient {
 				key = effectiveKeys[0] ?? "ollama";
 			} else {
 				try {
-					const selected = this.keyPool.selectNextKey(effectiveKeys);
+					const selected = this.keyPool.selectNextKey(
+						effectiveKeys,
+						params.sessionId,
+					);
 					key = selected.key;
 				} catch (err) {
 					if (err instanceof AgentRouterAllKeysExhaustedError) {
@@ -543,7 +557,10 @@ export class AgentRouterClient {
 					effectiveBaseUrl,
 					key,
 					false,
-					useSealedRelay || Boolean(params.baseUrl),
+					useSealedRelay ||
+						Boolean(params.baseUrl) ||
+						normalizedProvider === "modular" ||
+						normalizedProvider === "cloptima",
 				);
 				const response = await outboundCircuitBreakerRegistry.execute(
 					resolveLlmCircuitKey(endpoint.url),
@@ -561,6 +578,9 @@ export class AgentRouterClient {
 								signal: linkedSignal,
 								extraHeaders: {
 									Accept: endpoint.headers.Accept ?? "application/json",
+									...(params.sessionId
+										? { "X-Dente-Session-Id": params.sessionId }
+										: {}),
 								},
 							});
 							return sealedRes.response;
@@ -644,12 +664,30 @@ export class AgentRouterClient {
 					endpointUrl: effectiveBaseUrl,
 				});
 
-				// 402 Budget pool quota exhausted: bans model, keeps API key active
+				// 402 Budget pool quota exhausted: for multi-key pools (e.g. 13 Modular keys),
+				// cool down ONLY the exhausted key for 24h and fail over to the next healthy key.
 				if (
 					status === 402 ||
 					lowerErr.includes("budget pool") ||
 					lowerErr.includes("quota has been exhausted")
 				) {
+					if (!params.apiKey && !useSealedRelay && effectiveKeys.length > 1) {
+						this.keyPool.noteKeyFailure(
+							key,
+							24 * 3600_000,
+							"HTTP 402 bucket exhausted",
+						);
+						logger.warn(
+							{
+								targetModel,
+								maskedKey: maskApiKey(key),
+								poolSize: effectiveKeys.length,
+							},
+							"Key bucket exhausted (HTTP 402) in multi-key pool; placing key on 24h cooldown and failing over.",
+						);
+						errors.push(`Key ${maskApiKey(key)}: HTTP 402 bucket exhausted`);
+						continue;
+					}
 					const banDurationSec = Math.floor(MODEL_OVERLOAD_COOLDOWN_MS / 1000);
 					this.banModel(targetModel, banDurationSec);
 					logger.warn(
@@ -792,7 +830,14 @@ export class AgentRouterClient {
 			throw err;
 		}
 
-		let effectiveBaseUrl = params.baseUrl || this.baseUrl;
+		const normalizedProvider = (params.provider ?? "").trim().toLowerCase();
+		let effectiveBaseUrl =
+			params.baseUrl ||
+			(normalizedProvider === "modular" || (!normalizedProvider && isModularModel(targetModel))
+				? getModularBaseUrl()
+				: normalizedProvider === "cloptima" || (!normalizedProvider && isCloptimaModel(targetModel))
+					? getCloptimaBaseUrl()
+					: this.baseUrl);
 		const rfProviderKind = normalizeRfOrLocalChatProvider(
 			params.provider,
 			targetModel,
@@ -887,7 +932,10 @@ export class AgentRouterClient {
 				key = effectiveKeys[0] ?? "ollama";
 			} else {
 				try {
-					const selected = this.keyPool.selectNextKey(effectiveKeys);
+					const selected = this.keyPool.selectNextKey(
+						effectiveKeys,
+						params.sessionId,
+					);
 					key = selected.key;
 				} catch (err) {
 					if (err instanceof AgentRouterAllKeysExhaustedError) {
@@ -1013,7 +1061,10 @@ export class AgentRouterClient {
 					effectiveBaseUrl,
 					key,
 					true,
-					useSealedRelay || Boolean(params.baseUrl),
+					useSealedRelay ||
+						Boolean(params.baseUrl) ||
+						normalizedProvider === "modular" ||
+						normalizedProvider === "cloptima",
 				);
 				const response = await outboundCircuitBreakerRegistry.execute(
 					resolveLlmCircuitKey(endpoint.url),
@@ -1031,6 +1082,9 @@ export class AgentRouterClient {
 								signal: linkedSignal,
 								extraHeaders: {
 									Accept: endpoint.headers.Accept ?? "text/event-stream",
+									...(params.sessionId
+										? { "X-Dente-Session-Id": params.sessionId }
+										: {}),
 								},
 							});
 							return sealedRes.response;
@@ -1082,6 +1136,23 @@ export class AgentRouterClient {
 						lowerErr.includes("budget pool") ||
 						lowerErr.includes("quota has been exhausted")
 					) {
+						if (!params.apiKey && !useSealedRelay && effectiveKeys.length > 1) {
+							this.keyPool.noteKeyFailure(
+								key,
+								24 * 3600_000,
+								"HTTP 402 bucket exhausted",
+							);
+							logger.warn(
+								{
+									targetModel,
+									maskedKey: maskApiKey(key),
+									poolSize: effectiveKeys.length,
+								},
+								"Streaming key bucket exhausted (HTTP 402) in multi-key pool; placing key on 24h cooldown and failing over.",
+							);
+							errors.push(`Key ${maskApiKey(key)}: HTTP 402 bucket exhausted`);
+							continue;
+						}
 						const banDurationSec = Math.floor(
 							MODEL_OVERLOAD_COOLDOWN_MS / 1000,
 						);

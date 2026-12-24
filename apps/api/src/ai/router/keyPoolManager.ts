@@ -59,11 +59,9 @@ export function parseApiKeys(envValue?: string | null): string[] {
  * Parse comma-separated list of all known server API key environment variables.
  */
 export function parseAllConfiguredApiKeys(): string[] {
+	// Strictly exclude MODULAR_API_KEYS (sk-mod-*) and CLOPTIMA_API_KEYS (clop_vk_*)
+	// from the shared fallback pool so keys of different providers are never mixed.
 	const rawEnvSources = [
-		process.env.MODULAR_API_KEYS,
-		process.env.MODULAR_API_KEY,
-		process.env.CLOPTIMA_API_KEYS,
-		process.env.CLOPTIMA_API_KEY,
 		process.env.AGENTROUTER_API_KEYS,
 		process.env.AGENTROUTER_API_KEY,
 		process.env.GOOGLE_API_KEYS,
@@ -86,6 +84,15 @@ export function parseAllConfiguredApiKeys(): string[] {
 	return collected.length > 0 ? collected : [...DEFAULT_AGENTROUTER_KEYS];
 }
 
+function fnv1aHash32(input: string): number {
+	let hash = 0x811c9dc5;
+	for (let i = 0; i < input.length; i++) {
+		hash ^= input.charCodeAt(i);
+		hash = Math.imul(hash, 0x01000193);
+	}
+	return hash >>> 0;
+}
+
 export class KeyPoolManager {
 	private readonly apiKeys: string[];
 	private readonly keyCooldowns = new BoundedTtlMap<string, number>({
@@ -99,6 +106,10 @@ export class KeyPoolManager {
 	private readonly modelBans = new BoundedTtlMap<string, number>({
 		maxEntries: 500,
 		ttlMs: 24 * 60 * 60_000,
+	});
+	private readonly sessionKeyBindings = new BoundedTtlMap<string, string>({
+		maxEntries: 5000,
+		ttlMs: 4 * 60 * 60_000,
 	});
 	private roundRobinIndex = 0;
 
@@ -114,6 +125,7 @@ export class KeyPoolManager {
 		this.keyCooldowns.clear();
 		this.keyFailures.clear();
 		this.modelBans.clear();
+		this.sessionKeyBindings.clear();
 		this.roundRobinIndex = 0;
 	}
 
@@ -153,7 +165,10 @@ export class KeyPoolManager {
 		}));
 	}
 
-	selectNextKey(candidateKeys?: readonly string[]): { key: string; isFallback: boolean } {
+	selectNextKey(
+		candidateKeys?: readonly string[],
+		sessionId?: string | undefined,
+	): { key: string; isFallback: boolean } {
 		const now = Date.now();
 		const pool =
 			candidateKeys && candidateKeys.length > 0 ? candidateKeys : this.apiKeys;
@@ -162,15 +177,56 @@ export class KeyPoolManager {
 			throw new Error("AgentRouter key pool is empty. No API keys configured.");
 		}
 
-		// Try to find available key starting from roundRobinIndex
-		for (let i = 0; i < total; i++) {
-			const idx = (this.roundRobinIndex + i) % total;
-			const candidate = pool[idx];
-			if (!candidate) continue;
-			const cd = this.keyCooldowns.get(candidate) || 0;
-			if (now >= cd) {
-				this.roundRobinIndex = (idx + 1) % total;
-				return { key: candidate, isFallback: false };
+		const normalizedSessionId = sessionId?.trim();
+		if (normalizedSessionId) {
+			const poolFingerprint = fnv1aHash32(pool.join("\0")).toString(36);
+			const bindingKey = `${normalizedSessionId}::${poolFingerprint}`;
+			const boundKey = this.sessionKeyBindings.get(bindingKey);
+
+			if (boundKey) {
+				const boundIdx = pool.indexOf(boundKey);
+				if (boundIdx !== -1) {
+					const cd = this.keyCooldowns.get(boundKey) || 0;
+					if (now >= cd) {
+						return { key: boundKey, isFallback: false };
+					}
+					// Bound key entered cooldown (429/402/5xx/401) -> sticky failover to next healthy key
+					for (let offset = 1; offset < total; offset++) {
+						const idx = (boundIdx + offset) % total;
+						const candidate = pool[idx];
+						if (!candidate) continue;
+						const candCd = this.keyCooldowns.get(candidate) || 0;
+						if (now >= candCd) {
+							this.sessionKeyBindings.set(bindingKey, candidate);
+							return { key: candidate, isFallback: false };
+						}
+					}
+				}
+			}
+
+			// First turn for this sessionId (or pool changed): deterministic hash assignment for KV-cache affinity
+			const startIdx = fnv1aHash32(normalizedSessionId) % total;
+			for (let i = 0; i < total; i++) {
+				const idx = (startIdx + i) % total;
+				const candidate = pool[idx];
+				if (!candidate) continue;
+				const cd = this.keyCooldowns.get(candidate) || 0;
+				if (now >= cd) {
+					this.sessionKeyBindings.set(bindingKey, candidate);
+					return { key: candidate, isFallback: false };
+				}
+			}
+		} else {
+			// Stateless round-robin when sessionId is not supplied
+			for (let i = 0; i < total; i++) {
+				const idx = (this.roundRobinIndex + i) % total;
+				const candidate = pool[idx];
+				if (!candidate) continue;
+				const cd = this.keyCooldowns.get(candidate) || 0;
+				if (now >= cd) {
+					this.roundRobinIndex = (idx + 1) % total;
+					return { key: candidate, isFallback: false };
+				}
 			}
 		}
 

@@ -163,7 +163,7 @@ describe("Horizon V2.9-E Live Mines & Fiscal/M5-Prep (6G PG18 Suite)", () => {
 			);
 		}
 
-		// Balanced mode must also require confirmation for destructive tool even when allowLocalExecution=true
+		// Balanced mode must also require confirmation for destructive & local-file tools even when allowLocalExecution=true
 		const balancedWithLocal = new ToolDispatcher(
 			{
 				organizationId: ORG_ID,
@@ -175,15 +175,24 @@ describe("Horizon V2.9-E Live Mines & Fiscal/M5-Prep (6G PG18 Suite)", () => {
 			undefined,
 			"balanced",
 		);
-		const toothRes = await balancedWithLocal.dispatchToolCall({
-			id: "call-tooth-balanced",
+		const extractedRes = await balancedWithLocal.dispatchToolCall({
+			id: "call-tooth-extracted-balanced",
 			type: "function",
 			function: {
 				name: "update_tooth_status",
-				arguments: JSON.stringify({ toothNumber: 36, state: "caries" }),
+				arguments: JSON.stringify({ toothNumber: 36, state: "extracted" }),
 			},
 		});
-		assert.equal(toothRes.isConfirmationRequired, true);
+		assert.equal(extractedRes.isConfirmationRequired, true);
+		const localWriteRes = await balancedWithLocal.dispatchToolCall({
+			id: "call-write-local-balanced",
+			type: "function",
+			function: {
+				name: "write_clinical_file",
+				arguments: JSON.stringify({ targetFile: "C:\\Clinic\\test.txt", content: "ok" }),
+			},
+		});
+		assert.equal(localWriteRes.isConfirmationRequired, true);
 	});
 
 	it("2. MINE-07 & MINE-08: fail-closed orgId=null, budget=0, BYOK 402 without fallback, model pricing & TOCTOU", async () => {

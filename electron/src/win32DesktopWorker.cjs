@@ -11,22 +11,27 @@
  * - DPI-aware screen capture (`CopyFromScreen`) fallback for headless/non-Electron contexts
  */
 
+const crypto = require("node:crypto");
 const { EventEmitter } = require("node:events");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const readline = require("node:readline");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 const { sharedProcessJobGuard } = require("./processJobObjectGuard.cjs");
 
 const logger = createDesktopLogger("Win32DesktopWorker");
 
-const DEFAULT_REQUEST_TIMEOUT_MS = 12_000;
+const DEFAULT_REQUEST_TIMEOUT_MS = 25_000;
 const MAX_RESTARTS_IN_WINDOW = 3;
 const RESTART_WINDOW_MS = 30_000;
 
 const WIN32_WORKER_SCRIPT = [
 	"$ErrorActionPreference = 'Stop'",
-	"[Console]::InputEncoding = [System.Text.Encoding]::UTF8",
-	"[Console]::OutputEncoding = [System.Text.Encoding]::UTF8",
-	"$OutputEncoding = [System.Text.Encoding]::UTF8",
+	"$utf8NoBom = New-Object System.Text.UTF8Encoding($false)",
+	"[Console]::InputEncoding = $utf8NoBom",
+	"[Console]::OutputEncoding = $utf8NoBom",
+	"$OutputEncoding = $utf8NoBom",
 	"Add-Type -AssemblyName System.Drawing,System.Windows.Forms,UIAutomationClient,UIAutomationTypes",
 	"$cs = @'",
 	"using System;",
@@ -129,7 +134,9 @@ const WIN32_WORKER_SCRIPT = [
 	"}",
 	"function Convert-El($el) {",
 	"  $c = $el.Current; $r = $c.BoundingRectangle",
-	"  return @{ name = $c.Name; automationId = $c.AutomationId; controlType = $c.ControlType.ProgrammaticName; className = $c.ClassName; isEnabled = $c.IsEnabled; rect = @{ x = [int]$r.X; y = [int]$r.Y; width = [int]$r.Width; height = [int]$r.Height } }",
+	"  $invalidRect = $r.IsEmpty -or [double]::IsInfinity($r.X) -or [double]::IsInfinity($r.Y) -or [double]::IsInfinity($r.Width) -or [double]::IsInfinity($r.Height) -or [double]::IsNaN($r.X) -or [double]::IsNaN($r.Y) -or [double]::IsNaN($r.Width) -or [double]::IsNaN($r.Height)",
+	"  $rectObj = if ($invalidRect) { @{ x = 0; y = 0; width = 0; height = 0 } } else { @{ x = [int][Math]::Round($r.X); y = [int][Math]::Round($r.Y); width = [int][Math]::Round($r.Width); height = [int][Math]::Round($r.Height) } }",
+	"  return @{ name = $c.Name; automationId = $c.AutomationId; controlType = $c.ControlType.ProgrammaticName; className = $c.ClassName; isEnabled = $c.IsEnabled; offscreen = [bool]$invalidRect; rect = $rectObj }",
 	"}",
 	"function Walk-Tree($el, [int]$depth, [int]$maxDepth, [ref]$count, [int]$maxNodes) {",
 	"  if ($null -eq $el -or $count.Value -ge $maxNodes) { return $null }",
@@ -177,7 +184,7 @@ const WIN32_WORKER_SCRIPT = [
 	"    'windows.move_resize' { return @{ ok = [DenteWin32]::MoveWindow([IntPtr][int64]$p.hwnd, [int]$p.x, [int]$p.y, [int]$p.width, [int]$p.height, $true) } }",
 	"    'windows.close' { return @{ ok = [DenteWin32]::PostMessageW([IntPtr][int64]$p.hwnd, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) } }",
 	"    'clipboard.read_text' { return @{ text = [System.Windows.Forms.Clipboard]::GetText() } }",
-	"    'clipboard.write_text' { [System.Windows.Forms.Clipboard]::SetText([string]$p.text); return @{ written = $true } }",
+	"    'clipboard.write_text' { $txt = if ($null -eq $p.text) { '' } else { [string]$p.text }; if ([string]::IsNullOrEmpty($txt)) { [System.Windows.Forms.Clipboard]::Clear() } else { [System.Windows.Forms.Clipboard]::SetText($txt) }; return @{ written = $true; cleared = [string]::IsNullOrEmpty($txt) } }",
 	"    'input.mouse_move' { [DenteWin32]::SetCursorPos([int]$p.x, [int]$p.y) | Out-Null; return @{ x = [int]$p.x; y = [int]$p.y } }",
 	"    'input.mouse_click' {",
 	"      if ($null -ne $p.x -and $null -ne $p.y) { [DenteWin32]::SetCursorPos([int]$p.x, [int]$p.y) | Out-Null }",
@@ -227,7 +234,8 @@ const WIN32_WORKER_SCRIPT = [
 	"      $el = $els[0]; $invObj = $null",
 	"      if ($el.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$invObj)) { $invObj.Invoke(); return @{ found = $true; method = 'invoke'; element = (Convert-El $el) } }",
 	"      $r = $el.Current.BoundingRectangle",
-	"      $cx = [int]($r.X + $r.Width / 2); $cy = [int]($r.Y + $r.Height / 2)",
+	"      if ($r.IsEmpty -or [double]::IsInfinity($r.X) -or [double]::IsInfinity($r.Y) -or [double]::IsInfinity($r.Width) -or [double]::IsInfinity($r.Height) -or [double]::IsNaN($r.X) -or [double]::IsNaN($r.Y) -or [double]::IsNaN($r.Width) -or [double]::IsNaN($r.Height) -or $r.Width -le 0 -or $r.Height -le 0) { return @{ found = $true; ok = $false; offscreen = $true; error = 'UI element has empty or offscreen bounding rectangle' } }",
+	"      $cx = [int][Math]::Round($r.X + $r.Width / 2); $cy = [int][Math]::Round($r.Y + $r.Height / 2)",
 	"      [DenteWin32]::SetCursorPos($cx, $cy) | Out-Null; [DenteWin32]::MouseBtn(0x0002, 0); [DenteWin32]::MouseBtn(0x0004, 0)",
 	"      return @{ found = $true; method = 'mouse_click'; x = $cx; y = $cy; element = (Convert-El $el) }",
 	"    }",
@@ -249,7 +257,7 @@ const WIN32_WORKER_SCRIPT = [
 	"      $screens = [System.Windows.Forms.Screen]::AllScreens",
 	"      $idx = if ($null -ne $p.screenIndex) { [Math]::Max(0, [Math]::Min($screens.Length - 1, [int]$p.screenIndex)) } else { 0 }",
 	"      $b = $screens[$idx].Bounds",
-	"      if ($p.roi) { $rect = New-Object System.Drawing.Rectangle([int]$p.roi.x, [int]$p.roi.y, [int]$p.roi.width, [int]$p.roi.height) } else { $rect = $b }",
+	"      if ($p.roi) { $rect = New-Object System.Drawing.Rectangle(($b.X + [int]$p.roi.x), ($b.Y + [int]$p.roi.y), [int]$p.roi.width, [int]$p.roi.height) } else { $rect = $b }",
 	"      $bmp = New-Object System.Drawing.Bitmap $rect.Width, $rect.Height",
 	"      $g = [System.Drawing.Graphics]::FromImage($bmp)",
 	"      try { $g.CopyFromScreen($rect.Location, [System.Drawing.Point]::Empty, $rect.Size); $ms = New-Object System.IO.MemoryStream; $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png); return @{ pngBase64 = [Convert]::ToBase64String($ms.ToArray()); width = $rect.Width; height = $rect.Height; screenIndex = $idx } } finally { $g.Dispose(); $bmp.Dispose() }",
@@ -257,7 +265,10 @@ const WIN32_WORKER_SCRIPT = [
 	"    default { throw \"Unknown op: $op\" }",
 	"  }",
 	"}",
-	"while ($null -ne ($line = [Console]::In.ReadLine())) {",
+	"$stdinReader = New-Object System.IO.StreamReader([Console]::OpenStandardInput(), $utf8NoBom)",
+	"$stdoutWriter = New-Object System.IO.StreamWriter([Console]::OpenStandardOutput(), $utf8NoBom)",
+	"$stdoutWriter.AutoFlush = $true",
+	"while ($null -ne ($line = $stdinReader.ReadLine())) {",
 	"  if ([string]::IsNullOrWhiteSpace($line)) { continue }",
 	"  $reqId = ''",
 	"  try {",
@@ -265,15 +276,44 @@ const WIN32_WORKER_SCRIPT = [
 	"    $reqId = [string]$req.id",
 	"    $res = Invoke-Op ([string]$req.op) $req.params",
 	"    $out = @{ id = $reqId; ok = $true; data = $res } | ConvertTo-Json -Depth 12 -Compress",
-	"    [Console]::Out.WriteLine($out)",
-	"    [Console]::Out.Flush()",
+	"    $stdoutWriter.WriteLine($out)",
 	"  } catch {",
 	"    $err = @{ id = $reqId; ok = $false; error = $_.Exception.Message } | ConvertTo-Json -Depth 4 -Compress",
-	"    [Console]::Out.WriteLine($err)",
-	"    [Console]::Out.Flush()",
+	"    $stdoutWriter.WriteLine($err)",
 	"  }",
 	"}",
 ].join("\n");
+
+function ensureWorkerScriptFile(tmpDir = os.tmpdir()) {
+	const hash = crypto
+		.createHash("sha256")
+		.update(WIN32_WORKER_SCRIPT, "utf8")
+		.digest("hex")
+		.slice(0, 16);
+	const scriptPath = path.join(tmpDir, `dente-win32-worker-${hash}.ps1`);
+	if (fs.existsSync(scriptPath)) {
+		return scriptPath;
+	}
+	const tmpPath = `${scriptPath}.tmp.${process.pid}.${Date.now()}.${crypto.randomBytes(4).toString("hex")}`;
+	// PowerShell 5.1 reads .ps1 without BOM as Windows-1251; write UTF-8 BOM atomically.
+	fs.writeFileSync(tmpPath, `\uFEFF${WIN32_WORKER_SCRIPT}`, "utf8");
+	try {
+		fs.renameSync(tmpPath, scriptPath);
+	} catch (err) {
+		try {
+			if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+		} catch (unlinkErr) {
+			logger.debug("Failed to remove temporary worker script file", {
+				tmpPath,
+				error: unlinkErr instanceof Error ? unlinkErr.message : String(unlinkErr),
+			});
+		}
+		if (!fs.existsSync(scriptPath)) {
+			throw err;
+		}
+	}
+	return scriptPath;
+}
 
 class Win32DesktopWorker extends EventEmitter {
 	constructor(options = {}) {
@@ -312,7 +352,14 @@ class Win32DesktopWorker extends EventEmitter {
 		}
 		this.restartTimestamps.push(now);
 
-		const encodedScript = Buffer.from(WIN32_WORKER_SCRIPT, "utf16le").toString("base64");
+		let scriptPath;
+		try {
+			scriptPath = ensureWorkerScriptFile();
+		} catch (err) {
+			const msg = err instanceof Error ? err.message : String(err);
+			logger.warn("Failed to materialize Win32 desktop worker script file", { error: msg });
+			return { ok: false, code: "WORKER_SCRIPT_WRITE_FAILED", error: msg };
+		}
 		let child;
 		try {
 			const opts = {
@@ -322,7 +369,7 @@ class Win32DesktopWorker extends EventEmitter {
 			};
 			child = this.jobGuard.spawnManagedProcess(
 				"powershell.exe",
-				["-NoProfile", "-NonInteractive", "-STA", "-EncodedCommand", encodedScript],
+				["-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass", "-File", scriptPath],
 				opts,
 			);
 		} catch (err) {
@@ -493,6 +540,8 @@ class Win32DesktopWorker extends EventEmitter {
 }
 
 module.exports = {
+	DEFAULT_REQUEST_TIMEOUT_MS,
 	WIN32_WORKER_SCRIPT,
+	ensureWorkerScriptFile,
 	Win32DesktopWorker,
 };

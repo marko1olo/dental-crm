@@ -101,6 +101,8 @@ export interface AgentRouterChatParams {
 	baseUrl?: string | undefined;
 	organizationId?: string | null | undefined;
 	userId?: string | null | undefined;
+	/** Stable session identifier for sticky multi-key routing and KV-cache prefix affinity. */
+	sessionId?: string | undefined;
 	feature?: string | undefined;
 	privacyMode?: "disabled" | "rf_only" | "anonymized_cloud" | undefined;
 	isByok?: boolean | undefined;

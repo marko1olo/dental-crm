@@ -378,15 +378,50 @@ describe("Harness v2: Opt-in Privacy, Frozen Core 24/25/32, HARD_LOCK, Reporting
 		});
 		assert.equal(appLaunchRes.isConfirmationRequired, false, "autoApproveExternalSoftware must bypass confirmation pause");
 
-		// crm_call direct taint check + solo_doctor block
+		// crm_call taint checks (RT-R2-09):
+		// 1) Direct handleCrmCall without confirmed -> TAINT_LOCKED
+		// 2) Via ToolDispatcher with LLM-injected confirmed:true -> stripped, isConfirmationRequired + TAINT_LOCKED
+		// 3) Direct handleCrmCall with confirmed:true (simulating human /confirm) -> passes taint guard
 		const taintSession = "harness-v2-taint-session";
 		markSessionUntrustedTainted(taintSession, "external_ocr");
 		try {
-			const taintedCall = await handleCrmCall(
+			const taintedDirectUnconfirmed = await handleCrmCall(
+				{ domain: "cashbox", action: "refund_payment", args: { amountKopecks: 100 } },
+				{ organizationId: ORG_ID, userId: USER_ID, copilotSessionId: taintSession, userRole: "owner" },
+			);
+			assert.equal((taintedDirectUnconfirmed as Record<string, unknown>).code, "TAINT_LOCKED");
+
+			const taintedDispatcher = new ToolDispatcher(
+				{ organizationId: ORG_ID, userId: USER_ID, copilotSessionId: taintSession, userRole: "owner", runtimeMode: "web_browser" },
+				false,
+				undefined,
+				"autonomous",
+			);
+			const taintedViaLlm = await taintedDispatcher.dispatchToolCall({
+				id: "taint-llm-1",
+				type: "function",
+				function: {
+					name: "crm_call",
+					arguments: JSON.stringify({
+						domain: "cashbox",
+						action: "refund_payment",
+						args: { amountKopecks: 100 },
+						confirmed: true,
+					}),
+				},
+			});
+			assert.equal(taintedViaLlm.isConfirmationRequired, true);
+			assert.equal((taintedViaLlm.result as Record<string, unknown>).code, "TAINT_LOCKED");
+
+			const taintedHumanConfirmed = await handleCrmCall(
 				{ domain: "cashbox", action: "refund_payment", args: { amountKopecks: 100 }, confirmed: true },
 				{ organizationId: ORG_ID, userId: USER_ID, copilotSessionId: taintSession, userRole: "owner" },
 			);
-			assert.equal((taintedCall as Record<string, unknown>).code, "TAINT_LOCKED");
+			assert.notEqual(
+				(taintedHumanConfirmed as Record<string, unknown>).code,
+				"TAINT_LOCKED",
+				"Human-confirmed /confirm call must pass taint lock",
+			);
 		} finally {
 			clearSessionUntrustedTaint(taintSession);
 		}

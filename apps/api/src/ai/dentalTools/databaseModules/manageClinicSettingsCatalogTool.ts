@@ -6,17 +6,31 @@
  * Reuses `searchClinicSettingsForActor` & `applySettingsDiffBatch` (SSOT).
  */
 
-import { and, desc, eq, ilike, or } from "drizzle-orm";
+import fsPromises from "node:fs/promises";
+import path from "node:path";
+import { and, asc, desc, eq, ilike, or } from "drizzle-orm";
 import { z } from "zod";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	auditEvents,
+	chairs,
 	clinics,
 	organizations,
 	scheduleTimeReservations,
 	serviceCatalogItems,
 } from "../../../db/schema.js";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
+import {
+	createChairWithTx,
+	deactivateChairWithTx,
+	updateChairProfileWithTx,
+} from "../../../routes/settings/chairTxOperations.js";
+import { buildStatus as buildTelegramBotStatus } from "../../../routes/telegram/telegramStatusService.js";
+import {
+	backupsDirectory,
+	createTenantEncryptedBackup,
+} from "../../../services/backupWorker.js";
 import {
 	applySettingsDiffBatch,
 	searchClinicSettingsForActor,
@@ -39,10 +53,14 @@ import {
 	readActionName,
 } from "./domainToolGuards.js";
 
+const logger = createApiLogger("manageClinicSettingsCatalog");
+
 const READ_ACTIONS = new Set([
 	"list_catalog",
 	"get_clinic_profile_and_capabilities",
 	"list_audit_events",
+	"list_chairs",
+	"get_bots_and_backup_status",
 ]);
 
 const HARD_LOCK_ACTIONS = new Set([
@@ -51,6 +69,8 @@ const HARD_LOCK_ACTIONS = new Set([
 	"update_clinic_capabilities",
 	"update_discount_rules",
 	"block_day",
+	"backup_restore",
+	"deactivate_chair",
 ]);
 
 export const manageClinicSettingsCatalogSchema = z.discriminatedUnion("action", [
@@ -115,6 +135,50 @@ export const manageClinicSettingsCatalogSchema = z.discriminatedUnion("action", 
 		startTime: z.string().trim().min(1).optional(),
 		endTime: z.string().trim().min(1).optional(),
 		note: z.string().trim().min(1).max(300).default("День заблокирован в расписании"),
+		confirmed: z.boolean().optional(),
+	}).strict(),
+	z.object({
+		action: z.literal("list_chairs"),
+		includeInactive: z.boolean().default(false),
+	}).strict(),
+	z.object({
+		action: z.literal("upsert_chair"),
+		chairId: z.string().uuid().optional(),
+		name: z.string().trim().min(1).max(120),
+		room: z.string().trim().max(60).optional(),
+		color: z.string().trim().max(24).optional(),
+		specialization: z
+			.enum([
+				"therapist",
+				"orthopedist",
+				"surgeon",
+				"orthodontist",
+				"periodontist",
+				"hygienist",
+				"pediatric",
+				"implantologist",
+				"radiologist",
+				"universal",
+			])
+			.optional(),
+		hasXraySensor: z.boolean().optional(),
+		hasMicroscope: z.boolean().optional(),
+		hasSurgeryKit: z.boolean().optional(),
+		notes: z.string().trim().max(300).optional(),
+		confirmed: z.boolean().optional(),
+	}).strict(),
+	z.object({
+		action: z.literal("deactivate_chair"),
+		chairId: z.string().uuid(),
+		confirmed: z.boolean().optional(),
+	}).strict(),
+	z.object({
+		action: z.literal("get_bots_and_backup_status"),
+	}).strict(),
+	z.object({
+		action: z.literal("backup_restore"),
+		mode: z.enum(["create", "status"]).default("create"),
+		sanitizeForSupport: z.boolean().default(false),
 		confirmed: z.boolean().optional(),
 	}).strict(),
 ]);
@@ -491,6 +555,212 @@ export async function handleManageClinicSettingsCatalog(
 					message: `Расписание заблокировано (${created.chairName}): ${created.note}.`,
 				};
 			});
+		}
+
+		case "list_chairs": {
+			const denied = checkToolPermission(context, "schedule.read", {
+				allowSoloDoctorOverride: true,
+			});
+			if (denied) return denied;
+			return withTenantReadCtx(orgId, async (tx) => {
+				const conds = [eq(chairs.organizationId, orgId)];
+				if (!args.includeInactive) {
+					conds.push(eq(chairs.isActive, true));
+				}
+				const rows = await tx
+					.select({
+						id: chairs.id,
+						name: chairs.name,
+						room: chairs.room,
+						color: chairs.color,
+						equipment: chairs.equipment,
+						specializations: chairs.specializations,
+						isActive: chairs.isActive,
+					})
+					.from(chairs)
+					.where(and(...conds))
+					.orderBy(asc(chairs.name))
+					.limit(50);
+				return {
+					success: true,
+					count: rows.length,
+					chairs: rows,
+					message: `Найдено кресел и кабинетов: ${rows.length}.`,
+				};
+			});
+		}
+
+		case "upsert_chair": {
+			const denied = checkToolPermission(context, "settings.write", {
+				allowSoloDoctorOverride: true,
+			});
+			if (denied) return denied;
+			const guard = checkTwoPhaseConfirmation(
+				args.confirmed,
+				context,
+				args.chairId
+					? `обновление кресла «${args.name}»`
+					: `создание кресла «${args.name}»`,
+			);
+			if (guard) return guard;
+			return withTenantWriteCtx(orgId, async (tx) => {
+				if (args.chairId) {
+					const [existing] = await tx
+						.select({ id: chairs.id })
+						.from(chairs)
+						.where(and(eq(chairs.id, args.chairId), eq(chairs.organizationId, orgId)))
+						.limit(1);
+					if (!existing) return buildNotFoundOutcome("Кресло не найдено в текущей клинике.");
+					await updateChairProfileWithTx(tx, orgId, args.chairId, {
+						name: args.name,
+						...(args.room !== undefined ? { room: args.room } : {}),
+						...(args.color !== undefined ? { color: args.color } : {}),
+						...(args.specialization !== undefined ? { specialization: args.specialization } : {}),
+						...(args.hasXraySensor !== undefined ? { hasXraySensor: args.hasXraySensor } : {}),
+						...(args.hasMicroscope !== undefined ? { hasMicroscope: args.hasMicroscope } : {}),
+						...(args.hasSurgeryKit !== undefined ? { hasSurgeryKit: args.hasSurgeryKit } : {}),
+						...(args.notes !== undefined ? { notes: args.notes } : {}),
+					});
+					return {
+						success: true,
+						operation: "updated",
+						chairId: args.chairId,
+						name: args.name,
+						message: `Кресло «${args.name}» обновлено.`,
+					};
+				}
+				const createdId = await createChairWithTx(tx, orgId, {
+					name: args.name,
+					room: args.room ?? "",
+					color: args.color ?? "#0d9488",
+					specialization: args.specialization ?? "universal",
+					hasXraySensor: args.hasXraySensor ?? false,
+					hasMicroscope: args.hasMicroscope ?? false,
+					hasSurgeryKit: args.hasSurgeryKit ?? false,
+					notes: args.notes ?? "",
+				});
+				return {
+					success: true,
+					operation: "created",
+					chairId: createdId,
+					name: args.name,
+					message: `Кресло «${args.name}» добавлено в клинику.`,
+				};
+			});
+		}
+
+		case "deactivate_chair": {
+			const denied = checkToolPermission(context, "settings.write", {
+				allowSoloDoctorOverride: true,
+			});
+			if (denied) return denied;
+			const guard = checkTwoPhaseConfirmation(
+				args.confirmed,
+				context,
+				`отключение кресла ${args.chairId}`,
+			);
+			if (guard) return guard;
+			return withTenantWriteCtx(orgId, async (tx) => {
+				const [existing] = await tx
+					.select({ id: chairs.id, name: chairs.name })
+					.from(chairs)
+					.where(and(eq(chairs.id, args.chairId), eq(chairs.organizationId, orgId)))
+					.limit(1);
+				if (!existing) return buildNotFoundOutcome("Кресло не найдено в текущей клинике.");
+				await deactivateChairWithTx(tx, orgId, args.chairId);
+				return {
+					success: true,
+					chairId: existing.id,
+					name: existing.name,
+					isActive: false,
+					message: `Кресло «${existing.name}» отключено.`,
+				};
+			});
+		}
+
+		case "get_bots_and_backup_status": {
+			const denied = checkToolPermission(context, "settings.read", {
+				allowSoloDoctorOverride: true,
+			});
+			if (denied) return denied;
+			let telegramSummary: Record<string, unknown> = { available: false };
+			try {
+				const tgStatus = await buildTelegramBotStatus(orgId);
+				telegramSummary = {
+					available: true,
+					mode: tgStatus.mode,
+					botUsername: tgStatus.botUsername,
+					tokenConfigured: tgStatus.tokenConfigured,
+					webhookReady: tgStatus.webhookReady,
+					activeChatLinkCount: tgStatus.activeChatLinkCount,
+					warningsCount: tgStatus.warnings.length,
+				};
+			} catch (tgErr: unknown) {
+				telegramSummary = {
+					available: false,
+					error: tgErr instanceof Error ? tgErr.message : String(tgErr),
+				};
+			}
+
+			const backupDir = backupsDirectory();
+			const backups: Array<{ filename: string; sizeBytes: number; updatedAt: string }> = [];
+			try {
+				const entries = await fsPromises.readdir(backupDir);
+				const tenantPrefix = orgId.slice(0, 8);
+				for (const name of entries) {
+					if (!name.endsWith(".enc") && !name.endsWith(".dentetb2") && !name.endsWith(".json.gz")) {
+						continue;
+					}
+					if (name.includes("org_") && !name.includes(tenantPrefix)) {
+						continue;
+					}
+					const st = await fsPromises.stat(path.join(backupDir, name));
+					backups.push({
+						filename: name,
+						sizeBytes: st.size,
+						updatedAt: st.mtime.toISOString(),
+					});
+				}
+				backups.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+			} catch (dirErr: unknown) {
+				logger.debug(
+					{ err: safeLogError(dirErr), backupDir },
+					"Backup directory unavailable while collecting backup status",
+				);
+			}
+			return {
+				success: true,
+				telegram: telegramSummary,
+				backupsCount: backups.length,
+				latestBackups: backups.slice(0, 10),
+				message: `Статус получен: резервных копий ${backups.length}, Telegram ${telegramSummary.tokenConfigured ? "подключён" : "не настроен"}.`,
+			};
+		}
+
+		case "backup_restore": {
+			const denied = checkOwnerOrAdminPermission(context, "Резервное копирование базы клиники");
+			if (denied) return denied;
+			if (args.mode === "status") {
+				return handleManageClinicSettingsCatalog({ action: "get_bots_and_backup_status" }, context);
+			}
+			const guard = checkTwoPhaseConfirmation(
+				args.confirmed,
+				context,
+				"создание зашифрованной резервной копии базы клиники",
+			);
+			if (guard) return guard;
+			const backupRes = await createTenantEncryptedBackup(orgId, {
+				sanitizeForSupport: args.sanitizeForSupport,
+			});
+			const createdFilename = backupRes.filePath ? path.basename(backupRes.filePath) : "backup.enc";
+			return {
+				success: true,
+				mode: "create",
+				filename: createdFilename,
+				sizeBytes: backupRes.sizeBytes,
+				sha256: backupRes.sha256,
+				message: `Резервная копия «${createdFilename}» создана.`,
+			};
 		}
 	}
 }

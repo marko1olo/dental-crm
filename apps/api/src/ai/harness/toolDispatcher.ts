@@ -100,8 +100,8 @@ const REGISTERED_TOOL_NAMES: readonly string[] = Object.freeze(
  * explicit 2-phase confirmation even under `trustLevel: "autonomous"`.
  */
 export const HARD_LOCK_MULTIPLEXER_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = Object.freeze({
-	manage_patient: new Set(["merge_duplicates", "convert_lead"]),
-	manage_treatment_plans: new Set(["update_plan_status"]),
+	manage_patient: new Set(["merge_duplicates", "convert_lead", "delete_draft", "bulk_assign_leads"]),
+	manage_treatment_plans: new Set(["update_plan_status", "delete_item"]),
 	manage_billing_and_cashbox: new Set([
 		"record_payment",
 		"refund_payment",
@@ -120,19 +120,28 @@ export const HARD_LOCK_MULTIPLEXER_ACTIONS: Readonly<Record<string, ReadonlySet<
 		"pay_order",
 		"create_purchase_order",
 	]),
-	manage_clinical_specialties: new Set(["close_perio_snapshot"]),
+	manage_clinical_specialties: new Set(["close_perio_snapshot", "sign_diary"]),
 	manage_staff_and_analytics: new Set([
 		"send_staff_chat_message",
 		"accrue_payroll",
 		"payout_payroll",
+		"create_staff_member",
+		"deactivate_staff_member",
 	]),
-	manage_communications: new Set(["queue_message", "create_campaign", "bind_unmatched_imaging"]),
+	manage_communications: new Set([
+		"queue_message",
+		"create_campaign",
+		"bind_unmatched_imaging",
+		"delete_study",
+	]),
 	manage_clinic_settings_and_catalog: new Set([
 		"upsert_service",
 		"update_service_price",
 		"update_clinic_capabilities",
 		"update_discount_rules",
 		"block_day",
+		"backup_restore",
+		"deactivate_chair",
 	]),
 });
 
@@ -313,7 +322,7 @@ export class ToolDispatcher {
 		if (this.granularPermissions) {
 			if (
 				this.granularPermissions.autoApproveFileReads &&
-				[
+				([
 					"search_workstation_files",
 					"read_clinical_file",
 					"read_local_clinical_file",
@@ -321,8 +330,8 @@ export class ToolDispatcher {
 					"open_patient_dropzone_folder",
 					"desktop_system_status",
 				].includes(canonicalToolName) ||
-				(canonicalToolName === "desktop_clipboard" &&
-					(parsedArgs.action === "read_text" || parsedArgs.action === "read_image"))
+					(canonicalToolName === "desktop_clipboard" &&
+						(parsedArgs.action === "read_text" || parsedArgs.action === "read_image")))
 			) {
 				isAutoApprovedByGranular = true;
 			} else if (
@@ -404,6 +413,26 @@ export class ToolDispatcher {
 			canonicalToolName === "update_appointment_status_or_reschedule" &&
 			typeof parsedArgs.status === "string" &&
 			parsedArgs.status.trim().toLowerCase() === "cancelled";
+		const rawPlanAction =
+			canonicalToolName === "manage_treatment_plans" &&
+			typeof parsedArgs.action === "string"
+				? parsedArgs.action.trim().toLowerCase()
+				: "";
+		const isBalancedReversibleDraft =
+			!this.requireConfirmationForDestructive &&
+			!isCautious &&
+			!isHardLocked &&
+			!isTaintLocked &&
+			!isToothExtractionOrRemoval &&
+			!isAppointmentCancel &&
+			(canonicalToolName === "update_tooth_status" ||
+				canonicalToolName === "generate_clinical_protocol_entry" ||
+				canonicalToolName === "generate_clinical_protocol" ||
+				canonicalToolName === "create_invoice_draft" ||
+				(canonicalToolName === "manage_treatment_plans" &&
+					(rawPlanAction === "create_plan" ||
+						rawPlanAction === "add_stage" ||
+						rawPlanAction === "add_item")));
 		const isLazyDoctorDraftStep =
 			this.autoApplyDraftClinicalSteps &&
 			!this.requireConfirmationForDestructive &&
@@ -424,7 +453,7 @@ export class ToolDispatcher {
 						? true
 						: isAutonomous
 							? false
-							: isLazyDoctorDraftStep
+							: isBalancedReversibleDraft || isLazyDoctorDraftStep
 								? false
 								: isAppointmentCancel || this.requireConfirmationForDestructive || isDestructive;
 
@@ -484,7 +513,11 @@ export class ToolDispatcher {
 		// and the model did not pass confirmed: false, override schema defaults like default(false).
 		if (
 			!rawExplicitConfirmedFalse &&
-			(isAutonomous || isAutoApprovedByGranular || !isDestructive) &&
+			(isAutonomous ||
+				isAutoApprovedByGranular ||
+				isBalancedReversibleDraft ||
+				isLazyDoctorDraftStep ||
+				!isDestructive) &&
 			"confirmed" in executionArgs &&
 			executionArgs.confirmed === false
 		) {

@@ -308,7 +308,7 @@ function startDenteHwAgentServer({
 
 			if (req.method === "POST" && reqPath === "/api/hw/print-escpos") {
 				const body = await readJsonBody(req);
-				const result = await printerBridge.printEscPosReceipt(body);
+				const result = await activePrinterBridge.printEscPosReceipt(body);
 				sendJson(res, result.success ? 200 : 502, result, origin);
 				return;
 			}
@@ -319,7 +319,7 @@ function startDenteHwAgentServer({
 					? Buffer.from(String(body.rawBase64), "base64")
 					: undefined;
 				if (rawBytes && body.printerName) {
-					const result = await printerBridge.printRawSpoolerBytes({
+					const result = await activePrinterBridge.printRawSpoolerBytes({
 						printerName: String(body.printerName),
 						rawBuffer: rawBytes,
 						docName: String(body.docName || "DenteLabel"),
@@ -327,7 +327,7 @@ function startDenteHwAgentServer({
 					sendJson(res, result.success ? 200 : 502, result, origin);
 					return;
 				}
-				const result = await printerBridge.printThermalLabel(body);
+				const result = await activePrinterBridge.printThermalLabel(body);
 				sendJson(res, result.success ? 200 : 502, result, origin);
 				return;
 			}

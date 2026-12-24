@@ -47,6 +47,7 @@ const {
 	stopManagedServicesLifecycle,
 } = require("./managedProcessLifecycle.cjs");
 const { startDenteHwAgentServer } = require("./denteHwAgentServer.cjs");
+const { readPostmasterPid } = require("./pg18ProcessManager.cjs");
 const {
 	readExistingWorkstationJson,
 	resolveWorkstationFilePath,
@@ -242,7 +243,16 @@ async function ensureHwAgentStarted(options = {}) {
 	const serverOpts = {
 		pairingToken,
 		extraAllowedOrigins: options.extraAllowedOrigins || [],
-		getProtectedPids: () => [process.pid, supervisorState.apiChildProcess?.pid].filter((p) => Number.isInteger(p) && p > 0),
+		getProtectedPids: () => {
+			const pgDataDir =
+				supervisorState.pgDataDir ||
+				supervisorState.managedPg?.pgDataDir ||
+				(options.userDataDir ? path.join(options.userDataDir, "pgdata") : null);
+			const pgPid = pgDataDir ? readPostmasterPid(pgDataDir) : null;
+			return [process.pid, supervisorState.apiChildProcess?.pid, pgPid].filter(
+				(p) => Number.isInteger(p) && p > 0,
+			);
+		},
 		...(typeof options.getMainWindow === "function" ? { getMainWindow: options.getMainWindow } : {}),
 	};
 	try {

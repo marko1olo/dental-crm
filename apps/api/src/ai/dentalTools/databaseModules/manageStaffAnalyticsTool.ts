@@ -12,6 +12,7 @@
  *   ZERO hardcoded `30%` / `0.4%` rates — uses `resolveDoctorCommissionContext` + `calculateDoctorPeriodPayroll`.
  */
 
+import { randomUUID } from "node:crypto";
 import { calculateDoctorPeriodPayroll } from "@dental/shared";
 import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
 import { z } from "zod";
@@ -65,6 +66,8 @@ const HARD_LOCK_ACTIONS = new Set([
 	"send_staff_chat_message",
 	"accrue_payroll",
 	"payout_payroll",
+	"create_staff_member",
+	"deactivate_staff_member",
 ]);
 
 const READ_ACTIONS = new Set([
@@ -138,6 +141,45 @@ export const manageStaffAnalyticsSchema = z.discriminatedUnion("action", [
 		fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 		toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 		idempotencyKey: z.string().uuid().optional(),
+		confirmed: z.boolean().optional(),
+	}).strict(),
+	z.object({
+		action: z.literal("upsert_shift_roster"),
+		rosterId: z.string().trim().max(80).optional(),
+		doctorId: z.string().uuid(),
+		doctorName: z.string().trim().min(2).max(160).optional(),
+		chairId: z.string().uuid().optional(),
+		dateIso: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+		startTime: z.string().regex(/^\d{2}:\d{2}$/),
+		endTime: z.string().regex(/^\d{2}:\d{2}$/),
+		role: z.string().trim().max(40).optional(),
+		specialty: z.string().trim().max(80).optional(),
+		confirmed: z.boolean().optional(),
+	}).strict(),
+	z.object({
+		action: z.literal("create_staff_member"),
+		fullName: z.string().trim().min(2).max(160),
+		role: z.enum([
+			"doctor",
+			"assistant",
+			"senior_nurse",
+			"registrar",
+			"admin",
+			"senior_admin",
+			"curator",
+			"head_doctor",
+			"accountant",
+			"call_center",
+			"marketer",
+		]).default("doctor"),
+		phone: z.string().trim().max(40).optional(),
+		email: z.string().trim().max(160).optional(),
+		specialties: z.array(z.string().trim().max(80)).max(10).optional(),
+		confirmed: z.boolean().optional(),
+	}).strict(),
+	z.object({
+		action: z.literal("deactivate_staff_member"),
+		staffId: z.string().uuid(),
 		confirmed: z.boolean().optional(),
 	}).strict(),
 ]);
@@ -627,6 +669,159 @@ export async function handleManageStaffAnalytics(
 					message: isPayout
 						? `Зарплата врачу ${doc.name} за ${fromStr.slice(0, 7)} выплачена: ${formatMoney(payoutKop).formatted}.`
 						: `Ведомость врачу ${doc.name} за ${fromStr.slice(0, 7)} начислена: ${formatMoney(payoutKop).formatted}.`,
+				};
+			});
+		}
+
+		case "upsert_shift_roster": {
+			if (isSoloDoctorMode(context)) {
+				return buildSoloHiddenOutcome("График смен команды");
+			}
+			const permDenied = checkToolPermission(context, "schedule.write");
+			if (permDenied) return permDenied;
+			const guard = checkTwoPhaseConfirmation(
+				args.confirmed,
+				context,
+				`сохранение смены врача на ${args.dateIso} (${args.startTime}–${args.endTime})`,
+			);
+			if (guard) return guard;
+			return withTenantWriteCtx(orgId, async (tx) => {
+				const [doc] = await tx
+					.select({ id: users.id, fullName: users.fullName, role: users.role })
+					.from(users)
+					.where(and(eq(users.id, args.doctorId), eq(users.organizationId, orgId)))
+					.limit(1);
+				if (!doc) return buildNotFoundOutcome("Сотрудник не найден в текущей клинике.");
+				const rosterId = args.rosterId ?? `roster-${randomUUID()}`;
+				const resolvedName = args.doctorName ?? doc.fullName;
+				const [existing] = await tx
+					.select({ id: doctorShiftRosters.id })
+					.from(doctorShiftRosters)
+					.where(
+						and(
+							eq(doctorShiftRosters.organizationId, orgId),
+							eq(doctorShiftRosters.id, rosterId),
+						),
+					)
+					.limit(1);
+				if (existing) {
+					const [updated] = await tx
+						.update(doctorShiftRosters)
+						.set({
+							doctorId: doc.id,
+							doctorName: resolvedName,
+							chairId: args.chairId ?? null,
+							dateIso: args.dateIso,
+							startTime: args.startTime,
+							endTime: args.endTime,
+							role: args.role ?? doc.role,
+							specialty: args.specialty ?? null,
+							updatedAt: new Date(),
+						})
+						.where(
+							and(
+								eq(doctorShiftRosters.id, existing.id),
+								eq(doctorShiftRosters.organizationId, orgId),
+							),
+						)
+						.returning();
+					return {
+						success: true,
+						operation: "updated",
+						roster: updated,
+						message: `Смена врача ${resolvedName} на ${args.dateIso} обновлена (${args.startTime}–${args.endTime}).`,
+					};
+				}
+				const [created] = await tx
+					.insert(doctorShiftRosters)
+					.values({
+						id: rosterId,
+						organizationId: orgId,
+						doctorId: doc.id,
+						doctorName: resolvedName,
+						chairId: args.chairId ?? null,
+						dateIso: args.dateIso,
+						startTime: args.startTime,
+						endTime: args.endTime,
+						role: args.role ?? doc.role,
+						specialty: args.specialty ?? null,
+					})
+					.returning();
+				return {
+					success: true,
+					operation: "created",
+					roster: created,
+					message: `Смена врача ${resolvedName} на ${args.dateIso} добавлена (${args.startTime}–${args.endTime}).`,
+				};
+			});
+		}
+
+		case "create_staff_member": {
+			if (isSoloDoctorMode(context)) {
+				return buildSoloHiddenOutcome("Управление штатом сотрудников");
+			}
+			const permDenied = checkToolPermission(context, "settings.write");
+			if (permDenied) return permDenied;
+			const guard = checkTwoPhaseConfirmation(
+				args.confirmed,
+				context,
+				`добавление сотрудника «${args.fullName}» (${args.role})`,
+			);
+			if (guard) return guard;
+			return withTenantWriteCtx(orgId, async (tx) => {
+				const [created] = await tx
+					.insert(users)
+					.values({
+						organizationId: orgId,
+						fullName: args.fullName,
+						role: args.role,
+						phone: args.phone ?? null,
+						email: args.email ?? null,
+						specialties: args.specialties ?? null,
+						isActive: true,
+					})
+					.returning({
+						id: users.id,
+						fullName: users.fullName,
+						role: users.role,
+						isActive: users.isActive,
+					});
+				return {
+					success: true,
+					staff: created,
+					message: `Сотрудник «${args.fullName}» (${args.role}) добавлен в клинику.`,
+				};
+			});
+		}
+
+		case "deactivate_staff_member": {
+			if (isSoloDoctorMode(context)) {
+				return buildSoloHiddenOutcome("Управление штатом сотрудников");
+			}
+			const permDenied = checkToolPermission(context, "settings.write");
+			if (permDenied) return permDenied;
+			const guard = checkTwoPhaseConfirmation(
+				args.confirmed,
+				context,
+				`деактивация сотрудника ${args.staffId}`,
+			);
+			if (guard) return guard;
+			return withTenantWriteCtx(orgId, async (tx) => {
+				const [updated] = await tx
+					.update(users)
+					.set({ isActive: false, currentSessionId: null })
+					.where(and(eq(users.id, args.staffId), eq(users.organizationId, orgId)))
+					.returning({
+						id: users.id,
+						fullName: users.fullName,
+						role: users.role,
+						isActive: users.isActive,
+					});
+				if (!updated) return buildNotFoundOutcome("Сотрудник не найден в текущей клинике.");
+				return {
+					success: true,
+					staff: updated,
+					message: `Сотрудник «${updated.fullName}» деактивирован.`,
 				};
 			});
 		}

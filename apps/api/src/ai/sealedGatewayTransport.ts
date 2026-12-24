@@ -408,6 +408,7 @@ export async function executeSealedGatewayRequest(
 			signal: input.signal,
 			nowFn: input.nowFn,
 			initialClockOffsetMs: input.initialClockOffsetMs,
+			extraHeaders: input.extraHeaders,
 		});
 		return {
 			...signed,

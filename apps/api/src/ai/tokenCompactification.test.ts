@@ -33,7 +33,7 @@ import {
 	shouldCompactContext,
 	type CompactedHistoryResult,
 	type TokenCompactorOptions,
-} from "./contextCompactor.js";
+} from "@dental/shared";
 import {
 	runAgentHarness,
 	type AgentHarnessEvent,

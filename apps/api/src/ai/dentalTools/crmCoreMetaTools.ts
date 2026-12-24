@@ -367,6 +367,21 @@ export async function handleCrmCall(args: CrmCallInput, context: DentalToolConte
 		if (permDenied) return permDenied;
 	}
 
+	if (spec.manualOnly || !spec.existingToolRef) {
+		return {
+			success: false,
+			code: spec.manualOnly ? "MANUAL_ONLY" : "NOT_MAPPED_IN_AGENT",
+			manualOnly: Boolean(spec.manualOnly),
+			domain: spec.domain,
+			action: spec.action,
+			routePrefixes: spec.routePrefixes,
+			message: spec.manualOnly
+				? `Операция «${spec.summaryRu}» требует ручного выполнения врачом или аппаратной подписи в разделе «${domainMeta.titleRu}».`
+				: `Операцию «${spec.summaryRu}» нужно выполнить вручную в разделе «${domainMeta.titleRu}» программы.`,
+			recoverable: true,
+		};
+	}
+
 	const isTainted =
 		context.untrustedDataTainted === true ||
 		isSessionUntrustedTainted(context.copilotSessionId);
@@ -388,18 +403,6 @@ export async function handleCrmCall(args: CrmCallInput, context: DentalToolConte
 			status: "confirmation_required",
 			confirmationRequired: true,
 			message: `Действие «${spec.summaryRu}» требует явного подтверждения врача.`,
-			recoverable: true,
-		};
-	}
-
-	if (!spec.existingToolRef) {
-		return {
-			success: false,
-			code: "NOT_MAPPED_IN_AGENT",
-			domain: spec.domain,
-			action: spec.action,
-			routePrefixes: spec.routePrefixes,
-			message: `Операцию «${spec.summaryRu}» нужно выполнить вручную в разделе «${domainMeta.titleRu}» программы.`,
 			recoverable: true,
 		};
 	}

@@ -364,10 +364,11 @@ const FROZEN_TOOLS_BY_NAME: Readonly<Record<FrozenCoreToolName, OpenAIToolDefini
 			{
 				type: "object",
 				properties: {
-					action: { type: "string", enum: ["list_plans", "get_plan", "create_plan", "add_stage", "add_item", "update_plan_status", "list_bundles", "apply_bundle", "link_plan_invoice"] },
+					action: { type: "string", enum: ["list_plans", "get_plan", "create_plan", "add_stage", "add_item", "update_item", "delete_item", "update_plan_status", "list_bundles", "apply_bundle", "link_plan_invoice"] },
 					patientId: { type: "string" },
 					planId: { type: "string" },
 					stageId: { type: "string" },
+					itemId: { type: "string" },
 					name: { type: "string" },
 					status: { type: "string", enum: ["Draft", "Active", "Approved", "Completed", "Rejected"] },
 					stageName: { type: "string" },
@@ -404,7 +405,7 @@ const FROZEN_TOOLS_BY_NAME: Readonly<Record<FrozenCoreToolName, OpenAIToolDefini
 			{
 				type: "object",
 				properties: {
-					action: { type: "string", enum: ["list_cashboxes", "list_shifts", "list_operations", "open_shift", "close_shift", "record_payment", "refund_payment", "list_expenses", "record_expense", "list_installments", "get_family_wallet", "apply_discount", "issue_invoice", "insurance_registry"] },
+					action: { type: "string", enum: ["list_cashboxes", "list_shifts", "list_operations", "open_shift", "close_shift", "record_payment", "refund_payment", "list_expenses", "record_expense", "list_installments", "get_family_wallet", "apply_discount", "issue_invoice", "void_invoice", "insurance_registry"] },
 					patientId: { type: "string" },
 					visitId: { type: "string" },
 					cashBoxId: { type: "string" },
@@ -437,9 +438,11 @@ const FROZEN_TOOLS_BY_NAME: Readonly<Record<FrozenCoreToolName, OpenAIToolDefini
 			{
 				type: "object",
 				properties: {
-					action: { type: "string", enum: ["get_patient_history", "list_templates", "upsert_template", "queue_message", "create_campaign", "list_outbox_status", "list_patient_imaging", "list_unmatched_imaging", "bind_unmatched_imaging"] },
+					action: { type: "string", enum: ["get_patient_history", "list_templates", "upsert_template", "queue_message", "create_campaign", "list_outbox_status", "list_patient_imaging", "list_unmatched_imaging", "bind_unmatched_imaging", "delete_study", "list_clinical_tasks", "resolve_clinical_task"] },
 					patientId: { type: "string" },
 					studyId: { type: "string" },
+					taskId: { type: "string" },
+					status: { type: "string" },
 					templateId: { type: "string" },
 					channel: { type: "string" },
 					recipientAddress: { type: "string" },
@@ -504,19 +507,52 @@ const FROZEN_TOOLS_BY_NAME: Readonly<Record<FrozenCoreToolName, OpenAIToolDefini
 		),
 		navigate_crm_ui: freezeToolDefinition(
 			"navigate_crm_ui",
-			"Что: переход по CRM. Когда: открыть раздел или студию. Не когда: правка БД. Пример: {\"targetView\":\"finance\",\"openSurface\":\"cashbox\"}.",
+			"Что: переход по CRM/студии. Когда: открыть экран. Не когда: правка БД. Пример: {\"targetView\":\"finance\",\"openSurface\":\"cashbox\"}.",
 			{
 				type: "object",
 				properties: {
 					targetView: {
 						type: "string",
-						enum: ["shift", "schedule", "patients", "pipeline", "imaging", "visit", "documents", "finance", "analytics", "communications", "inventory", "lab", "scanner", "leads", "settings", "marketing"],
+						enum: ["shift", "schedule", "patients", "pipeline", "imaging", "visit", "documents", "finance", "analytics", "communications", "inventory", "lab", "scanner", "leads", "settings", "marketing", "pricelist"],
 					},
 					patientId: { type: "string" },
 					patientQuery: { type: "string" },
 					toothNumber: { type: "number" },
 					subTab: { type: "string" },
-					openSurface: { type: "string", enum: ["patient_card", "cashbox", "cbct_viewer", "voice_stenographer", "new_appointment", "knowledge_base", "sanpin", "telephony", "egisz_remd", "documents_studio", "lab_order"] },
+					openSurface: {
+						type: "string",
+						enum: [
+							"patient_card",
+							"cashbox",
+							"cbct_viewer",
+							"voice_stenographer",
+							"new_appointment",
+							"knowledge_base",
+							"sanpin",
+							"telephony",
+							"egisz_remd",
+							"documents_studio",
+							"lab_order",
+							"clinical_tasks",
+							"treatment_plan_presenter",
+							"emr_record",
+							"odontogram_fullscreen",
+							"shift_close",
+							"doctor_payroll",
+							"perio",
+							"endo",
+							"surgery",
+							"orthopedics",
+							"orthodontics",
+							"pediatric",
+							"recalls",
+							"warranty",
+							"dms",
+							"loyalty",
+							"photo_protocol",
+							"rvg_capture",
+						],
+					},
 					articleSlug: { type: "string" },
 					initialTab: { type: "string" },
 					scheduleDate: { type: "string" },
@@ -640,7 +676,7 @@ const FROZEN_TOOLS_BY_NAME: Readonly<Record<FrozenCoreToolName, OpenAIToolDefini
 		),
 		mobile_ops: freezeToolDefinition(
 			"mobile_ops",
-			"Что: функции Android (камера, голос, очередь, биометрия). Когда: мобильная съёмка/очередь. Не когда: файлы Windows. Пример: {\"action\":\"capture_photo\"}.",
+			"Что: Android (фото, голос, очередь). Когда: моб. съёмка. Не когда: Windows. Пример: {\"action\":\"capture_photo\"}.",
 			{
 				type: "object",
 				properties: {

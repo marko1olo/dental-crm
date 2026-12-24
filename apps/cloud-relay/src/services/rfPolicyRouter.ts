@@ -21,6 +21,8 @@ export type AiGatewayUpstreamProvider =
 	| "groq"
 	| "deepseek"
 	| "openrouter"
+	| "modular"
+	| "cloptima"
 	| "yandexgpt"
 	| "gigachat"
 	| "salutespeech";
@@ -45,6 +47,10 @@ export interface UpstreamProviderKeys {
 	readonly groqApiKey?: string | undefined;
 	readonly deepseekApiKey?: string | undefined;
 	readonly openrouterApiKey?: string | undefined;
+	readonly modularApiKey?: string | undefined;
+	readonly modularApiKeys?: string | readonly string[] | undefined;
+	readonly cloptimaApiKey?: string | undefined;
+	readonly cloptimaApiKeys?: string | readonly string[] | undefined;
 	readonly yandexApiKey?: string | undefined;
 	readonly gigachatApiKey?: string | undefined;
 	readonly saluteSpeechApiKey?: string | undefined;
@@ -57,6 +63,8 @@ export interface UpstreamProviderBaseUrls {
 	readonly groqBaseUrl?: string | undefined;
 	readonly deepseekBaseUrl?: string | undefined;
 	readonly openrouterBaseUrl?: string | undefined;
+	readonly modularBaseUrl?: string | undefined;
+	readonly cloptimaBaseUrl?: string | undefined;
 	readonly yandexBaseUrl?: string | undefined;
 	readonly gigachatBaseUrl?: string | undefined;
 	readonly saluteSpeechBaseUrl?: string | undefined;
@@ -118,6 +126,8 @@ export const ALLOWED_GLOBAL_UPSTREAM_HOSTS = new Set<string>([
 	"api.groq.com",
 	"api.deepseek.com",
 	"openrouter.ai",
+	"api.modular.com",
+	"api.cloptima.ai",
 ]);
 
 export const ALLOWED_RF_UPSTREAM_HOSTS = new Set<string>([
@@ -129,6 +139,13 @@ export const ALLOWED_RF_UPSTREAM_HOSTS = new Set<string>([
 ]);
 
 export const DEFAULT_ALLOWED_MODELS: ReadonlySet<string> = new Set<string>([
+	"deepseek/deepseek-v4.1-flash-1214",
+	"deepseek/deepseek-v4.1-flash-1017",
+	"qwen/qwen3.8-27b",
+	"zai-org/glm-5.3",
+	"zai-org/glm-5.3-flash",
+	"MiniMaxAI/MiniMax-M3.1-Flash",
+	"google/gemma-4-31b-it",
 	"deepseek-flash",
 	"deepseek-v4-pro",
 	"deepseek-chat",
@@ -136,6 +153,12 @@ export const DEFAULT_ALLOWED_MODELS: ReadonlySet<string> = new Set<string>([
 	"gemini-4-hydrogen",
 	"gemini-4-neon",
 	"gemini-4-carbon",
+	"gemini-4-argon",
+	"gemini-3.1-pro-preview",
+	"gemini-3.7-flash",
+	"gemini-3.5-transcribe",
+	"gemini-3.5-transcribe-live",
+	"gemini-2.5-flash-image",
 	"qwen/qwen3.5-flash",
 	"qwen/qwen3.6-plus",
 	"z-ai/glm-5",
@@ -221,6 +244,18 @@ const DEFAULT_PROVIDER_ENDPOINTS: Readonly<Record<AiGatewayUpstreamProvider, { r
 		embeddings: "https://openrouter.ai/api/v1/embeddings",
 		audio: "https://openrouter.ai/api/v1/audio/transcriptions",
 		vision: "https://openrouter.ai/api/v1/chat/completions",
+	},
+	modular: {
+		chat: "https://api.modular.com/v1/chat/completions",
+		embeddings: "https://api.modular.com/v1/embeddings",
+		audio: "https://api.modular.com/v1/audio/transcriptions",
+		vision: "https://api.modular.com/v1/chat/completions",
+	},
+	cloptima: {
+		chat: "https://api.cloptima.ai/v1/ai/chat/completions",
+		embeddings: "https://api.cloptima.ai/v1/ai/embeddings",
+		audio: "https://api.cloptima.ai/v1/ai/audio/transcriptions",
+		vision: "https://api.cloptima.ai/v1/ai/chat/completions",
 	},
 	yandexgpt: {
 		chat: "https://llm.api.cloud.yandex.net/foundationModels/v1/completion",
@@ -438,6 +473,56 @@ export function isForeignUpstreamUrl(url: string): boolean {
 	}
 }
 
+function fnv1aHash32(input: string): number {
+	let hash = 0x811c9dc5;
+	for (let i = 0; i < input.length; i++) {
+		hash ^= input.charCodeAt(i);
+		hash = Math.imul(hash, 0x01000193);
+	}
+	return hash >>> 0;
+}
+
+function collectProviderKeyList(
+	primary?: string | readonly string[] | undefined,
+	secondary?: string | undefined,
+	envMulti?: string | undefined,
+	envSingle?: string | undefined,
+	forbiddenPrefix?: string | undefined,
+): string[] {
+	const out: string[] = [];
+	const pushRaw = (raw: string | readonly string[] | undefined): void => {
+		if (!raw) return;
+		const items = typeof raw === "string" ? raw.split(",") : raw;
+		for (const item of items) {
+			const trimmed = item.trim();
+			if (!trimmed) continue;
+			if (forbiddenPrefix && trimmed.startsWith(forbiddenPrefix)) continue;
+			if (!out.includes(trimmed)) out.push(trimmed);
+		}
+	};
+	pushRaw(primary);
+	pushRaw(secondary);
+	if (out.length === 0) {
+		pushRaw(envMulti);
+		pushRaw(envSingle);
+	}
+	return out;
+}
+
+function selectStickyProviderKey(
+	keys: readonly string[],
+	sessionId?: string | undefined,
+): string {
+	if (keys.length === 0) return "";
+	if (keys.length === 1) return keys[0] ?? "";
+	const normalizedSession = sessionId?.trim();
+	if (!normalizedSession) {
+		return keys[0] ?? "";
+	}
+	const idx = fnv1aHash32(normalizedSession) % keys.length;
+	return keys[idx] ?? keys[0] ?? "";
+}
+
 export function inferProviderFromModelAndHint(
 	model: string,
 	providerHint?: string | undefined,
@@ -453,6 +538,26 @@ export function inferProviderFromModelAndHint(
 	}
 	if (hint === "salutespeech" || hint === "sber" || lowerModel.includes("salute")) {
 		return "salutespeech";
+	}
+	if (
+		hint === "modular" ||
+		lowerModel.startsWith("deepseek/") ||
+		lowerModel.startsWith("zai-org/") ||
+		lowerModel.startsWith("minimaxai/") ||
+		lowerModel.startsWith("google/gemma-") ||
+		lowerModel.startsWith("qwen/qwen3.8-")
+	) {
+		return "modular";
+	}
+	if (
+		hint === "cloptima" ||
+		lowerModel === "gemini-4-argon" ||
+		lowerModel === "gemini-3.7-flash" ||
+		lowerModel === "gemini-3.1-pro-preview" ||
+		lowerModel === "gemini-2.5-flash-image" ||
+		lowerModel.startsWith("gemini-3.5-transcribe")
+	) {
+		return "cloptima";
 	}
 	if (hint === "anthropic" || hint === "claude" || lowerModel.startsWith("claude-")) {
 		return "anthropic";
@@ -524,6 +629,18 @@ export function buildProviderEndpointUrl(input: {
 			if (input.kind === "embeddings") return `${v1Base}/embeddings`;
 			return `${v1Base}/chat/completions`;
 		}
+		case "modular": {
+			const v1Base = cleanBase.endsWith("/v1") ? cleanBase : `${cleanBase}/v1`;
+			if (input.kind === "audio") return `${v1Base}/audio/transcriptions`;
+			if (input.kind === "embeddings") return `${v1Base}/embeddings`;
+			return `${v1Base}/chat/completions`;
+		}
+		case "cloptima": {
+			const aiBase = cleanBase.endsWith("/v1/ai") ? cleanBase : `${cleanBase}/v1/ai`;
+			if (input.kind === "audio") return `${aiBase}/audio/transcriptions`;
+			if (input.kind === "embeddings") return `${aiBase}/embeddings`;
+			return `${aiBase}/chat/completions`;
+		}
 		case "deepseek":
 		case "gemini":
 		case "openai":
@@ -558,6 +675,7 @@ export function resolveRfPolicyUpstreamRoute(input: {
 	readonly forceRfGateway?: boolean | undefined;
 	readonly licenseDataResidency: ClinicDataResidencyPolicy;
 	readonly headerDataResidency?: string | null | undefined;
+	readonly sessionId?: string | undefined;
 	readonly providerKeys?: UpstreamProviderKeys | undefined;
 	readonly baseUrls?: UpstreamProviderBaseUrls | undefined;
 	readonly allowedModels?: ReadonlySet<string> | undefined;
@@ -602,6 +720,8 @@ export function resolveRfPolicyUpstreamRoute(input: {
 		groq: input.baseUrls?.groqBaseUrl,
 		deepseek: input.baseUrls?.deepseekBaseUrl,
 		openrouter: input.baseUrls?.openrouterBaseUrl,
+		modular: input.baseUrls?.modularBaseUrl,
+		cloptima: input.baseUrls?.cloptimaBaseUrl,
 		yandexgpt: input.baseUrls?.yandexBaseUrl,
 		gigachat: input.baseUrls?.gigachatBaseUrl,
 		salutespeech: input.baseUrls?.saluteSpeechBaseUrl,
@@ -647,6 +767,20 @@ export function resolveRfPolicyUpstreamRoute(input: {
 	}
 
 	const keys = input.providerKeys ?? {};
+	const modularKeyPool = collectProviderKeyList(
+		keys.modularApiKeys,
+		keys.modularApiKey,
+		process.env.MODULAR_API_KEYS,
+		process.env.MODULAR_API_KEY,
+		"clop_vk_",
+	);
+	const cloptimaKeyPool = collectProviderKeyList(
+		keys.cloptimaApiKeys,
+		keys.cloptimaApiKey,
+		process.env.CLOPTIMA_API_KEYS,
+		process.env.CLOPTIMA_API_KEY,
+		"sk-mod-",
+	);
 	const keyByProvider: Record<AiGatewayUpstreamProvider, string> = {
 		gemini: keys.geminiApiKey ?? process.env.GEMINI_API_KEY ?? "",
 		openai: keys.openaiApiKey ?? process.env.OPENAI_API_KEY ?? "",
@@ -654,6 +788,8 @@ export function resolveRfPolicyUpstreamRoute(input: {
 		groq: keys.groqApiKey ?? process.env.GROQ_API_KEY ?? "",
 		deepseek: keys.deepseekApiKey ?? process.env.DEEPSEEK_API_KEY ?? "",
 		openrouter: keys.openrouterApiKey ?? process.env.OPENROUTER_API_KEY ?? "",
+		modular: selectStickyProviderKey(modularKeyPool, input.sessionId),
+		cloptima: selectStickyProviderKey(cloptimaKeyPool, input.sessionId),
 		yandexgpt: keys.yandexApiKey ?? process.env.YANDEX_API_KEY ?? "",
 		gigachat: keys.gigachatApiKey ?? process.env.GIGACHAT_API_KEY ?? "",
 		salutespeech: keys.saluteSpeechApiKey ?? process.env.SALUTESPEECH_API_KEY ?? "",
@@ -671,6 +807,8 @@ export function resolveRfPolicyUpstreamRoute(input: {
 		authHeaderName = "x-api-key";
 		authHeaderValue = rawKey;
 		extraHeaders["anthropic-version"] = "2023-06-01";
+	} else if (provider === "cloptima") {
+		extraHeaders["User-Agent"] = "dente-crm/1.0";
 	} else if (provider === "gemini" && input.kind === "gemini_native") {
 		authHeaderName = "x-goog-api-key";
 		authHeaderValue = rawKey;

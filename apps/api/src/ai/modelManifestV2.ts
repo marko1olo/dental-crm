@@ -98,6 +98,9 @@ export const SEED_MODEL_MANIFEST_V2: ModelManifestV2 = Object.freeze({
 			models: [
 				"gemini-3.5-flash-lite",
 				"gemini-3.1-flash-lite",
+				"deepseek/deepseek-v4.1-flash-1214",
+				"MiniMaxAI/MiniMax-M3.1-Flash",
+				"gemini-3.7-flash",
 				"llama-3.3-70b-versatile",
 			],
 			provider: "agentrouter",
@@ -107,6 +110,10 @@ export const SEED_MODEL_MANIFEST_V2: ModelManifestV2 = Object.freeze({
 			models: [
 				"gemini-3.6-flash",
 				"gpt-6.2-sol",
+				"deepseek/deepseek-v4.1-flash-1214",
+				"qwen/qwen3.8-27b",
+				"gemini-4-neon",
+				"gemini-4-hydrogen",
 				"gemini-3.5-flash",
 				"gemini-3.8-flash",
 				"qwen/qwen3.6-27b",
@@ -119,6 +126,9 @@ export const SEED_MODEL_MANIFEST_V2: ModelManifestV2 = Object.freeze({
 			models: [
 				"gemini-3.6-flash",
 				"gpt-6.2-sol",
+				"gemini-4-neon",
+				"gemini-3.7-flash",
+				"google/gemma-4-31b-it",
 				"gemini-3.5-flash",
 				"gemini-3.8-flash",
 				"qwen/qwen3.6-27b",
@@ -131,6 +141,9 @@ export const SEED_MODEL_MANIFEST_V2: ModelManifestV2 = Object.freeze({
 			models: [
 				"gpt-6.2-sol",
 				"gemini-3.6-flash",
+				"gemini-4-carbon",
+				"gemini-4-argon",
+				"gemini-3.1-pro-preview",
 				"gemini-2.5-pro",
 				"gemini-2.5-flash",
 			],
@@ -141,6 +154,8 @@ export const SEED_MODEL_MANIFEST_V2: ModelManifestV2 = Object.freeze({
 			models: [
 				"gemini-3.6-flash",
 				"gpt-6.2-sol",
+				"gemini-3.7-flash",
+				"gemini-2.5-flash-image",
 				"qwen2.5-vl:7b",
 			],
 			provider: "gemini",
@@ -157,7 +172,12 @@ export const SEED_MODEL_MANIFEST_V2: ModelManifestV2 = Object.freeze({
 			maxOutputTokens: 4096,
 		},
 		stt_cloud_live: {
-			models: ["gemini-3.8-flash", "gemini-2.5-flash"],
+			models: [
+				"gemini-3.8-flash",
+				"gemini-3.5-transcribe-live",
+				"gemini-3.5-transcribe",
+				"gemini-2.5-flash",
+			],
 			provider: "gemini",
 			maxOutputTokens: 2048,
 		},
@@ -805,6 +825,7 @@ export interface SealedAiGatewaySignedRequestInput {
 	readonly nowFn?: (() => number) | undefined;
 	readonly fetchFn?: typeof fetch | undefined;
 	readonly signal?: AbortSignal | undefined;
+	readonly extraHeaders?: Record<string, string> | undefined;
 }
 
 export interface SealedAiGatewaySignedResponse {
@@ -868,7 +889,7 @@ export async function executeSealedAiGatewayRequestWithClockCalibration(
 	const sendOnce = async (offsetMs: number): Promise<Response> => {
 		const effectiveNowMs = nowFn() + offsetMs;
 		const timestampSec = Math.floor(effectiveNowMs / 1000);
-		const headers = buildSignedGatewayHeaders({
+		const signedHeaders = buildSignedGatewayHeaders({
 			method,
 			path: normalizedPath,
 			licenseId: input.licenseId,
@@ -878,6 +899,10 @@ export async function executeSealedAiGatewayRequestWithClockCalibration(
 			dataResidency: input.dataResidency,
 			contentType,
 		});
+		const headers: Record<string, string> = {
+			...(input.extraHeaders ?? {}),
+			...signedHeaders,
+		};
 		return fetchImpl(targetUrl, {
 			method,
 			headers,

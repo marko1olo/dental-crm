@@ -738,6 +738,89 @@ function collectUniqueEnvKeys(envValues: readonly (string | undefined)[]): strin
 	return candidates;
 }
 
+export const DEFAULT_MODULAR_BASE_URL = "https://api.modular.com/v1";
+export const DEFAULT_CLOPTIMA_BASE_URL = "https://api.cloptima.ai/v1/ai";
+
+/**
+ * Returns the effective base URL for Modular Platform OpenAI-compatible API.
+ */
+export function getModularBaseUrl(): string {
+	const configured = process.env.MODULAR_BASE_URL;
+	if (configured && typeof configured === "string" && configured.trim()) {
+		return configured.trim().replace(/\/+$/, "");
+	}
+	return DEFAULT_MODULAR_BASE_URL;
+}
+
+/**
+ * Returns the effective base URL for Cloptima Gemini OpenAI-compatible gateway.
+ */
+export function getCloptimaBaseUrl(): string {
+	const configured = process.env.CLOPTIMA_BASE_URL;
+	if (configured && typeof configured === "string" && configured.trim()) {
+		return configured.trim().replace(/\/+$/, "");
+	}
+	return DEFAULT_CLOPTIMA_BASE_URL;
+}
+
+/**
+ * Checks whether the given model targets Modular Platform (08R §7.1).
+ */
+export function isModularModel(model?: string | null): boolean {
+	if (!model || typeof model !== "string") return false;
+	const lower = model.trim().toLowerCase();
+	if (!lower) return false;
+	return (
+		lower.startsWith("deepseek/") ||
+		lower.startsWith("zai-org/") ||
+		lower.startsWith("minimaxai/") ||
+		lower.startsWith("google/gemma-") ||
+		lower.startsWith("qwen/qwen3.8-")
+	);
+}
+
+/**
+ * Checks whether the given model targets Cloptima Gemini-family endpoints (08R §7.2).
+ */
+export function isCloptimaModel(model?: string | null): boolean {
+	if (!model || typeof model !== "string") return false;
+	const lower = model.trim().toLowerCase();
+	if (!lower) return false;
+	return (
+		lower === "gemini-4-argon" ||
+		lower === "gemini-3.7-flash" ||
+		lower === "gemini-3.1-pro-preview" ||
+		lower === "gemini-2.5-flash-image" ||
+		lower.startsWith("gemini-3.5-transcribe")
+	);
+}
+
+/**
+ * Collects Modular API keys strictly isolated from Cloptima (`clop_vk_*`) keys.
+ */
+export function getModularApiKeyCandidates(explicitKey?: string | null): string[] {
+	if (explicitKey && typeof explicitKey === "string" && explicitKey.trim()) {
+		return [explicitKey.trim()];
+	}
+	return collectUniqueEnvKeys([
+		process.env.MODULAR_API_KEYS,
+		process.env.MODULAR_API_KEY,
+	]).filter((k) => !k.startsWith("clop_vk_"));
+}
+
+/**
+ * Collects Cloptima API keys strictly isolated from Modular (`sk-mod-*`) keys.
+ */
+export function getCloptimaApiKeyCandidates(explicitKey?: string | null): string[] {
+	if (explicitKey && typeof explicitKey === "string" && explicitKey.trim()) {
+		return [explicitKey.trim()];
+	}
+	return collectUniqueEnvKeys([
+		process.env.CLOPTIMA_API_KEYS,
+		process.env.CLOPTIMA_API_KEY,
+	]).filter((k) => !k.startsWith("sk-mod-"));
+}
+
 /**
  * Checks whether the given model name belongs to DeepSeek provider family.
  */
@@ -860,6 +943,16 @@ export function resolveEffectiveKeys(
 	const normProv = (explicitProvider ?? "").trim().toLowerCase();
 	const normBase = (explicitBaseUrl ?? "").trim().toLowerCase();
 
+	if (normProv === "modular" || normBase.includes("api.modular.com")) {
+		const modularKeys = getModularApiKeyCandidates();
+		if (modularKeys.length > 0) return modularKeys;
+		return configuredKeys.filter((k) => !k.startsWith("clop_vk_"));
+	}
+	if (normProv === "cloptima" || normBase.includes("api.cloptima.ai")) {
+		const cloptimaKeys = getCloptimaApiKeyCandidates();
+		if (cloptimaKeys.length > 0) return cloptimaKeys;
+		return configuredKeys.filter((k) => !k.startsWith("sk-mod-"));
+	}
 	if (normProv === "openrouter" || normBase.includes("openrouter.ai")) {
 		const orKeys = getOpenRouterApiKeyCandidates();
 		if (orKeys.length > 0) return orKeys;
@@ -881,7 +974,17 @@ export function resolveEffectiveKeys(
 		return configuredKeys.length > 0 ? [...configuredKeys] : [];
 	}
 
-	if (isOpenRouterModel(targetModel)) {
+	if (isModularModel(targetModel)) {
+		const modularKeys = getModularApiKeyCandidates();
+		if (modularKeys.length > 0) return modularKeys;
+		const filtered = configuredKeys.filter((k) => !k.startsWith("clop_vk_"));
+		if (filtered.length > 0) return filtered;
+	} else if (isCloptimaModel(targetModel)) {
+		const cloptimaKeys = getCloptimaApiKeyCandidates();
+		if (cloptimaKeys.length > 0) return cloptimaKeys;
+		const filtered = configuredKeys.filter((k) => !k.startsWith("sk-mod-"));
+		if (filtered.length > 0) return filtered;
+	} else if (isOpenRouterModel(targetModel)) {
 		const orKeys = getOpenRouterApiKeyCandidates();
 		if (orKeys.length > 0) return orKeys;
 		if (configuredKeys.length > 0) return [...configuredKeys];
@@ -892,6 +995,8 @@ export function resolveEffectiveKeys(
 	} else if (isGeminiModel(targetModel)) {
 		const geminiKeys = getGeminiApiKeyCandidates();
 		if (geminiKeys.length > 0) return geminiKeys;
+		const cloptimaKeys = getCloptimaApiKeyCandidates();
+		if (cloptimaKeys.length > 0) return cloptimaKeys;
 		if (configuredKeys.length > 0) return [...configuredKeys];
 	} else if (isGroqModel(targetModel)) {
 		const groqKeys = getGroqApiKeyCandidates();
@@ -922,9 +1027,19 @@ export function resolveRequestEndpoint(
 	stream: boolean,
 	honorExplicitBaseUrl = false,
 ): ResolvedEndpoint {
-	const isGemini = isGeminiModel(targetModel);
-	const baseUrl =
-		honorExplicitBaseUrl || !isGemini ? defaultBaseUrl : getGeminiBaseUrl();
+	const isModular = isModularModel(targetModel);
+	const isCloptima = isCloptimaModel(targetModel);
+	const isGemini = !isModular && isGeminiModel(targetModel);
+	const baseUrl = honorExplicitBaseUrl
+		? defaultBaseUrl
+		: isModular
+			? getModularBaseUrl()
+			: isCloptima
+				? getCloptimaBaseUrl()
+				: isGemini
+					? getGeminiBaseUrl()
+					: defaultBaseUrl;
+	const lowerBaseUrl = baseUrl.toLowerCase();
 	const accept = stream ? "text/event-stream" : "application/json";
 	const headers: Record<string, string> = {
 		"Content-Type": "application/json",
@@ -937,8 +1052,15 @@ export function resolveRequestEndpoint(
 	}
 
 	// Never attach Google raw API key header when routing through an explicit relay/custom endpoint
-	// unless caller explicitly provided a key targeting direct Google API.
-	if (isGemini && key.trim().length > 0 && !honorExplicitBaseUrl) {
+	// or through Modular / Cloptima gateways.
+	if (
+		isGemini &&
+		!isCloptima &&
+		key.trim().length > 0 &&
+		!honorExplicitBaseUrl &&
+		!lowerBaseUrl.includes("api.cloptima.ai") &&
+		!lowerBaseUrl.includes("api.modular.com")
+	) {
 		headers["x-goog-api-key"] = key;
 	}
 
@@ -980,6 +1102,8 @@ const STREAM_USAGE_SUPPORTED_PROVIDERS = new Set([
 	"gemini",
 	"google",
 	"agentrouter",
+	"modular",
+	"cloptima",
 ]);
 
 /**
@@ -1029,6 +1153,8 @@ export function supportsStreamIncludeUsage(
 			lowerBase.includes("api.groq.com") ||
 			lowerBase.includes("generativelanguage.googleapis.com") ||
 			lowerBase.includes("agentrouter.org") ||
+			lowerBase.includes("api.modular.com") ||
+			lowerBase.includes("api.cloptima.ai") ||
 			lowerBase.includes("/ai-gateway/")
 		) {
 			return true;

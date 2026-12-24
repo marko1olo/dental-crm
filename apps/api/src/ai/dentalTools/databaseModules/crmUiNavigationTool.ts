@@ -32,6 +32,7 @@ const TARGET_VIEWS = [
 	"leads",
 	"settings",
 	"marketing",
+	"pricelist",
 ] as const;
 
 const OPEN_SURFACES = [
@@ -46,7 +47,64 @@ const OPEN_SURFACES = [
 	"egisz_remd",
 	"documents_studio",
 	"lab_order",
+	"clinical_tasks",
+	"treatment_plan_presenter",
+	"emr_record",
+	"odontogram_fullscreen",
+	"shift_close",
+	"doctor_payroll",
+	"perio",
+	"endo",
+	"surgery",
+	"orthopedics",
+	"orthodontics",
+	"pediatric",
+	"recalls",
+	"warranty",
+	"dms",
+	"loyalty",
+	"photo_protocol",
+	"rvg_capture",
 ] as const;
+
+export const CANONICAL_SETTINGS_TABS = [
+	"clinic",
+	"prices",
+	"telegram",
+	"staff",
+	"hardware",
+	"ai",
+	"backup",
+	"audit",
+	"protocols",
+	"rules",
+	"procedure-boms",
+	"commissions",
+	"access",
+] as const;
+
+const CANONICAL_SETTINGS_TAB_SET: ReadonlySet<string> = new Set(CANONICAL_SETTINGS_TABS);
+
+const SETTINGS_TAB_ALIASES: Readonly<Record<string, (typeof CANONICAL_SETTINGS_TABS)[number]>> = {
+	general: "clinic",
+	profile: "clinic",
+	pricing: "prices",
+	pricelist: "prices",
+	catalog: "prices",
+	boms: "procedure-boms",
+	roles: "access",
+	rbac: "access",
+	bots: "telegram",
+};
+
+export function normalizeSettingsSubTab(rawSubTab?: string | undefined): string | undefined {
+	if (!rawSubTab) return undefined;
+	const norm = rawSubTab.trim().toLowerCase();
+	if (!norm) return undefined;
+	const aliased = SETTINGS_TAB_ALIASES[norm];
+	if (aliased) return aliased;
+	return CANONICAL_SETTINGS_TAB_SET.has(norm) ? norm : undefined;
+}
 
 const VIEW_LABELS_RU: Record<(typeof TARGET_VIEWS)[number], string> = {
 	shift: "Смена",
@@ -65,6 +123,39 @@ const VIEW_LABELS_RU: Record<(typeof TARGET_VIEWS)[number], string> = {
 	leads: "Обращения",
 	settings: "Настройки",
 	marketing: "Маркетинг",
+	pricelist: "Прейскурант",
+};
+
+const SURFACE_LABELS_RU: Record<(typeof OPEN_SURFACES)[number], string> = {
+	patient_card: "карточка пациента",
+	cashbox: "окно кассы",
+	cbct_viewer: "просмотрщик снимков",
+	voice_stenographer: "голосовой стенограф",
+	new_appointment: "форма новой записи",
+	knowledge_base: "база знаний",
+	sanpin: "журнал автоклавирования",
+	telephony: "телефония",
+	egisz_remd: "реестр электронных документов",
+	documents_studio: "студия документов и согласий",
+	lab_order: "заказ в лабораторию",
+	clinical_tasks: "центр задач клиники",
+	treatment_plan_presenter: "презентация плана лечения",
+	emr_record: "медкарта приёма",
+	odontogram_fullscreen: "полноэкранная одонтограмма",
+	shift_close: "закрытие кассовой смены",
+	doctor_payroll: "ведомость зарплаты врачей",
+	perio: "пародонтограмма",
+	endo: "эндодонтическая карта",
+	surgery: "хирургический протокол",
+	orthopedics: "ортопедическая карта",
+	orthodontics: "ортодонтическая карта",
+	pediatric: "детский приём",
+	recalls: "повторные вызовы",
+	warranty: "гарантийные паспорта",
+	dms: "реестр ДМС",
+	loyalty: "программа лояльности",
+	photo_protocol: "фотопротокол",
+	rvg_capture: "съёмка визиографа",
 };
 
 export const navigateCrmUiSchema = z
@@ -72,7 +163,7 @@ export const navigateCrmUiSchema = z
 		targetView: z
 			.enum(TARGET_VIEWS)
 			.optional()
-			.describe("Раздел CRM для перехода (schedule, patients, visit, imaging, finance, pipeline, inventory, lab, documents, communications, analytics, settings, shift)"),
+			.describe("Раздел CRM для перехода (schedule, patients, visit, imaging, finance, pipeline, pricelist, inventory, lab, documents, communications, analytics, settings, shift, marketing)"),
 		patientId: z
 			.string()
 			.uuid("Некорректный UUID пациента")
@@ -95,11 +186,11 @@ export const navigateCrmUiSchema = z
 			.string()
 			.max(60)
 			.optional()
-			.describe("Внутренняя вкладка раздела (например ai, general, pricing)"),
+			.describe("Внутренняя вкладка раздела настроек: clinic, prices, telegram, staff, hardware, ai, backup, audit, protocols, rules, procedure-boms, commissions, access"),
 		openSurface: z
 			.enum(OPEN_SURFACES)
 			.optional()
-			.describe("Открыть целевую поверхность/студию (patient_card, cashbox, cbct_viewer, voice_stenographer, new_appointment, knowledge_base, sanpin, telephony, egisz_remd, documents_studio, lab_order)"),
+			.describe("Открыть целевую поверхность/студию (patient_card, cashbox, cbct_viewer, voice_stenographer, new_appointment, knowledge_base, sanpin, telephony, egisz_remd, documents_studio, lab_order, clinical_tasks, treatment_plan_presenter, emr_record, odontogram_fullscreen, shift_close, doctor_payroll, perio, endo, surgery, orthopedics, orthodontics, pediatric, recalls, warranty, dms, loyalty, photo_protocol, rvg_capture)"),
 		articleSlug: z
 			.string()
 			.max(80)
@@ -204,22 +295,28 @@ export async function handleNavigateCrmUi(
 		}
 	}
 
+	let normalizedSubTab = args.subTab?.trim();
+	if (args.targetView === "settings" && normalizedSubTab) {
+		const canonicalTab = normalizeSettingsSubTab(normalizedSubTab);
+		if (!canonicalTab) {
+			return {
+				success: false,
+				uiAction: "navigate_crm_ui",
+				targetView: args.targetView,
+				targetViewLabelRu: VIEW_LABELS_RU[args.targetView],
+				message: `Вкладка настроек «${normalizedSubTab}» не найдена. Доступны: ${CANONICAL_SETTINGS_TABS.join(", ")}.`,
+			};
+		}
+		normalizedSubTab = canonicalTab;
+	}
+
 	const viewLabel = args.targetView ? VIEW_LABELS_RU[args.targetView] : undefined;
 	const actionParts: string[] = [];
 	if (viewLabel) actionParts.push(`раздел «${viewLabel}»`);
+	if (normalizedSubTab && args.targetView === "settings") actionParts.push(`вкладка ${normalizedSubTab}`);
 	if (resolvedPatientName) actionParts.push(`пациент ${resolvedPatientName}`);
 	if (args.toothNumber) actionParts.push(`зуб ${args.toothNumber}`);
-	if (args.openSurface === "patient_card") actionParts.push("карточка пациента");
-	if (args.openSurface === "cashbox") actionParts.push("окно кассы");
-	if (args.openSurface === "cbct_viewer") actionParts.push("просмотрщик снимков");
-	if (args.openSurface === "voice_stenographer") actionParts.push("голосовой стенограф");
-	if (args.openSurface === "new_appointment") actionParts.push("форма новой записи");
-	if (args.openSurface === "knowledge_base") actionParts.push("база знаний");
-	if (args.openSurface === "sanpin") actionParts.push("журнал автоклавирования");
-	if (args.openSurface === "telephony") actionParts.push("телефония");
-	if (args.openSurface === "egisz_remd") actionParts.push("реестр электронных документов");
-	if (args.openSurface === "documents_studio") actionParts.push("студия документов и согласий");
-	if (args.openSurface === "lab_order") actionParts.push("заказ в лабораторию");
+	if (args.openSurface) actionParts.push(SURFACE_LABELS_RU[args.openSurface]);
 	if (args.scheduleDate) actionParts.push(`дата ${args.scheduleDate}`);
 
 	return {
@@ -229,7 +326,7 @@ export async function handleNavigateCrmUi(
 		...(resolvedPatientId ? { patientId: resolvedPatientId } : {}),
 		...(resolvedPatientName ? { patientName: resolvedPatientName } : {}),
 		...(args.toothNumber !== undefined ? { toothNumber: args.toothNumber } : {}),
-		...(args.subTab ? { subTab: args.subTab } : {}),
+		...(normalizedSubTab ? { subTab: normalizedSubTab } : {}),
 		...(args.openSurface ? { openSurface: args.openSurface } : {}),
 		...(args.articleSlug ? { articleSlug: args.articleSlug } : {}),
 		...(args.initialTab ? { initialTab: args.initialTab } : {}),

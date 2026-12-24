@@ -50,6 +50,8 @@ import {
 	resolvePatientId,
 } from "./domainToolGuards.js";
 
+const HARD_LOCK_ACTIONS = new Set(["close_perio_snapshot", "sign_diary"]);
+
 const READ_ACTIONS = new Set([
 	"get_periodontogram",
 	"list_ortho_courses",
@@ -161,6 +163,11 @@ export const manageClinicalSpecialtiesSchema = z.discriminatedUnion("action", [
 		toothId: z.union([z.number().int().min(11).max(85), z.string().trim().min(1).max(16)]).optional(),
 		toothNumber: z.number().int().min(11).max(85).optional(),
 		limit: z.number().int().min(1).max(50).default(25),
+	}).strict(),
+	z.object({
+		action: z.literal("sign_diary"),
+		diaryId: z.string().uuid(),
+		confirmed: z.boolean().optional(),
 	}).strict(),
 ]);
 
@@ -877,6 +884,62 @@ export async function handleManageClinicalSpecialties(
 				};
 			});
 		}
+
+		case "sign_diary": {
+			const guard = checkTwoPhaseConfirmation(
+				args.confirmed,
+				context,
+				"подписание и фиксация дневника приёма",
+			);
+			if (guard) return guard;
+			return withTenantWriteCtx(orgId, async (tx) => {
+				const [diary] = await tx
+					.select()
+					.from(visitDiaries)
+					.where(and(eq(visitDiaries.id, args.diaryId), eq(visitDiaries.organizationId, orgId)))
+					.limit(1);
+				if (!diary) return buildNotFoundOutcome("Дневник приёма не найден в текущей клинике.");
+				if (diary.isLocked) {
+					return buildConflictOutcome("Дневник приёма уже подписан и зафиксирован.");
+				}
+				const now = new Date();
+				const diaryHash = createHash("sha256")
+					.update(
+						JSON.stringify({
+							id: diary.id,
+							visitId: diary.visitId,
+							content: diary.content,
+							diagnosisIcd10: diary.diagnosisIcd10,
+							signedAt: now.toISOString(),
+						}),
+					)
+					.digest("hex");
+				const [locked] = await tx
+					.update(visitDiaries)
+					.set({
+						isLocked: true,
+						lockedAt: now,
+						lockedByUserId: context.userId ?? context.doctorId ?? null,
+						diaryHash,
+						updatedAt: now,
+					})
+					.where(and(eq(visitDiaries.id, diary.id), eq(visitDiaries.organizationId, orgId)))
+					.returning({ id: visitDiaries.id, visitId: visitDiaries.visitId, lockedAt: visitDiaries.lockedAt });
+				await tx
+					.update(visits)
+					.set({ status: "signed", signedAt: now, updatedAt: now })
+					.where(and(eq(visits.id, diary.visitId), eq(visits.organizationId, orgId)));
+				return {
+					success: true,
+					diaryId: locked?.id ?? diary.id,
+					visitId: diary.visitId,
+					patientId: diary.patientId,
+					diaryHash,
+					signedAt: now.toISOString(),
+					message: "Дневник приёма подписан и защищён от изменений.",
+				};
+			});
+		}
 	}
 }
 
@@ -888,6 +951,7 @@ export const manageClinicalSpecialtiesTool: DentalToolEntry<typeof manageClinica
 	schema: manageClinicalSpecialtiesSchema,
 	destructive: true,
 	isDestructiveForArgs: (raw) => !READ_ACTIONS.has(readActionName(raw)),
+	isHardLockedForArgs: (raw) => HARD_LOCK_ACTIONS.has(readActionName(raw)),
 	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
 	definition: createOpenAIToolDefinition(
 		"manage_clinical_specialties",
