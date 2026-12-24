@@ -5,7 +5,8 @@
 
 import { useEffect, useState } from "react";
 import { logger } from "../../../utils/logger";
-import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import { fetchMarketingAttributionApi } from "../../../services/marketingApi";
 import { showToast } from "../../GlobalToast";
 import {
 	getDefaultChannelSpendMap,
@@ -20,13 +21,12 @@ import type {
 
 interface UseFunnelSpendStateOptions {
 	isOpen: boolean;
-	attributionEndpoint?: string;
-	getRequestHeaders?: () => Record<string, string>;
+	attributionEndpoint?: string | undefined;
+	getRequestHeaders?: (() => Record<string, string>) | undefined;
 }
 
 export function useFunnelSpendState({
 	isOpen,
-	attributionEndpoint = "/api/marketing/attribution",
 	getRequestHeaders,
 }: UseFunnelSpendStateOptions) {
 	const [customSpends, setCustomSpends] = useState<ChannelSpendMap>(() =>
@@ -36,26 +36,29 @@ export function useFunnelSpendState({
 
 	useEffect(() => {
 		if (!isOpen) return;
-		let cancelled = false;
+		const controller = new AbortController();
 
 		async function fetchLiveSpends() {
 			try {
-				const headers = getRequestHeaders ? getRequestHeaders() : undefined;
-				const res = await fetch(attributionEndpoint, {
-					...(headers ? { headers } : {}),
+				const extraHeaders = getRequestHeaders ? getRequestHeaders() : undefined;
+				const unwrapped = await fetchMarketingAttributionApi(undefined, {
+					signal: controller.signal,
+					...(extraHeaders ? { extraHeaders } : {}),
 				});
-				if (!res.ok) return;
-				const raw: unknown = await res.json();
-				const unwrapped = unwrapApiEnvelope(raw);
-				if (cancelled || !isPlainRecord(unwrapped)) return;
+				if (controller.signal.aborted || !isPlainRecord(unwrapped)) return;
 
 				const rawChannels = unwrapped["selfBookingChannels"];
 				const selfBookingChannels = Array.isArray(rawChannels)
 					? rawChannels.flatMap((entry) => {
 							if (!isPlainRecord(entry)) return [];
 							const key = typeof entry["key"] === "string" ? entry["key"] : undefined;
+							const spentRaw = entry["spentKopecks"];
 							const spentKopecks =
-								typeof entry["spentKopecks"] === "number" ? entry["spentKopecks"] : undefined;
+								typeof spentRaw === "number"
+									? spentRaw
+									: typeof spentRaw === "string" && spentRaw.trim() !== "" && Number.isFinite(Number(spentRaw))
+										? Number(spentRaw)
+										: undefined;
 							return [{ ...(key !== undefined ? { key } : {}), ...(spentKopecks !== undefined ? { spentKopecks } : {}) }];
 						})
 					: undefined;
@@ -75,22 +78,23 @@ export function useFunnelSpendState({
 				};
 
 				const liveSpends = mapLiveAttributionToChannelSpends(data);
-				if (!cancelled && Object.keys(liveSpends).length > 0) {
+				if (!controller.signal.aborted && Object.keys(liveSpends).length > 0) {
 					setCustomSpends((prev) => ({
 						...prev,
 						...liveSpends,
 					}));
 				}
 			} catch (err: unknown) {
+				if (controller.signal.aborted) return;
 				logger.warn("[useFunnelSpendState] Live attribution fetch failed, keeping defaults:", err);
 			}
 		}
 
-		fetchLiveSpends();
+		void fetchLiveSpends();
 		return () => {
-			cancelled = true;
+			controller.abort();
 		};
-	}, [isOpen, attributionEndpoint, getRequestHeaders]);
+	}, [isOpen, getRequestHeaders]);
 
 	const handleBudgetChange = (
 		channelKey: CanonicalMarketingChannelKey,

@@ -33,14 +33,45 @@
 
 	.marketing-period-segmented.dente-segmented-bar {
 		grid-column: 1 / -1;
-		display: flex;
-		flex-wrap: wrap;
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 		height: auto;
 		min-height: 44px;
 		width: 100%;
 		padding: 3px;
-		gap: 4px;
+		gap: 3px;
 		overflow: visible;
+	}
+
+	.marketing-period-segmented.dente-segmented-bar [role="tab"] {
+		min-width: 0;
+		width: 100%;
+		padding-left: 4px;
+		padding-right: 4px;
+		font-size: 12px;
+		justify-content: center;
+	}
+
+	.marketing-channel-row {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 8px;
+	}
+
+	.marketing-channel-left {
+		width: 100%;
+	}
+
+	.marketing-channel-name {
+		white-space: normal;
+		overflow: visible;
+		text-overflow: clip;
+	}
+
+	.marketing-channel-stats {
+		width: 100%;
+		justify-content: space-between;
+		padding-left: 18px;
 	}
 
 	.marketing-period-label-full {

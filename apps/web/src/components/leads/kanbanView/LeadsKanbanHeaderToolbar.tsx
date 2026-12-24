@@ -3,8 +3,11 @@
  * Mandate 8s (Modular Architecture & Anti-Bloat), Mandate 8b (<= 120 lines)
  */
 
-import { Filter, Plus, Search, X } from "lucide-react";
-import React from "react";
+import { Download, Filter, Plus, Search, X } from "lucide-react";
+import React, { useState } from "react";
+import { exportLeadsStream } from "../../../services/marketingApi";
+import { clientLogger } from "../../../services/logging/clientLogger";
+import { showToast } from "../../GlobalToast";
 import { LeadsKanbanMoreMenu } from "./LeadsKanbanMoreMenu";
 import { LeadsKanbanToolbarLeft } from "./LeadsKanbanToolbarLeft";
 import type { LeadsKanbanHeaderToolbarProps } from "./types";
@@ -28,6 +31,45 @@ export const LeadsKanbanHeaderToolbar: React.FC<
 	onOpenAnalytics,
 	onOpenLeakDetector,
 }) => {
+	const [exportingCsv, setExportingCsv] = useState(false);
+
+	const handleExportLeadsCsv = async () => {
+		setExportingCsv(true);
+		let blobUrl: string | null = null;
+		try {
+			const res = await exportLeadsStream("csv");
+			const blob = await res.response.blob();
+			blobUrl = URL.createObjectURL(blob);
+			const link = document.createElement("a");
+			link.href = blobUrl;
+			link.download = res.filename || "leads-export.csv";
+			document.body.appendChild(link);
+			link.click();
+			link.remove();
+			showToast("Список обращений выгружен в CSV", "success");
+		} catch (err: unknown) {
+			clientLogger.warn("[LeadsKanbanHeaderToolbar] Export leads CSV failed", err);
+			showToast(
+				err instanceof Error
+					? err.message
+					: "Не удалось выгрузить список обращений. Повторите попытку.",
+				"error",
+				6000,
+				{
+					label: "Повторить",
+					onAction: () => {
+						void handleExportLeadsCsv();
+					},
+				},
+			);
+		} finally {
+			if (blobUrl) {
+				URL.revokeObjectURL(blobUrl);
+			}
+			setExportingCsv(false);
+		}
+	};
+
 	return (
 		<div className="leads-desktop-toolbar mb-4">
 			<LeadsKanbanToolbarLeft
@@ -76,6 +118,18 @@ export const LeadsKanbanHeaderToolbar: React.FC<
 						]}
 					/>
 				</div>
+
+				<DenteButton
+					variant="secondary"
+					size="sm"
+					loading={exportingCsv}
+					onClick={() => void handleExportLeadsCsv()}
+					leftIcon={<Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+					data-testid="btn-leads-export-csv"
+					title="Выгрузить список обращений в таблицу CSV"
+				>
+					Экспорт CSV
+				</DenteButton>
 
 				<DenteButton
 					variant="primary"

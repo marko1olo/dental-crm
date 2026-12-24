@@ -21,7 +21,10 @@ import { isPlainRecord } from "../../lib/apiResponseHandler.js";
 import { isDemoShowcaseMode } from "../../lib/demoMode.js";
 import {
 	fetchMarketingRomiChannelsApi,
+	fetchMarketingRomiChannelsPersistedApi,
+	resetMarketingRomiChannelsPersistedApi,
 	saveMarketingRomiCampaignsApi,
+	saveMarketingRomiChannelsPersistedApi,
 } from "../../services/marketingApi.js";
 import { useAppStore } from "../../store/appStore.js";
 import { DEFAULT_DENTE_CHANNELS } from "./marketingRomiPresets.js";
@@ -158,7 +161,7 @@ export function useMarketingRomiChannels() {
 		const idempotencyKey = retryKey ?? generateUuidV7();
 		persistKeyRef.current = idempotencyKey;
 		try {
-			saveMarketingRomiCampaignsApi(updated, { idempotencyKey })
+			saveMarketingRomiChannelsPersistedApi(updated, { idempotencyKey })
 				.then(() => {
 					if (persistKeyRef.current === idempotencyKey) persistKeyRef.current = null;
 				})
@@ -236,7 +239,7 @@ export function useMarketingRomiChannels() {
 
 	const loadRomiFromServer = useCallback(() => {
 		setLoadError(null);
-		fetchMarketingRomiChannelsApi()
+		fetchMarketingRomiChannelsPersistedApi()
 			.then((loadedChannels) => {
 				if (Array.isArray(loadedChannels)) {
 					setChannels(loadedChannels);
@@ -267,11 +270,13 @@ export function useMarketingRomiChannels() {
 			...dataset,
 			customBudgetsKopecks,
 		});
-		persistChannels(aggregated);
-		fetchMarketingRomiChannelsApi()
+		setChannels(aggregated);
+		const idempotencyKey = generateUuidV7();
+		saveMarketingRomiCampaignsApi(aggregated, { idempotencyKey })
+			.then(() => fetchMarketingRomiChannelsApi())
 			.catch((err) => {
 				logger.error("[useMarketingRomiChannels] Sync error:", err);
-				showToast("Не удалось синхронизировать метрики окупаемости", "error", 6000, {
+				showToast("Не удалось синхронизировать показатели окупаемости", "error", 6000, {
 					label: "Повторить",
 					onAction: handleSyncWithCrm,
 				});
@@ -279,9 +284,9 @@ export function useMarketingRomiChannels() {
 		const totalPatients = aggregated.reduce((acc, c) => acc + (c.primaryPatientsCount || 0), 0);
 		const totalRevKopecks = aggregated.reduce((acc, c) => acc + (c.revenueKopecks || 0), 0);
 		setSyncMessage(
-			`Синхронизировано с CRM: учтено ${dataset.patients.length} пациентов (${totalPatients} первичных), ${formatAppointmentsCount(dataset.appointments.length)}, ${dataset.payments.length} оплат (выручка ${formatKopecksToRub(totalRevKopecks)})`,
+			`Синхронизировано с базой клиники: учтено ${dataset.patients.length} пациентов (${totalPatients} первичных), ${formatAppointmentsCount(dataset.appointments.length)}, ${dataset.payments.length} оплат (выручка ${formatKopecksToRub(totalRevKopecks)})`,
 		);
-	}, [dashboard, channels, persistChannels]);
+	}, [dashboard, channels]);
 
 	const handleSaveNewChannel = useCallback(
 		(newEntry: AdvertisingChannelInput) => persistChannels([...channels, newEntry]),
@@ -296,9 +301,21 @@ export function useMarketingRomiChannels() {
 		if (isDemoShowcaseMode()) {
 			persistChannels([...DEFAULT_DENTE_CHANNELS]);
 		} else {
-			loadRomiFromServer();
+			resetMarketingRomiChannelsPersistedApi()
+				.then((resetChannels) => {
+					setChannels(resetChannels);
+					setLoadError(null);
+					showToast("Рекламные каналы сброшены к базовым", "info");
+				})
+				.catch((err) => {
+					logger.error("[useMarketingRomiChannels] Reset defaults error:", err);
+					showToast("Не удалось сбросить рекламные каналы", "error", 6000, {
+						label: "Повторить",
+						onAction: handleResetDefaults,
+					});
+				});
 		}
-	}, [persistChannels, loadRomiFromServer]);
+	}, [persistChannels]);
 
 	useEffect(() => {
 		if (!isDemoShowcaseMode()) {

@@ -35,6 +35,8 @@ export const ClinicalPhaseCompletionForm: React.FC<ClinicalPhaseCompletionFormPr
 						key={option.code}
 						variant="secondary"
 						size="md"
+						multiline
+						className="max-sm:w-full max-sm:justify-start text-left !h-auto py-2"
 						title={option.hint}
 						loading={submittingPhase === option.code}
 						onClick={() => void onCompletePhase(option.code)}
@@ -47,6 +49,8 @@ export const ClinicalPhaseCompletionForm: React.FC<ClinicalPhaseCompletionFormPr
 						key={type.typeCode}
 						variant="secondary"
 						size="md"
+						multiline
+						className="max-sm:w-full max-sm:justify-start text-left !h-auto py-2"
 						title={type.typeLabel}
 						loading={submittingPhase === type.typeCode}
 						style={{ borderColor: type.colorHex, color: type.colorHex }}

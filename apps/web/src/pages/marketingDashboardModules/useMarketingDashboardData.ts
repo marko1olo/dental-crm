@@ -8,6 +8,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { showToast } from "../../components/GlobalToast";
 import { todayIso } from "../../components/analytics/periodMapping";
+import { exportLeadsStream } from "../../services/marketingApi";
+import { clientLogger } from "../../services/logging/clientLogger";
 import { useLeadsStore } from "../../store/leadsStore";
 import {
 	type FunnelTimePeriod,
@@ -97,24 +99,51 @@ export function useMarketingDashboardData(initialChannelKey?: string | null) {
 		return matched?.channelLabel ?? selectedChannelKey;
 	}, [channels, normalizedFocusedKey, selectedChannelKey]);
 
-	const handleExportCsv = () => {
+	const handleExportCsv = async () => {
+		let blobUrl: string | null = null;
 		try {
-			const csvData = exportFunnelReportCsv(analysis);
-			const blob = new Blob([csvData], { type: "text/csv;charset=utf-8;" });
-			const url = URL.createObjectURL(blob);
+			const streamResult = await exportLeadsStream("csv");
+			const blob = await streamResult.response.blob();
+			blobUrl = URL.createObjectURL(blob);
 			const link = document.createElement("a");
-			link.href = url;
+			link.href = blobUrl;
 			link.setAttribute(
 				"download",
-				`Marketing_Funnel_Report_${period}_${todayIso()}.csv`,
+				streamResult.filename || `Marketing_Funnel_Report_${period}_${todayIso()}.csv`,
 			);
 			document.body.appendChild(link);
 			link.click();
 			document.body.removeChild(link);
-			URL.revokeObjectURL(url);
-			showToast("Отчет по маркетингу экспортирован в CSV", "success");
-		} catch {
-			showToast("Не удалось экспортировать отчет", "error");
+			showToast("Отчёт и список обращений выгружены в CSV", "success");
+		} catch (serverErr: unknown) {
+			clientLogger.warn("[useMarketingDashboardData] Server CSV export failed, falling back to local report", serverErr);
+			try {
+				const csvData = exportFunnelReportCsv(analysis);
+				const blob = new Blob([csvData], { type: "text/csv;charset=utf-8;" });
+				blobUrl = URL.createObjectURL(blob);
+				const link = document.createElement("a");
+				link.href = blobUrl;
+				link.setAttribute(
+					"download",
+					`Marketing_Funnel_Report_${period}_${todayIso()}.csv`,
+				);
+				document.body.appendChild(link);
+				link.click();
+				document.body.removeChild(link);
+				showToast("Отчёт по маркетингу выгружен в CSV", "success");
+			} catch (fallbackErr: unknown) {
+				clientLogger.warn("[useMarketingDashboardData] Fallback CSV export failed", fallbackErr);
+				showToast("Не удалось выгрузить отчёт. Попробуйте снова.", "error", 6000, {
+					label: "Повторить",
+					onAction: () => {
+						void handleExportCsv();
+					},
+				});
+			}
+		} finally {
+			if (blobUrl) {
+				URL.revokeObjectURL(blobUrl);
+			}
 		}
 	};
 

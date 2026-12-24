@@ -90,3 +90,21 @@
 	color: var(--paper-strong, var(--paper));
 	text-decoration: none;
 }
+
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark) .marketing-cohort-action {
+	color: #5eead4;
+	background: rgba(255, 255, 255, 0.06);
+	border-color: rgba(94, 234, 212, 0.38);
+}
+
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark) .marketing-cohort-action:hover {
+	background: var(--primary);
+	color: #ffffff;
+	border-color: var(--primary);
+}
+
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark) .marketing-cohort-badge {
+	color: #5eead4;
+	background: rgba(255, 255, 255, 0.06);
+	border-color: var(--line);
+}

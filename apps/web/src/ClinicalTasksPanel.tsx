@@ -22,21 +22,61 @@ export const ClinicalTasksPanel: React.FC<ClinicalTasksPanelProps> = ({ patientI
 	if (!patientId) return null;
 
 	return (
-		<section className="panel ops-panel" data-testid="clinical-tasks-panel">
-			<ClinicalTasksHeader openTasksCount={state.tasks !== null ? state.openTasks.length : null} />
-			<ClinicalTasksNotice error={state.error} loading={state.loading} actionError={state.actionError} actionNotice={state.actionNotice} isTasksNull={state.tasks === null} onRetry={() => void state.load()} />
-			<ClinicalTasksPresetsBar onCreatePresetTask={state.createPresetTask} />
-			<ClinicalPhaseCompletionForm notes={state.notes} onNotesChange={state.setNotes} submittingPhase={state.submittingPhase} onCompletePhase={state.completePhase} customTaskTypes={state.customTaskTypes} />
-			{state.tasks !== null && state.tasks.length > 0 ? (
-				<ClinicalTasksFilterStrip filterStatus={state.filterStatus} onSelectFilterStatus={state.setFilterStatus} openCount={state.openTasks.length} closedCount={state.closedTasks.length} totalCount={state.tasks.length} />
-			) : null}
-			{state.tasks !== null && state.visibleTasks.length === 0 && !state.error ? (
-				<p className="ops-note">
-					{state.filterStatus === "completed" ? "Выполненных задач передачи у этого пациента пока нет." : "Открытых задач передачи у этого пациента нет. Когда этап будет завершён кнопкой выше — задача появится здесь и у следующего врача."}
-				</p>
-			) : null}
-			<ClinicalTasksTable visibleTasks={state.visibleTasks} completingTaskId={state.completingTaskId} onCompleteTask={state.handleCompleteTask} patientId={patientId} assignedDoctorId={assignedDoctorId} onAddTask={state.handleAddTask} />
-			<ClinicalTasksClosedAccordion closedTasks={state.closedTasks} />
+		<section
+			className="panel ops-panel clinical-tasks-panel-shell flex flex-col scroll-mt-20 max-sm:pb-8"
+			data-testid="clinical-tasks-panel"
+		>
+			<div className="order-1">
+				<ClinicalTasksHeader openTasksCount={state.tasks !== null ? state.openTasks.length : null} />
+				<ClinicalTasksNotice
+					error={state.error}
+					loading={state.loading}
+					actionError={state.actionError}
+					actionNotice={state.actionNotice}
+					isTasksNull={state.tasks === null}
+					onRetry={() => void state.load()}
+				/>
+			</div>
+			<div className="order-2 max-sm:order-3 max-sm:mt-4 max-sm:pt-3 max-sm:border-t max-sm:border-[var(--line)]">
+				<ClinicalTasksPresetsBar onCreatePresetTask={state.createPresetTask} />
+				<ClinicalPhaseCompletionForm
+					notes={state.notes}
+					onNotesChange={state.setNotes}
+					submittingPhase={state.submittingPhase}
+					onCompletePhase={state.completePhase}
+					customTaskTypes={state.customTaskTypes}
+				/>
+			</div>
+			<div className="order-3 max-sm:order-2">
+				{state.tasks !== null && state.tasks.length > 0 ? (
+					<ClinicalTasksFilterStrip
+						filterStatus={state.filterStatus}
+						onSelectFilterStatus={state.setFilterStatus}
+						openCount={state.openTasks.length}
+						closedCount={state.closedTasks.length}
+						totalCount={state.tasks.length}
+					/>
+				) : null}
+				{state.tasks !== null && state.visibleTasks.length === 0 && !state.error ? (
+					<p className="ops-note max-sm:hidden">
+						{state.filterStatus === "completed"
+							? "Выполненных задач передачи у этого пациента пока нет."
+							: "Открытых задач передачи у этого пациента нет. Когда этап будет завершён кнопкой выше — задача появится здесь и у следующего врача."}
+					</p>
+				) : null}
+				<ClinicalTasksTable
+					visibleTasks={state.visibleTasks}
+					completingTaskId={state.completingTaskId}
+					deletingTaskId={state.deletingTaskId}
+					onCompleteTask={state.handleCompleteTask}
+					onUpdateTaskStatus={state.handleUpdateTaskStatus}
+					onDeleteTask={state.handleDeleteTask}
+					patientId={patientId}
+					assignedDoctorId={assignedDoctorId}
+					onAddTask={state.handleAddTask}
+				/>
+				<ClinicalTasksClosedAccordion closedTasks={state.closedTasks} />
+			</div>
 		</section>
 	);
 };

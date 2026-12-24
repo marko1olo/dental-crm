@@ -18,7 +18,7 @@ export function useLeadsFunnelAnalyticsController({
 	isOpen,
 	onClose,
 	leads = [],
-	attributionEndpoint = "/api/marketing/attribution",
+	attributionEndpoint,
 	getRequestHeaders = denteClinicalReadHeaders,
 }: LeadsFunnelControllerOptions): LeadsFunnelAnalyticsControllerState {
 	const [period, setPeriod] = useState<FunnelTimePeriod>("all");

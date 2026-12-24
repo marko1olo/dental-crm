@@ -1,9 +1,10 @@
 import React from "react";
-import { Check, CheckCircle2 } from "lucide-react";
+import { Check, CheckCircle2, Play, Trash2 } from "lucide-react";
 import {
 	OPEN_STATUSES,
 	STATUS_LABELS,
 	type ClinicalTask,
+	type ClinicalTaskStatus,
 } from "../clinicalTasksTypes";
 import { getDeadlineBadge } from "../clinicalTasksPresets";
 import { DenteBadge, DenteButton } from "../../ui";
@@ -11,7 +12,10 @@ import { DenteBadge, DenteButton } from "../../ui";
 export interface ClinicalTasksDesktopTableRowProps {
 	readonly task: ClinicalTask;
 	readonly completingTaskId: string | null;
+	readonly deletingTaskId?: string | null | undefined;
 	readonly onCompleteTask: (taskId: string) => void;
+	readonly onUpdateTaskStatus?: ((taskId: string, status: ClinicalTaskStatus) => void) | undefined;
+	readonly onDeleteTask?: ((taskId: string) => void) | undefined;
 }
 
 export const TaskTitleCheckboxCell: React.FC<{
@@ -49,36 +53,70 @@ export const TaskTitleCheckboxCell: React.FC<{
 export const TaskCompletionActionCell: React.FC<ClinicalTasksDesktopTableRowProps> = ({
 	task,
 	completingTaskId,
+	deletingTaskId,
 	onCompleteTask,
+	onUpdateTaskStatus,
+	onDeleteTask,
 }) => {
 	const isOpen = OPEN_STATUSES.has(task.status);
 	const isCurrentCompleting = completingTaskId === task.id;
-	if (!isOpen) {
-		return (
-			<span className="text-xs text-[var(--ink-muted)] inline-flex items-center gap-1.5">
-				<CheckCircle2 className="w-4 h-4 text-[var(--ok-fg)]" strokeWidth={1.75} />
-				<span>Выполнена</span>
-			</span>
-		);
-	}
+	const isCurrentDeleting = deletingTaskId === task.id;
 	return (
-		<DenteButton
-			variant="secondary"
-			size="sm"
-			data-testid={`btn-complete-task-${task.id}`}
-			onClick={() => void onCompleteTask(task.id)}
-			title="Завершить задачу"
-			leftIcon={<Check className="w-3.5 h-3.5" strokeWidth={1.75} />}
-		>
-			{isCurrentCompleting ? "Завершаю…" : "Выполнено"}
-		</DenteButton>
+		<div className="inline-flex items-center justify-end gap-1.5">
+			{!isOpen ? (
+				<span className="text-xs text-[var(--ink-muted)] inline-flex items-center gap-1.5">
+					<CheckCircle2 className="w-4 h-4 text-[var(--ok-fg)]" strokeWidth={1.75} />
+					<span>Выполнена</span>
+				</span>
+			) : (
+				<>
+					{task.status === "pending" && onUpdateTaskStatus ? (
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							data-testid={`btn-start-task-${task.id}`}
+							onClick={() => void onUpdateTaskStatus(task.id, "in_progress")}
+							title="Взять задачу в работу"
+							aria-label="Взять задачу в работу"
+							leftIcon={<Play className="w-3.5 h-3.5" strokeWidth={1.75} />}
+						/>
+					) : null}
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						data-testid={`btn-complete-task-${task.id}`}
+						onClick={() => void onCompleteTask(task.id)}
+						title="Завершить задачу"
+						leftIcon={<Check className="w-3.5 h-3.5" strokeWidth={1.75} />}
+					>
+						{isCurrentCompleting ? "Завершаю…" : "Выполнено"}
+					</DenteButton>
+				</>
+			)}
+			{onDeleteTask ? (
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					loading={isCurrentDeleting}
+					data-testid={`btn-delete-task-${task.id}`}
+					onClick={() => void onDeleteTask(task.id)}
+					title="Удалить задачу"
+					aria-label="Удалить задачу"
+					className="text-[var(--ink-muted)] hover:text-[var(--danger)]"
+					leftIcon={<Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />}
+				/>
+			) : null}
+		</div>
 	);
 };
 
 export const ClinicalTasksDesktopTableRow: React.FC<ClinicalTasksDesktopTableRowProps> = ({
 	task,
 	completingTaskId,
+	deletingTaskId,
 	onCompleteTask,
+	onUpdateTaskStatus,
+	onDeleteTask,
 }) => {
 	const isOpen = OPEN_STATUSES.has(task.status);
 	const badge = getDeadlineBadge(task.dueAt);
@@ -99,7 +137,10 @@ export const ClinicalTasksDesktopTableRow: React.FC<ClinicalTasksDesktopTableRow
 				<TaskCompletionActionCell
 					task={task}
 					completingTaskId={completingTaskId}
+					deletingTaskId={deletingTaskId}
 					onCompleteTask={onCompleteTask}
+					onUpdateTaskStatus={onUpdateTaskStatus}
+					onDeleteTask={onDeleteTask}
 				/>
 			</div>
 		</div>

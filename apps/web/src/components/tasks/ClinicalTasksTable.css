@@ -364,6 +364,25 @@
 	}
 }
 
+@media (max-width: 639px) {
+	.panel.ops-panel.clinical-tasks-panel-shell {
+		border: 0;
+		box-shadow: none;
+		background: transparent;
+		padding: 4px 2px;
+	}
+	.clinical-tasks-hub-header {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 0.6rem;
+	}
+	.clinical-tasks-empty {
+		padding: 1rem;
+		border-style: solid;
+		border-color: var(--line-subtle, var(--line));
+	}
+}
+
 @media (min-width: 769px) {
 	.clinical-tasks-table-container .clinical-tasks-desktop-table {
 		display: block;

@@ -1,13 +1,22 @@
-import { Check, Download, Layers, Sparkles } from "lucide-react";
-import React, { useState } from "react";
+import { BookOpen, Check, Download, Layers, RefreshCw, Sparkles } from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
 import { showToast } from "../../../../components/GlobalToast";
 import {
+	DenteBadge,
 	DenteButton,
 	DenteInput,
 	DenteSegmented,
+	DenteStatusBanner,
 	DenteTextarea,
 	ResponsiveModalSurface,
 } from "../../../../components/ui";
+import { clientLogger } from "../../../../services/logging/clientLogger";
+import {
+	applyTelegramBotPresetApi,
+	fetchTelegramBotPresetByIdApi,
+	fetchTelegramBotPresetsApi,
+	fetchTelegramOnboardingGuideApi,
+} from "../../../../services/telegramApi";
 import { BotMessagePreviewCard, type BotChannelType } from "./BotMessagePreviewCard";
 import { CLINICAL_BOT_PRESETS, type BotPresetId } from "./botPresets";
 import { downloadBotZipBundle } from "./botZipGenerator";
@@ -37,8 +46,63 @@ export const TelegramStudioModal: React.FC<TelegramStudioModalProps> = ({
 	const [onlineBooking, setOnlineBooking] = useState(true);
 	const [reminders, setReminders] = useState(true);
 	const [reviews, setReviews] = useState(true);
+	const [serverPresets, setServerPresets] = useState<readonly Record<string, unknown>[]>([]);
+	const [presetsError, setPresetsError] = useState<string | null>(null);
+	const [guideMarkdown, setGuideMarkdown] = useState<string>("");
+	const [guideLoading, setGuideLoading] = useState(false);
+	const [guideError, setGuideError] = useState<string | null>(null);
+	const [applyTokenDraft, setApplyTokenDraft] = useState("");
+	const [isApplyingPreset, setIsApplyingPreset] = useState(false);
 
 	const activePreset = CLINICAL_BOT_PRESETS[presetId];
+
+	const loadServerPresets = useCallback(async (signal?: AbortSignal) => {
+		setPresetsError(null);
+		try {
+			const presets = await fetchTelegramBotPresetsApi(signal ? { signal } : undefined);
+			if (signal?.aborted) return;
+			setServerPresets(presets);
+		} catch (err: unknown) {
+			if (signal?.aborted) return;
+			clientLogger.warn("[TelegramStudioModal] Failed to load server bot presets", err);
+			setPresetsError(
+				err instanceof Error
+					? err.message
+					: "Не удалось загрузить серверные сценарии бота.",
+			);
+		}
+	}, []);
+
+	const loadOnboardingGuide = useCallback(async (targetPresetId: string, signal?: AbortSignal) => {
+		setGuideLoading(true);
+		setGuideError(null);
+		try {
+			const guide = await fetchTelegramOnboardingGuideApi(
+				targetPresetId,
+				signal ? { signal } : undefined,
+			);
+			if (signal?.aborted) return;
+			setGuideMarkdown(guide.guideMarkdown);
+		} catch (err: unknown) {
+			if (signal?.aborted) return;
+			clientLogger.warn("[TelegramStudioModal] Failed to load onboarding guide", err);
+			setGuideError(
+				err instanceof Error
+					? err.message
+					: "Не удалось загрузить инструкцию подключения.",
+			);
+		} finally {
+			if (!signal?.aborted) setGuideLoading(false);
+		}
+	}, []);
+
+	useEffect(() => {
+		if (!isOpen || channel !== "telegram") return;
+		const controller = new AbortController();
+		void loadServerPresets(controller.signal);
+		void loadOnboardingGuide(presetId, controller.signal);
+		return () => controller.abort();
+	}, [isOpen, channel, presetId, loadServerPresets, loadOnboardingGuide]);
 
 	const handleSelectPreset = (nextId: string) => {
 		if (
@@ -50,6 +114,51 @@ export const TelegramStudioModal: React.FC<TelegramStudioModalProps> = ({
 		) {
 			setPresetId(nextId);
 			setWelcomeText(CLINICAL_BOT_PRESETS[nextId].welcomeText);
+			if (channel === "telegram") {
+				void fetchTelegramBotPresetByIdApi(nextId)
+					.then((detail) => {
+						const serverWelcome =
+							typeof detail.welcomeMessage === "string"
+								? detail.welcomeMessage
+								: typeof detail.defaultWelcomeText === "string"
+									? detail.defaultWelcomeText
+									: null;
+						if (serverWelcome && serverWelcome.trim()) {
+							setWelcomeText(serverWelcome);
+						}
+					})
+					.catch((err: unknown) => {
+						clientLogger.warn("[TelegramStudioModal] Failed to load preset details", err);
+					});
+			}
+		}
+	};
+
+	const handleApplyPresetToBot = async () => {
+		const trimmedToken = applyTokenDraft.trim();
+		if (!trimmedToken) {
+			showToast("Укажите токен Telegram-бота от @BotFather, чтобы применить сценарий", "warning");
+			return;
+		}
+		setIsApplyingPreset(true);
+		try {
+			await applyTelegramBotPresetApi({
+				presetId,
+				botToken: trimmedToken,
+				...(serverWebhookUrl ? { webhookUrl: serverWebhookUrl } : {}),
+			});
+			setApplyTokenDraft("");
+			showToast(`Сценарий «${activePreset.title}» применён к боту`, "success");
+		} catch (err: unknown) {
+			clientLogger.warn("[TelegramStudioModal] Apply preset failed", err);
+			showToast(
+				err instanceof Error
+					? err.message
+					: "Не удалось применить сценарий к боту. Проверьте токен и повторите.",
+				"error",
+			);
+		} finally {
+			setIsApplyingPreset(false);
 		}
 	};
 
@@ -127,10 +236,25 @@ export const TelegramStudioModal: React.FC<TelegramStudioModalProps> = ({
 					</div>
 
 					<div className="space-y-1.5">
-						<span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-muted)]">
-							<Layers className="w-3.5 h-3.5" aria-hidden="true" />
-							<span>Сценарий клиники</span>
-						</span>
+						<div className="flex items-center justify-between gap-2">
+							<span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-muted)]">
+								<Layers className="w-3.5 h-3.5" aria-hidden="true" />
+								<span>Сценарий клиники</span>
+							</span>
+							{channel === "telegram" && serverPresets.length > 0 ? (
+								<DenteBadge tone="neutral">
+									Доступно на сервере: {serverPresets.length}
+								</DenteBadge>
+							) : null}
+						</div>
+						{presetsError ? (
+							<DenteStatusBanner
+								tone="warning"
+								message={presetsError}
+								actionLabel="Повторить"
+								onAction={() => void loadServerPresets()}
+							/>
+						) : null}
 						<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
 							{Object.values(CLINICAL_BOT_PRESETS).map((item) => {
 								const selected = item.id === presetId;
@@ -217,6 +341,64 @@ export const TelegramStudioModal: React.FC<TelegramStudioModalProps> = ({
 							</DenteButton>
 						))}
 					</div>
+
+					{channel === "telegram" ? (
+						<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-3 space-y-2.5">
+							<div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-end">
+								<div className="flex-1 min-w-0">
+									<DenteInput
+										type="password"
+										label="Применить сценарий к действующему боту"
+										placeholder="Токен бота от @BotFather"
+										value={applyTokenDraft}
+										onChange={(e) => setApplyTokenDraft(e.target.value)}
+										autoComplete="off"
+									/>
+								</div>
+								<DenteButton
+									type="button"
+									variant="secondary"
+									loading={isApplyingPreset}
+									onClick={() => void handleApplyPresetToBot()}
+									data-testid="bot-studio-apply-preset-btn"
+									className="max-sm:min-h-[44px]"
+								>
+									Применить сценарий
+								</DenteButton>
+							</div>
+
+							<details className="text-xs text-[var(--ink-muted)]">
+								<summary className="cursor-pointer font-medium text-[var(--ink)] inline-flex items-center gap-1.5 select-none">
+									<BookOpen className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
+									<span>Пошаговая инструкция подключения</span>
+								</summary>
+								<div className="mt-2 space-y-2">
+									{guideError ? (
+										<div className="flex items-center justify-between gap-2 text-[var(--danger)]">
+											<span>{guideError}</span>
+											<DenteButton
+												type="button"
+												variant="secondary"
+												size="sm"
+												onClick={() => void loadOnboardingGuide(presetId)}
+												leftIcon={<RefreshCw className="w-3 h-3" aria-hidden="true" />}
+											>
+												Повторить
+											</DenteButton>
+										</div>
+									) : guideLoading ? (
+										<p className="m-0">Загружаем инструкцию для сценария…</p>
+									) : guideMarkdown ? (
+										<pre className="whitespace-pre-wrap font-sans text-xs text-[var(--ink)] bg-[var(--paper)] border border-[var(--line)] rounded-lg p-2.5 max-h-48 overflow-y-auto m-0">
+											{guideMarkdown}
+										</pre>
+									) : (
+										<p className="m-0">Создайте бота через @BotFather и вставьте токен выше.</p>
+									)}
+								</div>
+							</details>
+						</div>
+					) : null}
 				</div>
 
 				<div className="space-y-3 bot-modal-simulator-col">

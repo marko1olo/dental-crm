@@ -1,5 +1,5 @@
 import React from "react";
-import type { ClinicalTask } from "./clinicalTasksTypes";
+import type { ClinicalTask, ClinicalTaskStatus } from "./clinicalTasksTypes";
 import { TaskCompletionActionCell, TaskTitleCheckboxCell } from "./table/ClinicalTasksDesktopTableRow";
 import { OPEN_STATUSES, STATUS_LABELS } from "./clinicalTasksTypes";
 import { getDeadlineBadge } from "./clinicalTasksPresets";
@@ -8,13 +8,19 @@ import { DenteBadge, DenteVirtualTable, type DenteVirtualColumn } from "../ui";
 export interface ClinicalTasksDesktopTableProps {
 	readonly tasks: readonly ClinicalTask[];
 	readonly completingTaskId: string | null;
+	readonly deletingTaskId?: string | null | undefined;
 	readonly onCompleteTask: (taskId: string) => void;
+	readonly onUpdateTaskStatus?: ((taskId: string, status: ClinicalTaskStatus) => void) | undefined;
+	readonly onDeleteTask?: ((taskId: string) => void) | undefined;
 }
 
 export const ClinicalTasksDesktopTable: React.FC<ClinicalTasksDesktopTableProps> = ({
 	tasks,
 	completingTaskId,
+	deletingTaskId,
 	onCompleteTask,
+	onUpdateTaskStatus,
+	onDeleteTask,
 }) => {
 	const columns: readonly DenteVirtualColumn<ClinicalTask>[] = [
 		{
@@ -63,7 +69,10 @@ export const ClinicalTasksDesktopTable: React.FC<ClinicalTasksDesktopTableProps>
 				<TaskCompletionActionCell
 					task={task}
 					completingTaskId={completingTaskId}
+					deletingTaskId={deletingTaskId}
 					onCompleteTask={onCompleteTask}
+					onUpdateTaskStatus={onUpdateTaskStatus}
+					onDeleteTask={onDeleteTask}
 				/>
 			),
 		},

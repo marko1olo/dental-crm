@@ -84,7 +84,14 @@ export const MobileMessengerView: React.FC<MobileMessengerViewProps> = ({ props,
 				<FullscreenChatView
 					activePatient={logic.activePatient} activeChannel={logic.activeChannel}
 					isCurrentMobileIntercepted={logic.isCurrentMobileIntercepted}
-					onBack={() => logic.setSelectedPatientId(null)} onTakeover={logic.handleMobileTakeoverChat}
+					chatLockNotice={logic.chatLockNotice}
+					isChatLockedByMe={logic.isChatLockedByMe}
+					onReleaseChatLock={logic.handleReleaseChatLock}
+					onBack={() => {
+						void logic.handleReleaseChatLock();
+						logic.setSelectedPatientId(null);
+					}}
+					onTakeover={logic.handleMobileTakeoverChat}
 					onQuickBook={logic.handleQuickBook}
 					onOpenPatientCard={
 						logic.activePatient.id && logic.activePatient.id !== "unknown"

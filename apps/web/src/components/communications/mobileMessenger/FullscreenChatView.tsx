@@ -10,6 +10,9 @@ export interface FullscreenChatViewProps {
 	activePatient: ActivePatient;
 	activeChannel: ChatChannel;
 	isCurrentMobileIntercepted: boolean;
+	chatLockNotice?: string | null | undefined;
+	isChatLockedByMe?: boolean | undefined;
+	onReleaseChatLock?: (() => void | Promise<void>) | undefined;
 	onBack: () => void;
 	onTakeover: () => void;
 	onQuickBook?: (() => void) | undefined;
@@ -35,6 +38,9 @@ export const FullscreenChatView: React.FC<FullscreenChatViewProps> = ({
 	activePatient,
 	activeChannel,
 	isCurrentMobileIntercepted,
+	chatLockNotice,
+	isChatLockedByMe,
+	onReleaseChatLock,
 	onBack,
 	onTakeover,
 	onQuickBook,
@@ -64,6 +70,9 @@ export const FullscreenChatView: React.FC<FullscreenChatViewProps> = ({
 				activePatient={activePatient}
 				activeChannel={activeChannel}
 				isCurrentMobileIntercepted={isCurrentMobileIntercepted}
+				chatLockNotice={chatLockNotice}
+				isChatLockedByMe={isChatLockedByMe}
+				onReleaseChatLock={onReleaseChatLock}
 				onBack={onBack}
 				onTakeover={onTakeover}
 				onQuickBook={onQuickBook}

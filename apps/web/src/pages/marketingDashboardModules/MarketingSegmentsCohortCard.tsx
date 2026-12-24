@@ -68,7 +68,7 @@ export function MarketingSegmentsCohortCard({
 				<div className="flex items-center gap-2.5 min-w-0">
 					<h2 className="marketing-section-title">
 						<Users size={16} className="text-[var(--primary)] shrink-0" />
-						<span>Сегментированная пациентская база (RFM)</span>
+						<span>Сегментированная пациентская база</span>
 					</h2>
 					{rfmSummary && (
 						<div className="hidden sm:flex items-center gap-2 text-[11px] text-[var(--muted)]">
@@ -87,7 +87,7 @@ export function MarketingSegmentsCohortCard({
 				<DenteButton
 					variant="ghost"
 					size="sm"
-					className="marketing-modal-link text-[var(--primary)]"
+					className="marketing-modal-link"
 					onClick={onOpenLeakDetector}
 					data-testid="open-leak-detector-btn"
 					rightIcon={<ChevronRight className="w-3.5 h-3.5 shrink-0" />}

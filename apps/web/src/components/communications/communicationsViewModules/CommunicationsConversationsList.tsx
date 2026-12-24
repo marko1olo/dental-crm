@@ -6,6 +6,7 @@ import { DenteButton, DenteEmptyState } from "../../ui";
 import { CampaignPanel } from "../CampaignPanel";
 import { CommunicationTaskCard } from "../CommunicationTaskCard";
 import { MessageDeliveryConsole } from "../MessageDeliveryConsole";
+import { MissedCallsQuickPanel } from "../MissedCallsQuickPanel";
 import { CommunicationsJournalAside } from "./CommunicationsJournalAside";
 import { CommunicationsSummaryGrid } from "./CommunicationsSummaryGrid";
 import type { CommunicationsConversationsListProps } from "./types";
@@ -34,6 +35,8 @@ export function CommunicationsConversationsList({
 			{communicationSummaryHasNumbers && (
 				<CommunicationsSummaryGrid summary={dashboard?.communicationSummary} />
 			)}
+
+			<MissedCallsQuickPanel />
 
 			{isCompletelyEmpty ? (
 				<div className="mb-5 space-y-2.5" data-testid="communications-unified-empty-state">

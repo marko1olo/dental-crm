@@ -92,6 +92,7 @@ export const ClinicalTasksToolbar: React.FC<ClinicalTasksToolbarProps> = ({
 			<DenteButton
 				variant="primary"
 				size="md"
+				className="max-sm:w-full"
 				data-testid="btn-add-quick-task"
 				onClick={onToggleAddingTask}
 				leftIcon={isAddingTask ? <X className="w-4 h-4" strokeWidth={1.75} /> : <Plus className="w-4 h-4" strokeWidth={1.75} />}

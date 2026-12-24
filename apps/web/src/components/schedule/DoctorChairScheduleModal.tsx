@@ -52,6 +52,27 @@ export const DoctorChairScheduleModal: React.FC<DoctorChairScheduleModalProps> =
 			}
 		>
 			<div className="space-y-4 text-[var(--ink)]">
+				{state.activeWorkplaceInfo &&
+				(state.activeWorkplaceInfo.equipment || state.activeWorkplaceInfo.specializations) ? (
+					<div
+						className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2 text-xs text-[var(--ink-muted)]"
+						data-testid="chair-workplace-equipment-info"
+					>
+						{state.activeWorkplaceInfo.equipment ? (
+							<div>
+								<strong className="text-[var(--ink)]">Оснащение:</strong>{" "}
+								{state.activeWorkplaceInfo.equipment}
+							</div>
+						) : null}
+						{state.activeWorkplaceInfo.specializations ? (
+							<div>
+								<strong className="text-[var(--ink)]">Профиль:</strong>{" "}
+								{state.activeWorkplaceInfo.specializations}
+							</div>
+						) : null}
+					</div>
+				) : null}
+
 				<DoctorChairScheduleHeader
 					activeChair={state.activeChair}
 					dateKey={dateKey}

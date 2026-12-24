@@ -17,7 +17,10 @@ import "./ClinicalTasksTable.css";
 export const ClinicalTasksTable: React.FC<ClinicalTasksTableProps> = ({
 	visibleTasks,
 	completingTaskId,
+	deletingTaskId,
 	onCompleteTask,
+	onUpdateTaskStatus,
+	onDeleteTask,
 	onAddTask,
 	patientId,
 	patientName,
@@ -83,7 +86,10 @@ export const ClinicalTasksTable: React.FC<ClinicalTasksTableProps> = ({
 				<ClinicalTasksDesktopTable
 					tasks={filteredTasks}
 					completingTaskId={completingTaskId}
+					deletingTaskId={deletingTaskId}
 					onCompleteTask={onCompleteTask}
+					onUpdateTaskStatus={onUpdateTaskStatus}
+					onDeleteTask={onDeleteTask}
 				/>
 			) : null}
 
@@ -92,7 +98,10 @@ export const ClinicalTasksTable: React.FC<ClinicalTasksTableProps> = ({
 				<ClinicalTasksMobileCards
 					tasks={filteredTasks}
 					completingTaskId={completingTaskId}
+					deletingTaskId={deletingTaskId}
 					onCompleteTask={onCompleteTask}
+					onUpdateTaskStatus={onUpdateTaskStatus}
+					onDeleteTask={onDeleteTask}
 				/>
 			) : null}
 		</div>

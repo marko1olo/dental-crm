@@ -70,3 +70,15 @@
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark) .marketing-dashboard-page {
 	box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
 }
+
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark) .marketing-modal-link {
+	color: #5eead4;
+	background: rgba(255, 255, 255, 0.06);
+	border-color: rgba(94, 234, 212, 0.38);
+}
+
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark) .marketing-modal-link:hover {
+	background: var(--primary);
+	color: #ffffff;
+	border-color: var(--primary);
+}

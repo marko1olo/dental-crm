@@ -1,12 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import {
+	fetchCommunicationChatLockStatusApi,
 	fetchMobileInboxThreadApi,
+	heartbeatCommunicationChatLockApi,
+	lockCommunicationChatApi,
 	takeoverMobileBotChatApi,
+	unlockCommunicationChatApi,
 } from "../../../services/communicationsApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import type { ChatChannel, MobileChatMessageItem, MobileCommunicationsMessengerProps } from "./types";
+
+const CHAT_LOCK_UUID_RE =
+	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const CHAT_LOCK_HEARTBEAT_MS = 120_000;
 
 interface RawCommunicationEvent {
 	id?: string;
@@ -40,9 +48,31 @@ export function useMobileChatThread(
 	const [chatMessages, setChatMessages] = useState<MobileChatMessageItem[]>([]);
 	const [isFetchingChat, setIsFetchingChat] = useState(false);
 	const [interceptedDialogs, setInterceptedDialogs] = useState<Record<string, boolean>>({});
+	const [lockedChatId, setLockedChatId] = useState<string | null>(null);
+	const [chatLockNotice, setChatLockNotice] = useState<string | null>(null);
 	const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
 	const isCurrentMobileIntercepted = Boolean(selectedPatientId && interceptedDialogs[selectedPatientId]);
+
+	const handleReleaseChatLock = useCallback(async (chatIdOverride?: string | null) => {
+		const targetChatId = chatIdOverride ?? lockedChatId ?? selectedPatientId;
+		if (!targetChatId || !CHAT_LOCK_UUID_RE.test(targetChatId)) {
+			setLockedChatId(null);
+			setChatLockNotice(null);
+			return;
+		}
+		setChatLockNotice(null);
+		if (lockedChatId === targetChatId) {
+			// Clearing lockedChatId triggers the effect cleanup: clearInterval + single unlockCommunicationChatApi call.
+			setLockedChatId(null);
+			return;
+		}
+		try {
+			await unlockCommunicationChatApi(targetChatId);
+		} catch (err: unknown) {
+			clientLogger.warn("[useMobileChatThread] Chat unlock failed", err);
+		}
+	}, [lockedChatId, selectedPatientId]);
 
 	const handleMobileTakeoverChat = useCallback(async () => {
 		if (!selectedPatientId) return;
@@ -55,6 +85,18 @@ export function useMobileChatThread(
 			clientLogger.error("[useMobileChatThread] Takeover failed:", err);
 			showToast("Не удалось перехватить диалог на сервере", "error");
 			return;
+		}
+
+		if (CHAT_LOCK_UUID_RE.test(selectedPatientId)) {
+			try {
+				const lockRes = await lockCommunicationChatApi(selectedPatientId, {
+					durationMinutes: 5,
+				});
+				setLockedChatId(selectedPatientId);
+				setChatLockNotice(`Диалог закреплён: ${lockRes.lockedByAgent}`);
+			} catch (lockErr: unknown) {
+				clientLogger.warn("[useMobileChatThread] Chat lock acquire failed", lockErr);
+			}
 		}
 
 		setInterceptedDialogs((prev) => ({ ...prev, [selectedPatientId]: true }));
@@ -130,6 +172,62 @@ export function useMobileChatThread(
 	}, [selectedPatientId, fetchChatThread]);
 
 	useEffect(() => {
+		if (!selectedPatientId || !CHAT_LOCK_UUID_RE.test(selectedPatientId)) {
+			setChatLockNotice(null);
+			return;
+		}
+		const controller = new AbortController();
+		void fetchCommunicationChatLockStatusApi(selectedPatientId, { signal: controller.signal })
+			.then((status) => {
+				if (controller.signal.aborted) return;
+				const isLocked = status.locked === true || status.isLocked === true;
+				const holder =
+					typeof status.lockedByAgent === "string" && status.lockedByAgent.trim()
+						? status.lockedByAgent.trim()
+						: null;
+				if (isLocked && holder) {
+					setChatLockNotice(`Диалог занят: ${holder}`);
+				} else {
+					setChatLockNotice(null);
+				}
+			})
+			.catch((err: unknown) => {
+				if (controller.signal.aborted) return;
+				clientLogger.warn("[useMobileChatThread] Chat lock status check failed", err);
+			});
+
+		return () => {
+			controller.abort();
+		};
+	}, [selectedPatientId]);
+
+	useEffect(() => {
+		if (!lockedChatId || !CHAT_LOCK_UUID_RE.test(lockedChatId)) return;
+		const activeLockedId = lockedChatId;
+		const intervalId = window.setInterval(() => {
+			void heartbeatCommunicationChatLockApi(activeLockedId, { durationMinutes: 5 }).catch(
+				(err: unknown) => {
+					clientLogger.warn("[useMobileChatThread] Chat lock heartbeat failed", err);
+				},
+			);
+		}, CHAT_LOCK_HEARTBEAT_MS);
+
+		return () => {
+			window.clearInterval(intervalId);
+			void unlockCommunicationChatApi(activeLockedId).catch((err: unknown) => {
+				clientLogger.warn("[useMobileChatThread] Chat lock cleanup unlock failed", err);
+			});
+		};
+	}, [lockedChatId]);
+
+	useEffect(() => {
+		if (lockedChatId && lockedChatId !== selectedPatientId) {
+			setLockedChatId(null);
+			setChatLockNotice(null);
+		}
+	}, [lockedChatId, selectedPatientId]);
+
+	useEffect(() => {
 		if (selectedPatientId && messagesEndRef.current) {
 			messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
 		}
@@ -138,6 +236,8 @@ export function useMobileChatThread(
 	return {
 		chatMessages, setChatMessages, isFetchingChat,
 		isCurrentMobileIntercepted, handleMobileTakeoverChat,
+		chatLockNotice, isChatLockedByMe: Boolean(lockedChatId && lockedChatId === selectedPatientId),
+		handleReleaseChatLock,
 		fetchChatThread, messagesEndRef,
 	};
 }

@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowLeft, CalendarCheck, Phone, Shield, User, UserCheck } from "lucide-react";
+import { ArrowLeft, CalendarCheck, Phone, Shield, Unlock, User, UserCheck } from "lucide-react";
 import { formatPhoneDisplay, getAvatarColor, formatPatientInitials } from "../../../store/telephonyStore";
 import { DenteButton } from "../../ui";
 import type { ActivePatient, ChatChannel } from "./types";
@@ -8,6 +8,9 @@ export interface ChatTopBarProps {
 	activePatient: ActivePatient;
 	activeChannel: ChatChannel;
 	isCurrentMobileIntercepted: boolean;
+	chatLockNotice?: string | null | undefined;
+	isChatLockedByMe?: boolean | undefined;
+	onReleaseChatLock?: (() => void | Promise<void>) | undefined;
 	onBack: () => void;
 	onTakeover: () => void;
 	onQuickBook?: (() => void) | undefined;
@@ -18,6 +21,9 @@ export const ChatTopBar: React.FC<ChatTopBarProps> = ({
 	activePatient,
 	activeChannel,
 	isCurrentMobileIntercepted,
+	chatLockNotice,
+	isChatLockedByMe,
+	onReleaseChatLock,
 	onBack,
 	onTakeover,
 	onQuickBook,
@@ -68,6 +74,11 @@ export const ChatTopBar: React.FC<ChatTopBarProps> = ({
 						</span>
 						<span>• {formatPhoneDisplay(activePatient.phone)}</span>
 					</span>
+					{chatLockNotice ? (
+						<span className="text-[11px] text-[var(--primary)] truncate" data-testid="mobile-chat-lock-status">
+							{chatLockNotice}
+						</span>
+					) : null}
 				</div>
 			</div>
 
@@ -110,6 +121,20 @@ export const ChatTopBar: React.FC<ChatTopBarProps> = ({
 					data-testid="btn-mobile-chat-takeover"
 					leftIcon={isCurrentMobileIntercepted ? <Shield className="w-4 h-4 shrink-0 text-current" /> : <UserCheck className="w-4 h-4 shrink-0 text-current" />}
 				/>
+
+				{isChatLockedByMe && onReleaseChatLock ? (
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						className="mobile-touch-btn text-[var(--ink-muted)]"
+						onClick={() => void onReleaseChatLock()}
+						aria-label="Освободить диалог"
+						title="Освободить диалог"
+						data-testid="btn-mobile-chat-unlock"
+						leftIcon={<Unlock className="w-4 h-4 shrink-0 text-current" />}
+					/>
+				) : null}
 
 				{/* Direct Phone Call Button */}
 				{activePatient.phone && (

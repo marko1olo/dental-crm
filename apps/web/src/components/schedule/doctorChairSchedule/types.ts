@@ -5,6 +5,7 @@
  */
 
 import type { DentalSpecialty } from "@dental/shared";
+import type { ScheduleWorkplace } from "../../../services/doctorWorkbenchApi";
 import type {
 	ChairDoctorShiftAssignment,
 	ChairShiftPresetId,
@@ -98,4 +99,6 @@ export interface DoctorChairScheduleState {
 	handleUnassign: () => void;
 	handleInlineDoctorSubmit: () => Promise<void>;
 	hasActiveAssignment: boolean;
+	serverWorkplaces: readonly ScheduleWorkplace[];
+	activeWorkplaceInfo: ScheduleWorkplace | null;
 }

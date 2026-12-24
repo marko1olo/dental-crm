@@ -4,6 +4,11 @@ import { generateUuidV7 } from "@dental/shared";
 import { isPlainRecord, unwrapApiEnvelope } from "../lib/apiResponseHandler";
 import { isDemoShowcaseMode } from "../lib/demoMode";
 import { getDenteAuthHeaders } from "../lib/denteRequestHeaders";
+import {
+	fetchLeadPipelineMetricsApi,
+	fetchLeadStageHistoryApi,
+	transitionLeadStageApi,
+} from "../services/marketingApi";
 import { getDemoShowcaseLeads } from "../utils/demoModeEngine";
 import { logger } from "../utils/logger";
 
@@ -86,11 +91,28 @@ interface LeadsState {
 	leads: Lead[];
 	isLoading: boolean;
 	error: string | null;
+	pipelineMetrics: Record<string, unknown> | null;
+	stageHistoryByLeadId: Record<string, readonly Record<string, unknown>[]>;
 	fetchLeads: () => Promise<void>;
+	fetchPipelineMetrics: (signal?: AbortSignal) => Promise<Record<string, unknown> | null>;
+	fetchLeadStageHistory: (
+		leadId: string,
+		signal?: AbortSignal,
+	) => Promise<readonly Record<string, unknown>[]>;
 	updateLeadStatus: (
 		id: string,
 		status: LeadStatus,
 		options?: { reason?: string; dropReason?: string },
+	) => Promise<void>;
+	transitionLeadStage: (
+		id: string,
+		toStage: LeadStatus,
+		options?: {
+			reason?: string | null | undefined;
+			dropReason?: string | null | undefined;
+			notes?: string | null | undefined;
+			priority?: Lead["priority"] | undefined;
+		},
 	) => Promise<void>;
 	batchUpdateStage: (
 		leadIds: string[],
@@ -284,6 +306,29 @@ export const useLeadsStore = create<LeadsState>((set, get) => ({
 	leads: [],
 	isLoading: false,
 	error: null,
+	pipelineMetrics: null,
+	stageHistoryByLeadId: {},
+	fetchPipelineMetrics: async (signal) => {
+		try {
+			const metrics = await fetchLeadPipelineMetricsApi(signal ? { signal } : undefined);
+			set({ pipelineMetrics: metrics });
+			return metrics;
+		} catch (e: unknown) {
+			if (signal?.aborted) return null;
+			logger.warn("[leadsStore] fetchPipelineMetrics failed:", e);
+			throw e;
+		}
+	},
+	fetchLeadStageHistory: async (leadId, signal) => {
+		const history = await fetchLeadStageHistoryApi(leadId, signal ? { signal } : undefined);
+		set((state) => ({
+			stageHistoryByLeadId: {
+				...state.stageHistoryByLeadId,
+				[leadId]: history,
+			},
+		}));
+		return history;
+	},
 	fetchLeads: async () => {
 		set({ isLoading: true, error: null });
 		try {
@@ -374,6 +419,40 @@ export const useLeadsStore = create<LeadsState>((set, get) => ({
 			// Rethrow so Kanban can toast the RU server message (gameplay).
 			if (e instanceof Error) throw e;
 			throw new Error("Статус обращения не изменён: нет связи с сервером.");
+		}
+	},
+	transitionLeadStage: async (id, toStage, options) => {
+		const previousLeads = get().leads;
+		const dropReason = options?.dropReason ?? options?.reason ?? undefined;
+		set({
+			leads: previousLeads.map((l) =>
+				l.id === id
+					? {
+							...l,
+							status: toStage,
+							...(dropReason !== undefined ? { dropReason } : {}),
+							...(options?.notes !== undefined ? { notes: options.notes } : {}),
+							...(options?.priority !== undefined ? { priority: options.priority } : {}),
+						}
+					: l,
+			),
+		});
+		try {
+			await transitionLeadStageApi(
+				id,
+				{
+					toStage,
+					...(dropReason !== undefined ? { dropReason, reason: dropReason } : {}),
+					...(options?.notes !== undefined ? { notes: options.notes } : {}),
+					...(options?.priority !== undefined ? { priority: options.priority } : {}),
+				},
+				{ idempotencyKey: generateIdempotencyKey() },
+			);
+		} catch (e: unknown) {
+			set({ leads: previousLeads });
+			logger.error("transitionLeadStage Error:", e);
+			if (e instanceof Error) throw e;
+			throw new Error("Этап обращения не изменён: нет связи с сервером.");
 		}
 	},
 	batchUpdateStage: async (leadIds, toStage, options) => {

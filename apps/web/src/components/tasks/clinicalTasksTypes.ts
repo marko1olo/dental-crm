@@ -78,7 +78,10 @@ export type ClinicalTasksPanelProps = {
 export interface ClinicalTasksTableProps {
 	readonly visibleTasks: readonly ClinicalTask[];
 	readonly completingTaskId: string | null;
+	readonly deletingTaskId?: string | null | undefined;
 	readonly onCompleteTask: (taskId: string) => void;
+	readonly onUpdateTaskStatus?: ((taskId: string, status: ClinicalTaskStatus) => void) | undefined;
+	readonly onDeleteTask?: ((taskId: string) => void) | undefined;
 	readonly onAddTask?:
 		| ((task: {
 				title: string;

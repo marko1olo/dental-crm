@@ -1,4 +1,4 @@
-import { Copy, Globe, RefreshCw, Send, SlidersHorizontal, Unplug } from "lucide-react";
+import { Calculator, Copy, Globe, RefreshCw, Send, SlidersHorizontal, Unplug } from "lucide-react";
 import React, { useCallback, useEffect, useState } from "react";
 import { showToast } from "../../../../components/GlobalToast";
 import { copyToClinicClipboard } from "../../../../components/ui/CopyableValue";
@@ -8,8 +8,20 @@ import {
 	DenteCard,
 	DenteEmptyState,
 	DenteInput,
+	DenteSelect,
 	DenteStatusBanner,
 } from "../../../../components/ui";
+import { clientLogger } from "../../../../services/logging/clientLogger";
+import {
+	fetchBotRuntimeStatus,
+	type BotRuntimeStatus,
+} from "../../../../services/communicationsApi";
+import {
+	calculateTelegramInstallmentApi,
+	fetchPendingTelegramTreatmentPlansApi,
+	setupTelegramBotWebhookApi,
+} from "../../../../services/telegramApi";
+import { useAppStore } from "../../../../store/appStore";
 import {
 	ClinicSecretVaultInput,
 	ConnectionTesterCard,
@@ -53,6 +65,24 @@ export interface TelegramChannelPanelProps {
 	readonly onChangePublicWebhookBaseUrl?: ((nextUrl: string) => void) | undefined;
 }
 
+const RAW_UUID_RE =
+	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function formatOutboxRecipientLabel(
+	recipient: string,
+	patients: readonly { readonly id: string; readonly fullName?: string | null | undefined; readonly phone?: string | null | undefined }[],
+): string {
+	const trimmed = recipient.trim();
+	if (!trimmed) return "Пациент клиники";
+	if (RAW_UUID_RE.test(trimmed)) {
+		const matched = patients.find((p) => p.id === trimmed);
+		if (matched?.fullName?.trim()) return matched.fullName.trim();
+		if (matched?.phone?.trim()) return matched.phone.trim();
+		return "Пациент клиники";
+	}
+	return trimmed;
+}
+
 export const TelegramChannelPanel: React.FC<TelegramChannelPanelProps> = ({
 	clinicName = "Клиника DENTE",
 	publicWebhookBaseUrl = "",
@@ -66,6 +96,20 @@ export const TelegramChannelPanel: React.FC<TelegramChannelPanelProps> = ({
 	const [isFlushing, setIsFlushing] = useState(false);
 	const [isStudioOpen, setIsStudioOpen] = useState(false);
 	const [webhookDraft, setWebhookDraft] = useState(publicWebhookBaseUrl);
+	const [webhookTokenDraft, setWebhookTokenDraft] = useState("");
+	const [isSettingUpWebhook, setIsSettingUpWebhook] = useState(false);
+	const [runtimeStatus, setRuntimeStatus] = useState<BotRuntimeStatus | null>(null);
+
+	const patients = useAppStore((s) => s.dashboard?.patients ?? []);
+	const [selectedPlanPatientId, setSelectedPlanPatientId] = useState<string>("");
+	const [pendingPlans, setPendingPlans] = useState<readonly Record<string, unknown>[]>([]);
+	const [pendingPlansLoading, setPendingPlansLoading] = useState(false);
+	const [pendingPlansError, setPendingPlansError] = useState<string | null>(null);
+	const [selectedPlanId, setSelectedPlanId] = useState<string>("");
+	const [installmentMonths, setInstallmentMonths] = useState<3 | 6 | 12 | 24>(12);
+	const [installmentBank, setInstallmentBank] = useState<"tinkoff" | "sberbank" | "otp" | "clinic_internal">("tinkoff");
+	const [installmentLoading, setInstallmentLoading] = useState(false);
+	const [installmentSummary, setInstallmentSummary] = useState<string | null>(null);
 
 	useEffect(() => {
 		setWebhookDraft(publicWebhookBaseUrl);
@@ -88,6 +132,13 @@ export const TelegramChannelPanel: React.FC<TelegramChannelPanelProps> = ({
 			]);
 			setBotStatus(status);
 			setOutbox(queue);
+			try {
+				const rt = await fetchBotRuntimeStatus("default");
+				setRuntimeStatus(rt);
+			} catch (rtErr: unknown) {
+				clientLogger.warn("[TelegramChannelPanel] Runtime status unavailable", rtErr);
+				setRuntimeStatus(null);
+			}
 		} catch (err: unknown) {
 			setErrorText(
 				err instanceof Error
@@ -162,6 +213,104 @@ export const TelegramChannelPanel: React.FC<TelegramChannelPanelProps> = ({
 		});
 	};
 
+	const handleRegisterWebhookDirect = async () => {
+		const trimmedToken = webhookTokenDraft.trim();
+		if (!effectiveWebhookUrl) {
+			showToast("Укажите внешний HTTPS-адрес сервера клиники", "warning");
+			return;
+		}
+		if (!trimmedToken) {
+			showToast("Введите токен бота, чтобы привязать адрес приёма событий", "warning");
+			return;
+		}
+		setIsSettingUpWebhook(true);
+		try {
+			await setupTelegramBotWebhookApi({
+				token: trimmedToken,
+				webhookUrl: effectiveWebhookUrl,
+			});
+			setWebhookTokenDraft("");
+			showToast("Адрес приёма событий привязан к Telegram-боту", "success");
+			await loadState();
+		} catch (err: unknown) {
+			clientLogger.warn("[TelegramChannelPanel] Direct webhook setup failed", err);
+			showToast(
+				err instanceof Error
+					? err.message
+					: "Не удалось привязать адрес приёма событий. Проверьте токен и повторите.",
+				"error",
+			);
+		} finally {
+			setIsSettingUpWebhook(false);
+		}
+	};
+
+	const handleLoadPendingPlans = async () => {
+		const patientId = selectedPlanPatientId || patients[0]?.id || "";
+		if (!patientId) {
+			setPendingPlansError("Сначала выберите пациента клиники.");
+			return;
+		}
+		setSelectedPlanPatientId(patientId);
+		setPendingPlansLoading(true);
+		setPendingPlansError(null);
+		setInstallmentSummary(null);
+		try {
+			const res = await fetchPendingTelegramTreatmentPlansApi(patientId);
+			setPendingPlans(res.plans);
+			const firstPlan = res.plans[0];
+			const firstId =
+				firstPlan && typeof firstPlan.planId === "string"
+					? firstPlan.planId
+					: firstPlan && typeof firstPlan.id === "string"
+						? firstPlan.id
+						: "";
+			setSelectedPlanId(firstId);
+		} catch (err: unknown) {
+			clientLogger.warn("[TelegramChannelPanel] Load pending plans failed", err);
+			setPendingPlansError(
+				err instanceof Error
+					? err.message
+					: "Не удалось загрузить ожидающие планы лечения.",
+			);
+		} finally {
+			setPendingPlansLoading(false);
+		}
+	};
+
+	const handleCalculateInstallment = async () => {
+		if (!selectedPlanId) {
+			showToast("Выберите план лечения для расчёта рассрочки", "warning");
+			return;
+		}
+		setInstallmentLoading(true);
+		try {
+			const calc = await calculateTelegramInstallmentApi(selectedPlanId, {
+				monthsCount: installmentMonths,
+				bankProvider: installmentBank,
+			});
+			const formatted =
+				typeof calc.monthlyPaymentFormatted === "string"
+					? calc.monthlyPaymentFormatted
+					: `Рассрочка на ${calc.monthsCount} мес.`;
+			const ndfl =
+				typeof calc.ndflRefundAmountRub === "number" && calc.ndflRefundAmountRub > 0
+					? ` · Вычет НДФЛ: ${Math.round(calc.ndflRefundAmountRub).toLocaleString("ru-RU")} ₽`
+					: "";
+			setInstallmentSummary(`${formatted}${ndfl}`);
+		} catch (err: unknown) {
+			clientLogger.warn("[TelegramChannelPanel] Installment calculation failed", err);
+			showToast(
+				err instanceof Error
+					? err.message
+					: "Не удалось рассчитать рассрочку по плану лечения.",
+				"error",
+			);
+		} finally {
+			setInstallmentLoading(false);
+		}
+	};
+
 	return (
 		<div className="space-y-4" data-testid="telegram-channel-panel">
 			<DenteCard padding="md" className="space-y-4">
@@ -179,6 +328,18 @@ export const TelegramChannelPanel: React.FC<TelegramChannelPanelProps> = ({
 										: "Подключён"
 									: "Не подключён"}
 							</DenteBadge>
+							{runtimeStatus ? (
+								<DenteBadge
+									tone={runtimeStatus.status === "running" ? "success" : "neutral"}
+									data-testid="telegram-runtime-status-badge"
+								>
+									{runtimeStatus.status === "running"
+										? `Служба активна · ${runtimeStatus.metrics.totalMessages} сообщ.`
+										: runtimeStatus.status === "stopped"
+											? "Служба остановлена"
+											: "Служба не запущена"}
+								</DenteBadge>
+							) : null}
 						</div>
 						<p className="text-xs text-[var(--ink-muted)] m-0">
 							Токен хранится в зашифрованном хранилище клиники, а входящие обновления приходят по публичному адресу сервера.
@@ -206,7 +367,7 @@ export const TelegramChannelPanel: React.FC<TelegramChannelPanelProps> = ({
 							className="max-sm:min-h-[44px]"
 							leftIcon={<RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 						>
-							<span>Обновить</span>
+							<span>Проверить статус</span>
 						</DenteButton>
 					</div>
 				</div>
@@ -264,7 +425,30 @@ export const TelegramChannelPanel: React.FC<TelegramChannelPanelProps> = ({
 						<p className="text-xs text-[var(--warn-fg)] m-0">
 							Укажите внешний HTTPS-адрес клиники, чтобы мессенджеры могли доставлять ответы пациентов.
 						</p>
-					) : null}
+					) : (
+						<div className="flex flex-col sm:flex-row gap-2 pt-1">
+							<DenteInput
+								type="password"
+								value={webhookTokenDraft}
+								onChange={(e) => setWebhookTokenDraft(e.target.value)}
+								placeholder="Токен бота для прямой привязки адреса"
+								aria-label="Токен бота для прямой привязки адреса"
+								autoComplete="off"
+								className="flex-1 max-sm:min-h-[44px]"
+							/>
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								loading={isSettingUpWebhook}
+								onClick={() => void handleRegisterWebhookDirect()}
+								data-testid="telegram-setup-webhook-btn"
+								className="max-sm:min-h-[44px]"
+							>
+								<span>Привязать адрес приёма</span>
+							</DenteButton>
+						</div>
+					)}
 				</div>
 
 				<div className="flex flex-wrap items-center gap-2">
@@ -335,9 +519,9 @@ export const TelegramChannelPanel: React.FC<TelegramChannelPanelProps> = ({
 								>
 									<div className="min-w-0">
 										<div className="text-xs font-semibold text-[var(--ink)] truncate">
-											{item.recipient}
+											{formatOutboxRecipientLabel(item.recipient, patients)}
 										</div>
-										<div className="text-xs text-[var(--ink-muted)] line-clamp-2 mt-0.5">
+										<div className="text-xs text-[var(--ink-muted)] truncate mt-0.5" title={item.text}>
 											{item.text}
 										</div>
 									</div>
@@ -362,6 +546,143 @@ export const TelegramChannelPanel: React.FC<TelegramChannelPanelProps> = ({
 					/>
 				</DenteCard>
 			</div>
+
+			<DenteCard padding="md">
+				<details data-testid="telegram-plans-installment-section">
+					<summary className="cursor-pointer text-sm font-semibold text-[var(--ink)] inline-flex items-center gap-2 select-none">
+						<Calculator className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+						<span>Напоминания о планах лечения и рассрочке в боте</span>
+					</summary>
+					<div className="mt-3 space-y-3">
+						<p className="text-xs text-[var(--ink-muted)] m-0">
+							Проверьте несогласованные планы пациента и рассчитайте ежемесячный платёж, который бот покажет в сообщении.
+						</p>
+						<div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-end">
+							<div className="flex-1 min-w-0">
+								<DenteSelect
+									label="Пациент"
+									ariaLabel="Выберите пациента для проверки планов"
+									value={selectedPlanPatientId}
+									placeholder="Выберите пациента"
+									onChange={(val) => {
+										setSelectedPlanPatientId(val);
+										setInstallmentSummary(null);
+									}}
+									options={patients
+										.slice(0, 50)
+										.map((p) => ({
+											value: p.id,
+											label: p.fullName?.trim() || p.phone?.trim() || "",
+										}))
+										.filter((opt) => opt.label.length > 0)}
+								/>
+							</div>
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								loading={pendingPlansLoading}
+								onClick={() => void handleLoadPendingPlans()}
+								data-testid="telegram-load-pending-plans-btn"
+								className="max-sm:min-h-[44px]"
+							>
+								<span>Проверить планы</span>
+							</DenteButton>
+						</div>
+
+						{pendingPlansError ? (
+							<DenteStatusBanner
+								tone="warning"
+								message={pendingPlansError}
+								actionLabel="Повторить"
+								onAction={() => void handleLoadPendingPlans()}
+							/>
+						) : null}
+
+						{pendingPlans.length > 0 ? (
+							<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-3 space-y-2.5">
+								<div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+									<DenteSelect
+										label="План лечения"
+										ariaLabel="Выберите план лечения"
+										value={selectedPlanId}
+										onChange={setSelectedPlanId}
+										options={pendingPlans.map((plan, idx) => {
+											const pid =
+												typeof plan.planId === "string"
+													? plan.planId
+													: typeof plan.id === "string"
+														? plan.id
+														: `plan-${idx}`;
+											const title =
+												typeof plan.title === "string" && plan.title.trim()
+													? plan.title
+													: `План №${idx + 1}`;
+											return { value: pid, label: title };
+										})}
+									/>
+									<DenteSelect
+										label="Срок рассрочки"
+										ariaLabel="Срок рассрочки"
+										value={String(installmentMonths)}
+										onChange={(v) => {
+											if (v === "3" || v === "6" || v === "12" || v === "24") {
+												setInstallmentMonths(Number(v) as 3 | 6 | 12 | 24);
+											}
+										}}
+										options={[
+											{ value: "3", label: "3 месяца" },
+											{ value: "6", label: "6 месяцев" },
+											{ value: "12", label: "12 месяцев" },
+											{ value: "24", label: "24 месяца" },
+										]}
+									/>
+									<DenteSelect
+										label="Банк или программа"
+										ariaLabel="Банк рассрочки"
+										value={installmentBank}
+										onChange={(v) => {
+											if (
+												v === "tinkoff" ||
+												v === "sberbank" ||
+												v === "otp" ||
+												v === "clinic_internal"
+											) {
+												setInstallmentBank(v);
+											}
+										}}
+										options={[
+											{ value: "tinkoff", label: "Т-Банк" },
+											{ value: "sberbank", label: "Сбербанк" },
+											{ value: "otp", label: "ОТП Банк" },
+											{ value: "clinic_internal", label: "Внутренняя клиники" },
+										]}
+									/>
+								</div>
+
+								<div className="flex flex-wrap items-center justify-between gap-2">
+									<DenteButton
+										type="button"
+										variant="secondary"
+										size="sm"
+										loading={installmentLoading}
+										onClick={() => void handleCalculateInstallment()}
+										data-testid="telegram-calc-installment-btn"
+										className="max-sm:min-h-[44px]"
+									>
+										<span>Рассчитать рассрочку</span>
+									</DenteButton>
+									{installmentSummary ? (
+										<span className="text-xs font-semibold text-[var(--primary)] font-mono tabular-nums">
+											{installmentSummary}
+										</span>
+									) : null}
+								</div>
+							</div>
+						) : null}
+					</div>
+				</details>
+			</DenteCard>
 
 			<TelegramStudioModal
 				isOpen={isStudioOpen}

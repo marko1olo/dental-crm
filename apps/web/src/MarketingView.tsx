@@ -13,6 +13,7 @@ import { MarketingCampaignDetail } from "./components/marketing/MarketingCampaig
 import { MarketingNewPromoModal } from "./components/marketing/MarketingNewPromoModal";
 import { useMarketingPromos } from "./components/marketing/useMarketingPromos";
 import { PatientRecallsHubModal } from "./components/recalls/PatientRecallsHubModal";
+import { MarketingRetentionRadarCard } from "./components/marketing/MarketingRetentionRadarCard";
 import { MarketingRomiTable } from "./components/marketing/MarketingRomiTable";
 import { MarketingDashboardView } from "./pages/MarketingDashboardView";
 import { MarketingViewHeader, type MarketingTab } from "./components/marketing/MarketingViewHeader";
@@ -174,6 +175,7 @@ export function MarketingView({
 
 			{activeTab === "recalls" && (
 				<div className="marketing-recalls-container" data-testid="marketing-recalls-container">
+					<MarketingRetentionRadarCard />
 					<PatientRecallsHubModal
 						isOpen={true}
 						embedded={true}

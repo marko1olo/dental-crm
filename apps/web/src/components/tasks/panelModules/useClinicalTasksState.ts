@@ -4,6 +4,10 @@ import { showToast } from "../../GlobalToast";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
+import {
+	deleteClinicTaskApi,
+	updateClinicTaskStatusApi,
+} from "../../../services/doctorWorkbenchApi";
 import { logger } from "../../../utils/logger";
 import { executeClinicalPresetTaskAutonomy, saveLocalTask, updateLocalTaskStatus } from "../clinicalTasksPresets";
 import { OPEN_STATUSES, type ClinicalPhaseCode, type ClinicalTask, type ClinicalTaskPreset, type ClinicalTaskStatus } from "../clinicalTasksTypes";
@@ -29,6 +33,7 @@ export function useClinicalTasksState({ patientId, assignedDoctorId = null, trea
 	const [notes, setNotes] = useState("");
 	const [filterStatus, setFilterStatus] = useState<"open" | "completed" | "all">("open");
 	const [completingTaskId, setCompletingTaskId] = useState<string | null>(null);
+	const [deletingTaskId, setDeletingTaskId] = useState<string | null>(null);
 
 	const completePhase = async (phaseCode: ClinicalPhaseCode) => {
 		if (!patientId) { setActionError("Пациент не выбран — завершить этап нельзя."); return; }
@@ -84,6 +89,32 @@ export function useClinicalTasksState({ patientId, assignedDoctorId = null, trea
 		}
 	}, [patientId, notes, auth, orgId, authUserId, treatmentPlanId, assignedDoctorId, setTasks]);
 
+	const handleUpdateTaskStatus = useCallback(async (taskId: string, nextStatus: ClinicalTaskStatus) => {
+		if (completingTaskId === taskId) return;
+		setCompletingTaskId(taskId);
+		setTasks((prev) => (prev ?? []).map((t) => (t.id === taskId ? { ...t, status: nextStatus } : t)));
+		try {
+			await updateClinicTaskStatusApi(taskId, nextStatus, {
+				idempotencyKey: generateUuidV7(),
+			});
+			showToast(
+				nextStatus === "completed"
+					? "Клиническая задача завершена"
+					: nextStatus === "in_progress"
+						? "Задача взята в работу"
+						: "Статус задачи обновлён",
+				"success",
+			);
+			if (patientId) updateLocalTaskStatus(patientId, taskId, nextStatus);
+		} catch (e) {
+			logger.error("[ClinicalTasks updateStatus]", e);
+			showToast(actionFailureToast("Не удалось обновить статус задачи", null), "error");
+			await load();
+		} finally {
+			setCompletingTaskId(null);
+		}
+	}, [completingTaskId, patientId, load, setTasks]);
+
 	const handleCompleteTask = useCallback(async (taskId: string) => {
 		if (completingTaskId === taskId) return;
 		setCompletingTaskId(taskId);
@@ -117,6 +148,25 @@ export function useClinicalTasksState({ patientId, assignedDoctorId = null, trea
 			await load();
 		} finally { setCompletingTaskId(null); }
 	}, [completingTaskId, auth, patientId, load, setTasks]);
+
+	const handleDeleteTask = useCallback(async (taskId: string) => {
+		if (deletingTaskId === taskId) return;
+		setDeletingTaskId(taskId);
+		const previousTasks = tasks;
+		setTasks((prev) => (prev ?? []).filter((t) => t.id !== taskId));
+		try {
+			await deleteClinicTaskApi(taskId, {
+				idempotencyKey: generateUuidV7(),
+			});
+			showToast("Задача удалена", "info");
+		} catch (e) {
+			logger.error("[ClinicalTasks delete]", e);
+			setTasks(previousTasks);
+			showToast(actionFailureToast("Не удалось удалить задачу", null), "error");
+		} finally {
+			setDeletingTaskId(null);
+		}
+	}, [deletingTaskId, tasks, setTasks]);
 
 	const handleAddTask = useCallback(async (taskData: { title: string; description?: string | undefined; dueAt?: string | undefined; taskType?: string | undefined }) => {
 		if (!patientId) return;
@@ -198,7 +248,8 @@ export function useClinicalTasksState({ patientId, assignedDoctorId = null, trea
 
 	return {
 		tasks, customTaskTypes, error, loading, submittingPhase, actionError, actionNotice, notes, setNotes,
-		filterStatus, setFilterStatus, completingTaskId, load, completePhase, createPresetTask, handleCompleteTask,
+		filterStatus, setFilterStatus, completingTaskId, deletingTaskId, load, completePhase, createPresetTask,
+		handleCompleteTask, handleUpdateTaskStatus, handleDeleteTask,
 		handleAddTask, openTasks, closedTasks, visibleTasks,
 	};
 }

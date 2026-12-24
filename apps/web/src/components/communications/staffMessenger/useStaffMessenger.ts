@@ -1,5 +1,7 @@
 import type React from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { markStaffChatChannelReadApi } from "../../../services/communicationsApi";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import type { MobileViewMode } from "./types";
 import { useStaffChannels } from "./useStaffChannels";
 import { useStaffIntercomActions } from "./useStaffIntercomActions";
@@ -25,8 +27,26 @@ export function useStaffMessenger({ cabinetNumber = "Каб. 1" }: UseStaffMesse
 		void chState.loadMembers();
 	}, []);
 
+	const markChannelAsRead = useCallback(
+		(channelId: string) => {
+			if (!channelId.trim()) return;
+			chState.setChannels((prev) =>
+				prev.map((c) => (c.id === channelId ? { ...c, unreadCount: 0 } : c)),
+			);
+			void markStaffChatChannelReadApi(channelId).catch((err: unknown) => {
+				clientLogger.warn("[useStaffMessenger] Failed to mark channel read", err);
+			});
+		},
+		[chState.setChannels],
+	);
+
 	useEffect(() => {
-		if (chState.activeChannelId) void msgState.loadMessages(chState.activeChannelId);
+		if (!chState.activeChannelId) return;
+		void msgState.loadMessages(chState.activeChannelId);
+		const target = chState.channels.find((c) => c.id === chState.activeChannelId);
+		if (target && (target.unreadCount ?? 0) > 0) {
+			markChannelAsRead(chState.activeChannelId);
+		}
 	}, [chState.activeChannelId]);
 
 	useEffect(() => {
@@ -39,10 +59,6 @@ export function useStaffMessenger({ cabinetNumber = "Каб. 1" }: UseStaffMesse
 		() => chState.channels.find((c) => c.id === chState.activeChannelId),
 		[chState.channels, chState.activeChannelId],
 	);
-
-	const markChannelAsRead = (channelId: string) => {
-		chState.setChannels((prev) => prev.map((c) => (c.id === channelId ? { ...c, unreadCount: 0 } : c)));
-	};
 
 	return {
 		channels: chState.channels, setChannels: chState.setChannels,

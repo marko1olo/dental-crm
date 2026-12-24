@@ -1,5 +1,9 @@
-import React from "react";
-import { DenteInput, DenteSelect } from "../../ui";
+import { Search } from "lucide-react";
+import React, { useState } from "react";
+import { searchCommunicationPatientsApi } from "../../../services/communicationsApi";
+import { clientLogger } from "../../../services/logging/clientLogger";
+import { showToast } from "../../GlobalToast";
+import { DenteButton, DenteInput, DenteSelect } from "../../ui";
 import { intentLabels } from "./constants";
 import type { TemplateItem } from "./types";
 
@@ -26,8 +30,87 @@ export function DeliveryEnqueueRecipientBar({
 	setEnqueueBody,
 	enqueueTemplates,
 }: DeliveryEnqueueRecipientBarProps) {
+	const [patientQuery, setPatientQuery] = useState("");
+	const [searchingPatients, setSearchingPatients] = useState(false);
+	const [foundPatients, setFoundPatients] = useState<
+		readonly { readonly id: string; readonly fullName: string; readonly phone?: string | null | undefined }[]
+	>([]);
+
+	const handleSearchPatients = async () => {
+		const trimmed = patientQuery.trim();
+		if (trimmed.length < 2) {
+			showToast("Введите минимум 2 символа фамилии или телефона пациента", "info");
+			return;
+		}
+		setSearchingPatients(true);
+		try {
+			const matches = await searchCommunicationPatientsApi(trimmed);
+			setFoundPatients(matches.slice(0, 6));
+			if (matches.length === 0) {
+				showToast("Пациенты по запросу не найдены", "info");
+			}
+		} catch (err: unknown) {
+			clientLogger.warn("[DeliveryEnqueueRecipientBar] Patient search failed", err);
+			showToast(
+				err instanceof Error
+					? err.message
+					: "Не удалось найти пациента. Проверьте связь и повторите.",
+				"error",
+			);
+		} finally {
+			setSearchingPatients(false);
+		}
+	};
+
 	return (
-		<div className="ops-toolbar">
+		<div className="space-y-2.5">
+			<div className="ops-toolbar">
+				<div className="ops-field ops-field--grow min-w-[200px]">
+					<DenteInput
+						id="enqueue-patient-search"
+						data-testid="outbox-patient-search-input"
+						label="Подобрать пациента из базы"
+						type="text"
+						value={patientQuery}
+						onChange={(e) => setPatientQuery(e.target.value)}
+						placeholder="Фамилия или телефон"
+					/>
+				</div>
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="sm"
+					loading={searchingPatients}
+					onClick={() => void handleSearchPatients()}
+					data-testid="outbox-patient-search-btn"
+					className="self-end"
+					leftIcon={<Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+				>
+					Найти пациента
+				</DenteButton>
+			</div>
+
+			{foundPatients.length > 0 ? (
+				<div className="flex flex-wrap gap-1.5" data-testid="outbox-patient-search-results">
+					{foundPatients.map((p) => (
+						<DenteButton
+							key={p.id}
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={() => {
+								if (p.phone) setEnqueueRecipient(p.phone);
+								setFoundPatients([]);
+								setPatientQuery(p.fullName);
+							}}
+						>
+							{p.fullName}{p.phone ? ` · ${p.phone}` : ""}
+						</DenteButton>
+					))}
+				</div>
+			) : null}
+
+			<div className="ops-toolbar">
 			<div className="ops-field ops-field--grow min-w-[200px]">
 				<DenteInput
 					id="enqueue-recipient"
@@ -81,6 +164,7 @@ export function DeliveryEnqueueRecipientBar({
 					}}
 				/>
 			</div>
+		</div>
 		</div>
 	);
 }

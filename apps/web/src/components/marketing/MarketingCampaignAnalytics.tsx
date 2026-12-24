@@ -3,11 +3,30 @@
  * Governed by Mandate 8b (<= 120 lines), Mandate 8e (Quiet Telemetry, Honest Math).
  */
 
-import React from "react";
-import { TrendingUp, Users, Target, DollarSign, Sparkles } from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
+import { TrendingUp, Users, Target, DollarSign, Sparkles, RefreshCw } from "lucide-react";
 import { rublesToKopecks } from "@dental/shared";
+import {
+	fetchMarketingOnlineBookingFunnelApi,
+	fetchMarketingReportsApi,
+} from "../../services/marketingApi";
+import { clientLogger } from "../../services/logging/clientLogger";
+import { DenteButton } from "../ui/DenteButton";
 import { DenteMoney } from "../ui/DenteMoney";
 import type { PromoStats } from "./marketingTypes";
+
+function readNumericMetric(source: Record<string, unknown> | null, keys: readonly string[]): number | null {
+	if (!source) return null;
+	for (const key of keys) {
+		const raw = source[key];
+		if (typeof raw === "number" && Number.isFinite(raw)) return raw;
+		if (typeof raw === "string" && raw.trim() !== "") {
+			const parsed = Number(raw);
+			if (Number.isFinite(parsed)) return parsed;
+		}
+	}
+	return null;
+}
 
 export interface MarketingCampaignAnalyticsProps {
 	readonly stats: PromoStats;
@@ -18,6 +37,53 @@ export const MarketingCampaignAnalytics: React.FC<MarketingCampaignAnalyticsProp
 }) => {
 	const avgCheck = stats.visits > 0 ? stats.revenueRub / stats.visits : 0;
 	const isPending = stats.reach === 0 && stats.visits === 0 && stats.revenueRub === 0;
+	const [bookingFunnel, setBookingFunnel] = useState<Record<string, unknown> | null>(null);
+	const [reportsData, setReportsData] = useState<Record<string, unknown> | null>(null);
+	const [serverLoading, setServerLoading] = useState(false);
+	const [serverError, setServerError] = useState<string | null>(null);
+
+	const loadServerMarketingStats = useCallback(async (signal?: AbortSignal) => {
+		setServerLoading(true);
+		setServerError(null);
+		try {
+			const [funnelRes, reportsRes] = await Promise.all([
+				fetchMarketingOnlineBookingFunnelApi({ period: "30d" }, signal ? { signal } : undefined),
+				fetchMarketingReportsApi({ period: "30d" }, signal ? { signal } : undefined),
+			]);
+			if (signal?.aborted) return;
+			setBookingFunnel(funnelRes);
+			setReportsData(reportsRes);
+		} catch (err: unknown) {
+			if (signal?.aborted) return;
+			clientLogger.warn("[MarketingCampaignAnalytics] Failed to load server funnel/reports", err);
+			setServerError(
+				err instanceof Error
+					? err.message
+					: "Не удалось обновить серверную статистику онлайн-записи.",
+			);
+		} finally {
+			if (!signal?.aborted) setServerLoading(false);
+		}
+	}, []);
+
+	useEffect(() => {
+		const controller = new AbortController();
+		void loadServerMarketingStats(controller.signal);
+		return () => controller.abort();
+	}, [loadServerMarketingStats]);
+
+	const onlineBookingsTotal = readNumericMetric(bookingFunnel, [
+		"totalBookings",
+		"bookingsCount",
+		"completedBookings",
+	]);
+	const onlineConversionPct = readNumericMetric(bookingFunnel, [
+		"conversionRate",
+		"conversionPercent",
+	]);
+	const reportsCount = Array.isArray(reportsData?.reports)
+		? reportsData.reports.length
+		: readNumericMetric(reportsData, ["totalCampaigns", "campaignsCount", "activePromosCount"]);
 
 	return (
 		<div className="marketing-section" data-testid="marketing-analytics-section">
@@ -123,6 +189,60 @@ export const MarketingCampaignAnalytics: React.FC<MarketingCampaignAnalyticsProp
 					</span>
 					<span className="marketing-funnel-name">Оплачено в кассу</span>
 				</div>
+			</div>
+
+			<div
+				className="mt-3 pt-2.5 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]"
+				data-testid="marketing-server-funnel-summary"
+			>
+				{serverError ? (
+					<div className="flex flex-wrap items-center gap-2 text-[var(--danger)]" role="alert">
+						<span>{serverError}</span>
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={() => void loadServerMarketingStats()}
+						>
+							Повторить
+						</DenteButton>
+					</div>
+				) : (
+					<div className="flex flex-wrap items-center gap-3">
+						<span>
+							Онлайн-запись за 30 дней:{" "}
+							<strong className="text-[var(--ink)] font-mono tabular-nums">
+								{onlineBookingsTotal !== null ? onlineBookingsTotal : 0}
+							</strong>
+						</span>
+						{onlineConversionPct !== null ? (
+							<span>
+								Конверсия виджета:{" "}
+								<strong className="text-[var(--primary)] font-mono tabular-nums">
+									{Math.round(onlineConversionPct)}%
+								</strong>
+							</span>
+						) : null}
+						{reportsCount !== null ? (
+							<span>
+								Сводных отчётов:{" "}
+								<strong className="text-[var(--ink)] font-mono tabular-nums">
+									{reportsCount}
+								</strong>
+							</span>
+						) : null}
+					</div>
+				)}
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size="sm"
+					loading={serverLoading}
+					onClick={() => void loadServerMarketingStats()}
+					leftIcon={<RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+				>
+					Обновить сводку
+				</DenteButton>
 			</div>
 		</div>
 	);

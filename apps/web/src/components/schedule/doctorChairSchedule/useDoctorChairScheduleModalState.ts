@@ -4,8 +4,13 @@
  * Centralizes modal state, synchronization effects, and callback actions.
  */
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { shiftCalendarDay, type DentalSpecialty } from "@dental/shared";
+import {
+	fetchScheduleWorkplacesApi,
+	type ScheduleWorkplace,
+} from "../../../services/doctorWorkbenchApi";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import {
 	CHAIR_SHIFT_PRESETS,
 	type ChairDoctorShiftAssignment,
@@ -89,6 +94,31 @@ export function useDoctorChairScheduleModalState(
 	const [newDocName, setNewDocName] = useState("");
 	const [newDocSpecialty, setNewDocSpecialty] = useState<DentalSpecialty>("therapist");
 	const [newDocColor, setNewDocColor] = useState<string>("#0d9488");
+	const [serverWorkplaces, setServerWorkplaces] = useState<readonly ScheduleWorkplace[]>([]);
+
+	useEffect(() => {
+		if (!isOpen) return;
+		const controller = new AbortController();
+		void fetchScheduleWorkplacesApi({ signal: controller.signal })
+			.then((res) => {
+				if (controller.signal.aborted) return;
+				setServerWorkplaces(res.workplaces);
+			})
+			.catch((err: unknown) => {
+				if (controller.signal.aborted) return;
+				clientLogger.warn("[useDoctorChairScheduleModalState] Failed to load workplaces", err);
+			});
+		return () => controller.abort();
+	}, [isOpen]);
+
+	const activeWorkplaceInfo = useMemo(() => {
+		if (serverWorkplaces.length === 0) return null;
+		return (
+			serverWorkplaces.find((w) => w.id === activeChair.id) ??
+			serverWorkplaces.find((w) => w.name === activeChair.name) ??
+			null
+		);
+	}, [serverWorkplaces, activeChair.id, activeChair.name]);
 
 	// Synchronize when assignment or doctors change
 	useEffect(() => {
@@ -346,5 +376,7 @@ export function useDoctorChairScheduleModalState(
 		handleUnassign,
 		handleInlineDoctorSubmit,
 		hasActiveAssignment,
+		serverWorkplaces,
+		activeWorkplaceInfo,
 	};
 }
