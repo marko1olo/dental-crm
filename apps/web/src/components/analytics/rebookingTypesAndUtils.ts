@@ -130,7 +130,7 @@ export const DEMO_REBOOKING_FALLBACK: {
 	},
 	staff: [
 		{
-			staffId: "doc-1",
+			staffId: "demo-rebooking-therapist",
 			staffName: "Д-р Смирнова Елена Павловна",
 			role: "doctor" as const,
 			specialty: "Стоматолог-терапевт",
@@ -142,7 +142,7 @@ export const DEMO_REBOOKING_FALLBACK: {
 			meetsTarget: true,
 		},
 		{
-			staffId: "doc-2",
+			staffId: "demo-rebooking-orthopedist",
 			staffName: "Д-р Ковалев Игорь Васильевич",
 			role: "doctor" as const,
 			specialty: "Стоматолог-ортопед",
@@ -154,7 +154,7 @@ export const DEMO_REBOOKING_FALLBACK: {
 			meetsTarget: true,
 		},
 		{
-			staffId: "doc-3",
+			staffId: "demo-rebooking-surgeon",
 			staffName: "Д-р Белова Анна Сергеевна",
 			role: "doctor" as const,
 			specialty: "Стоматолог-хирург",

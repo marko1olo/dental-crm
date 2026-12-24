@@ -1,4 +1,5 @@
 import type { ViewerRulerMeasurement } from "./types.js";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
 
 export function extractTransformParams(transformStr?: string): {
 	zoom: number;
@@ -11,14 +12,18 @@ export function extractTransformParams(transformStr?: string): {
 		return { zoom: 1, panX: 0, panY: 0, rotationDeg: 0, flipHorizontal: false };
 	}
 	const scaleMatch = transformStr.match(/scale\(([-0-9.]+)\)/);
-	const zoom = scaleMatch ? Math.max(0.1, Number.parseFloat(scaleMatch[1] ?? "1") || 1) : 1;
+	const parsedZoom = scaleMatch ? parseStrictFiniteNumber(scaleMatch[1]) : null;
+	const zoom = parsedZoom !== null && parsedZoom > 0 ? Math.max(0.1, parsedZoom) : 1;
 
 	const translateMatch = transformStr.match(/translate\(([-0-9.]+)px,\s*([-0-9.]+)px\)/);
-	const panX = translateMatch ? Number.parseFloat(translateMatch[1] ?? "0") || 0 : 0;
-	const panY = translateMatch ? Number.parseFloat(translateMatch[2] ?? "0") || 0 : 0;
+	const parsedPanX = translateMatch ? parseStrictFiniteNumber(translateMatch[1]) : null;
+	const parsedPanY = translateMatch ? parseStrictFiniteNumber(translateMatch[2]) : null;
+	const panX = parsedPanX ?? 0;
+	const panY = parsedPanY ?? 0;
 
 	const rotateMatch = transformStr.match(/rotate\(([-0-9.]+)deg\)/);
-	const rotationDeg = rotateMatch ? Number.parseFloat(rotateMatch[1] ?? "0") || 0 : 0;
+	const parsedRotation = rotateMatch ? parseStrictFiniteNumber(rotateMatch[1]) : null;
+	const rotationDeg = parsedRotation ?? 0;
 
 	const flipHorizontal = /scaleX\(-1\)/.test(transformStr);
 

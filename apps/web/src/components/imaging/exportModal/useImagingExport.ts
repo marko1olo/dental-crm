@@ -24,7 +24,7 @@ function countActiveTelegramLinks(raw: unknown): number {
 
 export function useImagingExport(props: ImagingExportModalProps) {
 	const {
-		onClose, study, patient, doctorName = "Лечащий врач", clinicName = isDemoShowcaseMode() ? "ООО «ДЕНТЕ»" : "",
+		onClose, study, patient, doctorName = "", clinicName = isDemoShowcaseMode() ? "ООО «ДЕНТЕ»" : "",
 		previewUrl, canvasRef, patientId, patientFullName, studyId, toothCode,
 		rulers = [], angles = [], lesions = [], calibration, isCalibrated = false,
 		onSaveToRecord, onPrintProtocol,
@@ -42,9 +42,9 @@ export function useImagingExport(props: ImagingExportModalProps) {
 		capturedAt: new Date().toISOString(), date: new Date().toISOString(), kind: "rvg",
 	};
 
-	const rawPatientName = patientFullName || patient?.fullName || patient?.name || "Пациент";
+	const rawPatientName = (patientFullName || patient?.fullName || patient?.name || "").trim();
 	const rawCardNum = patient?.medicalCardNumber || patient?.cardNumber || "—";
-	const patientName = isAnonymized ? `Пациент_${(patient?.medicalCardNumber || "0000").slice(-4)}` : rawPatientName;
+	const patientName = isAnonymized ? `ID_${(patient?.medicalCardNumber || "0000").slice(-4)}` : (rawPatientName || "—");
 	const cardNum = isAnonymized ? "ЗАЩИЩЕНО (152-ФЗ)" : rawCardNum;
 
 	const handleDownload = async (isArchive = false) => {

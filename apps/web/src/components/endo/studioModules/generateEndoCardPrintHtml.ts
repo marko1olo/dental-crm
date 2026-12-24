@@ -23,8 +23,8 @@ export function generateEndoCardPrintHtml(params: {
 	const clinicNameSafe = escapeHtml(params.clinicName.trim()) || "Стоматологическая клиника";
 	const clinicPhoneSafe = escapeHtml(params.clinicPhone.trim());
 	const clinicHeaderText = clinicPhoneSafe ? `${clinicNameSafe} • Тел: ${clinicPhoneSafe}` : clinicNameSafe;
-	const patientNameSafe = escapeHtml(params.patientName.trim()) || "Пациент";
-	const doctorNameSafe = escapeHtml(params.doctorName.trim()) || "Лечащий врач";
+	const patientNameSafe = escapeHtml(params.patientName.trim()) || "—";
+	const doctorNameSafe = escapeHtml(params.doctorName.trim()) || "—";
 	const stageLabel = params.stageStamp === "COMPLETED"
 		? "Постоянная обтурация каналов (завершено)"
 		: params.stageStamp === "TEMP_CAOH2"

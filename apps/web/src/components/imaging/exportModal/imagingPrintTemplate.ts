@@ -3,6 +3,7 @@
  * Mandate 8b: строго <= 120 строк.
  */
 
+import { escapeHtml } from "@dental/shared";
 import { showToast } from "../../GlobalToast.js";
 import { DentePrintEngine } from "../../print/DentePrintEngine.js";
 
@@ -23,9 +24,10 @@ export function printStudyForPatient(params: PrintStudyParams): void {
 	const dateStr = new Date().toLocaleDateString("ru-RU", {
 		day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
 	});
-	const toothText = params.toothCode ? `Зуб #${params.toothCode}` : "Рентген-диагностика";
-	const titleText = params.studyTitle || "Прицельный снимок RVG";
-	const patientText = params.patientName || "Пациент";
+	const toothText = params.toothCode ? `Зуб #${escapeHtml(params.toothCode)}` : "Рентген-диагностика";
+	const titleText = escapeHtml(params.studyTitle || "Прицельный снимок RVG");
+	const patientText = escapeHtml((params.patientName ?? "").trim()) || "—";
+	const doctorText = escapeHtml((params.doctorName ?? "").trim());
 
 	const html = `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">
 <title>Рентген-снимок — ${patientText}</title>
@@ -49,7 +51,7 @@ export function printStudyForPatient(params: PrintStudyParams): void {
   </div>
   <div class="patient-card"><div><strong>Пациент:</strong> ${patientText}</div><div><strong>Область:</strong> <span style="color:#0f766e;font-weight:bold;">${toothText}</span></div></div>
   <div class="image-wrapper"><img src="${params.imageUrl}" class="xray-img" alt="Рентген-снимок"></div>
-  <div class="footer"><div>Медицинская карта приёма амбулаторного стоматологического пациента</div><div>Врач: <span class="signature-line"></span></div></div>
+  <div class="footer"><div>Медицинская карта приёма амбулаторного стоматологического пациента</div><div>Врач: ${doctorText ? `<strong>${doctorText}</strong> ` : ""}<span class="signature-line"></span></div></div>
 </body></html>`;
 
 	DentePrintEngine.printHtml(html, {

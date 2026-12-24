@@ -78,7 +78,7 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 		const defaultTooth = useMemo(() => {
 			if (activeTooth) return String(activeTooth);
 			if (formData.visitDiaries[0]?.toothNumber) return formData.visitDiaries[0].toothNumber;
-			return "11";
+			return "";
 		}, [activeTooth, formData.visitDiaries]);
 
 		const [selectedTooth, setSelectedTooth] = useState<string>(() => defaultTooth);
@@ -164,7 +164,9 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 		const handleApplyNorm = useCallback(() => {
 			const normState = {
 				subjective: "Жалоб на момент осмотра не предъявляет. Плановый профилактический осмотр.",
-				objective: `Зуб ${selectedTooth}: коронковая часть интактна, анатомическая форма сохранена, фиссуры пигментированы в пределах нормы. Слизистая бледно-розовая, перкуссия безболезненная.`,
+				objective: selectedTooth
+					? `Зуб ${selectedTooth}: коронковая часть интактна, анатомическая форма сохранена, фиссуры пигментированы в пределах нормы. Слизистая бледно-розовая, перкуссия безболезненная.`
+					: "Зубные ряды интактны, анатомическая форма сохранена, фиссуры пигментированы в пределах нормы. Слизистая бледно-розовая, перкуссия безболезненная.",
 				diagnosisText: "Стоматологическое обследование и физиологическая норма",
 				icd10Code: "Z01.2",
 				protocol: "Проведен визуальный и инструментальный осмотр полости рта, зондирование и перкуссия. Патологических изменений твердых тканей зуба и пародонта не выявлено. Гигиена удовлетворительная.",
@@ -292,7 +294,7 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 					entryDate,
 					entryTime,
 					toothNumber: selectedTooth ? String(selectedTooth) : defaultTooth,
-					doctorFullName: formData.passport.attendingDoctorFullName || "Лечащий врач",
+					doctorFullName: formData.passport.attendingDoctorFullName.trim() || (useAppStore.getState().activeDoctorName ?? "").trim(),
 					doctorSpecialty: formData.passport.attendingDoctorSpecialty || "Врач-стоматолог-терапевт",
 					subjectiveComplaints: subjective || "Жалоб нет",
 					objectiveStatusLocalis: objective || "Статус без патологии",

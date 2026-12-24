@@ -5,6 +5,7 @@ import { SensorStudyViewer } from "../../radiology/SensorStudyViewer";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { detectConnectedSensors } from "../../radiology/sensorGateway/hardwareDetection";
+import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { useVisitStore } from "../../../store/visitStore";
 import { DiagnosticImagingMetricsGrid } from "./DiagnosticImagingMetricsGrid";
@@ -32,8 +33,9 @@ export const DiagnosticDrawerImagingTab: React.FC<DiagnosticDrawerImagingTabProp
 	const selectedPatientId = usePatientStore((s) => s.selectedPatientId);
 	const patientCoreDraft = usePatientStore((s) => s.patientCoreDraft);
 	const activeToothNumber = useVisitStore((s) => s.activeToothNumber);
+	const activeDoctorName = useAppStore((s) => s.activeDoctorName)?.trim() || undefined;
 
-	const patientName = patientCoreDraft.fullName?.trim() || "Медкарта приёма";
+	const patientName = patientCoreDraft.fullName?.trim() || undefined;
 	const patientId = selectedPatientId || undefined;
 	const activeTooth = activeToothNumber ? String(activeToothNumber) : undefined;
 
@@ -80,8 +82,8 @@ export const DiagnosticDrawerImagingTab: React.FC<DiagnosticDrawerImagingTabProp
 			>
 				<div className="w-full h-[620px] max-h-[75vh] rounded-xl overflow-hidden bg-[#090d11]">
 					<SensorStudyViewer
-						patientName={patientName}
-						toothFdiCode={activeTooth || "11"}
+						patientName={patientName ?? ""}
+						toothFdiCode={activeTooth}
 						onClose={() => setIsViewerOpen(false)}
 					/>
 				</div>
@@ -93,7 +95,7 @@ export const DiagnosticDrawerImagingTab: React.FC<DiagnosticDrawerImagingTabProp
 					onClose={() => setIsPhotoOpen(false)}
 					patientName={patientName}
 					patientId={patientId}
-					doctorName="Лечащий врач"
+					doctorName={activeDoctorName}
 				/>
 			)}
 
@@ -102,9 +104,9 @@ export const DiagnosticDrawerImagingTab: React.FC<DiagnosticDrawerImagingTabProp
 					isOpen={true}
 					onClose={() => setIsRvgOpen(false)}
 					patientName={patientName}
-					patientId={patientId || "pat_walkin"}
+					patientId={patientId}
 					initialToothFdi={activeTooth}
-					doctorName="Лечащий врач"
+					doctorName={activeDoctorName}
 				/>
 			)}
 		</div>

@@ -8,7 +8,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { ChevronDown, ExternalLink, Plus, SlidersHorizontal, Check } from "lucide-react";
-import { generateUuidV7, kopecksToRubles, rublesToKopecks, type EndoCanalData } from "@dental/shared";
+import { ALL_FDI_TEETH, generateUuidV7, isValidFdiToothNumber, kopecksToRubles, rublesToKopecks, type EndoCanalData } from "@dental/shared";
 import { getToothAnatomicalNameRu } from "../../lib/clinicalProtocols";
 import { showToast } from "../GlobalToast";
 import { useVisitStore } from "../../store/visitStore";
@@ -19,10 +19,20 @@ import { generateSoapEndoProtocol } from "./chairsideEndoSoapBuilder";
 import { ChairsideCanalRow } from "./ChairsideCanalRow";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteSelect } from "../ui/DenteSelect";
 export { getChairsideDefaultCanals, generateSoapEndoProtocol, type QuickCanalState, type EndoStageStamp };
 
+const CHAIRSIDE_FDI_TOOTH_OPTIONS = ALL_FDI_TEETH.map((num) => ({
+	value: String(num),
+	label: `Зуб ${num}`,
+}));
+
+function resolveValidChairsideTooth(tooth: number | null | undefined): number | null {
+	return isValidFdiToothNumber(tooth) ? tooth : null;
+}
+
 export interface ChairsideEndoQuickBarProps {
-	readonly activeTooth?: number | undefined; readonly toothState?: string | undefined; readonly patientId?: string | undefined; readonly visitId?: string | undefined;
+	readonly activeTooth?: number | null | undefined; readonly toothState?: string | undefined; readonly patientId?: string | undefined; readonly visitId?: string | undefined;
 	readonly isLocked?: boolean | undefined; readonly onInsertToDiary?: ((soapText: string, canals: EndoCanalData[]) => void) | undefined;
 	readonly onOpenFullModal?: (() => void) | undefined; readonly className?: string | undefined;
 }
@@ -167,10 +177,15 @@ export function executeChairsideTransferToDiary({
 }
 
 export function ChairsideEndoQuickBar(props: ChairsideEndoQuickBarProps) {
-	const activeTooth = props.activeTooth || 16;
-	const isDeciduous = activeTooth >= 51 && activeTooth <= 85;
-	const toothAnatomicalName = useMemo(() => getToothAnatomicalNameRu(activeTooth), [activeTooth]);
-	const [canals, setCanals] = useState<QuickCanalState[]>(() => getChairsideDefaultCanals(activeTooth));
+	const [activeTooth, setActiveTooth] = useState<number | null>(() => resolveValidChairsideTooth(props.activeTooth));
+	const isDeciduous = activeTooth !== null && activeTooth >= 51 && activeTooth <= 85;
+	const toothAnatomicalName = useMemo(
+		() => (activeTooth !== null ? getToothAnatomicalNameRu(activeTooth) : ""),
+		[activeTooth],
+	);
+	const [canals, setCanals] = useState<QuickCanalState[]>(() =>
+		activeTooth !== null ? getChairsideDefaultCanals(activeTooth) : [],
+	);
 	const [explicitProtocolType, setExplicitProtocolType] = useState<"pulpitis" | "periodontitis_ahplus" | "periodontitis_bio" | "temp_caoh2" | null>(null);
 
 	const isEndoIndicated = useMemo(() => {
@@ -185,14 +200,26 @@ export function ChairsideEndoQuickBar(props: ChairsideEndoQuickBarProps) {
 	}, [isEndoIndicated]);
 
 	useEffect(() => {
-		setCanals(getChairsideDefaultCanals(activeTooth));
+		setActiveTooth(resolveValidChairsideTooth(props.activeTooth));
+	}, [props.activeTooth]);
+
+	useEffect(() => {
+		setCanals(activeTooth !== null ? getChairsideDefaultCanals(activeTooth) : []);
 		setExplicitProtocolType(null);
 	}, [activeTooth]);
+
+	const handleSelectTooth = useCallback((rawVal: string) => {
+		const parsed = Number.parseInt(rawVal, 10);
+		if (isValidFdiToothNumber(parsed)) {
+			setActiveTooth(parsed);
+		}
+	}, []);
 
 	const updateCanal = useCallback((id: string, patch: Partial<QuickCanalState>) => {
 		setCanals((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)));
 	}, []);
 	const adjustLength = useCallback((id: string, delta: number) => {
+		if (activeTooth === null) return;
 		setCanals((prev) => prev.map((c) => {
 			if (c.id !== id) return c;
 			const curLen = c.workingLengthMm || getAnatomicalWorkingLength(activeTooth, c.name);
@@ -202,6 +229,10 @@ export function ChairsideEndoQuickBar(props: ChairsideEndoQuickBarProps) {
 	}, [activeTooth]);
 
 	const applyPulpitis1Visit = useCallback(() => {
+		if (activeTooth === null) {
+			showToast("Укажите номер зуба для протокола", "warning", 2500);
+			return;
+		}
 		setExplicitProtocolType("pulpitis");
 		setCanals((prev) => prev.map((c) => ({
 			...c,
@@ -212,9 +243,13 @@ export function ChairsideEndoQuickBar(props: ChairsideEndoQuickBarProps) {
 			isObliterated: false,
 		})));
 		showToast(isDeciduous ? "Применён протокол: Пульпит молочного зуба (резорбируемая паста)" : "Применён протокол: Пульпит в 1 визит", "info", 2000);
-	}, [isDeciduous]);
+	}, [activeTooth, isDeciduous]);
 
 	const applyPeriodontitisAhPlus = useCallback(() => {
+		if (activeTooth === null) {
+			showToast("Укажите номер зуба для протокола", "warning", 2500);
+			return;
+		}
 		setExplicitProtocolType("periodontitis_ahplus");
 		setCanals((prev) => prev.map((c) => ({
 			...c,
@@ -225,9 +260,13 @@ export function ChairsideEndoQuickBar(props: ChairsideEndoQuickBarProps) {
 			isObliterated: false,
 		})));
 		showToast(isDeciduous ? "Применён протокол: Периодонтит молочного зуба (резорбируемая паста)" : "Применён протокол: Периодонтит (эпоксидный силер)", "info", 2000);
-	}, [isDeciduous]);
+	}, [activeTooth, isDeciduous]);
 
 	const applyPeriodontitisBio = useCallback(() => {
+		if (activeTooth === null) {
+			showToast("Укажите номер зуба для протокола", "warning", 2500);
+			return;
+		}
 		setExplicitProtocolType("periodontitis_bio");
 		setCanals((prev) => prev.map((c) => ({
 			...c,
@@ -238,9 +277,13 @@ export function ChairsideEndoQuickBar(props: ChairsideEndoQuickBarProps) {
 			isObliterated: false,
 		})));
 		showToast("Применён протокол: Периодонтит (биокерамика)", "info", 2000);
-	}, [isDeciduous]);
+	}, [activeTooth, isDeciduous]);
 
 	const applyCaOh2 = useCallback(() => {
+		if (activeTooth === null) {
+			showToast("Укажите номер зуба для протокола", "warning", 2500);
+			return;
+		}
 		setExplicitProtocolType("temp_caoh2");
 		setCanals((prev) => prev.map((c) => ({
 			...c,
@@ -251,14 +294,22 @@ export function ChairsideEndoQuickBar(props: ChairsideEndoQuickBarProps) {
 			isObliterated: false,
 		})));
 		showToast("Применён протокол: Временное вложение Ca(OH)2", "info", 2000);
-	}, [isDeciduous]);
+	}, [activeTooth, isDeciduous]);
 
 	const applyNorm = useCallback(() => {
+		if (activeTooth === null) {
+			showToast("Укажите номер зуба для протокола", "warning", 2500);
+			return;
+		}
 		setExplicitProtocolType(null); setCanals(getChairsideDefaultCanals(activeTooth));
 		showToast("Восстановлена анатомическая норма каналов", "info", 2000);
 	}, [activeTooth]);
 
 	const addCanal = useCallback(() => {
+		if (activeTooth === null) {
+			showToast("Укажите номер зуба для протокола", "warning", 2500);
+			return;
+		}
 		const nextIdx = canals.length + 1, isUpper = (activeTooth >= 11 && activeTooth <= 28) || (activeTooth >= 51 && activeTooth <= 65);
 		const existingNames = new Set(canals.map((c) => c.name));
 		const suggestedName = isUpper
@@ -282,10 +333,29 @@ export function ChairsideEndoQuickBar(props: ChairsideEndoQuickBarProps) {
 		<div className={`border border-[var(--line)] rounded-2xl bg-[var(--paper)] shadow-xs overflow-hidden ${props.className || ""}`} data-testid="chairside-endo-quickbar">
 			<div className="flex flex-wrap items-center justify-between gap-2.5 p-3 sm:p-3.5 bg-[var(--paper-soft)] border-b border-[var(--line)]">
 				<div className="flex items-center gap-2.5 min-w-0">
-					<div className="w-8 h-8 rounded-xl bg-[var(--primary)]/15 text-[var(--primary)] font-bold text-xs flex items-center justify-center shrink-0">#{activeTooth}</div>
+					<div className="w-8 h-8 rounded-xl bg-[var(--primary)]/15 text-[var(--primary)] font-bold text-xs flex items-center justify-center shrink-0">
+						{activeTooth !== null ? `#${activeTooth}` : "—"}
+					</div>
 					<div className="min-w-0">
 						<div className="flex items-center gap-1.5 flex-wrap">
-							<span className="text-xs sm:text-sm font-bold text-[var(--ink)] truncate">Зуб #{activeTooth}: {toothAnatomicalName}</span>
+							{activeTooth !== null ? (
+								<span className="text-xs sm:text-sm font-bold text-[var(--ink)] truncate">Зуб #{activeTooth}: {toothAnatomicalName}</span>
+							) : (
+								<div className="flex items-center gap-2 flex-wrap">
+									<span className="text-xs sm:text-sm font-bold text-[var(--ink)]" data-testid="chairside-endo-no-tooth">
+										Зуб не выбран
+									</span>
+									<DenteSelect
+										ariaLabel="Выберите зуб для протокола эндодонтии"
+										placeholder="Выберите зуб"
+										testId="chairside-endo-tooth-select"
+										value=""
+										onChange={handleSelectTooth}
+										className="w-36"
+										options={CHAIRSIDE_FDI_TOOTH_OPTIONS}
+									/>
+								</div>
+							)}
 							{props.toothState && <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--danger-soft)] text-[var(--danger)] border border-[var(--danger)]/20 truncate">{props.toothState}</span>}
 						</div>
 						<p className="text-[11px] text-[var(--muted)] hidden sm:block truncate">Протокол эндодонтии у кресла (автономия врача, физиологическая норма)</p>
@@ -305,22 +375,30 @@ export function ChairsideEndoQuickBar(props: ChairsideEndoQuickBarProps) {
 				</div>
 			</div>
 
-			<details className="group border-t border-[var(--line)]" open={isDetailsOpen} onToggle={(e) => setIsDetailsOpen((e.currentTarget as HTMLDetailsElement).open)} data-testid="endo-canals-accordion">
+			<details className="group border-t border-[var(--line)]" open={isDetailsOpen} onToggle={(e) => setIsDetailsOpen(e.currentTarget.open)} data-testid="endo-canals-accordion">
 				<summary className="flex items-center justify-between p-2.5 sm:p-3 cursor-pointer select-none bg-[var(--paper-soft)] hover:bg-[var(--paper)] transition-colors list-none">
 					<div className="flex items-center gap-2 min-w-0">
 						<SlidersHorizontal size={14} className="text-[var(--primary)] shrink-0" />
 						<span className="text-xs font-bold text-[var(--ink)] truncate">Детализация каналов (для эндодонтиста)</span>
-						<span className="text-[11px] font-medium text-[var(--muted)] hidden sm:inline">({canals.length} {canals.map((c) => c.name).join(", ")})</span>
+						{canals.length > 0 && (
+							<span className="text-[11px] font-medium text-[var(--muted)] hidden sm:inline">({canals.length} {canals.map((c) => c.name).join(", ")})</span>
+						)}
 					</div>
 					<ChevronDown size={14} className="text-[var(--muted)] transition-transform duration-200 group-open:rotate-180 shrink-0" />
 				</summary>
 
 				<div className="p-2.5 sm:p-3 border-t border-[var(--line)] divide-y divide-[var(--line)] space-y-2.5">
-					{canals.map((c) => (
-						<ChairsideCanalRow key={c.id} canal={c} activeTooth={activeTooth} canalsCount={canals.length}
-							quickLengthChips={QUICK_LENGTH_CHIPS} quickMafOptions={QUICK_MAF_OPTIONS}
-							onUpdate={updateCanal} onAdjustLength={adjustLength} onRemove={removeCanal} />
-					))}
+					{activeTooth === null ? (
+						<p className="text-xs text-[var(--ink-muted)] m-0">
+							Выберите зуб вверху панели, чтобы заполнить каналы и рабочие длины.
+						</p>
+					) : (
+						canals.map((c) => (
+							<ChairsideCanalRow key={c.id} canal={c} activeTooth={activeTooth} canalsCount={canals.length}
+								quickLengthChips={QUICK_LENGTH_CHIPS} quickMafOptions={QUICK_MAF_OPTIONS}
+								onUpdate={updateCanal} onAdjustLength={adjustLength} onRemove={removeCanal} />
+						))
+					)}
 				</div>
 			</details>
 
@@ -338,6 +416,10 @@ export function ChairsideEndoQuickBar(props: ChairsideEndoQuickBarProps) {
 					variant="primary"
 					size="md"
 					onClick={() => {
+						if (activeTooth === null) {
+							showToast("Укажите номер зуба для протокола", "warning", 3000);
+							return;
+						}
 						const effToothState = props.toothState || (explicitProtocolType === "periodontitis_ahplus" || explicitProtocolType === "periodontitis_bio" ? "Хронический апикальный периодонтит (K04.5)" : undefined);
 						executeChairsideTransferToDiary({ activeTooth, toothAnatomicalName, toothState: effToothState, canals, patientId: props.patientId, visitId: props.visitId, onInsertToDiary: props.onInsertToDiary });
 					}}

@@ -78,8 +78,8 @@ export function generateOrthodonticDiaryNote(
 
 	return `ДНЕВНИК ОРТОДОНТИЧЕСКОГО ПРИЁМА (МЕДИЦИНСКАЯ КАРТА)
 Дата приёма: ${effectiveDate}
-Пациент: ${session.patientName || "Пациент"}
-Врач: ${session.doctorName || "Врач-ортодонт"}
+Пациент: ${(session.patientName ?? "").trim() || "—"}
+Врач: ${(session.doctorName ?? "").trim() || "—"}
 Диагноз: ${preset.diagnosisRu}
 
 1. ЖАЛОБЫ:

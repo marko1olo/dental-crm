@@ -110,7 +110,7 @@ export function renderImagingAndLabSurface(ctx: ModalOrchestratorRenderContext):
 					isOpen={true}
 					onClose={handleClose}
 					patientId={resolvedPatientId}
-					patientName={resolvedPatientName ?? "Пациент приёма"}
+					patientName={resolvedPatientName}
 					patientCardNumber={resolvedPatientId ? `ЭМК №${resolvedPatientId.slice(0, 8)}` : undefined}
 					doctorName={doctorName}
 					initialToothFdi={
@@ -197,7 +197,7 @@ export function renderImagingAndLabSurface(ctx: ModalOrchestratorRenderContext):
 					key={remountKey}
 					isOpen={true}
 					onClose={handleClose}
-					patientName={resolvedPatientName ?? "Пациент"}
+					patientName={resolvedPatientName ?? null}
 					cardNumber={
 						resolvedPatient &&
 						"cardNumber" in resolvedPatient &&

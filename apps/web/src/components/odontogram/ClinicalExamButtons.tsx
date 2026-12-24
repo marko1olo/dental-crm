@@ -1,5 +1,6 @@
 import { Activity, Stethoscope } from "lucide-react";
 import React from "react";
+import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui";
 
 export interface ClinicalExamButtonsProps {
@@ -15,7 +16,6 @@ export const ClinicalExamButtons: React.FC<ClinicalExamButtonsProps> = ({
 	onTogglePerio,
 	isPerioOpen,
 	selectedTeeth,
-	isPediatricEffective,
 	setContextDrawerTooth,
 	onCloseMenu,
 }) => {
@@ -24,13 +24,12 @@ export const ClinicalExamButtons: React.FC<ClinicalExamButtonsProps> = ({
 
 	const handleOpenToothCard = () => {
 		const firstSelected = selectedTeeth?.[0];
-		const targetTooth =
-			firstSelected !== undefined
-				? firstSelected
-				: isPediatricEffective
-					? 55
-					: 16;
-		setContextDrawerTooth(targetTooth);
+		if (firstSelected === undefined) {
+			showToast("Выберите зуб на зубной формуле, чтобы открыть его карточку", "info", 3000);
+			onCloseMenu();
+			return;
+		}
+		setContextDrawerTooth(firstSelected);
 		onCloseMenu();
 	};
 

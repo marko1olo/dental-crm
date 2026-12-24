@@ -28,7 +28,8 @@ import {
 import {
 	validateMedicalRecordCompleteness, formatPatientAge, calculateDmftIndex, calculateCpitnIndex, generateMedicalRecordPrintHtml,
 } from "./clinicalDiaryMath";
-import { generateUuidV7, todayDateKeyInTimeZone } from "@dental/shared";
+import { generateUuidV7, isValidFdiToothNumber, todayDateKeyInTimeZone } from "@dental/shared";
+import { parseStrictFiniteNumber } from "../../utils/strictNumberParsing";
 import {
 	getSynchronousDraft,
 	loadOfflineDraft,
@@ -52,6 +53,17 @@ const RECORD_TABS: Array<{ id: RecordTabType; label: string; icon: React.FC<{ cl
 	{ id: "anamnesis", label: "2. Жалобы и Анамнез", icon: HeartPulse }, { id: "odontogram", label: "3. Зубная формула", icon: Activity },
 	{ id: "diaries", label: "4. Дневники визитов", icon: Calendar }, { id: "epicrisis", label: "5. Эпикриз и наблюдение", icon: Award },
 ];
+
+export function parseOptionalFdiTooth(raw: string | number | null | undefined): number | null {
+	if (typeof raw === "number") return isValidFdiToothNumber(raw) ? raw : null;
+	if (typeof raw === "string") {
+		const parsed = parseStrictFiniteNumber(raw);
+		if (parsed !== null && Number.isInteger(parsed) && isValidFdiToothNumber(parsed)) {
+			return parsed;
+		}
+	}
+	return null;
+}
 
 function mergeRecordSections(base: MedicalRecordData, overlay?: ExtendedMedicalRecordInitialData | Partial<MedicalRecordData> | null): MedicalRecordData {
 	if (!overlay) return base;
@@ -174,13 +186,17 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 		const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
 		const [copiedToast, setCopiedToast] = useState<boolean>(false);
 		const [isProtocolGeneratorOpen, setIsProtocolGeneratorOpen] = useState<boolean>(false);
-		const [protocolGeneratorTooth, setProtocolGeneratorTooth] = useState<string | number>(() => {
-			if (activeTooth) return activeTooth;
-			return 11;
-		});
+		const [protocolGeneratorTooth, setProtocolGeneratorTooth] = useState<number | null>(() =>
+			parseOptionalFdiTooth(activeTooth),
+		);
 
 		const handleOpenProtocolGenerator = useCallback((tooth?: string | number) => {
-			setProtocolGeneratorTooth(tooth || activeTooth || formData.visitDiaries[0]?.toothNumber || 11);
+			setProtocolGeneratorTooth(
+				parseOptionalFdiTooth(tooth) ??
+				parseOptionalFdiTooth(activeTooth) ??
+				parseOptionalFdiTooth(formData.visitDiaries[0]?.toothNumber) ??
+				null,
+			);
 			setIsProtocolGeneratorOpen(true);
 		}, [activeTooth, formData.visitDiaries]);
 
@@ -263,7 +279,7 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 
 		if (!isOpen) return null;
 
-		const numTooth = typeof protocolGeneratorTooth === "number" ? protocolGeneratorTooth : parseInt(String(protocolGeneratorTooth), 10) || 11;
+		const numTooth = protocolGeneratorTooth;
 
 		const modalElement = (
 			<div
@@ -317,8 +333,8 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 									<EmrVerificationStatusBadge visitId={visitId} patientId={effectivePatientId} />
 								</div>
 								<div className="w-full max-w-full max-md:whitespace-normal max-md:break-words md:truncate leading-snug text-xs text-[var(--muted,#64748b)]">
-									Пациент: <strong>{formData.passport.patientFullName || "Пациент"}</strong> ({ageText}) • Врач:{" "}
-									<strong>{formData.passport.attendingDoctorFullName || "Врач клиники"}</strong>
+									Пациент: <strong>{formData.passport.patientFullName.trim() || "—"}</strong> ({ageText}) • Врач:{" "}
+									<strong>{formData.passport.attendingDoctorFullName.trim() || "—"}</strong>
 								</div>
 							</div>
 						</div>
@@ -405,7 +421,10 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 									ariaLabel="Раздел медицинской карты"
 									testId="emr-mobile-tab-select"
 									value={activeTab}
-									onChange={(val) => setActiveTab(val as RecordTabType)}
+									onChange={(val) => {
+										const matchedTab = RECORD_TABS.find((t) => t.id === val);
+										if (matchedTab) setActiveTab(matchedTab.id);
+									}}
 									options={RECORD_TABS.map((t) => ({
 										value: t.id,
 										label: t.id === "diaries" ? `${t.label} (${formData.visitDiaries.length})` : t.label,
@@ -443,8 +462,8 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 								onApplyPatch={(patch) => {
 									handleAddDiary({
 										id: generateUuidV7(), entryDate: todayDateKeyInTimeZone(profile?.timezone), entryTime: new Date().toTimeString().slice(0, 5),
-										doctorFullName: formData.passport.attendingDoctorFullName || "Лечащий врач", doctorSpecialty: formData.passport.attendingDoctorSpecialty || "Стоматолог-терапевт",
-										toothNumber: String(protocolGeneratorTooth || 11), subjectiveComplaints: patch.complaint || "", objectiveStatusLocalis: patch.objectiveStatus || "",
+										doctorFullName: formData.passport.attendingDoctorFullName.trim() || (useAppStore.getState().activeDoctorName ?? "").trim(), doctorSpecialty: formData.passport.attendingDoctorSpecialty || "Стоматолог-терапевт",
+										toothNumber: protocolGeneratorTooth !== null ? String(protocolGeneratorTooth) : "", subjectiveComplaints: patch.complaint || "", objectiveStatusLocalis: patch.objectiveStatus || "",
 										assessmentDiagnosisText: patch.diagnosis || "", assessmentIcd10Code: (patch.diagnosis || "").split(" ")[0] || "K02.1",
 										procedureProtocol: patch.treatmentPlan || "", homeCareRecommendations: patch.recommendations || "",
 									});

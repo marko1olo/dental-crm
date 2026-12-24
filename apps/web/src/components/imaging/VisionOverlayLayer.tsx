@@ -57,6 +57,11 @@ function resolveZoneConfidence(zone: VisionAttentionZoneItem): number {
 	return 0.72;
 }
 
+export function resolveVisionReassignTooth(rawTooth: string | null | undefined): string | null {
+	const trimmed = (rawTooth ?? "").trim();
+	return trimmed.length > 0 ? trimmed : null;
+}
+
 function resolveZoneKey(zone: VisionAttentionZoneItem, idx: number): string {
 	return zone.id ?? `${zone.toothCode}-${zone.state}-${idx}`;
 }
@@ -75,7 +80,7 @@ export const VisionOverlayLayer: React.FC<VisionOverlayLayerProps> = ({
 	const [dismissedKeys, setDismissedKeys] = useState<ReadonlySet<string>>(() => new Set());
 	const [confirmedKeys, setConfirmedKeys] = useState<ReadonlySet<string>>(() => new Set());
 	const [reassignedTeeth, setReassignedTeeth] = useState<Readonly<Record<string, string>>>({});
-	const [reassignTargetTooth, setReassignTargetTooth] = useState<string>("36");
+	const [reassignTargetTooth, setReassignTargetTooth] = useState<string>("");
 	const [isReassigning, setIsReassigning] = useState<boolean>(false);
 	const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 	const [calibratedThreshold, setCalibratedThreshold] = useState<number>(0.35);
@@ -138,7 +143,7 @@ export const VisionOverlayLayer: React.FC<VisionOverlayLayerProps> = ({
 
 				if (verdict === "confirmed") {
 					setConfirmedKeys((prev) => new Set([...prev, entry.key]));
-					showToast(`Область зуба ${nextTooth} подтверждена`, "success");
+					showToast(nextTooth ? `Область зуба ${nextTooth} подтверждена` : "Область внимания подтверждена", "success");
 				} else if (verdict === "rejected_false_positive") {
 					setDismissedKeys((prev) => new Set([...prev, entry.key]));
 					setSelectedKey(null);
@@ -213,14 +218,14 @@ export const VisionOverlayLayer: React.FC<VisionOverlayLayerProps> = ({
 						data-testid={`vision-zone-box-${effectiveTooth || key}`}
 						onClick={() => {
 							setSelectedKey(isSelected ? null : key);
-							setReassignTargetTooth(effectiveTooth || "36");
+							setReassignTargetTooth(effectiveTooth || "");
 							setIsReassigning(false);
 						}}
 						onKeyDown={(e) => {
 							if (e.key === "Enter" || e.key === " ") {
 								e.preventDefault();
 								setSelectedKey(isSelected ? null : key);
-								setReassignTargetTooth(effectiveTooth || "36");
+								setReassignTargetTooth(effectiveTooth || "");
 								setIsReassigning(false);
 							}
 						}}
@@ -253,8 +258,9 @@ export const VisionOverlayLayer: React.FC<VisionOverlayLayerProps> = ({
 						<div className="min-w-0">
 							<div className="font-semibold text-[var(--ink)] flex items-center gap-1.5">
 								<span>
-									Область внимания · Зуб{" "}
-									{reassignedTeeth[selectedEntry.key] ?? selectedEntry.zone.toothCode}
+									{reassignedTeeth[selectedEntry.key] ?? selectedEntry.zone.toothCode
+										? `Область внимания · Зуб ${reassignedTeeth[selectedEntry.key] ?? selectedEntry.zone.toothCode}`
+										: "Область внимания"}
 								</span>
 								{confirmedKeys.has(selectedEntry.key) && (
 									<DenteBadge tone="success">Подтверждено</DenteBadge>
@@ -279,6 +285,7 @@ export const VisionOverlayLayer: React.FC<VisionOverlayLayerProps> = ({
 						<div className="flex items-center gap-1.5">
 							<DenteSelect
 								ariaLabel="Выберите зуб"
+								placeholder="Выберите зуб"
 								value={reassignTargetTooth}
 								onChange={setReassignTargetTooth}
 								testId="vision-reassign-tooth-select"
@@ -293,11 +300,16 @@ export const VisionOverlayLayer: React.FC<VisionOverlayLayerProps> = ({
 								variant="primary"
 								size="sm"
 								loading={isSubmitting}
-								onClick={() =>
+								onClick={() => {
+									const targetTooth = resolveVisionReassignTooth(reassignTargetTooth);
+									if (!targetTooth) {
+										showToast("Укажите номер зуба для переноса области", "warning");
+										return;
+									}
 									void sendFeedback(selectedEntry, "reclassified", {
-										fdiTooth: reassignTargetTooth,
-									})
-								}
+										fdiTooth: targetTooth,
+									});
+								}}
 								data-testid="vision-reassign-confirm-btn"
 							>
 								Сохранить
@@ -351,7 +363,9 @@ export const VisionOverlayLayer: React.FC<VisionOverlayLayerProps> = ({
 					data-testid="vision-patient-zone-card"
 				>
 					<div className="font-semibold text-[var(--ink)]">
-						Зуб {reassignedTeeth[selectedEntry.key] ?? selectedEntry.zone.toothCode}
+						{reassignedTeeth[selectedEntry.key] ?? selectedEntry.zone.toothCode
+							? `Зуб ${reassignedTeeth[selectedEntry.key] ?? selectedEntry.zone.toothCode}`
+							: "Область внимания"}
 					</div>
 					<p className="m-0 text-[var(--ink-muted)]">
 						Зона внимания — рекомендуется уточнение на осмотре у врача.

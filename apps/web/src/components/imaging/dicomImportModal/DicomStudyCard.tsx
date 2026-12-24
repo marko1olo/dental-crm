@@ -49,7 +49,7 @@ export const DicomStudyCard: React.FC<DicomStudyCardProps> = ({
 						</p>
 					)}
 					<p className="opacity-70 text-xs">
-						Тег DICOM: {study.dicomPatientName ?? "Не указан"} | Д.Р.: {study.dicomBirthDate ?? "—"}
+						Тег DICOM: {study.dicomPatientName?.trim() || "—"} | Д.Р.: {study.dicomBirthDate ?? "—"}
 					</p>
 					{study.aiSummary && <p className="text-xs italic opacity-60">{study.aiSummary}</p>}
 				</div>

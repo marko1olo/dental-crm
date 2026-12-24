@@ -146,7 +146,7 @@ export function ImagingMprPanel(props: ImagingMprPanelProps) {
 						isOpen={isStudioOpen}
 						onClose={() => setIsStudioOpen(false)}
 						study={props.selectedImagingStudy}
-						patientName={props.selectedImagingStudy?.patientFullName ?? "Пациент"}
+						patientName={props.selectedImagingStudy?.patientFullName ?? undefined}
 						patientId={props.selectedImagingStudy?.patientId ?? undefined}
 						initialStudioMode="diagnostic"
 					/>

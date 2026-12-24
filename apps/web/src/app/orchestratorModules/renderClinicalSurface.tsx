@@ -1,6 +1,6 @@
 import React from "react";
 import { lazyWithRetry } from "../../lib/lazyWithRetry.js";
-import { ResponsiveModalSurface } from "../../components/ui/index.js";
+import { DenteButton, ResponsiveModalSurface } from "../../components/ui/index.js";
 import { normalizePatientCardTab, normalizeRecordTab } from "../modalOrchestratorHelpers.js";
 import type { OrthoStudioTabId } from "../../components/orthodontics/OrthodonticsTabsContent.js";
 import type { ModalOrchestratorRenderContext } from "./orchestratorShared.js";
@@ -185,37 +185,42 @@ export function renderClinicalSurface(ctx: ModalOrchestratorRenderContext): Reac
 					isModal={true}
 					onClose={handleClose}
 					patientId={resolvedPatientId}
-					patientName={resolvedPatientName ?? "Пациент приёма"}
+					patientName={resolvedPatientName}
 				/>
 			);
-		case "endo":
+		case "endo": {
+			const endoTooth = effectiveSurface.toothFdi ?? activeToothNumber ?? undefined;
 			return (
 				<EndodonticStudioModal
-					key={`${remountKey}:${effectiveSurface.toothFdi ?? activeToothNumber ?? 16}`}
+					key={`${remountKey}:${endoTooth ?? "unselected"}`}
 					isOpen={true}
 					onClose={handleClose}
-					toothNumber={effectiveSurface.toothFdi ?? activeToothNumber ?? 16}
+					toothNumber={endoTooth}
 					patientId={resolvedPatientId}
 					patientName={resolvedPatientName}
 					doctorName={doctorName}
 					clinicName={clinicName}
 				/>
 			);
-		case "surgery":
+		}
+		case "surgery": {
+			const surgeryTooth = effectiveSurface.toothFdi ?? activeToothNumber ?? undefined;
 			return (
 				<ChairsideSurgeryHubModal
-					key={`${remountKey}:${effectiveSurface.toothFdi ?? activeToothNumber ?? 46}`}
+					key={`${remountKey}:${surgeryTooth ?? "unselected"}`}
 					isOpen={true}
 					onClose={handleClose}
 					{...(resolvedPatientId ? { patientId: resolvedPatientId } : {})}
 					{...(resolvedPatientName ? { patientName: resolvedPatientName } : {})}
 					doctorName={doctorName}
-					initialTooth={effectiveSurface.toothFdi ?? activeToothNumber ?? 46}
+					{...(surgeryTooth !== undefined ? { initialTooth: surgeryTooth } : {})}
 					initialScenario={effectiveSurface.scenario ?? "implant"}
 					initialTab={effectiveSurface.initialTab ?? "protocol"}
 				/>
 			);
-		case "orthopedics":
+		}
+		case "orthopedics": {
+			const orthoTooth = effectiveSurface.toothFdi ?? activeToothNumber ?? undefined;
 			return (
 				<ResponsiveModalSurface
 					key={remountKey}
@@ -231,10 +236,11 @@ export function renderClinicalSurface(ctx: ModalOrchestratorRenderContext): Reac
 						patientId={resolvedPatientId}
 						patientName={resolvedPatientName}
 						doctorName={doctorName}
-						activeToothFdi={effectiveSurface.toothFdi ?? activeToothNumber ?? 16}
+						activeToothFdi={orthoTooth}
 					/>
 				</ResponsiveModalSurface>
 			);
+		}
 		case "orthodontics":
 			return (
 				<OrthodonticsStudioModal
@@ -333,6 +339,42 @@ export function renderClinicalSurface(ctx: ModalOrchestratorRenderContext): Reac
 				</ResponsiveModalSurface>
 			);
 		case "tooth_context":
+			if (resolvedToothNum === null || reactiveToothData === null) {
+				return (
+					<ResponsiveModalSurface
+						key={`${remountKey}:tooth-unselected`}
+						open={true}
+						onClose={handleClose}
+						title="Карточка зуба"
+						size="sm"
+						testId="tooth-context-unselected-modal"
+						footer={
+							<div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 w-full">
+								<DenteButton variant="secondary" size="md" onClick={handleClose} className="w-full sm:w-auto">
+									Отмена
+								</DenteButton>
+								<DenteButton
+									variant="primary"
+									size="md"
+									onClick={() =>
+										ctx.openSurface({
+											kind: "odontogram_fullscreen",
+											...(resolvedPatientId ? { patientId: resolvedPatientId } : {}),
+										})
+									}
+									className="w-full sm:w-auto"
+								>
+									Открыть зубную формулу
+								</DenteButton>
+							</div>
+						}
+					>
+						<p className="text-sm text-[var(--ink-muted)] m-0">
+							Зуб ещё не выбран. Откройте зубную формулу и нажмите на нужный зуб, чтобы заполнить поверхности и каналы.
+						</p>
+					</ResponsiveModalSurface>
+				);
+			}
 			return (
 				<ToothContextDrawer
 					key={`${remountKey}:${resolvedToothNum}`}

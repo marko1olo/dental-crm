@@ -76,9 +76,11 @@ export const DicomQuickAccessActions: React.FC<DicomQuickAccessActionsProps> = (
 					{isNormaApplied ? "Норма внесена" : "Норма: патологии нет"}
 				</DenteButton>
 			)}
-			<div className="text-xs text-[var(--ink)] font-medium font-mono px-2.5 py-1 rounded-md bg-[var(--paper-soft)] border border-[var(--line)]">
-				{patientName || "Пациент"}
-			</div>
+			{patientName?.trim() ? (
+				<div className="text-xs text-[var(--ink)] font-medium font-mono px-2.5 py-1 rounded-md bg-[var(--paper-soft)] border border-[var(--line)]">
+					{patientName.trim()}
+				</div>
+			) : null}
 			<DenteButton
 				type="button"
 				variant="secondary"

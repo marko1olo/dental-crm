@@ -42,8 +42,8 @@ export interface ModalOrchestratorRenderContext {
 	readonly doctorName: string;
 	readonly clinicName: string;
 	readonly activeToothNumber: number | null;
-	readonly resolvedToothNum: number;
-	readonly reactiveToothData: ToothData;
+	readonly resolvedToothNum: number | null;
+	readonly reactiveToothData: ToothData | null;
 	readonly exportStudy: ImagingStudy | undefined;
 	readonly dashboard: Dashboard | null;
 	readonly backStackCount: number;
@@ -141,15 +141,18 @@ export function buildModalOrchestratorContext(
 	const resolvedToothNum =
 		(input.effectiveSurface.kind === "tooth_context" ? input.effectiveSurface.toothNumber : undefined) ??
 		input.activeToothNumber ??
-		11;
+		null;
 	const toothState: ToothState = input.visitToothRecord
 		? normalizeToothState(input.visitToothRecord.state)
 		: "Healthy";
-	const reactiveToothData: ToothData = {
-		toothNumber: resolvedToothNum,
-		state: toothState,
-		surfaces: input.visitToothRecord?.surfaces ?? [],
-	};
+	const reactiveToothData: ToothData | null =
+		resolvedToothNum !== null
+			? {
+					toothNumber: resolvedToothNum,
+					state: toothState,
+					surfaces: input.visitToothRecord?.surfaces ?? [],
+				}
+			: null;
 	return {
 		effectiveSurface: input.effectiveSurface,
 		remountKey: `${input.effectiveSurface.kind}:${input.resolvedPatientId ?? "none"}:${input.draftResetNonce}`,
