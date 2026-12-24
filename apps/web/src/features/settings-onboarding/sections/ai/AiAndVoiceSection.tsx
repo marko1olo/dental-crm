@@ -6,10 +6,12 @@ import {
 	Sliders,
 	Sparkles,
 } from "lucide-react";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import type { DoctorClinicalStyleProfileDto } from "@dental/shared";
 import { CopilotSettingsMemoryTab } from "../../../../components/copilot/settings/CopilotSettingsMemoryTab";
 import { useIsMobile } from "../../../../hooks/useIsMobile";
+import { clientLogger } from "../../../../services/logging/clientLogger";
+import { fetchSpeechLiveStatusApi } from "../../../../services/systemStatusApi";
 import { AiSkillsAndTasksPanels } from "./AiSkillsAndTasksPanels";
 import { DoctorVoiceStyleCard } from "./DoctorVoiceStyleCard";
 import { OfflineVoiceSettingsCard } from "./OfflineVoiceSettingsCard";
@@ -66,6 +68,32 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 }) => {
 	const isMobile = useIsMobile(768);
 	const [subView, setSubView] = useState<AiConfiguratorSubView>("main");
+	const [dictationStatusLabel, setDictationStatusLabel] = useState<string>("Диктовка готова");
+	const [dictationReadyTone, setDictationReadyTone] = useState<"success" | "neutral">("success");
+
+	useEffect(() => {
+		if (typeof fetch !== "function") return;
+		const controller = new AbortController();
+		void fetchSpeechLiveStatusApi({ signal: controller.signal })
+			.then((status) => {
+				if (controller.signal.aborted) return;
+				if (status.ok && status.keyPool.availableKeyCount > 0) {
+					setDictationStatusLabel("Диктовка готова");
+					setDictationReadyTone("success");
+				} else {
+					setDictationStatusLabel("Требуется ключ диктовки");
+					setDictationReadyTone("neutral");
+				}
+			})
+			.catch((err: unknown) => {
+				if (controller.signal.aborted) return;
+				if (err instanceof DOMException && err.name === "AbortError") return;
+				clientLogger.warn("[AiAndVoiceSection] Speech live status check skipped", err, {
+					module: "AiAndVoiceSection",
+				});
+			});
+		return () => controller.abort();
+	}, []);
 
 	const trustLevel = useCopilotStore((s) => s.settings.trustLevel);
 	const setTrustLevel = useCopilotStore((s) => s.setTrustLevel);
@@ -303,11 +331,16 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 					<ConnectionTesterCard target="ai_voice" compact />
 
 					<DenteCard padding="md" className="space-y-4">
-						<div className="flex items-center gap-2">
-							<Mic className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
-							<h4 className="text-sm font-semibold text-[var(--ink)] m-0">
-								Голосовая диктовка и собственные ключи клиники
-							</h4>
+						<div className="flex flex-wrap items-center justify-between gap-2">
+							<div className="flex items-center gap-2">
+								<Mic className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+								<h4 className="text-sm font-semibold text-[var(--ink)] m-0">
+									Голосовая диктовка и собственные ключи клиники
+								</h4>
+							</div>
+							<DenteBadge tone={dictationReadyTone} data-testid="ai-voice-live-status-badge">
+								{dictationStatusLabel}
+							</DenteBadge>
 						</div>
 
 						<div className="grid grid-cols-1 md:grid-cols-2 gap-3">

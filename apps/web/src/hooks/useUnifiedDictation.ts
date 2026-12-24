@@ -19,6 +19,7 @@ import {
 import { useAppStore } from "../store/appStore";
 import { useCopilotStore } from "../store/copilotStore";
 import { fetchSpeechGatewayHealth } from "../store/copilotSessionApi";
+import { fetchSpeechLiveStatusApi } from "../services/systemStatusApi";
 import {
 	fetchOnDeviceSttStatus,
 	isOnDeviceSttRunnable,
@@ -185,15 +186,49 @@ export function useUnifiedDictation(
 			const currentToken = readDenteStaffToken() || readDenteClinicToken();
 			if (!currentToken || currentToken === checkedToken) return;
 			checkedToken = currentToken;
-			void Promise.all([fetchSpeechGatewayHealth(), fetchOnDeviceSttStatus()])
-				.then(([report, onDeviceRes]) => {
-					if (cancelled || !report) return;
+			void Promise.all([
+				fetchSpeechGatewayHealth(),
+				fetchOnDeviceSttStatus(),
+				fetchSpeechLiveStatusApi().catch((liveErr: unknown) => {
+					clientLogger.warn("[useUnifiedDictation] Live speech status check skipped:", liveErr);
+					return null;
+				}),
+			])
+				.then(([report, onDeviceRes, liveStatus]) => {
+					if (cancelled) return;
 					const onDeviceReady = isOnDeviceSttRunnable(onDeviceRes.status);
 					const isOnline = typeof navigator === "undefined" || navigator.onLine !== false;
-					const summary = resolveSpeechGatewayHealthSummary(report, onDeviceReady, isOnline);
-					setSpeechHealth(summary);
-					if (!summary.cloudReady && !options.preferredMode && options.autoFallback !== false && clientRef.current) {
-						clientRef.current.setMode(onDeviceReady ? "on_device_stt" : "browser_speech");
+					if (report) {
+						const summary = resolveSpeechGatewayHealthSummary(report, onDeviceReady, isOnline);
+						const liveReady = Boolean(liveStatus && liveStatus.keyPool.availableKeyCount > 0);
+						const mergedSummary: SpeechGatewayHealthSummary = liveReady && !summary.cloudReady
+							? {
+									...summary,
+									cloudReady: isOnline,
+									geminiReady: isOnline,
+									activeProviderLabel: isOnline ? "Диктовка готова" : summary.activeProviderLabel,
+									fallbackReason: isOnline ? null : summary.fallbackReason,
+								}
+							: summary;
+						setSpeechHealth(mergedSummary);
+						if (!mergedSummary.cloudReady && !options.preferredMode && options.autoFallback !== false && clientRef.current) {
+							clientRef.current.setMode(onDeviceReady ? "on_device_stt" : "browser_speech");
+						}
+					} else if (liveStatus) {
+						const liveReady = isOnline && liveStatus.keyPool.availableKeyCount > 0;
+						setSpeechHealth({
+							checked: true,
+							cloudReady: liveReady,
+							geminiReady: liveReady,
+							whisperReady: false,
+							onDeviceReady,
+							activeProviderLabel: liveReady
+								? "Диктовка готова"
+								: onDeviceReady
+									? DICTATION_MODE_LABELS.on_device_stt
+									: DICTATION_MODE_LABELS.browser_speech,
+							fallbackReason: liveReady ? null : "Ключи голосовой диктовки не настроены",
+						});
 					}
 				})
 				.catch((err: unknown) => {

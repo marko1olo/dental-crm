@@ -5,14 +5,17 @@ import {
 	Database,
 	Download,
 	FileArchive,
+	RefreshCw,
 	RotateCcw,
+	Server,
 	ShieldCheck,
 	Trash2,
 } from "lucide-react";
 import React, { useState } from "react";
 import type { LocalVaultSnapshotMeta } from "../../../services/offline/offlineBackupService";
 import { getLocalVaultSnapshotContentAsync } from "../../../services/offline/offlineBackupService";
-import { DenteButton } from "../../ui";
+import type { BackupArchiveItem } from "../../../services/settingsApi";
+import { DenteButton, DenteCheckbox } from "../../ui";
 
 export interface BackupSnapshotListProps {
 	readonly vaultSnapshots: LocalVaultSnapshotMeta[];
@@ -20,6 +23,12 @@ export interface BackupSnapshotListProps {
 	readonly handleDeleteSnapshot: (id: string) => void;
 	readonly handleCreateSnapshot?: () => void;
 	readonly isCreatingSnapshot?: boolean;
+	readonly serverBackups?: readonly BackupArchiveItem[] | undefined;
+	readonly isLoadingServerBackups?: boolean | undefined;
+	readonly serverBackupsError?: string | null | undefined;
+	readonly restoringServerFilename?: string | null | undefined;
+	readonly onRefreshServerBackups?: (() => void) | undefined;
+	readonly onRestoreServerBackup?: ((filename: string, includeMedia: boolean) => Promise<void>) | undefined;
 }
 
 export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
@@ -28,10 +37,18 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 	handleDeleteSnapshot,
 	handleCreateSnapshot,
 	isCreatingSnapshot = false,
+	serverBackups = [],
+	isLoadingServerBackups = false,
+	serverBackupsError = null,
+	restoringServerFilename = null,
+	onRefreshServerBackups,
+	onRestoreServerBackup,
 }) => {
 	const [verifiedSnapshots, setVerifiedSnapshots] = useState<
 		Record<string, { valid: boolean; timestamp: string }>
 	>({});
+	const [confirmRestoreFilename, setConfirmRestoreFilename] = useState<string | null>(null);
+	const [restoreIncludeMedia, setRestoreIncludeMedia] = useState<boolean>(true);
 
 	const handleDownload = async (snapshot: LocalVaultSnapshotMeta) => {
 		const content = await getLocalVaultSnapshotContentAsync(snapshot.id);
@@ -66,6 +83,21 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 				}),
 			},
 		}));
+	};
+
+	const formatServerBackupTitle = (item: BackupArchiveItem): string => {
+		const parsed = Date.parse(item.createdAt);
+		if (!Number.isNaN(parsed)) {
+			const formattedDate = new Date(parsed).toLocaleString("ru-RU", {
+				day: "2-digit",
+				month: "2-digit",
+				year: "numeric",
+				hour: "2-digit",
+				minute: "2-digit",
+			});
+			return `Серверная копия от ${formattedDate}`;
+		}
+		return "Серверная резервная копия клиники";
 	};
 
 	const formatSize = (bytes: number): string => {
@@ -121,7 +153,7 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 								color: "var(--ink, #1e293b)",
 							}}
 						>
-							Журнал локальных резервных копий Vault
+							Журнал локальных резервных копий
 						</h4>
 						<p
 							style={{
@@ -135,16 +167,25 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 					</div>
 				</div>
 
-				<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+				<div
+					style={{
+						display: "flex",
+						alignItems: "center",
+						gap: "8px",
+						flexWrap: "wrap",
+						maxWidth: "100%",
+					}}
+				>
 					<span
 						style={{
 							fontSize: "12px",
 							fontWeight: 600,
-							padding: "3px 10px",
+							padding: "4px 10px",
 							borderRadius: "12px",
 							background: "var(--paper-soft)",
 							border: "1px solid var(--line)",
 							color: "var(--ink)",
+							whiteSpace: "nowrap",
 						}}
 					>
 						В хранилище: {vaultSnapshots.length} слепков
@@ -157,11 +198,11 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 							onClick={handleCreateSnapshot}
 							disabled={isCreatingSnapshot}
 							data-testid="btn-create-backup-snapshot"
-							className="min-h-[34px] px-3 text-xs font-semibold gap-1.5"
+							className="min-h-[36px] px-3 text-xs font-semibold gap-1.5 max-w-full"
 							leftIcon={<Download size={14} className="shrink-0" />}
 						>
 							<span>
-								{isCreatingSnapshot ? "Создание..." : "Создать резервную копию"}
+								{isCreatingSnapshot ? "Создаём копию" : "Создать копию"}
 							</span>
 						</DenteButton>
 					)}
@@ -190,7 +231,7 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 							color: "var(--ink)",
 						}}
 					>
-						В локальном сейфе пока нет резервных копий
+						В локальном хранилище пока нет резервных копий
 					</div>
 					<div
 						style={{
@@ -381,6 +422,164 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 					})}
 				</div>
 			)}
+
+			{/* SERVER BACKUPS ARCHIVE (PG18 DENTETB2) */}
+			<div
+				className="mt-5 pt-4 border-t border-[var(--line)] space-y-3"
+				data-testid="server-backup-list-section"
+			>
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					<div className="flex items-center gap-2">
+						<Server size={16} className="text-[var(--teal)] shrink-0" />
+						<div>
+							<h5 className="m-0 text-sm font-semibold text-[var(--ink)]">
+								Серверные резервные копии клиники
+							</h5>
+							<p className="m-0 text-xs text-[var(--muted)]">
+								Зашифрованные архивы базы данных, хранящиеся на сервере клиники
+							</p>
+						</div>
+					</div>
+					{onRefreshServerBackups && (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={onRefreshServerBackups}
+							disabled={isLoadingServerBackups}
+							data-testid="btn-refresh-server-backups"
+							leftIcon={<RefreshCw size={13} className={isLoadingServerBackups ? "animate-spin" : ""} />}
+						>
+							<span>{isLoadingServerBackups ? "Обновляем" : "Обновить список"}</span>
+						</DenteButton>
+					)}
+				</div>
+
+				{serverBackupsError && (
+					<div
+						className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-300 flex flex-wrap items-center justify-between gap-2"
+						role="alert"
+						data-testid="server-backups-error"
+					>
+						<span>{serverBackupsError}</span>
+						{onRefreshServerBackups && (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={onRefreshServerBackups}
+							>
+								Повторить
+							</DenteButton>
+						)}
+					</div>
+				)}
+
+				{!serverBackupsError && serverBackups.length === 0 ? (
+					<div className="rounded-lg border border-dashed border-[var(--line)] bg-[var(--paper-soft)] px-4 py-4 text-center text-xs text-[var(--muted)]">
+						{isLoadingServerBackups
+							? "Загружаем список архивов с сервера"
+							: "На сервере пока нет сохранённых резервных копий. Создайте архив во вкладке «Экспорт»."}
+					</div>
+				) : (
+					<div className="flex flex-col gap-2">
+						{serverBackups.map((item) => {
+							const isConfirming = confirmRestoreFilename === item.filename;
+							const isRestoring = restoringServerFilename === item.filename;
+							const backupTitle = formatServerBackupTitle(item);
+							return (
+								<div
+									key={item.id}
+									className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-3.5 py-2.5 space-y-2"
+									data-testid={`server-backup-item-${item.id}`}
+								>
+									<div className="flex flex-wrap items-center justify-between gap-2">
+										<div className="min-w-0">
+											<div className="flex flex-wrap items-center gap-2">
+												<span className="text-xs font-semibold text-[var(--ink)]">
+													{backupTitle}
+												</span>
+												<span className="text-[11px] font-medium px-1.5 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)]">
+													{formatSize(item.sizeBytes)}
+												</span>
+											</div>
+											<div className="text-[11px] text-[var(--muted)] mt-0.5 flex flex-wrap items-center gap-2">
+												<span>Зашифрованный архив клиники</span>
+												{item.sha256 ? (
+													<span className="font-mono">
+														Контрольная сумма: {item.sha256.slice(0, 10)}
+													</span>
+												) : null}
+											</div>
+										</div>
+										{onRestoreServerBackup && !isConfirming && (
+											<DenteButton
+												type="button"
+												variant="secondary"
+												size="sm"
+												onClick={() => {
+													setConfirmRestoreFilename(item.filename);
+													setRestoreIncludeMedia(true);
+												}}
+												disabled={Boolean(restoringServerFilename)}
+												data-testid={`btn-restore-server-backup-${item.id}`}
+												leftIcon={<RotateCcw size={13} />}
+											>
+												<span>Восстановить копию</span>
+											</DenteButton>
+										)}
+									</div>
+
+									{isConfirming && onRestoreServerBackup && (
+										<div
+											className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5 space-y-2"
+											data-testid={`confirm-restore-server-backup-${item.id}`}
+										>
+											<div className="flex items-start gap-2 text-xs text-[var(--ink)]">
+												<AlertTriangle size={14} className="text-amber-600 shrink-0 mt-0.5" />
+												<span>
+													Текущие данные клиники будут заменены состоянием из «{backupTitle}». Отменить это действие потом нельзя.
+												</span>
+											</div>
+											<DenteCheckbox
+												checked={restoreIncludeMedia}
+												onCheckedChange={setRestoreIncludeMedia}
+												label="Восстановить также прикреплённые файлы и снимки"
+											/>
+											<div className="flex flex-wrap items-center justify-end gap-2">
+												<DenteButton
+													type="button"
+													variant="secondary"
+													size="sm"
+													onClick={() => setConfirmRestoreFilename(null)}
+													disabled={isRestoring}
+												>
+													Отмена
+												</DenteButton>
+												<DenteButton
+													type="button"
+													variant="destructive"
+													size="sm"
+													clinicalAutonomy={false}
+													disabled={isRestoring}
+													onClick={() => {
+														void onRestoreServerBackup(item.filename, restoreIncludeMedia).then(() => {
+															setConfirmRestoreFilename(null);
+														});
+													}}
+													data-testid={`btn-confirm-restore-server-backup-${item.id}`}
+												>
+													<span>{isRestoring ? "Восстанавливаем" : "Подтвердить восстановление"}</span>
+												</DenteButton>
+											</div>
+										</div>
+									)}
+								</div>
+							);
+						})}
+					</div>
+				)}
+			</div>
 		</div>
 	);
 };

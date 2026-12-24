@@ -123,6 +123,7 @@ export function SettingsPricesTab() {
 
 			<PriceItemEditModal
 				isOpen={Boolean(prices.editServiceId)} isNew={prices.editServiceId === "new"}
+				serviceId={prices.editServiceId && prices.editServiceId !== "new" ? prices.editServiceId : undefined}
 				editServiceForm={prices.editServiceForm} setEditServiceForm={prices.setEditServiceForm}
 				priceRubInput={prices.priceRubInput} setPriceRubInput={prices.setPriceRubInput}
 				priceProblem={prices.priceProblem} setPriceProblem={prices.setPriceProblem} isSaving={prices.isSaving}

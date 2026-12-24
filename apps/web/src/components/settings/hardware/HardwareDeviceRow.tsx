@@ -26,7 +26,7 @@ export const HardwareDeviceRow: React.FC<Props> = ({
 	onSimulateScan,
 }) => {
 	const statusLabel = isTesting
-		? "Проверка..."
+		? "Проверяем"
 		: dev.status === "ready"
 			? "Готов к снимкам"
 			: dev.status === "not_found"
@@ -54,18 +54,16 @@ export const HardwareDeviceRow: React.FC<Props> = ({
 						<span className="hw-device-vendor-badge">{dev.vendor}</span>
 						<span className="text-xs text-[var(--muted)]">({HARDWARE_CATEGORY_LABELS[dev.category]})</span>
 					</div>
-					<div className="hw-device-path-line">
+					<div className="hw-device-path-line flex flex-wrap items-center gap-x-2.5 gap-y-1">
 						<span className="inline-flex items-center gap-1 min-w-0 break-all">
 							<Folder size={11} className="text-[var(--muted)] shrink-0" />
 							<span>{dev.hotFolderPath}</span>
 						</span>
-						<span>•</span>
-						<span>{protocolLabel}</span>
+						<span className="inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[11px] text-[var(--ink-2)]">
+							{protocolLabel}
+						</span>
 						{dev.latencyMs !== null && (
-							<>
-								<span>•</span>
-								<span className="text-emerald-600 font-semibold">{dev.latencyMs} мс</span>
-							</>
+							<span className="text-emerald-600 font-semibold tabular-nums">{dev.latencyMs} мс</span>
 						)}
 					</div>
 				</div>

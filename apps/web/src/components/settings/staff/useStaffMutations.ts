@@ -1,5 +1,7 @@
 import { useCallback, useState } from "react";
 import { actionFailureToast } from "../../../lib/panelStateText";
+import { clientLogger } from "../../../services/logging/clientLogger";
+import { deleteStaffMemberApi, SettingsApiError } from "../../../services/settingsApi";
 import { showToast } from "../../GlobalToast";
 import {
 	planStaffCredentialUpdate,
@@ -67,5 +69,36 @@ export function useStaffMutations(
 		}
 	}, [accessHeaders]);
 
-	return { loading, updatePhone, updateCredential };
+	const deleteStaffMember = useCallback(
+		async (staffId: string, fullName?: string) => {
+			setLoading(true);
+			try {
+				await deleteStaffMemberApi(staffId, {
+					headers:
+						typeof accessHeaders === "function" ? accessHeaders({}) : undefined,
+				});
+				await reloadStaffList(loadDashboard);
+				showToast(
+					fullName ? `Сотрудник «${fullName}» удалён` : "Сотрудник удалён",
+					"success",
+				);
+			} catch (err: unknown) {
+				clientLogger.warn("[useStaffMutations] Failed to delete staff member", err, {
+					module: "useStaffMutations",
+					staffId,
+				});
+				const status = err instanceof SettingsApiError ? err.status : null;
+				const msg =
+					err instanceof Error && err.message.trim()
+						? err.message
+						: actionFailureToast("Сотрудник не удалён", status);
+				showToast(msg, "error");
+			} finally {
+				setLoading(false);
+			}
+		},
+		[accessHeaders, loadDashboard],
+	);
+
+	return { loading, updatePhone, updateCredential, deleteStaffMember };
 }

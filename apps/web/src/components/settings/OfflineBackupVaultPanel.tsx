@@ -41,6 +41,11 @@ import {
 	type OfflineCacheIntegrityReport,
 	verifyLocalCacheIntegrity,
 } from "../../services/offline/offlineIntegrityService";
+import {
+	type BackupArchiveItem,
+	fetchBackupListApi,
+	restoreClinicBackupApi,
+} from "../../services/settingsApi";
 import { OfflineBackupExportSection } from "./backup/OfflineBackupExportSection";
 import { OfflineBackupIntegritySection } from "./backup/OfflineBackupIntegritySection";
 import { OfflineBackupRestoreSection } from "./backup/OfflineBackupRestoreSection";
@@ -123,6 +128,10 @@ export const OfflineBackupVaultPanel: React.FC<OfflineBackupVaultPanelProps> = (
 
 	// Snapshot state
 	const [vaultSnapshots, setVaultSnapshots] = useState<LocalVaultSnapshotMeta[]>([]);
+	const [serverBackups, setServerBackups] = useState<BackupArchiveItem[]>([]);
+	const [isLoadingServerBackups, setIsLoadingServerBackups] = useState(false);
+	const [serverBackupsError, setServerBackupsError] = useState<string | null>(null);
+	const [restoringServerFilename, setRestoringServerFilename] = useState<string | null>(null);
 	const [schedulerStatus, setSchedulerStatus] = useState(getAutoBackupScheduleStatus());
 	const [schedulerIntervalMin, setSchedulerIntervalMin] = useState<number>(60);
 
@@ -172,6 +181,63 @@ export const OfflineBackupVaultPanel: React.FC<OfflineBackupVaultPanelProps> = (
 	}, []);
 
 	const refreshVaultSnapshots = () => setVaultSnapshots(listLocalVaultSnapshots());
+
+	const loadServerBackups = React.useCallback(async (signal?: AbortSignal) => {
+		setIsLoadingServerBackups(true);
+		setServerBackupsError(null);
+		try {
+			const list = await fetchBackupListApi(signal ? { signal } : undefined);
+			if (signal?.aborted) return;
+			setServerBackups(list);
+		} catch (err: unknown) {
+			if (signal?.aborted) return;
+			if (err instanceof DOMException && err.name === "AbortError") return;
+			clientLogger.warn("[OfflineBackupVaultPanel] Failed to fetch server backups", err, {
+				module: "OfflineBackupVaultPanel",
+			});
+			setServerBackupsError(
+				err instanceof Error && err.message.trim()
+					? err.message
+					: "Не удалось загрузить список серверных резервных копий. Повторите попытку.",
+			);
+		} finally {
+			if (!signal?.aborted) {
+				setIsLoadingServerBackups(false);
+			}
+		}
+	}, []);
+
+	useEffect(() => {
+		if (!isOnline) return;
+		const controller = new AbortController();
+		void loadServerBackups(controller.signal);
+		return () => controller.abort();
+	}, [isOnline, loadServerBackups]);
+
+	const handleRestoreServerBackup = async (filename: string, includeMedia: boolean) => {
+		setRestoringServerFilename(filename);
+		try {
+			const result = await restoreClinicBackupApi({ filename, includeMedia });
+			showToast(
+				`Данные клиники восстановлены из «${result.filename}» (таблиц: ${result.restoredTables}, записей: ${result.restoredRows})`,
+				"success",
+			);
+			await loadServerBackups();
+		} catch (err: unknown) {
+			clientLogger.warn("[OfflineBackupVaultPanel] Failed to restore server backup", err, {
+				module: "OfflineBackupVaultPanel",
+				filename,
+			});
+			showToast(
+				err instanceof Error && err.message.trim()
+					? err.message
+					: "Не удалось восстановить резервную копию. Текущие данные не изменены.",
+				"error",
+			);
+		} finally {
+			setRestoringServerFilename(null);
+		}
+	};
 
 	const runIntegrityCheck = async (autoRepair = false) => {
 		setIsCheckingIntegrity(true);
@@ -375,8 +441,17 @@ export const OfflineBackupVaultPanel: React.FC<OfflineBackupVaultPanelProps> = (
 				{SECTIONS.map((tab) => {
 					const isActive = activeSection === tab.id;
 					return (
-						<DenteButton key={tab.id} type="button" variant={isActive ? "secondary" : "ghost"} size="sm" role="tab" aria-selected={isActive} onClick={() => setActiveSection(tab.id)} className={`whitespace-nowrap shrink-0 ${isActive ? "border-[var(--teal)] bg-[var(--teal-surface,rgba(13,148,136,0.14))] text-[var(--ink)] font-semibold" : "border border-[var(--line)] bg-[var(--paper)] text-[var(--muted)]"}`}>
-							<span style={{ color: isActive ? "var(--teal)" : "var(--muted)" }}>{tab.icon}</span>
+						<DenteButton
+							key={tab.id}
+							type="button"
+							variant={isActive ? "secondary" : "ghost"}
+							size="sm"
+							role="tab"
+							aria-selected={isActive}
+							onClick={() => setActiveSection(tab.id)}
+							leftIcon={<span className="inline-flex shrink-0" style={{ color: isActive ? "var(--teal)" : "var(--muted)" }}>{tab.icon}</span>}
+							className={`whitespace-nowrap shrink-0 gap-1.5 ${isActive ? "border-[var(--teal)] bg-[var(--teal-surface,rgba(13,148,136,0.14))] text-[var(--ink)] font-semibold" : "border border-[var(--line)] bg-[var(--paper)] text-[var(--muted)]"}`}
+						>
 							<span>{tab.label}</span>
 						</DenteButton>
 					);
@@ -399,6 +474,14 @@ export const OfflineBackupVaultPanel: React.FC<OfflineBackupVaultPanelProps> = (
 					handleDeleteSnapshot={handleDeleteSnapshot}
 					handleCreateSnapshot={() => void handleExport(false)}
 					isCreatingSnapshot={isExporting}
+					serverBackups={serverBackups}
+					isLoadingServerBackups={isLoadingServerBackups}
+					serverBackupsError={serverBackupsError}
+					restoringServerFilename={restoringServerFilename}
+					onRefreshServerBackups={() => {
+						void loadServerBackups();
+					}}
+					onRestoreServerBackup={handleRestoreServerBackup}
 				/>
 			)}
 

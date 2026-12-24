@@ -12,6 +12,7 @@ interface Props {
 	onSetActiveDeviceId: (id: string | null) => void;
 	onOpenPresetsPicker: () => void;
 	onTestConnection: (id: string, e?: React.MouseEvent) => void;
+	onProbeTcpDevice?: ((id: string, ip: string, port?: number) => Promise<{ readonly ok: boolean; readonly message: string }>) | undefined;
 	onSimulateScan: (dev: HardwareDeviceConfig, e?: React.MouseEvent) => void;
 	onUpdateDevice: (id: string, patch: Partial<HardwareDeviceConfig>) => void;
 	onResetDefaults: (id: string, name: string) => void;
@@ -25,6 +26,7 @@ export const HardwareDevicesList: React.FC<Props> = ({
 	onSetActiveDeviceId,
 	onOpenPresetsPicker,
 	onTestConnection,
+	onProbeTcpDevice,
 	onSimulateScan,
 	onUpdateDevice,
 	onResetDefaults,
@@ -71,7 +73,9 @@ export const HardwareDevicesList: React.FC<Props> = ({
 						{isExpanded && (
 							<HardwareDeviceEditor
 								dev={dev}
+								isTesting={isTesting}
 								onUpdate={onUpdateDevice}
+								onProbeTcpDevice={onProbeTcpDevice}
 								onResetDefaults={onResetDefaults}
 								onRemove={onRemoveDevice}
 							/>

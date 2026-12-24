@@ -8,6 +8,8 @@ export * from "./DocumentsStudioHeader";
 export * from "./DocumentsStudioFooter";
 export * from "./DocumentsPackageSelector";
 export * from "./ConsentSignersRow";
+export * from "./DocumentSmsSigningPanel";
+export * from "./DocumentTemplateLivePreviewPanel";
 export * from "./DocumentsA4Preview";
 export * from "./generateA4PrintHtml";
 export * from "./useCanvasSigner";

@@ -1,8 +1,11 @@
 import { evaluatePasswordEntropy, type StaffProfileExtended } from "@dental/shared";
 import { Eye, EyeOff, Lock, ShieldCheck } from "lucide-react";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { clientLogger } from "../../../../services/logging/clientLogger";
-import { settingsRequestRawResult } from "../../../../services/settingsApi";
+import {
+	evaluateStaffPasswordApi,
+	settingsRequestRawResult,
+} from "../../../../services/settingsApi";
 import { showToast } from "../../../GlobalToast";
 import { DenteButton, DenteInput } from "../../../ui";
 
@@ -15,8 +18,52 @@ export const StaffSecurityPasswordSection: React.FC<Props> = ({ staffMember, onS
 	const [passwordDraft, setPasswordDraft] = useState("");
 	const [showPassword, setShowPassword] = useState(false);
 	const [isSaving, setIsSaving] = useState(false);
+	const [serverEval, setServerEval] = useState<{
+		readonly scorePercent: number;
+		readonly labelRu: string;
+		readonly effectiveEntropyBits: number;
+	} | null>(null);
 
-	const entropy = useMemo(() => evaluatePasswordEntropy(passwordDraft), [passwordDraft]);
+	const localEntropy = useMemo(() => evaluatePasswordEntropy(passwordDraft), [passwordDraft]);
+
+	useEffect(() => {
+		if (passwordDraft.length < 4) {
+			setServerEval(null);
+			return;
+		}
+		const controller = new AbortController();
+		const timer = setTimeout(() => {
+			void evaluateStaffPasswordApi(passwordDraft, { signal: controller.signal })
+				.then((res) => {
+					if (controller.signal.aborted) return;
+					const scorePercent =
+						typeof res.scorePercent === "number" ? res.scorePercent : localEntropy.scorePercent;
+					const labelRu =
+						typeof res.labelRu === "string" && res.labelRu.trim()
+							? res.labelRu
+							: localEntropy.labelRu;
+					const effectiveEntropyBits =
+						typeof res.effectiveEntropyBits === "number"
+							? res.effectiveEntropyBits
+							: localEntropy.effectiveEntropyBits;
+					setServerEval({ scorePercent, labelRu, effectiveEntropyBits });
+				})
+				.catch((err: unknown) => {
+					if (controller.signal.aborted) return;
+					if (err instanceof DOMException && err.name === "AbortError") return;
+					clientLogger.warn("[StaffSecurityPasswordSection] Server password evaluation skipped", err, {
+						module: "StaffSecurityPasswordSection",
+					});
+					setServerEval(null);
+				});
+		}, 280);
+		return () => {
+			clearTimeout(timer);
+			controller.abort();
+		};
+	}, [passwordDraft, localEntropy.scorePercent, localEntropy.labelRu, localEntropy.effectiveEntropyBits]);
+
+	const entropy = serverEval ?? localEntropy;
 
 	const handleUpdatePassword = async (e: React.FormEvent) => {
 		e.preventDefault();
@@ -87,7 +134,7 @@ export const StaffSecurityPasswordSection: React.FC<Props> = ({ staffMember, onS
 					className="min-h-[44px] sm:min-h-[36px]"
 					leftIcon={<ShieldCheck size={14} />}
 				>
-					<span>{isSaving ? "Сохранение..." : "Сменить пароль"}</span>
+					<span>{isSaving ? "Сохраняем" : "Сменить пароль"}</span>
 				</DenteButton>
 			</form>
 		</div>

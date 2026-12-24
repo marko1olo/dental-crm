@@ -868,59 +868,6 @@ export async function resolveUrgentScheduleRequestApi(
 // 8. DOCTOR CALENDAR ICAL SYNC
 // ============================================================================
 
-const calendarFeedDataSchema = z.object({
-	doctorId: z.string(),
-	doctorName: z.string(),
-	feedUrl: z.string(),
-	webcalUrl: z.string(),
-	tokenVersion: z.number(),
-});
-
-export type DoctorCalendarFeedDto = z.infer<typeof calendarFeedDataSchema>;
-
-export async function fetchDoctorCalendarFeedUrl(
-	doctorId: string,
-	options?: ScheduleRequestOptions,
-): Promise<DoctorCalendarFeedDto> {
-	const res = await fetch(
-		buildUrl(
-			`/api/schedule/ical/doctor/${encodeURIComponent(doctorId)}/feed-url`,
-			options?.apiUrlPrefix,
-		),
-		{
-			headers: buildScheduleReadHeaders(options?.headers),
-			...(options?.signal ? { signal: options.signal } : {}),
-		},
-	);
-	return parseJsonResponse(
-		res,
-		calendarFeedDataSchema,
-		"Не удалось загрузить ссылку расписания",
-	);
-}
-
-export async function rotateDoctorCalendarFeedToken(
-	doctorId: string,
-	options?: ScheduleRequestOptions,
-): Promise<DoctorCalendarFeedDto> {
-	const res = await fetch(
-		buildUrl(
-			`/api/schedule/ical/doctor/${encodeURIComponent(doctorId)}/rotate`,
-			options?.apiUrlPrefix,
-		),
-		{
-			method: "POST",
-			headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
-			...(options?.signal ? { signal: options.signal } : {}),
-		},
-	);
-	return parseJsonResponse(
-		res,
-		calendarFeedDataSchema,
-		"Не удалось отозвать токен календаря",
-	);
-}
-
 // ============================================================================
 // 9. SCHEDULE LAB ORDERS & QUICK INLINE PATIENT CREATION
 // ============================================================================

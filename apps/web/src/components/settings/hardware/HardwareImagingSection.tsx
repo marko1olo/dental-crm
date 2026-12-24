@@ -36,6 +36,7 @@ interface Props {
 	onTestSensorHealth: () => void;
 	onSetActiveDeviceId: (id: string | null) => void;
 	onTestConnection: (id: string, e?: React.MouseEvent) => void;
+	onProbeTcpDevice?: ((id: string, ip: string, port?: number) => Promise<{ readonly ok: boolean; readonly message: string }>) | undefined;
 	onSimulateScan: (dev: HardwareDeviceConfig, e?: React.MouseEvent) => void;
 	onUpdateDevice: (id: string, patch: Partial<HardwareDeviceConfig>) => void;
 	onResetDefaults: (id: string, name: string) => void;
@@ -66,6 +67,7 @@ export const HardwareImagingSection: React.FC<Props> = ({
 	onTestSensorHealth,
 	onSetActiveDeviceId,
 	onTestConnection,
+	onProbeTcpDevice,
 	onSimulateScan,
 	onUpdateDevice,
 	onResetDefaults,
@@ -117,6 +119,7 @@ export const HardwareImagingSection: React.FC<Props> = ({
 						onSetActiveDeviceId={onSetActiveDeviceId}
 						onOpenPresetsPicker={onTogglePresetsPicker}
 						onTestConnection={onTestConnection}
+						onProbeTcpDevice={onProbeTcpDevice}
 						onSimulateScan={onSimulateScan}
 						onUpdateDevice={onUpdateDevice}
 						onResetDefaults={onResetDefaults}

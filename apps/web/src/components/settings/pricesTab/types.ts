@@ -62,6 +62,7 @@ export interface PricesFilterToolbarProps {
 export interface PriceItemEditModalProps {
 	isOpen: boolean;
 	isNew: boolean;
+	serviceId?: string | undefined;
 	editServiceForm: ServiceEditFormData;
 	setEditServiceForm: React.Dispatch<React.SetStateAction<ServiceEditFormData>>;
 	priceRubInput: string;

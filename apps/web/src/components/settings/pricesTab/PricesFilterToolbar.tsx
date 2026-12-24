@@ -64,7 +64,11 @@ export function PricesFilterToolbar({
 						variant={selectedCategoryFilter === cat.id ? "secondary" : "ghost"}
 						size="sm"
 						onClick={() => onSelectCategoryFilter(cat.id)}
-						className={`dente-filter-chip max-md:min-h-[44px] max-md:h-11 max-md:px-2.5 ${selectedCategoryFilter === cat.id ? "active" : ""}`}
+						className={`dente-filter-chip max-md:min-h-[44px] max-md:h-11 max-md:px-2.5 ${
+							selectedCategoryFilter === cat.id
+								? "active text-[var(--ink)] dark:text-white font-semibold"
+								: "text-[var(--ink-2)]"
+						}`}
 						data-active={selectedCategoryFilter === cat.id ? "true" : undefined}
 					>
 						{cat.label}

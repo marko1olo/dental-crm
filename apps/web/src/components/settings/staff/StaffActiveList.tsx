@@ -13,6 +13,7 @@ interface StaffActiveListProps {
 	onOpenProfile: (member: StaffProfileExtended) => void;
 	onUpdatePhone: (staffId: string, phone: string) => Promise<void>;
 	onUpdateCredential: (staffId: string, kind: StaffCredentialKind, value: string) => Promise<void>;
+	onDeleteStaff?: ((staffId: string, fullName?: string) => Promise<void>) | undefined;
 	loading: boolean;
 }
 
@@ -24,6 +25,7 @@ export const StaffActiveList: React.FC<StaffActiveListProps> = ({
 	onOpenProfile,
 	onUpdatePhone,
 	onUpdateCredential,
+	onDeleteStaff,
 	loading,
 }) => {
 	const handleOpenPayroll = onOpenPayroll ?? onOpenTimesheet;
@@ -62,6 +64,7 @@ export const StaffActiveList: React.FC<StaffActiveListProps> = ({
 						onOpenProfile={onOpenProfile}
 						onUpdatePhone={onUpdatePhone}
 						onUpdateCredential={onUpdateCredential}
+						onDeleteStaff={onDeleteStaff}
 						loading={loading}
 					/>
 				))}

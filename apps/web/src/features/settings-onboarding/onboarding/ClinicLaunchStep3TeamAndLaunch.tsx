@@ -30,6 +30,18 @@ export interface ClinicLaunchStep3TeamAndLaunchProps {
 	readonly detectedHardware: readonly DetectedHardwareSummary[];
 	readonly submitError: string | null;
 	readonly onRetrySubmit: () => void;
+	readonly setupInitEmail?: string | undefined;
+	readonly onChangeSetupInitEmail?: ((val: string) => void) | undefined;
+	readonly setupInitPassword?: string | undefined;
+	readonly onChangeSetupInitPassword?: ((val: string) => void) | undefined;
+	readonly setupInitOwnerName?: string | undefined;
+	readonly onChangeSetupInitOwnerName?: ((val: string) => void) | undefined;
+	readonly setupInitOwnerPin?: string | undefined;
+	readonly onChangeSetupInitOwnerPin?: ((val: string) => void) | undefined;
+	readonly isRunningSetupInit?: boolean | undefined;
+	readonly setupInitError?: string | null | undefined;
+	readonly setupInitCompleted?: boolean | undefined;
+	readonly onRunInitialClinicSetup?: (() => void) | undefined;
 }
 
 const INVITE_ROLE_OPTIONS: ReadonlyArray<{ readonly value: StaffRole; readonly label: string }> = [
@@ -56,12 +68,25 @@ export const ClinicLaunchStep3TeamAndLaunch: React.FC<ClinicLaunchStep3TeamAndLa
 	detectedHardware,
 	submitError,
 	onRetrySubmit,
+	setupInitEmail = "",
+	onChangeSetupInitEmail,
+	setupInitPassword = "",
+	onChangeSetupInitPassword,
+	setupInitOwnerName = "",
+	onChangeSetupInitOwnerName,
+	setupInitOwnerPin = "",
+	onChangeSetupInitOwnerPin,
+	isRunningSetupInit = false,
+	setupInitError = null,
+	setupInitCompleted = false,
+	onRunInitialClinicSetup,
 }) => {
 	const [newChairName, setNewChairName] = useState("");
 	const [newStaffName, setNewStaffName] = useState("");
 	const [newStaffRole, setNewStaffRole] = useState<StaffRole>("doctor");
 	const [newStaffEmail, setNewStaffEmail] = useState("");
 	const [showSoloStaffForm, setShowSoloStaffForm] = useState(staff.length > 0);
+	const [showSetupInitCard, setShowSetupInitCard] = useState(false);
 
 	const handleCreateChair = () => {
 		const trimmed = newChairName.trim() || `Кресло ${chairs.length + 1}`;
@@ -249,6 +274,80 @@ export const ClinicLaunchStep3TeamAndLaunch: React.FC<ClinicLaunchStep3TeamAndLa
 							</DenteBadge>
 						))}
 					</div>
+				</DenteCard>
+			) : null}
+
+			{onRunInitialClinicSetup ? (
+				<DenteCard
+					padding="sm"
+					title="Первичная инициализация учётной записи клиники"
+					subtitle="Нужна только при самом первом запуске чистого сервера клиники"
+					headerActions={
+						setupInitCompleted ? (
+							<DenteBadge tone="success">Создано</DenteBadge>
+						) : (
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="sm"
+								onClick={() => setShowSetupInitCard((prev) => !prev)}
+								data-testid="clinic-launch-toggle-setup-init-btn"
+							>
+								{showSetupInitCard ? "Скрыть" : "Настроить доступ"}
+							</DenteButton>
+						)
+					}
+				>
+					{showSetupInitCard && !setupInitCompleted ? (
+						<div className="space-y-3" data-testid="clinic-launch-setup-init-form">
+							<DenteStatusBanner tone="warning" message={setupInitError} />
+							<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+								<DenteInput
+									label="Почта владельца (логин)"
+									type="email"
+									placeholder="owner@clinic.ru"
+									value={setupInitEmail}
+									onChange={(e) => onChangeSetupInitEmail?.(e.target.value)}
+									data-testid="clinic-launch-setup-init-email"
+								/>
+								<DenteInput
+									label="Пароль (от 8 символов)"
+									type="password"
+									placeholder="Минимум 8 символов"
+									value={setupInitPassword}
+									onChange={(e) => onChangeSetupInitPassword?.(e.target.value)}
+									data-testid="clinic-launch-setup-init-password"
+								/>
+								<DenteInput
+									label="Имя владельца (по желанию)"
+									type="text"
+									placeholder="Иванов Сергей"
+									value={setupInitOwnerName}
+									onChange={(e) => onChangeSetupInitOwnerName?.(e.target.value)}
+								/>
+								<DenteInput
+									label="PIN для быстрого входа (4–12 цифр)"
+									type="password"
+									inputMode="numeric"
+									placeholder="Например: 2580"
+									value={setupInitOwnerPin}
+									onChange={(e) => onChangeSetupInitOwnerPin?.(e.target.value.replace(/[^\d]/g, ""))}
+								/>
+							</div>
+							<div className="flex justify-end">
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="sm"
+									loading={isRunningSetupInit}
+									onClick={onRunInitialClinicSetup}
+									data-testid="clinic-launch-run-setup-init-btn"
+								>
+									Создать учётную запись клиники
+								</DenteButton>
+							</div>
+						</div>
+					) : null}
 				</DenteCard>
 			) : null}
 		</div>

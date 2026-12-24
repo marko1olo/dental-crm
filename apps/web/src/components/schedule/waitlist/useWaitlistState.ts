@@ -8,6 +8,7 @@ import type { Dashboard } from "@dental/shared";
 import type { AppLogicContextType } from "../../../contexts/AppLogicContext";
 import {
   createScheduleWaitlistEntry,
+  deleteWaitlistEntryApi,
   fetchScheduleWaitlist,
 } from "../../../services/scheduleApi";
 import type { TargetSlotInfo, WaitlistCandidateItem, WaitlistUrgency } from "./waitlistTypes";
@@ -65,6 +66,7 @@ export function useWaitlistState(options: UseWaitlistOptions) {
   const [newNotes, setNewNotes] = useState("");
   const [newTimeOfDay, setNewTimeOfDay] = useState("any");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Сброс вкладки при смене слота
@@ -237,12 +239,39 @@ export function useWaitlistState(options: UseWaitlistOptions) {
     [targetSlot, dashboard],
   );
 
+  const handleDeleteEntry = useCallback(
+    async (candidate: WaitlistCandidateItem) => {
+      setDeletingId(candidate.id);
+      setError(null);
+      try {
+        await deleteWaitlistEntryApi(candidate.id, {
+          headers: auth?.denteClinicalMutationHeaders
+            ? auth.denteClinicalMutationHeaders()
+            : undefined,
+        });
+        setItems((prev) => prev.filter((item) => item.id !== candidate.id));
+        showToast(`Заявка «${candidate.patientName}» удалена из листа ожидания`, "success");
+      } catch (err: unknown) {
+        const msg =
+          err instanceof Error && err.message.trim()
+            ? err.message
+            : "Не удалось удалить заявку из листа ожидания";
+        setError(msg);
+        showToast(msg, "error");
+      } finally {
+        setDeletingId(null);
+      }
+    },
+    [auth],
+  );
+
   return {
     items,
     rankedCandidates,
     matchedCount,
     isLoading,
     isSubmitting,
+    deletingId,
     error,
     setError,
     activeTab,
@@ -275,6 +304,7 @@ export function useWaitlistState(options: UseWaitlistOptions) {
     loadWaitlist,
     handleBookCandidate,
     handleCreateEntry,
+    handleDeleteEntry,
     handleCopyOfferMessage,
   };
 }

@@ -39,23 +39,23 @@ export const StaffAuthorityRow: React.FC<StaffAuthorityRowProps> = ({ row, save,
 							title={FLAG_HINTS[flag]}
 							className={`!h-auto p-2.5 min-h-[44px] rounded-xl text-left flex-col items-stretch justify-between whitespace-normal ${
 								isEffective
-									? "bg-[var(--primary-soft)] border-[var(--primary)]/40 text-[var(--primary-text)]"
-									: "bg-[var(--paper-soft)] border-[var(--line)] text-[var(--muted)]"
-							} ${isDerived ? "opacity-85 cursor-not-allowed" : ""}`}
+									? "bg-[var(--primary-soft)] border-[var(--primary)]/50 text-[var(--ink)]"
+									: "bg-[var(--paper-soft)] border-[var(--line)] text-[var(--ink-2)]"
+							} ${isDerived ? "disabled:opacity-100 cursor-not-allowed" : ""}`}
 						>
-							<div className="flex items-center justify-between w-full mb-1">
-								<span className="text-xs font-semibold">{FLAG_TITLES[flag]}</span>
+							<div className="flex items-center justify-between w-full mb-1 gap-1.5">
+								<span className="text-xs font-semibold text-[var(--ink)]">{FLAG_TITLES[flag]}</span>
 								{isDerived ? (
-									<span title="Задано ролью" className="inline-flex items-center">
-										<Lock size={12} className="text-[var(--muted)]" />
+									<span title="Задано ролью" className="inline-flex items-center shrink-0">
+										<Lock size={12} className="text-[var(--ink-2)]" />
 									</span>
 								) : isEffective ? (
-									<ShieldCheck size={14} className="text-[var(--teal)]" />
+									<ShieldCheck size={14} className="text-[var(--teal)] shrink-0" />
 								) : (
-									<Shield size={14} className="text-[var(--muted)]" />
+									<Shield size={14} className="text-[var(--muted)] shrink-0" />
 								)}
 							</div>
-							<span className="text-[11px] text-[var(--muted)] leading-tight">
+							<span className="text-[11px] font-medium text-[var(--ink-2)] leading-tight">
 								{isDerived ? "Задано ролью" : isEffective ? "Включено" : "Отключено"}
 							</span>
 						</DenteButton>

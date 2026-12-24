@@ -1,4 +1,4 @@
-import { KeyRound, MoreVertical, Phone, ShieldCheck, UserPlus } from "lucide-react";
+import { KeyRound, MoreVertical, Phone, ShieldCheck, Trash2, UserPlus } from "lucide-react";
 import type React from "react";
 import { useState } from "react";
 import type { StaffProfileExtended } from "@dental/shared";
@@ -8,12 +8,14 @@ export interface StaffMemberCardActionsProps {
 	member: StaffProfileExtended;
 	onOpenProfile: (member: StaffProfileExtended) => void;
 	onStartEdit: (mode: "phone" | "pin" | "password", initial?: string) => void;
+	onRequestDelete?: (() => void) | undefined;
 }
 
 export const StaffMemberCardActions: React.FC<StaffMemberCardActionsProps> = ({
 	member,
 	onOpenProfile,
 	onStartEdit,
+	onRequestDelete,
 }) => {
 	const [menuOpen, setMenuOpen] = useState(false);
 
@@ -76,6 +78,22 @@ export const StaffMemberCardActions: React.FC<StaffMemberCardActionsProps> = ({
 						>
 							<span>Пароль</span>
 						</DenteButton>
+						{onRequestDelete && member.role !== "owner" && (
+							<DenteButton
+								type="button"
+								variant="destructive-ghost"
+								size="sm"
+								className="w-full justify-start"
+								data-testid={`btn-staff-menu-delete-${member.id}`}
+								onClick={() => {
+									setMenuOpen(false);
+									onRequestDelete();
+								}}
+								leftIcon={<Trash2 size={13} />}
+							>
+								<span>Удалить</span>
+							</DenteButton>
+						)}
 					</div>
 				)}
 			</div>

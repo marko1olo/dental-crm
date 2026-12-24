@@ -13,8 +13,23 @@ interface StaffAddFormProps {
 }
 
 export const StaffAddForm: React.FC<StaffAddFormProps> = ({ accessHeaders, loadDashboard }) => {
-	const { loading, name, setName, role, setRole, phone, setPhone, email, setEmail, snils, setSnils, handleSubmit } =
-		useStaffAddForm(accessHeaders, loadDashboard);
+	const {
+		loading,
+		checkingDuplicates,
+		duplicateWarning,
+		checkDuplicates,
+		name,
+		setName,
+		role,
+		setRole,
+		phone,
+		setPhone,
+		email,
+		setEmail,
+		snils,
+		setSnils,
+		handleSubmit,
+	} = useStaffAddForm(accessHeaders, loadDashboard);
 
 	return (
 		<article className="settings-card" data-testid="staff-add-form-card">
@@ -23,7 +38,7 @@ export const StaffAddForm: React.FC<StaffAddFormProps> = ({ accessHeaders, loadD
 					<UserPlus size={18} className="text-[var(--teal)]" /> Добавить сотрудника
 				</h4>
 			</div>
-			<form onSubmit={handleSubmit} className="settings-card-body space-y-3">
+			<form noValidate onSubmit={handleSubmit} className="settings-card-body space-y-3">
 				<DenteInput
 					label="ФИО"
 					type="text"
@@ -62,7 +77,29 @@ export const StaffAddForm: React.FC<StaffAddFormProps> = ({ accessHeaders, loadD
 				{role === "doctor" && (
 					<DoctorSnilsValidationWidget initialSnils={snils} onValidSnils={(val) => setSnils(val)} />
 				)}
-				<div className="pt-2">
+				{duplicateWarning && (
+					<div
+						className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-[var(--ink)]"
+						role="alert"
+						data-testid="staff-duplicate-warning"
+					>
+						{duplicateWarning}
+					</div>
+				)}
+				<div className="pt-2 flex flex-col gap-2">
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						type="button"
+						className="w-full"
+						onClick={() => {
+							void checkDuplicates();
+						}}
+						disabled={checkingDuplicates || loading}
+						data-testid="btn-staff-check-duplicates"
+					>
+						<span>{checkingDuplicates ? "Проверяем дубли" : "Проверить на совпадения"}</span>
+					</DenteButton>
 					<DenteButton
 						variant="primary"
 						clinicalAutonomy={false}

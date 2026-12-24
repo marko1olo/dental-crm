@@ -1,6 +1,7 @@
 import type React from "react";
 import { useState } from "react";
 import type { StaffProfileExtended } from "@dental/shared";
+import { DenteButton } from "../../ui";
 import { staffRoleTitle } from "../settingsInviteRoles";
 import type { StaffCredentialKind } from "../staffMutationRequest";
 import { StaffMemberCardActions } from "./StaffMemberCardActions";
@@ -11,6 +12,7 @@ interface StaffMemberCardProps {
 	onOpenProfile: (member: StaffProfileExtended) => void;
 	onUpdatePhone: (staffId: string, phone: string) => Promise<void>;
 	onUpdateCredential: (staffId: string, kind: StaffCredentialKind, value: string) => Promise<void>;
+	onDeleteStaff?: ((staffId: string, fullName?: string) => Promise<void>) | undefined;
 	loading: boolean;
 }
 
@@ -19,10 +21,12 @@ export const StaffMemberCard: React.FC<StaffMemberCardProps> = ({
 	onOpenProfile,
 	onUpdatePhone,
 	onUpdateCredential,
+	onDeleteStaff,
 	loading,
 }) => {
 	const [editMode, setEditMode] = useState<"phone" | "pin" | "password" | null>(null);
 	const [draft, setDraft] = useState("");
+	const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
 	const handleStartEdit = (mode: "phone" | "pin" | "password", initial = "") => {
 		setEditMode(mode);
@@ -65,7 +69,42 @@ export const StaffMemberCard: React.FC<StaffMemberCardProps> = ({
 				</div>
 			</div>
 			<div className="pt-2.5 border-t border-[var(--line-subtle)]">
-				{editMode ? (
+				{confirmDeleteOpen && onDeleteStaff ? (
+					<div
+						className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-2.5 space-y-2"
+						data-testid={`staff-delete-confirm-${member.id}`}
+					>
+						<p className="m-0 text-xs text-[var(--ink)]">
+							Удалить сотрудника «{member.fullName}»? Доступ в систему для него закроется.
+						</p>
+						<div className="flex items-center justify-end gap-2">
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={() => setConfirmDeleteOpen(false)}
+								disabled={loading}
+							>
+								Отмена
+							</DenteButton>
+							<DenteButton
+								type="button"
+								variant="destructive"
+								size="sm"
+								clinicalAutonomy={false}
+								disabled={loading}
+								data-testid={`btn-confirm-delete-staff-${member.id}`}
+								onClick={() => {
+									void onDeleteStaff(member.id, member.fullName).then(() => {
+										setConfirmDeleteOpen(false);
+									});
+								}}
+							>
+								Удалить сотрудника
+							</DenteButton>
+						</div>
+					</div>
+				) : editMode ? (
 					<StaffMemberCredentialsForm
 						mode={editMode}
 						draftValue={draft}
@@ -80,6 +119,7 @@ export const StaffMemberCard: React.FC<StaffMemberCardProps> = ({
 						member={member}
 						onOpenProfile={onOpenProfile}
 						onStartEdit={handleStartEdit}
+						onRequestDelete={onDeleteStaff ? () => setConfirmDeleteOpen(true) : undefined}
 					/>
 				)}
 			</div>

@@ -119,7 +119,7 @@ export function DocumentsA4PrintPreview({
 					data-testid="btn-close-focus-editor"
 					leftIcon={<ChevronLeft className="w-4 h-4 shrink-0" aria-hidden="true" />}
 				>
-					← Назад в каталог бланков
+					Назад в каталог бланков
 				</DenteButton>
 
 				<div className="flex items-center gap-2">
@@ -162,7 +162,7 @@ export function DocumentsA4PrintPreview({
 					)}
 
 					<DenteButton
-						variant="primary"
+						variant="secondary"
 						size="md"
 						type="button"
 						loading={isSelectedDocumentCreating}
@@ -173,9 +173,9 @@ export function DocumentsA4PrintPreview({
 							void onCreateDocument?.(targetKind);
 						}}
 						data-testid="btn-create-selected-document"
-						leftIcon={<FileText className="w-4 h-4 shrink-0" aria-hidden="true" />}
+						leftIcon={<FileText className="w-4 h-4 shrink-0 text-[var(--teal)]" aria-hidden="true" />}
 					>
-						{isSelectedDocumentCreating ? "Создаю..." : "Сохранить бланк"}
+						{isSelectedDocumentCreating ? "Сохраняем" : "Сохранить бланк"}
 					</DenteButton>
 				</div>
 			</div>

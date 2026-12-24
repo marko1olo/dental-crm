@@ -14,6 +14,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { Patient } from "@dental/shared";
 import { useClinicLocale } from "../../i18n/ClinicLocaleContext.js";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
+import { fetchDocumentByIdApi } from "../../services/documentsApi";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { fetchPatientRecordById } from "./services/documentsApiClient";
 import { useAppStore } from "../../store/appStore";
@@ -41,6 +42,8 @@ import {
 	DocumentsStudioFooter,
 	DocumentsPackageSelector,
 	ConsentSignersRow,
+	DocumentSmsSigningPanel,
+	DocumentTemplateLivePreviewPanel,
 	DocumentsA4Preview,
 	useCanvasSigner,
 	usePatientConsents,
@@ -73,11 +76,28 @@ function parseDocumentPackageKey(value: string | undefined): DocumentPackageKey 
 	return "intake";
 }
 
+const CONSENT_SUB_KIND_SET: ReadonlySet<string> = new Set<ConsentSubKind>([
+	"therapy",
+	"surgery",
+	"implant",
+	"orthopedics",
+	"anesthesia",
+]);
+
 function parseConsentSubKind(value: string | undefined): ConsentSubKind {
 	if (value === "therapy" || value === "surgery" || value === "implant" || value === "orthopedics" || value === "anesthesia") {
 		return value;
 	}
 	return "therapy";
+}
+
+function resolveServerTemplateAlias(
+	pkg: DocumentPackageKey,
+	consentSubKind: ConsentSubKind,
+): string {
+	if (pkg === "informed_consent") return `ids_${consentSubKind}`;
+	if (pkg === "intake") return "contract_paid";
+	return pkg;
 }
 
 const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
@@ -154,9 +174,50 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 	const [allowPdnMessengerNotifications, setAllowPdnMessengerNotifications] = useState<boolean>(false);
 	const [isSignPadOpen, setIsSignPadOpen] = useState<boolean>(false);
 	const [hasSigned, setHasSigned] = useState<boolean>(false);
+	const [serverRenderedOverride, setServerRenderedOverride] = useState<string | null>(null);
+	const [loadedDocumentTitle, setLoadedDocumentTitle] = useState<string | null>(null);
 	const [mobileTab, setMobileTab] = useState<"controls" | "preview">("controls");
 	const [toastNotice, setToastNotice] = useState<string | null>(null);
 	const [toastType, setToastType] = useState<"success" | "error" | "info">("info");
+
+	const resolvedSavedDocumentId = useMemo(() => {
+		const candidate = initialDocId?.trim();
+		if (!candidate || CONSENT_SUB_KIND_SET.has(candidate)) return undefined;
+		return candidate;
+	}, [initialDocId]);
+
+	useEffect(() => {
+		setServerRenderedOverride(null);
+	}, [activePackage, activeConsentSubKind]);
+
+	useEffect(() => {
+		if (!isOpen || !resolvedSavedDocumentId) return;
+		const controller = new AbortController();
+		void fetchDocumentByIdApi(resolvedSavedDocumentId, { signal: controller.signal })
+			.then((doc) => {
+				if (controller.signal.aborted) return;
+				const titleVal = doc.title;
+				if (typeof titleVal === "string" && titleVal.trim()) {
+					setLoadedDocumentTitle(titleVal.trim());
+				}
+				const contentVal = doc.renderedText ?? doc.content ?? doc.bodyText;
+				if (typeof contentVal === "string" && contentVal.trim()) {
+					setServerRenderedOverride(contentVal.trim());
+				}
+				if (doc.status === "signed" || doc.isSigned === true) {
+					setHasSigned(true);
+				}
+			})
+			.catch((err: unknown) => {
+				if (controller.signal.aborted) return;
+				if (err instanceof DOMException && err.name === "AbortError") return;
+				clientLogger.warn("[DocumentsStudioModal] Failed to load saved document by id", err, {
+					module: "DocumentsStudioModal",
+					documentId: resolvedSavedDocumentId,
+				});
+			});
+		return () => controller.abort();
+	}, [isOpen, resolvedSavedDocumentId]);
 
 	const {
 		canvasRef,
@@ -465,7 +526,7 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 							isSignPadOpen={isSignPadOpen}
 							onToggleSignPad={() => setIsSignPadOpen(!isSignPadOpen)}
 							hasSigned={effectiveHasSigned}
-							signedStatusText={signedStatusLabel}
+							signedStatusText={loadedDocumentTitle ? `${loadedDocumentTitle} · ${signedStatusLabel ?? "Готов"}` : signedStatusLabel}
 							onClearCanvas={clearCanvas}
 							canvasRef={canvasRef}
 							onStartDrawing={startDrawing}
@@ -479,6 +540,27 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 							toastNotice={toastNotice}
 							toastType={toastType}
 						/>
+
+						{/* Подписание документа по SMS-коду */}
+						<DocumentSmsSigningPanel
+							patientId={effectivePatientId}
+							initialPhone={patient.phone}
+							documentId={resolvedSavedDocumentId}
+							hasSigned={effectiveHasSigned}
+							onVerified={(verifiedAtIso) => {
+								setHasSigned(true);
+								recordConsentLocally(currentConsentKey, verifiedAtIso);
+							}}
+							onNotify={showToast}
+						/>
+
+						{/* Серверный шаблон, справочник автополей и живой предпросмотр */}
+						<DocumentTemplateLivePreviewPanel
+							templateAlias={resolveServerTemplateAlias(activePackage, activeConsentSubKind)}
+							patientId={effectivePatientId}
+							onRenderedText={setServerRenderedOverride}
+							onNotify={showToast}
+						/>
 					</aside>
 
 					{/* Правая зона: Предпросмотр листа формата А4 */}
@@ -489,7 +571,7 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 						effectiveDoctorName={effectiveDoctorName}
 						currentDate={currentDate}
 						totalDisplayAmountKopecks={totalDisplayAmountKopecks}
-						renderedDocumentText={renderedDocumentText}
+						renderedDocumentText={serverRenderedOverride ?? renderedDocumentText}
 						effectiveHasSigned={effectiveHasSigned}
 						signedAtTimeStr={signedAtTimeStr}
 						patientId={effectivePatientId}

@@ -1,21 +1,40 @@
-import React from "react";
-import { Activity, RotateCcw, Trash2 } from "lucide-react";
+import React, { useState } from "react";
+import { Activity, Network, RotateCcw, Trash2 } from "lucide-react";
 import { DenteButton, DenteCheckbox, DenteInput, DenteSelect } from "../../ui";
 import type { HardwareDeviceConfig, HardwareProtocolType } from "../../../services/hardware/hardwarePresets.js";
 
 interface Props {
 	dev: HardwareDeviceConfig;
+	isTesting?: boolean | undefined;
 	onUpdate: (id: string, patch: Partial<HardwareDeviceConfig>) => void;
+	onProbeTcpDevice?: ((id: string, ip: string, port?: number) => Promise<{ readonly ok: boolean; readonly message: string }>) | undefined;
 	onResetDefaults: (id: string, name: string) => void;
 	onRemove: (id: string, name: string, e?: React.MouseEvent) => void;
 }
 
 export const HardwareDeviceEditor: React.FC<Props> = ({
 	dev,
+	isTesting = false,
 	onUpdate,
+	onProbeTcpDevice,
 	onResetDefaults,
 	onRemove,
 }) => {
+	const [tcpIp, setTcpIp] = useState("127.0.0.1");
+	const [tcpPort, setTcpPort] = useState("104");
+	const [tcpNotice, setTcpNotice] = useState<string | null>(null);
+	const [confirmRemove, setConfirmRemove] = useState(false);
+
+	const handleRunTcpProbe = async () => {
+		if (!onProbeTcpDevice) return;
+		const parsedPort = Number.parseInt(tcpPort, 10);
+		const res = await onProbeTcpDevice(
+			dev.id,
+			tcpIp,
+			Number.isFinite(parsedPort) && parsedPort > 0 ? parsedPort : undefined,
+		);
+		setTcpNotice(res.message);
+	};
 	return (
 		<div className="hw-device-editor" data-testid={`hardware-device-editor-${dev.id}`}>
 			<div className={`hw-status-message-banner ${dev.status}`}>
@@ -68,11 +87,11 @@ export const HardwareDeviceEditor: React.FC<Props> = ({
 							}
 						}}
 						options={[
-							{ value: "hot_folder", label: "Папка автозахвата снимков (автоимпорт снимков)" },
-							{ value: "slida", label: "SLIDA (Sirona Command Link)" },
-							{ value: "vdds", label: "VDDS-Media (стандарт аппаратов)" },
-							{ value: "cli_launch", label: "Запуск программы просмотра с параметрами пациента" },
-							{ value: "twain", label: "Прямой драйвер TWAIN" },
+							{ value: "hot_folder", label: "Папка автозахвата снимков" },
+							{ value: "slida", label: "SLIDA (Sirona)" },
+							{ value: "vdds", label: "VDDS-Media" },
+							{ value: "cli_launch", label: "Запуск программы просмотра" },
+							{ value: "twain", label: "Драйвер TWAIN" },
 							{ value: "smb_scan", label: "Сетевое сканирование МФУ" },
 						]}
 					/>
@@ -88,6 +107,57 @@ export const HardwareDeviceEditor: React.FC<Props> = ({
 					/>
 				</div>
 			</div>
+
+			{onProbeTcpDevice && (
+				<div
+					className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] p-3 space-y-2"
+					data-testid={`hardware-tcp-probe-${dev.id}`}
+				>
+					<div className="text-xs font-semibold text-[var(--ink)] flex items-center gap-1.5">
+						<Network size={14} className="text-[var(--teal)] shrink-0" />
+						<span>Проверка сетевой доступности устройства</span>
+					</div>
+					<div className="flex flex-wrap items-end gap-2">
+						<DenteInput
+							label="Сетевой адрес (IP или хост)"
+							type="text"
+							value={tcpIp}
+							onChange={(e) => setTcpIp(e.target.value)}
+							placeholder="192.168.1.50"
+							containerClassName="flex-1 min-w-[160px]"
+							className="h-8 text-xs"
+						/>
+						<DenteInput
+							label="Порт"
+							type="text"
+							inputMode="numeric"
+							value={tcpPort}
+							onChange={(e) => setTcpPort(e.target.value.replace(/[^\d]/g, ""))}
+							placeholder="104"
+							containerClassName="w-24"
+							className="h-8 text-xs"
+						/>
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							disabled={isTesting}
+							onClick={() => {
+								void handleRunTcpProbe();
+							}}
+							data-testid={`btn-hardware-probe-tcp-${dev.id}`}
+							leftIcon={<Network size={13} />}
+						>
+							<span>{isTesting ? "Проверяем" : "Проверить связь"}</span>
+						</DenteButton>
+					</div>
+					{tcpNotice && (
+						<div className="text-xs text-[var(--muted)]" data-testid={`hardware-tcp-notice-${dev.id}`}>
+							{tcpNotice}
+						</div>
+					)}
+				</div>
+			)}
 
 			<div className="hw-device-editor-footer">
 				<div className="flex items-center gap-4 flex-wrap">
@@ -107,13 +177,48 @@ export const HardwareDeviceEditor: React.FC<Props> = ({
 				<div className="hw-editor-footer-actions">
 					<DenteButton type="button" variant="secondary" size="sm" className="hw-btn-compact" onClick={() => onResetDefaults(dev.id, dev.name)} title="Восстановить стандартные пути Windows" leftIcon={<RotateCcw size={13} />}>
 						Сбросить пути к стандарту Windows
-					
 					</DenteButton>
 
-					<DenteButton type="button" variant="destructive" size="sm" className="hw-btn-compact" onClick={(e) => onRemove(dev.id, dev.name, e)} title="Удалить аппарат" leftIcon={<Trash2 size={13} />}>
-						Удалить
-					
-					</DenteButton>
+					{confirmRemove ? (
+						<div className="inline-flex items-center gap-1.5" data-testid={`hardware-delete-confirm-${dev.id}`}>
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								className="hw-btn-compact"
+								onClick={() => setConfirmRemove(false)}
+							>
+								Отмена
+							</DenteButton>
+							<DenteButton
+								type="button"
+								variant="destructive"
+								size="sm"
+								className="hw-btn-compact"
+								data-testid={`btn-confirm-remove-hardware-${dev.id}`}
+								onClick={(e) => {
+									setConfirmRemove(false);
+									onRemove(dev.id, dev.name, e);
+								}}
+								leftIcon={<Trash2 size={13} />}
+							>
+								Удалить аппарат
+							</DenteButton>
+						</div>
+					) : (
+						<DenteButton
+							type="button"
+							variant="destructive"
+							size="sm"
+							className="hw-btn-compact"
+							data-testid={`btn-remove-hardware-${dev.id}`}
+							onClick={() => setConfirmRemove(true)}
+							title="Удалить аппарат"
+							leftIcon={<Trash2 size={13} />}
+						>
+							Удалить аппарат
+						</DenteButton>
+					)}
 				</div>
 			</div>
 		</div>

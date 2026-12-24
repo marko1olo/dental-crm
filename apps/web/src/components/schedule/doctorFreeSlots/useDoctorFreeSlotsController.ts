@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import {
+  appointmentStatusSchema,
   type Dashboard,
   findDoctorFreeSlots,
   resolveValidIanaTimeZone,
@@ -7,6 +8,8 @@ import {
   todayDateKeyInTimeZone,
   type TimeOfDayFilter,
 } from "@dental/shared";
+import { clientLogger } from "../../../services/logging/clientLogger";
+import { fetchScheduleSlotsApi, type ScheduleSlotItem } from "../../../services/scheduleApi";
 import { deriveClinicWorkingHours } from "../freeSlotsModules";
 import {
   formatScheduleDayRangeLabel,
@@ -65,6 +68,8 @@ export function useDoctorFreeSlotsController({
   const [activeRangeLabel, setActiveRangeLabel] = useState<string>(
     validInitialDate ? formatScheduleDayRangeLabel(validInitialDate, todayIso) : "На этой неделе",
   );
+  const [serverBusySlots, setServerBusySlots] = useState<readonly ScheduleSlotItem[]>([]);
+  const [isLoadingServerSlots, setIsLoadingServerSlots] = useState(false);
 
   const prevOpenRef = useRef(isOpen);
   const prevNonceRef = useRef(drilldownNonce);
@@ -129,6 +134,64 @@ export function useDoctorFreeSlotsController({
     [dashboard, selectedDoctorId],
   );
 
+  useEffect(() => {
+    if (!isOpen || typeof fetch !== "function") return;
+    const controller = new AbortController();
+    setIsLoadingServerSlots(true);
+    void fetchScheduleSlotsApi(
+      {
+        date: activeStartDateIso,
+        ...(selectedDoctorId ? { doctorId: selectedDoctorId } : {}),
+        ...(selectedChairId ? { chairId: selectedChairId } : {}),
+      },
+      { signal: controller.signal },
+    )
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setServerBusySlots(res.slots);
+        }
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        clientLogger.warn("[useDoctorFreeSlotsController] Failed to fetch live schedule slots", err, {
+          module: "useDoctorFreeSlotsController",
+        });
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setIsLoadingServerSlots(false);
+        }
+      });
+    return () => controller.abort();
+  }, [isOpen, activeStartDateIso, selectedDoctorId, selectedChairId]);
+
+  const mergedAppointments = useMemo(() => {
+    const base = dashboard?.appointments ?? [];
+    if (serverBusySlots.length === 0) return base;
+    const existingIds = new Set(base.map((item) => item.id));
+    const extras: Dashboard["appointments"][number][] = [];
+    for (const slot of serverBusySlots) {
+      if (existingIds.has(slot.id)) continue;
+      const parsedStatus = appointmentStatusSchema.safeParse(slot.status);
+      extras.push({
+        id: slot.id,
+        organizationId: dashboard?.clinicSettings?.profile?.organizationId ?? "",
+        patientId: slot.patientId,
+        doctorUserId: slot.doctorUserId,
+        assistantUserId: slot.assistantUserId,
+        chairId: slot.chairId,
+        status: parsedStatus.success ? parsedStatus.data : "planned",
+        startsAt: slot.startsAt,
+        endsAt: slot.endsAt,
+        reason: slot.reason ?? "",
+        comment: slot.comment ?? "",
+        createdAt: slot.startsAt,
+      });
+    }
+    return extras.length > 0 ? [...base, ...extras] : base;
+  }, [dashboard?.appointments, dashboard?.clinicSettings?.profile?.organizationId, serverBusySlots]);
+
   const freeSlotsByDay = useMemo(() => {
     return findDoctorFreeSlots({
       doctorId: selectedDoctorId || undefined,
@@ -137,7 +200,7 @@ export function useDoctorFreeSlotsController({
       horizonDays,
       durationMinutes,
       timeOfDayFilter,
-      appointments: dashboard?.appointments ?? [],
+      appointments: mergedAppointments,
       chairs: dashboard?.clinicSettings?.chairs ?? [],
       clinicStartHour: workingWindow.clinicStartHour,
       clinicEndHour: workingWindow.clinicEndHour,
@@ -153,7 +216,7 @@ export function useDoctorFreeSlotsController({
     horizonDays,
     durationMinutes,
     timeOfDayFilter,
-    dashboard?.appointments,
+    mergedAppointments,
     dashboard?.clinicSettings?.chairs,
     workingWindow,
     clinicTimezone,
@@ -186,6 +249,7 @@ export function useDoctorFreeSlotsController({
     setActiveRangeLabel,
     freeSlotsByDay,
     totalSlotsCount,
+    isLoadingServerSlots,
     selectedDoctor,
     selectedChair,
   };

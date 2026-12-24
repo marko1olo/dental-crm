@@ -12,6 +12,7 @@ import {
 	type ColdBackfillQueueItem,
 	type ColdStudyStatusDto,
 	type FetchImagingStudiesParams,
+	fetchAiRecognitionJobsApi,
 	fetchColdMediaStatusApi,
 	fetchImagingStudiesApi,
 	fetchStudyColdStatusApi,
@@ -70,6 +71,12 @@ export function useRadiologyArchiveLogic(initialStudies?: ImagingStudy[], initia
 	const [coldStatusByStudyId, setColdStatusByStudyId] = useState<Readonly<Record<string, ColdStudyStatusDto>>>({});
 	const [hydratingStudyIds, setHydratingStudyIds] = useState<ReadonlySet<string>>(() => new Set());
 	const [isAutoBinding, setIsAutoBinding] = useState(false);
+	const [analysisJobsSummary, setAnalysisJobsSummary] = useState<{
+		readonly total: number;
+		readonly active: number;
+		readonly completed: number;
+		readonly failed: number;
+	}>({ total: 0, active: 0, completed: 0, failed: 0 });
 
 	const refetchAbortRef = useRef<AbortController | null>(null);
 
@@ -114,6 +121,32 @@ export function useRadiologyArchiveLogic(initialStudies?: ImagingStudy[], initia
 					} catch (coldErr: unknown) {
 						if (coldErr instanceof Error && coldErr.name === "AbortError") return;
 						clientLogger.warn("[useRadiologyArchiveLogic] Cold media status fetch skipped", coldErr, {
+							module: "useRadiologyArchiveLogic",
+						});
+					}
+
+					try {
+						const jobs = await fetchAiRecognitionJobsApi({ signal });
+						if (isActive()) {
+							let active = 0;
+							let completed = 0;
+							let failed = 0;
+							for (const job of jobs) {
+								const st = typeof job.status === "string" ? job.status.toLowerCase() : "";
+								if (st === "completed" || st === "done" || st === "ready") completed += 1;
+								else if (st === "failed" || st === "error") failed += 1;
+								else active += 1;
+							}
+							setAnalysisJobsSummary({
+								total: jobs.length,
+								active,
+								completed,
+								failed,
+							});
+						}
+					} catch (jobsErr: unknown) {
+						if (jobsErr instanceof Error && jobsErr.name === "AbortError") return;
+						clientLogger.warn("[useRadiologyArchiveLogic] Image analysis jobs fetch skipped", jobsErr, {
 							module: "useRadiologyArchiveLogic",
 						});
 					}
@@ -276,6 +309,7 @@ export function useRadiologyArchiveLogic(initialStudies?: ImagingStudy[], initia
 		coldStatusByStudyId,
 		hydratingStudyIds,
 		isAutoBinding,
+		analysisJobsSummary,
 		runAutoBindScans,
 		refreshStudyColdStatus,
 		hydrateStudy,

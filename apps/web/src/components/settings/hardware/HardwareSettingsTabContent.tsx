@@ -162,6 +162,7 @@ export function HardwareSettingsTabContent({
 					onAddDevice={handleAddDevice} onSensorSelect={setActiveGatewaySensorId} onAutoDetectSensor={handleAutoDetectSensor}
 					onTestSensorHealth={handleTestSensorHealth} onSetActiveDeviceId={hw.setActiveDeviceId}
 					onTestConnection={(id, e) => { e?.stopPropagation(); void hw.testDeviceConnection(id); }}
+					onProbeTcpDevice={hw.probeTcpDevice}
 					onSimulateScan={handleSimulateScan} onUpdateDevice={hw.updateDevice}
 					onResetDefaults={(id, name) => { hw.resetDeviceToDefaults(id); showToast(`Стандартные пути Windows для «${name}» восстановлены`, "info"); }}
 					onRemoveDevice={(id, name, e) => { e?.stopPropagation(); hw.removeDevice(id); showToast(`Аппарат «${name}» удалён из профиля клиники`, "info"); }}

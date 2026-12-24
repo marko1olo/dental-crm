@@ -34,6 +34,12 @@ import {
 	isDemoRuntimeContext,
 } from "../lib/denteRequestHeaders";
 import {
+	deleteHardwareDeviceApi,
+	probeHardwareTcpDeviceApi,
+	updateHardwareDeviceApi,
+} from "../services/settingsApi";
+import { HttpResponseError } from "../lib/apiResponseHandler";
+import {
 	isPlainRecord,
 	readApiErrorMessage,
 } from "../lib/apiResponseHandler";
@@ -804,9 +810,32 @@ export function useHardwareSettings() {
 	const updateDevice = useCallback(
 		(id: string, patch: Partial<HardwareDeviceConfig>) => {
 			setDevices((prev) => {
-				const updated = prev.map((dev) => (dev.id === id ? { ...dev, ...patch } : dev));
+				let updatedTarget: HardwareDeviceConfig | null = null;
+				const updated = prev.map((dev) => {
+					if (dev.id !== id) return dev;
+					updatedTarget = { ...dev, ...patch };
+					return updatedTarget;
+				});
 				saveHardwareConfigs(updated);
-				syncDevicesToServer(updated);
+				if (updatedTarget && hasActiveClinicSession()) {
+					const payload = buildHardwareDeviceSyncPayload(
+						updatedTarget,
+						workstationRef.current.workstationId,
+					);
+					void updateHardwareDeviceApi(id, payload).catch((err: unknown) => {
+						if (err instanceof HttpResponseError && err.status === 404) {
+							syncDevicesToServer(updated);
+							return;
+						}
+						clientLogger.warn("[useHardwareSettings] Single device update failed, retrying full sync", err, {
+							module: "useHardwareSettings",
+							deviceId: id,
+						});
+						syncDevicesToServer(updated);
+					});
+				} else {
+					syncDevicesToServer(updated);
+				}
 				return updated;
 			});
 		},
@@ -819,7 +848,20 @@ export function useHardwareSettings() {
 			setDevices((prev) => {
 				const updated = prev.filter((dev) => dev.id !== id);
 				saveHardwareConfigs(updated);
-				syncDevicesToServer(updated);
+				if (hasActiveClinicSession()) {
+					void deleteHardwareDeviceApi(id).catch((err: unknown) => {
+						if (err instanceof HttpResponseError && err.status === 404) {
+							return;
+						}
+						clientLogger.warn("[useHardwareSettings] Single device delete failed", err, {
+							module: "useHardwareSettings",
+							deviceId: id,
+						});
+						syncDevicesToServer(updated);
+					});
+				} else {
+					syncDevicesToServer(updated);
+				}
 				return updated;
 			});
 			if (activeDeviceId === id) {
@@ -827,6 +869,60 @@ export function useHardwareSettings() {
 			}
 		},
 		[activeDeviceId, syncDevicesToServer],
+	);
+
+	const probeTcpDevice = useCallback(
+		async (
+			id: string,
+			ip: string,
+			port?: number,
+		): Promise<{ readonly ok: boolean; readonly message: string }> => {
+			const trimmedIp = ip.trim();
+			if (!trimmedIp) {
+				return { ok: false, message: "Укажите IP-адрес или имя хоста устройства." };
+			}
+			setTestingDeviceIds((prev) => new Set(prev).add(id));
+			try {
+				const probe = await probeHardwareTcpDeviceApi({
+					ip: trimmedIp,
+					...(port !== undefined && Number.isFinite(port) && port > 0 ? { port } : {}),
+					timeoutMs: 3000,
+				});
+				const statusMsg = `Сетевое устройство ${probe.ip}:${probe.port} отвечает`;
+				updateDevice(id, {
+					status: "ready",
+					statusMessage: statusMsg,
+					lastCheckedAt: new Date().toISOString(),
+				});
+				emitClinicEvent("toast:show", { type: "success", text: statusMsg });
+				return { ok: true, message: statusMsg };
+			} catch (err: unknown) {
+				const msg =
+					err instanceof Error && err.message.trim()
+						? err.message
+						: `Устройство ${trimmedIp}${port ? `:${port}` : ""} не отвечает по сети`;
+				clientLogger.warn("[useHardwareSettings] TCP probe failed", err, {
+					module: "useHardwareSettings",
+					deviceId: id,
+					ip: trimmedIp,
+					port,
+				});
+				updateDevice(id, {
+					status: "not_found",
+					statusMessage: msg,
+					lastCheckedAt: new Date().toISOString(),
+				});
+				emitClinicEvent("toast:show", { type: "error", text: msg });
+				return { ok: false, message: msg };
+			} finally {
+				setTestingDeviceIds((prev) => {
+					const next = new Set(prev);
+					next.delete(id);
+					return next;
+				});
+			}
+		},
+		[updateDevice],
 	);
 
 	// Reset device paths to preset defaults in 1 click
@@ -998,6 +1094,7 @@ export function useHardwareSettings() {
 		removeDevice,
 		resetDeviceToDefaults,
 		testDeviceConnection,
+		probeTcpDevice,
 		testAllDevices,
 		triggerTestScan,
 	};

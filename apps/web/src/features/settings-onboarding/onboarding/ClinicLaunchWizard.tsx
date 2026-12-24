@@ -7,8 +7,13 @@ import {
 } from "@dental/shared";
 import { ArrowLeft, ArrowRight, Sparkles, Zap } from "lucide-react";
 import { getCachedActiveStaffUser } from "../../../lib/offlineStorage";
-import { safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
-import { DENTE_STAFF_TOKEN_KEY, safeLocalStorageGetItem } from "../../../lib/safeLocalStorage";
+import {
+	DENTE_CLINIC_TOKEN_KEY,
+	DENTE_STAFF_TOKEN_KEY,
+	safeLocalStorageGetItem,
+	safeLocalStorageSetItem,
+} from "../../../lib/safeLocalStorage";
+import { setupInitClinicApi } from "../../../services/authApi";
 import { useAppStore } from "../../../store/appStore";
 import { useWorkspaceProfileStore } from "../../../hooks/useWorkspaceProfile";
 import { clientLogger } from "../../../services/logging/clientLogger";
@@ -148,6 +153,13 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 
 	const [detectedLegacyCrmName, setDetectedLegacyCrmName] = useState<string | null>(null);
 	const [detectedHardware, setDetectedHardware] = useState<DetectedHardwareSummary[]>([]);
+	const [setupInitEmail, setSetupInitEmail] = useState("");
+	const [setupInitPassword, setSetupInitPassword] = useState("");
+	const [setupInitOwnerName, setSetupInitOwnerName] = useState("");
+	const [setupInitOwnerPin, setSetupInitOwnerPin] = useState("");
+	const [isRunningSetupInit, setIsRunningSetupInit] = useState(false);
+	const [setupInitError, setSetupInitError] = useState<string | null>(null);
+	const [setupInitDoneOrgId, setSetupInitDoneOrgId] = useState<string | null>(null);
 
 	const aiPreviewMutation = useOnboardingAiPreviewMutation();
 	const innLookupMutation = useClinicInnLookupMutation();
@@ -377,6 +389,44 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 				...(member.email.trim() ? { email: member.email.trim() } : {}),
 			})),
 		};
+	};
+
+	const handleRunInitialClinicSetup = async () => {
+		const trimmedClinicName = profile.name.trim() || resolveDefaultClinicName(scaleMode);
+		const trimmedEmail = setupInitEmail.trim();
+		const trimmedPassword = setupInitPassword.trim();
+		const trimmedPin = setupInitOwnerPin.trim();
+		if (!trimmedEmail || trimmedPassword.length < 8) {
+			setSetupInitError("Укажите почту администратора и пароль не короче 8 символов.");
+			return;
+		}
+		setIsRunningSetupInit(true);
+		setSetupInitError(null);
+		try {
+			const res = await setupInitClinicApi({
+				clinicName: trimmedClinicName,
+				email: trimmedEmail,
+				password: trimmedPassword,
+				...(setupInitOwnerName.trim() ? { ownerName: setupInitOwnerName.trim() } : {}),
+				...(trimmedPin ? { ownerPin: trimmedPin } : {}),
+			});
+			safeLocalStorageSetItem(DENTE_CLINIC_TOKEN_KEY, res.clinicToken);
+			setSetupInitDoneOrgId(res.organizationId);
+			setSetupInitPassword("");
+			showToast("Учётная запись клиники создана", "success", 4000);
+		} catch (err: unknown) {
+			clientLogger.warn("[ClinicLaunchWizard] Initial clinic setup failed", err, {
+				module: "ClinicLaunchWizard",
+			});
+			const msg =
+				err instanceof Error && err.message.trim()
+					? err.message
+					: "Не удалось выполнить первичную инициализацию клиники. Проверьте данные и повторите попытку.";
+			setSetupInitError(msg);
+			showToast(msg, "error", 5000);
+		} finally {
+			setIsRunningSetupInit(false);
+		}
 	};
 
 	const handleCompleteSubmit = async (overrideScale?: LaunchScaleMode, redirectScheduleImmediately = false) => {
@@ -712,6 +762,18 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 					detectedHardware={detectedHardware}
 					submitError={submitError}
 					onRetrySubmit={() => void handleCompleteSubmit()}
+					setupInitEmail={setupInitEmail}
+					onChangeSetupInitEmail={setSetupInitEmail}
+					setupInitPassword={setupInitPassword}
+					onChangeSetupInitPassword={setSetupInitPassword}
+					setupInitOwnerName={setupInitOwnerName}
+					onChangeSetupInitOwnerName={setSetupInitOwnerName}
+					setupInitOwnerPin={setupInitOwnerPin}
+					onChangeSetupInitOwnerPin={setSetupInitOwnerPin}
+					isRunningSetupInit={isRunningSetupInit}
+					setupInitError={setupInitError}
+					setupInitCompleted={Boolean(setupInitDoneOrgId)}
+					onRunInitialClinicSetup={() => void handleRunInitialClinicSetup()}
 				/>
 			) : null}
 

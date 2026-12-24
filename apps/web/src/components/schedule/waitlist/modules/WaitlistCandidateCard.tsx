@@ -1,5 +1,5 @@
-import React from "react";
-import { Check, ClipboardList } from "lucide-react";
+import React, { useState } from "react";
+import { Check, ClipboardList, Trash2 } from "lucide-react";
 import { DenteButton } from "../../../ui";
 import type { TargetSlotInfo, WaitlistCandidateItem, WaitlistCandidateScoring } from "../waitlistTypes";
 import {
@@ -14,9 +14,11 @@ export interface WaitlistCandidateCardProps {
 	targetSlot?: TargetSlotInfo | null | undefined;
 	clinicName: string;
 	copiedId: string | null;
+	isDeleting?: boolean | undefined;
 	onCopyOfferMessage: (candidate: WaitlistCandidateItem) => void;
 	onBookCandidate: (candidate: WaitlistCandidateItem) => void;
 	onAssignCandidate?: ((candidate: WaitlistCandidateItem) => void) | undefined;
+	onDeleteCandidate?: ((candidate: WaitlistCandidateItem) => Promise<void> | void) | undefined;
 }
 
 export function WaitlistCandidateCard({
@@ -25,10 +27,13 @@ export function WaitlistCandidateCard({
 	targetSlot,
 	clinicName,
 	copiedId,
+	isDeleting = false,
 	onCopyOfferMessage,
 	onBookCandidate,
 	onAssignCandidate,
+	onDeleteCandidate,
 }: WaitlistCandidateCardProps) {
+	const [confirmDelete, setConfirmDelete] = useState(false);
 	const offerText = generateWaitlistOfferMessage({
 		patientName: candidate.patientName,
 		doctorName: targetSlot?.doctorName || candidate.preferredDoctorName,
@@ -131,9 +136,50 @@ export function WaitlistCandidateCard({
 					>
 						{copiedId === candidate.id ? "Скопировано!" : "Текст"}
 					</DenteButton>
+					{onDeleteCandidate && !confirmDelete && (
+						<DenteButton
+							variant="destructive-ghost"
+							size="sm"
+							title="Убрать из листа ожидания"
+							aria-label={`Убрать ${candidate.patientName} из листа ожидания`}
+							disabled={isDeleting}
+							data-testid={`btn-delete-waitlist-${candidate.id}`}
+							onClick={() => setConfirmDelete(true)}
+							leftIcon={<Trash2 size={13} />}
+						>
+							Убрать
+						</DenteButton>
+					)}
 				</div>
 
-				{targetSlot ? (
+				{confirmDelete && onDeleteCandidate ? (
+					<div
+						className="flex items-center gap-1.5 shrink-0"
+						data-testid={`confirm-delete-waitlist-${candidate.id}`}
+					>
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							disabled={isDeleting}
+							onClick={() => setConfirmDelete(false)}
+						>
+							Отмена
+						</DenteButton>
+						<DenteButton
+							variant="destructive"
+							size="sm"
+							disabled={isDeleting}
+							data-testid={`btn-confirm-delete-waitlist-${candidate.id}`}
+							onClick={() => {
+								void Promise.resolve(onDeleteCandidate(candidate)).then(() => {
+									setConfirmDelete(false);
+								});
+							}}
+						>
+							{isDeleting ? "Удаляем" : "Удалить запись"}
+						</DenteButton>
+					</div>
+				) : targetSlot ? (
 					<DenteButton
 						variant="secondary"
 						size="sm"

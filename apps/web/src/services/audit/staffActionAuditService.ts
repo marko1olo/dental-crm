@@ -18,7 +18,10 @@ import {
 	sanitizePayload,
 	sanitizeString,
 } from "@dental/shared";
+import { hasClinicalAuthToken } from "../../lib/denteRequestHeaders";
 import clientLogger from "../logging/clientLogger";
+import { serializeAuditEventForServer } from "../logging/telemetry/batchTransport";
+import { ingestAuditEventsApi } from "../systemStatusApi";
 
 export interface LogStaffActionParams {
 	actionType: StaffActionType;
@@ -271,7 +274,7 @@ export class StaffActionAuditService {
 		actorUserId?: string | null | undefined;
 		actorRole?: string | null | undefined;
 	}): StaffActionAuditEntry | null {
-		return StaffActionAuditService.logAction({
+		const entry = StaffActionAuditService.logAction({
 			actionType: "payment_refund",
 			entityType: "payment_refund",
 			entityId: params.billId,
@@ -286,6 +289,15 @@ export class StaffActionAuditService {
 				reason: params.reason,
 			},
 		});
+		if (
+			entry &&
+			typeof fetch === "function" &&
+			hasClinicalAuthToken() &&
+			(typeof navigator === "undefined" || navigator.onLine !== false)
+		) {
+			void StaffActionAuditService.ingestImmediate(entry);
+		}
+		return entry;
 	}
 
 	/**
@@ -533,6 +545,21 @@ export class StaffActionAuditService {
 	 */
 	public static getPendingCount(): number {
 		return clientLogger.getPendingStaffAuditCount();
+	}
+
+	/**
+	 * Немедленная отправка единичного события аудита через канонический POST /api/audit/events
+	 */
+	public static async ingestImmediate(
+		entry: StaffActionAuditEntry,
+	): Promise<boolean> {
+		try {
+			await ingestAuditEventsApi(serializeAuditEventForServer(entry));
+			return true;
+		} catch (err: unknown) {
+			clientLogger.warn("[StaffAuditService] Immediate audit ingest failed; kept in offline queue", err);
+			return false;
+		}
 	}
 
 	/**

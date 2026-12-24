@@ -1,9 +1,10 @@
 import type { StaffProfileExtended, StaffRole } from "@dental/shared";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import { showToast } from "../../../GlobalToast";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import {
+	fetchStaffProfileApi,
 	readSettingsErrorMessage,
 	settingsMutateUnknown,
 } from "../../../../services/settingsApi";
@@ -38,6 +39,48 @@ export function useStaffProfileForm(
 	const [canManageMoney, setCanManageMoney] = useState<boolean>(staffMember.canManageMoney ?? (staffMember.role === "administrator" || staffMember.role === "owner"));
 	const [canManageImports, setCanManageImports] = useState<boolean>(staffMember.canManageImports ?? (staffMember.role === "owner"));
 	const [isSaving, setIsSaving] = useState(false);
+	const [isHydratingProfile, setIsHydratingProfile] = useState(false);
+	const dirtyRef = useRef(false);
+
+	useEffect(() => {
+		const staffId = staffMember.id?.trim();
+		if (!staffId) return;
+		dirtyRef.current = false;
+		const controller = new AbortController();
+		setIsHydratingProfile(true);
+		void fetchStaffProfileApi(staffId, { signal: controller.signal })
+			.then((fresh) => {
+				if (controller.signal.aborted || dirtyRef.current) return;
+				if (fresh.fullName) setFullName(fresh.fullName);
+				if (fresh.phone !== undefined) setPhone(fresh.phone ?? "");
+				if (fresh.email !== undefined) setEmail(fresh.email ?? "");
+				if (Array.isArray(fresh.specialties) && fresh.specialties.length > 0) {
+					setSpecialties(fresh.specialties);
+				}
+				if (typeof fresh.baseSalaryRub === "number") setBaseSalaryRub(fresh.baseSalaryRub);
+				if (typeof fresh.commissionPct === "number") setCommissionPct(fresh.commissionPct);
+				if (typeof fresh.canSignMedicalRecords === "boolean") {
+					setCanSignMedicalRecords(fresh.canSignMedicalRecords);
+				}
+				if (typeof fresh.canManageMoney === "boolean") {
+					setCanManageMoney(fresh.canManageMoney);
+				}
+			})
+			.catch((err: unknown) => {
+				if (controller.signal.aborted) return;
+				if (err instanceof DOMException && err.name === "AbortError") return;
+				clientLogger.warn("[useStaffProfileForm] Failed to hydrate staff profile", err, {
+					module: "useStaffProfileForm",
+					staffId,
+				});
+			})
+			.finally(() => {
+				if (!controller.signal.aborted) {
+					setIsHydratingProfile(false);
+				}
+			});
+		return () => controller.abort();
+	}, [staffMember.id]);
 
 	const handleSave = async () => {
 		if (!fullName.trim()) {
@@ -106,6 +149,6 @@ export function useStaffProfileForm(
 		priceCategory, setPriceCategory, baseSalaryRub, setBaseSalaryRub, commissionPct, setCommissionPct,
 		materialCostDeductionPct, setMaterialCostDeductionPct, labCostDeductionPct, setLabCostDeductionPct,
 		canSignMedicalRecords, setCanSignMedicalRecords, canManageMoney, setCanManageMoney,
-		canManageImports, setCanManageImports, isSaving, handleSave,
+		canManageImports, setCanManageImports, isSaving, isHydratingProfile, handleSave,
 	};
 }

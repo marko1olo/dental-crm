@@ -10,6 +10,7 @@ import { Check } from "lucide-react";
 import type React from "react";
 import { useId } from "react";
 import { ServiceFormMetaFields } from "../ServiceFormMetaFields";
+import { ServiceBomEditorSection } from "./ServiceBomEditorSection";
 import {
 	CANONICAL_CLINICAL_CATEGORIES,
 	type PricelistCategoryKey,
@@ -49,6 +50,7 @@ export function PriceItemEditModal(props: Partial<UnifiedPriceItemModalProps> & 
 	const {
 		isOpen,
 		isNew: propIsNew,
+		serviceId: propServiceId,
 		editServiceForm,
 		setEditServiceForm,
 		priceRubInput,
@@ -142,7 +144,7 @@ export function PriceItemEditModal(props: Partial<UnifiedPriceItemModalProps> & 
 					>
 						<span>
 							{isSaving
-								? "Сохранение..."
+								? "Сохраняем"
 								: isCreation
 									? "Добавить услугу"
 									: "Сохранить"}
@@ -310,6 +312,12 @@ export function PriceItemEditModal(props: Partial<UnifiedPriceItemModalProps> & 
 							serviceCategoryLabels={serviceCategoryLabels || {}}
 							specialtyLabels={specialtyLabels || {}}
 						/>
+						{!isCreation && (propServiceId || editingItem?.id) ? (
+							<ServiceBomEditorSection
+								key={propServiceId ?? editingItem?.id ?? "bom"}
+								serviceId={propServiceId ?? editingItem?.id ?? ""}
+							/>
+						) : null}
 					</>
 				) : null}
 			</form>

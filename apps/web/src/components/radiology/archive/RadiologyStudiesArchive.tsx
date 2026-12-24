@@ -46,6 +46,7 @@ export const RadiologyStudiesArchive: React.FC<RadiologyStudiesArchiveProps> = (
 		coldStatusByStudyId,
 		hydratingStudyIds,
 		isAutoBinding,
+		analysisJobsSummary,
 		runAutoBindScans,
 		hydrateStudy,
 		refetchStudies,
@@ -56,7 +57,7 @@ export const RadiologyStudiesArchive: React.FC<RadiologyStudiesArchiveProps> = (
 			className="flex-1 min-h-0 flex flex-col bg-[var(--paper)] overflow-visible sm:overflow-hidden select-none"
 			data-testid="radiology-archive-container"
 		>
-			<RadiologyArchiveStats studies={studies} />
+			<RadiologyArchiveStats studies={studies} analysisJobsSummary={analysisJobsSummary} />
 
 			<RadiologyArchiveFilters
 				searchQuery={searchQuery}

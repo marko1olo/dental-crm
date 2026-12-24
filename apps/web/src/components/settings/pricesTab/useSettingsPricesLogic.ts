@@ -28,6 +28,7 @@ import {
 } from "./pricesExportPrintHelpers";
 import { showToast } from "../../GlobalToast";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import { exportPricelistApi } from "../../../services/pricelistApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import {
 	readSettingsErrorMessage,
@@ -320,8 +321,37 @@ export function useSettingsPricesLogic(propsOverrides?: UseSettingsPricesLogicPr
 		dashboard?.clinicSettings?.timezone;
 	const resolvedCsvTimezone =
 		typeof rawClinicTimezone === "string" ? rawClinicTimezone : undefined;
-	const handleExportCsv = () =>
-		exportCatalogToCsvDownload(typedServiceCatalog, resolvedCsvTimezone);
+	const handleExportCsv = async () => {
+		let objectUrl: string | null = null;
+		try {
+			const exported = await exportPricelistApi({
+				format: "csv",
+				...(selectedCategoryFilter !== "all" ? { category: selectedCategoryFilter } : {}),
+			});
+			if (exported.format === "csv") {
+				const blob = new Blob([exported.csvText], { type: "text/csv;charset=utf-8;" });
+				objectUrl = URL.createObjectURL(blob);
+				const link = document.createElement("a");
+				link.href = objectUrl;
+				link.download = exported.filename || "dente_pricelist.csv";
+				document.body.appendChild(link);
+				link.click();
+				link.remove();
+				showToast(`Прейскурант выгружен (${exported.filename})`, "success");
+				return;
+			}
+			exportCatalogToCsvDownload(typedServiceCatalog, resolvedCsvTimezone);
+		} catch (err: unknown) {
+			clientLogger.warn("[useSettingsPricesLogic] Server pricelist export failed, falling back to local CSV", err, {
+				module: "useSettingsPricesLogic",
+			});
+			exportCatalogToCsvDownload(typedServiceCatalog, resolvedCsvTimezone);
+		} finally {
+			if (objectUrl) {
+				URL.revokeObjectURL(objectUrl);
+			}
+		}
+	};
 	const handlePrintPricelist = () =>
 		printPricelistA4(dashboard?.clinicSettings, modalInitialItems, resolvedCsvTimezone);
 

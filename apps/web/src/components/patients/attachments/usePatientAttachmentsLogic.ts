@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { operatorReadableErrorDetail } from "../../../AppHelpers";
-import { isPlainRecord } from "../../../lib/apiResponseHandler";
-import { AUTHED_API_FILE_FAILURE, fetchAuthedApiFileObjectUrl } from "../../../lib/authedApiFile";
+import {
+	HttpResponseError,
+	isPlainRecord,
+	parseContentDispositionFilename,
+} from "../../../lib/apiResponseHandler";
 import { actionFailureToast, requestFailureCause } from "../../../lib/panelStateText";
+import { downloadAttachmentBlobApi } from "../../../services/documentsApi";
 import {
 	fetchPatientAttachmentsRawApi,
 	uploadPatientAttachmentRawApi,
@@ -128,23 +132,33 @@ export function usePatientAttachmentsLogic(patientId?: string | null) {
 
 	const onDownload = useCallback(async (att: AttachmentFile) => {
 		setDownloadingId(att.id);
+		let objectUrl: string | null = null;
 		try {
-			const objectUrl = await fetchAuthedApiFileObjectUrl(att.url);
+			const { blob, contentDisposition } = await downloadAttachmentBlobApi(att.id);
+			const filename = parseContentDispositionFilename(
+				contentDisposition,
+				att.name || "attachment",
+			);
+			objectUrl = URL.createObjectURL(blob);
 			const a = document.createElement("a");
 			a.href = objectUrl;
-			a.download = att.name || "attachment";
+			a.download = filename;
 			a.rel = "noopener";
 			document.body.appendChild(a);
 			a.click();
 			a.remove();
-			window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
-			showToast(`Скачивание: ${att.name}`, "success", 5000);
-		} catch (err) {
+			showToast(`Скачивание: ${filename}`, "success", 5000);
+		} catch (err: unknown) {
 			logger.error("[patient-attachments] download failed", err);
-			const errText = err instanceof Error ? err.message : String(err || "");
-			const msg = errText.includes(AUTHED_API_FILE_FAILURE) ? "Файл не скачан: нет доступа." : `Файл не скачан: ${requestFailureCause(null)}.`;
+			const msg =
+				err instanceof HttpResponseError
+					? err.message
+					: `Файл не скачан: ${requestFailureCause(null)}.`;
 			showToast(msg, "error", 12000);
 		} finally {
+			if (objectUrl) {
+				URL.revokeObjectURL(objectUrl);
+			}
 			setDownloadingId(null);
 		}
 	}, []);

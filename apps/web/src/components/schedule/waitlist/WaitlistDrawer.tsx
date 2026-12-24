@@ -221,9 +221,11 @@ export function WaitlistDrawer(props: WaitlistDrawerProps) {
                     targetSlot={targetSlot}
                     clinicName={clinicName}
                     copiedId={state.copiedId}
+                    isDeleting={state.deletingId === candidate.id}
                     onCopyOfferMessage={state.handleCopyOfferMessage}
                     onBookCandidate={state.handleBookCandidate}
                     onAssignCandidate={handleAssignDraft}
+                    onDeleteCandidate={state.handleDeleteEntry}
                   />
                 ))}
               </div>
