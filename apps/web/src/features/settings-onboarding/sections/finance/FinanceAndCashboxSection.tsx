@@ -7,6 +7,7 @@ import { TaxationAndFiscalizationCard } from "../../../../components/settings/cl
 import type { SettingsViewFeatureFlags } from "../../../../views/settingsView/types.js";
 import type { SettingsVisibilityContext } from "../../shell/types.js";
 import { ConnectionTesterCard } from "../../shared";
+import { CurrencyAndFiscalCodesCard } from "./CurrencyAndFiscalCodesCard.js";
 
 const CorporateContractsPanel = lazy(() =>
 	import("../../../../components/settings/CorporateContractsPanel").then((m) => ({
@@ -71,6 +72,10 @@ export const FinanceAndCashboxSection: React.FC<FinanceAndCashboxSectionProps> =
 					<ConnectionTesterCard target="kkt" compact />
 				</div>
 				<TaxationAndFiscalizationCard />
+				<CurrencyAndFiscalCodesCard
+					visibility={visibility}
+					clinicTimezone={clinicTimezone}
+				/>
 				{renderRegistryList()}
 			</div>
 		);

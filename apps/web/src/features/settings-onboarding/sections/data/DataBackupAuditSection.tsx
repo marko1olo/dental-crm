@@ -19,6 +19,7 @@ import {
 	ConnectionTesterCard,
 } from "../../shared";
 import { BranchOfflineLeaseAndStandbyCard } from "./BranchOfflineLeaseAndStandbyCard";
+import { OffsiteCloudBackupCard } from "./OffsiteCloudBackupCard";
 import { ClinicDiagnosticsPanel } from "../system/ClinicDiagnosticsPanel";
 
 const MedLegalShieldStudio = lazy(() =>
@@ -148,6 +149,10 @@ export const DataBackupAuditSection: React.FC<DataBackupAuditSectionProps> = ({
 				<OfflineBackupVaultPanel
 					organizationId={orgId}
 					clinicName={clinicName}
+				/>
+				<OffsiteCloudBackupCard
+					visibility={visibility}
+					clinicTimezone={clinicTimezone}
 				/>
 				<ClinicSecretVaultInput
 					secretKey="data.backup.s3_secret_key"

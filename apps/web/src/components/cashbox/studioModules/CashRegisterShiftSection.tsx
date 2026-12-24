@@ -22,6 +22,7 @@ import { DenteInput } from "../../ui/DenteInput.js";
 import { DenteSelect } from "../../ui/DenteSelect.js";
 import { DenteStatusBanner } from "../../ui/DenteStatusBanner.js";
 import { CashRegisterFiscalSagaPanel } from "./CashRegisterFiscalSagaPanel.js";
+import { CashRegisterShiftReconciliationPanel } from "./CashRegisterShiftReconciliationPanel.js";
 import {
 	OFD_UNCONFIGURED_LABEL,
 	KKT_UNCONFIGURED_LABEL,
@@ -46,6 +47,10 @@ export interface CashRegisterShiftSectionProps {
 	readonly onToggleShift: () => void;
 	readonly clinicId?: string | undefined;
 	readonly patientId?: string | undefined;
+	readonly visitId?: string | undefined;
+	readonly invoiceId?: string | undefined;
+	readonly shiftId?: string | undefined;
+	readonly userRole?: string | null | undefined;
 	readonly fiscalMetaError?: string | null | undefined;
 	readonly onRetryFiscalMeta?: (() => void) | undefined;
 }
@@ -93,6 +98,10 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 	setCountedCashInput,
 	clinicId,
 	patientId,
+	visitId,
+	invoiceId,
+	shiftId,
+	userRole,
 	fiscalMetaError,
 	onRetryFiscalMeta,
 }) => {
@@ -504,6 +513,15 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 				clinicId={clinicId}
 				cashierFullName={cashierFullName}
 				patientId={patientId}
+			/>
+
+			<CashRegisterShiftReconciliationPanel
+				shiftId={shiftId}
+				initialCashDrawerKopecks={initialCashDrawerKopecks}
+				patientId={patientId}
+				visitId={visitId}
+				invoiceId={invoiceId}
+				userRole={userRole}
 			/>
 		</div>
 	);

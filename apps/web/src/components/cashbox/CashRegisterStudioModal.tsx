@@ -39,7 +39,9 @@ export interface CashRegisterStudioModalProps {
 	readonly onClose: () => void;
 	readonly initialTab?: CashRegisterStudioTab | "reconciliation" | "drawer" | "history" | undefined;
 	readonly mode?: "checkout" | "shift" | "studio" | undefined;
+	readonly shiftId?: string | undefined;
 	readonly shiftNumber?: number | undefined;
+	readonly userRole?: string | null | undefined;
 	readonly cashierFullName?: string | undefined;
 	readonly cashierInn?: string | undefined;
 	readonly clinicLegalName?: string | undefined;
@@ -262,6 +264,10 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 						onToggleShift={state.handleToggleShift}
 						clinicId={props.clinicId}
 						patientId={props.patientId}
+						visitId={props.visitId}
+						invoiceId={props.invoiceId}
+						shiftId={props.shiftId}
+						userRole={props.userRole}
 						fiscalMetaError={state.fiscalMetaError}
 						onRetryFiscalMeta={state.retryLoadFiscalMeta}
 					/>
