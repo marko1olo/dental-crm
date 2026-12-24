@@ -11,7 +11,7 @@ import type {
 import type { DenteBadgeTone } from "../../ui/index.js";
 import { getInventoryClinicTodayYmd } from "../clinicDateHelpers.js";
 
-export type SupplySectionKey = "forecast" | "orders" | "suppliers";
+export type SupplySectionKey = "forecast" | "orders" | "suppliers" | "edo";
 
 export type SupplySectionState<T> =
 	| { readonly status: "idle" }

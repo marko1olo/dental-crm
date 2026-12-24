@@ -162,6 +162,8 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 					<FinanceAndCashboxSection
 						resolvedSubTab={resolvedSubTab}
 						flags={flags}
+						visibility={visibility}
+						clinicTimezone={clinicTimezone}
 						renderRegistryList={renderRegistryList}
 						effectiveKpiPresetValue={
 							getEffectiveEntry("clinic.kpi.target_norm_presets").value
@@ -249,6 +251,7 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 					<ErrorBoundary moduleName="Инженерная консоль администратора">
 						<ItAdminConsoleSection
 							branches={branches}
+							visibility={visibility}
 							auditEntries={auditEntries}
 							isAuditLoading={isAuditLoading}
 							isRollingBack={isRollingBack}

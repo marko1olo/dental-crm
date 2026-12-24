@@ -27,6 +27,12 @@ const MedLegalShieldStudio = lazy(() =>
 	})),
 );
 
+const DlpProtectionPanel = lazy(() =>
+	import("../../../../components/settings/DlpProtectionPanel").then((m) => ({
+		default: m.DlpProtectionPanel,
+	})),
+);
+
 const AuditTrailHubModal = lazy(() =>
 	import("../../../../components/security/AuditTrailHubModal").then((m) => ({
 		default: m.AuditTrailHubModal,
@@ -176,6 +182,12 @@ export const DataBackupAuditSection: React.FC<DataBackupAuditSectionProps> = ({
 		const auditEvents = extractAuditEvents(settingsProps);
 		return (
 			<div className="space-y-6" data-testid="settings-domain-data-audit">
+				<Suspense fallback={null}>
+					<DlpProtectionPanel
+						userRole={visibility?.role ?? undefined}
+						isSoloDoctor={visibility?.isSoloDoctor}
+					/>
+				</Suspense>
 				<AuditLogsPanel />
 				<SecurityAudit152FzPanel
 					auditEvents={auditEvents}

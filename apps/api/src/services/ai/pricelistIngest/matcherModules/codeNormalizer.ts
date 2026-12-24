@@ -44,16 +44,3 @@ export function extractStatutoryCode(
 		cleanedTitleWithoutCode: titleWithoutCode,
 	};
 }
-
-/**
- * Strips technical noise and symbols from raw text.
- */
-export function sanitizeTextForMatching(text: string): string {
-	if (!text) return "";
-	return text
-		.toLowerCase()
-		.replace(/[\t\r\n]+/g, " ")
-		.replace(/[«»""'']/g, "")
-		.replace(/\s+/g, " ")
-		.trim();
-}

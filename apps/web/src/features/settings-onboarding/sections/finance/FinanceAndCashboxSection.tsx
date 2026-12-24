@@ -1,15 +1,24 @@
-import React from "react";
+import React, { Suspense, lazy } from "react";
 import { ErrorBoundary } from "../../../../components/ErrorBoundary";
 import { InsuranceContractsPanel } from "../../../../components/settings/InsuranceContractsPanel";
 import { SettingsReportingTab } from "../../../../components/settings/SettingsReportingTab";
 import { StaffCommissionsPanel } from "../../../../components/settings/StaffCommissionsPanel";
 import { TaxationAndFiscalizationCard } from "../../../../components/settings/clinic/TaxationAndFiscalizationCard";
 import type { SettingsViewFeatureFlags } from "../../../../views/settingsView/types.js";
+import type { SettingsVisibilityContext } from "../../shell/types.js";
 import { ConnectionTesterCard } from "../../shared";
+
+const CorporateContractsPanel = lazy(() =>
+	import("../../../../components/settings/CorporateContractsPanel").then((m) => ({
+		default: m.CorporateContractsPanel,
+	})),
+);
 
 export interface FinanceAndCashboxSectionProps {
 	readonly resolvedSubTab: string;
 	readonly flags: SettingsViewFeatureFlags;
+	readonly visibility?: SettingsVisibilityContext | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 	readonly renderRegistryList: () => React.ReactNode;
 	readonly effectiveKpiPresetValue?: unknown;
 	readonly onChangeKpiPresetSetting?: ((value: unknown) => void) | undefined;
@@ -22,6 +31,8 @@ export interface FinanceAndCashboxSectionProps {
 export const FinanceAndCashboxSection: React.FC<FinanceAndCashboxSectionProps> = ({
 	resolvedSubTab,
 	flags,
+	visibility,
+	clinicTimezone,
 	renderRegistryList,
 	effectiveKpiPresetValue,
 	onChangeKpiPresetSetting,
@@ -30,6 +41,13 @@ export const FinanceAndCashboxSection: React.FC<FinanceAndCashboxSectionProps> =
 		return (
 			<div className="space-y-6" data-testid="settings-domain-finance-insurance">
 				<InsuranceContractsPanel />
+				<Suspense fallback={null}>
+					<CorporateContractsPanel
+						userRole={visibility?.role ?? undefined}
+						isSoloDoctor={visibility?.isSoloDoctor}
+						clinicTimezone={clinicTimezone}
+					/>
+				</Suspense>
 			</div>
 		);
 	}

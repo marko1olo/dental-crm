@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { Suspense, lazy, useState } from "react";
 import { KeyRound, RefreshCw, ShieldAlert, Trash2 } from "lucide-react";
 import { showToast } from "../../../../components/GlobalToast";
 import {
@@ -15,7 +15,14 @@ import {
 	type SecretProviderGroup,
 } from "../../shared";
 import { ConnectionTestersOverviewCard } from "../../shared/ConnectionTestersOverviewCard";
+import type { SettingsVisibilityContext } from "../../shell/types";
 import { rotateVaultSecrets } from "./itAdminApi";
+
+const PlatformApiKeysCard = lazy(() =>
+	import("../../../../components/settings/PlatformApiKeysCard").then((m) => ({
+		default: m.PlatformApiKeysCard,
+	})),
+);
 
 const GROUP_LABELS_RU: Readonly<Record<SecretProviderGroup, string>> = {
 	ai: "ИИ и голос",
@@ -37,7 +44,13 @@ function parseProviderGroup(val: string): SecretProviderGroup {
 	return "network";
 }
 
-export const ItAdminSecretsTab: React.FC = () => {
+export interface ItAdminSecretsTabProps {
+	readonly visibility?: SettingsVisibilityContext | undefined;
+}
+
+export const ItAdminSecretsTab: React.FC<ItAdminSecretsTabProps> = ({
+	visibility,
+}) => {
 	const {
 		secrets,
 		isLoading,
@@ -279,6 +292,13 @@ export const ItAdminSecretsTab: React.FC = () => {
 					</div>
 				</form>
 			</DenteCard>
+
+			<Suspense fallback={null}>
+				<PlatformApiKeysCard
+					userRole={visibility?.role ?? undefined}
+					isSoloDoctor={visibility?.isSoloDoctor}
+				/>
+			</Suspense>
 
 			<ConnectionTestersOverviewCard />
 		</div>

@@ -2,7 +2,10 @@ import React, { useState } from "react";
 import { Activity, Blocks, GitBranch, KeyRound, Stethoscope } from "lucide-react";
 import { DenteCard, DenteSegmented } from "../../../../components/ui";
 import { SettingsAuditHistoryPanel } from "../../shell/SettingsAuditHistoryPanel";
-import type { SettingsBranchOption } from "../../shell/types";
+import type {
+	SettingsBranchOption,
+	SettingsVisibilityContext,
+} from "../../shell/types";
 import type { SettingsAuditLogEntryDto } from "../../shell/useSettingsV2";
 import { ItAdminBranchCloneTab } from "./ItAdminBranchCloneTab";
 import { ItAdminDiagnosticsTab } from "./ItAdminDiagnosticsTab";
@@ -14,6 +17,7 @@ export type ItAdminTabId = "vault" | "clone" | "mcp" | "queues" | "diagnostics";
 
 export interface ItAdminConsoleSectionProps {
 	readonly branches: readonly SettingsBranchOption[];
+	readonly visibility?: SettingsVisibilityContext | undefined;
 	readonly auditEntries: readonly SettingsAuditLogEntryDto[];
 	readonly isAuditLoading: boolean;
 	readonly isRollingBack: boolean;
@@ -32,6 +36,7 @@ export interface ItAdminConsoleSectionProps {
  */
 export const ItAdminConsoleSection: React.FC<ItAdminConsoleSectionProps> = ({
 	branches,
+	visibility,
 	auditEntries,
 	isAuditLoading,
 	isRollingBack,
@@ -96,7 +101,7 @@ export const ItAdminConsoleSection: React.FC<ItAdminConsoleSectionProps> = ({
 				</div>
 			</DenteCard>
 
-			{activeTab === "vault" ? <ItAdminSecretsTab /> : null}
+			{activeTab === "vault" ? <ItAdminSecretsTab visibility={visibility} /> : null}
 
 			{activeTab === "clone" ? (
 				<>

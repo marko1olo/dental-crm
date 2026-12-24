@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { Building2, ClipboardList, Lock, RefreshCw, TrendingDown } from "lucide-react";
+import React, { Suspense, lazy, useState } from "react";
+import { Building2, ClipboardList, FileCode2, Lock, RefreshCw, TrendingDown } from "lucide-react";
 import type {
 	CreateSupplySupplierPayload,
 	UpdateSupplySupplierPayload,
@@ -16,6 +16,12 @@ import {
 	SupplyOrdersSection,
 	SupplySuppliersSection,
 } from "./SupplySectionViews.js";
+
+const SupplyEdoDocumentsSection = lazy(() =>
+	import("./SupplyEdoDocumentsSection.js").then((m) => ({
+		default: m.SupplyEdoDocumentsSection,
+	})),
+);
 import {
 	formatSupplyMoneyRu,
 	isAllSupplyForbidden,
@@ -102,6 +108,13 @@ export const WarehouseSupplyTabView: React.FC<WarehouseSupplyTabViewProps> = ({
 			...(metrics.activeSuppliersCount > 0 ? { count: metrics.activeSuppliersCount } : {}),
 			testId: "supply-section-tab-suppliers",
 		},
+		{
+			value: "edo",
+			label: "Электронные накладные",
+			shortLabel: "Накладные",
+			icon: <FileCode2 strokeWidth={1.75} />,
+			testId: "supply-section-tab-edo",
+		},
 	];
 
 	return (
@@ -116,9 +129,10 @@ export const WarehouseSupplyTabView: React.FC<WarehouseSupplyTabViewProps> = ({
 					onChange={setActiveSection}
 					size="sm"
 					ariaLabel="Разделы закупок"
+					className="max-md:!grid max-md:!grid-cols-2 max-md:!w-full max-md:!overflow-visible [&_[role=tab]]:max-md:!whitespace-nowrap [&_[role=tab]]:max-md:min-h-[44px]"
 				/>
 
-				<div className="flex flex-wrap items-center gap-2 shrink-0 min-w-0">
+				<div className="flex flex-wrap items-center justify-between gap-2 shrink-0 min-w-0 max-md:w-full">
 					{metrics.deficitCount > 0 ? (
 						<span
 							className="text-xs font-medium text-[var(--ink-muted)] tabular-nums"
@@ -135,6 +149,7 @@ export const WarehouseSupplyTabView: React.FC<WarehouseSupplyTabViewProps> = ({
 						variant="secondary"
 						size="sm"
 						clinicalAutonomy={true}
+						className="max-md:ml-auto"
 						leftIcon={
 							<RefreshCw
 								className={isRefreshing ? "animate-spin" : undefined}
@@ -172,6 +187,13 @@ export const WarehouseSupplyTabView: React.FC<WarehouseSupplyTabViewProps> = ({
 						onOpenWaybills={onOpenWaybills}
 						onOpenStock={onOpenStock}
 					/>
+				) : activeSection === "edo" ? (
+					<Suspense fallback={null}>
+						<SupplyEdoDocumentsSection
+							clinicTimezone={clinicTimezone}
+							onStockMutated={onRefresh}
+						/>
+					</Suspense>
 				) : (
 					<SupplySuppliersSection
 						state={bundle.suppliers}

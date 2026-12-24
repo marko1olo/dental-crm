@@ -43,24 +43,12 @@ function logToApi(
 	}
 }
 
-let suppressVerboseLogs = false;
-
-export function configureMdlpLogger(options: { suppressVerbose?: boolean | undefined }): void {
-	if (options.suppressVerbose !== undefined) {
-		suppressVerboseLogs = options.suppressVerbose;
-	}
-}
-
 let activeLogger: MdlpLogger = {
 	debug: (objOrMsg: unknown, msg?: string) => {
-		if (!suppressVerboseLogs) {
-			logToApi("debug", objOrMsg, msg);
-		}
+		logToApi("debug", objOrMsg, msg);
 	},
 	info: (objOrMsg: unknown, msg?: string) => {
-		if (!suppressVerboseLogs) {
-			logToApi("info", objOrMsg, msg);
-		}
+		logToApi("info", objOrMsg, msg);
 	},
 	warn: (objOrMsg: unknown, msg?: string) => {
 		logToApi("warn", objOrMsg, msg);
