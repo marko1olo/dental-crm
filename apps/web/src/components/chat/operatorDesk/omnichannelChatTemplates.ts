@@ -65,14 +65,23 @@ export function applyTemplateVariables(
 		doctor?: string;
 	},
 ): string {
-	const name = variables.name || "пациент";
+	const name = (variables.name ?? "").trim();
 	const time = variables.time || "14:00";
 	const date = variables.date || "завтра";
-	const doctor = variables.doctor || "лечащему врачу";
+	const doctor = (variables.doctor ?? "").trim();
 
-	return templateText
-		.replace(/\{name\}/g, name)
-		.replace(/\{time\}/g, time)
-		.replace(/\{date\}/g, date)
-		.replace(/\{doctor\}/g, doctor);
+	let result = templateText;
+	if (name) {
+		result = result.replace(/\{name\}/g, name);
+	} else {
+		result = result.replace(/,\s*\{name\}/g, "").replace(/\{name\}/g, "");
+	}
+	if (doctor) {
+		result = result.replace(/\{doctor\}/g, doctor);
+	} else {
+		result = result
+			.replace(/\s+к доктору\s+\{doctor\}/g, "")
+			.replace(/\{doctor\}/g, "");
+	}
+	return result.replace(/\{time\}/g, time).replace(/\{date\}/g, date);
 }

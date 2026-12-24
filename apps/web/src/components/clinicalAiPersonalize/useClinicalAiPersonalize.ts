@@ -116,7 +116,7 @@ export function useClinicalAiPersonalize({
 		const fromProp = (doctorFullName || "").trim();
 		if (fromProp) return fromProp;
 		const fromCtx = readActiveDoctorName(appLogic);
-		return fromCtx || "Лечащий врач";
+		return fromCtx;
 	}, [appLogic, doctorFullName]);
 
 	const copyText = useCallback(async (label: string, text: string) => {

@@ -147,7 +147,7 @@ export function ClinicalViewRouter({
 								}
 							}}
 							patientId={patientId || "anonymous"}
-							patientName={activePatient?.fullName || "Пациент"}
+							patientName={activePatient?.fullName ?? ""}
 							teeth={(patientId && loadStoredTeethData(patientId)) || []}
 						/>
 					</Suspense>

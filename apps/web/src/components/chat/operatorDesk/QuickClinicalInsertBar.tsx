@@ -60,7 +60,7 @@ function parseFreeSlots(payload: unknown): FreeSlotOption[] {
 		slots.push({
 			actualDate,
 			localTime,
-			doctorName: readSlotField(item, "doctorName") || "Дежурный врач",
+			doctorName: readSlotField(item, "doctorName"),
 			chairName: readSlotField(item, "chairName") || "Кабинет",
 		});
 		if (slots.length >= 6) break;
@@ -276,16 +276,18 @@ export const QuickClinicalInsertBar: React.FC<QuickClinicalInsertBarProps> = ({
 						) : (
 							<div className="space-y-1.5 max-h-56 overflow-y-auto">
 								{freeSlots.map((slot) => {
-									const label = `${formatSlotDateRu(slot.actualDate)}, ${slot.localTime} · ${slot.doctorName}`;
+									const label = slot.doctorName
+										? `${formatSlotDateRu(slot.actualDate)}, ${slot.localTime} · ${slot.doctorName}`
+										: `${formatSlotDateRu(slot.actualDate)}, ${slot.localTime}`;
 									return (
 										<DenteButton
-											key={`${slot.actualDate}-${slot.localTime}-${slot.doctorName}`}
+											key={`${slot.actualDate}-${slot.localTime}-${slot.doctorName || slot.chairName}`}
 											type="button"
 											variant="secondary"
 											size="sm"
 											multiline
 											onClick={() => {
-												onInsertText(`Можем предложить свободное окно для записи: ${formatSlotDateRu(slot.actualDate)} в ${slot.localTime} (${slot.doctorName}). Подходит ли вам это время?`);
+												onInsertText(`Можем предложить свободное окно для записи: ${formatSlotDateRu(slot.actualDate)} в ${slot.localTime}${slot.doctorName ? ` (${slot.doctorName})` : ""}. Подходит ли вам это время?`);
 												close();
 											}}
 											className="w-full"

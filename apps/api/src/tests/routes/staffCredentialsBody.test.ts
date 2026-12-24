@@ -19,16 +19,23 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import type { FastifyInstance } from "fastify";
-import Fastify from "fastify";
+import { withTenantWriteCtx } from "../../db/rls.js";
+import { organizations, users } from "../../db/schema.js";
 import { registerSettingsRoutes } from "../../routes/settings.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import {
 	CLINIC_TOKEN_HEADER,
-	getRequestIdentity,
+	invalidateStaffSessionCache,
 	STAFF_TOKEN_HEADER,
 } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
-import { fixtureUuid, withFixtureTenant } from "../support/fixtureOrganizations.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
+import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 const STAFF_ID = fixtureUuid("staff-credentials", 99);
 const OWNER_ID = fixtureUuid("staff-credentials-owner", 1);
@@ -58,21 +65,65 @@ describe("Staff credentials — body guard (null/typed → 400, не 500)", () =
 		process.env.NODE_ENV = "test";
 		delete process.env.DENTE_SETTINGS_ALLOW_UNGUARDED_MUTATIONS;
 
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withTenantWriteCtx(ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: ORG_ID,
+					name: "Клиника Тест Доступов",
+					clinicMode: "small_clinic",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values([
+					{
+						id: OWNER_ID,
+						organizationId: ORG_ID,
+						fullName: "Владелец Тест",
+						role: "owner",
+						isActive: true,
+					},
+					{
+						id: STAFF_ID,
+						organizationId: ORG_ID,
+						fullName: "Врач Тест",
+						role: "doctor",
+						isActive: true,
+					},
+				])
+				.onConflictDoNothing();
+		});
+
 		const secret = authTokenSecret();
 		clinicToken = signToken({ organizationId: ORG_ID }, secret);
-		ownerToken = signToken({ organizationId: ORG_ID, userId: OWNER_ID, role: "owner" }, secret);
-		doctorToken = signToken({ organizationId: ORG_ID, userId: STAFF_ID, role: "doctor" }, secret);
+		const ownerSession = await withTenantWriteCtx(ORG_ID, (tx) =>
+			issueStaffSession({
+				organizationId: ORG_ID,
+				user: { id: OWNER_ID, fullName: "Владелец Тест", role: "owner" },
+				tx,
+			}),
+		);
+		const doctorSession = await withTenantWriteCtx(ORG_ID, (tx) =>
+			issueStaffSession({
+				organizationId: ORG_ID,
+				user: { id: STAFF_ID, fullName: "Врач Тест", role: "doctor" },
+				tx,
+			}),
+		);
+		ownerToken = ownerSession.staffToken;
+		doctorToken = doctorSession.staffToken;
 
-		app = Fastify({ logger: false });
-		app.addHook("onRequest", async (request) => {
-			getRequestIdentity(request);
-		});
+		app = createTenantTestApp();
 		await registerSettingsRoutes(app);
 		await app.ready();
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache();
 		await app.close();
+		await purgeFixtureOrganizations([ORG_ID]);
 		for (const [key, value] of Object.entries(savedEnv)) {
 			if (value === undefined) delete process.env[key];
 			else process.env[key] = value;

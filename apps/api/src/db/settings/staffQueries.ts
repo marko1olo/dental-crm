@@ -25,6 +25,24 @@ import type {
 } from "./types.js";
 import { useInMemory } from "./types.js";
 
+export class StaffDuplicateConflictError extends Error {
+	readonly statusCode = 409;
+	readonly code = "StaffDuplicate";
+	readonly duplicateField: "snils" | "inn" | "email" | "phone" | null;
+	readonly conflictingStaffId: string | null;
+
+	constructor(
+		message: string,
+		duplicateField: "snils" | "inn" | "email" | "phone" | null = null,
+		conflictingStaffId: string | null = null,
+	) {
+		super(message);
+		this.name = "StaffDuplicateConflictError";
+		this.duplicateField = duplicateField;
+		this.conflictingStaffId = conflictingStaffId;
+	}
+}
+
 export async function createStaffMemberInDb(
 	organizationId: string,
 	input: CreateStaffMemberInput,
@@ -61,7 +79,11 @@ export async function createStaffMemberInDb(
 		});
 
 		if (duplicate) {
-			throw new Error(duplicate.message);
+			throw new StaffDuplicateConflictError(
+				duplicate.message,
+				duplicate.field,
+				duplicate.conflictingStaffId || null,
+			);
 		}
 
 		const [createdRow] = await tx

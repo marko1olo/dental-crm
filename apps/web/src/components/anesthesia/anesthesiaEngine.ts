@@ -240,9 +240,11 @@ export function formatAnesthesiaPatientMemo(params: AnesthesiaPatientMemoParams)
 	const clinicPhone = hasCustomPhone ? params.clinicPhone.trim() : "";
 	const phoneHeader = clinicPhone ? ` • Тел: ${clinicPhone}` : "";
 	const phoneFooter = clinicPhone ? ` по телефону ${clinicPhone}` : " с клиникой";
-	const patientName = params.patientName.trim() || "Пациент";
-	const doctorName = params.doctorName.trim() || "Лечащий врач-стоматолог";
+	const patientName = params.patientName.trim();
+	const doctorName = params.doctorName.trim();
 	const drugTradeName = params.drugTradeName.trim() || "Артикаин 4%";
+	const patientLine = patientName ? `Пациент: ${patientName}\n` : "";
+	const doctorLine = doctorName ? `Врач: ${doctorName}\n` : "";
 	const targetArea = params.targetArea ? `Область вмешательства: ${params.targetArea}\n` : "";
 	const duration = params.expectedDurationHours || "2–3 часа";
 	const dateStr = params.date || new Date().toLocaleDateString("ru-RU");
@@ -251,9 +253,7 @@ export function formatAnesthesiaPatientMemo(params: AnesthesiaPatientMemoParams)
 ${clinicName}${phoneHeader}
 Дата: ${dateStr}
 
-Пациент: ${patientName}
-Врач: ${doctorName}
-Препарат: ${drugTradeName} — ${params.carpulesCount} карп.
+${patientLine}${doctorLine}Препарат: ${drugTradeName} — ${params.carpulesCount} карп.
 ${targetArea}Действие анестезии: ориентировочно ${duration}.
 
 Рекомендации:

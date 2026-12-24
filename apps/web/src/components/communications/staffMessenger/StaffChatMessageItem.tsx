@@ -60,10 +60,17 @@ export const StaffChatMessageItem: React.FC<StaffChatMessageItemProps> = ({
 									<span className="text-[9px] px-1 py-0.2 rounded bg-rose-500/20 text-rose-800 dark:text-rose-300 font-bold">Аллергия</span>
 								)}
 							</div>
-							<div className="text-[10px] text-slate-500 dark:text-slate-400">
-								{m.patientAttachment.cabinetNumber && <span>{m.patientAttachment.cabinetNumber} • </span>}
-								Врач: {m.patientAttachment.doctorName || "Не указан"}
-							</div>
+							{(m.patientAttachment.cabinetNumber || m.patientAttachment.doctorName) && (
+								<div className="text-[10px] text-slate-500 dark:text-slate-400">
+									{m.patientAttachment.cabinetNumber && (
+										<span>
+											{m.patientAttachment.cabinetNumber}
+											{m.patientAttachment.doctorName ? " • " : ""}
+										</span>
+									)}
+									{m.patientAttachment.doctorName && `Врач: ${m.patientAttachment.doctorName}`}
+								</div>
+							)}
 						</div>
 					</div>
 					{onOpenPatientCard && m.patientAttachment && (

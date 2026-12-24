@@ -558,7 +558,7 @@ export function usePricelistStudioState({
 				address: clinicAddress || "",
 				phone: clinicPhone || "",
 				license: clinicLicense || "",
-				chiefDoctor: chiefDoctorName || "Главный врач",
+				chiefDoctor: chiefDoctorName || "",
 			},
 			printableItems,
 		);

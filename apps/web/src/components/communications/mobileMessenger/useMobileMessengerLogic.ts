@@ -32,7 +32,7 @@ export function useMobileMessengerLogic({
 		const fromStore = dashboard?.patients?.find((p) => p.id === selectedPatientId);
 		return {
 			id: selectedPatientId,
-			fullName: fromStore?.fullName || fromDialogs?.patientName || "Пациент клиники",
+			fullName: fromStore?.fullName || fromDialogs?.patientName || "",
 			phone: fromStore?.phone || fromDialogs?.patientPhone || "",
 		};
 	}, [selectedPatientId, feed.serverDialogs, dashboard?.patients]);
@@ -80,7 +80,7 @@ export function useMobileMessengerLogic({
 			clinicName: dashboard?.clinicSettings?.profile?.clinicName || "нашу клинику",
 			clinicAddress: dashboard?.clinicSettings?.profile?.address || "",
 			clinicPhone: dashboard?.clinicSettings?.profile?.phone || "",
-			effectiveName: activePatient?.fullName || "Пациент",
+			effectiveName: activePatient?.fullName || "",
 			upcomingAppointment,
 			financialSummary: { formattedDebt: financialSummary?.formattedDebt || "0 ₽" },
 			activeTreatmentPlan,

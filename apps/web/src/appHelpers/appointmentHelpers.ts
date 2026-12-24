@@ -117,9 +117,9 @@ export const toothStateByCode: Record<string, CanonicalToothState> = {
 
 export function patientName(patients: Patient[] | undefined | null, patientId: string | null) {
 	if (!patientId) return "Новый пациент";
-	if (!Array.isArray(patients)) return "Пациент";
+	if (!Array.isArray(patients)) return "";
 	return (
-		patients.find((patient) => patient.id === patientId)?.fullName ?? "Пациент"
+		patients.find((patient) => patient.id === patientId)?.fullName ?? ""
 	);
 }
 

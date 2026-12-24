@@ -1,9 +1,16 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import Fastify, { type FastifyInstance } from "fastify";
+import type { FastifyInstance } from "fastify";
+import { withTenantWriteCtx } from "../../db/rls.js";
+import { organizations, users } from "../../db/schema.js";
 import { registerAuthRoutes } from "../../routes/auth.js";
-import { authTokenSecret } from "../../security/authSecret.js";
-import { signToken } from "../../utils/cryptoHelper.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+} from "../support/fixtureOrganizations.js";
+import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 /**
  * ПРИГЛАШЕНИЕ СОТРУДНИКА МОГЛО ВЫДАТЬ ПРАВА ВЛАДЕЛЬЦА.
@@ -30,38 +37,82 @@ import { signToken } from "../../utils/cryptoHelper.js";
  * разом: администратор с НЕВЕРНОЙ ролью обязан получить 400 (значит, мимо
  * проверки прав он прошёл), а не 403.
  */
+const ORG_ID = fixtureUuid("inviteRoleGuard-org", 1);
+const ROLE_USERS = [
+	{ role: "owner", id: fixtureUuid("inviteRoleGuard-user", 1), fullName: "Владелец Тест" },
+	{ role: "administrator", id: fixtureUuid("inviteRoleGuard-user", 2), fullName: "Администратор Тест" },
+	{ role: "admin", id: fixtureUuid("inviteRoleGuard-user", 3), fullName: "Легаси Админ Тест" },
+	{ role: "manager", id: fixtureUuid("inviteRoleGuard-user", 4), fullName: "Управляющий Тест" },
+	{ role: "doctor", id: fixtureUuid("inviteRoleGuard-user", 5), fullName: "Врач Тест" },
+] as const;
+
 describe("приглашение сотрудника: роль проверяется на сервере", () => {
 	let app: FastifyInstance;
+	const tokensByRole = new Map<string, string>();
 
 	function tokenFor(role: string): string {
-		return signToken(
-			{
-				userId: "11111111-1111-4111-8111-111111111111",
-				role,
-				organizationId: "22222222-2222-4222-8222-222222222222",
-			},
-			authTokenSecret(),
-			60 * 60,
-		);
+		const token = tokensByRole.get(role);
+		if (!token) {
+			throw new Error(`Missing issued session token for role: ${role}`);
+		}
+		return token;
 	}
 
-	async function createInvite(role: string, inviterRole: string) {
+	async function createInvite(
+		role: string,
+		inviterRole: string,
+		email = "novyj.sotrudnik@example.com",
+	) {
 		return app.inject({
 			method: "POST",
 			url: "/api/auth/invites/create",
 			headers: { "x-dente-staff-token": tokenFor(inviterRole) },
-			payload: { email: "novyj.sotrudnik@example.com", role },
+			payload: { email, role },
 		});
 	}
 
 	before(async () => {
-		app = Fastify();
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withTenantWriteCtx(ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: ORG_ID,
+					name: "Клиника Тест Приглашений",
+					clinicMode: "small_clinic",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values(
+					ROLE_USERS.map((u) => ({
+						id: u.id,
+						organizationId: ORG_ID,
+						fullName: u.fullName,
+						role: u.role,
+						isActive: true,
+					})),
+				)
+				.onConflictDoNothing();
+			for (const u of ROLE_USERS) {
+				const issued = await issueStaffSession({
+					organizationId: ORG_ID,
+					user: { id: u.id, fullName: u.fullName, role: u.role },
+					tx,
+				});
+				tokensByRole.set(u.role, issued.staffToken);
+			}
+		});
+
+		app = createTenantTestApp();
 		await registerAuthRoutes(app);
 		await app.ready();
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache();
 		await app.close();
+		await purgeFixtureOrganizations([ORG_ID]);
 	});
 
 	test("роль, которой нет в схеме, не принимается", async () => {
@@ -96,16 +147,15 @@ describe("приглашение сотрудника: роль проверяе
 	});
 
 	test("настоящая должность из схемы принимается проверкой прав и роли", async () => {
-		/*
-		 * Дальше маршрут пишет в базу, и без организации запись не пройдёт —
-		 * поэтому проверяется только то, что ни 403, ни 400 он уже не отдаёт:
-		 * и право приглашать, и сама роль признаны верными.
-		 */
-		const response = await createInvite("doctor", "owner");
-		assert.ok(
-			response.statusCode !== 403 && response.statusCode !== 400,
-			`должность «doctor» из staffRoleSchema отвергнута кодом ${response.statusCode}`,
+		const response = await createInvite("doctor", "owner", "novyj.doctor@example.com");
+		assert.equal(
+			response.statusCode,
+			200,
+			`должность «doctor» из staffRoleSchema отвергнута кодом ${response.statusCode}: ${response.body}`,
 		);
+		const body = response.json<{ ok?: boolean; inviteLink?: string }>();
+		assert.equal(body.ok, true);
+		assert.ok(typeof body.inviteLink === "string" && body.inviteLink.includes("token="));
 	});
 
 	test("администратор клиники имеет право приглашать, а не получает 403", async () => {
@@ -168,10 +218,14 @@ describe("приглашение сотрудника: роль проверяе
 	});
 
 	test("владелец может пригласить с ролью owner (S14-1)", async () => {
-		const response = await createInvite("owner", "owner");
-		assert.ok(
-			response.statusCode !== 403 && response.statusCode !== 400,
-			`владельцу отказано в приглашении владельца (код ${response.statusCode})`,
+		const response = await createInvite("owner", "owner", "novyj.owner@example.com");
+		assert.equal(
+			response.statusCode,
+			200,
+			`владельцу отказано в приглашении владельца (код ${response.statusCode}): ${response.body}`,
 		);
+		const body = response.json<{ ok?: boolean; inviteLink?: string }>();
+		assert.equal(body.ok, true);
+		assert.ok(typeof body.inviteLink === "string" && body.inviteLink.includes("token="));
 	});
 });

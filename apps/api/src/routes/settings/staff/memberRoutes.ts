@@ -18,6 +18,7 @@ import {
 	createStaffMemberInDb,
 	deactivateStaffMemberInDb,
 	getClinicSettingsFromDb,
+	StaffDuplicateConflictError,
 	updateStaffCredentialsInDb,
 	updateStaffMemberProfileInDb,
 	updateStaffWorkingHoursInDb,
@@ -68,6 +69,21 @@ const staffSettingsAuthOptions = {
 	requireStaffToken: true,
 } as const;
 
+function isPgUniqueViolation(err: unknown): boolean {
+	if (typeof err !== "object" || err === null) return false;
+	if ("code" in err && err.code === "23505") return true;
+	if (
+		"cause" in err &&
+		typeof err.cause === "object" &&
+		err.cause !== null &&
+		"code" in err.cause &&
+		err.cause.code === "23505"
+	) {
+		return true;
+	}
+	return false;
+}
+
 export function registerStaffMemberRoutes(app: FastifyInstance): void {
 	defineTenantMutation(app, {
 		method: "POST",
@@ -92,7 +108,32 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 					message: "Назначать роль владельца клиники может только владелец.",
 				};
 			}
-			const created = await createStaffMemberInDb(orgId, input, tx);
+			let created: Awaited<ReturnType<typeof createStaffMemberInDb>>;
+			try {
+				created = await withSavepoint(tx, (spTx) =>
+					createStaffMemberInDb(orgId, input, spTx),
+				);
+			} catch (err: unknown) {
+				if (err instanceof StaffDuplicateConflictError) {
+					reply.code(409);
+					return {
+						error: err.code,
+						reason: "staff_duplicate",
+						...(err.duplicateField ? { field: err.duplicateField } : {}),
+						message: err.message,
+					};
+				}
+				if (isPgUniqueViolation(err)) {
+					reply.code(409);
+					return {
+						error: "StaffDuplicate",
+						reason: "staff_duplicate",
+						message:
+							"Сотрудник не создан: такая почта, телефон или СНИЛС уже указаны у другого сотрудника клиники. Проверьте список персонала и измените данные.",
+					};
+				}
+				throw err;
+			}
 			try {
 				await withSavepoint(tx, (spTx) =>
 					recordAuditEventInDb(

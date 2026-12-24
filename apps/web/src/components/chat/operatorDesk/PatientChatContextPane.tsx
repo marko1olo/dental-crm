@@ -142,7 +142,7 @@ function parsePortalSnapshot(portalPayload: unknown, callsPayload: unknown): Pat
 				id,
 				startsAt,
 				reason: readString(rawAppt, "reason") ?? "Плановый приём",
-				doctorName: (doctorId ? doctorsMap.get(doctorId) : null) ?? "Врач клиники",
+				doctorName: (doctorId ? doctorsMap.get(doctorId) : null) ?? "",
 				status,
 			};
 		}
@@ -343,7 +343,7 @@ export const PatientChatContextPane: React.FC<PatientChatContextPaneProps> = ({
 			return `Здравствуйте! Подскажите, пожалуйста, остались ли вопросы по плану лечения «${snapshot.activePlan.title}»? Подберём удобное время для начала приёма.`;
 		}
 		if (snapshot?.nextVisit) {
-			return `Напоминаем о вашем визите ${formatDateRu(snapshot.nextVisit.startsAt)} к врачу ${snapshot.nextVisit.doctorName}. Подтвердите, пожалуйста, удобно ли это время?`;
+			return `Напоминаем о вашем визите ${formatDateRu(snapshot.nextVisit.startsAt)}${snapshot.nextVisit.doctorName ? ` к врачу ${snapshot.nextVisit.doctorName}` : ""}. Подтвердите, пожалуйста, удобно ли это время?`;
 		}
 		if (
 			autopilotContext?.activeSequence?.sequenceKind === "plan_stage_gap" ||
@@ -475,7 +475,9 @@ export const PatientChatContextPane: React.FC<PatientChatContextPaneProps> = ({
 					{snapshot?.nextVisit ? (
 						<div className="space-y-1">
 							<p className="text-xs font-semibold text-[var(--ink)]">{formatDateRu(snapshot.nextVisit.startsAt)}</p>
-							<p className="text-xs text-[var(--ink-muted)] truncate">{snapshot.nextVisit.doctorName}</p>
+							{snapshot.nextVisit.doctorName && (
+								<p className="text-xs text-[var(--ink-muted)] truncate">{snapshot.nextVisit.doctorName}</p>
+							)}
 							<p className="text-xs text-[var(--ink-muted)] truncate">{snapshot.nextVisit.reason}</p>
 							<DenteButton
 								variant="ghost"
@@ -484,7 +486,7 @@ export const PatientChatContextPane: React.FC<PatientChatContextPaneProps> = ({
 								className="px-0 text-[var(--primary)]"
 								onClick={() =>
 									onInsertTextToComposer(
-										`Напоминаем о записи на приём: ${formatDateRu(snapshot.nextVisit?.startsAt ?? "")} (${snapshot.nextVisit?.doctorName ?? "врач клиники"}).`,
+										`Напоминаем о записи на приём: ${formatDateRu(snapshot.nextVisit?.startsAt ?? "")}${snapshot.nextVisit?.doctorName ? ` (${snapshot.nextVisit.doctorName})` : ""}.`,
 									)
 								}
 							>

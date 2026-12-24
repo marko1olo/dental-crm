@@ -61,6 +61,7 @@ export function buildQuickTemplates({
 	activeTreatmentPlan,
 	sbpPaymentLink,
 }: BuildQuickTemplatesParams): QuickTemplateItem[] {
+	const greeting = effectiveName.trim() ? `Здравствуйте, ${effectiveName.trim()}!` : "Здравствуйте!";
 	return [
 		{
 			id: "appt_reminder",
@@ -70,8 +71,8 @@ export function buildQuickTemplates({
 			intent: "appointment_reminder",
 			buildText: () =>
 				upcomingAppointment
-					? `Здравствуйте, ${effectiveName}! Напоминаем о вашей записи на приём в стоматологию ${clinicName}: ${upcomingAppointment.formattedDate} в ${upcomingAppointment.formattedTime} к врачу ${upcomingAppointment.doctorName || "специалисту"}. Ждём вас!`
-					: `Здравствуйте, ${effectiveName}! Напоминаем о запланированном визите в стоматологическую клинику ${clinicName}. Пожалуйста, сообщите, если вам потребуется скорректировать время приёма.`,
+					? `${greeting} Напоминаем о вашей записи на приём в стоматологию ${clinicName}: ${upcomingAppointment.formattedDate} в ${upcomingAppointment.formattedTime}${upcomingAppointment.doctorName ? ` к врачу ${upcomingAppointment.doctorName}` : ""}. Ждём вас!`
+					: `${greeting} Напоминаем о запланированном визите в стоматологическую клинику ${clinicName}. Пожалуйста, сообщите, если вам потребуется скорректировать время приёма.`,
 		},
 		{
 			id: "treatment_plan",
@@ -81,8 +82,8 @@ export function buildQuickTemplates({
 			intent: "treatment_plan",
 			buildText: () =>
 				activeTreatmentPlan
-					? `Здравствуйте, ${effectiveName}! Ваш план лечения «${activeTreatmentPlan.title}» в клинике ${clinicName} подготовлен доктором. Предварительная стоимость: ${activeTreatmentPlan.totalRub || "по прайсу"} ₽. Если у вас есть вопросы по этапам или срокам, с радостью ответим!`
-					: `Здравствуйте, ${effectiveName}! Доктор клиники ${clinicName} подготовил ваш индивидуальный план лечения. Готовы подробно обсудить этапы и согласовать комфортный график визитов.`,
+					? `${greeting} Ваш план лечения «${activeTreatmentPlan.title}» в клинике ${clinicName} подготовлен доктором. Предварительная стоимость: ${activeTreatmentPlan.totalRub || "по прайсу"} ₽. Если у вас есть вопросы по этапам или срокам, с радостью ответим!`
+					: `${greeting} Доктор клиники ${clinicName} подготовил ваш индивидуальный план лечения. Готовы подробно обсудить этапы и согласовать комфортный график визитов.`,
 		},
 		{
 			id: "sbp_payment",
@@ -92,8 +93,8 @@ export function buildQuickTemplates({
 			intent: "payment_reminder",
 			buildText: () =>
 				financialSummary?.formattedDebt && financialSummary.formattedDebt !== "0 ₽"
-					? `Здравствуйте, ${effectiveName}! Счёт на оплату медицинских услуг в клинике ${clinicName} на сумму ${financialSummary.formattedDebt}. Быстрая оплата через СБП без комиссии: ${sbpPaymentLink || "https://qr.nspk.ru/dente-sbp-pay"}. Электронный кассовый чек будет направлен сразу после оплаты.`
-					: `Здравствуйте, ${effectiveName}! Ссылка для быстрой оплаты услуг через СБП в стоматологии ${clinicName}: ${sbpPaymentLink || "https://qr.nspk.ru/dente-sbp-pay"}. Электронный кассовый чек поступит вам автоматически. Спасибо за доверие!`,
+					? `${greeting} Счёт на оплату медицинских услуг в клинике ${clinicName} на сумму ${financialSummary.formattedDebt}. Быстрая оплата через СБП без комиссии: ${sbpPaymentLink || "https://qr.nspk.ru/dente-sbp-pay"}. Электронный кассовый чек будет направлен сразу после оплаты.`
+					: `${greeting} Ссылка для быстрой оплаты услуг через СБП в стоматологии ${clinicName}: ${sbpPaymentLink || "https://qr.nspk.ru/dente-sbp-pay"}. Электронный кассовый чек поступит вам автоматически. Спасибо за доверие!`,
 		},
 		{
 			id: "surgery_memo",
@@ -102,7 +103,7 @@ export function buildQuickTemplates({
 			category: "clinical",
 			intent: "post_visit_instruction",
 			buildText: () =>
-				`Здравствуйте, ${effectiveName}! Рекомендации после хирургического вмешательства / удаления в клинике ${clinicName}:\n1. Не принимать пищу 2 часа до окончания действия анестезии.\n2. Не полоскать полость рта в первые сутки (сохраняйте кровяной сгусток!).\n3. Исключить горячую пищу, бани, сауны и физические нагрузки на 3–5 дней.\n4. При возникновении вопросов звоните нам в клинику: ${clinicPhone || ""}. До скорой встречи!`,
+				`${greeting} Рекомендации после хирургического вмешательства / удаления в клинике ${clinicName}:\n1. Не принимать пищу 2 часа до окончания действия анестезии.\n2. Не полоскать полость рта в первые сутки (сохраняйте кровяной сгусток!).\n3. Исключить горячую пищу, бани, сауны и физические нагрузки на 3–5 дней.\n4. При возникновении вопросов звоните нам в клинику: ${clinicPhone || ""}. До скорой встречи!`,
 		},
 		{
 			id: "appt_confirm",
@@ -120,7 +121,7 @@ export function buildQuickTemplates({
 							clinicAddress: clinicAddress,
 							treatmentReason: upcomingAppointment.reason,
 						})
-					: `Здравствуйте, ${effectiveName}! Напоминаем о вашей записи в стоматологию ${clinicName}. Пожалуйста, подтвердите визит ответным сообщением ДА.`,
+					: `${greeting} Напоминаем о вашей записи в стоматологию ${clinicName}. Пожалуйста, подтвердите визит ответным сообщением ДА.`,
 		},
 		{
 			id: "appt_confirmed",
@@ -130,8 +131,8 @@ export function buildQuickTemplates({
 			intent: "appointment_confirmation",
 			buildText: () =>
 				upcomingAppointment
-					? `Здравствуйте, ${effectiveName}! Ваша запись на приём подтверждена: ${upcomingAppointment.formattedDate} в ${upcomingAppointment.formattedTime} к врачу ${upcomingAppointment.doctorName || "специалисту"}. Стоматология ${clinicName} (${clinicAddress}). Будем рады вас видеть!`
-					: `Здравствуйте, ${effectiveName}! Ваша запись в стоматологическую клинику ${clinicName} подтверждена. Ждём вас по адресу: ${clinicAddress}.`,
+					? `${greeting} Ваша запись на приём подтверждена: ${upcomingAppointment.formattedDate} в ${upcomingAppointment.formattedTime}${upcomingAppointment.doctorName ? ` к врачу ${upcomingAppointment.doctorName}` : ""}. Стоматология ${clinicName} (${clinicAddress}). Будем рады вас видеть!`
+					: `${greeting} Ваша запись в стоматологическую клинику ${clinicName} подтверждена. Ждём вас по адресу: ${clinicAddress}.`,
 		},
 		{
 			id: "hygiene_memo",
@@ -139,7 +140,7 @@ export function buildQuickTemplates({
 			label: "Памятка: Профгигиена / Air Flow",
 			category: "clinical",
 			buildText: () =>
-				`Здравствуйте, ${effectiveName}! Памятка к процедуре профессиональной гигиены в ${clinicName}:\nПожалуйста, воздержитесь от кофе, крепкого чая, ягод и красящих продуктов за 2 часа до и после чистки. Ждём вас!`,
+				`${greeting} Памятка к процедуре профессиональной гигиены в ${clinicName}:\nПожалуйста, воздержитесь от кофе, крепкого чая, ягод и красящих продуктов за 2 часа до и после чистки. Ждём вас!`,
 		},
 		{
 			id: "ortho_memo",
@@ -147,7 +148,7 @@ export function buildQuickTemplates({
 			label: "Памятка: Ортодонтия / Каппы",
 			category: "clinical",
 			buildText: () =>
-				`Здравствуйте, ${effectiveName}! Напоминание перед визитом к ортодонту в ${clinicName}:\nПожалуйста, обязательно возьмите с собой текущие каппы/элайнеры, защитный кейс и почистите зубы перед приёмом.`,
+				`${greeting} Напоминание перед визитом к ортодонту в ${clinicName}:\nПожалуйста, обязательно возьмите с собой текущие каппы/элайнеры, защитный кейс и почистите зубы перед приёмом.`,
 		},
 		{
 			id: "therapy_memo",
@@ -155,7 +156,7 @@ export function buildQuickTemplates({
 			label: "Памятка: Лечение кариеса",
 			category: "clinical",
 			buildText: () =>
-				`Здравствуйте, ${effectiveName}! Рекомендуем легко перекусить за 1 час до лечения кариеса, так как после местной анестезии прием пищи будет ограничен на 2 часа. До встречи в ${clinicName}!`,
+				`${greeting} Рекомендуем легко перекусить за 1 час до лечения кариеса, так как после местной анестезии прием пищи будет ограничен на 2 часа. До встречи в ${clinicName}!`,
 		},
 		{
 			id: "debt_reminder",
@@ -163,7 +164,7 @@ export function buildQuickTemplates({
 			label: "Оплата / Баланс",
 			category: "financial",
 			buildText: () =>
-				`Здравствуйте, ${effectiveName}! Напоминаем, что по вашей карте в клинике ${clinicName} числится остаток к оплате ${financialSummary.formattedDebt}. Оплатить можно в клинике или по безналичному расчету. Спасибо!`,
+				`${greeting} Напоминаем, что по вашей карте в клинике ${clinicName} числится остаток к оплате ${financialSummary.formattedDebt}. Оплатить можно в клинике или по безналичному расчету. Спасибо!`,
 		},
 		{
 			id: "docs_ready",
@@ -171,7 +172,7 @@ export function buildQuickTemplates({
 			label: "Справка для налоговой",
 			category: "administrative",
 			buildText: () =>
-				`Здравствуйте, ${effectiveName}! Ваша справка для налогового вычета (со всеми чеками и лицензией клиники ${clinicName}) готова. Вы можете забрать её на ресепшн или запросить скан в ответном сообщении.`,
+				`${greeting} Ваша справка для налогового вычета (со всеми чеками и лицензией клиники ${clinicName}) готова. Вы можете забрать её на ресепшн или запросить скан в ответном сообщении.`,
 		},
 		{
 			id: "birthday_congrats",
@@ -179,7 +180,7 @@ export function buildQuickTemplates({
 			label: "Поздравление с днем рождения",
 			category: "marketing",
 			buildText: () =>
-				`Здравствуйте, ${effectiveName}! Команда клиники ${clinicName} поздравляет вас с днем рождения! Желаем крепкого здоровья, отличного настроения и сияющей улыбки! В честь праздника дарим вам бонус 1 000 ₽ на любые процедуры или профессиональную гигиену (действует 30 дней). Будем рады видеть вас!`,
+				`${greeting} Команда клиники ${clinicName} поздравляет вас с днем рождения! Желаем крепкого здоровья, отличного настроения и сияющей улыбки! В честь праздника дарим вам бонус 1 000 ₽ на любые процедуры или профессиональную гигиену (действует 30 дней). Будем рады видеть вас!`,
 		},
 		{
 			id: "hygiene_recall_6m",
@@ -187,7 +188,7 @@ export function buildQuickTemplates({
 			label: "Профгигиена / Осмотр (6 мес)",
 			category: "clinical",
 			buildText: () =>
-				`Здравствуйте, ${effectiveName}! Напоминаем, что подошел срок планового осмотра и профессиональной гигиены в клинике ${clinicName}. Стоматологи рекомендуют проходить профосмотр каждые полгода, чтобы сохранить здоровье зубов и свежесть дыхания. Будем рады подобрать для вас удобное время!`,
+				`${greeting} Напоминаем, что подошел срок планового осмотра и профессиональной гигиены в клинике ${clinicName}. Стоматологи рекомендуют проходить профосмотр каждые полгода, чтобы сохранить здоровье зубов и свежесть дыхания. Будем рады подобрать для вас удобное время!`,
 		},
 		{
 			id: "anesthesia_memo",
@@ -195,7 +196,7 @@ export function buildQuickTemplates({
 			label: "Памятка после анестезии",
 			category: "clinical",
 			buildText: () =>
-				`Здравствуйте, ${effectiveName}! Памятка после местной анестезии в клинике ${clinicName}:\nПожалуйста, воздержитесь от приема горячей и твердой пищи до полного восстановления чувствительности (1.5–2 часа), чтобы избежать случайного прикусывания губы, щеки или языка. При любых вопросах мы на связи!`,
+				`${greeting} Памятка после местной анестезии в клинике ${clinicName}:\nПожалуйста, воздержитесь от приема горячей и твердой пищи до полного восстановления чувствительности (1.5–2 часа), чтобы избежать случайного прикусывания губы, щеки или языка. При любых вопросах мы на связи!`,
 		},
 		{
 			id: "crown_ztl_ready",
@@ -203,7 +204,7 @@ export function buildQuickTemplates({
 			label: "Готовность коронки в ЗТЛ",
 			category: "orthopedic",
 			buildText: () =>
-				`Здравствуйте, ${effectiveName}! Ваша ортопедическая конструкция (коронка/протез) поступила из зуботехнической лаборатории (ЗТЛ) и готова к примерке и постоянной фиксации в клинике ${clinicName}. Ждем вас на приём!`,
+				`${greeting} Ваша ортопедическая конструкция (коронка/протез) поступила из зуботехнической лаборатории (ЗТЛ) и готова к примерке и постоянной фиксации в клинике ${clinicName}. Ждем вас на приём!`,
 		},
 		{
 			id: "address_parking",
@@ -211,7 +212,7 @@ export function buildQuickTemplates({
 			label: "Схема проезда",
 			category: "navigation",
 			buildText: () =>
-				`Здравствуйте, ${effectiveName}! Схема проезда в клинику ${clinicName}:\nАдрес: ${clinicAddress}.\nПарковка: Бесплатная гостевая парковка со стороны главного входа (шлагбаум открывается по звонку на ресепшн: ${clinicPhone || ""}).\nНавигатор: https://yandex.ru/maps/?text=${encodeURIComponent(`${clinicName} ${clinicAddress}`)}\nБудем рады вас видеть!`,
+				`${greeting} Схема проезда в клинику ${clinicName}:\nАдрес: ${clinicAddress}.\nПарковка: Бесплатная гостевая парковка со стороны главного входа (шлагбаум открывается по звонку на ресепшн: ${clinicPhone || ""}).\nНавигатор: https://yandex.ru/maps/?text=${encodeURIComponent(`${clinicName} ${clinicAddress}`)}\nБудем рады вас видеть!`,
 		},
 	];
 }

@@ -50,7 +50,7 @@ describe("Wave 54: Pure Function formatAnesthesiaPatientMemo", () => {
 		assert.equal(emojiRegex.test(memo), false, "Memo must not contain cartoon emojis");
 	});
 
-	it("falls back to robust clinical defaults when optional parameters are omitted", () => {
+	it("omits empty patient and doctor lines without inventing phantom actors", () => {
 		const memo = formatAnesthesiaPatientMemo({
 			clinicName: "",
 			clinicPhone: "",
@@ -63,8 +63,11 @@ describe("Wave 54: Pure Function formatAnesthesiaPatientMemo", () => {
 
 		assert.ok(memo.includes("Стоматологическая клиника DENTE"));
 		assert.ok(!memo.includes("+7 (495) 123-45-67"));
-		assert.ok(memo.includes("Пациент"));
-		assert.ok(memo.includes("Лечащий врач-стоматолог"));
+		assert.ok(!memo.includes("Пациент:"));
+		assert.ok(!memo.includes("Врач:"));
+		assert.ok(!memo.includes("Лечащий врач"));
+		assert.ok(memo.includes("Артикаин"));
+		assert.ok(memo.includes("зуб 21"));
 		assert.ok(memo.includes("2–3 часа"));
 	});
 });

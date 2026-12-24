@@ -50,7 +50,7 @@ export function executeBookAppointmentFromChat(
 
 	const slotInfo = {
 		patientId: patient.id || null,
-		patientName: patient.fullName || (patient.phone ? `Пациент ${patient.phone}` : "Пациент"),
+		patientName: patient.fullName || patient.phone || "",
 		patientPhone: patient.phone || "",
 		doctorUserId: defaultDoctorId || null,
 		chairId: defaultChairId || null,
@@ -91,5 +91,5 @@ export function executeBookAppointmentFromChat(
 	});
 
 	useUiSurfaceStore.getState().openDrawer("quick_booking");
-	showToast(`Запись на приём: ${slotInfo.patientName}`, "info");
+	showToast(slotInfo.patientName ? `Запись на приём: ${slotInfo.patientName}` : "Запись на приём", "info");
 }

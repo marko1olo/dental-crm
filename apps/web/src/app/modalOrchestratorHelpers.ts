@@ -339,7 +339,7 @@ export function buildDoctorPayrollDetailProps(detail: DoctorPayrollPayload | und
 				id: v.visitId || `srv-${idx}`,
 				orderNumber: v.orderNumber || `ОРТ-${idx + 100}`,
 				dateIso: v.closedAt?.slice(0, 10) || getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
-				patientName: v.patientName || "Пациент",
+				patientName: v.patientName || "",
 				medicalCardNumber: v.patientCardNumber || "Карта пациента",
 				serviceNameRu: v.serviceName || "Стоматологическая услуга",
 				category: normalizePayrollCategory(v.serviceCategory),

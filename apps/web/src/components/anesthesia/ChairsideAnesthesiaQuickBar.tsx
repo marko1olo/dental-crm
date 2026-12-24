@@ -220,8 +220,8 @@ export function ChairsideAnesthesiaQuickBar(props: ChairsideAnesthesiaQuickBarPr
 		const memo = formatAnesthesiaPatientMemo({
 			clinicName: "Стоматологическая клиника DENTE",
 			clinicPhone: "",
-			patientName: "Пациент",
-			doctorName: "Лечащий врач",
+			patientName: "",
+			doctorName: "",
 			drugTradeName: name,
 			carpulesCount,
 			targetArea: props.targetToothNumberFdi ? `зуб ${props.targetToothNumberFdi}` : "область вмешательства",
