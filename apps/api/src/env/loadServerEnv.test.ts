@@ -121,8 +121,17 @@ describe("loadAdditionalServerEnv", () => {
 	});
 
 	test("ignores missing files without erroring", () => {
+		const beforeLoaded = getLoadedServerEnvFiles();
+		const missingPrimary = path.join(TEST_DIR, "nonexistent-primary.env");
+		const missingExtra = path.join(TEST_DIR, "nonexistent-extra.env");
+		process.env.DENTAL_ENV_FILE = missingPrimary;
+		process.env.DENTAL_EXTRA_ENV_FILES = missingExtra;
+
 		const loaded = loadAdditionalServerEnv();
-		assert.strictEqual(Array.isArray(loaded), true);
+		assert.deepStrictEqual(loaded, beforeLoaded);
+		assert.strictEqual(loaded.includes(path.resolve(missingPrimary)), false);
+		assert.strictEqual(loaded.includes(path.resolve(missingExtra)), false);
+		assert.strictEqual(process.env.TEST_VAR, undefined);
 	});
 
 	test("handles read errors gracefully without throwing and logs warning", () => {

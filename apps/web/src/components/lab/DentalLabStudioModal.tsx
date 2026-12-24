@@ -52,7 +52,7 @@ export interface DentalLabStudioModalProps {
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const DentalLabStudioModal: React.FC<DentalLabStudioModalProps> = (props) => {
-	const { isOpen, onClose, initialToothFdi = "16", currentToothNumber } = props;
+	const { isOpen, onClose, initialToothFdi, currentToothNumber } = props;
 	const state = useDentalLabStudioState({ ...props, initialToothFdi });
 	const [cadStreamPreviewUrl, setCadStreamPreviewUrl] = React.useState<string | null>(null);
 	const [cadStreamPreviewTitle, setCadStreamPreviewTitle] = React.useState<string | null>(null);

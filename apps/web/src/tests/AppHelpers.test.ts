@@ -80,15 +80,19 @@ describe("classifyBrowserImagingFileName", () => {
 
 describe("assertSpeechChunkDbStores", () => {
 	it("does not throw when all required stores are present", () => {
+		const checkedStores: string[] = [];
+		const requiredSet = new Set<string>(requiredSpeechChunkDbStoreNames);
 		const mockDb = {
 			objectStoreNames: {
-				contains: (storeName: string) =>
-					// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-					requiredSpeechChunkDbStoreNames.includes(storeName as any),
+				contains: (storeName: string) => {
+					checkedStores.push(storeName);
+					return requiredSet.has(storeName);
+				},
 			},
-		} as unknown as IDBDatabase;
+		} as IDBDatabase;
 
-		assert.doesNotThrow(() => assertSpeechChunkDbStores(mockDb));
+		assert.strictEqual(assertSpeechChunkDbStores(mockDb), undefined);
+		assert.deepStrictEqual(checkedStores, [...requiredSpeechChunkDbStoreNames]);
 	});
 
 	it("throws an error when one required store is missing", () => {

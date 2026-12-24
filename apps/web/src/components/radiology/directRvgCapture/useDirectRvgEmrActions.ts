@@ -129,8 +129,10 @@ export function useDirectRvgEmrActions({
 
 			// Automatically bind RVG scan finding to active visit diary & reactive FDI tooth formula
 			try {
-				const primaryToothCode = selectedTeeth[0] || initialToothFdi || "16";
-				const rvgDiaryStatement = `[Прицельный снимок] Зуб #${selectedTeeth.join(", ")}: доза ${calculatedDoseMicrosv} мкЗв. ${clinicalNotes}`;
+				const primaryToothCode = selectedTeeth[0] || initialToothFdi || "";
+				const rvgDiaryStatement = selectedTeeth.length > 0
+					? `[Прицельный снимок] Зуб #${selectedTeeth.join(", ")}: доза ${calculatedDoseMicrosv} мкЗв. ${clinicalNotes}`
+					: `[Прицельный снимок]: доза ${calculatedDoseMicrosv} мкЗв. ${clinicalNotes}`;
 
 				useVisitStore.getState().setVisitNoteForm((prev) => {
 					const current = prev.objectiveStatus || "";
@@ -168,7 +170,7 @@ export function useDirectRvgEmrActions({
 			try {
 				emitClinicEvent("radiology:rvg-scan-saved", {
 							study: studyRecord,
-							toothFdi: selectedTeeth[0] || initialToothFdi || "16",
+							toothFdi: selectedTeeth[0] || initialToothFdi || "",
 							teethFdi: selectedTeeth,
 						});
 			} catch (scanEventErr) {

@@ -45,7 +45,7 @@ export { parseChairsideAnesthetic, type ChairsidePresetAnesthetic };
 
 export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) => {
   const {
-    initialOpen = true, initialDocked = false, initialCompact = false, activeTooth,
+    initialOpen = true, initialDocked = false, initialCompact = false, initialMinimized = false, activeTooth,
     patientName, patientAllergies = [], onClose, onApplyToothState,
     onUpdateToothStatus, onApplyServices, onAddBillingItem, onApplySoapNotes,
     onApplySoapDiary, onDisposeCarpule, onPrintInformedConsent, onApplyAll, className = "",
@@ -58,7 +58,7 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
 
   const [isOpen, setIsOpen] = useState(initialOpen);
   const [isDocked, setIsDocked] = useState(initialDocked);
-  const [isMinimized, setIsMinimized] = useState(false);
+  const [isMinimized, setIsMinimized] = useState(initialMinimized);
   const [isDrawerOpen, setIsDrawerOpen] = useState(!initialCompact);
   const [promptInput, setPromptInput] = useState("");
   const [activePresetIndex, setActivePresetIndex] = useState<number | null>(initialPresetIndex ?? null);

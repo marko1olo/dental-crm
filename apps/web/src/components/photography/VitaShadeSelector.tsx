@@ -8,7 +8,6 @@ import {
 	getVitaShadeByCode,
 } from './vitaShadesCatalog';
 import { getStratificationPreset } from '../lab/labShadesData';
-import { DEFAULT_VITA_A1_SHADE, DEFAULT_VITA_A2_SHADE } from './vita/vitaClassical';
 import { VitaStratificationPanel } from './VitaStratificationPanel';
 import { VitaShadeSwatches } from './VitaShadeSwatches';
 import { showToast } from '../GlobalToast';
@@ -61,13 +60,19 @@ export function transferVitaShadeToLab({
 		localStorage.setItem("dente_active_lab_shade_preset", JSON.stringify(payload));
 	}
 	emitClinicEvent("lab:apply-shade", payload);
-	showToast(`Оттенок VITA ${afterShadeCode} передан в заказ ЗТЛ`, "success", 3000);
+	showToast(
+		afterShadeCode
+			? `Оттенок VITA ${afterShadeCode} передан в заказ ЗТЛ`
+			: "Оттенок VITA передан в заказ ЗТЛ",
+		"success",
+		3000,
+	);
 	return payload;
 }
 
 export const VitaShadeSelector: React.FC<VitaShadeSelectorProps> = ({
-	beforeShadeCode = 'A3',
-	afterShadeCode = 'A1',
+	beforeShadeCode = '',
+	afterShadeCode = '',
 	onBeforeShadeChange,
 	onAfterShadeChange,
 	compact = false,
@@ -81,12 +86,25 @@ export const VitaShadeSelector: React.FC<VitaShadeSelectorProps> = ({
 	const [searchQuery, setSearchQuery] = useState('');
 	const [showStrat, setShowStrat] = useState(false);
 
-	const [localBeforeStrat, setLocalBeforeStrat] = useState<VitaStratificationState>(() => beforeStratification || { ...getStratificationPreset(beforeShadeCode, 'natural'), stump: '' });
-	const [localAfterStrat, setLocalAfterStrat] = useState<VitaStratificationState>(() => afterStratification || { ...getStratificationPreset(afterShadeCode, 'natural'), stump: '' });
+	const [localBeforeStrat, setLocalBeforeStrat] = useState<VitaStratificationState>(() =>
+		beforeStratification ||
+		(beforeShadeCode
+			? { ...getStratificationPreset(beforeShadeCode, 'natural'), stump: '' }
+			: { cervical: '', body: '', incisal: '', stump: '' }),
+	);
+	const [localAfterStrat, setLocalAfterStrat] = useState<VitaStratificationState>(() =>
+		afterStratification ||
+		(afterShadeCode
+			? { ...getStratificationPreset(afterShadeCode, 'natural'), stump: '' }
+			: { cervical: '', body: '', incisal: '', stump: '' }),
+	);
 
-	const currentBefore = useMemo(() => getVitaShadeByCode(beforeShadeCode) || DEFAULT_VITA_A2_SHADE, [beforeShadeCode]);
-	const currentAfter = useMemo(() => getVitaShadeByCode(afterShadeCode) || DEFAULT_VITA_A1_SHADE, [afterShadeCode]);
-	const delta = useMemo(() => calculateShadeDelta(currentBefore, currentAfter), [currentBefore, currentAfter]);
+	const currentBefore = useMemo(() => (beforeShadeCode ? getVitaShadeByCode(beforeShadeCode) ?? null : null), [beforeShadeCode]);
+	const currentAfter = useMemo(() => (afterShadeCode ? getVitaShadeByCode(afterShadeCode) ?? null : null), [afterShadeCode]);
+	const delta = useMemo(
+		() => (currentBefore && currentAfter ? calculateShadeDelta(currentBefore, currentAfter) : null),
+		[currentBefore, currentAfter],
+	);
 
 	const shades = activeSystem === 'classical' ? VITA_CLASSICAL_SHADES : VITA_3D_MASTER_SHADES;
 	const selectedCode = activeTarget === 'before' ? beforeShadeCode : afterShadeCode;
@@ -116,10 +134,10 @@ export const VitaShadeSelector: React.FC<VitaShadeSelectorProps> = ({
 		<div className="vita-shade-selector-root" style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }}>
 			<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
 				<div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-					<DenteButton type="button" variant="secondary" size="sm" className={`photo-touch-btn min-w-[44px] text-xs ${activeTarget === 'before' ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold' : ''}`} onClick={() => setActiveTarget('before')}>До: {beforeShadeCode}</DenteButton>
+					<DenteButton type="button" variant="secondary" size="sm" className={`photo-touch-btn min-w-[44px] text-xs ${activeTarget === 'before' ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold' : ''}`} onClick={() => setActiveTarget('before')}>До: {beforeShadeCode || '—'}</DenteButton>
 					<ArrowRight size={14} />
-					<DenteButton type="button" variant="secondary" size="sm" className={`photo-touch-btn min-w-[44px] text-xs ${activeTarget === 'after' ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold' : ''}`} onClick={() => setActiveTarget('after')}>После: {afterShadeCode}</DenteButton>
-					<span style={{ fontSize: '11px', padding: '2px 6px', borderRadius: '4px', background: 'var(--surface, #f1f5f9)', fontWeight: 700 }}>ΔE: {delta.deltaE00.toFixed(1)}</span>
+					<DenteButton type="button" variant="secondary" size="sm" className={`photo-touch-btn min-w-[44px] text-xs ${activeTarget === 'after' ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold' : ''}`} onClick={() => setActiveTarget('after')}>После: {afterShadeCode || '—'}</DenteButton>
+					<span style={{ fontSize: '11px', padding: '2px 6px', borderRadius: '4px', background: 'var(--surface, #f1f5f9)', fontWeight: 700 }}>ΔE: {delta ? delta.deltaE00.toFixed(1) : '—'}</span>
 				</div>
 				<div style={{ display: 'flex', gap: '4px' }}>
 					<DenteButton type="button" variant="secondary" size="sm" className={`photo-touch-btn min-w-[44px] text-xs ${activeSystem === 'classical' ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold' : ''}`} onClick={() => setActiveSystem('classical')}>Classical</DenteButton>

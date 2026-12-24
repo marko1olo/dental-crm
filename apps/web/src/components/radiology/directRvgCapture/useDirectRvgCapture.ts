@@ -43,7 +43,7 @@ export function useDirectRvgCapture(props: DirectRvgCaptureModalProps) {
 		patientName = "Пациент",
 		patientCardNumber = "",
 		doctorName = "",
-		initialToothFdi = "16",
+		initialToothFdi = "",
 		initialImageUrl,
 		onSaveToEmr,
 		onSendToLab,
@@ -57,13 +57,14 @@ export function useDirectRvgCapture(props: DirectRvgCaptureModalProps) {
 	const visitStoreActiveTooth = useVisitStore((s) => s.activeToothNumber);
 	const storeActiveTooth = appStoreActiveTooth ?? visitStoreActiveTooth;
 	const effectiveInitialTooth = useMemo(() => {
-		if (initialToothFdi && initialToothFdi !== "16" && initialToothFdi !== "all") {
-			return String(initialToothFdi);
+		const trimmedInitial = initialToothFdi ? String(initialToothFdi).trim() : "";
+		if (trimmedInitial && trimmedInitial !== "all") {
+			return trimmedInitial;
 		}
 		if (storeActiveTooth) {
 			return String(storeActiveTooth);
 		}
-		return initialToothFdi || "16";
+		return "";
 	}, [initialToothFdi, storeActiveTooth]);
 
 	// 1-Click Anatomical & Patient Category Presets (Mandate 8e: Doctor Autonomy)
@@ -72,7 +73,9 @@ export function useDirectRvgCapture(props: DirectRvgCaptureModalProps) {
 	const [exposureSec, setExposureSec] = useState<number>(0.08);
 
 	// Tooth & Projection
-	const [selectedTeeth, setSelectedTeeth] = useState<string[]>([effectiveInitialTooth]);
+	const [selectedTeeth, setSelectedTeeth] = useState<string[]>(() =>
+		effectiveInitialTooth ? [effectiveInitialTooth] : [],
+	);
 	const [isAnalyzingAi, setIsAnalyzingAi] = useState<boolean>(false);
 
 	const handleTriggerAiAnalysis = async () => {
@@ -97,8 +100,9 @@ export function useDirectRvgCapture(props: DirectRvgCaptureModalProps) {
 			}
 			const data = parsedData.data;
 
-			const conclusionText = data.summary?.trim() || data.report?.trim() || `Зуб #${primaryTooth}: визуальный разбор выполнен.`;
-			const aiSummary = `[Визуальное описание]: Зуб #${primaryTooth}. ${conclusionText}`;
+			const toothPrefix = primaryTooth ? `Зуб #${primaryTooth}` : "Прицельный снимок";
+			const conclusionText = data.summary?.trim() || data.report?.trim() || `${toothPrefix}: визуальный разбор выполнен.`;
+			const aiSummary = `[Визуальное описание]: ${toothPrefix}. ${conclusionText}`;
 			setClinicalNotes((prev) => (prev.trim() ? `${prev.trim()}\n${aiSummary}` : aiSummary));
 			showToast("Анализ снимка выполнен", "success");
 		} catch (err: unknown) {
@@ -167,8 +171,8 @@ export function useDirectRvgCapture(props: DirectRvgCaptureModalProps) {
 		return Number((65 * 7.0 * exposureSec * 0.0825 * zoneMult * ageMult).toFixed(1));
 	}, [exposureSec, anatomicalZone, patientCategory]);
 
-	const primaryTooth = selectedTeeth[0] || "16";
-	const primaryToothName = FDI_TOOTH_NAMES[primaryTooth] || `Зуб ${primaryTooth}`;
+	const primaryTooth = selectedTeeth[0] || "";
+	const primaryToothName = primaryTooth ? (FDI_TOOTH_NAMES[primaryTooth] || `Зуб ${primaryTooth}`) : "Зуб не указан";
 	const calibratedPixelSpacingMm = useMemo(() => {
 		if (!sensorAcq.selectedSensorModel || sensorAcq.selectedSensorModel === "none" || sensorAcq.sensorStatus === "not_detected") {
 			return undefined;

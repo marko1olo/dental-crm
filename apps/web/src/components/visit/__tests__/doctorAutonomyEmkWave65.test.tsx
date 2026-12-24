@@ -144,14 +144,16 @@ describe("Mandate 8e & 8n: Doctor EMK & Visit Diary Autonomy Enforcement", () =>
 
 	it("4. resolveProtocolFromTemplate resolves authentic clinical template with norm defaults", () => {
 		const firstTemplate = STOMX_ALL_448_TEMPLATES_INDEX[0];
-		assert.equal(firstTemplate !== undefined, true);
-		if (firstTemplate) {
-			const protocol = resolveProtocolFromTemplate(firstTemplate);
-			assert.equal(typeof protocol.name, "string");
-			assert.equal(protocol.name.length > 0, true);
-			assert.equal(typeof protocol.complaint, "string");
-			assert.equal(typeof protocol.treatmentProtocol, "string");
-		}
+		assert.ok(firstTemplate, "Expected at least one template in STOMX_ALL_448_TEMPLATES_INDEX");
+		const protocol = resolveProtocolFromTemplate(firstTemplate);
+		assert.equal(protocol.id, `stomx_${firstTemplate.id}`);
+		assert.equal(protocol.name, firstTemplate.name);
+		assert.match(protocol.treatmentProtocol, /[а-яА-ЯёЁ]/);
+		assert.strictEqual(
+			resolveProtocolFromTemplate(firstTemplate),
+			protocol,
+			"Subsequent lookup must return the cached protocol instance",
+		);
 	});
 
 	it("5. Zero cartoon emojis in rendered clinical print documents", () => {

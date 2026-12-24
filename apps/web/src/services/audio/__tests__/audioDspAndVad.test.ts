@@ -290,10 +290,26 @@ describe("audioWorkletLoader: Utilities", () => {
 	});
 
 	it("getResamplingAudioWorkletBlobUrl and revokeResamplingAudioWorkletBlobUrl handle lifecycle safely", () => {
-		const blobUrl = getResamplingAudioWorkletBlobUrl();
-		assert.strictEqual(blobUrl.length >= 0, true);
 		revokeResamplingAudioWorkletBlobUrl();
-		const refreshedBlobUrl = getResamplingAudioWorkletBlobUrl();
-		assert.strictEqual(refreshedBlobUrl.length >= 0, true);
+		try {
+			const blobUrl = getResamplingAudioWorkletBlobUrl();
+			assert.match(blobUrl, /^blob:/, "Must create a real Blob URL for the worklet source");
+			assert.strictEqual(
+				getResamplingAudioWorkletBlobUrl(),
+				blobUrl,
+				"Must return cached Blob URL before revoke",
+			);
+
+			revokeResamplingAudioWorkletBlobUrl();
+			const refreshedBlobUrl = getResamplingAudioWorkletBlobUrl();
+			assert.match(refreshedBlobUrl, /^blob:/, "Must mint a new Blob URL after revoke");
+			assert.notStrictEqual(
+				refreshedBlobUrl,
+				blobUrl,
+				"Revoked Blob URL must be cleared so subsequent call allocates a fresh URL",
+			);
+		} finally {
+			revokeResamplingAudioWorkletBlobUrl();
+		}
 	});
 });

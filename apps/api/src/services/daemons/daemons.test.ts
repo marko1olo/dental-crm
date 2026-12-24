@@ -215,7 +215,12 @@ describe("Background Daemons & Scheduler Architecture", () => {
 				targetDate: new Date("2026-09-01T21:00:00Z"),
 			});
 
-			assert.equal(Array.isArray(alerts), true);
+			assert.deepEqual(
+				alerts.filter((a) => a.organizationId !== TEST_ORG_ID),
+				[],
+				"EMR Savior must strictly isolate alerts to requested organizationId",
+			);
+			assert.equal(alerts.length, 0, "Empty synthetic tenant without visits must produce zero EMR drafts");
 		});
 	});
 
@@ -224,18 +229,29 @@ describe("Background Daemons & Scheduler Architecture", () => {
 	// =========================================================================
 	describe("3. Retention Hunter & Smart Gap-Filler", () => {
 		it("runWeeklyRetentionScan executes and returns retention metrics structure", async () => {
+			const scanNow = new Date("2026-09-01T22:00:00Z");
 			const summaries = await runWeeklyRetentionScan({
 				organizationId: TEST_ORG_ID,
-				now: new Date("2026-09-01T22:00:00Z"),
+				now: scanNow,
 			});
 
-			assert.equal(Array.isArray(summaries), true);
-			for (const s of summaries) {
-				assert.equal(typeof s.totalAbandonedPatientsCount, "number");
-				assert.equal(typeof s.totalEstimatedLostRevenueRub, "number");
-				assert.equal(Boolean(s.funnels), true);
-				assert.equal(typeof s.funnels.implantsWithoutCrownCount, "number");
-			}
+			assert.equal(summaries.length, 1, "Scoped organization scan must return exactly 1 summary");
+			const summary = summaries[0];
+			assert.ok(summary, "Expected tenant retention summary");
+			assert.equal(summary.organizationId, TEST_ORG_ID);
+			assert.equal(summary.id, `retention_summary_${TEST_ORG_ID}_${summary.scanDate}`);
+			assert.equal(summary.createdAt, scanNow.toISOString());
+			assert.equal(
+				summary.funnels.implantsWithoutCrownCount +
+					summary.funnels.endoWithoutRestorationCount +
+					summary.funnels.hygieneRecallCount,
+				summary.totalAbandonedPatientsCount,
+				"Funnel counts must sum to totalAbandonedPatientsCount",
+			);
+			assert.equal(
+				summary.totalEstimatedLostRevenueRub,
+				summary.totalEstimatedLostRevenueKopecks / 100,
+			);
 		});
 
 		it("triggerSmartGapFiller handles non-existent appointment gracefully", async () => {
@@ -331,14 +347,25 @@ describe("Background Daemons & Scheduler Architecture", () => {
 				liveScan: false,
 			});
 
-			assert.equal(Boolean(aggregate), true);
-			assert.equal(Array.isArray(aggregate.somaticAlerts), true);
-			assert.equal(Array.isArray(aggregate.ztlAlerts), true);
-			assert.equal(Array.isArray(aggregate.emrSaviorDrafts), true);
-			assert.equal(Array.isArray(aggregate.retentionSummaries), true);
-			assert.equal(Array.isArray(aggregate.sanpinAndInventoryDigests), true);
-			assert.equal(typeof aggregate.totalAlertsCount, "number");
-			assert.equal(typeof aggregate.scannedAt, "string");
+			const expectedTotal =
+				aggregate.somaticAlerts.length +
+				aggregate.ztlAlerts.length +
+				aggregate.emrSaviorDrafts.length +
+				aggregate.retentionSummaries.reduce((acc, r) => acc + r.topPriorityPatients.length, 0) +
+				aggregate.sanpinAndInventoryDigests.reduce(
+					(acc, d) => acc + d.sanpinAlerts.length + d.inventoryDiscrepancyAlerts.length,
+					0,
+				);
+			assert.equal(aggregate.totalAlertsCount, expectedTotal);
+			assert.equal(Number.isNaN(Date.parse(aggregate.scannedAt)), false);
+			assert.deepEqual(
+				aggregate.ztlAlerts.filter((a) => a.organizationId !== TEST_ORG_ID),
+				[],
+			);
+			assert.deepEqual(
+				aggregate.emrSaviorDrafts.filter((a) => a.organizationId !== TEST_ORG_ID),
+				[],
+			);
 		});
 	});
 

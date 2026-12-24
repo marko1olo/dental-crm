@@ -237,12 +237,39 @@ describe("CBCT Oblique MPR Rotation, Sub-Voxel Trilinear & Interactive Navigatio
 				2.0,
 			);
 
-			assert.ok(resliced.axial);
-			assert.ok(resliced.coronal);
-			assert.ok(resliced.sagittal);
-			assert.equal(resliced.axial.data.length > 0, true);
-			assert.equal(resliced.coronal.data.length > 0, true);
-			assert.equal(resliced.sagittal.data.length > 0, true);
+			const expectedCoronalHeight = Math.round(
+				(testVolume.dimensions.depth * testVolume.spacingMm.z) / testVolume.spacingMm.x,
+			);
+			const expectedSagittalHeight = Math.round(
+				(testVolume.dimensions.depth * testVolume.spacingMm.z) / testVolume.spacingMm.y,
+			);
+
+			assert.equal(resliced.axial.metadata.plane, "axial");
+			assert.equal(resliced.axial.metadata.widthPx, testVolume.dimensions.width);
+			assert.equal(resliced.axial.metadata.heightPx, testVolume.dimensions.height);
+			assert.equal(
+				resliced.axial.data.length,
+				testVolume.dimensions.width * testVolume.dimensions.height * 4,
+			);
+			assert.equal(resliced.axial.data[3], 255);
+
+			assert.equal(resliced.coronal.metadata.plane, "coronal");
+			assert.equal(resliced.coronal.metadata.widthPx, testVolume.dimensions.width);
+			assert.equal(resliced.coronal.metadata.heightPx, expectedCoronalHeight);
+			assert.equal(
+				resliced.coronal.data.length,
+				testVolume.dimensions.width * expectedCoronalHeight * 4,
+			);
+			assert.equal(resliced.coronal.data[3], 255);
+
+			assert.equal(resliced.sagittal.metadata.plane, "sagittal");
+			assert.equal(resliced.sagittal.metadata.widthPx, testVolume.dimensions.height);
+			assert.equal(resliced.sagittal.metadata.heightPx, expectedSagittalHeight);
+			assert.equal(
+				resliced.sagittal.data.length,
+				testVolume.dimensions.height * expectedSagittalHeight * 4,
+			);
+			assert.equal(resliced.sagittal.data[3], 255);
 		});
 
 		it("supports Oblique Slab MIP, MinIP, and Average projections without errors", () => {

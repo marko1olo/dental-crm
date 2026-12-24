@@ -238,10 +238,24 @@ describe("Hardware Studio — Экспресс-диагностика Cockpit (�
 
 
 	it("KktLanPrinterService выполняет проверку статуса без неперехваченных исключений", async () => {
-		const status = await KktLanPrinterService.checkDeviceHealth();
-		assert.ok(typeof status.online === "boolean");
-		assert.ok(typeof status.latencyMs === "number");
-		assert.ok(status.checkedAt.length > 0);
+		KktLanPrinterService.resetCircuitBreaker();
+		try {
+			const status = await KktLanPrinterService.checkDeviceHealth({
+				host: "127.0.0.1",
+				port: 19998,
+			});
+			assert.equal(status.online, false);
+			assert.equal(status.paperOk, false);
+			assert.equal(status.coverClosed, false);
+			assert.equal(status.fnPresent, false);
+			assert.equal(status.fnFiscalized, false);
+			assert.equal(status.latencyMs, 0);
+			assert.match(status.error ?? "", /127\.0\.0\.1:19998/);
+			assert.equal(Number.isNaN(Date.parse(status.checkedAt)), false);
+			assert.equal(KktLanPrinterService.getCircuitBreakerTelemetry().consecutiveFailures, 1);
+		} finally {
+			KktLanPrinterService.resetCircuitBreaker();
+		}
 	});
 });
 

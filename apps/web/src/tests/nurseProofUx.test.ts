@@ -255,6 +255,23 @@ describe("NURSE-PROOF & NON-INTRUSIVE CLINICAL UX SUITE («ЗАЩИТА ОТ С�
 
 			const pregnancyAlert = crossCheck.alerts.find((a) => a.id === "pregnancy_high_vaso_warning");
 			assert.ok(pregnancyAlert, "Must flag 1:100k during pregnancy and recommend 1:200k");
+			assert.equal(pregnancyAlert.severity, "warning");
+			assert.equal(pregnancyAlert.recommendedDrugKey, "ultracain_ds");
+			assert.equal(crossCheck.recommendedDrugKey, "ultracain_ds");
+
+			const safeChoice = checkAnesthesiaSomaticContraindications({
+				drugKey: "ultracain_ds",
+				somaticProfile: {
+					hasCardiovascularRisk: false,
+					isPregnantOrLactating: true,
+				},
+			});
+			assert.equal(
+				safeChoice.alerts.some((a) => a.id === "pregnancy_high_vaso_warning"),
+				false,
+			);
+			const preferredAlert = safeChoice.alerts.find((a) => a.id === "pregnancy_preferred_choice");
+			assert.equal(preferredAlert?.severity, "safe");
 		});
 
 		it("should extract somatic risk profile accurately from clinical comorbidities text", () => {

@@ -72,6 +72,7 @@ export interface ChairsideCopilotHUDProps {
   readonly initialOpen?: boolean | undefined;
   readonly initialDocked?: boolean | undefined;
   readonly initialCompact?: boolean | undefined;
+  readonly initialMinimized?: boolean | undefined;
   readonly initialDrawerOpen?: boolean | undefined;
   readonly activeTooth?: number | null | undefined;
   readonly patientId?: string | undefined;

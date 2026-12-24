@@ -13,7 +13,7 @@
  *   collides with strings; `canonicalizeArgs` handles both safely without modifying `packages/shared/**`.
  */
 
-import { sha256Hex } from "@dental/shared";
+import { parseStrictInteger, sha256Hex } from "@dental/shared";
 import { BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
 import type { ToolErrorCode } from "./argumentRepairAndValidator.js";
 
@@ -202,8 +202,11 @@ export function deriveToolIdempotencyKey(runId: string, toolCallId: string): str
 	const part1 = digestHex.slice(0, 8);
 	const part2 = digestHex.slice(8, 12);
 	const part3 = `7${digestHex.slice(13, 16)}`;
-	const variantNibbleRaw = Number.parseInt(digestHex.slice(16, 17), 16);
-	const variantNibble = ((Number.isNaN(variantNibbleRaw) ? 0 : variantNibbleRaw) & 0x3) | 0x8;
+	const variantNibbleRaw = parseStrictInteger(digestHex.slice(16, 17), 16);
+	if (variantNibbleRaw === null) {
+		throw new Error(`Unexpected non-hex SHA-256 variant nibble: ${digestHex.slice(16, 17)}`);
+	}
+	const variantNibble = (variantNibbleRaw & 0x3) | 0x8;
 	const part4 = `${variantNibble.toString(16)}${digestHex.slice(17, 20)}`;
 	const part5 = digestHex.slice(20, 32);
 	return `${part1}-${part2}-${part3}-${part4}-${part5}`;

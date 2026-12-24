@@ -592,20 +592,28 @@ describe("Neon-19 D-13: assertPersistenceModeOnBoot and isStatePersistenceDisabl
 	});
 
 	it("allows DENTAL_STATE_PERSISTENCE=off|memory in test and development, and allows on/unset in production", () => {
-		const allowedEnvs: ReadonlyArray<NodeJS.ProcessEnv> = [
-			{ NODE_ENV: "test", DENTAL_STATE_PERSISTENCE: "off" },
-			{ NODE_ENV: "test", DENTAL_STATE_PERSISTENCE: "memory" },
-			{ NODE_ENV: "development", DENTAL_STATE_PERSISTENCE: "off" },
-			{ NODE_ENV: "development", DENTAL_STATE_PERSISTENCE: "memory" },
-			{ NODE_ENV: "production", DENTAL_STATE_PERSISTENCE: "on" },
-			{ NODE_ENV: "production" },
-			{},
+		const allowedCases: ReadonlyArray<{ env: NodeJS.ProcessEnv; expectDisabled: boolean }> = [
+			{ env: { NODE_ENV: "test", DENTAL_STATE_PERSISTENCE: "off" }, expectDisabled: true },
+			{ env: { NODE_ENV: "test", DENTAL_STATE_PERSISTENCE: "memory" }, expectDisabled: true },
+			{ env: { NODE_ENV: "development", DENTAL_STATE_PERSISTENCE: "off" }, expectDisabled: true },
+			{ env: { NODE_ENV: "development", DENTAL_STATE_PERSISTENCE: "memory" }, expectDisabled: true },
+			{ env: { NODE_ENV: "production", DENTAL_STATE_PERSISTENCE: "on" }, expectDisabled: false },
+			{ env: { NODE_ENV: "production" }, expectDisabled: false },
+			{ env: {}, expectDisabled: false },
 		];
-		for (const env of allowedEnvs) {
-			assert.doesNotThrow(
-				() => assertPersistenceModeOnBoot(env),
+		for (const { env, expectDisabled } of allowedCases) {
+			assert.strictEqual(
+				assertPersistenceModeOnBoot(env),
+				undefined,
 				`Unexpected boot failure for ${JSON.stringify(env)}`,
 			);
+			assert.strictEqual(isStatePersistenceDisabled(env), expectDisabled);
+			if (expectDisabled) {
+				assert.throws(
+					() => assertPersistenceModeOnBoot({ ...env, NODE_ENV: "production" }),
+					/DENTAL_STATE_PERSISTENCE=(off|memory)/,
+				);
+			}
 		}
 	});
 

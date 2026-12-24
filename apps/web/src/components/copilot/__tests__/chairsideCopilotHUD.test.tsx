@@ -6,13 +6,10 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToString } from "react-dom/server";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { ChairsideCopilotHUD } from "../ChairsideCopilotHUD";
 
-const expect = (actual: any) => ({
-  toBe: (expected: any) => {
+const expect = (actual: unknown) => ({
+  toBe: (expected: unknown) => {
     assert.strictEqual(actual, expected);
   },
   toContain: (expected: string) => {
@@ -30,9 +27,6 @@ const expect = (actual: any) => ({
     },
   },
 });
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 describe("ChairsideCopilotHUD Component Tests", () => {
   it("1. renders expanded HUD panel with 1-line header and brand badge", () => {
@@ -81,21 +75,33 @@ describe("ChairsideCopilotHUD Component Tests", () => {
     assert.ok(!html.includes("Зуб 16:"), "Tooth 16 must NOT be hallucinated on empty initialization");
   });
 
-  it("2. renders minimized pill when isMinimized is triggered", () => {
-    // We can test minimized representation
-    const html = renderToString(
-      <div className="chairside-copilot-hud chairside-copilot-hud--floating" data-testid="chairside-copilot-hud-minimized">
-        <button type="button" className="chairside-hud-pill">
-          <div className="chairside-hud-pill-icon" />
-          <span>Копилот у кресла</span>
-          <span className="chairside-hud-pill-badge">Готов</span>
-        </button>
-      </div>
+  it("2. renders minimized pill from real ChairsideCopilotHUD when initialMinimized is true", () => {
+    const floatingHtml = renderToString(
+      <ChairsideCopilotHUD
+        initialOpen={true}
+        initialDocked={false}
+        initialMinimized={true}
+      />
     );
 
-    expect(html).toContain("chairside-copilot-hud-minimized");
-    expect(html).toContain("chairside-hud-pill");
-    expect(html).toContain("Готов");
+    expect(floatingHtml).toContain("chairside-copilot-hud-minimized");
+    expect(floatingHtml).toContain("chairside-copilot-hud--floating");
+    expect(floatingHtml).toContain("btn-chairside-hud-expand");
+    expect(floatingHtml).toContain("chairside-hud-pill");
+    expect(floatingHtml).toContain("Ассистент у кресла");
+    expect(floatingHtml).toContain("Готов");
+    assert.equal(floatingHtml.includes("chairside-hud-panel"), false, "Expanded panel must not render while minimized");
+    assert.equal(floatingHtml.includes("chairside-hud-capsule"), false, "Capsule bar must not render while minimized");
+
+    const dockedHtml = renderToString(
+      <ChairsideCopilotHUD
+        initialOpen={true}
+        initialDocked={true}
+        initialMinimized={true}
+      />
+    );
+    expect(dockedHtml).toContain("chairside-copilot-hud--docked");
+    expect(dockedHtml).toContain("btn-chairside-hud-expand");
   });
 
   it("3. renders Collapsible Thought Stream with 4 clinical ReAct reasoning steps", () => {

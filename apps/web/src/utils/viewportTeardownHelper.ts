@@ -6,6 +6,8 @@
  * when unmounting medical imaging viewports (Cornerstone3D, DICOM RVG, CBCT MPR).
  */
 
+import { clientLogger } from "../services/logging/clientLogger";
+
 export interface TeardownCanvasOptions {
 	readonly loseWebGlContext?: boolean;
 	readonly clear2dContext?: boolean;
@@ -28,9 +30,7 @@ export function teardownViewportCanvases(
 			if (options.loseWebGlContext !== false) {
 				const gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
 				if (gl) {
-					const loseContext = (
-						gl as WebGLRenderingContext | WebGL2RenderingContext
-					).getExtension("WEBGL_lose_context");
+					const loseContext = gl.getExtension("WEBGL_lose_context");
 					if (loseContext) {
 						loseContext.loseContext();
 					}
@@ -44,7 +44,9 @@ export function teardownViewportCanvases(
 				}
 			}
 		} catch (err: unknown) {
-			void String(err);
+			clientLogger.warn("[viewportTeardownHelper] Canvas context release failed during teardown", err, {
+				module: "RadiologyViewport",
+			});
 		}
 
 		// Chromium/Firefox/WebKit releases GPU framebuffer memory immediately when dimensions are zeroed

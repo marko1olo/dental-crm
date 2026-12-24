@@ -157,12 +157,20 @@ export function formatAgentSseEvent(event: AgentHarnessEvent): string {
 	return `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`;
 }
 
+export interface ParseAgentSseEventOptions {
+	readonly onParseError?: ((error: unknown, rawPayload: string) => void) | undefined;
+}
+
 /**
  * Safely parses an SSE chunk string into a typed AgentHarnessEvent.
- * If the event type is unknown or the payload is invalid, returns null
- * instead of throwing, ensuring client and server resilience against schema drift.
+ * If the event type is unknown or the payload is invalid, logs the parse failure
+ * (or delegates to `options.onParseError`) and returns null instead of throwing,
+ * ensuring client and server resilience against schema drift.
  */
-export function parseAgentSseEvent(chunk: string): AgentHarnessEvent | null {
+export function parseAgentSseEvent(
+	chunk: string,
+	options?: ParseAgentSseEventOptions,
+): AgentHarnessEvent | null {
 	if (!chunk || typeof chunk !== "string") return null;
 
 	const trimmed = chunk.trim();
@@ -184,11 +192,15 @@ export function parseAgentSseEvent(chunk: string): AgentHarnessEvent | null {
 	if (!dataLine) {
 		// Try parsing direct JSON chunk if not framed as SSE
 		try {
-			const parsed = JSON.parse(trimmed);
+			const parsed: unknown = JSON.parse(trimmed);
 			const validation = agentHarnessEventSchema.safeParse(parsed);
 			return validation.success ? validation.data : null;
-		} catch (e) {
-			void String(e);
+		} catch (err: unknown) {
+			if (options?.onParseError) {
+				options.onParseError(err, trimmed);
+			} else {
+				console.warn("[agentEvents] Failed to parse direct JSON agent SSE chunk:", err);
+			}
 			return null;
 		}
 	}
@@ -203,8 +215,12 @@ export function parseAgentSseEvent(chunk: string): AgentHarnessEvent | null {
 			!hasType && eventType ? { ...parsedJson, type: eventType } : parsedJson;
 		const validation = agentHarnessEventSchema.safeParse(payloadToValidate);
 		return validation.success ? validation.data : null;
-	} catch (e) {
-		void String(e);
+	} catch (err: unknown) {
+		if (options?.onParseError) {
+			options.onParseError(err, dataLine);
+		} else {
+			console.warn("[agentEvents] Failed to parse SSE data payload JSON:", err);
+		}
 		return null;
 	}
 }

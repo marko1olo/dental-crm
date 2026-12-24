@@ -276,11 +276,13 @@ describe("Red Team Fixer Surgeon 3 — Complete Architectural Defect Elimination
 		}
 
 		test("подтверждённый член семьи имеет право на списание средств при подтверждении в patient_relationships (Мандаты 8n, 8e)", async () => {
+			let selectCalls = 0;
 			const mockTx = createMockTx({
 				select: (fields?: unknown) => ({
 					from: (_table: unknown) => ({
 						where: (_clause: unknown) => ({
 							limit: async (_n: number) => {
+								selectCalls++;
 								if (fields && typeof fields === "object" && "familyGroupId" in fields) {
 									return [{ id: "pat-child-uuid", familyGroupId: "family-group-1" }];
 								}
@@ -300,13 +302,33 @@ describe("Red Team Fixer Surgeon 3 — Complete Architectural Defect Elimination
 				}),
 			});
 
-			await verifyFamilySpendAuthorization({
+			const authorizedResult = await verifyFamilySpendAuthorization({
 				tx: mockTx,
 				organizationId: "org-1",
 				family: mockFamily,
 				patientId: "pat-child-uuid",
 				debitKopecks: 120000,
 			});
+			assert.strictEqual(authorizedResult, undefined);
+			assert.strictEqual(selectCalls, 2, "Обязаны быть выполнены оба запроса: patients и patient_relationships");
+
+			await assert.rejects(
+				async () => {
+					await verifyFamilySpendAuthorization({
+						tx: mockTx,
+						organizationId: "org-1",
+						family: mockFamily,
+						patientId: "pat-child-uuid",
+						debitKopecks: 500001,
+					});
+				},
+				(err: unknown) => {
+					assert.ok(err instanceof FamilyWalletError);
+					assert.strictEqual(err.statusCode, 402);
+					assert.strictEqual(err.code, "INSUFFICIENT_FAMILY_BALANCE");
+					return true;
+				},
+			);
 		});
 
 		test("блокирует списание при явном запрете canSpendFamilyWallet === false", async () => {
@@ -389,11 +411,13 @@ describe("Red Team Fixer Surgeon 3 — Complete Architectural Defect Elimination
 		});
 
 		test("разрешает списание прямому члену семьи (familyGroupId совпадает) без отдельной записи в patient_relationships (устранение BOLA-парадокса)", async () => {
+			let selectCalls = 0;
 			const mockTx = createMockTx({
 				select: (fields?: unknown) => ({
 					from: (_table: unknown) => ({
 						where: (_clause: unknown) => ({
 							limit: async (_n: number) => {
+								selectCalls++;
 								if (fields && typeof fields === "object" && "familyGroupId" in fields) {
 									return [{ id: "pat-direct-child-uuid", familyGroupId: "family-group-1" }];
 								}
@@ -406,13 +430,48 @@ describe("Red Team Fixer Surgeon 3 — Complete Architectural Defect Elimination
 			});
 
 			// Списание должно пройти успешно без исключения 403 UNAUTHORIZED_FAMILY_SPEND
-			await verifyFamilySpendAuthorization({
+			const directResult = await verifyFamilySpendAuthorization({
 				tx: mockTx,
 				organizationId: "org-1",
 				family: mockFamily,
 				patientId: "pat-direct-child-uuid",
 				debitKopecks: 25000,
 			});
+			assert.strictEqual(directResult, undefined);
+			assert.strictEqual(selectCalls, 2, "Обязаны быть проверены обе таблицы: patients и patient_relationships");
+
+			// Контраст BOLA: пациент из чужой семейной группы без связи в patient_relationships обязан быть отклонён
+			const otherFamilyTx = createMockTx({
+				select: (fields?: unknown) => ({
+					from: (_table: unknown) => ({
+						where: (_clause: unknown) => ({
+							limit: async (_n: number) => {
+								if (fields && typeof fields === "object" && "familyGroupId" in fields) {
+									return [{ id: "pat-other-family-uuid", familyGroupId: "family-group-other" }];
+								}
+								return [];
+							},
+						}),
+					}),
+				}),
+			});
+			await assert.rejects(
+				async () => {
+					await verifyFamilySpendAuthorization({
+						tx: otherFamilyTx,
+						organizationId: "org-1",
+						family: mockFamily,
+						patientId: "pat-other-family-uuid",
+						debitKopecks: 25000,
+					});
+				},
+				(err: unknown) => {
+					assert.ok(err instanceof FamilyWalletError);
+					assert.strictEqual(err.statusCode, 403);
+					assert.strictEqual(err.code, "NOT_AUTHORIZED_KINSHIP");
+					return true;
+				},
+			);
 		});
 	});
 

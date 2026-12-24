@@ -20,13 +20,22 @@ describe("assertExistingDbCanRollForward (ROT-025 dual-mode guard)", () => {
 	});
 
 	it("allows ledger heads at or above the archive catch-up minimum", () => {
-		assert.doesNotThrow(() => assertExistingDbCanRollForward(ARCHIVE_CATCHUP_MIN_NUM, false));
-		assert.doesNotThrow(() => assertExistingDbCanRollForward(308, false));
-		assert.doesNotThrow(() => assertExistingDbCanRollForward(346, false));
+		assert.strictEqual(ARCHIVE_CATCHUP_MIN_NUM, 204);
+		assert.strictEqual(assertExistingDbCanRollForward(ARCHIVE_CATCHUP_MIN_NUM, false), undefined);
+		assert.strictEqual(assertExistingDbCanRollForward(308, false), undefined);
+		assert.strictEqual(assertExistingDbCanRollForward(346, false), undefined);
+		assert.throws(
+			() => assertExistingDbCanRollForward(ARCHIVE_CATCHUP_MIN_NUM - 1, false),
+			/0204/,
+		);
 	});
 
 	it("allows any head when the canonical baseline is already in the ledger", () => {
-		assert.doesNotThrow(() => assertExistingDbCanRollForward(0, true));
-		assert.doesNotThrow(() => assertExistingDbCanRollForward(42, true));
+		assert.strictEqual(assertExistingDbCanRollForward(0, true), undefined);
+		assert.strictEqual(assertExistingDbCanRollForward(42, true), undefined);
+		assert.throws(
+			() => assertExistingDbCanRollForward(42, false),
+			/0204/,
+		);
 	});
 });
