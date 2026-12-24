@@ -6,7 +6,7 @@
  */
 
 import React from "react";
-import { DenteInput } from "../../../ui";
+import { StrictNumericDraftInput } from "../../StrictNumericDraftInput";
 
 export interface PieceRateCategoryRevenueInputsProps {
 	readonly therapyRub: number;
@@ -62,22 +62,22 @@ export const PieceRateCategoryRevenueInputs: React.FC<PieceRateCategoryRevenueIn
 			</span>
 
 			{categories.map((c) => (
-				<div key={c.label} className="grid grid-cols-12 gap-2 items-center">
-					<span className="col-span-4 text-xs font-medium text-[var(--ink)]">{c.label}</span>
+				<div key={c.label} className="grid grid-cols-12 gap-2 items-start">
+					<span className="col-span-4 text-xs font-medium text-[var(--ink)] pt-2">{c.label}</span>
 					<div className="col-span-5">
-						<DenteInput
-							type="number"
+						<StrictNumericDraftInput
+							mode="rubles"
 							value={c.rub}
-							onChange={(e) => c.setRub(Number(e.target.value) || 0)}
+							onValidChange={c.setRub}
 							rightSlot={<span className="text-[10px] text-[var(--muted)]">₽</span>}
 							aria-label={`${c.label} выручка`}
 						/>
 					</div>
 					<div className="col-span-3">
-						<DenteInput
-							type="number"
+						<StrictNumericDraftInput
+							mode="percent"
 							value={c.rate}
-							onChange={(e) => c.setRate(Number(e.target.value) || 0)}
+							onValidChange={c.setRate}
 							rightSlot={<span className="text-[10px] text-[var(--muted)]">%</span>}
 							aria-label={`${c.label} ставка`}
 						/>

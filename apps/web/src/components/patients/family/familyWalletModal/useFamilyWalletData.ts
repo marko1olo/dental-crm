@@ -21,6 +21,7 @@ import {
 	type FamilyGroupListItem,
 } from "../../../../services/patientsApi";
 import { logger } from "../../../../utils/logger";
+import { parseStrictRublesInput } from "../../../../utils/strictNumberParsing";
 import { showToast } from "../../../GlobalToast";
 import type {
 	FamilyGroupDetails,
@@ -251,9 +252,17 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 	}, [isOpen, initialFamilyData, loadFamilyDetails, loadFamilyHistory]);
 
 	const familyBalanceNumeric = useMemo(() => {
-		if (!familyData?.balance) return 0;
-		const num = Number(familyData.balance);
-		return Number.isFinite(num) ? num : 0;
+		if (familyData?.balance === undefined || familyData?.balance === null || familyData?.balance === "") {
+			return 0;
+		}
+		const parsed = parseStrictRublesInput(familyData.balance);
+		if (parsed === null) {
+			logger.warn("[useFamilyWalletData] Некорректный баланс семейной группы", {
+				rawBalance: familyData.balance,
+			});
+			return 0;
+		}
+		return parsed;
 	}, [familyData]);
 
 	const membersList = useMemo(() => familyData?.members ?? [], [familyData]);

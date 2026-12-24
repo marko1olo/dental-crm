@@ -25,8 +25,11 @@ import {
 	parseInsuranceContractsPayload,
 } from "../insuranceContractsPanelData";
 import {
-	clampPct,
+	parseNonNegativeRublesDraft,
+} from "../../../utils/strictNumberParsing";
+import {
 	defaultContractFormData,
+	parseStrictContractPercent,
 	type GuaranteeLetterSummary,
 } from "./insuranceContractsTypes";
 
@@ -76,7 +79,7 @@ export function useInsuranceContractsController() {
 					const contractId = typeof item.contractId === "string" ? item.contractId : null;
 					const letterNumber = typeof item.letterNumber === "string" ? item.letterNumber : "";
 					const patientFullName =
-						typeof item.patientFullName === "string" ? item.patientFullName : "Пациент";
+						typeof item.patientFullName === "string" ? item.patientFullName.trim() : "";
 					const policyNumber = typeof item.policyNumber === "string" ? item.policyNumber : "";
 					const insurerName = typeof item.insurerName === "string" ? item.insurerName : "";
 					const validFrom = typeof item.validFrom === "string" ? item.validFrom : "";
@@ -191,17 +194,38 @@ export function useInsuranceContractsController() {
 		e.preventDefault();
 		if (!formData.companyName.trim()) return;
 
+		const therapyPct = parseStrictContractPercent(formData.coverageTherapyPct);
+		const surgeryPct = parseStrictContractPercent(formData.coverageSurgeryPct);
+		const orthoPct = parseStrictContractPercent(formData.coverageOrthoPct);
+		const hygienePct = parseStrictContractPercent(formData.coverageHygienePct);
+		const franchisePct = parseStrictContractPercent(formData.patientFranchisePct);
+		if (
+			therapyPct.kind === "invalid" ||
+			surgeryPct.kind === "invalid" ||
+			orthoPct.kind === "invalid" ||
+			hygienePct.kind === "invalid" ||
+			franchisePct.kind === "invalid"
+		) {
+			showToast("Проверьте проценты покрытия и франшизы: укажите число от 0 до 100.", "warning");
+			return;
+		}
+		const annualLimitParsed = parseNonNegativeRublesDraft(formData.annualLimitRub);
+		if (annualLimitParsed.kind === "invalid") {
+			showToast("Проверьте годовой лимит: введите сумму цифрами, например 150 000.", "warning");
+			return;
+		}
+
 		const payload = {
 			companyName: formData.companyName.trim(),
 			policyNumberMask: formData.policyNumberMask.trim() || undefined,
-			coverageTherapyPct: clampPct(formData.coverageTherapyPct),
-			coverageSurgeryPct: clampPct(formData.coverageSurgeryPct),
-			coverageOrthoPct: clampPct(formData.coverageOrthoPct),
-			coverageHygienePct: clampPct(formData.coverageHygienePct),
-			annualLimitRub: formData.annualLimitRub
-				? parseInt(formData.annualLimitRub, 10) || undefined
+			coverageTherapyPct: therapyPct.kind === "valid" ? therapyPct.value : 0,
+			coverageSurgeryPct: surgeryPct.kind === "valid" ? surgeryPct.value : 0,
+			coverageOrthoPct: orthoPct.kind === "valid" ? orthoPct.value : 0,
+			coverageHygienePct: hygienePct.kind === "valid" ? hygienePct.value : 0,
+			annualLimitRub: annualLimitParsed.kind === "valid"
+				? Math.round(annualLimitParsed.rubles)
 				: undefined,
-			patientFranchisePct: clampPct(formData.patientFranchisePct),
+			patientFranchisePct: franchisePct.kind === "valid" ? franchisePct.value : 0,
 			requiresGuaranteeLetter: Boolean(formData.requiresGuaranteeLetter),
 		};
 

@@ -1,4 +1,6 @@
 import React from "react";
+import { kopecksToRubles } from "@dental/shared";
+import { parseStrictRublesInput } from "../../../utils/strictNumberParsing";
 import { PatientFamilyAndInsuranceWidget } from "../PatientFamilyAndInsuranceWidget";
 import { DEFAULT_SOMATIC_HEALTHY_NORM } from "../safetyMath";
 import type { PatientGeneralInfoTabProps } from "./generalInfoTabTypes";
@@ -78,7 +80,11 @@ export const PatientGeneralInfoTab: React.FC<PatientGeneralInfoTabProps> = React
 					<div className="flex flex-col gap-4">
 						<PatientFamilyAndInsuranceWidget
 							patient={canonicalPatient}
-							patientBalance={Number(patient?.patientBalanceRub ?? 0) || 0}
+							patientBalance={
+								typeof patient?.balanceKopecks === "number"
+									? kopecksToRubles(patient.balanceKopecks)
+									: (parseStrictRublesInput(patient?.patientBalanceRub) ?? 0)
+							}
 							insurancePolicyNumber={patient?.omsPolicyNumber || undefined}
 							onUpdateInsurancePolicy={(policy) => onUpdatePatient?.("omsPolicyNumber", policy)}
 						/>

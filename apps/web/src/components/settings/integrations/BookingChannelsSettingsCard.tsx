@@ -21,6 +21,7 @@ import {
 } from "../../../services/aggregatorsApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { useAppStore } from "../../../store/appStore";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing";
 import { showToast } from "../../GlobalToast";
 import {
 	DenteBadge,
@@ -85,6 +86,8 @@ export const BookingChannelsSettingsCard: React.FC<BookingChannelsSettingsCardPr
 		useState<BookingCommissionModel>("none");
 	const [commissionValueInput, setCommissionValueInput] = useState("0");
 	const [slotHorizonInput, setSlotHorizonInput] = useState("30");
+	const [commissionInputError, setCommissionInputError] = useState<string | null>(null);
+	const [horizonInputError, setHorizonInputError] = useState<string | null>(null);
 	const [isEnabled, setIsEnabled] = useState(true);
 
 	const [isLoading, setIsLoading] = useState(false);
@@ -110,6 +113,8 @@ export const BookingChannelsSettingsCard: React.FC<BookingChannelsSettingsCardPr
 				setIsEnabled(true);
 			}
 			setWebhookSecret("");
+			setCommissionInputError(null);
+			setHorizonInputError(null);
 		},
 		[],
 	);
@@ -170,8 +175,30 @@ export const BookingChannelsSettingsCard: React.FC<BookingChannelsSettingsCardPr
 			showToast("Сначала выберите филиал клиники в шапке настроек", "warning");
 			return;
 		}
-		const horizonDays = Math.max(1, Math.min(365, Number.parseInt(slotHorizonInput, 10) || 30));
-		const commissionVal = Math.max(0, Number.parseInt(commissionValueInput, 10) || 0);
+		const parsedHorizon = slotHorizonInput.trim() === ""
+			? 30
+			: parseStrictFiniteNumber(slotHorizonInput);
+		if (parsedHorizon === null || !Number.isInteger(parsedHorizon) || parsedHorizon < 1 || parsedHorizon > 365) {
+			setHorizonInputError("Укажите целое число дней от 1 до 365.");
+			showToast("Проверьте горизонт слотов: от 1 до 365 дней", "warning");
+			return;
+		}
+		const parsedCommission = commissionValueInput.trim() === ""
+			? 0
+			: parseStrictFiniteNumber(commissionValueInput);
+		const maxCommission = commissionModel === "percent_first_visit" ? 100 : Number.MAX_SAFE_INTEGER;
+		if (parsedCommission === null || parsedCommission < 0 || parsedCommission > maxCommission) {
+			const errText = commissionModel === "percent_first_visit"
+				? "Укажите процент от 0 до 100."
+				: "Введите сумму комиссии цифрами от 0.";
+			setCommissionInputError(errText);
+			showToast(errText, "warning");
+			return;
+		}
+		setHorizonInputError(null);
+		setCommissionInputError(null);
+		const horizonDays = parsedHorizon;
+		const commissionVal = Math.round(parsedCommission);
 
 		void runStep("save", async () => {
 			await upsertBookingChannelApi(selectedChannel, {
@@ -195,7 +222,16 @@ export const BookingChannelsSettingsCard: React.FC<BookingChannelsSettingsCardPr
 	};
 
 	const handleResyncSlots = () => {
-		const horizonDays = Math.max(1, Math.min(90, Number.parseInt(slotHorizonInput, 10) || 30));
+		const parsedHorizon = slotHorizonInput.trim() === ""
+			? 30
+			: parseStrictFiniteNumber(slotHorizonInput);
+		if (parsedHorizon === null || !Number.isInteger(parsedHorizon) || parsedHorizon < 1 || parsedHorizon > 90) {
+			setHorizonInputError("Для выгрузки слотов укажите от 1 до 90 дней.");
+			showToast("Проверьте горизонт слотов: от 1 до 90 дней", "warning");
+			return;
+		}
+		setHorizonInputError(null);
+		const horizonDays = parsedHorizon;
 		void runStep("resync", async () => {
 			const res = await resyncBookingChannelSlotsApi(selectedChannel, {
 				...(activeClinicId ? { clinicId: activeClinicId } : {}),
@@ -287,17 +323,27 @@ export const BookingChannelsSettingsCard: React.FC<BookingChannelsSettingsCardPr
 				/>
 				<div className="grid grid-cols-2 gap-2">
 					<DenteInput
-						type="number"
+						type="text"
+						inputMode="decimal"
 						label="Значение комиссии"
 						value={commissionValueInput}
-						onChange={(e) => setCommissionValueInput(e.target.value)}
+						error={commissionInputError ?? undefined}
+						onChange={(e) => {
+							setCommissionValueInput(e.target.value);
+							setCommissionInputError(null);
+						}}
 						placeholder="0"
 					/>
 					<DenteInput
-						type="number"
+						type="text"
+						inputMode="numeric"
 						label="Горизонт слотов, дн."
 						value={slotHorizonInput}
-						onChange={(e) => setSlotHorizonInput(e.target.value)}
+						error={horizonInputError ?? undefined}
+						onChange={(e) => {
+							setSlotHorizonInput(e.target.value);
+							setHorizonInputError(null);
+						}}
 						placeholder="30"
 					/>
 				</div>

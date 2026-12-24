@@ -6,7 +6,11 @@ import {
 	percentageOfKopecks,
 	toExactKopecks,
 } from "@dental/shared/money";
-import { safeKopecks } from "./pricingFormatters";
+import { clientLogger } from "../../../services/logging/clientLogger.js";
+import {
+	parseStrictFiniteNumber,
+	parseStrictRublesToKopecks,
+} from "../../../utils/strictNumberParsing.js";
 
 export interface StagedPaymentBreakdownKopecks {
 	readonly totalKopecks: Kopecks;
@@ -80,14 +84,37 @@ export function calculatePrepaymentDiscountKopecks(
 	discountPercent: number = 5,
 	isKopecks: boolean = true,
 ): PrepaymentDiscountCalculation {
-	const rawKopecks = toExactKopecks(Math.max(
-		0,
-		isKopecks
-			? Math.round(Number(totalKopecksOrRub) || 0)
-			: (safeKopecks(totalKopecksOrRub, { allowEmptyAsZero: true }) ?? 0),
-	));
+	let parsedRawKopecks = 0;
+	if (totalKopecksOrRub !== null && totalKopecksOrRub !== undefined && totalKopecksOrRub !== "") {
+		if (isKopecks) {
+			const parsed = parseStrictFiniteNumber(totalKopecksOrRub);
+			if (parsed === null) {
+				clientLogger.warn("[pricingStagedAndPrepayment] Некорректная сумма в копейках для расчёта предоплаты", {
+					rawValue: totalKopecksOrRub,
+				});
+			} else {
+				parsedRawKopecks = Math.round(parsed);
+			}
+		} else {
+			const parsedKop = parseStrictRublesToKopecks(totalKopecksOrRub);
+			if (parsedKop === null) {
+				clientLogger.warn("[pricingStagedAndPrepayment] Некорректная сумма в рублях для расчёта предоплаты", {
+					rawValue: totalKopecksOrRub,
+				});
+			} else {
+				parsedRawKopecks = parsedKop;
+			}
+		}
+	}
+	const rawKopecks = toExactKopecks(Math.max(0, parsedRawKopecks));
 
-	const safePct = Math.max(0, Math.min(100, Number.isFinite(discountPercent) ? discountPercent : 5));
+	const parsedDiscount = parseStrictFiniteNumber(discountPercent);
+	if (parsedDiscount === null) {
+		clientLogger.warn("[pricingStagedAndPrepayment] Некорректный процент скидки предоплаты", {
+			rawValue: discountPercent,
+		});
+	}
+	const safePct = Math.max(0, Math.min(100, parsedDiscount ?? 5));
 	const discountKopecks = percentageOfKopecks(rawKopecks, basisPointsFromPercent(safePct));
 	const finalPriceKopecks = toExactKopecks(Math.max(0, rawKopecks - discountKopecks));
 

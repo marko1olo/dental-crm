@@ -5,6 +5,8 @@
  * Governed by Mandates 8b (<= 500 lines), 8d (zero cartoon emojis), 8e (doctor autonomy).
  */
 
+import { clientLogger } from "../../../services/logging/clientLogger";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing";
 import type { ContractFormData } from "../insurance/InsuranceContractModal";
 import type { InsuranceContract } from "../insuranceContractsPanelData";
 
@@ -38,7 +40,30 @@ export const defaultContractFormData = (): ContractFormData => ({
 	requiresGuaranteeLetter: false,
 });
 
-export const clampPct = (v: string): number =>
-	Math.min(100, Math.max(0, parseFloat(v) || 0));
+export type StrictPercentInputOutcome =
+	| { readonly kind: "empty" }
+	| { readonly kind: "valid"; readonly value: number }
+	| { readonly kind: "invalid" };
+
+export function parseStrictContractPercent(raw: string): StrictPercentInputOutcome {
+	if (raw.trim() === "") return { kind: "empty" };
+	const parsed = parseStrictFiniteNumber(raw);
+	if (parsed === null || parsed < 0 || parsed > 100) {
+		return { kind: "invalid" };
+	}
+	return { kind: "valid", value: parsed };
+}
+
+export const clampPct = (v: string): number => {
+	if (v.trim() === "") return 0;
+	const parsed = parseStrictFiniteNumber(v);
+	if (parsed === null) {
+		clientLogger.warn("[insuranceContractsTypes] Некорректное процентное значение ДМС", {
+			rawValue: v,
+		});
+		return 0;
+	}
+	return Math.min(100, Math.max(0, parsed));
+};
 
 export type { ContractFormData, InsuranceContract };

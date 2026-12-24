@@ -11,7 +11,6 @@
 import {
 	basisPointsFromPercent,
 	formatKopecksToRub,
-	rublesToKopecks,
 	todayDateKeyInTimeZone,
 	type CreateCorporateContractInput,
 } from "@dental/shared";
@@ -20,6 +19,12 @@ import type React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { showToast } from "../GlobalToast";
 import { useClinicCapabilities } from "../../hooks/useClinicCapabilities";
+import { clientLogger } from "../../services/logging/clientLogger";
+import {
+	parseNonNegativeRublesDraft,
+	parseStrictFiniteNumber,
+	parseStrictKopecksBigInt,
+} from "../../utils/strictNumberParsing";
 import {
 	addCorporateContractMemberApi,
 	createCorporateContractApi,
@@ -66,17 +71,13 @@ function canManageCorporateContracts(
 }
 
 function toSafeKopecks(val: number | string | null | undefined): number {
-	if (typeof val === "number" && Number.isFinite(val)) return Math.trunc(val);
-	if (typeof val === "string" && /^-?\d+$/.test(val.trim())) {
-		return Number.parseInt(val.trim(), 10);
+	if (val === null || val === undefined || val === "") return 0;
+	const parsed = parseStrictKopecksBigInt(val);
+	if (parsed === null) {
+		clientLogger.warn("[CorporateContractsPanel] Некорректная сумма копеек в договоре", { rawValue: val });
+		return 0;
 	}
-	return 0;
-}
-
-function parseRublesToKopecks(raw: string): number {
-	const parsed = Number.parseFloat(raw.replace(",", ".").trim());
-	if (!Number.isFinite(parsed) || parsed <= 0) return 0;
-	return rublesToKopecks(parsed);
+	return Number(parsed);
 }
 
 function defaultPeriodBounds(
@@ -84,8 +85,8 @@ function defaultPeriodBounds(
 ): { start: string; end: string; yearEnd: string } {
 	const today = todayDateKeyInTimeZone(clinicTimezone ?? undefined);
 	const [yStr = "2026", mStr = "01"] = today.split("-");
-	const y = Number.parseInt(yStr, 10) || 2026;
-	const m = Number.parseInt(mStr, 10) || 1;
+	const y = parseStrictFiniteNumber(yStr) ?? 2026;
+	const m = parseStrictFiniteNumber(mStr) ?? 1;
 	const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
 	return {
 		start: `${yStr}-${mStr}-01`,
@@ -194,21 +195,34 @@ export const CorporateContractsPanel: React.FC<CorporateContractsPanelProps> = (
 			setFormError("Дата окончания не может быть раньше даты начала договора.");
 			return;
 		}
+		const shareParsed = companySharePercent.trim() === ""
+			? 0
+			: parseStrictFiniteNumber(companySharePercent);
+		if (shareParsed === null || shareParsed < 0 || shareParsed > 100) {
+			setFormError("Укажите долю компании от 0 до 100%, например 70 или 50,5.");
+			return;
+		}
+		const depositParsed = parseNonNegativeRublesDraft(depositRub);
+		if (depositParsed.kind === "invalid") {
+			setFormError("Проверьте начальный депозит: введите сумму цифрами, например 100 000.");
+			return;
+		}
+		const employeeLimitParsed = parseNonNegativeRublesDraft(employeeLimitRub);
+		if (employeeLimitParsed.kind === "invalid") {
+			setFormError("Проверьте лимит на сотрудника: введите сумму цифрами, например 25 000.");
+			return;
+		}
 		setFormError(null);
 		setIsSubmitting(true);
 		try {
-			const parsedPercent = Math.max(
-				0,
-				Math.min(100, Number.parseFloat(companySharePercent) || 0),
-			);
 			const payload: CreateCorporateContractInput = {
 				companyName: cleanName,
 				companyInn: cleanInn || null,
-				depositBalanceKopecks: parseRublesToKopecks(depositRub),
-				defaultEmployeeLimitKopecks: employeeLimitRub.trim()
-					? parseRublesToKopecks(employeeLimitRub)
+				depositBalanceKopecks: depositParsed.kind === "valid" ? Number(depositParsed.kopecks) : 0,
+				defaultEmployeeLimitKopecks: employeeLimitParsed.kind === "valid"
+					? Number(employeeLimitParsed.kopecks)
 					: null,
-				defaultCopayCompanyBps: basisPointsFromPercent(parsedPercent),
+				defaultCopayCompanyBps: basisPointsFromPercent(shareParsed),
 				validFrom,
 				validTo,
 				isActive: true,
@@ -236,13 +250,18 @@ export const CorporateContractsPanel: React.FC<CorporateContractsPanelProps> = (
 			setFormError("Выберите договор и укажите код карты сотрудника.");
 			return;
 		}
+		const memberLimitParsed = parseNonNegativeRublesDraft(memberLimitRub);
+		if (memberLimitParsed.kind === "invalid") {
+			setFormError("Проверьте личный лимит: введите сумму цифрами, например 25 000.");
+			return;
+		}
 		setFormError(null);
 		setIsSubmitting(true);
 		try {
 			await addCorporateContractMemberApi(selectedContractId, {
 				patientId: memberPatientId.trim(),
-				personalLimitKopecks: memberLimitRub.trim()
-					? parseRublesToKopecks(memberLimitRub)
+				personalLimitKopecks: memberLimitParsed.kind === "valid"
+					? Number(memberLimitParsed.kopecks)
 					: null,
 				isActive: true,
 			});
@@ -262,9 +281,10 @@ export const CorporateContractsPanel: React.FC<CorporateContractsPanelProps> = (
 
 	const handleSettleCopay = async (event: React.FormEvent) => {
 		event.preventDefault();
-		const amountKop = parseRublesToKopecks(copayAmountRub);
-		if (!selectedContractId || !copayPatientId.trim() || amountKop <= 0) {
-			setFormError("Выберите договор, сотрудника и сумму приёма больше 0 ₽.");
+		const copayParsed = parseNonNegativeRublesDraft(copayAmountRub);
+		const amountKop = copayParsed.kind === "valid" ? Number(copayParsed.kopecks) : 0;
+		if (!selectedContractId || !copayPatientId.trim() || copayParsed.kind !== "valid" || amountKop <= 0) {
+			setFormError("Выберите договор, сотрудника и введите сумму приёма цифрами больше 0 ₽.");
 			return;
 		}
 		setFormError(null);
@@ -375,28 +395,27 @@ export const CorporateContractsPanel: React.FC<CorporateContractsPanelProps> = (
 							/>
 							<DenteInput
 								label="Доля компании, %"
-								type="number"
-								min={0}
-								max={100}
+								type="text"
+								inputMode="decimal"
 								value={companySharePercent}
 								onChange={(e) => setCompanySharePercent(e.target.value)}
 								placeholder="Например, 70"
 							/>
 							<DenteInput
 								label="Начальный депозит, ₽"
-								type="number"
-								min={0}
+								type="text"
+								inputMode="decimal"
 								value={depositRub}
 								onChange={(e) => setDepositRub(e.target.value)}
-								placeholder="Например, 100000"
+								placeholder="Например, 100 000"
 							/>
 							<DenteInput
 								label="Лимит на сотрудника, ₽"
-								type="number"
-								min={0}
+								type="text"
+								inputMode="decimal"
 								value={employeeLimitRub}
 								onChange={(e) => setEmployeeLimitRub(e.target.value)}
-								placeholder="Например, 25000"
+								placeholder="Например, 25 000"
 							/>
 							<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
 								<DenteInput
@@ -551,8 +570,8 @@ export const CorporateContractsPanel: React.FC<CorporateContractsPanelProps> = (
 									/>
 									<DenteInput
 										label="Личный лимит, ₽ (необязательно)"
-										type="number"
-										min={0}
+										type="text"
+										inputMode="decimal"
 										value={memberLimitRub}
 										onChange={(e) => setMemberLimitRub(e.target.value)}
 										placeholder="По условиям договора"
@@ -585,11 +604,11 @@ export const CorporateContractsPanel: React.FC<CorporateContractsPanelProps> = (
 									<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
 										<DenteInput
 											label="Сумма приёма, ₽"
-											type="number"
-											min={1}
+											type="text"
+											inputMode="decimal"
 											value={copayAmountRub}
 											onChange={(e) => setCopayAmountRub(e.target.value)}
-											placeholder="Например, 5000"
+											placeholder="Например, 5 000"
 										/>
 										<div className="flex flex-col gap-1.5">
 											<span className="text-xs font-medium text-[var(--ink-2)]">

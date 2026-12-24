@@ -510,7 +510,7 @@ export async function fetchClinicPatientsForCtBind(
 		const candidates = await searchPatientsList("", 30);
 		return candidates.map((row) => ({
 			id: row.id,
-			fullName: row.fullName.trim() || "Пациент",
+			fullName: row.fullName.trim(),
 			birthDate: null,
 		}));
 	}
@@ -530,10 +530,7 @@ export async function fetchClinicPatientsForCtBind(
 	const out: PatientSelectOption[] = [];
 	for (const row of list) {
 		if (!isPlainRecord(row) || typeof row.id !== "string") continue;
-		const fullName =
-			typeof row.fullName === "string" && row.fullName.trim()
-				? row.fullName.trim()
-				: "Пациент";
+		const fullName = typeof row.fullName === "string" ? row.fullName.trim() : "";
 		const birthDate = typeof row.birthDate === "string" ? row.birthDate : null;
 		out.push({ id: row.id, fullName, birthDate });
 	}

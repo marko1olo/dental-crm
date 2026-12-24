@@ -10,6 +10,7 @@ import { Check } from "lucide-react";
 import type React from "react";
 import { useId } from "react";
 import { ServiceFormMetaFields } from "../ServiceFormMetaFields";
+import { StrictNumericDraftInput } from "../StrictNumericDraftInput";
 import { ServiceBomEditorSection } from "./ServiceBomEditorSection";
 import {
 	CANONICAL_CLINICAL_CATEGORIES,
@@ -222,29 +223,35 @@ export function PriceItemEditModal(props: Partial<UnifiedPriceItemModalProps> & 
 
 				{/* Себестоимость расходников и Длительность */}
 				<div className="staff-form-grid">
-					<DenteInput
-						id="service-materials-cost-input"
-						label="Себестоимость расходных материалов (₽)"
-						type="text"
-						inputMode="decimal"
-						value={currentCost}
-						onChange={(e) => {
-							const val = e.target.value;
-							if (isDrawerMode && onCostChange) {
-								onCostChange(val);
-							} else if (setEditServiceForm && editServiceForm) {
-								const normalizedCost = val.replace(/[\s\u00a0]+/g, "").replace(",", ".");
-								const parsedCost = /^\d+(?:\.\d{1,2})?$/.test(normalizedCost)
-									? Number.parseFloat(normalizedCost)
-									: 0;
-								setEditServiceForm({
-									...editServiceForm,
-									materialsCostRub: Number.isFinite(parsedCost) ? parsedCost : 0,
-								});
-							}
-						}}
-						placeholder="0"
-					/>
+					{isDrawerMode ? (
+						<DenteInput
+							id="service-materials-cost-input"
+							label="Себестоимость расходных материалов (₽)"
+							type="text"
+							inputMode="decimal"
+							value={currentCost}
+							onChange={(e) => {
+								if (onCostChange) onCostChange(e.target.value);
+							}}
+							placeholder="0"
+						/>
+					) : (
+						<StrictNumericDraftInput
+							id="service-materials-cost-input"
+							label="Себестоимость расходных материалов (₽)"
+							mode="rubles"
+							value={editServiceForm?.materialsCostRub ?? 0}
+							onValidChange={(nextCost) => {
+								if (setEditServiceForm && editServiceForm) {
+									setEditServiceForm({
+										...editServiceForm,
+										materialsCostRub: nextCost,
+									});
+								}
+							}}
+							placeholder="0"
+						/>
+					)}
 					<DenteSelect
 						id={durationId}
 						label="Длительность приёма (мин)"

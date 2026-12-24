@@ -11,6 +11,7 @@ import {
 	fetchScheduleTimeReservations,
 } from "../../services/scheduleApi";
 import { fromDateTimeLocalValue } from "../../utils/dateTimeUtils";
+import { parseStrictFiniteNumber } from "../../utils/strictNumberParsing";
 import { showToast } from "../GlobalToast";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import {
@@ -79,9 +80,9 @@ const RESERVATION_PRESETS: readonly ReservationPreset[] = [
 
 function addMinutesToTimeStr(hm: string, deltaMinutes: number): string {
 	const [hStr, mStr] = hm.split(":");
-	const h = Number.parseInt(hStr ?? "9", 10);
-	const m = Number.parseInt(mStr ?? "0", 10);
-	const total = Math.max(0, Math.min(23 * 60 + 59, (Number.isFinite(h) ? h : 9) * 60 + (Number.isFinite(m) ? m : 0) + deltaMinutes));
+	const h = parseStrictFiniteNumber(hStr) ?? 9;
+	const m = parseStrictFiniteNumber(mStr) ?? 0;
+	const total = Math.max(0, Math.min(23 * 60 + 59, Math.trunc(h) * 60 + Math.trunc(m) + deltaMinutes));
 	return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 

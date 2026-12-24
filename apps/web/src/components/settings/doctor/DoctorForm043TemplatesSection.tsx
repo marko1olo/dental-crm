@@ -26,7 +26,7 @@ export function DoctorForm043TemplatesSection() {
 
 	const [selectedTemplateId, setSelectedTemplateId] = useState<string>("caries_restoration");
 	const [activeSpecialtyFilter, setActiveSpecialtyFilter] = useState<string>("all");
-	const [testTooth, setTestTooth] = useState<string>("16");
+	const [testTooth, setTestTooth] = useState<string>("");
 	const [testDiagnosis, setTestDiagnosis] = useState<string>("К02.1 Кариес дентина");
 
 	const filteredTemplates = useMemo(() => {

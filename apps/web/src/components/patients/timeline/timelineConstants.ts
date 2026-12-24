@@ -1,6 +1,7 @@
 import type { CommunicationChannel, CommunicationStatus } from "@dental/shared";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { formatShortDate, formatTime } from "../../../utils/dateTimeUtils";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing";
 import type { PatientCommunicationEntry, PatientCommunicationLogResponse, StatusTone } from "./timelineTypes";
 
 export const COMMUNICATIONS_SECTION_TITLE = "Связь";
@@ -64,8 +65,8 @@ export function formatDay(value: string | null): string | null {
 }
 
 export function countFromServer(value: unknown): number {
-	const parsed = Number(value ?? 0);
-	return Number.isFinite(parsed) ? Math.max(0, Math.trunc(parsed)) : 0;
+	const parsed = parseStrictFiniteNumber(value);
+	return parsed === null ? 0 : Math.max(0, Math.trunc(parsed));
 }
 
 function isCommunicationChannel(value: unknown): value is CommunicationChannel {

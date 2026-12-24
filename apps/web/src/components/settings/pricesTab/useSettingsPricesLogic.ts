@@ -9,6 +9,7 @@ import type { ChangeEvent } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAppLogicContext } from "../../../contexts/AppLogicContext";
 import { normalizeRubAmountInput } from "../../../rubAmountInput";
+import { parseStrictRublesInput } from "../../../utils/strictNumberParsing";
 import { useSettingsDerivations } from "../../../useSettingsDerivations";
 import {
 	BASELINE_804N_PRICELIST_SERVICES,
@@ -194,6 +195,14 @@ export function useSettingsPricesLogic(propsOverrides?: UseSettingsPricesLogicPr
 			setPriceProblem(priceRubInput.trim() ? "Цена непонятна. Впишите сумму цифрами, копейки после запятой: 1500 или 1500,50." : "Укажите цену услуги: например 1500 или 1500,50.");
 			return;
 		}
+		const parsedMaterialsCost =
+			editServiceForm.materialsCostRub === undefined || editServiceForm.materialsCostRub === null
+				? 0
+				: parseStrictRublesInput(editServiceForm.materialsCostRub);
+		if (parsedMaterialsCost === null || parsedMaterialsCost < 0) {
+			setPriceProblem("Проверьте себестоимость расходников: введите сумму цифрами от 0 ₽.");
+			return;
+		}
 		setPriceProblem(null);
 		if (!editServiceId) return;
 		setIsSaving(true);
@@ -215,7 +224,7 @@ export function useSettingsPricesLogic(propsOverrides?: UseSettingsPricesLogicPr
 				durationMinutes: editServiceForm.durationMinutes || 30,
 				taxDeductible: editServiceForm.taxDeductible !== false,
 				active: editServiceForm.active !== false,
-				materialsCostRub: Number(editServiceForm.materialsCostRub) || 0,
+				materialsCostRub: parsedMaterialsCost,
 				order804nCode: statutoryCode,
 			};
 
@@ -513,7 +522,7 @@ export function useSettingsPricesLogic(propsOverrides?: UseSettingsPricesLogicPr
 			);
 			const data = isPlainRecord(rawData) ? rawData : {};
 			const count = typeof data.committedCount === "number" ? data.committedCount : approvedItems.length;
-			showToast(`Прейскурант успешно сохранён: ${count} услуг в каталоге клиники`, "success");
+			showToast(`Прейскурант сохранён: ${count} услуг в каталоге клиники`, "success");
 			setIsMappingDiffOpen(false);
 			setIsNativeScannerDropzoneOpen(false);
 			setScannerFile(null);
@@ -556,7 +565,7 @@ export function useSettingsPricesLogic(propsOverrides?: UseSettingsPricesLogicPr
 			const scanResultNode = isPlainRecord(data.scanResult) ? data.scanResult : null;
 			const scanItemsCount = Array.isArray(scanResultNode?.items) ? scanResultNode.items.length : 0;
 			const count = typeof data.committedCount === "number" ? data.committedCount : scanItemsCount;
-			showToast(`Прейскурант успешно импортирован: ${count} услуг в каталоге клиники`, "success");
+			showToast(`Прейскурант импортирован: ${count} услуг в каталоге клиники`, "success");
 			setIsNativeScannerDropzoneOpen(false);
 			setScannerFile(null);
 			setScannerText("");

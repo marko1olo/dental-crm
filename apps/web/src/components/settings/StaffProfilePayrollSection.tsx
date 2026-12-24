@@ -11,7 +11,8 @@
 import React from "react";
 import { Building2, DollarSign, Stethoscope } from "lucide-react";
 import type { StaffRole, ClinicBranch, Chair } from "@dental/shared";
-import { DenteButton, DenteCheckbox, DenteInput, DenteSelect } from "../ui";
+import { DenteButton, DenteCheckbox, DenteSelect } from "../ui";
+import { StrictNumericDraftInput } from "./StrictNumericDraftInput";
 import { openSettingsSection } from "./settingsDeepLink";
 import { CREATABLE_STAFF_ROLES, staffRoleTitle } from "./settingsInviteRoles";
 
@@ -58,6 +59,7 @@ export interface StaffProfilePayrollSectionProps {
 	readonly setLabCostDeductionPct: (v: number) => void;
 	readonly activeTabMobile: "requisites" | "payroll" | "security";
 	readonly onOpenFinanceCommissions?: (() => void) | undefined;
+	readonly onPayrollFieldErrorChange?: ((field: string, hasError: boolean) => void) | undefined;
 }
 
 export const StaffProfilePayrollSection: React.FC<StaffProfilePayrollSectionProps> = ({
@@ -83,6 +85,7 @@ export const StaffProfilePayrollSection: React.FC<StaffProfilePayrollSectionProp
 	setLabCostDeductionPct,
 	activeTabMobile,
 	onOpenFinanceCommissions,
+	onPayrollFieldErrorChange,
 }) => {
 	return (
 		<div
@@ -221,53 +224,44 @@ export const StaffProfilePayrollSection: React.FC<StaffProfilePayrollSectionProp
 				</div>
 
 				<div className="grid grid-cols-2 gap-2">
-					<DenteInput
+					<StrictNumericDraftInput
 						id="staff-salary-rub"
 						label="Окладная часть (₽)"
-						type="number"
-						min={0}
-						step={1000}
+						mode="rubles"
 						value={baseSalaryRub}
-						onChange={(e) => setBaseSalaryRub(Number(e.target.value) || 0)}
+						onValidChange={setBaseSalaryRub}
+						onValidationChange={(hasErr) => onPayrollFieldErrorChange?.("baseSalaryRub", hasErr)}
 						placeholder="50 000"
 					/>
-					<DenteInput
+					<StrictNumericDraftInput
 						id="staff-commission-pct"
 						label="Ставка ЗП (%)"
-						type="number"
-						min={0}
-						max={100}
-						step={0.5}
+						mode="percent"
 						value={commissionPct}
-						onChange={(e) => setCommissionPct(Number(e.target.value) || 0)}
-						placeholder="25 %"
+						onValidChange={setCommissionPct}
+						onValidationChange={(hasErr) => onPayrollFieldErrorChange?.("commissionPct", hasErr)}
+						placeholder="25"
 					/>
 				</div>
 
 				<div className="grid grid-cols-2 gap-2">
-					<DenteInput
+					<StrictNumericDraftInput
 						id="staff-mat-deduction"
 						label="Удержание расходников (%)"
-						type="number"
-						min={0}
-						max={100}
+						mode="percent"
 						value={materialCostDeductionPct}
-						onChange={(e) =>
-							setMaterialCostDeductionPct(Number(e.target.value) || 0)
-						}
-						placeholder="0 %"
+						onValidChange={setMaterialCostDeductionPct}
+						onValidationChange={(hasErr) => onPayrollFieldErrorChange?.("materialCostDeductionPct", hasErr)}
+						placeholder="0"
 					/>
-					<DenteInput
+					<StrictNumericDraftInput
 						id="staff-lab-deduction"
 						label="Удержание ЗТЛ (%)"
-						type="number"
-						min={0}
-						max={100}
+						mode="percent"
 						value={labCostDeductionPct}
-						onChange={(e) =>
-							setLabCostDeductionPct(Number(e.target.value) || 0)
-						}
-						placeholder="0 %"
+						onValidChange={setLabCostDeductionPct}
+						onValidationChange={(hasErr) => onPayrollFieldErrorChange?.("labCostDeductionPct", hasErr)}
+						placeholder="0"
 					/>
 				</div>
 

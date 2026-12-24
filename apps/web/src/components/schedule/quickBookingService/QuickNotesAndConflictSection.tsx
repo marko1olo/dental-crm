@@ -2,6 +2,7 @@ import { AlertTriangle } from "lucide-react";
 import React from "react";
 import { APPOINTMENT_REFUSAL_REASONS_CATALOG } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing";
 import { SlotConflictModal } from "../SlotConflictModal";
 import { QuickPresetChipsBar } from "./QuickPresetChipsBar";
 import { QuickStatusSelector } from "./QuickStatusSelector";
@@ -65,7 +66,14 @@ export function QuickNotesAndConflictSection({
       const [datePart, timePart] = startsAtLocal.split("T");
       if (datePart && timePart) {
         const [hStr, mStr] = timePart.split(":");
-        const totalMins = (Number(hStr) || 0) * 60 + (Number(mStr) || 0) + minutes;
+        const parsedH = parseStrictFiniteNumber(hStr);
+        const parsedM = parseStrictFiniteNumber(mStr);
+        if (parsedH === null || parsedM === null) {
+          showToast("Не удалось разобрать текущее время записи. Выберите слот вручную.", "warning");
+          setSlotConflict(null);
+          return;
+        }
+        const totalMins = Math.trunc(parsedH) * 60 + Math.trunc(parsedM) + minutes;
         const newH = Math.floor(totalMins / 60) % 24;
         const newM = totalMins % 60;
         const newTimeStr = `${String(newH).padStart(2, "0")}:${String(newM).padStart(2, "0")}`;

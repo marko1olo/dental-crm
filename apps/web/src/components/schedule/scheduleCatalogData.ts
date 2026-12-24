@@ -6,6 +6,7 @@
  */
 
 import type { Appointment } from "@dental/shared";
+import { parseStrictFiniteNumber } from "../../utils/strictNumberParsing";
 
 // --- 1. ПРЕСЕТЫ СТОМАТОЛОГИЧЕСКИХ КРЕСЕЛ (МАНДАТ 8n: СУВЕРЕНИТЕТ СОЛО И 1-3 КРЕСЛА) ---
 
@@ -287,9 +288,9 @@ export function formatSlotRange(startsAtLocal: string, durationMinutes: number):
   if (!timePart) return startsAtLocal;
   const timeSub = timePart.slice(0, 5);
   const colonIdx = timeSub.indexOf(":");
-  const hh = colonIdx > -1 ? Number(timeSub.slice(0, colonIdx)) : 0;
-  const mm = colonIdx > -1 ? Number(timeSub.slice(colonIdx + 1)) : 0;
-  const startTotal = (Number.isFinite(hh) ? hh : 0) * 60 + (Number.isFinite(mm) ? mm : 0);
+  const hh = colonIdx > -1 ? (parseStrictFiniteNumber(timeSub.slice(0, colonIdx)) ?? 0) : 0;
+  const mm = colonIdx > -1 ? (parseStrictFiniteNumber(timeSub.slice(colonIdx + 1)) ?? 0) : 0;
+  const startTotal = Math.trunc(hh) * 60 + Math.trunc(mm);
   const endTotal = startTotal + (durationMinutes || 30);
   const endH = Math.floor(endTotal / 60) % 24;
   const endM = endTotal % 60;
@@ -313,9 +314,10 @@ export interface TimeSlotInterval {
 export function parseTimeToMinutes(timeStr: string): number {
   if (!timeStr) return 0;
   const parts = timeStr.split(":");
-  const h = Number(parts[0]) || 0;
-  const m = Number(parts[1]) || 0;
-  return h * 60 + m;
+  const h = parseStrictFiniteNumber(parts[0]);
+  const m = parseStrictFiniteNumber(parts[1]);
+  if (h === null || m === null) return 0;
+  return Math.trunc(h) * 60 + Math.trunc(m);
 }
 
 export function formatMinutesToTime(totalMinutes: number): string {

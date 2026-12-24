@@ -389,7 +389,7 @@ export const CANONICAL_CLOSED_PERIODS: readonly ClosedPayrollPeriodItem[] = [
 function toResult(c: DoctorPayrollCalculation, d?: PayrollDoctorProfile): DoctorPayrollResult {
 	const isRental = c.isChairRental || d?.payoutModel === "chair_rental";
 	return {
-		doctorId: c.doctorId, doctorName: c.doctorName || d?.name || "Врач клиники", specialtyTitleRu: c.specialtyTitleRu || d?.specialtyTitleRu || "Врач-стоматолог",
+		doctorId: c.doctorId, doctorName: (c.doctorName || d?.name || "").trim(), specialtyTitleRu: c.specialtyTitleRu || d?.specialtyTitleRu || "Врач-стоматолог",
 		periodLabelRu: c.periodLabelRu, totalGrossRevenueKop: c.totalGrossKopecks, totalLabDeductionsKop: c.totalLabCostKopecks,
 		totalMaterialDeductionsKop: c.totalMaterialCostKopecks, totalNetBaseKop: c.totalNetBaseKopecks, totalRefundDeductionsKop: 0,
 		totalRefundClawbackKop: 0, refundedServicesCount: 0, stornoItems: [], warrantyServicesCount: 0,

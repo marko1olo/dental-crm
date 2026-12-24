@@ -1,8 +1,9 @@
 import type { StaffProfileExtended, StaffRole } from "@dental/shared";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import { showToast } from "../../../GlobalToast";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import { parseStrictFiniteNumber, parseStrictRublesInput } from "../../../../utils/strictNumberParsing";
 import {
 	fetchStaffProfileApi,
 	readSettingsErrorMessage,
@@ -41,6 +42,11 @@ export function useStaffProfileForm(
 	const [isSaving, setIsSaving] = useState(false);
 	const [isHydratingProfile, setIsHydratingProfile] = useState(false);
 	const dirtyRef = useRef(false);
+	const payrollFieldErrorsRef = useRef<Record<string, boolean>>({});
+
+	const setPayrollFieldError = useCallback((field: string, hasError: boolean) => {
+		payrollFieldErrorsRef.current[field] = hasError;
+	}, []);
 
 	useEffect(() => {
 		const staffId = staffMember.id?.trim();
@@ -87,6 +93,26 @@ export function useStaffProfileForm(
 			showToast("Укажите ФИО сотрудника", "warning");
 			return;
 		}
+		if (Object.values(payrollFieldErrorsRef.current).some(Boolean)) {
+			showToast("Проверьте числовые поля в блоке ставок ЗП и исправьте ошибки", "warning");
+			return;
+		}
+		const parsedBaseSalary = parseStrictRublesInput(baseSalaryRub);
+		if (parsedBaseSalary === null || parsedBaseSalary < 0) {
+			showToast("Проверьте окладную часть: введите сумму цифрами от 0 ₽", "warning");
+			return;
+		}
+		const parsedCommissionPct = parseStrictFiniteNumber(commissionPct);
+		const parsedMatDeductPct = parseStrictFiniteNumber(materialCostDeductionPct);
+		const parsedLabDeductPct = parseStrictFiniteNumber(labCostDeductionPct);
+		if (
+			parsedCommissionPct === null || parsedCommissionPct < 0 || parsedCommissionPct > 100 ||
+			parsedMatDeductPct === null || parsedMatDeductPct < 0 || parsedMatDeductPct > 100 ||
+			parsedLabDeductPct === null || parsedLabDeductPct < 0 || parsedLabDeductPct > 100
+		) {
+			showToast("Проверьте ставки и удержания: укажите процент от 0 до 100", "warning");
+			return;
+		}
 		setIsSaving(true);
 		try {
 			const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -108,10 +134,10 @@ export function useStaffProfileForm(
 				assignedBranches: assignedBranches.filter((id) => uuidPattern.test(id)),
 				assignedChairIds: assignedChairIds.filter((id) => uuidPattern.test(id)),
 				priceCategory,
-				baseSalaryRub: Number(baseSalaryRub) || 0,
-				commissionPct: Math.min(100, Math.max(0, Number(commissionPct) || 0)),
-				materialCostDeductionPct: Math.min(100, Math.max(0, Number(materialCostDeductionPct) || 0)),
-				labCostDeductionPct: Math.min(100, Math.max(0, Number(labCostDeductionPct) || 0)),
+				baseSalaryRub: parsedBaseSalary,
+				commissionPct: parsedCommissionPct,
+				materialCostDeductionPct: parsedMatDeductPct,
+				labCostDeductionPct: parsedLabDeductPct,
 				canSignMedicalRecords,
 				canManageMoney,
 				canManageImports,
@@ -149,6 +175,6 @@ export function useStaffProfileForm(
 		priceCategory, setPriceCategory, baseSalaryRub, setBaseSalaryRub, commissionPct, setCommissionPct,
 		materialCostDeductionPct, setMaterialCostDeductionPct, labCostDeductionPct, setLabCostDeductionPct,
 		canSignMedicalRecords, setCanSignMedicalRecords, canManageMoney, setCanManageMoney,
-		canManageImports, setCanManageImports, isSaving, isHydratingProfile, handleSave,
+		canManageImports, setCanManageImports, isSaving, isHydratingProfile, setPayrollFieldError, handleSave,
 	};
 }

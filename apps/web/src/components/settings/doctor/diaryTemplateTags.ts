@@ -94,9 +94,10 @@ export function buildContextFromDoctorPreferences(
 	prefs: Partial<DoctorPreferences>,
 	params: { tooth?: string; diagnosis?: string; doctorName?: string } = {},
 ): DiaryTemplateTagsContext {
+	const cleanTooth = params.tooth?.trim();
 	return {
-		tooth: params.tooth || "16",
-		diagnosis: params.diagnosis || "К02.1 Кариес дентина",
+		...(cleanTooth ? { tooth: cleanTooth } : {}),
+		diagnosis: params.diagnosis?.trim() || "К02.1 Кариес дентина",
 		doctorName: params.doctorName,
 		material: resolveCompositeName(prefs.defaultComposite),
 		composite: resolveCompositeName(prefs.defaultComposite),

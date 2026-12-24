@@ -1,6 +1,7 @@
 import type { Patient } from "@dental/shared";
 import { AlertOctagon, Calendar, CreditCard, Phone, Sparkles, User } from "lucide-react";
 import React from "react";
+import { parseStrictRublesInput } from "../../../utils/strictNumberParsing";
 import type { PatientSearchResultItem } from "../patientSearchFuzzy";
 import type { SomaticBadgeInfo } from "./types";
 import { HighlightText } from "./HighlightText";
@@ -21,10 +22,14 @@ function getPatientCardNumber(patient: Patient): string | undefined {
 }
 
 function getPatientBalance(patient: Patient): number {
-	if (typeof patient.balanceRub === "number") return patient.balanceRub;
+	if (typeof patient.balanceRub === "number" && Number.isFinite(patient.balanceRub)) {
+		return patient.balanceRub;
+	}
 	if ("balance" in patient) {
 		const raw = patient.balance;
-		if (typeof raw === "number" || typeof raw === "string") return Number(raw) || 0;
+		if (typeof raw === "number" || typeof raw === "string") {
+			return parseStrictRublesInput(raw) ?? 0;
+		}
 	}
 	return 0;
 }

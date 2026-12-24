@@ -1,6 +1,7 @@
 import type { Appointment } from "@dental/shared";
 import type { ClinicalBadgeItem, PatientBadgeData } from "./types";
 import { isAppointmentInChair } from "../appointmentCardHelpers";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing";
 import { isPlainRecord } from "../../../utils/typeGuards";
 
 function readDiscountProp(obj: unknown): unknown {
@@ -34,7 +35,14 @@ export function resolveBadgesPart3(
 	}
 
 	// 15. schi-15: Loyalty discount
-	const discount = Number(patient?.discountPercent || readDiscountProp(appointment) || 0);
+	const patientDiscount = parseStrictFiniteNumber(patient?.discountPercent);
+	const appointmentDiscount = parseStrictFiniteNumber(readDiscountProp(appointment));
+	const discount =
+		patientDiscount !== null && patientDiscount > 0
+			? patientDiscount
+			: appointmentDiscount !== null && appointmentDiscount > 0
+				? appointmentDiscount
+				: 0;
 	if (discount > 0) {
 		badges.push({
 			id: "discount",

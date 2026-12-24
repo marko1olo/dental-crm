@@ -13,6 +13,7 @@ import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { useSettingsStore } from "../../../store/settingsStore";
 import { getFilteredAppViews } from "../../../utils/routeUtils";
+import { parseStrictRublesInput } from "../../../utils/strictNumberParsing";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
 import { FamilyBalanceCard } from "../tabs/finance/FamilyBalanceCard";
@@ -53,7 +54,7 @@ export const MobilePatientFinanceTab: React.FC<MobilePatientFinanceTabProps> = (
 	onOpenTaxCertificate,
 	onOpenFamilyTaxCertificate,
 }) => {
-	const fullName = patient.fullName || "Пациент";
+	const fullName = patient.fullName?.trim() ?? "";
 	const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
 	const dashboardMode = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.mode);
 	const storeClinicMode = useSettingsStore((s) => s.clinicMode);
@@ -71,8 +72,7 @@ export const MobilePatientFinanceTab: React.FC<MobilePatientFinanceTabProps> = (
 			return p.familyBalanceRub;
 		}
 		if (typeof p.familyBalanceRub === "string") {
-			const parsed = Number(p.familyBalanceRub);
-			return Number.isFinite(parsed) ? parsed : 0;
+			return parseStrictRublesInput(p.familyBalanceRub) ?? 0;
 		}
 		if (typeof p.familyGroup?.totalBalanceRub === "number") {
 			return p.familyGroup.totalBalanceRub;
@@ -90,7 +90,7 @@ export const MobilePatientFinanceTab: React.FC<MobilePatientFinanceTabProps> = (
 		}
 		usePatientStore.getState().setSelectedPatientId(patient.id);
 		useAppStore.getState().setCurrentView("finance");
-		showToast(`Переход в кассу для ${fullName}`, "info");
+		showToast(fullName ? `Переход в кассу для ${fullName}` : "Переход в кассу", "info");
 	};
 
 	return (
@@ -164,7 +164,7 @@ export const MobilePatientFinanceTab: React.FC<MobilePatientFinanceTabProps> = (
 								</div>
 							</div>
 							<div className="text-right">
-								<div className="font-mono font-bold text-[var(--ink)]">{money(Number(inv.totalAmountRub ?? inv.totalRub ?? inv.amount ?? 0))}</div>
+								<div className="font-mono font-bold text-[var(--ink)]">{money(parseStrictRublesInput(inv.totalAmountRub ?? inv.totalRub ?? inv.amount) ?? 0)}</div>
 								<span className="text-[10px] px-1.5 py-0.2 rounded bg-[var(--success-soft)] text-[var(--success-ink)] font-bold">
 									Оплачен
 								</span>

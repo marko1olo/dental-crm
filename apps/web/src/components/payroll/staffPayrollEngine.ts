@@ -18,6 +18,35 @@ import {
 	type DoctorSpecialtyCommissionRule,
 } from "@dental/shared/payroll";
 import { basisPointsFromPercent, percentageOfKopecks, toExactKopecks } from "@dental/shared/money";
+import { clientLogger } from "../../services/logging/clientLogger.js";
+import { parseStrictFiniteNumber } from "../../utils/strictNumberParsing.js";
+
+function parsePayrollNumber(
+	value: unknown,
+	fieldName: string,
+	defaultValue: number,
+	options?: { readonly round?: boolean; readonly min?: number; readonly max?: number },
+): number {
+	if (value === undefined || value === null || value === "") {
+		return defaultValue;
+	}
+	const parsed = parseStrictFiniteNumber(value);
+	if (parsed === null) {
+		clientLogger.warn(`[staffPayrollEngine] Некорректное числовое поле «${fieldName}»`, {
+			fieldName,
+			rawValue: value,
+		});
+		return defaultValue;
+	}
+	let normalized = options?.round ? Math.round(parsed) : parsed;
+	if (options?.min !== undefined && normalized < options.min) {
+		normalized = options.min;
+	}
+	if (options?.max !== undefined && normalized > options.max) {
+		normalized = options.max;
+	}
+	return normalized;
+}
 
 import type {
 	StaffRole,
@@ -170,19 +199,36 @@ export function calculateDoctorServicesMetrics(
 		if (item.isDepositAdvanceOnly) continue;
 		if (item.isPaid === false || item.isDebt === true || item.invoiceStatus === "unpaid") continue;
 
-		const rawGrossKop = Math.round(Number(item.amountKopecks ?? item.grossRevenueKop) || 0);
+		const rawGrossKop = parsePayrollNumber(
+			item.amountKopecks ?? item.grossRevenueKop,
+			"service.grossRevenueKop",
+			0,
+			{ round: true },
+		);
 		const actualPaidKop = item.actuallyPaidGrossKop !== undefined
-			? Math.max(0, Math.round(Number(item.actuallyPaidGrossKop) || 0))
+			? parsePayrollNumber(item.actuallyPaidGrossKop, "service.actuallyPaidGrossKop", 0, { round: true, min: 0 })
 			: (item.paidAmountKop !== undefined
-				? Math.max(0, Math.min(rawGrossKop, Math.round(Number(item.paidAmountKop) || 0)))
+				? Math.min(
+					rawGrossKop,
+					parsePayrollNumber(item.paidAmountKop, "service.paidAmountKop", 0, { round: true, min: 0 }),
+				)
 				: rawGrossKop);
 
 		if (actualPaidKop <= 0 && rawGrossKop > 0) continue;
 
 		const itemGrossKop = actualPaidKop;
-		const itemLabKop = Math.round(Number(item.labCostKopecks ?? item.labCostKop) || 0);
-		const rawMatKop = Number(item.materialCostKopecks ?? item.implantCostKopecks ?? item.materialCostKop) || 0;
-		const itemMatKop = Math.round(rawMatKop);
+		const itemLabKop = parsePayrollNumber(
+			item.labCostKopecks ?? item.labCostKop,
+			"service.labCostKop",
+			0,
+			{ round: true },
+		);
+		const itemMatKop = parsePayrollNumber(
+			item.materialCostKopecks ?? item.implantCostKopecks ?? item.materialCostKop,
+			"service.materialCostKop",
+			0,
+			{ round: true },
+		);
 
 		totalGross += itemGrossKop;
 
@@ -198,11 +244,22 @@ export function calculateDoctorServicesMetrics(
 		const clinicalRate = input.useClinicalCategoryRates ? CLINICAL_CATEGORY_COMMISSION_PERCENT[item.category] : undefined;
 
 		if (item.category === "retail_hygiene") {
-			const retailPercent = item.customCommissionPercent ?? input.categoryRates?.retail_hygiene ?? clinicalRate ?? preset.retailProductsPercentage;
+			const retailPercent = parsePayrollNumber(
+				item.customCommissionPercent ?? input.categoryRates?.retail_hygiene ?? clinicalRate ?? preset.retailProductsPercentage,
+				"service.retailCommissionPercent",
+				preset.retailProductsPercentage,
+				{ min: 0, max: 100 },
+			);
 			earnedRetail += percentageOfKopecks(toExactKopecks(itemGrossKop), basisPointsFromPercent(retailPercent));
 		} else {
 			const netItemBase = Math.max(0, itemGrossKop - labCost - materialCost);
-			const itemCommissionPercent = item.customCommissionPercent ?? input.categoryRates?.[item.category] ?? clinicalRate ?? (input.customBasePercentage !== undefined ? input.customBasePercentage : (preset.specialtyId === "solo_practitioner" || preset.defaultPercentage === 100 ? preset.defaultPercentage : (DEFAULT_CATEGORY_COMMISSION_PERCENT[item.category] ?? basePercent)));
+			const rawItemCommissionPercent = item.customCommissionPercent ?? input.categoryRates?.[item.category] ?? clinicalRate ?? (input.customBasePercentage !== undefined ? input.customBasePercentage : (preset.specialtyId === "solo_practitioner" || preset.defaultPercentage === 100 ? preset.defaultPercentage : (DEFAULT_CATEGORY_COMMISSION_PERCENT[item.category] ?? basePercent)));
+			const itemCommissionPercent = parsePayrollNumber(
+				rawItemCommissionPercent,
+				"service.commissionPercent",
+				basePercent,
+				{ min: 0, max: 100 },
+			);
 			earnedBase += percentageOfKopecks(toExactKopecks(netItemBase), basisPointsFromPercent(itemCommissionPercent));
 		}
 	}
@@ -212,7 +269,12 @@ export function calculateDoctorServicesMetrics(
 
 export function calculateDoctorStaffPayroll(input: DoctorStaffPayrollInput): DoctorStaffPayrollResult {
 	const preset = DOCTOR_SPECIALTY_CONFIGS[input.specialtyId] ?? resolveDoctorPreset(input.specialtyId);
-	const basePercent = input.customBasePercentage ?? preset.defaultPercentage;
+	const basePercent = parsePayrollNumber(
+		input.customBasePercentage,
+		"doctor.customBasePercentage",
+		preset.defaultPercentage,
+		{ min: 0, max: 100 },
+	);
 
 	const { totalGross, totalLab, totalMaterial, earnedBase, earnedRetail } =
 		calculateDoctorServicesMetrics(input, preset, basePercent);
@@ -222,15 +284,21 @@ export function calculateDoctorStaffPayroll(input: DoctorStaffPayrollInput): Doc
 	const { kpiPercent: revenueKpiPercent, kpiBadge, kpiBonusEarned: revenueKpiBonusKop } =
 		computeKpiBonus(totalGross, totalNetBase, false, "fixed");
 
-	const compPlansCount = Math.round(Number(input.comprehensivePlansCount) || 0);
-	const compPlanBonusPerUnit = Math.round(Number(input.comprehensivePlanBonusPerUnitKop) || 500000);
+	const compPlansCount = parsePayrollNumber(input.comprehensivePlansCount, "doctor.comprehensivePlansCount", 0, { round: true, min: 0 });
+	const compPlanBonusPerUnit = parsePayrollNumber(input.comprehensivePlanBonusPerUnitKop, "doctor.comprehensivePlanBonusPerUnitKop", 500000, { round: true, min: 0 });
 	const comprehensivePlanBonusKop = Math.round(compPlansCount * compPlanBonusPerUnit);
-	const manualAdj = Math.round(Number(input.manualAdjustmentKop) || 0);
+	const manualAdj = parsePayrollNumber(input.manualAdjustmentKop, "doctor.manualAdjustmentKop", 0, { round: true });
 	const noteRu = input.manualAdjustmentNoteRu ?? "";
 
 	const preGuaranteeGross = earnedBase + earnedRetail + revenueKpiBonusKop + comprehensivePlanBonusKop + manualAdj;
-	const daysWorked = input.daysWorked !== undefined ? Math.round(Number(input.daysWorked)) : (input.services.length > 0 ? 21 : 0);
-	const hoursWorked = input.hoursWorked !== undefined ? Number(input.hoursWorked) : Number((daysWorked * 6.6).toFixed(1));
+	const defaultDaysWorked = input.services.length > 0 ? 21 : 0;
+	const daysWorked = input.daysWorked !== undefined
+		? parsePayrollNumber(input.daysWorked, "doctor.daysWorked", defaultDaysWorked, { round: true, min: 0 })
+		: defaultDaysWorked;
+	const defaultHoursWorked = Number((daysWorked * 6.6).toFixed(1));
+	const hoursWorked = input.hoursWorked !== undefined
+		? parsePayrollNumber(input.hoursWorked, "doctor.hoursWorked", defaultHoursWorked, { min: 0 })
+		: defaultHoursWorked;
 	const hasActiveProductionOrAttendance = input.services.length > 0 || daysWorked > 0;
 
 	let finalGross = preGuaranteeGross;
@@ -295,12 +363,16 @@ export function calculateAssistantStaffPayroll(input: AssistantStaffPayrollInput
 
 	for (const shift of input.shifts) {
 		totalShifts += 1;
-		const shiftHours = Number(shift.hoursWorked) || 0;
+		const shiftHours = parsePayrollNumber(shift.hoursWorked, "assistant.shift.hoursWorked", 0, { min: 0 });
 		totalHours += shiftHours;
 
 		if (shift.isSterilizationShift) sterilizationShiftsCount += 1;
-		if (shift.radiographsTakenCount) totalRadiographs += Math.round(Number(shift.radiographsTakenCount) || 0);
-		if (shift.surgeriesAssistedCount) totalSurgeries += Math.round(Number(shift.surgeriesAssistedCount) || 0);
+		if (shift.radiographsTakenCount) {
+			totalRadiographs += parsePayrollNumber(shift.radiographsTakenCount, "assistant.shift.radiographsTakenCount", 0, { round: true, min: 0 });
+		}
+		if (shift.surgeriesAssistedCount) {
+			totalSurgeries += parsePayrollNumber(shift.surgeriesAssistedCount, "assistant.shift.surgeriesAssistedCount", 0, { round: true, min: 0 });
+		}
 
 		if (shift.shiftType === "standard_6h") {
 			baseShiftsPayout += Math.round(rates.baseShiftRate6hKop);
@@ -316,7 +388,7 @@ export function calculateAssistantStaffPayroll(input: AssistantStaffPayrollInput
 	const sterilizationBonusKop = Math.round(sterilizationShiftsCount * rates.sterilizationShiftBonusKop);
 	const radiographsPayoutKop = Math.round(totalRadiographs * rates.radiographBonusKop);
 	const surgeriesPayoutKop = Math.round(totalSurgeries * rates.surgeryAssistanceBonusKop);
-	const manualAdj = Math.round(Number(input.manualAdjustmentKop) || 0);
+	const manualAdj = parsePayrollNumber(input.manualAdjustmentKop, "assistant.manualAdjustmentKop", 0, { round: true });
 
 	const grossPayoutBeforeTaxKop = Math.max(
 		0,
@@ -351,15 +423,17 @@ export function calculateAssistantStaffPayroll(input: AssistantStaffPayrollInput
 
 export function calculateAdministratorStaffPayroll(input: AdministratorStaffPayrollInput): AdministratorStaffPayrollResult {
 	const rates = input.ratesConfig ?? DEFAULT_ADMINISTRATOR_RATES;
-	const shiftsWorked = Math.round(Number(input.shiftsWorked) || 0);
-	const hoursWorked = input.hoursWorked !== undefined ? Number(input.hoursWorked) : (shiftsWorked * 12.0);
+	const shiftsWorked = parsePayrollNumber(input.shiftsWorked, "administrator.shiftsWorked", 0, { round: true, min: 0 });
+	const hoursWorked = input.hoursWorked !== undefined
+		? parsePayrollNumber(input.hoursWorked, "administrator.hoursWorked", shiftsWorked * 12.0, { min: 0 })
+		: (shiftsWorked * 12.0);
 
 	const baseSalaryPayoutKop = Math.round(shiftsWorked * rates.baseShiftRateKop);
-	const cashRevKop = Math.round(Number(input.clinicCashRevenueKop) || 0);
+	const cashRevKop = parsePayrollNumber(input.clinicCashRevenueKop, "administrator.clinicCashRevenueKop", 0, { round: true, min: 0 });
 	const cashRevenueCommissionKop = percentageOfKopecks(toExactKopecks(cashRevKop), basisPointsFromPercent(rates.cashRevenueCommissionPercent));
 
-	const primLeads = Math.round(Number(input.primaryLeadsCount) || 0);
-	const convLeads = Math.round(Number(input.convertedLeadsCount) || 0);
+	const primLeads = parsePayrollNumber(input.primaryLeadsCount, "administrator.primaryLeadsCount", 0, { round: true, min: 0 });
+	const convLeads = parsePayrollNumber(input.convertedLeadsCount, "administrator.convertedLeadsCount", 0, { round: true, min: 0 });
 	const conversionRatePercent = primLeads > 0 ? Number(((convLeads / primLeads) * 100).toFixed(1)) : 0;
 
 	const leadConversionBonusKop =
@@ -367,7 +441,7 @@ export function calculateAdministratorStaffPayroll(input: AdministratorStaffPayr
 			? Math.round(rates.leadConversionBonusKop)
 			: 0;
 
-	const manualAdj = Math.round(Number(input.manualAdjustmentKop) || 0);
+	const manualAdj = parsePayrollNumber(input.manualAdjustmentKop, "administrator.manualAdjustmentKop", 0, { round: true });
 	const grossPayoutBeforeTaxKop = Math.max(0, baseSalaryPayoutKop + cashRevenueCommissionKop + leadConversionBonusKop + manualAdj);
 
 	return {
@@ -381,11 +455,11 @@ export function calculateAdministratorStaffPayroll(input: AdministratorStaffPayr
 		shiftsWorked,
 		hoursWorked,
 		baseSalaryPayoutKop,
-		clinicCashRevenueKop: input.clinicCashRevenueKop,
+		clinicCashRevenueKop: cashRevKop,
 		cashRevenueCommissionPercent: rates.cashRevenueCommissionPercent,
 		cashRevenueCommissionKop,
-		primaryLeadsCount: input.primaryLeadsCount,
-		convertedLeadsCount: input.convertedLeadsCount,
+		primaryLeadsCount: primLeads,
+		convertedLeadsCount: convLeads,
 		conversionRatePercent,
 		conversionThresholdPercent: rates.leadConversionThresholdPercent,
 		leadConversionBonusKop,

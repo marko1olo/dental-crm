@@ -6,6 +6,8 @@
 
 import React, { useState, useEffect } from "react";
 import { CheckCircle2 } from "lucide-react";
+import { parseStrictFiniteNumber } from "../../../../utils/strictNumberParsing";
+import { showToast } from "../../../GlobalToast";
 import { DenteButton, DenteInput, ResponsiveModalSurface } from "../../../ui";
 
 export interface TreatmentPlansDoctorDiscountModalProps {
@@ -32,10 +34,14 @@ export const TreatmentPlansDoctorDiscountModal: React.FC<TreatmentPlansDoctorDis
 	onApplyDiscount,
 }) => {
 	const [tempDiscountPercent, setTempDiscountPercent] = useState<number>(currentDiscountPercent);
+	const [discountInput, setDiscountInput] = useState<string>(String(currentDiscountPercent));
+	const [discountError, setDiscountError] = useState<string | null>(null);
 
 	useEffect(() => {
 		if (isOpen) {
 			setTempDiscountPercent(currentDiscountPercent);
+			setDiscountInput(String(currentDiscountPercent));
+			setDiscountError(null);
 		}
 	}, [isOpen, currentDiscountPercent]);
 
@@ -68,6 +74,10 @@ export const TreatmentPlansDoctorDiscountModal: React.FC<TreatmentPlansDoctorDis
 						variant="primary"
 						size="md"
 						onClick={() => {
+							if (discountError) {
+								showToast(discountError, "warning");
+								return;
+							}
 							onApplyDiscount(tempDiscountPercent);
 							onClose();
 						}}
@@ -90,7 +100,11 @@ export const TreatmentPlansDoctorDiscountModal: React.FC<TreatmentPlansDoctorDis
 							type="button"
 							variant="secondary"
 							size="md"
-							onClick={() => setTempDiscountPercent(preset.percent)}
+							onClick={() => {
+								setTempDiscountPercent(preset.percent);
+								setDiscountInput(String(preset.percent));
+								setDiscountError(null);
+							}}
 							data-testid={`discount-preset-${preset.percent}`}
 							className={`min-h-[40px] h-auto px-3 py-2 text-xs font-bold rounded-xl text-left justify-start ${
 								tempDiscountPercent === preset.percent
@@ -103,23 +117,35 @@ export const TreatmentPlansDoctorDiscountModal: React.FC<TreatmentPlansDoctorDis
 					))}
 				</div>
 
-				<div className="pt-2 flex items-end gap-2">
+				<div className="pt-2 flex items-start gap-2">
 					<DenteInput
 						id="custom-discount-input"
 						label="Произвольный процент скидки:"
-						type="number"
-						min={0}
-						max={100}
-						value={tempDiscountPercent}
+						type="text"
+						inputMode="decimal"
+						value={discountInput}
+						error={discountError ?? undefined}
 						onChange={(e) => {
-							const val = Math.min(100, Math.max(0, Number(e.target.value) || 0));
-							setTempDiscountPercent(val);
+							const raw = e.target.value;
+							setDiscountInput(raw);
+							if (raw.trim() === "") {
+								setTempDiscountPercent(0);
+								setDiscountError(null);
+								return;
+							}
+							const parsed = parseStrictFiniteNumber(raw);
+							if (parsed === null || parsed < 0 || parsed > 100) {
+								setDiscountError("Укажите скидку от 0 до 100%, например 15 или 12,5.");
+								return;
+							}
+							setDiscountError(null);
+							setTempDiscountPercent(parsed);
 						}}
 						data-testid="input-custom-discount"
 						containerClassName="flex-1"
 						className="font-bold"
 					/>
-					<span className="text-sm font-bold text-[var(--muted)] pb-2.5">%</span>
+					<span className="text-sm font-bold text-[var(--muted)] pt-8">%</span>
 				</div>
 
 				<div className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-[11px] text-[var(--muted)] leading-relaxed">

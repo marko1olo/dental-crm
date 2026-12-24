@@ -6,7 +6,7 @@
  */
 
 import React from "react";
-import { DenteInput } from "../../../ui";
+import { StrictNumericDraftInput } from "../../StrictNumericDraftInput";
 
 export interface PieceRateDeductionInputsProps {
 	readonly labCostRub: number;
@@ -42,22 +42,22 @@ export const PieceRateDeductionInputs: React.FC<PieceRateDeductionInputsProps> =
 			</span>
 
 			{/* Лаборатория ЗТЛ */}
-			<div className="grid grid-cols-12 gap-2 items-center">
-				<span className="col-span-4 text-xs font-medium text-[var(--ink)]">Заказ-наряды ЗТЛ:</span>
+			<div className="grid grid-cols-12 gap-2 items-start">
+				<span className="col-span-4 text-xs font-medium text-[var(--ink)] pt-2">Заказ-наряды ЗТЛ:</span>
 				<div className="col-span-5">
-					<DenteInput
-						type="number"
+					<StrictNumericDraftInput
+						mode="rubles"
 						value={labCostRub}
-						onChange={(e) => setLabCostRub(Number(e.target.value) || 0)}
+						onValidChange={setLabCostRub}
 						rightSlot={<span className="text-[10px] text-[var(--muted)]">₽</span>}
 						aria-label="Заказ-наряды ЗТЛ"
 					/>
 				</div>
 				<div className="col-span-3">
-					<DenteInput
-						type="number"
+					<StrictNumericDraftInput
+						mode="percent"
 						value={labDeductionPct}
-						onChange={(e) => setLabDeductionPct(Number(e.target.value) || 0)}
+						onValidChange={setLabDeductionPct}
 						rightSlot={<span className="text-[10px] text-[var(--muted)]">%</span>}
 						aria-label="Вычет ЗТЛ %"
 					/>
@@ -65,22 +65,22 @@ export const PieceRateDeductionInputs: React.FC<PieceRateDeductionInputsProps> =
 			</div>
 
 			{/* Материалы */}
-			<div className="grid grid-cols-12 gap-2 items-center">
-				<span className="col-span-4 text-xs font-medium text-[var(--ink)]">Расходные материалы:</span>
+			<div className="grid grid-cols-12 gap-2 items-start">
+				<span className="col-span-4 text-xs font-medium text-[var(--ink)] pt-2">Расходные материалы:</span>
 				<div className="col-span-5">
-					<DenteInput
-						type="number"
+					<StrictNumericDraftInput
+						mode="rubles"
 						value={materialCostRub}
-						onChange={(e) => setMaterialCostRub(Number(e.target.value) || 0)}
+						onValidChange={setMaterialCostRub}
 						rightSlot={<span className="text-[10px] text-[var(--muted)]">₽</span>}
 						aria-label="Расходные материалы"
 					/>
 				</div>
 				<div className="col-span-3">
-					<DenteInput
-						type="number"
+					<StrictNumericDraftInput
+						mode="percent"
 						value={materialDeductionPct}
-						onChange={(e) => setMaterialDeductionPct(Number(e.target.value) || 0)}
+						onValidChange={setMaterialDeductionPct}
 						rightSlot={<span className="text-[10px] text-[var(--muted)]">%</span>}
 						aria-label="Вычет материалов %"
 					/>
@@ -88,13 +88,13 @@ export const PieceRateDeductionInputs: React.FC<PieceRateDeductionInputsProps> =
 			</div>
 
 			{/* Гарантированный оклад */}
-			<div className="grid grid-cols-12 gap-2 items-center pt-1 border-t border-[var(--line)]">
-				<span className="col-span-4 text-xs font-medium text-[var(--ink)]">Гарант за смены (оклад):</span>
+			<div className="grid grid-cols-12 gap-2 items-start pt-1 border-t border-[var(--line)]">
+				<span className="col-span-4 text-xs font-medium text-[var(--ink)] pt-2">Гарант за смены (оклад):</span>
 				<div className="col-span-8">
-					<DenteInput
-						type="number"
+					<StrictNumericDraftInput
+						mode="rubles"
 						value={baseSalaryRub}
-						onChange={(e) => setBaseSalaryRub(Number(e.target.value) || 0)}
+						onValidChange={setBaseSalaryRub}
 						placeholder="0 ₽"
 						rightSlot={<span className="text-[10px] text-[var(--muted)]">₽</span>}
 						aria-label="Гарант за смены (оклад)"

@@ -84,6 +84,7 @@ export const StaffProfileContent: React.FC<StaffProfileContentProps> = ({
 				setLabCostDeductionPct={form.setLabCostDeductionPct}
 				activeTabMobile={activeTabMobile}
 				onOpenFinanceCommissions={onOpenFinanceCommissions}
+				onPayrollFieldErrorChange={form.setPayrollFieldError}
 			/>
 
 			<StaffProfileSecurityColumn

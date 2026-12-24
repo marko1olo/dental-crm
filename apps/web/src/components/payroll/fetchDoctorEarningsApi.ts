@@ -101,7 +101,7 @@ export async function fetchDoctorEarningsWithStatusApi(
 	const mapped: DoctorCompletedServiceItem[] = (data.orders ?? []).map((ord) => ({
 		id: ord.id,
 		dateIso: ord.dateIso,
-		patientName: ord.patientName || "Пациент",
+		patientName: ord.patientName?.trim() ?? "",
 		medicalCardNumber: ord.medicalCardNumber || "—",
 		serviceNameRu: ord.serviceNameRu || "Стоматологическая процедура",
 		category: resolveCategory(ord.category),

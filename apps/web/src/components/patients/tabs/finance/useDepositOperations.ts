@@ -12,6 +12,7 @@ import {
 } from "../../../../services/patientsApi";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { useOfflineStore } from "../../../../store/offlineStore";
+import { parseStrictRublesToKopecks } from "../../../../utils/strictNumberParsing";
 import type { DepositOperationRecord, OperationMode, PaymentMethod, TargetWallet } from "./types";
 import type { PatientGeneralInfo } from "../PatientGeneralInfoTab";
 
@@ -85,10 +86,20 @@ export async function fetchDepositOperationsHistory(
 			const dateObj = new Date(rawDate);
 			const isTopup = item.operationType === "topup";
 			const isRefund = item.operationType === "refund";
-			const amtKop =
-				typeof item.amountKopecks === "number"
-					? Math.abs(item.amountKopecks)
-					: rublesToKopecks(Math.abs(Number(item.amountRub) || 0));
+			let amtKop = 0;
+			if (typeof item.amountKopecks === "number" && Number.isFinite(item.amountKopecks)) {
+				amtKop = Math.abs(Math.round(item.amountKopecks));
+			} else if (typeof item.amountRub === "number" || typeof item.amountRub === "string") {
+				const parsedKop = parseStrictRublesToKopecks(item.amountRub);
+				if (parsedKop === null && String(item.amountRub).trim() !== "") {
+					clientLogger.warn("[useDepositOperations] Некорректная сумма в семейной истории", {
+						id: item.id,
+						rawAmount: item.amountRub,
+					});
+				} else if (parsedKop !== null) {
+					amtKop = Math.abs(parsedKop);
+				}
+			}
 			const amtRub = kopecksToRubles(amtKop);
 			const rawMethod = typeof item.method === "string" ? item.method : "card";
 			const noteText = typeof item.note === "string" ? item.note : "";
@@ -117,10 +128,20 @@ export async function fetchDepositOperationsHistory(
 		if (!isPlainRecord(p) || typeof p.id !== "string" || seenIds.has(p.id)) continue;
 		seenIds.add(p.id);
 
-		const rawKop =
-			typeof p.amountKopecks === "number"
-				? p.amountKopecks
-				: rublesToKopecks(Number(p.amountRub) || 0);
+		let rawKop = 0;
+		if (typeof p.amountKopecks === "number" && Number.isFinite(p.amountKopecks)) {
+			rawKop = Math.round(p.amountKopecks);
+		} else if (typeof p.amountRub === "number" || typeof p.amountRub === "string") {
+			const parsedKop = parseStrictRublesToKopecks(p.amountRub);
+			if (parsedKop === null && String(p.amountRub).trim() !== "") {
+				clientLogger.warn("[useDepositOperations] Некорректная сумма в платеже пациента", {
+					id: p.id,
+					rawAmount: p.amountRub,
+				});
+			} else if (parsedKop !== null) {
+				rawKop = parsedKop;
+			}
+		}
 		const isNegative = rawKop < 0 || p.status === "refunded";
 		const isPlanned = p.status === "planned";
 		const rawMethod = typeof p.method === "string" ? p.method : "card";
@@ -224,10 +245,13 @@ export async function executeDepositOperationRequest(params: SubmitDepositOperat
 				await createFinancePaymentApi(topupPayload, { idempotencyKey: mutationId });
 			} else {
 				const refundMethod = method === "sbp" ? "sbp" : method === "cash" ? "cash" : "card";
+				const patientLabel = patient.fullName?.trim();
 				const refundPayload = {
 					amountRub,
 					method: refundMethod,
-					reasonText: `Списание аванса с лицевого счёта: ${patient.fullName || "Пациент"}`,
+					reasonText: patientLabel
+						? `Списание аванса с лицевого счёта: ${patientLabel}`
+						: "Списание аванса с лицевого счёта",
 					patientId: patient.id,
 					clientMutationId: mutationId,
 				};

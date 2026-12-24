@@ -4,7 +4,7 @@ import { TelegramChannelPanel } from "../../features/settings-onboarding/section
 
 export const DEFAULT_TELEGRAM_PREVIEW_PATIENT = {
 	fullName: "",
-	doctorName: "Лечащий врач",
+	doctorName: "",
 	appointmentTime: "завтра 14:00",
 	amountRub: 4500,
 	amountFormatted: "4 500 ₽",
@@ -23,11 +23,14 @@ export interface TelegramDefaultPreviewResult {
 export function buildDefaultTelegramPreview(
 	templateKind = "appointment_confirmation",
 ): TelegramDefaultPreviewResult {
+	const doctorSuffix = DEFAULT_TELEGRAM_PREVIEW_PATIENT.doctorName
+		? ` к врачу ${DEFAULT_TELEGRAM_PREVIEW_PATIENT.doctorName}`
+		: " на приём";
 	return {
 		templateKind,
 		allowedByDefault: true,
 		classification: "limited_admin",
-		text: `Здравствуйте! Напоминаем о записи к врачу ${DEFAULT_TELEGRAM_PREVIEW_PATIENT.doctorName} (${DEFAULT_TELEGRAM_PREVIEW_PATIENT.appointmentTime}). Предварительная стоимость: ${DEFAULT_TELEGRAM_PREVIEW_PATIENT.amountFormatted}.`,
+		text: `Здравствуйте! Напоминаем о записи${doctorSuffix} (${DEFAULT_TELEGRAM_PREVIEW_PATIENT.appointmentTime}). Предварительная стоимость: ${DEFAULT_TELEGRAM_PREVIEW_PATIENT.amountFormatted}.`,
 		blockedReason: null,
 		variablesUsed: ["doctor_name", "appointment_time", "amount_formatted"],
 		warnings: ["Используются демонстрационные данные для предпросмотра шаблона"],

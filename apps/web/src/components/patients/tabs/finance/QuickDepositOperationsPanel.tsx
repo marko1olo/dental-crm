@@ -2,6 +2,7 @@ import React, { useId, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, CheckCircle2, Coins, CreditCard, Plus, QrCode, Receipt, Users, Wallet } from "lucide-react";
 import { showToast } from "../../../GlobalToast";
 import { DenteButton, DenteInput } from "../../../ui";
+import { parseNonNegativeRublesDraft } from "../../../../utils/strictNumberParsing";
 import { PRESET_CHARGE_AMOUNTS, PRESET_TOPUP_AMOUNTS } from "./constants";
 import type { OperationMode, PaymentMethod, TargetWallet } from "./types";
 
@@ -23,16 +24,20 @@ export const QuickDepositOperationsPanel: React.FC<QuickDepositOperationsPanelPr
 	const [targetWallet, setTargetWallet] = useState<TargetWallet>("personal");
 	const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("card");
 	const [customAmountStr, setCustomAmountStr] = useState<string>("");
+	const [customAmountError, setCustomAmountError] = useState<string | null>(null);
 
 	const handleSubmit = (e: React.FormEvent) => {
 		e.preventDefault();
 		if (disabled || isSubmitting) return;
-		const parsed = Number.parseInt(customAmountStr.replace(/\s+/g, ""), 10);
-		if (!parsed || parsed <= 0) {
-			showToast("Введите корректную сумму в рублях", "warning");
+		const parsed = parseNonNegativeRublesDraft(customAmountStr);
+		if (parsed.kind !== "valid" || parsed.rubles <= 0) {
+			const msg = "Введите сумму больше 0 ₽ цифрами, например 7 500 или 1 250,50.";
+			setCustomAmountError(msg);
+			showToast(msg, "warning");
 			return;
 		}
-		onExecute(parsed, activeMode, targetWallet, paymentMethod);
+		setCustomAmountError(null);
+		onExecute(parsed.rubles, activeMode, targetWallet, paymentMethod);
 		setCustomAmountStr("");
 	};
 
@@ -113,14 +118,18 @@ export const QuickDepositOperationsPanel: React.FC<QuickDepositOperationsPanelPr
 				</div>
 			</div>
 
-			<form onSubmit={handleSubmit} className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap pt-1">
+			<form onSubmit={handleSubmit} className="flex items-start gap-2.5 flex-wrap sm:flex-nowrap pt-1">
 				<DenteInput
 					id={customInputId}
 					type="text"
-					inputMode="numeric"
+					inputMode="decimal"
 					data-testid="input-custom-deposit-amount"
 					value={customAmountStr}
-					onChange={(e) => setCustomAmountStr(e.target.value)}
+					error={customAmountError ?? undefined}
+					onChange={(e) => {
+						setCustomAmountStr(e.target.value);
+						if (customAmountError) setCustomAmountError(null);
+					}}
 					placeholder="Произвольная сумма (например, 7 500)"
 					containerClassName="flex-1 min-w-[200px]"
 					className="font-mono font-medium"

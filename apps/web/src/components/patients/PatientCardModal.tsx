@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { emitClinicEvent, navigateToStudio } from "../../lib/clinicEventBus";
 import { formatBirthDate } from "../../utils/dateUtils";
+import { parseStrictRublesInput } from "../../utils/strictNumberParsing";
 import { useAppStore } from "../../store/appStore";
 import { usePatientStore } from "../../store/patientStore";
 import { useWorkspaceProfile } from "../../hooks/useWorkspaceProfile";
@@ -570,7 +571,7 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 									patientBalance={
 										typeof patientData.balanceKopecks === "number"
 											? kopecksToRubles(patientData.balanceKopecks)
-											: Number(patientData.patientBalanceRub ?? 0) || 0
+											: (parseStrictRublesInput(patientData.patientBalanceRub) ?? 0)
 									}
 									insurancePolicyNumber={patientData.omsPolicyNumber || undefined}
 									onUpdateInsurancePolicy={(p) => handleUpdatePatientField("omsPolicyNumber", p)}

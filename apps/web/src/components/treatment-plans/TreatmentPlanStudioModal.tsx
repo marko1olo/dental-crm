@@ -246,7 +246,7 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 			<TreatmentPlanSignatureModal
 				isOpen={isSignatureModalOpen}
 				tier={activeTier}
-				patientName={patientName || "Пациент"}
+				patientName={patientName}
 				patientId={patientId || "pat-draft"}
 				patientPhone={patientPhone}
 				planId={currentPlanId ?? propPlanId ?? undefined}

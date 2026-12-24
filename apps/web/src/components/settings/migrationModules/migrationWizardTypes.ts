@@ -9,6 +9,8 @@
  */
 
 import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { clientLogger } from "../../../services/logging/clientLogger";
+import { parseStrictRublesInput } from "../../../utils/strictNumberParsing";
 
 export {
 	formatBytes,
@@ -258,10 +260,17 @@ export function autoDetectColumnMappings(
 }
 
 function parseBalanceValue(raw: string): number {
-	if (!raw) return 0;
-	const cleaned = raw.replace(/\s+/g, "").replace(",", ".").replace(/[^0-9.-]/g, "");
-	const parsed = Number.parseFloat(cleaned);
-	return Number.isFinite(parsed) ? kopecksToRubles(rublesToKopecks(parsed)) : 0;
+	const trimmed = raw.trim();
+	if (!trimmed) return 0;
+	const withoutCurrency = trimmed.replace(/(?:₽|руб\.?|RUB)/gi, "").trim();
+	const parsed = parseStrictRublesInput(withoutCurrency);
+	if (parsed === null) {
+		clientLogger.warn("[migrationWizardTypes] Некорректный баланс в строке импорта", {
+			rawValue: raw,
+		});
+		return 0;
+	}
+	return parsed;
 }
 
 /**
@@ -334,7 +343,7 @@ export function buildMigrationPreviewAndDeduplication(
 
 		records.push({
 			rowIndex: rowNumber,
-			fullName: fullName || "Без имени",
+			fullName,
 			rawPhone,
 			normalizedPhone: phoneInfo.formatted,
 			phoneValid: phoneInfo.valid,

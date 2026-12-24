@@ -287,7 +287,7 @@ export const ExternalCtMediaImportCard: React.FC = () => {
 													</span>
 												</div>
 												<div className="text-xs text-[var(--ink-muted)] mt-1">
-													Пациент в снимке: {series.dicomPatientName || "Не указан"}
+													Пациент в снимке: {series.dicomPatientName?.trim() || "—"}
 													{series.dicomBirthDate ? ` (${series.dicomBirthDate})` : ""}
 													{series.studyDate ? ` · Дата съёмки: ${series.studyDate}` : ""}
 												</div>
