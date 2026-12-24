@@ -40,7 +40,7 @@ export const ClinicalQuickPresetsBar: React.FC<ClinicalQuickPresetsBarProps> = (
 	const [isCollapsed, setIsCollapsed] = React.useState<boolean>(defaultCollapsed);
 	const [presetViewMode, setPresetViewMode] = React.useState<"specialty" | "express" | "all">("specialty");
 	const [activeSpecialtyCategory, setActiveSpecialtyCategory] = React.useState<string>("therapy");
-	const [localTooth, setLocalTooth] = React.useState<number | null>(activeTooth ?? 16);
+	const [localTooth, setLocalTooth] = React.useState<number | null>(activeTooth ?? null);
 	const [showAllQuads, setShowAllQuads] = React.useState<boolean>(false);
 
 	React.useEffect(() => {
@@ -71,9 +71,13 @@ export const ClinicalQuickPresetsBar: React.FC<ClinicalQuickPresetsBarProps> = (
 
 	const handlePresetClick = (preset: ClinicalQuickPreset) => {
 		const isFullMouth = preset.category === "hygiene" || preset.id === "norm_healthy";
-		const effTooth = !isFullMouth ? currentTooth || preset.defaultTooth || 16 : null;
+		const effTooth = !isFullMouth ? (currentTooth ?? preset.defaultTooth ?? null) : null;
+		if (!isFullMouth && effTooth === null) {
+			showToast("Выберите зуб на формуле", "warning", 3000);
+			return;
+		}
 		onSelectPreset(preset, effTooth);
-		showToast(`Применен протокол: «${preset.title}»${effTooth ? ` (Зуб ${effTooth})` : ""}`, "success", 3000);
+		showToast(`Применён протокол: «${preset.title}»${effTooth ? ` (Зуб ${effTooth})` : ""}`, "success", 3000);
 	};
 
 	const currentSection = React.useMemo(

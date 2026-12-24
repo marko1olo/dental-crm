@@ -8,7 +8,7 @@ import {
 import { showToast } from "../../GlobalToast";
 
 export interface UseMobileShiftCashOperationsParams {
-	readonly cashInDrawerRub: number;
+	readonly cashInDrawerRub: number | null | undefined;
 	readonly shiftNumber?: number | undefined;
 	readonly setIsCashInSheetOpen: (val: boolean) => void;
 	readonly setIsCashOutSheetOpen: (val: boolean) => void;
@@ -53,12 +53,18 @@ export function useMobileShiftCashOperations({
 		if (isSubmittingCashOut) return;
 		setIsSubmittingCashOut(true);
 		try {
-			const withdrawAmount =
-				cashOutMode === "full"
+			const knownCashRub =
+				typeof cashInDrawerRub === "number" && Number.isFinite(cashInDrawerRub)
 					? cashInDrawerRub
-					: cashOutMode === "keep_float"
-						? Math.max(0, cashInDrawerRub - 3000)
-						: 0;
+					: null;
+			const withdrawAmount =
+				knownCashRub === null
+					? 0
+					: cashOutMode === "full"
+						? Math.max(0, knownCashRub)
+						: cashOutMode === "keep_float"
+							? Math.max(0, knownCashRub - 3000)
+							: 0;
 
 			if (withdrawAmount > 0) {
 				await withdrawCashFromCashboxApi({

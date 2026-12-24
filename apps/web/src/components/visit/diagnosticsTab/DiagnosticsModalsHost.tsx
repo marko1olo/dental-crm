@@ -82,7 +82,7 @@ export interface DiagnosticsModalsHostProps {
 	visitPatientName: string | null;
 	ctx?: DiagnosticsVisitContext | null | undefined;
 	dashboard?: DiagnosticsDashboardContext | null | undefined;
-	initialToothNumber: number;
+	initialToothNumber: number | null | undefined;
 	patientStudies: DiagnosticStudy[];
 	photoAttachments: ClinicalPhotoAttachment[];
 	setPhotoAttachments: React.Dispatch<React.SetStateAction<ClinicalPhotoAttachment[]>>;
@@ -421,7 +421,7 @@ export function DiagnosticsModalsHost({
 					onClose={() => setIsComparisonModalOpen?.(false)}
 					patientName={visitPatientName ?? activePatient?.fullName ?? activePatient?.name}
 					patientCardNumber={activePatient?.cardNumber ?? activePatient?.medCardNumber}
-					activeToothFdi={initialToothNumber}
+					activeToothFdi={initialToothNumber ?? undefined}
 					currentStudy={
 						patientStudies[0]
 							? {

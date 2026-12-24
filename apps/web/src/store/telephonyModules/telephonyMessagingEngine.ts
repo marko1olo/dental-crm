@@ -45,11 +45,12 @@ export function generateOrthopedicReadyMessage(
 	const firstName = params.patientName
 		? params.patientName.split(" ")[1] || params.patientName.split(" ")[0] || "пациент"
 		: "пациент";
-	const teeth = Array.isArray(params.toothFdi)
-		? params.toothFdi.join(", ")
-		: params.toothFdi
-			? String(params.toothFdi)
-			: "16";
+	const rawTeeth = Array.isArray(params.toothFdi)
+		? params.toothFdi.map((t) => String(t).trim()).filter(Boolean).join(", ")
+		: params.toothFdi !== undefined && params.toothFdi !== null
+			? String(params.toothFdi).trim()
+			: "";
+	const teethSuffix = rawTeeth ? `, зуб ${rawTeeth}` : "";
 	const mat = params.material || "ортопедическая конструкция";
 	const doc = params.doctorName || "лечащего врача";
 	const clinic = params.clinicName || "DENTE";
@@ -58,12 +59,12 @@ export function generateOrthopedicReadyMessage(
 
 	if (params.channel === "sms") {
 		const contactSuffix = phone ? ` Запись: ${phone}` : "";
-		return `${firstName}, ваша работа (${mat}, зуб ${teeth}) поступила в клинику ${clinic}. Ждем вас на примерку/фиксацию к д-ру ${doc}.${contactSuffix}`;
+		return `${firstName}, ваша работа (${mat}${teethSuffix}) поступила в клинику ${clinic}. Ждем вас на примерку/фиксацию к д-ру ${doc}.${contactSuffix}`;
 	}
 
 	const orderStr = params.orderNumber ? ` по наряду № ${params.orderNumber}` : "";
 	const phonePhrase = phone ? ` по тел. ${phone}` : "";
-	return `Добрый день, ${firstName}! Рады сообщить, что ваша ортопедическая работа${orderStr} (${mat}, зуб ${teeth}) готова и доставлена в клинику ${clinic}. Доктор ${doc} готов провести примерку и постоянную фиксацию. Пожалуйста, сообщите удобное время для визита${phonePhrase} или запишитесь онлайн: ${bookingUrl}. С заботой, стоматология ${clinic}!`;
+	return `Добрый день, ${firstName}! Рады сообщить, что ваша ортопедическая работа${orderStr} (${mat}${teethSuffix}) готова и доставлена в клинику ${clinic}. Доктор ${doc} готов провести примерку и постоянную фиксацию. Пожалуйста, сообщите удобное время для визита${phonePhrase} или запишитесь онлайн: ${bookingUrl}. С заботой, стоматология ${clinic}!`;
 }
 
 /**

@@ -29,17 +29,21 @@ export const CopilotVisitCardConfirm: React.FC<CopilotVisitCardConfirmProps> = (
   const [isEditing, setIsEditing] = useState<boolean>(false);
   const [formData, setFormData] = useState<Protocol043Data>(() => {
     const d = data || {};
+    const rawTooth =
+      d.tooth !== undefined && d.tooth !== null && String(d.tooth).trim() !== ""
+        ? String(d.tooth).trim()
+        : "";
     return {
       patientName: d.patientName || "",
-      tooth: d.tooth || "36",
-      diagnosis: d.diagnosis || "K02.1 Кариес дентина (глубокий кариес)",
-      complaints: d.complaints || d.complaint || "Боль от температурных раздражителей в области зуба 36.",
-      complaint: d.complaint || d.complaints || "Боль от температурных раздражителей в области зуба 36.",
-      anamnesis: d.anamnesis || "Полость обнаружена 2 недели назад, ранее зуб 36 не лечен.",
-      objective: d.objective || d.objectiveStatus || "Глубокая кариозная полость MOD 36, зондирование болезненно.",
-      objectiveStatus: d.objectiveStatus || d.objective || "Глубокая кариозная полость MOD 36, зондирование болезненно.",
-      treatment: d.treatment || d.treatmentPlan || "Препарирование полости MOD 36. Пломбирование нанокомпозитом.",
-      treatmentPlan: d.treatmentPlan || d.treatment || "Препарирование полости MOD 36. Пломбирование нанокомпозитом.",
+      tooth: rawTooth,
+      diagnosis: d.diagnosis || "",
+      complaints: d.complaints || d.complaint || "",
+      complaint: d.complaint || d.complaints || "",
+      anamnesis: d.anamnesis || "",
+      objective: d.objective || d.objectiveStatus || "",
+      objectiveStatus: d.objectiveStatus || d.objective || "",
+      treatment: d.treatment || d.treatmentPlan || "",
+      treatmentPlan: d.treatmentPlan || d.treatment || "",
       recommendations: d.recommendations,
       doctorName: d.doctorName,
       date: d.date,
@@ -56,9 +60,19 @@ export const CopilotVisitCardConfirm: React.FC<CopilotVisitCardConfirmProps> = (
     setIsEditing(false);
     try {
       const store = useVisitStore.getState();
-      const toothCode = String(formData.tooth || "36");
-      const diagStr = String(formData.diagnosis || "K02.1");
-      store.applyAiToothCodes([toothCode], "done", { [toothCode]: "treatment" }, { [toothCode]: diagStr });
+      const toothCode =
+        formData.tooth !== undefined && formData.tooth !== null
+          ? String(formData.tooth).trim()
+          : "";
+      const diagStr = String(formData.diagnosis || "").trim();
+      if (toothCode) {
+        store.applyAiToothCodes(
+          [toothCode],
+          "done",
+          { [toothCode]: "treatment" },
+          diagStr ? { [toothCode]: diagStr } : undefined,
+        );
+      }
       store.setVisitNoteForm((prev) => ({
         ...prev,
         complaint: String(formData.complaint || formData.complaints || prev.complaint),
@@ -101,7 +115,15 @@ export const CopilotVisitCardConfirm: React.FC<CopilotVisitCardConfirmProps> = (
           <div>
             <h4 className="copilot-043-title">ДЕНТА сформировала дневник приёма</h4>
             <div className="copilot-043-meta">
-              <span>{`${formData.patientName} • Зуб ${formData.tooth} (FDI) • ${formData.diagnosis}`}</span>
+              <span>
+                {[
+                  formData.patientName?.trim(),
+                  formData.tooth ? `Зуб ${formData.tooth} (FDI)` : null,
+                  formData.diagnosis?.trim(),
+                ]
+                  .filter(Boolean)
+                  .join(" • ")}
+              </span>
             </div>
           </div>
         </div>

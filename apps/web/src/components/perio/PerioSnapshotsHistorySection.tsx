@@ -136,7 +136,7 @@ function formatSnapshotDateRu(iso: string | undefined | null, clinicTimezone: st
 export interface PerioSnapshotsHistorySectionProps {
 	readonly patientId: string;
 	readonly teeth: readonly PerioToothRecord[];
-	readonly selectedToothNum: number;
+	readonly selectedToothNum: number | null;
 	readonly selectedSiteKey: SiteKey;
 	readonly psrNotes?: string | undefined;
 	readonly refreshToken?: number | undefined;
@@ -227,6 +227,10 @@ export const PerioSnapshotsHistorySection: React.FC<PerioSnapshotsHistorySection
 
 	const handleSyncActiveTooth = () => {
 		if (!draft) return;
+		if (selectedToothNum === null) {
+			showToast("Выберите зуб на карте зондирования", "warning");
+			return;
+		}
 		const tooth = teeth.find((t) => t.toothNumber === selectedToothNum);
 		if (!tooth) return;
 		const site = tooth[selectedSiteKey];
@@ -424,7 +428,7 @@ export const PerioSnapshotsHistorySection: React.FC<PerioSnapshotsHistorySection
 								leftIcon={<Save className="w-3.5 h-3.5" />}
 								data-testid="perio-sync-tooth-btn"
 							>
-								Сохранить зуб {selectedToothNum}
+								{selectedToothNum !== null ? `Сохранить зуб ${selectedToothNum}` : "Сохранить зуб"}
 							</DenteButton>
 							<DenteButton
 								type="button"

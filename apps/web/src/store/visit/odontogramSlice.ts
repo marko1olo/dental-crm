@@ -1,3 +1,4 @@
+import { isValidOdontogramToothNumber, parseStrictInteger } from "@dental/shared";
 import type { ToothState as ClinicalToothState } from "../../components/odontogram/chart/toothChartTypes";
 import type {
 	ToothState,
@@ -88,7 +89,10 @@ export function createOdontogramSlice(set: VisitStoreSet): OdontogramSlice {
 
 		setVisitToothRecord: (code, record) =>
 			set((prev) => {
-				const toothNumber = Number.parseInt(code, 10) || 16;
+				const toothNumber = parseStrictInteger(code);
+				if (toothNumber === null || !isValidOdontogramToothNumber(toothNumber)) {
+					return prev;
+				}
 				const existing = prev.visitToothRecordsByCode[code] || {
 					toothNumber,
 					state: record.state || prev.visitToothStateByCode[code] || "treatment",
@@ -251,7 +255,10 @@ export function createOdontogramSlice(set: VisitStoreSet): OdontogramSlice {
 
 		setToothState: (code, state) =>
 			set((prev) => {
-				const toothNumber = Number.parseInt(code, 10) || 16;
+				const toothNumber = parseStrictInteger(code);
+				if (toothNumber === null || !isValidOdontogramToothNumber(toothNumber)) {
+					return prev;
+				}
 				const existing = prev.visitToothRecordsByCode[code] || {
 					toothNumber,
 					state,

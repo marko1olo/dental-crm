@@ -16,6 +16,7 @@ import {
 	calculateOlearyFromPerioTeeth, calculateOhiSScore, calculatePerioIndices, calculatePmaScore,
 	convertPerioDentitionToSepa, convertSepaDentitionToPerio, deriveHygieneFromPerioTeeth,
 	generateComprehensivePerioProtocolText, generateFullMouthProbingSequence, generateUuidV7,
+	isValidFdiToothNumber,
 	PERIO_SITE_KEYS,
 } from "@dental/shared";
 import { showToast } from "../GlobalToast";
@@ -49,7 +50,7 @@ export interface UsePerioStudioStateProps {
 	readonly visitId?: string | undefined;
 	readonly initialTeeth?: readonly (Partial<PerioToothRecord> & { toothNumber: number })[] | readonly PerioToothRecord[] | undefined;
 	readonly initialTab?: "psr" | "chart" | undefined;
-	readonly initialSelectedTooth?: number | undefined;
+	readonly initialSelectedTooth?: number | null | undefined;
 	readonly initialTier3Expanded?: boolean | undefined;
 	readonly onChange?: ((teeth: PerioToothRecord[], summary: PerioChartSummary) => void) | undefined;
 	readonly onSave?: ((teeth: PerioToothRecord[], summary: PerioChartSummary) => void) | undefined;
@@ -360,19 +361,23 @@ export function usePerioStudioState({
 	onClose,
 	isModal = false,
 	patientId,
-	patientName = "Пациент",
-	doctorName = "Лечащий врач",
+	patientName = "",
+	doctorName = "",
 	visitId,
 	initialTeeth,
-	initialSelectedTooth = 16,
+	initialSelectedTooth = null,
 	initialTier3Expanded = false,
 	onChange,
 	onSave,
 	onInsertToProtocol,
 }: UsePerioStudioStateProps) {
+	const resolvedInitialTooth =
+		initialSelectedTooth !== null && isValidFdiToothNumber(initialSelectedTooth)
+			? initialSelectedTooth
+			: null;
 	const [isDetailedExpanded, setIsDetailedExpanded] = useState<boolean>(initialTier3Expanded);
 	const [selectedProtocolId, setSelectedProtocolId] = useState<string | null>("prophy_airflow_ultrasound");
-	const [selectedToothNum, setSelectedToothNum] = useState<number>(initialSelectedTooth);
+	const [selectedToothNum, setSelectedToothNum] = useState<number | null>(resolvedInitialTooth);
 	const [selectedSiteKey, setSelectedSiteKey] = useState<SiteKey>("distoBuccal");
 	const [syncStatus, setSyncStatus] = useState<"idle" | "saving" | "saved">("idle");
 	const [showIndicesPanel, setShowIndicesPanel] = useState<boolean>(false);
@@ -424,13 +429,13 @@ export function usePerioStudioState({
 		setTeeth(normalizePerioDentition(initialTeeth));
 		setScreeningMap({ ...DEFAULT_SEXTANTS_MAP });
 		setSelectedProtocolId("prophy_airflow_ultrasound");
-		setSelectedToothNum(initialSelectedTooth);
+		setSelectedToothNum(resolvedInitialTooth);
 		setSelectedSiteKey("distoBuccal");
 		setSyncStatus("idle");
 		setShowIndicesPanel(false);
 		setIsDetailedExpanded(initialTier3Expanded);
 		if (onClose) onClose();
-	}, [clearTimers, patientId, initialTeeth, initialSelectedTooth, initialTier3Expanded, onClose]);
+	}, [clearTimers, patientId, initialTeeth, resolvedInitialTooth, initialTier3Expanded, onClose]);
 
 	useEffect(() => {
 		if (!initialTeeth?.length) return;
@@ -686,10 +691,10 @@ export function usePerioStudioState({
 		const bodyHtml = `
 			<div style="font-family: system-ui, sans-serif; font-size: 12px; line-height: 1.5;">
 				<h2 style="margin: 0 0 8px;">Пародонтологическая карта приёма</h2>
-				<p style="margin: 0 0 12px;"><strong>Пациент:</strong> ${patientName}</p>
+				<p style="margin: 0 0 12px;"><strong>Пациент:</strong> ${patientName || "—"}</p>
 				<p style="margin: 0 0 8px;"><strong>Индекс PSR:</strong> ${psrSummary.psrFormula} · <strong>Диагноз:</strong> ${psrSummary.suggestedDiagnosisRu} (${psrSummary.icd10Code})</p>
 				<p style="margin: 0 0 8px;"><strong>Кровоточивость (BOP):</strong> ${summary.fmbsPercent}% · <strong>Налёт:</strong> ${summary.fmpsPercent}% · <strong>Карманы 5 мм и глубже:</strong> ${summary.deepPocketsCount}</p>
-				<p style="margin: 0 0 12px;"><strong>Врач:</strong> ${doctorName || "Лечащий врач"}</p>
+				<p style="margin: 0 0 12px;"><strong>Врач:</strong> ${doctorName || "—"}</p>
 				<p style="margin-top: 24px; border-top: 1px solid #cbd5e1; padding-top: 8px;">Подпись врача: ________________________</p>
 			</div>
 		`;

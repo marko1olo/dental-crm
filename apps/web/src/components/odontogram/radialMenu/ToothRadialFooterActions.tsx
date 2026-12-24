@@ -1,7 +1,9 @@
+import { isValidOdontogramToothNumber } from "@dental/shared";
 import { Camera, Coins, FlaskConical } from "lucide-react";
 import type React from "react";
 import { useWorkspaceProfile } from "../../../hooks/useWorkspaceProfile";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
+import { showToast } from "../../GlobalToast";
 import { DentalHandpiece, DentalImplant, EndoFileCanal } from "../../icons/DentalIcons";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 import { DenteButton } from "../../ui";
@@ -36,15 +38,17 @@ export const ToothRadialFooterActions: React.FC<ToothRadialFooterActionsProps> =
 	const { hasDentalLab } = useWorkspaceProfile();
 	const showLabAction = hasDentalLab || isDemoShowcaseMode();
 	const handleOrderLab = () => {
-		const num = toothNumber || 16;
+		if (toothNumber === undefined || !isValidOdontogramToothNumber(toothNumber)) {
+			showToast("Выберите зуб на формуле", "warning", 3000);
+			return;
+		}
 		if (onOrderLab) {
-			onOrderLab(num);
+			onOrderLab(toothNumber);
 		} else if (typeof window !== "undefined") {
 			useModalOrchestratorStore.getState().open({ kind: "lab_order", payload: {
-						toothFdi: String(num),
-						toothNumber: String(num),
+						toothFdi: String(toothNumber),
+						toothNumber: String(toothNumber),
 						material: "Katana STML",
-						colorVita: "A2",
 					} });
 		}
 		onClose();
@@ -98,7 +102,7 @@ export const ToothRadialFooterActions: React.FC<ToothRadialFooterActionsProps> =
 					variant="secondary"
 					onClick={handleOrderLab}
 					className={secondaryBtnCls}
-					title={`Заказать в ЗТЛ (Katana STML): зуб ${toothNumber || 16}`}
+					title={toothNumber !== undefined ? `Заказать в ЗТЛ (Katana STML): зуб ${toothNumber}` : "Заказать в ЗТЛ (Katana STML)"}
 					data-testid="radial-menu-footer-order-lab-btn"
 					leftIcon={<FlaskConical size={13} className="shrink-0 text-[var(--ink-muted,#64748b)]" />}
 				>
@@ -117,7 +121,7 @@ export const ToothRadialFooterActions: React.FC<ToothRadialFooterActionsProps> =
 					}}
 					className="flex-1 min-h-[44px] sm:min-h-[36px] px-2.5 py-1.5 sm:py-1 rounded-xl text-xs font-semibold text-[var(--teal,#0d9488)] hover:bg-[var(--teal-surface,rgba(13,148,136,0.12))] border-[var(--teal,#0d9488)] shadow-2xs"
 					data-testid="radial-menu-footer-surgery-passport-btn"
-					title={`Паспорт имплантата #${toothNumber || 46} / Хирургия`}
+					title={toothNumber !== undefined ? `Паспорт имплантата #${toothNumber} / Хирургия` : "Паспорт имплантата / Хирургия"}
 					leftIcon={<DentalImplant size={13} className="shrink-0 text-[var(--teal,#0d9488)]" />}
 				>
 					<span>Паспорт имплантата</span>

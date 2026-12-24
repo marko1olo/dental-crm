@@ -9,7 +9,7 @@ import { TherapyDetailsAccordion } from "./modules/TherapyDetailsAccordion";
 import { TherapyFooterActions } from "./modules/TherapyFooterActions";
 
 export interface VisitTherapyProtocolWidgetProps {
-	/** Активный номер зуба по FDI (по умолчанию 16) */
+	/** Активный номер зуба по FDI (null, если зуб не выбран) */
 	readonly activeTooth?: number | null;
 	/** Выбранные поверхности зуба */
 	readonly activeSurfaces?: readonly string[] | undefined;
@@ -24,7 +24,7 @@ export interface VisitTherapyProtocolWidgetProps {
 }
 
 export const VisitTherapyProtocolWidget: React.FC<VisitTherapyProtocolWidgetProps> = ({
-	activeTooth = 16, activeSurfaces, onSelectSurfaces, onApplyProtocolText, onAddToInvoice, className = "",
+	activeTooth = null, activeSurfaces, onSelectSurfaces, onApplyProtocolText, onAddToInvoice, className = "",
 }) => {
 	const s = useVisitTherapyState({
 		activeTooth, activeSurfaces, onSelectSurfaces, onApplyProtocolText, onAddToInvoice,
@@ -70,7 +70,7 @@ export const VisitTherapyProtocolWidget: React.FC<VisitTherapyProtocolWidgetProp
 				onInsertToClinicalDiary={s.handleInsertToClinicalDiary}
 				onAddServicesToInvoice={s.handleAddServicesToInvoice}
 				servicesCount={s.therapyServices.length}
-				diagnosisIcd10={s.soapResult.diagnosisIcd10}
+				diagnosisIcd10={s.soapResult?.diagnosisIcd10 ?? ""}
 				blackClass={s.blackClass}
 			/>
 		</section>

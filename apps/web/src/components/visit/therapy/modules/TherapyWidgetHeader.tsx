@@ -4,7 +4,7 @@ import type { BlackCavityClass } from "@dental/shared";
 import { DenteButton } from "../../../ui";
 
 interface TherapyWidgetHeaderProps {
-	effectiveTooth: number;
+	effectiveTooth: number | null;
 	isToothSelected?: boolean;
 	selectedSurfaces: string[];
 	blackClass: BlackCavityClass;
@@ -37,9 +37,9 @@ export const TherapyWidgetHeader: React.FC<TherapyWidgetHeaderProps> = ({
 				<div>
 					<div className="flex items-center gap-2">
 						<h3 className="text-sm font-semibold text-[var(--ink)]">
-							{isToothSelected
+							{isToothSelected && effectiveTooth !== null
 								? `Терапевтический протокол: Зуб ${effectiveTooth}`
-								: `Терапевтический протокол: Зуб #${effectiveTooth} (не выбран)`}
+								: "Терапевтический протокол: зуб не выбран"}
 						</h3>
 						<span className="rounded-md border border-[var(--line)] bg-[var(--paper-soft)] px-2 py-0.5 text-xs font-mono font-bold text-[var(--primary)]">
 							{selectedSurfaces.join("") || "O"}

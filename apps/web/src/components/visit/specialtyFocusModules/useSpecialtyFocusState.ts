@@ -1,3 +1,4 @@
+import { isValidOdontogramToothNumber, parseStrictInteger } from "@dental/shared";
 import { useState, useMemo, useEffect } from "react";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { useVisitStore } from "../../../store/visitStore";
@@ -39,10 +40,12 @@ export function useSpecialtyFocusState(props: VisitSpecialtyFocusProps = {}) {
 	const activeVisitAny = context?.dashboard?.activeVisit as { diagnosisTooth?: unknown; toothNumber?: unknown; id?: string } | null | undefined;
 	const activeAppointmentAny = (context?.dashboard as { activeAppointment?: { id?: string } } | undefined)?.activeAppointment;
 	const visitId = props.visitId ?? activeVisitAny?.id ?? activeAppointmentAny?.id;
-	const diagTooth = Number(activeVisitAny?.diagnosisTooth ?? activeVisitAny?.toothNumber);
-	const [activeTooth, setActiveTooth] = useState<number | null>(() => {
-		return diagTooth > 0 ? diagTooth : 16;
-	});
+	const parsedDiagTooth = parseStrictInteger(activeVisitAny?.diagnosisTooth ?? activeVisitAny?.toothNumber);
+	const diagTooth =
+		parsedDiagTooth !== null && isValidOdontogramToothNumber(parsedDiagTooth)
+			? parsedDiagTooth
+			: null;
+	const [activeTooth, setActiveTooth] = useState<number | null>(diagTooth);
 	const [activeSurfaces, setActiveSurfaces] = useState<string[]>(["O"]);
 	const [franklRating, setFranklRating] = useState<1 | 2 | 3 | 4>(3);
 
@@ -50,12 +53,10 @@ export function useSpecialtyFocusState(props: VisitSpecialtyFocusProps = {}) {
 	const isChildDentition = (patientAgeYears !== undefined && patientAgeYears < 18) || selectedSpecialty === "pediatric" || selectedSpecialty === "children";
 
 	useEffect(() => {
-		if (isChildDentition) {
-			if (patientAgeYears !== undefined && patientAgeYears < 6) {
-				if (!activeTooth || activeTooth < 51 || activeTooth > 85) setActiveTooth(54);
-			} else if (!activeTooth) setActiveTooth(diagTooth > 0 ? diagTooth : 54);
-		} else if (!activeTooth) setActiveTooth(diagTooth > 0 ? diagTooth : 16);
-	}, [isChildDentition, patientAgeYears, diagTooth]);
+		if (diagTooth !== null && activeTooth === null) {
+			setActiveTooth(diagTooth);
+		}
+	}, [diagTooth, activeTooth]);
 
 	const isSurgery = ["surgery", "хирургия", "surgeon", "implantologist"].includes(selectedSpecialty);
 	const isTherapy = ["therapy", "терапия", "caries"].includes(selectedSpecialty) || (!isSurgery && !isChildDentition);
@@ -74,7 +75,11 @@ export function useSpecialtyFocusState(props: VisitSpecialtyFocusProps = {}) {
 			if (typeof window === "undefined") return;
 			const formatted = formatInvoiceServices(services, activeTooth);
 			if (formatted.length > 0) {
-				emitClinicEvent("billing:add-services-to-invoice", { toothNumber: activeTooth ? Number(activeTooth) || activeTooth : undefined, toothCode: activeTooth ? String(activeTooth) : undefined, services: formatted });
+				emitClinicEvent("billing:add-services-to-invoice", {
+					toothNumber: activeTooth ?? undefined,
+					toothCode: activeTooth !== null ? String(activeTooth) : undefined,
+					services: formatted,
+				});
 			}
 		} catch (err) {
 			clientLogger.warn("[useSpecialtyFocusState] Failed to emit invoice services event", err);

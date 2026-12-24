@@ -18,7 +18,7 @@ export function useWarrantyItemsSelection({ isOpen, initialCategory, initialTeet
 	const [currentMaterial, setCurrentMaterial] = useState("");
 	const [currentManufacturer, setCurrentManufacturer] = useState("");
 	const [currentCountry, setCurrentCountry] = useState("");
-	const [currentShade, setCurrentShade] = useState("A2");
+	const [currentShade, setCurrentShade] = useState("");
 	const [currentLot, setCurrentLot] = useState("");
 	const [currentServiceCode804n, setCurrentServiceCode804n] = useState(getWarrantyPreset(initialCategory).serviceCode804n);
 	const [currentLabOrderNumber, setCurrentLabOrderNumber] = useState("");
@@ -37,7 +37,7 @@ export function useWarrantyItemsSelection({ isOpen, initialCategory, initialTeet
 			setCurrentMaterial(mat.name);
 			setCurrentManufacturer(mat.manufacturer);
 			setCurrentCountry(mat.country);
-			setCurrentShade(mat.popularShades?.[0] ?? "A2");
+			setCurrentShade(mat.popularShades?.[0] ?? "");
 		}
 		if (completedStages.length > 0) {
 			setItems(mapCompletedStagesToWarrantyItems(completedStages));
@@ -45,7 +45,7 @@ export function useWarrantyItemsSelection({ isOpen, initialCategory, initialTeet
 			setItems(initialTeeth.map((tooth) => ({
 				id: generateUuidV7(), toothNumber: tooth, category: initialCategory, clinicalWorkTitle: preset.title,
 				materialName: mat?.name ?? preset.recommendedMaterials[0] ?? "Композит", manufacturer: mat?.manufacturer ?? preset.popularManufacturers[0] ?? "3M ESPE",
-				country: mat?.country ?? "США", vitaShade: "A2", serviceCode804n: preset.serviceCode804n,
+				country: mat?.country ?? "США", vitaShade: mat?.popularShades?.[0] ?? undefined, serviceCode804n: preset.serviceCode804n,
 				baseWarrantyMonths: preset.baseWarrantyMonths, baseServiceLifeMonths: preset.baseServiceLifeMonths,
 			})));
 		} else {
@@ -62,7 +62,7 @@ export function useWarrantyItemsSelection({ isOpen, initialCategory, initialTeet
 		setCurrentMaterial(mat?.name ?? preset.recommendedMaterials[0] ?? "");
 		setCurrentManufacturer(mat?.manufacturer ?? preset.popularManufacturers[0] ?? "");
 		setCurrentCountry(mat?.country ?? "Германия");
-		setCurrentShade(mat?.popularShades?.[0] ?? "A2");
+		setCurrentShade(mat?.popularShades?.[0] ?? "");
 		setCustomWarrantyMonths(undefined);
 	};
 

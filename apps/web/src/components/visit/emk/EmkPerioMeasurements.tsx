@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo } from "react";
 import { Stethoscope } from "lucide-react";
-import type { PerioToothRecord } from "@dental/shared";
+import { isValidFdiToothNumber, parseStrictInteger, type PerioToothRecord } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
 import { useVisitStore } from "../../../store/visitStore";
 import { appendClinicalText, type EmkSectionProps } from "./EmkTypes";
@@ -33,7 +33,7 @@ export interface EmkPerioMeasurementsProps extends EmkSectionProps {
 export function EmkPerioMeasurements({
 	visitNoteForm,
 	updateVisitNoteField,
-	activeTooth = 16,
+	activeTooth = null,
 	selectedTeeth,
 	setSelectedTeeth,
 	pocketDepthMm,
@@ -44,15 +44,15 @@ export function EmkPerioMeasurements({
 	setMobilityLevel,
 	setPerioStatus,
 }: EmkPerioMeasurementsProps) {
-	const defaultActiveTooth = useMemo(() => {
-		const parsed = Number(activeTooth);
-		return Number.isNaN(parsed) || parsed <= 0 ? 16 : parsed;
+	const defaultActiveTooth = useMemo<number | null>(() => {
+		const parsed = parseStrictInteger(activeTooth);
+		return parsed !== null && isValidFdiToothNumber(parsed) ? parsed : null;
 	}, [activeTooth]);
 
 	// Quick sextant reference teeth (Ramfjord / Green-Vermillion)
 	const quickToothCandidates = useMemo(() => {
 		const base = [16, 11, 26, 36, 31, 46];
-		if (!base.includes(defaultActiveTooth)) {
+		if (defaultActiveTooth !== null && !base.includes(defaultActiveTooth)) {
 			return [defaultActiveTooth, ...base];
 		}
 		return base;
@@ -61,7 +61,6 @@ export function EmkPerioMeasurements({
 	const toggleToothSelection = useCallback((toothNum: number) => {
 		setSelectedTeeth((prev) => {
 			if (prev.includes(toothNum)) {
-				if (prev.length === 1) return prev; // keep at least one
 				return prev.filter((t) => t !== toothNum);
 			}
 			return [...prev, toothNum];
@@ -70,6 +69,10 @@ export function EmkPerioMeasurements({
 
 	// Экспресс-скрининг патологии и авто-план лечения (закрытый кюретаж)
 	const handleApplyPathologyJustification = useCallback(() => {
+		if (selectedTeeth.length === 0) {
+			showToast("Выберите зубы на формуле или в списке выше", "warning", 3000);
+			return;
+		}
 		const makeSite = (pd: number, bop: boolean) => ({
 			probingDepthMm: pd, gingivalMarginMm: 0, bleedingOnProbing: bop, suppuration: false, plaque: false, calculus: false, calMm: pd,
 		});

@@ -1,3 +1,4 @@
+import { isValidOdontogramToothNumber, parseStrictInteger } from "@dental/shared";
 import React, { useEffect, useRef, useState } from "react";
 import { useAppLogicContext } from "../../../contexts/AppLogicContext";
 import { usePatientStore } from "../../../store/patientStore";
@@ -92,10 +93,14 @@ export function useVisitDiagnosticsTab(props?: VisitDiagnosticsTabProps) {
 	const [photoProtocolError, setPhotoProtocolError] = useState<string | null>(null);
 	const storeActiveToothNumber = useVisitStore((s) => s.activeToothNumber);
 	const visitToothRaw = (ctx?.dashboard?.activeVisit as { diagnosisTooth?: unknown; toothNumber?: unknown } | null | undefined)?.diagnosisTooth ?? (ctx?.dashboard?.activeVisit as { diagnosisTooth?: unknown; toothNumber?: unknown } | null | undefined)?.toothNumber;
-	const initialToothNumber =
-		storeActiveToothNumber ??
-		(typeof visitToothRaw === "number" ? visitToothRaw : Number(visitToothRaw) || 16);
-	const [selectedToothForPhoto, setSelectedToothForPhoto] = useState<number>(initialToothNumber);
+	const parsedVisitTooth = parseStrictInteger(visitToothRaw);
+	const initialToothNumber: number | null =
+		storeActiveToothNumber !== null && isValidOdontogramToothNumber(storeActiveToothNumber)
+			? storeActiveToothNumber
+			: parsedVisitTooth !== null && isValidOdontogramToothNumber(parsedVisitTooth)
+				? parsedVisitTooth
+				: null;
+	const [selectedToothForPhoto, setSelectedToothForPhoto] = useState<number | null>(initialToothNumber);
 	const [selectedPhotoType, setSelectedPhotoType] = useState<PhotoStageType>("before");
 	const [photoComment, setPhotoComment] = useState<string>("");
 
@@ -301,7 +306,7 @@ export function useVisitDiagnosticsTab(props?: VisitDiagnosticsTabProps) {
 	const handleAddPhoto = () => {
 		const newPhoto: ClinicalPhotoAttachment = {
 			id: `photo-${Date.now()}`,
-			toothNumber: selectedToothForPhoto || undefined,
+			toothNumber: selectedToothForPhoto ?? undefined,
 			photoType: selectedPhotoType,
 			photoUrl: "",
 			description: photoComment.trim() || undefined,
@@ -349,7 +354,11 @@ export function useVisitDiagnosticsTab(props?: VisitDiagnosticsTabProps) {
 			};
 			if (typeof detail.url !== "string" || !detail.url) return;
 
-			const targetTooth = (detail.toothNumber ? Number(detail.toothNumber) : selectedToothForPhoto) || undefined;
+			const parsedDetailTooth = parseStrictInteger(detail.toothNumber);
+			const targetTooth =
+				parsedDetailTooth !== null && isValidOdontogramToothNumber(parsedDetailTooth)
+					? parsedDetailTooth
+					: (selectedToothForPhoto ?? undefined);
 			const studyId = typeof detail.studyId === "string" ? detail.studyId : undefined;
 			const photoType: PhotoStageType | undefined =
 				detail.photoType === "before" ||

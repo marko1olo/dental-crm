@@ -193,9 +193,10 @@ export const DentalLabOrderModalSection: React.FC<DentalLabOrderModalSectionProp
 
 			if (targetTeeth.length > 0 && order.material) {
 				const teethLabel = targetTeeth.join(", ");
+				const shadeSuffix = order.colorVita?.trim() ? `, цвет ${order.colorVita.trim()}` : "";
 				appendToEMKField(
 					"treatmentPlan",
-					`Оформлен наряд ЗТЛ на ${targetTeeth.length > 1 ? `зубы ${teethLabel}` : `зуб ${teethLabel}`} (${order.material}, цвет ${order.colorVita || "A2"}).`,
+					`Оформлен наряд ЗТЛ на ${targetTeeth.length > 1 ? `зубы ${teethLabel}` : `зуб ${teethLabel}`} (${order.material}${shadeSuffix}).`,
 				);
 			}
 
@@ -394,7 +395,7 @@ export const DentalLabOrderModalSection: React.FC<DentalLabOrderModalSectionProp
 				(typeof activePatient?.fullName === "string" ? activePatient.fullName : undefined) ||
 				(typeof activePatient?.name === "string" ? activePatient.name : undefined) ||
 				(typeof activeAppointment?.patientName === "string" ? activeAppointment.patientName : undefined) ||
-				"Пациент",
+				"",
 			doctorId:
 				(typeof activeDoctor?.id === "string" ? activeDoctor.id : undefined) ||
 				(typeof activeDoctor?.userId === "string" ? activeDoctor.userId : undefined) ||
@@ -404,7 +405,7 @@ export const DentalLabOrderModalSection: React.FC<DentalLabOrderModalSectionProp
 				(typeof activeDoctor?.fullName === "string" ? activeDoctor.fullName : undefined) ||
 				(typeof activeDoctor?.name === "string" ? activeDoctor.name : undefined) ||
 				(typeof activeAppointment?.doctorName === "string" ? activeAppointment.doctorName : undefined) ||
-				"Лечащий врач",
+				"",
 			treatmentPlanId: effectiveTreatmentPlanId,
 			stageId: effectiveStageId,
 			stageNumber: effectiveStageNumber,

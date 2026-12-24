@@ -7,9 +7,9 @@ export interface MobileShiftHeroCardProps {
 	readonly doctorSpecialty?: string | undefined;
 	readonly cabinetName?: string | undefined;
 	readonly totalRevenueRub?: number | undefined;
-	readonly cashInDrawerRub?: number | undefined;
-	readonly cardSumRub?: number | undefined;
-	readonly sbpSumRub?: number | undefined;
+	readonly cashInDrawerRub?: number | null | undefined;
+	readonly cardSumRub?: number | null | undefined;
+	readonly sbpSumRub?: number | null | undefined;
 	readonly depositSumRub?: number | undefined;
 	readonly doctorCommissionPct?: number | null | undefined;
 	readonly estimatedDoctorPayoutRub?: number | undefined;
@@ -22,9 +22,9 @@ export const MobileShiftHeroCard: React.FC<MobileShiftHeroCardProps> = ({
 	doctorSpecialty = "Врач-стоматолог",
 	cabinetName = "Кабинет №1",
 	totalRevenueRub = 0,
-	cashInDrawerRub = 0,
-	cardSumRub = 0,
-	sbpSumRub = 0,
+	cashInDrawerRub = null,
+	cardSumRub = null,
+	sbpSumRub = null,
 	depositSumRub = 0,
 	doctorCommissionPct = null,
 	estimatedDoctorPayoutRub = 0,
@@ -73,21 +73,27 @@ export const MobileShiftHeroCard: React.FC<MobileShiftHeroCardProps> = ({
 							<Banknote className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
 							<span>Наличные</span>
 						</span>
-						<span className="mobile-shift-channel-sum dente-money font-mono tabular-nums">{money(cashInDrawerRub)}</span>
+						<span className="mobile-shift-channel-sum dente-money font-mono tabular-nums">
+							{typeof cashInDrawerRub === "number" && Number.isFinite(cashInDrawerRub) ? money(cashInDrawerRub) : "—"}
+						</span>
 					</div>
 					<div className="mobile-shift-channel-item">
 						<span className="mobile-shift-channel-title">
 							<CreditCard className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
 							<span>POS карты</span>
 						</span>
-						<span className="mobile-shift-channel-sum dente-money font-mono tabular-nums">{money(cardSumRub)}</span>
+						<span className="mobile-shift-channel-sum dente-money font-mono tabular-nums">
+							{typeof cardSumRub === "number" && Number.isFinite(cardSumRub) ? money(cardSumRub) : "—"}
+						</span>
 					</div>
 					<div className="mobile-shift-channel-item">
 						<span className="mobile-shift-channel-title">
 							<QrCode className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
 							<span>СБП QR</span>
 						</span>
-						<span className="mobile-shift-channel-sum dente-money font-mono tabular-nums">{money(sbpSumRub)}</span>
+						<span className="mobile-shift-channel-sum dente-money font-mono tabular-nums">
+							{typeof sbpSumRub === "number" && Number.isFinite(sbpSumRub) ? money(sbpSumRub) : "—"}
+						</span>
 					</div>
 					<div className="mobile-shift-channel-item">
 						<span className="mobile-shift-channel-title">

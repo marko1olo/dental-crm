@@ -1,4 +1,10 @@
-import { generateQrCodeSvg, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import {
+	generateQrCodeSvg,
+	isValidOdontogramToothNumber,
+	kopecksToRubles,
+	parseStrictInteger,
+	rublesToKopecks,
+} from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { Check, Zap } from "lucide-react";
 import React from "react";
@@ -42,6 +48,12 @@ export function VisitEmkModals({
 		activeDoctor?.fullName || dashboard?.activeDoctor?.fullName || "Лечащий врач";
 	const doctorSpecialty =
 		activeDoctor?.specialty || dashboard?.activeDoctor?.specialty || "Стоматолог-терапевт";
+
+	const parsedDiagnosisTooth = parseStrictInteger(dashboard?.activeVisit?.diagnosisTooth);
+	const activeVisitTooth =
+		parsedDiagnosisTooth !== null && isValidOdontogramToothNumber(parsedDiagnosisTooth)
+			? parsedDiagnosisTooth
+			: null;
 
 	const sbpPayloadUrl = completionResult?.sbpQrPayload || "";
 	const sbpQrSvg = React.useMemo(() => {
@@ -152,7 +164,7 @@ export function VisitEmkModals({
 					setIsSoapTemplatesModalOpen(false);
 					setIsStarProtocolsOpen(false);
 				}}
-				activeTooth={Number(dashboard?.activeVisit?.diagnosisTooth) || 16}
+				activeTooth={activeVisitTooth}
 				currentNoteForm={visitNoteForm}
 				onApplyPatch={onApplyCatalogPatch}
 				initialSpecialty={

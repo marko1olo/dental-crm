@@ -22,7 +22,7 @@ export interface PerioDetailedProbeSectionProps {
 	readonly isDetailedExpanded: boolean;
 	readonly onToggleDetailedExpanded: () => void;
 	readonly teeth: readonly PerioToothRecord[];
-	readonly selectedToothNum: number;
+	readonly selectedToothNum: number | null;
 	readonly onSelectToothNum: (toothNumber: number) => void;
 	readonly selectedSiteKey: SiteKey;
 	readonly onSelectSiteKey: (siteKey: SiteKey) => void;
@@ -88,7 +88,7 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 		return map;
 	}, [teeth]);
 
-	const activeTooth = teethByNumber.get(selectedToothNum);
+	const activeTooth = selectedToothNum !== null ? teethByNumber.get(selectedToothNum) : undefined;
 	const activeSite = activeTooth?.[selectedSiteKey];
 	const activeSiteBop = Boolean(activeSite?.bleedingOnProbing);
 	const activeSitePlaque = Boolean(activeSite?.plaque);
@@ -96,7 +96,7 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 	const activeSiteGm = activeSite?.gingivalMarginMm ?? 0;
 	const activeSiteDepth = activeSite?.probingDepthMm ?? 2;
 	const activeSiteCal = activeSite?.calMm ?? Math.max(0, activeSiteDepth + activeSiteGm);
-	const isMolar = [18, 17, 16, 26, 27, 28, 38, 37, 36, 46, 47, 48].includes(selectedToothNum);
+	const isMolar = selectedToothNum !== null && [18, 17, 16, 26, 27, 28, 38, 37, 36, 46, 47, 48].includes(selectedToothNum);
 
 	const renderArchRow = (label: string, toothNumbers: readonly number[], testPrefix: string) => (
 		<div className="flex flex-col gap-1.5">
@@ -185,7 +185,9 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 					<div className="flex flex-col gap-2 p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-xs">
 						<div className="flex flex-wrap items-center justify-between gap-2">
 							<div className="flex items-center gap-2">
-								<span className="font-bold text-[var(--ink)] text-sm">Зуб #{selectedToothNum}</span>
+								<span className="font-bold text-[var(--ink)] text-sm">
+									{selectedToothNum !== null ? `Зуб #${selectedToothNum}` : "Выберите зуб на карте"}
+								</span>
 								<span className="text-[11px] text-[var(--muted)]">
 									(1–15: глубина, Пробел: BOP, Стрелки: переход, Tab: след. точка)
 								</span>

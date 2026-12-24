@@ -12,9 +12,9 @@ export interface StandaloneClinicalBundlesHostProps {
 export const StandaloneClinicalBundlesHost: React.FC<StandaloneClinicalBundlesHostProps> = ({ onClose }) => {
 	const selectedPatientId = usePatientStore((s) => s.selectedPatientId);
 	const patientCoreDraft = usePatientStore((s) => s.patientCoreDraft);
-	const patientId = selectedPatientId || "pat-bundles-primary";
-	const patientName = patientCoreDraft?.fullName?.trim() || "Пациент приёма";
-	const [activeTooth, setActiveTooth] = useState<string>("16");
+	const patientId = selectedPatientId || null;
+	const patientName = patientCoreDraft?.fullName?.trim() || "Пациент не выбран";
+	const [activeTooth, setActiveTooth] = useState<string | null>(null);
 
 	return (
 		<div className="flex flex-col min-h-full bg-[var(--paper)] text-[var(--ink)]">
@@ -45,11 +45,11 @@ export const StandaloneClinicalBundlesHost: React.FC<StandaloneClinicalBundlesHo
 									{patientName}
 								</span>
 								<span className="text-xs px-2 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] font-bold">
-									Зуб #{activeTooth}
+									{activeTooth ? `Зуб #${activeTooth}` : "Зуб не выбран"}
 								</span>
 							</div>
 							<div className="text-xs text-[var(--ink-muted)]">
-								Клинический пакет по диагнозу МКБ-10 · Точный расчёт в копейках
+								Клинический пакет по диагнозу МКБ-10
 							</div>
 						</div>
 					</div>
@@ -73,7 +73,7 @@ export const StandaloneClinicalBundlesHost: React.FC<StandaloneClinicalBundlesHo
 				<ChairsideDiagnosisPackageCard
 					selectedTooth={activeTooth}
 					patientId={patientId}
-					visitId="visit-active-session"
+					visitId={null}
 					onApplyPackageToPlan={(lines) => {
 						showToast(`Внесено в карту приёма: ${lines.length} позиций`, "success", 3000);
 					}}

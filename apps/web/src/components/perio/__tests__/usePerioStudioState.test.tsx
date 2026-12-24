@@ -72,7 +72,7 @@ describe("usePerioStudioState Hook & Zero-Leak Invariants (DEF-PERIO-03, DEF-PER
 		assert.strictEqual(state.screeningMap.S1.code, 0);
 		assert.strictEqual(state.screeningMap.S6.code, 0);
 		assert.strictEqual(state.selectedProtocolId, "prophy_airflow_ultrasound");
-		assert.strictEqual(state.selectedToothNum, 16);
+		assert.strictEqual(state.selectedToothNum, null);
 		assert.strictEqual(state.syncStatus, "idle");
 		assert.strictEqual(state.psrSummary.psrFormula, "PSR: 0 / 0 / 0 / 0 / 0 / 0");
 		assert.strictEqual(state.isDetailedExpanded, false);

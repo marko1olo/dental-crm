@@ -105,7 +105,7 @@ export const mapCompletedStagesToWarrantyItems = (stages: CompletedTreatmentStag
 			materialName: matName,
 			manufacturer,
 			country,
-			vitaShade: "A2",
+			vitaShade: undefined,
 			serviceCode804n: st.serviceCode804n || preset.serviceCode804n,
 			labOrderNumber: st.labOrderNumber,
 			baseWarrantyMonths: warrantyMonths,

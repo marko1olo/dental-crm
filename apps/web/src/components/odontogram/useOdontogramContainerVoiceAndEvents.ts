@@ -1,5 +1,7 @@
+import { isValidOdontogramToothNumber, parseStrictInteger } from "@dental/shared";
 import type React from "react";
 import { useEffect } from "react";
+import { showToast } from "../GlobalToast";
 import type { OdontogramQuadrantId, ToothState } from "./ToothChart";
 import { useGlobalVoiceListener } from "./useGlobalVoiceListener";
 import { onClinicEvent } from "../../lib/clinicEventBus";
@@ -60,7 +62,16 @@ export function useOdontogramContainerVoiceAndEvents(
 		return onClinicEvent("odontogram:open-orthopedics-panel", (detail) => {
 			const toothNum =
 				detail && typeof detail === "object" && "toothNumber" in detail ? detail.toothNumber : undefined;
-			const tooth = toothNum ? Number(toothNum) : selectedTeeth[0] || 16;
+			const parsedEventTooth = parseStrictInteger(toothNum);
+			const tooth =
+				parsedEventTooth !== null && isValidOdontogramToothNumber(parsedEventTooth)
+					? parsedEventTooth
+					: selectedTeeth[0] !== undefined && isValidOdontogramToothNumber(selectedTeeth[0])
+						? selectedTeeth[0]
+						: null;
+			if (tooth === null) {
+				showToast("Выберите зуб на формуле", "warning", 3000);
+			}
 			setOrthoDrawerTooth(tooth);
 		});
 	}, [selectedTeeth, setOrthoDrawerTooth]);

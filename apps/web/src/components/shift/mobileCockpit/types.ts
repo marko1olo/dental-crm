@@ -32,9 +32,9 @@ export interface MobileShiftCockpitProps {
 	readonly completedCount?: number | undefined;
 	readonly inChairCount?: number | undefined;
 	readonly totalRevenueRub?: number | undefined;
-	readonly cashInDrawerRub?: number | undefined;
-	readonly cardSumRub?: number | undefined;
-	readonly sbpSumRub?: number | undefined;
+	readonly cashInDrawerRub?: number | null | undefined;
+	readonly cardSumRub?: number | null | undefined;
+	readonly sbpSumRub?: number | null | undefined;
 	readonly depositSumRub?: number | undefined;
 	readonly doctorCommissionPct?: number | null | undefined;
 	readonly estimatedDoctorPayoutRub?: number | undefined;

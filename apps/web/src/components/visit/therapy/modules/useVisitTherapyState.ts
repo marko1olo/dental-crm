@@ -3,7 +3,7 @@ import {
 	type TherapyPresetId, type TherapyProtocolPreset, type CompositeMaterialBrand,
 	type AdhesiveSystemBrand, type BlackCavityClass, detectBlackClass,
 	calculateRestorationWarrantyMonths, resolve804nServicesForRestoration, generateTherapySoapProtocol,
-	resolveBlackRestorationService, generateUuidV7, kopecksToRubles,
+	resolveBlackRestorationService, generateUuidV7, kopecksToRubles, isValidFdiToothNumber,
 } from "@dental/shared";
 import { showToast } from "../../../GlobalToast";
 import { useVisitStore } from "../../../../store/visitStore";
@@ -19,11 +19,11 @@ export interface UseVisitTherapyStateParams {
 }
 
 export function useVisitTherapyState({
-	activeTooth = 16, activeSurfaces, onSelectSurfaces, onApplyProtocolText, onAddToInvoice,
+	activeTooth = null, activeSurfaces, onSelectSurfaces, onApplyProtocolText, onAddToInvoice,
 }: UseVisitTherapyStateParams) {
-	const isToothSelected = Boolean(activeTooth && activeTooth >= 11 && activeTooth <= 85);
-	const effectiveTooth = isToothSelected ? (activeTooth as number) : 16;
-	const isAnterior = (effectiveTooth % 10) >= 1 && (effectiveTooth % 10) <= 3;
+	const isToothSelected = isValidFdiToothNumber(activeTooth);
+	const effectiveTooth: number | null = isToothSelected ? activeTooth : null;
+	const isAnterior = effectiveTooth !== null && (effectiveTooth % 10) >= 1 && (effectiveTooth % 10) <= 3;
 
 	const [activePresetId, setActivePresetId] = useState<TherapyPresetId>(() => isAnterior ? "frontal_aesthetic_restoration" : "caries_composite");
 	const [selectedSurfaces, setSelectedSurfaces] = useState<string[]>(() => (activeSurfaces && activeSurfaces.length > 0) ? [...activeSurfaces] : (isAnterior ? ["M", "I", "D"] : ["O"]));
@@ -39,7 +39,7 @@ export function useVisitTherapyState({
 		if (activeSurfaces && activeSurfaces.length > 0) {
 			setSelectedSurfaces([...activeSurfaces]);
 		} else {
-			const anterior = (effectiveTooth % 10) >= 1 && (effectiveTooth % 10) <= 3;
+			const anterior = effectiveTooth !== null && (effectiveTooth % 10) >= 1 && (effectiveTooth % 10) <= 3;
 			setSelectedSurfaces(anterior ? ["M", "I", "D"] : ["O"]);
 			setActivePresetId(anterior ? "frontal_aesthetic_restoration" : "caries_composite");
 			setSelectedComposite(anterior ? "estelite_asteria" : "filtek_ultimate");
@@ -73,15 +73,64 @@ export function useVisitTherapyState({
 		showToast(`Выбран протокол: «${preset.shortLabelRu}»`, "info", 2000);
 	}, [onSelectSurfaces]);
 
-	const blackClass = useMemo<BlackCavityClass>(() => detectBlackClass(effectiveTooth, selectedSurfaces), [effectiveTooth, selectedSurfaces]);
-	const warranty = useMemo(() => calculateRestorationWarrantyMonths({ toothNumber: effectiveTooth, surfacesCount: selectedSurfaces.length, compositeBrand: selectedComposite, isBruxismRisk }), [effectiveTooth, selectedSurfaces.length, selectedComposite, isBruxismRisk]);
-	const therapyServices = useMemo(() => resolve804nServicesForRestoration({ toothNumber: effectiveTooth, surfaces: selectedSurfaces, isAestheticFrontal: activePresetId === "frontal_aesthetic_restoration" || isAnterior, hasOldRestorationRemoval: activePresetId === "failed_filling_replacement", includeFluoridation }), [effectiveTooth, selectedSurfaces, activePresetId, isAnterior, includeFluoridation]);
+	const blackClass = useMemo<BlackCavityClass>(() => {
+		if (effectiveTooth !== null) {
+			return detectBlackClass(effectiveTooth, selectedSurfaces);
+		}
+		const upper = selectedSurfaces.map((s) => s.trim().toUpperCase());
+		if (upper.includes("C") || (upper.length === 1 && upper.includes("V"))) {
+			return "class_V";
+		}
+		if (upper.includes("M") || upper.includes("D")) {
+			return "class_II";
+		}
+		return "class_I";
+	}, [effectiveTooth, selectedSurfaces]);
+	const warranty = useMemo(() => {
+		if (effectiveTooth === null) {
+			return {
+				warrantyMonths: 12,
+				serviceLifeYears: 5,
+				starComplianceStatus: "standard" as const,
+				rationaleRu: "Выберите зуб на формуле для точного расчёта гарантии",
+			};
+		}
+		return calculateRestorationWarrantyMonths({
+			toothNumber: effectiveTooth,
+			surfacesCount: selectedSurfaces.length,
+			compositeBrand: selectedComposite,
+			isBruxismRisk,
+		});
+	}, [effectiveTooth, selectedSurfaces.length, selectedComposite, isBruxismRisk]);
+	const therapyServices = useMemo(() => {
+		if (effectiveTooth === null) return [];
+		return resolve804nServicesForRestoration({
+			toothNumber: effectiveTooth,
+			surfaces: selectedSurfaces,
+			isAestheticFrontal: activePresetId === "frontal_aesthetic_restoration" || isAnterior,
+			hasOldRestorationRemoval: activePresetId === "failed_filling_replacement",
+			includeFluoridation,
+		});
+	}, [effectiveTooth, selectedSurfaces, activePresetId, isAnterior, includeFluoridation]);
 	const services804n = therapyServices;
-	const soapResult = useMemo(() => generateTherapySoapProtocol({ toothNumber: effectiveTooth, surfaces: selectedSurfaces, presetId: activePresetId, compositeBrand: selectedComposite, adhesiveBrand: selectedAdhesive, shadeDentin: activePresetId === "frontal_aesthetic_restoration" ? shadeDentin : undefined, shadeEnamel: activePresetId === "frontal_aesthetic_restoration" ? shadeEnamel : undefined, isBruxismRisk, includeFluoridation }), [effectiveTooth, selectedSurfaces, activePresetId, selectedComposite, selectedAdhesive, shadeDentin, shadeEnamel, isBruxismRisk, includeFluoridation]);
+	const soapResult = useMemo(() => {
+		if (effectiveTooth === null) return null;
+		return generateTherapySoapProtocol({
+			toothNumber: effectiveTooth,
+			surfaces: selectedSurfaces,
+			presetId: activePresetId,
+			compositeBrand: selectedComposite,
+			adhesiveBrand: selectedAdhesive,
+			shadeDentin: activePresetId === "frontal_aesthetic_restoration" ? shadeDentin : undefined,
+			shadeEnamel: activePresetId === "frontal_aesthetic_restoration" ? shadeEnamel : undefined,
+			isBruxismRisk,
+			includeFluoridation,
+		});
+	}, [effectiveTooth, selectedSurfaces, activePresetId, selectedComposite, selectedAdhesive, shadeDentin, shadeEnamel, isBruxismRisk, includeFluoridation]);
 
 	const handleInsertToClinicalDiary = useCallback(() => {
-		if (!isToothSelected && (activeTooth === null || activeTooth === 0)) {
-			showToast("Выберите зуб на зубной формуле перед фиксацией протокола", "warning", 3000);
+		if (effectiveTooth === null || soapResult === null) {
+			showToast("Выберите зуб на формуле", "warning", 3000);
 			return;
 		}
 		const text = soapResult.fullProtocolText;
@@ -103,11 +152,11 @@ export function useVisitTherapyState({
 			clientLogger.error("Ошибка при отправке события dente-apply-soap-protocol", err, { module: "useVisitTherapyState" });
 		}
 		showToast(`Протокол лечения зуба ${effectiveTooth} внесен в дневник приёма`, "success", 3000);
-	}, [isToothSelected, activeTooth, soapResult, effectiveTooth, selectedSurfaces, onApplyProtocolText]);
+	}, [soapResult, effectiveTooth, selectedSurfaces, onApplyProtocolText]);
 
 	const handleAddServicesToInvoice = useCallback(() => {
-		if (!isToothSelected && (activeTooth === null || activeTooth === 0)) {
-			showToast("Выберите зуб на зубной формуле для добавления услуг в смету", "warning", 3000);
+		if (effectiveTooth === null) {
+			showToast("Выберите зуб на формуле", "warning", 3000);
 			return;
 		}
 
@@ -152,7 +201,7 @@ export function useVisitTherapyState({
 		}
 		const codesList = therapyServices.map((s) => s.code).join(", ");
 		showToast(`Услуги (${codesList}) добавлены в смету зуба ${effectiveTooth}`, "success", 3500);
-	}, [isToothSelected, activeTooth, therapyServices, effectiveTooth, selectedSurfaces, onAddToInvoice]);
+	}, [therapyServices, effectiveTooth, selectedSurfaces, onAddToInvoice]);
 
 	return {
 		effectiveTooth, isToothSelected, isAnterior, activePresetId, selectedSurfaces, selectedComposite, setSelectedComposite,

@@ -1,0 +1,374 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { useVisitStore } from "../store/visitStore";
+import { applyClinicalPresetToVisitNote } from "../components/visit/clinicalSoapFormat";
+import type { ClinicalSoapPreset } from "../components/visit/clinicalSoapTypes";
+import { getClinicalDiff } from "../components/copilot/actionConfirm/actionConfirmDiff";
+import { generateOrthopedicReadyMessage } from "../store/telephonyModules/telephonyMessagingEngine";
+import { ShiftActionsToolbar } from "../components/shift/mobileCockpit/ShiftActionsToolbar";
+import { useWarrantyItemsSelection } from "../components/warranty/warrantyPassport/hooks/useWarrantyItemsSelection";
+import { mapCompletedStagesToWarrantyItems } from "../components/warranty/warrantyPassport/constants";
+import { AnesthesiaStudioModal } from "../components/anesthesia/AnesthesiaStudioModal";
+import { EmkPerioSection } from "../components/visit/emk/EmkPerioSection";
+import { VisitTherapyProtocolWidget } from "../components/visit/therapy/VisitTherapyProtocolWidget";
+import { useVisitTherapyState, type UseVisitTherapyStateParams } from "../components/visit/therapy/modules/useVisitTherapyState";
+import { CopilotVisitCardConfirm } from "../components/copilot/cards/CopilotVisitCardConfirm";
+import { ToothRadialFooterActions } from "../components/odontogram/radialMenu/ToothRadialFooterActions";
+import { usePerioStudioState, type UsePerioStudioStateProps } from "../components/perio/usePerioStudioState";
+
+function normalizeHtml(raw: string): string {
+	return raw.replace(/<!--.*?-->/g, "").replace(/\u00a0/g, " ").replace(/\s+/g, " ");
+}
+
+function renderTherapyHook(params: UseVisitTherapyStateParams) {
+	let result: ReturnType<typeof useVisitTherapyState> | null = null;
+	function Probe() {
+		result = useVisitTherapyState(params);
+		return React.createElement("span", null, "probe");
+	}
+	renderToStaticMarkup(React.createElement(Probe));
+	if (!result) throw new Error("Failed to capture useVisitTherapyState result");
+	return result;
+}
+
+function renderPerioHook(props: UsePerioStudioStateProps) {
+	let result: ReturnType<typeof usePerioStudioState> | null = null;
+	function Probe() {
+		result = usePerioStudioState(props);
+		return React.createElement("span", null, "probe");
+	}
+	renderToStaticMarkup(React.createElement(Probe));
+	if (!result) throw new Error("Failed to capture usePerioStudioState result");
+	return result;
+}
+
+function renderWarrantyHook(isOpen: boolean) {
+	let result: ReturnType<typeof useWarrantyItemsSelection> | null = null;
+	function Probe() {
+		result = useWarrantyItemsSelection({
+			isOpen,
+			initialCategory: "composite_restoration",
+		});
+		return React.createElement("span", null, "probe");
+	}
+	renderToStaticMarkup(React.createElement(Probe));
+	if (!result) throw new Error("Failed to capture useWarrantyItemsSelection result");
+	return result;
+}
+
+describe("Zero Phantom Clinical Defaults 6G (visit, store, shift, anesthesia, odontogram, perio, copilot, warranty)", () => {
+	it("1. billingInvoiceSlice skips invalid or missing tooth codes instead of billing tooth 16", () => {
+		const store = useVisitStore.getState();
+		store.resetVisitToothState();
+		store.setActiveToothNumber(null);
+
+		store.applyServicesToToothState({
+			services: [
+				{ code804n: "A16.07.051", title: "Профессиональная гигиена Air-Flow", price: 5500 },
+				{ code804n: "A16.07.002", title: "Пломба", toothCode: "invalid", price: 4200 },
+				{ code804n: "A16.07.002", title: "Пломба", toothCode: "99", price: 4200 },
+				{ code804n: "A16.07.002", title: "Пломба", toothCode: "0", price: 4200 },
+			],
+		});
+
+		const afterInvalid = useVisitStore.getState();
+		assert.equal(afterInvalid.visitToothStateByCode["16"], undefined, "Invalid/general services must NOT mutate tooth 16");
+		assert.equal(afterInvalid.visitToothRecordsByCode["16"], undefined, "Invalid/general services must NOT create record for tooth 16");
+		assert.equal(afterInvalid.activeToothNumber, null, "activeToothNumber must remain null when no valid tooth was provided");
+
+		// Empty service list with invalid toothCode must also skip cleanly
+		store.applyServicesToToothState({ toothCode: "not-a-tooth" });
+		assert.equal(useVisitStore.getState().visitToothStateByCode["16"], undefined);
+		assert.equal(useVisitStore.getState().activeToothNumber, null);
+
+		// Valid tooth code 24 must still work accurately
+		store.applyServicesToToothState({
+			services: [{ code804n: "A16.07.002", title: "Пломба композитная", toothCode: "24", price: 4900 }],
+		});
+		const afterValid = useVisitStore.getState();
+		assert.equal(afterValid.visitToothStateByCode["24"], "done");
+		assert.equal(afterValid.visitToothRecordsByCode["24"]?.toothNumber, 24);
+		assert.equal(afterValid.visitToothStateByCode["16"], undefined);
+		assert.equal(afterValid.activeToothNumber, 24);
+	});
+
+	it("2. odontogramSlice ignores invalid codes instead of mutating tooth 16", () => {
+		const store = useVisitStore.getState();
+		store.resetVisitToothState();
+
+		store.setToothState("", "caries");
+		store.setToothState("abc", "done");
+		store.setToothState("0", "done");
+		store.setToothState("99", "crown");
+		store.setVisitToothRecord("bad-code", { diagnosis: "K02.1", state: "treatment" });
+
+		const afterInvalid = useVisitStore.getState();
+		assert.equal(afterInvalid.visitToothStateByCode["16"], undefined, "setToothState must NOT fallback to tooth 16");
+		assert.equal(afterInvalid.visitToothRecordsByCode["16"], undefined, "setVisitToothRecord must NOT fallback to tooth 16");
+		assert.equal(afterInvalid.visitToothRecordsByCode["bad-code"], undefined);
+
+		store.setToothState("24", "caries");
+		store.setVisitToothRecord("24", { diagnosis: "K02.1" });
+		const afterValid = useVisitStore.getState();
+		assert.equal(afterValid.visitToothStateByCode["24"], "caries");
+		assert.equal(afterValid.visitToothRecordsByCode["24"]?.toothNumber, 24);
+		assert.equal(afterValid.visitToothRecordsByCode["16"], undefined);
+	});
+
+	it("3. applyClinicalPresetToVisitNote never invents tooth 16 when targetTooth and defaultTooth are absent", () => {
+		const preset: ClinicalSoapPreset = {
+			id: "test_caries_no_default",
+			title: "Лечение кариеса дентина",
+			shortTitle: "Кариес",
+			category: "therapy",
+			icd10: "K02.1",
+			icd10Label: "Кариес дентина",
+			toothState: "done",
+			complaint: "Боль от холодного",
+			anamnesis: "Беспокоит 1 неделю",
+			statusLocalis: "Кариозная полость в пределах дентина",
+			treatmentDescription: "Препарирование и пломбирование композитом",
+			recommendations: "Щадящая диета 2 часа",
+		};
+
+		const withoutTooth = applyClinicalPresetToVisitNote({}, preset, {});
+		assert.equal(String(withoutTooth.diagnosis).includes("16"), false, "Must NOT inject phantom tooth 16 into diagnosis");
+		assert.equal(String(withoutTooth.objectiveStatus).includes("Зуб 16"), false, "Must NOT inject phantom tooth 16 into objectiveStatus");
+
+		const explicitNull = applyClinicalPresetToVisitNote({}, { ...preset, defaultTooth: 24 }, { targetTooth: null });
+		assert.equal(String(explicitNull.diagnosis).includes("24"), false, "Explicit targetTooth: null must override preset.defaultTooth");
+		assert.equal(String(explicitNull.diagnosis).includes("16"), false);
+
+		const explicit24 = applyClinicalPresetToVisitNote({}, preset, { targetTooth: 24 });
+		assert.ok(String(explicit24.diagnosis).includes("Зуб 24"), "Explicit tooth 24 must be included");
+		assert.ok(String(explicit24.objectiveStatus).includes("Зуб 24:"));
+	});
+
+	it("4. actionConfirmDiff never invents phantom tooth 36 or 46 when args omit tooth", () => {
+		const odontoDiff = getClinicalDiff("update_odontogram", { status: "Кариес" }, "Одонтограмма");
+		assert.ok(odontoDiff !== null);
+		assert.equal(odontoDiff.target.includes("36"), false, "Odontogram diff must NOT fallback to tooth 36");
+		assert.equal(odontoDiff.target, "Зубная формула");
+
+		const estimateDiff = getClinicalDiff("calculate_treatment_estimate", { diagnosis: "Кариес" }, "План");
+		assert.ok(estimateDiff !== null);
+		assert.equal(estimateDiff.target.includes("46"), false, "Estimate diff must NOT fallback to tooth 46");
+		assert.equal(estimateDiff.target, "План лечения");
+
+		const explicitOdonto = getClinicalDiff("update_odontogram", { tooth: "24", status: "Пломба" }, "Одонтограмма");
+		assert.equal(explicitOdonto?.target, "Зуб 24");
+	});
+
+	it("5. generateOrthopedicReadyMessage omits tooth instead of inventing tooth 16", () => {
+		const smsWithoutTooth = generateOrthopedicReadyMessage({
+			patientName: "Иванов Сергей",
+			material: "Цирконий",
+			doctorName: "Петров А.В.",
+			clinicName: "DENTE",
+			channel: "sms",
+		});
+		assert.equal(smsWithoutTooth.includes("16"), false, "SMS must NOT invent phantom tooth 16");
+		assert.ok(smsWithoutTooth.includes("(Цирконий)"));
+
+		const waWithoutTooth = generateOrthopedicReadyMessage({
+			patientName: "Иванов Сергей",
+			material: "Цирконий",
+			doctorName: "Петров А.В.",
+			clinicName: "DENTE",
+			channel: "whatsapp",
+		});
+		assert.equal(waWithoutTooth.includes("16"), false, "WhatsApp message must NOT invent phantom tooth 16");
+
+		const smsWith24 = generateOrthopedicReadyMessage({
+			patientName: "Иванов Сергей",
+			toothFdi: 24,
+			material: "Цирконий",
+			doctorName: "Петров А.В.",
+			clinicName: "DENTE",
+			channel: "sms",
+		});
+		assert.ok(smsWith24.includes("зуб 24"));
+	});
+
+	it("6. ShiftActionsToolbar never injects phantom 15000 / 22500 / 5000 cash drawer amounts", () => {
+		const htmlWithoutCash = normalizeHtml(
+			renderToStaticMarkup(
+				React.createElement(ShiftActionsToolbar, {
+					isShiftOpen: true,
+					onToggleShift: () => {},
+					isCashInSheetOpen: false,
+					setIsCashInSheetOpen: () => {},
+					isCashOutSheetOpen: true,
+					setIsCashOutSheetOpen: () => {},
+					cashInAmount: 0,
+					setCashInAmount: () => {},
+					cashInReason: "",
+					setCashInReason: () => {},
+					isSubmittingCashIn: false,
+					cashOutMode: "keep_float",
+					setCashOutMode: () => {},
+					isSubmittingCashOut: false,
+					handleConfirmCashIn: () => {},
+					handleConfirmCashOutAndZReport: () => {},
+					consumables: [],
+					userRole: "administrator",
+				}),
+			),
+		);
+		assert.equal(htmlWithoutCash.includes("15 000"), false, "Must NOT display phantom 15 000 ₽");
+		assert.equal(htmlWithoutCash.includes("22 500"), false, "Must NOT display phantom 22 500 ₽");
+		assert.equal(htmlWithoutCash.includes("5 000"), false, "Must NOT display phantom 5 000 ₽");
+		assert.ok(htmlWithoutCash.includes("—"), "Must display honest dash when drawer balance is not loaded");
+
+		const htmlWithRealCash = normalizeHtml(
+			renderToStaticMarkup(
+				React.createElement(ShiftActionsToolbar, {
+					isShiftOpen: true,
+					onToggleShift: () => {},
+					isCashInSheetOpen: false,
+					setIsCashInSheetOpen: () => {},
+					isCashOutSheetOpen: true,
+					setIsCashOutSheetOpen: () => {},
+					cashInAmount: 0,
+					setCashInAmount: () => {},
+					cashInReason: "",
+					setCashInReason: () => {},
+					isSubmittingCashIn: false,
+					cashOutMode: "keep_float",
+					setCashOutMode: () => {},
+					isSubmittingCashOut: false,
+					handleConfirmCashIn: () => {},
+					handleConfirmCashOutAndZReport: () => {},
+					cashInDrawerRub: 8400,
+					cardSumRub: 12100,
+					sbpSumRub: 3200,
+					consumables: [],
+					userRole: "administrator",
+				}),
+			),
+		);
+		assert.ok(htmlWithRealCash.includes("8 400 ₽"));
+		assert.ok(htmlWithRealCash.includes("12 100 ₽"));
+		assert.ok(htmlWithRealCash.includes("3 200 ₽"));
+	});
+
+	it("7. Warranty selection and stage mapping never invent phantom A2 VITA shade", () => {
+		const hookState = renderWarrantyHook(false);
+		assert.equal(hookState.currentShade, "", "Initial warranty shade must be empty string, not phantom A2");
+
+		const mapped = mapCompletedStagesToWarrantyItems([
+			{ serviceTitle: "Композитная реставрация", toothNumber: "24" },
+		]);
+		assert.equal(mapped.length, 1);
+		assert.equal(mapped[0]?.vitaShade, undefined, "Mapped stage without shade must NOT invent A2");
+	});
+
+	it("8. AnesthesiaStudioModal never renders phantom tooth 16 when targetToothNumberFdi is omitted", () => {
+		const htmlNoTooth = normalizeHtml(
+			renderToStaticMarkup(
+				React.createElement(AnesthesiaStudioModal, {
+					isOpen: true,
+					onClose: () => {},
+				}),
+			),
+		);
+		assert.equal(htmlNoTooth.includes("Зуб 16"), false, "Must NOT render phantom Зуб 16 badge");
+		assert.equal(htmlNoTooth.includes("зуба 16"), false, "Must NOT inject phantom tooth 16 into diary preview");
+
+		const htmlTooth24 = normalizeHtml(
+			renderToStaticMarkup(
+				React.createElement(AnesthesiaStudioModal, {
+					isOpen: true,
+					onClose: () => {},
+					targetToothNumberFdi: 24,
+				}),
+			),
+		);
+		assert.ok(htmlTooth24.includes("Зуб 24"), "Must render explicit tooth 24");
+	});
+
+	it("9. VisitTherapyProtocolWidget & useVisitTherapyState hold null tooth, keep Primary CTA unlocked, and work with explicit tooth 24", () => {
+		const emptyState = renderTherapyHook({});
+		assert.equal(emptyState.effectiveTooth, null, "effectiveTooth must be null when activeTooth is omitted");
+		assert.equal(emptyState.isToothSelected, false);
+		assert.equal(emptyState.soapResult, null);
+		assert.equal(emptyState.therapyServices.length, 0);
+
+		const htmlEmpty = normalizeHtml(
+			renderToStaticMarkup(React.createElement(VisitTherapyProtocolWidget, {})),
+		);
+		assert.equal(htmlEmpty.includes("Зуб 16"), false, "Widget must NOT render phantom Зуб 16");
+		assert.equal(htmlEmpty.includes("#16"), false, "Widget must NOT render phantom #16");
+		assert.ok(htmlEmpty.includes("зуб не выбран"));
+		// Primary CTA must NEVER be disabled (Mandate 8e)
+		assert.equal(
+			/data-testid="therapy-btn-apply-diary"[^>]*disabled/.test(htmlEmpty),
+			false,
+			"Primary CTA must never be disabled",
+		);
+
+		const tooth24State = renderTherapyHook({ activeTooth: 24 });
+		assert.equal(tooth24State.effectiveTooth, 24);
+		assert.equal(tooth24State.isToothSelected, true);
+		assert.ok(tooth24State.soapResult !== null);
+		assert.ok(tooth24State.therapyServices.length > 0);
+
+		const html24 = normalizeHtml(
+			renderToStaticMarkup(React.createElement(VisitTherapyProtocolWidget, { activeTooth: 24 })),
+		);
+		assert.ok(html24.includes("Зуб 24"));
+	});
+
+	it("10. EmkPerioSection, CopilotVisitCardConfirm, ToothRadialFooterActions and usePerioStudioState have zero phantom 16/36/46", () => {
+		const perioHtml = normalizeHtml(
+			renderToStaticMarkup(
+				React.createElement(EmkPerioSection, {
+					visitNoteForm: {},
+					activeTooth: 24,
+				}),
+			),
+		);
+		assert.ok(perioHtml.includes("#24"), "EmkPerioSection must include explicit tooth #24");
+
+		const copilotNoTooth = normalizeHtml(
+			renderToStaticMarkup(
+				React.createElement(CopilotVisitCardConfirm, {
+					data: { patientName: "Петров И.И." },
+				}),
+			),
+		);
+		assert.equal(copilotNoTooth.includes("Зуб 36"), false, "CopilotVisitCardConfirm must NOT invent Зуб 36");
+		assert.equal(copilotNoTooth.includes("MOD 36"), false, "CopilotVisitCardConfirm must NOT invent MOD 36 text");
+
+		const copilot24 = normalizeHtml(
+			renderToStaticMarkup(
+				React.createElement(CopilotVisitCardConfirm, {
+					data: { patientName: "Петров И.И.", tooth: "24", diagnosis: "K02.1" },
+				}),
+			),
+		);
+		assert.ok(copilot24.includes("Зуб 24"));
+
+		const radialNoTooth = normalizeHtml(
+			renderToStaticMarkup(
+				React.createElement(ToothRadialFooterActions, {
+					currentState: "Implant",
+					onClose: () => {},
+				}),
+			),
+		);
+		assert.equal(radialNoTooth.includes("зуб 16"), false, "Radial footer must NOT inject phantom зуб 16");
+		assert.equal(radialNoTooth.includes("#46"), false, "Radial footer must NOT inject phantom #46");
+
+		const perioHookNoTooth = renderPerioHook({ patientId: "pat-perio-zero-phantom" });
+		assert.equal(perioHookNoTooth.selectedToothNum, null, "usePerioStudioState must NOT default to tooth 16");
+
+		const perioHook24 = renderPerioHook({
+			patientId: "pat-perio-zero-phantom",
+			initialSelectedTooth: 24,
+		});
+		assert.equal(perioHook24.selectedToothNum, 24);
+	});
+});

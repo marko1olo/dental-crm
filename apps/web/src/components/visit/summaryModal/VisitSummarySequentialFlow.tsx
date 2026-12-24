@@ -1,5 +1,5 @@
 import React from "react";
-import { rublesToKopecks } from "@dental/shared";
+import { isValidOdontogramToothNumber, parseStrictInteger, rublesToKopecks } from "@dental/shared";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	getClinicTodayYmd,
@@ -31,17 +31,18 @@ export function VisitSummarySequentialFlow({
 	const { isProtocolGeneratorOpen, isNextStageModalOpen, isPaymentModalOpen } = state;
 
 	if (isProtocolGeneratorOpen) {
+		const rawToothCandidate = props.diary.diagnosisTooth ?? state.abnormalTeeth[0]?.toothNumber;
+		const parsedToothNum = parseStrictInteger(rawToothCandidate);
+		const resolvedToothNum =
+			parsedToothNum !== null && isValidOdontogramToothNumber(parsedToothNum)
+				? parsedToothNum
+				: null;
+
 		return (
 			<ClinicalProtocolsCatalogModal
 				isOpen={true}
 				onClose={() => state.setIsProtocolGeneratorOpen(false)}
-				activeTooth={
-					props.diary.diagnosisTooth
-						? Number(props.diary.diagnosisTooth)
-						: state.abnormalTeeth[0]
-							? Number(state.abnormalTeeth[0].toothNumber)
-							: 16
-				}
+				activeTooth={resolvedToothNum}
 				onApplyPatch={(patch) => {
 					const rawTz = appLogic?.dashboard?.clinicSettings?.profile?.timezone;
 					const tz = typeof rawTz === "string" && isValidIanaTimeZone(rawTz.trim())
@@ -50,18 +51,14 @@ export function VisitSummarySequentialFlow({
 					const synthesized: VisitDiaryEntry043 = {
 						id: `diary-${Date.now()}`,
 						entryDate: getClinicTodayYmd(tz),
-						doctorFullName: props.doctorName || "Врач-стоматолог",
+						doctorFullName: props.doctorName || "",
 						subjectiveComplaints: patch.complaint || patch.anamnesis || "",
 						objectiveStatusLocalis: patch.objectiveStatus || "",
 						assessmentDiagnosisText: patch.diagnosis || "",
 						assessmentIcd10Code: (patch.diagnosis || "").split(" ")[0] || "K02.1",
 						procedureProtocol: patch.treatmentPlan || "",
 						homeCareRecommendations: patch.recommendations || null,
-						toothNumber: props.diary.diagnosisTooth
-							? String(props.diary.diagnosisTooth)
-							: state.abnormalTeeth[0]
-								? String(state.abnormalTeeth[0].toothNumber)
-								: "16",
+						toothNumber: resolvedToothNum !== null ? String(resolvedToothNum) : null,
 					};
 					state.setSynthesizedDiaryPreview(synthesized);
 					props.onApplySynthesizedDiary?.(synthesized);
@@ -126,7 +123,7 @@ export function VisitSummarySequentialFlow({
 				isOpen={true}
 				onClose={() => state.setIsPaymentModalOpen(false)}
 				patientId={props.patient?.id || appLogic?.activePatientId || ""}
-				patientName={state.patientName !== "—" ? state.patientName : "Пациент"}
+				patientName={state.patientName !== "—" ? state.patientName : ""}
 				patientPhone={props.patient?.phone || ""}
 				visitId={(appLogic?.activeVisitId as string | undefined) ?? undefined}
 				totalDueKopecks={rublesToKopecks(state.effectiveTotalDueRub)}
@@ -134,8 +131,8 @@ export function VisitSummarySequentialFlow({
 				defaultMethod={defaultMethod}
 				patientDepositKopecks={rublesToKopecks(state.effectiveDepositRub)}
 				patientFamilyBalanceKopecks={rublesToKopecks(state.effectiveFamilyBalanceRub)}
-				cashierFullName={props.doctorName || "Врач-стоматолог"}
-				doctorFullName={props.doctorName || appLogic?.activeDoctor?.fullName || "Врач-стоматолог"}
+				cashierFullName={props.doctorName || ""}
+				doctorFullName={props.doctorName || appLogic?.activeDoctor?.fullName || ""}
 				clinicLegalName={appLogic?.dashboard?.clinicSettings?.profile?.legalName?.trim() || appLogic?.dashboard?.clinicSettings?.profile?.clinicName?.trim() || ""}
 				serviceTitle={enrichedItems[0]?.name || "Стоматологические услуги"}
 				onSuccess={state.handlePaymentSuccessCallback}

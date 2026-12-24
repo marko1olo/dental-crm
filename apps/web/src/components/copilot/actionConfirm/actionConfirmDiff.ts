@@ -12,10 +12,16 @@ export function getClinicalDiff(
   const name = rawName.toLowerCase();
   // 1. Odontogram & Tooth status
   if (name.includes('odontogram') || name.includes('tooth') || name.includes('teeth')) {
-    const tooth = String(args.tooth || (Array.isArray(args.teeth) ? args.teeth.join(', ') : '36'));
+    const rawTooth = args.tooth ?? args.toothNumber;
+    const teethList = Array.isArray(args.teeth) ? args.teeth.map(String).filter(Boolean).join(', ') : '';
+    const target = rawTooth
+      ? `Зуб ${String(rawTooth)}`
+      : teethList
+        ? `Зубы ${teethList}`
+        : 'Зубная формула';
     const to = String(args.treatment || args.diagnosis || args.status || 'Лечение кариеса (пломба)');
     const from = String(args.previous_status || args.old_status || 'Без патологии / Интактный');
-    return { target: `Зуб ${tooth}`, from, to, badge: 'Одонтограмма' };
+    return { target, from, to, badge: 'Одонтограмма' };
   }
 
   // 2. Protocol & EMR Diary
@@ -72,18 +78,24 @@ export function getClinicalDiff(
   // 5. Appointment / Reschedule
   if (name.includes('appointment') || name.includes('reschedule') || name.includes('agenda')) {
     const dt = [args.date, args.time || args.start_time].filter(Boolean).join(' ');
-    const doc = String(args.doctor_name || args.chair || 'Лечащий врач');
-    return { target: 'Запись на приём', from: 'Текущий слот записи', to: dt ? `${dt} (${doc})` : `Новый слот (${doc})`, badge: 'Расписание' };
+    const doc =
+      typeof args.doctor_name === 'string' && args.doctor_name.trim()
+        ? args.doctor_name.trim()
+        : typeof args.chair === 'string' && args.chair.trim()
+          ? args.chair.trim()
+          : '';
+    const to = dt ? (doc ? `${dt} (${doc})` : dt) : (doc ? `Новый слот (${doc})` : 'Новый слот');
+    return { target: 'Запись на приём', from: 'Текущий слот записи', to, badge: 'Расписание' };
   }
 
   // 6. Treatment estimate / plan
   if (name.includes('estimate') || name.includes('treatment_estimate')) {
-    const tooth = args.toothNumber || args.tooth || '46';
+    const rawTooth = args.toothNumber ?? args.tooth;
     const diag = String(args.diagnosis || 'План лечения');
     const total = args.totalRub ? `${Number(args.totalRub).toLocaleString('ru-RU')} ₽` : args.totalKopecks ? formatKopecksToRub(Number(args.totalKopecks)) : '';
     const servicesCount = Array.isArray(args.services) ? `${args.services.length} услуг(и)` : '';
     const summary = [servicesCount, total].filter(Boolean).join(' • ') || 'Расчёт сформирован';
-    return { target: `План лечения: Зуб ${tooth}`, from: 'Первичный статус', to: `${diag} (${summary})`, badge: 'План лечения' };
+    return { target: rawTooth ? `План лечения: Зуб ${String(rawTooth)}` : 'План лечения', from: 'Первичный статус', to: `${diag} (${summary})`, badge: 'План лечения' };
   }
 
   // 7. Desktop Native File modifications (replace_file_content / edit_file)

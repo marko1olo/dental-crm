@@ -1,3 +1,4 @@
+import { isValidOdontogramToothNumber, parseStrictInteger } from "@dental/shared";
 import {
 	createDefaultAdultTeethData,
 	type ToothData,
@@ -177,12 +178,16 @@ export function createBillingInvoiceSlice(
 								continue;
 							}
 
+							const toothNum = parseStrictInteger(singleCode);
+							if (toothNum === null || !isValidOdontogramToothNumber(toothNum)) {
+								continue;
+							}
+							const normalizedCode = String(toothNum);
 							const state = inferToothStateFromService(srv);
-							nextToothStates[singleCode] = state;
-							const toothNum = Number.parseInt(singleCode, 10) || 16;
+							nextToothStates[normalizedCode] = state;
 							lastToothNumber = toothNum;
 
-							const existing = nextToothRecords[singleCode] || {
+							const existing = nextToothRecords[normalizedCode] || {
 								toothNumber: toothNum,
 								state,
 							};
@@ -197,7 +202,7 @@ export function createBillingInvoiceSlice(
 								? [...existing.services, srvEntry]
 								: [srvEntry];
 
-							nextToothRecords[singleCode] = {
+							nextToothRecords[normalizedCode] = {
 								...existing,
 								toothNumber: toothNum,
 								state,
@@ -211,20 +216,19 @@ export function createBillingInvoiceSlice(
 				// Если список услуг пустой, но указан конкретный зуб
 				if (rawList.length === 0 && (payload.toothNumber || payload.toothCode)) {
 					const codeStr = String(payload.toothCode || payload.toothNumber).trim();
+					const toothNum = parseStrictInteger(codeStr);
 					if (
-						codeStr &&
-						codeStr.toLowerCase() !== "none" &&
-						codeStr !== "0" &&
-						codeStr.toLowerCase() !== "без зуба"
+						toothNum !== null &&
+						isValidOdontogramToothNumber(toothNum)
 					) {
-						const toothNum = Number.parseInt(codeStr, 10) || 16;
+						const normalizedCode = String(toothNum);
 						lastToothNumber = toothNum;
-						nextToothStates[codeStr] = "done";
-						const existing = nextToothRecords[codeStr] || {
+						nextToothStates[normalizedCode] = "done";
+						const existing = nextToothRecords[normalizedCode] || {
 							toothNumber: toothNum,
 							state: "done" as ToothState,
 						};
-						nextToothRecords[codeStr] = {
+						nextToothRecords[normalizedCode] = {
 							...existing,
 							toothNumber: toothNum,
 							state: "done",
@@ -237,8 +241,10 @@ export function createBillingInvoiceSlice(
 				const affectedToothNumbers: number[] = [];
 				for (const [codeStr, state] of Object.entries(nextToothStates)) {
 					if (prev.visitToothStateByCode[codeStr] !== state) {
-						const num = Number.parseInt(codeStr, 10);
-						if (Number.isFinite(num)) affectedToothNumbers.push(num);
+						const num = parseStrictInteger(codeStr);
+						if (num !== null && isValidOdontogramToothNumber(num)) {
+							affectedToothNumbers.push(num);
+						}
 					}
 				}
 				if (lastToothNumber && !affectedToothNumbers.includes(lastToothNumber)) {

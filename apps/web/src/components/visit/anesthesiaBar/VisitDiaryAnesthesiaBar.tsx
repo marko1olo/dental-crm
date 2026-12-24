@@ -1,3 +1,4 @@
+import { isValidOdontogramToothNumber, parseStrictInteger } from "@dental/shared";
 import { useUiSurfaceStore } from "../../../store/uiSurfaceStore";
 import { AnesthesiaQuickBar } from "../../anesthesia/AnesthesiaQuickBar";
 import type { AnestheticDrugId } from "../../anesthesia/anesthesiaCatalog";
@@ -41,6 +42,22 @@ export function VisitDiaryAnesthesiaBar({
 	};
 
 	const safety = extractPatientAnesthesiaProfile(activePatient, diary);
+	const resolvedTargetToothFdi = (() => {
+		const rawTooth = diary.diagnosisTooth;
+		if (typeof rawTooth === "number") {
+			return isValidOdontogramToothNumber(rawTooth) ? rawTooth : undefined;
+		}
+		if (typeof rawTooth === "string") {
+			const trimmed = rawTooth.trim();
+			if (!trimmed) return undefined;
+			const parsed = parseStrictInteger(trimmed);
+			if (parsed !== null) {
+				return isValidOdontogramToothNumber(parsed) ? parsed : undefined;
+			}
+			return trimmed;
+		}
+		return undefined;
+	})();
 
 	return (
 		<div
@@ -49,11 +66,7 @@ export function VisitDiaryAnesthesiaBar({
 		>
 			<AnesthesiaQuickBar
 				patientWeightKg={safety.patientWeightKg}
-				targetToothNumberFdi={
-					typeof diary.diagnosisTooth === "string" || typeof diary.diagnosisTooth === "number"
-						? diary.diagnosisTooth
-						: 16
-				}
+				targetToothNumberFdi={resolvedTargetToothFdi}
 				hasCardiovascularRisk={safety.hasCardiovascularRisk}
 				hasSulfiteAllergy={safety.hasSulfiteAllergy}
 				hasBronchialAsthma={safety.hasBronchialAsthma}

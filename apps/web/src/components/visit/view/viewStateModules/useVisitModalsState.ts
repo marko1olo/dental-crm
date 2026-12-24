@@ -7,7 +7,9 @@
  * эндо, ЗТЛ, оплата этапов, проверка цен, экстренная помощь, диктовка, гарантия, сплит-визиограф.
  */
 
+import { isValidOdontogramToothNumber, parseStrictInteger } from "@dental/shared";
 import React, { useState, useEffect, useCallback } from "react";
+import { showToast } from "../../../GlobalToast";
 import { useVisitStore } from "../../../../store/visitStore";
 import { onClinicEvent } from "../../../../lib/clinicEventBus";
 
@@ -72,10 +74,19 @@ export function useVisitModalsState({
 
 	useEffect(() => {
 		const unsubEndo = onClinicEvent("visit:open-endo-modal", (detail) => {
-			const toothNumber =
+			const rawTooth =
 				detail && typeof detail === "object" && "toothNumber" in detail && (typeof detail.toothNumber === "number" || typeof detail.toothNumber === "string")
 					? detail.toothNumber
-					: 16;
+					: selectedToothForMenu?.code ?? useVisitStore.getState().activeToothNumber ?? null;
+			const parsedTooth = parseStrictInteger(rawTooth);
+			const toothNumber =
+				parsedTooth !== null && isValidOdontogramToothNumber(parsedTooth)
+					? parsedTooth
+					: null;
+			if (toothNumber === null) {
+				showToast("Выберите зуб на формуле", "warning", 3000);
+				return;
+			}
 			const toothState =
 				detail && typeof detail === "object" && "toothState" in detail && typeof detail.toothState === "string"
 					? detail.toothState
@@ -91,7 +102,7 @@ export function useVisitModalsState({
 			unsubEndo();
 			unsubWarranty();
 		};
-	}, []);
+	}, [selectedToothForMenu?.code]);
 
 	return {
 		endoModalToothNumber, setEndoModalToothNumber,

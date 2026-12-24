@@ -32,12 +32,12 @@ function toSiteKey(raw: string): SiteKey | null {
 
 export interface UsePerioKeyboardNavigationOptions {
 	readonly isOpen: boolean;
-	readonly selectedToothNum: number;
+	readonly selectedToothNum: number | null;
 	readonly selectedSiteKey: SiteKey;
 	readonly probingSequence: readonly ProbingStep[];
 	readonly teeth?: readonly PerioToothRecord[] | undefined;
 	readonly setTeeth: React.Dispatch<React.SetStateAction<PerioToothRecord[]>>;
-	readonly setSelectedToothNum: (toothNumber: number) => void;
+	readonly setSelectedToothNum: (toothNumber: number | null) => void;
 	readonly setSelectedSiteKey: (siteKey: SiteKey) => void;
 }
 
@@ -54,7 +54,9 @@ export function usePerioKeyboardNavigation({
 	const twoDigitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const pendingOneRef = useRef<boolean>(false);
 
-	const isSelectedToothMissing = Boolean(teeth?.find((t) => t.toothNumber === selectedToothNum)?.isMissing);
+	const isSelectedToothMissing = Boolean(
+		selectedToothNum !== null && teeth?.find((t) => t.toothNumber === selectedToothNum)?.isMissing,
+	);
 
 	const clearTimers = useCallback(() => {
 		if (twoDigitTimerRef.current) clearTimeout(twoDigitTimerRef.current);
@@ -62,6 +64,10 @@ export function usePerioKeyboardNavigation({
 	}, []);
 
 	const handleUpdateDepth = useCallback((depth: number) => {
+		if (selectedToothNum === null) {
+			showToast("Выберите зуб на карте зондирования", "warning", 2500);
+			return;
+		}
 		if (isSelectedToothMissing) return;
 		setTeeth((prev) => prev.map((t) => {
 			if (t.toothNumber !== selectedToothNum) return t;
@@ -86,17 +92,17 @@ export function usePerioKeyboardNavigation({
 	}, [isSelectedToothMissing, selectedToothNum, selectedSiteKey, probingSequence, setTeeth, setSelectedToothNum, setSelectedSiteKey]);
 
 	const handleToggleBop = useCallback(() => {
-		if (isSelectedToothMissing) return;
+		if (selectedToothNum === null || isSelectedToothMissing) return;
 		setTeeth((prev) => prev.map((t) => t.toothNumber !== selectedToothNum ? t : { ...t, [selectedSiteKey]: { ...(t[selectedSiteKey] || { probingDepthMm: 2, gingivalMarginMm: 0, bleedingOnProbing: false, plaque: false, calculus: false, suppuration: false }), bleedingOnProbing: !t[selectedSiteKey]?.bleedingOnProbing } }));
 	}, [isSelectedToothMissing, selectedToothNum, selectedSiteKey, setTeeth]);
 
 	const handleTogglePlaque = useCallback(() => {
-		if (isSelectedToothMissing) return;
+		if (selectedToothNum === null || isSelectedToothMissing) return;
 		setTeeth((prev) => prev.map((t) => t.toothNumber !== selectedToothNum ? t : { ...t, [selectedSiteKey]: { ...(t[selectedSiteKey] || { probingDepthMm: 2, gingivalMarginMm: 0, bleedingOnProbing: false, plaque: false, calculus: false, suppuration: false }), plaque: !t[selectedSiteKey]?.plaque } }));
 	}, [isSelectedToothMissing, selectedToothNum, selectedSiteKey, setTeeth]);
 
 	const handleToggleSuppuration = useCallback(() => {
-		if (isSelectedToothMissing) return;
+		if (selectedToothNum === null || isSelectedToothMissing) return;
 		setTeeth((prev) => prev.map((t) => {
 			if (t.toothNumber !== selectedToothNum) return t;
 			const site = t[selectedSiteKey] || { probingDepthMm: 2, gingivalMarginMm: 0, bleedingOnProbing: false, plaque: false, calculus: false, suppuration: false };
@@ -105,7 +111,7 @@ export function usePerioKeyboardNavigation({
 	}, [isSelectedToothMissing, selectedToothNum, selectedSiteKey, setTeeth]);
 
 	const handleUpdateGingivalMargin = useCallback((gm: number) => {
-		if (isSelectedToothMissing) return;
+		if (selectedToothNum === null || isSelectedToothMissing) return;
 		setTeeth((prev) => prev.map((t) => {
 			if (t.toothNumber !== selectedToothNum) return t;
 			const site = t[selectedSiteKey] || { probingDepthMm: 2, gingivalMarginMm: 0, bleedingOnProbing: false, plaque: false, calculus: false, suppuration: false };
@@ -114,18 +120,21 @@ export function usePerioKeyboardNavigation({
 	}, [isSelectedToothMissing, selectedToothNum, selectedSiteKey, setTeeth]);
 
 	const handleUpdateMobility = useCallback((mobility: 0 | 1 | 2 | 3) => {
-		if (isSelectedToothMissing) return;
+		if (selectedToothNum === null || isSelectedToothMissing) return;
 		setTeeth((prev) => prev.map((t) => (t.toothNumber === selectedToothNum ? { ...t, mobility } : t)));
 	}, [isSelectedToothMissing, selectedToothNum, setTeeth]);
 
 	const handleUpdateFurcation = useCallback((furcation: 0 | 1 | 2 | 3) => {
-		if (isSelectedToothMissing) return;
+		if (selectedToothNum === null || isSelectedToothMissing) return;
 		setTeeth((prev) => prev.map((t) => (t.toothNumber === selectedToothNum ? { ...t, furcation } : t)));
 	}, [isSelectedToothMissing, selectedToothNum, setTeeth]);
 
 	const handleNavigateSite = useCallback((direction: "next" | "prev") => {
 		if (probingSequence.length === 0) return;
-		const currIdx = probingSequence.findIndex((s) => s.toothNumber === selectedToothNum && s.siteKey === selectedSiteKey);
+		const currIdx =
+			selectedToothNum !== null
+				? probingSequence.findIndex((s) => s.toothNumber === selectedToothNum && s.siteKey === selectedSiteKey)
+				: -1;
 		const targetIdx = direction === "next" ? (currIdx >= 0 && currIdx < probingSequence.length - 1 ? currIdx + 1 : 0) : (currIdx > 0 ? currIdx - 1 : probingSequence.length - 1);
 		const step = probingSequence[targetIdx];
 		const targetSite = step ? toSiteKey(step.siteKey) : null;
@@ -134,7 +143,7 @@ export function usePerioKeyboardNavigation({
 
 	const handleNavigateTooth = useCallback((direction: "next" | "prev") => {
 		const perioTeeth: readonly number[] = ALL_PERIO_TEETH;
-		const tIdx = perioTeeth.indexOf(selectedToothNum);
+		const tIdx = selectedToothNum !== null ? perioTeeth.indexOf(selectedToothNum) : -1;
 		const target = direction === "next" ? (tIdx >= 0 && tIdx < perioTeeth.length - 1 ? perioTeeth[tIdx + 1] : perioTeeth[0]) : (tIdx > 0 ? perioTeeth[tIdx - 1] : perioTeeth[perioTeeth.length - 1]);
 		if (target !== undefined) setSelectedToothNum(target);
 	}, [selectedToothNum, setSelectedToothNum]);

@@ -6,7 +6,7 @@ import type { DiagnosticStudy } from "./types";
 
 export interface DiagnosticsRvgSectionProps {
 	isVisible: boolean;
-	initialToothNumber: number;
+	initialToothNumber: number | null | undefined;
 	target: string;
 	visitPatientName: string | null;
 	selectedPatientName: string | null;

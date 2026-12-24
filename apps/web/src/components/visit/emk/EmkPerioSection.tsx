@@ -1,3 +1,4 @@
+import { isValidFdiToothNumber, parseStrictInteger } from "@dental/shared";
 import React, { useState, useMemo, useCallback, useEffect } from "react";
 import { Activity, BarChart2, ChevronDown, ChevronUp, Loader2, Save } from "lucide-react";
 import type { EmkSectionProps } from "./EmkTypes";
@@ -74,7 +75,7 @@ function extractPerioTeethStats(teeth?: unknown[]): { maxDepth: number; anyBop: 
 }
 
 export function EmkPerioSection({
-	visitNoteForm, updateVisitNoteField, isLocked = false, activeTooth = 16,
+	visitNoteForm, updateVisitNoteField, isLocked = false, activeTooth = null,
 	onOpenPerioModal, patientId, patientName,
 }: EmkPerioSectionProps) {
 	const [isExpanded, setIsExpanded] = useState<boolean>(true);
@@ -83,12 +84,14 @@ export function EmkPerioSection({
 	>("healthy");
 	const [hygieneLevel, setHygieneLevel] = useState<"good" | "fair" | "poor" | null>(null);
 
-	const defaultActiveTooth = useMemo(() => {
-		const parsed = Number(activeTooth);
-		return Number.isNaN(parsed) || parsed <= 0 ? 16 : parsed;
+	const defaultActiveTooth = useMemo<number | null>(() => {
+		const parsed = parseStrictInteger(activeTooth);
+		return parsed !== null && isValidFdiToothNumber(parsed) ? parsed : null;
 	}, [activeTooth]);
 
-	const [selectedTeeth, setSelectedTeeth] = useState<number[]>([defaultActiveTooth]);
+	const [selectedTeeth, setSelectedTeeth] = useState<number[]>(() =>
+		defaultActiveTooth !== null ? [defaultActiveTooth] : [],
+	);
 	const [pocketDepthMm, setPocketDepthMm] = useState<number>(4);
 	const [hasBop, setHasBop] = useState<boolean>(true);
 	const [mobilityLevel, setMobilityLevel] = useState<0 | 1 | 2 | 3>(0);
@@ -104,8 +107,13 @@ export function EmkPerioSection({
 		(overrideDepth?: number, overrideBop?: boolean) => {
 			const depthVal = Math.max(0, Math.min(15, Math.round(overrideDepth ?? pocketDepthMm)));
 			const bopVal = overrideBop ?? hasBop;
-			const validTeeth = selectedTeeth.filter((n) => Number.isInteger(n) && n >= 11 && n <= 48);
-			const targetTeeth = validTeeth.length > 0 ? validTeeth : [defaultActiveTooth];
+			const validTeeth = selectedTeeth.filter((n) => isValidFdiToothNumber(n));
+			const targetTeeth =
+				validTeeth.length > 0
+					? validTeeth
+					: defaultActiveTooth !== null
+						? [defaultActiveTooth]
+						: [];
 			return {
 				teeth: targetTeeth.map((toothNumber) => ({
 					toothNumber,

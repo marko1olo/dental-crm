@@ -11,7 +11,7 @@ export interface DiagnosticsCbctSectionProps {
 	visitPatientName: string | null;
 	activePatientId?: string | undefined;
 	activePatientFullName?: string | undefined;
-	initialToothNumber: number;
+	initialToothNumber: number | null | undefined;
 	doctorName?: string | undefined;
 	cbctMenuRef: React.RefObject<HTMLDivElement | null>;
 	onOpenRadiologyReferral: () => void;
@@ -86,7 +86,7 @@ export function DiagnosticsCbctSection({
 							onClick={() => {
 								addCbctToFinanceAndPlan({
 									patientId: visitPatientId ?? activePatientId,
-									toothFdi: initialToothNumber || 16,
+									...(initialToothNumber ? { toothFdi: initialToothNumber } : {}),
 									doctorName,
 								});
 							}}

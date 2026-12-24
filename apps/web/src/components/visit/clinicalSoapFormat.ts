@@ -74,7 +74,7 @@ export function applyClinicalPresetToVisitNote<T extends BaseVisitNoteLike>(
 		readonly customAnestheticText?: string;
 	},
 ): T {
-	const tooth = options?.targetTooth ?? preset.defaultTooth ?? 16;
+	const tooth = options?.targetTooth !== undefined ? options.targetTooth : (preset.defaultTooth ?? null);
 	const mode = options?.mode ?? "clean_replace";
 	const formatted = formatSoapFromPreset(preset, tooth, options?.customAnestheticText);
 

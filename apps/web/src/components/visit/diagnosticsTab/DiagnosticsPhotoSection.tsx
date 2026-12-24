@@ -1,3 +1,4 @@
+import { isValidOdontogramToothNumber, parseStrictInteger } from "@dental/shared";
 import { Camera, Loader2, Plus, QrCode, RefreshCw, Save } from "lucide-react";
 import React from "react";
 import type { ClinicalPhotoAttachment } from "../../../lib/clinicalProtocols";
@@ -9,8 +10,8 @@ import { DenteButton, DenteInput, DenteSelect } from "../../ui";
 export interface DiagnosticsPhotoSectionProps {
 	isVisible: boolean;
 	photoAttachments: ClinicalPhotoAttachment[];
-	selectedToothForPhoto: number;
-	setSelectedToothForPhoto: (tooth: number) => void;
+	selectedToothForPhoto: number | null;
+	setSelectedToothForPhoto: (tooth: number | null) => void;
 	selectedPhotoType: PhotoStageType;
 	setSelectedPhotoType: (type: PhotoStageType) => void;
 	photoComment: string;
@@ -153,7 +154,7 @@ export function DiagnosticsPhotoSection({
 						<DenteSelect
 							id="photo-tooth-select"
 							ariaLabel="Зуб для фото"
-							value={String(selectedToothForPhoto)}
+							value={selectedToothForPhoto !== null ? String(selectedToothForPhoto) : "0"}
 							options={[
 								{ value: "0", label: "Общий вид" },
 								...[18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28, 48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38].map((t) => ({
@@ -161,7 +162,10 @@ export function DiagnosticsPhotoSection({
 									label: `Зуб ${t}`,
 								})),
 							]}
-							onChange={(val) => setSelectedToothForPhoto(Number(val))}
+							onChange={(val) => {
+								const parsed = parseStrictInteger(val);
+								setSelectedToothForPhoto(parsed !== null && isValidOdontogramToothNumber(parsed) ? parsed : null);
+							}}
 							className="min-w-[120px]"
 						/>
 					</div>
