@@ -200,7 +200,7 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 
 				{/* 1-клик переключатель между 6 клиническими ролями (Zero Dead-Ends) */}
 				<div
-					className="demo-role-quick-switcher"
+					className="demo-role-quick-switcher dente-tabs-scroll"
 					style={{
 						display: "flex",
 						alignItems: "center",
@@ -209,7 +209,8 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 						padding: "1px 3px",
 						borderRadius: "6px",
 						border: "1px solid var(--line, #cbd5e1)",
-						flexShrink: 0,
+						minWidth: 0,
+						overflowX: "auto",
 					}}
 				>
 					<span
@@ -235,9 +236,9 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 								size="sm"
 								data-testid={`demo-role-btn-${r.key}`}
 								onClick={() => handleRoleSwitch(r.key)}
-								className={`!h-7 !min-h-[28px] !px-2 !text-xs ${
+								className={`md:h-7 md:min-h-[28px] md:px-2 md:text-xs ${
 									isSelected
-										? "!bg-[var(--teal-surface)] !border-[var(--primary)] !text-[var(--primary-text,var(--accent-text))] font-bold"
+										? "md:bg-[var(--teal-surface)] md:border-[var(--primary)]/55 md:text-[var(--primary-text,var(--accent-text))] font-semibold"
 										: ""
 								}`}
 								leftIcon={<Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
@@ -257,7 +258,7 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 						size="sm"
 						onClick={() => setIsCaseModalOpen(true)}
 						data-testid="open-demo-case-btn"
-						className="!h-7 !min-h-[28px] !px-2.5 !text-xs"
+						className="md:h-7 md:min-h-[28px] md:px-2.5 md:text-xs"
 						leftIcon={<HelpCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 						title="Посмотреть клинический кейс роли, медицинскую карту и смету"
 					>
@@ -266,11 +267,11 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 
 					<DenteButton
 						type="button"
-						variant="primary"
+						variant="secondary"
 						size="sm"
 						onClick={handleRegisterClinic}
 						data-testid="create-clinic-free-btn"
-						className="!h-7 !min-h-[28px] !px-2.5 !text-xs"
+						className="md:h-7 md:min-h-[28px] md:px-2.5 md:text-xs md:border-[var(--primary)]/50 md:text-[var(--primary-text,var(--primary))] hover:bg-[var(--teal-surface)] hover:border-[var(--primary)] font-semibold"
 						leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 						title="Создать свою клинику бесплатно"
 					>
@@ -284,7 +285,7 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 						size="sm"
 						onClick={handleExitDemo}
 						data-testid="exit-demo-button"
-						className="!h-7 !min-h-[28px] !px-2.5 !text-xs"
+						className="md:h-7 md:min-h-[28px] md:px-2.5 md:text-xs"
 					>
 						Выйти
 					</DenteButton>
@@ -296,7 +297,7 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 						onClick={() => setIsDismissed(true)}
 						aria-label="Скрыть предупреждение"
 						title="Скрыть"
-						className="!w-7 !h-7 !min-w-[28px] !min-h-[28px] !p-0"
+						className="md:w-7 md:h-7 md:min-w-[28px] md:min-h-[28px] md:p-0"
 					>
 						<X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
 					</DenteButton>

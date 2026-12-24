@@ -41,12 +41,12 @@
 	justify-content: space-between !important;
 	width: 100% !important;
 	gap: 8px;
-	row-gap: 6px;
+	row-gap: 4px;
 	flex-wrap: wrap;
 	align-items: center;
-	padding: 6px 16px;
+	padding: 4px 12px;
 	height: auto;
-	min-height: 40px;
+	min-height: 38px;
 	max-height: none;
 	box-sizing: border-box;
 	border-bottom: 1px solid var(--line);
@@ -81,9 +81,9 @@
 	color: transparent !important;
 }
 .schedule-filter-strip .quick-chip {
-	height: 32px;
-	min-height: 32px;
-	max-height: 32px;
+	height: 28px;
+	min-height: 28px;
+	max-height: 28px;
 	line-height: 1;
 	box-sizing: border-box;
 	display: inline-flex;
@@ -93,7 +93,7 @@
 	margin: 0;
 	align-self: center;
 	border-radius: 8px;
-	font-size: 12.5px;
+	font-size: 12px;
 	flex-shrink: 0;
 	white-space: nowrap;
 	min-width: max-content;

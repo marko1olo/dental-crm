@@ -51,7 +51,7 @@ export function ScheduleChairSingleShiftCard({
         variant="secondary"
         size="sm"
         onClick={() => openAssignModal(chair.id)}
-        className="h-7 min-h-[28px] px-2 py-0 text-left min-w-0 max-w-full bg-[var(--paper)] border-[var(--line)]/85 hover:border-[var(--primary)]/50"
+        className="md:h-7 md:min-h-[28px] md:px-2 md:py-0 text-left min-w-0 max-w-full bg-[var(--paper)] border-[var(--line)]/85 hover:border-[var(--primary)]/50"
         data-testid={`chair-doctor-duty-badge-${chair.id}`}
         title="Нажмите для смены дежурного врача"
         aria-label={`Дежурный врач: ${assignment.doctorName}, ${assignment.shiftHours || "08:00–20:00"}`}

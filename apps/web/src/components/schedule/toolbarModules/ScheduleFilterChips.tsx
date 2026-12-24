@@ -95,13 +95,13 @@ export function ScheduleFilterChips({
 
 	return (
 		<div
-			className="schedule-filter-chips order-3 basis-full w-full hidden sm:flex items-center justify-between gap-2 flex-nowrap overflow-hidden pt-1 border-t border-[var(--line-subtle,var(--line))]/60 min-w-0"
+			className="schedule-filter-chips order-3 basis-full w-full hidden sm:flex items-center justify-between gap-2 flex-nowrap overflow-hidden pt-0.5 pb-0.5 border-t border-[var(--line-subtle,var(--line))]/60 min-w-0"
 		>
 			<div className="relative flex-1 min-w-0 flex items-center">
 				<div
 					ref={scrollTrackRef}
 					data-testid="schedule-filter-chips-scroll-track"
-					className={`flex items-center gap-1.5 flex-nowrap overflow-x-auto dente-tabs-scroll min-w-0 flex-1 py-0.5 ${
+					className={`flex items-center gap-1.5 flex-nowrap overflow-x-auto dente-tabs-scroll min-w-0 flex-1 ${
 						scrollEdges.right ? "pr-6" : ""
 					}`}
 					style={scrollMaskStyle}
@@ -120,7 +120,7 @@ export function ScheduleFilterChips({
 				size="sm"
 				data-testid="schedule-status-filter-all"
 				leftIcon={<Users size={12} className="shrink-0 opacity-75" />}
-				className={`secondary-button quick-chip${isAllActive ? " active" : ""} dente-filter-chip rounded-lg ${
+				className={`secondary-button quick-chip${isAllActive ? " active" : ""} dente-filter-chip rounded-lg md:h-7 md:min-h-[28px] md:px-2.5 ${
 					isAllActive
 						? "font-semibold bg-[var(--paper)] text-[var(--ink)] border-[var(--line-strong,var(--line))] shadow-2xs"
 						: "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
@@ -163,7 +163,7 @@ export function ScheduleFilterChips({
 						variant="secondary"
 						size="sm"
 						data-testid={`chair-view-badge-${chair.id}`}
-						className={`secondary-button quick-chip${isActive ? " active" : ""} dente-filter-chip schedule-overflow-chip-2xl rounded-lg ${
+						className={`secondary-button quick-chip${isActive ? " active" : ""} dente-filter-chip schedule-overflow-chip-2xl rounded-lg md:h-7 md:min-h-[28px] md:px-2.5 ${
 							isActive
 								? "font-semibold bg-[var(--paper)] text-[var(--ink)] border-[var(--primary)]/50 shadow-2xs"
 								: "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
@@ -196,7 +196,7 @@ export function ScheduleFilterChips({
 							type="button"
 							variant="secondary"
 							size="sm"
-							className={`secondary-button quick-chip${isActive ? " active" : ""} dente-filter-chip schedule-doctor-chip rounded-lg ${
+							className={`secondary-button quick-chip${isActive ? " active" : ""} dente-filter-chip schedule-doctor-chip rounded-lg md:h-7 md:min-h-[28px] md:px-2.5 ${
 								isActive
 									? "font-semibold bg-[var(--paper)] text-[var(--ink)] border-[var(--primary)]/50 shadow-2xs"
 									: "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
@@ -218,7 +218,7 @@ export function ScheduleFilterChips({
 						variant="secondary"
 						size="sm"
 						leftIcon={<Armchair size={12} className="shrink-0 text-current" />}
-						className={`secondary-button quick-chip${isMyChairActive ? " active" : ""} dente-filter-chip schedule-my-chair-chip rounded-lg min-h-[44px] min-w-[44px] sm:min-h-[30px] sm:h-[30px] ${
+						className={`secondary-button quick-chip${isMyChairActive ? " active" : ""} dente-filter-chip schedule-my-chair-chip rounded-lg min-h-[44px] min-w-[44px] md:min-h-[28px] md:h-7 md:px-2.5 ${
 							isMyChairActive
 								? "font-semibold bg-[var(--paper)] text-[var(--ink)] border-[var(--primary)]/50 shadow-2xs"
 								: "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
@@ -237,8 +237,8 @@ export function ScheduleFilterChips({
 				</div>
 			</div>
 
-			{/* Закреплённая правая зона: «+ Кресло» и счётчик дня (без переноса на 3-ю строку!) */}
-			{(hasMultipleChairs || daySummaryText) && (
+			{/* Закреплённая правая зона: «+ Кресло» и счётчик дня (без дубля «Свободно» при 0 записях!) */}
+			{(hasMultipleChairs || (daySummaryText && daySummaryText !== "Свободно")) && (
 				<div className="flex items-center gap-2 shrink-0 pl-2 border-l border-[var(--line-subtle,var(--line))]/60">
 					{hasMultipleChairs && (
 						<DenteButton
@@ -246,7 +246,7 @@ export function ScheduleFilterChips({
 							variant="ghost"
 							size="sm"
 							onClick={onOpenAddChair}
-							className="secondary-button schedule-add-chair-chip-btn dente-filter-chip rounded-lg border border-dashed border-[var(--line)] min-h-[44px] min-w-[44px] sm:min-h-[30px] sm:h-[30px] bg-transparent hover:bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)]"
+							className="secondary-button schedule-add-chair-chip-btn dente-filter-chip rounded-lg border border-dashed border-[var(--line)] min-h-[44px] min-w-[44px] md:min-h-[28px] md:h-7 md:px-2.5 bg-transparent hover:bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)]"
 							title="Добавить кресло в расписание"
 							aria-label="Добавить кресло в расписание"
 							data-testid="schedule-add-chair-btn"
@@ -255,7 +255,7 @@ export function ScheduleFilterChips({
 						</DenteButton>
 					)}
 
-					{daySummaryText && (
+					{daySummaryText && daySummaryText !== "Свободно" && (
 						<span className="hidden lg:inline-flex 2xl:hidden items-center text-xs font-medium text-[var(--muted)] tabular-nums select-none px-1 whitespace-nowrap">
 							{daySummaryText}
 						</span>

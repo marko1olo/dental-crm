@@ -144,7 +144,7 @@ export const ScheduleMobileAgendaView: React.FC<ScheduleMobileAgendaViewProps> =
 
 		return (
 			<div
-				className="schedule-mobile-agenda w-full max-w-[100vw] overflow-x-clip h-[calc(100dvh-112px-env(safe-area-inset-bottom,0px))] flex flex-col overflow-hidden bg-[var(--paper-soft)] select-none"
+				className="schedule-mobile-agenda w-full max-w-[100vw] overflow-x-clip min-h-[calc(100dvh-140px)] flex flex-col bg-[var(--paper-soft)] select-none"
 				data-testid="schedule-mobile-agenda-view"
 				role="region"
 				aria-label="Расписание: мобильная повестка дня (Agenda View)"
@@ -174,7 +174,7 @@ export const ScheduleMobileAgendaView: React.FC<ScheduleMobileAgendaViewProps> =
 				{/* 3. Bounded Scrollable Area: Grid vs Agenda (never collides with Bottom CTA or TabBar) */}
 				<div
 					ref={scrollBodyRef}
-					className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden relative overscroll-y-contain pb-2"
+					className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden relative overscroll-y-contain pb-[calc(var(--bottom-nav-height,68px)+80px)]"
 					data-testid="schedule-mobile-scroll-body"
 				>
 					{viewMode === "grid" ? (

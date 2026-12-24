@@ -17,7 +17,7 @@ export const ScheduleMobileBottomBar: React.FC<ScheduleMobileBottomBarProps> = (
 
   return (
     <div
-      className="schedule-mobile-bottom-bar shrink-0 sticky bottom-0 w-full max-w-[100vw] overflow-x-clip z-30 px-3 pt-2.5 pb-[max(8px,env(safe-area-inset-bottom,0px))] bg-[var(--paper)] border-t border-[var(--line)] rounded-none shadow-[0_-4px_12px_rgba(0,0,0,0.05)] dark:shadow-[0_-4px_12px_rgba(0,0,0,0.3)] box-border"
+      className="schedule-mobile-bottom-bar shrink-0 fixed inset-x-0 bottom-[calc(56px+env(safe-area-inset-bottom,0px))] w-full max-w-[100vw] overflow-x-clip z-30 px-3 py-2 bg-[var(--paper)] border-t border-[var(--line)] rounded-none shadow-[0_-4px_12px_rgba(0,0,0,0.06)] dark:shadow-[0_-4px_12px_rgba(0,0,0,0.3)] box-border"
     >
       <DenteButton
         variant="primary"

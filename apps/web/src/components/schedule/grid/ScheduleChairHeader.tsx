@@ -46,7 +46,7 @@ export function ScheduleChairHeader(props: ScheduleChairHeaderProps) {
   return (
     <div
       key={chair.id}
-      className="px-3 pb-2 pt-1.5 text-xs border-r border-[var(--line)] last:border-r-0 flex flex-col justify-between gap-1.5 relative overflow-visible bg-[var(--paper-soft)] select-none"
+      className="px-2.5 py-1 text-xs border-r border-[var(--line)] last:border-r-0 flex flex-col justify-start gap-1 relative overflow-visible bg-[var(--paper-soft)] select-none @container"
       style={{ borderTop: `2px solid color-mix(in srgb, ${chairAccentColor} 45%, var(--line))` }}
       data-testid={`chair-header-${chair.id}`}
       data-chair-palette={chairPalette.nameRu}
@@ -60,13 +60,13 @@ export function ScheduleChairHeader(props: ScheduleChairHeaderProps) {
         onEditChair={onEditChair} handleConfirmAssignDoctor={handleConfirmAssignDoctor}
       />
 
-      <div className="flex items-center justify-between gap-1 w-full min-w-0">
+      <div className="flex items-center gap-1 w-full min-w-0">
         <ScheduleChairHeaderSelects
           chair={chair} doctors={doctors} assignment={assignment}
           openAssignModal={openAssignModal} handleBindDoctorToChair={handleBindDoctorToChair}
           handleConfirmAssignDoctor={handleConfirmAssignDoctor} handleUnassignDoctor={handleUnassignDoctor}
         />
-        <div className="flex items-center gap-1 shrink-0 w-full">
+        <div className="flex items-center gap-1 w-full min-w-0">
           <ScheduleChairDutySection
             chair={chair} assignment={assignment} hasDoctor={hasDoctor}
             isToday={isToday} currentHour={currentHour} doctors={doctors}

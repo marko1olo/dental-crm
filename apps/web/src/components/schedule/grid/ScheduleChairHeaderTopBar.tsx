@@ -30,7 +30,7 @@ export const ScheduleChairHeaderTopBar: React.FC<ScheduleChairHeaderTopBarProps>
   } = props;
 
   return (
-    <div className="flex items-center justify-between gap-2 w-full min-w-0">
+    <div className="flex items-center justify-between gap-1.5 w-full min-w-0 min-h-[24px]">
       <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
         <span
           className="w-2.5 h-2.5 rounded-full shrink-0"
@@ -59,19 +59,13 @@ export const ScheduleChairHeaderTopBar: React.FC<ScheduleChairHeaderTopBarProps>
       </div>
 
       <div className="flex items-center gap-1 shrink-0">
-        {chairLoad && (
+        {chairLoad && chairLoad.appointmentsCount > 0 && (
           <span
             className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-medium tabular-nums text-[var(--ink-muted)] bg-[var(--paper)] border border-[var(--line)]/70 whitespace-nowrap"
             data-testid={`chair-load-badge-${chair.id}`}
-            title={
-              chairLoad.appointmentsCount > 0
-                ? `Загрузка кресла: ${chairLoad.occupancyPercent}%`
-                : "На сегодня записей в это кресло нет"
-            }
+            title={`Загрузка кресла: ${chairLoad.occupancyPercent}%`}
           >
-            {chairLoad.appointmentsCount > 0
-              ? `${countLabel(chairLoad.appointmentsCount, "запись", "записи", "записей")} · ${chairLoad.occupancyPercent}%`
-              : "Свободно"}
+            {`${countLabel(chairLoad.appointmentsCount, "запись", "записи", "записей")} · ${chairLoad.occupancyPercent}%`}
           </span>
         )}
         <DenteButton
@@ -85,7 +79,7 @@ export const ScheduleChairHeaderTopBar: React.FC<ScheduleChairHeaderTopBarProps>
           }}
           className={
             hasDoctor
-              ? "max-md:min-h-[44px] max-md:min-w-[44px] md:h-7 md:w-7 md:min-h-[28px] md:min-w-[28px] p-0 text-[var(--ink-muted)] hover:text-[var(--primary)]"
+              ? "max-md:min-h-[44px] max-md:min-w-[44px] md:h-6 md:w-6 md:min-h-[24px] md:min-w-[24px] p-0 text-[var(--ink-muted)] hover:text-[var(--primary)]"
               : "sr-only"
           }
           tabIndex={hasDoctor ? 0 : -1}
@@ -116,7 +110,7 @@ export const ScheduleChairHeaderTopBar: React.FC<ScheduleChairHeaderTopBarProps>
                 isActive: chair.active ?? chair.isActive ?? true,
               });
             }}
-            className="md:h-7 md:w-7 md:min-h-[28px] md:min-w-[28px] p-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
+            className="max-md:min-h-[44px] max-md:min-w-[44px] md:h-6 md:w-6 md:min-h-[24px] md:min-w-[24px] p-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
             title={`Редактировать параметры кресла «${chair.name}»`}
             aria-label={`Редактировать параметры кресла ${chair.name}`}
             data-testid={`btn-edit-chair-${chair.id}`}

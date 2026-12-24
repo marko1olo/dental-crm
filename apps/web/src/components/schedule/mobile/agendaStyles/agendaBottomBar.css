@@ -1,12 +1,14 @@
-/* Bottom Action Bar (Apple HIG Natural Thumb Zone, in-flow above MobileTabBar) */
+/* Bottom Action Bar (Apple HIG Natural Thumb Zone, fixed flush above MobileTabBar) */
 .schedule-mobile-bottom-bar {
-  position: sticky;
-  bottom: 0;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(56px + env(safe-area-inset-bottom, 0px));
   width: 100%;
   z-index: 30;
   display: flex;
   align-items: center;
-  padding: 8px 12px max(8px, env(safe-area-inset-bottom, 0px));
+  padding: 8px 12px;
   background: var(--paper, #ffffff);
   border-top: 1px solid var(--line, #e2e8f0);
   border-radius: 0;

@@ -1,6 +1,7 @@
 import type { Chair, StaffMember } from "@dental/shared";
 import type { ChairDoctorShiftAssignment } from "../gridTypes";
 import { readOptionalStringProp } from "../../../../utils/typeGuards";
+import { normalizeDualChairSubShifts } from "./chairDutySubShiftNormalizer";
 
 export function resolveSuggestedDoctorForChair(
 	targetChairId: string,
@@ -63,8 +64,9 @@ export function resolveDoctorForChairAndHour(
 		(assignment.subShifts && assignment.subShifts.length > 1) ||
 		assignment.shiftPreset === "two_shifts"
 	) {
-		const mornSub = assignment.subShifts?.[0];
-		const eveSub = assignment.subShifts?.[1];
+		const normalizedSubs = normalizeDualChairSubShifts(assignment.subShifts);
+		const mornSub = normalizedSubs[0];
+		const eveSub = normalizedSubs[1];
 		const mornStart = mornSub?.startHour ?? 8;
 		const eveEnd = eveSub?.endHour ?? 20;
 		const splitHour = mornSub?.endHour ?? eveSub?.startHour ?? 14;

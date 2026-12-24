@@ -10,14 +10,14 @@
 	justify-content: space-between;
 	width: 100%;
 	height: auto;
-	min-height: 40px;
+	min-height: 38px;
 	max-height: none;
-	padding: 6px 16px;
+	padding: 4px 12px;
 	box-sizing: border-box;
 	border-bottom: 1px solid var(--line);
 	background: var(--paper);
 	gap: 8px;
-	row-gap: 6px;
+	row-gap: 4px;
 	overflow: visible;
 	white-space: normal;
 	flex-wrap: wrap;
@@ -71,16 +71,16 @@
 
 /* Quick Filter Chips */
 .schedule-filter-strip .quick-chip {
-	height: 30px;
-	min-height: 30px;
-	max-height: 30px;
+	height: 28px;
+	min-height: 28px;
+	max-height: 28px;
 	padding: 0 10px;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	gap: 6px;
 	border-radius: 9999px;
-	font-size: 12.5px;
+	font-size: 12px;
 	font-weight: 500;
 	flex-shrink: 0;
 	white-space: nowrap;

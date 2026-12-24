@@ -193,7 +193,7 @@ export function ScheduleUnifiedToolbar(props: ScheduleUnifiedToolbarProps): Reac
 	return (
 		<>
 			<section
-				className={`schedule-unified-toolbar schedule-filter-strip relative z-40 min-h-[44px] sm:min-h-[40px] h-auto max-h-none flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-3 py-1.5 border-b border-[var(--line)] bg-[var(--paper)] max-w-full overflow-visible shrink-0 select-none ${
+				className={`schedule-unified-toolbar schedule-filter-strip relative z-40 min-h-[40px] sm:min-h-[38px] h-auto max-h-none flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 py-1 border-b border-[var(--line)] bg-[var(--paper)] max-w-full overflow-visible shrink-0 select-none ${
 					props.className || ""
 				}`}
 				aria-label="Панель инструментов расписания"

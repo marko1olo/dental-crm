@@ -1,5 +1,6 @@
 import type { DoctorShift } from "../roster/DoctorShiftRosterModal";
 import type { ChairDoctorShiftAssignment } from "../grid/gridTypes";
+import { normalizeDualChairSubShifts } from "../grid/chairDuty/chairDutySubShiftNormalizer";
 import { formatDoctorShortName } from "../AppointmentGridCard";
 
 export function buildChairDoctorAssignmentsFromShifts(
@@ -68,7 +69,7 @@ export function buildChairDoctorAssignmentsFromShifts(
       );
       const primary = sorted[0];
       if (!primary) continue;
-      const subShifts = sorted.map((s) => ({
+      const rawSubShifts = sorted.map((s) => ({
         doctorId: s.doctorId,
         doctorName: s.doctorName,
         doctorSpecialty: s.doctorRole,
@@ -76,14 +77,15 @@ export function buildChairDoctorAssignmentsFromShifts(
         endHour: Number.parseInt(s.endTime.slice(0, 2), 10) || 20,
         shiftHours: `${s.startTime}–${s.endTime}`,
       }));
-      const shortNamesComposite = sorted
+      const subShifts = normalizeDualChairSubShifts(rawSubShifts);
+      const shortNamesComposite = subShifts
         .map(
           (s) =>
-            `${s.startTime.slice(0, 2)}–${s.endTime.slice(0, 2)}: ${formatDoctorShortName(s.doctorName)}`,
+            `${String(s.startHour).padStart(2, "0")}–${String(s.endHour).padStart(2, "0")}: ${formatDoctorShortName(s.doctorName)}`,
         )
         .join(" / ");
-      const hoursComposite = sorted
-        .map((s) => `${s.startTime}–${s.endTime}`)
+      const hoursComposite = subShifts
+        .map((s) => s.shiftHours)
         .join(" & ");
 
       const firstSub = subShifts[0];

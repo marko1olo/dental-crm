@@ -3,6 +3,7 @@ import { Moon, Sun } from "lucide-react";
 import { DenteButton } from "../../ui";
 import { formatDoctorShortName } from "../AppointmentGridCard";
 import type { ChairDoctorShiftAssignment } from "./gridTypes";
+import { normalizeDualChairSubShifts } from "./chairDuty/chairDutySubShiftNormalizer";
 
 export interface ScheduleChairMultiShiftCardProps {
   chair: { id: string; name?: string; [key: string]: unknown };
@@ -26,15 +27,15 @@ export function ScheduleChairMultiShiftCard({
   openAssignModal,
   handleConfirmAssignDoctor,
 }: ScheduleChairMultiShiftCardProps) {
-  const subShifts = assignment.subShifts;
-  const mornSub = subShifts?.[0] || {
+  const normalizedSubShifts = normalizeDualChairSubShifts(assignment.subShifts);
+  const mornSub = normalizedSubShifts[0] || {
     doctorId: assignment.doctorId,
     doctorName: assignment.doctorName,
     startHour: 8,
     endHour: 14,
     shiftHours: "08:00–14:00",
   };
-  const eveSub = subShifts?.[1] || {
+  const eveSub = normalizedSubShifts[1] || {
     doctorId: assignment.doctorId,
     doctorName: assignment.doctorName,
     startHour: 14,
@@ -45,6 +46,10 @@ export function ScheduleChairMultiShiftCard({
   const mornEnd = mornSub.endHour ?? 14;
   const eveStart = eveSub.startHour ?? 14;
   const eveEnd = eveSub.endHour ?? 20;
+  const mornHoursLabel = mornSub.shiftHours || "08:00–14:00";
+  const eveHoursLabel = eveSub.shiftHours || "14:00–20:00";
+  const mornCompactHours = `${String(mornStart).padStart(2, "0")}–${String(mornEnd).padStart(2, "0")}`;
+  const eveCompactHours = `${String(eveStart).padStart(2, "0")}–${String(eveEnd).padStart(2, "0")}`;
   const isMornOnDuty =
     isToday && currentHour >= mornStart && currentHour < mornEnd;
   const isEveOnDuty =
@@ -54,7 +59,7 @@ export function ScheduleChairMultiShiftCard({
 
   return (
     <div
-      className="w-full flex flex-col gap-1 text-left"
+      className="w-full flex flex-col text-left min-w-0"
       data-testid={`chair-doctor-multishift-${chair.id}`}
     >
       <DenteButton
@@ -63,90 +68,94 @@ export function ScheduleChairMultiShiftCard({
         fullWidth
         multiline
         onClick={() => openAssignModal(chair.id)}
-        className="flex-col items-stretch divide-y divide-[var(--line)]/40 text-left px-2.5 py-1"
+        className="md:min-h-[28px] md:px-2 md:py-0.5 @[440px]:h-7 @[440px]:min-h-[28px] @[440px]:py-0 bg-[var(--paper)] border-[var(--line)]/75 hover:border-[var(--primary)]/50 text-left shadow-none"
         data-testid={`chair-doctor-duty-badge-${chair.id}`}
-        title="Нажмите для настройки смены врачей на кресле"
-        aria-label={`Дежурные врачи: Утро ${mornSub.doctorName}, Вечер ${eveSub.doctorName}`}
+        title={`Нажмите для настройки смен: Утро ${mornSub.doctorName} (${mornHoursLabel}), Вечер ${eveSub.doctorName} (${eveHoursLabel})`}
+        aria-label={`Дежурные врачи: Утро ${mornSub.doctorName} ${mornHoursLabel}, Вечер ${eveSub.doctorName} ${eveHoursLabel}`}
       >
-        {/* Morning Shift Row */}
-        <div
-          className="flex items-center justify-between gap-2 w-full min-w-0 py-1 whitespace-nowrap"
-          data-testid={`chair-shift-morning-${chair.id}`}
-        >
-          <div className="flex items-center gap-1.5 min-w-0 flex-1">
-            <span
-              className={`w-2 h-2 rounded-full shrink-0 ${
-                isMornOnDuty ? "bg-emerald-500" : "bg-[var(--muted)]/40"
-              }`}
-              title={isMornOnDuty ? "На смене" : "Не на смене"}
-            />
-            <Sun
-              size={13}
-              className="text-amber-500 shrink-0"
-              aria-hidden="true"
-            />
-            <span className="font-bold text-[var(--ink)] truncate">
-              {formatDoctorShortName(mornSub?.doctorName || "")}
-            </span>
-            <span className="text-[11px] text-[var(--muted)] truncate hidden md:inline">
-              · {mornSub?.doctorSpecialty || "Утро"}
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5 shrink-0 ml-auto">
-            <span className="font-mono text-[11px] text-[var(--muted)] font-medium">
-              <span className="sr-only">08:00–14:00:</span>
-              {mornSub?.shiftHours || "08:00–14:00"}
-            </span>
-            {isMornOnDuty && (
+        <div className="w-full flex flex-col @[440px]:flex-row @[440px]:items-center divide-y @[440px]:divide-y-0 @[440px]:divide-x divide-[var(--line)]/70">
+          {/* Morning Shift Row */}
+          <div
+            className="flex items-center justify-between gap-1.5 w-full @[440px]:flex-1 min-w-0 py-[1px] @[440px]:py-0 @[440px]:pr-2 whitespace-nowrap text-[11px] leading-[16px]"
+            data-testid={`chair-shift-morning-${chair.id}`}
+          >
+            <div className="flex items-center gap-1 min-w-0 flex-1">
               <span
-                className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold px-1.5 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 shrink-0"
-                data-testid={`chair-duty-morning-badge-${chair.id}`}
-              >
-                <span className="sr-only">● На смене</span>
-                На смене
+                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                  isMornOnDuty ? "bg-emerald-500" : "bg-[var(--ink-muted)]/40"
+                }`}
+                title={isMornOnDuty ? "На смене" : "Не на смене"}
+              />
+              <Sun
+                size={12}
+                className="text-amber-500 shrink-0"
+                aria-hidden="true"
+              />
+              <span className="font-semibold text-[var(--ink)] truncate text-[11px]">
+                {formatDoctorShortName(mornSub?.doctorName || "")}
               </span>
-            )}
+              <span className="text-[11px] text-[var(--ink-muted)] truncate hidden @[310px]:inline @[440px]:hidden">
+                · {mornSub?.doctorSpecialty || "Утро"}
+              </span>
+            </div>
+            <div className="flex items-center gap-1 shrink-0 ml-auto">
+              <span className="font-mono tabular-nums text-[11px] text-[var(--ink-muted)] font-medium">
+                <span className="sr-only">{mornHoursLabel}:</span>
+                <span className="hidden @[250px]:inline">{mornHoursLabel}</span>
+                <span className="@[250px]:hidden" aria-hidden="true">{mornCompactHours}</span>
+              </span>
+              {isMornOnDuty && (
+                <span
+                  className="text-[10px] leading-none text-emerald-600 dark:text-emerald-400 font-semibold px-1 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 shrink-0"
+                  data-testid={`chair-duty-morning-badge-${chair.id}`}
+                >
+                  <span className="sr-only">● На смене</span>
+                  На смене
+                </span>
+              )}
+            </div>
           </div>
-        </div>
 
-        {/* Evening Shift Row */}
-        <div
-          className="flex items-center justify-between gap-2 w-full min-w-0 py-1 whitespace-nowrap"
-          data-testid={`chair-shift-evening-${chair.id}`}
-        >
-          <div className="flex items-center gap-1.5 min-w-0 flex-1">
-            <span
-              className={`w-2 h-2 rounded-full shrink-0 ${
-                isEveOnDuty ? "bg-emerald-500" : "bg-[var(--muted)]/40"
-              }`}
-              title={isEveOnDuty ? "На смене" : "Не на смене"}
-            />
-            <Moon
-              size={13}
-              className="text-indigo-400 shrink-0"
-              aria-hidden="true"
-            />
-            <span className="font-bold text-[var(--ink)] truncate">
-              {formatDoctorShortName(eveSub?.doctorName || "")}
-            </span>
-            <span className="text-[11px] text-[var(--muted)] truncate hidden md:inline">
-              · {eveSub?.doctorSpecialty || "Вечер"}
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5 shrink-0 ml-auto">
-            <span className="font-mono text-[11px] text-[var(--muted)] font-medium">
-              <span className="sr-only">14:00–20:00:</span>
-              {eveSub?.shiftHours || "14:00–20:00"}
-            </span>
-            {isEveOnDuty && (
+          {/* Evening Shift Row */}
+          <div
+            className="flex items-center justify-between gap-1.5 w-full @[440px]:flex-1 min-w-0 py-[1px] @[440px]:py-0 @[440px]:pl-2 whitespace-nowrap text-[11px] leading-[16px]"
+            data-testid={`chair-shift-evening-${chair.id}`}
+          >
+            <div className="flex items-center gap-1 min-w-0 flex-1">
               <span
-                className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold px-1.5 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 shrink-0"
-                data-testid={`chair-duty-evening-badge-${chair.id}`}
-              >
-                <span className="sr-only">● На смене</span>
-                На смене
+                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                  isEveOnDuty ? "bg-emerald-500" : "bg-[var(--ink-muted)]/40"
+                }`}
+                title={isEveOnDuty ? "На смене" : "Не на смене"}
+              />
+              <Moon
+                size={12}
+                className="text-indigo-400 shrink-0"
+                aria-hidden="true"
+              />
+              <span className="font-semibold text-[var(--ink)] truncate text-[11px]">
+                {formatDoctorShortName(eveSub?.doctorName || "")}
               </span>
-            )}
+              <span className="text-[11px] text-[var(--ink-muted)] truncate hidden @[310px]:inline @[440px]:hidden">
+                · {eveSub?.doctorSpecialty || "Вечер"}
+              </span>
+            </div>
+            <div className="flex items-center gap-1 shrink-0 ml-auto">
+              <span className="font-mono tabular-nums text-[11px] text-[var(--ink-muted)] font-medium">
+                <span className="sr-only">{eveHoursLabel}:</span>
+                <span className="hidden @[250px]:inline">{eveHoursLabel}</span>
+                <span className="@[250px]:hidden" aria-hidden="true">{eveCompactHours}</span>
+              </span>
+              {isEveOnDuty && (
+                <span
+                  className="text-[10px] leading-none text-emerald-600 dark:text-emerald-400 font-semibold px-1 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 shrink-0"
+                  data-testid={`chair-duty-evening-badge-${chair.id}`}
+                >
+                  <span className="sr-only">● На смене</span>
+                  На смене
+                </span>
+              )}
+            </div>
           </div>
         </div>
       </DenteButton>
