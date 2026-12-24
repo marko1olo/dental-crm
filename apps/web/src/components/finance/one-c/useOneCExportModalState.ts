@@ -9,11 +9,33 @@ import {
 } from "../../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { parseStrictKopecksBigInt } from "../../../utils/strictNumberParsing";
 import { showToast } from "../../GlobalToast";
 import { copyToClinicClipboard } from "../../ui/CopyableValue";
 import type { OneCExportItem } from "../OneCExportButton";
 import { formatMoney, triggerXmlDownload } from "./types";
 import { buildOneCExportParams } from "./buildOneCExportParams";
+
+function parseOneCKopecksField(raw: unknown, fieldName: string): number | null {
+	if (raw === null || raw === undefined) return null;
+	if (typeof raw === "string" && raw.trim() === "") return null;
+	if (typeof raw !== "string" && typeof raw !== "number" && typeof raw !== "bigint") {
+		clientLogger.warn("[useOneCExportModalState] Некорректный тип суммы в выгрузке 1С", {
+			fieldName,
+			rawType: typeof raw,
+		});
+		return null;
+	}
+	const parsed = parseStrictKopecksBigInt(raw);
+	if (parsed === null || !Number.isSafeInteger(Number(parsed))) {
+		clientLogger.warn("[useOneCExportModalState] Повреждённая сумма в выгрузке 1С", {
+			fieldName,
+			raw: String(raw),
+		});
+		return null;
+	}
+	return Number(parsed);
+}
 
 const COPY_FEEDBACK_RESET_MS = 3000;
 
@@ -96,29 +118,42 @@ export function useOneCExportModalState(p: UseOneCExportModalStateParams) {
 				let actsTotalKop = 0;
 				for (const rawAct of rawActs) {
 					if (!isPlainRecord(rawAct)) continue;
-					actsTotalKop += Number(rawAct.totalKopecks ?? 0);
+					const actKop = parseOneCKopecksField(rawAct.totalKopecks, "medicalAct.totalKopecks");
+					if (actKop !== null) actsTotalKop += actKop;
 					const rawItems = Array.isArray(rawAct.items) ? rawAct.items : [];
 					for (const it of rawItems) {
 						if (!isPlainRecord(it)) continue;
-						const kop = Number(it.priceKopecks ?? it.totalKopecks ?? 0);
+						const kop = parseOneCKopecksField(
+							it.priceKopecks ?? it.totalKopecks,
+							"medicalAct.item.priceKopecks",
+						);
 						extractedItems.push({
 							id: typeof it.id === "string" ? it.id : `act-${extractedItems.length + 1}`,
 							name: typeof it.name === "string" ? it.name : "Стоматологическая услуга",
 							code804n: typeof it.code804n === "string" ? it.code804n : undefined,
 							toothNumber: typeof it.toothNumber === "number" ? it.toothNumber : undefined,
 							quantity: typeof it.quantity === "number" ? it.quantity : 1,
-							priceRub: kopecksToRubles(Number.isFinite(kop) ? kop : 0),
+							priceRub: kop !== null ? kopecksToRubles(kop) : 0,
 							discountRub: 0,
 						});
 					}
 				}
 				const retailDoc = pkg && isPlainRecord(pkg.retailSalesDocument) ? pkg.retailSalesDocument : null;
-				const retailTotalKop = Number(retailDoc?.totalKopecks ?? 0);
+				const retailTotalKop = parseOneCKopecksField(
+					retailDoc?.totalKopecks,
+					"retailSalesDocument.totalKopecks",
+				);
 
 				setServerXml(xml);
 				setServerSha256(sha256);
 				setServerItems(extractedItems);
-				setServerTotalKop(actsTotalKop > 0 ? actsTotalKop : Math.max(0, retailTotalKop));
+				setServerTotalKop(
+					actsTotalKop > 0
+						? actsTotalKop
+						: retailTotalKop !== null
+							? Math.max(0, retailTotalKop)
+							: 0,
+				);
 			} catch (err: unknown) {
 				clientLogger.warn("useOneCExportModalState export failed", err);
 				setServerExportError(err instanceof Error ? err.message : "Сетевая ошибка при выгрузке CommerceML 1С");

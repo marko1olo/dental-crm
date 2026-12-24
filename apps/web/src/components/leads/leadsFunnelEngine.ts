@@ -7,6 +7,7 @@
  */
 
 import type { Lead } from "../../store/leadsStore";
+import { parseLeadExpectedRevenueRub } from "./leadsFunnelHelpers";
 import { getLeadSlaStatus } from "./leadsKanbanSla";
 
 export * from "./funnelEngineModules/index.js";
@@ -43,7 +44,7 @@ export function calculateClinicalFunnelMetrics(
 	let slaBreachedCount = 0;
 
 	for (const lead of leads) {
-		const revenue = Number(lead.expectedRevenue) || 0;
+		const revenue = parseLeadExpectedRevenueRub(lead.expectedRevenue, lead.id);
 		const sla = getLeadSlaStatus(lead);
 		if (sla.isBreached) slaBreachedCount++;
 
@@ -51,20 +52,20 @@ export function calculateClinicalFunnelMetrics(
 			case "new":
 			case "contacted":
 				newCount++;
-				pipelineRevenue += revenue;
+				if (revenue !== null) pipelineRevenue += revenue;
 				break;
 			case "consult_booked":
 				bookedCount++;
-				pipelineRevenue += revenue;
+				if (revenue !== null) pipelineRevenue += revenue;
 				break;
 			case "showed_up":
 			case "converted":
 				showedUpCount++;
-				realizedRevenue += revenue;
+				if (revenue !== null) realizedRevenue += revenue;
 				break;
 			default:
 				trashCount++;
-				lostRevenue += revenue;
+				if (revenue !== null) lostRevenue += revenue;
 				break;
 		}
 	}

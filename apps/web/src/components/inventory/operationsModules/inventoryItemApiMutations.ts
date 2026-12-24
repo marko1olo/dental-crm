@@ -2,6 +2,7 @@ import { generateUuidV7 } from "@dental/shared";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders.js";
 import { normalizeRubAmountInput } from "../../../rubAmountInput.js";
 import { logger } from "../../../utils/logger.js";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
 import type { InventoryItem } from "../inventoryDataMappers.js";
 
 export interface SaveInventoryItemParams {
@@ -30,7 +31,15 @@ export async function saveInventoryItemApi({
 	if (parsedCost === null) {
 		return { success: false, error: "Цену укажите цифрами, копейки после запятой: 12,50" };
 	}
-	const threshold = Math.max(0, parseInt(formData.threshold, 10) || 0);
+	const typedThreshold = formData.threshold.trim();
+	const parsedThreshold = typedThreshold === "" ? 0 : parseStrictFiniteNumber(typedThreshold);
+	if (parsedThreshold === null || parsedThreshold < 0 || !Number.isInteger(parsedThreshold)) {
+		return {
+			success: false,
+			error: "Минимальный остаток укажите целым числом от 0, например 5",
+		};
+	}
+	const threshold = parsedThreshold;
 
 	try {
 		const bodyData = {

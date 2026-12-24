@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { rublesToKopecks } from "@dental/shared";
+import { clientLogger } from "../../../services/logging/clientLogger.js";
+import {
+	parseStrictFiniteNumber,
+	parseStrictRublesToKopecks,
+} from "../../../utils/strictNumberParsing.js";
 import { showToast } from "../../GlobalToast.js";
 import {
 	getInventoryClinicTodayYmd,
@@ -13,6 +17,57 @@ import {
 	generateTorg16ActFromInventory, generateWarehouseWriteoffActHtml,
 } from "../warehouseInventoryEngine.js";
 
+function mapInventoryItemToAuditLine(
+	it: InventoryItem,
+	idx: number,
+	todayDate: string,
+): WarehouseAuditItemLine {
+	const parsedQty = parseStrictFiniteNumber(it.stockQuantity);
+	if (
+		parsedQty === null &&
+		it.stockQuantity !== null &&
+		it.stockQuantity !== undefined &&
+		String(it.stockQuantity).trim() !== ""
+	) {
+		clientLogger.warn("[useWarehouseInventoryState] Повреждённый остаток в строке инвентаризации", {
+			itemId: it.id,
+			stockQuantity: String(it.stockQuantity),
+		});
+	}
+	const stockQty = parsedQty ?? 0;
+
+	const parsedCostKop = parseStrictRublesToKopecks(it.unitCostRub);
+	if (
+		parsedCostKop === null &&
+		it.unitCostRub !== null &&
+		it.unitCostRub !== undefined &&
+		String(it.unitCostRub).trim() !== ""
+	) {
+		clientLogger.warn("[useWarehouseInventoryState] Повреждённая себестоимость в строке инвентаризации", {
+			itemId: it.id,
+			unitCostRub: String(it.unitCostRub),
+		});
+	}
+
+	return computeAuditLineItem(
+		{
+			itemId: it.id,
+			sku: it.sku || `SKU-${String(idx + 1).padStart(4, "0")}`,
+			nameRu: it.name,
+			category: it.category || "Расходные материалы",
+			unitRu: it.unit || "шт.",
+			okeiCode: "796",
+			batchNumber: it.lotNumber || `ПАРТИЯ-${it.id.slice(0, 6)}`,
+			expiryDate: it.expirationDate || "2028-12-31",
+			storageLocationRu: "Основной стеллаж",
+			bookQuantity: stockQty,
+			actualQuantity: Math.max(0, stockQty),
+			unitCostKopecks: parsedCostKop !== null && parsedCostKop >= 0 ? parsedCostKop : 0,
+		},
+		todayDate,
+	);
+}
+
 export function useWarehouseInventoryState(
 	organizationId: string, items: readonly InventoryItem[],
 	onApplyAudit?: (doc: WarehouseInventoryAuditDocument) => void | Promise<void>,
@@ -21,26 +76,12 @@ export function useWarehouseInventoryState(
 	const todayDate = getInventoryClinicTodayYmd();
 	const clinicMeta = resolveInventoryClinicPrintMeta();
 	const [auditLines, setAuditLines] = useState<WarehouseAuditItemLine[]>(() =>
-		items.map((it, idx) => computeAuditLineItem({
-			itemId: it.id, sku: it.sku || `SKU-${String(idx + 1).padStart(4, "0")}`, nameRu: it.name,
-			category: it.category || "Расходные материалы", unitRu: it.unit || "шт.", okeiCode: "796",
-			batchNumber: it.lotNumber || `ПАРТИЯ-${it.id.slice(0, 6)}`, expiryDate: it.expirationDate || "2028-12-31",
-			storageLocationRu: "Основной стеллаж", bookQuantity: Number(it.stockQuantity) || 0,
-			actualQuantity: Number(it.stockQuantity) || 0,
-			unitCostKopecks: rublesToKopecks(Number.parseFloat(it.unitCostRub || "0") || 0),
-		}, todayDate)),
+		items.map((it, idx) => mapInventoryItemToAuditLine(it, idx, todayDate)),
 	);
 
 	useEffect(() => {
 		if (items.length > 0 && auditLines.length === 0) {
-			setAuditLines(items.map((it, idx) => computeAuditLineItem({
-				itemId: it.id, sku: it.sku || `SKU-${String(idx + 1).padStart(4, "0")}`, nameRu: it.name,
-				category: it.category || "Расходные материалы", unitRu: it.unit || "шт.", okeiCode: "796",
-				batchNumber: it.lotNumber || `ПАРТИЯ-${it.id.slice(0, 6)}`, expiryDate: it.expirationDate || "2028-12-31",
-				storageLocationRu: "Основной стеллаж", bookQuantity: Number(it.stockQuantity) || 0,
-				actualQuantity: Number(it.stockQuantity) || 0,
-				unitCostKopecks: rublesToKopecks(Number.parseFloat(it.unitCostRub || "0") || 0),
-			}, todayDate)));
+			setAuditLines(items.map((it, idx) => mapInventoryItemToAuditLine(it, idx, todayDate)));
 		}
 	}, [items, todayDate, auditLines.length]);
 

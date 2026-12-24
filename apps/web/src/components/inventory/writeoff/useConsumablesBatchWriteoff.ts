@@ -10,7 +10,6 @@ import {
 	generateUuidV7,
 	processClinicalMaterialWriteoff,
 	formatClinicalMaterialWriteoffAct,
-	rublesToKopecks,
 	type ClinicalConsumableNorm,
 	type ClinicalMaterialWriteoffResult,
 	type MaterialWriteoffTier,
@@ -23,6 +22,7 @@ import {
 import { showToast } from "../../GlobalToast.js";
 import { DentePrintEngine } from "../../print/DentePrintEngine.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
+import { parseStrictRublesToKopecks } from "../../../utils/strictNumberParsing.js";
 import { useInventoryStore } from "../../../store/inventoryStore.js";
 import { useShallow } from "zustand/react/shallow";
 import { getInventoryClinicTodayYmd } from "../clinicDateHelpers.js";
@@ -215,14 +215,25 @@ export function useConsumablesBatchWriteoff({
 	const twoLevelWriteoff: ClinicalMaterialWriteoffResult = useMemo(() => {
 		const norms: ClinicalConsumableNorm[] = data.consumablesSummary.map((raw) => {
 			const item = normalizeShiftItemWithClinicalFlags(raw);
-			const unitCostRub = Number(item.defaultCostRub ?? 0) || 0;
+			const parsedCostKop = parseStrictRublesToKopecks(item.defaultCostRub);
+			if (
+				parsedCostKop === null &&
+				item.defaultCostRub !== null &&
+				item.defaultCostRub !== undefined &&
+				String(item.defaultCostRub).trim() !== ""
+			) {
+				clientLogger.warn("[useConsumablesBatchWriteoff] Повреждённая себестоимость расходника", {
+					itemId: item.itemId,
+					defaultCostRub: String(item.defaultCostRub),
+				});
+			}
 			return {
 				inventoryItemId: item.itemId,
 				itemName: item.itemName,
 				tier: item.tier ?? "expensive_clinical",
 				defaultQuantity: item.baseQtyToDeduct ?? Math.max(0.01, item.qtyToDeduct || 1),
 				unit: item.unit || "шт.",
-				costPriceKopecks: rublesToKopecks(unitCostRub),
+				costPriceKopecks: parsedCostKop !== null && parsedCostKop >= 0 ? parsedCostKop : 0,
 				canOmit: Boolean(item.canOmit),
 				canAdjustQuantity: Boolean(item.canAdjustQuantity),
 				isOmitted: Boolean(item.isOmitted),

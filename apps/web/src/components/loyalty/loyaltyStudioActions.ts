@@ -7,6 +7,10 @@ import { generateUuidV7, rublesToKopecks, kopecksToRubles } from "@dental/shared
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { useAppStore } from "../../store/appStore";
+import {
+	parseStrictFiniteNumber,
+	parseStrictKopecksBigInt,
+} from "../../utils/strictNumberParsing";
 import { showToast } from "../GlobalToast";
 import {
 	validateGiftCertificateSerial,
@@ -60,6 +64,102 @@ export async function readLoyaltyResponseJson(res: Response): Promise<Record<str
 export function extractLoyaltyErrorMessage(errJson: Record<string, unknown>, fallback: string): string {
 	const msg = errJson.message ?? errJson.error;
 	return typeof msg === "string" && msg.trim().length > 0 ? msg : fallback;
+}
+
+export function parseLoyaltyStrictFiniteField(raw: unknown, fieldName: string): number | null {
+	if (raw === null || raw === undefined) return null;
+	if (typeof raw === "string" && raw.trim() === "") return null;
+	const parsed = parseStrictFiniteNumber(raw);
+	if (parsed === null) {
+		clientLogger.warn("[LoyaltyStudioActions] Некорректное числовое поле в ответе сервера", {
+			fieldName,
+			raw: typeof raw === "string" ? raw : String(raw),
+		});
+		return null;
+	}
+	return parsed;
+}
+
+export function parseLoyaltyStrictKopecksField(raw: unknown, fieldName: string): number | null {
+	if (raw === null || raw === undefined) return null;
+	if (typeof raw === "string" && raw.trim() === "") return null;
+	if (typeof raw !== "string" && typeof raw !== "number" && typeof raw !== "bigint") {
+		clientLogger.warn("[LoyaltyStudioActions] Некорректный тип копеечного поля", {
+			fieldName,
+			rawType: typeof raw,
+		});
+		return null;
+	}
+	const parsedBig = parseStrictKopecksBigInt(raw);
+	if (parsedBig === null) {
+		clientLogger.warn("[LoyaltyStudioActions] Повреждённое копеечное поле в ответе сервера", {
+			fieldName,
+			raw: String(raw),
+		});
+		return null;
+	}
+	const asNum = Number(parsedBig);
+	if (!Number.isSafeInteger(asNum)) {
+		clientLogger.warn("[LoyaltyStudioActions] Выход копеечного поля за пределы целого числа", {
+			fieldName,
+			raw: String(raw),
+		});
+		return null;
+	}
+	return asNum;
+}
+
+export interface ResolvedCertificateMoneyState {
+	readonly nominalKop: number;
+	readonly nominalRub: number;
+	readonly currentBalanceKop: number;
+	readonly currentBalanceRub: number;
+}
+
+export function resolveCertificateMoneyState(
+	cert: Record<string, unknown>,
+): ResolvedCertificateMoneyState | null {
+	const parsedNomKop = parseLoyaltyStrictKopecksField(cert.nominalKop, "certificate.nominalKop");
+	const parsedNomRub = parseLoyaltyStrictFiniteField(cert.nominalRub, "certificate.nominalRub");
+	const parsedBalKop = parseLoyaltyStrictKopecksField(
+		cert.currentBalanceKop,
+		"certificate.currentBalanceKop",
+	);
+	const parsedBalRub = parseLoyaltyStrictFiniteField(
+		cert.currentBalanceRub,
+		"certificate.currentBalanceRub",
+	);
+
+	let nominalKop: number;
+	let nominalRub: number;
+	if (parsedNomKop !== null) {
+		nominalKop = parsedNomKop;
+		nominalRub = parsedNomRub ?? kopecksToRubles(parsedNomKop);
+	} else if (parsedNomRub !== null) {
+		nominalKop = rublesToKopecks(parsedNomRub);
+		nominalRub = parsedNomRub;
+	} else {
+		return null;
+	}
+
+	let currentBalanceKop: number;
+	let currentBalanceRub: number;
+	if (parsedBalKop !== null) {
+		currentBalanceKop = parsedBalKop;
+		currentBalanceRub = parsedBalRub ?? kopecksToRubles(parsedBalKop);
+	} else if (parsedBalRub !== null) {
+		currentBalanceKop = rublesToKopecks(parsedBalRub);
+		currentBalanceRub = parsedBalRub;
+	} else {
+		return null;
+	}
+
+	return {
+		nominalKop,
+		nominalRub,
+		currentBalanceKop,
+		currentBalanceRub,
+	};
 }
 
 export interface VerifiedCertState {
@@ -221,9 +321,9 @@ export async function actionAccruePoints(params: {
 		accrueInputRub, setPointsBalance, setLedger, setAccrueInputRub, setIsAccrueOpen,
 	} = params;
 
-	const parsedAmount = Number(accrueInputRub.trim());
-	if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-		showToast("Укажите сумму бонусов для начисления", "warning");
+	const parsedAmount = parseStrictFiniteNumber(accrueInputRub);
+	if (parsedAmount === null || parsedAmount <= 0) {
+		showToast("Укажите сумму бонусов цифрами, больше 0", "warning");
 		return;
 	}
 	const amount = parsedAmount;
@@ -325,13 +425,22 @@ export async function actionRedeemCertificate(params: {
 		}
 		const raw = await readLoyaltyResponseJson(res);
 		const data = unwrapLoyaltyDataRecord(raw);
-		const redeemedAmountRub = Number(data.redeemedAmountRub ?? 0);
-		const newBalanceRub = Number(data.newBalanceRub ?? 0);
+		const parsedRedeemedRub = parseLoyaltyStrictFiniteField(data.redeemedAmountRub, "redeem.redeemedAmountRub");
+		const parsedNewBalanceRub = parseLoyaltyStrictFiniteField(data.newBalanceRub, "redeem.newBalanceRub");
+		const parsedRedeemedKop = parseLoyaltyStrictKopecksField(data.redeemedAmountKopecks, "redeem.redeemedAmountKopecks");
+		const redeemedKop =
+			parsedRedeemedKop !== null
+				? parsedRedeemedKop
+				: parsedRedeemedRub !== null
+					? rublesToKopecks(parsedRedeemedRub)
+					: amountKop;
+		const redeemedAmountRub = parsedRedeemedRub ?? kopecksToRubles(redeemedKop);
+		const newBalanceRub =
+			parsedNewBalanceRub ?? kopecksToRubles(Math.max(0, verifiedCertificate.currentBalanceKop - redeemedKop));
 		showToast(`Сертификат зачтён на сумму ${redeemedAmountRub} ₽!`, "success");
 		setCertFeedback(`Зачтено ${redeemedAmountRub} ₽. Новый остаток: ${newBalanceRub} ₽`);
 		setVerifiedCertificate(null);
 		setCertSerial("");
-		const redeemedKop = typeof data.redeemedAmountKopecks === "number" ? data.redeemedAmountKopecks : rublesToKopecks(redeemedAmountRub);
 		setLedger((prev) => [
 			{
 				id: `redeem-cert-${Date.now().toString().slice(-4)}`,
@@ -486,14 +595,23 @@ export async function actionVerifyCertificate(params: {
 				const storeState = useAppStore.getState();
 				const clinicTimezone =
 					storeState.clinicProfileDraft?.timezone ?? storeState.dashboard?.clinicSettings?.profile?.timezone;
-				const nominalRubVal = Number(cert.nominalRub ?? 0);
-				const currentBalanceRubVal = Number(cert.currentBalanceRub ?? 0);
-				const nomKop = typeof cert.nominalKop === "number" && Number.isFinite(cert.nominalKop)
-					? cert.nominalKop
-					: rublesToKopecks(Number.isFinite(nominalRubVal) ? nominalRubVal : 0);
-				const balKop = typeof cert.currentBalanceKop === "number" && Number.isFinite(cert.currentBalanceKop)
-					? cert.currentBalanceKop
-					: rublesToKopecks(Number.isFinite(currentBalanceRubVal) ? currentBalanceRubVal : 0);
+				const moneyState = resolveCertificateMoneyState(cert);
+				if (!moneyState) {
+					clientLogger.warn("[LoyaltyStudioActions] Сертификат без валидного номинала или баланса", {
+						certId,
+						serialNumber: certSerialValue,
+					});
+					setCertFeedback("Данные суммы сертификата повреждены — проверьте запись в базе клиники");
+					setVerifiedCertificate(null);
+					showToast("Не удалось прочитать сумму сертификата", "warning");
+					return;
+				}
+				const {
+					nominalKop: nomKop,
+					nominalRub: resolvedNominalRub,
+					currentBalanceKop: balKop,
+					currentBalanceRub: resolvedBalanceRub,
+				} = moneyState;
 				const issuedAtIso = typeof cert.issuedAtIso === "string" ? cert.issuedAtIso : "";
 				const expiresAtIso = typeof cert.expiresAtIso === "string" ? cert.expiresAtIso : "";
 				const redeemRes = redeemGiftCertificate(
@@ -501,10 +619,10 @@ export async function actionVerifyCertificate(params: {
 						id: certId,
 						serialNumber: certSerialValue,
 						nominalKop: nomKop,
-						nominalRub: Number.isFinite(nominalRubVal) ? nominalRubVal : 0,
+						nominalRub: resolvedNominalRub,
 						initialBalanceKop: nomKop,
 						currentBalanceKop: balKop,
-						currentBalanceRub: Number.isFinite(currentBalanceRubVal) ? currentBalanceRubVal : 0,
+						currentBalanceRub: resolvedBalanceRub,
 						status: certStatus,
 						issuedAtIso,
 						expiresAtIso,
@@ -523,8 +641,8 @@ export async function actionVerifyCertificate(params: {
 				setVerifiedCertificate({
 					id: certId,
 					serialNumber: certSerialValue,
-					nominalRub: Number.isFinite(nominalRubVal) ? nominalRubVal : 0,
-					currentBalanceRub: Number.isFinite(currentBalanceRubVal) ? currentBalanceRubVal : 0,
+					nominalRub: resolvedNominalRub,
+					currentBalanceRub: resolvedBalanceRub,
 					currentBalanceKop: balKop,
 					status: certStatus,
 				});

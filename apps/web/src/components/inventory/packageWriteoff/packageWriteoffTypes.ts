@@ -38,8 +38,10 @@ export interface PackageWriteOffOptions {
 	readonly patientName?: string | undefined;
 	readonly visitId?: string | undefined;
 	readonly allowSoftOverdraft?: boolean | undefined;
-	readonly currentStockMap?: Record<string, number> | undefined;
-	readonly warehouseItems?: readonly InventoryItem[] | undefined;
+	readonly currentStockMap?: Record<string, number | string> | undefined;
+	readonly warehouseItems?: readonly (Omit<InventoryItem, "stockQuantity"> & {
+		readonly stockQuantity: number | string;
+	})[] | undefined;
 	readonly organizationId?: string | undefined;
 	readonly onToast?: ((message: string, type: "success" | "warning" | "info" | "error") => void) | undefined;
 	readonly fetchFn?: typeof fetch | undefined;

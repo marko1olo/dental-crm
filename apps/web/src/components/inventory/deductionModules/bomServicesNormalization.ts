@@ -1,3 +1,5 @@
+import { clientLogger } from "../../../services/logging/clientLogger.js";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
 import type { InventoryItem } from "../inventoryDataMappers.js";
 import type { NormalizedRenderedService } from "./classBWasteTypes.js";
 
@@ -37,7 +39,8 @@ export function normalizeRenderedServices804n(
  * Compiles a room/chair-scoped warehouse stock mapping.
  */
 export function buildCabinetScopedStockMap(
-	warehouseItems: readonly (InventoryItem & {
+	warehouseItems: readonly (Omit<InventoryItem, "stockQuantity"> & {
+		readonly stockQuantity?: number | string | undefined;
 		readonly cabinetId?: string | undefined;
 		readonly chairId?: string | undefined;
 		readonly locationId?: string | undefined;
@@ -59,7 +62,17 @@ export function buildCabinetScopedStockMap(
 				"quantity" in it && (typeof it.quantity === "number" || typeof it.quantity === "string")
 					? it.quantity
 					: undefined;
-			const qty = Number(it.stockQuantity ?? rawQty) || 0;
+			const rawStock = it.stockQuantity ?? rawQty;
+			const qty = parseStrictFiniteNumber(rawStock);
+			if (qty === null) {
+				if (rawStock !== null && rawStock !== undefined && String(rawStock).trim() !== "") {
+					clientLogger.warn("[bomServicesNormalization] Повреждённый остаток материала в карте кабинета", {
+						itemId: it.id,
+						rawStock: String(rawStock),
+					});
+				}
+				continue;
+			}
 			if (it.id) {
 				stockMap[it.id] = (stockMap[it.id] ?? 0) + qty;
 			}

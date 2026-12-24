@@ -7,6 +7,7 @@ import {
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import { useInventoryStore } from "../../store/inventoryStore.js";
 import { isDemoShowcaseMode } from "../../utils/demoModeEngine.js";
+import { parseStrictRublesInput } from "../../utils/strictNumberParsing.js";
 import { showToast } from "../GlobalToast.js";
 import { buildCanonicalFallbackWarehouseItems } from "./bomModules/materialBomTypes.js";
 import {
@@ -73,18 +74,32 @@ export function useInventoryStockFetcher(
 						: [];
 			setItems(finalItems);
 			useInventoryStore.getState().setItems(
-				finalItems.map((it) => ({
-					id: it.id,
-					name: it.name,
-					sku: it.sku || null,
-					barcode: it.barcode || null,
-					stockQuantity: it.stockQuantity,
-					criticalThreshold: it.criticalThreshold ?? 0,
-					unitCostRub: typeof it.unitCostRub === "number" ? it.unitCostRub : parseFloat(String(it.unitCostRub)) || 0,
-					lotNumber: it.lotNumber || null,
-					expirationDate: it.expirationDate || null,
-					isOverdraft: it.stockQuantity <= 0,
-				})),
+				finalItems.map((it) => {
+					const parsedCostRub = parseStrictRublesInput(it.unitCostRub);
+					if (
+						parsedCostRub === null &&
+						it.unitCostRub !== null &&
+						it.unitCostRub !== undefined &&
+						String(it.unitCostRub).trim() !== ""
+					) {
+						clientLogger.warn("[useInventoryStockFetcher] Повреждённая себестоимость позиции склада", {
+							itemId: it.id,
+							unitCostRub: String(it.unitCostRub),
+						});
+					}
+					return {
+						id: it.id,
+						name: it.name,
+						sku: it.sku || null,
+						barcode: it.barcode || null,
+						stockQuantity: it.stockQuantity,
+						criticalThreshold: it.criticalThreshold ?? 0,
+						unitCostRub: parsedCostRub ?? 0,
+						lotNumber: it.lotNumber || null,
+						expirationDate: it.expirationDate || null,
+						isOverdraft: it.stockQuantity <= 0,
+					};
+				}),
 			);
 			setLoadError(null);
 		} catch (err: unknown) {

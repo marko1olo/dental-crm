@@ -28,7 +28,7 @@ export const WarehouseWaybillsTab: React.FC<WarehouseWaybillsTabProps> = (props)
 		waybillsList, selectedWaybill, setSelectedWaybill, isCreatingNew, setIsCreatingNew,
 		searchQuery, setSearchQuery, draftWaybill, isExpressModalOpen, setIsExpressModalOpen,
 		expressSupplierId, setExpressSupplierId, expressWaybillNum, setExpressWaybillNum,
-		expressDate, setExpressDate, expressAmountRub, setExpressAmountRub,
+		expressDate, setExpressDate, expressAmountRub, setExpressAmountRub, expressAmountError,
 		handlePostExpressWaybill, handleAddTemplateItem, handleRemoveDraftItem, handlePostWaybill,
 		handlePrintWaybill, handleExportCsv, handleStartCreateNew, filteredWaybills,
 		handleChangeSupplier, handleChangeWaybillNumber, handleChangeReceiptDate,
@@ -79,6 +79,7 @@ export const WarehouseWaybillsTab: React.FC<WarehouseWaybillsTabProps> = (props)
 				waybillNum={expressWaybillNum}
 				receiptDate={expressDate}
 				amountRub={expressAmountRub}
+				amountError={expressAmountError}
 				onSupplierIdChange={setExpressSupplierId}
 				onWaybillNumChange={setExpressWaybillNum}
 				onReceiptDateChange={setExpressDate}

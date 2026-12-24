@@ -9,6 +9,7 @@ import { ArrowRight } from "lucide-react";
 import { parseJsonResponse } from "../../../lib/apiResponseHandler";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing";
 import { showToast } from "../../GlobalToast";
 import { DenteBadge } from "../../ui/DenteBadge";
 import { DenteButton } from "../../ui/DenteButton";
@@ -38,15 +39,8 @@ export interface BulkPriceAdjusterSheetProps {
 	readonly onApplied: (updatedMap: ReadonlyMap<string, number>) => Promise<void> | void;
 }
 
-function parseLocalizedNumber(raw: string): number {
-	const normalized = raw.replace(/\u00a0|\s+/g, "").replace(",", ".");
-	if (!normalized || !/^-?\d+(?:\.\d+)?$/.test(normalized)) return 0;
-	const parsed = Number(normalized);
-	return Number.isFinite(parsed) ? parsed : 0;
-}
-
 export function parseBulkAdjustInput(raw: string): number {
-	return parseLocalizedNumber(raw);
+	return parseStrictFiniteNumber(raw) ?? 0;
 }
 
 /**
@@ -136,8 +130,18 @@ export const BulkPriceAdjusterSheet: React.FC<BulkPriceAdjusterSheetProps> = ({
 		return allItems;
 	}, [effectiveScope, hasSelection, selectedIds, allItems, hasCategoryFilter, visibleCategoryItems]);
 
-	const parsedPercent = parseBulkAdjustInput(percentInput);
-	const parsedFixedRub = parseBulkAdjustInput(fixedRubInput);
+	const parsedPercentStrict = percentInput.trim() === "" ? 0 : parseStrictFiniteNumber(percentInput);
+	const parsedFixedRubStrict = fixedRubInput.trim() === "" ? 0 : parseStrictFiniteNumber(fixedRubInput);
+	const percentInputError =
+		percentInput.trim() !== "" && parsedPercentStrict === null
+			? "Укажите процент цифрами, например 10 или -5"
+			: undefined;
+	const fixedRubInputError =
+		fixedRubInput.trim() !== "" && parsedFixedRubStrict === null
+			? "Укажите сумму цифрами, например 500 или -250,50"
+			: undefined;
+	const parsedPercent = parsedPercentStrict ?? 0;
+	const parsedFixedRub = parsedFixedRubStrict ?? 0;
 
 	const previewRows = useMemo(() => {
 		return targetItems.slice(0, 8).map((item) => {
@@ -168,6 +172,10 @@ export const BulkPriceAdjusterSheet: React.FC<BulkPriceAdjusterSheetProps> = ({
 	}, [hasSelection, selectedIds.length, hasCategoryFilter, visibleCategoryItems.length, allItems.length]);
 
 	const handleSubmit = async () => {
+		if (percentInputError || fixedRubInputError) {
+			setSubmitError(percentInputError ?? fixedRubInputError ?? "Проверьте введённые значения");
+			return;
+		}
 		setSubmitError(null);
 		setIsSubmitting(true);
 		try {
@@ -303,18 +311,26 @@ export const BulkPriceAdjusterSheet: React.FC<BulkPriceAdjusterSheetProps> = ({
 					<div className="grid grid-cols-2 gap-3 pt-1">
 						<DenteInput
 							label="Процент изменения, %"
-							type="number"
-							step="0.5"
+							type="text"
+							inputMode="decimal"
 							value={percentInput}
-							onChange={(e) => setPercentInput(e.target.value)}
+							error={percentInputError}
+							onChange={(e) => {
+								setPercentInput(e.target.value);
+								if (submitError) setSubmitError(null);
+							}}
 							data-testid="bulk-adjust-percent-input"
 						/>
 						<DenteInput
 							label="Фиксированный сдвиг, ₽"
-							type="number"
-							step="10"
+							type="text"
+							inputMode="decimal"
 							value={fixedRubInput}
-							onChange={(e) => setFixedRubInput(e.target.value)}
+							error={fixedRubInputError}
+							onChange={(e) => {
+								setFixedRubInput(e.target.value);
+								if (submitError) setSubmitError(null);
+							}}
 							data-testid="bulk-adjust-fixed-rub-input"
 						/>
 					</div>

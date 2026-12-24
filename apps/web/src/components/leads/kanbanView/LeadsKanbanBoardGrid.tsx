@@ -4,10 +4,10 @@
  */
 
 import React, { useMemo } from "react";
-import { rublesToKopecks } from "@dental/shared";
 import { useLeadsStore, type Lead } from "../../../store/leadsStore";
 import { showToast } from "../../GlobalToast";
 import { DenteKanbanBoard, type DenteKanbanColumnDef } from "../../ui/DenteKanbanBoard";
+import { parseLeadExpectedRevenueKopecks } from "../leadsFunnelHelpers";
 import { STAGE_DISPLAY_LABELS } from "../leadsKanbanConstants";
 import { getLeadSlaStatus } from "../leadsKanbanSla";
 import { type ColumnConfig, isLeadInKanbanColumn } from "../leadsKanbanTypes";
@@ -119,7 +119,7 @@ export const LeadsKanbanBoardGrid: React.FC<LeadsKanbanBoardGridProps> = ({
 			columns={boardColumns}
 			itemsByStage={itemsByStage}
 			getItemId={(lead) => lead.id}
-			getItemAmountKopecks={(lead) => rublesToKopecks(Number(lead.expectedRevenue) || 0)}
+			getItemAmountKopecks={(lead) => parseLeadExpectedRevenueKopecks(lead.expectedRevenue, lead.id) ?? 0}
 			draggedItemId={draggedLeadId}
 			emptyColumnText="Перетащите сюда"
 			desktopMinColumnWidthPx={activeColumns.length <= 4 ? 240 : 220}

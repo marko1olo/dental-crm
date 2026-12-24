@@ -25,6 +25,7 @@ import {
 	submitDmsBillingRegistryApi,
 } from "../../../services/insuranceApi.js";
 import { showToast } from "../../GlobalToast.js";
+import { parseNonNegativeRublesDraft } from "../../../utils/strictNumberParsing.js";
 import {
 	DenteBadge,
 	DenteButton,
@@ -52,8 +53,10 @@ export const DmsRegistriesLifecycleSection: React.FC<
 	);
 	const [firstItemId, setFirstItemId] = useState<string>("");
 	const [paidRubInput, setPaidRubInput] = useState<string>("");
+	const [paidRubError, setPaidRubError] = useState<string | null>(null);
 	const [defectReason, setDefectReason] = useState<string>("");
 	const [defectRubInput, setDefectRubInput] = useState<string>("0");
+	const [defectRubError, setDefectRubError] = useState<string | null>(null);
 	const [busy, setBusy] = useState<string | null>(null);
 
 	const loadRegistries = useCallback(async () => {
@@ -194,7 +197,15 @@ export const DmsRegistriesLifecycleSection: React.FC<
 			showToast("Сначала откройте детали реестра, чтобы выбрать позицию", "warning");
 			return;
 		}
-		const rub = Number(defectRubInput.replace(/\s+/g, "").replace(",", ".")) || 0;
+		const parsedDefect = parseNonNegativeRublesDraft(defectRubInput);
+		if (parsedDefect.kind === "invalid") {
+			const msg = "Укажите сумму удержания цифрами, например 1 500 или 250,50";
+			setDefectRubError(msg);
+			showToast(msg, "warning");
+			return;
+		}
+		setDefectRubError(null);
+		const meeDeductedKopecks = parsedDefect.kind === "valid" ? Number(parsedDefect.kopecks) : 0;
 		const defectCode: DmsMeeDefectCode = "OTHER";
 		void runStep("mee", async () => {
 			await recordDmsMeeDefectsApi(selectedRegistryId, {
@@ -204,7 +215,7 @@ export const DmsRegistriesLifecycleSection: React.FC<
 						meeDefectCode: defectCode,
 						meeDefectReason:
 							defectReason.trim() || "Уточнение по результатам экспертизы",
-						meeDeductedKopecks: Math.max(0, rublesToKopecks(rub)),
+						meeDeductedKopecks,
 					},
 				],
 			});
@@ -218,14 +229,17 @@ export const DmsRegistriesLifecycleSection: React.FC<
 			showToast("Выберите реестр ДМС для сверки оплаты", "warning");
 			return;
 		}
-		const rub = Number(paidRubInput.replace(/\s+/g, "").replace(",", "."));
-		if (!Number.isFinite(rub) || rub < 0) {
-			showToast("Введите сумму оплаты из банковской выписки", "warning");
+		const parsedPaid = parseNonNegativeRublesDraft(paidRubInput);
+		if (parsedPaid.kind !== "valid") {
+			const msg = "Укажите сумму оплаты цифрами, например 15 000 или 1 250,50";
+			setPaidRubError(msg);
+			showToast(msg, "warning");
 			return;
 		}
+		setPaidRubError(null);
 		void runStep("reconcile", async () => {
 			await reconcileDmsRegistryPaymentApi(selectedRegistryId, {
-				paidAmountKopecks: rublesToKopecks(rub),
+				paidAmountKopecks: Number(parsedPaid.kopecks),
 				reconciliationActDate: todayYmd,
 			});
 			showToast("Оплата страховой сверена с реестром", "success");
@@ -316,9 +330,14 @@ export const DmsRegistriesLifecycleSection: React.FC<
 						<div className="grid grid-cols-2 gap-2">
 							<DenteInput
 								label="Удержание экспертизы, ₽"
-								type="number"
+								type="text"
+								inputMode="decimal"
 								value={defectRubInput}
-								onChange={(e) => setDefectRubInput(e.target.value)}
+								error={defectRubError ?? undefined}
+								onChange={(e) => {
+									setDefectRubInput(e.target.value);
+									if (defectRubError) setDefectRubError(null);
+								}}
 							/>
 							<DenteInput
 								label="Причина замечания"
@@ -344,10 +363,15 @@ export const DmsRegistriesLifecycleSection: React.FC<
 					<div className="space-y-2">
 						<DenteInput
 							label="Сумма поступившей оплаты, ₽"
-							type="number"
+							type="text"
+							inputMode="decimal"
 							value={paidRubInput}
-							onChange={(e) => setPaidRubInput(e.target.value)}
-							placeholder="15000"
+							error={paidRubError ?? undefined}
+							onChange={(e) => {
+								setPaidRubInput(e.target.value);
+								if (paidRubError) setPaidRubError(null);
+							}}
+							placeholder="15 000"
 						/>
 						<DenteButton
 							variant="secondary"

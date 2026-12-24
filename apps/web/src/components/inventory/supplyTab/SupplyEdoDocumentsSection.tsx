@@ -14,7 +14,6 @@
 
 import {
 	formatKopecksToRub,
-	rublesToKopecks,
 	todayDateKeyInTimeZone,
 	type ParsedEdoUpdResult,
 } from "@dental/shared";
@@ -48,6 +47,11 @@ import {
 	type EdoValidatedUpdResponse,
 	type ImplantScanMarginResult,
 } from "../../../services/supplyEdoApi";
+import { clientLogger } from "../../../services/logging/clientLogger";
+import {
+	parseNonNegativeRublesDraft,
+	parseStrictKopecksBigInt,
+} from "../../../utils/strictNumberParsing";
 import { showToast } from "../../GlobalToast";
 import {
 	DenteBadge,
@@ -229,11 +233,11 @@ export const SupplyEdoDocumentsSection: React.FC<SupplyEdoDocumentsSectionProps>
 					"Заполните номер документа, продавца, покупателя, подписанта и позицию.",
 				);
 			}
-			const parsedPrice = Number.parseFloat(genPriceRub.replace(",", ".").trim());
-			const priceKop =
-				Number.isFinite(parsedPrice) && parsedPrice > 0
-					? rublesToKopecks(parsedPrice)
-					: 0;
+			const parsedPrice = parseNonNegativeRublesDraft(genPriceRub);
+			if (parsedPrice.kind === "invalid") {
+				throw new Error("Укажите сумму документа цифрами, например 15 000 или 1 250,50.");
+			}
+			const priceKop = parsedPrice.kind === "valid" ? Number(parsedPrice.kopecks) : 0;
 			const todayIso = todayDateKeyInTimeZone(clinicTimezone ?? undefined);
 			const res = await generateEdoUpdApi({
 				documentFunction: "СЧФДОП",
@@ -503,11 +507,11 @@ export const SupplyEdoDocumentsSection: React.FC<SupplyEdoDocumentsSectionProps>
 								/>
 								<DenteInput
 									label="Сумма, ₽"
-									type="number"
-									min={0}
+									type="text"
+									inputMode="decimal"
 									value={genPriceRub}
 									onChange={(e) => setGenPriceRub(e.target.value)}
-									placeholder="Сумма в рублях без пробелов"
+									placeholder="15 000"
 								/>
 							</div>
 							<div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 items-end">
@@ -634,9 +638,22 @@ export const SupplyEdoDocumentsSection: React.FC<SupplyEdoDocumentsSectionProps>
 											</div>
 										</div>
 										<div className="dente-money font-mono tabular-nums font-semibold text-[var(--ink)]">
-											{formatKopecksToRub(
-												Number.parseInt(doc.parsedUpd.totalWithVatKopecksString, 10) || 0,
-											)}
+											{(() => {
+												const parsedKop = parseStrictKopecksBigInt(
+													doc.parsedUpd.totalWithVatKopecksString,
+												);
+												if (parsedKop === null || !Number.isSafeInteger(Number(parsedKop))) {
+													clientLogger.warn(
+														"[SupplyEdoDocumentsSection] Повреждённая сумма УПД в списке входящих",
+														{
+															externalDocumentId: doc.externalDocumentId,
+															raw: doc.parsedUpd.totalWithVatKopecksString,
+														},
+													);
+													return "—";
+												}
+												return formatKopecksToRub(Number(parsedKop));
+											})()}
 										</div>
 									</div>
 								))}

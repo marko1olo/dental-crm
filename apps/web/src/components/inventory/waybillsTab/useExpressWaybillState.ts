@@ -1,4 +1,8 @@
 import { useRef, useState } from "react";
+import {
+	parseNonNegativeRublesDraft,
+	parseStrictFiniteNumber,
+} from "../../../utils/strictNumberParsing.js";
 import { showToast } from "../../GlobalToast.js";
 import {
 	type AcceptanceWaybillDocument,
@@ -7,7 +11,6 @@ import {
 	createWaybillItem,
 	getCanonicalDentalSuppliers,
 	reconcileOverdraftOnReceipt,
-	rublesToKopecks,
 } from "../acceptanceWaybillsEngine.js";
 import { getInventoryClinicTodayYmd, shiftInventoryCalendarDay } from "../clinicDateHelpers.js";
 import type { InventoryItem } from "../useInventoryLogic.js";
@@ -27,16 +30,31 @@ export function useExpressWaybillState(
 	const [expressDate, setExpressDate] = useState(() =>
 		getInventoryClinicTodayYmd(),
 	);
-	const [expressAmountRub, setExpressAmountRub] = useState("45000");
+	const [expressAmountRub, setExpressAmountRubState] = useState("45000");
+	const [expressAmountError, setExpressAmountError] = useState<string | null>(null);
 	const inFlightRef = useRef(false);
+
+	const setExpressAmountRub = (nextValue: string) => {
+		setExpressAmountRubState(nextValue);
+		if (expressAmountError) setExpressAmountError(null);
+	};
 
 	const handlePostExpressWaybill = async () => {
 		if (inFlightRef.current) return;
+		const parsedAmount = parseNonNegativeRublesDraft(expressAmountRub);
+		if (parsedAmount.kind === "invalid") {
+			const msg = "Укажите сумму накладной цифрами, например 45 000 или 1 250,50";
+			setExpressAmountError(msg);
+			showToast(msg, "warning");
+			return;
+		}
+		setExpressAmountError(null);
+		const unitPriceKopecks = parsedAmount.kind === "valid" ? Number(parsedAmount.kopecks) : 0;
+
 		inFlightRef.current = true;
 		try {
 			const num =
 				expressWaybillNum.trim() || `ПРХ-${Date.now().toString().slice(-4)}`;
-			const amtRub = parseFloat(expressAmountRub) || 0;
 			const currentSuppliers = getCanonicalDentalSuppliers();
 			const supplier = currentSuppliers.find(
 				(s) => s.id === expressSupplierId,
@@ -54,7 +72,7 @@ export function useExpressWaybillState(
 				unit: "упак.",
 				category: "Расходные",
 				quantity: 1,
-				unitPriceKopecks: rublesToKopecks(amtRub),
+				unitPriceKopecks,
 				vatRate: 0,
 				batchNumber: `LOT-${Date.now().toString().slice(-6)}`,
 				expirationDate: shiftInventoryCalendarDay(getInventoryClinicTodayYmd(), 365),
@@ -76,12 +94,14 @@ export function useExpressWaybillState(
 				postedAt: new Date().toISOString(),
 			};
 
-			const overdraftItems = inventoryItems.filter(
-				(inv) => Number(inv.stockQuantity) < 0,
-			);
+			const overdraftItems = inventoryItems.filter((inv) => {
+				const qty = parseStrictFiniteNumber(inv.stockQuantity);
+				return qty !== null && qty < 0;
+			});
 			let overdraftResolvedCount = 0;
 			for (const d of overdraftItems) {
-				const curDeficit = Number(d.stockQuantity);
+				const curDeficit = parseStrictFiniteNumber(d.stockQuantity);
+				if (curDeficit === null || curDeficit >= 0) continue;
 				const reconciliation = reconcileOverdraftOnReceipt(curDeficit, 10);
 				if (reconciliation.clearedDeficit > 0) overdraftResolvedCount++;
 			}
@@ -114,6 +134,7 @@ export function useExpressWaybillState(
 		setExpressDate,
 		expressAmountRub,
 		setExpressAmountRub,
+		expressAmountError,
 		handlePostExpressWaybill,
 	};
 }

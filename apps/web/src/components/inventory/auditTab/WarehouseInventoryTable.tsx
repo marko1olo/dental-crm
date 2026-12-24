@@ -1,5 +1,6 @@
 import { Check, Package } from "lucide-react";
-import React, { useMemo } from "react";
+import React, { useCallback, useMemo, useState } from "react";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
 import {
 	DenteBadge,
 	DenteButton,
@@ -23,6 +24,52 @@ export const WarehouseInventoryTable: React.FC<WarehouseInventoryTableProps> = (
 	filteredLines,
 	onActualQtyChange,
 }) => {
+	const [qtyDrafts, setQtyDrafts] = useState<Record<string, string>>({});
+	const [qtyErrors, setQtyErrors] = useState<Record<string, string>>({});
+
+	const clearRowDraft = useCallback((itemId: string) => {
+		setQtyDrafts((prev) => {
+			if (!(itemId in prev)) return prev;
+			const next = { ...prev };
+			delete next[itemId];
+			return next;
+		});
+		setQtyErrors((prev) => {
+			if (!(itemId in prev)) return prev;
+			const next = { ...prev };
+			delete next[itemId];
+			return next;
+		});
+	}, []);
+
+	const handleQtyInputChange = useCallback(
+		(itemId: string, rawValue: string) => {
+			setQtyDrafts((prev) => ({ ...prev, [itemId]: rawValue }));
+			if (rawValue.trim() === "") {
+				setQtyErrors((prev) => {
+					if (!(itemId in prev)) return prev;
+					const next = { ...prev };
+					delete next[itemId];
+					return next;
+				});
+				onActualQtyChange(itemId, 0);
+				return;
+			}
+			const parsed = parseStrictFiniteNumber(rawValue);
+			if (parsed === null || parsed < 0) {
+				setQtyErrors((prev) => ({ ...prev, [itemId]: "Число от 0" }));
+				return;
+			}
+			setQtyErrors((prev) => {
+				if (!(itemId in prev)) return prev;
+				const next = { ...prev };
+				delete next[itemId];
+				return next;
+			});
+			onActualQtyChange(itemId, parsed);
+		},
+		[onActualQtyChange],
+	);
 	const columns = useMemo<readonly DenteVirtualColumn<WarehouseAuditItemLine>[]>(
 		() => [
 			{
@@ -69,11 +116,11 @@ export const WarehouseInventoryTable: React.FC<WarehouseInventoryTableProps> = (
 				render: (line) => (
 					<div className="flex items-center justify-center gap-1.5 flex-nowrap">
 						<DenteInput
-							type="number"
-							min="0"
-							step="1"
-							value={line.actualQuantity}
-							onChange={(e) => onActualQtyChange(line.itemId, Number.parseFloat(e.target.value) || 0)}
+							type="text"
+							inputMode="decimal"
+							value={qtyDrafts[line.itemId] ?? String(line.actualQuantity)}
+							error={qtyErrors[line.itemId]}
+							onChange={(e) => handleQtyInputChange(line.itemId, e.target.value)}
 							containerClassName="!w-20 shrink-0"
 							className="text-center font-bold font-mono tabular-nums h-8 min-h-[32px]"
 							data-testid={`input-actual-qty-${line.itemId}`}
@@ -82,7 +129,10 @@ export const WarehouseInventoryTable: React.FC<WarehouseInventoryTableProps> = (
 							variant={line.actualQuantity === line.bookQuantity ? "secondary" : "ghost"}
 							size="sm"
 							leftIcon={<Check strokeWidth={1.75} />}
-							onClick={() => onActualQtyChange(line.itemId, line.bookQuantity)}
+							onClick={() => {
+								clearRowDraft(line.itemId);
+								onActualQtyChange(line.itemId, line.bookQuantity);
+							}}
 							title="Приравнять к учетному остатку"
 							data-testid={`btn-match-line-${line.itemId}`}
 						>
@@ -131,7 +181,7 @@ export const WarehouseInventoryTable: React.FC<WarehouseInventoryTableProps> = (
 				},
 			},
 		],
-		[onActualQtyChange],
+		[onActualQtyChange, qtyDrafts, qtyErrors, handleQtyInputChange, clearRowDraft],
 	);
 
 	return (
@@ -190,11 +240,11 @@ export const WarehouseInventoryTable: React.FC<WarehouseInventoryTableProps> = (
 								</span>
 								<div className="flex items-center gap-1.5">
 									<DenteInput
-										type="number"
-										min="0"
-										step="1"
-										value={line.actualQuantity}
-										onChange={(e) => onActualQtyChange(line.itemId, Number.parseFloat(e.target.value) || 0)}
+										type="text"
+										inputMode="decimal"
+										value={qtyDrafts[line.itemId] ?? String(line.actualQuantity)}
+										error={qtyErrors[line.itemId]}
+										onChange={(e) => handleQtyInputChange(line.itemId, e.target.value)}
 										containerClassName="!w-20 shrink-0"
 										className="text-center font-bold font-mono tabular-nums"
 									/>
@@ -202,7 +252,10 @@ export const WarehouseInventoryTable: React.FC<WarehouseInventoryTableProps> = (
 										variant="secondary"
 										size="sm"
 										leftIcon={<Check strokeWidth={1.75} />}
-										onClick={() => onActualQtyChange(line.itemId, line.bookQuantity)}
+										onClick={() => {
+											clearRowDraft(line.itemId);
+											onActualQtyChange(line.itemId, line.bookQuantity);
+										}}
 									>
 										Совпадает
 									</DenteButton>

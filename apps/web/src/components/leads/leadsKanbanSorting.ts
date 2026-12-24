@@ -4,6 +4,7 @@
 
 import { escapeCsvCell } from "@dental/shared";
 import type { Lead } from "../../store/leadsStore";
+import { parseLeadExpectedRevenueRub } from "./leadsFunnelHelpers";
 import { getLeadSlaStatus } from "./leadsKanbanSla";
 
 export type LeadSortOption =
@@ -42,10 +43,14 @@ export function sortLeads(
 				return tA - tB;
 			});
 		case "revenue_desc":
-			return cloned.sort(
-				(a, b) =>
-					(Number(b.expectedRevenue) || 0) - (Number(a.expectedRevenue) || 0),
-			);
+			return cloned.sort((a, b) => {
+				const revA = parseLeadExpectedRevenueRub(a.expectedRevenue, a.id);
+				const revB = parseLeadExpectedRevenueRub(b.expectedRevenue, b.id);
+				if (revA === null && revB === null) return 0;
+				if (revB === null) return -1;
+				if (revA === null) return 1;
+				return revB - revA;
+			});
 		case "name_asc":
 			return cloned.sort((a, b) =>
 				(a.name || "").localeCompare(b.name || "", "ru"),
@@ -87,13 +92,14 @@ export function exportLeadsToCsv(leads: Lead[], columnTitle?: string): string {
 				typeof val === "string" ? val.replace(/[\r\n]+/g, " ") : val,
 				{ delimiter: ";" },
 			);
+		const parsedRevenue = parseLeadExpectedRevenueRub(lead.expectedRevenue, lead.id);
 		return [
 			sanitize(lead.id),
 			sanitize(lead.name),
 			sanitize(lead.phone),
 			sanitize(lead.source),
 			sanitize(lead.status),
-			sanitize(lead.expectedRevenue ? Number(lead.expectedRevenue) : 0),
+			sanitize(parsedRevenue ?? ""),
 			sanitize(sla.label),
 			sanitize(lead.notes),
 			sanitize(tags),

@@ -1,3 +1,5 @@
+import { clientLogger } from "../../../services/logging/clientLogger.js";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
 import type {
 	FefoBatchAllocation,
 	FefoDeductionResolutionResult,
@@ -34,7 +36,7 @@ export function resolveFefoDeductionBatches<
 		readonly expirationDate?: string | null | undefined;
 		readonly batchNumber?: string | null | undefined;
 		readonly lotNumber?: string | null | undefined;
-		readonly stockQuantity?: number | undefined;
+		readonly stockQuantity?: number | string | undefined;
 	},
 >(
 	batches: readonly T[],
@@ -60,10 +62,23 @@ export function resolveFefoDeductionBatches<
 
 		if (remainingNeeded <= 0) break;
 
-		const availableQty = Math.max(0, Number(b.stockQuantity) || 0);
-		if (availableQty <= 0) continue;
+		const parsedBatchQty = parseStrictFiniteNumber(b.stockQuantity);
+		if (parsedBatchQty === null) {
+			if (
+				b.stockQuantity !== null &&
+				b.stockQuantity !== undefined &&
+				String(b.stockQuantity).trim() !== ""
+			) {
+				clientLogger.warn("[fefoBatchResolution] Повреждённый остаток партии при подборе FEFO", {
+					batchId: b.id,
+					stockQuantity: String(b.stockQuantity),
+				});
+			}
+			continue;
+		}
+		if (parsedBatchQty <= 0) continue;
 
-		const deductQty = Math.min(availableQty, remainingNeeded);
+		const deductQty = Math.min(parsedBatchQty, remainingNeeded);
 		allocatedBatches.push({
 			batch: b,
 			allocatedQuantity: deductQty,

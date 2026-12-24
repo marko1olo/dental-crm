@@ -3,7 +3,10 @@
  * Channel Performance & Funnel Leak Detection (Mandate 8b <= 120 lines)
  */
 
+import { rublesToKopecks, type Kopecks } from "@dental/shared";
+import { clientLogger } from "../../services/logging/clientLogger";
 import type { Lead } from "../../store/leadsStore";
+import { parseStrictFiniteNumber } from "../../utils/strictNumberParsing";
 import type {
 	ChannelPerformanceMetric,
 	FunnelLeakWarning,
@@ -11,6 +14,39 @@ import type {
 import { normalizeMarketingChannel } from "./leadsFunnelTypes";
 
 export type { ChannelPerformanceMetric, FunnelLeakWarning };
+
+/**
+ * Строгий парсер ожидаемой выручки лида в рублях (SSOT).
+ * Поддерживает пробелы и запятые ("120 000", "1 250,50"); повреждённые значения логирует и возвращает null.
+ */
+export function parseLeadExpectedRevenueRub(
+	raw: unknown,
+	leadId?: string,
+): number | null {
+	if (raw === null || raw === undefined) return null;
+	if (typeof raw === "string" && raw.trim() === "") return null;
+	const parsed = parseStrictFiniteNumber(raw);
+	if (parsed === null) {
+		clientLogger.warn("[Leads] Некорректная ожидаемая выручка лида", {
+			leadId,
+			raw: typeof raw === "string" ? raw : String(raw),
+		});
+		return null;
+	}
+	return parsed;
+}
+
+/**
+ * Строгий парсер ожидаемой выручки лида в целых копейках (SSOT).
+ */
+export function parseLeadExpectedRevenueKopecks(
+	raw: unknown,
+	leadId?: string,
+): Kopecks | null {
+	const rub = parseLeadExpectedRevenueRub(raw, leadId);
+	if (rub === null) return null;
+	return rublesToKopecks(rub);
+}
 
 /**
  * Расчет эффективности рекламных каналов привлечения (Яндекс, 2ГИС, ПроДокторов, Сайт)
@@ -23,7 +59,7 @@ export function calculateChannelPerformance(
 	for (const lead of leads) {
 		const rawSource = lead.source?.trim() || "Прямое обращение";
 		const channelKey = normalizeMarketingChannel(rawSource);
-		const revenue = Number(lead.expectedRevenue) || 0;
+		const revenue = parseLeadExpectedRevenueRub(lead.expectedRevenue, lead.id);
 
 		let record = map.get(channelKey);
 		if (!record) {
@@ -43,12 +79,12 @@ export function calculateChannelPerformance(
 		record.leadCount++;
 		if (lead.status === "consult_booked") {
 			record.bookedCount++;
-			record.pipelineRevenue += revenue;
+			if (revenue !== null) record.pipelineRevenue += revenue;
 		} else if (lead.status === "showed_up" || lead.status === "converted") {
 			record.showedUpCount++;
-			record.realizedRevenue += revenue;
+			if (revenue !== null) record.realizedRevenue += revenue;
 		} else if (lead.status === "new" || lead.status === "contacted") {
-			record.pipelineRevenue += revenue;
+			if (revenue !== null) record.pipelineRevenue += revenue;
 		}
 	}
 

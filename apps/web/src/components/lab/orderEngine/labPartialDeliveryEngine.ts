@@ -1,5 +1,26 @@
 import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { clientLogger } from "../../../services/logging/clientLogger.js";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
 import type { DentalLabOrderData } from "../math/labDataTypes.js";
+
+export function parseStrictFdiTeethList(
+	rawList: readonly (number | string)[],
+	contextLabel = "labPartialDeliveryEngine",
+): number[] {
+	const result: number[] = [];
+	for (const raw of rawList) {
+		const parsed = parseStrictFiniteNumber(raw);
+		if (parsed === null || !Number.isInteger(parsed) || parsed < 11 || parsed > 85) {
+			clientLogger.warn("[labPartialDeliveryEngine] Пропущен некорректный номер зуба FDI", {
+				contextLabel,
+				raw: String(raw),
+			});
+			continue;
+		}
+		result.push(parsed);
+	}
+	return result;
+}
 
 export interface PartialDeliveryParams {
 	readonly order?: DentalLabOrderData | undefined;
@@ -26,12 +47,23 @@ export function processPartialDeliveryAndRework(params: PartialDeliveryParams): 
 	}
 	const readyRaw = params.readyTeeth || params.deliveredTeeth || [];
 	const reworkRaw = params.reworkTeeth || [];
-	const readyTeeth: number[] = readyRaw.map((t) => typeof t === "number" ? t : Number.parseInt(String(t), 10) || 0).filter(Boolean);
-	const reworkTeeth: number[] = reworkRaw.map((t) => typeof t === "number" ? t : Number.parseInt(String(t), 10) || 0).filter(Boolean);
+	const readyTeeth = parseStrictFdiTeethList(readyRaw, "readyTeeth");
+	const reworkTeeth = parseStrictFdiTeethList(reworkRaw, "reworkTeeth");
 	const liabilityType = params.warrantyLiabilityType || params.liabilityType || "lab_defect";
 	const reworkReason = params.reworkReason || "Гарантийная рекламация";
 
-	const allTeeth = order.selectedTeeth || order.teeth || (order.toothFdi ? String(order.toothFdi).split(/[\s,;-]+/).map(Number).filter(Boolean) : [16]);
+	const parsedOrderTeeth = order.toothFdi
+		? parseStrictFdiTeethList(
+				String(order.toothFdi)
+					.split(/[\s,;-]+/)
+					.filter((token) => token.length > 0),
+				"order.toothFdi",
+			)
+		: [];
+	const allTeeth =
+		order.selectedTeeth ||
+		order.teeth ||
+		(parsedOrderTeeth.length > 0 ? parsedOrderTeeth : [16]);
 	const totalCount = Math.max(1, allTeeth.length);
 	const readyCount = readyTeeth.length;
 	const reworkCount = reworkTeeth.length;

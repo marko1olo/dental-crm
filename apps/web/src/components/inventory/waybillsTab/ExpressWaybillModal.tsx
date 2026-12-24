@@ -10,6 +10,7 @@ export const ExpressWaybillModal: React.FC<ExpressWaybillModalProps> = ({
 	waybillNum,
 	receiptDate,
 	amountRub,
+	amountError,
 	onSupplierIdChange,
 	onWaybillNumChange,
 	onReceiptDateChange,
@@ -50,6 +51,7 @@ export const ExpressWaybillModal: React.FC<ExpressWaybillModalProps> = ({
 				waybillNum={waybillNum}
 				receiptDate={receiptDate}
 				amountRub={amountRub}
+				amountError={amountError}
 				onSupplierIdChange={onSupplierIdChange}
 				onWaybillNumChange={onWaybillNumChange}
 				onReceiptDateChange={onReceiptDateChange}

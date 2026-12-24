@@ -1,3 +1,5 @@
+import { clientLogger } from "../../services/logging/clientLogger.js";
+import { parseStrictFiniteNumber } from "../../utils/strictNumberParsing.js";
 import { getFefoTrafficLight } from "./fefoTrafficLight.js";
 import type { InventoryItem } from "./useInventoryLogic.js";
 
@@ -18,8 +20,16 @@ export interface WarehouseStockAlertMetrics {
 	readonly hasAlerts: boolean;
 }
 
+export type StockAlertCandidateItem = Omit<
+	InventoryItem,
+	"stockQuantity" | "criticalThreshold"
+> & {
+	readonly stockQuantity: number | string;
+	readonly criticalThreshold?: number | string | undefined;
+};
+
 export function calculateWarehouseStockAlertMetrics(
-	items: readonly InventoryItem[],
+	items: readonly StockAlertCandidateItem[],
 	referenceDate?: string | Date | undefined,
 ): WarehouseStockAlertMetrics {
 	let lowStockCount = 0;
@@ -28,10 +38,23 @@ export function calculateWarehouseStockAlertMetrics(
 	let expiringSoonCount = 0;
 
 	for (const item of items) {
-		const qty = Number(item.stockQuantity) || 0;
-		const threshold = Number(item.criticalThreshold) || 5;
+		const qty = parseStrictFiniteNumber(item.stockQuantity);
+		const parsedThreshold = parseStrictFiniteNumber(item.criticalThreshold);
+		const threshold =
+			parsedThreshold !== null && parsedThreshold >= 0 ? parsedThreshold : 5;
 
-		if (qty < 0) {
+		if (qty === null) {
+			if (
+				item.stockQuantity !== null &&
+				item.stockQuantity !== undefined &&
+				String(item.stockQuantity).trim() !== ""
+			) {
+				clientLogger.warn("[warehouseStockAlertsEngine] Повреждённый остаток позиции склада", {
+					itemId: item.id,
+					stockQuantity: String(item.stockQuantity),
+				});
+			}
+		} else if (qty < 0) {
 			overdraftCount++;
 		} else if (qty <= threshold) {
 			lowStockCount++;

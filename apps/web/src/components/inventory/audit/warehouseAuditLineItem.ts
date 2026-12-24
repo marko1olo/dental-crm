@@ -1,3 +1,5 @@
+import { clientLogger } from "../../../services/logging/clientLogger.js";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
 import type {
 	InventoryDiscrepancyType,
 	WarehouseAuditItemLine,
@@ -19,17 +21,43 @@ export function computeAuditLineItem(
 		readonly chairId?: string | undefined;
 		readonly storageLocationRu?: string | undefined;
 		readonly temperatureRegimeRu?: string | undefined;
-		readonly bookQuantity: number;
-		readonly actualQuantity: number;
-		readonly unitCostKopecks: number;
+		readonly bookQuantity: number | string;
+		readonly actualQuantity: number | string;
+		readonly unitCostKopecks: number | string;
 		readonly notes?: string | undefined;
 		readonly isWriteoffRequired?: boolean | undefined;
 	},
 	referenceDateStr?: string,
 ): WarehouseAuditItemLine {
-	const bookQty = Number(raw.bookQuantity) || 0;
-	const actQty = Math.max(0, Number(raw.actualQuantity) || 0);
-	const unitCost = Math.max(0, Math.round(raw.unitCostKopecks));
+	const parsedBookQty = parseStrictFiniteNumber(raw.bookQuantity);
+	if (
+		parsedBookQty === null &&
+		raw.bookQuantity !== null &&
+		raw.bookQuantity !== undefined &&
+		String(raw.bookQuantity).trim() !== ""
+	) {
+		clientLogger.warn("[warehouseAuditLineItem] Повреждённый учётный остаток", {
+			itemId: raw.itemId,
+			bookQuantity: String(raw.bookQuantity),
+		});
+	}
+	const parsedActQty = parseStrictFiniteNumber(raw.actualQuantity);
+	if (
+		parsedActQty === null &&
+		raw.actualQuantity !== null &&
+		raw.actualQuantity !== undefined &&
+		String(raw.actualQuantity).trim() !== ""
+	) {
+		clientLogger.warn("[warehouseAuditLineItem] Повреждённый фактический остаток", {
+			itemId: raw.itemId,
+			actualQuantity: String(raw.actualQuantity),
+		});
+	}
+	const bookQty = parsedBookQty ?? 0;
+	const actQty = parsedActQty !== null && parsedActQty > 0 ? parsedActQty : 0;
+	const parsedUnitCost = parseStrictFiniteNumber(raw.unitCostKopecks);
+	const unitCost =
+		parsedUnitCost !== null && parsedUnitCost > 0 ? Math.round(parsedUnitCost) : 0;
 	const qtyDiff = actQty - bookQty;
 
 	let discrepancyType: InventoryDiscrepancyType = "match";

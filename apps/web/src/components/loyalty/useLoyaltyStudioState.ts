@@ -28,6 +28,8 @@ import {
 	toLoyaltyRecord,
 	unwrapLoyaltyDataRecord,
 	extractLoyaltyErrorMessage,
+	parseLoyaltyStrictFiniteField,
+	parseLoyaltyStrictKopecksField,
 	type VerifiedCertState,
 	actionApplyPoints,
 	actionAccruePoints,
@@ -51,7 +53,7 @@ interface UnusedMarkerRemoved {}
 
 export function useLoyaltyStudioState(params: UseLoyaltyStudioStateParams) {
 	const {
-		isOpen, patientId, patientName = "Пациент", medicalCardNumber = "№ —",
+		isOpen, patientId, patientName = "", medicalCardNumber = "№ —",
 		initialPointsBalance = 0, initialLifetimeSpentKop = 0, currentInvoiceAmountKop = 0, onRedeemSuccess,
 	} = params;
 
@@ -174,14 +176,20 @@ export function useLoyaltyStudioState(params: UseLoyaltyStudioStateParams) {
 							const pid = typeof m.patientId === "string" ? m.patientId : typeof m.id === "string" ? m.id : "";
 							const fullName = typeof m.fullName === "string" ? m.fullName : typeof m.name === "string" ? m.name : "Член семьи";
 							const roleRu = typeof m.roleRu === "string" ? m.roleRu : typeof m.relation === "string" ? m.relation : "Член семьи";
-							const pts = Number(m.individualPointsBalance ?? m.balancePoints ?? 0);
-							const spent = Number(m.lifetimeSpentKop ?? 0);
+							const pts = parseLoyaltyStrictFiniteField(
+								m.individualPointsBalance ?? m.balancePoints,
+								"family.individualPointsBalance",
+							);
+							const spent = parseLoyaltyStrictKopecksField(
+								m.lifetimeSpentKop,
+								"family.lifetimeSpentKop",
+							);
 							return {
 								patientId: pid,
 								fullName,
 								roleRu,
-								individualPointsBalance: Number.isFinite(pts) ? pts : 0,
-								lifetimeSpentKop: Number.isFinite(spent) ? spent : 0,
+								individualPointsBalance: pts ?? 0,
+								lifetimeSpentKop: spent ?? 0,
 								isBonusSpendingAllowed: true,
 							};
 						}));
@@ -211,8 +219,10 @@ export function useLoyaltyStudioState(params: UseLoyaltyStudioStateParams) {
 								operationType: txType === "expired" ? "expired" : txType.includes("accrual") ? "accrual" : "redemption",
 								operationTypeRu: txType === "expired" ? "Сгорание по сроку" : txType.includes("accrual") ? "Начисление бонусов" : "Списание бонусов",
 								invoiceAmountKop: 0,
-								pointsDeltaRub: Number(t.amountPoints) || 0,
-								balanceAfterRub: Number(t.balanceAfterPoints) || 0,
+								pointsDeltaRub:
+									parseLoyaltyStrictFiniteField(t.amountPoints, "ledger.amountPoints") ?? 0,
+								balanceAfterRub:
+									parseLoyaltyStrictFiniteField(t.balanceAfterPoints, "ledger.balanceAfterPoints") ?? 0,
 								paymentMethodRu: "Бонусный счет",
 								staffNameRu: "Система лояльности",
 								noteRu: typeof t.description === "string" ? t.description : "Операция с баллами",
@@ -252,7 +262,7 @@ export function useLoyaltyStudioState(params: UseLoyaltyStudioStateParams) {
 								id: typeof r.id === "string" ? r.id : "",
 								invitedPatientName: typeof r.invitedPatientName === "string" ? r.invitedPatientName : "Приглашённый пациент",
 								status: typeof r.status === "string" ? r.status : "pending",
-								rewardRub: Number(r.rewardRub ?? 0) || 0,
+								rewardRub: parseLoyaltyStrictFiniteField(r.rewardRub, "referral.rewardRub") ?? 0,
 								isRewardCredited: r.isRewardCredited === true,
 								note: typeof r.note === "string" ? r.note : "",
 								createdAt: typeof r.createdAt === "string" ? r.createdAt : "",
@@ -322,7 +332,9 @@ export function useLoyaltyStudioState(params: UseLoyaltyStudioStateParams) {
 	// 2. Progression & Family calculations
 	const progression = useMemo(() => calculateTierProgression(lifetimeSpentKop), [lifetimeSpentKop]);
 	const effectiveFamilyGroupId = familyGroupId || `fam-${patientId}`;
-	const familyPool = useMemo(() => calculateFamilyPoolBalance(effectiveFamilyGroupId, familyName || `Семья ${patientName.split(" ")[0]}`, familyMembers), [effectiveFamilyGroupId, familyName, familyMembers]);
+	const familyLastName = patientName.trim().split(/\s+/)[0] || "";
+	const defaultFamilyLabel = familyLastName ? `Семья ${familyLastName}` : "Семейный счёт";
+	const familyPool = useMemo(() => calculateFamilyPoolBalance(effectiveFamilyGroupId, familyName || defaultFamilyLabel, familyMembers), [effectiveFamilyGroupId, familyName, defaultFamilyLabel, familyMembers]);
 	const activeEffectiveBalanceRub = (hasFamilyGroup && selectedFamilyMemberId) ? familyPool.totalPooledPoints : pointsBalance;
 
 	const redemption = useMemo(() => calculateLoyaltyRedemption({
@@ -348,7 +360,7 @@ export function useLoyaltyStudioState(params: UseLoyaltyStudioStateParams) {
 	});
 
 	const handleCreateFamilyGroup = async () => {
-		const gName = newFamilyGroupName.trim() || `Семья ${patientName.split(" ")[0] || "Пациента"}`;
+		const gName = newFamilyGroupName.trim() || defaultFamilyLabel;
 		try {
 			const rawCreated = await createFamilyGroupApi({ name: gName, headPatientId: patientId ?? "" });
 			const created = unwrapLoyaltyDataRecord(toLoyaltyRecord(rawCreated));
@@ -387,7 +399,10 @@ export function useLoyaltyStudioState(params: UseLoyaltyStudioStateParams) {
 			const relRaw = toLoyaltyRecord(data.relative);
 			const relId = typeof relRaw.id === "string" ? relRaw.id : undefined;
 			const relFullName = typeof relRaw.fullName === "string" ? relRaw.fullName : undefined;
-			const relPoints = Number(relRaw.individualPointsBalance || 0);
+			const relPoints = parseLoyaltyStrictFiniteField(
+				relRaw.individualPointsBalance,
+				"relative.individualPointsBalance",
+			);
 			if (typeof data.familyGroupId === "string") setFamilyGroupId(data.familyGroupId);
 			setHasFamilyGroup(true);
 			setFamilyMembers((prev) => [
@@ -396,7 +411,7 @@ export function useLoyaltyStudioState(params: UseLoyaltyStudioStateParams) {
 					patientId: relId || input,
 					fullName: relFullName || `Родственник (${input})`,
 					roleRu: relativeRoleInput,
-					individualPointsBalance: Number.isFinite(relPoints) ? relPoints : 0,
+					individualPointsBalance: relPoints ?? 0,
 					lifetimeSpentKop: 0,
 					isBonusSpendingAllowed: true,
 				},

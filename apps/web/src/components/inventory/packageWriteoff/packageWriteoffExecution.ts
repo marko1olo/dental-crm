@@ -1,6 +1,7 @@
 import { generateUuidV7 } from "@dental/shared";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
 import { showToast } from "../../GlobalToast.js";
 import { getInventoryClinicTodayYmd } from "../clinicDateHelpers.js";
 import type {
@@ -30,15 +31,36 @@ export async function handlePackageWriteOff(
 	const stockMap = new Map<string, number>();
 	if (options.currentStockMap) {
 		for (const [k, v] of Object.entries(options.currentStockMap)) {
-			stockMap.set(k.toLowerCase().trim(), Number(v) || 0);
+			const parsedQty = parseStrictFiniteNumber(v);
+			if (parsedQty === null) {
+				clientLogger.warn("[packageWriteoffExecution] Повреждённый остаток в currentStockMap", {
+					key: k,
+					value: String(v),
+				});
+				continue;
+			}
+			stockMap.set(k.toLowerCase().trim(), parsedQty);
 		}
 	}
 	if (options.warehouseItems) {
 		for (const it of options.warehouseItems) {
-			const qty = Number(it.stockQuantity) || 0;
-			if (it.id) stockMap.set(it.id.toLowerCase().trim(), qty);
-			if (it.sku) stockMap.set(it.sku.toLowerCase().trim(), qty);
-			if (it.name) stockMap.set(it.name.toLowerCase().trim(), qty);
+			const parsedQty = parseStrictFiniteNumber(it.stockQuantity);
+			if (parsedQty === null) {
+				if (
+					it.stockQuantity !== null &&
+					it.stockQuantity !== undefined &&
+					String(it.stockQuantity).trim() !== ""
+				) {
+					clientLogger.warn("[packageWriteoffExecution] Повреждённый остаток позиции склада", {
+						itemId: it.id,
+						stockQuantity: String(it.stockQuantity),
+					});
+				}
+				continue;
+			}
+			if (it.id) stockMap.set(it.id.toLowerCase().trim(), parsedQty);
+			if (it.sku) stockMap.set(it.sku.toLowerCase().trim(), parsedQty);
+			if (it.name) stockMap.set(it.name.toLowerCase().trim(), parsedQty);
 		}
 	}
 

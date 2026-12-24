@@ -1,5 +1,7 @@
 import React, { lazy, Suspense } from "react";
 import { OverlayLoadingFallback } from "../../../app/orchestratorModules/OverlayLoadingFallback.js";
+import { clientLogger } from "../../../services/logging/clientLogger.js";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
 import type { InventoryItem } from "../useInventoryLogic.js";
 import type { WarehouseWriteoffItem } from "./useAuditAndManagerWriteoffHandlers.js";
 
@@ -59,12 +61,26 @@ export const InventoryRegulatoryModals: React.FC<InventoryRegulatoryModalsProps>
 						onConfirmWriteoff={(doc) => {
 							if (Array.isArray(doc)) {
 								const mapped: WarehouseWriteoffItem[] = doc
-									.map((entry) => ({
-										id: entry.inventoryItemId || entry.id,
-										name: entry.itemName,
-										writeoffQuantity: Number(entry.deductedQty) || 0,
-										unitCostRub: entry.unitCostRub,
-									}))
+									.map((entry) => {
+										const parsedQty = parseStrictFiniteNumber(entry.deductedQty);
+										if (
+											parsedQty === null &&
+											entry.deductedQty !== null &&
+											entry.deductedQty !== undefined &&
+											String(entry.deductedQty).trim() !== ""
+										) {
+											clientLogger.warn("[InventoryRegulatoryModals] Повреждённое количество списания", {
+												itemId: entry.inventoryItemId || entry.id,
+												deductedQty: String(entry.deductedQty),
+											});
+										}
+										return {
+											id: entry.inventoryItemId || entry.id,
+											name: entry.itemName,
+											writeoffQuantity: parsedQty !== null && parsedQty > 0 ? parsedQty : 0,
+											unitCostRub: entry.unitCostRub,
+										};
+									})
 									.filter((entry) => entry.id.length > 0 && entry.writeoffQuantity > 0);
 								if (mapped.length > 0) {
 									return onConfirmManagerWriteoff(mapped);

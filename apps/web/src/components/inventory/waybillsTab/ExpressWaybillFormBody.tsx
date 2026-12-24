@@ -7,6 +7,7 @@ export interface ExpressWaybillFormBodyProps {
 	readonly waybillNum: string;
 	readonly receiptDate: string;
 	readonly amountRub: string;
+	readonly amountError?: string | null | undefined;
 	readonly onSupplierIdChange: (id: string) => void;
 	readonly onWaybillNumChange: (num: string) => void;
 	readonly onReceiptDateChange: (date: string) => void;
@@ -18,6 +19,7 @@ export const ExpressWaybillFormBody: React.FC<ExpressWaybillFormBodyProps> = ({
 	waybillNum,
 	receiptDate,
 	amountRub,
+	amountError,
 	onSupplierIdChange,
 	onWaybillNumChange,
 	onReceiptDateChange,
@@ -79,12 +81,13 @@ export const ExpressWaybillFormBody: React.FC<ExpressWaybillFormBodyProps> = ({
 				4. Итоговая сумма (₽):
 			</span>
 			<DenteInput
-				type="number"
+				type="text"
+				inputMode="decimal"
 				aria-label="Итоговая сумма"
 				value={amountRub}
+				error={amountError ?? undefined}
 				onChange={(e) => onAmountRubChange(e.target.value)}
-				min="0"
-				step="100"
+				placeholder="45 000"
 				className="font-bold text-[var(--primary)]"
 				data-testid="express-wb-amount"
 			/>

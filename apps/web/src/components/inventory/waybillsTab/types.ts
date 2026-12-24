@@ -57,6 +57,7 @@ export interface ExpressWaybillModalProps {
 	readonly waybillNum: string;
 	readonly receiptDate: string;
 	readonly amountRub: string;
+	readonly amountError?: string | null | undefined;
 	readonly onSupplierIdChange: (id: string) => void;
 	readonly onWaybillNumChange: (num: string) => void;
 	readonly onReceiptDateChange: (date: string) => void;

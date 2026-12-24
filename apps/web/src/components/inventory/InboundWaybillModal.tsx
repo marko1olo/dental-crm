@@ -1,12 +1,18 @@
 import { Box, CheckCircle2, FileDown, Printer, Zap } from "lucide-react";
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
-import { escapeCsvCell, generateUuidV7, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { escapeCsvCell, generateUuidV7, kopecksToRubles, multiplyKopecksFractional, rublesToKopecks } from "@dental/shared";
 import {
 	extractErrorMessageFromPayload,
 	unwrapApiEnvelope,
 } from "../../lib/apiResponseHandler.js";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
+import {
+	parseNonNegativeRublesDraft,
+	parseStrictFiniteNumber,
+	parseStrictKopecksBigInt,
+	parseStrictRublesToKopecks,
+} from "../../utils/strictNumberParsing.js";
 import {
 	DenteBadge,
 	DenteButton,
@@ -142,6 +148,46 @@ function buildInitialReceiptDate(initialWaybill?: InitialWaybillData, clinicTime
 	return initialWaybill?.receiptDate || getInventoryClinicTodayYmd(clinicTimezone);
 }
 
+function resolveInitialWaybillLinePriceKopecks(it: InitialWaybillItemData): number {
+	if (it.unitPriceKopecks !== undefined && it.unitPriceKopecks !== null) {
+		const kop = parseStrictKopecksBigInt(it.unitPriceKopecks);
+		if (kop !== null && kop >= 0n && Number.isSafeInteger(Number(kop))) {
+			return Number(kop);
+		}
+		clientLogger.warn("[InboundWaybillModal] Некорректная цена в копейках в начальной строке накладной", {
+			itemId: it.id,
+			unitPriceKopecks: it.unitPriceKopecks,
+		});
+	}
+	const rawRub = it.unitCostRub ?? it.priceRub;
+	if (rawRub !== undefined && rawRub !== null && String(rawRub).trim() !== "") {
+		const kop = parseStrictRublesToKopecks(rawRub);
+		if (kop !== null && kop >= 0) {
+			return kop;
+		}
+		clientLogger.warn("[InboundWaybillModal] Некорректная рублёвая цена в начальной строке накладной", {
+			itemId: it.id,
+			rawRub: String(rawRub),
+		});
+	}
+	return 0;
+}
+
+function resolveInitialWaybillLineQuantity(rawQuantity: number | string | undefined, itemId?: string): number {
+	if (rawQuantity === undefined || rawQuantity === null || String(rawQuantity).trim() === "") {
+		return 1;
+	}
+	const parsed = parseStrictFiniteNumber(rawQuantity);
+	if (parsed === null || parsed <= 0) {
+		clientLogger.warn("[InboundWaybillModal] Некорректное количество в начальной строке накладной", {
+			itemId,
+			rawQuantity: String(rawQuantity),
+		});
+		return 1;
+	}
+	return parsed;
+}
+
 function buildInitialLines(initialWaybill?: InitialWaybillData, clinicTimezone?: string | null): InboundInvoiceItem[] {
 	const defaultExpiryYmd = shiftInventoryCalendarDay(
 		getInventoryClinicTodayYmd(clinicTimezone),
@@ -149,17 +195,20 @@ function buildInitialLines(initialWaybill?: InitialWaybillData, clinicTimezone?:
 		clinicTimezone,
 	);
 	if (initialWaybill?.items?.length) {
-		return initialWaybill.items.map((it, idx: number) => ({
-			id: it.id || `line-${idx}`,
-			inventoryItemId: it.inventoryItemId || it.itemId,
-			name: it.name || "",
-			quantity: Number(it.quantity) || 1,
-			priceRub: Number(it.unitPriceKopecks ? kopecksToRubles(it.unitPriceKopecks) : (it.unitCostRub || it.priceRub)) || 0,
-			priceKopecks: Number(it.unitPriceKopecks || (it.unitCostRub ? rublesToKopecks(Number(it.unitCostRub)) : 0)) || 0,
-			unit: it.unit || "шт.",
-			lotNumber: it.batchNumber || it.lotNumber || it.lot || `LOT-${idx + 1}`,
-			expirationDate: it.expirationDate || defaultExpiryYmd,
-		}));
+		return initialWaybill.items.map((it, idx: number) => {
+			const priceKopecks = resolveInitialWaybillLinePriceKopecks(it);
+			return {
+				id: it.id || `line-${idx}`,
+				inventoryItemId: it.inventoryItemId || it.itemId,
+				name: it.name || "",
+				quantity: resolveInitialWaybillLineQuantity(it.quantity, it.id),
+				priceRub: kopecksToRubles(priceKopecks),
+				priceKopecks,
+				unit: it.unit || "шт.",
+				lotNumber: it.batchNumber || it.lotNumber || it.lot || `LOT-${idx + 1}`,
+				expirationDate: it.expirationDate || defaultExpiryYmd,
+			};
+		});
 	}
 	return [
 		{
@@ -199,6 +248,7 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 	const [newItemName, setNewItemName] = useState("");
 	const [newItemUnit, setNewItemUnit] = useState("шт.");
 	const [newItemCost, setNewItemCost] = useState("1000");
+	const [newItemCostError, setNewItemCostError] = useState<string | null>(null);
 	const [lines, setLines] = useState<InboundInvoiceItem[]>(() => buildInitialLines(initialWaybill, clinicTimezone));
 
 	const wasOpenRef = useRef(false);
@@ -217,16 +267,19 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 		setNewItemName("");
 		setNewItemUnit("шт.");
 		setNewItemCost("1000");
+		setNewItemCostError(null);
 	}, [isOpen, initialWaybill]);
 
 	const totalKopecks = useMemo(
 		() =>
-			Math.round(
-				lines.reduce(
-					(acc, l) => acc + Math.round((Number(l.quantity) || 0) * (Number(l.priceKopecks) || 0)),
-					0,
-				),
-			),
+			lines.reduce((acc, l) => {
+				const qty = parseStrictFiniteNumber(l.quantity);
+				const kop = parseStrictKopecksBigInt(l.priceKopecks);
+				if (qty === null || qty <= 0 || kop === null || kop <= 0n) {
+					return acc;
+				}
+				return acc + multiplyKopecksFractional(Number(kop), qty);
+			}, 0),
 		[lines],
 	);
 	const totalRub = kopecksToRubles(totalKopecks);
@@ -242,24 +295,45 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 			if (l.id !== id) return l;
 			const updated = { ...l, [field]: val };
 			if (field === "priceRub") {
-				const rub = Math.max(0, Number(val) || 0);
-				updated.priceRub = rub;
-				updated.priceKopecks = rublesToKopecks(rub);
-				updated.unitCostRub = rub;
+				if (typeof val === "string" && val.trim() === "") {
+					updated.priceRub = 0;
+					updated.priceKopecks = 0;
+					updated.unitCostRub = 0;
+				} else {
+					const parsedKop = parseStrictRublesToKopecks(val);
+					if (parsedKop === null || parsedKop < 0) {
+						return l;
+					}
+					const rub = kopecksToRubles(parsedKop);
+					updated.priceRub = rub;
+					updated.priceKopecks = parsedKop;
+					updated.unitCostRub = rub;
+				}
 			}
 			if (field === "quantity") {
-				updated.quantity = Math.max(0, Number(val) || 0);
+				if (typeof val === "string" && val.trim() === "") {
+					updated.quantity = 0;
+				} else {
+					const parsedQty = parseStrictFiniteNumber(val);
+					if (parsedQty === null || parsedQty < 0) {
+						return l;
+					}
+					updated.quantity = parsedQty;
+				}
 			}
 			if (field === "name") {
 				const matched = inventoryItems.find((it) => it.name.toLowerCase() === String(val).toLowerCase());
 				if (matched) {
 					updated.inventoryItemId = matched.id;
 					if (matched.unit) updated.unit = matched.unit;
-					if (matched.unitCostRub) {
-						const rub = Number(matched.unitCostRub);
-						updated.priceRub = rub;
-						updated.priceKopecks = rublesToKopecks(rub);
-						updated.unitCostRub = rub;
+					if (matched.unitCostRub !== null && matched.unitCostRub !== undefined) {
+						const parsedKop = parseStrictRublesToKopecks(matched.unitCostRub);
+						if (parsedKop !== null && parsedKop >= 0) {
+							const rub = kopecksToRubles(parsedKop);
+							updated.priceRub = rub;
+							updated.priceKopecks = parsedKop;
+							updated.unitCostRub = rub;
+						}
 					}
 				}
 			}
@@ -282,15 +356,22 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 
 	const handleCreateNewCatalogItem = () => {
 		if (!newItemName.trim()) return;
-		const cost = Math.max(0, parseFloat(newItemCost) || 0);
+		const parsedCost = parseNonNegativeRublesDraft(newItemCost);
+		if (parsedCost.kind === "invalid") {
+			setNewItemCostError("Укажите цену цифрами, например 1 500 или 250,50");
+			return;
+		}
+		setNewItemCostError(null);
+		const costKopecks = parsedCost.kind === "valid" ? Number(parsedCost.kopecks) : 0;
+		const costRub = parsedCost.kind === "valid" ? parsedCost.rubles : 0;
 		setLines((prev) => [
 			...prev,
 			{
 				id: `new-${Date.now()}`,
 				name: newItemName.trim(),
 				quantity: 1,
-				priceRub: cost,
-				priceKopecks: rublesToKopecks(cost),
+				priceRub: costRub,
+				priceKopecks: costKopecks,
 				unit: newItemUnit,
 				lotNumber: `LOT-${Date.now().toString().slice(-4)}`,
 				expirationDate: "2028-12-31",
@@ -323,8 +404,10 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 			warehouseName: "Основной склад",
 			status: "posted",
 			items: lines.map((l, idx) => {
-				const qty = Number(l.quantity) || 1;
-				const costKopecks = Number(l.priceKopecks) || 0;
+				const parsedQty = parseStrictFiniteNumber(l.quantity);
+				const qty = parsedQty !== null && parsedQty > 0 ? parsedQty : 1;
+				const parsedCostKop = parseStrictKopecksBigInt(l.priceKopecks);
+				const costKopecks = parsedCostKop !== null && parsedCostKop >= 0n ? Number(parsedCostKop) : 0;
 				return createWaybillItem({
 					id: l.id || `line-${idx}`,
 					inventoryItemId: l.inventoryItemId,
@@ -340,7 +423,10 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 			}),
 			totals: {
 				totalPositions: lines.length,
-				totalQuantity: lines.reduce((acc, l) => acc + (Number(l.quantity) || 0), 0),
+				totalQuantity: lines.reduce((acc, l) => {
+					const parsedQty = parseStrictFiniteNumber(l.quantity);
+					return parsedQty !== null && parsedQty > 0 ? acc + parsedQty : acc;
+				}, 0),
 				subtotalKopecks: totalKopecks,
 				totalVatKopecks: 0,
 				totalCostKopecks: totalKopecks,
@@ -383,7 +469,10 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 		}
 	};
 
-	const negativeItem = inventoryItems.find((it) => Number(it.stockQuantity ?? 0) < 0);
+	const negativeItem = inventoryItems.find((it) => {
+		const qty = parseStrictFiniteNumber(it.stockQuantity);
+		return qty !== null && qty < 0;
+	});
 
 	const handlePostInvoice = async () => {
 		setIsPosting(true);
@@ -400,18 +489,21 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 				waybillNumber: invoiceNumber,
 				supplierName,
 				receiptDate,
-				items: lines.map((l) => ({
-					...(l.inventoryItemId ? { inventoryItemId: l.inventoryItemId } : {}),
-					name: l.name,
-					quantity: Number(l.quantity) || 1,
-					purchasePriceKopecks: l.priceKopecks,
-					unitPriceKopecks: l.priceKopecks,
-					purchasePricePerUnit: l.priceRub,
-					unit: l.unit || "шт.",
-					batchNumber: l.lotNumber || `LOT-${Date.now().toString().slice(-4)}`,
-					lotNumber: l.lotNumber || `LOT-${Date.now().toString().slice(-4)}`,
-					expirationDate: l.expirationDate || "2028-12-31",
-				})),
+				items: lines.map((l) => {
+					const parsedQty = parseStrictFiniteNumber(l.quantity);
+					return {
+						...(l.inventoryItemId ? { inventoryItemId: l.inventoryItemId } : {}),
+						name: l.name,
+						quantity: parsedQty !== null && parsedQty > 0 ? parsedQty : 1,
+						purchasePriceKopecks: l.priceKopecks,
+						unitPriceKopecks: l.priceKopecks,
+						purchasePricePerUnit: l.priceRub,
+						unit: l.unit || "шт.",
+						batchNumber: l.lotNumber || `LOT-${Date.now().toString().slice(-4)}`,
+						lotNumber: l.lotNumber || `LOT-${Date.now().toString().slice(-4)}`,
+						expirationDate: l.expirationDate || "2028-12-31",
+					};
+				}),
 			};
 
 			const url = organizationId ? `/api/inventory/${organizationId}/acceptance-waybill` : `/api/inventory/acceptance-waybill`;
@@ -590,12 +682,17 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 								value={newItemUnit}
 								onChange={(e) => setNewItemUnit(e.target.value)}
 							/>
-							<div className="flex items-center gap-2">
+							<div className="flex items-start gap-2">
 								<DenteInput
-									type="number"
+									type="text"
+									inputMode="decimal"
 									placeholder="Цена ₽"
 									value={newItemCost}
-									onChange={(e) => setNewItemCost(e.target.value)}
+									error={newItemCostError ?? undefined}
+									onChange={(e) => {
+										setNewItemCost(e.target.value);
+										if (newItemCostError) setNewItemCostError(null);
+									}}
 								/>
 								<DenteButton variant="secondary" size="md" onClick={handleCreateNewCatalogItem}>
 									Добавить

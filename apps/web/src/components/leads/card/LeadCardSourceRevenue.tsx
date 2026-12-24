@@ -5,13 +5,13 @@
 
 import { Globe } from "lucide-react";
 import React from "react";
-import { rublesToKopecks } from "@dental/shared";
 import type { Lead } from "../../../store/leadsStore";
 import { DenteMoney } from "../../ui/DenteMoney";
 import {
 	CHANNEL_BADGE_COLORS,
 	CHANNEL_DISPLAY_NAMES,
 } from "../../telephony/telephonyAttribution";
+import { parseLeadExpectedRevenueKopecks } from "../leadsFunnelHelpers";
 import { normalizeMarketingChannel } from "../leadsFunnelTypes";
 
 interface LeadCardSourceRevenueProps {
@@ -37,6 +37,11 @@ export const LeadCardSourceRevenue: React.FC<LeadCardSourceRevenueProps> = ({
 			? CHANNEL_DISPLAY_NAMES[channelKey]
 			: lead.source;
 
+	const expectedRevenueKopecks = parseLeadExpectedRevenueKopecks(
+		lead.expectedRevenue,
+		lead.id,
+	);
+
 	return (
 		<div className="flex items-center justify-between mt-1 mb-2 gap-1.5">
 			<div
@@ -52,9 +57,9 @@ export const LeadCardSourceRevenue: React.FC<LeadCardSourceRevenueProps> = ({
 				<Globe size={10} className="shrink-0" />
 				<span className="truncate">{channelLabel || "Прямой звонок"}</span>
 			</div>
-			{lead.expectedRevenue ? (
+			{expectedRevenueKopecks !== null && expectedRevenueKopecks > 0 ? (
 				<div className="bg-[var(--paper-soft)] px-1.5 py-0.5 rounded shrink-0">
-					<DenteMoney kopecks={rublesToKopecks(Number(lead.expectedRevenue) || 0)} size="xs" />
+					<DenteMoney kopecks={expectedRevenueKopecks} size="xs" />
 				</div>
 			) : null}
 		</div>

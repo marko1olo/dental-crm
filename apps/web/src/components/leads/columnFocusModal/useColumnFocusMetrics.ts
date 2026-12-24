@@ -5,15 +5,16 @@
 
 import { useMemo } from "react";
 import type { Lead } from "../../../store/leadsStore";
+import { parseLeadExpectedRevenueRub } from "../leadsFunnelHelpers";
 import { getLeadSlaStatus } from "../leadsKanbanTypes";
 import type { ColumnMetrics } from "./types";
 
 export function useColumnFocusMetrics(columnLeads: Lead[]): ColumnMetrics {
 	return useMemo(() => {
-		const totalRevenue = columnLeads.reduce(
-			(acc, l) => acc + (Number(l.expectedRevenue) || 0),
-			0,
-		);
+		const totalRevenue = columnLeads.reduce((acc, l) => {
+			const rev = parseLeadExpectedRevenueRub(l.expectedRevenue, l.id);
+			return rev !== null ? acc + rev : acc;
+		}, 0);
 		let breachedCount = 0;
 		let warningCount = 0;
 		let freshCount = 0;

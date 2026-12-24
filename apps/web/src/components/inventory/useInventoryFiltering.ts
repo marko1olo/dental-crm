@@ -1,5 +1,10 @@
-import { kopecksToRubles, multiplyKopecks, parseKopecks, sumKopecks } from "@dental/shared";
+import { kopecksToRubles, multiplyKopecks, sumKopecks } from "@dental/shared";
 import React, { useMemo, useState } from "react";
+import { clientLogger } from "../../services/logging/clientLogger.js";
+import {
+	parseStrictFiniteNumber,
+	parseStrictRublesToKopecks,
+} from "../../utils/strictNumberParsing.js";
 import type { InventoryItem } from "./inventoryDataMappers.js";
 
 export interface UseInventoryFilteringParams {
@@ -47,12 +52,39 @@ export function useInventoryFiltering({
 	const totalValue = useMemo(() => {
 		const totalKopecks = sumKopecks(
 			items.map((item) => {
-				const unitCostKopecks = parseKopecks(item.unitCostRub || "0");
-				const quantity = Math.max(
-					0,
-					Math.round(Number(item.stockQuantity) || 0),
-				);
-				return multiplyKopecks(unitCostKopecks, quantity);
+				const unitCostKopecks = parseStrictRublesToKopecks(item.unitCostRub);
+				if (
+					unitCostKopecks === null &&
+					item.unitCostRub !== null &&
+					item.unitCostRub !== undefined &&
+					String(item.unitCostRub).trim() !== ""
+				) {
+					clientLogger.warn("[useInventoryFiltering] Повреждённая себестоимость позиции склада", {
+						itemId: item.id,
+						unitCostRub: String(item.unitCostRub),
+					});
+				}
+				const parsedQty = parseStrictFiniteNumber(item.stockQuantity);
+				if (
+					parsedQty === null &&
+					item.stockQuantity !== null &&
+					item.stockQuantity !== undefined &&
+					String(item.stockQuantity).trim() !== ""
+				) {
+					clientLogger.warn("[useInventoryFiltering] Повреждённый остаток позиции склада", {
+						itemId: item.id,
+						stockQuantity: String(item.stockQuantity),
+					});
+				}
+				if (
+					unitCostKopecks === null ||
+					unitCostKopecks <= 0 ||
+					parsedQty === null ||
+					parsedQty <= 0
+				) {
+					return 0;
+				}
+				return multiplyKopecks(unitCostKopecks, Math.round(parsedQty));
 			}),
 		);
 		return kopecksToRubles(totalKopecks);

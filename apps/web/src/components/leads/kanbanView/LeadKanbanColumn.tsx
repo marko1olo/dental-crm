@@ -5,6 +5,7 @@
 
 import { AnimatePresence } from "framer-motion";
 import React from "react";
+import { parseLeadExpectedRevenueRub } from "../leadsFunnelHelpers";
 import { getLeadSlaStatus } from "../leadsKanbanTypes";
 import { LeadCard } from "../LeadCard";
 import { LeadKanbanColumnHeader } from "./LeadKanbanColumnHeader";
@@ -28,10 +29,10 @@ export const LeadKanbanColumn: React.FC<LeadKanbanColumnProps> = ({
 	onQuickSchedule,
 	onOpenPatientCard,
 }) => {
-	const columnRevenue = columnLeads.reduce(
-		(acc, l) => acc + (Number(l.expectedRevenue) || 0),
-		0,
-	);
+	const columnRevenue = columnLeads.reduce((acc, l) => {
+		const rev = parseLeadExpectedRevenueRub(l.expectedRevenue, l.id);
+		return rev !== null ? acc + rev : acc;
+	}, 0);
 	const breachedLeadsCount = columnLeads.filter(
 		(l) => getLeadSlaStatus(l).isBreached,
 	).length;
