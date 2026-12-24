@@ -5,7 +5,13 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { loadKnownDeadRoutes, loadMaxMultipleImplementations } from "../check-staged-safety.mjs";
+import {
+	checkRouteOrphanDiffRegression,
+	extractMaxZeroUiApiExports,
+	loadKnownDeadRoutes,
+	loadMaxMultipleImplementations,
+	loadMaxZeroUiApiExports,
+} from "../check-staged-safety.mjs";
 import { parseFastifyRouteTree } from "../lib/api-route-census.mjs";
 import {
 	buildTopology,
@@ -14,6 +20,8 @@ import {
 	clientUsageIn,
 	collectClientUsage,
 	collectServerRoutes,
+	collectZeroUiApiExports,
+	extractExportedApiFunctions,
 	extractNonJsApiReferences,
 	normalizeRoutePath,
 	surfaceInternal,
@@ -156,6 +164,11 @@ test("classifySurface distinguishes Class A external/system surfaces from intern
 	assert.notEqual(classifySurface("/api/licensing/subscription"), surfaceInternal);
 	assert.notEqual(classifySurface("/api/radiology/*"), surfaceInternal);
 	assert.notEqual(classifySurface("/api/network/lan-standby/heartbeat"), surfaceInternal);
+	// Control-Plane / Internal Telegram supervisor & post-op evaluator routes (H-57E-Gate)
+	assert.notEqual(classifySurface("/api/telegram/supervisor/status"), surfaceInternal);
+	assert.notEqual(classifySurface("/api/telegram/supervisor/bots/:param/health"), surfaceInternal);
+	assert.notEqual(classifySurface("/api/telegram/supervisor/bots/:param/reload"), surfaceInternal);
+	assert.notEqual(classifySurface("/api/telegram/surveys/evaluate-post-op"), surfaceInternal);
 
 	// Genuine internal screens MUST stay classified as internal
 	assert.equal(classifySurface("/api/patients"), surfaceInternal);
@@ -519,5 +532,241 @@ test("Клиентские дубли вызовов не превышают п�
 		`ПЛОДЯТСЯ ДУБЛИ ПРОВОДОВ НА КЛИЕНТЕ (${multi.length} > лимита ${maxMulti})!\n` +
 			"БОЙСКАУТ-НАКАЗ (8bf / 05C H-57C): не пиши новый прямой fetch() в компоненте/хуке — переиспользуй или вынеси в 1 канонический *Api.ts фасад!\n" +
 			`Топ-10 разбросанных маршрутов:\n${offenders}`,
+	);
+});
+
+test("H-57E-Gate (ROT-034): extractExportedApiFunctions & collectZeroUiApiExports handle all 5+ AST reachability cases", () => {
+	// 0. extractExportedApiFunctions ignores types/interfaces/non-fn consts, captures fn/arrow/re-exported local fns
+	const sampleApiSrc = [
+		"export interface ToothDto { id: string; }",
+		"export type ToothState = 'healthy' | 'caries';",
+		"export const toothSchema = { parse: (v: unknown) => v };",
+		"export function directFn() { return 1; }",
+		"export async function asyncFn() { return 2; }",
+		"export const arrowFn = (id: string) => id;",
+		"export const exprFn = function (id: string) { return id; };",
+		"function internalNamed() { return 3; }",
+		"export { internalNamed as aliasedFn, type ToothDto as ToothDtoAlias };",
+	].join("\n");
+	const extracted = extractExportedApiFunctions("services/odontogramApiClient.ts", sampleApiSrc);
+	assert.deepEqual(
+		extracted.map((e) => e.name).sort(),
+		["aliasedFn", "arrowFn", "asyncFn", "directFn", "exprFn"],
+	);
+
+	// 1. Direct mounted UI + odontogramApiClient + import * as ns + alias + lazyWithRetry + directory barrel ./dir -> ./dir/index.ts
+	const richVirtualTree = {
+		"main.tsx": [
+			'import { lazyWithRetry } from "./lib/lazyWithRetry";',
+			'const LazyStudio = lazyWithRetry(() => import("./components/StudioModal.js").then((m) => ({ default: m.StudioModal })));',
+			"export const boot = () => LazyStudio;",
+		].join("\n"),
+		"lib/lazyWithRetry.ts": "export function lazyWithRetry<T>(loader: () => Promise<T>) { return loader; }",
+		"components/StudioModal.tsx": [
+			'import * as odoApi from "../services/odontogramApiClient.js";',
+			'import { aliasedLive as localLive } from "../services/barrel";',
+			'import { runPanel } from "./panelDir";',
+			"export function StudioModal() { odoApi.fetchToothConnectionsApi(); localLive(); runPanel(); }",
+		].join("\n"),
+		"components/panelDir/index.ts": 'export { runPanel } from "./PanelView";',
+		"components/panelDir/PanelView.tsx": [
+			'import { fetchStaffListApi } from "@/services/authApi";',
+			"export function runPanel() { return fetchStaffListApi(); }",
+		].join("\n"),
+		"services/barrel/index.ts": 'export { liveViaBarrel as aliasedLive } from "../patientsApi";',
+		"services/odontogramApiClient.ts": [
+			"export type ConnectionDto = { ok: boolean };",
+			"export async function fetchToothConnectionsApi() { return true; }",
+			"export async function deadOdontogramWrapper() { return false; }",
+		].join("\n"),
+		"services/patientsApi.ts": [
+			"export const liveViaBarrel = () => fetch('/api/patients');",
+			"export const onlyTestWrapper = () => fetch('/api/patients/test-only');",
+			"export const onlyOrphanWrapper = () => fetch('/api/patients/orphan');",
+		].join("\n"),
+		"services/authApi.ts": [
+			"export function isAuthStaffMember(v: unknown): boolean { return Boolean(v); }",
+			"function parseStaffListPayload(rows: unknown[]) { return rows.filter(isAuthStaffMember); }",
+			"export async function fetchStaffListApi() { return parseStaffListPayload([]); }",
+			"export async function deadAuthHelper() { return false; }",
+			"export async function deadAuthCaller() { return deadAuthHelper(); }",
+		].join("\n"),
+		"services/__tests__/patientsApi.test.ts": [
+			'import { onlyTestWrapper } from "../patientsApi";',
+			"onlyTestWrapper();",
+		].join("\n"),
+		"components/UnmountedOrphan.tsx": [
+			'import { onlyOrphanWrapper } from "../services/patientsApi";',
+			"export function UnmountedOrphan() { return onlyOrphanWrapper(); }",
+		].join("\n"),
+	};
+
+	const report = collectZeroUiApiExports({
+		readFileOverride: richVirtualTree,
+		includeApiClients: true,
+		classifyReasons: true,
+	});
+	assert.equal(report.totalExports, 9);
+	assert.equal(report.liveDirectCount, 3);
+	assert.equal(report.liveTransitiveCount, 1); // isAuthStaffMember via parseStaffListPayload <- fetchStaffListApi
+	assert.deepEqual(
+		report.zeroUiExports.map((e) => ({ file: e.file, name: e.name, reason: e.reason })),
+		[
+			{ file: "services/authApi.ts", name: "deadAuthHelper", reason: "only_dead_api_callers" },
+			{ file: "services/authApi.ts", name: "deadAuthCaller", reason: "no_callers" },
+			{ file: "services/odontogramApiClient.ts", name: "deadOdontogramWrapper", reason: "no_callers" },
+			{ file: "services/patientsApi.ts", name: "onlyTestWrapper", reason: "only_test_callers" },
+			{ file: "services/patientsApi.ts", name: "onlyOrphanWrapper", reason: "only_unmounted_ui_callers" },
+		],
+	);
+});
+
+test("H-57E-Gate (ROT-034): checkRouteOrphanDiffRegression blocks ANTI_POTEMKIN_ZERO_UI_API_EXPORT & MAX_ZERO_UI_CALLER_API_EXPORTS inflation", () => {
+	const makeDiff = (file, addedLine) =>
+		[
+			`diff --git a/${file} b/${file}`,
+			"--- a/" + file,
+			"+++ b/" + file,
+			"@@ -1,0 +1,1 @@",
+			`+${addedLine}`,
+		].join("\n");
+
+	// 1. Inflating MAX_ZERO_UI_CALLER_API_EXPORTS (100 -> 101) MUST BLOCK; shrinking (100 -> 90) MUST PASS
+	assert.equal(extractMaxZeroUiApiExports("const MAX_ZERO_UI_CALLER_API_EXPORTS = 50;"), 50);
+	const beforeCapScript = "const MAX_ZERO_UI_CALLER_API_EXPORTS = 100;\n";
+	const inflatedCapScript = "const MAX_ZERO_UI_CALLER_API_EXPORTS = 101;\n";
+	const shrunkCapScript = "const MAX_ZERO_UI_CALLER_API_EXPORTS = 90;\n";
+
+	const capDiff = makeDiff("scripts/check-route-callers.mjs", "const MAX_ZERO_UI_CALLER_API_EXPORTS = 101;");
+	const inflatedViolations = checkRouteOrphanDiffRegression(capDiff, {
+		readBefore: () => beforeCapScript,
+		readAfter: () => inflatedCapScript,
+		skipLiveRouteCallers: true,
+	});
+	assert.equal(inflatedViolations.length, 1);
+	assert.equal(inflatedViolations[0]?.pattern.rule, "ANTI_ORPHAN_ROUTE_RATCHET_INFLATION");
+
+	const shrunkViolations = checkRouteOrphanDiffRegression(capDiff, {
+		readBefore: () => beforeCapScript,
+		readAfter: () => shrunkCapScript,
+		skipLiveRouteCallers: true,
+	});
+	assert.deepEqual(shrunkViolations, []);
+
+	// 2. Adding a new Potemkin *Api.ts export with 0 live UI callers in staged diff MUST BLOCK
+	const baseVirtualFiles = {
+		"main.tsx": 'import { App } from "./App"; export const boot = () => App();',
+		"App.tsx": 'import { existingLiveApi } from "./services/demoApi"; export function App() { return existingLiveApi(); }',
+		"services/demoApi.ts": "export async function existingLiveApi() { return 1; }",
+	};
+	const potemkinApiAfter = [
+		"export async function existingLiveApi() { return 1; }",
+		"export async function newPotemkinApi() { return 2; }",
+	].join("\n");
+
+	const potemkinDiff = makeDiff("apps/web/src/services/demoApi.ts", "export async function newPotemkinApi() { return 2; }");
+	const potemkinViolations = checkRouteOrphanDiffRegression(potemkinDiff, {
+		readBefore: (f) => (f === "apps/web/src/services/demoApi.ts" ? baseVirtualFiles["services/demoApi.ts"] : ""),
+		readAfter: (f) => (f === "apps/web/src/services/demoApi.ts" ? potemkinApiAfter : ""),
+		skipLiveRouteCallers: true,
+		zeroUiVirtualFiles: baseVirtualFiles,
+	});
+	assert.equal(potemkinViolations.length, 1);
+	assert.equal(potemkinViolations[0]?.pattern.rule, "ANTI_POTEMKIN_ZERO_UI_API_EXPORT");
+	assert.equal(potemkinViolations[0]?.codeSnippet, "export ... newPotemkinApi");
+
+	// 3. Adding a new *Api.ts export WITH a mounted UI caller in the same commit MUST PASS
+	const wiredAppAfter = [
+		'import { existingLiveApi, newWiredApi } from "./services/demoApi";',
+		"export function App() { existingLiveApi(); return newWiredApi(); }",
+	].join("\n");
+	const wiredApiAfter = [
+		"export async function existingLiveApi() { return 1; }",
+		"export async function newWiredApi() { return 2; }",
+	].join("\n");
+	const wiredDiff = [
+		makeDiff("apps/web/src/services/demoApi.ts", "export async function newWiredApi() { return 2; }"),
+		makeDiff("apps/web/src/App.tsx", "export function App() { existingLiveApi(); return newWiredApi(); }"),
+	].join("\n");
+	const wiredViolations = checkRouteOrphanDiffRegression(wiredDiff, {
+		readBefore: (f) =>
+			f === "apps/web/src/services/demoApi.ts"
+				? baseVirtualFiles["services/demoApi.ts"]
+				: baseVirtualFiles["App.tsx"],
+		readAfter: (f) =>
+			f === "apps/web/src/services/demoApi.ts" ? wiredApiAfter : wiredAppAfter,
+		skipLiveRouteCallers: true,
+		zeroUiVirtualFiles: baseVirtualFiles,
+	});
+	assert.deepEqual(wiredViolations, []);
+
+	// 4. Fast-path: commits NOT touching services/**/*Api(Client)?.ts must skip Potemkin scan cleanly (0ms)
+	let scanCalled = false;
+	const unrelatedDiff = makeDiff("apps/web/src/components/Button.tsx", "export const x = 1;");
+	const unrelatedViolations = checkRouteOrphanDiffRegression(unrelatedDiff, {
+		readBefore: () => "",
+		readAfter: () => "export const x = 1;",
+		skipLiveRouteCallers: true,
+		evaluateZeroUiApiExports: () => {
+			scanCalled = true;
+			return { zeroUiExports: [] };
+		},
+	});
+	assert.equal(scanCalled, false, "Fast-path must not run collectZeroUiApiExports on unrelated diffs");
+	assert.deepEqual(unrelatedViolations, []);
+
+	// 5. Adding newApi + ONLY a test or ONLY an unmounted orphan modal MUST BLOCK
+	const orphanAndTestDiff = [
+		makeDiff("apps/web/src/services/demoApi.ts", "export async function onlyOrphanAndTestApi() { return 3; }"),
+		makeDiff("apps/web/src/components/OrphanModal.tsx", "export function OrphanModal() { return onlyOrphanAndTestApi(); }"),
+		makeDiff("apps/web/src/services/__tests__/demoApi.test.ts", "onlyOrphanAndTestApi();"),
+	].join("\n");
+	const orphanTestViolations = checkRouteOrphanDiffRegression(orphanAndTestDiff, {
+		readBefore: (f) => (f === "apps/web/src/services/demoApi.ts" ? baseVirtualFiles["services/demoApi.ts"] : ""),
+		readAfter: (f) => {
+			if (f === "apps/web/src/services/demoApi.ts") {
+				return `${baseVirtualFiles["services/demoApi.ts"]}\nexport async function onlyOrphanAndTestApi() { return 3; }\n`;
+			}
+			if (f === "apps/web/src/components/OrphanModal.tsx") {
+				return 'import { onlyOrphanAndTestApi } from "../services/demoApi"; export function OrphanModal() { return onlyOrphanAndTestApi(); }';
+			}
+			if (f === "apps/web/src/services/__tests__/demoApi.test.ts") {
+				return 'import { onlyOrphanAndTestApi } from "../demoApi"; onlyOrphanAndTestApi();';
+			}
+			return "";
+		},
+		skipLiveRouteCallers: true,
+		zeroUiVirtualFiles: baseVirtualFiles,
+	});
+	assert.equal(orphanTestViolations.length, 1);
+	assert.equal(orphanTestViolations[0]?.pattern.rule, "ANTI_POTEMKIN_ZERO_UI_API_EXPORT");
+
+	// 6. Deleting an old *Api.ts file (2FP cleanup) or renaming a file MUST NOT crash with ENOENT
+	const deletedApiDiff = [
+		"diff --git a/apps/web/src/services/legacyDeadApi.ts b/apps/web/src/services/legacyDeadApi.ts",
+		"deleted file mode 100644",
+		"--- a/apps/web/src/services/legacyDeadApi.ts",
+		"+++ /dev/null",
+		"@@ -1,1 +0,0 @@",
+		"-export function deadFn() {}",
+	].join("\n");
+	const deletedViolations = checkRouteOrphanDiffRegression(deletedApiDiff, {
+		readBefore: () => "export function deadFn() {}",
+		readAfter: () => null,
+		skipLiveRouteCallers: true,
+	});
+	assert.deepEqual(deletedViolations, []);
+});
+
+test("H-57E-Gate (ROT-034): MAX_ZERO_UI_CALLER_API_EXPORTS ceiling matches live repository and does not inflate", () => {
+	const ceiling = loadMaxZeroUiApiExports();
+	assert.ok(
+		ceiling !== null && ceiling <= 50,
+		`MAX_ZERO_UI_CALLER_API_EXPORTS нарушил храповик (потолок <= 50, стало ${ceiling})`,
+	);
+	const report = collectZeroUiApiExports({ includeApiClients: true, classifyReasons: false });
+	assert.ok(
+		report.zeroUiExports.length <= ceiling,
+		`Живое дерево превысило MAX_ZERO_UI_CALLER_API_EXPORTS (${report.zeroUiExports.length} > ${ceiling})`,
 	);
 });

@@ -2923,6 +2923,11 @@ export function classifySurface(routePath) {
 	)
 		return "служебный (health / metrics / diagnostics)";
 	if (
+		routePath.startsWith("/api/telegram/supervisor/") ||
+		routePath === "/api/telegram/surveys/evaluate-post-op"
+	)
+		return "control_plane / internal_ops (Telegram supervisor & post-op evaluator)";
+	if (
 		routePath.startsWith("/api/telegram/webapp/") ||
 		routePath.startsWith("/api/telegram/family/") ||
 		/^\/api\/telegram\/loyalty\/(?:nps|process-referral|referral-link\/:param)$/.test(
@@ -2964,5 +2969,849 @@ export function classifySurface(routePath) {
 }
 
 export const surfaceInternal = "внутренний экран";
+
+// ─── Анти-Потёмкинский AST-граф достижимости `*Api.ts` / `*ApiClient.ts` (ROT-034) ──
+
+const toPosixPath = (p) => p.replaceAll("\\", "/");
+const isSpecOrTestWebFile = (rel) =>
+	isTestFile(rel) || /\.spec\.[cm]?[jt]sx?$/.test(rel);
+
+export function isApiServiceModulePath(relPosixPath, { includeApiClients = true } = {}) {
+	const norm = toPosixPath(relPosixPath).replace(/^\/+/, "");
+	if (!norm.startsWith("services/") || isSpecOrTestWebFile(norm)) return false;
+	return includeApiClients ? /(?:Api|ApiClient)\.ts$/.test(norm) : /Api\.ts$/.test(norm);
+}
+
+const hasMod = (node, kind) => Boolean(node.modifiers?.some((m) => m.kind === kind));
+const isFnInit = (node) => {
+	const u = unwrapTypeExpr(node);
+	return Boolean(u && (ts.isArrowFunction(u) || ts.isFunctionExpression(u)));
+};
+
+/**
+ * Извлекает все экспортированные runtime-функции и функциональные `const` из `*Api.ts` / `*ApiClient.ts`.
+ * Игнорирует `export type`, `export interface`, `export { type Foo }`, overload signatures и не-функциональные `const`.
+ */
+export function extractExportedApiFunctions(filePath, content, preParsed = undefined) {
+	const parsed = preParsed ?? parseSource(filePath, content);
+	const localFns = new Map();
+	for (const stmt of parsed.statements) {
+		if (hasMod(stmt, ts.SyntaxKind.DeclareKeyword)) continue;
+		if (ts.isFunctionDeclaration(stmt) && stmt.name && stmt.body) {
+			localFns.set(stmt.name.text, lineOf(parsed, stmt));
+		} else if (ts.isVariableStatement(stmt)) {
+			for (const d of stmt.declarationList.declarations) {
+				if (ts.isIdentifier(d.name) && d.initializer && isFnInit(d.initializer)) {
+					localFns.set(d.name.text, lineOf(parsed, d));
+				}
+			}
+		}
+	}
+
+	const out = [];
+	const seen = new Set();
+	const add = (name, localName, line) => {
+		if (seen.has(name)) return;
+		seen.add(name);
+		out.push({ name, localName, line });
+	};
+
+	for (const stmt of parsed.statements) {
+		if (hasMod(stmt, ts.SyntaxKind.DeclareKeyword)) continue;
+		const isExp = hasMod(stmt, ts.SyntaxKind.ExportKeyword);
+		const isDef = hasMod(stmt, ts.SyntaxKind.DefaultKeyword);
+		if (ts.isFunctionDeclaration(stmt) && isExp && stmt.body) {
+			if (isDef) add("default", stmt.name?.text ?? "default", lineOf(parsed, stmt));
+			else if (stmt.name) add(stmt.name.text, stmt.name.text, lineOf(parsed, stmt));
+		} else if (ts.isVariableStatement(stmt) && isExp) {
+			for (const d of stmt.declarationList.declarations) {
+				if (ts.isIdentifier(d.name) && localFns.has(d.name.text)) {
+					add(d.name.text, d.name.text, lineOf(parsed, d));
+				}
+			}
+		} else if (ts.isExportDeclaration(stmt) && !stmt.isTypeOnly && !stmt.moduleSpecifier) {
+			if (stmt.exportClause && ts.isNamedExports(stmt.exportClause)) {
+				for (const el of stmt.exportClause.elements) {
+					if (el.isTypeOnly) continue;
+					const localName = el.propertyName ? el.propertyName.text : el.name.text;
+					if (localFns.has(localName)) add(el.name.text, localName, localFns.get(localName));
+				}
+			}
+		} else if (ts.isExportAssignment(stmt) && !stmt.isExportEquals) {
+			const expr = unwrapTypeExpr(stmt.expression);
+			if (expr && ts.isIdentifier(expr) && localFns.has(expr.text)) {
+				add("default", expr.text, localFns.get(expr.text));
+			} else if (expr && isFnInit(expr)) {
+				add("default", "default", lineOf(parsed, stmt));
+			}
+		}
+	}
+	return out;
+}
+
+function resolveWebModuleRel(fromRel, specifier, universe) {
+	if (!specifier) return null;
+	const base = specifier.startsWith("@/")
+		? path.posix.normalize(specifier.slice(2))
+		: specifier.startsWith(".")
+			? path.posix.normalize(path.posix.join(path.posix.dirname(fromRel), specifier))
+			: null;
+	if (!base || base === ".." || base.startsWith("../")) return null;
+	const stem = base.replace(/\.(?:jsx?|mjs|cjs|tsx?)$/, "");
+	for (const c of [
+		`${stem}.ts`,
+		`${stem}.tsx`,
+		`${stem}/index.ts`,
+		`${stem}/index.tsx`,
+		base,
+		`${stem}.js`,
+		`${stem}.mjs`,
+		`${stem}.cjs`,
+		`${stem}/index.js`,
+	]) {
+		if (universe.has(c)) return c;
+	}
+	return null;
+}
+
+const BLOCK_COMMENT_RE = /\/\*[\s\S]*?\*\//g;
+function fastWalkWebRelFiles(rootDir) {
+	const out = [];
+	const stack = [[rootDir, ""]];
+	while (stack.length > 0) {
+		const [dir, prefix] = stack.pop();
+		let entries;
+		try {
+			entries = readdirSync(dir, { withFileTypes: true });
+		} catch (err) {
+			if (err?.code === "ENOENT") continue;
+			throw err;
+		}
+		for (const entry of entries) {
+			const name = entry.name;
+			if (entry.isDirectory()) {
+				if (name === "node_modules" || name === "dist" || name === "build" || name === ".gradle") continue;
+				stack.push([`${dir}${path.sep}${name}`, prefix ? `${prefix}/${name}` : name]);
+			} else if (entry.isFile()) {
+				if ((name.endsWith(".ts") || name.endsWith(".tsx")) && !name.endsWith(".d.ts")) {
+					out.push(prefix ? `${prefix}/${name}` : name);
+				}
+			}
+		}
+	}
+	return out;
+}
+const FAST_SPEC_RE = /(?:\bfrom\s*|\bimport\s*(?:\(\s*)?)["']((?:\.\.?\/|@\/)[^"'\r\n]{1,200})["']/g;
+const MAY_REEXPORT_RE = /(?:^|[\r\n;])\s*export\s*(?:\*|\{)/;
+
+function isTypeOnlyImportPrefix(clean, matchIndex) {
+	const start = Math.max(0, matchIndex - 420);
+	const prefix = clean.slice(start, matchIndex);
+	const lastImport = prefix.lastIndexOf("import");
+	const lastExport = prefix.lastIndexOf("export");
+	const kwIdx = Math.max(lastImport, lastExport);
+	if (kwIdx < 0) return false;
+	const head = prefix.slice(kwIdx);
+	if (/^(?:import|export)\s+type\b/.test(head)) return true;
+	const braceStart = head.indexOf("{");
+	const braceEnd = head.lastIndexOf("}");
+	if (braceStart > 0 && braceEnd > braceStart) {
+		const beforeBrace = head.slice(0, braceStart);
+		if (!/^(?:import|export)\s+$/.test(beforeBrace)) return false;
+		const items = head
+			.slice(braceStart + 1, braceEnd)
+			.split(",")
+			.map((s) => s.trim())
+			.filter(Boolean);
+		return items.length > 0 && items.every((item) => /^type\s+[A-Za-z_$]/.test(item));
+	}
+	return false;
+}
+
+function extractRuntimeDepsFastFromSource(rel, source, universe, resolveFn = resolveWebModuleRel) {
+	const deps = new Set();
+	if (!source || (!source.includes("import") && !source.includes("export"))) return deps;
+	const hasLineComments = source.includes("//");
+	const hasBlockComments = source.includes("/*");
+	const clean = hasBlockComments ? source.replace(BLOCK_COMMENT_RE, " ") : source;
+	FAST_SPEC_RE.lastIndex = 0;
+	let match;
+	while ((match = FAST_SPEC_RE.exec(clean)) !== null) {
+		if (hasLineComments) {
+			const lineStart = clean.lastIndexOf("\n", match.index) + 1;
+			const lineBefore = clean.slice(lineStart, match.index);
+			if (lineBefore.includes("//")) continue;
+		}
+		if (match[0].startsWith("from") && isTypeOnlyImportPrefix(clean, match.index)) {
+			continue;
+		}
+		const target = resolveFn(rel, match[1], universe);
+		if (target) deps.add(target);
+	}
+	return deps;
+}
+
+function collectRuntimeUsageInNode(rootNode) {
+	const usedIdentifiers = new Set();
+	const namespaceMembers = new Map();
+	const namespaceWholeUsed = new Set();
+	const addNs = (ns, prop) => {
+		let s = namespaceMembers.get(ns);
+		if (!s) {
+			s = new Set();
+			namespaceMembers.set(ns, s);
+		}
+		s.add(prop);
+	};
+
+	const visit = (node) => {
+		if (
+			!node ||
+			ts.isTypeNode(node) ||
+			ts.isTypeAliasDeclaration(node) ||
+			ts.isInterfaceDeclaration(node) ||
+			ts.isTypeParameterDeclaration(node) ||
+			ts.isImportDeclaration(node) ||
+			ts.isExportDeclaration(node) ||
+			ts.isImportEqualsDeclaration(node) ||
+			ts.isBreakOrContinueStatement(node) ||
+			ts.isJsxClosingElement(node) ||
+			(ts.isHeritageClause(node) && node.token === ts.SyntaxKind.ImplementsKeyword)
+		) {
+			return;
+		}
+		if (ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isTypeAssertionExpression(node)) {
+			visit(node.expression);
+			return;
+		}
+		if (ts.isPropertyAccessExpression(node)) {
+			if (ts.isIdentifier(node.expression)) {
+				addNs(node.expression.text, node.name.text);
+				usedIdentifiers.add(node.expression.text);
+				return;
+			}
+			visit(node.expression);
+			return;
+		}
+		if (ts.isElementAccessExpression(node)) {
+			if (ts.isIdentifier(node.expression) && ts.isStringLiteralLike(node.argumentExpression)) {
+				addNs(node.expression.text, node.argumentExpression.text);
+				usedIdentifiers.add(node.expression.text);
+				return;
+			}
+			visit(node.expression);
+			visit(node.argumentExpression);
+			return;
+		}
+		if (ts.isVariableDeclaration(node)) {
+			const init = node.initializer ? unwrapTypeExpr(node.initializer) : null;
+			if (ts.isObjectBindingPattern(node.name) && init && ts.isIdentifier(init)) {
+				for (const el of node.name.elements) {
+					if (el.dotDotDotToken) namespaceWholeUsed.add(init.text);
+					else if (el.propertyName && (ts.isIdentifier(el.propertyName) || ts.isStringLiteralLike(el.propertyName))) {
+						addNs(init.text, el.propertyName.text);
+					} else if (ts.isIdentifier(el.name)) {
+						addNs(init.text, el.name.text);
+					}
+					if (el.initializer) visit(el.initializer);
+				}
+				usedIdentifiers.add(init.text);
+				return;
+			}
+			if (ts.isObjectBindingPattern(node.name) || ts.isArrayBindingPattern(node.name)) {
+				for (const el of node.name.elements) {
+					if (ts.isBindingElement(el) && el.initializer) visit(el.initializer);
+				}
+			}
+			if (node.initializer) visit(node.initializer);
+			return;
+		}
+		if (ts.isParameter(node) || ts.isJsxAttribute(node)) {
+			if (node.initializer) visit(node.initializer);
+			return;
+		}
+		if (ts.isPropertyAssignment(node) || ts.isPropertyDeclaration(node)) {
+			if (ts.isComputedPropertyName(node.name)) visit(node.name.expression);
+			if (node.initializer) visit(node.initializer);
+			return;
+		}
+		if (ts.isShorthandPropertyAssignment(node)) {
+			usedIdentifiers.add(node.name.text);
+			namespaceWholeUsed.add(node.name.text);
+			if (node.objectAssignmentInitializer) visit(node.objectAssignmentInitializer);
+			return;
+		}
+		if (
+			ts.isMethodDeclaration(node) ||
+			ts.isGetAccessorDeclaration(node) ||
+			ts.isSetAccessorDeclaration(node) ||
+			ts.isFunctionDeclaration(node) ||
+			ts.isFunctionExpression(node)
+		) {
+			if ("name" in node && node.name && ts.isComputedPropertyName(node.name)) visit(node.name.expression);
+			for (const p of node.parameters) visit(p);
+			if (node.body) visit(node.body);
+			return;
+		}
+		if (ts.isClassDeclaration(node) || ts.isClassExpression(node)) {
+			for (const clause of node.heritageClauses ?? []) visit(clause);
+			for (const member of node.members) visit(member);
+			return;
+		}
+		if (ts.isLabeledStatement(node)) {
+			visit(node.statement);
+			return;
+		}
+		if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+			if (ts.isIdentifier(node.tagName) && /^[A-Z]/.test(node.tagName.text)) {
+				usedIdentifiers.add(node.tagName.text);
+			} else if (ts.isPropertyAccessExpression(node.tagName)) {
+				visit(node.tagName);
+			}
+			visit(node.attributes);
+			return;
+		}
+		if (ts.isIdentifier(node)) {
+			usedIdentifiers.add(node.text);
+			namespaceWholeUsed.add(node.text);
+			return;
+		}
+		ts.forEachChild(node, visit);
+	};
+	visit(rootNode);
+	return { usedIdentifiers, namespaceMembers, namespaceWholeUsed };
+}
+
+function analyzeWebModuleAst(relPath, parsed, universe, resolveFn = resolveWebModuleRel) {
+	const namedImports = new Map();
+	const namespaceImports = new Map();
+	const reexports = [];
+	const dynamicNamedUses = [];
+
+	for (const stmt of parsed.statements) {
+		if (ts.isImportDeclaration(stmt) && ts.isStringLiteral(stmt.moduleSpecifier)) {
+			const clause = stmt.importClause;
+			if (!clause || clause.isTypeOnly) continue;
+			const target = resolveFn(relPath, stmt.moduleSpecifier.text, universe);
+			if (!target) continue;
+			if (clause.name) namedImports.set(clause.name.text, { target, importedName: "default" });
+			if (clause.namedBindings) {
+				if (ts.isNamespaceImport(clause.namedBindings)) {
+					namespaceImports.set(clause.namedBindings.name.text, target);
+				} else if (ts.isNamedImports(clause.namedBindings)) {
+					for (const el of clause.namedBindings.elements) {
+						if (el.isTypeOnly) continue;
+						const importedName = el.propertyName ? el.propertyName.text : el.name.text;
+						namedImports.set(el.name.text, { target, importedName });
+					}
+				}
+			}
+		} else if (ts.isExportDeclaration(stmt) && !stmt.isTypeOnly) {
+			if (stmt.moduleSpecifier && ts.isStringLiteral(stmt.moduleSpecifier)) {
+				const target = resolveFn(relPath, stmt.moduleSpecifier.text, universe);
+				if (!target) continue;
+				if (!stmt.exportClause) {
+					reexports.push({ kind: "star", target });
+				} else if (ts.isNamespaceExport(stmt.exportClause)) {
+					reexports.push({ kind: "namespace", target, exportName: stmt.exportClause.name.text });
+				} else if (ts.isNamedExports(stmt.exportClause)) {
+					for (const el of stmt.exportClause.elements) {
+						if (el.isTypeOnly) continue;
+						const origName = el.propertyName ? el.propertyName.text : el.name.text;
+						reexports.push({ kind: "named", target, origName, exportName: el.name.text });
+					}
+				}
+			} else if (stmt.exportClause && ts.isNamedExports(stmt.exportClause)) {
+				for (const el of stmt.exportClause.elements) {
+					if (el.isTypeOnly) continue;
+					const localName = el.propertyName ? el.propertyName.text : el.name.text;
+					const imp = namedImports.get(localName);
+					if (imp) {
+						reexports.push({ kind: "named", target: imp.target, origName: imp.importedName, exportName: el.name.text });
+					} else if (namespaceImports.has(localName)) {
+						reexports.push({ kind: "namespace", target: namespaceImports.get(localName), exportName: el.name.text });
+					}
+				}
+			}
+		}
+	}
+
+	const bindingNames = (pattern) => {
+		const names = new Set();
+		for (const el of pattern.elements) {
+			if (el.propertyName && (ts.isIdentifier(el.propertyName) || ts.isStringLiteralLike(el.propertyName))) {
+				names.add(el.propertyName.text);
+			} else if (ts.isIdentifier(el.name)) {
+				names.add(el.name.text);
+			}
+		}
+		return names;
+	};
+	const extractImportTarget = (callNode) => {
+		if (!callNode || !ts.isCallExpression(callNode) || callNode.expression.kind !== ts.SyntaxKind.ImportKeyword) {
+			return null;
+		}
+		const arg0 = unwrapTypeExpr(callNode.arguments[0]);
+		return arg0 && ts.isStringLiteralLike(arg0) ? resolveFn(relPath, arg0.text, universe) : null;
+	};
+
+	const scanDyn = (node) => {
+		if (ts.isTypeNode(node) || ts.isTypeAliasDeclaration(node) || ts.isInterfaceDeclaration(node)) return;
+		if (ts.isVariableDeclaration(node) && node.initializer) {
+			const init = unwrapTypeExpr(node.initializer);
+			if (init && ts.isAwaitExpression(init)) {
+				const target = extractImportTarget(unwrapTypeExpr(init.expression));
+				if (target) {
+					if (ts.isObjectBindingPattern(node.name)) dynamicNamedUses.push({ target, names: bindingNames(node.name) });
+					else if (ts.isIdentifier(node.name)) namespaceImports.set(node.name.text, target);
+				}
+			}
+		} else if (
+			ts.isCallExpression(node) &&
+			ts.isPropertyAccessExpression(node.expression) &&
+			node.expression.name.text === "then"
+		) {
+			const target = extractImportTarget(node.expression.expression);
+			const cb = node.arguments[0] ? unwrapTypeExpr(node.arguments[0]) : null;
+			if (target && cb && (ts.isArrowFunction(cb) || ts.isFunctionExpression(cb))) {
+				const p0 = cb.parameters[0];
+				if (p0 && ts.isIdentifier(p0.name)) {
+					const u = collectRuntimeUsageInNode(cb.body);
+					const acc = u.namespaceMembers.get(p0.name.text);
+					if (acc?.size) dynamicNamedUses.push({ target, names: acc });
+					else if (u.namespaceWholeUsed.has(p0.name.text)) dynamicNamedUses.push({ target, names: "*" });
+				} else if (p0 && ts.isObjectBindingPattern(p0.name)) {
+					const names = bindingNames(p0.name);
+					if (names.size > 0) dynamicNamedUses.push({ target, names });
+				}
+			}
+		}
+		ts.forEachChild(node, scanDyn);
+	};
+	ts.forEachChild(parsed, scanDyn);
+	return { namedImports, namespaceImports, reexports, dynamicNamedUses };
+}
+
+/**
+ * Быстрый AST-анализатор достижимости экспортированных функций `apps/web/src/services/**\/*Api(Client)?.ts`
+ * из живого смонтированного React UI (`main.tsx`) с поддержкой lazy `import()`, barrel-реэкспортов,
+ * namespace/alias импортов и внутрифайловой/меж-API транзитивности (ROT-034 / H-57E-Gate).
+ */
+export function collectZeroUiApiExports({
+	webSrcRoot: customWebSrcRoot = webSourceRoot,
+	includeApiClients = true,
+	readFileOverride = null,
+	filesOverride = null,
+	extraFiles = null,
+	classifyReasons = true,
+} = {}) {
+	const rootDir = path.resolve(customWebSrcRoot);
+	const virtualMap = new Map();
+	const isPureVirtual = readFileOverride !== null && typeof readFileOverride === "object";
+	if (isPureVirtual) {
+		const entries = readFileOverride instanceof Map ? readFileOverride.entries() : Object.entries(readFileOverride);
+		for (const [k, v] of entries) virtualMap.set(toPosixPath(k).replace(/^\/+/, ""), v);
+	}
+	const readFnOverride = typeof readFileOverride === "function" ? readFileOverride : null;
+
+	const relFiles = [];
+	const pushIfCode = (rel) => {
+		if (/\.(?:tsx?|mjs|cjs|js)$/.test(rel) && !rel.endsWith(".d.ts")) relFiles.push(rel);
+	};
+	if (isPureVirtual) {
+		for (const rel of virtualMap.keys()) pushIfCode(rel);
+	} else if (Array.isArray(filesOverride)) {
+		for (const f of filesOverride) {
+			pushIfCode(path.isAbsolute(f) ? toPosixPath(path.relative(rootDir, f)) : toPosixPath(f).replace(/^\/+/, ""));
+		}
+	} else {
+		for (const rel of fastWalkWebRelFiles(rootDir)) relFiles.push(rel);
+	}
+	if (Array.isArray(extraFiles)) {
+		for (const f of extraFiles) {
+			pushIfCode(path.isAbsolute(f) ? toPosixPath(path.relative(rootDir, f)) : toPosixPath(f).replace(/^\/+/, ""));
+		}
+	}
+
+	const universe = new Set(relFiles);
+	const testFileSet = new Set(relFiles.filter((rel) => isSpecOrTestWebFile(rel)));
+	const sourceCache = new Map();
+	const parsedCache = new Map();
+	const analysisCache = new Map();
+	const resolveCache = new Map();
+
+	const readSourceByRel = (rel, { cache = true } = {}) => {
+		if (sourceCache.has(rel)) return sourceCache.get(rel);
+		let content = null;
+		if (isPureVirtual) {
+			content = virtualMap.get(rel) ?? null;
+		} else {
+			const absPath = path.join(rootDir, rel);
+			const overridden = readFnOverride ? readFnOverride(rel, absPath) : undefined;
+			if (overridden !== undefined) {
+				content = overridden;
+			} else {
+				try {
+					content = readFileSync(absPath, "utf8");
+				} catch (err) {
+					if (err?.code !== "ENOENT") throw err;
+					content = null;
+				}
+			}
+		}
+		if (cache) sourceCache.set(rel, content);
+		return content;
+	};
+	const resolveCached = (fromRel, spec) => {
+		const dirEnd = fromRel.lastIndexOf("/");
+		const dir = dirEnd >= 0 ? fromRel.slice(0, dirEnd) : "";
+		const key = `${dir}\0${spec}`;
+		if (resolveCache.has(key)) return resolveCache.get(key);
+		const res = resolveWebModuleRel(fromRel, spec, universe);
+		resolveCache.set(key, res);
+		return res;
+	};
+	const getParsed = (rel) => {
+		if (parsedCache.has(rel)) return parsedCache.get(rel);
+		const content = readSourceByRel(rel, { cache: true });
+		const parsed = content === null ? null : parseSource(rel, content);
+		parsedCache.set(rel, parsed);
+		return parsed;
+	};
+	const getAnalysis = (rel) => {
+		if (analysisCache.has(rel)) return analysisCache.get(rel);
+		const parsed = getParsed(rel);
+		const info = parsed ? analyzeWebModuleAst(rel, parsed, universe, resolveCached) : null;
+		analysisCache.set(rel, info);
+		return info;
+	};
+
+	// 1. Collect all exported runtime functions from services/**/*Api(Client)?.ts
+	const apiFiles = [...universe].filter((rel) => isApiServiceModulePath(rel, { includeApiClients })).sort();
+	const apiFileSet = new Set(apiFiles);
+	const allExports = new Map();
+	const exportOriginMap = new Map();
+	const namespaceReexportMap = new Map();
+	const localNameToOrigins = new Map();
+
+	const formatDisplayFile = (rel) => {
+		if (isPureVirtual) return rel;
+		const relFromRepo = toPosixPath(path.relative(repositoryRoot, path.join(rootDir, rel)));
+		return relFromRepo.startsWith("..") ? rel : relFromRepo;
+	};
+
+	for (const apiFile of apiFiles) {
+		const parsed = getParsed(apiFile);
+		if (!parsed) continue;
+		const expMap = new Map();
+		for (const fn of extractExportedApiFunctions(apiFile, readSourceByRel(apiFile) ?? "", parsed)) {
+			const originKey = `${apiFile}::${fn.name}`;
+			allExports.set(originKey, { relFile: apiFile, file: formatDisplayFile(apiFile), name: fn.name, localName: fn.localName, line: fn.line });
+			expMap.set(fn.name, new Set([originKey]));
+			const lk = `${apiFile}::${fn.localName}`;
+			if (!localNameToOrigins.has(lk)) localNameToOrigins.set(lk, new Set());
+			localNameToOrigins.get(lk).add(originKey);
+		}
+		exportOriginMap.set(apiFile, expMap);
+	}
+
+	if (allExports.size === 0) {
+		return { totalExports: 0, liveDirectCount: 0, liveTransitiveCount: 0, reachableFileCount: 0, apiFileCount: apiFiles.length, zeroUiExports: [] };
+	}
+
+	// 2. Fast BFS reachability from app entrypoint (`main.tsx` / `App.tsx`), zero TS parser cost on non-API files
+	const entry = universe.has("main.tsx") ? "main.tsx" : universe.has("main.ts") ? "main.ts" : universe.has("App.tsx") ? "App.tsx" : null;
+	const reachableFiles = new Set(entry ? [entry] : []);
+	const importersOf = new Map();
+	const bfsQueue = entry ? [entry] : [];
+	for (let head = 0; head < bfsQueue.length; head += 1) {
+		const cur = bfsQueue[head];
+		if (testFileSet.has(cur) || apiFileSet.has(cur)) continue;
+		const src = readSourceByRel(cur, { cache: false });
+		let touchesApi = false;
+		for (const dep of extractRuntimeDepsFastFromSource(cur, src, universe, resolveCached)) {
+			if (testFileSet.has(dep)) continue;
+			if (apiFileSet.has(dep)) touchesApi = true;
+			if (!importersOf.has(dep)) importersOf.set(dep, new Set());
+			importersOf.get(dep).add(cur);
+			if (!reachableFiles.has(dep)) {
+				reachableFiles.add(dep);
+				bfsQueue.push(dep);
+			}
+		}
+		if (touchesApi && src !== null) sourceCache.set(cur, src);
+	}
+
+	// 3. Reverse-expand from apiFiles through barrel re-exporters (only ~300 API-touching files get full TS AST)
+	const relevantFiles = new Set(apiFiles);
+	const barrelFiles = new Set(apiFiles);
+	const revQueue = [...apiFiles];
+	for (let head = 0; head < revQueue.length; head += 1) {
+		const importers = importersOf.get(revQueue[head]);
+		if (!importers) continue;
+		for (const impFile of importers) {
+			relevantFiles.add(impFile);
+			if (barrelFiles.has(impFile)) continue;
+			const src = readSourceByRel(impFile);
+			if (!src || !MAY_REEXPORT_RE.test(src)) continue;
+			if (getAnalysis(impFile)?.reexports.some((re) => barrelFiles.has(re.target))) {
+				barrelFiles.add(impFile);
+				revQueue.push(impFile);
+			}
+		}
+	}
+
+	const addOrigin = (file, expName, originKey) => {
+		if (!exportOriginMap.has(file)) exportOriginMap.set(file, new Map());
+		const fMap = exportOriginMap.get(file);
+		if (!fMap.has(expName)) fMap.set(expName, new Set());
+		const s = fMap.get(expName);
+		if (s.has(originKey)) return false;
+		s.add(originKey);
+		return true;
+	};
+	const addNsReexport = (file, expName, target) => {
+		if (!namespaceReexportMap.has(file)) namespaceReexportMap.set(file, new Map());
+		const m = namespaceReexportMap.get(file);
+		if (m.has(expName)) return false;
+		m.set(expName, target);
+		return true;
+	};
+
+	for (let pass = 0; pass < 8; pass += 1) {
+		let changed = false;
+		for (const file of barrelFiles) {
+			for (const re of getAnalysis(file)?.reexports ?? []) {
+				const tMap = exportOriginMap.get(re.target);
+				const tNs = namespaceReexportMap.get(re.target);
+				if (re.kind === "star") {
+					for (const [expName, origins] of tMap?.entries() ?? []) {
+						if (expName === "default") continue;
+						for (const o of origins) if (addOrigin(file, expName, o)) changed = true;
+					}
+					for (const [nsName, nsTarget] of tNs?.entries() ?? []) {
+						if (addNsReexport(file, nsName, nsTarget)) changed = true;
+					}
+				} else if (re.kind === "named") {
+					for (const o of tMap?.get(re.origName) ?? []) {
+						if (addOrigin(file, re.exportName, o)) changed = true;
+					}
+					if (tNs?.has(re.origName) && addNsReexport(file, re.exportName, tNs.get(re.origName))) changed = true;
+				} else if (re.kind === "namespace") {
+					if (addNsReexport(file, re.exportName, re.target)) changed = true;
+				}
+			}
+		}
+		if (!changed) break;
+	}
+
+	const collectNamespaceHits = (targetFile, localNs, usage, out) => {
+		const targetExports = exportOriginMap.get(targetFile);
+		if (!targetExports) return;
+		for (const prop of usage.namespaceMembers.get(localNs) ?? []) {
+			for (const o of targetExports.get(prop) ?? []) out.add(o);
+		}
+		if (usage.namespaceWholeUsed.has(localNs)) {
+			for (const origins of targetExports.values()) for (const o of origins) out.add(o);
+		}
+	};
+
+	const resolveImportedOriginsInFile = (file, usage) => {
+		const info = getAnalysis(file);
+		const hits = new Set();
+		if (!info) return hits;
+		for (const [localName, imp] of info.namedImports.entries()) {
+			if (usage.usedIdentifiers.has(localName)) {
+				for (const o of exportOriginMap.get(imp.target)?.get(imp.importedName) ?? []) hits.add(o);
+			}
+			const nsTarget = namespaceReexportMap.get(imp.target)?.get(imp.importedName);
+			if (nsTarget) collectNamespaceHits(nsTarget, localName, usage, hits);
+		}
+		for (const [localNs, target] of info.namespaceImports.entries()) {
+			collectNamespaceHits(target, localNs, usage, hits);
+		}
+		for (const dyn of info.dynamicNamedUses) {
+			const targetExports = exportOriginMap.get(dyn.target);
+			if (!targetExports) continue;
+			if (dyn.names === "*") {
+				for (const origins of targetExports.values()) for (const o of origins) hits.add(o);
+			} else {
+				for (const prop of dyn.names) for (const o of targetExports.get(prop) ?? []) hits.add(o);
+			}
+		}
+		return hits;
+	};
+
+	// 4. Direct live callers (mounted reachable non-API, non-test files)
+	const liveDirectOrigins = new Set();
+	for (const file of relevantFiles) {
+		if (!reachableFiles.has(file) || apiFileSet.has(file) || testFileSet.has(file)) continue;
+		const src = readSourceByRel(file, { cache: true });
+		if (!src) continue;
+		const parsed = getParsed(file);
+		if (!parsed) continue;
+		const info = getAnalysis(file);
+		if (!info) continue;
+		const hits = new Set();
+		const bodyStart = parsed.statements.find(
+			(s) => !ts.isImportDeclaration(s) && !(ts.isExportDeclaration(s) && s.moduleSpecifier),
+		);
+		const bodyText = bodyStart ? src.slice(bodyStart.pos) : "";
+		let needsAstUsage = info.dynamicNamedUses.length > 0;
+		if (!needsAstUsage) {
+			for (const [localName, imp] of info.namedImports.entries()) {
+				if (namespaceReexportMap.get(imp.target)?.has(imp.importedName)) {
+					needsAstUsage = true;
+					break;
+				}
+				const origins = exportOriginMap.get(imp.target)?.get(imp.importedName);
+				if (origins && bodyText.includes(localName)) {
+					// Fast path: confirm identifier token in runtime body (or fall back to AST if type-only collision possible)
+					needsAstUsage = true;
+					break;
+				}
+			}
+		}
+		if (!needsAstUsage) {
+			for (const target of info.namespaceImports.values()) {
+				if (exportOriginMap.has(target)) {
+					needsAstUsage = true;
+					break;
+				}
+			}
+		}
+		if (!needsAstUsage) continue;
+		for (const o of resolveImportedOriginsInFile(file, collectRuntimeUsageInNode(parsed))) {
+			hits.add(o);
+		}
+		for (const o of hits) liveDirectOrigins.add(o);
+	}
+
+	// 5. Intra-file & inter-API transitive BFS from direct live functions
+	const apiGraph = new Map();
+	const declToOrigins = new Map();
+	const originToNode = new Map();
+	for (const apiFile of apiFiles) {
+		const parsed = getParsed(apiFile);
+		if (!parsed) continue;
+		const topDecls = new Map();
+		for (const stmt of parsed.statements) {
+			if (hasMod(stmt, ts.SyntaxKind.DeclareKeyword)) continue;
+			if (ts.isFunctionDeclaration(stmt) && stmt.body) {
+				const name = stmt.name?.text ?? (hasMod(stmt, ts.SyntaxKind.DefaultKeyword) ? "default" : null);
+				if (name) topDecls.set(name, stmt);
+			} else if (ts.isVariableStatement(stmt)) {
+				for (const d of stmt.declarationList.declarations) {
+					if (ts.isIdentifier(d.name) && d.initializer) topDecls.set(d.name.text, d.initializer);
+				}
+			} else if (ts.isExportAssignment(stmt) && !stmt.isExportEquals) {
+				const expr = unwrapTypeExpr(stmt.expression);
+				if (expr && isFnInit(expr)) topDecls.set("default", expr);
+			}
+		}
+		for (const [localName, astNode] of topDecls.entries()) {
+			const fromKey = `${apiFile}::LOCAL::${localName}`;
+			const origins = localNameToOrigins.get(`${apiFile}::${localName}`);
+			if (origins) {
+				declToOrigins.set(fromKey, origins);
+				for (const ok of origins) originToNode.set(ok, fromKey);
+			}
+			const usage = collectRuntimeUsageInNode(astNode);
+			const edges = new Set();
+			for (const id of usage.usedIdentifiers) {
+				if (id !== localName && topDecls.has(id)) edges.add(`${apiFile}::LOCAL::${id}`);
+			}
+			for (const targetOk of resolveImportedOriginsInFile(apiFile, usage)) {
+				const meta = allExports.get(targetOk);
+				if (meta) edges.add(`${meta.relFile}::LOCAL::${meta.localName}`);
+			}
+			if (edges.size > 0) apiGraph.set(fromKey, edges);
+		}
+	}
+
+	const visitedApi = new Set();
+	const apiQueue = [];
+	for (const ok of liveDirectOrigins) {
+		const nk = originToNode.get(ok);
+		if (nk && !visitedApi.has(nk)) {
+			visitedApi.add(nk);
+			apiQueue.push(nk);
+		}
+	}
+	const liveTransitiveOrigins = new Set();
+	for (let head = 0; head < apiQueue.length; head += 1) {
+		const cur = apiQueue[head];
+		for (const ok of declToOrigins.get(cur) ?? []) {
+			if (!liveDirectOrigins.has(ok)) liveTransitiveOrigins.add(ok);
+		}
+		for (const next of apiGraph.get(cur) ?? []) {
+			if (!visitedApi.has(next)) {
+				visitedApi.add(next);
+				apiQueue.push(next);
+			}
+		}
+	}
+
+	const liveAllOrigins = new Set([...liveDirectOrigins, ...liveTransitiveOrigins]);
+	const deadOriginKeys = [...allExports.keys()].filter((ok) => !liveAllOrigins.has(ok));
+
+	// 6. Optional diagnostic reason classification (tests vs unmounted UI vs dead API vs no_callers)
+	const testCallerOrigins = new Set();
+	const unmountedUiCallerOrigins = new Set();
+	const deadApiCallerOrigins = new Set();
+	if (classifyReasons && deadOriginKeys.length > 0) {
+		for (const [fromKey, targets] of apiGraph.entries()) {
+			if (visitedApi.has(fromKey)) continue;
+			for (const tNode of targets) {
+				for (const ok of declToOrigins.get(tNode) ?? []) {
+					if (!liveAllOrigins.has(ok)) deadApiCallerOrigins.add(ok);
+				}
+			}
+		}
+		const deadNames = [...new Set(deadOriginKeys.map((ok) => allExports.get(ok).name).filter((n) => n !== "default"))];
+		const deadBases = [...new Set(deadOriginKeys.map((ok) => path.posix.basename(allExports.get(ok).relFile, ".ts")))];
+		const tokenRe = new RegExp([...deadBases, ...deadNames].map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"));
+
+		// Only scan test files and unmounted UI files that actually contain one of the dead API basenames/export names
+		for (const rel of universe) {
+			if (apiFileSet.has(rel)) continue;
+			const isTest = testFileSet.has(rel);
+			if (!isTest && reachableFiles.has(rel)) continue;
+			const content = readSourceByRel(rel, { cache: false });
+			if (!content || !tokenRe.test(content)) continue;
+			sourceCache.set(rel, content);
+			const parsed = getParsed(rel);
+			if (!parsed) continue;
+			for (const ok of resolveImportedOriginsInFile(rel, collectRuntimeUsageInNode(parsed))) {
+				if (liveAllOrigins.has(ok)) continue;
+				if (isTest) testCallerOrigins.add(ok);
+				else unmountedUiCallerOrigins.add(ok);
+			}
+		}
+	}
+
+	const zeroUiExports = deadOriginKeys
+		.map((ok) => {
+			const meta = allExports.get(ok);
+			const reason = unmountedUiCallerOrigins.has(ok)
+				? "only_unmounted_ui_callers"
+				: testCallerOrigins.has(ok)
+					? "only_test_callers"
+					: deadApiCallerOrigins.has(ok)
+						? "only_dead_api_callers"
+						: "no_callers";
+			return { file: meta.file, name: meta.name, line: meta.line, reason };
+		})
+		.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.name.localeCompare(b.name));
+
+	return {
+		totalExports: allExports.size,
+		liveDirectCount: liveDirectOrigins.size,
+		liveTransitiveCount: liveTransitiveOrigins.size,
+		reachableFileCount: reachableFiles.size,
+		apiFileCount: apiFiles.length,
+		zeroUiExports,
+	};
+}
 
 export { apiPathInside, literalText, resolveExprCandidates, relative as repoRelative };

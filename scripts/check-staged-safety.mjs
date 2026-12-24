@@ -30,7 +30,18 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { scanTestSource } from "./lib/code-health-ast.mjs";
-import { buildTopology, classifySurface, clientUsageIn, collectClientUsage, collectServerRoutes, pathsMatch, surfaceInternal } from "./lib/route-topology.mjs";
+import {
+	buildTopology,
+	classifySurface,
+	clientUsageIn,
+	collectClientUsage,
+	collectServerRoutes,
+	collectZeroUiApiExports,
+	extractExportedApiFunctions,
+	isApiServiceModulePath,
+	pathsMatch,
+	surfaceInternal,
+} from "./lib/route-topology.mjs";
 import { printAdaptiveFailureDiagnosis } from "./manifests/failure-manifestos.mjs";
 import { isAllowlistedFullscreenStudioDialog } from "./lib/ui-purity-rules.mjs";
 
@@ -1395,7 +1406,12 @@ export function checkGateCeilingInflation(diffText) {
 		}
 
 		for (const [name, entry] of newCeilings.entries()) {
-			if (relPath === "scripts/check-route-callers.mjs" && name === "MAX_MULTIPLE_IMPLEMENTATIONS") continue;
+			if (
+				relPath === "scripts/check-route-callers.mjs" &&
+				(name === "MAX_MULTIPLE_IMPLEMENTATIONS" || name === "MAX_ZERO_UI_CALLER_API_EXPORTS")
+			) {
+				continue;
+			}
 			const oldVal = oldCeilings.get(name);
 			if (oldVal !== undefined && entry.val > oldVal) {
 				violations.push({
@@ -2338,6 +2354,7 @@ export function checkTestFilesAstRegression(diffText, io = {}) {
 const KNOWN_DEAD_ROUTES_BLOCK_RE = /const\s+KNOWN_DEAD_ROUTES\s*=\s*new\s+Set\(\s*\[([\s\S]*?)\]\s*\)/;
 const QUOTED_ROUTE_KEY_RE = /"((?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+\/api\/[^"]+)"/g;
 const MAX_MULTI_IMPL_RE = /const\s+MAX_MULTIPLE_IMPLEMENTATIONS\s*=\s*(\d+)/;
+const MAX_ZERO_UI_API_RE = /const\s+MAX_ZERO_UI_CALLER_API_EXPORTS\s*=\s*(\d+)/;
 const KNOWN_MISSING_RE = /export\s+const\s+KNOWN_MISSING\s*:[^=]*=\s*\[([\s\S]*?)\]/;
 const KNOWN_METHOD_MISMATCH_RE = /export\s+const\s+KNOWN_METHOD_MISMATCH\s*:[^=]*=\s*\[([\s\S]*?)\]/;
 const MAX_KNOWN_MISSING_RE = /export\s+const\s+MAX_KNOWN_MISSING\s*=\s*(\d+)/;
@@ -2363,6 +2380,14 @@ export function extractKnownDeadRoutes(sourceText) {
  */
 export function extractMaxMultipleImplementations(sourceText) {
 	const m = sourceText ? sourceText.match(MAX_MULTI_IMPL_RE) : null;
+	return m ? Number(m[1]) : null;
+}
+
+/**
+ * Извлекает потолок MAX_ZERO_UI_CALLER_API_EXPORTS из scripts/check-route-callers.mjs.
+ */
+export function extractMaxZeroUiApiExports(sourceText) {
+	const m = sourceText ? sourceText.match(MAX_ZERO_UI_API_RE) : null;
 	return m ? Number(m[1]) : null;
 }
 
@@ -2414,6 +2439,14 @@ export function loadMaxMultipleImplementations(filePath = "scripts/check-route-c
 }
 
 /**
+ * Читает текущий MAX_ZERO_UI_CALLER_API_EXPORTS из scripts/check-route-callers.mjs.
+ */
+export function loadMaxZeroUiApiExports(filePath = "scripts/check-route-callers.mjs") {
+	if (!existsSync(filePath)) return null;
+	return extractMaxZeroUiApiExports(readFileSync(filePath, "utf8"));
+}
+
+/**
  * Замок замкнутости API (`No-Orphan-Route` + Reverse Client->Server + Anti-Ratchet-Inflation):
  * 1. Блокирует добавление маршрутов в KNOWN_DEAD_ROUTES и поднятие MAX_MULTIPLE_IMPLEMENTATIONS.
  * 2. Блокирует расширение KNOWN_MISSING / KNOWN_METHOD_MISMATCH и их лимитов в knownDebtLists.ts.
@@ -2430,12 +2463,22 @@ export function checkRouteOrphanDiffRegression(diffText, io = {}) {
 	const useStaged = io.stagedOnly ?? !isAll;
 	const readAfter = io.readAfter ?? ((file) => defaultReadTargetText(file, useStaged));
 	const touchedFiles = new Set();
+	const deletedWebRelFiles = new Set();
 
 	for (const chunk of chunks) {
-		const header = chunk.match(/^diff --git a\/.+ b\/(.+)/);
+		const header = chunk.match(/^diff --git a\/(.+) b\/(.+)/);
 		if (!header) continue;
-		const file = header[1].trim().replace(/\\/g, "/");
-		if (/^deleted file mode /m.test(chunk)) continue;
+		const oldFile = header[1].trim().replace(/\\/g, "/");
+		const file = header[2].trim().replace(/\\/g, "/");
+		if (/^deleted file mode /m.test(chunk)) {
+			if (oldFile.startsWith("apps/web/src/")) {
+				deletedWebRelFiles.add(oldFile.replace(/^apps\/web\/src\//, ""));
+			}
+			continue;
+		}
+		if (oldFile !== file && oldFile.startsWith("apps/web/src/")) {
+			deletedWebRelFiles.add(oldFile.replace(/^apps\/web\/src\//, ""));
+		}
 		touchedFiles.add(file);
 	}
 
@@ -2476,6 +2519,23 @@ export function checkRouteOrphanDiffRegression(diffText, io = {}) {
 					gateKey: "ORPHAN_ROUTES",
 				},
 				codeSnippet: `MAX_MULTIPLE_IMPLEMENTATIONS = ${afterMultiCap}`,
+			});
+		}
+
+		const beforeZeroUiCap = extractMaxZeroUiApiExports(beforeText);
+		const afterZeroUiCap = extractMaxZeroUiApiExports(afterText);
+		if (beforeZeroUiCap !== null && afterZeroUiCap !== null && afterZeroUiCap > beforeZeroUiCap) {
+			violations.push({
+				file: "scripts/check-route-callers.mjs",
+				lineNum: 965,
+				pattern: {
+					rule: "ANTI_ORPHAN_ROUTE_RATCHET_INFLATION",
+					severity: "CRITICAL",
+					title: `Попытка поднять потолок потёмкинских *Api.ts обёрток MAX_ZERO_UI_CALLER_API_EXPORTS (${beforeZeroUiCap} -> ${afterZeroUiCap})`,
+					message: "Потолок MAX_ZERO_UI_CALLER_API_EXPORTS движется ТОЛЬКО вниз (ROT-034 / H-57E-Gate)! Подключи экспорт в смонтированный React UI или удали мёртвую обёртку по 2FP.",
+					gateKey: "ORPHAN_ROUTES",
+				},
+				codeSnippet: `MAX_ZERO_UI_CALLER_API_EXPORTS = ${afterZeroUiCap}`,
 			});
 		}
 	}
@@ -2718,6 +2778,107 @@ export function checkRouteOrphanDiffRegression(diffText, io = {}) {
 							});
 						}
 					}
+				}
+			}
+		}
+	}
+
+	// 5. Анти-Потёмкинский страж ROT-034: fast-path 0 мс если в диффе нет правок в services/**/*Api(Client)?.ts.
+	// Если добавлена или переименована экспортируемая runtime-функция в *Api(Client)?.ts, она ОБЯЗАНА иметь >= 1
+	// живого смонтированного UI-вызывающего (достижимого из main.tsx).
+	const touchedApiServiceFiles = touchedWebFiles.filter((f) => {
+		const relFromWebSrc = f.replace(/^apps\/web\/src\//, "");
+		return isApiServiceModulePath(relFromWebSrc, { includeApiClients: true });
+	});
+	const skipPotemkinInMockedWireTest =
+		io.skipPotemkinApiCheck ||
+		(Boolean(io.collectServerRoutesFn) && !io.evaluateZeroUiApiExports && !io.zeroUiVirtualFiles);
+	if (touchedApiServiceFiles.length > 0 && !skipPotemkinInMockedWireTest) {
+		const newlyAddedApiExports = [];
+		const stagedOverridesByRel = new Map();
+		const extraRelFiles = [];
+
+		for (const webFile of touchedWebFiles) {
+			const relFromWebSrc = webFile.replace(/^apps\/web\/src\//, "");
+			const afterText = readAfter(webFile);
+			if (typeof afterText === "string") {
+				stagedOverridesByRel.set(relFromWebSrc, afterText);
+				extraRelFiles.push(relFromWebSrc);
+			}
+		}
+
+		for (const apiFile of touchedApiServiceFiles) {
+			const beforeText = readBefore(apiFile) ?? "";
+			const afterText = readAfter(apiFile);
+			if (!afterText) continue;
+			const beforeExportNames = new Set(
+				beforeText ? extractExportedApiFunctions(apiFile, beforeText).map((fn) => fn.name) : [],
+			);
+			const afterExports = extractExportedApiFunctions(apiFile, afterText);
+			for (const fn of afterExports) {
+				if (!beforeExportNames.has(fn.name)) {
+					newlyAddedApiExports.push({
+						file: apiFile,
+						relFile: apiFile.replace(/^apps\/web\/src\//, ""),
+						name: fn.name,
+						line: fn.line,
+					});
+				}
+			}
+		}
+
+		if (newlyAddedApiExports.length > 0) {
+			let zeroUiReport = null;
+			if (io.evaluateZeroUiApiExports) {
+				zeroUiReport = io.evaluateZeroUiApiExports();
+			} else if (io.zeroUiVirtualFiles) {
+				const merged = new Map(
+					io.zeroUiVirtualFiles instanceof Map
+						? io.zeroUiVirtualFiles.entries()
+						: Object.entries(io.zeroUiVirtualFiles),
+				);
+				for (const delRel of deletedWebRelFiles) merged.delete(delRel);
+				for (const [rel, txt] of stagedOverridesByRel.entries()) merged.set(rel, txt);
+				zeroUiReport = collectZeroUiApiExports({
+					readFileOverride: merged,
+					includeApiClients: true,
+					classifyReasons: true,
+				});
+			} else {
+				zeroUiReport = collectZeroUiApiExports({
+					includeApiClients: true,
+					classifyReasons: false,
+					extraFiles: extraRelFiles,
+					readFileOverride: (rel) => {
+						if (deletedWebRelFiles.has(rel)) return null;
+						return stagedOverridesByRel.has(rel) ? stagedOverridesByRel.get(rel) : undefined;
+					},
+				});
+			}
+
+			if (zeroUiReport && Array.isArray(zeroUiReport.zeroUiExports)) {
+				const deadByFileAndName = new Map();
+				for (const entry of zeroUiReport.zeroUiExports) {
+					const normFile = String(entry.file ?? "").replace(/\\/g, "/");
+					const relFile = normFile.replace(/^apps\/web\/src\//, "");
+					deadByFileAndName.set(`${relFile}::${entry.name}`, entry);
+				}
+
+				for (const added of newlyAddedApiExports) {
+					const hit = deadByFileAndName.get(`${added.relFile}::${added.name}`);
+					if (!hit) continue;
+					violations.push({
+						file: added.file,
+						lineNum: added.line || 1,
+						pattern: {
+							rule: "ANTI_POTEMKIN_ZERO_UI_API_EXPORT",
+							severity: "CRITICAL",
+							title: `Потёмкинская *Api.ts обёртка без живого UI: ${added.name}`,
+							message: `Новая экспортированная функция "${added.name}" в "${added.file}" имеет 0 живых смонтированных UI-вызывающих (${hit.reason || "no_callers"}). Подключи её в реальный React-компонент (достижимый из main.tsx) в этом же коммите или удали мёртвую обёртку (ROT-034 / 8bf / 8bq).`,
+							gateKey: "ORPHAN_ROUTES",
+						},
+						codeSnippet: `export ... ${added.name}`,
+					});
 				}
 			}
 		}

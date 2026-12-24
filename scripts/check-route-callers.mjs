@@ -60,6 +60,7 @@ import {
 	clientUsageIn,
 	collectClientUsage,
 	collectServerRoutes,
+	collectZeroUiApiExports,
 	extractNonJsApiReferences,
 	matchPrecision,
 	normalizeRoutePath,
@@ -429,6 +430,85 @@ function fail(message, ...details) {
 		);
 	}
 
+	// ── Самопроверка анти-потёмкинского AST-движка `collectZeroUiApiExports` (5 кейсов) ──
+	const runZeroUiApiSelfCheck = () => {
+		const checkCase = (label, files, expectedZeroNames) => {
+			const res = collectZeroUiApiExports({ readFileOverride: files, includeApiClients: true });
+			const got = res.zeroUiExports.map((e) => `${e.file}:${e.name}`).sort();
+			const exp = [...expectedZeroNames].sort();
+			if (JSON.stringify(got) !== JSON.stringify(exp)) {
+				fail(
+					`анти-потёмкинская самопроверка (${label}) разошлась с эталоном.`,
+					`ожидалось: ${JSON.stringify(exp)}`,
+					`получено:  ${JSON.stringify(got)}`,
+				);
+			}
+		};
+
+		// 1) Прямой вызов из живого смонтированного компонента -> 0 dead
+		checkCase(
+			"1. direct mounted UI caller",
+			{
+				"main.tsx": 'import { App } from "./App"; export const boot = () => App();',
+				"App.tsx": 'import { fetchPatientsApi } from "./services/patientsApi"; export function App() { return fetchPatientsApi(); }',
+				"services/patientsApi.ts": "export type PatientDto = { id: string }; export async function fetchPatientsApi() { return []; }",
+			},
+			[],
+		);
+
+		// 2) Вызов только из *.test.ts -> 1 dead
+		checkCase(
+			"2. test-only caller",
+			{
+				"main.tsx": 'import { App } from "./App"; export const boot = () => App();',
+				"App.tsx": "export function App() { return null; }",
+				"services/potemkinApi.ts": "export const fakeWrapper = () => fetch('/api/demo');",
+				"services/__tests__/potemkinApi.test.ts": 'import { fakeWrapper } from "../potemkinApi"; fakeWrapper();',
+			},
+			["services/potemkinApi.ts:fakeWrapper"],
+		);
+
+		// 3) Вызов только из несмонтированного .tsx-сироты -> 1 dead
+		checkCase(
+			"3. unmounted orphan .tsx caller",
+			{
+				"main.tsx": 'import { App } from "./App"; export const boot = () => App();',
+				"App.tsx": "export function App() { return null; }",
+				"components/OrphanPanel.tsx": 'import { orphanActionApi } from "../services/orphanApi"; export function OrphanPanel() { return orphanActionApi(); }',
+				"services/orphanApi.ts": "export async function orphanActionApi() { return true; }",
+			},
+			["services/orphanApi.ts:orphanActionApi"],
+		);
+
+		// 4) Вызов через barrel index.ts re-export и lazy import -> 0 dead
+		checkCase(
+			"4. barrel index.ts re-export + lazy mount",
+			{
+				"main.tsx": 'const LazyApp = () => import("./App"); export const boot = LazyApp;',
+				"App.tsx": 'import { fetchLiveFromBarrel } from "./services/barrel"; export function App() { return fetchLiveFromBarrel(); }',
+				"services/barrel/index.ts": 'export { fetchLive as fetchLiveFromBarrel } from "../realApi";',
+				"services/realApi.ts": "export async function fetchLive() { return 1; }",
+			},
+			[],
+		);
+
+		// 5) Транзитивный вызов через intra-file private helper из живой функции -> 0 dead
+		checkCase(
+			"5. intra-file private helper transitive chain",
+			{
+				"main.tsx": 'import { App } from "./App"; export const boot = () => App();',
+				"App.tsx": 'import { fetchStaffListApi } from "./services/authApi"; export function App() { return fetchStaffListApi(); }',
+				"services/authApi.ts": [
+					"export function isAuthStaffMember(v: unknown): boolean { return Boolean(v); }",
+					"function parseStaffListPayload(items: unknown[]) { return items.filter(isAuthStaffMember); }",
+					"export async function fetchStaffListApi() { return parseStaffListPayload([]); }",
+				].join("\n"),
+			},
+			[],
+		);
+	};
+	runZeroUiApiSelfCheck();
+
 	console.log(
 		"самопроверка: регистрация на не-`app` найдена, комментарий и словарь маршрутом не считаются,",
 	);
@@ -441,7 +521,7 @@ function fail(message, ...details) {
 	console.log(
 		"              ссылка href признана пользователем маршрута, сведение через подстановку",
 	);
-	console.log("              слабее точного");
+	console.log("              слабее точного, 5-case анти-потёмкинский AST-граф *Api.ts пройден");
 }
 
 /* ═══ РАЗБОР ДЕРЕВА ══════════════════════════════════════════════════════════ */
@@ -453,6 +533,9 @@ const topology = buildTopology({
 	calls: client.calls,
 	references: client.references,
 });
+const zeroUiApiStartedAt = Date.now();
+const zeroUiApiReport = collectZeroUiApiExports({ includeApiClients: true });
+const zeroUiApiDurationMs = Date.now() - zeroUiApiStartedAt;
 
 /*
  * НИЖНИЕ ГРАНИЦЫ НА САМ РАЗБОР. Одна опечатка в поиске — и гейт станет зелёным на
@@ -878,8 +961,64 @@ console.log(
 console.log(
 	`НЕИЗВЕСТНО (адрес собран вне вызова):    ${unresolvedProduction.length}`,
 );
+console.log(
+	`ZERO_UI_CALLER_API_EXPORTS (*Api*.ts):   ${zeroUiApiReport.zeroUiExports.length} из ${zeroUiApiReport.totalExports} (живых: ${zeroUiApiReport.liveDirectCount} прямых + ${zeroUiApiReport.liveTransitiveCount} транзитивных; ${zeroUiApiDurationMs} мс)`,
+);
 
 const MAX_MULTIPLE_IMPLEMENTATIONS = 289;
+const MAX_ZERO_UI_CALLER_API_EXPORTS = 50;
+
+/**
+ * Явный реестр доказанных V3/V4 серверных эндпоинтов без смонтированного V2-UI
+ * (Горизонт `future_horizon_api` по 05C §2 Класс C.2 — MTProto, Telegram Billing,
+ * v3b6 Financial Armor, v3b4 Currency, CIS Fiscal Codes, Sberbank Acquiring/POS, WABA/Bridges).
+ *
+ * ЖЁСТКОЕ ПРАВИЛО: сюда КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО дописывать активные V2-маршруты клиники!
+ * При запуске соответствующей волны V3/V4 эндпоинт обязан быть подключён 1:1 в боевой UI и вычеркнут.
+ */
+export const FUTURE_HORIZON_V3_ROUTES = new Set([
+	// Telegram MTProto personal account & SaaS billing (apps/api/src/routes/telegram/telegramAccount*.ts & telegramManagementRoutes.ts)
+	"GET /api/telegram/account/status",
+	"POST /api/telegram/account/disconnect",
+	"POST /api/telegram/account/request-qr",
+	"POST /api/telegram/account/confirm-qr",
+	"POST /api/telegram/account/request-code",
+	"POST /api/telegram/account/verify-code",
+	"POST /api/telegram/account/verify-2fa",
+	"GET /api/telegram/billing/plans",
+	"GET /api/telegram/billing/usage",
+	"POST /api/telegram/billing/change-plan",
+	// v3b6 Financial Armor (apps/api/src/routes/v3b6/financialArmorRoutes.ts)
+	"GET /api/accounting/adjustment-notes",
+	"POST /api/accounting/adjustment-notes",
+	"POST /api/cashbox/shifts/:param/handover-discrepancy",
+	"POST /api/cashbox/shifts/:param/acquiring-reconcile",
+	"GET /api/cashbox/shifts/:param/acquiring-reconciliations",
+	"PATCH /api/cashbox/acquiring-reconciliations/:param/items/:param/resolve",
+	// v3b4 Multi-Currency & Exchange Snapshots (apps/api/src/routes/v3b4/currencyRoutes.ts)
+	"GET /api/settings/clinic/currency",
+	"PUT /api/settings/clinic/currency",
+	"GET /api/currency/exchange-snapshots",
+	"POST /api/currency/exchange-snapshots",
+	"POST /api/currency/consolidate",
+	// CIS Fiscal Codes — UZ IKPU & RF KND 1151156 (apps/api/src/routes/documents/statutoryForms.ts)
+	"GET /api/documents/cis-fiscal-codes",
+	"PUT /api/documents/cis-fiscal-codes",
+	// Sberbank Acquiring & POS (apps/api/src/routes/sberbankRoutes/* & payments/sberWebhook/index.ts)
+	"POST /api/sberbank/pay",
+	"GET /api/sberbank/status/:param",
+	"POST /api/sberbank/cancel-or-reconcile",
+	"GET /api/payments/sberbank/pos/status/:param",
+	"POST /api/payments/sberbank/pos/transaction",
+	"POST /api/payments/sberbank/pos/void",
+	// WhatsApp WABA Cloud API & External Messenger Bridges (whatsappModules/*, communicationRoutes/messengerBridgeRoutes.ts, omnichannelBots/index.ts)
+	"GET /api/whatsapp/waba/status",
+	"POST /api/whatsapp/waba/connect",
+	"POST /api/whatsapp/templates/sync",
+	"GET /api/bots/:param/export-zip",
+	"POST /api/communications/bridges/:param/probe",
+	"POST /api/communications/bridges/:param/send",
+]);
 
 /*
  * ХРАПОВИК: поимённый список известного долга.
@@ -1007,12 +1146,62 @@ if (multipleImplementations.length > MAX_MULTIPLE_IMPLEMENTATIONS) {
 	);
 }
 
-if (newDead.length > 0 || multipleImplementations.length > MAX_MULTIPLE_IMPLEMENTATIONS) {
+if (zeroUiApiReport.zeroUiExports.length > 0) {
+	const byFile = new Map();
+	for (const entry of zeroUiApiReport.zeroUiExports) {
+		if (!byFile.has(entry.file)) byFile.set(entry.file, []);
+		byFile.get(entry.file).push(entry);
+	}
+	const sortedFiles = [...byFile.entries()].sort((a, b) => b[1].length - a[1].length);
+	console.log("");
+	console.log(
+		`─── НАХОДКА 3 (ROT-034): *Api.ts экспорты без смонтированного UI (${zeroUiApiReport.zeroUiExports.length} / лимит ${MAX_ZERO_UI_CALLER_API_EXPORTS}) ───`,
+	);
+	const shownFiles = printAll ? sortedFiles : sortedFiles.slice(0, 12);
+	for (const [file, entries] of shownFiles) {
+		const sample = entries
+			.slice(0, printAll ? entries.length : 5)
+			.map((e) => `${e.name}:${e.line}[${e.reason}]`)
+			.join(", ");
+		const extra = !printAll && entries.length > 5 ? ` …+${entries.length - 5}` : "";
+		console.log(`  ${String(entries.length).padStart(3)}  ${file}  (${sample}${extra})`);
+	}
+	if (!printAll && sortedFiles.length > shownFiles.length) {
+		console.log(`  … и ещё ${sortedFiles.length - shownFiles.length} файлов, полностью — с ключом --all`);
+	}
+}
+
+if (zeroUiApiReport.zeroUiExports.length > MAX_ZERO_UI_CALLER_API_EXPORTS) {
+	console.log("");
+	console.log(
+		`❌ ПОТЁМКИНСКИЕ *Api.ts ОБЁРТКИ СВЕРХ ЛИМИТА (${zeroUiApiReport.zeroUiExports.length} > ${MAX_ZERO_UI_CALLER_API_EXPORTS}, ROT-034 / H-57E-Gate)!`,
+	);
+	console.log(
+		"   БАН НА ПОДЛОГ (8bf / 8bq): запрещено гасить KNOWN_DEAD_ROUTES пустой функцией в *Api.ts с 0 вызовов в живом UI!",
+	);
+	console.log(
+		"   Подключите экспорт в смонтированный React-компонент (достижимый из main.tsx) либо удалите мёртвую обёртку и маршрут по 2FP.",
+	);
+	exitCode = 1;
+} else if (zeroUiApiReport.zeroUiExports.length < MAX_ZERO_UI_CALLER_API_EXPORTS) {
+	console.log(
+		`🎉 [ROT-034 ПРОГРЕСС] Потёмкинских *Api.ts экспортов стало меньше (${MAX_ZERO_UI_CALLER_API_EXPORTS} -> ${zeroUiApiReport.zeroUiExports.length}). Скрутите MAX_ZERO_UI_CALLER_API_EXPORTS вниз!`,
+	);
+}
+
+if (
+	newDead.length > 0 ||
+	multipleImplementations.length > MAX_MULTIPLE_IMPLEMENTATIONS ||
+	zeroUiApiReport.zeroUiExports.length > MAX_ZERO_UI_CALLER_API_EXPORTS
+) {
 	const summaryParts = [];
 	if (newDead.length > 0) summaryParts.push(`новых сирот без потребителя: ${newDead.length}`);
 	if (fixedDead.length > 0) summaryParts.push(`закрытых долгов к удалению из KNOWN_DEAD_ROUTES: ${fixedDead.length}`);
 	if (multipleImplementations.length > MAX_MULTIPLE_IMPLEMENTATIONS) {
 		summaryParts.push(`клиентских дублей сверх лимита (${multipleImplementations.length} > ${MAX_MULTIPLE_IMPLEMENTATIONS})`);
+	}
+	if (zeroUiApiReport.zeroUiExports.length > MAX_ZERO_UI_CALLER_API_EXPORTS) {
+		summaryParts.push(`потёмкинских *Api.ts экспортов без UI (${zeroUiApiReport.zeroUiExports.length} > ${MAX_ZERO_UI_CALLER_API_EXPORTS})`);
 	}
 	printFailureManifesto("ORPHAN_ROUTES", {
 		details: summaryParts.join("; "),
