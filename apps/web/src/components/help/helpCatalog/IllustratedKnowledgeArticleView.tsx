@@ -13,9 +13,8 @@
 
 import React, { useEffect, useState } from "react";
 import { AlertCircle, ArrowUpRight, Clock, Gamepad2, Sparkles } from "lucide-react";
-import { emitClinicEvent } from "../../../lib/clinicEventBus";
-import { safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
 import { navigateClinicHash } from "../../../router/hashRouteBus";
+import { launchCopilotWithContext } from "../../../store/copilotStore";
 import { DenteBadge, DenteButton } from "../../ui";
 import { AnnotatedScreenIllustration } from "../illustrations/AnnotatedScreenIllustration";
 import type { KnowledgeArticle } from "../knowledgeArticlesData";
@@ -58,94 +57,17 @@ export const IllustratedKnowledgeArticleView: React.FC<IllustratedKnowledgeArtic
 			onAskAssistant(article.assistantPrompt, article);
 			return;
 		}
-		const cleanedPrompt = article.assistantPrompt.trim();
-		safeLocalStorageSetItem("dente_copilot_draft_text", cleanedPrompt);
-
-		if (
-			typeof document === "undefined" ||
-			typeof window === "undefined" ||
-			typeof MutationObserver === "undefined"
-		) {
-			onNavigateComplete?.();
-			emitClinicEvent("copilot:open", { tab: "dialog", prompt: cleanedPrompt });
-			emitClinicEvent("copilot:fill-input", { prompt: cleanedPrompt });
-			return;
-		}
-
-		// D5 fix: wait for lazy DentaAssistantDrawer chunk mount (may take >2s on cold load/HDD)
-		// and re-apply prompt only if input is still empty after mount-time resetDraft().
-		const COPILOT_INPUT_SELECTOR =
-			'input.copilot-text-input, input[aria-label="Запрос ассистенту"], textarea';
-
-		const isCopilotMounted = (): boolean => {
-			if (!document.body.classList.contains("copilot-studio-open")) return false;
-			const root = document.querySelector('[data-testid="chairside-copilot-studio-root"]');
-			return Boolean(root?.querySelector(COPILOT_INPUT_SELECTOR));
-		};
-
-		const hasCopilotInputValue = (): boolean => {
-			const root = document.querySelector('[data-testid="chairside-copilot-studio-root"]');
-			if (!root) return false;
-			const field = root.querySelector<HTMLInputElement | HTMLTextAreaElement>(COPILOT_INPUT_SELECTOR);
-			return Boolean(field && field.value.trim().length > 0);
-		};
-
-		const dispatchFilled = () => {
-			window.requestAnimationFrame(() => {
-				if (document.body.classList.contains("copilot-studio-open")) {
-					emitClinicEvent("copilot:fill-input", { prompt: cleanedPrompt });
-				}
-			});
-			window.setTimeout(() => {
-				if (document.body.classList.contains("copilot-studio-open") && !hasCopilotInputValue()) {
-					emitClinicEvent("copilot:fill-input", { prompt: cleanedPrompt });
-				}
-			}, 180);
-			window.setTimeout(() => {
-				if (document.body.classList.contains("copilot-studio-open") && !hasCopilotInputValue()) {
-					emitClinicEvent("copilot:fill-input", { prompt: cleanedPrompt });
-				}
-			}, 480);
-		};
-
-		const alreadyMounted = isCopilotMounted();
-		let settled = false;
-		let safetyTimer = 0;
-		const observer = alreadyMounted
-			? null
-			: new MutationObserver(() => {
-					if (isCopilotMounted() && !settled) {
-						settled = true;
-						observer?.disconnect();
-						window.clearTimeout(safetyTimer);
-						dispatchFilled();
-					}
-			  });
-
-		if (observer) {
-			observer.observe(document.body, {
-				attributes: true,
-				attributeFilter: ["class"],
-				childList: true,
-				subtree: true,
-			});
-			safetyTimer = window.setTimeout(() => {
-				if (!settled) {
-					settled = true;
-					observer.disconnect();
-					if (document.body.classList.contains("copilot-studio-open") && !hasCopilotInputValue()) {
-						dispatchFilled();
-					}
-				}
-			}, 10000);
-		}
-
 		onNavigateComplete?.();
-		emitClinicEvent("copilot:open", { tab: "dialog", prompt: cleanedPrompt });
-
-		if (alreadyMounted) {
-			dispatchFilled();
-		}
+		launchCopilotWithContext({
+			prompt: article.assistantPrompt,
+			sourceView: article.targetView,
+			focusedEntity: {
+				kind: "knowledge_article",
+				id: article.id,
+				label: article.title,
+				summary: article.summary,
+			},
+		});
 	};
 
 	return (

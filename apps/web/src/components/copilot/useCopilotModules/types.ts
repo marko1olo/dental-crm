@@ -1,4 +1,5 @@
 import type React from "react";
+import type { CopilotFocusedEntity } from "../../../store/copilotStoreTypes";
 import type {
 	ConfirmUiMessage,
 	CopilotNudge,
@@ -66,6 +67,7 @@ export interface CopilotContext {
 		readonly activeStudyUid?: string | undefined;
 		readonly lastUiError?: string | undefined;
 	} | null | undefined;
+	focusedEntity?: CopilotFocusedEntity | null | undefined;
 }
 
 export interface Form043Note {

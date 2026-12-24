@@ -432,6 +432,14 @@ ${MULTIMODAL_STUDY_INTERPRETATION_DIRECTIVE}
 			uiLines.push(`Открытая модалка/студия на экране: ${snapParts.join(", ")}.`);
 		}
 	}
+	if (uiCtx?.focusedEntity) {
+		const fe = uiCtx.focusedEntity;
+		const idPart = fe.id ? ` (id=${fe.id.slice(0, 120)})` : "";
+		const summaryPart = fe.summary ? ` | ${fe.summary.slice(0, 300)}` : "";
+		uiLines.push(
+			`Фокус пользователя на экране: ${fe.kind.slice(0, 48)}${idPart} — ${fe.label.slice(0, 240)}${summaryPart}.`,
+		);
+	}
 	const screenContextSection = uiLines.length > 0 ? `\n${uiLines.join("\n")}` : "";
 
 	const dynamicContext = `=== ПРОФИЛЬ СРЕДЫ ВЫПОЛНЕНИЯ ===

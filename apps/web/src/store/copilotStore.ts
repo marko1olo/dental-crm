@@ -10,8 +10,17 @@ import { logger } from "../utils/logger";
 import { showToast } from "../components/GlobalToast";
 import {
 	safeLocalStorageGetJson,
+	safeLocalStorageSetItem,
 	safeLocalStorageSetJson,
 } from "../lib/safeLocalStorage";
+import { emitClinicEvent } from "../lib/clinicEventBus";
+import { useAppStore } from "./appStore";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { hasClinicalAuthToken } from "../lib/denteRequestHeaders";
 import { isDemoShowcaseMode } from "../lib/demoMode";
 import {
@@ -40,6 +49,21 @@ import {
 
 export { DEFAULT_SETTINGS, detectRuntimeEnvironment, getInitialCopilotState, sanitizeSettingsForLocalStorage };
 
+function resolveCopilotClinicTimezone(): string {
+	const rawTz = useAppStore.getState().dashboard?.clinicSettings?.profile?.timezone;
+	return typeof rawTz === "string" && isValidIanaTimeZone(rawTz)
+		? rawTz.trim()
+		: DEFAULT_CLINIC_TIMEZONE;
+}
+
+export function formatCopilotClinicTime(
+	instant: Date | string | number = new Date(),
+): string {
+	const parsed = instant instanceof Date ? instant : new Date(instant);
+	const validInstant = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+	return formatInClinicTz(validInstant, resolveCopilotClinicTimezone(), "HH:mm");
+}
+
 export function syncCopilotStreamThread(params: {
 	resolvedServerSessionId: string;
 	activeThreadId: string;
@@ -50,6 +74,7 @@ export function syncCopilotStreamThread(params: {
 	cleanUuid: string | null | undefined;
 }): string {
 	const { resolvedServerSessionId, activeThreadId, patientName, query, timestamp, cleanUuid } = params;
+	const cleanPatientName = typeof patientName === "string" ? patientName.trim() : "";
 	if (resolvedServerSessionId && resolvedServerSessionId !== activeThreadId) {
 		useCopilotStore.setState((state) => {
 			const exists = state.threads.some((t) => t.id === resolvedServerSessionId);
@@ -61,7 +86,7 @@ export function syncCopilotStreamThread(params: {
 							title: query.slice(0, 60) || "Клинический диалог",
 							updatedAt: timestamp,
 							createdAt: new Date().toISOString(),
-							patientName: patientName || "Пациент",
+							patientName: cleanPatientName,
 							...(cleanUuid ? { patientId: cleanUuid } : {}),
 							messageCount: 0,
 						},
@@ -73,7 +98,7 @@ export function syncCopilotStreamThread(params: {
 	}
 	if (!resolvedServerSessionId && !isDemoShowcaseMode()) {
 		return useCopilotStore.getState().createThread(
-			patientName || "Новый пациент",
+			cleanPatientName,
 			query.slice(0, 60) || "Клинический диалог",
 			cleanUuid ?? undefined,
 		);
@@ -89,8 +114,41 @@ import type {
 	CopilotMessage,
 	CopilotUnconfirmedDraft,
 	CopilotUndoBatchRecord,
+	CopilotFocusedEntity,
+	CopilotPendingLaunchPrompt,
 	CopilotStoreState,
 } from "./copilotStoreTypes";
+
+export function launchCopilotWithContext(params: {
+	readonly prompt: string;
+	readonly focusedEntity?: CopilotFocusedEntity | null | undefined;
+	readonly sourceView?: string | null | undefined;
+	readonly autoSend?: boolean | undefined;
+}): void {
+	const cleanedPrompt = params.prompt.trim();
+	if (!cleanedPrompt) return;
+	const normalizedEntity: CopilotFocusedEntity | null | undefined =
+		params.focusedEntity === undefined
+			? undefined
+			: params.focusedEntity === null
+				? null
+				: {
+						...params.focusedEntity,
+						...(params.focusedEntity.sourceView !== undefined
+							? { sourceView: params.focusedEntity.sourceView }
+							: params.sourceView !== undefined
+								? { sourceView: params.sourceView }
+								: {}),
+					};
+	const launchPayload: CopilotPendingLaunchPrompt = {
+		prompt: cleanedPrompt,
+		...(normalizedEntity !== undefined ? { focusedEntity: normalizedEntity } : {}),
+		...(params.sourceView !== undefined ? { sourceView: params.sourceView } : {}),
+		...(params.autoSend !== undefined ? { autoSend: params.autoSend } : {}),
+	};
+	useCopilotStore.getState().requestCopilotLaunch(launchPayload);
+	emitClinicEvent("copilot:open", { tab: "dialog", prompt: cleanedPrompt });
+}
 
 const initialState = getInitialCopilotState();
 let copilotAuthEpoch = 0;
@@ -98,11 +156,7 @@ let crossDeviceSyncEngine: CopilotCrossDeviceSyncEngine | null = null;
 
 function applyProjectionToStore(sessionId: string, projection: SessionProjection): void {
 	useCopilotStore.setState((state) => {
-		const nowTime = new Date().toLocaleTimeString("ru-RU", {
-			hour: "2-digit",
-			minute: "2-digit",
-			hour12: false,
-		});
+		const nowTime = formatCopilotClinicTime();
 		const stepsByRunId = new Map<string, CopilotLiveStep[]>();
 		const callIdxByRunAndCallId = new Map<string, number>();
 		for (const m of projection.messages) {
@@ -189,11 +243,7 @@ function applyProjectionToStore(sessionId: string, projection: SessionProjection
 					role: m.role === "assistant" ? "assistant" : "user",
 					text: m.content,
 					createdAt: m.createdAtIso,
-					timestamp: new Date(m.createdAtIso).toLocaleTimeString("ru-RU", {
-						hour: "2-digit",
-						minute: "2-digit",
-						hour12: false,
-					}),
+					timestamp: formatCopilotClinicTime(m.createdAtIso),
 					...(runSteps && runSteps.length > 0 ? { executedSteps: runSteps } : {}),
 					...(resolvedSummary ? { turnSummary: resolvedSummary } : {}),
 					seq: m.seq,
@@ -296,6 +346,8 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 	telemetry: initialState.telemetry,
 	undoBatches: [],
 	unconfirmedDraft: null,
+	focusedEntity: null,
+	pendingLaunchPrompt: null,
 
 	setUnconfirmedDraft: (draft) => { set({ unconfirmedDraft: draft }); },
 	savePendingDictationDraft: (patch) => {
@@ -342,7 +394,12 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 	updateTelemetry: (patch) => { set((state) => ({ telemetry: { ...state.telemetry, ...patch } })); },
 
 	addMemoryFact: (category, fact) => {
-		const newFact: AiMemoryFact = { id: `mem-${Date.now()}`, category, fact: fact.trim(), createdAt: new Date().toISOString().slice(0, 10) };
+		const newFact: AiMemoryFact = {
+			id: `mem-${Date.now()}`,
+			category,
+			fact: fact.trim(),
+			createdAt: getClinicTodayYmd(resolveCopilotClinicTimezone()),
+		};
 		set((state) => {
 			const next = [newFact, ...state.memoryFacts];
 			safeLocalStorageSetJson("dente_copilot_memory", next);
@@ -397,9 +454,9 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 		});
 	},
 
-	createThread: (patientName = "Новый пациент", title = "Новый клинический диалог", patientId?: string) => {
+	createThread: (patientName = "", title = "Новый клинический диалог", patientId?: string) => {
 		const newId = generateSessionUuid();
-		const nowTime = new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", hour12: false });
+		const nowTime = formatCopilotClinicTime();
 		const hlcTs = nextCopilotHlcTs();
 		const deviceId = getCopilotDeviceId();
 		const runtimeMode = normalizeLegacyRuntimeMode(get().settings.runtimeMode);
@@ -601,7 +658,7 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 	setThreadSearchQuery: (query) => set({ threadSearchQuery: query }),
 
 	saveThreadMessages: (threadId, messages) => {
-		const nowTime = new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", hour12: false });
+		const nowTime = formatCopilotClinicTime();
 		set((state) => {
 			const nextMessages = { ...state.threadMessages, [threadId]: messages };
 			safeLocalStorageSetJson("dente_copilot_thread_messages", nextMessages);
@@ -750,8 +807,8 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 							"",
 						timestamp:
 							typeof rawCreatedAt === "string" && rawCreatedAt
-								? new Date(rawCreatedAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", hour12: false })
-								: "10:00",
+								? formatCopilotClinicTime(rawCreatedAt)
+								: "",
 						toolCalls: rawToolCalls,
 						...(typeof rawSeq === "number" ? { seq: rawSeq } : {}),
 						...(typeof rawDeviceId === "string" && rawDeviceId ? { deviceId: rawDeviceId } : {}),
@@ -843,6 +900,8 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 			activeDiff: null,
 			undoBatches: [],
 			unconfirmedDraft: null,
+			focusedEntity: null,
+			pendingLaunchPrompt: null,
 		});
 	},
 
@@ -850,7 +909,7 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 		const newLog: ToolExecutionLog = {
 			...log,
 			id: `log-${Date.now()}`,
-			timestamp: new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", hour12: false }),
+			timestamp: formatCopilotClinicTime(),
 		};
 		set((state) => ({ toolExecutionLogs: [newLog, ...state.toolExecutionLogs.slice(0, 49)] }));
 	},
@@ -931,6 +990,41 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 					: b,
 			),
 		}));
+	},
+	setFocusedEntity: (entity) => set({ focusedEntity: entity }),
+	requestCopilotLaunch: (launch) => {
+		const cleanedPrompt = launch.prompt.trim();
+		if (!cleanedPrompt) return;
+		const normalizedEntity: CopilotFocusedEntity | null | undefined =
+			launch.focusedEntity === undefined
+				? undefined
+				: launch.focusedEntity === null
+					? null
+					: {
+							...launch.focusedEntity,
+							...(launch.focusedEntity.sourceView !== undefined
+								? { sourceView: launch.focusedEntity.sourceView }
+								: launch.sourceView !== undefined
+									? { sourceView: launch.sourceView }
+									: {}),
+						};
+		const normalized: CopilotPendingLaunchPrompt = {
+			prompt: cleanedPrompt,
+			...(normalizedEntity !== undefined ? { focusedEntity: normalizedEntity } : {}),
+			...(launch.sourceView !== undefined ? { sourceView: launch.sourceView } : {}),
+			...(launch.autoSend !== undefined ? { autoSend: launch.autoSend } : {}),
+		};
+		safeLocalStorageSetItem("dente_copilot_draft_text", cleanedPrompt);
+		set((state) => ({
+			pendingLaunchPrompt: normalized,
+			focusedEntity: normalizedEntity !== undefined ? normalizedEntity : state.focusedEntity,
+		}));
+	},
+	consumePendingCopilotLaunch: () => {
+		const current = get().pendingLaunchPrompt;
+		if (!current) return null;
+		set({ pendingLaunchPrompt: null });
+		return current;
 	},
 }));
 

@@ -277,6 +277,7 @@ function buildFullAgentUiContextPayload(uiContext: ReturnType<typeof getCurrentC
 		...(uiContext.diagnosesByTooth ? { diagnosesByTooth: uiContext.diagnosesByTooth } : {}),
 		...(uiContext.selectedTeeth?.length ? { selectedTeeth: uiContext.selectedTeeth } : {}),
 		...(uiContext.clinicalEmkContext ? { clinicalEmkContext: uiContext.clinicalEmkContext } : {}),
+		...(uiContext.focusedEntity ? { focusedEntity: uiContext.focusedEntity } : {}),
 	};
 }
 

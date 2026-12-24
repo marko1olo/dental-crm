@@ -3,14 +3,14 @@
  * AnalyserNode / RMS visualizer, and composer row with single Primary CTA.
  */
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { Mic, MicOff, Send, Sparkles } from "lucide-react";
 import type { AudioStreamManager } from "../../audio/AudioStreamManager";
 import { CanvasWaveform } from "../../audio/CanvasWaveform";
 import type { SpeechGatewayHealthSummary } from "../../../hooks/useUnifiedDictation";
 import type { UnifiedAudioMode } from "../../../services/voice/UnifiedAudioClient";
 import type { CopilotChatMessage } from "./copilotStudioHelpers";
-import { DenteButton, DenteInput } from "../../ui/index.js";
+import { DenteButton, DenteTextarea } from "../../ui/index.js";
 
 export interface CopilotVoiceDockProps {
   messages: CopilotChatMessage[];
@@ -52,6 +52,28 @@ export const CopilotVoiceDock: React.FC<CopilotVoiceDockProps> = ({
     : "Голосовой ввод (диктовка готова)";
 
   const isSendPrimary = !hasPendingConfirmation || inputText.trim().length > 0;
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    const syncHeight = () => {
+      el.style.height = "auto";
+      const maxHeightPx = 144;
+      const minHeightPx = inputText.length > 56 ? 60 : 44;
+      const measured = el.scrollHeight > 0 ? el.scrollHeight + 2 : minHeightPx;
+      el.style.height = `${Math.max(minHeightPx, Math.min(measured, maxHeightPx))}px`;
+    };
+    syncHeight();
+    const rafId = typeof window !== "undefined" ? window.requestAnimationFrame(syncHeight) : 0;
+    const observer =
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(syncHeight) : null;
+    observer?.observe(el);
+    return () => {
+      if (rafId && typeof window !== "undefined") window.cancelAnimationFrame(rafId);
+      observer?.disconnect();
+    };
+  }, [inputText]);
 
   return (
     <>
@@ -127,7 +149,7 @@ export const CopilotVoiceDock: React.FC<CopilotVoiceDockProps> = ({
           "border-t border-[var(--line)] bg-[var(--paper)] shrink-0 space-y-1.5",
         ].join(" ")}
       >
-        <div className="copilot-input-row flex items-center gap-2">
+        <div className="copilot-input-row flex items-end gap-2">
           <DenteButton
             type="button"
             variant={isListening ? "destructive" : "secondary"}
@@ -157,12 +179,13 @@ export const CopilotVoiceDock: React.FC<CopilotVoiceDockProps> = ({
             ) : null}
           </DenteButton>
 
-          <DenteInput
-            type="text"
+          <DenteTextarea
+            ref={textareaRef}
+            rows={inputText.length > 56 ? 2 : 1}
             value={inputText}
             onChange={(e) => onInputChange(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 onSendMessage();
               }
@@ -170,7 +193,7 @@ export const CopilotVoiceDock: React.FC<CopilotVoiceDockProps> = ({
             placeholder="Запрос или голос"
             aria-label="Запрос ассистенту"
             containerClassName="flex-1 min-w-0"
-            className="copilot-text-input h-11 min-h-[44px] rounded-xl text-xs"
+            className="copilot-text-input min-h-[44px] max-h-[144px] py-2.5 px-3.5 rounded-xl text-xs leading-relaxed resize-none overflow-y-auto"
           />
 
           <DenteButton
@@ -180,14 +203,14 @@ export const CopilotVoiceDock: React.FC<CopilotVoiceDockProps> = ({
             onClick={() => onSendMessage()}
             className={
               isSendPrimary
-                ? "dente-btn-primary copilot-send-btn h-9 px-3.5 max-md:h-11 max-md:min-h-[44px] max-md:px-3.5 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white border border-transparent shrink-0"
-                : "copilot-send-btn copilot-send-btn--secondary h-9 px-3.5 max-md:h-11 max-md:min-h-[44px] max-md:px-3.5 shrink-0"
+                ? "dente-btn-primary copilot-send-btn h-9 px-3.5 max-md:h-12 max-md:min-h-[48px] max-md:w-12 max-md:min-w-[48px] max-md:px-0 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white border border-transparent shrink-0"
+                : "copilot-send-btn copilot-send-btn--secondary h-9 px-3.5 max-md:h-12 max-md:min-h-[48px] max-md:w-12 max-md:min-w-[48px] max-md:px-0 shrink-0"
             }
             data-testid="assistant-send-btn"
             aria-label="Отправить запрос"
-            leftIcon={<Send size={15} className={isSendPrimary ? "text-white shrink-0" : "shrink-0"} />}
+            leftIcon={<Send size={16} className={isSendPrimary ? "text-white shrink-0" : "shrink-0"} />}
           >
-            Отправить
+            <span className="max-md:hidden">Отправить</span>
           </DenteButton>
         </div>
       </div>

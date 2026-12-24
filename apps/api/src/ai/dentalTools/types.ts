@@ -36,6 +36,13 @@ export interface CopilotActiveSurfaceSnapshot {
 	lastUiError?: string | undefined;
 }
 
+export interface CopilotFocusedEntityContext {
+	kind: string;
+	id?: string | null | undefined;
+	label: string;
+	summary?: string | null | undefined;
+}
+
 export interface CopilotScreenContext {
 	view?: string | undefined;
 	viewLabel?: string | undefined;
@@ -59,6 +66,7 @@ export interface CopilotScreenContext {
 		treatmentPlan?: string | undefined;
 		recommendations?: string | undefined;
 	} | undefined;
+	focusedEntity?: CopilotFocusedEntityContext | null | undefined;
 }
 
 export interface DentalToolContext {

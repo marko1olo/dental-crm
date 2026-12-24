@@ -58,6 +58,7 @@ import { useTreatmentPlansHydration } from "./treatmentPlans/useTreatmentPlansHy
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
+import { CopilotContextActionButton } from "../../copilot/CopilotContextActionButton";
 import { copyToClinicClipboard } from "../../ui/CopyableValue";
 
 // Re-export constants and types for complete backward compatibility
@@ -398,6 +399,23 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 
 							{/* Единая спокойная панель действий (uniform ghost + secondary для основных переходов) */}
 							<div className="flex items-center justify-end gap-1 sm:gap-1.5 shrink-0">
+								<CopilotContextActionButton
+									variant="secondary"
+									size="sm"
+									label="Разобрать план"
+									shortLabel="Ассистент"
+									iconOnlyOnMobile
+									title="Помощь ассистента со структурой плана лечения и объяснением этапов"
+									prompt={`Помоги структурировать план лечения «${displayPlanTitle}» (${displayTotalRub.toLocaleString("ru-RU")} ₽, позиций: ${effectiveItems.length})${patient?.fullName ? ` для пациента ${patient.fullName}` : ""} и подготовить понятное объяснение этапов для пациента.`}
+									sourceView="pipeline"
+									focusedEntity={{
+										kind: "treatment_plan",
+										id: activePlan?.id ?? selectedPlanId ?? effectivePatientId ?? null,
+										label: displayPlanTitle,
+										summary: `Тариф: ${selectedTier}, сумма: ${displayTotalRub.toLocaleString("ru-RU")} ₽, позиций: ${effectiveItems.length}`,
+									}}
+									data-testid="btn-treatment-plan-ask-copilot"
+								/>
 
 								<DenteButton
 									type="button"

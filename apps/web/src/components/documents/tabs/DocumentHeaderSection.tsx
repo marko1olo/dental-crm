@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { FileText, Layers, MoreHorizontal, PenTool, Printer, Stethoscope, UserRound } from "lucide-react";
 import { formatShortDate } from "../../../AppHelpers";
 import { DenteButton, DentePopover } from "../../ui/index.js";
+import { CopilotContextActionButton } from "../../copilot/CopilotContextActionButton";
 import type { DocumentHeaderSectionProps } from "./header/documentHeaderTypes";
 import { handlePrintBlankContract } from "./header/printBlankHelper";
 import { SCENARIO_ITEMS } from "../roleScenarios/scenarioData";
@@ -103,6 +104,27 @@ export const DocumentHeaderSection: React.FC<DocumentHeaderSectionProps> = React
 					>
 						Открыть последний
 					</DenteButton>
+					<CopilotContextActionButton
+						variant="secondary"
+						size="sm"
+						label="Подобрать бланки"
+						shortLabel="Ассистент"
+						iconOnlyOnMobile
+						title="Спросить ассистента, какие документы оформить пациенту"
+						prompt={
+							activePatient?.fullName
+								? `Подскажи, какие документы нужно оформить и подписать пациенту ${activePatient.fullName} перед приёмом (выдано: ${patientIssuedDocsCount}, черновиков: ${patientDraftDocsCount}).`
+								: `Подскажи, какие документы нужно оформить и подписать пациенту перед приёмом (выдано в реестре: ${patientIssuedDocsCount}, черновиков: ${patientDraftDocsCount}).`
+						}
+						sourceView="documents"
+						focusedEntity={{
+							kind: "document",
+							id: activePatient?.id ?? null,
+							label: activePatient?.fullName ? `Документы: ${activePatient.fullName}` : "Реестр документов",
+							summary: `Выдано: ${patientIssuedDocsCount}, черновиков: ${patientDraftDocsCount}`,
+						}}
+						data-testid="btn-documents-ask-copilot"
+					/>
 					<DentePopover
 						open={isIntakeMoreOpen}
 						onOpenChange={setIsIntakeMoreOpen}

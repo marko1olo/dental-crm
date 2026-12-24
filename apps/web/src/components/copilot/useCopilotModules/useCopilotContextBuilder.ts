@@ -4,6 +4,14 @@ import { useVisitStore } from "../../../store/visitStore";
 import { getCurrentCopilotUiContext } from "../contextSync/contextStoreReader";
 import type { CopilotContext, CopilotNudge } from "./types";
 
+const ICD10_CODE_RE = /\b([A-Z]\d{2}(?:\.\d{1,2})?)\b/i;
+
+export function extractIcd10Code(diagnosis?: string | null): string | undefined {
+	if (!diagnosis || typeof diagnosis !== "string") return undefined;
+	const match = ICD10_CODE_RE.exec(diagnosis);
+	return match?.[1] ? match[1].toUpperCase() : undefined;
+}
+
 interface UseCopilotContextBuilderParams {
 	setNudges: React.Dispatch<React.SetStateAction<CopilotNudge[]>>;
 }
@@ -94,11 +102,16 @@ export function useCopilotContextBuilder({
 
 	const buildClinicalContext = useCallback((): CopilotContext => {
 		const uiCtx = getCurrentCopilotUiContext();
-		const resolvedTooth = activeTooth ?? uiCtx.activeTooth ?? null;
+		const liveApp = useAppStore.getState();
+		const liveVisit = useVisitStore.getState();
+		const resolvedTooth = activeTooth ?? liveApp.activeTooth ?? uiCtx.activeTooth ?? null;
 		const toothCode = resolvedTooth ? String(resolvedTooth) : undefined;
 		const diagnosis =
-			(toothCode ? visitAiDiagnosesByCode?.[toothCode] ?? uiCtx.diagnosesByTooth?.[toothCode] : undefined) ??
-			uiCtx.clinicalEmkContext?.diagnosis;
+			(toothCode
+				? visitAiDiagnosesByCode?.[toothCode] ??
+					liveVisit.visitAiDiagnosesByCode?.[toothCode] ??
+					uiCtx.diagnosesByTooth?.[toothCode]
+				: undefined) ?? uiCtx.clinicalEmkContext?.diagnosis;
 		const surfaceSnapshot = activeSurfaceSnapshot ?? uiCtx.activeSurfaceSnapshot;
 		return {
 			view: uiCtx.view,
@@ -111,11 +124,8 @@ export function useCopilotContextBuilder({
 			diagnosis,
 			complaint: uiCtx.clinicalEmkContext?.complaints,
 			allergies: uiCtx.allergies,
-			icd10: diagnosis?.includes("K04")
-				? "K04.0"
-				: diagnosis?.includes("K02")
-					? "K02.1"
-					: undefined,
+			icd10: extractIcd10Code(diagnosis),
+			...(uiCtx.focusedEntity ? { focusedEntity: uiCtx.focusedEntity } : {}),
 			...(uiCtx.toothFormula ? { toothFormula: uiCtx.toothFormula } : {}),
 			...(uiCtx.diagnosesByTooth ? { diagnosesByTooth: uiCtx.diagnosesByTooth } : {}),
 			...(uiCtx.todayScheduleSummary ? { todayScheduleSummary: uiCtx.todayScheduleSummary } : {}),

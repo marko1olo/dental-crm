@@ -8,6 +8,7 @@ import {
 	Search,
 } from "lucide-react";
 import { DenteButton, DenteInput, DenteSelect } from "../../ui/index.js";
+import { CopilotContextActionButton } from "../../copilot/CopilotContextActionButton";
 import type { LabOrdersFilterBarProps } from "./types";
 
 export function LabOrdersFilterBar({
@@ -136,8 +137,26 @@ export function LabOrdersFilterBar({
 				</div>
 			</div>
 
-			{/* Right: Actions (Прейскурант, Обновить, Новый наряд) */}
+			{/* Right: Actions (Ассистент, Канбан-хаб, Прейскурант, Обновить, Новый наряд) */}
 			<div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap shrink-0 max-w-full">
+				<CopilotContextActionButton
+					variant="secondary"
+					size="md"
+					label="Проверить наряды"
+					shortLabel="Ассистент"
+					iconOnlyOnMobile
+					title="Спросить ассистента по активным и просроченным нарядам лаборатории"
+					prompt={`Проверь активные наряды лаборатории (всего: ${metrics.total}, в работе: ${metrics.inProgress}, готовы: ${metrics.ready}, просрочено: ${metrics.overdue}), выдели риски просрочки и подготовь список действий.`}
+					sourceView="lab"
+					focusedEntity={{
+						kind: "lab_order",
+						id: statusFilter !== "all" ? statusFilter : null,
+						label: "Наряды лаборатории",
+						summary: `Всего: ${metrics.total}, в работе: ${metrics.inProgress}, готовы: ${metrics.ready}, просрочено: ${metrics.overdue}`,
+					}}
+					data-testid="btn-lab-ask-copilot"
+				/>
+
 				{onOpenHubModal && (
 					<DenteButton
 						type="button"

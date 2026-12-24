@@ -257,6 +257,10 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
     setInputText(prompt);
     baseDraftRef.current = prompt;
   }, []);
+  const handleAutoSendRef = useRef<((prompt: string) => void) | null>(null);
+  const handleAutoSend = useCallback((prompt: string) => {
+    handleAutoSendRef.current?.(prompt);
+  }, []);
 
   useCopilotStudioLifecycle({
     isOpen,
@@ -271,6 +275,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
     hydrateSession,
     setAndTrackMessages,
     onPromptFill: handlePromptFill,
+    onAutoSend: handleAutoSend,
     onClose: handleClose,
   });
 
@@ -573,6 +578,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
           ...(ctxSnapshot.diagnosesByTooth ? { diagnosesByTooth: ctxSnapshot.diagnosesByTooth } : {}),
           ...(ctxSnapshot.selectedTeeth?.length ? { selectedTeeth: ctxSnapshot.selectedTeeth } : {}),
           ...(ctxSnapshot.clinicalEmkContext ? { clinicalEmkContext: ctxSnapshot.clinicalEmkContext } : {}),
+          ...(ctxSnapshot.focusedEntity ? { focusedEntity: ctxSnapshot.focusedEntity } : {}),
         },
         modelRoutingMode: settings.modelRoutingMode,
         byokProvider: settings.byokProvider,
@@ -690,6 +696,9 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
       );
     }
     saveThreadMessages(sseState.resolvedServerSessionId || threadKey, latestMessagesRef.current);
+  };
+  handleAutoSendRef.current = (promptToSend: string) => {
+    void handleSendMessage(promptToSend);
   };
 
   const handleApplyPrimaryAction = useCallback(

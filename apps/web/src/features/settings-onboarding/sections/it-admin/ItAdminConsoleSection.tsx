@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Activity, Blocks, GitBranch, KeyRound, Stethoscope } from "lucide-react";
 import { DenteCard, DenteSegmented } from "../../../../components/ui";
+import { CopilotContextActionButton } from "../../../../components/copilot/CopilotContextActionButton";
 import { SettingsAuditHistoryPanel } from "../../shell/SettingsAuditHistoryPanel";
 import type {
 	SettingsBranchOption,
@@ -51,6 +52,25 @@ export const ItAdminConsoleSection: React.FC<ItAdminConsoleSectionProps> = ({
 			<DenteCard
 				title="Инженерная консоль администратора"
 				subtitle="Крипто-сейф интеграций, клонирование конфигурации филиалов, очереди и системная диагностика"
+				headerActions={
+					<CopilotContextActionButton
+						variant="secondary"
+						size="sm"
+						label="Проверить систему"
+						shortLabel="Ассистент"
+						iconOnlyOnMobile
+						title="Спросить ассистента по очередям, сети и резервным копиям"
+						prompt={`Проанализируй состояние очередей, сети и резервных копий (филиалов: ${branches.length}, активный раздел консоли: ${activeTab}) и подскажи, что требует внимания.`}
+						sourceView="settings"
+						focusedEntity={{
+							kind: "it_ops",
+							id: activeTab,
+							label: "Инженерная консоль администратора",
+							summary: `Вкладка: ${activeTab}, филиалов: ${branches.length}, записей аудита: ${auditEntries.length}`,
+						}}
+						data-testid="btn-it-admin-ask-copilot"
+					/>
+				}
 			>
 				<div className="max-w-full">
 					<DenteSegmented

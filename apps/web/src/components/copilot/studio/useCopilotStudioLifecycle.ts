@@ -7,11 +7,32 @@ import { useEffect } from "react";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
-import { detectRuntimeEnvironment, type CopilotRuntimeEnvironment } from "../../../store/copilotStore";
+import {
+  detectRuntimeEnvironment,
+  useCopilotStore,
+  type CopilotRuntimeEnvironment,
+} from "../../../store/copilotStore";
 import { SHOWCASE_INITIAL_MESSAGES } from "../../../store/copilotShowcaseData";
 import { parseChatMsgs, type CopilotChatMessage } from "./copilotStudioHelpers";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
 import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../../hooks/useOverlayEscapeStack";
+
+export function consumePendingLaunchOnOpen(params: {
+  readonly isOpen: boolean;
+  readonly onPromptFill: (prompt: string) => void;
+  readonly onAutoSend?: ((prompt: string) => void) | undefined;
+}): boolean {
+  if (!params.isOpen) return false;
+  const consumed = useCopilotStore.getState().consumePendingCopilotLaunch();
+  const cleaned = consumed?.prompt?.trim();
+  if (!cleaned) return false;
+  params.onPromptFill(cleaned);
+  safeLocalStorageSetItem("dente_copilot_draft_text", cleaned);
+  if (consumed?.autoSend && params.onAutoSend) {
+    params.onAutoSend(cleaned);
+  }
+  return true;
+}
 
 export function useCopilotStudioLifecycle(params: {
   isOpen: boolean;
@@ -28,6 +49,7 @@ export function useCopilotStudioLifecycle(params: {
     updater: CopilotChatMessage[] | ((prev: CopilotChatMessage[]) => CopilotChatMessage[]),
   ) => void;
   onPromptFill: (prompt: string) => void;
+  onAutoSend?: ((prompt: string) => void) | undefined;
   onClose: () => void;
 }): void {
   const {
@@ -43,8 +65,10 @@ export function useCopilotStudioLifecycle(params: {
     hydrateSession,
     setAndTrackMessages,
     onPromptFill,
+    onAutoSend,
     onClose,
   } = params;
+  const pendingLaunchPrompt = useCopilotStore((s) => s.pendingLaunchPrompt);
 
   useEffect(() => {
     if (suppressNextHydrateThreadRef.current === threadKey) {
@@ -78,6 +102,11 @@ export function useCopilotStudioLifecycle(params: {
       return [...prev, ...newOnes];
     });
   }, [currentThreadSnapshot, setAndTrackMessages]);
+
+  useEffect(() => {
+    if (!isOpen || !pendingLaunchPrompt) return;
+    consumePendingLaunchOnOpen({ isOpen, onPromptFill, onAutoSend });
+  }, [isOpen, pendingLaunchPrompt, patientId, onPromptFill, onAutoSend]);
 
   useEffect(() => {
     return onClinicEvent("copilot:fill-input", (detail) => {

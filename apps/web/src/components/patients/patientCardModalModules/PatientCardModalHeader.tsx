@@ -15,6 +15,7 @@ import { showToast } from "../../GlobalToast";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { DenteButton } from "../../ui";
+import { CopilotContextActionButton } from "../../copilot/CopilotContextActionButton";
 import { formatPhoneDisplay } from "../patientCatalogData";
 import type { PatientGeneralInfo } from "../tabs/PatientGeneralInfoTab";
 import type { PatientModalMode } from "./patientCardModalTypes";
@@ -111,6 +112,29 @@ export const PatientCardModalHeaderActions: React.FC<PatientCardModalHeaderActio
 				{!isCreateMode ? (
 					<>
 						<div className="hidden sm:flex items-center gap-2 shrink-0">
+							<CopilotContextActionButton
+								variant="secondary"
+								size="md"
+								label="Сводка ассистента"
+								shortLabel="Ассистент"
+								title="Спросить ассистента по карте пациента"
+								prompt={
+									patientData.id
+										? `Подготовь краткую сводку по пациенту ${patientData.fullName?.trim() || "из открытой карты"} (ID: ${patientData.id}): активные планы лечения, ${rawBalanceKopecks !== 0 ? `баланс ${formatKopecksToRub(rawBalanceKopecks)}` : "баланс 0 ₽"} и незакрытые этапы.`
+										: "Подготовь краткую сводку по пациенту: активные планы, баланс и незакрытые этапы."
+								}
+								sourceView="patients"
+								focusedEntity={{
+									kind: "patient",
+									id: patientData.id ?? null,
+									label: patientData.fullName?.trim() || "Карта пациента",
+									summary:
+										rawBalanceKopecks !== 0
+											? `Баланс: ${formatKopecksToRub(rawBalanceKopecks)}`
+											: "Баланс: 0 ₽",
+								}}
+								data-testid="btn-patient-card-ask-copilot"
+							/>
 							<DenteButton
 								type="button"
 								variant="secondary"
@@ -460,6 +484,30 @@ export const PatientCardModalHeader: React.FC<PatientCardModalHeaderProps> = Rea
 				<div className="order-3 sm:order-2 flex items-center gap-2 shrink-0 w-full sm:w-auto">
 					{!isCreateMode ? (
 						<>
+							<CopilotContextActionButton
+								variant="secondary"
+								size="md"
+								label="Сводка ассистента"
+								shortLabel="Ассистент"
+								iconOnlyOnMobile
+								title="Спросить ассистента по карте пациента"
+								prompt={
+									patientData.id
+										? `Подготовь краткую сводку по пациенту ${patientData.fullName?.trim() || "из открытой карты"} (ID: ${patientData.id}): активные планы лечения, ${rawBalanceKopecks !== 0 ? `баланс ${formatKopecksToRub(rawBalanceKopecks)}` : "баланс 0 ₽"} и незакрытые этапы.`
+										: "Подготовь краткую сводку по пациенту: активные планы, баланс и незакрытые этапы."
+								}
+								sourceView="patients"
+								focusedEntity={{
+									kind: "patient",
+									id: patientData.id ?? null,
+									label: patientData.fullName?.trim() || "Карта пациента",
+									summary:
+										rawBalanceKopecks !== 0
+											? `Баланс: ${formatKopecksToRub(rawBalanceKopecks)}`
+											: "Баланс: 0 ₽",
+								}}
+								data-testid="btn-patient-card-ask-copilot"
+							/>
 							<DenteButton
 								type="button"
 								variant="secondary"

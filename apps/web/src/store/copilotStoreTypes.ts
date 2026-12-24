@@ -23,6 +23,34 @@ export type CopilotInteractionMode = "agent" | "chat";
 export type WebSpeechSensitivity = "high" | "normal" | "low";
 export type SpeechEngine = "gemini_live" | "whisper" | "web_speech";
 
+export type CopilotFocusedEntityKind =
+	| "patient"
+	| "treatment_plan"
+	| "lab_order"
+	| "inventory"
+	| "lead"
+	| "imaging"
+	| "task"
+	| "sanpin"
+	| "document"
+	| "it_ops"
+	| "knowledge_article";
+
+export interface CopilotFocusedEntity {
+	readonly kind: CopilotFocusedEntityKind;
+	readonly id?: string | null | undefined;
+	readonly label: string;
+	readonly summary?: string | null | undefined;
+	readonly sourceView?: string | null | undefined;
+}
+
+export interface CopilotPendingLaunchPrompt {
+	readonly prompt: string;
+	readonly focusedEntity?: CopilotFocusedEntity | null | undefined;
+	readonly sourceView?: string | null | undefined;
+	readonly autoSend?: boolean | undefined;
+}
+
 export interface GranularAgentPermissions {
 	autoApproveFileReads: boolean;
 	autoApproveFileWrites: boolean;
@@ -128,6 +156,8 @@ export interface CopilotStoreState {
 	isHudOpen: boolean;
 	telemetry: ContextTelemetryData;
 	undoBatches: readonly CopilotUndoBatchRecord[];
+	focusedEntity: CopilotFocusedEntity | null;
+	pendingLaunchPrompt: CopilotPendingLaunchPrompt | null;
 
 	// Actions
 	updateSettings: (patch: Partial<CopilotSettings>) => void;
@@ -172,4 +202,7 @@ export interface CopilotStoreState {
 	clearUnconfirmedDraft: () => void;
 	registerUndoBatch: (batch: Omit<CopilotUndoBatchRecord, "createdAt"> & { createdAt?: string | undefined }) => void;
 	markUndoBatchOutcome: (undoBatchId: string, outcome: { revertedCount: number; skippedCount: number }) => void;
+	setFocusedEntity: (entity: CopilotFocusedEntity | null) => void;
+	requestCopilotLaunch: (launch: CopilotPendingLaunchPrompt) => void;
+	consumePendingCopilotLaunch: () => CopilotPendingLaunchPrompt | null;
 }

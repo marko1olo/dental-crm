@@ -1,6 +1,7 @@
 import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { denteQueryClient } from "../../../lib/queryClient";
 import { useAppStore } from "../../../store/appStore";
+import { useCopilotStore } from "../../../store/copilotStore";
 import { useActivePatientWorkspaceStore } from "../../../store/useActivePatientWorkspaceStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { useVisitStore } from "../../../store/visitStore";
@@ -290,6 +291,28 @@ export function getCurrentCopilotUiContext(): CopilotUiContext {
 				}
 			: undefined;
 
+	const rawFocusedEntity = useCopilotStore.getState().focusedEntity;
+	const isViewFresh =
+		!rawFocusedEntity?.sourceView ||
+		getCanonicalViewName(rawFocusedEntity.sourceView).canonicalKey === canonical.canonicalKey;
+	const isPatientFresh =
+		!rawFocusedEntity ||
+		rawFocusedEntity.kind !== "patient" ||
+		!rawFocusedEntity.id ||
+		!patientId ||
+		rawFocusedEntity.id === patientId;
+	const focusedEntity =
+		rawFocusedEntity && isViewFresh && isPatientFresh
+			? {
+					kind: rawFocusedEntity.kind,
+					label: rawFocusedEntity.label,
+					...(rawFocusedEntity.id !== undefined ? { id: rawFocusedEntity.id } : {}),
+					...(rawFocusedEntity.summary !== undefined
+						? { summary: rawFocusedEntity.summary }
+						: {}),
+				}
+			: undefined;
+
 	const additionalContext: Record<string, unknown> = {
 		...(activeVisitId ? { activeVisitId } : {}),
 		...(rqFallback.activeShiftId ? { activeShiftId: rqFallback.activeShiftId } : {}),
@@ -299,6 +322,7 @@ export function getCurrentCopilotUiContext(): CopilotUiContext {
 		...(rqFallback.openTasksCount !== undefined
 			? { openTasksCount: rqFallback.openTasksCount }
 			: {}),
+		...(focusedEntity ? { focusedEntity } : {}),
 	};
 
 	return {
@@ -319,6 +343,7 @@ export function getCurrentCopilotUiContext(): CopilotUiContext {
 		todayDateKey,
 		...(todayScheduleSummary ? { todayScheduleSummary } : {}),
 		...(activeSurfaceSnapshot ? { activeSurfaceSnapshot } : {}),
+		...(focusedEntity ? { focusedEntity } : {}),
 		toothFormula: Object.keys(toothFormula).length > 0 ? toothFormula : undefined,
 		diagnosesByTooth: Object.keys(diagnosesByTooth).length > 0 ? diagnosesByTooth : undefined,
 		clinicalEmkContext: clinical043Context,

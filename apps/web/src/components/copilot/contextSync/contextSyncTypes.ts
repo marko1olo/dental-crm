@@ -1,4 +1,5 @@
 import type { ActiveSurfaceSnapshot } from "../../../store/appStoreModules/types";
+import type { CopilotFocusedEntity } from "../../../store/copilotStoreTypes";
 
 export interface ClinicalEmkSnapshot {
 	complaints?: string | undefined;
@@ -46,6 +47,8 @@ export interface CopilotUiContext {
 	todayScheduleSummary?: string | undefined;
 	/** Currently open modal / studio surface snapshot */
 	activeSurfaceSnapshot?: ActiveSurfaceSnapshot | undefined;
+	/** Explicitly focused domain entity launched into Copilot from a workspace screen */
+	focusedEntity?: CopilotFocusedEntity | null | undefined;
 	/** Active tooth statuses/pathologies map (e.g. { "36": "treatment", "16": "planned" }) */
 	toothFormula?: Record<string, string> | undefined;
 	/** Active diagnoses by tooth code (e.g. { "36": "K02.1 Кариес дентина (глубокий)" }) */

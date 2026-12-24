@@ -1,6 +1,7 @@
 import { Camera, Package, Search } from "lucide-react";
 import React from "react";
 import { DenteBadge, DenteButton, DenteInput } from "../../ui/index.js";
+import { CopilotContextActionButton } from "../../copilot/CopilotContextActionButton";
 
 export interface MobileInventoryHeaderBarProps {
 	readonly totalCount: number;
@@ -66,6 +67,23 @@ export const MobileInventoryHeaderBar: React.FC<MobileInventoryHeaderBarProps> =
 					aria-label="Сканировать штрихкод камерой"
 					title="Сканер штрихкодов и DataMatrix"
 					data-testid="mobile-inventory-camera-scanner-btn"
+				/>
+				<CopilotContextActionButton
+					variant="secondary"
+					size="md"
+					label="Подобрать дозаказ"
+					iconOnlyOnMobile
+					className="mobile-inventory-scanner-btn"
+					title="Спросить ассистента по остаткам на складе"
+					prompt={`Проверь критические и отрицательные остатки на складе (всего позиций: ${totalCount}, дефицит: ${lowStockCount}) и составь список позиций к дозаказу.`}
+					sourceView="inventory"
+					focusedEntity={{
+						kind: "inventory",
+						id: null,
+						label: "Склад материалов",
+						summary: `Позиций: ${totalCount}, критический остаток: ${lowStockCount}`,
+					}}
+					data-testid="mobile-inventory-ask-copilot-btn"
 				/>
 			</div>
 		</div>

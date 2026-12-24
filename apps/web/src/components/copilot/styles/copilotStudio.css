@@ -324,18 +324,19 @@ body:has(.copilot-studio-overlay) .copilot-trigger-btn {
 }
 @media (max-width: 768px) {
   .copilot-send-btn {
-    width: auto; height: 44px; min-width: 96px; min-height: 44px;
-    padding: 0 14px;
+    width: 48px; height: 48px; min-width: 48px; min-height: 48px;
+    padding: 0;
     border-radius: 12px;
   }
 }
 .copilot-text-input {
-  flex: 1; height: 44px; min-height: 44px; padding: 0 14px;
+  width: 100%; min-height: 44px; max-height: 144px; padding: 10px 14px;
   border-radius: 12px;
   border: 1px solid var(--line, rgba(15, 118, 110, 0.15));
   background-color: var(--paper-soft, #f4f7f6);
-  font-size: 12px; color: var(--ink, #0f172a); outline: none;
+  font-size: 12px; line-height: 1.45; color: var(--ink, #0f172a); outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  resize: none; overflow-y: auto; word-break: break-word;
 }
 .copilot-text-input:focus {
   border-color: var(--primary);
@@ -406,7 +407,7 @@ body:has(.copilot-studio-overlay) .copilot-trigger-btn {
   .copilot-primary-cta { height: 48px; min-height: 48px; font-size: 13px; }
   .copilot-tool-execution-card .copilot-primary-cta { min-height: 44px; height: 44px; padding: 0 10px; font-size: 13px; }
   .copilot-icon-btn { width: 48px; height: 48px; min-width: 48px; min-height: 48px; }
-  .copilot-text-input { height: 48px; min-height: 48px; font-size: 13px; }
+  .copilot-text-input { min-height: 48px; max-height: 144px; font-size: 13px; }
   .copilot-tab-btn { min-height: 48px; padding: 10px 4px; font-size: 13px; }
   .copilot-action-item-btn { height: 48px; min-height: 48px; font-size: 13px; }
   .copilot-studio-panel .copilot-back-btn.dente-ui-btn { min-height: 44px; height: 44px; }

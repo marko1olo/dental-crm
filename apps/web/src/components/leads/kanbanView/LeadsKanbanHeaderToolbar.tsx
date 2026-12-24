@@ -14,6 +14,7 @@ import type { LeadsKanbanHeaderToolbarProps } from "./types";
 import { DenteButton } from "../../ui/DenteButton";
 import { DenteInput } from "../../ui/DenteInput";
 import { DenteSelect } from "../../ui/DenteSelect";
+import { CopilotContextActionButton } from "../../copilot/CopilotContextActionButton";
 
 export const LeadsKanbanHeaderToolbar: React.FC<
 	LeadsKanbanHeaderToolbarProps
@@ -118,6 +119,24 @@ export const LeadsKanbanHeaderToolbar: React.FC<
 						]}
 					/>
 				</div>
+
+				<CopilotContextActionButton
+					variant="secondary"
+					size="sm"
+					label="Разобрать обращения"
+					shortLabel="Ассистент"
+					iconOnlyOnMobile
+					title="Спросить ассистента по зависшим обращениям и плану обзвона"
+					prompt={`Найди зависшие обращения без ответа (всего обращений: ${totalLeadsCount}${sourceFilter ? `, канал: ${sourceFilter}` : ""}) и предложи приоритетный план обзвона на сегодня.`}
+					sourceView="leads"
+					focusedEntity={{
+						kind: "lead",
+						id: sourceFilter || null,
+						label: "Воронка обращений",
+						summary: `Всего обращений: ${totalLeadsCount}${sourceFilter ? `, фильтр канала: ${sourceFilter}` : ""}`,
+					}}
+					data-testid="btn-leads-ask-copilot"
+				/>
 
 				<DenteButton
 					variant="secondary"

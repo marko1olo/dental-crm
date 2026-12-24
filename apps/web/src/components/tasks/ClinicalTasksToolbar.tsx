@@ -2,6 +2,7 @@ import React from "react";
 import { AlertTriangle, Calendar, Clock, Plus, X } from "lucide-react";
 import type { TaskDeadlineFilter } from "./clinicalTasksTypes";
 import { DenteButton } from "../ui";
+import { CopilotContextActionButton } from "../copilot/CopilotContextActionButton";
 
 export interface ClinicalTasksToolbarProps {
 	readonly deadlineFilter: TaskDeadlineFilter;
@@ -88,17 +89,37 @@ export const ClinicalTasksToolbar: React.FC<ClinicalTasksToolbarProps> = ({
 				</DenteButton>
 			</div>
 
-			{/* Кнопка быстрого добавления новой задачи */}
-			<DenteButton
-				variant="primary"
-				size="md"
-				className="max-sm:w-full"
-				data-testid="btn-add-quick-task"
-				onClick={onToggleAddingTask}
-				leftIcon={isAddingTask ? <X className="w-4 h-4" strokeWidth={1.75} /> : <Plus className="w-4 h-4" strokeWidth={1.75} />}
-			>
-				{isAddingTask ? "Скрыть форму" : "Новая задача"}
-			</DenteButton>
+			{/* Действия: разбор с ассистентом + добавление задачи */}
+			<div className="flex items-center gap-2 shrink-0 max-sm:w-full">
+				<CopilotContextActionButton
+					variant="secondary"
+					size="md"
+					label="Разобрать задачи"
+					shortLabel="Ассистент"
+					iconOnlyOnMobile
+					title="Спросить ассистента по открытым и просроченным задачам"
+					prompt={`Разбери открытые задачи на сегодня (всего: ${counts.all}, на сегодня: ${counts.today}, на завтра: ${counts.tomorrow}, просрочено: ${counts.overdue}) и расставь приоритеты с учётом просрочек.`}
+					sourceView="shift"
+					focusedEntity={{
+						kind: "task",
+						id: deadlineFilter !== "all" ? deadlineFilter : null,
+						label: "Задачи клиники",
+						summary: `Всего: ${counts.all}, сегодня: ${counts.today}, просрочено: ${counts.overdue}`,
+					}}
+					data-testid="btn-tasks-ask-copilot"
+				/>
+
+				<DenteButton
+					variant="primary"
+					size="md"
+					className="max-sm:flex-1"
+					data-testid="btn-add-quick-task"
+					onClick={onToggleAddingTask}
+					leftIcon={isAddingTask ? <X className="w-4 h-4" strokeWidth={1.75} /> : <Plus className="w-4 h-4" strokeWidth={1.75} />}
+				>
+					{isAddingTask ? "Скрыть форму" : "Новая задача"}
+				</DenteButton>
+			</div>
 		</div>
 	);
 };

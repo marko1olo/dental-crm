@@ -1,6 +1,7 @@
 import React from "react";
 import { FlaskConical, Layers, RefreshCw, Search, X } from "lucide-react";
 import { DenteButton, DenteInput } from "../../ui/index.js";
+import { CopilotContextActionButton } from "../../copilot/CopilotContextActionButton";
 
 export interface MobileLabTimelineHeaderProps {
 	readonly searchQuery: string;
@@ -31,36 +32,25 @@ export function MobileLabTimelineHeader(props: MobileLabTimelineHeaderProps): Re
 						{showOrdersControls ? "Наряды" : "Лаборатория"}
 					</div>
 				</div>
-				{showOrdersControls ? (
-					<div className="mobile-lab-search-container">
-						<DenteInput
-							type="text"
-							placeholder="Поиск..."
-							value={searchQuery}
-							onChange={(e) => setSearchQuery(e.target.value)}
-							containerClassName="w-full"
-							leftIcon={<Search className="w-4 h-4 shrink-0" />}
-							rightSlot={
-								searchQuery ? (
-									<DenteButton
-										type="button"
-										variant="ghost"
-										size="sm"
-										onClick={() => setSearchQuery("")}
-										className="w-7 h-7 min-h-0 px-0"
-										aria-label="Очистить поиск"
-										leftIcon={<X className="w-3.5 h-3.5" />}
-									/>
-								) : undefined
-							}
-							aria-label="Поиск по нарядам лаборатории"
-							data-testid="mobile-lab-search-input"
-						/>
-					</div>
-				) : (
-					<div className="flex-1" />
-				)}
+				<div className="flex-1" />
 				<div className="mobile-lab-top-actions">
+					<CopilotContextActionButton
+						variant="ghost"
+						size="md"
+						label="Проверить наряды"
+						iconOnlyOnMobile
+						className="mobile-lab-icon-btn px-0"
+						title="Спросить ассистента по нарядам лаборатории"
+						prompt="Проверь активные наряды лаборатории, выдели риски просрочки и подготовь список действий."
+						sourceView="lab"
+						focusedEntity={{
+							kind: "lab_order",
+							id: statusFilter !== "all" ? statusFilter : null,
+							label: "Наряды лаборатории",
+							summary: filterTabs.map((t) => `${t.label}: ${t.count}`).join(", "),
+						}}
+						data-testid="mobile-lab-ask-copilot-btn"
+					/>
 					<DenteButton
 						type="button"
 						variant="ghost"
@@ -86,6 +76,33 @@ export function MobileLabTimelineHeader(props: MobileLabTimelineHeaderProps): Re
 					)}
 				</div>
 			</header>
+			{showOrdersControls && (
+				<div className="px-3 pt-2 pb-1">
+					<DenteInput
+						type="text"
+						placeholder="Поиск наряда или пациента"
+						value={searchQuery}
+						onChange={(e) => setSearchQuery(e.target.value)}
+						containerClassName="w-full"
+						leftIcon={<Search className="w-4 h-4 shrink-0" />}
+						rightSlot={
+							searchQuery ? (
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									onClick={() => setSearchQuery("")}
+									className="w-7 h-7 min-h-0 px-0"
+									aria-label="Очистить поиск"
+									leftIcon={<X className="w-3.5 h-3.5" />}
+								/>
+							) : undefined
+						}
+						aria-label="Поиск по нарядам лаборатории"
+						data-testid="mobile-lab-search-input"
+					/>
+				</div>
+			)}
 
 			{showOrdersControls && (
 				<div className="mobile-lab-chips-scroller" role="tablist" aria-label="Фильтры статусов лаборатории">

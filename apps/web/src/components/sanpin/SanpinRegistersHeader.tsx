@@ -2,6 +2,7 @@ import React from "react";
 import { CheckCircle2, ChevronDown, MoreVertical, Printer } from "lucide-react";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { DenteButton, DentePopover } from "../ui/index.js";
+import { CopilotContextActionButton } from "../copilot/CopilotContextActionButton";
 import {
 	printConsolidatedBinderAction,
 	type FetchSanpinContext,
@@ -45,6 +46,26 @@ export const SanpinRegistersHeader: React.FC<SanpinRegistersHeaderProps> = ({
 			<SanpinHeaderTitleKpi summary={summary} onToggleExpandedKpi={onToggleExpandedKpi} />
 
 			<div className="sanpin-header-actions">
+				<CopilotContextActionButton
+					variant="secondary"
+					size="md"
+					label="Проверить журнал"
+					shortLabel="Ассистент"
+					iconOnlyOnMobile
+					title="Спросить ассистента по заполненности журнала стерилизации и уборок"
+					prompt={`Проверь заполненность журнала стерилизации и уборок за сегодня (период: ${autofillPeriod}) и подскажи пропуски.`}
+					sourceView="inventory"
+					focusedEntity={{
+						kind: "sanpin",
+						id: autofillPeriod,
+						label: "Журнал стерилизации и уборок",
+						summary: summary
+							? `Период: ${autofillPeriod}, статус сводки загружен`
+							: `Период: ${autofillPeriod}`,
+					}}
+					data-testid="btn-sanpin-ask-copilot"
+				/>
+
 				<DenteButton
 					type="button"
 					variant="secondary"

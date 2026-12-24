@@ -8,6 +8,7 @@ import React from "react";
 import { LeadsMobileMenuDropdown } from "./LeadsMobileMenuDropdown";
 import { DenteButton } from "../../ui/DenteButton";
 import { DenteInput } from "../../ui/DenteInput";
+import { CopilotContextActionButton } from "../../copilot/CopilotContextActionButton";
 
 interface LeadsMobileTopBarProps {
 	isSearchOpen: boolean;
@@ -39,6 +40,24 @@ export const LeadsMobileTopBar: React.FC<LeadsMobileTopBarProps> = ({
 				</div>
 
 				<div className="leads-mobile-header-actions">
+					<CopilotContextActionButton
+						variant="secondary"
+						size="md"
+						label="Разобрать обращения"
+						iconOnlyOnMobile
+						className="leads-mobile-icon-btn !px-0"
+						title="Спросить ассистента по зависшим обращениям"
+						prompt="Найди зависшие обращения без ответа и предложи приоритетный план обзвона на сегодня."
+						sourceView="leads"
+						focusedEntity={{
+							kind: "lead",
+							id: null,
+							label: "Воронка обращений",
+							summary: "Мобильная лента обращений",
+						}}
+						data-testid="mobile-leads-ask-copilot-btn"
+					/>
+
 					<DenteButton
 						variant="secondary"
 						size="md"

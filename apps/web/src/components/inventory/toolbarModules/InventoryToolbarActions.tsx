@@ -1,6 +1,7 @@
 import { Search, Truck, Zap } from "lucide-react";
 import React from "react";
 import { DenteButton, DenteInput, DenteSelect } from "../../ui/index.js";
+import { CopilotContextActionButton } from "../../copilot/CopilotContextActionButton";
 import { InventoryOperationsMenu } from "../InventoryOperationsMenu.js";
 
 export interface InventoryToolbarActionsProps {
@@ -31,6 +32,8 @@ export interface InventoryToolbarActionsProps {
 	readonly selectedCategory?: string | undefined;
 	readonly onSelectCategory?: ((catId: string) => void) | undefined;
 	readonly categoryOptions?: readonly { id: string; label: string }[] | undefined;
+	readonly totalItems?: number | undefined;
+	readonly lowStockCount?: number | undefined;
 }
 
 export const InventoryToolbarActions: React.FC<InventoryToolbarActionsProps> = (props) => {
@@ -38,11 +41,12 @@ export const InventoryToolbarActions: React.FC<InventoryToolbarActionsProps> = (
 		searchQuery, setSearchQuery, isOpsMenuOpen, setIsOpsMenuOpen,
 		setIsAcceptanceWaybillsOpen, onOpenShiftDeductionModal, onOpenProtocolDeduction,
 		openAddModal, setIsQuickPackagesOpen, selectedCategory, onSelectCategory, categoryOptions,
+		totalItems = 0, lowStockCount = 0,
 	} = props;
 
 	return (
-		<div className="flex items-center gap-1.5 shrink-0 flex-wrap sm:flex-nowrap">
-			<div className="shrink-0 min-w-[240px] w-60 lg:w-64">
+		<div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+			<div className="shrink-0 min-w-[160px] w-44 xl:w-52">
 				<DenteInput
 					value={searchQuery}
 					onChange={(e) => setSearchQuery(e.target.value)}
@@ -54,7 +58,7 @@ export const InventoryToolbarActions: React.FC<InventoryToolbarActionsProps> = (
 			</div>
 
 			{categoryOptions && categoryOptions.length > 0 && onSelectCategory && (
-				<div className="w-44 shrink-0" data-testid="inventory-category-select">
+				<div className="w-36 xl:w-40 shrink-0" data-testid="inventory-category-select">
 					<DenteSelect
 						value={selectedCategory ?? "all"}
 						onChange={onSelectCategory}
@@ -86,6 +90,24 @@ export const InventoryToolbarActions: React.FC<InventoryToolbarActionsProps> = (
 					Списать смену
 				</DenteButton>
 			)}
+
+			<CopilotContextActionButton
+				variant="secondary"
+				size="md"
+				label="Дозаказ"
+				shortLabel="Ассистент"
+				iconOnlyOnMobile
+				title="Спросить ассистента по критическим остаткам и дозаказу на складе"
+				prompt={`Проверь критические и отрицательные остатки на складе (всего позиций: ${totalItems}, дефицит: ${lowStockCount}) и составь список позиций к дозаказу.`}
+				sourceView="inventory"
+				focusedEntity={{
+					kind: "inventory",
+					id: selectedCategory && selectedCategory !== "all" ? selectedCategory : null,
+					label: "Склад материалов",
+					summary: `Позиций: ${totalItems}, критический остаток: ${lowStockCount}`,
+				}}
+				data-testid="btn-inventory-ask-copilot"
+			/>
 
 			<InventoryOperationsMenu
 				isOpen={isOpsMenuOpen} onToggle={() => setIsOpsMenuOpen((prev) => !prev)} onClose={() => setIsOpsMenuOpen(false)}

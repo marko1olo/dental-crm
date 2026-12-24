@@ -137,6 +137,16 @@ const uiContextSchema = z
 			})
 			.strict()
 			.optional(),
+		focusedEntity: z
+			.object({
+				kind: z.string().min(1).max(48),
+				id: z.string().max(120).nullable().optional(),
+				label: z.string().min(1).max(240),
+				summary: z.string().max(500).nullable().optional(),
+			})
+			.strict()
+			.nullable()
+			.optional(),
 	})
 	.strict();
 

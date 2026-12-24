@@ -13,7 +13,11 @@ import { isDemoPatientId, isDemoShowcaseMode } from "../../../lib/demoMode";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { isPlainRecord } from "../../../utils/typeGuards";
 import { showToast } from "../../GlobalToast";
-import type { CopilotMessage, ToolExecutionLog } from "../../../store/copilotStore";
+import type {
+  CopilotFocusedEntity,
+  CopilotMessage,
+  ToolExecutionLog,
+} from "../../../store/copilotStore";
 import { fetchCopilotSessionEvents, fetchRemoteMessages } from "../../../store/copilotSessionApi";
 import { parseActionProposal, parseJsonResponse, type CopilotUiMessage } from "../copilotTypes";
 import { getCurrentCopilotUiContext } from "../contextSync/contextStoreReader";
@@ -114,6 +118,7 @@ export interface StudioContextSnapshot {
   } | undefined;
   allergies: string[] | undefined;
   somaticHistory: string | undefined;
+  focusedEntity?: CopilotFocusedEntity | null | undefined;
   clinicalContextNote: string | undefined;
 }
 
@@ -502,6 +507,14 @@ export function resolveStudioContextSnapshot(params: {
     const emkSummary = [emk.complaints, emk.diagnosis, emk.treatmentPlan].filter(Boolean).join(" | ");
     if (emkSummary) noteParts.push(`Черновик карты: ${emkSummary.slice(0, 260)}`);
   }
+  if (uiCtx.focusedEntity) {
+    const focusParts = [
+      `Фокус экрана (${uiCtx.focusedEntity.kind}): ${uiCtx.focusedEntity.label}`,
+      uiCtx.focusedEntity.id ? `ID: ${uiCtx.focusedEntity.id}` : "",
+      uiCtx.focusedEntity.summary ? uiCtx.focusedEntity.summary : "",
+    ].filter(Boolean);
+    noteParts.push(focusParts.join(" — ").slice(0, 320));
+  }
   const activeVisit =
     params.activeVisitId ??
     uiCtx.activeVisitId ??
@@ -531,6 +544,7 @@ export function resolveStudioContextSnapshot(params: {
     ...(emk ? { clinicalEmkContext: emk } : {}),
     allergies: uiCtx.allergies,
     somaticHistory: uiCtx.allergies?.length ? `Аллергии: ${uiCtx.allergies.join(", ")}` : undefined,
+    ...(uiCtx.focusedEntity ? { focusedEntity: uiCtx.focusedEntity } : {}),
     clinicalContextNote: noteParts.length > 0 ? noteParts.join("\n") : undefined,
   };
 }

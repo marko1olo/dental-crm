@@ -4,6 +4,7 @@
  */
 
 import { generateUuidV7 } from "@dental/shared/sync/hashing";
+import type { CopilotFocusedEntity } from "../../../store/copilotStoreTypes";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { resolveApiUrl } from "../../../lib/resolveApiUrl";
 import { readEventStream } from "../useCopilotModules/copilotStreamReader";
@@ -83,6 +84,7 @@ export interface CopilotUiScreenPayload {
     treatmentPlan?: string | undefined;
     recommendations?: string | undefined;
   } | undefined;
+  focusedEntity?: CopilotFocusedEntity | null | undefined;
 }
 
 export interface StreamCopilotChatOptions {
@@ -199,7 +201,29 @@ export async function streamCopilotChat(
     (Array.isArray(raw.patientAllergies) ? (raw.patientAllergies as string[]) : undefined) ??
     (Array.isArray(raw.allergies) ? (raw.allergies as string[]) : undefined);
 
-  const payload: Record<string, unknown> = {
+	const rawUiContext = options.uiContext;
+	const cleanUiContext = rawUiContext
+		? (() => {
+				const { focusedEntity, ...restUi } = rawUiContext;
+				return {
+					...restUi,
+					...(focusedEntity
+						? {
+								focusedEntity: {
+									kind: focusedEntity.kind,
+									label: focusedEntity.label,
+									...(focusedEntity.id !== undefined ? { id: focusedEntity.id } : {}),
+									...(focusedEntity.summary !== undefined
+										? { summary: focusedEntity.summary }
+										: {}),
+								},
+							}
+						: {}),
+				};
+			})()
+		: undefined;
+
+	const payload: Record<string, unknown> = {
     ...raw,
     messages,
     patientId,
@@ -225,7 +249,7 @@ export async function streamCopilotChat(
         : {}),
     showTypingAnimation: options.showTypingAnimation ?? (raw.showTypingAnimation as boolean | undefined),
     localDropzonePath: options.localDropzonePath ?? (raw.localDropzonePath as string | undefined),
-    ...(options.uiContext ? { uiContext: options.uiContext } : {}),
+    ...(cleanUiContext ? { uiContext: cleanUiContext } : {}),
     patientAllergies: allergiesList && allergiesList.length > 0 ? [...allergiesList] : undefined,
     allergies: allergiesList && allergiesList.length > 0 ? [...allergiesList] : undefined,
     somaticHistory: options.somaticHistory ?? (raw.somaticHistory as string | string[] | undefined),

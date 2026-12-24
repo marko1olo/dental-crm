@@ -5,9 +5,12 @@
 import React from "react";
 import { Activity, ChevronDown, MoreHorizontal, Scan, UploadCloud } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton";
+import { CopilotContextActionButton } from "../../copilot/CopilotContextActionButton";
 import { ImagingHeaderMoreMenu } from "./ImagingHeaderMoreMenu";
 
 interface Props {
+	activePatient?: { id?: string | number | undefined; fullName?: string | undefined; name?: string | undefined; cardNumber?: string | undefined; medicalCardNumber?: string | undefined; [key: string]: unknown } | null | undefined;
+	activeImagingStudies?: ReadonlyArray<{ id?: string; kind?: string; title?: string }> | undefined;
 	isBrowserImagingFolderPicking?: boolean | undefined;
 	isCapturingCameraPhoto?: boolean | undefined;
 	onPickFolder: () => void;
@@ -28,9 +31,15 @@ interface Props {
 
 export const ImagingHeaderActions: React.FC<Props> = (props) => {
 	const {
+		activePatient, activeImagingStudies,
 		isBrowserImagingFolderPicking, isCapturingCameraPhoto, onPickFolder, onPickFiles,
 		onCaptureCamera, onOpenCbctStudio, onOpenRvgCapture, isMoreMenuOpen, setIsMoreMenuOpen, moreMenuRef,
 	} = props;
+	const patientLabel = activePatient?.fullName ?? activePatient?.name ?? "";
+	const studiesCount = activeImagingStudies?.length ?? 0;
+	const imagingPrompt = patientLabel
+		? `Помоги структурировать описание снимков для пациента ${patientLabel} (исследований в архиве: ${studiesCount}) и проверить непривязанные исследования.`
+		: `Помоги описать выбранный снимок и проверить непривязанные исследования (в текущем списке: ${studiesCount}).`;
 
 	return (
 		<div className="imaging-actions flex flex-wrap items-center gap-1.5 shrink-0">
@@ -72,6 +81,24 @@ export const ImagingHeaderActions: React.FC<Props> = (props) => {
 					Захват RVG
 				</DenteButton>
 			)}
+
+			<CopilotContextActionButton
+				variant="secondary"
+				size="md"
+				label="Описать снимок"
+				shortLabel="Ассистент"
+				iconOnlyOnMobile
+				title="Спросить ассистента по описанию снимков и непривязанным исследованиям"
+				prompt={imagingPrompt}
+				sourceView="imaging"
+				focusedEntity={{
+					kind: "imaging",
+					id: activePatient?.id ? String(activePatient.id) : null,
+					label: patientLabel ? `Снимки: ${patientLabel}` : "Снимки и КЛКТ",
+					summary: `Исследований: ${studiesCount}`,
+				}}
+				data-testid="btn-imaging-ask-copilot"
+			/>
 
 			<div className="relative shrink-0" ref={moreMenuRef}>
 				<DenteButton

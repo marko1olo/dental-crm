@@ -4,6 +4,7 @@ import {
 	Layers, Plus, Printer, Scan, ShieldCheck, SplitSquareHorizontal, X,
 } from "lucide-react";
 import { DenteButton } from "../../ui";
+import { CopilotContextActionButton } from "../../copilot/CopilotContextActionButton";
 
 export interface RadiologyModuleToolbarProps {
 	patientName: string;
@@ -94,6 +95,23 @@ export function RadiologyModuleToolbar({
 					<DenteButton variant="secondary" onClick={onOpenReferral} className="secondary-button px-3 text-xs font-medium rounded-xl shadow-xs gap-1.5 shrink-0" data-testid="btn-open-referral-modal" title="Сформировать направление на КЛКТ" leftIcon={<Plus className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />}>
 						<span>Направление</span>
 					</DenteButton>
+					<CopilotContextActionButton
+						variant="secondary"
+						size="md"
+						label="Описать снимок"
+						shortLabel="Ассистент"
+						iconOnlyOnMobile
+						title="Спросить ассистента по снимкам и непривязанным исследованиям"
+						prompt={`Помоги описать снимок и проверить непривязанные исследования пациента ${patientName} (${cardNum}).`}
+						sourceView="imaging"
+						focusedEntity={{
+							kind: "imaging",
+							id: cardNum || null,
+							label: `Снимки: ${patientName}`,
+							summary: `Карта ${cardNum}, режим: ${activeView === "archive" ? "архив" : "протоколы"}`,
+						}}
+						data-testid="btn-radiology-ask-copilot"
+					/>
 					{activeView === "archive" && onToggleProtocols && (
 						<DenteButton
 							variant="secondary"

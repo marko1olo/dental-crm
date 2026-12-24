@@ -1,5 +1,6 @@
 import React from "react";
 import type { Patient } from "@dental/shared";
+import { CopilotContextActionButton } from "../../copilot/CopilotContextActionButton";
 
 interface MobileDocumentsHeaderProps {
 	totalCount: number;
@@ -20,11 +21,33 @@ export function MobileDocumentsHeader({
 					{totalCount}
 				</span>
 			</h2>
-			<div
-				className="text-xs text-[var(--ink-muted)] truncate min-w-0 text-right"
-				title={activePatient ? activePatient.fullName : "Все пациенты клиники"}
-			>
-				{activePatient ? activePatient.fullName : "Все пациенты клиники"}
+			<div className="flex items-center gap-2 min-w-0">
+				<div
+					className="text-xs text-[var(--ink-muted)] truncate min-w-0 text-right"
+					title={activePatient ? activePatient.fullName : "Все пациенты клиники"}
+				>
+					{activePatient ? activePatient.fullName : "Все пациенты клиники"}
+				</div>
+				<CopilotContextActionButton
+					variant="secondary"
+					size="sm"
+					label="Подобрать бланки"
+					iconOnlyOnMobile
+					title="Спросить ассистента по документам перед приёмом"
+					prompt={
+						activePatient?.fullName
+							? `Подскажи, какие документы нужно оформить и подписать пациенту ${activePatient.fullName} перед приёмом.`
+							: "Подскажи, какие документы нужно оформить и подписать пациенту перед приёмом."
+					}
+					sourceView="documents"
+					focusedEntity={{
+						kind: "document",
+						id: activePatient?.id ?? null,
+						label: activePatient?.fullName ? `Документы: ${activePatient.fullName}` : "Документы",
+						summary: `Документов в списке: ${totalCount}`,
+					}}
+					data-testid="mobile-documents-ask-copilot-btn"
+				/>
 			</div>
 		</div>
 	);
