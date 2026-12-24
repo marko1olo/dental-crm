@@ -75,7 +75,7 @@ export async function verifyGenerateInvoiceCompliance(params: {
 	}
 
 	let isAdminOverrideVerified = true;
-	let adminStaffName = "Лечащий врач / Администратор";
+	let adminStaffName = "";
 	if (data.adminOverridePin) {
 		const staffList = await db
 			.select({ id: users.id, fullName: users.fullName, pinCodeHash: users.pinCodeHash, role: users.role })
@@ -84,7 +84,7 @@ export async function verifyGenerateInvoiceCompliance(params: {
 
 		for (const staff of staffList) {
 			if (staff.pinCodeHash && (await verifyCredential(data.adminOverridePin, staff.pinCodeHash))) {
-				adminStaffName = staff.fullName || "Администратор";
+				adminStaffName = staff.fullName?.trim() ?? "";
 				break;
 			}
 		}

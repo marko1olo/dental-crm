@@ -121,7 +121,7 @@ export async function recordPatientConsentEntry(
 	tx?: TenantDb,
 ) {
 	const now = body.signedAt ? new Date(body.signedAt) : new Date();
-	const effectiveDoctorName = body.doctorFullName || "Лечащий врач";
+	const effectiveDoctorName = body.doctorFullName?.trim() || "";
 	const isDigital =
 		body.signatureType === "digital_canvas" ||
 		body.signatureType === "tablet_stylus" ||

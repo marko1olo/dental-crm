@@ -125,6 +125,44 @@ const DIRECTIVE_RE = /(?:\/\/|\/\*)[^\n]*?(@ts-ignore|@ts-expect-error|@ts-noche
 const SWALLOW_OK_RE = /swallow-ok:\s*\S.{14,}/;
 const MONEY_NAME_RE = /kop|amount|price|sum\b|total|cost|rub|balance|debt|paid|fee|salary|payout|revenue|tariff|invoice|payment/i;
 
+const DEMO_ACTOR_EXEMPT_PATH_RE =
+	/(?:^|\/)(?:demo|demoModeModules|sampleData|deepSeeder|seeds?|showcase|benchmarks)(?:\/|$)|deepSeeder|demoSeed|demoData|canonicalDemo/i;
+const DEMO_CLINICAL_EXEMPT_PATH_RE =
+	/(?:^|\/)(?:demo|demoModeModules|sampleData|deepSeeder|seeds?|showcase|presets|catalogData|benchmarks)(?:\/|$)|deepSeeder|demoSeed|demoData|canonicalDemo|CatalogData|Presets?\.[cm]?[jt]sx?$|clinical\/bundles\/bundleRegistry\.ts$|clinical\/implants\/catalog\.ts$|clinical\/soap\/|outpatient\/stomt|radiology\/boneQuality\/constants\.ts$|odontogram\/gate0\/teeth\/tooth\d+\/|components\/help\/|HygieneStudioOhisSection\.tsx$/i;
+
+const PHANTOM_ACTOR_SET = new Set([
+	"лечащий врач",
+	"администратор",
+	"главный врач",
+	"дежурный врач",
+	"врач клиники",
+	"пациент",
+	"неизвестный пациент",
+	"клиника",
+	"без имени",
+	"не указан",
+]);
+const ACTOR_VALUE_PROP_RE =
+	/^(?:defaultValue|defaultDoctor|defaultPatient|defaultAuthor|defaultSigner|defaultClinic|doctorName|doctorFullName|attendingDoctor|physicianName|specialistName|patientName|patientFullName|patientFirstName|clientName|signerName|authorName|operatorName|adminStaffName|staffName|clinicName|orgName|executorName)$/i;
+const ACTOR_CONTEXT_FOR_UNSPECIFIED_RE =
+	/(?:doctor|patient|client|staff|user|author|signer|operator|clinic|org|name|fio|fullName|supplier|врач|пациент|клиник)/i;
+const NON_ACTOR_FIELD_RE =
+	/\b(?:phone|tel|email|mail|inn|kpp|ogrn|snils|passport|address|birth|dob|policy|diagnosis|uid|guid|tooth|date|time|header|vasoconstrictor|letter|number|code|comment|notes?)\b/i;
+const ROLE_POSITION_EXPR_RE =
+	/\b(?:position|chiefExecutivePosition|approvedByPositionRu|specialty|recipientRole|payerRelationship|relationship|role|roleLabel|roleName|roleTitle)\b/i;
+
+const PHANTOM_FAKE_ID_SET = new Set(["doc-1", "patient-1", "pat-1", "clinic-1"]);
+const PHANTOM_TOOTH_SET = new Set(["16", "36", "48", "11", "21"]);
+const PHANTOM_VITA_SHADE_SET = new Set(["A2", "A3"]);
+const PHANTOM_BONE_DENSITY_SET = new Set(["D3"]);
+const PHANTOM_PRICE_SET = new Set(["15000"]);
+const TOOTH_CTX_RE = /tooth|fdi|implant|crown|restoration|canal|endo|зуб/i;
+const GEOMETRY_DIM_CTX_RE = /workingLength|lengthMm|height|width|diameter|radius|depth|angle|box|bounding|mm\b|px\b/i;
+const SHADE_CTX_RE = /shade|vita|color|tint|stump|ceram|zircon|crown|veneer|оттен/i;
+const BONE_CTX_RE = /bone|density|misch|quality/i;
+const PRICE_CTX_RE = /price|cost|amount|sum|fee|salary|budget|total|rub/i;
+const TIME_LIMIT_CTX_RE = /timeout|delay|interval|ms\b|ttl|maxLen|limit|token/i;
+
 export const PRODUCTION_RULES = [
 	"explicit-any",
 	"z-any",
@@ -143,7 +181,146 @@ export const PRODUCTION_RULES = [
 	"prod-imports-test-code",
 	"test-env-sniff",
 	"float-money-division",
+	"phantom-clinical-default",
+	"phantom-actor-fallback",
+	"silent-number-zero-fallback",
 ];
+
+function stringLiteralText(expr) {
+	const e = unwrap(expr);
+	if (!e) return null;
+	if (ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e)) return e.text;
+	return null;
+}
+
+function numericLiteralText(expr) {
+	const e = unwrap(expr);
+	if (!e) return null;
+	if (ts.isNumericLiteral(e)) return e.text;
+	return null;
+}
+
+function isSilentNumberCall(expr) {
+	const e = unwrap(expr);
+	if (!e || !ts.isCallExpression(e)) return false;
+	const callee = unwrap(e.expression);
+	if (!callee) return false;
+	if (ts.isIdentifier(callee)) {
+		return callee.text === "Number" || callee.text === "parseInt" || callee.text === "parseFloat";
+	}
+	if (ts.isPropertyAccessExpression(callee)) {
+		const name = callee.name.text;
+		if (name !== "parseInt" && name !== "parseFloat" && name !== "Number") return false;
+		const root = rootIdentifier(callee.expression);
+		return root === "Number" || root === "globalThis" || root === "window";
+	}
+	return false;
+}
+
+function isUseStateCall(node) {
+	if (!ts.isCallExpression(node)) return false;
+	const callee = unwrap(node.expression);
+	if (!callee) return false;
+	if (ts.isIdentifier(callee)) return callee.text === "useState";
+	if (ts.isPropertyAccessExpression(callee)) {
+		return callee.name.text === "useState" && rootIdentifier(callee.expression) === "React";
+	}
+	return false;
+}
+
+function isInsideDemoShowcaseConditional(node, sf) {
+	let cur = node;
+	for (let depth = 0; depth < 12 && cur && cur.parent; depth++) {
+		const p = cur.parent;
+		if (ts.isConditionalExpression(p)) {
+			const condText = p.condition.getText(sf);
+			if (/\bisDemoShowcaseMode\s*\(\s*\)/.test(condText)) {
+				const negated = /^\s*!/.test(condText);
+				if (!negated && cur === p.whenTrue) return true;
+				if (negated && cur === p.whenFalse) return true;
+			}
+		}
+		cur = p;
+	}
+	return false;
+}
+
+function getBindingContextText(node, sf, extraExpr = null) {
+	const parts = [];
+	if (extraExpr) parts.push(extraExpr.getText(sf));
+	let p = node.parent;
+	for (let i = 0; i < 4 && p; i++) {
+		if (ts.isVariableDeclaration(p)) {
+			parts.push(p.name.getText(sf));
+			if (p.type) parts.push(p.type.getText(sf));
+			break;
+		}
+		if (ts.isPropertyAssignment(p)) {
+			parts.push(p.name.getText(sf));
+			break;
+		}
+		if (ts.isParameter(p)) {
+			parts.push(p.name.getText(sf));
+			if (p.type) parts.push(p.type.getText(sf));
+			break;
+		}
+		if (ts.isBinaryExpression(p) && p.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+			parts.push(p.left.getText(sf));
+			break;
+		}
+		if (ts.isJsxAttribute(p)) {
+			parts.push(p.name.getText(sf));
+			break;
+		}
+		p = p.parent;
+	}
+	if (ts.isCallExpression(node) && node.typeArguments?.length) {
+		parts.push(node.typeArguments.map((t) => t.getText(sf)).join(" "));
+	}
+	return parts.join(" ");
+}
+
+function isEqualityCondition(expr) {
+	const e = unwrap(expr);
+	if (!e || !ts.isBinaryExpression(e)) return false;
+	const op = e.operatorToken.kind;
+	return (
+		op === ts.SyntaxKind.EqualsEqualsEqualsToken ||
+		op === ts.SyntaxKind.ExclamationEqualsEqualsToken ||
+		op === ts.SyntaxKind.EqualsEqualsToken ||
+		op === ts.SyntaxKind.ExclamationEqualsToken ||
+		op === ts.SyntaxKind.InKeyword
+	);
+}
+
+function matchPhantomClinicalValue(expr, ctxText, allowBareUseState) {
+	const str = stringLiteralText(expr);
+	const num = numericLiteralText(expr);
+	if (str !== null) {
+		const trimmed = str.trim();
+		if (PHANTOM_FAKE_ID_SET.has(trimmed)) return true;
+		if (PHANTOM_TOOTH_SET.has(trimmed) && TOOTH_CTX_RE.test(ctxText)) return true;
+		if (PHANTOM_BONE_DENSITY_SET.has(trimmed) && (BONE_CTX_RE.test(ctxText) || allowBareUseState)) return true;
+		if (PHANTOM_VITA_SHADE_SET.has(trimmed) && SHADE_CTX_RE.test(ctxText)) return true;
+		if (PHANTOM_PRICE_SET.has(trimmed) && !TIME_LIMIT_CTX_RE.test(ctxText) && (PRICE_CTX_RE.test(ctxText) || allowBareUseState)) return true;
+		return false;
+	}
+	if (num !== null) {
+		if (!num.includes(".") && PHANTOM_TOOTH_SET.has(num) && TOOTH_CTX_RE.test(ctxText) && !GEOMETRY_DIM_CTX_RE.test(ctxText)) return true;
+		if (PHANTOM_PRICE_SET.has(num) && !TIME_LIMIT_CTX_RE.test(ctxText) && PRICE_CTX_RE.test(ctxText)) return true;
+	}
+	return false;
+}
+
+function isPhantomActorFallbackText(litText, ctxText) {
+	const norm = litText.trim().toLowerCase();
+	if (!PHANTOM_ACTOR_SET.has(norm)) return false;
+	if (norm === "не указан") {
+		return ACTOR_CONTEXT_FOR_UNSPECIFIED_RE.test(ctxText) && !NON_ACTOR_FIELD_RE.test(ctxText);
+	}
+	if (ROLE_POSITION_EXPR_RE.test(ctxText)) return false;
+	return true;
+}
 
 function isUnknownOrAnyOrNever(typeNode) {
 	return (
@@ -195,6 +372,9 @@ export function scanProductionSource(text, fileName, opts = {}) {
 	const sf = parseSource(text, fileName);
 	const findings = [];
 	const add = (rule, node, extra) => findings.push({ rule, line: lineOf(sf, node.getStart(sf)), text: extra ?? snippet(sf, node) });
+	const normFile = fileName.replace(/\\/g, "/");
+	const skipActorRule = DEMO_ACTOR_EXEMPT_PATH_RE.test(normFile);
+	const skipClinicalRule = DEMO_CLINICAL_EXEMPT_PATH_RE.test(normFile);
 
 	walk(sf, (node) => {
 		if (node.kind === ts.SyntaxKind.AnyKeyword) add("explicit-any", node, snippet(sf, node.parent));
@@ -283,6 +463,114 @@ export function scanProductionSource(text, fileName, opts = {}) {
 				if (op === ts.SyntaxKind.AsteriskToken) {
 					const lit = isLit(r, "0.01") ? r : isLit(l, "0.01") ? l : null;
 					if (lit && MONEY_NAME_RE.test(other(lit))) add("float-money-division", node);
+				}
+			}
+
+			// silent-number-zero-fallback: Number(x) || 0, parseInt(x) || 0, parseFloat(x) || 0
+			if (op === ts.SyntaxKind.BarBarToken || op === ts.SyntaxKind.QuestionQuestionToken) {
+				const rightNum = numericLiteralText(node.right);
+				if (rightNum === "0" && isSilentNumberCall(node.left)) {
+					add("silent-number-zero-fallback", node);
+				}
+
+				if (!isInsideDemoShowcaseConditional(node, sf)) {
+					const rightStr = stringLiteralText(node.right);
+					if (!skipActorRule && rightStr !== null) {
+						const actorCtx = getBindingContextText(node, sf, node.left);
+						if (isPhantomActorFallbackText(rightStr, actorCtx)) {
+							add("phantom-actor-fallback", node);
+						}
+					}
+
+					if (!skipClinicalRule) {
+						const ctxText = getBindingContextText(node, sf, node.left);
+						if (matchPhantomClinicalValue(node.right, ctxText, false)) {
+							add("phantom-clinical-default", node);
+						}
+					}
+				}
+			}
+
+			// Direct assignment to actor / fake-ID variable: doctorName = "Лечащий врач"
+			if (op === ts.SyntaxKind.EqualsToken && !isInsideDemoShowcaseConditional(node, sf)) {
+				const leftText = node.left.getText(sf);
+				const rightStr = stringLiteralText(node.right);
+				if (!skipActorRule && rightStr !== null && PHANTOM_ACTOR_SET.has(rightStr.trim().toLowerCase())) {
+					const leafName = leftText.split(".").pop() ?? "";
+					if (ACTOR_VALUE_PROP_RE.test(leafName)) {
+						add("phantom-actor-fallback", node);
+					}
+				}
+				if (!skipClinicalRule && rightStr !== null && PHANTOM_FAKE_ID_SET.has(rightStr.trim())) {
+					add("phantom-clinical-default", node);
+				}
+			}
+		}
+
+		// Ternary fallback: x ? x : "16" / doctorName ? doctorName : "Лечащий врач"
+		if (ts.isConditionalExpression(node) && !isInsideDemoShowcaseConditional(node, sf)) {
+			const condText = node.condition.getText(sf);
+			const isDemoGuard = /\bisDemoShowcaseMode\s*\(\s*\)/.test(condText);
+			if (!isDemoGuard) {
+				const falseStr = stringLiteralText(node.whenFalse);
+				const trueStr = stringLiteralText(node.whenTrue);
+				const condUnwrapped = unwrap(node.condition);
+				const isNegatedCond = Boolean(condUnwrapped && ts.isPrefixUnaryExpression(condUnwrapped) && condUnwrapped.operator === ts.SyntaxKind.ExclamationToken);
+				const isRoleEqualityCond = isEqualityCondition(node.condition);
+
+				if (!skipActorRule) {
+					const actorCtx = getBindingContextText(node, sf, node.condition);
+					if (falseStr !== null && isPhantomActorFallbackText(falseStr, actorCtx) && trueStr === null && !isRoleEqualityCond) {
+						add("phantom-actor-fallback", node);
+					} else if (isNegatedCond && trueStr !== null && isPhantomActorFallbackText(trueStr, actorCtx) && falseStr === null) {
+						add("phantom-actor-fallback", node);
+					}
+				}
+				if (!skipClinicalRule && !isRoleEqualityCond) {
+					const ctxText = getBindingContextText(node, sf, node.condition);
+					if (trueStr === null && matchPhantomClinicalValue(node.whenFalse, ctxText, false)) {
+						add("phantom-clinical-default", node);
+					} else if (isNegatedCond && falseStr === null && matchPhantomClinicalValue(node.whenTrue, ctxText, false)) {
+						add("phantom-clinical-default", node);
+					}
+				}
+			}
+		}
+
+		// useState("16" / "48" / "D3" / "15000" / "doc-1" / "Лечащий врач")
+		if (isUseStateCall(node) && node.arguments.length >= 1 && !isInsideDemoShowcaseConditional(node, sf)) {
+			const arg0 = node.arguments[0];
+			const argStr = stringLiteralText(arg0);
+			if (!skipActorRule && argStr !== null && PHANTOM_ACTOR_SET.has(argStr.trim().toLowerCase())) {
+				add("phantom-actor-fallback", node);
+			}
+			if (!skipClinicalRule) {
+				const ctxText = getBindingContextText(node, sf);
+				if (matchPhantomClinicalValue(arg0, ctxText, true)) {
+					add("phantom-clinical-default", node);
+				}
+			}
+		}
+
+		// PropertyAssignment / VariableDeclaration / Parameter defaults for actors & clinical/ID fakes
+		if (
+			(ts.isPropertyAssignment(node) || ts.isVariableDeclaration(node) || ts.isParameter(node)) &&
+			node.initializer &&
+			!isInsideDemoShowcaseConditional(node, sf)
+		) {
+			const rawName = node.name.getText(sf).replace(/^["']|["']$/g, "");
+			const initStr = stringLiteralText(node.initializer);
+			if (!skipActorRule && initStr !== null && PHANTOM_ACTOR_SET.has(initStr.trim().toLowerCase()) && ACTOR_VALUE_PROP_RE.test(rawName)) {
+				add("phantom-actor-fallback", node);
+			}
+			if (!skipClinicalRule) {
+				if (initStr !== null && PHANTOM_FAKE_ID_SET.has(initStr.trim())) {
+					add("phantom-clinical-default", node);
+				} else if (/^(?:defaultValue|defaultTooth|defaultShade|defaultBoneDensity|boneDensity|boneClass|boneQuality|densityClass|misch)$/i.test(rawName)) {
+					const ctxText = `${rawName} ${getBindingContextText(node, sf)}`;
+					if (matchPhantomClinicalValue(node.initializer, ctxText, false)) {
+						add("phantom-clinical-default", node);
+					}
 				}
 			}
 		}

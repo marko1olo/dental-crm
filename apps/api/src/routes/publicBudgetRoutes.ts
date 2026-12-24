@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { kopecksToRubles, safeParseKopecks } from "@dental/shared";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -185,14 +185,22 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 			if (Array.isArray(budget.items)) {
 				for (const rawEntry of budget.items) {
 					if (!isPlainRecord(rawEntry)) continue;
+					const rawPriceRub =
+						typeof rawEntry.priceRub === "string" || typeof rawEntry.priceRub === "number"
+							? rawEntry.priceRub
+							: null;
 					const priceKopecks =
 						typeof rawEntry.priceKopecks === "number" || typeof rawEntry.priceKopecks === "bigint"
 							? Number(rawEntry.priceKopecks)
-							: rublesToKopecks(Number(rawEntry.priceRub) || 0);
+							: (safeParseKopecks(rawPriceRub) ?? 0);
+					const rawDiscountRub =
+						typeof rawEntry.discountRub === "string" || typeof rawEntry.discountRub === "number"
+							? rawEntry.discountRub
+							: null;
 					const discountKopecks =
 						typeof rawEntry.discountKopecks === "number" || typeof rawEntry.discountKopecks === "bigint"
 							? Number(rawEntry.discountKopecks)
-							: rublesToKopecks(Number(rawEntry.discountRub) || 0);
+							: (safeParseKopecks(rawDiscountRub) ?? 0);
 					rawItems.push({
 						...rawEntry,
 						...(typeof rawEntry.toothNumber === "number" && Number.isFinite(rawEntry.toothNumber)

@@ -131,7 +131,7 @@ export async function handleGenerateInvoiceFromPlan(request: FastifyRequest, rep
 		catalog: catalogLookup,
 		itemResolutionOverrides: effectiveItemResolutionOverrides,
 		adminOverrideAuthorized: isAdminOverrideVerified || canBypassArchivedCheck,
-		adminOverrideStaffName: adminStaffName || identity.fullName || (isCashierOrAdmin ? "Администратор" : undefined),
+		adminOverrideStaffName: adminStaffName || identity.fullName || undefined,
 		adminOverrideReason: data.adminOverrideReason || (isApprovedPlan ? "Автоматическое разрешение для утвержденного плана лечения" : undefined),
 		isDoctorAutonomy: isDoctor || canBypassArchivedCheck,
 	});
@@ -179,7 +179,7 @@ export async function handleGenerateInvoiceFromPlan(request: FastifyRequest, rep
 			clinicAddress,
 			clinicInn,
 			clinicOgrn,
-			doctorFullName: identity.fullName || "Лечащий врач",
+			doctorFullName: identity.fullName?.trim() || "",
 			modifiedItems: changedItems.map((item) => ({
 				toothNumber: item.toothNumber,
 				code804n: item.code804n,

@@ -2276,3 +2276,150 @@ test("Red-Team Superuser-Bypass & SQL RLS Hardening: GUC concat/template/indirec
 		"Canonical USING (superuser_bypass OR (SELECT current_setting...)) + WITH CHECK ((SELECT current_setting...)) MUST pass cleanly",
 	);
 });
+
+test("GuardHardener: blocks ALL phantom clinical/ID defaults, phantom actor fallbacks, and silent Number/parseInt/parseFloat || 0 (incl. multiline & Math.max bypasses) with 0 FP", () => {
+	// 1. Phantom clinical/ID defaults: ||, ??, ternary, useState, defaultValue
+	for (const badClinical of [
+		'const t = activeTooth || "16";',
+		'const t = selectedTooth ?? "36";',
+		'const t = toothNumber ? toothNumber : "48";',
+		'const t = activeTooth ? activeTooth : "11";',
+		'const t = fdiCode || "21";',
+		'const [tooth, setTooth] = useState("16");',
+		'const [bone, setBone] = useState("D3");',
+		'const [price, setPrice] = useState("15000");',
+		'const shade = selectedShade ?? "A2";',
+		'const shade = cervicalShade || "A3";',
+		'const shade = rawColor ? normalize(rawColor) : "A2";',
+		'const cfg = { defaultValue: "16" };',
+		'const cfg = { defaultValue: "D3" };',
+		'const docId = input.doctorId || "doc-1";',
+		'const patId = input.patientId ?? "patient-1";',
+		'const pId = req.patientId || "pat-1";',
+		'const cId = orgId ?? "clinic-1";',
+		'const [d, setD] = useState("doc-1");',
+	]) {
+		assert.ok(
+			hits("apps/web/src/components/clinical/ChairsideForm.tsx", badClinical).includes("ANTI_BLIND_PHANTOM_CLINICAL_DEFAULT"),
+			`Must block phantom clinical/ID default: ${badClinical}`,
+		);
+	}
+
+	// 0 FP on legal clinical code, comparisons, demo showcase, tests, comments
+	for (const okClinical of [
+		"const t = activeTooth ?? null;",
+		'const shade = selectedShade ?? "";',
+		'const paperFormat = isLarge ? "A3" : "A4";',
+		'if (id === "doc-1") return;',
+		'const t = isDemoShowcaseMode() ? "16" : null;',
+		"type VitaShade = 'A1' | 'A2' | 'A3';",
+		'// never default to activeTooth || "16"',
+	]) {
+		assert.deepEqual(
+			hits("apps/web/src/components/clinical/ChairsideForm.tsx", okClinical),
+			[],
+			`False positive on legal clinical code: ${okClinical}`,
+		);
+	}
+	assert.deepEqual(hits("apps/web/src/components/demo/demoModeModules/seeder.ts", 'const d = id || "doc-1";'), []);
+	assert.deepEqual(hits("apps/web/src/components/clinical/ChairsideForm.test.tsx", 'const t = activeTooth || "16";'), []);
+
+	// 2. Phantom actor fallbacks: ||, ??, ternary, useState, actor field assignment (web + api + shared)
+	for (const badActor of [
+		'const doc = user?.fullName || "Лечащий врач";',
+		'const adm = staff?.fullName ?? "Администратор";',
+		'const chief = head?.fullName || "Главный врач";',
+		'const duty = onCall?.name || "Дежурный врач";',
+		'const clinicDoc = doc?.name || "Врач клиники";',
+		'const pat = patient?.fullName || "Пациент";',
+		'const unk = patient?.fullName ?? "Неизвестный пациент";',
+		'const org = clinic?.name || "Клиника";',
+		'const anon = row?.fullName || "Без имени";',
+		'const doc = user?.fullName ? user.fullName : "Лечащий врач";',
+		'const [doctor, setDoctor] = useState("Лечащий врач");',
+		'const payload = { doctorFullName: "Лечащий врач" };',
+		'const payload = { adminStaffName: "Администратор" };',
+	]) {
+		assert.ok(
+			hits("apps/api/src/routes/invoiceRoutes/handlers/generateInvoiceHandler.ts", badActor).includes("ANTI_BLIND_FAKE_DOCTOR_FALLBACK"),
+			`Must block phantom actor fallback in API: ${badActor}`,
+		);
+	}
+
+	// 0 FP on role/position metadata, equality checks, role ternary, demo, tests
+	for (const okActor of [
+		'const position = adminUser.role ?? "Администратор";',
+		'const label = role === "admin" ? "Администратор" : "Врач";',
+		'const hasDoctor = Boolean(doctorName && doctorName !== "Лечащий врач");',
+		'const doc = user?.fullName?.trim() || "";',
+		'const doc = isDemoShowcaseMode() ? "Лечащий врач" : "";',
+		'const chiefExecutivePosition = req.chiefExecutivePosition || "Главный врач";',
+	]) {
+		assert.deepEqual(
+			hits("apps/api/src/routes/invoiceRoutes/handlers/generateInvoiceHandler.ts", okActor),
+			[],
+			`False positive on legal actor/role code: ${okActor}`,
+		);
+	}
+	assert.deepEqual(hits("apps/api/src/tests/routes/invoice.test.ts", 'const doc = x || "Лечащий врач";'), []);
+
+	// 3. Silent numeric/money fallbacks: Number(...) || 0, parseInt(...) || 0, parseFloat(...) || 0, Math.max wrap, multiline
+	for (const badNum of [
+		"const amount = Number(rawAmount) || 0;",
+		"const qty = parseInt(input, 10) || 0;",
+		"const qty = Number.parseInt(input, 10) || 0;",
+		"const weight = parseFloat(rawWeight) || 0;",
+		'const qty = Number.parseFloat(row.qty ?? "0") || 0;',
+		"const carry = Math.max(0, Number(q.carryOverDebtKopecks) || 0);",
+		"const disc = Number(raw.discount) ?? 0;",
+	]) {
+		assert.ok(
+			hits("apps/api/src/routes/payrollModules/payrollCalculationsHandler.ts", badNum).includes("ANTI_BLIND_MONEY_NAN_ZERO_FALLBACK"),
+			`Must block silent numeric zero fallback: ${badNum}`,
+		);
+	}
+
+	const multilineSilentNumDiff = [
+		"diff --git a/apps/api/src/services/network/pnl.ts b/apps/api/src/services/network/pnl.ts",
+		"--- a/apps/api/src/services/network/pnl.ts",
+		"+++ b/apps/api/src/services/network/pnl.ts",
+		"@@ -10,0 +10,3 @@",
+		"+const qty = Number.parseFloat(",
+		'+  txRow.qty ?? "0"',
+		"+) || 0;",
+	].join("\n");
+	assert.ok(
+		analyzeDiff(multilineSilentNumDiff).some((v) => v.pattern.rule === "ANTI_BLIND_MONEY_NAN_ZERO_FALLBACK"),
+		"Must block multiline Number.parseFloat(...) || 0",
+	);
+
+	// 0 FP on strict parsers & legal Number() usage
+	for (const okNum of [
+		"const parsed = Number(raw); const safe = Number.isFinite(parsed) ? parsed : 0;",
+		"const kop = safeParseKopecks(rawPrice) ?? 0;",
+		"const next = parseInt(raw, 10) + 1;",
+		"const qty = Math.max(1, Number(row.qty) || 1);",
+		"const scale = Number(rawScale) || 0.5;",
+	]) {
+		assert.deepEqual(
+			hits("apps/api/src/routes/payrollModules/payrollCalculationsHandler.ts", okNum),
+			[],
+			`False positive on legal numeric code: ${okNum}`,
+		);
+	}
+
+	// 4. Anti-ReDoS regression: large multiline hunk with nested Number(...) without || 0 must finish in < 100ms
+	const largeCleanHunk = [
+		"diff --git a/apps/api/src/routes/payrollModules/payrollCalculationsHandler.ts b/apps/api/src/routes/payrollModules/payrollCalculationsHandler.ts",
+		"--- a/apps/api/src/routes/payrollModules/payrollCalculationsHandler.ts",
+		"+++ b/apps/api/src/routes/payrollModules/payrollCalculationsHandler.ts",
+		"@@ -30,0 +31,42 @@",
+		'+const n = Number(raw.replace(/[\\s\\u00a0\\u202f]+/g, ""));',
+		...Array.from({ length: 40 }, (_, i) => `+const value_${i} = Number.isFinite(n) ? Math.round(n + ${i}) : null;`),
+	].join("\n");
+	const t0 = Date.now();
+	const largeCleanViolations = analyzeDiff(largeCleanHunk);
+	const elapsedMs = Date.now() - t0;
+	assert.deepEqual(largeCleanViolations, []);
+	assert.ok(elapsedMs < 200, `ANTI_BLIND_MONEY_NAN_ZERO_FALLBACK must stay linear-time (took ${elapsedMs}ms)`);
+});

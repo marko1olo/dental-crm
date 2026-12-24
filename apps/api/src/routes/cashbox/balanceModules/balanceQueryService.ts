@@ -159,7 +159,8 @@ export async function getDetailedPatientBalance(
 		.limit(1);
 
 	if (bonusRow?.activePoints) {
-		loyaltyBonusPoints = Number(bonusRow.activePoints) || 0;
+		const parsedPoints = Number(bonusRow.activePoints);
+		loyaltyBonusPoints = Number.isFinite(parsedPoints) ? parsedPoints : 0;
 	}
 
 	const totalAvailableKopecks = personalAdvanceKopecks + availableFromFamilyKop;

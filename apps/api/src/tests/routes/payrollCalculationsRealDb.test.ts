@@ -219,4 +219,41 @@ describe("Canonical Doctor Payroll & Wallet Real DB Suite", () => {
 		assert.ok(doc1, "Doctor 1 must be in active doctors list");
 		assert.equal(doc1.commissionPercent, 30);
 	});
+
+	it("5. GET /api/v1/payroll/calculations rejects malformed numeric query params (400) instead of silent 0 fallback and parses valid rubles via safeParseKopecks", async () => {
+		assert.equal(dbAvailable, true, "PG18 must be available for payroll validation test");
+
+		const invalidCases = [
+			{ query: `doctorId=${DOCTOR_1_ID}&chairRentalRub=abc`, expectedField: "chairRentalRub" },
+			{ query: `doctorId=${DOCTOR_1_ID}&carryOverDebtKopecks=-50`, expectedField: "carryOverDebtKopecks" },
+			{ query: `doctorId=${DOCTOR_1_ID}&chairRentalKop=not-a-number`, expectedField: "chairRentalKop" },
+			{ query: `doctorId=${DOCTOR_1_ID}&advanceRub=bad`, expectedField: "advanceRub" },
+		];
+
+		for (const testCase of invalidCases) {
+			const res = await app.inject({
+				method: "GET",
+				url: `/api/v1/payroll/calculations?${testCase.query}`,
+				headers: {
+					Authorization: `Bearer ${token}`,
+				},
+			});
+			assert.equal(res.statusCode, 400, `Expected 400 for ${testCase.expectedField}, got ${res.statusCode}: ${res.body}`);
+			const payload = JSON.parse(res.body);
+			assert.equal(payload.error, "ValidationError");
+		}
+
+		const validRes = await app.inject({
+			method: "GET",
+			url: `/api/v1/payroll/calculations?doctorId=${DOCTOR_1_ID}&payoutModel=chair_rental&chairRentalRub=${encodeURIComponent("1 500,50")}&advanceRub=${encodeURIComponent("500,25")}`,
+			headers: {
+				Authorization: `Bearer ${token}`,
+			},
+		});
+		assert.equal(validRes.statusCode, 200, `Expected 200 for valid formatted rubles, got ${validRes.statusCode}: ${validRes.body}`);
+		const validData = JSON.parse(validRes.body);
+		assert.equal(validData.ok, true);
+		assert.equal(validData.summary.chairRentalKopecks, 150050);
+		assert.equal(validData.summary.advanceKopecks, 50025);
+	});
 });

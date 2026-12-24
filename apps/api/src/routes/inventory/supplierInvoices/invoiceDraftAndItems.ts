@@ -132,7 +132,8 @@ export const registerSupplierInvoiceQueries = (server: FastifyInstance): void =>
 							const doc = map.get(r.invoiceId);
 							if (doc) {
 								const qty = Math.abs(Number(r.quantity) || 1);
-								const unitPriceKopecks = Number(r.unitPriceKopecks) || 0;
+								const rawUnitKop = Number(r.unitPriceKopecks);
+								const unitPriceKopecks = Number.isFinite(rawUnitKop) ? Math.trunc(rawUnitKop) : 0;
 								const lineTotal = Number(r.lineTotalKopecks) || Math.round(qty * unitPriceKopecks);
 
 								doc.items.push({

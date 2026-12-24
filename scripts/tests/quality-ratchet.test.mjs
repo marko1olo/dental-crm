@@ -663,3 +663,57 @@ test("Adversarial AST hardening (check-test-safety): blocks dynamic/call/Reflect
 		rmSync(tmpDir, { recursive: true, force: true });
 	}
 });
+
+test("scanProductionSource: catches phantom-clinical-default, phantom-actor-fallback, and silent-number-zero-fallback with 0 FP on legal code", () => {
+	const badCode = `
+		const t1 = activeTooth || "16";
+		const t2 = toothNumber ? toothNumber : "48";
+		const shade = selectedShade ?? "A2";
+		const bone = boneDensity || "D3";
+		const docId = input.doctorId || "doc-1";
+		const [uTooth] = useState("36");
+		const [uBone] = useState("D3");
+		const [uPrice] = useState("15000");
+
+		const docName = user?.fullName || "Лечащий врач";
+		const patName = patient?.fullName ? patient.fullName : "Пациент";
+		const clinicTitle = org?.name ?? "Клиника";
+		const anon = row?.patientName || "Не указан";
+		const [uDoc] = useState("Администратор");
+
+		const carry = Math.max(0, Number(q.carryOver) || 0);
+		const qty = Number.parseFloat(row.qty ?? "0") || 0;
+		const cnt = parseInt(rawCount, 10) || 0;
+	`;
+	const findings = scanProductionSource(badCode, "apps/web/src/components/clinical/RealEditor.tsx", { isWeb: true });
+	const rules = rulesIn(findings);
+
+	assert.equal(rules.filter((r) => r === "phantom-clinical-default").length, 8, `Expected 8 phantom-clinical-default, got: ${JSON.stringify(findings)}`);
+	assert.equal(rules.filter((r) => r === "phantom-actor-fallback").length, 5, `Expected 5 phantom-actor-fallback, got: ${JSON.stringify(findings)}`);
+	assert.equal(rules.filter((r) => r === "silent-number-zero-fallback").length, 3, `Expected 3 silent-number-zero-fallback, got: ${JSON.stringify(findings)}`);
+
+	const cleanCode = `
+		const t1 = activeTooth ?? null;
+		const paperSize = isWide ? "A3" : "A4";
+		const workingLengthMm = getWorkingLength(toothNumber) || 21.0;
+		const demoTooth = isDemoShowcaseMode() ? "16" : null;
+		const position = adminUser.role ?? "Администратор";
+		const roleLabel = role === "admin" ? "Администратор" : "Врач";
+		const phoneText = patient.phone ?? "не указан";
+		const parsed = Number(rawAmount);
+		const safeAmount = Number.isFinite(parsed) ? parsed : 0;
+		const kop = safeParseKopecks(rawAmount) ?? 0;
+	`;
+	const cleanFindings = scanProductionSource(cleanCode, "apps/web/src/components/clinical/RealEditor.tsx", { isWeb: true });
+	const cleanNewRules = cleanFindings.filter((f) =>
+		["phantom-clinical-default", "phantom-actor-fallback", "silent-number-zero-fallback"].includes(f.rule),
+	);
+	assert.deepEqual(cleanNewRules, [], `False positives on clean code: ${JSON.stringify(cleanNewRules)}`);
+
+	// Demo files exempt from phantom-clinical-default and phantom-actor-fallback
+	const demoFindings = scanProductionSource(
+		'const d = id || "doc-1"; const name = x || "Лечащий врач";',
+		"apps/web/src/components/demo/demoModeModules/seeder.ts",
+	);
+	assert.deepEqual(demoFindings, []);
+});

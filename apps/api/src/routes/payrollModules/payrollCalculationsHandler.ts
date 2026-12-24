@@ -5,7 +5,7 @@
 
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { and, eq } from "drizzle-orm";
-import { calculateDoctorPeriodPayroll, rublesToKopecks } from "@dental/shared";
+import { calculateDoctorPeriodPayroll, safeParseKopecks } from "@dental/shared";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import { users } from "../../db/schema.js";
 import { getRequestIdentity } from "../../security/identity.js";
@@ -30,6 +30,14 @@ import {
 	type PayrollCalculationsQuery,
 	payrollCalculationsQuerySchema,
 } from "./payrollSchemas.js";
+
+function parseNonNegativeIntParam(raw: string | number | undefined): number | null | undefined {
+	if (raw === undefined) return undefined;
+	if (typeof raw === "string" && raw.trim() === "") return 0;
+	const n = typeof raw === "number" ? raw : Number(raw.replace(/[\s\u00a0\u202f]+/g, ""));
+	if (!Number.isFinite(n) || n < 0) return null;
+	return Math.round(n);
+}
 
 export async function handleGetDoctorsList(
 	request: FastifyRequest,
@@ -108,7 +116,35 @@ export async function getPayrollCalculationsHandler(
 
 	const identSalaryModel = q.identSalaryModel ?? "net_proportional_discount";
 	const cashAdvancePolicy = q.cashAdvancePolicy ?? "proportional";
-	const manualCarryOverKop = q.carryOverDebtKopecks !== undefined ? Math.max(0, Number(q.carryOverDebtKopecks) || 0) : undefined;
+	const manualCarryOverKop = parseNonNegativeIntParam(q.carryOverDebtKopecks);
+	if (manualCarryOverKop === null) {
+		return reply.code(400).send({
+			error: "ValidationError",
+			message: "Некорректная сумма переноса долга (carryOverDebtKopecks).",
+		});
+	}
+	const parsedChairRentalRubKop =
+		q.chairRentalRub !== undefined ? safeParseKopecks(q.chairRentalRub) : undefined;
+	if (parsedChairRentalRubKop === null || (parsedChairRentalRubKop !== undefined && parsedChairRentalRubKop < 0)) {
+		return reply.code(400).send({
+			error: "ValidationError",
+			message: "Некорректная сумма аренды кресла (chairRentalRub).",
+		});
+	}
+	const parsedChairRentalKop = parseNonNegativeIntParam(q.chairRentalKop);
+	if (parsedChairRentalKop === null) {
+		return reply.code(400).send({
+			error: "ValidationError",
+			message: "Некорректная сумма аренды кресла в копейках (chairRentalKop).",
+		});
+	}
+	const parsedAdvanceKop = q.advanceRub !== undefined ? safeParseKopecks(q.advanceRub) : 0;
+	if (parsedAdvanceKop === null || parsedAdvanceKop < 0) {
+		return reply.code(400).send({
+			error: "ValidationError",
+			message: "Некорректная сумма аванса (advanceRub).",
+		});
+	}
 
 	if (rawDocId === "all") {
 		const runAll = async (tx: TenantDb) => {
@@ -375,14 +411,14 @@ export async function getPayrollCalculationsHandler(
 			...(validCustomRate === undefined ? { categoryRates: commCtx.categoryRatesMap } : {}),
 			payoutModel: resolvedPayoutModel,
 			chairRentalKop:
-				q.chairRentalRub !== undefined
-					? rublesToKopecks(Number(q.chairRentalRub) || 0)
-					: q.chairRentalKop !== undefined
-						? Number(q.chairRentalKop) || 0
+				parsedChairRentalRubKop !== undefined
+					? parsedChairRentalRubKop
+					: parsedChairRentalKop !== undefined
+						? parsedChairRentalKop
 						: resolvedPayoutModel === "chair_rental"
 							? shiftsCount * resolvedShiftRateKop
 							: 0,
-			advancePayoutKop: rublesToKopecks(Number(q.advanceRub) || 0),
+			advancePayoutKop: parsedAdvanceKop,
 			taxRegime: resolvedTaxRegime,
 			refundDeductions,
 			unallocatedLabKop,

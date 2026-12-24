@@ -242,7 +242,7 @@ export async function insertLabOrderInDb(
 	const secureToken = generateLabGuestPortalToken(generatedOrderId, orgId, securityDeps);
 
 	const rawColor = data.colorVita || data.shadeCode || null;
-	const normalizedColor = rawColor ? normalizeVitaShade(rawColor) : "A2";
+	const normalizedColor = rawColor ? normalizeVitaShade(rawColor) : null;
 	const parsedDueDate = data.dueDate
 		? new Date(data.dueDate)
 		: data.expectedLabDate
@@ -418,7 +418,7 @@ export async function insertLabOrderInDb(
 					restorationType: effectiveRestorationType,
 					material: effectiveMaterial || "zirconia_multilayer_gradient",
 					shadeSystem: effectiveShadeSystem,
-					shadeFinal: normalizedColor,
+					shadeFinal: normalizedColor ?? "",
 					shadeStump: data.stumpShade || null,
 					priceKopecks: BigInt(splits[i] ?? 0),
 				})),

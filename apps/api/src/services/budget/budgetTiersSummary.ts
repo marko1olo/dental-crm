@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import {
 	percentageOfKopecks,
 	rublesToKopecks,
+	safeParseKopecks,
 	splitKopecks,
 	toExactKopecks,
 } from "@dental/shared";
@@ -67,16 +68,18 @@ export function resolvePlanNetKopecks(plan: {
 	planDiscountKopecks?: bigint | number | null | undefined;
 	planDiscountRub?: string | number | null | undefined;
 }): { readonly netKopecks: number; readonly discountKopecks: number } {
+	const fallbackGrossKop = safeParseKopecks(plan.totalPriceRub ?? plan.totalPrice) ?? 0;
 	const grossKop =
 		plan.totalPriceKopecks != null &&
-		(Number(plan.totalPriceKopecks) !== 0 || Number(plan.totalPriceRub ?? plan.totalPrice ?? 0) === 0)
+		(Number(plan.totalPriceKopecks) !== 0 || fallbackGrossKop === 0)
 			? Math.round(Number(plan.totalPriceKopecks))
-			: rublesToKopecks(Number(plan.totalPriceRub ?? plan.totalPrice ?? 0) || 0);
+			: fallbackGrossKop;
+	const fallbackDiscKop = safeParseKopecks(plan.planDiscountRub) ?? 0;
 	const discKop =
 		plan.planDiscountKopecks != null &&
-		(Number(plan.planDiscountKopecks) !== 0 || Number(plan.planDiscountRub ?? 0) === 0)
+		(Number(plan.planDiscountKopecks) !== 0 || fallbackDiscKop === 0)
 			? Math.round(Number(plan.planDiscountKopecks))
-			: rublesToKopecks(Number(plan.planDiscountRub ?? 0) || 0);
+			: fallbackDiscKop;
 	return {
 		netKopecks: Math.max(0, grossKop - discKop),
 		discountKopecks: Math.max(0, discKop),

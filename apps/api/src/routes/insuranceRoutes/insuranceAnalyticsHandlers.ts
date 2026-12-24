@@ -498,7 +498,8 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 			const totalGrossKop = unitPriceKop;
 			const unitPriceRub = kopecksToRubles(unitPriceKop);
 			const totalPriceRub = unitPriceRub;
-			const franchisePct = Number(letter.franchisePct) || 0;
+			const rawFranchisePct = Number(letter.franchisePct);
+			const franchisePct = Number.isFinite(rawFranchisePct) ? rawFranchisePct : 0;
 			const split = calculateItemDmsSplit(totalGrossKop, franchisePct, true);
 			const patientPaidKop = split.patientKopecks;
 			const insurerClaimKop = split.insurerKopecks;

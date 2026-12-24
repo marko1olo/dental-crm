@@ -394,9 +394,8 @@ export async function getNetworkConsolidatedPnlInTx(
 		if (txMs < acc.fromDate.getTime() || txMs > acc.toDate.getTime()) {
 			continue;
 		}
-		const qtyNum = Math.abs(
-			Number.parseFloat(txRow.qty ?? txRow.quantityChanged ?? "0") || 0,
-		);
+		const parsedQty = Number.parseFloat(String(txRow.qty ?? txRow.quantityChanged ?? "0").replace(",", "."));
+		const qtyNum = Number.isFinite(parsedQty) ? Math.abs(parsedQty) : 0;
 		const unitKop = toExactIntKopecks(txRow.unitCostKopecks);
 		acc.materialsCostKopecks += Math.round(qtyNum * unitKop);
 	}

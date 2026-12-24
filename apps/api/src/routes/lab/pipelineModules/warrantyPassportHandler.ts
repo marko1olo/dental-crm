@@ -289,9 +289,9 @@ export async function buildWarrantyPassportSnapshotInTx(
 			const passport = generateProstheticWarrantyPassport({
 				orderNumber: formattedOrderNum,
 				batchCode,
-				patientFullName: order.patientName || "Пациент",
+				patientFullName: order.patientName?.trim() || "",
 				clinicName: order.orgName || "Стоматологическая клиника",
-				doctorFullName: order.doctorName || "Лечащий врач",
+				doctorFullName: order.doctorName?.trim() || "",
 				technicianLabName: order.laboratoryName || "Цифровая зуботехническая лаборатория CAD/CAM",
 				toothFdi: order.toothFdi || (primaryItem ? String(primaryItem.toothFdi) : "—"),
 				restorationType,

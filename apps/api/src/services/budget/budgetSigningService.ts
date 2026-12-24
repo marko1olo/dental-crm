@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, eq, or, sql } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
-import { kopecksToNumericString, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { kopecksToNumericString, kopecksToRubles, rublesToKopecks, safeParseKopecks } from "@dental/shared";
 import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	auditEvents,
@@ -55,7 +55,7 @@ export async function completeBudgetSigning({
 	idempotencyKey,
 }: CompleteBudgetSigningInput): Promise<CompleteBudgetSigningResult> {
 	const signedAt = new Date();
-	const signer = (parsedSignData.signerName || budget.patientFirstName || "Пациент").trim();
+	const signer = (parsedSignData.signerName || budget.patientFirstName || "").trim();
 
 	const primaryNetKopecks = Number(budget.netTotalKopecks ?? 0);
 	const docData = JSON.stringify({
@@ -402,7 +402,7 @@ export async function generateBudgetPortalToken(
 							patientFirstName =
 								patientRow.fullName.split(" ")[1] ||
 								patientRow.fullName.split(" ")[0] ||
-								"Пациент";
+								"";
 						}
 					}
 
@@ -456,7 +456,7 @@ export async function generateBudgetPortalToken(
 								const qty = it.quantity || 1;
 								const priceKop = it.priceKopecks
 									? Number(it.priceKopecks)
-									: rublesToKopecks(Number(it.price) || 0);
+									: (safeParseKopecks(it.price) ?? 0);
 								const discKop = it.discountKopecks ? Number(it.discountKopecks) : 0;
 								const totalKop = Math.max(0, qty * priceKop - discKop);
 								return {
@@ -533,7 +533,7 @@ export async function generateBudgetPortalToken(
 				clinicPhone: clinicPhone?.trim() || null,
 				clinicAddress: clinicAddress?.trim() || null,
 				doctorName: doctorName || "Врач-стоматолог",
-				patientFirstName: patientFirstName || "Пациент",
+				patientFirstName: patientFirstName || "",
 				patientPhone: patientPhone || null,
 				patientBirthDate: patientBirthDate || null,
 				authMethod: resolvedMethod,

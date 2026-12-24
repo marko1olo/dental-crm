@@ -355,6 +355,9 @@ const LABELS = {
 	"prod-imports-test-code": "prod imports test code",
 	"test-env-sniff": "prod code detects the test runner",
 	"float-money-division": "money / 100 in the UI",
+	"phantom-clinical-default": "phantom clinical/ID defaults (|| '16'/'D3'/'doc-1')",
+	"phantom-actor-fallback": "phantom actor fallbacks (|| 'Лечащий врач'/'Пациент')",
+	"silent-number-zero-fallback": "silent Number/parseInt/parseFloat(...) || 0",
 	[UPPERCASE_RULE]: "uppercase on buttons/chips/tabs",
 	"test-no-assertion": "test without any assertion",
 	"test-weak-only": "test with only weak assertions",
@@ -455,6 +458,21 @@ export const RULE_GUIDANCE = {
 		title: "РУЧНОЕ ДЕЛЕНИЕ ДЕНЕГ `/ 100` (FLOAT-БОМБА В UI)",
 		why: "IEEE 754 float ломает копейки при сплит-оплатах, скидках и фискализации.",
 		fix: "Храните суммы в `*Kopecks` (`bigint`/`number` целых копеек) и форматируйте исключительно через `formatKopecksToRub()` из `@dental/shared/src/money.ts`.",
+	},
+	"phantom-clinical-default": {
+		title: "ФАНТОМНЫЙ КЛИНИЧЕСКИЙ ИЛИ ID-ДЕФОЛТ (`|| \"16\"` / `useState(\"D3\")` / `\"doc-1\"`)",
+		why: "Выдуманный зуб (`16`/`36`/`48`), плотность кости (`D3`), оттенок (`A2`/`A3`), сумма (`15000`) или фейковый ID (`doc-1`/`patient-1`) искажает медицинскую документацию и ломает привязку данных до выбора пациента/снимка.",
+		fix: "Держите `null` или `\"\"` до реального выбора/загрузки из API, показывайте честный Empty State; демо-значения изолируйте за `isDemoShowcaseMode()` или в `demo/`.",
+	},
+	"phantom-actor-fallback": {
+		title: "ФАНТОМНАЯ ПОДСТАНОВКА АКТОРА (`|| \"Лечащий врач\"` / `\"Администратор\"` / `\"Пациент\"`)",
+		why: "Заглушка вместо реального ФИО врача, администратора, пациента или клиники попадает в договоры, акты, гарантийные паспорта, счета и PDF-бланки, создавая юридический и клинический брак.",
+		fix: "Берите реальное ФИО/название из профиля БД или сессии; при отсутствии оставляйте честную пустую строку `\"\"` (или прочерк в шаблоне печати) без вымышленных актёров.",
+	},
+	"silent-number-zero-fallback": {
+		title: "ТИХОЕ ОБНУЛЕНИЕ ЧИСЛА (`Number(...) || 0`, `parseInt(...) || 0`, `parseFloat(...) || 0`)",
+		why: "При пробеле («15 000»), запятой, нечисловой строке или повреждённом поле БД `Number(...)`/`parseFloat(...)` возвращает `NaN`, а `|| 0` молча превращает сумму, скидку, зарплату или остаток в `0` без ошибки!",
+		fix: "Для денег используйте `safeParseKopecks()` / `parseKopecks()` из `@dental/shared/src/money.ts`; для прочих чисел проверяйте `Number.isFinite(parsed)` и возвращайте явную ошибку валидации вместо тихого `|| 0`.",
 	},
 	"uppercase-button": {
 		title: "КАПСЛОК НА КНОПКАХ/ЧИПАХ/ТАБАХ (МАНДАТ 8d / 8am)",

@@ -752,15 +752,15 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_MONEY_NAN_ZERO_FALLBACK",
-		regex: /(?:rublesToKopecks\s*\([^)]*(?:Number|parseFloat|parseInt)\s*\([^)]*\)\s*(?:\|\||\?\?)\s*0|(?:Number\.parseFloat|parseFloat|Number)\s*\([^)]*\.replace\s*\([^)]*\)\s*\)\s*(?:\|\||\?\?)\s*0|(?:\b\w*(?:refund|amount|price|cost|paid|total|salary|wage|payout|bonus|discount|fee|vat|bill|kopecks|kop)\w*\s*[:=][^;\n]*(?:Number|parseFloat)\s*\([^)]*\)\s*(?:\|\||\?\?)\s*0))/i,
+		regex: /\b(?:(?:Number|globalThis|window)\s*\.\s*)?(?:Number|parseInt|parseFloat)\s*\([^();]*(?:\([^();]*(?:\([^();]*\)[^();]*)*\)[^();]*)*\)\s*(?:\|\||\?\?)\s*0(?![.\d])/,
 		onlyCode: true,
 		onlyExt: TS_FILE_RE,
 		severity: "CRITICAL",
-		title: "Тихий денежный фолбэк `Number(...) || 0` — \"15 000\" превращается в 0 ₽!",
+		title: "Тихий числовой/денежный фолбэк `Number(...) || 0` / `parseInt(...) || 0` / `parseFloat(...) || 0`",
 		message:
-			"ГДЕ ВРЕД: если врач или администратор введёт сумму с пробелом (\"15 000\"), \"15000 руб\" или запятую при `.replace(',', '.')` (только первую!), `Number(...)` вернёт `NaN`, а `|| 0` МОЛЧА обнулит возврат/счёт/зарплату (живой баг: ReclamationMedLegalActions.tsx:196!).\n" +
-			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не заменяй `|| 0` на `?? 0` и не оборачивай в `Math.max(0, Number(x) || 0)`.\n" +
-			"       КАК ЧИНИТЬ: парси сумму через строгий парсер (`parseRublesToKopecks` / удаление всех пробелов `/\\s+/g` + проверка `Number.isFinite(parsed) && parsed >= 0`), и при невалидном вводе показывай честную ошибку валидации вместо молчаливого `0 ₽`!",
+			"ГДЕ ВРЕД: при пробеле (\"15 000\"), запятой или повреждённом поле `Number(...)`/`parseInt(...)`/`parseFloat(...)` вернёт `NaN`, а `|| 0` (даже внутри `Math.max(0, Number(x) || 0)`) МОЛЧА обнулит возврат, счёт, скидку, зарплату или остаток!\n" +
+			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не заменяй `|| 0` на `?? 0`, не разбивай на несколько строк и не оборачивай в `Math.max(0, Number(x) || 0)`.\n" +
+			"       КАК ЧИНИТЬ: для денег используй `safeParseKopecks` / `parseKopecks` (`@dental/shared/src/money.ts`); для прочих чисел проверяй `Number.isFinite(parsed)` и возвращай явную ошибку валидации вместо молчаливого `0`!",
 		gateKey: "DICE_AUDIT",
 	},
 	{
@@ -823,21 +823,22 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_PHANTOM_CLINICAL_DEFAULT",
-		regex: /(?:\b(?:tooth(?:Number|Fdi|Num|Id)?|fdi(?:Code)?|selectedTooth|activeTooth|implantTooth)\s*(?:\|\||\?\?)\s*["'`]?(?:[1-4][1-8]|[5-8][1-5])["'`]?|\b(?:boneDensity|boneClass|boneQuality|densityClass|misch)\s*(?:(?:\|\||\?\?)|:(?!\s*(?:["'`]D[1-4]["'`]\s*\|)))\s*["'`]D[1-4]["'`]|\b(?:diameterMm|implantDiameter|insertionTorque|torqueNcm)\s*(?:\|\||\?\?)\s*(?:[3-6](?:\.\d+)?|[2-6]\d)\b|Зуб\s*#\s*(?:[1-4][1-8]|[5-8][1-5])\s*[·•|]\s*Ø\s*\d|35\s*Н\s*[·•.]?\s*см)/i,
+		regex: /(?:\b(?:tooth(?:Number|Fdi|Num|Id)?|fdi(?:Code)?|selectedTooth|activeTooth|implantTooth|defaultTooth)\b[^\n;]{0,40}(?:(?:\|\||\?\?)|\?[^:\n]{1,60}:)\s*["'`]?(?:[1-4][1-8]|[5-8][1-5])["'`]?|\b(?:boneDensity|boneClass|boneQuality|densityClass|misch)\s*(?:(?:\|\||\?\?)|\?[^:\n]{1,60}:|:(?!\s*(?:["'`]D[1-4]["'`]\s*\|)))\s*["'`]D[1-4]["'`]|\b(?:shade|vitaShade|colorVita|shadeCode|selectedShade|cervicalShade|defaultShade)\w*\b[^\n;]{0,40}(?:(?:\|\||\?\?)|\?[^:\n]{1,60}:|:(?!\s*["'`][A-D][1-4]["'`]\s*\|))\s*["'`]A[23]["'`]|\b(?:diameterMm|implantDiameter|insertionTorque|torqueNcm)\s*(?:\|\||\?\?)\s*(?:[3-6](?:\.\d+)?|[2-6]\d)\b|\buseState\s*(?:<[^>\n]{0,60}>)?\s*\(\s*["'`](?:16|36|48|11|21|D3|A2|A3|15000|doc-1|patient-1|pat-1|clinic-1)["'`]\s*\)|(?:\bdefaultValue\s*:|\|\||\?\?|\?[^:\n]{1,60}:|(?<![!=<>])=(?!=)|:)\s*["'`](?:doc-1|patient-1|pat-1|clinic-1)["'`]|\bdefaultValue\s*:\s*["'`](?:16|36|48|11|21|D3|A2|A3|15000)["'`]|Зуб\s*#\s*(?:[1-4][1-8]|[5-8][1-5])\s*[·•|]\s*Ø\s*\d|35\s*Н\s*[·•.]?\s*см)/i,
 		onlyExt: /\.(?:tsx|jsx|ts)$/,
 		skipIfLine: (line, ctx) => {
 			const fp = ctx?.filePath || "";
-			if (/(?:demoModeModules\/|\/demo\/|sampleData\/|__tests__\/|\/tests\/|\.test\.|\.spec\.)/.test(fp)) return true;
+			if (/(?:demoModeModules\/|\/demo\/|sampleData\/|deepSeeder|canonicalDemo|\/presets\/|catalogData|__tests__\/|\/tests\/|\.test\.|\.spec\.)/i.test(fp)) return true;
 			if (/^\s*(?:\/\/|\/\*|\*)/.test(line)) return true;
 			if (/^\s*(?:export\s+)?(?:type|interface)\s/.test(line)) return true;
 			if (/isDemoShowcaseMode\s*\(\s*\)\s*\?/.test(line)) return true;
+			if (/(?:===|!==)\s*["'`](?:doc-1|patient-1|pat-1|clinic-1)["'`]/.test(line)) return true;
 			return false;
 		},
 		severity: "HIGH",
-		title: "Фантомная клиническая заглушка (`|| \"48\"` / `?? \"D3\"` / `: \"D3\"` / `Зуб #48 · Ø4.0` / `35 Н·см`) до загрузки данных",
+		title: "Фантомная клиническая или ID-заглушка (`|| \"16\"/\"36\"/\"48\"/\"D3\"/\"A2\"/\"doc-1\"`, `useState(\"16\"/\"D3\"/\"15000\")`, `defaultValue:`)",
 		message:
-			"ГДЕ ВРЕД: врач видит выдуманный зуб/диаметр/плотность кости («Зуб #48 · Ø4.0×10.0 · D3 · 35 Н·см») ещё до загрузки КЛКТ или выбора пациента — это клиническая ложь (Мандат 8bi / 8y)!\n" +
-			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не прячь дефолт в тернарник `x ? x : \"48\"` или `useState(\"D3\")`.\n" +
+			"ГДЕ ВРЕД: врач видит выдуманный зуб (`16`/`36`/`48`/`11`/`21`), плотность кости (`D3`), оттенок VITA (`A2`/`A3`), сумму (`15000`) или фейковый ID (`doc-1`/`patient-1`/`pat-1`/`clinic-1`) ещё до загрузки КЛКТ или выбора пациента — это клиническая ложь (Мандат 8bi / 8y)!\n" +
+			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не прячь дефолт в тернарник `x ? x : \"16\"`, `?? \"A2\"`, `useState(\"D3\")` или `defaultValue: \"15000\"`.\n" +
 			"       КАК ЧИНИТЬ: держи `null` / `\"\"` до реальной загрузки данных и показывай честный Empty State («Выберите снимок или зуб»).",
 		gateKey: "MOCK_DEFAULTS",
 	},
@@ -1019,20 +1020,25 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_FAKE_DOCTOR_FALLBACK",
-		regex: /\b(?:doctorName|attendingDoctor|physicianName)\b[^\n;]{0,60}(?:(?<![!=<>])=(?!=)|\|\||\?\?)\s*["'`]Лечащий врач["'`]/i,
+		regex: /(?:(?:\|\||\?\?|\?[^:\n"'`]{1,60}:)\s*["'`](?:Лечащий врач|Администратор|Главный врач|Дежурный врач|Врач клиники|Пациент|Неизвестный пациент|Клиника|Без имени)["'`]|\buseState\s*(?:<[^>\n]{0,60}>)?\s*\(\s*["'`](?:Лечащий врач|Администратор|Главный врач|Дежурный врач|Врач клиники|Пациент|Неизвестный пациент|Клиника|Без имени)["'`]\s*\)|\b(?:doctorName|doctorFullName|attendingDoctor|physicianName|patientName|patientFullName|patientFirstName|signerName|adminStaffName|operatorName|clinicName|defaultValue)\b[^\n;]{0,60}(?:(?<![!=<>])=(?!=)|:)\s*["'`](?:Лечащий врач|Администратор|Главный врач|Дежурный врач|Врач клиники|Пациент|Неизвестный пациент|Клиника|Без имени)["'`])/i,
 		onlyExt: /\.(?:tsx|jsx|ts)$/,
 		skipIfLine: (line, ctx) => {
 			const fp = ctx?.filePath || "";
-			if (!/(?:^apps\/web\/src\/|^apps\/api\/src\/documents\/|^packages\/shared\/src\/)/.test(fp)) return true;
-			if (/(?:demoModeModules\/|\/demo\/|__tests__\/|\/tests\/|\.test\.|\.spec\.|sampleData\/)/.test(fp)) return true;
+			if (!/(?:^apps\/web\/src\/|^apps\/api\/src\/|^packages\/shared\/src\/)/.test(fp)) return true;
+			if (/(?:demoModeModules\/|\/demo\/|deepSeeder|canonicalDemo|\/benchmarks\/|__tests__\/|\/tests\/|\.test\.|\.spec\.|sampleData\/)/i.test(fp)) return true;
+			if (/^\s*(?:\/\/|\/\*|\*)/.test(line)) return true;
 			if (/isDemoShowcaseMode\s*\(\s*\)\s*\?/.test(line)) return true;
+			// Role/position metadata (e.g. `position: admin.role ?? "Администратор"` or `role === "admin" ? ... : "Пациент"`) is not a fake personal name
+			if (/\b(?:position|chiefExecutivePosition|approvedByPositionRu|specialty|recipientRole|payerRelationship|roleLabel|roleName)\b/i.test(line)) return true;
+			if (/(?:===|!==)\s*["'`]/.test(line) && /\?\s*[^:]+\s*:\s*["'`]/.test(line)) return true;
 			return false;
 		},
 		severity: "HIGH",
-		title: "Захардкоженный фолбэк врача `doctorName = \"Лечащий врач\"` в прод-бланке/UI",
+		title: "Захардкоженный фантомный актор (`|| \"Лечащий врач\"` / `\"Администратор\"` / `\"Главный врач\"` / `\"Пациент\"` / `\"Клиника\"` / `\"Без имени\"`)",
 		message:
-			"ГДЕ ВРЕД: в печатных рецептах, справках и ЭМК вместо реального ФИО врача из профиля/сессии подставляется заглушка «Лечащий врач» (прецедент `PrescriptionStudioModal`).\n" +
-			"       КАК ЧИНИТЬ: держи пустую строку `\"\"` по умолчанию и бери ФИО из активной сессии/профиля врача.",
+			"ГДЕ ВРЕД: в печатных бланках, актах, договорах, PDF, API и UI вместо реального ФИО врача/пациента или названия клиники подставляется заглушка («Лечащий врач», «Администратор», «Пациент», «Клиника», «Без имени»)!\n" +
+			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не прячь заглушку в тернарник `x ? x : \"Лечащий врач\"`, `?? \"Пациент\"` или `useState(\"Администратор\")`.\n" +
+			"       КАК ЧИНИТЬ: бери реальное ФИО/название из профиля БД или сессии; при отсутствии оставляй пустую строку `\"\"` (или прочерк в печатном шаблоне).",
 		gateKey: "MOCK_DEFAULTS",
 	},
 	{
