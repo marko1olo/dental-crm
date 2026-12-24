@@ -7,7 +7,7 @@ import {
 } from "@dental/shared";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
-import { safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
+import { safeLocalStorageGetItem, safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
 import { logger } from "../../../utils/logger";
 import type { DeviceRole } from "../lanQrEngine";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
@@ -18,11 +18,120 @@ export interface DiscoveredServerOption {
 	readonly origin: string;
 	readonly fallbackIpOrigin?: string | undefined;
 	readonly address?: string | undefined;
+	readonly serverId?: string | undefined;
+	readonly clinicHexId?: string | undefined;
+}
+
+export interface DualLanMasterConflict {
+	readonly hasConflict: boolean;
+	readonly distinctServers: readonly DiscoveredServerOption[];
+}
+
+/**
+ * Detects genuine LAN split-brain: >= 2 distinct `serverId`s advertising in the same clinic Wi-Fi subnet.
+ * A single Main PC advertising multiple NIC IPs (same `serverId`) is collapsed and NOT flagged as conflict.
+ */
+export function detectDualLanMasterConflict(
+	servers: readonly DiscoveredServerOption[],
+): DualLanMasterConflict {
+	const byServerId = new Map<string, DiscoveredServerOption>();
+	for (const item of servers) {
+		const sid = typeof item.serverId === "string" ? item.serverId.trim() : "";
+		if (!sid) continue;
+		if (!byServerId.has(sid)) {
+			byServerId.set(sid, item);
+		}
+	}
+	const distinctServers = Array.from(byServerId.values());
+	return {
+		hasConflict: distinctServers.length >= 2,
+		distinctServers,
+	};
+}
+
+export interface RelocatedLanServerResult {
+	readonly ok: boolean;
+	readonly relocated: boolean;
+	readonly activeOrigin: string | null;
+	readonly previousOrigin: string | null;
+	readonly reason?: string | undefined;
+}
+
+/**
+ * Automatically updates cached LAN server URL after router reboot / DHCP lease change (e.g. .102 -> .105)
+ * WITHOUT touching `dente_clinic_token`, `dente_mesh_token`, or the local IndexedDB Outbox queue.
+ */
+export async function reconnectToRelocatedLanServer(
+	options: {
+		readonly currentOrigin?: string | null | undefined;
+		readonly expectedClinicHexId?: string | null | undefined;
+		readonly timeoutMs?: number | undefined;
+	} = {},
+): Promise<RelocatedLanServerResult> {
+	const previousOrigin =
+		options.currentOrigin?.trim().replace(/\/+$/, "") ||
+		safeLocalStorageGetItem("dente_lan_server_url")?.trim().replace(/\/+$/, "") ||
+		null;
+	const timeoutMs = Math.max(300, Math.min(8000, options.timeoutMs ?? 1500));
+
+	if (
+		typeof window !== "undefined" &&
+		window.denteDesktopNative &&
+		typeof window.denteDesktopNative.rediscoverRelocatedLanServer === "function"
+	) {
+		try {
+			const res = await window.denteDesktopNative.rediscoverRelocatedLanServer({
+				...(previousOrigin ? { currentBaseUrl: previousOrigin } : {}),
+				...(options.expectedClinicHexId !== undefined
+					? { expectedClinicHexId: options.expectedClinicHexId }
+					: {}),
+				timeoutMs,
+			});
+			if (res.ok && res.relocated && res.activeBaseUrl) {
+				const cleanNext = res.activeBaseUrl.replace(/\/+$/, "");
+				safeLocalStorageSetItem("dente_lan_server_url", cleanNext, true);
+				safeLocalStorageSetItem("dente_active_api_base_url", `${cleanNext}/api`, true);
+				emitClinicEvent("lan:changed", { previousOrigin, activeOrigin: cleanNext, relocated: true });
+				emitClinicEvent("desktop:api-base-url-changed", { baseUrl: cleanNext });
+				return {
+					ok: true,
+					relocated: true,
+					activeOrigin: cleanNext,
+					previousOrigin,
+				};
+			}
+			return {
+				ok: Boolean(res.ok),
+				relocated: false,
+				activeOrigin: res.activeBaseUrl ?? previousOrigin,
+				previousOrigin,
+				reason: res.reason,
+			};
+		} catch (err: unknown) {
+			logger.warn("[lanConnectionHelpers] Desktop DHCP LAN relocation check failed:", err);
+			return {
+				ok: false,
+				relocated: false,
+				activeOrigin: previousOrigin,
+				previousOrigin,
+				reason: err instanceof Error ? err.message : "rediscover_failed",
+			};
+		}
+	}
+
+	return {
+		ok: false,
+		relocated: false,
+		activeOrigin: previousOrigin,
+		previousOrigin,
+		reason: "desktop_bridge_unavailable",
+	};
 }
 
 export interface DiscoverLanServerOptionsParams {
 	readonly timeoutMs?: number | undefined;
 	readonly signal?: AbortSignal | undefined;
+	readonly excludeLoopback?: boolean | undefined;
 }
 
 export interface SubmitAutoJoinPinOptions {
@@ -40,6 +149,38 @@ export interface SubmitAutoJoinPinResult {
 
 export function getClinicAuthHeaders(): Record<string, string> {
 	return denteClinicalReadHeaders({ "Content-Type": "application/json" });
+}
+
+/**
+ * Canonical single-source fetch for `GET /api/network/lan-info` shared between
+ * `useLanConnection` (QR/PIN modal) and `lanHealthWatchdogApi` (8-check LAN Watchdog).
+ */
+export async function fetchClinicLanInfoResponse(options?: {
+	readonly signal?: AbortSignal | undefined;
+}): Promise<Response> {
+	return await fetch("/api/network/lan-info", {
+		method: "GET",
+		cache: "no-store",
+		headers: getClinicAuthHeaders(),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+}
+
+/**
+ * Canonical single-source fetch for `POST /api/network/pair/generate` with UUIDv7 Idempotency-Key.
+ */
+export async function generateLanPairingTokenResponse(
+	role: DeviceRole,
+	targetIp: string,
+): Promise<Response> {
+	return await fetch("/api/network/pair/generate", {
+		method: "POST",
+		headers: {
+			...getClinicAuthHeaders(),
+			"Idempotency-Key": generateUuidV7(),
+		},
+		body: JSON.stringify({ role, targetIp }),
+	});
 }
 
 export function formatSecondsToTimer(totalSeconds: number): string {
@@ -132,11 +273,18 @@ export async function discoverLanServerOptions(
 						typeof item.url === "string" && /^https:\/\//i.test(item.url)
 							? item.url.replace(/\/+$/, "")
 							: ipUrl || mdnsUrl;
+					const serverId = typeof item.serverId === "string" && item.serverId.trim() ? item.serverId.trim() : undefined;
+					const clinicHexId =
+						typeof item.clinicHexId === "string" && item.clinicHexId.trim()
+							? item.clinicHexId.trim().toLowerCase()
+							: undefined;
 					addOption({
 						label: address ? `${serverName} (${address})` : serverName,
 						origin: preferredOrigin,
 						fallbackIpOrigin: ipUrl,
 						address: address || undefined,
+						serverId,
+						clinicHexId,
 					});
 				}
 			} catch (err: unknown) {
@@ -169,6 +317,7 @@ export async function discoverLanServerOptions(
 							? s.httpsPort
 							: CANONICAL_LAN_HTTPS_PORT;
 					const clinicHexId = typeof s.clinicHexId === "string" ? s.clinicHexId : undefined;
+					const serverId = typeof s.serverId === "string" && s.serverId.trim() ? s.serverId.trim() : undefined;
 					const serverName = typeof s.serverName === "string" && s.serverName ? s.serverName : "Сервер клиники DENTE";
 					if (address) {
 						const origin = buildCanonicalLanHttpsOrigin({
@@ -182,6 +331,8 @@ export async function discoverLanServerOptions(
 							origin,
 							fallbackIpOrigin: buildDirectIpOrigin(address, httpsPort),
 							address,
+							serverId,
+							clinicHexId,
 						});
 					}
 				}
@@ -199,7 +350,7 @@ export async function discoverLanServerOptions(
 
 	if (signal?.aborted) return found;
 
-	// 3. Public health discovery summary fallback
+	// 3. Public health discovery summary fallback (never advertise cloud_saas or self-loopback as an existing LAN clinic host)
 	if (found.length === 0) {
 		try {
 			const h = await fetchWithTimeout(
@@ -212,28 +363,42 @@ export async function discoverLanServerOptions(
 				const rawJson: unknown = await h.json();
 				const rawD = isPlainRecord(rawJson) ? rawJson : {};
 				const d = isPlainRecord(rawD.data) ? rawD.data : rawD;
-				const primaryIp = typeof d.primaryIp === "string" ? d.primaryIp : "";
-				const httpsPort =
-					typeof d.httpsPort === "number" && d.httpsPort > 0
-						? d.httpsPort
-						: CANONICAL_LAN_HTTPS_PORT;
-				const mdnsOrigin =
-					typeof d.lanMdnsOrigin === "string" && /^https:\/\//i.test(d.lanMdnsOrigin)
-						? d.lanMdnsOrigin
-						: buildCanonicalLanHttpsOrigin({ port: httpsPort, preferLocalMdns: true });
-				const rawServerName = typeof d.serverName === "string" && d.serverName ? d.serverName : "";
-				const serverName =
-					rawServerName && !/DENTE Dental CRM Server/i.test(rawServerName)
-						? rawServerName
-						: "Главный компьютер клиники";
-				const fallbackIpOrigin = buildDirectIpOrigin(primaryIp, httpsPort);
-				if (mdnsOrigin || fallbackIpOrigin) {
-					addOption({
-						label: primaryIp ? `${serverName} (${primaryIp})` : serverName,
-						origin: mdnsOrigin || fallbackIpOrigin || "",
-						fallbackIpOrigin,
-						address: primaryIp || undefined,
-					});
+				const deploymentMode = typeof d.deploymentMode === "string" ? d.deploymentMode : "";
+				const primaryIp = typeof d.primaryIp === "string" ? d.primaryIp.trim() : "";
+				const isCloudEndpoint = deploymentMode === "cloud_saas" || primaryIp === "cloud";
+				const isLoopbackSelf =
+					Boolean(params.excludeLoopback) &&
+					(!primaryIp || primaryIp === "127.0.0.1" || primaryIp === "localhost");
+				if (!isCloudEndpoint && !isLoopbackSelf) {
+					const httpsPort =
+						typeof d.httpsPort === "number" && d.httpsPort > 0
+							? d.httpsPort
+							: CANONICAL_LAN_HTTPS_PORT;
+					const mdnsOrigin =
+						typeof d.lanMdnsOrigin === "string" && /^https:\/\//i.test(d.lanMdnsOrigin)
+							? d.lanMdnsOrigin
+							: buildCanonicalLanHttpsOrigin({ port: httpsPort, preferLocalMdns: true });
+					const rawServerName = typeof d.serverName === "string" && d.serverName ? d.serverName : "";
+					const serverName =
+						rawServerName && !/DENTE Dental CRM Server/i.test(rawServerName)
+							? rawServerName
+							: "Главный компьютер клиники";
+					const fallbackIpOrigin = buildDirectIpOrigin(primaryIp, httpsPort);
+					const serverId = typeof d.serverId === "string" && d.serverId.trim() ? d.serverId.trim() : undefined;
+					const clinicHexId =
+						typeof d.clinicHexId === "string" && d.clinicHexId.trim()
+							? d.clinicHexId.trim().toLowerCase()
+							: undefined;
+					if (mdnsOrigin || fallbackIpOrigin) {
+						addOption({
+							label: primaryIp ? `${serverName} (${primaryIp})` : serverName,
+							origin: mdnsOrigin || fallbackIpOrigin || "",
+							fallbackIpOrigin,
+							address: primaryIp || undefined,
+							serverId,
+							clinicHexId,
+						});
+					}
 				}
 			}
 		} catch (err: unknown) {

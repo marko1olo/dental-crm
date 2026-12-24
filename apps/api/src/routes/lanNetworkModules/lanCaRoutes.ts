@@ -21,9 +21,21 @@ export interface LanCaCertificateMaterial {
 	readonly fingerprintSha256: string;
 	readonly subject: string;
 	readonly issuer: string;
+	readonly validFrom: string | null;
+	readonly validTo: string | null;
+	readonly daysRemaining: number | null;
+	readonly isExpired: boolean;
 	readonly clinicHex: string;
 	readonly clinicName: string;
 	readonly sourcePath: string | null;
+}
+
+export interface LanLeafCertificateHealth {
+	readonly leafConfigured: boolean;
+	readonly leafValidTo: string | null;
+	readonly leafDaysRemaining: number | null;
+	readonly leafIsExpired: boolean;
+	readonly leafCoversPrimaryIp: boolean | null;
 }
 
 function pemFromDerCertificate(derBuf: Buffer): string {
@@ -162,6 +174,13 @@ export async function resolveLanCaCertificateMaterial(): Promise<LanCaCertificat
 		.createHash("sha256")
 		.update(parsed.der)
 		.digest("hex");
+	const validFromMs = Date.parse(x509.validFrom);
+	const validToMs = Date.parse(x509.validTo);
+	const nowMs = Date.now();
+	const daysRemaining = Number.isFinite(validToMs)
+		? Math.floor((validToMs - nowMs) / (24 * 60 * 60 * 1000))
+		: null;
+	const isExpired = Number.isFinite(validToMs) ? nowMs > validToMs : false;
 
 	const stateClinicHex = sourcePath
 		? await readOptionalTlsStateClinicHex(path.dirname(sourcePath))
@@ -178,9 +197,77 @@ export async function resolveLanCaCertificateMaterial(): Promise<LanCaCertificat
 		fingerprintSha256,
 		subject: x509.subject,
 		issuer: x509.issuer,
+		validFrom: Number.isFinite(validFromMs) ? new Date(validFromMs).toISOString() : null,
+		validTo: Number.isFinite(validToMs) ? new Date(validToMs).toISOString() : null,
+		daysRemaining,
+		isExpired,
 		clinicHex,
 		clinicName,
 		sourcePath,
+	};
+}
+
+function resolveCandidateLeafPaths(caSourcePath: string | null): string[] {
+	const candidates: string[] = [];
+	const explicitLeaf = process.env.DENTE_LAN_TLS_CERT_PATH?.trim();
+	if (explicitLeaf) candidates.push(explicitLeaf);
+	if (caSourcePath) {
+		candidates.push(path.join(path.dirname(caSourcePath), "leaf-cert.pem"));
+	}
+	const dataDir = process.env.DENTE_DATA_DIR?.trim();
+	if (dataDir) {
+		candidates.push(path.join(dataDir, "lan-tls", "leaf-cert.pem"));
+	}
+	return Array.from(new Set(candidates));
+}
+
+/**
+ * Inspects the server's LAN leaf TLS certificate (if configured) to verify expiration and
+ * SubjectAltName coverage of the current primary LAN IPv4 (08V §5.1 check #2).
+ */
+export async function resolveLanLeafCertificateHealth(
+	primaryIp: string,
+	caSourcePath: string | null = null,
+): Promise<LanLeafCertificateHealth> {
+	for (const candidatePath of resolveCandidateLeafPaths(caSourcePath)) {
+		try {
+			const rawBuf = await fs.promises.readFile(candidatePath);
+			const parsed = parseCertificateBuffer(rawBuf);
+			if (!parsed) continue;
+			const x509 = new crypto.X509Certificate(parsed.der);
+			const validToMs = Date.parse(x509.validTo);
+			const nowMs = Date.now();
+			const leafDaysRemaining = Number.isFinite(validToMs)
+				? Math.floor((validToMs - nowMs) / (24 * 60 * 60 * 1000))
+				: null;
+			const leafIsExpired = Number.isFinite(validToMs) ? nowMs > validToMs : false;
+			const cleanIp = primaryIp.trim();
+			const isIpv4 = /^\d{1,3}(\.\d{1,3}){3}$/.test(cleanIp);
+			const leafCoversPrimaryIp = isIpv4 ? Boolean(x509.checkIP(cleanIp)) : null;
+			return {
+				leafConfigured: true,
+				leafValidTo: Number.isFinite(validToMs) ? new Date(validToMs).toISOString() : null,
+				leafDaysRemaining,
+				leafIsExpired,
+				leafCoversPrimaryIp,
+			};
+		} catch (err: unknown) {
+			const errCode =
+				typeof err === "object" && err !== null ? Reflect.get(err, "code") : undefined;
+			if (errCode !== "ENOENT") {
+				logger.warn(
+					{ err: safeLogError(err), candidatePath },
+					"[LAN CA] Failed to inspect leaf TLS certificate health",
+				);
+			}
+		}
+	}
+	return {
+		leafConfigured: false,
+		leafValidTo: null,
+		leafDaysRemaining: null,
+		leafIsExpired: false,
+		leafCoversPrimaryIp: null,
 	};
 }
 

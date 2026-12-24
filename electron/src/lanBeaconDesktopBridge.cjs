@@ -363,6 +363,130 @@ function probeLanServersViaUdp(options = {}) {
 	});
 }
 
+/**
+ * Auto-reconnects a paired client_workstation after router reboot / DHCP IP change (e.g. .102 -> .105)
+ * WITHOUT losing Outbox data and WITHOUT asking staff to re-enter the 6-digit PIN.
+ *
+ * Security guarantees:
+ * 1. If currentBaseUrl responds with pinned Local Root CA, keeps it unchanged.
+ * 2. On failure, probes UDP :4101 LAN beacon for clinic servers matching expectedClinicHexId (when set).
+ * 3. Cryptographically verifies candidate HTTPS endpoint with pinned `caCertPem` (`rejectUnauthorized: true`)
+ *    and confirms `clinicHexId` match before returning `relocated: true`.
+ */
+async function rediscoverRelocatedClinicServer(options = {}) {
+	const currentBaseUrl =
+		typeof options.currentBaseUrl === "string" && options.currentBaseUrl.trim()
+			? options.currentBaseUrl.trim().replace(/\/+$/, "")
+			: null;
+	const expectedHex =
+		typeof options.expectedClinicHexId === "string" && options.expectedClinicHexId.trim()
+			? options.expectedClinicHexId.trim().toLowerCase()
+			: null;
+	const caCertPem =
+		typeof options.caCertPem === "string" && options.caCertPem.trim()
+			? options.caCertPem
+			: null;
+	const timeoutMs = Math.max(200, Math.min(10_000, Number(options.timeoutMs) || 1500));
+	const probeUdpFn =
+		typeof options.probeUdpFn === "function" ? options.probeUdpFn : probeLanServersViaUdp;
+	const probeEndpointFn =
+		typeof options.probeEndpointFn === "function"
+			? options.probeEndpointFn
+			: probeClinicDiscoveryEndpoint;
+
+	if (currentBaseUrl) {
+		const currentProbe = await probeEndpointFn(currentBaseUrl, Math.min(timeoutMs, 1200), {
+			caCertPem,
+		});
+		if (currentProbe && currentProbe.reachable) {
+			return {
+				ok: true,
+				relocated: false,
+				activeBaseUrl: currentBaseUrl,
+				previousBaseUrl: currentBaseUrl,
+				discovery: currentProbe.discovery || null,
+			};
+		}
+	}
+
+	let discoveredServers = [];
+	try {
+		const res = await probeUdpFn({ timeoutMs });
+		discoveredServers = Array.isArray(res) ? res : [];
+	} catch (err) {
+		logger.warn("LAN UDP re-discovery failed during DHCP IP relocation", {
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return {
+			ok: false,
+			relocated: false,
+			activeBaseUrl: currentBaseUrl,
+			previousBaseUrl: currentBaseUrl,
+			reason: "udp_discovery_failed",
+			candidatesChecked: 0,
+		};
+	}
+
+	const seenOrigins = new Set();
+	if (currentBaseUrl) seenOrigins.add(currentBaseUrl);
+	let candidatesChecked = 0;
+
+	for (const server of discoveredServers) {
+		if (!server || typeof server !== "object") continue;
+		const advertisedHex =
+			typeof server.clinicHexId === "string" ? server.clinicHexId.trim().toLowerCase() : "";
+		if (expectedHex && advertisedHex && advertisedHex !== expectedHex) {
+			continue;
+		}
+
+		const candidateOrigins = [server.ipUrl, server.url, server.mdnsUrl].filter(
+			(u) => typeof u === "string" && /^https?:\/\//i.test(u.trim()),
+		);
+		for (const rawOrigin of candidateOrigins) {
+			const cleanOrigin = rawOrigin.trim().replace(/\/+$/, "");
+			if (seenOrigins.has(cleanOrigin)) continue;
+			seenOrigins.add(cleanOrigin);
+			candidatesChecked += 1;
+
+			const probe = await probeEndpointFn(cleanOrigin, Math.min(timeoutMs, 1500), { caCertPem });
+			if (!probe || !probe.reachable) continue;
+
+			const disc = probe.discovery && typeof probe.discovery === "object" ? probe.discovery : null;
+			const discHex =
+				disc && typeof disc.clinicHexId === "string" ? disc.clinicHexId.trim().toLowerCase() : "";
+			if (expectedHex) {
+				const resolvedHex = discHex || advertisedHex;
+				if (!resolvedHex || resolvedHex !== expectedHex) {
+					continue;
+				}
+			}
+
+			return {
+				ok: true,
+				relocated: true,
+				activeBaseUrl: cleanOrigin,
+				previousBaseUrl: currentBaseUrl,
+				address: typeof server.address === "string" ? server.address : null,
+				clinicHexId: discHex || advertisedHex || null,
+				serverId:
+					(disc && typeof disc.serverId === "string" ? disc.serverId : null) ||
+					(typeof server.serverId === "string" ? server.serverId : null),
+				discovery: disc,
+				candidatesChecked,
+			};
+		}
+	}
+
+	return {
+		ok: false,
+		relocated: false,
+		activeBaseUrl: currentBaseUrl,
+		previousBaseUrl: currentBaseUrl,
+		reason: "no_verified_clinic_server_found",
+		candidatesChecked,
+	};
+}
+
 module.exports = {
 	DEFAULT_LAN_BEACON_PORT,
 	DEFAULT_LAN_HTTPS_PORT,
@@ -374,4 +498,5 @@ module.exports = {
 	resolveConfiguredClinicServerUrl,
 	probeClinicDiscoveryEndpoint,
 	probeLanServersViaUdp,
+	rediscoverRelocatedClinicServer,
 };

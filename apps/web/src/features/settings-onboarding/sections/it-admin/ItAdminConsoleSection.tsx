@@ -70,22 +70,22 @@ export const ItAdminConsoleSection: React.FC<ItAdminConsoleSectionProps> = ({
 							},
 							{
 								value: "clone",
-								label: "Клон филиала и JSON",
-								shortLabel: "Клон",
+								label: "Перенос настроек",
+								shortLabel: "Перенос",
 								icon: <GitBranch className="w-3.5 h-3.5 shrink-0" />,
 								testId: "it-admin-tab-clone",
 							},
 							{
 								value: "mcp",
-								label: "MCP и навыки",
-								shortLabel: "MCP",
+								label: "Навыки помощника",
+								shortLabel: "Навыки",
 								icon: <Blocks className="w-3.5 h-3.5 shrink-0" />,
 								testId: "it-admin-tab-mcp",
 							},
 							{
 								value: "queues",
-								label: "Очереди и вебхуки",
-								shortLabel: "Очереди",
+								label: "Очередь отправки",
+								shortLabel: "Очередь",
 								icon: <Activity className="w-3.5 h-3.5 shrink-0" />,
 								testId: "it-admin-tab-queues",
 							},
@@ -124,7 +124,10 @@ export const ItAdminConsoleSection: React.FC<ItAdminConsoleSectionProps> = ({
 			{activeTab === "queues" ? <ItAdminQueuesTab /> : null}
 
 			{activeTab === "diagnostics" ? (
-				<ItAdminDiagnosticsTab renderRegistryList={renderRegistryList} />
+				<ItAdminDiagnosticsTab
+					renderRegistryList={renderRegistryList}
+					onOpenQueuesTab={() => setActiveTab("queues")}
+				/>
 			) : null}
 		</div>
 	);

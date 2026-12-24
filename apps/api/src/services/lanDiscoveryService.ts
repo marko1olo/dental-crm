@@ -94,10 +94,12 @@ export interface LanPublicDiscoverySummary {
 export interface MdnsDiscoveredServer {
 	readonly serverName: string;
 	readonly serverId: string | null;
+	readonly clinicHexId: string | null;
 	readonly host: string;
 	readonly address: string;
 	readonly apiPort: number;
 	readonly webPort: number;
+	readonly httpsPort: number;
 	readonly version: string;
 }
 
@@ -763,17 +765,24 @@ export async function browseMdnsDenteServers(timeoutMs = 1500): Promise<MdnsDisc
 				if (!ipv4) return;
 				const apiPortStr = extractTxtRecordValue(svc.txt, "apiPort");
 				const webPortStr = extractTxtRecordValue(svc.txt, "webPort");
+				const httpsPortStr = extractTxtRecordValue(svc.txt, "httpsPort");
 				const apiPort = apiPortStr ? Number.parseInt(apiPortStr, 10) || svc.port : svc.port;
 				const webPort = webPortStr ? Number.parseInt(webPortStr, 10) || 5173 : 5173;
+				const httpsPort = httpsPortStr
+					? Number.parseInt(httpsPortStr, 10) || CANONICAL_LAN_HTTPS_PORT
+					: CANONICAL_LAN_HTTPS_PORT;
+				const clinicHexId = extractTxtRecordValue(svc.txt, "clinicHexId");
 				const key = `${ipv4}:${apiPort}`;
 
 				found.set(key, {
 					serverName: svc.name || "DENTE Dental CRM Server",
 					serverId: extractTxtRecordValue(svc.txt, "serverId"),
+					clinicHexId,
 					host: svc.host || `${ipv4}`,
 					address: ipv4,
 					apiPort,
 					webPort,
+					httpsPort,
 					version: extractTxtRecordValue(svc.txt, "version") || "0.1.0",
 				});
 			});
@@ -820,9 +829,11 @@ export function startLanDiscoveryService(options: {
 				port: summary.apiPort,
 				txt: {
 					serverId: summary.serverId,
+					clinicHexId: summary.clinicHexId,
 					primaryIp: summary.primaryIp,
 					apiPort: String(summary.apiPort),
 					webPort: String(summary.webPort),
+					httpsPort: String(summary.httpsPort),
 					version: summary.version,
 				},
 			});

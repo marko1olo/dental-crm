@@ -16,13 +16,17 @@ import {
 	ensureClinicLanTlsFiles,
 	generateIosMobileConfigProfile,
 	generateLocalClinicCa,
+	isLeafCertificateExpiringSoon,
 	issueLanLeafCertificate,
 	loadTrustedLanCaCert,
 	saveTrustedLanCaCert,
 	verifyCertificateAgainstTrustedCa,
 } from "../src/lanTlsAndDiscovery.cjs";
 import desktopMain from "../main.cjs";
-import { resolveConfiguredClinicServerUrl } from "../src/lanBeaconDesktopBridge.cjs";
+import {
+	rediscoverRelocatedClinicServer,
+	resolveConfiguredClinicServerUrl,
+} from "../src/lanBeaconDesktopBridge.cjs";
 import { ElectronResourceLeaseArbitrator } from "../src/resourceLeaseArbitrator.cjs";
 import { resolveApiBaseUrl } from "../src/supervisorRuntimeHelpers.cjs";
 import {
@@ -564,5 +568,138 @@ describe("HYB-GAP-3 & HYB-GAP-4 — 4-Role Isolation, LAN HTTPS :4443, Warm Stan
 			resolveConfiguredClinicServerUrl({}, { clinicServerUrl: "https://clinic.dentecrm.ru/app" }),
 			"https://clinic.dentecrm.ru",
 		);
+	});
+
+	it("9. 08V §5.1: ensureClinicLanTlsFiles auto-renews corrupt/expiring leaf TLS cert while preserving Local Root CA", async () => {
+		const userDataDir = makeTempDir("dente-hyb-leaf-renew-");
+		const first = ensureClinicLanTlsFiles({
+			userDataDir,
+			clinicHex: "cafe99",
+			httpsPort: 4443,
+			lanIps: ["192.168.10.20"],
+		});
+		assert.equal(first.caCreated, true);
+		assert.equal(first.leafRefreshed, true);
+		assert.equal(isLeafCertificateExpiringSoon(first.leafCertPath, 30), false);
+		assert.equal(isLeafCertificateExpiringSoon(first.leafCertPath, 450), true);
+
+		// Simulate corrupted leaf certificate on disk -> must auto-reissue while keeping identical Root CA
+		fs.writeFileSync(first.leafCertPath, "CORRUPTED-PEM", "utf8");
+		assert.equal(isLeafCertificateExpiringSoon(first.leafCertPath, 30), true);
+
+		const renewed = ensureClinicLanTlsFiles({
+			userDataDir,
+			clinicHex: "cafe99",
+			httpsPort: 4443,
+			lanIps: ["192.168.10.20"],
+		});
+		assert.equal(renewed.caCreated, false);
+		assert.equal(renewed.leafRefreshed, true);
+		assert.equal(renewed.caFingerprintSha256, first.caFingerprintSha256);
+		assert.equal(isLeafCertificateExpiringSoon(renewed.leafCertPath, 30), false);
+	});
+
+	it("10. 08V Clinic Edge Case: CMOS clock drift (-30m / -12h) still passes TLS verification via -24h notBefore buffer", async () => {
+		const clinicCa = generateLocalClinicCa("DENTE Clinic Local Root CA");
+		const clinicLeaf = issueLanLeafCertificate({
+			caCertPem: clinicCa.caCertPem,
+			caKeyPem: clinicCa.caKeyPem,
+			clinicHex: "cmos01",
+			lanIps: ["192.168.1.102"],
+		});
+
+		const thirtyMinBehind = Date.now() - 30 * 60_000;
+		const twelveHoursBehind = Date.now() - 12 * 3600_000;
+		const fortyEightHoursBehind = Date.now() - 48 * 3600_000;
+
+		assert.equal(
+			verifyCertificateAgainstTrustedCa({
+				leafCertPem: clinicLeaf.certPem,
+				trustedCaCertPem: clinicCa.caCertPem,
+				hostname: "192.168.1.102",
+				nowMs: thirtyMinBehind,
+			}).trusted,
+			true,
+		);
+		assert.equal(
+			verifyCertificateAgainstTrustedCa({
+				leafCertPem: clinicLeaf.certPem,
+				trustedCaCertPem: clinicCa.caCertPem,
+				hostname: "192.168.1.102",
+				nowMs: twelveHoursBehind,
+			}).trusted,
+			true,
+		);
+		const tooOld = verifyCertificateAgainstTrustedCa({
+			leafCertPem: clinicLeaf.certPem,
+			trustedCaCertPem: clinicCa.caCertPem,
+			hostname: "192.168.1.102",
+			nowMs: fortyEightHoursBehind,
+		});
+		assert.equal(tooOld.trusted, false);
+		assert.equal(tooOld.reason, "leaf_certificate_expired_or_not_yet_valid");
+	});
+
+	it("11. 08V Clinic Edge Case: DHCP IP change (.102 -> .105) auto-reconnects via UDP+clinicHexId+pinned CA and rejects rogue servers", async () => {
+		const probedUrls = [];
+		const result = await rediscoverRelocatedClinicServer({
+			currentBaseUrl: "https://192.168.1.102:4443",
+			expectedClinicHexId: "clinic42",
+			caCertPem: "-----BEGIN CERTIFICATE-----\nPINNED-CA\n-----END CERTIFICATE-----",
+			timeoutMs: 800,
+			probeUdpFn: async () => [
+				{
+					address: "192.168.1.106",
+					ipUrl: "https://192.168.1.106:4443",
+					url: "https://192.168.1.106:4443",
+					clinicHexId: "foreign99",
+					serverId: "srv-foreign",
+				},
+				{
+					address: "192.168.1.107",
+					ipUrl: "https://192.168.1.107:4443",
+					url: "https://192.168.1.107:4443",
+					clinicHexId: "clinic42",
+					serverId: "srv-mitm-bad-ca",
+				},
+				{
+					address: "192.168.1.105",
+					ipUrl: "https://192.168.1.105:4443",
+					url: "https://192-168-1-105.clinic42.lan.dentecrm.ru:4443",
+					clinicHexId: "clinic42",
+					serverId: "srv-real-main",
+				},
+			],
+			probeEndpointFn: async (baseUrl, _timeoutMs, opts) => {
+				probedUrls.push({ baseUrl, hasCa: Boolean(opts?.caCertPem) });
+				if (baseUrl === "https://192.168.1.102:4443") {
+					return { reachable: false, error: "EHOSTUNREACH" };
+				}
+				if (baseUrl === "https://192.168.1.107:4443") {
+					return { reachable: false, error: "DEPTH_ZERO_SELF_SIGNED_CERT" };
+				}
+				if (baseUrl === "https://192.168.1.105:4443") {
+					return {
+						reachable: true,
+						baseUrl,
+						discovery: { clinicHexId: "clinic42", serverId: "srv-real-main" },
+					};
+				}
+				return { reachable: false, error: "UNEXPECTED" };
+			},
+		});
+
+		assert.equal(result.ok, true);
+		assert.equal(result.relocated, true);
+		assert.equal(result.previousBaseUrl, "https://192.168.1.102:4443");
+		assert.equal(result.activeBaseUrl, "https://192.168.1.105:4443");
+		assert.equal(result.clinicHexId, "clinic42");
+		assert.equal(result.serverId, "srv-real-main");
+		// Foreign clinicHexId (.106) was skipped without even probing; all probes enforced pinned CA
+		assert.equal(
+			probedUrls.some((p) => p.baseUrl.includes("192.168.1.106")),
+			false,
+		);
+		assert.ok(probedUrls.every((p) => p.hasCa === true));
 	});
 });

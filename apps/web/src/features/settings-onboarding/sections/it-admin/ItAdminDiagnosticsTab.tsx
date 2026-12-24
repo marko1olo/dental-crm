@@ -20,6 +20,8 @@ import {
 	useItWorkstationsQuery,
 	useRestoreDrillRunsQuery,
 } from "./itAdminApi";
+import { LanHealthWatchdogCard } from "./LanHealthWatchdogCard";
+import type { LanHealthWatchdogReport } from "./lanHealthWatchdogEvaluator";
 
 const LOW_SPEC_LABELS: Readonly<Record<string, string>> = {
 	auto: "Автоматически",
@@ -28,18 +30,41 @@ const LOW_SPEC_LABELS: Readonly<Record<string, string>> = {
 };
 
 const TIER_LABELS: Readonly<Record<string, string>> = {
-	potato: "Базовый ПК",
+	potato: "Базовый ПК (4 ГБ)",
 	low: "Слабый ПК",
-	balanced: "Стандартный",
-	ultra: "Производительный",
+	balanced: "Стандартный ПК (8 ГБ)",
+	standard: "Стандартный ПК (8 ГБ)",
+	ultra: "Производительный ПК (16+ ГБ)",
+	pro: "Производительный ПК (16+ ГБ)",
 };
 
 const NODE_ROLE_LABELS: Readonly<Record<string, string>> = {
+	solo_local: "Один компьютер",
 	server_host: "Главный сервер",
 	client_workstation: "Рабочее место",
-	kiosk: "Киоск",
+	warm_standby: "Резервный ПК",
+	cloud_saas: "Облако клиники",
+	branch_cache: "Облако и локальный резерв",
+	kiosk: "Стойка регистрации",
 	lounge_display: "Экран ожидания",
 	second_monitor: "Второй монитор",
+};
+
+const PLATFORM_LABELS: Readonly<Record<string, string>> = {
+	electron_win: "Windows",
+	electron_mac: "macOS",
+	electron_linux: "Linux",
+	web_desktop: "Браузер на ПК",
+	android_apk: "Android",
+	ios_web: "iPad / iPhone",
+};
+
+const DRILL_STATUS_LABELS: Readonly<Record<string, string>> = {
+	passed: "Пройдена",
+	completed: "Пройдена",
+	failed: "Ошибка",
+	running: "Выполняется",
+	deferred: "Отложена",
 };
 
 function formatDateTimeRu(iso: string | null | undefined): string {
@@ -57,10 +82,14 @@ function formatDateTimeRu(iso: string | null | undefined): string {
 
 export interface ItAdminDiagnosticsTabProps {
 	readonly renderRegistryList: () => React.ReactNode;
+	readonly onOpenQueuesTab?: (() => void) | undefined;
+	readonly initialWatchdogReport?: LanHealthWatchdogReport | null | undefined;
 }
 
 export const ItAdminDiagnosticsTab: React.FC<ItAdminDiagnosticsTabProps> = ({
 	renderRegistryList,
+	onOpenQueuesTab,
+	initialWatchdogReport = null,
 }) => {
 	const [isDownloadingBundle, setIsDownloadingBundle] = useState(false);
 	const [isRunningDrill, setIsRunningDrill] = useState(false);
@@ -114,6 +143,15 @@ export const ItAdminDiagnosticsTab: React.FC<ItAdminDiagnosticsTabProps> = ({
 
 	return (
 		<div className="space-y-4" data-testid="it-admin-diagnostics-tab">
+			<LanHealthWatchdogCard
+				initialReport={initialWatchdogReport}
+				onNavigateTab={(tab) => {
+					if (tab === "queues" && onOpenQueuesTab) {
+						onOpenQueuesTab();
+					}
+				}}
+			/>
+
 			<DenteCard
 				title="Диагностика для техподдержки"
 				subtitle="Выгрузка состояния базы данных, очередей и ошибок без персональных данных пациентов и ключей."
@@ -218,7 +256,7 @@ export const ItAdminDiagnosticsTab: React.FC<ItAdminDiagnosticsTabProps> = ({
 												: "neutral"
 									}
 								>
-									{latestDrill.status}
+									{DRILL_STATUS_LABELS[latestDrill.status] ?? latestDrill.status}
 								</DenteBadge>
 							</div>
 							<div className="text-xs text-[var(--ink-muted)] flex flex-wrap items-center gap-2">
@@ -309,7 +347,7 @@ export const ItAdminDiagnosticsTab: React.FC<ItAdminDiagnosticsTabProps> = ({
 									</div>
 									<div className="text-xs text-[var(--ink-muted)] flex flex-wrap items-center gap-2">
 										<span>{TIER_LABELS[ws.hardwareTier] ?? ws.hardwareTier}</span>
-										<span>• Платформа: {ws.platform}</span>
+										<span>• Система: {PLATFORM_LABELS[ws.platform] ?? ws.platform}</span>
 										{ws.lanIp ? <span>• Сеть: {ws.lanIp}</span> : null}
 										{ws.appVersion ? <span>• Версия: {ws.appVersion}</span> : null}
 										<span>• В сети: {formatDateTimeRu(ws.lastSeenAt)}</span>

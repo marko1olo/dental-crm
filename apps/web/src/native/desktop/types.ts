@@ -677,6 +677,20 @@ export interface DesktopNativeApi {
 	restoreRecoveryKey?: (recoveryInput: string | Record<string, unknown>) => Promise<{ ok: boolean; vaultId?: string; error?: string }>;
 	discoverLanServers?: (options?: Record<string, unknown>) => Promise<{ servers: unknown[]; interfaces: unknown[] }>;
 	probeLanServer?: (baseUrl: string) => Promise<Record<string, unknown>>;
+	rediscoverRelocatedLanServer?: (options?: {
+		currentBaseUrl?: string | undefined;
+		expectedClinicHexId?: string | null | undefined;
+		timeoutMs?: number | undefined;
+	}) => Promise<{
+		ok: boolean;
+		relocated: boolean;
+		activeBaseUrl: string | null;
+		previousBaseUrl: string | null;
+		address?: string | null | undefined;
+		clinicHexId?: string | null | undefined;
+		serverId?: string | null | undefined;
+		reason?: string | undefined;
+	}>;
 	runVaultBackup?: (options?: Record<string, unknown>) => Promise<Record<string, unknown>>;
 	listVaultBackups?: (options?: Record<string, unknown>) => Promise<Record<string, unknown>>;
 	getUpdateRecoveryStatus?: () => Promise<Record<string, unknown> | null>;

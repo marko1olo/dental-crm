@@ -234,6 +234,14 @@ const ipcSchemas = {
 		.passthrough()
 		.optional(),
 	"dente:probe-lan-server": httpUrl,
+	"dente:rediscover-relocated-lan-server": z
+		.object({
+			currentBaseUrl: httpUrl.optional(),
+			expectedClinicHexId: z.string().max(64).nullable().optional(),
+			timeoutMs: z.number().int().min(200).max(15_000).optional(),
+		})
+		.passthrough()
+		.optional(),
 
 	// ---------------------------------------------------------------- vault backup / updates
 	"dente:run-vault-backup": z

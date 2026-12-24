@@ -25,7 +25,10 @@ import {
 	getRankedLanInterfaces,
 } from "../../services/lanDiscoveryService.js";
 import { signToken, verifyToken } from "../../utils/cryptoHelper.js";
-import { resolveLanCaCertificateMaterial } from "./lanCaRoutes.js";
+import {
+	resolveLanCaCertificateMaterial,
+	resolveLanLeafCertificateHealth,
+} from "./lanCaRoutes.js";
 
 export const lanAuthOptions = {
 	allowClinicTokenWithoutStaff: true,
@@ -331,6 +334,10 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 		const activeLanAddresses = getLocalLanAddresses();
 		const primaryIp = metadata.primaryIp;
 		const caMaterial = await resolveLanCaCertificateMaterial();
+		const leafHealth = await resolveLanLeafCertificateHealth(
+			primaryIp,
+			caMaterial?.sourcePath ?? null,
+		);
 		const caFingerprintSha256 =
 			caMaterial?.fingerprintSha256 ??
 			(process.env.DENTE_LAN_CA_FINGERPRINT?.trim() || null);
@@ -366,6 +373,14 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 			lanMdnsOrigin: pairingInfo?.lanMdnsOrigin ?? metadata.lanMdnsOrigin,
 			caConfigured: Boolean(caMaterial || caFingerprintSha256),
 			caFingerprintSha256,
+			caValidTo: caMaterial?.validTo ?? null,
+			caDaysRemaining: caMaterial?.daysRemaining ?? null,
+			caIsExpired: caMaterial?.isExpired ?? false,
+			leafConfigured: leafHealth.leafConfigured,
+			leafValidTo: leafHealth.leafValidTo,
+			leafDaysRemaining: leafHealth.leafDaysRemaining,
+			leafIsExpired: leafHealth.leafIsExpired,
+			leafCoversPrimaryIp: leafHealth.leafCoversPrimaryIp,
 			interfaces: rankedInterfaces,
 			requiresAuth: !isAuthenticated,
 			pairingToken: pairingInfo?.token ?? null,
@@ -491,9 +506,37 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 		method: "POST",
 		path: "/api/network/pair/verify",
 		handler: async ({ request, reply }) => {
+			const clientIp = request.ip || "127.0.0.1";
+			const preCheckLimit = checkAutoJoinRouteRateLimit(clientIp);
+			if (preCheckLimit.locked) {
+				const retryAfter = preCheckLimit.retryAfterSeconds ?? 300;
+				reply.header("Retry-After", String(retryAfter));
+				return reply.code(429).send({
+					ok: false,
+					error: "RATE_LIMITED",
+					message: `Превышено количество попыток подключения. Повторите через ${retryAfter} сек.`,
+					retryAfterSeconds: retryAfter,
+				});
+			}
+
+			const rejectWithRateLimit = (statusCode: number, payload: Record<string, unknown>) => {
+				const failLimit = recordAutoJoinRouteFailure(clientIp);
+				if (failLimit.locked) {
+					const retryAfter = failLimit.retryAfterSeconds ?? 300;
+					reply.header("Retry-After", String(retryAfter));
+					return reply.code(429).send({
+						ok: false,
+						error: "RATE_LIMITED",
+						message: `Превышено количество попыток подключения. Повторите через ${retryAfter} сек.`,
+						retryAfterSeconds: retryAfter,
+					});
+				}
+				return reply.code(statusCode).send(payload);
+			};
+
 			const parseRes = verifyPairSchema.safeParse(request.body);
 			if (!parseRes.success) {
-				return reply.code(400).send({
+				return rejectWithRateLimit(400, {
 					error: "ValidationError",
 					message: "Токен сопряжения обязателен.",
 				});
@@ -503,10 +546,10 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 			purgeExpiredPairingNonces();
 
 			if (usedPairingNonces.has(token)) {
-				return reply.code(401).send({
+				return rejectWithRateLimit(401, {
 					error: "PairingTokenExpiredOrUsed",
 					message:
-						"Данный QR-код уже был использован или срок его действия истек. Обновите QR-код на сервере.",
+						"Этот QR-код уже использован или его срок действия истёк. Обновите QR-код на главном компьютере.",
 				});
 			}
 
@@ -535,18 +578,18 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 			}
 
 			if (nonce && usedPairingNonces.has(nonce)) {
-				return reply.code(401).send({
+				return rejectWithRateLimit(401, {
 					error: "PairingTokenExpiredOrUsed",
 					message:
-						"Данный QR-код уже был использован или срок его действия истек. Обновите QR-код на сервере.",
+						"Этот QR-код уже использован или его срок действия истёк. Обновите QR-код на главном компьютере.",
 				});
 			}
 
 			if (!nonce || !orgId) {
-				return reply.code(401).send({
+				return rejectWithRateLimit(401, {
 					error: "InvalidPairingToken",
 					message:
-						"Недействительный или просроченный QR-код сопряжения. Обновите QR-код на сервере.",
+						"Недействительный или просроченный QR-код сопряжения. Обновите QR-код на главном компьютере.",
 				});
 			}
 
@@ -555,10 +598,10 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 			if (!nonceEntry || nonceEntry.expiresAt <= Date.now()) {
 				if (nonceEntry) activePairingNonces.delete(nonce);
 				usedPairingNonces.set(nonce, true);
-				return reply.code(401).send({
+				return rejectWithRateLimit(401, {
 					error: "PairingTokenExpiredOrUsed",
 					message:
-						"Данный QR-код уже был использован или срок его действия истек. Обновите QR-код на сервере.",
+						"Этот QR-код уже использован или его срок действия истёк. Обновите QR-код на главном компьютере.",
 				});
 			}
 
@@ -566,12 +609,14 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 			if (pin !== undefined) {
 				const cleanPin = pin.trim();
 				if (!isValidSixDigitLanPin(cleanPin) || !timingSafeStringEqual(cleanPin, nonceEntry.pin)) {
-					return reply.code(401).send({
+					return rejectWithRateLimit(401, {
 						error: "InvalidPairingPin",
 						message: "Неверный 6-значный PIN-код подтверждения сопряжения.",
 					});
 				}
 			}
+
+			resetAutoJoinRouteRateLimit(clientIp);
 
 			// SINGLE-USE GUARANTEE: Invalidate nonce immediately so token can NEVER be reused
 			activePairingNonces.delete(nonce);

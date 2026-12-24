@@ -144,6 +144,7 @@ function resolveLocalStandbyBadge(
 	status: DesktopWarmStandbyStatus["roleStatus"] | undefined,
 	canPromote: boolean,
 ): { readonly label: string; readonly tone: "success" | "warning" | "danger" | "neutral" | "accent" } {
+	if (status === "fenced_split_brain") return { label: "Роль устарела", tone: "danger" };
 	if (status === "promoted_main_host") return { label: "Главный сервер", tone: "accent" };
 	if (status === "syncing") return { label: "Синхронизация", tone: "accent" };
 	if (status === "paused_low_disk" || status === "paused_for_priority_workload") {
@@ -434,7 +435,7 @@ export const WorkstationPassportAndSelfHealCard: React.FC<
 						data-testid="btn-hardware-self-heal-all"
 					>
 						<span>
-							{isSelfHealing ? "Восстановление..." : "Восстановить связь"}
+							{isSelfHealing ? "Восстановление" : "Восстановить связь"}
 						</span>
 					</DenteButton>
 				</div>
@@ -516,6 +517,12 @@ export const WorkstationPassportAndSelfHealCard: React.FC<
 										</span>
 										<DenteBadge tone={standbyBadge.tone}>{standbyBadge.label}</DenteBadge>
 									</div>
+									{desktopStandbyStatus?.roleStatus === "fenced_split_brain" ? (
+										<DenteStatusBanner
+											tone="warning"
+											message="Клиника уже работает на новом главном компьютере — переключите этот ПК в режим кабинета."
+										/>
+									) : null}
 									<div className="text-xs text-[var(--ink-muted)]">
 										Копия базы: {formatLastHealTime(desktopStandbyStatus?.lastSnapshotAtIso)}
 									</div>
@@ -532,7 +539,8 @@ export const WorkstationPassportAndSelfHealCard: React.FC<
 										>
 											Синхронизировать сейчас
 										</DenteButton>
-										{desktopStandbyStatus?.canPromote ? (
+										{desktopStandbyStatus?.canPromote &&
+										desktopStandbyStatus.roleStatus !== "fenced_split_brain" ? (
 											<DenteInlineConfirm
 												triggerLabel="Сделать главным ПК"
 												confirmLabel="Подтвердить перевод"

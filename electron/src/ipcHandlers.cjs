@@ -58,6 +58,7 @@ const {
 	getLocalServerStatus,
 	getLoopbackBaseUrl,
 	getStartupProgress,
+	getTrustedLanCaPem,
 	setActiveApiBaseUrl,
 	setTrustedLanCaPem,
 	switchLocalDatabaseMode,
@@ -107,6 +108,7 @@ const {
 	getLocalPhysicalLanAddresses,
 	probeClinicDiscoveryEndpoint,
 	probeLanServersViaUdp,
+	rediscoverRelocatedClinicServer,
 } = require("./lanBeaconDesktopBridge.cjs");
 const {
 	listVaultBackups,
@@ -419,7 +421,45 @@ function registerIpcHandlers({
 	validatedHandle(
 		"dente:probe-lan-server",
 		ipcSchemas["dente:probe-lan-server"],
-		async (baseUrl) => await probeClinicDiscoveryEndpoint(baseUrl));
+		async (baseUrl) => {
+			const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+			const caCertPem = getTrustedLanCaPem(userDataDir);
+			return await probeClinicDiscoveryEndpoint(baseUrl, 1500, { caCertPem });
+		});
+	validatedHandle(
+		"dente:rediscover-relocated-lan-server",
+		ipcSchemas["dente:rediscover-relocated-lan-server"],
+		async (options) => {
+			const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+			const caCertPem = getTrustedLanCaPem(userDataDir);
+			const identity = userDataDir ? await getWorkstationIdentity({ userDataDir }) : null;
+			const currentBaseUrl = options?.currentBaseUrl || identity?.clinicServerUrl || null;
+			const expectedClinicHexId =
+				options?.expectedClinicHexId !== undefined
+					? options.expectedClinicHexId
+					: (identity?.clinicHexId ?? null);
+			const result = await rediscoverRelocatedClinicServer({
+				currentBaseUrl,
+				expectedClinicHexId,
+				caCertPem,
+				timeoutMs: options?.timeoutMs ?? 1500,
+			});
+			if (result.ok && result.relocated && result.activeBaseUrl && userDataDir) {
+				await saveWorkstationLocalConfig(
+					{
+						clinicServerUrl: result.activeBaseUrl,
+						...(result.clinicHexId ? { clinicHexId: result.clinicHexId } : {}),
+					},
+					{ userDataDir },
+				);
+				const runtimeConfigPath = path.join(path.resolve(userDataDir), "runtime.json");
+				writeRuntimeConfig(runtimeConfigPath, {
+					clinicServerUrl: result.activeBaseUrl,
+				});
+				setActiveApiBaseUrl(result.activeBaseUrl);
+			}
+			return result;
+		});
 
 	validatedHandle(
 		"dente:run-vault-backup",
@@ -570,6 +610,20 @@ function registerIpcHandlers({
 				setActiveApiBaseUrl(saved.config.clinicServerUrl);
 			} else if (role === "server_host") {
 				const httpsPort = Number(process.env.DENTE_LAN_HTTPS_PORT || 4443);
+				try {
+					const tlsMat = ensureClinicLanTlsFiles({
+						userDataDir,
+						clinicHex: saved.config.clinicHexId || "clinic",
+						httpsPort,
+					});
+					if (tlsMat?.caCertPem) {
+						setTrustedLanCaPem(tlsMat.caCertPem);
+					}
+				} catch (tlsErr) {
+					logger.warn("Proactive LAN TLS bootstrap on server_host switch failed", {
+						error: tlsErr instanceof Error ? tlsErr.message : String(tlsErr),
+					});
+				}
 				setActiveApiBaseUrl(`https://127.0.0.1:${httpsPort}`);
 			} else if (role === "solo_local" || role === "branch_cache") {
 				const apiPort = Number(process.env.API_PORT || 4100);

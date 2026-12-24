@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { LanClientJoinWizard } from "../../../components/network/lanQrModal/LanClientJoinWizard";
 import {
+	detectDualLanMasterConflict,
 	type DiscoveredServerOption,
 	discoverLanServerOptions,
 } from "../../../components/network/lanQrModal/lanConnectionHelpers";
@@ -76,10 +77,13 @@ export const PreLoginTopologyStep: React.FC<PreLoginTopologyStepProps> = ({
 	onBack,
 	compact = false,
 }) => {
+	const isBrowserOnly =
+		typeof window !== "undefined" && !window.denteDesktopNative;
 	const [selectedMode, setSelectedMode] = useState<ClinicTopologyMode>(() => {
 		if (initialMode) return initialMode;
 		const saved = readSavedTopologyProfile();
-		return saved?.mode ?? "solo_local";
+		if (saved?.mode) return saved.mode;
+		return isBrowserOnly ? "cloud_hybrid" : "solo_local";
 	});
 	const [standbyEnabled, setStandbyEnabled] = useState<boolean>(() => {
 		if (typeof initialStandbyEnabled === "boolean") return initialStandbyEnabled;
@@ -103,18 +107,27 @@ export const PreLoginTopologyStep: React.FC<PreLoginTopologyStepProps> = ({
 	const [saving, setSaving] = useState(false);
 	const [saveError, setSaveError] = useState<string | null>(null);
 
-	// 08V §1.1: Silent LAN auto-discovery (<= 1.8s) to protect the user from creating a second DB on a 2nd PC.
+	// 08V §1.1: Silent LAN auto-discovery (<= 1.5s) to protect the user from creating a second DB on a 2nd PC.
 	useEffect(() => {
 		if (initialDetectedLanServers && initialDetectedLanServers.length > 0) return;
 		const controller = new AbortController();
-		void discoverLanServerOptions({ timeoutMs: 1800, signal: controller.signal }).then((found) => {
-			if (controller.signal.aborted || found.length === 0) return;
-			setDetectedLanServers(found);
-		});
+		void discoverLanServerOptions({
+			timeoutMs: 1500,
+			signal: controller.signal,
+			excludeLoopback: true,
+		})
+			.then((found) => {
+				if (controller.signal.aborted || found.length === 0) return;
+				setDetectedLanServers(found);
+			})
+			.catch((err: unknown) => {
+				logger.debug("[PreLoginTopologyStep] Silent LAN discovery skipped:", err);
+			});
 		return () => controller.abort();
 	}, [initialDetectedLanServers]);
 
 	const primaryDetectedLan = detectedLanServers[0] ?? null;
+	const dualMasterConflict = detectDualLanMasterConflict(detectedLanServers);
 
 	const handleConfirmSelection = async (overrideOrigin?: string | null) => {
 		setSaving(true);
@@ -139,7 +152,7 @@ export const PreLoginTopologyStep: React.FC<PreLoginTopologyStepProps> = ({
 			setSaveError(
 				err instanceof Error
 					? err.message
-					: "Не удалось сохранить режим работы компьютера.",
+					: "Не удалось сохранить режим работы — данные клиники не затронуты. Нажмите «Повторить».",
 			);
 		} finally {
 			setSaving(false);
@@ -167,11 +180,20 @@ export const PreLoginTopologyStep: React.FC<PreLoginTopologyStepProps> = ({
 			</div>
 
 			<div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 sm:space-y-3 pr-0.5">
-				{primaryDetectedLan && !isLanClientSelected ? (
+				{dualMasterConflict.hasConflict ? (
+					<div data-testid="prelogin-dual-master-conflict-banner">
+						<DenteStatusBanner
+							tone="warning"
+							message={`В сети клиники найдены два разных главных компьютера (${dualMasterConflict.distinctServers.map((s) => s.label).join(" и ")}). Не создавайте ещё одну базу — выберите нужный главный ПК и подключите кабинет по 6-значному коду.`}
+							actionLabel="Выбрать главный ПК"
+							onAction={() => setSelectedMode("lan_client")}
+						/>
+					</div>
+				) : primaryDetectedLan && !isLanClientSelected ? (
 					<div data-testid="prelogin-topology-lan-detected-banner">
 						<DenteStatusBanner
 							tone="info"
-							message={`В сети клиники уже работает главный компьютер (${primaryDetectedLan.label}) — подключить этот кабинет по 6-значному коду?`}
+							message={`В сети клиники уже работает главный компьютер: ${primaryDetectedLan.label} — подключить этот кабинет по 6-значному коду?`}
 							actionLabel="Подключить этот кабинет"
 							onAction={() => setSelectedMode("lan_client")}
 						/>
@@ -262,7 +284,7 @@ export const PreLoginTopologyStep: React.FC<PreLoginTopologyStepProps> = ({
 									<span>Резервная копия на этом компьютере</span>
 								</div>
 								<p className="m-0 text-xs text-[var(--ink-muted)] leading-snug">
-									Позволит быстро переключить клинику на этот ПК при поломке главного компьютера.
+									Хранит свежую копию базы — при поломке главного компьютера клиника перейдёт на этот ПК за минуту.
 								</p>
 							</div>
 							<DenteButton

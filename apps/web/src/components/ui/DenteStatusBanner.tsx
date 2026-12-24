@@ -59,7 +59,7 @@ export const DenteStatusBanner: React.FC<DenteStatusBannerProps> = ({
 		<div
 			role="status"
 			className={[
-				"box-border flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg border text-[13px] leading-[18px] min-w-0",
+				"box-border flex flex-col items-stretch sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3 px-3 py-2.5 rounded-lg border text-[13px] leading-[18px] min-w-0",
 				TONE_STYLES[tone],
 				className,
 			]
@@ -85,7 +85,7 @@ export const DenteStatusBanner: React.FC<DenteStatusBannerProps> = ({
 					variant="secondary"
 					size="sm"
 					onClick={onAction}
-					className="shrink-0"
+					className="w-full sm:w-auto shrink-0 max-sm:min-h-[44px]"
 				>
 					{actionLabel}
 				</DenteButton>

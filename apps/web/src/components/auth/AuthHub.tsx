@@ -49,6 +49,7 @@ export type AuthHubView =
 	| "accept_invite";
 
 export function AuthHub({ onSuccess }: AuthHubProps) {
+	const isDesktopShell = typeof window !== "undefined" && Boolean(window.denteDesktopNative);
 	const [savedTopology, setSavedTopology] = useState<PreLoginTopologyProfile | null>(() =>
 		readSavedTopologyProfile(),
 	);
@@ -206,7 +207,9 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 												? getWorkstationTopologyRoleLabel(savedDesktopRole)
 												: savedTopology
 													? getTopologyModeLabel(savedTopology.mode)
-													: "Не выбран"}
+													: isDesktopShell
+														? "Не выбран"
+														: "Облако DENTE"}
 										</strong>
 									</span>
 								</span>

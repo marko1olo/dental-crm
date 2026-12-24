@@ -129,14 +129,14 @@ test("E4b: validatedHandle fails fast when the channel has no schema", () => {
 	assert.equal(registered.size, 0, "handler must not be registered without a schema");
 });
 
-test("E4b inventory: all 89 dente:* channels register through validatedHandle — zero bare ipcMain.handle", (t) => {
+test("E4b inventory: all 90 dente:* channels register through validatedHandle — zero bare ipcMain.handle", (t) => {
 	const tmpDir = fs.mkdtempSync(path.join(__dirname, "dente-e4b-inventory-"));
 	t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
 
 	const mockIpcMain = makeMockIpcMain();
 	registerIpcHandlers({ ipcMain: mockIpcMain, ...makeMockDeps(tmpDir) });
 
-	assert.equal(mockIpcMain.registered.size, 89, `expected exactly 89 dente:* channels, got ${mockIpcMain.registered.size}`);
+	assert.equal(mockIpcMain.registered.size, 90, `expected exactly 90 dente:* channels, got ${mockIpcMain.registered.size}`);
 	for (const [channel, fn] of mockIpcMain.registered) {
 		assert.ok(
 			isFlaggedValidated(fn),
@@ -187,11 +187,11 @@ test("E4b inventory: every channel literal in both registrar sources has a schem
 		}
 	}
 	assert.deepEqual(bareHandleSites, [], `bare ipcMain.handle sites must be zero: ${JSON.stringify(bareHandleSites)}`);
-	assert.equal(channels.size, 94, `expected 94 distinct channels across registrars, found ${channels.size}`);
+	assert.equal(channels.size, 95, `expected 95 distinct channels across registrars, found ${channels.size}`);
 
 	const missing = [...channels].filter((ch) => !ipcSchemas[ch]);
 	assert.deepEqual(missing, [], `channels without a schema in ipcSchemas.cjs: ${JSON.stringify(missing)}`);
-	assert.equal(Object.keys(ipcSchemas).length, 94, "ipcSchemas must cover exactly the 94 channels, no more");
+	assert.equal(Object.keys(ipcSchemas).length, 95, "ipcSchemas must cover exactly the 95 channels, no more");
 });
 
 test("E4b smoke: critical handlers reject type-invalid and injection-shaped input", async (t) => {

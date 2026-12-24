@@ -6,7 +6,13 @@ import {
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { logger } from "../../../utils/logger";
 import { type DeviceRole, type LanServerInfoResponse, generateLanPairingQr, isWindowsHotspotIp } from "../lanQrEngine";
-import { copyTextSafely, formatSecondsToTimer, getClinicAuthHeaders } from "./lanConnectionHelpers";
+import {
+	copyTextSafely,
+	fetchClinicLanInfoResponse,
+	formatSecondsToTimer,
+	generateLanPairingTokenResponse,
+	getClinicAuthHeaders,
+} from "./lanConnectionHelpers";
 import type { LanWizardMode } from "./LanWizardModeTabs";
 
 function isLanServerInterfaceItem(
@@ -77,7 +83,7 @@ export function useLanConnection(isOpen: boolean, initialRole: DeviceRole = "doc
 		try {
 			setLoading(true); setError(null);
 			const r = targetRole || role, headers = getClinicAuthHeaders();
-			const res = await fetch("/api/network/lan-info", { headers });
+			const res = await fetchClinicLanInfoResponse();
 			if (!res.ok) throw new Error(`Ошибка сети: ${res.status}`);
 			let autoRes: Response | null = null;
 			try {
@@ -103,7 +109,7 @@ export function useLanConnection(isOpen: boolean, initialRole: DeviceRole = "doc
 				}
 			}
 			if (r !== "doctor" && data.pairingToken) {
-				const pr = await fetch("/api/network/pair/generate", { method: "POST", headers, body: JSON.stringify({ role: r, targetIp: data.primaryIp }) });
+				const pr = await generateLanPairingTokenResponse(r, data.primaryIp);
 				if (pr.ok) {
 					const rawPd: unknown = await pr.json();
 					const pd = unwrapApiEnvelope(rawPd);
@@ -183,9 +189,7 @@ export function useLanConnection(isOpen: boolean, initialRole: DeviceRole = "doc
 		if (requiresAuth || !activePairingToken) return;
 		try {
 			setIsRefreshing(true);
-			const res = await fetch("/api/network/pair/generate", {
-				method: "POST", headers: getClinicAuthHeaders(), body: JSON.stringify({ role: newRole, targetIp: selectedIp }),
-			});
+			const res = await generateLanPairingTokenResponse(newRole, selectedIp);
 			if (res.ok) {
 				const rawD: unknown = await res.json();
 				const d = unwrapApiEnvelope(rawD);

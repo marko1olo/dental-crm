@@ -324,4 +324,73 @@ describe("HYB-02 & HYB-04 API Integration: 6-Digit LAN PIN, HTTPS :4443 Origin &
 		assert.strictEqual(staleHeartbeatRes.statusCode, 409);
 		assert.strictEqual(staleHeartbeatRes.json().error, "FENCING_EPOCH_STALE");
 	});
+
+	it("3. 08V Red-Team: /api/network/pair/verify enforces brute-force rate limit (429 + Retry-After) and resets on valid PIN", async () => {
+		clearAutoJoinRateLimitsForTest();
+		const genRes = await app.inject({
+			method: "POST",
+			url: "/api/network/pair/generate",
+			headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+			payload: { role: "doctor" },
+		});
+		assert.strictEqual(genRes.statusCode, 200);
+		const gen = genRes.json();
+		const wrongPin = gen.pairingPin === "999999" ? "111111" : "999999";
+
+		for (let attempt = 1; attempt <= 4; attempt += 1) {
+			const badRes = await app.inject({
+				method: "POST",
+				url: "/api/network/pair/verify",
+				remoteAddress: "192.168.77.21",
+				payload: { token: gen.pairingToken, pin: wrongPin },
+			});
+			assert.strictEqual(badRes.statusCode, 401, `Attempt ${attempt} must return 401`);
+		}
+
+		// 5th consecutive failure locks the IP with 429 RATE_LIMITED + Retry-After
+		const lockedRes = await app.inject({
+			method: "POST",
+			url: "/api/network/pair/verify",
+			remoteAddress: "192.168.77.21",
+			payload: { token: gen.pairingToken, pin: wrongPin },
+		});
+		assert.strictEqual(lockedRes.statusCode, 429);
+		assert.strictEqual(lockedRes.json().error, "RATE_LIMITED");
+		assert.ok(Number(lockedRes.headers["retry-after"]) > 0);
+
+		// Even valid PIN from the locked IP is rejected while locked
+		const blockedValidRes = await app.inject({
+			method: "POST",
+			url: "/api/network/pair/verify",
+			remoteAddress: "192.168.77.21",
+			payload: { token: gen.pairingToken, pin: gen.pairingPin },
+		});
+		assert.strictEqual(blockedValidRes.statusCode, 429);
+
+		// Different clean LAN IP succeeds with valid PIN
+		const cleanIpRes = await app.inject({
+			method: "POST",
+			url: "/api/network/pair/verify",
+			remoteAddress: "192.168.77.22",
+			payload: { token: gen.pairingToken, pin: gen.pairingPin, deviceName: "Clean Cab PC" },
+		});
+		assert.strictEqual(cleanIpRes.statusCode, 200);
+		assert.strictEqual(cleanIpRes.json().ok, true);
+		clearAutoJoinRateLimitsForTest();
+	});
+
+	it("4. 08V §5.1: /api/network/lan-info exposes real non-secret CA & leaf TLS health metadata", async () => {
+		const infoRes = await app.inject({
+			method: "GET",
+			url: "/api/network/lan-info",
+			headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+		});
+		assert.strictEqual(infoRes.statusCode, 200);
+		const body = infoRes.json();
+		assert.strictEqual(typeof body.caConfigured, "boolean");
+		assert.strictEqual(typeof body.caIsExpired, "boolean");
+		assert.strictEqual(typeof body.leafConfigured, "boolean");
+		assert.strictEqual(typeof body.leafIsExpired, "boolean");
+		assert.ok("caValidTo" in body && "leafValidTo" in body && "leafCoversPrimaryIp" in body);
+	});
 });

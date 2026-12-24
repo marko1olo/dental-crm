@@ -181,6 +181,7 @@ async function triggerApiBackup(apiBaseUrl, authToken, timeoutMs = 15000, option
 						headers: {
 							Authorization: `Bearer ${resolvedToken}`,
 							"Content-Type": "application/json",
+							"Idempotency-Key": crypto.randomUUID(),
 							"Content-Length": Buffer.byteLength(payload),
 						},
 					},
@@ -223,6 +224,7 @@ async function triggerApiBackup(apiBaseUrl, authToken, timeoutMs = 15000, option
 				headers: {
 					Authorization: `Bearer ${resolvedToken}`,
 					"Content-Type": "application/json",
+					"Idempotency-Key": crypto.randomUUID(),
 				},
 				body: JSON.stringify({}),
 				signal: controller.signal,
@@ -737,9 +739,14 @@ async function triggerOffsiteBackupAndDeltaPush(options = {}) {
 		if (cleanBase.startsWith("https://") && caCertPem && typeof options.fetchFn !== "function") {
 			return await new Promise((resolve) => {
 				let settled = false;
+				let onAbort = null;
 				const finish = (result) => {
 					if (settled) return;
 					settled = true;
+					if (onAbort) {
+						abortController.signal.removeEventListener("abort", onAbort);
+						onAbort = null;
+					}
 					resolve(result);
 				};
 				try {
@@ -789,11 +796,10 @@ async function triggerOffsiteBackupAndDeltaPush(options = {}) {
 							});
 						},
 					);
-					const onAbort = () => req.destroy(new Error("OFFSITE_BACKUP_PREEMPTED"));
+					onAbort = () => req.destroy(new Error("OFFSITE_BACKUP_PREEMPTED"));
 					abortController.signal.addEventListener("abort", onAbort, { once: true });
 					req.on("timeout", () => req.destroy(new Error(`Offsite push timeout (${timeoutMs}ms)`)));
 					req.on("error", (err) => {
-						abortController.signal.removeEventListener("abort", onAbort);
 						finish({
 							ok: false,
 							paused: evictedByPriority,

@@ -170,13 +170,13 @@ export const LanClientJoinWizard: React.FC<LanClientJoinWizardProps> = ({
 				</div>
 			</div>
 			{errorMsg && (
-				<div className="p-2.5 rounded-lg bg-[var(--danger-soft,rgba(239,68,68,0.1))] border border-[var(--danger-soft,rgba(239,68,68,0.25))] text-xs text-[var(--danger,#ef4444)] flex items-start gap-2">
+				<div className="p-2.5 rounded-lg bg-[var(--bad-bg)] border border-[var(--bad-fg)]/25 text-xs text-[var(--bad-fg)] flex items-start gap-2">
 					<AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
 					<span>{errorMsg}</span>
 				</div>
 			)}
 			{successMsg && (
-				<div className="p-2.5 rounded-lg bg-[var(--success-soft,rgba(16,185,129,0.12))] text-xs text-[var(--primary)] flex items-center gap-2">
+				<div className="p-2.5 rounded-lg bg-[var(--ok-bg)] border border-[var(--ok-fg)]/25 text-xs text-[var(--ok-fg)] flex items-center gap-2">
 					<CheckCircle2 className="w-4 h-4 shrink-0" />
 					<span>{successMsg}</span>
 				</div>

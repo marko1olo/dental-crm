@@ -117,6 +117,9 @@ function resolveStandbyBadge(
 	status: WarmStandbyClusterStatusDto["healthStatus"] | undefined,
 	desktopStatus?: DesktopWarmStandbyStatus | null,
 ): { readonly label: string; readonly tone: "success" | "warning" | "danger" | "neutral" | "accent" } {
+	if (desktopStatus?.roleStatus === "fenced_split_brain") {
+		return { label: "Роль устарела", tone: "danger" };
+	}
 	if (status === "healthy") return { label: "Резерв готов", tone: "success" };
 	if (status === "promoted" || desktopStatus?.roleStatus === "promoted_main_host") {
 		return { label: "Переключён", tone: "accent" };
@@ -773,7 +776,7 @@ export const BranchOfflineLeaseAndStandbyCard: React.FC<
 								</DenteButton>
 							) : null}
 
-							{!firstStandby && !desktopStandbyStatus?.canPromote ? (
+							{desktopStandbyStatus?.roleStatus === "fenced_split_brain" ? null : !firstStandby && !desktopStandbyStatus?.canPromote ? (
 								<DenteButton
 									variant="secondary"
 									size="sm"

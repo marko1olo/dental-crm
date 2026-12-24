@@ -513,6 +513,14 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 				? { label: "Нужна проверка", tone: "warning" as const }
 				: { label: "Не проверялось", tone: "neutral" as const };
 
+	const isBrowserOffline =
+		typeof navigator !== "undefined" && navigator.onLine === false;
+	const syncVisual = isBrowserOffline
+		? { label: "Нет сети", tone: "danger" as const, detail: "Автономная работа без сети — записи сохраняются локально" }
+		: syncErrorsCount > 0
+			? { label: `Сбоев: ${syncErrorsCount}`, tone: "warning" as const, detail: "Зафиксированы ошибки обмена с сервером клиники" }
+			: { label: "В порядке", tone: "success" as const, detail: "Обмен с сервером клиники активен" };
+
 	const lights: readonly HealthLightCardData[] = [
 		{
 			id: "database",
@@ -539,12 +547,9 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 		{
 			id: "sync",
 			title: "Синхронизация и связь",
-			statusLabel: syncErrorsCount > 0 ? `Сбоев: ${syncErrorsCount}` : "В порядке",
-			tone: syncErrorsCount > 0 ? "warning" : "success",
-			detail:
-				typeof navigator !== "undefined" && navigator.onLine === false
-					? "Автономная работа без сети"
-					: "Обмен с сервером клиники активен",
+			statusLabel: syncVisual.label,
+			tone: syncVisual.tone,
+			detail: syncVisual.detail,
 			icon: <RefreshCw className="w-4 h-4 shrink-0 text-[var(--primary)]" aria-hidden="true" />,
 		},
 		{

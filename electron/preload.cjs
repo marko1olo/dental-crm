@@ -84,6 +84,8 @@ contextBridge.exposeInMainWorld("denteDesktopNative", {
 
 	discoverLanServers: async (options) => await ipcRenderer.invoke("dente:discover-lan-servers", options),
 	probeLanServer: async (baseUrl) => await ipcRenderer.invoke("dente:probe-lan-server", baseUrl),
+	rediscoverRelocatedLanServer: async (options) =>
+		await ipcRenderer.invoke("dente:rediscover-relocated-lan-server", options),
 	runVaultBackup: async (options) => await ipcRenderer.invoke("dente:run-vault-backup", options),
 	listVaultBackups: async (options) => await ipcRenderer.invoke("dente:list-vault-backups", options),
 

@@ -158,8 +158,10 @@ function buildSignedX509Cert({
 }) {
 	const serialBuf = crypto.randomBytes(12);
 	serialBuf[0] &= 0x7f;
-	const now = new Date(Date.now() - 60_000);
-	const expires = new Date(now.getTime() + validDays * 24 * 60 * 60 * 1000);
+	const nowMs = Date.now();
+	// 24h backdate buffer protects clinic PCs with drifted CMOS clocks against ERR_CERT_DATE_INVALID.
+	const notBefore = new Date(nowMs - 24 * 60 * 60 * 1000);
+	const expires = new Date(nowMs + validDays * 24 * 60 * 60 * 1000);
 	const ecdsaWithSha256Alg = derSeq([derOid("1.2.840.10045.4.3.2")]); // ecdsa-with-SHA256
 
 	const extensions = [
@@ -180,7 +182,7 @@ function buildSignedX509Cert({
 		derInt(serialBuf),
 		ecdsaWithSha256Alg,
 		derName(issuerCn),
-		derSeq([derUtcTime(now), derUtcTime(expires)]),
+		derSeq([derUtcTime(notBefore), derUtcTime(expires)]),
 		derName(subjectCn),
 		publicKeySpkiDer,
 		derExplicitTag(3, derSeq(extensions)),
@@ -293,6 +295,23 @@ function needsSanCertificateRefresh(prevIps, currentIps) {
 	return false;
 }
 
+function isLeafCertificateExpiringSoon(leafCertPath, minRemainingDays = 30, nowMs = Date.now()) {
+	try {
+		const pem = fs.readFileSync(leafCertPath, "utf8");
+		const x509 = new crypto.X509Certificate(pem);
+		const validToMs = Date.parse(x509.validTo);
+		if (!Number.isFinite(validToMs)) return true;
+		const remainingMs = validToMs - nowMs;
+		return remainingMs < minRemainingDays * 24 * 60 * 60 * 1000;
+	} catch (err) {
+		logger.warn("Leaf TLS certificate unreadable or corrupt; scheduling automatic reissue", {
+			leafCertPath,
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return true;
+	}
+}
+
 function writePemDurableSync(filePath, pemText, mode = 0o600) {
 	fs.mkdirSync(path.dirname(filePath), { recursive: true });
 	const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}`;
@@ -355,6 +374,7 @@ function ensureClinicLanTlsFiles({
 	const existingState = readJsonDurableSync(tlsStatePath);
 
 	const leafMissing = !fs.existsSync(leafCertPath) || !fs.existsSync(leafKeyPath);
+	const leafExpiringSoon = !leafMissing && isLeafCertificateExpiringSoon(leafCertPath, 30);
 	const sanChanged = !existingState || needsSanCertificateRefresh(existingState.ipAddresses, activeIps);
 	const configChanged =
 		!existingState ||
@@ -365,7 +385,7 @@ function ensureClinicLanTlsFiles({
 	let leafRefreshed = false;
 	let state = existingState;
 
-	if (leafMissing || sanChanged || configChanged) {
+	if (leafMissing || leafExpiringSoon || sanChanged || configChanged) {
 		const leaf = issueLanLeafCertificate({
 			caCertPem,
 			caKeyPem,
@@ -625,6 +645,7 @@ module.exports = {
 	issueLanLeafCertificate,
 	needsSanCertificateRefresh,
 	ensureClinicLanTlsFiles,
+	isLeafCertificateExpiringSoon,
 	generateIosMobileConfigProfile,
 	resolveTrustedLanCaPath,
 	saveTrustedLanCaCert,
