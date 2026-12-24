@@ -29,6 +29,7 @@ import { DenteEmptyState } from "../ui/DenteEmptyState";
 
 export interface ClinicalGuidanceModalProps {
 	readonly isOpen: boolean;
+	readonly isMobileViewport?: boolean | undefined;
 	readonly onClose: () => void;
 	readonly onOpenHelpDrawer?: (tab?: string) => void;
 }
@@ -45,6 +46,7 @@ const CATEGORY_OPTIONS: readonly { value: ShortcutCategory | "all"; label: strin
 
 export const ClinicalGuidanceModal: React.FC<ClinicalGuidanceModalProps> = React.memo(({
 	isOpen,
+	isMobileViewport = false,
 	onClose,
 	onOpenHelpDrawer,
 }) => {
@@ -135,18 +137,24 @@ export const ClinicalGuidanceModal: React.FC<ClinicalGuidanceModalProps> = React
 		<ResponsiveModalSurface
 			open={isOpen}
 			onClose={onClose}
-			title="Горячие клавиши врача"
-			subtitle="Быстрая работа у кресла без лишних переходов (F1 или Shift+?)"
+			title={isMobileViewport ? "Быстрые действия врача" : "Горячие клавиши врача"}
+			subtitle={
+				isMobileViewport
+					? "Быстрые переходы у кресла без лишних шагов"
+					: "Быстрая работа у кресла без лишних переходов (F1 или Shift+?)"
+			}
 			size="lg"
 			testId="clinical-guidance-modal"
 			footer={
 				<div className="w-full flex flex-wrap items-center justify-between gap-2">
-					<div className="hidden sm:flex items-center gap-1.5 text-xs text-[var(--ink-muted)]">
-						<kbd className="px-1.5 py-0.5 bg-[var(--paper)] border border-[var(--line)] rounded text-xs font-mono">
-							Esc
-						</kbd>
-						<span>для закрытия</span>
-					</div>
+					{!isMobileViewport ? (
+						<div className="hidden sm:flex items-center gap-1.5 text-xs text-[var(--ink-muted)]">
+							<kbd className="px-1.5 py-0.5 bg-[var(--paper)] border border-[var(--line)] rounded text-xs font-mono">
+								Esc
+							</kbd>
+							<span>для закрытия</span>
+						</div>
+					) : null}
 					<div className="flex items-center gap-2 ml-auto flex-wrap">
 						{onOpenHelpDrawer && (
 							<DenteButton
@@ -270,18 +278,20 @@ export const ClinicalGuidanceModal: React.FC<ClinicalGuidanceModalProps> = React
 										</div>
 
 										<div className="flex items-center gap-1 shrink-0 pt-0.5">
-											<div className="flex items-center gap-0.5">
-												{item.keys.map((k, idx) => (
-													<React.Fragment key={`${item.id}-${k}-${idx}`}>
-														<kbd className="px-1.5 py-0.5 bg-[var(--paper)] border border-[var(--line)] rounded text-xs font-mono font-semibold text-[var(--ink)]">
-															{k}
-														</kbd>
-														{idx < item.keys.length - 1 && (
-															<span className="text-xs text-[var(--ink-muted)]">+</span>
-														)}
-													</React.Fragment>
-												))}
-											</div>
+											{!isMobileViewport ? (
+												<div className="flex items-center gap-0.5">
+													{item.keys.map((k, keyIdx) => (
+														<React.Fragment key={`${item.id}-${k}-${keyIdx}`}>
+															<kbd className="px-1.5 py-0.5 bg-[var(--paper)] border border-[var(--line)] rounded text-xs font-mono font-semibold text-[var(--ink)]">
+																{k}
+															</kbd>
+															{keyIdx < item.keys.length - 1 && (
+																<span className="text-xs text-[var(--ink-muted)]">+</span>
+															)}
+														</React.Fragment>
+													))}
+												</div>
+											) : null}
 
 											{item.actionEvent && (
 												<DenteButton

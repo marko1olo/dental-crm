@@ -1,7 +1,7 @@
 import React from "react";
 import { Archive, Calendar, MoreHorizontal, Sparkles, UserCheck } from "lucide-react";
 import type { LostPatientRow } from "./lostPatientTypes";
-import { buildClinicHashUrl } from "../../../router/routeResolver";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { DenteButton, DentePopover } from "../../ui";
 
 interface LostPatientActionsMenuProps {
@@ -77,7 +77,11 @@ export function LostPatientActionsMenu({
 						onClick={() => {
 							close();
 							onToggleMenu();
-							window.location.hash = buildClinicHashUrl({ view: "schedule", entityId: patient.id });
+							navigateClinicHash({
+								view: "schedule",
+								patientId: patient.id,
+								preserveParams: true,
+							});
 						}}
 						clinicalAutonomy
 						className="w-full justify-start"

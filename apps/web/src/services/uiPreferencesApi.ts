@@ -171,10 +171,3 @@ export async function loadServerUiPreferences(
 ): Promise<UiPreferences | null> {
 	return loadServerUiPreferencesApi(normalizer ? { normalizer } : undefined);
 }
-
-export async function saveServerUiPreferences(
-	preferences: UiPreferences,
-	_adminSecret?: string,
-): Promise<void> {
-	await saveServerUiPreferencesApi(preferences);
-}

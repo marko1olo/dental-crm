@@ -5,8 +5,14 @@
  * Прозрачный график активаций дуг, смены лигатур, ношения эластиков и контрольных визитов.
  */
 
-import React from "react";
-import { Check, Clock, Calendar, Activity, ChevronRight } from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
+import { Check, Clock, Calendar, Activity } from "lucide-react";
+import { clientLogger } from "../../services/logging/clientLogger";
+import {
+	fetchPatientOrthoActivationsApi,
+	type OrthoActivationRecord,
+} from "../../services/orthodonticsApi";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface OrthodonticTimelineStage {
 	readonly month: number;
@@ -19,6 +25,7 @@ export interface OrthodonticTimelineStage {
 }
 
 export interface OrthodonticTimelineProps {
+	readonly patientId?: string | undefined;
 	readonly currentMonth: number;
 	readonly totalMonths: number;
 	readonly stages?: readonly OrthodonticTimelineStage[] | undefined;
@@ -40,6 +47,7 @@ function formatPlannedStageDate(startDateIso: string | undefined, monthOffset: n
 }
 
 export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
+	patientId,
 	currentMonth,
 	totalMonths,
 	stages,
@@ -47,6 +55,42 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 	startDate,
 	onSelectMonth,
 }) => {
+	const [activations, setActivations] = useState<readonly OrthoActivationRecord[]>([]);
+	const [activationsError, setActivationsError] = useState<string | null>(null);
+
+	const loadActivations = useCallback(
+		async (signal?: AbortSignal) => {
+			if (!patientId || patientId === "demo-patient") {
+				setActivations([]);
+				setActivationsError(null);
+				return;
+			}
+			try {
+				const list = await fetchPatientOrthoActivationsApi(
+					patientId,
+					signal ? { signal } : undefined,
+				);
+				if (signal?.aborted) return;
+				setActivations(list);
+				setActivationsError(null);
+			} catch (err: unknown) {
+				if (signal?.aborted || (err instanceof DOMException && err.name === "AbortError")) {
+					return;
+				}
+				clientLogger.warn("[OrthodonticTimeline] Failed to load ortho activations", err);
+				setActivationsError(
+					err instanceof Error ? err.message : "Не удалось загрузить журнал активаций.",
+				);
+			}
+		},
+		[patientId],
+	);
+
+	useEffect(() => {
+		const controller = new AbortController();
+		void loadActivations(controller.signal);
+		return () => controller.abort();
+	}, [loadActivations]);
 	const defaultStages: readonly OrthodonticTimelineStage[] = React.useMemo(() => {
 		if (stages && stages.length > 0) return stages;
 
@@ -282,6 +326,50 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 					);
 				})}
 			</div>
+			{activationsError ? (
+				<div className="pt-2 border-t border-[var(--line)] flex items-center justify-between gap-2 text-xs text-[var(--danger-ink,var(--ink))]">
+					<span>{activationsError}</span>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={() => void loadActivations()}
+					>
+						Повторить
+					</DenteButton>
+				</div>
+			) : null}
+
+			{activations.length > 0 ? (
+				<div
+					data-testid="ortho-saved-activations-list"
+					className="pt-2 border-t border-[var(--line)] space-y-1.5 text-xs"
+				>
+					<div className="font-semibold text-[var(--ink)]">
+						Выполненные активации из карты ({activations.length})
+					</div>
+					<ul className="m-0 p-0 list-none space-y-1">
+						{activations.slice(0, 8).map((act) => (
+							<li
+								key={act.id}
+								className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2"
+							>
+								<span className="text-[var(--ink)] font-medium">
+									{act.upperWireSpec || act.lowerWireSpec
+										? [act.upperWireSpec, act.lowerWireSpec].filter(Boolean).join(" / ")
+										: act.alignerStepNumber !== null
+											? `Элайнеры, шаг ${act.alignerStepNumber}`
+											: "Плановая активация"}
+									{act.notes ? ` · ${act.notes}` : ""}
+								</span>
+								<span className="text-[var(--ink-muted)] font-mono shrink-0">
+									{act.activationDate.slice(0, 10)}
+								</span>
+							</li>
+						))}
+					</ul>
+				</div>
+			) : null}
 		</div>
 	);
 };

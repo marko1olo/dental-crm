@@ -1,6 +1,6 @@
 import type React from "react";
 import { useState } from "react";
-import { buildClinicHashUrl } from "../../router/routeResolver";
+import { navigateClinicHash } from "../../router/hashRouteBus";
 import { useAppStore } from "../../store/appStore";
 import { usePatientStore } from "../../store/patientStore";
 import type { RecallCohortData } from "./analyticsWidgetData.js";
@@ -57,7 +57,7 @@ export const LostPatientsPanel: React.FC<LostPatientsPanelProps> = ({
 
 	const handleOpenPatientCard = (patientId: string) => {
 		setSelectedPatientId?.(patientId);
-		window.location.hash = buildClinicHashUrl({ view: "patients", entityId: patientId });
+		navigateClinicHash({ view: "patients", patientId, preserveParams: true });
 	};
 
 	return (

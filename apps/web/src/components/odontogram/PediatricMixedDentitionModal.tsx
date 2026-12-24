@@ -109,6 +109,9 @@ export const PediatricMixedDentitionModal: React.FC<PediatricMixedDentitionModal
 							cariogramInput={logic.cariogramInput}
 							onCariogramInputChange={logic.setCariogramInput}
 							cariogramResult={logic.cariogramResult}
+							pediatricIndices={logic.pediatricIndices}
+							pediatricIndicesError={logic.pediatricIndicesError}
+							onRetryPediatricIndices={logic.retryPediatricIndices}
 							onInsertCariogramToMedicalCard={logic.handleInsertCariogramToMedicalCard}
 						/>
 					)}

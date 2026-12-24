@@ -207,6 +207,7 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 						<IntegrationsSection
 							resolvedSubTab={resolvedSubTab}
 							flags={flags}
+							visibility={visibility}
 							clinicName={clinicName}
 							getEffectiveSettingValue={(key) => getEffectiveEntry(key).value}
 							onChangeRegistryValue={onChangeRegistryValue}

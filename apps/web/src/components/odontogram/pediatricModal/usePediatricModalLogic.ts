@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
 	ALL_PRIMARY_TEETH,
 	type CariogramInput,
@@ -15,6 +15,13 @@ import {
 } from "@dental/shared";
 import { dispatchPediatricSoapProtocol } from "../../pediatric/pediatricSoapBridge";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import {
+	fetchPediatricIndicesApi,
+	formatPediatricApiError,
+	isAbortError,
+	isIgnorableHydrationStatus,
+	type PediatricIndicesResponseDto,
+} from "../../../services/pediatric/pediatricApi";
 import type { ToothData } from "../ToothChart";
 import { showToast } from "../../GlobalToast";
 import {
@@ -27,6 +34,7 @@ import { emitClinicEvent } from "../../../lib/clinicEventBus";
 export interface UsePediatricModalLogicProps {
 	isOpen: boolean;
 	onClose: () => void;
+	patientId?: string | undefined;
 	teethData?: ToothData[] | undefined;
 	onApplyAgeArch?: ((teethNumbers: number[]) => void) | undefined;
 	onUpdateToothResorption?: ((toothNumber: number, resorptionStage: ResorptionStagePercent) => void) | undefined;
@@ -37,6 +45,7 @@ export interface UsePediatricModalLogicProps {
 export function usePediatricModalLogic({
 	isOpen,
 	onClose,
+	patientId,
 	teethData = [],
 	onApplyAgeArch,
 	onUpdateToothResorption,
@@ -46,9 +55,47 @@ export function usePediatricModalLogic({
 	const [activeTab, setActiveTab] = useState<ModalTab>("timeline");
 	const [franklRating, setFranklRating] = useState<FranklRating>(3);
 	const [isParentMemoModalOpen, setIsParentMemoModalOpen] = useState<boolean>(false);
+	const [pediatricIndices, setPediatricIndices] = useState<PediatricIndicesResponseDto | null>(null);
+	const [pediatricIndicesError, setPediatricIndicesError] = useState<string | null>(null);
+	const [indicesReloadSeq, setIndicesReloadSeq] = useState(0);
 
 	// 1. Eruption Timeline State
 	const [selectedAge, setSelectedAge] = useState<number>(initialAge);
+
+	useEffect(() => {
+		const trimmedPatientId = patientId?.trim() ?? "";
+		if (!isOpen || !trimmedPatientId || selectedAge >= 18) {
+			setPediatricIndices(null);
+			setPediatricIndicesError(null);
+			return;
+		}
+		const controller = new AbortController();
+		fetchPediatricIndicesApi(trimmedPatientId, controller.signal)
+			.then((res) => {
+				if (controller.signal.aborted) return;
+				setPediatricIndices(res);
+				setPediatricIndicesError(null);
+			})
+			.catch((err: unknown) => {
+				if (controller.signal.aborted || isAbortError(err)) return;
+				if (isIgnorableHydrationStatus(err)) {
+					setPediatricIndices(null);
+					setPediatricIndicesError(null);
+					return;
+				}
+				clientLogger.warn("[usePediatricModalLogic] Failed to fetch pediatric indices", err, {
+					module: "Pediatric",
+				});
+				setPediatricIndicesError(
+					formatPediatricApiError(err, "Не удалось загрузить детские индексы из карты."),
+				);
+			});
+		return () => controller.abort();
+	}, [isOpen, patientId, selectedAge, indicesReloadSeq]);
+
+	const retryPediatricIndices = useCallback(() => {
+		setIndicesReloadSeq((seq) => seq + 1);
+	}, []);
 	const timelineAnalysis = useMemo(
 		() => calculateEruptionTimelineByAge(selectedAge),
 		[selectedAge],
@@ -198,7 +245,7 @@ export function usePediatricModalLogic({
 						mode: "smart_append",
 					});
 			showToast(
-				"Протокол Cariogram и шкала Франкла успешно перенесены в медицинскую карту!",
+				"Протокол Cariogram и шкала Франкла перенесены в медицинскую карту",
 				"success",
 			);
 		} catch (err: unknown) {
@@ -467,6 +514,9 @@ export function usePediatricModalLogic({
 		cariogramInput,
 		setCariogramInput,
 		cariogramResult,
+		pediatricIndices,
+		pediatricIndicesError,
+		retryPediatricIndices,
 		selectedPrimaryTooth,
 		setSelectedPrimaryTooth,
 		selectedResorptionStage,

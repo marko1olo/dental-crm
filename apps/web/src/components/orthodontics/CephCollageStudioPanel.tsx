@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Printer, ShieldAlert, SlidersHorizontal, Sparkles } from "lucide-react";
 import {
 	cephCriticAdvisorySchema,
@@ -10,8 +10,10 @@ import {
 import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { clientLogger } from "../../services/logging/clientLogger";
 import {
+	fetchPatientCephAnalysesApi,
 	requestCephCriticAdvisoryApi,
 	saveCephAnalysisV2Api,
+	type CephAnalysisRecord,
 } from "../../services/orthodonticsApi";
 import { showToast } from "../GlobalToast";
 import { buildSwissPrintHtml, printHtmlViaDenteEngine } from "../print/DentePrintEngine";
@@ -39,8 +41,8 @@ const DEFAULT_LANDMARKS: Record<string, CephLandmarkCoord> = {
 
 export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 	patientId,
-	patientName = "Пациент",
-	doctorName = "Врач-ортодонт",
+	patientName = "",
+	doctorName = "",
 	snaDeg,
 	snbDeg,
 	anbDeg,
@@ -55,6 +57,39 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 	const [verified, setVerified] = useState(false);
 	const [checkingCritic, setCheckingCritic] = useState(false);
 	const [saving, setSaving] = useState(false);
+	const [savedAnalyses, setSavedAnalyses] = useState<readonly CephAnalysisRecord[]>([]);
+	const [analysesError, setAnalysesError] = useState<string | null>(null);
+
+	const loadSavedAnalyses = useCallback(
+		async (signal?: AbortSignal) => {
+			if (!patientId || patientId === "demo-patient") {
+				setSavedAnalyses([]);
+				setAnalysesError(null);
+				return;
+			}
+			try {
+				const list = await fetchPatientCephAnalysesApi(patientId, signal ? { signal } : undefined);
+				if (signal?.aborted) return;
+				setSavedAnalyses(list);
+				setAnalysesError(null);
+			} catch (err: unknown) {
+				if (signal?.aborted || (err instanceof DOMException && err.name === "AbortError")) {
+					return;
+				}
+				clientLogger.warn("[CephCollageStudioPanel] Failed to load saved ceph analyses", err);
+				setAnalysesError(
+					err instanceof Error ? err.message : "Не удалось загрузить сохранённые расчёты ТРГ.",
+				);
+			}
+		},
+		[patientId],
+	);
+
+	useEffect(() => {
+		const controller = new AbortController();
+		void loadSavedAnalyses(controller.signal);
+		return () => controller.abort();
+	}, [loadSavedAnalyses]);
 
 	const snSuperposition = useMemo(
 		() =>
@@ -138,6 +173,7 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 				setAnalysisId(savedResult.analysisId);
 			}
 			setVerified(true);
+			void loadSavedAnalyses();
 			showToast("Расчёт ТРГ подтверждён и сохранён в карту", "success");
 		} catch (err) {
 			clientLogger.warn("[CephCollageStudioPanel] Save ceph analysis failed", err);
@@ -248,7 +284,12 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 							max={1}
 							label="Масштаб снимка (мм/пикс)"
 							value={rulerMmPerPx}
-							onChange={(e) => setRulerMmPerPx(Number(e.target.value) || 0.125)}
+							onChange={(e) => {
+								const parsed = Number(e.target.value);
+								if (Number.isFinite(parsed) && parsed > 0) {
+									setRulerMmPerPx(parsed);
+								}
+							}}
 							className="!h-8 max-md:!h-10 !px-2 rounded border-[#2a394a] bg-[#0b1218] text-slate-100 font-mono text-xs"
 						/>
 					</div>
@@ -310,6 +351,47 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 							))}
 						</ul>
 					) : null}
+				</div>
+			) : null}
+			{analysesError ? (
+				<div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 flex items-center justify-between gap-2 text-xs text-amber-200">
+					<span>{analysesError}</span>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={() => void loadSavedAnalyses()}
+						className="!bg-[#16212c] !border-[#2a394a] !text-slate-100"
+					>
+						Повторить
+					</DenteButton>
+				</div>
+			) : null}
+
+			{savedAnalyses.length > 0 ? (
+				<div
+					data-testid="ceph-saved-analyses-list"
+					className="rounded-lg border border-[#243342] bg-[#111b24] p-2.5 space-y-1.5 text-xs"
+				>
+					<div className="font-semibold text-slate-200">
+						Сохранённые расчёты ТРГ ({savedAnalyses.length})
+					</div>
+					<ul className="m-0 p-0 list-none space-y-1">
+						{savedAnalyses.slice(0, 5).map((item) => (
+							<li
+								key={item.id}
+								className="flex flex-wrap items-center justify-between gap-2 text-slate-300"
+							>
+								<span>
+									{item.method.toUpperCase()} ·{" "}
+									{item.doctorVerifiedAt ? "Подтверждён врачом" : "Черновик"}
+								</span>
+								<span className="text-slate-400 font-mono">
+									{item.createdAt.slice(0, 10)}
+								</span>
+							</li>
+						))}
+					</ul>
 				</div>
 			) : null}
 		</section>

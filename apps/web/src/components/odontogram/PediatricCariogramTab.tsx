@@ -7,12 +7,17 @@ import {
 	type CariogramRiskLevel,
 } from "@dental/shared";
 
+import type { PediatricIndicesResponseDto } from "../../services/pediatric/pediatricApi";
+
 export type { CariogramRiskLevel };
 
 export interface PediatricCariogramTabProps {
 	cariogramInput: CariogramInput;
 	onCariogramInputChange: (input: CariogramInput) => void;
 	cariogramResult: CariogramResult;
+	pediatricIndices?: PediatricIndicesResponseDto | null | undefined;
+	pediatricIndicesError?: string | null | undefined;
+	onRetryPediatricIndices?: (() => void) | undefined;
 	onInsertCariogramToMedicalCard?: (() => void) | undefined;
 }
 
@@ -20,6 +25,9 @@ export const PediatricCariogramTab: React.FC<PediatricCariogramTabProps> = ({
 	cariogramInput,
 	onCariogramInputChange,
 	cariogramResult,
+	pediatricIndices,
+	pediatricIndicesError,
+	onRetryPediatricIndices,
 	onInsertCariogramToMedicalCard,
 }) => {
 	const handleInsert = onInsertCariogramToMedicalCard;
@@ -36,6 +44,72 @@ export const PediatricCariogramTab: React.FC<PediatricCariogramTabProps> = ({
 
 	return (
 		<div className="space-y-6 animate-in fade-in duration-200">
+			{pediatricIndicesError ? (
+				<div
+					data-testid="pediatric-indices-error"
+					className="p-3.5 rounded-2xl border border-[var(--danger-line,var(--line))] bg-[var(--danger-soft,var(--paper-soft))] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--danger-ink,var(--ink))]"
+				>
+					<span>{pediatricIndicesError}</span>
+					{onRetryPediatricIndices ? (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={onRetryPediatricIndices}
+						>
+							Повторить
+						</DenteButton>
+					) : null}
+				</div>
+			) : null}
+
+			{pediatricIndices ? (
+				<div
+					data-testid="pediatric-indices-summary-card"
+					className="p-4 rounded-2xl bg-[var(--odontogram-surface,var(--paper-soft))] border border-[var(--odontogram-border-subtle,var(--line))] space-y-2.5"
+				>
+					<div className="flex flex-wrap items-center justify-between gap-2">
+						<span className="text-sm font-bold text-[var(--odontogram-ink,var(--ink))]">
+							Индексы кариеса и гигиены из карты
+						</span>
+						<span className="text-xs text-[var(--odontogram-ink-muted,var(--ink-muted))]">
+							Активность:{" "}
+							{pediatricIndices.indices.cariesActivity === "high"
+								? "высокая"
+								: pediatricIndices.indices.cariesActivity === "medium"
+									? "средняя"
+									: "низкая"}
+						</span>
+					</div>
+					<div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+						<div className="p-2.5 rounded-xl bg-[var(--odontogram-paper,var(--paper))] border border-[var(--odontogram-border-subtle,var(--line))]">
+							<div className="text-[var(--odontogram-ink-muted,var(--ink-muted))]">кп (молочные)</div>
+							<div className="text-base font-mono font-bold text-[var(--odontogram-ink,var(--ink))]">
+								{pediatricIndices.indices.primary.kp}
+							</div>
+						</div>
+						<div className="p-2.5 rounded-xl bg-[var(--odontogram-paper,var(--paper))] border border-[var(--odontogram-border-subtle,var(--line))]">
+							<div className="text-[var(--odontogram-ink-muted,var(--ink-muted))]">КПУ(з)</div>
+							<div className="text-base font-mono font-bold text-[var(--odontogram-ink,var(--ink))]">
+								{pediatricIndices.indices.permanent.kpuZ}
+							</div>
+						</div>
+						<div className="p-2.5 rounded-xl bg-[var(--odontogram-paper,var(--paper))] border border-[var(--odontogram-border-subtle,var(--line))]">
+							<div className="text-[var(--odontogram-ink-muted,var(--ink-muted))]">Суммарный</div>
+							<div className="text-base font-mono font-bold text-[var(--odontogram-ink,var(--ink))]">
+								{pediatricIndices.indices.totalMixedIndex}
+							</div>
+						</div>
+						<div className="p-2.5 rounded-xl bg-[var(--odontogram-paper,var(--paper))] border border-[var(--odontogram-border-subtle,var(--line))]">
+							<div className="text-[var(--odontogram-ink-muted,var(--ink-muted))]">Фёдоров–Володкина</div>
+							<div className="text-base font-mono font-bold text-[var(--odontogram-ink,var(--ink))]">
+								{pediatricIndices.indices.fedorovVolodkina.score} ({pediatricIndices.indices.fedorovVolodkina.ratingText})
+							</div>
+						</div>
+					</div>
+				</div>
+			) : null}
+
 			{/* 1-Click 3-State Risk Selector */}
 			<div className="p-6 rounded-3xl bg-[var(--odontogram-surface,var(--paper-soft,#f8fafc))] border border-[var(--odontogram-border-subtle,var(--line,#e2e8f0))] space-y-4">
 				<div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">

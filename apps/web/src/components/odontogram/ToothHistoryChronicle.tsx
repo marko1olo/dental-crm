@@ -24,6 +24,7 @@ import {
 } from "../../lib/panelStateText";
 import {
 	fetchToothConnectionsApi,
+	fetchToothHistoryTimelineApi,
 	type ToothConnectionsResponse,
 } from "../../services/odontogramApiClient";
 import { listPatientMedia, type StoredMediaItem } from "../../services/media/offlineMediaVault";
@@ -50,6 +51,7 @@ import {
 	type ToothHistoryEventKind,
 	toothHistoryAuthorLabel,
 } from "./toothHistoryEvents";
+import { ToothStateAuditPanel } from "./ToothStateAuditPanel";
 
 const DirectRvgCaptureModal = React.lazy(() =>
 	import("../radiology/DirectRvgCaptureModal").then((m) => ({
@@ -153,13 +155,14 @@ export function ToothHistoryChronicle({
 	const [load, setLoad] = useState<HistoryLoadState>({ phase: "loading" });
 	const [activeFilter, setActiveFilter] = useState<ToothHistoryFilter>("all");
 	const [reloadToken, setReloadToken] = useState(0);
-	const [pageLimit, setPageLimit] = useState(50);
+	const [hasMoreTimeline, setHasMoreTimeline] = useState(false);
+	const [isLoadingOlder, setIsLoadingOlder] = useState(false);
 	const [isDirectRvgOpen, setIsDirectRvgOpen] = useState(false);
 	const [selectedViewerScan, setSelectedViewerScan] =
 		useState<SelectedScanViewerState | null>(null);
 
 	useEffect(() => {
-		setPageLimit(50);
+		setHasMoreTimeline(false);
 		setActiveFilter("all");
 	}, [patientId, toothNumber]);
 
@@ -185,7 +188,7 @@ export function ToothHistoryChronicle({
 		const loadConnections = async () => {
 			try {
 				const response = await fetchToothConnectionsApi(patientId, toothNumber, {
-					limit: pageLimit,
+					limit: 50,
 					offset: 0,
 					signal: controller.signal,
 				});
@@ -195,6 +198,7 @@ export function ToothHistoryChronicle({
 					.filter((evt): evt is ToothHistoryEvent => evt !== null);
 				setConnectionsData(response);
 				setEvents(mappedEvents);
+				setHasMoreTimeline(response.pagination.hasMore);
 				setLoad({ phase: "ready" });
 			} catch (err: unknown) {
 				if (err instanceof DOMException && err.name === "AbortError") {
@@ -240,7 +244,29 @@ export function ToothHistoryChronicle({
 				unsub();
 			}
 		};
-	}, [patientId, toothNumber, reloadToken, pageLimit]);
+	}, [patientId, toothNumber, reloadToken]);
+
+	const handleLoadOlderTimeline = useCallback(async () => {
+		if (isLoadingOlder) return;
+		setIsLoadingOlder(true);
+		try {
+			const page = await fetchToothHistoryTimelineApi(patientId, toothNumber, {
+				limit: 50,
+				offset: events.length,
+			});
+			const mapped = page.events
+				.map(mapToothTimelineDtoToEvent)
+				.filter((evt): evt is ToothHistoryEvent => evt !== null);
+			setEvents((prev) => [...prev, ...mapped]);
+			setHasMoreTimeline(Boolean(page.hasMore));
+		} catch (err: unknown) {
+			logger.error("[tooth history] Ошибка подгрузки ранних записей зуба", err);
+			const status = getErrorStatus(err);
+			showToast(actionFailureToast("Не удалось загрузить ранние записи зуба", status), "error");
+		} finally {
+			setIsLoadingOlder(false);
+		}
+	}, [events.length, isLoadingOlder, patientId, toothNumber]);
 
 	const handleOpenScan = useCallback(
 		(studyId: string, previewUrl?: string | null) => {
@@ -339,9 +365,8 @@ export function ToothHistoryChronicle({
 						onClick={onClose}
 						title="Закрыть историю"
 						aria-label="Закрыть историю"
-					>
-						<X className="w-4 h-4 shrink-0 text-current" />
-					</DenteButton>
+						leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
+					/>
 				</div>
 			</div>
 
@@ -353,6 +378,13 @@ export function ToothHistoryChronicle({
 					onOpenLatestScan={handleOpenLatestScan}
 				/>
 			) : null}
+
+			<ToothStateAuditPanel
+				patientId={patientId}
+				toothNumber={toothNumber}
+				currentState={connectionsData?.toothState.state}
+				onStateSaved={() => setReloadToken((t) => t + 1)}
+			/>
 
 			{toothMedia.length > 0 ? (
 				<section
@@ -491,12 +523,14 @@ export function ToothHistoryChronicle({
 								/>
 							</div>
 						))}
-						{connectionsData?.pagination.hasMore ? (
+						{hasMoreTimeline ? (
 							<div className="pt-1 flex justify-center">
 								<DenteButton
 									variant="secondary"
 									size="sm"
-									onClick={() => setPageLimit((prev) => prev + 50)}
+									loading={isLoadingOlder}
+									onClick={() => void handleLoadOlderTimeline()}
+									data-testid="btn-tooth-history-load-more"
 								>
 									Показать ранние записи
 								</DenteButton>

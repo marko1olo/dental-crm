@@ -24,6 +24,7 @@ import {
 	resolveEgiszPanelState,
 } from "./integrations/egiszAvailability";
 import { DenteButton } from "./ui/DenteButton";
+import { DenteInput } from "./ui/DenteInput";
 
 /**
  * ПАНЕЛЬ СОСТОЯНИЯ ОТЧЁТНОСТИ В ЕГИСЗ.
@@ -55,9 +56,10 @@ import { DenteButton } from "./ui/DenteButton";
  * интеграцию.
  */
 
-interface EgiszMonitorProps {
-	patientId: string;
-	visitId: string;
+export interface EgiszMonitorProps {
+	readonly patientId?: string | undefined;
+	readonly visitId?: string | undefined;
+	readonly secondaryActionOnly?: boolean | undefined;
 }
 
 /** Внешний вид состояния. Тон приходит из чистого модуля, цвета живут здесь. */
@@ -93,8 +95,9 @@ const TONE_STYLES: Record<
 };
 
 export const EgiszMonitor: React.FC<EgiszMonitorProps> = ({
-	patientId,
-	visitId,
+	patientId = "",
+	visitId = "",
+	secondaryActionOnly = false,
 }) => {
 	// `|| {}` убран: useAppLogicContext() либо отдаёт контекст, либо бросает
 	// исключение (contexts/AppLogicContext.tsx) — пустой объект он больше не
@@ -110,6 +113,8 @@ export const EgiszMonitor: React.FC<EgiszMonitorProps> = ({
 	const [isSending, setIsSending] = useState(false);
 	const [sendProblem, setSendProblem] = useState<string | null>(null);
 	const [isExportingCda, setIsExportingCda] = useState(false);
+	const [manualVisitId, setManualVisitId] = useState("");
+	const effectiveVisitId = visitId.trim() || manualVisitId.trim();
 
 	/**
 	 * Одно правило для обоих запросов: res.ok проверяется ДО чтения тела. Именно
@@ -141,11 +146,17 @@ export const EgiszMonitor: React.FC<EgiszMonitorProps> = ({
 			}
 		};
 
+		const trimmedPatientId = patientId.trim();
 		const [status, journal] = await Promise.all([
 			request("/api/clinical/egisz/integration-status", readIntegrationStatus),
-			request(`/api/egisz/logs/${encodeURIComponent(patientId)}`, (raw) =>
-				readVisitTransmission(raw, visitId),
-			),
+			trimmedPatientId
+				? request(`/api/egisz/logs/${encodeURIComponent(trimmedPatientId)}`, (raw) =>
+						readVisitTransmission(raw, visitId),
+					)
+				: Promise.resolve<EgiszEndpointOutcome<EgiszVisitTransmission | null>>({
+						kind: "ok",
+						data: null,
+					}),
 		]);
 
 		setStatusOutcome(status);
@@ -188,7 +199,8 @@ export const EgiszMonitor: React.FC<EgiszMonitorProps> = ({
 							: "Отправка не выполнена: сервер программы ответил ошибкой. Документ в Минздрав не ушёл.",
 				);
 			}
-		} catch {
+		} catch (err: unknown) {
+			clientLogger.warn("[EgiszMonitor] Failed to send document to EGISZ", err);
 			setSendProblem(
 				"Отправка не выполнена: запрос не дошёл до сервера. Документ в Минздрав не ушёл.",
 			);
@@ -204,15 +216,16 @@ export const EgiszMonitor: React.FC<EgiszMonitorProps> = ({
 		setIsExportingCda(true);
 		setSendProblem(null);
 		try {
-			const xml = await fetchEgiszVisitCdaApi(visitId);
+			const xml = await fetchEgiszVisitCdaApi(effectiveVisitId);
 			const blob = new Blob([xml], { type: "application/xml;charset=utf-8" });
 			const url = URL.createObjectURL(blob);
 			const link = document.createElement("a");
 			link.href = url;
-			link.download = `visit-cda-${visitId}.xml`;
+			link.download = `visit-cda-${effectiveVisitId}.xml`;
 			link.click();
 			URL.revokeObjectURL(url);
 		} catch (err: unknown) {
+			clientLogger.warn("[EgiszMonitor] Failed to export visit CDA XML", err);
 			setSendProblem(
 				err instanceof Error
 					? err.message
@@ -294,7 +307,7 @@ export const EgiszMonitor: React.FC<EgiszMonitorProps> = ({
 							</DenteButton>
 						)}
 						<DenteButton
-							variant={state.kind === "failed" ? "secondary" : "primary"}
+							variant={secondaryActionOnly || state.kind === "failed" ? "secondary" : "primary"}
 							size="md"
 							clinicalAutonomy={false}
 							onClick={handleSend}
@@ -307,7 +320,7 @@ export const EgiszMonitor: React.FC<EgiszMonitorProps> = ({
 							}
 						>
 							{isSending
-								? "Отправляем…"
+								? "Отправляем"
 								: state.kind === "failed"
 									? "Отправить заново"
 									: "Отправить в ЕГИСЗ"}
@@ -320,6 +333,18 @@ export const EgiszMonitor: React.FC<EgiszMonitorProps> = ({
 					)}
 				</div>
 			</div>
+
+			{!visitId.trim() && (
+				<div className="max-w-md">
+					<DenteInput
+						label="Идентификатор приёма для выгрузки СЭМД"
+						placeholder="Вставьте номер сохранённого приёма"
+						value={manualVisitId}
+						onChange={(e) => setManualVisitId(e.target.value)}
+						data-testid="egisz-monitor-visit-id-input"
+					/>
+				</div>
+			)}
 
 			{/*
 				Имена переменных окружения — технические идентификаторы, поэтому они

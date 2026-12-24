@@ -1009,6 +1009,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 			{activeTab === "diary" && (
 				<div className="flex flex-col gap-4">
 					<OrthodonticTimeline
+						patientId={patientId}
 						currentMonth={protocol.currentMonth}
 						totalMonths={protocol.totalMonths}
 						applianceCategory={protocol.applianceCategory}

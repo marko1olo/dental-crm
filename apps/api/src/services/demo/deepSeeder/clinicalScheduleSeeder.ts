@@ -37,6 +37,132 @@ export interface SeedClinicalScheduleParams {
 	readonly chair3Id: string;
 }
 
+export interface DemoChairShiftRow {
+	readonly id: string;
+	readonly organizationId: string;
+	readonly doctorId: string;
+	readonly doctorName: string;
+	readonly cabinetId: string;
+	readonly chairId: string;
+	readonly dateIso: string;
+	readonly startTime: string;
+	readonly endTime: string;
+	readonly role: string;
+	readonly specialty: string;
+}
+
+export interface BuildDemoChairShiftRowsInput {
+	readonly organizationId: string;
+	readonly doctorUserId: string;
+	readonly orthopedistUserId: string;
+	readonly surgeonUserId: string;
+	readonly primaryChairId: string;
+	readonly chair2Id: string;
+	readonly chair3Id: string;
+	readonly todayIso: string;
+	readonly tomorrowIso: string;
+}
+
+export function buildDemoChairShiftRows(input: BuildDemoChairShiftRowsInput): DemoChairShiftRow[] {
+	const {
+		organizationId,
+		doctorUserId,
+		orthopedistUserId,
+		surgeonUserId,
+		primaryChairId,
+		chair2Id,
+		chair3Id,
+		todayIso,
+		tomorrowIso,
+	} = input;
+	return [
+		// Сегодня: терапевт
+		{
+			id: `shift-demo-doc1-${todayIso}`,
+			organizationId,
+			doctorId: doctorUserId,
+			doctorName: "Д-р Соколов А. В.",
+			cabinetId: "1",
+			chairId: primaryChairId,
+			dateIso: todayIso,
+			startTime: "09:00",
+			endTime: "21:00",
+			role: "doctor",
+			specialty: "Терапевт",
+		},
+		// Сегодня: ортопед (утренняя смена на Кресле 2)
+		{
+			id: `shift-demo-ortho-${todayIso}`,
+			organizationId,
+			doctorId: orthopedistUserId,
+			doctorName: "Д-р Орлов А. В.",
+			cabinetId: "2",
+			chairId: chair2Id,
+			dateIso: todayIso,
+			startTime: "09:00",
+			endTime: "15:00",
+			role: "doctor",
+			specialty: "Ортопед",
+		},
+		// Сегодня: хирург (вечерняя смена на Кресле 2)
+		{
+			id: `shift-demo-surg-${todayIso}`,
+			organizationId,
+			doctorId: surgeonUserId,
+			doctorName: "Д-р Громов К. Д.",
+			cabinetId: "2",
+			chairId: chair2Id,
+			dateIso: todayIso,
+			startTime: "15:00",
+			endTime: "21:00",
+			role: "doctor",
+			specialty: "Хирург-имплантолог",
+		},
+		// Сегодня: ортодонт
+		{
+			id: `shift-demo-orthodontist-${todayIso}`,
+			organizationId,
+			doctorId: DEMO_DOCTOR_2_ID,
+			doctorName: "Д-р Морозова Е. И.",
+			cabinetId: "3",
+			chairId: chair3Id,
+			dateIso: todayIso,
+			startTime: "09:00",
+			endTime: "21:00",
+			role: "doctor",
+			specialty: "Ортодонт",
+		},
+		// Завтра: терапевт
+		{
+			id: `shift-demo-doc1-${tomorrowIso}`,
+			organizationId,
+			doctorId: doctorUserId,
+			doctorName: "Д-р Соколов А. В.",
+			cabinetId: "1",
+			chairId: primaryChairId,
+			dateIso: tomorrowIso,
+			startTime: "09:00",
+			endTime: "21:00",
+			role: "doctor",
+			specialty: "Терапевт",
+		},
+		// Завтра: ортопед
+		{
+			id: `shift-demo-ortho-${tomorrowIso}`,
+			organizationId,
+			doctorId: orthopedistUserId,
+			doctorName: "Д-р Орлов А. В.",
+			cabinetId: "2",
+			chairId: chair2Id,
+			dateIso: tomorrowIso,
+			startTime: "09:00",
+			endTime: "21:00",
+			role: "doctor",
+			specialty: "Ортопед",
+		},
+	];
+}
+
 /**
  * Засевает записи на приём в расписании клиники (сегодня и завтра) по креслам и врачам.
  * Также гарантирует наличие активных смен врачей (doctor_shift_rosters) на сегодня и завтра.
@@ -180,92 +306,17 @@ export async function seedClinicalSchedule(
 		.returning({ id: appointments.id });
 
 	// 2. Засеваем смены врачей на сегодня и завтра, чтобы сетка расписания была активна
-	const shiftRows = [
-		// Сегодня: терапевт
-		{
-			id: `shift-demo-doc1-${todayIso}`,
-			organizationId,
-			doctorId: doctorUserId,
-			doctorName: "Д-р Соколов А. В.",
-			cabinetId: "1",
-			chairId: primaryChairId,
-			dateIso: todayIso,
-			startTime: "09:00",
-			endTime: "21:00",
-			role: "doctor",
-			specialty: "Терапевт",
-		},
-		// Сегодня: ортопед
-		{
-			id: `shift-demo-ortho-${todayIso}`,
-			organizationId,
-			doctorId: orthopedistUserId,
-			doctorName: "Д-р Орлов А. В.",
-			cabinetId: "2",
-			chairId: chair2Id,
-			dateIso: todayIso,
-			startTime: "09:00",
-			endTime: "21:00",
-			role: "doctor",
-			specialty: "Ортопед",
-		},
-		// Сегодня: хирург
-		{
-			id: `shift-demo-surg-${todayIso}`,
-			organizationId,
-			doctorId: surgeonUserId,
-			doctorName: "Д-р Громов К. Д.",
-			cabinetId: "2",
-			chairId: chair2Id,
-			dateIso: todayIso,
-			startTime: "09:00",
-			endTime: "21:00",
-			role: "doctor",
-			specialty: "Хирург-имплантолог",
-		},
-		// Сегодня: ортодонт
-		{
-			id: `shift-demo-orthodontist-${todayIso}`,
-			organizationId,
-			doctorId: DEMO_DOCTOR_2_ID,
-			doctorName: "Д-р Морозова Е. И.",
-			cabinetId: "3",
-			chairId: chair3Id,
-			dateIso: todayIso,
-			startTime: "09:00",
-			endTime: "21:00",
-			role: "doctor",
-			specialty: "Ортодонт",
-		},
-		// Завтра: терапевт
-		{
-			id: `shift-demo-doc1-${tomorrowIso}`,
-			organizationId,
-			doctorId: doctorUserId,
-			doctorName: "Д-р Соколов А. В.",
-			cabinetId: "1",
-			chairId: primaryChairId,
-			dateIso: tomorrowIso,
-			startTime: "09:00",
-			endTime: "21:00",
-			role: "doctor",
-			specialty: "Терапевт",
-		},
-		// Завтра: ортопед
-		{
-			id: `shift-demo-ortho-${tomorrowIso}`,
-			organizationId,
-			doctorId: orthopedistUserId,
-			doctorName: "Д-р Орлов А. В.",
-			cabinetId: "2",
-			chairId: chair2Id,
-			dateIso: tomorrowIso,
-			startTime: "09:00",
-			endTime: "21:00",
-			role: "doctor",
-			specialty: "Ортопед",
-		},
-	];
+	const shiftRows = buildDemoChairShiftRows({
+		organizationId,
+		doctorUserId,
+		orthopedistUserId,
+		surgeonUserId,
+		primaryChairId,
+		chair2Id,
+		chair3Id,
+		todayIso,
+		tomorrowIso,
+	});
 
 	await tx
 		.insert(doctorShiftRosters)

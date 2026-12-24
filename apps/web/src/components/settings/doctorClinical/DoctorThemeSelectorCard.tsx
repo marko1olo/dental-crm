@@ -1,13 +1,28 @@
 import { Check, Palette } from "lucide-react";
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { showToast } from "../../GlobalToast";
+import {
+	readDenteClinicToken,
+	readDenteStaffToken,
+} from "../../../lib/safeLocalStorage";
+import { clientLogger } from "../../../services/logging/clientLogger";
+import { saveServerUiPreferencesApi } from "../../../services/uiPreferencesApi";
 import { useThemeStore } from "../../../store/themeStore";
+import { loadUiPreferences, saveUiPreferences } from "../../../utils/preferencesUtils";
 import { DenteButton } from "../../ui";
 import { THEME_OPTIONS } from "../doctorClinicalPreferencesConstants";
 
 export function DoctorThemeSelectorCard() {
 	const themeMode = useThemeStore((s) => s.themeMode);
 	const setThemeMode = useThemeStore((s) => s.setThemeMode);
+	const prefsAbortRef = useRef<AbortController | null>(null);
+	const prefsSaveSeqRef = useRef(0);
+
+	useEffect(() => {
+		return () => {
+			prefsAbortRef.current?.abort();
+		};
+	}, []);
 
 	return (
 		<div className="p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-2">
@@ -31,6 +46,30 @@ export function DoctorThemeSelectorCard() {
 							multiline
 							onClick={() => {
 								setThemeMode(theme.mode);
+								if (readDenteStaffToken() || readDenteClinicToken()) {
+									const localPrefs = loadUiPreferences();
+									const snapshot = saveUiPreferences(localPrefs) ?? localPrefs;
+									prefsAbortRef.current?.abort();
+									const controller = new AbortController();
+									prefsAbortRef.current = controller;
+									const seq = ++prefsSaveSeqRef.current;
+									void saveServerUiPreferencesApi(snapshot, {
+										signal: controller.signal,
+									}).catch((err: unknown) => {
+										if (
+											controller.signal.aborted ||
+											seq !== prefsSaveSeqRef.current ||
+											(err instanceof DOMException && err.name === "AbortError")
+										) {
+											return;
+										}
+										clientLogger.warn(
+											"[DoctorThemeSelectorCard] Failed to save UI preferences on server",
+											err,
+											{ module: "DoctorThemeSelectorCard", themeMode: theme.mode },
+										);
+									});
+								}
 								showToast(`Тема «${theme.title}» активирована`, "success");
 							}}
 							className={`p-3 h-auto rounded-xl border text-left min-h-[44px] ${

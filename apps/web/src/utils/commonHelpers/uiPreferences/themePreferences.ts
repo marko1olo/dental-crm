@@ -75,7 +75,6 @@ import {
 } from "../../PreferencesHelpers";
 import {
 	loadServerUiPreferences as loadServerUiPreferencesFromApi,
-	saveServerUiPreferences,
 	uiPreferencesServerPath,
 } from "../../../services/uiPreferencesApi";
 import {
@@ -639,7 +638,7 @@ export async function loadServerUiPreferences(
 	return loadServerUiPreferencesFromApi(adminSecret, normalizeUiPreferencesPayload);
 }
 
-export { saveServerUiPreferences, uiPreferencesServerPath };
+export { uiPreferencesServerPath };
 
 export { defaultUiLanguageOption };
 

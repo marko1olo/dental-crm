@@ -7,8 +7,10 @@ import { CalendarSyncSettingsCard } from "../../../../components/settings/integr
 import { PublicBookingLinkPanel } from "../../../../components/settings/PublicBookingLinkPanel";
 import { SettingsMarketingTab } from "../../../../components/settings/SettingsMarketingTab";
 import { SettingsBpmnTab } from "../../../../components/settings/SettingsBpmnTab";
+import { EgiszMonitor } from "../../../../components/EgiszMonitor";
 import { DenteButton, DenteSelect } from "../../../../components/ui";
 import type { SettingsViewFeatureFlags } from "../../../../views/settingsView/types.js";
+import type { SettingsVisibilityContext } from "../../shell/types.js";
 import {
 	AutopilotSettingsPanel,
 	isAutopilotIntegrationSetting,
@@ -34,6 +36,7 @@ type ChannelWorkspaceTab =
 export interface IntegrationsSectionProps {
 	readonly resolvedSubTab: string;
 	readonly flags: SettingsViewFeatureFlags;
+	readonly visibility?: SettingsVisibilityContext | undefined;
 	readonly clinicName?: string | undefined;
 	readonly getEffectiveSettingValue?: ((key: string) => unknown) | undefined;
 	readonly onChangeRegistryValue?: ((key: string, value: unknown) => void) | undefined;
@@ -68,12 +71,38 @@ function parseChannelWorkspaceTab(val: string): ChannelWorkspaceTab {
 export const IntegrationsSection: React.FC<IntegrationsSectionProps> = ({
 	resolvedSubTab,
 	flags,
+	visibility,
 	clinicName = "Клиника DENTE",
 	getEffectiveSettingValue,
 	onChangeRegistryValue,
 	renderRegistryList,
 }) => {
 	const [channelTab, setChannelTab] = useState<ChannelWorkspaceTab>("telegram");
+	const [isEgiszOpen, setIsEgiszOpen] = useState(false);
+	const canViewEgiszPanel =
+		!visibility ||
+		(!visibility.isSoloDoctor &&
+			visibility.clinicMode !== "solo_doctor" &&
+			visibility.role !== "doctor" &&
+			visibility.role !== "assistant" &&
+			visibility.role !== "registrar");
+
+	const egiszCollapsibleSection = canViewEgiszPanel ? (
+		<details
+			open={isEgiszOpen}
+			onToggle={(e) => setIsEgiszOpen(e.currentTarget.open)}
+			data-testid="integrations-egisz-monitor-section"
+			className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3.5"
+		>
+			<summary className="cursor-pointer select-none flex items-center justify-between gap-2 text-sm font-semibold text-[var(--ink)]">
+				<span>Отчётность в ЕГИСЗ и выгрузка СЭМД</span>
+				<span className="text-xs font-normal text-[var(--ink-muted)]">
+					{isEgiszOpen ? "Скрыть" : "Показать статус"}
+				</span>
+			</summary>
+			{isEgiszOpen ? <EgiszMonitor secondaryActionOnly /> : null}
+		</details>
+	) : null;
 
 	const resolvedPublicUrl = getEffectiveSettingValue?.(
 		"integrations.telegram.public_webhook_base_url",
@@ -121,6 +150,7 @@ export const IntegrationsSection: React.FC<IntegrationsSectionProps> = ({
 					publicWebhookBaseUrl={publicWebhookBaseUrl}
 					onChangePublicWebhookBaseUrl={handlePublicUrlChange}
 				/>
+				{egiszCollapsibleSection}
 				{renderRegistryList()}
 			</div>
 		);
@@ -226,6 +256,8 @@ export const IntegrationsSection: React.FC<IntegrationsSectionProps> = ({
 			) : (
 				<MessageTemplatesPanel />
 			)}
+
+			{egiszCollapsibleSection}
 
 			{channelTab !== "autopilot" &&
 				renderRegistryList((def) => !isAutopilotIntegrationSetting(def))}

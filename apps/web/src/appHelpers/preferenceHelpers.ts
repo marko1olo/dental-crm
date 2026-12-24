@@ -15,7 +15,6 @@ import { organizationScopedLocalStorageKey } from "../utils/localStorageHelpers"
 import { isPlainRecord } from "../lib/apiResponseHandler";
 import {
 	loadServerUiPreferences as loadServerUiPreferencesFromApi,
-	saveServerUiPreferences,
 	uiPreferencesServerPath,
 } from "../services/uiPreferencesApi";
 import { logger } from "../utils/logger";
@@ -76,7 +75,7 @@ export {
 	uiPreferencesStorageKey,
 } from "../utils/preferencesUtils";
 
-export { saveServerUiPreferences, uiPreferencesServerPath };
+export { uiPreferencesServerPath };
 
 export const onboardingStorageKey = "dental-crm:onboarding:v1";
 

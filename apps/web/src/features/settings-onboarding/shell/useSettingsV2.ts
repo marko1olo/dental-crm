@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import {
@@ -28,7 +28,9 @@ import {
 	extractSettingsFieldErrors,
 	readSettingsErrorMessage,
 } from "../../../services/settingsApi";
+import { saveServerUiPreferencesApi } from "../../../services/uiPreferencesApi";
 import { useThemeStore } from "../../../store/themeStore";
+import { loadUiPreferences, saveUiPreferences } from "../../../utils/preferencesUtils";
 import type { SettingsBranchOption, SettingsWorkstationOption } from "./types.js";
 
 const effectiveSettingEntrySchema = z.object({
@@ -278,6 +280,14 @@ export function useSettingsV2(options: UseSettingsV2Options = {}) {
 	const [fieldErrors, setFieldErrors] = useState<Readonly<Record<string, string>>>({});
 	const [saveError, setSaveError] = useState<string | null>(null);
 	const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
+	const uiPrefsAbortRef = useRef<AbortController | null>(null);
+	const uiPrefsSaveSeqRef = useRef(0);
+
+	useEffect(() => {
+		return () => {
+			uiPrefsAbortRef.current?.abort();
+		};
+	}, []);
 
 	const resolvedEndpoint = useMemo(() => {
 		const params = new URLSearchParams();
@@ -469,6 +479,36 @@ export function useSettingsV2(options: UseSettingsV2Options = {}) {
 			});
 			for (const item of items) {
 				syncImmediateClientEffects(item.key, item.value, options.userId);
+			}
+			const hasAppearanceUpdate = items.some((item) =>
+				item.key.startsWith("profile.appearance."),
+			);
+			const hasRealAuthToken = Boolean(
+				readDenteStaffToken() || readDenteClinicToken(),
+			);
+			if (hasAppearanceUpdate && hasRealAuthToken) {
+				const localPrefs = loadUiPreferences();
+				const persistedLocal = saveUiPreferences(localPrefs) ?? localPrefs;
+				uiPrefsAbortRef.current?.abort();
+				const controller = new AbortController();
+				uiPrefsAbortRef.current = controller;
+				const seq = ++uiPrefsSaveSeqRef.current;
+				void saveServerUiPreferencesApi(persistedLocal, {
+					signal: controller.signal,
+				}).catch((err: unknown) => {
+					if (
+						controller.signal.aborted ||
+						seq !== uiPrefsSaveSeqRef.current ||
+						(err instanceof DOMException && err.name === "AbortError")
+					) {
+						return;
+					}
+					clientLogger.warn(
+						"[useSettingsV2] Failed to sync appearance preferences to /api/settings/preferences",
+						err,
+						{ module: "useSettingsV2" },
+					);
+				});
 			}
 		},
 		[batchSaveMutation, canFetch, options.userId],

@@ -1,7 +1,11 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Film, ShieldCheck } from "lucide-react";
 import { clientLogger } from "../../services/logging/clientLogger";
-import { exportOrthoTimelapseApi } from "../../services/orthodonticsApi";
+import {
+	exportOrthoTimelapseApi,
+	fetchPatientOrthoTimelapseApi,
+	type OrthoTimelapseExportRecord,
+} from "../../services/orthodonticsApi";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteInput } from "../ui/DenteInput";
@@ -42,6 +46,42 @@ export const OrthoPhotoTimelapseStudio: React.FC<OrthoPhotoTimelapseStudioProps>
 	const [exporting, setExporting] = useState(false);
 	const [statusMessage, setStatusMessage] = useState<string | null>(null);
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
+	const [savedExports, setSavedExports] = useState<readonly OrthoTimelapseExportRecord[]>([]);
+	const [historyError, setHistoryError] = useState<string | null>(null);
+
+	const loadSavedTimelapses = useCallback(
+		async (signal?: AbortSignal) => {
+			if (!patientId || patientId === "demo-patient") {
+				setSavedExports([]);
+				setHistoryError(null);
+				return;
+			}
+			try {
+				const list = await fetchPatientOrthoTimelapseApi(
+					patientId,
+					signal ? { signal } : undefined,
+				);
+				if (signal?.aborted) return;
+				setSavedExports(list);
+				setHistoryError(null);
+			} catch (err: unknown) {
+				if (signal?.aborted || (err instanceof DOMException && err.name === "AbortError")) {
+					return;
+				}
+				clientLogger.warn("[OrthoPhotoTimelapseStudio] Failed to load timelapse history", err);
+				setHistoryError(
+					err instanceof Error ? err.message : "Не удалось загрузить историю таймлапсов.",
+				);
+			}
+		},
+		[patientId],
+	);
+
+	useEffect(() => {
+		const controller = new AbortController();
+		void loadSavedTimelapses(controller.signal);
+		return () => controller.abort();
+	}, [loadSavedTimelapses]);
 
 	const activeMilestone = TIMELAPSE_MILESTONES[activeMilestoneIdx] ?? TIMELAPSE_MILESTONES[3];
 
@@ -73,7 +113,8 @@ export const OrthoPhotoTimelapseStudio: React.FC<OrthoPhotoTimelapseStudioProps>
 				exportFormat: "collage_png",
 			});
 			setStatusMessage("Таймлапс сохранён в карточке пациента");
-			showToast("Таймлапс успешно сформирован", "success");
+			void loadSavedTimelapses();
+			showToast("Таймлапс сформирован и сохранён в карте", "success");
 		} catch (err) {
 			clientLogger.warn("[OrthoPhotoTimelapseStudio] Export failed", err);
 			const errMsg =
@@ -308,6 +349,47 @@ export const OrthoPhotoTimelapseStudio: React.FC<OrthoPhotoTimelapseStudioProps>
 			{statusMessage ? (
 				<div className="rounded-lg border border-[var(--primary)]/30 bg-[var(--primary-soft)] px-3 py-2 text-xs text-[var(--primary)]">
 					{statusMessage}
+				</div>
+			) : null}
+
+			{historyError ? (
+				<div className="rounded-lg border border-[var(--danger-line,var(--line))] bg-[var(--danger-soft,var(--paper-soft))] px-3 py-2 flex items-center justify-between gap-2 text-xs text-[var(--danger-ink,var(--ink))]">
+					<span>{historyError}</span>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={() => void loadSavedTimelapses()}
+					>
+						Повторить
+					</DenteButton>
+				</div>
+			) : null}
+
+			{savedExports.length > 0 ? (
+				<div
+					data-testid="ortho-timelapse-history"
+					className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] p-2.5 space-y-1.5 text-xs"
+				>
+					<div className="font-semibold text-[var(--ink)]">
+						Сохранённые таймлапсы ({savedExports.length})
+					</div>
+					<ul className="m-0 p-0 list-none space-y-1">
+						{savedExports.slice(0, 5).map((item) => (
+							<li
+								key={item.id}
+								className="flex flex-wrap items-center justify-between gap-2 text-[var(--ink-muted)]"
+							>
+								<span className="text-[var(--ink)] font-medium">
+									{item.exportFormat.toUpperCase()} ·{" "}
+									{item.audienceScope === "clinic_portfolio_public"
+										? "Портфолио клиники"
+										: "Личный архив"}
+								</span>
+								<span className="font-mono">{item.createdAt.slice(0, 10)}</span>
+							</li>
+						))}
+					</ul>
 				</div>
 			) : null}
 

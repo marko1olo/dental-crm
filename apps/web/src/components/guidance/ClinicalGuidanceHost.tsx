@@ -56,6 +56,20 @@ function isCopilotSurfaceVisibleInDom(): boolean {
 	);
 }
 
+export function isMobileTouchGuidanceViewport(): boolean {
+	if (typeof document !== "undefined" && document.documentElement.classList.contains("mobile-touch-shell")) {
+		return true;
+	}
+	if (typeof window === "undefined") return false;
+	if (typeof window.innerWidth === "number" && window.innerWidth > 0 && window.innerWidth <= 768) {
+		return true;
+	}
+	if (typeof window.matchMedia === "function") {
+		return window.matchMedia("(max-width: 768px)").matches;
+	}
+	return false;
+}
+
 export const ClinicalGuidanceHost: React.FC = React.memo(() => {
 	const {
 		isShortcutsModalOpen,
@@ -84,6 +98,7 @@ export const ClinicalGuidanceHost: React.FC = React.memo(() => {
 	const [isSlideshowOpen, setIsSlideshowOpen] = useState(false);
 	const [isBeaconActive, setIsBeaconActive] = useState(() => Boolean(getActiveSoftScreenBeacon()));
 	const [isCopilotOpen, setIsCopilotOpen] = useState(() => isCopilotSurfaceVisibleInDom());
+	const [isMobileViewport, setIsMobileViewport] = useState(() => isMobileTouchGuidanceViewport());
 	const [slideshowRoleOverride, setSlideshowRoleOverride] = useState<string | undefined>(undefined);
 	const [slideshowClinicModeOverride, setSlideshowClinicModeOverride] = useState<string | undefined>(
 		undefined,
@@ -106,6 +121,30 @@ export const ClinicalGuidanceHost: React.FC = React.memo(() => {
 		return subscribeSoftScreenBeacon((req) => {
 			setIsBeaconActive(Boolean(req));
 		});
+	}, []);
+
+	useEffect(() => {
+		const updateMobileState = () => {
+			setIsMobileViewport(isMobileTouchGuidanceViewport());
+		};
+		updateMobileState();
+		if (typeof window !== "undefined") {
+			window.addEventListener("resize", updateMobileState);
+		}
+		let rootObserver: MutationObserver | null = null;
+		if (typeof document !== "undefined" && typeof MutationObserver !== "undefined") {
+			rootObserver = new MutationObserver(updateMobileState);
+			rootObserver.observe(document.documentElement, {
+				attributes: true,
+				attributeFilter: ["class"],
+			});
+		}
+		return () => {
+			if (typeof window !== "undefined") {
+				window.removeEventListener("resize", updateMobileState);
+			}
+			rootObserver?.disconnect();
+		};
 	}, []);
 
 	useEffect(() => {
@@ -199,7 +238,8 @@ export const ClinicalGuidanceHost: React.FC = React.memo(() => {
 	}, [setShortcutsModalOpen, setHelpDrawerOpen, setActiveHelpDrawerTab]);
 
 	const hintsSuppressed = Boolean(
-		activeModal ||
+		isMobileViewport ||
+			activeModal ||
 			primaryModal ||
 			activeDrawer ||
 			isShortcutsModalOpen ||
@@ -213,6 +253,7 @@ export const ClinicalGuidanceHost: React.FC = React.memo(() => {
 		<>
 			<ClinicalGuidanceModal
 				isOpen={isShortcutsModalOpen}
+				isMobileViewport={isMobileViewport}
 				onClose={() => setShortcutsModalOpen(false)}
 				onOpenHelpDrawer={(tab) => {
 					setShortcutsModalOpen(false);

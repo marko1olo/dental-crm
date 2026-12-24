@@ -11,7 +11,6 @@ import {
 } from "../lib/apiResponseHandler";
 import {
 	loadServerUiPreferences as loadServerUiPreferencesFromApi,
-	saveServerUiPreferences,
 	uiPreferencesServerPath,
 } from "../services/uiPreferencesApi";
 import {
@@ -94,7 +93,7 @@ import {
 } from "./types";
 
 export { denteAdminSecretHeaderName } from "../lib/denteRequestHeaders";
-export { saveServerUiPreferences, uiPreferencesServerPath };
+export { uiPreferencesServerPath };
 
 export function onboardingLocalKey(
 	organizationId: string | null | undefined,
