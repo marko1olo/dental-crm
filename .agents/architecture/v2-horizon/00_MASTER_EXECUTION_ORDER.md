@@ -115,23 +115,22 @@ flowchart TD
   L1 --> A --> B1 --> B2 --> B3 --> C
 ```
 
-### Оперативный конвейер (`2026-12-24`, `HEAD = c812cf5b86+`, `DDL 0354`, `Disjoint File Scopes`)
+### Оперативный конвейер (`2026-12-24`, `HEAD = d8b33617fd`, `DDL 0354`, Тихое окно — `0` активных слотов)
 
 > 📦 *Закрытые срезы `09.12–15.12.2026` перенесены 1:1 в [`_archive/README_ARCHIVE.md`](./_archive/README_ARCHIVE.md) §3; полная история Claim-замков `09.12–22.12.2026` — в [`SYSTEMIC_ROT_RATCHET_ARCHIVE.md`](file:///C:/Clinic_MVP/dental-crm/SYSTEMIC_ROT_RATCHET_ARCHIVE.md).*
 
-| Слот | Агент / Статус (`2026-12-24`) | Скоуп | Следующий шаг |
+| Волна / Слот | Статус (`2026-12-24`) | Коммит в `origin/main` | Инструментальный итог |
 |---|---|---|---|
-| 1 | `a0ee9aaa` (`Fixer-08U`, `🔒` финал R3-v3) | UI-примитивы, Chart System 2.0, 60d живые графики (`analytics/*`, `ui/charts/*`, `deepSeeder/*`) | 2nd `flash` критик → `--only` коммит → showcase PNG |
-| 2 | `9d303609` (`Fixer-08T`, `🔒` финал R3) | 4-слойный Онбординг 2.0 + База знаний 2.0 (WebP) + `ContextualScreenHint` без перекрытий | 2nd `flash` критик → `--only` коммит |
-| 3 | `7a515501` (`Fixer-VisualHunter`, `🔒` R2) | `VH-01..VH-20` сквозные UI-дефекты (финансы, планы лечения, визиты, документы) | 2nd `flash` критик → `--only` коммит |
-| 4 | `207cdb11` (`Fixer-DeadRoutes-Batch11`, `🔒` в работе) | 22 мёртвых роута (`85 → <= 63`) СТРОГО 1:1 с живым UI (`0` пустых `*Api.ts`!) + `codebase-memory` 2FP снос сирот | L1 аудит 1:1 UI-таблицы + 2nd `flash` + `--only` коммит |
-| 5 | `a049f038` (`Fixer-AgentHarness-R3`, `✅` сдано `65/65 PASS`) | 2026 `1M` окна (`160k`), KV-cache гистерезис, Tier-2/3 компакция, cached SQL-квота, Modular/Cloptima | Посадка `--only` в `main` → `kill` → слот под `ROT-034` UI-reachability храповик |
-| 6 | `37554a4c` (`Fixer-ROT035-ScheduleDesktopCompactChrome`, `🔒`) | **`ROT-035`**: снос пустой 40px дыры `ScheduleChairHeader` (`justify-between`), компактный `ScheduleChairMultiShiftCard`, 1 Primary CTA (`DemoModeBanner.tsx:269`) | 4-State `2× flash` PNG → `--only` коммит |
+| `ROT-034` (`Wave 0 + 1 + 2A + 2B + 3A + Final Free-11`) | **✅ DONE (все 11 свободных закрыты)** | `6a1c5a7891`, `66c2290547`, `bdf05de99a`, `67666938c9`, `559c8aa2eb`, `2bbb2717e2` | `ZERO_UI_CALLER_API_EXPORTS`: **`181 → 39`** (`only_unmounted_ui_callers: 1 → 0`), `multipleImplementations`: **`289 → 286`**, `2× flash ACCEPT 9.2–9.5/10`; остались 39 `Кат. C` V3/Control-Plane |
+| `AgentHarness-R4B` + `R4C` (`08S §13`) | **✅ DONE** | `e72b5156c0`, `b6d3827372` | 4-слойная прозрачность (`reason_ru`, `step_note`, `stepOutcome`, `CopilotTurnSummaryCard`), `2× flash ACCEPT 9.5–9.6/10` |
+| `08V` LAN Topology + Watchdog + Red-Team | **✅ DONE** | `e135a037b9` | PIN `429`, DHCP auto-rebind, Split-Brain, CMOS `-24ч`, атомарный `DENTETB2`, 8-проверочный Watchdog (`2× flash ACCEPT 9.3/10`, `60/60 PASS`) |
+| `GuardHardener` + `AntiBypass-V2` + `ZeroNewLegacyDebt` | **✅ DONE** | `5d879b5416`, `78fb10df9f`, `d8b33617fd` | 10+ обходов халтурщиков закрыто, `scripts = 205/205`, 4 новых AST-правила обнулены (`0/0/0/0`), `sanitary-baseline` затянут (`floors.tests = 23 119`) |
+| Сквозная чистка фантомов & тихих нулей (`Shared+API`, `Web`, `ClinicalModals`, `Documents`, `Payroll+Settings`) | **✅ DONE (Волна 1)** | `871845e5d9`, `d0c3188423`, `ff577eeb52`, `f447292510`, `79876ebfb9` | `shared+api` `silent-number-zero-fallback = 0`; по монорепо: `phantom-clinical-default 110→62`, `phantom-actor-fallback 539→351`, `silent-number-zero-fallback 308→155` |
+| `W74 / H-75` Api ClinicTimezone & FakeRequisites | **✅ DONE (`apps/api`)** | `fa64f57b34` | `clinicTime: 23 → 0`, `locale_date_missing_timezone: 9 → 0`, 3-поясные полночные 6Г-тесты (`6/6 PASS`) |
 
-**Очередь сразу после посадки волны:**
-1. **`ROT-034` (P1 — Ликвидация 181 потёмкинских `*Api.ts` экспортов, `05C` §6):** добавить машинный храповик `ZERO_UI_CALLER_API_EXPORTS <= 181` в `scripts/check-route-callers.mjs` и `check-staged-safety.mjs` (БАН `+1` новой невызываемой функции в `*Api.ts`!), затем волнами разобрать все `181` экспортов — подключить в живой UI или 2FP-снести!
-2. Добить последние 2 raw `window.location.hash =` в `LostPatientsPanel.tsx:60` / `LostPatientActionsMenu.tsx:80` после посадки `a0ee9aaa`.
-3. Полный прогон 15 DoD-гейтов + предрелизные волны `W78–W80` (`08T`) → `W30/W31`.
+**Очередь следующего такта:**
+1. Добить остаточные фронтовые фантомы (`phantom-clinical-default: 62 → 0`, `silent-number-zero-fallback: 155 → 0`, `phantom-actor-fallback: 351 → 0`) и `W74` `clinicTime` во фронтенде.
+2. Предрелизные волны `W78–W80` (`08T`) → `W30/W31` 70-Screen E2E & 15 DoD.
 
 ### 2.1. Эшелон XVII — «Правда, Целостность и Приёмка» (`W71–W76`, `H-72..H-77`, `0` DDL, добавлен L1 `2026-12-20`)
 
