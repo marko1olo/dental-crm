@@ -1,11 +1,18 @@
 import React, { useState } from "react";
 import { CalendarPlus, FastForward, Printer, Sparkles } from "lucide-react";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
+import type { Appointment } from "@dental/shared";
 import { VisitPlanStageHandoffBanner } from "../VisitPlanStageHandoffBanner";
 import { VisitSecondaryPanelsInner } from "./VisitSecondaryPanelsInner";
 import { executePolishTranscriptAutonomy } from "./visitViewAutonomyActions";
 import { showToast } from "../../GlobalToast";
 import type { VisitActionFooterProps, VisitNoteForm, VisitNoteFormExtended } from "./types";
+import { useAppStore } from "../../../store/appStore";
 import { useVisitStore } from "../../../store/visitStore";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { DenteButton } from "../../ui";
 import {
 	createSmartSequentialAppointment,
@@ -62,6 +69,71 @@ export function buildFastPrintVisitData(
 	};
 }
 
+export async function scheduleNextVisitFromFooterAction(params: {
+	readonly activeAppointment: VisitActionFooterProps["activeAppointment"];
+	readonly dashboard?: VisitActionFooterProps["props"]["dashboard"] | undefined;
+	readonly protocolKey: SmartClinicalProtocolKey;
+	readonly customIntervalDays?: number | undefined;
+}) {
+	const { activeAppointment, dashboard, protocolKey, customIntervalDays } = params;
+	if (!activeAppointment) {
+		return { success: false as const, error: "Active appointment missing" };
+	}
+	const storeState = useAppStore.getState();
+	const activeDashboard = dashboard ?? storeState.dashboard ?? null;
+	const existingAppointments = activeDashboard?.appointments ?? [];
+	const rawTz = activeDashboard?.clinicSettings?.profile?.timezone;
+	const clinicTimezone =
+		typeof rawTz === "string" && isValidIanaTimeZone(rawTz.trim())
+			? rawTz.trim()
+			: DEFAULT_CLINIC_TIMEZONE;
+
+	return createSmartSequentialAppointment({
+		parentAppointment: activeAppointment,
+		protocolKey,
+		existingAppointments,
+		timezone: clinicTimezone,
+		...(customIntervalDays !== undefined ? { customIntervalDays } : {}),
+		onSuccess: (createdAppointment: Appointment) => {
+			const latest = useAppStore.getState();
+			if (latest.dashboard) {
+				const prevList = latest.dashboard.appointments ?? [];
+				const alreadyExists = prevList.some((a) => a.id === createdAppointment.id);
+				if (!alreadyExists) {
+					latest.setDashboard({
+						...latest.dashboard,
+						appointments: [...prevList, createdAppointment],
+					});
+				}
+			}
+			emitClinicEvent("schedule:stage-appointment-booked", {
+				appointmentId: createdAppointment.id,
+				patientId: createdAppointment.patientId,
+				startsAt: createdAppointment.startsAt,
+			});
+			emitClinicEvent("schedule:refresh", {
+				reason: "smart_sequential_visit_created",
+				appointmentId: createdAppointment.id,
+			});
+		},
+		onRollback: (cancelledAppointmentId: string) => {
+			const latest = useAppStore.getState();
+			if (latest.dashboard) {
+				latest.setDashboard({
+					...latest.dashboard,
+					appointments: (latest.dashboard.appointments ?? []).filter(
+						(a) => a.id !== cancelledAppointmentId,
+					),
+				});
+			}
+			emitClinicEvent("schedule:refresh", {
+				reason: "smart_sequential_visit_rollback",
+				appointmentId: cancelledAppointmentId,
+			});
+		},
+	});
+}
+
 export function VisitActionFooter({
 	loadedTreatmentPlan,
 	activeAppointment,
@@ -96,6 +168,18 @@ export function VisitActionFooter({
 		: "general_control";
 
 	const recommendedProtocol = SMART_CLINICAL_PROTOCOLS[recommendedKey];
+
+	const scheduleNextVisitFromFooter = (
+		protocolKey: SmartClinicalProtocolKey,
+		customIntervalDays?: number,
+	) => {
+		void scheduleNextVisitFromFooterAction({
+			activeAppointment,
+			dashboard: props?.dashboard,
+			protocolKey,
+			...(customIntervalDays !== undefined ? { customIntervalDays } : {}),
+		});
+	};
 
 	return (
 		<>
@@ -160,11 +244,7 @@ export function VisitActionFooter({
 									className="whitespace-nowrap"
 									data-testid={`visit-repeat-btn-${preset.id}`}
 									onClick={() => {
-										createSmartSequentialAppointment({
-											parentAppointment: activeAppointment,
-											protocolKey: preset.protocolKey,
-											customIntervalDays: preset.days,
-										});
+										scheduleNextVisitFromFooter(preset.protocolKey, preset.days);
 									}}
 									title={`Запланировать повторный визит через ${preset.days} дн`}
 									leftIcon={<CalendarPlus className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />}
@@ -180,10 +260,7 @@ export function VisitActionFooter({
 							size="sm"
 							data-testid="visit-smart-next-stage-primary-btn"
 							onClick={() => {
-								createSmartSequentialAppointment({
-									parentAppointment: activeAppointment,
-									protocolKey: recommendedKey,
-								});
+								scheduleNextVisitFromFooter(recommendedKey);
 							}}
 							className="whitespace-nowrap"
 							title={`Запланировать «${recommendedProtocol.title}» через ${recommendedProtocol.defaultIntervalDays} дней`}

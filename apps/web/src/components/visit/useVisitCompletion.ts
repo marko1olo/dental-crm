@@ -12,7 +12,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { formatKopecksToRub, generateUuidV7 } from "@dental/shared";
 import {
 	completeClinicalVisitAndAssembleEstimate,
@@ -76,18 +76,24 @@ const isUuid = (val: unknown): val is string =>
 export function useVisitCompletion(options?: UseVisitCompletionOptions): UseVisitCompletionReturn {
 	const [isCompleting, setIsCompleting] = useState<boolean>(false);
 	const [completionResult, setCompletionResult] = useState<ClinicalVisitCompletionResult | null>(null);
+	const inFlightPromiseRef = useRef<Promise<ClinicalVisitCompletionResult> | null>(null);
 
 	const dashboard = useAppStore((s) => s.dashboard);
 	const activeDoctorName = useAppStore((s) => s.activeDoctorName);
 	const activeVisit = useAppStore((s) => s.dashboard?.activeVisit);
 
 	const resetCompletion = useCallback(() => {
+		inFlightPromiseRef.current = null;
 		setCompletionResult(null);
 		setIsCompleting(false);
 	}, []);
 
 	const completeVisit = useCallback(
 		async (overrideInput?: Partial<ClinicalVisitCompletionInput>): Promise<ClinicalVisitCompletionResult> => {
+			if (inFlightPromiseRef.current) {
+				return inFlightPromiseRef.current;
+			}
+			const run = (async (): Promise<ClinicalVisitCompletionResult> => {
 			setIsCompleting(true);
 			try {
 				const candidateVisitId =
@@ -232,7 +238,10 @@ export function useVisitCompletion(options?: UseVisitCompletionOptions): UseVisi
 					isPersistedInDb: boolean;
 				} | null = null;
 
-				if (effectivePatientId && isUuid(effectivePatientId)) {
+				const hasPayableAmount =
+					result.totalNetKop > 0 && result.totalNetRub > 0;
+
+				if (hasPayableAmount && effectivePatientId && isUuid(effectivePatientId)) {
 					try {
 						createdInvoice = await createVisitInvoiceInApi({
 							effectiveVisitId,
@@ -341,8 +350,12 @@ export function useVisitCompletion(options?: UseVisitCompletionOptions): UseVisi
 				options?.onCompleteError?.(error);
 				throw error;
 			} finally {
+				inFlightPromiseRef.current = null;
 				setIsCompleting(false);
 			}
+			})();
+			inFlightPromiseRef.current = run;
+			return run;
 		},
 		[options, activeVisit, activeDoctorName, dashboard],
 	);

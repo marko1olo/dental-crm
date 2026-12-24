@@ -85,9 +85,24 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 		setZoomImage,
 		consumablesReconciliation,
 		handleAddAllUnbilledToBill,
+		canUseChairsidePos,
 	} = state;
 
 	const doctorName = props.doctorName;
+	const hasPayableTotal = effectiveTotalDueRub > 0;
+	const primaryCompleteLabel = isCompleting
+		? "Завершаем приём"
+		: !hasPayableTotal || isVisitPaid
+			? "Завершить приём"
+			: canUseChairsidePos
+				? "Завершить приём и чек"
+				: "Завершить и отправить на кассу";
+	const primaryCompleteTitle =
+		!hasPayableTotal || isVisitPaid
+			? "Завершить приём и закрыть карту"
+			: canUseChairsidePos
+				? "Завершить приём и сформировать чек"
+				: "Завершить приём и передать счёт на ресепшен";
 
 	return (
 		<>
@@ -113,23 +128,23 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 					)
 				}
 				footer={
-					<div className="w-full flex flex-wrap items-center justify-between gap-3 no-print">
-						<DenteButton
-							type="button"
-							variant="secondary"
-							onClick={onClose}
-							className="max-md:min-h-[44px] text-[var(--muted)] hover:text-[var(--ink)] font-bold"
-						>
-							Отмена
-						</DenteButton>
-						<div className="flex flex-wrap items-center gap-3">
+					<div className="w-full flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 sm:gap-3 no-print">
+						<div className="order-2 sm:order-1 flex items-center gap-2 sm:gap-3">
+							<DenteButton
+								type="button"
+								variant="secondary"
+								onClick={onClose}
+								className="max-md:min-h-[44px] max-sm:flex-1 text-[var(--muted)] hover:text-[var(--ink)] font-semibold"
+							>
+								Отмена
+							</DenteButton>
 							{/* Dropup Menu: Документы и справки */}
-							<div className="relative" ref={docsDropupRef}>
+							<div className="relative max-sm:flex-1" ref={docsDropupRef}>
 								<DenteButton
 									type="button"
 									variant="secondary"
 									onClick={() => setIsDocsDropupOpen((prev) => !prev)}
-									className="max-md:min-h-[44px]"
+									className="max-md:min-h-[44px] max-sm:w-full whitespace-nowrap"
 									data-testid="summary-docs-dropup-btn"
 									aria-haspopup="true"
 									aria-expanded={isDocsDropupOpen}
@@ -137,12 +152,13 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 									leftIcon={<FileText className="w-4 h-4 text-[var(--muted)] shrink-0" />}
 									rightIcon={isDocsDropupOpen ? <ChevronUp className="w-4 h-4 shrink-0" /> : <ChevronDown className="w-4 h-4 shrink-0" />}
 								>
-									<span>Документы и справки</span>
+									<span className="sm:hidden">Документы</span>
+									<span className="hidden sm:inline">Документы и справки</span>
 								</DenteButton>
 
 								{isDocsDropupOpen && (
 									<div
-										className="absolute left-0 bottom-full mb-2 z-50 flex flex-col p-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] shadow-2xl min-w-[280px] animate-in fade-in slide-in-from-bottom-2 duration-150"
+										className="absolute right-0 sm:left-0 sm:right-auto bottom-full mb-2 z-50 flex flex-col p-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] shadow-2xl min-w-[260px] max-w-[calc(100vw-32px)] animate-in fade-in slide-in-from-bottom-2 duration-150"
 										data-testid="summary-docs-dropup-menu"
 									>
 										<div className="px-3 py-1.5 text-[11px] font-bold text-[var(--muted)] border-b border-[var(--line)]">
@@ -233,8 +249,8 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 											</DenteButton>
 										) : null}
 
-										{/* Quick Chairside POS inside Dropup */}
-										{!isVisitPaid ? (
+										{/* Quick Chairside POS inside Dropup — строго при наличии прав кассы (8n) и сумме > 0 */}
+										{canUseChairsidePos && !isVisitPaid && hasPayableTotal ? (
 											<DenteButton
 												type="button"
 												variant="ghost"
@@ -250,7 +266,7 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 											>
 												<span>Оплата приёма ({effectiveTotalDueRub.toLocaleString("ru-RU")} ₽)</span>
 											</DenteButton>
-										) : (
+										) : isVisitPaid ? (
 											<div
 												className="flex items-center gap-2 px-3 py-2 text-xs font-bold text-emerald-600 border-t border-[var(--line)]"
 												data-testid="summary-paid-indicator"
@@ -258,11 +274,12 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 												<CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
 												<span>Оплачено ({paidAmountRub || effectiveTotalDueRub} ₽)</span>
 											</div>
-										)}
+										) : null}
 									</div>
 								)}
 							</div>
-
+						</div>
+						<div className="order-1 sm:order-2 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 sm:gap-3">
 							{/* Secondary CTA: Печать медицинской карты */}
 							<DenteButton
 								type="button"
@@ -275,7 +292,7 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 										window.print();
 									}
 								}}
-								className="max-md:min-h-[44px] whitespace-nowrap shrink-0"
+								className="hidden sm:inline-flex whitespace-nowrap shrink-0"
 								data-testid="summary-print-btn"
 								title="Печать медицинской карты приёма"
 								aria-label="Печать медицинской карты приёма"
@@ -284,18 +301,18 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 								<span>Печать медицинской карты</span>
 							</DenteButton>
 
-							{/* Primary CTA: Завершить приём */}
+							{/* Primary CTA: Завершить приём (никогда не disabled по Мандату 8e) */}
 							<DenteButton
 								type="button"
 								variant="primary"
 								onClick={handleCompleteVisitAction}
 								loading={isCompleting}
-								className="max-md:min-h-[44px] min-w-[190px] whitespace-nowrap shrink-0"
+								className="max-sm:w-full max-sm:min-h-[48px] sm:min-w-[190px] whitespace-nowrap shrink-0"
 								data-testid="summary-complete-visit-btn"
-								title="Завершить приём и сформировать чек"
+								title={primaryCompleteTitle}
 								leftIcon={!isCompleting ? <CheckCircle2 className="w-4 h-4 stroke-[2.5] shrink-0" /> : undefined}
 							>
-								<span>{isCompleting ? "Завершаю..." : "Завершить приём и чек"}</span>
+								<span>{primaryCompleteLabel}</span>
 							</DenteButton>
 						</div>
 					</div>
@@ -373,7 +390,7 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 						onOpenMemoModal={() => setIsMemoModalOpen(true)}
 					/>
 
-					{/* Chairside POS Checkout & Quick Payment in Chair */}
+					{/* Chairside POS Checkout & Quick Payment in Chair (8n role-isolated) */}
 					<VisitBillingSummarySection
 						isVisitPaid={isVisitPaid}
 						paidTenderMethod={paidTenderMethod}
@@ -383,6 +400,7 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 						onOpenPaymentModal={handleOpenPaymentModal}
 						consumablesReconciliation={consumablesReconciliation}
 						onAddAllUnbilledToBill={handleAddAllUnbilledToBill}
+						canUseChairsidePos={canUseChairsidePos}
 					/>
 
 					{/* Разделы дневника приёма медицинской карты */}

@@ -3,8 +3,16 @@ import type { VisitDiaryEntry043 } from "../../emr";
 import type { RadiologySnapshotItem } from "../VisitSummaryRadiologyGallery";
 import type { PaymentMethodTab } from "../../cashbox/cashRegisterSplitsData.js";
 import type { ConsumablesReconciliationResult } from "../../odontogram/treatmentEstimatorReconciler";
+import type { ClinicalEstimateItem } from "../clinicalVisitWorkflow";
 
 export type { RadiologySnapshotItem, ConsumablesReconciliationResult };
+
+export interface VisitSummaryCompletePayload {
+	readonly services: readonly ChairsideSummaryServiceItem[];
+	readonly additionalServices: readonly ClinicalEstimateItem[];
+	readonly appendedServices: readonly ChairsideSummaryServiceItem[];
+	readonly totalDueRub: number;
+}
 
 export interface ChairsideSummaryServiceItem {
 	readonly id?: string;
@@ -85,7 +93,8 @@ export interface VisitSummaryModalProps {
 	onApplySynthesizedDiary?: (diary: VisitDiaryEntry043) => void;
 	onOpenProtocolGenerator?: () => void;
 	onScheduleNextVisit?: () => void;
-	onCompleteVisit?: () => void;
+	onCompleteVisit?: (payload?: VisitSummaryCompletePayload) => Promise<void> | void;
+	canUseChairsidePos?: boolean | undefined;
 	services?: readonly ChairsideSummaryServiceItem[];
 	totalDueRub?: number;
 	patientDepositRub?: number;

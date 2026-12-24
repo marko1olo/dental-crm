@@ -12,6 +12,7 @@ export interface VisitBillingSummarySectionProps {
 	onOpenPaymentModal: (method: PaymentMethodTab) => void;
 	consumablesReconciliation?: ConsumablesReconciliationResult | undefined;
 	onAddAllUnbilledToBill?: (() => void) | undefined;
+	canUseChairsidePos?: boolean | undefined;
 }
 
 export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProps> = ({
@@ -23,10 +24,13 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 	onOpenPaymentModal,
 	consumablesReconciliation,
 	onAddAllUnbilledToBill,
+	canUseChairsidePos = true,
 }) => {
 	const displayAmount = isVisitPaid
 		? paidAmountRub || effectiveTotalDueRub
 		: effectiveTotalDueRub;
+	const hasPayableAmount = effectiveTotalDueRub > 0;
+	const showChairsidePaymentControls = canUseChairsidePos && hasPayableAmount;
 
 	const tenderMethodLabel =
 		paidTenderMethod === "sbp_qr"
@@ -41,6 +45,20 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 							? "Сплит-оплата (комбо)"
 							: "Безналичный расчёт";
 
+	const sectionTitle = canUseChairsidePos
+		? hasPayableAmount || isVisitPaid
+			? "Оплата приёма в кресле"
+			: "Стоимость приёма"
+		: "Смета оказанных услуг";
+
+	const sectionSubtitle = isVisitPaid
+		? `Платёж зафиксирован (${tenderMethodLabel})`
+		: !hasPayableAmount
+			? "Бесплатный или гарантийный приём — оплата не требуется"
+			: canUseChairsidePos
+				? "Расчёт сразу после приёма без ожидания на стойке"
+				: "Счёт уйдёт на ресепшен после завершения приёма";
+
 	return (
 		<div
 			className={`p-4 rounded-xl border transition-all ${
@@ -50,7 +68,13 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 			}`}
 			data-testid="chairside-pos-block"
 		>
-			<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--line)]">
+			<div
+				className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+					isVisitPaid || showChairsidePaymentControls || (!isVisitPaid && consumablesReconciliation?.hasUnbilled)
+						? "pb-3 border-b border-[var(--line)]"
+						: ""
+				}`}
+			>
 				<div className="flex items-center gap-3">
 					<div
 						className={`flex items-center justify-center w-10 h-10 rounded-xl shrink-0 ${
@@ -63,7 +87,7 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 					</div>
 					<div>
 						<h4 className="text-sm font-bold text-[var(--ink)] flex items-center gap-2">
-							Оплата приёма в кресле
+							{sectionTitle}
 							{isVisitPaid && (
 								<span
 									className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-600 text-white"
@@ -74,20 +98,20 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 								</span>
 							)}
 						</h4>
-						<p className="text-xs text-[var(--muted)]">
-							{isVisitPaid
-								? `Платёж зафиксирован (${tenderMethodLabel})`
-								: "Мгновенный расчёт без ожидания администратора на стойке"}
-						</p>
+						<p className="text-xs text-[var(--muted)]">{sectionSubtitle}</p>
 					</div>
 				</div>
 
 				<div className="flex items-baseline sm:items-end flex-col">
 					<span className="text-xs text-[var(--muted)] font-medium">
-						{isVisitPaid ? "Оплаченная сумма:" : "Итого к оплате:"}
+						{isVisitPaid
+							? "Оплаченная сумма:"
+							: canUseChairsidePos
+								? "Итого к оплате:"
+								: "Сумма по смете:"}
 					</span>
 					<span
-						className={`text-xl sm:text-2xl font-black ${
+						className={`dente-money text-xl sm:text-2xl font-black ${
 							isVisitPaid ? "text-emerald-600 dark:text-emerald-400" : "text-[var(--ink)]"
 						}`}
 						data-testid="chairside-total-due"
@@ -139,17 +163,19 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 						<CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
 						<span>Оплата приёма принята · Чек сформирован и выдан</span>
 					</div>
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="sm"
-						onClick={() => onOpenPaymentModal(paidTenderMethod)}
-						data-testid="chairside-view-receipt-btn"
-					>
-						Повторный чек / Документы
-					</DenteButton>
+					{canUseChairsidePos && (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={() => onOpenPaymentModal(paidTenderMethod)}
+							data-testid="chairside-view-receipt-btn"
+						>
+							Повторный чек и документы
+						</DenteButton>
+					)}
 				</div>
-			) : (
+			) : showChairsidePaymentControls ? (
 				<div className="mt-3 space-y-2">
 					<div className="flex items-center justify-between text-xs text-[var(--muted)] font-medium">
 						<span>Способ оплаты у кресла:</span>
@@ -159,13 +185,13 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 							</span>
 						)}
 					</div>
-					<div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-						{/* SBP QR */}
+					<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+						{/* SBP QR — Secondary to keep exactly 1 Primary CTA in modal (Mandate 8am) */}
 						<DenteButton
 							type="button"
-							variant="primary"
+							variant="secondary"
 							onClick={() => onOpenPaymentModal("sbp_qr")}
-							className="max-md:min-h-[44px] text-xs font-bold"
+							className="max-md:min-h-[44px] text-xs font-semibold border-[var(--primary)]/40 text-[var(--primary)] whitespace-nowrap"
 							data-testid="chairside-pay-sbp-qr-btn"
 							title="Сформировать QR-код для оплаты через СБП"
 							leftIcon={<QrCode className="w-4 h-4 shrink-0" />}
@@ -178,10 +204,10 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 							type="button"
 							variant="secondary"
 							onClick={() => onOpenPaymentModal("card_terminal")}
-							className="max-md:min-h-[44px] text-xs font-bold"
+							className="max-md:min-h-[44px] text-xs font-semibold whitespace-nowrap"
 							data-testid="chairside-pay-card-btn"
-							title="Оплата банковской картой через POS-терминал"
-							leftIcon={<CreditCard className="w-4 h-4 text-blue-500 shrink-0" />}
+							title="Оплата банковской картой через терминал"
+							leftIcon={<CreditCard className="w-4 h-4 shrink-0" />}
 						>
 							<span>Банковская карта</span>
 						</DenteButton>
@@ -191,10 +217,10 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 							type="button"
 							variant="secondary"
 							onClick={() => onOpenPaymentModal("cash")}
-							className="max-md:min-h-[44px] text-xs font-bold"
+							className="max-md:min-h-[44px] text-xs font-semibold whitespace-nowrap"
 							data-testid="chairside-pay-cash-btn"
 							title="Оплата наличными средствами"
-							leftIcon={<Banknote className="w-4 h-4 text-emerald-600 shrink-0" />}
+							leftIcon={<Banknote className="w-4 h-4 shrink-0" />}
 						>
 							<span>Наличные</span>
 						</DenteButton>
@@ -204,14 +230,14 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 							type="button"
 							variant="secondary"
 							onClick={() => onOpenPaymentModal("family_deposit")}
-							className="max-md:min-h-[44px] text-xs font-bold"
+							className="max-md:min-h-[44px] text-xs font-semibold whitespace-nowrap"
 							data-testid="chairside-pay-deposit-btn"
 							title={
 								effectiveDepositRub > 0
 									? `Списать с депозита пациента (${effectiveDepositRub.toLocaleString("ru-RU")} ₽)`
 									: "Списание с депозита (на балансе 0 ₽)"
 							}
-							leftIcon={<Wallet className="w-4 h-4 text-amber-500 shrink-0" />}
+							leftIcon={<Wallet className="w-4 h-4 shrink-0" />}
 						>
 							<span>
 								{effectiveDepositRub > 0
@@ -225,16 +251,16 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 							type="button"
 							variant="secondary"
 							onClick={() => onOpenPaymentModal("split")}
-							className="max-md:min-h-[44px] bg-teal-500/10 hover:bg-teal-500/20 text-teal-700 dark:text-teal-400 border-teal-500/30 text-xs font-bold col-span-2 sm:col-span-1"
+							className="max-md:min-h-[44px] text-xs font-semibold whitespace-nowrap"
 							data-testid="chairside-pay-split-btn"
 							title="Комбинированная сплит-оплата (несколько способов)"
-							leftIcon={<Layers className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />}
+							leftIcon={<Layers className="w-4 h-4 shrink-0" />}
 						>
 							<span>Сплит (Комбо)</span>
 						</DenteButton>
 					</div>
 				</div>
-			)}
+			) : null}
 		</div>
 	);
 };

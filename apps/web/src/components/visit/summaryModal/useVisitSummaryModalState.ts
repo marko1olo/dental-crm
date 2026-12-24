@@ -1,5 +1,12 @@
 import { useEffect, useState, useMemo, useRef } from "react";
-import { generateUuidV7, rublesToKopecks, shiftCalendarDay, type Appointment } from "@dental/shared";
+import {
+	generateUuidV7,
+	rublesToKopecks,
+	shiftCalendarDay,
+	wallClockToUtcInTimeZone,
+	type Appointment,
+	type StaffRole,
+} from "@dental/shared";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	formatInClinicTz,
@@ -10,10 +17,17 @@ import {
 import type { VisitDiaryEntry043, FdiToothRecord, ToothSurface } from "../../emr";
 import type { PaymentMethodTab } from "../../cashbox/cashRegisterSplitsData.js";
 import { useVisitCompletion, assembleVisitStoreCompletedServices } from "../useVisitCompletion";
-import type { ClinicalEstimateItem } from "../clinicalVisitWorkflow";
+import type { ClinicalEstimateItem, ProcedureCategory } from "../clinicalVisitWorkflow";
 import { createVisitAppointmentApi } from "../../../services/visitApi";
 import { showToast } from "../../GlobalToast";
 import { logger } from "../../../utils/logger";
+import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
+import { isStaffRole } from "../../../utils/clinicProfileUtils";
+import { resolveClinicMode } from "../../../lib/clinicCapabilities";
+import { getFilteredAppViews } from "../../../utils/routeUtils";
+import { useAppStore } from "../../../store/appStore";
+import { useSettingsStore } from "../../../store/settingsStore";
+import { useVisitStore } from "../../../store/visitStore";
 import {
 	formatPatientFullName,
 	resolveChairsideServices,
@@ -32,6 +46,184 @@ import type { ChairsideSummaryServiceItem, VisitSummaryModalProps } from "./type
 import type { AppLogicContextType } from "../../../contexts/AppLogicContext";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
+const VALID_PROCEDURE_CATEGORIES: readonly ProcedureCategory[] = [
+	"anesthesia",
+	"therapy",
+	"endodontics",
+	"surgery",
+	"hygiene",
+	"orthopedics",
+	"diagnostics",
+	"isolation",
+	"other",
+];
+
+function normalizeProcedureCategory(value: unknown): ProcedureCategory {
+	if (typeof value === "string") {
+		const matched = VALID_PROCEDURE_CATEGORIES.find((cat) => cat === value);
+		if (matched) return matched;
+	}
+	return "therapy";
+}
+
+export function mapSummaryServicesToEstimateItems(
+	services: readonly ChairsideSummaryServiceItem[],
+): readonly ClinicalEstimateItem[] {
+	return services.map((s) => {
+		const unitPriceRub = s.priceRub ?? s.unitPriceRub ?? s.price ?? 0;
+		const qty = typeof s.quantity === "number" && Number.isFinite(s.quantity) && s.quantity > 0 ? s.quantity : 1;
+		const lineTotalRub = s.totalRub ?? unitPriceRub * qty;
+		const parsedTooth =
+			s.toothNumber !== undefined && s.toothNumber !== null
+				? Number.parseInt(String(s.toothNumber), 10)
+				: Number.NaN;
+		const safeTooth = Number.isFinite(parsedTooth) && parsedTooth > 0 ? parsedTooth : undefined;
+		const resolvedId = s.id || s.serviceId || generateUuidV7();
+		return {
+			id: resolvedId,
+			code: s.code || s.code804n || "A16.07.002",
+			name: s.name || s.title || "Медицинская услуга",
+			category: normalizeProcedureCategory(s.category),
+			priceRub: unitPriceRub,
+			quantity: qty,
+			totalRub: lineTotalRub,
+			...(safeTooth !== undefined ? { toothNumber: safeTooth } : {}),
+		};
+	});
+}
+
+export function syncAppendedServicesToVisitStore(
+	appendedServices: readonly ChairsideSummaryServiceItem[],
+): void {
+	if (appendedServices.length === 0) return;
+	const visitStoreState = useVisitStore.getState();
+	const existingKeys = new Set(
+		(visitStoreState.completedServices || [])
+			.map((item) => item.serviceId || item.name || item.title)
+			.filter((val): val is string => typeof val === "string" && val.length > 0),
+	);
+	for (const added of appendedServices) {
+		const dedupKey = added.serviceId || added.id || added.name || added.title || "";
+		if (dedupKey && existingKeys.has(dedupKey)) continue;
+		const priceRub = added.priceRub ?? added.unitPriceRub ?? added.price ?? 0;
+		const qty = typeof added.quantity === "number" && added.quantity > 0 ? added.quantity : 1;
+		const parsedTooth =
+			added.toothNumber !== undefined && added.toothNumber !== null
+				? Number.parseInt(String(added.toothNumber), 10)
+				: Number.NaN;
+		visitStoreState.addCompletedService({
+			serviceId: added.serviceId || added.id || generateUuidV7(),
+			code: added.code || added.code804n || "A16.07.002",
+			serviceCode: added.code || added.code804n || "A16.07.002",
+			name: added.name || added.title || "Медицинская услуга",
+			title: added.title || added.name || "Медицинская услуга",
+			price: priceRub,
+			priceRub,
+			priceKopecks: rublesToKopecks(priceRub),
+			amountKopecks: rublesToKopecks(added.totalRub ?? priceRub * qty),
+			quantity: qty,
+			...(Number.isFinite(parsedTooth) && parsedTooth > 0 ? { toothNumber: parsedTooth } : {}),
+		});
+		if (dedupKey) existingKeys.add(dedupKey);
+	}
+}
+
+export function buildNextStageAppointmentDraft(params: {
+	readonly patientId?: string | undefined;
+	readonly diagnosisIcd10?: string | undefined;
+	readonly appLogic?: AppLogicContextType | Partial<AppLogicContextType> | null | undefined;
+}): Appointment {
+	const { patientId, diagnosisIcd10, appLogic } = params;
+	const tzRaw = appLogic?.dashboard?.clinicSettings?.profile?.timezone;
+	const tz = typeof tzRaw === "string" && isValidIanaTimeZone(tzRaw.trim()) ? tzRaw.trim() : DEFAULT_CLINIC_TIMEZONE;
+	const targetDateYmd = shiftCalendarDay(getClinicTodayYmd(tz), 5);
+	const d =
+		wallClockToUtcInTimeZone(targetDateYmd, 10, 0, tz) ??
+		new Date(getClinicDayBoundsUtc(targetDateYmd, tz).startUtc.getTime() + 10 * 3_600_000);
+
+	const dashboardRaw: unknown = appLogic?.dashboard;
+	const dashboardRec = isPlainRecord(dashboardRaw) ? dashboardRaw : undefined;
+	const activeVisitRaw: unknown = appLogic?.dashboard?.activeVisit;
+	const activeVisitRec = isPlainRecord(activeVisitRaw) ? activeVisitRaw : undefined;
+	const activeAppointmentRaw: unknown = appLogic?.activeAppointment;
+	const activeAppointmentRec = isPlainRecord(activeAppointmentRaw)
+		? activeAppointmentRaw
+		: isPlainRecord(dashboardRec?.activeAppointment)
+			? dashboardRec.activeAppointment
+			: undefined;
+	const activeDoctorRaw: unknown = appLogic?.activeDoctor;
+	const activeDoctorRec = isPlainRecord(activeDoctorRaw)
+		? activeDoctorRaw
+		: isPlainRecord(dashboardRec?.activeDoctor)
+			? dashboardRec.activeDoctor
+			: undefined;
+	const activeChairRaw: unknown = appLogic?.activeChair;
+	const activeChairRec = isPlainRecord(activeChairRaw) ? activeChairRaw : undefined;
+	const dashboardOrgRec = isPlainRecord(dashboardRec?.organization)
+		? dashboardRec.organization
+		: undefined;
+
+	const rawStaff = appLogic?.dashboard?.clinicSettings?.staff;
+	const firstActiveDoctor = Array.isArray(rawStaff)
+		? rawStaff
+				.filter(isPlainRecord)
+				.find(
+					(s) =>
+						s.active === true &&
+						(s.role === "doctor" || s.role === "owner") &&
+						typeof s.id === "string" &&
+						s.id.trim().length > 0,
+				)
+		: undefined;
+	const fallbackDoctorId = readOptionalStringProp(firstActiveDoctor, "id") || "";
+
+	const rawChairs = appLogic?.dashboard?.clinicSettings?.chairs;
+	const firstActiveChair = Array.isArray(rawChairs)
+		? rawChairs
+				.filter(isPlainRecord)
+				.find(
+					(c) =>
+						c.active === true &&
+						typeof c.id === "string" &&
+						c.id.trim().length > 0,
+				)
+		: undefined;
+	const fallbackChairId = readOptionalStringProp(firstActiveChair, "id") || "";
+
+	const resolvedOrganizationId =
+		readOptionalStringProp(activeVisitRec, "organizationId") ||
+		readOptionalStringProp(appLogic?.dashboard?.clinicSettings?.profile, "organizationId") ||
+		readOptionalStringProp(dashboardOrgRec, "id") ||
+		"";
+
+	const resolvedDoctorUserId =
+		readOptionalStringProp(activeVisitRec, "doctorId") ||
+		readOptionalStringProp(activeVisitRec, "doctorUserId") ||
+		readOptionalStringProp(activeAppointmentRec, "doctorUserId") ||
+		readOptionalStringProp(activeDoctorRec, "id") ||
+		fallbackDoctorId;
+
+	const resolvedChairId =
+		readOptionalStringProp(activeAppointmentRec, "chairId") ||
+		readOptionalStringProp(activeVisitRec, "chairId") ||
+		readOptionalStringProp(activeChairRec, "id") ||
+		fallbackChairId;
+
+	return {
+		id: `new-stage-${Date.now()}`,
+		organizationId: resolvedOrganizationId,
+		patientId: patientId || "",
+		doctorUserId: resolvedDoctorUserId,
+		assistantUserId: null,
+		chairId: resolvedChairId,
+		startsAt: d.toISOString(),
+		endsAt: new Date(d.getTime() + 45 * 60 * 1000).toISOString(),
+		status: "planned",
+		reason: `Следующий этап лечения: ${diagnosisIcd10 || "Стоматологический приём"}`,
+		comment: `Назначено из сводки визита от ${formatInClinicTz(new Date(), tz, "DD.MM.YYYY")}`,
+	};
+}
+
 export function useVisitSummaryModalState(
 	props: VisitSummaryModalProps,
 	appLogic?: AppLogicContextType | Partial<AppLogicContextType> | null | undefined,
@@ -46,6 +238,7 @@ export function useVisitSummaryModalState(
 		teethData = [],
 		onScheduleNextVisit,
 		onCompleteVisit,
+		canUseChairsidePos: canUseChairsidePosProp,
 		services: servicesProp,
 		totalDueRub: totalDueRubProp,
 		patientDepositRub: patientDepositRubProp,
@@ -54,6 +247,30 @@ export function useVisitSummaryModalState(
 		defaultDocsDropupOpen,
 		onPaymentSuccess,
 	} = props;
+
+	const storeWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
+	const storeDashboardMode = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.mode);
+	const storeClinicMode = useSettingsStore((s) => s.clinicMode);
+
+	const effectiveWorkspaceRole: StaffRole =
+		(appLogic && "selectedWorkspaceRole" in appLogic && isStaffRole(appLogic.selectedWorkspaceRole)
+			? appLogic.selectedWorkspaceRole
+			: undefined) ?? storeWorkspaceRole;
+
+	const effectiveClinicMode =
+		resolveClinicMode(appLogic?.dashboard?.clinicSettings?.profile?.mode) ??
+		resolveClinicMode(storeDashboardMode) ??
+		storeClinicMode;
+
+	// Mandate 8n: non-solo doctor in multi-chair/network clinic has 0px POS/cashbox controls.
+	const canUseChairsidePos =
+		typeof canUseChairsidePosProp === "boolean"
+			? canUseChairsidePosProp
+			: getFilteredAppViews(effectiveWorkspaceRole, {
+					clinicMode: effectiveClinicMode,
+				}).includes("finance");
+
+	const inFlightCompleteRef = useRef<Promise<void> | null>(null);
 
 	const [isNextStageModalOpen, setIsNextStageModalOpen] = useState(false);
 	const [nextVisitDraft, setNextVisitDraft] = useState<Appointment | null>(null);
@@ -289,25 +506,11 @@ export function useVisitSummaryModalState(
 			onClose();
 			onScheduleNextVisit();
 		} else {
-			const tzRaw = appLogic?.dashboard?.clinicSettings?.profile?.timezone;
-			const tz = typeof tzRaw === "string" && isValidIanaTimeZone(tzRaw.trim()) ? tzRaw.trim() : DEFAULT_CLINIC_TIMEZONE;
-			const targetDateYmd = shiftCalendarDay(getClinicTodayYmd(tz), 5);
-			const d = new Date(getClinicDayBoundsUtc(targetDateYmd, tz).startUtc.getTime() + 10 * 3_600_000);
-			const draft: Appointment = {
-				id: `new-stage-${Date.now()}`,
-				organizationId: appLogic?.dashboard?.activeVisit?.organizationId || "org-1",
-				patientId: patient?.id || "",
-				doctorUserId: ((appLogic?.dashboard?.clinicSettings?.staff || []) as Array<{ active?: boolean; role?: string; id?: string }>).find(
-					(s) => s.active && (s.role === "doctor" || s.role === "owner"),
-				)?.id || "",
-				assistantUserId: null,
-				chairId: ((appLogic?.dashboard?.clinicSettings?.chairs || []) as Array<{ active?: boolean; id?: string }>).find((c) => c.active)?.id || "",
-				startsAt: d.toISOString(),
-				endsAt: new Date(d.getTime() + 45 * 60 * 1000).toISOString(),
-				status: "planned",
-				reason: `Следующий этап лечения: ${diary.diagnosisIcd10 || "Стоматологический приём"}`,
-				comment: `Назначено из сводки визита от ${formatInClinicTz(new Date(), tz, "DD.MM.YYYY")}`,
-			};
+			const draft = buildNextStageAppointmentDraft({
+				patientId: patient?.id,
+				diagnosisIcd10: diary.diagnosisIcd10,
+				appLogic,
+			});
 			setNextVisitDraft(draft);
 			setIsNextStageModalOpen(true);
 		}
@@ -376,36 +579,40 @@ export function useVisitSummaryModalState(
 	};
 
 	const handleCompleteVisitAction = async () => {
-		try {
-			if (onCompleteVisit) {
-				await onCompleteVisit();
-			} else {
-				const mappedAdditionalServices: readonly ClinicalEstimateItem[] = effectiveChairsideServices.map((s) => ({
-					id: s.id || s.serviceId || "proc-1",
-					procedureId: s.id || s.serviceId || "proc-1",
-					code: s.code || "A16.07.002",
-					code804n: s.code || "A16.07.002",
-					name: s.name || s.title || "Медицинская услуга",
-					category: (s.category || "therapy") as ClinicalEstimateItem["category"],
-					priceRub: s.priceRub ?? s.unitPriceRub ?? 0,
-					priceKopecks: rublesToKopecks(s.priceRub ?? s.unitPriceRub ?? 0),
-					quantity: s.quantity || 1,
-					discountPercent: 0,
-					totalRub: s.totalRub ?? ((s.priceRub ?? s.unitPriceRub ?? 0) * (s.quantity || 1)),
-					totalKopecks: rublesToKopecks(s.totalRub ?? ((s.priceRub ?? s.unitPriceRub ?? 0) * (s.quantity || 1))),
-					durationMinutes: 30,
-					warrantyMonths: 12,
-					lifetimeMonths: 24,
-					...(s.toothNumber !== undefined ? { toothNumber: Number(s.toothNumber) || undefined } : {}),
-				}));
-				await completeVisit({
-					additionalServices: mappedAdditionalServices,
-				});
-			}
-			onClose();
-		} catch (err) {
-			logger.error("[VisitSummaryModal] Ошибка завершения приёма:", err);
+		if (inFlightCompleteRef.current) {
+			return inFlightCompleteRef.current;
 		}
+		const run = (async () => {
+			try {
+				const mappedAdditionalServices = mapSummaryServicesToEstimateItems(effectiveChairsideServices);
+
+				if (onCompleteVisit) {
+					syncAppendedServicesToVisitStore(appendedServices);
+					await onCompleteVisit({
+						services: effectiveChairsideServices,
+						additionalServices: mappedAdditionalServices,
+						appendedServices,
+						totalDueRub: effectiveTotalDueRub,
+					});
+				} else {
+					await completeVisit({
+						additionalServices: mappedAdditionalServices,
+					});
+				}
+				onClose();
+			} catch (err) {
+				logger.error("[VisitSummaryModal] Ошибка завершения приёма:", err);
+				showToast(
+					"Не удалось завершить приём. Проверьте связь и попробуйте ещё раз.",
+					"error",
+					5000,
+				);
+			} finally {
+				inFlightCompleteRef.current = null;
+			}
+		})();
+		inFlightCompleteRef.current = run;
+		return run;
 	};
 
 	return {
@@ -451,6 +658,7 @@ export function useVisitSummaryModalState(
 		handleAddAllUnbilledToBill,
 		appendedServices,
 		effectiveChairsideServices,
+		canUseChairsidePos,
 	};
 }
 

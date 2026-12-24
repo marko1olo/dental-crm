@@ -21,9 +21,12 @@ import {
   formatDateKeyInTimeZone,
   resolveValidIanaTimeZone,
   shiftCalendarDay,
+  wallClockToUtcInTimeZone,
   type Appointment,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
+import { toDateTimeLocalValue } from "../../utils/dateTimeUtils";
 import {
   createNextStageScheduleAppointment,
   ScheduleSlotConflictError,
@@ -103,6 +106,24 @@ export interface SmartNextStageSlotResult {
   intervalDaysUsed: number;
 }
 
+function buildSlotUtcIsoPair(
+  dateKey: string,
+  startMinutes: number,
+  durationMinutes: number,
+  timeZone: string,
+): { startsAtIso: string; endsAtIso: string } {
+  const startHours = Math.floor(startMinutes / 60);
+  const startMins = startMinutes % 60;
+  const startUtc =
+    wallClockToUtcInTimeZone(dateKey, startHours, startMins, timeZone) ??
+    new Date(`${dateKey}T${formatMinutesToTime(startMinutes)}:00.000Z`);
+  const endUtc = new Date(startUtc.getTime() + durationMinutes * 60_000);
+  return {
+    startsAtIso: startUtc.toISOString(),
+    endsAtIso: endUtc.toISOString(),
+  };
+}
+
 /**
  * O(1) поиск идеального свободного квантованного слота для следующего этапа.
  * Учитывает занятость кресла, врача и пациента, сдвигает время при коллизии.
@@ -130,25 +151,18 @@ export function findSmartNextStageSlot(options: {
     timezone,
   } = options;
 
-  const resolvedTz = timezone
-    ? resolveValidIanaTimeZone(timezone, "Europe/Moscow")
-    : undefined;
+  const effectiveTz = resolveValidIanaTimeZone(timezone, DEFAULT_CLINIC_TIMEZONE);
   const originDate = typeof baseDate === "string" ? new Date(baseDate) : new Date(baseDate.getTime());
-  const originParts = extractWallTimePartsInTimeZone(
-    originDate,
-    resolvedTz ?? "UTC",
-  );
+  const originParts = extractWallTimePartsInTimeZone(originDate, effectiveTz);
   const originDateKey =
     originParts?.dateKey ??
-    formatDateKeyInTimeZone(originDate, resolvedTz ?? "UTC");
+    formatDateKeyInTimeZone(originDate, effectiveTz);
   const intervalDays = customIntervalDays ?? protocol.defaultIntervalDays;
 
-  // Исходное предпочтительное время (например время текущего приёма)
+  // Исходное предпочтительное время (например время текущего приёма в поясе клиники)
   let initialTime = preferredTime;
   if (!initialTime) {
-    if (typeof baseDate === "string" && baseDate.includes("T") && !resolvedTz) {
-      initialTime = baseDate.slice(11, 16);
-    } else if (originParts) {
+    if (originParts) {
       initialTime = originParts.hm;
     } else {
       initialTime = "10:00";
@@ -181,15 +195,17 @@ export function findSmartNextStageSlot(options: {
       continue;
     }
 
-    // Фильтруем записи только на целевую дату для индекса
+    // Фильтруем записи на целевую дату в часовом поясе клиники (без UTC-среза!)
     const dayAppointments = existingAppointments.filter((a) => {
       if (!a.startsAt) return false;
-      return a.startsAt.startsWith(dateKey);
+      return formatDateKeyInTimeZone(a.startsAt, effectiveTz) === dateKey;
     });
 
     const index = new ScheduleQuantumCollisionIndex({
       dateKey,
       appointments: dayAppointments,
+      timezone: effectiveTz,
+      toDateTimeLocalValue: (iso, tz) => toDateTimeLocalValue(iso, tz ?? effectiveTz),
     });
 
     // 1. Проверяем предпочтительное время
@@ -206,12 +222,18 @@ export function findSmartNextStageSlot(options: {
       const endMin = startMin + duration;
       const startStr = formatMinutesToTime(startMin);
       const endStr = formatMinutesToTime(endMin);
+      const { startsAtIso, endsAtIso } = buildSlotUtcIsoPair(
+        dateKey,
+        startMin,
+        duration,
+        effectiveTz,
+      );
       return {
         targetDate: dateKey,
         startTime: startStr,
         endTime: endStr,
-        startsAtIso: `${dateKey}T${startStr}:00.000Z`,
-        endsAtIso: `${dateKey}T${endStr}:00.000Z`,
+        startsAtIso,
+        endsAtIso,
         isAlternativeTime: delta !== 0,
         intervalDaysUsed: candidateDays,
       };
@@ -228,13 +250,20 @@ export function findSmartNextStageSlot(options: {
 
     if (nearest) {
       const sHour = nearest.timeDisplay;
-      const eHour = formatMinutesToTime(parseTimeToMinutes(sHour) + duration);
+      const sMin = parseTimeToMinutes(sHour);
+      const eHour = formatMinutesToTime(sMin + duration);
+      const { startsAtIso, endsAtIso } = buildSlotUtcIsoPair(
+        dateKey,
+        sMin,
+        duration,
+        effectiveTz,
+      );
       return {
         targetDate: dateKey,
         startTime: sHour,
         endTime: eHour,
-        startsAtIso: nearest.startsAt,
-        endsAtIso: nearest.endsAt,
+        startsAtIso,
+        endsAtIso,
         isAlternativeTime: true,
         intervalDaysUsed: candidateDays,
       };
@@ -247,13 +276,19 @@ export function findSmartNextStageSlot(options: {
   const endMin = startMin + duration;
   const startStr = formatMinutesToTime(startMin);
   const endStr = formatMinutesToTime(endMin);
+  const { startsAtIso, endsAtIso } = buildSlotUtcIsoPair(
+    fallbackDateKey,
+    startMin,
+    duration,
+    effectiveTz,
+  );
 
   return {
     targetDate: fallbackDateKey,
     startTime: startStr,
     endTime: endStr,
-    startsAtIso: `${fallbackDateKey}T${startStr}:00.000Z`,
-    endsAtIso: `${fallbackDateKey}T${endStr}:00.000Z`,
+    startsAtIso,
+    endsAtIso,
     isAlternativeTime: false,
     intervalDaysUsed: intervalDays,
   };
@@ -275,6 +310,7 @@ export interface CreateSmartSequentialAppointmentParams {
   protocolKey: SmartClinicalProtocolKey;
   existingAppointments?: readonly Appointment[];
   customIntervalDays?: number;
+  timezone?: string | null | undefined;
   onSuccess?: ((createdAppointment: Appointment) => void) | undefined;
   onRollback?: (cancelledAppointmentId: string) => void;
   apiUrlPrefix?: string;
@@ -292,6 +328,7 @@ export async function createSmartSequentialAppointment(
     protocolKey,
     existingAppointments = [],
     customIntervalDays,
+    timezone,
     onSuccess,
     onRollback,
     apiUrlPrefix = "",
@@ -310,6 +347,7 @@ export async function createSmartSequentialAppointment(
 
   // Вычисляем оптимальный квантованный слот
   const baseDate = parentAppointment.startsAt || new Date().toISOString();
+  const effectiveTz = resolveValidIanaTimeZone(timezone, DEFAULT_CLINIC_TIMEZONE);
   const slot = findSmartNextStageSlot({
     baseDate,
     protocol,
@@ -317,6 +355,7 @@ export async function createSmartSequentialAppointment(
     chairId: parentAppointment.chairId ?? null,
     doctorUserId: parentAppointment.doctorUserId ?? null,
     patientId: parentAppointment.patientId,
+    timezone: effectiveTz,
     ...(customIntervalDays !== undefined ? { customIntervalDays } : {}),
   });
 
@@ -428,7 +467,7 @@ export async function createSmartSequentialAppointment(
 
     onSuccess?.(created);
     const dateFormatted = formatRuDate(slot.targetDate);
-    const toastText = `Визит на 2-й этап («${protocol.shortLabel}») создан на ${dateFormatted} в ${slot.startTime}`;
+    const toastText = `Записано («${protocol.shortLabel}») на ${dateFormatted} в ${slot.startTime}`;
 
     showRollbackToast(
       toastText,

@@ -59,13 +59,27 @@ export const GridAppointmentClinicalActions: React.FC<Props> = ({
 			toothNumber: a.toothNumber ?? null,
 		});
 		const allAppts = dashboard?.appointments || [];
-		createSmartSequentialAppointment({
+		const clinicTimezone = dashboard?.clinicSettings?.profile?.timezone ?? null;
+		void createSmartSequentialAppointment({
 			parentAppointment: {
 				...a,
 				patientId: a.patientId,
 			},
 			protocolKey: recKey,
 			existingAppointments: allAppts,
+			timezone: clinicTimezone,
+			onSuccess: (createdAppointment) => {
+				const latest = useAppStore.getState();
+				if (latest.dashboard) {
+					const prevList = latest.dashboard.appointments ?? [];
+					if (!prevList.some((item) => item.id === createdAppointment.id)) {
+						latest.setDashboard({
+							...latest.dashboard,
+							appointments: [...prevList, createdAppointment],
+						});
+					}
+				}
+			},
 		});
 	};
 

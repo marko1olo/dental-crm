@@ -14,10 +14,8 @@
  * НИКОГДА не блокируют врача и не прерывают завершение приёма (Soft Mode).
  */
 
-import {
-	denteClinicalMutationHeaders,
-	denteClinicalReadHeaders,
-} from "../../../lib/denteRequestHeaders";
+import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { logger } from "../../../utils/logger";
 import { fetchWithHandling } from "../../../utils/networkUtils";
 import { useOfflineStore } from "../../../store/offlineStore";
@@ -48,6 +46,7 @@ import {
 	lockDiaryEntryApi,
 } from "../../../services/emrApi";
 import { completeVisitWorkOrderApi } from "../../../services/visitApi";
+import { fetchPatientTreatmentPlansListApi } from "../../../services/treatmentPlansApi";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export interface CompletedPlanItemReference {
@@ -412,6 +411,162 @@ export async function executeDiaryLockUponVisitCompletion(
 	}
 }
 
+interface TreatmentPlanItemCandidate {
+	readonly id: string;
+	readonly toothNumber?: number | null | undefined;
+	readonly priceId?: string | null | undefined;
+	readonly code?: string | null | undefined;
+	readonly name?: string | null | undefined;
+	readonly title?: string | null | undefined;
+	readonly isCompleted?: boolean | undefined;
+	readonly status?: string | null | undefined;
+}
+
+interface TreatmentPlanRecord {
+	readonly id: string;
+	readonly planNumber?: string | null | undefined;
+	readonly title?: string | null | undefined;
+	readonly name?: string | null | undefined;
+	readonly status?: string | null | undefined;
+	readonly items?: readonly TreatmentPlanItemCandidate[] | undefined;
+}
+
+function parseToothNumberCandidate(value: unknown): number | null {
+	if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+		return Math.trunc(value);
+	}
+	if (typeof value === "string" && value.trim()) {
+		const parsed = Number.parseInt(value.trim(), 10);
+		if (Number.isFinite(parsed) && parsed > 0) return parsed;
+	}
+	return null;
+}
+
+function parseTreatmentPlanItemCandidate(entry: unknown): TreatmentPlanItemCandidate | null {
+	if (!isPlainRecord(entry)) return null;
+	const id = typeof entry.id === "string" && entry.id.trim() ? entry.id.trim() : "";
+	const toothNumber = parseToothNumberCandidate(entry.toothNumber ?? entry.toothCode);
+	const priceId = typeof entry.priceId === "string" ? entry.priceId : null;
+	const code = typeof entry.code === "string"
+		? entry.code
+		: typeof entry.serviceCode === "string"
+			? entry.serviceCode
+			: null;
+	const name = typeof entry.name === "string" ? entry.name : null;
+	const title = typeof entry.title === "string" ? entry.title : null;
+	const status = typeof entry.status === "string" ? entry.status : null;
+	const isCompleted =
+		typeof entry.isCompleted === "boolean"
+			? entry.isCompleted
+			: status?.toLowerCase() === "completed";
+	if (!id && toothNumber === null && !priceId && !code && !name && !title) {
+		return null;
+	}
+	return {
+		id,
+		toothNumber,
+		priceId,
+		code,
+		name,
+		title,
+		isCompleted,
+		status,
+	};
+}
+
+function parseTreatmentPlanRecord(entry: unknown): TreatmentPlanRecord | null {
+	if (!isPlainRecord(entry)) return null;
+	if (typeof entry.id !== "string" || !entry.id.trim()) return null;
+	const rawItems = Array.isArray(entry.items) ? entry.items : [];
+	const parsedItems: TreatmentPlanItemCandidate[] = [];
+	for (const rawItem of rawItems) {
+		const parsed = parseTreatmentPlanItemCandidate(rawItem);
+		if (parsed) parsedItems.push(parsed);
+	}
+	return {
+		id: entry.id.trim(),
+		planNumber: typeof entry.planNumber === "string" ? entry.planNumber : null,
+		title: typeof entry.title === "string" ? entry.title : null,
+		name: typeof entry.name === "string" ? entry.name : null,
+		status: typeof entry.status === "string" ? entry.status : null,
+		...(parsedItems.length > 0 ? { items: parsedItems } : {}),
+	};
+}
+
+export function extractTreatmentPlansFromPayload(raw: unknown): TreatmentPlanRecord[] {
+	const unwrapped = unwrapApiEnvelope(raw);
+	let candidates: readonly unknown[] = [];
+	if (isPlainRecord(unwrapped) && Array.isArray(unwrapped.plans)) {
+		candidates = unwrapped.plans;
+	} else if (Array.isArray(unwrapped)) {
+		candidates = unwrapped;
+	} else if (isPlainRecord(raw) && Array.isArray(raw.plans)) {
+		candidates = raw.plans;
+	} else if (Array.isArray(raw)) {
+		candidates = raw;
+	}
+	const result: TreatmentPlanRecord[] = [];
+	for (const candidate of candidates) {
+		const parsed = parseTreatmentPlanRecord(candidate);
+		if (parsed) result.push(parsed);
+	}
+	return result;
+}
+
+function scorePlanRelevanceForVisit(
+	plan: TreatmentPlanRecord,
+	planItemIds: readonly string[],
+	renderedServices: readonly {
+		readonly code?: string | undefined;
+		readonly name?: string | undefined;
+		readonly toothNumber?: number | string | null | undefined;
+	}[],
+): number {
+	const items = plan.items ?? [];
+	if (items.length === 0) return 0;
+
+	let score = 0;
+	const idSet = new Set(planItemIds.map((id) => id.toLowerCase()));
+	for (const item of items) {
+		if (item.id && idSet.has(item.id.toLowerCase())) {
+			score += item.isCompleted ? 50 : 120;
+		}
+	}
+
+	for (const srv of renderedServices) {
+		const srvTooth = parseToothNumberCandidate(srv.toothNumber);
+		const srvCode = (srv.code ?? "").trim().toLowerCase();
+		const srvName = (srv.name ?? "").trim().toLowerCase();
+
+		for (const item of items) {
+			if (item.isCompleted) continue;
+			const itemTooth = item.toothNumber ?? null;
+			const itemCode = `${item.code ?? ""} ${item.priceId ?? ""}`.trim().toLowerCase();
+			const itemTitle = (item.name || item.title || item.priceId || "").trim().toLowerCase();
+
+			const toothMatches = srvTooth !== null && itemTooth !== null && srvTooth === itemTooth;
+			const toothConflict = srvTooth !== null && itemTooth !== null && srvTooth !== itemTooth;
+			if (toothConflict) continue;
+
+			const codeMatches = Boolean(srvCode) && itemCode.includes(srvCode);
+			const nameMatches =
+				Boolean(srvName) &&
+				Boolean(itemTitle) &&
+				(itemTitle.includes(srvName) || srvName.includes(itemTitle));
+
+			if (toothMatches && (codeMatches || nameMatches)) {
+				score += 20;
+			} else if (toothMatches) {
+				score += 8;
+			} else if (codeMatches || nameMatches) {
+				score += 5;
+			}
+		}
+	}
+
+	return score;
+}
+
 /**
  * 4. Закрытие выполненных позиций плана лечения (Closed Loop)
  */
@@ -421,10 +576,18 @@ export async function executeTreatmentPlanItemCompletion(
 	if (!isUuid(ctx.effectivePatientId)) return;
 
 	try {
+		const explicitPlanIdFromItems = (ctx.effectiveCompletedPlan || [])
+			.map((item) => {
+				const candidate = item.treatmentPlanId ?? item.planId;
+				return typeof candidate === "string" && isUuid(candidate) ? candidate : null;
+			})
+			.find((id): id is string => Boolean(id));
+
 		let targetPlanId =
 			ctx.targetPlanId ||
 			ctx.activeVisit?.treatmentPlanId ||
 			ctx.dashboard?.activeAppointment?.treatmentPlanId ||
+			explicitPlanIdFromItems ||
 			null;
 
 		const effectiveStage =
@@ -434,66 +597,75 @@ export async function executeTreatmentPlanItemCompletion(
 					ctx.dashboard?.activeAppointment?.stageNumber ??
 					undefined;
 
+		const planItemIds = (ctx.effectiveCompletedPlan || [])
+			.map((x) => String(x.id || x.itemId || ""))
+			.filter(Boolean);
+
 		if (!targetPlanId || !isUuid(targetPlanId)) {
-			const plansRes = await fetchWithHandling(
-				`/api/patients/${ctx.effectivePatientId}/treatment-plans`,
-				{
-					method: "GET",
-					headers: denteClinicalReadHeaders(),
-				},
-			).catch((plansErr) => {
+			let rawPlansPayload: unknown = null;
+			try {
+				rawPlansPayload = await fetchPatientTreatmentPlansListApi(
+					ctx.effectivePatientId,
+				);
+			} catch (plansErr) {
 				logger.warn(
 					"[visitCompletionPipeline] Не удалось загрузить планы лечения пациента:",
 					plansErr,
 				);
-				return null;
-			});
-
-			interface TreatmentPlanRecord {
-				id: string;
-				planNumber?: string | null | undefined;
-				title?: string | null | undefined;
-				status?: string | null | undefined;
+				rawPlansPayload = null;
 			}
 
-			let planList: TreatmentPlanRecord[] = [];
-			if (plansRes && typeof plansRes === "object") {
-				if ("plans" in plansRes && Array.isArray((plansRes as { plans: unknown }).plans)) {
-					planList = (plansRes as { plans: TreatmentPlanRecord[] }).plans;
-				} else if (Array.isArray(plansRes)) {
-					planList = plansRes as TreatmentPlanRecord[];
-				}
-			}
+			const planList = extractTreatmentPlansFromPayload(rawPlansPayload);
 
 			if (planList.length > 0) {
 				if (targetPlanId) {
+					const targetLower = String(targetPlanId).toLowerCase();
 					const matched = planList.find(
 						(p) =>
 							p.id === targetPlanId ||
-							String(p.planNumber || "").toLowerCase() ===
-								String(targetPlanId).toLowerCase() ||
-							String(p.title || "")
+							String(p.planNumber || "").toLowerCase() === targetLower ||
+							String(p.title || p.name || "")
 								.toLowerCase()
-								.includes(String(targetPlanId).toLowerCase()),
+								.includes(targetLower),
 					);
 					if (matched?.id) targetPlanId = matched.id;
 				}
 				if (!targetPlanId || !isUuid(targetPlanId)) {
-					const activePlan =
-						planList.find(
-							(p) => p.status === "Active" || p.status === "Approved",
-						) ||
-						planList.find((p) => p.status === "Draft") ||
-						planList[0];
-					if (activePlan?.id) targetPlanId = activePlan.id;
+					const activePlans = planList.filter((p) => {
+						const st = (p.status ?? "").toLowerCase();
+						return st === "active" || st === "approved";
+					});
+					const draftPlans = planList.filter(
+						(p) => (p.status ?? "").toLowerCase() === "draft",
+					);
+					const candidatePool =
+						activePlans.length > 0
+							? activePlans
+							: draftPlans.length > 0
+								? draftPlans
+								: planList;
+
+					let selectedPlan = candidatePool[0];
+					if (candidatePool.length > 1) {
+						let bestScore = -1;
+						for (const candidate of candidatePool) {
+							const score = scorePlanRelevanceForVisit(
+								candidate,
+								planItemIds,
+								ctx.result.items,
+							);
+							if (score > bestScore) {
+								bestScore = score;
+								selectedPlan = candidate;
+							}
+						}
+					}
+					if (selectedPlan?.id) targetPlanId = selectedPlan.id;
 				}
 			}
 		}
 
 		if (targetPlanId && isUuid(targetPlanId)) {
-			const planItemIds = (ctx.effectiveCompletedPlan || [])
-				.map((x) => String(x.id || x.itemId || ""))
-				.filter(Boolean);
 			const completeItemsKey = generateUuidV7();
 			const completeItemsEndpoint = `/api/patients/${ctx.effectivePatientId}/treatment-plans/${targetPlanId}/complete-items`;
 			const completeItemsPayload = {

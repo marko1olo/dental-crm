@@ -116,11 +116,11 @@ export const VisitRecommendationsSection: React.FC<VisitRecommendationsSectionPr
 					</DenteButton>
 					<DenteButton
 						type="button"
-						variant="primary"
+						variant="secondary"
 						onClick={onOpenProtocolGenerator}
 						className="max-md:min-h-[44px] text-xs font-bold whitespace-nowrap"
 						data-testid="summary-synthesize-protocol-btn"
-						leftIcon={<Sparkles className="w-4 h-4 shrink-0" />}
+						leftIcon={<Sparkles className="w-4 h-4 text-[var(--teal)] shrink-0" />}
 					>
 						<span>Заполнить дневник</span>
 					</DenteButton>

@@ -94,14 +94,14 @@ test("SMART PROTOCOLS: O(1) Quantum slot calculation without collisions", () => 
     doctorUserId: "doctor-1",
   });
 
-  // 2026-08-01 + 10 дней = 2026-08-11
+  // 2026-08-01 + 10 дней = 2026-08-11, 10:00 Europe/Moscow (+03:00) = 07:00 UTC
   assert.equal(result.targetDate, "2026-08-11");
   assert.equal(result.startTime, "10:00");
   assert.equal(result.endTime, "10:45");
   assert.equal(result.isAlternativeTime, false);
   assert.equal(result.intervalDaysUsed, 10);
-  assert.equal(result.startsAtIso, "2026-08-11T10:00:00.000Z");
-  assert.equal(result.endsAtIso, "2026-08-11T10:45:00.000Z");
+  assert.equal(result.startsAtIso, "2026-08-11T07:00:00.000Z");
+  assert.equal(result.endsAtIso, "2026-08-11T07:45:00.000Z");
 });
 
 test("SMART PROTOCOLS: Quantum slot shifts forward when preferred slot is occupied", () => {
@@ -110,15 +110,15 @@ test("SMART PROTOCOLS: Quantum slot shifts forward when preferred slot is occupi
   const chairId = "chair-alpha";
   const doctorUserId = "doc-alpha";
 
-  // Добавим конфликтующую запись на 10:00 на 2026-08-11
+  // Добавим конфликтующую запись на 10:00–10:30 МСК (07:00–07:30 UTC) на 2026-08-11
   const busyAppointment: Appointment = {
     id: "busy-1",
     organizationId: "org-test",
     chairId,
     doctorUserId,
     patientId: "pat-other",
-    startsAt: "2026-08-11T10:00:00.000Z",
-    endsAt: "2026-08-11T10:30:00.000Z",
+    startsAt: "2026-08-11T07:00:00.000Z",
+    endsAt: "2026-08-11T07:30:00.000Z",
     status: "confirmed",
     reason: "Другой пациент",
     comment: "Другой пациент",
@@ -131,12 +131,15 @@ test("SMART PROTOCOLS: Quantum slot shifts forward when preferred slot is occupi
     existingAppointments: [busyAppointment],
     chairId,
     doctorUserId,
+    timezone: "Europe/Moscow",
   });
 
   assert.equal(result.targetDate, "2026-08-11");
-  // Слот на 10:00 занят (10:00-10:30), поэтому квантовый движок смещается на 10:30
+  // Слот на 10:00 МСК занят (10:00-10:30), поэтому квантовый движок смещается на 10:30 МСК (07:30 UTC)
   assert.equal(result.startTime, "10:30");
   assert.equal(result.endTime, "10:45");
+  assert.equal(result.startsAtIso, "2026-08-11T07:30:00.000Z");
+  assert.equal(result.endsAtIso, "2026-08-11T07:45:00.000Z");
   assert.equal(result.isAlternativeTime, true);
 });
 
