@@ -168,7 +168,7 @@ export const ScheduleMobileTimelineRow: React.FC<
 		? (labOrderLookup ?? buildLabOrderLookupMaps(labOrdersRaw))
 		: undefined;
 	const matchedLabOrder = resolvedLabLookup
-		? findLabOrderO1(resolvedLabLookup, appt.id, undefined, appt.patientId)
+		? findLabOrderO1(resolvedLabLookup, appt.id, undefined, undefined)
 		: undefined;
 	const labStatusInfo = showLabBadges
 		? resolveAppointmentLabStatus(

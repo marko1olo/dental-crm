@@ -1,6 +1,7 @@
 import React from "react";
 import type { Dashboard, RecommendedAction } from "@dental/shared";
 import type { useDoctorShiftData } from "../components/shift";
+import { isDoctorEarningsRoleVisible } from "../components/shift/cashSection/DoctorShiftEarningsCard";
 import { ShiftDesktopCockpitGrid } from "./ShiftDesktopCockpitGrid";
 import { ShiftSecondaryAccordion } from "./ShiftSecondaryAccordion";
 import { ShiftViewMetricsHeader } from "./ShiftViewMetricsHeader";
@@ -37,7 +38,13 @@ export interface ShiftDesktopViewWrapProps {
 	userRole?: string | undefined;
 }
 
-export const ShiftDesktopViewWrap: React.FC<ShiftDesktopViewWrapProps> = (p) => (
+export const ShiftDesktopViewWrap: React.FC<ShiftDesktopViewWrapProps> = (p) => {
+	const isSoloMode = p.dashboard?.clinicSettings?.profile?.mode === "solo_doctor";
+	const showDoctorEarnings = isDoctorEarningsRoleVisible(p.userRole);
+	const hidePayrollControls = isSoloMode || !showDoctorEarnings;
+	const hideDoctorIncomeMetrics = !showDoctorEarnings;
+
+	return (
 	<div className="shift-view-scroll-container min-w-0 pb-6" data-testid="shift-view-desktop">
 		<ShiftViewMetricsHeader
 			doctorName={p.activeDoctorFullName}
@@ -52,8 +59,10 @@ export const ShiftDesktopViewWrap: React.FC<ShiftDesktopViewWrapProps> = (p) => 
 			chairRentalNetIncomeRub={p.chairRentalNetIncomeRub}
 			chairRentalRentExpenseRub={p.chairRentalRentExpenseRub}
 			onOpenChairRentalAct={() => p.setChairRentalActTrigger((n) => n + 1)}
-			hidePayrollControls={p.dashboard?.clinicSettings?.profile?.mode === "solo_doctor"}
+			hidePayrollControls={hidePayrollControls}
+			hideDoctorIncomeMetrics={hideDoctorIncomeMetrics}
 			hideOpenShiftWhenClosed={true}
+			userRole={p.userRole}
 		/>
 
 		<ShiftDesktopCockpitGrid
@@ -103,4 +112,5 @@ export const ShiftDesktopViewWrap: React.FC<ShiftDesktopViewWrapProps> = (p) => 
 
 		{p.modalsNode}
 	</div>
-);
+	);
+};

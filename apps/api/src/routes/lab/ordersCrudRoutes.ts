@@ -62,12 +62,45 @@ export function evaluateLabClinicalAccess(
 	};
 }
 
+export const LAB_LOGISTICS_PIPELINE_STAGES: ReadonlySet<string> = new Set([
+	"impression_scan",
+	"clinic_delivery",
+	"ready_fixation",
+]);
+
+export const LAB_LOGISTICS_EVENT_MILESTONES: ReadonlySet<string> = new Set([
+	"impression_scan",
+	"impression_sent",
+	"scan_sent",
+	"sent_to_lab",
+	"shipped",
+	"shipped_to_clinic",
+	"clinic_delivery",
+	"delivered_to_clinic",
+	"received",
+	"ready_in_clinic",
+	"ready_fixation",
+]);
+
+function readBodyStringField(body: unknown, field: string): string | null {
+	if (typeof body !== "object" || body === null || !(field in body)) return null;
+	const value = Reflect.get(body, field);
+	return typeof value === "string" ? value.trim().toLowerCase() : null;
+}
+
 export function labClinicalPermission(
 	permissionLabel:
 		| "clinical.lab_order.read"
 		| "clinical.lab_order.write"
-		| "clinical.lab_order.passport.read",
+		| "clinical.lab_order.passport.read"
+		| "clinical.lab_order.logistics_stage"
+		| "clinical.lab_order.logistics_event",
 ) {
+	const responsePermission =
+		permissionLabel === "clinical.lab_order.logistics_stage" ||
+		permissionLabel === "clinical.lab_order.logistics_event"
+			? "clinical.lab_order.write"
+			: permissionLabel;
 	return {
 		customCheck: async (
 			principal: VerifiedPrincipal,
@@ -78,17 +111,18 @@ export function labClinicalPermission(
 				return true;
 			}
 			const identity = getRequestIdentity(request);
-			const evalAccess = evaluateClinicalAccess(principal.role, {
+			const clinicalContext = {
 				clinicalRole: principal.clinicalRole ?? identity.clinicalRole,
 				canSignMedicalRecords:
 					principal.canSignMedicalRecords ?? identity.canSignMedicalRecords,
 				specialties: identity.specialties,
 				isMedicalWorker: principal.isMedicalWorker ?? identity.isMedicalWorker,
-			});
+			};
+			const evalAccess = evaluateClinicalAccess(principal.role, clinicalContext);
 			if (!evalAccess.hasClinicalAccess) {
 				reply.code(403).send({
 					error: "PermissionDenied",
-					permission: permissionLabel,
+					permission: responsePermission,
 					role: principal.role,
 					message: `Отказ в доступе к ЗТЛ: ${evalAccess.reason}`,
 				});
@@ -96,25 +130,55 @@ export function labClinicalPermission(
 			}
 			// Операции записи требуют clinical.write (с учётом оверрайдов клиники и клинического контекста admin_clinical),
 			// чтобы read-only роли (assistant, nurse, зубной техник и др.) и неклинический admin не могли править/удалять наряды ЗТЛ.
-			if (permissionLabel === "clinical.lab_order.write") {
+			// Исключение: логистическая приёмка/отправка коробки ЗТЛ доступна ассистенту и старшей медсестре (inventory.write).
+			if (
+				permissionLabel === "clinical.lab_order.write" ||
+				permissionLabel === "clinical.lab_order.logistics_stage" ||
+				permissionLabel === "clinical.lab_order.logistics_event"
+			) {
 				const overrides = await fetchRoleMatrixOverrides(principal.organizationId);
-				if (
-					!roleHasPermissionWithOverrides(principal.role, "clinical.write", overrides, {
-						clinicalRole: principal.clinicalRole ?? identity.clinicalRole,
-						canSignMedicalRecords:
-							principal.canSignMedicalRecords ?? identity.canSignMedicalRecords,
-						specialties: identity.specialties,
-						isMedicalWorker: principal.isMedicalWorker ?? identity.isMedicalWorker,
-					})
-				) {
-					reply.code(403).send({
-						error: "PermissionDenied",
-						permission: permissionLabel,
-						role: principal.role,
-						message: permissionRefusalMessage(principal.role, "clinical.write"),
-					});
-					return false;
+				const hasClinicalWrite = roleHasPermissionWithOverrides(
+					principal.role,
+					"clinical.write",
+					overrides,
+					clinicalContext,
+				);
+				if (hasClinicalWrite) {
+					return true;
 				}
+
+				if (
+					permissionLabel === "clinical.lab_order.logistics_stage" ||
+					permissionLabel === "clinical.lab_order.logistics_event"
+				) {
+					const hasInventoryWrite = roleHasPermissionWithOverrides(
+						principal.role,
+						"inventory.write",
+						overrides,
+						clinicalContext,
+					);
+					if (hasInventoryWrite) {
+						const requestedKey =
+							permissionLabel === "clinical.lab_order.logistics_stage"
+								? readBodyStringField(request.body, "stage")
+								: readBodyStringField(request.body, "milestone");
+						const allowedSet =
+							permissionLabel === "clinical.lab_order.logistics_stage"
+								? LAB_LOGISTICS_PIPELINE_STAGES
+								: LAB_LOGISTICS_EVENT_MILESTONES;
+						if (requestedKey !== null && allowedSet.has(requestedKey)) {
+							return true;
+						}
+					}
+				}
+
+				reply.code(403).send({
+					error: "PermissionDenied",
+					permission: responsePermission,
+					role: principal.role,
+					message: permissionRefusalMessage(principal.role, "clinical.write"),
+				});
+				return false;
 			}
 			return true;
 		},

@@ -1,4 +1,4 @@
-import type { Appointment } from "@dental/shared";
+import type { Appointment, AppointmentLabStatusInfo } from "@dental/shared";
 import { AlertTriangle, FileText, Globe, Repeat } from "lucide-react";
 import React from "react";
 import { DenteBadge, type DenteBadgeTone } from "../../ui";
@@ -121,6 +121,40 @@ export const AppointmentPlanChip: React.FC<AppointmentPlanChipProps> = ({
 		План
 	</AppointmentCardChip>
 );
+
+export interface AppointmentLabChipProps {
+	readonly labStatus: AppointmentLabStatusInfo;
+	readonly appointmentId: string;
+}
+
+/**
+ * Passive zero-click dental lab readiness badge rendered ONLY when an active lab order
+ * is linked to the appointment (`0px` for regular visits without lab orders).
+ */
+export const AppointmentLabChip: React.FC<AppointmentLabChipProps> = ({
+	labStatus,
+	appointmentId,
+}) => {
+	const isReady = labStatus.state === "ready_in_clinic";
+	const isOverdue = labStatus.state === "overdue";
+	const tone: DenteBadgeTone = isReady ? "success" : isOverdue ? "danger" : "warning";
+	const label = isReady ? "ЗТЛ ✓" : "ЗТЛ !";
+	const tooltip = labStatus.readinessText || labStatus.labelRu;
+
+	return (
+		<span data-lab-state={labStatus.state} className="inline-flex items-center shrink-0">
+			<AppointmentCardChip
+				tone={tone}
+				title={tooltip}
+				ariaLabel={tooltip}
+				testId={`appointment-lab-badge-${appointmentId}`}
+				className="font-semibold tracking-tight whitespace-nowrap"
+			>
+				{label}
+			</AppointmentCardChip>
+		</span>
+	);
+};
 
 export interface AppointmentCitoChipProps {
 	readonly testId?: string | undefined;

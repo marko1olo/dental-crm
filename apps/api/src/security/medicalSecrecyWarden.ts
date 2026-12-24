@@ -130,6 +130,8 @@ export const CLINICAL_STAFF_ROLES: ReadonlySet<string> = new Set([
 	"head_doctor",
 	"assistant",
 	"nurse",
+	"senior_nurse",
+	"head_nurse",
 	"hygienist",
 	"surgeon",
 	"therapist",

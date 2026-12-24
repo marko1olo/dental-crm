@@ -46,6 +46,8 @@ export interface DoctorShiftControlBarProps {
 	readonly onPrintPreliminaryReport?: (() => void) | undefined;
 	readonly onCallAssistant?: (() => void) | undefined;
 	readonly hidePayrollControls?: boolean | undefined;
+	readonly hideDoctorIncomeMetrics?: boolean | undefined;
 	readonly hideOpenShiftWhenClosed?: boolean | undefined;
+	readonly userRole?: string | undefined;
 	readonly className?: string | undefined;
 }

@@ -55,8 +55,8 @@ export const CuratorKpiCardsGrid: React.FC<CuratorKpiCardsGridProps> = ({ metric
 						<TrendingUp className="w-3 h-3" /> Касса и чеки
 					</span>
 				</div>
-				<div className="curator-kpi-value text-[var(--primary)]">
-					<DenteMoney kopecks={metrics.totalCollectedRevenueKopecks} size="md" align="left" className="!text-xl !font-bold !text-[var(--primary)]" />
+				<div className="curator-kpi-value text-[var(--primary-text,var(--primary))]">
+					<DenteMoney kopecks={metrics.totalCollectedRevenueKopecks} size="md" align="left" className="!text-xl !font-bold !text-[var(--primary-text,var(--primary))]" />
 				</div>
 				<div className="curator-kpi-subtext flex items-center gap-1 flex-wrap">
 					<span>Остаток к оплате:</span>
@@ -71,8 +71,8 @@ export const CuratorKpiCardsGrid: React.FC<CuratorKpiCardsGridProps> = ({ metric
 						<Coins className="w-3 h-3" /> Сдельно {metrics.effectiveCommissionRatePercent}%
 					</span>
 				</div>
-				<div className="curator-kpi-value text-[var(--accent)]">
-					<DenteMoney kopecks={metrics.commissionEarnedKopecks} size="md" align="left" className="!text-xl !font-bold !text-[var(--accent)]" />
+				<div className="curator-kpi-value text-[var(--ink)]">
+					<DenteMoney kopecks={metrics.commissionEarnedKopecks} size="md" align="left" className="!text-xl !font-bold !text-[var(--ink)]" />
 				</div>
 				<div className="curator-kpi-subtext">Начислено по закрытым этапам</div>
 			</div>

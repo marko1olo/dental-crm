@@ -78,7 +78,7 @@ export interface FilteredAppViewsOptions {
 }
 
 export function getFilteredAppViews(
-	role: StaffRole,
+	role: StaffRole | "system_admin",
 	options?: FilteredAppViewsOptions,
 ): AppView[] {
 	const isSoloDoctor = Boolean(
@@ -95,11 +95,12 @@ export function getFilteredAppViews(
 		const soloOnlyViews: readonly AppView[] = isSoloDoctor
 			? ["inventory", "scanner", "settings"]
 			: [];
+		const coordinatorViews: readonly AppView[] = isSoloDoctor ? [] : ["pipeline"];
 		return [
 			"shift",
 			"schedule",
 			"patients",
-			"pipeline",
+			...coordinatorViews,
 			"imaging",
 			"visit",
 			"documents",
@@ -244,17 +245,22 @@ export function getFilteredAppViews(
 	if (role === "dental_technician") {
 		return ["lab"];
 	}
+	if (role === "system_admin") {
+		return ["settings", "shift"];
+	}
 	if (role === "admin") {
 		return Array.from(appViews).filter((v) => v !== "analytics");
 	}
 	if (role === "owner") {
-		return Array.from(appViews);
+		return isSoloDoctor
+			? Array.from(appViews).filter((v) => v !== "pipeline")
+			: Array.from(appViews);
 	}
 	return ["shift"];
 }
 
 export function getFallbackAppView(
-	role: StaffRole,
+	role: StaffRole | "system_admin",
 	options?: FilteredAppViewsOptions,
 ): AppView {
 	const [firstAllowed] = getFilteredAppViews(role, options);

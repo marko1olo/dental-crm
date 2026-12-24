@@ -17,7 +17,7 @@ export const CuratorCardAttentionBadges: React.FC<CuratorCardAttentionBadgesProp
 			)}
 			{flags.includes("high_value_plan") && (
 				<span className="curator-kpi-badge curator-badge-purple">
-					<Award className="w-3 h-3" /> Крупная смета &gt; 150к
+					<Award className="w-3 h-3" /> Крупная смета от 150 тыс. ₽
 				</span>
 			)}
 			{flags.includes("pending_prepayment") && (

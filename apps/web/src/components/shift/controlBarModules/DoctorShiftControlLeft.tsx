@@ -9,6 +9,27 @@ export interface DoctorShiftControlLeftProps {
 	readonly cabinetName: string;
 	readonly shiftStats: DoctorShiftStats;
 	readonly isOffline: boolean;
+	readonly userRole?: string | undefined;
+}
+
+function resolveShiftRoleGenitiveLabel(userRole?: string): string {
+	switch (userRole) {
+		case "assistant":
+			return "ассистента";
+		case "senior_nurse":
+		case "nurse":
+			return "медсестры";
+		case "registrar":
+		case "receptionist":
+			return "регистратуры";
+		case "curator":
+			return "куратора";
+		case "senior_admin":
+		case "administrator":
+			return "администратора";
+		default:
+			return "врача";
+	}
 }
 
 export const DoctorShiftControlLeft: React.FC<DoctorShiftControlLeftProps> = ({
@@ -17,9 +38,11 @@ export const DoctorShiftControlLeft: React.FC<DoctorShiftControlLeftProps> = ({
 	cabinetName,
 	shiftStats,
 	isOffline,
+	userRole,
 }) => {
 	const isGenericDoctorLabel = /врач|не\s+назнач/i.test(cleanDocName);
 	const doctorDisplayTitle = isGenericDoctorLabel ? cleanDocName : `Д-р ${cleanDocName}`;
+	const shiftRoleGenitive = resolveShiftRoleGenitiveLabel(userRole);
 
 	return (
 	<div style={{ display: "flex", alignItems: "center", gap: "8px", minWidth: 0 }}>
@@ -49,7 +72,9 @@ export const DoctorShiftControlLeft: React.FC<DoctorShiftControlLeftProps> = ({
 				className={`status-pill ${isShiftOpen ? "status-in_treatment" : "status-pending"}`}
 				style={{ fontSize: "10.5px", fontWeight: 700, padding: "2px 7px", whiteSpace: "nowrap", flexShrink: 0 }}
 			>
-				{isShiftOpen ? "Рабочая смена врача открыта" : "Рабочая смена врача закрыта"}
+				{isShiftOpen
+					? `Рабочая смена ${shiftRoleGenitive} открыта`
+					: `Рабочая смена ${shiftRoleGenitive} закрыта`}
 			</span>
 
 			{isShiftOpen && (

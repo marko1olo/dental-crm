@@ -29,7 +29,7 @@ export const CuratorCardFinancials: React.FC<CuratorCardFinancialsProps> = ({
 					kopecks={item.paidAmountKopecks}
 					size="sm"
 					align="left"
-					emphasize="positive"
+					className="!text-[var(--primary-text,var(--primary))] font-semibold"
 				/>
 			</div>
 			<div className="curator-fin-item">

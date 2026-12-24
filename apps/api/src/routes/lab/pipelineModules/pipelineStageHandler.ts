@@ -1,22 +1,103 @@
 import {
 	CANONICAL_5STAGE_LAB_PIPELINE,
 	CANONICAL_7STAGE_LAB_PIPELINE,
+	ROLE_METADATA_REGISTRY,
 	generateUuidV7,
 	isValidUuid,
-	labPipeline5StageKeySchema,
-	labPipeline7StageKeySchema,
 	labPipelineStageKeySchema,
+	normalizeStaffRoleStrict,
 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { TenantTxRunner } from "../../../core/routeFactories.js";
 import { onTenantTxCommit, type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
-import { labOrderEvents, labOrders } from "../../../db/schema.js";
+import { labOrderEvents, labOrders, users } from "../../../db/schema.js";
+import { getRequestIdentity } from "../../../security/identity.js";
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import { extractIdempotencyKey } from "../../../utils/httpIdempotency.js";
 import { evaluateLabClinicalAccess } from "../ordersCrudRoutes.js";
+
+export type ResolvedLabEventActorType =
+	| "clinic_doctor"
+	| "clinic_assistant"
+	| "dental_technician"
+	| "clinic_staff";
+
+export interface ResolvedLabEventActor {
+	readonly actorId: string | null;
+	readonly actorType: ResolvedLabEventActorType;
+	readonly actorName: string;
+}
+
+export function resolveLabActorTypeForRole(
+	rawRole: string | null | undefined,
+): ResolvedLabEventActorType {
+	const normalized = (rawRole ?? "").trim().toLowerCase();
+	if (
+		normalized === "assistant" ||
+		normalized === "senior_nurse" ||
+		normalized === "nurse" ||
+		normalized === "head_nurse"
+	) {
+		return "clinic_assistant";
+	}
+	if (normalized === "dental_technician" || normalized === "lab_technician") {
+		return "dental_technician";
+	}
+	const granular = normalizeStaffRoleStrict(normalized);
+	if (granular === "doctor" || granular === "head_doctor" || granular === "owner") {
+		return "clinic_doctor";
+	}
+	return "clinic_staff";
+}
+
+export async function resolveLabEventActor(
+	request: FastifyRequest,
+	tx: TenantDb,
+	orgId: string,
+	fallbackRole?: string | null,
+): Promise<ResolvedLabEventActor> {
+	const identity = getRequestIdentity(request);
+	const reqUser = request.user;
+	const rawRole = identity.role ?? reqUser?.role ?? fallbackRole ?? null;
+	const actorType = resolveLabActorTypeForRole(rawRole);
+
+	const rawUserId =
+		identity.userId ?? (typeof reqUser?.id === "string" ? reqUser.id : null);
+	const actorId = rawUserId && isValidUuid(rawUserId) ? rawUserId : null;
+
+	const tokenFullName =
+		typeof identity.fullName === "string" && identity.fullName.trim().length > 0
+			? identity.fullName.trim()
+			: typeof reqUser?.fullName === "string" && reqUser.fullName.trim().length > 0
+				? reqUser.fullName.trim()
+				: null;
+
+	if (tokenFullName) {
+		return { actorId, actorType, actorName: tokenFullName };
+	}
+
+	if (actorId) {
+		const [userRow] = await tx
+			.select({ fullName: users.fullName })
+			.from(users)
+			.where(and(eq(users.id, actorId), eq(users.organizationId, orgId)))
+			.limit(1);
+		if (userRow?.fullName && userRow.fullName.trim().length > 0) {
+			return { actorId, actorType, actorName: userRow.fullName.trim() };
+		}
+	}
+
+	const granularRole = normalizeStaffRoleStrict(rawRole);
+	const roleTitle = granularRole ? ROLE_METADATA_REGISTRY[granularRole].title : null;
+	return {
+		actorId,
+		actorType,
+		actorName: roleTitle ?? "Кабинет клиники",
+	};
+}
 
 const pipelineStageBodySchema = z.object({
 	stage: labPipelineStageKeySchema,
@@ -132,12 +213,15 @@ export async function handleUpdatePipelineStage(
 			.where(and(eq(labOrders.id, id), eq(labOrders.organizationId, orgId)))
 			.returning();
 
+		const actor = await resolveLabEventActor(request, tx, orgId, staffRole);
+
 		await tx.insert(labOrderEvents).values({
 			organizationId: orgId,
 			labOrderId: id,
 			milestone: stage,
-			actorType: "clinic_doctor",
-			actorName: "Врач-ортопед",
+			actorType: actor.actorType,
+			actorId: actor.actorId,
+			actorName: actor.actorName,
 			notes: notes ?? null,
 		});
 

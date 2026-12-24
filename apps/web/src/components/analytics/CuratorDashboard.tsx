@@ -7,7 +7,9 @@ import {
 	filterAndSortCuratorQueue,
 } from "@dental/shared";
 import { useAppStore } from "../../store/appStore";
+import { usePatientStore } from "../../store/patientStore";
 import { useSettingsStore } from "../../store/settingsStore";
+import { navigateToStudio } from "../../lib/clinicEventBus";
 import { CuratorConversionFunnel } from "./CuratorConversionFunnel";
 import { CuratorQueueCard } from "./CuratorQueueCard";
 import { TreatmentPlanStudioModal } from "../treatment-plans/TreatmentPlanStudioModal";
@@ -15,13 +17,10 @@ import { CuratorBriefModal } from "./curatorModules/CuratorBriefModal";
 import { CuratorHeader } from "./curatorModules/CuratorHeader";
 import { CuratorKpiCardsGrid } from "./curatorModules/CuratorKpiCardsGrid";
 import { CuratorQueueFiltersBar } from "./curatorModules/CuratorQueueFiltersBar";
-import {
-	type ContextStaffMember,
-	mapDashboardContextToQueue,
-} from "./curatorModules/curatorContextQueueMapper";
+import type { ContextStaffMember } from "./curatorModules/curatorContextQueueMapper";
 import { useCuratorDashboardData } from "./curatorModules/useCuratorDashboardData";
 import { DenteButton, DenteEmptyState } from "../ui";
-import { Users } from "lucide-react";
+import { AlertCircle, RefreshCw, Users } from "lucide-react";
 import "./curatorDashboard.css";
 
 export interface CuratorAssignmentTarget {
@@ -35,14 +34,18 @@ export interface CuratorAssignmentTarget {
 export interface CuratorDashboardProps {
 	readonly onOpenPatientPlan?: ((patientId: string, planId: string) => void) | undefined;
 	readonly onOpenPatientCard?: ((patientId: string) => void) | undefined;
+	readonly onBookAppointment?: ((item: CuratorPatientQueueItem) => void) | undefined;
 	readonly dashboard?: Dashboard | null | undefined;
+	readonly initialError?: string | null | undefined;
 	readonly className?: string | undefined;
 }
 
 export const CuratorDashboard: React.FC<CuratorDashboardProps> = ({
 	onOpenPatientPlan,
 	onOpenPatientCard,
+	onBookAppointment,
 	dashboard: propDashboard,
+	initialError,
 	className = "",
 }) => {
 	const storeDashboard = useAppStore((s) => s.dashboard);
@@ -62,15 +65,23 @@ export const CuratorDashboard: React.FC<CuratorDashboardProps> = ({
 
 	const staffCurators = useMemo(() => {
 		const staff: readonly ContextStaffMember[] = (dashboard?.clinicSettings?.staff as readonly ContextStaffMember[] | undefined) ?? [];
-		return staff.filter((s) => Boolean(s.active) && typeof s.role === "string" && ["curator", "administrator", "manager", "owner"].includes(s.role));
+		return staff.filter((s) => Boolean(s.active) && typeof s.role === "string" && ["curator", "administrator", "senior_admin", "manager", "owner"].includes(s.role));
 	}, [dashboard?.clinicSettings?.staff]);
 
-	const fallbackQueue = useMemo(
-		() => mapDashboardContextToQueue(dashboard?.treatmentPlanItems ?? [], dashboard?.patients ?? [], dashboard?.clinicSettings?.staff ?? [], staffCurators),
-		[dashboard?.treatmentPlanItems, dashboard?.patients, dashboard?.clinicSettings?.staff, staffCurators],
-	);
+	const { queueItems, isLoading, error, advanceStage, saveNote, refresh } = useCuratorDashboardData(initialError);
 
-	const { queueItems, advanceStage } = useCuratorDashboardData(fallbackQueue);
+	const handleBookAppointment = (item: CuratorPatientQueueItem) => {
+		if (onBookAppointment) {
+			onBookAppointment(item);
+			return;
+		}
+		usePatientStore.getState().setSelectedPatientId(item.patientId);
+		navigateToStudio({
+			kind: "quick_booking",
+			patientId: item.patientId,
+			...(item.doctorId ? { doctorId: item.doctorId } : {}),
+		});
+	};
 
 	const filteredQueue = useMemo(
 		() => filterAndSortCuratorQueue(queueItems, { curatorId: selectedCuratorId, stage: selectedStage, priceRange: selectedPriceRange, searchQuery, onlyWithAttentionFlags: onlyAttentionFlags, sortBy }),
@@ -84,7 +95,7 @@ export const CuratorDashboard: React.FC<CuratorDashboardProps> = ({
 	);
 
 	return (
-		<div className={`curator-dashboard-container ${className}`}>
+		<div className={`curator-dashboard-container pb-24 md:pb-6 ${className}`}>
 			<CuratorHeader
 				staffCurators={staffCurators}
 				selectedCuratorId={selectedCuratorId}
@@ -107,11 +118,50 @@ export const CuratorDashboard: React.FC<CuratorDashboardProps> = ({
 				/>
 
 				<div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-					{filteredQueue.length === 0 ? (
+					{error ? (
+						<div
+							className="rounded-2xl border border-[var(--bad-line,var(--line))] bg-[var(--paper)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+							role="alert"
+							data-testid="curator-dashboard-error"
+						>
+							<div className="flex items-start gap-3 min-w-0">
+								<AlertCircle className="w-5 h-5 text-[var(--bad-fg,var(--danger))] shrink-0 mt-0.5" aria-hidden="true" />
+								<div className="space-y-1 min-w-0">
+									<p className="m-0 text-sm font-semibold text-[var(--ink)]">
+										Не удалось загрузить воронку куратора
+									</p>
+									<p className="m-0 text-xs text-[var(--muted)]">{error}</p>
+								</div>
+							</div>
+							<DenteButton
+								variant="secondary"
+								size="md"
+								onClick={() => {
+									void refresh();
+								}}
+								clinicalAutonomy
+								data-testid="curator-dashboard-retry-btn"
+								leftIcon={<RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />}
+							>
+								Повторить
+							</DenteButton>
+						</div>
+					) : isLoading && queueItems.length === 0 ? (
+						<div
+							className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-6 text-center text-sm text-[var(--muted)]"
+							data-testid="curator-dashboard-loading"
+						>
+							Загружаем очередь пациентов…
+						</div>
+					) : filteredQueue.length === 0 ? (
 						<DenteEmptyState
 							icon={<Users className="w-10 h-10" />}
-							title="Пациентов по выбранным фильтрам не найдено"
-							description="Измените фильтры суммы, этапа или строку поиска."
+							title={queueItems.length === 0 ? "В воронке пока нет планов лечения" : "По выбранным фильтрам пациентов нет"}
+							description={
+								queueItems.length === 0
+									? "Новые планы лечения появятся здесь сразу после консультации врача."
+									: "Сбросьте фильтр суммы, этапа или строку поиска, чтобы увидеть всю очередь."
+							}
 						/>
 					) : (
 						<>
@@ -124,11 +174,15 @@ export const CuratorDashboard: React.FC<CuratorDashboardProps> = ({
 									onCloseMenu={() => setOpenMenuPlanId(null)}
 									onOpenPatientCard={onOpenPatientCard}
 									onOpenPatientPlan={onOpenPatientPlan}
+									onBookAppointment={handleBookAppointment}
+									onSaveNote={(it, nextNotes) =>
+										saveNote(it.patientId, it.treatmentPlanId, it.funnelStage, nextNotes)
+									}
 									onOpenBrief={setBriefTarget}
 									isSoloDoctor={isSoloDoctor}
 									onAdvanceStage={(it) => {
 										const next = (it.funnelStage === "consultation" ? "plan_negotiation" : it.funnelStage === "plan_negotiation" ? "prepayment" : it.funnelStage === "prepayment" ? "treatment_start" : "completed") as CuratorFunnelStage;
-										advanceStage(it.patientId, it.treatmentPlanId, next);
+										void advanceStage(it.patientId, it.treatmentPlanId, next);
 									}}
 									onAssignCurator={setAssignmentTarget}
 								/>

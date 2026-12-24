@@ -39,7 +39,9 @@ export const DoctorShiftControlBar: React.FC<DoctorShiftControlBarProps> = React
 	onPrintPreliminaryReport,
 	onCallAssistant,
 	hidePayrollControls = false,
+	hideDoctorIncomeMetrics = false,
 	hideOpenShiftWhenClosed = false,
+	userRole,
 	className = "",
 }) => {
 	const cleanDocName = doctorName
@@ -71,6 +73,7 @@ export const DoctorShiftControlBar: React.FC<DoctorShiftControlBarProps> = React
 					cabinetName={cabinetName}
 					shiftStats={shiftStats}
 					isOffline={isOffline}
+					userRole={userRole}
 				/>
 
 				<div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0, flexWrap: "wrap" }}>
@@ -101,6 +104,7 @@ export const DoctorShiftControlBar: React.FC<DoctorShiftControlBarProps> = React
 				onOpenPayrollModal={onOpenPayrollModal}
 				onOpenChairRentalAct={onOpenChairRentalAct}
 				hidePayrollControls={hidePayrollControls}
+				hideDoctorIncomeMetrics={hideDoctorIncomeMetrics}
 			/>
 		</section>
 	);

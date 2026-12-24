@@ -16,7 +16,9 @@ export const ShiftViewMetricsHeader: React.FC<ShiftMetricsHeaderProps> = ({
 	chairRentalRentExpenseRub,
 	onOpenChairRentalAct,
 	hidePayrollControls,
+	hideDoctorIncomeMetrics,
 	hideOpenShiftWhenClosed,
+	userRole,
 }) => {
 	return (
 		<div className="shift-view-metrics-header-wrap" data-testid="shift-metrics-header">
@@ -34,7 +36,9 @@ export const ShiftViewMetricsHeader: React.FC<ShiftMetricsHeaderProps> = ({
 				chairRentalRentExpenseRub={chairRentalRentExpenseRub}
 				onOpenChairRentalAct={onOpenChairRentalAct}
 				hidePayrollControls={hidePayrollControls}
+				hideDoctorIncomeMetrics={hideDoctorIncomeMetrics}
 				hideOpenShiftWhenClosed={hideOpenShiftWhenClosed}
+				userRole={userRole}
 			/>
 		</div>
 	);

@@ -2,7 +2,7 @@ import {
 	CURATOR_STAGE_DEFINITIONS,
 	type CuratorPatientQueueItem,
 } from "@dental/shared";
-import { CheckCircle2, Clock, FileText, Layers, Phone, Sparkles } from "lucide-react";
+import { CheckCircle2, Clock, FileText, Layers, Phone, Sparkles, StickyNote } from "lucide-react";
 import React from "react";
 import { CuratorCardActionsMenu } from "./curatorModules/CuratorCardActionsMenu";
 import { CuratorCardAttentionBadges } from "./curatorModules/CuratorCardAttentionBadges";
@@ -16,6 +16,8 @@ export interface CuratorQueueCardProps {
 	readonly onCloseMenu: () => void;
 	readonly onOpenPatientCard?: ((patientId: string) => void) | undefined;
 	readonly onOpenPatientPlan?: ((patientId: string, planId: string) => void) | undefined;
+	readonly onBookAppointment?: ((item: CuratorPatientQueueItem) => void) | undefined;
+	readonly onSaveNote?: ((item: CuratorPatientQueueItem, notes: string) => Promise<boolean> | boolean | void) | undefined;
 	readonly onOpenBrief?: ((item: CuratorPatientQueueItem) => void) | undefined;
 	readonly isSoloDoctor?: boolean | undefined;
 	readonly onAdvanceStage: (item: CuratorPatientQueueItem) => void;
@@ -35,6 +37,8 @@ export const CuratorQueueCard: React.FC<CuratorQueueCardProps> = ({
 	onCloseMenu,
 	onOpenPatientCard,
 	onOpenPatientPlan,
+	onBookAppointment,
+	onSaveNote,
 	onOpenBrief,
 	isSoloDoctor = false,
 	onAdvanceStage,
@@ -81,6 +85,15 @@ export const CuratorQueueCard: React.FC<CuratorQueueCardProps> = ({
 
 			<CuratorCardAttentionBadges flags={item.attentionFlags} />
 			<CuratorCardFinancials item={item} isSoloDoctor={isSoloDoctor} />
+			{item.notes && item.notes.trim().length > 0 ? (
+				<div
+					className="flex items-start gap-2 rounded-lg bg-[var(--paper-soft)] px-3 py-2 text-xs text-[var(--ink)] border border-[var(--line)]"
+					data-testid={`curator-card-note-${item.treatmentPlanId}`}
+				>
+					<StickyNote className="w-3.5 h-3.5 text-[var(--primary)] shrink-0 mt-0.5" aria-hidden="true" />
+					<span className="min-w-0 break-words">{item.notes.trim()}</span>
+				</div>
+			) : null}
 
 			<div className="curator-patient-actions">
 				{stageDef?.nextStage ? (
@@ -147,6 +160,8 @@ export const CuratorQueueCard: React.FC<CuratorQueueCardProps> = ({
 					onToggleMenu={onToggleMenu}
 					onCloseMenu={onCloseMenu}
 					onOpenPatientCard={onOpenPatientCard}
+					onBookAppointment={onBookAppointment}
+					onSaveNote={onSaveNote}
 					onAssignCurator={onAssignCurator}
 				/>
 			</div>

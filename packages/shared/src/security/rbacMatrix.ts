@@ -528,12 +528,12 @@ export const GRANULAR_ROLE_MATRIX: Record<
 	curator: {
 		"clinical.records.view": "read",
 		"clinical.records.write": "none",
-		"clinical.treatment_plans.manage": "full",
+		"clinical.treatment_plans.manage": "read",
 		"schedule.view": "full",
 		"schedule.manage": "full",
 		"patients.view_basic": "full",
 		"patients.pii_full": "full",
-		"patients.manage": "read",
+		"patients.manage": "full",
 		"finance.cashier_operations": "none",
 		"finance.refunds": "none",
 		"finance.reports_pnl": "none",
@@ -748,7 +748,10 @@ export function hasPermission(
 			permissionKey.startsWith("payroll.") ||
 			permissionKey.startsWith("patients.") ||
 			permissionKey.startsWith("clinical.") ||
-			permissionKey.startsWith("schedule.")
+			permissionKey.startsWith("schedule.") ||
+			permissionKey.startsWith("inventory.") ||
+			permissionKey.startsWith("communications.") ||
+			permissionKey.startsWith("egisz.")
 		) {
 			return true;
 		}

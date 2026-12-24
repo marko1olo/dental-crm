@@ -22,6 +22,12 @@ const LAB_PIPELINE_PASSPORT_PERMISSION = {
 const LAB_PIPELINE_WRITE_PERMISSION = {
 	...labClinicalPermission("clinical.lab_order.write"),
 } as const;
+const LAB_PIPELINE_LOGISTICS_STAGE_PERMISSION = {
+	...labClinicalPermission("clinical.lab_order.logistics_stage"),
+} as const;
+const LAB_PIPELINE_LOGISTICS_EVENT_PERMISSION = {
+	...labClinicalPermission("clinical.lab_order.logistics_event"),
+} as const;
 
 export async function registerLabPipelineRoutes(app: FastifyInstance) {
 	// Журнал этапов наряда ЗТЛ и аудит событий (READ ONLY)
@@ -44,7 +50,7 @@ export async function registerLabPipelineRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/lab/orders/:id/events",
-		permission: LAB_PIPELINE_WRITE_PERMISSION,
+		permission: LAB_PIPELINE_LOGISTICS_EVENT_PERMISSION,
 		authOptions: LAB_WRITE_AUTH,
 		idempotency: "optional_header",
 		schema: eventPostSchema,
@@ -89,7 +95,7 @@ export async function registerLabPipelineRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/lab/orders/:id/pipeline-stage",
-		permission: LAB_PIPELINE_WRITE_PERMISSION,
+		permission: LAB_PIPELINE_LOGISTICS_STAGE_PERMISSION,
 		authOptions: LAB_WRITE_AUTH,
 		idempotency: "optional_header",
 		schema: pipelineStageSchema,

@@ -88,6 +88,7 @@ export function ShiftView(rawProps?: Partial<ShiftViewProps>) {
 		shiftStats: shiftData.shiftStats,
 		patientsById: shiftData.patientsById,
 		setSelectedPatientId,
+		userRole: userRoleStr,
 	});
 
 	const cabinetName = getAppointmentCabinetName(shiftData.inChairAppointment);

@@ -1,6 +1,6 @@
 import React from "react";
 import { ClipboardCheck, CreditCard, UserCheck } from "lucide-react";
-import { DenteButton } from "../../ui";
+import { DenteBadge, DenteButton } from "../../ui";
 import {
 	formatClockTime,
 	STATUS_LABELS,
@@ -62,9 +62,12 @@ export const DoctorShiftVisitItem: React.FC<DoctorShiftVisitItemProps> = ({
 			</div>
 
 			<div style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0 }}>
-				<span className={`status-pill status-${statusKey} shrink-0`}>
+				<DenteBadge
+					tone={isDone ? "success" : isInChair ? "accent" : "neutral"}
+					className="shrink-0 whitespace-nowrap"
+				>
 					{STATUS_LABELS[statusKey] ?? "Ожидает приёма"}
-				</span>
+				</DenteBadge>
 
 				{isDone ? (
 					onOpenCashier ? (

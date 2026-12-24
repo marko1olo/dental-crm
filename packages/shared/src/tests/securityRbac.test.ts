@@ -142,8 +142,17 @@ describe("Enterprise RBAC & Granular Access Matrix", () => {
 	it("grants solo doctor financial/cashier autonomy only in isSoloDoctor mode", () => {
 		assert.strictEqual(hasPermission("doctor", "finance.cashier_operations", "full"), false);
 		assert.strictEqual(hasPermission("doctor", "settings.clinic_manage", "read"), false);
+		assert.strictEqual(hasPermission("doctor", "inventory.warehouse_manage", "full"), false);
+		assert.strictEqual(hasPermission("doctor", "communications.send_messages", "full"), false);
 		assert.strictEqual(hasPermission("doctor", "finance.cashier_operations", "full", { isSoloDoctor: true }), true);
 		assert.strictEqual(hasPermission("doctor", "settings.clinic_manage", "read", { isSoloDoctor: true }), true);
+		assert.strictEqual(hasPermission("doctor", "inventory.warehouse_manage", "full", { isSoloDoctor: true }), true);
+		assert.strictEqual(hasPermission("doctor", "inventory.sanpin_journals", "full", { isSoloDoctor: true }), true);
+		assert.strictEqual(hasPermission("doctor", "communications.send_messages", "full", { isSoloDoctor: true }), true);
+		assert.strictEqual(hasPermission("doctor", "egisz.send_records", "full", { isSoloDoctor: true }), true);
+		assert.strictEqual(hasPermission("curator", "clinical.treatment_plans.manage", "read"), true);
+		assert.strictEqual(hasPermission("curator", "clinical.treatment_plans.manage", "full"), false);
+		assert.strictEqual(hasPermission("curator", "patients.manage", "full"), true);
 		assert.strictEqual(hasPermission("call_center_operator", "clinical.records.view", "read"), false);
 		assert.strictEqual(hasPermission("call_center_operator", "schedule.manage", "full"), true);
 		assert.strictEqual(hasPermission("marketer", "finance.cashier_operations", "read"), false);

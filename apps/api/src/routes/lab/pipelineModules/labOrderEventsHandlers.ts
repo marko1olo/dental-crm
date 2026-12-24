@@ -10,6 +10,7 @@ import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter
 import { extractIdempotencyKey } from "../../../utils/httpIdempotency.js";
 import { evaluateLabClinicalAccess } from "../ordersCrudRoutes.js";
 import { createLabOrderEventSchema } from "../types.js";
+import { resolveLabEventActor } from "./pipelineStageHandler.js";
 
 const labOrderIdParamSchema = z
 	.object({
@@ -158,15 +159,23 @@ export async function handleCreateLabOrderEvent(
 			return { kind: "not_found" as const };
 		}
 
+		const resolvedActor = await resolveLabEventActor(request, tx, orgId, staffRole);
+		const actorName =
+			typeof body.actorName === "string" && body.actorName.trim().length > 0
+				? body.actorName.trim()
+				: resolvedActor.actorName;
+		const actorType = body.actorType ?? resolvedActor.actorType;
+		const actorId = body.actorId ?? resolvedActor.actorId;
+
 		const [ev] = await tx
 			.insert(labOrderEvents)
 			.values({
 				organizationId: orgId,
 				labOrderId,
 				milestone: body.milestone,
-				actorType: body.actorType,
-				actorId: body.actorId ?? null,
-				actorName: body.actorName,
+				actorType,
+				actorId,
+				actorName,
 				notes: body.notes ?? null,
 				barcodeScanned: body.barcodeScanned ?? null,
 				photoUrls: body.photoUrls,

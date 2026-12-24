@@ -34,10 +34,21 @@ export const ShiftMetricsHeader: React.FC<ShiftMetricsHeaderProps> = ({
 		elapsedTimeDisplay !== "Смена открыта" &&
 		elapsedTimeDisplay !== "Смена закрыта";
 
+	const topbarTitle =
+		userRole === "assistant"
+			? "Смена ассистента"
+			: userRole === "senior_nurse"
+				? "Смена медсестры"
+				: userRole === "registrar" || userRole === "administrator" || userRole === "senior_admin"
+					? "Смена регистратуры"
+					: userRole === "curator"
+						? "Смена куратора"
+						: "Смена врача";
+
 	const renderTopbar = () => (
-		<div className="mobile-shift-topbar" role="region" aria-label="Статус смены врача">
+		<div className="mobile-shift-topbar" role="region" aria-label={topbarTitle}>
 			<div className="mobile-shift-topbar-left">
-				<h1 className="mobile-shift-topbar-title">Смена врача</h1>
+				<h1 className="mobile-shift-topbar-title">{topbarTitle}</h1>
 			</div>
 			<span
 				className={`mobile-shift-status-pill ${isShiftOpen ? "open" : "closed"}`}

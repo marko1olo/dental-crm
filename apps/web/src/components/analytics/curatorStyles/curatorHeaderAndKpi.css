@@ -112,3 +112,38 @@
 	color: var(--ink-muted, #64748b);
 	margin-top: 6px;
 }
+
+@media (max-width: 768px) {
+	.curator-dashboard-container {
+		padding: 12px;
+		gap: 12px;
+	}
+	.curator-dashboard-header {
+		padding: 12px 14px;
+		gap: 10px;
+	}
+	.curator-kpi-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 10px;
+	}
+	.curator-kpi-card {
+		padding: 12px;
+		border-radius: 12px;
+	}
+	.curator-kpi-header {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 4px;
+		margin-bottom: 6px;
+	}
+	.curator-kpi-label {
+		font-size: 12px;
+	}
+	.curator-kpi-value {
+		font-size: 18px;
+	}
+	.curator-kpi-subtext {
+		font-size: 11px;
+		margin-top: 4px;
+	}
+}

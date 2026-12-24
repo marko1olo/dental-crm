@@ -23,6 +23,27 @@ export const DEFAULT_MAX_SHIFT_DURATION_HOURS = 12;
 export const DEFAULT_MAX_SHIFT_DURATION_MS = DEFAULT_MAX_SHIFT_DURATION_HOURS * 60 * 60 * 1000;
 export const SHIFT_START_TIME_KEY = "dente_doctor_shift_start_time";
 
+export function canRoleSyncShiftCashbox(
+	userRole: string | null | undefined,
+	isSoloDoctor = false,
+): boolean {
+	if (!userRole) return false;
+	const normalized = userRole.trim().toLowerCase();
+	if (
+		isSoloDoctor &&
+		(normalized === "doctor" || normalized === "owner" || normalized === "solo_doctor")
+	) {
+		return true;
+	}
+	return (
+		normalized === "owner" ||
+		normalized === "admin" ||
+		normalized === "administrator" ||
+		normalized === "senior_admin" ||
+		normalized === "manager"
+	);
+}
+
 export interface UseShiftViewControllerOptions {
 	dashboard?: Dashboard | undefined;
 	inChairAppointment: unknown;
@@ -31,11 +52,14 @@ export interface UseShiftViewControllerOptions {
 	patientsById: Map<string, unknown>;
 	setSelectedPatientId?: ((id: string | null) => void) | undefined;
 	maxShiftDurationMs?: number;
+	userRole?: string | undefined;
 }
 
 export function useShiftViewController({
-	dashboard, inChairAppointment, staffById, shiftStats, patientsById, setSelectedPatientId, maxShiftDurationMs,
+	dashboard, inChairAppointment, staffById, shiftStats, patientsById, setSelectedPatientId, maxShiftDurationMs, userRole,
 }: UseShiftViewControllerOptions) {
+	const isSoloMode = dashboard?.clinicSettings?.profile?.mode === "solo_doctor";
+	const canSyncCashboxShift = canRoleSyncShiftCashbox(userRole, isSoloMode);
 	const [isQueueBoardModalOpen, setIsQueueBoardModalOpen] = useState(false);
 	const [isPayrollModalOpen, setIsPayrollModalOpen] = useState(false);
 	const [isTimesheetT13ModalOpen, setIsTimesheetT13ModalOpen] = useState(false);
@@ -84,13 +108,15 @@ export function useShiftViewController({
 			autoClosedByTimeout: true,
 			reason,
 		});
-		try {
-			await closeCashboxShiftRequest({
-				force: true,
-				closedByUserId: meta?.activeAppointment?.doctorId,
-			});
-		} catch (err) {
-			logger.warn("[useShiftViewController] Auto-close shift request failed:", err);
+		if (canSyncCashboxShift) {
+			try {
+				await closeCashboxShiftRequest({
+					force: true,
+					closedByUserId: meta?.activeAppointment?.doctorId,
+				});
+			} catch (err) {
+				logger.warn("[useShiftViewController] Auto-close shift request failed:", err);
+			}
 		}
 	};
 
@@ -137,6 +163,9 @@ export function useShiftViewController({
 		let isCancelled = false;
 		const controller = new AbortController();
 		async function sync() {
+			if (!canSyncCashboxShift) {
+				return;
+			}
 			try {
 				try {
 					await fetch("/api/shifts/auto-close-check", {
@@ -190,7 +219,7 @@ export function useShiftViewController({
 			controller.abort();
 			unsubRoute();
 		};
-	}, []);
+	}, [canSyncCashboxShift]);
 
 	const handleToggleShift = async () => {
 		if (isShiftOpen) {
@@ -206,12 +235,14 @@ export function useShiftViewController({
 			}
 			const meta = getDashboardRuntimeMeta(dashboard);
 			staffTelemetryService.logShiftOpen("SHIFT-ACTIVE", meta?.activeAppointment?.doctorId, meta?.activeAppointment?.doctorName);
-			try {
-				await openCashboxShiftRequest({
-					openedByUserId: meta?.activeAppointment?.doctorId,
-				});
-			} catch (err) {
-				logger.warn("[useShiftViewController] Shift open request failed:", err);
+			if (canSyncCashboxShift) {
+				try {
+					await openCashboxShiftRequest({
+						openedByUserId: meta?.activeAppointment?.doctorId,
+					});
+				} catch (err) {
+					logger.warn("[useShiftViewController] Shift open request failed:", err);
+				}
 			}
 		}
 	};
@@ -233,19 +264,21 @@ export function useShiftViewController({
 			estimatedDoctorPayoutRub: summary?.calculatedPayoutRub ?? shiftStats.estimatedDoctorPayoutRub ?? 0,
 			countedCashRub: summary?.countedCashRub,
 		});
-		try {
-			await closeCashboxShiftRequest({
-				force: true,
-				closedByUserId: meta?.activeAppointment?.doctorId,
-				countedCashRub: summary?.countedCashRub,
-				incomeCashRub: shiftStats?.cashBreakdown?.cashRub,
-				incomeElectronicRub: shiftStats?.cashBreakdown?.cardRub,
-				incomeSbpRub: shiftStats?.cashBreakdown?.sbpRub,
-				advanceOffsetRub: shiftStats?.cashBreakdown?.depositRub,
-				netRevenueRub: shiftStats?.totalRevenueRub,
-			});
-		} catch (err) {
-			logger.warn("[useShiftViewController] Shift close request failed:", err);
+		if (canSyncCashboxShift) {
+			try {
+				await closeCashboxShiftRequest({
+					force: true,
+					closedByUserId: meta?.activeAppointment?.doctorId,
+					countedCashRub: summary?.countedCashRub,
+					incomeCashRub: shiftStats?.cashBreakdown?.cashRub,
+					incomeElectronicRub: shiftStats?.cashBreakdown?.cardRub,
+					incomeSbpRub: shiftStats?.cashBreakdown?.sbpRub,
+					advanceOffsetRub: shiftStats?.cashBreakdown?.depositRub,
+					netRevenueRub: shiftStats?.totalRevenueRub,
+				});
+			} catch (err) {
+				logger.warn("[useShiftViewController] Shift close request failed:", err);
+			}
 		}
 	};
 

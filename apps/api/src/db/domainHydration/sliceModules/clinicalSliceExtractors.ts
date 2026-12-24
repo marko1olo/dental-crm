@@ -117,12 +117,37 @@ export function extractAppointments(
 	report: DomainStateHydrationReport,
 	labOrderRows: Array<typeof schema.labOrders.$inferSelect> = [],
 ): Appointment[] {
+	const PROSTHETIC_LAB_REASON_RE =
+		/коронк|ортопед|протез|имплант|винир|вкладк|слепк|мост|абатмент|примерк|зтл/i;
+	const NON_LAB_REASON_RE =
+		/гигиен|air-?flow|чистк|отбел|перенос\s+записи|поверхностн\w*\s+кариес/i;
+
+	const matchesToothToken = (
+		toothFdi: string | null | undefined,
+		appointmentTooth: string | number | null | undefined,
+	): boolean => {
+		if (!toothFdi || appointmentTooth === null || appointmentTooth === undefined) return false;
+		const target = String(appointmentTooth).trim();
+		if (!target) return false;
+		return String(toothFdi)
+			.split(/[\s,;/]+/)
+			.map((t) => t.trim())
+			.includes(target);
+	};
+
 	const labOrdersByPatient = new Map<
 		string,
 		Array<typeof schema.labOrders.$inferSelect>
 	>();
 	for (const order of labOrderRows) {
-		if (!order.patientId || order.status === "cancelled") continue;
+		if (
+			!order.patientId ||
+			order.status === "cancelled" ||
+			order.status === "completed" ||
+			order.status === "installed"
+		) {
+			continue;
+		}
 		const existing = labOrdersByPatient.get(order.patientId) ?? [];
 		existing.push(order);
 		labOrdersByPatient.set(order.patientId, existing);
@@ -133,20 +158,18 @@ export function extractAppointments(
 			const patientOrders = appointment.patientId
 				? (labOrdersByPatient.get(appointment.patientId) ?? [])
 				: [];
-			const matchedOrder =
-				patientOrders.find(
-					(o) =>
-						appointment.toothNumber &&
-						String(o.toothFdi).includes(String(appointment.toothNumber)),
-				) ??
-				patientOrders.find(
-					(o) => o.status === "received" || o.status === "shipped",
-				) ??
-				patientOrders.find(
-					(o) => o.status === "in_progress" || o.status === "sent",
-				) ??
-				patientOrders[0] ??
-				null;
+			const reasonText = `${appointment.reason ?? ""} ${appointment.comment ?? ""}`.trim();
+			const isExplicitNonLabVisit = NON_LAB_REASON_RE.test(reasonText);
+			const isProstheticOrLabVisit = !isExplicitNonLabVisit && PROSTHETIC_LAB_REASON_RE.test(reasonText);
+			const matchedOrder = isExplicitNonLabVisit
+				? null
+				: (patientOrders.find((o) => matchesToothToken(o.toothFdi, appointment.toothNumber)) ??
+					(isProstheticOrLabVisit
+						? (patientOrders.find((o) => o.status === "received" || o.status === "shipped") ??
+							patientOrders.find((o) => o.status === "in_progress" || o.status === "sent") ??
+							patientOrders[0] ??
+							null)
+						: null));
 
 			const mappedStatus = matchedOrder
 				? matchedOrder.status === "received" ||

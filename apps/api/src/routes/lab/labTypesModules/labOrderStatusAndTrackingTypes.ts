@@ -30,10 +30,17 @@ export const createLabOrderEventSchema = z.object({
 		])
 		.default("submitted"),
 	actorType: z
-		.enum(["clinic_doctor", "dental_technician", "courier", "administrator"])
-		.default("clinic_doctor"),
+		.enum([
+			"clinic_doctor",
+			"clinic_assistant",
+			"clinic_staff",
+			"dental_technician",
+			"courier",
+			"administrator",
+		])
+		.optional(),
 	actorId: z.string().uuid().optional().nullable(),
-	actorName: z.string().trim().default("Сотрудник клиники"),
+	actorName: z.string().trim().max(200).optional(),
 	notes: z.string().trim().max(1000).optional().nullable(),
 	barcodeScanned: z.string().trim().optional().nullable(),
 	photoUrls: z

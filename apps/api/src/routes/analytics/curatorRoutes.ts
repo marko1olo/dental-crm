@@ -1,9 +1,15 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
+import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
+import { getRequestIdentity } from "../../security/identity.js";
+import {
+	fetchRoleMatrixOverrides,
+	permissionRefusalMessage,
+	roleHasPermissionWithOverrides,
+} from "../../security/permissionsModules/index.js";
 import { fetchCuratorAnalyticsPayload } from "./curatorQuery.js";
 import { persistCuratorStageInDb } from "./curatorStageHandler.js";
 import { updateCuratorStagePayloadSchema } from "./curatorTypes.js";
-import { requireExecutiveAccess } from "./executiveAccessGuard.js";
 
 const CURATOR_READ_AUTH_OPTIONS = {
 	requireStaffToken: true,
@@ -13,16 +19,122 @@ const CURATOR_WRITE_AUTH_OPTIONS = {
 	requireStaffToken: true,
 } as const;
 
+const CURATOR_PIPELINE_DENIED_ROLES: ReadonlySet<string> = new Set([
+	"registrar",
+	"call_center_operator",
+	"call_center",
+	"network_callcenter",
+	"marketer",
+	"marketing",
+	"assistant",
+	"senior_nurse",
+	"nurse",
+	"dental_technician",
+	"lab_technician",
+	"system_admin",
+]);
+
+function curatorPipelinePermission(mode: "read" | "write") {
+	return {
+		customCheck: async (
+			principal: VerifiedPrincipal,
+			request: FastifyRequest,
+			reply: FastifyReply,
+		): Promise<boolean> => {
+			const normalizedRole = (principal.role ?? "").trim().toLowerCase();
+			const identity = getRequestIdentity(request);
+			const overrides = await fetchRoleMatrixOverrides(principal.organizationId);
+			const context = {
+				clinicalRole: principal.clinicalRole ?? identity.clinicalRole,
+				canSignMedicalRecords:
+					principal.canSignMedicalRecords ?? identity.canSignMedicalRecords,
+				specialties: identity.specialties,
+				isMedicalWorker: principal.isMedicalWorker ?? identity.isMedicalWorker,
+			};
+
+			if (CURATOR_PIPELINE_DENIED_ROLES.has(normalizedRole)) {
+				reply.code(403).send({
+					error: "PermissionDenied",
+					permission: mode === "read" ? "analytics.read" : "schedule.write",
+					role: principal.role,
+					message: "Воронка куратора недоступна для вашей роли.",
+				});
+				return false;
+			}
+
+			const hasAnalyticsPnl = roleHasPermissionWithOverrides(
+				principal.role,
+				"analytics.pnl",
+				overrides,
+				context,
+			);
+			const hasAnalyticsRead = roleHasPermissionWithOverrides(
+				principal.role,
+				"analytics.read",
+				overrides,
+				context,
+			);
+			const hasClinicalRead = roleHasPermissionWithOverrides(
+				principal.role,
+				"clinical.read",
+				overrides,
+				context,
+			);
+			const hasClinicalWrite = roleHasPermissionWithOverrides(
+				principal.role,
+				"clinical.write",
+				overrides,
+				context,
+			);
+			const hasScheduleWrite = roleHasPermissionWithOverrides(
+				principal.role,
+				"schedule.write",
+				overrides,
+				context,
+			);
+			const hasPatientsWrite = roleHasPermissionWithOverrides(
+				principal.role,
+				"patients.write",
+				overrides,
+				context,
+			);
+
+			const allowed =
+				mode === "read"
+					? hasAnalyticsPnl ||
+						hasClinicalWrite ||
+						(hasClinicalRead &&
+							(hasAnalyticsRead || (hasScheduleWrite && hasPatientsWrite)))
+					: hasClinicalWrite ||
+						(hasClinicalRead && hasScheduleWrite && hasPatientsWrite);
+
+			if (!allowed) {
+				reply.code(403).send({
+					error: "PermissionDenied",
+					permission: mode === "read" ? "analytics.read" : "schedule.write",
+					role: principal.role,
+					message: permissionRefusalMessage(
+						principal.role,
+						mode === "read" ? "analytics.read" : "schedule.write",
+					),
+				});
+				return false;
+			}
+			return true;
+		},
+	} as const;
+}
+
+const CURATOR_PIPELINE_READ_PERMISSION = curatorPipelinePermission("read");
+const CURATOR_PIPELINE_WRITE_PERMISSION = curatorPipelinePermission("write");
+
 /**
  * ФИЧА #27 — ВЫДЕЛЕННАЯ РОЛЬ «КУРАТОР ПАЦИЕНТОВ» И АНАЛИТИКА ВОРОНКИ
  */
 export async function registerCuratorRoutes(app: FastifyInstance) {
 	defineTenantQuery(app, {
 		path: "/api/analytics/curators",
-		permission: {
-			customCheck: async (_principal, request, reply) =>
-				Boolean(await requireExecutiveAccess(request, reply)),
-		},
+		permission: CURATOR_PIPELINE_READ_PERMISSION,
 		authOptions: {
 			...CURATOR_READ_AUTH_OPTIONS,
 		},
@@ -44,9 +156,7 @@ export async function registerCuratorRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "PATCH",
 		path: "/api/analytics/curators/stage",
-		permission: {
-			anyOf: ["analytics.read", "clinical.write", "schedule.write"],
-		},
+		permission: CURATOR_PIPELINE_WRITE_PERMISSION,
 		authOptions: CURATOR_WRITE_AUTH_OPTIONS,
 		idempotency: "required_header",
 		handler: async ({ tx, organizationId: orgId, request, reply }) => {

@@ -1,4 +1,4 @@
-import { type Appointment, type Dashboard } from "@dental/shared";
+import { hasPermission, type Appointment, type Dashboard } from "@dental/shared";
 import {
 	AlertTriangle,
 	Clock,
@@ -17,6 +17,8 @@ import {
 } from "../ui/DenteContextMenu";
 import { useAppStore } from "../../store/appStore";
 import { usePatientStore } from "../../store/patientStore";
+import { useSettingsStore } from "../../store/settingsStore";
+import { getFilteredAppViews } from "../../utils/routeUtils";
 import { showToast } from "../GlobalToast";
 import {
 	formatDoctorShortName,
@@ -33,6 +35,8 @@ import {
 	isRedundantScheduleComment,
 	getNormalizedAppointmentStatusLabel,
 	buildLabOrderLookupMaps,
+	findLabOrderO1,
+	resolveAppointmentLabStatus,
 } from "./appointmentCardHelpers";
 import { openVisitWithBackendSync } from "./appointmentCardActions/visitSyncHelper";
 import { GridAppointmentHoverHud } from "./GridAppointmentHoverHud";
@@ -47,6 +51,7 @@ import {
 	AppointmentAllergyChip,
 	AppointmentCitoChip,
 	AppointmentDebtChip,
+	AppointmentLabChip,
 	AppointmentPlanChip,
 	AppointmentSourceChip,
 	AppointmentToothChip,
@@ -68,6 +73,132 @@ function readNestedPatientFullName(appt: Appointment): string | undefined {
 
 function readCardProp(obj: unknown, key: string): unknown {
 	return isPlainRecord(obj) ? obj[key] : undefined;
+}
+
+export function resolveAppointmentCardContextPermissions(params: {
+	readonly role: Parameters<typeof getFilteredAppViews>[0];
+	readonly clinicMode: ReturnType<typeof resolveClinicMode>;
+}): { readonly canOpenFinance: boolean; readonly canWriteSchedule: boolean } {
+	const isSoloDoctor = params.clinicMode === "solo_doctor";
+	const canOpenFinance = getFilteredAppViews(params.role, {
+		clinicMode: params.clinicMode,
+	}).includes("finance");
+	const canWriteSchedule = hasPermission(params.role, "schedule.manage", "own", {
+		isSoloDoctor,
+	});
+	return { canOpenFinance, canWriteSchedule };
+}
+
+export function buildAppointmentCardContextMenuItems(params: {
+	readonly appointment: Appointment;
+	readonly pName: string;
+	readonly patObj?: Dashboard["patients"][number] | undefined;
+	readonly canOpenFinance: boolean;
+	readonly canWriteSchedule: boolean;
+	readonly onAppointmentClick: (a: Appointment) => void;
+	readonly onQuickStatusChange?: ((id: string, status: Appointment["status"]) => void) | undefined;
+	readonly onAdjustDuration: (a: Appointment, deltaMin: number) => void;
+	readonly onFreeSlotToWaitlist: (a: Appointment) => void;
+}): DenteContextMenuItem[] {
+	const {
+		appointment: a,
+		pName,
+		patObj,
+		canOpenFinance,
+		canWriteSchedule,
+		onAppointmentClick,
+		onQuickStatusChange,
+		onAdjustDuration,
+		onFreeSlotToWaitlist,
+	} = params;
+	const pid = patObj?.id || a.patientId;
+	const items: DenteContextMenuItem[] = [
+		{
+			id: "open-visit",
+			label: "Открыть карту приёма",
+			icon: <FileText />,
+			shortcutHint: "Двойной клик",
+			onSelect: () => {
+				if (pid) {
+					void openVisitWithBackendSync(a, patObj);
+					showToast(`Открыта карта приёма: ${pName}`, "info");
+				} else {
+					onAppointmentClick(a);
+				}
+			},
+		},
+	];
+
+	if (canWriteSchedule) {
+		items.push(
+			{
+				id: "toggle-chair",
+				label:
+					a.status === "in_treatment"
+						? "Завершить приём"
+						: "Пригласить в кресло",
+				icon: a.status === "in_treatment" ? <FileText /> : <Play />,
+				onSelect: () => {
+					if (a.status === "in_treatment") {
+						onQuickStatusChange?.(a.id, "completed");
+						showToast(`Приём «${pName}» завершён`, "success");
+					} else {
+						onQuickStatusChange?.(a.id, "in_treatment");
+						showToast(`Пациент «${pName}» в кресле`, "success");
+					}
+				},
+			},
+			{
+				id: "extend-15",
+				label: "Продлить на +15 мин",
+				icon: <Clock />,
+				onSelect: () => onAdjustDuration(a, 15),
+			},
+		);
+	}
+
+	if (canOpenFinance) {
+		items.push({
+			id: "checkout",
+			label: "Оплата на кассе",
+			icon: <CreditCard />,
+			onSelect: () => {
+				if (pid) usePatientStore.getState().setSelectedPatientId(pid);
+				emitClinicEvent("cashbox:open", {
+					mode: "checkout",
+					patientId: pid,
+					patientName: pName,
+				});
+			},
+		});
+	}
+
+	if (patObj?.phone) {
+		const phoneText = patObj.phone;
+		items.push({
+			id: "copy-phone",
+			label: "Скопировать телефон",
+			icon: <Copy />,
+			dividerBefore: true,
+			onSelect: () => {
+				void copyToClinicClipboard(phoneText).then((ok) => {
+					if (ok) showToast(`Телефон скопирован: ${phoneText}`, "success");
+				});
+			},
+		});
+	}
+
+	if (canWriteSchedule) {
+		items.push({
+			id: "waitlist",
+			label: "Перенести в лист ожидания",
+			icon: <ListPlus />,
+			dividerBefore: !patObj?.phone,
+			onSelect: () => onFreeSlotToWaitlist(a),
+		});
+	}
+
+	return items;
 }
 
 /**
@@ -138,6 +269,19 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 		[labOrderLookupMap, labOrders],
 	);
 	const effectiveLabMap = labOrderLookupMap ?? fallbackLabMap;
+	const explicitLabOrderId = readOptionalStringProp(a, "labOrderId");
+	const matchedLabOrder = effectiveLabMap
+		? findLabOrderO1(effectiveLabMap, a.id, explicitLabOrderId, undefined)
+		: undefined;
+	const labStatus = useMemo(
+		() =>
+			resolveAppointmentLabStatus(
+				a,
+				matchedLabOrder,
+				a.startsAt ? new Date(a.startsAt) : new Date(),
+			),
+		[a, matchedLabOrder],
+	);
 
 	const rawDuration = readCardProp(a, "durationMinutes");
 	const diffMs = Date.parse(a.endsAt) - Date.parse(a.startsAt);
@@ -154,17 +298,25 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 	const cleanComment = sanitizeScheduleCardText(a.comment);
 	const normalizedStatusLabel = getNormalizedAppointmentStatusLabel(a.status, appointmentLabels);
 	const isCommentRedundant = isRedundantScheduleComment(cleanComment, procedureLabel, normalizedStatusLabel);
-	const isSoloDoctor = resolveClinicMode(dashboard.clinicSettings?.profile?.mode) === "solo_doctor";
+	const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
+	const storeClinicMode = useSettingsStore((s) => s.clinicMode);
+	const effectiveClinicMode =
+		resolveClinicMode(dashboard.clinicSettings?.profile?.mode) ?? storeClinicMode;
+	const isSoloDoctor = effectiveClinicMode === "solo_doctor";
+	const { canOpenFinance, canWriteSchedule } = resolveAppointmentCardContextPermissions({
+		role: selectedWorkspaceRole,
+		clinicMode: effectiveClinicMode,
+	});
 	const sourceBadge = resolveAppointmentSourceBadge(a, staffLookupMap, isSoloDoctor);
 
 	const isCancelledOrNoShow = (a.status === "cancelled" || a.status === "no_show") &&
 		Boolean(a.startsAt) && new Date(a.startsAt).getTime() > Date.now();
 
-	const isTightCard = proportionalHeight <= 56;
-	const isMediumCard = proportionalHeight > 56 && proportionalHeight <= 90;
+	const isTightCard = proportionalHeight <= 68;
+	const isMediumCard = proportionalHeight > 68 && proportionalHeight <= 90;
 	const hasDebt = typeof pBalance === "number" && Number.isFinite(pBalance) && pBalance < 0;
 	const hasAdvance = typeof pBalance === "number" && Number.isFinite(pBalance) && pBalance > 0;
-	const hasMetaSignals = Boolean(pAllergyAlert) || hasDebt || hasAdvance;
+	const hasMetaSignals = Boolean(pAllergyAlert) || hasDebt || hasAdvance || Boolean(labStatus);
 	const hasSeparateSignalsRow = !isTightCard && !isCancelledOrNoShow && proportionalHeight >= 96 && hasMetaSignals;
 	const showComment =
 		Boolean(cleanComment) &&
@@ -174,94 +326,31 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 			? (exactCardHeightPx !== undefined ? exactCardHeightPx >= 142 : durationMin >= 105)
 			: (exactCardHeightPx !== undefined ? exactCardHeightPx >= 116 : durationMin >= 55));
 
-	const cardContextMenuItems = useMemo((): DenteContextMenuItem[] => {
-		const pid = patObj?.id || a.patientId;
-		const items: DenteContextMenuItem[] = [
-			{
-				id: "open-visit",
-				label: "Открыть карту приёма",
-				icon: <FileText />,
-				shortcutHint: "Двойной клик",
-				onSelect: () => {
-					if (pid) {
-						void openVisitWithBackendSync(a, patObj);
-						showToast(`Открыта карта приёма: ${pName}`, "info");
-					} else {
-						onAppointmentClick(a);
-					}
-				},
-			},
-			{
-				id: "toggle-chair",
-				label:
-					a.status === "in_treatment"
-						? "Завершить приём"
-						: "Пригласить в кресло",
-				icon: a.status === "in_treatment" ? <FileText /> : <Play />,
-				onSelect: () => {
-					if (a.status === "in_treatment") {
-						onQuickStatusChange?.(a.id, "completed");
-						showToast(`Приём «${pName}» завершён`, "success");
-					} else {
-						onQuickStatusChange?.(a.id, "in_treatment");
-						showToast(`Пациент «${pName}» в кресле`, "success");
-					}
-				},
-			},
-			{
-				id: "extend-15",
-				label: "Продлить на +15 мин",
-				icon: <Clock />,
-				onSelect: () => onAdjustDuration(a, 15),
-			},
-			{
-				id: "checkout",
-				label: "Оплата на кассе",
-				icon: <CreditCard />,
-				onSelect: () => {
-					if (pid) usePatientStore.getState().setSelectedPatientId(pid);
-					emitClinicEvent("cashbox:open", {
-						mode: "checkout",
-						patientId: pid,
-						patientName: pName,
-					});
-				},
-			},
-		];
-
-		if (patObj?.phone) {
-			const phoneText = patObj.phone;
-			items.push({
-				id: "copy-phone",
-				label: "Скопировать телефон",
-				icon: <Copy />,
-				dividerBefore: true,
-				onSelect: () => {
-					void copyToClinicClipboard(phoneText).then((ok) => {
-						if (ok) showToast(`Телефон скопирован: ${phoneText}`, "success");
-					});
-				},
-			});
-		}
-
-		items.push({
-			id: "waitlist",
-			label: "Перенести в лист ожидания",
-			icon: <ListPlus />,
-			dividerBefore: !patObj?.phone,
-			onSelect: () => onFreeSlotToWaitlist(a),
-		});
-
-		return items;
-	}, [
-		a,
-		pName,
-		patObj,
-		onAppointmentClick,
-		onQuickStatusChange,
-		onAdjustDuration,
-		onFreeSlotToWaitlist,
-	]);
+	const cardContextMenuItems = useMemo(
+		(): DenteContextMenuItem[] =>
+			buildAppointmentCardContextMenuItems({
+				appointment: a,
+				pName,
+				patObj,
+				canOpenFinance,
+				canWriteSchedule,
+				onAppointmentClick,
+				onQuickStatusChange,
+				onAdjustDuration,
+				onFreeSlotToWaitlist,
+			}),
+		[
+			a,
+			pName,
+			patObj,
+			canOpenFinance,
+			canWriteSchedule,
+			onAppointmentClick,
+			onQuickStatusChange,
+			onAdjustDuration,
+			onFreeSlotToWaitlist,
+		],
+	);
 
 	return (
 		<div
@@ -337,7 +426,7 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 			data-density={densityMode || "unified"}
 			data-hovered={isHovered || isMenuOpen || isStatusPickerOpen ? "true" : undefined}
 			className={`appointment-card m-0 mb-0 w-full h-full text-left rounded-lg text-xs font-semibold hover:shadow-[0_4px_12px_rgba(15,23,42,0.08)] dark:hover:shadow-[0_4px_12px_rgba(0,0,0,0.4)] flex flex-col justify-start gap-1 transition-all duration-150 cursor-grab active:cursor-grabbing relative transform-gpu px-2.5 ${
-				isTightCard ? "py-1" : proportionalHeight >= 96 ? "py-2" : "py-1.5"
+				isTightCard ? "py-0.5" : proportionalHeight >= 96 ? "py-2" : "py-1.5"
 			} ${
 				isMenuOpen || isStatusPickerOpen || isCancelledOrNoShow ? "overflow-visible z-50" : "overflow-hidden z-10"
 			} ${getGridAppointmentCardContainerClasses(
@@ -394,13 +483,13 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 				>
 					<div
 						className={`flex-1 min-w-0 flex flex-col justify-between ${
-							isTightCard ? "gap-0.5" : "gap-1.5"
+							isTightCard ? "gap-0" : "gap-1.5"
 						} ${isMenuOpen || isStatusPickerOpen || isCancelledOrNoShow ? "overflow-visible" : "overflow-hidden"}`}
 					>
 						{/* ROW 1 (CLEAN HEADER): Time + Patient FIO (+ urgent CITO only) | Status Pill */}
 						<div
 							className={`appointment-card-row-header flex items-center justify-between gap-2 w-full min-w-0 ${
-								isTightCard ? "min-h-[24px]" : "h-7"
+								isTightCard ? "h-5 min-h-[20px]" : "h-7"
 							}`}
 							data-testid={`appointment-card-header-${a.id}`}
 						>
@@ -446,6 +535,9 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 										className="appointment-card-row-signals flex items-center flex-wrap gap-1.5 w-full min-w-0"
 										data-testid={`appointment-card-signals-row-${a.id}`}
 									>
+										{labStatus && (
+											<AppointmentLabChip labStatus={labStatus} appointmentId={a.id} />
+										)}
 										{pAllergyAlert && (
 											<AppointmentAllergyChip allergyAlert={pAllergyAlert} appointmentId={a.id} />
 										)}
@@ -481,7 +573,7 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 										>
 											{compactProcedureLabel && (
 												<span
-													className="font-normal text-[var(--ink-soft,var(--ink))] truncate min-w-0"
+													className="font-normal text-[var(--ink-soft,var(--ink))] truncate min-w-0 flex-1 basis-auto"
 													title={rawFullReason || procedureLabel}
 												>
 													{compactProcedureLabel}
@@ -497,6 +589,9 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 											{Boolean(a.treatmentPlanId) && (
 												<AppointmentPlanChip appointmentId={a.id} />
 											)}
+											{!hasSeparateSignalsRow && labStatus && (
+												<AppointmentLabChip labStatus={labStatus} appointmentId={a.id} />
+											)}
 											{!hasSeparateSignalsRow && pAllergyAlert && (
 												<AppointmentAllergyChip allergyAlert={pAllergyAlert} appointmentId={a.id} />
 											)}
@@ -506,17 +601,17 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 											{!isTightCard && sourceBadge && (
 												<AppointmentSourceChip source={sourceBadge} appointmentId={a.id} />
 											)}
-											{!isTightCard && (
+											{!isTightCard && !labStatus && (
 												<span className="text-xs tabular-nums text-[var(--muted)] shrink-0 whitespace-nowrap">
 													{`${durationMin} мин`}
 												</span>
 											)}
-											{!isSoloDoctor && docObj && (
+											{!isSoloDoctor && docObj && !isTightCard && !labStatus && (
 												<span
-													className="text-xs text-[var(--muted)] whitespace-nowrap shrink-0"
+													className="text-xs text-[var(--muted)] truncate min-w-0"
 													title={`Врач: ${docObj.fullName}`}
 												>
-													{(compactProcedureLabel || nonDuplicateTeeth.length > 0 || Boolean(a.treatmentPlanId) || (!isTightCard && Boolean(sourceBadge))) ? "· " : ""}
+													{(compactProcedureLabel || nonDuplicateTeeth.length > 0 || Boolean(a.treatmentPlanId) || Boolean(sourceBadge)) ? "· " : ""}
 													{formatDoctorShortName(docObj.fullName)}
 												</span>
 											)}

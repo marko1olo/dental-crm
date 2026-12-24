@@ -18,6 +18,11 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 		props.userRole === "solo_doctor" ||
 		props.userRole === "head_doctor" ||
 		props.userRole === "owner";
+	const isCashShiftOperator =
+		props.userRole === "administrator" ||
+		props.userRole === "cashier" ||
+		props.userRole === "senior_admin" ||
+		props.userRole === "admin";
 	const isSoloDoctor = props.userRole === "solo_doctor";
 	const appointments = props.appointments ?? [];
 	const heroAppt =
@@ -237,7 +242,7 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 						) : null}
 					</section>
 				) : (
-					<ShiftMetricsHeader {...props} {...state} heroOnly />
+					<ShiftMetricsHeader {...props} {...state} heroOnly hideRevenueSummary={!isCashShiftOperator} />
 				)}
 			</div>
 
