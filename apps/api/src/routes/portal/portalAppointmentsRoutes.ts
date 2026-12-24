@@ -1,31 +1,45 @@
-import { and, asc, desc, eq, gt, lt, ne, notInArray, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, lt, ne, notInArray, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { definePublicRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import {
+	acquireCanonicalScheduleAdvisoryLocks,
+	findConflictingTimeReservation,
+} from "../../db/appointmentsQueryModules/scheduleReservationLockHelpers.js";
+import { isPatientBookingBlocked } from "../../db/patientArchiveReasonsAndBlacklistsQuery.js";
+import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import {
 	appointments,
 	chairs,
 	idempotencyKeys,
 	organizations,
 	patients,
+	scheduleSlotLeases,
 	users,
 } from "../../db/schema.js";
-import { DEFAULT_TIMEZONE } from "../publicBooking/types.js";
+import { FREED_APPOINTMENT_STATUSES } from "../appointmentErrors.js";
+import { resolveClinicTimeZone } from "../payrollModules/payrollTypesAndQueries.js";
+import { loadDoctorRosterIntervalsForDate } from "../publicBooking/bookingModules/publicBookingSlotEngine.js";
 import {
-	intersectWorkingWindows,
+	BOOKABLE_CLINICAL_ROLES,
+	isBookableClinician,
+	isSlotWithinAnyWindow,
 	resolveDaySchedule,
-	resolveDoctorDaySchedule,
-	utcToLocalWallTime,
+	resolveDoctorEffectiveWindows,
+	resolveLocalSlotMinutes,
 } from "../publicBooking/slotAvailabilityEngine.js";
 import { extractPortalPatient } from "./portalAuthStore.js";
 import {
 	bookAppointmentBodySchema,
 	cancelAppointmentBodySchema,
 	rescheduleAppointmentBodySchema,
-	type CancelAppointmentBody,
 } from "./types.js";
-import { computePayloadHash, isValidUuid } from "@dental/shared";
+import {
+	computePayloadHash,
+	DEFAULT_CLINIC_TIMEZONE,
+	isValidUuid,
+	resolveValidIanaTimeZone,
+} from "@dental/shared";
 
 const portalAppointmentIdParamsSchema = z
 	.object({
@@ -33,14 +47,299 @@ const portalAppointmentIdParamsSchema = z
 	})
 	.passthrough();
 
-function readClinicTimezone(clinicSchedule: unknown): string {
-	if (clinicSchedule !== null && typeof clinicSchedule === "object" && "timezone" in clinicSchedule) {
-		const tzValue = Reflect.get(clinicSchedule, "timezone");
-		if (typeof tzValue === "string" && tzValue.trim().length > 0) {
-			return tzValue;
+type PortalGuardRejection = {
+	readonly ok: false;
+	readonly status: number;
+	readonly error: string;
+	readonly message: string;
+};
+
+async function assertPortalPatientCanBook(
+	tx: TenantDb,
+	organizationId: string,
+	patientId: string,
+): Promise<PortalGuardRejection | null> {
+	const [patientRow] = await tx
+		.select({ id: patients.id, status: patients.status })
+		.from(patients)
+		.where(and(eq(patients.id, patientId), eq(patients.organizationId, organizationId)))
+		.limit(1);
+
+	if (!patientRow) {
+		return {
+			ok: false,
+			status: 404,
+			error: "PatientNotFound",
+			message: "Карта пациента не найдена в клинике.",
+		};
+	}
+
+	if (patientRow.status === "archived") {
+		return {
+			ok: false,
+			status: 403,
+			error: "PatientArchived",
+			message:
+				"Запись невозможна: карта пациента находится в архиве. Пожалуйста, обратитесь в клинику по телефону.",
+		};
+	}
+
+	const blocked = await isPatientBookingBlocked(organizationId, patientId, tx);
+	if (blocked) {
+		return {
+			ok: false,
+			status: 403,
+			error: "BookingBlocked",
+			message: "Онлайн-запись для этого пациента закрыта. Позвоните в клинику.",
+		};
+	}
+
+	return null;
+}
+
+async function validatePortalDoctorAndWorkingWindow(
+	tx: TenantDb,
+	params: {
+		organizationId: string;
+		doctorId: string;
+		startDate: Date;
+		endDate: Date;
+	},
+): Promise<{ readonly ok: true; readonly tz: string } | PortalGuardRejection> {
+	const { organizationId, doctorId, startDate, endDate } = params;
+
+	const [orgRow] = await tx
+		.select({
+			clinicSchedule: organizations.clinicSchedule,
+			clinicMode: organizations.clinicMode,
+		})
+		.from(organizations)
+		.where(eq(organizations.id, organizationId))
+		.limit(1);
+
+	const [doctorRow] = await tx
+		.select({
+			id: users.id,
+			role: users.role,
+			isActive: users.isActive,
+			specialties: users.specialties,
+			workingHours: users.workingHours,
+		})
+		.from(users)
+		.where(and(eq(users.id, doctorId), eq(users.organizationId, organizationId)))
+		.orderBy(asc(users.id))
+		.limit(1);
+
+	if (
+		!doctorRow ||
+		!doctorRow.isActive ||
+		!isBookableClinician(doctorRow.role, orgRow?.clinicMode, doctorRow.specialties)
+	) {
+		return {
+			ok: false,
+			status: 404,
+			error: "DoctorNotFound",
+			message: "Выбранный врач не найден или не ведёт приём в этой клинике.",
+		};
+	}
+
+	const rawTz = await resolveClinicTimeZone(tx, organizationId);
+	const tz = resolveValidIanaTimeZone(rawTz, DEFAULT_CLINIC_TIMEZONE);
+	const localSlot = resolveLocalSlotMinutes(startDate, endDate, tz);
+
+	const clinicDaySchedule = resolveDaySchedule(
+		orgRow?.clinicSchedule,
+		localSlot.weekday,
+	);
+	if (!clinicDaySchedule.isWorking) {
+		return {
+			ok: false,
+			status: 409,
+			error: "ClinicClosed",
+			message: "В этот день клиника не работает. Пожалуйста, выберите другую дату.",
+		};
+	}
+
+	const rosterIntervalsByDoctor = await loadDoctorRosterIntervalsForDate(
+		tx,
+		organizationId,
+		localSlot.dateIso,
+		[doctorRow.id],
+	);
+	const workingWindows = resolveDoctorEffectiveWindows({
+		clinicDay: clinicDaySchedule,
+		doctorWorkingHours: doctorRow.workingHours,
+		weekday: localSlot.weekday,
+		rosterOverride: rosterIntervalsByDoctor.get(doctorRow.id),
+		minSlotMinutes: 1,
+	});
+	if (workingWindows.length === 0) {
+		return {
+			ok: false,
+			status: 409,
+			error: "DoctorNotWorking",
+			message: "В этот день выбранный врач не ведёт приём. Пожалуйста, выберите другую дату.",
+		};
+	}
+
+	if (
+		!localSlot.valid ||
+		!isSlotWithinAnyWindow(localSlot.startMinute, localSlot.endMinute, workingWindows)
+	) {
+		return {
+			ok: false,
+			status: 409,
+			error: "OutsideWorkingHours",
+			message:
+				"Выбранное время находится вне рабочих часов приёма. Пожалуйста, выберите рабочее окно врача.",
+		};
+	}
+
+	return { ok: true, tz };
+}
+
+async function lockAndSelectPortalChair(
+	tx: TenantDb,
+	params: {
+		organizationId: string;
+		doctorId: string | null;
+		startDate: Date;
+		endDate: Date;
+		tz: string;
+		excludeAppointmentId?: string | undefined;
+		preferredChairId?: string | null | undefined;
+	},
+): Promise<{ readonly ok: true; readonly selectedChairId: string | null } | PortalGuardRejection> {
+	const {
+		organizationId,
+		doctorId,
+		startDate,
+		endDate,
+		tz,
+		excludeAppointmentId,
+		preferredChairId,
+	} = params;
+
+	const activeChairs = await tx
+		.select({ id: chairs.id, name: chairs.name })
+		.from(chairs)
+		.where(and(eq(chairs.organizationId, organizationId), eq(chairs.isActive, true)));
+
+	const canonicalChairs = [...activeChairs].sort((a, b) => a.id.localeCompare(b.id));
+
+	await acquireCanonicalScheduleAdvisoryLocks(tx, organizationId, {
+		chairIds: canonicalChairs.map((c) => c.id),
+		doctorUserId: doctorId,
+	});
+
+	if (canonicalChairs.length > 0) {
+		await tx
+			.select({ id: chairs.id })
+			.from(chairs)
+			.where(
+				and(
+					eq(chairs.organizationId, organizationId),
+					inArray(chairs.id, canonicalChairs.map((c) => c.id)),
+				),
+			)
+			.orderBy(asc(chairs.id))
+			.for("update");
+	}
+
+	const activeLeases = await tx
+		.select({
+			chairId: scheduleSlotLeases.chairId,
+			doctorUserId: scheduleSlotLeases.doctorUserId,
+		})
+		.from(scheduleSlotLeases)
+		.where(
+			and(
+				eq(scheduleSlotLeases.organizationId, organizationId),
+				gt(scheduleSlotLeases.expiresAt, new Date()),
+				lt(scheduleSlotLeases.startsAt, endDate),
+				gt(scheduleSlotLeases.endsAt, startDate),
+			),
+		);
+
+	if (doctorId && activeLeases.some((l) => l.doctorUserId === doctorId)) {
+		return {
+			ok: false,
+			status: 409,
+			error: "SlotConflict",
+			message:
+				"Выбранное время у врача временно удерживается другой записью. Пожалуйста, выберите другой интервал.",
+		};
+	}
+
+	const leasedChairIds = new Set(
+		activeLeases.map((l) => l.chairId).filter((id): id is string => Boolean(id)),
+	);
+
+	if (canonicalChairs.length === 0) {
+		const globalReserved = await findConflictingTimeReservation(tx, organizationId, {
+			startsAt: startDate,
+			endsAt: endDate,
+			timeZone: tz,
+		});
+		if (globalReserved) {
+			return {
+				ok: false,
+				status: 409,
+				error: "SlotConflict",
+				message:
+					"Выбранное время заблокировано технологическим резервом клиники. Пожалуйста, выберите другой интервал.",
+			};
+		}
+		return { ok: true, selectedChairId: null };
+	}
+
+	const candidateChairs = preferredChairId
+		? [...canonicalChairs].sort((a, b) => {
+				if (a.id === preferredChairId) return -1;
+				if (b.id === preferredChairId) return 1;
+				return a.id.localeCompare(b.id);
+			})
+		: canonicalChairs;
+
+	for (const chair of candidateChairs) {
+		if (leasedChairIds.has(chair.id)) continue;
+
+		const reserved = await findConflictingTimeReservation(tx, organizationId, {
+			startsAt: startDate,
+			endsAt: endDate,
+			chairId: chair.id,
+			chairName: chair.name,
+			timeZone: tz,
+		});
+		if (reserved) continue;
+
+		const [occupied] = await tx
+			.select({ id: appointments.id })
+			.from(appointments)
+			.where(
+				and(
+					eq(appointments.organizationId, organizationId),
+					...(excludeAppointmentId ? [ne(appointments.id, excludeAppointmentId)] : []),
+					eq(appointments.chairId, chair.id),
+					lt(appointments.startsAt, endDate),
+					gt(appointments.endsAt, startDate),
+					notInArray(appointments.status, [...FREED_APPOINTMENT_STATUSES]),
+				),
+			)
+			.limit(1);
+
+		if (!occupied) {
+			return { ok: true, selectedChairId: chair.id };
 		}
 	}
-	return DEFAULT_TIMEZONE;
+
+	return {
+		ok: false,
+		status: 409,
+		error: "NoAvailableChairs",
+		message:
+			"На выбранное время нет свободных стоматологических кресел. Пожалуйста, выберите другой интервал.",
+	};
 }
 
 export async function registerPortalAppointmentsRoutes(server: FastifyInstance): Promise<void> {
@@ -238,145 +537,42 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 					}
 				}
 
-				// 1. Read clinic schedule & doctor working hours (no row lock yet — lock order is Chair -> Doctor -> Patient)
-				const [orgRow] = await tx
-					.select({
-						clinicSchedule: organizations.clinicSchedule,
-					})
-					.from(organizations)
-					.where(eq(organizations.id, auth.organizationId))
-					.limit(1);
-
-				const [doctorRow] = await tx
-					.select({
-						id: users.id,
-						workingHours: users.workingHours,
-					})
-					.from(users)
-					.where(
-						and(
-							eq(users.id, doctorId),
-							eq(users.organizationId, auth.organizationId),
-						),
-					)
-					.orderBy(asc(users.id))
-					.limit(1);
-
-				if (!doctorRow) {
-					reply.status(404);
-					return {
-						error: "DoctorNotFound",
-						message: "Выбранный врач не найден в этой клинике.",
-					};
-				}
-
-				const tz = readClinicTimezone(orgRow?.clinicSchedule);
-				const localStart = utcToLocalWallTime(startDate, tz);
-				const localEnd = utcToLocalWallTime(endDate, tz);
-
-				const clinicDaySchedule = resolveDaySchedule(
-					orgRow?.clinicSchedule,
-					localStart.weekday,
+				// 0b. Block archived or blacklisted patients from booking via portal
+				const patientBlock = await assertPortalPatientCanBook(
+					tx,
+					auth.organizationId,
+					auth.patientId,
 				);
-				if (!clinicDaySchedule.isWorking) {
-					reply.status(409);
-					return {
-						error: "ClinicClosed",
-						message: "В этот день клиника не работает. Пожалуйста, выберите другую дату.",
-					};
+				if (patientBlock) {
+					reply.status(patientBlock.status);
+					return { error: patientBlock.error, message: patientBlock.message };
 				}
 
-				const doctorWindow = resolveDoctorDaySchedule(
-					doctorRow.workingHours,
-					localStart.weekday,
-					clinicDaySchedule,
-				);
-				const effectiveWindow = intersectWorkingWindows(
-					clinicDaySchedule,
-					doctorWindow,
-					1,
-				);
-				if (!effectiveWindow.isWorking) {
-					reply.status(409);
-					return {
-						error: "DoctorNotWorking",
-						message: "В этот день выбранный врач не ведёт приём. Пожалуйста, выберите другую дату.",
-					};
+				// 1. Verify active bookable clinician + clinic timezone + shift rosters / working hours
+				const scheduleCheck = await validatePortalDoctorAndWorkingWindow(tx, {
+					organizationId: auth.organizationId,
+					doctorId,
+					startDate,
+					endDate,
+				});
+				if (!scheduleCheck.ok) {
+					reply.status(scheduleCheck.status);
+					return { error: scheduleCheck.error, message: scheduleCheck.message };
 				}
 
-				const startMinute = localStart.hours * 60 + localStart.minutes;
-				const endMinute = localEnd.hours * 60 + localEnd.minutes;
-				if (
-					startMinute < effectiveWindow.startMinute ||
-					endMinute > effectiveWindow.endMinute ||
-					endMinute <= startMinute
-				) {
-					reply.status(409);
-					return {
-						error: "OutsideWorkingHours",
-						message: "Выбранное время находится вне рабочих часов приёма. Пожалуйста, выберите рабочее окно врача.",
-					};
+				// 2. Canonical advisory locks + active leases + time reservations + free chair selection
+				const chairSelection = await lockAndSelectPortalChair(tx, {
+					organizationId: auth.organizationId,
+					doctorId,
+					startDate,
+					endDate,
+					tz: scheduleCheck.tz,
+				});
+				if (!chairSelection.ok) {
+					reply.status(chairSelection.status);
+					return { error: chairSelection.error, message: chairSelection.message };
 				}
-
-				// 2. SEV-2: Автоматическое определение и назначение свободного стоматологического кресла (chairId)
-				const activeChairs = await tx
-					.select({ id: chairs.id })
-					.from(chairs)
-					.where(
-						and(
-							eq(chairs.organizationId, auth.organizationId),
-							eq(chairs.isActive, true),
-						),
-					);
-
-				let selectedChairId: string | null = null;
-				if (activeChairs.length > 0) {
-					const sortedChairs = [...activeChairs].sort((a, b) =>
-						a.id.localeCompare(b.id),
-					);
-					for (const chair of sortedChairs) {
-						const [occupied] = await tx
-							.select({ id: appointments.id })
-							.from(appointments)
-							.where(
-								and(
-									eq(appointments.organizationId, auth.organizationId),
-									eq(appointments.chairId, chair.id),
-									lt(appointments.startsAt, endDate),
-									gt(appointments.endsAt, startDate),
-									notInArray(appointments.status, ["cancelled", "no_show"]),
-								),
-							)
-							.limit(1);
-
-						if (!occupied) {
-							selectedChairId = chair.id;
-							break;
-						}
-					}
-
-					if (!selectedChairId) {
-						reply.status(409);
-						return {
-							error: "NoAvailableChairs",
-							message: "На выбранное время нет свободных стоматологических кресел. Пожалуйста, выберите другой интервал.",
-						};
-					}
-
-					// Блокируем выбранное кресло FOR UPDATE в каноническом порядке Chair -> Doctor -> Patient
-					await tx
-						.select({ id: chairs.id })
-						.from(chairs)
-						.where(
-							and(
-								eq(chairs.organizationId, auth.organizationId),
-								eq(chairs.id, selectedChairId),
-							),
-						)
-						.orderBy(asc(chairs.id))
-						.limit(1)
-						.for("update");
-				}
+				const selectedChairId = chairSelection.selectedChairId;
 
 				// 2b. Lock Doctor row FOR UPDATE (Chair -> Doctor -> Patient)
 				await tx
@@ -424,7 +620,7 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 							or(...resourceMatchConditions),
 							lt(appointments.startsAt, endDate),
 							gt(appointments.endsAt, startDate),
-							notInArray(appointments.status, ["cancelled", "no_show"]),
+							notInArray(appointments.status, [...FREED_APPOINTMENT_STATUSES]),
 						),
 					)
 					.limit(1);
@@ -675,147 +871,51 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 					};
 				}
 
-				// 1. Проверка рабочего графика клиники и врача через slotAvailabilityEngine
+				// 0. Block archived or blacklisted patients from rescheduling via portal
+				const patientBlock = await assertPortalPatientCanBook(
+					tx,
+					auth.organizationId,
+					auth.patientId,
+				);
+				if (patientBlock) {
+					reply.status(patientBlock.status);
+					return { error: patientBlock.error, message: patientBlock.message };
+				}
+
+				// 1. Проверка активного врача-клинициста, таймзоны клиники и графика смен (rosters -> workingHours)
+				let clinicTz = resolveValidIanaTimeZone(
+					await resolveClinicTimeZone(tx, auth.organizationId),
+					DEFAULT_CLINIC_TIMEZONE,
+				);
 				if (appRow.doctorUserId) {
-					const [orgRow] = await tx
-						.select({ clinicSchedule: organizations.clinicSchedule })
-						.from(organizations)
-						.where(eq(organizations.id, auth.organizationId))
-						.limit(1);
-
-					const [doctorRow] = await tx
-						.select({ id: users.id, workingHours: users.workingHours })
-						.from(users)
-						.where(
-							and(
-								eq(users.id, appRow.doctorUserId),
-								eq(users.organizationId, auth.organizationId),
-							),
-						)
-						.orderBy(asc(users.id))
-						.limit(1);
-
-					if (!doctorRow) {
-						reply.status(404);
-						return {
-							error: "DoctorNotFound",
-							message: "Назначенный врач не найден в этой клинике.",
-						};
-					}
-
-					const tz = readClinicTimezone(orgRow?.clinicSchedule);
-					const localStart = utcToLocalWallTime(startDate, tz);
-					const localEnd = utcToLocalWallTime(endDate, tz);
-
-					const clinicDaySchedule = resolveDaySchedule(
-						orgRow?.clinicSchedule,
-						localStart.weekday,
-					);
-					if (!clinicDaySchedule.isWorking) {
-						reply.status(409);
-						return {
-							error: "ClinicClosed",
-							message: "В этот день клиника не работает. Пожалуйста, выберите другую дату.",
-						};
-					}
-
-					const doctorWindow = resolveDoctorDaySchedule(
-						doctorRow.workingHours,
-						localStart.weekday,
-						clinicDaySchedule,
-					);
-					const effectiveWindow = intersectWorkingWindows(
-						clinicDaySchedule,
-						doctorWindow,
-						1,
-					);
-					if (!effectiveWindow.isWorking) {
-						reply.status(409);
-						return {
-							error: "DoctorNotWorking",
-							message: "В этот день выбранный врач не ведёт приём. Пожалуйста, выберите другую дату.",
-						};
-					}
-
-					const startMinute = localStart.hours * 60 + localStart.minutes;
-					const endMinute = localEnd.hours * 60 + localEnd.minutes;
-					if (
-						startMinute < effectiveWindow.startMinute ||
-						endMinute > effectiveWindow.endMinute ||
-						endMinute <= startMinute
-					) {
-						reply.status(409);
-						return {
-							error: "OutsideWorkingHours",
-							message: "Выбранное время находится вне рабочих часов приёма. Пожалуйста, выберите рабочее окно врача.",
-						};
-					}
-				}
-
-				// 2. Валидация и назначение свободного кресла (chairId) с пессимистической блокировкой
-				const activeChairs = await tx
-					.select({ id: chairs.id })
-					.from(chairs)
-					.where(
-						and(
-							eq(chairs.organizationId, auth.organizationId),
-							eq(chairs.isActive, true),
-						),
-					);
-
-				let selectedChairId: string | null = null;
-				if (activeChairs.length > 0) {
-					// Сначала пробуем сохранить текущее кресло записи, если оно активно и свободно
-					const sortedChairs = [...activeChairs].sort((a, b) => {
-						if (appRow.chairId && a.id === appRow.chairId) return -1;
-						if (appRow.chairId && b.id === appRow.chairId) return 1;
-						return a.id.localeCompare(b.id);
+					const scheduleCheck = await validatePortalDoctorAndWorkingWindow(tx, {
+						organizationId: auth.organizationId,
+						doctorId: appRow.doctorUserId,
+						startDate,
+						endDate,
 					});
-
-					for (const chair of sortedChairs) {
-						const [occupied] = await tx
-							.select({ id: appointments.id })
-							.from(appointments)
-							.where(
-								and(
-									eq(appointments.organizationId, auth.organizationId),
-									ne(appointments.id, appointmentId),
-									eq(appointments.chairId, chair.id),
-									lt(appointments.startsAt, endDate),
-									gt(appointments.endsAt, startDate),
-									notInArray(appointments.status, ["cancelled", "no_show"]),
-								),
-							)
-							.limit(1);
-
-						if (!occupied) {
-							selectedChairId = chair.id;
-							break;
-						}
+					if (!scheduleCheck.ok) {
+						reply.status(scheduleCheck.status);
+						return { error: scheduleCheck.error, message: scheduleCheck.message };
 					}
-
-					if (!selectedChairId) {
-						reply.status(409);
-						return {
-							error: "NoAvailableChairs",
-							message: "На выбранное время нет свободных стоматологических кресел. Пожалуйста, выберите другое время.",
-						};
-					}
-
-					// Блокируем кресло FOR UPDATE в каноническом порядке
-					await tx
-						.select({ id: chairs.id })
-						.from(chairs)
-						.where(
-							and(
-								eq(chairs.organizationId, auth.organizationId),
-								eq(chairs.id, selectedChairId),
-							),
-						)
-						.orderBy(asc(chairs.id))
-						.limit(1)
-						.for("update");
+					clinicTz = scheduleCheck.tz;
 				}
+
+				// 2. Валидация leases / технологических резервов и назначение свободного кресла с блокировками
+				const chairSelection = await lockAndSelectPortalChair(tx, {
+					organizationId: auth.organizationId,
+					doctorId: appRow.doctorUserId,
+					startDate,
+					endDate,
+					tz: clinicTz,
+					excludeAppointmentId: appointmentId,
+					preferredChairId: appRow.chairId,
+				});
+				if (!chairSelection.ok) {
+					reply.status(chairSelection.status);
+					return { error: chairSelection.error, message: chairSelection.message };
+				}
+				const selectedChairId = chairSelection.selectedChairId;
 
 				// 2b. Lock Doctor row FOR UPDATE (Chair -> Doctor -> Patient -> Appointment)
 				if (appRow.doctorUserId) {
@@ -890,7 +990,7 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 							or(...resourceConditions),
 							lt(appointments.startsAt, endDate),
 							gt(appointments.endsAt, startDate),
-							notInArray(appointments.status, ["cancelled", "no_show"]),
+							notInArray(appointments.status, [...FREED_APPOINTMENT_STATUSES]),
 						),
 					)
 					.limit(1);
@@ -938,21 +1038,38 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 			}
 
 			return withTenantReadCtx(auth.organizationId, async (tx) => {
-				const list = await tx
+				const [orgRow] = await tx
+					.select({ clinicMode: organizations.clinicMode })
+					.from(organizations)
+					.where(eq(organizations.id, auth.organizationId))
+					.limit(1);
+
+				const rawDoctors = await tx
 					.select({
 						id: users.id,
 						fullName: users.fullName,
 						specialties: users.specialties,
+						role: users.role,
 					})
 					.from(users)
 					.where(
 						and(
 							eq(users.organizationId, auth.organizationId),
-							eq(users.role, "doctor"),
+							inArray(users.role, [...BOOKABLE_CLINICAL_ROLES]),
 							eq(users.isActive, true),
 						),
 					)
 					.limit(100);
+
+				const list = rawDoctors
+					.filter((doc) =>
+						isBookableClinician(doc.role, orgRow?.clinicMode, doc.specialties),
+					)
+					.map(({ id, fullName, specialties }) => ({
+						id,
+						fullName,
+						specialties,
+					}));
 
 				return { success: true, doctors: list };
 			});

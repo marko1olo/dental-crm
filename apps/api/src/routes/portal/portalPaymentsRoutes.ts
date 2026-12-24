@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
-import { isValidUuid, kopecksToRubles, parseKopecks, rublesToKopecks, sumKopecks } from "@dental/shared";
-import { and, asc, desc, eq, or, sql } from "drizzle-orm";
+import { isValidUuid, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { definePublicRoute } from "../../core/routeFactories.js";
 import { getApiContainerForFastify } from "../../di/createApiContainer.js";
 import type { DenteApiContainer } from "../../di/types.js";
-import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import {
 	fiscalReceiptQueue,
 	organizations,
@@ -41,6 +41,53 @@ import {
 	type CreateSbpQrBody,
 	type PaymentStatusQuery,
 } from "./types.js";
+
+/**
+ * Computes net paid kopecks for an invoice in integer BigInt math:
+ * sums confirmed `"paid"` payments and subtracts separate refund records
+ * (ignoring failed/pending/cancelled attempts and `refundedInPlace` originals).
+ */
+async function computeInvoiceNetPaidKopecks(
+	tx: TenantDb,
+	organizationId: string,
+	invoiceId: string,
+): Promise<number> {
+	const ledgerRows = await tx
+		.select({
+			status: payments.status,
+			amountKopecks: payments.amountKopecks,
+			fiscalReceipt: payments.fiscalReceipt,
+		})
+		.from(payments)
+		.where(
+			and(
+				eq(payments.organizationId, organizationId),
+				or(eq(payments.documentId, invoiceId), eq(payments.invoiceId, invoiceId)),
+				inArray(payments.status, ["paid", "refunded"]),
+			),
+		);
+
+	let netPaidKopBi = 0n;
+	for (const row of ledgerRows) {
+		const rawKop = typeof row.amountKopecks === "bigint" ? row.amountKopecks : BigInt(Math.round(Number(row.amountKopecks ?? 0)));
+		const absKop = rawKop < 0n ? -rawKop : rawKop;
+		if (row.status === "paid" && rawKop > 0n) {
+			netPaidKopBi += rawKop;
+			continue;
+		}
+		if (row.status === "refunded") {
+			const receipt = toPlainRecord(row.fiscalReceipt);
+			const isRefundedInPlace = receipt.refundedInPlace === true;
+			if (!isRefundedInPlace) {
+				netPaidKopBi -= absKop;
+			}
+		} else if (rawKop < 0n) {
+			netPaidKopBi -= absKop;
+		}
+	}
+
+	return netPaidKopBi > 0n ? Number(netPaidKopBi) : 0;
+}
 
 export async function registerPortalPaymentsRoutes(
 	server: FastifyInstance,
@@ -112,17 +159,7 @@ export async function registerPortalPaymentsRoutes(
 
 				invoiceNumber = `СЧ-${inv.id.slice(0, 8).toUpperCase()}`;
 				const invAmtKop = resolveInvoiceTotalKopecks(inv);
-				const paidRows = await tx
-					.select({ amountKopecks: payments.amountKopecks })
-					.from(payments)
-					.where(
-						and(
-							eq(payments.organizationId, auth.organizationId),
-							eq(payments.documentId, inv.id),
-							eq(payments.status, "paid"),
-						),
-					);
-				const alreadyPaidKop = sumKopecks(paidRows.map((r) => Number(r.amountKopecks ?? 0)));
+				const alreadyPaidKop = await computeInvoiceNetPaidKopecks(tx, auth.organizationId, inv.id);
 				const remainingInvoiceKop = Math.max(0, invAmtKop - alreadyPaidKop);
 				if (remainingInvoiceKop <= 0) {
 					reply.status(409);
@@ -329,9 +366,48 @@ export async function registerPortalPaymentsRoutes(
 					return { ok: false as const, status: 409 as const, error: "InvoiceAlreadyPaid", message: "Счёт уже оплачен или аннулирован." };
 				}
 				const invTotalKop = resolveInvoiceTotalKopecks(inv);
-				const amountKopecks = explicitAmountRub !== undefined ? rublesToKopecks(explicitAmountRub) : invTotalKop;
+				const alreadyPaidKop = await computeInvoiceNetPaidKopecks(tx, auth.organizationId, inv.id);
+				const remainingInvoiceKop = Math.max(0, invTotalKop - alreadyPaidKop);
+				if (remainingInvoiceKop <= 0) {
+					return {
+						ok: false as const,
+						status: 409 as const,
+						error: "InvoiceAlreadyPaid",
+						message: "Счёт уже оплачен полностью.",
+					};
+				}
+
+				let amountKopecks: number;
+				if (explicitAmountRub !== undefined) {
+					const requestedKop = rublesToKopecks(explicitAmountRub);
+					if (!Number.isSafeInteger(requestedKop) || requestedKop <= 0) {
+						return {
+							ok: false as const,
+							status: 400 as const,
+							error: "InvalidAmount",
+							message: "Сумма к оплате должна быть больше нуля.",
+						};
+					}
+					if (requestedKop > remainingInvoiceKop) {
+						return {
+							ok: false as const,
+							status: 400 as const,
+							error: "OverpaymentNotAllowed",
+							message: "Сумма платежа превышает остаток по счёту.",
+						};
+					}
+					amountKopecks = requestedKop;
+				} else {
+					amountKopecks = remainingInvoiceKop;
+				}
+
 				if (!Number.isSafeInteger(amountKopecks) || amountKopecks <= 0) {
-					return { ok: false as const, status: 400 as const, error: "InvalidAmount", message: "Сумма к оплате должна быть больше нуля." };
+					return {
+						ok: false as const,
+						status: 400 as const,
+						error: "InvalidAmount",
+						message: "Сумма к оплате должна быть больше нуля.",
+					};
 				}
 				return { ok: true as const, invoice: inv, amountKopecks };
 			});
@@ -611,14 +687,8 @@ export async function registerPortalPaymentsRoutes(
 					);
 				}
 
-				// 4. Compute existing paid totals and verify exact integer kopeck integrity
-				const existingInvoicePayments = await tx
-					.select({ amountKopecks: payments.amountKopecks })
-					.from(payments)
-					.where(and(eq(payments.organizationId, auth.organizationId), eq(payments.documentId, inv.id), eq(payments.status, "paid")));
-				const alreadyPaidKop = sumKopecks(
-					existingInvoicePayments.map((row) => Number(row.amountKopecks ?? 0)),
-				);
+				// 4. Compute existing net paid totals (paid - refunds) and verify exact integer kopeck integrity
+				const alreadyPaidKop = await computeInvoiceNetPaidKopecks(tx, auth.organizationId, inv.id);
 				const remainingInvoiceKop = Math.max(0, invoiceTotalKop - alreadyPaidKop);
 				if (remainingInvoiceKop <= 0) {
 					await tx

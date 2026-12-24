@@ -1,9 +1,20 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { and, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { computePayloadHash, isValidUuid, normalizePhone } from "@dental/shared";
+import {
+	computePayloadHash,
+	DEFAULT_CLINIC_TIMEZONE,
+	isValidUuid,
+	normalizePhone,
+	resolveValidIanaTimeZone,
+} from "@dental/shared";
 import { definePublicRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import {
+	withSavepoint,
+	withTenantReadCtx,
+	withTenantWriteCtx,
+	type TenantDb,
+} from "../../db/rls.js";
 import { resolveSingleOrganizationId } from "../../security/publicTokenResolver.js";
 import {
 	appointmentWaitlists,
@@ -54,6 +65,35 @@ const optionalOrgIdContainerSchema = z.object({
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
 	return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+async function loadPublicClinicInfo(tx: TenantDb, organizationId: string) {
+	const [clinicRow] = await tx
+		.select({
+			organizationId: organizations.id,
+			name: organizations.name,
+			address: clinics.address,
+			phone: clinics.phone,
+			timezone: clinics.timezone,
+			licenseNumber: organizations.medicalLicenseNumber,
+			clinicSchedule: organizations.clinicSchedule,
+		})
+		.from(organizations)
+		.leftJoin(clinics, eq(clinics.organizationId, organizations.id))
+		.where(eq(organizations.id, organizationId))
+		.limit(1);
+	if (!clinicRow) return null;
+	const branding = toPublicBrandingSummary(await resolveClinicBrandingInTx(tx, organizationId));
+	return {
+		organizationId: clinicRow.organizationId,
+		name: clinicRow.name,
+		address: clinicRow.address,
+		phone: clinicRow.phone,
+		timezone: resolveValidIanaTimeZone(clinicRow.timezone, DEFAULT_CLINIC_TIMEZONE),
+		licenseNumber: clinicRow.licenseNumber ?? null,
+		workHours: formatClinicWorkHours(clinicRow.clinicSchedule),
+		branding,
+	};
 }
 
 function formatClinicWorkHours(schedule: unknown): string | null {
@@ -277,70 +317,22 @@ export const registerPublicBookingRoutes = async (
 			const { organizationId: targetOrgId, allowDefault } = queryCheck.data;
 
 			if (targetOrgId && isValidUuid(targetOrgId)) {
-				const clinicPayload = await withTenantReadCtx(targetOrgId, async (tx) => {
-					const [clinicRow] = await tx
-						.select({
-							organizationId: organizations.id,
-							name: organizations.name,
-							address: clinics.address,
-							phone: clinics.phone,
-							licenseNumber: organizations.medicalLicenseNumber,
-							clinicSchedule: organizations.clinicSchedule,
-						})
-						.from(organizations)
-						.leftJoin(clinics, eq(clinics.organizationId, organizations.id))
-						.where(eq(organizations.id, targetOrgId))
-						.limit(1);
-					if (!clinicRow) return null;
-					const branding = toPublicBrandingSummary(await resolveClinicBrandingInTx(tx, targetOrgId));
-					return { clinicRow, branding };
-				});
+				const clinicPayload = await withTenantReadCtx(targetOrgId, async (tx) =>
+					loadPublicClinicInfo(tx, targetOrgId),
+				);
 
 				if (clinicPayload) {
-					return reply.send({
-						organizationId: clinicPayload.clinicRow.organizationId,
-						name: clinicPayload.clinicRow.name,
-						address: clinicPayload.clinicRow.address,
-						phone: clinicPayload.clinicRow.phone,
-						licenseNumber: clinicPayload.clinicRow.licenseNumber ?? null,
-						workHours: formatClinicWorkHours(clinicPayload.clinicRow.clinicSchedule),
-						branding: clinicPayload.branding,
-					});
+					return reply.send(clinicPayload);
 				}
 			} else if (allowDefault === "1" || allowDefault === "true") {
 				const singleOrg = await resolveSingleOrganizationId();
 				if (singleOrg.status === "found") {
-					const clinicPayload = await withTenantReadCtx(singleOrg.organizationId, async (tx) => {
-						const [clinicRow] = await tx
-							.select({
-								organizationId: organizations.id,
-								name: organizations.name,
-								address: clinics.address,
-								phone: clinics.phone,
-								licenseNumber: organizations.medicalLicenseNumber,
-								clinicSchedule: organizations.clinicSchedule,
-							})
-							.from(organizations)
-							.leftJoin(clinics, eq(clinics.organizationId, organizations.id))
-							.where(eq(organizations.id, singleOrg.organizationId))
-							.limit(1);
-						if (!clinicRow) return null;
-						const branding = toPublicBrandingSummary(
-							await resolveClinicBrandingInTx(tx, singleOrg.organizationId),
-						);
-						return { clinicRow, branding };
-					});
+					const clinicPayload = await withTenantReadCtx(singleOrg.organizationId, async (tx) =>
+						loadPublicClinicInfo(tx, singleOrg.organizationId),
+					);
 
 					if (clinicPayload) {
-						return reply.send({
-							organizationId: clinicPayload.clinicRow.organizationId,
-							name: clinicPayload.clinicRow.name,
-							address: clinicPayload.clinicRow.address,
-							phone: clinicPayload.clinicRow.phone,
-							licenseNumber: clinicPayload.clinicRow.licenseNumber ?? null,
-							workHours: formatClinicWorkHours(clinicPayload.clinicRow.clinicSchedule),
-							branding: clinicPayload.branding,
-						});
+						return reply.send(clinicPayload);
 					}
 				}
 			}
@@ -367,36 +359,13 @@ export const registerPublicBookingRoutes = async (
 			if (!organizationId || !isValidUuid(organizationId)) {
 				return reply.status(404).send({ error: "ClinicNotFound", message: "Клиника не найдена." });
 			}
-			const clinicPayload = await withTenantReadCtx(organizationId, async (tx) => {
-				const [clinicRow] = await tx
-					.select({
-						organizationId: organizations.id,
-						name: organizations.name,
-						address: clinics.address,
-						phone: clinics.phone,
-						licenseNumber: organizations.medicalLicenseNumber,
-						clinicSchedule: organizations.clinicSchedule,
-					})
-					.from(organizations)
-					.leftJoin(clinics, eq(clinics.organizationId, organizations.id))
-					.where(eq(organizations.id, organizationId))
-					.limit(1);
-				if (!clinicRow) return null;
-				const branding = toPublicBrandingSummary(await resolveClinicBrandingInTx(tx, organizationId));
-				return { clinicRow, branding };
-			});
+			const clinicPayload = await withTenantReadCtx(organizationId, async (tx) =>
+				loadPublicClinicInfo(tx, organizationId),
+			);
 			if (!clinicPayload) {
 				return reply.status(404).send({ error: "ClinicNotFound", message: "Клиника не найдена." });
 			}
-			return {
-				organizationId: clinicPayload.clinicRow.organizationId,
-				name: clinicPayload.clinicRow.name,
-				address: clinicPayload.clinicRow.address,
-				phone: clinicPayload.clinicRow.phone,
-				licenseNumber: clinicPayload.clinicRow.licenseNumber ?? null,
-				workHours: formatClinicWorkHours(clinicPayload.clinicRow.clinicSchedule),
-				branding: clinicPayload.branding,
-			};
+			return clinicPayload;
 		},
 	});
 
@@ -680,16 +649,18 @@ export const registerPublicBookingRoutes = async (
 
 			if (body.hasAgreedToPrivacy) {
 				try {
-					await tx.insert(patientConsents).values({
-						organizationId,
-						patientId,
-						kind: "personal_data_processing",
-						grantedAt: new Date(),
+					await withSavepoint(tx, async (spTx) => {
+						await spTx.insert(patientConsents).values({
+							organizationId,
+							patientId,
+							kind: "personal_data_processing",
+							grantedAt: new Date(),
+						});
 					});
 				} catch (consentErr: unknown) {
 					request.log.warn(
 						{ err: consentErr, organizationId, patientId },
-						"Non-blocking waitlist privacy consent insert failed",
+						"Non-blocking waitlist privacy consent insert failed inside savepoint",
 					);
 				}
 			}

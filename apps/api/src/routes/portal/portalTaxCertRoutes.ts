@@ -475,17 +475,37 @@ async function buildTaxCertificatePayload(
 
 	let signatory = org?.signatoryName?.trim() || "";
 	if (!signatory) {
-		const [adminOrDoctor] = await tx
-			.select({ fullName: users.fullName })
+		const signatoryRolePriority = [
+			"owner",
+			"head_doctor",
+			"chief_doctor",
+			"admin",
+			"doctor",
+		] as const;
+		const candidateSignatories = await tx
+			.select({
+				fullName: users.fullName,
+				role: users.role,
+				isActive: users.isActive,
+			})
 			.from(users)
 			.where(
 				and(
 					eq(users.organizationId, organizationId),
-					inArray(users.role, ["admin", "chief_doctor", "doctor"]),
+					inArray(users.role, [...signatoryRolePriority]),
 				),
 			)
-			.limit(1);
-		signatory = adminOrDoctor?.fullName?.trim() || org?.signatoryTitle?.trim() || "Руководитель клиники";
+			.limit(20);
+		const sortedCandidates = [...candidateSignatories].sort((a, b) => {
+			if (a.isActive !== b.isActive) return a.isActive ? -1 : 1;
+			const aIdx = signatoryRolePriority.findIndex((r) => r === a.role);
+			const bIdx = signatoryRolePriority.findIndex((r) => r === b.role);
+			return (aIdx === -1 ? 99 : aIdx) - (bIdx === -1 ? 99 : bIdx);
+		});
+		const primarySignatory = sortedCandidates.find(
+			(u) => typeof u.fullName === "string" && u.fullName.trim().length > 0,
+		);
+		signatory = primarySignatory?.fullName?.trim() || org?.signatoryTitle?.trim() || "Руководитель клиники";
 	}
 
 	const certParams: TaxDeductionCertificateParams = {

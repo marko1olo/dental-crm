@@ -5,6 +5,7 @@
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { eq } from "drizzle-orm";
+import { DEFAULT_CLINIC_TIMEZONE, resolveValidIanaTimeZone } from "@dental/shared";
 import { definePublicRoute } from "../../../core/routeFactories.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { clinics, organizations } from "../../../db/schema.js";
@@ -57,6 +58,7 @@ export async function registerPortalPatientProfileRoutes(server: FastifyInstance
 					name: clinics.name,
 					address: clinics.address,
 					phone: clinics.phone,
+					timezone: clinics.timezone,
 				})
 				.from(clinics)
 				.where(eq(clinics.organizationId, auth.organizationId))
@@ -70,6 +72,7 @@ export async function registerPortalPatientProfileRoutes(server: FastifyInstance
 				ogrn: org?.ogrn ?? null,
 				address: clinic?.address ?? null,
 				phone: clinic?.phone ?? null,
+				timezone: resolveValidIanaTimeZone(clinic?.timezone, DEFAULT_CLINIC_TIMEZONE),
 			};
 
 			return {

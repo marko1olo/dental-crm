@@ -1,6 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { formatDateKeyInTimeZone } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, resolveValidIanaTimeZone } from "@dental/shared";
 import { onTenantTxCommit, runDetachedInTenantCtx, withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
 import {
 	clinics,
@@ -19,16 +19,18 @@ import {
 import {
 	bookingRequestSchema,
 	CLINIC_LINK_DEAD_MESSAGE,
-	DEFAULT_TIMEZONE,
 	organizationIdSchema,
 	publicBookingFieldLabels,
 } from "./publicBookingSchemas.js";
 import {
-	intersectWorkingWindows,
+	BOOKABLE_CLINICAL_ROLES,
+	isBookableClinician,
+	isSlotWithinAnyWindow,
 	resolveDaySchedule,
-	resolveDoctorDaySchedule,
-	utcToLocalWallTime,
+	resolveDoctorEffectiveWindows,
+	resolveLocalSlotMinutes,
 } from "../slotAvailabilityEngine.js";
+import { loadDoctorRosterIntervalsForDate } from "./publicBookingSlotEngine.js";
 import {
 	isRateLimited,
 	verifyPhoneOtp,
@@ -267,7 +269,7 @@ export async function handleBookAppointment(
 				and(
 					eq(users.id, doctorId),
 					eq(users.organizationId, organizationId),
-					inArray(users.role, ["doctor", "owner", "head_doctor", "chief_doctor"]),
+					inArray(users.role, [...BOOKABLE_CLINICAL_ROLES]),
 					eq(users.isActive, true),
 				),
 			)
@@ -282,13 +284,7 @@ export async function handleBookAppointment(
 			.where(eq(organizations.id, organizationId))
 			.limit(1);
 
-		const isBookableOwner =
-			doctor?.role !== "owner" ||
-			bookingOrg?.clinicMode === "solo_doctor" ||
-			bookingOrg?.clinicMode === "one_chair" ||
-			(Array.isArray(doctor?.specialties) && doctor.specialties.length > 0);
-
-		if (!doctor || !isBookableOwner) {
+		if (!doctor || !isBookableClinician(doctor.role, bookingOrg?.clinicMode, doctor.specialties)) {
 			return reply.status(404).send({ error: "Врач не найден" });
 		}
 
@@ -315,11 +311,14 @@ export async function handleBookAppointment(
 			});
 		}
 
-		const bookingTimeZone = clinicRow?.timezone || DEFAULT_TIMEZONE;
-		const localDate = utcToLocalWallTime(startDate, bookingTimeZone);
+		const bookingTimeZone = resolveValidIanaTimeZone(
+			clinicRow?.timezone,
+			DEFAULT_CLINIC_TIMEZONE,
+		);
+		const localSlot = resolveLocalSlotMinutes(startDate, endDate, bookingTimeZone);
 		const bookingDaySchedule = resolveDaySchedule(
 			bookingOrg?.clinicSchedule,
-			localDate.weekday,
+			localSlot.weekday,
 		);
 
 		if (!bookingDaySchedule.isWorking) {
@@ -328,41 +327,29 @@ export async function handleBookAppointment(
 			});
 		}
 
-		const doctorWindow = resolveDoctorDaySchedule(
-			doctor.workingHours,
-			localDate.weekday,
-			bookingDaySchedule,
+		const rosterIntervalsByDoctor = await loadDoctorRosterIntervalsForDate(
+			tenantTx,
+			organizationId,
+			localSlot.dateIso,
+			[doctor.id],
 		);
+		const workingWindows = resolveDoctorEffectiveWindows({
+			clinicDay: bookingDaySchedule,
+			doctorWorkingHours: doctor.workingHours,
+			weekday: localSlot.weekday,
+			rosterOverride: rosterIntervalsByDoctor.get(doctor.id),
+			minSlotMinutes: 1,
+		});
 
-		const effectiveWindow = intersectWorkingWindows(
-			bookingDaySchedule,
-			doctorWindow,
-			1,
-		);
-
-		if (!effectiveWindow.isWorking) {
+		if (workingWindows.length === 0) {
 			return reply.status(409).send({
 				error: "В этот день выбранный врач не принимает. Выберите другую дату или другого специалиста.",
 			});
 		}
 
-		const localEnd = utcToLocalWallTime(endDate, bookingTimeZone);
-		const startMinute = localDate.hours * 60 + localDate.minutes;
-		const isNextDayMidnight =
-			localEnd.hours === 0 &&
-			localEnd.minutes === 0 &&
-			endDate.getTime() > startDate.getTime() &&
-			formatDateKeyInTimeZone(endDate, bookingTimeZone) !==
-				formatDateKeyInTimeZone(startDate, bookingTimeZone) &&
-			endDate.getTime() - startDate.getTime() <= 24 * 60 * 60_000;
-		const endMinute = isNextDayMidnight
-			? 1440
-			: localEnd.hours * 60 + localEnd.minutes;
-
 		if (
-			startMinute < effectiveWindow.startMinute ||
-			endMinute > effectiveWindow.endMinute ||
-			endMinute <= startMinute
+			!localSlot.valid ||
+			!isSlotWithinAnyWindow(localSlot.startMinute, localSlot.endMinute, workingWindows)
 		) {
 			return reply.status(409).send({
 				error: "Выбранное время вне часов приёма врача. Обновите список слотов.",

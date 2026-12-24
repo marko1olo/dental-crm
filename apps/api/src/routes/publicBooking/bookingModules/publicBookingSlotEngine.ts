@@ -26,50 +26,89 @@ import {
 	organizationIdSchema,
 } from "./publicBookingSchemas.js";
 import {
+	BOOKABLE_CLINICAL_ROLES,
 	type ChairOccupiedInterval,
-	intersectWorkingWindows,
+	type DoctorRosterDayOverride,
+	type EffectiveMinuteWindow,
 	isAnyChairAvailable,
+	isBookableClinician,
 	localWallTimeToUtc,
+	parseRosterClockToMinutes,
 	resolveDaySchedule,
-	resolveDoctorDaySchedule,
+	resolveDoctorEffectiveWindows,
 } from "../slotAvailabilityEngine.js";
 
-const BOOKABLE_CLINICAL_ROLES = [
-	"doctor",
-	"owner",
-	"head_doctor",
-	"chief_doctor",
-] as const;
+export type DatabaseTransaction = TenantDb;
 
-function isBookableClinician(
-	role: string | null | undefined,
-	clinicMode: string | null | undefined,
-	specialties: unknown,
-): boolean {
-	if (role === "doctor" || role === "head_doctor" || role === "chief_doctor") {
+function isRosterRowDayOff(row: {
+	readonly role?: string | null | undefined;
+	readonly specialty?: string | null | undefined;
+	readonly startTime?: string | null | undefined;
+	readonly endTime?: string | null | undefined;
+}): boolean {
+	const offTokens = new Set(["off", "day_off", "vacation", "sick", "leave", "выходной", "отпуск"]);
+	const roleNorm = (row.role ?? "").trim().toLowerCase();
+	const specNorm = (row.specialty ?? "").trim().toLowerCase();
+	if (offTokens.has(roleNorm) || offTokens.has(specNorm)) {
 		return true;
 	}
-	if (role === "owner") {
-		if (clinicMode === "solo_doctor" || clinicMode === "one_chair") {
-			return true;
-		}
-		return Array.isArray(specialties) && specialties.length > 0;
+	const sMin = parseRosterClockToMinutes(row.startTime);
+	const eMin = parseRosterClockToMinutes(row.endTime);
+	return sMin === null || eMin === null || eMin <= sMin;
+}
+
+export async function loadDoctorRosterIntervalsForDate(
+	tx: DatabaseTransaction,
+	organizationId: string,
+	dateIso: string,
+	doctorIds: readonly string[],
+): Promise<Map<string, DoctorRosterDayOverride>> {
+	const rosterByDoctor = new Map<string, { intervals: EffectiveMinuteWindow[] }>();
+	if (doctorIds.length === 0) {
+		return new Map();
 	}
-	return false;
-}
 
-function parseHhMm(value: string | null | undefined): number | null {
-	if (!value) return null;
-	const m = /^(\d{1,2}):(\d{2})/.exec(value.trim());
-	if (!m) return null;
-	const hh = Number(m[1]);
-	const mm = Number(m[2]);
-	if (hh < 0 || hh > 24 || mm < 0 || mm > 59) return null;
-	const total = hh * 60 + mm;
-	return total <= 24 * 60 ? total : null;
-}
+	const dateRosters = await tx
+		.select({
+			doctorId: doctorShiftRosters.doctorId,
+			startTime: doctorShiftRosters.startTime,
+			endTime: doctorShiftRosters.endTime,
+			role: doctorShiftRosters.role,
+			specialty: doctorShiftRosters.specialty,
+		})
+		.from(doctorShiftRosters)
+		.where(
+			and(
+				eq(doctorShiftRosters.organizationId, organizationId),
+				eq(doctorShiftRosters.dateIso, dateIso),
+				inArray(doctorShiftRosters.doctorId, [...doctorIds]),
+			),
+		);
 
-export type DatabaseTransaction = TenantDb;
+	for (const row of dateRosters) {
+		let bucket = rosterByDoctor.get(row.doctorId);
+		if (!bucket) {
+			bucket = { intervals: [] };
+			rosterByDoctor.set(row.doctorId, bucket);
+		}
+		if (isRosterRowDayOff(row)) {
+			continue;
+		}
+		const sMin = parseRosterClockToMinutes(row.startTime);
+		const eMin = parseRosterClockToMinutes(row.endTime);
+		if (sMin === null || eMin === null || eMin <= sMin) continue;
+		bucket.intervals.push({ startMinute: sMin, endMinute: eMin });
+	}
+
+	const result = new Map<string, DoctorRosterDayOverride>();
+	for (const [docId, bucket] of rosterByDoctor) {
+		result.set(docId, {
+			hasExplicitRoster: true,
+			intervals: bucket.intervals,
+		});
+	}
+	return result;
+}
 
 export interface SlotCalculationOptions {
 	organizationId: string;
@@ -232,33 +271,12 @@ export async function calculateAvailableSlots(
 
 	// Load explicit doctor shift rosters for the target date
 	const doctorIds = targetDoctors.map((d) => d.id);
-	const dateRosters = await tx
-		.select({
-			doctorId: doctorShiftRosters.doctorId,
-			startTime: doctorShiftRosters.startTime,
-			endTime: doctorShiftRosters.endTime,
-		})
-		.from(doctorShiftRosters)
-		.where(
-			and(
-				eq(doctorShiftRosters.organizationId, organizationId),
-				eq(doctorShiftRosters.dateIso, date),
-				inArray(doctorShiftRosters.doctorId, doctorIds),
-			),
-		);
-
-	const rosterIntervalsByDoctor = new Map<
-		string,
-		Array<{ startMinute: number; endMinute: number }>
-	>();
-	for (const row of dateRosters) {
-		const sMin = parseHhMm(row.startTime);
-		const eMin = parseHhMm(row.endTime);
-		if (sMin === null || eMin === null || eMin <= sMin) continue;
-		const list = rosterIntervalsByDoctor.get(row.doctorId) ?? [];
-		list.push({ startMinute: sMin, endMinute: eMin });
-		rosterIntervalsByDoctor.set(row.doctorId, list);
-	}
+	const rosterIntervalsByDoctor = await loadDoctorRosterIntervalsForDate(
+		tx,
+		organizationId,
+		date,
+		doctorIds,
+	);
 
 	// Load appointments and active slot leases on this date
 	const dayStartUtc = localWallTimeToUtc(date, 0, timeZone);
@@ -371,33 +389,13 @@ export async function calculateAvailableSlots(
 	let totalDoctorWindows = 0;
 
 	for (const doctor of targetDoctors) {
-		const rosterWindows = rosterIntervalsByDoctor.get(doctor.id);
-		const candidateWindows =
-			rosterWindows && rosterWindows.length > 0
-				? rosterWindows.map((rw) =>
-						intersectWorkingWindows(
-							clinicDaySchedule,
-							{
-								isWorking: true,
-								startMinute: rw.startMinute,
-								endMinute: rw.endMinute,
-							},
-							slotMinutes,
-						),
-					)
-				: [
-						intersectWorkingWindows(
-							clinicDaySchedule,
-							resolveDoctorDaySchedule(
-								doctor.workingHours,
-								calendarWeekday,
-								clinicDaySchedule,
-							),
-							slotMinutes,
-						),
-					];
-
-		const workingWindows = candidateWindows.filter((w) => w.isWorking);
+		const workingWindows = resolveDoctorEffectiveWindows({
+			clinicDay: clinicDaySchedule,
+			doctorWorkingHours: doctor.workingHours,
+			weekday: calendarWeekday,
+			rosterOverride: rosterIntervalsByDoctor.get(doctor.id),
+			minSlotMinutes: slotMinutes,
+		});
 		if (workingWindows.length === 0) {
 			continue;
 		}
