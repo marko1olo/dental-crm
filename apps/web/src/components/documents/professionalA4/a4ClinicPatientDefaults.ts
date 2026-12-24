@@ -1,4 +1,9 @@
 import type { Patient, A4ClinicRequisites, A4PatientRequisites } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicWallClockParts,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 export type { A4ClinicRequisites, A4PatientRequisites };
 
 function readStringField(source: unknown, key: string): string {
@@ -20,9 +25,14 @@ function readKnownGender(value: unknown): "male" | "female" | "other" | null {
 	return value === "male" || value === "female" || value === "other" ? value : null;
 }
 
-export function buildA4TodayRu(): string {
-	const d = new Date();
-	const day = String(d.getDate()).padStart(2, "0");
+export function buildA4TodayRu(clinicTimezone?: string | null): string {
+	const candidateTz = clinicTimezone?.trim();
+	const effectiveTz =
+		candidateTz && isValidIanaTimeZone(candidateTz)
+			? candidateTz
+			: DEFAULT_CLINIC_TIMEZONE;
+	const { day, month, year } = getClinicWallClockParts(new Date(), effectiveTz);
+	const dayStr = String(day).padStart(2, "0");
 	const months = [
 		"января",
 		"февраля",
@@ -37,9 +47,8 @@ export function buildA4TodayRu(): string {
 		"ноября",
 		"декабря",
 	];
-	const month = months[d.getMonth()] ?? "";
-	const year = d.getFullYear();
-	return `${day} ${month} ${year}`;
+	const monthName = months[month - 1] ?? "";
+	return `${dayStr} ${monthName} ${year}`;
 }
 
 export function buildA4ClinicRequisites(

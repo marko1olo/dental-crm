@@ -2,7 +2,8 @@
  * useRosterBulkOperations.ts — Presets, copy, print, navigation, and save handlers for Doctor Shift Roster.
  */
 
-import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
+import { shiftCalendarDay } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import type { CabinetDefinition, StaffMember, DoctorChairRosterTemplateId } from "../doctorShiftRosterPresets";
 import { DOCTOR_CHAIR_ROSTER_TEMPLATES } from "../doctorShiftRosterPresets";
 import { generatePrintableRosterHtml, type DoctorShift } from "../doctorShiftRosterEngine";
@@ -37,14 +38,16 @@ export function useRosterBulkOperations({
 	shifts, setShifts, clinicName, onSave, onClose, setNotification,
 }: UseRosterBulkOperationsParams) {
 	const handlePrevWeek = () => {
-		const fallbackWall = getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE);
-		const parts = weekStartDateIso.split("-").map(Number);
-		setWeekStartDateIso(new Date(Date.UTC(parts[0] || fallbackWall.year, (parts[1] || fallbackWall.month) - 1, (parts[2] || fallbackWall.day) - 7)).toISOString().substring(0, 10));
+		const baseYmd = /^\d{4}-\d{2}-\d{2}$/.test(weekStartDateIso.trim())
+			? weekStartDateIso.trim()
+			: getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
+		setWeekStartDateIso(shiftCalendarDay(baseYmd, -7));
 	};
 	const handleNextWeek = () => {
-		const fallbackWall = getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE);
-		const parts = weekStartDateIso.split("-").map(Number);
-		setWeekStartDateIso(new Date(Date.UTC(parts[0] || fallbackWall.year, (parts[1] || fallbackWall.month) - 1, (parts[2] || fallbackWall.day) + 7)).toISOString().substring(0, 10));
+		const baseYmd = /^\d{4}-\d{2}-\d{2}$/.test(weekStartDateIso.trim())
+			? weekStartDateIso.trim()
+			: getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
+		setWeekStartDateIso(shiftCalendarDay(baseYmd, 7));
 	};
 
 	const handlePrintSchedule = () => {

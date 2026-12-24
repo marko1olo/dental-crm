@@ -6,7 +6,8 @@
  */
 
 import { SANPIN_PACKAGING_TYPES, type SanpinPackagingTypeId, type SanpinPackagingTypeDefinition } from "./kraftPackagingTypes";
-import { STERILIZATION_REGIMES, type SterilizationRegimeId } from "@dental/shared";
+import { shiftCalendarDay, STERILIZATION_REGIMES, type SterilizationRegimeId } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone } from "@dental/shared/time/clinicTime";
 
 export type PackageSterilityStatus = "valid" | "expiring_soon" | "expired";
 
@@ -67,8 +68,13 @@ export function calculatePackageExpiryDate(
 	const def = getSanpinPackagingTypeDefinition(packagingType);
 	const shelfLifeDays = calculateSanpinShelfLifeDays(packagingType, { manufacturerDays: options?.manufacturerDays, customDays: options?.shelfLifeDays });
 
+	const packDateFormatted =
+		typeof packDateInput === "string" && /^\d{4}-\d{2}-\d{2}$/.test(packDateInput.trim())
+			? packDateInput.trim()
+			: formatDateIsoInTimeZone(packDate, DEFAULT_CLINIC_TIMEZONE);
+	const expiryDateFormatted = shiftCalendarDay(packDateFormatted, shelfLifeDays);
 	const expDate = new Date(packDate.getTime());
-	expDate.setDate(expDate.getDate() + shelfLifeDays);
+	expDate.setUTCDate(expDate.getUTCDate() + shelfLifeDays);
 	const daysRemaining = Math.ceil((expDate.getTime() - refDate.getTime()) / (1000 * 60 * 60 * 24));
 
 	const isExp = daysRemaining <= 0;
@@ -79,7 +85,7 @@ export function calculatePackageExpiryDate(
 
 	return {
 		packDateIso: packDate.toISOString(), expiryDateIso: expDate.toISOString(),
-		packDateFormatted: packDate.toISOString().slice(0, 10), expiryDateFormatted: expDate.toISOString().slice(0, 10),
+		packDateFormatted, expiryDateFormatted,
 		shelfLifeDays, daysRemaining, status, statusLabelRu, statusColorHex,
 		isExpired: isExp, isExpiringSoon: isSoon, sanpinClause: def.sanpinClauseRu,
 		recommendationRu: isExp ? "ВНИМАНИЕ! Срок стерильности истек. Использование запрещено. Отправить на повторную очистку и стерилизацию." : "Изделие стерильно, готово к безопасному клиническому применению.",

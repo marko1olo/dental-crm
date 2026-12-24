@@ -3,13 +3,27 @@
  * Russian Tax Identification Number (ИНН), SNILS, Passport & Deduction Presets
  */
 
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts, isValidIanaTimeZone } from "../../time/clinicTime.js";
+
 export * from "./fnsInnValidators.js";
 export * from "./fnsSnilsValidators.js";
 export * from "./fnsKinshipPresets.js";
 
+/** Поддерживаемые налоговые периоды (текущий и 3 предыдущих года по clinicTimezone). */
+export function getSupportedNdflTaxYears(
+	clinicTimezone: string = DEFAULT_CLINIC_TIMEZONE,
+	now: Date | string | number = new Date(),
+): readonly [number, number, number, number] {
+	const trimmedTz = clinicTimezone.trim();
+	const effectiveTz =
+		trimmedTz && isValidIanaTimeZone(trimmedTz) ? trimmedTz : DEFAULT_CLINIC_TIMEZONE;
+	const currentYear = getClinicWallClockParts(now, effectiveTz).year;
+	return [currentYear, currentYear - 1, currentYear - 2, currentYear - 3] as const;
+}
+
 /** Поддерживаемые налоговые периоды (текущий и до 3 предыдущих лет). */
-export const SUPPORTED_TAX_YEARS = [2026, 2025, 2024, 2023] as const;
-export type SupportedTaxYear = (typeof SUPPORTED_TAX_YEARS)[number];
+export const SUPPORTED_TAX_YEARS: readonly [number, number, number, number] = getSupportedNdflTaxYears();
+export type SupportedTaxYear = number;
 
 /** Лимиты социального налогового вычета по обычному лечению (Код 1). */
 export const NDFL_LIMITS = {

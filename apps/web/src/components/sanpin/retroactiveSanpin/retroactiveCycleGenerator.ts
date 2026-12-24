@@ -1,4 +1,9 @@
 import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatDateIsoInTimeZone,
+	getClinicWallClockParts,
+} from "@dental/shared/time/clinicTime";
+import {
 	AUTOCLAVE_REGIME_PRESETS,
 	RUSSIAN_DAYS_OF_WEEK,
 	STATUTORY_CLINIC_CABINETS,
@@ -50,11 +55,11 @@ export function generateRetroactiveSanpinDays(
 	const current = new Date(start);
 
 	while (current <= end) {
-		const dayOfWeekIndex = current.getDay();
+		const dayOfWeekIndex = getClinicWallClockParts(current, DEFAULT_CLINIC_TIMEZONE).weekday;
 		const dayOfWeekRu = RUSSIAN_DAYS_OF_WEEK[dayOfWeekIndex] || "Будни";
 		const isSunday = dayOfWeekIndex === 0;
 		const isWorkingDay = options.excludeSundays ? !isSunday : true;
-		const dateStr = current.toISOString().slice(0, 10);
+		const dateStr = formatDateIsoInTimeZone(current, DEFAULT_CLINIC_TIMEZONE);
 
 		if (!isWorkingDay) {
 			days.push(buildRetroactiveOffDay(dateStr, dayOfWeekRu, options.dutyNurseFullName, regime.indicatorNameRu));
@@ -72,7 +77,7 @@ export function generateRetroactiveSanpinDays(
 			));
 		}
 
-		current.setDate(current.getDate() + 1);
+		current.setUTCDate(current.getUTCDate() + 1);
 	}
 
 	return days;

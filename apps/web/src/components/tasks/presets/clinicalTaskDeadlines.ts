@@ -1,3 +1,10 @@
+import { shiftCalendarDay } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicDayBoundsUtc,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import type {
 	ClinicalTask,
 	TaskDeadlineCategory,
@@ -15,19 +22,29 @@ export function formatMoment(iso: string): string {
 	});
 }
 
-export function getTaskDeadlineCategory(dueAt: string | null | undefined): TaskDeadlineCategory {
+export function getTaskDeadlineCategory(
+	dueAt: string | null | undefined,
+	clinicTimezone?: string | null,
+	now: Date | string | number = new Date(),
+): TaskDeadlineCategory {
 	if (!dueAt) return "no_due";
 	const due = new Date(dueAt);
 	if (Number.isNaN(due.getTime())) return "no_due";
 
-	const now = new Date();
-	const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
-	const todayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
-	const tomorrowEnd = new Date(todayEnd.getTime() + 24 * 60 * 60 * 1000);
+	const trimmedTz = clinicTimezone?.trim();
+	const effectiveTz =
+		trimmedTz && isValidIanaTimeZone(trimmedTz)
+			? trimmedTz
+			: DEFAULT_CLINIC_TIMEZONE;
+	const todayYmd = getClinicTodayYmd(effectiveTz, now);
+	const tomorrowYmd = shiftCalendarDay(todayYmd, 1);
+	const todayBounds = getClinicDayBoundsUtc(todayYmd, effectiveTz);
+	const tomorrowBounds = getClinicDayBoundsUtc(tomorrowYmd, effectiveTz);
+	const dueMs = due.getTime();
 
-	if (due.getTime() < todayStart.getTime()) return "overdue";
-	if (due.getTime() <= todayEnd.getTime()) return "today";
-	if (due.getTime() <= tomorrowEnd.getTime()) return "tomorrow";
+	if (dueMs < todayBounds.startUtc.getTime()) return "overdue";
+	if (dueMs < todayBounds.endUtc.getTime()) return "today";
+	if (dueMs < tomorrowBounds.endUtc.getTime()) return "tomorrow";
 	return "upcoming";
 }
 

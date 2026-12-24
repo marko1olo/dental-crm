@@ -1,4 +1,9 @@
 import type { ConsolidatedSanpinJournalData } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	getClinicWallClockParts,
+} from "@dental/shared/time/clinicTime";
 import { fetchSterilizationCyclesApi } from "../../services/sanpinApi.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import { fetchSterilizerEquipmentsApi } from "./sterilizerEquipment/sterilizerEquipmentFormApi.js";
@@ -184,8 +189,10 @@ export async function fetchLiveConsolidatedSanpinData(ctx: FetchSanpinContext): 
 	const { generalCleanings, temperatureLogs } = mapRawCleaningAndTemp(rawCleaning, rawTempLogs);
 
 	const now = new Date();
-	const monthStart = `01.${String(now.getMonth() + 1).padStart(2, "0")}.${now.getFullYear()}`;
-	const periodLabelRu = `за период с ${monthStart} по ${now.toLocaleDateString("ru-RU")}`;
+	const wall = getClinicWallClockParts(now, DEFAULT_CLINIC_TIMEZONE);
+	const monthStart = `01.${String(wall.month).padStart(2, "0")}.${wall.year}`;
+	const todayRu = formatInClinicTz(now, DEFAULT_CLINIC_TIMEZONE, "DD.MM.YYYY");
+	const periodLabelRu = `за период с ${monthStart} по ${todayRu}`;
 
 	return {
 		clinicInfo: {

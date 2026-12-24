@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { calculatePatientAgeNumber } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
 import { fetchPatientRelationshipsRawApi } from "../../../../services/patientsApi";
 import { clientLogger } from "../../../../services/logging/clientLogger";
@@ -93,15 +95,8 @@ export function usePatientRepresentativesLogic(patient?: PatientGeneralInfo | nu
 
 	const isMinorChild = useMemo(() => {
 		if (!patient?.birthDate) return false;
-		const birth = new Date(patient.birthDate);
-		if (Number.isNaN(birth.getTime())) return false;
-		const today = new Date();
-		let age = today.getFullYear() - birth.getFullYear();
-		const m = today.getMonth() - birth.getMonth();
-		if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) {
-			age--;
-		}
-		return age < 15;
+		const age = calculatePatientAgeNumber(patient.birthDate, DEFAULT_CLINIC_TIMEZONE);
+		return age !== null && age < 15;
 	}, [patient?.birthDate]);
 
 	const selectedRep = useMemo(() => {

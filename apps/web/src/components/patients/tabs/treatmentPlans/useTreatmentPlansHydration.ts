@@ -12,6 +12,7 @@ import {
 	sumKopecks,
 	percentageOfKopecks,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import { basisPointsFromPercent } from "../../../treatment-plans/planInsuranceCoverage";
 import { buildCanonical3TierPlans } from "../../../treatment-plans/treatmentPlanCatalogData";
 import { generateCompletedWorksActAndWriteOff } from "../../../treatment-plans/treatmentPlanMaterialEngine";
@@ -582,9 +583,10 @@ export function useTreatmentPlansHydration(params: UseTreatmentPlansHydrationPar
 			items: [],
 		};
 
+		const contractYear = getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE).year;
 		return generateCompletedWorksActAndWriteOff({
 			stage: targetStage,
-			contractNumber: `D-${new Date().getFullYear()}-${(effectivePatientId || "000000").slice(0, 6).toUpperCase()}`,
+			contractNumber: `D-${contractYear}-${(effectivePatientId || "000000").slice(0, 6).toUpperCase()}`,
 			patientId: effectivePatientId || "",
 			patientName: patient?.fullName || "Пациент",
 			doctorFullName: "Лечащий врач",

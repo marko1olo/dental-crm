@@ -11,9 +11,13 @@
 import {
 	basisPointsFromPercent,
 	formatKopecksToRub,
-	todayDateKeyInTimeZone,
 	type CreateCorporateContractInput,
 } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicWallClockParts,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { Building2, FileText, Plus, RefreshCw, UserPlus, Wallet } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useState } from "react";
@@ -83,11 +87,15 @@ function toSafeKopecks(val: number | string | null | undefined): number {
 function defaultPeriodBounds(
 	clinicTimezone?: string | null,
 ): { start: string; end: string; yearEnd: string } {
-	const today = todayDateKeyInTimeZone(clinicTimezone ?? undefined);
-	const [yStr = "2026", mStr = "01"] = today.split("-");
-	const y = parseStrictFiniteNumber(yStr) ?? 2026;
-	const m = parseStrictFiniteNumber(mStr) ?? 1;
-	const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+	const candidateTz = clinicTimezone?.trim();
+	const effectiveTz =
+		candidateTz && isValidIanaTimeZone(candidateTz)
+			? candidateTz
+			: DEFAULT_CLINIC_TIMEZONE;
+	const { year, month } = getClinicWallClockParts(new Date(), effectiveTz);
+	const yStr = String(year).padStart(4, "0");
+	const mStr = String(month).padStart(2, "0");
+	const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
 	return {
 		start: `${yStr}-${mStr}-01`,
 		end: `${yStr}-${mStr}-${String(lastDay).padStart(2, "0")}`,
@@ -391,7 +399,7 @@ export const CorporateContractsPanel: React.FC<CorporateContractsPanelProps> = (
 								label="ИНН компании (необязательно)"
 								value={companyInn}
 								onChange={(e) => setCompanyInn(e.target.value)}
-								placeholder="7701234567"
+								placeholder="10 или 12 цифр"
 							/>
 							<DenteInput
 								label="Доля компании, %"

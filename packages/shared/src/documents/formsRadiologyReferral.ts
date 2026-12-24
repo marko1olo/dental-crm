@@ -4,7 +4,11 @@ import {
 	dentalRadiologyStudyLabels,
 	dentalRadiologyStudyTypeSchema,
 } from "./radiationDoseSheet.js";
-import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../time/clinicTime.js";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	getClinicWallClockParts,
+} from "../time/clinicTime.js";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -109,9 +113,10 @@ export function generateRadiologyReferralPayloadFromSoap(options: {
 	const icd = (options.diagnosisIcd10 || "K04.0").toUpperCase().trim();
 	const teeth = (options.diagnosisTooth || "").trim();
 	const randomSuffix = globalThis.crypto.randomUUID().slice(0, 6).toUpperCase();
+	const currentYear = getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE).year;
 	const referralNum =
 		options.customReferralNumber ||
-		`НАПР-ЛД-${new Date().getFullYear()}-${randomSuffix}`;
+		`НАПР-ЛД-${currentYear}-${randomSuffix}`;
 
 	// Автоопределение типа исследования и цели по МКБ-10
 	let determinedStudy: DentalRadiologyStudyType = options.studyType || "cbct_jaw_8x8";

@@ -1,15 +1,24 @@
+import { shiftCalendarDay, wallClockToUtcInTimeZone } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatDateIsoInTimeZone,
+	getClinicTodayYmd,
+	getClinicWallClockParts,
+} from "@dental/shared/time/clinicTime";
 import type { ClinicalTaskPreset } from "../clinicalTasksTypes";
 
 const addDays = (days: number) => () => {
-	const d = new Date();
-	d.setDate(d.getDate() + days);
-	return d.toISOString();
+	const targetYmd = shiftCalendarDay(getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE), days);
+	const utc = wallClockToUtcInTimeZone(targetYmd, 12, 0, DEFAULT_CLINIC_TIMEZONE);
+	return utc ? utc.toISOString() : `${targetYmd}T12:00:00.000Z`;
 };
 
 const addMonths = (months: number) => () => {
-	const d = new Date();
-	d.setMonth(d.getMonth() + months);
-	return d.toISOString();
+	const parts = getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE);
+	const shiftedUtc = new Date(Date.UTC(parts.year, parts.month - 1 + months, parts.day));
+	const targetYmd = formatDateIsoInTimeZone(shiftedUtc, "UTC");
+	const utc = wallClockToUtcInTimeZone(targetYmd, 12, 0, DEFAULT_CLINIC_TIMEZONE);
+	return utc ? utc.toISOString() : `${targetYmd}T12:00:00.000Z`;
 };
 
 export const CLINICAL_TASK_PRESETS: readonly ClinicalTaskPreset[] = [

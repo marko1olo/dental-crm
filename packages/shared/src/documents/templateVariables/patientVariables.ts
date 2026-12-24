@@ -415,7 +415,7 @@ export const PATIENT_DOCUMENT_TEMPLATE_VARIABLES: readonly DocumentTemplateVaria
 		domain: "patient",
 		name: "СНИЛС пациента",
 		description: "Страховой номер индивидуального лицевого счета",
-		exampleValue: "123-456-789 01",
+		exampleValue: "123-456-789-01",
 		resolverPath: "patient.snils",
 	},
 	{

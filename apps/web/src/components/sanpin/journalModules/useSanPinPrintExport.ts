@@ -6,6 +6,7 @@
  */
 
 import { escapeCsvCell } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { handleGenerateMonthlySterilizationLog } from "../AutoclavePrintHelpers";
@@ -66,8 +67,7 @@ export function useSanPinPrintExport(
 			.join("\r\n");
 		const blob = new Blob([`\uFEFF${header}\r\n${rows}`], { type: "text/csv;charset=utf-8;" });
 		const url = URL.createObjectURL(blob);
-		const now = new Date();
-		const localDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+		const localDate = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 		const link = document.createElement("a");
 		try {
 			link.href = url;

@@ -33,7 +33,7 @@ export function createFixtureRemdRecord(
 			name: 'ООО "Стоматологический Центр ДЕНТЕ"',
 			oid: "1.2.643.5.1.13.13.12.2.77.10425",
 			ogrn: "1157746123457",
-			inn: "7701234560",
+			inn: "",
 		},
 		status: "registered",
 		...overrides,

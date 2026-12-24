@@ -1,4 +1,5 @@
-import type { ParsedKraftBarcode } from "@dental/shared";
+import { shiftCalendarDay, type ParsedKraftBarcode } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone } from "@dental/shared/time/clinicTime";
 import type {
 	StandardTrayDefinition,
 	StandardTrayType,
@@ -37,12 +38,9 @@ export function createStandardSterileTrayBarcode(
 	packDate: Date = new Date(),
 	operatorName = "Смирнова А.В. (медсестра ЦСО)",
 ): ParsedKraftBarcode {
-	const packDateIso = packDate.toISOString().slice(0, 10);
+	const packDateIso = formatDateIsoInTimeZone(packDate, DEFAULT_CLINIC_TIMEZONE);
 	const daysLifespan = trayType === "surgery" ? 60 : 50;
-	const expDate = new Date(
-		packDate.getTime() + daysLifespan * 24 * 3600 * 1000,
-	);
-	const expDateIso = expDate.toISOString().slice(0, 10);
+	const expDateIso = shiftCalendarDay(packDateIso, daysLifespan);
 	const fallbackTray: StandardTrayDefinition = STANDARD_TRAY_OPTIONS[0] ?? {
 		id: "therapy",
 		toolSetCode: "set_therapeutic_tray",

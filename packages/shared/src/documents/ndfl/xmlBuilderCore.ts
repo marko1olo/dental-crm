@@ -12,6 +12,7 @@ import {
 	rublesToKopecks,
 	sumKopecks,
 } from "../../money.js";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "../../time/clinicTime.js";
 import {
 	calculateNdflRefundEstimateKopecks,
 	FNS_KINSHIP_PRESETS,
@@ -109,7 +110,8 @@ export function buildFnsKnd1151156Xml(
 
 	const taxOffice = cleanDigits(payload.taxInspectionCode || "").padStart(4, "0").slice(0, 4);
 	const docDateFormatted = formatFnsRuDate(payload.documentDate);
-	const taxYear = String(payload.taxYear || new Date().getFullYear()).slice(0, 4);
+	const currentClinicYear = getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE).year;
+	const taxYear = String(payload.taxYear || currentClinicYear).slice(0, 4);
 	const certKind = payload.certificateKind || "1";
 	const corrNumber = payload.correctionNumber ?? (certKind === "1" ? 0 : 1);
 	const progVersion = payload.softwareVersion || "Dente_FNS_Gateway_v1.0.0";
@@ -353,7 +355,7 @@ ${signatoryBlockXml}
 	const ndflCalc = calculateNdflRefundEstimateKopecks({
 		code1Kopecks,
 		code2Kopecks,
-		taxYear: Number.isFinite(taxYearNum) ? taxYearNum : 2025,
+		taxYear: Number.isFinite(taxYearNum) ? taxYearNum : currentClinicYear,
 	});
 	const tier13 = ndflCalc.byRate.find((t) => t.ratePercent === 13);
 	const tier15 = ndflCalc.byRate.find((t) => t.ratePercent === 15);

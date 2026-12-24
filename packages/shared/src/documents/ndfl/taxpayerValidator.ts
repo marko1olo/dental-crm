@@ -8,6 +8,12 @@ import {
 	kopecksToRubles,
 	parseKopecks,
 } from "../../money.js";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "../../time/clinicTime.js";
 import { extractTaxYearFromDate } from "../../finance/tax/calculation.js";
 import {
 	validateRussianInn,
@@ -44,22 +50,23 @@ export function rublesFromKopecks(kopecks: number): number {
 }
 
 /** Форматирование даты в стандартный вид ФНС РФ: ДД.ММ.ГГГГ */
-export function formatFnsRuDate(dateStrOrObj?: string | Date | null): string {
+export function formatFnsRuDate(
+	dateStrOrObj?: string | Date | null,
+	clinicTimezone: string = DEFAULT_CLINIC_TIMEZONE,
+): string {
+	const trimmedTz = clinicTimezone.trim();
+	const effectiveTz =
+		trimmedTz && isValidIanaTimeZone(trimmedTz) ? trimmedTz : DEFAULT_CLINIC_TIMEZONE;
 	if (!dateStrOrObj) {
-		const now = new Date();
-		const dd = now.getDate().toString().padStart(2, "0");
-		const mm = (now.getMonth() + 1).toString().padStart(2, "0");
-		const yyyy = now.getFullYear();
-		return `${dd}.${mm}.${yyyy}`;
+		return formatInClinicTz(new Date(), effectiveTz, "DD.MM.YYYY");
 	}
 	if (typeof dateStrOrObj === "string") {
 		const trimmed = dateStrOrObj.trim();
 		if (/^\d{2}\.\d{2}\.\d{4}$/.test(trimmed)) {
 			return trimmed;
 		}
-		if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) {
-			const datePart = trimmed.split("T")[0] ?? "";
-			const parts = datePart.split("-");
+		if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+			const parts = trimmed.split("-");
 			if (parts.length === 3 && parts[0] && parts[1] && parts[2]) {
 				return `${parts[2]}.${parts[1]}.${parts[0]}`;
 			}
@@ -69,11 +76,10 @@ export function formatFnsRuDate(dateStrOrObj?: string | Date | null): string {
 		}
 	}
 	const date = new Date(dateStrOrObj);
-	if (Number.isNaN(date.getTime())) return "01.01.2026";
-	const dd = date.getDate().toString().padStart(2, "0");
-	const mm = (date.getMonth() + 1).toString().padStart(2, "0");
-	const yyyy = date.getFullYear();
-	return `${dd}.${mm}.${yyyy}`;
+	if (Number.isNaN(date.getTime())) {
+		return formatInClinicTz(new Date(), effectiveTz, "DD.MM.YYYY");
+	}
+	return formatInClinicTz(date, effectiveTz, "DD.MM.YYYY");
 }
 
 export const formatFnsDate = formatFnsRuDate;
@@ -96,7 +102,8 @@ export function generateFnsFileNameAndId(
 	const cleanKpp = senderKpp ? cleanDigits(senderKpp) : "";
 	const senderId = cleanInn.length === 12 ? cleanInn : (cleanInn ? `${cleanInn}${cleanKpp}` : "");
 
-	let rawDate = "20260818";
+	const fallbackRawDate = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE).replace(/-/g, "");
+	let rawDate = fallbackRawDate;
 	if (documentDate.includes(".")) {
 		const parts = documentDate.split(".");
 		if (parts.length === 3 && parts[0] && parts[1] && parts[2]) {
@@ -105,7 +112,7 @@ export function generateFnsFileNameAndId(
 	} else if (documentDate.includes("-")) {
 		rawDate = documentDate.replace(/-/g, "").slice(0, 8);
 	} else {
-		rawDate = cleanDigits(documentDate).slice(0, 8) || "20260818";
+		rawDate = cleanDigits(documentDate).slice(0, 8) || fallbackRawDate;
 	}
 
 	const uuid =

@@ -30,7 +30,7 @@ export function buildSurgicalOperationProtocolContext(
 	const clinicName = escapeHtml(clinic?.legalName || clinic?.fullName || clinic?.clinicName) || (isDemo ? "ООО «Стоматологическая клиника ДЕНТЕ»" : "«________________________________________»");
 	const clinicAddress = escapeHtml(clinic?.actualAddress || clinic?.address) || (isDemo ? "г. Москва, ул. Стоматологическая, д. 10" : "«________________________________________»");
 	const clinicLicense = escapeHtml(clinic?.licenseNumber) || (isDemo ? "ЛО41-01137-77/00584930" : "«________________________________________»");
-	const clinicInn = escapeHtml(clinic?.inn) || (isDemo ? "7701987654" : "«______________»");
+	const clinicInn = escapeHtml(clinic?.inn) || "«______________»";
 
 	const ptName = escapeHtml(patient?.fullName) || "________________________________________";
 	const ptBirth = patient?.birthDate ? formatDateRu(patient.birthDate) : "«___» _________ _____ г.";

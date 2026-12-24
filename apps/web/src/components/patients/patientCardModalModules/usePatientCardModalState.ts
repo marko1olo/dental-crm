@@ -1,4 +1,5 @@
-import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { calculatePatientAgeNumber, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAppStore } from "../../../store/appStore";
 import { showToast } from "../../GlobalToast";
@@ -51,8 +52,8 @@ export function usePatientCardModalState(props: PatientCardModalProps) {
 
 	const isChildPatient = useMemo(() => {
 		if (patientData.birthDate) {
-			const y = new Date(patientData.birthDate).getFullYear();
-			if (!Number.isNaN(y) && new Date().getFullYear() - y < 18) return true;
+			const age = calculatePatientAgeNumber(patientData.birthDate, DEFAULT_CLINIC_TIMEZONE);
+			if (age !== null && age < 18) return true;
 		}
 		return !!patientData.representativeType;
 	}, [patientData.birthDate, patientData.representativeType]);

@@ -259,7 +259,7 @@ export const EgiszCertificatesHubModal: React.FC<EgiszCertificatesHubModalProps>
 		directClinicInn?.trim() ||
 		clinicProfileDraft?.inn?.trim() ||
 		readOptionalStringProp(clinicSettings, "inn") ||
-		(isDemo ? "7701987654" : "");
+		"";
 	const resolvedClinicOgrn =
 		directClinicOgrn?.trim() ||
 		clinicProfileDraft?.ogrn?.trim() ||

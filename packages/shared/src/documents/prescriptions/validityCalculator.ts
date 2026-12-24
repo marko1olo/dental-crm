@@ -1,5 +1,11 @@
 import type { PrescriptionFormType } from "./types.js";
-import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, getClinicTodayYmd } from "../../time/clinicTime.js";
+import { shiftCalendarDay } from "../../datetime/index.js";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatDateIsoInTimeZone,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "../../time/clinicTime.js";
 
 /** ═══════════════════════════════════════════════════════════════════════════
  * СТАТУТОРНЫЙ ДВИЖОК ПРОВЕРКИ СРОКА ДЕЙСТВИЯ И ПРАВИЛ ВЫПИСКИ (ПРИКАЗ № 1094н)
@@ -36,16 +42,23 @@ export const PRESCRIPTION_VALIDITY_RULES = {
 export function calculatePrescriptionExpiration(
 	issueDateIso: string,
 	validityDays: "15" | "30" | "60" | "365" | number,
+	clinicTimezone: string = DEFAULT_CLINIC_TIMEZONE,
 ): string {
-	const date = new Date(issueDateIso);
-	if (Number.isNaN(date.getTime())) {
-		const fallback = new Date();
-		fallback.setDate(fallback.getDate() + Number(validityDays));
-		return formatDateIsoInTimeZone(fallback, DEFAULT_CLINIC_TIMEZONE);
+	const trimmedTz = clinicTimezone.trim();
+	const effectiveTz =
+		trimmedTz && isValidIanaTimeZone(trimmedTz) ? trimmedTz : DEFAULT_CLINIC_TIMEZONE;
+	const daysToAdd =
+		typeof validityDays === "number" ? validityDays : Number.parseInt(validityDays, 10);
+	const safeDays = Number.isFinite(daysToAdd) ? Math.trunc(daysToAdd) : 0;
+	const trimmed = issueDateIso.trim();
+	if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+		return shiftCalendarDay(trimmed, safeDays);
 	}
-	const daysToAdd = typeof validityDays === "number" ? validityDays : Number.parseInt(validityDays, 10);
-	date.setDate(date.getDate() + daysToAdd);
-	return formatDateIsoInTimeZone(date, DEFAULT_CLINIC_TIMEZONE);
+	const date = new Date(trimmed);
+	const baseYmd = Number.isNaN(date.getTime())
+		? getClinicTodayYmd(effectiveTz)
+		: formatDateIsoInTimeZone(date, effectiveTz);
+	return shiftCalendarDay(baseYmd, safeDays);
 }
 
 /** Проверка соответствия рецепта нормам Приказа Минздрава РФ № 1094н */

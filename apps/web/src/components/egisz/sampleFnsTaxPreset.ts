@@ -15,10 +15,10 @@ export const SAMPLE_FNS_TAX_1151156_PRESET: FnsTaxCertificatePayload = {
 	taxYear: DEMO_YEAR,
 	clinic: {
 		name: 'ООО "Стоматологический Центр ДЕНТЕ Премиум"',
-		inn: "7701234560",
-		kpp: "770101001",
+		inn: "",
+		kpp: "",
 		ogrn: "1157746123457",
-		phone: "+7 (495) 789-45-60",
+		phone: "",
 		email: "buh@dente-clinic.ru",
 	},
 	taxpayer: {

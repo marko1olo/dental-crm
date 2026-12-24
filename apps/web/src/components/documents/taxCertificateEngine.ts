@@ -685,7 +685,7 @@ export function buildTaxCertificateDocumentData(
 		clinic: {
 			legalName: params.clinicName,
 			inn: params.clinicInn,
-			kpp: isDemo ? "770101001" : "",
+			kpp: "",
 			ogrn: params.clinicOgrn,
 			address: params.clinicAddress,
 			licenseNumber: params.clinicLicense,

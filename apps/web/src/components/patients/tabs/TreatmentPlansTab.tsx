@@ -32,6 +32,7 @@ import {
 	kopecksToRubles,
 	rublesToKopecks,
 } from "@dental/shared/money";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { TreatmentPlanItem } from "../../treatment-plans/types";
 import type { AnyTreatmentPlanItem } from "../plansList/treatmentPlansListTypes";
@@ -647,7 +648,7 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 					patientBirthDate={patient?.birthDate ?? undefined}
 					doctorFullName={activeDoctorName || "Лечащий врач"}
 					clinicName={clinicDisplayName}
-					contractNumber={`D-${new Date().getFullYear()}-${(effectivePatientId || "000000").slice(0, 6).toUpperCase()}`}
+					contractNumber={`D-${getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE).year}-${(effectivePatientId || "000000").slice(0, 6).toUpperCase()}`}
 					discountPercent={doctorDiscountPercent}
 					onClose={() => setIsContractPrintOpen(false)}
 				/>

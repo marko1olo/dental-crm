@@ -2,6 +2,12 @@ import {
 	POPULAR_STERILIZER_BRAND_PRESETS,
 	type SterilizerEquipment,
 } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatDateIsoInTimeZone,
+	getClinicTodayYmd,
+	getClinicWallClockParts,
+} from "@dental/shared/time/clinicTime";
 import type { SterilizerFormData } from "./types.js";
 
 export const INITIAL_STERILIZER_FORM_DATA: SterilizerFormData = {
@@ -52,11 +58,16 @@ export function buildInitialSterilizerFormData(
 	}
 
 	const today = new Date();
-	const todayStr = today.toISOString().slice(0, 10);
-	const nextYear = new Date(today);
-	nextYear.setFullYear(nextYear.getFullYear() + 1);
-	const next6Months = new Date(today);
-	next6Months.setMonth(next6Months.getMonth() + 6);
+	const wall = getClinicWallClockParts(today, DEFAULT_CLINIC_TIMEZONE);
+	const todayStr = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE, today);
+	const nextYearStr = formatDateIsoInTimeZone(
+		new Date(Date.UTC(wall.year + 1, wall.month - 1, wall.day)),
+		"UTC",
+	);
+	const next6MonthsStr = formatDateIsoInTimeZone(
+		new Date(Date.UTC(wall.year, wall.month - 1 + 6, wall.day)),
+		"UTC",
+	);
 
 	const defaultPreset = POPULAR_STERILIZER_BRAND_PRESETS[0];
 	if (!defaultPreset) {
@@ -74,9 +85,9 @@ export function buildInitialSterilizerFormData(
 			deviceClass: defaultPreset.deviceClass,
 			chamberVolumeLiters: defaultPreset.chamberVolumeLiters,
 			locationRoom: "ЦСО (Стерилизационная)",
-			verificationExpiryDate: nextYear.toISOString().slice(0, 10),
+			verificationExpiryDate: nextYearStr,
 			lastMaintenanceDate: todayStr,
-			nextMaintenanceDate: next6Months.toISOString().slice(0, 10),
+			nextMaintenanceDate: next6MonthsStr,
 			commissioningDate: todayStr,
 			status: "active",
 			notes: "",

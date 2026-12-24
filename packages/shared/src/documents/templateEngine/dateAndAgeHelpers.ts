@@ -1,4 +1,8 @@
-import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "../../time/clinicTime.js";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicWallClockParts,
+	isValidIanaTimeZone,
+} from "../../time/clinicTime.js";
 import { formatKopecksRu, parseKopecks } from "../../money.js";
 import type { PassportData } from "./types.js";
 
@@ -78,31 +82,56 @@ export function formatInitials(fullName: string | null | undefined): string {
 
 export function calculatePatientAgeNumber(
 	birthDateVal: unknown,
+	clinicTimezone: string = DEFAULT_CLINIC_TIMEZONE,
+	nowInstant: Date | string | number = new Date(),
 ): number | null {
 	if (!birthDateVal) return null;
-	let bDate: Date;
+	const trimmedTz = clinicTimezone.trim();
+	const effectiveTz =
+		trimmedTz && isValidIanaTimeZone(trimmedTz) ? trimmedTz : DEFAULT_CLINIC_TIMEZONE;
+
+	let birthYear: number;
+	let birthMonth: number;
+	let birthDay: number;
+
 	if (birthDateVal instanceof Date) {
-		bDate = birthDateVal;
+		if (Number.isNaN(birthDateVal.getTime())) return null;
+		const bParts = getClinicWallClockParts(birthDateVal, effectiveTz);
+		birthYear = bParts.year;
+		birthMonth = bParts.month;
+		birthDay = bParts.day;
 	} else if (typeof birthDateVal === "string") {
 		const trimmed = birthDateVal.trim();
 		const dotMatch = trimmed.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+		const isoDateMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
 		if (dotMatch) {
-			const day = Number.parseInt(dotMatch[1] ?? "1", 10);
-			const month = Number.parseInt(dotMatch[2] ?? "1", 10) - 1;
-			const year = Number.parseInt(dotMatch[3] ?? String(getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE).year), 10);
-			bDate = new Date(year, month, day);
+			birthDay = Number.parseInt(dotMatch[1] ?? "", 10);
+			birthMonth = Number.parseInt(dotMatch[2] ?? "", 10);
+			birthYear = Number.parseInt(dotMatch[3] ?? "", 10);
+		} else if (isoDateMatch) {
+			birthYear = Number.parseInt(isoDateMatch[1] ?? "", 10);
+			birthMonth = Number.parseInt(isoDateMatch[2] ?? "", 10);
+			birthDay = Number.parseInt(isoDateMatch[3] ?? "", 10);
 		} else {
-			bDate = new Date(trimmed);
+			const bDate = new Date(trimmed);
+			if (Number.isNaN(bDate.getTime())) return null;
+			const bParts = getClinicWallClockParts(bDate, effectiveTz);
+			birthYear = bParts.year;
+			birthMonth = bParts.month;
+			birthDay = bParts.day;
 		}
 	} else {
 		return null;
 	}
 
-	if (Number.isNaN(bDate.getTime())) return null;
-	const now = new Date();
-	let age = now.getFullYear() - bDate.getFullYear();
-	const mDiff = now.getMonth() - bDate.getMonth();
-	if (mDiff < 0 || (mDiff === 0 && now.getDate() < bDate.getDate())) {
+	if (!Number.isFinite(birthYear) || !Number.isFinite(birthMonth) || !Number.isFinite(birthDay)) {
+		return null;
+	}
+
+	const nowParts = getClinicWallClockParts(nowInstant, effectiveTz);
+	let age = nowParts.year - birthYear;
+	const mDiff = nowParts.month - birthMonth;
+	if (mDiff < 0 || (mDiff === 0 && nowParts.day < birthDay)) {
 		age--;
 	}
 	return age < 0 ? 0 : age;

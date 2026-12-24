@@ -1,4 +1,6 @@
 import React from "react";
+import { calculatePatientAgeNumber } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { Calendar, ChevronDown, ChevronRight, Phone, User } from "lucide-react";
 import { formatPhoneNumber } from "../../../../utils/inputSanitation";
 import { DenteButton, DenteInput } from "../../../ui";
@@ -58,8 +60,8 @@ export const PatientDemographicsBasicCard: React.FC<PatientDemographicsBasicCard
 		const isMinorOrHasRep = React.useMemo(() => {
 			if (patient?.representativeType || patient?.representativeFullName) return true;
 			if (!patient?.birthDate) return false;
-			const birthYear = new Date(patient.birthDate).getFullYear();
-			return !Number.isNaN(birthYear) && new Date().getFullYear() - birthYear < 18;
+			const age = calculatePatientAgeNumber(patient.birthDate, DEFAULT_CLINIC_TIMEZONE);
+			return age !== null && age < 18;
 		}, [patient?.birthDate, patient?.representativeType, patient?.representativeFullName]);
 
 		const [isRepExpanded, setIsRepExpanded] = React.useState(isMinorOrHasRep);

@@ -25,6 +25,8 @@ export {
 	generateZplLabelCode,
 } from "@dental/shared";
 
+import { shiftCalendarDay } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import type { KraftPackageRecord } from "./kraftPackageTypes.js";
 import { STANDARD_TRAY_CONFIGS } from "./kraftTrayConfigs.js";
 
@@ -33,8 +35,8 @@ export function createStandardTrayKraftPackageRecord(
 	operatorName = "Персонал клиники",
 ): KraftPackageRecord {
 	const now = new Date();
-	const packDate = now.toISOString().slice(0, 10);
-	const expDate = new Date(now.getTime() + 50 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+	const packDate = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE, now);
+	const expDate = shiftCalendarDay(packDate, 50);
 	const dateDigits = packDate.replace(/-/g, "");
 	const batchId = `KB-${dateDigits}-01`;
 	const cfg = STANDARD_TRAY_CONFIGS[toolSet] || STANDARD_TRAY_CONFIGS.therapy;
@@ -73,8 +75,8 @@ export function createDynamicKraftPackage(
 	operatorName = "Персонал клиники",
 ): KraftPackageRecord {
 	const now = new Date();
-	const packDate = now.toISOString().slice(0, 10);
-	const expDate = new Date(now.getTime() + 50 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+	const packDate = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE, now);
+	const expDate = shiftCalendarDay(packDate, 50);
 	const dateDigits = packDate.replace(/-/g, "");
 	const clean = rawInput.trim().toUpperCase();
 	const serialNum = Number(clean.replace(/[^0-9]/g, "")) || 1;

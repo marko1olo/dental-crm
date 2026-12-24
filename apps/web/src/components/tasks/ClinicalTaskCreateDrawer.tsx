@@ -1,4 +1,10 @@
 import React, { useState } from "react";
+import { shiftCalendarDay, wallClockToUtcInTimeZone } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { User } from "lucide-react";
 import { DenteBadge, DenteButton, DenteInput } from "../ui";
 
@@ -18,14 +24,18 @@ export interface ClinicalTaskCreateDrawerProps {
 	readonly onClose: () => void;
 }
 
-function computeDueAtIso(opt: DueOption): string {
-	const now = new Date();
-	const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-	if (opt === "today") d.setHours(19, 0, 0);
-	else if (opt === "tomorrow") { d.setDate(d.getDate() + 1); d.setHours(12, 0, 0); }
-	else if (opt === "3days") { d.setDate(d.getDate() + 3); d.setHours(12, 0, 0); }
-	else { d.setDate(d.getDate() + 7); d.setHours(12, 0, 0); }
-	return d.toISOString();
+function computeDueAtIso(opt: DueOption, clinicTimezone?: string | null): string {
+	const trimmedTz = clinicTimezone?.trim();
+	const effectiveTz =
+		trimmedTz && isValidIanaTimeZone(trimmedTz)
+			? trimmedTz
+			: DEFAULT_CLINIC_TIMEZONE;
+	const todayYmd = getClinicTodayYmd(effectiveTz);
+	const deltaDays = opt === "today" ? 0 : opt === "tomorrow" ? 1 : opt === "3days" ? 3 : 7;
+	const hour = opt === "today" ? 19 : 12;
+	const targetYmd = shiftCalendarDay(todayYmd, deltaDays);
+	const utcDate = wallClockToUtcInTimeZone(targetYmd, hour, 0, effectiveTz);
+	return utcDate ? utcDate.toISOString() : `${targetYmd}T${String(hour).padStart(2, "0")}:00:00.000Z`;
 }
 
 export const ClinicalTaskCreateDrawer: React.FC<ClinicalTaskCreateDrawerProps> = ({

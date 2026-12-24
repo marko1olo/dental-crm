@@ -1,3 +1,4 @@
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "../../../time/clinicTime.js";
 import { escapeHtml, CLINICAL_DOCUMENT_PRINT_STYLES } from "../sharedStyles.js";
 
 interface ExposureEntryLike {
@@ -62,7 +63,10 @@ export function renderRadiationDoseSheetHtml(payload: RadiationDoseSheetRenderPa
 	const patientBirth = payload.patient?.birthDate || payload.patientBirthDate || "—";
 	const patientSex = (payload.patient?.gender || payload.patientSex || "male") === "male" ? "Мужской" : "Женский";
 	const cardNum = payload.patient?.medicalCardNumber || payload.medicalCardNumber || "—";
-	const year = payload.reportingYear || payload.year || new Date().getFullYear();
+	const year =
+		payload.reportingYear ||
+		payload.year ||
+		getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE).year;
 
 	const exposures: readonly ExposureEntryLike[] = payload.exposureEntries || payload.exposures || payload.radiationStudies || [];
 	const annualSummary = payload.annualSummary || payload.summaryAnnualDose || {};

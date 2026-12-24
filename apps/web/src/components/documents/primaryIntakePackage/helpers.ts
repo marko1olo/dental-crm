@@ -16,8 +16,8 @@ export function buildIntakeRequisitesContext(options: PrimaryIntakePackagePrintO
 	const clinicAddress = escapeHtml(clinic?.actualAddress || clinic?.address) || (isDemo ? "г. Москва, ул. Стоматологическая, д. 10" : "«________________________________________»");
 	const clinicCity = escapeHtml(clinic?.city) || (clinicAddress && !clinicAddress.includes("«") && clinicAddress.includes(",") ? clinicAddress.split(",")[0]?.trim() || (isDemo ? "г. Москва" : "«___________»") : (isDemo ? "г. Москва" : "«___________»"));
 	const clinicWebsite = escapeHtml(clinic?.website) || (isDemo ? "клиника-денте.рф" : "");
-	const clinicInn = escapeHtml(clinic?.inn) || (isDemo ? "7701987654" : "«______________»");
-	const clinicKpp = escapeHtml(clinic?.kpp) || (isDemo ? "770101001" : "");
+	const clinicInn = escapeHtml(clinic?.inn) || "«______________»";
+	const clinicKpp = escapeHtml(clinic?.kpp) || "";
 	const clinicOgrn = escapeHtml(clinic?.ogrn) || (isDemo ? "1217700123456" : "«________________»");
 	const clinicLicense = escapeHtml(clinic?.licenseNumber) || (isDemo ? "ЛО41-01137-77/00584930" : "«________________________________________»");
 	const clinicPhone = escapeHtml(clinic?.phone) || (isDemo ? "" : "«____________________»");

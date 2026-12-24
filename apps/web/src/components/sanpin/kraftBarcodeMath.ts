@@ -5,6 +5,9 @@
  * (Мандаты 8e, 8n, 8x, 8ap)
  */
 
+import { shiftCalendarDay } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone } from "@dental/shared/time/clinicTime";
+
 export interface KraftBarcodeParams {
 	readonly batchNumber: string;
 	readonly serialNumber: number;
@@ -23,11 +26,16 @@ export function calculateKraftSterilityExpiration(
 } {
 	const packDate = typeof packDateInput === "string" ? new Date(packDateInput) : new Date(packDateInput.getTime());
 	const daysLifespan = packagingType.includes("laminated") ? 180 : 50;
+	const packDateFormatted =
+		typeof packDateInput === "string" && /^\d{4}-\d{2}-\d{2}$/.test(packDateInput.trim())
+			? packDateInput.trim()
+			: formatDateIsoInTimeZone(packDate, DEFAULT_CLINIC_TIMEZONE);
+	const expDateFormatted = shiftCalendarDay(packDateFormatted, daysLifespan);
 	const expDate = new Date(packDate.getTime() + daysLifespan * 24 * 3600 * 1000);
 	return {
 		daysLifespan,
 		expDateIso: expDate.toISOString(),
-		expDateFormatted: expDate.toISOString().slice(0, 10),
+		expDateFormatted,
 		isExpired: expDate.getTime() < Date.now(),
 	};
 }

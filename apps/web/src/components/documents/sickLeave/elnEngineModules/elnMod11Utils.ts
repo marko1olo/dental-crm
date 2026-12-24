@@ -3,6 +3,8 @@
  * SFR (FSS) EIIS "Socstrakh" specification (MOD 11)
  */
 
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
+
 export const ELN_MOD11_WEIGHTS = [3, 7, 2, 4, 10, 3, 5, 9, 4, 6, 8] as const;
 
 export function computeElnCheckDigit(elevenDigits: string): number {
@@ -57,7 +59,8 @@ export function generateElnNumber(
 		elnSequenceCounter = (elnSequenceCounter + 1) % 10000;
 		if (elnSequenceCounter === 0) elnSequenceCounter = 1;
 		const now = new Date();
-		const startOfYear = new Date(now.getFullYear(), 0, 1).getTime();
+		const { year } = getClinicWallClockParts(now, DEFAULT_CLINIC_TIMEZONE);
+		const startOfYear = Date.UTC(year, 0, 1);
 		const secondsOfYear = Math.floor((now.getTime() - startOfYear) / 1000);
 		const composite = (secondsOfYear % 10000) * 10000 + elnSequenceCounter;
 		seqStr = String(composite).padStart(8, "0").slice(-8);

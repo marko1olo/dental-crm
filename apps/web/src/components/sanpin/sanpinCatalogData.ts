@@ -11,7 +11,8 @@
  * - Строгий диапазон Sweet Spot: 250–320 строк (Мандат 8b/8zi). Человеческий клинический язык (Мандат 8x).
  */
 
-import { escapeHtml } from "@dental/shared";
+import { escapeHtml, formatDateRu, shiftCalendarDay } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import { isPlainRecord } from "../../utils/typeGuards.js";
 
@@ -403,9 +404,8 @@ export function generateSanpinPrintHtml(records: readonly SterilizationBatchCycl
 
 /** Генерация термоэтикеток для маркировки крафт-пакетов (58x40 мм) */
 export function generateKraftStickersHtml(cycle: SterilizationBatchCycleRecord, count = 6): string {
-	const expDate = new Date();
-	expDate.setDate(expDate.getDate() + 50);
-	const expStr = expDate.toLocaleDateString("ru-RU");
+	const expYmd = shiftCalendarDay(getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE), 50);
+	const expStr = formatDateRu(expYmd, DEFAULT_CLINIC_TIMEZONE);
 	const stickers = Array.from({ length: count }, (_, idx) => `<div style="width:58mm;height:40mm;border:1px dashed #94a3b8;padding:3mm;box-sizing:border-box;page-break-after:always;display:flex;flex-direction:column;justify-content:space-between;font-family:sans-serif;"><div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #000;padding-bottom:1mm;"><span style="font-size:9pt;font-weight:bold;">СТЕРИЛЬНО</span><span style="font-size:8pt;font-weight:bold;">№${cycle.cycleNumber} / ${idx + 1}</span></div><div style="font-size:7pt;line-height:1.2;margin:1mm 0;"><div><b>Дата:</b> ${escapeHtml(cycle.date)} ${escapeHtml(cycle.time)}</div><div><b>Годен до:</b> ${expStr} (50 сут.)</div><div><b>Автоклав:</b> ${escapeHtml(cycle.autoclaveName.split(" ")[0])} (${cycle.temperatureCelsius}°C/5м)</div><div><b>Индикатор:</b> ${escapeHtml(cycle.chemicalIndicatorVerdict)} (5 кл.)</div><div><b>Оператор:</b> ${escapeHtml(cycle.operatorName.split(",")[0])}</div></div><div style="text-align:center;font-size:6pt;letter-spacing:1px;font-family:monospace;border-top:1px solid #ccc;padding-top:1mm;">*DENTE-CYC${cycle.cycleNumber}-${idx + 1}*</div></div>`).join("");
 	return `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"/><title>Термоэтикетки крафт-пакетов</title><style>@page{size:58mm 40mm;margin:0;}body{margin:0;padding:0;background:#fff;}</style></head><body>${stickers}</body></html>`;
 }

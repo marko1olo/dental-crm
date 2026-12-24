@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "../time/clinicTime.js";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -86,7 +87,7 @@ export interface RadiationSafetyAssessment {
 
 export function calculateAnnualRadiationDose(
 	entries: readonly RadiationExposureLike[],
-	calendarYear = new Date().getFullYear(),
+	calendarYear = getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE).year,
 ): RadiationSafetyAssessment {
 	let sumMsv = 0;
 	let countInYear = 0;
@@ -152,7 +153,12 @@ export const radiationDoseSheetPayloadSchema = z.object({
 	patientBirthDate: z.string().trim().min(10).max(32),
 	patientSex: z.enum(["male", "female"]).default("male"),
 	medicalCardNumber: z.string().trim().min(1).max(64),
-	reportingYear: z.number().int().min(2020).max(2050).default(new Date().getFullYear()),
+	reportingYear: z
+		.number()
+		.int()
+		.min(2020)
+		.max(2050)
+		.default(() => getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE).year),
 	// Таблица проведенных облучений
 	exposureEntries: z.array(radiationExposureEntrySchema).default([]),
 	// Итоговые показатели за год

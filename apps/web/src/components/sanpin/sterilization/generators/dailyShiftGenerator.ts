@@ -1,3 +1,4 @@
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { generateDigitalStampHash } from "../calculations.js";
 import type { ClinicRequisites, DailyShiftSanpinLogBundle } from "../types.js";
 import { createDailyShiftCycles } from "./dailyShiftCycles.js";
@@ -10,9 +11,7 @@ export function generateDailyShiftSanpinLog(params: {
 	shiftNumber?: number;
 	clinicInfo?: ClinicRequisites;
 }): DailyShiftSanpinLogBundle {
-	const now = new Date();
-	const pad2 = (n: number) => String(n).padStart(2, "0");
-	const dateStr = params.date || `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+	const dateStr = params.date || getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 	const operatorName = params.operatorFullName || "Медсестра ЦСО";
 	const shiftNum = params.shiftNumber || 1;
 

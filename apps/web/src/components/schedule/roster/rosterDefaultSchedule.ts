@@ -2,6 +2,11 @@
  * DENTE Dental CRM — Default Weekly Roster Schedule Initializer
  */
 
+import { shiftCalendarDay } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatDateIsoInTimeZone,
+} from "@dental/shared/time/clinicTime";
 import {
 	type CabinetDefinition,
 	CLINIC_CABINETS_CATALOG,
@@ -23,7 +28,9 @@ export function createDefaultWeeklySchedule(
 		return [];
 	}
 	const shifts: DoctorShift[] = [];
-	const startDate = new Date(startDateIso);
+	const baseYmd = /^\d{4}-\d{2}-\d{2}$/.test(startDateIso.trim())
+		? startDateIso.trim()
+		: formatDateIsoInTimeZone(startDateIso, DEFAULT_CLINIC_TIMEZONE);
 	const fallbackDoc =
 		staffList[0] ||
 		(isDemoShowcaseMode() ? DEFAULT_CLINIC_STAFF[0] : undefined);
@@ -31,10 +38,9 @@ export function createDefaultWeeklySchedule(
 
 	// Create 7 days of shifts
 	for (let d = 0; d < 7; d++) {
-		const curDate = new Date(startDate);
-		curDate.setDate(startDate.getDate() + d);
-		const dateIso = curDate.toISOString().substring(0, 10);
-		const dayOfWeek = curDate.getDay(); // 0=Sun, 1=Mon, ..., 6=Sat
+		const dateIso = shiftCalendarDay(baseYmd, d);
+		const [yStr, mStr, dStr] = dateIso.split("-");
+		const dayOfWeek = new Date(Date.UTC(Number(yStr), Number(mStr) - 1, Number(dStr))).getUTCDay(); // 0=Sun, 1=Mon, ..., 6=Sat
 
 		if (dayOfWeek === 0) {
 			// Sunday Duty (10:00 - 16:00)

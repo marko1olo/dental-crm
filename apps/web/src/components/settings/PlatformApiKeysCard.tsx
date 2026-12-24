@@ -37,6 +37,7 @@ import {
 	DenteCard,
 	DenteInput,
 } from "../ui";
+import { copyToClinicClipboard } from "../ui/CopyableValue";
 
 const SCOPE_LABELS_RU: Readonly<Record<OpenApiScope, string>> = {
 	"patients:read": "Пациенты",
@@ -186,11 +187,11 @@ export const PlatformApiKeysCard: React.FC<PlatformApiKeysCardProps> = ({
 
 	const handleCopySecret = async () => {
 		if (!revealedSecret) return;
-		try {
-			await navigator.clipboard.writeText(revealedSecret.plainTextKey);
-			showToast("Секретный ключ скопирован в буфер обмена", "success");
-		} catch {
-			showToast("Скопируйте ключ вручную из поля выше", "info");
+		const ok = await copyToClinicClipboard(revealedSecret.plainTextKey);
+		if (ok) {
+			showToast("Ключ скопирован", "success");
+		} else {
+			showToast("Выделите и скопируйте ключ вручную", "warning");
 		}
 	};
 

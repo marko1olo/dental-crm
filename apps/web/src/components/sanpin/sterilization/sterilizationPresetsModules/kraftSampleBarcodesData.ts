@@ -1,13 +1,19 @@
+import { shiftCalendarDay } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	getClinicWallClockParts,
+} from "@dental/shared/time/clinicTime";
 import { isDemoShowcaseMode } from "../../../../lib/demoMode.js";
 import type { SampleKraftBarcode } from "./types.js";
 
 function getDynamicSampleBarcodes(): readonly SampleKraftBarcode[] {
 	const now = new Date();
-	const packDateIso = now.toISOString().slice(0, 10);
+	const currentYear = getClinicWallClockParts(now, DEFAULT_CLINIC_TIMEZONE).year;
+	const packDateIso = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE, now);
 	const dateDigits = packDateIso.replace(/-/g, "").slice(2);
 	const fullDateDigits = packDateIso.replace(/-/g, "");
-	const expDate = new Date(now.getTime() + 50 * 24 * 3600 * 1000);
-	const expDateIso = expDate.toISOString().slice(0, 10);
+	const expDateIso = shiftCalendarDay(packDateIso, 50);
 
 	return [
 		{
@@ -18,14 +24,14 @@ function getDynamicSampleBarcodes(): readonly SampleKraftBarcode[] {
 		},
 		{
 			label: "Эндодонтический набор (134°C / Класс 5)",
-			barcode: `ENDO-TRAY-${now.getFullYear()}`,
+			barcode: `ENDO-TRAY-${currentYear}`,
 			badge: "Эндодонтия",
 			description:
 				"Стерильный эндодонтический лоток с химическим интегратором 5 класса",
 		},
 		{
 			label: "Хирургический набор экстракционный",
-			barcode: `SURG-TRAY-${now.getFullYear()}`,
+			barcode: `SURG-TRAY-${currentYear}`,
 			badge: "Хирургия",
 			description:
 				"Хирургические элеваторы и щипцы в двойной стерильной упаковке",

@@ -5,6 +5,7 @@
 
 import { useMemo } from "react";
 import { buildFnsKnd1151156Xml } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone } from "@dental/shared/time/clinicTime";
 import { isPlainRecord } from "../../lib/apiResponseHandler";
 import {
 	parseClinicInfo,
@@ -116,7 +117,7 @@ export function useEgiszRemdState({
 				: "1";
 		const fnsResult = buildFnsKnd1151156Xml({
 			taxInspectionCode: p.clinic.inn ? p.clinic.inn.replace(/\D/g, "").slice(0, 4) : "",
-			documentDate: typeof p.documentDate === "string" ? p.documentDate.slice(0, 10) : p.documentDate.toISOString().slice(0, 10),
+			documentDate: typeof p.documentDate === "string" ? p.documentDate.slice(0, 10) : formatDateIsoInTimeZone(p.documentDate, DEFAULT_CLINIC_TIMEZONE),
 			taxYear: p.taxYear,
 			documentNumber: p.documentNumber,
 			clinic: {

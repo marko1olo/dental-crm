@@ -124,7 +124,13 @@ describe("2. Exact Financial Math & Kopeck Formatting", () => {
 
 describe("3. HL7 CDA R2 Dental SEMD XML Generation (Вид 105 / 302 / 303 / 043/у)", () => {
 	it("3.1 Generates complete CDA R2 XML for SEMD 105 Consultation Protocol", () => {
-		const xml = generateEgiszDentalCdaXml(SAMPLE_DENTAL_SEMD_105_PRESET);
+		const xml = generateEgiszDentalCdaXml({
+			...SAMPLE_DENTAL_SEMD_105_PRESET,
+			clinic: {
+				...SAMPLE_DENTAL_SEMD_105_PRESET.clinic,
+				clinicInn: "7701234560",
+			},
+		});
 
 		// Header & Identity tags
 		assert.ok(xml.includes('<ClinicalDocument xmlns="urn:hl7-org:v3"'));
@@ -242,8 +248,8 @@ describe("4. FNS Tax Deduction Certificate XML Generation (КНД 1151156 / ЕД
 			taxYear: 2025,
 			certificateNumber: SAMPLE_FNS_TAX_1151156_PRESET.documentNumber,
 			clinic: {
-				inn: SAMPLE_FNS_TAX_1151156_PRESET.clinic.inn,
-				kpp: SAMPLE_FNS_TAX_1151156_PRESET.clinic.kpp,
+				inn: "7701234560",
+				kpp: "770101001",
 				ogrn: SAMPLE_FNS_TAX_1151156_PRESET.clinic.ogrn,
 				organizationName: SAMPLE_FNS_TAX_1151156_PRESET.clinic.name,
 			},
@@ -319,8 +325,8 @@ describe("5. XML Structure & Well-Formedness Validator", () => {
 			taxYear: 2025,
 			certificateNumber: SAMPLE_FNS_TAX_1151156_PRESET.documentNumber,
 			clinic: {
-				inn: SAMPLE_FNS_TAX_1151156_PRESET.clinic.inn,
-				kpp: SAMPLE_FNS_TAX_1151156_PRESET.clinic.kpp,
+				inn: "7701234560",
+				kpp: "770101001",
 				ogrn: SAMPLE_FNS_TAX_1151156_PRESET.clinic.ogrn,
 				organizationName: SAMPLE_FNS_TAX_1151156_PRESET.clinic.name,
 			},
@@ -466,7 +472,13 @@ describe("8. Printable HTML Forms & Standard File Names", () => {
 		assert.ok(cdaFilename.startsWith("SEMD_105_"));
 		assert.ok(cdaFilename.endsWith(".xml"));
 
-		const fnsFilename = generateFnsTaxXmlFilename(SAMPLE_FNS_TAX_1151156_PRESET);
+		const fnsFilename = generateFnsTaxXmlFilename({
+			...SAMPLE_FNS_TAX_1151156_PRESET,
+			clinic: {
+				...SAMPLE_FNS_TAX_1151156_PRESET.clinic,
+				inn: "7701234560",
+			},
+		});
 		assert.ok(fnsFilename.startsWith("UT_SPROPLMED_7701234560_"));
 		assert.ok(fnsFilename.endsWith(".xml"));
 	});

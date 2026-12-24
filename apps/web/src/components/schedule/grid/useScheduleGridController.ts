@@ -1,4 +1,4 @@
-import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, getClinicWallClockParts, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { useCallback, useMemo } from "react";
 import type { Dashboard } from "@dental/shared";
 import { generateTimeSlots } from "./gridSlotMath";
@@ -34,7 +34,7 @@ export function useScheduleGridController(props: ScheduleGridProps) {
     },
     [propPatientName, propGetPatientName],
   );
-  const timezone = dashboard?.clinicSettings?.profile?.timezone ?? "Europe/Moscow";
+  const timezone = dashboard?.clinicSettings?.profile?.timezone ?? DEFAULT_CLINIC_TIMEZONE;
 
   const duty = useScheduleChairDuty({
     dashboard,
@@ -91,17 +91,14 @@ export function useScheduleGridController(props: ScheduleGridProps) {
 
   const { isToday, currentHour } = useMemo(() => {
     const now = new Date();
-    const localNow = toDateTimeLocalValue(now.toISOString(), timezone);
-    const todayKey = localNow.slice(0, 10);
-    const parsedHour = Number.parseInt(localNow.slice(11, 13), 10);
     const effectiveTz = isValidIanaTimeZone(timezone) ? timezone : DEFAULT_CLINIC_TIMEZONE;
+    const wallNow = getClinicWallClockParts(now, effectiveTz);
+    const todayKey = getClinicTodayYmd(effectiveTz, now);
     return {
       isToday: dateKey === todayKey,
-      currentHour: Number.isFinite(parsedHour)
-        ? parsedHour
-        : getClinicWallClockParts(now, effectiveTz).hour,
+      currentHour: wallNow.hour,
     };
-  }, [dateKey, timezone, toDateTimeLocalValue]);
+  }, [dateKey, timezone]);
 
   return {
     duty,

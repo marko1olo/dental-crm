@@ -12,6 +12,7 @@
  */
 
 import { z } from "zod";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts, isValidIanaTimeZone } from "../time/clinicTime.js";
 import {
 	ANNUAL_TAX_DEDUCTION_LIMIT_RUB,
 	ANNUAL_TAX_DEDUCTION_LIMIT_RUB_2024,
@@ -206,9 +207,21 @@ export function calculateNdflRefundEstimateKopecks(input: {
 	};
 }
 
+/** Вычисляет поддерживаемые налоговые периоды относительно текущего года в clinicTimezone. */
+export function getSupportedTaxYears(
+	clinicTimezone: string = DEFAULT_CLINIC_TIMEZONE,
+	now: Date | string | number = new Date(),
+): readonly [number, number, number, number] {
+	const trimmedTz = clinicTimezone.trim();
+	const effectiveTz =
+		trimmedTz && isValidIanaTimeZone(trimmedTz) ? trimmedTz : DEFAULT_CLINIC_TIMEZONE;
+	const currentYear = getClinicWallClockParts(now, effectiveTz).year;
+	return [currentYear - 2, currentYear - 1, currentYear, currentYear + 1] as const;
+}
+
 /** Поддерживаемые налоговые периоды */
-export const SUPPORTED_TAX_YEARS = [2024, 2025, 2026, 2027] as const;
-export type SupportedTaxYear = (typeof SUPPORTED_TAX_YEARS)[number];
+export const SUPPORTED_TAX_YEARS: readonly [number, number, number, number] = getSupportedTaxYears();
+export type SupportedTaxYear = number;
 
 /** Справочник кодов документов, удостоверяющих личность налогоплательщика / пациента */
 export const FNS_IDENTITY_DOC_TYPES = [

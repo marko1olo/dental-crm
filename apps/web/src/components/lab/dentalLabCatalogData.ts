@@ -263,7 +263,7 @@ export const FDI_QUICK_TEETH: readonly number[] = Object.freeze([...UPPER_JAW_TE
 
 /** Демо-список зуботехнических лабораторий (изолирован строго за isDemoShowcaseMode, DEF-19-01) */
 export const DEMO_CLINIC_LABORATORIES: readonly string[] = Object.freeze([
-	"Арт-Дент Лаб (CAD/CAM центр)",
+	"Цифровая ЗТЛ (CAD/CAM центр)",
 	"Орто-Мастер ЗТЛ (Прецизионная ортопедия)",
 	"Премиум-Смайл Лаб (Эстетическая керамика)",
 	"Собственная зуботехническая лаборатория клиники",
@@ -430,25 +430,25 @@ export const SEED_LAB_ORDERS: readonly DentalLabOrderEntry[] = Object.freeze([
 	{
 		id: "lab-ord-1", orderNumber: "ЗТЛ-100", patientId: "01a00000-0000-0000-0000-000000000002", patientName: "Воронов Дмитрий Игоревич", doctorName: "Д-р Смирнова Е. В. (Ортопед)",
 		teeth: [11], materialId: "zirconia_multilayer", shadeCode: "A2", stage: "in_production",
-		labCostKopecks: 750000, patientPriceKopecks: 2400000, laboratoryName: "Арт-Дент Лаб (CAD/CAM центр)",
+		labCostKopecks: 750000, patientPriceKopecks: 2400000, laboratoryName: "Цифровая ЗТЛ (CAD/CAM центр)",
 		createdAt: "2026-10-25T09:30:00Z", dueDate: "2026-11-07", notes: "Циркониевая коронка Multi-layer (многослойный диоксид циркония)", isUrgent: false,
 	},
 	{
 		id: "lab-ord-2", orderNumber: "ЗТЛ-101", patientId: "01a00000-0000-0000-0000-000000000001", patientName: "Ковалева Елена Павловна", doctorName: "Д-р Смирнова Е. В. (Ортопед)",
 		teeth: [16], materialId: "zirconia_multilayer", shadeCode: "A1", stage: "in_clinic",
-		labCostKopecks: 750000, patientPriceKopecks: 2400000, laboratoryName: "Арт-Дент Лаб (CAD/CAM центр)",
+		labCostKopecks: 750000, patientPriceKopecks: 2400000, laboratoryName: "Цифровая ЗТЛ (CAD/CAM центр)",
 		createdAt: "2026-10-22T14:15:00Z", dueDate: "2026-11-05", notes: "Готово в клинике", isUrgent: false,
 	},
 	{
 		id: "lab-ord-3", orderNumber: "ЗТЛ-102", patientId: "01a00000-0000-0000-0000-000000000003", patientName: "Кузнецов Михаил Викторович", doctorName: "Д-р Смирнова Е. В. (Ортопед)",
 		teeth: [36], materialId: "zirconia_multilayer", shadeCode: "A3", stage: "seated",
-		labCostKopecks: 750000, patientPriceKopecks: 2400000, laboratoryName: "Арт-Дент Лаб (CAD/CAM центр)",
+		labCostKopecks: 750000, patientPriceKopecks: 2400000, laboratoryName: "Цифровая ЗТЛ (CAD/CAM центр)",
 		createdAt: "2026-10-20T11:00:00Z", dueDate: "2026-11-03", notes: "Установлено пациенту", isUrgent: false,
 	},
 	{
 		id: "lab-ord-4", orderNumber: "ЗТЛ-104", patientId: "01a00000-0000-0000-0000-000000000004", patientName: "Алексеева Наталья Григорьевна", doctorName: "Д-р Смирнова Е. В. (Ортопед)",
 		teeth: [45, 46, 47], materialId: "metal_ceramic_cocr", shadeCode: "A3.5", stage: "scan_sent",
-		labCostKopecks: 1140000, patientPriceKopecks: 4200000, laboratoryName: "Арт-Дент Лаб (CAD/CAM центр)",
+		labCostKopecks: 1140000, patientPriceKopecks: 4200000, laboratoryName: "Цифровая ЗТЛ (CAD/CAM центр)",
 		createdAt: "2026-10-30T16:45:00Z", dueDate: "2026-11-06", notes: "Мостовидный протез с промывным пространством в области 46", isUrgent: false,
 	},
 ]);
@@ -472,7 +472,7 @@ export interface PartnerLaboratory {
 
 /** Демо-список партнерских лабораторий (изолирован строго за isDemoShowcaseMode, DEF-19-01) */
 export const DEMO_PARTNER_LABS: readonly PartnerLaboratory[] = Object.freeze([
-	{ id: "lab_artdent", name: "Арт-Дент Лаб (CAD/CAM центр)", phone: "+7 (495) 789-01-23", courierCutoffTime: "17:00", city: "Москва", isDefault: true },
+	{ id: "lab_artdent", name: "Цифровая ЗТЛ (CAD/CAM центр)", phone: "", courierCutoffTime: "17:00", city: "Москва", isDefault: true },
 	{ id: "lab_ortho", name: "Орто-Мастер ЗТЛ (Высокоточная ортопедия)", phone: "+7 (916) 555-88-99", courierCutoffTime: "18:00", city: "Москва" },
 	{ id: "lab_premium", name: "Премиум-Смайл Лаб (Эстетическая керамика)", phone: "+7 (985) 123-45-67", courierCutoffTime: "16:30", city: "Москва" },
 	{ id: "lab_inhouse", name: "Собственная лаборатория клиники", phone: "Внутр. 104", courierCutoffTime: "20:00", city: "Клиника" },
