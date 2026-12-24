@@ -54,12 +54,19 @@ export function FinanceModalsHost({
 	isDoctorPayrollOpen,
 	onCloseDoctorPayroll,
 }: FinanceModalsHostProps): React.JSX.Element {
+	const parsedPaymentAmount = Number(s.paymentAmount.replace(/\s+/g, "").replace(",", "."));
 	const totalBill =
 		(s.effectiveBillingSummary?.totalDueRub ?? 0) > 0
 			? (s.effectiveBillingSummary?.totalDueRub ?? 0)
-			: Number(s.paymentAmount) > 0
-				? Number(s.paymentAmount)
-				: 4500;
+			: Number.isFinite(parsedPaymentAmount) && parsedPaymentAmount > 0
+				? parsedPaymentAmount
+				: 0;
+	const activeInvoiceId = s.pendingCheckout?.invoiceId;
+	const activeVisitId = s.pendingCheckout?.visitId;
+	const activeServiceTitle = s.pendingCheckout?.services
+		?.map((srv) => srv.name || srv.title)
+		.filter((val): val is string => Boolean(val && val.trim().length > 0))
+		.join(", ") || undefined;
 	const docPat = s.documentPatient;
 	const effPat = s.effectivePatient;
 	const clinicSettings = s.dashboard?.clinicSettings;
@@ -98,7 +105,7 @@ export function FinanceModalsHost({
 			/>
 
 			<CashRegisterStudioModal
-				key={s.pendingCheckout?.invoiceId || docPat?.id || "cashbox-studio"}
+				key={`studio-${activeInvoiceId || docPat?.id || "cashbox-studio"}`}
 				isOpen={s.isCashboxOpen && !isOverlayCashboxActive}
 				onClose={() => s.setIsCashboxOpen(false)}
 				mode="studio"
@@ -110,12 +117,21 @@ export function FinanceModalsHost({
 				onCloseShiftAction={s.handleCloseShift}
 				totalDueKopecks={rublesToKopecks(totalBill)}
 				amountKopecks={rublesToKopecks(totalBill)}
-				patientId={docPat?.id}
-				patientName={docPat?.fullName}
-				patientPhone={docPat?.phone ?? undefined}
-				patientDepositKopecks={rublesToKopecks(depositRub)}
-				patientFamilyBalanceKopecks={rublesToKopecks(resolvePatientFamilyBalanceRub(docPat))}
+				invoiceId={activeInvoiceId}
+				visitId={activeVisitId}
+				serviceTitle={activeServiceTitle}
+				patientId={effPat?.id ?? docPat?.id}
+				patientName={effPat?.fullName ?? docPat?.fullName}
+				patientPhone={(effPat?.phone ?? docPat?.phone) ?? undefined}
+				patientDepositKopecks={rublesToKopecks(effPat ? effDepositRub : depositRub)}
+				patientFamilyBalanceKopecks={rublesToKopecks(resolvePatientFamilyBalanceRub(effPat ?? docPat))}
+				onSuccess={() => {
+					s.markCheckoutSettled(activeInvoiceId);
+					void s.loadDashboard?.();
+					s.setIsCashboxOpen(false);
+				}}
 				onPaymentComplete={() => {
+					s.markCheckoutSettled(activeInvoiceId);
 					void s.loadDashboard?.();
 					s.setIsCashboxOpen(false);
 				}}
@@ -133,14 +149,17 @@ export function FinanceModalsHost({
 
 			{s.isSplitPaymentOpen && (
 				<CashRegisterStudioModal
-					key={s.pendingCheckout?.invoiceId || effPat?.id || "cashbox-split"}
+					key={`split-${activeInvoiceId || effPat?.id || "cashbox-split"}`}
 					isOpen={s.isSplitPaymentOpen}
 					onClose={() => s.setIsSplitPaymentOpen(false)}
 					mode="checkout"
 					initialTab="checkout"
-					defaultMethod="split"
+					defaultMethod="card"
 					totalDueKopecks={rublesToKopecks(totalBill)}
 					amountKopecks={rublesToKopecks(totalBill)}
+					invoiceId={activeInvoiceId}
+					visitId={activeVisitId}
+					serviceTitle={activeServiceTitle}
 					patientId={effPat?.id}
 					patientName={effPat?.fullName}
 					patientPhone={effPat?.phone ?? undefined}
@@ -148,10 +167,12 @@ export function FinanceModalsHost({
 					patientFamilyBalanceKopecks={rublesToKopecks(resolvePatientFamilyBalanceRub(effPat))}
 					cashierFullName={s.paymentFiscalCashierName || undefined}
 					onSuccess={() => {
+						s.markCheckoutSettled(activeInvoiceId);
 						void s.loadDashboard?.();
 						s.setIsSplitPaymentOpen(false);
 					}}
 					onPaymentComplete={() => {
+						s.markCheckoutSettled(activeInvoiceId);
 						void s.loadDashboard?.();
 						s.setIsSplitPaymentOpen(false);
 					}}

@@ -33,7 +33,10 @@ export type FinanceCashboxSectionState = Pick<
 	| "dashboard"
 	| "setPaymentAmount"
 	| "loadDashboard"
->;
+> & {
+	readonly pendingCheckout?: FinanceViewState["pendingCheckout"] | undefined;
+	readonly markCheckoutSettled?: FinanceViewState["markCheckoutSettled"] | undefined;
+};
 
 export interface FinanceCashboxSectionProps {
 	readonly s: FinanceCashboxSectionState;
@@ -91,7 +94,7 @@ export function FinanceCashboxSection({ s }: FinanceCashboxSectionProps): React.
 
 			{isPaymentModalOpen && (
 				<CashRegisterStudioModal
-					key={patient?.id || "cashbox-section"}
+					key={s.pendingCheckout?.invoiceId || patient?.id || "cashbox-section"}
 					isOpen={isPaymentModalOpen}
 					mode="checkout"
 					initialTab="checkout"
@@ -100,6 +103,14 @@ export function FinanceCashboxSection({ s }: FinanceCashboxSectionProps): React.
 					title="Касса · Оплата приёма"
 					totalDueKopecks={rublesToKopecks(summaryAmount)}
 					amountKopecks={rublesToKopecks(summaryAmount)}
+					invoiceId={s.pendingCheckout?.invoiceId}
+					visitId={s.pendingCheckout?.visitId}
+					serviceTitle={
+						s.pendingCheckout?.services
+							?.map((srv) => srv.name || srv.title)
+							.filter((val): val is string => Boolean(val && val.trim().length > 0))
+							.join(", ") || undefined
+					}
 					defaultMethod="card"
 					patientId={patient?.id || undefined}
 					patientName={patientName || undefined}
@@ -114,8 +125,16 @@ export function FinanceCashboxSection({ s }: FinanceCashboxSectionProps): React.
 					cashierFullName={s.paymentFiscalCashierName || undefined}
 					clinicLegalName={s.dashboard?.clinicSettings?.profile?.legalName ?? s.dashboard?.clinicSettings?.profile?.clinicName ?? s.dashboard?.clinicName ?? undefined}
 					onClose={() => setIsPaymentModalOpen(false)}
-					onSuccess={() => { setIsPaymentModalOpen(false); void s.loadDashboard?.(); }}
-					onPaymentComplete={() => { setIsPaymentModalOpen(false); void s.loadDashboard?.(); }}
+					onSuccess={() => {
+						setIsPaymentModalOpen(false);
+						s.markCheckoutSettled?.(s.pendingCheckout?.invoiceId);
+						void s.loadDashboard?.();
+					}}
+					onPaymentComplete={() => {
+						setIsPaymentModalOpen(false);
+						s.markCheckoutSettled?.(s.pendingCheckout?.invoiceId);
+						void s.loadDashboard?.();
+					}}
 				/>
 			)}
 		</div>

@@ -8,6 +8,11 @@ import { PendingCheckoutBanner } from "./PendingCheckoutBanner.js";
 
 export interface FinanceOperationsToolbarProps {
 	pendingCheckout: PendingCheckout | null;
+	pendingQueue?: readonly PendingCheckout[] | undefined;
+	queueError?: string | null | undefined;
+	isLoadingQueue?: boolean | undefined;
+	onRetryPendingQueue?: (() => void) | undefined;
+	onPayCheckoutItem?: ((item: PendingCheckout) => void) | undefined;
 	onResetPendingCheckout: () => void;
 	effectivePatient: Patient | null;
 	effectiveBillingSummary: Dashboard["billingSummary"] | null;
@@ -47,7 +52,8 @@ export interface FinanceOperationsToolbarProps {
 export function FinanceOperationsToolbar(props: FinanceOperationsToolbarProps) {
 	const [isCashFlowModalOpen, setIsCashFlowModalOpen] = useState(false);
 	const {
-		pendingCheckout, onResetPendingCheckout, effectivePatient, effectiveBillingSummary,
+		pendingCheckout, pendingQueue, queueError, isLoadingQueue, onRetryPendingQueue, onPayCheckoutItem,
+		onResetPendingCheckout, effectivePatient, effectiveBillingSummary,
 		isCashShiftOpen, onToggleCashShift, isShiftOpen, onPayDebtQuick, money,
 		onOpenInvoices, isFinanceOptionsOpen, onToggleFinanceOptions, onCloseFinanceOptions,
 		onOpenPnl, onGoToDocuments, onOpenCashbox, onOpenBillingAct, onOpenQuickExpense,
@@ -57,11 +63,21 @@ export function FinanceOperationsToolbar(props: FinanceOperationsToolbarProps) {
 		advanceOffsetRub, onOpenShift, onCloseShift, onCashIn, onCashOut, onPrintXReport,
 	} = props;
 
+	const hasBannerContent =
+		Boolean(pendingCheckout) ||
+		(pendingQueue !== undefined && pendingQueue.length > 0) ||
+		Boolean(queueError);
+
 	return (
 		<>
-			{pendingCheckout && (
+			{hasBannerContent && (
 				<PendingCheckoutBanner
 					pendingCheckout={pendingCheckout}
+					pendingQueue={pendingQueue}
+					queueError={queueError}
+					isLoadingQueue={isLoadingQueue}
+					onRetryQueue={onRetryPendingQueue}
+					onPayCheckoutItem={onPayCheckoutItem}
 					onResetPendingCheckout={onResetPendingCheckout}
 					onOpenSplitPayment={onOpenSplitPayment}
 					money={money}

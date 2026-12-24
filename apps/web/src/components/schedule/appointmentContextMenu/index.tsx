@@ -86,6 +86,7 @@ export function AppointmentCardContextMenu(props: AppointmentCardContextMenuProp
 						isQuickStatusUpdating={props.isQuickStatusUpdating}
 						handleQuickStatusChange={props.handleQuickStatusChange}
 						onFreeSlotToWaitlist={props.onFreeSlotToWaitlist}
+						clinicTimezone={props.dashboard?.clinicSettings?.profile?.timezone}
 						onClose={closeMenu}
 					/>
 				</div>

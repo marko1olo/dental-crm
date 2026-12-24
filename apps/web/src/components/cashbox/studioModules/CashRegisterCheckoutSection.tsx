@@ -12,7 +12,10 @@ import type {
 	ClientPayerType,
 	CashChangeResult,
 } from "../cashRegisterCatalogData.js";
-import type { AppliedDmsSplitKopecks } from "./useCashRegisterStudioState.js";
+import {
+	usePatientPastDebtKopecks,
+	type AppliedDmsSplitKopecks,
+} from "./useCashRegisterStudioState.js";
 import {
 	CheckoutDiscountAndPayerControls,
 	CheckoutPaymentMethods,
@@ -34,6 +37,7 @@ export interface CashRegisterCheckoutSectionProps {
 	readonly serviceTitle?: string | undefined;
 	readonly patientDepositKopecks?: bigint | undefined;
 	readonly patientFamilyBalanceKopecks?: bigint | undefined;
+	readonly pastDebtKopecks?: bigint | undefined;
 	readonly patientFamilyGroupId?: string | null | undefined;
 	readonly patientFamilyGroupName?: string | null | undefined;
 	readonly onRefreshPatientBalance?: (() => void) | undefined;
@@ -98,6 +102,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 	serviceTitle,
 	patientDepositKopecks = 0n,
 	patientFamilyBalanceKopecks = 0n,
+	pastDebtKopecks,
 	patientFamilyGroupId,
 	patientFamilyGroupName,
 	onRefreshPatientBalance,
@@ -173,6 +178,12 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 		}
 		return { cashKopecks: 0n, cardKopecks: effectiveTotalKopecks, sbpKopecks: 0n, advanceKopecks: 0n, creditKopecks: 0n };
 	}, [method, effectiveTotalKopecks, splitCashKopecks, splitCardKopecks, splitSbpKopecks, splitDepositKopecks, splitCertKopecks]);
+	const effectivePastDebtKopecks = usePatientPastDebtKopecks({
+		patientId,
+		currentInvoiceId: invoiceId,
+		currentVisitId: visitId,
+		explicitPastDebtKopecks: pastDebtKopecks,
+	});
 	const allergiesList = Array.isArray(patientAllergies)
 		? patientAllergies.filter(Boolean)
 		: patientAllergies
@@ -230,12 +241,19 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 							{patientPhone ? `${formatPhoneNumber(patientPhone)} · ` : ""}Врач: {doctorFullName || "Не назначен"}
 						</div>
 					</div>
-					<div className="text-right">
+					<div className="text-right space-y-0.5">
 						<div className="text-[var(--ink-muted)]">{serviceTitle || "Приём стоматолога"}</div>
-						{(patientDepositKopecks > 0n || patientFamilyBalanceKopecks > 0n) && (
-							<div className="text-[var(--success-ink)] font-medium font-mono tabular-nums">
-								{patientDepositKopecks > 0n ? `Аванс: ${formatKopecksToRub(patientDepositKopecks)} ` : ""}
-								{patientFamilyBalanceKopecks > 0n ? `· Семья: ${formatKopecksToRub(patientFamilyBalanceKopecks)}` : ""}
+						{(!patientId || patientId === "pat-walkin") && effectivePastDebtKopecks > 0n && (
+							<div className="flex flex-wrap items-center justify-end gap-1.5">
+								<span
+									className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--danger-soft)] border border-[var(--danger-line)]/40 text-[var(--danger-ink)] font-semibold"
+									data-testid="cashbox-past-debt-badge"
+								>
+									<span>Долг:</span>
+									<span className="dente-money font-mono tabular-nums">
+										{formatKopecksToRub(effectivePastDebtKopecks)}
+									</span>
+								</span>
 							</div>
 						)}
 					</div>
@@ -245,8 +263,19 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 					className="py-1 px-2.5 rounded-xl bg-[var(--paper-soft)] border border-dashed border-[var(--line)] flex items-center justify-between gap-2 text-xs"
 					data-testid="cashbox-empty-patient-state"
 				>
-					<div className="flex items-center gap-2 text-[var(--ink-muted)]">
+					<div className="flex flex-wrap items-center gap-2 text-[var(--ink-muted)] min-w-0">
 						<span>Выберите пациента или счёт для расчёта (свободный чек кассы)</span>
+						{effectivePastDebtKopecks > 0n && (
+							<span
+								className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--danger-soft)] border border-[var(--danger-line)]/40 text-[var(--danger-ink)] font-semibold"
+								data-testid="cashbox-past-debt-badge"
+							>
+								<span>Долг:</span>
+								<span className="dente-money font-mono tabular-nums">
+									{formatKopecksToRub(effectivePastDebtKopecks)}
+								</span>
+							</span>
+						)}
 					</div>
 					<DenteButton
 						variant="secondary"
@@ -273,6 +302,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 				effectiveTotalKopecks={effectiveTotalKopecks}
 				patientDepositKopecks={patientDepositKopecks}
 				patientFamilyBalanceKopecks={patientFamilyBalanceKopecks}
+				pastDebtKopecks={effectivePastDebtKopecks}
 				familyGroupId={patientFamilyGroupId}
 				familyGroupName={patientFamilyGroupName}
 				onRefreshBalance={onRefreshPatientBalance}

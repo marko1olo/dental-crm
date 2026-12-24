@@ -5,7 +5,7 @@
  * Strictly integer kopecks (BigInt) without float drift (Mandates 8e, 8n, 8am, 8ap, 8bm).
  */
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { CreditCard, Gift, ShieldCheck, Wallet } from "lucide-react";
 import { formatKopecksToRub, kopecksToRubles } from "@dental/shared";
 import { parseNonNegativeRublesDraft } from "../../../../utils/strictNumberParsing.js";
@@ -19,6 +19,109 @@ import {
 	rubToKopecks,
 } from "../../cashRegisterCatalogData.js";
 import { SbpDynamicQrCard } from "../../../billing/SbpDynamicQrCard.js";
+
+export interface CashQuickBillState {
+	readonly cashReceivedKopecks: bigint;
+	readonly hasManualCashEntry: boolean;
+}
+
+/**
+ * Накопительный расчёт внесённых купюр в кассе (BigInt копейки):
+ * пока стоит автозаполненное «Без сдачи» (!hasManualCashEntry), первое нажатие
+ * начинает набор купюр с номинала; каждое следующее — прибавляет к сумме.
+ */
+export function computeQuickBillCashTransition(
+	state: CashQuickBillState,
+	nominalRub: number,
+): CashQuickBillState {
+	const billKopecks = rubToKopecks(nominalRub);
+	if (billKopecks <= 0n) {
+		return state;
+	}
+	if (!state.hasManualCashEntry) {
+		return {
+			cashReceivedKopecks: billKopecks,
+			hasManualCashEntry: true,
+		};
+	}
+	return {
+		cashReceivedKopecks: state.cashReceivedKopecks + billKopecks,
+		hasManualCashEntry: true,
+	};
+}
+
+export interface MethodSwitchTransitionResult {
+	readonly nextIsWarranty: boolean;
+	readonly nextDiscountPercent: number;
+	readonly resetManualCashEntry: boolean;
+	readonly nextCashReceivedKopecks?: bigint | undefined;
+	readonly nextSplitCardKopecks?: bigint | undefined;
+	readonly shouldResetOtherSplits: boolean;
+}
+
+/**
+ * Детерминированный переход состояния при смене способа оплаты в кассе.
+ * Гарантирует использование effectiveTotalKopecks (с учётом скидки) вместо baseDueKopecks.
+ */
+export function computeMethodSwitchCheckoutTransition(params: {
+	readonly nextMethod: CashboxTenderType;
+	readonly isWarranty: boolean;
+	readonly discountPercent: number;
+	readonly baseDueKopecks: bigint;
+	readonly effectiveTotalKopecks: bigint;
+}): MethodSwitchTransitionResult {
+	const { nextMethod, isWarranty, discountPercent, baseDueKopecks, effectiveTotalKopecks } = params;
+	if (nextMethod === "warranty") {
+		return {
+			nextIsWarranty: true,
+			nextDiscountPercent: 100,
+			resetManualCashEntry: true,
+			nextCashReceivedKopecks: 0n,
+			shouldResetOtherSplits: false,
+		};
+	}
+	const resetFromWarranty = isWarranty || discountPercent === 100;
+	const nextEffectiveDueKopecks = resetFromWarranty ? baseDueKopecks : effectiveTotalKopecks;
+	if (nextMethod === "cash") {
+		return {
+			nextIsWarranty: false,
+			nextDiscountPercent: resetFromWarranty ? 0 : discountPercent,
+			resetManualCashEntry: true,
+			nextCashReceivedKopecks: nextEffectiveDueKopecks,
+			shouldResetOtherSplits: false,
+		};
+	}
+	if (nextMethod === "split") {
+		return {
+			nextIsWarranty: false,
+			nextDiscountPercent: resetFromWarranty ? 0 : discountPercent,
+			resetManualCashEntry: false,
+			nextSplitCardKopecks: nextEffectiveDueKopecks,
+			shouldResetOtherSplits: true,
+		};
+	}
+	return {
+		nextIsWarranty: false,
+		nextDiscountPercent: resetFromWarranty ? 0 : discountPercent,
+		resetManualCashEntry: false,
+		shouldResetOtherSplits: false,
+	};
+}
+
+export function shouldSyncAutoCashReceived(params: {
+	readonly method: CashboxTenderType;
+	readonly hasManualCashEntry: boolean;
+	readonly isWarranty: boolean;
+	readonly cashReceivedKopecks: bigint;
+	readonly effectiveTotalKopecks: bigint;
+}): boolean {
+	return (
+		params.method === "cash" &&
+		!params.hasManualCashEntry &&
+		!params.isWarranty &&
+		params.cashReceivedKopecks !== params.effectiveTotalKopecks
+	);
+}
 
 export interface CheckoutPaymentMethodsProps {
 	readonly method: CashboxTenderType;
@@ -80,9 +183,46 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 	const availableBalanceKopecks = patientDepositKopecks + patientFamilyBalanceKopecks;
 	const [cashReceivedDraft, setCashReceivedDraft] = useState<string | null>(null);
 	const [cashReceivedError, setCashReceivedError] = useState<string | undefined>(undefined);
+	const [hasManualCashEntry, setHasManualCashEntry] = useState<boolean>(false);
 	const cashReceivedDisplay = cashReceivedDraft ?? String(kopecksToRubles(Number(cashReceivedKopecks)));
+	const cashPanelRef = useRef<HTMLDivElement | null>(null);
 	const isSecondaryMethod = method !== "cash" && method !== "card" && method !== "sbp";
 	const [showMoreMethods, setShowMoreMethods] = useState(() => isSecondaryMethod);
+
+	useEffect(() => {
+		if (method === "cash" && cashPanelRef.current && typeof cashPanelRef.current.scrollIntoView === "function") {
+			cashPanelRef.current.scrollIntoView({ block: "nearest", behavior: "auto" });
+		}
+	}, [method]);
+
+	useEffect(() => {
+		setHasManualCashEntry(false);
+		setCashReceivedDraft(null);
+		setCashReceivedError(undefined);
+	}, [invoiceId]);
+
+	useEffect(() => {
+		if (
+			shouldSyncAutoCashReceived({
+				method,
+				hasManualCashEntry,
+				isWarranty,
+				cashReceivedKopecks,
+				effectiveTotalKopecks,
+			})
+		) {
+			setCashReceivedDraft(null);
+			setCashReceivedError(undefined);
+			setCashReceivedKopecks(effectiveTotalKopecks);
+		}
+	}, [
+		method,
+		hasManualCashEntry,
+		isWarranty,
+		effectiveTotalKopecks,
+		cashReceivedKopecks,
+		setCashReceivedKopecks,
+	]);
 	const primaryMethods = CASHBOX_TENDER_PRESETS.filter(
 		(t) => t.id === "cash" || t.id === "card" || t.id === "sbp",
 	);
@@ -98,25 +238,35 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 			data-testid={`btn-tender-${t.id}`}
 			onClick={() => {
 				setMethod(t.id);
-				if (t.id === "warranty") {
-					setIsWarranty(true);
-					setDiscountPercent(100);
-					setCashReceivedKopecks(0n);
-				} else {
-					if (isWarranty || discountPercent === 100) {
-						setIsWarranty(false);
-						setDiscountPercent(0);
-					}
-					if (t.id === "cash") {
-						setCashReceivedKopecks(baseDueKopecks);
-					}
-					if (t.id === "split") {
-						setSplitCardKopecks(baseDueKopecks);
-						setSplitCashKopecks(0n);
-						setSplitSbpKopecks(0n);
-						setSplitDepositKopecks(0n);
-						onOpenSplitPayment?.();
-					}
+				const transition = computeMethodSwitchCheckoutTransition({
+					nextMethod: t.id,
+					isWarranty,
+					discountPercent,
+					baseDueKopecks,
+					effectiveTotalKopecks,
+				});
+				if (transition.nextIsWarranty !== isWarranty) {
+					setIsWarranty(transition.nextIsWarranty);
+				}
+				if (transition.nextDiscountPercent !== discountPercent) {
+					setDiscountPercent(transition.nextDiscountPercent);
+				}
+				if (transition.resetManualCashEntry) {
+					setHasManualCashEntry(false);
+					setCashReceivedDraft(null);
+					setCashReceivedError(undefined);
+				}
+				if (transition.nextCashReceivedKopecks !== undefined) {
+					setCashReceivedKopecks(transition.nextCashReceivedKopecks);
+				}
+				if (transition.nextSplitCardKopecks !== undefined) {
+					setSplitCardKopecks(transition.nextSplitCardKopecks);
+				}
+				if (transition.shouldResetOtherSplits) {
+					setSplitCashKopecks(0n);
+					setSplitSbpKopecks(0n);
+					setSplitDepositKopecks(0n);
+					onOpenSplitPayment?.();
 				}
 			}}
 			className={`px-2.5 sm:px-3 max-md:min-h-[44px] max-md:h-11 sm:min-h-[36px] sm:h-9 rounded-xl justify-center text-xs font-semibold [&>span]:overflow-visible ${
@@ -295,10 +445,10 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 			)}
 
 			{method === "cash" && (
-				<div className="p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-2.5" data-testid="cash-tender-panel">
-					<div className="flex flex-wrap items-center justify-between gap-2">
+				<div ref={cashPanelRef} className="p-2.5 sm:p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-2" data-testid="cash-tender-panel">
+					<div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-1.5 sm:gap-2">
 						<span className="text-xs font-bold text-[var(--ink)]">Быстрые суммы:</span>
-						<div className="flex flex-wrap gap-1.5">
+						<div className="grid grid-cols-4 sm:flex sm:flex-wrap gap-1.5 w-full sm:w-auto">
 							{CASH_STUDIO_QUICK_BILLS.map((nom) => (
 								<DenteButton
 									key={nom}
@@ -306,13 +456,19 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 									size="md"
 									data-testid={`btn-cash-${nom}`}
 									onClick={() => {
+										const nextState = computeQuickBillCashTransition(
+											{ cashReceivedKopecks, hasManualCashEntry },
+											nom,
+										);
 										setCashReceivedDraft(null);
 										setCashReceivedError(undefined);
-										setCashReceivedKopecks(rubToKopecks(nom));
+										setHasManualCashEntry(nextState.hasManualCashEntry);
+										setCashReceivedKopecks(nextState.cashReceivedKopecks);
 									}}
-									className="dente-btn dente-btn-secondary px-2.5 text-xs font-semibold font-mono tabular-nums"
+									className="px-1.5 sm:px-2.5 max-md:min-h-[44px] max-md:h-11 sm:min-h-[36px] sm:h-9 rounded-xl text-[11px] sm:text-xs font-semibold font-mono tabular-nums justify-center [&>span]:overflow-visible"
 								>
-									+{nom} ₽
+									<span className="sm:hidden">+{nom}</span>
+									<span className="hidden sm:inline">+{nom} ₽</span>
 								</DenteButton>
 							))}
 							<DenteButton
@@ -320,13 +476,15 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 								size="md"
 								data-testid="btn-cash-exact"
 								onClick={() => {
+									setHasManualCashEntry(false);
 									setCashReceivedDraft(null);
 									setCashReceivedError(undefined);
 									setCashReceivedKopecks(effectiveTotalKopecks);
 								}}
-								className="dente-btn dente-btn-secondary px-2.5 text-xs font-semibold"
+								className="px-1.5 sm:px-2.5 max-md:min-h-[44px] max-md:h-11 sm:min-h-[36px] sm:h-9 rounded-xl text-[11px] sm:text-xs font-semibold justify-center [&>span]:overflow-visible"
 							>
-								Без сдачи
+								<span className="sm:hidden">Точно</span>
+								<span className="hidden sm:inline">Без сдачи</span>
 							</DenteButton>
 						</div>
 					</div>
@@ -341,12 +499,14 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 								const rawValue = e.target.value;
 								const parsed = parseNonNegativeRublesDraft(rawValue);
 								if (parsed.kind === "empty") {
+									setHasManualCashEntry(true);
 									setCashReceivedDraft("");
 									setCashReceivedError(undefined);
 									setCashReceivedKopecks(0n);
 									return;
 								}
 								if (parsed.kind === "valid") {
+									setHasManualCashEntry(true);
 									setCashReceivedDraft(rawValue);
 									setCashReceivedError(undefined);
 									setCashReceivedKopecks(parsed.kopecks);

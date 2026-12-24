@@ -57,7 +57,7 @@ describe("REAL FINANCE & RECEIPTS INTEGRATION SUITE (Wave 21 Decomposed Modules)
 		);
 		assert.ok(html.includes('data-testid="clinical-checkout-handoff-banner"'));
 		assert.ok(html.includes("Петров Иван"));
-		assert.ok(html.includes("4500 ₽"));
+		assert.ok(/4[\s\u00A0\u202F]?500[\s\u00A0\u202F]?₽/.test(html));
 	});
 
 	it("3. Renders FinanceOperationsToolbar with cash-shift-panel-container and 0 bureaucratic ciphers", () => {

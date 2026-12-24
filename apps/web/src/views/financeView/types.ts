@@ -29,9 +29,11 @@ export interface PendingCheckout {
 	invoiceId?: string | undefined;
 	services: PendingCheckoutService[];
 	totalDueRub: number;
+	totalDueKopecks?: number | undefined;
 	receiptNumber?: string | undefined;
 	timestamp?: number | undefined;
 	autoOpen?: boolean | undefined;
+	source?: "server" | "local" | undefined;
 }
 
 export interface TaxDeductionPayment {

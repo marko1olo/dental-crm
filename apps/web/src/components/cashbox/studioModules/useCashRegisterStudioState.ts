@@ -4,11 +4,13 @@
  */
 
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
-import { generateUuidV7, formatKopecksToRub, kopecksToRubles, calculatePercentDiscountKopecks } from "@dental/shared";
+import { generateUuidV7, formatKopecksToRub, kopecksToRubles, calculatePercentDiscountKopecks, rublesToKopecks } from "@dental/shared";
 import { showToast } from "../../GlobalToast.js";
 import { copyToClinicClipboard } from "../../ui/CopyableValue.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { fetchPatientBalanceApi } from "../../../services/cashboxApi.js";
+import { fetchInvoicesKeysetPage } from "../../../lib/query/useInvoicesQuery.js";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler.js";
 import {
 	type CashboxTenderType,
 	type ClientPayerType,
@@ -24,7 +26,6 @@ import {
 } from "../cashRegisterCatalogData.js";
 import type { CashRegisterStudioModalProps } from "../CashRegisterStudioModal.js";
 import { onClinicEvent } from "../../../lib/clinicEventBus.js";
-import { isPlainRecord } from "../../../lib/apiResponseHandler.js";
 import {
 	CashRegisterNetworkError,
 	isCashRegisterNetworkFailure,
@@ -45,6 +46,194 @@ export interface AppliedDmsSplitKopecks {
 	readonly insurerName?: string | undefined;
 	readonly letterNumber?: string | undefined;
 	readonly letterId?: string | undefined;
+}
+
+function parseKopeckBigIntField(rec: Record<string, unknown>, key: string): bigint | undefined {
+	const value = rec[key];
+	if (typeof value === "bigint") return value >= 0n ? value : 0n;
+	if (typeof value === "number" && Number.isFinite(value)) {
+		return value > 0 ? BigInt(Math.round(value)) : 0n;
+	}
+	if (typeof value === "string" && /^\d+$/.test(value.trim())) {
+		return BigInt(value.trim());
+	}
+	return undefined;
+}
+
+function parseRubFieldAsKopecks(rec: Record<string, unknown>, key: string): bigint | undefined {
+	const value = rec[key];
+	if (typeof value === "number" && Number.isFinite(value)) {
+		return value > 0 ? BigInt(rublesToKopecks(value)) : 0n;
+	}
+	return undefined;
+}
+
+export function computePastDebtKopecksFromInvoices(
+	rawPayload: unknown,
+	exclude?: {
+		readonly currentInvoiceId?: string | undefined;
+		readonly currentVisitId?: string | undefined;
+	},
+): bigint {
+	const unwrapped = unwrapApiEnvelope(rawPayload);
+	const candidates: unknown = Array.isArray(unwrapped)
+		? unwrapped
+		: isPlainRecord(unwrapped) && Array.isArray(unwrapped.invoices)
+			? unwrapped.invoices
+			: isPlainRecord(rawPayload) && Array.isArray(rawPayload.invoices)
+				? rawPayload.invoices
+				: isPlainRecord(rawPayload) && Array.isArray(rawPayload.data)
+					? rawPayload.data
+					: [];
+
+	if (!Array.isArray(candidates)) return 0n;
+
+	const excludedInvoiceId = exclude?.currentInvoiceId?.trim();
+	const excludedVisitId = exclude?.currentVisitId?.trim();
+	let totalDebtKopecks = 0n;
+
+	for (const entry of candidates) {
+		if (!isPlainRecord(entry)) continue;
+		const id = typeof entry.id === "string" ? entry.id.trim() : "";
+		if (excludedInvoiceId && id === excludedInvoiceId) continue;
+
+		const visitId = typeof entry.visitId === "string" ? entry.visitId.trim() : "";
+		if (!excludedInvoiceId && excludedVisitId && visitId === excludedVisitId) continue;
+
+		const status = typeof entry.status === "string" ? entry.status.trim() : "";
+		if (status && status !== "issued" && status !== "partially_paid" && status !== "draft") {
+			continue;
+		}
+
+		const remainingKop = parseKopeckBigIntField(entry, "remainingAmountKopecks");
+		if (remainingKop !== undefined) {
+			totalDebtKopecks += remainingKop;
+			continue;
+		}
+
+		const totalKop = parseKopeckBigIntField(entry, "totalAmountKopecks");
+		if (totalKop !== undefined) {
+			const paidKop = parseKopeckBigIntField(entry, "paidAmountKopecks") ?? 0n;
+			totalDebtKopecks += totalKop > paidKop ? totalKop - paidKop : 0n;
+			continue;
+		}
+
+		const remainingRubKop = parseRubFieldAsKopecks(entry, "remainingAmountRub");
+		if (remainingRubKop !== undefined) {
+			totalDebtKopecks += remainingRubKop;
+			continue;
+		}
+
+		const totalRubKop = parseRubFieldAsKopecks(entry, "totalAmountRub");
+		if (totalRubKop !== undefined) {
+			const paidRubKop = parseRubFieldAsKopecks(entry, "paidAmountRub") ?? 0n;
+			totalDebtKopecks += totalRubKop > paidRubKop ? totalRubKop - paidRubKop : 0n;
+		}
+	}
+
+	return totalDebtKopecks;
+}
+
+export async function fetchPatientPastDebtKopecks(
+	patientId: string,
+	options?: {
+		readonly currentInvoiceId?: string | undefined;
+		readonly currentVisitId?: string | undefined;
+		readonly signal?: AbortSignal | undefined;
+		readonly fetchFn?: typeof fetch | undefined;
+	},
+): Promise<bigint> {
+	const trimmedPatientId = patientId.trim();
+	if (!trimmedPatientId || trimmedPatientId === "pat-walkin") {
+		return 0n;
+	}
+	if (!options?.fetchFn && typeof fetch !== "function") {
+		return 0n;
+	}
+
+	const payload = await fetchInvoicesKeysetPage({
+		patientId: trimmedPatientId,
+		status: "pending",
+		limit: 100,
+		...(options?.fetchFn ? { fetchFn: options.fetchFn } : {}),
+	});
+	return computePastDebtKopecksFromInvoices(payload, {
+		currentInvoiceId: options?.currentInvoiceId,
+		currentVisitId: options?.currentVisitId,
+	});
+}
+
+export function usePatientPastDebtKopecks(params: {
+	readonly patientId?: string | undefined;
+	readonly currentInvoiceId?: string | undefined;
+	readonly currentVisitId?: string | undefined;
+	readonly explicitPastDebtKopecks?: bigint | undefined;
+	readonly enabled?: boolean | undefined;
+	readonly fetchFn?: typeof fetch | undefined;
+}): bigint {
+	const {
+		patientId,
+		currentInvoiceId,
+		currentVisitId,
+		explicitPastDebtKopecks,
+		enabled = true,
+		fetchFn,
+	} = params;
+
+	const [loadedDebt, setLoadedDebt] = useState<{
+		readonly key: string;
+		readonly debtKopecks: bigint;
+	} | null>(null);
+
+	const lookupKey = `${patientId ?? ""}:${currentInvoiceId ?? ""}:${currentVisitId ?? ""}`;
+
+	useEffect(() => {
+		if (
+			explicitPastDebtKopecks !== undefined ||
+			!enabled ||
+			!patientId ||
+			patientId === "pat-walkin" ||
+			(!fetchFn && typeof fetch !== "function")
+		) {
+			return;
+		}
+		const controller = new AbortController();
+		void fetchPatientPastDebtKopecks(patientId, {
+			currentInvoiceId,
+			currentVisitId,
+			signal: controller.signal,
+			fetchFn,
+		})
+			.then((debtKopecks) => {
+				if (controller.signal.aborted) return;
+				setLoadedDebt({ key: lookupKey, debtKopecks });
+			})
+			.catch((err: unknown) => {
+				if (controller.signal.aborted) return;
+				clientLogger.warn("[useCashRegisterStudioState] Не удалось загрузить прошлый долг пациента", err, {
+					module: "Cashbox",
+				});
+			});
+		return () => {
+			controller.abort();
+		};
+	}, [
+		explicitPastDebtKopecks,
+		enabled,
+		patientId,
+		currentInvoiceId,
+		currentVisitId,
+		lookupKey,
+		fetchFn,
+	]);
+
+	if (explicitPastDebtKopecks !== undefined) {
+		return explicitPastDebtKopecks > 0n ? explicitPastDebtKopecks : 0n;
+	}
+	if (loadedDebt && loadedDebt.key === lookupKey) {
+		return loadedDebt.debtKopecks;
+	}
+	return 0n;
 }
 
 export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) {
@@ -275,6 +464,34 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 	const isWarrantyCase = isWarranty || method === "warranty";
 	const discountKopecks = isWarrantyCase ? baseDueKopecks : BigInt(calculatePercentDiscountKopecks(baseDueKopecks, discountPercent));
 	const effectiveTotalKopecks = isWarrantyCase ? 0n : baseDueKopecks - discountKopecks;
+
+	const prevEffectiveTotalRef = useRef<bigint>(effectiveTotalKopecks);
+	useEffect(() => {
+		const prevTotal = prevEffectiveTotalRef.current;
+		if (prevTotal !== effectiveTotalKopecks) {
+			prevEffectiveTotalRef.current = effectiveTotalKopecks;
+			if (
+				method === "split" &&
+				splitCashKopecks === 0n &&
+				splitSbpKopecks === 0n &&
+				splitDepositKopecks === 0n &&
+				splitBonusKopecks === 0n &&
+				splitCertKopecks === 0n &&
+				splitCardKopecks === prevTotal
+			) {
+				setSplitCardKopecks(effectiveTotalKopecks);
+			}
+		}
+	}, [
+		effectiveTotalKopecks,
+		method,
+		splitCardKopecks,
+		splitCashKopecks,
+		splitSbpKopecks,
+		splitDepositKopecks,
+		splitBonusKopecks,
+		splitCertKopecks,
+	]);
 
 	const changeResult = useMemo(
 		() => calculateExactCashChangeKopecks(cashReceivedKopecks, effectiveTotalKopecks),

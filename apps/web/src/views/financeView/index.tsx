@@ -44,6 +44,13 @@ export function FinanceView(rawProps?: FinanceViewComponentProps) {
 		<div className="finance-panel border-0 bg-transparent p-0 shadow-none pb-32 max-sm:pb-48 max-w-full min-w-0 overflow-x-hidden" id="finance">
 			<FinanceOperationsToolbar
 				pendingCheckout={s.pendingCheckout}
+				pendingQueue={s.pendingQueue}
+				queueError={s.queueError}
+				isLoadingQueue={s.isLoadingQueue}
+				onRetryPendingQueue={() => {
+					void s.reloadPendingQueue();
+				}}
+				onPayCheckoutItem={s.selectPendingCheckoutForPayment}
 				onResetPendingCheckout={() => {
 					clearPendingCheckoutStorage(s.setPendingCheckout, () => {}, activeOrgId);
 				}}

@@ -36,6 +36,7 @@ export interface CashRegisterPatientAdvancePanelProps {
 	readonly effectiveTotalKopecks: bigint;
 	readonly patientDepositKopecks: bigint;
 	readonly patientFamilyBalanceKopecks: bigint;
+	readonly pastDebtKopecks?: bigint | undefined;
 	readonly familyGroupId?: string | null | undefined;
 	readonly familyGroupName?: string | null | undefined;
 	readonly onRefreshBalance?: (() => void) | undefined;
@@ -69,6 +70,7 @@ export const CashRegisterPatientAdvancePanel: React.FC<CashRegisterPatientAdvanc
 	effectiveTotalKopecks,
 	patientDepositKopecks,
 	patientFamilyBalanceKopecks,
+	pastDebtKopecks = 0n,
 	familyGroupId,
 	familyGroupName,
 	onRefreshBalance,
@@ -241,8 +243,19 @@ export const CashRegisterPatientAdvancePanel: React.FC<CashRegisterPatientAdvanc
 					<span className="inline-flex items-center gap-1 font-semibold text-[var(--ink)]">
 						<Wallet className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 						<span>Аванс:</span>
-						<span className="font-mono tabular-nums">{formatKopecksToRub(patientDepositKopecks)}</span>
+						<span className="dente-money font-mono tabular-nums">{formatKopecksToRub(patientDepositKopecks)}</span>
 					</span>
+					{pastDebtKopecks > 0n && (
+						<span
+							className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--danger-soft)] border border-[var(--danger-line)]/40 text-[var(--danger-ink)] font-semibold"
+							data-testid="cashbox-past-debt-badge"
+						>
+							<span>Долг:</span>
+							<span className="dente-money font-mono tabular-nums">
+								{formatKopecksToRub(pastDebtKopecks)}
+							</span>
+						</span>
+					)}
 					{(patientFamilyBalanceKopecks > 0n || familySummary) && (
 						<span className="inline-flex items-center gap-1 text-[var(--ink-muted)]" data-testid="cashbox-family-group-summary">
 							<Users className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />

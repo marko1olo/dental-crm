@@ -1,13 +1,10 @@
-import type { Dashboard, Patient, Payment, PaymentMethod } from "@dental/shared";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import type { Dashboard, Patient, Payment } from "@dental/shared";
+import { useCallback } from "react";
 import { money as formatMoney } from "../../AppHelpers";
 import { useAppLogicContext } from "../../contexts/AppLogicContext";
 import { motionSafeScrollIntoView } from "../../motionPreference";
-import { rubAmountForInput } from "../../rubAmountInput.js";
 import { isPlainRecord } from "../../utils/typeGuards.js";
-import { parseJsonEnvelope, unwrapApiEnvelope } from "../../lib/apiResponseHandler.js";
-import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders.js";
-import { clientLogger } from "../../services/logging/clientLogger.js";
+import { unwrapApiEnvelope } from "../../lib/apiResponseHandler.js";
 import {
 	type FinanceViewComponentProps, type PendingCheckout, type TreatmentPlanItem,
 	type TreatmentPlanScenario, EMPTY_CLINICAL_RULE_SUMMARY, noLabels,
@@ -15,10 +12,12 @@ import {
 import { useFinanceModalsNavigation } from "./hooks/useFinanceModalsNavigation.js";
 import { useFinanceCashShift } from "./hooks/useFinanceCashShift.js";
 import { useFinanceTransactionsData } from "./hooks/useFinanceTransactionsData.js";
-import { onClinicEvent } from "../../lib/clinicEventBus";
-import { navigateClinicHash, subscribeClinicHashRoute } from "../../router/hashRouteBus";
-import { useClinicDomainInvalidation, resolveActiveClinicQueryOrgId } from "../../lib/query/index.js";
-import { clearScopedPendingCheckout, readScopedPendingCheckout } from "./hooks/useFinancePendingCheckoutAndPayment.js";
+import { navigateClinicHash } from "../../router/hashRouteBus";
+import { useClinicDomainInvalidation } from "../../lib/query/index.js";
+import {
+	clearScopedPendingCheckout,
+	useFinancePendingCheckoutAndPayment,
+} from "./hooks/useFinancePendingCheckoutAndPayment.js";
 
 export interface PendingInvoiceSummary {
 	readonly id: string;
@@ -40,14 +39,6 @@ function isPendingInvoiceSummary(value: unknown): value is PendingInvoiceSummary
 	if (value.invoiceNumber !== undefined && typeof value.invoiceNumber !== "string") return false;
 	if (value.number !== undefined && typeof value.number !== "string") return false;
 	return true;
-}
-
-function isPendingInvoicesArray(value: unknown): value is PendingInvoiceSummary[] {
-	return Array.isArray(value) && value.every(isPendingInvoiceSummary);
-}
-
-function isPendingInvoicesEnvelopeBody(value: unknown): value is { invoices: PendingInvoiceSummary[] } {
-	return isPlainRecord(value) && Array.isArray(value.invoices);
 }
 
 export function parsePendingInvoicesPayload(raw: unknown): PendingInvoiceSummary[] {
@@ -174,170 +165,48 @@ export function useFinanceView(rawProps?: FinanceViewComponentProps) {
 	const createDocumentProp = props.onCreateDocument ? { onCreateDocument: props.onCreateDocument } : {};
 	const modals = useFinanceModalsNavigation();
 
-	const activeOrgId =
-		dashboard?.clinicSettings?.profile?.organizationId?.trim() ||
-		resolveActiveClinicQueryOrgId();
+	const handleOpenCashboxCheckout = useCallback(() => {
+		modals.setIsSplitPaymentOpen(true);
+	}, [modals.setIsSplitPaymentOpen]);
 
-	const [pendingCheckout, setPendingCheckout] = useState<PendingCheckout | null>(() =>
-		readScopedPendingCheckout(activeOrgId),
-	);
-
-	useEffect(() => {
-		setPendingCheckout(readScopedPendingCheckout(activeOrgId));
-	}, [activeOrgId]);
-
-	useEffect(() => {
-		const syncPendingCheckout = () => {
-			const parsed = readScopedPendingCheckout(activeOrgId);
-			if (parsed) {
-				setPendingCheckout(parsed);
-				if (parsed.autoOpen) modals.setIsSplitPaymentOpen(true);
+	const setSelectedPatientIdProp = props.setSelectedPatientId ?? logicContext?.setSelectedPatientId;
+	const handleSelectPatientId = useCallback(
+		(id: string) => {
+			if (typeof setSelectedPatientIdProp === "function") {
+				setSelectedPatientIdProp(id);
 			}
-		};
-		const unsubClinicEv_0 = onClinicEvent("pending-checkout:ready", () => { syncPendingCheckout(); });
-		const unsubRoute = subscribeClinicHashRoute(
-			() => {
-				syncPendingCheckout();
-			},
-			{ immediate: true },
-		);
-		return () => {
-			unsubClinicEv_0();
-			unsubRoute();
-		};
-	}, [activeOrgId, modals.setIsSplitPaymentOpen]);
-
-	const effectiveBillingSummary = useMemo(
-		() => resolveEffectiveBillingSummary({ pendingCheckout, billingSummary }),
-		[billingSummary, pendingCheckout],
+		},
+		[setSelectedPatientIdProp],
 	);
 
-	const effectivePatient = useMemo(
-		() =>
-			resolveEffectivePatient({
-				pendingCheckout,
-				dashboard,
-				documentPatient,
-				activePatient: props.activePatient || logicContext?.activePatient,
-				selectedPatientId: props.selectedPatientId || logicContext?.selectedPatientId,
-			}),
-		[documentPatient, pendingCheckout, props, logicContext, dashboard],
-	);
-
-	useEffect(() => {
-		let isMounted = true;
-		const loadUnpaidInvoicesFromDb = async () => {
-			try {
-				const res = await fetch("/api/invoices/pending", {
-					headers: denteClinicalReadHeaders(),
-				});
-				if (!res.ok) {
-					clientLogger.warn("[FinanceView] Ошибка ответа при загрузке неоплаченных счетов", { status: res.status }, { module: "Finance" });
-					return;
-				}
-				const payload = await parseJsonEnvelope(
-					res,
-					(candidate): candidate is PendingInvoiceSummary[] | { invoices: PendingInvoiceSummary[] } =>
-						isPendingInvoicesArray(candidate) || isPendingInvoicesEnvelopeBody(candidate),
-					"Не удалось загрузить неоплаченные счета",
-				);
-				if (!isMounted) return;
-				const invoices = parsePendingInvoicesPayload(payload);
-				if (invoices.length === 0) return;
-
-				const targetPatientId = effectivePatient?.id;
-				const matchedInvoice = targetPatientId
-					? invoices.find((inv) => inv.patientId === targetPatientId)
-					: invoices[0];
-
-				if (matchedInvoice) {
-					const invoiceLabel = matchedInvoice.invoiceNumber || matchedInvoice.number;
-					setPendingCheckout((current) => {
-						if (current?.totalDueRub && current.totalDueRub > 0 && current.patientId === matchedInvoice.patientId) {
-							return current.invoiceId ? current : { ...current, invoiceId: matchedInvoice.id };
-						}
-						return {
-							patientId: matchedInvoice.patientId,
-							patientName: matchedInvoice.patientName || "Пациент",
-							visitId: matchedInvoice.visitId || undefined,
-							invoiceId: matchedInvoice.id,
-							services: [
-								{
-									name: invoiceLabel
-										? `Стоматологические услуги (${invoiceLabel})`
-										: "Стоматологические услуги",
-									priceRub: matchedInvoice.totalAmountRub,
-									quantity: 1,
-								},
-							],
-							totalDueRub: matchedInvoice.totalAmountRub,
-							receiptNumber: invoiceLabel,
-							timestamp: Date.now(),
-						};
-					});
-				}
-			} catch (err) {
-				clientLogger.warn("[FinanceView] Ошибка загрузки неоплаченных счетов из БД", err, { module: "Finance" });
-			}
-		};
-
-		void loadUnpaidInvoicesFromDb();
-
-		const handleRefresh = () => void loadUnpaidInvoicesFromDb();
-		const unsubClinicEv_1 = onClinicEvent("invoice:created", () => { handleRefresh(); });
-		const unsubClinicEv_2 = onClinicEvent("cashbox:refresh", () => { handleRefresh(); });
-		const unsubClinicEv_3 = onClinicEvent("invoices:updated", () => { handleRefresh(); });
-
-		return () => {
-			isMounted = false;
-			unsubClinicEv_1();
-			unsubClinicEv_2();
-			unsubClinicEv_3();
-		};
-	}, [effectivePatient?.id]);
-
-	const [localPaymentAmount, setLocalPaymentAmount] = useState<string>(() => {
-		if (pendingCheckout?.totalDueRub && pendingCheckout.totalDueRub > 0) return rubAmountForInput(pendingCheckout.totalDueRub);
-		if (effectiveBillingSummary?.totalDueRub && effectiveBillingSummary.totalDueRub > 0) return rubAmountForInput(effectiveBillingSummary.totalDueRub);
-		return "";
+	const checkoutState = useFinancePendingCheckoutAndPayment({
+		billingSummary,
+		dashboard,
+		documentPatient,
+		paymentAmount,
+		onRecordPayment,
+		setPaymentAmount: props.setPaymentAmount,
+		setSelectedPatientId: handleSelectPatientId,
+		activePatient: props.activePatient ?? logicContext?.activePatient,
+		selectedPatientId: (props.selectedPatientId ?? logicContext?.selectedPatientId) ?? undefined,
+		onOpenSplitPayment: handleOpenCashboxCheckout,
 	});
 
-	const effectivePaymentAmount = paymentAmount || localPaymentAmount;
-	const handleAmountChange = useCallback((val: string) => {
-		setLocalPaymentAmount(val);
-		props.setPaymentAmount?.(val);
-	}, [props.setPaymentAmount]);
-
-	useEffect(() => {
-		if (pendingCheckout?.totalDueRub && pendingCheckout.totalDueRub > 0) {
-			const target = rubAmountForInput(pendingCheckout.totalDueRub);
-			if (paymentAmount !== target && localPaymentAmount !== target) {
-				setLocalPaymentAmount(target);
-				props.setPaymentAmount?.(target);
-			}
-		} else if (effectiveBillingSummary?.totalDueRub && effectiveBillingSummary.totalDueRub > 0) {
-			const target = rubAmountForInput(effectiveBillingSummary.totalDueRub);
-			if (!paymentAmount && !localPaymentAmount) {
-				setLocalPaymentAmount(target);
-				props.setPaymentAmount?.(target);
-			}
-		}
-	}, [pendingCheckout, effectiveBillingSummary, paymentAmount, localPaymentAmount, props.setPaymentAmount]);
-
-	useEffect(() => {
-		if (effectivePatient?.id && logicContext?.selectedPatientId !== effectivePatient.id) {
-			(props.setSelectedPatientId ?? logicContext?.setSelectedPatientId)?.(effectivePatient.id);
-		}
-	}, [effectivePatient, logicContext, props]);
-
-	const handleRecordPayment = useCallback(async () => {
-		const succeeded = await onRecordPayment();
-		if (succeeded !== true) {
-			return false;
-		}
-		clearPendingCheckoutStorage(setPendingCheckout, setLocalPaymentAmount, activeOrgId);
-		return true;
-	}, [activeOrgId, onRecordPayment]);
+	const {
+		effectiveBillingSummary,
+		effectivePatient,
+		effectivePaymentAmount,
+		handleAmountChange,
+		handleRecordPayment,
+		isLoadingQueue,
+		markCheckoutSettled,
+		pendingCheckout,
+		pendingQueue,
+		queueError,
+		reloadPendingQueue,
+		selectPendingCheckoutForPayment,
+		setPendingCheckout,
+	} = checkoutState;
 
 	const cashShift = useFinanceCashShift({
 		activePayments,
@@ -436,8 +305,14 @@ export function useFinanceView(rawProps?: FinanceViewComponentProps) {
 		paymentPayerInn: props.paymentPayerInn ?? "",
 		paymentPayerRelationship: props.paymentPayerRelationship ?? "",
 		paymentTaxDeductionCode: props.paymentTaxDeductionCode ?? "",
+		isLoadingQueue,
+		markCheckoutSettled,
 		pendingCheckout,
+		pendingQueue,
+		queueError,
+		reloadPendingQueue,
 		reloadAfterFamilyPayment,
+		selectPendingCheckoutForPayment,
 		remainingDebtProp,
 		sbpSumRub: cashShift.sbpSumRub,
 		scenarioPriorityLabels: props.scenarioPriorityLabels ?? noLabels(),
