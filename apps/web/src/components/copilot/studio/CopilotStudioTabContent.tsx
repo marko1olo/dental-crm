@@ -26,6 +26,7 @@ import { CopilotVoiceDock } from "./CopilotVoiceDock";
 import type { SecretInputPromptPayload } from "../SecretInputSheet";
 import type { CopilotLiveStep } from "../copilotToolHumanLabels";
 import {
+  type CopilotActionProposalItem,
   type CopilotChatMessage,
   type CopilotStudioTab,
   type StudioContextSnapshot,
@@ -58,6 +59,8 @@ export interface CopilotStudioTabContentProps {
   actionError: string | null;
   setActionError: (err: string | null) => void;
   onApplyAction: (action?: CopilotChatMessage["actionProposal"]) => void;
+  onApplyAllActions?: ((actions: readonly CopilotActionProposalItem[]) => void) | undefined;
+  batchConfirmProgress?: { readonly current: number; readonly total: number } | null | undefined;
   onSendMessage: (text?: string) => void;
   executeApiTool: (toolKey: string, payload: Record<string, unknown>) => Promise<void>;
   onOpenSecretPrompt?: ((prompt: SecretInputPromptPayload) => void) | undefined;
@@ -93,14 +96,30 @@ export const CopilotStudioTabContent: React.FC<CopilotStudioTabContentProps> = (
   activeTab, setActiveTab, ctxSnapshot, runtimeMode, speedMode, showThinkingProcess,
   thoughtProcess, currentThought, activeToolName, liveSteps, onStopStreaming, messages, setMessages, isStreaming,
   showTypingAnimation, isThinking, activeDiff, setActiveDiff, applyActiveDiff, rejectActiveDiff,
-  toolExecutionLogs, appliedActionIds, actionError, setActionError, onApplyAction,
+  toolExecutionLogs, appliedActionIds, actionError, setActionError, onApplyAction, onApplyAllActions, batchConfirmProgress,
   onSendMessage, executeApiTool, onOpenSecretPrompt, onOpenConfiguratorPrompt, showTechnicalKeys = false,
   messagesEndRef, isListening, audioLevel, audioMode,
   speechHealth, streamManager, inputText, onInputChange, onToggleListening,
   onStopListening, isSettingsOpen, setSettingsOpen, isHistoryOpen, setHistoryOpen,
   threads, threadMessages, selectThread, hydrateSession, undoBatches = [],
   initialUndoItemsByBatch, onUndoBatchOutcome,
-}) => (
+}) => {
+  const hasPendingConfirmation = messages.some((msg) => {
+    if (msg.applied || msg.configDiffProposal) return false;
+    const proposals =
+      msg.actionProposals && msg.actionProposals.length > 0
+        ? msg.actionProposals
+        : msg.actionProposal
+          ? [msg.actionProposal]
+          : [];
+    return proposals.some(
+      (p) => p.toolName !== "apply_clinic_settings_batch" && !appliedActionIds.has(p.id),
+    );
+  });
+
+  const hasDraftInput = inputText.trim().length > 0;
+
+  return (
   <>
     {isSettingsOpen ? (
       <CopilotSettingsModal
@@ -155,10 +174,24 @@ export const CopilotStudioTabContent: React.FC<CopilotStudioTabContentProps> = (
               appliedActionIds={appliedActionIds}
               actionError={actionError}
               onApplyAction={onApplyAction}
-              onRejectMessageAction={(msgId) => {
+              onApplyAllActions={onApplyAllActions}
+              batchConfirmProgress={batchConfirmProgress}
+              suppressProposalPrimaryCta={hasDraftInput}
+              onRejectMessageAction={(msgId, actionId) => {
                 setActionError(null);
                 setMessages((prev) =>
-                  prev.map((msg) => (msg.id === msgId ? { ...msg, actionProposal: undefined } : msg)),
+                  prev.map((msg) => {
+                    if (msg.id !== msgId) return msg;
+                    if (actionId && msg.actionProposals && msg.actionProposals.length > 0) {
+                      const remaining = msg.actionProposals.filter((p) => p.id !== actionId);
+                      return {
+                        ...msg,
+                        actionProposals: remaining.length > 0 ? remaining : undefined,
+                        actionProposal: remaining[0],
+                      };
+                    }
+                    return { ...msg, actionProposal: undefined, actionProposals: undefined };
+                  }),
                 );
               }}
               onSendMessage={(prompt) => onSendMessage(prompt)}
@@ -197,6 +230,7 @@ export const CopilotStudioTabContent: React.FC<CopilotStudioTabContentProps> = (
               speechHealth={speechHealth}
               streamManager={streamManager}
               inputText={inputText}
+              hasPendingConfirmation={hasPendingConfirmation}
               onInputChange={onInputChange}
               onToggleListening={onToggleListening}
               onStopListening={onStopListening}
@@ -225,4 +259,5 @@ export const CopilotStudioTabContent: React.FC<CopilotStudioTabContentProps> = (
       </>
     )}
   </>
-);
+  );
+};

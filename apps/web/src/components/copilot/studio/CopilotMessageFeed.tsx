@@ -4,7 +4,7 @@
  */
 
 import React from "react";
-import { AlertTriangle, BookOpen, KeyRound } from "lucide-react";
+import { AlertTriangle, BookOpen, CheckCheck, KeyRound } from "lucide-react";
 import type { ActiveDiff, AiSpeedMode } from "../../../store/copilotStore";
 import { DenteButton } from "../../ui/index.js";
 import { ActiveDiffCard } from "../cards/ActiveDiffCard";
@@ -16,7 +16,17 @@ import { CopilotThinkingIndicator } from "../CopilotThinkingIndicator";
 import { CopilotVisitClinicalDigest } from "../CopilotVisitClinicalDigest";
 import type { CopilotLiveStep } from "../copilotToolHumanLabels";
 import type { SecretInputPromptPayload } from "../SecretInputSheet";
-import type { CopilotChatMessage } from "./copilotStudioHelpers";
+import { isPlainRecord } from "../../../utils/typeGuards";
+import type { CopilotActionProposalItem, CopilotChatMessage } from "./copilotStudioHelpers";
+
+function isConfirmationStubResult(raw: unknown): boolean {
+  if (!isPlainRecord(raw)) return false;
+  return (
+    raw.status === "confirmation_required" ||
+    raw.confirmationRequired === true ||
+    raw.requiresConfirmation === true
+  );
+}
 
 export interface CopilotMessageFeedProps {
   messages: CopilotChatMessage[];
@@ -28,7 +38,11 @@ export interface CopilotMessageFeedProps {
   appliedActionIds: Set<string>;
   actionError: string | null;
   onApplyAction: (action?: CopilotChatMessage["actionProposal"]) => void;
-  onRejectMessageAction: (messageId: string) => void;
+  onApplyAllActions?: ((actions: readonly CopilotActionProposalItem[]) => void) | undefined;
+  batchConfirmProgress?: { readonly current: number; readonly total: number } | null | undefined;
+  /** When doctor types a follow-up in the composer, Send takes Primary CTA so strictly 1 Primary exists */
+  suppressProposalPrimaryCta?: boolean | undefined;
+  onRejectMessageAction: (messageId: string, actionId?: string) => void;
   onSendMessage: (prompt: string) => void;
   onOpenSecretPrompt?: ((prompt: SecretInputPromptPayload) => void) | undefined;
   onRejectConfigDiff?: ((messageId: string) => void) | undefined;
@@ -64,6 +78,9 @@ export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
   appliedActionIds,
   actionError,
   onApplyAction,
+  onApplyAllActions,
+  batchConfirmProgress,
+  suppressProposalPrimaryCta = false,
   onRejectMessageAction,
   onSendMessage,
   onOpenSecretPrompt,
@@ -105,7 +122,7 @@ export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
               "copilot-message-bubble max-w-full sm:max-w-[92%] p-2.5 sm:p-3.5 rounded-2xl text-xs leading-relaxed",
               m.role === "user"
                 ? "copilot-message-user bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)]"
-                : "copilot-message-assistant bg-[var(--paper)] border border-[var(--line)] shadow-sm text-[var(--ink)]",
+                : "copilot-message-assistant bg-[var(--paper)] border border-[var(--line)] shadow-sm max-md:bg-transparent max-md:border-0 max-md:shadow-none max-md:rounded-none max-md:p-0 text-[var(--ink)]",
             ].join(" ")}
           >
             {m.isOfflineFallback && (
@@ -136,18 +153,75 @@ export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
               )}
             </p>
 
-            {m.actionProposal && !m.configDiffProposal && m.actionProposal.toolName !== "apply_clinic_settings_batch" && (
-              <CopilotStudioToolProposalCard
-                message={m}
-                isActionApplied={Boolean(
-                  m.applied || appliedActionIds.has(m.actionProposal.id),
-                )}
-                activeTooth={activeTooth}
-                actionError={actionError}
-                onApply={onApplyAction}
-                onReject={() => onRejectMessageAction(m.id)}
-              />
-            )}
+            {(() => {
+              if (m.configDiffProposal) return null;
+              const rawProposals: CopilotActionProposalItem[] =
+                m.actionProposals && m.actionProposals.length > 0
+                  ? m.actionProposals
+                  : m.actionProposal
+                    ? [m.actionProposal]
+                    : [];
+              const visibleProposals = rawProposals.filter(
+                (p) => p.toolName !== "apply_clinic_settings_batch",
+              );
+              if (visibleProposals.length === 0) return null;
+              const unappliedProposals = visibleProposals.filter(
+                (p) => !(m.applied || appliedActionIds.has(p.id)),
+              );
+              const hasBatchConfirmBar = unappliedProposals.length >= 2 && Boolean(onApplyAllActions);
+              const isBatchPrimary = hasBatchConfirmBar && !suppressProposalPrimaryCta;
+              const isSingleCardPrimary = !hasBatchConfirmBar && !suppressProposalPrimaryCta;
+              const isConfirmingBatch = Boolean(batchConfirmProgress);
+              return (
+                <div className="space-y-2 mt-2" data-testid="copilot-proposals-group">
+                  {hasBatchConfirmBar && onApplyAllActions && (
+                    <div
+                      className="p-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--primary)]/30 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs"
+                      data-testid="copilot-batch-confirm-bar"
+                    >
+                      <span className="font-semibold text-[var(--ink)]">
+                        {isConfirmingBatch && batchConfirmProgress
+                          ? `Подтверждаем шаг ${batchConfirmProgress.current} из ${batchConfirmProgress.total}`
+                          : `Ожидают подтверждения: ${unappliedProposals.length}`}
+                      </span>
+                      <DenteButton
+                        type="button"
+                        variant={isBatchPrimary ? "primary" : "secondary"}
+                        size="md"
+                        onClick={() => {
+                          if (!isConfirmingBatch) onApplyAllActions(unappliedProposals);
+                        }}
+                        aria-busy={isConfirmingBatch || undefined}
+                        className={
+                          isBatchPrimary
+                            ? "dente-btn-primary h-9 px-3.5 max-md:w-full max-md:min-h-[44px] max-md:h-11 max-md:px-4 rounded-lg max-md:rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white border border-transparent font-semibold shrink-0"
+                            : "h-9 px-3.5 max-md:w-full max-md:min-h-[44px] max-md:h-11 max-md:px-4 rounded-lg max-md:rounded-xl font-semibold shrink-0"
+                        }
+                        leftIcon={<CheckCheck size={15} className={isBatchPrimary ? "shrink-0 text-white" : "shrink-0"} aria-hidden="true" />}
+                        data-testid="copilot-confirm-all-btn"
+                      >
+                        {isConfirmingBatch && batchConfirmProgress
+                          ? `Выполняю ${batchConfirmProgress.current} из ${batchConfirmProgress.total}`
+                          : `Подтвердить все (${unappliedProposals.length})`}
+                      </DenteButton>
+                    </div>
+                  )}
+                  {visibleProposals.map((proposal) => (
+                    <CopilotStudioToolProposalCard
+                      key={proposal.id}
+                      message={m}
+                      proposalOverride={proposal}
+                      applyButtonVariant={isSingleCardPrimary ? "primary" : "secondary"}
+                      isActionApplied={Boolean(m.applied || appliedActionIds.has(proposal.id))}
+                      activeTooth={activeTooth}
+                      actionError={actionError}
+                      onApply={onApplyAction}
+                      onReject={() => onRejectMessageAction(m.id, proposal.id)}
+                    />
+                  ))}
+                </div>
+              );
+            })()}
 
             {m.configDiffProposal ? (
               <div className="mt-2.5">
@@ -195,7 +269,10 @@ export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
               );
             })()}
 
-            {Boolean(m.toolResult) && !m.configDiffProposal && !m.secretPrompt && (
+            {Boolean(m.toolResult) &&
+              !isConfirmationStubResult(m.toolResult) &&
+              !m.configDiffProposal &&
+              !m.secretPrompt && (
               <div className="mt-2.5">
                 <CopilotResultCard name={m.toolName || m.actionProposal?.toolName} result={m.toolResult} />
               </div>

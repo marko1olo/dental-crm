@@ -332,7 +332,19 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 		set((state) => {
 			const next = [newThread, ...state.threads];
 			safeLocalStorageSetJson("dente_copilot_threads", next);
-			return { threads: next, activeThreadId: newId };
+			return {
+				threads: next,
+				activeThreadId: newId,
+				telemetry: {
+					...state.telemetry,
+					activeTokens: 0,
+					cachedTokens: undefined,
+					promptTokens: undefined,
+					contextFillPct: undefined,
+					compactionTier: undefined,
+					lastCompactedAt: undefined,
+				},
+			};
 		});
 		if (!isDemoShowcaseMode()) {
 			void dispatchOrQueueCopilotMutation(
@@ -358,7 +370,23 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 	},
 
 	selectThread: (id) => {
-		set({ activeThreadId: id, isHistoryOpen: false });
+		set((state) => ({
+			activeThreadId: id,
+			isHistoryOpen: false,
+			...(state.activeThreadId !== id
+				? {
+						telemetry: {
+							...state.telemetry,
+							activeTokens: 0,
+							cachedTokens: undefined,
+							promptTokens: undefined,
+							contextFillPct: undefined,
+							compactionTier: undefined,
+							lastCompactedAt: undefined,
+						},
+					}
+				: {}),
+		}));
 		if (isSessionUuid(id)) {
 			void get().loadThreadMessages(id);
 			if (!isDemoShowcaseMode() && hasClinicalAuthToken()) {
@@ -675,7 +703,15 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 	},
 
 	stopActiveRun: async (threadId: string, runId?: string): Promise<boolean> => {
+		const markThreadStopped = () => {
+			set((state) => ({
+				threads: state.threads.map((t) =>
+					t.id === threadId ? { ...t, runStatus: "stopped", activeRunId: null } : t,
+				),
+			}));
+		};
 		if (isDemoShowcaseMode() || !isSessionUuid(threadId) || !hasClinicalAuthToken()) {
+			if (threadId) markThreadStopped();
 			return false;
 		}
 		const targetRunId =
@@ -683,21 +719,22 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 			get().threads.find((t) => t.id === threadId)?.activeRunId ??
 			undefined;
 		if (!targetRunId || !isSessionUuid(targetRunId)) {
+			markThreadStopped();
 			return false;
 		}
-		const ok = await stopRemoteCopilotRun(threadId, targetRunId, {
-			deviceId: getCopilotDeviceId(),
-			runtimeMode: normalizeLegacyRuntimeMode(get().settings.runtimeMode),
-			hlcTs: nextCopilotHlcTs(),
-		});
-		if (ok) {
-			set((state) => ({
-				threads: state.threads.map((t) =>
-					t.id === threadId ? { ...t, runStatus: "stopped", activeRunId: null } : t,
-				),
-			}));
+		try {
+			const ok = await stopRemoteCopilotRun(threadId, targetRunId, {
+				deviceId: getCopilotDeviceId(),
+				runtimeMode: normalizeLegacyRuntimeMode(get().settings.runtimeMode),
+				hlcTs: nextCopilotHlcTs(),
+			});
+			return ok;
+		} catch (err) {
+			logger.warn("[copilotStore] stopRemoteCopilotRun failed, resetting local runStatus:", err);
+			return false;
+		} finally {
+			markThreadStopped();
 		}
-		return ok;
 	},
 
 	flushCopilotOutbox: async () => {

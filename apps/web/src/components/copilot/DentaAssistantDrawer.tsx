@@ -34,6 +34,7 @@ import { SecretInputSheet, type SecretInputPromptPayload } from "./SecretInputSh
 import { handleClinicalSpeechOrText } from "./copilotDictationHandler";
 import { useCopilotStudioLifecycle } from "./studio/useCopilotStudioLifecycle";
 import {
+  type CopilotActionProposalItem,
   type CopilotStudioTab,
   type CopilotChatMessage,
   parseChatMsgs,
@@ -47,6 +48,7 @@ import {
   formatToolCallsBriefSummary,
   processCopilotSseEvent,
   executePrimaryProposalAction,
+  executeBatchProposalActions,
 } from "./studio/copilotStudioStreamHelpers";
 import type { CopilotLiveStep } from "./copilotToolHumanLabels";
 
@@ -279,9 +281,25 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
   const [currentThought, setCurrentThought] = useState<string>("");
   const [activeToolName, setActiveToolName] = useState<string | null>(null);
   const [liveSteps, setLiveSteps] = useState<CopilotLiveStep[]>([]);
+  const [batchConfirmProgress, setBatchConfirmProgress] = useState<{
+    readonly current: number;
+    readonly total: number;
+  } | null>(null);
+  const batchConfirmInFlightRef = useRef<boolean>(false);
   const streamAbortRef = useRef<AbortController | null>(null);
   const activeRunIdRef = useRef<string | null>(null);
+  const activeSessionIdRef = useRef<string | null>(null);
   const abortedByUserRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    batchConfirmInFlightRef.current = false;
+    setBatchConfirmProgress(null);
+    setActionError(null);
+    setAppliedActionIds(new Set());
+    setLiveSteps([]);
+    setCurrentThought("");
+    setActiveToolName(null);
+  }, [threadKey]);
 
   const activeThreadRunStatus = useMemo(
     () => threads.find((t) => t.id === activeThreadId)?.runStatus,
@@ -303,10 +321,14 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
     streamAbortRef.current?.abort();
     streamAbortRef.current = null;
     const runIdToStop = activeRunIdRef.current ?? undefined;
+    const sessionIdToStop = activeSessionIdRef.current || activeThreadId;
     activeRunIdRef.current = null;
-    if (activeThreadId) {
-      void useCopilotStore.getState().stopActiveRun(activeThreadId, runIdToStop);
+    activeSessionIdRef.current = null;
+    if (sessionIdToStop) {
+      void useCopilotStore.getState().stopActiveRun(sessionIdToStop, runIdToStop);
     }
+    setLiveSteps([]);
+    setCurrentThought("");
     setActiveToolName(null);
     setIsStreaming(false);
   }, [activeThreadId]);
@@ -372,7 +394,11 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
 
   const handleSendMessage = async (
     textToSend?: string,
-    opts?: { readonly isAutoResume?: boolean | undefined },
+    opts?: {
+      readonly isAutoResume?: boolean | undefined;
+      readonly forceCompact?: boolean | undefined;
+      readonly preserveDraft?: boolean | undefined;
+    },
   ) => {
     const query = (textToSend ?? inputText).trim();
     if (!query) return;
@@ -387,15 +413,20 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
     });
     const userMsgId = `msg-${Date.now()}`;
     const assistantMsgId = `msg-${Date.now() + 1}`;
+    const shouldForceCompact = Boolean(opts?.forceCompact) || query.toLowerCase() === "/compact";
+    const visibleUserText =
+      shouldForceCompact && query.toLowerCase() === "/compact" ? "Сжать контекст диалога" : query;
     setAndTrackMessages((prev) => [
       ...prev,
-      { id: userMsgId, role: "user", text: query, timestamp: nowTime },
+      { id: userMsgId, role: "user", text: visibleUserText, timestamp: nowTime },
       { id: assistantMsgId, role: "assistant", text: "", timestamp: nowTime, applied: false },
     ]);
-    setInputText("");
-    baseDraftRef.current = "";
-    safeLocalStorageSetItem("dente_copilot_draft_text", "");
-    voice.clearTranscript();
+    if (!opts?.preserveDraft) {
+      setInputText("");
+      baseDraftRef.current = "";
+      safeLocalStorageSetItem("dente_copilot_draft_text", "");
+      voice.clearTranscript();
+    }
     setCurrentThought("");
     setActiveToolName(null);
     setLiveSteps([]);
@@ -452,6 +483,9 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
         onRunStarted: (runId) => {
           activeRunIdRef.current = runId;
         },
+        onSessionResolved: (sessionId) => {
+          activeSessionIdRef.current = sessionId;
+        },
         onUndoBatchDetected: (batch) => {
           registerUndoBatch({
             ...batch,
@@ -486,6 +520,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
         maskPhiData: settings.maskPhiData ?? false,
         temperature: settings.temperature ?? 0.2,
         contextLimitTokens: settings.contextLimitTokens,
+        ...(shouldForceCompact ? { forceCompact: true } : {}),
         showTypingAnimation: settings.showTypingAnimation,
         localDropzonePath: settings.localDropzonePath,
         granularPermissions: settings.granularPermissions,
@@ -520,7 +555,17 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
         signal: abortController.signal,
         onEvent: handleSseEvent,
       });
-      if (!streamResult.ok && !abortedByUserRef.current) streamFailed = true;
+      if (!streamResult.ok && !abortedByUserRef.current) {
+        streamFailed = true;
+        if (shouldForceCompact) {
+          showToast("Не удалось сжать контекст — повторите попытку позже.", "error", 5000, {
+            label: "Повторить",
+            onAction: () => {
+              void handleSendMessage("/compact", { forceCompact: true, preserveDraft: true });
+            },
+          });
+        }
+      }
     } catch (err) {
       const isUserAbort =
         abortedByUserRef.current ||
@@ -540,6 +585,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
         streamAbortRef.current = null;
       }
       activeRunIdRef.current = null;
+      activeSessionIdRef.current = null;
     }
     const completedSteps = finalizeLiveSteps(sseState.liveSteps);
     setLiveSteps([]);
@@ -628,10 +674,23 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
         addProtocolMemory: (cat, fact) => useCopilotStore.getState().addMemoryFact(cat, fact),
         setActionError,
         onSuccessApplied: (actId) => {
-          setAppliedActionIds((prev) => new Set([...prev, actId]));
-          setMessages((prev) =>
-            prev.map((m) => (m.actionProposal?.id === actId ? { ...m, applied: true } : m)),
-          );
+          setAppliedActionIds((prev) => {
+            const nextApplied = new Set([...prev, actId]);
+            setMessages((msgs) =>
+              msgs.map((m) => {
+                const group =
+                  m.actionProposals && m.actionProposals.length > 0
+                    ? m.actionProposals
+                    : m.actionProposal
+                      ? [m.actionProposal]
+                      : [];
+                if (group.length === 0 || !group.some((p) => p.id === actId)) return m;
+                const allDone = group.every((p) => nextApplied.has(p.id));
+                return allDone ? { ...m, applied: true } : m;
+              }),
+            );
+            return nextApplied;
+          });
         },
         onUndoBatchDetected: (batch) => {
           registerUndoBatch({
@@ -656,6 +715,78 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
     },
     [ctxSnapshot, messages, appliedActionIds, activeThreadId, runtimeMode, addToolLog, isStreaming],
   );
+
+  const handleApplyBatchActions = useCallback(
+    async (actions: readonly CopilotActionProposalItem[]) => {
+      if (batchConfirmInFlightRef.current || actions.length === 0) return;
+      batchConfirmInFlightRef.current = true;
+      setBatchConfirmProgress({ current: 1, total: actions.length });
+      try {
+        await executeBatchProposalActions({
+          actions,
+          appliedActionIds,
+          ctxSnapshot,
+          activeThreadId,
+          runtimeMode,
+          executeConfirm: executeCopilotConfirmationWithResult,
+          isDemoMode: isDemoShowcaseMode(),
+          addToolLog,
+          addProtocolMemory: (cat, fact) => useCopilotStore.getState().addMemoryFact(cat, fact),
+          setActionError,
+          onProgress: (current, total) => {
+            setBatchConfirmProgress({ current, total });
+          },
+          onSuccessApplied: (actId) => {
+            setAppliedActionIds((prev) => {
+              const nextApplied = new Set([...prev, actId]);
+              setMessages((msgs) =>
+                msgs.map((m) => {
+                  const group =
+                    m.actionProposals && m.actionProposals.length > 0
+                      ? m.actionProposals
+                      : m.actionProposal
+                        ? [m.actionProposal]
+                        : [];
+                  if (group.length === 0 || !group.some((p) => p.id === actId)) return m;
+                  const allDone = group.every((p) => nextApplied.has(p.id));
+                  return allDone ? { ...m, applied: true } : m;
+                }),
+              );
+              return nextApplied;
+            });
+          },
+          onUndoBatchDetected: (batch) => {
+            registerUndoBatch({
+              ...batch,
+              ...(ctxSnapshot.patientId ? { patientId: ctxSnapshot.patientId } : {}),
+              ...(ctxSnapshot.activeVisitId ? { visitId: ctxSnapshot.activeVisitId } : {}),
+            });
+          },
+          onResumeAfterConfirm: async (summaryRu) => {
+            if (!isStreaming && autoResumeCountRef.current < 3) {
+              autoResumeCountRef.current += 1;
+              const hasRemainingPlan = hasPendingPlanSteps(activePlanRef.current);
+              await handleSendMessage(
+                hasRemainingPlan
+                  ? `Подтверждено и выполнено (${summaryRu}). Продолжи выполнение оставшихся шагов плана.`
+                  : `Подтверждено и выполнено (${summaryRu}). Заверши задачу и кратко отчитайся врачу.`,
+                { isAutoResume: true },
+              );
+            }
+          },
+        });
+      } finally {
+        batchConfirmInFlightRef.current = false;
+        setBatchConfirmProgress(null);
+      }
+    },
+    [ctxSnapshot, appliedActionIds, activeThreadId, runtimeMode, addToolLog, registerUndoBatch, isStreaming],
+  );
+
+  const handleCompactContext = useCallback(() => {
+    if (isStreaming) return;
+    void handleSendMessage("/compact", { forceCompact: true, preserveDraft: true });
+  }, [isStreaming]);
 
   const executeApiTool = async (toolKey: string, payload: Record<string, unknown>) => {
     setIsExecuting(toolKey);
@@ -718,6 +849,9 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
           interactionMode={interactionMode}
           onInteractionModeChange={handleInteractionModeChange}
           runtimeMode={runtimeMode}
+          messageCount={messages.length}
+          isStreaming={isStreaming}
+          onCompactContext={handleCompactContext}
           onOpenHistory={() => {
             setSettingsOpen(false);
             setHistoryOpen(!isHistoryOpen);
@@ -758,6 +892,8 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
           actionError={actionError}
           setActionError={setActionError}
           onApplyAction={handleApplyPrimaryAction}
+          onApplyAllActions={handleApplyBatchActions}
+          batchConfirmProgress={batchConfirmProgress}
           onSendMessage={handleSendMessage}
           executeApiTool={executeApiTool}
           onOpenSecretPrompt={setActiveSecretPrompt}

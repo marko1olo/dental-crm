@@ -21,6 +21,7 @@ export interface CopilotVoiceDockProps {
   speechHealth: SpeechGatewayHealthSummary;
   streamManager: AudioStreamManager | null;
   inputText: string;
+  hasPendingConfirmation?: boolean | undefined;
   onInputChange: (val: string) => void;
   onToggleListening: () => void;
   onStopListening: () => void;
@@ -36,6 +37,7 @@ export const CopilotVoiceDock: React.FC<CopilotVoiceDockProps> = ({
   speechHealth,
   streamManager,
   inputText,
+  hasPendingConfirmation = false,
   onInputChange,
   onToggleListening,
   onStopListening,
@@ -48,6 +50,8 @@ export const CopilotVoiceDock: React.FC<CopilotVoiceDockProps> = ({
   const voiceStatusTitle = isFallback
     ? "Голосовой ввод (локальный режим)"
     : "Голосовой ввод (диктовка готова)";
+
+  const isSendPrimary = !hasPendingConfirmation || inputText.trim().length > 0;
 
   return (
     <>
@@ -171,13 +175,17 @@ export const CopilotVoiceDock: React.FC<CopilotVoiceDockProps> = ({
 
           <DenteButton
             type="button"
-            variant="primary"
+            variant={isSendPrimary ? "primary" : "secondary"}
             size="md"
             onClick={() => onSendMessage()}
-            className="dente-btn-primary copilot-send-btn h-9 px-3.5 max-md:h-11 max-md:min-h-[44px] max-md:px-3.5 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white border border-transparent shrink-0"
+            className={
+              isSendPrimary
+                ? "dente-btn-primary copilot-send-btn h-9 px-3.5 max-md:h-11 max-md:min-h-[44px] max-md:px-3.5 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white border border-transparent shrink-0"
+                : "copilot-send-btn copilot-send-btn--secondary h-9 px-3.5 max-md:h-11 max-md:min-h-[44px] max-md:px-3.5 shrink-0"
+            }
             data-testid="assistant-send-btn"
             aria-label="Отправить запрос"
-            leftIcon={<Send size={15} className="text-white shrink-0" />}
+            leftIcon={<Send size={15} className={isSendPrimary ? "text-white shrink-0" : "shrink-0"} />}
           >
             Отправить
           </DenteButton>

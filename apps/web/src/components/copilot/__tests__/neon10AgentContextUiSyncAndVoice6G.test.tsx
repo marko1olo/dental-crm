@@ -104,7 +104,9 @@ describe("Neon-10 Web: Full Context, SSE tool_end Sync, Live UI Navigation & Voi
 		const busEvents: string[] = [];
 		const offNav = onClinicEvent("workspace:navigate", () => busEvents.push("workspace:navigate"));
 		const offPat = onClinicEvent("patient:select", () => busEvents.push("patient:select"));
-		const offCash = onClinicEvent("cashbox:open", () => busEvents.push("cashbox:open"));
+		const offCash = onClinicEvent("studio:open", (payload) => {
+			if (payload?.studio?.kind === "cashbox") busEvents.push("studio:open:cashbox");
+		});
 		const offOdo = onClinicEvent("odontogram:update", () => busEvents.push("odontogram:update"));
 
 		try {
@@ -148,7 +150,7 @@ describe("Neon-10 Web: Full Context, SSE tool_end Sync, Live UI Navigation & Voi
 			assert.equal(useAppStore.getState().activeTooth, 36);
 			assert.ok(busEvents.includes("workspace:navigate"));
 			assert.ok(busEvents.includes("patient:select"));
-			assert.ok(busEvents.includes("cashbox:open"));
+			assert.ok(busEvents.includes("studio:open:cashbox"));
 			assert.ok(invalidatedKeys.includes("invoices"));
 
 			const logsAfterNav = useCopilotStore.getState().toolExecutionLogs.length;

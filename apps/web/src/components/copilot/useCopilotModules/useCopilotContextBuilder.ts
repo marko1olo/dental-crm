@@ -1,6 +1,7 @@
 import { useCallback, useEffect } from "react";
 import { useAppStore } from "../../../store/appStore";
 import { useVisitStore } from "../../../store/visitStore";
+import { getCurrentCopilotUiContext } from "../contextSync/contextStoreReader";
 import type { CopilotContext, CopilotNudge } from "./types";
 
 interface UseCopilotContextBuilderParams {
@@ -92,19 +93,34 @@ export function useCopilotContextBuilder({
 	}, [activeTooth, visitToothStateByCode, visitAiDiagnosesByCode, setNudges]);
 
 	const buildClinicalContext = useCallback((): CopilotContext => {
-		const toothCode = activeTooth ? String(activeTooth) : undefined;
-		const diagnosis = toothCode
-			? visitAiDiagnosesByCode?.[toothCode]
-			: undefined;
+		const uiCtx = getCurrentCopilotUiContext();
+		const resolvedTooth = activeTooth ?? uiCtx.activeTooth ?? null;
+		const toothCode = resolvedTooth ? String(resolvedTooth) : undefined;
+		const diagnosis =
+			(toothCode ? visitAiDiagnosesByCode?.[toothCode] ?? uiCtx.diagnosesByTooth?.[toothCode] : undefined) ??
+			uiCtx.clinicalEmkContext?.diagnosis;
+		const surfaceSnapshot = activeSurfaceSnapshot ?? uiCtx.activeSurfaceSnapshot;
 		return {
-			activeTooth,
+			view: uiCtx.view,
+			viewLabel: uiCtx.viewLabel,
+			patientId: uiCtx.patientId,
+			patientName: uiCtx.patientName,
+			activeVisitId: uiCtx.activeVisitId ?? null,
+			activeTooth: resolvedTooth,
+			...(uiCtx.selectedTeeth?.length ? { selectedTeeth: uiCtx.selectedTeeth } : {}),
 			diagnosis,
+			complaint: uiCtx.clinicalEmkContext?.complaints,
+			allergies: uiCtx.allergies,
 			icd10: diagnosis?.includes("K04")
 				? "K04.0"
 				: diagnosis?.includes("K02")
 					? "K02.1"
 					: undefined,
-			...(activeSurfaceSnapshot ? { activeSurfaceSnapshot } : {}),
+			...(uiCtx.toothFormula ? { toothFormula: uiCtx.toothFormula } : {}),
+			...(uiCtx.diagnosesByTooth ? { diagnosesByTooth: uiCtx.diagnosesByTooth } : {}),
+			...(uiCtx.todayScheduleSummary ? { todayScheduleSummary: uiCtx.todayScheduleSummary } : {}),
+			...(uiCtx.clinicalEmkContext ? { clinicalEmkContext: uiCtx.clinicalEmkContext } : {}),
+			...(surfaceSnapshot ? { activeSurfaceSnapshot: surfaceSnapshot } : {}),
 		};
 	}, [activeTooth, activeSurfaceSnapshot, visitAiDiagnosesByCode]);
 

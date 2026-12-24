@@ -34,6 +34,13 @@ export interface ConfigDiffProposal {
   readonly confirmToken?: string | undefined;
 }
 
+export interface CopilotActionProposalItem {
+  id: string;
+  toolName: string;
+  description: string;
+  payload: Record<string, unknown>;
+}
+
 export interface CopilotChatMessage {
   id: string;
   role: "user" | "assistant";
@@ -41,12 +48,8 @@ export interface CopilotChatMessage {
   citation?: string | undefined;
   timestamp: string;
   applied?: boolean | undefined;
-  actionProposal?: {
-    id: string;
-    toolName: string;
-    description: string;
-    payload: Record<string, unknown>;
-  } | undefined;
+  actionProposal?: CopilotActionProposalItem | undefined;
+  actionProposals?: CopilotActionProposalItem[] | undefined;
   configDiffProposal?: ConfigDiffProposal | undefined;
   secretPrompt?: SecretInputPromptPayload | undefined;
   suggestedReplies?: string[] | undefined;
@@ -204,9 +207,26 @@ export function parseChatMsgs(
     const rawConfigDiff = parseConfigDiffProposal(rec.configDiffProposal);
     const rawSecretPrompt = parseSecretInputPrompt(rec.secretPrompt);
     const rawToolCalls = Array.isArray(rec.toolCalls)
-      ? rec.toolCalls.filter(
-          (tc): tc is { toolName: string; args?: Record<string, unknown>; result: unknown } =>
-            isPlainRecord(tc) && typeof tc.toolName === "string",
+      ? rec.toolCalls.reduce<Array<{ toolName: string; args?: Record<string, unknown>; result: unknown }>>(
+          (acc, tc) => {
+            if (!isPlainRecord(tc)) return acc;
+            const rawName =
+              typeof tc.toolName === "string" && tc.toolName.trim()
+                ? tc.toolName.trim()
+                : typeof tc.tool === "string" && tc.tool.trim()
+                  ? tc.tool.trim()
+                  : typeof tc.name === "string" && tc.name.trim()
+                    ? tc.name.trim()
+                    : "";
+            if (!rawName) return acc;
+            acc.push({
+              toolName: rawName,
+              ...(isPlainRecord(tc.args) ? { args: tc.args } : {}),
+              result: tc.result,
+            });
+            return acc;
+          },
+          [],
         )
       : undefined;
     const explicitSteps = Array.isArray(rec.executedSteps)
@@ -225,6 +245,10 @@ export function parseChatMsgs(
           ? rawToolCalls.map((tc, idx): CopilotLiveStep => {
               const meta = resolveToolHumanLabel(tc.toolName, { args: tc.args });
               const resRec = isPlainRecord(tc.result) ? tc.result : undefined;
+              const isAwaiting =
+                resRec?.status === "confirmation_required" ||
+                resRec?.confirmationRequired === true ||
+                resRec?.requiresConfirmation === true;
               const isOk = !(resRec?.success === false || resRec?.ok === false);
               const summaryRu = extractStepResultSummaryRu({}, tc.result, isOk);
               return {
@@ -233,13 +257,19 @@ export function parseChatMsgs(
                 category: meta.category,
                 labelInProgressRu: meta.inProgressRu,
                 labelDoneRu: meta.doneRu,
-                status: isOk ? "done" : "error",
+                status: isAwaiting ? "awaiting_confirm" : isOk ? "done" : "error",
                 startedAtMs: 0,
                 ...(summaryRu ? { resultSummaryRu: summaryRu } : {}),
                 ...(meta.technicalCode ? { technicalCode: meta.technicalCode } : {}),
               };
             })
           : undefined;
+    const parsedActionProposals = Array.isArray(rec.actionProposals)
+      ? rec.actionProposals
+          .map((item) => parseActionProposal(item))
+          .filter((item): item is CopilotActionProposalItem => Boolean(item))
+      : undefined;
+    const parsedSingleAction = parseActionProposal(rec.actionProposal);
     return {
       id: typeof rec.id === "string" ? rec.id : typeof rec.callId === "string" ? rec.callId : `msg-${i}`,
       role,
@@ -247,7 +277,10 @@ export function parseChatMsgs(
       timestamp: typeof rec.timestamp === "string" ? rec.timestamp : "10:00",
       applied: Boolean(rec.applied),
       citation: typeof rec.citation === "string" ? rec.citation : undefined,
-      actionProposal: parseActionProposal(rec.actionProposal),
+      actionProposal: parsedSingleAction ?? parsedActionProposals?.[0],
+      ...(parsedActionProposals && parsedActionProposals.length > 0
+        ? { actionProposals: parsedActionProposals }
+        : {}),
       configDiffProposal: rawConfigDiff,
       secretPrompt: rawSecretPrompt,
       suggestedReplies: replies,

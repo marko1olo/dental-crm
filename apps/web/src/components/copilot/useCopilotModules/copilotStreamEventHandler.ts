@@ -6,9 +6,11 @@
  * - Dispatches thinking, tokens, tool results, and HITL confirmations.
  */
 
+import { showToast } from "../../GlobalToast";
 import { useCopilotStore } from "../../../store/copilotStore";
 import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
 import { executeCopilotToolSideEffects } from "../copilotUiActionExecutor";
+import { extractTelemetryPatchFromSseEvent } from "../telemetry/telemetryTypes";
 import {
   type CopilotLiveStep,
   extractStepResultSummaryRu,
@@ -139,6 +141,15 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
   };
 
   return (event: string, data: Record<string, unknown>) => {
+    const telemetryPatch = extractTelemetryPatchFromSseEvent(event, data);
+    if (telemetryPatch) {
+      useCopilotStore.getState().updateTelemetry(telemetryPatch);
+    }
+    if (event === "compact_triggered") {
+      showToast("Контекст сжат, освобождено место для новых шагов", "info");
+      setPhase("thinking");
+      return;
+    }
     if (event === "thought" || event === "thinking" || event === "reasoning") {
       setPhase("thinking");
       setMessages((prev) => {
@@ -198,7 +209,7 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
           m.kind === "thinking" && m.streaming ? { ...m, streaming: false } : m,
         ),
       );
-      const toolName = String(data.name || data.tool || "tool");
+      const toolName = String(data.toolName || data.name || data.tool || "tool");
       const rawCallId = data.callId ?? data.call_id;
       const callId = rawCallId ? String(rawCallId) : `${toolName}-${Date.now()}`;
       const toolArgs: Record<string, unknown> = isPlainRecord(data.args)
@@ -280,11 +291,24 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
       });
     } else if (event === "tool_result" || event === "tool_end" || event === "tool_call_finished") {
       const rawCallId = data.callId ?? data.call_id;
-      const toolName = String(data.name || data.tool || "");
+      const toolName = String(data.toolName || data.name || data.tool || "");
       const callId = rawCallId ? String(rawCallId) : "";
       const res = data.result;
       const resRec = isPlainRecord(res) ? res : null;
-      const isOk = Boolean(data.ok !== false && data.status !== "failed" && resRec?.success !== false && resRec?.ok !== false);
+      const isAwaitingConfirm = Boolean(
+        resRec?.status === "confirmation_required" ||
+          resRec?.confirmationRequired === true ||
+          resRec?.requiresConfirmation === true ||
+          data.status === "confirmation_required" ||
+          data.status === "awaiting_confirm",
+      );
+      const isOk = Boolean(
+        !isAwaitingConfirm &&
+          data.ok !== false &&
+          data.status !== "failed" &&
+          resRec?.success !== false &&
+          resRec?.ok !== false,
+      );
       const directToolArgs: Record<string, unknown> = isPlainRecord(data.args)
         ? data.args
         : isPlainRecord(data.arguments)
@@ -318,6 +342,12 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
         }
       }
       const matchedLiveStep = stepIdx >= 0 ? liveSteps[stepIdx] : undefined;
+      const resolvedLiveStepStatus: CopilotLiveStep["status"] =
+        isAwaitingConfirm || (matchedLiveStep?.status === "awaiting_confirm" && resRec?.status === "confirmation_required")
+          ? "awaiting_confirm"
+          : isOk
+            ? "done"
+            : "error";
       if (matchedLiveStep) {
         const computedDuration =
           explicitDurationMs ??
@@ -329,7 +359,7 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
           category: humanMeta.category,
           labelInProgressRu: humanMeta.inProgressRu,
           labelDoneRu: humanMeta.doneRu,
-          status: isOk ? "done" : "error",
+          status: resolvedLiveStepStatus,
           ...(computedDuration !== undefined ? { durationMs: computedDuration } : {}),
           ...(resultSummaryRu ? { resultSummaryRu } : {}),
           ...(humanMeta.technicalCode ? { technicalCode: humanMeta.technicalCode } : {}),
@@ -344,7 +374,7 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
           category: humanMeta.category,
           labelInProgressRu: humanMeta.inProgressRu,
           labelDoneRu: humanMeta.doneRu,
-          status: isOk ? "done" : "error",
+          status: resolvedLiveStepStatus,
           startedAtMs: Date.now(),
           ...(explicitDurationMs !== undefined ? { durationMs: explicitDurationMs } : {}),
           ...(resultSummaryRu ? { resultSummaryRu } : {}),
@@ -362,6 +392,11 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
       completedToolKeys.add(dedupeSignature);
       completedToolKeys.add(fallbackToolSig);
 
+      const resolvedToolMsgStatus: ToolUiMessage["status"] = isAwaitingConfirm
+        ? "confirmation_required"
+        : isOk
+          ? "done"
+          : "failed";
       setMessages((prev) => {
         let matched = false;
         const updated = prev.map((m) => {
@@ -369,7 +404,7 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
             matched = true;
             return {
               ...m,
-              status: isOk ? "done" as const : "failed" as const,
+              status: resolvedToolMsgStatus,
               result: res,
               ok: isOk,
               ...(explicitDurationMs !== undefined ? { durationMs: explicitDurationMs } : {}),
@@ -386,7 +421,7 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
               matched = true;
               return {
                 ...m,
-                status: isOk ? "done" as const : "failed" as const,
+                status: resolvedToolMsgStatus,
                 result: res,
                 ok: isOk,
                 ...(explicitDurationMs !== undefined ? { durationMs: explicitDurationMs } : {}),
@@ -413,10 +448,12 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
       useCopilotStore.getState().addToolLog({
         toolName: toolName || "tool",
         category,
-        status: isOk ? "success" : "rejected",
+        status: isAwaitingConfirm ? "pending" : isOk ? "success" : "rejected",
         args: toolArgs,
         ...(explicitDurationMs !== undefined ? { durationMs: explicitDurationMs } : {}),
-        resultSummary: resultSummaryRu || (isOk ? humanMeta.doneRu : "Ошибка выполнения"),
+        resultSummary:
+          resultSummaryRu ||
+          (isAwaitingConfirm ? "Ожидает подтверждения" : isOk ? humanMeta.doneRu : "Ошибка выполнения"),
       });
 
       // Active diff synchronization for workstation & clinical state mutations
@@ -456,7 +493,7 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
       event === "tool_confirmation_required" ||
       event === "action_proposal"
     ) {
-      const cToolName = String(data.name || data.tool || "action");
+      const cToolName = String(data.toolName || data.name || data.tool || "action");
       const cArgs: Record<string, unknown> = isPlainRecord(data.args)
         ? data.args
         : isPlainRecord(data.arguments)

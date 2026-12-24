@@ -34,11 +34,28 @@ export interface CopilotSuggestion {
 }
 
 export interface CopilotContext {
+	view?: string | undefined;
+	viewLabel?: string | undefined;
+	patientId?: string | null | undefined;
+	patientName?: string | null | undefined;
+	activeVisitId?: string | null | undefined;
 	activeTooth?: number | string | null | undefined;
+	selectedTeeth?: number[] | undefined;
 	diagnosis?: string | undefined;
 	allergies?: string[] | undefined;
 	complaint?: string | undefined;
 	icd10?: string | undefined;
+	toothFormula?: Record<string, string> | undefined;
+	diagnosesByTooth?: Record<string, string> | undefined;
+	todayScheduleSummary?: string | undefined;
+	clinicalEmkContext?: {
+		complaints?: string | undefined;
+		anamnesis?: string | undefined;
+		objectiveStatus?: string | undefined;
+		diagnosis?: string | undefined;
+		treatmentPlan?: string | undefined;
+		recommendations?: string | undefined;
+	} | undefined;
 	activeSurfaceSnapshot?: {
 		readonly studioKind?: string | undefined;
 		readonly subTab?: string | undefined;

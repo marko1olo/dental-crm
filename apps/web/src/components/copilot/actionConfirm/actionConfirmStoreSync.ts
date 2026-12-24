@@ -45,6 +45,8 @@ export function syncVisitStoreWithAction(rawName: string, finalArgs: Record<stri
       rawName.includes('043') ||
       rawName.includes('diary') ||
       rawName.includes('note') ||
+      rawName.includes('emk') ||
+      rawName.includes('protocol') ||
       rawName.includes('record_treatment') ||
       rawName.includes('generate_clinical_protocol')
     ) {
@@ -69,7 +71,11 @@ export function syncVisitStoreWithAction(rawName: string, finalArgs: Record<stri
           ? String(finalArgs.treatmentPlan || finalArgs.treatment || finalArgs.treatmentProtocol)
           : prev.treatmentPlan,
       }));
-    } else if (rawName.includes('update_tooth_status')) {
+    } else if (
+      rawName.includes('update_tooth_status') ||
+      rawName.includes('tooth') ||
+      rawName.includes('odontogram')
+    ) {
       const teethList = Array.isArray(finalArgs.targetTeeth) && finalArgs.targetTeeth.length > 0
         ? finalArgs.targetTeeth.map(String)
         : Array.isArray(finalArgs.teeth) && finalArgs.teeth.length > 0

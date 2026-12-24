@@ -7,6 +7,7 @@ import { CopilotDdiSafetyCard } from '../cards/CopilotDdiSafetyCard';
 import type { DdiSafetyAlertData } from '../copilotTypes';
 import { CopilotTimelineCard } from '../CopilotTimelineCard';
 import { CopilotResultCard } from '../CopilotResultCard';
+import { useCopilotStore } from '../../../store/copilotStore';
 
 describe('Copilot Specialized Result Cards', () => {
   it('renders CopilotLabOrderCard with VITA shade and delivery status', () => {
@@ -69,39 +70,49 @@ describe('Copilot Specialized Result Cards', () => {
   });
 
   it('renders Desktop Native Workstation screen capture and study files cards via CopilotResultCard', () => {
-    const captureResult = {
-      screen_capture: {
-        appName: 'Planmeca Romexis 6.2 (Визиограф)',
-        dimensions: '1440x900',
-        format: 'PNG',
-        filePath: 'C:/Clinic_MVP/dental-crm/storage/radiology/RVG_tooth_36.png',
-        status: 'Снимок готов и прикреплён к ЭМК',
-      },
-    };
-    const htmlCapture = renderToString(
-      <CopilotResultCard name="workstation.capture_screen" result={captureResult} />
-    );
-    assert.ok(htmlCapture.includes('Оптический захват визиографа (ПК)'));
-    assert.ok(htmlCapture.includes('Planmeca Romexis'));
-    assert.ok(htmlCapture.includes('1440x900'));
-    assert.ok(htmlCapture.includes('Открыть RVG'));
+    const prevMode = useCopilotStore.getState().settings.runtimeMode;
+    useCopilotStore.setState((s) => ({
+      settings: { ...s.settings, runtimeMode: 'desktop_native' },
+    }));
+    try {
+      const captureResult = {
+        screen_capture: {
+          appName: 'Planmeca Romexis 6.2 (Визиограф)',
+          dimensions: '1440x900',
+          format: 'PNG',
+          filePath: 'C:/Clinic_MVP/dental-crm/storage/radiology/RVG_tooth_36.png',
+          status: 'Снимок готов и прикреплён к ЭМК',
+        },
+      };
+      const htmlCapture = renderToString(
+        <CopilotResultCard name="workstation.capture_screen" result={captureResult} />
+      );
+      assert.ok(htmlCapture.includes('Оптический захват визиографа (ПК)'));
+      assert.ok(htmlCapture.includes('Planmeca Romexis'));
+      assert.ok(htmlCapture.includes('1440x900'));
+      assert.ok(htmlCapture.includes('Открыть RVG'));
 
-    const filesResult = {
-      workstation_files: {
-        folderPath: 'C:/MedicalStudies/Romexis',
-        totalFound: 2,
-        files: [
-          { name: 'CT_36_3D.dcm', sizeBytes: 44040192 },
-          { name: 'RVG_36.png', sizeBytes: 2097152 },
-        ],
-      },
-    };
-    const htmlFiles = renderToString(
-      <CopilotResultCard name="search_workstation_files" result={filesResult} />
-    );
-    assert.ok(htmlFiles.includes('Снимки и КЛКТ на рабочей станции'));
-    assert.ok(htmlFiles.includes('CT_36_3D.dcm'));
-    assert.ok(htmlFiles.includes('Открыть папку томографа'));
+      const filesResult = {
+        workstation_files: {
+          folderPath: 'C:/MedicalStudies/Romexis',
+          totalFound: 2,
+          files: [
+            { name: 'CT_36_3D.dcm', sizeBytes: 44040192 },
+            { name: 'RVG_36.png', sizeBytes: 2097152 },
+          ],
+        },
+      };
+      const htmlFiles = renderToString(
+        <CopilotResultCard name="search_workstation_files" result={filesResult} />
+      );
+      assert.ok(htmlFiles.includes('Снимки и КЛКТ на рабочей станции'));
+      assert.ok(htmlFiles.includes('CT_36_3D.dcm'));
+      assert.ok(htmlFiles.includes('Открыть папку томографа'));
+    } finally {
+      useCopilotStore.setState((s) => ({
+        settings: { ...s.settings, runtimeMode: prevMode },
+      }));
+    }
   });
 
   it('renders CopilotCashboxInvoiceCard with exact kopeck billing and 54-FZ status', () => {

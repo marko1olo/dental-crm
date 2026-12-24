@@ -267,14 +267,19 @@ const DOMAIN_LEGACY_KEY_ALIASES: Readonly<Record<string, readonly string[]>> = {
 	leads: ["leads"],
 	catalog: ["catalog", "services"],
 	services: ["catalog", "services"],
+	pricelist: ["pricelist", "catalog", "services"],
 	settings: ["settings", "clinicSettings"],
 	clinicSettings: ["settings", "clinicSettings"],
 	staffSettings: ["staffSettings", "staff"],
 	staff: ["staffSettings", "staff"],
+	payroll: ["payroll", "staffSettings", "staff"],
+	tasks: ["tasks", "clinicalTasks", "dashboard"],
+	clinicalTasks: ["tasks", "clinicalTasks", "dashboard"],
 	analytics: ["analytics"],
 	dashboard: ["dashboard"],
 	"lab-exchange": ["lab-exchange", "lab"],
 	lab: ["lab-exchange", "lab"],
+	labOrders: ["labOrders", "lab-exchange", "lab"],
 };
 
 const DOMAIN_CANONICAL_CLINIC_KEYS: Readonly<Record<string, readonly string[]>> = {
@@ -301,14 +306,19 @@ const DOMAIN_CANONICAL_CLINIC_KEYS: Readonly<Record<string, readonly string[]>> 
 	leads: ["leads"],
 	catalog: ["catalog"],
 	services: ["catalog"],
+	pricelist: ["catalog"],
 	settings: ["settings"],
 	clinicSettings: ["settings"],
 	staffSettings: ["staffSettings"],
 	staff: ["staffSettings"],
+	payroll: ["payroll", "staffSettings"],
+	tasks: ["tasks", "dashboard"],
+	clinicalTasks: ["tasks", "dashboard"],
 	analytics: ["analytics"],
 	dashboard: ["dashboard"],
 	"lab-exchange": ["lab-exchange"],
 	lab: ["lab-exchange"],
+	labOrders: ["lab-exchange"],
 };
 
 export interface QueryInvalidationClientLike {

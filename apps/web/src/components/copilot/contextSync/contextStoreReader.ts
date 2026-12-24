@@ -1,4 +1,5 @@
 import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
+import { denteQueryClient } from "../../../lib/queryClient";
 import { useAppStore } from "../../../store/appStore";
 import { useActivePatientWorkspaceStore } from "../../../store/useActivePatientWorkspaceStore";
 import { usePatientStore } from "../../../store/patientStore";
@@ -27,6 +28,108 @@ export function enrichMessageWithUiContext(message: string, customCtx?: Partial<
 	if (trimmed.startsWith("[UI Context:")) return trimmed;
 	const header = formatCopilotUiContextHeader(customCtx ?? getCurrentCopilotUiContext());
 	return `${header}\n${trimmed}`;
+}
+
+interface CachedAppointmentLike {
+	readonly id?: string | null | undefined;
+	readonly startsAt?: string | null | undefined;
+	readonly startAt?: string | null | undefined;
+	readonly patientId?: string | null | undefined;
+	readonly patientName?: string | null | undefined;
+	readonly status?: string | null | undefined;
+}
+
+interface ClinicQueryCacheFallback {
+	readonly appointments: CachedAppointmentLike[];
+	readonly activeShiftId?: string | undefined;
+	readonly treatmentPlansCount?: number | undefined;
+	readonly openTasksCount?: number | undefined;
+}
+
+function extractRecordsArray(raw: unknown, nestedKeys: readonly string[]): Record<string, unknown>[] {
+	if (Array.isArray(raw)) {
+		return raw.filter(isPlainRecord);
+	}
+	if (!isPlainRecord(raw)) return [];
+	for (const key of nestedKeys) {
+		const candidate = raw[key];
+		if (Array.isArray(candidate)) {
+			return candidate.filter(isPlainRecord);
+		}
+	}
+	return [];
+}
+
+function readClinicQueryCacheFallback(): ClinicQueryCacheFallback {
+	const appointmentsById = new Map<string, CachedAppointmentLike>();
+	const appointmentsNoId: CachedAppointmentLike[] = [];
+	let activeShiftId: string | undefined;
+	let treatmentPlansCount: number | undefined;
+	let openTasksCount: number | undefined;
+
+	const queries = denteQueryClient.getQueriesData({ queryKey: ["clinic"] });
+	for (const [queryKey, data] of queries) {
+		if (!Array.isArray(queryKey) || data === undefined || data === null) continue;
+		const domain = typeof queryKey[2] === "string" ? queryKey[2] : "";
+		if (domain === "schedule") {
+			const items = extractRecordsArray(data, ["appointments", "items", "data"]);
+			for (const item of items) {
+				const startsAt =
+					readOptionalStringProp(item, "startsAt") ?? readOptionalStringProp(item, "startAt");
+				if (!startsAt) continue;
+				const appt: CachedAppointmentLike = {
+					id: readOptionalStringProp(item, "id"),
+					startsAt,
+					patientId: readOptionalStringProp(item, "patientId"),
+					patientName: readOptionalStringProp(item, "patientName"),
+					status: readOptionalStringProp(item, "status"),
+				};
+				if (appt.id) {
+					appointmentsById.set(appt.id, appt);
+				} else {
+					appointmentsNoId.push(appt);
+				}
+			}
+		} else if (domain === "billing" && queryKey[3] === "shift" && !activeShiftId) {
+			if (isPlainRecord(data)) {
+				const nestedShift = isPlainRecord(data.shift)
+					? data.shift
+					: isPlainRecord(data.activeShift)
+						? data.activeShift
+						: isPlainRecord(data.data)
+							? data.data
+							: data;
+				const shiftStatus = readOptionalStringProp(nestedShift, "status");
+				const id =
+					readOptionalStringProp(nestedShift, "id") ??
+					readOptionalStringProp(nestedShift, "shiftId");
+				if (id && shiftStatus !== "closed") {
+					activeShiftId = id;
+				}
+			}
+		} else if (domain === "treatmentPlans") {
+			const items = extractRecordsArray(data, ["treatmentPlans", "plans", "items", "data"]);
+			if (items.length > 0) {
+				treatmentPlansCount = Math.max(treatmentPlansCount ?? 0, items.length);
+			}
+		} else if (domain === "tasks" || domain === "clinicalTasks") {
+			const items = extractRecordsArray(data, ["tasks", "items", "data"]);
+			const openCount = items.filter((t) => {
+				const st = readOptionalStringProp(t, "status");
+				return st !== "done" && st !== "completed" && st !== "resolved" && st !== "dismissed";
+			}).length;
+			if (openCount > 0) {
+				openTasksCount = Math.max(openTasksCount ?? 0, openCount);
+			}
+		}
+	}
+
+	return {
+		appointments: [...appointmentsById.values(), ...appointmentsNoId],
+		...(activeShiftId ? { activeShiftId } : {}),
+		...(treatmentPlansCount !== undefined ? { treatmentPlansCount } : {}),
+		...(openTasksCount !== undefined ? { openTasksCount } : {}),
+	};
 }
 
 export function getCurrentCopilotUiContext(): CopilotUiContext {
@@ -77,7 +180,12 @@ export function getCurrentCopilotUiContext(): CopilotUiContext {
 	}
 
 	let todayScheduleSummary: string | undefined = undefined;
-	const appointments = appStore.dashboard?.appointments;
+	const rqFallback = readClinicQueryCacheFallback();
+	const legacyAppointments = appStore.dashboard?.appointments;
+	const appointments: readonly CachedAppointmentLike[] =
+		Array.isArray(legacyAppointments) && legacyAppointments.length > 0
+			? legacyAppointments
+			: rqFallback.appointments;
 	const patientsById = new Map<string, string>();
 	if (Array.isArray(appStore.dashboard?.patients)) {
 		for (const patient of appStore.dashboard.patients) {
@@ -86,10 +194,11 @@ export function getCurrentCopilotUiContext(): CopilotUiContext {
 			}
 		}
 	}
-	if (Array.isArray(appointments) && appointments.length > 0) {
-		const readApptStart = (appt: (typeof appointments)[number]): string | undefined => {
+	if (appointments.length > 0) {
+		const readApptStart = (appt: CachedAppointmentLike): string | undefined => {
 			if (!appt) return undefined;
 			if (typeof appt.startsAt === "string" && appt.startsAt) return appt.startsAt;
+			if (typeof appt.startAt === "string" && appt.startAt) return appt.startAt;
 			return isPlainRecord(appt) ? readOptionalStringProp(appt, "startAt") : undefined;
 		};
 		const todayItems = appointments.filter((appt) => {
@@ -104,9 +213,9 @@ export function getCurrentCopilotUiContext(): CopilotUiContext {
 				const startIso = readApptStart(appt) ?? "";
 				const hhmm = formatInClinicTz(startIso, clinicTimezone, "HH:mm");
 				const lookedUpName = appt.patientId ? patientsById.get(appt.patientId) : undefined;
-				const legacyApptName = isPlainRecord(appt)
-					? readOptionalStringProp(appt, "patientName")
-					: undefined;
+				const legacyApptName =
+					appt.patientName ||
+					(isPlainRecord(appt) ? readOptionalStringProp(appt, "patientName") : undefined);
 				const pLabel = lookedUpName || legacyApptName || (appt.patientId ? `#${appt.patientId.slice(0, 8)}` : "пациент");
 				return `${hhmm} ${pLabel} (${appt.status || "planned"})`;
 			});
@@ -170,7 +279,27 @@ export function getCurrentCopilotUiContext(): CopilotUiContext {
 		}
 	}
 
-	const activeSurfaceSnapshot = appStore.activeSurfaceSnapshot ?? undefined;
+	const baseSurfaceSnapshot = appStore.activeSurfaceSnapshot ?? undefined;
+	const activeSurfaceSnapshot =
+		baseSurfaceSnapshot || rqFallback.activeShiftId
+			? {
+					...(baseSurfaceSnapshot ?? {}),
+					...(rqFallback.activeShiftId && !baseSurfaceSnapshot?.activeShiftId
+						? { activeShiftId: rqFallback.activeShiftId }
+						: {}),
+				}
+			: undefined;
+
+	const additionalContext: Record<string, unknown> = {
+		...(activeVisitId ? { activeVisitId } : {}),
+		...(rqFallback.activeShiftId ? { activeShiftId: rqFallback.activeShiftId } : {}),
+		...(rqFallback.treatmentPlansCount !== undefined
+			? { treatmentPlansCount: rqFallback.treatmentPlansCount }
+			: {}),
+		...(rqFallback.openTasksCount !== undefined
+			? { openTasksCount: rqFallback.openTasksCount }
+			: {}),
+	};
 
 	return {
 		view: canonical.canonicalKey,
@@ -194,6 +323,6 @@ export function getCurrentCopilotUiContext(): CopilotUiContext {
 		diagnosesByTooth: Object.keys(diagnosesByTooth).length > 0 ? diagnosesByTooth : undefined,
 		clinicalEmkContext: clinical043Context,
 		clinical043Context,
-		...(activeVisitId ? { additionalContext: { activeVisitId } } : {}),
+		...(Object.keys(additionalContext).length > 0 ? { additionalContext } : {}),
 	};
 }

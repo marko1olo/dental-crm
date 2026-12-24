@@ -5,9 +5,10 @@
  */
 
 import React from "react";
-import { User, Cpu, Globe, HardDrive, Sparkles, ShieldAlert } from "lucide-react";
+import { User, Cpu, Globe, HardDrive, Sparkles, ShieldAlert, Minimize2 } from "lucide-react";
 import { useCopilotStore } from "../../../store/copilotStore";
 import { isNegativeAllergyStatement } from "../../../utils/somaticNorm";
+import { DenteButton } from "../../ui/index.js";
 
 export interface CopilotContextTelemetryBarProps {
 	patientName?: string | null;
@@ -16,6 +17,9 @@ export interface CopilotContextTelemetryBarProps {
 	activeDoctor?: string | null;
 	activeView?: string | null;
 	allergies?: string[] | null;
+	messageCount?: number | undefined;
+	isStreaming?: boolean | undefined;
+	onCompactContext?: (() => void) | undefined;
 	compact?: boolean;
 	className?: string | undefined;
 }
@@ -27,6 +31,9 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 	activeDoctor,
 	activeView,
 	allergies,
+	messageCount = 0,
+	isStreaming = false,
+	onCompactContext,
 	compact = false,
 	className,
 }) => {
@@ -41,9 +48,19 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 	const resolvedActiveTooth = propActiveTooth !== undefined ? propActiveTooth : telemetry.activeTooth;
 
 	const activeTokens = typeof telemetry.activeTokens === "number" ? telemetry.activeTokens : 0;
-	const maxTokens = telemetry.maxTokens || 128000;
-	const tokenRatio = Math.min(1, Math.max(0, activeTokens / maxTokens));
-	const tokenPercent = Math.round(tokenRatio * 100);
+	const maxTokens =
+		(typeof telemetry.workingContextBudgetTokens === "number" && telemetry.workingContextBudgetTokens > 0
+			? telemetry.workingContextBudgetTokens
+			: telemetry.maxTokens) || 128000;
+	const explicitFillPct =
+		typeof telemetry.contextFillPct === "number" && Number.isFinite(telemetry.contextFillPct)
+			? Math.min(100, Math.max(0, Math.round(telemetry.contextFillPct)))
+			: undefined;
+	const tokenRatio =
+		explicitFillPct !== undefined
+			? explicitFillPct / 100
+			: Math.min(1, Math.max(0, activeTokens / maxTokens));
+	const tokenPercent = explicitFillPct !== undefined ? explicitFillPct : Math.round(tokenRatio * 100);
 	const cachedTokens =
 		typeof telemetry.cachedTokens === "number" && Number.isFinite(telemetry.cachedTokens) && telemetry.cachedTokens > 0
 			? telemetry.cachedTokens
@@ -56,10 +73,12 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 		cachedTokens > 0 && cacheDenominator > 0
 			? Math.min(100, Math.round((cachedTokens / cacheDenominator) * 100))
 			: 0;
+	const showCompactMeter = tokenPercent > 0 || activeTokens > 0 || cachedRatio > 0 || messageCount >= 4;
+	const canShowCompactAction = Boolean(onCompactContext) && (tokenPercent >= 50 || messageCount >= 4);
 	const contextTooltip =
 		cachedRatio > 0
-			? `Объём диалога: ${activeTokens.toLocaleString("ru-RU")} из ${maxTokens.toLocaleString("ru-RU")} · Кэш контекста: ${cachedRatio}%`
-			: `Объём диалога: ${activeTokens.toLocaleString("ru-RU")} из ${maxTokens.toLocaleString("ru-RU")}`;
+			? `Заполнение контекста: ${tokenPercent}% (${activeTokens.toLocaleString("ru-RU")} из ${maxTokens.toLocaleString("ru-RU")}) · Повторно из кэша: ${cachedRatio}%`
+			: `Заполнение контекста: ${tokenPercent}% (${activeTokens.toLocaleString("ru-RU")} из ${maxTokens.toLocaleString("ru-RU")})`;
 
 	const isLocal =
 		settings.runtimeMode === "desktop_native" ||
@@ -148,16 +167,69 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 					</div>
 				</>
 			)}
+			{compact && showCompactMeter && (
+				<div
+					className="flex items-center gap-1.5 ml-auto shrink-0 flex-wrap"
+					data-testid="copilot-compact-context-meter"
+				>
+					{(tokenPercent > 0 || activeTokens > 0) && (
+						<div
+							className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[var(--paper)] border border-[var(--line)] text-xs shrink-0"
+							title={contextTooltip}
+							data-testid="copilot-context-fill-pill"
+						>
+							<div className="w-10 h-1.5 rounded-full bg-[var(--line)] overflow-hidden flex shrink-0">
+								<div
+									className="h-full rounded-full transition-all duration-300"
+									style={{ width: `${tokenPercent}%`, backgroundColor: progressColor }}
+								/>
+							</div>
+							<span className="font-mono tabular-nums text-[11px] font-medium text-[var(--ink)]">
+								{`${tokenPercent}%`}
+							</span>
+						</div>
+					)}
+					{cachedRatio > 0 && (
+						<span
+							className="px-1.5 py-0.5 rounded text-[11px] font-medium bg-[var(--success-soft)] text-[var(--success)] border border-[var(--success)]/25 font-mono tabular-nums shrink-0"
+							title={`Повторно использовано из кэша: ${cachedRatio}%`}
+							data-testid="copilot-cache-efficiency-badge"
+						>
+							{`Кэш ${cachedRatio}%`}
+						</span>
+					)}
+					{canShowCompactAction && (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={() => {
+								if (!isStreaming) onCompactContext?.();
+							}}
+							aria-busy={isStreaming || undefined}
+							className="h-7 px-2.5 max-md:min-h-[44px] max-md:px-3 rounded-lg text-xs shrink-0"
+							leftIcon={<Minimize2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+							data-testid="copilot-compact-context-btn"
+							title="Сжать историю диалога и освободить место для новых шагов"
+						>
+							Сжать контекст
+						</DenteButton>
+					)}
+				</div>
+			)}
 			{!compact && (
 				<>
 					<span className="text-[var(--line)] shrink-0 select-none">•</span>
 					<div
 						className="flex items-center gap-2 px-2 py-0.5 rounded-md bg-[var(--paper)] border border-[var(--line)] text-xs shrink-0"
 						title={contextTooltip}
+						data-testid="copilot-context-fill-pill"
 					>
 						<Cpu size={11} className="text-[var(--muted)] shrink-0" />
 						<span className="font-mono text-xs text-[var(--ink)]">
-							{activeTokens === 0 ? "0 / 128k" : `${activeTokens.toLocaleString("ru-RU")} / ${maxTokens.toLocaleString("ru-RU")} (${tokenPercent}%)`}
+							{activeTokens === 0 && explicitFillPct === undefined
+								? "0 / 128k"
+								: `${activeTokens.toLocaleString("ru-RU")} / ${maxTokens.toLocaleString("ru-RU")} (${tokenPercent}%)`}
 						</span>
 						<div className="w-12 h-1.5 rounded-full bg-[var(--line)] overflow-hidden flex shrink-0">
 							<div className="h-full rounded-full transition-all duration-300" style={{ width: `${tokenPercent}%`, backgroundColor: progressColor }} />
@@ -186,6 +258,22 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 							<span className="px-1.5 py-0.5 rounded text-xs font-semibold bg-[var(--warn-soft)] text-[var(--warn)] border border-[var(--warn)]/30 shrink-0" data-testid="marker-pruning">
 								Сжатие контекста
 							</span>
+						)}
+						{canShowCompactAction && (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={() => {
+									if (!isStreaming) onCompactContext?.();
+								}}
+								aria-busy={isStreaming || undefined}
+								className="h-7 px-2.5 max-md:min-h-[44px] max-md:px-3 rounded-lg text-xs shrink-0"
+								leftIcon={<Minimize2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+								data-testid="copilot-compact-context-btn"
+							>
+								Сжать контекст
+							</DenteButton>
 						)}
 					</div>
 					<div

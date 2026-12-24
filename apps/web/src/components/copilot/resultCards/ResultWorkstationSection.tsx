@@ -11,20 +11,40 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { useCopilotStore } from "../../../store/copilotStore";
+import { isPlainRecord } from "../../../utils/typeGuards";
 import { DenteButton } from "../../ui/index.js";
 
 type Obj = Record<string, unknown>;
 
+function renderDesktopOnlyBadge(): React.ReactNode {
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-xs font-medium text-[var(--muted)] shrink-0"
+      data-testid="workstation-desktop-only-badge"
+    >
+      <Monitor size={13} className="shrink-0" aria-hidden="true" />
+      <span>Выполнено на рабочем ПК</span>
+    </span>
+  );
+}
+
 export function renderWorkstationSection(
   tool: string,
   obj: Obj,
-  result: unknown,
+  _result: unknown,
+  runtimeModeOverride?: string,
 ): React.ReactNode | null {
+  const effectiveRuntimeMode =
+    runtimeModeOverride ?? useCopilotStore.getState().settings.runtimeMode;
+  const isDesktopNative = effectiveRuntimeMode === "desktop_native";
   const isWorkstation =
     tool.includes('workstation') ||
     tool.includes('capture') ||
     tool.includes('screen') ||
     tool.includes('dropzone') ||
+    tool.includes('study') ||
+    tool.includes('desktop_') ||
     tool.includes('mcp') ||
     tool.includes('hardware') ||
     tool.includes('romexis') ||
@@ -32,7 +52,8 @@ export function renderWorkstationSection(
     obj.screen_capture !== undefined ||
     obj.workstation_files !== undefined ||
     obj.workstation_app !== undefined ||
-    obj.fiscal_device !== undefined;
+    obj.fiscal_device !== undefined ||
+    Array.isArray(obj.files);
 
   if (!isWorkstation) return null;
 
@@ -43,9 +64,7 @@ export function renderWorkstationSection(
     obj.screen_capture !== undefined ||
     typeof obj.screenshotPath === 'string'
   ) {
-    const rawCapture = (obj.screen_capture && typeof obj.screen_capture === 'object'
-      ? obj.screen_capture
-      : obj) as Obj;
+    const rawCapture: Obj = isPlainRecord(obj.screen_capture) ? obj.screen_capture : obj;
 
     const appName = String(rawCapture.appName || rawCapture.targetApp || 'Planmeca Romexis (Визиограф)');
     const dimensions = String(rawCapture.dimensions || `${rawCapture.width || 1440}x${rawCapture.height || 900}`);
@@ -92,21 +111,25 @@ export function renderWorkstationSection(
           </div>
         </div>
 
-        <div className="flex items-center justify-between pt-1">
+        <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
           <span className="text-xs text-[var(--muted)]">{statusText}</span>
-          <DenteButton
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              if (typeof window !== 'undefined') {
-                emitClinicEvent("clinical:open-radiology-viewer", { filePath });
-              }
-            }}
-            leftIcon={<ExternalLink size={13} />}
-          >
-            Открыть RVG
-          </DenteButton>
+          {isDesktopNative ? (
+            <DenteButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                if (typeof window !== 'undefined') {
+                  emitClinicEvent("clinical:open-radiology-viewer", { filePath });
+                }
+              }}
+              leftIcon={<ExternalLink size={13} />}
+            >
+              Открыть RVG
+            </DenteButton>
+          ) : (
+            renderDesktopOnlyBadge()
+          )}
         </div>
       </div>
     );
@@ -120,10 +143,10 @@ export function renderWorkstationSection(
     obj.workstation_files !== undefined ||
     Array.isArray(obj.files)
   ) {
-    const rawFiles = (obj.workstation_files && typeof obj.workstation_files === 'object'
-      ? obj.workstation_files
-      : obj) as Obj;
-    const filesList = Array.isArray(rawFiles.files) ? (rawFiles.files as Obj[]) : [];
+    const rawFiles: Obj = isPlainRecord(obj.workstation_files) ? obj.workstation_files : obj;
+    const filesList: Obj[] = Array.isArray(rawFiles.files)
+      ? rawFiles.files.filter(isPlainRecord)
+      : [];
     const folderPath = String(rawFiles.folderPath || rawFiles.root || 'C:\\MedicalStudies\\Patients');
     const totalFound = filesList.length || Number(rawFiles.totalFound || rawFiles.filesCount || 0);
 
@@ -170,19 +193,23 @@ export function renderWorkstationSection(
         )}
 
         <div className="flex items-center justify-end pt-1">
-          <DenteButton
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              if (typeof window !== 'undefined') {
-                emitClinicEvent("clinical:open-dropzone-folder", { folderPath });
-              }
-            }}
-            leftIcon={<FolderOpen size={13} />}
-          >
-            Открыть папку томографа
-          </DenteButton>
+          {isDesktopNative ? (
+            <DenteButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                if (typeof window !== 'undefined') {
+                  emitClinicEvent("clinical:open-dropzone-folder", { folderPath });
+                }
+              }}
+              leftIcon={<FolderOpen size={13} />}
+            >
+              Открыть папку томографа
+            </DenteButton>
+          ) : (
+            renderDesktopOnlyBadge()
+          )}
         </div>
       </div>
     );
@@ -195,9 +222,7 @@ export function renderWorkstationSection(
     obj.workstation_app !== undefined ||
     (typeof obj.appName === 'string' && obj.pid !== undefined)
   ) {
-    const rawApp = (obj.workstation_app && typeof obj.workstation_app === 'object'
-      ? obj.workstation_app
-      : obj) as Obj;
+    const rawApp: Obj = isPlainRecord(obj.workstation_app) ? obj.workstation_app : obj;
     const appName = String(rawApp.appName || rawApp.app || 'Медицинское ПО томографа');
     const pid = rawApp.pid ? `PID: ${rawApp.pid}` : 'Активно в ОС';
     const status = String(rawApp.status || 'Запущено на рабочем месте врача');
@@ -232,9 +257,7 @@ export function renderWorkstationSection(
     tool.includes('mcp') ||
     obj.fiscal_device !== undefined
   ) {
-    const rawDev = (obj.fiscal_device && typeof obj.fiscal_device === 'object'
-      ? obj.fiscal_device
-      : obj) as Obj;
+    const rawDev: Obj = isPlainRecord(obj.fiscal_device) ? obj.fiscal_device : obj;
     const deviceName = String(rawDev.device || rawDev.name || 'Фискальный регистратор (Атол)');
     const port = String(rawDev.port || 'COM3 / USB');
     const state = String(rawDev.status || 'Готов к печати кассовых чеков');

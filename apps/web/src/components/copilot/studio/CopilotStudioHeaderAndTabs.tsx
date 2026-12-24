@@ -17,9 +17,10 @@ import {
 } from "lucide-react";
 import { CopilotContextTelemetryBar } from "../telemetry/CopilotContextTelemetryBar";
 import type { CopilotStudioTab, StudioContextSnapshot } from "./copilotStudioHelpers";
-import type {
-  CopilotInteractionMode,
-  CopilotRuntimeEnvironment,
+import {
+  useCopilotStore,
+  type CopilotInteractionMode,
+  type CopilotRuntimeEnvironment,
 } from "../../../store/copilotStore";
 import { DenteButton, DenteSegmented, type DenteSegmentedOption } from "../../ui/index.js";
 
@@ -31,6 +32,9 @@ export interface CopilotStudioHeaderAndTabsProps {
   interactionMode?: CopilotInteractionMode | undefined;
   onInteractionModeChange?: ((mode: CopilotInteractionMode) => void) | undefined;
   runtimeMode?: CopilotRuntimeEnvironment | undefined;
+  messageCount?: number | undefined;
+  isStreaming?: boolean | undefined;
+  onCompactContext?: (() => void) | undefined;
   onOpenHistory: () => void;
   onOpenSettings: () => void;
   onCollapseToHud: () => void;
@@ -74,11 +78,43 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
   interactionMode = "agent",
   onInteractionModeChange,
   runtimeMode: _runtimeMode = "web_browser",
+  messageCount = 0,
+  isStreaming = false,
+  onCompactContext,
   onOpenHistory,
   onOpenSettings,
   onCollapseToHud,
   onClose,
 }) => {
+  const telemetry = useCopilotStore((s) => s.telemetry);
+  const mobileMaxTokens =
+    (typeof telemetry.workingContextBudgetTokens === "number" && telemetry.workingContextBudgetTokens > 0
+      ? telemetry.workingContextBudgetTokens
+      : telemetry.maxTokens) || 128000;
+  const mobileFillPct =
+    typeof telemetry.contextFillPct === "number" && Number.isFinite(telemetry.contextFillPct)
+      ? Math.min(100, Math.max(0, Math.round(telemetry.contextFillPct)))
+      : Math.min(100, Math.max(0, Math.round(((telemetry.activeTokens || 0) / mobileMaxTokens) * 100)));
+  const mobileCachedTokens =
+    typeof telemetry.cachedTokens === "number" && telemetry.cachedTokens > 0 ? telemetry.cachedTokens : 0;
+  const mobileCacheDenom =
+    typeof telemetry.promptTokens === "number" && telemetry.promptTokens > 0
+      ? telemetry.promptTokens
+      : telemetry.activeTokens || 0;
+  const mobileCachedPct =
+    mobileCachedTokens > 0 && mobileCacheDenom > 0
+      ? Math.min(100, Math.round((mobileCachedTokens / mobileCacheDenom) * 100))
+      : 0;
+  const showMobileCompactStrip =
+    mobileFillPct >= 50 || messageCount >= 4 || mobileFillPct > 0 || mobileCachedPct > 0;
+  const canShowMobileCompactBtn =
+    Boolean(onCompactContext) && (mobileFillPct >= 50 || messageCount >= 4);
+  const mobileBarColor =
+    mobileFillPct >= 85
+      ? "var(--danger, #e11d48)"
+      : mobileFillPct >= 70
+        ? "var(--warn, #d97706)"
+        : "var(--primary, #0f766e)";
   const tabOptions: DenteSegmentedOption<CopilotStudioTab>[] = TAB_ITEMS.map((tab) => ({
     value: tab.id,
     label: tab.short,
@@ -227,11 +263,58 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
             activeDoctor={ctxSnapshot.activeDoctor}
             activeView={ctxSnapshot.activeViewLabel}
             allergies={ctxSnapshot.allergies ?? null}
+            messageCount={messageCount}
+            isStreaming={isStreaming}
+            onCompactContext={onCompactContext}
             compact
             className="hidden md:flex"
           />
 
-          <div className="copilot-tabs-segmented-wrapper px-2.5 sm:px-4 py-0 sm:py-2 border-b border-[var(--line)] bg-[var(--paper)] shrink-0 flex items-center gap-2.5">
+          {showMobileCompactStrip && (
+            <div
+              className="md:hidden px-2.5 py-1.5 border-b border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between gap-2 text-xs shrink-0"
+              data-testid="copilot-mobile-context-strip"
+            >
+              <div className="flex items-center gap-1.5 min-w-0">
+                {mobileFillPct > 0 && (
+                  <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[var(--paper)] border border-[var(--line)] shrink-0">
+                    <div className="w-10 h-1.5 rounded-full bg-[var(--line)] overflow-hidden flex shrink-0">
+                      <div
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{ width: `${mobileFillPct}%`, backgroundColor: mobileBarColor }}
+                      />
+                    </div>
+                    <span className="font-mono tabular-nums text-[11px] font-medium text-[var(--ink)]">
+                      {`${mobileFillPct}%`}
+                    </span>
+                  </div>
+                )}
+                {mobileCachedPct > 0 && (
+                  <span className="px-1.5 py-0.5 rounded text-[11px] font-medium bg-[var(--success-soft)] text-[var(--success)] border border-[var(--success)]/25 font-mono tabular-nums shrink-0">
+                    {`Кэш ${mobileCachedPct}%`}
+                  </span>
+                )}
+              </div>
+              {canShowMobileCompactBtn && (
+                <DenteButton
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    if (!isStreaming) onCompactContext?.();
+                  }}
+                  aria-busy={isStreaming || undefined}
+                  className="min-h-[44px] px-3 rounded-xl text-xs shrink-0"
+                  leftIcon={<Minimize2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+                  data-testid="copilot-mobile-compact-context-btn"
+                >
+                  Сжать контекст
+                </DenteButton>
+              )}
+            </div>
+          )}
+
+          <div className="copilot-tabs-segmented-wrapper px-2.5 sm:px-4 py-1.5 sm:py-2 border-b border-[var(--line)] bg-[var(--paper)] shrink-0 flex items-center gap-2.5">
             <div className="flex-1 min-w-0">
               <DenteSegmented
                 options={tabOptions}
@@ -239,7 +322,7 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
                 onChange={setActiveTab}
                 fullWidth
                 ariaLabel="Вкладки кабинета ассистента ДЕНТА"
-                className="copilot-tabs-segmented"
+                className="copilot-tabs-segmented p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line-strong,var(--line))]"
               />
             </div>
             {onInteractionModeChange && (
@@ -249,7 +332,7 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
                   value={interactionMode}
                   onChange={onInteractionModeChange}
                   ariaLabel="Режим работы ассистента"
-                  className="copilot-mode-segmented"
+                  className="copilot-mode-segmented p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line-strong,var(--line))]"
                 />
               </div>
             )}

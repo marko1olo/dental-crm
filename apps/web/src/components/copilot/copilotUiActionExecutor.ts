@@ -224,14 +224,40 @@ function executeNavigateCrmUiAction(
 		emittedEvents.push("odontogram:select-tooth");
 	}
 
-	if (rawTargetView && isAppView(rawTargetView)) {
+	const normalizeSettingsSubTab = (raw: string | undefined): string | undefined => {
+		if (!raw) return undefined;
+		const lower = raw.trim().toLowerCase();
+		if (lower === "general") return "clinic";
+		if (lower === "pricing") return "prices";
+		return raw.trim();
+	};
+
+	if (rawTargetView === "pricelist") {
+		navigatedView = "pricelist";
+		appStore.setCurrentView("settings");
+		appStore.setSettingsTab("prices");
+		navigateClinicHash({
+			view: "settings",
+			subTab: "prices",
+			...(patientId ? { patientId } : {}),
+			...(scheduleDate ? { date: scheduleDate } : {}),
+		});
+		emitClinicEvent("workspace:navigate", {
+			view: "pricelist",
+			subTab: "prices",
+			...(patientId ? { entityId: patientId } : {}),
+		});
+		emittedEvents.push("workspace:navigate");
+	} else if (rawTargetView && isAppView(rawTargetView)) {
 		navigatedView = rawTargetView;
 		appStore.setCurrentView(rawTargetView);
-		if (rawTargetView === "settings" && subTab) {
-			appStore.setSettingsTab(subTab);
+		const normalizedSubTab =
+			rawTargetView === "settings" ? normalizeSettingsSubTab(subTab) : subTab;
+		if (rawTargetView === "settings" && normalizedSubTab) {
+			appStore.setSettingsTab(normalizedSubTab);
 		}
 		const effectiveSubTab =
-			subTab ??
+			normalizedSubTab ??
 			(rawTargetView === "marketing"
 				? "marketing_view"
 				: rawTargetView === "scanner"
@@ -274,8 +300,7 @@ function executeNavigateCrmUiAction(
 					kind: "cashbox",
 					...(resolvedSurfacePatientId ? { patientId: resolvedSurfacePatientId } : {}),
 				});
-				emitClinicEvent("cashbox:open", { patientId: resolvedSurfacePatientId });
-				emittedEvents.push("studio:open:cashbox", "cashbox:open");
+				emittedEvents.push("studio:open:cashbox");
 				break;
 			case "cbct_viewer":
 			case "radiology_viewer":
@@ -345,6 +370,171 @@ function executeNavigateCrmUiAction(
 					},
 				});
 				emittedEvents.push("studio:open:lab_order");
+				break;
+			case "clinical_tasks":
+				useModalOrchestratorStore.getState().open({
+					kind: "clinical_tasks",
+					...(resolvedSurfacePatientId ? { patientId: resolvedSurfacePatientId } : {}),
+				});
+				emittedEvents.push("studio:open:clinical_tasks");
+				break;
+			case "treatment_plan_presenter":
+				useModalOrchestratorStore.getState().open({
+					kind: "treatment_plan_presenter",
+					...(resolvedSurfacePatientId ? { patientId: resolvedSurfacePatientId } : {}),
+				});
+				emittedEvents.push("studio:open:treatment_plan_presenter");
+				break;
+			case "emr_record":
+				navigateToStudio({
+					kind: "emr_record",
+					...(resolvedSurfacePatientId ? { patientId: resolvedSurfacePatientId } : {}),
+					...(initialTab ? { initialTab } : {}),
+				});
+				emittedEvents.push("studio:open:emr_record");
+				break;
+			case "odontogram_fullscreen":
+				navigateToStudio({
+					kind: "odontogram_fullscreen",
+					...(resolvedSurfacePatientId ? { patientId: resolvedSurfacePatientId } : {}),
+					...(toothNumber !== undefined ? { toothFdi: toothNumber } : {}),
+				});
+				emittedEvents.push("studio:open:odontogram_fullscreen");
+				break;
+			case "shift_close":
+				navigateToStudio({ kind: "shift_close" });
+				emittedEvents.push("studio:open:shift_close");
+				break;
+			case "doctor_payroll":
+				navigateToStudio({ kind: "doctor_payroll" });
+				emittedEvents.push("studio:open:doctor_payroll");
+				break;
+			case "perio":
+				navigateToStudio({
+					kind: "perio",
+					...(resolvedSurfacePatientId ? { patientId: resolvedSurfacePatientId } : {}),
+				});
+				emittedEvents.push("studio:open:perio");
+				break;
+			case "endo":
+				navigateToStudio({
+					kind: "endo",
+					...(resolvedSurfacePatientId ? { patientId: resolvedSurfacePatientId } : {}),
+					...(toothNumber !== undefined ? { toothFdi: toothNumber } : {}),
+				});
+				emittedEvents.push("studio:open:endo");
+				break;
+			case "surgery": {
+				const surgeryTab = initialTab === "protocol" || initialTab === "passport" ? initialTab : undefined;
+				navigateToStudio({
+					kind: "surgery",
+					...(resolvedSurfacePatientId ? { patientId: resolvedSurfacePatientId } : {}),
+					...(toothNumber !== undefined ? { toothFdi: toothNumber } : {}),
+					...(surgeryTab ? { initialTab: surgeryTab } : {}),
+				});
+				emittedEvents.push("studio:open:surgery");
+				break;
+			}
+			case "orthopedics":
+				navigateToStudio({
+					kind: "orthopedics",
+					...(resolvedSurfacePatientId ? { patientId: resolvedSurfacePatientId } : {}),
+					...(toothNumber !== undefined ? { toothFdi: toothNumber } : {}),
+				});
+				emittedEvents.push("studio:open:orthopedics");
+				break;
+			case "orthodontics": {
+				let orthoTab:
+					| "brackets"
+					| "aligners"
+					| "ipr_tad"
+					| "remote_inbox"
+					| "photo_trg"
+					| "timelapse"
+					| "stages_retention"
+					| "biometrics"
+					| "diary"
+					| undefined;
+				switch (initialTab) {
+					case "brackets":
+					case "aligners":
+					case "ipr_tad":
+					case "remote_inbox":
+					case "photo_trg":
+					case "timelapse":
+					case "stages_retention":
+					case "biometrics":
+					case "diary":
+						orthoTab = initialTab;
+						break;
+					default:
+						orthoTab = undefined;
+						break;
+				}
+				navigateToStudio({
+					kind: "orthodontics",
+					...(resolvedSurfacePatientId ? { patientId: resolvedSurfacePatientId } : {}),
+					...(orthoTab ? { initialTab: orthoTab } : {}),
+				});
+				emittedEvents.push("studio:open:orthodontics");
+				break;
+			}
+			case "pediatric": {
+				const pedMode = initialTab === "dentition" || initialTab === "diploma" ? initialTab : undefined;
+				navigateToStudio({
+					kind: "pediatric",
+					...(resolvedSurfacePatientId ? { patientId: resolvedSurfacePatientId } : {}),
+					...(pedMode ? { mode: pedMode } : {}),
+				});
+				emittedEvents.push("studio:open:pediatric");
+				break;
+			}
+			case "recalls":
+				navigateToStudio({
+					kind: "recalls",
+					...(resolvedSurfacePatientId ? { patientId: resolvedSurfacePatientId } : {}),
+				});
+				emittedEvents.push("studio:open:recalls");
+				break;
+			case "warranty":
+				navigateToStudio({
+					kind: "warranty",
+					...(resolvedSurfacePatientId ? { patientId: resolvedSurfacePatientId } : {}),
+				});
+				emittedEvents.push("studio:open:warranty");
+				break;
+			case "dms":
+				navigateToStudio({
+					kind: "dms",
+					...(resolvedSurfacePatientId ? { patientId: resolvedSurfacePatientId } : {}),
+				});
+				emittedEvents.push("studio:open:dms");
+				break;
+			case "loyalty":
+				navigateToStudio({
+					kind: "loyalty",
+					...(resolvedSurfacePatientId ? { patientId: resolvedSurfacePatientId } : {}),
+				});
+				emittedEvents.push("studio:open:loyalty");
+				break;
+			case "photo_protocol": {
+				const photoMode =
+					initialTab === "grid" || initialTab === "qr" || initialTab === "dsd" ? initialTab : undefined;
+				navigateToStudio({
+					kind: "photo_protocol",
+					...(resolvedSurfacePatientId ? { patientId: resolvedSurfacePatientId } : {}),
+					...(photoMode ? { mode: photoMode } : {}),
+				});
+				emittedEvents.push("studio:open:photo_protocol");
+				break;
+			}
+			case "rvg_capture":
+				navigateToStudio({
+					kind: "rvg_capture",
+					...(resolvedSurfacePatientId ? { patientId: resolvedSurfacePatientId } : {}),
+					...(toothNumber !== undefined ? { toothFdi: toothNumber } : {}),
+				});
+				emittedEvents.push("studio:open:rvg_capture");
 				break;
 			default:
 				break;
@@ -477,7 +667,7 @@ export function executeCopilotToolSideEffects(
 		} else if (toolName === "create_clinic_follow_up_task") {
 			emitClinicEvent("soft-refresh", { source: "copilot_task", patientId: activePatientId });
 			emittedEvents.push("soft-refresh");
-			invalidateKeys(["patients"], invalidatedKeys);
+			invalidateKeys(["patients", "tasks", "dashboard"], invalidatedKeys);
 		} else if (toolName === "configure_clinic_setup" || toolName === "import_clinic_data_file") {
 			emitClinicEvent("soft-refresh", { source: toolName });
 			emittedEvents.push("soft-refresh");
@@ -547,19 +737,27 @@ export function executeCopilotToolSideEffects(
 					invalidateKeys(["patients"], invalidatedKeys);
 					if (crmPatientId) invalidatePatientScopedKeys(crmPatientId, invalidatedKeys);
 				} else if (domain === "emk") {
+					const mergedArgs: Record<string, unknown> = { ...nestedArgs, ...(resultRec ?? {}) };
+					syncVisitStoreWithAction(action || "emk_diary", mergedArgs);
 					emitClinicEvent("visit:updated", { patientId: crmPatientId });
 					emitClinicEvent("emk:updated", { patientId: crmPatientId });
 					emittedEvents.push("visit:updated", "emk:updated");
 					invalidateKeys(["visits", "patients"], invalidatedKeys);
 					if (crmPatientId) invalidatePatientScopedKeys(crmPatientId, invalidatedKeys);
 				} else if (domain === "odontogram") {
+					const mergedArgs: Record<string, unknown> = { ...nestedArgs, ...(resultRec ?? {}) };
+					syncVisitStoreWithAction(action || "update_tooth_status", mergedArgs);
 					const tooth = readOptionalToothNumber(
-						nestedArgs.toothNumber ?? nestedArgs.tooth ?? resultRec?.toothNumber,
+						mergedArgs.toothNumber ?? mergedArgs.tooth ?? resultRec?.toothNumber,
 					);
 					const status =
-						readOptionalStringProp(nestedArgs, "state") ??
-						readOptionalStringProp(nestedArgs, "status") ??
-						(resultRec ? readOptionalStringProp(resultRec, "newState") : undefined);
+						readOptionalStringProp(mergedArgs, "newState") ??
+						readOptionalStringProp(mergedArgs, "state") ??
+						readOptionalStringProp(mergedArgs, "status");
+					if (tooth !== undefined) {
+						useAppStore.getState().setActiveTooth(tooth);
+						useVisitStore.getState().setActiveToothNumber(tooth);
+					}
 					emitClinicEvent("odontogram:update", {
 						patientId: crmPatientId,
 						...(tooth !== undefined ? { toothNumber: tooth } : {}),
@@ -611,7 +809,7 @@ export function executeCopilotToolSideEffects(
 				} else if (domain === "comms") {
 					emitClinicEvent("soft-refresh", { source: `crm_call:comms:${action}` });
 					emittedEvents.push("soft-refresh");
-					invalidateKeys(["communications"], invalidatedKeys);
+					invalidateKeys(["communications", "tasks", "dashboard"], invalidatedKeys);
 				} else if (domain === "leads") {
 					emitClinicEvent("schedule:refresh", { patientId: crmPatientId });
 					emitClinicEvent("soft-refresh", { source: `crm_call:leads:${action}` });

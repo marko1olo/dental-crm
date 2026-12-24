@@ -7,6 +7,7 @@ import {
 	denteClinicalReadHeaders,
 } from "../../../lib/denteRequestHeaders";
 import { denteQueryClient } from "../../../lib/queryClient";
+import { invalidateClinicDomainQueries } from "../../../lib/query/clinicQueryKeys";
 import { useVisitStore } from "../../../store/visitStore";
 import { useAppStore } from "../../../store/appStore";
 import { useCopilotStore } from "../../../store/copilotStore";
@@ -196,18 +197,25 @@ export async function executeCopilotConfirmationWithResult({
 		const payload = toPlainRecord(json.data) ?? json;
 		const ok = res.ok && json.ok !== false && payload.ok !== false;
 		if (ok) {
-			// Reactive cache invalidation via canonical denteQueryClient (Мандат 8d/8zq)
-			void denteQueryClient.invalidateQueries({ queryKey: ["visits"] });
-			void denteQueryClient.invalidateQueries({ queryKey: ["appointments"] });
-			void denteQueryClient.invalidateQueries({ queryKey: ["patients"] });
-			if (patientId) {
-				void denteQueryClient.invalidateQueries({ queryKey: ["patient", patientId] });
-				void denteQueryClient.invalidateQueries({ queryKey: ["odontogram", patientId] });
-				void denteQueryClient.invalidateQueries({ queryKey: ["treatment-plans", patientId] });
-				void denteQueryClient.invalidateQueries({ queryKey: ["clinicalNotes", patientId] });
-			}
-			void denteQueryClient.invalidateQueries({ queryKey: ["invoices"] });
-			void denteQueryClient.invalidateQueries({ queryKey: ["warehouse"] });
+			// Reactive cache invalidation via canonical clinicQueryKeys (Мандат 8d/8zq, RT-R2-06)
+			invalidateClinicDomainQueries(
+				denteQueryClient,
+				[
+					"visits",
+					"appointments",
+					"patients",
+					"odontogram",
+					"treatment-plans",
+					"clinicalNotes",
+					"invoices",
+					"warehouse",
+					"tasks",
+					"labOrders",
+					"pricelist",
+					"payroll",
+				],
+				patientId,
+			);
 
 			const resultPayload = payload.result ?? json.result ?? payload;
 			const undoBatchId =
@@ -284,6 +292,53 @@ function buildByokSettingsPayload(settings: ReturnType<typeof useCopilotStore.ge
 	};
 }
 
+function buildAgentPreferencesPayload(
+	copilotState: ReturnType<typeof useCopilotStore.getState>,
+	uiContext: ReturnType<typeof getCurrentCopilotUiContext>,
+	resolvedTooth: number | undefined,
+) {
+	const settings = copilotState.settings;
+	const currentTrust = settings.trustLevel;
+	const normalizedTrust: "confirm_all" | "balanced" | "autonomous" =
+		currentTrust === "confirm_all"
+			? "confirm_all"
+			: currentTrust === "autonomous"
+				? "autonomous"
+				: "balanced";
+	return {
+		...(resolvedTooth !== undefined ? { activeTooth: resolvedTooth } : {}),
+		...(uiContext.allergies && uiContext.allergies.length > 0
+			? { patientAllergies: [...uiContext.allergies] }
+			: {}),
+		...(settings.customDoctorInstructions
+			? { customInstructions: settings.customDoctorInstructions }
+			: {}),
+		...(copilotState.memoryFacts.length > 0
+			? { memoryFacts: copilotState.memoryFacts.map((m) => m.fact) }
+			: {}),
+		...(settings.clinicalSpecialization
+			? { doctorSpecialization: settings.clinicalSpecialization }
+			: {}),
+		...(settings.granularPermissions
+			? { granularPermissions: settings.granularPermissions }
+			: {}),
+		...(settings.temperature !== undefined
+			? { temperature: settings.temperature }
+			: {}),
+		...(settings.contextLimitTokens !== undefined
+			? { contextLimitTokens: settings.contextLimitTokens }
+			: {}),
+		...(settings.showTypingAnimation !== undefined
+			? { showTypingAnimation: settings.showTypingAnimation }
+			: {}),
+		...(settings.localDropzonePath
+			? { localDropzonePath: settings.localDropzonePath }
+			: {}),
+		...buildByokSettingsPayload(settings),
+		trustLevel: normalizedTrust,
+	};
+}
+
 export function useCopilotActions({
 	apiBaseUrl,
 	busy,
@@ -324,13 +379,6 @@ export function useCopilotActions({
 			const resolvedPatientId = toCleanUuid(uiContext.patientId ?? appState.activePatientId);
 			const resolvedVisitId = toCleanUuid(uiContext.activeVisitId ?? appState.dashboard?.activeVisit?.id);
 			const resolvedTooth = toCleanToothNumber(uiContext.activeTooth ?? appState.activeTooth);
-			const currentTrust = settings.trustLevel;
-			const normalizedTrust: "confirm_all" | "balanced" | "autonomous" =
-				currentTrust === "confirm_all"
-					? "confirm_all"
-					: currentTrust === "autonomous"
-					? "autonomous"
-					: "balanced";
 
 			await streamRequest("/api/agent/chat", {
 				conversationId: sessId,
@@ -339,38 +387,9 @@ export function useCopilotActions({
 				messages: [{ role: "user", content: text }],
 				...(resolvedPatientId ? { patientId: resolvedPatientId } : {}),
 				...(resolvedVisitId ? { activeVisitId: resolvedVisitId } : {}),
-				...(resolvedTooth !== undefined ? { activeTooth: resolvedTooth } : {}),
-				...(uiContext.allergies && uiContext.allergies.length > 0
-					? { patientAllergies: [...uiContext.allergies] }
-					: {}),
 				uiContext: buildFullAgentUiContextPayload(uiContext),
-				...(settings.customDoctorInstructions
-					? { customInstructions: settings.customDoctorInstructions }
-					: {}),
-				...(copilotState.memoryFacts.length > 0
-					? { memoryFacts: copilotState.memoryFacts.map((m) => m.fact) }
-					: {}),
-				...(settings.clinicalSpecialization
-					? { doctorSpecialization: settings.clinicalSpecialization }
-					: {}),
-				...(settings.granularPermissions
-					? { granularPermissions: settings.granularPermissions }
-					: {}),
-				...(settings.temperature !== undefined
-					? { temperature: settings.temperature }
-					: {}),
-				...(settings.contextLimitTokens !== undefined
-					? { contextLimitTokens: settings.contextLimitTokens }
-					: {}),
-				...(settings.showTypingAnimation !== undefined
-					? { showTypingAnimation: settings.showTypingAnimation }
-					: {}),
-				...(settings.localDropzonePath
-					? { localDropzonePath: settings.localDropzonePath }
-					: {}),
 				stream: true,
-				...buildByokSettingsPayload(settings),
-				trustLevel: normalizedTrust,
+				...buildAgentPreferencesPayload(copilotState, uiContext, resolvedTooth),
 				runtimeMode: settings.runtimeMode,
 				interactionMode: settings.interactionMode ?? "agent",
 			});
@@ -494,6 +513,10 @@ export function useCopilotActions({
 						const resumeText = `Подтверждено и выполнено (${summaryMsg}). Заверши задачу и кратко отчитайся врачу.`;
 						const copilotState = useCopilotStore.getState();
 						const currentUiCtx = getCurrentCopilotUiContext();
+						const appState = useAppStore.getState();
+						const resolvedResumeTooth = toCleanToothNumber(
+							currentUiCtx.activeTooth ?? appState.activeTooth,
+						);
 						await streamRequest("/api/agent/chat", {
 							conversationId: sessId,
 							sessionId: sessId,
@@ -507,7 +530,7 @@ export function useCopilotActions({
 							...(currentUiCtx.activeVisitId ? { activeVisitId: currentUiCtx.activeVisitId } : {}),
 							uiContext: buildFullAgentUiContextPayload(currentUiCtx),
 							stream: true,
-							...buildByokSettingsPayload(copilotState.settings),
+							...buildAgentPreferencesPayload(copilotState, currentUiCtx, resolvedResumeTooth),
 							runtimeMode: apiRuntimeMode,
 							interactionMode: copilotState.settings.interactionMode ?? "agent",
 						});

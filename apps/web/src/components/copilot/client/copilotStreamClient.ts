@@ -109,6 +109,7 @@ export interface StreamCopilotChatOptions {
   granularPermissions?: GranularCopilotPermissions | undefined;
   temperature?: number | undefined;
   contextLimitTokens?: number | undefined;
+  forceCompact?: boolean | undefined;
   showTypingAnimation?: boolean | undefined;
   localDropzonePath?: string | undefined;
   uiContext?: CopilotUiScreenPayload | undefined;
@@ -217,6 +218,11 @@ export async function streamCopilotChat(
     granularPermissions: options.granularPermissions ?? (raw.granularPermissions as Record<string, boolean> | undefined),
     temperature: options.temperature ?? (raw.temperature as number | undefined),
     contextLimitTokens: options.contextLimitTokens ?? (raw.contextLimitTokens as number | undefined),
+    ...(options.forceCompact !== undefined
+      ? { forceCompact: options.forceCompact }
+      : typeof raw.forceCompact === "boolean"
+        ? { forceCompact: raw.forceCompact }
+        : {}),
     showTypingAnimation: options.showTypingAnimation ?? (raw.showTypingAnimation as boolean | undefined),
     localDropzonePath: options.localDropzonePath ?? (raw.localDropzonePath as string | undefined),
     ...(options.uiContext ? { uiContext: options.uiContext } : {}),

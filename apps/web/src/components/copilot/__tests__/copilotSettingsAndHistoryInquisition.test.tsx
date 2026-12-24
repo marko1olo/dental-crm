@@ -406,7 +406,7 @@ describe("AI Copilot Workstation Settings & History Inquisitor", () => {
 			assert.equal(putPayloads[0]?.gloveModeTouchTarget, true);
 			assert.equal(putPayloads[0]?.screenWakeLock, false);
 			assert.equal(putPayloads[0]?.hapticFeedbackEnabled, false);
-			assert.equal(putPayloads[0]?.runtimeMode, "desktop_native");
+			assert.equal(putPayloads[0]?.runtimeMode, undefined, "runtimeMode device-local and must not overwrite other devices");
 
 			useCopilotStore.setState({
 				threads: [{ id: uuidPin, title: "Чат", updatedAt: "10:00", createdAt: new Date().toISOString(), messageCount: 1, pinned: false }],

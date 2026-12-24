@@ -4,6 +4,30 @@ import type { CitoInitialSlotContext } from "./components/visit/CitoEmergencyInt
 import { lazyWithRetry } from "./lib/lazyWithRetry";
 import { DenteModalLoadingFallback } from "./components/ui";
 import { onClinicEvent } from "./lib/clinicEventBus";
+import { subscribeClinicHashRoute } from "./router/hashRouteBus";
+import { useScheduleStore } from "./store/scheduleStore";
+import { isPlainRecord } from "./utils/typeGuards";
+
+export function parseStrictScheduleDateKey(candidate: string | null | undefined): string | null {
+  if (!candidate || typeof candidate !== "string") return null;
+  const trimmed = candidate.trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  if (
+    Number.isNaN(dt.getTime()) ||
+    dt.getUTCFullYear() !== year ||
+    dt.getUTCMonth() !== month - 1 ||
+    dt.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return trimmed;
+}
 
 const CitoEmergencyIntakeModal = lazyWithRetry(() =>
 	import("./components/visit/CitoEmergencyIntakeModal").then((m) => ({
@@ -39,6 +63,43 @@ export function ScheduleView(rawProps?: Partial<ScheduleViewProps>) {
   const ctrl = useScheduleViewController(rawProps);
   const [isCitoOpen, setIsCitoOpen] = useState(false);
   const [citoContext, setCitoContext] = useState<CitoInitialSlotContext | null>(null);
+
+  useEffect(() => {
+    const applyDate = (candidate: string | null | undefined) => {
+      const validDate = parseStrictScheduleDateKey(candidate);
+      if (validDate) {
+        const store = useScheduleStore.getState();
+        if (store.scheduleDateFilter !== validDate) {
+          store.setScheduleDateFilter(validDate);
+        }
+      }
+    };
+    const unsubHash = subscribeClinicHashRoute(
+      (snapshot) => {
+        applyDate(snapshot.params.get("date"));
+      },
+      { immediate: true },
+    );
+    const unsubDateEvent = onClinicEvent("schedule:date-change", (detail) => {
+      if (typeof detail === "string") {
+        applyDate(detail.trim());
+        return;
+      }
+      if (isPlainRecord(detail)) {
+        const rawDate =
+          typeof detail.date === "string"
+            ? detail.date
+            : typeof detail.dateKey === "string"
+              ? detail.dateKey
+              : undefined;
+        applyDate(rawDate?.trim());
+      }
+    });
+    return () => {
+      unsubHash();
+      unsubDateEvent();
+    };
+  }, []);
 
   useEffect(() => {
     return onClinicEvent("schedule:open-cito-intake", (detail) => {

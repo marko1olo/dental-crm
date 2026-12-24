@@ -157,9 +157,9 @@
   }
 }
 
-/* Apple HIG Сегментные вкладки навигации */
+/* Apple HIG Сегментные вкладки навигации (канонический DenteSegmented) */
 .copilot-tabs-segmented-wrapper {
-  padding: 1px 10px 2px;
+  padding: 6px 10px;
   background-color: var(--paper, #ffffff);
   border-bottom: 1px solid var(--line, rgba(15, 118, 110, 0.15));
   flex-shrink: 0;
@@ -169,48 +169,13 @@
     padding: 8px 16px;
   }
 }
-.copilot-tabs-segmented {
-  display: flex;
-  align-items: center;
-  padding: 2px;
-  gap: 3px;
+.copilot-tabs-segmented,
+.copilot-mode-segmented {
+  padding: 4px;
+  gap: 4px;
   border-radius: 12px;
   background-color: var(--paper-soft, #f4f7f6);
-  border: 1px solid var(--line, rgba(15, 118, 110, 0.15));
-}
-.copilot-tabs-segmented .copilot-tab-btn {
-  flex: 1 1 0%;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 6px 6px;
-  border-radius: 8px;
-  border: 1px solid transparent;
-  background: transparent !important;
-  color: var(--muted, #64748b) !important;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-  white-space: nowrap;
-}
-.copilot-tabs-segmented .copilot-tab-btn:hover {
-  color: var(--ink, #0f172a) !important;
-}
-.copilot-tabs-segmented .copilot-tab-btn.active {
-  background-color: var(--paper, #ffffff);
-  color: var(--ink, #111827);
-  border-color: var(--line, rgba(15, 118, 110, 0.2));
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
-  font-weight: 700;
-}
-@media (max-width: 768px) {
-  .copilot-tabs-segmented .copilot-tab-btn {
-    min-height: 44px;
-  }
+  border: 1px solid var(--line-strong, var(--line, rgba(15, 118, 110, 0.2)));
 }
 
 /* Баннер записи голоса */
@@ -332,20 +297,30 @@ body:has(.copilot-studio-overlay) .copilot-trigger-btn {
   animation: pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
-/* Primary Send CTA (Mandate 8am: Single Primary #0d9488) */
+/* Send CTA: Primary (#0d9488) by default; Secondary when confirmation CTA is active */
 .copilot-send-btn {
   width: auto; height: 36px; min-width: 96px; min-height: 36px;
   padding: 0 14px;
   border-radius: 8px;
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.copilot-send-btn.dente-btn-primary {
   border: 1px solid transparent;
   background-color: var(--primary, #0d9488);
   color: #ffffff;
-  display: inline-flex; align-items: center; justify-content: center;
-  cursor: pointer; transition: background-color 0.15s ease;
 }
-.copilot-send-btn:hover {
+.copilot-send-btn.dente-btn-primary:hover {
   background-color: var(--primary-hover, #0f766e);
   color: #ffffff;
+}
+.copilot-send-btn.copilot-send-btn--secondary {
+  border: 1px solid var(--line, rgba(15, 118, 110, 0.18));
+  background-color: var(--paper, #ffffff);
+  color: var(--ink, #0f172a);
+}
+.copilot-send-btn.copilot-send-btn--secondary:hover {
+  background-color: var(--paper-soft, #f4f7f6);
 }
 @media (max-width: 768px) {
   .copilot-send-btn {
@@ -419,7 +394,15 @@ body:has(.copilot-studio-overlay) .copilot-trigger-btn {
   .copilot-smart-reply-chip { min-height: 40px; padding: 8px 14px; font-size: 12px; }
   .copilot-chat-messages-container { padding: 10px 12px; gap: 8px; }
   .copilot-message-bubble { padding: 10px 12px; }
-  .copilot-message-assistant { max-width: 100%; width: 100%; }
+  .copilot-message-assistant {
+    max-width: 100%;
+    width: 100%;
+    padding: 2px 0;
+    border: none;
+    border-radius: 0;
+    background-color: transparent;
+    box-shadow: none;
+  }
   .copilot-primary-cta { height: 48px; min-height: 48px; font-size: 13px; }
   .copilot-tool-execution-card .copilot-primary-cta { min-height: 44px; height: 44px; padding: 0 10px; font-size: 13px; }
   .copilot-icon-btn { width: 48px; height: 48px; min-width: 48px; min-height: 48px; }
