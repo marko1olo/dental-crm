@@ -67,7 +67,7 @@ export const roleQueueSchema: z.ZodType<RoleQueue> = z.object({
 
 export type RoleQueue = {
 	title: string;
-	role: "doctor" | "assistant" | "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator"
+	role: "doctor" | "assistant" | "owner" | "admin" | "system_admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator"
 		| "registrar" | "senior_nurse" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
 	ownerLabel: string;
 	openItems: number;
@@ -91,7 +91,7 @@ export type ScheduleWarning = {
 	title: string;
 	severity: "info" | "warning" | "critical";
 	detail: string;
-	ownerRole: "doctor" | "assistant" | "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator"
+	ownerRole: "doctor" | "assistant" | "owner" | "admin" | "system_admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator"
 		| "registrar" | "senior_nurse" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
 	relatedAppointmentId: string | null;
 	actionLabel: string;
@@ -643,7 +643,7 @@ export type ClinicalRule = {
 	id: string;
 	title: string;
 	severity: "info" | "warning" | "blocker";
-	ownerRole: "doctor" | "assistant" | "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator"
+	ownerRole: "doctor" | "assistant" | "owner" | "admin" | "system_admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator"
 		| "registrar" | "senior_nurse" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
 	organizationId: string;
 	specialty: "therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal";
@@ -683,7 +683,7 @@ export type ClinicalRuleEvaluation = {
 	title: string;
 	message: string;
 	severity: "info" | "warning" | "blocker";
-	ownerRole: "doctor" | "assistant" | "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator"
+	ownerRole: "doctor" | "assistant" | "owner" | "admin" | "system_admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator"
 		| "registrar" | "senior_nurse" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
 	organizationId: string;
 	patientId: string;
@@ -763,7 +763,7 @@ export type ClinicalRuleEvaluationResponse = {
 		title: string;
 		message: string;
 		severity: "info" | "warning" | "blocker";
-		ownerRole: "doctor" | "assistant" | "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator"
+		ownerRole: "doctor" | "assistant" | "owner" | "admin" | "system_admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator"
 			| "registrar" | "senior_nurse" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
 		organizationId: string;
 		patientId: string;
@@ -833,7 +833,7 @@ export const createClinicalRuleSchema: z.ZodType<CreateClinicalRuleInput, z.ZodT
 export type CreateClinicalRuleInput = {
 	title: string;
 	severity: "info" | "warning" | "blocker";
-	ownerRole: "doctor" | "assistant" | "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator"
+	ownerRole: "doctor" | "assistant" | "owner" | "admin" | "system_admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator"
 		| "registrar" | "senior_nurse" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
 	specialty: "therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal";
 	category: "other" | "consultation" | "therapy" | "surgery" | "prosthetics" | "orthodontics" | "periodontology" | "hygiene" | "imaging" | "documents";
@@ -850,7 +850,7 @@ export type CreateClinicalRuleInput = {
 export type CreateClinicalRuleInputInput = {
 	title: string;
 	severity: "info" | "warning" | "blocker";
-	ownerRole: "doctor" | "assistant" | "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator"
+	ownerRole: "doctor" | "assistant" | "owner" | "admin" | "system_admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator"
 		| "registrar" | "senior_nurse" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
 	specialty: "therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal";
 	category: "other" | "consultation" | "therapy" | "surgery" | "prosthetics" | "orthodontics" | "periodontology" | "hygiene" | "imaging" | "documents";
@@ -876,7 +876,7 @@ export type UpdateClinicalRuleInput = {
 	id: string;
 	title?: string | undefined;
 	severity?: "info" | "warning" | "blocker" | undefined;
-	ownerRole?: "doctor" | "assistant" | "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator"
+	ownerRole?: "doctor" | "assistant" | "owner" | "admin" | "system_admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator"
 		| "registrar" | "senior_nurse" | "curator" | "call_center_operator" | "marketer" | "dental_technician" | undefined;
 	specialty?: "therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal" | undefined;
 	category?: "other" | "consultation" | "therapy" | "surgery" | "prosthetics" | "orthodontics" | "periodontology" | "hygiene" | "imaging" | "documents" | undefined;
@@ -934,7 +934,7 @@ export type CommunicationTemplate = {
 	active: boolean;
 	channel: "max" | "phone" | "sms" | "whatsapp" | "telegram" | "email" | "in_person" | "vk";
 	intent: "appointment_confirmation" | "payment_reminder" | "post_visit_instruction" | "recall" | "document_ready" | "imaging_review" | "general" | "lead_capture" | "callback_requested" | "transactional_reply";
-	audienceRole: "doctor" | "assistant" | "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator"
+	audienceRole: "doctor" | "assistant" | "owner" | "admin" | "system_admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator"
 		| "registrar" | "senior_nurse" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
 	body: string;
 	variables: string[];

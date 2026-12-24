@@ -124,7 +124,7 @@ export const createStaffMemberSchema: z.ZodType<CreateStaffMemberInput, z.ZodTyp
 
 export type CreateStaffMemberInput = {
 	fullName: string;
-	role: "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
+	role: "owner" | "admin" | "system_admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
 		| "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
 	specialties: ("therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal")[];
 	phone?: string | null | undefined;
@@ -135,7 +135,7 @@ export type CreateStaffMemberInput = {
 };
 export type CreateStaffMemberInputInput = {
 	fullName: string;
-	role: "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
+	role: "owner" | "admin" | "system_admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
 		| "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
 	specialties?: ("therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal")[] | undefined;
 	phone?: string | null | undefined;

@@ -85,6 +85,7 @@ export function WorkspaceShell({
 	const defaultStaffRoleLabels: Record<StaffRole, string> = {
 		owner: "Владелец",
 		admin: "Администратор системы",
+		system_admin: "Системный администратор",
 		head_doctor: "Главный врач",
 		manager: "Управляющий",
 		accountant: "Бухгалтер",

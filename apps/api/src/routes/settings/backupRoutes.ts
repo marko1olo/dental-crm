@@ -207,7 +207,7 @@ export function registerBackupRoutes(
 						return {
 							id: filename,
 							filename,
-							filePath: fullPath,
+							filePath: filename,
 							format,
 							sizeBytes: stat.size,
 							createdAt: stat.mtime.toISOString(),
@@ -261,12 +261,12 @@ export function registerBackupRoutes(
 			const identity = getRequestIdentity(request);
 			const actorRole = principal?.role ?? identity.role;
 			const actorUserId = principal?.userId ?? identity.userId;
-			if (actorUserId && actorRole !== "owner") {
+			if (actorRole !== "owner" && actorRole !== "system_admin") {
 				reply.code(403);
 				return {
 					error: "PermissionDenied",
 					message:
-						"Создание полной резервной копии базы данных доступно только владельцу клиники.",
+						"Создание полной резервной копии базы данных доступно только владельцу или системному администратору клиники.",
 				};
 			}
 
@@ -429,11 +429,11 @@ export function registerBackupRoutes(
 			const identity = getRequestIdentity(request);
 			const actorRole = principal?.role ?? identity.role;
 			const actorUserId = principal?.userId ?? identity.userId;
-			if (actorUserId && actorRole !== "owner") {
+			if (actorRole !== "owner" && actorRole !== "system_admin") {
 				return reply.code(403).send({
 					error: "PermissionDenied",
 					message:
-						"Восстановление резервной копии базы данных доступно только владельцу клиники.",
+						"Восстановление резервной копии базы данных доступно только владельцу или системному администратору клиники.",
 				});
 			}
 

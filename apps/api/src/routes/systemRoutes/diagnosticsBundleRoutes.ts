@@ -22,6 +22,7 @@ import { roleHasPermissionWithOverrides } from "../../security/permissionsModule
 import {
 	MONITORED_PG_QUEUE_TABLES,
 	ServerHealthWatchdog,
+	type SystemMetrics,
 } from "../../services/system/ServerHealthWatchdog.js";
 
 const logger = createApiLogger("diagnosticsBundleRoutes");
@@ -125,6 +126,7 @@ export async function buildDiagnosticsBundleJsonPayloads(params: {
 	readonly organizationId: string;
 	readonly recentErrors: readonly SanitizedDiagnosticsErrorEntry[];
 	readonly appVersion?: string | undefined;
+	readonly systemMetricsOverride?: SystemMetrics | undefined;
 }): Promise<{
 	readonly manifestJson: string;
 	readonly healthJson: string;
@@ -132,7 +134,9 @@ export async function buildDiagnosticsBundleJsonPayloads(params: {
 	readonly recentErrorsJson: string;
 }> {
 	const [health, version] = await Promise.all([
-		ServerHealthWatchdog.getSystemMetrics({ checkDbPing: true }),
+		params.systemMetricsOverride
+			? Promise.resolve(params.systemMetricsOverride)
+			: ServerHealthWatchdog.getSystemMetrics({ checkDbPing: true }),
 		params.appVersion ? Promise.resolve(params.appVersion) : readApiPackageVersion(),
 	]);
 
@@ -158,12 +162,12 @@ export async function buildDiagnosticsBundleJsonPayloads(params: {
 		piiScrubbed: true,
 	};
 
-	const queuesPayload = {
+	const queuesPayload = scrubDiagnosticsValue({
 		generatedAt: manifestPayload.generatedAt,
 		monitoredTables: [...MONITORED_PG_QUEUE_TABLES],
 		summary: health.queues,
 		disk: health.disk ?? null,
-	};
+	});
 
 	return {
 		manifestJson: JSON.stringify(manifestPayload, null, 2),

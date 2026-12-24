@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
@@ -11,6 +11,7 @@ import {
 	communicationOutbox,
 	egiszOutbox,
 	fiscalReceiptQueue,
+	fiscalSagaJobs,
 	mdlpOutboxTable,
 	proactiveClinicalAlerts,
 	systemBackgroundJobs,
@@ -128,17 +129,29 @@ async function queryDomainSummaryAndItems(
 	}
 
 	if (include("fiscal")) {
-		const [counts] = await tx
+		const [queueCounts] = await tx
 			.select({
 				pending: sql<number>`count(*) filter (where ${fiscalReceiptQueue.status} in ('pending_print', 'printing', 'offline_pending'))::int`,
 				failedOrDlq: sql<number>`count(*) filter (where ${fiscalReceiptQueue.status} in ('failed', 'dead_letter', 'hardware_offline'))::int`,
 			})
 			.from(fiscalReceiptQueue)
 			.where(eq(fiscalReceiptQueue.organizationId, organizationId));
+
+		const [sagaCounts] = await tx
+			.select({
+				pending: sql<number>`count(*) filter (where ${fiscalSagaJobs.state} in ('LOCAL_RESERVED', 'KKT_DISPATCHING'))::int`,
+				failedOrDlq: sql<number>`count(*) filter (where ${fiscalSagaJobs.state} in ('KKT_UNKNOWN_TIMEOUT', 'SHIFT_ROTATION_REQUIRED', 'FAILED_REVERSIBLE', 'DEAD_LETTER'))::int`,
+			})
+			.from(fiscalSagaJobs)
+			.where(eq(fiscalSagaJobs.organizationId, organizationId));
+
 		summaries.push({
 			domain: "fiscal",
-			pendingCount: Number(counts?.pending ?? 0),
-			failedOrDlqCount: Number(counts?.failedOrDlq ?? 0),
+			pendingCount:
+				Number(queueCounts?.pending ?? 0) + Number(sagaCounts?.pending ?? 0),
+			failedOrDlqCount:
+				Number(queueCounts?.failedOrDlq ?? 0) +
+				Number(sagaCounts?.failedOrDlq ?? 0),
 		});
 
 		const rows = await tx
@@ -169,6 +182,39 @@ async function queryDomainSummaryAndItems(
 				attempts: row.retryCount,
 				maxAttempts: null,
 				lastError: row.lastError ?? null,
+				createdAt: row.createdAt.toISOString(),
+				updatedAt: row.updatedAt.toISOString(),
+			});
+		}
+
+		const sagaRows = await tx
+			.select()
+			.from(fiscalSagaJobs)
+			.where(
+				and(
+					eq(fiscalSagaJobs.organizationId, organizationId),
+					inArray(fiscalSagaJobs.state, [
+						"LOCAL_RESERVED",
+						"KKT_DISPATCHING",
+						"KKT_UNKNOWN_TIMEOUT",
+						"SHIFT_ROTATION_REQUIRED",
+						"FAILED_REVERSIBLE",
+						"DEAD_LETTER",
+					]),
+				),
+			)
+			.orderBy(desc(fiscalSagaJobs.createdAt))
+			.limit(limit);
+
+		for (const row of sagaRows) {
+			items.push({
+				domain: "fiscal",
+				id: row.id,
+				title: `Фискальная сага ККТ (${row.operationType})`,
+				status: row.state,
+				attempts: row.attempts,
+				maxAttempts: 5,
+				lastError: row.lastKktError ?? null,
 				createdAt: row.createdAt.toISOString(),
 				updatedAt: row.updatedAt.toISOString(),
 			});
@@ -419,8 +465,50 @@ export function registerOpsQueuesRoutes(app: FastifyInstance): void {
 						),
 					)
 					.returning({ id: fiscalReceiptQueue.id });
-				updatedId = row?.id ?? null;
-				newStatus = "pending_print";
+				if (row?.id) {
+					updatedId = row.id;
+					newStatus = "pending_print";
+				} else {
+					const [existingSaga] = await tx
+						.select({ id: fiscalSagaJobs.id, state: fiscalSagaJobs.state })
+						.from(fiscalSagaJobs)
+						.where(
+							and(
+								eq(fiscalSagaJobs.id, id),
+								eq(fiscalSagaJobs.organizationId, organizationId),
+							),
+						)
+						.limit(1);
+					if (existingSaga?.state === "FISCAL_CONFIRMED") {
+						reply.code(409);
+						return {
+							error: "OpsQueueItemAlreadyConfirmed",
+							message:
+								"Фискальный чек уже подтверждён ККТ и не подлежит повторной отправке.",
+						};
+					}
+					if (existingSaga) {
+						const [sagaRow] = await tx
+							.update(fiscalSagaJobs)
+							.set({
+								state: "LOCAL_RESERVED",
+								attempts: 0,
+								lastKktError: null,
+								nextRetryAt: now,
+								updatedAt: now,
+							})
+							.where(
+								and(
+									eq(fiscalSagaJobs.id, id),
+									eq(fiscalSagaJobs.organizationId, organizationId),
+									ne(fiscalSagaJobs.state, "FISCAL_CONFIRMED"),
+								),
+							)
+							.returning({ id: fiscalSagaJobs.id });
+						updatedId = sagaRow?.id ?? null;
+						newStatus = "LOCAL_RESERVED";
+					}
+				}
 			} else if (domain === "egisz") {
 				const [row] = await tx
 					.update(egiszOutbox)

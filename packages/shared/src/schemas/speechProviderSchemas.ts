@@ -906,7 +906,7 @@ export type StaffMember = {
 	organizationId: string;
 	createdAt: string;
 	fullName: string;
-	role: "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
+	role: "owner" | "admin" | "system_admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
 		| "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
 	specialties: ("therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal")[];
 	phone: string | null;
@@ -1007,7 +1007,7 @@ export type ClinicWorkspaceProfile = {
 	title: string;
 	description: string;
 	scope: "personal" | "clinic" | "branch" | "network";
-	primaryRoles: ("owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
+	primaryRoles: ("owner" | "admin" | "system_admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
 		| "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician")[];
 	defaultSection: "shift" | "visit" | "schedule" | "patients" | "imaging" | "documents" | "finance" | "communications" | "settings";
 	visibleSections: ("shift" | "visit" | "schedule" | "patients" | "imaging" | "documents" | "finance" | "communications" | "settings")[];
@@ -1030,7 +1030,7 @@ export const roleAccessPolicySchema: z.ZodType<RoleAccessPolicy> = z.object({
 }).strict();
 
 export type RoleAccessPolicy = {
-	role: "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
+	role: "owner" | "admin" | "system_admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
 		| "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
 	title: string;
 	scope: "personal" | "clinic" | "branch" | "network";
@@ -1110,7 +1110,7 @@ export type ClinicSettings = {
 		organizationId: string;
 		createdAt: string;
 		fullName: string;
-		role: "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
+		role: "owner" | "admin" | "system_admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
 			| "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
 		specialties: ("therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal")[];
 		phone: string | null;
@@ -1155,7 +1155,7 @@ export type ClinicSettings = {
 		title: string;
 		description: string;
 		scope: "personal" | "clinic" | "branch" | "network";
-		primaryRoles: ("owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
+		primaryRoles: ("owner" | "admin" | "system_admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
 			| "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician")[];
 		defaultSection: "shift" | "visit" | "schedule" | "patients" | "imaging" | "documents" | "finance" | "communications" | "settings";
 		visibleSections: ("shift" | "visit" | "schedule" | "patients" | "imaging" | "documents" | "finance" | "communications" | "settings")[];
@@ -1165,7 +1165,7 @@ export type ClinicSettings = {
 		safeguards: string[];
 	}[];
 	roleAccessPolicies: {
-		role: "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
+		role: "owner" | "admin" | "system_admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
 			| "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
 		title: string;
 		scope: "personal" | "clinic" | "branch" | "network";

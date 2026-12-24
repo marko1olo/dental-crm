@@ -1,6 +1,7 @@
 import { evaluatePasswordEntropy, type StaffProfileExtended } from "@dental/shared";
 import { Eye, EyeOff, Lock, ShieldCheck } from "lucide-react";
 import React, { useEffect, useMemo, useState } from "react";
+import { actionFailureToast } from "../../../../lib/panelStateText";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import {
 	evaluateStaffPasswordApi,
@@ -8,6 +9,43 @@ import {
 } from "../../../../services/settingsApi";
 import { showToast } from "../../../GlobalToast";
 import { DenteButton, DenteInput } from "../../../ui";
+import { parseStaffMutationPayload } from "../../settingsInviteRoles";
+
+const TECHNICAL_ERROR_LEAK_RE = /\b(?:HTTP\s*\d{3}|SQL|UUID|JSON|ECONNREFUSED|FastifyError|TypeError|SyntaxError)\b/i;
+
+export function resolveServerPasswordError(status: number, serverMessage: string | null): string {
+	if (serverMessage && /[А-Яа-яЁё]/.test(serverMessage) && !TECHNICAL_ERROR_LEAK_RE.test(serverMessage)) {
+		return serverMessage;
+	}
+	return actionFailureToast("Пароль не обновлён", status);
+}
+
+export async function submitStaffSecurityPasswordUpdate(params: {
+	readonly staffId: string;
+	readonly password: string;
+}): Promise<{ readonly ok: true } | { readonly ok: false; readonly toastText: string }> {
+	try {
+		const res = await settingsRequestRawResult(
+			"POST",
+			`/api/settings/staff/${encodeURIComponent(params.staffId)}/credentials`,
+			{ password: params.password },
+		);
+		const outcome = parseStaffMutationPayload(res.status, res.text);
+		if (!outcome.ok) {
+			return {
+				ok: false,
+				toastText: resolveServerPasswordError(outcome.status, outcome.message),
+			};
+		}
+		return { ok: true };
+	} catch (err: unknown) {
+		clientLogger.warn("[StaffSecurityPasswordSection] Password update failed", err);
+		return {
+			ok: false,
+			toastText: actionFailureToast("Пароль не обновлён", null),
+		};
+	}
+}
 
 interface Props {
 	staffMember: StaffProfileExtended;
@@ -73,21 +111,17 @@ export const StaffSecurityPasswordSection: React.FC<Props> = ({ staffMember, onS
 		}
 		setIsSaving(true);
 		try {
-			const res = await settingsRequestRawResult(
-				"POST",
-				`/api/settings/staff/${encodeURIComponent(staffMember.id)}/credentials`,
-				{ password: passwordDraft },
-			);
-			if (!res.ok) {
-				showToast("Не удалось обновить пароль", "error");
+			const result = await submitStaffSecurityPasswordUpdate({
+				staffId: staffMember.id,
+				password: passwordDraft,
+			});
+			if (!result.ok) {
+				showToast(result.toastText, "error");
 				return;
 			}
 			setPasswordDraft("");
-			showToast("Пароль успешно обновлён", "success");
+			showToast("Пароль обновлён — старый пароль больше не работает", "success");
 			onSaved?.();
-		} catch (err: unknown) {
-			clientLogger.warn("[StaffSecurityPasswordSection] Password update failed", err);
-			showToast("Ошибка соединения с сервером", "error");
 		} finally {
 			setIsSaving(false);
 		}

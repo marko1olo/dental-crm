@@ -91,6 +91,7 @@ export type ClinicMode = z.infer<typeof clinicModeSchema>;
 export const staffRoleSchema = z.enum([
 	"owner",
 	"admin",
+	"system_admin",
 	"head_doctor",
 	"manager",
 	"accountant",

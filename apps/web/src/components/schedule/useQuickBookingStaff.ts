@@ -10,6 +10,7 @@ export function useQuickBookingStaff(dashboard?: Dashboard | null) {
           (m) =>
             m.active &&
             (m.role === "doctor" ||
+              m.role === "head_doctor" ||
               m.role === "owner" ||
               String(m.role) === "chief_doctor"),
         )

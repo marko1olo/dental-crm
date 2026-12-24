@@ -344,7 +344,7 @@ export const uiPreferencesInputSchema: z.ZodType<UiPreferencesInput, z.ZodTypeDe
 
 export type UiPreferencesInput = {
 	uiLanguage: "ru" | "en";
-	selectedWorkspaceRole: "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar"
+	selectedWorkspaceRole: "owner" | "admin" | "system_admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar"
 		| "doctor" | "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
 	selectedSpecialty: "therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal";
 	selectedProtocolId: string | null;
@@ -411,7 +411,7 @@ export type UiPreferencesInput = {
 export type UiPreferencesInputInput = {
 	version?: 1 | undefined;
 	uiLanguage?: "ru" | "en" | undefined;
-	selectedWorkspaceRole?: "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar"
+	selectedWorkspaceRole?: "owner" | "admin" | "system_admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar"
 		| "doctor" | "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician" | undefined;
 	selectedSpecialty?: "therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal" | undefined;
 	selectedProtocolId?: string | null | undefined;

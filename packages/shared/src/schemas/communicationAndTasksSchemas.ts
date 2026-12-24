@@ -46,7 +46,7 @@ export type CommunicationTask = {
 	appointmentId: string | null;
 	visitId: string | null;
 	documentId: string | null;
-	assignedRole: "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
+	assignedRole: "owner" | "admin" | "system_admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
 		| "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
 	channel: "phone" | "sms" | "whatsapp" | "telegram" | "email" | "in_person" | "vk" | "max";
 	intent: "appointment_confirmation" | "payment_reminder" | "post_visit_instruction" | "recall" | "document_ready" | "imaging_review" | "general" | "lead_capture" | "callback_requested" | "transactional_reply";
@@ -72,7 +72,7 @@ export type CommunicationTaskInput = {
 	appointmentId: string | null;
 	visitId: string | null;
 	documentId: string | null;
-	assignedRole: "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
+	assignedRole: "owner" | "admin" | "system_admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
 		| "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
 	channel: "phone" | "sms" | "whatsapp" | "telegram" | "email" | "in_person" | "vk" | "max";
 	intent: "appointment_confirmation" | "payment_reminder" | "post_visit_instruction" | "recall" | "document_ready" | "imaging_review" | "general" | "lead_capture" | "callback_requested" | "transactional_reply";

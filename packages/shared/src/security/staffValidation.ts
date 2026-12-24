@@ -16,6 +16,7 @@ import { isValidSnils } from "../utils/snils.js";
 export const staffRoleEnumValues = [
 	"owner",
 	"admin",
+	"system_admin",
 	"head_doctor",
 	"manager",
 	"accountant",

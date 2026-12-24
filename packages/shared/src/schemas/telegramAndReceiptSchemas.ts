@@ -312,7 +312,7 @@ export const recommendedActionSchema: z.ZodType<RecommendedAction> = z.object({
 
 export type RecommendedAction = {
 	id: string;
-	role: "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
+	role: "owner" | "admin" | "system_admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
 		| "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
 	priority: "routine" | "important" | "urgent";
 	section: "shift" | "settings" | "schedule" | "patients" | "imaging" | "visit" | "documents" | "finance" | "communications";
@@ -361,7 +361,7 @@ export type AppointmentReadiness = {
 	appointmentId: string;
 	state: "ready" | "needs_attention" | "blocked";
 	score: number;
-	ownerRole: "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
+	ownerRole: "owner" | "admin" | "system_admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
 		| "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
 	nextAction: string;
 	blockers: string[];
@@ -377,7 +377,7 @@ export type AppointmentReadinessInput = {
 	appointmentId: string;
 	state: "ready" | "needs_attention" | "blocked";
 	score: number;
-	ownerRole: "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
+	ownerRole: "owner" | "admin" | "system_admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
 		| "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
 	nextAction: string;
 	blockers: string[];
@@ -410,7 +410,7 @@ export type ScheduleSuggestion = {
 	detail: string;
 	actionLabel: string;
 	appointmentId: string | null;
-	ownerRole: "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
+	ownerRole: "owner" | "admin" | "system_admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
 		| "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
 	reason: string;
 };
@@ -434,7 +434,7 @@ export type VisitCloseChecklistItem = {
 	detail: string;
 	actionLabel: string;
 	ready: boolean;
-	ownerRole: "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
+	ownerRole: "owner" | "admin" | "system_admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
 		| "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
 	visitId: string;
 	blocking: boolean;
@@ -462,7 +462,7 @@ export type VisitCloseChecklist = {
 		detail: string;
 		actionLabel: string;
 		ready: boolean;
-		ownerRole: "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
+		ownerRole: "owner" | "admin" | "system_admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
 			| "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
 		visitId: string;
 		blocking: boolean;

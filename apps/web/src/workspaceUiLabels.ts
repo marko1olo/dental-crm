@@ -412,6 +412,7 @@ export const clinicModeLabels: Record<
 export const staffRoleLabels: Record<StaffRole, string> = {
 	owner: "Владелец",
 	admin: "Администратор системы",
+	system_admin: "Системный администратор",
 	head_doctor: "Главный врач",
 	manager: "Управляющий",
 	accountant: "Бухгалтер",

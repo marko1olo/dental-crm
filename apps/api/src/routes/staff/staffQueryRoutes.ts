@@ -4,7 +4,7 @@ import {
 	evaluatePasswordEntropy,
 	type StaffMemberSearchCandidate,
 } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
 import * as schema from "../../db/schema.js";
@@ -247,7 +247,9 @@ export async function registerStaffQueryRoutes(app: FastifyInstance) {
 
 			const isSelf = principal.userId === staffId;
 			const canInspectOthers =
-				principal.role === "owner" || canManageStaffAuthority(principal.role);
+				principal.role === "owner" ||
+				principal.role === "system_admin" ||
+				canManageStaffAuthority(principal.role);
 			if (!isSelf && !canInspectOthers) {
 				reply.code(403);
 				return {
@@ -260,6 +262,7 @@ export async function registerStaffQueryRoutes(app: FastifyInstance) {
 				.select({
 					id: schema.users.id,
 					fullName: schema.users.fullName,
+					isActive: schema.users.isActive,
 					currentSessionId: schema.users.currentSessionId,
 					createdAt: schema.users.createdAt,
 				})
@@ -280,41 +283,95 @@ export async function registerStaffQueryRoutes(app: FastifyInstance) {
 				};
 			}
 
-			const liveEnforcements = await tx
-				.select({
-					id: schema.singleSessionEnforcements.id,
-					activeSessionToken:
-						schema.singleSessionEnforcements.activeSessionToken,
-					clientIp: schema.singleSessionEnforcements.clientIp,
-					userAgent: schema.singleSessionEnforcements.userAgent,
-					lastActiveAt: schema.singleSessionEnforcements.lastActiveAt,
-				})
-				.from(schema.singleSessionEnforcements)
-				.where(
-					and(
-						eq(schema.singleSessionEnforcements.userId, staffId),
-						eq(schema.singleSessionEnforcements.organizationId, orgId),
-					),
-				);
+			const now = new Date();
+			const activeSessions: StaffSessionTelemetry[] = [];
+			const seenSessionIds = new Set<string>();
 
-			const activeSessions: StaffSessionTelemetry[] = liveEnforcements.map((s) => ({
-				sessionId: s.activeSessionToken || s.id,
-				ipAddress: s.clientIp,
-				userAgent: s.userAgent,
-				status: "online",
-				connectedAt: s.lastActiveAt ? s.lastActiveAt.toISOString() : null,
-				lastActivityAt: s.lastActiveAt ? s.lastActiveAt.toISOString() : null,
-			}));
+			if (user.isActive) {
+				const liveStaffSessions = await tx
+					.select({
+						id: schema.staffSessions.id,
+						sessionKey: schema.staffSessions.sessionKey,
+						ipAddress: schema.staffSessions.ipAddress,
+						userAgent: schema.staffSessions.userAgent,
+						createdAt: schema.staffSessions.createdAt,
+						lastSeenAt: schema.staffSessions.lastSeenAt,
+					})
+					.from(schema.staffSessions)
+					.where(
+						and(
+							eq(schema.staffSessions.organizationId, orgId),
+							eq(schema.staffSessions.userId, staffId),
+							isNull(schema.staffSessions.revokedAt),
+							gt(schema.staffSessions.expiresAt, now),
+						),
+					)
+					.orderBy(desc(schema.staffSessions.lastSeenAt))
+					.limit(25);
 
-			if (activeSessions.length === 0 && user.currentSessionId) {
-				activeSessions.push({
-					sessionId: user.currentSessionId,
-					ipAddress: null,
-					userAgent: null,
-					status: "online",
-					connectedAt: user.createdAt ? user.createdAt.toISOString() : null,
-					lastActivityAt: null,
-				});
+				for (const s of liveStaffSessions) {
+					const sid = s.sessionKey || s.id;
+					if (sid.startsWith("revoked-") || sid.startsWith("revoked:")) continue;
+					if (seenSessionIds.has(sid)) continue;
+					seenSessionIds.add(sid);
+					activeSessions.push({
+						sessionId: sid,
+						ipAddress: s.ipAddress,
+						userAgent: s.userAgent,
+						status: "online",
+						connectedAt: s.createdAt ? s.createdAt.toISOString() : null,
+						lastActivityAt: s.lastSeenAt ? s.lastSeenAt.toISOString() : null,
+					});
+				}
+
+				const liveEnforcements = await tx
+					.select({
+						id: schema.singleSessionEnforcements.id,
+						activeSessionToken:
+							schema.singleSessionEnforcements.activeSessionToken,
+						clientIp: schema.singleSessionEnforcements.clientIp,
+						userAgent: schema.singleSessionEnforcements.userAgent,
+						lastActiveAt: schema.singleSessionEnforcements.lastActiveAt,
+					})
+					.from(schema.singleSessionEnforcements)
+					.where(
+						and(
+							eq(schema.singleSessionEnforcements.userId, staffId),
+							eq(schema.singleSessionEnforcements.organizationId, orgId),
+						),
+					);
+
+				for (const s of liveEnforcements) {
+					const sid = s.activeSessionToken || s.id;
+					if (sid.startsWith("revoked-") || sid.startsWith("revoked:")) continue;
+					if (seenSessionIds.has(sid)) continue;
+					seenSessionIds.add(sid);
+					activeSessions.push({
+						sessionId: sid,
+						ipAddress: s.clientIp,
+						userAgent: s.userAgent,
+						status: "online",
+						connectedAt: s.lastActiveAt ? s.lastActiveAt.toISOString() : null,
+						lastActivityAt: s.lastActiveAt ? s.lastActiveAt.toISOString() : null,
+					});
+				}
+
+				const isLiveCurrentSession =
+					typeof user.currentSessionId === "string" &&
+					user.currentSessionId.trim().length > 0 &&
+					!user.currentSessionId.startsWith("revoked-") &&
+					!user.currentSessionId.startsWith("revoked:");
+
+				if (activeSessions.length === 0 && isLiveCurrentSession && user.currentSessionId) {
+					activeSessions.push({
+						sessionId: user.currentSessionId,
+						ipAddress: null,
+						userAgent: null,
+						status: "online",
+						connectedAt: user.createdAt ? user.createdAt.toISOString() : null,
+						lastActivityAt: null,
+					});
+				}
 			}
 
 			return {

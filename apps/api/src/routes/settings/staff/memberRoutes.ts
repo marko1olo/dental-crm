@@ -4,6 +4,7 @@ import {
 	staffMemberSchema,
 	updateStaffWorkingHoursSchema,
 } from "@dental/shared";
+import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import {
 	defineStreamRoute,
@@ -12,6 +13,7 @@ import {
 } from "../../../core/routeFactories.js";
 import { recordAuditEventInDb } from "../../../db/auditQuery.js";
 import { withSavepoint } from "../../../db/rls.js";
+import { users } from "../../../db/schema.js";
 import {
 	createStaffMemberInDb,
 	deactivateStaffMemberInDb,
@@ -83,6 +85,13 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 					message: staffCreateValidationMessage,
 				};
 			}
+			if (input.role === "owner" && principal.role !== "owner") {
+				reply.code(403);
+				return {
+					error: "Forbidden",
+					message: "Назначать роль владельца клиники может только владелец.",
+				};
+			}
 			const created = await createStaffMemberInDb(orgId, input, tx);
 			try {
 				await withSavepoint(tx, (spTx) =>
@@ -114,7 +123,7 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 		permission: "settings.write",
 		authOptions: staffSettingsAuthOptions,
 		schema: staffSettingsMutationSchema,
-		handler: async ({ runWriteTx, principal, organizationId: orgId, request, reply }) => {
+		handler: async ({ runReadTx, runWriteTx, principal, organizationId: orgId, request, reply }) => {
 			const staffIdParam = extractRouteParam(request.params, "staffId");
 			if (!staffIdParam || !isValidUuid(staffIdParam)) {
 				reply.code(400);
@@ -142,6 +151,30 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 				};
 			}
 
+			// Проверяем права на изменение учётной записи владельца строго ДО тяжёлого хэширования (scrypt/argon2).
+			const precheckTarget = await runReadTx(async (tx) => {
+				const [row] = await tx
+					.select({ id: users.id, role: users.role })
+					.from(users)
+					.where(and(eq(users.id, staffId), eq(users.organizationId, orgId)))
+					.limit(1);
+				return row ?? null;
+			});
+			if (!precheckTarget) {
+				reply.code(404);
+				return {
+					error: "StaffNotFound",
+					message: "Сотрудник не найден.",
+				};
+			}
+			if (precheckTarget.role === "owner" && principal.role !== "owner") {
+				reply.code(403);
+				return {
+					error: "Forbidden",
+					message: "Изменять пароль и PIN-код владельца клиники может только владелец.",
+				};
+			}
+
 			// Pre-hash credentials strictly outside PG TX so DB locks/connections aren't held during scrypt/argon2.
 			const updates: {
 				email?: string;
@@ -157,8 +190,22 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 			}
 			if (pinCode) updates.pinCodeHash = await hashCredential(pinCode);
 
+			const isSelf = principal.userId !== null && principal.userId === staffId;
+
 			try {
-				await runWriteTx(async (tx) => {
+				const txOutcome = await runWriteTx(async (tx) => {
+					const [targetUser] = await tx
+						.select({ id: users.id, role: users.role })
+						.from(users)
+						.where(and(eq(users.id, staffId), eq(users.organizationId, orgId)))
+						.limit(1);
+					if (!targetUser) {
+						return { status: "not_found" as const };
+					}
+					if (targetUser.role === "owner" && principal.role !== "owner") {
+						return { status: "forbidden_owner" as const };
+					}
+
 					await updateStaffCredentialsInDb(orgId, staffId, updates, tx);
 					if (password || pinCode) {
 						await revokeAllStaffSessionsForUser({
@@ -166,6 +213,9 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 							userId: staffId,
 							reason: "credentials_updated",
 							actorUserId: principal.userId,
+							...(isSelf && principal.sessionId
+								? { exceptSessionId: principal.sessionId }
+								: {}),
 							tx,
 						});
 					}
@@ -188,7 +238,22 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 							"Не удалось записать аудит доступов сотрудника",
 						);
 					}
+					return { status: "ok" as const };
 				});
+				if (txOutcome.status === "not_found") {
+					reply.code(404);
+					return {
+						error: "StaffNotFound",
+						message: "Сотрудник не найден.",
+					};
+				}
+				if (txOutcome.status === "forbidden_owner") {
+					reply.code(403);
+					return {
+						error: "Forbidden",
+						message: "Изменять пароль и PIN-код владельца клиники может только владелец.",
+					};
+				}
 				reply.code(200);
 				return { ok: true };
 			} catch (err: unknown) {
@@ -301,6 +366,41 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 				};
 			}
 			try {
+				const [targetUser] = await tx
+					.select({ id: users.id, role: users.role })
+					.from(users)
+					.where(and(eq(users.id, staffId), eq(users.organizationId, orgId)))
+					.limit(1);
+				if (!targetUser) {
+					reply.code(404);
+					return {
+						error: "StaffProfileNotFound",
+						reason: "staff_not_found",
+						message: staffProfileNotFoundMessage,
+					};
+				}
+				const isSelf = principal.userId !== null && principal.userId === staffId;
+				if (input.active === false && isSelf) {
+					reply.code(403);
+					return {
+						error: "Forbidden",
+						message: "Нельзя деактивировать собственную учётную запись.",
+					};
+				}
+				if (targetUser.role === "owner" && principal.role !== "owner") {
+					reply.code(403);
+					return {
+						error: "Forbidden",
+						message: "Изменение учётной записи владельца клиники доступно только владельцу.",
+					};
+				}
+				if (input.role === "owner" && principal.role !== "owner") {
+					reply.code(403);
+					return {
+						error: "Forbidden",
+						message: "Назначать роль владельца клиники может только владелец.",
+					};
+				}
 				await updateStaffMemberProfileInDb(orgId, staffId, input, tx);
 				if (input.role !== undefined || input.active === false) {
 					await revokeAllStaffSessionsForUser({
@@ -363,7 +463,35 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 				};
 			}
 			const staffId = deactivateStaffIdParam;
+			const isSelf = principal.userId !== null && principal.userId === staffId;
+			if (isSelf) {
+				reply.code(403);
+				return {
+					error: "Forbidden",
+					message: "Нельзя деактивировать собственную учётную запись.",
+				};
+			}
 			try {
+				const [targetUser] = await tx
+					.select({ id: users.id, role: users.role })
+					.from(users)
+					.where(and(eq(users.id, staffId), eq(users.organizationId, orgId)))
+					.limit(1);
+				if (!targetUser) {
+					reply.code(404);
+					return {
+						error: "StaffDeactivateNotFound",
+						reason: "staff_not_found",
+						message: staffDeactivateNotFoundMessage,
+					};
+				}
+				if (targetUser.role === "owner" && principal.role !== "owner") {
+					reply.code(403);
+					return {
+						error: "Forbidden",
+						message: "Деактивация учётной записи владельца клиники доступна только владельцу.",
+					};
+				}
 				await deactivateStaffMemberInDb(orgId, staffId, tx);
 				await revokeAllStaffSessionsForUser({
 					organizationId: orgId,
