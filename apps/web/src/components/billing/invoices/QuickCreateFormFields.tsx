@@ -5,7 +5,8 @@
  * Strictly <= 120 lines per Mandate 8b.
  */
 
-import React from "react";
+import React, { useEffect, useState } from "react";
+import { parseNonNegativeRublesDraft } from "../../../utils/strictNumberParsing.js";
 import { DenteInput } from "../../ui";
 
 interface QuickCreateFormFieldsProps {
@@ -29,6 +30,33 @@ export const QuickCreateFormFields: React.FC<QuickCreateFormFieldsProps> = ({
 	newIsWarranty100,
 	currentDoctorName,
 }) => {
+	const [priceDraft, setPriceDraft] = useState<string>(() => String(newServicePriceRub));
+	const [priceError, setPriceError] = useState<string | undefined>(undefined);
+
+	useEffect(() => {
+		const parsedCurrent = parseNonNegativeRublesDraft(priceDraft);
+		if (parsedCurrent.kind === "valid" && parsedCurrent.rubles === newServicePriceRub) return;
+		if (parsedCurrent.kind === "empty" && newServicePriceRub === 0) return;
+		setPriceDraft(String(newServicePriceRub));
+		setPriceError(undefined);
+	}, [newServicePriceRub]);
+
+	const handlePriceChange = (rawValue: string) => {
+		setPriceDraft(rawValue);
+		const parsed = parseNonNegativeRublesDraft(rawValue);
+		if (parsed.kind === "empty") {
+			setPriceError(undefined);
+			setNewServicePriceRub(0);
+			return;
+		}
+		if (parsed.kind === "valid") {
+			setPriceError(undefined);
+			setNewServicePriceRub(parsed.rubles);
+			return;
+		}
+		setPriceError("Введите сумму цифрами, например 5 000");
+	};
+
 	return (
 		<div className="space-y-4">
 			<div className="space-y-1.5">
@@ -69,12 +97,12 @@ export const QuickCreateFormFields: React.FC<QuickCreateFormFieldsProps> = ({
 					</label>
 					<DenteInput
 						id="input-new-invoice-price"
-						type="number"
-						min={0}
-						step="1"
+						type="text"
+						inputMode="decimal"
 						disabled={newIsWarranty100}
-						value={newIsWarranty100 ? 0 : newServicePriceRub}
-						onChange={(e) => setNewServicePriceRub(Math.max(0, parseFloat(e.target.value) || 0))}
+						value={newIsWarranty100 ? "0" : priceDraft}
+						error={newIsWarranty100 ? undefined : priceError}
+						onChange={(e) => handlePriceChange(e.target.value)}
 						data-testid="input-new-invoice-price"
 						className="font-mono font-bold"
 						containerClassName="min-w-0"

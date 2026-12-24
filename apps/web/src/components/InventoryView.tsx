@@ -6,6 +6,7 @@ import { DenteButton, DenteModalLoadingFallback, DenteSelect, DenteSkeleton } fr
 import { useIsMobile } from "../hooks/useIsMobile.js";
 import { useClinicCapabilities } from "../hooks/useClinicCapabilities.js";
 import { useAppStore } from "../store/appStore.js";
+import { parseStrictFiniteNumber } from "../utils/strictNumberParsing.js";
 import { useInventoryLogic } from "./inventory/useInventoryLogic.js";
 import type { InventorySubTab } from "./inventory/useInventoryRules.js";
 import { InventoryTopToolbar } from "./inventory/InventoryTopToolbar.js";
@@ -150,7 +151,12 @@ const InventoryViewInner: React.FC<InventoryViewProps> = ({
 
 	const stockMap = useMemo(() => {
 		const map: Record<string, number> = {};
-		for (const it of items) map[it.id] = Number(it.stockQuantity) || 0;
+		for (const it of items) {
+			const qty = parseStrictFiniteNumber(it.stockQuantity);
+			if (qty !== null) {
+				map[it.id] = qty;
+			}
+		}
 		return map;
 	}, [items]);
 
@@ -349,7 +355,10 @@ const InventoryViewInner: React.FC<InventoryViewProps> = ({
 					setIsInboundInvoiceModalOpen={() => setIsInboundWaybillOpen(true)}
 					openAddModal={openAddModal}
 					selectedCategory={selectedCategory}
-					onSelectCategory={(catId) => setSelectedCategory(catId as InventoryCategoryFilter)}
+					onSelectCategory={(catId) => {
+						const matched = INVENTORY_CATEGORIES.find((cat) => cat.id === catId);
+						if (matched) setSelectedCategory(matched.id);
+					}}
 					categoryOptions={INVENTORY_CATEGORIES}
 				/>
 			)}

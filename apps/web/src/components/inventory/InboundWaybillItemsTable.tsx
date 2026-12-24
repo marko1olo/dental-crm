@@ -4,9 +4,14 @@
  * Таблица строк приходной накладной с автоматическим расчетом сумм и детектом овердрафта.
  */
 
-import React from "react";
+import React, { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { rublesToKopecks } from "@dental/shared";
+import { multiplyKopecksFractional } from "@dental/shared";
+import {
+	parseNonNegativeRublesDraft,
+	parseStrictFiniteNumber,
+	parseStrictRublesToKopecks,
+} from "../../utils/strictNumberParsing.js";
 import { DenteButton, DenteInput, DenteMoney } from "../ui/index.js";
 import type { InboundWaybillLineItem } from "./InboundWaybillModal.js";
 
@@ -34,6 +39,38 @@ export const InboundWaybillItemsTable: React.FC<InboundWaybillItemsTableProps> =
 	onUpdateLine,
 	datalistId,
 }) => {
+	const [qtyDrafts, setQtyDrafts] = useState<Record<string, string>>({});
+	const [qtyErrors, setQtyErrors] = useState<Record<string, string>>({});
+	const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
+	const [priceErrors, setPriceErrors] = useState<Record<string, string>>({});
+
+	const clearLineDrafts = (lineId: string) => {
+		setQtyDrafts((prev) => {
+			if (!(lineId in prev)) return prev;
+			const next = { ...prev };
+			delete next[lineId];
+			return next;
+		});
+		setQtyErrors((prev) => {
+			if (!(lineId in prev)) return prev;
+			const next = { ...prev };
+			delete next[lineId];
+			return next;
+		});
+		setPriceDrafts((prev) => {
+			if (!(lineId in prev)) return prev;
+			const next = { ...prev };
+			delete next[lineId];
+			return next;
+		});
+		setPriceErrors((prev) => {
+			if (!(lineId in prev)) return prev;
+			const next = { ...prev };
+			delete next[lineId];
+			return next;
+		});
+	};
+
 	return (
 		<div className="border border-[var(--line)] rounded-xl overflow-hidden bg-[var(--paper)]">
 			<div className="p-3 bg-[var(--paper-soft)] border-b border-[var(--line)] flex items-center justify-between text-xs font-semibold">
@@ -52,10 +89,20 @@ export const InboundWaybillItemsTable: React.FC<InboundWaybillItemsTableProps> =
 			<div className="divide-y divide-[var(--line)] max-h-[260px] overflow-y-auto">
 				{lines.map((line, idx) => {
 					const matched = inventoryItems.find((it) => it.name.toLowerCase() === line.name.toLowerCase());
-					const currentStock = matched ? Number(matched.stockQuantity ?? matched.currentQty ?? 0) : null;
+					const currentStock = matched
+						? parseStrictFiniteNumber(matched.stockQuantity ?? matched.currentQty)
+						: null;
 					const hasOverdraft = currentStock !== null && currentStock < 0;
-					const priceVal = line.priceRub ?? (line.unitCostRub ? Number(line.unitCostRub) : 0);
-					const lineKopecks = Math.round((Number(line.quantity) || 0) * rublesToKopecks(Number(priceVal) || 0));
+					const unitPriceKop = parseStrictRublesToKopecks(line.priceRub ?? line.unitCostRub);
+					const parsedQty = parseStrictFiniteNumber(line.quantity);
+					const lineKopecks =
+						parsedQty !== null && parsedQty >= 0 && unitPriceKop !== null && unitPriceKop >= 0
+							? multiplyKopecksFractional(unitPriceKop, parsedQty)
+							: null;
+					const qtyDisplay = qtyDrafts[line.id] ?? String(line.quantity);
+					const priceDisplay =
+						priceDrafts[line.id] ??
+						(line.priceRub !== undefined ? String(line.priceRub) : line.unitCostRub !== undefined ? String(line.unitCostRub) : "0");
 
 					return (
 						<div key={line.id} className="p-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 text-xs hover:bg-[var(--paper-soft)]/50">
@@ -65,7 +112,10 @@ export const InboundWaybillItemsTable: React.FC<InboundWaybillItemsTableProps> =
 							<div className="flex-1 min-w-[200px]">
 								<DenteInput
 									value={line.name}
-									onChange={(e) => onUpdateLine(line.id, "name", e.target.value)}
+									onChange={(e) => {
+										clearLineDrafts(line.id);
+										onUpdateLine(line.id, "name", e.target.value);
+									}}
 									placeholder="Выберите наименование..."
 									list={datalistId}
 									data-testid={`invoice-item-name-${idx}`}
@@ -76,15 +126,39 @@ export const InboundWaybillItemsTable: React.FC<InboundWaybillItemsTableProps> =
 									</span>
 								)}
 								<div className="text-xs text-[var(--ink-muted)] mt-0.5 font-mono">
-									Партия FEFO: {line.lotNumber || "SEPT-2026-A"} | Годен до: {line.expirationDate || "2028-12-31"}
+									Партия FEFO: {line.lotNumber || "Не указана"} | Годен до: {line.expirationDate || "Не указан"}
 								</div>
 							</div>
 							<div className="flex items-center gap-2">
 								<DenteInput
-									type="number"
-									min="1"
-									value={line.quantity}
-									onChange={(e) => onUpdateLine(line.id, "quantity", Number(e.target.value))}
+									type="text"
+									inputMode="decimal"
+									value={qtyDisplay}
+									error={qtyErrors[line.id]}
+									onChange={(e) => {
+										const rawValue = e.target.value;
+										setQtyDrafts((prev) => ({ ...prev, [line.id]: rawValue }));
+										if (rawValue.trim() === "") {
+											setQtyErrors((prev) => {
+												const next = { ...prev };
+												delete next[line.id];
+												return next;
+											});
+											onUpdateLine(line.id, "quantity", 0);
+											return;
+										}
+										const nextQty = parseStrictFiniteNumber(rawValue);
+										if (nextQty === null || nextQty < 0) {
+											setQtyErrors((prev) => ({ ...prev, [line.id]: "Введите число" }));
+											return;
+										}
+										setQtyErrors((prev) => {
+											const next = { ...prev };
+											delete next[line.id];
+											return next;
+										});
+										onUpdateLine(line.id, "quantity", nextQty);
+									}}
 									placeholder="Кол-во"
 									containerClassName="!w-20 shrink-0"
 									className="text-right font-mono"
@@ -93,11 +167,34 @@ export const InboundWaybillItemsTable: React.FC<InboundWaybillItemsTableProps> =
 								<span className="w-10 text-[var(--ink-muted)] text-center">{line.unit || "шт."}</span>
 								<div className="w-28 flex items-center gap-1">
 									<DenteInput
-										type="number"
-										min="0"
-										step="0.01"
-										value={priceVal}
-										onChange={(e) => onUpdateLine(line.id, "priceRub", Number(e.target.value))}
+										type="text"
+										inputMode="decimal"
+										value={priceDisplay}
+										error={priceErrors[line.id]}
+										onChange={(e) => {
+											const rawValue = e.target.value;
+											setPriceDrafts((prev) => ({ ...prev, [line.id]: rawValue }));
+											const parsed = parseNonNegativeRublesDraft(rawValue);
+											if (parsed.kind === "empty") {
+												setPriceErrors((prev) => {
+													const next = { ...prev };
+													delete next[line.id];
+													return next;
+												});
+												onUpdateLine(line.id, "priceRub", 0);
+												return;
+											}
+											if (parsed.kind === "valid") {
+												setPriceErrors((prev) => {
+													const next = { ...prev };
+													delete next[line.id];
+													return next;
+												});
+												onUpdateLine(line.id, "priceRub", parsed.rubles);
+												return;
+											}
+											setPriceErrors((prev) => ({ ...prev, [line.id]: "Введите сумму" }));
+										}}
 										placeholder="Цена ₽"
 										className="text-right font-mono font-bold"
 										data-testid={`invoice-item-price-${idx}`}
@@ -112,6 +209,7 @@ export const InboundWaybillItemsTable: React.FC<InboundWaybillItemsTableProps> =
 									size="sm"
 									leftIcon={<Trash2 strokeWidth={1.75} />}
 									onClick={() => {
+										clearLineDrafts(line.id);
 										if (lines.length > 1) {
 											onRemoveLine(line.id);
 										} else {

@@ -14,6 +14,7 @@ import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from "../../lib/denteRequestHeaders.js";
+import { parseStrictKopecksBigInt } from "../../utils/strictNumberParsing.js";
 
 const kopecksTextSchema = z.union([z.string(), z.number()]);
 
@@ -194,6 +195,17 @@ export async function fetchW18FiscalJobs(
 export async function retryW18FiscalJob(params: {
 	readonly job: W18UiFiscalJob;
 }): Promise<W18UiFiscalJob> {
+	const parsedTotalKop = parseStrictKopecksBigInt(params.job.receiptTotalKopecks);
+	if (
+		parsedTotalKop === null ||
+		parsedTotalKop < 0n ||
+		parsedTotalKop > BigInt(Number.MAX_SAFE_INTEGER)
+	) {
+		throw new Error(
+			"Некорректная сумма чека в фискальном задании — повторная отправка отменена.",
+		);
+	}
+	const receiptTotalKopecksNum = Number(parsedTotalKop);
 	const resultSchema = z.object({ job: w18UiFiscalJobSchema });
 	const data = await fetchParsedJson(
 		"/api/v1/finance/fiscal-saga/execute",
@@ -211,7 +223,7 @@ export async function retryW18FiscalJob(params: {
 				operationType: params.job.operationType,
 				autoRotateShift: true,
 				tenders: {
-					cashKopecks: Number(params.job.receiptTotalKopecks) || 0,
+					cashKopecks: receiptTotalKopecksNum,
 					cardKopecks: 0,
 					sbpKopecks: 0,
 					advanceKopecks: 0,
@@ -222,7 +234,7 @@ export async function retryW18FiscalJob(params: {
 						lineId: params.job.id,
 						name: "Медицинская услуга",
 						fiscalCategory: "medical_service",
-						unitPriceKopecks: Number(params.job.receiptTotalKopecks) || 0,
+						unitPriceKopecks: receiptTotalKopecksNum,
 						quantity: 1,
 						lineDiscountKopecks: 0,
 						allowCheckDiscount: true,

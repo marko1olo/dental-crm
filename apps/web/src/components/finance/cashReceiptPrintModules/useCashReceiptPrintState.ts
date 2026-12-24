@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { kopecksMul, rubToKopecks, toExactKopecks } from "@dental/shared";
+import { kopecksMul, kopecksToRubles, rubToKopecks, toExactKopecks } from "@dental/shared";
 import { useAppStore } from "../../../store/appStore.js";
 import { isDemoShowcaseMode } from "../../../utils/demoModeEngine.js";
+import {
+	parseStrictFiniteNumber,
+	parseStrictRublesToKopecks,
+} from "../../../utils/strictNumberParsing.js";
 import { showToast } from "../../GlobalToast.js";
 import { copyToClinicClipboard } from "../../ui/CopyableValue.js";
 import {
@@ -25,7 +29,7 @@ export function useCashReceiptPrintState(props: CashReceiptPrintModalProps) {
 		clinicInn = storeProfile?.inn?.trim() || "",
 		clinicAddress = storeProfile?.address?.trim() || "",
 		cashierFullName = "Кассир",
-		attendingDoctorName = "Врач-стоматолог",
+		attendingDoctorName = "",
 		defaultFormat = "80mm",
 	} = props;
 	const clinicTimezone = storeProfile?.timezone;
@@ -49,11 +53,13 @@ export function useCashReceiptPrintState(props: CashReceiptPrintModalProps) {
 			const invoiceItems: readonly Order804nFiscalReceiptItem[] =
 				invoice.items && invoice.items.length > 0
 					? invoice.items.map((it, idx) => {
-							const priceRub = Number(it.priceRub) || 0;
-							const qty = Number(it.quantity) || 1;
-							const totalRub = priceRub * qty;
-							const priceKop = rubToKopecks(priceRub);
-							const totalKop = rubToKopecks(totalRub);
+							const parsedPriceKop = parseStrictRublesToKopecks(it.priceRub);
+							const priceKop = parsedPriceKop !== null && parsedPriceKop >= 0 ? parsedPriceKop : zeroKop;
+							const priceRub = kopecksToRubles(priceKop);
+							const parsedQty = parseStrictFiniteNumber(it.quantity);
+							const qty = parsedQty !== null && parsedQty > 0 ? parsedQty : 1;
+							const totalKop = kopecksMul(priceKop, qty);
+							const totalRub = kopecksToRubles(totalKop);
 
 							return {
 								id: it.id || `inv-item-${idx}`,
@@ -121,8 +127,8 @@ export function useCashReceiptPrintState(props: CashReceiptPrintModalProps) {
 			return generateFiscalReceipt54Fz({
 				items: invoiceItems,
 				splitPayment,
-				patientId: invoice.patientId || "pat-default",
-				patientName: invoice.patientName || "Пациент",
+				patientId: invoice.patientId || "",
+				patientName: invoice.patientName?.trim() || "",
 				customerContact: invoice.patientPhone || "",
 				cashierFullName,
 				clinicLegalName: clinicName,
@@ -136,8 +142,8 @@ export function useCashReceiptPrintState(props: CashReceiptPrintModalProps) {
 		return generateFiscalReceipt54Fz({
 			items: [],
 			splitPayment: {},
-			patientId: "pat-default",
-			patientName: "Пациент",
+			patientId: "",
+			patientName: "",
 			customerContact: "",
 			cashierFullName,
 			clinicLegalName: clinicName,

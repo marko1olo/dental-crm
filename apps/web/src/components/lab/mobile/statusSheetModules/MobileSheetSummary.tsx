@@ -22,8 +22,10 @@ export function MobileSheetSummary({ order }: MobileSheetSummaryProps): React.JS
 					{constructionDisplay}
 				</span>
 				<span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[var(--paper)] border border-[var(--line)] text-xs font-bold">
-					<span className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0" style={{ backgroundColor: swatchBg }} />
-					<span>VITA {order.colorVita || "A2"}</span>
+					{order.colorVita ? (
+						<span className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0" style={{ backgroundColor: swatchBg }} />
+					) : null}
+					<span>{order.colorVita ? `VITA ${order.colorVita}` : "Оттенок не указан"}</span>
 				</span>
 			</div>
 

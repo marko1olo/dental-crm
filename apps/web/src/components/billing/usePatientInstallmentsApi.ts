@@ -17,7 +17,8 @@ import {
 	type InternalInstallmentScheduleItem,
 	evaluateInstallmentStatus,
 } from "./installmentsEngine.js";
-import { generateUuidV7, rublesToKopecks } from "@dental/shared";
+import { generateUuidV7, rublesToKopecks, toExactKopecks } from "@dental/shared";
+import { parseStrictRublesToKopecks } from "../../utils/strictNumberParsing.js";
 import {
 	isPlainRecord,
 	parseJsonEnvelope,
@@ -104,6 +105,7 @@ interface ContractDetailPayload {
 	readonly contract: ServerContractRecord;
 	readonly patientName?: string | undefined;
 	readonly patientPhone?: string | undefined;
+	readonly doctorName?: string | undefined;
 	readonly tranches: ServerTrancheRecord[];
 }
 
@@ -119,6 +121,7 @@ function parseContractDetailPayload(value: unknown): ContractDetailPayload | nul
 		contract: unwrapped.contract,
 		...(typeof unwrapped.patientName === "string" ? { patientName: unwrapped.patientName } : {}),
 		...(typeof unwrapped.patientPhone === "string" ? { patientPhone: unwrapped.patientPhone } : {}),
+		...(typeof unwrapped.doctorName === "string" ? { doctorName: unwrapped.doctorName } : {}),
 		tranches,
 	};
 }
@@ -142,16 +145,28 @@ function isCreateContractPayload(value: unknown): value is CreateContractPayload
 	);
 }
 
+function parseContractMoneyKopecks(value: number | string | null | undefined, field: string) {
+	const parsed = parseStrictRublesToKopecks(value);
+	if (parsed !== null) return parsed;
+	clientLogger.warn(
+		`[usePatientInstallmentsApi] Некорректная денежная сумма в поле ${field}`,
+		{ field, value },
+		{ module: "Billing" },
+	);
+	return toExactKopecks(0);
+}
+
 export function mapServerContractToInstallmentPlan(serverData: {
 	readonly contract: ServerContractRecord;
 	readonly patientName?: string | undefined;
 	readonly patientPhone?: string | undefined;
+	readonly doctorName?: string | undefined;
 	readonly tranches: readonly ServerTrancheRecord[];
 }): InstallmentPlan {
 	const c = serverData.contract;
 	const tranches = serverData.tranches || [];
 	const schedule: InternalInstallmentScheduleItem[] = tranches.map((t) => {
-		const amountKop = rublesToKopecks(Number(t.amountRub));
+		const amountKop = parseContractMoneyKopecks(t.amountRub, "tranche.amountRub");
 		const isPaid = Boolean(t.isPaid);
 		const dueTime = new Date(t.dueDate).getTime();
 		const isOverdue = !isPaid && dueTime < Date.now();
@@ -184,18 +199,18 @@ export function mapServerContractToInstallmentPlan(serverData: {
 		id: c.id,
 		contractNumber: c.contractNumber,
 		patientId: c.patientId,
-		patientName: serverData.patientName || "Пациент",
+		patientName: serverData.patientName?.trim() || "",
 		patientPhone: serverData.patientPhone || "",
-		doctorName: "Лечащий врач",
+		doctorName: serverData.doctorName?.trim() || "",
 		treatmentTitle: "Лечение по рассрочке клиники (0%)",
-		totalAmountKopecks: rublesToKopecks(Number(c.totalAmountRub)),
-		downPaymentKopecks: rublesToKopecks(Number(c.downPaymentRub)),
+		totalAmountKopecks: parseContractMoneyKopecks(c.totalAmountRub, "contract.totalAmountRub"),
+		downPaymentKopecks: parseContractMoneyKopecks(c.downPaymentRub, "contract.downPaymentRub"),
 		monthsCount: c.monthsCount,
 		monthlyPaymentKopecks: schedule[0]?.amountKopecks ?? 0,
 		startDateIso: new Date(c.signedAt).toISOString(),
 		schedule: evalResult.updatedSchedule,
-		paidAmountKopecks: rublesToKopecks(Number(c.paidAmountRub)),
-		remainingDebtKopecks: rublesToKopecks(Number(c.remainingAmountRub)),
+		paidAmountKopecks: parseContractMoneyKopecks(c.paidAmountRub, "contract.paidAmountRub"),
+		remainingDebtKopecks: parseContractMoneyKopecks(c.remainingAmountRub, "contract.remainingAmountRub"),
 		overdueDebtKopecks: evalResult.overdueDebtKopecks,
 		status: evalResult.status,
 		nextPaymentDueItem: evalResult.nextPaymentDueItem,

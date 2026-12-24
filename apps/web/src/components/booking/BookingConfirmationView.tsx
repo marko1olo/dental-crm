@@ -74,7 +74,7 @@ export const BookingConfirmationView: React.FC<BookingConfirmationViewProps> = (
 	const branchName = confirmationData?.branch?.name || selectedBranch?.name || "";
 	const branchAddress = confirmationData?.branch?.address || selectedBranch?.address || "";
 	const cabinet = confirmationData?.cabinetNumber || "Уточняется на ресепшене";
-	const patientDisplayName = confirmationData?.patientName || patientName || "Пациент";
+	const patientDisplayName = confirmationData?.patientName?.trim() || patientName?.trim() || "";
 	const patientDisplayPhone = confirmationData?.patientPhone || patientPhone || "";
 	const isUnconfirmed = Boolean(confirmationData?.status === "unconfirmed" || confirmationData?.isPreBooking || confirmationData?.comment?.includes("Предварительная бронь"));
 	const startsAt = confirmationData?.startsAt || selectedSlot?.startsAt || new Date().toISOString();

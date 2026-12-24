@@ -34,7 +34,7 @@ export function LabOrderCardDetails({ order }: LabOrderCardDetailsProps): React.
 				<div className="flex justify-between gap-2">
 					<span className="text-[var(--muted)] shrink-0">Цвет VITA:</span>
 					<span className="font-bold text-teal-600 dark:text-teal-400 font-mono">
-						{order.colorVita || "A2"} {order.shadeStump ? `(Культя: ${order.shadeStump})` : ""}
+						{order.colorVita || "Не указан"}{order.shadeStump ? ` (Культя: ${order.shadeStump})` : ""}
 					</span>
 				</div>
 				{is3DScan && (

@@ -134,7 +134,7 @@ export function LabTrackingRestorationSummary({
 					</div>
 					<div>
 						<span className="text-[var(--muted)] block">Цвет VITA:</span>
-						<strong className="text-sm text-[var(--ink)]">{order.colorVita || "A2"} {order.shadeStump ? `(Культя ${order.shadeStump})` : ""}</strong>
+						<strong className="text-sm text-[var(--ink)]">{order.colorVita || "Не указан"}{order.shadeStump ? ` (Культя ${order.shadeStump})` : ""}</strong>
 					</div>
 					<div>
 						<span className="text-[var(--muted)] block">Стоимость ЗТЛ:</span>
@@ -167,9 +167,9 @@ export function LabTrackingRestorationSummary({
 			{!financialGateResult.isGatePassed && !gateOverride && (
 				<DentalLabFinancialGate
 					gateResult={financialGateResult}
-					patientName={order.patientName || "Пациент"}
+					patientName={order.patientName || ""}
 					stageTitle={`Наряд ЗТЛ (${order.constructionType || "Протезирование"})`}
-					doctorName={order.doctorName || "Лечащий врач"}
+					doctorName={order.doctorName || ""}
 					variant="banner"
 					onConfirmOverride={onConfirmOverride}
 					onOpenInstallmentModal={onOpenInstallmentModal}

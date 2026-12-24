@@ -81,6 +81,7 @@ function isDmsRegistryServiceRecord(
 }
 import { isDemoShowcaseMode } from "../../../lib/demoMode.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
+import { parseNonNegativeRublesDraft } from "../../../utils/strictNumberParsing.js";
 import { showToast } from "../../GlobalToast.js";
 import { printHtmlViaIframe } from "../../documents/printHtmlViaIframe.js";
 
@@ -450,7 +451,12 @@ export function useDmsStudioState({
 		letterRemainingLimitRub,
 	} = splitResult;
 	const patientDueRub = totalPatientCoPayRub;
-	const mixedCashRub = Math.max(0, Math.min(patientDueRub, Number(mixedCashRubInput) || 0));
+	const parsedMixedCashDraft = parseNonNegativeRublesDraft(mixedCashRubInput);
+	const isMixedCashInputInvalid = parsedMixedCashDraft.kind === "invalid";
+	const mixedCashRub =
+		parsedMixedCashDraft.kind === "valid"
+			? Math.min(patientDueRub, parsedMixedCashDraft.rubles)
+			: 0;
 	const mixedCardRub = Math.max(0, patientDueRub - mixedCashRub);
 
 	const registryRecords: readonly DmsRegistryServiceRecord[] = useMemo(() => {
@@ -485,7 +491,11 @@ export function useDmsStudioState({
 			descriptionRu: "Крупнейший страховщик ДМС в РФ.",
 		};
 		const company = availableInsurers.find((i) => i.id === selectedInsurerId) ?? availableInsurers[0] ?? fallbackCompany;
-		const limitRub = Number(newLetterLimitRub || 50000);
+		if (!Number.isFinite(newLetterLimitRub) || newLetterLimitRub <= 0) {
+			showToast("Укажите положительный лимит покрытия гарантийного письма", "warning");
+			return;
+		}
+		const limitRub = newLetterLimitRub;
 		const letNum = newLetterNumber.trim() || `ГП-${Date.now().toString().slice(-5)}`;
 		const letterUuid = generateUuidV7();
 
@@ -509,7 +519,7 @@ export function useDmsStudioState({
 			programExclusions: [],
 			approvedServiceCodes: ["A16.07.002.001", "A16.07.030.002", "A11.07.010", "A06.07.012"],
 			approvedServiceCodes804n: ["A16.07.002.001", "A16.07.030.002", "A11.07.010", "A06.07.012"],
-			approvedTeethFdi: ["16"],
+			approvedTeethFdi: [],
 			approvedDiagnosisCodes: ["K02.1", "K04.0"],
 			approvedDiagnosisMkb10: ["K02.1", "K04.0"],
 			status: "active",
@@ -657,6 +667,10 @@ export function useDmsStudioState({
 	};
 
 	const handleApplySplit = () => {
+		if (paymentMethod === "mixed" && isMixedCashInputInvalid) {
+			showToast("Проверьте сумму наличной доплаты — введите число, например 5 000", "warning");
+			return;
+		}
 		setIsSplitApproved(true);
 		if (
 			selectedLetter?.id &&

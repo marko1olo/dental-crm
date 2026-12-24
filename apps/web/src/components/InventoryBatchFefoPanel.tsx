@@ -1,4 +1,3 @@
-import { rublesToKopecks } from "@dental/shared";
 import {
 	ArrowDownToLine,
 	ArrowUpFromLine,
@@ -11,6 +10,10 @@ import {
 	X,
 } from "lucide-react";
 import React, { useCallback, useMemo, useState } from "react";
+import {
+	parseStrictFiniteNumber,
+	parseStrictRublesToKopecks,
+} from "../utils/strictNumberParsing.js";
 import { getExpiryTrafficLight } from "./inventory/WarehouseStockTable.js";
 import type { InventoryItem } from "./inventory/useInventoryLogic.js";
 import {
@@ -74,8 +77,10 @@ export const InventoryBatchFefoPanel: React.FC<InventoryBatchFefoPanelProps> = (
 		let totalBatchedStock = 0;
 
 		for (const entry of itemsWithFefo) {
-			const qty = Number(entry.item.stockQuantity) || 0;
-			totalBatchedStock += qty;
+			const qty = parseStrictFiniteNumber(entry.item.stockQuantity);
+			if (qty !== null) {
+				totalBatchedStock += qty;
+			}
 
 			if (entry.status === "expired") {
 				expiredCount++;
@@ -275,9 +280,10 @@ export const InventoryBatchFefoPanel: React.FC<InventoryBatchFefoPanelProps> = (
 				header: "Текущий остаток",
 				align: "right",
 				render: ({ item }) => {
-					const qty = Number(item.stockQuantity) || 0;
-					const isLow = qty <= (Number(item.criticalThreshold) || 0);
-					const isOverdraft = qty <= 0;
+					const qty = parseStrictFiniteNumber(item.stockQuantity);
+					const threshold = parseStrictFiniteNumber(item.criticalThreshold);
+					const isLow = qty !== null && threshold !== null && qty <= threshold;
+					const isOverdraft = qty !== null && qty <= 0;
 					return (
 						<div className="flex flex-col items-end">
 							<span
@@ -289,7 +295,7 @@ export const InventoryBatchFefoPanel: React.FC<InventoryBatchFefoPanelProps> = (
 											: "text-[var(--ink)]"
 								}`}
 							>
-								{qty} {item.unit || "шт."}
+								{qty !== null ? `${qty} ${item.unit || "шт."}` : "—"}
 							</span>
 							{isOverdraft ? (
 								<span
@@ -309,7 +315,7 @@ export const InventoryBatchFefoPanel: React.FC<InventoryBatchFefoPanelProps> = (
 				align: "right",
 				render: ({ item }) => (
 					<DenteMoney
-						kopecks={item.unitCostRub ? rublesToKopecks(Number(item.unitCostRub)) : null}
+						kopecks={parseStrictRublesToKopecks(item.unitCostRub)}
 						size="xs"
 						align="right"
 						emphasize="muted"
@@ -402,7 +408,8 @@ export const InventoryBatchFefoPanel: React.FC<InventoryBatchFefoPanelProps> = (
 									if (onWriteOffExpired) {
 										onWriteOffExpired(expItem);
 									} else {
-										onDeductItem(expItem, Number(expItem.stockQuantity) || 1);
+										const expQty = parseStrictFiniteNumber(expItem.stockQuantity);
+										onDeductItem(expItem, expQty !== null && expQty > 0 ? expQty : 1);
 									}
 								}
 							}}
@@ -465,8 +472,8 @@ export const InventoryBatchFefoPanel: React.FC<InventoryBatchFefoPanelProps> = (
 						}
 						renderMobileCard={(entry) => {
 							const { item, fefoInfo, status } = entry;
-							const qty = Number(item.stockQuantity) || 0;
-							const isOverdraft = qty <= 0;
+							const qty = parseStrictFiniteNumber(item.stockQuantity);
+							const isOverdraft = qty !== null && qty <= 0;
 							const tone =
 								status === "expired"
 									? "danger"
@@ -497,11 +504,11 @@ export const InventoryBatchFefoPanel: React.FC<InventoryBatchFefoPanelProps> = (
 									</div>
 									<div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
 										<span>
-											Остаток: <strong className="font-mono text-[var(--ink)]">{qty} {item.unit || "шт."}</strong>
+											Остаток: <strong className="font-mono text-[var(--ink)]">{qty !== null ? `${qty} ${item.unit || "шт."}` : "—"}</strong>
 											{isOverdraft ? " (Овердрафт)" : ""}
 										</span>
 										<DenteMoney
-											kopecks={item.unitCostRub ? rublesToKopecks(Number(item.unitCostRub)) : null}
+											kopecks={parseStrictRublesToKopecks(item.unitCostRub)}
 											size="xs"
 											align="right"
 										/>

@@ -54,9 +54,9 @@ export const LostPatientCard: React.FC<LostPatientCardProps> = ({
 						className="justify-start text-left font-semibold text-[var(--ink)] hover:text-[var(--primary)] text-sm px-1.5 -mx-1.5 py-1 underline-offset-2 hover:underline"
 						title="Открыть медицинскую карту пациента"
 					>
-						{patient?.patientName && patient.patientName !== "Пациент"
-							? patient.patientName
-							: (patient?.patientName || "Пациент")}
+						{patient?.patientName?.trim() && patient.patientName.trim() !== "Пациент"
+							? patient.patientName.trim()
+							: "ФИО не указано"}
 					</DenteButton>
 					<span className={`px-2 py-0.5 rounded border text-xs font-medium ${badgeClass}`}>
 						{risk.bandLabel}

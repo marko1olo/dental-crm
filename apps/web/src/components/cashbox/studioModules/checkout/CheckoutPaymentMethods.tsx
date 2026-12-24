@@ -8,6 +8,7 @@
 import React, { useState } from "react";
 import { CreditCard, Gift, ShieldCheck, Wallet } from "lucide-react";
 import { formatKopecksToRub, kopecksToRubles } from "@dental/shared";
+import { parseNonNegativeRublesDraft } from "../../../../utils/strictNumberParsing.js";
 import { DenteButton } from "../../../ui/DenteButton.js";
 import { DenteInput } from "../../../ui/DenteInput.js";
 import {
@@ -77,7 +78,9 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 	setCertificateNumber,
 }) => {
 	const availableBalanceKopecks = patientDepositKopecks + patientFamilyBalanceKopecks;
-	const cashReceivedDisplay = kopecksToRubles(Number(cashReceivedKopecks));
+	const [cashReceivedDraft, setCashReceivedDraft] = useState<string | null>(null);
+	const [cashReceivedError, setCashReceivedError] = useState<string | undefined>(undefined);
+	const cashReceivedDisplay = cashReceivedDraft ?? String(kopecksToRubles(Number(cashReceivedKopecks)));
 	const isSecondaryMethod = method !== "cash" && method !== "card" && method !== "sbp";
 	const [showMoreMethods, setShowMoreMethods] = useState(() => isSecondaryMethod);
 	const primaryMethods = CASHBOX_TENDER_PRESETS.filter(
@@ -302,7 +305,11 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 									variant="secondary"
 									size="md"
 									data-testid={`btn-cash-${nom}`}
-									onClick={() => setCashReceivedKopecks(rubToKopecks(nom))}
+									onClick={() => {
+										setCashReceivedDraft(null);
+										setCashReceivedError(undefined);
+										setCashReceivedKopecks(rubToKopecks(nom));
+									}}
 									className="dente-btn dente-btn-secondary px-2.5 text-xs font-semibold font-mono tabular-nums"
 								>
 									+{nom} ₽
@@ -312,7 +319,11 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 								variant="secondary"
 								size="md"
 								data-testid="btn-cash-exact"
-								onClick={() => setCashReceivedKopecks(effectiveTotalKopecks)}
+								onClick={() => {
+									setCashReceivedDraft(null);
+									setCashReceivedError(undefined);
+									setCashReceivedKopecks(effectiveTotalKopecks);
+								}}
 								className="dente-btn dente-btn-secondary px-2.5 text-xs font-semibold"
 							>
 								Без сдачи
@@ -321,10 +332,29 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 					</div>
 					<div className="flex items-center gap-3">
 						<DenteInput
-							type="number"
+							type="text"
+							inputMode="decimal"
 							data-testid="input-cash-received"
 							value={cashReceivedDisplay}
-							onChange={(e) => setCashReceivedKopecks(rubToKopecks(Math.max(0, Number(e.target.value) || 0)))}
+							error={cashReceivedError}
+							onChange={(e) => {
+								const rawValue = e.target.value;
+								const parsed = parseNonNegativeRublesDraft(rawValue);
+								if (parsed.kind === "empty") {
+									setCashReceivedDraft("");
+									setCashReceivedError(undefined);
+									setCashReceivedKopecks(0n);
+									return;
+								}
+								if (parsed.kind === "valid") {
+									setCashReceivedDraft(rawValue);
+									setCashReceivedError(undefined);
+									setCashReceivedKopecks(parsed.kopecks);
+									return;
+								}
+								setCashReceivedDraft(rawValue);
+								setCashReceivedError("Введите сумму цифрами, например 5 000");
+							}}
 							containerClassName="!w-36"
 							className="font-mono tabular-nums text-base font-bold"
 							placeholder="Внесено"

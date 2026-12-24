@@ -22,6 +22,11 @@ import {
 	useInvoicesKeysetQuery,
 } from "../../lib/query/index.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
+import {
+	parseStrictFiniteNumber,
+	parseStrictRublesInput,
+	parseStrictRublesToKopecks,
+} from "../../utils/strictNumberParsing.js";
 import type { useMemoryLeakGuard } from "../../hooks/useMemoryLeakGuard.js";
 import type { BillingInvoice, InvoiceLineItem } from "./invoiceTypes.js";
 import {
@@ -103,7 +108,7 @@ export function useInvoicesData({
 	initialInvoices,
 	patientId,
 	patientName,
-	currentDoctorName = "Врач-стоматолог",
+	currentDoctorName = "",
 	memoryGuard,
 }: UseInvoicesDataParams) {
 	const [invoices, setInvoices] = useState<BillingInvoice[]>(() => {
@@ -168,14 +173,24 @@ export function useInvoicesData({
 					`СЧ-${String(raw.id || idx).slice(-6)}`,
 			);
 			const total = kopecksToRubles(totalAmountKopecks);
-			const paidAmountKopecks =
-				typeof raw.paidAmountKopecks === "number"
-					? raw.paidAmountKopecks
-					: typeof raw.paidAmountRub === "number" || typeof raw.paidAmountRub === "string"
-						? rublesToKopecks(Number(raw.paidAmountRub) || 0)
-						: raw.status === "paid"
-							? totalAmountKopecks
-							: 0;
+			let paidAmountKopecks = 0;
+			if (typeof raw.paidAmountKopecks === "number" && Number.isFinite(raw.paidAmountKopecks)) {
+				paidAmountKopecks = raw.paidAmountKopecks;
+			} else if (typeof raw.paidAmountRub === "number" || typeof raw.paidAmountRub === "string") {
+				const parsedPaidKop = parseStrictRublesToKopecks(raw.paidAmountRub);
+				if (parsedPaidKop !== null) {
+					paidAmountKopecks = parsedPaidKop;
+				} else {
+					clientLogger.warn(
+						"[useInvoicesData] Некорректная сумма оплаты paidAmountRub в ответе сервера",
+						{ invoiceId: raw.id, paidAmountRub: raw.paidAmountRub },
+						{ module: "Billing" },
+					);
+					paidAmountKopecks = raw.status === "paid" ? totalAmountKopecks : 0;
+				}
+			} else if (raw.status === "paid") {
+				paidAmountKopecks = totalAmountKopecks;
+			}
 			const paid = kopecksToRubles(paidAmountKopecks);
 			const normalizedStatus: BillingInvoice["status"] =
 				raw.status === "warranty_100"
@@ -191,12 +206,19 @@ export function useInvoicesData({
 				? rawItemsList
 						.filter((item): item is Record<string, unknown> => typeof item === "object" && item !== null)
 						.map((item, itemIdx) => {
+							const parsedQty = parseStrictFiniteNumber(item.quantity);
+							const resolvedQty = parsedQty !== null && parsedQty > 0 ? parsedQty : 1;
+							const parsedPriceRub =
+								typeof item.priceRub === "number" || typeof item.priceRub === "string"
+									? parseStrictRublesInput(item.priceRub)
+									: null;
+							const resolvedPriceRub = parsedPriceRub !== null ? parsedPriceRub : total;
 							const itemTotal = typeof item.totalAmountRub === "number"
 								? item.totalAmountRub
 								: typeof item.totalRub === "number"
 									? item.totalRub
-									: typeof item.priceRub === "number"
-										? item.priceRub * (Number(item.quantity) || 1)
+									: parsedPriceRub !== null
+										? parsedPriceRub * resolvedQty
 										: 0;
 							return {
 								id: typeof item.id === "string" ? item.id : `li-${String(raw.id || idx)}-${itemIdx}`,
@@ -206,8 +228,8 @@ export function useInvoicesData({
 								name: typeof item.name === "string" ? item.name : typeof item.title === "string" ? item.title : "Стоматологические услуги",
 								serviceName: typeof item.serviceName === "string" ? item.serviceName : undefined,
 								title: typeof item.title === "string" ? item.title : undefined,
-								quantity: typeof item.quantity === "number" ? item.quantity : Number(item.quantity) || 1,
-								priceRub: typeof item.priceRub === "number" ? item.priceRub : Number(item.priceRub) || total,
+								quantity: resolvedQty,
+								priceRub: resolvedPriceRub,
 								unitPriceRub: typeof item.unitPriceRub === "number" ? item.unitPriceRub : undefined,
 								totalRub: typeof item.totalRub === "number" ? item.totalRub : undefined,
 								totalAmountRub: itemTotal,
@@ -222,7 +244,10 @@ export function useInvoicesData({
 								name: String(
 									raw.title || raw.name || "Стоматологические услуги",
 								),
-								quantity: Number(raw.quantity) || 1,
+								quantity: (() => {
+									const q = parseStrictFiniteNumber(raw.quantity);
+									return q !== null && q > 0 ? q : 1;
+								})(),
 								priceRub: total,
 								totalAmountRub: total,
 							},
@@ -252,7 +277,7 @@ export function useInvoicesData({
 				number: invoiceNumber,
 				invoiceNumber,
 				patientId: String(raw.patientId || patientId || ""),
-				patientName: String(raw.patientName || patientName || "Пациент"),
+				patientName: String(raw.patientName || patientName || ""),
 				patientPhone:
 					typeof raw.patientPhone === "string"
 						? raw.patientPhone

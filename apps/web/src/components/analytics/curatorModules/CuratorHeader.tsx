@@ -25,7 +25,7 @@ export const CuratorHeader: React.FC<CuratorHeaderProps> = ({
 		{ value: "all", label: "Все кураторы клиники" },
 		...staffCurators.map((c) => ({
 			value: c.id,
-			label: c.fullName || c.name || "Без имени",
+			label: c.fullName?.trim() || c.name?.trim() || "Сотрудник (ФИО не заполнено)",
 		})),
 	];
 

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { Kopecks } from "@dental/shared";
+import { toExactKopecks } from "@dental/shared";
 import { fetchMarketingAttributionApi } from "../../../services/marketingApi";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing";
 import {
 	computeOnlineComparison,
 	computeOnlineSummary,
@@ -37,6 +39,71 @@ function mapIconType(key: string): SelfBookingChannelMetric["iconType"] {
 	if (key === "prodoctorov") return "prodoc";
 	if (key === "tg_bot") return "tg";
 	return "wa";
+}
+
+function parseNonNegativeMetricInt(
+	raw: number | string | null | undefined,
+	fieldName: string,
+	contextKey: string,
+): number {
+	if (raw === null || raw === undefined || raw === "") return 0;
+	const parsed = parseStrictFiniteNumber(raw);
+	if (parsed === null) {
+		clientLogger.warn(
+			`[useOnlineBookingData] Некорректное числовое значение метрики ${fieldName}`,
+			{ contextKey, fieldName, raw },
+			{ module: "Analytics" },
+		);
+		return 0;
+	}
+	return Math.max(0, Math.round(parsed));
+}
+
+export function mapSelfBookingChannelDto(c: SelfBookingChannelDto): SelfBookingChannelMetric {
+	return {
+		key: c.key,
+		nameRu: c.nameRu || c.key,
+		categoryRu: c.categoryRu || "Самозапись",
+		iconType: mapIconType(c.key),
+		viewsCount: parseNonNegativeMetricInt(c.viewsCount, "viewsCount", c.key),
+		slotSelectedCount: parseNonNegativeMetricInt(c.slotSelectedCount, "slotSelectedCount", c.key),
+		bookingsCount: parseNonNegativeMetricInt(c.bookingsCount, "bookingsCount", c.key),
+		attendedCount: parseNonNegativeMetricInt(c.attendedCount, "attendedCount", c.key),
+		noShowCount: parseNonNegativeMetricInt(c.noShowCount, "noShowCount", c.key),
+		paidPatientsCount: parseNonNegativeMetricInt(c.paidPatientsCount, "paidPatientsCount", c.key),
+		revenueKopecks: toExactKopecks(
+			parseNonNegativeMetricInt(c.revenueKopecks, "revenueKopecks", c.key),
+		),
+		spentKopecks: toExactKopecks(
+			parseNonNegativeMetricInt(c.spentKopecks, "spentKopecks", c.key),
+		),
+	};
+}
+
+export interface TelephonyAdminFunnelDto {
+	readonly incomingCallsCount?: number | string | null | undefined;
+	readonly answeredCallsCount?: number | string | null | undefined;
+	readonly bookedAppointmentsCount?: number | string | null | undefined;
+	readonly attendedCount?: number | string | null | undefined;
+	readonly noShowCount?: number | string | null | undefined;
+	readonly paidPatientsCount?: number | string | null | undefined;
+	readonly revenueKopecks?: number | string | null | undefined;
+	readonly avgCallDurationSeconds?: number | string | null | undefined;
+}
+
+export function mapTelephonyAdminFunnelDto(taf: TelephonyAdminFunnelDto): AdminPhoneFunnelMetric {
+	return {
+		incomingCallsCount: parseNonNegativeMetricInt(taf.incomingCallsCount, "incomingCallsCount", "telephony"),
+		answeredCallsCount: parseNonNegativeMetricInt(taf.answeredCallsCount, "answeredCallsCount", "telephony"),
+		bookedAppointmentsCount: parseNonNegativeMetricInt(taf.bookedAppointmentsCount, "bookedAppointmentsCount", "telephony"),
+		attendedCount: parseNonNegativeMetricInt(taf.attendedCount, "attendedCount", "telephony"),
+		noShowCount: parseNonNegativeMetricInt(taf.noShowCount, "noShowCount", "telephony"),
+		paidPatientsCount: parseNonNegativeMetricInt(taf.paidPatientsCount, "paidPatientsCount", "telephony"),
+		revenueKopecks: toExactKopecks(
+			parseNonNegativeMetricInt(taf.revenueKopecks, "revenueKopecks", "telephony"),
+		),
+		avgCallDurationSeconds: parseNonNegativeMetricInt(taf.avgCallDurationSeconds, "avgCallDurationSeconds", "telephony"),
+	};
 }
 
 export function useOnlineBookingData(
@@ -78,34 +145,13 @@ export function useOnlineBookingData(
 					signal: controller.signal,
 				});
 				if (isMounted && Array.isArray(data.selfBookingChannels)) {
-					const mapped = data.selfBookingChannels.map((c: SelfBookingChannelDto) => ({
-						key: c.key,
-						nameRu: c.nameRu || c.key,
-						categoryRu: c.categoryRu || "Самозапись",
-						iconType: mapIconType(c.key),
-						viewsCount: Math.max(0, Math.round(Number(c.viewsCount) || 0)),
-						slotSelectedCount: Math.max(0, Math.round(Number(c.slotSelectedCount) || 0)),
-						bookingsCount: Math.max(0, Math.round(Number(c.bookingsCount) || 0)),
-						attendedCount: Math.max(0, Math.round(Number(c.attendedCount) || 0)),
-						noShowCount: Math.max(0, Math.round(Number(c.noShowCount) || 0)),
-						paidPatientsCount: Math.max(0, Math.round(Number(c.paidPatientsCount) || 0)),
-						revenueKopecks: Math.max(0, Math.round(Number(c.revenueKopecks) || 0)) as Kopecks,
-						spentKopecks: Math.max(0, Math.round(Number(c.spentKopecks) || 0)) as Kopecks,
-					}));
+					const mapped = data.selfBookingChannels.map((c: SelfBookingChannelDto) =>
+						mapSelfBookingChannelDto(c),
+					);
 					setChannels(mapped);
 				}
 				if (isMounted && data.telephonyAdminFunnel) {
-					const taf = data.telephonyAdminFunnel;
-					setAdminFunnel({
-						incomingCallsCount: Math.max(0, Math.round(Number(taf.incomingCallsCount) || 0)),
-						answeredCallsCount: Math.max(0, Math.round(Number(taf.answeredCallsCount) || 0)),
-						bookedAppointmentsCount: Math.max(0, Math.round(Number(taf.bookedAppointmentsCount) || 0)),
-						attendedCount: Math.max(0, Math.round(Number(taf.attendedCount) || 0)),
-						noShowCount: Math.max(0, Math.round(Number(taf.noShowCount) || 0)),
-						paidPatientsCount: Math.max(0, Math.round(Number(taf.paidPatientsCount) || 0)),
-						revenueKopecks: Math.max(0, Math.round(Number(taf.revenueKopecks) || 0)) as Kopecks,
-						avgCallDurationSeconds: Math.max(0, Math.round(Number(taf.avgCallDurationSeconds) || 0)),
-					});
+					setAdminFunnel(mapTelephonyAdminFunnelDto(data.telephonyAdminFunnel));
 				}
 			} catch (err) {
 				if (isMounted && !controller.signal.aborted) {

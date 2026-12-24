@@ -6,6 +6,8 @@
  * векторных штрихов стилуса, СМС-ПЭП по 63-ФЗ и бумажного архива (Мандаты 8e, 8zk).
  */
 
+import { escapeHtml } from "@dental/shared";
+
 export interface SignatureStrokePoint {
 	x: number;
 	y: number;
@@ -189,8 +191,8 @@ export function generatePaperSignatureSvg(options: {
 } = {}): string {
 	const w = options.width || 420;
 	const h = options.height || 120;
-	const patient = options.patientFullName || "Пациент";
-	const doctor = options.doctorFullName || "Лечащий врач";
+	const patient = escapeHtml(options.patientFullName?.trim() || "________________");
+	const doctor = escapeHtml(options.doctorFullName?.trim() || "________________");
 	const dt = options.timestampIso ? new Date(options.timestampIso) : new Date();
 	const dtFormatted = `${dt.toLocaleDateString("ru-RU")} ${dt.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}`;
 
@@ -215,7 +217,7 @@ export function generateSmsPepSignatureSvg(options: {
 } = {}): string {
 	const w = options.width || 420;
 	const h = options.height || 120;
-	const patient = options.patientFullName || "Пациент";
+	const patient = escapeHtml(options.patientFullName?.trim() || "________________");
 	const dt = options.timestampIso ? new Date(options.timestampIso) : new Date();
 	const dtFormatted = `${dt.toLocaleDateString("ru-RU")} ${dt.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}`;
 	const hashShort = (options.integrityHash || "000000000000").slice(0, 16);

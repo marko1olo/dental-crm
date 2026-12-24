@@ -5,7 +5,9 @@
  * Строгая типизация без any (Мандат 8be), кэширование React Query.
  */
 import { useQuery } from "@tanstack/react-query";
-import { rublesToKopecks, type TaxDeductionPaymentItem } from "@dental/shared";
+import { kopecksToRubles, type TaxDeductionPaymentItem } from "@dental/shared";
+import { clientLogger } from "../../../services/logging/clientLogger";
+import { parseStrictRublesToKopecks } from "../../../utils/strictNumberParsing";
 import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
 import { fetchTaxDeductionPreview } from "../services/documentsApiClient";
 
@@ -15,7 +17,19 @@ function parseRawReceiptItem(
 ): { isExcluded: boolean; entry: TaxDeductionPaymentItem } | null {
 	if (!isPlainRecord(item)) return null;
 	const rawAmount = item["amountRub"];
-	const rub = typeof rawAmount === "number" ? rawAmount : Number(rawAmount) || 0;
+	const amountKopecks =
+		typeof rawAmount === "number" || typeof rawAmount === "string"
+			? parseStrictRublesToKopecks(rawAmount)
+			: null;
+	if (amountKopecks === null || amountKopecks < 0) {
+		clientLogger.warn(
+			"[useTaxDeduction] Пропущен чек с некорректной суммой amountRub",
+			{ idx, rawAmount },
+			{ module: "Documents" },
+		);
+		return null;
+	}
+	const rub = kopecksToRubles(amountKopecks);
 	const deductionCode = readOptionalStringProp(item, "deductionCode");
 	return {
 		isExcluded: item["isExcluded"] === true,
@@ -27,7 +41,7 @@ function parseRawReceiptItem(
 			fiscalSign: "0",
 			serviceName: readOptionalStringProp(item, "serviceName") || "Стоматологические медицинские услуги",
 			amountRub: rub,
-			amountKopecks: rublesToKopecks(rub),
+			amountKopecks,
 			taxCode: deductionCode === "2" ? "2" : "1",
 		},
 	};

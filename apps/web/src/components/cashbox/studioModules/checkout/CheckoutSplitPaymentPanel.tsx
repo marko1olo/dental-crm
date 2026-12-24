@@ -5,15 +5,27 @@
  * BigInt exact kopeck balance checking without float drift (Mandates 8e, 8n, 8am, 8ap, 8bm).
  */
 
-import React from "react";
+import React, { useState } from "react";
 import { CreditCard, QrCode, Split, Banknote, Wallet, Gift, Sparkles } from "lucide-react";
 import { formatKopecksToRub, kopecksToRubles } from "@dental/shared";
+import { parseNonNegativeRublesDraft } from "../../../../utils/strictNumberParsing.js";
 import { DenteButton } from "../../../ui/DenteButton.js";
 import { DenteInput } from "../../../ui/DenteInput.js";
 import {
 	type CashChangeResult,
 	rubToKopecks,
 } from "../../cashRegisterCatalogData.js";
+
+type SplitAmountFieldKey =
+	| "card"
+	| "cash"
+	| "sbp"
+	| "deposit"
+	| "certificate"
+	| "bonus"
+	| "cashReceived";
+
+const INVALID_MONEY_MSG = "Введите сумму цифрами, например 1 500 или 1 500,50";
 
 export interface CheckoutSplitPaymentPanelProps {
 	readonly effectiveTotalKopecks: bigint;
@@ -69,12 +81,62 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 	patientFamilyBalanceKopecks = 0n,
 }) => {
 	const totalAvailableDepositKopecks = patientDepositKopecks + patientFamilyBalanceKopecks;
-	const splitCardDisplay = splitCardKopecks > 0n ? kopecksToRubles(Number(splitCardKopecks)) : "";
-	const splitCashDisplay = splitCashKopecks > 0n ? kopecksToRubles(Number(splitCashKopecks)) : "";
-	const splitSbpDisplay = splitSbpKopecks > 0n ? kopecksToRubles(Number(splitSbpKopecks)) : "";
-	const splitDepositDisplay = splitDepositKopecks > 0n ? kopecksToRubles(Number(splitDepositKopecks)) : "";
-	const splitCertDisplay = splitCertificateKopecks > 0n ? kopecksToRubles(Number(splitCertificateKopecks)) : "";
-	const splitBonusDisplay = splitBonusKopecks > 0n ? kopecksToRubles(Number(splitBonusKopecks)) : "";
+	const [draftInputs, setDraftInputs] = useState<Partial<Record<SplitAmountFieldKey, string>>>({});
+	const [fieldErrors, setFieldErrors] = useState<Partial<Record<SplitAmountFieldKey, string>>>({});
+
+	const clearAllDrafts = () => {
+		setDraftInputs({});
+		setFieldErrors({});
+	};
+
+	const clearFieldDraft = (field: SplitAmountFieldKey) => {
+		setDraftInputs((prev) => {
+			if (!(field in prev)) return prev;
+			const next = { ...prev };
+			delete next[field];
+			return next;
+		});
+		setFieldErrors((prev) => {
+			if (!(field in prev)) return prev;
+			const next = { ...prev };
+			delete next[field];
+			return next;
+		});
+	};
+
+	const handleAmountChange = (
+		field: SplitAmountFieldKey,
+		rawValue: string,
+		onValidKopecks: (kopecks: bigint) => void,
+	) => {
+		const parsed = parseNonNegativeRublesDraft(rawValue);
+		if (parsed.kind === "empty") {
+			clearFieldDraft(field);
+			onValidKopecks(0n);
+			return;
+		}
+		if (parsed.kind === "valid") {
+			setDraftInputs((prev) => ({ ...prev, [field]: rawValue }));
+			setFieldErrors((prev) => {
+				if (!(field in prev)) return prev;
+				const next = { ...prev };
+				delete next[field];
+				return next;
+			});
+			onValidKopecks(parsed.kopecks);
+			return;
+		}
+		setDraftInputs((prev) => ({ ...prev, [field]: rawValue }));
+		setFieldErrors((prev) => ({ ...prev, [field]: INVALID_MONEY_MSG }));
+	};
+
+	const splitCardDisplay = draftInputs.card ?? (splitCardKopecks > 0n ? String(kopecksToRubles(Number(splitCardKopecks))) : "");
+	const splitCashDisplay = draftInputs.cash ?? (splitCashKopecks > 0n ? String(kopecksToRubles(Number(splitCashKopecks))) : "");
+	const splitSbpDisplay = draftInputs.sbp ?? (splitSbpKopecks > 0n ? String(kopecksToRubles(Number(splitSbpKopecks))) : "");
+	const splitDepositDisplay = draftInputs.deposit ?? (splitDepositKopecks > 0n ? String(kopecksToRubles(Number(splitDepositKopecks))) : "");
+	const splitCertDisplay = draftInputs.certificate ?? (splitCertificateKopecks > 0n ? String(kopecksToRubles(Number(splitCertificateKopecks))) : "");
+	const splitBonusDisplay = draftInputs.bonus ?? (splitBonusKopecks > 0n ? String(kopecksToRubles(Number(splitBonusKopecks))) : "");
+	const splitCashReceivedDisplay = draftInputs.cashReceived ?? String(kopecksToRubles(Number(splitCashReceivedKopecks)));
 
 	return (
 		<div className="p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-3" data-testid="split-tender-panel">
@@ -107,6 +169,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 					size="md"
 					data-testid="btn-checkout-split-50-50"
 					onClick={() => {
+						clearAllDrafts();
 						const halfKop = effectiveTotalKopecks / 2n;
 						const restKop = effectiveTotalKopecks - halfKop;
 						setSplitCardKopecks(halfKop);
@@ -126,6 +189,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 					size="md"
 					data-testid="btn-checkout-100-card"
 					onClick={() => {
+						clearAllDrafts();
 						setSplitCardKopecks(effectiveTotalKopecks);
 						setSplitCashKopecks(0n);
 						setSplitSbpKopecks(0n);
@@ -142,6 +206,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 					size="md"
 					data-testid="btn-checkout-100-cash"
 					onClick={() => {
+						clearAllDrafts();
 						setSplitCashKopecks(effectiveTotalKopecks);
 						setSplitCashReceivedKopecks(effectiveTotalKopecks);
 						setSplitCardKopecks(0n);
@@ -159,6 +224,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 					size="md"
 					data-testid="btn-checkout-100-sbp"
 					onClick={() => {
+						clearAllDrafts();
 						setSplitSbpKopecks(effectiveTotalKopecks);
 						setSplitCardKopecks(0n);
 						setSplitCashKopecks(0n);
@@ -182,17 +248,22 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 						<DenteButton
 							variant="secondary"
 							size="sm"
-							onClick={() => handleBalanceSplit("card")}
+							onClick={() => {
+								clearFieldDraft("card");
+								handleBalanceSplit("card");
+							}}
 							className="dente-btn dente-btn-secondary h-auto min-h-0 px-2 py-0.5 rounded text-xs font-medium bg-[var(--paper-soft)] hover:bg-[var(--line)]"
 						>
 							Остаток
 						</DenteButton>
 					</div>
 					<DenteInput
-						type="number"
+						type="text"
+						inputMode="decimal"
 						data-testid="split-input-card"
 						value={splitCardDisplay}
-						onChange={(e) => setSplitCardKopecks(rubToKopecks(Math.max(0, Number(e.target.value) || 0)))}
+						error={fieldErrors.card}
+						onChange={(e) => handleAmountChange("card", e.target.value, setSplitCardKopecks)}
 						placeholder="0 ₽"
 						aria-label="Сумма оплаты картой"
 						className="font-mono tabular-nums text-sm font-bold"
@@ -208,21 +279,29 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 						<DenteButton
 							variant="secondary"
 							size="sm"
-							onClick={() => handleBalanceSplit("cash")}
+							onClick={() => {
+								clearFieldDraft("cash");
+								clearFieldDraft("cashReceived");
+								handleBalanceSplit("cash");
+							}}
 							className="dente-btn dente-btn-secondary h-auto min-h-0 px-2 py-0.5 rounded text-xs font-medium bg-[var(--paper-soft)] hover:bg-[var(--line)]"
 						>
 							Остаток
 						</DenteButton>
 					</div>
 					<DenteInput
-						type="number"
+						type="text"
+						inputMode="decimal"
 						data-testid="split-input-cash"
 						value={splitCashDisplay}
-						onChange={(e) => {
-							const nextKop = rubToKopecks(Math.max(0, Number(e.target.value) || 0));
-							setSplitCashKopecks(nextKop);
-							setSplitCashReceivedKopecks(nextKop);
-						}}
+						error={fieldErrors.cash}
+						onChange={(e) =>
+							handleAmountChange("cash", e.target.value, (nextKop) => {
+								setSplitCashKopecks(nextKop);
+								setSplitCashReceivedKopecks(nextKop);
+								clearFieldDraft("cashReceived");
+							})
+						}
 						placeholder="0 ₽"
 						aria-label="Сумма оплаты наличными"
 						className="font-mono tabular-nums text-sm font-bold"
@@ -238,17 +317,22 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 						<DenteButton
 							variant="secondary"
 							size="sm"
-							onClick={() => handleBalanceSplit("sbp")}
+							onClick={() => {
+								clearFieldDraft("sbp");
+								handleBalanceSplit("sbp");
+							}}
 							className="dente-btn dente-btn-secondary h-auto min-h-0 px-2 py-0.5 rounded text-xs font-medium bg-[var(--paper-soft)] hover:bg-[var(--line)]"
 						>
 							Остаток
 						</DenteButton>
 					</div>
 					<DenteInput
-						type="number"
+						type="text"
+						inputMode="decimal"
 						data-testid="split-input-sbp"
 						value={splitSbpDisplay}
-						onChange={(e) => setSplitSbpKopecks(rubToKopecks(Math.max(0, Number(e.target.value) || 0)))}
+						error={fieldErrors.sbp}
+						onChange={(e) => handleAmountChange("sbp", e.target.value, setSplitSbpKopecks)}
 						placeholder="0 ₽"
 						aria-label="Сумма оплаты по СБП"
 						className="font-mono tabular-nums text-sm font-bold"
@@ -265,6 +349,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 							variant="secondary"
 							size="sm"
 							onClick={() => {
+								clearFieldDraft("deposit");
 								const maxTargetKop = splitDepositKopecks + splitDiffKopecks;
 								const cappedKop = totalAvailableDepositKopecks < maxTargetKop ? totalAvailableDepositKopecks : maxTargetKop;
 								setSplitDepositKopecks(cappedKop > 0n ? cappedKop : 0n);
@@ -275,10 +360,12 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 						</DenteButton>
 					</div>
 					<DenteInput
-						type="number"
+						type="text"
+						inputMode="decimal"
 						data-testid="split-input-deposit"
 						value={splitDepositDisplay}
-						onChange={(e) => setSplitDepositKopecks(rubToKopecks(Math.max(0, Number(e.target.value) || 0)))}
+						error={fieldErrors.deposit}
+						onChange={(e) => handleAmountChange("deposit", e.target.value, setSplitDepositKopecks)}
 						placeholder="0 ₽"
 						aria-label="Сумма списания с депозита"
 						className="font-mono tabular-nums text-sm font-bold"
@@ -295,7 +382,10 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 							variant="secondary"
 							size="sm"
 							data-testid="btn-split-balance-cert"
-							onClick={() => handleBalanceSplit("certificate")}
+							onClick={() => {
+								clearFieldDraft("certificate");
+								handleBalanceSplit("certificate");
+							}}
 							className="dente-btn dente-btn-secondary h-auto min-h-0 px-2 py-0.5 rounded text-xs font-medium bg-[var(--paper-soft)] hover:bg-[var(--line)]"
 						>
 							Остаток
@@ -314,10 +404,16 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 							/>
 						)}
 						<DenteInput
-							type="number"
+							type="text"
+							inputMode="decimal"
 							data-testid="split-input-certificate"
 							value={splitCertDisplay}
-							onChange={(e) => setSplitCertificateKopecks?.(rubToKopecks(Math.max(0, Number(e.target.value) || 0)))}
+							error={fieldErrors.certificate}
+							onChange={(e) =>
+								handleAmountChange("certificate", e.target.value, (kop) => {
+									setSplitCertificateKopecks?.(kop);
+								})
+							}
 							placeholder="0 ₽"
 							aria-label="Сумма оплаты сертификатом"
 							className="font-mono tabular-nums text-sm font-bold"
@@ -336,6 +432,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 							size="sm"
 							data-testid="btn-split-balance-bonus"
 							onClick={() => {
+								clearFieldDraft("bonus");
 								if (patientBonusPoints > 0) {
 									const maxBonusKop = rubToKopecks(patientBonusPoints);
 									const targetKop = splitBonusKopecks + splitDiffKopecks;
@@ -351,10 +448,16 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 						</DenteButton>
 					</div>
 					<DenteInput
-						type="number"
+						type="text"
+						inputMode="decimal"
 						data-testid="split-input-bonus"
 						value={splitBonusDisplay}
-						onChange={(e) => setSplitBonusKopecks?.(rubToKopecks(Math.max(0, Number(e.target.value) || 0)))}
+						error={fieldErrors.bonus}
+						onChange={(e) =>
+							handleAmountChange("bonus", e.target.value, (kop) => {
+								setSplitBonusKopecks?.(kop);
+							})
+						}
 						placeholder="0 ₽"
 						aria-label="Сумма списания бонусами"
 						className="font-mono tabular-nums text-sm font-bold"
@@ -366,10 +469,12 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 				<div className="pt-2 border-t border-[var(--line)] flex items-center gap-3">
 					<span className="text-xs text-[var(--ink-muted)] shrink-0">Внесено наличными:</span>
 					<DenteInput
-						type="number"
+						type="text"
+						inputMode="decimal"
 						data-testid="split-input-cash-received"
-						value={kopecksToRubles(Number(splitCashReceivedKopecks))}
-						onChange={(e) => setSplitCashReceivedKopecks(rubToKopecks(Math.max(0, Number(e.target.value) || 0)))}
+						value={splitCashReceivedDisplay}
+						error={fieldErrors.cashReceived}
+						onChange={(e) => handleAmountChange("cashReceived", e.target.value, setSplitCashReceivedKopecks)}
 						containerClassName="!w-28"
 						aria-label="Внесено наличными при сплите"
 						className="font-mono tabular-nums text-xs font-bold"

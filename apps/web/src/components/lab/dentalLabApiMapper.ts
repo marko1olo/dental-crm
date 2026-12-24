@@ -2,10 +2,11 @@
  * dentalLabApiMapper.ts — Maps raw PostgreSQL 18 JSON response into typed DentalLabWorkflowOrder.
  */
 
-import { rublesToKopecks, kopecksToRubles } from "@dental/shared";
+import { kopecksToRubles } from "@dental/shared";
 import type { DentalLabWorkflowOrder, LabWorkflowStatus, OrthopedicWorkTypeId } from "./dentalLabWorkflowEngine";
 import { checkLabDeadlineAndAlert } from "./dentalLabWorkflowEngine";
 import type { DentalLabOrderData } from "./labMath";
+import { parseStrictFiniteNumber, parseStrictRublesToKopecks } from "../../utils/strictNumberParsing";
 import { isPlainRecord } from "../../utils/typeGuards";
 
 export interface RawDentalLabOrderApiRecord {
@@ -221,34 +222,53 @@ export function mapRawApiOrderToWorkflowOrder(
 	defaultPatientName?: string,
 	defaultDoctorName?: string,
 ): DentalLabWorkflowOrder {
-	const teethArr = raw.toothFdi
-		? String(raw.toothFdi)
-				.split(",")
-				.map((t: string) => parseInt(t.trim(), 10))
-				.filter((n: number) => !isNaN(n) && n >= 11 && n <= 48)
-		: [11];
+	const explicitTeeth =
+		"selectedTeeth" in raw && Array.isArray(raw.selectedTeeth) && raw.selectedTeeth.length > 0
+			? raw.selectedTeeth
+			: "teeth" in raw && Array.isArray(raw.teeth) && raw.teeth.length > 0
+				? raw.teeth
+				: null;
+	const teethArr = explicitTeeth
+		? explicitTeeth
+				.map((t) => parseStrictFiniteNumber(t))
+				.filter((n): n is number => n !== null && Number.isInteger(n) && n >= 11 && n <= 85)
+		: raw.toothFdi
+			? String(raw.toothFdi)
+					.split(",")
+					.map((t: string) => parseStrictFiniteNumber(t))
+					.filter((n): n is number => n !== null && Number.isInteger(n) && n >= 11 && n <= 85)
+			: [];
 
-	const totalPatientPriceKopecks = raw.patientPriceKopecks != null
-		? Math.round(Number(raw.patientPriceKopecks))
-		: raw.priceKopecks != null
-			? Math.round(Number(raw.priceKopecks))
-			: raw.patientPriceRub != null
-				? rublesToKopecks(raw.patientPriceRub)
-				: raw.priceRub != null
-					? rublesToKopecks(raw.priceRub)
-					: 0;
+	const resolveKopecksValue = (
+		kopCandidates: readonly (number | string | null | undefined)[],
+		rubCandidates: readonly (number | string | null | undefined)[],
+	): number => {
+		for (const cand of kopCandidates) {
+			if (cand !== null && cand !== undefined && cand !== "") {
+				const parsed = parseStrictFiniteNumber(cand);
+				if (parsed !== null && parsed >= 0) return Math.round(parsed);
+			}
+		}
+		for (const rub of rubCandidates) {
+			if (rub !== null && rub !== undefined && rub !== "") {
+				const parsedKop = parseStrictRublesToKopecks(rub);
+				if (parsedKop !== null && parsedKop >= 0) return parsedKop;
+			}
+		}
+		return 0;
+	};
 
-	const totalLabCostKopecks = raw.labCostKopecks != null
-		? Math.round(Number(raw.labCostKopecks))
-		: raw.costKopecks != null
-			? Math.round(Number(raw.costKopecks))
-			: raw.labCostRub != null
-				? rublesToKopecks(raw.labCostRub)
-				: raw.costRub != null
-					? rublesToKopecks(raw.costRub)
-					: 0;
+	const totalPatientPriceKopecks = resolveKopecksValue(
+		[raw.patientPriceKopecks, raw.priceKopecks],
+		[raw.patientPriceRub, raw.priceRub],
+	);
 
-	const count = teethArr.length || 1;
+	const totalLabCostKopecks = resolveKopecksValue(
+		[raw.labCostKopecks, raw.costKopecks],
+		[raw.labCostRub, raw.costRub],
+	);
+
+	const count = teethArr.length > 0 ? teethArr.length : 1;
 	const isCompleted = ["fitted", "completed", "installed", "fixed"].includes(String(raw.currentStage || raw.status || "").toLowerCase());
 
 	const pricePerUnitKopecks = count > 0 ? Math.round(totalPatientPriceKopecks / count) : totalPatientPriceKopecks;
@@ -273,17 +293,17 @@ export function mapRawApiOrderToWorkflowOrder(
 	return {
 		id: raw.id || `live-ztl-${idx}`,
 		orderNumber: String(raw.orderNumber || raw.order_number || `ЗТЛ-${1000 + idx}`),
-		patientId: raw.patientId || raw.patient_id || defaultPatientId || "pat",
-		patientName: raw.patientName || raw.patient_name || defaultPatientName || "Пациент",
-		doctorId: raw.doctorId || raw.doctor_id || "doc",
-		doctorName: raw.doctorName || raw.doctor_name || defaultDoctorName || "Врач-ортопед",
-		clinicName: raw.clinicName || raw.clinic_name || "Стоматологическая клиника DENTE",
-		labName: raw.labName || raw.lab_name || "Центральная зуботехническая лаборатория",
+		patientId: raw.patientId || raw.patient_id || defaultPatientId || "",
+		patientName: raw.patientName || raw.patient_name || defaultPatientName || "",
+		doctorId: raw.doctorId || raw.doctor_id || "",
+		doctorName: raw.doctorName || raw.doctor_name || defaultDoctorName || "",
+		clinicName: raw.clinicName || raw.clinic_name || "",
+		labName: raw.labName || raw.lab_name || "",
 		workTypeId: normalizeWorkTypeId(raw.workTypeId || raw.constructionType),
 		materialName: raw.materialName || raw.material || "Диоксид циркония",
-		selectedTeeth: teethArr.length > 0 ? teethArr : [11],
+		selectedTeeth: teethArr,
 		shadeSystem: raw.shadeSystem || "classical",
-		shadeCode: raw.shadeCode || raw.colorVita || "A2",
+		shadeCode: raw.shadeCode || raw.colorVita || "",
 		stumpShadeCode: raw.stumpShadeCode || raw.shadeStump || undefined,
 		translucency: normalizeTranslucency(raw.translucency),
 		surfaceTexture: normalizeSurfaceTexture(raw.surfaceTexture),
@@ -292,7 +312,7 @@ export function mapRawApiOrderToWorkflowOrder(
 			raw.stageHistory,
 			normalizeLabWorkflowStatus(raw.currentStage || raw.status),
 			typeof raw.createdAt === "string" ? raw.createdAt : new Date().toISOString(),
-			typeof raw.doctorName === "string" ? raw.doctorName : defaultDoctorName || "Врач-ортопед",
+			typeof raw.doctorName === "string" ? raw.doctorName : defaultDoctorName || "",
 		),
 		orderDateIso: (raw.orderDateIso || raw.createdAt || new Date().toISOString()).slice(0, 10),
 		expectedLabDateIso: (raw.expectedLabDateIso || raw.dueDate || new Date().toISOString()).slice(0, 10),

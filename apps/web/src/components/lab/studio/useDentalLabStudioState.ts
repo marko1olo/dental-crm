@@ -6,7 +6,8 @@
 
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { z } from "zod";
-import { generateUuidV7, rublesToKopecks, kopecksToRubles, formatDateKeyInTimeZone, shiftCalendarDay, todayDateKeyInTimeZone } from "@dental/shared";
+import { generateUuidV7, kopecksToRubles, formatDateKeyInTimeZone, shiftCalendarDay, todayDateKeyInTimeZone } from "@dental/shared";
+import { parseStrictFiniteNumber, parseStrictRublesToKopecks } from "../../../utils/strictNumberParsing";
 import {
 	CANONICAL_LAB_STAGES,
 	getClinicLaboratories, getPartnerLaboratories,
@@ -155,7 +156,7 @@ function readOrderStage(order: unknown): DentalLabStage | undefined {
 
 export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 	const {
-		isOpen, onClose, initialToothFdi = "16", patientName, doctorName, patientId, doctorId,
+		isOpen, onClose, initialToothFdi, patientName, doctorName, patientId, doctorId,
 		initialTab = "new_order", onOrderCreated, onOrderSaved, onSaveOrder, initialTeeth,
 		currentToothNumber, initialOrder, editingOrder,
 	} = params;
@@ -216,7 +217,7 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 	);
 
 	const matchedPatient = useMemo(() => !patientInput ? null : availablePatients.find((p) => p.fullName.toLowerCase() === patientInput.trim().toLowerCase()) || null, [patientInput, availablePatients]);
-	const currentPatientName = patientInput.trim() || effectivePatientName || (isDemoShowcaseMode() ? "Ковалев Дмитрий Сергеевич" : "Пациент");
+	const currentPatientName = patientInput.trim() || effectivePatientName || (isDemoShowcaseMode() ? "Ковалев Дмитрий Сергеевич" : "");
 	const currentPatientId = matchedPatient?.id || effectivePatientId;
 
 	const [customLabs, setCustomLabs] = useState<string[]>(() => {
@@ -283,14 +284,18 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 	}, []);
 
 	const targetOrderTeeth = useMemo(() => parseOrderTeeth(targetOrder), [targetOrder]);
-	const initialToothNum = Number(initialToothFdi || currentToothNumber) || (isDemoShowcaseMode() ? 16 : 0);
+	const parsedInitialToothNum = parseStrictFiniteNumber(initialToothFdi ?? currentToothNumber);
+	const initialToothNum =
+		parsedInitialToothNum !== null && Number.isInteger(parsedInitialToothNum) && parsedInitialToothNum >= 11 && parsedInitialToothNum <= 85
+			? parsedInitialToothNum
+			: 0;
 	const [selectedTeeth, setSelectedTeeth] = useState<number[]>(() => {
 		if (targetOrderTeeth.length > 0) return targetOrderTeeth;
 		if (initialTeeth && Array.isArray(initialTeeth) && initialTeeth.length > 0) return initialTeeth;
 		return initialToothNum ? [initialToothNum] : [];
 	});
 	const [selectedMaterialId, setSelectedMaterialId] = useState<string>(() => resolveOrderMaterialId(targetOrder) || "zirconia_multilayer");
-	const [selectedShade, setSelectedShade] = useState<string>(() => resolveOrderShade(targetOrder) || "A2");
+	const [selectedShade, setSelectedShade] = useState<string>(() => resolveOrderShade(targetOrder) || "");
 	const [selectedLab, setSelectedLab] = useState<string>(() => {
 		const orderLab = resolveOrderLab(targetOrder);
 		if (orderLab) return orderLab;
@@ -417,7 +422,7 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 		const mappedEntry: DentalLabOrderEntry = {
 			id: String(targetOrder.id || "edit-order"),
 			orderNumber: String(targetOrder.orderNumber ?? "ЗТЛ-НОВЫЙ"),
-			patientName: String(targetOrder.patientName || effectivePatientName || "Пациент"),
+			patientName: String(targetOrder.patientName || effectivePatientName || ""),
 			doctorName: String(targetOrder.doctorName || effectiveDoctorName || ""),
 			teeth: parseOrderTeeth(targetOrder),
 			materialId: resolveOrderMaterialId(targetOrder) || selectedMaterialId,
@@ -455,17 +460,30 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 					setOrders(items.map((item, idx) => {
 						const itemMaterialId = String(item.materialId || item.workTypeId || "zirconia_multilayer");
 						const rawTeeth = Array.isArray(item.teethFdi) ? item.teethFdi : item.toothFdi ? [item.toothFdi] : [];
-						const itemTeeth: readonly number[] = rawTeeth.map((t) => typeof t === "number" ? t : Number(t)).filter((t): t is number => !Number.isNaN(t) && t > 0);
+						const itemTeeth: readonly number[] = rawTeeth
+							.map((t) => parseStrictFiniteNumber(t))
+							.filter((t): t is number => t !== null && Number.isInteger(t) && t > 0);
 						const fallbackCost = getMaterialMeta(itemMaterialId).baseLabCostKopecks * (itemTeeth.length > 0 ? itemTeeth.length : 1);
-						const rawLabCost = Number(item.labCostKopecks || (item.labCostRub ? rublesToKopecks(Number(item.labCostRub)) : 0));
+						const rawLabCost =
+							parseStrictFiniteNumber(item.labCostKopecks) ??
+							(typeof item.labCostRub === "number" || typeof item.labCostRub === "string"
+								? parseStrictRublesToKopecks(item.labCostRub)
+								: null) ??
+							0;
+						const rawPatientPrice =
+							parseStrictFiniteNumber(item.patientPriceKopecks) ??
+							(typeof item.priceRub === "number" || typeof item.priceRub === "string"
+								? parseStrictRublesToKopecks(item.priceRub)
+								: null) ??
+							0;
 						const rawStatus = typeof item.status === "string" ? item.status : typeof item.stage === "string" ? item.stage : null;
 						return {
 							id: String(item.id || `live-ord-${idx}`), orderNumber: String(item.orderNumber || item.gostOrderNumber || `ЗТЛ-${100 + idx}`),
-							patientName: String(item.patientName || effectivePatientName || "Пациент"), doctorName: String(item.doctorName || effectiveDoctorName || "Врач"),
+							patientName: String(item.patientName || effectivePatientName || ""), doctorName: String(item.doctorName || effectiveDoctorName || ""),
 							teeth: itemTeeth, materialId: itemMaterialId,
-							shadeCode: String(item.shadeVita || item.shadeCode || item.colorVita || "A2"), stage: mapDbStatusToStage(rawStatus),
+							shadeCode: String(item.shadeVita || item.shadeCode || item.colorVita || ""), stage: mapDbStatusToStage(rawStatus),
 							labCostKopecks: rawLabCost > 0 ? rawLabCost : fallbackCost,
-							patientPriceKopecks: Number(item.patientPriceKopecks || (item.priceRub ? rublesToKopecks(Number(item.priceRub)) : 0)),
+							patientPriceKopecks: Math.max(0, Math.round(rawPatientPrice)),
 							laboratoryName: String(item.laboratoryName || item.labName || "Лаборатория"), createdAt: String(item.createdAt || new Date().toISOString()),
 							dueDate: String(item.dueDate || calculatedDueDate), notes: String(item.notes || item.clinicalNotes || item.comment || "") || undefined, isUrgent: Boolean(item.isUrgent || item.urgent),
 							isWarranty: Boolean(item.isWarranty || item.isWarrantyRework),
@@ -499,9 +517,9 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 
 	const resetDraftFields = useCallback(() => {
 		setPatientInput("");
-		setSelectedTeeth([16]);
+		setSelectedTeeth([]);
 		setSelectedMaterialId("zirconia_multilayer");
-		setSelectedShade("A2");
+		setSelectedShade("");
 		setNotes("");
 		setCustomDueDate("");
 		setIsUrgent(false);
@@ -632,7 +650,7 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 				} catch (parseErr) {
 					clientLogger.warn("[DentalLabStudioModal] Не удалось разобрать JSON ошибки сохранения наряда", { status: res.status, error: parseErr }, { module: "DentalLab" });
 				}
-				const errMsg = parsedErrMsg || `Ошибка ${isEditMode ? "обновления" : "создания"} наряда ${newEntry.orderNumber} на сервере (HTTP ${res.status})`;
+				const errMsg = parsedErrMsg || `Не удалось ${isEditMode ? "обновить" : "создать"} наряд ${newEntry.orderNumber} — проверьте соединение и повторите попытку`;
 				showTimedFeedback(errMsg, 3500);
 				showToast(errMsg, "error");
 			}
@@ -729,9 +747,9 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 	const fallbackDraftOrder: DentalLabOrderEntry = useMemo(() => {
 		const todayKey = todayDateKeyInTimeZone(clinicTimezone);
 		return {
-			id: "draft-print-order", orderNumber: "НЗ-ЧЕРНОВИК", patientName: currentPatientName || "Пациент",
+			id: "draft-print-order", orderNumber: "НЗ-ЧЕРНОВИК", patientName: currentPatientName,
 			doctorName: effectiveDoctorName || "", laboratoryName: selectedLab || "Зуботехническая лаборатория",
-			teeth: selectedTeeth.length > 0 ? selectedTeeth : [16], materialId: selectedMaterialId, shadeCode: selectedShade,
+			teeth: selectedTeeth, materialId: selectedMaterialId, shadeCode: selectedShade,
 			createdAt: todayKey, dueDate: shiftCalendarDay(todayKey, 5), stage: "scan_sent",
 			labCostKopecks: totalLabCostKopecks, patientPriceKopecks: totalPatientPriceKopecks,
 			notes: notes || "Анатомическая окклюзия, плотный апроксимальный контакт.", isUrgent,

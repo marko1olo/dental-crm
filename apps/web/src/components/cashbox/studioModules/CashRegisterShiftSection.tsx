@@ -14,6 +14,7 @@ import {
 } from "../../../services/cashboxApi.js";
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders.js";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler.js";
+import { parseNonNegativeRublesDraft } from "../../../utils/strictNumberParsing.js";
 import { showToast } from "../../GlobalToast.js";
 import { DenteButton } from "../../ui/DenteButton.js";
 import { DenteCheckbox } from "../../ui/DenteCheckbox.js";
@@ -26,7 +27,6 @@ import {
 	KKT_UNCONFIGURED_LABEL,
 	formatKopecksToRub,
 	kopecksToRubles,
-	rubToKopecks,
 } from "../cashRegisterCatalogData.js";
 
 export interface CashRegisterShiftSectionProps {
@@ -96,9 +96,17 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 	fiscalMetaError,
 	onRetryFiscalMeta,
 }) => {
-	const parsedCountedKopecks = rubToKopecks(Number(countedCashInput) || 0);
-	const drawerDiffKopecks = parsedCountedKopecks - initialCashDrawerKopecks;
-	const absDrawerDiffKopecks = drawerDiffKopecks < 0n ? -drawerDiffKopecks : drawerDiffKopecks;
+	const countedCashParsed = parseNonNegativeRublesDraft(countedCashInput);
+	const isCountedCashInvalid = countedCashParsed.kind === "invalid";
+	const parsedCountedKopecks =
+		countedCashParsed.kind === "valid" ? countedCashParsed.kopecks : 0n;
+	const drawerDiffKopecks = isCountedCashInvalid ? null : parsedCountedKopecks - initialCashDrawerKopecks;
+	const absDrawerDiffKopecks =
+		drawerDiffKopecks === null
+			? 0n
+			: drawerDiffKopecks < 0n
+				? -drawerDiffKopecks
+				: drawerDiffKopecks;
 
 	const [xReportSnapshot, setXReportSnapshot] = useState<FiscalXReportResponse | null>(null);
 	const [isLoadingXReport, setIsLoadingXReport] = useState(false);
@@ -454,9 +462,11 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 						</div>
 						<div className="flex flex-wrap items-center gap-2">
 							<DenteInput
-								type="number"
+								type="text"
+								inputMode="decimal"
 								data-testid="input-actual-drawer-cash"
 								value={countedCashInput}
+								error={isCountedCashInvalid ? "Введите сумму цифрами, например 15 000" : undefined}
 								onChange={(e) => setCountedCashInput(e.target.value)}
 								containerClassName="flex-1 min-w-[96px] sm:flex-none sm:w-36"
 								className="font-mono tabular-nums text-sm font-bold"
@@ -473,7 +483,11 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 								<span className="sm:hidden">Совпадает</span>
 								<span className="hidden sm:inline">Совпадает с кассой</span>
 							</DenteButton>
-							{drawerDiffKopecks === 0n ? (
+							{drawerDiffKopecks === null ? (
+								<span className="text-[var(--danger-ink)] text-xs font-medium shrink-0">
+									Проверьте сумму
+								</span>
+							) : drawerDiffKopecks === 0n ? (
 								<span className="text-[var(--success-ink)] text-xs font-bold shrink-0">Сходится ✓</span>
 							) : (
 								<span className="text-[var(--warning-ink)] text-xs font-medium font-mono tabular-nums shrink-0">

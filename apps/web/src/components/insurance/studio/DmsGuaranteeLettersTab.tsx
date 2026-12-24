@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import type { DmsGuaranteeLetter } from "@dental/shared";
 import { Plus } from "lucide-react";
+import { parseNonNegativeRublesDraft } from "../../../utils/strictNumberParsing.js";
 import { DenteButton, DenteInput } from "../../ui";
 import { DmsGuaranteeLetterLifecycleTools } from "./DmsGuaranteeLetterLifecycleTools.js";
 
@@ -37,6 +38,33 @@ export const DmsGuaranteeLettersTab: React.FC<DmsGuaranteeLettersTabProps> = ({
 	selectedLetter,
 	onLetterMutated,
 }) => {
+	const [limitDraft, setLimitDraft] = useState<string>(() => String(newLetterLimitRub));
+	const [limitError, setLimitError] = useState<string | undefined>(undefined);
+
+	useEffect(() => {
+		const parsedCurrent = parseNonNegativeRublesDraft(limitDraft);
+		if (parsedCurrent.kind === "valid" && parsedCurrent.rubles === newLetterLimitRub) return;
+		if (parsedCurrent.kind === "empty" && newLetterLimitRub === 0) return;
+		setLimitDraft(String(newLetterLimitRub));
+		setLimitError(undefined);
+	}, [newLetterLimitRub]);
+
+	const handleLimitChange = (rawValue: string) => {
+		setLimitDraft(rawValue);
+		const parsed = parseNonNegativeRublesDraft(rawValue);
+		if (parsed.kind === "empty") {
+			setLimitError(undefined);
+			onChangeNewLetterLimitRub(0);
+			return;
+		}
+		if (parsed.kind === "valid") {
+			setLimitError(undefined);
+			onChangeNewLetterLimitRub(parsed.rubles);
+			return;
+		}
+		setLimitError("Введите лимит цифрами, например 50 000");
+	};
+
 	return (
 		<div className="flex flex-col gap-4">
 			<div className="text-xs font-semibold text-[var(--ink)]">
@@ -72,9 +100,11 @@ export const DmsGuaranteeLettersTab: React.FC<DmsGuaranteeLettersTabProps> = ({
 					/>
 					<DenteInput
 						label="Лимит покрытия (₽)"
-						type="number"
-						value={newLetterLimitRub}
-						onChange={(e) => onChangeNewLetterLimitRub(Number(e.target.value) || 0)}
+						type="text"
+						inputMode="decimal"
+						value={limitDraft}
+						error={limitError}
+						onChange={(e) => handleLimitChange(e.target.value)}
 					/>
 				</div>
 				<div>

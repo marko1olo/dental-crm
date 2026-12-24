@@ -5,8 +5,10 @@
  */
 
 import React, { useMemo } from "react";
-import { rublesToKopecks } from "@dental/shared";
+import { toExactKopecks } from "@dental/shared";
 import { Users } from "lucide-react";
+import { clientLogger } from "../../services/logging/clientLogger";
+import { parseStrictRublesToKopecks } from "../../utils/strictNumberParsing";
 import {
 	DenteBadge,
 	DenteEmptyState,
@@ -21,9 +23,17 @@ export interface AssistantPayrollTableProps {
 	readonly loading: boolean;
 }
 
-function resolveKop(kop: number | undefined, rub: number | undefined): number {
+function resolveKop(kop: number | undefined, rub: number | string | undefined): number {
 	if (typeof kop === "number" && Number.isFinite(kop)) return kop;
-	return rublesToKopecks(Number(rub) || 0);
+	if (rub === undefined || rub === "") return toExactKopecks(0);
+	const parsed = parseStrictRublesToKopecks(rub);
+	if (parsed !== null) return parsed;
+	clientLogger.warn(
+		"[AssistantPayrollTable] Некорректная сумма начисления ассистента",
+		{ rub },
+		{ module: "Payroll" },
+	);
+	return toExactKopecks(0);
 }
 
 export const AssistantPayrollTable: React.FC<AssistantPayrollTableProps> = ({

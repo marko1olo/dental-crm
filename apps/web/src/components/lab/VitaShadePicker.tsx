@@ -68,11 +68,11 @@ export const VitaShadePicker: React.FC<VitaShadePickerProps> = ({
 }) => {
 	const svgUid = useId().replace(/:/g, "");
 	const [activeZone, setActiveZone] = useState<VitaToothZone>("body");
-	const [localCervical, setLocalCervical] = useState<string>(cervicalShade || selectedShade || "A3");
-	const [localIncisal, setLocalIncisal] = useState<string>(incisalShade || "A1");
+	const [localCervical, setLocalCervical] = useState<string>(cervicalShade || selectedShade || "");
+	const [localIncisal, setLocalIncisal] = useState<string>(incisalShade || "");
 	const [localTranslucency, setLocalTranslucency] = useState<string>(translucency);
 
-	const effectiveBody = selectedShade || "A2";
+	const effectiveBody = selectedShade || "";
 	const effectiveCervical = cervicalShade ?? localCervical;
 	const effectiveIncisal = incisalShade ?? localIncisal;
 	const effectiveTranslucency = translucency || localTranslucency;
@@ -145,9 +145,9 @@ export const VitaShadePicker: React.FC<VitaShadePickerProps> = ({
 							<span>Палитра VITA и Bleach</span>
 						</div>
 						<div className="flex flex-wrap items-center gap-1.5 text-xs">
-							<DenteBadge tone="neutral">Шейка: {effectiveCervical}</DenteBadge>
-							<DenteBadge tone="success">Тело: {effectiveBody}</DenteBadge>
-							<DenteBadge tone="neutral">Край: {effectiveIncisal}</DenteBadge>
+							<DenteBadge tone="neutral">Шейка: {effectiveCervical || "—"}</DenteBadge>
+							<DenteBadge tone="success">Тело: {effectiveBody || "—"}</DenteBadge>
+							<DenteBadge tone="neutral">Край: {effectiveIncisal || "—"}</DenteBadge>
 						</div>
 					</div>
 				</div>

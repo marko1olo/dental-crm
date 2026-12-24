@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing";
 import type { ShadeSystemKey } from "../../lab/shades/dentalLabShadePickerTypes";
 import type { OrthopedicsChairsidePanelProps } from "./orthopedicsChairsideTypes";
 import { calculateDueDateStr } from "./orthopedicsChairsideTypes";
@@ -15,14 +16,14 @@ export function useOrthopedicsChairsideState({
 	const [activeXrayUrl, setActiveXrayUrl] = useState<string | null>(recentToothXrayUrl ?? null);
 	const [jawScope, setJawScope] = useState<"upper" | "lower" | "both" | "none">(() => {
 		const raw = String(initialLabOrder?.toothFdi || activeToothFdi || "").replace(/\D/g, "").slice(0, 2);
-		const t = raw ? Number(raw) : 0;
-		if ((t >= 11 && t <= 28) || (t >= 51 && t <= 65)) return "upper";
-		if ((t >= 31 && t <= 48) || (t >= 71 && t <= 85)) return "lower";
+		const t = parseStrictFiniteNumber(raw);
+		if (t !== null && ((t >= 11 && t <= 28) || (t >= 51 && t <= 65))) return "upper";
+		if (t !== null && ((t >= 31 && t <= 48) || (t >= 71 && t <= 85))) return "lower";
 		return "upper";
 	});
 	const [selectedMaterial, setSelectedMaterial] = useState<string>(initialLabOrder?.material || "ZrO2 Multi-Layer");
-	const [selectedShade, setSelectedShade] = useState<string>(initialLabOrder?.colorVita || "A2");
-	const [selectedStumpShade, setSelectedStumpShade] = useState<string>(initialLabOrder?.stumpShade || "ND2");
+	const [selectedShade, setSelectedShade] = useState<string>(initialLabOrder?.colorVita || "");
+	const [selectedStumpShade, setSelectedStumpShade] = useState<string>(initialLabOrder?.stumpShade || "");
 	const [shadeSystem, setShadeSystem] = useState<ShadeSystemKey>("classical");
 	const [activeZtlPresetId, setActiveZtlPresetId] = useState<string>("zirconia");
 	const [preparationMargin, setPreparationMargin] = useState<string>("chamfer");

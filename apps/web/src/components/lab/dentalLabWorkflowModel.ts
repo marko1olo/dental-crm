@@ -191,7 +191,7 @@ export function createDentalLabOrder(params: CreateDentalLabOrderParams): Dental
 	const orderDateIso = formatDateToIsoDay(orderDate);
 
 	const preset = ORTHOPEDIC_WORK_TYPES[params.workTypeId] || ORTHOPEDIC_WORK_TYPES.crown_emax;
-	const teeth = params.selectedTeeth.length > 0 ? params.selectedTeeth : [11];
+	const teeth = [...params.selectedTeeth];
 	const unitsCount = teeth.length;
 
 	const expectedLabDate = params.expectedLabDate
@@ -249,8 +249,8 @@ export function createDentalLabOrder(params: CreateDentalLabOrderParams): Dental
 		doctorId: params.doctorId, doctorName: params.doctorName, doctorPhone: params.doctorPhone,
 		workTypeId: params.workTypeId, materialName: params.materialName || preset.defaultMaterialRu,
 		selectedTeeth: [...teeth], shadeSystem: params.shadeSystem || "classical",
-		shadeCode: params.shadeCode || "A2",
-		stumpShadeCode: params.stumpShadeCode || (preset.requiresStumpShade ? "ND2" : undefined),
+		shadeCode: params.shadeCode?.trim() || "",
+		stumpShadeCode: params.stumpShadeCode || undefined,
 		translucency: params.translucency || "MT", surfaceTexture: params.surfaceTexture || "microtexture",
 		occlusalScheme: params.occlusalScheme || "Взаимно-защищенная окклюзия",
 		contactTightness: params.contactTightness || "Плотный (50 мкм Shimstock)",
@@ -346,7 +346,7 @@ export function advanceLabOrderStage(
 export function sendOrderToWarrantyRework(
 	order: DentalLabWorkflowOrder,
 	reworkReason = "Гарантийная рекламация: скол керамики / завышение прикуса / краевое прилегание",
-	authorName = "Врач-ортопед",
+	authorName = "",
 	currentDate: Date = new Date(),
 	warrantyLiabilityType: WarrantyLiabilityType = "clinic_warranty",
 ): DentalLabWorkflowOrder {
