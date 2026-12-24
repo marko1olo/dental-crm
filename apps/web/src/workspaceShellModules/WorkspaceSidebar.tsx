@@ -7,8 +7,10 @@ import { ThemeQuickAccessWidget } from "../components/workspace/ThemeQuickAccess
 import { ProgressiveSetupChecklistWidget } from "../features/settings-onboarding/onboarding";
 import { useWorkspaceProfile } from "../hooks/useWorkspaceProfile";
 import { isDemoShowcaseMode } from "../lib/demoMode";
+import { clientLogger } from "../services/logging/clientLogger";
 import { useInventoryStore } from "../store/inventoryStore";
 import { useSettingsStore } from "../store/settingsStore";
+import { parseStrictFiniteNumber } from "../utils/strictNumberParsing";
 import { type AppView, viewLabels } from "../utils/routeUtils";
 import { clinicModeLabels } from "../workspaceUiLabels";
 import { SidebarNavList } from "./SidebarNavList";
@@ -29,6 +31,47 @@ export {
 	collapsedNavLabels,
 } from "./sidebarNavigationData";
 export { SidebarIcon, ActionIcon } from "./SidebarNavList";
+
+export function countInventoryDeficitItems(
+	items: readonly {
+		readonly id?: string | number | undefined;
+		readonly stockQuantity?: unknown;
+		readonly criticalThreshold?: unknown;
+	}[],
+): number {
+	let deficitCount = 0;
+	for (const item of items) {
+		const stock = parseStrictFiniteNumber(item.stockQuantity);
+		if (stock === null) {
+			if (item.stockQuantity !== null && item.stockQuantity !== undefined && item.stockQuantity !== "") {
+				clientLogger.warn("[WorkspaceSidebar] Invalid stockQuantity in inventory item", {
+					itemId: item.id,
+					rawValue: item.stockQuantity,
+				});
+			}
+			continue;
+		}
+		// Soft Negative Stock (Mandate 8v): negative balance is always deficit even if threshold is missing/corrupt.
+		if (stock < 0) {
+			deficitCount += 1;
+			continue;
+		}
+		const threshold = parseStrictFiniteNumber(item.criticalThreshold);
+		if (threshold === null) {
+			if (item.criticalThreshold !== null && item.criticalThreshold !== undefined && item.criticalThreshold !== "") {
+				clientLogger.warn("[WorkspaceSidebar] Invalid criticalThreshold in inventory item", {
+					itemId: item.id,
+					rawValue: item.criticalThreshold,
+				});
+			}
+			continue;
+		}
+		if (stock <= threshold) {
+			deficitCount += 1;
+		}
+	}
+	return deficitCount;
+}
 
 export function WorkspaceSidebar({
 	currentView,
@@ -56,9 +99,7 @@ export function WorkspaceSidebar({
 	const storeItems = useInventoryStore((s) => s.items);
 	const inventoryItems = storeItems?.length ? storeItems : useInventoryStore.getState().items;
 	const reorderItemsCount = useMemo(() => {
-		const deficit = inventoryItems.filter(
-			(i) => (Number(i.stockQuantity) || 0) <= (Number(i.criticalThreshold) || 0) || (Number(i.stockQuantity) || 0) < 0,
-		).length;
+		const deficit = countInventoryDeficitItems(inventoryItems);
 		return deficit > 0 ? deficit : (isDemoShowcaseMode() ? 3 : 0);
 	}, [inventoryItems]);
 

@@ -17,7 +17,8 @@ import {
 	RefreshCw,
 } from "lucide-react";
 import { kopecksToRub } from "@dental/shared";
-import { DenteButton, DenteCheckbox, DenteInput } from "../../ui";
+import { DenteButton, DenteCheckbox } from "../../ui";
+import { StrictNumericDraftInput } from "../../settings/StrictNumericDraftInput";
 import { formatKopecksToRub } from "../shiftCatalogData";
 
 export interface ShiftDrawerActionsProps {
@@ -73,13 +74,13 @@ export const ShiftDrawerActions: React.FC<ShiftDrawerActionsProps> = ({
 				</div>
 
 				<div className="flex items-center gap-3">
-					<DenteInput
+					<StrictNumericDraftInput
 						containerClassName="flex-1 min-w-0"
 						label="Фактическая наличность в кассе (₽)"
-						type="number"
-						min={0}
-						value={countedCashRub || ""}
-						onChange={(e) => setCountedCashRub(Number(e.target.value) || 0)}
+						mode="rubles"
+						value={countedCashRub}
+						onValidChange={setCountedCashRub}
+						placeholder="0"
 						className="font-bold"
 					/>
 
@@ -170,11 +171,12 @@ export const ShiftDrawerActions: React.FC<ShiftDrawerActionsProps> = ({
 						<span className="text-xs text-[var(--muted)] shrink-0">
 							Сумма размена:
 						</span>
-						<DenteInput
-							type="number"
-							min={0}
-							value={retainedChangeRub || ""}
-							onChange={(e) => setRetainedChangeRub(Number(e.target.value) || 0)}
+						<StrictNumericDraftInput
+							mode="rubles"
+							value={retainedChangeRub}
+							onValidChange={setRetainedChangeRub}
+							aria-label="Сумма размена на утро (₽)"
+							placeholder="0"
 							containerClassName="w-28 shrink-0"
 							className="font-bold"
 						/>

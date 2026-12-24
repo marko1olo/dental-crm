@@ -1,5 +1,5 @@
 import React from "react";
-import { DenteInput } from "../../ui";
+import { StrictNumericDraftInput } from "../../settings/StrictNumericDraftInput";
 import type { DoctorShiftCompensationModel } from "./doctorShiftCloseTypes";
 
 export interface DoctorShiftCompensationInputsProps {
@@ -14,19 +14,16 @@ export interface DoctorShiftCompensationInputsProps {
 	readonly onSetBaseSalaryRub: (rub: number) => void;
 }
 
-const Row: React.FC<{ label: string; value: number; onChange: (v: number) => void; unit: string; min?: number; max?: number; step?: number; width?: string; ariaLabel: string }> = ({
-	label, value, onChange, unit, min = 0, max, step = 500, width = "w-20", ariaLabel,
+const Row: React.FC<{ label: string; value: number; onChange: (v: number) => void; unit: "₽" | "%"; width?: string; ariaLabel: string }> = ({
+	label, value, onChange, unit, width = "w-20", ariaLabel,
 }) => (
-	<div className="p-2.5 rounded-lg bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] flex items-center justify-between">
+	<div className="p-2.5 rounded-lg bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] flex items-center justify-between gap-2">
 		<span className="text-[var(--muted,#64748b)]">{label}</span>
 		<div className="flex items-center gap-1">
-			<DenteInput
-				type="number"
-				min={min}
-				max={max}
-				step={step}
+			<StrictNumericDraftInput
+				mode={unit === "%" ? "percent" : "rubles"}
 				value={value}
-				onChange={(e) => onChange(Number(e.target.value) || 0)}
+				onValidChange={onChange}
 				containerClassName={`${width} shrink-0`}
 				className="text-right font-bold"
 				aria-label={ariaLabel}
@@ -51,7 +48,7 @@ export const DoctorShiftCompensationInputs: React.FC<DoctorShiftCompensationInpu
 		{compensationModel === "piece_rate" && (
 			<>
 				<Row label="Вычет лаборатории ЗТЛ:" value={labDeductionsRub} onChange={onSetLabDeductionsRub} unit="₽" ariaLabel="Вычет ЗТЛ" />
-				<Row label="Сдельная ставка врача:" value={commissionPct} onChange={onSetCommissionPct} unit="%" max={100} step={1} width="w-14" ariaLabel="Процентная ставка" />
+				<Row label="Сдельная ставка врача:" value={commissionPct} onChange={onSetCommissionPct} unit="%" width="w-14" ariaLabel="Процентная ставка" />
 			</>
 		)}
 		{compensationModel === "chair_rental" && (
@@ -63,7 +60,7 @@ export const DoctorShiftCompensationInputs: React.FC<DoctorShiftCompensationInpu
 		{compensationModel === "salary_plus_bonus" && (
 			<>
 				<Row label="Оклад за выход:" value={baseSalaryRub} onChange={onSetBaseSalaryRub} unit="₽" ariaLabel="Базовый оклад за выход" />
-				<Row label="Бонус от услуг:" value={commissionPct} onChange={onSetCommissionPct} unit="%" max={100} step={1} width="w-14" ariaLabel="Процент бонуса" />
+				<Row label="Бонус от услуг:" value={commissionPct} onChange={onSetCommissionPct} unit="%" width="w-14" ariaLabel="Процент бонуса" />
 			</>
 		)}
 	</div>

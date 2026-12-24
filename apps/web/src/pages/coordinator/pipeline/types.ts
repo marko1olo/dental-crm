@@ -1,4 +1,5 @@
-import { rublesToKopecks } from "@dental/shared";
+import { clientLogger } from "../../../services/logging/clientLogger";
+import { parseStrictRublesToKopecks } from "../../../utils/strictNumberParsing";
 
 export type PipelineStage =
 	| "requires_budget"
@@ -129,14 +130,28 @@ export function resolvePipelineCardNetKopecks(card: Pick<PipelineCard, "netTotal
 	if (typeof card.netTotalKopecks === "number" && Number.isFinite(card.netTotalKopecks)) {
 		return Math.round(card.netTotalKopecks);
 	}
-	return rublesToKopecks(Number(card.netTotalRub) || 0);
+	const parsedKop = parseStrictRublesToKopecks(card.netTotalRub);
+	if (parsedKop === null) {
+		clientLogger.warn("[pipeline/types] Invalid netTotalRub in pipeline card", {
+			rawValue: card.netTotalRub,
+		});
+		return 0;
+	}
+	return parsedKop;
 }
 
 export function resolvePipelineCardDiscountKopecks(card: Pick<PipelineCard, "discountKopecks" | "discountRub">): number {
 	if (typeof card.discountKopecks === "number" && Number.isFinite(card.discountKopecks)) {
 		return Math.round(card.discountKopecks);
 	}
-	return rublesToKopecks(Number(card.discountRub) || 0);
+	const parsedKop = parseStrictRublesToKopecks(card.discountRub);
+	if (parsedKop === null) {
+		clientLogger.warn("[pipeline/types] Invalid discountRub in pipeline card", {
+			rawValue: card.discountRub,
+		});
+		return 0;
+	}
+	return parsedKop;
 }
 
 export function formatRub(val: number): string {

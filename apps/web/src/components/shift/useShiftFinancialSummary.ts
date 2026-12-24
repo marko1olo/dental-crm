@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 import type { DoctorCompletedServiceItem } from "@dental/shared/payroll";
 import { kopecksToRubles, rublesToKopecks, percentageOfKopecks, basisPointsFromPercent } from "@dental/shared";
+import { clientLogger } from "../../services/logging/clientLogger";
+import { parseStrictRublesToKopecks } from "../../utils/strictNumberParsing";
 import {
 	buildShiftCompletedServices,
 	type ShiftCompletedAppointment,
@@ -43,6 +45,35 @@ export interface ShiftFinancialSummary {
 	readonly cashBreakdown: { readonly cashRub: number; readonly cardRub: number; readonly sbpRub: number; readonly depositRub: number };
 }
 
+function parseShiftAmountKopecks(
+	raw: number | string | null | undefined,
+	context: { readonly entityId: string; readonly field: string },
+): number {
+	if (raw === null || raw === undefined || (typeof raw === "string" && raw.trim() === "")) {
+		return 0;
+	}
+	const parsedKop = parseStrictRublesToKopecks(raw);
+	if (parsedKop === null) {
+		clientLogger.warn("[useShiftFinancialSummary] Invalid monetary value in shift summary", {
+			...context,
+			rawValue: raw,
+		});
+		return 0;
+	}
+	return parsedKop;
+}
+
+function parseShiftAppointmentAmountKopecks(app: ShiftCompletedAppointment): number {
+	const candidates = [app.priceRub, app.costRub, app.totalRub, app.amountRub];
+	const present = candidates.find(
+		(val) => val !== undefined && val !== null && (typeof val !== "string" || val.trim() !== ""),
+	);
+	return parseShiftAmountKopecks(present, {
+		entityId: String(app.id),
+		field: "appointmentAmountRub",
+	});
+}
+
 export function useShiftFinancialSummary({
 	todayAppointments, payments = [], staffById, patientsById, currentPatient,
 	shiftActiveDoctorId, todayIso, doctorCommissionPct = null,
@@ -55,32 +86,47 @@ export function useShiftFinancialSummary({
 		() => (payments ?? []).filter((p: ShiftPaymentItem) => (p.status === "paid" || p.status === "completed") && String(p.paidAt || p.createdAt || "").startsWith(todayIso)),
 		[payments, todayIso],
 	);
-	const directPaymentsRub = useMemo(
-		() => todayPayments.reduce((sum: number, p: ShiftPaymentItem) => sum + (Number(p.amountRub) || 0), 0),
-		[todayPayments],
-	);
-
-	const cashBreakdown = useMemo(() => {
-		let cash = 0; let card = 0; let sbp = 0; let deposit = 0;
-		for (const p of todayPayments) {
-			const amt = Number(p.amountRub) || 0;
-			const m = String(p.paymentMethod || p.method || "").toLowerCase();
-			if (["cash", "наличные"].includes(m)) cash += amt;
-			else if (["sbp", "сбп", "qr"].includes(m)) sbp += amt;
-			else if (["deposit", "депозит", "advance", "аванс"].includes(m)) deposit += amt;
-			else card += amt;
-		}
-		return { cashRub: cash, cardRub: card, sbpRub: sbp, depositRub: deposit };
+	const directPaymentsRub = useMemo(() => {
+		const sumKop = todayPayments.reduce(
+			(sum: number, p: ShiftPaymentItem) =>
+				sum + parseShiftAmountKopecks(p.amountRub, { entityId: String(p.id ?? "payment"), field: "amountRub" }),
+			0,
+		);
+		return kopecksToRubles(sumKop);
 	}, [todayPayments]);
 
-	const appointmentBilledRub = useMemo(
-		() => completed.reduce((sum: number, app: ShiftCompletedAppointment) => sum + (Number(app.priceRub || app.costRub || app.totalRub || app.amountRub) || 0), 0),
-		[completed],
-	);
-	const plannedRevenueRub = useMemo(
-		() => todayAppointments.reduce((sum: number, app: ShiftCompletedAppointment) => sum + (Number(app.priceRub || app.costRub || app.totalRub || app.amountRub) || 0), 0),
-		[todayAppointments],
-	);
+	const cashBreakdown = useMemo(() => {
+		let cashKop = 0; let cardKop = 0; let sbpKop = 0; let depositKop = 0;
+		for (const p of todayPayments) {
+			const amtKop = parseShiftAmountKopecks(p.amountRub, { entityId: String(p.id ?? "payment"), field: "amountRub" });
+			const m = String(p.paymentMethod || p.method || "").toLowerCase();
+			if (["cash", "наличные"].includes(m)) cashKop += amtKop;
+			else if (["sbp", "сбп", "qr"].includes(m)) sbpKop += amtKop;
+			else if (["deposit", "депозит", "advance", "аванс"].includes(m)) depositKop += amtKop;
+			else cardKop += amtKop;
+		}
+		return {
+			cashRub: kopecksToRubles(cashKop),
+			cardRub: kopecksToRubles(cardKop),
+			sbpRub: kopecksToRubles(sbpKop),
+			depositRub: kopecksToRubles(depositKop),
+		};
+	}, [todayPayments]);
+
+	const appointmentBilledRub = useMemo(() => {
+		const sumKop = completed.reduce(
+			(sum: number, app: ShiftCompletedAppointment) => sum + parseShiftAppointmentAmountKopecks(app),
+			0,
+		);
+		return kopecksToRubles(sumKop);
+	}, [completed]);
+	const plannedRevenueRub = useMemo(() => {
+		const sumKop = todayAppointments.reduce(
+			(sum: number, app: ShiftCompletedAppointment) => sum + parseShiftAppointmentAmountKopecks(app),
+			0,
+		);
+		return kopecksToRubles(sumKop);
+	}, [todayAppointments]);
 	const totalRevenueRub = useMemo(() => Math.max(0, directPaymentsRub > 0 ? directPaymentsRub : appointmentBilledRub), [directPaymentsRub, appointmentBilledRub]);
 	const estimatedDoctorPayoutRub = useMemo(() => {
 		if (doctorCommissionPct === null || doctorCommissionPct === undefined || doctorCommissionPct <= 0) {

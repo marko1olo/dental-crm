@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
 	formatKopecksRu,
 	generateUuidV7,
-	rubToKopecks,
 	type CrptMarkingValidationResponse,
 	type PaymentExecutionSagaDto,
 	type PaymentSagaChannel,
@@ -18,6 +17,7 @@ import {
 	XCircle,
 } from "lucide-react";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { parseNonNegativeRublesDraft } from "../../../utils/strictNumberParsing";
 import { DenteButton, DenteInput, DenteSelect, DenteTextarea } from "../../ui";
 import {
 	confirmPaymentSagaTerminalRequest,
@@ -157,14 +157,13 @@ export const PaymentSagaAndMarkingPanel: React.FC<PaymentSagaAndMarkingPanelProp
 			setSagaError("Выберите пациента из списка для запуска терминальной операции.");
 			return;
 		}
-		const normalizedAmount = amountRub.replace(/[\s\u00a0]+/g, "").replace(",", ".");
-		if (!/^\d+(?:\.\d{1,2})?$/.test(normalizedAmount)) {
-			setSagaError("Укажите корректную сумму операции в рублях (например, 1500 или 1500,50).");
+		const parsedAmount = parseNonNegativeRublesDraft(amountRub);
+		if (parsedAmount.kind !== "valid") {
+			setSagaError("Укажите сумму операции цифрами, например 1500 или 1 500,50.");
 			return;
 		}
-		const parsedRub = Number(normalizedAmount);
-		const amountKopecks = rubToKopecks(Number.isFinite(parsedRub) ? parsedRub : 0);
-		if (amountKopecks <= 0) {
+		const amountKopecks = Number(parsedAmount.kopecks);
+		if (!Number.isSafeInteger(amountKopecks) || amountKopecks <= 0) {
 			setSagaError("Укажите положительную сумму операции.");
 			return;
 		}
@@ -344,9 +343,9 @@ export const PaymentSagaAndMarkingPanel: React.FC<PaymentSagaAndMarkingPanelProp
 							/>
 							<DenteInput
 								label="Сумма (₽)"
-								type="number"
-								min={1}
-								step="0.01"
+								type="text"
+								inputMode="decimal"
+								placeholder="1 500,00"
 								value={amountRub}
 								onChange={(e) => setAmountRub(e.target.value)}
 								aria-label="Сумма терминальной операции"

@@ -3,10 +3,13 @@
  * Quantity stepper and inline price adjustment (+500 ₽ / -500 ₽).
  */
 
-import React from "react";
+import React, { useRef, useState } from "react";
 import { Minus, Plus } from "lucide-react";
+import { parseNonNegativeRublesDraft } from "../../utils/strictNumberParsing";
 import type { VisitBillingServiceItem } from "./visitBillingTypes.js";
 import { DenteButton, DenteInput } from "../ui";
+
+const PRICE_ERROR_TEXT = "Введите цену цифрами, например 3 500 или 1 250,50.";
 
 interface ChairsidePriceEditorProps {
 	item: VisitBillingServiceItem;
@@ -21,6 +24,41 @@ export const ChairsidePriceEditor: React.FC<ChairsidePriceEditorProps> = ({
 	onStepPrice,
 	onPriceChange,
 }) => {
+	const [rawPrice, setRawPrice] = useState<string>(() =>
+		Number.isFinite(item.unitPriceRub) ? String(item.unitPriceRub) : "",
+	);
+	const [lastSyncedPrice, setLastSyncedPrice] = useState<number>(item.unitPriceRub);
+	const [priceError, setPriceError] = useState<string | null>(null);
+	const lastCommittedRef = useRef<number>(item.unitPriceRub);
+
+	if (item.unitPriceRub !== lastSyncedPrice) {
+		setLastSyncedPrice(item.unitPriceRub);
+		if (item.unitPriceRub !== lastCommittedRef.current) {
+			lastCommittedRef.current = item.unitPriceRub;
+			setRawPrice(Number.isFinite(item.unitPriceRub) ? String(item.unitPriceRub) : "");
+			setPriceError(null);
+		}
+	}
+
+	const handlePriceInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+		const nextRaw = e.target.value;
+		setRawPrice(nextRaw);
+		const parsed = parseNonNegativeRublesDraft(nextRaw);
+		if (parsed.kind === "empty") {
+			setPriceError(null);
+			lastCommittedRef.current = 0;
+			onPriceChange(item.id, 0);
+			return;
+		}
+		if (parsed.kind === "valid") {
+			setPriceError(null);
+			lastCommittedRef.current = parsed.rubles;
+			onPriceChange(item.id, parsed.rubles);
+			return;
+		}
+		setPriceError(PRICE_ERROR_TEXT);
+	};
+
 	return (
 		<div className="flex items-center gap-2 sm:gap-3 flex-wrap sm:flex-nowrap shrink-0">
 			{/* Quantity Stepper */}
@@ -68,15 +106,15 @@ export const ChairsidePriceEditor: React.FC<ChairsidePriceEditorProps> = ({
 
 				<div className="relative flex items-center">
 					<DenteInput
-						type="number"
-						min={0}
-						step={100}
-						value={item.unitPriceRub}
-						onChange={(e) => onPriceChange(item.id, Number(e.target.value) || 0)}
+						type="text"
+						inputMode="decimal"
+						value={rawPrice}
+						onChange={handlePriceInputChange}
+						error={priceError ?? undefined}
 						containerClassName="!w-16 sm:!w-20"
 						className="!h-7 max-md:!h-11 !px-1 sm:!px-2 text-xs font-bold font-mono text-right bg-transparent border-0"
 						data-testid={`input-unit-price-${item.id}`}
-						title="Прямое редактирование цены услуги"
+						title={priceError ?? "Прямое редактирование цены услуги"}
 					/>
 					<span className="text-xs font-mono font-bold text-[var(--ink-muted)] pl-1 pr-1">₽</span>
 				</div>

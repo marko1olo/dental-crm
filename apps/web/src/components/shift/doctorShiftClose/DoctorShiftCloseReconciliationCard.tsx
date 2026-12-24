@@ -1,7 +1,8 @@
 import React from "react";
 import { CheckCircle2, ShieldCheck, Wallet } from "lucide-react";
 import { money } from "../../../AppHelpers";
-import { DenteButton, DenteCheckbox, DenteInput } from "../../ui";
+import { DenteButton, DenteCheckbox } from "../../ui";
+import { StrictNumericDraftInput } from "../../settings/StrictNumericDraftInput";
 
 export interface DoctorShiftCloseReconciliationCardProps {
 	readonly cashRub: number;
@@ -68,13 +69,11 @@ export const DoctorShiftCloseReconciliationCard: React.FC<DoctorShiftCloseReconc
 						)}
 					</div>
 					<div className="flex items-center gap-1.5 mt-1">
-						<DenteInput
+						<StrictNumericDraftInput
 							id="counted-cash-input"
-							type="number"
-							min="0"
-							step="100"
+							mode="rubles"
 							value={countedCashRub}
-							onChange={(e) => onSetCountedCashRub(Number(e.target.value) || 0)}
+							onValidChange={onSetCountedCashRub}
 							className="font-bold"
 							aria-label="Фактическая наличность в кассе"
 						/>

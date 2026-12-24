@@ -16,6 +16,7 @@ import {
 } from "./capacitorPlugins";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { logger } from "../../utils/logger";
+import { parseStrictFiniteNumber } from "../../utils/strictNumberParsing";
 
 // ============================================================================
 // SCREEN WAKE LOCK API (DOCTOR IPAD / SURGICAL OPERATORY SUPPORT)
@@ -143,6 +144,20 @@ export function isMobileSmartphone(): boolean {
 }
 
 /**
+ * Strictly parses a non-negative CSS pixel inset value (e.g. "44px", "24.5px", "0").
+ * Returns `null` for empty, negative, or non-pixel strings instead of silently zeroing.
+ */
+export function parseCssInsetPx(rawValue: string): number | null {
+	const trimmed = rawValue.trim();
+	if (!trimmed) return null;
+	const match = /^([+-]?\d+(?:\.\d+)?)(?:px)?$/i.exec(trimmed);
+	if (!match || match[1] === undefined) return null;
+	const parsed = parseStrictFiniteNumber(match[1]);
+	if (parsed === null || parsed < 0) return null;
+	return Math.round(parsed);
+}
+
+/**
  * Returns safe-area insets in pixels from CSS environment variables or defaults
  */
 export function getSafeAreaInsets(): { top: number; bottom: number; left: number; right: number } {
@@ -191,16 +206,23 @@ export function getSafeAreaInsets(): { top: number; bottom: number; left: number
 	}
 
 	const style = getStyleFn(document.documentElement);
-	const parseInset = (prop: string) => {
-		const val = style.getPropertyValue(prop);
-		return val ? Number.parseInt(val, 10) || 0 : 0;
+	const parseInset = (prop: string): number => {
+		const raw = style.getPropertyValue(prop);
+		const parsed = parseCssInsetPx(raw);
+		if (parsed === null) {
+			if (raw.trim().length > 0) {
+				logger.warn("[mobileBridge] Invalid safe-area CSS inset value", { prop, rawValue: raw });
+			}
+			return 0;
+		}
+		return parsed;
 	};
 
 	return {
-		top: parseInset("--sat") || 0,
-		bottom: parseInset("--sab") || 0,
-		left: parseInset("--sal") || 0,
-		right: parseInset("--sar") || 0,
+		top: parseInset("--sat"),
+		bottom: parseInset("--sab"),
+		left: parseInset("--sal"),
+		right: parseInset("--sar"),
 	};
 }
 

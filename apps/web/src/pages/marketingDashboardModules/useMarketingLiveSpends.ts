@@ -9,12 +9,85 @@ import { useEffect, useState } from "react";
 import { kopecksToRubles } from "@dental/shared";
 import { showToast } from "../../components/GlobalToast";
 import { clientLogger } from "../../services/logging/clientLogger";
-import { fetchMarketingAttributionApi } from "../../services/marketingApi";
+import {
+	fetchMarketingAttributionApi,
+	type MarketingAttributionPayload,
+} from "../../services/marketingApi";
+import { parseStrictKopecksBigInt } from "../../utils/strictNumberParsing";
 import {
 	type ChannelSpendMap,
 	getDefaultChannelSpendMap,
 } from "../../components/leads/leadsFunnelEngine";
 import type { MarketingAttributionSummary } from "./marketingDashboardTypes";
+
+function parseMarketingSpendRubles(
+	raw: unknown,
+	context: { readonly channelKey: string },
+): number | null {
+	if (raw === null || raw === undefined || (typeof raw === "string" && raw.trim() === "")) {
+		return null;
+	}
+	if (typeof raw !== "number" && typeof raw !== "string" && typeof raw !== "bigint") {
+		clientLogger.warn("[MarketingLiveSpends] Non-numeric spentKopecks value", {
+			...context,
+			rawValue: raw,
+		});
+		return null;
+	}
+	const kopecks = parseStrictKopecksBigInt(raw);
+	if (kopecks === null) {
+		clientLogger.warn("[MarketingLiveSpends] Invalid spentKopecks value", {
+			...context,
+			rawValue: raw,
+		});
+		return null;
+	}
+	if (kopecks > BigInt(Number.MAX_SAFE_INTEGER) || kopecks < BigInt(Number.MIN_SAFE_INTEGER)) {
+		clientLogger.warn("[MarketingLiveSpends] spentKopecks exceeds safe integer range", {
+			...context,
+			rawValue: String(raw),
+		});
+		return null;
+	}
+	return Math.round(kopecksToRubles(Number(kopecks)));
+}
+
+export function mapMarketingAttributionToLiveSpends(
+	data: MarketingAttributionPayload,
+): Partial<ChannelSpendMap> {
+	const liveSpends: Partial<ChannelSpendMap> = {};
+	if (Array.isArray(data.selfBookingChannels)) {
+		for (const ch of data.selfBookingChannels) {
+			const rub = parseMarketingSpendRubles(ch.spentKopecks, { channelKey: ch.key });
+			if (rub === null) continue;
+			if (ch.key === "gis_2" || ch.key === "gis2") {
+				liveSpends.gis_2 = rub;
+				liveSpends.gis2 = rub;
+			} else if (ch.key === "prodoctorov") {
+				liveSpends.prodoctorov = rub;
+			} else if (ch.key === "sberhealth") {
+				liveSpends.sberhealth = rub;
+			} else if (ch.key === "yandex_maps") {
+				liveSpends.yandex_maps = rub;
+			} else if (ch.key === "yandex_direct") {
+				liveSpends.yandex_direct = rub;
+			} else if (ch.key === "website_widget" || ch.key === "website") {
+				liveSpends.site_seo = rub;
+			} else if (ch.key === "tg_bot" || ch.key === "wa_bot") {
+				liveSpends.social_media = (liveSpends.social_media ?? 0) + rub;
+			}
+		}
+	}
+	if (data.telephonyAdminFunnel) {
+		const telRub = parseMarketingSpendRubles(data.telephonyAdminFunnel.spentKopecks, {
+			channelKey: "telephonyAdminFunnel",
+		});
+		if (telRub !== null) {
+			liveSpends.other = telRub;
+		}
+	}
+	return liveSpends;
+}
 
 export function useMarketingLiveSpends() {
 	const [customSpends, setCustomSpends] = useState<ChannelSpendMap>(() =>
@@ -42,33 +115,7 @@ export function useMarketingLiveSpends() {
 					});
 				}
 
-				const liveSpends: Partial<ChannelSpendMap> = {};
-				if (Array.isArray(data.selfBookingChannels)) {
-					for (const ch of data.selfBookingChannels) {
-						const rub = Math.round(kopecksToRubles(Number(ch.spentKopecks) || 0));
-						if (ch.key === "gis_2" || ch.key === "gis2") {
-							liveSpends.gis_2 = rub;
-							liveSpends.gis2 = rub;
-						} else if (ch.key === "prodoctorov") {
-							liveSpends.prodoctorov = rub;
-						} else if (ch.key === "sberhealth") {
-							liveSpends.sberhealth = rub;
-						} else if (ch.key === "yandex_maps") {
-							liveSpends.yandex_maps = rub;
-						} else if (ch.key === "yandex_direct") {
-							liveSpends.yandex_direct = rub;
-						} else if (ch.key === "website_widget" || ch.key === "website") {
-							liveSpends.site_seo = rub;
-						} else if (ch.key === "tg_bot" || ch.key === "wa_bot") {
-							liveSpends.social_media = (liveSpends.social_media || 0) + rub;
-						}
-					}
-				}
-				if (data.telephonyAdminFunnel) {
-					liveSpends.other = Math.round(
-						kopecksToRubles(Number(data.telephonyAdminFunnel.spentKopecks) || 0),
-					);
-				}
+				const liveSpends = mapMarketingAttributionToLiveSpends(data);
 
 				if (!controller.signal.aborted && Object.keys(liveSpends).length > 0) {
 					setCustomSpends((prev) => ({

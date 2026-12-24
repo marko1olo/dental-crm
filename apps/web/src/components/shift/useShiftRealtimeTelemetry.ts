@@ -1,9 +1,12 @@
 import { useMemo } from "react";
+import { kopecksToRubles } from "@dental/shared";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	getClinicWallClockParts,
 	isValidIanaTimeZone,
 } from "@dental/shared/time/clinicTime";
+import { clientLogger } from "../../services/logging/clientLogger";
+import { parseStrictRublesToKopecks } from "../../utils/strictNumberParsing";
 import type { MobileShiftAppointmentSummary } from "./MobileShiftCockpit";
 import { formatClockTime } from "./shiftPrintStatements";
 
@@ -52,6 +55,23 @@ export interface ShiftRealtimeTelemetry {
 	readonly mobileAppointments: readonly MobileShiftAppointmentSummary[];
 }
 
+function parseTelemetryPriceRub(app: ShiftTelemetryAppointment): number {
+	const candidates = [app.priceRub, app.costRub, app.totalRub, app.amountRub];
+	const present = candidates.find(
+		(val) => val !== undefined && val !== null && (typeof val !== "string" || val.trim() !== ""),
+	);
+	if (present === undefined) return 0;
+	const parsedKop = parseStrictRublesToKopecks(present);
+	if (parsedKop === null) {
+		clientLogger.warn("[useShiftRealtimeTelemetry] Invalid appointment price value", {
+			appointmentId: String(app.id),
+			rawValue: present,
+		});
+		return 0;
+	}
+	return kopecksToRubles(parsedKop);
+}
+
 function resolveStatus(statusRaw: string): { key: "in_chair" | "waiting" | "payment" | "completed"; label: string } {
 	if (["in_chair", "in_treatment", "in_progress"].includes(statusRaw)) return { key: "in_chair", label: "В кресле" };
 	if (["completed", "done"].includes(statusRaw)) return { key: "completed", label: "Завершён" };
@@ -97,8 +117,8 @@ export function useShiftRealtimeTelemetry({
 		return todayAppointments.map((app: ShiftTelemetryAppointment) => {
 			const st = resolveStatus(String(app.status || app.appointmentStatus || app.state || "").toLowerCase());
 			const patient = patientsById.get(app.patientId ?? "") ?? (app.patientId === currentPatient?.id ? currentPatient : null);
-			const patientName = patient?.fullName || app.patientFullName || "Пациент";
-			const cost = Number(app.priceRub || app.costRub || app.totalRub || app.amountRub) || 0;
+			const patientName = patient?.fullName?.trim() || app.patientFullName?.trim() || "";
+			const cost = parseTelemetryPriceRub(app);
 
 			return {
 				id: String(app.id),

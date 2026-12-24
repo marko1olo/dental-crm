@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
 	Bell,
@@ -27,6 +27,7 @@ import {
 	resolveActiveClinicQueryOrgId,
 } from "../../../../lib/query/index.js";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import { parseStrictFiniteNumber } from "../../../../utils/strictNumberParsing";
 import {
 	fetchResolvedSettingsMapApi,
 	readSettingsErrorMessage,
@@ -47,6 +48,58 @@ import {
 export interface ClinicalAutonomySectionProps {
 	readonly organizationId?: string | undefined;
 }
+
+const NON_NEGATIVE_INT_ERROR = "Укажите целое число от 0, например 5 или 10.";
+
+const NonNegativeIntDraftInput: React.FC<{
+	readonly label: string;
+	readonly value: number;
+	readonly onValidChange: (next: number) => void;
+}> = ({ label, value, onValidChange }) => {
+	const [raw, setRaw] = useState<string>(() => (Number.isFinite(value) ? String(value) : ""));
+	const [lastSynced, setLastSynced] = useState<number>(value);
+	const [error, setError] = useState<string | null>(null);
+	const lastCommittedRef = useRef<number>(value);
+
+	if (value !== lastSynced) {
+		setLastSynced(value);
+		if (value !== lastCommittedRef.current) {
+			lastCommittedRef.current = value;
+			setRaw(Number.isFinite(value) ? String(value) : "");
+			setError(null);
+		}
+	}
+
+	const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+		const nextRaw = e.target.value;
+		setRaw(nextRaw);
+		if (nextRaw.trim() === "") {
+			setError(null);
+			lastCommittedRef.current = 0;
+			onValidChange(0);
+			return;
+		}
+		const parsed = parseStrictFiniteNumber(nextRaw);
+		if (parsed === null || !Number.isInteger(parsed) || parsed < 0) {
+			setError(NON_NEGATIVE_INT_ERROR);
+			return;
+		}
+		setError(null);
+		lastCommittedRef.current = parsed;
+		onValidChange(parsed);
+	};
+
+	return (
+		<DenteInput
+			label={label}
+			type="text"
+			inputMode="numeric"
+			value={raw}
+			onChange={handleChange}
+			error={error ?? undefined}
+		/>
+	);
+};
 
 export const ClinicalAutonomySection: React.FC<ClinicalAutonomySectionProps> = ({
 	organizationId,
@@ -395,32 +448,18 @@ export const ClinicalAutonomySection: React.FC<ClinicalAutonomySectionProps> = (
 				</div>
 
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-					<DenteInput
+					<NonNegativeIntDraftInput
 						label="Порог уведомления по карпулам анестетика (шт)"
-						type="number"
-						min={0}
-						value={String(settings.criticalStockThresholdCartridges)}
-						onChange={(e) =>
-							updateSettings({
-								criticalStockThresholdCartridges: Math.max(
-									0,
-									Number(e.target.value) || 0,
-								),
-							})
+						value={settings.criticalStockThresholdCartridges}
+						onValidChange={(next) =>
+							updateSettings({ criticalStockThresholdCartridges: next })
 						}
 					/>
-					<DenteInput
+					<NonNegativeIntDraftInput
 						label="Порог уведомления по перчаткам (уп)"
-						type="number"
-						min={0}
-						value={String(settings.criticalStockThresholdGloves)}
-						onChange={(e) =>
-							updateSettings({
-								criticalStockThresholdGloves: Math.max(
-									0,
-									Number(e.target.value) || 0,
-								),
-							})
+						value={settings.criticalStockThresholdGloves}
+						onValidChange={(next) =>
+							updateSettings({ criticalStockThresholdGloves: next })
 						}
 					/>
 				</div>

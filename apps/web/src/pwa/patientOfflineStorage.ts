@@ -4,6 +4,7 @@
  */
 
 import { useEffect, useState, useCallback, useRef } from "react";
+import { parseStrictInteger } from "@dental/shared";
 import { showToast } from "../components/GlobalToast";
 import { logger } from "../utils/logger";
 import {
@@ -366,6 +367,24 @@ export async function removeQueuedOfflinePatientBooking(id: string): Promise<voi
 }
 
 /**
+ * Strictly parses an offline booking time string ("HH:MM") with valid range checks (00..23, 00..59).
+ * Preserves midnight ("00:30" -> { hours: 0, minutes: 30 }) and returns `null` for corrupted inputs.
+ */
+export function parseOfflineBookingTime(
+	timeRu: string | null | undefined,
+): { readonly hours: number; readonly minutes: number } | null {
+	if (typeof timeRu !== "string") return null;
+	const match = /^(\d{1,2}):(\d{2})$/.exec(timeRu.trim());
+	if (!match || match[1] === undefined || match[2] === undefined) return null;
+	const hours = parseStrictInteger(match[1], 10);
+	const minutes = parseStrictInteger(match[2], 10);
+	if (hours === null || minutes === null || hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {
+		return null;
+	}
+	return { hours, minutes };
+}
+
+/**
  * Dispatches all queued offline patient bookings when network connectivity is restored
  */
 export async function flushOfflinePatientBookings(
@@ -390,9 +409,15 @@ export async function flushOfflinePatientBookings(
 		} else {
 			// Real API fetch attempt: send directly to canonical /api/public/booking/:orgId/book
 			try {
-				const [hhStr, mmStr] = (booking.timeRu || "10:00").split(":");
-				const hours = Number(hhStr) || 10;
-				const minutes = Number(mmStr) || 0;
+				const parsedTime = parseOfflineBookingTime(booking.timeRu);
+				if (!parsedTime) {
+					logger.warn(`[patientOfflineStorage] Invalid timeRu in offline booking ${booking.id}`, {
+						timeRu: booking.timeRu,
+					});
+					failedCount++;
+					continue;
+				}
+				const { hours, minutes } = parsedTime;
 				const dateParts = booking.dateIso ? booking.dateIso.split("-").map(Number) : [];
 				let startDt: Date;
 				if (dateParts.length === 3 && dateParts[0] && dateParts[1] && dateParts[2]) {

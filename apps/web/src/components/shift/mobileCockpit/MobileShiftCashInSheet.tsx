@@ -1,7 +1,8 @@
 import React from "react";
 import { Check, X } from "lucide-react";
 import { money } from "../../../AppHelpers";
-import { DenteButton, DenteInput, DenteSelect } from "../../ui";
+import { DenteButton, DenteSelect } from "../../ui";
+import { StrictNumericDraftInput } from "../../settings/StrictNumericDraftInput";
 
 export interface MobileShiftCashInSheetProps {
 	readonly isOpen: boolean;
@@ -69,14 +70,13 @@ export const MobileShiftCashInSheet: React.FC<MobileShiftCashInSheetProps> = ({
 						</div>
 					</div>
 
-					<DenteInput
+					<StrictNumericDraftInput
 						id="custom-cash-in-input"
 						label="Сумма внесения в рублях:"
-						type="number"
-						min="0"
-						step="100"
+						mode="rubles"
 						value={cashInAmount}
-						onChange={(e) => setCashInAmount(Number(e.target.value) || 0)}
+						onValidChange={setCashInAmount}
+						placeholder="0"
 						className="font-bold"
 					/>
 

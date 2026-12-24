@@ -9,7 +9,8 @@ import {
 	QrCode,
 	Wallet,
 } from "lucide-react";
-import { DenteButton, DenteInput, DenteSwitch } from "../../ui";
+import { DenteButton, DenteSwitch } from "../../ui";
+import { StrictNumericDraftInput } from "../../settings/StrictNumericDraftInput";
 import type { AcquiringReconciliationReport } from "../acquiringReconciliation.js";
 
 export interface CashShiftRevenueAndCashPanelProps {
@@ -147,13 +148,13 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 			</div>
 
 			<div className="flex items-center gap-3">
-				<DenteInput
+				<StrictNumericDraftInput
 					containerClassName="flex-1 min-w-0"
 					label="Фактическая наличность в кассе (₽)"
-					type="number"
-					min={0}
-					value={countedCashRub || ""}
-					onChange={(e) => onCountedCashChange(Number(e.target.value) || 0)}
+					mode="rubles"
+					value={countedCashRub}
+					onValidChange={onCountedCashChange}
+					placeholder="0"
 					className="font-mono font-medium tabular-nums tracking-tight"
 				/>
 
@@ -266,11 +267,12 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 			{encashmentOption === "retain_change" && (
 				<div className="flex items-center gap-2 pt-1">
 					<span className="text-xs text-[var(--ink-muted)] shrink-0">Сумма размена:</span>
-					<DenteInput
-						type="number"
-						min={0}
-						value={changeFundRetainRub || ""}
-						onChange={(e) => onChangeFundRetainChange(Number(e.target.value) || 0)}
+					<StrictNumericDraftInput
+						mode="rubles"
+						value={changeFundRetainRub}
+						onValidChange={onChangeFundRetainChange}
+						aria-label="Сумма размена на утро (₽)"
+						placeholder="0"
 						containerClassName="w-28 shrink-0"
 						className="font-mono font-medium tabular-nums tracking-tight"
 					/>

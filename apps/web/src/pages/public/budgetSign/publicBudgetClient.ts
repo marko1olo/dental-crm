@@ -1,6 +1,8 @@
-import { generateUuidV7, rublesToKopecks } from "@dental/shared";
+import { generateUuidV7 } from "@dental/shared";
 import { isPlainRecord, readApiErrorPayload, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { normalizeClinicBrandingConfig } from "../../../providers/ClinicBrandingProvider";
+import { clientLogger } from "../../../services/logging/clientLogger";
+import { parseStrictRublesToKopecks } from "../../../utils/strictNumberParsing";
 import type {
 	PatientShowcaseGuarantee,
 	PatientShowcasePhoto,
@@ -47,10 +49,33 @@ function parseBudgetItems(raw: unknown): PublicBudgetItem[] {
 	raw.forEach((entry, idx) => {
 		if (!isPlainRecord(entry)) return;
 		const qty = Math.max(1, readNonNegativeInt(entry, "quantity", 1));
-		const priceKopecks =
-			typeof entry.priceKopecks === "number" || typeof entry.priceKopecks === "bigint"
-				? readNonNegativeInt(entry, "priceKopecks")
-				: rublesToKopecks(Number(entry.price) || 0);
+		let priceKopecks: number;
+		if (typeof entry.priceKopecks === "number" || typeof entry.priceKopecks === "bigint") {
+			priceKopecks = readNonNegativeInt(entry, "priceKopecks");
+		} else if (
+			entry.price === undefined ||
+			entry.price === null ||
+			(typeof entry.price === "string" && entry.price.trim() === "")
+		) {
+			priceKopecks = 0;
+		} else if (typeof entry.price === "number" || typeof entry.price === "string") {
+			const parsedKop = parseStrictRublesToKopecks(entry.price);
+			if (parsedKop === null) {
+				clientLogger.warn("[publicBudgetClient] Invalid item price in public budget payload", {
+					index: idx,
+					rawValue: entry.price,
+				});
+				priceKopecks = 0;
+			} else {
+				priceKopecks = Math.max(0, parsedKop);
+			}
+		} else {
+			clientLogger.warn("[publicBudgetClient] Non-numeric item price in public budget payload", {
+				index: idx,
+				rawValue: entry.price,
+			});
+			priceKopecks = 0;
+		}
 		const discountKopecks =
 			typeof entry.discountKopecks === "number" || typeof entry.discountKopecks === "bigint"
 				? readNonNegativeInt(entry, "discountKopecks")

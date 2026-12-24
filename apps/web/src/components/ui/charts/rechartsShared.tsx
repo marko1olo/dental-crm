@@ -392,11 +392,19 @@ export function renderBarValueLabel(
 	const rawY = Number(props.y);
 	const rawW = Number(props.width);
 	const rawH = Number(props.height);
-	if (!Number.isFinite(rawX) || !Number.isFinite(rawY)) return null;
+	if (
+		!Number.isFinite(rawX) ||
+		!Number.isFinite(rawY) ||
+		!Number.isFinite(rawW) ||
+		!Number.isFinite(rawH)
+	) {
+		return null;
+	}
+	const w = Math.abs(rawW);
+	const h = Math.abs(rawH);
+	if (w <= 0 || h <= 0) return null;
 	const text = formatBarValueLabel(props.value, valueMode);
 	if (!text) return null;
-	const w = Number.isFinite(rawW) ? Math.abs(rawW) : 0;
-	const h = Number.isFinite(rawH) ? Math.abs(rawH) : 0;
 	const numVal = typeof props.value === "number" ? props.value : Number(props.value ?? 0);
 	const isNeg = Number.isFinite(numVal) && numVal < 0;
 	const tx = isVerticalBars ? (isNeg ? rawX - 6 : rawX + w + 6) : rawX + w / 2;

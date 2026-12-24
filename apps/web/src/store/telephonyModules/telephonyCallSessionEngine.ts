@@ -26,6 +26,36 @@ import {
 	getAppointmentEndsAt,
 	getAppointmentTimestamp,
 } from "@dental/shared";
+import { clientLogger } from "../../services/logging/clientLogger";
+import {
+	parseStrictFiniteNumber,
+	parseStrictRublesInput,
+} from "../../utils/strictNumberParsing";
+
+function parseTelephonyMoneyRub(
+	raw: unknown,
+	context: { readonly entityId: string | null | undefined; readonly field: string },
+): number {
+	if (raw === null || raw === undefined || (typeof raw === "string" && raw.trim() === "")) {
+		return 0;
+	}
+	if (typeof raw !== "number" && typeof raw !== "string") {
+		clientLogger.warn("[telephonyCallSessionEngine] Non-numeric monetary field", {
+			...context,
+			rawValue: raw,
+		});
+		return 0;
+	}
+	const parsed = parseStrictRublesInput(raw);
+	if (parsed === null) {
+		clientLogger.warn("[telephonyCallSessionEngine] Invalid monetary field value", {
+			...context,
+			rawValue: raw,
+		});
+		return 0;
+	}
+	return parsed;
+}
 
 export * from "./telephonyMessagingEngine";
 export {
@@ -60,8 +90,14 @@ export function calculatePatientFinancialStatus(
 		};
 	}
 
-	const balanceRub = Number(patient.balanceRub) || 0;
-	const insightDue = Number(insight?.balanceDueRub) || 0;
+	const balanceRub = parseTelephonyMoneyRub(patient.balanceRub, {
+		entityId: patient.id,
+		field: "balanceRub",
+	});
+	const insightDue = parseTelephonyMoneyRub(insight?.balanceDueRub, {
+		entityId: patient.id,
+		field: "balanceDueRub",
+	});
 	const debtRub =
 		balanceRub < 0 ? Math.abs(balanceRub) : insightDue > 0 ? insightDue : 0;
 	const hasDebt = balanceRub < 0 || insightDue > 0;
@@ -152,9 +188,22 @@ export function resolvePatientActiveTreatmentPlan(
 		activeScenario && typeof activeScenario.totalRub === "number" && activeScenario.totalRub > 0
 			? activeScenario.totalRub
 			: patientItems.reduce((acc, it) => {
-					const unit = Number(it.unitPriceRub) || 0;
-					const discount = Number(it.discountRub) || 0;
-					const qty = Number(it.quantity) || 1;
+					const unit = parseTelephonyMoneyRub(it.unitPriceRub, {
+						entityId: it.id,
+						field: "unitPriceRub",
+					});
+					const discount = parseTelephonyMoneyRub(it.discountRub, {
+						entityId: it.id,
+						field: "discountRub",
+					});
+					const parsedQty = parseStrictFiniteNumber(it.quantity);
+					if (parsedQty === null && it.quantity !== null && it.quantity !== undefined) {
+						clientLogger.warn("[telephonyCallSessionEngine] Invalid item quantity", {
+							entityId: it.id,
+							rawValue: it.quantity,
+						});
+					}
+					const qty = parsedQty !== null && parsedQty > 0 ? parsedQty : 1;
 					const cost = Math.max(0, (unit - discount) * qty);
 					return acc + cost;
 				}, 0);
