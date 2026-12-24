@@ -132,7 +132,7 @@ export const MobileInventoryGroupedList: React.FC<MobileInventoryGroupedListProp
 			) : logic.displayItems.length > 0 ? (
 				<DenteVirtualList
 					items={logic.displayItems}
-					itemHeightPx={84}
+					itemHeightPx={104}
 					containerHeightPx={560}
 					overscan={3}
 					getItemKey={(item) => item.id}

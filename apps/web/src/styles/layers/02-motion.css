@@ -68,6 +68,7 @@
 		left: 0;
 		border-radius: 0.5rem;
 		background: var(--surface-l1, var(--paper));
+		border: 1px solid var(--line);
 		box-shadow: var(--shadow-1), var(--surface-specular, inset 0 1px 0 rgba(255, 255, 255, 0.05));
 		pointer-events: none;
 		z-index: 0;
@@ -76,6 +77,12 @@
 			transform var(--motion-fast, 150ms) var(--ease-snappy, cubic-bezier(0.2, 0.8, 0.2, 1)),
 			width var(--motion-fast, 150ms) var(--ease-snappy, cubic-bezier(0.2, 0.8, 0.2, 1)),
 			height var(--motion-fast, 150ms) var(--ease-snappy, cubic-bezier(0.2, 0.8, 0.2, 1));
+	}
+
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-segmented-pill {
+		background: var(--surface-l3, #1c2926);
+		border-color: var(--line-strong, rgba(150, 180, 172, 0.28));
+		box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 	}
 
 	.dente-segmented-bar [role="tab"] {

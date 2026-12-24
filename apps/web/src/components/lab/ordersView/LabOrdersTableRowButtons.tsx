@@ -29,15 +29,18 @@ export function LabOrdersTableRowButtons(props: LabOrdersTableRowButtonsProps): 
 	].includes(status);
 	const isReady = ["ready", "ready_in_clinic", "in_clinic", "shipped", "delivered", "received"].includes(status);
 
+	const rowBtnClass =
+		"px-2 gap-1 text-xs shrink-0 whitespace-nowrap [&>span]:overflow-visible [&>span]:text-clip";
+
 	return (
-		<div className="inline-flex items-center gap-1">
+		<div className="inline-flex items-center justify-end gap-1 flex-nowrap">
 			{isCompletedOrInstalled ? (
 				<DenteButton
 					type="button"
 					variant="secondary"
 					size="sm"
 					onClick={() => onOpenPrintOrder(order)}
-					className="px-2 text-xs"
+					className={rowBtnClass}
 					title="Распечатать наряд в зуботехническую лабораторию"
 					data-testid={`lab-order-table-print-btn-${order.id}`}
 					leftIcon={<Printer className="w-3 h-3 text-[var(--ink-muted)]" />}
@@ -51,8 +54,8 @@ export function LabOrdersTableRowButtons(props: LabOrdersTableRowButtonsProps): 
 						variant="secondary"
 						size="sm"
 						onClick={() => onOpenReadyInClinicPrompt(order)}
-						className="px-2 text-xs"
-						title="Работа готова в клинике. Записать пациента на прием"
+						className={rowBtnClass}
+						title="Работа готова в клинике. Записать пациента на приём"
 						data-testid={`lab-order-table-schedule-btn-${order.id}`}
 						leftIcon={<CalendarCheck className="w-3 h-3 text-[var(--ink-muted)]" />}
 					>
@@ -63,7 +66,7 @@ export function LabOrdersTableRowButtons(props: LabOrdersTableRowButtonsProps): 
 						variant="secondary"
 						size="sm"
 						onClick={() => menuHandlers.onMarkInstalled(order)}
-						className="px-2 text-xs"
+						className={rowBtnClass}
 						title="Сдать работу пациенту и зафиксировать в полости рта"
 						data-testid={`lab-order-table-install-btn-${order.id}`}
 						leftIcon={<Sparkles className="w-3 h-3 text-[var(--ink-muted)]" />}
@@ -78,7 +81,7 @@ export function LabOrdersTableRowButtons(props: LabOrdersTableRowButtonsProps): 
 						variant="secondary"
 						size="sm"
 						onClick={() => menuHandlers.onRepeatFitting(order)}
-						className="px-2 text-xs"
+						className={rowBtnClass}
 						title="Припасовка и повторная примерка"
 						data-testid={`lab-order-table-fitting-btn-${order.id}`}
 						leftIcon={<RotateCcw className="w-3 h-3 text-[var(--ink-muted)]" />}
@@ -90,7 +93,7 @@ export function LabOrdersTableRowButtons(props: LabOrdersTableRowButtonsProps): 
 						variant="secondary"
 						size="sm"
 						onClick={() => onOpenPrintOrder(order)}
-						className="px-2 text-xs"
+						className={rowBtnClass}
 						title="Распечатать наряд в зуботехническую лабораторию"
 						data-testid={`lab-order-table-print-btn-${order.id}`}
 						leftIcon={<Printer className="w-3 h-3 text-[var(--ink-muted)]" />}
@@ -105,7 +108,7 @@ export function LabOrdersTableRowButtons(props: LabOrdersTableRowButtonsProps): 
 						variant="secondary"
 						size="sm"
 						onClick={() => onOpenReadyInClinicPrompt(order)}
-						className="px-2 text-xs"
+						className={rowBtnClass}
 						title="Принять готовую работу в клинику"
 						data-testid={`lab-order-table-receive-btn-${order.id}`}
 						leftIcon={<CheckCircle2 className="w-3 h-3 text-[var(--ink-muted)]" />}
@@ -117,7 +120,7 @@ export function LabOrdersTableRowButtons(props: LabOrdersTableRowButtonsProps): 
 						variant="secondary"
 						size="sm"
 						onClick={() => onOpenPrintOrder(order)}
-						className="px-2 text-xs"
+						className={rowBtnClass}
 						title="Распечатать наряд в зуботехническую лабораторию"
 						data-testid={`lab-order-table-print-btn-${order.id}`}
 						leftIcon={<Printer className="w-3 h-3 text-[var(--ink-muted)]" />}
@@ -131,7 +134,7 @@ export function LabOrdersTableRowButtons(props: LabOrdersTableRowButtonsProps): 
 				variant="secondary"
 				size="sm"
 				onClick={() => onOpenTracking(order)}
-				className="icon-button text-[var(--ink-muted)] hover:text-[var(--ink)]"
+				className="shrink-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
 				title="Этапы изготовления в лаборатории"
 				aria-label="Этапы изготовления в лаборатории"
 				data-testid={`lab-order-table-track-btn-${order.id}`}
@@ -143,13 +146,12 @@ export function LabOrdersTableRowButtons(props: LabOrdersTableRowButtonsProps): 
 					variant="secondary"
 					size="sm"
 					onClick={() => onView3DScan(order)}
-					className="px-2 text-xs"
-					title="Открыть прикрепленный 3D-скан"
+					className="shrink-0 text-[var(--primary)]"
+					title="Открыть прикреплённый 3D-скан"
+					aria-label="Открыть прикреплённый 3D-скан"
 					data-testid={`lab-order-table-view-scan-btn-${order.id}`}
-					leftIcon={<Box className="w-3.5 h-3.5 text-[var(--ink-muted)]" />}
-				>
-					3D-скан
-				</DenteButton>
+					leftIcon={<Box className="w-3.5 h-3.5" />}
+				/>
 			)}
 			<LabOrderRowActionsMenu order={order} isOpen={openMenuOrderId === order.id} onToggle={() => setOpenMenuOrderId(openMenuOrderId === order.id ? null : (order.id ?? null))} onClose={() => setOpenMenuOrderId(null)} onView3DScan={onView3DScan} onOpenPrintOrder={onOpenPrintOrder} {...menuHandlers} />
 		</div>

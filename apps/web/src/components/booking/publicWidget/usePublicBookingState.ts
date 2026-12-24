@@ -14,7 +14,7 @@ import type { PublicBookingWidgetProps } from "./types";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export function usePublicBookingState(props: PublicBookingWidgetProps) {
-	const { organizationId = null, embedMode, customBranches = DEFAULT_BRANCHES, customDoctors = DEFAULT_DOCTORS, initialStep = 1, initialBranchId, initialCategoryId, initialDoctorId, onSuccess, onStepChange, showToast, apiBaseUrl = "/api/public/booking", requireSmsVerification = false, initialPatientName, initialPatientPhone, initialComment, patientId } = props;
+	const { organizationId = null, clinicTimezone, embedMode, customBranches = DEFAULT_BRANCHES, customDoctors = DEFAULT_DOCTORS, initialStep = 1, initialBranchId, initialCategoryId, initialDoctorId, onSuccess, onStepChange, showToast, apiBaseUrl = "/api/public/booking", requireSmsVerification = false, initialPatientName, initialPatientPhone, initialComment, patientId } = props;
 	const widgetInstanceId = useId();
 	const [step, setStep] = useState<number>(initialStep);
 	const [isWaitlistMode, setIsWaitlistMode] = useState(false);
@@ -22,7 +22,7 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 	const [submitError, setSubmitError] = useState<string | null>(null);
 	const [confirmationData, setConfirmationData] = useState<BookingConfirmationData | null>(null);
 
-	const cal = useBookingCalendarNavigation();
+	const cal = useBookingCalendarNavigation(undefined, clinicTimezone);
 	const form = useBookingFormState(initialPatientName, initialPatientPhone, initialComment);
 	const tg = useBookingTelegramContext(embedMode, form.patientName, form.setPatientName, form.patientPhone, form.setPatientPhone, showToast);
 	const [selectedDoctorId, setSelectedDoctorId] = useState<string | null>(() => {
@@ -120,7 +120,7 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 			setIsSubmitting(true);
 			setSubmitError(null);
 			try {
-				const refNumber = generateBookingReference();
+				const refNumber = generateBookingReference(clinicTimezone);
 				const finalData = await submitWaitlistRequest({
 					organizationId: effectiveOrgId,
 					apiBaseUrl,
@@ -133,6 +133,7 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 					selectedBranch,
 					referenceNumber: refNumber,
 					hasAgreedToPrivacy: form.hasAgreedToPrivacy,
+					clinicTimezone,
 				});
 				setConfirmationData(finalData);
 				setIsSubmitting(false);
@@ -169,7 +170,7 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 		setIsSubmitting(true);
 		setSubmitError(null);
 		try {
-			const refNumber = generateBookingReference();
+			const refNumber = generateBookingReference(clinicTimezone);
 			const finalData = await submitBookingRequest({
 				organizationId: effectiveOrgId,
 				apiBaseUrl,
@@ -218,5 +219,5 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 		handleStepChange(1);
 	};
 
-	return { widgetInstanceId, step, setStep, isWaitlistMode, setIsWaitlistMode, handleJoinWaitlist, isTelegramContext: tg.isTelegramContext, effectiveEmbedMode: tg.effectiveEmbedMode, handleTelegramShareContact: tg.handleTelegramShareContact, selectedDate: cal.selectedDate, setSelectedDate: cal.setSelectedDate, calendarMonth: cal.calendarMonth, calendarDays: cal.calendarDays, monthLabel: cal.monthLabel, handlePrevMonth: cal.handlePrevMonth, handleNextMonth: cal.handleNextMonth, selectedCategoryId, setSelectedCategoryId, selectedCategory, activeDoctors, isSoloDoctor, selectedDoctorId, setSelectedDoctorId, selectedDoctor, selectedBranch, patientName: form.patientName, setPatientName: form.setPatientName, patientPhone: form.patientPhone, setPatientPhone: form.setPatientPhone, handlePhoneChange: form.handlePhoneChange, patientComment: form.patientComment, setPatientComment: form.setPatientComment, hasAgreedToPrivacy: form.hasAgreedToPrivacy, setHasAgreedToPrivacy: form.setHasAgreedToPrivacy, ...sms, ...avail, isSubmitting, submitError, setSubmitError, confirmationData, handleStepChange, handleFinalSubmit, handleResetBooking };
+	return { widgetInstanceId, clinicTimezone, step, setStep, isWaitlistMode, setIsWaitlistMode, handleJoinWaitlist, isTelegramContext: tg.isTelegramContext, effectiveEmbedMode: tg.effectiveEmbedMode, handleTelegramShareContact: tg.handleTelegramShareContact, selectedDate: cal.selectedDate, setSelectedDate: cal.setSelectedDate, calendarMonth: cal.calendarMonth, calendarDays: cal.calendarDays, monthLabel: cal.monthLabel, handlePrevMonth: cal.handlePrevMonth, handleNextMonth: cal.handleNextMonth, selectedCategoryId, setSelectedCategoryId, selectedCategory, activeDoctors, isSoloDoctor, selectedDoctorId, setSelectedDoctorId, selectedDoctor, selectedBranch, patientName: form.patientName, setPatientName: form.setPatientName, patientPhone: form.patientPhone, setPatientPhone: form.setPatientPhone, handlePhoneChange: form.handlePhoneChange, patientComment: form.patientComment, setPatientComment: form.setPatientComment, hasAgreedToPrivacy: form.hasAgreedToPrivacy, setHasAgreedToPrivacy: form.setHasAgreedToPrivacy, ...sms, ...avail, isSubmitting, submitError, setSubmitError, confirmationData, handleStepChange, handleFinalSubmit, handleResetBooking };
 }

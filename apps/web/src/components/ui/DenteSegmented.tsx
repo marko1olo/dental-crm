@@ -172,6 +172,7 @@ export function DenteSegmented<T extends string>({
 						disabled={opt.disabled}
 						title={opt.title}
 						data-testid={opt.testId}
+						data-active={isActive ? "true" : "false"}
 						onClick={() => {
 							if (!opt.disabled) onChange(opt.value);
 						}}

@@ -18,6 +18,7 @@ export const BookingDateTimeStep: React.FC<BookingDateTimeStepProps> = ({
 	onNextStep,
 	onJoinWaitlist,
 	onRetry,
+	clinicTimezone,
 }) => {
 	return (
 		<div id="dbw-step-slots" className="dbw-step-card">
@@ -37,6 +38,7 @@ export const BookingDateTimeStep: React.FC<BookingDateTimeStepProps> = ({
 				onNextStep={onNextStep}
 				onJoinWaitlist={onJoinWaitlist}
 				onRetry={onRetry}
+				clinicTimezone={clinicTimezone}
 			/>
 		</div>
 	);

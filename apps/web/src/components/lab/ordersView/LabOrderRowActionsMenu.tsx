@@ -51,7 +51,7 @@ export function LabOrderRowActionsMenu(props: LabOrderRowActionsMenuProps): Reac
 					type="button"
 					variant="secondary"
 					size="sm"
-					className="icon-button h-7 min-h-[28px] w-7 px-0 bg-[var(--paper-soft)]"
+					className="shrink-0 bg-[var(--paper-soft)]"
 					aria-label="Вторичные действия"
 					data-testid={`lab-order-table-menu-btn-${order.id}`}
 					leftIcon={<MoreVertical className="w-3.5 h-3.5" />}

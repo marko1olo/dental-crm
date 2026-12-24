@@ -13,6 +13,7 @@ export const BookingSuccessConfirmation: React.FC<BookingSuccessConfirmationProp
 	onReset,
 	artBackground = false,
 	theme = "auto",
+	clinicTimezone,
 }) => {
 	return (
 		<BookingConfirmationView
@@ -28,6 +29,7 @@ export const BookingSuccessConfirmation: React.FC<BookingSuccessConfirmationProp
 			showArtBackdrop={artBackground}
 			theme={theme}
 			isFloating={true}
+			clinicTimezone={clinicTimezone}
 		/>
 	);
 };

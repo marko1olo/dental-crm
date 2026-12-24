@@ -9,11 +9,18 @@
 }
 
 .mobile-inventory-item-name {
-	font-size: 15px;
+	flex: 1 1 auto;
+	min-width: 0;
+	font-size: 14.5px;
 	font-weight: 600;
 	color: var(--ink);
-	line-height: 1.25;
-	word-break: break-word;
+	line-height: 1.3;
+	overflow-wrap: break-word;
+	word-break: normal;
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
 }
 
 .mobile-inventory-item-meta {
@@ -85,7 +92,7 @@
 	min-width: 52px;
 	min-height: 44px;
 	height: 44px;
-	padding: 0 8px;
+	padding: 0 10px;
 	border-radius: 12px;
 	background: var(--paper-soft);
 	border: 1px solid var(--line);

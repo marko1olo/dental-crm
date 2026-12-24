@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, getClinicWallClockParts, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { buildCalendarDays } from "../engine/bookingCalendarUtils";
 
@@ -20,6 +20,18 @@ export function useBookingCalendarNavigation(
 		const [y = 2026, m = 1] = todayDateStr.split("-").map(Number);
 		return new Date(Date.UTC(y, m - 1, 1, 12, 0, 0));
 	});
+	const prevTodayRef = useRef<string>(todayDateStr);
+
+	useEffect(() => {
+		if (prevTodayRef.current === todayDateStr) return;
+		const previousToday = prevTodayRef.current;
+		prevTodayRef.current = todayDateStr;
+		if (!initialDate) {
+			setSelectedDate((prev) => (prev === previousToday ? todayDateStr : prev));
+			const [y = 2026, m = 1] = todayDateStr.split("-").map(Number);
+			setCalendarMonth(new Date(Date.UTC(y, m - 1, 1, 12, 0, 0)));
+		}
+	}, [todayDateStr, initialDate]);
 
 	const calendarDays = useMemo(() => {
 		return buildCalendarDays(calendarMonth, selectedDate, todayDateStr, resolvedTz);

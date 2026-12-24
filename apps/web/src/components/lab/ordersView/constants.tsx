@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteBadge } from "../../ui/DenteBadge";
 import type { CanonicalStageFilter, DentalLabDetailedStageKey } from "./types";
 import { CANONICAL_DEMO_LAB_ORDERS } from "./canonicalDemoLabOrders";
 
@@ -64,35 +65,35 @@ export function getStatusBadge(status?: string): React.ReactNode {
 	switch (status) {
 		case "draft":
 			return (
-				<span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-[var(--paper-soft)] text-[var(--ink-muted)] border border-[var(--line)]">
+				<DenteBadge tone="neutral" className="h-5 px-2 text-[11px] font-semibold max-w-full">
 					Черновик
-				</span>
+				</DenteBadge>
 			);
 		case "sent":
 		case "sent_to_lab":
 		case "scan_sent":
 			return (
-				<span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-blue-100 text-blue-800 dark:bg-blue-950/40 dark:text-blue-300">
-					Отправлен в лабораторию
-				</span>
+				<DenteBadge tone="info" className="h-5 px-2 text-[11px] font-semibold max-w-full">
+					Отправлен в ЗТЛ
+				</DenteBadge>
 			);
 		case "in_progress":
 		case "in_production":
 		case "cad_modeling":
 		case "model_cad_design":
 			return (
-				<span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+				<DenteBadge tone="warning" className="h-5 px-2 text-[11px] font-semibold max-w-full">
 					В производстве
-				</span>
+				</DenteBadge>
 			);
 		case "fitting":
 		case "fitting_scheduled":
 		case "refitting":
 		case "try_in":
 			return (
-				<span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-purple-100 text-purple-800 dark:bg-purple-950/40 dark:text-purple-300">
+				<DenteBadge tone="info" className="h-5 px-2 text-[11px] font-semibold max-w-full">
 					На примерке
-				</span>
+				</DenteBadge>
 			);
 		case "ready":
 		case "ready_in_clinic":
@@ -101,9 +102,12 @@ export function getStatusBadge(status?: string): React.ReactNode {
 		case "received":
 		case "in_clinic":
 			return (
-				<span className="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-teal-100 text-teal-800 dark:bg-teal-950/40 dark:text-teal-300">
+				<DenteBadge
+					tone="neutral"
+					className="h-5 px-2 text-[11px] font-semibold max-w-full bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--primary)]/25"
+				>
 					Готов в клинике
-				</span>
+				</DenteBadge>
 			);
 		case "completed":
 		case "delivered_to_patient":
@@ -112,28 +116,28 @@ export function getStatusBadge(status?: string): React.ReactNode {
 		case "installed_completed":
 		case "seated":
 			return (
-				<span className="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+				<DenteBadge tone="success" className="h-5 px-2 text-[11px] font-semibold max-w-full">
 					Установлен пациенту
-				</span>
+				</DenteBadge>
 			);
 		case "warranty_rework":
 		case "rejected_remake":
 			return (
-				<span className="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-rose-100 text-rose-800 dark:bg-rose-950/40 dark:text-rose-300">
+				<DenteBadge tone="danger" className="h-5 px-2 text-[11px] font-semibold max-w-full">
 					Гарантия / Переделка
-				</span>
+				</DenteBadge>
 			);
 		case "cancelled":
 			return (
-				<span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-rose-100 text-rose-800 dark:bg-rose-950/40 dark:text-rose-300">
+				<DenteBadge tone="danger" className="h-5 px-2 text-[11px] font-semibold max-w-full">
 					Аннулирован
-				</span>
+				</DenteBadge>
 			);
 		default:
 			return (
-				<span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-[var(--paper-soft)] text-[var(--ink-muted)] border border-[var(--line)]">
+				<DenteBadge tone="neutral" className="h-5 px-2 text-[11px] font-semibold max-w-full">
 					{status || "Черновик"}
-				</span>
+				</DenteBadge>
 			);
 	}
 }

@@ -90,6 +90,7 @@ export interface BookingConfirmationData {
 
 export interface PublicOnlineBookingWidgetProps {
 	readonly organizationId?: string | null | undefined;
+	readonly clinicTimezone?: string | undefined;
 	readonly title?: string | undefined;
 	readonly subtitle?: string | undefined;
 	readonly theme?: "light" | "dark" | "night" | "calm_teal" | "contrast" | "auto" | undefined;

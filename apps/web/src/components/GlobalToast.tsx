@@ -94,7 +94,7 @@ export function GlobalToastView({
 	// Clean theme-token styles without heavy animation libraries (optimized for low-end Celeron/Core i3)
 	return (
 		<div
-			className={`sa-toast sa-toast--${toast.type} ${isModalOpen ? "sa-toast--modal-active" : ""} fixed ${desktopPositionClass} ${mobilePositionClass} flex items-center gap-2.5 px-3.5 py-2.5 max-w-[min(28rem,calc(100vw-24px))] text-xs sm:text-sm shadow-lg rounded-xl transition-all select-none border font-medium pointer-events-auto`}
+			className={`sa-toast sa-toast--${toast.type} ${isModalOpen ? "sa-toast--modal-active" : ""} fixed ${desktopPositionClass} ${mobilePositionClass} flex max-md:flex-wrap items-center gap-2.5 px-3.5 py-2.5 max-w-[min(28rem,calc(100vw-24px))] text-xs sm:text-sm shadow-lg rounded-xl transition-all select-none border font-medium pointer-events-auto`}
 			data-testid="global-toast"
 			role="status"
 			aria-live="polite"
@@ -116,25 +116,27 @@ export function GlobalToastView({
 							: "1px solid var(--line, rgba(255,255,255,0.18))",
 			}}
 		>
-			{toast.type === "error" && (
-				<AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-			)}
-			{toast.type === "warning" && (
-				<AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
-			)}
-			{toast.type === "success" && (
-				<CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-			)}
-			{toast.type === "info" && (
-				<Info className="w-4 h-4 text-cyan-400 shrink-0" />
-			)}
+			<div className="flex items-center gap-2 min-w-0 flex-1 max-md:basis-[calc(100%-52px)]">
+				{toast.type === "error" && (
+					<AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+				)}
+				{toast.type === "warning" && (
+					<AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+				)}
+				{toast.type === "success" && (
+					<CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+				)}
+				{toast.type === "info" && (
+					<Info className="w-4 h-4 text-cyan-400 shrink-0" />
+				)}
 
-			<span
-				className="font-medium min-w-0 flex-1 leading-snug break-words text-xs sm:text-sm"
-				style={{ color: "var(--ink, #f8fafc)" }}
-			>
-				{toast.text}
-			</span>
+				<span
+					className="font-medium min-w-0 flex-1 leading-snug break-words text-xs sm:text-sm"
+					style={{ color: "var(--ink, #f8fafc)" }}
+				>
+					{toast.text}
+				</span>
+			</div>
 
 			{/* Action / Undo Rollback Button (Gmail / Apple Style) */}
 			{toast.action && (
@@ -142,7 +144,7 @@ export function GlobalToastView({
 					variant="secondary"
 					size="sm"
 					onClick={onUndoClick}
-					className="toast-rollback-btn shrink-0 bg-teal-500/20 hover:bg-teal-500/30 text-teal-300 dark:text-teal-200 border-teal-500/40 font-semibold"
+					className="toast-rollback-btn shrink-0 max-md:w-full max-md:order-last bg-teal-500/20 hover:bg-teal-500/30 text-teal-300 dark:text-teal-200 border-teal-500/40 font-semibold"
 					leftIcon={<Undo2 size={13} className="shrink-0 text-current" />}
 					data-testid="toast-undo-button"
 					aria-label={
@@ -158,7 +160,7 @@ export function GlobalToastView({
 				variant="ghost"
 				size="sm"
 				onClick={() => onDismiss?.(toast.id)}
-				className={`shrink-0 ${toast.action ? "ml-0.5" : "ml-auto"} text-[var(--muted)] hover:text-[var(--ink)]`}
+				className={`shrink-0 ${toast.action ? "ml-0.5 max-md:ml-auto" : "ml-auto"} text-[var(--muted)] hover:text-[var(--ink)]`}
 				leftIcon={<X size={16} className="shrink-0 text-current" />}
 				data-testid="toast-close-button"
 				aria-label="Закрыть"

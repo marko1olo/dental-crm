@@ -21,6 +21,7 @@ import { PatientCabinetModal } from "../components/portal/patientCabinet/Patient
 import { DEMO_PATIENT_CABINET } from "../components/portal/patientCabinet/patientCabinetPresets";
 import type { PatientPersonalCabinetData } from "../components/portal/patientCabinet/patientCabinetEngine";
 import { generateUuidV7 } from "@dental/shared";
+import { isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { isDemoShowcaseMode } from "../lib/demoMode";
 import { extractErrorMessageFromPayload, isPlainRecord, unwrapApiEnvelope } from "../lib/apiResponseHandler";
 import {
@@ -106,12 +107,14 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 		workHours: string;
 		phone: string;
 		license: string | null;
+		timezone: string | undefined;
 	}>({
 		name: "Стоматологическая клиника",
 		address: "",
 		workHours: "",
 		phone: "",
 		license: null,
+		timezone: undefined,
 	});
 
 	// Авторизация в личном кабинете (опциональная вкладка, НЕ барьер для записи!)
@@ -170,13 +173,16 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 					const workHours = typeof json.workHours === "string" ? json.workHours : undefined;
 					const phone = typeof json.phone === "string" ? json.phone : undefined;
 					const licenseNumber = typeof json.licenseNumber === "string" ? json.licenseNumber : undefined;
-					if (name || address || phone || licenseNumber || workHours) {
+					const rawTimezone = typeof json.timezone === "string" ? json.timezone.trim() : "";
+					const timezone = rawTimezone && isValidIanaTimeZone(rawTimezone) ? rawTimezone : undefined;
+					if (name || address || phone || licenseNumber || workHours || timezone) {
 						setClinicInfo((prev) => ({
 							name: name || prev.name,
 							address: address || prev.address,
 							workHours: workHours || prev.workHours,
 							phone: phone || prev.phone,
-							license: licenseNumber || null,
+							license: licenseNumber !== undefined ? (licenseNumber || null) : prev.license,
+							timezone: timezone ?? prev.timezone,
 						}));
 					}
 					if (isPlainRecord(json.branding)) {
@@ -560,6 +566,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 						<div className="col-span-1 lg:col-span-8 flex justify-center w-full min-w-0">
 							<PublicBookingWidget
 								organizationId={effectiveOrgId}
+								clinicTimezone={clinicInfo.timezone}
 								className="dbw-with-art-bg w-full"
 								title="Онлайн-запись в клинику ДЕНТЕ"
 								subtitle="Выберите врача и удобное время визита"

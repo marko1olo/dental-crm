@@ -130,7 +130,7 @@ export function WorkspaceSidebar({
 					<DenteButton
 						variant="secondary"
 						size="sm"
-						className="sidebar-collapse-button shrink-0 dente-tablet-touch-target"
+						className={`sidebar-collapse-button shrink-0 dente-tablet-touch-target ${collapsed ? "w-8 h-8" : ""}`}
 						type="button"
 						aria-label={collapsed ? "Развернуть меню" : "Свернуть меню"}
 						title={collapsed ? "Развернуть меню" : "Свернуть меню"}
@@ -158,7 +158,7 @@ export function WorkspaceSidebar({
 						onClick={onOpenTabletHandoff}
 						className={
 							collapsed
-								? "sidebar-tablet-handoff-btn mx-auto dente-tablet-touch-target"
+								? "sidebar-tablet-handoff-btn w-8 h-8 mx-auto dente-tablet-touch-target"
 								: "sidebar-tablet-handoff-btn justify-start px-2.5 gap-2 [&>span.truncate]:flex-1 [&>span.truncate]:text-left dente-tablet-touch-target"
 						}
 						leftIcon={<Tablet className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />}

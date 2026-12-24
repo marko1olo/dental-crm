@@ -30,6 +30,7 @@ export interface BookingSlotPickerProps {
 	readonly className?: string;
 	readonly onJoinWaitlist?: (() => void) | undefined;
 	readonly onRetry?: (() => void) | undefined;
+	readonly clinicTimezone?: string | undefined;
 }
 
 export const BookingSlotPicker: React.FC<BookingSlotPickerProps> = ({
@@ -48,6 +49,7 @@ export const BookingSlotPicker: React.FC<BookingSlotPickerProps> = ({
 	className = "",
 	onJoinWaitlist,
 	onRetry,
+	clinicTimezone,
 }) => {
 	const [activePeriodFilter, setActivePeriodFilter] = useState<SlotPeriod>("all");
 	const [showFullMonthCalendar, setShowFullMonthCalendar] = useState(false);
@@ -68,6 +70,7 @@ export const BookingSlotPicker: React.FC<BookingSlotPickerProps> = ({
 				onSelectDate={onSelectDate}
 				showFullMonthCalendar={showFullMonthCalendar}
 				onToggleMonthCalendar={() => setShowFullMonthCalendar((prev) => !prev)}
+				clinicTimezone={clinicTimezone}
 			/>
 
 			<BookingMonthCalendar

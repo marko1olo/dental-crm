@@ -90,6 +90,7 @@ export const PublicBookingWidget: React.FC<PublicBookingWidgetProps> = (props) =
 						onReset={state.handleResetBooking}
 						artBackground={artBackground}
 						theme={theme}
+						clinicTimezone={state.clinicTimezone}
 					/>
 				)}
 			</div>

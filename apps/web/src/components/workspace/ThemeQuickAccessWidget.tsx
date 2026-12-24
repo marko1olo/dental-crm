@@ -85,16 +85,15 @@ export function ThemeQuickAccessWidget({
 					multiline={!collapsed}
 					fullWidth={!collapsed}
 					onClick={() => setIsModalOpen(true)}
-					className={`theme-footer-control shrink-0 ${collapsed ? "" : "flex-1"} ${className}`}
+					className={`theme-footer-control shrink-0 ${collapsed ? "w-8 h-8 p-0" : "flex-1"} ${className}`}
 					aria-haspopup="dialog"
 					aria-expanded={isModalOpen}
 					aria-label={`Тема оформления: ${label}. Нажмите для выбора из 10 тем`}
 					title={`Тема оформления: ${label} (${currentMeta?.badge || "10 тем"}). Нажмите для смены темы`}
 					data-testid="sidebar-footer-theme-switcher-btn"
+					leftIcon={collapsed ? <Icon size={15} className="shrink-0" aria-hidden="true" /> : undefined}
 				>
-					{collapsed ? (
-						<Icon size={15} className="shrink-0" aria-hidden="true" />
-					) : (
+					{!collapsed ? (
 						<span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", gap: "8px" }}>
 							<span className="inline-flex items-center gap-2 min-w-0">
 								<Icon size={14} className="shrink-0 text-[var(--ink-muted)]" aria-hidden="true" />
@@ -110,7 +109,7 @@ export function ThemeQuickAccessWidget({
 								/>
 							) : null}
 						</span>
-					)}
+					) : undefined}
 				</DenteButton>
 
 				<ThemeSwitcherModal

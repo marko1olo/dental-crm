@@ -19,7 +19,7 @@ describe("Wave 243 — Hub Toolbar Segmented Filters (SSOT)", () => {
 		);
 
 		assert.equal(html.includes('data-testid="lab-status-filter-all"'), true);
-		assert.match(html, /class="[^"]*dente-segmented-item active[^"]*"[^>]*data-active="true"[^>]*data-testid="lab-status-filter-all"/);
+		assert.match(html, /role="tab"[^>]*aria-selected="true"[^>]*data-testid="lab-status-filter-all"[^>]*data-active="true"/);
 		assert.equal(html.includes("Все заказы"), true);
 		assert.equal(html.includes("В работе"), true);
 		assert.equal(html.includes("Примерка"), true);
@@ -32,8 +32,8 @@ describe("Wave 243 — Hub Toolbar Segmented Filters (SSOT)", () => {
 		assert.equal(html.includes('data-testid="lab-orders-view-table-btn"'), true);
 		assert.equal(html.includes('data-testid="lab-orders-view-cards-btn"'), true);
 		assert.equal(html.includes('data-testid="lab-orders-view-kanban-btn"'), true);
-		assert.match(html, /class="[^"]*dente-segmented-item active[^"]*"[^>]*data-active="true"[^>]*data-testid="lab-orders-view-table-btn"/);
-		assert.match(html, /class="[^"]*dente-segmented-item[^"]*"[^>]*data-active="false"[^>]*data-testid="lab-orders-view-kanban-btn"/);
+		assert.match(html, /role="tab"[^>]*aria-selected="true"[^>]*data-testid="lab-orders-view-table-btn"[^>]*data-active="true"/);
+		assert.match(html, /role="tab"[^>]*aria-selected="false"[^>]*data-testid="lab-orders-view-kanban-btn"[^>]*data-active="false"/);
 
 		const kanbanFittingHtml = renderToStaticMarkup(
 			<LabOrdersSegmentedNav
@@ -45,8 +45,8 @@ describe("Wave 243 — Hub Toolbar Segmented Filters (SSOT)", () => {
 				onViewModeChange={() => {}}
 			/>,
 		);
-		assert.match(kanbanFittingHtml, /class="[^"]*dente-segmented-item active[^"]*"[^>]*data-active="true"[^>]*data-testid="lab-status-filter-fitting"/);
-		assert.match(kanbanFittingHtml, /class="[^"]*dente-segmented-item active[^"]*"[^>]*data-active="true"[^>]*data-testid="lab-orders-view-kanban-btn"/);
-		assert.match(kanbanFittingHtml, /class="[^"]*dente-segmented-item[^"]*"[^>]*data-active="false"[^>]*data-testid="lab-orders-view-table-btn"/);
+		assert.match(kanbanFittingHtml, /role="tab"[^>]*aria-selected="true"[^>]*data-testid="lab-status-filter-fitting"[^>]*data-active="true"/);
+		assert.match(kanbanFittingHtml, /role="tab"[^>]*aria-selected="true"[^>]*data-testid="lab-orders-view-kanban-btn"[^>]*data-active="true"/);
+		assert.match(kanbanFittingHtml, /role="tab"[^>]*aria-selected="false"[^>]*data-testid="lab-orders-view-table-btn"[^>]*data-active="false"/);
 	});
 });

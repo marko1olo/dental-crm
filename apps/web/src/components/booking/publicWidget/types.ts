@@ -52,6 +52,7 @@ export interface BookingDateTimeStepProps {
 	onNextStep: () => void;
 	onJoinWaitlist?: (() => void) | undefined;
 	onRetry?: (() => void) | undefined;
+	clinicTimezone?: string | undefined;
 }
 
 export interface BookingPatientFormStepProps {
@@ -103,4 +104,5 @@ export interface BookingSuccessConfirmationProps {
 	onReset: () => void;
 	artBackground?: boolean | undefined;
 	theme?: "light" | "dark" | "night" | "calm_teal" | "contrast" | "auto" | undefined;
+	clinicTimezone?: string | undefined;
 }

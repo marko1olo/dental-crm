@@ -30,6 +30,7 @@ export interface BookingSlotsSectionProps {
 	onNextStep: () => void;
 	onJoinWaitlist?: (() => void) | undefined;
 	onRetry?: (() => void) | undefined;
+	clinicTimezone?: string | undefined;
 }
 
 export const BookingSlotsSection: React.FC<BookingSlotsSectionProps> = ({
@@ -48,6 +49,7 @@ export const BookingSlotsSection: React.FC<BookingSlotsSectionProps> = ({
 	onNextStep,
 	onJoinWaitlist,
 	onRetry,
+	clinicTimezone,
 }) => {
 	return (
 		<section aria-labelledby="booking-slots-heading" className="mb-5">
@@ -70,6 +72,7 @@ export const BookingSlotsSection: React.FC<BookingSlotsSectionProps> = ({
 				slotError={slotError}
 				onJoinWaitlist={onJoinWaitlist}
 				onRetry={onRetry}
+				clinicTimezone={clinicTimezone}
 			/>
 
 			{selectedSlot && (

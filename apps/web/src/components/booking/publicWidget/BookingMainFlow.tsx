@@ -45,6 +45,7 @@ export const BookingMainFlow: React.FC<BookingMainFlowProps> = ({ state }) => {
 				slotsLoading={state.slotsLoading}
 				slotError={state.slotError}
 				onRetry={state.refetch}
+				clinicTimezone={state.clinicTimezone}
 				onNextStep={() => {
 					advanceFromBookingSlotsStep({
 						selectedSlot: state.selectedSlot,
