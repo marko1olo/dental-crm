@@ -1,4 +1,6 @@
-import { escapeHtml, formatKopecksToRubles, generateQrCodeSvg, rublesToKopecks } from "@dental/shared";
+import { escapeHtml, formatKopecksToRubles, generateQrCodeSvg } from "@dental/shared";
+import { clientLogger } from "../../../../services/logging/clientLogger.js";
+import { parseStrictRublesToKopecks } from "../../../../utils/strictNumberParsing.js";
 import type { PatientPersonalCabinetData, PatientInvoiceItem } from "../patientCabinetEngine.js";
 import { formatRussianDateIso, formatRubles } from "../engine/patientCabinetFormatters.js";
 import { resolveClinicDocumentMeta } from "./clinicRequisitesHelper.js";
@@ -18,8 +20,18 @@ export function generateDetailedReceiptHtml(
 	const formattedDate = formatRussianDateIso(invoice.paidAtIso?.slice(0, 10) || invoice.issueDateIso);
 	const receiptDigits = receiptNum.replace(/\D/g, "") || invoice.id.replace(/\D/g, "") || "1";
 	// Канон 8bm (ROT-030, S44 P1-6): реквизит s= фискального QR строится из целых
-	// копеек точной целочисленной печатью — без float toFixed(2).
-	const totalKop = rublesToKopecks(Number(invoice.totalAmountRub) || 0);
+	// копеек точной целочисленной печатью — без float toFixed(2) и тихих обнулений.
+	const totalKop = parseStrictRublesToKopecks(invoice.totalAmountRub);
+	if (totalKop === null || totalKop < 0) {
+		clientLogger.warn("[documentsDetailedReceipt] Invalid invoice totalAmountRub for fiscal receipt QR", {
+			invoiceId: invoice.id,
+			invoiceNumber: invoice.invoiceNumber,
+			rawTotalAmountRub: invoice.totalAmountRub,
+		});
+		throw new RangeError(
+			`Некорректная сумма счёта № ${invoice.invoiceNumber} для формирования кассового чека: ${String(invoice.totalAmountRub)}`,
+		);
+	}
 	const totalRubExact = formatKopecksToRubles(totalKop);
 	const qrParams = [
 		`t=${(invoice.paidAtIso || invoice.issueDateIso).replace(/[-:]/g, "").slice(0, 15)}`,

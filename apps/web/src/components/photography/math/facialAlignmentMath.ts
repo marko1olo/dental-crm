@@ -1,7 +1,11 @@
 import { Point2D, radiansToDegrees } from './vectorGeometry';
 
 function roundToTwoDecimals(val: number): number {
-	return Number(val.toFixed(2)) || 0;
+	if (!Number.isFinite(val)) {
+		throw new RangeError(`Expected finite facial alignment angle, received: ${String(val)}`);
+	}
+	const rounded = Math.round(val * 100) / 100;
+	return Object.is(rounded, -0) ? 0 : rounded;
 }
 
 export function calculateInterpupillaryTilt(leftEye: Point2D, rightEye: Point2D): number {

@@ -5,9 +5,30 @@ import {
 } from "@dental/shared/time/clinicTime";
 import type { BactericidalEquipment, BactericidalLogEntry } from "@dental/shared";
 import { generateBactericidalJournalPrintHtml } from "@dental/shared";
+import { clientLogger } from "../../../services/logging/clientLogger";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing";
 import { isStringUnionValue } from "../../../utils/typeGuards";
 import { showToast } from "../../GlobalToast";
 import { DentePrintEngine } from "../../print/DentePrintEngine";
+
+function parseBactericidalNumericField(
+	raw: unknown,
+	fallback: number,
+	context: { readonly entityId: string; readonly field: string },
+): number {
+	if (raw === undefined || raw === null || (typeof raw === "string" && raw.trim() === "")) {
+		return fallback;
+	}
+	const parsed = parseStrictFiniteNumber(raw);
+	if (parsed === null || parsed < 0) {
+		clientLogger.warn("[bactericidalPrintHelper] Invalid numeric field in bactericidal print payload", {
+			...context,
+			rawValue: raw,
+		});
+		return fallback;
+	}
+	return parsed;
+}
 
 const BACTERICIDAL_OPERATING_MODES = [
 	"continuous_presence",
@@ -62,7 +83,15 @@ export function handlePrintBactericidalJournal({
 		.map((l) => {
 			const sStart = l.sessionStartTime ? new Date(l.sessionStartTime).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) : "08:00";
 			const sEnd = l.sessionEndTime ? new Date(l.sessionEndTime).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) : "08:30";
-			const dur = Number(l.durationMinutes) || 30;
+			const dur = parseBactericidalNumericField(l.durationMinutes, 30, {
+				entityId: l.id,
+				field: "durationMinutes",
+			});
+			const cumulativeHoursAfterSession = parseBactericidalNumericField(
+				l.cumulativeHoursAfterSession,
+				0,
+				{ entityId: l.id, field: "cumulativeHoursAfterSession" },
+			);
 			return {
 				id: l.id,
 				equipmentId: targetEquip.id,
@@ -76,28 +105,51 @@ export function handlePrintBactericidalJournal({
 				operatingMode: isStringUnionValue(l.operatingMode, BACTERICIDAL_OPERATING_MODES)
 					? l.operatingMode
 					: "continuous_presence",
-				cumulativeHoursAfterSession: Number(l.cumulativeHoursAfterSession) || 0,
+				cumulativeHoursAfterSession,
 				operatorStaffFullName: l.operatorName || operatorStaffFullName,
 				notes: l.notes || "",
 			};
 		});
 
+	const totalOperatingHours = parseBactericidalNumericField(targetEquip.totalOperatingHours, 0, {
+		entityId: targetEquip.id,
+		field: "totalOperatingHours",
+	});
+	const maxLampHours = parseBactericidalNumericField(targetEquip.maxLampHours, 8000, {
+		entityId: targetEquip.id,
+		field: "maxLampHours",
+	});
+	const remainingLampHours = parseBactericidalNumericField(
+		targetEquip.remainingLampHours,
+		Math.max(0, maxLampHours - totalOperatingHours),
+		{ entityId: targetEquip.id, field: "remainingLampHours" },
+	);
+
 	const html = generateBactericidalJournalPrintHtml({
 		equipment: {
 			id: targetEquip.id,
 			roomName: targetEquip.roomName,
-			roomVolumeM3: Number(targetEquip.roomVolumeM3) || 45,
+			roomVolumeM3: parseBactericidalNumericField(targetEquip.roomVolumeM3, 45, {
+				entityId: targetEquip.id,
+				field: "roomVolumeM3",
+			}),
 			deviceBrand: targetEquip.deviceBrand,
 			serialNumber: targetEquip.serialNumber,
 			deviceType: isStringUnionValue(targetEquip.deviceType, BACTERICIDAL_DEVICE_TYPES)
 				? targetEquip.deviceType
 				: "recirculator_closed",
 			lampType: targetEquip.lampType || "TUV 30W",
-			lampCount: Number(targetEquip.lampCount) || 2,
-			totalOperatingHours: Number(targetEquip.totalOperatingHours) || 0,
-			maxLampHours: Number(targetEquip.maxLampHours) || 8000,
-			remainingLampHours: Number(targetEquip.remainingLampHours) || (Number(targetEquip.maxLampHours || 8000) - Number(targetEquip.totalOperatingHours || 0)),
-			remainingLampPercent: Number(targetEquip.remainingLampPercent) || 100,
+			lampCount: parseBactericidalNumericField(targetEquip.lampCount, 2, {
+				entityId: targetEquip.id,
+				field: "lampCount",
+			}),
+			totalOperatingHours,
+			maxLampHours,
+			remainingLampHours,
+			remainingLampPercent: parseBactericidalNumericField(targetEquip.remainingLampPercent, 100, {
+				entityId: targetEquip.id,
+				field: "remainingLampPercent",
+			}),
 			lampStatus: isStringUnionValue(targetEquip.lampStatus, BACTERICIDAL_LAMP_STATUSES)
 				? targetEquip.lampStatus
 				: "normal",

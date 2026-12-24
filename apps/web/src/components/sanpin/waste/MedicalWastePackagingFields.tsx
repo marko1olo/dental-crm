@@ -3,7 +3,8 @@ import type {
 	MedicalWasteOperationType,
 	MedicalWastePackageType,
 } from "@dental/shared";
-import React from "react";
+import React, { useRef, useState } from "react";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing";
 import { isStringUnionValue } from "../../../utils/typeGuards";
 import { DenteInput, DenteSelect } from "../../ui";
 
@@ -37,6 +38,57 @@ export interface WastePackagingFieldsProps {
 }
 
 export function MedicalWastePackagingFields(p: WastePackagingFieldsProps) {
+	const [pkgCountDraft, setPkgCountDraft] = useState<string>(String(p.formPackageCount));
+	const [pkgCountError, setPkgCountError] = useState<string | undefined>(undefined);
+	const [lastPkgCountProp, setLastPkgCountProp] = useState<number>(p.formPackageCount);
+	const committedPkgCountRef = useRef<number>(p.formPackageCount);
+
+	const [weightDraft, setWeightDraft] = useState<string>(String(p.formWeightKg));
+	const [weightError, setWeightError] = useState<string | undefined>(undefined);
+	const [lastWeightProp, setLastWeightProp] = useState<number>(p.formWeightKg);
+	const committedWeightRef = useRef<number>(p.formWeightKg);
+
+	if (p.formPackageCount !== lastPkgCountProp) {
+		setLastPkgCountProp(p.formPackageCount);
+		if (p.formPackageCount !== committedPkgCountRef.current) {
+			committedPkgCountRef.current = p.formPackageCount;
+			setPkgCountDraft(String(p.formPackageCount));
+			setPkgCountError(undefined);
+		}
+	}
+	if (p.formWeightKg !== lastWeightProp) {
+		setLastWeightProp(p.formWeightKg);
+		if (p.formWeightKg !== committedWeightRef.current) {
+			committedWeightRef.current = p.formWeightKg;
+			setWeightDraft(String(p.formWeightKg));
+			setWeightError(undefined);
+		}
+	}
+
+	const handlePackageCountChange = (raw: string) => {
+		setPkgCountDraft(raw);
+		const parsed = parseStrictFiniteNumber(raw);
+		if (parsed === null || !Number.isInteger(parsed) || parsed < 1) {
+			setPkgCountError("Укажите целое число упаковок от 1.");
+			return;
+		}
+		setPkgCountError(undefined);
+		committedPkgCountRef.current = parsed;
+		p.setFormPackageCount(parsed);
+	};
+
+	const handleWeightChange = (raw: string) => {
+		setWeightDraft(raw);
+		const parsed = parseStrictFiniteNumber(raw);
+		if (parsed === null || parsed < 0.01) {
+			setWeightError("Укажите массу от 0,01 кг, например 2,45.");
+			return;
+		}
+		setWeightError(undefined);
+		committedWeightRef.current = parsed;
+		p.setFormWeightKg(parsed);
+	};
+
 	return (
 		<>
 			<div className="sanpin-form-row">
@@ -58,23 +110,24 @@ export function MedicalWastePackagingFields(p: WastePackagingFieldsProps) {
 
 				<DenteInput
 					label="Кол-во упаковок (шт)"
-					type="number"
-					min={1}
+					type="text"
+					inputMode="numeric"
 					required
-					value={p.formPackageCount}
-					onChange={(e) => p.setFormPackageCount(parseInt(e.target.value) || 1)}
+					value={pkgCountDraft}
+					error={pkgCountError}
+					onChange={(e) => handlePackageCountChange(e.target.value)}
 				/>
 			</div>
 
 			<div className="sanpin-form-row">
 				<DenteInput
 					label="Масса отходов (кг)"
-					type="number"
-					step="0.01"
-					min={0.01}
+					type="text"
+					inputMode="decimal"
 					required
-					value={p.formWeightKg}
-					onChange={(e) => p.setFormWeightKg(parseFloat(e.target.value) || 0)}
+					value={weightDraft}
+					error={weightError}
+					onChange={(e) => handleWeightChange(e.target.value)}
 				/>
 
 				<DenteSelect

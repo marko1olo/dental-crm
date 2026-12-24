@@ -4,6 +4,7 @@ import { showToast } from "../../GlobalToast";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing";
 import type { WasteSummaryStats } from "./MedicalWasteKpiGrid";
 import { executeQuickShiftWaste } from "./wasteQuickShiftAction";
 
@@ -52,7 +53,15 @@ export function useMedicalWasteTabState() {
 		let classBKg = 0;
 		let classGKg = 0;
 		logs.forEach((l) => {
-			const w = Number(l.weightKg) || 0;
+			if (l.weightKg === null || l.weightKg === undefined) return;
+			const w = parseStrictFiniteNumber(l.weightKg);
+			if (w === null || w < 0) {
+				clientLogger.warn("[useMedicalWasteTabState] Invalid weightKg in medical waste log", {
+					logId: l.id,
+					rawWeightKg: l.weightKg,
+				});
+				return;
+			}
 			totalKg += w;
 			if (l.wasteClass === "class_A") classAKg += w;
 			if (l.wasteClass === "class_B") classBKg += w;

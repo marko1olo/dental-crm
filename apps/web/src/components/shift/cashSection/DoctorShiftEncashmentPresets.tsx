@@ -1,6 +1,7 @@
 import React from "react";
 import { money } from "../../../AppHelpers";
-import { DenteButton, DenteInput } from "../../ui";
+import { StrictNumericDraftInput } from "../../settings/StrictNumericDraftInput";
+import { DenteButton } from "../../ui";
 
 export interface DoctorShiftEncashmentPresetsProps {
 	readonly cashRub: number;
@@ -75,16 +76,14 @@ export const DoctorShiftEncashmentPresets: React.FC<DoctorShiftEncashmentPresets
 
 		{isCustomMode && (
 			<div style={{ display: "flex", alignItems: "center", gap: "8px", maxWidth: "280px" }}>
-				<DenteInput
+				<StrictNumericDraftInput
 					id="custom-encashment-input"
 					label="Сумма инкассации в рублях"
-					type="number"
-					min={0}
-					max={cashRub}
-					step={100}
+					mode="rubles"
 					value={encashmentAmount}
-					onChange={(e) => onChangeAmount(Math.max(0, Number(e.target.value) || 0))}
-					containerClassName="w-[120px] shrink-0 [&>label]:sr-only"
+					onValidChange={(nextVal) => onChangeAmount(Math.min(cashRub, nextVal))}
+					placeholder="5 000"
+					containerClassName="w-[140px] shrink-0 [&>label]:sr-only"
 				/>
 				<span style={{ fontSize: "11.5px", color: "var(--muted)" }}>
 					из {money(cashRub)} доступных

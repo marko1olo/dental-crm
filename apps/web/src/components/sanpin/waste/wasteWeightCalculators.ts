@@ -5,11 +5,25 @@
  * Мандат 8b: строго 30-40 строк. Отказ от микро-симуляции граммов тары.
  */
 
+import { clientLogger } from "../../../services/logging/clientLogger.js";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
 import { getMedicalWastePackaging, type MedicalWastePackagingTypeId } from "./medicalWastePresets.js";
 
+function parseStrictNonNegativeWeight(raw: unknown, fieldName: string): number {
+	const parsed = parseStrictFiniteNumber(raw);
+	if (parsed === null) {
+		clientLogger.warn("[wasteWeightCalculators] Invalid weight input", {
+			fieldName,
+			rawValue: raw,
+		});
+		throw new RangeError(`Некорректное значение массы (${fieldName}): ${String(raw)}`);
+	}
+	return Math.max(0, parsed);
+}
+
 export function calculateWasteNetWeight(grossKg: number, tareKg = 0): number {
-	const g = Math.max(0, Number(grossKg) || 0);
-	const t = Math.max(0, Number(tareKg) || 0);
+	const g = parseStrictNonNegativeWeight(grossKg, "grossKg");
+	const t = parseStrictNonNegativeWeight(tareKg, "tareKg");
 	const net = Math.max(0, g - t);
 	return Number(net.toFixed(2));
 }
@@ -20,11 +34,12 @@ export function calculateWasteWeights(
 	customTareKg?: number | undefined,
 ): { grossKg: number; tareKg: number; netKg: number } {
 	const packaging = getMedicalWastePackaging(packagingType);
-	const tareKg = customTareKg !== undefined && customTareKg >= 0
-		? customTareKg
-		: packaging.defaultTareWeightKg;
+	const tareKg =
+		customTareKg !== undefined
+			? parseStrictNonNegativeWeight(customTareKg, "customTareKg")
+			: packaging.defaultTareWeightKg;
 
-	const g = Number(Math.max(0, Number(grossKg) || 0).toFixed(2));
+	const g = Number(parseStrictNonNegativeWeight(grossKg, "grossKg").toFixed(2));
 	const t = Number(tareKg.toFixed(2));
 	const netKg = calculateWasteNetWeight(g, t);
 
@@ -45,11 +60,12 @@ export function calculateWasteWeightsFromGrams(
 } {
 	const packaging = getMedicalWastePackaging(packagingType);
 	const defaultTareGrams = Math.round(packaging.defaultTareWeightKg * 1000);
-	const tareG = customTareGrams !== undefined && customTareGrams >= 0
-		? Math.round(customTareGrams)
-		: defaultTareGrams;
+	const tareG =
+		customTareGrams !== undefined
+			? Math.round(parseStrictNonNegativeWeight(customTareGrams, "customTareGrams"))
+			: defaultTareGrams;
 
-	const grossG = Math.max(0, Math.round(Number(grossGrams) || 0));
+	const grossG = Math.round(parseStrictNonNegativeWeight(grossGrams, "grossGrams"));
 	const netG = Math.max(0, grossG - tareG);
 
 	return {

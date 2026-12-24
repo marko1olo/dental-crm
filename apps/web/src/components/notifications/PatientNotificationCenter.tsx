@@ -18,12 +18,14 @@ import {
 import { useMemo, useState } from "react";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
 import { navigateClinicHash } from "../../router/hashRouteBus";
+import { clientLogger } from "../../services/logging/clientLogger";
 import { useAppStore } from "../../store/appStore";
 import { usePatientStore } from "../../store/patientStore";
 import {
 	openWhatsAppChat,
 	useTelephonyStore,
 } from "../../store/telephonyStore";
+import { parseStrictRublesInput } from "../../utils/strictNumberParsing";
 import { executeBookAppointmentFromChat } from "../communications/bookFromChatAutonomy";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui/DenteButton";
@@ -118,17 +120,17 @@ export function buildAndSortNotifications({
 			if (c.status === "missed" || c.acutePain) {
 				const isCritical = Boolean(c.acutePain);
 				const matched = patientsByPhone.get(normalizePhoneTail(c.phone));
-				const resolvedName = c.patientName || matched?.fullName || "Пациент";
+				const resolvedName = c.patientName?.trim() || matched?.fullName?.trim() || "";
 				items.push({
 					id: `call-${c.id}`,
 					category: "call",
 					title: isCritical ? "Экстренный вызов (Острая боль)" : "Пропущенный вызов",
-					description: `Входящий звонок: ${c.phone}${resolvedName !== "Пациент" ? ` (${resolvedName})` : ""}`,
+					description: `Входящий звонок: ${c.phone}${resolvedName ? ` (${resolvedName})` : ""}`,
 					timestamp: c.timestamp || new Date().toISOString(),
 					isRead: readIds.has(`call-${c.id}`),
 					patientId: matched?.id ?? null,
 					phone: c.phone,
-					patientName: resolvedName,
+					patientName: resolvedName || null,
 					priority: isCritical ? "critical" : "urgent",
 					actionType: "call",
 				});
@@ -143,7 +145,7 @@ export function buildAndSortNotifications({
 			const aptTs = apt.startsAt ? new Date(apt.startsAt).getTime() : 0;
 			if (aptTs < clearedAt) continue;
 
-			const patientName = apt.patientId ? (patientsMap.get(apt.patientId) || "Пациент") : "Пациент";
+			const patientName = apt.patientId ? (patientsMap.get(apt.patientId)?.trim() || "") : "";
 			const timeStr = apt.startsAt ? new Date(apt.startsAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) : "";
 			const timestamp = apt.startsAt || new Date().toISOString();
 
@@ -152,11 +154,13 @@ export function buildAndSortNotifications({
 					id: `appt-cancel-${apt.id}`,
 					category: "appointment",
 					title: "Отмена визита",
-					description: `${patientName}: отмена приёма на ${timeStr}`,
+					description: patientName
+						? `${patientName}: отмена приёма на ${timeStr}`
+						: `Отмена приёма на ${timeStr}`,
 					timestamp,
 					isRead: readIds.has(`appt-cancel-${apt.id}`),
 					patientId: apt.patientId,
-					patientName,
+					patientName: patientName || null,
 					priority: "critical",
 					actionType: "schedule",
 				});
@@ -168,11 +172,13 @@ export function buildAndSortNotifications({
 					id: `appt-confirm-${apt.id}`,
 					category: "appointment",
 					title: "Приём подтверждён",
-					description: `${patientName}: подтверждение визита на ${timeStr}`,
+					description: patientName
+						? `${patientName}: подтверждение визита на ${timeStr}`
+						: `Подтверждение визита на ${timeStr}`,
 					timestamp,
 					isRead: readIds.has(`appt-confirm-${apt.id}`),
 					patientId: apt.patientId,
-					patientName,
+					patientName: patientName || null,
 					priority: "normal",
 					actionType: "schedule",
 				});
@@ -183,7 +189,15 @@ export function buildAndSortNotifications({
 	// 3. Задолженности из dashboard?.patients
 	if (Array.isArray(patients) && patients.length > 0) {
 		for (const p of patients) {
-			const balance = Number(p.balanceRub) || 0;
+			if (p.balanceRub === null || p.balanceRub === undefined || p.balanceRub === "") continue;
+			const balance = parseStrictRublesInput(p.balanceRub);
+			if (balance === null) {
+				clientLogger.warn("[PatientNotificationCenter] Invalid patient balanceRub", {
+					patientId: p.id,
+					rawBalance: p.balanceRub,
+				});
+				continue;
+			}
 			if (balance < 0) {
 				const debtRub = Math.abs(balance);
 				items.push({
@@ -352,7 +366,7 @@ export function PatientNotificationCenter({
 		executeBookAppointmentFromChat(
 			{
 				id: notif.patientId ?? null,
-				fullName: notif.patientName || (notif.phone ? `Пациент ${notif.phone}` : "Пациент"),
+				fullName: notif.patientName || (notif.phone ? `Пациент ${notif.phone}` : ""),
 				phone: notif.phone || "",
 				reason: notif.title,
 			},
@@ -366,7 +380,10 @@ export function PatientNotificationCenter({
 		setSelectedPatientId(notif.patientId);
 		setCurrentView("patients");
 		navigateClinicHash({ view: "patients", patientId: notif.patientId, preserveParams: true });
-		showToast(`Открыта карта: ${notif.patientName || "Пациент"}`, "info");
+		showToast(
+			notif.patientName ? `Открыта карта: ${notif.patientName}` : "Открыта карта пациента",
+			"info",
+		);
 	};
 
 	return (

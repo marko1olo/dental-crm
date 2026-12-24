@@ -17,6 +17,7 @@ import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { fetchSterilizationCyclesApi } from "../../../services/sanpinApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing";
 import { DEFAULT_CYCLES, type SanPinCycleEntry, type SanPinJournalPeriod } from "./sanpinJournalTypes";
 
 export interface RawSanPinCycleRow {
@@ -57,26 +58,52 @@ function isRawSanPinCycleRow(item: unknown): item is RawSanPinCycleRow {
 	return isPlainRecord(item);
 }
 
+function parseCycleTelemetryNumber(
+	raw: number | string | null | undefined,
+	fieldName: string,
+	cycleId: string,
+	fallback: number,
+): number {
+	if (raw === null || raw === undefined || (typeof raw === "string" && raw.trim() === "")) {
+		return fallback;
+	}
+	const parsed = parseStrictFiniteNumber(raw);
+	if (parsed === null) {
+		clientLogger.warn("[useSanPinCyclesFetch] Invalid numeric cycle telemetry field", {
+			cycleId,
+			fieldName,
+			rawValue: raw,
+		});
+		return fallback;
+	}
+	return parsed;
+}
+
 function mapCycleRow(d: RawSanPinCycleRow, idx: number): SanPinCycleEntry {
 	const rawDate = d.timestamp ? new Date(d.timestamp) : new Date();
 	const safeDate = Number.isNaN(rawDate.getTime()) ? new Date() : rawDate;
 	const dateStr = formatDateIsoInTimeZone(safeDate, DEFAULT_CLINIC_TIMEZONE);
 	const timeStr = formatInClinicTz(safeDate, DEFAULT_CLINIC_TIMEZONE, "HH:mm");
 	const isNorm = d.status === "passed" || d.passedIndicator !== false;
+	const cycleId = d.id || `cyc-${idx}`;
 	// Честный маппинг: только данные из БД, никаких выдуманных автоклавов/штрихкодов/операторов.
 	const batchMatch = d.notes?.match(/Партия\s+(\d+)/) || d.itemsDescription?.match(/Партия\s+(\d+)/);
-	const realBatchSize = Number(d.batchSize) || Number(d.kraftPouchesCount) || (batchMatch ? Number(batchMatch[1]) : 0);
+	const parsedBatchSize =
+		parseStrictFiniteNumber(d.batchSize) ??
+		parseStrictFiniteNumber(d.kraftPouchesCount) ??
+		(batchMatch?.[1] ? parseStrictFiniteNumber(batchMatch[1]) : null) ??
+		0;
 
 	return {
-		id: d.id || `cyc-${idx}`,
+		id: cycleId,
 		date: dateStr,
 		time: timeStr,
-		cycleNumber: Number(d.cycleNumber) || idx + 1,
+		cycleNumber: parseCycleTelemetryNumber(d.cycleNumber, "cycleNumber", cycleId, idx + 1),
 		autoclaveCode: d.autoclaveId || "—",
 		autoclaveModel: d.deviceName || "Автоклав",
-		temperatureC: Number(d.temperatureCelsius) || 0,
-		pressureBar: Number(d.pressureBar) || 0,
-		durationMin: Number(d.durationMin) || 0,
+		temperatureC: parseCycleTelemetryNumber(d.temperatureCelsius, "temperatureCelsius", cycleId, 0),
+		pressureBar: parseCycleTelemetryNumber(d.pressureBar, "pressureBar", cycleId, 0),
+		durationMin: parseCycleTelemetryNumber(d.durationMin, "durationMin", cycleId, 0),
 		regimeName: d.regimeName || "Режим B (Универсальный 134°C / 5 мин)",
 		indicatorClass: normalizeIndicatorClass(d.indicatorType),
 		colorBefore: "Бежевый",
@@ -88,10 +115,10 @@ function mapCycleRow(d: RawSanPinCycleRow, idx: number): SanPinCycleEntry {
 		itemsSummary: d.itemsDescription || "Стоматологический инструментарий смены",
 		operatorName: d.operatorName?.trim() || "—",
 		status: isNorm ? "passed" : "failed",
-		batchSize: realBatchSize,
+		batchSize: parsedBatchSize,
 		batchBarcode: d.batchBarcode || "",
 		psoStatus: normalizePsoStatus(d.psoStatus),
-		kraftPouchesCount: realBatchSize,
+		kraftPouchesCount: parsedBatchSize,
 	};
 }
 

@@ -1,5 +1,6 @@
 import { CheckCircle2, PackageCheck, Scale, Sparkles } from "lucide-react";
-import type React from "react";
+import React, { useRef, useState } from "react";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing";
 import { DenteBadge, DenteButton, DenteCard, DenteInput, DenteSelect } from "../../ui/index.js";
 import {
 	SANPIN_WASTE_PACKAGING_TYPES,
@@ -31,6 +32,57 @@ export const MedicalWastePackagingAndScaleForm: React.FC<MedicalWastePackagingAn
 	onApplyShiftDefault,
 	onSelectClass,
 }) => {
+	const [pkgCountDraft, setPkgCountDraft] = useState<string>(String(packageCount));
+	const [pkgCountError, setPkgCountError] = useState<string | undefined>(undefined);
+	const [lastPkgCountProp, setLastPkgCountProp] = useState<number>(packageCount);
+	const committedPkgCountRef = useRef<number>(packageCount);
+
+	const [weightDraft, setWeightDraft] = useState<string>(String(grossWeightInput));
+	const [weightError, setWeightError] = useState<string | undefined>(undefined);
+	const [lastWeightProp, setLastWeightProp] = useState<number>(grossWeightInput);
+	const committedWeightRef = useRef<number>(grossWeightInput);
+
+	if (packageCount !== lastPkgCountProp) {
+		setLastPkgCountProp(packageCount);
+		if (packageCount !== committedPkgCountRef.current) {
+			committedPkgCountRef.current = packageCount;
+			setPkgCountDraft(String(packageCount));
+			setPkgCountError(undefined);
+		}
+	}
+	if (grossWeightInput !== lastWeightProp) {
+		setLastWeightProp(grossWeightInput);
+		if (grossWeightInput !== committedWeightRef.current) {
+			committedWeightRef.current = grossWeightInput;
+			setWeightDraft(String(grossWeightInput));
+			setWeightError(undefined);
+		}
+	}
+
+	const handlePackageCountChange = (raw: string) => {
+		setPkgCountDraft(raw);
+		const parsed = parseStrictFiniteNumber(raw);
+		if (parsed === null || !Number.isInteger(parsed) || parsed < 1 || parsed > 50) {
+			setPkgCountError("Укажите целое число мест от 1 до 50.");
+			return;
+		}
+		setPkgCountError(undefined);
+		committedPkgCountRef.current = parsed;
+		setPackageCount(parsed);
+	};
+
+	const handleGrossWeightChange = (raw: string) => {
+		setWeightDraft(raw);
+		const parsed = parseStrictFiniteNumber(raw);
+		if (parsed === null || parsed <= 0) {
+			setWeightError("Укажите массу в кг больше нуля, например 1,5.");
+			return;
+		}
+		setWeightError(undefined);
+		committedWeightRef.current = parsed;
+		setGrossWeightInput(parsed);
+	};
+
 	const handleShiftDefaultClick = () => {
 		if (onApplyShiftDefault) {
 			onApplyShiftDefault();
@@ -166,23 +218,23 @@ export const MedicalWastePackagingAndScaleForm: React.FC<MedicalWastePackagingAn
 
 				<DenteInput
 					id="waste-package-count"
-					type="number"
+					type="text"
+					inputMode="numeric"
 					label="Количество мест (пакетов или баков)"
-					min={1}
-					max={50}
-					value={packageCount}
-					onChange={(e) => setPackageCount(Math.max(1, Number(e.target.value) || 1))}
+					value={pkgCountDraft}
+					error={pkgCountError}
+					onChange={(e) => handlePackageCountChange(e.target.value)}
 					className="text-center font-semibold"
 				/>
 
 				<DenteInput
 					id="waste-gross-weight"
-					type="number"
+					type="text"
+					inputMode="decimal"
 					label="Масса партии (кг)"
-					step="0.1"
-					min="0.1"
-					value={grossWeightInput}
-					onChange={(e) => setGrossWeightInput(parseFloat(e.target.value) || 0)}
+					value={weightDraft}
+					error={weightError}
+					onChange={(e) => handleGrossWeightChange(e.target.value)}
 					placeholder="Вес в кг"
 					leftIcon={<Scale className="w-4 h-4 text-[var(--primary)]" />}
 					rightSlot={<span className="text-xs font-semibold text-[var(--ink-muted)]">кг</span>}

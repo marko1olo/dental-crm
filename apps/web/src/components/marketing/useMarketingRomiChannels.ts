@@ -17,6 +17,10 @@ import {
 } from "@dental/shared";
 import { formatAppointmentsCount } from "./MarketingRomiKpiStrip.js";
 import { logger } from "../../utils/logger.js";
+import {
+	parseNonNegativeRublesDraft,
+	parseStrictFiniteNumber,
+} from "../../utils/strictNumberParsing.js";
 import { isPlainRecord } from "../../lib/apiResponseHandler.js";
 import { isDemoShowcaseMode } from "../../lib/demoMode.js";
 import {
@@ -191,18 +195,43 @@ export function useMarketingRomiChannels() {
 	);
 
 	const handleUpdateField = useCallback(
-		(channelId: string, field: RomiFieldKey, rawValue: string) => {
-			const num = Math.max(0, parseFloat(rawValue) || 0);
+		(channelId: string, field: RomiFieldKey, rawValue: string, notifyOnInvalid: boolean): boolean => {
+			let nextKopecks: number | null = null;
+			let nextCount: number | null = null;
+
+			if (field === "spent" || field === "revenue") {
+				const parsed = parseNonNegativeRublesDraft(rawValue);
+				if (parsed.kind === "invalid") {
+					if (notifyOnInvalid) {
+						showToast("Введите сумму цифрами, например 15 000 или 1 250,50.", "warning");
+					}
+					return false;
+				}
+				nextKopecks = parsed.kind === "valid" ? Number(parsed.kopecks) : 0;
+			} else if (rawValue.trim() === "") {
+				nextCount = 0;
+			} else {
+				const parsed = parseStrictFiniteNumber(rawValue);
+				if (parsed === null || parsed < 0 || !Number.isInteger(parsed)) {
+					if (notifyOnInvalid) {
+						showToast("Укажите целое неотрицательное число.", "warning");
+					}
+					return false;
+				}
+				nextCount = parsed;
+			}
+
 			const updated = channels.map((ch) => {
 				if (ch.id !== channelId) return ch;
-				if (field === "spent") return { ...ch, spentKopecks: rublesToKopecks(num) };
-				if (field === "leads") return { ...ch, leadsCount: Math.round(num) };
-				if (field === "patients") return { ...ch, primaryPatientsCount: Math.round(num) };
-				if (field === "revenue") return { ...ch, revenueKopecks: rublesToKopecks(num) };
-				if (field === "repeatVisits") return { ...ch, repeatVisitsCount: Math.round(num) };
+				if (field === "spent" && nextKopecks !== null) return { ...ch, spentKopecks: nextKopecks };
+				if (field === "revenue" && nextKopecks !== null) return { ...ch, revenueKopecks: nextKopecks };
+				if (field === "leads" && nextCount !== null) return { ...ch, leadsCount: nextCount };
+				if (field === "patients" && nextCount !== null) return { ...ch, primaryPatientsCount: nextCount };
+				if (field === "repeatVisits" && nextCount !== null) return { ...ch, repeatVisitsCount: nextCount };
 				return ch;
 			});
 			persistChannels(updated);
+			return true;
 		},
 		[channels, persistChannels],
 	);
@@ -216,7 +245,7 @@ export function useMarketingRomiChannels() {
 	const handleInputChange = useCallback(
 		(channelId: string, field: RomiFieldKey, rawValue: string) => {
 			setDraftInputs((prev) => ({ ...prev, [`${channelId}_${field}`]: rawValue }));
-			if (rawValue.trim() !== "") handleUpdateField(channelId, field, rawValue);
+			if (rawValue.trim() !== "") handleUpdateField(channelId, field, rawValue, false);
 		},
 		[handleUpdateField],
 	);
@@ -226,7 +255,7 @@ export function useMarketingRomiChannels() {
 			const key = `${channelId}_${field}`;
 			const rawValue = draftInputs[key];
 			if (rawValue !== undefined) {
-				handleUpdateField(channelId, field, rawValue);
+				handleUpdateField(channelId, field, rawValue, true);
 				setDraftInputs((prev) => {
 					const next = { ...prev };
 					delete next[key];

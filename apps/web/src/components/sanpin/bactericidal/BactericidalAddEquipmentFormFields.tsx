@@ -1,5 +1,6 @@
 import type { BactericidalDeviceType } from "@dental/shared";
-import React from "react";
+import React, { useRef, useState } from "react";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing";
 import { isStringUnionValue } from "../../../utils/typeGuards";
 import { DenteInput, DenteSelect } from "../../ui";
 
@@ -38,6 +39,57 @@ export function BactericidalAddEquipmentFormFields({
 	newMaxHours,
 	setNewMaxHours,
 }: BactericidalAddEquipmentFormFieldsProps) {
+	const [volumeDraft, setVolumeDraft] = useState<string>(String(newRoomVolume));
+	const [volumeError, setVolumeError] = useState<string | undefined>(undefined);
+	const [lastVolumeProp, setLastVolumeProp] = useState<number>(newRoomVolume);
+	const committedVolumeRef = useRef<number>(newRoomVolume);
+
+	const [hoursDraft, setHoursDraft] = useState<string>(String(newMaxHours));
+	const [hoursError, setHoursError] = useState<string | undefined>(undefined);
+	const [lastHoursProp, setLastHoursProp] = useState<number>(newMaxHours);
+	const committedHoursRef = useRef<number>(newMaxHours);
+
+	if (newRoomVolume !== lastVolumeProp) {
+		setLastVolumeProp(newRoomVolume);
+		if (newRoomVolume !== committedVolumeRef.current) {
+			committedVolumeRef.current = newRoomVolume;
+			setVolumeDraft(String(newRoomVolume));
+			setVolumeError(undefined);
+		}
+	}
+	if (newMaxHours !== lastHoursProp) {
+		setLastHoursProp(newMaxHours);
+		if (newMaxHours !== committedHoursRef.current) {
+			committedHoursRef.current = newMaxHours;
+			setHoursDraft(String(newMaxHours));
+			setHoursError(undefined);
+		}
+	}
+
+	const handleVolumeChange = (raw: string) => {
+		setVolumeDraft(raw);
+		const parsed = parseStrictFiniteNumber(raw);
+		if (parsed === null || parsed <= 0) {
+			setVolumeError("Укажите объём в м³ больше нуля, например 45,5.");
+			return;
+		}
+		setVolumeError(undefined);
+		committedVolumeRef.current = parsed;
+		setNewRoomVolume(parsed);
+	};
+
+	const handleHoursChange = (raw: string) => {
+		setHoursDraft(raw);
+		const parsed = parseStrictFiniteNumber(raw);
+		if (parsed === null || !Number.isInteger(parsed) || parsed <= 0) {
+			setHoursError("Укажите ресурс ламп целым числом часов, например 8 000.");
+			return;
+		}
+		setHoursError(undefined);
+		committedHoursRef.current = parsed;
+		setNewMaxHours(parsed);
+	};
+
 	return (
 		<div className="sanpin-modal-body space-y-3">
 			<DenteInput
@@ -52,11 +104,12 @@ export function BactericidalAddEquipmentFormFields({
 			<div className="sanpin-form-row">
 				<DenteInput
 					label="Объем помещения (V, м³)"
-					type="number"
-					step="0.1"
+					type="text"
+					inputMode="decimal"
 					required
-					value={newRoomVolume}
-					onChange={(e) => setNewRoomVolume(parseFloat(e.target.value) || 0)}
+					value={volumeDraft}
+					error={volumeError}
+					onChange={(e) => handleVolumeChange(e.target.value)}
 				/>
 
 				<DenteSelect
@@ -96,10 +149,12 @@ export function BactericidalAddEquipmentFormFields({
 
 			<DenteInput
 				label="Паспортный ресурс ламп (ч)"
-				type="number"
+				type="text"
+				inputMode="numeric"
 				required
-				value={newMaxHours}
-				onChange={(e) => setNewMaxHours(parseInt(e.target.value) || 8000)}
+				value={hoursDraft}
+				error={hoursError}
+				onChange={(e) => handleHoursChange(e.target.value)}
 				hint="Стандарт для безозоновых ламп Philips TUV / Osram: 8000-9000 часов"
 			/>
 		</div>

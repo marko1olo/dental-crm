@@ -28,6 +28,7 @@ import {
 	calculateApexCoordinates,
 } from "./implantNerveSafetyAudit.js";
 import type { Implant3DWorldProjection } from "./implantSafetyEngine.js";
+import { parseStrictFiniteNumber } from "../../utils/strictNumberParsing.js";
 
 export interface LiveBoneDensityTelemetry {
 	readonly isMeasured: boolean;
@@ -105,20 +106,33 @@ export type LiveAnatomyMarkerInput =
 	  }
 	| readonly (Vec3 | Point3D)[];
 
+function parseRequiredCoordComponent(raw: unknown, axis: string): number {
+	const parsed = parseStrictFiniteNumber(raw);
+	if (parsed === null) {
+		throw new RangeError(`Некорректная 3D-координата ${axis}: ${String(raw)}`);
+	}
+	return parsed;
+}
+
 function extractVec3Coord(p: unknown): Vec3 {
 	if (Array.isArray(p)) {
-		return [Number(p[0]) || 0, Number(p[1]) || 0, Number(p[2]) || 0];
+		return [
+			parseRequiredCoordComponent(p[0], "x"),
+			parseRequiredCoordComponent(p[1], "y"),
+			parseRequiredCoordComponent(p.length >= 3 && p[2] !== undefined ? p[2] : 0, "z"),
+		];
 	}
 	if (p && typeof p === "object") {
-		const rawX = "x" in p ? Reflect.get(p, "x") : 0;
-		const rawY = "y" in p ? Reflect.get(p, "y") : 0;
-		const rawZ = "z" in p ? Reflect.get(p, "z") : 0;
-		const x = Number(rawX) || 0;
-		const y = Number(rawY) || 0;
-		const z = Number(rawZ) || 0;
-		return [x, y, z];
+		const rawX = "x" in p ? Reflect.get(p, "x") : undefined;
+		const rawY = "y" in p ? Reflect.get(p, "y") : undefined;
+		const rawZ = "z" in p && Reflect.get(p, "z") !== undefined ? Reflect.get(p, "z") : 0;
+		return [
+			parseRequiredCoordComponent(rawX, "x"),
+			parseRequiredCoordComponent(rawY, "y"),
+			parseRequiredCoordComponent(rawZ, "z"),
+		];
 	}
-	return [0, 0, 0];
+	throw new RangeError(`Некорректная 3D-точка для телеметрии имплантата: ${String(p)}`);
 }
 
 export function normalizeImplantToSeg(

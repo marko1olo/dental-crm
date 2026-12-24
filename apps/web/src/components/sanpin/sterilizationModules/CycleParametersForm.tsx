@@ -1,5 +1,6 @@
-import React from "react";
+import React, { useRef, useState } from "react";
 import { CheckCircle2 } from "lucide-react";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing";
 import { DenteButton, DenteCard, DenteInput, DenteSelect } from "../../ui/index.js";
 import type { ClinicAutoclaveDevice } from "./sterilizationCycleTypes";
 import type { SterilizationRegimeOption } from "./sterilizationCycleTypes";
@@ -35,6 +36,86 @@ export function CycleParametersForm({
 	actualTemp, onActualTempChange, actualPressure, onActualPressureChange,
 	actualDuration, onActualDurationChange, onFillNormIn1Click,
 }: CycleParametersFormProps) {
+	const [cycleNumDraft, setCycleNumDraft] = useState<string>(String(cycleNumber));
+	const [cycleNumError, setCycleNumError] = useState<string | undefined>(undefined);
+	const [lastCycleNumProp, setLastCycleNumProp] = useState<number>(cycleNumber);
+	const committedCycleNumRef = useRef<number>(cycleNumber);
+
+	const [tempDraft, setTempDraft] = useState<string>(String(actualTemp));
+	const [tempError, setTempError] = useState<string | undefined>(undefined);
+	const [lastTempProp, setLastTempProp] = useState<number>(actualTemp);
+	const committedTempRef = useRef<number>(actualTemp);
+
+	const [pressDraft, setPressDraft] = useState<string>(String(actualPressure));
+	const [pressError, setPressError] = useState<string | undefined>(undefined);
+	const [lastPressProp, setLastPressProp] = useState<number>(actualPressure);
+	const committedPressRef = useRef<number>(actualPressure);
+
+	const [durDraft, setDurDraft] = useState<string>(String(actualDuration));
+	const [durError, setDurError] = useState<string | undefined>(undefined);
+	const [lastDurProp, setLastDurProp] = useState<number>(actualDuration);
+	const committedDurRef = useRef<number>(actualDuration);
+
+	if (cycleNumber !== lastCycleNumProp) {
+		setLastCycleNumProp(cycleNumber);
+		if (cycleNumber !== committedCycleNumRef.current) {
+			committedCycleNumRef.current = cycleNumber;
+			setCycleNumDraft(String(cycleNumber));
+			setCycleNumError(undefined);
+		}
+	}
+	if (actualTemp !== lastTempProp) {
+		setLastTempProp(actualTemp);
+		if (actualTemp !== committedTempRef.current) {
+			committedTempRef.current = actualTemp;
+			setTempDraft(String(actualTemp));
+			setTempError(undefined);
+		}
+	}
+	if (actualPressure !== lastPressProp) {
+		setLastPressProp(actualPressure);
+		if (actualPressure !== committedPressRef.current) {
+			committedPressRef.current = actualPressure;
+			setPressDraft(String(actualPressure));
+			setPressError(undefined);
+		}
+	}
+	if (actualDuration !== lastDurProp) {
+		setLastDurProp(actualDuration);
+		if (actualDuration !== committedDurRef.current) {
+			committedDurRef.current = actualDuration;
+			setDurDraft(String(actualDuration));
+			setDurError(undefined);
+		}
+	}
+
+	const handlePositiveMetricChange = (
+		raw: string,
+		minVal: number,
+		maxVal: number,
+		integerOnly: boolean,
+		errorMsg: string,
+		setDraft: (v: string) => void,
+		setErr: (v: string | undefined) => void,
+		committedRef: React.MutableRefObject<number>,
+		commit: (v: number) => void,
+	) => {
+		setDraft(raw);
+		const parsed = parseStrictFiniteNumber(raw);
+		if (
+			parsed === null ||
+			parsed < minVal ||
+			parsed > maxVal ||
+			(integerOnly && !Number.isInteger(parsed))
+		) {
+			setErr(errorMsg);
+			return;
+		}
+		setErr(undefined);
+		committedRef.current = parsed;
+		commit(parsed);
+	};
+
 	const deviceOptions = clinicDevices.length > 0
 		? clinicDevices.map((d) => ({
 			value: d.id,
@@ -65,12 +146,24 @@ export function CycleParametersForm({
 				/>
 				<DenteInput
 					label="№ цикла за смену"
-					type="number"
-					min={1}
-					max={30}
+					type="text"
+					inputMode="numeric"
 					required
-					value={cycleNumber}
-					onChange={(e) => onCycleNumberChange(parseInt(e.target.value, 10) || 1)}
+					value={cycleNumDraft}
+					error={cycleNumError}
+					onChange={(e) =>
+						handlePositiveMetricChange(
+							e.target.value,
+							1,
+							30,
+							true,
+							"Укажите номер цикла от 1 до 30.",
+							setCycleNumDraft,
+							setCycleNumError,
+							committedCycleNumRef,
+							onCycleNumberChange,
+						)
+					}
 					className="font-semibold"
 				/>
 			</div>
@@ -116,31 +209,70 @@ export function CycleParametersForm({
 			<DenteCard padding="sm" className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-[var(--paper-soft)]">
 				<DenteInput
 					label="Температура (°C)"
-					type="number"
-					step={0.1}
+					type="text"
+					inputMode="decimal"
 					required
-					value={actualTemp}
-					onChange={(e) => onActualTempChange(parseFloat(e.target.value) || 0)}
+					value={tempDraft}
+					error={tempError}
+					onChange={(e) =>
+						handlePositiveMetricChange(
+							e.target.value,
+							50,
+							250,
+							false,
+							"Укажите температуру от 50 до 250 °C.",
+							setTempDraft,
+							setTempError,
+							committedTempRef,
+							onActualTempChange,
+						)
+					}
 					hint={`Норма: ${selectedRegime.targetTemperature}°C`}
 					className="font-semibold"
 				/>
 				<DenteInput
 					label="Давление (бар)"
-					type="number"
-					step={0.05}
+					type="text"
+					inputMode="decimal"
 					required
-					value={actualPressure}
-					onChange={(e) => onActualPressureChange(parseFloat(e.target.value) || 0)}
+					value={pressDraft}
+					error={pressError}
+					onChange={(e) =>
+						handlePositiveMetricChange(
+							e.target.value,
+							0,
+							5,
+							false,
+							"Укажите давление от 0 до 5 бар.",
+							setPressDraft,
+							setPressError,
+							committedPressRef,
+							onActualPressureChange,
+						)
+					}
 					hint={`Норма: ${selectedRegime.targetPressure} бар`}
 					className="font-semibold"
 				/>
 				<DenteInput
 					label="Выдержка (мин)"
-					type="number"
-					step={0.5}
+					type="text"
+					inputMode="decimal"
 					required
-					value={actualDuration}
-					onChange={(e) => onActualDurationChange(parseFloat(e.target.value) || 0)}
+					value={durDraft}
+					error={durError}
+					onChange={(e) =>
+						handlePositiveMetricChange(
+							e.target.value,
+							1,
+							240,
+							false,
+							"Укажите выдержку от 1 до 240 мин.",
+							setDurDraft,
+							setDurError,
+							committedDurRef,
+							onActualDurationChange,
+						)
+					}
 					hint={`Норма: ${selectedRegime.exposureMinutes} мин`}
 					className="font-semibold"
 				/>

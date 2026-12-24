@@ -8,7 +8,8 @@
 import type { TreatmentPlanItem } from "../../treatment-plans/types";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
-import { rublesToKopecks } from "@dental/shared";
+import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { parseStrictRublesToKopecks } from "../../../utils/strictNumberParsing";
 import { useVisitStore } from "../../../store/visitStore";
 import { useDocumentStore } from "../../../store/documentStore";
 import {
@@ -32,6 +33,30 @@ import {
 import { resolveRadiologyPrice, rubPriceToKopecks } from "../radiologyPriceSource";
 import { savePersistedCustomPlanItem } from "./implantPlanBuilder";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+
+function addRublesToStoredDocumentTotal(
+	rawCurrent: string | undefined,
+	deltaRub: number,
+	fieldName: string,
+): string | null {
+	const trimmed = typeof rawCurrent === "string" ? rawCurrent.trim() : "";
+	let currentKop = 0;
+	if (trimmed !== "") {
+		const parsedKop = parseStrictRublesToKopecks(trimmed);
+		if (parsedKop === null) {
+			clientLogger.warn("[implantFinanceBridge] Corrupted stored total, skipping silent zeroing", {
+				module: "implantFinanceBridge",
+				fieldName,
+				rawCurrent,
+				deltaRub,
+			});
+			return null;
+		}
+		currentKop = parsedKop;
+	}
+	const deltaKop = rublesToKopecks(deltaRub);
+	return String(kopecksToRubles(BigInt(currentKop) + BigInt(deltaKop)));
+}
 
 /**
  * 1. Добавление услуги КЛКТ (A06.07.013) в финансовый акт визита (1-клик):
@@ -80,8 +105,14 @@ export function addCbctServiceToVisitFinanceAct(params: AddCbctToFinanceParams =
 			const actLine = `${STATUTORY_CBCT_804N.code804n} ${STATUTORY_CBCT_804N.statutoryTitle804n}${toothSuffix} — ${priceRub.toLocaleString("ru-RU")} ₽`;
 			const prevSummary = (docState.completedActServicesSummary || "").trim();
 			docState.setCompletedActServicesSummary(prevSummary ? `${prevSummary}\n${actLine}` : actLine);
-			const currentTotal = Number.parseFloat((docState.completedActTotalRub || "0").replace(/[^\d.-]/g, "")) || 0;
-			docState.setCompletedActTotalRub(String(currentTotal + priceRub));
+			const nextActTotal = addRublesToStoredDocumentTotal(
+				docState.completedActTotalRub,
+				priceRub,
+				"completedActTotalRub",
+			);
+			if (nextActTotal !== null) {
+				docState.setCompletedActTotalRub(nextActTotal);
+			}
 		}
 	} catch (error) {
 		hasFailure = true;
@@ -174,8 +205,14 @@ export function addCbctServiceToTreatmentPlan(params: AddCbctToFinanceParams = {
 				docState.setTreatmentPlanStages(currentStages ? `${currentStages}\n${stageLine}` : stageLine);
 			}
 
-			const currentTotal = Number.parseFloat((docState.treatmentPlanEstimatedTotalRub || "0").replace(/[^\d.-]/g, "")) || 0;
-			docState.setTreatmentPlanEstimatedTotalRub(String(currentTotal + priceRub));
+			const nextPlanTotal = addRublesToStoredDocumentTotal(
+				docState.treatmentPlanEstimatedTotalRub,
+				priceRub,
+				"treatmentPlanEstimatedTotalRub",
+			);
+			if (nextPlanTotal !== null) {
+				docState.setTreatmentPlanEstimatedTotalRub(nextPlanTotal);
+			}
 		}
 	} catch (error) {
 		hasFailure = true;
@@ -322,8 +359,14 @@ export function addCbctSurgicalToVisitFinance(params: AddCbctSurgicalToFinancePa
 			const actLines = services.map((s) => `${s.code} ${s.title} — ${s.priceRub.toLocaleString("ru-RU")} ₽`).join("\n");
 			const prevSummary = (docState.completedActServicesSummary || "").trim();
 			docState.setCompletedActServicesSummary(prevSummary ? `${prevSummary}\n${actLines}` : actLines);
-			const currentTotal = Number.parseFloat((docState.completedActTotalRub || "0").replace(/[^\d.-]/g, "")) || 0;
-			docState.setCompletedActTotalRub(String(currentTotal + totalRub));
+			const nextSurgicalActTotal = addRublesToStoredDocumentTotal(
+				docState.completedActTotalRub,
+				totalRub,
+				"completedActTotalRub",
+			);
+			if (nextSurgicalActTotal !== null) {
+				docState.setCompletedActTotalRub(nextSurgicalActTotal);
+			}
 		}
 	} catch (error) {
 		hasFailure = true;

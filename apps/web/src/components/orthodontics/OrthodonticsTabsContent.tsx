@@ -30,6 +30,7 @@ import { CephCollageStudioPanel } from "./CephCollageStudioPanel";
 import { OrthoRemoteInboxView } from "./OrthoRemoteInboxView";
 import { OrthoPhotoTimelapseStudio } from "./OrthoPhotoTimelapseStudio";
 import type { CephalometricSavedStudy } from "./cephalometricPersistence";
+import { parseStrictFiniteNumber } from "../../utils/strictNumberParsing";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteInput } from "../ui/DenteInput";
 import { DenteSelect } from "../ui/DenteSelect";
@@ -200,6 +201,33 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 	const [apicalBaseLower, setApicalBaseLower] = useState<number>(36.4);
 	const [measuredPremolars, setMeasuredPremolars] = useState<number>(38.8);
 	const [measuredMolars, setMeasuredMolars] = useState<number>(48.4);
+	const [bioDrafts, setBioDrafts] = useState<Partial<Record<string, string>>>({});
+	const [bioErrors, setBioErrors] = useState<Partial<Record<string, string>>>({});
+
+	const handleBiometricInputChange = (
+		fieldKey: string,
+		raw: string,
+		minMm: number,
+		maxMm: number,
+		setter: (nextVal: number) => void,
+	) => {
+		setBioDrafts((prev) => ({ ...prev, [fieldKey]: raw }));
+		const parsed = parseStrictFiniteNumber(raw);
+		if (parsed === null || parsed < minMm || parsed > maxMm) {
+			setBioErrors((prev) => ({
+				...prev,
+				[fieldKey]: `Укажите значение от ${minMm} до ${maxMm} мм.`,
+			}));
+			return;
+		}
+		setBioErrors((prev) => {
+			if (!prev[fieldKey]) return prev;
+			const next = { ...prev };
+			delete next[fieldKey];
+			return next;
+		});
+		setter(parsed);
+	};
 
 	const tonnResult = useMemo(() => calculateTonnIndex(sumUpper4, sumLower4, isDeciduous), [sumUpper4, sumLower4, isDeciduous]);
 	const boltonResult = useMemo(() => calculateBoltonIndex(sumUpper6, sumLower6, upper12Sum, lower12Sum), [sumUpper6, sumLower6, upper12Sum, lower12Sum]);
@@ -723,6 +751,8 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										setApicalBaseLower(36.4);
 										setMeasuredPremolars(38.8);
 										setMeasuredMolars(48.4);
+										setBioDrafts({});
+										setBioErrors({});
 									}}
 									leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
 									className="text-[var(--ink-muted)] hover:text-[var(--ink)] font-semibold"
@@ -756,12 +786,11 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										id="bio-sum-upper-4"
 										label="Сумма 4 резцов ВЧ (SI ВЧ, мм)"
 										hint="Норма: ~28–35 мм"
-										type="number"
-										step="0.1"
-										min="10"
-										max="60"
-										value={sumUpper4}
-										onChange={(e) => setSumUpper4(parseFloat(e.target.value) || 0)}
+										type="text"
+										inputMode="decimal"
+										value={bioDrafts.sumUpper4 ?? String(sumUpper4)}
+										error={bioErrors.sumUpper4}
+										onChange={(e) => handleBiometricInputChange("sumUpper4", e.target.value, 10, 60, setSumUpper4)}
 										className="!h-8 text-xs font-mono font-bold"
 									/>
 								</div>
@@ -770,12 +799,11 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										id="bio-sum-upper-6"
 										label="Сумма 6 передних ВЧ (13–23, мм)"
 										hint="Для переднего Болтона"
-										type="number"
-										step="0.1"
-										min="20"
-										max="80"
-										value={sumUpper6}
-										onChange={(e) => setSumUpper6(parseFloat(e.target.value) || 0)}
+										type="text"
+										inputMode="decimal"
+										value={bioDrafts.sumUpper6 ?? String(sumUpper6)}
+										error={bioErrors.sumUpper6}
+										onChange={(e) => handleBiometricInputChange("sumUpper6", e.target.value, 20, 80, setSumUpper6)}
 										className="!h-8 text-xs font-mono font-bold"
 									/>
 								</div>
@@ -784,12 +812,11 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										id="bio-apical-upper"
 										label="Ширина апикального базиса ВЧ (мм)"
 										hint="Индекс Снагиной (норма 61.4%)"
-										type="number"
-										step="0.1"
-										min="20"
-										max="80"
-										value={apicalBaseUpper}
-										onChange={(e) => setApicalBaseUpper(parseFloat(e.target.value) || 0)}
+										type="text"
+										inputMode="decimal"
+										value={bioDrafts.apicalBaseUpper ?? String(apicalBaseUpper)}
+										error={bioErrors.apicalBaseUpper}
+										onChange={(e) => handleBiometricInputChange("apicalBaseUpper", e.target.value, 20, 80, setApicalBaseUpper)}
 										className="!h-8 text-xs font-mono font-bold"
 									/>
 								</div>
@@ -798,12 +825,11 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										id="bio-upper-12"
 										label="Сумма 12 зубов ВЧ (16–26, мм)"
 										hint="Для общего Болтона"
-										type="number"
-										step="0.1"
-										min="40"
-										max="130"
-										value={upper12Sum}
-										onChange={(e) => setUpper12Sum(parseFloat(e.target.value) || 0)}
+										type="text"
+										inputMode="decimal"
+										value={bioDrafts.upper12Sum ?? String(upper12Sum)}
+										error={bioErrors.upper12Sum}
+										onChange={(e) => handleBiometricInputChange("upper12Sum", e.target.value, 40, 130, setUpper12Sum)}
 										className="!h-8 text-xs font-mono font-bold"
 									/>
 								</div>
@@ -822,12 +848,11 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										id="bio-sum-lower-4"
 										label="Сумма 4 резцов НЧ (SI НЧ, мм)"
 										hint="Индекс Тонна: ВЧ / НЧ"
-										type="number"
-										step="0.1"
-										min="10"
-										max="50"
-										value={sumLower4}
-										onChange={(e) => setSumLower4(parseFloat(e.target.value) || 0)}
+										type="text"
+										inputMode="decimal"
+										value={bioDrafts.sumLower4 ?? String(sumLower4)}
+										error={bioErrors.sumLower4}
+										onChange={(e) => handleBiometricInputChange("sumLower4", e.target.value, 10, 50, setSumLower4)}
 										className="!h-8 text-xs font-mono font-bold"
 									/>
 								</div>
@@ -836,12 +861,11 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										id="bio-sum-lower-6"
 										label="Сумма 6 передних НЧ (43–33, мм)"
 										hint="Передний Болтон (норма 77.2%)"
-										type="number"
-										step="0.1"
-										min="20"
-										max="70"
-										value={sumLower6}
-										onChange={(e) => setSumLower6(parseFloat(e.target.value) || 0)}
+										type="text"
+										inputMode="decimal"
+										value={bioDrafts.sumLower6 ?? String(sumLower6)}
+										error={bioErrors.sumLower6}
+										onChange={(e) => handleBiometricInputChange("sumLower6", e.target.value, 20, 70, setSumLower6)}
 										className="!h-8 text-xs font-mono font-bold"
 									/>
 								</div>
@@ -850,12 +874,11 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										id="bio-apical-lower"
 										label="Ширина апикального базиса НЧ (мм)"
 										hint="Индекс Снагиной (норма 63.8%)"
-										type="number"
-										step="0.1"
-										min="20"
-										max="70"
-										value={apicalBaseLower}
-										onChange={(e) => setApicalBaseLower(parseFloat(e.target.value) || 0)}
+										type="text"
+										inputMode="decimal"
+										value={bioDrafts.apicalBaseLower ?? String(apicalBaseLower)}
+										error={bioErrors.apicalBaseLower}
+										onChange={(e) => handleBiometricInputChange("apicalBaseLower", e.target.value, 20, 70, setApicalBaseLower)}
 										className="!h-8 text-xs font-mono font-bold"
 									/>
 								</div>
@@ -864,12 +887,11 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										id="bio-meas-premolars"
 										label="Ширина зубного ряда в премолярах (мм)"
 										hint={`Индекс Пона (расч. ${pontResult.calculatedPremolarWidthMm} мм)`}
-										type="number"
-										step="0.1"
-										min="20"
-										max="60"
-										value={measuredPremolars}
-										onChange={(e) => setMeasuredPremolars(parseFloat(e.target.value) || 0)}
+										type="text"
+										inputMode="decimal"
+										value={bioDrafts.measuredPremolars ?? String(measuredPremolars)}
+										error={bioErrors.measuredPremolars}
+										onChange={(e) => handleBiometricInputChange("measuredPremolars", e.target.value, 20, 60, setMeasuredPremolars)}
 										className="!h-8 text-xs font-mono font-bold"
 									/>
 								</div>

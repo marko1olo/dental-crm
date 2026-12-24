@@ -1,5 +1,25 @@
 import type { DoctorCompletedServiceItem } from "@dental/shared/payroll";
-import { rublesToKopecks } from "@dental/shared";
+import { clientLogger } from "../../services/logging/clientLogger";
+import { parseStrictRublesToKopecks } from "../../utils/strictNumberParsing";
+
+function parseShiftMoneyKopecks(
+	candidates: readonly (number | string | undefined)[],
+	context: { readonly appointmentId: string; readonly field: string },
+): number {
+	const present = candidates.find(
+		(val) => val !== undefined && val !== null && (typeof val !== "string" || val.trim() !== ""),
+	);
+	if (present === undefined) return 0;
+	const parsedKop = parseStrictRublesToKopecks(present);
+	if (parsedKop === null) {
+		clientLogger.warn("[buildShiftCompletedServices] Invalid monetary value in shift service payload", {
+			...context,
+			rawValue: present,
+		});
+		return 0;
+	}
+	return parsedKop;
+}
 
 export interface ShiftRawServiceItem {
 	readonly id?: string | number | undefined;
@@ -109,7 +129,7 @@ export function buildShiftCompletedServices({
 
 	for (const app of todayAppointments) {
 		const patient = patientsById.get(app.patientId ?? "") ?? (app.patientId === currentPatient?.id ? currentPatient : null);
-		const patientName = patient?.fullName || app.patientFullName || "Пациент";
+		const patientName = patient?.fullName?.trim() || app.patientFullName?.trim() || "";
 		const medicalCardNumber = patient?.medicalCardNumber || patient?.cardNumber || app.medicalCardNumber || "—";
 		const docId = app.doctorUserId || shiftActiveDoctorId || undefined;
 		const category = inferCategory(app, docId, staffById);
@@ -119,35 +139,59 @@ export function buildShiftCompletedServices({
 			for (let idx = 0; idx < rawServices.length; idx++) {
 				const srv = rawServices[idx];
 				if (!srv) continue;
-				const srvPrice = Number(srv.priceRub || srv.costRub || srv.amountRub) || 0;
+				const itemId = String(srv.id || `${app.id}-srv-${idx + 1}`);
+				const grossRevenueKop = parseShiftMoneyKopecks(
+					[srv.priceRub, srv.costRub, srv.amountRub],
+					{ appointmentId: itemId, field: "priceRub" },
+				);
+				const labCostKop = parseShiftMoneyKopecks([srv.labCostRub], {
+					appointmentId: itemId,
+					field: "labCostRub",
+				});
+				const materialCostKop = parseShiftMoneyKopecks([srv.materialCostRub], {
+					appointmentId: itemId,
+					field: "materialCostRub",
+				});
 				items.push({
-					id: String(srv.id || `${app.id}-srv-${idx + 1}`),
+					id: itemId,
 					dateIso: todayIso,
 					patientName,
 					medicalCardNumber,
 					serviceNameRu: String(srv.name || srv.title || srv.serviceNameRu || app.reason || "Стоматологическая процедура"),
 					category: sanitizeCategory(srv.category, category),
-					grossRevenueKop: rublesToKopecks(srvPrice),
-					labCostKop: rublesToKopecks(Number(srv.labCostRub) || 0),
-					materialCostKop: rublesToKopecks(Number(srv.materialCostRub) || 0),
+					grossRevenueKop,
+					labCostKop,
+					materialCostKop,
 					doctorId: docId,
 					performerId: srv.performerId || docId,
 				});
 			}
 		} else {
-			const appPrice = Number(app.priceRub || app.costRub || app.totalRub || app.amountRub) || 0;
+			const appIdStr = String(app.id);
+			const grossRevenueKop = parseShiftMoneyKopecks(
+				[app.priceRub, app.costRub, app.totalRub, app.amountRub],
+				{ appointmentId: appIdStr, field: "priceRub" },
+			);
 			const isCompletedOrActive = ["completed", "done", "in_chair", "in_treatment", "in_progress"].includes(String(app.status || "").toLowerCase());
-			if (isCompletedOrActive || appPrice > 0) {
+			if (isCompletedOrActive || grossRevenueKop > 0) {
+				const labCostKop = parseShiftMoneyKopecks([app.labCostRub], {
+					appointmentId: appIdStr,
+					field: "labCostRub",
+				});
+				const materialCostKop = parseShiftMoneyKopecks([app.materialCostRub], {
+					appointmentId: appIdStr,
+					field: "materialCostRub",
+				});
 				items.push({
-					id: String(app.id),
+					id: appIdStr,
 					dateIso: todayIso,
 					patientName,
 					medicalCardNumber,
 					serviceNameRu: String(app.reason || app.title || "Прием врача-стоматолога"),
 					category,
-					grossRevenueKop: rublesToKopecks(appPrice),
-					labCostKop: rublesToKopecks(Number(app.labCostRub) || 0),
-					materialCostKop: rublesToKopecks(Number(app.materialCostRub) || 0),
+					grossRevenueKop,
+					labCostKop,
+					materialCostKop,
 					doctorId: docId,
 					performerId: docId,
 				});

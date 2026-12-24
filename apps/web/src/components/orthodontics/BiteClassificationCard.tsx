@@ -9,8 +9,9 @@
  * 4. Apple HIG сенсорные переключатели (touch target >= 44x44px), 0px горизонтального скролл-дрифта.
  */
 
-import React from "react";
-import { Compass, Check, ArrowRightLeft, ShieldAlert } from "lucide-react";
+import React, { useRef, useState } from "react";
+import { Compass, Check, ArrowRightLeft } from "lucide-react";
+import { parseStrictFiniteNumber } from "../../utils/strictNumberParsing";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteInput } from "../ui/DenteInput";
 import {
@@ -59,6 +60,88 @@ export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
 	className,
 }) => {
 	const skeletal = calculateSkeletalClassFromAnb(anbDeg);
+	const resolvedOverjet = overjetMm ?? 2.0;
+	const resolvedOverbite = overbitePercent ?? 30;
+
+	const [anbDraft, setAnbDraft] = useState<string>(String(anbDeg));
+	const [anbError, setAnbError] = useState<string | undefined>(undefined);
+	const [lastAnbProp, setLastAnbProp] = useState<number>(anbDeg);
+	const committedAnbRef = useRef<number>(anbDeg);
+
+	const [overjetDraft, setOverjetDraft] = useState<string>(String(resolvedOverjet));
+	const [overjetError, setOverjetError] = useState<string | undefined>(undefined);
+	const [lastOverjetProp, setLastOverjetProp] = useState<number>(resolvedOverjet);
+	const committedOverjetRef = useRef<number>(resolvedOverjet);
+
+	const [overbiteDraft, setOverbiteDraft] = useState<string>(String(resolvedOverbite));
+	const [overbiteError, setOverbiteError] = useState<string | undefined>(undefined);
+	const [lastOverbiteProp, setLastOverbiteProp] = useState<number>(resolvedOverbite);
+	const committedOverbiteRef = useRef<number>(resolvedOverbite);
+
+	if (anbDeg !== lastAnbProp) {
+		setLastAnbProp(anbDeg);
+		if (anbDeg !== committedAnbRef.current) {
+			committedAnbRef.current = anbDeg;
+			setAnbDraft(String(anbDeg));
+			setAnbError(undefined);
+		}
+	}
+	if (resolvedOverjet !== lastOverjetProp) {
+		setLastOverjetProp(resolvedOverjet);
+		if (resolvedOverjet !== committedOverjetRef.current) {
+			committedOverjetRef.current = resolvedOverjet;
+			setOverjetDraft(String(resolvedOverjet));
+			setOverjetError(undefined);
+		}
+	}
+	if (resolvedOverbite !== lastOverbiteProp) {
+		setLastOverbiteProp(resolvedOverbite);
+		if (resolvedOverbite !== committedOverbiteRef.current) {
+			committedOverbiteRef.current = resolvedOverbite;
+			setOverbiteDraft(String(resolvedOverbite));
+			setOverbiteError(undefined);
+		}
+	}
+
+	const handleAnbChange = (raw: string) => {
+		setAnbDraft(raw);
+		if (raw.trim() === "" || raw.trim() === "-" || raw.trim() === "+") {
+			setAnbError("Укажите угол ANB от −10 до 15°.");
+			return;
+		}
+		const parsed = parseStrictFiniteNumber(raw);
+		if (parsed === null || parsed < -10 || parsed > 15) {
+			setAnbError("Укажите угол ANB от −10 до 15°.");
+			return;
+		}
+		setAnbError(undefined);
+		committedAnbRef.current = parsed;
+		if (onAnbDegChange) onAnbDegChange(parsed);
+	};
+
+	const handleOverjetChange = (raw: string) => {
+		setOverjetDraft(raw);
+		const parsed = parseStrictFiniteNumber(raw);
+		if (parsed === null || parsed < 0 || parsed > 20) {
+			setOverjetError("Укажите значение от 0 до 20 мм.");
+			return;
+		}
+		setOverjetError(undefined);
+		committedOverjetRef.current = parsed;
+		if (onOverjetMmChange) onOverjetMmChange(parsed);
+	};
+
+	const handleOverbiteChange = (raw: string) => {
+		setOverbiteDraft(raw);
+		const parsed = parseStrictFiniteNumber(raw);
+		if (parsed === null || !Number.isInteger(parsed) || parsed < 0 || parsed > 100) {
+			setOverbiteError("Укажите целое значение от 0 до 100%.");
+			return;
+		}
+		setOverbiteError(undefined);
+		committedOverbiteRef.current = parsed;
+		if (onOverbitePercentChange) onOverbitePercentChange(parsed);
+	};
 
 	return (
 		<div
@@ -145,16 +228,12 @@ export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
 						<DenteInput
 							id="anb-angle-input"
 							data-testid="anb-angle-input"
-							type="number"
-							step="0.5"
-							min="-10"
-							max="15"
-							value={anbDeg}
-							onChange={(e) => {
-								const val = parseFloat(e.target.value) || 0;
-								if (onAnbDegChange) onAnbDegChange(val);
-							}}
-							containerClassName="!w-16"
+							type="text"
+							inputMode="decimal"
+							value={anbDraft}
+							error={anbError}
+							onChange={(e) => handleAnbChange(e.target.value)}
+							containerClassName="!w-20"
 							className="!h-7 !px-1 text-center font-bold font-mono text-xs"
 						/>
 						<span className="text-xs text-[var(--ink-muted)]">°</span>
@@ -204,13 +283,12 @@ export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
 							<span className="text-[11px] text-[var(--ink-muted)] font-medium">Сагиттальная щель (Overjet):</span>
 							<div className="flex items-center gap-1">
 								<DenteInput
-									type="number"
-									step="0.5"
-									min="0"
-									max="20"
-									value={overjetMm ?? 2.0}
-									onChange={(e) => onOverjetMmChange(parseFloat(e.target.value) || 0)}
-									containerClassName="!w-16"
+									type="text"
+									inputMode="decimal"
+									value={overjetDraft}
+									error={overjetError}
+									onChange={(e) => handleOverjetChange(e.target.value)}
+									containerClassName="!w-20"
 									className="!h-7 !px-1 text-center font-bold text-xs"
 								/>
 								<span className="text-xs text-[var(--ink-muted)]">мм</span>
@@ -223,13 +301,12 @@ export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
 							<span className="text-[11px] text-[var(--ink-muted)] font-medium">Перекрытие резцов (Overbite):</span>
 							<div className="flex items-center gap-1">
 								<DenteInput
-									type="number"
-									step="5"
-									min="0"
-									max="100"
-									value={overbitePercent ?? 30}
-									onChange={(e) => onOverbitePercentChange(parseInt(e.target.value, 10) || 0)}
-									containerClassName="!w-16"
+									type="text"
+									inputMode="numeric"
+									value={overbiteDraft}
+									error={overbiteError}
+									onChange={(e) => handleOverbiteChange(e.target.value)}
+									containerClassName="!w-20"
 									className="!h-7 !px-1 text-center font-bold text-xs"
 								/>
 								<span className="text-xs text-[var(--ink-muted)]">%</span>

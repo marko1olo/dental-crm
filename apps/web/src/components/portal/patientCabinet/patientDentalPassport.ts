@@ -9,6 +9,7 @@
 
 import { calculatePercentDiscountKopecks, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
 import type {
 	PatientInvoiceItem,
 	PatientPersonalCabinetData,
@@ -329,11 +330,12 @@ export function generatePatientDentalPassport(
 		}
 	}
 
-	// Сортируем зубы по порядку FDI
+	// Сортируем зубы по порядку FDI; нечисловые подписи уходят в конец списка без обнуления в «зуб 0»
 	entries.sort((a, b) => {
-		const numA = parseInt(a.toothFdi.replace(/\D/g, ""), 10) || 0;
-		const numB = parseInt(b.toothFdi.replace(/\D/g, ""), 10) || 0;
-		return numA - numB;
+		const numA = parseStrictFiniteNumber(a.toothFdi.replace(/\D/g, "")) ?? Number.MAX_SAFE_INTEGER;
+		const numB = parseStrictFiniteNumber(b.toothFdi.replace(/\D/g, "")) ?? Number.MAX_SAFE_INTEGER;
+		if (numA !== numB) return numA - numB;
+		return a.toothFdi.localeCompare(b.toothFdi, "ru");
 	});
 
 	const activeGuaranteesCount = entries.filter((e) => e.isWarrantyActive).length;

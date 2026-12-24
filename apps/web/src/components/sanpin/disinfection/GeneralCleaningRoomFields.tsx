@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useRef, useState } from "react";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing";
 import { isStringUnionValue } from "../../../utils/typeGuards";
 import { DenteDateInput, DenteInput, DenteSelect } from "../../ui";
 import type { DisinfectionApplicationMethod, DisinfectionRoomType } from "./disinfectionTypes.js";
@@ -30,6 +31,32 @@ interface GeneralCleaningRoomFieldsProps {
 }
 
 export function GeneralCleaningRoomFields(p: GeneralCleaningRoomFieldsProps) {
+	const [areaDraft, setAreaDraft] = useState<string>(String(p.treatedAreaM2));
+	const [areaError, setAreaError] = useState<string | undefined>(undefined);
+	const [lastAreaProp, setLastAreaProp] = useState<number>(p.treatedAreaM2);
+	const committedAreaRef = useRef<number>(p.treatedAreaM2);
+
+	if (p.treatedAreaM2 !== lastAreaProp) {
+		setLastAreaProp(p.treatedAreaM2);
+		if (p.treatedAreaM2 !== committedAreaRef.current) {
+			committedAreaRef.current = p.treatedAreaM2;
+			setAreaDraft(String(p.treatedAreaM2));
+			setAreaError(undefined);
+		}
+	}
+
+	const handleAreaChange = (raw: string) => {
+		setAreaDraft(raw);
+		const parsed = parseStrictFiniteNumber(raw);
+		if (parsed === null || parsed < 1 || parsed > 200) {
+			setAreaError("Укажите площадь от 1 до 200 м², например 32,5.");
+			return;
+		}
+		setAreaError(undefined);
+		committedAreaRef.current = parsed;
+		p.setTreatedAreaM2(parsed);
+	};
+
 	return (
 		<>
 			<div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -69,12 +96,11 @@ export function GeneralCleaningRoomFields(p: GeneralCleaningRoomFieldsProps) {
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 				<DenteInput
 					label="Обрабатываемая площадь пола и стен (м²)"
-					type="number"
-					step="0.1"
-					min={1}
-					max={200}
-					value={p.treatedAreaM2}
-					onChange={(e) => p.setTreatedAreaM2(parseFloat(e.target.value) || 0)}
+					type="text"
+					inputMode="decimal"
+					value={areaDraft}
+					error={areaError}
+					onChange={(e) => handleAreaChange(e.target.value)}
 					className="font-extrabold"
 					required
 				/>
