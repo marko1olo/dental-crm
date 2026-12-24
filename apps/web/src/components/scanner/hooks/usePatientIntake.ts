@@ -20,6 +20,7 @@ import {
 	searchPatientsList,
 } from "../../../services/patientsApi";
 import { showToast } from "../../GlobalToast";
+import { useAppStore } from "../../../store/appStore";
 import type { ExtractedOmsData, ExtractedPassportData, ExtractedSnilsData } from "../documentScannerEngine";
 import { DEMO_COCKPIT_PATIENTS, type NewPatientIntakeDraft, type ScannerAttachmentSummary, type ScannerPatientSummary } from "../scannerTypes";
 import { uploadPatientAttachment } from "./patientAttachmentUploader";
@@ -108,7 +109,9 @@ export function usePatientIntake(
 		if (isUploading || !capturedBlob || !selectedPatient) return;
 		setIsUploading(true);
 		try {
-			await uploadPatientAttachment(selectedPatient.id, capturedBlob, presetTitle);
+			const storeState = useAppStore.getState();
+			const clinicTz = storeState.clinicProfileDraft?.timezone ?? storeState.dashboard?.clinicSettings?.profile?.timezone;
+			await uploadPatientAttachment(selectedPatient.id, capturedBlob, presetTitle, clinicTz);
 			showToast(`Документ прикреплен к медкарте пациента ${selectedPatient.fullName}.`, "success", 6000);
 			void loadPatientAttachments(selectedPatient.id);
 		} catch (err: unknown) {
@@ -148,7 +151,9 @@ export function usePatientIntake(
 			if (!createdId) {
 				throw new Error("Сервер не вернул идентификатор созданной карты пациента");
 			}
-			if (capturedBlob) await uploadPatientAttachment(createdId, capturedBlob, presetTitle);
+			const storeState = useAppStore.getState();
+			const clinicTz = storeState.clinicProfileDraft?.timezone ?? storeState.dashboard?.clinicSettings?.profile?.timezone;
+			if (capturedBlob) await uploadPatientAttachment(createdId, capturedBlob, presetTitle, clinicTz);
 			showToast(
 				capturedBlob
 					? `Карта пациента «${fullName}» создана, скан прикреплен.`

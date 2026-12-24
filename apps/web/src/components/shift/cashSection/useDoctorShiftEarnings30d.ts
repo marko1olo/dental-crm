@@ -1,4 +1,10 @@
 import { z } from "zod";
+import { shiftCalendarDay } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { hasAuthenticatedSession } from "../../../lib/denteRequestHeaders";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import {
@@ -6,6 +12,7 @@ import {
 	useClinicQuery,
 } from "../../../lib/query";
 import { readDenteStaffToken } from "../../../lib/safeLocalStorage";
+import { useAppStore } from "../../../store/appStore";
 import type { DenteSparklinePoint } from "../../ui/charts/DenteSparkline";
 
 export interface DoctorEarningsTimeseriesPoint {
@@ -161,7 +168,10 @@ export function buildDoctor30dSparklineStats(
 	};
 }
 
-function buildDemoDoctor30dTimeseries(): readonly DoctorEarningsTimeseriesPoint[] {
+function buildDemoDoctor30dTimeseries(
+	clinicTimezone?: string | null,
+	referenceNow?: Date | string | number,
+): readonly DoctorEarningsTimeseriesPoint[] {
 	const pattern = [
 		1_250_000, 1_840_000, 0, 2_150_000, 1_690_000, 920_000, 0,
 		1_480_000, 2_320_000, 1_910_000, 0, 2_640_000, 1_550_000, 0,
@@ -169,11 +179,16 @@ function buildDemoDoctor30dTimeseries(): readonly DoctorEarningsTimeseriesPoint[
 		1_950_000, 2_760_000, 1_830_000, 0, 2_340_000, 2_510_000, 0,
 		1_980_000, 2_680_000,
 	];
-	const base = Date.now() - (pattern.length - 1) * 86_400_000;
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz)
+			? candidateTz
+			: DEFAULT_CLINIC_TIMEZONE;
+	const todayYmd = getClinicTodayYmd(resolvedTz, referenceNow);
 	return pattern.map((earnedKop, idx) => {
-		const dt = new Date(base + idx * 86_400_000);
+		const date = shiftCalendarDay(todayYmd, idx - (pattern.length - 1));
 		return {
-			date: dt.toISOString().slice(0, 10),
+			date,
 			grossRevenueKopecks: earnedKop * 3,
 			netBaseKopecks: Math.round(earnedKop * 2.8),
 			doctorEarnedKopecks: earnedKop,
@@ -187,6 +202,7 @@ export interface UseDoctorShiftEarnings30dOptions {
 	readonly userRole?: string | undefined;
 	readonly enabled?: boolean | undefined;
 	readonly initialTimeseries?: readonly DoctorEarningsTimeseriesPoint[] | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export interface UseDoctorShiftEarnings30dResult {
@@ -201,6 +217,7 @@ export function useDoctorShiftEarnings30d({
 	userRole,
 	enabled = true,
 	initialTimeseries,
+	clinicTimezone,
 }: UseDoctorShiftEarnings30dOptions): UseDoctorShiftEarnings30dResult {
 	const orgId = resolveActiveClinicQueryOrgId();
 	const isDemo = isDemoShowcaseMode();
@@ -255,8 +272,13 @@ export function useDoctorShiftEarnings30d({
 	}
 
 	if (isDemo && (query.isError || !queryEnabled)) {
+		const storeState = useAppStore.getState();
+		const effectiveTz =
+			clinicTimezone ??
+			storeState.clinicProfileDraft?.timezone ??
+			storeState.dashboard?.clinicSettings?.profile?.timezone;
 		return {
-			stats: buildDoctor30dSparklineStats(buildDemoDoctor30dTimeseries()),
+			stats: buildDoctor30dSparklineStats(buildDemoDoctor30dTimeseries(effectiveTz)),
 			isLoading: false,
 			error: null,
 			refetch: () => {

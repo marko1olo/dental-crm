@@ -11,17 +11,52 @@
  */
 
 import { calculatePercentDiscountKopecks, toExactKopecks, type Kopecks } from "../../money.js";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatDateIsoInTimeZone,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "../../time/clinicTime.js";
 import { DEFAULT_CATEGORY_COMMISSION_PERCENT } from "./types.js";
 
+function resolveShiftClinicTimezone(clinicTimezone?: string | null): string {
+	const candidate = clinicTimezone?.trim();
+	return candidate && isValidIanaTimeZone(candidate)
+		? candidate
+		: DEFAULT_CLINIC_TIMEZONE;
+}
+
 /**
- * Extracts normalized YYYY-MM-DD date string from an ISO timestamp.
+ * Extracts normalized YYYY-MM-DD calendar date in clinicTimezone from an ISO timestamp.
  */
-export function shiftDateFromIso(iso?: string | null): string {
+export function shiftDateFromIso(
+	iso?: string | null,
+	clinicTimezone?: string | null,
+	referenceNow?: Date | string | number,
+): string {
+	const resolvedTz = resolveShiftClinicTimezone(clinicTimezone);
 	if (!iso) {
-		return new Date().toISOString().split("T")[0] ?? "1970-01-01";
+		return getClinicTodayYmd(resolvedTz, referenceNow);
 	}
-	const first = iso.split("T")[0];
-	return first && first.length === 10 ? first : (new Date().toISOString().split("T")[0] ?? "1970-01-01");
+	const trimmed = iso.trim();
+	if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+		return trimmed;
+	}
+	if (trimmed.includes("T") && /(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed)) {
+		const parsedMs = Date.parse(trimmed);
+		if (Number.isFinite(parsedMs)) {
+			return formatDateIsoInTimeZone(parsedMs, resolvedTz);
+		}
+	}
+	const first = trimmed.split("T")[0];
+	if (first && /^\d{4}-\d{2}-\d{2}$/.test(first)) {
+		return first;
+	}
+	const fallbackMs = Date.parse(trimmed);
+	if (Number.isFinite(fallbackMs)) {
+		return formatDateIsoInTimeZone(fallbackMs, resolvedTz);
+	}
+	return getClinicTodayYmd(resolvedTz, referenceNow);
 }
 
 /** Masks doctor phone number for SMS delivery privacy e.g. "+7 (926) ***-**-34" */
@@ -42,8 +77,9 @@ export function generateBatchEmrProtocolHash(
 	appointmentIds: readonly string[],
 	doctorId: string,
 	timestampIso: string,
+	clinicTimezone?: string | null,
 ): string {
-	const rawPayload = `DENTE:PEP:043U:${doctorId}:${shiftDateFromIso(timestampIso)}:${[...appointmentIds].sort().join(",")}:${timestampIso}`;
+	const rawPayload = `DENTE:PEP:043U:${doctorId}:${shiftDateFromIso(timestampIso, clinicTimezone)}:${[...appointmentIds].sort().join(",")}:${timestampIso}`;
 	let hash = 0x811c9dc5;
 	for (let i = 0; i < rawPayload.length; i++) {
 		hash ^= rawPayload.charCodeAt(i);

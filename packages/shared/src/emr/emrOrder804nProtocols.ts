@@ -6,6 +6,11 @@
  */
 
 import type { SoapVisitDiary, ToothSurface } from "../documents/forms043u.js";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "../time/clinicTime.js";
 import { getClinicalProtocolTemplate } from "./emrProtocolPresets.js";
 
 export interface Order804nProtocolDefinition {
@@ -120,6 +125,8 @@ export interface EnrichDiaryFrom804nOptions {
 	readonly preserveCustomText?: boolean | undefined;
 	readonly doctorFullName?: string | null | undefined;
 	readonly doctorSpecialty?: string | null | undefined;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly referenceDate?: Date | string | number | undefined;
 }
 
 const ORDER_804N_PREFIX_FALLBACKS: ReadonlyArray<readonly [string, string]> = [
@@ -226,8 +233,16 @@ export function enrichDiaryFrom804nServices(
 
 	const toothNum = options?.toothNumber ? String(options.toothNumber) : (existingDiary?.toothNumber ?? null);
 
+	const candidateTz = options?.clinicTimezone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz)
+			? candidateTz
+			: DEFAULT_CLINIC_TIMEZONE;
+
 	return {
-		entryDate: existingDiary?.entryDate || new Date().toISOString().split("T")[0] || "2026-08-25",
+		entryDate:
+			existingDiary?.entryDate ||
+			getClinicTodayYmd(resolvedTz, options?.referenceDate),
 		toothNumber: toothNum,
 		subjectiveComplaints: complaints,
 		objectiveStatusLocalis: statusLocalis,

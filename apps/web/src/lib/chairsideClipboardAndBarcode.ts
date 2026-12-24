@@ -8,6 +8,11 @@
  * Constitution: THE_HAMMER_MASTER_PROMPT.md, AGENTS.md, DESIGNER_VISUAL_INQUISITION_BIBLE.md
  */
 
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { playTactileEarcon } from "./chairsideErgonomics";
 import { emitClinicEvent } from "./clinicEventBus";
 import { logger } from "../utils/logger";
@@ -34,6 +39,7 @@ export interface ClipboardPasteOptions {
 	onPaste?: (detail: PastedImageDetail) => void;
 	onError?: (error: string) => void;
 	maxBytes?: number;
+	clinicTimezone?: string | null | undefined;
 }
 
 /**
@@ -105,11 +111,16 @@ export function setupClipboardImagePaste(options: ClipboardPasteOptions = {}): (
 					logger.debug("[ClipboardPaste] WebP canvas conversion skipped, keeping original DataURL:", webpErr);
 				}
 
+				const candidateTz = options.clinicTimezone?.trim();
+				const resolvedTz =
+					candidateTz && isValidIanaTimeZone(candidateTz)
+						? candidateTz
+						: DEFAULT_CLINIC_TIMEZONE;
 				const detail: PastedImageDetail = {
 					id: `clipboard-img-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
 					dataUrl: finalDataUrl,
 					blob: file,
-					name: file.name || `Снимок_буфера_${new Date().toISOString().slice(0, 10)}.png`,
+					name: file.name || `Снимок_буфера_${getClinicTodayYmd(resolvedTz)}.png`,
 					size: file.size,
 					type: finalType,
 					width: img.width || 800,

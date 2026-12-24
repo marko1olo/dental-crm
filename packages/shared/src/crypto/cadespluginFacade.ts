@@ -10,6 +10,11 @@ import { sha256Hex, sha256Bytes } from "../sync/hashing.js";
 import { z } from "zod";
 import { EGISZ_OIDS } from "../cda/oids.js";
 import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicWallClockParts,
+	isValidIanaTimeZone,
+} from "../time/clinicTime.js";
+import {
 	buildDeterministicGostCmsTestContainer,
 	buildGenuineGostCmsPkcs7Der,
 } from "./gostCmsPkcs7Engine.js";
@@ -455,14 +460,17 @@ export function createDeterministicGostCmsTestSignature(params: {
 	clinicName?: string | undefined;
 	signatureType?: DigitalSignatureType | undefined;
 	signedAtIso?: string | undefined;
+	clinicTimezone?: string | null | undefined;
 }): DetachedGostSignatureContainer {
 	const now = params.signedAtIso ? new Date(params.signedAtIso) : new Date();
-	const validFrom = new Date(now.getFullYear() - 1, 0, 1)
-		.toISOString()
-		.slice(0, 10);
-	const validTo = new Date(now.getFullYear() + 1, 11, 31)
-		.toISOString()
-		.slice(0, 10);
+	const candidateTz = params.clinicTimezone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz)
+			? candidateTz
+			: DEFAULT_CLINIC_TIMEZONE;
+	const baseYear = getClinicWallClockParts(now, resolvedTz).year;
+	const validFrom = `${baseYear - 1}-01-01`;
+	const validTo = `${baseYear + 1}-12-31`;
 
 	const serialHex =
 		"00E4A28B" +

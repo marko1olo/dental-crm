@@ -115,8 +115,8 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 
 	// Реквизиты клиники (динамические)
 	const [clinicName, setClinicName] = useState<string>(() => (isDemo ? "Стоматология ДЕНТЕ" : "Стоматологическая клиника"));
-	const [clinicInn, setClinicInn] = useState<string>(() => (isDemo ? "7701234567" : ""));
-	const [clinicKpp, setClinicKpp] = useState<string>(() => (isDemo ? "770101001" : ""));
+	const [clinicInn, setClinicInn] = useState<string>("");
+	const [clinicKpp, setClinicKpp] = useState<string>("");
 	const [clinicLicense, setClinicLicense] = useState<string>(() => (isDemo ? "ЛО41-01137-77/00368142" : ""));
 	const [telegramBotUsername, setTelegramBotUsername] = useState<string | null>(() =>
 		normalizeTelegramBotUsername(propBotUsername),

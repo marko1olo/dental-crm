@@ -13,6 +13,11 @@
  */
 
 import { z } from "zod";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "../time/clinicTime.js";
 
 // ── Physical & Clinical Constants ─────────────────────────────────
 
@@ -421,6 +426,10 @@ export function createVolume3DStyleConfig(
 export function formatVolume3DVisualizationA4Report(
 	config: Volume3DStyleConfig,
 	patient?: VolumePatientInfo,
+	options?: {
+		readonly clinicTimezone?: string | null | undefined;
+		readonly referenceDate?: Date | string | number | undefined;
+	},
 ): string {
 	const validConfig = volume3DStyleConfigSchema.parse(config);
 	const validPatient = volumePatientInfoSchema.parse(patient ?? {});
@@ -443,7 +452,13 @@ export function formatVolume3DVisualizationA4Report(
 		inverted: "Инвертированная контрастная (Inverted White-Black)",
 	};
 
-	const dateStr = validPatient.studyDate ?? (new Date().toISOString().split("T")[0] ?? "");
+	const candidateTz = options?.clinicTimezone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz)
+			? candidateTz
+			: DEFAULT_CLINIC_TIMEZONE;
+	const dateStr =
+		validPatient.studyDate ?? getClinicTodayYmd(resolvedTz, options?.referenceDate);
 
 	const lines: string[] = [];
 

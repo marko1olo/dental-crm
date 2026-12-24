@@ -19,6 +19,11 @@
 
 import { z } from "zod";
 import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "../time/clinicTime.js";
+import {
 	calculateDistance3D,
 	calculateAngle3D,
 	calculatePolygonArea3D,
@@ -568,6 +573,8 @@ export interface AnnotationReportInput {
 	selectedPreset?: string | undefined;
 	clinicalNotes?: string | undefined;
 	identifiedPathologies?: string[] | undefined;
+	clinicTimezone?: string | null | undefined;
+	referenceDate?: Date | string | number | undefined;
 }
 
 function isClinical3DVolumePresetKey(
@@ -585,7 +592,13 @@ export function formatAnnotationReportForm043A4(input: AnnotationReportInput): s
 	const patientName = input.patientName?.trim() || "—";
 	const patientBirthDate = input.patientBirthDate || "Не указана";
 	const patientCardNumber = input.patientCardNumber || "Б/Н";
-	const studyDate = input.studyDate || (new Date().toISOString().split("T")[0] ?? "");
+	const candidateTz = input.clinicTimezone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz)
+			? candidateTz
+			: DEFAULT_CLINIC_TIMEZONE;
+	const studyDate =
+		input.studyDate || getClinicTodayYmd(resolvedTz, input.referenceDate);
 	const doctorName = input.doctorName || "Врач-рентгенолог / Стоматолог";
 	const modality = input.studyModality || "КЛКТ (Конусно-лучевая компьютерная томография 3D, Dental CBCT)";
 	const indication = input.indication || "Рентгеноморфометрический анализ, планирование дентальной имплантации и костной пластики";

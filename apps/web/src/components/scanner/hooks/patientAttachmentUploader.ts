@@ -5,15 +5,26 @@
  */
 
 import { generateUuidV7 } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 
 export async function uploadPatientAttachment(
 	patientId: string,
 	blob: Blob,
 	presetTitle: string,
+	clinicTimezone?: string | null,
 ): Promise<void> {
 	const ext = blob.type === "application/pdf" ? "pdf" : "jpg";
-	const nowIso = new Date().toISOString().slice(0, 10);
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz)
+			? candidateTz
+			: DEFAULT_CLINIC_TIMEZONE;
+	const nowIso = getClinicTodayYmd(resolvedTz);
 	const fileName = `${presetTitle}_${nowIso}.${ext}`;
 	const formData = new FormData();
 	formData.append("file", blob, fileName);

@@ -7,6 +7,12 @@
 
 import { isValidFdiToothNumber as isValidFdiToothNumberCore } from "../clinical/dentalFormulaFdi.js";
 import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "../time/clinicTime.js";
+import {
 	type FdiToothRecord,
 	type ToothSurface,
 	type ToothClinicalStatusCode,
@@ -96,6 +102,8 @@ export interface ClinicalDiarySynthesisRequest {
 	readonly customProtocolNotes?: string | null | undefined;
 	readonly isMultiVisitEndo?: boolean | undefined;
 	readonly endoVisitStage?: "access_instrumentation_temporary_calcium" | "final_obturation_restoration" | "single_visit_complete" | undefined;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly referenceDate?: Date | string | number | undefined;
 }
 
 /** Результат аудита соответствия Приказу Минздрава № 834н */
@@ -167,9 +175,16 @@ export const deduceBlackCavityClassFromSurfaces = deduceBlackClassFromSurfaces;
 export function synthesizeClinicalDiary(request: ClinicalDiarySynthesisRequest): VisitDiaryEntry043 {
 	const template = getClinicalProtocolTemplate(request.icd10Code);
 	const toothNumStr = request.toothNumber ? String(request.toothNumber) : "";
-	const isoDatePart = new Date().toISOString().split("T")[0];
-	const dateStr = request.dateStr || isoDatePart || "2026-08-22";
-	const timeStr = request.timeStr || new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+	const candidateTz = request.clinicTimezone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz)
+			? candidateTz
+			: DEFAULT_CLINIC_TIMEZONE;
+	const dateStr =
+		request.dateStr || getClinicTodayYmd(resolvedTz, request.referenceDate);
+	const timeStr =
+		request.timeStr ||
+		formatInClinicTz(request.referenceDate ?? new Date(), resolvedTz, "HH:mm");
 
 	const surfacesList: readonly ToothSurface[] = request.surfaces && request.surfaces.length > 0 ? request.surfaces : ["occlusal"];
 	const surfaceNamesRu = surfacesList
@@ -291,6 +306,8 @@ export function synthesizeDiariesFromOdontogram(
 	teeth: readonly FdiToothRecord[],
 	doctorInfo: { fullName: string; specialty?: string; snils?: string },
 	baseDateStr?: string,
+	clinicTimezone?: string | null,
+	referenceDate?: Date | string | number,
 ): VisitDiaryEntry043[] {
 	const diaries: VisitDiaryEntry043[] = [];
 	const validTeeth = teeth.filter((t) => isValidFdiToothNumber(t.toothNumber));
@@ -330,6 +347,8 @@ export function synthesizeDiariesFromOdontogram(
 			doctorFullName: doctorInfo.fullName,
 			doctorSpecialty: doctorInfo.specialty ?? null,
 			dateStr: baseDateStr ?? null,
+			clinicTimezone,
+			referenceDate,
 		});
 
 		diaries.push(diary);

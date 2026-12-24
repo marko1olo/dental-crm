@@ -12,7 +12,13 @@ import {
 	rublesToKopecks,
 	evaluateWarehouseOverdraft,
 } from "@dental/shared";
-import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatDateIsoInTimeZone,
+	getClinicTodayYmd,
+	getClinicWallClockParts,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { CANONICAL_IMPLANT_SYSTEMS } from "../implants/implantCatalogData";
 import { getDefaultCanonicalImplantStock } from "../implants/implantQuickPresets";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
@@ -338,12 +344,24 @@ export function getImplantSystemById(id: string): SurgeryImplantSystemSpec {
 	return findImplantSystemById(id) ?? getSurgeryImplantSystems()[0] ?? FALLBACK_IMPLANT_SYSTEM;
 }
 
-export function computeOsteointegrationExpectedDate(dateIso = new Date().toISOString(), toothFdi = 46): string {
+export function computeOsteointegrationExpectedDate(
+	dateIso = new Date().toISOString(),
+	toothFdi = 46,
+	clinicTimezone?: string | null,
+): string {
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz)
+			? candidateTz
+			: DEFAULT_CLINIC_TIMEZONE;
 	const base = new Date(dateIso);
 	const isMandible = toothFdi >= 31 && toothFdi <= 48;
-	base.setMonth(base.getMonth() + (isMandible ? 3 : 5));
-	const datePart = base.toISOString().split("T")[0];
-	return datePart ?? "2025-01-01";
+	if (Number.isNaN(base.getTime())) {
+		return getClinicTodayYmd(resolvedTz);
+	}
+	const parts = getClinicWallClockParts(base, resolvedTz);
+	const shifted = new Date(Date.UTC(parts.year, parts.month - 1 + (isMandible ? 3 : 5), parts.day));
+	return formatDateIsoInTimeZone(shifted, "UTC");
 }
 
 export interface SurgeryFinancialBreakdown {

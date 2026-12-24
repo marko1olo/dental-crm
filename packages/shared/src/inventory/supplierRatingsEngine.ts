@@ -25,6 +25,18 @@
  */
 
 import { z } from "zod";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "../time/clinicTime.js";
+
+function resolveSupplierAuditTimeZone(clinicTimezone?: string | null): string {
+	const candidate = clinicTimezone?.trim();
+	return candidate && isValidIanaTimeZone(candidate)
+		? candidate
+		: DEFAULT_CLINIC_TIMEZONE;
+}
 
 // ─── 1. ZOD SCHEMAS & TYPES ───────────────────────────────────────────────────
 
@@ -265,6 +277,10 @@ export function buildSupplierRatingSummary(params: {
 export function formatSupplierReliabilityA4(
 	summary: SupplierRatingSummary,
 	clinicName: string,
+	options?: {
+		readonly clinicTimezone?: string | null | undefined;
+		readonly referenceDate?: Date | string | number | undefined;
+	},
 ): string {
 	const separator = "=".repeat(76);
 	const subSeparator = "-".repeat(76);
@@ -310,7 +326,11 @@ export function formatSupplierReliabilityA4(
 	lines.push(separator);
 	lines.push(`Медицинская организация: ${safeClinic}`);
 	lines.push(`Поставщик: ${safeSupplier} (Идентификатор: ${summary.supplierId})`);
-	lines.push(`Дата формирования отчета: ${new Date().toISOString().split("T")[0]}`);
+	const reportDate = getClinicTodayYmd(
+		resolveSupplierAuditTimeZone(options?.clinicTimezone),
+		options?.referenceDate,
+	);
+	lines.push(`Дата формирования отчета: ${reportDate}`);
 	lines.push(subSeparator);
 
 	lines.push("1. ДИСЦИПЛИНА И СВОЕВРЕМЕННОСТЬ ПОСТАВОК (ON-TIME DELIVERY):");
@@ -591,6 +611,10 @@ export function formatSupplierRatingAuditA4Report(
 	supplier: { id: string; name: string; inn?: string | undefined },
 	metrics: SupplierMetrics,
 	clinicName?: string | undefined,
+	options?: {
+		readonly clinicTimezone?: string | null | undefined;
+		readonly referenceDate?: Date | string | number | undefined;
+	},
 ): string {
 	const separator = "=".repeat(76);
 	const subSeparator = "-".repeat(76);
@@ -615,7 +639,11 @@ export function formatSupplierRatingAuditA4Report(
 	lines.push(separator);
 	lines.push(`Медицинская организация: ${safeClinic}`);
 	lines.push(`Поставщик: ${safeSupplier} (${innStr}, ID: ${supplier.id})`);
-	lines.push(`Дата проведения аудита: ${new Date().toISOString().split("T")[0]}`);
+	const auditDate = getClinicTodayYmd(
+		resolveSupplierAuditTimeZone(options?.clinicTimezone),
+		options?.referenceDate,
+	);
+	lines.push(`Дата проведения аудита: ${auditDate}`);
 	lines.push(subSeparator);
 
 	lines.push("1. ДИСЦИПЛИНА И СВОЕВРЕМЕННОСТЬ ПОСТАВОК (ON-TIME DELIVERY):");

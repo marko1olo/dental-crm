@@ -300,8 +300,10 @@ export function calculateDoctorShiftEarnings(
 	doctorId: string,
 	shiftDateIso?: string,
 	defaultCommissionPct = 25,
+	clinicTimezone?: string | null,
+	referenceNow?: Date | string | number,
 ): DoctorShiftEarningsBreakdown {
-	const shiftDate = (shiftDateIso ? shiftDateIso.split("T")[0] : null) ?? new Date().toISOString().split("T")[0] ?? "1970-01-01";
+	const shiftDate = shiftDateFromIso(shiftDateIso, clinicTimezone, referenceNow);
 
 	let totalAppointmentsCount = 0;
 	let completedAppointmentsCount = 0;
@@ -434,6 +436,7 @@ export function initiateBatchEmrSigning(params: {
 	fixedSecretCode?: string; // Optional for deterministic testing
 	validityDurationSeconds?: number;
 	currentTimeIso?: string;
+	clinicTimezone?: string | null | undefined;
 }): EmrBatchSigningSession {
 	const now = params.currentTimeIso ? new Date(params.currentTimeIso) : new Date();
 	const validitySec = params.validityDurationSeconds ?? 300; // 5 minutes standard
@@ -455,6 +458,7 @@ export function initiateBatchEmrSigning(params: {
 		params.appointmentIds,
 		params.doctorId,
 		timestampIso,
+		params.clinicTimezone,
 	);
 
 	const sessionId = `pep-sess-${params.doctorId.replace(/[^a-zA-Z0-9_-]/g, "")}-${now.getTime()}`;
@@ -465,7 +469,7 @@ export function initiateBatchEmrSigning(params: {
 		doctorName: params.doctorName,
 		maskedPhone: maskDoctorPhoneNumber(params.doctorPhone),
 		appointmentIds: [...params.appointmentIds],
-		shiftDateIso: params.shiftDateIso || shiftDateFromIso(timestampIso),
+		shiftDateIso: params.shiftDateIso || shiftDateFromIso(timestampIso, params.clinicTimezone),
 		secretCode: code,
 		expiresAtIso: expiresAt.toISOString(),
 		attemptsRemaining: 3,
@@ -624,6 +628,8 @@ export function calculateDoctorShiftWorklog(params: {
 	readonly doctorId: string;
 	readonly doctorFullName?: string;
 	readonly shiftDateIso?: string;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly referenceNow?: Date | string | number | undefined;
 	readonly appointments: readonly DoctorShiftAppointment[];
 	readonly breaks?: readonly DoctorShiftBreakInterval[];
 	readonly defaultSterilizationMinutesPerVisit?: number; // Standard: 10 min per SanPiN 3.3686-21
@@ -646,8 +652,14 @@ export function calculateDoctorShiftWorklog(params: {
 	readonly chairUtilizationPercent: number;
 	readonly earnings: DoctorShiftEarningsBreakdown;
 } {
-	const shiftDate = (params.shiftDateIso ? params.shiftDateIso.split("T")[0] : null) ?? new Date().toISOString().split("T")[0] ?? "1970-01-01";
-	const doctorAppointments = filterDoctorShiftAppointments(params.appointments, params.doctorId, shiftDate);
+	const shiftDate = shiftDateFromIso(params.shiftDateIso, params.clinicTimezone, params.referenceNow);
+	const doctorAppointments = filterDoctorShiftAppointments(
+		params.appointments,
+		params.doctorId,
+		shiftDate,
+		params.clinicTimezone,
+		params.referenceNow,
+	);
 
 	const shiftNumber = generateDoctorShiftNumber(shiftDate, { seedKey: params.doctorId });
 	const shiftId = generateDoctorShiftId(params.doctorId, shiftDate);
@@ -720,6 +732,8 @@ export function calculateDoctorShiftWorklog(params: {
 		params.doctorId,
 		shiftDate,
 		params.defaultCommissionPct ?? 25,
+		params.clinicTimezone,
+		params.referenceNow,
 	);
 
 	return {

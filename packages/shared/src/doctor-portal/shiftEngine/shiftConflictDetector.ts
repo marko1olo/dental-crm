@@ -28,21 +28,21 @@ export function filterDoctorShiftAppointments(
 	allAppointments: readonly DoctorShiftAppointment[],
 	doctorId: string,
 	shiftDateIso?: string,
+	clinicTimezone?: string | null,
+	referenceNow?: Date | string | number,
 ): DoctorShiftAppointment[] {
 	if (!doctorId || typeof doctorId !== "string") {
 		return [];
 	}
 
-	const targetDate = shiftDateIso
-		? shiftDateIso.split("T")[0]
-		: new Date().toISOString().split("T")[0];
+	const targetDate = shiftDateFromIso(shiftDateIso, clinicTimezone, referenceNow);
 
 	return allAppointments
 		.filter((apt) => {
 			if (apt.doctorId !== doctorId) {
 				return false;
 			}
-			const aptDate = apt.startsAtIso.split("T")[0];
+			const aptDate = shiftDateFromIso(apt.startsAtIso, clinicTimezone, referenceNow);
 			return aptDate === targetDate;
 		})
 		.sort((a, b) => new Date(a.startsAtIso).getTime() - new Date(b.startsAtIso).getTime());
@@ -55,6 +55,7 @@ export function filterDoctorShiftAppointments(
 export function detectChairShiftConflicts(params: {
 	shifts?: readonly DoctorShiftRecord[];
 	appointments?: readonly DoctorShiftAppointment[];
+	clinicTimezone?: string | null | undefined;
 }): ChairShiftConflict[] {
 	const shifts = params.shifts ?? [];
 	const conflicts: ChairShiftConflict[] = [];
@@ -64,7 +65,7 @@ export function detectChairShiftConflicts(params: {
 
 	for (const s of shifts) {
 		if (!s.chairId) continue;
-		const dateKey = `${s.chairId}::${shiftDateFromIso(s.shiftDateIso || s.plannedStartsAtIso)}`;
+		const dateKey = `${s.chairId}::${shiftDateFromIso(s.shiftDateIso || s.plannedStartsAtIso, params.clinicTimezone)}`;
 		const existing = chairGroups.get(dateKey) ?? [];
 		existing.push(s);
 		chairGroups.set(dateKey, existing);
@@ -136,12 +137,13 @@ export function detectChairShiftConflicts(params: {
  */
 export function detectDoctorShiftCollisions(
 	shifts: readonly DoctorShiftRecord[],
+	clinicTimezone?: string | null,
 ): DoctorShiftCollision[] {
 	const collisions: DoctorShiftCollision[] = [];
 	const doctorGroups = new Map<string, DoctorShiftRecord[]>();
 
 	for (const s of shifts) {
-		const docKey = `${s.doctorId}::${shiftDateFromIso(s.shiftDateIso || s.plannedStartsAtIso)}`;
+		const docKey = `${s.doctorId}::${shiftDateFromIso(s.shiftDateIso || s.plannedStartsAtIso, clinicTimezone)}`;
 		const existing = doctorGroups.get(docKey) ?? [];
 		existing.push(s);
 		doctorGroups.set(docKey, existing);

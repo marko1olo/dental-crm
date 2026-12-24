@@ -3,12 +3,27 @@
  * Unified Canvas rendering engine for clinical photo grids and documentation.
  */
 
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
+
+function resolvePhotoExportTimezone(clinicTimezone?: string | null): string {
+	const candidate = clinicTimezone?.trim();
+	return candidate && isValidIanaTimeZone(candidate)
+		? candidate
+		: DEFAULT_CLINIC_TIMEZONE;
+}
+
 export interface ProtocolGridExportPayload {
 	readonly clinicName: string;
 	readonly patientName: string;
 	readonly patientCardNumber: string;
 	readonly doctorName: string;
 	readonly presetTitle: string;
+	readonly clinicTimezone?: string | null | undefined;
 	readonly slots: readonly {
 		readonly title: string;
 		readonly label: string;
@@ -42,7 +57,8 @@ export function drawGridHeader(
 	ctx.fillStyle = '#94a3b8';
 	ctx.font = '13px sans-serif';
 	ctx.fillText(`Карта: ${payload.patientCardNumber} • Врач: ${payload.doctorName}`, width - padding, 66);
-	ctx.fillText(`Дата: ${new Date().toLocaleDateString('ru-RU')}`, width - padding, 90);
+	const resolvedTz = resolvePhotoExportTimezone(payload.clinicTimezone);
+	ctx.fillText(`Дата: ${formatInClinicTz(new Date(), resolvedTz, 'DD.MM.YYYY')}`, width - padding, 90);
 	ctx.textAlign = 'left';
 }
 
@@ -105,8 +121,9 @@ export function drawGridWatermark(
 	ctx.fillRect(0, height - footerHeight, width, footerHeight);
 	ctx.fillStyle = '#64748b';
 	ctx.font = '12px sans-serif';
+	const resolvedTz = resolvePhotoExportTimezone(payload.clinicTimezone);
 	ctx.fillText(
-		`Медицинская тайна • ${payload.clinicName} • Пациент: ${payload.patientName} (${payload.patientCardNumber}) • Врач: ${payload.doctorName} • ${new Date().toLocaleDateString('ru-RU')}`,
+		`Медицинская тайна • ${payload.clinicName} • Пациент: ${payload.patientName} (${payload.patientCardNumber}) • Врач: ${payload.doctorName} • ${formatInClinicTz(new Date(), resolvedTz, 'DD.MM.YYYY')}`,
 		padding,
 		height - 16,
 	);
@@ -146,7 +163,8 @@ export async function exportProtocolGridAsPng(payload: ProtocolGridExportPayload
 	drawGridWatermark(ctx, payload, canvas.width, canvas.height, footerHeight, padding);
 
 	const dataUrl = canvas.toDataURL('image/png');
-	const filename = `PhotoCollage_${payload.patientName.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.png`;
+	const todayYmd = getClinicTodayYmd(resolvePhotoExportTimezone(payload.clinicTimezone));
+	const filename = `PhotoCollage_${payload.patientName.replace(/\s+/g, '_')}_${todayYmd}.png`;
 	const link = document.createElement('a');
 	link.download = filename;
 	link.href = dataUrl;
