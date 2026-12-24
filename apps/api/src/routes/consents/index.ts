@@ -285,8 +285,8 @@ export async function register(app: FastifyInstance) {
 			const consentKind: ConsentKind = parsedKind.success ? parsedKind.data : "informed_consent";
 			const visitId = (payload.vid || payload.visitId) ? String(payload.vid || payload.visitId) : null;
 
-			let patientName = "Пациент";
-			let clinicName = "Стоматологическая клиника";
+			let patientName = "";
+			let clinicName = "";
 
 			try {
 				if (orgId) {

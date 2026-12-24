@@ -173,7 +173,7 @@ export function sampleImplantSiteBoneQuality(
 	const { vol, entry, apex, radiusMm } = params;
 	const config = boneSamplingConfigSchema.parse(params.config ?? {});
 	const implantId = params.implantId ?? "IMP-PLAN-01";
-	const toothNumber = params.toothNumber ?? 36;
+	const toothNumber = params.toothNumber ?? null;
 
 	const dir: Vec3 = [
 		apex[0] - entry[0],

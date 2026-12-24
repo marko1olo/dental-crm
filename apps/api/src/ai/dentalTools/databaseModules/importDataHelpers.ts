@@ -3,10 +3,32 @@
  * Мандаты: 8b (<= 120 строк), 8n (соло-врач), 8x (живой клинический язык).
  */
 
+import { kopecksToRubles, parseStrictRublesToKopecks } from "@dental/shared";
 import { patients, serviceCatalogItems } from "../../../db/schema.js";
-import { rubToKopecks, type ToolDbClient } from "./dbTypes.js";
+import type { ToolDbClient } from "./dbTypes.js";
 
-type DbClient = ToolDbClient;
+const TRAILING_RUB_CURRENCY_RE = /\s*(?:₽|руб\.?|р\.?)$/i;
+
+function parsePricelistRowPriceKopecks(rawValue: unknown): number | null {
+	if (rawValue === undefined || rawValue === null) return null;
+	if (typeof rawValue === "number") {
+		const kopecks = parseStrictRublesToKopecks(rawValue);
+		return kopecks !== null && kopecks >= 0 ? kopecks : null;
+	}
+	if (typeof rawValue !== "string") return null;
+	const stripped = rawValue.trim().replace(TRAILING_RUB_CURRENCY_RE, "").trim();
+	if (stripped.length === 0) return null;
+	const kopecks = parseStrictRublesToKopecks(stripped);
+	return kopecks !== null && kopecks >= 0 ? kopecks : null;
+}
+
+export interface ImportInsertDbLike {
+	insert: (table: unknown) => {
+		values: (rows: unknown) => Promise<unknown>;
+	};
+}
+
+type DbClient = ToolDbClient | ImportInsertDbLike;
 
 export async function importPricelistRows(activeDb: DbClient, orgId: string, records: Array<Record<string, unknown>>, dryRun: boolean) {
 	let importedCount = 0;
@@ -25,9 +47,8 @@ export async function importPricelistRows(activeDb: DbClient, orgId: string, rec
 		if (!row) continue;
 		const code = String(row.code ?? row.код ?? row.код_услуги ?? row.артикул ?? `SERV-${rIdx + 1}`).trim();
 		const title = String(row.title ?? row.наименование ?? row.название ?? row.услуга ?? row.процедура ?? "").trim();
-		const rawPrice = String(row.price ?? row.цена ?? row.стоимость ?? row.price_rub ?? row.руб ?? "0").replace(/[^\d.,]/g, "").replace(",", ".");
-		const priceNum = Number.parseFloat(rawPrice) || 0;
-		const priceKopecks = rubToKopecks(priceNum);
+		const rawPriceInput = row.price ?? row.цена ?? row.стоимость ?? row.price_rub ?? row.руб;
+		const parsedPriceKopecks = parsePricelistRowPriceKopecks(rawPriceInput);
 		const categoryStr = String(row.category ?? row.категория ?? row.раздел ?? "therapy").toLowerCase();
 
 		let validCategory: "therapy" | "surgery" | "prosthetics" | "orthodontics" | "hygiene" | "consultation" | "other" = "therapy";
@@ -42,6 +63,17 @@ export async function importPricelistRows(activeDb: DbClient, orgId: string, rec
 			errors.push(`Строка ${rIdx + 1}: пропущена (отсутствует название услуги).`);
 			continue;
 		}
+
+		if (parsedPriceKopecks === null) {
+			skippedCount++;
+			errors.push(
+				`Строка ${rIdx + 1} ('${title}'): пропущена (некорректная цена «${String(rawPriceInput ?? "")}»).`,
+			);
+			continue;
+		}
+
+		const priceKopecks = parsedPriceKopecks;
+		const priceNum = kopecksToRubles(priceKopecks);
 
 		validItems.push({
 			rowIndex: rIdx,

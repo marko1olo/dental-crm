@@ -606,8 +606,8 @@ export function getToothStatusForm043Code(tooth?: ToothState): string {
  */
 export function formatOdontogramForm043A4Protocol(
 	odontogram: OdontogramState,
-	patientName = "Не указан",
-	doctorName = "Не указан",
+	patientName = "",
+	doctorName = "",
 ): string {
 	const stats = calculateOdontogramStats(odontogram);
 

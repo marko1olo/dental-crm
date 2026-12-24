@@ -389,7 +389,7 @@ export async function autoBindUnassignedStudies(
 					{
 						id: study.id,
 						kind: study.kind,
-						title: study.title || `Исследование DICOM: ${study.dicomPatientName || "Пациент"}`,
+						title: study.title || (study.dicomPatientName ? `Исследование DICOM: ${study.dicomPatientName}` : "Исследование DICOM"),
 					},
 					null,
 					tx,

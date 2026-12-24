@@ -384,7 +384,7 @@ export async function dispatchGapFillerWave(params: {
 			nextWaveNumber,
 			nextWaveAt,
 			createdClaims,
-			clinicName: clinicRow?.name || orgRow?.name || "Клиника",
+			clinicName: clinicRow?.name?.trim() || orgRow?.name?.trim() || "",
 			doctorName: doctorRows[0]?.fullName ?? null,
 			timeZone: tz,
 		};

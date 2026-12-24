@@ -1,4 +1,4 @@
-import { formatDateKeyInTimeZone, shiftCalendarDay } from "@dental/shared";
+import { formatDateKeyInTimeZone, parseStrictInteger, shiftCalendarDay } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { TenantDb } from "../../db/rls.js";
 import { clinicSettingsV2 } from "../../db/schema.js";
@@ -301,8 +301,7 @@ export function toExactIntKopecks(value: unknown): number {
 		return Number(value);
 	}
 	if (typeof value === "string" && value.trim().length > 0) {
-		const parsed = Number.parseInt(value.trim(), 10);
-		return Number.isFinite(parsed) ? parsed : 0;
+		return parseStrictInteger(value, 10) ?? 0;
 	}
 	return 0;
 }

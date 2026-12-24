@@ -1,4 +1,5 @@
 import type { SchemaCompatibilityResult } from "./schemas.js";
+import { parseStrictInteger } from "../../money.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 2. Schema & Protocol Version Negotiation Engine (Layer 1)
@@ -32,10 +33,13 @@ export function normalizeSchemaVersion(version: number | string): number {
 export function parseMeshSemver(versionStr: string): [number, number, number] {
 	if (!versionStr || typeof versionStr !== "string") return [0, 0, 0];
 	const parts = versionStr.replace(/^[^\d]*/, "").split(".");
-	const major = Number.parseInt(parts[0] || "0", 10) || 0;
-	const minor = Number.parseInt(parts[1] || "0", 10) || 0;
-	const patch = Number.parseInt(parts[2] || "0", 10) || 0;
-	return [major, minor, patch];
+	const parsePart = (segment: string | undefined): number => {
+		const numericHead = (segment ?? "").split("-")[0]?.trim() ?? "";
+		if (numericHead.length === 0) return 0;
+		const parsed = parseStrictInteger(numericHead, 10);
+		return parsed !== null && parsed >= 0 ? parsed : 0;
+	};
+	return [parsePart(parts[0]), parsePart(parts[1]), parsePart(parts[2])];
 }
 
 /**

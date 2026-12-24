@@ -40,6 +40,7 @@ import {
 import {
 	getAnatomicalRootCanalCount,
 	isMultiRootedTooth,
+	parseValidFdiToothNumber,
 } from "../toothCanalsBilling/toothCanalAnatomyMap.js";
 import type {
 	AnatomicalCanalCount,
@@ -85,7 +86,12 @@ export interface EndoTreatmentBillingOptions {
 export function calculateEndoBillingAndMaterialsEstimate(
 	options: EndoTreatmentBillingOptions,
 ): EndoTreatmentBillingEstimateResult {
-	const toothNumber = Number(options.toothNumber) || 11;
+	const toothNumber = parseValidFdiToothNumber(options.toothNumber);
+	if (toothNumber === null) {
+		throw new RangeError(
+			`Некорректный номер зуба FDI для расчёта эндодонтии: "${String(options.toothNumber ?? "")}". Допустимы 11–48 или 51–85.`,
+		);
+	}
 	const canals = options.canals && options.canals.length > 0 ? options.canals : [];
 
 	// Число анатомических каналов (1..4)
@@ -567,10 +573,12 @@ export function calculateEndodonticCompositeTreatment(
 export function calculateEndoTreatmentPriceKopecks(
 	options: EndoTreatmentPriceOptions,
 ): EndoTreatmentPriceCalculationResult {
-	const toothRaw = options.fdiNumber;
-	const fdi = typeof toothRaw === "string"
-		? parseInt(toothRaw.replace(/[^0-9]/g, ""), 10) || 11
-		: toothRaw;
+	const fdi = parseValidFdiToothNumber(options.fdiNumber);
+	if (fdi === null) {
+		throw new RangeError(
+			`Некорректный номер зуба FDI для расчёта стоимости эндодонтии: "${String(options.fdiNumber ?? "")}". Допустимы 11–48 или 51–85.`,
+		);
+	}
 
 	const canalCount = clampCanalCount(
 		typeof options.canalCount === "number" && options.canalCount >= 1 && options.canalCount <= 4

@@ -321,7 +321,7 @@ export async function register(app: FastifyInstance) {
 								frozenPdfSha256: frozen.frozenPdfSha256,
 								signerName:
 									document.signatureAttestation.recipientFullName ||
-									"Пациент",
+									"",
 								signerRole: "patient",
 								legalSignatureClass: resolveLegalSignatureClass(
 									document.legalSignatureClass,

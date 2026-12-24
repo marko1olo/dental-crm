@@ -9,7 +9,12 @@
  */
 
 import { z } from "zod";
-import { kopecksToRubles, rublesToKopecks } from "../money.js";
+import {
+	kopecksToRubles,
+	parseStrictFiniteNumber,
+	parseStrictRublesToKopecks,
+	rublesToKopecks,
+} from "../money.js";
 
 export const INVOICE_STATUS_VALUES = [
 	"draft",
@@ -166,31 +171,32 @@ export function normalizeInvoiceStatus(
  * Resolves the canonical `totalAmountRub` from any DB row or API payload,
  * bridging legacy `totalRub` / `subtotalRub` fields without silent NaN/0 loss.
  */
+function parseOptionalStrictNumber(val: unknown, fieldName: string): number | null {
+	if (val === undefined || val === null) return null;
+	if (typeof val === "string" && val.trim().length === 0) return null;
+	const parsed = parseStrictFiniteNumber(val);
+	if (parsed === null) {
+		throw new RangeError(`Invalid numeric value for ${fieldName}: ${String(val)}`);
+	}
+	return parsed;
+}
+
 export function resolveInvoiceTotalAmountRub(input: {
 	totalAmountRub?: number | string | null | undefined;
 	totalRub?: number | string | null | undefined;
 	subtotalRub?: number | string | null | undefined;
 	discountRub?: number | string | null | undefined;
 }): number {
-	const parseNum = (val: unknown): number | null => {
-		if (typeof val === "number" && Number.isFinite(val)) return val;
-		if (typeof val === "string" && val.trim().length > 0) {
-			const parsed = Number(val);
-			if (Number.isFinite(parsed)) return parsed;
-		}
-		return null;
-	};
-
-	const canonical = parseNum(input.totalAmountRub);
-	const legacy = parseNum(input.totalRub);
+	const canonical = parseOptionalStrictNumber(input.totalAmountRub, "totalAmountRub");
+	const legacy = parseOptionalStrictNumber(input.totalRub, "totalRub");
 
 	if (canonical !== null && canonical > 0) return canonical;
 	if (legacy !== null && legacy > 0) return legacy;
 	if (canonical !== null) return canonical;
 	if (legacy !== null) return legacy;
 
-	const subtotal = parseNum(input.subtotalRub) ?? 0;
-	const discount = parseNum(input.discountRub) ?? 0;
+	const subtotal = parseOptionalStrictNumber(input.subtotalRub, "subtotalRub") ?? 0;
+	const discount = parseOptionalStrictNumber(input.discountRub, "discountRub") ?? 0;
 	return Math.max(0, subtotal - discount);
 }
 
@@ -201,30 +207,53 @@ export function normalizeInvoiceItem(
 	raw: Record<string, unknown>,
 	fallbackIndex = 0,
 ): InvoiceItem {
-	const rawQuantity = Number(raw.quantity ?? 1);
-	const quantity = Number.isFinite(rawQuantity) && rawQuantity > 0 ? rawQuantity : 1;
-	const rawUnitPrice = Number(raw.unitPriceRub ?? raw.priceRub ?? raw.totalRub ?? 0);
-	const unitPriceKopecks = rublesToKopecks(
-		Number.isFinite(rawUnitPrice) ? Math.max(0, rawUnitPrice) : 0,
-	);
+	const parsedQuantity = parseOptionalStrictNumber(raw.quantity, "quantity");
+	const quantity = parsedQuantity !== null && parsedQuantity > 0 ? parsedQuantity : 1;
+
+	const rawUnitPriceVal = raw.unitPriceRub ?? raw.priceRub ?? raw.totalRub;
+	const parsedUnitPriceKop =
+		rawUnitPriceVal === undefined ||
+		rawUnitPriceVal === null ||
+		(typeof rawUnitPriceVal === "string" && rawUnitPriceVal.trim().length === 0)
+			? 0
+			: parseStrictRublesToKopecks(rawUnitPriceVal);
+	if (parsedUnitPriceKop === null) {
+		throw new RangeError(`Invalid unitPriceRub in invoice item: ${String(rawUnitPriceVal)}`);
+	}
+	const unitPriceKopecks = Math.max(0, parsedUnitPriceKop);
 	const unitPriceRub = kopecksToRubles(unitPriceKopecks);
 
-	const rawDiscount = Number(raw.discountRub ?? 0);
-	const discountKopecks = rublesToKopecks(
-		Number.isFinite(rawDiscount) ? Math.max(0, rawDiscount) : 0,
-	);
+	const rawDiscountVal = raw.discountRub;
+	const parsedDiscountKop =
+		rawDiscountVal === undefined ||
+		rawDiscountVal === null ||
+		(typeof rawDiscountVal === "string" && rawDiscountVal.trim().length === 0)
+			? 0
+			: parseStrictRublesToKopecks(rawDiscountVal);
+	if (parsedDiscountKop === null) {
+		throw new RangeError(`Invalid discountRub in invoice item: ${String(rawDiscountVal)}`);
+	}
+	const discountKopecks = Math.max(0, parsedDiscountKop);
 	const discountRub = kopecksToRubles(discountKopecks);
 
-	const discountPercent = Math.max(
-		0,
-		Math.min(100, Number(raw.discountPercent ?? 0) || 0),
-	);
+	const parsedDiscountPct = parseOptionalStrictNumber(raw.discountPercent, "discountPercent");
+	const discountPercent = Math.max(0, Math.min(100, parsedDiscountPct ?? 0));
 
 	const explicitTotal = raw.totalAmountRub ?? raw.totalRub;
-	const totalKopecks =
-		explicitTotal !== undefined && explicitTotal !== null && Number.isFinite(Number(explicitTotal))
-			? Math.max(0, rublesToKopecks(Number(explicitTotal)))
-			: Math.max(0, Math.round(quantity * unitPriceKopecks) - discountKopecks);
+	let totalKopecks: number;
+	if (
+		explicitTotal !== undefined &&
+		explicitTotal !== null &&
+		!(typeof explicitTotal === "string" && explicitTotal.trim().length === 0)
+	) {
+		const parsedTotalKop = parseStrictRublesToKopecks(explicitTotal);
+		if (parsedTotalKop === null) {
+			throw new RangeError(`Invalid totalAmountRub in invoice item: ${String(explicitTotal)}`);
+		}
+		totalKopecks = Math.max(0, parsedTotalKop);
+	} else {
+		totalKopecks = Math.max(0, Math.round(quantity * unitPriceKopecks) - discountKopecks);
+	}
 	const totalRub = kopecksToRubles(totalKopecks);
 	const name = String(
 		raw.name ?? raw.serviceName ?? raw.title ?? "Стоматологическая услуга",

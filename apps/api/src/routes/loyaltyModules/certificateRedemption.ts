@@ -390,7 +390,7 @@ export async function executeRedeemGiftCertificate(
 					invoiceId: invoiceId || null,
 					kkmDocNumber: `CERT-${Date.now()}`,
 					reasonText: `Зачёт аванса (сертификат №${cert.serialNumber}): оплата стоматологических услуг`,
-					operatorName: "Администратор",
+					operatorName: "",
 					metadata: {
 						tenderType: "certificate",
 						isAdvanceOffset: true,

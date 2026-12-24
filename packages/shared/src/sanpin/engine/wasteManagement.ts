@@ -5,6 +5,8 @@
  * ============================================================================
  */
 
+import { parseStrictFiniteNumber } from "../../money.js";
+
 export type MedicalWasteClassCode = "class_A" | "class_B" | "class_C" | "class_D";
 
 export interface StatutoryWasteNormDefinition {
@@ -70,8 +72,13 @@ export function calculateWasteNetWeight(grossWeightKg: number, tareWeightKg = 0.
 	readonly netWeightKg: number;
 	readonly formattedNetKg: string;
 } {
-	const gross = Math.max(0, Number(grossWeightKg) || 0);
-	const tare = Math.max(0, Number(tareWeightKg) || 0);
+	const parsedGross = parseStrictFiniteNumber(grossWeightKg);
+	const parsedTare = parseStrictFiniteNumber(tareWeightKg);
+	if (parsedGross === null || parsedTare === null) {
+		throw new RangeError("Medical waste gross and tare weights must be finite numbers");
+	}
+	const gross = Math.max(0, parsedGross);
+	const tare = Math.max(0, parsedTare);
 	const net = Math.max(0, Math.round((gross - tare) * 1000) / 1000);
 
 	return {

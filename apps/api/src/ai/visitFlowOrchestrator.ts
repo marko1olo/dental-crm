@@ -117,7 +117,7 @@ function extractRecommendationsPayload(
 		procedureName,
 		toothOrArea: "Полость рта",
 		performedAt: new Date().toISOString(),
-		doctorFullName: request.doctorFullName || "Врач клиники",
+		doctorFullName: request.doctorFullName?.trim() || "",
 		allowedAfter: ["Через 2 часа после окончания действия анестезии"],
 		temporaryRestrictions: [
 			"Ограничить физические нагрузки",

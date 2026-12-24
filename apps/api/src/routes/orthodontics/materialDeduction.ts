@@ -1,6 +1,6 @@
 import { and, eq, ilike, or } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
-import { formatKopecksToRubles, rublesToKopecks, toExactKopecks } from "@dental/shared";
+import { formatKopecksToRubles, parseStrictFiniteNumber, rublesToKopecks, toExactKopecks } from "@dental/shared";
 import { withSavepoint, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import { inventoryItems } from "../../db/schema.js";
 import { fefoStockService } from "../../services/inventory/fefoStockService.js";
@@ -112,8 +112,8 @@ export async function deductOrthoMaterialSafely(params: DeductOrthoMaterialParam
 			}
 			if (!targetItem) return { success: false, isOverdraft: false, deductedQty: 0 };
 
-			const currentStock = Number(targetItem.stockQuantity ?? targetItem.currentQty ?? 0);
-			const baseStock = Number.isFinite(currentStock) ? currentStock : 0;
+			const baseStock =
+				parseStrictFiniteNumber(targetItem.stockQuantity ?? targetItem.currentQty) ?? 0;
 			const newStock = Number((baseStock - quantity).toFixed(4));
 
 			const fefoRes = await fefoStockService.deductFefo(tx, {

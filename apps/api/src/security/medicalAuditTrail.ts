@@ -172,7 +172,7 @@ export async function recordMedicalRecordAccessAudit(
 					entityType: "patient_diagnosis",
 					entityId: input.patientId ?? "unknown",
 					action: eventAction,
-					reason: `Доступ к медицинской тайне (152-ФЗ): диагноз «${diagnosisText}», пациент ${input.patientId ?? "не указан"}, сотрудник: ${resolvedActorLogin ?? input.actorUserId ?? "неизвестно"} (${input.actorRole ?? "роль не указана"})`,
+					reason: `Доступ к медицинской тайне (152-ФЗ): диагноз «${diagnosisText}», пациент ${input.patientId ?? "—"}, сотрудник: ${resolvedActorLogin ?? input.actorUserId ?? "неизвестно"} (${input.actorRole ?? "роль не указана"})`,
 				});
 
 				await spTx.insert(clinicalAuditLogs).values({

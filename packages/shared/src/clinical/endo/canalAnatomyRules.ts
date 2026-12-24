@@ -798,14 +798,41 @@ export function getAnatomicalRootCanalCount(
 	return 1;
 }
 
+/**
+ * Строгий парсер номера зуба FDI (11–48 или 51–85).
+ * Допускает форматы `16`, `"16"`, `"1.6"`, `"#16"`.
+ * Для пустых строк, мусора и номеров вне FDI возвращает `null` (никогда не подставляет зуб 11 или 16).
+ */
+export function parseValidFdiToothNumber(
+	fdiNumber: number | string | null | undefined,
+): number | null {
+	if (fdiNumber === null || fdiNumber === undefined) return null;
+	if (typeof fdiNumber === "number") {
+		return Number.isInteger(fdiNumber) && isValidFdiToothNumber(fdiNumber)
+			? fdiNumber
+			: null;
+	}
+	const trimmed = fdiNumber.trim();
+	if (trimmed.length === 0) return null;
+	const cleaned = trimmed.replace(/^[#№]+/, "").replace(/\./g, "").trim();
+	if (!/^\d{2}$/.test(cleaned)) return null;
+	const parsed = Number.parseInt(cleaned, 10);
+	return isValidFdiToothNumber(parsed) ? parsed : null;
+}
+
 export function getCanalCountForTooth(
 	fdiNumber: number | string,
 	clinicalCanalCount?: number,
-): AnatomicalCanalCount {
-	const parsedFdi =
-		typeof fdiNumber === "number"
-			? fdiNumber
-			: parseInt(String(fdiNumber || "").replace(/[^0-9]/g, ""), 10) || 11;
+): AnatomicalCanalCount | null {
+	if (
+		typeof clinicalCanalCount === "number" &&
+		Number.isFinite(clinicalCanalCount) &&
+		clinicalCanalCount > 0
+	) {
+		return clampCanalCount(clinicalCanalCount);
+	}
+	const parsedFdi = parseValidFdiToothNumber(fdiNumber);
+	if (parsedFdi === null) return null;
 	return getAnatomicalRootCanalCount(parsedFdi, clinicalCanalCount);
 }
 

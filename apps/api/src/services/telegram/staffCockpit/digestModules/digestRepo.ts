@@ -127,7 +127,7 @@ export async function fetchDoctorMorningScheduleInTx(
 				resolvedZone,
 				input.onInvalidTimeZone,
 			),
-			patientName: r.patientFullName || "Пациент",
+			patientName: r.patientFullName?.trim() || "",
 			chairName: r.chairName || "Кабинет 1",
 			notes: [r.reason, r.comment].filter(Boolean).join(". "),
 			status: r.status,

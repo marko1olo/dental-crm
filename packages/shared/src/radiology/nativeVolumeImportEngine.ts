@@ -576,9 +576,9 @@ export function formatNativeVolumeA4Protocol(
 			: "КТ (Компьютерная томография)";
 	lines.push(`Модальность сканирования   : ${modLabel}`);
 
-	lines.push(`Пациент (ФИО)              : ${metadata.patientName ?? "Не указано"}`);
-	lines.push(`Идентификатор карты (ID)   : ${metadata.patientId ?? "Не указан"}`);
-	lines.push(`Идентификатор серии (UID)  : ${metadata.studyInstanceUID ?? "Не указан"}`);
+	lines.push(`Пациент (ФИО)              : ${metadata.patientName ?? "—"}`);
+	lines.push(`Идентификатор карты (ID)   : ${metadata.patientId ?? "—"}`);
+	lines.push(`Идентификатор серии (UID)  : ${metadata.studyInstanceUID ?? "—"}`);
 	lines.push("");
 
 	lines.push(

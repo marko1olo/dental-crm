@@ -181,7 +181,7 @@ export async function dispatchPostOpCareCheckIn(params: {
 		if (!pat || pat.status !== "active") return null;
 		return {
 			clinicId: clinic?.id ?? null,
-			clinicName: clinic?.name || org?.name || "Клиника",
+			clinicName: clinic?.name?.trim() || org?.name?.trim() || "",
 			patientFullName: pat.fullName,
 		};
 	});

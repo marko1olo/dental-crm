@@ -73,7 +73,7 @@ export function formatReconciliationProtocolA4(
 			const id = p.id.padEnd(14).slice(0, 14);
 			const rrn = (p.rrn || "-").padEnd(14).slice(0, 14);
 			const dt = format1CDate(p.date).padEnd(10);
-			const pat = (p.patientName || "Пациент").padEnd(19).slice(0, 19);
+			const pat = (p.patientName?.trim() || "—").padEnd(19).slice(0, 19);
 			const amt = formatRublesRu(p.amountKopecks).padStart(12);
 			lines.push(`${id} ${rrn} ${dt} ${pat} ${amt}`);
 		}

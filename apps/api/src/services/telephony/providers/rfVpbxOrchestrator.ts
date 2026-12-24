@@ -828,7 +828,7 @@ export async function dispatchRfVpbxClickToCallService(
 					callId: result.providerCallId,
 					phone: input.phone,
 					patientId: input.patientId ?? null,
-					patientName: input.patientName ?? "Пациент",
+					patientName: input.patientName?.trim() ?? "",
 					status: "dialing",
 					provider: input.provider,
 					timestamp: new Date().toISOString(),

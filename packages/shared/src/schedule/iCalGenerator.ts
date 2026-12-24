@@ -138,14 +138,14 @@ export function anonymizePatientForCalendar(
 	const words = clean.split(/\s+/).filter(Boolean);
 
 	if (words.length === 0) {
-		return includeCard && cardNumber ? `Пациент (карта № ${cardNumber.trim()})` : "Пациент";
+		return includeCard && cardNumber ? `Карта № ${cardNumber.trim()}` : "";
 	}
 
-	let label = "Пациент";
+	let label = "";
 	if (format === "surname_initials" && words.length >= 1) {
 		const surname = words[0];
 		if (!surname) {
-			return includeCard && cardNumber ? `Пациент (карта № ${cardNumber.trim()})` : "Пациент";
+			return includeCard && cardNumber ? `Карта № ${cardNumber.trim()}` : "";
 		}
 		const firstInitial = words[1] ? `${words[1].replace(/^[^a-zA-Zа-яА-ЯёЁ]/, "")[0]?.toUpperCase() || ""}.` : "";
 		const patronymicInitial = words[2] ? `${words[2].replace(/^[^a-zA-Zа-яА-ЯёЁ]/, "")[0]?.toUpperCase() || ""}.` : "";
@@ -280,7 +280,7 @@ export function generateDoctorIcsFeed(options: IcalCalendarOptionsInput): string
 		const end = formatIcalDateTime(apt.endsAt);
 		const patientLabel = anonymizePatient
 			? anonymizePatientName(apt.patientFullName, includeCardNumber ? apt.patientCardNumber : null)
-			: apt.patientFullName || "Пациент";
+			: (apt.patientFullName?.trim() || "");
 
 		const sanitizedReason = sanitizeClinicalReasonForCalendar(apt.reason);
 		const isEmergency = apt.isEmergency || sanitizedReason.toLowerCase().includes("острая боль") || sanitizedReason.toLowerCase().includes("cito");
@@ -294,7 +294,7 @@ export function generateDoctorIcsFeed(options: IcalCalendarOptionsInput): string
 		const statusText = STATUS_RU_LABELS[apt.status.toLowerCase()] || apt.status;
 
 		const descLines: string[] = [
-			`Пациент: ${patientLabel}`,
+			...(patientLabel ? [`Пациент: ${patientLabel}`] : []),
 			`Статус: ${statusText}`,
 		];
 

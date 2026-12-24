@@ -117,7 +117,7 @@ export async function fetchToothStateAndDiariesInTx(
 		matchedDiaryIds.push(d.diaryId);
 		const isVoided = d.visitStatus === "voided";
 		const prefix = isVoided ? "[АННУЛИРОВАННЫЙ ВИЗИТ] " : "";
-		const doctorName = d.doctorFullName?.trim() || "Врач клиники";
+		const doctorName = d.doctorFullName?.trim() || "";
 		const descParts: string[] = [];
 
 		if (d.diagnosisIcd10) {
@@ -186,7 +186,7 @@ export async function fetchToothStateAndDiariesInTx(
 					type: "diary_revision",
 					date: rev.revisedAt,
 					description: `Ревизия записи: ${rev.revisionReason || "Корректировка дневника"} (ранее: ${rev.previousTreatmentDescription || "не указано"})`,
-					authorId: rev.authorName?.trim() || "Администратор",
+					authorId: rev.authorName?.trim() || "",
 					visitId: matchingDiary?.visitId ?? null,
 					links: matchingDiary?.visitId ? { visitId: matchingDiary.visitId } : undefined,
 				});
@@ -229,7 +229,7 @@ export async function fetchToothStateAndDiariesInTx(
 					row.newState,
 					row.reason,
 				),
-				authorId: row.authorName?.trim() || "Не указан",
+				authorId: row.authorName?.trim() || "",
 				visitId: row.visitId ?? null,
 				links: row.visitId ? { visitId: row.visitId } : undefined,
 			});
@@ -246,7 +246,7 @@ export async function fetchToothStateAndDiariesInTx(
 			type: "state_change",
 			date: currentStateRow.updatedAt || new Date(),
 			description: `Текущий статус: ${currentStateRu}${endoDetail}${externalSuffix}`,
-			authorId: "Не указан",
+			authorId: "",
 		});
 	}
 

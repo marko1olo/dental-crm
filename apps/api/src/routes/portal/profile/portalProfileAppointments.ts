@@ -79,7 +79,7 @@ export async function fetchPatientAppointmentsAndDoctors(
 			const docSpecialties = Array.isArray(doc?.specialties) ? (doc.specialties as string[]) : null;
 			return {
 				...apt,
-				doctorName: doc?.fullName || "Лечащий врач",
+				doctorName: doc?.fullName?.trim() || "",
 				doctorSpecialtyRu: docSpecialties?.[0] || "Стоматолог",
 			};
 		});

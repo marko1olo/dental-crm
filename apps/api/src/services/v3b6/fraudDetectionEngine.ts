@@ -1,9 +1,10 @@
-import type {
-	ListFraudAuditAlertsQuery,
-	ResolveFraudAuditAlertBody,
-	RunFraudAuditScanBody,
-	V3B6AnomalyRuleCode,
-	V3B6AnomalySeverity,
+import {
+	parseStrictFiniteNumber,
+	type ListFraudAuditAlertsQuery,
+	type ResolveFraudAuditAlertBody,
+	type RunFraudAuditScanBody,
+	type V3B6AnomalyRuleCode,
+	type V3B6AnomalySeverity,
 } from "@dental/shared";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/rls.js";
@@ -20,8 +21,8 @@ function toSafeInt(val: unknown): number {
 	if (typeof val === "number") return Number.isFinite(val) ? Math.trunc(val) : 0;
 	if (typeof val === "bigint") return Number(val);
 	if (typeof val === "string" && val.trim().length > 0) {
-		const n = Number(val);
-		return Number.isFinite(n) ? Math.trunc(n) : 0;
+		const n = parseStrictFiniteNumber(val);
+		return n !== null ? Math.trunc(n) : 0;
 	}
 	return 0;
 }

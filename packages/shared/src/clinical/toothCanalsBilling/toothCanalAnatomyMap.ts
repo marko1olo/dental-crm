@@ -12,6 +12,7 @@ export {
 	getCanalCountForTooth,
 	getToothCanalsCount,
 	isMultiRootedTooth,
+	parseValidFdiToothNumber,
 } from "../endo/canalAnatomyRules.js";
 
 export type { AnatomicalCanalCount, ToothCanalConfig } from "./types.js";

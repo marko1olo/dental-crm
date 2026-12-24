@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { formatDiscountPercent } from "@dental/shared";
+import { formatDiscountPercent, parseStrictFiniteNumber } from "@dental/shared";
 import { and, asc, eq } from "drizzle-orm";
 import { withTenantWriteCtx } from "../../../db/rls.js";
 import { invoiceItems, patientInvoices } from "../../../db/schema/billing.js";
@@ -86,10 +86,13 @@ export async function executeGenerateInvoiceTransaction(params: {
 				const matchingCatalog = catalogRows.find(
 					(c) => c.code === it.code804n || c.id === it.suggested804nAnalogue?.serviceId,
 				);
-				const qty = Number.isFinite(Number(it.quantity)) && Number(it.quantity) > 0 ? Number(it.quantity) : 1;
-				const unitPriceKop = Number.isFinite(Number(it.effectiveUnitPriceKopecks)) ? Math.max(0, Math.round(Number(it.effectiveUnitPriceKopecks))) : 0;
+				const rawQty = parseStrictFiniteNumber(it.quantity);
+				const qty = rawQty !== null && rawQty > 0 ? rawQty : 1;
+				const rawUnitPriceKop = parseStrictFiniteNumber(it.effectiveUnitPriceKopecks);
+				const unitPriceKop = rawUnitPriceKop !== null ? Math.max(0, Math.round(rawUnitPriceKop)) : 0;
 				const grossKop = unitPriceKop * qty;
-				const discountKop = Number.isFinite(Number(it.effectiveDiscountKopecks)) ? Math.max(0, Math.round(Number(it.effectiveDiscountKopecks))) : 0;
+				const rawDiscountKop = parseStrictFiniteNumber(it.effectiveDiscountKopecks);
+				const discountKop = rawDiscountKop !== null ? Math.max(0, Math.round(rawDiscountKop)) : 0;
 				const safeGrossKop = Math.max(0, grossKop);
 				const safeDiscountKop = Math.min(safeGrossKop, discountKop);
 				const discountPercentStr = formatDiscountPercent(safeGrossKop, safeDiscountKop);

@@ -154,7 +154,7 @@ export async function fetchInboxMessages(
 	const messages: ChatMessageItem[] = [];
 
 	for (const ib of inbounds) {
-		const name = readInboundSenderName(ib.rawPayload, patient?.fullName || "Пациент");
+		const name = readInboundSenderName(ib.rawPayload, patient?.fullName?.trim() || "");
 
 		messages.push({
 			id: ib.id,

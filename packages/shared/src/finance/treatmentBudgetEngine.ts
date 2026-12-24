@@ -564,7 +564,7 @@ export function generateStatutoryEstimateA4Html(
 	const cardNumber = escapeXml(budget.patient.cardNumber || "—");
 	const patientPhone = escapeXml(budget.patient.phone || "—");
 
-	const doctorName = escapeXml(budget.attendingDoctor?.fullName || "Лечащий врач");
+	const doctorName = escapeXml(budget.attendingDoctor?.fullName?.trim() || "—");
 	const specialty = escapeXml(budget.attendingDoctor?.specialty || "Врач-стоматолог");
 
 	const subtotalRub = formatRubKopecks(budget.subtotalKopecks);

@@ -1,7 +1,7 @@
 import { type SQL, and, asc, eq, gt, gte, inArray, or, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
-import { SERVER_TIME_HEADER } from "@dental/shared";
+import { SERVER_TIME_HEADER, parseStrictInteger } from "@dental/shared";
 import { BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
 import { safeJsonStringify } from "../../../core/safeJson.js";
 import { type TenantDb, withTenantReadCtx } from "../../../db/rls.js";
@@ -380,7 +380,7 @@ export class SyncStreamTransport {
 				})
 				.from(syncChangeLog)
 				.where(eq(syncChangeLog.organizationId, organizationId));
-			const latestSeqId = Number.parseInt(maxSeqRow?.maxSeq ?? "0", 10) || 0;
+			const latestSeqId = parseStrictInteger(maxSeqRow?.maxSeq ?? "0", 10) ?? 0;
 
 			if (useChangeLogMode) {
 				const logWhere =

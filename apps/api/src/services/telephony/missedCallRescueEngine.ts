@@ -76,7 +76,7 @@ export async function processMissedCallRescue(
 				.where(eq(organizations.id, input.organizationId))
 				.limit(1);
 
-			let clinicName = orgRow?.name?.trim() || "Клиника";
+			let clinicName = orgRow?.name?.trim() || "";
 			const timezone =
 				(await clinicTimeZone(input.organizationId, tx)) || DEFAULT_CLINIC_TIME_ZONE;
 			if (input.clinicId) {

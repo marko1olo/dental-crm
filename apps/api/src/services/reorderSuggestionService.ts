@@ -13,6 +13,7 @@ import {
 	type ReorderItemInput,
 	type ReorderSuggestionsResponse,
 	computeReorderSuggestions,
+	parseStrictFiniteNumber,
 	resolveCostKopecks,
 } from "@dental/shared";
 import { and, eq, gte, sql } from "drizzle-orm";
@@ -106,7 +107,14 @@ export class ReorderSuggestionService {
 		const consumptionMap = new Map<string, number>();
 		for (const row of consumptionRows) {
 			if (row.itemId) {
-				consumptionMap.set(row.itemId, Number(row.totalConsumed) || 0);
+				const parsedConsumed =
+					row.totalConsumed === null || row.totalConsumed === undefined
+						? 0
+						: parseStrictFiniteNumber(row.totalConsumed);
+				if (parsedConsumed === null) {
+					throw new RangeError(`Invalid totalConsumed for item ${row.itemId}: ${String(row.totalConsumed)}`);
+				}
+				consumptionMap.set(row.itemId, parsedConsumed);
 			}
 		}
 

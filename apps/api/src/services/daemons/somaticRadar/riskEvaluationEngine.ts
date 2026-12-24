@@ -432,7 +432,7 @@ export function evaluatePatientSomaticRisk(
 			patientPhone: patient.phone ?? null,
 			patientAgeYears,
 			doctorId: appointment.doctorId ?? null,
-			doctorName: appointment.doctorName || "Лечащий врач",
+			doctorName: appointment.doctorName?.trim() || "",
 			appointmentStartsAt:
 				typeof appointment.startsAt === "string"
 					? appointment.startsAt
@@ -482,7 +482,7 @@ export function evaluatePatientSomaticRisk(
 			patientPhone: patient.phone ?? null,
 			patientAgeYears,
 			doctorId: appointment.doctorId ?? null,
-			doctorName: appointment.doctorName || "Лечащий врач",
+			doctorName: appointment.doctorName?.trim() || "",
 			appointmentStartsAt:
 				typeof appointment.startsAt === "string"
 					? appointment.startsAt
@@ -527,7 +527,7 @@ export function evaluatePatientSomaticRisk(
 			patientPhone: patient.phone ?? null,
 			patientAgeYears,
 			doctorId: appointment.doctorId ?? null,
-			doctorName: appointment.doctorName || "Лечащий врач",
+			doctorName: appointment.doctorName?.trim() || "",
 			appointmentStartsAt:
 				typeof appointment.startsAt === "string"
 					? appointment.startsAt
@@ -575,7 +575,7 @@ export function evaluatePatientSomaticRisk(
 			patientPhone: patient.phone ?? null,
 			patientAgeYears,
 			doctorId: appointment.doctorId ?? null,
-			doctorName: appointment.doctorName || "Лечащий врач",
+			doctorName: appointment.doctorName?.trim() || "",
 			appointmentStartsAt:
 				typeof appointment.startsAt === "string"
 					? appointment.startsAt
@@ -622,7 +622,7 @@ export function evaluatePatientSomaticRisk(
 			patientPhone: patient.phone ?? null,
 			patientAgeYears,
 			doctorId: appointment.doctorId ?? null,
-			doctorName: appointment.doctorName || "Лечащий врач",
+			doctorName: appointment.doctorName?.trim() || "",
 			appointmentStartsAt:
 				typeof appointment.startsAt === "string"
 					? appointment.startsAt
@@ -667,7 +667,7 @@ export function evaluatePatientSomaticRisk(
 			patientPhone: patient.phone ?? null,
 			patientAgeYears,
 			doctorId: appointment.doctorId ?? null,
-			doctorName: appointment.doctorName || "Лечащий врач",
+			doctorName: appointment.doctorName?.trim() || "",
 			appointmentStartsAt:
 				typeof appointment.startsAt === "string"
 					? appointment.startsAt
@@ -713,7 +713,7 @@ export function evaluatePatientSomaticRisk(
 			patientPhone: patient.phone ?? null,
 			patientAgeYears,
 			doctorId: appointment.doctorId ?? null,
-			doctorName: appointment.doctorName || "Лечащий врач",
+			doctorName: appointment.doctorName?.trim() || "",
 			appointmentStartsAt:
 				typeof appointment.startsAt === "string"
 					? appointment.startsAt

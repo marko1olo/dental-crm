@@ -115,7 +115,7 @@ export async function registerShiftRoutes(app: FastifyInstance): Promise<void> {
 				});
 			}
 
-			const doctorFullName = parsed.data.doctorFullName || "Лечащий врач";
+			const doctorFullName = parsed.data.doctorFullName?.trim() || "";
 			const shiftDateLabel =
 				parsed.data.shiftDateLabel ||
 				formatDateRu(

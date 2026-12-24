@@ -37,7 +37,7 @@ export function formatImplantPlanningReportA4(input: ImplantPlanningReportInput)
 	const doctorName = input.doctorName ?? "Врач-стоматолог хирург-имплантолог";
 	const clinicName = input.clinicName ?? "Стоматологический Центр DENTE";
 	const studyDate = input.studyDate ?? getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
-	const toothNumber = input.toothNumber ?? input.placement.toothNumber ?? 36;
+	const toothNumber = input.toothNumber ?? input.placement.toothNumber ?? null;
 	const implantModel = input.implantModel ?? input.placement.implantModel ?? "Dente BioImplant Ti Grade 4";
 
 	const { dimensions, placement, safetyCheck } = input;
@@ -67,7 +67,7 @@ export function formatImplantPlanningReportA4(input: ImplantPlanningReportInput)
 		"--------------------------------------------------------------------------------",
 		"2. СПЕЦИФИКАЦИЯ И ГЕОМЕТРИЯ ПЛАНИРУЕМОГО ИМПЛАНТАТА",
 		"--------------------------------------------------------------------------------",
-		`Анатомическая позиция (зуб по FDI) : Зуб ${toothNumber}`,
+		`Анатомическая позиция (зуб по FDI) : ${toothNumber !== null ? `Зуб ${toothNumber}` : "Не указана"}`,
 		`Модель имплантата                  : ${implantModel}`,
 		`Общая длина тела (L)               : ${f1(dimensions.lengthMm)} мм`,
 		`Диаметр тела имплантата (D)        : ${f1(dimensions.diameterMm)} мм`,

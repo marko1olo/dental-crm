@@ -145,7 +145,7 @@ export async function handleSignTreatmentPlanPep(
 				),
 			);
 
-		const patientFullName = data.signerName || patientRow?.fullName || "Пациент";
+		const patientFullName = data.signerName?.trim() || patientRow?.fullName?.trim() || "";
 		const targetPhone = data.phone || patientRow?.phone || "";
 
 		// Юридическая чистота ПЭП 63-ФЗ: полный канонический снимок под блокировкой FOR UPDATE

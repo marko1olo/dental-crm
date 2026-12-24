@@ -95,7 +95,7 @@ export async function createInvoiceForApprovedPlan(
 			number: deterministicReplayNumber,
 			invoiceNumber: deterministicReplayNumber,
 			patientId,
-			patientName: patient?.fullName || "Пациент",
+			patientName: patient?.fullName?.trim() || "",
 			treatmentPlanId: planId,
 			visitId: existingInvoice.visitId,
 			totalAmountRub: kopecksToRubles(existingInvoice.totalPriceKopecks ?? 0n),
@@ -132,7 +132,7 @@ export async function createInvoiceForApprovedPlan(
 		.where(and(eq(patients.id, patientId), eq(patients.organizationId, organizationId)))
 		.limit(1);
 
-	const patientName = patient?.fullName || "Пациент";
+	const patientName = patient?.fullName?.trim() || "";
 	const invoiceNumber =
 		formatInvoiceNumber("invoice", patientId) ||
 		`СЧ-${now.getFullYear()}-${invoiceId.replace(/-/g, "").slice(0, 6).toUpperCase()}`;

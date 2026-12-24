@@ -202,21 +202,29 @@ export function parseTeethNumbers(
  */
 export function getPlanCloserRootScreen(plan: PendingTreatmentPlanSummary): CloserScreenResult {
 	const teethList = plan.teeth.length > 0 ? plan.teeth.join(", ") : null;
-	const doctorDisplayName = plan.doctorName || "Ваш лечащий врач";
+	const doctorDisplayName = plan.doctorName.trim();
 	const totalKopecks = plan.totalPriceKopecks ?? rubToKopecks(plan.totalPriceRub);
 	const totalFormatted = formatRub(kopecksToRubles(totalKopecks));
 	const isSolo = Boolean(plan.isSoloDoctor);
 
-	const introLine = teethList
-		? `У вас готов подробный план лечения от доктора <b>${doctorDisplayName}</b> (позиции <b>${teethList}</b>).`
-		: `У вас готов поэтапный план лечения от доктора <b>${doctorDisplayName}</b>.`;
+	const introLine = doctorDisplayName
+		? teethList
+			? `У вас готов подробный план лечения от доктора <b>${doctorDisplayName}</b> (позиции <b>${teethList}</b>).`
+			: `У вас готов поэтапный план лечения от доктора <b>${doctorDisplayName}</b>.`
+		: teethList
+			? `У вас готов подробный план лечения (позиции <b>${teethList}</b>).`
+			: "У вас готов поэтапный план лечения.";
 
 	const supportBullet = isSolo
 		? "• оставили прямую связь с клиникой и врачом по любым вопросам."
 		: "• оставили связь с куратором, который поможет с графиком и ответит на вопросы.";
 
+	const greetingLine = plan.patientName.trim()
+		? `Здравствуйте, <b>${plan.patientName.trim()}</b>!`
+		: "Здравствуйте!";
+
 	const text = [
-		`Здравствуйте, <b>${plan.patientName}</b>!`,
+		greetingLine,
 		"",
 		introLine,
 		"",
@@ -259,8 +267,8 @@ export function getPlanStagesScreen(plan: PendingTreatmentPlanSummary): CloserSc
 
 	const text = [
 		"📋 <b>Поэтапный план лечения под ключ</b>",
-		`Пациент: <b>${plan.patientName}</b>`,
-		`Врач: <b>${plan.doctorName}</b>`,
+		...(plan.patientName.trim() ? [`Пациент: <b>${plan.patientName.trim()}</b>`] : []),
+		...(plan.doctorName.trim() ? [`Врач: <b>${plan.doctorName.trim()}</b>`] : []),
 		...(teethList ? [`Позиции: <b>${teethList}</b>`] : []),
 		"",
 		...stagesLines,
@@ -520,7 +528,7 @@ export function getCuratorCallBookedScreen(plan: PendingTreatmentPlanSummary): C
 			? "📞 <b>Запрос на обратный звонок принят!</b>"
 			: "📞 <b>Звонок куратора заботы забронирован!</b>",
 		"",
-		`Пациент: <b>${plan.patientName}</b>`,
+		...(plan.patientName.trim() ? [`Пациент: <b>${plan.patientName.trim()}</b>`] : []),
 		`План лечения: <b>${planTitle}</b>`,
 		"",
 		isSolo

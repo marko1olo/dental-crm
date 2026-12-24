@@ -1,3 +1,4 @@
+import { parseStrictFiniteNumber } from "@dental/shared";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
 import { withTenantReadCtx } from "../../db/rls.js";
@@ -68,8 +69,7 @@ export function buildPlanFunnel(
 
 	for (const row of rows) {
 		const status = row.status ?? "";
-		const parsed = Number(row.count ?? 0);
-		const count = Number.isFinite(parsed) ? parsed : 0;
+		const count = parseStrictFiniteNumber(row.count) ?? 0;
 		const previous = known.get(status);
 		if (previous !== undefined) {
 			known.set(status, previous + count);

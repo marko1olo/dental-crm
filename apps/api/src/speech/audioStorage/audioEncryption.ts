@@ -247,5 +247,5 @@ export function speechIdentityDivergence(
 export function describeSpeechRecordingIdentity(
 	identity: SpeechRecordingIdentity,
 ): string {
-	return `прием ${identity.visitId ?? "не указан"}, пациент ${identity.patientId ?? "не указан"}, источник ${identity.source}, язык ${identity.language}`;
+	return `прием ${identity.visitId ?? "—"}, пациент ${identity.patientId ?? "—"}, источник ${identity.source}, язык ${identity.language}`;
 }

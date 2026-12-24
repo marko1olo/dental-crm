@@ -379,7 +379,7 @@ export function matchWaitlistRowsToSlot(
 		return {
 			entryId: row.entryId,
 			patientId: row.patientId,
-			patientName: row.patientName ?? row.storedName ?? "Без имени",
+			patientName: row.patientName ?? row.storedName ?? "",
 			phone: row.patientPhone ?? row.storedPhone ?? null,
 			priorityLevel: row.priorityLevel,
 			waitingDays,

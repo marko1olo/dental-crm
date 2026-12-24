@@ -299,7 +299,7 @@ export class WhatsAppBridge {
 		let proactiveCardCreated = false;
 		let hitlCardCreated = false;
 
-		const patientName = message.patientName || "Пациент";
+		const patientName = message.patientName?.trim() || "";
 		const patientPhone = message.fromPhone;
 		const patientId = message.patientId || `anon_${message.fromPhone}`;
 
@@ -307,7 +307,9 @@ export class WhatsAppBridge {
 			alertCard = {
 				id: `alert_emergency_${message.messageId}_${Date.now()}`,
 				urgency: "CRITICAL",
-				title: `🚨 ЭКСТРЕННО: ${patientName} (${patientPhone})`,
+				title: patientName
+					? `🚨 ЭКСТРЕННО: ${patientName} (${patientPhone})`
+					: `🚨 ЭКСТРЕННО: ${patientPhone}`,
 				subtitle: triageResult.clinicalSummary,
 				description: `Симптомы: ${triageResult.detectedSymptoms.join(", ")}. Сообщение: «${message.rawText}»`,
 				timestamp: new Date().toISOString(),

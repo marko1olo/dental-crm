@@ -1,6 +1,6 @@
 import { and, eq, gte, lte } from "drizzle-orm";
 import type { FastifyReply } from "fastify";
-import { areIntervalsOverlapping, clinicScheduleDefaultsSchema } from "@dental/shared";
+import { areIntervalsOverlapping, clinicScheduleDefaultsSchema, parseStrictInteger } from "@dental/shared";
 import { withTenantReadCtx } from "../db/rls.js";
 import { appointments, clinics, organizations } from "../db/schema.js";
 import { repairMojibakeText } from "../text/repairMojibake.js";
@@ -347,9 +347,8 @@ function localDatePartsInTimeZone(
 		hour12: false,
 	}).formatToParts(instant);
 	const read = (type: Intl.DateTimeFormatPart["type"]): number => {
-		const raw = parts.find((p) => p.type === type)?.value ?? "0";
-		const value = Number(raw);
-		return Number.isFinite(value) ? value : 0;
+		const raw = parts.find((p) => p.type === type)?.value;
+		return parseStrictInteger(raw, 10) ?? 0;
 	};
 	const hour = read("hour");
 	return {

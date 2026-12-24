@@ -229,8 +229,8 @@ export function calculateChairsideShiftEarnings(
 	const formulaExplanationRu = `${formattedGross} (Выручка) − ${formattedLab} (ЗТЛ) − ${formattedMaterials} (Материалы) = ${formattedNetBase} (База) × ${defaultCommission}% = ${formattedEarnedPayout}`;
 
 	return {
-		doctorId: targetDocId || "doc-current",
-		doctorName: input.doctorName || relevantAppointments[0]?.doctorFullName || "Врач клиники",
+		doctorId: targetDocId || "",
+		doctorName: input.doctorName || relevantAppointments[0]?.doctorFullName || "",
 		shiftDateIso: shiftDate,
 		shiftDateRu,
 		patientsCompletedCount,
@@ -261,7 +261,7 @@ export function calculateChairsideShiftEarnings(
  * Создает реалистичный демонстрационный набор смены врача (без клоунских данных) для автономного кресла.
  */
 export function createSampleChairsideShiftAppointments(
-	doctorId = "doc-1",
+	doctorId = "",
 	doctorFullName = "Д-р Смирнов Алексей Петрович",
 	shiftDateIso = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
 ): DoctorShiftAppointment[] {

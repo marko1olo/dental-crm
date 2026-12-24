@@ -190,7 +190,7 @@ export async function recordSanpinRadiationDose(
 			.from(schema.organizations)
 			.where(eq(schema.organizations.id, organizationId))
 			.limit(1);
-		const clinicLegalName = orgRow?.name?.trim() || "Клиника";
+		const clinicLegalName = orgRow?.name?.trim() || "";
 
 		const reportingYear = metadata.studyDate
 			? Number.parseInt(metadata.studyDate.slice(0, 4), 10) || new Date().getFullYear()
@@ -204,7 +204,7 @@ export async function recordSanpinRadiationDose(
 			(typeof adminProfile.medicalCardNumber === "string" && adminProfile.medicalCardNumber.trim()) ||
 			(typeof adminProfile.vatechPatId === "string" && adminProfile.vatechPatId.trim()) ||
 			metadata.patientChartNumber ||
-			"Не указан";
+			"—";
 
 		const gender = adminProfile.gender === "female" ? "female" : "male";
 

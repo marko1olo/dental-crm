@@ -235,8 +235,8 @@ export function processClinicalMaterialWriteoff(
  */
 export function formatClinicalMaterialWriteoffAct(
 	result: ClinicalMaterialWriteoffResult,
-	doctorName: string = "Не указан",
-	patientName: string = "Не указан",
+	doctorName: string = "—",
+	patientName: string = "—",
 ): string {
 	const headerSep = "=".repeat(78);
 	const lineSep = "-".repeat(78);

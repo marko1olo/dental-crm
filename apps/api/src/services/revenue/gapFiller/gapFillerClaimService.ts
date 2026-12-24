@@ -207,7 +207,7 @@ export async function loadGapOfferPreviewByShortCode(
 			.where(eq(organizations.id, orgId))
 			.limit(1);
 
-		const clinicName = clinicRow?.name || orgRow?.name || "Клиника";
+		const clinicName = clinicRow?.name?.trim() || orgRow?.name?.trim() || "";
 		if (!claim) {
 			return { status: "not_found" as const };
 		}
@@ -366,7 +366,7 @@ export async function claimWaitlistSlotOffer(params: {
 			.where(eq(organizations.id, orgId))
 			.limit(1);
 
-		const clinicName = clinicRow?.name || orgRow?.name || "Клиника";
+		const clinicName = clinicRow?.name?.trim() || orgRow?.name?.trim() || "";
 		if (!claim) {
 			return { kind: "not_found" as const };
 		}
@@ -457,7 +457,7 @@ export async function claimWaitlistSlotOffer(params: {
 				startDate: wonOffer.slotStartsAt,
 				endDate: wonOffer.slotEndsAt,
 				patientId: claim.patientId,
-				patientName: pat?.fullName ?? "Пациент",
+				patientName: pat?.fullName?.trim() ?? "",
 				patientPhone: pat?.phone ?? "+79000000000",
 				status: "confirmed",
 				comment: "Запись из листа ожидания по освободившемуся окну",

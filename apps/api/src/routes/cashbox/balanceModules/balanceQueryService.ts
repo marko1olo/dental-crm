@@ -7,6 +7,7 @@
 import {
 	kopecksToRubles,
 	parseKopecks,
+	parseStrictFiniteNumber,
 	sumKopecks,
 } from "@dental/shared";
 import { and, eq, inArray, or } from "drizzle-orm";
@@ -159,8 +160,7 @@ export async function getDetailedPatientBalance(
 		.limit(1);
 
 	if (bonusRow?.activePoints) {
-		const parsedPoints = Number(bonusRow.activePoints);
-		loyaltyBonusPoints = Number.isFinite(parsedPoints) ? parsedPoints : 0;
+		loyaltyBonusPoints = parseStrictFiniteNumber(bonusRow.activePoints) ?? 0;
 	}
 
 	const totalAvailableKopecks = personalAdvanceKopecks + availableFromFamilyKop;

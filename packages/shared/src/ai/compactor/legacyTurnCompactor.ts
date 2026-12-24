@@ -250,8 +250,11 @@ export function formatDoctorScreenContextPrompt(
 		lines.push(`• Активный раздел: ${ctx.viewLabel || ctx.view} (${ctx.view || ""})`);
 	}
 	if (ctx.patientName || ctx.patientId) {
+		const patientLabel = ctx.patientName?.trim() || "";
 		lines.push(
-			`• Активный пациент: ${ctx.patientName || "Не указан"} (ID: ${ctx.patientId || "null"})`,
+			patientLabel
+				? `• Активный пациент: ${patientLabel} (ID: ${ctx.patientId || "null"})`
+				: `• Активный пациент (ID: ${ctx.patientId || "null"})`,
 		);
 	}
 	if (ctx.allergies && ctx.allergies.length > 0) {

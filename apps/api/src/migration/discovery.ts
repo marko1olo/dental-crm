@@ -300,7 +300,7 @@ async function collectDetails(
 		if (format.id === "dicom") {
 			const metadata = await readDicomMetadata(filePath);
 			details.push(
-				`Пациент: ${metadata.patientName ?? "не указан"}${metadata.patientId ? ` (ид. ${metadata.patientId})` : ""}`,
+				`Пациент: ${metadata.patientName?.trim() || "—"}${metadata.patientId ? ` (ид. ${metadata.patientId})` : ""}`,
 			);
 			details.push(
 				`Модальность: ${metadata.modality ?? "не указана"}, дата: ${metadata.studyDate ?? "не указана"}`,

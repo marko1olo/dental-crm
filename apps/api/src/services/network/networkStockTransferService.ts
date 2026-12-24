@@ -1,6 +1,7 @@
-import type {
-	CreateStockTransferBody,
-	ReceiveStockTransferBody,
+import {
+	parseStrictFiniteNumber,
+	type CreateStockTransferBody,
+	type ReceiveStockTransferBody,
 } from "@dental/shared";
 import { and, asc, desc, eq, gt, inArray, or, sql } from "drizzle-orm";
 import { recordAuditEventInDb } from "../../db/auditQuery.js";
@@ -29,8 +30,7 @@ import {
 
 function parseQtyNum(raw: string | null | undefined): number {
 	if (!raw) return 0;
-	const parsed = Number.parseFloat(raw);
-	return Number.isFinite(parsed) ? parsed : 0;
+	return parseStrictFiniteNumber(raw) ?? 0;
 }
 
 function formatQty3(qty: number): string {

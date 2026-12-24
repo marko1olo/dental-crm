@@ -7,6 +7,7 @@ import {
 	convertInventoryUnit,
 	kopecksToNumericString,
 	normalizeInventoryUnit,
+	parseStrictFiniteNumber,
 	resolveCostKopecks,
 	toExactKopecks,
 } from "@dental/shared";
@@ -60,8 +61,8 @@ export async function executeFefoDeductionStep(
 		return { deduction: null, warnings: [], isOverdraft: false };
 	}
 
-	const currentStock = Number(inv.stockQuantity ?? inv.currentQty ?? 0);
-	const baseStock = Number.isFinite(currentStock) ? currentStock : 0;
+	const baseStock =
+		parseStrictFiniteNumber(inv.stockQuantity ?? inv.currentQty) ?? 0;
 	const newStock = Number((baseStock - convertedRequiredQty).toFixed(4));
 	const threshold = Number(inv.criticalThreshold ?? inv.minQty ?? 0);
 	const note = noteText(newStock, inv.unit ?? "шт");

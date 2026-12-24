@@ -93,7 +93,7 @@ export function generateMorningBriefing(input: {
 	const unansweredBudgets: MorningBriefingBudget[] = input.budgets
 		.filter((b) => b.status === "sent" || b.status === "proposed")
 		.map((b) => ({
-			budgetId: b.id, patientId: b.patientId, patientFullName: b.patientFullName ?? "Пациент",
+			budgetId: b.id, patientId: b.patientId, patientFullName: b.patientFullName ?? "",
 			title: b.title, status: b.status, totalKopecks: b.totalKopecks, totalRub: formatKopecksRu(b.totalKopecks),
 			pendingDays: calculateDaysBetween(b.createdAt, input.date), stageCount: b.stages ? b.stages.length : 0,
 		}))

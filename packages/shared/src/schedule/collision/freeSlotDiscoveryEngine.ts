@@ -1,4 +1,5 @@
 import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "../../time/clinicTime.js";
+import { parseStrictInteger } from "../../money.js";
 import type {
 	DoctorShiftSchedule,
 	FreeSlotInterval,
@@ -186,8 +187,13 @@ export function buildZonedIsoString(
 ): string {
 	const cleanDate = dateKey.slice(0, 10);
 	const [hStr = "00", mStr = "00"] = timeStr.slice(0, 5).split(":");
-	const h = Number(hStr) || 0;
-	const m = Number(mStr) || 0;
+	const parsedH = parseStrictInteger(hStr, 10);
+	const parsedM = parseStrictInteger(mStr, 10);
+	if (parsedH === null || parsedM === null || parsedH < 0 || parsedH > 24 || parsedM < 0 || parsedM > 59) {
+		throw new RangeError(`Invalid timeStr for buildZonedIsoString: "${timeStr}"`);
+	}
+	const h = parsedH;
+	const m = parsedM;
 	const padH = String(h).padStart(2, "0");
 	const padM = String(m).padStart(2, "0");
 

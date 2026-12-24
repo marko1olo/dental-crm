@@ -334,9 +334,10 @@ export class DicomCStoreScpServer {
 						? "PX"
 						: "IO";
 			const modality = modalityOverride?.trim() || inferredModality;
-			const patientNameDicom = (row.fullName || "Пациент")
+			const patientNameDicom = (row.fullName || "")
 				.trim()
 				.split(/\s+/)
+				.filter(Boolean)
 				.join("^");
 			const birthDigits = (row.birthDate || "19800101").replace(/\D/g, "").slice(0, 8);
 			const adminProfile = row.administrativeProfile;

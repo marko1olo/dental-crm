@@ -214,7 +214,7 @@ export async function runZtlLookAheadScan(options?: {
 				continue;
 			}
 
-			const patientFullName = appt.patientFullName || "Пациент";
+			const patientFullName = appt.patientFullName?.trim() || "";
 			const doctorName = appt.doctorFullName || "Врач-ортопед";
 
 			const hoursUntil = Math.max(

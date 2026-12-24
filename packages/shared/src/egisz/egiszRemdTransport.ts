@@ -443,7 +443,7 @@ export function createInitialSemdLifecycleRecord(params: {
 		performedBy: {
 			snils: params.doctorSnils,
 			userId: params.performedBy?.userId,
-			userName: params.performedBy?.userName || "Лечащий врач",
+			userName: params.performedBy?.userName?.trim() || "",
 			role: params.performedBy?.role || "DOCTOR",
 		},
 		notes: "Создан черновик документа СЭМД",

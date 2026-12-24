@@ -229,7 +229,7 @@ export async function setPatientArchiveStatusInDb(
 			await tx.insert(patientArchiveReasonsAndBlacklists).values({
 				organizationId: orgId,
 				patientId: patientId,
-				patientName: patientName || "Пациент",
+				patientName: patientName?.trim() || "",
 				archiveReason: "Внесен в черный список администратором",
 				isBookingBlocked: true,
 				isBlacklisted: true,

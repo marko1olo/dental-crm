@@ -277,7 +277,7 @@ export class TelegramReferralLoyaltyService {
 						priority: "high",
 						dueAt: new Date(),
 						title: `🚨 Служба заботы: Низкая оценка визита (${normalizedScore}/5)`,
-						body: `Пациент ${appt.patientName || "Без имени"} поставил оценку ${normalizedScore}/5 после визита к доктору ${appt.doctorName || "Врач"}. ` +
+						body: `${appt.patientName?.trim() ? `Пациент ${appt.patientName.trim()} поставил оценку` : "Получена оценка"} ${normalizedScore}/5 после визита к доктору ${appt.doctorName || "Врач"}. ` +
 							(input.comment ? `Комментарий пациента: "${input.comment}".` : "Комментарий не оставлен.") +
 							` Срочно связаться для разбора клинической или сервисной ситуации!`,
 						workflowCode: "nps_service_recovery",

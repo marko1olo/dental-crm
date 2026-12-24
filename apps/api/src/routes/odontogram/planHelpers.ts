@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, inArray } from "drizzle-orm";
-import { generateUuidV7, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { generateUuidV7, kopecksToRubles, parseStrictFiniteNumber, rublesToKopecks } from "@dental/shared";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
 	patients,
@@ -48,8 +48,7 @@ export async function ensurePatientInOrganization(
 }
 
 export function numeric(value: unknown): number {
-	const parsed = Number(value ?? 0);
-	return Number.isFinite(parsed) ? parsed : 0;
+	return parseStrictFiniteNumber(value) ?? 0;
 }
 
 export function splitStoredPriceId(value: string | null): { priceId: string; name: string } {

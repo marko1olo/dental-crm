@@ -67,7 +67,7 @@ export async function selectLabOrdersQuery(
 
 		return {
 			...r,
-			patientName: r.patientName || "Пациент",
+			patientName: r.patientName || "",
 			orderNumber: r.orderNumber || `ЗТЛ-${r.id.slice(0, 6).toUpperCase()}`,
 			laboratoryName: r.laboratoryName || null,
 			priceKopecks: finalPriceKopecks,

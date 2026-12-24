@@ -1,6 +1,7 @@
 import {
 	kopecksToRubles,
 	multiplyKopecksFractional,
+	parseStrictRublesToKopecks,
 	rublesToKopecks,
 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
@@ -62,8 +63,7 @@ function resolveInventoryUnitCostKopecks(inv: {
 	if (Number.isFinite(unitKopecks) && unitKopecks > 0) {
 		return unitKopecks;
 	}
-	const fallbackRub = Number(inv.pricePerUnit ?? 0);
-	return rublesToKopecks(Number.isFinite(fallbackRub) ? fallbackRub : 0);
+	return parseStrictRublesToKopecks(inv.pricePerUnit) ?? 0;
 }
 
 export async function getServiceBomFromDb(

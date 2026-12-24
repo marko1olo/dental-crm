@@ -230,7 +230,7 @@ export function registerPatientTimelineRoutes(app: FastifyInstance) {
 						: "Стоматолог";
 				return {
 					...apt,
-					doctorName: doc?.fullName || "Лечащий врач",
+					doctorName: doc?.fullName?.trim() || "",
 					doctorSpecialtyRu: firstSpecialty,
 				};
 			});

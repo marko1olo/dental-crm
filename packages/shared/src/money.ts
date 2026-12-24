@@ -236,6 +236,94 @@ export function parseKopecks(
 	return toExactKopecks(result);
 }
 
+const STRICT_WHITESPACE_RE = /[\s\u00a0\u202f]+/g;
+const STRICT_DECIMAL_RE = /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/;
+const STRICT_INT_10_RE = /^[+-]?\d+$/;
+const STRICT_HEX_RE = /^[0-9a-fA-F]+$/;
+
+function normalizeStrictNumericToken(raw: string): string {
+	return raw
+		.replace(STRICT_WHITESPACE_RE, "")
+		.replace(/\u2212/g, "-")
+		.replace(/,/g, ".");
+}
+
+/**
+ * Строгий парсер конечного числа (SSOT против `Number(...) || 0` и `parseFloat(...) || 0`).
+ * Понимает русские разрядные пробелы (`"15 000"`, `"15\u00A0000,50"`), запятую и типографский минус.
+ * Для пустых строк, мусора (`"abc"`, `"12px"`), `NaN` и `Infinity` возвращает `null` вместо тихого `0`.
+ */
+export function parseStrictFiniteNumber(value: unknown): number | null {
+	if (typeof value === "number") {
+		if (!Number.isFinite(value)) return null;
+		return Object.is(value, -0) ? 0 : value;
+	}
+	if (typeof value === "bigint") {
+		const num = Number(value);
+		return Number.isFinite(num) ? num : null;
+	}
+	if (typeof value !== "string") return null;
+	const normalized = normalizeStrictNumericToken(value);
+	if (normalized.length === 0 || !STRICT_DECIMAL_RE.test(normalized)) {
+		return null;
+	}
+	const parsed = Number(normalized);
+	if (!Number.isFinite(parsed)) return null;
+	return Object.is(parsed, -0) ? 0 : parsed;
+}
+
+/**
+ * Строгий парсер целого числа по основанию 10 (или 16 для hex-байтов).
+ * Возвращает `null` на пустых/некорректных строках вместо тихого `parseInt(...) || 0`.
+ */
+export function parseStrictInteger(value: unknown, radix: 10 | 16 = 10): number | null {
+	if (typeof value === "number") {
+		if (!Number.isFinite(value) || !Number.isInteger(value)) return null;
+		return Object.is(value, -0) ? 0 : value;
+	}
+	if (typeof value === "bigint") {
+		if (value > BigInt(Number.MAX_SAFE_INTEGER) || value < BigInt(Number.MIN_SAFE_INTEGER)) {
+			return null;
+		}
+		return Number(value);
+	}
+	if (typeof value !== "string") return null;
+	if (radix === 16) {
+		const cleaned = value.trim();
+		if (cleaned.length === 0 || !STRICT_HEX_RE.test(cleaned)) return null;
+		const parsed = Number.parseInt(cleaned, 16);
+		return Number.isSafeInteger(parsed) ? parsed : null;
+	}
+	const normalized = value.replace(STRICT_WHITESPACE_RE, "").replace(/\u2212/g, "-");
+	if (normalized.length === 0 || !STRICT_INT_10_RE.test(normalized)) return null;
+	const parsed = Number.parseInt(normalized, 10);
+	if (!Number.isSafeInteger(parsed)) return null;
+	return Object.is(parsed, -0) ? 0 : parsed;
+}
+
+/**
+ * Строгий парсер суммы в рублях в целые копейки без тихого `"" -> 0`.
+ * Понимает `"15 000"`, `"15\u00A0000,50"`, `15000.5`.
+ * Для `null`, `undefined`, пустой строки, `"abc"` или >2 знаков после запятой возвращает `null`.
+ */
+export function parseStrictRublesToKopecks(
+	value: unknown,
+): Kopecks | null {
+	if (value === null || value === undefined) return null;
+	if (typeof value === "number") {
+		if (!Number.isFinite(value)) return null;
+		return safeParseKopecks(value);
+	}
+	if (typeof value !== "string") return null;
+	let normalized = normalizeStrictNumericToken(value);
+	if (normalized.length === 0) return null;
+	if (normalized.startsWith("+")) {
+		normalized = normalized.slice(1);
+	}
+	if (normalized.length === 0) return null;
+	return safeParseKopecks(normalized);
+}
+
 /**
  * Безопасный парсинг копеек без исключений (возвращает null при некорректной строке).
  */

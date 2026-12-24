@@ -5,6 +5,7 @@
  */
 
 import { generateDeterministicOrSecureInteger } from "../../utils/idGenerators.js";
+import { parseStrictFiniteNumber } from "../../money.js";
 import {
 	GENERAL_CLEANING_PRESETS,
 	getCabinetReadinessPreset,
@@ -40,8 +41,13 @@ export function calculateLampOperatingHours(
 	readonly isCritical: boolean;
 	readonly warningMessage: string | null;
 } {
-	const curHours = Math.max(0, Number(currentOperatingHours) || 0);
-	const durationMin = Math.max(0, Number(sessionDurationMinutes) || 0);
+	const parsedHours = parseStrictFiniteNumber(currentOperatingHours);
+	const parsedDuration = parseStrictFiniteNumber(sessionDurationMinutes);
+	if (parsedHours === null || parsedDuration === null) {
+		throw new RangeError("Lamp operating hours and session duration must be finite numbers");
+	}
+	const curHours = Math.max(0, parsedHours);
+	const durationMin = Math.max(0, parsedDuration);
 	const sessionHours = Math.round((durationMin / 60) * 100) / 100;
 	const cumulativeHoursAfterSession = Math.round((curHours + sessionHours) * 100) / 100;
 
@@ -248,8 +254,13 @@ export function calculateDisinfectantSolutionMath(
 	readonly activeAgentVolumeLiters: number;
 	readonly formulaRu: string;
 } {
-	const conc = Math.max(0.001, Number(concentrateLiters) || 0);
-	const targetPct = Math.max(0.01, Number(targetConcentrationPercent) || 0.01);
+	const parsedConc = parseStrictFiniteNumber(concentrateLiters);
+	const parsedPct = parseStrictFiniteNumber(targetConcentrationPercent);
+	if (parsedConc === null || parsedPct === null) {
+		throw new RangeError("Disinfectant concentrate volume and target concentration must be finite numbers");
+	}
+	const conc = Math.max(0.001, parsedConc);
+	const targetPct = Math.max(0.01, parsedPct);
 
 	const solutionVolumeLiters = Math.round((conc / (targetPct / 100)) * 100) / 100;
 	const waterVolumeLiters = Math.round(Math.max(0, solutionVolumeLiters - conc) * 100) / 100;
@@ -272,8 +283,13 @@ export function calculateRequiredConcentrateForVolume(
 	readonly waterLiters: number;
 	readonly formulaRu: string;
 } {
-	const vol = Math.max(0.1, Number(desiredSolutionVolumeLiters) || 0);
-	const targetPct = Math.max(0.01, Number(targetConcentrationPercent) || 0.01);
+	const parsedVol = parseStrictFiniteNumber(desiredSolutionVolumeLiters);
+	const parsedPct = parseStrictFiniteNumber(targetConcentrationPercent);
+	if (parsedVol === null || parsedPct === null) {
+		throw new RangeError("Desired solution volume and target concentration must be finite numbers");
+	}
+	const vol = Math.max(0.1, parsedVol);
+	const targetPct = Math.max(0.01, parsedPct);
 
 	const concentrateLiters = Math.round((vol * (targetPct / 100)) * 1000) / 1000;
 	const concentrateMilliliters = Math.round(concentrateLiters * 1000);

@@ -1,3 +1,4 @@
+import { kopecksToRubles, parseStrictRublesToKopecks } from "../money.js";
 import { fuzzyMatchPhone, normalizePhoneDigits } from "./formatters.js";
 import type { PatientFinancialSummary } from "./types.js";
 import type {
@@ -50,8 +51,19 @@ export function calculatePatientFinancialStatus(
 		};
 	}
 
-	const balanceRub = Number(patient.balanceRub) || 0;
-	const insightDue = Number(insight?.balanceDueRub) || 0;
+	const parseOptionalRub = (raw: number | string | null | undefined, fieldName: string): number => {
+		if (raw === undefined || raw === null || (typeof raw === "string" && raw.trim().length === 0)) {
+			return 0;
+		}
+		const parsedKop = parseStrictRublesToKopecks(raw);
+		if (parsedKop === null) {
+			throw new RangeError(`Invalid RUB value for ${fieldName}: ${String(raw)}`);
+		}
+		return kopecksToRubles(parsedKop);
+	};
+
+	const balanceRub = parseOptionalRub(patient.balanceRub, "patient.balanceRub");
+	const insightDue = parseOptionalRub(insight?.balanceDueRub, "insight.balanceDueRub");
 	const debtRub = balanceRub < 0 ? Math.abs(balanceRub) : insightDue > 0 ? insightDue : 0;
 	const hasDebt = balanceRub < 0 || insightDue > 0;
 

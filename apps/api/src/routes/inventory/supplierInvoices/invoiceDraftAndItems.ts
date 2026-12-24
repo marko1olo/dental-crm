@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { kopecksToRubles, parseStrictFiniteNumber, rublesToKopecks } from "@dental/shared";
 import { defineTenantQuery } from "../../../core/routeFactories.js";
 import {
 	inventoryItems,
@@ -132,8 +132,8 @@ export const registerSupplierInvoiceQueries = (server: FastifyInstance): void =>
 							const doc = map.get(r.invoiceId);
 							if (doc) {
 								const qty = Math.abs(Number(r.quantity) || 1);
-								const rawUnitKop = Number(r.unitPriceKopecks);
-								const unitPriceKopecks = Number.isFinite(rawUnitKop) ? Math.trunc(rawUnitKop) : 0;
+								const rawUnitKop = parseStrictFiniteNumber(r.unitPriceKopecks);
+								const unitPriceKopecks = rawUnitKop !== null ? Math.trunc(rawUnitKop) : 0;
 								const lineTotal = Number(r.lineTotalKopecks) || Math.round(qty * unitPriceKopecks);
 
 								doc.items.push({

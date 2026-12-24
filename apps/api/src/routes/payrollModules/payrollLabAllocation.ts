@@ -226,7 +226,7 @@ export function buildPayrollServicesAndAllocateLabOrders(params: {
 		completedServices.push({
 			id: t.id,
 			dateIso: resolvedDateIso,
-			patientName: appt?.patientName || "Пациент",
+			patientName: appt?.patientName?.trim() || "",
 			medicalCardNumber: appt?.cardNumber || "К-0",
 			serviceNameRu: serviceTitle,
 			category: cat,
@@ -262,7 +262,7 @@ export function buildPayrollServicesAndAllocateLabOrders(params: {
 			appointmentId: linkedApptId ?? undefined,
 			visitId: visitId ?? undefined,
 			patientId: patientId ?? undefined,
-			patientName: appt?.patientName || "Пациент",
+			patientName: appt?.patientName?.trim() || "",
 			medicalCardNumber: appt?.cardNumber || "К-0",
 			serviceNameRu: serviceTitle,
 			serviceCode: t.code ?? undefined,

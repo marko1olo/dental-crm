@@ -776,7 +776,7 @@ export async function fetchDoctorPayrollDataset(params: {
 			builtServices.push({
 				id: `abonement_usage:${ab.usageId}`,
 				dateIso: formatDateIsoInTimeZone(ab.redeemedAt, clinicTimeZone),
-				patientName: ab.patientName || "Пациент",
+				patientName: ab.patientName?.trim() || "",
 				medicalCardNumber: ab.visitId ? `V-${ab.visitId.slice(0, 6)}` : "АБ",
 				serviceNameRu: `Абонемент: ${ab.abonementTitle || "Визит по пакету"}`,
 				category,

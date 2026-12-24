@@ -207,7 +207,7 @@ export function registerDayConfirmationDispatchRoutes(
 					const apptParsedHour = Number.parseInt(apptNowInTz, 10);
 					const apptCurrentHour = apptParsedHour === 24 ? 0 : apptParsedHour;
 					const apptIsQuietHours = apptCurrentHour >= 21 || apptCurrentHour < 8;
-					const patName = pat?.fullName || "Пациент";
+					const patName = pat?.fullName?.trim() || "";
 					const phone = pat?.phone?.trim() || null;
 					const telegram =
 						(appt.patientId ? telegramChatMap.get(appt.patientId) : null) ||
@@ -303,7 +303,7 @@ export function registerDayConfirmationDispatchRoutes(
 						channel: preferredChannel,
 						dedupeKey,
 						clinicId: apptClinic?.id ?? null,
-						clinicName: apptClinic?.name ?? "Клиника",
+						clinicName: apptClinic?.name?.trim() ?? "",
 						timeStr,
 						templateBody: template?.body ?? null,
 						recipientAddress,

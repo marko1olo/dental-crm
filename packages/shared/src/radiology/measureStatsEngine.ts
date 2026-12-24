@@ -371,7 +371,7 @@ function f2(num: number): string {
 export function formatMeasureStatsA4Report(
 	input: MeasureStatsReportInput,
 ): string {
-	const patientName = input.patientName || "Не указан";
+	const patientName = input.patientName?.trim() || "—";
 	const patientBirthDate = input.patientBirthDate || "Не указана";
 	const studyDate = input.studyDate || getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 	const doctorName = input.doctorName || "Врач-стоматолог / Рентгенолог";

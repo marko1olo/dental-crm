@@ -280,7 +280,7 @@ export function calculatePartialRefund(
 		// Doctor commission clawback calculation
 		const docPct = originalItem.commissionPct ?? input.defaultDoctorCommissionPct ?? 25;
 		const docId = originalItem.doctorUserId || "doc-universal";
-		const docName = originalItem.doctorName || "Лечащий врач";
+		const docName = originalItem.doctorName?.trim() || "";
 
 		// Pro-rate material cost deduction if any
 		let materialAdjKop = 0;

@@ -182,9 +182,10 @@ export function generateExocadDentalProjectXml(options: ExocadProjectOptions): s
 
 		const reconType = mapRestorationToExocadReconstructionType(tooth.restorationType);
 		const material = escapeXml(tooth.material || "zirconia");
-		const shade = escapeXml(tooth.shade || "A2");
+		const rawShade = tooth.shade?.trim() ?? "";
+		const shadeAttr = rawShade ? ` Shade="${escapeXml(rawShade)}"` : "";
 
-		xml += `    <Tooth Number="${tooth.toothFdi}" ReconstructionType="${reconType}" Material="${material}" Shade="${shade}"`;
+		xml += `    <Tooth Number="${tooth.toothFdi}" ReconstructionType="${reconType}" Material="${material}"${shadeAttr}`;
 		if (tooth.antagonistToothFdi) {
 			xml += ` AntagonistNumber="${tooth.antagonistToothFdi}"`;
 		}
@@ -230,7 +231,7 @@ export function generateExocadConstructionInfoJson(options: ExocadProjectOptions
 			toothNumber: t.toothFdi,
 			type: mapRestorationToExocadReconstructionType(t.restorationType),
 			material: t.material || "zirconia",
-			color: t.shade || "A2",
+			color: t.shade?.trim() || null,
 			marginLineCount: t.marginLinePoints?.length || 0,
 		})),
 	};

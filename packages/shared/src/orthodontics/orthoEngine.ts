@@ -385,7 +385,7 @@ export const ORTHODONTIC_QUICK_PRESETS: OrthodonticQuickPreset[] = [
 
 export function generateOrthodonticSoapNote(params: OrthodonticSoapParams): string {
 	const effectiveDate = params.dateStr || new Date().toLocaleDateString("ru-RU");
-	const patientName = params.patientName || "Пациент";
+	const patientName = params.patientName?.trim() || "";
 	const systemObj = BRACKET_SYSTEMS.find((b) => b.id === params.bracketSystem);
 	const materialObj = ARCHWIRE_MATERIALS.find((m) => m.id === params.archwireMaterial);
 	const elasticObj = ELASTIC_SCHEMES.find((e) => e.id === params.elasticScheme);

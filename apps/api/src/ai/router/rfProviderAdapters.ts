@@ -4,6 +4,7 @@
  */
 
 import crypto from "node:crypto";
+import { parseStrictInteger } from "@dental/shared";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import {
 	extractResponseErrorMessage,
@@ -275,14 +276,15 @@ function parseYandexResponse(
 		}
 	}
 
+	const parseUsageTokens = (val: unknown): number | null => {
+		const parsed = parseStrictInteger(val, 10);
+		return parsed !== null && parsed >= 0 ? parsed : null;
+	};
 	const usageRec = isPlainRecord(result.usage) ? result.usage : null;
-	const inputTokens = usageRec ? Number(usageRec.inputTextTokens ?? 0) || 0 : 0;
-	const completionTokens = usageRec
-		? Number(usageRec.completionTokens ?? 0) || 0
-		: 0;
+	const inputTokens = usageRec ? (parseUsageTokens(usageRec.inputTextTokens) ?? 0) : 0;
+	const completionTokens = usageRec ? (parseUsageTokens(usageRec.completionTokens) ?? 0) : 0;
 	const totalTokens = usageRec
-		? Number(usageRec.totalTokens ?? inputTokens + completionTokens) ||
-			inputTokens + completionTokens
+		? (parseUsageTokens(usageRec.totalTokens) ?? inputTokens + completionTokens)
 		: inputTokens + completionTokens;
 
 	return {
@@ -495,14 +497,15 @@ function normalizeGigaChatResponse(
 		}
 	}
 
+	const parseUsageTokens = (val: unknown): number | null => {
+		const parsed = parseStrictInteger(val, 10);
+		return parsed !== null && parsed >= 0 ? parsed : null;
+	};
 	const usageRec = isPlainRecord(payload.usage) ? payload.usage : null;
-	const promptTokens = usageRec ? Number(usageRec.prompt_tokens ?? 0) || 0 : 0;
-	const completionTokens = usageRec
-		? Number(usageRec.completion_tokens ?? 0) || 0
-		: 0;
+	const promptTokens = usageRec ? (parseUsageTokens(usageRec.prompt_tokens) ?? 0) : 0;
+	const completionTokens = usageRec ? (parseUsageTokens(usageRec.completion_tokens) ?? 0) : 0;
 	const totalTokens = usageRec
-		? Number(usageRec.total_tokens ?? promptTokens + completionTokens) ||
-			promptTokens + completionTokens
+		? (parseUsageTokens(usageRec.total_tokens) ?? promptTokens + completionTokens)
 		: promptTokens + completionTokens;
 
 	return {

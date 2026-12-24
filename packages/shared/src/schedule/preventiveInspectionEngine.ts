@@ -66,13 +66,13 @@ export interface FindPreventiveInspectionCandidatesParams {
 
 function extractPoliteFirstName(fullName?: string | null): string {
 	const raw = (fullName || "").trim();
-	if (!raw) return "Уважаемый пациент";
+	if (!raw) return "";
 	const parts = raw.split(/\s+/).filter(Boolean);
 	if (parts.length >= 2) {
 		// Return name + patronymic if 3 parts, or first name
-		return parts.length === 3 ? `${parts[1]} ${parts[2]}` : (parts[1] ?? parts[0] ?? "Пациент");
+		return parts.length === 3 ? `${parts[1]} ${parts[2]}` : (parts[1] ?? parts[0] ?? "");
 	}
-	return parts[0] || "Пациент";
+	return parts[0] ?? "";
 }
 
 /**
@@ -190,19 +190,20 @@ export function findPreventiveInspectionCandidates(
 			recommendedProcedureName = "Контроль стабильности прикуса и ретенции";
 		}
 
-		const patientName = patient.fullName || patient.name || "Пациент";
+		const patientName = (patient.fullName || patient.name || "").trim();
 		const patientPhone = patient.phone || null;
 		const politeName = extractPoliteFirstName(patientName);
 
 		const doctorId = lastAppt.doctorUserId || lastAppt.doctorId || null;
 		const doctorName = doctorId ? doctorsMap.get(doctorId) || null : null;
 
+		const greeting = politeName ? `Здравствуйте, ${politeName}!` : "Здравствуйте!";
 		const suggestedMessage =
 			category === "implant_warranty"
-				? `Здравствуйте, ${politeName}! В ${clinicName} подошёл срок контрольного осмотра по гарантии на имплантацию (прошло ${months} мес.). Осмотр необходим для подтверждения стабильности имплантата. Сможем подобрать удобное время?`
+				? `${greeting} В ${clinicName} подошёл срок контрольного осмотра по гарантии на имплантацию (прошло ${months} мес.). Осмотр необходим для подтверждения стабильности имплантата. Сможем подобрать удобное время?`
 				: category === "orthopedic_warranty"
-					? `Здравствуйте, ${politeName}! В ${clinicName} подошёл срок контрольного осмотра по гарантии на коронки и конструкции (прошло ${months} мес.). Сможем подобрать удобное время?`
-					: `Здравствуйте, ${politeName}! Прошло ${months} мес. с вашего последнего визита в ${clinicName}. Напоминаем о плановом профосмотре каждые 6 месяцев и профгигиене для здоровья зубов и дёсен. Сможем подобрать время?`;
+					? `${greeting} В ${clinicName} подошёл срок контрольного осмотра по гарантии на коронки и конструкции (прошло ${months} мес.). Сможем подобрать удобное время?`
+					: `${greeting} Прошло ${months} мес. с вашего последнего визита в ${clinicName}. Напоминаем о плановом профосмотре каждые 6 месяцев и профгигиене для здоровья зубов и дёсен. Сможем подобрать время?`;
 
 		candidates.push({
 			patientId: patient.id,

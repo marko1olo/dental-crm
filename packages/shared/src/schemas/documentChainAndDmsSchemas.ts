@@ -40,7 +40,7 @@ import { patientInsightSchema, patientSchema } from "../patients/index.js";
 import { appointmentSchema } from "../schedule/index.js";
 import { paymentSchema } from "../fiscal/index.js";
 import { invoiceSchema } from "../billing/invoiceContract.js";
-import { kopecksToRubles, nonNegativeMoneyRubSchema, rublesToKopecks } from "../money.js";
+import { kopecksToRubles, nonNegativeMoneyRubSchema, parseStrictFiniteNumber, rublesToKopecks } from "../money.js";
 import { calculateItemDmsSplit } from "../insurance/dmsFranchiseEngine.js";
 import type { MinimalLabOrderForSchedule } from "../lab/labScheduleIntegration.js";
 
@@ -1639,21 +1639,35 @@ export function calculateDmsCoverage(
 		const lineTotalKopecks = unitPriceKopecks * item.quantity;
 		totalBillKopecks += lineTotalKopecks;
 
+		const parseCoveragePct = (rawPct: unknown, fieldName: string): number => {
+			if (
+				rawPct === undefined ||
+				rawPct === null ||
+				(typeof rawPct === "string" && rawPct.trim().length === 0)
+			) {
+				return 0;
+			}
+			const parsed = parseStrictFiniteNumber(rawPct);
+			if (parsed === null) {
+				throw new RangeError(`Invalid DMS coverage percent for ${fieldName}: ${String(rawPct)}`);
+			}
+			return parsed;
+		};
 		let pct = 0;
 		switch (item.category) {
 			case "therapy":
-				pct = Number(contract.coverageTherapyPct) || 0;
+				pct = parseCoveragePct(contract.coverageTherapyPct, "coverageTherapyPct");
 				break;
 			case "surgery":
-				pct = Number(contract.coverageSurgeryPct) || 0;
+				pct = parseCoveragePct(contract.coverageSurgeryPct, "coverageSurgeryPct");
 				break;
 			case "orthodontics":
 			case "prosthetics":
-				pct = Number(contract.coverageOrthoPct) || 0;
+				pct = parseCoveragePct(contract.coverageOrthoPct, "coverageOrthoPct");
 				break;
 			case "hygiene":
 			case "periodontology":
-				pct = Number(contract.coverageHygienePct) || 0;
+				pct = parseCoveragePct(contract.coverageHygienePct, "coverageHygienePct");
 				break;
 			case "consultation":
 			case "imaging":

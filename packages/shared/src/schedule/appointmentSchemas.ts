@@ -13,6 +13,7 @@
 
 import { z } from "zod";
 import { isValidDateParts } from "../datetime/index.js";
+import { parseStrictInteger } from "../money.js";
 
 // ─── 1. STATUS LIFECYCLE ─────────────────────────────────────────────────────
 
@@ -357,7 +358,9 @@ export function toBookingSlot(raw: {
 	isEmergencyBuffer?: boolean;
 	isSoftLocked?: boolean;
 }): BookingSlot {
-	const startHour = Number.parseInt(raw.startTime.slice(11, 13), 10) || 0;
+	const hourSlice = raw.startTime.length >= 13 ? raw.startTime.slice(11, 13) : raw.startTime.slice(0, 2);
+	const parsedHour = parseStrictInteger(hourSlice, 10);
+	const startHour = parsedHour !== null && parsedHour >= 0 && parsedHour <= 23 ? parsedHour : 0;
 	let period: "morning" | "afternoon" | "evening" = "afternoon";
 	if (startHour < 12) period = "morning";
 	else if (startHour >= 17) period = "evening";

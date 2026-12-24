@@ -12,6 +12,7 @@ import {
 	computeCommerceMlSha256,
 	escapeXml,
 	kopecksToNumericString,
+	parseStrictFiniteNumber,
 	rublesToKopecks,
 } from "@dental/shared";
 import { type TenantDb, withTenantReadCtx } from "../../../db/rls.js";
@@ -112,7 +113,13 @@ export async function buildOffersXml(
 	let totalStockQty = 0;
 
 	for (const item of items) {
-		const qty = Number(item.currentQty) || 0;
+		const qty =
+			item.currentQty === null || item.currentQty === undefined
+				? 0
+				: parseStrictFiniteNumber(item.currentQty);
+		if (qty === null) {
+			throw new RangeError(`Invalid currentQty for CommerceML offer item ${item.id}: ${String(item.currentQty)}`);
+		}
 		if (params.includeZeroStock === false && qty <= 0) continue;
 
 		const unitCostKop = item.unitCostKopecks != null ? Number(item.unitCostKopecks) : 0;

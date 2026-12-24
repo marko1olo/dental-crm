@@ -1,5 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
-import { computeCommerceMlSha256, kopecksToNumericString, rublesToKopecks } from "@dental/shared";
+import { computeCommerceMlSha256, kopecksToNumericString, parseStrictFiniteNumber, rublesToKopecks } from "@dental/shared";
 import { createApiLogger, safeLogError } from "../../../../observability/logger.js";
 import { type TenantDb, withTenantWriteCtx } from "../../../../db/rls.js";
 import { auditEvents, inventoryItems, inventoryTransactions, payments, users } from "../../../../db/schema.js";
@@ -65,7 +65,13 @@ export async function syncFrom1C(
 				}
 
 				if (targetItem) {
-					const oldQty = Number(targetItem.currentQty) || 0;
+					const oldQty =
+						targetItem.currentQty === null || targetItem.currentQty === undefined
+							? 0
+							: parseStrictFiniteNumber(targetItem.currentQty);
+					if (oldQty === null) {
+						throw new RangeError(`Invalid currentQty in DB for item ${targetItem.id}: ${String(targetItem.currentQty)}`);
+					}
 					const newQty = stock.updatedQty;
 					const diff = newQty - oldQty;
 					const nextCostKop =

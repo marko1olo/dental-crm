@@ -582,7 +582,7 @@ function isClinical3DVolumePresetKey(
  */
 export function formatAnnotationReportForm043A4(input: AnnotationReportInput): string {
 	const clinicName = input.clinicName || "Стоматологическая клиника DENTE";
-	const patientName = input.patientName || "Не указан";
+	const patientName = input.patientName?.trim() || "—";
 	const patientBirthDate = input.patientBirthDate || "Не указана";
 	const patientCardNumber = input.patientCardNumber || "Б/Н";
 	const studyDate = input.studyDate || (new Date().toISOString().split("T")[0] ?? "");

@@ -94,7 +94,7 @@ export async function runNoShowCascadeCheckpoint(params: {
 			appt,
 			patientId: appt.patientId,
 			clinicId: clinic?.id ?? null,
-			clinicName: clinic?.name || org?.name || "Клиника",
+			clinicName: clinic?.name?.trim() || org?.name?.trim() || "",
 			patientFullName: pat?.fullName ?? "",
 			timeZone: tz,
 			risk,

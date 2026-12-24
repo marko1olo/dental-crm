@@ -15,6 +15,7 @@
  */
 
 import { and, eq, ilike, or, type SQL, sql } from "drizzle-orm";
+import { parseStrictFiniteNumber } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { onTenantTxCommit, withSavepoint, withTenantWriteCtx } from "../db/rls.js";
 import { withCrossTenantInfra } from "../security/publicTokenResolver.js";
@@ -271,10 +272,8 @@ export class TelephonyOutboxService {
 			data.duration_seconds ||
 			data.billsec ||
 			data.talk_time;
-		const durationSeconds =
-			rawDuration != null
-				? Math.max(0, Number.parseInt(String(rawDuration), 10) || 0)
-				: 0;
+		const parsedDuration = rawDuration != null ? parseStrictFiniteNumber(rawDuration) : null;
+		const durationSeconds = parsedDuration !== null ? Math.max(0, Math.trunc(parsedDuration)) : 0;
 
 		const detectedProvider = detectTelephonyProvider(
 			webhookPayload,

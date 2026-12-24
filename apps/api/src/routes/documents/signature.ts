@@ -437,8 +437,8 @@ export async function register(app: FastifyInstance) {
 
 			const effectiveSignedAt = signedAt || new Date().toISOString();
 			const effectiveRecipientName =
-				recipientFullName || signedByName || patient.fullName || "Пациент";
-			const effectiveStaffName = staffFullName || identity.fullName || "Врач клиники";
+				recipientFullName || signedByName || patient.fullName || "";
+			const effectiveStaffName = staffFullName || identity.fullName || "";
 
 			const effectiveSignatureSvg =
 				signatureSvg && signatureSvg.trim().length > 0

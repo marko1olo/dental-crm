@@ -296,7 +296,7 @@ export function buildTreatmentPlanPrompt(
 
 	const user = `Данные плана лечения:
 Врач: ${request.doctorFullName || "Врач-стоматолог DENTE"} (${request.doctorSpecialty || "Стоматолог общей практики"})
-Пациент: ${request.patientContext?.patientName || "Пациент"} (Диагноз: ${request.patientContext?.diagnosisSummary || "Санация полости рта"})
+Пациент: ${request.patientContext?.patientName?.trim() || "—"} (Диагноз: ${request.patientContext?.diagnosisSummary || "Санация полости рта"})
 Общая стоимость: ${deterministicFinance.totalRub.toLocaleString("ru-RU")} ₽
 Целевой бюджет: ${request.targetBudgetRub ? `${request.targetBudgetRub.toLocaleString("ru-RU")} ₽` : "Не ограничен"}
 Пользовательский запрос: ${request.userPrompt || "Комплексный аудит и комментарий для пациента"}

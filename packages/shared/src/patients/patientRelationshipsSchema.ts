@@ -888,7 +888,7 @@ export function formatLegalGuardianConsentA4Protocol(
 	const clinicName = (params.clinicName || "Стоматологическая клиника").trim();
 	const clinicAddress = (params.clinicAddress || "Адрес места нахождения клиники не указан").trim();
 	const clinicLicense = (params.clinicLicense || "Лицензия на осуществление медицинской деятельности").trim();
-	const patientName = (params.patientFullName || "Пациент").trim();
+	const patientName = (params.patientFullName || "").trim() || "—";
 	const patientBirth = (params.patientBirthDate || "Не указана").trim();
 	const cardNum = (params.patientCardNumber || "Б/Н").trim();
 	const guardianName = (params.guardianFullName || "Законный представитель").trim();
@@ -1001,7 +1001,7 @@ export function formatKinshipSummaryA4(
 ): string {
 	const safeName = typeof patientName === "string" && patientName.trim()
 		? patientName.trim()
-		: "Пациент";
+		: "—";
 
 	const safeList = Array.isArray(relationships)
 		? relationships.filter((r) => r && typeof r === "object" && typeof r.relatedPatientName === "string")
@@ -1506,7 +1506,7 @@ export function createRelationshipPair(
 		relatedPatientName:
 			params.patientName && params.patientName.trim()
 				? params.patientName.trim()
-				: "Пациент",
+				: "",
 		relationshipType: invType,
 		inverseType: relType,
 		isLegalGuardian: invType === "parent" || invType === "guardian",

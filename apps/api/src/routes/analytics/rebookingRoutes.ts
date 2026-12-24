@@ -364,7 +364,7 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 						id: candidateAppt.id,
 						visitId: visit.visitId,
 						candidateAppointmentId: candidateAppt.id,
-						patientName: visit.patientName || "Пациент",
+						patientName: visit.patientName?.trim() || "",
 						rebookedBy,
 						timeDeltaMinutes: deltaMinutes,
 						creditedRole,
@@ -674,7 +674,7 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 
 				const body = parseRes.data;
 
-				const patientName = body.patientName?.trim() || "Пациент";
+				const patientName = body.patientName?.trim() || "";
 				const rebookedBy = body.rebookedBy?.trim() || "Сотрудник";
 				const clinicTz = body.appointmentDate?.trim()
 					? null

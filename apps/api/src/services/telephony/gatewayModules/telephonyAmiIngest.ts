@@ -1,4 +1,5 @@
 import { and, eq, ilike, or, sql } from "drizzle-orm";
+import { parseStrictFiniteNumber } from "@dental/shared";
 import { onTenantTxCommit, type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import { communicationEvents, crmLeads, patients } from "../../../db/schema.js";
 import { wsBroker } from "../../websocketBroker.js";
@@ -109,10 +110,11 @@ export async function processAsteriskAmiEvent(
 				});
 			} else if (event === "ended") {
 				const callId = payload.uniqueid || payload.channel || null;
-				const duration =
+				const parsedBillsec =
 					typeof payload.billsec === "number"
 						? payload.billsec
-						: Number.parseInt(String(payload.billsec || "0"), 10) || 0;
+						: parseStrictFiniteNumber(payload.billsec);
+				const duration = parsedBillsec !== null && Number.isFinite(parsedBillsec) ? Math.trunc(parsedBillsec) : 0;
 				const durationSeconds = duration > 0 ? duration : null;
 				const recordingUrl = payload.recordingUrl || null;
 

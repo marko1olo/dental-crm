@@ -222,7 +222,7 @@ export function adaptToDoctorShiftAppointments(params: {
 				patientBirthDate: apt.patientBirthDate || pat?.birthDate,
 				patientPhone: apt.patientPhone || pat?.phone,
 				cardNumber,
-				doctorId: targetDocId || apt.doctorId || apt.doctorUserId || "doc-1",
+				doctorId: targetDocId || apt.doctorId || apt.doctorUserId || "",
 				doctorFullName:
 					apt.doctorFullName ||
 					params.doctorName ||
@@ -726,7 +726,7 @@ export function calculateDoctorShiftWorklog(params: {
 		shiftId,
 		shiftNumber,
 		doctorId: params.doctorId,
-		doctorFullName: params.doctorFullName || doctorAppointments[0]?.doctorFullName || "Врач клиники",
+		doctorFullName: params.doctorFullName || doctorAppointments[0]?.doctorFullName || "",
 		shiftDateIso: shiftDate,
 		totalAppointmentsCount: doctorAppointments.length,
 		completedAppointmentsCount: completedVisits,

@@ -6,6 +6,7 @@ import {
 	generateDmsRegistryCsv,
 	generateDmsRegistryXml,
 	kopecksToRubles,
+	parseStrictFiniteNumber,
 	resolveValidIanaTimeZone,
 	rublesToKopecks,
 	todayDateKeyInTimeZone,
@@ -498,8 +499,7 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 			const totalGrossKop = unitPriceKop;
 			const unitPriceRub = kopecksToRubles(unitPriceKop);
 			const totalPriceRub = unitPriceRub;
-			const rawFranchisePct = Number(letter.franchisePct);
-			const franchisePct = Number.isFinite(rawFranchisePct) ? rawFranchisePct : 0;
+			const franchisePct = parseStrictFiniteNumber(letter.franchisePct) ?? 0;
 			const split = calculateItemDmsSplit(totalGrossKop, franchisePct, true);
 			const patientPaidKop = split.patientKopecks;
 			const insurerClaimKop = split.insurerKopecks;

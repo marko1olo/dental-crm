@@ -412,8 +412,8 @@ export async function runEmrSaviorScan(options?: {
 				});
 			}
 
-			const patientFullName = v.patientFullName || "Пациент";
-			const doctorName = v.doctorFullName || "Лечащий врач";
+			const patientFullName = v.patientFullName?.trim() || "";
+			const doctorName = v.doctorFullName?.trim() || "";
 
 			const soapDraft = draftSoapFromNomenclatureServices(billedItems, patientFullName, detectedToothCode);
 

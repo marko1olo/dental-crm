@@ -1,4 +1,5 @@
 import {
+	parseStrictFiniteNumber,
 	toExactKopecks,
 	type CashflowDailyBucket,
 	type CashflowForecastPayload,
@@ -57,8 +58,8 @@ function toSafeInt(val: unknown): number {
 		return Number(val);
 	}
 	if (typeof val === "string" && val.trim().length > 0) {
-		const n = Number(val);
-		return Number.isFinite(n) ? Math.trunc(n) : 0;
+		const n = parseStrictFiniteNumber(val);
+		return n !== null ? Math.trunc(n) : 0;
 	}
 	return 0;
 }

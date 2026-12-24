@@ -346,7 +346,7 @@ export function reconcileSurgicalActWithInventory(
 				!normalizedTitle.includes("коронк"));
 
 		if (isImplantService && implantInstalls.length === 0) {
-			const doctorName = act.doctorName || "Лечащий врач";
+			const doctorName = act.doctorName?.trim() || "";
 			const anyImplantTx = warehouseTx.filter((t) => {
 				const name = normalizeText(t.itemName);
 				return name.includes("имплант") || name.includes("implant");
@@ -696,7 +696,7 @@ export async function runExpensiveMaterialsInventoryAudit(options?: ExpensiveMat
 			let surgicalActsCount = 0;
 
 			for (const v of eligibleVisits) {
-				const patientFullName = v.patientFullName || "Пациент";
+				const patientFullName = v.patientFullName?.trim() || "";
 				const implantInstalls = implantsByVisit.get(v.visitId) ?? [];
 				const billedItems = billedItemsByVisit.get(v.visitId) ?? [];
 				const warehouseTx = warehouseTxByVisit.get(v.visitId) ?? [];

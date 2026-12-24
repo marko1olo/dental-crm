@@ -1,3 +1,4 @@
+import { parseStrictFiniteNumber, parseStrictInteger } from "@dental/shared";
 import {
 	type DatabasePoolMetrics,
 	DEFAULT_CRITICAL_THRESHOLD_RATIO,
@@ -94,7 +95,7 @@ export function evaluateDiskStatSample(
 	targetPath: string,
 	stat: StatfsSample,
 ): DiskMetrics {
-	const bsize = Number(stat.bsize) || 0;
+	const bsize = parseStrictFiniteNumber(stat.bsize) ?? 0;
 	const totalBytes = Math.max(0, Number(stat.blocks) * bsize);
 	const freeBytes = Math.max(0, Number(stat.bfree) * bsize);
 	const availableBytes = Math.max(0, Number(stat.bavail) * bsize);
@@ -200,7 +201,7 @@ export function aggregateQueueMetrics(rawCounts: readonly QueueAggRow[]): QueueM
 	for (const row of rawCounts) {
 		const qName = row.queueName || "default";
 		const subsystemName = row.subsystem || "system_background_jobs";
-		const count = Number(row.count) || 0;
+		const count = parseStrictInteger(row.count, 10) ?? 0;
 		const bucket = bucketQueueStatus(row.status || "pending");
 
 		if (!queues[qName]) {

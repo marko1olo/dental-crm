@@ -138,9 +138,10 @@ export async function processArchiveCandidate(
 
 	// 4. Связывание с пациентом CRM и регистрация в БД в едином tenant context
 	const effectiveStoragePath = unpackedPath || archivePath;
+	const studyPatientLabel = inspection.patientName?.trim() ? ` ${inspection.patientName.trim()}` : "";
 	const baseTitle = inspection.sliceCount > 20
-		? `3D КЛКТ ${inspection.patientName ?? "Пациент"} (${inspection.sliceCount} ср.)`
-		: `Рентген ${inspection.patientName ?? "Пациент"}`;
+		? `3D КЛКТ${studyPatientLabel} (${inspection.sliceCount} ср.)`
+		: `Рентген${studyPatientLabel}`;
 
 	let studyRecord: DicomCrawlerDiscoveredStudy | null = null;
 	const patientBinding = await withTenantWriteCtx(orgId, async (tx) => {

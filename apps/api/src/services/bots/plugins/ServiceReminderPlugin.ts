@@ -341,7 +341,7 @@ export class ServiceReminderPlugin implements BotPlugin {
 						status: "needs_call",
 						priority: "urgent",
 						dueAt: new Date(Date.now() + 15 * 60 * 1000), // В течение 15 минут
-						title: `[Перенос визита] ${existingApp.patientName || "Пациент"} просит перенести приём с ${formattedDate} ${formattedTime}`,
+						title: `[Перенос визита] ${existingApp.patientName?.trim() ? `${existingApp.patientName.trim()} просит` : "Запрос"} перенести приём с ${formattedDate} ${formattedTime}`,
 						body: `Пациент нажал кнопку переноса визита в боте ${msg.channel.toUpperCase()}. Срочно связаться и подобрать новое время.`,
 					});
 				}

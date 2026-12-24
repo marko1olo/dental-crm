@@ -308,7 +308,7 @@ export class ReviewCollectionPlugin implements BotPlugin {
 									push: {
 										eventType: "cito_acute_pain",
 										doctorUserId: staffId,
-										patientFullName: msg.senderName || "Пациент",
+										patientFullName: msg.senderName?.trim() || "",
 										time: new Date().toLocaleTimeString("ru-RU", {
 											hour: "2-digit",
 											minute: "2-digit",

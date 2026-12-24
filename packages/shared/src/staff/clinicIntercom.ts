@@ -187,8 +187,12 @@ export const INTERCOM_PRESETS: Record<IntercomPresetKey, IntercomPresetDefinitio
 		channelSlug: "reception",
 		defaultUrgency: "normal",
 		description: "Пациент подошел на приём, оформлен и ожидает в холле клиники",
-		formatMessage: ({ patientName = "Пациент" }) =>
-			`Пациент ${patientName} подошел(ла) в клинику и ожидает в холле. Готов(а) к приёму.`,
+		formatMessage: ({ patientName = "" }) => {
+			const name = patientName.trim();
+			return name
+				? `Пациент ${name} подошел(ла) в клинику и ожидает в холле. Готов(а) к приёму.`
+				: "Пациент подошел(ла) в клинику и ожидает в холле. Готов(а) к приёму.";
+		},
 	},
 	call_assistant: {
 		key: "call_assistant",
@@ -221,8 +225,12 @@ export const INTERCOM_PRESETS: Record<IntercomPresetKey, IntercomPresetDefinitio
 		channelSlug: "reception",
 		defaultUrgency: "normal",
 		description: "Рентген-лаборант завершил исследование, снимок прикреплен к карте",
-		formatMessage: ({ patientName = "Пациент" }) =>
-			`Рентген-диагностика завершена: снимок КТ/ОПТГ для пациента ${patientName} загружен в систему.`,
+		formatMessage: ({ patientName = "" }) => {
+			const name = patientName.trim();
+			return name
+				? `Рентген-диагностика завершена: снимок КТ/ОПТГ для пациента ${name} загружен в систему.`
+				: "Рентген-диагностика завершена: снимок КТ/ОПТГ загружен в систему.";
+		},
 	},
 	lab_work_ready: {
 		key: "lab_work_ready",
@@ -231,8 +239,12 @@ export const INTERCOM_PRESETS: Record<IntercomPresetKey, IntercomPresetDefinitio
 		channelSlug: "lab_ztl",
 		defaultUrgency: "normal",
 		description: "Ортопедическая работа поступила из зуботехнической лаборатории",
-		formatMessage: ({ patientName = "Пациент", orderNumber = "б/н" }) =>
-			`Ортопедическая конструкция (наряд ЗТЛ №${orderNumber}) для пациента ${patientName} поступила в клинику.`,
+		formatMessage: ({ patientName = "", orderNumber = "б/н" }) => {
+			const name = patientName.trim();
+			return name
+				? `Ортопедическая конструкция (наряд ЗТЛ №${orderNumber}) для пациента ${name} поступила в клинику.`
+				: `Ортопедическая конструкция (наряд ЗТЛ №${orderNumber}) поступила в клинику.`;
+		},
 	},
 	patient_delay: {
 		key: "patient_delay",
@@ -241,8 +253,12 @@ export const INTERCOM_PRESETS: Record<IntercomPresetKey, IntercomPresetDefinitio
 		channelSlug: "reception",
 		defaultUrgency: "normal",
 		description: "Предупреждение врача о задержке пациента в пути",
-		formatMessage: ({ patientName = "Пациент", delayMinutes = 10 }) =>
-			`Пациент ${patientName} предупредил(а) о задержке на ${delayMinutes} мин.`,
+		formatMessage: ({ patientName = "", delayMinutes = 10 }) => {
+			const name = patientName.trim();
+			return name
+				? `Пациент ${name} предупредил(а) о задержке на ${delayMinutes} мин.`
+				: `Пациент предупредил(а) о задержке на ${delayMinutes} мин.`;
+		},
 	},
 	urgent_doctor_call: {
 		key: "urgent_doctor_call",
@@ -251,8 +267,11 @@ export const INTERCOM_PRESETS: Record<IntercomPresetKey, IntercomPresetDefinitio
 		channelSlug: "general",
 		defaultUrgency: "critical",
 		description: "Экстренный вызов дежурного врача или заведующего отделением",
-		formatMessage: ({ doctorName = "Дежурный врач", cabinetNumber = "ресепшен", customNote }) => {
-			let text = `ВНИМАНИЕ! Срочно требуется врач ${doctorName} в зону: ${cabinetNumber}!`;
+		formatMessage: ({ doctorName = "", cabinetNumber = "ресепшен", customNote }) => {
+			const doctor = doctorName.trim();
+			let text = doctor
+				? `ВНИМАНИЕ! Срочно требуется врач ${doctor} в зону: ${cabinetNumber}!`
+				: `ВНИМАНИЕ! Срочно требуется врач в зону: ${cabinetNumber}!`;
 			if (customNote) {
 				text += ` Причина: ${customNote}`;
 			}
@@ -266,8 +285,12 @@ export const INTERCOM_PRESETS: Record<IntercomPresetKey, IntercomPresetDefinitio
 		channelSlug: "reception",
 		defaultUrgency: "normal",
 		description: "Врач закончил приём и готов принять следующего пациента из холла",
-		formatMessage: ({ cabinetNumber = "1", doctorName = "Врач" }) =>
-			`Кабинет ${cabinetNumber} (${doctorName}): приём завершён. Пригласите следующего пациента, пожалуйста!`,
+		formatMessage: ({ cabinetNumber = "1", doctorName = "" }) => {
+			const doctor = doctorName.trim();
+			return doctor
+				? `Кабинет ${cabinetNumber} (${doctor}): приём завершён. Пригласите следующего пациента, пожалуйста!`
+				: `Кабинет ${cabinetNumber}: приём завершён. Пригласите следующего пациента, пожалуйста!`;
+		},
 	},
 	doctor_delay_10m: {
 		key: "doctor_delay_10m",
@@ -276,8 +299,12 @@ export const INTERCOM_PRESETS: Record<IntercomPresetKey, IntercomPresetDefinitio
 		channelSlug: "reception",
 		defaultUrgency: "urgent",
 		description: "Текущий приём задерживается на 10 минут, предупредите ожидающего в холле",
-		formatMessage: ({ cabinetNumber = "1", delayMinutes = 10, doctorName = "Врач" }) =>
-			`Кабинет ${cabinetNumber} (${doctorName}): приём задерживается на ${delayMinutes} мин. Пожалуйста, предупредите следующего пациента.`,
+		formatMessage: ({ cabinetNumber = "1", delayMinutes = 10, doctorName = "" }) => {
+			const doctor = doctorName.trim();
+			return doctor
+				? `Кабинет ${cabinetNumber} (${doctor}): приём задерживается на ${delayMinutes} мин. Пожалуйста, предупредите следующего пациента.`
+				: `Кабинет ${cabinetNumber}: приём задерживается на ${delayMinutes} мин. Пожалуйста, предупредите следующего пациента.`;
+		},
 	},
 	prepare_sterilization: {
 		key: "prepare_sterilization",

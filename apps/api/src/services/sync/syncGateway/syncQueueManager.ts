@@ -4,6 +4,7 @@ import {
 	type SyncMutationResult,
 	type SyncPushBatchRequest,
 	parseIdempotencyKey,
+	parseStrictInteger,
 	syncMutationEntityKindSchema,
 } from "@dental/shared";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -500,7 +501,7 @@ export class SyncQueueManager {
 			};
 
 			for (const row of jobCounts) {
-				const c = Number(row.count) || 0;
+				const c = parseStrictInteger(row.count, 10) ?? 0;
 				persistent.total += c;
 				if (row.status === "pending") persistent.pending += c;
 				else if (row.status === "processing") persistent.processing += c;

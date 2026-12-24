@@ -270,7 +270,7 @@ export function formatSupplierReliabilityA4(
 	const subSeparator = "-".repeat(76);
 
 	const safeClinic = clinicName.trim() || "Медицинская организация DENTE";
-	const safeSupplier = summary.supplierName.trim() || "Не указан";
+	const safeSupplier = summary.supplierName.trim() || "—";
 	const statusLabel = RELIABILITY_STATUS_LABELS_RU[summary.evaluation.reliabilityStatus];
 
 	const onTimeText =
@@ -596,7 +596,7 @@ export function formatSupplierRatingAuditA4Report(
 	const subSeparator = "-".repeat(76);
 
 	const safeClinic = clinicName?.trim() || "Медицинская организация DENTE";
-	const safeSupplier = supplier.name.trim() || "Не указан";
+	const safeSupplier = supplier.name.trim() || "—";
 	const innStr = supplier.inn ? `ИНН: ${supplier.inn}` : "ИНН: не указан";
 	const tierLabel = SUPPLIER_TIER_LABELS_RU[metrics.tier];
 	const risk = evaluateSupplyRisk(metrics);

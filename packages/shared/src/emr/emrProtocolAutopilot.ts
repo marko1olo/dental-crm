@@ -5,6 +5,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { parseValidFdiToothNumber } from "../clinical/endo/canalAnatomyRules.js";
 import { formatKopecksRu, toExactKopecks } from "../money.js";
 import {
 	type FdiToothRecord,
@@ -85,15 +86,24 @@ export interface EmrAutopilotResult {
  */
 export function generateEmrAutopilotPlan(request: EmrAutopilotRequest): EmrAutopilotResult {
 	const defaultSurfaces: readonly ToothSurface[] = ["occlusal"];
-	const toothNumStr = String(request.toothNumber || "16").trim();
+	const validFdi = parseValidFdiToothNumber(request.toothNumber);
+	const toothNumStr = validFdi !== null ? String(validFdi) : "";
 	const surfaces = request.surfaces && request.surfaces.length > 0 ? request.surfaces : defaultSurfaces;
-	const blackClass = request.cavityClass || deduceBlackCavityClassFromSurfaces(toothNumStr, surfaces);
+	const blackClass = request.cavityClass || deduceBlackCavityClassFromSurfaces(validFdi, surfaces);
 	const parsedSpecialty = clinicalSpecialtyKindSchema.safeParse(request.doctorSpecialty);
 	const template = getClinicalProtocolTemplate(
 		request.icd10Code,
 		parsedSpecialty.success ? parsedSpecialty.data : undefined,
 	);
-	const canalCount = getCanalCountForTooth(toothNumStr, request.customCanalCount ?? undefined);
+	const resolvedCanalCount =
+		validFdi !== null
+			? getCanalCountForTooth(validFdi, request.customCanalCount ?? undefined)
+			: typeof request.customCanalCount === "number" &&
+				  Number.isFinite(request.customCanalCount) &&
+				  request.customCanalCount > 0
+				? Math.min(4, Math.max(1, Math.round(request.customCanalCount)))
+				: null;
+	const canalCount = resolvedCanalCount ?? 0;
 
 	// Синтез дневниковой записи визита
 	const diaryEntry = synthesizeClinicalDiary({

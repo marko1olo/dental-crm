@@ -383,7 +383,7 @@ async function scheduleForOrganization(
 			const values: Record<string, string> = {
 				patient: addressableName(patient.fullName),
 				patientFullName: patient.fullName.trim(),
-				clinic: clinic?.name ?? organization?.name ?? "клиника",
+				clinic: clinic?.name?.trim() ?? organization?.name?.trim() ?? "",
 				date: formatInTimeZone(appointment.startsAt, settings.timezone, {
 					day: "numeric",
 					month: "long",

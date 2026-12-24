@@ -370,7 +370,7 @@ export async function queryExecutiveDepartmentsAndDoctors(
 			const attendance = totalAppts > 0 ? Math.round((visitsCount / totalAppts) * 100) : 100;
 			const avgCheckKop = visitsCount > 0 ? Math.round(revKop / visitsCount) : 0;
 			const chairHours = Math.round((Number(d.occupiedMinutes || 0) / 60) * 10) / 10;
-			const name = d.fullName || "Врач клиники";
+			const name = d.fullName?.trim() || "";
 			const initials = name
 				.split(" ")
 				.filter(Boolean)

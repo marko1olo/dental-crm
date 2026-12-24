@@ -433,7 +433,7 @@ export function parseCertificatesOutput(rawText: string): CryptoProCertInfo[] {
 			thumbprint,
 			serialNumber: serialNumber || thumbprint.slice(0, 16),
 			subjectName: subjectName || `CN=${doctorFullName}`,
-			doctorFullName: doctorFullName || "Врач клиники",
+			doctorFullName: doctorFullName.trim(),
 			doctorSnils: snils,
 			ogrn,
 			ogrnip,

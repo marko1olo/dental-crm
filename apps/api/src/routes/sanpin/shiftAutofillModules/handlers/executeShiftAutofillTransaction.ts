@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { getClinicDayBoundsUtc } from "@dental/shared/time/clinicTime";
 import {
 	SanPiNRegulatoryEngine,
+	parseStrictFiniteNumber,
 	resolveValidIanaTimeZone,
 	wallClockToUtcInTimeZone,
 } from "@dental/shared";
@@ -193,15 +194,15 @@ export async function executeShiftAutofillTransaction(
 					wallClockToUtcInTimeZone(dayDateStr, 12, 0, tz) ?? bounds.startUtc;
 				const cyclesCountRaw = Number(readProp(d, "autoclaveCyclesCount") ?? 1);
 				const cyclesCount = Number.isFinite(cyclesCountRaw) ? Math.max(1, cyclesCountRaw) : 1;
-				const tempRaw = Number(readProp(d, "autoclaveTemperature") ?? 134);
-				const pressRaw = Number(readProp(d, "autoclavePressure") ?? 2.15);
-				const durRaw = Number(readProp(d, "autoclaveDuration") ?? 5);
+				const tempRaw = parseStrictFiniteNumber(readProp(d, "autoclaveTemperature") ?? 134);
+				const pressRaw = parseStrictFiniteNumber(readProp(d, "autoclavePressure") ?? 2.15);
+				const durRaw = parseStrictFiniteNumber(readProp(d, "autoclaveDuration") ?? 5);
 				const passedInd = readProp(d, "points5Passed") !== false && readProp(d, "chemicalIndicator5Verified") !== false;
 				const bioResult = readProp(d, "biologicalTestResult");
 				const evalCycle = evaluateAutoclaveCycle({
-					temperatureCelsius: Number.isFinite(tempRaw) ? tempRaw : 0,
-					pressureBar: Number.isFinite(pressRaw) ? pressRaw : null,
-					durationMin: Number.isFinite(durRaw) ? durRaw : 0,
+					temperatureCelsius: tempRaw ?? 0,
+					pressureBar: pressRaw,
+					durationMin: durRaw ?? 0,
 					passedIndicator: passedInd,
 					...(typeof bioResult === "string" ? { biologicalTestResult: bioResult } : {}),
 				});
@@ -217,9 +218,9 @@ export async function executeShiftAutofillTransaction(
 						packagingType: normalizePackagingType(
 							readStringOrFallback(d, "packagingType", "kraft_bag_combined"),
 						),
-						temperatureCelsius: Number.isFinite(tempRaw) ? String(tempRaw) : "0",
-						pressureBar: Number.isFinite(pressRaw) ? String(pressRaw) : null,
-						durationMin: Number.isFinite(durRaw) ? durRaw : 0,
+						temperatureCelsius: tempRaw !== null ? String(tempRaw) : "0",
+						pressureBar: pressRaw !== null ? String(pressRaw) : null,
+						durationMin: durRaw ?? 0,
 						indicatorType: "class5_integrating",
 						cycleMode: "B",
 						passedIndicator: passedInd,
@@ -341,18 +342,18 @@ export async function executeShiftAutofillTransaction(
 					.insert(sterilizationLogs)
 					.values(
 						autoclaveCycles.map((f, idx: number) => {
-							const tempRaw = Number(f.actualTemperatureCelsius ?? readProp(f, "temperatureCelsius") ?? readProp(f, "temperatureC") ?? 134);
-							const pressRaw = Number(f.actualPressureBar ?? f.pressureBar ?? 2.15);
-							const durRaw = Number(f.actualExposureMinutes ?? readProp(f, "durationMin") ?? f.exposureMinutes ?? 5);
+							const tempRaw = parseStrictFiniteNumber(f.actualTemperatureCelsius ?? readProp(f, "temperatureCelsius") ?? readProp(f, "temperatureC") ?? 134);
+							const pressRaw = parseStrictFiniteNumber(f.actualPressureBar ?? f.pressureBar ?? 2.15);
+							const durRaw = parseStrictFiniteNumber(f.actualExposureMinutes ?? readProp(f, "durationMin") ?? f.exposureMinutes ?? 5);
 							const passedInd =
 								readProp(f, "chemicalIndicator5Verified") !== false &&
 								readProp(f, "chemicalIndicatorControlPassed") !== false &&
 								readProp(f, "passedIndicator") !== false;
 							const bioResult = readProp(f, "biologicalTestResult");
 							const evalCycle = evaluateAutoclaveCycle({
-								temperatureCelsius: Number.isFinite(tempRaw) ? tempRaw : 0,
-								pressureBar: Number.isFinite(pressRaw) ? pressRaw : null,
-								durationMin: Number.isFinite(durRaw) ? durRaw : 0,
+								temperatureCelsius: tempRaw ?? 0,
+								pressureBar: pressRaw,
+								durationMin: durRaw ?? 0,
 								passedIndicator: passedInd,
 								...(typeof bioResult === "string" ? { biologicalTestResult: bioResult } : {}),
 							});
@@ -365,9 +366,9 @@ export async function executeShiftAutofillTransaction(
 									f.itemsDescriptionRu || f.itemsDescription || f.sterilizedPacksSummary || "Стоматологический инструментарий смены",
 								),
 								packagingType: normalizePackagingType(typeof f.packagingType === "string" ? f.packagingType : undefined),
-								temperatureCelsius: Number.isFinite(tempRaw) ? String(tempRaw) : "0",
-								pressureBar: Number.isFinite(pressRaw) ? String(pressRaw) : null,
-								durationMin: Number.isFinite(durRaw) ? durRaw : 0,
+								temperatureCelsius: tempRaw !== null ? String(tempRaw) : "0",
+								pressureBar: pressRaw !== null ? String(pressRaw) : null,
+								durationMin: durRaw ?? 0,
 								indicatorType: "class5_integrating",
 								cycleMode: "B",
 								passedIndicator: passedInd,

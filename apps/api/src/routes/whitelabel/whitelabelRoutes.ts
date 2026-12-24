@@ -485,8 +485,8 @@ export async function registerWhiteLabelRoutes(app: FastifyInstance): Promise<vo
 				data: {
 					organizationId,
 					clinicSlug: fallbackSlug,
-					appName: org?.name?.slice(0, 40) ?? "Клиника",
-					shortName: org?.name?.slice(0, 16) ?? "Клиника",
+					appName: org?.name?.trim().slice(0, 40) ?? "",
+					shortName: org?.name?.trim().slice(0, 16) ?? "",
 					themeColor: "#0D9488",
 					backgroundColor: "#F8FAFC",
 					manifestVersion: 1,

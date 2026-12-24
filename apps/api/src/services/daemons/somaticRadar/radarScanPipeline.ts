@@ -293,7 +293,7 @@ export async function runSomaticRadarScan(options?: {
 			const patientProfile: PatientSomaticProfileInput = {
 				patientId: appt.patientId,
 				organizationId: appt.organizationId,
-				fullName: appt.patientFullName || "Пациент",
+				fullName: appt.patientFullName?.trim() || "",
 				birthDate: appt.patientBirthDate,
 				phone: appt.patientPhone,
 				notes: appt.patientNotes,
@@ -307,7 +307,7 @@ export async function runSomaticRadarScan(options?: {
 				appointmentId: appt.appointmentId,
 				organizationId: appt.organizationId,
 				doctorId: appt.doctorUserId,
-				doctorName: appt.doctorFullName || "Врач клиники",
+				doctorName: appt.doctorFullName?.trim() || "",
 				startsAt: appt.startsAt,
 				endsAt: appt.endsAt,
 				reason: appt.reason,

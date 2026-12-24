@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, open, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { parseStrictInteger } from "@dental/shared";
 import sevenBin from "7zip-bin";
 import { createExtractorFromData, createExtractorFromFile } from "node-unrar-js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
@@ -241,13 +242,13 @@ function parseSevenZipSltOutput(stdout: string): RawListedEntry[] {
 		const folderFlag = fields.get("Folder");
 		const attrs = fields.get("Attributes") ?? "";
 		const isDirectory = folderFlag === "+" || attrs.startsWith("D");
-		const sizeRaw = Number.parseInt(fields.get("Size") ?? "0", 10);
-		const packedRaw = Number.parseInt(fields.get("Packed Size") ?? "0", 10);
+		const sizeRaw = parseStrictInteger(fields.get("Size"), 10) ?? 0;
+		const packedRaw = parseStrictInteger(fields.get("Packed Size"), 10) ?? 0;
 		const encrypted = fields.get("Encrypted") === "+";
 		entries.push({
 			rawPath,
-			declaredUncompressedBytes: Number.isFinite(sizeRaw) ? sizeRaw : 0,
-			compressedSizeBytes: Number.isFinite(packedRaw) ? packedRaw : 0,
+			declaredUncompressedBytes: sizeRaw,
+			compressedSizeBytes: packedRaw,
 			encrypted,
 			isDirectory,
 		});

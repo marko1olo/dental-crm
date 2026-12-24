@@ -3,6 +3,7 @@
  * Complies with Mandates 8e, 8n (Solo Doctor & Small Clinic), and 8aa (Zero Blocking Alarms).
  */
 
+import { parseStrictFiniteNumber } from "@dental/shared";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { inventoryItems } from "../../db/schema.js";
 import { fefoStockService } from "../inventory/fefoStockService.js";
@@ -48,8 +49,10 @@ export async function executeUnifiedStockDeduction(
 	const lockedMap = new Map(lockedRows.map((r) => [r.id, r]));
 	const runningStockById = new Map<string, number>();
 	for (const row of lockedRows) {
-		const parsed = Number(row.stockQuantity ?? row.currentQty ?? 0);
-		runningStockById.set(row.id, Number.isFinite(parsed) ? parsed : 0);
+		runningStockById.set(
+			row.id,
+			parseStrictFiniteNumber(row.stockQuantity ?? row.currentQty) ?? 0,
+		);
 	}
 	const deductedItems: UnifiedDeductedItemRecord[] = [];
 	const warnings: string[] = [];

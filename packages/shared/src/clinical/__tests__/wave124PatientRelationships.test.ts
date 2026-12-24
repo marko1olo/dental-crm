@@ -548,7 +548,8 @@ describe("Wave 124: Patient Relationships & Kinship Graph Engine", () => {
 
 		it("handles undefined patient name gracefully", () => {
 			const summary = formatKinshipSummaryA4(relations, "");
-			assert.ok(summary.includes("Пациент: Пациент"));
+			assert.ok(summary.includes("Пациент: —"));
+			assert.equal(summary.includes("Пациент: Пациент"), false);
 		});
 	});
 

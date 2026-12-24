@@ -1,4 +1,5 @@
 import { and, eq, gte, inArray, lt, lte } from "drizzle-orm";
+import { parseStrictFiniteNumber } from "@dental/shared";
 import type { TenantDb } from "../../../../db/client.js";
 import {
 	appointments,
@@ -39,8 +40,8 @@ export async function fetchLowInventoryShortagesInTx(
 	return rows.map((r) => ({
 		name: r.name,
 		category: r.category,
-		currentQty: Number(r.currentQty) || 0,
-		minQty: Number(r.minQty) || 0,
+		currentQty: parseStrictFiniteNumber(r.currentQty) ?? 0,
+		minQty: parseStrictFiniteNumber(r.minQty) ?? 0,
 		unit: r.unit || "шт",
 	}));
 }
@@ -161,7 +162,7 @@ export async function fetchHallPatientsInTx(
 				resolvedZone,
 				input.onInvalidTimeZone,
 			),
-			patient: formatPatientInitials(r.patientFullName || "Пациент"),
+			patient: formatPatientInitials(r.patientFullName || ""),
 			doctor: r.doctorFullName || "Врач",
 			chair: r.chairName || "Кабинет",
 		};

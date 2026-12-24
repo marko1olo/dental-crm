@@ -83,8 +83,9 @@ export class OperatorHandoverService {
 	static takeoverByOperator(
 		context: BotDialogContext,
 		operatorId: string,
-		operatorName = "Администратор",
+		operatorName = "",
 	): { success: boolean; message: string } {
+		const trimmedOperator = operatorName.trim();
 		context.handoverActive = true;
 		context.operatorId = operatorId;
 		context.currentState = "handover_operator";
@@ -92,13 +93,15 @@ export class OperatorHandoverService {
 
 		context.history.push({
 			role: "operator",
-			text: `[Чат перехвачен оператором ${operatorName}]`,
+			text: trimmedOperator ? `[Чат перехвачен оператором ${trimmedOperator}]` : "[Чат перехвачен оператором]",
 			timestamp: Date.now(),
 		});
 
 		return {
 			success: true,
-			message: `Оператор ${operatorName} подключился к диалогу. Бот временно отключен.`,
+			message: trimmedOperator
+				? `Оператор ${trimmedOperator} подключился к диалогу. Бот временно отключен.`
+				: "Оператор подключился к диалогу. Бот временно отключен.",
 		};
 	}
 

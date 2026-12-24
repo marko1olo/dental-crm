@@ -1,6 +1,7 @@
 import {
 	computeRopSuggestedOrderQuantity,
 	formatDateKeyInTimeZone,
+	parseStrictFiniteNumber,
 	type GenerateSuggestedPurchaseOrdersInput,
 } from "@dental/shared";
 import { and, asc, desc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
@@ -107,8 +108,8 @@ export async function computeProcurementForecast(
 	for (const u of usageTxs) {
 		const targetId = u.inventoryItemId ?? u.itemId;
 		if (!targetId) continue;
-		const parsedQty = Number.parseFloat(u.qty ?? u.quantityChanged ?? "0");
-		const absQty = Number.isFinite(parsedQty) ? Math.abs(parsedQty) : 0;
+		const parsedQty = parseStrictFiniteNumber(u.qty ?? u.quantityChanged);
+		const absQty = parsedQty !== null ? Math.abs(parsedQty) : 0;
 		usageByItemId.set(targetId, (usageByItemId.get(targetId) ?? 0) + absQty);
 	}
 
@@ -227,8 +228,8 @@ export async function computeProcurementForecast(
 		const packMultiplier =
 			mapping && mapping.packMultiplier > 0 ? mapping.packMultiplier : 1;
 
-		const currentStock = Number(item.currentQty ?? item.stockQuantity ?? 0);
-		const safeCurrentStock = Number.isFinite(currentStock) ? currentStock : 0;
+		const safeCurrentStock =
+			parseStrictFiniteNumber(item.currentQty ?? item.stockQuantity) ?? 0;
 		const threshold = Number(item.criticalThreshold ?? 0);
 		const safetyStock = Number.isFinite(threshold) && threshold >= 0 ? threshold : 0;
 

@@ -1,4 +1,4 @@
-import { kopecksToRubles } from "@dental/shared";
+import { kopecksToRubles, parseStrictFiniteNumber } from "@dental/shared";
 import { eq, sql } from "drizzle-orm";
 import { withTenantWriteCtx } from "../db/rls.js";
 import {
@@ -66,8 +66,7 @@ export interface DoctorProfitabilitySnapshotRow {
 
 /** Число из того, что вернул драйвер: строка, число или null. */
 function toCount(value: string | number | null | undefined): number {
-	const parsed = Number(value ?? 0);
-	return Number.isFinite(parsed) ? parsed : 0;
+	return parseStrictFiniteNumber(value) ?? 0;
 }
 
 /**

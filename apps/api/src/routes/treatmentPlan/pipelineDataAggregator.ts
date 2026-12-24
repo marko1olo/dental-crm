@@ -1,5 +1,5 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
-import { kopecksToRubles, rublesToKopecks, sumKopecks, toExactKopecks } from "@dental/shared";
+import { kopecksToRubles, parseStrictFiniteNumber, rublesToKopecks, sumKopecks, toExactKopecks } from "@dental/shared";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
 	appointments,
@@ -19,8 +19,7 @@ function safeIso(d: unknown, fallback: string): string {
 }
 
 function safeNum(val: unknown): number {
-	const n = Number(val);
-	return Number.isFinite(n) ? n : 0;
+	return parseStrictFiniteNumber(val) ?? 0;
 }
 
 function resolveStoredPipelineStage(value: string | null | undefined): PipelineStage | null {
@@ -229,7 +228,7 @@ export async function aggregatePipelineData(
 				status: p.status,
 				stage,
 				patientId: p.patientId,
-				patientName: p.patientName || "Без имени",
+				patientName: p.patientName?.trim() || "",
 				patientPhone: p.patientPhone || null,
 				doctorId: p.doctorId || null,
 				doctorName: p.doctorName || "Врач не назначен",

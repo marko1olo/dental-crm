@@ -2,7 +2,7 @@ import { and, asc, desc, eq } from "drizzle-orm";
 import {
 	type ResolvedImplantInstallationInput,
 	kopecksToRubles,
-	rublesToKopecks,
+	parseStrictRublesToKopecks,
 } from "@dental/shared";
 import { inventoryItems, inventoryTransactions } from "../../db/schema.js";
 import { fefoStockService } from "../../services/inventory/fefoStockService.js";
@@ -53,8 +53,7 @@ function resolveImplantCostKopecks(invItem: {
 	pricePerUnitKopecks?: bigint | number | null;
 	pricePerUnit?: string | null;
 }): bigint {
-	const legacyRub = Number(invItem.pricePerUnit ?? 0);
-	const legacyKopecks = BigInt(rublesToKopecks(Number.isFinite(legacyRub) ? legacyRub : 0));
+	const legacyKopecks = BigInt(parseStrictRublesToKopecks(invItem.pricePerUnit) ?? 0);
 	if (typeof invItem.unitCostKopecks === "bigint" && (invItem.unitCostKopecks > 0n || legacyKopecks === 0n)) {
 		return invItem.unitCostKopecks;
 	}
@@ -144,7 +143,7 @@ export async function deductImplantScrew(
 		const itemName = exactBrandSeed ? exactBrandSeed.name : fallbackName;
 
 		const defaultCostRub = exactBrandSeed?.unitCostRub ?? fallbackSeed?.unitCostRub ?? "0.00";
-		const defaultCostKopecks = BigInt(rublesToKopecks(Number(defaultCostRub)));
+		const defaultCostKopecks = BigInt(parseStrictRublesToKopecks(defaultCostRub) ?? 0);
 		const defaultLot = input.lotNumber || exactBrandSeed?.lotNumber || "";
 		const defaultExp = input.expirationDate || exactBrandSeed?.expirationDate || null;
 		const defaultSku =

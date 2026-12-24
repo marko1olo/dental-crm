@@ -336,7 +336,7 @@ export const formatLabOrderFormZtl1A4Protocol = (
 		{
 			id: typeof order.id === "string" && order.id.length === 36 ? order.id : undefined,
 			patientId: String(order.patientId || "—"),
-			patientName: String(order.patientFullName || order.patientName || "Пациент"),
+			patientName: String(order.patientFullName || order.patientName || "").trim(),
 			labName: String(order.labName || "Зуботехническая лаборатория"),
 			labContactId: String(order.labId || order.labContactId || "—"),
 			workType: safeWorkType,

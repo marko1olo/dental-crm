@@ -304,7 +304,7 @@ export function computeToothOBB(
   const isImplant = tooth.status === "IMPLANT";
   const halfMD = tooth.canonicalWidthMm > 0 ? tooth.canonicalWidthMm / 2 + 1.0 : 4.0;
   const halfBL = isImplant ? 3.5 : 5.0;
-  const halfAC = isImplant ? 8.0 : 11.0;
+  const halfApicocoronalMm = isImplant ? 8.0 : 11.0;
 
   // 4. Clinical Torque, Tip, and Rotation Angles
   // Torque: buccolingual tilt relative to the local arch normal plane
@@ -329,7 +329,7 @@ export function computeToothOBB(
     axisLong: eLong,
     axisBuccoLingual: eBL,
     axisMesioDistal: eMD,
-    halfExtentsMm: [halfMD, halfBL, halfAC],
+    halfExtentsMm: [halfMD, halfBL, halfApicocoronalMm],
     torqueDeg,
     tipDeg,
     rotationDeg,

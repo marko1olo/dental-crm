@@ -1,5 +1,6 @@
 import net from "node:net";
 import tls from "node:tls";
+import { parseStrictInteger } from "@dental/shared";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 
 const logger = createApiLogger("valkeyPubSubBridge");
@@ -77,9 +78,9 @@ export function parseRespValue(buf: Buffer, offset = 0): RespParseResult | null 
 		// Integer (:)
 		const crlf = findCrlf(buf, offset + 1);
 		if (crlf === -1) return null;
-		const num = Number.parseInt(buf.subarray(offset + 1, crlf).toString("utf8"), 10);
+		const num = parseStrictInteger(buf.subarray(offset + 1, crlf).toString("utf8"), 10);
 		return {
-			value: Number.isFinite(num) ? num : 0,
+			value: num ?? 0,
 			nextOffset: crlf + 2,
 		};
 	}

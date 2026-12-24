@@ -410,7 +410,7 @@ export async function calculateDoctorProfitability(
 				return {
 					doctorId: docId ?? null,
 					name: docId
-						? docMap.get(docId) || "Врач клиники"
+						? (docMap.get(docId) ?? "")
 						: "Общая касса",
 					revenue,
 					revenueKopecks,

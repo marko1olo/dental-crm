@@ -124,9 +124,21 @@ export function deduceBlackClassFromSurfaces(
 	if (!surfaces || surfaces.length === 0) return "class_I";
 	const surfSet = new Set(surfaces);
 
-	const n = typeof toothNumber === "string" ? parseInt(toothNumber, 10) : (toothNumber ?? 16);
-	const toothInQuad = n % 10;
-	const isAnterior = toothInQuad >= 1 && toothInQuad <= 3; // Резцы и клыки
+	const parsedTooth =
+		typeof toothNumber === "number"
+			? Number.isInteger(toothNumber) && isValidFdiToothNumberCore(toothNumber)
+				? toothNumber
+				: null
+			: typeof toothNumber === "string"
+				? (() => {
+						const cleaned = toothNumber.trim().replace(/^[#№]+/, "").replace(/\./g, "").trim();
+						if (!/^\d{2}$/.test(cleaned)) return null;
+						const num = Number.parseInt(cleaned, 10);
+						return isValidFdiToothNumberCore(num) ? num : null;
+					})()
+				: null;
+	const toothInQuad = parsedTooth !== null ? parsedTooth % 10 : null;
+	const isAnterior = toothInQuad !== null && toothInQuad >= 1 && toothInQuad <= 3; // Резцы и клыки
 
 	if (isAnterior) {
 		if (surfSet.has("vestibular") && surfSet.size === 1) return "class_V";

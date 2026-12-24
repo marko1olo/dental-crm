@@ -71,7 +71,7 @@ export async function fetchPatientMedicalRecords(
 				id: v.id,
 				visitId: v.visitId,
 				visitDate: v.createdAt ? v.createdAt.toISOString() : null,
-				doctorName: doc?.fullName || "Врач клиники",
+				doctorName: doc?.fullName?.trim() || "",
 				specialty: docSpecialty,
 				complaint: v.complaint || null,
 				diagnosisDescription: [v.diagnosisIcd10, v.diagnosisTooth ? `(зуб ${v.diagnosisTooth})` : ""]

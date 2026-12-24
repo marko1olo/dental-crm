@@ -258,7 +258,7 @@ export async function loadPayments(input: {
 			sourceEntityId,
 			patientId: patientMatch.id,
 			patientName:
-				readString(v, "patientFullName") ?? patientRef ?? "Пациент",
+				readString(v, "patientFullName") ?? patientRef ?? "",
 			visitId,
 			invoiceId,
 			kind,

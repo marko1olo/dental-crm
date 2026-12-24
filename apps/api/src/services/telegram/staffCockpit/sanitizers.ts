@@ -67,10 +67,10 @@ export function formatStaffRoleLabel(role: StaffCockpitRole | string): string {
  */
 export function formatPatientInitials(fullName: string): string {
 	const trimmed = fullName.trim();
-	if (!trimmed) return "Пациент";
+	if (!trimmed) return "";
 	const parts = trimmed.split(/\s+/).filter(Boolean);
-	if (parts.length === 0) return "Пациент";
-	if (parts.length === 1) return parts[0] ?? "Пациент";
+	if (parts.length === 0) return "";
+	if (parts.length === 1) return parts[0] ?? "";
 
 	const lastName = parts[0];
 	const firstInitial = parts[1] ? `${parts[1][0]?.toUpperCase()}.` : "";

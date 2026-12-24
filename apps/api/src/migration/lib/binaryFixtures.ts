@@ -3,6 +3,8 @@
  * для верификационных сценариев и тестов миграции.
  */
 
+import { parseStrictInteger } from "@dental/shared";
+
 /** Кодирует текст в однобайтовую кодировку через обратную таблицу декодера. */
 export function encodeSingleByte(text: string, encoding: string): Buffer {
 	const decoder = new TextDecoder(encoding);
@@ -82,7 +84,11 @@ export function buildDbfFile(
 			let bytes: Buffer;
 			if (field.type === "I") {
 				bytes = Buffer.alloc(4);
-				bytes.writeInt32LE(Number(value) || 0);
+				const parsedInt = value.trim().length === 0 ? 0 : parseStrictInteger(value, 10);
+				if (parsedInt === null) {
+					throw new RangeError(`Invalid DBF integer fixture value for ${field.name}: "${value}"`);
+				}
+				bytes.writeInt32LE(parsedInt);
 			} else if (field.type === "Y") {
 				bytes = Buffer.alloc(8);
 				bytes.writeBigInt64LE(BigInt(Math.round(Number(value) * 10000)));

@@ -80,7 +80,7 @@ export function renderEstimatePrintableHtml(data: EstimateRenderData): string {
 	const birthDate = escapeXml(data.patient.birthDate || "—");
 	const patientPhone = escapeXml(data.patient.phone || "—");
 
-	const doctorName = escapeXml(data.attendingDoctor?.fullName || "Лечащий врач");
+	const doctorName = escapeXml(data.attendingDoctor?.fullName?.trim() || "—");
 	const specialty = escapeXml(data.attendingDoctor?.specialty || "Врач-стоматолог");
 
 	const subtotalRub = formatRub(data.subtotalKopecks);

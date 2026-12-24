@@ -1,4 +1,4 @@
-import { kopecksToRubles } from "@dental/shared";
+import { kopecksToRubles, parseStrictFiniteNumber } from "@dental/shared";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
 import { withTenantReadCtx } from "../../db/rls.js";
@@ -104,11 +104,11 @@ export function doctorProfitabilityRow(
 	name: string,
 	totalRevenue: string | number | null,
 ): DoctorProfitabilitySnapshotRow {
-	const revenue = Number(totalRevenue ?? 0);
+	const revenue = parseStrictFiniteNumber(totalRevenue) ?? 0;
 
 	return {
 		name,
-		revenue: Number.isFinite(revenue) ? revenue : 0,
+		revenue,
 		margin: null,
 		completionRate: null,
 	};

@@ -134,7 +134,7 @@ async function resolveClinicMeta(
 		.where(eq(organizations.id, organizationId))
 		.limit(1);
 	return {
-		title: organization?.name ?? "Клиника",
+		title: organization?.name?.trim() ?? "",
 		timezone: resolvedClinic?.timezone?.trim() || "Europe/Moscow",
 	};
 }
@@ -383,7 +383,7 @@ export async function registerPublicAppointmentActionRoutes(
 							dueAt: new Date(),
 							title: "Запрос переноса приёма по ссылке",
 							body:
-								`${patient?.fullName ?? "Пациент"} запросил перенос приёма ${moment} через ссылку в сообщении. ` +
+								`${patient?.fullName?.trim() ? `${patient.fullName.trim()} запросил` : "Запрошен"} перенос приёма ${moment} через ссылку в сообщении. ` +
 								"Свяжитесь с пациентом для выбора удобного времени.",
 							workflowCode: "appointment_reschedule_followup",
 						});
@@ -467,7 +467,7 @@ export async function registerPublicAppointmentActionRoutes(
 						dueAt: new Date(),
 						title: "Пациент отменил приём по ссылке",
 						body:
-							`${patient?.fullName ?? "Пациент"} отменил приём ${moment} через ссылку в сообщении. ` +
+							`${patient?.fullName?.trim() ? `${patient.fullName.trim()} отменил` : "Отменён"} приём ${moment} через ссылку в сообщении. ` +
 							"Слот освободился: предложите время другому пациенту из листа ожидания и уточните, нужен ли перенос.",
 						workflowCode: "appointment_reschedule_followup",
 					});

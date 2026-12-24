@@ -463,7 +463,7 @@ async function sendOptOutAcknowledgement(
 				intent: "transactional_reply",
 				// scope остаётся служебным: это ответ на обращение, не реклама.
 				scope: "service",
-				body: optOutAcknowledgement(intent, clinic?.name ?? "Клиника"),
+				body: optOutAcknowledgement(intent, clinic?.name?.trim() ?? ""),
 				dedupeKey: `optout-ack:${eventId}`,
 			},
 			tx,

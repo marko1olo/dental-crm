@@ -1,3 +1,4 @@
+import { parseStrictFiniteNumber } from "@dental/shared";
 import { and, eq, gte, sql, type Column } from "drizzle-orm";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import { appointments } from "../../db/schema.js";
@@ -81,12 +82,10 @@ export async function calculateNoShowHeatmap(
 	let totalNoShow = 0;
 
 	for (const row of noShowRaw) {
-		const rawDow = Number(row.dayOfWeek);
-		const dow = Number.isFinite(rawDow) ? rawDow : 1;
-		const rawHr = Number(row.hour);
-		const hr = Number.isFinite(rawHr) ? rawHr : 0;
-		const rawCnt = Number(row.count);
-		const cnt = Number.isFinite(rawCnt) && rawCnt > 0 ? Math.floor(rawCnt) : 0;
+		const dow = parseStrictFiniteNumber(row.dayOfWeek) ?? 1;
+		const hr = parseStrictFiniteNumber(row.hour) ?? 0;
+		const rawCnt = parseStrictFiniteNumber(row.count);
+		const cnt = rawCnt !== null && rawCnt > 0 ? Math.floor(rawCnt) : 0;
 		const key = `${dow}_${hr}`;
 		let cell = matrix.get(key);
 		if (!cell) {

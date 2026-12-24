@@ -604,7 +604,7 @@ export const generateEndoProtocol043 = formatEndoClinicalDiaryProtocol;
 export function formatEndoPatientMemo(params: EndoPatientMemoParams): string {
 	const clinicName = params.clinicName.trim() || "Стоматологическая клиника DENTE";
 	const clinicPhone = params.clinicPhone ? params.clinicPhone.trim() : "";
-	const patientName = params.patientName.trim() || "Пациент";
+	const patientName = params.patientName.trim();
 	const doctorName = params.doctorName.trim() || "Врач-стоматолог-терапевт (эндодонтист)";
 	const date = params.date || new Date().toLocaleDateString("ru-RU");
 	const toothName = params.toothAnatomicalNameRu
@@ -621,7 +621,7 @@ export function formatEndoPatientMemo(params: EndoPatientMemoParams): string {
 
 	return [
 		`Памятка пациенту после эндодонтического лечения корневых каналов (клиника «${clinicName}»):`,
-		`Пациент: ${patientName}`,
+		...(patientName ? [`Пациент: ${patientName}`] : []),
 		`Лечащий врач: ${doctorName}`,
 		`Дата приёма: ${date}`,
 		`Пролеченный зуб: ${toothName}`,

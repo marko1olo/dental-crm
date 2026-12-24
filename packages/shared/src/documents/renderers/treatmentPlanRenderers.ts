@@ -126,7 +126,7 @@ export function renderForm003vuHtml(payload: MedicalCardExtract003vuPayload | Fo
 		const interv = st.performedIntervention || st.intervention || st.interventionSummary || "—";
 		const anesth = st.anesthesiaUsed ? `Анестезия: ${st.anesthesiaUsed}` : "";
 		const fullInterv = anesth ? `${interv}<br/><span style="color:#64748b; font-size:7pt;">${anesth}</span>` : interv;
-		const doc = st.attendingDoctorFullName || st.doctorName || p.attendingDoctorFullName || "Лечащий врач";
+		const doc = st.attendingDoctorFullName || st.doctorName || p.attendingDoctorFullName || "—";
 
 		return `
       <tr>
@@ -156,7 +156,7 @@ export function renderForm003vuHtml(payload: MedicalCardExtract003vuPayload | Fo
 		("headOfDepartment" in payload && typeof payload.headOfDepartment === "string"
 			? payload.headOfDepartment
 			: "") ||
-		"Главный врач";
+		"—";
 
 	return `<!DOCTYPE html>
 <html lang="ru">

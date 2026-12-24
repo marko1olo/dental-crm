@@ -5,6 +5,7 @@
  * Мандаты 8e, 8n, 8x, 8bf, 8bg, 8bo, 8az.
  */
 
+import { parseStrictInteger } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
@@ -102,7 +103,11 @@ export function registerBranchesRoutes(app: FastifyInstance): void {
 			const chairCountMap = new Map<string, number>();
 			for (const row of chairsCountRows) {
 				if (row.clinicId) {
-					chairCountMap.set(row.clinicId, Number(row.count) || 0);
+					const parsedCount = parseStrictInteger(row.count, 10);
+					if (parsedCount === null || parsedCount < 0) {
+						throw new RangeError(`Invalid chair count from DB for clinic ${row.clinicId}: ${String(row.count)}`);
+					}
+					chairCountMap.set(row.clinicId, parsedCount);
 				}
 			}
 

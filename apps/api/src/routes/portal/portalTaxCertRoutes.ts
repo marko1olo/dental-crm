@@ -687,7 +687,7 @@ async function renderClinicalExtractHtml(tx: TenantDb, patientId: string, organi
   <div class="data-row"><div class="data-label">Назначения:</div><div class="data-val">${escapeHtml(recommendations || "Не указаны")}</div></div>
 
   <div class="stamp-box">
-    <div><strong>Лечащий врач:</strong> ${escapeHtml(doctorName || "Не указан")}</div>
+    <div><strong>Лечащий врач:</strong> ${escapeHtml(doctorName?.trim() || "—")}</div>
     <div><strong>М.П. Клиники</strong> — выписка сформирована из электронной медицинской карты (не является документом, подписанным УКЭП)</div>
   </div>
 </body>

@@ -40,7 +40,7 @@ export function generateVddsPatIniContent(patient: VddsMediaDescriptor): string 
 	const lines = [
 		"[PATIENT]",
 		`PATID=${patId}`,
-		`NAME=${patient.lastName || "Пациент"}`,
+		`NAME=${patient.lastName?.trim() || ""}`,
 		`VORNAME=${patient.firstName || ""}`,
 		`GEBDAT=${formattedBirth}`,
 		`GESCHLECHT=${genderCode}`,

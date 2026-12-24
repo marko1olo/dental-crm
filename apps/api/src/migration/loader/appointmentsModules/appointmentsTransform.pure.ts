@@ -238,7 +238,7 @@ export function prepareVisitsRows(params: {
 			sourceEntityId: linkKeyOf(row),
 			patientId: patientMatch.id,
 			patientName:
-				readString(v, "patientFullName") ?? patientRef ?? "Пациент",
+				readString(v, "patientFullName") ?? patientRef ?? "",
 			appointmentId,
 			doctorId: doctorMatch?.id ?? null,
 			complaint: readString(v, "complaint"),

@@ -156,7 +156,7 @@ export async function processSettlementAndBomStage(
 					await tx.insert(advanceDepositTaggings).values({
 						organizationId: orgId,
 						patientId: resolvedPatientId,
-						patientName: patientName || "Пациент",
+						patientName: patientName?.trim() || "",
 						depositAmountKopecks: BigInt(overpaymentKopecks),
 						taggedTargetType: "patient_deposit",
 						taggedTargetName: `Авансовый депозит по приему ${effectiveVisitId}`,

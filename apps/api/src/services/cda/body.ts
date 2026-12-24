@@ -9,6 +9,7 @@
  * Plus optional clinical sections (Complications 55109-3, Comorbidities 11348-0, Tray 46264-8).
  */
 
+import { parseStrictInteger } from "@dental/shared";
 import type { CdaContext } from "./util.js";
 import {
 	EGISZ_OIDS,
@@ -58,8 +59,8 @@ export function generateCdaBody(ctx: CdaContext): string {
 	// ==========================================
 	const rawDentalItems = params.dentalStatus || params.odontogram || [];
 	const dentalItems = [...rawDentalItems].sort((a, b) => {
-		const numA = Number.parseInt(String(a.tooth), 10) || 0;
-		const numB = Number.parseInt(String(b.tooth), 10) || 0;
+		const numA = parseStrictInteger(String(a.tooth).trim(), 10) ?? 0;
+		const numB = parseStrictInteger(String(b.tooth).trim(), 10) ?? 0;
 		if (numA !== numB) return numA - numB;
 		return String(a.condition || "").localeCompare(String(b.condition || ""));
 	});
@@ -207,8 +208,8 @@ export function generateCdaBody(ctx: CdaContext): string {
 	// ==========================================
 	const rawServicesList = params.services || params.servicesRendered || [];
 	const servicesList = [...rawServicesList].sort((a, b) => {
-		const toothA = a.tooth ? Number.parseInt(String(a.tooth), 10) || 0 : 0;
-		const toothB = b.tooth ? Number.parseInt(String(b.tooth), 10) || 0 : 0;
+		const toothA = a.tooth ? (parseStrictInteger(String(a.tooth).trim(), 10) ?? 0) : 0;
+		const toothB = b.tooth ? (parseStrictInteger(String(b.tooth).trim(), 10) ?? 0) : 0;
 		if (toothA !== toothB) return toothA - toothB;
 		return String(a.code || "").localeCompare(String(b.code || ""));
 	});

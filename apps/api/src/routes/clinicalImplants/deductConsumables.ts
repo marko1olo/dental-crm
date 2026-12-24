@@ -2,7 +2,7 @@ import { and, asc, eq, ilike, or } from "drizzle-orm";
 import {
 	type ResolvedImplantInstallationInput,
 	kopecksToRubles,
-	rublesToKopecks,
+	parseStrictRublesToKopecks,
 } from "@dental/shared";
 import { inventoryItems } from "../../db/schema.js";
 import type { DbExecutor } from "../../services/treatmentConsumables/types.js";
@@ -45,8 +45,7 @@ function resolveInventoryUnitCostKopecks(item: {
 	if (Number.isFinite(priceKop) && priceKop > 0) {
 		return BigInt(Math.round(priceKop));
 	}
-	const legacyRub = Number(item.pricePerUnit || 0);
-	return BigInt(rublesToKopecks(Number.isFinite(legacyRub) ? legacyRub : 0));
+	return BigInt(parseStrictRublesToKopecks(item.pricePerUnit) ?? 0);
 }
 
 async function deductSingleConsumable(
@@ -118,7 +117,7 @@ async function deductSingleConsumable(
 		const defaultName = matchedSeed?.name ?? params.materialName;
 		const defaultCostRub = matchedSeed?.unitCostRub ?? "0.00";
 		const defaultCostKopecks =
-			matchedSeed?.unitCostKopecks ?? BigInt(rublesToKopecks(Number(defaultCostRub)));
+			matchedSeed?.unitCostKopecks ?? BigInt(parseStrictRublesToKopecks(defaultCostRub) ?? 0);
 		const defaultUnit = matchedSeed?.unit ?? "шт.";
 		const defaultSku = matchedSeed?.sku ?? null;
 		const defaultBarcode = matchedSeed?.barcode ?? null;

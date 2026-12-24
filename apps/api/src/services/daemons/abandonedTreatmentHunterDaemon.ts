@@ -360,9 +360,9 @@ export async function runWeeklyRetentionScan(options?: {
 					freezeUntil && freezeUntil >= now && freezeUntil <= freezeSoonThreshold,
 				);
 
-				const firstName = (patient.fullName || "Пациент").trim().split(/\s+/)[1]
-					|| (patient.fullName || "Пациент").trim().split(/\s+/)[0]
-					|| "Пациент";
+				const trimmedFullName = (patient.fullName || "").trim();
+				const nameParts = trimmedFullName ? trimmedFullName.split(/\s+/) : [];
+				const firstName = nameParts[1] || nameParts[0] || "";
 
 				const recommendedActionRu = isSoloDoctor
 					? freezeExpiring
@@ -375,7 +375,7 @@ export async function runWeeklyRetentionScan(options?: {
 				records.push({
 					planId: plan.id,
 					patientId: patient.id,
-					patientFullName: patient.fullName || "Пациент",
+					patientFullName: trimmedFullName,
 					patientPhone: patient.phone,
 					funnelKind: funnel.kind,
 					funnelTitleRu: freezeExpiring

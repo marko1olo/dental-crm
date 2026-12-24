@@ -1,6 +1,6 @@
 import {
 	kopecksToRubles,
-	rublesToKopecks,
+	parseStrictRublesToKopecks,
 	sumKopecks,
 	toExactKopecks,
 	type Kopecks,
@@ -64,10 +64,24 @@ export function calculateLeakFunnelMetrics(
 
 		if (lead.uncompletedPlanKopecks !== undefined && lead.uncompletedPlanKopecks !== null) {
 			const rawKop = Number(lead.uncompletedPlanKopecks);
-			kopeckParts.push(toExactKopecks(Number.isFinite(rawKop) ? Math.round(rawKop) : 0));
+			if (!Number.isFinite(rawKop)) {
+				throw new RangeError(`Invalid uncompletedPlanKopecks for lead ${lead.id}`);
+			}
+			kopeckParts.push(toExactKopecks(Math.round(rawKop)));
+		} else if (
+			lead.uncompletedPlanSumRub !== undefined &&
+			lead.uncompletedPlanSumRub !== null &&
+			!(typeof lead.uncompletedPlanSumRub === "string" && lead.uncompletedPlanSumRub.trim().length === 0)
+		) {
+			const parsedKop = parseStrictRublesToKopecks(lead.uncompletedPlanSumRub);
+			if (parsedKop === null) {
+				throw new RangeError(
+					`Invalid uncompletedPlanSumRub for lead ${lead.id}: ${String(lead.uncompletedPlanSumRub)}`,
+				);
+			}
+			kopeckParts.push(parsedKop);
 		} else {
-			const rub = Number(lead.uncompletedPlanSumRub) || 0;
-			kopeckParts.push(rublesToKopecks(rub));
+			kopeckParts.push(0);
 		}
 	}
 

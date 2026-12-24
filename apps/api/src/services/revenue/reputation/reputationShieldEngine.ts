@@ -108,7 +108,7 @@ export async function processPatientNpsRating(params: {
 			.where(eq(denteTelegramBotConfigs.organizationId, params.organizationId))
 			.limit(1);
 
-		const clinicName = clinicRow?.name || orgRow?.name || "Клиника";
+		const clinicName = clinicRow?.name?.trim() || orgRow?.name?.trim() || "";
 		const isSolo = orgRow?.clinicMode === "solo_doctor";
 		const timeZone =
 			(await clinicTimeZone(params.organizationId, tx)) ||

@@ -1,6 +1,6 @@
 import { and, eq, ilike, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { maskPhoneDisplay } from "@dental/shared";
+import { maskPhoneDisplay, parseStrictFiniteNumber } from "@dental/shared";
 import { onTenantTxCommit, withSavepoint, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { crmLeads, patients } from "../../db/schema.js";
 import { CallerLookupService } from "../../services/telephony/callerLookupService.js";
@@ -130,7 +130,8 @@ export async function telephonyWebhookHandler(
 			: null;
 	const transcriptionSnippet = (fullTranscript || aiSummary || "").trim().slice(0, 1000) || null;
 	const rawDuration = data.duration || data.duration_seconds || data.billsec || data.talk_time;
-	const durationSeconds = rawDuration != null ? Math.max(0, Number.parseInt(String(rawDuration), 10) || 0) : 0;
+	const parsedDuration = rawDuration != null ? parseStrictFiniteNumber(rawDuration) : null;
+	const durationSeconds = parsedDuration !== null ? Math.max(0, Math.trunc(parsedDuration)) : 0;
 	const detectedProvider = detectTelephonyProvider(data, String(data.event || data.notification_name || data.event_type || data.cmd || ""));
 
 	// SSRF DNS check runs strictly outside PG TX before opening withTenantWriteCtx

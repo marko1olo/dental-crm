@@ -77,7 +77,7 @@ export type OsteotomyRecommendation = z.infer<typeof osteotomyRecommendationSche
 
 export const boneSiteAssessmentSchema = z.object({
 	implantId: z.string(),
-	toothNumber: z.number().int().min(11).max(48),
+	toothNumber: z.number().int().min(11).max(48).nullable(),
 	meanHU: z.number(),
 	mischClass: mischBoneClassSchema,
 	lekholmZarbType: lekholmZarbTypeSchema,

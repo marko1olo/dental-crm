@@ -897,7 +897,7 @@ export const sberPosTransactionHandler = async (
 			hardwareModel: "sber_smartpos" as const,
 			timeoutMs: 60000,
 			retryCount: 2,
-			clinicName: org?.name || "Клиника",
+			clinicName: org?.name?.trim() || "",
 			clinicAddress: org?.legalAddress || "",
 			clinicInn: org?.inn || "",
 		};

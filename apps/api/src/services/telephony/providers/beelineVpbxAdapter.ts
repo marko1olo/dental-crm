@@ -8,6 +8,7 @@
  * - Click-to-call (`PUT /apis/portal/abonents/{id}/call`) & Xsi-Events subscription
  */
 
+import { parseStrictFiniteNumber } from "@dental/shared";
 import {
 	detectAutoResponderOrSpamText,
 	evaluateRfVpbxPreSttSpamGuard,
@@ -260,9 +261,8 @@ export class BeelineVpbxAdapter implements IRfVpbxProviderAdapter {
 		const internalExtension =
 			extractXmlTagText(xml, ["extension", "abonentId", "userId"]) ?? null;
 		const durationRaw = extractXmlTagText(xml, ["duration", "talkDuration"]);
-		const durationSeconds = durationRaw
-			? Math.max(0, Number.parseInt(durationRaw, 10) || 0)
-			: 0;
+		const parsedDuration = durationRaw ? parseStrictFiniteNumber(durationRaw) : null;
+		const durationSeconds = parsedDuration !== null ? Math.max(0, Math.trunc(parsedDuration)) : 0;
 		const recordingId =
 			extractXmlTagText(xml, ["recordingId", "recordId"]) ?? null;
 		const rawUrl =

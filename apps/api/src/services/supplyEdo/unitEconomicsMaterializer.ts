@@ -5,6 +5,7 @@ import {
 	computeVisitUnitEconomicsFormula,
 	formatDateKeyInTimeZone,
 	parseMdlpDataMatrix,
+	parseStrictFiniteNumber,
 	percentageOfKopecks,
 	SNO_TAX_SYSTEMS,
 	type ImplantScanMarginInput,
@@ -477,10 +478,8 @@ export async function recomputeVisitUnitEconomics(
 	let hasImplantInvTx = false;
 
 	for (const invTx of invTxRows) {
-		const rawQty = Number.parseFloat(
-			invTx.qty ?? invTx.quantityChanged ?? "0",
-		);
-		const absQty = Number.isFinite(rawQty) ? Math.abs(rawQty) : 0;
+		const rawQty = parseStrictFiniteNumber(invTx.qty ?? invTx.quantityChanged);
+		const absQty = rawQty !== null ? Math.abs(rawQty) : 0;
 		const txUnitCostKop = toSafeKopecksNumber(invTx.unitCostKopecks);
 		const rowCostKop = Math.round(absQty * Math.max(0, txUnitCostKop));
 		if (invTx.isOverdraft || invTx.unitCostKopecks === 0n) {

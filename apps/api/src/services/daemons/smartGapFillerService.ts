@@ -110,7 +110,7 @@ export async function triggerSmartGapFiller(
 			return null;
 		}
 
-		const doctorName = appt.doctorFullName || "Врач клиники";
+		const doctorName = appt.doctorFullName?.trim() || "";
 		const excludedPatientId = options?.excludePatientId ?? appt.patientId ?? null;
 
 		const durationMinutes = Math.max(
@@ -204,7 +204,7 @@ export async function triggerSmartGapFiller(
 		for (const entry of waitlistEntries) {
 			if (!entry.patientId) continue;
 			if (excludedPatientId && entry.patientId === excludedPatientId) continue;
-			const name = entry.patientFullName || "Пациент";
+			const name = entry.patientFullName?.trim() || "";
 
 			const preferredRanges = parsePreferredRanges(entry.preferredTimeRanges);
 			const timeFits = slotFitsRanges(slotStartMinute, preferredRanges);
@@ -259,7 +259,9 @@ export async function triggerSmartGapFiller(
 				reasonParts.push("к этому же врачу");
 			}
 
-			const draftMessage = `Здравствуйте, ${name}! В ${clinicName} освободилось окно на прием к доктору (${doctorName}) на ${timeFormatted}. Сможете подойти?`;
+			const greeting = name ? `Здравствуйте, ${name}!` : "Здравствуйте!";
+			const doctorSuffix = doctorName ? ` к доктору (${doctorName})` : "";
+			const draftMessage = `${greeting} В ${clinicName} освободилось окно на прием${doctorSuffix} на ${timeFormatted}. Сможете подойти?`;
 
 			candidates.push({
 				patientId: entry.patientId,
@@ -285,9 +287,11 @@ export async function triggerSmartGapFiller(
 				) {
 					continue;
 				}
-				const name = p.patientFullName || "Пациент";
+				const name = p.patientFullName?.trim() || "";
 
-				const draftMessage = `Здравствуйте, ${name}! У доктора (${doctorName}) освободилось удобное время на ${timeFormatted} для продолжения вашего плана лечения. Забронировать за вами?`;
+				const greeting = name ? `Здравствуйте, ${name}!` : "Здравствуйте!";
+				const doctorPart = doctorName ? `У доктора (${doctorName})` : "В клинике";
+				const draftMessage = `${greeting} ${doctorPart} освободилось удобное время на ${timeFormatted} для продолжения вашего плана лечения. Забронировать за вами?`;
 
 				candidates.push({
 					patientId: p.patientId,

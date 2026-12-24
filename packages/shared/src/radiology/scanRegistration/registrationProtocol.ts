@@ -23,7 +23,7 @@ export function formatScanRegistrationA4Protocol(
 	input: ScanRegistrationProtocolInput,
 ): string {
 	const clinic = input.clinicName?.trim() || "СТОМАТОЛОГИЧЕСКАЯ КЛИНИКА";
-	const patient = input.patientName?.trim() || "Не указан";
+	const patient = input.patientName?.trim() || "—";
 	const doctor = input.doctorName?.trim() || "Врач-стоматолог";
 	const date = input.dateStr?.trim() || getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 	const toothStr = input.toothNumber ? `Зуб FDI ${input.toothNumber}` : "Не указан";
@@ -149,10 +149,10 @@ export function formatScanRegistrationA4Protocol(
  */
 export function formatRegistrationA4Protocol(
 	result: RegistrationProtocolInput,
-	patientName: string = "Не указан",
+	patientName: string = "",
 	doctorName: string = "Врач-стоматолог",
 ): string {
-	const pName = (patientName ?? "").trim() || "Не указан";
+	const pName = (patientName ?? "").trim() || "—";
 	const dName = (doctorName ?? "").trim() || "Врач-стоматолог";
 
 	const statusText = result.isClinicallyAcceptable

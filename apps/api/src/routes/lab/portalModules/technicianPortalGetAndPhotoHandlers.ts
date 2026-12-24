@@ -32,13 +32,13 @@ function resolveLabSecurityDeps(request: FastifyRequest): LabPortalTokenSecurity
 
 function formatPatientInitials(fullName?: string | null, fallbackId?: string): string {
 	if (!fullName || !fullName.trim()) {
-		return fallbackId ? `Пациент №${fallbackId}` : "Пациент";
+		return fallbackId ? `№${fallbackId}` : "";
 	}
 	const parts = fullName.trim().split(/\s+/);
 	if (parts.length === 1) {
-		return parts[0] ?? "Пациент";
+		return parts[0] ?? "";
 	}
-	const lastName = parts[0] ?? "Пациент";
+	const lastName = parts[0] ?? "";
 	const initials = parts.slice(1).map((p) => `${p.charAt(0).toUpperCase()}.`).join(" ");
 	return `${lastName} ${initials}`.trim();
 }

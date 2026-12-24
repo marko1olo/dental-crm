@@ -323,7 +323,7 @@ export async function executeIssueGiftCertificate(
 					patientId: effectivePurchaserId,
 					kkmDocNumber: certDocNumber,
 					reasonText: `Продажа подарочного сертификата №${serialNumber} (тег 1214: Аванс, предмет расчета 1212 = 10)`,
-					operatorName: "Администратор",
+					operatorName: "",
 					metadata: {
 						tenderType: "certificate_sale",
 						paymentMethod: effectivePaymentMethod,

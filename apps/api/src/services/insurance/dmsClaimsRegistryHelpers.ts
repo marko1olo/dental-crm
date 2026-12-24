@@ -260,7 +260,7 @@ export async function renderDmsRegistryExport(
 		phone: clinicRow?.phone || orgRow?.website || "Не указан",
 		...(orgRow?.email ? { email: orgRow.email } : {}),
 		medicalLicenseNumber: orgRow?.medicalLicenseNumber || "Не указана",
-		chiefDoctorNameRu: orgRow?.signatoryName || "Главный врач",
+		chiefDoctorNameRu: orgRow?.signatoryName?.trim() || "",
 		chiefAccountantNameRu: orgRow?.signatoryName || "Главный бухгалтер",
 	};
 

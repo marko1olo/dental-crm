@@ -3,13 +3,16 @@
  * @description Вспомогательные скрипты PowerShell для оптического захвата экрана и ROI визиографа.
  */
 
+import { parseStrictFiniteNumber } from "@dental/shared";
+
 export function buildCaptureScript(
 	savePathPs: string,
 	roi?: { x: number; y: number; width: number; height: number },
 	targetScreenIndex = 0,
 ): string {
 	const escapedPath = savePathPs.replace(/'/g, "''");
-	const safeIdx = Math.max(0, Math.floor(Number(targetScreenIndex) || 0));
+	const parsedIdx = parseStrictFiniteNumber(targetScreenIndex);
+	const safeIdx = parsedIdx !== null ? Math.max(0, Math.floor(parsedIdx)) : 0;
 	const preamble = [
 		"$ErrorActionPreference = 'Stop'",
 		"Add-Type -AssemblyName System.Windows.Forms,System.Drawing",

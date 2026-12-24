@@ -55,9 +55,9 @@ export function verifyPhotoBridgeLanOrigin(
 }
 
 export function getPatientInitials(fullName: string | null | undefined): string {
-	if (!fullName || !fullName.trim()) return "Пациент";
+	if (!fullName || !fullName.trim()) return "";
 	const parts = fullName.trim().split(/\s+/);
-	const first = parts[0] ?? "Пациент";
+	const first = parts[0] ?? "";
 	const second = parts[1];
 	const third = parts[2];
 	if (!second) return first;

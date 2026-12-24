@@ -218,7 +218,7 @@ export async function handleGetTreatmentPlanById(
 				`К-${patientRow.id.slice(0, 8).toUpperCase()}`
 			: undefined,
 		doctorId: primaryDoctorId,
-		doctorFullName: primaryDoctor?.fullName ?? "Лечащий врач",
+		doctorFullName: primaryDoctor?.fullName?.trim() ?? "",
 		createdAtIso: plan.createdAt.toISOString(),
 		validUntilIso: plan.priceFrozenUntil ? plan.priceFrozenUntil.toISOString() : undefined,
 		items: items.map((item) => {

@@ -195,7 +195,7 @@ export async function generateCuratorPreCallBrief(
 	privacySession.registerKnownNames([snapshot.patientFullName]);
 
 	const rawContext = [
-		`Пациент: ${snapshot.patientFullName ?? "Пациент"}`,
+		snapshot.patientFullName?.trim() ? `Пациент: ${snapshot.patientFullName.trim()}` : "",
 		snapshot.patientPhone ? `Телефон: ${snapshot.patientPhone}` : "",
 		`План: ${snapshot.plan.name} (статус: ${snapshot.plan.status}, сумма: ${formatKopecksToRub(planTotalKop)})`,
 		snapshot.plan.declinedReason ? `Причина паузы: ${snapshot.plan.declinedReason}` : "",

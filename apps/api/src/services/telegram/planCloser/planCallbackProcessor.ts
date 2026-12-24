@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, inArray } from "drizzle-orm";
-import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { kopecksToRubles, parseStrictRublesToKopecks, rublesToKopecks } from "@dental/shared";
 import {
 	onTenantTxCommit,
 	type TenantDb,
@@ -207,7 +207,7 @@ export async function getPendingTreatmentPlansForPatient(
 
 			for (const plan of rawPlans) {
 				const docUser = plan.doctorId ? doctorMap.get(plan.doctorId) : undefined;
-				const doctorName = docUser?.fullName || "Лечащий врач";
+				const doctorName = docUser?.fullName?.trim() || "";
 				const doctorTitle = docUser
 					? docUser.role === "doctor"
 						? "Врач-стоматолог"
@@ -222,12 +222,16 @@ export async function getPendingTreatmentPlansForPatient(
 					0,
 				);
 				const planRawKopecks = Math.max(0, Math.trunc(Number(plan.totalPriceKopecks ?? 0)));
+				const parsedFallbackPriceKop =
+					plan.totalPrice !== null && plan.totalPrice !== undefined && plan.totalPrice.trim().length > 0
+						? parseStrictRublesToKopecks(plan.totalPrice)
+						: 0;
 				const grossKopecks =
 					planRawKopecks > 0
 						? planRawKopecks
 						: itemsSumKopecks > 0
 							? itemsSumKopecks
-							: rublesToKopecks(Math.max(0, Number.parseFloat(plan.totalPrice || "0") || 0));
+							: Math.max(0, parsedFallbackPriceKop ?? 0);
 				const netKopecks = Math.max(
 					0,
 					grossKopecks - Math.max(0, Math.trunc(Number(plan.planDiscountKopecks ?? 0))),
@@ -271,7 +275,7 @@ export async function getPendingTreatmentPlansForPatient(
 					planId: plan.id,
 					organizationId: resolvedOrgId,
 					patientId: patient.id,
-					patientName: patient.fullName || "Пациент",
+					patientName: patient.fullName?.trim() || "",
 					patientPhone: patient.phone,
 					doctorId: plan.doctorId,
 					doctorName,

@@ -622,7 +622,7 @@ export async function registerPortalOdontogramRoutes(
 							id: r.id,
 							title: sanitizeClinicalTextForPatient(r.title) ?? "Проведённое лечение",
 							statusRu: "Выполнено",
-							doctorName: r.doctorName?.trim() || "Врач клиники",
+							doctorName: r.doctorName?.trim() || "",
 							performedAtIso: dt instanceof Date ? dt.toISOString() : null,
 						};
 					});

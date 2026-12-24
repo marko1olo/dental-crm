@@ -8,7 +8,7 @@ import {
 	WARRANTY_POLICY_PRESETS,
 	type ProcedureSpecificConsentProcedure,
 } from "../legal/legalContractsAndConsents.js";
-import { kopecksToRubles, rublesToKopecks } from "../money.js";
+import { kopecksToRubles, parseStrictRublesToKopecks } from "../money.js";
 import { kopecksToWordsRu } from "../moneyWordsRu.js";
 import {
 	DEFAULT_CLINIC_LICENSE_NUMBER,
@@ -31,8 +31,26 @@ import {
 
 // (HTML escaping delegated to utils/strings.ts SSOT)
 
-function formatRublesWithKopecks(amountRub: number): string {
-	return kopecksToRubles(rublesToKopecks(Number(amountRub) || 0))
+function parseStrictContractKopecks(
+	amountRub: number | string | null | undefined,
+	fieldName: string,
+): number {
+	if (
+		amountRub === undefined ||
+		amountRub === null ||
+		(typeof amountRub === "string" && amountRub.trim().length === 0)
+	) {
+		return 0;
+	}
+	const kopecks = parseStrictRublesToKopecks(amountRub);
+	if (kopecks === null || kopecks < 0) {
+		throw new RangeError(`Invalid non-negative RUB amount for ${fieldName}: ${String(amountRub)}`);
+	}
+	return kopecks;
+}
+
+function formatRublesWithKopecks(amountRub: number | string | null | undefined): string {
+	return kopecksToRubles(parseStrictContractKopecks(amountRub, "amountRub"))
 		.toLocaleString("ru-RU", {
 			minimumFractionDigits: 2,
 			maximumFractionDigits: 2,
@@ -40,8 +58,8 @@ function formatRublesWithKopecks(amountRub: number): string {
 		.replace(/[\u00A0\u202F]/g, " ");
 }
 
-function convertAmountToRussianWords(amount: number): string {
-	return kopecksToWordsRu(rublesToKopecks(Math.max(0, Number(amount) || 0)));
+function convertAmountToRussianWords(amount: number | string | null | undefined): string {
+	return kopecksToWordsRu(parseStrictContractKopecks(amount, "amount"));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -89,8 +107,12 @@ export const paidServiceContract736PayloadSchema = z.object({
 }).strict();
 export type PaidServiceContract736Payload = z.infer<typeof paidServiceContract736PayloadSchema>;
 
-export type PaidServiceContract736RenderInput = Partial<PaidServiceContract736Payload> & {
-	estimatedTotalAmountRub?: number | null | undefined;
+export type PaidServiceContract736RenderInput = Omit<
+	Partial<PaidServiceContract736Payload>,
+	"estimatedTotalRub"
+> & {
+	estimatedTotalRub?: number | string | null | undefined;
+	estimatedTotalAmountRub?: number | string | null | undefined;
 };
 
 /**
@@ -128,7 +150,11 @@ export function renderPaidServiceContract736Html(payload: PaidServiceContract736
 	const customerPhone = payload.customerPhone?.trim() || patientPhone;
 
 	const scope = payload.serviceScope || "Оказание специализированной стоматологической помощи в соответствии с согласованным Планом лечения";
-	const totalRub = Number(payload.estimatedTotalRub ?? payload.estimatedTotalAmountRub) || 0;
+	const totalKopecks = parseStrictContractKopecks(
+		payload.estimatedTotalRub ?? payload.estimatedTotalAmountRub,
+		"estimatedTotalRub",
+	);
+	const totalRub = kopecksToRubles(totalKopecks);
 	const totalRubFormatted = formatRublesWithKopecks(totalRub);
 	const totalInWords = convertAmountToRussianWords(totalRub);
 
@@ -331,7 +357,10 @@ export function renderActOfCompletedWorksHtml(payload: ActOfCompletedWorksRender
     </tr>`;
 	}).join("");
 
-	const finalTotal = payload.totalAmountRub != null ? Number(payload.totalAmountRub) : computedTotal;
+	const finalTotal =
+		payload.totalAmountRub != null
+			? kopecksToRubles(parseStrictContractKopecks(payload.totalAmountRub, "totalAmountRub"))
+			: computedTotal;
 	const totalFormatted = formatRublesWithKopecks(finalTotal);
 	const totalInWords = convertAmountToRussianWords(finalTotal);
 	const warrantyText = payload.warrantyTermsText || "12 месяцев при соблюдении рекомендаций врача и гигиены";

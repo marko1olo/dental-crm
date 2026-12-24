@@ -220,21 +220,28 @@ export function buildFittingAppointmentDraft({
 	finalShade,
 	dueDate,
 }: FittingAppointmentDraftParams) {
-	const toothLabel = selectedTeeth.length > 0 ? selectedTeeth.join(", ") : "11";
+	const toothLabel = selectedTeeth.length > 0 ? selectedTeeth.join(", ") : "";
+	const noteParts = [
+		material,
+		toothLabel ? `зуб ${toothLabel}` : "",
+		finalShade ? `цвет ${finalShade}` : "",
+	].filter(Boolean);
 	return {
 		patientId: effectivePatientId,
 		patientName: formPatientName,
 		patientPhone: "",
 		doctorId: formDoctorId || null,
 		doctorName: formDoctorName || "Врач-ортопед",
-		serviceTitle: `Примерка и фиксация: ${material} (зуб ${toothLabel})`,
+		serviceTitle: toothLabel
+			? `Примерка и фиксация: ${material} (зуб ${toothLabel})`
+			: `Примерка и фиксация: ${material}`,
 		serviceCode: "A16.07.004",
 		durationMinutes: 45,
 		scheduledDate: effectiveFittingDate,
 		targetDate: effectiveFittingDate,
 		stageKind: "stage_3_orthopedics",
 		orderNumber: gostOrderNumber,
-		notes: `Автобронь примерки из ЗТЛ № ${gostOrderNumber} (${material}, зуб ${toothLabel}, цвет ${finalShade}). Дедлайн ЗТЛ: ${dueDate || "—"}.`,
+		notes: `Автобронь примерки из ЗТЛ № ${gostOrderNumber} (${noteParts.join(", ")}). Дедлайн ЗТЛ: ${dueDate || "—"}.`,
 	};
 }
 
@@ -260,7 +267,7 @@ export function buildLabOrderApiPayload(params: BuildLabOrderPayloadParams) {
 	const parts = (formPatientName || "").trim().split(/\s+/).filter(Boolean);
 	const tokenizedInitials = parts.length > 0
 		? parts.map((p, idx) => (idx === 0 ? p : `${p[0]?.toUpperCase()}.`)).join(" ")
-		: "Пациент";
+		: "";
 	const qrPayload = `DNT-LAB:${gostOrderNumber || "ORDER"}|${tokenizedInitials}|${toothFdiStr}|${finalShade}`;
 
 	const effectivePriceKopecks = priceKopecks ?? totalLabPriceKopecks ?? (totalLabPriceRub != null ? rublesToKopecks(totalLabPriceRub) : 0);

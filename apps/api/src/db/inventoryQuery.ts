@@ -9,6 +9,7 @@ import {
 import {
 	kopecksToRub,
 	multiplyKopecksFractional,
+	parseStrictFiniteNumber,
 	rublesToKopecks,
 } from "@dental/shared";
 import type { DbTransaction } from "../services/inventory/fefoStockService.js";
@@ -53,6 +54,17 @@ export interface WarehouseLocationBatchRow {
 	totalRemaining: string | number | null;
 }
 
+function parseInventoryQty(value: string | number | null | undefined, fieldName: string): number {
+	if (value === undefined || value === null || (typeof value === "string" && value.trim().length === 0)) {
+		return 0;
+	}
+	const parsed = parseStrictFiniteNumber(value);
+	if (parsed === null) {
+		throw new RangeError(`Invalid inventory numeric value for ${fieldName}: ${String(value)}`);
+	}
+	return parsed;
+}
+
 export function summarizeWarehouseLocationRows(
 	rows: readonly WarehouseLocationBatchRow[],
 ): Map<string, WarehouseLocationSummary> {
@@ -69,7 +81,7 @@ export function summarizeWarehouseLocationRows(
 	>();
 
 	for (const row of rows) {
-		const qty = Number(row.totalRemaining) || 0;
+		const qty = parseInventoryQty(row.totalRemaining, "totalRemaining");
 		let entry = accum.get(row.inventoryItemId);
 		if (!entry) {
 			entry = {
@@ -130,7 +142,7 @@ export function mergeWarehouseLocationScopes<
 	return serializedItems.map((item) => {
 		const summary = summaries.get(item.id);
 		if (!summary) {
-			const fallbackQty = Number(item.stockQuantity ?? item.currentQty ?? 0) || 0;
+			const fallbackQty = parseInventoryQty(item.stockQuantity ?? item.currentQty, "stockQuantity");
 			return {
 				...item,
 				locationScope: "main" as const,
@@ -461,7 +473,7 @@ export const inventoryQuery = {
 
 		for (const r of rows) {
 			resultMap.set(r.inventoryItemId, {
-				totalRemainingQty: Number(r.totalRemaining) || 0,
+				totalRemainingQty: parseInventoryQty(r.totalRemaining, "totalRemaining"),
 				activeBatchesCount: r.batchesCount || 0,
 				nearestExpirationDate: r.minExpDate || null,
 			});

@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { parseStrictInteger } from "@dental/shared";
 import type { db } from "../../../db/client.js";
 import { withTenantWriteCtx } from "../../../db/rls.js";
 import { withCrossTenantInfra } from "../../../security/publicTokenResolver.js";
@@ -32,7 +33,7 @@ async function fetchAllEightQueues(
 			queueName: row.queueName || "default",
 			subsystem: "system_background_jobs",
 			status: row.status || "pending",
-			count: Number(row.count) || 0,
+			count: parseStrictInteger(row.count, 10) ?? 0,
 		}));
 	}
 
@@ -90,7 +91,7 @@ async function fetchAllEightQueues(
 					? item.subsystem
 					: "system_background_jobs",
 			status: typeof item.status === "string" ? item.status : "pending",
-			count: Number(item.count) || 0,
+			count: parseStrictInteger(item.count, 10) ?? 0,
 		});
 	}
 	return parsed;

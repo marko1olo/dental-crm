@@ -155,8 +155,12 @@ function hexToBytes(hex: string): Uint8Array {
 	const cleanHex = hex.trim();
 	const bytes = new Uint8Array(cleanHex.length / 2);
 	for (let i = 0; i < cleanHex.length; i += 2) {
-		const pair = cleanHex.substring(i, i + 2);
-		bytes[i / 2] = HEX_TO_BYTE[pair] ?? (Number.parseInt(pair, 16) || 0);
+		const pair = cleanHex.substring(i, i + 2).toLowerCase();
+		const byteVal = HEX_TO_BYTE[pair];
+		if (byteVal === undefined) {
+			throw new Error(`Corrupted hex byte pair in backup payload: "${pair}"`);
+		}
+		bytes[i / 2] = byteVal;
 	}
 	return bytes;
 }
@@ -210,8 +214,12 @@ function deriveKeyStream(secret: string, length: number): Uint8Array {
 		currentHash = sha256Hex(`${secret}:${counter}:${currentHash}`);
 		const toCopy = Math.min(32, length - offset);
 		for (let i = 0; i < toCopy; i++) {
-			const hexPair = currentHash.substring(i * 2, i * 2 + 2);
-			stream[offset + i] = HEX_TO_BYTE[hexPair] ?? (Number.parseInt(hexPair, 16) || 0);
+			const hexPair = currentHash.substring(i * 2, i * 2 + 2).toLowerCase();
+			const byteVal = HEX_TO_BYTE[hexPair];
+			if (byteVal === undefined) {
+				throw new Error(`Corrupted SHA-256 hex digest byte pair: "${hexPair}"`);
+			}
+			stream[offset + i] = byteVal;
 		}
 		offset += toCopy;
 		counter++;

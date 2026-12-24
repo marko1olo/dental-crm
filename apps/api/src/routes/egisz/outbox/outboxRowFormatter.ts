@@ -134,7 +134,7 @@ export function formatOutboxRowForJournal(
 
 	const moSignature = row.moSignaturePkcs7 ? {
 		signatureBase64: row.moSignaturePkcs7, certificateSerialNumber: row.moCertSerial || "",
-		certificateSubject: row.moCertSubject || row.organizationName || "Клиника",
+		certificateSubject: row.moCertSubject || row.organizationName || "",
 		signedAt: toSafeIsoString(row.moSignedAt || row.createdAt), algorithmOid: "1.2.643.7.1.1.1.1",
 	} : undefined;
 
@@ -149,7 +149,7 @@ export function formatOutboxRowForJournal(
 		lastErrorClass: row.lastErrorClass, lastErrorMessage: row.lastErrorMessage,
 		doctorCertSubject: row.doctorCertSubject, doctorSignedAt: row.doctorSignedAt ? toSafeIsoString(row.doctorSignedAt) : null,
 		createdAt: toSafeIsoString(row.createdAt), updatedAt: toSafeIsoString(row.updatedAt), encounterDate: formatDateIsoInTimeZone(toSafeIsoString(row.createdAt), resolvedTz),
-		patient: { id: row.patientId, fullName: row.patientFullName || "Пациент", birthDate: row.patientBirthDate || "", snils: patientSnils, cardNumber: patientCardNumber, polisOms: patientPolisOms },
+		patient: { id: row.patientId, fullName: row.patientFullName || "", birthDate: row.patientBirthDate || "", snils: patientSnils, cardNumber: patientCardNumber, polisOms: patientPolisOms },
 		doctor: { id: row.doctorId, fullName: row.doctorFullName || "Врач", snils: row.doctorSnils || "", position: row.doctorRole || "Врач-стоматолог", specialty: "Стоматология" },
 		clinic: { name: row.organizationName || "Стоматологическая клиника", oid: readGatewayConfig().clinicOid || "", ogrn: row.organizationOgrn || "", inn: row.organizationInn || "" },
 		doctorSignature, moSignature, clinicSignature: moSignature, registrationInfo, validationError,

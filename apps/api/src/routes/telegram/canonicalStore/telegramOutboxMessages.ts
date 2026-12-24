@@ -1,6 +1,7 @@
 import {
 	denteTelegramMessagePreviewSchema,
 	denteTelegramOutboxResponseSchema,
+	parseStrictInteger,
 	type CommunicationTask,
 	type DenteTelegramBotSettings,
 	type DenteTelegramMessagePreview,
@@ -432,8 +433,7 @@ export function buildDenteTelegramOutbox(
 	const limit = Math.max(1, Math.min(300, Math.trunc(opts.limit ?? 100)));
 	const statusFilter = opts.status ?? "all";
 	const templateKindFilter = opts.templateKind ?? "all";
-	const parsedOffset = Number.parseInt(opts.cursor ?? "0", 10);
-	const safeOffset = Math.max(0, Number.isFinite(parsedOffset) ? parsedOffset : 0);
+	const safeOffset = Math.max(0, parseStrictInteger(opts.cursor, 10) ?? 0);
 	const now = new Date().toISOString();
 	const nowMs = Date.now();
 	const runtime = resolveDenteTelegramOutboxRuntimeScope(runtimeScope);

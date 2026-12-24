@@ -567,7 +567,7 @@ export class SyncAdministrativeHandlers {
 				.values({
 					id: patientId,
 					organizationId,
-					fullName: String(newPatientPayload.fullName || "Без имени"),
+					fullName: String(newPatientPayload.fullName || "").trim(),
 					phone: newPatientPayload.phone
 						? String(newPatientPayload.phone)
 						: null,

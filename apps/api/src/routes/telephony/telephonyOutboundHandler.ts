@@ -86,7 +86,7 @@ export async function telephonyOutboundCallHandler(
 		});
 	}
 
-	const patientName = body.patientName || "Пациент";
+	const patientName = body.patientName?.trim() || "";
 	const patientId = body.patientId && UUID_REGEX.test(body.patientId) ? body.patientId : null;
 
 	const rawIdempotencyKey = request.headers["idempotency-key"] || request.headers["x-idempotency-key"];

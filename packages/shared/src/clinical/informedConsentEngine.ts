@@ -452,8 +452,8 @@ export function createConsentAuditRecord(params: {
 		};
 	}
 
-	const pt = (params.patientFullName || "Пациент").trim().toUpperCase();
-	const doc = (params.doctorFullName || "Лечащий врач-стоматолог").trim().toUpperCase();
+	const pt = (params.patientFullName || "").trim().toUpperCase();
+	const doc = (params.doctorFullName || "").trim().toUpperCase();
 
 	const canonicalPayload = [
 		"--- CANONICAL DENTAL INFORMED CONSENT AUDIT TRAIL ---",
@@ -479,7 +479,7 @@ export function createConsentAuditRecord(params: {
 		timestampIso: nowIso,
 		patientFullName: params.patientFullName,
 		patientId: params.patientId,
-		doctorFullName: params.doctorFullName || "Лечащий врач-стоматолог",
+		doctorFullName: params.doctorFullName?.trim() || "",
 		documentCode: params.documentCode,
 		documentTitle: params.documentTitle || params.documentCode,
 		documentTextSha256: docSha,

@@ -5,6 +5,7 @@ import {
 	formatKopecksRu,
 	formatKopecksToRub,
 	kopecksToRubles,
+	parseStrictFiniteNumber,
 	rublesToKopecks,
 } from "../../money.js";
 import {
@@ -432,22 +433,36 @@ export function calculateDmsGuaranteeSplit(
 		}
 
 		// 5. Расчет базового процента покрытия
+		const parseCoveragePct = (rawPct: unknown, fieldName: string): number => {
+			if (
+				rawPct === undefined ||
+				rawPct === null ||
+				(typeof rawPct === "string" && rawPct.trim().length === 0)
+			) {
+				return 0;
+			}
+			const parsed = parseStrictFiniteNumber(rawPct);
+			if (parsed === null) {
+				throw new RangeError(`Invalid DMS coverage percent for ${fieldName}: ${String(rawPct)}`);
+			}
+			return parsed;
+		};
 		let pct = 100;
 		if (options.contract) {
 			switch (it.category) {
 				case "therapy":
-					pct = Number(options.contract.coverageTherapyPct) || 0;
+					pct = parseCoveragePct(options.contract.coverageTherapyPct, "coverageTherapyPct");
 					break;
 				case "surgery":
-					pct = Number(options.contract.coverageSurgeryPct) || 0;
+					pct = parseCoveragePct(options.contract.coverageSurgeryPct, "coverageSurgeryPct");
 					break;
 				case "orthodontics":
 				case "prosthetics":
-					pct = Number(options.contract.coverageOrthoPct) || 0;
+					pct = parseCoveragePct(options.contract.coverageOrthoPct, "coverageOrthoPct");
 					break;
 				case "hygiene":
 				case "periodontology":
-					pct = Number(options.contract.coverageHygienePct) || 0;
+					pct = parseCoveragePct(options.contract.coverageHygienePct, "coverageHygienePct");
 					break;
 				case "consultation":
 				case "imaging":

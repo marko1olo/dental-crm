@@ -125,7 +125,7 @@ export async function handleAtolCall(
 	}
 
 	if (toolName === "open_shift") {
-		const cashierName = optionalString(args.cashierName) ?? "Главный врач";
+		const cashierName = optionalString(args.cashierName) ?? "";
 		const cashierInn = optionalString(args.cashierInn);
 		const shiftResult = await LanKktDriverService.openShift({
 			cashierName,
@@ -271,7 +271,7 @@ export async function handleAtolCall(
 
 	if (toolName === "close_z_report") {
 		const shiftResult = await LanKktDriverService.closeShift({
-			cashierName: optionalString(args.cashierName) ?? "Главный врач",
+			cashierName: optionalString(args.cashierName) ?? "",
 		});
 		if (!shiftResult.success) {
 			return {

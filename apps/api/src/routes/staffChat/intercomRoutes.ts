@@ -96,7 +96,7 @@ export function registerStaffChatIntercomRoutes(app: FastifyInstance): void {
 			const patientAttachment = parsed.data.patientId
 				? {
 						patientId: parsed.data.patientId,
-						fullName: parsed.data.patientName || "Пациент",
+						fullName: parsed.data.patientName?.trim() || "",
 						cabinetNumber: parsed.data.cabinetNumber || null,
 						doctorName: parsed.data.doctorName || principal.fullName || null,
 					}

@@ -11,6 +11,8 @@
  * - Nested clauses inside plural/select branches
  */
 
+import { parseStrictFiniteNumber } from "../money.js";
+
 export type IcuParamValue = string | number | boolean | bigint | null | undefined;
 export type IcuParams = Readonly<Record<string, IcuParamValue>>;
 
@@ -299,8 +301,7 @@ function toNumericValue(val: IcuParamValue): number {
 	if (typeof val === "number") return Number.isFinite(val) ? val : 0;
 	if (typeof val === "bigint") return Number(val);
 	if (typeof val === "string") {
-		const num = Number(val);
-		return Number.isFinite(num) ? num : 0;
+		return parseStrictFiniteNumber(val) ?? 0;
 	}
 	return 0;
 }

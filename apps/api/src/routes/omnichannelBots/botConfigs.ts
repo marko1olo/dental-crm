@@ -538,7 +538,7 @@ export async function exportZipHandler({ organizationId: orgId, request, reply, 
 			.limit(1);
 
 		return {
-			clinicName: orgRecord?.name || "Клиника",
+			clinicName: orgRecord?.name?.trim() || "",
 			clinicTimezone: resolveValidIanaTimeZone(
 				clinicRecord?.timezone,
 				DEFAULT_CLINIC_TIMEZONE,

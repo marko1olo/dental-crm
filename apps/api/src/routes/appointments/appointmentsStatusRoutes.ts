@@ -46,7 +46,7 @@ export async function dispatchPatientArrivedIntercom(
 			appointmentId,
 		);
 
-		const patientName = apptMeta?.patientName || "Пациент";
+		const patientName = apptMeta?.patientName?.trim() || "";
 		const doctorName = apptMeta?.doctorName || "Врач";
 		const chairName = apptMeta?.chairName || "Кабинет";
 
@@ -70,7 +70,9 @@ export async function dispatchPatientArrivedIntercom(
 				senderName,
 				senderRole,
 				messageType: "intercom_ping",
-				content: `🛎️ Пациент ${patientName} прибыл в холл клиники и ожидает приёма. Назначен к: ${doctorName} (${chairName}).`,
+				content: patientName
+					? `🛎️ Пациент ${patientName} прибыл в холл клиники и ожидает приёма. Назначен к: ${doctorName} (${chairName}).`
+					: `🛎️ Пациент прибыл в холл клиники и ожидает приёма. Назначен к: ${doctorName} (${chairName}).`,
 				tx,
 				urgency: "urgent",
 				intercomPreset: "patient_arrived",

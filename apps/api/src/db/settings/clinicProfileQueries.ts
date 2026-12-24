@@ -406,7 +406,7 @@ export async function updateClinicProfileInDb(
 			} else {
 				await tx.insert(schema.clinics).values({
 					organizationId,
-					name: input.clinicName ?? "Клиника",
+					name: input.clinicName?.trim() ?? "",
 					address: input.address ?? null,
 					phone: input.phone ?? null,
 					timezone: input.timezone ?? "Europe/Samara",

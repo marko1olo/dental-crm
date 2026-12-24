@@ -22,6 +22,7 @@ import {
 	INVENTORY_UNITS_METADATA,
 	basisPointsFromPercent,
 	kopecksToRubles,
+	parseStrictFiniteNumber,
 	percentageOfKopecks,
 	resolveValidIanaTimeZone,
 	rublesToKopecks,
@@ -257,10 +258,10 @@ export const handleAcceptanceWaybillRequest = async (
 				preloadedByName.set(existingItem.name.toLowerCase().trim(), existingItem);
 
 				// 2. Ликвидация мягкого овердрафта (Мандат 8n):
-				const rawStock = Number(
-					existingItem.stockQuantity ?? existingItem.currentQty ?? 0,
-				);
-				const currentStock = Number.isFinite(rawStock) ? rawStock : 0;
+				const currentStock =
+					parseStrictFiniteNumber(
+						existingItem.stockQuantity ?? existingItem.currentQty,
+					) ?? 0;
 				const deficit = currentStock < 0 ? Math.abs(currentStock) : 0;
 				if (deficit > 0) {
 					overdraftResolvedCount++;

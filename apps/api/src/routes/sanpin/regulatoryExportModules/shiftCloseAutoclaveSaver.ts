@@ -5,6 +5,7 @@
  */
 
 import crypto from "node:crypto";
+import { parseStrictFiniteNumber } from "@dental/shared";
 import type { TenantDb } from "../../../db/rls.js";
 import { sterilizationLogs } from "../../../db/schema.js";
 import { isPlainRecord, toPlainRecordOrNull } from "../../../lib/safeHttpJson.js";
@@ -55,15 +56,15 @@ export async function saveShiftAutoclaveRecords(
 		const rawTemp = f.targetTemperatureC ?? f.actualTemperatureCelsius ?? sensors?.actualTemperatureCelsius ?? "134.4";
 		const rawPressure = f.targetPressureBar ?? f.actualPressureBar ?? sensors?.actualPressureBar ?? "2.15";
 		const rawDuration = f.exposureTimeMinutes ?? f.actualExposureMinutes ?? sensors?.actualExposureMinutes ?? 5;
-		const tempNum = Number(rawTemp);
-		const pressNum = Number(rawPressure);
-		const durNum = Number(rawDuration);
-		const safeDuration = Number.isFinite(durNum) ? durNum : 5;
+		const tempNum = parseStrictFiniteNumber(rawTemp);
+		const pressNum = parseStrictFiniteNumber(rawPressure);
+		const durNum = parseStrictFiniteNumber(rawDuration);
+		const safeDuration = durNum ?? 5;
 		const passedIndicator = f.chemicalIndicator5Verified != null ? Boolean(f.chemicalIndicator5Verified) : true;
 		const bioTestResult = typeof f.biologicalTestResult === "string" ? f.biologicalTestResult : undefined;
 		const evaluation = evaluateAutoclaveCycle({
-			temperatureCelsius: Number.isFinite(tempNum) ? tempNum : 0,
-			pressureBar: Number.isFinite(pressNum) ? pressNum : null,
+			temperatureCelsius: tempNum ?? 0,
+			pressureBar: pressNum,
 			durationMin: safeDuration,
 			passedIndicator,
 			...(bioTestResult !== undefined ? { biologicalTestResult: bioTestResult } : {}),
@@ -97,8 +98,8 @@ export async function saveShiftAutoclaveRecords(
 				),
 				packagingType,
 				cycleMode: resolveCycleMode(typeof (f.sterilizationProgram || f.cycleMode) === "string" ? String(f.sterilizationProgram || f.cycleMode) : undefined),
-				temperatureCelsius: Number.isFinite(tempNum) ? String(tempNum) : "0",
-				pressureBar: Number.isFinite(pressNum) ? String(pressNum) : null,
+				temperatureCelsius: tempNum !== null ? String(tempNum) : "0",
+				pressureBar: pressNum !== null ? String(pressNum) : null,
 				durationMin: safeDuration,
 				indicatorType: "class5_integrating",
 				passedIndicator,

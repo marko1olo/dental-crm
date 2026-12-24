@@ -105,7 +105,7 @@ export async function handlePendingInvoices(
 			number: invoiceNumber,
 			invoiceNumber,
 			patientId: inv.patientId,
-			patientName: inv.patientName || "Пациент",
+			patientName: inv.patientName || "",
 			patientPhone: inv.patientPhone || undefined,
 			visitId: inv.visitId,
 			organizationId: inv.organizationId,

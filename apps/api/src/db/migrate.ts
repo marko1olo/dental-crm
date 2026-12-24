@@ -110,12 +110,12 @@ function readMigrationsFromDir(dir: string): MigrationFile[] {
 		readdirSync(dir).filter((name) => name.endsWith(".sql")),
 	).map((name) => {
 		const sql = readFileSync(path.join(dir, name), "utf8");
-		const num = Number.parseInt(name, 10);
+		const leadingDigits = /^(\d+)/.exec(name)?.[1];
 		return {
 			name,
 			sql,
 			checksum: createHash("sha256").update(sql).digest("hex"),
-			migrationNumber: Number.isNaN(num) ? 0 : num,
+			migrationNumber: leadingDigits ? Number.parseInt(leadingDigits, 10) : 0,
 		};
 	});
 }

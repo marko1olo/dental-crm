@@ -178,7 +178,7 @@ export async function checkAndGenerateDropoutRecalls(
 
 				const itemSummary = {
 					patientId: plan.patientId,
-					patientName: plan.patientName || "Без имени",
+					patientName: plan.patientName?.trim() || "",
 					planId: plan.id,
 					planTitle,
 					daysInactive,
