@@ -119,6 +119,10 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 					return {
 						error: err.code,
 						reason: "staff_duplicate",
+						isArchived: err.isArchived,
+						...(err.isArchived && err.conflictingStaffId
+							? { archivedStaffId: err.conflictingStaffId }
+							: {}),
 						...(err.duplicateField ? { field: err.duplicateField } : {}),
 						message: err.message,
 					};

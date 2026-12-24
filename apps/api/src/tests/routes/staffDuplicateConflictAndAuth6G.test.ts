@@ -109,17 +109,29 @@ describe("POST /api/settings/staff — duplicate 409 Conflict & auth integrity (
 	const dupPhoneEmail = `dup-phone-${runTag}@clinic.local`;
 	const dupSnilsEmail = `dup-snils-${runTag}@clinic.local`;
 	const uniqueEmail = `petrova.unique6g.${runTag}@clinic.local`;
+	const archivedEmail = `archived.rehire6g.${runTag}@clinic.local`;
+	const archivedAltEmail = `archived.alt6g.${runTag}@clinic.local`;
+	const archivedAltEmail2 = `archived.alt26g.${runTag}@clinic.local`;
+	const afterArchivedEmail = `after.archived6g.${runTag}@clinic.local`;
 	const afterRevokeEmail = `after-revoke-${runTag}@clinic.local`;
 
 	const basePhone = formatRuPhone10(phoneSeed);
 	const altPhone1 = formatRuPhone10(phoneSeed + 1);
 	const altPhone2 = formatRuPhone10(phoneSeed + 2);
 	const altPhone3 = formatRuPhone10(phoneSeed + 3);
+	const archivedPhone = formatRuPhone10(phoneSeed + 4);
+	const altPhone4 = formatRuPhone10(phoneSeed + 5);
+	const altPhone5 = formatRuPhone10(phoneSeed + 6);
+	const altPhone6 = formatRuPhone10(phoneSeed + 7);
 
 	const baseSnils = buildValidSnils(baseSeed);
 	const altSnils1 = buildValidSnils(baseSeed + 1);
 	const altSnils2 = buildValidSnils(baseSeed + 2);
 	const altSnils3 = buildValidSnils(baseSeed + 3);
+	const archivedSnils = buildValidSnils(baseSeed + 4);
+	const altSnils4 = buildValidSnils(baseSeed + 5);
+	const altSnils5 = buildValidSnils(baseSeed + 6);
+	const altSnils6 = buildValidSnils(baseSeed + 7);
 
 	let ownerAHeaders: Record<string, string> = {};
 	let ownerBHeaders: Record<string, string> = {};
@@ -242,10 +254,14 @@ describe("POST /api/settings/staff — duplicate 409 Conflict & auth integrity (
 			const dupEmailJson = dupEmail.json<{
 				error?: string;
 				field?: string;
+				isArchived?: boolean;
+				archivedStaffId?: string;
 				message?: string;
 			}>();
 			assert.equal(dupEmailJson.error, "StaffDuplicate");
 			assert.equal(dupEmailJson.field, "email");
+			assert.equal(dupEmailJson.isArchived, false);
+			assert.equal(dupEmailJson.archivedStaffId, undefined);
 			assert.ok(
 				typeof dupEmailJson.message === "string" &&
 					/[А-Яа-яЁё]/.test(dupEmailJson.message) &&
@@ -342,6 +358,147 @@ describe("POST /api/settings/staff — duplicate 409 Conflict & auth integrity (
 				},
 			});
 			assert.equal(createInOtherOrg.statusCode, 201, createInOtherOrg.body);
+
+			// 6b. Archived staff (isActive = false) duplicate -> 409 with isArchived=true, archivedStaffId & Russian archive guidance
+			const archivedFullName = `Волкова Елена Андреевна (${runTag})`;
+			const createToArchive = await app.inject({
+				method: "POST",
+				url: "/api/settings/staff",
+				headers: ownerAHeaders,
+				payload: {
+					fullName: archivedFullName,
+					role: "doctor",
+					specialties: ["therapist"],
+					email: archivedEmail,
+					phone: archivedPhone.formatted,
+					snils: archivedSnils.formatted,
+				},
+			});
+			assert.equal(createToArchive.statusCode, 201, createToArchive.body);
+			const archivedStaff = createToArchive.json<{ id: string }>();
+			assert.ok(archivedStaff.id);
+
+			const deactivateRes = await app.inject({
+				method: "DELETE",
+				url: `/api/settings/staff/${archivedStaff.id}`,
+				headers: ownerAHeaders,
+			});
+			assert.equal(deactivateRes.statusCode, 200, deactivateRes.body);
+			assert.equal(deactivateRes.json<{ active?: boolean }>().active, false);
+
+			// Re-creating archived staff with same email -> 409 with isArchived=true & archivedStaffId
+			const rehireByEmail = await app.inject({
+				method: "POST",
+				url: "/api/settings/staff",
+				headers: ownerAHeaders,
+				payload: {
+					fullName: "Волкова Елена (Повторный найм)",
+					role: "doctor",
+					specialties: ["therapist"],
+					email: archivedEmail.toUpperCase(),
+					phone: altPhone4.formatted,
+					snils: altSnils4.formatted,
+				},
+			});
+			assert.equal(rehireByEmail.statusCode, 409, rehireByEmail.body);
+			const rehireByEmailJson = rehireByEmail.json<{
+				error?: string;
+				reason?: string;
+				field?: string;
+				isArchived?: boolean;
+				archivedStaffId?: string;
+				message?: string;
+			}>();
+			assert.equal(rehireByEmailJson.error, "StaffDuplicate");
+			assert.equal(rehireByEmailJson.reason, "staff_duplicate");
+			assert.equal(rehireByEmailJson.field, "email");
+			assert.equal(rehireByEmailJson.isArchived, true);
+			assert.equal(rehireByEmailJson.archivedStaffId, archivedStaff.id);
+			assert.ok(
+				typeof rehireByEmailJson.message === "string" &&
+					rehireByEmailJson.message.includes(archivedFullName) &&
+					rehireByEmailJson.message.includes("Персонал → Архив") &&
+					rehireByEmailJson.message.includes("в архиве"),
+				`Expected Russian archive guidance message, got: ${rehireByEmailJson.message}`,
+			);
+
+			// Re-creating archived staff with same SNILS (digits-only) -> 409 with isArchived=true & archivedStaffId
+			const rehireBySnils = await app.inject({
+				method: "POST",
+				url: "/api/settings/staff",
+				headers: ownerAHeaders,
+				payload: {
+					fullName: "Волкова Елена (По СНИЛС)",
+					role: "doctor",
+					specialties: ["therapist"],
+					email: archivedAltEmail,
+					phone: altPhone5.formatted,
+					snils: archivedSnils.digits,
+				},
+			});
+			assert.equal(rehireBySnils.statusCode, 409, rehireBySnils.body);
+			const rehireBySnilsJson = rehireBySnils.json<{
+				error?: string;
+				field?: string;
+				isArchived?: boolean;
+				archivedStaffId?: string;
+				message?: string;
+			}>();
+			assert.equal(rehireBySnilsJson.error, "StaffDuplicate");
+			assert.equal(rehireBySnilsJson.field, "snils");
+			assert.equal(rehireBySnilsJson.isArchived, true);
+			assert.equal(rehireBySnilsJson.archivedStaffId, archivedStaff.id);
+			assert.ok(rehireBySnilsJson.message?.includes("Архив"));
+
+			// Direct DB call throws StaffDuplicateConflictError with isArchived=true and conflictingStaffId
+			await assert.rejects(
+				() =>
+					createStaffMemberInDb(ORG_A_ID, {
+						fullName: "Волкова Прямой Вызов",
+						role: "doctor",
+						specialties: ["therapist"],
+						email: archivedAltEmail2,
+						phone: archivedPhone.eightFormat,
+						snils: null,
+					}),
+				(err: unknown) => {
+					assert.ok(err instanceof StaffDuplicateConflictError);
+					assert.equal(err.statusCode, 409);
+					assert.equal(err.duplicateField, "phone");
+					assert.equal(err.isArchived, true);
+					assert.equal(err.conflictingStaffId, archivedStaff.id);
+					assert.ok(err.message.includes("Персонал → Архив"));
+					return true;
+				},
+			);
+
+			// Verify strictly 1 row exists for archived email (no duplicate created, savepoint clean)
+			const archivedRowsCount = await withTenantWriteCtx(ORG_A_ID, async (tx) => {
+				const rows = await tx
+					.select({ id: users.id, isActive: users.isActive })
+					.from(users)
+					.where(and(eq(users.organizationId, ORG_A_ID), eq(users.email, archivedEmail)));
+				return rows;
+			});
+			assert.equal(archivedRowsCount.length, 1);
+			assert.equal(archivedRowsCount[0]?.id, archivedStaff.id);
+			assert.equal(archivedRowsCount[0]?.isActive, false);
+
+			// Subsequent valid creation still succeeds (201) after archived 409 savepoint rollback
+			const createAfterArchived409 = await app.inject({
+				method: "POST",
+				url: "/api/settings/staff",
+				headers: ownerAHeaders,
+				payload: {
+					fullName: `Соколов Дмитрий Игоревич (${runTag})`,
+					role: "doctor",
+					specialties: ["surgeon"],
+					email: afterArchivedEmail,
+					phone: altPhone6.formatted,
+					snils: altSnils6.formatted,
+				},
+			});
+			assert.equal(createAfterArchived409.statusCode, 201, createAfterArchived409.body);
 
 			// 7. Revoked session MUST still be rejected with 401 invalid_session
 			await revokeStaffSession({

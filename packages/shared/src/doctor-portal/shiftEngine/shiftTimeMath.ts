@@ -15,6 +15,7 @@ import {
 	DEFAULT_CLINIC_TIMEZONE,
 	formatDateIsoInTimeZone,
 	getClinicTodayYmd,
+	getClinicWallClockParts,
 	isValidIanaTimeZone,
 } from "../../time/clinicTime.js";
 import { DEFAULT_CATEGORY_COMMISSION_PERCENT } from "./types.js";
@@ -173,28 +174,38 @@ export function isIsoIntervalOverlap(
 }
 
 /**
- * Calculates night work minutes between 22:00 and 06:00 local time (ТК РФ ст. 96, ст. 154).
+ * Calculates night work minutes between 22:00 and 06:00 in `clinicTimezone` (ТК РФ ст. 96, ст. 154).
+ * Uses SSOT `getClinicWallClockParts` so server OS timezone (e.g. UTC) never skews accruals.
  * Used for statutory timesheet export (Т-13).
  */
-export function calculateNightShiftMinutes(startsAtIso: string, endsAtIso: string): number {
-	const start = new Date(startsAtIso);
-	const end = new Date(endsAtIso);
+export function calculateNightShiftMinutes(
+	startsAtIso: string,
+	endsAtIso: string,
+	clinicTimezone?: string | null,
+): number {
+	const startMs = Date.parse(startsAtIso);
+	const endMs = Date.parse(endsAtIso);
 
-	if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) {
+	if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) {
 		return 0;
 	}
 
+	const resolvedTz = resolveShiftClinicTimezone(clinicTimezone);
+	const ONE_MINUTE_MS = 60_000;
 	let nightMinutes = 0;
-	const cursor = new Date(start.getTime());
+	let cursorMs = startMs;
 
-	// Iterate minute by minute or in 15-minute quantum for high performance
-	while (cursor < end) {
-		const hours = cursor.getHours();
-		// Night hours: 22:00 - 23:59 (>= 22) or 00:00 - 05:59 (< 6)
-		if (hours >= 22 || hours < 6) {
-			nightMinutes += 1;
+	// Advance in half-hour boundary chunks using epoch milliseconds (zero local-TZ/DST drift).
+	while (cursorMs < endMs) {
+		const { hour, minute } = getClinicWallClockParts(cursorMs, resolvedTz);
+		const remainingMinutes = Math.ceil((endMs - cursorMs) / ONE_MINUTE_MS);
+		const minutesToHalfHourBoundary = minute < 30 ? 30 - minute : 60 - minute;
+		const stepMinutes = Math.max(1, Math.min(remainingMinutes, minutesToHalfHourBoundary));
+		// Night hours: 22:00 - 23:59 (>= 22) or 00:00 - 05:59 (< 6) in clinic wall-clock time
+		if (hour >= 22 || hour < 6) {
+			nightMinutes += stepMinutes;
 		}
-		cursor.setMinutes(cursor.getMinutes() + 1);
+		cursorMs += stepMinutes * ONE_MINUTE_MS;
 	}
 
 	return nightMinutes;

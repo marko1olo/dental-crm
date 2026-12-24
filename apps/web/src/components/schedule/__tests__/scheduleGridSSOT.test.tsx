@@ -336,7 +336,7 @@ describe("Schedule Grid & Mobile Agenda View SSOT (Apple HIG & Anti-Desktop-Sque
 		it("completed status maps to neutral slate/gray tones", () => {
 			const theme = getStatusTheme("completed", appointmentLabels);
 			assert.ok(theme.stripe.includes("slate") || theme.stripe.includes("gray"), "Completed stripe must be slate/gray");
-			assert.equal(theme.label, "Завершен");
+			assert.equal(theme.label, "Завершён");
 		});
 	});
 

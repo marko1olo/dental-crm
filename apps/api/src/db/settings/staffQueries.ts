@@ -30,16 +30,19 @@ export class StaffDuplicateConflictError extends Error {
 	readonly code = "StaffDuplicate";
 	readonly duplicateField: "snils" | "inn" | "email" | "phone" | null;
 	readonly conflictingStaffId: string | null;
+	readonly isArchived: boolean;
 
 	constructor(
 		message: string,
 		duplicateField: "snils" | "inn" | "email" | "phone" | null = null,
 		conflictingStaffId: string | null = null,
+		isArchived = false,
 	) {
 		super(message);
 		this.name = "StaffDuplicateConflictError";
 		this.duplicateField = duplicateField;
 		this.conflictingStaffId = conflictingStaffId;
+		this.isArchived = isArchived;
 	}
 }
 
@@ -66,11 +69,17 @@ export async function createStaffMemberInDb(
 				snils: schema.users.snils,
 				email: schema.users.email,
 				phone: schema.users.phone,
+				isActive: schema.users.isActive,
 			})
 			.from(schema.users)
 			.where(eq(schema.users.organizationId, organizationId));
 
-		const duplicate = checkStaffDuplicates(existingUsers, {
+		// Active staff always take precedence over archived records when resolving duplicates.
+		const prioritizedUsers = [...existingUsers].sort(
+			(a, b) => Number(b.isActive) - Number(a.isActive),
+		);
+
+		const duplicate = checkStaffDuplicates(prioritizedUsers, {
 			id: "NEW",
 			fullName: input.fullName,
 			snils: input.snils ?? null,
@@ -79,10 +88,20 @@ export async function createStaffMemberInDb(
 		});
 
 		if (duplicate) {
+			const conflictingUser = prioritizedUsers.find(
+				(u) => u.id === duplicate.conflictingStaffId,
+			);
+			const isArchived = conflictingUser ? !conflictingUser.isActive : false;
+			const archivedName =
+				conflictingUser?.fullName?.trim() || duplicate.conflictingStaffName;
+			const conflictMessage = isArchived
+				? `Сотрудник «${archivedName}» находится в архиве. Восстановите его карточку в разделе «Персонал → Архив» вместо повторного создания.`
+				: duplicate.message;
 			throw new StaffDuplicateConflictError(
-				duplicate.message,
+				conflictMessage,
 				duplicate.field,
 				duplicate.conflictingStaffId || null,
+				isArchived,
 			);
 		}
 

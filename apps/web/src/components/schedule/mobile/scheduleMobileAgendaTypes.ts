@@ -3,6 +3,7 @@ import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import type { QuickBookingSlotInfo } from "../QuickBookingDrawer";
 import { isNegativeAllergyStatement } from "../../../utils/somaticNorm";
 import { extractTeethList, formatTeethCompactLabel } from "../appointmentCard/nameFormatters";
+import { getNormalizedAppointmentStatusLabel } from "../appointmentCard/statusHelpers";
 
 export interface ScheduleMobileAgendaViewProps {
   dashboard: Dashboard;
@@ -103,7 +104,7 @@ export const getStatusTheme = (status: Appointment["status"], labels: Record<str
       return {
         stripe: "bg-slate-400 dark:bg-slate-600",
         badgeBg: "bg-slate-500/15 text-slate-700 dark:text-slate-300 border border-slate-500/30",
-        label: "Завершен",
+        label: getNormalizedAppointmentStatusLabel("completed", labels),
       };
     case "cancelled":
     case "no_show": {

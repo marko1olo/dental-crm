@@ -90,6 +90,77 @@ function parseOptionalBillingRubles(
 	return parsed;
 }
 
+function isPresentRawValue(raw: number | string | undefined): raw is number | string {
+	return raw !== undefined && raw !== null && !(typeof raw === "string" && raw.trim() === "");
+}
+
+function resolveUnitPriceRub(
+	item: RawBillingEventItem,
+	itemId: string,
+	includeBasePrice: boolean,
+): number {
+	if (item.priceKopecks !== undefined) {
+		if (typeof item.priceKopecks === "number" && Number.isFinite(item.priceKopecks)) {
+			if (item.priceKopecks < 0) {
+				clientLogger.warn("[billingEventItemParser] Negative priceKopecks clamped to 0", {
+					itemId,
+					field: "priceKopecks",
+					rawValue: item.priceKopecks,
+				});
+				return 0;
+			}
+			return kopecksToRubles(Math.round(item.priceKopecks));
+		}
+		clientLogger.warn("[billingEventItemParser] Invalid priceKopecks billing field", {
+			itemId,
+			field: "priceKopecks",
+			rawValue: item.priceKopecks,
+		});
+	}
+
+	const candidates: Array<number | string | undefined> = includeBasePrice
+		? [item.unitPriceRub, item.priceRub, item.price, item.basePriceRub]
+		: [item.unitPriceRub, item.priceRub, item.price];
+	const firstPresent = candidates.find(isPresentRawValue);
+	const parsed = parseOptionalBillingRubles(firstPresent, { itemId, field: "priceRub" });
+	if (parsed < 0) {
+		clientLogger.warn("[billingEventItemParser] Negative unitPriceRub clamped to 0", {
+			itemId,
+			field: "priceRub",
+			rawValue: firstPresent,
+		});
+		return 0;
+	}
+	return parsed;
+}
+
+function clampDiscountPercent(
+	rawValue: number,
+	context: { readonly itemId: string; readonly field: string },
+): number {
+	if (rawValue < 0 || rawValue > 100) {
+		clientLogger.warn("[billingEventItemParser] Out-of-range discountPercent clamped to [0, 100]", {
+			...context,
+			rawValue,
+		});
+	}
+	return Math.min(100, Math.max(0, rawValue));
+}
+
+function clampNonNegativeRub(
+	rawValue: number,
+	context: { readonly itemId: string; readonly field: string },
+): number {
+	if (rawValue < 0) {
+		clientLogger.warn("[billingEventItemParser] Negative discountRub clamped to 0", {
+			...context,
+			rawValue,
+		});
+		return 0;
+	}
+	return rawValue;
+}
+
 export function parseBillingServicesList(
 	rawList: readonly RawBillingEventItem[],
 	detail?: RawBillingEventDetail | null | undefined,
@@ -97,11 +168,16 @@ export function parseBillingServicesList(
 	return rawList.map((s, idx) => {
 		const idSuffix = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID().slice(0, 8) : `${Date.now()}-${idx}`;
 		const itemId = s.id || `inv-svc-${Date.now()}-${idSuffix}`;
-		const rawPrice = s.unitPriceRub ?? s.priceRub ?? s.price ?? (typeof s.priceKopecks === "number" && Number.isFinite(s.priceKopecks) ? kopecksToRubles(s.priceKopecks) : undefined);
-		const priceRub = parseOptionalBillingRubles(rawPrice, { itemId, field: "priceRub" });
+		const unitPriceRub = resolveUnitPriceRub(s, itemId, false);
 		const parsedQty = parseOptionalBillingNumber(s.quantity, { itemId, field: "quantity" });
-		const discountPercent = parseOptionalBillingNumber(s.discountPercent, { itemId, field: "discountPercent" });
-		const discountRub = parseOptionalBillingRubles(s.discountRub, { itemId, field: "discountRub" });
+		const discountPercent = clampDiscountPercent(
+			parseOptionalBillingNumber(s.discountPercent, { itemId, field: "discountPercent" }),
+			{ itemId, field: "discountPercent" },
+		);
+		const discountRub = clampNonNegativeRub(
+			parseOptionalBillingRubles(s.discountRub, { itemId, field: "discountRub" }),
+			{ itemId, field: "discountRub" },
+		);
 		const parsedLabCost = parseOptionalBillingRubles(s.labCostRub, { itemId, field: "labCostRub" });
 		let tooth = s.toothCode ?? s.toothNumber ?? detail?.toothCode ?? detail?.toothNumber;
 		if (!tooth) {
@@ -110,11 +186,11 @@ export function parseBillingServicesList(
 		}
 		return {
 			id: itemId,
-			code804n: s.code804n || s.code || "A16.07.001",
+			code804n: s.code804n?.trim() || s.code?.trim() || "",
 			title: s.title || s.name || s.nameRu || "Стоматологическая услуга",
 			toothCode: tooth ? String(tooth) : undefined,
 			quantity: parsedQty > 0 ? parsedQty : 1,
-			unitPriceRub: Math.max(0, priceRub),
+			unitPriceRub,
 			discountPercent,
 			discountRub,
 			isWarranty: Boolean(s.isWarranty),
@@ -139,30 +215,31 @@ export function parseSingleBillingItem(item: RawBillingEventItem): VisitBillingS
 		const match = (item.title || item.name || "").match(/(?:\(?зуб(?:ы)?\s+([A-Za-z0-9,\s]+)\)?|^зуб(?:ы)?\s+([A-Za-z0-9,\s]+):)/i);
 		if (match) tooth = (match[1] || match[2] || "").trim();
 	}
-	const rawPrice =
-		item.unitPriceRub ??
-		item.priceRub ??
-		item.price ??
-		item.basePriceRub ??
-		(typeof item.priceKopecks === "number" && Number.isFinite(item.priceKopecks) ? kopecksToRubles(item.priceKopecks) : undefined);
-	const price = parseOptionalBillingRubles(rawPrice, { itemId, field: "priceRub" });
-	const discountRub = parseOptionalBillingRubles(item.discountRub ?? item.discount, { itemId, field: "discountRub" });
-	const discountPercent =
-		item.discountPercent !== undefined && item.discountPercent !== null && (typeof item.discountPercent !== "string" || item.discountPercent.trim() !== "")
-			? parseOptionalBillingNumber(item.discountPercent, { itemId, field: "discountPercent" })
-			: (price > 0 && discountRub > 0
-				? Math.min(100, calculateKopecksSharePercent(rublesToKopecks(discountRub), rublesToKopecks(price), 0))
-				: 0);
+	const price = resolveUnitPriceRub(item, itemId, true);
 	const parsedQty = parseOptionalBillingNumber(item.quantity, { itemId, field: "quantity" });
+	const quantity = parsedQty > 0 ? parsedQty : 1;
+	const rawDiscountRub = isPresentRawValue(item.discountRub) ? item.discountRub : item.discount;
+	const discountRub = clampNonNegativeRub(
+		parseOptionalBillingRubles(rawDiscountRub, { itemId, field: "discountRub" }),
+		{ itemId, field: "discountRub" },
+	);
+	const discountPercent = isPresentRawValue(item.discountPercent)
+		? clampDiscountPercent(
+				parseOptionalBillingNumber(item.discountPercent, { itemId, field: "discountPercent" }),
+				{ itemId, field: "discountPercent" },
+			)
+		: price > 0 && discountRub > 0
+			? Math.min(100, calculateKopecksSharePercent(rublesToKopecks(discountRub), rublesToKopecks(price) * quantity, 0))
+			: 0;
 	const parsedLabCost = parseOptionalBillingRubles(item.labCostRub, { itemId, field: "labCostRub" });
 
 	return {
 		id: itemId,
-		code804n: item.code804n || item.code || item.priceId || "A16.07.001",
+		code804n: item.code804n?.trim() || item.code?.trim() || item.priceId?.trim() || "",
 		title: item.title || item.name || "Услуга",
 		toothCode: tooth ? String(tooth) : undefined,
-		quantity: parsedQty > 0 ? parsedQty : 1,
-		unitPriceRub: Math.max(0, price),
+		quantity,
+		unitPriceRub: price,
 		discountPercent,
 		discountRub,
 		isWarranty: Boolean(item.isWarranty),

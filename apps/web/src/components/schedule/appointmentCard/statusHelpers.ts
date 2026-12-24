@@ -33,7 +33,8 @@ export function getNormalizedAppointmentStatusLabel(
 	if (!status) return "";
 	const s = String(status).toLowerCase();
 	if (s === "completed") {
-		return labels?.[s] && labels[s] !== "Готово" ? labels[s] : "Ожидает оплаты";
+		const custom = labels?.[s]?.trim();
+		return custom && custom !== "Готово" ? custom : "Ожидает оплаты";
 	}
 	if (s === "in_treatment" || s === "in_chair" || s === "in_progress") return "В кресле";
 	if (s === "arrived" || s === "in_clinic" || s === "waiting") return "В холле";
