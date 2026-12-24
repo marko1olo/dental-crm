@@ -18,7 +18,15 @@ import {
 import { documentSignatures, generatedDocuments } from "../../db/schema.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
-import { clinicalDocKinds } from "./query.js";
+import { roleHasPermissionWithOverrides } from "../../security/permissions.js";
+import { fetchRoleMatrixOverrides } from "../../security/permissionsModules/permissionGuards.js";
+import {
+	ACCOUNTANT_ALLOWED_DOC_KINDS,
+	clinicalDocKinds,
+	isAccountantDocumentRole,
+	isCallCenterDocumentRole,
+	isMarketerDocumentRole,
+} from "./query.js";
 
 /**
  * УКЭП-подпись документа. Валидирует отсоединенную подпись CMS (PKCS#7)
@@ -120,7 +128,7 @@ export async function register(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/documents/:id/sign-ukep",
-		permission: { anyOf: ["clinical.write", "patients.write"] },
+		permission: { anyOf: ["clinical.write", "patients.write", "finance.write"] },
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
 		},
@@ -190,9 +198,26 @@ export async function register(app: FastifyInstance) {
 
 					const identity = getRequestIdentity(req);
 					const staffRole = principal?.role ?? identity.role ?? req.user?.role ?? null;
+					const isStaffScoped = Boolean(principal?.userId || identity.userId);
+					if (isMarketerDocumentRole(staffRole) || isCallCenterDocumentRole(staffRole)) {
+						return {
+							kind: "error" as const,
+							statusCode: 403,
+							body: {
+								error: "PermissionDenied",
+								permission: "documents.sign_ukep",
+								role: staffRole,
+								message:
+									"У вашей роли нет прав на подписание документов пациента электронной подписью.",
+							},
+						};
+					}
+
 					const evalAccess = evaluateClinicalAccess(staffRole, {
-						clinicalRole: identity.clinicalRole ?? null,
-						canSignMedicalRecords: identity.canSignMedicalRecords ?? false,
+						clinicalRole: principal?.clinicalRole ?? identity.clinicalRole ?? null,
+						canSignMedicalRecords:
+							principal?.canSignMedicalRecords ?? identity.canSignMedicalRecords ?? false,
+						isMedicalWorker: principal?.isMedicalWorker ?? identity.isMedicalWorker,
 						specialties: identity.specialties ?? null,
 					});
 					if (clinicalDocKinds.has(doc.kind) && !evalAccess.hasClinicalAccess) {
@@ -207,6 +232,46 @@ export async function register(app: FastifyInstance) {
 									"Подписание клинических медицинских документов электронной подписью доступно только врачу или главному врачу.",
 							},
 						};
+					}
+
+					if (isStaffScoped && staffRole) {
+						const overrides = await fetchRoleMatrixOverrides(orgId, tx);
+						const clinicalContext = {
+							clinicalRole: principal?.clinicalRole ?? identity.clinicalRole ?? null,
+							canSignMedicalRecords:
+								principal?.canSignMedicalRecords ?? identity.canSignMedicalRecords ?? false,
+							isMedicalWorker: principal?.isMedicalWorker ?? identity.isMedicalWorker,
+							specialties: identity.specialties ?? null,
+						};
+						const hasClinicalOrPatientsWrite =
+							roleHasPermissionWithOverrides(
+								staffRole,
+								"clinical.write",
+								overrides,
+								clinicalContext,
+							) ||
+							roleHasPermissionWithOverrides(
+								staffRole,
+								"patients.write",
+								overrides,
+								clinicalContext,
+							);
+						if (
+							(isAccountantDocumentRole(staffRole) || !hasClinicalOrPatientsWrite) &&
+							!ACCOUNTANT_ALLOWED_DOC_KINDS.has(doc.kind)
+						) {
+							return {
+								kind: "error" as const,
+								statusCode: 403,
+								body: {
+									error: "PermissionDenied",
+									permission: "clinical.write",
+									role: staffRole,
+									message:
+										"Бухгалтер может подписывать УКЭП только финансовые и налоговые документы (справки НДФЛ, акты, счета, чеки, договоры).",
+								},
+							};
+						}
 					}
 
 					const [replayed] = await tx
@@ -225,6 +290,7 @@ export async function register(app: FastifyInstance) {
 						doc,
 						isSignatureReplayed: Boolean(replayed),
 						actorUserId: identity.userId ?? null,
+						staffRole,
 					};
 				});
 
@@ -232,7 +298,7 @@ export async function register(app: FastifyInstance) {
 					return reply.code(readCheck.statusCode).send(readCheck.body);
 				}
 
-				const { doc, isSignatureReplayed, actorUserId } = readCheck;
+				const { doc, isSignatureReplayed, actorUserId, staffRole } = readCheck;
 
 				const signatureValidation = validateGostCmsPkcs7Signature(pkcs7Signature);
 				if (!signatureValidation.valid) {
@@ -304,7 +370,8 @@ export async function register(app: FastifyInstance) {
 
 				if (!certSubject) {
 					certSubject =
-						doc.signatureAttestation?.staffFullName || "Врач-стоматолог";
+						doc.signatureAttestation?.staffFullName ||
+						(isAccountantDocumentRole(staffRole) ? "Бухгалтер" : "Врач-стоматолог");
 				}
 				const signedAtDate = parsedBody.data.signedAt
 					? new Date(parsedBody.data.signedAt)
@@ -407,7 +474,7 @@ export async function register(app: FastifyInstance) {
 						organizationId: orgId,
 						documentId: doc.id,
 						patientId: doc.patientId,
-						signerRole: "doctor",
+						signerRole: isAccountantDocumentRole(staffRole) ? "accountant" : "doctor",
 						signerName: certSubject,
 						signatureType: "ukep_pkcs7",
 						documentSha256:

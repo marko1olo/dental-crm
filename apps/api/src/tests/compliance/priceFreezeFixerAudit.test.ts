@@ -50,8 +50,8 @@ describe("RED TEAM FIXER AUDIT [FIXER-PRICEFREEZE-01]", () => {
 			await db.insert(users).values({
 				id: STAFF_ID,
 				organizationId: ORG_ALPHA,
-				fullName: "Аудитор 1С Альфа",
-				role: "admin",
+				fullName: "Бухгалтер 1С Альфа",
+				role: "accountant",
 			}).onConflictDoNothing();
 		});
 		await withFixtureTenant(ORG_BETA, async () => {
@@ -265,7 +265,7 @@ describe("RED TEAM FIXER AUDIT [FIXER-PRICEFREEZE-01]", () => {
 		const token = signToken(
 			{
 				organizationId: ORG_ALPHA,
-				role: "admin",
+				role: "accountant",
 				userId: STAFF_ID,
 			},
 			authTokenSecret(),

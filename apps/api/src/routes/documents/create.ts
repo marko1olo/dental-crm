@@ -20,6 +20,10 @@ import {
 } from "../../documents/guards.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import {
+	fetchRoleMatrixOverrides,
+	roleHasPermissionWithOverrides,
+} from "../../security/permissions.js";
+import {
 	repairMojibakeDeep,
 	repairMojibakeText,
 } from "../../text/repairMojibake.js";
@@ -28,27 +32,34 @@ import {
 	documentCreateValidationMessageForRequest,
 	toPublicGeneratedDocument,
 } from "./shared.js";
-import { clinicalDocKinds, isReceptionistAllowedPrimaryDoc } from "./query.js";
+import {
+	ACCOUNTANT_ALLOWED_DOC_KINDS,
+	clinicalDocKinds,
+	isAccountantDocumentRole,
+	isCallCenterDocumentRole,
+	isMarketerDocumentRole,
+	isReceptionistAllowedPrimaryDoc,
+} from "./query.js";
 
 export async function register(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/documents",
-		permission: { anyOf: ["clinical.write", "patients.write"] },
+		permission: { anyOf: ["clinical.write", "patients.write", "finance.write"] },
 		idempotency: "optional_header",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
 		},
 		handler: async ({ principal, organizationId: orgId, tx, req, reply }) => {
-			// 152-ФЗ / 323-ФЗ: Создание медицинских документов запрещено маркетологам
+			// 152-ФЗ / 323-ФЗ: Создание документов запрещено маркетологам и операторам колл-центра
 			const staffRole = principal?.role ?? req.user?.role ?? null;
-			if (staffRole === "marketer" || staffRole === "marketing") {
+			if (isMarketerDocumentRole(staffRole) || isCallCenterDocumentRole(staffRole)) {
 				return reply.code(403).send({
 					error: "PermissionDenied",
 					permission: "clinical.document.write",
 					role: staffRole,
 					message:
-						"Маркетолог не имеет права создавать медицинские документы (152-ФЗ / 323-ФЗ)",
+						"Сотрудники маркетинга и колл-центра не имеют права создавать документы пациентов (152-ФЗ / 323-ФЗ).",
 				});
 			}
 
@@ -62,6 +73,33 @@ export async function register(app: FastifyInstance) {
 				});
 			}
 			const input = repairMojibakeDeep(parsedInput.data);
+
+			const isStaffScoped =
+				principal?.authMode === "staff_token" ||
+				(principal?.authMode === "demo_showcase" && Boolean(principal.userId));
+			if (isStaffScoped && staffRole) {
+				const overrides = await fetchRoleMatrixOverrides(orgId, tx);
+				const clinicalCtx = {
+					clinicalRole: principal.clinicalRole ?? null,
+					canSignMedicalRecords: principal.canSignMedicalRecords ?? false,
+					isMedicalWorker: principal.isMedicalWorker,
+				};
+				const hasClinicalOrPatientsWrite =
+					roleHasPermissionWithOverrides(staffRole, "clinical.write", overrides, clinicalCtx) ||
+					roleHasPermissionWithOverrides(staffRole, "patients.write", overrides, clinicalCtx);
+				if (
+					(isAccountantDocumentRole(staffRole) || !hasClinicalOrPatientsWrite) &&
+					!ACCOUNTANT_ALLOWED_DOC_KINDS.has(input.kind)
+				) {
+					return reply.code(403).send({
+						error: "PermissionDenied",
+						permission: "clinical.document.write",
+						role: staffRole,
+						message:
+							"Бухгалтер и финансовый персонал могут создавать только налоговые и финансовые документы (НДФЛ, счета, квитанции, акты, договоры, сметы).",
+					});
+				}
+			}
 
 			const evalAccess = evaluateClinicalAccess(staffRole, {
 				clinicalRole: principal?.clinicalRole ?? null,

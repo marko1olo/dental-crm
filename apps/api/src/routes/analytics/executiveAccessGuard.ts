@@ -42,8 +42,9 @@ export async function requireExecutiveAccess(
 	}
 
 	if (identity.userId) {
-		const role = (identity.role ?? "").toLowerCase();
-		if (isExecutiveRole(role)) {
+		const role = (identity.role ?? "").toLowerCase().trim();
+		// Владелец клиники безусловно обладает правом просмотра P&L (Мандат 8e / 8n)
+		if (role === "owner" || role === "director") {
 			return orgId;
 		}
 
@@ -65,31 +66,52 @@ export async function requireExecutiveAccess(
 			return { overrides: loadedOverrides, clinicMode: mode };
 		});
 
-		const roleOverrides = overrides?.[role] ?? (role === "doctor" ? overrides?.doctor : undefined);
-		const hasExplicitPnlGrant =
-			roleOverrides?.["finance.reports_pnl"] === true ||
-			roleOverrides?.["finance.reports_pnl"] === "full" ||
-			roleOverrides?.["finance.reports_pnl"] === "read";
-		const hasExplicitAnalyticsGrant =
-			roleOverrides?.["analytics.read"] === true ||
-			roleOverrides?.["analytics.read"] === "full" ||
-			roleOverrides?.["analytics.read"] === "read";
+		const aliasTarget =
+			role === "marketing" || role === "smm"
+				? "marketer"
+				: role === "financier" || role === "finance" || role === "bookkeeper"
+					? "accountant"
+					: role === "chief_doctor"
+						? "head_doctor"
+						: role === "call_center" || role === "callcenter" || role === "operator"
+							? "call_center_operator"
+							: undefined;
+		const roleOverrides =
+			overrides?.[role] ??
+			(aliasTarget ? overrides?.[aliasTarget] : undefined);
 
-		// Мандат 8n: admin, administrator, senior_admin, registrar и curator не получают P&L аналитику по умолчанию —
-		// даже если у них есть analytics.read; доступ к P&L открывается строго явным переопределением finance.reports_pnl.
-		const hasExplicitPnlOrAnalytics =
-			role === "curator" ||
-			role === "admin" ||
-			role === "administrator" ||
-			role === "senior_admin" ||
-			role === "registrar"
-				? hasExplicitPnlGrant
-				: hasExplicitPnlGrant ||
-					hasExplicitAnalyticsGrant ||
-					roleHasPermissionWithOverrides(role, "analytics.read", overrides);
+		// Мандат 8n: executive/P&L аналитика требует строго права analytics.pnl
+		// (или явного переопределения finance.reports_pnl / analytics.pnl в матрице прав),
+		// а не базового analytics.read (который есть у marketer и curator для их воронок).
+		// Явный отзыв (false / "none") в roleMatrixOverrides отзывает P&L у non-owner ролей
+		// (включая manager, head_doctor, accountant).
+		const directPnlOverride = roleOverrides?.["analytics.pnl"];
+		const granularPnlOverride = roleOverrides?.["finance.reports_pnl"];
+		let hasPnlAccess: boolean;
+		if (directPnlOverride === false || directPnlOverride === "none") {
+			hasPnlAccess = false;
+		} else if (
+			directPnlOverride === true ||
+			directPnlOverride === "full" ||
+			directPnlOverride === "read"
+		) {
+			hasPnlAccess = true;
+		} else if (granularPnlOverride === false || granularPnlOverride === "none") {
+			hasPnlAccess = false;
+		} else if (
+			granularPnlOverride === true ||
+			granularPnlOverride === "full" ||
+			granularPnlOverride === "read"
+		) {
+			hasPnlAccess = true;
+		} else {
+			hasPnlAccess =
+				isExecutiveRole(role) ||
+				roleHasPermissionWithOverrides(role, "analytics.pnl", overrides);
+		}
 
 		if (role === "doctor") {
-			if (hasExplicitPnlOrAnalytics) {
+			if (hasPnlAccess) {
 				return orgId;
 			}
 
@@ -105,7 +127,7 @@ export async function requireExecutiveAccess(
 			return null;
 		}
 
-		if (hasExplicitPnlOrAnalytics) {
+		if (hasPnlAccess) {
 			return orgId;
 		}
 

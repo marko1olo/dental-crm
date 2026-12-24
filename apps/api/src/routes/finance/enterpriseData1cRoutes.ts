@@ -70,7 +70,7 @@ export async function registerEnterpriseData1cRoutes(
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/v1/integrations/1c/enterprise-data/export",
-		permission: "analytics.read",
+		permission: "analytics.pnl",
 		authOptions: ENTERPRISE_DATA_AUTH_OPTIONS,
 		querySchema: exportQuerySchema,
 		handler: async ({ organizationId, query, runReadTx, request, reply }) => {
@@ -156,7 +156,7 @@ export async function registerEnterpriseData1cRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/v1/integrations/1c/enterprise-data/export",
-		permission: "analytics.read",
+		permission: "analytics.pnl",
 		authOptions: ENTERPRISE_DATA_AUTH_OPTIONS,
 		bodySchema: exportBodySchema,
 		handler: async ({ organizationId, body, runReadTx, request, reply }) => {
@@ -234,7 +234,7 @@ export async function registerEnterpriseData1cRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/v1/integrations/1c/enterprise-data/validate",
-		permission: "analytics.read",
+		permission: "analytics.pnl",
 		authOptions: ENTERPRISE_DATA_AUTH_OPTIONS,
 		bodySchema: validateXmlBodySchema,
 		handler: async ({ organizationId, body, request, reply }) => {

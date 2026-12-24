@@ -42,13 +42,33 @@ export const BACKEND_TO_GRANULAR_PERMISSIONS_MAP: Record<Permission, readonly st
 	"system.secrets.write": ["system.secrets.write"],
 };
 
+/**
+ * Явный резолвер гранулярных алиасов ролей ДО вызова normalizeStaffRoleToCanonical.
+ * Предотвращает тихую эскалацию привилегий (например, "call_center" -> "administrator",
+ * "finance"/"bookkeeper" -> "manager" с чужими клиническими/кассовыми правами).
+ */
+const GRANULAR_ROLE_ALIAS_MAP: Readonly<Record<string, string>> = {
+	call_center: "call_center_operator",
+	callcenter: "call_center_operator",
+	operator: "call_center_operator",
+	marketing: "marketer",
+	smm: "marketer",
+	financier: "accountant",
+	finance: "accountant",
+	bookkeeper: "accountant",
+	lab_technician: "dental_technician",
+};
+
 /** Права роли. Неизвестная роль не получает ничего. */
 export function permissionsForRole(
 	role: string | null | undefined,
 ): readonly Permission[] {
 	if (!role) return [];
 	const normalized = role.toLowerCase().trim();
-	const direct = ROLE_PERMISSIONS[normalized];
+	const aliased = GRANULAR_ROLE_ALIAS_MAP[normalized];
+	const direct =
+		ROLE_PERMISSIONS[normalized] ??
+		(aliased ? ROLE_PERMISSIONS[aliased] : undefined);
 	if (direct) return direct;
 	const canonical = normalizeStaffRoleToCanonical(normalized);
 	if (canonical && canonical !== "unknown") {
@@ -94,7 +114,10 @@ export function executiveRolesFromMatrix(): ReadonlySet<string> {
 export function isExecutiveRole(role: string | null | undefined): boolean {
 	if (!role) return false;
 	const normalized = role.toLowerCase().trim();
-	const direct = ROLE_PERMISSIONS[normalized];
+	const aliased = GRANULAR_ROLE_ALIAS_MAP[normalized];
+	const direct =
+		ROLE_PERMISSIONS[normalized] ??
+		(aliased ? ROLE_PERMISSIONS[aliased] : undefined);
 	if (direct) return direct.includes("analytics.pnl");
 	return roleHasPermission(normalizeStaffRole(normalized), "analytics.pnl");
 }
@@ -166,9 +189,17 @@ export function roleHasPermissionWithOverrides(
 	}
 
 	if (overrides && typeof overrides === "object") {
-		const canonical = normalizeStaffRoleToCanonical(normalizedRole);
+		const aliasedRole = GRANULAR_ROLE_ALIAS_MAP[normalizedRole];
+		const hasDirectOrAliasedMatrixRow = Boolean(
+			ROLE_PERMISSIONS[normalizedRole] ||
+				(aliasedRole && ROLE_PERMISSIONS[aliasedRole]),
+		);
+		const canonical = hasDirectOrAliasedMatrixRow
+			? "unknown"
+			: normalizeStaffRoleToCanonical(normalizedRole);
 		const roleRules =
 			overrides[normalizedRole] ??
+			(aliasedRole ? overrides[aliasedRole] : undefined) ??
 			(canonical !== "unknown" ? overrides[canonical] : undefined);
 
 		if (roleRules && typeof roleRules === "object") {
@@ -343,7 +374,14 @@ export function permissionRefusalMessage(
 	permission: Permission,
 ): string {
 	const action = PERMISSION_ACTIONS[permission];
-	const roleLabel = role ? ROLE_LABELS[role.toLowerCase()] : undefined;
+	const normalizedRole = role ? role.toLowerCase().trim() : "";
+	const aliasedRole = normalizedRole
+		? GRANULAR_ROLE_ALIAS_MAP[normalizedRole]
+		: undefined;
+	const roleLabel = normalizedRole
+		? (ROLE_LABELS[normalizedRole] ??
+			(aliasedRole ? ROLE_LABELS[aliasedRole] : undefined))
+		: undefined;
 	if (!roleLabel) {
 		return (
 			`Ваша роль в клинике не настроена, поэтому ${action} ей не разрешено. ` +

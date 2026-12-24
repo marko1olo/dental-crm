@@ -46,6 +46,7 @@ const DOCTOR_USER_ID = fixtureUuid(NAMESPACE, 3);
 const MARKETER_USER_ID = fixtureUuid(NAMESPACE, 4);
 const RECEPTIONIST_USER_ID = fixtureUuid(NAMESPACE, 5);
 const ADMIN_USER_ID = fixtureUuid(NAMESPACE, 6);
+const ACCOUNTANT_USER_ID = fixtureUuid(NAMESPACE, 7);
 
 test("RED-TEAM HAMMER: WAVE 15 — WebSocket Channels, Speech Dictation & CommerceML Pentest", async (suite) => {
 	let app: FastifyInstance;
@@ -54,6 +55,7 @@ test("RED-TEAM HAMMER: WAVE 15 — WebSocket Channels, Speech Dictation & Commer
 	let marketerToken: string;
 	let receptionistToken: string;
 	let adminToken: string;
+	let accountantToken: string;
 	let clinicToken: string;
 	let databaseReady = false;
 
@@ -121,6 +123,17 @@ test("RED-TEAM HAMMER: WAVE 15 — WebSocket Channels, Speech Dictation & Commer
 			secret,
 		);
 
+		accountantToken = signToken(
+			{
+				organizationId: ORG_ID,
+				userId: ACCOUNTANT_USER_ID,
+				role: "accountant",
+				clinicalRole: null,
+				canSignMedicalRecords: false,
+			},
+			secret,
+		);
+
 		clinicToken = signToken(
 			{
 				organizationId: ORG_ID,
@@ -176,6 +189,13 @@ test("RED-TEAM HAMMER: WAVE 15 — WebSocket Channels, Speech Dictation & Commer
 						role: "admin",
 						canSignMedicalRecords: false,
 						fullName: "Администратор Волны 15",
+					},
+					{
+						id: ACCOUNTANT_USER_ID,
+						organizationId: ORG_ID,
+						role: "accountant",
+						canSignMedicalRecords: false,
+						fullName: "Главный бухгалтер Волны 15",
 					},
 				]).onConflictDoNothing();
 			});
@@ -422,13 +442,12 @@ test("RED-TEAM HAMMER: WAVE 15 — WebSocket Channels, Speech Dictation & Commer
 	});
 
 	// =========================================================================
-	// АТАКА 6: ЛЕГИТИМНЫЙ ДОСТУП АДМИНИСТРАТОРА К ВЫГРУЗКЕ 1С
+	// АТАКА 6: ЛЕГИТИМНЫЙ ДОСТУП БУХГАЛТЕРА К ВЫГРУЗКЕ 1С (И 403 ДЛЯ ADMIN БЕЗ P&L)
 	// =========================================================================
-	await suite.test("ATTACK 6: Legitimate access for administrator to CommerceML", async (t) => {
+	await suite.test("ATTACK 6: Legitimate access for accountant to CommerceML and 403 for admin without analytics.pnl", async (t) => {
 		if (!databaseReady) return t.skip("БД недоступна");
 
-		// Администратор клиники формирует пакет CommerceML
-		const adminCommerceRes = await app.inject({
+		const adminDeniedRes = await app.inject({
 			method: "GET",
 			url: "/api/v1/integrations/1c/commerceml/export?format=json",
 			headers: {
@@ -436,11 +455,22 @@ test("RED-TEAM HAMMER: WAVE 15 — WebSocket Channels, Speech Dictation & Commer
 				"x-dente-staff-token": adminToken,
 			},
 		});
+		assert.equal(adminDeniedRes.statusCode, 403, "Администратор без права analytics.pnl не должен выгружать 1С (8n)");
 
-		assert.equal(adminCommerceRes.statusCode, 200, "Администратор клиники имеет доступ к выгрузке 1С");
-		const adminCommerceData = JSON.parse(adminCommerceRes.body);
-		assert.equal(adminCommerceData.success, true);
+		// Главный бухгалтер клиники формирует пакет CommerceML
+		const accountantCommerceRes = await app.inject({
+			method: "GET",
+			url: "/api/v1/integrations/1c/commerceml/export?format=json",
+			headers: {
+				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": accountantToken,
+			},
+		});
 
-		console.log("✔ АТАКА 6 ОТБИТА: Легитимные бизнес-процессы врача и администратора работают штатно.");
+		assert.equal(accountantCommerceRes.statusCode, 200, "Главный бухгалтер клиники имеет доступ к выгрузке 1С");
+		const accountantCommerceData = JSON.parse(accountantCommerceRes.body);
+		assert.equal(accountantCommerceData.success, true);
+
+		console.log("✔ АТАКА 6 ОТБИТА: Легитимные бизнес-процессы бухгалтера работают штатно, нефинансовые роли изолированы.");
 	});
 });

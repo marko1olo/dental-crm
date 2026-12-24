@@ -5,7 +5,7 @@ import {
 	publicGeneratedDocumentSchema,
 } from "@dental/shared";
 import { kopecksToRubles } from "@dental/shared/money";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { definePublicRoute, defineTenantQuery } from "../../core/routeFactories.js";
@@ -61,9 +61,83 @@ export const clinicalDocKinds = new Set<string>([
 ]);
 
 /**
- * Проверяет, разрешен ли документ для администраторов / регистраторов на ресепшене.
- * Первичные документы, договоры, ИДС, анкеты, согласия, акты и справки выдаются пациенту
- * в зоне ресепшена до, во время или после приёма без бюрократических 403-блокировок.
+ * SSOT разрешённых видов документов для бухгалтерии / финансового персонала (НДФЛ, касса, акты, договоры).
+ * Клинические документы (043/у, ИДС, анестезия, анкеты здоровья, планы лечения, рецепты) строго исключены (152-ФЗ / 323-ФЗ ст. 13).
+ */
+export const ACCOUNTANT_ALLOWED_DOC_KINDS_LIST = [
+	"tax_deduction_certificate",
+	"legacy_tax_deduction_certificate",
+	"tax_deduction_application",
+	"tax_deduction_registry",
+	"payment_invoice",
+	"payment_receipt",
+	"completed_works_act",
+	"installment_payment_schedule",
+	"payment_refund_correction_request",
+	"paid_medical_services_contract",
+	"treatment_cost_estimate",
+] as const satisfies readonly DocumentKind[];
+
+export const ACCOUNTANT_ALLOWED_DOC_KINDS: ReadonlySet<string> = new Set(
+	ACCOUNTANT_ALLOWED_DOC_KINDS_LIST,
+);
+
+const FRONT_DESK_DOCUMENT_ROLES: ReadonlySet<string> = new Set([
+	"owner",
+	"admin",
+	"manager",
+	"senior_admin",
+	"administrator",
+	"registrar",
+	"receptionist",
+	"curator",
+]);
+
+const ACCOUNTANT_DOCUMENT_ROLES: ReadonlySet<string> = new Set([
+	"accountant",
+	"financier",
+	"finance",
+	"bookkeeper",
+]);
+
+const CALL_CENTER_DOCUMENT_ROLES: ReadonlySet<string> = new Set([
+	"call_center_operator",
+	"call_center",
+	"network_callcenter",
+	"callcenter",
+	"operator",
+]);
+
+const MARKETER_DOCUMENT_ROLES: ReadonlySet<string> = new Set([
+	"marketer",
+	"marketing",
+	"smm",
+]);
+
+export function isAccountantDocumentRole(
+	role: string | null | undefined,
+): boolean {
+	if (!role) return false;
+	return ACCOUNTANT_DOCUMENT_ROLES.has(role.trim().toLowerCase());
+}
+
+export function isCallCenterDocumentRole(
+	role: string | null | undefined,
+): boolean {
+	if (!role) return false;
+	return CALL_CENTER_DOCUMENT_ROLES.has(role.trim().toLowerCase());
+}
+
+export function isMarketerDocumentRole(
+	role: string | null | undefined,
+): boolean {
+	if (!role) return false;
+	return MARKETER_DOCUMENT_ROLES.has(role.trim().toLowerCase());
+}
+
+/**
+ * Проверяет, разрешен ли документ для администраторов / регистраторов / кураторов на ресепшене.
+ * Строгий allowlist ролей фронтофиса: бухгалтер, колл-центр и маркетолог здесь всегда получают false.
  */
 export function isReceptionistAllowedPrimaryDoc(
 	kind: string | null | undefined,
@@ -98,7 +172,7 @@ export function isReceptionistAllowedPrimaryDoc(
 	if (!isAllowedFrontDeskDoc) return false;
 	if (!role) return false;
 	const normalizedRole = role.trim().toLowerCase();
-	return normalizedRole !== "marketer" && normalizedRole !== "marketing";
+	return FRONT_DESK_DOCUMENT_ROLES.has(normalizedRole);
 }
 
 export async function registerQuery(app: FastifyInstance) {
@@ -140,6 +214,28 @@ export async function registerQuery(app: FastifyInstance) {
 			});
 
 			const effectivePatientId = portalPatient ? portalPatient.patientId : query.patientId;
+			const isCallCenter = !portalPatient && isCallCenterDocumentRole(identity.role);
+			const isAccountant = !portalPatient && isAccountantDocumentRole(identity.role);
+
+			if (isCallCenter) {
+				return reply.code(403).send({
+					error: "PermissionDenied",
+					permission: "clinical.document.read",
+					role: identity.role,
+					message:
+						"Оператору колл-центра закрыт доступ к документам пациентов (152-ФЗ / 323-ФЗ ст. 13).",
+				});
+			}
+
+			if (isAccountant && query.kind && !ACCOUNTANT_ALLOWED_DOC_KINDS.has(query.kind)) {
+				return reply.code(403).send({
+					error: "PermissionDenied",
+					permission: "clinical.document.read",
+					role: identity.role,
+					message:
+						"Бухгалтеру доступны только финансовые и налоговые документы (НДФЛ, счета, квитанции, акты, договоры).",
+				});
+			}
 
 			if (
 				!portalPatient &&
@@ -163,6 +259,10 @@ export async function registerQuery(app: FastifyInstance) {
 			}
 			if (query.kind) {
 				conditions.push(eq(generatedDocuments.kind, query.kind));
+			} else if (isAccountant) {
+				conditions.push(
+					inArray(generatedDocuments.kind, [...ACCOUNTANT_ALLOWED_DOC_KINDS_LIST]),
+				);
 			}
 
 			const limit = Math.min(Math.max(Number(query.limit) || 50, 1), 200);
@@ -204,6 +304,10 @@ export async function registerQuery(app: FastifyInstance) {
 
 			const filteredRecords = listOutcome.records.filter((doc) => {
 				if (portalPatient) return true;
+				if (isCallCenter) return false;
+				if (isAccountant) {
+					return ACCOUNTANT_ALLOWED_DOC_KINDS.has(doc.kind);
+				}
 				if (
 					clinicalDocKinds.has(doc.kind) &&
 					!access.hasClinicalAccess &&
@@ -300,6 +404,35 @@ export async function registerQuery(app: FastifyInstance) {
 						};
 					}
 				} else {
+					if (isCallCenterDocumentRole(identity.role)) {
+						return {
+							status: 403 as const,
+							body: {
+								error: "PermissionDenied",
+								permission: "clinical.document.read",
+								role: identity.role,
+								message:
+									"Оператору колл-центра закрыт доступ к документам пациентов (152-ФЗ / 323-ФЗ ст. 13).",
+							},
+						};
+					}
+
+					if (
+						isAccountantDocumentRole(identity.role) &&
+						!ACCOUNTANT_ALLOWED_DOC_KINDS.has(document.kind)
+					) {
+						return {
+							status: 403 as const,
+							body: {
+								error: "PermissionDenied",
+								permission: "clinical.document.read",
+								role: identity.role,
+								message:
+									"Бухгалтеру доступны только финансовые и налоговые документы (НДФЛ, счета, квитанции, акты, договоры).",
+							},
+						};
+					}
+
 					if (
 						clinicalDocKinds.has(document.kind) &&
 						!access.hasClinicalAccess &&

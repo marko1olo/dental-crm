@@ -8,7 +8,17 @@ import {
 } from "../../db/documentQuery.js";
 import { settleRefundedPaymentsForPatient } from "../../documents/refundSettlement.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
-import { clinicalDocKinds } from "./query.js";
+import {
+	fetchRoleMatrixOverrides,
+	roleHasPermissionWithOverrides,
+} from "../../security/permissions.js";
+import {
+	ACCOUNTANT_ALLOWED_DOC_KINDS,
+	clinicalDocKinds,
+	isAccountantDocumentRole,
+	isCallCenterDocumentRole,
+	isMarketerDocumentRole,
+} from "./query.js";
 import {
 	repairMojibakeDeep,
 	repairMojibakeText,
@@ -29,7 +39,7 @@ export async function register(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/documents/:id/void",
-		permission: { anyOf: ["clinical.write", "patients.write"] },
+		permission: { anyOf: ["clinical.write", "patients.write", "finance.write"] },
 		idempotency: "optional_header",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
@@ -50,6 +60,42 @@ export async function register(app: FastifyInstance) {
 			}
 
 			const staffRole = principal?.role ?? req.user?.role ?? null;
+			if (isMarketerDocumentRole(staffRole) || isCallCenterDocumentRole(staffRole)) {
+				return reply.code(403).send({
+					error: "PermissionDenied",
+					permission: "clinical.document.void",
+					role: staffRole,
+					message:
+						"Сотрудники маркетинга и колл-центра не имеют права аннулировать документы пациентов (152-ФЗ / 323-ФЗ).",
+				});
+			}
+
+			const isStaffScoped =
+				principal?.authMode === "staff_token" ||
+				(principal?.authMode === "demo_showcase" && Boolean(principal.userId));
+			if (isStaffScoped && staffRole) {
+				const overrides = await fetchRoleMatrixOverrides(orgId, tx);
+				const clinicalCtx = {
+					clinicalRole: principal.clinicalRole ?? null,
+					canSignMedicalRecords: principal.canSignMedicalRecords ?? false,
+					isMedicalWorker: principal.isMedicalWorker,
+				};
+				const hasClinicalOrPatientsWrite =
+					roleHasPermissionWithOverrides(staffRole, "clinical.write", overrides, clinicalCtx) ||
+					roleHasPermissionWithOverrides(staffRole, "patients.write", overrides, clinicalCtx);
+				if (
+					(isAccountantDocumentRole(staffRole) || !hasClinicalOrPatientsWrite) &&
+					!ACCOUNTANT_ALLOWED_DOC_KINDS.has(existing.kind)
+				) {
+					return reply.code(403).send({
+						error: "PermissionDenied",
+						permission: "clinical.document.void",
+						role: staffRole,
+						message:
+							"Бухгалтер и финансовый персонал могут аннулировать только налоговые и финансовые документы (НДФЛ, счета, квитанции, акты, договоры, сметы).",
+					});
+				}
+			}
 			const evalAccess = evaluateClinicalAccess(staffRole, {
 				clinicalRole: principal?.clinicalRole ?? null,
 				canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,

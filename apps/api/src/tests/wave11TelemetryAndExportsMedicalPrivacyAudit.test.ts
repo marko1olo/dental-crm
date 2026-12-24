@@ -3,6 +3,7 @@ import { after, before, describe, test } from "node:test";
 import type { FastifyInstance } from "fastify";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "../db/client.js";
+import { withTenantReadCtx } from "../db/rls.js";
 import {
 	auditEvents,
 	clinicalAuditLogs,
@@ -34,6 +35,7 @@ const CLINIC_ID = fixtureUuid(NAMESPACE, 2);
 const DOCTOR_USER_ID = fixtureUuid(NAMESPACE, 3);
 const MARKETER_USER_ID = fixtureUuid(NAMESPACE, 4);
 const RECEPTIONIST_USER_ID = fixtureUuid(NAMESPACE, 5);
+const ACCOUNTANT_USER_ID = fixtureUuid(NAMESPACE, 6);
 
 const PATIENT_ID = fixtureUuid(NAMESPACE, 10);
 
@@ -42,6 +44,7 @@ test("RED-TEAM HAMMER: WAVE 11 — Telemetry, Exports & Medical Secrecy 152-FZ /
 	let doctorToken: string;
 	let marketerToken: string;
 	let receptionistToken: string;
+	let accountantToken: string;
 	let clinicToken: string;
 
 	before(async () => {
@@ -120,6 +123,17 @@ test("RED-TEAM HAMMER: WAVE 11 — Telemetry, Exports & Medical Secrecy 152-FZ /
 			secret,
 		);
 
+		accountantToken = signToken(
+			{
+				organizationId: ORG_ID,
+				userId: ACCOUNTANT_USER_ID,
+				role: "accountant",
+				clinicalRole: null,
+				canSignMedicalRecords: false,
+			},
+			secret,
+		);
+
 		clinicToken = signToken(
 			{
 				organizationId: ORG_ID,
@@ -175,6 +189,17 @@ test("RED-TEAM HAMMER: WAVE 11 — Telemetry, Exports & Medical Secrecy 152-FZ /
 					fullName: "Маркетолог Воронкин А.В.",
 					email: "marketing@dente.ru",
 					role: "marketer",
+				})
+				.onConflictDoNothing();
+
+			await tx
+				.insert(users)
+				.values({
+					id: ACCOUNTANT_USER_ID,
+					organizationId: ORG_ID,
+					fullName: "Бухгалтер Балансова Е.П.",
+					email: "accountant-w11@dente.ru",
+					role: "accountant",
 				})
 				.onConflictDoNothing();
 
@@ -260,30 +285,33 @@ test("RED-TEAM HAMMER: WAVE 11 — Telemetry, Exports & Medical Secrecy 152-FZ /
 	});
 
 	await suite.test("3. GET /api/patients — факт чтения реестра пациентов врачом фиксируется в аудит-логе", async () => {
-		const auditRows = await db
-			.select()
-			.from(clinicalAuditLogs)
-			.where(
-				and(
-					eq(clinicalAuditLogs.organizationId, ORG_ID),
-					eq(clinicalAuditLogs.action, "VIEW_PATIENT_LIST"),
-				),
-			);
+		const { auditRows, sysEvents } = await withTenantReadCtx(ORG_ID, async (tx) => {
+			const clinical = await tx
+				.select()
+				.from(clinicalAuditLogs)
+				.where(
+					and(
+						eq(clinicalAuditLogs.organizationId, ORG_ID),
+						eq(clinicalAuditLogs.action, "VIEW_PATIENT_LIST"),
+					),
+				);
+
+			const sys = await tx
+				.select()
+				.from(auditEvents)
+				.where(
+					and(
+						eq(auditEvents.organizationId, ORG_ID),
+						eq(auditEvents.action, "VIEW_PATIENT_LIST"),
+					),
+				);
+			return { auditRows: clinical, sysEvents: sys };
+		});
 
 		assert.ok(
 			auditRows.length > 0,
 			"В clinical_audit_logs обязана появиться запись VIEW_PATIENT_LIST",
 		);
-
-		const sysEvents = await db
-			.select()
-			.from(auditEvents)
-			.where(
-				and(
-					eq(auditEvents.organizationId, ORG_ID),
-					eq(auditEvents.action, "VIEW_PATIENT_LIST"),
-				),
-			);
 
 		assert.ok(
 			sysEvents.length > 0,
@@ -393,10 +421,24 @@ test("RED-TEAM HAMMER: WAVE 11 — Telemetry, Exports & Medical Secrecy 152-FZ /
 				"x-dente-staff-token": doctorToken,
 			},
 		});
+		assert.strictEqual(
+			resDoctor.statusCode,
+			403,
+			"Врач без права analytics.pnl не должен скачивать 1С CommerceML (Мандат 8n)",
+		);
 
-		assert.strictEqual(resDoctor.statusCode, 200);
-		const docBody = JSON.parse(resDoctor.payload);
-		assert.ok(docBody.success, "Врач/руководитель получает выгрузку успешно");
+		const resAccountant = await app.inject({
+			method: "GET",
+			url: "/api/v1/integrations/1c/commerceml/export?format=json",
+			headers: {
+				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": accountantToken,
+			},
+		});
+
+		assert.strictEqual(resAccountant.statusCode, 200);
+		const accountantBody = JSON.parse(resAccountant.payload);
+		assert.ok(accountantBody.success, "Бухгалтер/руководитель получает выгрузку 1С успешно");
 	});
 
 	await suite.test("9. WebSocket /api/ws/telephony и /api/ws/schedule зарегистрированы и доступны", async () => {
@@ -488,23 +530,24 @@ test("RED-TEAM HAMMER: WAVE 11 — Telemetry, Exports & Medical Secrecy 152-FZ /
 	});
 
 	await suite.test("12. Фиксация фактов доступа к медданным в audit_events и clinical_audit_logs", async () => {
-		// 1. Проверяем записи в clinical_audit_logs
-		const clinicalLogs = await db
-			.select()
-			.from(clinicalAuditLogs)
-			.where(eq(clinicalAuditLogs.organizationId, ORG_ID));
+		const { clinicalLogs, sysLogs } = await withTenantReadCtx(ORG_ID, async (tx) => {
+			const clinical = await tx
+				.select()
+				.from(clinicalAuditLogs)
+				.where(eq(clinicalAuditLogs.organizationId, ORG_ID));
+
+			const sys = await tx
+				.select()
+				.from(auditEvents)
+				.where(eq(auditEvents.organizationId, ORG_ID));
+			return { clinicalLogs: clinical, sysLogs: sys };
+		});
 
 		assert.ok(clinicalLogs.length > 0, "В clinical_audit_logs обязаны быть записи доступа");
 		const viewLog = clinicalLogs.find((l) => l.action === "VIEW_PATIENT_LIST");
 		assert.ok(viewLog, "Обязана присутствовать запись VIEW_PATIENT_LIST");
 		assert.strictEqual(viewLog.organizationId, ORG_ID);
 		assert.strictEqual(viewLog.actorUserId, DOCTOR_USER_ID);
-
-		// 2. Проверяем записи в системном audit_events
-		const sysLogs = await db
-			.select()
-			.from(auditEvents)
-			.where(eq(auditEvents.organizationId, ORG_ID));
 
 		assert.ok(sysLogs.length > 0, "В audit_events обязаны быть записи доступа");
 		const viewSysLog = sysLogs.find((l) => l.action === "VIEW_PATIENT_LIST");

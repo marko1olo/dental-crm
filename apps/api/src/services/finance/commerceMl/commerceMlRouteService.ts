@@ -8,6 +8,10 @@ import {
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { TenantDb } from "../../../db/rls.js";
 import { getRequestIdentity } from "../../../security/identity.js";
+import {
+	fetchRoleMatrixOverrides,
+	roleHasPermissionWithOverrides,
+} from "../../../security/permissions.js";
 import { requireResolvedStaffOrAdminOrganizationId } from "../../../security/tenantContext.js";
 import { clinicTimeZone } from "../../reports/managerReports/timezone.js";
 import { buildCatalogXml } from "./catalogXmlGenerator.js";
@@ -24,47 +28,41 @@ import { buildCommerceMlPackage } from "./modules/packageBuilder.js";
 import { checkDoublePosting } from "./modules/reconciliationStore.js";
 import { buildOffersXml } from "./offersXmlGenerator.js";
 
-const FORBIDDEN_COMMERCEML_ROLES = new Set([
-	"marketer",
-	"marketing",
-	"receptionist",
-	"patient",
-]);
-
 export type CommerceMlPermissionName =
 	| "integrations.commerceml.export"
 	| "integrations.commerceml.sync"
 	| "integrations.commerceml.validate";
-
-function rejectForbiddenCommerceMlRole(
-	role: string | null | undefined,
-	permission: CommerceMlPermissionName,
-	reply: FastifyReply,
-): boolean {
-	if (!role || !FORBIDDEN_COMMERCEML_ROLES.has(role)) return false;
-	void reply.code(403).send({
-		error: "PermissionDenied",
-		permission,
-		role,
-		message:
-			"Операции CommerceML 2.09 (реестры 1С, медицинские акты, склад и зарплаты) для нефинансового персонала запрещены (152-ФЗ / 323-ФЗ ст. 13).",
-	});
-	return true;
-}
 
 export async function requireCommerceMlAccess(
 	request: FastifyRequest,
 	reply: FastifyReply,
 	permission: CommerceMlPermissionName,
 ): Promise<{ organizationId: string; userId: string } | null> {
-	if (rejectForbiddenCommerceMlRole(getRequestIdentity(request).role, permission, reply)) {
-		return null;
-	}
 	const verifiedOrgId = await requireResolvedStaffOrAdminOrganizationId(request, reply, permission);
 	if (!verifiedOrgId) return null;
 
 	const verifiedIdentity = getRequestIdentity(request);
-	if (rejectForbiddenCommerceMlRole(verifiedIdentity.role, permission, reply)) return null;
+	const overrides = await fetchRoleMatrixOverrides(verifiedOrgId);
+	const hasFinanceRead = roleHasPermissionWithOverrides(
+		verifiedIdentity.role,
+		"finance.read",
+		overrides,
+	);
+	const hasAnalyticsPnl = roleHasPermissionWithOverrides(
+		verifiedIdentity.role,
+		"analytics.pnl",
+		overrides,
+	);
+	if (!hasFinanceRead || !hasAnalyticsPnl) {
+		void reply.code(403).send({
+			error: "PermissionDenied",
+			permission,
+			role: verifiedIdentity.role,
+			message:
+				"Операции CommerceML 2.09 (реестры 1С, медицинские акты, склад и зарплаты) доступны только руководству и бухгалтерии клиники (152-ФЗ / 323-ФЗ ст. 13).",
+		});
+		return null;
+	}
 	return { organizationId: verifiedOrgId, userId: verifiedIdentity.userId || "" };
 }
 

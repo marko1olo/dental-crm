@@ -39,7 +39,6 @@ import {
 	formatDateIsoInTimeZone,
 	resolveClinicTimeZone,
 } from "./payrollModules/payrollTypesAndQueries.js";
-import { ADMIN_ROLES } from "../security/identity.js";
 import { assertAccountingPeriodOpen } from "../services/finance/accountingPeriodsService.js";
 
 function resolveSafeKop(kopecksVal: number | bigint | null | undefined): number {
@@ -138,8 +137,23 @@ const expenseMetadataSchema = z
 
 type ExpenseMetadata = z.infer<typeof expenseMetadataSchema>;
 
-function isAdminRole(role: string | null | undefined): boolean {
-	return ADMIN_ROLES.some((allowed) => allowed === role);
+const EXPENSE_DELETE_ALLOWED_ROLES: ReadonlySet<string> = new Set([
+	"owner",
+	"director",
+	"accountant",
+	"financier",
+	"finance",
+	"bookkeeper",
+	"manager",
+	"head_doctor",
+	"chief_doctor",
+	"admin",
+	"senior_admin",
+]);
+
+function canDeleteExpenseRole(role: string | null | undefined): boolean {
+	if (!role) return false;
+	return EXPENSE_DELETE_ALLOWED_ROLES.has(role.trim().toLowerCase());
 }
 
 function rowToExpenseRecord(
@@ -483,23 +497,23 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 	});
 
 	// 4. DELETE /api/expenses/:id
-	// Мандат безопасности [SEC-06]: удаление расхода разрешено строго ролям owner / admin / administrator
+	// Мандат безопасности [SEC-06] & 8n: сторнирование расхода разрешено руководству, бухгалтерии и ст. администратору
 	// и сопровождается обязательной фиксацией в журнале аудита audit_events в единой транзакции.
 	// door-validation: none — удаление расхода по URL-параметру :id без тела запроса
 	defineTenantMutation(server, {
 		method: "DELETE",
 		path: "/api/expenses/:id",
-		permission: "finance.write",
+		permission: { anyOf: ["finance.write", "analytics.pnl"] },
 		authOptions: EXPENSE_AUTH_OPTIONS,
 			idempotency: "optional_header",
 			execute: async ({ tx, principal, request, reply }) => {
-				if (!isAdminRole(principal.role)) {
+				if (!canDeleteExpenseRole(principal.role)) {
 					reply.status(403);
 					return {
 						error: "PermissionDenied",
 						permission: "finance.expenses.delete",
 						role: principal.role,
-						message: "Удаление расходных операций разрешено только руководству или администратору клиники.",
+						message: "Удаление расходных операций разрешено только руководству, бухгалтерии или старшему администратору клиники.",
 					};
 				}
 

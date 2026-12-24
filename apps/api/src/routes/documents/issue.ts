@@ -27,7 +27,18 @@ import {
 	taxDocumentUsesPaymentSnapshot,
 } from "../../documents/taxPaymentSnapshot.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
-import { clinicalDocKinds, isReceptionistAllowedPrimaryDoc } from "./query.js";
+import {
+	fetchRoleMatrixOverrides,
+	roleHasPermissionWithOverrides,
+} from "../../security/permissions.js";
+import {
+	ACCOUNTANT_ALLOWED_DOC_KINDS,
+	clinicalDocKinds,
+	isAccountantDocumentRole,
+	isCallCenterDocumentRole,
+	isMarketerDocumentRole,
+	isReceptionistAllowedPrimaryDoc,
+} from "./query.js";
 import {
 	repairMojibakeDeep,
 	repairMojibakeText,
@@ -61,7 +72,7 @@ export async function register(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/documents/:id/issue",
-		permission: { anyOf: ["clinical.write", "patients.write"] },
+		permission: { anyOf: ["clinical.write", "patients.write", "finance.write"] },
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
 		},
@@ -85,17 +96,59 @@ export async function register(app: FastifyInstance) {
 			}
 
 			const staffRole = principal?.role ?? request.user?.role ?? null;
+			if (isMarketerDocumentRole(staffRole) || isCallCenterDocumentRole(staffRole)) {
+				return reply.code(403).send({
+					error: "PermissionDenied",
+					permission: "clinical.document.issue",
+					role: staffRole,
+					message:
+						"Сотрудники маркетинга и колл-центра не имеют права выпускать документы пациентов (152-ФЗ / 323-ФЗ).",
+				});
+			}
+
 			const evalAccess = evaluateClinicalAccess(staffRole, {
 				clinicalRole: principal?.clinicalRole ?? null,
 				canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+				isMedicalWorker: principal?.isMedicalWorker,
 			});
 
 			const origin = resolveSafeRequestOrigin(request, "127.0.0.1:4100");
+			const isStaffScoped =
+				principal?.authMode === "staff_token" ||
+				(principal?.authMode === "demo_showcase" && Boolean(principal.userId));
 
 			const prep = await runReadTx(async (tx) => {
 				const existing = await getDocumentById(orgId, id, tx);
 				if (!existing) {
 					return { kind: "error" as const, status: 404, body: apiError("Документ не найден") };
+				}
+
+				if (isStaffScoped && staffRole) {
+					const overrides = await fetchRoleMatrixOverrides(orgId, tx);
+					const clinicalCtx = {
+						clinicalRole: principal.clinicalRole ?? null,
+						canSignMedicalRecords: principal.canSignMedicalRecords ?? false,
+						isMedicalWorker: principal.isMedicalWorker,
+					};
+					const hasClinicalOrPatientsWrite =
+						roleHasPermissionWithOverrides(staffRole, "clinical.write", overrides, clinicalCtx) ||
+						roleHasPermissionWithOverrides(staffRole, "patients.write", overrides, clinicalCtx);
+					if (
+						(isAccountantDocumentRole(staffRole) || !hasClinicalOrPatientsWrite) &&
+						!ACCOUNTANT_ALLOWED_DOC_KINDS.has(existing.kind)
+					) {
+						return {
+							kind: "error" as const,
+							status: 403,
+							body: {
+								error: "PermissionDenied",
+								permission: "clinical.document.issue",
+								role: staffRole,
+								message:
+									"Бухгалтер и финансовый персонал могут выпускать только налоговые и финансовые документы (НДФЛ, счета, квитанции, акты, договоры, сметы).",
+							},
+						};
+					}
 				}
 
 				if (

@@ -38,7 +38,7 @@ async function buildTestApp() {
 	return app;
 }
 
-function createStaffHeaders(organizationId: string, userId = ADMIN_USER_ID, role = "admin") {
+function createStaffHeaders(organizationId: string, userId = ADMIN_USER_ID, role = "accountant") {
 	const token = signToken(
 		{ organizationId, userId, role },
 		authTokenSecret(),
@@ -63,8 +63,8 @@ describe("1C CommerceML 2.09 Fastify Integration Routes", () => {
 			await db.insert(users).values({
 				id: ADMIN_USER_ID,
 				organizationId: ORG_ID,
-				fullName: "Администратор 1С Тест",
-				role: "admin",
+				fullName: "Бухгалтер 1С Тест",
+				role: "accountant",
 			}).onConflictDoNothing();
 		});
 	});
