@@ -40,10 +40,14 @@ export const DsdStudioHeader: React.FC<DsdStudioHeaderProps> = ({
 					<div className="text-xs text-[var(--muted)] truncate">
 						{patientName.trim() && patientName.trim() !== 'Пациент' ? (
 							<>
-								Пациент: <strong className="text-[var(--ink)]">{patientName}</strong> • Врач: {doctorName}
+								Пациент: <strong className="text-[var(--ink)]">{patientName}</strong>
+								{doctorName.trim() ? ` • Врач: ${doctorName}` : ''}
 							</>
 						) : (
-							<>Цифровое моделирование улыбки • Врач: {doctorName}</>
+							<>
+								Цифровое моделирование улыбки
+								{doctorName.trim() ? ` • Врач: ${doctorName}` : ''}
+							</>
 						)}
 					</div>
 				</div>

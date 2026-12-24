@@ -5,7 +5,8 @@
  */
 
 import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
-import { toCanonicalToothState, type OdontogramPerspective } from "@dental/shared";
+import { isValidFdiToothNumber, toCanonicalToothState, type OdontogramPerspective } from "@dental/shared";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
 import { isDemoShowcaseMode } from "../../../lib/demoMode.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import {
@@ -131,8 +132,8 @@ export const PatientPlanDentalFormula: React.FC<PatientPlanDentalFormulaProps> =
 
 	const selectedToothNumbers = useMemo(() => {
 		if (!selectedFdi) return [];
-		const parsed = Number.parseInt(selectedFdi, 10);
-		return Number.isInteger(parsed) ? [parsed] : [];
+		const parsed = parseStrictFiniteNumber(selectedFdi);
+		return parsed !== null && isValidFdiToothNumber(parsed) ? [parsed] : [];
 	}, [selectedFdi]);
 
 	const dimmedToothNumbers = useMemo(() => {
@@ -140,25 +141,28 @@ export const PatientPlanDentalFormula: React.FC<PatientPlanDentalFormulaProps> =
 		const dimmed: number[] = [];
 		for (const t of effectiveTeeth) {
 			if (t.status !== statusFilter) {
-				const num = Number.parseInt(t.fdiCode, 10);
-				if (Number.isInteger(num)) dimmed.push(num);
+				const num = parseStrictFiniteNumber(t.fdiCode);
+				if (num !== null && isValidFdiToothNumber(num)) dimmed.push(num);
 			}
 		}
 		return dimmed;
 	}, [effectiveTeeth, statusFilter]);
 
 	const archTeethData = useMemo<readonly ToothData[]>(() => {
-		return effectiveTeeth.map((t) => {
-			const toothNumber = Number.parseInt(t.fdiCode, 10) || 11;
+		const validTeeth: ToothData[] = [];
+		for (const t of effectiveTeeth) {
+			const parsed = parseStrictFiniteNumber(t.fdiCode);
+			if (parsed === null || !isValidFdiToothNumber(parsed)) continue;
 			const visual = resolveToothAnatomicalVisual(t);
-			const meta = serverToothMetaMap.get(toothNumber);
-			return {
-				toothNumber,
+			const meta = serverToothMetaMap.get(parsed);
+			validTeeth.push({
+				toothNumber: parsed,
 				state: visual.state,
 				...(visual.material !== undefined ? { material: visual.material } : {}),
 				...(meta?.isExternalWork ? { clinicalData: { isExternalWork: true } } : {}),
-			};
-		});
+			});
+		}
+		return validTeeth;
 	}, [effectiveTeeth, serverToothMetaMap]);
 
 	const hasPediatricTeeth = useMemo(
@@ -189,9 +193,11 @@ export const PatientPlanDentalFormula: React.FC<PatientPlanDentalFormulaProps> =
 		[toothMap, fallbackTooth, onSelectTooth],
 	);
 
-	const selectedMeta = selectedTooth
-		? serverToothMetaMap.get(Number.parseInt(selectedTooth.fdiCode, 10) || 0)
-		: undefined;
+	const selectedToothNum = selectedTooth ? parseStrictFiniteNumber(selectedTooth.fdiCode) : null;
+	const selectedMeta =
+		selectedToothNum !== null && isValidFdiToothNumber(selectedToothNum)
+			? serverToothMetaMap.get(selectedToothNum)
+			: undefined;
 
 	return (
 		<div

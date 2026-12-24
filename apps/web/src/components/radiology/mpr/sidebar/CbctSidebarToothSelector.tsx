@@ -4,6 +4,8 @@
 
 import React, { useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { isValidFdiToothNumber } from "@dental/shared";
+import { parseStrictFiniteNumber } from "../../../../utils/strictNumberParsing";
 import { DenteButton } from "../../../ui";
 
 const UPPER_JAW_TEETH = [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28] as const;
@@ -19,10 +21,17 @@ export const CbctSidebarToothSelector: React.FC<CbctSidebarToothSelectorProps> =
 	activeToothFdi,
 }) => {
 	const [isExpanded, setIsExpanded] = useState(false);
-	const activeNum = activeToothFdi ? Number(activeToothFdi) : 36;
+	const parsedActiveTooth =
+		activeToothFdi !== undefined && String(activeToothFdi).trim() !== ""
+			? parseStrictFiniteNumber(activeToothFdi)
+			: null;
+	const activeNum =
+		parsedActiveTooth !== null && isValidFdiToothNumber(parsedActiveTooth)
+			? parsedActiveTooth
+			: null;
 
 	const renderToothBtn = (fdi: number) => {
-		const isSelected = activeNum === fdi;
+		const isSelected = activeNum !== null && activeNum === fdi;
 		return (
 			<DenteButton
 				key={fdi}
@@ -58,9 +67,15 @@ export const CbctSidebarToothSelector: React.FC<CbctSidebarToothSelectorProps> =
 			>
 				<span className="flex items-center gap-2 min-w-0">
 					<span className="font-medium text-[var(--ink-muted)]">Зуб</span>
-					<span className="px-1.5 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)] font-mono font-semibold">
-						#{activeNum}
-					</span>
+					{activeNum !== null ? (
+						<span className="px-1.5 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)] font-mono font-semibold">
+							#{activeNum}
+						</span>
+					) : (
+						<span className="px-1.5 py-0.5 rounded bg-[var(--paper)] text-[var(--ink-muted)] font-medium">
+							Не выбран
+						</span>
+					)}
 				</span>
 				<span className="flex items-center gap-1.5 text-[11px] text-[var(--ink-muted)] shrink-0">
 					<span>Формула (32)</span>

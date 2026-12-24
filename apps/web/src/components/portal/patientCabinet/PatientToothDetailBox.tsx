@@ -5,6 +5,8 @@
  */
 
 import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { isValidFdiToothNumber } from "@dental/shared";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
 import {
 	Calendar,
 	Camera,
@@ -60,7 +62,8 @@ export const PatientToothDetailBox: React.FC<PatientToothDetailBoxProps> = memo(
 	onClose,
 }) => {
 	const color = getPatientToothStatusColor(selectedTooth.status);
-	const toothNum = Number.parseInt(selectedTooth.fdiCode, 10) || 11;
+	const parsedToothNum = parseStrictFiniteNumber(selectedTooth.fdiCode);
+	const toothNum = parsedToothNum !== null && isValidFdiToothNumber(parsedToothNum) ? parsedToothNum : null;
 	const effectiveToken = useMemo(() => resolvePortalToken(portalToken), [portalToken]);
 
 	const [detail, setDetail] = useState<PortalOdontogramToothDetailResponse | null>(null);
@@ -92,7 +95,7 @@ export const PatientToothDetailBox: React.FC<PatientToothDetailBoxProps> = memo(
 	}, []);
 
 	useEffect(() => {
-		if (!effectiveToken || isDemoShowcaseMode()) {
+		if (!effectiveToken || toothNum === null || isDemoShowcaseMode()) {
 			setDetail(null);
 			setLoadError(null);
 			setIsLoading(false);
@@ -161,7 +164,7 @@ export const PatientToothDetailBox: React.FC<PatientToothDetailBoxProps> = memo(
 
 	const toothScans = useMemo(() => {
 		if (detail?.scans) return detail.scans;
-		if (!fallbackScans) return [];
+		if (!fallbackScans || toothNum === null) return [];
 		return fallbackScans
 			.filter((s) => {
 				const raw = s.toothFdi ?? "";

@@ -19,7 +19,7 @@ export const PhotoCalibrationDrawer: React.FC<PhotoCalibrationDrawerProps> = ({
 	onClose,
 	onUpdateRecord,
 }) => {
-	const [selectedShade, setSelectedShade] = useState(record.detectedVitaShade || 'A2');
+	const [selectedShade, setSelectedShade] = useState(record.detectedVitaShade ?? '');
 
 	const handleRotate = () => {
 		const nextRot = ((record.rotationDegrees || 0) + 90) % 360;
@@ -106,7 +106,9 @@ export const PhotoCalibrationDrawer: React.FC<PhotoCalibrationDrawerProps> = ({
 			</div>
 
 			<div>
-				<div style={{ fontSize: '12px', fontWeight: 700, marginBottom: '6px', color: 'var(--ink, #0f172a)' }}>Шкала VITA (оттенок зуба):</div>
+				<div style={{ fontSize: '12px', fontWeight: 700, marginBottom: '6px', color: 'var(--ink, #0f172a)' }}>
+					Шкала VITA (оттенок зуба): {selectedShade || 'не выбран'}
+				</div>
 				<VitaShadeSelector
 					compact
 					afterShadeCode={selectedShade}

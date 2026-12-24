@@ -5,6 +5,8 @@
  */
 
 import { useCallback, useState } from "react";
+import { isValidFdiToothNumber } from "@dental/shared";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
 import type {
 	DentalDisciplineId,
 	ConsultationPathologyItem,
@@ -80,9 +82,9 @@ export function useRadiologyDiagnosticSyncController({
 	 * Реактивная привязка выбранного снимка к активному зубу в одонтограмме и карте визита
 	 */
 	const syncToothWithEhr = useCallback((toothFdi: string | number | undefined) => {
-		if (!toothFdi) return;
-		const toothNum = typeof toothFdi === "number" ? toothFdi : Number.parseInt(String(toothFdi), 10);
-		if (Number.isFinite(toothNum) && toothNum >= 11 && toothNum <= 85) {
+		if (toothFdi === undefined || String(toothFdi).trim() === "") return;
+		const toothNum = parseStrictFiniteNumber(toothFdi);
+		if (toothNum !== null && isValidFdiToothNumber(toothNum)) {
 			try {
 				useVisitStore.getState().setActiveToothNumber(toothNum);
 			} catch (err: unknown) {
@@ -156,14 +158,28 @@ export function useRadiologyDiagnosticSyncController({
 			}));
 			setActiveSlot("right");
 
-			// 2. Определяем целевой зуб
+			// 2. Определяем целевой зуб (строго без фантомной подстановки #16)
 			const storeActiveTooth = useVisitStore.getState().activeToothNumber;
-			const resolvedTooth =
-				leftViewport.toothCode ||
-				activeToothFdi ||
-				(storeActiveTooth ? String(storeActiveTooth) : "16");
-			const toothKey = String(resolvedTooth);
-			const toothNum = Number.parseInt(toothKey, 10) || 16;
+			const rawResolvedTooth =
+				leftViewport.toothCode ??
+				activeToothFdi ??
+				(storeActiveTooth ?? null);
+			const parsedToothNum =
+				rawResolvedTooth !== null && String(rawResolvedTooth).trim() !== ""
+					? parseStrictFiniteNumber(rawResolvedTooth)
+					: null;
+			const toothNum =
+				parsedToothNum !== null && isValidFdiToothNumber(parsedToothNum)
+					? parsedToothNum
+					: null;
+			if (toothNum === null) {
+				showToast(
+					`Эталон «${pathology.titleRu}» открыт. Выберите зуб, чтобы привязать диагноз к карте`,
+					"info",
+				);
+				return;
+			}
+			const toothKey = String(toothNum);
 
 			// 3. Формируем диагноз и план лечения
 			const icdPrefix = pathology.icd10 ? `${pathology.icd10} ` : "";

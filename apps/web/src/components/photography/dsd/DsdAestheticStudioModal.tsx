@@ -107,8 +107,8 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 	isOpen,
 	onClose,
 	patientId = 'chairside',
-	patientName = 'Пациент',
-	doctorName = 'Лечащий врач',
+	patientName = '',
+	doctorName = '',
 	visitId,
 	initialPhotoUrl,
 	patientPhotos = [],
@@ -380,7 +380,7 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 				smileArcSymmetryPercent: analysis.smileArcSymmetryPercent ?? 95,
 				teethMetrics: analysis.teethMetrics ?? [],
 				recommendedMaterial: analysis.recommendedMaterial ?? 'emax_lithium_disilicate',
-				recommendedVitaShade: analysis.recommendedVitaShade ?? 'A2',
+				recommendedVitaShade: analysis.recommendedVitaShade ?? '',
 				translucencyLevel: analysis.translucencyLevel ?? 'HT',
 				...(analysis.doctorNotes ? { doctorNotes: analysis.doctorNotes } : {}),
 				createdAt: new Date().toISOString(),
@@ -398,6 +398,8 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 				}
 			}
 
+			const shadeLabel = fullAnalysisPayload.recommendedVitaShade || 'не выбран';
+
 			// 1. Отправляем на бэкенд в фотопротокол пациента (с офлайн-очередью при сбое сети)
 			if (patientId && patientId !== 'chairside') {
 				const syncRes = await persistDsdLandmarksToServerOrOutbox({
@@ -407,7 +409,7 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 					landmarks,
 					calibration,
 					dsdAnalysis: fullAnalysisPayload,
-					notes: `DSD анализ: материал ${fullAnalysisPayload.recommendedMaterial}, оттенок ${fullAnalysisPayload.recommendedVitaShade}, дуга ${fullAnalysisPayload.smileArcCurvature}`,
+					notes: `DSD анализ: материал ${fullAnalysisPayload.recommendedMaterial}, оттенок ${shadeLabel}, дуга ${fullAnalysisPayload.smileArcCurvature}`,
 				});
 				if (syncRes.mode === 'outbox') {
 					showToast('Нет сети — анализ сохранён в очередь и отправится автоматически', 'info');
@@ -424,7 +426,7 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 					toothFdi: 11,
 					material: fullAnalysisPayload.recommendedMaterial,
 					colorVita: fullAnalysisPayload.recommendedVitaShade,
-					notes: `[DSD Эстетический дизайн]: Резцы 11/21 ширина ${analysis.teethMetrics?.[2]?.widthMm ?? 8.5} мм (W/L: 80%), оттенок ${fullAnalysisPayload.recommendedVitaShade} (${fullAnalysisPayload.translucencyLevel}). ${fullAnalysisPayload.doctorNotes || ''}`,
+					notes: `[DSD Эстетический дизайн]: Резцы 11/21 ширина ${analysis.teethMetrics?.[2]?.widthMm ?? 8.5} мм (W/L: 80%), оттенок ${shadeLabel} (${fullAnalysisPayload.translucencyLevel}). ${fullAnalysisPayload.doctorNotes || ''}`,
 					dsdAnalysis: fullAnalysisPayload,
 				};
 

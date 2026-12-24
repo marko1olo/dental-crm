@@ -158,14 +158,17 @@ export function createInitialConsiliumNotes(
 	activeToothFdi?: string | number | undefined,
 ): readonly ConsultationNoteItem[] {
 	if (!isDemoShowcaseMode()) return [];
+	const targetTooth = activeToothFdi !== undefined && String(activeToothFdi).trim() !== ""
+		? String(activeToothFdi).trim()
+		: undefined;
 	return [
 		{
 			id: "note-init-1",
 			authorRole: "radiologist",
 			authorName: "Д-р Воронов М. К.",
-			text: "По КЛКТ определяется деструкция костной ткани у апекса 16 зуба. Резорбция кортикальной пластинки.",
+			text: "По КЛКТ определяется деструкция костной ткани у апекса. Резорбция кортикальной пластинки.",
 			timestamp: "10:15",
-			targetTooth: activeToothFdi ? String(activeToothFdi) : "16",
+			...(targetTooth ? { targetTooth } : {}),
 		},
 		{
 			id: "note-init-2",
@@ -173,7 +176,7 @@ export function createInitialConsiliumNotes(
 			authorName: "Д-р Романенко А. И.",
 			text: "Возможна одномоментная имплантация после эндодонтической ревизии либо синус-лифтинг.",
 			timestamp: "10:22",
-			targetTooth: activeToothFdi ? String(activeToothFdi) : "16",
+			...(targetTooth ? { targetTooth } : {}),
 		},
 	];
 }

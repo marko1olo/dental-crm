@@ -28,6 +28,7 @@ import {
 	generateEndoCanalsTable043,
 	generateUuidV7,
 	getIsoEndoColorInfo,
+	isValidFdiToothNumber,
 	kopecksToRubles,
 } from "@dental/shared";
 import type { EndoCompassClinicalData, EndoCanalSummaryItem } from "./mpr/workspaces/EndoCompassPanel";
@@ -339,15 +340,22 @@ function normalizeExportParams(
 	toothFdiOrCallback?: number | ((text: string) => void) | ((firstItem: TreatmentPlanItem) => void) | undefined,
 	patientId?: string | undefined,
 	patientDisplayName?: string | undefined,
-): EndoClinicalExportParams {
+): EndoClinicalExportParams | null {
 	if (paramsOrCompass && "clinicalData" in paramsOrCompass) {
-		return paramsOrCompass as EndoClinicalExportParams;
+		const typed = paramsOrCompass as EndoClinicalExportParams;
+		if (!isValidFdiToothNumber(typed.toothFdi)) {
+			return null;
+		}
+		return typed;
 	}
 
 	const compass = paramsOrCompass as EndoCompassClinicalData | null;
-	const tooth = typeof toothFdiOrCallback === "number" ? toothFdiOrCallback : (compass?.toothFdi || 36);
+	const rawTooth = typeof toothFdiOrCallback === "number" ? toothFdiOrCallback : compass?.toothFdi;
+	if (rawTooth === undefined || !isValidFdiToothNumber(rawTooth)) {
+		return null;
+	}
 	const fallbackCompass: EndoCompassClinicalData = compass || {
-		toothFdi: tooth,
+		toothFdi: rawTooth,
 		rootCount: 1,
 		canals: [],
 		vertucciType: "I",
@@ -361,7 +369,7 @@ function normalizeExportParams(
 	return {
 		patientId,
 		patientDisplayName,
-		toothFdi: tooth,
+		toothFdi: rawTooth,
 		clinicalData: fallbackCompass,
 	};
 }
@@ -386,6 +394,16 @@ export function exportEndoToDiary(
 	patientDisplayName?: string | undefined,
 ): EndoDiarySoapResult {
 	const params = normalizeExportParams(paramsOrCompass, toothFdiOrCallback, patientId, patientDisplayName);
+	if (!params) {
+		showToast("Выберите зуб на КЛКТ перед переносом эндопротокола в медкарту", "warning");
+		return {
+			statusLocalis: "",
+			treatmentDescription: "",
+			diagnosisIcd10: "",
+			diagnosisTooth: "",
+			formal043Protocol: "",
+		};
+	}
 	const onApplyCallback = typeof toothFdiOrCallback === "function" ? toothFdiOrCallback : undefined;
 	const soap = buildEndoDiarySoapEntry(params);
 	const fullProtocolText = `${soap.statusLocalis}\n\n${soap.treatmentDescription}`;
@@ -566,7 +584,7 @@ export function exportEndoToDiary(
 			const emrAttachment = {
 				id: `emr-cbct-endo-slice-${params.toothFdi}-${Date.now()}`,
 				patientId: effectivePatientId,
-				patientName: params.patientDisplayName || "Пациент",
+				patientName: params.patientDisplayName?.trim() ?? "",
 				title: `КЛКТ эндодонтия 3D — корневые каналы зуба #${params.toothFdi} (${params.clinicalData.canals.length} к., ${params.clinicalData.vertucciNameRu})`,
 				kind: "cbct",
 				toothCode: String(params.toothFdi),
@@ -625,6 +643,10 @@ export function exportEndoToTreatmentPlan(
 	patientDisplayName?: string | undefined,
 ): TreatmentPlanItem[] {
 	const params = normalizeExportParams(paramsOrCompass, toothFdiOrCallback, patientId, patientDisplayName);
+	if (!params) {
+		showToast("Выберите зуб на КЛКТ перед добавлением эндодонтии в план лечения", "warning");
+		return [];
+	}
 	const onApplyCallback = typeof toothFdiOrCallback === "function" ? toothFdiOrCallback : undefined;
 	const suite = buildEndoTreatmentPlanSuite(params);
 	const effectivePatientId = params.patientId || "cbct-patient";

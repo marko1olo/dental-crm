@@ -85,6 +85,7 @@ export const MISCH_HU_THRESHOLDS = {
  * Classifies a raw Hounsfield Unit (HU) value into Misch bone category.
  */
 export function classifyHUToMisch(hu: number): MischBoneClass {
+	if (!Number.isFinite(hu)) return "unmeasured";
 	if (hu > MISCH_HU_THRESHOLDS.D1_MIN) return "D1";
 	if (hu >= MISCH_HU_THRESHOLDS.D2_MIN) return "D2";
 	if (hu >= MISCH_HU_THRESHOLDS.D3_MIN) return "D3";
@@ -101,6 +102,20 @@ export function computeHUZoneProfile(
 	apicalHU: number,
 	status: "measured" | "unmeasured" = "measured",
 ): HUZoneSampling {
+	if (
+		status === "unmeasured" ||
+		!Number.isFinite(coronalHU) ||
+		!Number.isFinite(trabecularHU) ||
+		!Number.isFinite(apicalHU)
+	) {
+		return {
+			coronalCrestalHU: 0,
+			trabecularCoreHU: 0,
+			apicalBaseHU: 0,
+			overallMeanHU: 0,
+			status: "unmeasured",
+		};
+	}
 	// Weighted average: 25% coronal, 50% trabecular, 25% apical
 	const overall = Math.round(coronalHU * 0.25 + trabecularHU * 0.5 + apicalHU * 0.25);
 	return {
@@ -119,7 +134,7 @@ export function analyzeMischBoneQuality(
 	sampling: HUZoneSampling,
 	implantDiameterMm = 4.0,
 ): MischClassificationResult {
-	if (sampling.status === "unmeasured") {
+	if (sampling.status === "unmeasured" || !Number.isFinite(sampling.overallMeanHU)) {
 		return {
 			mischClass: "unmeasured",
 			classNameRu: "Плотность не измерена (требуется КЛКТ)",
@@ -435,6 +450,14 @@ export function getMischTissueDescription(hu: number): {
 	readonly textColor: string;
 	readonly isHighRisk: boolean;
 } {
+	if (!Number.isFinite(hu)) {
+		return {
+			nameRu: "Плотность не измерена",
+			badgeColor: "#64748b",
+			textColor: "text-slate-300",
+			isHighRisk: false,
+		};
+	}
 	if (hu > 1500) {
 		return {
 			nameRu: "Эмаль / Дентин / Кортикал",
@@ -444,7 +467,7 @@ export function getMischTissueDescription(hu: number): {
 			isHighRisk: false,
 		};
 	}
-	if (hu >= 1250) {
+	if (hu >= MISCH_HU_THRESHOLDS.D1_MIN) {
 		return {
 			nameRu: "Плотная кость D1",
 			boneClass: "D1",
@@ -453,37 +476,41 @@ export function getMischTissueDescription(hu: number): {
 			isHighRisk: false,
 		};
 	}
-	if (hu >= 850) {
+	if (hu >= MISCH_HU_THRESHOLDS.D2_MIN) {
+		const detectedClass = classifyHUToMisch(hu);
 		return {
 			nameRu: "Губчатая кость D2",
-			boneClass: "D2",
+			boneClass: detectedClass,
 			badgeColor: "#14b8a6",
 			textColor: "text-teal-300",
 			isHighRisk: false,
 		};
 	}
-	if (hu >= 350) {
+	if (hu >= MISCH_HU_THRESHOLDS.D3_MIN) {
+		const detectedClass = classifyHUToMisch(hu);
 		return {
 			nameRu: "Пористая кость D3",
-			boneClass: "D3",
+			boneClass: detectedClass,
 			badgeColor: "#38bdf8",
 			textColor: "text-sky-300",
 			isHighRisk: false,
 		};
 	}
-	if (hu >= 150) {
+	if (hu >= MISCH_HU_THRESHOLDS.D4_MIN) {
+		const detectedClass = classifyHUToMisch(hu);
 		return {
 			nameRu: "Мягкая кость D4",
-			boneClass: "D4",
+			boneClass: detectedClass,
 			badgeColor: "#f59e0b",
 			textColor: "text-amber-300",
 			isHighRisk: true,
 		};
 	}
 	if (hu >= 0) {
+		const detectedClass = classifyHUToMisch(hu);
 		return {
 			nameRu: "Экстремально мягкая кость D5",
-			boneClass: "D5",
+			boneClass: detectedClass,
 			badgeColor: "#ef4444",
 			textColor: "text-rose-300",
 			isHighRisk: true,
@@ -525,6 +552,9 @@ export function getMischBadgeCssClasses(hu: number): {
  * Formats a short diagnostic tooltip for HU density probe badge.
  */
 export function formatMischTooltip(hu: number): string {
+	if (!Number.isFinite(hu)) {
+		return "Плотность не измерена";
+	}
 	const tissue = getMischTissueDescription(hu);
 	if (tissue.boneClass) {
 		return `${hu} HU — ${tissue.nameRu} (Класс ${tissue.boneClass})`;

@@ -60,7 +60,7 @@ export const DsdMetricsSidebar: React.FC<DsdMetricsSidebarProps> = ({
 	primaryActionVariant = 'primary',
 }) => {
 	const [selectedMaterial, setSelectedMaterial] = useState<DsdAestheticMaterial>('emax_lithium_disilicate');
-	const [selectedVitaShade, setSelectedVitaShade] = useState('A2');
+	const [selectedVitaShade, setSelectedVitaShade] = useState('');
 	const [selectedTranslucency, setSelectedTranslucency] = useState<'HT' | 'LT' | 'MO' | 'HO'>('HT');
 	const [doctorNotes, setDoctorNotes] = useState('');
 	const [isCopied, setIsCopied] = useState(false);
@@ -130,7 +130,7 @@ export const DsdMetricsSidebar: React.FC<DsdMetricsSidebarProps> = ({
 - Боковые резцы (12, 22): ширина ${lateralWidthMm} мм (золотая пропорция 61.8%)
 - Клыки (13, 23): ширина ${canineWidthMm} мм (золотая пропорция 38.2%)
 - Рекомендованный материал: ${selectedMaterial === 'emax_lithium_disilicate' ? 'Дисиликат лития (IPS e.max CAD)' : 'Цирконий Multi-layer'}
-- Цвет VITA: ${selectedVitaShade} (${selectedTranslucency})`;
+- Цвет VITA: ${selectedVitaShade ? `${selectedVitaShade} (${selectedTranslucency})` : 'не выбран'}`;
 
 		void copyToClinicClipboard(text).then((ok) => {
 			if (ok) {
@@ -431,7 +431,9 @@ export const DsdMetricsSidebar: React.FC<DsdMetricsSidebarProps> = ({
 								/>
 							</div>
 							<div>
-								<label className="text-[11px] text-[var(--muted,#64748b)] block mb-1">Цвет VITA</label>
+								<label className="text-[11px] text-[var(--muted,#64748b)] block mb-1">
+									Цвет VITA {selectedVitaShade ? `(${selectedVitaShade})` : '(не выбран)'}
+								</label>
 								<div className="flex flex-wrap gap-1.5">
 									{['BL2', 'A1', 'A2', 'A3', 'B1'].map((shade) => (
 										<DenteButton

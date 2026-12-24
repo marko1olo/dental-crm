@@ -4,6 +4,8 @@
  */
 
 import React, { memo } from "react";
+import { isValidFdiToothNumber } from "@dental/shared";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
 import { Check, Clock, AlertTriangle, ShieldCheck } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton";
 import { AnatomicalTooth } from "../../odontogram/gate0/AnatomicalTooth";
@@ -21,7 +23,8 @@ export const PatientAnatomicalTooth: React.FC<PatientAnatomicalToothProps> = mem
 	onSelect,
 	testIdPrefix = "tooth-btn",
 }) => {
-	const toothNumber = Number.parseInt(tooth.fdiCode, 10) || 11;
+	const parsedTooth = parseStrictFiniteNumber(tooth.fdiCode);
+	const toothNumber = parsedTooth !== null && isValidFdiToothNumber(parsedTooth) ? parsedTooth : null;
 	const visual = resolveToothAnatomicalVisual(tooth);
 	const color = getPatientToothStatusColor(tooth.status);
 
@@ -64,16 +67,25 @@ export const PatientAnatomicalTooth: React.FC<PatientAnatomicalToothProps> = mem
 			</span>
 
 			<div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "54px", width: "100%", overflow: "hidden" }}>
-				<AnatomicalTooth
-					toothNumber={toothNumber}
-					layers={toothDataToGate0Flags({
-						toothNumber,
-						state: visual.state,
-						...(visual.material !== undefined ? { material: visual.material } : {}),
-					})}
-					zoom={0.62}
-					showBadge={false}
-				/>
+				{toothNumber !== null ? (
+					<AnatomicalTooth
+						toothNumber={toothNumber}
+						layers={toothDataToGate0Flags({
+							toothNumber,
+							state: visual.state,
+							...(visual.material !== undefined ? { material: visual.material } : {}),
+						})}
+						zoom={0.62}
+						showBadge={false}
+					/>
+				) : (
+					<span
+						data-testid="invalid-tooth-placeholder"
+						className="text-xs font-mono text-[var(--ink-muted)]"
+					>
+						—
+					</span>
+				)}
 			</div>
 
 			<div className="flex items-center justify-center min-h-[14px]">

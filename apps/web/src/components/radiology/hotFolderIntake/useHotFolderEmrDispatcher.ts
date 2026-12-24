@@ -1,5 +1,6 @@
 import { useCallback } from "react";
-import { generateUuidV7 } from "@dental/shared";
+import { generateUuidV7, isValidFdiToothNumber } from "@dental/shared";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { FDI_TOOTH_NAMES } from "../radiologyMath";
@@ -49,8 +50,10 @@ export function useHotFolderEmrDispatcher({
 		const singleTooth = selectedTeeth.length === 1 && selectedTeeth[0] ? selectedTeeth[0] : null;
 		const singleToothName = singleTooth ? FDI_TOOTH_NAMES[singleTooth] ?? "" : "";
 		const anatomicalArea = singleTooth
-			? `Зуб ${singleTooth} (${singleToothName})`
-			: `Зубы: ${selectedTeeth.join(", ")}`;
+			? `Зуб ${singleTooth}${singleToothName ? ` (${singleToothName})` : ""}`
+			: selectedTeeth.length > 0
+				? `Зубы: ${selectedTeeth.join(", ")}`
+				: "Область исследования не указана";
 
 		const study: RadiologyStudy = {
 			id: `study-${Date.now()}`,
@@ -82,7 +85,9 @@ export function useHotFolderEmrDispatcher({
 				pixelSpacingMm: activeItem.metadata.pixelSpacingMm,
 				apparatusModel: activeItem.metadata.apparatusModel,
 			},
-			tags: ["HotFolder", "Медицинская карта", `Зуб_${selectedTeeth.join("_")}`],
+			tags: selectedTeeth.length > 0
+				? ["HotFolder", "Медицинская карта", `Зуб_${selectedTeeth.join("_")}`]
+				: ["HotFolder", "Медицинская карта"],
 		};
 
 		// Mark item as imported
@@ -142,10 +147,17 @@ export function useHotFolderEmrDispatcher({
 
 		// Update visit store & reactive tooth state
 		let localDispatchFailed = false;
-		try {
-			const primaryToothCode = selectedTeeth[0] || "16";
-			const rvgDiaryStatement = `[Автозахват снимка ${activeItem.modalityLabel}] Зуб #${selectedTeeth.join(", ")}: доза ${doseMicrosv} мкЗв. ${protocolNote}`;
+		const firstRawTooth = selectedTeeth[0]?.trim() ?? "";
+		const parsedPrimaryTooth = firstRawTooth ? parseStrictFiniteNumber(firstRawTooth) : null;
+		const primaryToothCode =
+			parsedPrimaryTooth !== null && isValidFdiToothNumber(parsedPrimaryTooth)
+				? String(parsedPrimaryTooth)
+				: null;
+		const toothSummaryLabel =
+			selectedTeeth.length > 0 ? `Зуб #${selectedTeeth.join(", ")}` : "Зуб не указан";
+		const rvgDiaryStatement = `[Автозахват снимка ${activeItem.modalityLabel}] ${toothSummaryLabel}: доза ${doseMicrosv} мкЗв. ${protocolNote}`;
 
+		try {
 			useVisitStore.getState().setVisitNoteForm((prev) => {
 				const current = prev.objectiveStatus || "";
 				const updated = current.trim()
@@ -172,12 +184,16 @@ export function useHotFolderEmrDispatcher({
 		try {
 			emitClinicEvent("soap:apply-protocol", {
 						soap: {
-							objectiveStatus: `[Автозахват снимка ${activeItem.modalityLabel}] Зуб #${selectedTeeth.join(", ")}: доза ${doseMicrosv} мкЗв. ${protocolNote}`,
+							objectiveStatus: rvgDiaryStatement,
 						},
 						immediate: true,
 						mode: "smart_append",
 					});
-			emitClinicEvent("radiology:rvg-scan-saved", { study, toothFdi: selectedTeeth[0] || "16", teethFdi: selectedTeeth });
+			emitClinicEvent("radiology:rvg-scan-saved", {
+				study,
+				toothFdi: primaryToothCode ?? "",
+				teethFdi: selectedTeeth,
+			});
 		} catch (eventErr) {
 			localDispatchFailed = true;
 			clientLogger.warn("[HotFolderEmrDispatcher] Ошибка при отправке клинического события", eventErr, {

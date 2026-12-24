@@ -30,12 +30,17 @@ export function useRadiologySliceSyncController({
 	const [isSyncSlices] = useState<boolean>(true);
 	const [currentZMm, setCurrentZMm] = useState<number>(DEFAULT_Z_MM);
 
+	const initialToothFdi =
+		activeToothFdi !== undefined && String(activeToothFdi).trim() !== ""
+			? String(activeToothFdi).trim()
+			: undefined;
+
 	// Bone measurements for Pre-op (baseline) and Post-op (followup)
 	const [baselineBone] = useState<BoneDimensionPoint>({
 		heightMm: 7.5,
 		widthMm: 5.0,
 		densityHU: 420,
-		toothFdi: activeToothFdi ? String(activeToothFdi) : "16",
+		...(initialToothFdi ? { toothFdi: initialToothFdi } : {}),
 		measurementDate: "12.01.2024",
 	});
 
@@ -43,7 +48,7 @@ export function useRadiologySliceSyncController({
 		heightMm: 11.7,
 		widthMm: 6.5,
 		densityHU: 840,
-		toothFdi: activeToothFdi ? String(activeToothFdi) : "16",
+		...(initialToothFdi ? { toothFdi: initialToothFdi } : {}),
 		measurementDate: "15.07.2024",
 	});
 

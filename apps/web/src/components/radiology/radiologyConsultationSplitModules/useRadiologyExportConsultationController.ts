@@ -42,8 +42,8 @@ export function useRadiologyExportConsultationController({
 	leftViewport,
 	rightViewport,
 	splitMode,
-	patientName = "Чухрова Лариса",
-	patientCardNumber = "20190621_101042",
+	patientName = "",
+	patientCardNumber = "",
 	activeToothFdi,
 	onInsertProtocol,
 	onSaveSnapshot,
@@ -113,13 +113,17 @@ export function useRadiologyExportConsultationController({
 	const handleAddNote = useCallback(
 		(text: string) => {
 			if (!text.trim()) return;
+			const trimmedTooth =
+				activeToothFdi !== undefined && String(activeToothFdi).trim() !== ""
+					? String(activeToothFdi).trim()
+					: undefined;
 			const newNote: ConsultationNoteItem = {
 				id: `note-${Date.now()}`,
 				authorRole: "surgeon",
 				authorName: "Д-р Романенко А. И.",
 				text: text.trim(),
 				timestamp: formatConsultationTimestamp(),
-				targetTooth: activeToothFdi ? String(activeToothFdi) : "16",
+				...(trimmedTooth ? { targetTooth: trimmedTooth } : {}),
 			};
 			setNotes((prev) => [...prev, newNote]);
 			showToast("Заметка консилиума добавлена", "success");

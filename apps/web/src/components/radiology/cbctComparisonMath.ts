@@ -12,6 +12,9 @@
  * Standards: Mandate 8b (<= 600 lines); Mandate 8e (Doctor Autonomy); Mandate 8i (Outpatient Dental Context).
  */
 
+import { isValidFdiToothNumber } from "@dental/shared";
+import { parseStrictFiniteNumber } from "../../utils/strictNumberParsing.js";
+
 export interface StudySliceSeriesInfo {
 	readonly sliceCount: number;
 	readonly sliceThicknessMm: number;
@@ -162,7 +165,10 @@ export function calculateBoneDynamicsDelta(params: {
 }): BoneDynamicsDeltaResult {
 	const { baseline, followup, isImplantPlaced = true } = params;
 
-	const tooth = String(params.toothFdi ?? followup.toothFdi ?? baseline.toothFdi ?? "16");
+	const rawTooth = params.toothFdi ?? followup.toothFdi ?? baseline.toothFdi;
+	const trimmedTooth = rawTooth !== undefined && rawTooth !== null ? String(rawTooth).trim() : "";
+	const parsedTooth = trimmedTooth ? parseStrictFiniteNumber(trimmedTooth) : null;
+	const tooth = parsedTooth !== null && isValidFdiToothNumber(parsedTooth) ? String(parsedTooth) : "";
 
 	const bH = Math.max(0, baseline.heightMm);
 	const fH = Math.max(0, followup.heightMm);
@@ -203,13 +209,14 @@ export function calculateBoneDynamicsDelta(params: {
 	const signH = deltaHeightMm > 0 ? `+${deltaHeightMm.toFixed(1)}` : deltaHeightMm.toFixed(1);
 	const signW = deltaWidthMm > 0 ? `+${deltaWidthMm.toFixed(1)}` : deltaWidthMm.toFixed(1);
 
+	const areaLabel = tooth ? `в обл. ${tooth} зуба` : "в зоне исследования";
 	let summary = "";
 	if (dynamicsStatus === "positive_gain") {
-		summary = `Прирост костной ткани в обл. ${tooth} зуба: ${signH} мм. Имплантат остеоинтегрирован без периимплантита.`;
+		summary = `Прирост костной ткани ${areaLabel}: ${signH} мм. Имплантат остеоинтегрирован без периимплантита.`;
 	} else if (dynamicsStatus === "resorption_alert") {
-		summary = `Внимание: краевая резорбция кости в обл. ${tooth} зуба (${signH} мм). Риск периимплантита.`;
+		summary = `Внимание: краевая резорбция кости ${areaLabel} (${signH} мм). Риск периимплантита.`;
 	} else {
-		summary = `Стабильный уровень костной ткани в обл. ${tooth} зуба (дельта ${signH} мм). Периимплантита нет.`;
+		summary = `Стабильный уровень костной ткани ${areaLabel} (дельта ${signH} мм). Периимплантита нет.`;
 	}
 
 	// Form 043/u full formal statement
@@ -218,8 +225,9 @@ export function calculateBoneDynamicsDelta(params: {
 			? `, минерализация регенерата ${fHU} HU (дельта ${deltaDensityHU > 0 ? `+${deltaDensityHU}` : deltaDensityHU} HU)`
 			: "";
 
+	const protocolToothPart = tooth ? `, зуб ${tooth}` : "";
 	const protocolStatement =
-		`Динамика КТ (сравнение До/После, зуб ${tooth}): ` +
+		`Динамика КТ (сравнение До/После${protocolToothPart}): ` +
 		`высота гребня ${bH.toFixed(1)} -> ${fH.toFixed(1)} мм (${signH} мм, ${heightGainPercent > 0 ? `+${heightGainPercent}` : heightGainPercent}%), ` +
 		`ширина ${bW.toFixed(1)} -> ${fW.toFixed(1)} мм (${signW} мм)${densitySnippet}. ` +
 		(osteointegrationStatus === "osteointegrated"

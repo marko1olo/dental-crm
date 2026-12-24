@@ -25,16 +25,24 @@ export const LabPhotoExportDrawer: React.FC<LabPhotoExportDrawerProps> = ({
 	clinicName = 'DENTE CLINIC',
 	patientName = '',
 	patientCardNumber = 'Медкарта',
-	doctorName = 'Лечащий врач',
+	doctorName = '',
 }) => {
-	const [selectedShade, setSelectedShade] = useState('A2');
+	const initialDetectedShade =
+		Object.values(slotsData).find((rec) => Boolean(rec?.detectedVitaShade?.trim()))?.detectedVitaShade?.trim() ?? '';
+	const [selectedShade, setSelectedShade] = useState(initialDetectedShade);
 	const [labComment, setLabComment] = useState('Фронтальная реставрация. Воспроизвести микрорельеф и прозрачный режущий край.');
 
 	const handleTransferToLab = () => {
 		const payload = { shade: selectedShade, comment: labComment, date: new Date().toISOString() };
 		localStorage.setItem('dente_active_lab_shade_preset', JSON.stringify(payload));
 		emitClinicEvent("lab:apply-shade", payload);
-		showToast(`Оттенок VITA ${selectedShade} передан в заказ-наряд ЗТЛ`, 'success', 3000);
+		showToast(
+			selectedShade
+				? `Оттенок VITA ${selectedShade} передан в заказ-наряд ЗТЛ`
+				: 'Задание передано в заказ-наряд ЗТЛ (оттенок не выбран)',
+			'success',
+			3000,
+		);
 	};
 
 	const getCollagePayload = () => ({
@@ -56,7 +64,7 @@ export const LabPhotoExportDrawer: React.FC<LabPhotoExportDrawerProps> = ({
 		try {
 			exportedUrl = await exportCollageAsPng(getCollagePayload());
 			link.href = exportedUrl;
-			link.download = `dente-collage-${selectedShade}-${Date.now()}.png`;
+			link.download = `dente-collage-${selectedShade || 'no-shade'}-${Date.now()}.png`;
 			document.body.appendChild(link);
 			link.click();
 			showToast('Коллаж успешно сохранен в PNG', 'success');

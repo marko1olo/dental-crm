@@ -4,6 +4,8 @@
  */
 
 import React, { useCallback, useEffect, useState } from "react";
+import { isValidFdiToothNumber } from "@dental/shared";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing";
 import type { CbctVoxelVolume, CbctViewportType } from "../cbctMprMath";
 import {
 	CBCT_HOUNSFIELD_PRESETS,
@@ -75,6 +77,27 @@ function parseGlColorMapMode(mode: string): "grayscale" | "bone_density" | "endo
 		default:
 			return "grayscale";
 	}
+}
+
+export function resolveCbctEndoToothFdi(params: {
+	readonly nearestToothFdi?: string | number | null | undefined;
+	readonly targetToothFdi?: string | number | null | undefined;
+	readonly firstAnchorToothFdi?: string | number | null | undefined;
+}): number | null {
+	for (const candidate of [
+		params.nearestToothFdi,
+		params.targetToothFdi,
+		params.firstAnchorToothFdi,
+	]) {
+		if (candidate === null || candidate === undefined || String(candidate).trim() === "") {
+			continue;
+		}
+		const parsed = parseStrictFiniteNumber(candidate);
+		if (parsed !== null && isValidFdiToothNumber(parsed)) {
+			return parsed;
+		}
+	}
+	return null;
 }
 
 export function useCbctStudioController({
@@ -738,10 +761,15 @@ export function useCbctStudioController({
 
 	const handleExportToEmr = useCallback(() => {
 		if (state.studioMode === "endo") {
-			const fallbackFdi = Number.parseInt(state.archCurve.anchors[0]?.toothFdi ?? "11", 10) || 11;
-			const toothFdi = state.activeCrossSection?.nearestToothFdi
-				? Number.parseInt(state.activeCrossSection.nearestToothFdi, 10)
-				: (state.currentImplantPose?.targetToothFdi || fallbackFdi);
+			const toothFdi = resolveCbctEndoToothFdi({
+				nearestToothFdi: state.activeCrossSection?.nearestToothFdi,
+				targetToothFdi: state.currentImplantPose?.targetToothFdi,
+				firstAnchorToothFdi: state.archCurve.anchors[0]?.toothFdi,
+			});
+			if (toothFdi === null) {
+				showToast("Выберите зуб на КЛКТ перед переносом эндопротокола в медкарту", "warning");
+				return;
+			}
 
 			const { clinicalData, report, canals } = getEndoClinicalDataForTooth(
 				state.volume,
@@ -778,10 +806,15 @@ export function useCbctStudioController({
 
 	const handleExportToPlan = useCallback(() => {
 		if (state.studioMode === "endo") {
-			const fallbackFdiPlan = Number.parseInt(state.archCurve.anchors[0]?.toothFdi ?? "11", 10) || 11;
-			const toothFdi = state.activeCrossSection?.nearestToothFdi
-				? Number.parseInt(state.activeCrossSection.nearestToothFdi, 10)
-				: (state.currentImplantPose?.targetToothFdi || fallbackFdiPlan);
+			const toothFdi = resolveCbctEndoToothFdi({
+				nearestToothFdi: state.activeCrossSection?.nearestToothFdi,
+				targetToothFdi: state.currentImplantPose?.targetToothFdi,
+				firstAnchorToothFdi: state.archCurve.anchors[0]?.toothFdi,
+			});
+			if (toothFdi === null) {
+				showToast("Выберите зуб на КЛКТ перед добавлением эндодонтии в план лечения", "warning");
+				return;
+			}
 
 			const { clinicalData, report, canals } = getEndoClinicalDataForTooth(
 				state.volume,

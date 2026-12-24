@@ -6,6 +6,8 @@
  * и понятная детализация счетов (без сложной латыни и номенклатуры 804н).
  */
 
+import { isValidFdiToothNumber } from "@dental/shared";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
 import { generateQrCodeSvg, getPortalClinicTodayYmd } from "./patientCabinetEngine.js";
 import {
 	CARE_PRESETS_MAP,
@@ -194,15 +196,29 @@ export function sanitizeDoctorInfo(
 	}
 
 	return {
-		cleanName: raw || "Лечащий врач",
+		cleanName: raw,
 		cleanSpecialty: specialtyInput || "Врач-стоматолог",
 	};
+}
+
+function normalizeCareMemoToothFdi(raw?: string | undefined): string {
+	const trimmed = (raw ?? "").trim();
+	if (!trimmed) return "";
+	const tokens = trimmed.split(/[\s,;\-–—/]+/).filter(Boolean);
+	if (tokens.length === 0) return "";
+	for (const token of tokens) {
+		const parsed = parseStrictFiniteNumber(token);
+		if (parsed === null || !isValidFdiToothNumber(parsed)) {
+			return "";
+		}
+	}
+	return trimmed;
 }
 
 export function generateCareMemo(input: GenerateCareMemoInput): PatientCareMemo {
 	const memoId = input.memoId || `memo-${Date.now().toString(36)}`;
 	const memoDateIso = input.memoDateIso || getPortalClinicTodayYmd(input.clinicTimezone);
-	const toothFdi = input.toothFdi || "16";
+	const toothFdi = normalizeCareMemoToothFdi(input.toothFdi);
 
 	// Определение типа вмешательства
 	const detectedType = input.interventionType || detectInterventionTypeFromProcedure(input.procedureName || "");
@@ -235,10 +251,11 @@ export function generateCareMemo(input: GenerateCareMemoInput): PatientCareMemo 
 		input.nextVisitRecommendedText || preset.nextVisitText;
 
 	// Генерация текста для WhatsApp («Уважаемый(ая) {Имя}, рекомендации после лечения зуба {Зуб}: ...»)
+	const whatsAppToothPart = toothFdi ? ` зуба ${toothFdi}` : "";
 	const whatsAppLines: string[] = [
-		`Уважаемый(ая) ${input.patientName}, рекомендации после лечения зуба ${toothFdi}:`,
+		`Уважаемый(ая) ${input.patientName}, рекомендации после лечения${whatsAppToothPart}:`,
 		"",
-		`Врач: ${doctorName} • ${clinicName}`,
+		doctorName ? `Врач: ${doctorName} • ${clinicName}` : `Клиника: ${clinicName}`,
 		`Процедура: ${procedureName}`,
 		"",
 	];
@@ -273,11 +290,13 @@ export function generateCareMemo(input: GenerateCareMemoInput): PatientCareMemo 
 	// Генерация компактного текста для SMS
 	const cleanPhone = patientPhone.replace(/\D/g, "");
 	const memoUrl = `https://dente.ru/m/${memoId}`;
-	const smsText = `${clinicName}: Памятка после лечения зуба ${toothFdi} (${procedureName}): ${memoUrl}${clinicEmergencyPhone ? ` Дежурный врач: ${clinicEmergencyPhone}` : ""}`;
+	const smsToothPart = toothFdi ? ` зуба ${toothFdi}` : "";
+	const smsText = `${clinicName}: Памятка после лечения${smsToothPart} (${procedureName}): ${memoUrl}${clinicEmergencyPhone ? ` Дежурный врач: ${clinicEmergencyPhone}` : ""}`;
 	const smsDeepLink = buildSmsLink(patientPhone, smsText);
 
 	// Генерация QR-кода со ссылкой на памятку
-	const qrPayload = `https://dente.ru/memo/${memoId}?patient=${encodeURIComponent(input.patientName)}&tooth=${toothFdi}&phone=${cleanPhone}`;
+	const qrToothParam = toothFdi ? `&tooth=${encodeURIComponent(toothFdi)}` : "";
+	const qrPayload = `https://dente.ru/memo/${memoId}?patient=${encodeURIComponent(input.patientName)}${qrToothParam}&phone=${cleanPhone}`;
 	let qrCodeSvg = "";
 	try {
 		qrCodeSvg = generateQrCodeSvg(qrPayload, { size: 200 });
@@ -453,7 +472,7 @@ export function generateCareMemoPrintHtml(memo: Omit<PatientCareMemo, "printHtml
       <div class="doc-meta">
         <div><strong>Дата:</strong> ${memo.memoDateIso}</div>
         <div><strong>Памятка №:</strong> ${memo.id}</div>
-        <div><strong>Врач:</strong> ${memo.doctorName}</div>
+        <div><strong>Врач:</strong> ${memo.doctorName || "—"}</div>
         <div style="font-size: 9.5px; color: #64748b;">${memo.doctorSpecialty}</div>
       </div>
     </div>
@@ -462,7 +481,7 @@ export function generateCareMemoPrintHtml(memo: Omit<PatientCareMemo, "printHtml
       <div>
         <div style="font-size: 13px; font-weight: 800; color: #0f172a;">Пациент: ${memo.patientName}</div>
         <div style="font-size: 11px; color: #0f766e; margin-top: 2px;">
-          Процедура: <strong>${memo.procedureName}</strong> (Зуб №<strong>${memo.toothFdi}</strong>)
+          Процедура: <strong>${memo.procedureName}</strong>${memo.toothFdi ? ` (Зуб №<strong>${memo.toothFdi}</strong>)` : ""}
         </div>
       </div>
       <div style="background: #0d9488; color: #ffffff; padding: 4px 10px; border-radius: 4px; font-weight: 800; font-size: 11px;">
@@ -493,7 +512,7 @@ export function generateCareMemoPrintHtml(memo: Omit<PatientCareMemo, "printHtml
     <div class="footer">
       <div>
         <div>Памятка составлена в соответствии с клиническими рекомендациями Стоматологической Ассоциации России (СтАР).</div>
-        <div style="margin-top: 4px;">Подпись лечащего врача: ____________________ / ${memo.doctorName} / М.П.</div>
+        <div style="margin-top: 4px;">Подпись лечащего врача: ____________________${memo.doctorName ? ` / ${memo.doctorName} /` : ""} М.П.</div>
       </div>
       <div class="qr-block">
         <div style="display: flex; justify-content: center;">${memo.qrCodeSvg}</div>

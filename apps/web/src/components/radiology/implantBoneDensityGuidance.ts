@@ -31,22 +31,33 @@ export interface MischClinicalGuidance {
 export function getMischClinicalGuidance(
 	boneClassOrHU: BoneClass | string | number | null | undefined,
 ): MischClinicalGuidance {
-	let cls = "unmeasured";
+	let cls: MischClinicalGuidance["boneClass"] = "unmeasured";
 
 	if (typeof boneClassOrHU === "number") {
-		if (boneClassOrHU > 1250) cls = "D1";
-		else if (boneClassOrHU >= 850) cls = "D2";
-		else if (boneClassOrHU >= 350) cls = "D3";
-		else if (boneClassOrHU >= 150) cls = "D4";
-		else cls = "D5";
+		if (Number.isFinite(boneClassOrHU)) {
+			if (boneClassOrHU > 1250) cls = "D1";
+			else if (boneClassOrHU >= 850) cls = "D2";
+			else if (boneClassOrHU >= 350) cls = "D3";
+			else if (boneClassOrHU >= 150) cls = "D4";
+			else cls = "D5";
+		}
 	} else if (typeof boneClassOrHU === "string") {
-		cls = boneClassOrHU.trim().toUpperCase();
+		const normalized = boneClassOrHU.trim().toUpperCase();
+		if (
+			normalized === "D1" ||
+			normalized === "D2" ||
+			normalized === "D3" ||
+			normalized === "D4" ||
+			normalized === "D5"
+		) {
+			cls = normalized;
+		}
 	}
 
 	switch (cls) {
 		case "D1":
 			return {
-				boneClass: "D1",
+				boneClass: cls,
 				huRange: "> 1250 HU",
 				boneTypeRu: "Плотная кортикальная кость",
 				anatomicalLocationRu: "Передний отдел нижней челюсти (симфиз)",
@@ -60,7 +71,7 @@ export function getMischClinicalGuidance(
 			};
 		case "D2":
 			return {
-				boneClass: "D2",
+				boneClass: cls,
 				huRange: "850–1250 HU",
 				boneTypeRu: "Плотная пористая кость (губчатая + кортикальная)",
 				anatomicalLocationRu: "Нижняя челюсть, боковые отделы; передний отдел верхней челюсти",
@@ -74,7 +85,7 @@ export function getMischClinicalGuidance(
 			};
 		case "D3":
 			return {
-				boneClass: "D3",
+				boneClass: cls,
 				huRange: "350–850 HU",
 				boneTypeRu: "Тонкая пористая кость",
 				anatomicalLocationRu: "Верхняя челюсть; боковые отделы нижней челюсти",
@@ -88,7 +99,7 @@ export function getMischClinicalGuidance(
 			};
 		case "D4":
 			return {
-				boneClass: "D4",
+				boneClass: cls,
 				huRange: "150–350 HU",
 				boneTypeRu: "Мягкая губчатая кость",
 				anatomicalLocationRu: "Бугры верхней челюсти",
@@ -102,7 +113,7 @@ export function getMischClinicalGuidance(
 			};
 		case "D5":
 			return {
-				boneClass: "D5",
+				boneClass: cls,
 				huRange: "< 150 HU",
 				boneTypeRu: "Экстремально мягкая кость / дефицит минерализации",
 				anatomicalLocationRu: "Зоны недавней экстракции, выраженная атрофия",

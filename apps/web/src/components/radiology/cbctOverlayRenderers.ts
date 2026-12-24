@@ -94,8 +94,28 @@ export interface NerveSafetyAlertBannerOptions {
 // HELPER CANVAS UTILITIES
 // ─────────────────────────────────────────────────────────────────────────────
 
+export type MischHudCanvasContext = Pick<
+	CanvasRenderingContext2D,
+	| "save"
+	| "restore"
+	| "beginPath"
+	| "fill"
+	| "stroke"
+	| "fillText"
+	| "measureText"
+	| "rect"
+	| "font"
+	| "fillStyle"
+	| "strokeStyle"
+	| "lineWidth"
+	| "textAlign"
+	| "textBaseline"
+> & {
+	roundRect?: CanvasRenderingContext2D["roundRect"] | undefined;
+};
+
 function drawRoundedRectPolyfill(
-	ctx: CanvasRenderingContext2D,
+	ctx: Pick<CanvasRenderingContext2D, "rect"> & { roundRect?: CanvasRenderingContext2D["roundRect"] | undefined },
 	x: number,
 	y: number,
 	w: number,
@@ -481,7 +501,7 @@ export function drawVirtualImplantOverlay2D(
  * - D4: 25-35 N*cm (bone condensation protocol with osteotomes, under-drilling)
  */
 export function drawMischBoneQualityHUD(
-	ctx: CanvasRenderingContext2D,
+	ctx: MischHudCanvasContext,
 	opts: MischBoneQualityHUDOptions,
 ): void {
 	const { posPx, boneClass, meanHU = null, compact = false } = opts;
@@ -506,8 +526,12 @@ export function drawMischBoneQualityHUD(
 		badgeTagColor = "#f87171";
 	}
 
-	const huText = meanHU !== null && meanHU !== undefined ? `${Math.round(meanHU)} HU` : guidance.huRange;
-	const titleLine = `Кость Misch: ${guidance.boneClass} (${huText})`;
+	const hasValidMeanHu = typeof meanHU === "number" && Number.isFinite(meanHU);
+	const huText = hasValidMeanHu ? `${Math.round(meanHU)} HU` : guidance.huRange;
+	const titleLine =
+		guidance.boneClass === "unmeasured"
+			? "Плотность кости: не измерена"
+			: `Кость Misch: ${guidance.boneClass} (${huText})`;
 	const torqueLine = `Торк: ${guidance.recommendedTorqueNcm}`;
 	const warningLine = guidance.riskWarningRu;
 

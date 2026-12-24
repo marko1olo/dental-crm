@@ -9,8 +9,8 @@ export interface BeforeAfterSideBySideViewProps {
 	afterSlotRecord: PhotoSlotRecord;
 	beforeSlotId: string;
 	afterSlotId: string;
-	beforeShade: string;
-	afterShade: string;
+	beforeShade?: string | undefined;
+	afterShade?: string | undefined;
 	zoomScale: number;
 	beforeRotation: number;
 	afterRotation: number;
@@ -55,7 +55,7 @@ export const BeforeAfterSideBySideView: React.FC<BeforeAfterSideBySideViewProps>
 						</div>
 					)}
 					<div className="ba-pill-tag before" style={{ position: 'absolute', bottom: '12px', left: '12px', background: 'rgba(15, 23, 42, 0.85)', color: 'var(--teal-light, #38bdf8)', padding: '4px 10px', borderRadius: '12px', fontSize: '12px', fontWeight: 800 }}>
-						ДО: {getSlotDefinitionById(beforeSlotId)?.shortLabelRu || 'До'} ({beforeShade})
+						ДО: {getSlotDefinitionById(beforeSlotId)?.shortLabelRu || 'До'}{beforeShade ? ` (${beforeShade})` : ''}
 					</div>
 				</div>
 
@@ -68,7 +68,7 @@ export const BeforeAfterSideBySideView: React.FC<BeforeAfterSideBySideViewProps>
 						</div>
 					)}
 					<div className="ba-pill-tag after" style={{ position: 'absolute', bottom: '12px', right: '12px', background: 'rgba(15, 23, 42, 0.85)', color: 'var(--green, #4ade80)', padding: '4px 10px', borderRadius: '12px', fontSize: '12px', fontWeight: 800 }}>
-						ПОСЛЕ: {getSlotDefinitionById(afterSlotId)?.shortLabelRu || 'После'} ({afterShade})
+						ПОСЛЕ: {getSlotDefinitionById(afterSlotId)?.shortLabelRu || 'После'}{afterShade ? ` (${afterShade})` : ''}
 					</div>
 				</div>
 			</div>
