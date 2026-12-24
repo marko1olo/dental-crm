@@ -18,9 +18,14 @@ import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import {
 	approveTreatmentPlanApi,
+	createTreatmentPlanApi,
 	fetchPatientTreatmentPlansListApi,
 	generateInvoiceFromPlanStageApi,
+	getTreatmentPlanByIdApi,
+	listTreatmentPlansApi,
 	saveTreatmentPlanApi,
+	updateTreatmentPlanStageApi,
+	updateTreatmentPlanStatusApi,
 } from "../../../services/treatmentPlansApi";
 import {
 	mapSynthesized3TierResponseToStudioTiers,
@@ -30,6 +35,7 @@ import type {
 	TreatmentPlanTier,
 	TreatmentPlanTierId,
 	TreatmentPlanStage,
+	TreatmentPlanStageStatus,
 	TreatmentPlanItem,
 } from "../treatmentPlanTypes";
 import type { ToothData } from "../types";
@@ -47,6 +53,35 @@ import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 export type StudioDepthMode = "express" | "expert";
 export type StudioTab = "tiers" | "showcase" | "installment" | "warranty" | "photo" | "bundles" | "curator";
+export type ServerTreatmentPlanStatus = "Draft" | "Active" | "Approved" | "Completed" | "Rejected";
+
+export interface SavedTreatmentPlanOption {
+	readonly id: string;
+	readonly name: string;
+	readonly status: string;
+}
+
+const PLAN_UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function normalizeServerPlanStatus(raw: string | null | undefined): ServerTreatmentPlanStatus {
+	if (raw === "Active" || raw === "Approved" || raw === "Completed" || raw === "Rejected") {
+		return raw;
+	}
+	return "Draft";
+}
+
+function parseRemoteNonNegativeRubles(raw: unknown): number {
+	if (typeof raw === "number") {
+		return Number.isFinite(raw) && raw >= 0 ? raw : 0;
+	}
+	if (typeof raw === "string") {
+		const cleaned = raw.replace(/\s+/g, "").replace(",", ".").trim();
+		if (!cleaned) return 0;
+		const parsed = Number(cleaned);
+		return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+	}
+	return 0;
+}
 
 export interface UseStudioPlanLifecycleProps {
 	readonly isOpen: boolean;
@@ -109,6 +144,8 @@ export function useStudioPlanLifecycle({
 	const [doctorDiscountPercent, setDoctorDiscountPercent] = useState<number>(0);
 	const [isDiscountBarOpen, setIsDiscountBarOpen] = useState<boolean>(false);
 	const [currentPlanId, setCurrentPlanId] = useState<string | null>(propPlanId || null);
+	const [planStatus, setPlanStatus] = useState<ServerTreatmentPlanStatus>("Draft");
+	const [savedPlansList, setSavedPlansList] = useState<readonly SavedTreatmentPlanOption[]>([]);
 	const [expandedStageId, setExpandedStageId] = useState<string | null>(() => {
 		if (initialStages && initialStages.length > 0 && initialStages[0]?.id) {
 			return initialStages[0].id;
@@ -163,6 +200,8 @@ export function useStudioPlanLifecycle({
 	const resetDraft = useCallback(() => {
 		setStages([]);
 		setCurrentPlanId(null);
+		setPlanStatus("Draft");
+		setSavedPlansList([]);
 		setDoctorDiscountPercent(0);
 		setIsDiscountBarOpen(false);
 		setApprovedSuccessMessage(null);
@@ -419,6 +458,7 @@ export function useStudioPlanLifecycle({
 
 						if (hydrated.length > 0) {
 							if (activePlan?.id) setCurrentPlanId(activePlan.id);
+							setPlanStatus(normalizeServerPlanStatus(activePlan.status));
 							setStages(hydrated);
 							if (hydrated[0]?.id) setExpandedStageId(hydrated[0].id);
 							return;
@@ -473,6 +513,180 @@ export function useStudioPlanLifecycle({
 			unsubClinicEv_1();
 		};
 	}, [isOpen, patientId, isDemo, propPlanId]);
+
+	// 0.1. Загрузка списка сохранённых планов лечения для быстрого переключения (listTreatmentPlansApi)
+	useEffect(() => {
+		if (!isOpen || typeof window === "undefined" || typeof window.fetch !== "function") return;
+		const controller = new AbortController();
+		const isValidPatient = Boolean(patientId && PLAN_UUID_REGEX.test(patientId));
+		void listTreatmentPlansApi(
+			isValidPatient && patientId ? { patientId, limit: 20 } : { limit: 20 },
+			{ signal: controller.signal },
+		)
+			.then(({ plans }) => {
+				if (controller.signal.aborted) return;
+				const options: SavedTreatmentPlanOption[] = [];
+				for (const item of plans) {
+					if (!isPlainRecord(item) || typeof item.id !== "string") continue;
+					const name =
+						(typeof item.name === "string" && item.name.trim()) ||
+						(typeof item.title === "string" && item.title.trim()) ||
+						"План лечения";
+					const status = typeof item.status === "string" ? item.status : "Draft";
+					options.push({ id: item.id, name, status });
+				}
+				setSavedPlansList(options);
+			})
+			.catch((err: unknown) => {
+				if (controller.signal.aborted) return;
+				clientLogger.warn("[useStudioPlanLifecycle] Не удалось загрузить список планов лечения", err, {
+					module: "TreatmentPlans",
+				});
+			});
+		return () => controller.abort();
+	}, [isOpen, patientId]);
+
+	const handleSelectSavedPlanById = useCallback(async (planIdToLoad: string) => {
+		const trimmed = planIdToLoad.trim();
+		if (!trimmed) return;
+		setIsHydratingPlans(true);
+		setApprovalErrorMessage(null);
+		try {
+			const raw = await getTreatmentPlanByIdApi(trimmed);
+			const planObj =
+				isPlainRecord(raw) && isPlainRecord(raw.plan)
+					? raw.plan
+					: isPlainRecord(raw) && isPlainRecord(raw.treatmentPlan)
+						? raw.treatmentPlan
+						: isPlainRecord(raw)
+							? raw
+							: null;
+			if (!planObj) return;
+			const resolvedId = typeof planObj.id === "string" ? planObj.id : trimmed;
+			setCurrentPlanId(resolvedId);
+			setPlanStatus(
+				normalizeServerPlanStatus(typeof planObj.status === "string" ? planObj.status : undefined),
+			);
+			const rawStages = Array.isArray(planObj.stages) ? planObj.stages : [];
+			const rawItems = Array.isArray(planObj.items) ? planObj.items : [];
+			const mappedStages: TreatmentPlanStage[] = [];
+			for (let idx = 0; idx < rawStages.length; idx++) {
+				const st = rawStages[idx];
+				if (!isPlainRecord(st)) continue;
+				const stOrder = typeof st.stageOrder === "number" ? st.stageOrder : idx + 1;
+				const stId = typeof st.id === "string" ? st.id : `stage-${stOrder}-${resolvedId}`;
+				const stageItems: TreatmentPlanItem[] = [];
+				for (const rawIt of rawItems) {
+					if (!isPlainRecord(rawIt)) continue;
+					const itPhase = typeof rawIt.phase === "number" ? rawIt.phase : 1;
+					if (itPhase !== stOrder) continue;
+					const priceVal = parseRemoteNonNegativeRubles(rawIt.priceRub ?? rawIt.price);
+					const discountVal = parseRemoteNonNegativeRubles(rawIt.discountRub ?? rawIt.discount);
+					const qtyVal = typeof rawIt.quantity === "number" && rawIt.quantity > 0 ? rawIt.quantity : 1;
+					stageItems.push({
+						id: typeof rawIt.id === "string" ? rawIt.id : `item-${stOrder}-${stageItems.length}`,
+						name: typeof rawIt.name === "string" ? rawIt.name : "Услуга",
+						category: typeof rawIt.category === "string" ? rawIt.category : "Общие",
+						priceRub: priceVal,
+						unitPriceRub: priceVal,
+						discountRub: discountVal,
+						quantity: qtyVal,
+						toothNumber: typeof rawIt.toothNumber === "number" ? rawIt.toothNumber : undefined,
+						stageKind: stOrder === 1 ? "stage_1_therapy" : stOrder === 2 ? "stage_2_surgery" : "stage_3_orthopedics",
+						isCompleted: Boolean(rawIt.isCompleted),
+					});
+				}
+				const totalRub = stageItems.reduce((acc, it) => acc + it.priceRub * (it.quantity || 1), 0);
+				const completionPct = typeof st.completionPercentage === "number" ? st.completionPercentage : 0;
+				mappedStages.push({
+					id: stId,
+					stageNumber: stOrder,
+					stageKind: stOrder === 1 ? "stage_1_therapy" : stOrder === 2 ? "stage_2_surgery" : "stage_3_orthopedics",
+					title: typeof st.stageName === "string" && st.stageName.trim() ? st.stageName : `Этап ${stOrder}`,
+					subtitle: `Этап ${stOrder}`,
+					clinicalGoal: "Комплексное лечение",
+					items: stageItems,
+					totalRub,
+					totalKopecks: rublesToKopecks(totalRub),
+					estimatedVisits: Math.max(1, stageItems.length),
+					estimatedWeeks: stOrder * 2,
+					status: completionPct >= 100 ? "completed" : completionPct > 0 ? "in_progress" : "agreed",
+				});
+			}
+			if (mappedStages.length > 0) {
+				setHydratedAlternativeTiers(null);
+				setStages(mappedStages);
+				if (mappedStages[0]?.id) setExpandedStageId(mappedStages[0].id);
+			}
+		} catch (err: unknown) {
+			const msg = err instanceof Error ? err.message : "Не удалось загрузить выбранный план лечения.";
+			setApprovalErrorMessage(msg);
+		} finally {
+			setIsHydratingPlans(false);
+		}
+	}, []);
+
+	const handleUpdateStageStatus = useCallback(
+		async (stage: TreatmentPlanStage, nextStatus: TreatmentPlanStageStatus) => {
+			const stageKey = stage.id || String(stage.stageNumber);
+			const previousStages = stages;
+			setHydratedAlternativeTiers(null);
+			setStages((prev) =>
+				prev.map((stg) =>
+					(stg.id && stage.id ? stg.id === stage.id : stg.stageNumber === stage.stageNumber)
+						? { ...stg, status: nextStatus }
+						: stg,
+				),
+			);
+			if (!currentPlanId || !PLAN_UUID_REGEX.test(currentPlanId)) {
+				return;
+			}
+			try {
+				const apiStatus = nextStatus === "draft" ? "planned" : nextStatus;
+				await updateTreatmentPlanStageApi(currentPlanId, stageKey, {
+					status: apiStatus,
+					isCompleted: nextStatus === "completed",
+					completionPercentage:
+						nextStatus === "completed" ? 100 : nextStatus === "in_progress" ? 50 : 0,
+				});
+				emitClinicEvent("treatment-plan:updated", { planId: currentPlanId, patientId });
+			} catch (err: unknown) {
+				setStages(previousStages);
+				const msg = err instanceof Error ? err.message : "Не удалось обновить статус этапа плана.";
+				setApprovalErrorMessage(msg);
+			}
+		},
+		[stages, currentPlanId, patientId],
+	);
+
+	const handleUpdatePlanStatus = useCallback(
+		async (nextStatus: ServerTreatmentPlanStatus) => {
+			const prevStatus = planStatus;
+			setPlanStatus(nextStatus);
+			setApprovalErrorMessage(null);
+			if (!currentPlanId || !PLAN_UUID_REGEX.test(currentPlanId)) {
+				return;
+			}
+			try {
+				await updateTreatmentPlanStatusApi(currentPlanId, {
+					status: nextStatus,
+					selectedTier: selectedTierId,
+				});
+				setApprovedSuccessMessage("Статус плана лечения обновлён.");
+				emitClinicEvent("treatment-plan:status-changed", {
+					planId: currentPlanId,
+					status: nextStatus,
+					selectedTier: selectedTierId,
+					patientId,
+				});
+			} catch (err: unknown) {
+				setPlanStatus(prevStatus);
+				const msg = err instanceof Error ? err.message : "Не удалось обновить статус плана лечения.";
+				setApprovalErrorMessage(msg);
+			}
+		},
+		[planStatus, currentPlanId, selectedTierId, patientId],
+	);
 
 	// 1. Расчет 3 канонических тарифов с учетом текущих этапов, альтернативных планов БД и скидки врача
 	const computedTiers = useMemo(() => {
@@ -844,7 +1058,21 @@ export function useStudioPlanLifecycle({
 				items: allItems,
 			};
 
-			const saved = await saveTreatmentPlanApi(patientId, bodyPayload);
+			const hasExistingServerPlan = Boolean(currentPlanId && PLAN_UUID_REGEX.test(currentPlanId));
+			const saved = hasExistingServerPlan
+				? await saveTreatmentPlanApi(patientId, bodyPayload)
+				: await createTreatmentPlanApi({
+					patientId,
+					name: `Комплексный план: ${activeTier.title}`,
+					alternativeTier: activeTier.tierId,
+					planDiscountPercent: doctorDiscountPercent,
+					items: allItems,
+					stages: stagePayloads.map((st) => ({
+						stageOrder: st.stageOrder,
+						stageName: st.stageName,
+						completionPercentage: st.completionPercentage,
+					})),
+				});
 			const savedId = saved.planId || currentPlanId;
 			if (savedId) {
 				setCurrentPlanId(savedId);
@@ -1002,6 +1230,11 @@ export function useStudioPlanLifecycle({
 		isDiscountBarOpen,
 		setIsDiscountBarOpen,
 		currentPlanId,
+		planStatus,
+		savedPlansList,
+		handleSelectSavedPlanById,
+		handleUpdateStageStatus,
+		handleUpdatePlanStatus,
 		expandedStageId,
 		setExpandedStageId,
 		approvedSuccessMessage,

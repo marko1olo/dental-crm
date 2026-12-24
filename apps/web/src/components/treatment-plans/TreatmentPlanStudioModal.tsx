@@ -40,6 +40,9 @@ import {
 } from "./studioModules/useStudioPlanLifecycle";
 import { StudioDoctorDiscountBar, StudioModalHeaderActions } from "./studioModules/StudioModalHeader";
 import { StudioModalFooter } from "./studioModules/StudioModalFooter";
+import { TreatmentPlanSignatureModal } from "./TreatmentPlanSignatureModal";
+import { sendTreatmentPlanTelegramFollowup } from "./treatmentPlanMessengerHelper";
+import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteSegmented, type DenteSegmentedOption } from "../ui/DenteSegmented";
 import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
@@ -119,6 +122,14 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 	const effectiveClinicName = propClinicName ?? storeClinicName ?? branding.clinicName;
 	const mainRef = useRef<HTMLElement | null>(null);
 	const [isCompactMobileFooter, setIsCompactMobileFooter] = useState(false);
+	const [isSignatureModalOpen, setIsSignatureModalOpen] = useState(false);
+	const [isSendingTelegram, setIsSendingTelegram] = useState(false);
+
+	useEffect(() => {
+		if (!isOpen) {
+			setIsSignatureModalOpen(false);
+		}
+	}, [isOpen, patientId]);
 
 	useEffect(() => {
 		if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
@@ -151,6 +162,11 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 		activeTier,
 		sanitizedActiveTitle,
 		currentPlanId,
+		planStatus,
+		savedPlansList,
+		handleSelectSavedPlanById,
+		handleUpdateStageStatus,
+		handleUpdatePlanStatus,
 		resetScrollTop,
 		handleSelectDiagnosisPreset,
 		handleGenerateFromTeeth,
@@ -208,6 +224,44 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 
 	if (!isOpen) return null;
 
+	const handleSendTelegramFollowup = async () => {
+		const targetPlanId = currentPlanId ?? propPlanId ?? "";
+		setIsSendingTelegram(true);
+		try {
+			const res = await sendTreatmentPlanTelegramFollowup(targetPlanId);
+			showToast(
+				res.message ??
+					(res.ok
+						? "Напоминание по плану отправлено в Telegram"
+						: "Не удалось отправить напоминание в Telegram"),
+				res.ok ? "success" : "warning",
+			);
+		} finally {
+			setIsSendingTelegram(false);
+		}
+	};
+
+	if (isSignatureModalOpen) {
+		return (
+			<TreatmentPlanSignatureModal
+				isOpen={isSignatureModalOpen}
+				tier={activeTier}
+				patientName={patientName || "Пациент"}
+				patientId={patientId || "pat-draft"}
+				patientPhone={patientPhone}
+				planId={currentPlanId ?? propPlanId ?? undefined}
+				doctorFullName={doctorFullName || undefined}
+				clinicName={effectiveClinicName || undefined}
+				onClose={() => setIsSignatureModalOpen(false)}
+				onSignedSuccess={() => {
+					setIsSignatureModalOpen(false);
+					showToast("План лечения подписан пациентом", "success");
+					void handleUpdatePlanStatus("Approved");
+				}}
+			/>
+		);
+	}
+
 	const modalContent = (
 		<ResponsiveModalSurface
 			open={isOpen}
@@ -226,6 +280,9 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 					isDiscountBarOpen={isDiscountBarOpen}
 					setIsDiscountBarOpen={setIsDiscountBarOpen}
 					handleExportPdf={handleExportPdf}
+					onOpenSignature={() => setIsSignatureModalOpen(true)}
+					onSendTelegramFollowup={() => { void handleSendTelegramFollowup(); }}
+					isSendingTelegram={isSendingTelegram}
 				/>
 			}
 			footer={
@@ -426,6 +483,11 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 							onSelectSynthesizedVariant={handleSelectSynthesizedVariant}
 							installmentMonths={installmentMonths}
 							onChangeInstallmentMonths={setInstallmentMonths}
+							planStatus={planStatus}
+							onUpdatePlanStatus={(st) => { void handleUpdatePlanStatus(st); }}
+							savedPlansList={savedPlansList}
+							onSelectSavedPlanById={(id) => { void handleSelectSavedPlanById(id); }}
+							onUpdateStageStatus={(stage, st) => { void handleUpdateStageStatus(stage, st); }}
 						/>
 					)}
 

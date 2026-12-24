@@ -73,13 +73,13 @@ export function LabTrackingPipelineStages({
 								isCurrent ? `${stage.color} ring-2 ring-[var(--primary)]/30 shadow-md font-bold` : isPassed ? "bg-[var(--paper-soft)]" : "opacity-60 hover:opacity-100"
 							}`}
 						>
-							<div className="flex items-center gap-3">
-								<div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${isPassed || isCurrent ? "bg-[var(--primary)] text-white" : "bg-[var(--line)] text-[var(--ink-muted)]"}`}>
+							<div className="flex items-center gap-3 min-w-0 flex-1">
+								<div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${isPassed || isCurrent ? "bg-[var(--primary)] text-white" : "bg-[var(--line)] text-[var(--ink-muted)]"}`}>
 									{isPassed ? <Check className="w-4 h-4" /> : stage.step}
 								</div>
-								<div>
+								<div className="min-w-0 flex-1 whitespace-normal">
 									<div className="text-xs sm:text-sm font-bold text-[var(--ink)]">{stage.name}</div>
-									<div className="text-[11px] text-[var(--ink-muted)]">{stage.desc}</div>
+									<div className="text-xs text-[var(--ink-muted)] whitespace-normal break-words">{stage.desc}</div>
 								</div>
 							</div>
 							{isCurrent && <span className="px-2.5 py-1 text-xs font-bold rounded-lg bg-[var(--primary)] text-white shadow-sm flex-shrink-0">Текущий</span>}

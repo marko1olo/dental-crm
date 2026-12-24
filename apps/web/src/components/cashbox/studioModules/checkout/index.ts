@@ -9,3 +9,4 @@ export * from "./CheckoutPaymentMethods.js";
 export * from "./CheckoutSplitPaymentPanel.js";
 export * from "./CheckoutFiscalReceiptOptions.js";
 export * from "./CheckoutMixedVatPreviewPanel.js";
+export * from "./CashRegisterPatientAdvancePanel.js";

@@ -71,7 +71,7 @@ import {
 	issueLabWarrantyPassportApi,
 	updateLabOrderItemApi,
 	updateLabPipelineStageApi,
-} from "../treatmentPlansApi";
+} from "../labOrdersApi";
 import {
 	completeVisitWorkOrderApi,
 	saveVisitPhotoProtocolApi,

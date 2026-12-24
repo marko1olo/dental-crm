@@ -98,7 +98,7 @@
 }
 
 .mobile-lab-deadline-badge.is-ready {
-	color: var(--teal, #0d9488);
+	color: var(--teal-text, #0f766e);
 }
 
 .mobile-lab-status-pill {

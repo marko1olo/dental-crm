@@ -446,6 +446,28 @@ export async function fetchFiscalXReportApi(
 	);
 }
 
+export async function printFiscalXReportRequest(
+	payload?: {
+		readonly cashierFullName?: string | undefined;
+		readonly shiftNumber?: number | undefined;
+	},
+	options?: CashboxRequestOptions,
+): Promise<Response> {
+	return fetch("/api/fiscal/x-report", {
+		method: "POST",
+		headers: buildCashboxMutHeaders(options),
+		body: JSON.stringify({
+			...(payload?.cashierFullName?.trim()
+				? { cashierFullName: payload.cashierFullName.trim() }
+				: {}),
+			...(payload?.shiftNumber !== undefined
+				? { shiftNumber: payload.shiftNumber }
+				: {}),
+		}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+}
+
 export const debitAdvanceRequestSchema = z
 	.object({
 		amountKopecks: z.number().int().positive(),

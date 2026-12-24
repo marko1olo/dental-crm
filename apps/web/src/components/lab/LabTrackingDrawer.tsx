@@ -8,6 +8,7 @@ import { LabTrackingRestorationSummary } from "./trackingDrawerModules/LabTracki
 import { LabTrackingPipelineStages } from "./trackingDrawerModules/LabTrackingPipelineStages";
 import { LabTrackingFittingDates } from "./trackingDrawerModules/LabTrackingFittingDates";
 import { LabTrackingNotesSection } from "./trackingDrawerModules/LabTrackingNotesSection";
+import { LabOrderDetailsAndEventsPanel } from "./trackingDrawerModules/LabOrderDetailsAndEventsPanel";
 import { LabTrackingDrawerFooter } from "./trackingDrawerModules/LabTrackingDrawerFooter";
 import { useLabTrackingState } from "./trackingDrawerModules/useLabTrackingState";
 
@@ -16,7 +17,7 @@ export function LabTrackingDrawer({
 	onStageUpdate, onFittingDateUpdate, onOpenWarrantyPassport,
 }: LabTrackingDrawerProps): React.JSX.Element | null {
 	const state = useLabTrackingState({
-		order, patientDepositRub, stageTotalRub, stagePaidRub, onStageUpdate, onFittingDateUpdate,
+		order, patientDepositRub, stageTotalRub, stagePaidRub, onStageUpdate, onFittingDateUpdate, onOpenWarrantyPassport,
 	});
 
 	if (!isOpen || !order) return null;
@@ -47,6 +48,9 @@ export function LabTrackingDrawer({
 				<LabTrackingDrawerFooter
 					onClose={onClose}
 					onOpenPassport={onOpenWarrantyPassport ? () => onOpenWarrantyPassport(order) : undefined}
+					onIssuePassport={() => { void state.handleIssueWarrantyPassport(); }}
+					isIssuingPassport={state.isIssuingPassport}
+					issuedCertificateNumber={state.issuedCertificateNumber}
 					isInstalled={Boolean(
 						order.status === "installed" ||
 						order.status === "completed" ||
@@ -63,6 +67,7 @@ export function LabTrackingDrawer({
 					onOpenInstallmentModal={() => state.setIsInstallmentModalOpen(true)}
 				/>
 				<LabTrackingPipelineStages activeStage={state.activeStage} currentStageIndex={state.currentStageIndex} handleAdvanceStage={state.handleAdvanceStage} />
+				<LabOrderDetailsAndEventsPanel key={order.id ?? "draft"} order={order} />
 				<LabTrackingFittingDates
 					frameworkTrialDate={state.frameworkTrialDate} setFrameworkTrialDate={state.setFrameworkTrialDate}
 					ceramicTrialDate={state.ceramicTrialDate} setCeramicTrialDate={state.setCeramicTrialDate}

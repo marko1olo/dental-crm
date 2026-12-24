@@ -180,6 +180,7 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 
 				{state.activeTab === "checkout" && (
 					<CashRegisterCheckoutSection
+						patientId={props.patientId}
 						patientName={patientName}
 						patientPhone={patientPhone}
 						patientAllergies={patientAllergies}
@@ -187,6 +188,10 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 						serviceTitle={serviceTitle}
 						patientDepositKopecks={state.patientDepositKopecks}
 						patientFamilyBalanceKopecks={state.patientFamilyBalanceKopecks}
+						patientFamilyGroupId={state.patientFamilyGroupId}
+						patientFamilyGroupName={state.patientFamilyGroupName}
+						onRefreshPatientBalance={state.refreshPatientBalance}
+						visitId={props.visitId}
 						effectiveTotalKopecks={state.effectiveTotalKopecks}
 						baseDueKopecks={state.baseDueKopecks}
 						isWarranty={state.isWarranty}
@@ -256,6 +261,7 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 						setCountedCashInput={state.setCountedCashInput}
 						onToggleShift={state.handleToggleShift}
 						clinicId={props.clinicId}
+						patientId={props.patientId}
 						fiscalMetaError={state.fiscalMetaError}
 						onRetryFiscalMeta={state.retryLoadFiscalMeta}
 					/>
@@ -268,6 +274,7 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 						onCopyTape={state.handleCopyTape}
 						operationsError={state.recentOperationsError}
 						onRetryOperations={state.retryLoadRecentOperations}
+						recentOperations={state.recentOperations}
 					/>
 				)}
 			</div>

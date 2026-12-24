@@ -23,6 +23,24 @@ function resolveOrderPriceKopecks(order: DentalLabOrderData): number | null {
 	return parseKopecks(trimmed);
 }
 
+function formatCompactTeethBadge(rawTeeth: string | null | undefined): string {
+	const trimmed = rawTeeth?.trim();
+	if (!trimmed) return "Челюсть";
+	const parts = trimmed
+		.split(/[\s,;]+/)
+		.map((p) => p.trim())
+		.filter(Boolean);
+	if (parts.length >= 3 && parts.every((p) => /^\d{2}$/.test(p))) {
+		const nums = parts.map(Number);
+		const isSequential = nums.every((n, idx) => idx === 0 || n === (nums[idx - 1] ?? 0) + 1);
+		if (isSequential) {
+			return `№ ${nums[0]}–${nums[nums.length - 1]}`;
+		}
+		return `№ ${parts[0]}+${parts.length - 1}`;
+	}
+	return `№ ${trimmed}`;
+}
+
 export function generateBatchRegistryPrintHtml(orders: readonly DentalLabOrderData[]): string {
 	const rows = orders.map((o, idx) => {
 		const orderCode = escapeHtml(o.orderNumber || o.id || "—");
@@ -159,9 +177,9 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "orderNumber",
 				header: "№ Наряда",
-				widthClass: "w-[64px]",
+				widthClass: "w-[74px]",
 				render: (order) => (
-					<span className="font-mono font-bold text-xs text-[var(--primary)] whitespace-nowrap">
+					<span className="font-mono font-bold text-xs text-[var(--teal-text)] whitespace-nowrap">
 						{formatLabOrderDisplayNumber(order)}
 					</span>
 				),
@@ -169,7 +187,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "patient",
 				header: "Пациент",
-				widthClass: "min-w-[130px] w-[150px]",
+				widthClass: "min-w-[116px] w-[136px]",
 				render: (order) => (
 					<div className="flex items-center gap-1.5 flex-wrap min-w-0">
 						<span className="font-bold text-xs text-[var(--ink)] break-words" title={order.patientName}>
@@ -186,18 +204,21 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "tooth",
 				header: "Зуб",
-				widthClass: "w-[56px]",
+				widthClass: "w-[68px]",
 				align: "center",
 				render: (order) => (
-					<span className="inline-block max-w-[64px] truncate px-1.5 py-0.5 rounded text-xs font-bold bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] font-mono" title={order.toothFdi ? `№ ${order.toothFdi}` : "Челюсть"}>
-						{order.toothFdi ? `№ ${order.toothFdi}` : "Челюсть"}
+					<span
+						className="inline-block whitespace-nowrap px-1.5 py-0.5 rounded text-xs font-bold bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] font-mono"
+						title={order.toothFdi ? `№ ${order.toothFdi}` : "Челюсть"}
+					>
+						{formatCompactTeethBadge(order.toothFdi)}
 					</span>
 				),
 			},
 			{
 				key: "construction",
 				header: "Конструкция и материал",
-				widthClass: "min-w-[140px] w-[172px]",
+				widthClass: "min-w-[126px] w-[150px]",
 				render: (order) => {
 					const title = formatLabConstructionTitle(order.constructionType, order.material ?? undefined);
 					const displayMaterial = formatLabMaterial(order.material);
@@ -219,7 +240,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "vita",
 				header: "VITA",
-				widthClass: "w-[44px]",
+				widthClass: "w-[42px]",
 				render: (order) => {
 					const swatchBg = SHADE_SWATCH_MAP[order.colorVita?.toUpperCase() ?? ""]?.bg || "#f4eedb";
 					return order.colorVita ? (
@@ -235,19 +256,19 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "status",
 				header: "Статус ЗТЛ",
-				widthClass: "w-[100px] whitespace-nowrap",
+				widthClass: "w-[96px] whitespace-nowrap",
 				render: (order) => rowProps.getStatusBadge(order.status),
 			},
 			{
 				key: "dueDate",
 				header: "Срок",
-				widthClass: "w-[82px]",
+				widthClass: "w-[74px]",
 				render: (order) => renderLabDueBadge(order),
 			},
 			{
 				key: "price",
 				header: "Стоимость",
-				widthClass: "w-[78px]",
+				widthClass: "w-[76px]",
 				align: "right",
 				render: (order) => {
 					const kopecks = resolveOrderPriceKopecks(order);
@@ -278,9 +299,9 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "actions",
 				header: "Действия",
-				widthClass: "w-[244px] whitespace-nowrap",
+				widthClass: "w-[272px] whitespace-nowrap",
 				render: (order) => (
-					<div onClick={(e) => e.stopPropagation()}>
+					<div onClick={(e) => e.stopPropagation()} className="pr-1">
 						<LabOrdersTableRowButtons
 							order={order}
 							openMenuOrderId={rowProps.openMenuOrderId}

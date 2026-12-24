@@ -13,14 +13,26 @@ import type {
 import { Check, Sparkles, Calendar, ChevronDown, ChevronUp, Plus, Trash2, FileText, Receipt, Box, Filter } from "lucide-react";
 import { WheelerToothArch } from "../../odontogram/WheelerToothArch";
 import { createDefaultAdultTeethData, type ToothData as OdontogramToothData } from "../../odontogram/ToothChart";
-import type { TreatmentPlanTier, TreatmentPlanTierId, TreatmentPlanItem, TreatmentPlanStage } from "../treatmentPlanTypes";
+import type {
+	TreatmentPlanTier,
+	TreatmentPlanTierId,
+	TreatmentPlanItem,
+	TreatmentPlanStage,
+	TreatmentPlanStageStatus,
+} from "../treatmentPlanTypes";
 import { formatRubles } from "../treatmentPlanTypes";
+import { TreatmentPlanStageStatusMenu } from "../TreatmentPlanStageStatusMenu";
+import type {
+	SavedTreatmentPlanOption,
+	ServerTreatmentPlanStatus,
+} from "../studioModules/useStudioPlanLifecycle";
 import { isMicroConsumable } from "../treatmentPlanConsumables";
 import { ThreeTierComparisonPanel, ThreeTierQuickSynthesizerBar } from "../threeTier";
 import { dispatchOpenLabOrderForStage } from "../../visit/visitPlanStageHandoffEvents";
 import { DenteBadge } from "../../ui/DenteBadge";
 import { DenteButton } from "../../ui/DenteButton";
 import { DenteInput } from "../../ui/DenteInput";
+import { DenteSelect } from "../../ui/DenteSelect";
 
 export interface StudioTiersAndStagesTabProps {
 	readonly computedTiers: readonly TreatmentPlanTier[];
@@ -53,6 +65,11 @@ export interface StudioTiersAndStagesTabProps {
 	readonly onSelectSynthesizedVariant?: ((variant: TreatmentPlanTierVariant) => void) | undefined;
 	readonly installmentMonths?: 3 | 6 | 12 | 24 | undefined;
 	readonly onChangeInstallmentMonths?: ((months: 3 | 6 | 12 | 24) => void) | undefined;
+	readonly planStatus?: ServerTreatmentPlanStatus | undefined;
+	readonly onUpdatePlanStatus?: ((status: ServerTreatmentPlanStatus) => void) | undefined;
+	readonly savedPlansList?: readonly SavedTreatmentPlanOption[] | undefined;
+	readonly onSelectSavedPlanById?: ((planId: string) => void) | undefined;
+	readonly onUpdateStageStatus?: ((stage: TreatmentPlanStage, status: TreatmentPlanStageStatus) => void) | undefined;
 }
 
 const formatStagesCount = (count: number): string => {
@@ -95,9 +112,15 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 	onSelectSynthesizedVariant,
 	installmentMonths,
 	onChangeInstallmentMonths,
+	planStatus = "Draft",
+	onUpdatePlanStatus,
+	savedPlansList = [],
+	onSelectSavedPlanById,
+	onUpdateStageStatus,
 }) => {
 	const sanitizedActiveTitle = activeTier.title.replace(/^[^a-zA-Zа-яА-Я0-9]+/, "");
 	const [addingToStageId, setAddingToStageId] = useState<string | null>(null);
+	const [openStatusMenuStageKey, setOpenStatusMenuStageKey] = useState<string | null>(null);
 	const [newItemName, setNewItemName] = useState<string>("");
 	const [newItemPriceRub, setNewItemPriceRub] = useState<number>(3500);
 	const [newItemTooth, setNewItemTooth] = useState<string>("");
@@ -345,9 +368,54 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 					<h4 className="text-xs sm:text-sm font-bold tracking-wider text-[var(--muted)] m-0">
 						{isExpressMode ? "Краткая структура выбранного плана:" : "Клинические этапы и процедуры плана:"} «{sanitizedActiveTitle}»
 					</h4>
-					<span className="text-xs text-[var(--muted)] font-medium">
-						{formatStagesCount(displayedStages.length)} · Итого {formatRubles(activeTier.totalRub)}
-					</span>
+					<div className="flex flex-wrap items-center gap-2">
+						{savedPlansList.length > 0 && onSelectSavedPlanById && (
+							<div className="w-48">
+								<DenteSelect
+									ariaLabel="Сохранённые планы лечения"
+									testId="select-saved-treatment-plan"
+									value={treatmentPlanId ?? ""}
+									onChange={(val) => {
+										if (val) onSelectSavedPlanById(val);
+									}}
+									options={savedPlansList.map((p) => ({
+										value: p.id,
+										label: p.name,
+									}))}
+								/>
+							</div>
+						)}
+						{treatmentPlanId && onUpdatePlanStatus && (
+							<div className="w-40">
+								<DenteSelect
+									ariaLabel="Статус плана лечения"
+									testId="select-treatment-plan-status"
+									value={planStatus}
+									onChange={(val) => {
+										if (
+											val === "Draft" ||
+											val === "Active" ||
+											val === "Approved" ||
+											val === "Completed" ||
+											val === "Rejected"
+										) {
+											onUpdatePlanStatus(val);
+										}
+									}}
+									options={[
+										{ value: "Draft", label: "Черновик" },
+										{ value: "Active", label: "В работе" },
+										{ value: "Approved", label: "Утверждён" },
+										{ value: "Completed", label: "Завершён" },
+										{ value: "Rejected", label: "Отклонён" },
+									]}
+								/>
+							</div>
+						)}
+						<span className="text-xs text-[var(--muted)] font-medium">
+							{formatStagesCount(displayedStages.length)} · Итого {formatRubles(activeTier.totalRub)}
+						</span>
+					</div>
 				</div>
 
 				{activeTier.stages.length === 0 ? (
@@ -440,24 +508,44 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 							const isAddingToThis = addingToStageId === stage.id;
 
 							return (
-								<div key={stageKey} className="tp-stage-card rounded-2xl border border-[var(--line)] bg-[var(--paper)] overflow-hidden shadow-xs">
-									<DenteButton
-										variant="ghost"
-										size="lg"
-										onClick={() => stage.id && onToggleExpandStage(stage.id)}
-										className="tp-stage-header-btn !w-full !min-h-[52px] !h-auto !p-3 sm:!p-4 !rounded-none !justify-between text-left"
-									>
-										<div className="flex items-center gap-3 min-w-0">
-											<div className="tp-stage-badge w-7 h-7 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] font-black text-xs flex items-center justify-center shrink-0">
-												{stage.stageNumber}
+								<div key={stageKey} className="tp-stage-card rounded-2xl border border-[var(--line)] bg-[var(--paper)] overflow-visible shadow-xs">
+									<div className="flex flex-wrap items-center justify-between gap-2 p-3 sm:p-4">
+										<DenteButton
+											variant="ghost"
+											size="lg"
+											onClick={() => stage.id && onToggleExpandStage(stage.id)}
+											className="tp-stage-header-btn !flex-1 !min-w-0 !h-auto !p-0 !rounded-none !justify-start text-left"
+										>
+											<div className="flex items-center gap-3 min-w-0">
+												<div className="tp-stage-badge w-7 h-7 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] font-black text-xs flex items-center justify-center shrink-0">
+													{stage.stageNumber}
+												</div>
+												<div className="min-w-0 text-left">
+													<div className="text-xs sm:text-sm font-bold text-[var(--ink)] truncate">{stage.title}</div>
+													<div className="text-[11px] text-[var(--ink-muted)] line-clamp-2 leading-tight font-normal">{stage.subtitle}</div>
+												</div>
 											</div>
-											<div className="min-w-0 text-left">
-												<div className="text-xs sm:text-sm font-bold text-[var(--ink)] truncate">{stage.title}</div>
-												<div className="text-[11px] text-[var(--ink-muted)] line-clamp-2 leading-tight font-normal">{stage.subtitle}</div>
-											</div>
-										</div>
+										</DenteButton>
 
-										<div className="flex items-center gap-3 shrink-0">
+										<div className="flex items-center gap-2.5 shrink-0">
+											{onUpdateStageStatus && (
+												<TreatmentPlanStageStatusMenu
+													stage={stage}
+													currentStatus={stage.status || "draft"}
+													isStatusMenuOpen={openStatusMenuStageKey === stageKey}
+													setIsStatusMenuOpen={(next) => {
+														setOpenStatusMenuStageKey((prev) => {
+															const resolved = typeof next === "function" ? next(prev === stageKey) : next;
+															return resolved ? stageKey : null;
+														});
+													}}
+													onSelectStatus={(newStatus, e) => {
+														e?.stopPropagation();
+														setOpenStatusMenuStageKey(null);
+														onUpdateStageStatus(stage, newStatus);
+													}}
+												/>
+											)}
 											<div className="text-right">
 												<div className="text-xs sm:text-sm font-black text-[var(--ink)]">{formatRubles(stage.totalRub)}</div>
 												<div className="text-[10px] text-[var(--ink-muted)] flex items-center gap-1 justify-end font-normal">
@@ -465,9 +553,17 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 													{stage.estimatedVisits} визит · {stage.estimatedWeeks} нед.
 												</div>
 											</div>
-											{isExpanded ? <ChevronUp className="w-4 h-4 text-[var(--ink-muted)]" /> : <ChevronDown className="w-4 h-4 text-[var(--ink-muted)]" />}
+											<DenteButton
+												type="button"
+												variant="ghost"
+												size="sm"
+												onClick={() => stage.id && onToggleExpandStage(stage.id)}
+												aria-label={isExpanded ? "Свернуть этап" : "Развернуть этап"}
+												className="!px-1"
+												leftIcon={isExpanded ? <ChevronUp className="w-4 h-4 text-[var(--ink-muted)]" /> : <ChevronDown className="w-4 h-4 text-[var(--ink-muted)]" />}
+											/>
 										</div>
-									</DenteButton>
+									</div>
 
 									{/* Состав процедур этапа */}
 									{isExpanded && (() => {

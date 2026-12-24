@@ -146,7 +146,7 @@ export const CashRegisterStudioFooter: React.FC<CashRegisterStudioFooterProps> =
 						leftIcon={<Printer className="w-4 h-4 shrink-0" />}
 						className="dente-btn dente-btn-secondary secondary-button flex-1 sm:flex-none px-4 sm:px-6 rounded-xl font-semibold text-xs sm:text-sm"
 					>
-						Распечатать контрольную ленту
+						{isMobile ? "Печать ленты" : "Распечатать контрольную ленту"}
 					</DenteButton>
 				)}
 			</div>

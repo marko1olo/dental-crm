@@ -18,6 +18,7 @@ export interface MobileLabOrdersTimelineProps {
 	readonly onRefresh: () => void;
 	readonly onOpenNewOrder: () => void;
 	readonly onOpenTrackerModal: () => void;
+	readonly onOpenTracking?: ((order: DentalLabOrderData) => void) | undefined;
 	readonly onStatusChange: (orderId: string, newStatus: string) => void;
 	readonly onPrintOrder: (order: DentalLabOrderData) => void;
 	readonly onTechnicianComment: (order: DentalLabOrderData) => void;
@@ -28,7 +29,7 @@ export interface MobileLabOrdersTimelineProps {
 
 export const MobileLabOrdersTimeline: React.FC<MobileLabOrdersTimelineProps> = React.memo(
 	function MobileLabOrdersTimeline({
-		orders, isLoading, error, onRefresh, onOpenNewOrder, onOpenTrackerModal,
+		orders, isLoading, error, onRefresh, onOpenNewOrder, onOpenTrackerModal, onOpenTracking,
 		onStatusChange, onPrintOrder, onTechnicianComment, onAttachScan, onReclamation, copyPortalLink,
 	}) {
 		const [searchQuery, setSearchQuery] = useState("");
@@ -148,6 +149,7 @@ export const MobileLabOrdersTimeline: React.FC<MobileLabOrdersTimelineProps> = R
 					onAttachScan={onAttachScan}
 					onReclamation={onReclamation}
 					copyPortalLink={copyPortalLink}
+					onOpenTracking={onOpenTracking}
 				/>
 			</div>
 		);

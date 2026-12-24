@@ -17,6 +17,8 @@ import { DenteMoney } from "../../ui/DenteMoney.js";
 import { DenteSelect } from "../../ui/DenteSelect.js";
 import { DenteStatusBanner } from "../../ui/DenteStatusBanner.js";
 import { showToast } from "../../GlobalToast.js";
+import { retryTransactionFiscalizeApi } from "../../../services/cashboxApi.js";
+import { CashRegisterManualCorrectionPanel } from "./CashRegisterManualCorrectionPanel.js";
 import {
 	fetchActiveBranchLease,
 	fetchFiscalSagas,
@@ -35,12 +37,16 @@ export interface CashRegisterFiscalSagaPanelProps {
 	readonly isShiftActive: boolean;
 	readonly canManageBranchLease?: boolean | undefined;
 	readonly clinicId?: string | undefined;
+	readonly cashierFullName?: string | undefined;
+	readonly patientId?: string | undefined;
 }
 
 export const CashRegisterFiscalSagaPanel: React.FC<CashRegisterFiscalSagaPanelProps> = ({
 	isShiftActive,
 	canManageBranchLease = true,
 	clinicId,
+	cashierFullName,
+	patientId,
 }) => {
 	const [sagas, setSagas] = useState<readonly FiscalSagaAttemptDto[]>([]);
 	const [leases, setLeases] = useState<readonly BranchOfflineLeaseDto[]>([]);
@@ -109,6 +115,22 @@ export const CashRegisterFiscalSagaPanel: React.FC<CashRegisterFiscalSagaPanelPr
 		} catch (err: unknown) {
 			showToast(
 				err instanceof Error ? err.message : "Не удалось сформировать чек коррекции",
+				"error",
+			);
+		} finally {
+			setBusySagaId(null);
+		}
+	};
+
+	const handleRetryTransactionFiscalize = async (sagaId: string) => {
+		setBusySagaId(sagaId);
+		try {
+			await retryTransactionFiscalizeApi(sagaId);
+			showToast("Чек отправлен на повторную печать", "success");
+			void loadAll();
+		} catch (err: unknown) {
+			showToast(
+				err instanceof Error ? err.message : "Не удалось повторить печать чека",
 				"error",
 			);
 		} finally {
@@ -311,7 +333,7 @@ export const CashRegisterFiscalSagaPanel: React.FC<CashRegisterFiscalSagaPanelPr
 									</div>
 
 									{human.needsOperatorAction ? (
-										<div className="flex flex-wrap items-center gap-1.5 shrink-0">
+										<div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
 											<DenteButton
 												type="button"
 												variant="secondary"
@@ -321,6 +343,16 @@ export const CashRegisterFiscalSagaPanel: React.FC<CashRegisterFiscalSagaPanelPr
 												data-testid={`btn-probe-saga-${saga.id}`}
 											>
 												Проверить статус в кассе
+											</DenteButton>
+											<DenteButton
+												type="button"
+												variant="secondary"
+												size="sm"
+												loading={isBusy}
+												onClick={() => void handleRetryTransactionFiscalize(saga.id)}
+												data-testid={`btn-retry-saga-${saga.id}`}
+											>
+												Повторить печать
 											</DenteButton>
 											<DenteButton
 												type="button"
@@ -339,6 +371,16 @@ export const CashRegisterFiscalSagaPanel: React.FC<CashRegisterFiscalSagaPanelPr
 						})}
 					</div>
 				) : null}
+
+				<CashRegisterManualCorrectionPanel
+					correctionBasis={correctionBasis}
+					onCorrectionBasisChange={setCorrectionBasis}
+					cashierFullName={cashierFullName}
+					defaultPatientId={patientId}
+					onCompleted={() => {
+						void loadAll();
+					}}
+				/>
 			</div>
 
 			{canManageBranchLease && leases.length > 0 ? (
@@ -391,7 +433,7 @@ export const CashRegisterFiscalSagaPanel: React.FC<CashRegisterFiscalSagaPanelPr
 										</div>
 									</div>
 
-									<div className="flex flex-wrap items-center gap-1.5 shrink-0">
+									<div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
 										<DenteButton
 											type="button"
 											variant="secondary"

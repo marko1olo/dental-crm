@@ -61,7 +61,15 @@ export function DentalLabOrdersView({
 					error={logic.error}
 					onRefresh={logic.fetchOrders}
 					onOpenNewOrder={logic.handleOpenNewOrder}
-					onOpenTrackerModal={() => logic.setIsTrackerModalOpen(true)}
+					onOpenTrackerModal={() => {
+						const targetOrder = logic.selectedOrderForTracking ?? logic.orders[0] ?? null;
+						if (targetOrder) {
+							logic.handleOpenTracking(targetOrder);
+						} else {
+							logic.setIsTrackerModalOpen(true);
+						}
+					}}
+					onOpenTracking={logic.handleOpenTracking}
 					onStatusChange={logic.handleStatusChange}
 					onPrintOrder={logic.handleOpenPrintOrder}
 					onTechnicianComment={logic.handleTechnicianComment}

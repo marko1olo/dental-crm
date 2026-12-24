@@ -5,10 +5,21 @@
  * Governed by Mandates 8e, 8n, 8am, 8bm (BigInt integer accounting in kopecks).
  */
 
-import React from "react";
-import { AlertTriangle, ShieldCheck } from "lucide-react";
+import React, { useCallback, useState } from "react";
+import { AlertTriangle, FileBarChart2, Settings2, ShieldCheck } from "lucide-react";
+import {
+	fetchFiscalXReportApi,
+	updateCashBoxApi,
+	type FiscalXReportResponse,
+} from "../../../services/cashboxApi.js";
+import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders.js";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler.js";
+import { showToast } from "../../GlobalToast.js";
 import { DenteButton } from "../../ui/DenteButton.js";
+import { DenteCheckbox } from "../../ui/DenteCheckbox.js";
 import { DenteInput } from "../../ui/DenteInput.js";
+import { DenteSelect } from "../../ui/DenteSelect.js";
+import { DenteStatusBanner } from "../../ui/DenteStatusBanner.js";
 import { CashRegisterFiscalSagaPanel } from "./CashRegisterFiscalSagaPanel.js";
 import {
 	OFD_UNCONFIGURED_LABEL,
@@ -34,8 +45,37 @@ export interface CashRegisterShiftSectionProps {
 	readonly setCountedCashInput: (val: string) => void;
 	readonly onToggleShift: () => void;
 	readonly clinicId?: string | undefined;
+	readonly patientId?: string | undefined;
 	readonly fiscalMetaError?: string | null | undefined;
 	readonly onRetryFiscalMeta?: (() => void) | undefined;
+}
+
+interface EditableCashBoxItem {
+	readonly id: string;
+	readonly name: string;
+	readonly kkmModel: string;
+	readonly kkmSerialNumber: string;
+	readonly kkmActive: boolean;
+}
+
+function parseEditableCashBoxes(unwrapped: unknown): EditableCashBoxItem[] {
+	const list = Array.isArray(unwrapped)
+		? unwrapped
+		: isPlainRecord(unwrapped) && Array.isArray(unwrapped.items)
+			? unwrapped.items
+			: [];
+	const items: EditableCashBoxItem[] = [];
+	for (const entry of list) {
+		if (!isPlainRecord(entry) || typeof entry.id !== "string") continue;
+		items.push({
+			id: entry.id,
+			name: typeof entry.name === "string" ? entry.name : "Основная касса",
+			kkmModel: typeof entry.kkmModel === "string" ? entry.kkmModel : "",
+			kkmSerialNumber: typeof entry.kkmSerialNumber === "string" ? entry.kkmSerialNumber : "",
+			kkmActive: Boolean(entry.kkmActive),
+		});
+	}
+	return items;
 }
 
 export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> = ({
@@ -52,12 +92,117 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 	countedCashInput,
 	setCountedCashInput,
 	clinicId,
+	patientId,
 	fiscalMetaError,
 	onRetryFiscalMeta,
 }) => {
 	const parsedCountedKopecks = rubToKopecks(Number(countedCashInput) || 0);
 	const drawerDiffKopecks = parsedCountedKopecks - initialCashDrawerKopecks;
 	const absDrawerDiffKopecks = drawerDiffKopecks < 0n ? -drawerDiffKopecks : drawerDiffKopecks;
+
+	const [xReportSnapshot, setXReportSnapshot] = useState<FiscalXReportResponse | null>(null);
+	const [isLoadingXReport, setIsLoadingXReport] = useState(false);
+	const [xReportError, setXReportError] = useState<string | null>(null);
+
+	const [isBoxEditorOpen, setIsBoxEditorOpen] = useState(false);
+	const [cashBoxes, setCashBoxes] = useState<readonly EditableCashBoxItem[]>([]);
+	const [selectedBoxId, setSelectedBoxId] = useState("");
+	const [boxNameInput, setBoxNameInput] = useState("");
+	const [boxModelInput, setBoxModelInput] = useState("");
+	const [boxSerialInput, setBoxSerialInput] = useState("");
+	const [boxActiveInput, setBoxActiveInput] = useState(false);
+	const [isLoadingBoxes, setIsLoadingBoxes] = useState(false);
+	const [isSavingBox, setIsSavingBox] = useState(false);
+	const [boxEditorError, setBoxEditorError] = useState<string | null>(null);
+
+	const handleLoadXReportSnapshot = useCallback(async () => {
+		setIsLoadingXReport(true);
+		setXReportError(null);
+		try {
+			const report = await fetchFiscalXReportApi({ cashierFullName, shiftNumber });
+			setXReportSnapshot(report);
+		} catch (err: unknown) {
+			const msg = err instanceof Error ? err.message : "Не удалось загрузить сводку X-отчёта.";
+			setXReportError(msg);
+		} finally {
+			setIsLoadingXReport(false);
+		}
+	}, [cashierFullName, shiftNumber]);
+
+	const selectCashBoxForEdit = useCallback((box: EditableCashBoxItem) => {
+		setSelectedBoxId(box.id);
+		setBoxNameInput(box.name);
+		setBoxModelInput(box.kkmModel);
+		setBoxSerialInput(box.kkmSerialNumber);
+		setBoxActiveInput(box.kkmActive);
+	}, []);
+
+	const handleToggleBoxEditor = useCallback(async () => {
+		const nextOpen = !isBoxEditorOpen;
+		setIsBoxEditorOpen(nextOpen);
+		if (!nextOpen || typeof fetch !== "function") return;
+		setIsLoadingBoxes(true);
+		setBoxEditorError(null);
+		try {
+			const res = await fetch("/api/cash/cash-box", { headers: denteClinicalReadHeaders() });
+			if (!res.ok) {
+				throw new Error("Не удалось загрузить список кассовых ящиков.");
+			}
+			const raw: unknown = await res.json();
+			const unwrapped = unwrapApiEnvelope(raw);
+			const parsed = parseEditableCashBoxes(unwrapped);
+			setCashBoxes(parsed);
+			const first = parsed[0];
+			if (first) selectCashBoxForEdit(first);
+		} catch (err: unknown) {
+			const msg = err instanceof Error ? err.message : "Не удалось загрузить кассовые ящики.";
+			setBoxEditorError(msg);
+		} finally {
+			setIsLoadingBoxes(false);
+		}
+	}, [isBoxEditorOpen, selectCashBoxForEdit]);
+
+	const handleSaveCashBox = useCallback(async () => {
+		if (!selectedBoxId) {
+			setBoxEditorError("Выберите кассовый ящик для сохранения параметров.");
+			return;
+		}
+		if (!boxNameInput.trim()) {
+			setBoxEditorError("Укажите название кассового ящика.");
+			return;
+		}
+		setIsSavingBox(true);
+		setBoxEditorError(null);
+		try {
+			await updateCashBoxApi(selectedBoxId, {
+				name: boxNameInput.trim(),
+				kkmModel: boxModelInput.trim() || null,
+				kkmSerialNumber: boxSerialInput.trim() || null,
+				kkmActive: boxActiveInput,
+			});
+			setCashBoxes((prev) =>
+				prev.map((box) =>
+					box.id === selectedBoxId
+						? {
+							...box,
+							name: boxNameInput.trim(),
+							kkmModel: boxModelInput.trim(),
+							kkmSerialNumber: boxSerialInput.trim(),
+							kkmActive: boxActiveInput,
+						}
+						: box,
+				),
+			);
+			showToast("Параметры кассового ящика сохранены", "success");
+			onRetryFiscalMeta?.();
+		} catch (err: unknown) {
+			const msg = err instanceof Error ? err.message : "Не удалось сохранить параметры кассы.";
+			setBoxEditorError(msg);
+			showToast(msg, "error");
+		} finally {
+			setIsSavingBox(false);
+		}
+	}, [selectedBoxId, boxNameInput, boxModelInput, boxSerialInput, boxActiveInput, onRetryFiscalMeta]);
 
 	return (
 		<div className="space-y-1.5 sm:space-y-3">
@@ -78,18 +223,162 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 					)}
 				</div>
 			)}
-			<div className="py-1.5 px-2.5 sm:p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex flex-wrap items-center justify-between gap-2">
-				<div>
-					<div className="text-xs font-semibold text-[var(--ink-muted)]">Кассовая смена</div>
-					<div className="text-base sm:text-xl font-semibold text-[var(--ink)] tracking-tight">Смена №{shiftNumber}</div>
-					<div className="text-xs text-[var(--ink-muted)]" data-testid="shift-kkt-ofd-status">
-						Касса: {kktRegNumber} · ОФД: {ofdName}
+			<div className="py-1.5 px-2.5 sm:p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-2">
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					<div>
+						<div className="text-xs font-semibold text-[var(--ink-muted)]">Кассовая смена</div>
+						<div className="text-base sm:text-xl font-semibold text-[var(--ink)] tracking-tight">Смена №{shiftNumber}</div>
+						<div className="text-xs text-[var(--ink-muted)]" data-testid="shift-kkt-ofd-status">
+							Касса: {kktRegNumber} · ОФД: {ofdName}
+						</div>
+					</div>
+					<div className="flex flex-col items-end gap-1.5">
+						<div className="text-right">
+							<div className="text-xs text-[var(--ink-muted)]">Кассир:</div>
+							<div className="text-sm font-semibold text-[var(--ink)]">{cashierFullName}</div>
+						</div>
+						<div className="flex flex-wrap items-center gap-1.5">
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="sm"
+								loading={isLoadingXReport}
+								onClick={() => void handleLoadXReportSnapshot()}
+								data-testid="btn-fetch-x-report-summary"
+								leftIcon={<FileBarChart2 className="w-3.5 h-3.5 shrink-0" />}
+							>
+								Сводка X-отчёта
+							</DenteButton>
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								loading={isLoadingBoxes}
+								onClick={() => void handleToggleBoxEditor()}
+								data-testid="btn-toggle-cashbox-settings"
+								leftIcon={<Settings2 className="w-3.5 h-3.5 shrink-0" />}
+							>
+								Параметры кассы
+							</DenteButton>
+						</div>
 					</div>
 				</div>
-				<div className="text-right">
-					<div className="text-xs text-[var(--ink-muted)]">Кассир:</div>
-					<div className="text-sm font-semibold text-[var(--ink)]">{cashierFullName}</div>
-				</div>
+
+				{xReportError && (
+					<DenteStatusBanner
+						tone="warning"
+						message={xReportError}
+						actionLabel="Повторить"
+						onAction={() => void handleLoadXReportSnapshot()}
+					/>
+				)}
+
+				{xReportSnapshot && (
+					<div
+						className="p-2.5 rounded-lg bg-[var(--paper)] border border-[var(--line)] grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"
+						data-testid="shift-x-report-snapshot"
+					>
+						<div>
+							<div className="text-[11px] text-[var(--ink-muted)]">В ящике (X-отчёт)</div>
+							<div className="font-mono tabular-nums font-semibold text-[var(--ink)]">
+								{formatKopecksToRub(BigInt(xReportSnapshot.totalCashInDrawerKopecks))}
+							</div>
+						</div>
+						<div>
+							<div className="text-[11px] text-[var(--ink-muted)]">Приход</div>
+							<div className="font-mono tabular-nums font-semibold text-[var(--success-ink)]">
+								{formatKopecksToRub(BigInt(xReportSnapshot.totalIncomeKopecks))}
+							</div>
+						</div>
+						<div>
+							<div className="text-[11px] text-[var(--ink-muted)]">Расход</div>
+							<div className="font-mono tabular-nums font-semibold text-[var(--ink)]">
+								{formatKopecksToRub(BigInt(xReportSnapshot.totalExpenseKopecks))}
+							</div>
+						</div>
+						<div>
+							<div className="text-[11px] text-[var(--ink-muted)]">Открытых смен</div>
+							<div className="font-mono tabular-nums font-semibold text-[var(--ink)]">
+								{xReportSnapshot.openShiftsCount} из {xReportSnapshot.boxesCount}
+							</div>
+						</div>
+					</div>
+				)}
+
+				{isBoxEditorOpen && (
+					<div
+						className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line)] space-y-2.5 text-xs"
+						data-testid="shift-cashbox-settings-panel"
+					>
+						{boxEditorError && (
+							<DenteStatusBanner
+								tone="warning"
+								message={boxEditorError}
+								actionLabel="Скрыть"
+								onAction={() => setBoxEditorError(null)}
+							/>
+						)}
+						{cashBoxes.length > 0 && (
+							<DenteSelect
+								ariaLabel="Кассовый ящик"
+								testId="select-cashbox-to-edit"
+								value={selectedBoxId}
+								onChange={(id) => {
+									const found = cashBoxes.find((b) => b.id === id);
+									if (found) selectCashBoxForEdit(found);
+								}}
+								options={cashBoxes.map((b) => ({ value: b.id, label: b.name }))}
+							/>
+						)}
+						<div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+							<DenteInput
+								type="text"
+								value={boxNameInput}
+								onChange={(e) => setBoxNameInput(e.target.value)}
+								placeholder="Название кассы"
+								aria-label="Название кассового ящика"
+								data-testid="input-cashbox-name"
+								className="text-xs"
+							/>
+							<DenteInput
+								type="text"
+								value={boxModelInput}
+								onChange={(e) => setBoxModelInput(e.target.value)}
+								placeholder="Модель кассы (АТОЛ, Штрих)"
+								aria-label="Модель кассового аппарата"
+								data-testid="input-cashbox-model"
+								className="text-xs"
+							/>
+							<DenteInput
+								type="text"
+								value={boxSerialInput}
+								onChange={(e) => setBoxSerialInput(e.target.value)}
+								placeholder="Заводской номер"
+								aria-label="Заводской номер кассового аппарата"
+								data-testid="input-cashbox-serial"
+								className="font-mono text-xs"
+							/>
+						</div>
+						<div className="flex flex-wrap items-center justify-between gap-2">
+							<DenteCheckbox
+								checked={boxActiveInput}
+								onCheckedChange={(checked) => setBoxActiveInput(Boolean(checked))}
+								label="Аппарат подключён и активен"
+							/>
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								loading={isSavingBox}
+								onClick={() => void handleSaveCashBox()}
+								data-testid="btn-save-cashbox-settings"
+								className="max-md:min-h-[44px]"
+							>
+								Сохранить параметры
+							</DenteButton>
+						</div>
+					</div>
+				)}
 			</div>
 
 			{!isShiftActive ? (
@@ -199,6 +488,8 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 			<CashRegisterFiscalSagaPanel
 				isShiftActive={isShiftActive}
 				clinicId={clinicId}
+				cashierFullName={cashierFullName}
+				patientId={patientId}
 			/>
 		</div>
 	);

@@ -5,7 +5,7 @@
  */
 
 import React from "react";
-import { Stethoscope, Percent, Printer, X, Zap, ShieldCheck } from "lucide-react";
+import { Stethoscope, Percent, Printer, X, Zap, ShieldCheck, FileSignature, Send } from "lucide-react";
 import type { StudioDepthMode } from "./useStudioPlanLifecycle";
 import { DenteButton } from "../../ui/DenteButton";
 import { DenteSegmented } from "../../ui/DenteSegmented";
@@ -22,6 +22,9 @@ export interface StudioModalHeaderProps {
 	readonly isDiscountBarOpen: boolean;
 	readonly setIsDiscountBarOpen: React.Dispatch<React.SetStateAction<boolean>>;
 	readonly handleExportPdf: () => void;
+	readonly onOpenSignature?: (() => void) | undefined;
+	readonly onSendTelegramFollowup?: (() => void) | undefined;
+	readonly isSendingTelegram?: boolean | undefined;
 	readonly onClose: () => void;
 }
 
@@ -34,6 +37,9 @@ export const StudioModalHeaderActions: React.FC<
 		| "isDiscountBarOpen"
 		| "setIsDiscountBarOpen"
 		| "handleExportPdf"
+		| "onOpenSignature"
+		| "onSendTelegramFollowup"
+		| "isSendingTelegram"
 	>
 > = ({
 	depthMode,
@@ -41,6 +47,9 @@ export const StudioModalHeaderActions: React.FC<
 	doctorDiscountPercent,
 	setIsDiscountBarOpen,
 	handleExportPdf,
+	onOpenSignature,
+	onSendTelegramFollowup,
+	isSendingTelegram = false,
 }) => (
 	<div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
 		<div className="tp-depth-switch hidden sm:flex">
@@ -104,6 +113,35 @@ export const StudioModalHeaderActions: React.FC<
 		>
 			Печать
 		</DenteButton>
+
+		{onOpenSignature && (
+			<DenteButton
+				variant="ghost"
+				size="md"
+				onClick={onOpenSignature}
+				className="!hidden md:!inline-flex"
+				title="Подписать план лечения (СМС, QR или на бумаге)"
+				data-testid="open-plan-signature-btn"
+				leftIcon={<FileSignature className="w-4 h-4" />}
+			>
+				Подписать
+			</DenteButton>
+		)}
+
+		{onSendTelegramFollowup && (
+			<DenteButton
+				variant="ghost"
+				size="md"
+				loading={isSendingTelegram}
+				onClick={onSendTelegramFollowup}
+				className="!hidden lg:!inline-flex"
+				title="Отправить напоминание по плану в Telegram"
+				data-testid="send-plan-telegram-followup-btn"
+				leftIcon={<Send className="w-4 h-4" />}
+			>
+				Telegram
+			</DenteButton>
+		)}
 	</div>
 );
 

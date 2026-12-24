@@ -1,6 +1,10 @@
 import { useState, useEffect } from "react";
 import { showToast } from "../../GlobalToast";
 import { rublesToKopecks } from "@dental/shared";
+import {
+	issueLabWarrantyPassportApi,
+	updateLabPipelineStageApi,
+} from "../../../services/labOrdersApi";
 import { checkDentalLabFinancialGate, createDoctorClinicalOverride } from "../dentalLabFinancialGateEngine";
 import {
 	type LabOrderStageKey,
@@ -8,6 +12,32 @@ import {
 	calculateLabFinancialSplit,
 	type DentalLabOrderData,
 } from "../labMath";
+
+const LAB_UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function mapStageKeyToPipelineStage(stage: LabOrderStageKey): string {
+	switch (stage) {
+		case "sent":
+		case "sent_to_lab":
+		case "impression_scan":
+			return "impression_scan";
+		case "in_progress":
+		case "cad_modeling":
+			return "cad_modeling";
+		case "fitting":
+		case "framework_fitting":
+			return "framework_fitting";
+		case "ceramic_layering":
+			return "ceramic_glazing";
+		case "ready":
+			return "otk_control";
+		case "ready_in_clinic":
+			return "clinic_delivery";
+		case "completed":
+		default:
+			return "ready_fixation";
+	}
+}
 
 export interface UseLabTrackingStateProps {
 	order: DentalLabOrderData | null;
@@ -17,14 +47,17 @@ export interface UseLabTrackingStateProps {
 	chiefDoctorName?: string | undefined;
 	onStageUpdate?: ((orderId: string, stage: LabOrderStageKey, note?: string | undefined) => Promise<void> | void) | undefined;
 	onFittingDateUpdate?: ((orderId: string, dates: { frameworkTrialDate?: string | undefined; ceramicTrialDate?: string | undefined; deliveryDate?: string | undefined }) => Promise<void> | void) | undefined;
+	onOpenWarrantyPassport?: ((order: DentalLabOrderData) => void) | undefined;
 }
 
 export function useLabTrackingState({
-	order, patientDepositRub, stageTotalRub, stagePaidRub, onStageUpdate, onFittingDateUpdate,
+	order, patientDepositRub, stageTotalRub, stagePaidRub, onStageUpdate, onFittingDateUpdate, onOpenWarrantyPassport,
 }: UseLabTrackingStateProps) {
 	const [activeStage, setActiveStage] = useState<LabOrderStageKey>("sent");
 	const [stageNote, setStageNote] = useState<string>("");
 	const [isUpdating, setIsUpdating] = useState<boolean>(false);
+	const [isIssuingPassport, setIsIssuingPassport] = useState<boolean>(false);
+	const [issuedCertificateNumber, setIssuedCertificateNumber] = useState<string | null>(null);
 	const [gateOverride, setGateOverride] = useState<{ authorized: boolean; doctorName: string; timestampIso: string; reason: string } | null>(null);
 	const [isInstallmentModalOpen, setIsInstallmentModalOpen] = useState<boolean>(false);
 	const [frameworkTrialDate, setFrameworkTrialDate] = useState<string>("");
@@ -61,12 +94,41 @@ export function useLabTrackingState({
 		}
 		setIsUpdating(true);
 		try {
-			if (onStageUpdate) await onStageUpdate(order.id, stageToSet, stageNote.trim() || undefined);
+			const trimmedNote = stageNote.trim() || undefined;
+			if (LAB_UUID_REGEX.test(order.id)) {
+				await updateLabPipelineStageApi(order.id, {
+					stage: mapStageKeyToPipelineStage(stageToSet),
+					...(trimmedNote ? { notes: trimmedNote } : {}),
+				});
+			}
+			if (onStageUpdate) await onStageUpdate(order.id, stageToSet, trimmedNote);
 			setActiveStage(stageToSet); setStageNote("");
 			showToast(`Этап наряда ЗТЛ: ${LAB_ORDER_STAGES.find((s) => s.id === stageToSet)?.name}`, "success");
 		} catch (err: unknown) {
 			showToast(err instanceof Error ? err.message : "Ошибка обновления этапа ЗТЛ", "error");
 		} finally { setIsUpdating(false); }
+	};
+
+	const handleIssueWarrantyPassport = async () => {
+		if (!order?.id) return;
+		if (!LAB_UUID_REGEX.test(order.id)) {
+			onOpenWarrantyPassport?.(order);
+			return;
+		}
+		setIsIssuingPassport(true);
+		try {
+			const res = await issueLabWarrantyPassportApi(order.id);
+			setIssuedCertificateNumber(res.certificateNumber);
+			showToast(`Гарантийный паспорт №${res.certificateNumber} оформлен`, "success");
+			onOpenWarrantyPassport?.(order);
+		} catch (err: unknown) {
+			showToast(
+				err instanceof Error ? err.message : "Не удалось оформить гарантийный паспорт",
+				"error",
+			);
+		} finally {
+			setIsIssuingPassport(false);
+		}
 	};
 
 	const handleSaveFittingDates = async () => {
@@ -90,6 +152,7 @@ export function useLabTrackingState({
 
 	return {
 		activeStage, currentStageIndex, stageNote, setStageNote, isUpdating,
+		isIssuingPassport, issuedCertificateNumber, handleIssueWarrantyPassport,
 		gateOverride, setGateOverride, isInstallmentModalOpen, setIsInstallmentModalOpen,
 		frameworkTrialDate, setFrameworkTrialDate, ceramicTrialDate, setCeramicTrialDate,
 		deliveryDate, setDeliveryDate, financialSplit, financialGateResult,

@@ -42,7 +42,7 @@ import {
 	fetchLabOrderEventsApi,
 	fetchLabOrderItemsApi,
 	fetchLabScanDownloadUrlApi,
-} from "../treatmentPlansApi";
+} from "../labOrdersApi";
 
 function createMemoryStorage(initial: Record<string, string> = {}) {
 	const store = new Map<string, string>(Object.entries(initial));

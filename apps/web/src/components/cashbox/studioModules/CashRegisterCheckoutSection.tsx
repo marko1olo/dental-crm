@@ -19,12 +19,14 @@ import {
 	CheckoutSplitPaymentPanel,
 	CheckoutFiscalReceiptOptions,
 	CheckoutMixedVatPreviewPanel,
+	CashRegisterPatientAdvancePanel,
 } from "./checkout/index.js";
 import { useAppStore } from "../../../store/appStore";
 import { formatPhoneNumber } from "../../../utils/inputSanitation";
 import { DenteButton } from "../../ui/DenteButton";
 
 export interface CashRegisterCheckoutSectionProps {
+	readonly patientId?: string | undefined;
 	readonly patientName?: string | undefined;
 	readonly patientPhone?: string | undefined;
 	readonly patientAllergies?: unknown;
@@ -32,6 +34,10 @@ export interface CashRegisterCheckoutSectionProps {
 	readonly serviceTitle?: string | undefined;
 	readonly patientDepositKopecks?: bigint | undefined;
 	readonly patientFamilyBalanceKopecks?: bigint | undefined;
+	readonly patientFamilyGroupId?: string | null | undefined;
+	readonly patientFamilyGroupName?: string | null | undefined;
+	readonly onRefreshPatientBalance?: (() => void) | undefined;
+	readonly visitId?: string | undefined;
 	readonly effectiveTotalKopecks: bigint;
 	readonly baseDueKopecks: bigint;
 	readonly isWarranty: boolean;
@@ -84,6 +90,7 @@ export interface CashRegisterCheckoutSectionProps {
 }
 
 export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionProps> = ({
+	patientId,
 	patientName,
 	patientPhone,
 	patientAllergies,
@@ -91,6 +98,10 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 	serviceTitle,
 	patientDepositKopecks = 0n,
 	patientFamilyBalanceKopecks = 0n,
+	patientFamilyGroupId,
+	patientFamilyGroupName,
+	onRefreshPatientBalance,
+	visitId,
 	effectiveTotalKopecks,
 	baseDueKopecks,
 	isWarranty,
@@ -251,6 +262,21 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 					</DenteButton>
 				</div>
 			)}
+
+			<CashRegisterPatientAdvancePanel
+				patientId={patientId}
+				patientName={patientName}
+				doctorFullName={doctorFullName}
+				visitId={visitId}
+				invoiceId={invoiceId}
+				serviceTitle={serviceTitle}
+				effectiveTotalKopecks={effectiveTotalKopecks}
+				patientDepositKopecks={patientDepositKopecks}
+				patientFamilyBalanceKopecks={patientFamilyBalanceKopecks}
+				familyGroupId={patientFamilyGroupId}
+				familyGroupName={patientFamilyGroupName}
+				onRefreshBalance={onRefreshPatientBalance}
+			/>
 
 			<div className="py-1 px-2 sm:py-1 sm:px-2.5 rounded-xl sm:rounded-2xl bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col items-center justify-center text-center">
 				<span className="text-xs font-semibold text-[var(--ink-muted)]">

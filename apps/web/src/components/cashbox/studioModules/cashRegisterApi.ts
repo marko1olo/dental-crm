@@ -8,6 +8,7 @@ import { clientLogger } from "../../../services/logging/clientLogger.js";
 import {
 	closeCashboxShiftRequest,
 	openCashboxShiftRequest,
+	printFiscalXReportRequest,
 } from "../../../services/cashboxApi.js";
 import {
 	denteClinicalMutationHeaders,
@@ -125,6 +126,17 @@ function parseFiscalTapeOperation(rawItem: unknown): FiscalTapeOperationItem | n
 
 export async function fetchClinicFiscalMeta(): Promise<{ kktRegNumber: string; ofdName: string }> {
 	const res = await fetch("/api/settings/clinic/fiscal", { headers: denteClinicalReadHeaders() });
+	if (res.status === 403) {
+		clientLogger.info(
+			"[cashRegisterApi] Доступ к настройкам ККТ ограничен ролью — используются параметры кассы по умолчанию",
+			{ status: res.status },
+			{ module: "Cashbox" },
+		);
+		return {
+			kktRegNumber: KKT_UNCONFIGURED_LABEL,
+			ofdName: OFD_UNCONFIGURED_LABEL,
+		};
+	}
 	if (!res.ok) {
 		const errRaw = await parseJsonUnknownLogged(res, "fetchClinicFiscalMeta:error");
 		const message =
@@ -326,21 +338,13 @@ export async function printFiscalXReportApi(
 	cashierFullName?: string | undefined,
 	shiftNumber?: number | undefined,
 ): Promise<void> {
-	const headers = denteClinicalMutationHeaders({
-		"Content-Type": "application/json",
-		"Idempotency-Key": generateUuidV7(),
-	});
-	const res = await fetch("/api/fiscal/x-report", {
-		method: "POST",
-		headers,
-		body: JSON.stringify({
-			...(cashierFullName?.trim() ? { cashierFullName: cashierFullName.trim() } : {}),
-			...(shiftNumber !== undefined ? { shiftNumber } : {}),
-		}),
+	const res = await printFiscalXReportRequest({
+		cashierFullName,
+		shiftNumber,
 	});
 	if (!res.ok) {
 		const errRaw = await parseJsonUnknownLogged(res, "x-report:error");
-		throw new Error(extractApiErrorMessage(errRaw) || `Ошибка формирования X-отчёта (код ${res.status})`);
+		throw new Error(extractApiErrorMessage(errRaw) || "Не удалось сформировать X-отчёт кассы.");
 	}
 }
 

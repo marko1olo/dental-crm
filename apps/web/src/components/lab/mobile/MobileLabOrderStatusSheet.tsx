@@ -1,4 +1,6 @@
 import React, { useEffect } from "react";
+import { Layers } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import type { DentalLabOrderData } from "../labMath";
 import { MobileSheetHeader } from "./statusSheetModules/MobileSheetHeader";
 import { MobileSheetSummary } from "./statusSheetModules/MobileSheetSummary";
@@ -15,12 +17,13 @@ export interface MobileLabOrderStatusSheetProps {
 	readonly onAttachScan: (order: DentalLabOrderData) => void;
 	readonly onReclamation: (order: DentalLabOrderData) => void;
 	readonly copyPortalLink: (token?: string) => void;
+	readonly onOpenTracking?: ((order: DentalLabOrderData) => void) | undefined;
 }
 
 export const MobileLabOrderStatusSheet: React.FC<MobileLabOrderStatusSheetProps> = React.memo(
 	function MobileLabOrderStatusSheet({
 		isOpen, onClose, order, onStatusChange, onPrintOrder,
-		onTechnicianComment, onAttachScan, onReclamation, copyPortalLink,
+		onTechnicianComment, onAttachScan, onReclamation, copyPortalLink, onOpenTracking,
 	}) {
 		useEffect(() => {
 			if (isOpen) {
@@ -54,6 +57,23 @@ export const MobileLabOrderStatusSheet: React.FC<MobileLabOrderStatusSheetProps>
 							order={order} currentStatus={currentStatus}
 							onStatusChange={onStatusChange} onReclamation={onReclamation} onClose={onClose}
 						/>
+						{onOpenTracking && (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="md"
+								fullWidth
+								onClick={() => {
+									onClose();
+									onOpenTracking(order);
+								}}
+								data-testid="mobile-lab-open-tracking-drawer-btn"
+								leftIcon={<Layers className="w-4 h-4 shrink-0" />}
+								className="min-h-[44px]"
+							>
+								Позиции, журнал и паспорт
+							</DenteButton>
+						)}
 						<MobileSheetSecondaryActions
 							order={order} onPrintOrder={onPrintOrder} onTechnicianComment={onTechnicianComment}
 							onAttachScan={onAttachScan} copyPortalLink={copyPortalLink} onClose={onClose}

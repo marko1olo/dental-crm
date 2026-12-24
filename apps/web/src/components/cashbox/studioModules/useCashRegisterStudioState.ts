@@ -79,11 +79,24 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 		readonly patientId: string;
 		readonly personalAdvanceKopecks: bigint;
 		readonly familyAvailableKopecks: bigint;
+		readonly familyGroupId: string | null;
+		readonly familyName: string | null;
 	} | null>(null);
+	const [balanceReloadNonce, setBalanceReloadNonce] = useState(0);
+
+	const refreshPatientBalance = useCallback(() => {
+		setBalanceReloadNonce((prev) => prev + 1);
+	}, []);
 
 	useEffect(() => {
 		if (!isOpen || typeof fetch !== "function" || !propPatientId || propPatientId === "pat-walkin") return;
-		if (propPatientDepositKopecks !== undefined && propPatientFamilyBalanceKopecks !== undefined) return;
+		if (
+			balanceReloadNonce === 0 &&
+			propPatientDepositKopecks !== undefined &&
+			propPatientFamilyBalanceKopecks !== undefined
+		) {
+			return;
+		}
 		const controller = new AbortController();
 		void fetchPatientBalanceApi(propPatientId, { signal: controller.signal })
 			.then((balance) => {
@@ -92,6 +105,8 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 					patientId: propPatientId,
 					personalAdvanceKopecks: BigInt(balance.personalAdvanceKopecks),
 					familyAvailableKopecks: BigInt(balance.familyWallet.availableToPatientKopecks),
+					familyGroupId: balance.familyWallet.familyGroupId,
+					familyName: balance.familyWallet.familyName,
 				});
 			})
 			.catch((err: unknown) => {
@@ -101,26 +116,34 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 		return () => {
 			controller.abort();
 		};
-	}, [isOpen, propPatientId, propPatientDepositKopecks, propPatientFamilyBalanceKopecks]);
+	}, [isOpen, propPatientId, propPatientDepositKopecks, propPatientFamilyBalanceKopecks, balanceReloadNonce]);
 
 	const patientDepositKopecks = useMemo(
 		() =>
-			propPatientDepositKopecks !== undefined
-				? toKopecksBigInt(propPatientDepositKopecks)
-				: loadedPatientBalance && loadedPatientBalance.patientId === propPatientId
-					? loadedPatientBalance.personalAdvanceKopecks
+			loadedPatientBalance && loadedPatientBalance.patientId === propPatientId
+				? loadedPatientBalance.personalAdvanceKopecks
+				: propPatientDepositKopecks !== undefined
+					? toKopecksBigInt(propPatientDepositKopecks)
 					: 0n,
 		[propPatientDepositKopecks, loadedPatientBalance, propPatientId],
 	);
 	const patientFamilyBalanceKopecks = useMemo(
 		() =>
-			propPatientFamilyBalanceKopecks !== undefined
-				? toKopecksBigInt(propPatientFamilyBalanceKopecks)
-				: loadedPatientBalance && loadedPatientBalance.patientId === propPatientId
-					? loadedPatientBalance.familyAvailableKopecks
+			loadedPatientBalance && loadedPatientBalance.patientId === propPatientId
+				? loadedPatientBalance.familyAvailableKopecks
+				: propPatientFamilyBalanceKopecks !== undefined
+					? toKopecksBigInt(propPatientFamilyBalanceKopecks)
 					: 0n,
 		[propPatientFamilyBalanceKopecks, loadedPatientBalance, propPatientId],
 	);
+	const patientFamilyGroupId =
+		loadedPatientBalance && loadedPatientBalance.patientId === propPatientId
+			? loadedPatientBalance.familyGroupId
+			: null;
+	const patientFamilyGroupName =
+		loadedPatientBalance && loadedPatientBalance.patientId === propPatientId
+			? loadedPatientBalance.familyName
+			: null;
 
 	const [clinicFiscalMeta, setClinicFiscalMeta] = useState<{ kktRegNumber: string; ofdName: string } | null>(null);
 	const [fiscalMetaError, setFiscalMetaError] = useState<string | null>(null);
@@ -573,6 +596,7 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 
 	return {
 		baseDueKopecks, effectiveTotalKopecks, patientDepositKopecks, patientFamilyBalanceKopecks,
+		patientFamilyGroupId, patientFamilyGroupName, refreshPatientBalance, recentOperations,
 		initialCashDrawerKopecks, initialCardSumKopecks, initialSbpSumKopecks, initialAdvanceSumKopecks,
 		calculatedNetRevenueKopecks, effectiveKktRegNumber, effectiveOfdName, activeTab, setActiveTab,
 		fiscalMetaError, retryLoadFiscalMeta: () => { void loadClinicFiscalMeta(); },
