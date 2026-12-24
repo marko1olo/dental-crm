@@ -1,9 +1,11 @@
 import {
+	formatDateRu,
 	type ClinicProfile,
 	type DocumentKind,
 	type GeneratedDocument,
 	type Patient,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { repairMojibakeText } from "../../../text/repairMojibake.js";
 import {
 	compactParts,
@@ -12,9 +14,12 @@ import {
 	present,
 } from "./renderTypographyAndCss.js";
 
-export function issuedDate(document: GeneratedDocument) {
+export function issuedDate(
+	document: GeneratedDocument,
+	timeZone: string | null = DEFAULT_CLINIC_TIMEZONE,
+) {
 	return document.issuedAt
-		? new Date(document.issuedAt).toLocaleDateString("ru-RU")
+		? formatDateRu(document.issuedAt, timeZone ?? DEFAULT_CLINIC_TIMEZONE)
 		: "не выдан";
 }
 

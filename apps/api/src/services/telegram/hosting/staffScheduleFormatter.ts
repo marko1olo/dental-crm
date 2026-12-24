@@ -1,6 +1,13 @@
+import { resolveValidIanaTimeZone, shiftCalendarDay, todayDateKeyInTimeZone } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	getClinicDayBoundsUtc,
+} from "@dental/shared/time/clinicTime";
 import { and, eq, sql } from "drizzle-orm";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import { appointments, chairs } from "../../../db/schema.js";
+import { clinicTimeZone } from "../../reports/managerReports/timezone.js";
 import type { BuildScheduleParams, BuildScheduleResult } from "./types.js";
 
 /**
@@ -14,28 +21,30 @@ export class TelegramStaffScheduleFormatter {
 	static async buildStaffScheduleReply(
 		params: BuildScheduleParams,
 	): Promise<BuildScheduleResult> {
-		const targetDate = new Date();
-		targetDate.setDate(targetDate.getDate() + (params.dayOffset || 0));
+		const now = new Date();
 
-		const startOfDay = new Date(targetDate);
-		startOfDay.setHours(0, 0, 0, 0);
-
-		const endOfDay = new Date(targetDate);
-		endOfDay.setHours(23, 59, 59, 999);
-
-		const dateTitle =
-			params.dayOffset === 1
-				? "завтра"
-				: targetDate.toLocaleDateString("ru-RU", {
-						day: "numeric",
-						month: "long",
-						weekday: "short",
-					});
-
-		// Выбираем приёмы врача и названия кресел из PostgreSQL внутри withTenantReadCtx (FORCE RLS)
-		const { appts, chairRows } = await withTenantReadCtx(
+		// Выбираем часовой пояс клиники, приёмы врача и названия кресел из PostgreSQL внутри withTenantReadCtx (FORCE RLS)
+		const { appts, chairRows, resolvedTz, dateTitle } = await withTenantReadCtx(
 			params.organizationId,
 			async (tx) => {
+				const resolvedTz = resolveValidIanaTimeZone(
+					await clinicTimeZone(params.organizationId, tx),
+					DEFAULT_CLINIC_TIMEZONE,
+				);
+				const todayYmd = todayDateKeyInTimeZone(resolvedTz, now);
+				const targetYmd = shiftCalendarDay(todayYmd, params.dayOffset || 0);
+				const { startUtc, endUtc } = getClinicDayBoundsUtc(targetYmd, resolvedTz);
+
+				const dateTitle =
+					params.dayOffset === 1
+						? "завтра"
+						: startUtc.toLocaleDateString("ru-RU", {
+								day: "numeric",
+								month: "long",
+								weekday: "short",
+								timeZone: resolvedTz,
+							});
+
 				const loadedAppts = await tx
 					.select({
 						id: appointments.id,
@@ -50,13 +59,13 @@ export class TelegramStaffScheduleFormatter {
 						and(
 							eq(appointments.organizationId, params.organizationId),
 							eq(appointments.doctorUserId, params.staffUserId),
-							sql`${appointments.startsAt} >= ${startOfDay} AND ${appointments.startsAt} <= ${endOfDay}`,
+							sql`${appointments.startsAt} >= ${startUtc} AND ${appointments.startsAt} < ${endUtc}`,
 						),
 					)
 					.orderBy(sql`${appointments.startsAt} ASC`);
 
 				if (loadedAppts.length === 0) {
-					return { appts: loadedAppts, chairRows: [] };
+					return { appts: loadedAppts, chairRows: [], resolvedTz, dateTitle };
 				}
 
 				const loadedChairs = await tx
@@ -64,7 +73,7 @@ export class TelegramStaffScheduleFormatter {
 					.from(chairs)
 					.where(eq(chairs.organizationId, params.organizationId));
 
-				return { appts: loadedAppts, chairRows: loadedChairs };
+				return { appts: loadedAppts, chairRows: loadedChairs, resolvedTz, dateTitle };
 			},
 		);
 
@@ -93,14 +102,8 @@ export class TelegramStaffScheduleFormatter {
 		];
 
 		for (const apt of appts) {
-			const timeStr = new Date(apt.startsAt).toLocaleTimeString("ru-RU", {
-				hour: "2-digit",
-				minute: "2-digit",
-			});
-			const endTimeStr = new Date(apt.endsAt).toLocaleTimeString("ru-RU", {
-				hour: "2-digit",
-				minute: "2-digit",
-			});
+			const timeStr = formatInClinicTz(apt.startsAt, resolvedTz, "HH:mm");
+			const endTimeStr = formatInClinicTz(apt.endsAt, resolvedTz, "HH:mm");
 			const chairName = (apt.chairId && chairMap.get(apt.chairId)) || "Кабинет";
 			const statusLabel = statusIcons[apt.status] || apt.status;
 

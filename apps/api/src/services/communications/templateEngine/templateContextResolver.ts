@@ -1,3 +1,5 @@
+import { resolveValidIanaTimeZone } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { and, eq } from "drizzle-orm";
 import { type TenantDb, withTenantReadCtx } from "../../../db/rls.js";
 import {
@@ -19,10 +21,17 @@ async function resolveContextVariablesWithTx(
 	const ctx: Record<string, string> = {};
 
 	const [clinic] = await tx
-		.select({ name: clinics.name, address: clinics.address, phone: clinics.phone })
+		.select({
+			name: clinics.name,
+			address: clinics.address,
+			phone: clinics.phone,
+			timezone: clinics.timezone,
+		})
 		.from(clinics)
 		.where(eq(clinics.organizationId, organizationId))
 		.limit(1);
+
+	const resolvedTz = resolveValidIanaTimeZone(clinic?.timezone, DEFAULT_CLINIC_TIMEZONE);
 
 	if (clinic) {
 		if (clinic.name) ctx.clinic_name = clinic.name;
@@ -70,10 +79,12 @@ async function resolveContextVariablesWithTx(
 				ctx.appointment_date = dateObj.toLocaleDateString("ru-RU", {
 					day: "numeric",
 					month: "long",
+					timeZone: resolvedTz,
 				});
 				ctx.appointment_time = dateObj.toLocaleTimeString("ru-RU", {
 					hour: "2-digit",
 					minute: "2-digit",
+					timeZone: resolvedTz,
 				});
 			}
 			if (appointment.doctorUserId) {

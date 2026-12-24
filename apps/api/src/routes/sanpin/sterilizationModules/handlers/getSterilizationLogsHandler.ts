@@ -5,10 +5,13 @@
  * Мандат 8b: строго <= 120 строк.
  */
 
+import { getPeriodStartInTimeZone, resolveValidIanaTimeZone } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import type { TenantDb } from "../../../../db/rls.js";
 import { sterilizationLogs, users } from "../../../../db/schema.js";
+import { clinicTimeZone } from "../../../../services/reports/managerReports/timezone.js";
 
 export async function handleGetSterilizationLogs({
 	tx,
@@ -40,12 +43,12 @@ export async function handleGetSterilizationLogs({
 	const now = new Date();
 	let dateThreshold: Date | null = null;
 
-	if (period === "day") {
-		dateThreshold = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-	} else if (period === "week") {
-		dateThreshold = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-	} else if (period === "month") {
-		dateThreshold = new Date(now.getFullYear(), now.getMonth(), 1);
+	if (period === "day" || period === "week" || period === "month") {
+		const resolvedTz = resolveValidIanaTimeZone(
+			await clinicTimeZone(organizationId, tx),
+			DEFAULT_CLINIC_TIMEZONE,
+		);
+		dateThreshold = getPeriodStartInTimeZone(period, resolvedTz, now);
 	}
 
 	const conditions = [eq(sterilizationLogs.organizationId, organizationId)];

@@ -2,10 +2,12 @@ import { createHash, randomUUID } from "node:crypto";
 import { Readable } from "node:stream";
 import {
 	buildSurgicalGuideLabBundle,
+	resolveValidIanaTimeZone,
 	scrubStlOrPlyHeaderBytes,
 	surgicalGuideSendToLabSchema,
 	type SurgicalGuideSendToLabInput,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import { and, eq } from "drizzle-orm";
 import type { TenantTxRunner } from "../../core/routeFactories.js";
 import {
@@ -21,6 +23,7 @@ import {
 import { recordAuditEventInDb } from "../../db/auditQuery.js";
 import { toSafeKopecksNumber } from "../../core/safeJson.js";
 import { streamCadUploadToOrder } from "../labExchange/labCadStreamService.js";
+import { clinicTimeZone } from "../reports/managerReports/timezone.js";
 import { Radiology3dDomainError } from "./radiology3dErrors.js";
 
 function serializeSurgicalGuideExportRow<
@@ -263,8 +266,13 @@ export async function sendSurgicalGuideToLab(params: {
 		const token = randomUUID();
 		const shortId = token.replace(/-/g, "").slice(0, 4).toUpperCase();
 		const now = new Date();
-		const yy = String(now.getFullYear()).slice(-2);
-		const mm = String(now.getMonth() + 1).padStart(2, "0");
+		const resolvedTz = resolveValidIanaTimeZone(
+			await clinicTimeZone(params.organizationId, tx),
+			DEFAULT_CLINIC_TIMEZONE,
+		);
+		const wallNow = getClinicWallClockParts(now, resolvedTz);
+		const yy = String(wallNow.year).slice(-2);
+		const mm = String(wallNow.month).padStart(2, "0");
 
 		const [order] = await tx
 			.insert(labOrders)

@@ -10,8 +10,10 @@
 
 import {
 	createFiscalReceiptPayloadSchema,
+	resolveValidIanaTimeZone,
 	type CreateFiscalReceiptPayloadOutput as CreateFiscalReceiptPayload,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import { eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { withTenantReadCtx } from "../../../db/rls.js";
@@ -101,12 +103,15 @@ export async function validateAndPrepareFiscalData(
 export function buildWarrantyZeroActPayload(
 	data: CreateFiscalReceiptPayload,
 	now: Date = new Date(),
+	timeZone?: string | null,
 ): {
 	readonly actNumber: string;
 	readonly compiled: Ffd12ReceiptPayload;
 	readonly payloadToStore: Record<string, unknown>;
 } {
-	const actNumber = `АКТ-ГАР-${now.getFullYear()}-${Date.now().toString().slice(-4)}`;
+	const resolvedTz = resolveValidIanaTimeZone(timeZone, DEFAULT_CLINIC_TIMEZONE);
+	const wallYear = getClinicWallClockParts(now, resolvedTz).year;
+	const actNumber = `АКТ-ГАР-${wallYear}-${now.getTime().toString().slice(-4)}`;
 	const compiled = FiscalReceiptFactory.buildFfd12Receipt(data);
 	const payloadToStore: Record<string, unknown> = {
 		...compiled,

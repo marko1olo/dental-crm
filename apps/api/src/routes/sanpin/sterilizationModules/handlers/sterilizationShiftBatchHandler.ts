@@ -60,7 +60,7 @@ export async function handleSterilizationShiftBatch({
 
 	for (let i = 0; i < cyclesCount; i++) {
 		const cycleNumber = startCycle + i;
-		const generatedBarcode = generateSterilizationBarcode(cycleNumber, now);
+		const generatedBarcode = generateSterilizationBarcode(cycleNumber, now, tz);
 
 		logsToInsert.push({
 			organizationId,

@@ -4,12 +4,15 @@ import {
 	kopecksToRubles,
 	parseKopecks,
 	renderDocumentTemplate,
+	resolveValidIanaTimeZone,
 	type TemplateExecutionContext,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz } from "@dental/shared/time/clinicTime";
 import { type SQL, and, eq, isNull, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineTenantQuery } from "../../core/routeFactories.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
+import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import {
 	appointments,
 	documentTemplates,
@@ -98,14 +101,14 @@ export async function registerTemplateRenderAndPreviewRoutes(
 
 			const currentOrg: RenderOrgContext = org ?? {
 				id: organizationId,
-				name: readStr(rawClinicOverride, "name") || "Стоматологическая клиника",
+				name: readStr(rawClinicOverride, "name"),
 				inn: readStr(rawClinicOverride, "inn"),
 				kpp: readStr(rawClinicOverride, "kpp"),
 				legalAddress: readStr(rawClinicOverride, "address"),
 				email: readStr(rawClinicOverride, "phone"),
 				medicalLicenseNumber: readStr(rawClinicOverride, "licenseNumber"),
 				medicalLicenseIssuedAt: "",
-				medicalLicenseIssuer: "Департамент здравоохранения",
+				medicalLicenseIssuer: readStr(rawClinicOverride, "licenseIssuer"),
 			};
 
 				// 2. Поиск шаблона с учетом изоляции тенанта (системные либо принадлежащие данной клинике)
@@ -149,9 +152,7 @@ export async function registerTemplateRenderAndPreviewRoutes(
 					licenseNumber: currentOrg.medicalLicenseNumber || "",
 					licenseIssuedDate: currentOrg.medicalLicenseIssuedAt || "",
 					licenseValidity: "Бессрочно",
-					licenseIssuer:
-						currentOrg.medicalLicenseIssuer ||
-						"Департамент здравоохранения города Москвы",
+					licenseIssuer: currentOrg.medicalLicenseIssuer || "",
 				};
 
 				// Данные пациента
@@ -384,11 +385,15 @@ export async function registerTemplateRenderAndPreviewRoutes(
 
 					if (appRecord) {
 						const appDate = appRecord.startsAt;
+						const resolvedTz = resolveValidIanaTimeZone(
+							await clinicTimeZone(currentOrg.id, tx),
+							DEFAULT_CLINIC_TIMEZONE,
+						);
 						appointmentContextData = {
 							id: appRecord.id,
 							date: appDate,
 							time: appDate
-								? `${String(appDate.getHours()).padStart(2, "0")}:${String(appDate.getMinutes()).padStart(2, "0")}`
+								? formatInClinicTz(appDate, resolvedTz, "HH:mm")
 								: undefined,
 						};
 					}

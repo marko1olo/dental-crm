@@ -1,4 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm";
+import { resolveValidIanaTimeZone } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz } from "@dental/shared/time/clinicTime";
 import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	clinics,
@@ -113,6 +115,7 @@ export class ReviewCollectionPlugin implements BotPlugin {
 				? meta.clinicName.trim()
 				: "нашей клинике";
 		let isSoloDoctor = false;
+		let resolvedClinicTz: string = DEFAULT_CLINIC_TIMEZONE;
 		let yandexUrl: string | null = isConfiguredHttpsUrl(meta?.yandexMapsUrl)
 			? meta.yandexMapsUrl.trim()
 			: null;
@@ -126,7 +129,7 @@ export class ReviewCollectionPlugin implements BotPlugin {
 		try {
 			await withTenantReadCtx(orgId, async (tx) => {
 				const [clinic] = await tx
-					.select({ name: clinics.name })
+					.select({ name: clinics.name, timezone: clinics.timezone })
 					.from(clinics)
 					.where(eq(clinics.organizationId, orgId))
 					.limit(1);
@@ -146,6 +149,10 @@ export class ReviewCollectionPlugin implements BotPlugin {
 
 				if (clinic?.name) clinicName = clinic.name;
 				else if (orgRow?.name) clinicName = orgRow.name;
+				resolvedClinicTz = resolveValidIanaTimeZone(
+					clinic?.timezone,
+					DEFAULT_CLINIC_TIMEZONE,
+				);
 				isSoloDoctor = orgRow?.clinicMode === "solo_doctor";
 
 				if (isConfiguredHttpsUrl(botConfig?.clinicMapsUrl)) {
@@ -309,10 +316,7 @@ export class ReviewCollectionPlugin implements BotPlugin {
 										eventType: "cito_acute_pain",
 										doctorUserId: staffId,
 										patientFullName: msg.senderName?.trim() || "",
-										time: new Date().toLocaleTimeString("ru-RU", {
-											hour: "2-digit",
-											minute: "2-digit",
-										}),
+										time: formatInClinicTz(new Date(), resolvedClinicTz, "HH:mm"),
 										note: `оценка ${rating}★ — требуется личная связь`,
 									},
 								}).catch((pushErr: unknown) => {

@@ -203,8 +203,7 @@ export async function executeIssueGiftCertificate(
 		notes,
 	} = data;
 
-	const expiresAt = new Date();
-	expiresAt.setDate(expiresAt.getDate() + expiresInDays);
+	const expiresAt = new Date(Date.now() + expiresInDays * 86_400_000);
 
 	const serialNumber = generateLuhn16Certificate();
 

@@ -11,8 +11,10 @@ import {
 	type TaxDeductionPaymentItem,
 	type TaxDeductionRelationship,
 	kopecksToRubles,
+	resolveValidIanaTimeZone,
 	rublesToKopecks,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import { TaxPayerRequisitesRequiredError } from "../../services/documents/ndflTaxService.js";
 import {
 	DocumentRenderContext,
@@ -81,7 +83,11 @@ export function taxDeductionCertificate(
 ) {
 	const taxPayments = taxPaymentsForDocument(document, context);
 	const taxpayerPayment = firstTaxPayment(taxPayments);
-	const taxYear = document.taxYear ?? new Date().getFullYear();
+	const resolvedTz = resolveValidIanaTimeZone(
+		context.clinicProfile?.timezone,
+		DEFAULT_CLINIC_TIMEZONE,
+	);
+	const taxYear = document.taxYear ?? getClinicWallClockParts(new Date(), resolvedTz).year;
 
 	const payerFullName = payerNameForTax(taxpayerPayment, patient) || patient.fullName;
 	const payerInn = payerInnForTax(taxpayerPayment, patient) || undefined;

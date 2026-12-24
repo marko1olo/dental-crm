@@ -133,6 +133,7 @@ export class Fiscal54FzService {
 		fiscalDocNumber: string | number;
 		fiscalSign: string | number;
 		operationType: number;
+		timeZone?: string | null | undefined;
 	}): string {
 		return generate54FzQrString(params);
 	}

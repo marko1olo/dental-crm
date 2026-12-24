@@ -1,4 +1,5 @@
-import { rublesToKopecks } from "@dental/shared";
+import { resolveValidIanaTimeZone, rublesToKopecks } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import type { DateExtractionResult, EmkUpdates } from "./types.js";
 
 export const MONTHS: Record<string, number> = {
@@ -217,7 +218,11 @@ export function extractTime(text: string): string | null {
 	return null;
 }
 
-export function extractDate(text: string): DateExtractionResult | null {
+export function extractDate(
+	text: string,
+	timeZone?: string | null,
+	now: Date = new Date(),
+): DateExtractionResult | null {
 	if (text.includes("сегодня")) return { relativeDays: 0 };
 	if (text.includes("послезавтра")) return { relativeDays: 2 };
 	if (text.includes("завтра")) return { relativeDays: 1 };
@@ -231,24 +236,25 @@ export function extractDate(text: string): DateExtractionResult | null {
 			if (Number.isNaN(day)) day = parseWordNumber(rawDay) || 0;
 
 			if (day > 0 && day <= 31) {
-				const monthWord = rawMonth.substring(0, 5);
+				const resolvedTz = resolveValidIanaTimeZone(timeZone, DEFAULT_CLINIC_TIMEZONE);
+				const wallNow = getClinicWallClockParts(now, resolvedTz);
+				const monthLower = rawMonth.toLowerCase();
+				const monthWord = monthLower.substring(0, 5);
 				let month = -1;
 				for (const [key, val] of Object.entries(MONTHS)) {
-					if (key.startsWith(monthWord)) {
+					if (monthLower.startsWith(key) || key.startsWith(monthWord)) {
 						month = val;
 						break;
 					}
 				}
 				if (month !== -1) {
-					const year = new Date().getFullYear();
 					return {
-						dayString: `${year}-${month.toString().padStart(2, "0")}-${day.toString().padStart(2, "0")}`,
+						dayString: `${wallNow.year}-${month.toString().padStart(2, "0")}-${day.toString().padStart(2, "0")}`,
 					};
 				}
 				if (rawMonth.startsWith("числ")) {
-					const d = new Date();
 					return {
-						dayString: `${d.getFullYear()}-${(d.getMonth() + 1).toString().padStart(2, "0")}-${day.toString().padStart(2, "0")}`,
+						dayString: `${wallNow.year}-${wallNow.month.toString().padStart(2, "0")}-${day.toString().padStart(2, "0")}`,
 					};
 				}
 			}

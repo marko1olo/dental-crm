@@ -356,7 +356,7 @@ export class OnlineBookingPlugin implements BotPlugin {
 				text: [
 					"📅 <b>Онлайн-запись на приём к врачу</b>",
 					"",
-					`Ближайшие свободные окна на завтра (${targetDate.toLocaleDateString("ru-RU", { day: "numeric", month: "long" })}):`,
+					`Ближайшие свободные окна на завтра (${targetDate.toLocaleDateString("ru-RU", { day: "numeric", month: "long", timeZone: clinicTimeZone })}):`,
 					`👨‍⚕️ <b>Врач:</b> ${doctorName}`,
 					"",
 					"Выберите удобное время для визита нажатием на кнопку:",

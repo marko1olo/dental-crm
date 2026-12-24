@@ -1,8 +1,10 @@
 import crypto from "node:crypto";
 import {
 	computePackagingExpirationDate,
+	resolveValidIanaTimeZone,
 	type SterilizationPackagingType,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 
 export interface AutoclaveCycleValidationResult {
 	readonly isCompliant: boolean;
@@ -73,14 +75,17 @@ export function evaluateAutoclaveCycle(params: {
  * Генерация уникального штрихкода серии крафт-пакета по СанПиН:
  * Формат: DNT-STER-C{cycleNumber}-{YYYYMMDD}-{HEX}
  */
-export function generateSterilizationBarcode(cycleNumber: number, date: Date = new Date()): string {
+export function generateSterilizationBarcode(
+	cycleNumber: number,
+	date: Date = new Date(),
+	timeZone?: string | null,
+): string {
 	const cleanCycle = String(cycleNumber).padStart(3, "0");
-	const yyyy = date.getFullYear().toString();
-	const mm = String(date.getMonth() + 1).padStart(2, "0");
-	const dd = String(date.getDate()).padStart(2, "0");
+	const resolvedTz = resolveValidIanaTimeZone(timeZone, DEFAULT_CLINIC_TIMEZONE);
+	const ymdCompact = getClinicTodayYmd(resolvedTz, date).replace(/-/g, "");
 	const randomHex = crypto.randomBytes(2).toString("hex").toUpperCase();
 
-	return `DNT-STER-C${cleanCycle}-${yyyy}${mm}${dd}-${randomHex}`;
+	return `DNT-STER-C${cleanCycle}-${ymdCompact}-${randomHex}`;
 }
 
 /**

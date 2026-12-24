@@ -1,9 +1,12 @@
 import {
 	computePerioHealingDelta,
+	resolveValidIanaTimeZone,
+	wallClockToUtcInTimeZone,
 	type PerioHealingPoint,
 	type PerioHealingTimelineResponse,
 	type ScheduleSptRecallBody,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import { and, asc, desc, eq } from "drizzle-orm";
 import type { TenantDb } from "../../db/rls.js";
 import {
@@ -11,6 +14,7 @@ import {
 	patients,
 	periodontogramSnapshots,
 } from "../../db/schema.js";
+import { clinicTimeZone } from "../reports/managerReports/timezone.js";
 
 export class AestheticPerioServiceError extends Error {
 	readonly statusCode: number;
@@ -174,8 +178,19 @@ export async function schedulePatientSptRecall(
 				.limit(1);
 
 	const intervalMonths = body.intervalMonths ?? 3;
-	const recommendedAt = new Date();
-	recommendedAt.setMonth(recommendedAt.getMonth() + intervalMonths);
+	const now = new Date();
+	const resolvedTz = resolveValidIanaTimeZone(
+		await clinicTimeZone(organizationId, tx),
+		DEFAULT_CLINIC_TIMEZONE,
+	);
+	const wallNow = getClinicWallClockParts(now, resolvedTz);
+	const shiftedAnchor = new Date(
+		Date.UTC(wallNow.year, wallNow.month - 1 + intervalMonths, wallNow.day),
+	);
+	const shiftedYmd = `${String(shiftedAnchor.getUTCFullYear()).padStart(4, "0")}-${String(shiftedAnchor.getUTCMonth() + 1).padStart(2, "0")}-${String(shiftedAnchor.getUTCDate()).padStart(2, "0")}`;
+	const recommendedAt =
+		wallClockToUtcInTimeZone(shiftedYmd, wallNow.hour, wallNow.minute, resolvedTz) ??
+		new Date(now.getTime() + intervalMonths * 30 * 86_400_000);
 
 	const entityId = targetSnapshot?.id ?? patientId;
 

@@ -10,7 +10,9 @@ import {
 	getOrder804nEndoProcedureForTooth,
 	isMultiRootedTooth,
 	kopecksToNumericString,
+	resolveValidIanaTimeZone,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import {
 	Fiscal54FzValidationError,
 	MINZDRAV_804N_CODE_REGEX,
@@ -142,13 +144,16 @@ export function generate54FzQrString(params: {
 	fiscalDocNumber: string | number;
 	fiscalSign: string | number;
 	operationType: number;
+	timeZone?: string | null | undefined;
 }): string {
 	const pad = (n: number) => String(n).padStart(2, "0");
-	const yyyy = params.issuedAt.getFullYear();
-	const MM = pad(params.issuedAt.getMonth() + 1);
-	const dd = pad(params.issuedAt.getDate());
-	const HH = pad(params.issuedAt.getHours());
-	const mm = pad(params.issuedAt.getMinutes());
+	const resolvedTz = resolveValidIanaTimeZone(params.timeZone, DEFAULT_CLINIC_TIMEZONE);
+	const wall = getClinicWallClockParts(params.issuedAt, resolvedTz);
+	const yyyy = wall.year;
+	const MM = pad(wall.month);
+	const dd = pad(wall.day);
+	const HH = pad(wall.hour);
+	const mm = pad(wall.minute);
 
 	const timeStr = `${yyyy}${MM}${dd}T${HH}${mm}`;
 	const sumStr = new Decimal(params.totalRub).toFixed(2);

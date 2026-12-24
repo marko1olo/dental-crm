@@ -10,8 +10,13 @@ import {
 	kopecksToRub,
 	multiplyKopecksFractional,
 	parseStrictFiniteNumber,
+	resolveValidIanaTimeZone,
 	rublesToKopecks,
 } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicWallClockParts,
+} from "@dental/shared/time/clinicTime";
 import type { DbTransaction } from "../services/inventory/fefoStockService.js";
 import {
 	type FefoDeductionResult,
@@ -516,10 +521,15 @@ export const inventoryQuery = {
 			throw new Error("Приходная накладная должна содержать хотя бы одну позицию.");
 		}
 
+		const now = new Date();
+		const clinicTz = resolveValidIanaTimeZone(
+			await resolveClinicTimeZone(tx, organizationId),
+			DEFAULT_CLINIC_TIMEZONE,
+		);
 		const normalizedInvoiceDate = normalizeDateToIso(rawInvoiceDate);
 		const invoiceDate =
 			normalizedInvoiceDate ||
-			formatDateIsoInTimeZone(new Date(), await resolveClinicTimeZone(tx, organizationId));
+			formatDateIsoInTimeZone(now, clinicTz);
 		const createdBatches: Array<typeof stockBatches.$inferSelect> = [];
 		let totalQuantity = 0;
 		let totalCostKopecks = 0;
@@ -630,11 +640,11 @@ export const inventoryQuery = {
 			// 4. Оприходование партии в stock_batches через FefoStockService
 			const batchExp =
 				normalizeDateToIso(line.expirationDate) ||
-				getDefaultExpirationDate();
+				getDefaultExpirationDate(3, clinicTz);
 			const batchMfg = normalizeDateToIso(line.manufactureDate);
 			const batchNum =
 				(line.batchNumber && line.batchNumber.trim()) ||
-				`LOT-${new Date().getFullYear()}-${invoiceNumber.replace(/[^a-zA-Z0-9]/g, "") || "IN"}`;
+				`LOT-${getClinicWallClockParts(now, clinicTz).year}-${invoiceNumber.replace(/[^a-zA-Z0-9]/g, "") || "IN"}`;
 
 			const lineNote = `Приходная накладная № ${invoiceNumber}${supplierName ? ` (${supplierName})` : ""}${notes ? ` • ${notes}` : ""}`;
 

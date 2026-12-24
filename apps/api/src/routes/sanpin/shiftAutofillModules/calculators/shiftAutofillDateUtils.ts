@@ -1,3 +1,6 @@
+import { resolveValidIanaTimeZone } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
+
 export function normalizePackagingType(rawPackagingType?: string): string {
 	const pt = String(rawPackagingType || "").toLowerCase();
 	if (pt === "kraft_self_adhesive" || pt === "kraft_self_seal") return "kraft_self_adhesive";
@@ -9,16 +12,22 @@ export function normalizePackagingType(rawPackagingType?: string): string {
 	return "kraft_heat_sealed";
 }
 
-export function calculateMonthWorkingDates(year?: number, month?: number): {
+export function calculateMonthWorkingDates(
+	year?: number,
+	month?: number,
+	timeZone?: string | null,
+	now: Date = new Date(),
+): {
 	targetYear: number;
 	targetMonth: number;
 	workingDates: string[];
 	monthLabelRu: string;
 } {
-	const now = new Date();
-	const targetYear = year ?? now.getFullYear();
-	const targetMonth = month ? month - 1 : now.getMonth();
-	const daysInMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
+	const resolvedTz = resolveValidIanaTimeZone(timeZone, DEFAULT_CLINIC_TIMEZONE);
+	const wallNow = getClinicWallClockParts(now, resolvedTz);
+	const targetYear = year ?? wallNow.year;
+	const targetMonth = month ? month - 1 : wallNow.month - 1;
+	const daysInMonth = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
 
 	const monthNamesRu = [
 		"Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
@@ -27,13 +36,12 @@ export function calculateMonthWorkingDates(year?: number, month?: number): {
 	const monthLabelRu = `${monthNamesRu[targetMonth]} ${targetYear}`;
 
 	const workingDates: string[] = [];
+	const mm = String(targetMonth + 1).padStart(2, "0");
 	for (let d = 1; d <= daysInMonth; d++) {
-		const dt = new Date(targetYear, targetMonth, d);
-		if (dt.getDay() !== 0) {
-			const yyyy = dt.getFullYear();
-			const mm = String(dt.getMonth() + 1).padStart(2, "0");
-			const dd = String(dt.getDate()).padStart(2, "0");
-			workingDates.push(`${yyyy}-${mm}-${dd}`);
+		const dt = new Date(Date.UTC(targetYear, targetMonth, d));
+		if (dt.getUTCDay() !== 0) {
+			const dd = String(d).padStart(2, "0");
+			workingDates.push(`${targetYear}-${mm}-${dd}`);
 		}
 	}
 

@@ -36,8 +36,7 @@ export async function executeBonusAccrual(params: AccruePointsParams, txClient?:
 	if (customExpiresAt) {
 		expiresAt = customExpiresAt;
 	} else {
-		expiresAt = new Date();
-		expiresAt.setDate(expiresAt.getDate() + expiresInDays);
+		expiresAt = new Date(Date.now() + expiresInDays * 86_400_000);
 	}
 
 	const execute = async (tx: DatabaseTransaction) => {

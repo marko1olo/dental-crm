@@ -14,6 +14,7 @@ import {
 	rublesToKopecks,
 	todayDateKeyInTimeZone,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 
 function escapeLikePattern(raw: string): string {
 	return raw.replace(/[\\%_]/g, (ch) => `\\${ch}`);
@@ -389,11 +390,7 @@ export class MdlpDisposalService {
 		}
 
 		const now = new Date();
-		const docNum =
-			input.docNum ??
-			(input.visitId
-				? `VI-${input.visitId.slice(0, 8).toUpperCase()}`
-				: `MED-${now.getFullYear()}-${now.getTime().toString(36).toUpperCase()}`);
+		let docNum = input.docNum ?? (input.visitId ? `VI-${input.visitId.slice(0, 8).toUpperCase()}` : "");
 		let docDate = input.docDate ?? "";
 		const crptReceiptNumber = input.crptReceiptNumber ?? null;
 
@@ -404,9 +401,18 @@ export class MdlpDisposalService {
 
 		// Persist each item in PostgreSQL, lock queued items, and deduct from FEFO warehouse stock within an atomic transaction
 		const runDispose = async (tx: TenantDb) => {
-			if (!docDate) {
-				const resolvedClinicTz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
-				docDate = todayDateKeyInTimeZone(resolvedClinicTz, now);
+			if (!docDate || !docNum) {
+				const resolvedClinicTz = resolveValidIanaTimeZone(
+					await clinicTimeZone(orgId, tx),
+					DEFAULT_CLINIC_TIMEZONE,
+				);
+				if (!docDate) {
+					docDate = todayDateKeyInTimeZone(resolvedClinicTz, now);
+				}
+				if (!docNum) {
+					const wallYear = getClinicWallClockParts(now, resolvedClinicTz).year;
+					docNum = `MED-${wallYear}-${now.getTime().toString(36).toUpperCase()}`;
+				}
 			}
 			const rawItems: MdlpSingleDisposeInput[] = [];
 

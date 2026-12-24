@@ -13,10 +13,12 @@ import {
 	cisCountryCodeSchema,
 	escapeHtml,
 	getCisCountryFiscalProfile,
+	resolveValidIanaTimeZone,
 	validateUzIkpu,
 	type CisCountryCode,
 	type NdflDeductionCode,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz } from "@dental/shared/time/clinicTime";
 import { and, desc, eq } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
@@ -43,6 +45,8 @@ export interface StandalonePdnConsentOptions {
 	readonly allowMessengerNotifications?: boolean | undefined;
 	readonly allowClinicalPhotoBiometrics?: boolean | undefined;
 	readonly issueDateRu?: string | undefined;
+	readonly timeZone?: string | null | undefined;
+	readonly now?: Date | undefined;
 }
 
 export interface StandalonePdnConsentDocument {
@@ -62,6 +66,8 @@ export interface EgiszRefusalOptions {
 	readonly reason?: "declined_snils" | "privacy_preference" | "other" | undefined;
 	readonly customNote?: string | undefined;
 	readonly issueDateRu?: string | undefined;
+	readonly timeZone?: string | null | undefined;
+	readonly now?: Date | undefined;
 }
 
 export interface EgiszRefusalDocument {
@@ -179,13 +185,14 @@ p { margin: 0 0 6pt; text-align: justify; }
 }
 `;
 
-function formatDateRu(raw?: string | null): string {
+function formatDateRu(
+	raw?: string | null,
+	timeZone?: string | null,
+	now: Date = new Date(),
+): string {
 	if (!raw || !raw.trim()) {
-		return new Date().toLocaleDateString("ru-RU", {
-			day: "2-digit",
-			month: "2-digit",
-			year: "numeric",
-		});
+		const resolvedTz = resolveValidIanaTimeZone(timeZone, DEFAULT_CLINIC_TIMEZONE);
+		return formatInClinicTz(now, resolvedTz, "DD.MM.YYYY");
 	}
 	const trimmed = raw.trim();
 	const isoMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -301,7 +308,7 @@ export function renderStandalonePdnConsentA4(
 	patient: StatutoryPatientSnapshot,
 	options: StandalonePdnConsentOptions = {},
 ): StandalonePdnConsentDocument {
-	const issueDateRu = formatDateRu(options.issueDateRu);
+	const issueDateRu = formatDateRu(options.issueDateRu, options.timeZone, options.now);
 	const allowMessengerNotifications = Boolean(
 		options.allowMessengerNotifications,
 	);
@@ -397,7 +404,7 @@ export function renderEgiszRefusalA4(
 	patient: StatutoryPatientSnapshot,
 	options: EgiszRefusalOptions = {},
 ): EgiszRefusalDocument {
-	const issueDateRu = formatDateRu(options.issueDateRu);
+	const issueDateRu = formatDateRu(options.issueDateRu, options.timeZone, options.now);
 	const reason = options.reason ?? "declined_snils";
 	const title = "ОФИЦИАЛЬНЫЙ ОТКАЗ ПАЦИЕНТА ОТ ПЕРЕДАЧИ ДАННЫХ В ЕГИСЗ";
 	const subtitle =

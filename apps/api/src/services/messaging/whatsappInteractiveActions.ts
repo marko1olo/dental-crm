@@ -12,6 +12,8 @@
  * `"sent"` is persisted ONLY after confirmed delivery.
  */
 
+import { resolveValidIanaTimeZone } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { and, asc, eq, gte, sql } from "drizzle-orm";
 import { onTenantTxCommit, withSavepoint, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
@@ -19,8 +21,10 @@ import {
 	communicationEvents,
 	communicationTasks,
 	denteWhatsappBotConfigs,
+	organizations,
 } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import { clinicTimeZone } from "../reports/managerReports/timezone.js";
 import { wsBroker } from "../websocketBroker.js";
 import {
 	normalizeWhatsappRecipient,
@@ -316,14 +320,29 @@ export async function processAppointmentConfirmation(
 		};
 	}
 
+	const { clinicName, resolvedTz } = await withTenantReadCtx(organizationId, async (tx) => {
+		const [orgRow] = await tx
+			.select({ name: organizations.name })
+			.from(organizations)
+			.where(eq(organizations.id, organizationId))
+			.limit(1);
+		const tz = resolveValidIanaTimeZone(
+			await clinicTimeZone(organizationId, tx),
+			DEFAULT_CLINIC_TIMEZONE,
+		);
+		return { clinicName: orgRow?.name?.trim() || "", resolvedTz: tz };
+	});
+
 	const dateStr = new Date(targetAppt.startsAt).toLocaleString("ru-RU", {
 		day: "numeric",
 		month: "long",
 		hour: "2-digit",
 		minute: "2-digit",
+		timeZone: resolvedTz,
 	});
 
-	const receiptText = `Спасибо, ${patient.fullName}! Ваша запись на ${dateStr} успешно подтверждена. Ждём вас в клинике ДЕНТЕ!`;
+	const clinicLocationPhrase = clinicName ? `в клинике «${clinicName}»` : "в нашей клинике";
+	const receiptText = `Спасибо, ${patient.fullName}! Ваша запись на ${dateStr} успешно подтверждена. Ждём вас ${clinicLocationPhrase}!`;
 
 	const eventId = await withTenantWriteCtx(organizationId, async (tx) => {
 		await tx
@@ -490,7 +509,16 @@ export async function processRecallBooking(
 	action: ParsedWebhookAction,
 	config: typeof denteWhatsappBotConfigs.$inferSelect | null,
 ) {
-	const receiptText = `Спасибо, ${patient.fullName}! Мы приняли вашу заявку на профилактический осмотр. Администратор клиники ДЕНТЕ свяжется с вами для согласования удобного времени.`;
+	const clinicName = await withTenantReadCtx(organizationId, async (tx) => {
+		const [orgRow] = await tx
+			.select({ name: organizations.name })
+			.from(organizations)
+			.where(eq(organizations.id, organizationId))
+			.limit(1);
+		return orgRow?.name?.trim() || "";
+	});
+	const adminLabel = clinicName ? `Администратор клиники «${clinicName}»` : "Администратор клиники";
+	const receiptText = `Спасибо, ${patient.fullName}! Мы приняли вашу заявку на профилактический осмотр. ${adminLabel} свяжется с вами для согласования удобного времени.`;
 
 	const eventId = await withTenantWriteCtx(organizationId, async (tx) => {
 		const recallId = action.recallId;
@@ -568,8 +596,7 @@ export async function processRecallSnooze(
 	action: ParsedWebhookAction,
 	config: typeof denteWhatsappBotConfigs.$inferSelect | null,
 ) {
-	const newDueDate = new Date();
-	newDueDate.setDate(newDueDate.getDate() + 30);
+	const newDueDate = new Date(Date.now() + 30 * 86_400_000);
 
 	const receiptText = `Хорошо, ${patient.fullName}! Мы отложили напоминание и свяжемся с вами через месяц. Желаем здоровья вашим зубам!`;
 

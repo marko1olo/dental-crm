@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, notInArray } from "drizzle-orm";
-import { kopecksToRubles, rublesToKopecks, sumKopecks } from "@dental/shared";
+import { kopecksToRubles, resolveValidIanaTimeZone, rublesToKopecks, sumKopecks } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import type { TenantDb } from "../../../../db/rls.js";
 import {
 	invoiceItems,
@@ -8,6 +9,7 @@ import {
 	patients,
 	treatmentPlanItemsNew,
 } from "../../../../db/schema.js";
+import { clinicTimeZone } from "../../../../services/reports/managerReports/timezone.js";
 import { formatInvoiceNumber } from "../../../invoiceRoutes/invoiceCalculationHelpers.js";
 import { calculateEffectivePlanDiscount } from "../treatmentPlanTotalsCalculator.js";
 import { chunkBatchRows } from "./treatmentPlanBatchUpdate.js";
@@ -52,6 +54,10 @@ export async function createInvoiceForApprovedPlan(
 ): Promise<CreatedInvoiceSummary> {
 	const { organizationId, patientId, planId, planName, planTotalPriceRub } = params;
 	const now = new Date();
+	const resolvedClinicTz = resolveValidIanaTimeZone(
+		await clinicTimeZone(organizationId, tx),
+		DEFAULT_CLINIC_TIMEZONE,
+	);
 
 	// [W13-BIZ-12] Исключаем voided/cancelled счета при проверке идемпотентности повторного утверждения плана
 	const [existingInvoice] = await tx
@@ -85,9 +91,10 @@ export async function createInvoiceForApprovedPlan(
 			.where(and(eq(patients.id, patientId), eq(patients.organizationId, organizationId)))
 			.limit(1);
 
-		const issuedYear = existingInvoice.issuedAt
-			? new Date(existingInvoice.issuedAt).getFullYear()
-			: now.getFullYear();
+		const issuedYear = getClinicWallClockParts(
+			existingInvoice.issuedAt ? new Date(existingInvoice.issuedAt) : now,
+			resolvedClinicTz,
+		).year;
 		const deterministicReplayNumber = `СЧ-${issuedYear}-${existingInvoice.id.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
 
 		return {
@@ -135,7 +142,7 @@ export async function createInvoiceForApprovedPlan(
 	const patientName = patient?.fullName?.trim() || "";
 	const invoiceNumber =
 		formatInvoiceNumber("invoice", patientId) ||
-		`СЧ-${now.getFullYear()}-${invoiceId.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
+		`СЧ-${getClinicWallClockParts(now, resolvedClinicTz).year}-${invoiceId.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
 
 	let totalAmountKopecks = 0;
 	const returnedItems: CreatedInvoiceSummary["items"] = [];

@@ -10,6 +10,7 @@ import type { DbTransaction, ReceiveBatchInput } from "./types.js";
 import { validateAndNormalizeBatch } from "./batchValidationAndLabeling.js";
 import { resolveDeficitOnReceipt } from "./softOverdraftHandler.js";
 import { buildReceiptTransaction, flushInventoryTransactions } from "./auditLogging.js";
+import { clinicTimeZone } from "../../reports/managerReports/timezone.js";
 
 export async function receiveBatch(
 	tx: DbTransaction,
@@ -29,11 +30,13 @@ export async function receiveBatch(
 		throw new Error("Количество приходуемой партии должно быть положительным числом.");
 	}
 
+	const tz = await clinicTimeZone(organizationId, tx);
 	const batchMeta = validateAndNormalizeBatch({
 		rawBatchNumber: input.batchNumber,
 		rawExpirationDate: input.expirationDate,
 		rawManufactureDate: input.manufactureDate ?? null,
 		rawBarcode: input.barcode ?? null,
+		timeZone: tz,
 	});
 
 	const [inv] = await tx

@@ -3,6 +3,8 @@
  * Валидация серийных партий, кодов маркировки и штрихкодов (Мандат 8b).
  */
 
+import { resolveValidIanaTimeZone } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import { getDefaultExpirationDate, normalizeDateToIso } from "../fefo/dateUtils.js";
 
 export interface BatchIdentification {
@@ -22,6 +24,8 @@ export function validateAndNormalizeBatch(input: {
 	readonly rawExpirationDate?: string | null;
 	readonly rawManufactureDate?: string | null;
 	readonly rawBarcode?: string | null;
+	readonly timeZone?: string | null;
+	readonly now?: Date;
 }): BatchIdentification {
 	const trimmedBarcode = input.rawBarcode?.trim() || null;
 
@@ -40,12 +44,15 @@ export function validateAndNormalizeBatch(input: {
 		}
 	}
 
+	const now = input.now ?? new Date();
+	const resolvedTz = resolveValidIanaTimeZone(input.timeZone, DEFAULT_CLINIC_TIMEZONE);
+	const wallYear = getClinicWallClockParts(now, resolvedTz).year;
 	const batchNumber =
 		inferredBatch ||
-		`LOT-${new Date().getFullYear()}-${Date.now().toString().slice(-4)}`;
+		`LOT-${wallYear}-${now.getTime().toString().slice(-4)}`;
 
 	const expirationDate =
-		normalizeDateToIso(input.rawExpirationDate) || getDefaultExpirationDate();
+		normalizeDateToIso(input.rawExpirationDate) || getDefaultExpirationDate(3, resolvedTz);
 	const manufactureDate = normalizeDateToIso(input.rawManufactureDate);
 
 	return {

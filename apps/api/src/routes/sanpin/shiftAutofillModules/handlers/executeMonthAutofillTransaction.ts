@@ -16,6 +16,7 @@ import {
 } from "../shiftAutofillCalculators.js";
 import type { DatabaseTransaction, MonthAutofillParams } from "./executeShiftAutofillTransaction.js";
 import { chunkBatchRows } from "../../../../routes/treatmentPlan/handlers/mutations/treatmentPlanBatchUpdate.js";
+import { clinicTimeZone } from "../../../../services/reports/managerReports/timezone.js";
 
 export async function executeMonthAutofillTransaction(
 	tx: DatabaseTransaction,
@@ -27,9 +28,11 @@ export async function executeMonthAutofillTransaction(
 	monthLabelRu: string;
 }> {
 	const { organizationId, body, operatorId } = params;
+	const tz = await clinicTimeZone(organizationId, tx);
 	const { workingDates, monthLabelRu } = calculateMonthWorkingDates(
 		body.year,
 		body.month,
+		tz,
 	);
 
 	let activeEquips = await tx

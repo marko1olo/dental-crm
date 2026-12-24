@@ -12,7 +12,9 @@ import {
 	patientImplantInstallations,
 	warrantyCertificates,
 } from "../../db/schema.js";
-import { isValidUuid, LAB_WORK_TYPE_LABELS_RU } from "@dental/shared";
+import { isValidUuid, LAB_WORK_TYPE_LABELS_RU, resolveValidIanaTimeZone } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
+import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 
 const LAB_WORK_TYPE_LABEL_MAP = new Map<string, string>(
 	Object.entries(LAB_WORK_TYPE_LABELS_RU),
@@ -78,7 +80,7 @@ async function resolvePublicCertificate(certNum: string): Promise<PublicCertific
 		if (inst) {
 			const canonicalPassportId = `IMP-PASSPORT-${inst.toothNumberFdi}-${inst.id.slice(0, 8).toUpperCase()}`;
 			const expDate = new Date(inst.installedAt.getTime());
-			expDate.setFullYear(expDate.getFullYear() + 10);
+			expDate.setUTCFullYear(expDate.getUTCFullYear() + 10);
 			const recallDate = new Date(inst.installedAt.getTime() + 180 * 24 * 60 * 60 * 1000);
 			const integritySha256 = createHash("sha256")
 				.update(
@@ -143,8 +145,16 @@ async function resolvePublicCertificate(certNum: string): Promise<PublicCertific
 				.from(labItems)
 				.where(and(eq(labItems.labOrderId, order.id), eq(labItems.organizationId, order.organizationId)));
 
+			const now = new Date();
+			const resolvedTz = resolveValidIanaTimeZone(
+				await clinicTimeZone(order.organizationId, tx),
+				DEFAULT_CLINIC_TIMEZONE,
+			);
 			const baseDate = order.completedAt ?? order.createdAt;
-			const baseYear = baseDate ? new Date(baseDate).getFullYear() : new Date().getFullYear();
+			const baseYear = getClinicWallClockParts(
+				baseDate ? new Date(baseDate) : now,
+				resolvedTz,
+			).year;
 			const formattedOrderNum = order.orderNumber && (order.orderNumber.startsWith("ЛАБ-") || order.orderNumber.startsWith("ЗТЛ-") || order.orderNumber.startsWith("ЛО-"))
 				? order.orderNumber
 				: (order.orderNumber ? `ЛО-${baseYear}-${order.orderNumber}` : `ЗТЛ-${baseYear}-${order.id.slice(0, 6).toUpperCase()}`);
@@ -188,9 +198,8 @@ async function resolvePublicCertificate(certNum: string): Promise<PublicCertific
 						},
 					];
 
-			const now = new Date();
 			const expDate = new Date(now.getTime());
-			expDate.setFullYear(expDate.getFullYear() + 2);
+			expDate.setUTCFullYear(expDate.getUTCFullYear() + 2);
 			const recallDate = new Date(now.getTime() + 180 * 24 * 60 * 60 * 1000);
 
 			const integritySha256 = createHash("sha256")
@@ -341,8 +350,8 @@ export function registerReadCertificateRoutes(app: FastifyInstance) {
 				certificate: {
 					certificateNumber: cert.certificateNumber,
 					status: cert.status,
-					clinicName: clinicOrg?.name || "Стоматологическая клиника ДЕНТЕ",
-					clinicLegalName: clinicOrg?.name || "ООО «Стоматологическая клиника ДЕНТЕ»",
+					clinicName: clinicOrg?.name?.trim() || "",
+					clinicLegalName: clinicOrg?.name?.trim() || "",
 					clinicPhone: clinicRow?.phone || "",
 					clinicAddress: clinicOrg?.legalAddress || "",
 					clinicWebsite: clinicOrg?.website || "",
@@ -401,8 +410,8 @@ export function registerReadCertificateRoutes(app: FastifyInstance) {
 				certificate: {
 					certificateNumber: cert.certificateNumber,
 					status: cert.status,
-					clinicName: clinicOrg?.name || "Стоматологическая клиника ДЕНТЕ",
-					clinicLegalName: clinicOrg?.name || "ООО «Стоматологическая клиника ДЕНТЕ»",
+					clinicName: clinicOrg?.name?.trim() || "",
+					clinicLegalName: clinicOrg?.name?.trim() || "",
 					clinicPhone: clinicRow?.phone || "",
 					clinicAddress: clinicOrg?.legalAddress || "",
 					clinicWebsite: clinicOrg?.website || "",

@@ -13,6 +13,10 @@ import {
 	resolveValidIanaTimeZone,
 	todayDateKeyInTimeZone,
 } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicWallClockParts,
+} from "@dental/shared/time/clinicTime";
 import { and, eq } from "drizzle-orm";
 import type { TenantDb } from "../../../db/client.js";
 import { withSavepoint, withTenantWriteCtx } from "../../../db/rls.js";
@@ -192,9 +196,19 @@ export async function recordSanpinRadiationDose(
 			.limit(1);
 		const clinicLegalName = orgRow?.name?.trim() || "";
 
-		const reportingYear = metadata.studyDate
-			? Number.parseInt(metadata.studyDate.slice(0, 4), 10) || new Date().getFullYear()
-			: new Date().getFullYear();
+		const now = new Date();
+		const resolvedClinicTz = resolveValidIanaTimeZone(
+			await clinicTimeZone(organizationId, tx),
+			DEFAULT_CLINIC_TIMEZONE,
+		);
+		const currentClinicYear = getClinicWallClockParts(now, resolvedClinicTz).year;
+		const parsedStudyYear = metadata.studyDate
+			? Number.parseInt(metadata.studyDate.slice(0, 4), 10)
+			: Number.NaN;
+		const reportingYear =
+			Number.isFinite(parsedStudyYear) && parsedStudyYear > 1900
+				? parsedStudyYear
+				: currentClinicYear;
 
 		const adminProfile: Record<string, unknown> = isPlainRecord(patient.administrativeProfile)
 			? { ...patient.administrativeProfile }
@@ -235,12 +249,9 @@ export async function recordSanpinRadiationDose(
 		const effectiveDoseMsv = metadata.estimatedEffectiveDoseMsv ?? 0.055;
 		const effectiveDoseMicrosieverts = Number((effectiveDoseMsv * 1000).toFixed(1));
 
-		const resolvedClinicTz = resolveValidIanaTimeZone(
-			await clinicTimeZone(organizationId, tx),
-		);
 		const newEntry: RadiationExposureEntry = {
 			id: crypto.randomUUID(),
-			studyDate: metadata.studyDate ?? todayDateKeyInTimeZone(resolvedClinicTz),
+			studyDate: metadata.studyDate ?? todayDateKeyInTimeZone(resolvedClinicTz, now),
 			studyType,
 			anatomicalArea,
 			apparatusModel: metadata.manufacturerModelName || metadata.manufacturer || "Vatech / Picasso",
@@ -401,10 +412,13 @@ export async function recordStudySanpinDose(
 
 	const resolvedClinicTz = resolveValidIanaTimeZone(
 		await clinicTimeZone(organizationId, executor),
+		DEFAULT_CLINIC_TIMEZONE,
 	);
 	const dateStr = study.capturedAt
 		? typeof study.capturedAt === "string"
-			? study.capturedAt.slice(0, 10)
+			? /^\d{4}-\d{2}-\d{2}$/.test(study.capturedAt.trim())
+				? study.capturedAt.trim()
+				: formatDateKeyInTimeZone(study.capturedAt, resolvedClinicTz)
 			: formatDateKeyInTimeZone(study.capturedAt, resolvedClinicTz)
 		: todayDateKeyInTimeZone(resolvedClinicTz);
 

@@ -7,6 +7,7 @@
 
 import { onTenantTxCommit } from "../../../../db/rls.js";
 import { sterilizationLogs } from "../../../../db/schema.js";
+import { clinicTimeZone } from "../../../../services/reports/managerReports/timezone.js";
 import { wsBroker } from "../../../../services/websocketBroker.js";
 import { extractIdempotencyKey, isValidUuid } from "../../../../utils/httpIdempotency.js";
 import type { SanpinStreamContext } from "../../sanpinHandlerContext.js";
@@ -64,10 +65,12 @@ export async function handleCreateSterilizationLog({
 	const status = evaluation.status;
 
 	const expiresAt = computeSterilizationExpiration(data.packagingType, now, status);
-	const generatedBarcode =
-		typeof rawBody.barcode === "string" && rawBody.barcode.trim().length > 0
-			? rawBody.barcode.trim()
-			: generateSterilizationBarcode(data.cycleNumber, now);
+	const explicitBarcode =
+		typeof rawBody.barcode === "string" ? rawBody.barcode.trim() : "";
+	const tz = explicitBarcode ? null : await clinicTimeZone(organizationId, tx);
+	const generatedBarcode = explicitBarcode
+		? explicitBarcode
+		: generateSterilizationBarcode(data.cycleNumber, now, tz);
 
 	const rawNotes = typeof rawBody.notes === "string" ? rawBody.notes.trim() : "";
 	const combinedItemsDesc = rawNotes ? `${data.itemsDescription} | ${rawNotes}` : data.itemsDescription;

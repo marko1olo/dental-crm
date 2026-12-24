@@ -46,7 +46,7 @@ export function buildCanonicalShiftWasteRecords(
 		classBSharpsWeightKg = "0.450",
 		carpulesCount = 8,
 		needlesCount = 8,
-		disposalCompany = "ООО «ЭкоМедСервис»",
+		disposalCompany = "",
 	} = params;
 
 	const actSuffix = dateStr.replace(/-/g, "");

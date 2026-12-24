@@ -15,6 +15,7 @@ import {
 	resolveValidIanaTimeZone,
 	sanitizeClinicalAiOutput,
 } from "@dental/shared";
+import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { getToolDescriptionRu, normalizeToolName } from "../dentalTools.js";
 import { redactPreviewPii } from "./resilience/index.js";
@@ -165,21 +166,12 @@ function formatSlotShortRu(iso: string, tz: string): { readonly chip: string; re
 			...(ymdMatch?.[1] ? { ymd: ymdMatch[1] } : {}),
 		};
 	}
-	const parts = new Intl.DateTimeFormat("ru-RU", {
-		timeZone: tz,
-		year: "numeric",
-		month: "2-digit",
-		day: "2-digit",
-		hour: "2-digit",
-		minute: "2-digit",
-		hour12: false,
-	}).formatToParts(parsed);
-	const map = new Map(parts.map((p) => [p.type, p.value]));
-	const dd = map.get("day") ?? "01";
-	const mm = map.get("month") ?? "01";
-	const yyyy = map.get("year") ?? "2026";
-	const hh = map.get("hour") ?? "00";
-	const min = map.get("minute") ?? "00";
+	const wall = getClinicWallClockParts(parsed, tz);
+	const dd = String(wall.day).padStart(2, "0");
+	const mm = String(wall.month).padStart(2, "0");
+	const yyyy = String(wall.year).padStart(4, "0");
+	const hh = String(wall.hour).padStart(2, "0");
+	const min = String(wall.minute).padStart(2, "0");
 	return {
 		chip: `${dd}.${mm} ${hh}:${min}`,
 		ymd: `${yyyy}-${mm}-${dd}`,

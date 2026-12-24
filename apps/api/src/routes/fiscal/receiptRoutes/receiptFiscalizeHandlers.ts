@@ -32,6 +32,7 @@ import {
 } from "./receiptKktSender.js";
 import { LanKktDriverService } from "../../../services/hardware/index.js";
 import { isTrainingSandboxRecordInTx } from "../../../services/finance/trainingSandboxIsolation.js";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 
 // Re-export ledger function for backward compatibility
 export { applyCashBoxFiscalReceipt } from "./receiptCashBoxLedger.js";
@@ -65,7 +66,6 @@ export async function handleFiscalReceipt(
 	// ─────────────────────────────────────────────────────────────────────────
 	if (data.totalKopecks === 0) {
 		const now = new Date();
-		const { actNumber, compiled, payloadToStore } = buildWarrantyZeroActPayload(data, now);
 
 		return await withTenantWriteCtx(orgId, async (tx) => {
 			if (await isTrainingSandboxRecordInTx(tx, orgId, { patientId: data.patientId, visitId: data.visitId })) {
@@ -74,6 +74,8 @@ export async function handleFiscalReceipt(
 					message: "Учебные приёмы и пациенты песочницы не подлежат фискализации на ККТ.",
 				});
 			}
+			const tz = await clinicTimeZone(orgId, tx);
+			const { actNumber, compiled, payloadToStore } = buildWarrantyZeroActPayload(data, now, tz);
 			if (data.clientMutationId && data.clientMutationId.trim().length > 0) {
 				const mutationId = data.clientMutationId.trim();
 				await tx.execute(

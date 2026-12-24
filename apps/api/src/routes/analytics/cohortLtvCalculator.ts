@@ -1,5 +1,6 @@
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
-import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { kopecksToRubles, resolveValidIanaTimeZone, rublesToKopecks, wallClockToUtcInTimeZone } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
 	paymentSignedExactFlowKopecksSql,
@@ -34,14 +35,17 @@ export async function calculateCohortLtv(
 	now: Date = new Date(),
 	executor?: TenantDb,
 ): Promise<CohortCalculationResult> {
-	const ltvStartDate = new Date(now);
-	ltvStartDate.setMonth(ltvStartDate.getMonth() - 12);
-
 	const runInTx = async (tx: TenantDb) => {
-		const cohortZone = await postgresKnowsTimeZone(
-			await clinicTimeZone(orgId, tx),
-			tx,
-		);
+		const rawClinicTz = await clinicTimeZone(orgId, tx);
+		const resolvedClinicTz = resolveValidIanaTimeZone(rawClinicTz, DEFAULT_CLINIC_TIMEZONE);
+		const wallNow = getClinicWallClockParts(now, resolvedClinicTz);
+		const ltvStartAnchor = new Date(Date.UTC(wallNow.year, wallNow.month - 1 - 12, wallNow.day));
+		const ltvStartYmd = `${String(ltvStartAnchor.getUTCFullYear()).padStart(4, "0")}-${String(ltvStartAnchor.getUTCMonth() + 1).padStart(2, "0")}-${String(ltvStartAnchor.getUTCDate()).padStart(2, "0")}`;
+		const ltvStartDate =
+			wallClockToUtcInTimeZone(ltvStartYmd, 0, 0, resolvedClinicTz) ??
+			new Date(now.getTime() - 365 * 86_400_000);
+
+		const cohortZone = await postgresKnowsTimeZone(rawClinicTz, tx);
 		const cohortMonthBucket = sql`date_trunc('month', ${inClinicZone(patients.createdAt, cohortZone)})`;
 		const monthOffsetExpr = sql<number>`greatest(0, (date_part('year', age(coalesce(${payments.paidAt}, ${payments.createdAt}), ${patients.createdAt})) * 12 + date_part('month', age(coalesce(${payments.paidAt}, ${payments.createdAt}), ${patients.createdAt})))::int)`;
 
@@ -88,10 +92,10 @@ export async function calculateCohortLtv(
 			)
 			.groupBy(cohortMonthBucket, monthOffsetExpr);
 
-		return { cohortZone, cohortPatientsRaw, cohortPaymentsRaw };
+		return { cohortZone, resolvedClinicTz, wallNow, cohortPatientsRaw, cohortPaymentsRaw };
 	};
 
-	const { cohortZone, cohortPatientsRaw, cohortPaymentsRaw } = executor
+	const { cohortZone, wallNow, cohortPatientsRaw, cohortPaymentsRaw } = executor
 		? await runInTx(executor)
 		: await withTenantReadCtx(orgId, runInTx);
 
@@ -113,17 +117,17 @@ export async function calculateCohortLtv(
 			const key = cohortRow.cohortMonth;
 			const patientCount = Math.max(1, Number(cohortRow.patientCount || 1));
 			const [yearStr, monthStr] = key.split("-");
-			const yearNum = yearStr ? parseInt(yearStr, 10) : now.getFullYear();
+			const yearNum = yearStr ? parseInt(yearStr, 10) : wallNow.year;
 			const monthIdx = monthStr ? parseInt(monthStr, 10) - 1 : 0;
 			const label: string =
 				monthIdx >= 0 && monthIdx < RU_MONTHS.length
 					? (RU_MONTHS[monthIdx] ?? key)
 					: key;
 
-			// Честный возраст когорты в месяцах
+			// Честный возраст когорты в месяцах (в часовом поясе клиники)
 			const cohortAgeMonths = Math.max(
 				1,
-				(now.getFullYear() - yearNum) * 12 + (now.getMonth() - monthIdx) + 1,
+				(wallNow.year - yearNum) * 12 + (wallNow.month - 1 - monthIdx) + 1,
 			);
 			const maxMaturedMonth = Math.min(12, cohortAgeMonths);
 

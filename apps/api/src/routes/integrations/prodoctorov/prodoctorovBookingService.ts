@@ -4,6 +4,8 @@
  * Использует канонический транзакционный шлюз executeBookingTransaction с каскадной блокировкой ресурсов.
  */
 
+import { resolveValidIanaTimeZone } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz } from "@dental/shared/time/clinicTime";
 import { and, eq, ilike, ne, or, sql } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import { onTenantTxCommit, withSavepoint, type TenantDb } from "../../../db/rls.js";
@@ -17,6 +19,7 @@ import {
 } from "../../../db/schema.js";
 import { safeLogError } from "../../../observability/logger.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { executeBookingTransaction } from "../../publicBooking/bookingMutationService.js";
 import {
 	isWebhookDeliveryProcessed,
@@ -532,6 +535,11 @@ export async function processProdoctorovBookingWebhook(
 	try {
 		await withSavepoint(tx, async (spTx) => {
 			const now = new Date();
+			const resolvedTz = resolveValidIanaTimeZone(
+				await clinicTimeZone(organizationId, spTx),
+				DEFAULT_CLINIC_TIMEZONE,
+			);
+			const formattedStartsAt = formatInClinicTz(candidateStarts, resolvedTz, "DD.MM.YYYY HH:mm");
 			const [createdLead] = await spTx
 				.insert(crmLeads)
 				.values({
@@ -541,7 +549,7 @@ export async function processProdoctorovBookingWebhook(
 					phone: patientPhone,
 					source: "prodoctorov",
 					status: "consult_booked",
-					notes: `Запись через ПроДокторов / МедФлекс. Приём: ${candidateStarts.toLocaleString("ru-RU")}. ${reason}`,
+					notes: `Запись через ПроДокторов / МедФлекс. Приём: ${formattedStartsAt}. ${reason}`,
 					assignedDoctorId: resolvedDoctorId,
 					priority: "high",
 					stageEnteredAt: now,

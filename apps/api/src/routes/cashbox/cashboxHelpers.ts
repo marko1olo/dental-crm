@@ -4,7 +4,8 @@
  * Precision financial calculations, shift number generation, and Mandate 8e/8n Solo Doctor resolution.
  */
 
-import { kopecksToRub, rubToKopecks } from "@dental/shared";
+import { kopecksToRub, resolveValidIanaTimeZone, rubToKopecks } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { asc, eq } from "drizzle-orm";
 import type { TenantDb } from "../../db/rls.js";
 import { users } from "../../db/schema.js";
@@ -45,14 +46,14 @@ export function formatZReportNumber(
 	customNumber: string | undefined | null,
 	shiftNumber: number,
 	now: Date = new Date(),
+	timeZone?: string | null,
 ): string {
 	if (customNumber && customNumber.trim().length > 0) {
 		return `${customNumber.trim()}-${shiftNumber}`;
 	}
-	const year = now.getFullYear();
-	const month = String(now.getMonth() + 1).padStart(2, "0");
-	const day = String(now.getDate()).padStart(2, "0");
-	return `Z-${year}${month}${day}-${shiftNumber}`;
+	const resolvedTz = resolveValidIanaTimeZone(timeZone, DEFAULT_CLINIC_TIMEZONE);
+	const ymdCompact = getClinicTodayYmd(resolvedTz, now).replace(/-/g, "");
+	return `Z-${ymdCompact}-${shiftNumber}`;
 }
 
 /**

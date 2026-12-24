@@ -6,7 +6,8 @@
  */
 
 import { createHash } from "node:crypto";
-import { escapeHtml, type PatientAdministrativeProfile } from "@dental/shared";
+import { escapeHtml, resolveValidIanaTimeZone, type PatientAdministrativeProfile } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz } from "@dental/shared/time/clinicTime";
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
@@ -331,6 +332,7 @@ export async function handleKioskCheckinRequest(
 					clientIp,
 					request.headers["user-agent"] || "kiosk_tablet",
 					isCheckinCodeVerified,
+					clinicTimeZone,
 				);
 			}
 
@@ -439,9 +441,12 @@ async function persistKioskConsentsTx(
 	clientIp: string,
 	userAgent: string,
 	isOtpVerified: boolean,
+	clinicTimeZone?: string | null,
 ) {
 	const nowConsent = new Date();
 	const nowConsentIso = nowConsent.toISOString();
+	const resolvedTz = resolveValidIanaTimeZone(clinicTimeZone, DEFAULT_CLINIC_TIMEZONE);
+	const formattedConsentTime = formatInClinicTz(nowConsent, resolvedTz, "DD.MM.YYYY HH:mm");
 	const safeClientIp = escapeHtml(clientIp);
 	const signatureMethod = isOtpVerified ? "kiosk_sms_otp_pep" : "kiosk_phone_ack";
 	const signatureHeadline = isOtpVerified
@@ -454,7 +459,7 @@ async function persistKioskConsentsTx(
 			.update(`${targetPatient.id}:${consentKind}:${nowConsentIso}:${clientIp}:${signatureMethod}`)
 			.digest("hex");
 
-		const signatureSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 80" width="320" height="80"><rect width="100%" height="100%" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="4,4" rx="8"/><text x="160" y="30" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="bold" fill="#15803d">${signatureHeadline}</text><text x="160" y="48" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#166534">Терминал саморегистрации • IP: ${safeClientIp}</text><text x="160" y="65" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#64748b">${escapeHtml(nowConsent.toLocaleString("ru-RU"))}</text></svg>`;
+		const signatureSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 80" width="320" height="80"><rect width="100%" height="100%" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="4,4" rx="8"/><text x="160" y="30" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="bold" fill="#15803d">${signatureHeadline}</text><text x="160" y="48" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#166534">Терминал саморегистрации • IP: ${safeClientIp}</text><text x="160" y="65" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#64748b">${escapeHtml(formattedConsentTime)}</text></svg>`;
 
 		// Физическая генерация документа в таблице generated_documents
 		const [createdDoc] = await tx

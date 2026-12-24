@@ -1,9 +1,11 @@
 import {
+	resolveValidIanaTimeZone,
 	type DentalMaterialKind,
 	type DentalRestorationType,
 	type DentalSpecialty,
 	type ServiceCategory,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 
 export type KeywordRule<T extends string> = {
 	value: T;
@@ -107,7 +109,11 @@ export type PriceCandidate = PriceSpan & {
  */
 export type PricelistCalendar = { currentYear: number };
 
-/** Единственное место разбора прайса, где читаются часы машины. */
-export function calendarFromClock(): PricelistCalendar {
-	return { currentYear: new Date().getFullYear() };
+/** Единственное место разбора прайса, где читается календарный год (строго в поясе клиники). */
+export function calendarFromClock(
+	timeZone?: string | null,
+	now: Date = new Date(),
+): PricelistCalendar {
+	const resolvedTz = resolveValidIanaTimeZone(timeZone, DEFAULT_CLINIC_TIMEZONE);
+	return { currentYear: getClinicWallClockParts(now, resolvedTz).year };
 }

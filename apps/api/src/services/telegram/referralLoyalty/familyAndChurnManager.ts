@@ -5,7 +5,8 @@
  * and Smart Churn Resuscitation (Retention Radar 6+ months recall).
  */
 
-import { kopecksToRubles } from "@dental/shared";
+import { kopecksToRubles, resolveValidIanaTimeZone, wallClockToUtcInTimeZone } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import { and, eq, sql } from "drizzle-orm";
 import type { TenantDb } from "../../../db/client.js";
 import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
@@ -18,6 +19,7 @@ import {
 	users,
 	visits,
 } from "../../../db/schema.js";
+import { clinicTimeZone } from "../../reports/managerReports/timezone.js";
 import { wsBroker } from "../../websocketBroker.js";
 import type {
 	ChurnCandidateItem,
@@ -209,9 +211,20 @@ export async function findChurnCandidates(
 		const minMonths = options.minMonths ?? 6;
 		const limit = options.limit ?? 50;
 
-		// Дата отсечки: ровно minMonths месяцев назад
-		const cutoffDate = new Date();
-		cutoffDate.setMonth(cutoffDate.getMonth() - minMonths);
+		// Дата отсечки: ровно minMonths месяцев назад в часовом поясе клиники
+		const now = new Date();
+		const resolvedTz = resolveValidIanaTimeZone(
+			await clinicTimeZone(organizationId, tx),
+			DEFAULT_CLINIC_TIMEZONE,
+		);
+		const wallNow = getClinicWallClockParts(now, resolvedTz);
+		const shiftedAnchor = new Date(
+			Date.UTC(wallNow.year, wallNow.month - 1 - minMonths, wallNow.day),
+		);
+		const shiftedYmd = `${String(shiftedAnchor.getUTCFullYear()).padStart(4, "0")}-${String(shiftedAnchor.getUTCMonth() + 1).padStart(2, "0")}-${String(shiftedAnchor.getUTCDate()).padStart(2, "0")}`;
+		const cutoffDate =
+			wallClockToUtcInTimeZone(shiftedYmd, wallNow.hour, wallNow.minute, resolvedTz) ??
+			new Date(now.getTime() - minMonths * 30 * 86_400_000);
 
 		// Находим пациентов, у которых был завершенный визит до cutoffDate и нет будущих записей
 		const candidates = await tx

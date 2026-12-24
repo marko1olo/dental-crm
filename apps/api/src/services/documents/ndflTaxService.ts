@@ -42,6 +42,7 @@ import {
 	validateRussianOgrn,
 	validateRussianSnils,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getPaymentsByPatientIdInDb } from "../../db/billingQuery.js";
@@ -222,7 +223,12 @@ export class NdflTaxService {
 			);
 		}
 
-		const currentYear = new Date().getFullYear();
+		const rawClinicTimeZone = await clinicTimeZone(organizationId, tx);
+		const resolvedClinicTimeZone = resolveValidIanaTimeZone(
+			rawClinicTimeZone,
+			DEFAULT_CLINIC_TIMEZONE,
+		);
+		const currentYear = getClinicWallClockParts(new Date(), resolvedClinicTimeZone).year;
 		const targetYear = options.taxYear || currentYear;
 
 		let start: Date;
@@ -276,7 +282,6 @@ export class NdflTaxService {
 		// 2. Получение оплат, выданных документов пациента и таблицы country_fiscal_codes (W17/W09)
 		const allPayments = await getPaymentsByPatientIdInDb(organizationId, patientId, tx);
 		const patientDocuments = await getDocumentsByPatientId(organizationId, patientId, tx);
-		const rawClinicTimeZone = await clinicTimeZone(organizationId, tx);
 		const ruFiscalCodeRows = tx
 			? await tx
 					.select({
@@ -316,7 +321,6 @@ export class NdflTaxService {
 				targetYear,
 			).code;
 		};
-		const resolvedClinicTimeZone = resolveValidIanaTimeZone(rawClinicTimeZone);
 
 		const periodPayments = allPayments.filter((p) => {
 			if (p.status !== "paid" && p.status !== "refunded") return false;

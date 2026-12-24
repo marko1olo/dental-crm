@@ -26,6 +26,7 @@ import {
 	payments,
 } from "../../../db/schema.js";
 import { Fiscal54FzService } from "../../../services/billing/fiscal54fzService.js";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import {
 	buildZReportDataPayload,
 	formatZReportNumber,
@@ -438,6 +439,7 @@ export function generateShiftFiscalMetadata(params: {
 	closedAt: Date;
 	isKktConnected?: boolean | undefined;
 	kktReportData?: CloseShiftRequestBody["kktReportData"];
+	timeZone?: string | null | undefined;
 }): ShiftFiscalMetadataResult {
 	const isDemo = isDemoOrganizationId(params.orgId);
 	if (isDemo) {
@@ -454,6 +456,7 @@ export function generateShiftFiscalMetadata(params: {
 			fiscalDocNumber,
 			fiscalSign,
 			operationType: 1, // Приход / Итог смены
+			timeZone: params.timeZone,
 		});
 
 		return {
@@ -477,6 +480,7 @@ export function generateShiftFiscalMetadata(params: {
 			fiscalDocNumber,
 			fiscalSign,
 			operationType: 1,
+			timeZone: params.timeZone,
 		}) : null);
 
 		return {
@@ -564,6 +568,7 @@ export async function reconcileSingleShift(
 		receivedCashKopecks: rubToKopecks(countedCashRub),
 	});
 
+	const tz = await clinicTimeZone(orgId, tx);
 	const fiscalMeta = generateShiftFiscalMetadata({
 		orgId,
 		shiftNumber: shift.shiftNumber,
@@ -571,12 +576,14 @@ export async function reconcileSingleShift(
 		closedAt: now,
 		isKktConnected: input.isKktConnected,
 		kktReportData: input.kktReportData,
+		timeZone: tz,
 	});
 
 	const zReportNumber = formatZReportNumber(
 		input.zReportNumber,
 		shift.shiftNumber,
 		now,
+		tz,
 	);
 
 	const finalBalanceRub = boxBalanceRubSafe;

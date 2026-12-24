@@ -1,3 +1,6 @@
+import { resolveValidIanaTimeZone } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
+
 // ─────────────────────────────────────────────────────────────────────────────
 // PROCEDURAL & NOMENCLATURE TECHNICAL MATCHING (LAYER 1)
 // ─────────────────────────────────────────────────────────────────────────────
@@ -117,14 +120,40 @@ export function isAnesthesiaIndicatedAppointment(
 export function calculateAge(
 	birthDateStr?: string | null,
 	refDate?: Date,
+	timeZone?: string | null,
 ): number | null {
 	if (!birthDateStr) return null;
-	const bDate = new Date(birthDateStr);
-	if (Number.isNaN(bDate.getTime())) return null;
-	const ref = refDate ?? new Date();
-	let age = ref.getFullYear() - bDate.getFullYear();
-	const m = ref.getMonth() - bDate.getMonth();
-	if (m < 0 || (m === 0 && ref.getDate() < bDate.getDate())) {
+	const trimmed = birthDateStr.trim();
+	const resolvedTz = resolveValidIanaTimeZone(timeZone, DEFAULT_CLINIC_TIMEZONE);
+	let birthYear: number;
+	let birthMonth: number;
+	let birthDay: number;
+	const ymdMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+	if (ymdMatch) {
+		birthYear = Number(ymdMatch[1]);
+		birthMonth = Number(ymdMatch[2]);
+		birthDay = Number(ymdMatch[3]);
+		const check = new Date(Date.UTC(birthYear, birthMonth - 1, birthDay));
+		if (
+			Number.isNaN(check.getTime()) ||
+			check.getUTCFullYear() !== birthYear ||
+			check.getUTCMonth() + 1 !== birthMonth ||
+			check.getUTCDate() !== birthDay
+		) {
+			return null;
+		}
+	} else {
+		const bDate = new Date(trimmed);
+		if (Number.isNaN(bDate.getTime())) return null;
+		const bParts = getClinicWallClockParts(bDate, resolvedTz);
+		birthYear = bParts.year;
+		birthMonth = bParts.month;
+		birthDay = bParts.day;
+	}
+	const refParts = getClinicWallClockParts(refDate ?? new Date(), resolvedTz);
+	let age = refParts.year - birthYear;
+	const m = refParts.month - birthMonth;
+	if (m < 0 || (m === 0 && refParts.day < birthDay)) {
 		age--;
 	}
 	return age >= 0 ? age : null;
