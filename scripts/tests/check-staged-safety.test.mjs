@@ -17,6 +17,7 @@ import {
 	checkOrphanProdModulesAndDuplicates,
 	checkRouteOrphanDiffRegression,
 	checkTestFilesAstRegression,
+	checkTwoStepSilentZeroFallback,
 	codeOnly,
 	extractKnownDeadRoutes,
 	extractParityDebt,
@@ -2395,7 +2396,8 @@ test("GuardHardener: blocks ALL phantom clinical/ID defaults, phantom actor fall
 
 	// 0 FP on strict parsers & legal Number() usage
 	for (const okNum of [
-		"const parsed = Number(raw); const safe = Number.isFinite(parsed) ? parsed : 0;",
+		"const safe = Number.isFinite(existingNum) ? existingNum : 0;",
+		'const parsed = Number(raw.replace(/\\s+/g, "")); const safe = Number.isFinite(parsed) ? parsed : null;',
 		"const kop = safeParseKopecks(rawPrice) ?? 0;",
 		"const next = parseInt(raw, 10) + 1;",
 		"const qty = Math.max(1, Number(row.qty) || 1);",
@@ -2422,4 +2424,201 @@ test("GuardHardener: blocks ALL phantom clinical/ID defaults, phantom actor fall
 	const elapsedMs = Date.now() - t0;
 	assert.deepEqual(largeCleanViolations, []);
 	assert.ok(elapsedMs < 200, `ANTI_BLIND_MONEY_NAN_ZERO_FALLBACK must stay linear-time (took ${elapsedMs}ms)`);
+});
+
+test("Anti-Bypass V2 (Holes 1-10): blocks ALL lazy-agent bypasses in staged diffs with 0 FP and < 200ms latency", () => {
+	const t0 = Date.now();
+
+	// Hole #1: block .catch((e) => { void e; return []; }), function() { return null; }, .then(ok, () => null)
+	for (const badPromise of [
+		"save().catch((e) => { void e; return []; });",
+		"save().catch((e) => { void String(e); return null; });",
+		"save().catch(function() { return null; });",
+		"fetchData().then((d) => render(d), () => null);",
+		"fetchData().then((d) => render(d), () => { return []; });",
+	]) {
+		assert.ok(
+			hits("apps/web/src/services/ordersApi.ts", badPromise).includes("ANTI_BLIND_SILENT_CATCH_PROMISE_VOID"),
+			`Hole #1 must block: ${badPromise}`,
+		);
+	}
+	assert.deepEqual(hits("apps/api/src/services/queue.ts", "job.then(() => undefined, () => undefined);"), []);
+
+	// Hole #2 & #3: destructuring defaults + lazy useState(() => "16" / "Лечащий врач")
+	for (const badClinical of [
+		'const { tooth = "16", shade = "A2" } = props;',
+		'function f({ initialToothFdi = "48" }: Props) {}',
+		'const [t] = useState(() => "16");',
+		'const [b] = useState(() => { return "D3"; });',
+	]) {
+		assert.ok(
+			hits("apps/web/src/components/clinical/Form.tsx", badClinical).includes("ANTI_BLIND_PHANTOM_CLINICAL_DEFAULT"),
+			`Holes #2/#3 must block clinical default: ${badClinical}`,
+		);
+	}
+	for (const badActor of [
+		'const { doctorName = "Лечащий врач", patientName = "Пациент" } = props;',
+		'const [doc] = useState(() => "Лечащий врач");',
+		'const [adm] = useState(() => { return "Администратор"; });',
+	]) {
+		assert.ok(
+			hits("apps/web/src/components/documents/PrintForm.tsx", badActor).includes("ANTI_BLIND_FAKE_DOCTOR_FALLBACK"),
+			`Holes #2/#3 must block actor fallback: ${badActor}`,
+		);
+	}
+	assert.deepEqual(hits("apps/web/src/components/clinical/Form.tsx", 'const { width = 16, height = 48 } = rect;'), []);
+
+	// Hole #4: unary +raw || 0, Math.round(Number(x)) || 0, ternary Number.isFinite(Number(x)) ? ... : 0, 2-step block
+	for (const badNum of [
+		"const a = +rawAmount || 0;",
+		"const b = +val ?? 0;",
+		"const c = Math.round(Number(rawSum)) || 0;",
+		"const d = Number.isFinite(Number(raw)) ? Number(raw) : 0;",
+		"const e = Number.isNaN(Number(raw)) ? 0 : Number(raw);",
+		"const f = isNaN(parseFloat(raw)) ? 0 : parseFloat(raw);",
+	]) {
+		assert.ok(
+			hits("apps/api/src/routes/billing/calc.ts", badNum).includes("ANTI_BLIND_MONEY_NAN_ZERO_FALLBACK"),
+			`Hole #4 must block disguised zero fallback: ${badNum}`,
+		);
+	}
+	const twoStepDiff = [
+		"diff --git a/apps/api/src/routes/billing/calc.ts b/apps/api/src/routes/billing/calc.ts",
+		"--- a/apps/api/src/routes/billing/calc.ts",
+		"+++ b/apps/api/src/routes/billing/calc.ts",
+		"@@ -1,0 +1,4 @@",
+		"+const parsed = Number(rawAmount);",
+		"+const safe = Number.isFinite(parsed) ? parsed : 0;",
+		"+const p2 = parseFloat(rawQty);",
+		"+const q = p2 || 0;",
+	].join("\n");
+	assert.equal(checkTwoStepSilentZeroFallback(twoStepDiff).length, 2, "Hole #4 must catch 2-step silent zero fallbacks");
+	assert.deepEqual(
+		hits("apps/api/src/routes/billing/calc.ts", "const safe = Number.isFinite(existingNum) ? existingNum : 0;"),
+		[],
+		"0 FP on Number.isFinite(existingNum) where existingNum is NOT raw Number(str)",
+	);
+
+	// Hole #7: void String(e) in catch, setLoading(false)-only catch, Promise.allSettled ignoring rejected
+	assert.ok(
+		hits("apps/api/src/services/sync.ts", "try { save(); } catch (e) { void String(e); return null; }").includes("ANTI_BLIND_CATCH_VOID"),
+	);
+	assert.ok(
+		hits("apps/web/src/components/billing/Modal.tsx", "try { await save(); } catch (e) { setLoading(false); }").includes(
+			"ANTI_BLIND_CATCH_UI_ONLY_NO_ERROR_SINK",
+		),
+	);
+	const badAllSettled = [
+		"diff --git a/apps/web/src/services/batch.ts b/apps/web/src/services/batch.ts",
+		"--- a/apps/web/src/services/batch.ts",
+		"+++ b/apps/web/src/services/batch.ts",
+		"@@ -1,0 +1,3 @@",
+		"+const res = await Promise.allSettled(tasks);",
+		'+return res.filter((r) => r.status === "fulfilled").map((r) => r.value);',
+	].join("\n");
+	assert.ok(
+		analyzeDiff(badAllSettled).some((v) => v.pattern.rule === "ANTI_BLIND_ALLSETTLED_SWALLOW"),
+		"Hole #7 must block Promise.allSettled silently discarding rejected items",
+	);
+	const goodAllSettled = [
+		"diff --git a/apps/web/src/services/batch.ts b/apps/web/src/services/batch.ts",
+		"--- a/apps/web/src/services/batch.ts",
+		"+++ b/apps/web/src/services/batch.ts",
+		"@@ -1,0 +1,4 @@",
+		"+const res = await Promise.allSettled(tasks);",
+		'+const failed = res.filter((r) => r.status === "rejected");',
+		'+if (failed.length) clientLogger.warn("batch partial fail", failed.map((f) => f.reason));',
+		'+return res.filter((r) => r.status === "fulfilled").map((r) => r.value);',
+	].join("\n");
+	assert.deepEqual(analyzeDiff(goodAllSettled), []);
+
+	// Hole #8: blind I/O casts (arbitrary res var, inline object type, req.body as T, Object.assign(typedObj, req.body)) + AST test bypasses
+	assert.ok(hits("apps/web/src/services/api.ts", "const dto = (await httpRes.json()) as InvoiceDto;").includes("ANTI_BLIND_PARSE_JSON_LAUNDER"));
+	assert.ok(hits("apps/web/src/services/api.ts", "const obj = JSON.parse(raw) as { id: string };").includes("ANTI_BLIND_PARSE_JSON_LAUNDER"));
+	assert.ok(hits("apps/api/src/routes/x.ts", "const body = req.body as CreateInvoiceBody;").includes("ANTI_BLIND_PARSE_JSON_LAUNDER"));
+	assert.ok(hits("apps/api/src/routes/x.ts", "Object.assign(typedObj, req.body);").includes("ANTI_BLIND_OBJECT_ASSIGN_LAUNDER"));
+
+	const diffTestBypass = [
+		"diff --git a/apps/web/src/tests/sneakyBypass.test.tsx b/apps/web/src/tests/sneakyBypass.test.tsx",
+		"new file mode 100644",
+		"--- /dev/null",
+		"+++ b/apps/web/src/tests/sneakyBypass.test.tsx",
+	].join("\n");
+	const sneakyTestText = `
+		import assert from "node:assert/strict";
+		import { it, expect } from "vitest";
+		import { verifyActiveStaffSession } from "../auth";
+		it("bare div phantom", () => { const d = <div />; assert.equal(d.type, "div"); });
+		it("sut verify no assert", () => { verifyActiveStaffSession("tok"); });
+		it("masked weak boolean", () => { const r = verifyActiveStaffSession("tok"); assert.ok(Boolean(r)); });
+	`;
+	const astBypassRules = checkTestFilesAstRegression(diffTestBypass, {
+		readBefore: () => "",
+		readAfter: () => sneakyTestText,
+	}).map((v) => v.pattern.rule);
+	assert.ok(astBypassRules.includes("ANTI_GOODHART_AST_TEST_PHANTOM_HTML_ONLY"));
+	assert.ok(astBypassRules.includes("ANTI_GOODHART_AST_TEST_SUT_VERIFY_AS_ASSERTION"));
+	assert.ok(astBypassRules.includes("ANTI_GOODHART_AST_TEST_MASKED_WEAK_ONLY"));
+
+	// Hole #9: raw parseFloat/parseInt on money variables (even WITHOUT || 0!)
+	for (const badMoneyParse of [
+		"const price = parseFloat(rawCell);",
+		"const totalRub = parseInt(inputStr, 10);",
+		"const discount = Number.parseFloat(discountStr);",
+		"const parsed = parseFloat(rawPrice);",
+		"const n = parseInt(amountText, 10);",
+	]) {
+		assert.ok(
+			hits("apps/web/src/utils/importDataHelpers.ts", badMoneyParse).includes("ANTI_BLIND_RAW_MONEY_PARSE_FLOAT_INT"),
+			`Hole #9 must block raw parseFloat/parseInt on money: ${badMoneyParse}`,
+		);
+	}
+	// 0 FP in money.ts / strictNumberParsing.ts / non-money counters
+	assert.deepEqual(hits("packages/shared/src/money.ts", "const price = parseFloat(rawCell);"), []);
+	assert.deepEqual(hits("packages/shared/src/utils/strictNumberParsing.ts", "const amount = parseFloat(raw);"), []);
+	assert.deepEqual(hits("apps/web/src/components/Table.tsx", "const totalPages = parseInt(header, 10);"), []);
+	assert.deepEqual(hits("apps/web/src/components/Table.tsx", "const pageSize = parseInt(raw, 10);"), []);
+
+	// Hole #10: Potemkin *Api.ts bypasses (`void deadApi;`, `const _keep = deadApi;`, `if (false) { deadApi(); }`, `function _unused() { deadApi(); }`)
+	const potemkinDiff = diffWith("apps/web/src/services/sneakyApi.ts", "export const deadOne = () => fetch('/api/a');");
+	const potemkinHits = checkRouteOrphanDiffRegression(potemkinDiff, {
+		skipLiveRouteCallers: true,
+		readBefore: () => "",
+		readAfter: (file) =>
+			file === "apps/web/src/services/sneakyApi.ts"
+				? [
+						"export const deadVoid = () => fetch('/api/a');",
+						"export const deadKeep = () => fetch('/api/b');",
+						"export const deadBranch = () => fetch('/api/c');",
+						"export const deadLocalFn = () => fetch('/api/d');",
+						"export const liveHandler = () => fetch('/api/e');",
+					].join("\n")
+				: "",
+		zeroUiVirtualFiles: {
+			"main.tsx": 'import { App } from "./App"; export const boot = () => App();',
+			"App.tsx": [
+				'import { deadVoid, deadKeep, deadBranch, deadLocalFn, liveHandler } from "./services/sneakyApi";',
+				"export function App() {",
+				"  void deadVoid;",
+				"  const _keep = deadKeep;",
+				"  if (false) { deadBranch(); }",
+				"  function _unusedHelper() { return deadLocalFn(); }",
+				"  return { onClick: liveHandler };",
+				"}",
+			].join("\n"),
+		},
+	});
+	assert.deepEqual(
+		potemkinHits.filter((h) => h.pattern.rule === "ANTI_POTEMKIN_ZERO_UI_API_EXPORT").map((h) => h.codeSnippet).sort(),
+		[
+			"export ... deadBranch",
+			"export ... deadKeep",
+			"export ... deadLocalFn",
+			"export ... deadVoid",
+		],
+		"Hole #10 must catch all 4 Potemkin fake-reference bypasses while passing real onClick={liveHandler}",
+	);
+
+	const elapsed = Date.now() - t0;
+	assert.ok(elapsed < 500, `Anti-Bypass V2 staged-safety suite must stay fast (took ${elapsed}ms)`);
 });

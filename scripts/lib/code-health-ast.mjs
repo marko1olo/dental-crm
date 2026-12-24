@@ -176,6 +176,7 @@ export const PRODUCTION_RULES = [
 	"empty-catch",
 	"documented-swallow",
 	"silent-catch",
+	"masked-silent-catch",
 	"swallowed-promise",
 	"console-noise",
 	"prod-imports-test-code",
@@ -200,9 +201,17 @@ function numericLiteralText(expr) {
 	return null;
 }
 
-function isSilentNumberCall(expr) {
+const MATH_WRAP_METHODS = new Set(["round", "floor", "ceil", "trunc", "abs"]);
+
+function isRawNumberCoercion(expr) {
 	const e = unwrap(expr);
-	if (!e || !ts.isCallExpression(e)) return false;
+	if (!e) return false;
+	if (ts.isPrefixUnaryExpression(e) && e.operator === ts.SyntaxKind.PlusToken) {
+		const op = unwrap(e.operand);
+		if (op && ts.isNumericLiteral(op)) return false;
+		return true;
+	}
+	if (!ts.isCallExpression(e)) return false;
 	const callee = unwrap(e.expression);
 	if (!callee) return false;
 	if (ts.isIdentifier(callee)) {
@@ -210,11 +219,50 @@ function isSilentNumberCall(expr) {
 	}
 	if (ts.isPropertyAccessExpression(callee)) {
 		const name = callee.name.text;
-		if (name !== "parseInt" && name !== "parseFloat" && name !== "Number") return false;
 		const root = rootIdentifier(callee.expression);
+		if (root === "Math" && MATH_WRAP_METHODS.has(name) && e.arguments.length === 1) {
+			return isRawNumberCoercion(e.arguments[0]);
+		}
+		if (name !== "parseInt" && name !== "parseFloat" && name !== "Number") return false;
 		return root === "Number" || root === "globalThis" || root === "window";
 	}
 	return false;
+}
+
+function isStrictCleanedNumberCoercion(expr, sf) {
+	const e = unwrap(expr);
+	if (!e) return false;
+	return /\.replace\s*\(/.test(e.getText(sf));
+}
+
+function unwrapLazyInitializer(expr) {
+	const e = unwrap(expr);
+	if (!e) return expr;
+	if (ts.isArrowFunction(e) || ts.isFunctionExpression(e)) {
+		if (!ts.isBlock(e.body)) return e.body;
+		const stmts = e.body.statements.filter((s) => !ts.isEmptyStatement(s));
+		if (stmts.length === 1 && ts.isReturnStatement(stmts[0]) && stmts[0].expression) {
+			return stmts[0].expression;
+		}
+	}
+	return expr;
+}
+
+function isZeroNumericLiteral(expr) {
+	return numericLiteralText(expr) === "0";
+}
+
+function extractFiniteOrNanArg(condExpr, sf) {
+	const cond = unwrap(condExpr);
+	if (!cond) return null;
+	const inner =
+		ts.isPrefixUnaryExpression(cond) && cond.operator === ts.SyntaxKind.ExclamationToken
+			? unwrap(cond.operand)
+			: cond;
+	if (!inner || !ts.isCallExpression(inner) || inner.arguments.length < 1) return null;
+	const calleeText = inner.expression.getText(sf);
+	if (!/^(?:Number\.)?(?:isFinite|isNaN)$/.test(calleeText)) return null;
+	return unwrap(inner.arguments[0]);
 }
 
 function isUseStateCall(node) {
@@ -350,17 +398,80 @@ function blockHasCall(block) {
 	return found;
 }
 
-function isSilentFallbackBody(body) {
-	if (ts.isBlock(body)) return body.statements.length === 0;
-	const e = unwrap(body);
+function isSilentFallbackExpr(expr) {
+	const e = unwrap(expr);
+	if (!e) return true;
 	if (e.kind === ts.SyntaxKind.NullKeyword || e.kind === ts.SyntaxKind.FalseKeyword) return true;
 	if (ts.isIdentifier(e) && SILENT_FALLBACK_BODY.has(e.text)) return true;
 	if (ts.isVoidExpression(e)) return true;
 	if (ts.isArrayLiteralExpression(e) && e.elements.length === 0) return true;
 	if (ts.isObjectLiteralExpression(e) && e.properties.length === 0) return true;
 	if (ts.isNumericLiteral(e) && e.text === "0") return true;
-	if (ts.isStringLiteral(e) && e.text === "") return true;
+	if ((ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e)) && e.text === "") return true;
 	return false;
+}
+
+const PURE_NOOP_VOID_CALL_RE = /^(?:String|Boolean|Number|Object|Array|BigInt|Symbol)$/;
+
+function isNoopVoidExpr(expr) {
+	const e = unwrap(expr);
+	if (!e || !ts.isVoidExpression(e)) return false;
+	const inner = unwrap(e.expression);
+	if (!inner) return true;
+	if (!blockHasCall(inner)) return true;
+	if (ts.isCallExpression(inner)) {
+		const ce = unwrap(inner.expression);
+		if (ce && ts.isIdentifier(ce) && PURE_NOOP_VOID_CALL_RE.test(ce.text)) return true;
+	}
+	return false;
+}
+
+function isSilentFallbackBody(body) {
+	if (ts.isBlock(body)) {
+		if (body.statements.length === 0) return true;
+		if (blockHasCall(body)) {
+			// Catch masked blocks whose ONLY call is a pure no-op `void String(e);` / `void Boolean(e);` + optional silent return
+			let onlyVoidOrSilent = true;
+			for (const st of body.statements) {
+				if (ts.isEmptyStatement(st)) continue;
+				if (ts.isExpressionStatement(st) && isNoopVoidExpr(st.expression)) continue;
+				if (ts.isReturnStatement(st) && (!st.expression || isSilentFallbackExpr(st.expression))) continue;
+				onlyVoidOrSilent = false;
+				break;
+			}
+			return onlyVoidOrSilent;
+		}
+		for (const st of body.statements) {
+			if (ts.isEmptyStatement(st)) continue;
+			if (ts.isExpressionStatement(st)) {
+				const ex = unwrap(st.expression);
+				if (ex && (ts.isVoidExpression(ex) || ts.isIdentifier(ex))) continue;
+			}
+			if (ts.isReturnStatement(st) && (!st.expression || isSilentFallbackExpr(st.expression))) continue;
+			return false;
+		}
+		return true;
+	}
+	return isSilentFallbackExpr(body);
+}
+
+function isMaskedVoidOnlyCatchBlock(block) {
+	if (block.statements.length === 0) return false;
+	let sawNoopVoidCall = false;
+	for (const st of block.statements) {
+		if (ts.isEmptyStatement(st)) continue;
+		if (ts.isExpressionStatement(st)) {
+			const ex = unwrap(st.expression);
+			if (ex && isNoopVoidExpr(ex)) {
+				if (blockHasCall(ex)) sawNoopVoidCall = true;
+				continue;
+			}
+			if (ex && ts.isIdentifier(ex)) continue;
+		}
+		if (ts.isReturnStatement(st) && (!st.expression || isSilentFallbackExpr(st.expression))) continue;
+		return false;
+	}
+	return sawNoopVoidCall;
 }
 
 /**
@@ -401,6 +512,8 @@ export function scanProductionSource(text, fileName, opts = {}) {
 				add(SWALLOW_OK_RE.test(blockText) ? "documented-swallow" : "empty-catch", node);
 			} else if (!blockHasCall(block)) {
 				add(SWALLOW_OK_RE.test(blockText) ? "documented-swallow" : "silent-catch", node);
+			} else if (isMaskedVoidOnlyCatchBlock(block)) {
+				add(SWALLOW_OK_RE.test(blockText) ? "documented-swallow" : "masked-silent-catch", node);
 			}
 		}
 
@@ -411,13 +524,27 @@ export function scanProductionSource(text, fileName, opts = {}) {
 				if (ts.isIdentifier(callee.expression) && callee.expression.text === "z" && callee.name.text === "any") {
 					add("z-any", node);
 				}
-				// .catch(() => {}) / .catch(() => null) / .catch(() => undefined)
+				// .catch(() => {}) / .catch(() => null) / .catch(() => { return null; }) / .catch((e) => { void e; return []; })
 				if (callee.name.text === "catch" && node.arguments.length === 1) {
 					const arg = unwrap(node.arguments[0]);
 					if (ts.isArrowFunction(arg) || ts.isFunctionExpression(arg)) {
 						if (isSilentFallbackBody(arg.body)) add("swallowed-promise", node);
 					} else if (ts.isIdentifier(arg) && /^(noop|_noop|ignore|swallow)$/i.test(arg.text)) {
 						add("swallowed-promise", node);
+					}
+				}
+				// .then(onFulfilled, () => null / {}) when onFulfilled is real work (spares mutex-tail .then(() => undefined, () => undefined))
+				if (callee.name.text === "then" && node.arguments.length === 2) {
+					const arg0 = unwrap(node.arguments[0]);
+					const arg1 = unwrap(node.arguments[1]);
+					const firstIsSilentTail =
+						arg0 && (ts.isArrowFunction(arg0) || ts.isFunctionExpression(arg0)) && isSilentFallbackBody(arg0.body);
+					if (!firstIsSilentTail) {
+						if (arg1 && (ts.isArrowFunction(arg1) || ts.isFunctionExpression(arg1)) && isSilentFallbackBody(arg1.body)) {
+							add("swallowed-promise", node);
+						} else if (arg1 && ts.isIdentifier(arg1) && /^(noop|_noop|ignore|swallow)$/i.test(arg1.text)) {
+							add("swallowed-promise", node);
+						}
 					}
 				}
 				// console.log / debug / info / trace
@@ -466,10 +593,9 @@ export function scanProductionSource(text, fileName, opts = {}) {
 				}
 			}
 
-			// silent-number-zero-fallback: Number(x) || 0, parseInt(x) || 0, parseFloat(x) || 0
+			// silent-number-zero-fallback: Number(x) || 0, parseInt(x) || 0, parseFloat(x) || 0, +x || 0
 			if (op === ts.SyntaxKind.BarBarToken || op === ts.SyntaxKind.QuestionQuestionToken) {
-				const rightNum = numericLiteralText(node.right);
-				if (rightNum === "0" && isSilentNumberCall(node.left)) {
+				if (isZeroNumericLiteral(node.right) && isRawNumberCoercion(node.left)) {
 					add("silent-number-zero-fallback", node);
 				}
 
@@ -507,6 +633,60 @@ export function scanProductionSource(text, fileName, opts = {}) {
 			}
 		}
 
+		// Disguised ternary silent-number-zero-fallback: Number.isFinite(Number(x)) ? Number(x) : 0 / isNaN(parseFloat(x)) ? 0 : ...
+		if (ts.isConditionalExpression(node)) {
+			if (isZeroNumericLiteral(node.whenTrue) || isZeroNumericLiteral(node.whenFalse)) {
+				const finiteArg = extractFiniteOrNanArg(node.condition, sf);
+				if (finiteArg && isRawNumberCoercion(finiteArg) && !isStrictCleanedNumberCoercion(finiteArg, sf)) {
+					add("silent-number-zero-fallback", node);
+				}
+			}
+		}
+
+		// Two-step silent-number-zero-fallback in the same block:
+		// `const n = Number(raw); ... Number.isFinite(n) ? n : 0` or `const n = parseFloat(raw); ... n || 0`
+		if (ts.isBlock(node) || ts.isSourceFile(node)) {
+			const rawNumVars = new Set();
+			for (const st of node.statements) {
+				if (ts.isVariableStatement(st)) {
+					for (const d of st.declarationList.declarations) {
+						if (
+							ts.isIdentifier(d.name) &&
+							d.initializer &&
+							isRawNumberCoercion(d.initializer) &&
+							!isStrictCleanedNumberCoercion(d.initializer, sf)
+						) {
+							rawNumVars.add(d.name.text);
+						}
+					}
+				}
+				if (rawNumVars.size === 0) continue;
+				const scanTwoStep = (cur) => {
+					if (cur !== st && (ts.isFunctionLike(cur) || ts.isClassDeclaration(cur))) return;
+					if (
+						ts.isBinaryExpression(cur) &&
+						(cur.operatorToken.kind === ts.SyntaxKind.BarBarToken ||
+							cur.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken)
+					) {
+						const leftId = unwrap(cur.left);
+						if (leftId && ts.isIdentifier(leftId) && rawNumVars.has(leftId.text) && isZeroNumericLiteral(cur.right)) {
+							add("silent-number-zero-fallback", cur);
+						}
+					} else if (
+						ts.isConditionalExpression(cur) &&
+						(isZeroNumericLiteral(cur.whenTrue) || isZeroNumericLiteral(cur.whenFalse))
+					) {
+						const finiteArg = extractFiniteOrNanArg(cur.condition, sf);
+						if (finiteArg && ts.isIdentifier(finiteArg) && rawNumVars.has(finiteArg.text)) {
+							add("silent-number-zero-fallback", cur);
+						}
+					}
+					ts.forEachChild(cur, scanTwoStep);
+				};
+				scanTwoStep(st);
+			}
+		}
+
 		// Ternary fallback: x ? x : "16" / doctorName ? doctorName : "Лечащий врач"
 		if (ts.isConditionalExpression(node) && !isInsideDemoShowcaseConditional(node, sf)) {
 			const condText = node.condition.getText(sf);
@@ -537,9 +717,9 @@ export function scanProductionSource(text, fileName, opts = {}) {
 			}
 		}
 
-		// useState("16" / "48" / "D3" / "15000" / "doc-1" / "Лечащий врач")
+		// useState("16" / "48" / "D3" / "15000" / "doc-1" / "Лечащий врач") — including lazy useState(() => "16") / useState(() => { return "16"; })
 		if (isUseStateCall(node) && node.arguments.length >= 1 && !isInsideDemoShowcaseConditional(node, sf)) {
-			const arg0 = node.arguments[0];
+			const arg0 = unwrapLazyInitializer(node.arguments[0]);
 			const argStr = stringLiteralText(arg0);
 			if (!skipActorRule && argStr !== null && PHANTOM_ACTOR_SET.has(argStr.trim().toLowerCase())) {
 				add("phantom-actor-fallback", node);
@@ -549,6 +729,20 @@ export function scanProductionSource(text, fileName, opts = {}) {
 				if (matchPhantomClinicalValue(arg0, ctxText, true)) {
 					add("phantom-clinical-default", node);
 				}
+			}
+		}
+
+		// Destructuring defaults: `const { tooth = "16", shade = "A2", doctorName = "Лечащий врач" } = props`
+		if (ts.isBindingElement(node) && node.initializer && !isInsideDemoShowcaseConditional(node, sf)) {
+			const propName = node.propertyName ? node.propertyName.getText(sf).replace(/^["']|["']$/g, "") : "";
+			const bindName = node.name.getText(sf).replace(/^["']|["']$/g, "");
+			const ctxText = `${propName} ${bindName} ${getBindingContextText(node, sf)}`;
+			const initStr = stringLiteralText(node.initializer);
+			if (!skipActorRule && initStr !== null && isPhantomActorFallbackText(initStr, ctxText)) {
+				add("phantom-actor-fallback", node);
+			}
+			if (!skipClinicalRule && matchPhantomClinicalValue(node.initializer, ctxText, false)) {
+				add("phantom-clinical-default", node);
 			}
 		}
 
@@ -590,9 +784,12 @@ export function scanProductionSource(text, fileName, opts = {}) {
 
 export const TEST_RULES = [
 	"test-no-assertion",
+	"test-sut-verify-as-assertion",
 	"test-weak-only",
+	"test-masked-weak-only",
 	"test-tautology",
 	"test-phantom-no-sut",
+	"test-phantom-html-only",
 	"test-skipped",
 	"test-only-left",
 	"test-size-assertion",
@@ -644,6 +841,54 @@ function describeTestCall(call) {
 	return { isTest, isSuite, only: names.includes("only"), skipped, callback };
 }
 
+function isNullishLiteral(node) {
+	const e = unwrap(node);
+	if (!e) return false;
+	return e.kind === ts.SyntaxKind.NullKeyword || (ts.isIdentifier(e) && e.text === "undefined");
+}
+
+function isBooleanLiteral(node) {
+	const e = unwrap(node);
+	return Boolean(e && (e.kind === ts.SyntaxKind.TrueKeyword || e.kind === ts.SyntaxKind.FalseKeyword));
+}
+
+/** Explicit weak predicate expressions (used to catch masked `expect(Boolean(x)).toBe(true)`, `expect(typeof f === "function").toBe(true)`, `assert.equal(arr.length >= 0, true)` without false-positiving `assert.equal(res.success, true)`). */
+function isMaskedWeakPredicate(arg) {
+	const e = unwrap(arg);
+	if (!e) return false;
+	if (ts.isPrefixUnaryExpression(e) && e.operator === ts.SyntaxKind.ExclamationToken) {
+		const inner = unwrap(e.operand);
+		if (inner && ts.isPrefixUnaryExpression(inner) && inner.operator === ts.SyntaxKind.ExclamationToken) return true;
+		return isMaskedWeakPredicate(inner);
+	}
+	if (ts.isCallExpression(e)) {
+		const ce = unwrap(e.expression);
+		if (ce && ts.isIdentifier(ce) && ce.text === "Boolean") return true;
+		if (/Array\.isArray$/.test(e.expression.getText())) return true;
+	}
+	if (ts.isBinaryExpression(e)) {
+		const op = e.operatorToken.kind;
+		const left = unwrap(e.left);
+		const right = unwrap(e.right);
+		if (
+			(op === ts.SyntaxKind.ExclamationEqualsEqualsToken || op === ts.SyntaxKind.ExclamationEqualsToken) &&
+			(isNullishLiteral(right) || isNullishLiteral(left))
+		) {
+			return true;
+		}
+		if (
+			(ts.isTypeOfExpression(left) || ts.isTypeOfExpression(right)) &&
+			(op === ts.SyntaxKind.EqualsEqualsEqualsToken || op === ts.SyntaxKind.EqualsEqualsToken)
+		) {
+			return true;
+		}
+		if (op === ts.SyntaxKind.GreaterThanToken && /\.length$/.test(e.left.getText()) && ts.isNumericLiteral(right) && right.text === "0") return true;
+		if (op === ts.SyntaxKind.GreaterThanEqualsToken && /\.length$/.test(e.left.getText()) && ts.isNumericLiteral(right) && right.text === "0") return true;
+		if (op === ts.SyntaxKind.LessThanToken && /\bstatus(?:Code)?$/i.test(e.left.getText()) && ts.isNumericLiteral(right) && Number(right.text) >= 500) return true;
+	}
+	return false;
+}
+
 function isWeakOkArgument(arg) {
 	const e = unwrap(arg);
 	if (!e) return false;
@@ -662,6 +907,16 @@ function isWeakOkArgument(arg) {
 		if (op === ts.SyntaxKind.LessThanToken && /\bstatus(?:Code)?$/i.test(e.left.getText()) && ts.isNumericLiteral(right) && Number(right.text) >= 500) return true;
 	}
 	return false;
+}
+
+function isMaskedWeakOkArgument(arg) {
+	if (isWeakOkArgument(arg)) return false;
+	const e = unwrap(arg);
+	if (!e) return false;
+	if (ts.isPrefixUnaryExpression(e) && e.operator === ts.SyntaxKind.ExclamationToken) {
+		return isMaskedWeakPredicate(e.operand);
+	}
+	return isMaskedWeakPredicate(e);
 }
 
 function containsCall(node) {
@@ -712,7 +967,7 @@ function isMutationOp(kind) {
 	);
 }
 
-function analyzeAssertion(call, sf, localLiteralVars, sutSymbols = null) {
+function analyzeAssertion(call, sf, localLiteralVars, sutSymbols = null, importedSutSymbols = null) {
 	const callee = call.expression;
 	let matcher = null;
 	let negated = false;
@@ -726,7 +981,8 @@ function analyzeAssertion(call, sf, localLiteralVars, sutSymbols = null) {
 			matcher = "ok";
 			subject = call.arguments[0];
 		} else if (HELPER_ASSERT_RE.test(callee.text)) {
-			return { kind: "helper", weak: false, tautology: false };
+			const isSutVerify = Boolean(importedSutSymbols?.has(callee.text));
+			return { kind: isSutVerify ? "sut-helper" : "helper", weak: false, maskedWeak: false, tautology: false };
 		} else return null;
 	} else if (ts.isPropertyAccessExpression(callee)) {
 		root = rootIdentifier(callee);
@@ -759,14 +1015,19 @@ function analyzeAssertion(call, sf, localLiteralVars, sutSymbols = null) {
 			matcher = "ok";
 			subject = call.arguments[0] ?? null;
 		} else if (HELPER_ASSERT_RE.test(callee.name.text)) {
-			return { kind: "helper", weak: false, tautology: false };
+			const isSutVerify = Boolean(root && importedSutSymbols?.has(root));
+			return { kind: isSutVerify ? "sut-helper" : "helper", weak: false, maskedWeak: false, tautology: false };
 		} else return null;
 	} else return null;
 
 	let weak = false;
-	if (root === "assert" && matcher === "ok") weak = subject ? isWeakOkArgument(subject) : true;
-	else if (root === "assert" && (matcher === "notEqual" || matcher === "notStrictEqual")) {
+	let maskedWeak = false;
+	if (root === "assert" && matcher === "ok") {
+		weak = subject ? isWeakOkArgument(subject) : true;
+		if (!weak && subject && isMaskedWeakOkArgument(subject)) maskedWeak = true;
+	} else if (root === "assert" && (matcher === "notEqual" || matcher === "notStrictEqual")) {
 		weak = !!expected && /^(undefined|null)$/.test(expected.getText(sf));
+		if (!weak && subject && isNullishLiteral(subject)) maskedWeak = true;
 	} else if (EQUALITY_MATCHERS.has(matcher) && subject && ts.isTypeOfExpression(unwrap(subject))) weak = true;
 	else if (
 		EQUALITY_MATCHERS.has(matcher) &&
@@ -797,6 +1058,18 @@ function analyzeAssertion(call, sf, localLiteralVars, sutSymbols = null) {
 		weak = true;
 	} else if (WEAK_MATCHERS.has(matcher)) weak = true;
 	else if (negated && NEGATED_WEAK.has(matcher)) weak = true;
+
+	if (!weak && EQUALITY_MATCHERS.has(matcher)) {
+		if (negated && ((expected && isNullishLiteral(expected)) || (subject && isNullishLiteral(subject)))) {
+			maskedWeak = true;
+		} else if (expected && ts.isTypeOfExpression(unwrap(expected))) {
+			maskedWeak = true;
+		} else if (!negated && subject && expected && isBooleanLiteral(expected) && isMaskedWeakPredicate(subject)) {
+			maskedWeak = true;
+		} else if (!negated && subject && expected && isBooleanLiteral(subject) && isMaskedWeakPredicate(expected)) {
+			maskedWeak = true;
+		}
+	}
 
 	let tautology = false;
 	if (root === "assert" && matcher === "ok" && subject) {
@@ -853,24 +1126,30 @@ function analyzeAssertion(call, sf, localLiteralVars, sutSymbols = null) {
 			if (ts.isIdentifier(eNode) && localLiteralVars.has(eNode.text) && isAtomicLiteral(sNode)) tautology = true;
 		}
 	}
-	return { kind: "matcher", weak, tautology };
+	return { kind: "matcher", weak, maskedWeak, tautology };
 }
 
 /** Collect identifiers imported from the project (not stdlib / test framework) plus local helpers/fixtures referencing them. */
 function collectSutSymbols(sf) {
 	const sutNames = new Set();
+	const importedSutNames = new Set();
 	for (const stmt of sf.statements) {
 		if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue;
 		const spec = stmt.moduleSpecifier.text;
 		if (NON_SUT_SPECIFIER.test(spec)) continue;
 		const clause = stmt.importClause;
 		if (!clause || clause.isTypeOnly) continue;
-		if (clause.name) sutNames.add(clause.name.text);
+		const isTestHelperImport = /[Tt]estHelper|testUtils|__tests__|__mocks__|assertHelper|testAssert|Suite\//i.test(spec);
+		const addImported = (nm) => {
+			sutNames.add(nm);
+			if (!isTestHelperImport) importedSutNames.add(nm);
+		};
+		if (clause.name) addImported(clause.name.text);
 		if (clause.namedBindings) {
-			if (ts.isNamespaceImport(clause.namedBindings)) sutNames.add(clause.namedBindings.name.text);
+			if (ts.isNamespaceImport(clause.namedBindings)) addImported(clause.namedBindings.name.text);
 			else {
 				for (const el of clause.namedBindings.elements) {
-					if (!el.isTypeOnly) sutNames.add(el.name.text);
+					if (!el.isTypeOnly) addImported(el.name.text);
 				}
 			}
 		}
@@ -888,13 +1167,21 @@ function collectSutSymbols(sf) {
 		return false;
 	};
 
-	// Propagate to top-level / describe-level helpers, fixtures, and `let app;` assigned in before/beforeEach.
+	// Propagate to top-level / describe-level helpers, fixtures, dynamic destructured imports, and `let app;` assigned in before/beforeEach.
 	const decls = [];
 	walk(sf, (n) => {
 		if (ts.isFunctionDeclaration(n) && n.name && !isInsideTestCase(n)) {
 			decls.push({ name: n.name.text, node: n });
-		} else if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer && !isInsideTestCase(n)) {
-			decls.push({ name: n.name.text, node: n.initializer });
+		} else if (ts.isVariableDeclaration(n) && n.initializer && !isInsideTestCase(n)) {
+			if (ts.isIdentifier(n.name)) {
+				decls.push({ name: n.name.text, node: n.initializer });
+			} else if (ts.isObjectBindingPattern(n.name) || ts.isArrayBindingPattern(n.name)) {
+				for (const el of n.name.elements) {
+					if (ts.isBindingElement(el) && ts.isIdentifier(el.name)) {
+						decls.push({ name: el.name.text, node: n.initializer });
+					}
+				}
+			}
 		} else if (
 			ts.isForOfStatement(n) ||
 			ts.isForInStatement(n)
@@ -932,7 +1219,7 @@ function collectSutSymbols(sf) {
 		}
 		if (!grew) break;
 	}
-	return sutNames;
+	return { sutSymbols: sutNames, importedSutSymbols: importedSutNames };
 }
 
 /** Collect aliased fs read functions (`import { readFileSync as rf } from "node:fs"`, `const read = fs.readFileSync`) and module-level source path variables. */
@@ -1037,7 +1324,7 @@ export function scanTestSource(text, fileName) {
 	const sf = parseSource(text, fileName);
 	const findings = [];
 	let tests = 0;
-	const sutSymbols = collectSutSymbols(sf);
+	const { sutSymbols, importedSutSymbols } = collectSutSymbols(sf);
 	const { fsReadAliases, sourcePathVars, looksLikeProjectSourcePathExpr } = collectFsReadAliasesAndSourcePaths(sf);
 	const baseStem = basename(fileName).replace(/\.(test|spec)\.[cm]?[jt]sx?$/, "");
 
@@ -1109,6 +1396,7 @@ export function scanTestSource(text, fileName) {
 
 		const assertions = [];
 		let touchesSut = false;
+		let touchesHtmlJsxOnly = false;
 		let hasDynamicImportOrFetch = false;
 		let hasNestedTests = false;
 		let hasFsReadCall = false;
@@ -1120,7 +1408,7 @@ export function scanTestSource(text, fileName) {
 		walk(body, (n) => {
 			if (ts.isCallExpression(n)) {
 				if (n !== node && describeTestCall(n)?.isTest) hasNestedTests = true;
-				const a = analyzeAssertion(n, sf, localLiteralVars, sutSymbols);
+				const a = analyzeAssertion(n, sf, localLiteralVars, sutSymbols, importedSutSymbols);
 				if (a) assertions.push(a);
 				if (n.expression.kind === ts.SyntaxKind.ImportKeyword) hasDynamicImportOrFetch = true;
 				const calleeText = ts.isIdentifier(n.expression) ? n.expression.text : ts.isPropertyAccessExpression(n.expression) ? n.expression.name.text : "";
@@ -1168,20 +1456,30 @@ export function scanTestSource(text, fileName) {
 				if (sutSymbols.has(n.text)) touchesSut = true;
 				if (SIZE_VAR_NAMES.has(n.text)) hasSizeAstNode = true;
 			}
-			if (ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) touchesSut = true;
+			if (ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) {
+				const tag = n.tagName;
+				const isSutJsx =
+					(ts.isIdentifier(tag) && /^[A-Z]/.test(tag.text) && sutSymbols.has(tag.text)) ||
+					(ts.isPropertyAccessExpression(tag) && Boolean(rootIdentifier(tag) && sutSymbols.has(rootIdentifier(tag))));
+				if (isSutJsx) touchesSut = true;
+				else touchesHtmlJsxOnly = true;
+			}
 		});
 
 		const readsProjectSource = hasFsReadCall && hasSourcePathArg;
 		const checksExistenceOfProjectFile = hasFsExistsCall && hasSourcePathArg;
+		const realAssertions = assertions.filter((a) => a.kind !== "sut-helper");
 
 		if (assertions.length === 0 && !hasNestedTests) at("test-no-assertion");
+		else if (realAssertions.length === 0 && assertions.length > 0 && !hasNestedTests) at("test-sut-verify-as-assertion");
 		else if (assertions.length > 0 && assertions.every((a) => a.weak)) at("test-weak-only");
+		else if (realAssertions.length > 0 && realAssertions.every((a) => a.weak || a.maskedWeak)) at("test-masked-weak-only");
 		for (const a of assertions) if (a.tautology) at("test-tautology");
 
-		// Phantom test: has assertions, does NOT touch any project import, does NOT render JSX,
+		// Phantom test: has assertions, does NOT touch any project import, does NOT render SUT JSX,
 		// does NOT read/check source, does NOT run a CLI/fetch/import — it is testing JS literals against JS literals.
 		if (!hasNestedTests && !touchesSut && !hasDynamicImportOrFetch && !readsProjectSource && !checksExistenceOfProjectFile && assertions.length > 0) {
-			at("test-phantom-no-sut");
+			at(touchesHtmlJsxOnly ? "test-phantom-html-only" : "test-phantom-no-sut");
 		}
 
 		if (readsProjectSource && hasSizeAstNode) at("test-size-assertion");
@@ -1196,7 +1494,7 @@ export function scanTestSource(text, fileName) {
 					hasCheck = true;
 					return;
 				}
-				if (ts.isCallExpression(cur) && analyzeAssertion(cur, sf, localLiteralVars, sutSymbols)) {
+				if (ts.isCallExpression(cur) && analyzeAssertion(cur, sf, localLiteralVars, sutSymbols, importedSutSymbols)?.kind !== "sut-helper" && analyzeAssertion(cur, sf, localLiteralVars, sutSymbols, importedSutSymbols)) {
 					hasCheck = true;
 					return;
 				}
@@ -1216,7 +1514,8 @@ export function scanTestSource(text, fileName) {
 			const prev = parent.statements[idx - 1];
 			let foundAssert = false;
 			walk(prev, (n) => {
-				if (ts.isCallExpression(n) && analyzeAssertion(n, sf, localLiteralVars, sutSymbols)) {
+				const a = ts.isCallExpression(n) ? analyzeAssertion(n, sf, localLiteralVars, sutSymbols, importedSutSymbols) : null;
+				if (a && a.kind !== "sut-helper") {
 					foundAssert = true;
 				}
 			});
@@ -1268,7 +1567,8 @@ export function scanTestSource(text, fileName) {
 			let tryCallsSut = false;
 			walk(n.tryBlock, (c) => {
 				if (ts.isCallExpression(c)) {
-					if (analyzeAssertion(c, sf, localLiteralVars, sutSymbols)) {
+					const a = analyzeAssertion(c, sf, localLiteralVars, sutSymbols, importedSutSymbols);
+					if (a && a.kind !== "sut-helper") {
 						tryHasAssert = true;
 						return;
 					}
@@ -1283,7 +1583,8 @@ export function scanTestSource(text, fileName) {
 			let catchHasMeaningfulSideEffect = false;
 			walk(catchBlock, (c) => {
 				if (ts.isThrowStatement(c)) catchRethrowsOrAsserts = true;
-				if (ts.isCallExpression(c) && (analyzeAssertion(c, sf, localLiteralVars, sutSymbols) || /assert\.fail$|\bfail$/.test(c.expression.getText(sf)))) {
+				const ca = ts.isCallExpression(c) ? analyzeAssertion(c, sf, localLiteralVars, sutSymbols, importedSutSymbols) : null;
+				if (ts.isCallExpression(c) && ((ca && ca.kind !== "sut-helper") || /assert\.fail$|\bfail$/.test(c.expression.getText(sf)))) {
 					catchRethrowsOrAsserts = true;
 				}
 				if (ts.isBinaryExpression(c) && isMutationOp(c.operatorToken.kind)) {

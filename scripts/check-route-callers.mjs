@@ -506,6 +506,46 @@ function fail(message, ...details) {
 			},
 			[],
 		);
+
+		// 6) Анти-потёмкинские обходы (`void api;`, `const _keep = api;`, `if (false) { api(); }`, `typeof api`, `false && api()`) НЕ считаются живыми!
+		//    А реальная передача колбэка (`onClick={liveApi}`, `void liveFireApi()`, `const h = liveAliasApi; h()`) — ЖИВЫЕ (0 FP)!
+		checkCase(
+			"6. anti-Potemkin fake reference bypasses vs real callbacks",
+			{
+				"main.tsx": 'import { App } from "./App"; export const boot = () => App();',
+				"App.tsx": [
+					'import { deadVoidApi, deadKeepApi, deadIfFalseApi, deadTypeofApi, deadShortCircuitApi, liveCallbackApi, liveFireApi, liveAliasApi } from "./services/trickApi";',
+					"export function App() {",
+					"  void deadVoidApi;",
+					"  const _keep = deadKeepApi;",
+					"  if (false) { deadIfFalseApi(); }",
+					"  if (typeof deadTypeofApi === 'function') {}",
+					"  false && deadShortCircuitApi();",
+					"  void liveFireApi();",
+					"  const run = liveAliasApi;",
+					"  run();",
+					"  return { onClick: liveCallbackApi };",
+					"}",
+				].join("\n"),
+				"services/trickApi.ts": [
+					"export const deadVoidApi = () => fetch('/api/a');",
+					"export const deadKeepApi = () => fetch('/api/b');",
+					"export const deadIfFalseApi = () => fetch('/api/c');",
+					"export const deadTypeofApi = () => fetch('/api/d');",
+					"export const deadShortCircuitApi = () => fetch('/api/e');",
+					"export const liveCallbackApi = () => fetch('/api/f');",
+					"export const liveFireApi = () => fetch('/api/g');",
+					"export const liveAliasApi = () => fetch('/api/h');",
+				].join("\n"),
+			},
+			[
+				"services/trickApi.ts:deadVoidApi",
+				"services/trickApi.ts:deadKeepApi",
+				"services/trickApi.ts:deadIfFalseApi",
+				"services/trickApi.ts:deadTypeofApi",
+				"services/trickApi.ts:deadShortCircuitApi",
+			],
+		);
 	};
 	runZeroUiApiSelfCheck();
 
@@ -965,8 +1005,8 @@ console.log(
 	`ZERO_UI_CALLER_API_EXPORTS (*Api*.ts):   ${zeroUiApiReport.zeroUiExports.length} из ${zeroUiApiReport.totalExports} (живых: ${zeroUiApiReport.liveDirectCount} прямых + ${zeroUiApiReport.liveTransitiveCount} транзитивных; ${zeroUiApiDurationMs} мс)`,
 );
 
-const MAX_MULTIPLE_IMPLEMENTATIONS = 289;
-const MAX_ZERO_UI_CALLER_API_EXPORTS = 50;
+const MAX_MULTIPLE_IMPLEMENTATIONS = 286;
+const MAX_ZERO_UI_CALLER_API_EXPORTS = 39;
 
 /**
  * Явный реестр доказанных V3/V4 серверных эндпоинтов без смонтированного V2-UI

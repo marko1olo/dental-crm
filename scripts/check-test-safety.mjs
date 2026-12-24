@@ -33,6 +33,9 @@ const ANTI_FAKE_TEST_RULES = new Set([
 	"test-no-assertion",
 	"test-swallowed-assertion",
 	"test-source-grep",
+	"test-phantom-no-sut",
+	"test-weak-only",
+	"test-self-mock",
 	"test-skipped",
 	"test-only-left",
 ]);
@@ -47,6 +50,9 @@ export const ANTI_FAKE_TEST_CEILINGS = {
 	"test-no-assertion": 0,
 	"test-swallowed-assertion": 0,
 	"test-source-grep": 0,
+	"test-phantom-no-sut": 0,
+	"test-weak-only": 0,
+	"test-self-mock": 0,
 	"test-skipped": 0,
 	"test-only-left": 0,
 };
@@ -56,6 +62,9 @@ const ANTI_FAKE_TEST_MESSAGES = {
 	"test-no-assertion": "Test block executes with zero assertions (assert.*/expect/t.assert) and passes even when SUT is broken (Part 6G).",
 	"test-swallowed-assertion": "Silent try/catch swallows assertion or SUT failure inside test without rethrowing or asserting error (Part 6G).",
 	"test-source-grep": "Test greps production source text via fs.readFileSync/readFile (including aliases) instead of executing SUT (Part 6G).",
+	"test-phantom-no-sut": "Phantom test executes zero imported project code and only asserts JS literals (Part 6G).",
+	"test-weak-only": "Test relies exclusively on weak assertions (toBeDefined/typeof/fn.name/status<500) without verifying business values (Part 6G).",
+	"test-self-mock": "Test mocks the module under test (vi.mock/jest.mock on SUT) instead of testing real implementation (Part 6G).",
 	"test-skipped": "Skipped/todo test (.skip/.todo) is hard-zero forbidden (Part 6G).",
 	"test-only-left": "Focused test (.only) silently disables all sibling tests and is hard-zero forbidden (Part 6G).",
 };
@@ -288,6 +297,32 @@ export function scanTestFileAst(content, filePath = "test.tsx", options = {}) {
 						"setupMockDom",
 						node,
 						"Handmade recursive mock-DOM (setupMockDom) is strictly forbidden. Use SSR renderToStaticMarkup or pure logic tests (Mandate 8wx).",
+					);
+				}
+			}
+
+			// Computed member call: ReactDOM["createRoot"](el), (await import("react-dom/client"))["createRoot"](el), harness["setupMockDom"]()
+			if (ts.isElementAccessExpression(expr) && expr.argumentExpression && ts.isStringLiteralLike(expr.argumentExpression)) {
+				const propName = expr.argumentExpression.text;
+				const obj = unwrapExpr(expr.expression);
+				if (propName === "createRoot") {
+					const objName = ts.isIdentifier(obj) ? obj.text : "";
+					if (
+						reactDomNamespaces.has(objName) ||
+						/^(ReactDOM|ReactDom|ReactDOMClient|globalThis)$/i.test(objName) ||
+						isReactDomDynamicImport(obj)
+					) {
+						addFinding(
+							"createRoot",
+							node,
+							'Computed ReactDOM["createRoot"](...) bypass is forbidden (Mandate 8wx).',
+						);
+					}
+				} else if (propName.toLowerCase() === "setupmockdom") {
+					addFinding(
+						"setupMockDom",
+						node,
+						'Computed harness["setupMockDom"](...) bypass is forbidden (Mandate 8wx).',
 					);
 				}
 			}
@@ -593,7 +628,12 @@ export function runSelfTest() {
 			expectKinds: ["createRoot", "createRoot"],
 		},
 		{
-			name: "anti-fake-test AST guard catches tautology, zero-assertion, silent catch, aliased source-grep",
+			name: 'computed member ReactDOM["createRoot"](el) and harness["setupMockDom"]() bypass',
+			code: `import * as ReactDOM from "react-dom/client"; ReactDOM["createRoot"](el); harness["setupMockDom"]();`,
+			expectKinds: ["createRoot", "setupMockDom"],
+		},
+		{
+			name: "anti-fake-test AST guard catches tautology, phantom, zero-assertion, weak-only, silent catch, aliased source-grep",
 			code: `
 				import assert from "node:assert/strict";
 				import { readFileSync as rf } from "node:fs";
@@ -601,10 +641,11 @@ export function runSelfTest() {
 				import { runBilling } from "../billing";
 				test("tautology", () => { assert.strictEqual(1, 1); });
 				test("zero assert", () => { runBilling(100); });
+				test("weak only", () => { assert.equal(typeof runBilling, "function"); });
 				test("silent sut catch", () => { try { runBilling(100); } catch {} assert.equal(runBilling(1), 1); });
 				test("aliased grep", () => { const s = rf("apps/api/src/billing.ts", "utf8"); assert.ok(s.includes("runBilling")); });
 			`,
-			expectKinds: ["test-tautology", "test-no-assertion", "test-swallowed-assertion", "test-source-grep"],
+			expectKinds: ["test-tautology", "test-phantom-no-sut", "test-no-assertion", "test-weak-only", "test-swallowed-assertion", "test-source-grep"],
 		},
 		{
 			name: "const createMockElement arrow expression",

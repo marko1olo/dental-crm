@@ -471,13 +471,13 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_OBJECT_ASSIGN_LAUNDER",
-		regex: /\bObject\.assign\s*\(\s*\{\s*\}\s*,\s*(?:JSON\.parse|req\.body|res\.json|payload|data|raw|value|input)\b/,
+		regex: /\bObject\.assign\s*\(\s*(?:\{\s*\}\s*,\s*(?:JSON\.parse|req\.body|request\.body|req\.query|res\.json|response\.json|payload|data|raw|value|input|untrusted)\b|[A-Za-z_$][\w$.]{0,40}\s*,\s*(?:JSON\.parse\s*\(|(?:await\s+)?[A-Za-z_$][\w$.]{0,30}\.json\s*\(|(?:req|request)\.(?:body|query|params)\b|untrusted\w*\b))/,
 		onlyCode: true,
 		onlyExt: TS_FILE_RE,
 		severity: "HIGH",
-		title: "Отмывание типа через `Object.assign({}, x)` на границе I/O",
+		title: "Отмывание типа через `Object.assign({}, x)` / `Object.assign(typedObj, req.body / JSON.parse)` на границе I/O",
 		message:
-			"ГДЕ ВРЕД: `Object.assign({}, unknownVal)` протаскивает невалидированный ответ сервера, `null` или массив в объект без единой проверки схемы.\n" +
+			"ГДЕ ВРЕД: `Object.assign({}, unknownVal)` и `Object.assign(typedObj, req.body / JSON.parse(...))` протаскивают невалидированный ответ сервера, `null` или массив в типизированный объект без проверки схемы.\n" +
 			"       КАК ЧИНИТЬ: распарси вход через `unwrapApiEnvelope` + Zod `.safeParse()` или `isPlainRecord(val)`.",
 		gateKey: "TYPE_RATCHET",
 	},
@@ -495,14 +495,45 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_CATCH_VOID",
-		regex: /\bcatch\s*(?:\(\s*([A-Za-z_$][\w$]*)\s*\))?\s*\{\s*(?:void\s+\1\s*;?|return\s+(?:null|undefined|false|\[\]|\{\s*\}|""|''|``)\s*;?)\s*\}/,
+		regex: /\bcatch\s*(?:\(\s*([A-Za-z_$][\w$]*)(?:\s*:\s*[^)]+)?\s*\))?\s*\{\s*(?:(?:void\s+(?:(?:String|Boolean|Number|Object|Array)\s*\(\s*[A-Za-z_$][\w$]*\s*\)|[A-Za-z_$][\w$]*)\s*;?\s*)+(?:return\s+(?:null|undefined|false|\[\]|\{\s*\}|""|''|``|0)?\s*;?\s*)?|return\s+(?:null|undefined|false|\[\]|\{\s*\}|""|''|``|0)?\s*;?\s*)\}/,
 		onlyCode: true,
 		onlyExt: TS_FILE_RE,
 		severity: "CRITICAL",
-		title: "Тихое проглатывание ошибки в catch (`catch (e) { void e; }` / `catch (_) { return null / [] / {}; }`)",
+		title: "Тихое проглатывание ошибки в catch (`catch (e) { void e; }` / `void String(e); return null;` / `catch (_) { return null / [] / {}; }`)",
 		message:
-			"ГДЕ ВРЕД: `void err;` и `catch (_) { return null / [] / {}; }` без логирования — это тот же глухой `catch {}`. При падении БД, сети или ККТ ошибка пропадает бесследно!\n" +
+			"ГДЕ ВРЕД: `void err;`, `void String(err);` и `catch (_) { return null / [] / {}; }` без логирования — это тот же глухой `catch {}`. При падении БД, сети или ККТ ошибка пропадает бесследно!\n" +
 			"       КАК ЧИНИТЬ: залогируй через `request.log.warn` / `clientLogger.warn` и отдай пользователю честную ошибку с повтором (или `throw`).",
+		gateKey: "TYPESCRIPT_COMPILER",
+	},
+	{
+		rule: "ANTI_BLIND_CATCH_UI_ONLY_NO_ERROR_SINK",
+		regex: /\bcatch\s*(?:\([^)]*\))?\s*\{\s*set(?:Is)?(?:Loading|Saving|Submitting|Pending|Busy|Fetching|Processing)\s*\(\s*false\s*\)\s*;?\s*\}/,
+		onlyCode: true,
+		onlyExt: TS_FILE_RE,
+		severity: "HIGH",
+		title: "Пустой error-sink в `catch`: только `setLoading(false)` без лога, тоста или `setError`",
+		message:
+			"ГДЕ ВРЕД: `catch (e) { setLoading(false); }` молча проглатывает сбой запроса — спиннер пропадает, а врач думает, что сохранение прошло!\n" +
+			"       КАК ЧИНИТЬ: вынеси `setLoading(false)` в `finally {}`, а внутри `catch (err)` залогируй ошибку (`clientLogger.warn`) и покажи явный тост/состояние ошибки с кнопкой «Повторить».",
+		gateKey: "TYPESCRIPT_COMPILER",
+	},
+	{
+		rule: "ANTI_BLIND_ALLSETTLED_SWALLOW",
+		regex: /\bPromise\.allSettled\s*\(/,
+		onlyCode: true,
+		onlyExt: TS_FILE_RE,
+		skipIfLine: (_line, ctx) => {
+			const scope = [ctx?.hunkText || "", ctx?.fileText && ctx?.lineNum ? ctx.fileText.split("\n").slice(Math.max(0, ctx.lineNum - 2), ctx.lineNum + 18).join("\n") : ""].join("\n");
+			const filtersFulfilled = /\bstatus\s*===\s*["']fulfilled["']/.test(scope);
+			if (!filtersFulfilled) return true;
+			const handlesRejected = /\b(?:rejected|\.reason\b|log\.|warn\(|error\(|clientLogger|request\.log|fastify\.log|toast|setError|report|throw\b)/i.test(scope);
+			return handlesRejected;
+		},
+		severity: "HIGH",
+		title: "Тихий сброс ошибок в `Promise.allSettled(...)` (только `.filter(r => r.status === 'fulfilled')` без обработки `rejected`)",
+		message:
+			"ГДЕ ВРЕД: фильтрация `Promise.allSettled` только по `fulfilled` без логирования/учёта `rejected` (`r.reason`) молча теряет сбойные запросы клиники!\n" +
+			"       КАК ЧИНИТЬ: явно проверь `r.status === 'rejected'`, залогируй `r.reason` через `request.log.warn`/`clientLogger.warn` и просигнализируй о частичном отказе.",
 		gateKey: "TYPESCRIPT_COMPILER",
 	},
 	{
@@ -665,7 +696,7 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_HARDCODED_YEAR",
-		regex: /(?:\[\s*(?:["']?202[0-9]["']?\s*,\s*){2,}["']?202[0-9]["']?\s*,?\s*\]|\b(?:taxYear|reportYear|fiscalYear|currentYear|selectedYear|activeYear|billingYear|calendarYear)\s*(?::\s*(?:number|string)\s*)?(?<![=!<>])=(?!=)\s*(?:["']202[4-9]["']|202[4-9](?![0-9.-]))|\buseState\s*(?:<[^>]+>)?\s*\(\s*(?:["']202[4-9]["']|202[4-9](?![0-9.-]))\s*\))/,
+		regex: /(?:\[\s*(?:["']?202[0-9]["']?\s*,\s*){2,}["']?202[0-9]["']?\s*,?\s*\]|\b(?:taxYear|reportYear|fiscalYear|currentYear|selectedYear|activeYear|billingYear|calendarYear)\s*(?::\s*(?:number|string)\s*)?(?<![=!<>])=(?!=)\s*(?:["']202[4-9]["']|202[4-9](?![0-9.-]))|\buseState\s*(?:<[^>]+>)?\s*\(\s*(?:(?:\(\s*\)\s*=>\s*(?:\{\s*return\s+)?|function\s*\(\s*\)\s*\{\s*return\s+)?(?:["']202[4-9]["']|202[4-9](?![0-9.-]))(?:\s*;?\s*\})?)\s*\))/,
 		onlyCode: true,
 		onlyExt: TS_FILE_RE,
 		skipIfLine: (_line, ctx) => {
@@ -752,15 +783,42 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_MONEY_NAN_ZERO_FALLBACK",
-		regex: /\b(?:(?:Number|globalThis|window)\s*\.\s*)?(?:Number|parseInt|parseFloat)\s*\([^();]*(?:\([^();]*(?:\([^();]*\)[^();]*)*\)[^();]*)*\)\s*(?:\|\||\?\?)\s*0(?![.\d])/,
+		regex: /(?:\b(?:(?:Math\s*\.\s*(?:round|floor|ceil|trunc|abs)\s*\(\s*)?(?:(?:Number|globalThis|window)\s*\.\s*)?(?:Number|parseInt|parseFloat)\s*\([^();]*(?:\([^();]*(?:\([^();]*\)[^();]*)*\)[^();]*)*\)\s*\)?)\s*(?:\|\||\?\?)\s*0(?![.\d])|(?:^|[=(?:,\[\{&|!]|return\s+|throw\s+)\s*\(?\s*\+\s*(?:[A-Za-z_$][\w$.?\[]*(?:\([^()]{0,40}\))?|\([^()]{1,60}\))\s*\)?\s*(?:\|\||\?\?)\s*0(?![.\d])|!?\s*\b(?:Number\s*\.\s*)?(?:isFinite|isNaN)\s*\(\s*(?:(?:(?:Number|globalThis|window)\s*\.\s*)?(?:Number|parseInt|parseFloat)\s*\([^();]{1,80}\)|\+\s*[A-Za-z_$][\w$.?]{0,60})\s*\)\s*\?\s*(?:0(?![.\d])\s*:|[^:?\n]{1,100}:\s*0(?![.\d])))/,
 		onlyCode: true,
 		onlyExt: TS_FILE_RE,
+		skipIfLine: (line) => /\.replace\s*\(/.test(line) && !/(?:\|\||\?\?)\s*0(?![.\d])/.test(line),
 		severity: "CRITICAL",
-		title: "Тихий числовой/денежный фолбэк `Number(...) || 0` / `parseInt(...) || 0` / `parseFloat(...) || 0`",
+		title: "Тихий числовой/денежный фолбэк (`Number/parseInt/parseFloat/+x || 0`, `Number.isFinite(Number(x)) ? ... : 0`)",
 		message:
-			"ГДЕ ВРЕД: при пробеле (\"15 000\"), запятой или повреждённом поле `Number(...)`/`parseInt(...)`/`parseFloat(...)` вернёт `NaN`, а `|| 0` (даже внутри `Math.max(0, Number(x) || 0)`) МОЛЧА обнулит возврат, счёт, скидку, зарплату или остаток!\n" +
-			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не заменяй `|| 0` на `?? 0`, не разбивай на несколько строк и не оборачивай в `Math.max(0, Number(x) || 0)`.\n" +
-			"       КАК ЧИНИТЬ: для денег используй `safeParseKopecks` / `parseKopecks` (`@dental/shared/src/money.ts`); для прочих чисел проверяй `Number.isFinite(parsed)` и возвращай явную ошибку валидации вместо молчаливого `0`!",
+			"ГДЕ ВРЕД: при пробеле (\"15 000\"), запятой или повреждённом поле `Number(...)`/`parseInt(...)`/`parseFloat(...)`/`+raw` вернёт `NaN`, а `|| 0` / тернарник `: 0` МОЛЧА обнулит возврат, счёт, скидку, зарплату или остаток!\n" +
+			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не меняй на `+raw || 0`, `Math.round(Number(x)) || 0`, `Number.isFinite(Number(x)) ? Number(x) : 0`, `isNaN(parseFloat(x)) ? 0 : ...` и не разбивай на 2 строки `const n = Number(raw); ... n || 0`!\n" +
+			"       КАК ЧИНИТЬ: для денег используй `safeParseKopecks` / `parseKopecks` (`@dental/shared/src/money.ts`) или `strictNumberParsing`; при ошибке возвращай `null`/валидационную ошибку вместо молчаливого `0`!",
+		gateKey: "DICE_AUDIT",
+	},
+	{
+		rule: "ANTI_BLIND_RAW_MONEY_PARSE_FLOAT_INT",
+		regex: new RegExp(
+			`(?:\\b${MONEY_IDENTIFIER_PATTERN}\\s*(?::\\s*[\\w<>|&\\[\\]\\s]+)?=\\s*(?:Number\\s*\\.\\s*)?(?:parseFloat|parseInt)\\s*\\(|\\b(?:Number\\s*\\.\\s*)?(?:parseFloat|parseInt)\\s*\\(\\s*[^(),;\\n]{0,80}\\b${MONEY_IDENTIFIER_PATTERN}\\b)`,
+		),
+		onlyCode: true,
+		onlyExt: TS_FILE_RE,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (/(?:money\.ts$|strictNumberParsing|\/demo\/|demoModeModules\/|sampleData\/|__tests__\/|\/tests\/|\.test\.|\.spec\.)/i.test(fp)) {
+				return true;
+			}
+			if (/\btotal(?:Count|Pages|Rows|Items|Minutes|Seconds|Days|Hours|Bytes|Slices|Teeth|Width|Height|Length|Size|Steps|Files|Chunks|Pixels|Frames|Records|Slots|Visits|Patients)\b/i.test(line)) {
+				return true;
+			}
+			if (/\bamountOf(?:Time|Days|Hours|Minutes|Items|Teeth)\b/i.test(line)) return true;
+			return false;
+		},
+		severity: "CRITICAL",
+		title: "Сырой `parseFloat()` / `parseInt()` на денежной переменной (обрезает `\"15 000\"` до `15 ₽` и `\"15,50\"` до `15 ₽`!)",
+		message:
+			"ГДЕ ВРЕД: `parseFloat(\"15 000\")` и `parseInt(\"15 000\", 10)` МОЛЧА обрезают строку на пробеле и возвращают `15 ₽` вместо `15 000 ₽`, а `parseFloat(\"15,50\")` теряет копейки после запятой (живой баг: `importDataHelpers.ts`)!\n" +
+			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: даже без `|| 0` сырой `parseFloat`/`parseInt` на суммах, ценах, скидках, балансах и ЗП смертельно опасен.\n" +
+			"       КАК ЧИНИТЬ: используй строгий SSOT-парсер `safeParseKopecks()` / `parseStrictRublesToKopecks()` (`@dental/shared/src/money.ts`) или `strictNumberParsing`!",
 		gateKey: "DICE_AUDIT",
 	},
 	{
@@ -809,21 +867,34 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_PARSE_JSON_LAUNDER",
-		regex: /(?:\b(?:parseJsonRecord|parseJsonUnknown|JSON\.parse)\s*\([^;\n]*\)|\b(?:res|response|resp|r)\s*\.\s*json\s*\(\s*\))\s*\)*[\s\S]{0,240}\bas\s+(?:unknown\s*\)*\s*as|any\b|(?!const\b|unknown\b)[A-Z][A-Za-z0-9_<>,\s|&]*)/,
+		regex: /(?:\b(?:parseJsonRecord|parseJsonUnknown|JSON\.parse)\s*\([^;\n]*\)|\b[A-Za-z_$][\w$]*\s*\.\s*json\s*\(\s*\)|\b(?:req|request)\s*\.\s*(?:body|query|params)\b)\s*\)*[\s\S]{0,240}?\bas\s+(?:unknown\s*\)*\s*as|any\b|\{|(?:string|number|boolean|object)\s*\[|(?!const\b|unknown\b)[A-Z][A-Za-z0-9_<>,\s|&]*)/,
 		onlyCode: true,
 		onlyExt: TS_FILE_RE,
 		skipIfLine: (line) => /^\s*(?:\/\/|\/\*|\*)/.test(line),
 		severity: "CRITICAL",
-		title: "Слепой I/O-каст: `JSON.parse(...) as T` / `(await res.json()) as T` / `parseJsonRecord(...)` + `as T`",
+		title: "Слепой I/O-каст: `JSON.parse(...) as T` / `(await res.json()) as T` / `req.body as T` / `parseJsonRecord(...)` + `as T`",
 		message:
-			"ГДЕ ВРЕД: слепое `JSON.parse(...) as T`, `(await res.json()) as T` и отмывание через `parseJsonRecord(...)` + `as unknown as T` протаскивают битый JSON/ответ API без валидации схемы!\n" +
-			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не разноси `const parsed = await res.json()` и `return parsed as ConcreteType` на разные строки и не оборачивай в скобки `((await res.json()) as T)`!\n" +
-			"       КАК ЧИНИТЬ: используй `unwrapApiEnvelope` + Zod `.safeParse()` или явный runtime type guard (`isFoo(x): x is Foo`).",
+			"ГДЕ ВРЕД: слепое `JSON.parse(...) as T/{...}/string[]`, `(await anyRes.json()) as T`, `req.body as T` и отмывание через `parseJsonRecord(...)` + `as T` протаскивают битый JSON/HTTP-вход без валидации схемы (Мандат 8be)!\n" +
+			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не переименовывай `res` в `httpRes`, не меняй `as Dto` на `as { id: string }` / `as string[]`, не разноси на 2 строки!\n" +
+			"       КАК ЧИНИТЬ: для `req.*` — `FastifyRequest<{ Body: ... }>` + Zod `.safeParse()`; для `fetch`/JSON — `unwrapApiEnvelope` + Zod `.safeParse()` или явный type guard (`isFoo(x): x is Foo`).",
 		gateKey: "TYPE_RATCHET",
 	},
 	{
 		rule: "ANTI_BLIND_PHANTOM_CLINICAL_DEFAULT",
-		regex: /(?:\b(?:tooth(?:Number|Fdi|Num|Id)?|fdi(?:Code)?|selectedTooth|activeTooth|implantTooth|defaultTooth)\b[^\n;]{0,40}(?:(?:\|\||\?\?)|\?[^:\n]{1,60}:)\s*["'`]?(?:[1-4][1-8]|[5-8][1-5])["'`]?|\b(?:boneDensity|boneClass|boneQuality|densityClass|misch)\s*(?:(?:\|\||\?\?)|\?[^:\n]{1,60}:|:(?!\s*(?:["'`]D[1-4]["'`]\s*\|)))\s*["'`]D[1-4]["'`]|\b(?:shade|vitaShade|colorVita|shadeCode|selectedShade|cervicalShade|defaultShade)\w*\b[^\n;]{0,40}(?:(?:\|\||\?\?)|\?[^:\n]{1,60}:|:(?!\s*["'`][A-D][1-4]["'`]\s*\|))\s*["'`]A[23]["'`]|\b(?:diameterMm|implantDiameter|insertionTorque|torqueNcm)\s*(?:\|\||\?\?)\s*(?:[3-6](?:\.\d+)?|[2-6]\d)\b|\buseState\s*(?:<[^>\n]{0,60}>)?\s*\(\s*["'`](?:16|36|48|11|21|D3|A2|A3|15000|doc-1|patient-1|pat-1|clinic-1)["'`]\s*\)|(?:\bdefaultValue\s*:|\|\||\?\?|\?[^:\n]{1,60}:|(?<![!=<>])=(?!=)|:)\s*["'`](?:doc-1|patient-1|pat-1|clinic-1)["'`]|\bdefaultValue\s*:\s*["'`](?:16|36|48|11|21|D3|A2|A3|15000)["'`]|Зуб\s*#\s*(?:[1-4][1-8]|[5-8][1-5])\s*[·•|]\s*Ø\s*\d|35\s*Н\s*[·•.]?\s*см)/i,
+		regex: new RegExp(
+			[
+				`\\b(?:tooth(?:Number|Fdi|Num|Id)?|initialTooth(?:Fdi)?|fdi(?:Code)?|selectedTooth|activeTooth|implantTooth|defaultTooth)\\b[^\\n;]{0,40}(?:(?:\\|\\||\\?\\?)|\\?[^:\\n]{1,60}:|(?<![!=<>])=(?!=))\\s*["'\`]?(?:[1-4][1-8]|[5-8][1-5])["'\`]?`,
+				`\\b(?:boneDensity|boneClass|boneQuality|densityClass|misch)\\s*(?:(?:\\|\\||\\?\\?)|\\?[^:\\n]{1,60}:|(?<![!=<>])=(?!=)|:(?!\\s*(?:["'\`]D[1-4]["'\`]\\s*\\|)))\\s*["'\`]D[1-4]["'\`]`,
+				`\\b(?:shade|vitaShade|colorVita|shadeCode|selectedShade|cervicalShade|beforeShadeCode|afterShadeCode|defaultShade)\\w*\\b[^\\n;]{0,40}(?:(?:\\|\\||\\?\\?)|\\?[^:\\n]{1,60}:|(?<![!=<>])=(?!=)|:(?!\\s*["'\`][A-D][1-4]["'\`]\\s*\\|))\\s*["'\`]A[23]["'\`]`,
+				`\\b(?:diameterMm|implantDiameter|insertionTorque|torqueNcm)\\s*(?:\\|\\||\\?\\?)\\s*(?:[3-6](?:\\.\\d+)?|[2-6]\\d)\\b`,
+				`\\buseState\\s*(?:<[^>\\n]{0,60}>)?\\s*\\(\\s*(?:(?:\\(\\s*\\)\\s*=>\\s*(?:\\{\\s*return\\s+)?|function\\s*\\(\\s*\\)\\s*\\{\\s*return\\s+)?["'\`](?:16|36|48|11|21|D3|A2|A3|15000|doc-1|patient-1|pat-1|clinic-1)["'\`](?:\\s*;?\\s*\\})?)\\s*\\)`,
+				`(?:\\bdefaultValue\\s*:|\\|\\||\\?\\?|\\?[^:\\n]{1,60}:|(?<![!=<>])=(?!=)|:)\\s*["'\`](?:doc-1|patient-1|pat-1|clinic-1)["'\`]`,
+				`\\bdefaultValue\\s*:\\s*["'\`](?:16|36|48|11|21|D3|A2|A3|15000)["'\`]`,
+				`Зуб\\s*#\\s*(?:[1-4][1-8]|[5-8][1-5])\\s*[·•|]\\s*Ø\\s*\\d`,
+				`35\\s*Н\\s*[·•.]?\\s*см`,
+			].join("|"),
+			"i",
+		),
 		onlyExt: /\.(?:tsx|jsx|ts)$/,
 		skipIfLine: (line, ctx) => {
 			const fp = ctx?.filePath || "";
@@ -942,7 +1013,7 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_HARDCODED_TOOTH_IMPLANT_DEFAULT",
-		regex: /(?:\buseState\s*<[^>\n]{0,80}Tooth[^>\n]{0,40}>\s*\(\s*["'`]?(?:[1-4][1-8]|[5-8][1-5])["'`]?\s*\)|Зуб\s*#\s*(?:[1-4][1-8]|[5-8][1-5])\b|\bD[1-4]\s*[·•|]\s*\d{1,3}\s*Н\s*[·•.]?\s*см|\b0\.035\s*мм\s*\/\s*пикс)/i,
+		regex: /(?:\buseState\s*<[^>\n]{0,80}Tooth[^>\n]{0,40}>\s*\(\s*(?:(?:\(\s*\)\s*=>\s*(?:\{\s*return\s+)?|function\s*\(\s*\)\s*\{\s*return\s+)?["'`]?(?:[1-4][1-8]|[5-8][1-5])["'`]?(?:\s*;?\s*\})?)\s*\)|Зуб\s*#\s*(?:[1-4][1-8]|[5-8][1-5])\b|\bD[1-4]\s*[·•|]\s*\d{1,3}\s*Н\s*[·•.]?\s*см|\b0\.035\s*мм\s*\/\s*пикс)/i,
 		onlyExt: /\.(?:tsx|jsx|ts)$/,
 		skipIfLine: (line, ctx) => {
 			const fp = ctx?.filePath || "";
@@ -967,17 +1038,17 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_SILENT_CATCH_PROMISE_VOID",
-		regex: /\.catch\s*\(\s*(?:\([^)]{0,40}\)|[A-Za-z_$][\w$]{0,40})\s*=>\s*(?:\{\s*(?:return\s+(?:null|undefined|false|true|\[\]|\{\s*\}|""|''|``|0|void\s+0)\s*;?|void\s+[A-Za-z_$][\w$]{0,40}\s*;?)\s*\}|\(\s*\{\s*\}\s*\)|void\s+0|false|true|\[\]|""|''|``|0)\s*\)/,
+		regex: /(?:\.catch\s*\(\s*(?:(?:async\s+)?(?:\([^)]{0,40}\)|[A-Za-z_$][\w$]{0,40})\s*=>|function\s*(?:[A-Za-z_$][\w$]*)?\s*\([^)]{0,40}\))\s*(?:\{\s*(?:(?:void\s+(?:(?:String|Boolean|Number|Object|Array)\s*\(\s*[A-Za-z_$][\w$]{0,40}\s*\)|[A-Za-z_$][\w$]{0,40})\s*;?\s*)*(?:return\s+(?:null|undefined|false|true|\[\]|\{\s*\}|""|''|``|0|void\s+0)?\s*;?\s*)?|(?:void\s+(?:(?:String|Boolean|Number|Object|Array)\s*\(\s*[A-Za-z_$][\w$]{0,40}\s*\)|[A-Za-z_$][\w$]{0,40})\s*;?\s*)+)\}|\(\s*\{\s*\}\s*\)|void\s+0|false|true|\[\]|""|''|``|0)\s*\)|\.then\s*\(\s*(?:[^,()\n]{0,60}|\([^()\n]{0,40}\)\s*=>\s*[^,\n]{1,60})\s*,\s*(?:(?:async\s+)?(?:\([^)]{0,40}\)|[A-Za-z_$][\w$]{0,40})\s*=>|function\s*\([^)]{0,40}\))\s*(?:\{\s*(?:(?:void\s+[A-Za-z_$][\w$]{0,40}\s*;?\s*)*(?:return\s+(?:null|undefined|false|\[\]|\{\s*\}|""|''|``|0|void\s+0)?\s*;?\s*)?)\}|null|undefined|false|\[\]|\(\s*\{\s*\}\s*\)|void\s+0|0|""|'')\s*\))/,
 		onlyCode: true,
 		onlyExt: /\.[cm]?[jt]sx?$/,
 		skipIfLine: (line) =>
-			// Legitimate read-only filesystem existence probe: access(p).then(() => true).catch(() => false)
-			/\b(?:fs|fsp|promises)\.access\s*\([^)]*\)\s*\.then\s*\(\s*\(\s*\)\s*=>\s*true\s*\)\s*\.catch\s*\(\s*\(\s*\)\s*=>\s*false\s*\)/.test(line),
+			/\b(?:fs|fsp|promises)\.access\s*\([^)]*\)\s*\.then\s*\(\s*\(\s*\)\s*=>\s*true\s*\)\s*\.catch\s*\(\s*\(\s*\)\s*=>\s*false\s*\)/.test(line) ||
+			/\.then\s*\(\s*\(\s*\)\s*=>\s*(?:undefined|void\s+0|\{\s*\})\s*,\s*\(\s*\)\s*=>\s*(?:undefined|void\s+0|\{\s*\})\s*\)/.test(line),
 		severity: "CRITICAL",
-		title: "Маскированный тихий `.catch(() => false / [] / ({}) / void 0 / { return null })` (обход ANTI_BLIND_SWALLOWED_PROMISE)",
+		title: "Маскированный тихий `.catch(() => false / [] / ({}) / void 0 / { void e; return null })` или `.then(ok, () => null)`",
 		message:
-			"ГДЕ ВРЕД: `.catch(() => false)`, `.catch(() => [])`, `.catch(() => ({}))`, `.catch(() => void 0)`, `.catch(() => { return null; })` и `void fn().catch(() => ...)` проглатывают сбой записи, сети или API ровно так же, как пустой `catch {}` — пользователь думает, что действие прошло!\n" +
-			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не прячь комментарий `/* ignore */` внутрь стрелки и не меняй `null` на `false`/`[]`/`({})`/`void 0`.\n" +
+			"ГДЕ ВРЕД: `.catch(() => false / [] / ({}) / void 0)`, `.catch((e) => { void e; return null; })`, `.catch(function() { return null; })` и `.then(onOk, () => null)` проглатывают сбой записи, сети или API ровно так же, как пустой `catch {}`!\n" +
+			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не прячь комментарий `/* ignore */` внутрь стрелки, не оборачивай в `{ void e; return null; }` и не переноси в 2-й аргумент `.then()`.\n" +
 			"       КАК ЧИНИТЬ: залогируй ошибку через `request.log.warn` / `clientLogger.warn` и пробрось честную ошибку или покажи тост с кнопкой «Повторить».",
 		gateKey: "TYPESCRIPT_COMPILER",
 	},
@@ -1020,7 +1091,7 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_FAKE_DOCTOR_FALLBACK",
-		regex: /(?:(?:\|\||\?\?|\?[^:\n"'`]{1,60}:)\s*["'`](?:Лечащий врач|Администратор|Главный врач|Дежурный врач|Врач клиники|Пациент|Неизвестный пациент|Клиника|Без имени)["'`]|\buseState\s*(?:<[^>\n]{0,60}>)?\s*\(\s*["'`](?:Лечащий врач|Администратор|Главный врач|Дежурный врач|Врач клиники|Пациент|Неизвестный пациент|Клиника|Без имени)["'`]\s*\)|\b(?:doctorName|doctorFullName|attendingDoctor|physicianName|patientName|patientFullName|patientFirstName|signerName|adminStaffName|operatorName|clinicName|defaultValue)\b[^\n;]{0,60}(?:(?<![!=<>])=(?!=)|:)\s*["'`](?:Лечащий врач|Администратор|Главный врач|Дежурный врач|Врач клиники|Пациент|Неизвестный пациент|Клиника|Без имени)["'`])/i,
+		regex: /(?:(?:\|\||\?\?|\?[^:\n"'`]{1,60}:)\s*["'`](?:Лечащий врач|Администратор|Главный врач|Дежурный врач|Врач клиники|Пациент|Неизвестный пациент|Клиника|Без имени)["'`]|\buseState\s*(?:<[^>\n]{0,60}>)?\s*\(\s*(?:(?:\(\s*\)\s*=>\s*(?:\{\s*return\s+)?|function\s*\(\s*\)\s*\{\s*return\s+)?["'`](?:Лечащий врач|Администратор|Главный врач|Дежурный врач|Врач клиники|Пациент|Неизвестный пациент|Клиника|Без имени)["'`](?:\s*;?\s*\})?)\s*\)|\b(?:doctor(?:Name|FullName)?|attendingDoctor|physicianName|specialistName|patient(?:Name|FullName|FirstName)?|clientName|signerName|authorName|executorName|adminStaffName|staffName|operatorName|clinic(?:Name)?|orgName|fullName|defaultValue)\b[^\n;]{0,60}(?:(?<![!=<>])=(?!=)|:)\s*["'`](?:Лечащий врач|Администратор|Главный врач|Дежурный врач|Врач клиники|Пациент|Неизвестный пациент|Клиника|Без имени)["'`])/i,
 		onlyExt: /\.(?:tsx|jsx|ts)$/,
 		skipIfLine: (line, ctx) => {
 			const fp = ctx?.filePath || "";
@@ -2018,6 +2089,80 @@ export function checkDirtyDraftClobber(diffText) {
 	return violations;
 }
 
+/**
+ * Линейный 2-шаговый детектор замаскированного тихого обнуления числа в одном блоке:
+ * `const n = Number(raw); ... Number.isFinite(n) ? n : 0` / `const n = parseFloat(raw); ... n || 0` / `const n = +raw; ... isNaN(n) ? 0 : n`.
+ * Не даёт FP на `Number.isFinite(existingNum) ? existingNum : 0` (когда `existingNum` не из сырого `Number/parseFloat/parseInt/+`)
+ * и на `const n = Number(raw.replace(...)); ... Number.isFinite(n) ? n : null`.
+ */
+export function checkTwoStepSilentZeroFallback(diffText) {
+	const violations = [];
+	if (!diffText) return violations;
+	const RAW_DECL_RE =
+		/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::\s*number\s*)?=\s*(?:(?:Math\.(?:round|floor|ceil|trunc|abs)\s*\(\s*)?(?:(?:Number|globalThis|window)\s*\.\s*)?(?:Number|parseInt|parseFloat)\s*\(([^;\n]+)\)|\+\s*[A-Za-z_$][\w$.?()\[\]]*)/;
+
+	const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
+	for (const chunk of chunks) {
+		const header = chunk.match(/^diff --git a\/.+ b\/(.+)/);
+		if (!header) continue;
+		const file = header[1].trim().replace(/\\/g, "/");
+		if (/^deleted file mode /m.test(chunk)) continue;
+		if (!TS_FILE_RE.test(file) || isDocOrScriptFile(file) || isTestFile(file)) continue;
+
+		const hunks = chunk.split(/(?=^@@ )/m).filter((h) => h.startsWith("@@ "));
+		for (const hunk of hunks) {
+			const hLines = hunk.split("\n");
+			const hm = hLines[0]?.match(/\+(\d+)/);
+			let lineNum = hm ? Number.parseInt(hm[1], 10) - 1 : 0;
+			const rawVars = new Set();
+
+			for (let i = 1; i < hLines.length; i++) {
+				const raw = hLines[i] ?? "";
+				if (raw.startsWith("+") && !raw.startsWith("+++")) {
+					lineNum++;
+					const code = codeOnly(raw.slice(1));
+					const declMatch = RAW_DECL_RE.exec(code);
+					if (declMatch) {
+						const varName = declMatch[1];
+						const innerArg = declMatch[2] ?? "";
+						if (!/\.replace\s*\(/.test(innerArg)) {
+							rawVars.add(varName);
+						}
+					}
+					if (rawVars.size > 0) {
+						for (const v of rawVars) {
+							const esc = v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+							const fallbackRe = new RegExp(
+								`(?:\\b${esc}\\s*(?:\\|\\||\\?\\?)\\s*0(?![.\\d])|!?\\s*\\b(?:Number\\s*\\.\\s*)?(?:isFinite|isNaN)\\s*\\(\\s*${esc}\\s*\\)\\s*\\?\\s*(?:0(?![.\\d])\\s*:|[^:?\\n]{1,100}:\\s*0(?![.\\d])))`,
+							);
+							if (fallbackRe.test(code)) {
+								violations.push({
+									file,
+									lineNum,
+									pattern: {
+										rule: "ANTI_BLIND_MONEY_NAN_ZERO_FALLBACK",
+										severity: "CRITICAL",
+										title: `2-шаговое тихое обнуление числа через \`${v}\` (\`const ${v} = Number(raw); ... ${v} || 0 / isFinite(${v}) ? ${v} : 0\`)`,
+										message:
+											`ГДЕ ВРЕД: разбиение \`Number(raw) || 0\` на 2 строки (\`const ${v} = Number(raw); ... Number.isFinite(${v}) ? ${v} : 0\`) по-прежнему молча превращает \`"15 000"\` в \`0 ₽\`!\n` +
+											`       КАК ЧИНИТЬ: используй \`safeParseKopecks\` / \`strictNumberParsing\` или возвращай \`null\` / явную ошибку валидации вместо \`0\`.`,
+										gateKey: "DICE_AUDIT",
+									},
+									codeSnippet: raw.slice(1).trim(),
+								});
+								break;
+							}
+						}
+					}
+				} else if (!raw.startsWith("-")) {
+					lineNum++;
+				}
+			}
+		}
+	}
+	return violations;
+}
+
 export function analyzeDiff(diffText, io = {}) {
 	const violations = [
 		...checkBaselineDiff(diffText),
@@ -2027,6 +2172,7 @@ export function analyzeDiff(diffText, io = {}) {
 		...checkDenteButtonIconChildren(diffText),
 		...checkLowModalZIndexCss(diffText, io),
 		...checkDirtyDraftClobber(diffText),
+		...checkTwoStepSilentZeroFallback(diffText),
 	];
 	const lines = diffText.split("\n");
 	const readFileText =
@@ -2249,9 +2395,12 @@ const HARD_ZERO_TEST_AST_RULES = new Set([
 ]);
 const NO_GROWTH_TEST_AST_RULES = new Set([
 	"test-phantom-no-sut",
+	"test-phantom-html-only",
+	"test-sut-verify-as-assertion",
 	"test-source-grep",
 	"test-size-assertion",
 	"test-weak-only",
+	"test-masked-weak-only",
 	"test-early-return-guard",
 	"test-unsafe-double-cast",
 ]);
@@ -3323,7 +3472,10 @@ export function buildAdaptiveDiffCoaching(violations) {
 		lines.push(" 4. [ТИПЫ И БОЙСКАУТ]: вместо any/!/каста/`{ ...x }` — Zod safeParse, `isPlainRecord()`, guard-clause (if (!x) return), явный лог/throw в catch + зачистка соседних долгов в файле.");
 	}
 	if ([...rules].some((r) => r.includes("MONEY"))) {
-		lines.push(" 5. [ДЕНЬГИ 8bm]: только BIGINT *Kopecks и @dental/shared/src/money.ts (0 ручных / 100 и * 0.01).");
+		lines.push(" 5. [ДЕНЬГИ 8bm]: только BIGINT *Kopecks и @dental/shared/src/money.ts (0 ручных / 100, * 0.01, сырых parseFloat/parseInt на деньгах и 0 тихих Number/+x || 0).");
+	}
+	if (rules.has("ANTI_BLIND_CATCH_UI_ONLY_NO_ERROR_SINK") || rules.has("ANTI_BLIND_ALLSETTLED_SWALLOW")) {
+		lines.push(" 5b. [ЧЕСТНЫЕ ОШИБКИ]: в `catch` не ограничивайся `setLoading(false)` (выноси в `finally`, а ошибку логируй и показывай тостом); в `Promise.allSettled` всегда обрабатывай/логируй `rejected` (`r.reason`)!");
 	}
 	if ([...rules].some((r) => r.includes("CLIPBOARD"))) {
 		lines.push(" 6. [БУФЕР ОБМЕНА]: замени голый navigator.clipboard.writeText(...) на copyToClinicClipboard(text) из @/components/ui/CopyableValue и показывай success-тост только при ok === true.");

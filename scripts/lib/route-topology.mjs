@@ -3151,10 +3151,124 @@ function extractRuntimeDepsFastFromSource(rel, source, universe, resolveFn = res
 	return deps;
 }
 
+function staticBoolValue(node) {
+	const cur = unwrapTypeExpr(node);
+	if (!cur) return null;
+	if (cur.kind === ts.SyntaxKind.TrueKeyword) return true;
+	if (cur.kind === ts.SyntaxKind.FalseKeyword || cur.kind === ts.SyntaxKind.NullKeyword) return false;
+	if (ts.isIdentifier(cur) && (cur.text === "undefined" || cur.text === "NaN")) return false;
+	if (ts.isNumericLiteral(cur)) return Number(cur.text) !== 0;
+	if (ts.isStringLiteral(cur) || ts.isNoSubstitutionTemplateLiteral(cur)) return cur.text.length > 0;
+	if (ts.isPrefixUnaryExpression(cur) && cur.operator === ts.SyntaxKind.ExclamationToken) {
+		const inner = staticBoolValue(cur.operand);
+		return inner === null ? null : !inner;
+	}
+	if (ts.isBinaryExpression(cur)) {
+		const op = cur.operatorToken.kind;
+		if (
+			op === ts.SyntaxKind.EqualsEqualsEqualsToken ||
+			op === ts.SyntaxKind.ExclamationEqualsEqualsToken ||
+			op === ts.SyntaxKind.EqualsEqualsToken ||
+			op === ts.SyntaxKind.ExclamationEqualsToken
+		) {
+			const l = unwrapTypeExpr(cur.left);
+			const r = unwrapTypeExpr(cur.right);
+			const litVal = (n) => {
+				if (!n) return undefined;
+				if (n.kind === ts.SyntaxKind.TrueKeyword) return true;
+				if (n.kind === ts.SyntaxKind.FalseKeyword) return false;
+				if (n.kind === ts.SyntaxKind.NullKeyword) return null;
+				if (ts.isNumericLiteral(n)) return Number(n.text);
+				if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) return n.text;
+				return undefined;
+			};
+			const lv = litVal(l);
+			const rv = litVal(r);
+			if (lv !== undefined && rv !== undefined) {
+				const eq = op === ts.SyntaxKind.EqualsEqualsEqualsToken || op === ts.SyntaxKind.EqualsEqualsToken;
+				return eq ? lv === rv : lv !== rv;
+			}
+		}
+	}
+	return null;
+}
+
+const PURE_NOOP_STATEMENT_CALLS = new Set(["Boolean", "String", "Number", "Object", "Array"]);
+
+function isPureNoopCallExpr(node) {
+	if (!ts.isCallExpression(node)) return false;
+	const ce = unwrapTypeExpr(node.expression);
+	if (ce && ts.isIdentifier(ce) && PURE_NOOP_STATEMENT_CALLS.has(ce.text)) {
+		return node.arguments.every((a) => !exprHasLiveSideEffect(a));
+	}
+	return false;
+}
+
+function exprHasLiveSideEffect(node) {
+	let found = false;
+	const scan = (n) => {
+		if (found || !n) return;
+		if (
+			ts.isTypeNode(n) ||
+			ts.isTypeAliasDeclaration(n) ||
+			ts.isInterfaceDeclaration(n) ||
+			ts.isArrowFunction(n) ||
+			ts.isFunctionExpression(n)
+		) {
+			return;
+		}
+		if (ts.isCallExpression(n)) {
+			if (!isPureNoopCallExpr(n)) {
+				found = true;
+				return;
+			}
+		}
+		if (
+			ts.isNewExpression(n) ||
+			ts.isAwaitExpression(n) ||
+			ts.isYieldExpression(n) ||
+			ts.isTaggedTemplateExpression(n) ||
+			ts.isJsxElement(n) ||
+			ts.isJsxSelfClosingElement(n) ||
+			ts.isJsxFragment(n) ||
+			ts.isDeleteExpression(n)
+		) {
+			found = true;
+			return;
+		}
+		if (ts.isBinaryExpression(n)) {
+			const op = n.operatorToken.kind;
+			if (
+				op === ts.SyntaxKind.EqualsToken ||
+				op === ts.SyntaxKind.PlusEqualsToken ||
+				op === ts.SyntaxKind.MinusEqualsToken ||
+				op === ts.SyntaxKind.BarBarEqualsToken ||
+				op === ts.SyntaxKind.AmpersandAmpersandEqualsToken ||
+				op === ts.SyntaxKind.QuestionQuestionEqualsToken
+			) {
+				found = true;
+				return;
+			}
+		}
+		if (
+			(ts.isPrefixUnaryExpression(n) || ts.isPostfixUnaryExpression(n)) &&
+			(n.operator === ts.SyntaxKind.PlusPlusToken || n.operator === ts.SyntaxKind.MinusMinusToken)
+		) {
+			found = true;
+			return;
+		}
+		ts.forEachChild(n, scan);
+	};
+	scan(node);
+	return found;
+}
+
 function collectRuntimeUsageInNode(rootNode) {
 	const usedIdentifiers = new Set();
 	const namespaceMembers = new Map();
 	const namespaceWholeUsed = new Set();
+	const deferredVars = [];
+	const deferredNsBindings = [];
 	const addNs = (ns, prop) => {
 		let s = namespaceMembers.get(ns);
 		if (!s) {
@@ -3172,7 +3286,6 @@ function collectRuntimeUsageInNode(rootNode) {
 			ts.isInterfaceDeclaration(node) ||
 			ts.isTypeParameterDeclaration(node) ||
 			ts.isImportDeclaration(node) ||
-			ts.isExportDeclaration(node) ||
 			ts.isImportEqualsDeclaration(node) ||
 			ts.isBreakOrContinueStatement(node) ||
 			ts.isJsxClosingElement(node) ||
@@ -3180,7 +3293,56 @@ function collectRuntimeUsageInNode(rootNode) {
 		) {
 			return;
 		}
+		if (ts.isExportDeclaration(node)) {
+			if (!node.moduleSpecifier && !node.isTypeOnly && node.exportClause && ts.isNamedExports(node.exportClause)) {
+				for (const el of node.exportClause.elements) {
+					if (el.isTypeOnly) continue;
+					const localName = el.propertyName ? el.propertyName.text : el.name.text;
+					usedIdentifiers.add(localName);
+				}
+			}
+			return;
+		}
 		if (ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isTypeAssertionExpression(node)) {
+			visit(node.expression);
+			return;
+		}
+		// Anti-Potemkin: skip statically unreachable dead branches (`if (false) { api(); }`, `false && api()`, `false ? api() : null`)
+		if (ts.isIfStatement(node)) {
+			visit(node.expression);
+			const b = staticBoolValue(node.expression);
+			if (b !== false) visit(node.thenStatement);
+			if (b !== true && node.elseStatement) visit(node.elseStatement);
+			return;
+		}
+		if (ts.isConditionalExpression(node)) {
+			visit(node.condition);
+			const b = staticBoolValue(node.condition);
+			if (b !== false) visit(node.whenTrue);
+			if (b !== true) visit(node.whenFalse);
+			return;
+		}
+		if (ts.isBinaryExpression(node)) {
+			const op = node.operatorToken.kind;
+			if (op === ts.SyntaxKind.AmpersandAmpersandToken) {
+				visit(node.left);
+				if (staticBoolValue(node.left) !== false) visit(node.right);
+				return;
+			}
+			if (op === ts.SyntaxKind.BarBarToken) {
+				visit(node.left);
+				if (staticBoolValue(node.left) !== true) visit(node.right);
+				return;
+			}
+		}
+		// Anti-Potemkin: `void myDeadApi;` / `typeof myDeadApi` without call do not constitute live UI usage (while `void fetchApi()` IS live!)
+		if (ts.isVoidExpression(node) || ts.isTypeOfExpression(node)) {
+			if (exprHasLiveSideEffect(node.expression)) visit(node.expression);
+			return;
+		}
+		// Anti-Potemkin: bare no-op statement `myDeadApi;` / `api.myDeadApi;` / `Boolean(myDeadApi);`
+		if (ts.isExpressionStatement(node)) {
+			if (!exprHasLiveSideEffect(node.expression)) return;
 			visit(node.expression);
 			return;
 		}
@@ -3201,6 +3363,43 @@ function collectRuntimeUsageInNode(rootNode) {
 			}
 			visit(node.expression);
 			visit(node.argumentExpression);
+			return;
+		}
+		if (ts.isVariableStatement(node)) {
+			const isExported = hasMod(node, ts.SyntaxKind.ExportKeyword);
+			for (const decl of node.declarationList.declarations) {
+				const init = decl.initializer ? unwrapTypeExpr(decl.initializer) : null;
+				if (!isExported && ts.isIdentifier(decl.name) && init && !exprHasLiveSideEffect(init)) {
+					// Defer `const _keep = myDeadApi;` / `const unused = { myDeadApi };` until the binding is actually referenced in live code
+					deferredVars.push({ name: decl.name.text, node: init, flushed: false });
+					continue;
+				}
+				if (!isExported && ts.isObjectBindingPattern(decl.name) && init && ts.isIdentifier(init)) {
+					for (const el of decl.name.elements) {
+						const localName = ts.isIdentifier(el.name) ? el.name.text : null;
+						const propName = el.propertyName && (ts.isIdentifier(el.propertyName) || ts.isStringLiteralLike(el.propertyName))
+							? el.propertyName.text
+							: localName;
+						if (localName) {
+							deferredNsBindings.push({
+								localName,
+								nsName: init.text,
+								propName,
+								isRest: Boolean(el.dotDotDotToken),
+								initializer: el.initializer ?? null,
+								flushed: false,
+							});
+						} else {
+							if (el.dotDotDotToken) namespaceWholeUsed.add(init.text);
+							else if (propName) addNs(init.text, propName);
+							usedIdentifiers.add(init.text);
+							if (el.initializer) visit(el.initializer);
+						}
+					}
+					continue;
+				}
+				visit(decl);
+			}
 			return;
 		}
 		if (ts.isVariableDeclaration(node)) {
@@ -3241,11 +3440,21 @@ function collectRuntimeUsageInNode(rootNode) {
 			if (node.objectAssignmentInitializer) visit(node.objectAssignmentInitializer);
 			return;
 		}
+		if (ts.isFunctionDeclaration(node)) {
+			const isExported = hasMod(node, ts.SyntaxKind.ExportKeyword);
+			if (node !== rootNode && !isExported && node.name && node.body) {
+				// Anti-Potemkin: defer unexported local `function _deadWrapper() { deadApi(); }` until referenced in live code
+				deferredVars.push({ name: node.name.text, node, isFnDecl: true, flushed: false });
+				return;
+			}
+			for (const p of node.parameters) visit(p);
+			if (node.body) visit(node.body);
+			return;
+		}
 		if (
 			ts.isMethodDeclaration(node) ||
 			ts.isGetAccessorDeclaration(node) ||
 			ts.isSetAccessorDeclaration(node) ||
-			ts.isFunctionDeclaration(node) ||
 			ts.isFunctionExpression(node)
 		) {
 			if ("name" in node && node.name && ts.isComputedPropertyName(node.name)) visit(node.name.expression);
@@ -3279,6 +3488,38 @@ function collectRuntimeUsageInNode(rootNode) {
 		ts.forEachChild(node, visit);
 	};
 	visit(rootNode);
+
+	// Fixed-point flush for deferred local aliases (`const handler = fetchApi; <Btn onClick={handler} />` passes,
+	// while unused `const _keep = deadApi;` stays dead!)
+	for (let pass = 0; pass < 8; pass += 1) {
+		let grew = false;
+		for (const item of deferredVars) {
+			if (item.flushed) continue;
+			if (usedIdentifiers.has(item.name)) {
+				item.flushed = true;
+				grew = true;
+				if (item.isFnDecl) {
+					for (const p of item.node.parameters) visit(p);
+					if (item.node.body) visit(item.node.body);
+				} else {
+					visit(item.node);
+				}
+			}
+		}
+		for (const b of deferredNsBindings) {
+			if (b.flushed) continue;
+			if (usedIdentifiers.has(b.localName)) {
+				b.flushed = true;
+				grew = true;
+				if (b.isRest) namespaceWholeUsed.add(b.nsName);
+				else if (b.propName) addNs(b.nsName, b.propName);
+				usedIdentifiers.add(b.nsName);
+				if (b.initializer) visit(b.initializer);
+			}
+		}
+		if (!grew) break;
+	}
+
 	return { usedIdentifiers, namespaceMembers, namespaceWholeUsed };
 }
 

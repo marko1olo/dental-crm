@@ -700,7 +700,7 @@ test("scanProductionSource: catches phantom-clinical-default, phantom-actor-fall
 		const position = adminUser.role ?? "Администратор";
 		const roleLabel = role === "admin" ? "Администратор" : "Врач";
 		const phoneText = patient.phone ?? "не указан";
-		const parsed = Number(rawAmount);
+		const parsed = Number(rawAmount.replace(/\s+/g, ""));
 		const safeAmount = Number.isFinite(parsed) ? parsed : 0;
 		const kop = safeParseKopecks(rawAmount) ?? 0;
 	`;
@@ -716,4 +716,137 @@ test("scanProductionSource: catches phantom-clinical-default, phantom-actor-fall
 		"apps/web/src/components/demo/demoModeModules/seeder.ts",
 	);
 	assert.deepEqual(demoFindings, []);
+});
+
+test("Anti-Bypass V2 (Holes 1-8): catches block .catch, destructuring defaults, lazy useState, unary +/ternary/2-step zero fallbacks, masked catch, HTML-only JSX, SUT verify* no-assert, and masked weak tests with 0 FP", () => {
+	// Production anti-bypass positive cases
+	const prodBypassCode = `
+		// Hole #1: block .catch(() => { return null; }) / void e / .then(ok, () => null)
+		saveInvoice().catch(() => { return null; });
+		loadList().catch(() => { return []; });
+		loadFlag().catch(() => { return false; });
+		loadCnt().catch((e) => { void e; return 0; });
+		loadVoid().catch((e) => { void String(e); return null; });
+		fetchUser().then((u) => apply(u), () => null);
+
+		// Hole #2: destructuring defaults (ts.isBindingElement)
+		const { tooth = "16", shade = "A2", doctorName = "Лечащий врач", patientName = "Пациент" } = props;
+		function renderHeader({ initialToothFdi = "36", signerName = "Главный врач" }: Props) { return initialToothFdi + signerName; }
+
+		// Hole #3: lazy useState initializers
+		const [lazyTooth] = useState(() => "16");
+		const [lazyBone] = useState(() => "D3");
+		const [lazyDoc] = useState(() => "Лечащий врач");
+		const [lazyBlockTooth] = useState(() => { return "48"; });
+
+		// Hole #4: unary +raw || 0, Math.round(Number(x)) || 0, disguised ternary, 2-step block fallback
+		const u1 = +rawAmount || 0;
+		const u2 = +rawQty ?? 0;
+		const m1 = Math.round(Number(rawSum)) || 0;
+		const t1 = Number.isFinite(Number(rawPrice)) ? Number(rawPrice) : 0;
+		const t2 = Number.isNaN(Number(rawPrice)) ? 0 : Number(rawPrice);
+		const t3 = isNaN(parseFloat(rawPrice)) ? 0 : parseFloat(rawPrice);
+		function calcTwoStep(rawA: string, rawB: string) {
+			const n = Number(rawA);
+			const a = Number.isFinite(n) ? n : 0;
+			const p = parseFloat(rawB);
+			const b = p || 0;
+			return a + b;
+		}
+
+		// Hole #7: masked silent catch via void String(e) / void Boolean(e)
+		try { runTask(); } catch (e) { void String(e); return null; }
+		try { runTask(); } catch (e) { void Boolean(e); }
+	`;
+	const prodFindings = scanProductionSource(prodBypassCode, "apps/web/src/components/billing/AdversarialBypass.tsx", { isWeb: true });
+	const prodRules = rulesIn(prodFindings);
+
+	assert.equal(prodRules.filter((r) => r === "swallowed-promise").length, 6, `Hole #1 must catch all 6 block/.then promise swallows: ${JSON.stringify(prodFindings)}`);
+	assert.equal(prodRules.filter((r) => r === "phantom-clinical-default").length, 6, `Holes #2/#3 must catch 3 destructured + 3 lazy useState clinical defaults: ${JSON.stringify(prodFindings)}`);
+	assert.equal(prodRules.filter((r) => r === "phantom-actor-fallback").length, 4, `Holes #2/#3 must catch 3 destructured + 1 lazy useState actor fallbacks: ${JSON.stringify(prodFindings)}`);
+	assert.equal(prodRules.filter((r) => r === "silent-number-zero-fallback").length, 8, `Hole #4 must catch unary +, Math.round, 3 ternaries, and 2 two-step fallbacks: ${JSON.stringify(prodFindings)}`);
+	assert.equal(prodRules.filter((r) => r === "masked-silent-catch").length, 2, `Hole #7 must catch both void String(e)/Boolean(e) masked catches: ${JSON.stringify(prodFindings)}`);
+
+	// Production anti-bypass NEGATIVE cases (0 FP!)
+	const prodCleanCode = `
+		saveInvoice().catch((err) => { logger.warn("save failed", err); return null; });
+		queueJob.then(() => undefined, () => undefined);
+		const demoTooth = isDemoShowcaseMode() ? "16" : "";
+		const { width = 16, height = 48 } = rect;
+		const { roleLabel = "Администратор" } = meta;
+		function safeFinite(existingNum: number, rawClean: string) {
+			const x = Number.isFinite(existingNum) ? existingNum : 0;
+			const cleaned = Number(rawClean.replace(/\\s+/g, ""));
+			const y = Number.isFinite(cleaned) ? cleaned : null;
+			return x + (y ?? 0);
+		}
+		try { runTask(); } catch (err) { setError(formatError(err)); return { ok: false, error: err }; }
+		try { runTask(); } catch (err) { void clientLogger.warn("failed", err); }
+	`;
+	const prodCleanFindings = scanProductionSource(prodCleanCode, "apps/web/src/components/billing/CleanCase.tsx", { isWeb: true });
+	assert.deepEqual(prodCleanFindings, [], `Zero FP expected on clean production code, got: ${JSON.stringify(prodCleanFindings)}`);
+
+	// Test anti-bypass positive & negative cases (Holes #5, #6, #8)
+	const testBypassCode = `
+		import assert from "node:assert/strict";
+		import { describe, it, expect } from "vitest";
+		import { verifyActiveStaffSession, checkPermission } from "../security/auth";
+		import { FamilyWalletModal } from "../components/FamilyWalletModal";
+
+		function assertValidDto(dto: { ok: boolean }) {
+			assert.equal(dto.ok, true);
+		}
+
+		describe("adversarial test bypasses", () => {
+			// Hole #5: bare HTML <div /> must NOT count as SUT!
+			it("phantom HTML-only JSX test", () => {
+				const el = <div className="fake"><span>ok</span></div>;
+				assert.equal(el.type, "div");
+			});
+
+			// Hole #6: calling imported SUT verify*/check* with 0 real assertions must be caught!
+			it("calls SUT verify* without any assert", () => {
+				verifyActiveStaffSession("tok-1");
+			});
+			it("calls SUT check* without any assert", () => {
+				checkPermission("doctor");
+			});
+
+			// Hole #8: masked weak assertions (Boolean(x), not.toBe(undefined), not.toBe(null), typeof === "function")
+			it("masked weak assert.ok(Boolean(x))", () => {
+				const res = checkPermission("doctor");
+				assert.ok(Boolean(res));
+			});
+			it("masked weak expect(x).not.toBe(undefined) and not.toBe(null)", () => {
+				const res = checkPermission("doctor");
+				expect(res).not.toBe(undefined);
+				expect(res).not.toBe(null);
+			});
+			it("masked weak expect(typeof fn).toBe('function')", () => {
+				expect(typeof checkPermission).toBe("function");
+			});
+
+			// Clean NEGATIVE cases (0 FP!): real SUT JSX, local assertValidDto helper, real boolean result check
+			it("clean SUT JSX component test", () => {
+				const el = <FamilyWalletModal open={true} />;
+				assert.equal(el.props.open, true);
+			});
+			it("clean local assertValidDto helper", () => {
+				const out = checkPermission("admin");
+				assertValidDto(out);
+			});
+			it("clean strict boolean property check", () => {
+				const out = checkPermission("admin");
+				assert.equal(out.allowed, true);
+			});
+		});
+	`;
+	const testRes = scanTestSource(testBypassCode, "apps/web/src/tests/adversarialBypasses.test.tsx");
+	const testRules = rulesIn(testRes.findings);
+
+	assert.equal(testRules.filter((r) => r === "test-phantom-html-only").length, 1, `Hole #5 must catch HTML-only JSX test and spare <FamilyWalletModal />: ${JSON.stringify(testRes.findings)}`);
+	assert.equal(testRules.filter((r) => r === "test-sut-verify-as-assertion").length, 2, `Hole #6 must catch SUT verify*/check* without real assert and spare local assertValidDto: ${JSON.stringify(testRes.findings)}`);
+	assert.equal(testRules.filter((r) => r === "test-masked-weak-only").length, 2, `Hole #8 must catch assert.ok(Boolean(x)) and expect(x).not.toBe(null/undefined): ${JSON.stringify(testRes.findings)}`);
+	assert.equal(testRules.filter((r) => r === "test-weak-only").length, 1, `Hole #8 must catch expect(typeof fn).toBe("function"): ${JSON.stringify(testRes.findings)}`);
+	assert.equal(testRes.findings.length, 6, `Exactly 6 findings expected (0 FP on the 3 clean tests), got: ${JSON.stringify(testRes.findings)}`);
 });
