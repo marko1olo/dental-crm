@@ -3,6 +3,10 @@
  * and canonical tool execution for CopilotStudioModal (Mandates 8b, 8be, 8bm, 8bo).
  */
 
+import {
+  reduceCopilotEventLog,
+  type CopilotSyncEvent,
+} from "@dental/shared";
 import { generateUuidV7 } from "@dental/shared/sync/hashing";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { isDemoPatientId, isDemoShowcaseMode } from "../../../lib/demoMode";
@@ -10,16 +14,21 @@ import { clientLogger } from "../../../services/logging/clientLogger";
 import { isPlainRecord } from "../../../utils/typeGuards";
 import { showToast } from "../../GlobalToast";
 import type { CopilotMessage, ToolExecutionLog } from "../../../store/copilotStore";
-import { fetchRemoteMessages } from "../../../store/copilotSessionApi";
+import { fetchCopilotSessionEvents, fetchRemoteMessages } from "../../../store/copilotSessionApi";
 import { parseActionProposal, parseJsonResponse, type CopilotUiMessage } from "../copilotTypes";
 import { getCurrentCopilotUiContext } from "../contextSync/contextStoreReader";
 import type { ConfiguratorDiffEntryDto } from "../client/c1c4ConfiguratorApi";
 import type { ConfigDiffPatchInput } from "../ConfigDiffPreviewCard";
 import type { SecretInputPromptPayload } from "../SecretInputSheet";
 import {
+  type AgentStepOutcome,
+  type AgentTurnSummary,
   type CopilotLiveStep,
   extractStepResultSummaryRu,
+  parseAgentStepOutcome,
+  parseAgentTurnSummary,
   resolveToolHumanLabel,
+  sanitizeHumanStepText,
 } from "../copilotToolHumanLabels";
 
 export type CopilotStudioTab = "dialog" | "actions" | "memory";
@@ -55,8 +64,15 @@ export interface CopilotChatMessage {
   suggestedReplies?: string[] | undefined;
   toolResult?: unknown | undefined;
   toolName?: string | undefined;
-  toolCalls?: ReadonlyArray<{ toolName: string; args?: Record<string, unknown>; result: unknown }> | undefined;
+  toolCalls?: ReadonlyArray<{
+    toolName: string;
+    args?: Record<string, unknown>;
+    result: unknown;
+    narrationRu?: string | undefined;
+    stepOutcome?: AgentStepOutcome | undefined;
+  }> | undefined;
   executedSteps?: ReadonlyArray<CopilotLiveStep> | undefined;
+  turnSummary?: AgentTurnSummary | undefined;
   isOfflineFallback?: boolean | undefined;
 }
 
@@ -126,7 +142,8 @@ export const DESKTOP_ONLY_TOOLS = new Set([
 ]);
 
 export function extractSuggestions(text: string): { cleanText: string; suggestions?: string[] | undefined } {
-  const match = text.match(/<<<SUGGESTIONS:\s*(\[[\s\S]*?\])\s*>>>/);
+  const withoutTurnSummary = text.replace(/<<<TURN_SUMMARY:[\s\S]*?(?:>>>|$)/gi, "");
+  const match = withoutTurnSummary.match(/<<<SUGGESTIONS:\s*(\[[\s\S]*?\])\s*>>>/);
   let suggestions: string[] | undefined;
   if (match && match[1]) {
     try {
@@ -139,7 +156,7 @@ export function extractSuggestions(text: string): { cleanText: string; suggestio
     }
   }
   return {
-    cleanText: text.replace(/<<<SUGGESTIONS:[\s\S]*?(?:>>>|$)/g, "").trim(),
+    cleanText: withoutTurnSummary.replace(/<<<SUGGESTIONS:[\s\S]*?(?:>>>|$)/g, "").trim(),
     suggestions,
   };
 }
@@ -207,7 +224,15 @@ export function parseChatMsgs(
     const rawConfigDiff = parseConfigDiffProposal(rec.configDiffProposal);
     const rawSecretPrompt = parseSecretInputPrompt(rec.secretPrompt);
     const rawToolCalls = Array.isArray(rec.toolCalls)
-      ? rec.toolCalls.reduce<Array<{ toolName: string; args?: Record<string, unknown>; result: unknown }>>(
+      ? rec.toolCalls.reduce<
+          Array<{
+            toolName: string;
+            args?: Record<string, unknown>;
+            result: unknown;
+            narrationRu?: string | undefined;
+            stepOutcome?: AgentStepOutcome | undefined;
+          }>
+        >(
           (acc, tc) => {
             if (!isPlainRecord(tc)) return acc;
             const rawName =
@@ -219,10 +244,17 @@ export function parseChatMsgs(
                     ? tc.name.trim()
                     : "";
             if (!rawName) return acc;
+            const narrationRu =
+              typeof tc.narrationRu === "string" && tc.narrationRu.trim()
+                ? sanitizeHumanStepText(tc.narrationRu)
+                : undefined;
+            const stepOutcome = parseAgentStepOutcome(tc.stepOutcome);
             acc.push({
               toolName: rawName,
               ...(isPlainRecord(tc.args) ? { args: tc.args } : {}),
               result: tc.result,
+              ...(narrationRu ? { narrationRu } : {}),
+              ...(stepOutcome ? { stepOutcome } : {}),
             });
             return acc;
           },
@@ -246,17 +278,24 @@ export function parseChatMsgs(
               const meta = resolveToolHumanLabel(tc.toolName, { args: tc.args });
               const resRec = isPlainRecord(tc.result) ? tc.result : undefined;
               const isAwaiting =
+                tc.stepOutcome?.status === "awaiting_confirm" ||
                 resRec?.status === "confirmation_required" ||
                 resRec?.confirmationRequired === true ||
                 resRec?.requiresConfirmation === true;
-              const isOk = !(resRec?.success === false || resRec?.ok === false);
-              const summaryRu = extractStepResultSummaryRu({}, tc.result, isOk);
+              const isOk =
+                tc.stepOutcome !== undefined
+                  ? tc.stepOutcome.status === "done"
+                  : !(resRec?.success === false || resRec?.ok === false);
+              const summaryRu = tc.stepOutcome?.whatDoneRu ?? extractStepResultSummaryRu({}, tc.result, isOk);
               return {
                 id: `hydrated-step-${i}-${idx}`,
+                kind: "tool",
                 toolName: tc.toolName,
                 category: meta.category,
                 labelInProgressRu: meta.inProgressRu,
                 labelDoneRu: meta.doneRu,
+                ...(tc.narrationRu ? { narrationRu: tc.narrationRu } : {}),
+                ...(tc.stepOutcome ? { outcome: tc.stepOutcome } : {}),
                 status: isAwaiting ? "awaiting_confirm" : isOk ? "done" : "error",
                 startedAtMs: 0,
                 ...(summaryRu ? { resultSummaryRu: summaryRu } : {}),
@@ -264,6 +303,7 @@ export function parseChatMsgs(
               };
             })
           : undefined;
+    const parsedTurnSummary = parseAgentTurnSummary(rec.turnSummary);
     const parsedActionProposals = Array.isArray(rec.actionProposals)
       ? rec.actionProposals
           .map((item) => parseActionProposal(item))
@@ -288,16 +328,118 @@ export function parseChatMsgs(
       toolName: typeof rec.toolName === "string" ? rec.toolName : undefined,
       ...(rawToolCalls && rawToolCalls.length > 0 ? { toolCalls: rawToolCalls } : {}),
       ...(derivedSteps && derivedSteps.length > 0 ? { executedSteps: derivedSteps } : {}),
+      ...(parsedTurnSummary ? { turnSummary: parsedTurnSummary } : {}),
       isOfflineFallback: Boolean(rec.isOfflineFallback),
+    };
+  });
+}
+
+export function enrichMessagesWithEventLog(
+  messages: CopilotChatMessage[],
+  events: readonly CopilotSyncEvent[],
+): CopilotChatMessage[] {
+  if (messages.length === 0 || events.length === 0) return messages;
+  const firstEvent = events[0];
+  if (!firstEvent) return messages;
+  const projection = reduceCopilotEventLog(
+    firstEvent.sessionId,
+    firstEvent.organizationId,
+    events,
+  );
+  const stepsByRun = new Map<string, CopilotLiveStep[]>();
+  const idxByRunCall = new Map<string, number>();
+
+  for (const pm of projection.messages) {
+    if (pm.role !== "tool" || !pm.runId) continue;
+    let list = stepsByRun.get(pm.runId);
+    if (!list) {
+      list = [];
+      stepsByRun.set(pm.runId, list);
+    }
+    if (pm.stepNote) {
+      list.push({
+        id: pm.id,
+        kind: "note",
+        toolName: "step_note",
+        category: "system",
+        labelInProgressRu: pm.stepNote,
+        labelDoneRu: pm.stepNote,
+        narrationRu: pm.stepNote,
+        ...(pm.stepIteration !== undefined ? { iteration: pm.stepIteration } : {}),
+        status: "done",
+        startedAtMs: 0,
+      });
+      continue;
+    }
+    const toolName = pm.toolName || "tool";
+    const meta = resolveToolHumanLabel(toolName, {
+      args: pm.toolArgs ? { ...pm.toolArgs } : undefined,
+    });
+    const key = pm.toolCallId ? `${pm.runId}:${pm.toolCallId}` : "";
+    const existingIdx = key ? idxByRunCall.get(key) : undefined;
+    if (existingIdx !== undefined && list[existingIdx]) {
+      const prev = list[existingIdx];
+      list[existingIdx] = {
+        ...prev,
+        ...(pm.narrationRu ? { narrationRu: pm.narrationRu } : {}),
+        ...(pm.stepOutcome ? { outcome: pm.stepOutcome } : {}),
+        status: pm.stepOutcome?.status ?? (pm.toolOk === false ? "error" : "done"),
+        ...(pm.stepOutcome?.whatDoneRu ? { resultSummaryRu: pm.stepOutcome.whatDoneRu } : {}),
+      };
+    } else {
+      const nextIdx = list.length;
+      list.push({
+        id: pm.toolCallId || pm.id,
+        kind: "tool",
+        toolName,
+        category: meta.category,
+        labelInProgressRu: meta.inProgressRu,
+        labelDoneRu: meta.doneRu,
+        ...(pm.narrationRu ? { narrationRu: pm.narrationRu } : {}),
+        ...(pm.stepOutcome ? { outcome: pm.stepOutcome } : {}),
+        status: pm.stepOutcome?.status ?? (pm.toolOk === false ? "error" : "done"),
+        startedAtMs: 0,
+        ...(pm.stepOutcome?.whatDoneRu ? { resultSummaryRu: pm.stepOutcome.whatDoneRu } : {}),
+        ...(meta.technicalCode ? { technicalCode: meta.technicalCode } : {}),
+      });
+      if (key) idxByRunCall.set(key, nextIdx);
+    }
+  }
+
+  const projectedAssistants = projection.messages.filter((pm) => pm.role === "assistant");
+  let assistantCursor = 0;
+
+  return messages.map((msg) => {
+    if (msg.role !== "assistant") return msg;
+    const matchedProj = projectedAssistants[assistantCursor];
+    assistantCursor += 1;
+    if (!matchedProj) return msg;
+    const runSteps = matchedProj.runId ? stepsByRun.get(matchedProj.runId) : undefined;
+    const resolvedSummary: AgentTurnSummary | undefined =
+      msg.turnSummary ??
+      matchedProj.turnSummary ??
+      (matchedProj.runId ? projection.turnSummariesByRunId?.[matchedProj.runId] : undefined);
+    const mergedSteps =
+      runSteps && runSteps.length > 0
+        ? runSteps
+        : msg.executedSteps;
+    if (!mergedSteps && !resolvedSummary) return msg;
+    return {
+      ...msg,
+      ...(mergedSteps ? { executedSteps: mergedSteps } : {}),
+      ...(resolvedSummary ? { turnSummary: resolvedSummary } : {}),
     };
   });
 }
 
 export async function hydrateCopilotThreadMessages(sId: string): Promise<CopilotChatMessage[] | null> {
   try {
-    const list = await fetchRemoteMessages(sId);
+    const [list, delta] = await Promise.all([
+      fetchRemoteMessages(sId),
+      fetchCopilotSessionEvents(sId, 0, { limit: 300 }),
+    ]);
     if (!list?.length) return null;
-    return parseChatMsgs(
+    const baseMessages = parseChatMsgs(
       list.map((raw) => {
         const m = isPlainRecord(raw) ? raw : {};
         const role = m.role === "assistant" ? "assistant" : "user";
@@ -318,6 +460,9 @@ export async function hydrateCopilotThreadMessages(sId: string): Promise<Copilot
         };
       }),
     );
+    return delta?.events.length
+      ? enrichMessagesWithEventLog(baseMessages, delta.events)
+      : baseMessages;
   } catch (err) {
     clientLogger.warn("[CopilotStudioModal] Hydrate session offline:", err);
     return null;

@@ -3,6 +3,8 @@
  * @description Type definitions for DENTE AI Copilot Store.
  */
 
+import type { AgentTurnSummary } from "@dental/shared";
+import type { CopilotLiveStep } from "../components/copilot/copilotToolHumanLabels";
 import type { ContextTelemetryData } from "../components/copilot/telemetry/telemetryTypes";
 
 export type AiTrustLevel = "confirm_all" | "balanced" | "autonomous";
@@ -59,6 +61,8 @@ export type CopilotToolExecutionLog = ToolExecutionLog;
 export interface CopilotMessage {
 	id?: string | undefined; role: "user" | "assistant" | "system"; text?: string | undefined; content?: string | undefined;
 	timestamp?: string | undefined; createdAt?: string | undefined; toolCalls?: unknown; actionProposal?: unknown;
+	executedSteps?: readonly CopilotLiveStep[] | undefined;
+	turnSummary?: AgentTurnSummary | undefined;
 	seq?: number | undefined;
 	deviceId?: string | undefined;
 	runtimeMode?: "web_browser" | "desktop_native" | "android_capacitor" | undefined;

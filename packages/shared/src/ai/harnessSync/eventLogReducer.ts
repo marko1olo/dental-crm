@@ -23,6 +23,8 @@ import {
 } from "../../sync/hlc.js";
 import type { TaskPlan } from "../taskPlanTracker.js";
 import type {
+	AgentStepOutcome,
+	AgentTurnSummary,
 	CopilotInteractionMode,
 	CopilotSyncEvent,
 	CopilotTrustLevel,
@@ -57,6 +59,11 @@ export interface ProjectedMessage {
 	readonly toolName?: string | undefined;
 	readonly toolArgs?: Readonly<Record<string, unknown>> | undefined;
 	readonly toolOk?: boolean | undefined;
+	readonly narrationRu?: string | undefined;
+	readonly stepOutcome?: AgentStepOutcome | undefined;
+	readonly stepNote?: string | undefined;
+	readonly stepIteration?: number | undefined;
+	readonly turnSummary?: AgentTurnSummary | undefined;
 	readonly tainted: boolean;
 	readonly createdAtIso: string;
 }
@@ -99,6 +106,7 @@ export interface SessionProjection {
 	readonly lastRuntimeMode: RuntimeMode | null;
 	readonly taintedLabels: readonly string[];
 	readonly messages: readonly ProjectedMessage[];
+	readonly turnSummariesByRunId?: Readonly<Record<string, AgentTurnSummary>> | undefined;
 	readonly pendingConfirmations: Readonly<Record<string, PendingConfirmationState>>;
 	readonly totals: ProjectedRunTotals;
 	readonly seenSeqs: readonly number[];
@@ -412,6 +420,9 @@ export function applyCopilotSyncEvent(
 		}
 
 		case "assistant_message": {
+			const cachedSummary =
+				event.payload.turnSummary ??
+				(event.runId !== undefined ? state.turnSummariesByRunId?.[event.runId] : undefined);
 			const msg: ProjectedMessage = {
 				seq: event.seq,
 				id: event.id,
@@ -420,6 +431,7 @@ export function applyCopilotSyncEvent(
 				deviceId: event.deviceId,
 				runtimeMode: event.runtimeMode,
 				...(event.runId !== undefined ? { runId: event.runId } : {}),
+				...(cachedSummary !== undefined ? { turnSummary: cachedSummary } : {}),
 				tainted: nextTaintedLabels.length > 0,
 				createdAtIso: event.createdAtIso,
 			};
@@ -441,6 +453,7 @@ export function applyCopilotSyncEvent(
 				toolCallId: event.payload.callId,
 				toolName: event.payload.toolName,
 				toolArgs: event.payload.args,
+				...(event.payload.narrationRu !== undefined ? { narrationRu: event.payload.narrationRu } : {}),
 				tainted: nextTaintedLabels.length > 0,
 				createdAtIso: event.createdAtIso,
 			};
@@ -468,12 +481,64 @@ export function applyCopilotSyncEvent(
 				toolCallId: event.payload.callId,
 				toolName: event.payload.toolName,
 				toolOk: event.payload.ok,
+				...(event.payload.stepOutcome !== undefined ? { stepOutcome: event.payload.stepOutcome } : {}),
 				tainted: resultTainted,
 				createdAtIso: event.createdAtIso,
 			};
 			return {
 				...baseNext,
 				messages: [...state.messages, msg],
+			};
+		}
+
+		case "step_note": {
+			const msg: ProjectedMessage = {
+				seq: event.seq,
+				id: event.id,
+				role: "tool",
+				content: event.payload.text,
+				deviceId: event.deviceId,
+				runtimeMode: event.runtimeMode,
+				...(event.runId !== undefined ? { runId: event.runId } : {}),
+				toolName: "step_note",
+				stepNote: event.payload.text,
+				stepIteration: event.payload.iteration,
+				tainted: nextTaintedLabels.length > 0,
+				createdAtIso: event.createdAtIso,
+			};
+			return {
+				...baseNext,
+				messages: [...state.messages, msg],
+			};
+		}
+
+		case "turn_summary": {
+			const runKey = event.runId ?? `seq:${event.seq}`;
+			const nextSummaries: Record<string, AgentTurnSummary> = {
+				...(state.turnSummariesByRunId ?? {}),
+				[runKey]: event.payload,
+			};
+			// Also attach to an already-projected assistant message from the same run if it arrived earlier
+			let updatedMessages = state.messages;
+			if (event.runId !== undefined) {
+				let targetIdx = -1;
+				for (let i = state.messages.length - 1; i >= 0; i -= 1) {
+					const m = state.messages[i];
+					if (m && m.role === "assistant" && m.runId === event.runId) {
+						targetIdx = i;
+						break;
+					}
+				}
+				if (targetIdx >= 0) {
+					updatedMessages = state.messages.map((m, idx) =>
+						idx === targetIdx ? { ...m, turnSummary: event.payload } : m,
+					);
+				}
+			}
+			return {
+				...baseNext,
+				messages: updatedMessages,
+				turnSummariesByRunId: nextSummaries,
 			};
 		}
 

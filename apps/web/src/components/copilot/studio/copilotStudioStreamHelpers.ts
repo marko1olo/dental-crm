@@ -20,8 +20,11 @@ import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
 import { executeCopilotToolSideEffects } from "../copilotUiActionExecutor";
 import {
+  type AgentTurnSummary,
   type CopilotLiveStep,
   extractStepResultSummaryRu,
+  parseAgentStepOutcome,
+  parseAgentTurnSummary,
   resolveToolHumanLabel,
   sanitizeHumanStepText,
 } from "../copilotToolHumanLabels";
@@ -43,6 +46,7 @@ export interface SseProcessState {
   pendingToolName?: string | undefined;
   toolCalls?: CopilotStreamToolCallRecord[] | undefined;
   liveSteps?: CopilotLiveStep[] | undefined;
+  turnSummary?: AgentTurnSummary | undefined;
   resolvedServerSessionId: string;
   activeRunId?: string | undefined;
   undoBatchId?: string | undefined;
@@ -263,6 +267,44 @@ export function processCopilotSseEvent(params: {
 
   if (evType === "token" && typeof data.text === "string") {
     state.accumulatedText += data.text;
+  } else if (evType === "step_note" && typeof data.text === "string") {
+    const noteText = sanitizeHumanStepText(data.text);
+    if (noteText) {
+      if (data.replacesStreamedInterim === true && state.accumulatedText.trim().length > 0) {
+        const trimmedAcc = state.accumulatedText.trim();
+        if (trimmedAcc === noteText || trimmedAcc.endsWith(noteText)) {
+          state.accumulatedText = trimmedAcc.slice(0, trimmedAcc.length - noteText.length).trim();
+        }
+      }
+      if (!state.liveSteps) {
+        state.liveSteps = [];
+      }
+      const iterationNum = typeof data.iteration === "number" ? data.iteration : 1;
+      const noteId = `step-note-${iterationNum}-${state.liveSteps.length}`;
+      const alreadyHasNote = state.liveSteps.some(
+        (s) => s.kind === "note" && s.labelDoneRu === noteText && s.iteration === iterationNum,
+      );
+      if (!alreadyHasNote) {
+        state.liveSteps.push({
+          id: noteId,
+          kind: "note",
+          toolName: "step_note",
+          category: "system",
+          labelInProgressRu: noteText,
+          labelDoneRu: noteText,
+          narrationRu: noteText,
+          iteration: iterationNum,
+          status: "done",
+          startedAtMs: Date.now(),
+        });
+        setLiveSteps?.([...state.liveSteps]);
+      }
+    }
+  } else if (evType === "turn_summary") {
+    const parsedSummary = parseAgentTurnSummary(data.summary ?? data);
+    if (parsedSummary) {
+      state.turnSummary = parsedSummary;
+    }
   } else if (
     (evType === "thought" || evType === "thinking" || evType === "reasoning") &&
     typeof data.text === "string"
@@ -327,15 +369,21 @@ export function processCopilotSseEvent(params: {
         (rawCallId && s.id === String(rawCallId)) ||
         (!rawCallId && s.status === "running" && s.toolName === toolName),
     );
+    const evNarrationRaw = readOptionalStringProp(data, "narrationRu");
+    const evNarrationRu = evNarrationRaw ? sanitizeHumanStepText(evNarrationRaw) : undefined;
     const existingStep = existingIdx >= 0 ? state.liveSteps[existingIdx] : undefined;
     const nextStep: CopilotLiveStep = {
       id: existingStep ? existingStep.id : stepId,
+      kind: "tool",
       toolName,
       ...(evDomain ? { domain: evDomain } : {}),
       ...(evAction ? { action: evAction } : {}),
       category: humanMeta.category,
       labelInProgressRu: humanMeta.inProgressRu,
       labelDoneRu: humanMeta.doneRu,
+      ...(evNarrationRu || existingStep?.narrationRu
+        ? { narrationRu: evNarrationRu || existingStep?.narrationRu }
+        : {}),
       status: isConfirmEvent ? "awaiting_confirm" : "running",
       startedAtMs: existingStep ? existingStep.startedAtMs : Date.now(),
       ...(humanMeta.technicalCode ? { technicalCode: humanMeta.technicalCode } : {}),
@@ -429,7 +477,8 @@ export function processCopilotSseEvent(params: {
       args: resolvedEvArgs,
       summaryRu: readOptionalStringProp(data, "summaryRu"),
     });
-    const resultSummaryRu = extractStepResultSummaryRu(data, rawToolResult, isOk);
+    const stepOutcome = parseAgentStepOutcome(data.stepOutcome);
+    const resultSummaryRu = stepOutcome?.whatDoneRu ?? extractStepResultSummaryRu(data, rawToolResult, isOk);
     const explicitDurationMs =
       typeof data.durationMs === "number" && Number.isFinite(data.durationMs) && data.durationMs >= 0
         ? Math.round(data.durationMs)
@@ -472,11 +521,13 @@ export function processCopilotSseEvent(params: {
           (matchedStep.startedAtMs > 0 ? Math.max(1, Date.now() - matchedStep.startedAtMs) : undefined);
         state.liveSteps[matchIdx] = {
           ...matchedStep,
+          kind: "tool",
           ...(evDomain ? { domain: evDomain } : {}),
           ...(evAction ? { action: evAction } : {}),
           category: humanMeta.category,
           labelInProgressRu: humanMeta.inProgressRu,
           labelDoneRu: humanMeta.doneRu,
+          ...(stepOutcome ? { outcome: stepOutcome } : {}),
           status: resolvedStepStatus,
           ...(computedDuration !== undefined ? { durationMs: computedDuration } : {}),
           ...(resultSummaryRu ? { resultSummaryRu } : {}),
@@ -485,12 +536,14 @@ export function processCopilotSseEvent(params: {
       } else {
         state.liveSteps.push({
           id: rawCallId ? String(rawCallId) : `${state.pendingToolName}-${Date.now()}`,
+          kind: "tool",
           toolName: state.pendingToolName,
           ...(evDomain ? { domain: evDomain } : {}),
           ...(evAction ? { action: evAction } : {}),
           category: humanMeta.category,
           labelInProgressRu: humanMeta.inProgressRu,
           labelDoneRu: humanMeta.doneRu,
+          ...(stepOutcome ? { outcome: stepOutcome } : {}),
           status: resolvedStepStatus,
           startedAtMs: Date.now(),
           ...(explicitDurationMs !== undefined ? { durationMs: explicitDurationMs } : {}),
@@ -626,6 +679,10 @@ export function processCopilotSseEvent(params: {
     if (data.plan !== undefined) {
       onPlanUpdated?.(data.plan);
     }
+    const doneSummary = parseAgentTurnSummary(data.turnSummary);
+    if (doneSummary) {
+      state.turnSummary = doneSummary;
+    }
     if (typeof data.text === "string" && !state.accumulatedText) {
       state.accumulatedText = data.text;
     }
@@ -640,14 +697,22 @@ export function processCopilotSseEvent(params: {
   const shouldSyncMessage =
     Boolean(state.accumulatedText) ||
     Boolean(state.pendingToolResult) ||
+    Boolean(state.turnSummary) ||
     hasPendingActions ||
     Boolean(finalizedSteps && (evType === "done" || evType === "final" || evType === "final_answer"));
 
   if (shouldSyncMessage) {
     const { cleanText, suggestions } = extractSuggestions(state.accumulatedText);
+    const hasCompletedServerTools = Boolean(
+      state.toolCalls && state.toolCalls.length > 0 && !state.pendingAction && !hasPendingActions,
+    );
+    const shouldClearLocalProposal =
+      (Boolean(state.undoBatchId) || hasCompletedServerTools) &&
+      !state.pendingAction &&
+      !hasPendingActions;
     const effectiveAction =
       state.pendingAction ??
-      (!state.undoBatchId && localPendingAction
+      (!shouldClearLocalProposal && localPendingAction
         ? { ...localPendingAction, payload: { ...(localPendingAction.payload || {}) } }
         : undefined);
     const effectiveActions: CopilotActionProposalItem[] | undefined =
@@ -662,10 +727,10 @@ export function processCopilotSseEvent(params: {
           ? {
               ...m,
               text: cleanText,
-              actionProposal: state.undoBatchId && !state.pendingAction && !hasPendingActions
+              actionProposal: shouldClearLocalProposal
                 ? undefined
                 : (effectiveAction ?? m.actionProposal),
-              actionProposals: state.undoBatchId && !state.pendingAction && !hasPendingActions
+              actionProposals: shouldClearLocalProposal
                 ? undefined
                 : (effectiveActions ?? m.actionProposals),
               configDiffProposal: state.pendingConfigDiff ?? m.configDiffProposal,
@@ -678,6 +743,7 @@ export function processCopilotSseEvent(params: {
               toolResult: state.pendingToolResult ?? m.toolResult,
               toolName: state.pendingToolName ?? m.toolName,
               ...(finalizedSteps ? { executedSteps: finalizedSteps } : {}),
+              ...(state.turnSummary ? { turnSummary: state.turnSummary } : {}),
             }
           : m,
       ),

@@ -2,7 +2,8 @@
  * harnessTypes.ts — Event and parameter definitions for Autonomous Clinical Dental Agent Harness
  */
 
-import type { TaskPlan } from "@dental/shared";
+import type { AgentStepOutcome, AgentTurnSummary, TaskPlan } from "@dental/shared";
+export type { AgentStepOutcome, AgentTurnSummary };
 import type {
 	AgentRouterChatMessage,
 	AgentRouterClient,
@@ -28,12 +29,25 @@ export interface AgentHarnessEventReasoning {
 	text: string;
 }
 
+export interface AgentHarnessEventStepNote {
+	type: "step_note";
+	text: string;
+	iteration: number;
+	replacesStreamedInterim?: boolean | undefined;
+}
+
+export interface AgentHarnessEventTurnSummary {
+	type: "turn_summary";
+	summary: AgentTurnSummary;
+}
+
 export interface AgentHarnessEventToolStart {
 	type: "tool_start";
 	tool: string;
 	toolName?: string | undefined;
 	domain?: string | undefined;
 	action?: string | undefined;
+	narrationRu?: string | undefined;
 	args: Record<string, unknown>;
 	callId: string;
 }
@@ -48,6 +62,7 @@ export interface AgentHarnessEventToolEnd {
 	ok?: boolean | undefined;
 	durationMs?: number | undefined;
 	summaryRu?: string | undefined;
+	stepOutcome?: AgentStepOutcome | undefined;
 	uiSyncHint?: string | undefined;
 	result: unknown;
 	callId: string;
@@ -100,6 +115,7 @@ export interface AgentHarnessEventDone {
 	compacted?: boolean | undefined;
 	compactionTier?: CompactionTier | undefined;
 	plan?: TaskPlan | undefined;
+	turnSummary?: AgentTurnSummary | undefined;
 	undoBatchId?: string | undefined;
 }
 
@@ -112,6 +128,8 @@ export interface AgentHarnessEventError {
 export type AgentHarnessEvent =
 	| AgentHarnessEventToken
 	| AgentHarnessEventReasoning
+	| AgentHarnessEventStepNote
+	| AgentHarnessEventTurnSummary
 	| AgentHarnessEventToolStart
 	| AgentHarnessEventToolEnd
 	| AgentHarnessEventConfirmationRequired
@@ -186,6 +204,8 @@ export interface AgentHarnessResult {
 		tool: string;
 		args: Record<string, unknown>;
 		result: unknown;
+		narrationRu?: string | undefined;
+		stepOutcome?: AgentStepOutcome | undefined;
 	}>;
 	iterations: number;
 	undoBatchId?: string | undefined;
@@ -193,6 +213,7 @@ export interface AgentHarnessResult {
 	compacted?: boolean | undefined;
 	compactionTier?: CompactionTier | undefined;
 	summary?: string | undefined;
+	turnSummary?: AgentTurnSummary | undefined;
 	plan?: TaskPlan | undefined;
 	tokenUsage?: AgentHarnessTokenUsage | undefined;
 }

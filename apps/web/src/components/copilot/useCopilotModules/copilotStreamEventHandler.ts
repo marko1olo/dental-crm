@@ -12,8 +12,11 @@ import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards
 import { executeCopilotToolSideEffects } from "../copilotUiActionExecutor";
 import { extractTelemetryPatchFromSseEvent } from "../telemetry/telemetryTypes";
 import {
+  type AgentTurnSummary,
   type CopilotLiveStep,
   extractStepResultSummaryRu,
+  parseAgentStepOutcome,
+  parseAgentTurnSummary,
   resolveToolHumanLabel,
   sanitizeHumanStepText,
 } from "../copilotToolHumanLabels";
@@ -135,6 +138,7 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
   const startedToolKeys = new Set<string>();
   const argsByCallId = new Map<string, Record<string, unknown>>();
   const liveSteps: CopilotLiveStep[] = [];
+  let latestTurnSummary: AgentTurnSummary | undefined;
 
   const emitLiveSteps = () => {
     onLiveStepsChange?.([...liveSteps]);
@@ -169,6 +173,29 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
           },
         ];
       });
+    } else if (event === "step_note" && typeof data.text === "string") {
+      const noteText = sanitizeHumanStepText(data.text);
+      if (noteText) {
+        const iterationNum = typeof data.iteration === "number" ? data.iteration : 1;
+        liveSteps.push({
+          id: `step-note-${iterationNum}-${liveSteps.length}`,
+          kind: "note",
+          toolName: "step_note",
+          category: "system",
+          labelInProgressRu: noteText,
+          labelDoneRu: noteText,
+          narrationRu: noteText,
+          iteration: iterationNum,
+          status: "done",
+          startedAtMs: Date.now(),
+        });
+        emitLiveSteps();
+      }
+    } else if (event === "turn_summary") {
+      const parsedSummary = parseAgentTurnSummary(data.summary ?? data);
+      if (parsedSummary) {
+        latestTurnSummary = parsedSummary;
+      }
     } else if (event === "status") {
       const statusText = sanitizeHumanStepText(
         readOptionalStringProp(data, "summaryRu") ??
@@ -244,16 +271,22 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
         args: toolArgs,
         summaryRu: evSummaryRu,
       });
+      const evNarrationRaw = readOptionalStringProp(data, "narrationRu");
+      const evNarrationRu = evNarrationRaw ? sanitizeHumanStepText(evNarrationRaw) : undefined;
       const stepIdx = liveSteps.findIndex((s) => s.id === callId);
       const existingStartStep = stepIdx >= 0 ? liveSteps[stepIdx] : undefined;
       const nextLiveStep: CopilotLiveStep = {
         id: callId,
+        kind: "tool",
         toolName,
         ...(evDomain ? { domain: evDomain } : {}),
         ...(evAction ? { action: evAction } : {}),
         category: humanMeta.category,
         labelInProgressRu: humanMeta.inProgressRu,
         labelDoneRu: humanMeta.doneRu,
+        ...(evNarrationRu || existingStartStep?.narrationRu
+          ? { narrationRu: evNarrationRu || existingStartStep?.narrationRu }
+          : {}),
         status: "running",
         startedAtMs: existingStartStep ? existingStartStep.startedAtMs : Date.now(),
         ...(humanMeta.technicalCode ? { technicalCode: humanMeta.technicalCode } : {}),
@@ -329,7 +362,8 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
         args: toolArgs,
         summaryRu: readOptionalStringProp(data, "summaryRu"),
       });
-      const resultSummaryRu = extractStepResultSummaryRu(data, res, isOk);
+      const stepOutcome = parseAgentStepOutcome(data.stepOutcome);
+      const resultSummaryRu = stepOutcome?.whatDoneRu ?? extractStepResultSummaryRu(data, res, isOk);
 
       let stepIdx = callId ? liveSteps.findIndex((s) => s.id === callId) : -1;
       if (stepIdx < 0 && toolName) {
@@ -354,11 +388,13 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
           (matchedLiveStep.startedAtMs > 0 ? Math.max(1, Date.now() - matchedLiveStep.startedAtMs) : undefined);
         liveSteps[stepIdx] = {
           ...matchedLiveStep,
+          kind: "tool",
           ...(evDomain ? { domain: evDomain } : {}),
           ...(evAction ? { action: evAction } : {}),
           category: humanMeta.category,
           labelInProgressRu: humanMeta.inProgressRu,
           labelDoneRu: humanMeta.doneRu,
+          ...(stepOutcome ? { outcome: stepOutcome } : {}),
           status: resolvedLiveStepStatus,
           ...(computedDuration !== undefined ? { durationMs: computedDuration } : {}),
           ...(resultSummaryRu ? { resultSummaryRu } : {}),
@@ -368,12 +404,14 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
       } else if (toolName) {
         liveSteps.push({
           id: callId || `${toolName}-${Date.now()}`,
+          kind: "tool",
           toolName,
           ...(evDomain ? { domain: evDomain } : {}),
           ...(evAction ? { action: evAction } : {}),
           category: humanMeta.category,
           labelInProgressRu: humanMeta.inProgressRu,
           labelDoneRu: humanMeta.doneRu,
+          ...(stepOutcome ? { outcome: stepOutcome } : {}),
           status: resolvedLiveStepStatus,
           startedAtMs: Date.now(),
           ...(explicitDurationMs !== undefined ? { durationMs: explicitDurationMs } : {}),
@@ -669,16 +707,21 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
       if (finalizedSteps.length > 0) {
         onLiveStepsChange?.(finalizedSteps);
       }
+      const resolvedDoneSummary = parseAgentTurnSummary(data.turnSummary) ?? latestTurnSummary;
       setPhase(null);
       setMessages((prev) => {
         const next = prev.map((m) =>
           (m.kind === "text" || m.kind === "thinking") && m.streaming ? { ...m, streaming: false } : m,
         );
-        if (finalizedSteps.length === 0) return next;
+        if (finalizedSteps.length === 0 && !resolvedDoneSummary) return next;
         for (let idx = next.length - 1; idx >= 0; idx -= 1) {
           const item = next[idx];
           if (item && item.kind === "text" && item.role === "assistant") {
-            next[idx] = { ...item, executedSteps: finalizedSteps };
+            next[idx] = {
+              ...item,
+              ...(finalizedSteps.length > 0 ? { executedSteps: finalizedSteps } : {}),
+              ...(resolvedDoneSummary ? { turnSummary: resolvedDoneSummary } : {}),
+            };
             break;
           }
         }

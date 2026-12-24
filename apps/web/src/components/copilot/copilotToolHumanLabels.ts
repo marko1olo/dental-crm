@@ -3,8 +3,16 @@
  * для всех инструментов и доменов клинического ассистента DENTE CRM.
  */
 
+import {
+	agentStepOutcomeSchema,
+	agentTurnSummarySchema,
+	type AgentStepOutcome,
+	type AgentTurnSummary,
+} from "@dental/shared";
 import { stripTechnicalJargon } from "../../lib/apiResponseHandler";
 import { isPlainRecord } from "../../utils/typeGuards";
+
+export type { AgentStepOutcome, AgentTurnSummary };
 
 export type CopilotToolCategory =
 	| "clinical"
@@ -31,17 +39,33 @@ export type CopilotLiveStepStatus =
 
 export interface CopilotLiveStep {
 	readonly id: string;
+	readonly kind?: "tool" | "note" | undefined;
 	readonly toolName: string;
 	readonly domain?: string | undefined;
 	readonly action?: string | undefined;
 	readonly category: CopilotToolCategory;
 	readonly labelInProgressRu: string;
 	readonly labelDoneRu: string;
+	readonly narrationRu?: string | undefined;
+	readonly outcome?: AgentStepOutcome | undefined;
+	readonly iteration?: number | undefined;
 	readonly status: CopilotLiveStepStatus;
 	readonly startedAtMs: number;
 	readonly durationMs?: number | undefined;
 	readonly resultSummaryRu?: string | undefined;
 	readonly technicalCode?: string | undefined;
+}
+
+export function parseAgentStepOutcome(raw: unknown): AgentStepOutcome | undefined {
+	if (!isPlainRecord(raw)) return undefined;
+	const parsed = agentStepOutcomeSchema.safeParse(raw);
+	return parsed.success ? parsed.data : undefined;
+}
+
+export function parseAgentTurnSummary(raw: unknown): AgentTurnSummary | undefined {
+	if (!isPlainRecord(raw)) return undefined;
+	const parsed = agentTurnSummarySchema.safeParse(raw);
+	return parsed.success ? parsed.data : undefined;
 }
 
 interface LabelEntry {

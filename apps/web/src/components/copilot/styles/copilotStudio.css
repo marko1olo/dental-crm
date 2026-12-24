@@ -63,7 +63,7 @@
 /* Apple HIG тактильный хэндл для мобильного Bottom Sheet (36x6px) */
 .copilot-studio-drag-handle-wrap {
   display: none; justify-content: center;
-  padding-top: 3px; padding-bottom: 1px; touch-action: none;
+  padding-top: 10px; padding-bottom: 8px; touch-action: none;
 }
 @media (max-width: 768px) {
   .copilot-studio-drag-handle-wrap { display: flex; }

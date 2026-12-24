@@ -114,7 +114,10 @@ export async function addMessageToDb(
 			const eventPayload: Record<string, unknown> =
 				params.role === "user"
 					? { content: params.content, source: "text" }
-					: { content: params.content };
+					: {
+							content: params.content,
+							...(params.turnSummary ? { turnSummary: params.turnSummary } : {}),
+						};
 			const appended = await appendCopilotEventInTx(tx, {
 				organizationId: orgId,
 				sessionId,

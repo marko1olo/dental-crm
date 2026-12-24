@@ -121,7 +121,7 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 				</div>
 				{resolvedActiveTooth && (resolvedPatientName || propActiveTooth !== undefined) ? (
 					<span
-						className="copilot-telemetry-tooth-badge px-1.5 py-0.5 rounded text-xs font-bold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/25 shrink-0"
+						className="copilot-telemetry-tooth-badge px-1.5 py-0.5 rounded text-xs font-medium bg-[var(--paper)] text-[var(--ink-2,var(--ink))] border border-[var(--line)] shrink-0"
 						title={`Зуб ${resolvedActiveTooth}`}
 						data-tooth={`Зуб ${resolvedActiveTooth}`}
 					>

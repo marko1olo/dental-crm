@@ -123,7 +123,7 @@ export const CopilotCashboxInvoiceCard: React.FC<CopilotCashboxInvoiceCardProps>
 				<div className="flex items-center gap-2">
 					<DenteButton
 						type="button"
-						variant="primary"
+						variant="secondary"
 						size="sm"
 						onClick={handleQuickFiscalize}
 						data-testid="copilot-open-cashbox-primary-btn"

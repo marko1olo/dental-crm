@@ -1,6 +1,6 @@
 import type { DesktopNativeApi } from "../../../native/desktop/types";
 import { isPlainRecord } from "../../../utils/typeGuards";
-import type { CopilotLiveStep } from "../copilotToolHumanLabels";
+import type { AgentTurnSummary, CopilotLiveStep } from "../copilotToolHumanLabels";
 
 export interface TextUiMessage {
 	id?: string | undefined;
@@ -11,6 +11,7 @@ export interface TextUiMessage {
 	streaming?: boolean | undefined;
 	toolCalls?: Array<{ id: string; name: string; args: Record<string, unknown> }> | undefined;
 	executedSteps?: ReadonlyArray<CopilotLiveStep> | undefined;
+	turnSummary?: AgentTurnSummary | undefined;
 }
 
 export interface ToolUiMessage {

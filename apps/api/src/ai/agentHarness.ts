@@ -11,9 +11,13 @@
 
 export {
 	MAX_REACT_ITERATIONS,
+	type AgentStepOutcome,
+	type AgentTurnSummary,
 	type AgentHarnessTokenUsage,
 	type AgentHarnessEventToken,
 	type AgentHarnessEventReasoning,
+	type AgentHarnessEventStepNote,
+	type AgentHarnessEventTurnSummary,
 	type AgentHarnessEventToolStart,
 	type AgentHarnessEventToolEnd,
 	type AgentHarnessEventConfirmationRequired,

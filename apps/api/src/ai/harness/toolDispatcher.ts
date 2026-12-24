@@ -2,7 +2,7 @@
  * toolDispatcher.ts — Tool Invocation, Two-Phase Confirmation Guard & Stuck Sentinel
  */
 
-import type { TaskPlan } from "@dental/shared";
+import type { AgentStepOutcome, TaskPlan } from "@dental/shared";
 import type { AgentRouterToolCall } from "../agentRouterClient.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
@@ -27,6 +27,11 @@ import {
 import { redactPreviewPii, validateAndFormatToolCall } from "./resilience/index.js";
 import { findCrmActionSpec } from "./discovery/domainCatalog.js";
 import type { AgentHarnessEvent, GranularAgentPermissions } from "./harnessTypes.js";
+import {
+	buildAgentStepOutcome,
+	buildFallbackNarrationRu,
+	extractAndStripReasonRu,
+} from "./stepOutcomeBuilder.js";
 
 function isTaskPlan(value: unknown): value is TaskPlan {
 	return (
@@ -163,6 +168,8 @@ export interface ToolDispatchResult {
 	toolName: string;
 	parsedArgs: Record<string, unknown>;
 	result: unknown;
+	narrationRu?: string | undefined;
+	stepOutcome?: AgentStepOutcome | undefined;
 	activePlan?: TaskPlan | undefined;
 	isConfirmationRequired?: boolean | undefined;
 }
@@ -191,7 +198,11 @@ export class ToolDispatcher {
 		const toolName = call.function.name;
 		const canonicalToolName = normalizeToolName(toolName);
 		const rawArgsInput = call.function.arguments;
-		const looseParsedArgs = safeParseToolArguments<Record<string, unknown>>(call) || {};
+		const rawLooseArgs = safeParseToolArguments<Record<string, unknown>>(call) || {};
+		const { cleanArgs: looseParsedArgs, reasonRu: looseReasonRu } = extractAndStripReasonRu(
+			rawLooseArgs,
+			canonicalToolName,
+		);
 
 		const extractMeta = (argsObj: Record<string, unknown>) => {
 			const domain =
@@ -207,10 +218,21 @@ export class ToolDispatcher {
 			};
 		};
 
+		const initialMeta = extractMeta(looseParsedArgs);
+		let effectiveNarrationRu =
+			looseReasonRu ??
+			buildFallbackNarrationRu({
+				toolName,
+				...initialMeta,
+				args: looseParsedArgs,
+				clinicTimezone: this.effectiveToolContext.clinicTimezone,
+			});
+
 		const emitToolEnd = (
 			result: unknown,
 			argsObj: Record<string, unknown>,
-		): void => {
+			isConfirmationRequired = false,
+		): AgentStepOutcome => {
 			const durationMs = Math.max(0, Date.now() - startedAt);
 			const meta = extractMeta(argsObj);
 			const rec = isPlainRecord(result) ? result : undefined;
@@ -220,6 +242,14 @@ export class ToolDispatcher {
 				rec?.status === "failed" ||
 				(typeof rec?.error === "string" && rec.error.length > 0)
 			);
+			const stepOutcome = buildAgentStepOutcome({
+				toolName,
+				...meta,
+				args: argsObj,
+				result,
+				clinicTimezone: this.effectiveToolContext.clinicTimezone,
+				isConfirmationRequired,
+			});
 			const rawSummary =
 				typeof rec?.summaryRu === "string" && rec.summaryRu.trim()
 					? rec.summaryRu.trim()
@@ -227,7 +257,7 @@ export class ToolDispatcher {
 						? rec.message.trim()
 						: typeof rec?.error === "string" && rec.error.trim()
 							? rec.error.trim()
-							: undefined;
+							: stepOutcome.whatDoneRu;
 			const sanitizedSummary = rawSummary
 				? redactPreviewPii(rawSummary.replace(/\s+/g, " ").trim(), 200)
 				: undefined;
@@ -248,17 +278,20 @@ export class ToolDispatcher {
 				ok,
 				durationMs,
 				...(summaryRu ? { summaryRu } : {}),
+				stepOutcome,
 				...(uiSyncHint ? { uiSyncHint } : {}),
 				result,
 				callId: call.id,
 			});
+			return stepOutcome;
 		};
 
 		this.onEvent?.({
 			type: "tool_start",
 			tool: toolName,
 			toolName,
-			...extractMeta(looseParsedArgs),
+			...initialMeta,
+			...(effectiveNarrationRu ? { narrationRu: effectiveNarrationRu } : {}),
 			args: looseParsedArgs,
 			callId: call.id,
 		});
@@ -285,12 +318,14 @@ export class ToolDispatcher {
 				recoverable: true,
 			};
 
-			emitToolEnd(desktopDeniedResult, looseParsedArgs);
+			const stepOutcome = emitToolEnd(desktopDeniedResult, looseParsedArgs);
 
 			return {
 				toolName,
 				parsedArgs: looseParsedArgs,
 				result: desktopDeniedResult,
+				narrationRu: effectiveNarrationRu,
+				stepOutcome,
 				activePlan: currentPlan,
 				isConfirmationRequired: false,
 			};
@@ -305,17 +340,27 @@ export class ToolDispatcher {
 		if (!syntaxCheck.ok) {
 			this.consecutiveFailures++;
 			this.lastFailedToolName = toolName;
-			emitToolEnd(syntaxCheck.rejection, looseParsedArgs);
+			const stepOutcome = emitToolEnd(syntaxCheck.rejection, looseParsedArgs);
 			return {
 				toolName,
 				parsedArgs: {},
 				result: syntaxCheck.rejection,
+				narrationRu: effectiveNarrationRu,
+				stepOutcome,
 				activePlan: currentPlan,
 				isConfirmationRequired: false,
 			};
 		}
-		const rawExplicitConfirmedFalse = syntaxCheck.args.confirmed === false;
-		const parsedArgs: Record<string, unknown> = syntaxCheck.args;
+		// Strip narration-only `reason_ru` BEFORE `.strict()` Zod schema validation & tool execution (08S §13)
+		const { cleanArgs: strippedSyntaxArgs, reasonRu: strictReasonRu } = extractAndStripReasonRu(
+			syntaxCheck.args,
+			canonicalToolName,
+		);
+		if (strictReasonRu) {
+			effectiveNarrationRu = strictReasonRu;
+		}
+		const rawExplicitConfirmedFalse = strippedSyntaxArgs.confirmed === false;
+		const parsedArgs: Record<string, unknown> = strippedSyntaxArgs;
 
 		// 3. Two-phase execution guard based on Trust Level & Fine-Grained Permissions
 		let isAutoApprovedByGranular = false;
@@ -478,12 +523,14 @@ export class ToolDispatcher {
 				args: parsedArgs,
 			};
 
-			emitToolEnd(pendingResult, parsedArgs);
+			const stepOutcome = emitToolEnd(pendingResult, parsedArgs, true);
 
 			return {
 				toolName,
 				parsedArgs,
 				result: pendingResult,
+				narrationRu: effectiveNarrationRu,
+				stepOutcome,
 				activePlan: currentPlan,
 				isConfirmationRequired: true,
 			};
@@ -499,11 +546,13 @@ export class ToolDispatcher {
 		if (!schemaCheck.ok) {
 			this.consecutiveFailures++;
 			this.lastFailedToolName = toolName;
-			emitToolEnd(schemaCheck.rejection, parsedArgs);
+			const stepOutcome = emitToolEnd(schemaCheck.rejection, parsedArgs);
 			return {
 				toolName,
 				parsedArgs,
 				result: schemaCheck.rejection,
+				narrationRu: effectiveNarrationRu,
+				stepOutcome,
 				activePlan: currentPlan,
 				isConfirmationRequired: false,
 			};
@@ -549,11 +598,13 @@ export class ToolDispatcher {
 							hookOutcome.blockReason ??
 							"Действие заблокировано правилом клиники.",
 					};
-					emitToolEnd(blockedRes, parsedArgs);
+					const stepOutcome = emitToolEnd(blockedRes, parsedArgs);
 					return {
 						toolName,
 						parsedArgs,
 						result: blockedRes,
+						narrationRu: effectiveNarrationRu,
+						stepOutcome,
 						activePlan: currentPlan,
 						isConfirmationRequired: false,
 					};
@@ -628,12 +679,14 @@ export class ToolDispatcher {
 			}
 		}
 
-		emitToolEnd(toolResult, parsedArgs);
+		const stepOutcome = emitToolEnd(toolResult, parsedArgs);
 
 		return {
 			toolName,
 			parsedArgs,
 			result: toolResult,
+			narrationRu: effectiveNarrationRu,
+			stepOutcome,
 			activePlan: updatedPlan,
 			isConfirmationRequired: false,
 		};

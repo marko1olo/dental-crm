@@ -17,13 +17,26 @@ export function renderFinancialAndGenericSection(tool: string, obj: Obj, result:
     tool.includes('cashbox') ||
     tool.includes('createinvoicedraft') ||
     obj.amountKopecks !== undefined ||
-    obj.totalKopecks !== undefined
+    obj.totalKopecks !== undefined ||
+    obj.totalPriceKopecks !== undefined
   ) {
-    const rawTotalKopecks = Number(
-      obj.amountKopecks ||
-        obj.totalKopecks ||
-        (typeof obj.total_rub === 'number' ? rublesToKopecks(obj.total_rub) : 0)
-    );
+    const pickFiniteKopecks = (val: unknown): number | undefined => {
+      if (typeof val === 'number' && Number.isFinite(val)) return Math.round(val);
+      if (typeof val === 'string' && /^-?\d+$/.test(val.trim())) {
+        const parsed = Number(val.trim());
+        return Number.isFinite(parsed) ? Math.round(parsed) : undefined;
+      }
+      return undefined;
+    };
+    const resolvedKopecks =
+      pickFiniteKopecks(obj.amountKopecks) ??
+      pickFiniteKopecks(obj.totalKopecks) ??
+      pickFiniteKopecks(obj.totalPriceKopecks) ??
+      pickFiniteKopecks(obj.netAmountKopecks) ??
+      pickFiniteKopecks(obj.balanceDueKopecks) ??
+      (typeof obj.total_rub === 'number' && Number.isFinite(obj.total_rub)
+        ? rublesToKopecks(obj.total_rub)
+        : undefined);
     const rawItems = Array.isArray(obj.items)
       ? obj.items.filter(isPlainRecord).map((it) => ({
           name: String(it.name || it.procedureName || 'Стоматологическая процедура'),
@@ -33,13 +46,16 @@ export function renderFinancialAndGenericSection(tool: string, obj: Obj, result:
           ),
         }))
       : [];
+    if (resolvedKopecks === undefined && rawItems.length === 0) {
+      return null;
+    }
 
     const invoiceData: CopilotCashboxInvoiceData = {
       patientId: typeof obj.patientId === 'string' ? obj.patientId : undefined,
       patientName: typeof obj.patientName === 'string' ? obj.patientName : undefined,
       invoiceNumber: typeof obj.invoiceNumber === 'string' ? obj.invoiceNumber : undefined,
       items: rawItems,
-      totalKopecks: rawTotalKopecks,
+      totalKopecks: resolvedKopecks ?? 0,
       doctorDiscountPercent:
         typeof obj.doctorDiscountPercent === 'number'
           ? obj.doctorDiscountPercent

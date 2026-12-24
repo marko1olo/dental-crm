@@ -7,6 +7,7 @@
 import {
 	generateUuidV7,
 	normalizeLegacyRuntimeMode,
+	type AgentTurnSummary,
 	type RuntimeMode,
 } from "@dental/shared";
 
@@ -87,6 +88,7 @@ export interface AddMessageParams {
 	readonly role: CopilotRole;
 	readonly content: string;
 	readonly toolCalls?: Record<string, unknown>[] | null | undefined;
+	readonly turnSummary?: AgentTurnSummary | undefined;
 	readonly autoCompact?: boolean | undefined;
 	readonly deviceId?: string | null | undefined;
 	readonly runtimeMode?: string | null | undefined;

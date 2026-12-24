@@ -22,7 +22,7 @@ import {
 	AiQuotaOrganizationRequiredError,
 	runWithAiPrivacyContext,
 } from "../../ai/privacy/index.js";
-import type { GranularAgentPermissions } from "../../ai/harness/harnessTypes.js";
+import type { AgentStepOutcome, AgentTurnSummary, GranularAgentPermissions } from "../../ai/harness/harnessTypes.js";
 import type { AgentRuntimeMode } from "../../ai/dentalTools.js";
 import type { AgentRouterChatMessage } from "../../ai/agentRouterClient.js";
 import { defaultCopilotActionManager } from "../../ai/copilotActionManager.js";
@@ -1161,11 +1161,18 @@ export async function registerAgentChatRoutes(
 					| {
 							text?: string | undefined;
 							toolCalls?:
-								| ReadonlyArray<{ tool: string; args: Record<string, unknown>; result: unknown }>
+								| ReadonlyArray<{
+										tool: string;
+										args: Record<string, unknown>;
+										result: unknown;
+										narrationRu?: string | undefined;
+										stepOutcome?: AgentStepOutcome | undefined;
+								  }>
 								| undefined;
 							iterations?: number | undefined;
 							compacted?: boolean | undefined;
 							summary?: string | undefined;
+							turnSummary?: AgentTurnSummary | undefined;
 					  }
 					| undefined,
 				modeLabel: "SSE" | "JSON",
@@ -1217,8 +1224,13 @@ export async function registerAgentChatRoutes(
 									tool: tc.tool,
 									args: tc.args,
 									result: tc.result,
+									...(tc.narrationRu ? { narrationRu: tc.narrationRu } : {}),
+									...(tc.stepOutcome ? { stepOutcome: tc.stepOutcome } : {}),
 							  }))
 							: null,
+						...(outcome.turnSummary ? { turnSummary: outcome.turnSummary } : {}),
+						runId,
+						deviceId: requestDeviceId ?? null,
 						autoCompact: body.enableAutoCompaction ?? true,
 					});
 				} catch (persistErr) {
@@ -1322,6 +1334,7 @@ export async function registerAgentChatRoutes(
 												toolName: event.toolName ?? event.tool,
 												...(event.domain ? { domain: event.domain } : {}),
 												...(event.action ? { action: event.action } : {}),
+												...(event.narrationRu ? { narrationRu: event.narrationRu } : {}),
 												args: event.args,
 											},
 											sessionWideWs: true,
@@ -1346,9 +1359,45 @@ export async function registerAgentChatRoutes(
 												toolName: event.toolName ?? event.tool,
 												ok: event.ok !== false,
 												...(event.summaryRu ? { summary: event.summaryRu } : {}),
+												...(event.stepOutcome ? { stepOutcome: event.stepOutcome } : {}),
 												untrusted: curTaint.length > 0,
 												taintedLabels: curTaint,
 											},
+											sessionWideWs: true,
+										});
+									}),
+								);
+							} else if (event.type === "step_note" && effectiveSessionId) {
+								enqueueEventLogWrite(() =>
+									runWriteTx(async (tx) => {
+										await appendCopilotEventInTx(tx, {
+											organizationId,
+											sessionId: effectiveSessionId,
+											userId: doctorId ?? null,
+											eventType: "step_note",
+											runId,
+											deviceId: requestDeviceId,
+											runtimeMode,
+											payload: {
+												text: event.text,
+												iteration: event.iteration,
+											},
+											sessionWideWs: true,
+										});
+									}),
+								);
+							} else if (event.type === "turn_summary" && effectiveSessionId) {
+								enqueueEventLogWrite(() =>
+									runWriteTx(async (tx) => {
+										await appendCopilotEventInTx(tx, {
+											organizationId,
+											sessionId: effectiveSessionId,
+											userId: doctorId ?? null,
+											eventType: "turn_summary",
+											runId,
+											deviceId: requestDeviceId,
+											runtimeMode,
+											payload: { ...event.summary },
 											sessionWideWs: true,
 										});
 									}),
@@ -1364,6 +1413,7 @@ export async function registerAgentChatRoutes(
 											callId: event.callId,
 											args: event.args,
 											arguments: event.args,
+											...(event.narrationRu ? { narrationRu: event.narrationRu } : {}),
 											...(event.domain ? { domain: event.domain } : {}),
 											...(event.action ? { action: event.action } : {}),
 										}),
@@ -1384,6 +1434,7 @@ export async function registerAgentChatRoutes(
 											...(event.ok !== undefined ? { ok: event.ok } : {}),
 											...(event.durationMs !== undefined ? { durationMs: event.durationMs } : {}),
 											...(event.summaryRu ? { summaryRu: event.summaryRu } : {}),
+											...(event.stepOutcome ? { stepOutcome: event.stepOutcome } : {}),
 											...(event.uiSyncHint ? { uiSyncHint: event.uiSyncHint } : {}),
 										}),
 									);
@@ -1404,6 +1455,7 @@ export async function registerAgentChatRoutes(
 										runId,
 										...(effectiveSessionId ? { sessionId: effectiveSessionId } : {}),
 										...(event.undoBatchId ? { undoBatchId: event.undoBatchId } : {}),
+										...(event.turnSummary ? { turnSummary: event.turnSummary } : {}),
 									};
 									reply.raw.write(formatSseMessage("final", donePayload));
 									reply.raw.write(formatSseMessage("done", donePayload));
@@ -1525,6 +1577,7 @@ export async function registerAgentChatRoutes(
 											toolName: event.toolName ?? event.tool,
 											...(event.domain ? { domain: event.domain } : {}),
 											...(event.action ? { action: event.action } : {}),
+											...(event.narrationRu ? { narrationRu: event.narrationRu } : {}),
 											args: event.args,
 										},
 										sessionWideWs: true,
@@ -1549,9 +1602,45 @@ export async function registerAgentChatRoutes(
 											toolName: event.toolName ?? event.tool,
 											ok: event.ok !== false,
 											...(event.summaryRu ? { summary: event.summaryRu } : {}),
+											...(event.stepOutcome ? { stepOutcome: event.stepOutcome } : {}),
 											untrusted: curTaint.length > 0,
 											taintedLabels: curTaint,
 										},
+										sessionWideWs: true,
+									});
+								}),
+							);
+						} else if (event.type === "step_note" && effectiveSessionId) {
+							enqueueEventLogWrite(() =>
+								runWriteTx(async (tx) => {
+									await appendCopilotEventInTx(tx, {
+										organizationId,
+										sessionId: effectiveSessionId,
+										userId: doctorId ?? null,
+										eventType: "step_note",
+										runId,
+										deviceId: requestDeviceId,
+										runtimeMode,
+										payload: {
+											text: event.text,
+											iteration: event.iteration,
+										},
+										sessionWideWs: true,
+									});
+								}),
+							);
+						} else if (event.type === "turn_summary" && effectiveSessionId) {
+							enqueueEventLogWrite(() =>
+								runWriteTx(async (tx) => {
+									await appendCopilotEventInTx(tx, {
+										organizationId,
+										sessionId: effectiveSessionId,
+										userId: doctorId ?? null,
+										eventType: "turn_summary",
+										runId,
+										deviceId: requestDeviceId,
+										runtimeMode,
+										payload: { ...event.summary },
 										sessionWideWs: true,
 									});
 								}),
@@ -1589,6 +1678,7 @@ export async function registerAgentChatRoutes(
 					compacted: result.compacted,
 					...(result.compactionTier ? { compactionTier: result.compactionTier } : {}),
 					summary: result.summary,
+					...(result.turnSummary ? { turnSummary: result.turnSummary } : {}),
 					tokenUsage: result.tokenUsage,
 				});
 			} catch (err: unknown) {

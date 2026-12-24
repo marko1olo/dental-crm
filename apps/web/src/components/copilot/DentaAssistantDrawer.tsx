@@ -50,6 +50,7 @@ import {
   executePrimaryProposalAction,
   executeBatchProposalActions,
 } from "./studio/copilotStudioStreamHelpers";
+import { executeCopilotDeepLink } from "./copilotUiActionExecutor";
 import type { CopilotLiveStep } from "./copilotToolHumanLabels";
 
 export type { CopilotStudioTab, CopilotChatMessage };
@@ -292,6 +293,14 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
   const abortedByUserRef = useRef<boolean>(false);
 
   useEffect(() => {
+    if (streamAbortRef.current) {
+      abortedByUserRef.current = true;
+      streamAbortRef.current.abort();
+      streamAbortRef.current = null;
+      activeRunIdRef.current = null;
+      activeSessionIdRef.current = null;
+      setIsStreaming(false);
+    }
     batchConfirmInFlightRef.current = false;
     setBatchConfirmProgress(null);
     setActionError(null);
@@ -299,7 +308,22 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
     setLiveSteps([]);
     setCurrentThought("");
     setActiveToolName(null);
-  }, [threadKey]);
+  }, [threadKey, patientId]);
+
+  const handleStepDeepLinkClick = useCallback(
+    (target: string) => {
+      const navigated = executeCopilotDeepLink(target, { patientId: ctxSnapshot.patientId });
+      if (
+        navigated &&
+        typeof window !== "undefined" &&
+        (window.innerWidth <= 768 ||
+          document.documentElement.classList.contains("mobile-touch-shell"))
+      ) {
+        handleClose();
+      }
+    },
+    [ctxSnapshot.patientId, handleClose],
+  );
 
   const activeThreadRunStatus = useMemo(
     () => threads.find((t) => t.id === activeThreadId)?.runStatus,
@@ -469,6 +493,9 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
         : undefined;
     let streamFailed = false;
     const handleSseEvent = (event: string, data: Record<string, unknown>) => {
+      if (abortController.signal.aborted || streamAbortRef.current !== abortController) {
+        return;
+      }
       processCopilotSseEvent({
         event,
         data,
@@ -649,10 +676,16 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
             : m,
         ),
       );
-    } else if (completedSteps.length > 0) {
+    } else if (completedSteps.length > 0 || sseState.turnSummary) {
       setAndTrackMessages((prev) =>
         prev.map((m) =>
-          m.id === assistantMsgId ? { ...m, executedSteps: completedSteps } : m,
+          m.id === assistantMsgId
+            ? {
+                ...m,
+                ...(completedSteps.length > 0 ? { executedSteps: completedSteps } : {}),
+                ...(sseState.turnSummary ? { turnSummary: sseState.turnSummary } : {}),
+              }
+            : m,
         ),
       );
     }
@@ -895,6 +928,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
           onApplyAllActions={handleApplyBatchActions}
           batchConfirmProgress={batchConfirmProgress}
           onSendMessage={handleSendMessage}
+          onDeepLinkClick={handleStepDeepLinkClick}
           executeApiTool={executeApiTool}
           onOpenSecretPrompt={setActiveSecretPrompt}
           onOpenConfiguratorPrompt={(prompt) => {

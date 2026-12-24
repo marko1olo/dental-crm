@@ -20,6 +20,10 @@ import {
 } from "./copilotSessionApi";
 import { normalizeLegacyRuntimeMode, type SessionProjection } from "@dental/shared";
 import {
+	type CopilotLiveStep,
+	resolveToolHumanLabel,
+} from "../components/copilot/copilotToolHumanLabels";
+import {
 	CopilotCrossDeviceSyncEngine,
 	dispatchOrQueueCopilotMutation,
 	flushPendingCopilotOutbox,
@@ -99,22 +103,104 @@ function applyProjectionToStore(sessionId: string, projection: SessionProjection
 			minute: "2-digit",
 			hour12: false,
 		});
+		const stepsByRunId = new Map<string, CopilotLiveStep[]>();
+		const callIdxByRunAndCallId = new Map<string, number>();
+		for (const m of projection.messages) {
+			if (m.role !== "tool" || !m.runId) continue;
+			let runSteps = stepsByRunId.get(m.runId);
+			if (!runSteps) {
+				runSteps = [];
+				stepsByRunId.set(m.runId, runSteps);
+			}
+			if (m.stepNote) {
+				runSteps.push({
+					id: m.id,
+					kind: "note",
+					toolName: "step_note",
+					category: "system",
+					labelInProgressRu: m.stepNote,
+					labelDoneRu: m.stepNote,
+					narrationRu: m.stepNote,
+					...(m.stepIteration !== undefined ? { iteration: m.stepIteration } : {}),
+					status: "done",
+					startedAtMs: 0,
+				});
+				continue;
+			}
+			const toolName = m.toolName || "tool";
+			const meta = resolveToolHumanLabel(toolName, {
+				args: m.toolArgs ? { ...m.toolArgs } : undefined,
+			});
+			const callKey = m.toolCallId ? `${m.runId}:${m.toolCallId}` : "";
+			const existingIdx = callKey ? callIdxByRunAndCallId.get(callKey) : undefined;
+			if (existingIdx !== undefined && runSteps[existingIdx]) {
+				const prev = runSteps[existingIdx];
+				const outcomeStatus =
+					m.stepOutcome?.status ?? (m.toolOk === false ? "error" : "done");
+				runSteps[existingIdx] = {
+					...prev,
+					...(m.narrationRu ? { narrationRu: m.narrationRu } : {}),
+					...(m.stepOutcome ? { outcome: m.stepOutcome } : {}),
+					status: outcomeStatus,
+					...(m.stepOutcome?.whatDoneRu
+						? { resultSummaryRu: m.stepOutcome.whatDoneRu }
+						: m.content && !m.content.startsWith("{")
+							? { resultSummaryRu: m.content }
+							: {}),
+				};
+			} else {
+				const nextIdx = runSteps.length;
+				const outcomeStatus =
+					m.stepOutcome?.status ??
+					(m.toolOk === false ? "error" : m.toolOk === true ? "done" : "done");
+				runSteps.push({
+					id: m.toolCallId || m.id,
+					kind: "tool",
+					toolName,
+					category: meta.category,
+					labelInProgressRu: meta.inProgressRu,
+					labelDoneRu: meta.doneRu,
+					...(m.narrationRu ? { narrationRu: m.narrationRu } : {}),
+					...(m.stepOutcome ? { outcome: m.stepOutcome } : {}),
+					status: outcomeStatus,
+					startedAtMs: 0,
+					...(m.stepOutcome?.whatDoneRu
+						? { resultSummaryRu: m.stepOutcome.whatDoneRu }
+						: {}),
+					...(meta.technicalCode ? { technicalCode: meta.technicalCode } : {}),
+				});
+				if (callKey) {
+					callIdxByRunAndCallId.set(callKey, nextIdx);
+				}
+			}
+		}
+
 		const projectedMessages: CopilotMessage[] = projection.messages
 			.filter((m) => m.role === "user" || m.role === "assistant")
-			.map((m) => ({
-				id: m.id,
-				role: m.role === "assistant" ? "assistant" : "user",
-				text: m.content,
-				createdAt: m.createdAtIso,
-				timestamp: new Date(m.createdAtIso).toLocaleTimeString("ru-RU", {
-					hour: "2-digit",
-					minute: "2-digit",
-					hour12: false,
-				}),
-				seq: m.seq,
-				deviceId: m.deviceId,
-				runtimeMode: m.runtimeMode,
-			}));
+			.map((m) => {
+				const runSteps = m.role === "assistant" && m.runId ? stepsByRunId.get(m.runId) : undefined;
+				const resolvedSummary =
+					m.turnSummary ??
+					(m.role === "assistant" && m.runId
+						? projection.turnSummariesByRunId?.[m.runId]
+						: undefined);
+				return {
+					id: m.id,
+					role: m.role === "assistant" ? "assistant" : "user",
+					text: m.content,
+					createdAt: m.createdAtIso,
+					timestamp: new Date(m.createdAtIso).toLocaleTimeString("ru-RU", {
+						hour: "2-digit",
+						minute: "2-digit",
+						hour12: false,
+					}),
+					...(runSteps && runSteps.length > 0 ? { executedSteps: runSteps } : {}),
+					...(resolvedSummary ? { turnSummary: resolvedSummary } : {}),
+					seq: m.seq,
+					deviceId: m.deviceId,
+					runtimeMode: m.runtimeMode,
+				};
+			});
 
 		const existingThread = state.threads.find((t) => t.id === sessionId);
 		const lastMsg = projectedMessages[projectedMessages.length - 1];

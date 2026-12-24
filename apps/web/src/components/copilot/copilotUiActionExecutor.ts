@@ -979,3 +979,92 @@ export function executeCopilotToolSideEffects(
 
 	return { invalidatedKeys, emittedEvents };
 }
+
+/**
+ * Navigates from a `stepOutcome.deepLink.target` string (e.g. `"odontogram:36"`,
+ * `"schedule:2026-12-26"`, `"billing"`, `"cashbox"`, `"plans"`, `"emr"`, `"imaging"`)
+ * directly into the live CRM view/surface using the canonical navigation pipeline.
+ */
+export function executeCopilotDeepLink(
+	rawTarget: string,
+	context?: { readonly patientId?: string | null | undefined },
+): boolean {
+	const target = rawTarget.trim();
+	if (!target) return false;
+
+	const [rawPrefix, rawArg] = target.split(":");
+	const prefix = (rawPrefix ?? "").trim().toLowerCase();
+	const arg = (rawArg ?? "").trim();
+	const resolvedPatientId =
+		context?.patientId ??
+		usePatientStore.getState().selectedPatientId ??
+		useAppStore.getState().activePatientId ??
+		undefined;
+
+	const navPayload: Record<string, unknown> = {
+		...(resolvedPatientId ? { patientId: resolvedPatientId } : {}),
+	};
+
+	switch (prefix) {
+		case "odontogram": {
+			const tooth = readOptionalToothNumber(arg);
+			navPayload.targetView = "visit";
+			if (tooth !== undefined) {
+				navPayload.toothNumber = tooth;
+			}
+			break;
+		}
+		case "schedule": {
+			navPayload.targetView = "schedule";
+			if (/^\d{4}-\d{2}-\d{2}$/.test(arg)) {
+				navPayload.scheduleDate = arg;
+			}
+			break;
+		}
+		case "billing":
+			navPayload.targetView = "finance";
+			break;
+		case "cashbox":
+			navPayload.targetView = "finance";
+			navPayload.openSurface = "cashbox";
+			break;
+		case "plans":
+			navPayload.targetView = "pipeline";
+			break;
+		case "emr":
+			navPayload.targetView = "visit";
+			break;
+		case "patients":
+			navPayload.targetView = "patients";
+			break;
+		case "imaging":
+			navPayload.targetView = "imaging";
+			break;
+		case "documents":
+			navPayload.targetView = "documents";
+			break;
+		case "lab":
+			navPayload.targetView = "lab";
+			break;
+		case "inventory":
+			navPayload.targetView = "inventory";
+			break;
+		case "settings":
+			navPayload.targetView = "settings";
+			break;
+		default:
+			if (isAppView(prefix)) {
+				navPayload.targetView = prefix;
+			} else {
+				return false;
+			}
+	}
+
+	const outcome = executeCopilotToolSideEffects({
+		toolName: "navigate_crm_ui",
+		args: navPayload,
+		result: { uiAction: "navigate_crm_ui", ...navPayload },
+		ok: true,
+	});
+	return Boolean(outcome.navigatedView || outcome.openedSurface || outcome.selectedTooth);
+}

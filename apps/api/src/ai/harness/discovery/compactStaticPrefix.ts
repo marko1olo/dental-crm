@@ -87,12 +87,12 @@ export interface PrefixBudgetReport {
 }
 
 const DOMAIN_MAP_BLOCK = CRM_DOMAINS.map(
-	(d) => `- ${d.id}: ${d.shortMapRu}`,
-).join("\n");
+	(d) => `${d.id}: ${d.titleRu}`,
+).join("; ");
 
 const SKILL_INDEX_BLOCK = SKILL_REGISTRY.map(
-	(s) => `- ${s.slug}: ${s.titleRu}`,
-).join("\n");
+	(s) => `${s.slug}: ${s.titleRu}`,
+).join("; ");
 
 function getRuntimeProfileBlock(runtimeMode: AgentRuntimeMode): string {
 	switch (runtimeMode) {
@@ -121,6 +121,8 @@ function buildPrefixText(runtimeMode: AgentRuntimeMode): string {
 		"3. Ошибка аргументов — повтори раз; `UNKNOWN_TOOL` — `crm_discover`; `403`/`DESKTOP_DENIED`/`TAINT_LOCKED` — объясни.",
 		"4. После вызовов отчитайся врачу (ID, зубы, суммы, ошибки, подтверждения).",
 		"5. Протоколы — `read_skill`; внешние серверы — `mcp_gateway`.",
+		"6. В каждом вызове инструмента пиши короткий `reason_ru` врачу (до 90 симв.: что и зачем делаешь).",
+		"7. После 1+ шагов или разбора добавляй в конце ответа `<<<TURN_SUMMARY: {\"findings\":[],\"results\":[],\"attention\":[],\"sources\":[],\"nextSteps\":[]}>>>`.",
 		"Домены (`crm_discover`):",
 		DOMAIN_MAP_BLOCK,
 		"Навыки (`read_skill`):",

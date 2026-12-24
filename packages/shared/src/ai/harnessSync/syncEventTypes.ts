@@ -69,6 +69,8 @@ export const COPILOT_SYNC_EVENT_TYPES = [
 	"assistant_message",
 	"tool_call",
 	"tool_result",
+	"step_note",
+	"turn_summary",
 	"confirmation_requested",
 	"confirmation_resolved",
 	"plan_updated",
@@ -82,6 +84,68 @@ export const COPILOT_SYNC_EVENT_TYPES = [
 
 export const copilotSyncEventTypeSchema = z.enum(COPILOT_SYNC_EVENT_TYPES);
 export type CopilotSyncEventType = z.infer<typeof copilotSyncEventTypeSchema>;
+
+export const agentStepOutcomeDiffSchema = z
+	.object({
+		before: z.string().max(240).optional(),
+		after: z.string().max(240).optional(),
+	})
+	.strict();
+
+export const agentStepOutcomeDeepLinkSchema = z
+	.object({
+		label: z.string().min(1).max(80),
+		target: z.string().min(1).max(160),
+	})
+	.strict();
+
+export const agentStepOutcomeSchema = z
+	.object({
+		status: z.enum(["done", "awaiting_confirm", "error"]),
+		whatDoneRu: z.string().min(1).max(240),
+		chips: z.array(z.string().min(1).max(80)).max(8).optional(),
+		diff: agentStepOutcomeDiffSchema.optional(),
+		warnings: z.array(z.string().min(1).max(240)).max(5).optional(),
+		sources: z.array(z.string().min(1).max(80)).max(6).optional(),
+		priceBasisRu: z.string().min(1).max(180).optional(),
+		deepLink: agentStepOutcomeDeepLinkSchema.optional(),
+	})
+	.strict();
+
+export interface AgentStepOutcome {
+	readonly status: "done" | "awaiting_confirm" | "error";
+	readonly whatDoneRu: string;
+	readonly chips?: readonly string[] | undefined;
+	readonly diff?: {
+		readonly before?: string | undefined;
+		readonly after?: string | undefined;
+	} | undefined;
+	readonly warnings?: readonly string[] | undefined;
+	readonly sources?: readonly string[] | undefined;
+	readonly priceBasisRu?: string | undefined;
+	readonly deepLink?: {
+		readonly label: string;
+		readonly target: string;
+	} | undefined;
+}
+
+export const agentTurnSummarySchema = z
+	.object({
+		findings: z.array(z.string().min(1).max(280)).max(6).optional(),
+		results: z.array(z.string().min(1).max(280)).max(6).optional(),
+		attention: z.array(z.string().min(1).max(280)).max(6).optional(),
+		sources: z.array(z.string().min(1).max(80)).max(8).optional(),
+		nextSteps: z.array(z.string().min(1).max(160)).max(5).optional(),
+	})
+	.strict();
+
+export interface AgentTurnSummary {
+	readonly findings?: readonly string[] | undefined;
+	readonly results?: readonly string[] | undefined;
+	readonly attention?: readonly string[] | undefined;
+	readonly sources?: readonly string[] | undefined;
+	readonly nextSteps?: readonly string[] | undefined;
+}
 
 export const hlcTimestampStringSchema = z
 	.string()
@@ -244,6 +308,7 @@ export const copilotAssistantMessageEventSchema = z
 				content: z.string().max(200_000),
 				modelId: z.string().max(160).optional(),
 				finishReason: z.string().max(64).optional(),
+				turnSummary: agentTurnSummarySchema.optional(),
 			})
 			.strict(),
 	})
@@ -259,6 +324,7 @@ export const copilotToolCallEventSchema = z
 				toolName: z.string().min(1).max(160),
 				domain: z.string().max(80).optional(),
 				action: z.string().max(80).optional(),
+				narrationRu: z.string().max(240).optional(),
 				args: z.record(z.string(), z.unknown()).default({}),
 			})
 			.strict(),
@@ -276,11 +342,33 @@ export const copilotToolResultEventSchema = z
 				ok: z.boolean(),
 				summary: z.string().max(100_000).optional(),
 				errorCode: z.string().max(120).optional(),
+				stepOutcome: agentStepOutcomeSchema.optional(),
 				untrusted: z.boolean().default(false),
 				taintedLabels: z.array(z.string().min(1).max(120)).default([]),
 				compacted: z.boolean().optional(),
 			})
 			.strict(),
+	})
+	.strict();
+
+export const copilotStepNoteEventSchema = z
+	.object({
+		...baseEventFields,
+		eventType: z.literal("step_note"),
+		payload: z
+			.object({
+				text: z.string().min(1).max(300),
+				iteration: nonNegativeSafeIntSchema.default(1),
+			})
+			.strict(),
+	})
+	.strict();
+
+export const copilotTurnSummaryEventSchema = z
+	.object({
+		...baseEventFields,
+		eventType: z.literal("turn_summary"),
+		payload: agentTurnSummarySchema,
 	})
 	.strict();
 
@@ -434,6 +522,8 @@ export const copilotSyncEventSchema = z.discriminatedUnion("eventType", [
 	copilotAssistantMessageEventSchema,
 	copilotToolCallEventSchema,
 	copilotToolResultEventSchema,
+	copilotStepNoteEventSchema,
+	copilotTurnSummaryEventSchema,
 	copilotConfirmationRequestedEventSchema,
 	copilotConfirmationResolvedEventSchema,
 	copilotPlanUpdatedEventSchema,

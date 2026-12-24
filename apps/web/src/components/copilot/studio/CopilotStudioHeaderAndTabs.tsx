@@ -105,8 +105,7 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
     mobileCachedTokens > 0 && mobileCacheDenom > 0
       ? Math.min(100, Math.round((mobileCachedTokens / mobileCacheDenom) * 100))
       : 0;
-  const showMobileCompactStrip =
-    mobileFillPct >= 50 || messageCount >= 4 || mobileFillPct > 0 || mobileCachedPct > 0;
+  const showMobileCompactStrip = mobileFillPct >= 50 || messageCount >= 4;
   const canShowMobileCompactBtn =
     Boolean(onCompactContext) && (mobileFillPct >= 50 || messageCount >= 4);
   const mobileBarColor =
@@ -142,7 +141,7 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
 
   return (
     <>
-      <div className="copilot-studio-drag-handle-wrap md:hidden flex justify-center pt-1 pb-0.5 shrink-0">
+      <div className="copilot-studio-drag-handle-wrap md:hidden flex justify-center py-2.5 shrink-0">
         <div className="copilot-studio-drag-handle w-9 h-1.5 touch-none rounded-full bg-[var(--line)]" />
       </div>
 

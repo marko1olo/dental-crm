@@ -62,6 +62,7 @@ export interface CopilotStudioTabContentProps {
   onApplyAllActions?: ((actions: readonly CopilotActionProposalItem[]) => void) | undefined;
   batchConfirmProgress?: { readonly current: number; readonly total: number } | null | undefined;
   onSendMessage: (text?: string) => void;
+  onDeepLinkClick?: ((target: string) => void) | undefined;
   executeApiTool: (toolKey: string, payload: Record<string, unknown>) => Promise<void>;
   onOpenSecretPrompt?: ((prompt: SecretInputPromptPayload) => void) | undefined;
   onOpenConfiguratorPrompt?: ((prompt: string) => void) | undefined;
@@ -97,7 +98,7 @@ export const CopilotStudioTabContent: React.FC<CopilotStudioTabContentProps> = (
   thoughtProcess, currentThought, activeToolName, liveSteps, onStopStreaming, messages, setMessages, isStreaming,
   showTypingAnimation, isThinking, activeDiff, setActiveDiff, applyActiveDiff, rejectActiveDiff,
   toolExecutionLogs, appliedActionIds, actionError, setActionError, onApplyAction, onApplyAllActions, batchConfirmProgress,
-  onSendMessage, executeApiTool, onOpenSecretPrompt, onOpenConfiguratorPrompt, showTechnicalKeys = false,
+  onSendMessage, onDeepLinkClick, executeApiTool, onOpenSecretPrompt, onOpenConfiguratorPrompt, showTechnicalKeys = false,
   messagesEndRef, isListening, audioLevel, audioMode,
   speechHealth, streamManager, inputText, onInputChange, onToggleListening,
   onStopListening, isSettingsOpen, setSettingsOpen, isHistoryOpen, setHistoryOpen,
@@ -195,6 +196,7 @@ export const CopilotStudioTabContent: React.FC<CopilotStudioTabContentProps> = (
                 );
               }}
               onSendMessage={(prompt) => onSendMessage(prompt)}
+              onDeepLinkClick={onDeepLinkClick}
               onOpenSecretPrompt={onOpenSecretPrompt}
               onRejectConfigDiff={(msgId) => {
                 setMessages((prev) =>

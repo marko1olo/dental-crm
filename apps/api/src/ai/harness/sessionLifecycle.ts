@@ -4,6 +4,8 @@
 
 import { randomUUID } from "node:crypto";
 import {
+	type AgentStepOutcome,
+	type AgentTurnSummary,
 	C1C4_SEMANTIC_PRUNER_MAX_TOKENS,
 	type TaskPlan,
 	formatKopecksToRub,
@@ -69,6 +71,14 @@ import {
 	sanitizeMessagesForProvider,
 } from "./resilience/index.js";
 import { buildSplitAgentSystemPrompt } from "./systemPromptBuilder.js";
+import { buildAgentStepOutcome, restoreStepOutcomeText } from "./stepOutcomeBuilder.js";
+import {
+	StreamingTurnSummaryFilter,
+	extractCleanInterimStepNote,
+	extractTurnSummaryFromText,
+	mergeTurnSummaryWithOutcomes,
+	restoreTurnSummaryText,
+} from "./turnSummaryExtractor.js";
 import { HARD_LOCK_TOOLS, ToolDispatcher, isHardLockedMultiplexerAction } from "./toolDispatcher.js";
 import { runDeterministicClinicalFallback } from "./reactFallbackRunner.js";
 import { routeClinicalTask } from "../clinicalModelRouter.js";
@@ -965,26 +975,58 @@ export async function runAgentHarness(
 					onEvent(event);
 					return;
 				}
-				if (event.type === "token" || event.type === "reasoning") {
+				if (event.type === "token" || event.type === "reasoning" || event.type === "step_note") {
 					onEvent({ ...event, text: privacySession.restoreText(event.text) });
 					return;
 				}
-				if (event.type === "tool_start" || event.type === "confirmation_required") {
+				if (event.type === "tool_start") {
+					onEvent({
+						...event,
+						args: restoreRecordUnknown(privacySession, event.args),
+						...(event.narrationRu ? { narrationRu: privacySession.restoreText(event.narrationRu) } : {}),
+					});
+					return;
+				}
+				if (event.type === "confirmation_required") {
 					onEvent({
 						...event,
 						args: restoreRecordUnknown(privacySession, event.args),
 					});
 					return;
 				}
-				if (event.type === "tool_end" && event.args) {
+				if (event.type === "tool_end") {
 					onEvent({
 						...event,
-						args: restoreRecordUnknown(privacySession, event.args),
+						...(event.args ? { args: restoreRecordUnknown(privacySession, event.args) } : {}),
+						...(event.stepOutcome
+							? {
+									stepOutcome: restoreStepOutcomeText(event.stepOutcome, (t) =>
+										privacySession.restoreText(t),
+									),
+								}
+							: {}),
+					});
+					return;
+				}
+				if (event.type === "turn_summary") {
+					onEvent({
+						...event,
+						summary: restoreTurnSummaryText(event.summary, (t) => privacySession.restoreText(t)),
 					});
 					return;
 				}
 				if (event.type === "done") {
-					onEvent({ ...event, text: privacySession.restoreText(event.text) });
+					onEvent({
+						...event,
+						text: privacySession.restoreText(event.text),
+						...(event.turnSummary
+							? {
+									turnSummary: restoreTurnSummaryText(event.turnSummary, (t) =>
+										privacySession.restoreText(t),
+									),
+								}
+							: {}),
+					});
 					return;
 				}
 				onEvent(event);
@@ -1093,7 +1135,30 @@ export async function runAgentHarness(
 		tool: string;
 		args: Record<string, unknown>;
 		result: unknown;
+		narrationRu?: string | undefined;
+		stepOutcome?: AgentStepOutcome | undefined;
 	}> = [];
+	const recordedStepOutcomes: AgentStepOutcome[] = [];
+	let latestLlmTurnSummary: AgentTurnSummary | null = null;
+
+	const emitAndResolveTurnSummary = (
+		llmSummaryCandidate: AgentTurnSummary | null,
+	): AgentTurnSummary | undefined => {
+		const rawMerged = mergeTurnSummaryWithOutcomes(
+			llmSummaryCandidate,
+			recordedStepOutcomes,
+			recordedToolCalls.length,
+		);
+		if (!rawMerged) return undefined;
+		const resolved = privacySession
+			? restoreTurnSummaryText(rawMerged, (t) => privacySession.restoreText(t))
+			: rawMerged;
+		emitHarnessEvent?.({
+			type: "turn_summary",
+			summary: rawMerged,
+		});
+		return resolved;
+	};
 
 	let iteration = 0;
 	let previousRoutingModel: string | null = null;
@@ -1309,34 +1374,47 @@ export async function runAgentHarness(
 			let completion: AgentRouterChatResponse;
 			let pendingStreamTail = "";
 			let streamDsmlLeaked = false;
+			let turnExtractedSummary: AgentTurnSummary | null = null;
+
+			const emitStreamCleanDelta = (cleanChunk: string): void => {
+				if (!cleanChunk) return;
+				if (!privacySession) {
+					streamEmittedTokens = true;
+					onEvent?.({ type: "token", text: cleanChunk });
+					return;
+				}
+				const combined = pendingStreamTail + cleanChunk;
+				const openBracket = combined.lastIndexOf("[");
+				const tailCandidate = openBracket >= 0 ? combined.slice(openBracket) : "";
+				const hasUnclosedTag =
+					openBracket >= 0 &&
+					!tailCandidate.includes("]") &&
+					/^\[(?:[А-ЯЁA-Z0-9_]*)$/.test(tailCandidate);
+				if (hasUnclosedTag) {
+					const emitPart = combined.slice(0, openBracket);
+					pendingStreamTail = combined.slice(openBracket);
+					if (emitPart) {
+						streamEmittedTokens = true;
+						emitHarnessEvent?.({ type: "token", text: emitPart });
+					}
+				} else {
+					pendingStreamTail = "";
+					streamEmittedTokens = true;
+					emitHarnessEvent?.({ type: "token", text: combined });
+				}
+			};
+
+			const turnSummaryFilter = new StreamingTurnSummaryFilter({
+				onCleanDelta: emitStreamCleanDelta,
+				onSummaryExtracted: (summary) => {
+					turnExtractedSummary = summary;
+					latestLlmTurnSummary = summary;
+				},
+			});
 
 			const dsmlGuard = new StreamingDsmlLeakGuard({
 				onCleanDelta: (cleanChunk) => {
-					if (!cleanChunk) return;
-					if (!privacySession) {
-						streamEmittedTokens = true;
-						onEvent?.({ type: "token", text: cleanChunk });
-						return;
-					}
-					const combined = pendingStreamTail + cleanChunk;
-					const openBracket = combined.lastIndexOf("[");
-					const tailCandidate = openBracket >= 0 ? combined.slice(openBracket) : "";
-					const hasUnclosedTag =
-						openBracket >= 0 &&
-						!tailCandidate.includes("]") &&
-						/^\[(?:[А-ЯЁA-Z0-9_]*)$/.test(tailCandidate);
-					if (hasUnclosedTag) {
-						const emitPart = combined.slice(0, openBracket);
-						pendingStreamTail = combined.slice(openBracket);
-						if (emitPart) {
-							streamEmittedTokens = true;
-							emitHarnessEvent?.({ type: "token", text: emitPart });
-						}
-					} else {
-						pendingStreamTail = "";
-						streamEmittedTokens = true;
-						emitHarnessEvent?.({ type: "token", text: combined });
-					}
+					turnSummaryFilter.feed(cleanChunk);
 				},
 				onLeakDetected: () => {
 					streamDsmlLeaked = true;
@@ -1356,6 +1434,7 @@ export async function runAgentHarness(
 					},
 				);
 				dsmlGuard.flush();
+				turnSummaryFilter.flush();
 				if (pendingStreamTail) {
 					streamEmittedTokens = true;
 					emitHarnessEvent?.({ type: "token", text: pendingStreamTail });
@@ -1461,9 +1540,12 @@ export async function runAgentHarness(
 				const cleanRawContent = dsmlLeakCheck.leaked
 					? dsmlLeakCheck.cleanPrefix
 					: content || "";
+				const extractedFinal = extractTurnSummaryFromText(cleanRawContent);
+				const resolvedLlmSummary =
+					turnExtractedSummary ?? extractedFinal.summary ?? latestLlmTurnSummary;
 				const restoredContent = privacySession
-					? privacySession.restoreText(cleanRawContent)
-					: cleanRawContent;
+					? privacySession.restoreText(extractedFinal.cleanText)
+					: extractedFinal.cleanText;
 				let candidateText = sanitizeClinicalAiOutput(stripReasoning(restoredContent));
 
 				if (!candidateText.trim() && recordedToolCalls.length > 0) {
@@ -1495,6 +1577,7 @@ export async function runAgentHarness(
 				if (finalResponseText && !streamEmittedTokens) {
 					emitHarnessEvent?.({ type: "token", text: finalResponseText });
 				}
+				const finalTurnSummary = emitAndResolveTurnSummary(resolvedLlmSummary);
 				const undoBatchForDone = hasRecordedUndoableMutation(recordedToolCalls)
 					? effectiveUndoBatchId
 					: undefined;
@@ -1507,6 +1590,7 @@ export async function runAgentHarness(
 					compacted: hasCompacted,
 					...(lastCompactionTier ? { compactionTier: lastCompactionTier } : {}),
 					plan: activePlan,
+					...(finalTurnSummary ? { turnSummary: finalTurnSummary } : {}),
 					...(undoBatchForDone ? { undoBatchId: undoBatchForDone } : {}),
 				});
 				return {
@@ -1517,6 +1601,7 @@ export async function runAgentHarness(
 					compacted: hasCompacted,
 					...(lastCompactionTier ? { compactionTier: lastCompactionTier } : {}),
 					summary: currentSummary || undefined,
+					...(finalTurnSummary ? { turnSummary: finalTurnSummary } : {}),
 					tokenUsage: lastRecordedUsage,
 					plan: activePlan,
 				};
@@ -1559,8 +1644,16 @@ export async function runAgentHarness(
 			};
 			history.push(assistantToolMessage);
 
-			if (content && !streamEmittedTokens && !dsmlLeakCheck.leaked) {
-				emitHarnessEvent?.({ type: "token", text: content });
+			if (content && !dsmlLeakCheck.leaked) {
+				const interimNote = extractCleanInterimStepNote(content);
+				if (interimNote) {
+					emitHarnessEvent?.({
+						type: "step_note",
+						text: interimNote,
+						iteration,
+						...(streamEmittedTokens ? { replacesStreamedInterim: true } : {}),
+					});
+				}
 			}
 
 			const callById = new Map<string, AgentRouterToolCall>(
@@ -1578,6 +1671,8 @@ export async function runAgentHarness(
 					tool: string;
 					args: Record<string, unknown>;
 					result: unknown;
+					narrationRu?: string | undefined;
+					stepOutcome?: AgentStepOutcome | undefined;
 					isConfirmationRequired: boolean;
 				}
 			>();
@@ -1620,6 +1715,14 @@ export async function runAgentHarness(
 							typeof execCall.args.action === "string"
 								? execCall.args.action.trim()
 								: undefined;
+						const blockedOutcome = buildAgentStepOutcome({
+							toolName: execCall.name,
+							...(blockedDomain ? { domain: blockedDomain } : {}),
+							...(blockedAction ? { action: blockedAction } : {}),
+							args: execCall.args,
+							result: blockedPayload,
+							clinicTimezone: effectiveClinicTimezone,
+						});
 						emitHarnessEvent?.({
 							type: "tool_end",
 							tool: execCall.name,
@@ -1630,6 +1733,7 @@ export async function runAgentHarness(
 							ok: false,
 							durationMs: 0,
 							summaryRu: blockedSummary,
+							stepOutcome: blockedOutcome,
 							result: blockedPayload,
 							callId: execCall.id,
 						});
@@ -1637,6 +1741,7 @@ export async function runAgentHarness(
 							tool: execCall.name,
 							args: execCall.args,
 							result: blockedPayload,
+							stepOutcome: blockedOutcome,
 							isConfirmationRequired: false,
 						});
 						if (preCheck.circuitBreak) {
@@ -1672,6 +1777,8 @@ export async function runAgentHarness(
 						tool: dispatch.toolName,
 						args: dispatch.parsedArgs,
 						result: dispatch.result,
+						...(dispatch.narrationRu ? { narrationRu: dispatch.narrationRu } : {}),
+						...(dispatch.stepOutcome ? { stepOutcome: dispatch.stepOutcome } : {}),
 						isConfirmationRequired: dispatch.isConfirmationRequired === true,
 					});
 					return dispatch.result;
@@ -1697,7 +1804,12 @@ export async function runAgentHarness(
 					tool: effectiveTool,
 					args: effectiveArgs,
 					result: effectiveResult,
+					...(recorded?.narrationRu ? { narrationRu: recorded.narrationRu } : {}),
+					...(recorded?.stepOutcome ? { stepOutcome: recorded.stepOutcome } : {}),
 				});
+				if (recorded?.stepOutcome) {
+					recordedStepOutcomes.push(recorded.stepOutcome);
+				}
 
 				const serializedResult = serializeToolOutputWithCap(effectiveResult);
 				const toolMessageContent = privacySession
@@ -1794,9 +1906,13 @@ export async function runAgentHarness(
 					if (!synthHasToolCalls && typeof synthMsg?.content === "string" && synthMsg.content.trim()) {
 						const synthLeak = detectDsmlOrMarkupToolLeak(synthMsg.content);
 						const cleanSynth = synthLeak.leaked ? synthLeak.cleanPrefix : synthMsg.content;
+						const extractedSynth = extractTurnSummaryFromText(cleanSynth);
+						if (extractedSynth.summary) {
+							latestLlmTurnSummary = extractedSynth.summary;
+						}
 						const restoredSynth = privacySession
-							? privacySession.restoreText(cleanSynth)
-							: cleanSynth;
+							? privacySession.restoreText(extractedSynth.cleanText)
+							: extractedSynth.cleanText;
 						synthesizedText = sanitizeClinicalAiOutput(stripReasoning(restoredSynth)).trim();
 					}
 				} catch (synthErr: unknown) {
@@ -1818,6 +1934,7 @@ export async function runAgentHarness(
 					? `${restoredFinal.trim()}\n\n${report}`
 					: report;
 				emitHarnessEvent?.({ type: "token", text: report });
+				const maxIterSummary = emitAndResolveTurnSummary(latestLlmTurnSummary);
 				const undoBatchForDone = hasRecordedUndoableMutation(recordedToolCalls)
 					? effectiveUndoBatchId
 					: undefined;
@@ -1830,6 +1947,7 @@ export async function runAgentHarness(
 					compacted: hasCompacted,
 					...(lastCompactionTier ? { compactionTier: lastCompactionTier } : {}),
 					plan: activePlan,
+					...(maxIterSummary ? { turnSummary: maxIterSummary } : {}),
 					...(undoBatchForDone ? { undoBatchId: undoBatchForDone } : {}),
 				});
 				return {
@@ -1840,6 +1958,7 @@ export async function runAgentHarness(
 					compacted: hasCompacted,
 					...(lastCompactionTier ? { compactionTier: lastCompactionTier } : {}),
 					summary: currentSummary || undefined,
+					...(maxIterSummary ? { turnSummary: maxIterSummary } : {}),
 					tokenUsage: lastRecordedUsage,
 					plan: activePlan,
 				};
@@ -1948,6 +2067,7 @@ export async function runAgentHarness(
 		});
 	}
 
+	const loopEndTurnSummary = emitAndResolveTurnSummary(latestLlmTurnSummary);
 	const finalUndoBatchId = hasRecordedUndoableMutation(recordedToolCalls)
 		? effectiveUndoBatchId
 		: undefined;
@@ -1960,6 +2080,7 @@ export async function runAgentHarness(
 		compacted: hasCompacted,
 		...(lastCompactionTier ? { compactionTier: lastCompactionTier } : {}),
 		plan: activePlan,
+		...(loopEndTurnSummary ? { turnSummary: loopEndTurnSummary } : {}),
 		...(finalUndoBatchId ? { undoBatchId: finalUndoBatchId } : {}),
 	});
 
@@ -1971,6 +2092,7 @@ export async function runAgentHarness(
 		compacted: hasCompacted,
 		...(lastCompactionTier ? { compactionTier: lastCompactionTier } : {}),
 		summary: currentSummary || undefined,
+		...(loopEndTurnSummary ? { turnSummary: loopEndTurnSummary } : {}),
 		tokenUsage: lastRecordedUsage,
 		plan: activePlan,
 	};

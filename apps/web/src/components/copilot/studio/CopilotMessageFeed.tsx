@@ -13,7 +13,9 @@ import { CopilotResultCard } from "../CopilotResultCard";
 import { CopilotExecutedStepsSummary } from "../CopilotExecutedStepsSummary";
 import { CopilotStudioToolProposalCard } from "../CopilotStudioToolProposalCard";
 import { CopilotThinkingIndicator } from "../CopilotThinkingIndicator";
+import { CopilotTurnSummaryCard } from "../CopilotTurnSummaryCard";
 import { CopilotVisitClinicalDigest } from "../CopilotVisitClinicalDigest";
+import { executeCopilotDeepLink } from "../copilotUiActionExecutor";
 import type { CopilotLiveStep } from "../copilotToolHumanLabels";
 import type { SecretInputPromptPayload } from "../SecretInputSheet";
 import { isPlainRecord } from "../../../utils/typeGuards";
@@ -44,6 +46,7 @@ export interface CopilotMessageFeedProps {
   suppressProposalPrimaryCta?: boolean | undefined;
   onRejectMessageAction: (messageId: string, actionId?: string) => void;
   onSendMessage: (prompt: string) => void;
+  onDeepLinkClick?: ((target: string) => void) | undefined;
   onOpenSecretPrompt?: ((prompt: SecretInputPromptPayload) => void) | undefined;
   onRejectConfigDiff?: ((messageId: string) => void) | undefined;
   showTechnicalKeys?: boolean | undefined;
@@ -83,6 +86,7 @@ export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
   suppressProposalPrimaryCta = false,
   onRejectMessageAction,
   onSendMessage,
+  onDeepLinkClick,
   onOpenSecretPrompt,
   onRejectConfigDiff,
   showTechnicalKeys = false,
@@ -99,9 +103,16 @@ export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
   messagesEndRef,
 }) => {
   const lastMsgId = messages[messages.length - 1]?.id;
+  const handleDeepLink = (target: string) => {
+    if (onDeepLinkClick) {
+      onDeepLinkClick(target);
+    } else {
+      executeCopilotDeepLink(target, { patientId });
+    }
+  };
 
   return (
-    <div className="copilot-chat-messages-container flex-1 min-h-0 overflow-y-auto px-3 sm:px-5 py-2 sm:py-3.5 space-y-2 sm:space-y-2.5">
+    <div className="copilot-chat-messages-container flex-1 min-h-0 overflow-y-auto px-3 sm:px-5 pt-2 pb-4 sm:pt-3.5 sm:pb-5 space-y-2 sm:space-y-2.5">
       <CopilotVisitClinicalDigest
         activeTooth={activeTooth}
         patientId={patientId}
@@ -144,6 +155,7 @@ export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
                 <CopilotExecutedStepsSummary
                   steps={m.executedSteps}
                   showTechnicalKeys={showTechnicalKeys}
+                  onDeepLinkClick={handleDeepLink}
                 />
               )}
             <p className="whitespace-pre-wrap m-0">
@@ -152,6 +164,14 @@ export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
                 <span className="copilot-typing-cursor inline-block w-1.5 h-3 bg-[var(--primary)] animate-pulse ml-1 align-middle" />
               )}
             </p>
+            {m.role === "assistant" &&
+              m.turnSummary &&
+              !(isStreaming && m.id === lastMsgId) && (
+                <CopilotTurnSummaryCard
+                  summary={m.turnSummary}
+                  onSelectNextStep={onSendMessage}
+                />
+              )}
 
             {(() => {
               if (m.configDiffProposal) return null;
@@ -271,6 +291,7 @@ export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
 
             {Boolean(m.toolResult) &&
               !isConfirmationStubResult(m.toolResult) &&
+              !m.turnSummary &&
               !m.configDiffProposal &&
               !m.secretPrompt && (
               <div className="mt-2.5">
@@ -298,6 +319,7 @@ export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
         currentToolName={activeToolName}
         liveSteps={liveSteps}
         onStop={isStreaming ? onStopStreaming : undefined}
+        onDeepLinkClick={handleDeepLink}
         showTechnicalKeys={showTechnicalKeys}
       />
       <div ref={messagesEndRef} />

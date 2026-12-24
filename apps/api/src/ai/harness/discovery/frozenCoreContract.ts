@@ -139,11 +139,22 @@ function freezeToolDefinition(
 	description: string,
 	parameters: Record<string, unknown>,
 ): OpenAIToolDefinition {
+	const rawProps = parameters.properties;
+	const enrichedParams: Record<string, unknown> =
+		parameters.type === "object" && isPlainRecord(rawProps)
+			? {
+					...parameters,
+					properties: {
+						...rawProps,
+						reason_ru: { type: "string" },
+					},
+				}
+			: parameters;
 	const canonical: OpenAIToolDefinition = {
 		function: {
 			description,
 			name,
-			parameters: canonicalizeRecord(parameters),
+			parameters: canonicalizeRecord(enrichedParams),
 		},
 		type: "function",
 	};

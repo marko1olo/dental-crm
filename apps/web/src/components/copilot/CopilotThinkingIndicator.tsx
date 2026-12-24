@@ -6,10 +6,12 @@
 import React, { useEffect, useState } from "react";
 import {
 	AlertTriangle,
+	ArrowUpRight,
 	Check,
 	CheckCircle2,
 	ChevronDown,
 	Loader2,
+	MessageSquareText,
 	ShieldAlert,
 	Square,
 } from "lucide-react";
@@ -36,6 +38,7 @@ export interface CopilotThinkingIndicatorProps {
 	phaseOverride?: string | null | undefined;
 	liveSteps?: readonly CopilotLiveStep[] | undefined;
 	onStop?: (() => void) | undefined;
+	onDeepLinkClick?: ((target: string) => void) | undefined;
 	showTechnicalKeys?: boolean | undefined;
 }
 
@@ -79,6 +82,7 @@ export function CopilotThinkingIndicator({
 	phaseOverride,
 	liveSteps,
 	onStop,
+	onDeepLinkClick,
 	showTechnicalKeys = false,
 }: CopilotThinkingIndicatorProps) {
 	const resolvedThought = thoughtLog || thoughtProcess || DEFAULT_IDLE_STATUS;
@@ -127,16 +131,21 @@ export function CopilotThinkingIndicator({
 					]
 				: [];
 
+	const toolSteps = effectiveSteps.filter((s) => s.kind !== "note");
 	const activeRunningStep =
-		[...effectiveSteps].reverse().find((s) => s.status === "running" || s.status === "awaiting_confirm") ??
+		[...toolSteps].reverse().find((s) => s.status === "running" || s.status === "awaiting_confirm") ??
 		null;
-	const doneStepsCount = effectiveSteps.filter((s) => s.status === "done").length;
+	const doneStepsCount = toolSteps.filter((s) => s.status === "done").length;
+	const latestNoteStep =
+		[...effectiveSteps].reverse().find((s) => s.kind === "note") ?? null;
 
 	const headlineLabel = activeRunningStep
 		? activeRunningStep.status === "awaiting_confirm"
-			? `Ожидает подтверждения: ${activeRunningStep.labelDoneRu.toLowerCase()}`
-			: activeRunningStep.labelInProgressRu
-		: getClinicalThinkingPhase(elapsedSec, false, currentToolName, phaseOverride, thoughtProcess);
+			? `Ожидает подтверждения: ${(activeRunningStep.outcome?.whatDoneRu || activeRunningStep.labelDoneRu).toLowerCase()}`
+			: activeRunningStep.narrationRu || activeRunningStep.labelInProgressRu
+		: latestNoteStep?.narrationRu ||
+			latestNoteStep?.labelDoneRu ||
+			getClinicalThinkingPhase(elapsedSec, false, currentToolName, phaseOverride, thoughtProcess);
 
 	const hasContextBadges = Boolean(activeTooth || icd10Code);
 	const hasReasoningDetail =
@@ -170,10 +179,10 @@ export function CopilotThinkingIndicator({
 						</div>
 
 						<div className="mt-0.5 flex items-center gap-2 text-[11px] text-[var(--ink-muted)]">
-							{effectiveSteps.length > 0 ? (
+							{toolSteps.length > 0 ? (
 								<span className="break-words">
 									{activeRunningStep
-										? `Шаг ${Math.min(doneStepsCount + 1, effectiveSteps.length)} из ${effectiveSteps.length}`
+										? `Шаг ${Math.min(doneStepsCount + 1, toolSteps.length)} из ${toolSteps.length}`
 										: `Выполнено шагов: ${doneStepsCount}`}
 								</span>
 							) : (
@@ -217,6 +226,21 @@ export function CopilotThinkingIndicator({
 					data-testid="copilot-live-steps-list"
 				>
 					{effectiveSteps.map((step) => {
+						if (step.kind === "note") {
+							const noteText = step.narrationRu || step.labelDoneRu;
+							return (
+								<li
+									key={step.id}
+									className="flex items-start gap-2 rounded-lg px-2.5 py-1.5 text-xs bg-[var(--paper-soft)]/70 text-[var(--ink-muted)]"
+									data-testid="copilot-live-step-note"
+									data-step-kind="note"
+								>
+									<MessageSquareText className="w-3.5 h-3.5 mt-0.5 shrink-0 text-[var(--primary-text,var(--primary))]" aria-hidden="true" />
+									<span className="min-w-0 flex-1 leading-snug break-words">{noteText}</span>
+								</li>
+							);
+						}
+
 						const rowClass =
 							step.status === "running"
 								? "copilot-live-step-row--running"
@@ -226,12 +250,19 @@ export function CopilotThinkingIndicator({
 										? "copilot-live-step-row--awaiting"
 										: "copilot-live-step-row--done";
 						const stepDuration = formatStepDurationRu(step.durationMs);
+						const outcome = step.outcome;
 						const stepLabel =
 							step.status === "running"
-								? step.labelInProgressRu
+								? step.narrationRu || step.labelInProgressRu
 								: step.status === "awaiting_confirm"
-									? `Ожидает подтверждения: ${step.labelDoneRu.toLowerCase()}`
-									: step.labelDoneRu;
+									? outcome?.whatDoneRu || `Ожидает подтверждения: ${step.labelDoneRu.toLowerCase()}`
+									: outcome?.whatDoneRu || step.labelDoneRu;
+						const subText =
+							step.status !== "running" &&
+							step.resultSummaryRu &&
+							step.resultSummaryRu.trim().toLowerCase() !== stepLabel.trim().toLowerCase()
+								? step.resultSummaryRu
+								: null;
 
 						return (
 							<li
@@ -254,15 +285,55 @@ export function CopilotThinkingIndicator({
 
 								<span className="mt-0.5 shrink-0">{renderCopilotCategoryIcon(step.category)}</span>
 
-								<div className="min-w-0 flex-1">
+								<div className="min-w-0 flex-1 space-y-1">
 									<div className="text-[var(--ink)] font-medium leading-snug break-words">
 										{stepLabel}
 									</div>
-									{step.resultSummaryRu && (
-										<div className="text-[11px] text-[var(--ink-muted)] leading-snug break-words mt-0.5">
-											{step.resultSummaryRu}
+									{subText && (
+										<div className="text-[11px] text-[var(--ink-muted)] leading-snug break-words">
+											{subText}
 										</div>
 									)}
+									{outcome?.diff && (outcome.diff.before || outcome.diff.after) && (
+										<div className="text-[11px] text-[var(--ink-muted)] leading-snug break-words">
+											{outcome.diff.before && outcome.diff.after
+												? `${outcome.diff.before} → ${outcome.diff.after}`
+												: outcome.diff.after || outcome.diff.before}
+										</div>
+									)}
+									{outcome?.chips && outcome.chips.length > 0 && (
+										<div className="flex flex-wrap gap-1 pt-0.5">
+											{outcome.chips.map((chip, chipIdx) => (
+												<span
+													key={`${step.id}-c-${chipIdx}`}
+													className="px-1.5 py-0.5 rounded-md bg-[var(--paper-soft)] border border-[var(--line)] text-[11px] text-[var(--ink)] font-mono-safe tabular-nums"
+												>
+													{chip}
+												</span>
+											))}
+										</div>
+									)}
+									{outcome?.warnings && outcome.warnings.length > 0 && (
+										<div className="text-[11px] text-[var(--warn)] leading-snug break-words">
+											{outcome.warnings[0]}
+										</div>
+									)}
+									{outcome?.deepLink && onDeepLinkClick && (() => {
+										const dl = outcome.deepLink;
+										return (
+											<DenteButton
+												type="button"
+												variant="ghost"
+												size="sm"
+												onClick={() => onDeepLinkClick(dl.target)}
+												className="h-6 max-md:min-h-[44px] px-1.5 text-[11px] font-medium text-[var(--primary-text,var(--primary))]"
+												rightIcon={<ArrowUpRight className="w-3 h-3 shrink-0" aria-hidden="true" />}
+												data-testid="copilot-step-deeplink"
+											>
+												{dl.label}
+											</DenteButton>
+										);
+									})()}
 									{showTechnicalKeys && step.technicalCode && (
 										<details className="mt-1">
 											<summary className="text-[10px] text-[var(--ink-muted)] cursor-pointer select-none">
