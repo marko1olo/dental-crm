@@ -64,6 +64,13 @@ export interface FiscalReceiptPrintPayload {
 	readonly prepaidRub?: number | undefined;
 	readonly taxationSystem?: "usn_income" | "usn_income_expense" | "osn" | "psn" | undefined;
 	readonly taxDeductionCategory?: "code_1_standard" | "code_2_expensive_treatment" | undefined;
+	readonly clinicTimezone?: string | undefined;
+	readonly fnSerial?: string | undefined;
+	readonly fiscalDocNum?: string | undefined;
+	readonly fiscalSign?: string | undefined;
+	readonly fnsVerificationUrl?: string | undefined;
+	readonly qrString?: string | undefined;
+	readonly issuedAt?: string | undefined;
 }
 
 export interface FiscalReceiptPrintResult {
@@ -94,6 +101,7 @@ export interface QueuedFiscalReceiptItem {
 	readonly printedAt?: string | null | undefined;
 	readonly createdAt: string;
 	readonly updatedAt: string;
+	readonly persisted?: boolean | undefined;
 }
 
 export interface VisiographWatchConfig {

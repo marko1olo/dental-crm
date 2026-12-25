@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import React, { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import type { ClientLogEntry } from "@dental/shared";
 import {
 	clearInMemoryStorageCache,
@@ -8,6 +10,8 @@ import {
 import { launchExternalCtViewer } from "../../../native/desktop/ctViewerBridge.js";
 import { clientLogger } from "../../logging/clientLogger.js";
 import { FiscalReceiptQueueManager } from "../fiscalReceiptQueueManager.js";
+import { printHtmlWithBrowserPopupFallback } from "../printerModules/webUsbAndNetworkTransport.js";
+import { useFiscalOperations } from "../../../hooks/useFiscalOperations.js";
 import { SberbankTerminalService } from "../sberbankTerminal.js";
 
 describe("Hardware & Desktop Error Resilience (Mandate 8be / 8zr)", () => {
@@ -154,5 +158,186 @@ describe("Hardware & Desktop Error Resilience (Mandate 8be / 8zr)", () => {
 					e.message.includes("[ctViewerBridge] Backend launch-external-viewer request failed"),
 			),
 		);
+	});
+
+	it("printHtmlWithBrowserPopupFallback returns failed (not printed) on popup blocker + iframe error and popup write error", async () => {
+		const originalDocumentDesc = Object.getOwnPropertyDescriptor(globalThis, "document");
+		const fallbackEvents: string[] = [];
+		let downloads = 0;
+
+		try {
+			Object.defineProperty(globalThis, "window", {
+				value: { open: () => null },
+				configurable: true,
+				writable: true,
+			});
+			Object.defineProperty(globalThis, "document", {
+				value: {
+					createElement: () => {
+						throw new Error("iframe blocked");
+					},
+				},
+				configurable: true,
+				writable: true,
+			});
+
+			const blockedRes = await printHtmlWithBrowserPopupFallback(
+				"<html><body>receipt</body></html>",
+				{ onFallbackExecuted: (t) => fallbackEvents.push(t) },
+				() => {
+					downloads++;
+				},
+			);
+			assert.equal(blockedRes.success, false);
+			assert.equal(blockedRes.status, "failed");
+			assert.equal(downloads, 1);
+			assert.ok(fallbackEvents.includes("download"));
+
+			// Popup write failure
+			Object.defineProperty(globalThis, "window", {
+				value: {
+					open: () => ({
+						closed: false,
+						document: {
+							open: () => {},
+							write: () => {
+								throw new Error("SecurityError: cross-origin write");
+							},
+							close: () => {},
+						},
+						focus: () => {},
+					}),
+				},
+				configurable: true,
+				writable: true,
+			});
+			const writeErrRes = await printHtmlWithBrowserPopupFallback(
+				"<html><body>receipt</body></html>",
+				{},
+				() => {
+					downloads++;
+				},
+			);
+			assert.equal(writeErrRes.success, false);
+			assert.equal(writeErrRes.status, "failed");
+			assert.equal(downloads, 2);
+
+			// Download fallback itself throwing must not crash and must return failed + warn log
+			Object.defineProperty(globalThis, "window", {
+				value: { open: () => null },
+				configurable: true,
+				writable: true,
+			});
+			const downloadErrRes = await printHtmlWithBrowserPopupFallback(
+				"<html><body>receipt</body></html>",
+				{},
+				() => {
+					throw new Error("Blob download failed");
+				},
+			);
+			assert.equal(downloadErrRes.success, false);
+			assert.equal(downloadErrRes.status, "failed");
+			assert.ok(downloadErrRes.error?.includes("Blob download failed"));
+			assert.ok(
+				capturedLogs.some(
+					(e) => e.level === "WARN" && e.message.includes("[HardwarePrinter] Download fallback failed"),
+				),
+			);
+		} finally {
+			if (originalDocumentDesc) {
+				Object.defineProperty(globalThis, "document", originalDocumentDesc);
+			} else {
+				Reflect.deleteProperty(globalThis, "document");
+			}
+		}
+	});
+
+	it("useFiscalOperations logs warning on online failure and returns success: false if enqueueReceipt throws", async () => {
+		const originalOnLineDesc =
+			typeof navigator !== "undefined" ? Object.getOwnPropertyDescriptor(navigator, "onLine") : undefined;
+		if (typeof navigator !== "undefined") {
+			Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
+		}
+		const originalEnqueue = FiscalReceiptQueueManager.enqueueReceipt;
+		try {
+			let hook!: ReturnType<typeof useFiscalOperations>;
+			function Probe() {
+				hook = useFiscalOperations();
+				return createElement("span", null, "probe");
+			}
+			renderToStaticMarkup(createElement(Probe));
+
+			const queuedRes = await hook.executeFiscalOperation(
+				{ payload: { totalRub: 1500, items: [{ name: "Осмотр", priceRub: 1500, quantity: 1, amountRub: 1500 }] } },
+				async () => {
+					throw new Error("OFD timeout");
+				},
+			);
+			assert.equal(queuedRes.success, true);
+			assert.equal(queuedRes.isOfflineQueued, true);
+			assert.ok(queuedRes.receiptId);
+			assert.ok(
+				capturedLogs.some(
+					(e) => e.level === "WARN" && e.message.includes("[useFiscalOperations] Ошибка фискализации"),
+				),
+			);
+
+			FiscalReceiptQueueManager.enqueueReceipt = () => {
+				throw new Error("QuotaExceededError");
+			};
+			const failedRes = await hook.executeFiscalOperation(
+				{ payload: { totalRub: 1500, items: [{ name: "Осмотр", priceRub: 1500, quantity: 1, amountRub: 1500 }] } },
+				async () => {
+					throw new Error("OFD timeout");
+				},
+			);
+			assert.equal(failedRes.success, false);
+			assert.equal(failedRes.isOfflineQueued, false);
+			assert.ok(failedRes.error?.includes("QuotaExceededError"));
+
+			FiscalReceiptQueueManager.enqueueReceipt = originalEnqueue;
+			const okOnline = await hook.executeFiscalOperation(
+				{ payload: { totalRub: 1500, items: [{ name: "Осмотр", priceRub: 1500, quantity: 1, amountRub: 1500 }] } },
+				async () => {},
+			);
+			assert.equal(okOnline.success, true);
+			assert.equal(okOnline.message, "Чек фискализирован");
+
+			let capturedPayload: import("../hardwareTypes.js").FiscalReceiptPrintPayload | null = null;
+			FiscalReceiptQueueManager.enqueueReceipt = (payload, reason, queueId) => {
+				capturedPayload = payload;
+				const item = originalEnqueue.call(FiscalReceiptQueueManager, payload, reason, queueId);
+				return { ...item, persisted: false };
+			};
+			const memOnlyRes = await hook.executeFiscalOperation(
+				{ payload: { totalRub: 1500, items: [{ name: "Осмотр", priceRub: 1500, quantity: 1, amountRub: 1500 }] } },
+				async () => {
+					throw new Error("OFD down");
+				},
+			);
+			assert.equal(memOnlyRes.persisted, false);
+			assert.ok(memOnlyRes.message.includes("памяти вкладки"));
+			assert.equal(capturedPayload?.clinicName, "");
+			assert.equal(capturedPayload?.cashierFullName, "");
+			assert.equal(capturedPayload?.items[0]?.vatRate, undefined);
+
+			const negTotalRes = await hook.executeFiscalOperation(
+				{ payload: { totalRub: -100, items: [{ name: "Ошибка", priceRub: 100, quantity: 1, amountRub: 100 }] } },
+				async () => {
+					throw new Error("OFD down");
+				},
+			);
+			assert.equal(negTotalRes.success, false);
+			assert.equal(negTotalRes.isOfflineQueued, false);
+		} finally {
+			FiscalReceiptQueueManager.enqueueReceipt = originalEnqueue;
+			if (typeof navigator !== "undefined") {
+				if (originalOnLineDesc) {
+					Object.defineProperty(navigator, "onLine", originalOnLineDesc);
+				} else {
+					Reflect.deleteProperty(navigator, "onLine");
+				}
+			}
+		}
 	});
 });

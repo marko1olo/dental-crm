@@ -7,13 +7,83 @@ import {
 	buildEscPosAppointmentTicketBuffer,
 	encodeCp866,
 	escapeHtml,
+	resolveValidIanaTimeZone,
 } from "@dental/shared";
 import { KktLanPrinterService } from "../kktLanPrinter.js";
 import type {
 	EscPosAppointmentTicketPayload,
+	FiscalReceiptLineItem,
 	FiscalReceiptPrintPayload,
 	HardwarePrinterConfig,
 } from "./types.js";
+
+const TAXATION_SYSTEM_LABELS: Readonly<
+	Record<NonNullable<FiscalReceiptPrintPayload["taxationSystem"]>, string>
+> = {
+	usn_income: "УСН Доходы",
+	usn_income_expense: "УСН Доходы-Расходы",
+	osn: "ОСН",
+	psn: "ПСН",
+};
+
+const VAT_RATE_LABELS: Readonly<Record<NonNullable<FiscalReceiptLineItem["vatRate"]>, string>> = {
+	vat_none: "Без НДС",
+	vat_0: "НДС 0%",
+	vat_10: "НДС 10%",
+	vat_20: "НДС 20%",
+};
+
+function formatReceiptDateTime(now: Date, clinicTimezone?: string): string {
+	const timeZone = resolveValidIanaTimeZone(clinicTimezone, "Europe/Moscow");
+	return new Intl.DateTimeFormat("ru-RU", {
+		timeZone,
+		day: "2-digit",
+		month: "2-digit",
+		year: "numeric",
+		hour: "2-digit",
+		minute: "2-digit",
+		second: "2-digit",
+	}).format(now);
+}
+
+function resolveReceiptVatSummary(items: readonly FiscalReceiptLineItem[]): string {
+	const rates = new Set<string>();
+	for (const item of items) {
+		if (item.vatRate && VAT_RATE_LABELS[item.vatRate]) {
+			rates.add(VAT_RATE_LABELS[item.vatRate]);
+		}
+	}
+	if (rates.size === 0) return "";
+	return Array.from(rates).join(", ");
+}
+
+function resolveConfirmedFiscalRequisites(
+	payload: FiscalReceiptPrintPayload,
+	issuedAt: Date,
+): {
+	readonly fnSerial: string;
+	readonly fiscalDocNum: string;
+	readonly fiscalSign: string;
+	readonly qrPayload: string;
+} | null {
+	const fnSerial = payload.fnSerial?.trim() ?? "";
+	const fiscalDocNum = payload.fiscalDocNum?.trim() ?? "";
+	const fiscalSign = payload.fiscalSign?.trim() ?? "";
+	if (!fnSerial || !fiscalDocNum || !fiscalSign) {
+		return null;
+	}
+	const qrPayload =
+		payload.qrString?.trim() ||
+		KktLanPrinterService.generate54FzQrString({
+			issuedAt,
+			totalRub: payload.totalRub,
+			fnSerial,
+			fiscalDocNum,
+			fiscalSign,
+			operationType: payload.operationType,
+		});
+	return { fnSerial, fiscalDocNum, fiscalSign, qrPayload };
+}
 
 /**
  * Encodes Unicode/UTF-8 string into Russian DOS Code Page 866 (CP866) binary buffer.
@@ -113,18 +183,28 @@ export function buildEscPosFiscalReceiptCommandBuffer(
 	appendLine("--------------------------------");
 
 	// Operation Title
+	const parsedIssuedAt = payload.issuedAt ? new Date(payload.issuedAt) : new Date();
+	const effectiveDate = Number.isNaN(parsedIssuedAt.getTime()) ? new Date() : parsedIssuedAt;
+	const fiscalRequisites = resolveConfirmedFiscalRequisites(payload, effectiveDate);
 	appendBytes([0x1b, 0x45, 0x01]); // Bold ON
-	if (payload.operationType === "income_return") {
+	if (!fiscalRequisites) {
+		appendLine(
+			payload.operationType === "income_return"
+				? "ПРЕДВАРИТЕЛЬНЫЙ ЧЕК / ВОЗВРАТ"
+				: "ПРЕДВАРИТЕЛЬНЫЙ ЧЕК (НЕ ФИСКАЛЬНЫЙ)",
+		);
+	} else if (payload.operationType === "income_return") {
 		appendLine("КАССОВЫЙ ЧЕК / ВОЗВРАТ ПРИХОДА");
 	} else {
 		appendLine("КАССОВЫЙ ЧЕК / ПРИХОД");
 	}
 	appendBytes([0x1b, 0x45, 0x00]); // Bold OFF
 
-	const now = new Date();
-	const dateFormatted = `${now.toLocaleDateString("ru-RU")} ${now.toLocaleTimeString("ru-RU")}`;
+	const dateFormatted = formatReceiptDateTime(effectiveDate, payload.clinicTimezone);
 	appendLine(`Дата: ${dateFormatted}`);
-	appendLine(`Кассир: ${payload.cashierFullName}`);
+	if (payload.cashierFullName.trim()) {
+		appendLine(`Кассир: ${payload.cashierFullName.trim()}`);
+	}
 	if (payload.customerContact) {
 		appendLine(`Покупатель: ${payload.customerContact}`);
 	}
@@ -164,44 +244,32 @@ export function buildEscPosFiscalReceiptCommandBuffer(
 		appendLine(`НАЛИЧНЫМИ: ${payload.cashRub.toFixed(2)} ₽`);
 	}
 	if (payload.sbpRub && payload.sbpRub > 0) {
-		appendLine(`СБП QR (0.7%): ${payload.sbpRub.toFixed(2)} ₽`);
+		appendLine(`СБП QR: ${payload.sbpRub.toFixed(2)} ₽`);
 	}
 	if (payload.prepaidRub && payload.prepaidRub > 0) {
 		appendLine(`ПРЕДОПЛАТА (ДЕПОЗИТ): ${payload.prepaidRub.toFixed(2)} ₽`);
 	}
 
-	appendLine("СНО: УСН Доходы (0% НДС, Без НДС)");
+	const taxLabel = payload.taxationSystem ? TAXATION_SYSTEM_LABELS[payload.taxationSystem] : "";
+	const vatSummary = resolveReceiptVatSummary(payload.items);
+	if (taxLabel || vatSummary) {
+		const parts = [taxLabel ? `СНО: ${taxLabel}` : "", vatSummary].filter(Boolean);
+		appendLine(parts.join(" · "));
+	}
 	appendLine("--------------------------------");
 
-	// 7. Fiscal details & 2D QR Code
-	const fnSerial = "9960440302145896";
-	const randomDocWord =
-		typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function"
-			? (crypto.getRandomValues(new Uint32Array(1))[0] ?? Date.now())
-			: Date.now();
-	const fiscalDocNum = String(10000 + (randomDocWord % 90000));
-	const fiscalSign = KktLanPrinterService.computeFiscalSign(
-		fnSerial,
-		fiscalDocNum,
-		now,
-		payload.totalRub,
-	);
-
-	const qrPayload = KktLanPrinterService.generate54FzQrString({
-		issuedAt: now,
-		totalRub: payload.totalRub,
-		fnSerial,
-		fiscalDocNum,
-		fiscalSign,
-		operationType: payload.operationType,
-	});
-
-	appendLine(`ФН: ${fnSerial}`);
-	appendLine(`ФД: ${fiscalDocNum}   ФПД: ${fiscalSign}`);
-	appendLine("Сайт ФНС: www.nalog.gov.ru");
-
-	// 8. ESC/POS 2D QR Code (GS ( k commands)
-	appendBytes(buildQrFn(qrPayload));
+	// 7. Fiscal details & 2D QR Code — ONLY when confirmed by physical KKT hardware
+	if (fiscalRequisites) {
+		appendLine(`ФН: ${fiscalRequisites.fnSerial}`);
+		appendLine(`ФД: ${fiscalRequisites.fiscalDocNum}   ФПД: ${fiscalRequisites.fiscalSign}`);
+		if (payload.fnsVerificationUrl?.trim()) {
+			appendLine(`Проверка чека: ${payload.fnsVerificationUrl.trim()}`);
+		}
+		// 8. ESC/POS 2D QR Code (GS ( k commands)
+		appendBytes(buildQrFn(fiscalRequisites.qrPayload));
+	} else {
+		appendLine("Ожидает фискализации на ККТ");
+	}
 
 	// 9. Center & Final Greeting
 	appendBytes([0x1b, 0x61, 0x01]);
@@ -224,29 +292,13 @@ export function generatePrintableReceiptDocumentHtml(
 	payload: FiscalReceiptPrintPayload,
 	config: HardwarePrinterConfig,
 ): string {
-	const now = new Date();
-	const dateFormatted = `${now.toLocaleDateString("ru-RU")} ${now.toLocaleTimeString("ru-RU")}`;
+	const parsedIssuedAt = payload.issuedAt ? new Date(payload.issuedAt) : new Date();
+	const effectiveDate = Number.isNaN(parsedIssuedAt.getTime()) ? new Date() : parsedIssuedAt;
+	const dateFormatted = formatReceiptDateTime(effectiveDate, payload.clinicTimezone);
 	const isReturn = payload.operationType === "income_return";
-	const fnSerial = "9960440302145896";
-	const randomHtmlDocWord =
-		typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function"
-			? (crypto.getRandomValues(new Uint32Array(1))[0] ?? Date.now())
-			: Date.now();
-	const fiscalDocNum = String(10000 + (randomHtmlDocWord % 90000));
-	const fiscalSign = KktLanPrinterService.computeFiscalSign(
-		fnSerial,
-		fiscalDocNum,
-		now,
-		payload.totalRub,
-	);
-	const qrString = KktLanPrinterService.generate54FzQrString({
-		issuedAt: now,
-		totalRub: payload.totalRub,
-		fnSerial,
-		fiscalDocNum,
-		fiscalSign,
-		operationType: payload.operationType,
-	});
+	const fiscalRequisites = resolveConfirmedFiscalRequisites(payload, effectiveDate);
+	const taxLabel = payload.taxationSystem ? TAXATION_SYSTEM_LABELS[payload.taxationSystem] : "";
+	const vatSummary = resolveReceiptVatSummary(payload.items);
 
 	const itemsHtml = payload.items
 		.map(
@@ -268,8 +320,8 @@ export function generatePrintableReceiptDocumentHtml(
 <html lang="ru">
 <head>
 	<meta charset="utf-8">
-	<meta name="description" content="Кассовый чек 54-ФЗ">
-	<title>Кассовый чек - ${escapeHtml(payload.clinicName || "Стоматологическая клиника")}</title>
+	<meta name="description" content="${fiscalRequisites ? "Кассовый чек" : "Предварительный нефискальный слип"}">
+	<title>${fiscalRequisites ? "Кассовый чек" : "Предварительный чек"} - ${escapeHtml(payload.clinicName || "Стоматологическая клиника")}</title>
 	<style>
 		@page { size: ${config.paperWidthMm === 80 ? "80mm auto" : "58mm auto"}; margin: 0; }
 		* { box-sizing: border-box; }
@@ -299,11 +351,17 @@ export function generatePrintableReceiptDocumentHtml(
 	${payload.cashierInn ? `<div class="center" style="font-size: 10px;">ИНН: ${escapeHtml(payload.cashierInn)}</div>` : ""}
 	<div class="divider"></div>
 	<div class="center bold" style="font-size: 12px;">
-		${isReturn ? "КАССОВЫЙ ЧЕК / ВОЗВРАТ ПРИХОДА" : "КАССОВЫЙ ЧЕК / ПРИХОД"}
+		${!fiscalRequisites
+			? isReturn
+				? "ПРЕДВАРИТЕЛЬНЫЙ ЧЕК / ВОЗВРАТ"
+				: "ПРЕДВАРИТЕЛЬНЫЙ ЧЕК (НЕ ФИСКАЛЬНЫЙ)"
+			: isReturn
+				? "КАССОВЫЙ ЧЕК / ВОЗВРАТ ПРИХОДА"
+				: "КАССОВЫЙ ЧЕК / ПРИХОД"}
 	</div>
 	<div class="divider"></div>
 	<div>Дата: ${escapeHtml(dateFormatted)}</div>
-	<div>Кассир: ${escapeHtml(payload.cashierFullName)}</div>
+	${payload.cashierFullName.trim() ? `<div>Кассир: ${escapeHtml(payload.cashierFullName.trim())}</div>` : ""}
 	${payload.customerContact ? `<div>Покупатель: ${escapeHtml(payload.customerContact)}</div>` : ""}
 	<div class="divider"></div>
 	<div>${itemsHtml}</div>
@@ -314,20 +372,27 @@ export function generatePrintableReceiptDocumentHtml(
 	</div>
 	${payload.electronicRub && payload.electronicRub > 0 ? `<div class="flex-between"><span>БЕЗНАЛИЧНЫМИ (КАРТА):</span><span>${payload.electronicRub.toFixed(2)} ₽</span></div>` : ""}
 	${payload.cashRub && payload.cashRub > 0 ? `<div class="flex-between"><span>НАЛИЧНЫМИ:</span><span>${payload.cashRub.toFixed(2)} ₽</span></div>` : ""}
-	${payload.sbpRub && payload.sbpRub > 0 ? `<div class="flex-between"><span>СБП QR (0.7%):</span><span>${payload.sbpRub.toFixed(2)} ₽</span></div>` : ""}
+	${payload.sbpRub && payload.sbpRub > 0 ? `<div class="flex-between"><span>СБП QR:</span><span>${payload.sbpRub.toFixed(2)} ₽</span></div>` : ""}
 	${payload.prepaidRub && payload.prepaidRub > 0 ? `<div class="flex-between"><span>ПРЕДОПЛАТА (ДЕПОЗИТ):</span><span>${payload.prepaidRub.toFixed(2)} ₽</span></div>` : ""}
-	<div class="flex-between" style="font-size: 10px; margin-top: 4px;">
-		<span>СНО: УСН Доходы</span>
-		<span>Без НДС (0%)</span>
-	</div>
+	${taxLabel || vatSummary
+		? `<div class="flex-between" style="font-size: 10px; margin-top: 4px;">
+		<span>${taxLabel ? `СНО: ${escapeHtml(taxLabel)}` : ""}</span>
+		<span>${escapeHtml(vatSummary)}</span>
+	</div>`
+		: ""}
 	<div class="divider"></div>
-	<div style="font-size: 10px;">ФН: ${fnSerial}</div>
-	<div style="font-size: 10px;">ФД: ${fiscalDocNum}   ФПД: ${fiscalSign}</div>
-	<div style="font-size: 10px;">Сайт ФНС: www.nalog.gov.ru</div>
+	${fiscalRequisites
+		? `<div style="font-size: 10px;">ФН: ${escapeHtml(fiscalRequisites.fnSerial)}</div>
+	<div style="font-size: 10px;">ФД: ${escapeHtml(fiscalRequisites.fiscalDocNum)}   ФПД: ${escapeHtml(fiscalRequisites.fiscalSign)}</div>
+	${payload.fnsVerificationUrl?.trim() ? `<div style="font-size: 10px;">Проверка чека: ${escapeHtml(payload.fnsVerificationUrl.trim())}</div>` : ""}
 	<div class="qr-box">
-		<div class="bold" style="margin-bottom: 2px;">ПРОВЕРКА ЧЕКА В ФНС:</div>
-		<div>${escapeHtml(qrString)}</div>
-	</div>
+		<div class="bold" style="margin-bottom: 2px;">ПРОВЕРКА КАССОВОГО ЧЕКА:</div>
+		<div>${escapeHtml(fiscalRequisites.qrPayload)}</div>
+	</div>`
+		: `<div class="qr-box">
+		<div class="bold" style="margin-bottom: 2px;">НЕФИСКАЛЬНЫЙ ДОКУМЕНТ</div>
+		<div>Ожидает фискализации на кассовом аппарате</div>
+	</div>`}
 	<div class="center" style="margin-top: 8px; font-size: 10px;">
 		<div>Спасибо за доверие!</div>
 		<div>Здоровья вашим зубам!</div>

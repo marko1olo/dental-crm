@@ -5,6 +5,8 @@ import type { DesktopNativeApi } from "../../../native/desktopBridge.js";
 import type { FiscalReceiptPrintPayload } from "../hardwareTypes.js";
 import { KktLanPrinterService } from "../kktLanPrinter.js";
 
+const INITIAL_DEFAULT_CASHIER = KktLanPrinterService.getConfig().cashierFullName;
+
 describe("KktLanPrinterService — Direct LAN TCP KKT Printing (54-ФЗ)", () => {
 	const originalWindow = globalThis.window;
 
@@ -28,6 +30,7 @@ describe("KktLanPrinterService — Direct LAN TCP KKT Printing (54-ФЗ)", () =>
 	});
 
 	it("should maintain valid default clinic network configuration", () => {
+		assert.equal(INITIAL_DEFAULT_CASHIER, "", "Default cashierFullName must not contain phantom persona");
 		const cfg = KktLanPrinterService.getConfig();
 		assert.equal(cfg.host, "192.168.1.150");
 		assert.equal(cfg.port, 16732);
@@ -259,7 +262,14 @@ describe("KktLanPrinterService — Direct LAN TCP KKT Printing (54-ФЗ)", () =>
 		const fastFailResult = await KktLanPrinterService.printReceipt(payload);
 		assert.equal(fastFailResult.success, false);
 		assert.equal(fastFailResult.status, "hardware_offline");
-		assert.match(fastFailResult.error || "", /Circuit Breaker OPEN/i);
+		assert.doesNotMatch(fastFailResult.error || "", /Circuit Breaker/i);
+		assert.doesNotMatch(fastFailResult.error || "", /помещен в буфер/i);
+		assert.match(fastFailResult.error || "", /через 15 секунд/i);
+
+		const openHealth = await KktLanPrinterService.checkDeviceHealth();
+		assert.equal(openHealth.online, false);
+		assert.doesNotMatch(openHealth.error || "", /Circuit Breaker/i);
+		assert.match(openHealth.error || "", /через 15 секунд/i);
 
 		// 4. Reset
 		KktLanPrinterService.resetCircuitBreaker();
@@ -373,6 +383,144 @@ describe("KktLanPrinterService — Direct LAN TCP KKT Printing (54-ФЗ)", () =>
 			globalThis.fetch = originalFetch;
 			KktLanPrinterService.resetCircuitBreaker();
 		}
+	});
+
+	it("does not fabricate modelName, latencyMs, shiftNum, or taxationSystem when absent", async () => {
+		KktLanPrinterService.resetCircuitBreaker();
+		const originalFetch = globalThis.fetch;
+
+		const mockNativeApi: DesktopNativeApi = {
+			isDesktop: true,
+			platform: "win32",
+			version: "0.1.0",
+			listSerialPorts: async () => [],
+			listTwainDevices: async () => [],
+			acquireTwainImage: async () => ({ success: true }),
+			printFiscalReceiptTcp: async () => ({
+				success: true,
+				fiscalSign: "1122334455",
+				fiscalDocNum: "12",
+				fnSerial: "7777888899990001",
+			}),
+			checkKktStatusTcp: async () => ({
+				online: true,
+				paperOk: true,
+				coverClosed: true,
+				fnPresent: true,
+				fnFiscalized: true,
+				latencyMs: 0,
+			}),
+			watchLocalDicomFolder: async () => ({ success: true }),
+			unwatchLocalDicomFolder: async () => ({ success: true }),
+		};
+
+		// @ts-expect-error mock window
+		globalThis.window = { denteDesktopNative: mockNativeApi };
+
+		const desktopHealth = await KktLanPrinterService.checkDeviceHealth();
+		assert.equal(desktopHealth.modelName, undefined);
+
+		const desktopReceipt = await KktLanPrinterService.printReceipt({
+			operationType: "income",
+			cashierFullName: "Петрова М. В.",
+			items: [{ name: "Осмотр", priceRub: 1000, quantity: 1, amountRub: 1000 }],
+			totalRub: 1000,
+		});
+		assert.equal(desktopReceipt.success, true);
+		assert.equal(desktopReceipt.shiftNum, undefined);
+
+		// @ts-expect-error test web API branch
+		delete globalThis.window;
+		const sentBodies: Array<Record<string, unknown>> = [];
+		try {
+			globalThis.fetch = async (input, init) => {
+				const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+				if (url === "/api/fiscal/devices/status") {
+					return new Response(
+						JSON.stringify({ status: { online: true, paperOk: true, coverClosed: true, fnPresent: true, fnFiscalized: true } }),
+						{ status: 200, headers: { "Content-Type": "application/json" } },
+					);
+				}
+				sentBodies.push(JSON.parse(typeof init?.body === "string" ? init.body : "{}") as Record<string, unknown>);
+				return new Response(JSON.stringify({}), { status: 200, headers: { "Content-Type": "application/json" } });
+			};
+
+			const webHealth = await KktLanPrinterService.checkDeviceHealth();
+			assert.equal(webHealth.online, true);
+			assert.equal(webHealth.latencyMs, 0);
+			assert.equal(webHealth.modelName, undefined);
+
+			const emptyStatusReceipt = await KktLanPrinterService.printReceipt({
+				operationType: "income",
+				cashierFullName: "Петрова М. В.",
+				items: [{ name: "Осмотр", priceRub: 1000, quantity: 1, amountRub: 1000 }],
+				totalRub: 1000,
+			});
+			assert.equal(emptyStatusReceipt.success, false);
+			assert.equal(emptyStatusReceipt.status, "hardware_offline");
+			assert.equal("taxationSystem" in (sentBodies[0] ?? {}), false, "Must omit taxationSystem so backend resolves org config");
+		} finally {
+			globalThis.fetch = originalFetch;
+			KktLanPrinterService.resetCircuitBreaker();
+		}
+	});
+
+	it("rejects negative and NaN totals honestly and returns zero warranty receipt without fake fiscal signs", async () => {
+		const negReceipt = await KktLanPrinterService.printReceipt({
+			operationType: "income",
+			cashierFullName: "",
+			items: [{ name: "Ошибка", priceRub: -100, quantity: 1, amountRub: -100 }],
+			totalRub: -100,
+		});
+		assert.equal(negReceipt.success, false);
+		assert.equal(negReceipt.fiscalSign, undefined);
+
+		const nanReceipt = await KktLanPrinterService.printReceipt({
+			operationType: "income",
+			cashierFullName: "",
+			items: [{ name: "Ошибка", priceRub: 0, quantity: 1, amountRub: 0 }],
+			totalRub: Number.NaN,
+		});
+		assert.equal(nanReceipt.success, false);
+
+		const zeroReceipt = await KktLanPrinterService.printReceipt({
+			operationType: "income",
+			cashierFullName: "",
+			items: [{ name: "Гарантия", priceRub: 0, quantity: 1, amountRub: 0 }],
+			totalRub: 0,
+		});
+		assert.equal(zeroReceipt.success, true);
+		assert.equal(zeroReceipt.fiscalSign, undefined);
+		assert.equal(zeroReceipt.fiscalDocNum, undefined);
+		assert.equal(zeroReceipt.fnSerial, undefined);
+
+		const negRefund = await KktLanPrinterService.printRefundReceipt({
+			clientMutationId: "01950f4b-8e2a-7c1d-9a0b-1234567890ac",
+			patientId: "11111111-1111-4111-8111-111111111111",
+			originalReceiptNumber: "CHK-104",
+			refundCashKopecks: 0,
+			refundElectronicKopecks: 0,
+			refundPrepaidKopecks: 0,
+			totalRefundKopecks: -500,
+			reason: "Тест",
+			cashierFullName: "",
+			items: [],
+		});
+		assert.equal(negRefund.success, false);
+
+		const nanRefund = await KktLanPrinterService.printRefundReceipt({
+			clientMutationId: "01950f4b-8e2a-7c1d-9a0b-1234567890ad",
+			patientId: "11111111-1111-4111-8111-111111111111",
+			originalReceiptNumber: "CHK-104",
+			refundCashKopecks: 0,
+			refundElectronicKopecks: 0,
+			refundPrepaidKopecks: 0,
+			totalRefundKopecks: Number.NaN,
+			reason: "Тест",
+			cashierFullName: "",
+			items: [],
+		});
+		assert.equal(nanRefund.success, false);
 	});
 });
 

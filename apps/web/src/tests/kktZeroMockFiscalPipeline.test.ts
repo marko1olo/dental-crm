@@ -187,54 +187,85 @@ test("Zero-Mock Hardware KKT & 54-FZ Fiscal Pipeline Suite", async (t) => {
 		const result = await executeStatutoryFiscalPipeline(validation.normalizedPayload);
 		assert.equal(result.success, true);
 		assert.equal(result.status, "printed");
-		assert.equal(result.fiscalSign, "0000000000");
-		assert.equal(result.fiscalDocNum, "0");
+		assert.equal(result.fiscalSign, undefined);
+		assert.equal(result.fiscalDocNum, undefined);
+		assert.notEqual(result.fiscalSign, "0000000000");
+		assert.notEqual(result.fiscalDocNum, "0");
 	});
 
 	await t.test("7. Offline Buffering: Connection drop enqueues receipt with offline_buffered status", async () => {
-		const validPayload = {
-			clinicName: "ООО «ДЕНТЕ СТОМАТОЛОГИЯ»",
-			cashierFullName: "Администратор",
-			operationType: "income" as const,
-			items: [
-				{
-					name: "A16.07.001 Удаление постоянного зуба сложное",
-					priceRub: 3500,
-					quantity: 1,
-					amountRub: 3500,
-					medicalServiceCode804n: "A16.07.001",
-				},
-			],
-			totalRub: 3500,
-			electronicRub: 3500,
-		};
-
-		const validated = validateFiscalReceiptPayload54Fz(validPayload);
-		assert.equal(validated.isValid, true);
-		assert.ok(validated.normalizedPayload);
-
-		// Force offline LAN IP
-		const executionRes = await executeStatutoryFiscalPipeline(validated.normalizedPayload, {
-			kktConnection: {
-				host: "192.0.2.1", // RFC 5737 TEST-NET-1 (unreachable)
-				port: 16732,
-				protocol: "atol",
+		const originalWindowDesc = Object.getOwnPropertyDescriptor(globalThis, "window");
+		const store = new Map<string, string>();
+		const memStorage = {
+			get length() {
+				return store.size;
 			},
+			key: (i: number) => Array.from(store.keys())[i] ?? null,
+			getItem: (k: string) => store.get(k) ?? null,
+			setItem: (k: string, v: string) => {
+				store.set(k, v);
+			},
+			removeItem: (k: string) => {
+				store.delete(k);
+			},
+			clear: () => {
+				store.clear();
+			},
+		};
+		Object.defineProperty(globalThis, "window", {
+			value: { localStorage: memStorage },
+			configurable: true,
+			writable: true,
 		});
+		try {
+			const validPayload = {
+				clinicName: "ООО «ДЕНТЕ СТОМАТОЛОГИЯ»",
+				cashierFullName: "Администратор",
+				operationType: "income" as const,
+				items: [
+					{
+						name: "A16.07.001 Удаление постоянного зуба сложное",
+						priceRub: 3500,
+						quantity: 1,
+						amountRub: 3500,
+						medicalServiceCode804n: "A16.07.001",
+					},
+				],
+				totalRub: 3500,
+				electronicRub: 3500,
+			};
 
-		// Must NOT crash or print dummy receipt; must buffer in queue
-		assert.equal(executionRes.success, false);
-		assert.equal(executionRes.status, "offline_buffered");
-		assert.equal(executionRes.methodUsed, "queued_offline");
-		assert.ok(executionRes.queueId);
-		assert.match(executionRes.error || "", /сохранен в очередь неотправленных документов/i);
+			const validated = validateFiscalReceiptPayload54Fz(validPayload);
+			assert.equal(validated.isValid, true);
+			assert.ok(validated.normalizedPayload);
 
-		// Verify receipt physically exists in FiscalReceiptQueueManager
-		const pending = FiscalReceiptQueueManager.getAllQueuedItems();
-		const queuedItem = pending.find((i) => i.id === executionRes.queueId);
-		assert.ok(queuedItem);
-		assert.equal(queuedItem.status, "hardware_offline");
-		assert.equal(queuedItem.payload.totalRub, 3500);
+			// Force offline LAN IP
+			const executionRes = await executeStatutoryFiscalPipeline(validated.normalizedPayload, {
+				kktConnection: {
+					host: "192.0.2.1", // RFC 5737 TEST-NET-1 (unreachable)
+					port: 16732,
+					protocol: "atol",
+				},
+			});
+
+			// Must NOT crash or print dummy receipt; must buffer in queue and persist to storage
+			assert.equal(executionRes.success, false);
+			assert.equal(executionRes.status, "offline_buffered");
+			assert.equal(executionRes.methodUsed, "queued_offline");
+			assert.ok(executionRes.queueId);
+			assert.match(executionRes.error || "", /сохранен в очередь неотправленных документов/i);
+
+			// Verify receipt physically exists in FiscalReceiptQueueManager
+			const pending = FiscalReceiptQueueManager.getAllQueuedItems();
+			const queuedItem = pending.find((i) => i.id === executionRes.queueId);
+			assert.ok(queuedItem);
+			assert.equal(queuedItem.status, "hardware_offline");
+			assert.equal(queuedItem.persisted, true);
+			assert.equal(queuedItem.payload.totalRub, 3500);
+		} finally {
+			if (originalWindowDesc) Object.defineProperty(globalThis, "window", originalWindowDesc);
+			else Reflect.deleteProperty(globalThis, "window");
+		}
 	});
 
 	await t.test("8. Omni-Platform fiscal adapter validates job payload and routes warranty check through canonical pipeline", async () => {
@@ -270,7 +301,10 @@ test("Zero-Mock Hardware KKT & 54-FZ Fiscal Pipeline Suite", async (t) => {
 
 		assert.equal(warrantyRes.success, true);
 		assert.equal(warrantyRes.status, "printed");
-		assert.equal(warrantyRes.fiscalSign, "0000000000");
+		assert.equal(warrantyRes.fiscalSign, undefined);
+		assert.equal(warrantyRes.fiscalDocNum, undefined);
+		assert.notEqual(warrantyRes.fiscalSign, "0000000000");
+		assert.notEqual(warrantyRes.fiscalDocNum, "0");
 	});
 
 	await t.test("9. Financial Integrity: Exact 1-kopeck discrepancy is ruthlessly rejected", () => {
@@ -353,5 +387,96 @@ test("Zero-Mock Hardware KKT & 54-FZ Fiscal Pipeline Suite", async (t) => {
 		const methodValidation = validateFiscalReceiptPayload54Fz(invalidPaymentMethodPayload);
 		assert.equal(methodValidation.isValid, false);
 		assert.match(methodValidation.error || "", /некорректный признак способа расчета (кассового чека|по ФФД 1\.2)/i);
+	});
+
+	await t.test("12. Negative and non-finite amounts are rejected without fiscal signs or queueing", async () => {
+		const negValidation = validateFiscalReceiptPayload54Fz({
+			cashierFullName: "Иванова А. С.",
+			operationType: "income",
+			items: [{ name: "Осмотр", priceRub: -100, quantity: 1, amountRub: -100 }],
+			totalRub: -100,
+		});
+		assert.equal(negValidation.isValid, false);
+
+		const nanValidation = validateFiscalReceiptPayload54Fz({
+			cashierFullName: "Иванова А. С.",
+			operationType: "income",
+			items: [{ name: "Осмотр", priceRub: 100, quantity: 1, amountRub: 100 }],
+			totalRub: Number.NaN,
+		});
+		assert.equal(nanValidation.isValid, false);
+
+		const negTenderValidation = validateFiscalReceiptPayload54Fz({
+			cashierFullName: "Иванова А. С.",
+			operationType: "income",
+			items: [{ name: "Осмотр", priceRub: 100, quantity: 1, amountRub: 100 }],
+			totalRub: 100,
+			cashRub: -100,
+		});
+		assert.equal(negTenderValidation.isValid, false);
+
+		const negExec = await executeStatutoryFiscalPipeline({
+			cashierFullName: "Иванова А. С.",
+			operationType: "income",
+			items: [{ name: "Осмотр", priceRub: 100, quantity: 1, amountRub: 100 }],
+			totalRub: -100,
+		});
+		assert.equal(negExec.success, false);
+		assert.equal(negExec.status, "failed");
+		assert.equal(negExec.fiscalSign, undefined);
+		assert.equal(negExec.fiscalDocNum, undefined);
+		assert.equal(negExec.queueId, undefined);
+
+		const nanExec = await executeStatutoryFiscalPipeline({
+			cashierFullName: "Иванова А. С.",
+			operationType: "income",
+			items: [{ name: "Осмотр", priceRub: 100, quantity: 1, amountRub: 100 }],
+			totalRub: Number.NaN,
+		});
+		assert.equal(nanExec.success, false);
+		assert.equal(nanExec.status, "failed");
+		assert.equal(nanExec.fiscalSign, undefined);
+		assert.equal(nanExec.queueId, undefined);
+	});
+
+	await t.test("13. Offline queue reports memory-only warning when localStorage hits QuotaExceededError", async () => {
+		const originalWindowDesc = Object.getOwnPropertyDescriptor(globalThis, "window");
+		const originalIdbDesc = Object.getOwnPropertyDescriptor(globalThis, "indexedDB");
+		const quotaStorage = {
+			length: 0,
+			key: () => null,
+			getItem: () => null,
+			removeItem: () => {},
+			clear: () => {},
+			setItem: () => {
+				const err = new Error("Quota exceeded");
+				err.name = "QuotaExceededError";
+				throw err;
+			},
+		};
+		Object.defineProperty(globalThis, "indexedDB", { value: undefined, configurable: true, writable: true });
+		Object.defineProperty(globalThis, "window", { value: { localStorage: quotaStorage }, configurable: true, writable: true });
+		try {
+			const execRes = await executeStatutoryFiscalPipeline(
+				{
+					clinicName: "Клиника Тест",
+					cashierFullName: "Иванова А. С.",
+					operationType: "income",
+					items: [{ name: "Осмотр", priceRub: 1500, quantity: 1, amountRub: 1500 }],
+					totalRub: 1500,
+					electronicRub: 1500,
+				},
+				{ kktConnection: { host: "192.0.2.1", port: 16732, protocol: "atol" } },
+			);
+			assert.equal(execRes.success, false);
+			assert.equal(execRes.status, "offline_buffered");
+			assert.match(execRes.error || "", /памяти вкладки/i);
+			assert.doesNotMatch(execRes.error || "", /сохранен в очередь неотправленных документов/i);
+		} finally {
+			if (originalWindowDesc) Object.defineProperty(globalThis, "window", originalWindowDesc);
+			else Reflect.deleteProperty(globalThis, "window");
+			if (originalIdbDesc) Object.defineProperty(globalThis, "indexedDB", originalIdbDesc);
+			else Reflect.deleteProperty(globalThis, "indexedDB");
+		}
 	});
 });

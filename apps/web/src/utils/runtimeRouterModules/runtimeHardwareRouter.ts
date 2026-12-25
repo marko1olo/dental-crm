@@ -18,7 +18,7 @@ import type {
 	TwainAcquisitionResult,
 } from "../../native/desktopBridge.js";
 import { isLowSpecDevice } from "../lowSpecHddOptimizer.js";
-import { logger } from "../logger.js";
+import { clientLogger } from "../../services/logging/clientLogger.js";
 import type { AppRuntimeKind, RuntimeRoutingConfig } from "./runtimeRouterTypes.js";
 
 declare global {
@@ -314,18 +314,36 @@ export async function routeFiscalReceiptPrint(
 			prepaidRub: params.payload.paymentType === "deposit" ? params.payload.totalRub : 0,
 		}, `runtime_${runtime}_buffered`);
 
+		if (queuedItem.status === "failed") {
+			return {
+				success: false,
+				bufferedOffline: false,
+				error: queuedItem.lastError || "Не удалось поставить чек в очередь печати",
+				userFriendlyMessageRu:
+					queuedItem.lastError || "Не удалось поставить чек в очередь печати. Проверьте сумму чека.",
+			};
+		}
+
 		return {
 			success: true,
 			bufferedOffline: true,
 			queueItemId: queuedItem.id,
-			userFriendlyMessageRu: "Чек поставлен в очередь печати. Будет напечатан при подключении к кассовому аппарату.",
+			userFriendlyMessageRu:
+				queuedItem.persisted === false
+					? "Чек добавлен в очередь печати только в памяти вкладки — не удалось сохранить в браузер. Не закрывайте страницу до печати."
+					: "Чек поставлен в очередь печати. Будет напечатан при подключении к кассовому аппарату.",
 		};
 	} catch (err: unknown) {
-		logger.warn("[runtimeRouter] Error buffering receipt in queue manager:", err);
+		const errorMsg = err instanceof Error ? err.message : String(err);
+		clientLogger.warn("[runtimeRouter] Error buffering receipt in queue manager", err, {
+			module: "runtimeHardwareRouter",
+		});
 		return {
-			success: true,
-			bufferedOffline: true,
-			userFriendlyMessageRu: "Чек сохранен для печати при подключении к кассовому аппарату.",
+			success: false,
+			bufferedOffline: false,
+			error: errorMsg,
+			userFriendlyMessageRu:
+				"Не удалось поставить чек в очередь печати. Проверьте подключение и повторите печать чека.",
 		};
 	}
 }

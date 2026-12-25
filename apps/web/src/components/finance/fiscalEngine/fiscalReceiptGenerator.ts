@@ -88,9 +88,9 @@ export function generateFiscalReceipt(params: GenerateFiscalReceiptParams): Fisc
 	const isWarrantyZeroAct = payments.totalKopecks === 0;
 	const prefix = isWarrantyZeroAct ? "АКТ-ГАР" : operationType === "income_return" ? "CHK-RET" : isCorrection ? "CHK-COR" : "CHK";
 	const receiptNumber = customReceiptNumber || `${prefix}-${clinicYear}-0001`;
-	const fnSerial = isWarrantyZeroAct ? "0000000000000000" : "9960440301234567";
-	const fiscalDocumentNumber = isWarrantyZeroAct ? "0" : "1001";
-	const fiscalSign = isWarrantyZeroAct ? "0000000000" : computeFpd54Fz({ fnSerial, fiscalDocumentNumber, issuedAt: now, totalKopecks: payments.totalKopecks, operationType });
+	const fnSerial = isWarrantyZeroAct ? "" : "9960440301234567";
+	const fiscalDocumentNumber = isWarrantyZeroAct ? "" : "1001";
+	const fiscalSign = isWarrantyZeroAct ? "" : computeFpd54Fz({ fnSerial, fiscalDocumentNumber, issuedAt: now, totalKopecks: payments.totalKopecks, operationType, clinicTimezone: resolvedTz });
 	const ofdUrl = isWarrantyZeroAct ? "" : `https://ofd.ru/check?fn=${fnSerial}&fd=${fiscalDocumentNumber}&fpd=${fiscalSign}&s=${kopecksToNumericString(payments.totalKopecks)}&n=${operationType === "income_return" ? "2" : "1"}`;
 
 	let sbpPayloadUrl: string | undefined;

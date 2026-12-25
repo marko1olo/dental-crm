@@ -349,6 +349,45 @@ describe("Unified Offline Subsystem Test Suite", () => {
 			expect(syncRes.syncedCount).toBeGreaterThanOrEqual(1);
 			expect(syncRes.failedCount).toBe(0);
 		});
+
+		it("marks fiscalStatus as failed (not not_required or buffered) when fiscal dispatch fails", async () => {
+			setMockAppRuntimeKind("desktop_exe");
+			const payment = await enqueueOfflinePayment({
+				patientId: "pat_fin_fail_fiscal",
+				patientName: "Орлов И. С.",
+				totalKopecks: 250000,
+				paymentType: "card",
+				items: [{ name: "Пломба световая", priceKopecks: 250000, quantity: 1 }],
+				cashierName: "Иванова А. А.",
+				printFiscalReceipt: true,
+			});
+
+			expect(payment.status).toBe("queued");
+			expect(payment.fiscalStatus).toBe("failed");
+			expect(payment.fiscalAttempts).toBe(1);
+			assert.ok(payment.fiscalError && payment.fiscalError.length > 0, "fiscalError must explain why dispatch failed");
+		});
+
+		it("deduplicates double-tap enqueueOfflinePayment sharing idempotencyKey", async () => {
+			const first = await enqueueOfflinePayment({
+				patientId: "pat_fin_dup",
+				patientName: "Кузнецова О. В.",
+				totalKopecks: 150000,
+				paymentType: "cash",
+				items: [{ name: "Осмотр", priceKopecks: 150000, quantity: 1 }],
+				idempotencyKey: "01950000-0000-7000-8000-000000000123",
+			});
+			const second = await enqueueOfflinePayment({
+				patientId: "pat_fin_dup",
+				patientName: "Кузнецова О. В.",
+				totalKopecks: 150000,
+				paymentType: "cash",
+				items: [{ name: "Осмотр", priceKopecks: 150000, quantity: 1 }],
+				idempotencyKey: "01950000-0000-7000-8000-000000000123",
+			});
+			expect(second.id).toBe(first.id);
+			expect(second.idempotencyKey).toBe(first.idempotencyKey);
+		});
 	});
 
 	describe("5. Network Resilience & HDD Overload Protection", () => {

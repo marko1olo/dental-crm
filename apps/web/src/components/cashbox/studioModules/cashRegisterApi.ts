@@ -237,6 +237,7 @@ export async function queuePaymentOfflineFallback(params: {
 		doctorName: params.doctorFullName,
 		patientPhoneOrEmail: params.patientPhone,
 		printFiscalReceipt: params.fiscalize,
+		idempotencyKey: params.clientMutationId,
 	});
 	return {
 		success: true,
@@ -247,6 +248,8 @@ export async function queuePaymentOfflineFallback(params: {
 		visitId: params.visitId,
 		isOfflineQueued: true,
 		queueId: queuedItem.id,
+		fiscalStatus: queuedItem.fiscalStatus,
+		...(queuedItem.fiscalError ? { fiscalError: queuedItem.fiscalError } : {}),
 	};
 }
 

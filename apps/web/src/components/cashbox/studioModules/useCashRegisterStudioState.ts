@@ -673,7 +673,15 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 		if (typeof navigator !== "undefined" && !navigator.onLine) {
 			try {
 				const offlineResult = await queuePaymentOfflineFallback(offlineArgs);
-				showToast("Платёж сохранён в локальной очереди кассы. Будет синхронизирован с сервером при восстановлении связи", "info", 7000);
+				if (offlineResult.fiscalStatus === "failed") {
+					showToast(
+						"Платёж сохранён в очереди, но чек не вышел и не попал в очередь печати. Проверьте кассу и напечатайте чек вручную.",
+						"warning",
+						8000,
+					);
+				} else {
+					showToast("Платёж сохранён в локальной очереди кассы. Будет синхронизирован с сервером при восстановлении связи", "info", 7000);
+				}
 				notifyPaymentSuccess(offlineResult);
 				return;
 			} catch (err) {
@@ -736,7 +744,15 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 			if (isCashRegisterNetworkFailure(err, status)) {
 				try {
 					const offlineResult = await queuePaymentOfflineFallback(offlineArgs);
-					showToast("Платёж сохранён в локальной очереди кассы. Будет синхронизирован с сервером при восстановлении связи", "info", 7000);
+					if (offlineResult.fiscalStatus === "failed") {
+						showToast(
+							"Платёж сохранён в очереди, но чек не вышел и не попал в очередь печати. Проверьте кассу и напечатайте чек вручную.",
+							"warning",
+							8000,
+						);
+					} else {
+						showToast("Платёж сохранён в локальной очереди кассы. Будет синхронизирован с сервером при восстановлении связи", "info", 7000);
+					}
 					notifyPaymentSuccess(offlineResult);
 					return;
 				} catch (queueErr) {

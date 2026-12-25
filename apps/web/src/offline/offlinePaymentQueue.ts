@@ -30,7 +30,7 @@ import { offlineSyncService } from "../services/offline/offlineSyncService.js";
 
 export type PaymentMethodKind = "cash" | "card" | "sbp" | "deposit" | "mixed";
 export type PaymentQueueStatus = "queued" | "processing" | "synced" | "failed";
-export type FiscalBufferStatus = "buffered" | "printed" | "not_required";
+export type FiscalBufferStatus = "buffered" | "printed" | "not_required" | "failed";
 
 export interface OfflinePaymentItemRow {
 	readonly name: string;
@@ -70,6 +70,8 @@ export interface OfflinePaymentItem {
 	readonly status: PaymentQueueStatus;
 	readonly fiscalStatus: FiscalBufferStatus;
 	readonly fiscalQueueId?: string | undefined;
+	readonly fiscalError?: string | undefined;
+	readonly fiscalAttempts?: number | undefined;
 }
 
 export interface EnqueueOfflinePaymentInput {
@@ -86,6 +88,7 @@ export interface EnqueueOfflinePaymentInput {
 	readonly patientPhoneOrEmail?: string | undefined;
 	readonly organizationId?: string | undefined;
 	readonly printFiscalReceipt?: boolean | undefined;
+	readonly idempotencyKey?: string | undefined;
 }
 
 // In-memory fast optimistic ledger of offline payments
@@ -140,16 +143,28 @@ export function generatePaymentIdempotencyKey(
 export async function enqueueOfflinePayment(
 	input: EnqueueOfflinePaymentInput,
 ): Promise<OfflinePaymentItem> {
+	const trimmedIdempotencyKey = input.idempotencyKey?.trim();
+	if (trimmedIdempotencyKey) {
+		for (const existing of memoryPaymentCache.values()) {
+			if (existing.idempotencyKey === trimmedIdempotencyKey) {
+				return existing;
+			}
+		}
+	}
+
 	const id = generateOfflinePaymentId();
-	const idempotencyKey = generatePaymentIdempotencyKey(input.patientId, input.totalKopecks);
+	const idempotencyKey = trimmedIdempotencyKey || generatePaymentIdempotencyKey(input.patientId, input.totalKopecks);
 	const createdAt = new Date().toISOString();
 	const totalRub = kopecksToRub(input.totalKopecks);
 
 	let fiscalStatus: FiscalBufferStatus = "not_required";
 	let fiscalQueueId: string | undefined;
+	let fiscalError: string | undefined;
+	let fiscalAttempts = 0;
 
 	// Buffer fiscal receipt if requested per 54-FZ
 	if (input.printFiscalReceipt) {
+		fiscalAttempts = 1;
 		try {
 			const fiscalRes = await routeFiscalReceiptPrint({
 				payload: {
@@ -159,7 +174,7 @@ export async function enqueueOfflinePayment(
 						quantity: it.quantity,
 					})),
 					totalRub,
-					cashierName: input.cashierName || "Кассир",
+					cashierName: input.cashierName ?? "",
 					patientEmailOrPhone: input.patientPhoneOrEmail,
 					paymentType:
 						input.paymentType === "cash"
@@ -174,10 +189,23 @@ export async function enqueueOfflinePayment(
 			if (fiscalRes.success) {
 				fiscalStatus = fiscalRes.bufferedOffline ? "buffered" : "printed";
 				fiscalQueueId = fiscalRes.queueItemId;
+			} else if (fiscalRes.bufferedOffline === true && fiscalRes.queueItemId) {
+				fiscalStatus = "buffered";
+				fiscalQueueId = fiscalRes.queueItemId;
+				fiscalError = fiscalRes.error;
+			} else {
+				fiscalStatus = "failed";
+				fiscalError =
+					fiscalRes.error ||
+					fiscalRes.userFriendlyMessageRu ||
+					"Не удалось напечатать чек или поставить его в очередь";
+				logger.warn("[offlinePaymentQueue] Fiscal receipt dispatch failed:", fiscalError);
 			}
 		} catch (err) {
-			logger.warn("[offlinePaymentQueue] Error dispatching fiscal receipt, buffering gracefully:", err);
-			fiscalStatus = "buffered";
+			const msg = err instanceof Error ? err.message : String(err);
+			logger.warn("[offlinePaymentQueue] Error dispatching fiscal receipt:", err);
+			fiscalStatus = "failed";
+			fiscalError = msg;
 		}
 	}
 
@@ -201,6 +229,8 @@ export async function enqueueOfflinePayment(
 		status: "queued",
 		fiscalStatus,
 		fiscalQueueId,
+		...(fiscalError !== undefined ? { fiscalError } : {}),
+		...(fiscalAttempts > 0 ? { fiscalAttempts } : {}),
 	};
 
 	// 1. Instant L1 RAM update (0ms latency, bounded LRU)

@@ -268,5 +268,126 @@ describe("FiscalReceiptQueueManager — 54-FZ Offline Buffer & Auto-Retry Queue"
 		assert.ok(backoff0 >= 1000 && backoff0 <= 1500);
 		assert.ok(backoff3 >= 8000 && backoff3 <= 9000);
 	});
+
+	it("omits fake FN/FD/FPD on 0 ₽ warranty receipts and rejects negative/NaN totals honestly", async () => {
+		const zeroPayload: FiscalReceiptPrintPayload = {
+			operationType: "income",
+			cashierFullName: "Иванова А. С.",
+			items: [{ name: "Гарантийная коррекция", priceRub: 0, quantity: 1, amountRub: 0 }],
+			totalRub: 0,
+		};
+		const zeroItem = FiscalReceiptQueueManager.enqueueReceipt(zeroPayload);
+		assert.equal(zeroItem.status, "printed");
+		const zeroRetry = await FiscalReceiptQueueManager.retryReceipt(zeroItem.id);
+		assert.equal(zeroRetry.success, true);
+		assert.equal(zeroRetry.status, "printed");
+		assert.equal(zeroRetry.fiscalSign, undefined);
+		assert.equal(zeroRetry.fiscalDocNum, undefined);
+		assert.equal(zeroRetry.fnSerial, undefined);
+		assert.notEqual(zeroRetry.fnSerial, "9960440302145896");
+
+		const negItem = FiscalReceiptQueueManager.enqueueReceipt({
+			operationType: "income",
+			cashierFullName: "Иванова А. С.",
+			items: [{ name: "Ошибка суммы", priceRub: 100, quantity: 1, amountRub: 100 }],
+			totalRub: -100,
+		});
+		assert.equal(negItem.status, "failed");
+		assert.equal(negItem.printedAt, undefined);
+		const negRetry = await FiscalReceiptQueueManager.retryReceipt(negItem.id);
+		assert.equal(negRetry.success, false);
+		assert.equal(negRetry.fiscalSign, undefined);
+		assert.equal(negRetry.fiscalDocNum, undefined);
+		assert.equal(negRetry.fnSerial, undefined);
+
+		const nanItem = FiscalReceiptQueueManager.enqueueReceipt({
+			operationType: "income",
+			cashierFullName: "Иванова А. С.",
+			items: [{ name: "NaN сумма", priceRub: 100, quantity: 1, amountRub: 100 }],
+			totalRub: Number.NaN,
+		});
+		assert.equal(nanItem.status, "failed");
+		const nanRetry = await FiscalReceiptQueueManager.retryReceipt(nanItem.id);
+		assert.equal(nanRetry.success, false);
+		assert.equal(nanRetry.fiscalSign, undefined);
+	});
+
+	it("returns persisted: false on QuotaExceededError without erasing existing in-memory queue", () => {
+		const originalIdbDesc = Object.getOwnPropertyDescriptor(globalThis, "indexedDB");
+		const existing = FiscalReceiptQueueManager.enqueueReceipt({
+			operationType: "income",
+			cashierFullName: "Иванова А. С.",
+			items: [{ name: "Первая позиция", priceRub: 1000, quantity: 1, amountRub: 1000 }],
+			totalRub: 1000,
+			cashRub: 1000,
+		});
+		const quotaStorage = {
+			length: 0,
+			key: () => null,
+			getItem: () => null,
+			removeItem: () => {},
+			clear: () => {},
+			setItem: () => {
+				const err = new Error("QuotaExceededError");
+				err.name = "QuotaExceededError";
+				throw err;
+			},
+		};
+		Object.defineProperty(globalThis, "indexedDB", { value: undefined, configurable: true, writable: true });
+		// @ts-expect-error mock window with failing localStorage
+		globalThis.window = { localStorage: quotaStorage };
+		try {
+			assert.equal(FiscalReceiptQueueManager.saveToStorage(), false);
+			const next = FiscalReceiptQueueManager.enqueueReceipt({
+				operationType: "income",
+				cashierFullName: "Иванова А. С.",
+				items: [{ name: "Вторая позиция", priceRub: 2000, quantity: 1, amountRub: 2000 }],
+				totalRub: 2000,
+				electronicRub: 2000,
+			});
+			assert.equal(next.persisted, false);
+			const all = FiscalReceiptQueueManager.getAllQueuedItems();
+			assert.ok(all.some((i) => i.id === existing.id), "Existing queued item must not be wiped on quota error");
+			assert.ok(all.some((i) => i.id === next.id));
+		} finally {
+			if (originalIdbDesc) Object.defineProperty(globalThis, "indexedDB", originalIdbDesc);
+			else Reflect.deleteProperty(globalThis, "indexedDB");
+		}
+	});
+
+	it("deduplicates double-tap enqueue sharing queueId or clientMutationId", () => {
+		const first = FiscalReceiptQueueManager.enqueueReceipt({
+			operationType: "income",
+			cashierFullName: "Иванова А. С.",
+			clientMutationId: "mut-dup-001",
+			items: [{ name: "Пломба", priceRub: 2000, quantity: 1, amountRub: 2000 }],
+			totalRub: 2000,
+			electronicRub: 2000,
+		});
+		const second = FiscalReceiptQueueManager.enqueueReceipt({
+			operationType: "income",
+			cashierFullName: "Иванова А. С.",
+			clientMutationId: "mut-dup-001",
+			items: [{ name: "Пломба", priceRub: 2000, quantity: 1, amountRub: 2000 }],
+			totalRub: 2000,
+			electronicRub: 2000,
+		});
+		assert.equal(second.id, first.id);
+		const byQueueId = FiscalReceiptQueueManager.enqueueReceipt(
+			{
+				operationType: "income",
+				cashierFullName: "Иванова А. С.",
+				items: [{ name: "Пломба", priceRub: 2000, quantity: 1, amountRub: 2000 }],
+				totalRub: 2000,
+			},
+			"Retry",
+			first.id,
+		);
+		assert.equal(byQueueId.id, first.id);
+		assert.equal(
+			FiscalReceiptQueueManager.getAllQueuedItems().filter((i) => i.payload.clientMutationId === "mut-dup-001").length,
+			1,
+		);
+	});
 });
 

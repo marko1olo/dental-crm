@@ -9,7 +9,7 @@
  * - Mandate 8s: Single source of authority for runtime detection and storage paths.
  */
 
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import {
 	detectAppRuntimeKind,
 	getRuntimeRoutingConfig,
@@ -25,6 +25,8 @@ import {
 	type DispatchFiscalReceiptParams,
 } from "./runtimeRouter.js";
 import { setForcedLowSpecMode } from "./lowSpecHddOptimizer.js";
+import { FiscalReceiptQueueManager } from "../services/hardware/fiscalReceiptQueueManager.js";
+import { clientLogger } from "../services/logging/clientLogger.js";
 
 describe("Universal 4-Runtime & Storage Engine Router Suite", () => {
 	afterEach(() => {
@@ -166,6 +168,35 @@ describe("Universal 4-Runtime & Storage Engine Router Suite", () => {
 		const result = await routeFiscalReceiptPrint(testPayload, "web_browser");
 		expect(result.success).toBe(true);
 		expect(result.bufferedOffline).toBe(true);
+		expect(result.queueItemId).toBeTruthy();
 		expect(result.userFriendlyMessageRu).toContain("очередь печати");
+	});
+
+	it("10. routeFiscalReceiptPrint returns success: false and bufferedOffline: false when queue buffering fails", async () => {
+		const warnSpy = vi.spyOn(clientLogger, "warn").mockImplementation(() => {});
+		const enqueueSpy = vi
+			.spyOn(FiscalReceiptQueueManager, "enqueueReceipt")
+			.mockImplementation(() => {
+				throw new Error("Queue storage unavailable");
+			});
+
+		try {
+			const testPayload: DispatchFiscalReceiptParams = {
+				payload: {
+					items: [{ name: "Осмотр", priceRub: 1000, quantity: 1 }],
+					totalRub: 1000,
+					cashierName: "Иванова А.А.",
+					paymentType: "card",
+				},
+			};
+			const result = await routeFiscalReceiptPrint(testPayload, "web_browser");
+			expect(result.success).toBe(false);
+			expect(result.bufferedOffline).toBe(false);
+			expect(result.error).toContain("Queue storage unavailable");
+			expect(warnSpy).toHaveBeenCalledTimes(1);
+		} finally {
+			enqueueSpy.mockRestore();
+			warnSpy.mockRestore();
+		}
 	});
 });

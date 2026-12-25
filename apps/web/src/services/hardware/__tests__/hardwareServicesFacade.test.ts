@@ -273,7 +273,7 @@ describe("Hardware Services Facade Suite — Scanner, Printer & CallKit", () => 
 
 		it("should build native ESC/POS QR-code command sequence (GS ( k)", () => {
 			const printer = new HardwarePrinter();
-			const qrBytes = printer.buildEscPosQrCode("t=20260901T1200&s=1500.00&fn=9960440302145896&i=1001&fp=1234567890&n=1");
+			const qrBytes = printer.buildEscPosQrCode("t=20260901T1200&s=1500.00&fn=9999078900012345&i=1001&fp=1234567890&n=1");
 
 			assert.ok(qrBytes.length > 20);
 			// Model 2 select
@@ -282,7 +282,45 @@ describe("Hardware Services Facade Suite — Scanner, Printer & CallKit", () => 
 			assert.equal(qrBytes[2], 0x6b);
 		});
 
-		it("should generate clean 58mm / 80mm printable HTML with FNS verification data", () => {
+		it("should omit fake FN/FD/FPD/QR in ESC/POS buffer without confirmed KKT requisites and include them when confirmed", () => {
+			const printer = new HardwarePrinter({ autoCut: true });
+			let qrCallCount = 0;
+			const unconfirmedPayload: FiscalReceiptPrintPayload = {
+				operationType: "income",
+				cashierFullName: "Петрова М. В.",
+				items: [{ name: "Пломба", priceRub: 4500, quantity: 1, amountRub: 4500, vatRate: "vat_20" }],
+				totalRub: 4500,
+				cashRub: 4500,
+				taxationSystem: "osn",
+				clinicTimezone: "Asia/Vladivostok",
+			};
+			const plainBuf = printer.buildEscPosFiscalReceipt(unconfirmedPayload);
+			const plainLatin = new TextDecoder("latin1").decode(plainBuf);
+			assert.equal(plainLatin.includes("9960440302145896"), false, "Must never emit hardcoded fake FN");
+			assert.equal(plainLatin.includes("www.nalog.gov.ru"), false, "Must never emit fake FNS URL");
+			assert.equal(plainLatin.includes("t="), false, "Must never emit fake QR payload");
+
+			// With confirmed KKT requisites, QR command (GS ( k = 0x1d 0x28 0x6b) is appended
+			const confirmedBuf = printer.buildEscPosFiscalReceipt({
+				...unconfirmedPayload,
+				fnSerial: "7777888899990001",
+				fiscalDocNum: "42",
+				fiscalSign: "1234567890",
+				issuedAt: "2026-12-31T22:30:00.000Z",
+			});
+			for (let i = 0; i < confirmedBuf.length - 2; i++) {
+				if (confirmedBuf[i] === 0x1d && confirmedBuf[i + 1] === 0x28 && confirmedBuf[i + 2] === 0x6b) {
+					qrCallCount++;
+					break;
+				}
+			}
+			assert.equal(qrCallCount, 1, "Confirmed KKT receipt must include ESC/POS QR command");
+			const confirmedLatin = new TextDecoder("latin1").decode(confirmedBuf);
+			assert.equal(confirmedLatin.includes("9960440302145896"), false);
+			assert.equal(confirmedLatin.includes("7777888899990001"), true);
+		});
+
+		it("should generate non-fiscal preliminary HTML without fake FN/FD/FPD/QR when KKT data is absent", () => {
 			const printer = new HardwarePrinter({ paperWidthMm: 58 });
 
 			const payload: FiscalReceiptPrintPayload = {
@@ -295,19 +333,44 @@ describe("Hardware Services Facade Suite — Scanner, Printer & CallKit", () => 
 						quantity: 1,
 						amountRub: 4500,
 						medicalServiceCode804n: "A16.07.002.001",
+						vatRate: "vat_20",
 					},
 				],
 				totalRub: 4500,
 				cashRub: 4500,
+				taxationSystem: "osn",
+				clinicTimezone: "Asia/Vladivostok",
+				issuedAt: "2026-12-31T22:30:00.000Z",
 			};
 
 			const html = printer.generatePrintableReceiptHtml(payload);
 			assert.ok(html.includes("<!DOCTYPE html>"));
-			assert.ok(html.includes("54-ФЗ"));
 			assert.ok(html.includes("Пломбирование зуба"));
 			assert.ok(html.includes("A16.07.002.001"));
 			assert.ok(html.includes("4500.00 ₽"));
-			assert.ok(html.includes("ПРОВЕРКА ЧЕКА В ФНС"));
+			assert.ok(html.includes("ПРЕДВАРИТЕЛЬНЫЙ ЧЕК"));
+			assert.ok(html.includes("Ожидает фискализации на кассовом аппарате"));
+			assert.ok(html.includes("СНО: ОСН"), "Must reflect payload taxationSystem, not hardcoded УСН");
+			assert.ok(html.includes("НДС 20%"), "Must reflect item vatRate, not hardcoded Без НДС");
+			assert.ok(html.includes("01.01.2027"), "Must format date in clinicTimezone (Vladivostok UTC+10)");
+			assert.equal(html.includes("9960440302145896"), false, "Must never contain hardcoded fake FN");
+			assert.equal(html.includes("ФН:"), false, "Must omit FN line without KKT confirmation");
+			assert.equal(html.includes("ФД:"), false, "Must omit FD line without KKT confirmation");
+			assert.equal(html.includes("ФПД:"), false, "Must omit FPD line without KKT confirmation");
+			assert.equal(html.includes("www.nalog.gov.ru"), false, "Must omit FNS URL without KKT confirmation");
+
+			const confirmedHtml = printer.generatePrintableReceiptHtml({
+				...payload,
+				fnSerial: "7777888899990001",
+				fiscalDocNum: "42",
+				fiscalSign: "1234567890",
+				fnsVerificationUrl: "https://ofd.ru/check?fn=7777888899990001&fd=42&fpd=1234567890",
+			});
+			assert.ok(confirmedHtml.includes("КАССОВЫЙ ЧЕК / ПРИХОД"));
+			assert.ok(confirmedHtml.includes("ФН: 7777888899990001"));
+			assert.ok(confirmedHtml.includes("ФД: 42"));
+			assert.ok(confirmedHtml.includes("ФПД: 1234567890"));
+			assert.ok(confirmedHtml.includes("ПРОВЕРКА КАССОВОГО ЧЕКА"));
 		});
 
 		it("should intercept popup blockers and trigger hidden iframe and download fallbacks", async () => {
@@ -375,10 +438,11 @@ describe("Hardware Services Facade Suite — Scanner, Printer & CallKit", () => 
 				},
 			});
 
-			assert.equal(result.success, true);
-			assert.equal(result.status, "printed");
+			assert.equal(result.success, false);
+			assert.equal(result.status, "failed");
 			assert.equal(popupBlockedCalled, true);
-			assert.ok(fallbackTypeExecuted === "iframe" || fallbackTypeExecuted === "download");
+			assert.equal(fallbackTypeExecuted, "download");
+			assert.ok(result.error?.includes("Файл сохранён для ручной печати"));
 			assert.equal(appendChildCalled, true);
 		});
 

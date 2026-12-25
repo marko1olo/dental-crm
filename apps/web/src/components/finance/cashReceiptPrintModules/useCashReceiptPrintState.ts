@@ -174,9 +174,11 @@ export function useCashReceiptPrintState(props: CashReceiptPrintModalProps) {
 			),
 			"----------------------------------------",
 			`ИТОГО: ${effectiveReceipt.totalRub} руб.`,
-			`ФД: ${effectiveReceipt.fiscalDocumentNumber}  ФПД: ${effectiveReceipt.fiscalSign}`,
-			`ФН: ${effectiveReceipt.fnSerial}`,
-			`Сайт ОФД: ${effectiveReceipt.ofdUrl}`,
+			...(effectiveReceipt.fiscalDocumentNumber || effectiveReceipt.fiscalSign
+				? [`${effectiveReceipt.fiscalDocumentNumber ? `ФД: ${effectiveReceipt.fiscalDocumentNumber}` : ""}${effectiveReceipt.fiscalDocumentNumber && effectiveReceipt.fiscalSign ? "  " : ""}${effectiveReceipt.fiscalSign ? `ФПД: ${effectiveReceipt.fiscalSign}` : ""}`]
+				: []),
+			...(effectiveReceipt.fnSerial ? [`ФН: ${effectiveReceipt.fnSerial}`] : []),
+			...(effectiveReceipt.ofdUrl ? [`Сайт ОФД: ${effectiveReceipt.ofdUrl}`] : []),
 		];
 
 		const copied = await copyToClinicClipboard(textLines.join("\n"));

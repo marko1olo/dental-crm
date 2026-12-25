@@ -101,10 +101,19 @@ export function validateFiscalReceiptPayload54Fz(input: unknown): FiscalValidati
 			return { isValid: false, error: `Позиция #${idx + 1} не содержит наименования услуги или товара` };
 		}
 
-		const quantity = typeof itemObj.quantity === "number" && itemObj.quantity > 0 ? itemObj.quantity : 1;
-		const priceRub = typeof itemObj.priceRub === "number" ? Math.max(0, itemObj.priceRub) : 0;
+		const quantity = typeof itemObj.quantity === "number" ? itemObj.quantity : 1;
+		if (!Number.isFinite(quantity) || quantity <= 0) {
+			return { isValid: false, error: `Позиция #${idx + 1}: некорректное количество` };
+		}
+		if (typeof itemObj.priceRub === "number" && (!Number.isFinite(itemObj.priceRub) || itemObj.priceRub < 0)) {
+			return { isValid: false, error: `Позиция #${idx + 1}: цена должна быть неотрицательным числом` };
+		}
+		const priceRub = typeof itemObj.priceRub === "number" ? itemObj.priceRub : 0;
+		if (typeof itemObj.amountRub === "number" && (!Number.isFinite(itemObj.amountRub) || itemObj.amountRub < 0)) {
+			return { isValid: false, error: `Позиция #${idx + 1}: сумма позиции должна быть неотрицательным числом` };
+		}
 		const itemAmountRub = typeof itemObj.amountRub === "number"
-			? Math.max(0, itemObj.amountRub)
+			? itemObj.amountRub
 			: kopecksToRub(rubToKopecks(priceRub * quantity));
 
 		const priceKopecks = rubToKopecks(priceRub);
@@ -150,8 +159,14 @@ export function validateFiscalReceiptPayload54Fz(input: unknown): FiscalValidati
 	}
 
 	// 4. Total arithmetic parity (Exact Kopeck Integrity — Zero Tolerance for Discrepancies)
+	if (typeof raw.totalRub === "number" && (!Number.isFinite(raw.totalRub) || raw.totalRub < 0)) {
+		return {
+			isValid: false,
+			error: "Сумма чека должна быть неотрицательным числом. Для возврата используйте операцию «Возврат прихода».",
+		};
+	}
 	const totalRub = typeof raw.totalRub === "number"
-		? Math.max(0, raw.totalRub)
+		? raw.totalRub
 		: kopecksToRub(calculatedTotalKopecks);
 	const totalKopecks = rubToKopecks(totalRub);
 
@@ -163,6 +178,20 @@ export function validateFiscalReceiptPayload54Fz(input: unknown): FiscalValidati
 	}
 
 	// 5. Tenders reconciliation (FFD 1.2 Tags 1031, 1081, 1215): sum of tenders must exactly match total
+	for (const [tenderKey, tenderLabel] of [
+		["cashRub", "наличными"],
+		["electronicRub", "картой"],
+		["sbpRub", "СБП"],
+		["prepaidRub", "авансом"],
+	] as const) {
+		const rawTender = raw[tenderKey];
+		if (typeof rawTender === "number" && (!Number.isFinite(rawTender) || rawTender < 0)) {
+			return {
+				isValid: false,
+				error: `Сумма оплаты ${tenderLabel} должна быть неотрицательным числом`,
+			};
+		}
+	}
 	const cashKop = typeof raw.cashRub === "number" ? rubToKopecks(raw.cashRub) : 0;
 	const electronicKop = typeof raw.electronicRub === "number" ? rubToKopecks(raw.electronicRub) : 0;
 	const sbpKop = typeof raw.sbpRub === "number" ? rubToKopecks(raw.sbpRub) : 0;
@@ -179,8 +208,19 @@ export function validateFiscalReceiptPayload54Fz(input: unknown): FiscalValidati
 		}
 	}
 
+	const validTaxationSystems: readonly NonNullable<FiscalReceiptPrintPayload["taxationSystem"]>[] = [
+		"usn_income",
+		"usn_income_expense",
+		"osn",
+		"psn",
+	];
+	const resolvedTaxationSystem =
+		typeof raw.taxationSystem === "string"
+			? validTaxationSystems.find((sys) => sys === raw.taxationSystem)
+			: undefined;
+
 	const normalizedPayload: FiscalReceiptPrintPayload = {
-		clinicName: typeof raw.clinicName === "string" && raw.clinicName.trim() ? raw.clinicName.trim() : "ООО «ДЕНТЕ СТОМАТОЛОГИЯ»",
+		clinicName: typeof raw.clinicName === "string" && raw.clinicName.trim() ? raw.clinicName.trim() : "",
 		clientMutationId: typeof raw.clientMutationId === "string" ? raw.clientMutationId : undefined,
 		patientId: typeof raw.patientId === "string" ? raw.patientId : undefined,
 		visitId: typeof raw.visitId === "string" ? raw.visitId : undefined,
@@ -194,7 +234,7 @@ export function validateFiscalReceiptPayload54Fz(input: unknown): FiscalValidati
 		electronicRub: typeof raw.electronicRub === "number" ? Math.max(0, raw.electronicRub) : undefined,
 		sbpRub: typeof raw.sbpRub === "number" ? Math.max(0, raw.sbpRub) : undefined,
 		prepaidRub: typeof raw.prepaidRub === "number" ? Math.max(0, raw.prepaidRub) : undefined,
-		taxationSystem: (raw.taxationSystem as FiscalReceiptPrintPayload["taxationSystem"]) || "usn_income",
+		...(resolvedTaxationSystem ? { taxationSystem: resolvedTaxationSystem } : {}),
 		taxDeductionCategory: (raw.taxDeductionCategory as FiscalReceiptPrintPayload["taxDeductionCategory"]) || "code_1_standard",
 	};
 
@@ -247,15 +287,24 @@ export async function executeStatutoryFiscalPipeline(
 ): Promise<UniversalPrintResultContract> {
 	const now = new Date().toISOString();
 
+	// Reject invalid negative or non-finite totals before any warranty bypass or queueing.
+	if (!Number.isFinite(payload.totalRub) || payload.totalRub < 0) {
+		return {
+			success: false,
+			methodUsed: isDesktopExecutable() ? "desktop_silent" : "browser_print",
+			printedAt: now,
+			status: "failed",
+			error: "Сумма чека должна быть неотрицательным числом. Для возврата используйте операцию «Возврат прихода».",
+		};
+	}
+
 	// Mandate 8e: 100% discount / Warranty treatment (0.00 ₽)
-	// Under FFD 1.2, a 0.00 ₽ receipt causes hardware error on KKT. It is legitimately handled as warranty internal act.
-	if (payload.totalRub <= 0) {
+	// Under FFD 1.2, a 0.00 ₽ receipt causes hardware error on KKT. It is legitimately handled as warranty internal act without fiscal signs.
+	if (payload.totalRub === 0) {
 		return {
 			success: true,
 			methodUsed: isDesktopExecutable() ? "desktop_silent" : "browser_print",
 			printedAt: now,
-			fiscalSign: "0000000000",
-			fiscalDocNum: "0",
 			status: "printed",
 		};
 	}
@@ -305,24 +354,30 @@ export async function executeStatutoryFiscalPipeline(
 				// COM connection failed -> buffer offline
 				const errorMsg = res.error || "Ошибка аппаратного обмена по COM-порту ККТ";
 				const queuedItem = FiscalReceiptQueueManager.enqueueReceipt(payload, errorMsg);
+				const queueSuffix = queuedItem.persisted === false
+					? "чек удержан только в памяти вкладки — не удалось сохранить в браузер, не закрывайте страницу"
+					: "чек сохранен в очередь неотправленных документов";
 				return {
 					success: false,
 					methodUsed: "queued_offline",
 					printedAt: now,
 					status: "offline_buffered",
 					queueId: queuedItem.id,
-					error: `${errorMsg} (чек сохранен в очередь неотправленных документов)`,
+					error: `${errorMsg} (${queueSuffix})`,
 				};
 			} catch (err: unknown) {
 				const message = err instanceof Error ? err.message : "Ошибка COM-печати ККТ";
 				const queuedItem = FiscalReceiptQueueManager.enqueueReceipt(payload, message);
+				const queueSuffix = queuedItem.persisted === false
+					? "чек удержан только в памяти вкладки — не удалось сохранить в браузер, не закрывайте страницу"
+					: "чек сохранен в очередь неотправленных документов";
 				return {
 					success: false,
 					methodUsed: "queued_offline",
 					printedAt: now,
 					status: "offline_buffered",
 					queueId: queuedItem.id,
-					error: `${message} (чек сохранен в очередь неотправленных документов)`,
+					error: `${message} (${queueSuffix})`,
 				};
 			}
 		}
@@ -363,24 +418,30 @@ export async function executeStatutoryFiscalPipeline(
 			// TCP connection failed -> buffer offline
 			const errorMsg = res.error || "Ошибка TCP-соединения с кассовым аппаратом";
 			const queuedItem = FiscalReceiptQueueManager.enqueueReceipt(payload, errorMsg);
+			const queueSuffix = queuedItem.persisted === false
+				? "чек удержан только в памяти вкладки — не удалось сохранить в браузер, не закрывайте страницу"
+				: "чек сохранен в очередь неотправленных документов";
 			return {
 				success: false,
 				methodUsed: "queued_offline",
 				printedAt: now,
 				status: "offline_buffered",
 				queueId: queuedItem.id,
-				error: `${errorMsg} (чек сохранен в очередь неотправленных документов)`,
+				error: `${errorMsg} (${queueSuffix})`,
 			};
 		} catch (err: unknown) {
 			const message = err instanceof Error ? err.message : "Ошибка TCP печати ККТ";
 			const queuedItem = FiscalReceiptQueueManager.enqueueReceipt(payload, message);
+			const queueSuffix = queuedItem.persisted === false
+				? "чек удержан только в памяти вкладки — не удалось сохранить в браузер, не закрывайте страницу"
+				: "чек сохранен в очередь неотправленных документов";
 			return {
 				success: false,
 				methodUsed: "queued_offline",
 				printedAt: now,
 				status: "offline_buffered",
 				queueId: queuedItem.id,
-				error: `${message} (чек сохранен в очередь неотправленных документов)`,
+				error: `${message} (${queueSuffix})`,
 			};
 		}
 	}
@@ -411,24 +472,30 @@ export async function executeStatutoryFiscalPipeline(
 		// Hardware or browser print failed -> buffer in offline queue
 		const errorMsg = res.error || "Сбой связи с фискальным принтером";
 		const queuedItem = FiscalReceiptQueueManager.enqueueReceipt(payload, errorMsg);
+		const queueSuffix = queuedItem.persisted === false
+			? "чек удержан только в памяти вкладки — не удалось сохранить в браузер, не закрывайте страницу"
+			: "чек сохранен в очередь неотправленных документов";
 		return {
 			success: false,
 			methodUsed: "queued_offline",
 			printedAt: now,
 			status: "offline_buffered",
 			queueId: queuedItem.id,
-			error: `${errorMsg} (чек сохранен в очередь неотправленных документов)`,
+			error: `${errorMsg} (${queueSuffix})`,
 		};
 	} catch (printErr: unknown) {
 		const message = printErr instanceof Error ? printErr.message : "Сбой вывода чека на печать";
 		const queuedItem = FiscalReceiptQueueManager.enqueueReceipt(payload, message);
+		const queueSuffix = queuedItem.persisted === false
+			? "чек удержан только в памяти вкладки — не удалось сохранить в браузер, не закрывайте страницу"
+			: "чек сохранен в очередь неотправленных документов";
 		return {
 			success: false,
 			methodUsed: "queued_offline",
 			printedAt: now,
 			status: "offline_buffered",
 			queueId: queuedItem.id,
-			error: `${message} (чек сохранен в очередь неотправленных документов)`,
+			error: `${message} (${queueSuffix})`,
 		};
 	}
 }

@@ -53,7 +53,7 @@ export class KktLanPrinterService {
 		port: 16732,
 		protocol: "atol",
 		timeoutMs: 3000,
-		cashierFullName: "Иванова А. С.",
+		cashierFullName: "",
 	};
 
 	/**
@@ -141,7 +141,7 @@ export class KktLanPrinterService {
 				fnPresent: false,
 				fnFiscalized: false,
 				latencyMs: 0,
-				error: "Кассовый аппарат временно недоступен (Circuit Breaker OPEN — защита от сбоев). Повторная проверка через несколько секунд.",
+				error: "Кассовый аппарат временно не отвечает. Повторите проверку через 15 секунд.",
 				checkedAt: nowIso,
 			};
 		}
@@ -168,7 +168,7 @@ export class KktLanPrinterService {
 					fnPresent: status.fnPresent,
 					fnFiscalized: status.fnFiscalized,
 					latencyMs: status.latencyMs,
-					modelName: status.modelName ?? (cfg.protocol === "shtrih" ? "ШТРИХ-М-01Ф (LAN)" : "АТОЛ 27Ф (LAN)"),
+					...(status.modelName ? { modelName: status.modelName } : {}),
 					fnSerial: status.fnSerial,
 					kktSerialNumber: status.kktSerialNumber,
 					error: status.error,
@@ -211,13 +211,13 @@ export class KktLanPrinterService {
 						coverClosed: Boolean(statusObj.coverClosed),
 						fnPresent: Boolean(statusObj.fnPresent),
 						fnFiscalized: Boolean(statusObj.fnFiscalized),
-						latencyMs: typeof statusObj.latencyMs === "number" ? statusObj.latencyMs : 8,
-						modelName:
-							typeof statusObj.modelName === "string"
-								? statusObj.modelName
-								: cfg.protocol === "shtrih"
-									? "ШТРИХ-М-01Ф (LAN)"
-									: "АТОЛ 27Ф (LAN)",
+						latencyMs:
+							typeof statusObj.latencyMs === "number" && Number.isFinite(statusObj.latencyMs)
+								? statusObj.latencyMs
+								: 0,
+						...(typeof statusObj.modelName === "string" && statusObj.modelName.trim()
+							? { modelName: statusObj.modelName.trim() }
+							: {}),
 						...(typeof statusObj.fnSerial === "string" ? { fnSerial: statusObj.fnSerial } : {}),
 						...(typeof statusObj.kktSerialNumber === "string" ? { kktSerialNumber: statusObj.kktSerialNumber } : {}),
 						error: typeof statusObj.error === "string" ? statusObj.error : undefined,
@@ -280,9 +280,8 @@ export class KktLanPrinterService {
 	}
 
 	/**
-	 * Computes deterministic statutory 54-FZ FFD 1.2 Fiscal Sign (ФПД / ФП, Tag 1077).
-	 * Uses SHA-256 canonical hash over FN, FD, DateTime, Amount in kopecks, and OperationType.
-	 * Formatted as strictly 10 decimal digits without random generators.
+	 * @deprecated Local SHA-256 simulation only (NOT a physical FN-M cryptographic signature).
+	 * Must never be used to fabricate ФПД/ФН/ФД or QR codes on live receipts.
 	 */
 	public static computeFiscalSign(
 		fnSerial: string,
@@ -312,8 +311,21 @@ export class KktLanPrinterService {
 		const cfg = { ...this.defaultConfig, ...overrideConfig };
 		const now = new Date();
 
+		if (!Number.isFinite(payload.totalRub) || payload.totalRub < 0) {
+			return {
+				success: false,
+				status: "hardware_offline",
+				fiscalSign: undefined,
+				fiscalDocNum: undefined,
+				fnSerial: undefined,
+				qrString: undefined,
+				ofdVerificationUrl: undefined,
+				error: "Сумма чека должна быть неотрицательным числом.",
+			};
+		}
+
 		// Mandate 8e: Гарантийный прием и 100% скидки (0.00 ₽) — фискальный чек в ККТ не направляется
-		if (payload.totalRub <= 0) {
+		if (payload.totalRub === 0) {
 			return {
 				success: true,
 				status: "printed",
@@ -335,7 +347,7 @@ export class KktLanPrinterService {
 				fnSerial: undefined,
 				qrString: undefined,
 				ofdVerificationUrl: undefined,
-				error: "Кассовый аппарат временно недоступен (Circuit Breaker OPEN — защита от сбоев). Чек помещен в буфер отложенной печати.",
+				error: "Кассовый аппарат временно не отвечает. Данные оплаты сохранены — повторите печать через 15 секунд.",
 			};
 		}
 
@@ -381,7 +393,9 @@ export class KktLanPrinterService {
 					status: "printed",
 					fiscalSign: resultFiscalSign,
 					fiscalDocNum: resultFiscalDocNum,
-					shiftNum: desktopResult.shiftNum || 1,
+					...(typeof desktopResult.shiftNum === "number" && Number.isFinite(desktopResult.shiftNum)
+						? { shiftNum: desktopResult.shiftNum }
+						: {}),
 					kktSerialNumber: desktopResult.kktSerialNumber,
 					fnSerial: resultFn,
 					printedAt: desktopResult.printedAt || now.toISOString(),
@@ -443,7 +457,7 @@ export class KktLanPrinterService {
 					prepaidKopecks: rublesToKopecks(payload.prepaidRub || 0),
 					creditKopecks: 0,
 					totalKopecks: rublesToKopecks(payload.totalRub),
-					taxationSystem: payload.taxationSystem || "usn_income",
+					...(payload.taxationSystem ? { taxationSystem: payload.taxationSystem } : {}),
 					taxDeductionSummaryCode: payload.taxDeductionCategory || "code_1_standard",
 					isCorrection: false,
 				}),
@@ -460,9 +474,13 @@ export class KktLanPrinterService {
 						error: "Некорректный формат ответа сервера печати чека.",
 					};
 				}
-				const statusStr = typeof rawData.status === "string" && rawData.status ? rawData.status : "printed";
+				const statusStr = typeof rawData.status === "string" ? rawData.status.trim() : "";
 				const isOffline =
-					statusStr === "hardware_offline" || statusStr === "queued_offline" || statusStr === "error";
+					!statusStr ||
+					statusStr === "hardware_offline" ||
+					statusStr === "queued_offline" ||
+					statusStr === "error" ||
+					statusStr === "failed";
 				if (isOffline) {
 					this.recordFailure();
 				} else {
@@ -489,7 +507,7 @@ export class KktLanPrinterService {
 					qrString: isOffline ? undefined : typeof rawData.qrString === "string" ? rawData.qrString : undefined,
 					ofdVerificationUrl: isOffline ? undefined : typeof rawData.ofdVerificationUrl === "string" ? rawData.ofdVerificationUrl : undefined,
 					error: isOffline
-						? hardwareWarning || "Кассовый аппарат временно недоступен (чек помещен в очередь отложенной печати)"
+						? hardwareWarning || "Кассовый аппарат временно не отвечает. Не удалось подтвердить печать чека."
 						: undefined,
 				};
 			}
@@ -518,7 +536,7 @@ export class KktLanPrinterService {
 			fnSerial: undefined,
 			qrString: undefined,
 			ofdVerificationUrl: undefined,
-			error: "Кассовый аппарат недоступен. Чек сохранен для отложенной печати.",
+			error: "Кассовый аппарат недоступен. Не удалось отправить чек.",
 		};
 	}
 
@@ -531,9 +549,17 @@ export class KktLanPrinterService {
 	): Promise<FiscalReceiptPrintResult> {
 		const cfg = { ...this.defaultConfig, ...overrideConfig };
 		const now = new Date();
-		const totalRub = kopecksToRubles(payload.totalRefundKopecks);
+		const totalRub = Number.isFinite(payload.totalRefundKopecks) ? kopecksToRubles(payload.totalRefundKopecks) : Number.NaN;
 
-		if (payload.totalRefundKopecks <= 0) {
+		if (!Number.isFinite(payload.totalRefundKopecks) || payload.totalRefundKopecks < 0) {
+			return {
+				success: false,
+				status: "hardware_offline",
+				error: "Сумма возврата должна быть неотрицательным числом.",
+			};
+		}
+
+		if (payload.totalRefundKopecks === 0) {
 			return {
 				success: true,
 				status: "printed",
@@ -547,7 +573,7 @@ export class KktLanPrinterService {
 			return {
 				success: false,
 				status: "hardware_offline",
-				error: "Кассовый аппарат временно недоступен (Circuit Breaker OPEN). Чек возврата ожидает очереди.",
+				error: "Кассовый аппарат временно не отвечает. Данные возврата сохранены — повторите печать через 15 секунд.",
 			};
 		}
 
@@ -595,7 +621,9 @@ export class KktLanPrinterService {
 					status: "printed",
 					fiscalSign: resultFiscalSign,
 					fiscalDocNum: resultFiscalDocNum,
-					shiftNum: desktopResult.shiftNum || 1,
+					...(typeof desktopResult.shiftNum === "number" && Number.isFinite(desktopResult.shiftNum)
+						? { shiftNum: desktopResult.shiftNum }
+						: {}),
 					kktSerialNumber: desktopResult.kktSerialNumber,
 					fnSerial: resultFn,
 					printedAt: desktopResult.printedAt || now.toISOString(),
@@ -655,7 +683,12 @@ export class KktLanPrinterService {
 			const parsed = fiscalRefundResponseSchema.safeParse(unwrapApiEnvelope(rawJson));
 			if (res.ok && parsed.success) {
 				const data = parsed.data;
-				const isOffline = data.status === "hardware_offline";
+				const isOffline =
+					data.success === false ||
+					data.status === "hardware_offline" ||
+					data.status === "queued_offline" ||
+					data.status === "error" ||
+					data.status === "failed";
 				if (isOffline) {
 					this.recordFailure();
 				} else {
@@ -675,7 +708,7 @@ export class KktLanPrinterService {
 					printedAt: now.toISOString(),
 					ofdVerificationUrl: isOffline ? undefined : data.ofdVerificationUrl,
 					error: isOffline
-						? data.message || "Кассовый аппарат временно недоступен (чек возврата в буфере ОФД)"
+						? data.message || "Кассовый аппарат временно не отвечает. Не удалось отправить чек возврата."
 						: undefined,
 				};
 			}

@@ -76,6 +76,7 @@ const queuedFiscalReceiptItemSchema: z.ZodType<QueuedFiscalReceiptItem> = z.obje
 	printedAt: z.string().nullable().optional(),
 	createdAt: z.string(),
 	updatedAt: z.string(),
+	persisted: z.boolean().optional(),
 });
 
 type QueueEventListener = (items: QueuedFiscalReceiptItem[]) => void;
@@ -118,15 +119,21 @@ export class FiscalReceiptQueueManager {
 
 	/**
 	 * Persists unprinted and offline receipts to offline storage.
+	 * Returns `false` when storage is unavailable or exceeds quota (item remains in memory only).
 	 */
-	public static saveToStorage(): void {
+	public static saveToStorage(): boolean {
 		try {
 			const itemsToSave = Array.from(this.inMemoryQueue.values())
 				.filter((i) => i.status === "pending_print" || i.status === "hardware_offline" || i.status === "failed")
 				.slice(-200);
-			safeLocalStorageSetItem(this.STORAGE_KEY, JSON.stringify(itemsToSave), true);
+			const saved = safeLocalStorageSetItem(this.STORAGE_KEY, JSON.stringify(itemsToSave), true);
+			if (!saved) {
+				logger.warn("[FiscalReceiptQueueManager] Storage save returned false (quota exceeded or unavailable)");
+			}
+			return saved;
 		} catch (err) {
 			logger.warn("[FiscalReceiptQueueManager] Storage save error:", err);
+			return false;
 		}
 	}
 
@@ -224,11 +231,48 @@ export class FiscalReceiptQueueManager {
 		reason = "Кассовый аппарат временно недоступен или закончилась бумага",
 		queueId?: string,
 	): QueuedFiscalReceiptItem {
-		const id = queueId || generateUuidV7();
+		const trimmedQueueId = queueId?.trim();
+		const trimmedMutationId = payload.clientMutationId?.trim();
+		// Deduplicate double-tap offline receipt submissions sharing queueId or clientMutationId
+		if (trimmedQueueId) {
+			const byId = this.inMemoryQueue.get(trimmedQueueId);
+			if (byId) return byId;
+		}
+		if (trimmedMutationId) {
+			for (const existing of this.inMemoryQueue.values()) {
+				if (existing.payload.clientMutationId === trimmedMutationId) {
+					return existing;
+				}
+			}
+		}
+
+		const id = trimmedQueueId || generateUuidV7();
 		const now = new Date().toISOString();
 
+		// Reject invalid negative or non-finite totals — never treat as warranty or printed.
+		if (!Number.isFinite(payload.totalRub) || payload.totalRub < 0) {
+			const item: QueuedFiscalReceiptItem = {
+				id,
+				paymentId: undefined,
+				visitId: payload.visitId,
+				receiptType: payload.operationType,
+				status: "failed",
+				payload,
+				retryCount: 0,
+				lastError: "Сумма чека должна быть неотрицательным числом. Для возврата используйте операцию «Возврат прихода».",
+				createdAt: now,
+				updatedAt: now,
+			};
+			this.inMemoryQueue.set(id, item);
+			const persisted = this.saveToStorage();
+			const finalItem: QueuedFiscalReceiptItem = { ...item, persisted };
+			this.inMemoryQueue.set(id, finalItem);
+			this.notifyListeners();
+			return finalItem;
+		}
+
 		// Mandate 8e: Гарантийный прием и 100% скидки (0.00 ₽) — фискальный чек в ККТ не направляется
-		if (payload.totalRub <= 0) {
+		if (payload.totalRub === 0) {
 			const item: QueuedFiscalReceiptItem = {
 				id,
 				paymentId: undefined,
@@ -243,9 +287,11 @@ export class FiscalReceiptQueueManager {
 				updatedAt: now,
 			};
 			this.inMemoryQueue.set(id, item);
+			const persisted = this.saveToStorage();
+			const finalItem: QueuedFiscalReceiptItem = { ...item, persisted };
+			this.inMemoryQueue.set(id, finalItem);
 			this.notifyListeners();
-			this.saveToStorage();
-			return item;
+			return finalItem;
 		}
 
 		// Enforce capacity bounds
@@ -289,9 +335,11 @@ export class FiscalReceiptQueueManager {
 		};
 
 		this.inMemoryQueue.set(id, item);
+		const persisted = this.saveToStorage();
+		const finalItem: QueuedFiscalReceiptItem = { ...item, persisted };
+		this.inMemoryQueue.set(id, finalItem);
 		this.notifyListeners();
-		this.saveToStorage();
-		return item;
+		return finalItem;
 	}
 
 	/**
@@ -322,8 +370,29 @@ export class FiscalReceiptQueueManager {
 		const nextRetryCount = item.retryCount + 1;
 		const now = new Date().toISOString();
 
-		// Mandate 8e: Гарантийный прием и 100% скидки (0.00 ₽) — фискальный чек в ККТ не направляется
-		if (item.payload.totalRub <= 0) {
+		// Reject invalid negative or non-finite totals — never fabricate fiscal signs or mark printed.
+		if (!Number.isFinite(item.payload.totalRub) || item.payload.totalRub < 0) {
+			const errorMsg = "Сумма чека должна быть неотрицательным числом. Для возврата используйте операцию «Возврат прихода».";
+			const failedItem: QueuedFiscalReceiptItem = {
+				...item,
+				status: "failed",
+				lastError: errorMsg,
+				retryCount: nextRetryCount,
+				updatedAt: now,
+			};
+			this.inMemoryQueue.set(id, failedItem);
+			const persisted = this.saveToStorage();
+			this.inMemoryQueue.set(id, { ...failedItem, persisted });
+			this.notifyListeners();
+			return {
+				success: false,
+				status: "hardware_offline",
+				error: errorMsg,
+			};
+		}
+
+		// Mandate 8e: Гарантийный прием и 100% скидки (0.00 ₽) — фискальный чек в ККТ не направляется (без ФН/ФД/ФПД)
+		if (item.payload.totalRub === 0) {
 			const printedAt = item.printedAt || now;
 			const updatedItem: QueuedFiscalReceiptItem = {
 				...item,
@@ -334,14 +403,12 @@ export class FiscalReceiptQueueManager {
 				updatedAt: now,
 			};
 			this.inMemoryQueue.set(id, updatedItem);
+			const persisted = this.saveToStorage();
+			this.inMemoryQueue.set(id, { ...updatedItem, persisted });
 			this.notifyListeners();
-			this.saveToStorage();
 			return {
 				success: true,
 				status: "printed",
-				fiscalSign: "0000000000",
-				fiscalDocNum: "0",
-				fnSerial: "9960440302145896",
 				printedAt,
 			};
 		}

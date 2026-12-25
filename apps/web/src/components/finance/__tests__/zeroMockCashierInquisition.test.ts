@@ -15,6 +15,7 @@ import {
 	type FiscalReceipt54FzResult,
 } from "../fiscalReceiptEngine.js";
 import { CashReceiptPrintModal } from "../CashReceiptPrintModal.js";
+import { ServiceReceiptPrintDocument } from "../ServiceReceiptPrintDocument.js";
 import { InvoiceCardItem } from "../../billing/InvoiceCardItem.js";
 import { PatientInstallmentsModal } from "../../billing/PatientInstallmentsModal.js";
 import type { BillingInvoice } from "../../billing/invoiceTypes.js";
@@ -58,10 +59,18 @@ describe("Cashier & 54-FZ Fiscal Inquisition: Zero-Mocks & Mandate 8e Compliance
 			warrantyReceipt.receiptNumber.startsWith("АКТ-ГАР"),
 			`Expected receipt number to start with АКТ-ГАР, got ${warrantyReceipt.receiptNumber}`,
 		);
-		assert.equal(warrantyReceipt.fnSerial, "0000000000000000", "Bypassed FN serial");
-		assert.equal(warrantyReceipt.fiscalDocumentNumber, "0", "Bypassed FD number");
-		assert.equal(warrantyReceipt.fiscalSign, "0000000000", "Bypassed FPD");
+		assert.equal(warrantyReceipt.fnSerial, "", "Warranty zero act must not fabricate FN serial");
+		assert.equal(warrantyReceipt.fiscalDocumentNumber, "", "Warranty zero act must not fabricate FD number");
+		assert.equal(warrantyReceipt.fiscalSign, "", "Warranty zero act must not fabricate FPD");
 		assert.equal(warrantyReceipt.ofdUrl, "", "OFD URL must be empty for 0 ₽ internal acts");
+
+		const printedHtml = renderToString(
+			createElement(ServiceReceiptPrintDocument, { receipt: warrantyReceipt }),
+		);
+		assert.equal(printedHtml.includes("0000000000"), false, "Rendered warranty act must not display fake FPD/FN zeros");
+		assert.equal(printedHtml.includes("<span>ФН:</span>"), false, "Rendered warranty act must omit empty FN row");
+		assert.equal(printedHtml.includes("<span>ФД:</span>"), false, "Rendered warranty act must omit empty FD row");
+		assert.equal(printedHtml.includes("<span>ФПД:</span>"), false, "Rendered warranty act must omit empty FPD row");
 	});
 
 	it("2. Mandate 8e: Physical individual buyer does NOT require mandatory INN (Tag 1228 optional)", () => {
