@@ -11,10 +11,12 @@ export function printRetroactiveDossierAction({
 	generatedDays,
 	periodLabelRu,
 	nurseFullName,
+	clinicTimezone,
 }: {
 	generatedDays: RetroactiveDayRecord[];
 	periodLabelRu: string;
 	nurseFullName: string;
+	clinicTimezone?: string | undefined;
 }) {
 	if (generatedDays.length === 0) {
 		showToast("Сначала сформируйте журналы за период", "warning");
@@ -23,12 +25,12 @@ export function printRetroactiveDossierAction({
 	const branding = useDocumentBrandingStore.getState();
 	const clinicName =
 		branding.clinicLegalName.trim() ||
-		branding.clinicName.trim() ||
-		"Стоматологическая клиника";
+		branding.clinicName.trim();
 	const html = generateRetroactiveDossierPrintHtml(generatedDays, {
 		clinicName,
 		periodLabelRu,
 		headNurseName: nurseFullName,
+		clinicTimezone,
 	});
 	DentePrintEngine.printHtml(html, {
 		title: `Сводное досье санитарного контроля (${periodLabelRu})`,
@@ -59,5 +61,5 @@ export function exportRetroactiveCsvAction({
 	link.click();
 	document.body.removeChild(link);
 	URL.revokeObjectURL(url);
-	showToast("CSV реестр СанПиН успешно выгружен (RFC 4180 / UTF-8 BOM)", "success");
+	showToast("CSV-реестр СанПиН выгружен (RFC 4180 / UTF-8 BOM)", "success");
 }

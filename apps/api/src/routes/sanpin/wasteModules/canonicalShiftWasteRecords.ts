@@ -38,9 +38,9 @@ export function buildCanonicalShiftWasteRecords(
 		logDate,
 		operatorId,
 		dateStr,
-		defaultOperatorName = "Медсестра ЦСО",
+		defaultOperatorName = "",
 		barcode,
-		sealNumber = "DNT-PL-01",
+		sealNumber = "",
 		classAWeightKg = "1.800",
 		classBSoftWeightKg = "1.850",
 		classBSharpsWeightKg = "0.450",
@@ -50,6 +50,11 @@ export function buildCanonicalShiftWasteRecords(
 	} = params;
 
 	const actSuffix = dateStr.replace(/-/g, "");
+	const trimmedOperator = defaultOperatorName.trim();
+	const trimmedSeal = sealNumber.trim();
+	const sealPrefix = trimmedSeal ? `Пломба ${trimmedSeal}. ` : "";
+	const responsibleSuffix = trimmedOperator ? ` Ответственный: ${trimmedOperator}` : "";
+	const handedOverSuffix = trimmedOperator ? ` Сдано: ${trimmedOperator}` : "";
 
 	return [
 		// 1. Класс А (белые пакеты): эпидемиологически безопасные отходы смены
@@ -68,7 +73,7 @@ export function buildCanonicalShiftWasteRecords(
 			disposalCompany,
 			transferActNumber: null,
 			responsibleStaffId: operatorId,
-			notes: `Твердые коммунальные отходы смены. Ответственный: ${defaultOperatorName}`,
+			notes: `Твердые коммунальные отходы смены.${responsibleSuffix}`,
 		},
 		// 2. Класс Б мягкие (желтые пакеты): эпидемиологически опасные отходы
 		{
@@ -86,7 +91,7 @@ export function buildCanonicalShiftWasteRecords(
 			disposalCompany,
 			transferActNumber: String(barcode || `АКТ-Б-М-${actSuffix}`),
 			responsibleStaffId: operatorId,
-			notes: `Пломба ${sealNumber}. Сбор и химическое обеззараживание мягких отходов класса Б. Сдано: ${defaultOperatorName}`,
+			notes: `${sealPrefix}Сбор и химическое обеззараживание мягких отходов класса Б.${handedOverSuffix}`,
 		},
 		// 3. Класс Б острые (желтые непрокалываемые контейнеры): иглы, карпулы, скальпели
 		{
@@ -104,7 +109,7 @@ export function buildCanonicalShiftWasteRecords(
 			disposalCompany,
 			transferActNumber: String(barcode || `АКТ-Б-О-${actSuffix}`),
 			responsibleStaffId: operatorId,
-			notes: `Пломба ${sealNumber}. Непрокалываемый контейнер с иглосъёмником. Сдано: ${defaultOperatorName}`,
+			notes: `${sealPrefix}Непрокалываемый контейнер с иглосъёмником.${handedOverSuffix}`,
 		},
 	];
 }

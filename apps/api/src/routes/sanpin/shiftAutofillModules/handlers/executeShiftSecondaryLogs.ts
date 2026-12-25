@@ -1,5 +1,7 @@
 import { getClinicDayBoundsUtc, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import {
+	formatDateKeyInTimeZone,
+	parseStrictFiniteNumber,
 	resolveValidIanaTimeZone,
 	wallClockToUtcInTimeZone,
 } from "@dental/shared";
@@ -11,6 +13,7 @@ import {
 	medicalWasteLogs,
 	temperatureHumidityEquipments,
 	temperatureHumidityLogs,
+	users,
 } from "../../../../db/schema.js";
 import { clinicTimeZone } from "../../../../services/reports/managerReports/timezone.js";
 import {
@@ -19,19 +22,6 @@ import {
 } from "../shiftAutofillCalculators.js";
 import { buildCanonicalShiftWasteRecords } from "../../wasteModules/canonicalShiftWasteRecords.js";
 import { chunkBatchRows } from "../../../../routes/treatmentPlan/handlers/mutations/treatmentPlanBatchUpdate.js";
-
-function toClinicDateKey(date: Date, tz: string): string {
-	const parts = new Intl.DateTimeFormat("en-CA", {
-		timeZone: tz,
-		year: "numeric",
-		month: "2-digit",
-		day: "2-digit",
-	}).formatToParts(date);
-	const y = parts.find((p) => p.type === "year")?.value ?? "1970";
-	const m = parts.find((p) => p.type === "month")?.value ?? "01";
-	const d = parts.find((p) => p.type === "day")?.value ?? "01";
-	return `${y}-${m}-${d}`;
-}
 
 /**
  * Пакетное заполнение журналов бакламп, термогигрометров и медотходов сразу для набора дат
@@ -105,7 +95,15 @@ export async function executeBatchShiftBactericidalAndClimateLogs(
 		);
 
 		const runningHoursByEquip = new Map<string, number>(
-			activeEquips.map((e) => [e.id, Number(e.totalOperatingHours || 0)]),
+			activeEquips.map((e) => {
+				const parsedHours = parseStrictFiniteNumber(e.totalOperatingHours);
+				if (parsedHours === null) {
+					throw new RangeError(
+						`Некорректная наработка бактерицидного оборудования ${e.id}: ${String(e.totalOperatingHours)}`,
+					);
+				}
+				return [e.id, parsedHours];
+			}),
 		);
 		const dirtyEquipIds = new Set<string>();
 		const bactLogsToInsert: Array<typeof bactericidalIrradiatorLogs.$inferInsert> = [];
@@ -261,9 +259,24 @@ export async function executeBatchShiftBactericidalAndClimateLogs(
 			);
 		for (const row of existingWasteRows) {
 			if (row.logDate) {
-				existingWasteDates.add(toClinicDateKey(new Date(row.logDate), tz));
+				existingWasteDates.add(formatDateKeyInTimeZone(new Date(row.logDate), tz));
 			}
 		}
+	}
+
+	let resolvedOperatorName = "";
+	if (operatorId) {
+		const [staffRow] = await tx
+			.select({ fullName: users.fullName })
+			.from(users)
+			.where(
+				and(
+					eq(users.id, operatorId),
+					eq(users.organizationId, organizationId),
+				),
+			)
+			.limit(1);
+		resolvedOperatorName = staffRow?.fullName?.trim() ?? "";
 	}
 
 	const wasteToInsert: Array<typeof medicalWasteLogs.$inferInsert> = [];
@@ -277,7 +290,7 @@ export async function executeBatchShiftBactericidalAndClimateLogs(
 			logDate: wasteDate,
 			operatorId,
 			dateStr,
-			defaultOperatorName: "Медсестра ЦСО",
+			defaultOperatorName: resolvedOperatorName,
 		});
 		wasteToInsert.push(...wasteRecords);
 	}

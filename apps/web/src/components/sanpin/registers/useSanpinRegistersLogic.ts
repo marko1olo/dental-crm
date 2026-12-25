@@ -1,12 +1,13 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import {
-	DEFAULT_CLINIC_TIMEZONE,
 	getClinicTodayYmd,
 	getClinicWallClockParts,
+	resolveClinicTimeZone,
 } from "@dental/shared/time/clinicTime";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { subscribeClinicHashRoute } from "../../../router/hashRouteBus";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { useAppStore } from "../../../store/appStore";
 import { showToast } from "../../GlobalToast";
 import type { SanpinRegisterTab } from "../sanpinNavigationConfig";
 import { generateSanpinShiftAutopilotBundle } from "@dental/shared";
@@ -36,6 +37,8 @@ export function useSanpinRegistersLogic(
 	const [autoFilling, setAutoFilling] = useState(false);
 	const [autofillPeriod, setAutofillPeriod] = useState<"day" | "week" | "month">("month");
 	const [refreshCounter, setRefreshCounter] = useState(0);
+	const clinicTimezoneRaw = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.timezone);
+	const clinicTimezone = resolveClinicTimeZone(clinicTimezoneRaw);
 
 	const fetchSummary = useCallback(async () => {
 		try {
@@ -85,11 +88,13 @@ export function useSanpinRegistersLogic(
 	const handleAutofillShift = async () => {
 		try {
 			setAutoFilling(true);
-			const operatorName = appLogic?.activeDoctor?.fullName || "Медсестра ЦСО / Врач";
-			const headNurseName = appLogic?.clinic?.legalEntityName || "Ответственный по СанПиН";
-			const todayIso = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
+			const operatorName = (appLogic?.activeDoctor?.fullName || appLogic?.activeDoctor?.name || "").trim();
+			const headNurseName = (appLogic?.clinic?.legalEntityName || "").trim();
+			const todayIso = getClinicTodayYmd(clinicTimezone);
 			const bundle = generateSanpinShiftAutopilotBundle({
-				date: todayIso, operatorFullName: operatorName, headNurseFullName: headNurseName,
+				date: todayIso,
+				operatorFullName: operatorName,
+				headNurseFullName: headNurseName,
 			});
 			const headers = auth && auth.denteClinicalMutationHeaders
 				? auth.denteClinicalMutationHeaders({ "Content-Type": "application/json" })
@@ -118,15 +123,15 @@ export function useSanpinRegistersLogic(
 		if (period === "day") return handleAutofillShift();
 		try {
 			setAutoFilling(true);
-			const { year, month } = getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE);
+			const { year, month } = getClinicWallClockParts(new Date(), clinicTimezone);
 			const headers = auth && auth.denteClinicalMutationHeaders
 				? auth.denteClinicalMutationHeaders({ "Content-Type": "application/json" })
 				: { "Content-Type": "application/json" };
 			const res = await fetch("/api/registers/autofill-month", {
 				method: "POST", headers, body: JSON.stringify({
 					year, month,
-					operatorFullName: appLogic?.activeDoctor?.fullName || "Медсестра ЦСО",
-					headNurseFullName: appLogic?.clinic?.legalEntityName || "Ответственный",
+					operatorFullName: (appLogic?.activeDoctor?.fullName || appLogic?.activeDoctor?.name || "").trim(),
+					headNurseFullName: (appLogic?.clinic?.legalEntityName || "").trim(),
 				}),
 			});
 			if (!res.ok) {
@@ -134,7 +139,7 @@ export function useSanpinRegistersLogic(
 				showToast("Сервер отклонил авто-заполнение журналов за период", "error");
 				return;
 			}
-			showToast("Журналы за период успешно зафиксированы в базе данных (100% норма)", "success");
+			showToast("Журналы за период зафиксированы в базе данных (100% норма)", "success");
 			setRefreshCounter((p) => p + 1);
 			fetchSummary();
 		} catch (err) {

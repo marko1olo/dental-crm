@@ -10,12 +10,12 @@ export function computeWorkingDates(
 	includeSundays = false,
 ): string[] {
 	const pad2 = (n: number) => String(n).padStart(2, "0");
-	const daysInMonth = new Date(year, month, 0).getDate();
+	const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
 	const workingDates: string[] = [];
 
 	for (let d = 1; d <= daysInMonth; d++) {
-		const dateObj = new Date(year, month - 1, d);
-		const dayOfWeek = dateObj.getDay();
+		const dateObj = new Date(Date.UTC(year, month - 1, d));
+		const dayOfWeek = dateObj.getUTCDay();
 		const isSunday = dayOfWeek === 0;
 		const isSaturday = dayOfWeek === 6;
 

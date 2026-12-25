@@ -6,9 +6,10 @@
 
 import crypto from "node:crypto";
 import { resolveValidIanaTimeZone } from "@dental/shared";
-import { sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { onTenantTxCommit } from "../../../db/rls.js";
+import { users } from "../../../db/schema.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import type { SanpinStreamContext } from "../sanpinHandlerContext.js";
@@ -76,7 +77,16 @@ export async function handlePostSanpinShiftClose({
 		});
 	}
 
-	const operatorName = bodyData.responsibleStaffName || bodyData.operatorStaffFullName || "Дежурная медсестра / ассистент";
+	const operatorId = principal?.userId || null;
+	let operatorName = (bodyData.responsibleStaffName || bodyData.operatorStaffFullName || "").trim();
+	if (!operatorName && operatorId) {
+		const [staffRow] = await tx
+			.select({ fullName: users.fullName })
+			.from(users)
+			.where(and(eq(users.id, operatorId), eq(users.organizationId, organizationId)))
+			.limit(1);
+		operatorName = staffRow?.fullName?.trim() ?? "";
+	}
 	const contentDigest = crypto
 		.createHash("sha256")
 		.update(JSON.stringify({ organizationId, dateStr, bodyData }))
@@ -85,7 +95,6 @@ export async function handlePostSanpinShiftClose({
 		.toUpperCase();
 	const digitalStampHash =
 		bodyData.digitalStampHash || `DENTE-SANPIN-${dateStr}-${contentDigest}`;
-	const operatorId = principal?.userId || null;
 	const body: Record<string, unknown> = { ...bodyData };
 
 	await tx.execute(

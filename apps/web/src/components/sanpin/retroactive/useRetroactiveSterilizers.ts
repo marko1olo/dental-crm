@@ -5,7 +5,7 @@ import { loadSavedClinicAutoclaves } from "../sanpinCatalogData";
 import { fetchSterilizerEquipmentsApi } from "../sterilizerEquipment/sterilizerEquipmentFormApi";
 
 export function useRetroactiveSterilizers() {
-	const [sterilizerModel, setSterilizerModel] = useState("Melag Vacuklav 23B+ (B-класс)");
+	const [sterilizerModel, setSterilizerModel] = useState("");
 	const [availableSterilizers, setAvailableSterilizers] = useState<Array<{ id: string; label: string; modelName: string }>>([]);
 	const [isEquipmentModalOpen, setIsEquipmentModalOpen] = useState(false);
 
@@ -14,11 +14,14 @@ export function useRetroactiveSterilizers() {
 			const data = await fetchSterilizerEquipmentsApi();
 			if (data.length > 0) {
 				const activeList = data.filter((d) => d.status === "active");
-				const mapped = (activeList.length > 0 ? activeList : data).map((d) => ({
-					id: d.id,
-					label: `${d.name} (${d.chamberVolumeLiters} л, Зав. №${d.serialNumber})`,
-					modelName: d.brandModel || d.name,
-				}));
+				const mapped = (activeList.length > 0 ? activeList : data).map((d) => {
+					const serialPart = d.serialNumber?.trim() ? `, Зав. №${d.serialNumber.trim()}` : "";
+					return {
+						id: d.id,
+						label: `${d.name} (${d.chamberVolumeLiters} л${serialPart})`,
+						modelName: d.brandModel || d.name,
+					};
+				});
 				setAvailableSterilizers(mapped);
 				if (mapped[0]) setSterilizerModel(mapped[0].modelName);
 				return;
@@ -29,11 +32,14 @@ export function useRetroactiveSterilizers() {
 
 		const localDevs = loadSavedClinicAutoclaves();
 		if (localDevs.length > 0) {
-			const mapped = localDevs.map((d) => ({
-				id: d.id,
-				label: `${d.brandModelRu} (${d.chamberVolumeLiters} л, Зав. №${d.serialNumber})`,
-				modelName: d.brandModelRu,
-			}));
+			const mapped = localDevs.map((d) => {
+				const serialPart = d.serialNumber?.trim() ? `, Зав. №${d.serialNumber.trim()}` : "";
+				return {
+					id: d.id,
+					label: `${d.brandModelRu} (${d.chamberVolumeLiters} л${serialPart})`,
+					modelName: d.brandModelRu,
+				};
+			});
 			setAvailableSterilizers(mapped);
 			if (mapped[0]) setSterilizerModel(mapped[0].modelName);
 		} else {

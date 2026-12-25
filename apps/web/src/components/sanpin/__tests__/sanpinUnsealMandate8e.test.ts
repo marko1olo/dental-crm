@@ -7,12 +7,13 @@ import {
 import { STANDARD_TRAY_CONFIGS } from "../kraft/kraftTrayConfigs.js";
 import { AUTOCLAVE_PROGRAMS } from "../sanpinCatalogData";
 import { parseAndValidateKraftBarcode } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 
 describe("SanPiN & Sterilization without Bureaucracy (Mandates 8e, 8k, 8n)", () => {
 	describe("1. 1-Click Standard Tray Unseal (createStandardTrayKraftPackageRecord)", () => {
 		it("generates a fresh statutory therapeutic tray with today's date and sterile_valid status in 1 click", () => {
 			const record = createStandardTrayKraftPackageRecord("therapy", "Медсестра ЦСО");
-			const todayIso = new Date().toISOString().slice(0, 10);
+			const todayIso = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 
 			assert.equal(record.packDate, todayIso);
 			assert.equal(record.status, "sterile_valid");

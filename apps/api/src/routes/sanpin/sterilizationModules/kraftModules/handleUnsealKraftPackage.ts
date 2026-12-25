@@ -1,7 +1,11 @@
-import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
+import {
+	formatDateKeyInTimeZone,
+	resolveValidIanaTimeZone,
+} from "@dental/shared";
 import { and, asc, eq } from "drizzle-orm";
 import { withSavepoint } from "../../../../db/rls.js";
-import { sterilizationLogs } from "../../../../db/schema.js";
+import { sterilizationLogs, users } from "../../../../db/schema.js";
 import type { SanpinStreamContext } from "../../sanpinHandlerContext.js";
 import { executeSterilizationConsumablesDeduction } from "../handlers/sterilizationConsumablesDeduction.js";
 import { buildUnsealKraftPackageResponse } from "../sterilizationHelpers.js";
@@ -11,6 +15,7 @@ import { clinicTimeZone } from "../../../../services/reports/managerReports/time
 
 export async function handleUnsealKraftPackage({
 	tx,
+	principal,
 	organizationId,
 	request: req,
 	reply,
@@ -25,23 +30,18 @@ export async function handleUnsealKraftPackage({
 	}
 	const data = parsed.data;
 	const now = new Date();
+	const effectiveOperatorId = data.operatorId ?? principal?.userId ?? null;
+	const tz = resolveValidIanaTimeZone(
+		await clinicTimeZone(organizationId, tx),
+		DEFAULT_CLINIC_TIMEZONE,
+	);
 	const explicitOrVisitBarcode =
 		(data.barcode || "").trim() ||
 		(data.visitId ? `TRAY-VISIT-${data.visitId}` : "");
 
-	let effectiveBarcode = explicitOrVisitBarcode;
-	if (!effectiveBarcode) {
-		const tz = (await clinicTimeZone(organizationId, tx)) ?? DEFAULT_CLINIC_TIMEZONE;
-		const localDateCompact = new Intl.DateTimeFormat("en-CA", {
-			timeZone: tz,
-			year: "numeric",
-			month: "2-digit",
-			day: "2-digit",
-		})
-			.format(now)
-			.replace(/-/g, "");
-		effectiveBarcode = `BATCH-SHIFT-${localDateCompact}`;
-	}
+	const effectiveBarcode =
+		explicitOrVisitBarcode ||
+		`BATCH-SHIFT-${formatDateKeyInTimeZone(now, tz).replace(/-/g, "")}`;
 	if (data.barcode && data.barcode.trim()) {
 		const [existingLog] = await tx
 			.select()
@@ -96,20 +96,36 @@ export async function handleUnsealKraftPackage({
 
 	await executeSterilizationConsumablesDeduction({
 		organizationId,
-		userId: data.operatorId || null,
+		userId: effectiveOperatorId,
 		count: 1,
 		cycleNumber: 1,
 		barcode: effectiveBarcode,
 		logger: req.log,
 	}, tx);
 
+	let resolvedOperatorName = (data.operatorName ?? "").trim();
+	if (!resolvedOperatorName && effectiveOperatorId) {
+		const [staffRow] = await tx
+			.select({ fullName: users.fullName })
+			.from(users)
+			.where(
+				and(
+					eq(users.id, effectiveOperatorId),
+					eq(users.organizationId, organizationId),
+				),
+			)
+			.limit(1);
+		resolvedOperatorName = staffRow?.fullName?.trim() ?? "";
+	}
+
 	return reply.send(
 		buildUnsealKraftPackageResponse({
 			barcode: effectiveBarcode,
-			operatorName: data.operatorName,
-			operatorId: data.operatorId,
+			operatorName: resolvedOperatorName,
+			operatorId: effectiveOperatorId,
 			notes: data.notes,
 			now,
+			timeZone: tz,
 		}),
 	);
 }

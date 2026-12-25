@@ -16,6 +16,7 @@ export function generateDayPsoAndKraft(
 	operator: string,
 	loadMultiplier: number,
 	startPsoCounter: number,
+	operatorPosition = "",
 ): { psoRecords: PsoTestRecord[]; kraftPackages: KraftPackageItem[] } {
 	const pad2 = (n: number) => String(n).padStart(2, "0");
 	const psoRecords: PsoTestRecord[] = [
@@ -35,7 +36,7 @@ export function generateDayPsoAndKraft(
 			isBatchApproved: true,
 			rejectionReason: null,
 			operatorFullName: operator,
-			operatorPosition: "Медсестра ЦСО",
+			operatorPosition,
 			electronicSignatureHash: generateDigitalStampHash({ date: dateStr, cycleNumber: startPsoCounter, operatorFullName: operator, secretSalt: "PSO" }),
 			notes: "Утренний контроль перед автоклавированием. Обе пробы отрицательные.",
 			createdAt: `${dateStr}T08:10:00.000Z`,
@@ -56,7 +57,7 @@ export function generateDayPsoAndKraft(
 			isBatchApproved: true,
 			rejectionReason: null,
 			operatorFullName: operator,
-			operatorPosition: "Медсестра ЦСО",
+			operatorPosition,
 			electronicSignatureHash: generateDigitalStampHash({ date: dateStr, cycleNumber: startPsoCounter + 1, operatorFullName: operator, secretSalt: "PSO" }),
 			notes: "Хирургия, повышена выборка до 5 шт. Качество ПСО 100%.",
 			createdAt: `${dateStr}T11:15:00.000Z`,

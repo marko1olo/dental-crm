@@ -89,7 +89,9 @@ export async function saveShiftWasteRecords(
 						? w.barcode.trim()
 						: `ACT-W-${dateStr}-${idx + 1}-${actSuffix}`,
 				responsibleStaffId: operatorId,
-				notes: `Санитарные нормы. Ответственный: ${responsibleStaffName}`,
+				notes: responsibleStaffName.trim()
+					? `Санитарные нормы. Ответственный: ${responsibleStaffName.trim()}`
+					: "Санитарные нормы.",
 			};
 		});
 		await tx.insert(medicalWasteLogs).values(wasteInserts);

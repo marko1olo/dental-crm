@@ -26,11 +26,11 @@ async function ensureDefaultEquipments(tx: TenantDb, organizationId: string) {
 			.insert(temperatureHumidityEquipments)
 			.values({
 				organizationId,
-				name: "Фармацевтический холодильник Pozis ХФ-250 (№1)",
+				name: "Фармацевтический холодильник №1",
 				equipmentType: "refrigerator_cold",
 				location: "ЦСО / Процедурный кабинет",
-				meterDeviceName: "Электронный термометр-гигрометр ТМЦ-1",
-				meterSerialNumber: "SN-TM-2026-001",
+				meterDeviceName: "Электронный термометр-гигрометр",
+				meterSerialNumber: null,
 				targetTempMinCelsius: "2.00",
 				targetTempMaxCelsius: "8.00",
 			})
@@ -43,8 +43,8 @@ async function ensureDefaultEquipments(tx: TenantDb, organizationId: string) {
 				name: "Кабинет терапевтической стоматологии №1",
 				equipmentType: "room_ambient",
 				location: "Основной лечебный блок",
-				meterDeviceName: "Психрометрический гигрометр ВИТ-2",
-				meterSerialNumber: "VIT2-4412",
+				meterDeviceName: "Психрометрический гигрометр",
+				meterSerialNumber: null,
 				targetTempMinCelsius: "15.00",
 				targetTempMaxCelsius: "25.00",
 				targetHumidityMinPercent: "30.00",

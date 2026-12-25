@@ -116,10 +116,10 @@ export const AUTOCLAVE_PROGRAMS: readonly AutoclaveProgram[] = [
 ];
 
 export const CLINIC_STERILIZERS: readonly ClinicSterilizerDevice[] = [
-	{ id: "autoclave-01", model: "Автоклав №1 (Melag Vacuklav 23 B+)", name: "Автоклав №1 (Melag Vacuklav 23 B+)", autoclaveClass: "B", serialNumber: "ML-2024-8841", chamberVolumeLiters: 22, isCompliant: true, locationRoom: "Стерилизационная" },
-	{ id: "autoclave-02", model: "Автоклав №2 (W&H Lisa 500)", name: "Автоклав №2 (W&H Lisa 500)", autoclaveClass: "B", serialNumber: "WH-2023-1102", chamberVolumeLiters: 17, isCompliant: true, locationRoom: "Стерилизационная" },
-	{ id: "autoclave-03", model: "Автоклав №3 (Euronda E9 Next)", name: "Автоклав №3 (Euronda E9 Next)", autoclaveClass: "B", serialNumber: "ER-2025-0493", chamberVolumeLiters: 24, isCompliant: true, locationRoom: "Кабинет хирургии" },
-	{ id: "autoclave-04", model: "Автоклав №4 (DAC Universal)", name: "Автоклав №4 (DAC Universal)", autoclaveClass: "B", serialNumber: "DS-2024-7719", chamberVolumeLiters: 12, isCompliant: true, locationRoom: "Стерилизационная" },
+	{ id: "autoclave-01", model: "Автоклав №1 (Melag Vacuklav 23 B+)", name: "Автоклав №1 (Melag Vacuklav 23 B+)", autoclaveClass: "B", serialNumber: "", chamberVolumeLiters: 22, isCompliant: true, locationRoom: "Стерилизационная" },
+	{ id: "autoclave-02", model: "Автоклав №2 (W&H Lisa 500)", name: "Автоклав №2 (W&H Lisa 500)", autoclaveClass: "B", serialNumber: "", chamberVolumeLiters: 17, isCompliant: true, locationRoom: "Стерилизационная" },
+	{ id: "autoclave-03", model: "Автоклав №3 (Euronda E9 Next)", name: "Автоклав №3 (Euronda E9 Next)", autoclaveClass: "B", serialNumber: "", chamberVolumeLiters: 24, isCompliant: true, locationRoom: "Кабинет хирургии" },
+	{ id: "autoclave-04", model: "Автоклав №4 (DAC Universal)", name: "Автоклав №4 (DAC Universal)", autoclaveClass: "B", serialNumber: "", chamberVolumeLiters: 12, isCompliant: true, locationRoom: "Стерилизационная" },
 ];
 
 export const CLINIC_SEALING_MACHINES: readonly SealingMachineDevice[] = [
@@ -128,9 +128,9 @@ export const CLINIC_SEALING_MACHINES: readonly SealingMachineDevice[] = [
 ];
 
 export const BACTERICIDAL_STANDARD_DEVICES: readonly BactericidalDeviceItem[] = [
-	{ id: "uv-01", name: "Рециркулятор Дезар-4", roomName: "Кабинет терапии №1", lampModel: "Philips TUV 15W (безозоновая, 3 шт.)", operatingHours: 1420, maxResourceHours: 8000, isCompliant: true },
-	{ id: "uv-02", name: "Рециркулятор Дезар-7", roomName: "Стерилизационная (ЦСО)", lampModel: "Philips TUV 30W (безозоновая, 2 шт.)", operatingHours: 2150, maxResourceHours: 8000, isCompliant: true },
-	{ id: "uv-03", name: "Кронт УФ-Пегас", roomName: "Кабинет хирургии", lampModel: "Osram HNS 15W OFR (2 шт.)", operatingHours: 980, maxResourceHours: 8000, isCompliant: true },
+	{ id: "uv-01", name: "Бактерицидный рециркулятор №1", roomName: "Кабинет терапии №1", lampModel: "Безозоновая УФ-лампа 15W (3 шт.)", operatingHours: 0, maxResourceHours: 8000, isCompliant: true },
+	{ id: "uv-02", name: "Бактерицидный рециркулятор №2", roomName: "Стерилизационная (ЦСО)", lampModel: "Безозоновая УФ-лампа 30W (2 шт.)", operatingHours: 0, maxResourceHours: 8000, isCompliant: true },
+	{ id: "uv-03", name: "Бактерицидный рециркулятор №3", roomName: "Кабинет хирургии", lampModel: "Безозоновая УФ-лампа 15W (2 шт.)", operatingHours: 0, maxResourceHours: 8000, isCompliant: true },
 ];
 
 export const CHEMICAL_INDICATORS = [
@@ -217,7 +217,7 @@ export function createOneClickShiftBatch(options?: {
 	const dateStr = now.toLocaleDateString("ru-RU");
 	const timeStr = now.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
 	const count = options?.packagesCount ?? 14;
-	const operator = options?.operatorName || "Дежурная медсестра ЦСО";
+	const operator = (options?.operatorName ?? "").trim();
 	const defaultProgram = AUTOCLAVE_PROGRAMS[0];
 	const defaultSterilizer = CLINIC_STERILIZERS[0];
 	if (!defaultProgram || !defaultSterilizer) {
@@ -242,8 +242,8 @@ export function createOneClickShiftBatch(options?: {
 			phenolphthaleinResult: "negative", operatorName: operator, verdict: "ГОДНО",
 		},
 		bactericidalRecord: {
-			id: `uv-${Date.now()}`, date: dateStr, deviceId: "uv-01", deviceName: "Рециркулятор Дезар-4",
-			roomName: "Кабинет терапии №1", durationMinutes: 120, currentOperatingHours: 1422,
+			id: `uv-${Date.now()}`, date: dateStr, deviceId: "uv-01", deviceName: "Бактерицидный рециркулятор №1",
+			roomName: "Кабинет терапии №1", durationMinutes: 120, currentOperatingHours: 2,
 			operatorName: operator, airDisinfectionStatus: "ВЫПОЛНЕНО",
 		},
 		deductedStock: calculateBatchStockDeduction(count),
@@ -382,8 +382,8 @@ export function getSanpinBatchRecords(isDemo = false): SterilizationBatchCycleRe
 	if (!isDemo) return [];
 	const today = new Date().toLocaleDateString("ru-RU");
 	return [
-		{ id: "demo-cycle-1", cycleNumber: 1, date: today, time: "09:30", autoclaveId: "autoclave-01", autoclaveName: "Автоклав №1 (Melag Vacuklav 23 B+)", programId: "standard_134", temperatureCelsius: 134, pressureBar: 2.1, exposureMinutes: 5, packagesCount: 14, chemicalIndicatorVerdict: "ПРОЙДЕН", operatorName: "Дежурная медсестра ЦСО", itemsDescription: "Наборы терапевтические (4 шт.), наборы смотровые (6 шт.), наконечники (4 шт.)", status: "completed" },
-		{ id: "demo-cycle-2", cycleNumber: 2, date: today, time: "14:15", autoclaveId: "autoclave-02", autoclaveName: "Автоклав №2 (W&H Lisa 500)", programId: "delicate_121", temperatureCelsius: 121, pressureBar: 1.15, exposureMinutes: 20, packagesCount: 8, chemicalIndicatorVerdict: "ПРОЙДЕН", operatorName: "Дежурная медсестра ЦСО", itemsDescription: "Силиконовые оттискные ложки, пластиковые держатели снимков, оптика", status: "completed" },
+		{ id: "demo-cycle-1", cycleNumber: 1, date: today, time: "09:30", autoclaveId: "autoclave-01", autoclaveName: "Автоклав №1 (Melag Vacuklav 23 B+)", programId: "standard_134", temperatureCelsius: 134, pressureBar: 2.1, exposureMinutes: 5, packagesCount: 14, chemicalIndicatorVerdict: "ПРОЙДЕН", operatorName: "", itemsDescription: "Наборы терапевтические (4 шт.), наборы смотровые (6 шт.), наконечники (4 шт.)", status: "completed" },
+		{ id: "demo-cycle-2", cycleNumber: 2, date: today, time: "14:15", autoclaveId: "autoclave-02", autoclaveName: "Автоклав №2 (W&H Lisa 500)", programId: "delicate_121", temperatureCelsius: 121, pressureBar: 1.15, exposureMinutes: 20, packagesCount: 8, chemicalIndicatorVerdict: "ПРОЙДЕН", operatorName: "", itemsDescription: "Силиконовые оттискные ложки, пластиковые держатели снимков, оптика", status: "completed" },
 	];
 }
 

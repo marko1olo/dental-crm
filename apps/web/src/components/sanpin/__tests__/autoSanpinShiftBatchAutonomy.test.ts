@@ -259,9 +259,14 @@ describe("Auto-SanPiN & 1-Click Batch Shift Journal Automation (Mandates 8e, 8k,
 			assert.ok(html.includes("<!DOCTYPE html>"));
 			assert.ok(html.includes("СВОДНЫЙ СУТОЧНЫЙ ПРОТОКОЛ САНПИН 3.3686-21"));
 			assert.ok(html.includes("100% СРАБОТКА (5/5)"));
-			assert.ok(html.includes("Pozis"));
-			assert.ok(html.includes("ВИТ-2"));
-			assert.ok(html.includes("Дезар-4"));
+			assert.ok(html.includes("Холодильник (утр/веч)"));
+			assert.ok(html.includes("Психрометр"));
+			assert.ok(html.includes("Рециркулятор (наработка ламп)"));
+			assert.equal(html.includes("Pozis"), false, "Must not hardcode Pozis brand in dossier HTML");
+			assert.equal(html.includes("Дезар-4"), false, "Must not hardcode Dezar-4 brand in dossier HTML");
+			assert.equal(shift.complianceSummaryRu.includes("Pozis"), false);
+			assert.equal(shift.complianceSummaryRu.includes("Дезар-4"), false);
+			assert.equal(csv.includes("Дезар-4"), false);
 		});
 	});
 

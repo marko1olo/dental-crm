@@ -1,4 +1,5 @@
-import { escapeHtml } from "@dental/shared";
+import { escapeHtml, formatDateRu } from "@dental/shared";
+import { resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { calculateRetroactiveBatchStats } from "./retroactiveCycleGenerator.js";
 import { retroactiveDossierStyles } from "./retroactiveDossierStyles.js";
 import type { DossierPrintMeta, RetroactiveDayRecord } from "./types.js";
@@ -10,11 +11,13 @@ export function generateRetroactiveDossierPrintHtml(
 	days: readonly RetroactiveDayRecord[],
 	meta: DossierPrintMeta = {},
 ): string {
-	const clinicName = meta.clinicName || "ООО «Стоматологическая клиника ДЕНТЕ»";
+	const clinicName = meta.clinicName?.trim() || "";
 	const clinicAddress = meta.clinicAddress?.trim() || "";
 	const chiefDoctor = meta.chiefDoctorName?.trim() || "";
 	const headNurse = meta.headNurseName?.trim() || days[0]?.nurseFullName?.trim() || "";
 	const periodLabel = meta.periodLabelRu || "За отчетный период";
+	const resolvedTz = resolveClinicTimeZone(meta.clinicTimezone);
+	const generatedDateRu = formatDateRu(meta.referenceDate ?? new Date(), resolvedTz);
 	const stats = calculateRetroactiveBatchStats(days);
 	const workingDays = days.filter((d) => d.isWorkingDay);
 
@@ -22,13 +25,13 @@ export function generateRetroactiveDossierPrintHtml(
 <html lang="ru">
 <head>
 	<meta charset="UTF-8">
-	<title>Сшив журналов производственного контроля — ${escapeHtml(clinicName)}</title>
+	<title>${clinicName ? `Сшив журналов производственного контроля — ${escapeHtml(clinicName)}` : "Сшив журналов производственного контроля"}</title>
 	<style>${retroactiveDossierStyles}</style>
 </head>
 <body>
 	<div class="cover-page page-break">
 		<div>
-			<div class="cover-header">${escapeHtml(clinicName)}</div>
+			${clinicName ? `<div class="cover-header">${escapeHtml(clinicName)}</div>` : ""}
 			${clinicAddress ? `<div style="font-size: 9pt; color: #64748b; margin-top: 2px;">${escapeHtml(clinicAddress)}</div>` : ""}
 			<div class="cover-title">СВОДНОЕ ДОСЬЕ ПРОИЗВОДСТВЕННОГО КОНТРОЛЯ И РЕЕСТРЫ САНПИН</div>
 			<div class="cover-subtitle">Соответствие СанПиН 3.3686-21, СанПиН 2.1.3684-21, Р 3.5.1904-04 и Приказу Минздравсоцразвития № 706н</div>
@@ -48,7 +51,7 @@ export function generateRetroactiveDossierPrintHtml(
 			<div class="cover-signatures">
 				<div><strong>Главный врач клиники:</strong><br><span class="signature-line"></span>${chiefDoctor ? `<br>${escapeHtml(chiefDoctor)}` : ""}</div>
 				<div><strong>Главная / Старшая медсестра ЦСО:</strong><br><span class="signature-line"></span>${headNurse ? `<br>${escapeHtml(headNurse)}` : ""}</div>
-				<div><strong>Дата формирования сшива:</strong><br><span class="signature-line"></span><br>${escapeHtml(new Date().toLocaleDateString("ru-RU"))}</div>
+				<div><strong>Дата формирования сшива:</strong><br><span class="signature-line"></span><br>${escapeHtml(generatedDateRu)}</div>
 			</div>
 		</div>
 	</div>
@@ -97,7 +100,7 @@ export function generateRetroactiveDossierPrintHtml(
 			<tbody>
 				${workingDays.map((d, idx) => `<tr>
 					<td style="text-align: center;">${idx + 1}</td><td><strong>${escapeHtml(d.date)}</strong></td>
-					<td style="text-align: center;">${escapeHtml(d.recirculatorOperatingHours)} ч (Дезар)</td>
+					<td style="text-align: center;">${escapeHtml(d.recirculatorOperatingHours)} ч</td>
 					<td><strong>${escapeHtml(d.cleaningTypeRu)}</strong><br><span style="color:#64748b;font-size:7pt;">${escapeHtml(d.cleaningDisinfectant)}</span></td>
 					<td><span class="tag-norm">${escapeHtml(d.cabinetsReadinessMessageRu)}</span></td>
 					<td style="text-align: center;">${escapeHtml(d.wasteClassBWeightKg)} кг / ${escapeHtml(d.wasteClassAWeightKg)} кг</td>

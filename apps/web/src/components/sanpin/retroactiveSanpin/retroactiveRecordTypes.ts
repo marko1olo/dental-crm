@@ -34,6 +34,7 @@ export interface RetroactiveGenerationOptions {
 	readonly sterilizerModelName: string;
 	readonly excludeSundays?: boolean | undefined;
 	readonly averageVisitsPerCabinetDay?: number | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export interface RetroactiveDayRecord {

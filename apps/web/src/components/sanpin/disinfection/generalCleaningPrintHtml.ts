@@ -11,7 +11,7 @@ export function generateGeneralCleaningPrintHtml(params: {
 	clinicTimezone?: string | undefined;
 	referenceDate?: Date | string | number | undefined;
 }): string {
-	const clinic = params.clinicName || "ООО «Стоматологическая клиника ДЕНТЕ»";
+	const clinic = params.clinicName?.trim() || "";
 	const chief = params.chiefDoctor?.trim() || "";
 	const nurse = params.headNurse?.trim() || "";
 	const candidateTz = params.clinicTimezone?.trim();
@@ -54,7 +54,7 @@ export function generateGeneralCleaningPrintHtml(params: {
 </head>
 <body>
 	<div style="text-align: center; margin-bottom: 10px;">
-		<div style="font-weight: bold; font-size: 10pt;">${escapeHtml(clinic)}</div>
+		${clinic ? `<div style="font-weight: bold; font-size: 10pt;">${escapeHtml(clinic)}</div>` : ""}
 		<div style="font-size: 12pt; font-weight: bold; text-transform: uppercase;">ЖУРНАЛ УЧЕТА ПРОВЕДЕНИЯ ГЕНЕРАЛЬНЫХ УБОРОК И ДЕЗИНФЕКЦИОННОГО РЕЖИМА</div>
 		<div style="font-size: 8pt;">СанПиН 3.3686-21 • Период: ${escapeHtml(period)}</div>
 	</div>

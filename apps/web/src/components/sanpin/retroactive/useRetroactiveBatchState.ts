@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import { getClinicTodayYmd, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { useAppStore } from "../../../store/appStore";
 import { showToast } from "../../GlobalToast";
 import {
@@ -23,7 +23,8 @@ export function useRetroactiveBatchState({
 	sterilizerModel: string;
 	onSuccess?: (() => void) | undefined;
 }) {
-	const clinicTz = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.timezone) || DEFAULT_CLINIC_TIMEZONE;
+	const clinicTzRaw = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.timezone);
+	const clinicTz = resolveClinicTimeZone(clinicTzRaw);
 	const [periodPreset, setPeriodPreset] = useState<PeriodPreset>(initialPreset);
 	const [customStartDate, setCustomStartDate] = useState<string>(() => {
 		const todayYmd = getClinicTodayYmd(clinicTz);
@@ -33,8 +34,8 @@ export function useRetroactiveBatchState({
 	const [selectedCabinetIds, setSelectedCabinetIds] = useState<string[]>([
 		"cabinet_1", "cabinet_2", "cabinet_3", "sterilization_room",
 	]);
-	const [nurseFullName, setNurseFullName] = useState("Медсестра ЦСО");
-	const [nursePosition, setNursePosition] = useState("Медсестра ЦСО / Старшая медсестра");
+	const [nurseFullName, setNurseFullName] = useState("");
+	const [nursePosition, setNursePosition] = useState("");
 	const [autoclaveRegimeId, setAutoclaveRegimeId] = useState<
 		"steam_134_5min" | "steam_134_20min" | "steam_121_20min" | "dry_heat_180_60min"
 	>("steam_134_5min");
@@ -47,8 +48,8 @@ export function useRetroactiveBatchState({
 	const [filterOnlyWorkdays, setFilterOnlyWorkdays] = useState(false);
 
 	const currentPeriodBounds = useMemo(() => {
-		return calculatePeriodDateRange(periodPreset, customStartDate, customEndDate);
-	}, [periodPreset, customStartDate, customEndDate]);
+		return calculatePeriodDateRange(periodPreset, customStartDate, customEndDate, undefined, clinicTz);
+	}, [periodPreset, customStartDate, customEndDate, clinicTz]);
 
 	const handleGenerateBatch = () => {
 		const options: RetroactiveGenerationOptions = {
@@ -56,6 +57,7 @@ export function useRetroactiveBatchState({
 			selectedCabinets: selectedCabinetIds, dutyNurseFullName: nurseFullName,
 			dutyNursePosition: nursePosition, autoclaveRegimeId, sterilizerModelName: sterilizerModel,
 			excludeSundays, averageVisitsPerCabinetDay: averageVisitsPerCab,
+			clinicTimezone: clinicTz,
 		};
 		const days = generateRetroactiveSanpinDays(options);
 		setGeneratedDays(days);
@@ -92,7 +94,7 @@ export function useRetroactiveBatchState({
 		}
 	};
 
-	const handlePrintDossier = () => printRetroactiveDossierAction({ generatedDays, periodLabelRu: currentPeriodBounds.labelRu, nurseFullName });
+	const handlePrintDossier = () => printRetroactiveDossierAction({ generatedDays, periodLabelRu: currentPeriodBounds.labelRu, nurseFullName, clinicTimezone: clinicTz });
 	const handleExportCsv = () => exportRetroactiveCsvAction({ generatedDays, startDate: currentPeriodBounds.startDate, endDate: currentPeriodBounds.endDate });
 
 	return {

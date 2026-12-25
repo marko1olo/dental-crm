@@ -73,7 +73,7 @@ export async function handleGetSterilizationLogs({
 			pressureBar: sterilizationLogs.pressureBar,
 			itemsDescription: sql<string>`coalesce(nullif(split_part(${sterilizationLogs.itemsDescription}, ' | ', 1), ''), ${sterilizationLogs.itemsDescription})`,
 			operatorId: sterilizationLogs.operatorId,
-			operatorName: sql<string>`coalesce(${users.fullName}, 'Медсестра ЦСО')`,
+			operatorName: sql<string>`coalesce(${users.fullName}, '')`,
 			barcode: sterilizationLogs.barcode,
 			status: sterilizationLogs.status,
 			passedIndicator: sterilizationLogs.passedIndicator,

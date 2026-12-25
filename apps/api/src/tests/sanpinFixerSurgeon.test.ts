@@ -20,7 +20,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import Fastify, { type FastifyInstance, type InjectOptions } from "fastify";
 import { eq } from "drizzle-orm";
-import { withTenantReadCtx } from "../db/rls.js";
+import { withTenantReadCtx, type TenantDb } from "../db/rls.js";
 import {
 	medicalWasteLogs,
 	organizations,
@@ -33,6 +33,12 @@ import {
 	buildCanonicalShiftWasteRecords,
 	type CanonicalShiftWasteParams,
 } from "../routes/sanpin/wasteModules/canonicalShiftWasteRecords.js";
+import {
+	getDefaultBactericidalEquipments,
+	getDefaultTemperatureHumidityEquipments,
+} from "../routes/sanpin/shiftAutofillModules/calculators/shiftAutofillEquipments.js";
+import { executeBatchShiftBactericidalAndClimateLogs } from "../routes/sanpin/shiftAutofillModules/handlers/executeShiftSecondaryLogs.js";
+import { buildUnsealKraftPackageResponse } from "../routes/sanpin/sterilizationModules/sterilizationHelpers.js";
 import { resetAuthSecretCacheForTests } from "../security/authSecret.js";
 import {
 	CLINIC_TOKEN_HEADER,
@@ -401,8 +407,99 @@ describe("SanPiN & Medical Waste Fixer Surgeon — Invariants & SSOT", () => {
 			assert.match(classBSharps.notes ?? "", /иглосъёмник/i);
 		});
 
+		test("buildCanonicalShiftWasteRecords, buildUnsealKraftPackageResponse and default equipments emit zero fake actors, seals or brands", () => {
+			const logDate = new Date("2026-11-24T18:00:00.000Z");
+			const records = buildCanonicalShiftWasteRecords({
+				organizationId: ORG_ID_MINE,
+				logDate,
+				operatorId: null,
+				dateStr: "2026-11-24",
+			});
+			assert.equal(records.length, 3);
+			for (const rec of records) {
+				const notes = rec.notes ?? "";
+				assert.equal(notes.includes("Медсестра ЦСО"), false, "Must not fabricate Медсестра ЦСО");
+				assert.equal(notes.includes("DNT-PL-01"), false, "Must not fabricate DNT-PL-01");
+				assert.equal(notes.includes("Ответственный:"), false, "Must not emit dangling Ответственный label");
+				assert.equal(notes.includes("Сдано:"), false, "Must not emit dangling Сдано label");
+			}
+
+			const unseal = buildUnsealKraftPackageResponse({
+				barcode: "",
+				now: new Date("2026-12-31T21:30:00.000Z"),
+				timeZone: "Europe/Moscow",
+			});
+			assert.equal(unseal.operatorName, "");
+			assert.equal(unseal.barcode, "BATCH-SHIFT-20270101");
+
+			const unsealSamara = buildUnsealKraftPackageResponse({
+				barcode: "",
+				now: new Date("2026-12-31T20:30:00.000Z"),
+				timeZone: "Europe/Samara",
+			});
+			const unsealMskSameInstant = buildUnsealKraftPackageResponse({
+				barcode: "",
+				now: new Date("2026-12-31T20:30:00.000Z"),
+				timeZone: "Europe/Moscow",
+			});
+			assert.equal(unsealSamara.barcode, "BATCH-SHIFT-20270101");
+			assert.equal(unsealMskSameInstant.barcode, "BATCH-SHIFT-20261231");
+
+			const bactDefaults = getDefaultBactericidalEquipments(ORG_ID_MINE);
+			const tempDefaults = getDefaultTemperatureHumidityEquipments(ORG_ID_MINE);
+			const equipJson = JSON.stringify({ bactDefaults, tempDefaults });
+			for (const forbidden of ["Дезар", "Pozis", "Позис", "DZR-", "PZS-", "VIT2-", "SN-TM"]) {
+				assert.equal(equipJson.includes(forbidden), false, `Default equipment must not contain "${forbidden}"`);
+			}
+			for (const eqItem of bactDefaults) {
+				assert.equal(eqItem.serialNumber, "");
+				assert.equal(eqItem.totalOperatingHours, "0.00");
+			}
+			for (const eqItem of tempDefaults) {
+				assert.equal(eqItem.meterSerialNumber, null);
+			}
+		});
+
+		test("executeBatchShiftBactericidalAndClimateLogs rejects corrupted totalOperatingHours with RangeError instead of silent 0", async () => {
+			let selectCalls = 0;
+			const fakeTxObject: Record<string, unknown> = {
+				select: () => ({
+					from: () => ({
+						where: () => ({
+							orderBy: () => ({
+								for: async () => {
+									selectCalls += 1;
+									return [
+										{
+											id: "00000000-0000-4000-8000-000000000999",
+											totalOperatingHours: "corrupted-nan",
+										},
+									];
+								},
+							}),
+							then: (resolve: (v: unknown[]) => void) => resolve([]),
+						}),
+					}),
+				}),
+			};
+			const fakeTx = Object.assign(Object.create(null), fakeTxObject) as TenantDb;
+
+			await assert.rejects(
+				() =>
+					executeBatchShiftBactericidalAndClimateLogs(
+						fakeTx,
+						ORG_ID_MINE,
+						["2026-11-24"],
+						null,
+						"Europe/Moscow",
+					),
+				(err: unknown) => err instanceof RangeError && /Некорректная наработка/.test(err.message),
+			);
+			assert.equal(selectCalls, 1);
+		});
+
 		test("POST /api/registers/sanpin/shift-close generates shift waste records in single batch", async () => {
-			if (!databaseReady) return;
+			assert.ok(databaseReady, "PG18 database must be running for SanPiN shift-close tests");
 
 			const validUuid = "11111111-2222-4333-8444-555555555555";
 			const res = await injectWithAuth(app, "POST", "/api/registers/sanpin/shift-close", {
@@ -440,7 +537,7 @@ describe("SanPiN & Medical Waste Fixer Surgeon — Invariants & SSOT", () => {
 
 	describe("4. Multi-Tenant RLS Isolation (withTenantReadCtx & DEF-2)", () => {
 		test("isolates sterilization logs between organizations", async () => {
-			if (!databaseReady) return;
+			assert.ok(databaseReady, "PG18 database must be running for SanPiN RLS isolation tests");
 
 			const validUuid = "77777777-8888-4999-8000-111111111111";
 
@@ -489,10 +586,30 @@ describe("SanPiN & Medical Waste Fixer Surgeon — Invariants & SSOT", () => {
 				(log) => typeof log === "object" && log !== null && "cycleNumber" in log && log.cycleNumber === 42,
 			);
 			assert.ok(foundMine, "Mine clinic must see its own sterilization log");
+
+			// 4. Запись без operatorId не должна фабриковать «Медсестра ЦСО» в GET /api/sanpin/sterilization
+			await withFixtureTenant(ORG_ID_MINE, async (tx) => {
+				await tx.insert(sterilizationLogs).values({
+					organizationId: ORG_ID_MINE,
+					deviceName: "Автоклав тест без оператора",
+					autoclaveId: "АК-TEST-NULL",
+					cycleNumber: 777,
+					itemsDescription: "Лоток проверки пустого оператора",
+					operatorId: null,
+					status: "passed",
+					passedIndicator: true,
+				});
+			});
+			const afterNullRes = await injectWithAuth(app, "GET", "/api/sanpin/sterilization");
+			assert.equal(afterNullRes.status, 200);
+			const afterNullRows = (afterNullRes.json?.data || afterNullRes.json) as Array<Record<string, unknown>>;
+			const nullOpRow = afterNullRows.find((r) => r.cycleNumber === 777);
+			assert.ok(nullOpRow, "Inserted log with null operatorId must be returned");
+			assert.equal(nullOpRow.operatorName, "", "GET /api/sanpin/sterilization must return empty operatorName instead of fake Медсестра ЦСО");
 		});
 
 		test("GET /api/registers/sanpin rejects invalid calendar date (400) and reports honest allPassed", async () => {
-			if (!databaseReady) return;
+			assert.ok(databaseReady, "PG18 database must be running for SanPiN register tests");
 
 			const badDateRes = await injectWithAuth(
 				app,

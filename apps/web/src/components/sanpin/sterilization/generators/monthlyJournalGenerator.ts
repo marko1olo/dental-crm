@@ -24,12 +24,16 @@ export function generateMonthlySanpinJournal(
 		year,
 		month,
 		clinicInfo = DEFAULT_CLINIC_REQUISITES,
-		primaryOperatorFullName = "Медсестра ЦСО",
-		secondaryOperatorFullName = "Оператор стерилизационной",
+		primaryOperatorFullName = "",
+		secondaryOperatorFullName,
+		operatorPosition = "",
 		includeSaturdays = true,
 		includeSundays = false,
 		dailyPatientLoadLevel = "standard",
 	} = options;
+	const primaryOp = primaryOperatorFullName.trim();
+	const secondaryOp = (secondaryOperatorFullName ?? primaryOp).trim();
+	const normalizedPosition = operatorPosition.trim();
 
 	const monthFormattedRu = `${MONTH_NAMES_RU[month - 1] || "Месяц"} ${year} г.`;
 	const workingDates = computeWorkingDates(year, month, includeSaturdays, includeSundays);
@@ -46,13 +50,31 @@ export function generateMonthlySanpinJournal(
 		const dateStr = workingDates[dayIdx];
 		if (!dateStr) continue;
 		const isAltShift = dayIdx % 2 === 1;
-		const operator = isAltShift ? secondaryOperatorFullName : primaryOperatorFullName;
+		const operator = isAltShift ? secondaryOp : primaryOp;
 
-		const dayCycles = generateDayCycles(year, month, dayIdx, dateStr, operator, loadMultiplier, globalCycleCounter);
+		const dayCycles = generateDayCycles(
+			year,
+			month,
+			dayIdx,
+			dateStr,
+			operator,
+			loadMultiplier,
+			globalCycleCounter,
+			normalizedPosition,
+		);
 		allCycles.push(...dayCycles);
 		globalCycleCounter += dayCycles.length;
 
-		const { psoRecords, kraftPackages } = generateDayPsoAndKraft(year, month, dayIdx, dateStr, operator, loadMultiplier, globalPsoCounter);
+		const { psoRecords, kraftPackages } = generateDayPsoAndKraft(
+			year,
+			month,
+			dayIdx,
+			dateStr,
+			operator,
+			loadMultiplier,
+			globalPsoCounter,
+			normalizedPosition,
+		);
 		allPsoRecords.push(...psoRecords);
 		allKraftPackages.push(...kraftPackages);
 		globalPsoCounter += psoRecords.length;

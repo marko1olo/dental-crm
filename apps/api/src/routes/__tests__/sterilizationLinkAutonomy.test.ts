@@ -170,11 +170,17 @@ describe("Sterilization Tray Auto-Provision & Doctor Autonomy (Mandates 8e, 8n)"
 		assert.equal(res.status, "unsealed");
 		assert.equal(res.sanpinVerified, true);
 		assert.equal(res.unsealedAt, "2026-09-23T01:00:00.000Z");
-		assert.match(res.message, /Крафт-пакет успешно вскрыт/);
+		assert.match(res.message, /Крафт-пакет.*вскрыт/);
 
 		// Zero emoji in unseal message
 		const EMOJI_REGEX = /[\u{1F300}-\u{1F6FF}\u{1F900}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
 		assert.equal(EMOJI_REGEX.test(res.message), false);
+
+		const anonymousUnseal = buildUnsealKraftPackageResponse({
+			barcode: "KB-20260923-002",
+			now,
+		});
+		assert.equal(anonymousUnseal.operatorName, "");
 	});
 
 	it("supports shift batch unseal when barcode is omitted or empty (no micro-tracking mandate)", () => {

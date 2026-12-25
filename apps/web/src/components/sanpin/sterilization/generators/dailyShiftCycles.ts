@@ -1,7 +1,11 @@
 import { createDefaultChamberPoints, generateDigitalStampHash } from "../calculations.js";
 import { STATUTORY_STERILIZERS, type AutoclaveCycleRecord } from "../types.js";
 
-export function createDailyShiftCycles(dateStr: string, operatorName: string): AutoclaveCycleRecord[] {
+export function createDailyShiftCycles(
+	dateStr: string,
+	operatorName: string,
+	operatorPosition = "",
+): AutoclaveCycleRecord[] {
 	const melag = STATUTORY_STERILIZERS[0];
 	const euronda = STATUTORY_STERILIZERS[1];
 	if (!melag || !euronda) {
@@ -32,7 +36,7 @@ export function createDailyShiftCycles(dateStr: string, operatorName: string): A
 			cycleStatus: "passed",
 			failureReasons: [],
 			operatorFullName: operatorName,
-			operatorPosition: "Медсестра ЦСО",
+			operatorPosition,
 			electronicSignatureHash: generateDigitalStampHash({ date: dateStr, cycleNumber: 1, operatorFullName: operatorName }),
 			notes: "Утренний базовый цикл, тест Бови-Дика пройден перед сменой",
 			createdAt: `${dateStr}T08:35:00.000Z`,
@@ -60,7 +64,7 @@ export function createDailyShiftCycles(dateStr: string, operatorName: string): A
 			cycleStatus: "passed",
 			failureReasons: [],
 			operatorFullName: operatorName,
-			operatorPosition: "Медсестра ЦСО",
+			operatorPosition,
 			electronicSignatureHash: generateDigitalStampHash({ date: dateStr, cycleNumber: 2, operatorFullName: operatorName }),
 			notes: "Хирургический протокол, двойной барьерный шов термосварки",
 			createdAt: `${dateStr}T11:45:00.000Z`,
@@ -88,7 +92,7 @@ export function createDailyShiftCycles(dateStr: string, operatorName: string): A
 			cycleStatus: "passed",
 			failureReasons: [],
 			operatorFullName: operatorName,
-			operatorPosition: "Медсестра ЦСО",
+			operatorPosition,
 			electronicSignatureHash: generateDigitalStampHash({ date: dateStr, cycleNumber: 3, operatorFullName: operatorName }),
 			notes: "Вечерний деликатный цикл перед закрытием смены",
 			createdAt: `${dateStr}T15:20:00.000Z`,

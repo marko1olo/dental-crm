@@ -16,6 +16,8 @@ export interface DossierPrintMeta {
 	readonly chiefDoctorName?: string | undefined;
 	readonly headNurseName?: string | undefined;
 	readonly periodLabelRu?: string | undefined;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly referenceDate?: Date | string | number | undefined;
 }
 
 export interface RetroactiveValidationIssue {

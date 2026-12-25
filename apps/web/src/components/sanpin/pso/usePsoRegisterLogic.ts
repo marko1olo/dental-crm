@@ -25,7 +25,7 @@ const DEFAULT_PSO_DEMO_LOGS: PsoCleaningLog[] = [
 		isAzopyramNegative: true,
 		isPhenolphthaleinNegative: true,
 		detergentBrand: "Биолот 0.5% + Аламинол 1%",
-		operatorName: "Дежурная медсестра ЦСО",
+		operatorName: "",
 		notes: "Азопирамовая и фенолфталеиновая пробы отрицательны. Норма 100%.",
 	},
 	{
@@ -42,7 +42,7 @@ const DEFAULT_PSO_DEMO_LOGS: PsoCleaningLog[] = [
 		isAzopyramNegative: true,
 		isPhenolphthaleinNegative: true,
 		detergentBrand: "Биолот 0.5% + Аламинол 1%",
-		operatorName: "Дежурная медсестра ЦСО",
+		operatorName: "",
 		notes: "Проба на скрытую кровь отрицательна. Допущено к автоклавированию.",
 	},
 	{
@@ -59,7 +59,7 @@ const DEFAULT_PSO_DEMO_LOGS: PsoCleaningLog[] = [
 		isAzopyramNegative: true,
 		isPhenolphthaleinNegative: true,
 		detergentBrand: "Биолот 0.5% + Аламинол 1%",
-		operatorName: "Петрова Е. В. (ЦСО)",
+		operatorName: "",
 		notes: "Регламентная предстерилизационная очистка. Норма.",
 	},
 ];
@@ -76,7 +76,10 @@ export function usePsoRegisterLogic(
 	const [submitting, setSubmitting] = useState(false);
 	const [displayLimit] = useState(DEFAULT_DOM_PAGE_SIZE);
 
-	const nurseName = useMemo(() => appLogic?.activeDoctor?.fullName || appLogic?.activeDoctor?.name || "Медсестра ЦСО", [appLogic]);
+	const nurseName = useMemo(
+		() => (appLogic?.activeDoctor?.fullName || appLogic?.activeDoctor?.name || "").trim(),
+		[appLogic],
+	);
 
 	const fetchLogs = async () => {
 		try {
@@ -117,10 +120,11 @@ export function usePsoRegisterLogic(
 		inFlightRef.current = true;
 		try {
 			setSubmitting(true);
+			const stampNote = nurseName ? ` [ЭЦП: ${nurseName}]` : "";
 			const payload = {
 				batchItemCount: 50, testedSampleCount: 5, isAzopyramNegative: true, isPhenolphthaleinNegative: true,
 				detergentBrand: "Биолот 0.5% + Аламинол 1%",
-				notes: `Азопирамовая и фенолфталеиновая пробы — норма (скрытой крови и щелочи нет). Партия 50 шт. допущена к автоклавированию. [ЭЦП: ${nurseName}]`,
+				notes: `Азопирамовая и фенолфталеиновая пробы — норма (скрытой крови и щелочи нет). Партия 50 шт. допущена к автоклавированию.${stampNote}`,
 			};
 
 			await createPsoQuickNormApi(payload);

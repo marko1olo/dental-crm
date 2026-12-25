@@ -30,7 +30,7 @@ export const STATUTORY_CLINIC_CABINETS: readonly CabinetOption[] = [
 		nameRu: "Центральное стерилизационное отделение (ЦСО)",
 		shortName: "Стерилизационная (ЦСО)",
 		volumeM3: 35.0,
-		defaultDoctor: "Медсестра ЦСО",
+		defaultDoctor: "",
 	},
 ];
 

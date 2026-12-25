@@ -14,6 +14,7 @@ export function generateDayCycles(
 	operator: string,
 	loadMultiplier: number,
 	startCycleCounter: number,
+	operatorPosition = "",
 ): AutoclaveCycleRecord[] {
 	const primarySterilizer = STATUTORY_STERILIZERS[0];
 	const secondarySterilizer = STATUTORY_STERILIZERS[1];
@@ -53,7 +54,7 @@ export function generateDayCycles(
 			cycleStatus: "passed",
 			failureReasons: [],
 			operatorFullName: operator,
-			operatorPosition: "Медсестра ЦСО",
+			operatorPosition,
 			electronicSignatureHash: generateDigitalStampHash({ date: dateStr, cycleNumber: startCycleCounter, operatorFullName: operator }),
 			notes: "Утренний цикл, тест Бови-Дика пройден",
 			createdAt: `${dateStr}T08:30:00.000Z`,
@@ -81,7 +82,7 @@ export function generateDayCycles(
 			cycleStatus: "passed",
 			failureReasons: [],
 			operatorFullName: operator,
-			operatorPosition: "Медсестра ЦСО",
+			operatorPosition,
 			electronicSignatureHash: generateDigitalStampHash({ date: dateStr, cycleNumber: startCycleCounter + 1, operatorFullName: operator }),
 			notes: "Хирургический протокол, двойной барьерный шов",
 			createdAt: `${dateStr}T11:30:00.000Z`,
@@ -109,7 +110,7 @@ export function generateDayCycles(
 			cycleStatus: "passed",
 			failureReasons: [],
 			operatorFullName: operator,
-			operatorPosition: "Медсестра стерилизационной",
+			operatorPosition,
 			electronicSignatureHash: generateDigitalStampHash({ date: dateStr, cycleNumber: startCycleCounter + 2, operatorFullName: operator }),
 			notes: "Деликатный режим полимеров",
 			createdAt: `${dateStr}T15:15:00.000Z`,

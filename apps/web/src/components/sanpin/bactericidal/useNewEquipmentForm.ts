@@ -20,8 +20,8 @@ export function useNewEquipmentForm({
 }) {
 	const [newRoomName, setNewRoomName] = useState("Кабинет терапевтической стоматологии №1");
 	const [newRoomVolume, setNewRoomVolume] = useState<number>(45.0);
-	const [newDeviceBrand, setNewDeviceBrand] = useState("Дезар-4 (ОРУБн-3-3-«КРОНТ»)");
-	const [newSerialNumber, setNewSerialNumber] = useState("DZ-004812");
+	const [newDeviceBrand, setNewDeviceBrand] = useState("");
+	const [newSerialNumber, setNewSerialNumber] = useState("");
 	const [newDeviceType, setNewDeviceType] = useState<BactericidalDeviceType>("recirculator_closed");
 	const [newMaxHours, setNewMaxHours] = useState<number>(8000);
 	const [submitting, setSubmitting] = useState(false);
@@ -48,7 +48,7 @@ export function useNewEquipmentForm({
 				body: JSON.stringify(payload),
 			});
 			if (res.ok) {
-				showToast("Облучатель/рециркулятор успешно поставлен на учет", "success");
+				showToast("Облучатель поставлен на учёт", "success");
 				onSuccess();
 			} else {
 				let message = "Ошибка при регистрации прибора";

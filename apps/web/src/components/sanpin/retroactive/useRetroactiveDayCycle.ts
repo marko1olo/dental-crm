@@ -22,7 +22,10 @@ export function useRetroactiveDayCycle({
 		inFlightRef.current = true;
 		setIsLoggingDayCycle(true);
 		try {
-			const primarySterilizer = availableSterilizers[0]?.modelName || sterilizerModel || "Melag Vacuklav 23B+ (B-класс)";
+			const primarySterilizer =
+				availableSterilizers[0]?.modelName?.trim() ||
+				sterilizerModel.trim() ||
+				"Автоклав 1";
 			const payload = {
 				regime: "standard_134",
 				batchSize: 25,

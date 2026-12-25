@@ -22,8 +22,9 @@ export interface MonthlySanpinGenerationOptions {
 	readonly year: number; // e.g. 2026
 	readonly month: number; // 1-12
 	readonly clinicInfo?: ClinicRequisites;
-	readonly primaryOperatorFullName?: string;
-	readonly secondaryOperatorFullName?: string;
+	readonly primaryOperatorFullName?: string | undefined;
+	readonly secondaryOperatorFullName?: string | undefined;
+	readonly operatorPosition?: string | undefined;
 	readonly includeSaturdays?: boolean;
 	readonly includeSundays?: boolean;
 	readonly dailyPatientLoadLevel?: "standard" | "high" | "moderate";

@@ -31,16 +31,21 @@ import {
 	validateRetroactiveBatchSanpin,
 	validateRetroactiveDaySanpin,
 } from "../retroactiveSanpin/retroactiveSanpinValidator.js";
+import { generateDailyShiftSanpinLog } from "../sterilization/generators/dailyShiftGenerator.js";
+import { generateMonthlySanpinJournal } from "../sterilization/generators/monthlyJournalGenerator.js";
+import { STATUTORY_STERILIZERS } from "../sterilization/types/sterilizersData.js";
 
 describe("Retroactive SanPiN 3.3686-21 Engine (Decomposed Architecture)", () => {
 	describe("1. Statutory Presets and Disinfection Matching (Layer 1)", () => {
-		it("provides statutory clinical cabinets without hardcoded doctor names", () => {
+		it("provides statutory clinical cabinets without hardcoded doctor names or fake CSO nurse", () => {
 			assert.equal(STATUTORY_CLINIC_CABINETS.length, 4);
 			const cabinetNames = STATUTORY_CLINIC_CABINETS.map((c) => c.defaultDoctor);
 			assert.ok(cabinetNames.includes("Врач-стоматолог 1"));
 			assert.ok(cabinetNames.includes("Врач-стоматолог 2"));
 			assert.ok(cabinetNames.includes("Врач-стоматолог 3"));
-			assert.ok(cabinetNames.includes("Медсестра ЦСО"));
+			assert.equal(cabinetNames.includes("Медсестра ЦСО"), false);
+			const csoCabinet = STATUTORY_CLINIC_CABINETS.find((c) => c.id === "sterilization_room");
+			assert.equal(csoCabinet?.defaultDoctor, "");
 			// Absence of synthetic names
 			assert.equal(cabinetNames.some((n) => n.includes("Иванов")), false);
 			assert.equal(cabinetNames.some((n) => n.includes("Смирнов")), false);
@@ -200,6 +205,57 @@ describe("Retroactive SanPiN 3.3686-21 Engine (Decomposed Architecture)", () => 
 			assert.ok(html.includes("Журнал автоклавирования"));
 			assert.ok(html.includes("предстерилизационной очистки"));
 			assert.ok(html.includes("ООО «Стоматологическая клиника ДЕНТЕ»"));
+			assert.equal(html.includes("(Дезар)"), false, "Must not hardcode Dezar brand in dossier");
+
+			const emptyMetaHtml = generateRetroactiveDossierPrintHtml(days, {
+				clinicTimezone: "Europe/Moscow",
+				referenceDate: "2026-12-31T21:30:00Z",
+			});
+			assert.equal(emptyMetaHtml.includes("Стоматологическая клиника ДЕНТЕ"), false);
+			assert.equal(emptyMetaHtml.includes('<div class="cover-header">'), false);
+			assert.ok(emptyMetaHtml.includes("01.01.2027"), "Must format generated date in clinicTimezone (MSK rollover)");
+
+			const utcMetaHtml = generateRetroactiveDossierPrintHtml(days, {
+				clinicTimezone: "UTC",
+				referenceDate: "2026-12-31T21:30:00Z",
+			});
+			assert.ok(utcMetaHtml.includes("31.12.2026"), "Must respect UTC timezone without rollover");
+		});
+
+		it("sterilization daily/monthly generators emit zero fake actors, positions, or serial numbers", () => {
+			for (const sterilizer of STATUTORY_STERILIZERS) {
+				assert.equal(sterilizer.serialNumber, "", `Sterilizer ${sterilizer.id} must not hardcode a fake serial number`);
+			}
+
+			const dailyMsk = generateDailyShiftSanpinLog({
+				clinicTimezone: "Europe/Moscow",
+				referenceDate: "2026-12-31T21:30:00Z",
+			});
+			assert.equal(dailyMsk.date, "2027-01-01");
+			assert.equal(dailyMsk.operatorFullName, "");
+			assert.equal(dailyMsk.operatorPosition, "");
+			assert.equal(dailyMsk.summaryTextRu.includes("Медсестра ЦСО"), false);
+			assert.equal(dailyMsk.summaryTextRu.includes("Подпись:"), false);
+			for (const c of dailyMsk.cycles) {
+				assert.equal(c.operatorFullName, "");
+				assert.equal(c.operatorPosition, "");
+			}
+			for (const p of dailyMsk.psoRecords) {
+				assert.equal(p.operatorFullName, "");
+				assert.equal(p.operatorPosition, "");
+			}
+
+			const monthly = generateMonthlySanpinJournal({ year: 2026, month: 10 });
+			assert.ok(monthly.cycles.length > 0);
+			assert.ok(monthly.psoRecords.length > 0);
+			for (const c of monthly.cycles) {
+				assert.equal(c.operatorFullName, "");
+				assert.equal(c.operatorPosition, "");
+			}
+			for (const p of monthly.psoRecords) {
+				assert.equal(p.operatorFullName, "");
+				assert.equal(p.operatorPosition, "");
+			}
 		});
 
 		it("exports RFC 4180 CSV with UTF-8 BOM", () => {

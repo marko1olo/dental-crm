@@ -42,6 +42,7 @@ describe("SanPiN TimeZone Rollover (2026 -> 2027) & Zero Fake Clinic/Staff Regre
 		assert.ok(utcHtml.includes("Текущий период (2026 г.)"));
 		assert.ok(vvoHtml.includes("Текущий период (2027 г.)"));
 		assert.ok(mskEarlierHtml.includes("Текущий период (2026 г.)"));
+		assert.equal(mskHtml.includes("Стоматологическая клиника ДЕНТЕ"), false);
 	});
 
 	it("generateWasteSealNumber and generateWasteBarcode roll over accurately by clinicTimezone", () => {

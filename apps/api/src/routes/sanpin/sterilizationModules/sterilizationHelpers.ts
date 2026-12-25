@@ -104,7 +104,7 @@ export function buildUnsealKraftPackageResponse(
 	params: UnsealKraftPackageParams & { timeZone?: string | null | undefined },
 ): UnsealKraftPackageResponse {
 	const now = params.now ?? new Date();
-	const operator = params.operatorName || "Медсестра ЦСО";
+	const operator = (params.operatorName ?? "").trim();
 	const tz = resolveValidIanaTimeZone(params.timeZone);
 	const effectiveBarcode =
 		(params.barcode || "").trim() ||

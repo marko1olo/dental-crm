@@ -1,7 +1,11 @@
 import { generateDigitalStampHash } from "../calculations.js";
 import type { PsoTestRecord } from "../types.js";
 
-export function createDailyShiftPsoRecords(dateStr: string, operatorName: string): PsoTestRecord[] {
+export function createDailyShiftPsoRecords(
+	dateStr: string,
+	operatorName: string,
+	operatorPosition = "",
+): PsoTestRecord[] {
 	return [
 		{
 			id: `pso-${dateStr}-1`,
@@ -19,7 +23,7 @@ export function createDailyShiftPsoRecords(dateStr: string, operatorName: string
 			isBatchApproved: true,
 			rejectionReason: null,
 			operatorFullName: operatorName,
-			operatorPosition: "Медсестра ЦСО",
+			operatorPosition,
 			electronicSignatureHash: generateDigitalStampHash({ date: dateStr, cycleNumber: 101, operatorFullName: operatorName, secretSalt: "PSO" }),
 			notes: "Утренний контроль перед первым циклом. Азопирам и фенолфталеин отрицательные.",
 			createdAt: `${dateStr}T08:15:00.000Z`,
@@ -40,7 +44,7 @@ export function createDailyShiftPsoRecords(dateStr: string, operatorName: string
 			isBatchApproved: true,
 			rejectionReason: null,
 			operatorFullName: operatorName,
-			operatorPosition: "Медсестра ЦСО",
+			operatorPosition,
 			electronicSignatureHash: generateDigitalStampHash({ date: dateStr, cycleNumber: 102, operatorFullName: operatorName, secretSalt: "PSO" }),
 			notes: "Хирургическая серия, повышенная выборка 5 шт. Очистка 100% норма.",
 			createdAt: `${dateStr}T11:20:00.000Z`,
@@ -61,7 +65,7 @@ export function createDailyShiftPsoRecords(dateStr: string, operatorName: string
 			isBatchApproved: true,
 			rejectionReason: null,
 			operatorFullName: operatorName,
-			operatorPosition: "Медсестра ЦСО",
+			operatorPosition,
 			electronicSignatureHash: generateDigitalStampHash({ date: dateStr, cycleNumber: 103, operatorFullName: operatorName, secretSalt: "PSO" }),
 			notes: "Судан III отрицательный (масляные загрязнения смыты).",
 			createdAt: `${dateStr}T14:50:00.000Z`,
