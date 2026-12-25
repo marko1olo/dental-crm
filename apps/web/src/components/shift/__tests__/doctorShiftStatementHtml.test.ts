@@ -118,7 +118,73 @@ describe("renderDoctorShiftStatementHtml", () => {
 		);
 		assert.ok(html.includes("Оклад за смену + % от услуг"));
 		assert.ok(html.includes("Фиксированный оклад за выход:"));
+		assert.ok(html.includes("+3\u00a0000 ₽") || html.includes("+3 000 ₽"));
 		assert.equal(/<script\b/i.test(html), false);
+	});
+
+	it("does not fabricate default 3500 ₽ rent or 2500 ₽ base salary when omitted", () => {
+		const rentHtml = renderDoctorShiftStatementHtml(
+			baseParams({
+				compensationModel: "chair_rental",
+			}),
+		);
+		assert.ok(rentHtml.includes("Фиксированная аренда смены кресла:"));
+		assert.equal(rentHtml.includes("3\u00a0500"), false);
+		assert.equal(rentHtml.includes("3 500"), false);
+		assert.equal(rentHtml.includes("3500"), false);
+		assert.equal(rentHtml.includes("-0 ₽"), false);
+		assert.ok(rentHtml.includes("<span>0 ₽</span>"));
+
+		const salaryHtml = renderDoctorShiftStatementHtml(
+			baseParams({
+				compensationModel: "salary_plus_bonus",
+			}),
+		);
+		assert.ok(salaryHtml.includes("Фиксированный оклад за выход:"));
+		assert.equal(salaryHtml.includes("2\u00a0500"), false);
+		assert.equal(salaryHtml.includes("2 500"), false);
+		assert.equal(salaryHtml.includes("2500"), false);
+		assert.equal(salaryHtml.includes("+0 ₽"), false);
+		assert.ok(salaryHtml.includes("<span>0 ₽</span>"));
+	});
+
+	it("prints 'Ставка не задана' for null commissionPct and preserves explicit 0%", () => {
+		const unconfiguredHtml = renderDoctorShiftStatementHtml(
+			baseParams({
+				compensationModel: "piece_rate",
+				shiftStats: {
+					totalAppointments: 6,
+					completedCount: 5,
+					inProgressCount: 1,
+					totalRevenueRub: 45000,
+					doctorCommissionPct: null,
+					estimatedDoctorPayoutRub: 0,
+				},
+				commissionPct: null,
+				calculatedPayoutRub: 0,
+			}),
+		);
+		assert.ok(unconfiguredHtml.includes("Ставка не задана"));
+		assert.equal(unconfiguredHtml.includes("25%"), false);
+		assert.equal(unconfiguredHtml.includes("<strong>0%</strong>"), false);
+
+		const zeroHtml = renderDoctorShiftStatementHtml(
+			baseParams({
+				compensationModel: "piece_rate",
+				shiftStats: {
+					totalAppointments: 6,
+					completedCount: 5,
+					inProgressCount: 1,
+					totalRevenueRub: 45000,
+					doctorCommissionPct: 0,
+					estimatedDoctorPayoutRub: 0,
+				},
+				commissionPct: 0,
+				calculatedPayoutRub: 0,
+			}),
+		);
+		assert.ok(zeroHtml.includes("<strong>0%</strong>"));
+		assert.equal(zeroHtml.includes("Ставка не задана"), false);
 	});
 });
 

@@ -96,7 +96,7 @@ export const DoctorShiftCashSection: React.FC<DoctorShiftCashSectionProps> = ({
 			cardRub,
 			sbpRub,
 			depositRub,
-			doctorCommissionPct: doctorCommissionPct ?? 0,
+			doctorCommissionPct: doctorCommissionPct,
 			estimatedDoctorPayoutRub,
 		});
 	};

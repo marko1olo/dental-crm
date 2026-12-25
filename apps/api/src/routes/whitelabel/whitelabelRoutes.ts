@@ -15,6 +15,7 @@ import {
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
 import { withTenantReadCtx } from "../../db/rls.js";
+import { isTrustProxyEnabled } from "../../lib/trustProxy.js";
 import { clinicMobileApps, organizations } from "../../db/schema/index.js";
 import { safeLogError } from "../../observability/index.js";
 import { resolvePublicRouteIndex } from "../../security/publicRouteIndex.js";
@@ -172,7 +173,7 @@ function resolveRequestOrigin(request: FastifyRequest): string {
 			.map((item) => item.trim().toLowerCase())
 			.filter(Boolean),
 	);
-	const trustProxy = process.env.DENTE_TRUST_PROXY === "true";
+	const trustProxy = isTrustProxyEnabled(process.env, request.log);
 	const rawProto =
 		trustProxy && typeof request.headers["x-forwarded-proto"] === "string"
 			? request.headers["x-forwarded-proto"].split(",")[0]?.trim()

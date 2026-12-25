@@ -230,4 +230,62 @@ describe("printEncashmentStatement (opener-nullified safe printing)", () => {
 			.filter((entry) => entry.level === "WARN" && entry.module === "shiftPrintStatements");
 		assert.ok(warnings.length >= 8, `Expected >=8 warning logs, got ${warnings.length}`);
 	});
+
+	it("renders 'Ставка не задана' for null commissionPct and preserves explicit 0%", () => {
+		let nullHtml = "";
+		withMockWindow(
+			{
+				open: () => ({
+					closed: false,
+					opener: null,
+					document: {
+						readyState: "complete",
+						open() {},
+						write(html: string) {
+							nullHtml = html;
+						},
+						close() {},
+					},
+					focus() {},
+					print() {},
+				}),
+				print: () => {},
+			},
+			() => {
+				printEncashmentStatement(
+					baseOptions({ doctorCommissionPct: null, estimatedDoctorPayoutRub: 0 }),
+				);
+			},
+		);
+		assert.ok(nullHtml.includes("Ставка не задана"));
+		assert.equal(nullHtml.includes("<span>0%</span>"), false);
+
+		let zeroHtml = "";
+		withMockWindow(
+			{
+				open: () => ({
+					closed: false,
+					opener: null,
+					document: {
+						readyState: "complete",
+						open() {},
+						write(html: string) {
+							zeroHtml = html;
+						},
+						close() {},
+					},
+					focus() {},
+					print() {},
+				}),
+				print: () => {},
+			},
+			() => {
+				printEncashmentStatement(
+					baseOptions({ doctorCommissionPct: 0, estimatedDoctorPayoutRub: 0 }),
+				);
+			},
+		);
+		assert.ok(zeroHtml.includes("<span>0%</span>"));
+		assert.equal(zeroHtml.includes("Ставка не задана"), false);
+	});
 });

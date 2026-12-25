@@ -9,6 +9,7 @@ import {
 	generateUuidV7,
 	type Kopecks,
 } from "@dental/shared";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { StaffActionAuditService } from "../../../services/audit/staffActionAuditService";
 import { showToast } from "../../GlobalToast";
@@ -36,6 +37,8 @@ export interface UseDoctorShiftCloseModalLogicParams {
 		fiscalDocNumber: string;
 		compensationModel: DoctorShiftCompensationModel;
 		calculatedPayoutRub: number;
+		commissionPct: number | null;
+		commissionRateConfigured: boolean;
 	}) => void;
 }
 
@@ -44,10 +47,17 @@ export interface DoctorShiftPayoutCalculationInput {
 	readonly totalRevenueRub: number;
 	readonly doctorCommissionPct: number | null;
 	readonly estimatedDoctorPayoutRub: number;
-	readonly commissionPct: number;
+	readonly commissionPct: number | null;
 	readonly labDeductionsRub: number;
 	readonly fixedRentRub: number;
 	readonly baseSalaryRub: number;
+}
+
+function resolveConfiguredCommissionPct(raw: number | null | undefined): number | null {
+	if (typeof raw !== "number" || !Number.isFinite(raw) || raw < 0 || raw > 100) {
+		return null;
+	}
+	return raw;
 }
 
 /** Exact integer-kopeck shift payout calculation without intermediate ruble rounding or float subtraction. */
@@ -60,17 +70,28 @@ export function calculateDoctorShiftPayoutKopecks(input: DoctorShiftPayoutCalcul
 		return toExactKopecks(Math.max(0, kopecksSub(afterLabKop, fixedRentKop)));
 	}
 	const netBaseKop = toExactKopecks(Math.max(0, kopecksSub(revenueKop, labDeductionsKop)));
+	const effectiveCommissionPct = resolveConfiguredCommissionPct(input.commissionPct);
 	if (input.compensationModel === "salary_plus_bonus") {
 		const baseSalaryKop = rublesToKopecks(input.baseSalaryRub);
+		if (effectiveCommissionPct === null || effectiveCommissionPct === 0) {
+			return baseSalaryKop;
+		}
 		const commissionKop = toExactKopecks(
-			calculatePercentDiscountKopecks(netBaseKop, input.commissionPct),
+			calculatePercentDiscountKopecks(netBaseKop, effectiveCommissionPct),
 		);
 		return sumKopecks([baseSalaryKop, commissionKop]);
 	}
-	if (labDeductionsKop === 0 && input.commissionPct === input.doctorCommissionPct) {
+	if (effectiveCommissionPct === null || effectiveCommissionPct === 0) {
+		return toExactKopecks(0);
+	}
+	if (
+		labDeductionsKop === 0 &&
+		input.doctorCommissionPct !== null &&
+		effectiveCommissionPct === input.doctorCommissionPct
+	) {
 		return rublesToKopecks(input.estimatedDoctorPayoutRub);
 	}
-	return toExactKopecks(calculatePercentDiscountKopecks(netBaseKop, input.commissionPct));
+	return toExactKopecks(calculatePercentDiscountKopecks(netBaseKop, effectiveCommissionPct));
 }
 
 export function useDoctorShiftCloseModalLogic(params: UseDoctorShiftCloseModalLogicParams) {
@@ -102,17 +123,22 @@ export function useDoctorShiftCloseModalLogic(params: UseDoctorShiftCloseModalLo
 	const [printZReport, setPrintZReport] = useState<boolean>(true);
 	const [printShiftSummary, setPrintShiftSummary] = useState<boolean>(true);
 	const [compensationModel, setCompensationModel] = useState<DoctorShiftCompensationModel>("piece_rate");
-	const [commissionPct, setCommissionPct] = useState<number>(shiftStats.doctorCommissionPct || 25);
+	const [commissionPct, setCommissionPct] = useState<number | null>(() =>
+		resolveConfiguredCommissionPct(shiftStats.doctorCommissionPct),
+	);
+	const commissionRateConfigured = commissionPct !== null;
 	const [labDeductionsRub, setLabDeductionsRub] = useState<number>(0);
-	const [fixedRentRub, setFixedRentRub] = useState<number>(3500);
-	const [baseSalaryRub, setBaseSalaryRub] = useState<number>(2500);
+	const [fixedRentRub, setFixedRentRub] = useState<number>(0);
+	const [baseSalaryRub, setBaseSalaryRub] = useState<number>(0);
 	const [isEncashmentDone, setIsEncashmentDone] = useState<boolean>(false);
 
 	useEffect(() => {
 		setCountedCashRub(cashRub);
 	}, [cashRub]);
 
-	const cashDifferenceRub = countedCashRub - cashRub;
+	const cashDifferenceRub = kopecksToRubles(
+		kopecksSub(rublesToKopecks(countedCashRub), rublesToKopecks(cashRub)),
+	);
 	const isCashBalanced = rublesToKopecks(countedCashRub) === rublesToKopecks(cashRub);
 	const fiscalDocNumber = "Без фискализации (ККТ не подключена)";
 
@@ -141,6 +167,7 @@ export function useDoctorShiftCloseModalLogic(params: UseDoctorShiftCloseModalLo
 			cashRub, cardRub, sbpRub, depositRub, effectiveTotalCashRub, emrSigned,
 			countedCashRub, cashDifferenceRub, isCashBalanced, cashboxName, fiscalDocNumber,
 			compensationModel, calculatedPayoutRub, labDeductionsRub, fixedRentRub, baseSalaryRub,
+			commissionPct,
 		});
 	};
 
@@ -194,7 +221,10 @@ export function useDoctorShiftCloseModalLogic(params: UseDoctorShiftCloseModalLo
 			} else {
 				showToast("Сводка смены зафиксирована", "info");
 			}
-		} catch {
+		} catch (err: unknown) {
+			clientLogger.warn("[useDoctorShiftCloseModalLogic] Failed to send Telegram shift summary", err, {
+				module: "useDoctorShiftCloseModalLogic",
+			});
 			showToast("Не удалось отправить сводку в Telegram", "error");
 		} finally {
 			setIsSendingTelegram(false);
@@ -209,14 +239,22 @@ export function useDoctorShiftCloseModalLogic(params: UseDoctorShiftCloseModalLo
 			totalRevenueKopecks: rublesToKopecks(effectiveTotalCashRub),
 			closingCashKopecks: rublesToKopecks(countedCashRub),
 		});
-		onConfirmClose({ countedCashRub, printZReport, fiscalDocNumber, compensationModel, calculatedPayoutRub });
+		onConfirmClose({
+			countedCashRub,
+			printZReport,
+			fiscalDocNumber,
+			compensationModel,
+			calculatedPayoutRub,
+			commissionPct,
+			commissionRateConfigured,
+		});
 	};
 
 	return {
 		todayLabel, cashRub, cardRub, sbpRub, depositRub, effectiveTotalCashRub,
 		emrSigned, emrPending, countedCashRub, setCountedCashRub, printZReport,
 		setPrintZReport, printShiftSummary, setPrintShiftSummary, compensationModel,
-		setCompensationModel, commissionPct, setCommissionPct, labDeductionsRub,
+		setCompensationModel, commissionPct, setCommissionPct, commissionRateConfigured, labDeductionsRub,
 		setLabDeductionsRub, fixedRentRub, setFixedRentRub, baseSalaryRub,
 		setBaseSalaryRub, calculatedPayoutKopecks, calculatedPayoutRub, handlePrint, handleConfirm,
 		handleExecuteEncashment, isEncashmentDone, handleSendTelegramSummary,

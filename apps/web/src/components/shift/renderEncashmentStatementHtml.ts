@@ -9,7 +9,7 @@ export interface PrintEncashmentOptions {
 	cardRub: number;
 	sbpRub: number;
 	depositRub: number;
-	doctorCommissionPct: number;
+	doctorCommissionPct: number | null;
 	estimatedDoctorPayoutRub: number;
 }
 
@@ -19,6 +19,10 @@ export function renderEncashmentStatementHtml(options: PrintEncashmentOptions): 
 		cashRub, cardRub, sbpRub, depositRub, doctorCommissionPct, estimatedDoctorPayoutRub,
 	} = options;
 
+	const commissionDisplay =
+		typeof doctorCommissionPct === "number" && Number.isFinite(doctorCommissionPct)
+			? `${escapeHtml(doctorCommissionPct)}%`
+			: "Ставка не задана";
 	const todayStr = new Date().toLocaleDateString("ru-RU", { day: "2-digit", month: "long", year: "numeric" });
 
 	return `<!DOCTYPE html>
@@ -67,7 +71,7 @@ export function renderEncashmentStatementHtml(options: PrintEncashmentOptions): 
 	</table>
 	<div class="total-box">
 		<div class="total-row"><span>Итого выручка за смену:</span><span>${escapeHtml(effectiveTotalRub.toLocaleString("ru-RU"))} ₽</span></div>
-		<div class="total-row"><span>Процент вознаграждения врача:</span><span>${escapeHtml(doctorCommissionPct)}%</span></div>
+		<div class="total-row"><span>Процент вознаграждения врача:</span><span>${commissionDisplay}</span></div>
 		<div class="total-row strong"><span>Расчётное вознаграждение к начислению:</span><span>${escapeHtml(estimatedDoctorPayoutRub.toLocaleString("ru-RU"))} ₽</span></div>
 		<div class="total-row strong" style="color: #0369a1; border-top: 1px dashed #0284c7; margin-top: 6px;">
 			<span>Передано в сейф клиники (инкассировано):</span>

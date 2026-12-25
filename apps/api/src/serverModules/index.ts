@@ -13,6 +13,7 @@ import {
 	getHddFastifyLoggerConfig,
 	stopHddLogger,
 } from "../lib/hddPerformanceConfig.js";
+import { isTrustProxyEnabled } from "../lib/trustProxy.js";
 import { stopModelManifestAutoSync } from "../ai/modelManifestSyncService.js";
 import { stopMigrationWorker } from "../migration/worker.js";
 import { stopPinRateLimiterCleanup } from "../routes/auth/loginModules/loginRateLimiter.js";
@@ -147,7 +148,7 @@ export async function createDenteApiApp(
 		// Без trustProxy rate-limit видит один и тот же адрес контейнера у всех
 		// клиентов. Включается явно, чтобы напрямую доступный API не доверял
 		// подделанному заголовку.
-		trustProxy: process.env.TRUST_PROXY === "1",
+		trustProxy: isTrustProxyEnabled(process.env, apiLogger),
 		// Защита V8 Heap от OOM: глобальный лимит JSON/raw тела 2 MiB; тяжёлые маршруты (DICOM/импорт/сканы) задают свой route-level bodyLimit.
 		bodyLimit: Number(process.env.API_BODY_LIMIT_BYTES ?? 2 * 1024 * 1024),
 		// Дефолт Fastify = 100 символов; подписанные HMAC-токены (например, гостевой портал ЗТЛ = 236+ симв.)

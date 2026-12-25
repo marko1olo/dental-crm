@@ -31,6 +31,11 @@ import {
 } from "../components/emergency/emergencyRescueEngine";
 import { EmergencyRescueModal } from "../components/emergency/EmergencyRescueModal";
 
+function hasDisabledHtmlAttribute(tag: string): boolean {
+	const attrsWithoutClass = tag.replace(/\bclass="[^"]*"/gi, "");
+	return /\sdisabled(?:=(?:"[^"]*"|'[^']*'|[^\s>]+))?(?=[\s/>])/i.test(attrsWithoutClass);
+}
+
 describe("Red Team: Patient Allergy Guard & Medical Safety Inquisitor Suite", () => {
 	describe("1. Patient Card Critical Allergies & Somatic Risk Parsing", () => {
 		it("detects Lidocaine, Novocaine, Articaine, Penicillins, and Latex from free text notes", () => {
@@ -180,8 +185,9 @@ describe("Red Team: Patient Allergy Guard & Medical Safety Inquisitor Suite", ()
 			);
 			const applyBtn = html.match(/<button[^>]*data-testid="btn-apply-anesthesia-to-card"[^>]*>/);
 			assert.ok(applyBtn, "Apply anesthesia CTA must be rendered");
-			assert.ok(
-				!applyBtn[0].includes("disabled"),
+			assert.equal(
+				hasDisabledHtmlAttribute(applyBtn[0]),
+				false,
 				"Apply CTA must NEVER be disabled because of allergy (Mandate 8e: Doctor Autonomy)",
 			);
 		});
@@ -209,7 +215,7 @@ describe("Red Team: Patient Allergy Guard & Medical Safety Inquisitor Suite", ()
 			]) {
 				const btn = html.match(new RegExp(`<button[^>]*data-testid="${presetId}"[^>]*>`));
 				assert.ok(btn, `Preset ${presetId} must be rendered`);
-				assert.ok(!btn[0].includes("disabled"), `Preset ${presetId} must stay clickable`);
+				assert.equal(hasDisabledHtmlAttribute(btn[0]), false, `Preset ${presetId} must stay clickable`);
 			}
 		});
 
@@ -279,7 +285,14 @@ describe("Red Team: Patient Allergy Guard & Medical Safety Inquisitor Suite", ()
 			assert.ok(html.includes("Анафилактический шок"), "Must display Anaphylactic Shock title");
 			assert.ok(html.includes("103 / 112"), "Must display emergency dispatch call instructions");
 			assert.ok(html.includes("Адреналин"), "Must display Adrenaline 0.1% dosing instructions");
-			assert.ok(!html.includes("disabled"), "No disabled buttons allowed in emergency modal");
+			const interactiveTags = html.match(/<(?:button|input|select|textarea)\b[^>]*>/gi) ?? [];
+			assert.ok(interactiveTags.length > 0, "EmergencyRescueModal must render interactive controls");
+			const disabledControls = interactiveTags.filter(hasDisabledHtmlAttribute);
+			assert.equal(
+				disabledControls.length,
+				0,
+				`No disabled controls allowed in emergency modal, found: ${disabledControls.join(", ")}`,
+			);
 		});
 	});
 

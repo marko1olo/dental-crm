@@ -10,8 +10,9 @@ export interface DoctorShiftCloseCompensationModelProps {
 	readonly shiftStats: DoctorShiftStats;
 	readonly compensationModel: CompensationModelType;
 	readonly onSetCompensationModel: (model: CompensationModelType) => void;
-	readonly commissionPct: number;
-	readonly onSetCommissionPct: (pct: number) => void;
+	readonly commissionPct: number | null;
+	readonly onSetCommissionPct: (pct: number | null) => void;
+	readonly commissionRateConfigured?: boolean | undefined;
 	readonly labDeductionsRub: number;
 	readonly onSetLabDeductionsRub: (rub: number) => void;
 	readonly fixedRentRub: number;
@@ -27,6 +28,7 @@ export const DoctorShiftCloseCompensationModel: React.FC<DoctorShiftCloseCompens
 	onSetCompensationModel,
 	commissionPct,
 	onSetCommissionPct,
+	commissionRateConfigured,
 	labDeductionsRub,
 	onSetLabDeductionsRub,
 	fixedRentRub,
@@ -37,6 +39,7 @@ export const DoctorShiftCloseCompensationModel: React.FC<DoctorShiftCloseCompens
 }) => {
 	const revenueRub = shiftStats.totalRevenueRub;
 	const netBaseAfterLab = Math.max(0, revenueRub - labDeductionsRub);
+	const isRateConfigured = commissionRateConfigured ?? commissionPct !== null;
 
 	return (
 		<div className="border border-[var(--line)] rounded-xl p-3.5 sm:p-4 bg-[var(--paper-soft)] space-y-3">
@@ -90,17 +93,23 @@ export const DoctorShiftCloseCompensationModel: React.FC<DoctorShiftCloseCompens
 						{compensationModel === "chair_rental"
 							? "Аренда кресла (Соло)"
 							: compensationModel === "salary_plus_bonus"
-								? `Оклад ${money(baseSalaryRub)} + ${commissionPct}%`
-								: `Ставка ${commissionPct}%`}
+								? isRateConfigured
+									? `Оклад ${money(baseSalaryRub)} + ${commissionPct}%`
+									: `Оклад ${money(baseSalaryRub)} · ставка не задана`
+								: isRateConfigured
+									? `Ставка ${commissionPct}%`
+									: "Ставка не задана"}
 					</span>
 				</div>
 				<div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
 					<span className="text-xs text-[var(--muted,#64748b)]">
 						{compensationModel === "chair_rental"
 							? `Чистая выручка ${money(revenueRub)} - аренда ${money(fixedRentRub)} - ЗТЛ ${money(labDeductionsRub)}`
-							: labDeductionsRub > 0
-								? `Сдельная база за вычетом ЗТЛ: ${money(netBaseAfterLab)}`
-								: "Чистая сдельная база (без ЗТЛ и материалов)"}
+							: !isRateConfigured && compensationModel === "piece_rate"
+								? "Укажите ставку врача, чтобы рассчитать начисление"
+								: labDeductionsRub > 0
+									? `Сдельная база за вычетом ЗТЛ: ${money(netBaseAfterLab)}`
+									: "Чистая сдельная база (без ЗТЛ и материалов)"}
 					</span>
 					<span className="text-xl sm:text-2xl font-extrabold text-[var(--ink,#0f172a)]" data-testid="shift-close-calculated-payout">
 						{money(calculatedPayoutRub)}

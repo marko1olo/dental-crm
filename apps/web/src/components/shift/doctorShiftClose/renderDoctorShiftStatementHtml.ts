@@ -25,8 +25,9 @@ export interface DoctorShiftStatementHtmlParams {
 	compensationModel: DoctorShiftCompensationModel;
 	calculatedPayoutRub: number;
 	labDeductionsRub: number;
-	fixedRentRub?: number;
-	baseSalaryRub?: number;
+	fixedRentRub?: number | undefined;
+	baseSalaryRub?: number | undefined;
+	commissionPct?: number | null | undefined;
 }
 
 export function renderDoctorShiftStatementHtml(params: DoctorShiftStatementHtmlParams): string {
@@ -35,8 +36,15 @@ export function renderDoctorShiftStatementHtml(params: DoctorShiftStatementHtmlP
 		cashRub, cardRub, sbpRub, depositRub, effectiveTotalCashRub, emrSigned,
 		countedCashRub, cashDifferenceRub, isCashBalanced, cashboxName, fiscalDocNumber,
 		fiscalDocumentNumber, fiscalSign, fiscalDriveNumber,
-		compensationModel, calculatedPayoutRub, labDeductionsRub, fixedRentRub = 3500, baseSalaryRub = 2500,
+		compensationModel, calculatedPayoutRub, labDeductionsRub, fixedRentRub = 0, baseSalaryRub = 0,
+		commissionPct,
 	} = params;
+	const effectiveCommissionPct =
+		commissionPct === undefined ? shiftStats.doctorCommissionPct : commissionPct;
+	const commissionLabel =
+		typeof effectiveCommissionPct === "number" && Number.isFinite(effectiveCommissionPct)
+			? `${escapeHtml(effectiveCommissionPct)}%`
+			: "Ставка не задана";
 
 	const safeDoctorFullName = escapeHtml(doctorFullName);
 	const safeDoctorSpecialtyRu = escapeHtml(doctorSpecialtyRu);
@@ -108,10 +116,11 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 <h3>4. Расчёт заработка врача за смену</h3>
 <div class="total-box">
 <div class="total-row"><span>Модель расчёта:</span><strong>${escapeHtml(modelLabel)}</strong></div>
+${compensationModel !== "chair_rental" ? `<div class="total-row"><span>Ставка врача:</span><strong>${commissionLabel}</strong></div>` : ""}
 <div class="total-row"><span>Общая выручка от услуг за смену:</span><strong>${escapeHtml(shiftStats.totalRevenueRub.toLocaleString("ru-RU"))} ₽</strong></div>
 ${labDeductionsRub > 0 ? `<div class="total-row"><span>Вычет зуботехнической лаборатории (ЗТЛ):</span><span>-${escapeHtml(labDeductionsRub.toLocaleString("ru-RU"))} ₽</span></div>` : ""}
-${compensationModel === "chair_rental" ? `<div class="total-row"><span>Фиксированная аренда смены кресла:</span><span>-${escapeHtml(fixedRentRub.toLocaleString("ru-RU"))} ₽</span></div>` : ""}
-${compensationModel === "salary_plus_bonus" ? `<div class="total-row"><span>Фиксированный оклад за выход:</span><span>+${escapeHtml(baseSalaryRub.toLocaleString("ru-RU"))} ₽</span></div>` : ""}
+${compensationModel === "chair_rental" ? `<div class="total-row"><span>Фиксированная аренда смены кресла:</span><span>${fixedRentRub > 0 ? `-${escapeHtml(fixedRentRub.toLocaleString("ru-RU"))} ₽` : "0 ₽"}</span></div>` : ""}
+${compensationModel === "salary_plus_bonus" ? `<div class="total-row"><span>Фиксированный оклад за выход:</span><span>${baseSalaryRub > 0 ? `+${escapeHtml(baseSalaryRub.toLocaleString("ru-RU"))} ₽` : "0 ₽"}</span></div>` : ""}
 <div class="total-row highlight"><span>ИТОГОВЫЙ ЗАРАБОТОК ВРАЧА ЗА СМЕНУ:</span><span>${escapeHtml(calculatedPayoutRub.toLocaleString("ru-RU"))} ₽</span></div>
 </div>
 <div class="signatures"><div><div>Смену сдал (врач):</div><div class="signature-line"></div></div><div><div>Смену принял (администратор / кассир):</div><div class="signature-line"></div></div></div>

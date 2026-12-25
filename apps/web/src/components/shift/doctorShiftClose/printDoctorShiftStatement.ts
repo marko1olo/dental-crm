@@ -24,8 +24,9 @@ export interface PrintDoctorShiftStatementParams {
 	compensationModel: DoctorShiftCompensationModel;
 	calculatedPayoutRub: number;
 	labDeductionsRub: number;
-	fixedRentRub?: number;
-	baseSalaryRub?: number;
+	fixedRentRub?: number | undefined;
+	baseSalaryRub?: number | undefined;
+	commissionPct?: number | null | undefined;
 }
 
 export function printDoctorShiftStatement(params: PrintDoctorShiftStatementParams): void {

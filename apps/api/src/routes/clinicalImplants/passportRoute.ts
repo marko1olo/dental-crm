@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { defineTenantQuery } from "../../core/routeFactories.js";
+import { isTrustProxyEnabled } from "../../lib/trustProxy.js";
 import {
 	implantIsqMeasurements,
 	organizations,
@@ -60,7 +61,7 @@ function resolveSafePublicOrigin(request: FastifyRequest, orgWebsite?: string | 
 		}
 	}
 
-	const trustProxy = process.env.TRUST_PROXY === "1" || process.env.TRUST_PROXY === "true";
+	const trustProxy = isTrustProxyEnabled(process.env, request.log);
 	const rawProto = trustProxy
 		? readHeaderFirstValue(request.headers["x-forwarded-proto"])
 		: request.protocol;
