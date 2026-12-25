@@ -83,7 +83,10 @@ describe("DentalLabReadyInClinicModal — Связка ЗТЛ с расписа�
 			patientName: "Пациент Без Номера",
 		};
 		const smsEmpty = generateReadyInClinicSmsTemplate(orderEmptyTeeth);
-		assert.ok(smsEmpty.includes("зуб 16"), "Fallback зуб 16 применен");
+		assert.equal(smsEmpty.includes("16"), false, "Фантомный зуб 16 не должен подставляться при пустом toothFdi");
+		assert.equal(smsEmpty.includes("зуб "), false, "Пустой toothFdi не должен оставлять висячий ярлык 'зуб'");
+		assert.ok(smsEmpty.includes("(ортопедическая конструкция)"), "При пустом toothFdi материал рендерится без лишней запятой");
+		assert.equal(smsEmpty.includes("  "), false, "В SMS не должно быть двойных пробелов");
 	});
 
 	it("4. Модальный компонент рендерится с карточкой пациента и разблокированными кнопками", async () => {

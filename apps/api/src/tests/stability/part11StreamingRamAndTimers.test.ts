@@ -5,7 +5,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { describe, it } from "node:test";
 import zlib from "node:zlib";
-import { decompressGzipSync } from "@dental/shared";
+import { decompressGzipSync } from "@dental/shared/radiology/nativeVolumeImportEngine";
 import type { FastifyRequest } from "fastify";
 import { readZipEntriesAsync } from "../../ingestion/docExtractor/zipReader.js";
 import { BoundedStringSet, BoundedTtlMap } from "../../lib/boundedTtlMap.js";

@@ -60,6 +60,8 @@ import {
 export const DEFAULT_PATIENTS_LIST_LIMIT = 200;
 export const DEFAULT_PATIENTS_SEARCH_LIMIT = 50;
 export const MAX_PATIENTS_LIST_LIMIT = 500;
+const PATIENTS_LIST_READ_ERROR_MESSAGE =
+	"Сервер клиники не смог прочитать список пациентов. Не считайте, что картотека пуста — повторите через минуту, а если повторится, сообщите администратору.";
 
 function readQueryField(query: unknown, key: string): unknown {
 	if (typeof query !== "object" || query === null) return undefined;
@@ -121,6 +123,15 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 		path: "/api/patients",
 		permission: "patients.read",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
+		onHandlerError: (err, reply, request) => {
+			if (reply.sent) return false;
+			request.log.error({ err }, "[Patients] Error opening read tx for patient list");
+			reply.code(500).send({
+				error: "DatabaseError",
+				message: PATIENTS_LIST_READ_ERROR_MESSAGE,
+			});
+			return true;
+		},
 		handler: async ({ principal, organizationId: orgId, tx, req, reply, afterRead }) => {
 		const rawSearch = readQueryField(req.query, "search");
 		const rawQ = readQueryField(req.query, "q");
@@ -354,8 +365,7 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 			req.log.error({ err: e }, "[Patients] Error fetching from DB");
 			return reply.code(500).send({
 				error: "DatabaseError",
-				message:
-					"Сервер клиники не смог прочитать список пациентов. Не считайте, что картотека пуста — повторите через минуту, а если повторится, сообщите администратору.",
+				message: PATIENTS_LIST_READ_ERROR_MESSAGE,
 			});
 		}
 		},

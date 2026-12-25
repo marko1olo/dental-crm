@@ -2,7 +2,8 @@ import React from "react";
 import { renderToString } from "react-dom/server";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { DentalLabStudioModal } from "../DentalLabStudioModal";
+import { DentalLabStudioModal, CANONICAL_LAB_MATERIALS, addWorkingDaysRu, calcNetRevenueKopecks } from "../DentalLabStudioModal";
+import { DentalLabCreateOrderSection } from "../DentalLabCreateOrderSection";
 import { DentalLabFinancialGate } from "../DentalLabFinancialGate";
 import { checkDentalLabFinancialGate } from "../dentalLabFinancialGateEngine";
 import { VisitHeaderQuickTools } from "../../visit/view/visitHeaderModules/VisitHeaderQuickTools";
@@ -44,14 +45,54 @@ describe("RED TEAM INQUISITOR — Dental Lab & ZTL Orders Consolidation & Mandat
 		);
 
 		assert.ok(html.includes("dental-lab-studio-modal-root"), "Модалка рендерится с каноническим data-testid");
-		assert.ok(html.includes("Оттенок VITA"), "Содержит шкалу VITA");
-		assert.ok(html.includes("Зубы FDI"), "Содержит выбор зубов FDI");
-		assert.ok(html.includes("Себестоимость ЗТЛ") || html.includes("Себестоимость лаборатории"), "Содержит финансовый блок");
+		assert.ok(html.includes('data-testid="quick-shades-row"'), "Содержит строку экспресс-оттенков VITA");
+		assert.ok(html.includes('data-testid="shade-chip-A2"') && html.includes('data-testid="toggle-full-shade-palette-btn"'), "Содержит чипы оттенков и раскрытие полной шкалы VITA");
+		assert.ok(html.includes('data-testid="lab-teeth-summary-chip"') && html.includes(">16<"), "Содержит выбор зубов FDI с переданным зубом 16");
+		assert.ok(html.includes('data-testid="toggle-lab-order-extras-btn"') && html.includes("₽"), "Содержит сводку стоимости в спойлере дополнительных параметров");
 		assert.ok(
 			html.includes("Создать заказ-наряд") ||
 				html.includes("Отправить заказ в лабораторию"),
 			"Содержит основную кнопку отправки",
 		);
+		const expandedHtml = renderToString(
+			<DentalLabCreateOrderSection
+				activeMainTab="new_order"
+				patientInput="Иванов Сергей Павлович"
+				setPatientInput={() => {}}
+				availablePatients={[]}
+				selectedTeeth={[16]}
+				setSelectedTeeth={() => {}}
+				toggleTooth={() => {}}
+				selectedMaterialId={CANONICAL_LAB_MATERIALS[0]?.id ?? "zirconia_multilayer"}
+				setSelectedMaterialId={() => {}}
+				selectedShade="A2"
+				setSelectedShade={() => {}}
+				selectedLab="Лаборатория"
+				setSelectedLab={() => {}}
+				allLaboratories={["Лаборатория"]}
+				customLabs={[]}
+				setCustomLabs={() => {}}
+				effectiveDueDate={addWorkingDaysRu(new Date("2026-10-05T10:00:00Z"), 5)}
+				setCustomDueDate={() => {}}
+				isUrgent={false}
+				setIsUrgent={() => {}}
+				notes=""
+				setNotes={() => {}}
+				teethCount={1}
+				totalLabCostKopecks={500000}
+				totalPatientPriceKopecks={1800000}
+				netClinicRevenueKopecks={calcNetRevenueKopecks(1800000, 500000)}
+				handleCreateOrder={() => {}}
+				handlePrintA5Blank={() => {}}
+				handleCourierBlank={() => {}}
+				initialShowFullPalette={true}
+				initialShowExtras={true}
+			/>,
+		);
+		const plainExpandedHtml = expandedHtml.replace(/<!-- -->/g, "");
+		assert.ok(plainExpandedHtml.includes('data-testid="extended-shade-picker-wrapper"'), "Раскрытая палитра VITA рендерится");
+		assert.ok(plainExpandedHtml.includes("Себестоимость (1 ед.):"), "Финансовый блок отображает себестоимость");
+		assert.ok(plainExpandedHtml.includes("Прайс пациенту:") && plainExpandedHtml.includes("Маржа клиники:"), "Финансовый блок отображает прайс и маржу");
 	});
 
 	it("3. Приём врача бесшовно связан с нарядом ЗТЛ у кресла врача", () => {
@@ -68,8 +109,12 @@ describe("RED TEAM INQUISITOR — Dental Lab & ZTL Orders Consolidation & Mandat
 			"VisitHeaderQuickTools содержит кнопку быстрого перехода в наряд ЗТЛ у кресла врача",
 		);
 		assert.ok(
-			html.includes("Наряд ЗТЛ"),
-			"Кнопка наряда имеет понятный врачебный лейбл без канцелярита",
+			html.includes(">ЗТЛ<"),
+			"Кнопка наряда имеет компактную врачебную метку ЗТЛ без канцелярита",
+		);
+		assert.ok(
+			html.includes('aria-label="Наряд в ЗТЛ"'),
+			"Кнопка наряда сохраняет доступный aria-label",
 		);
 	});
 

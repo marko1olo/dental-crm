@@ -81,6 +81,13 @@ export interface TenantQueryRouteSpec<
 		| string
 		| ((issues: ReadonlyArray<z.ZodIssue>) => string)
 		| undefined;
+	onHandlerError?:
+		| ((
+				err: unknown,
+				reply: FastifyReply,
+				request: FastifyRequest,
+		  ) => boolean | Promise<boolean>)
+		| undefined;
 	handler?: ((ctx: TenantQueryContext<TParams, TQuery, TBody>) => Promise<TResult>) | undefined;
 	query?: ((ctx: TenantQueryContext<TParams, TQuery, TBody>) => Promise<TResult>) | undefined;
 }
@@ -396,26 +403,37 @@ export function defineTenantQuery<
 					);
 				}
 				const afterReadHooks: Array<() => Promise<void>> = [];
-				const buffered = await withTenantReadCtx(
-					principal.organizationId,
-					(tx) =>
-						executeWithBufferedReplyInTx(reply, () =>
-							queryFn({
-								tx,
-								principal,
-								organizationId: principal.organizationId,
-								params: paramsRes.data,
-								query: queryRes.data,
-								body: bodyRes.data,
-								request,
-								req: request,
-								reply,
-								afterRead: (fn) => {
-									afterReadHooks.push(fn);
-								},
-							}),
-						),
-				);
+				let buffered: BufferedReplyTxExecution<TResult>;
+				try {
+					buffered = await withTenantReadCtx(
+						principal.organizationId,
+						(tx) =>
+							executeWithBufferedReplyInTx(reply, () =>
+								queryFn({
+									tx,
+									principal,
+									organizationId: principal.organizationId,
+									params: paramsRes.data,
+									query: queryRes.data,
+									body: bodyRes.data,
+									request,
+									req: request,
+									reply,
+									afterRead: (fn) => {
+										afterReadHooks.push(fn);
+									},
+								}),
+							),
+					);
+				} catch (err) {
+					if (
+						spec.onHandlerError &&
+						(await spec.onHandlerError(err, reply, request))
+					) {
+						return sendCalled || reply.sent ? reply : undefined;
+					}
+					throw err;
+				}
 
 				for (const hook of afterReadHooks) {
 					await hook();

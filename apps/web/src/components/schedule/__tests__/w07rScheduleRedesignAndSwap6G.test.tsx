@@ -347,8 +347,9 @@ describe("Wave W07-R & W62: Schedule Artisan Redesign, Swap Preview & Toolbar Cl
 		);
 
 		assert.ok(html.includes('data-time-formatted="10:30"'));
-		assert.ok(html.includes("left-0 flex items-center justify-end pr-2"));
-		assert.ok(html.includes("margin-left:clamp(100px, 7vw, 112px)"));
+		assert.ok(html.includes("sticky left-0 shrink-0 flex items-center justify-end pr-2"));
+		assert.ok(html.includes("width:clamp(100px, 7vw, 112px)"));
+		assert.ok(html.includes("flex-1 min-w-0"));
 	});
 
 	it("5. Chronological grid heights/spans match compact 30m=38px, 60m=80px, 10:15-10:45 spans 2 rows, and 30m card uses unified canonical template", () => {
