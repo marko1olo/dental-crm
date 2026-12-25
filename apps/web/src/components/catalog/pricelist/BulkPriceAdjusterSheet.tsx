@@ -184,9 +184,15 @@ export function resolveBulkAdjustResponseOutcome(
 ): BulkAdjustServerOutcome {
 	const updatedMap = new Map<string, number>();
 	for (const entry of data.items) {
+		const rawPriceKop =
+			typeof entry.priceKopecks === "number"
+				? entry.priceKopecks
+				: typeof entry.priceKopecks === "string" && entry.priceKopecks.trim() !== ""
+					? Number(entry.priceKopecks)
+					: undefined;
 		const kopecks =
-			entry.priceKopecks !== undefined && Number.isFinite(entry.priceKopecks)
-				? Math.round(entry.priceKopecks)
+			rawPriceKop !== undefined && Number.isFinite(rawPriceKop)
+				? Math.round(rawPriceKop)
 				: entry.basePriceRub !== undefined && Number.isFinite(entry.basePriceRub)
 					? rublesToKopecks(entry.basePriceRub)
 					: null;

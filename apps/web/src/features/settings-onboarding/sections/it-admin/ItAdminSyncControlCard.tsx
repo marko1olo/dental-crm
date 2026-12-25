@@ -22,6 +22,7 @@ import {
 import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import { getPendingOfflineMutations } from "../../../../services/offline/sync/syncStorageBridge";
 import { mapToSyncAction, mapToSyncEntityKind } from "../../../../services/offline/sync/syncConflictResolver";
+import type { MutationEntityType } from "../../../../services/offline/types";
 import { syncEngine } from "../../../../services/sync/syncEngine";
 import {
 	reconcileOfflineSyncBatch,
@@ -55,17 +56,18 @@ function formatSyncTimeRu(
 	return formatInClinicTz(d, resolveClinicTimeZone(clinicTimeZone), "DD.MM.YYYY HH:mm");
 }
 
-function toReconcileEntityKind(rawEntityType: string): SyncReconcileEntityKind | null {
+function toReconcileEntityKind(rawEntityType: MutationEntityType): SyncReconcileEntityKind | null {
+	if (rawEntityType === "treatment_plan") {
+		return rawEntityType;
+	}
 	const mapped = mapToSyncEntityKind(rawEntityType);
 	switch (mapped) {
 		case "patient":
 		case "visit":
 		case "visit_diary":
 		case "odontogram_state":
-		case "treatment_plan":
 		case "patient_invoice":
 		case "payment":
-		case "refund":
 			return mapped;
 		default:
 			return null;
@@ -154,7 +156,7 @@ export const ItAdminSyncControlCard: React.FC = () => {
 				if (!entityKind) continue;
 				batch.push({
 					mutationId: item.mutationId,
-					idempotencyKey: item.idempotencyKey,
+					idempotencyKey: item.idempotencyKey ?? item.mutationId,
 					entityKind,
 					entityId: item.entityId,
 					action: mapToSyncAction(item.action),

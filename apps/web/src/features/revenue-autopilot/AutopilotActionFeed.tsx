@@ -736,18 +736,14 @@ export const AutopilotActionFeed: React.FC<AutopilotActionFeedProps> = ({
 							icon={<ArrowRightLeft className="w-8 h-8" />}
 							title="Передач пациентов пока нет"
 							description="Создайте передачу, чтобы записать пациента от терапевта к хирургу, ортопеду или ортодонту."
-							action={
+							actionLabel={onCreateHandoff ? "Передать пациента" : undefined}
+							actionIcon={
 								onCreateHandoff ? (
-									<DenteButton
-										variant="secondary"
-										size="sm"
-										type="button"
-										leftIcon={<Plus className="w-3.5 h-3.5" aria-hidden="true" />}
-										onClick={() => setIsCreateHandoffOpen(true)}
-									>
-										Передать пациента
-									</DenteButton>
+									<Plus className="w-3.5 h-3.5" aria-hidden="true" />
 								) : undefined
+							}
+							onAction={
+								onCreateHandoff ? () => setIsCreateHandoffOpen(true) : undefined
 							}
 						/>
 					}

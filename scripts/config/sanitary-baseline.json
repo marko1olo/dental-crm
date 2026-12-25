@@ -21,7 +21,7 @@
     "test-env-sniff": 0,
     "float-money-division": 0,
     "phantom-clinical-default": 0,
-    "phantom-actor-fallback": 269,
+    "phantom-actor-fallback": 246,
     "silent-number-zero-fallback": 0,
     "uppercase-button": 0,
     "test-no-assertion": 0,
@@ -42,7 +42,7 @@
   },
   "floors": {
     "prodFiles": 12629,
-    "testFiles": 3141,
-    "tests": 23462
+    "testFiles": 3144,
+    "tests": 23482
   }
 }

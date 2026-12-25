@@ -91,7 +91,16 @@ export const InterBranchClearingPanel: React.FC<InterBranchClearingPanelProps> =
 	const { isSoloDoctor, isMultiBranch, branches, activeClinicId } =
 		useActiveBranchContext();
 	const patients = useAppStore((s) => s.dashboard?.patients) ?? EMPTY_PATIENTS;
-	const doctors = useAppStore((s) => s.dashboard?.doctors) ?? EMPTY_DOCTORS;
+	const rawStaff = useAppStore((s) => s.dashboard?.clinicSettings?.staff);
+	const doctors = useMemo(
+		() =>
+			rawStaff
+				? rawStaff.filter(
+						(m) => m.role === "doctor" || m.role === "owner" || m.specialties.length > 0,
+					)
+				: EMPTY_DOCTORS,
+		[rawStaff],
+	);
 
 	const visible = forceVisible || (!isSoloDoctor && isMultiBranch);
 	const pnlQuery = useNetworkConsolidatedPnlQuery({ enabled: visible });
@@ -153,7 +162,7 @@ export const InterBranchClearingPanel: React.FC<InterBranchClearingPanelProps> =
 		() =>
 			patients.map((p) => ({
 				value: p.id,
-				label: p.fullName || "Пациент",
+				label: p.fullName?.trim() || p.phone?.trim() || "—",
 				...(p.phone ? { description: p.phone } : {}),
 			})),
 		[patients],
@@ -164,7 +173,7 @@ export const InterBranchClearingPanel: React.FC<InterBranchClearingPanelProps> =
 			{ value: "", label: "Без указания врача" },
 			...doctors.map((d) => ({
 				value: d.id,
-				label: d.fullName || "Врач",
+				label: d.fullName?.trim() || "—",
 			})),
 		],
 		[doctors],

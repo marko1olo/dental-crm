@@ -304,7 +304,12 @@ export const CreateHandoffModal: React.FC<CreateHandoffModalProps> = ({
 	onSubmit,
 }) => {
 	const patients = useAppStore((s) => s.dashboard?.patients) ?? EMPTY_PATIENTS;
-	const doctors = useAppStore((s) => s.dashboard?.doctors) ?? EMPTY_DOCTORS;
+	const rawStaff = useAppStore((s) => s.dashboard?.clinicSettings?.staff);
+	const doctors = rawStaff
+		? rawStaff.filter(
+				(m) => m.role === "doctor" || m.role === "owner" || m.specialties.length > 0,
+			)
+		: EMPTY_DOCTORS;
 
 	const [patientId, setPatientId] = useState("");
 	const [fromDoctorId, setFromDoctorId] = useState("");

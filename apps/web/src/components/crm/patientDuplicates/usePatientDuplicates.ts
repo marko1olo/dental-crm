@@ -58,7 +58,7 @@ export function usePatientDuplicates(
 
 	const appLogic = useAppLogicContext();
 	const auth = appLogic?.auth;
-	const { invalidateDomains } = useClinicDomainInvalidation();
+	const invalidateDomains = useClinicDomainInvalidation();
 	const [report, setReport] = useState<DuplicateReport | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [loading, setLoading] = useState(true);

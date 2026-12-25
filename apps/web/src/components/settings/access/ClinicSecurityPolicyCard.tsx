@@ -403,13 +403,15 @@ export const ClinicSecurityPolicyCard: React.FC<ClinicSecurityPolicyCardProps> =
 							ariaLabel="Автоблокировка экрана"
 							fullWidth
 							size="sm"
-							value={policy.autoLockMinutes}
+							value={String(policy.autoLockMinutes)}
 							onChange={(val) => {
 								if (savingKey !== null) return;
-								void handleUpdatePolicy("autoLockMinutes", { autoLockMinutes: val });
+								const matched = AUTO_LOCK_OPTIONS.find((opt) => String(opt.value) === val);
+								if (!matched) return;
+								void handleUpdatePolicy("autoLockMinutes", { autoLockMinutes: matched.value });
 							}}
 							options={AUTO_LOCK_OPTIONS.map((opt) => ({
-								value: opt.value,
+								value: String(opt.value),
 								label: opt.label,
 							}))}
 						/>
@@ -428,13 +430,15 @@ export const ClinicSecurityPolicyCard: React.FC<ClinicSecurityPolicyCardProps> =
 							ariaLabel="Срок жизни входа"
 							fullWidth
 							size="sm"
-							value={policy.sessionTtlHours}
+							value={String(policy.sessionTtlHours)}
 							onChange={(val) => {
 								if (savingKey !== null) return;
-								void handleUpdatePolicy("sessionTtlHours", { sessionTtlHours: val });
+								const matched = SESSION_TTL_OPTIONS.find((opt) => String(opt.value) === val);
+								if (!matched) return;
+								void handleUpdatePolicy("sessionTtlHours", { sessionTtlHours: matched.value });
 							}}
 							options={SESSION_TTL_OPTIONS.map((opt) => ({
-								value: opt.value,
+								value: String(opt.value),
 								label: opt.label,
 							}))}
 						/>
@@ -453,15 +457,17 @@ export const ClinicSecurityPolicyCard: React.FC<ClinicSecurityPolicyCardProps> =
 							ariaLabel="Максимум одновременных устройств"
 							fullWidth
 							size="sm"
-							value={policy.maxConcurrentDevices}
+							value={String(policy.maxConcurrentDevices)}
 							onChange={(val) => {
 								if (savingKey !== null) return;
+								const matched = MAX_DEVICE_OPTIONS.find((opt) => String(opt.value) === val);
+								if (!matched) return;
 								void handleUpdatePolicy("maxConcurrentDevices", {
-									maxConcurrentDevices: val,
+									maxConcurrentDevices: matched.value,
 								});
 							}}
 							options={MAX_DEVICE_OPTIONS.map((opt) => ({
-								value: opt.value,
+								value: String(opt.value),
 								label: opt.label,
 							}))}
 						/>

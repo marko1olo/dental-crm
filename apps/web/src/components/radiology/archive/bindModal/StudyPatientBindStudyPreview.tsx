@@ -5,9 +5,9 @@ import type { ImagingStudy } from "@dental/shared";
 export interface PatientSearchCandidate {
 	id: string;
 	fullName: string;
-	birthDate?: string | null;
-	phone?: string | null;
-	cardNumber?: string | null;
+	birthDate?: string | null | undefined;
+	phone?: string | null | undefined;
+	cardNumber?: string | null | undefined;
 }
 
 export interface StudyPatientBindStudyPreviewProps {
