@@ -17,7 +17,6 @@ import {
 	pixFindPatientsBodySchema,
 	pixPatientBodySchema,
 } from "../routes/egisz/n3/n3Schemas.js";
-import { eq } from "drizzle-orm";
 import { N3EventLogClient } from "@dental/shared";
 import { n3ConfigHeadersSchema } from "../routes/egisz/n3HealthRoutes.js";
 import { outboxHeadersSchema } from "../routes/egisz/outbox/outboxActionHandlers.js";
@@ -28,11 +27,16 @@ import { registerClinicWorkflowsRoutes } from "../routes/clinicWorkflows.js";
 import { resetAuthSecretCacheForTests } from "../security/authSecret.js";
 import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../security/identity.js";
 import { signToken } from "../utils/cryptoHelper.js";
-import { db } from "../db/client.js";
 import { egiszOutbox, organizations, patients, users, visits } from "../db/schema.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "./support/fixtureOrganizations.js";
 
-const ORG_ID_MINE = "11111111-0000-4000-8000-000000000001";
-const ORG_ID_ALIEN = "22222222-0000-4000-8000-000000000002";
+const FIXTURE_NS = "egiszFixerSurgeon";
+const ORG_ID_MINE = fixtureUuid(FIXTURE_NS, 1);
+const ORG_ID_ALIEN = fixtureUuid(FIXTURE_NS, 2);
 const TEST_SECRET = "k".repeat(48);
 
 describe("egiszFixerSurgeon — EGISZ & N3.Health Fixes & Invariants", () => {
@@ -42,11 +46,11 @@ describe("egiszFixerSurgeon — EGISZ & N3.Health Fixes & Invariants", () => {
 	let clinicTokenAlien: string;
 	let staffTokenAdminMine: string;
 
-	const testPatientId = "33333333-0000-4000-8000-000000000001";
-	const testDoctorId = "44444444-0000-4000-8000-000000000001";
-	const testAdminId = "44444444-0000-4000-8000-000000000002";
-	const testVisitId = "55555555-0000-4000-8000-000000000001";
-	const testDocId = "66666666-0000-4000-8000-000000000001";
+	const testPatientId = fixtureUuid(FIXTURE_NS, 10);
+	const testDoctorId = fixtureUuid(FIXTURE_NS, 11);
+	const testAdminId = fixtureUuid(FIXTURE_NS, 12);
+	const testVisitId = fixtureUuid(FIXTURE_NS, 13);
+	const testDocId = fixtureUuid(FIXTURE_NS, 14);
 
 	async function inject(
 		method: "POST" | "GET",
@@ -69,11 +73,16 @@ describe("egiszFixerSurgeon — EGISZ & N3.Health Fixes & Invariants", () => {
 			...(opts.body !== undefined ? { payload: opts.body } : {}),
 		});
 
+		const contentTypeHeader = response.headers["content-type"];
+		const contentType = Array.isArray(contentTypeHeader)
+			? (contentTypeHeader[0] ?? "")
+			: (contentTypeHeader ?? "");
 		let json: Record<string, unknown> | null = null;
-		try {
-			json = JSON.parse(response.body) as Record<string, unknown>;
-		} catch {
-			// ignore non-json
+		if (response.body.trim().length > 0 && contentType.includes("json")) {
+			const parsed: unknown = JSON.parse(response.body);
+			if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+				json = parsed as Record<string, unknown>;
+			}
 		}
 		return {
 			status: response.statusCode,
@@ -134,45 +143,47 @@ describe("egiszFixerSurgeon — EGISZ & N3.Health Fixes & Invariants", () => {
 		await registerClinicWorkflowsRoutes(app);
 		await app.ready();
 
-		// Seed minimal test records into real PG18 for BOLA testing
-		try {
-			await db.insert(organizations).values([
-				{ id: ORG_ID_MINE, name: "Fixer Clinic Mine" },
-				{ id: ORG_ID_ALIEN, name: "Fixer Clinic Alien" },
-			]).onConflictDoNothing();
+		// Seed minimal test records into real PG18 under FORCE RLS tenant context
+		await purgeFixtureOrganizations([ORG_ID_MINE, ORG_ID_ALIEN]);
 
-			await db.insert(users).values([
+		await withFixtureTenant(ORG_ID_MINE, async (tx) => {
+			await tx.insert(organizations).values({
+				id: ORG_ID_MINE,
+				name: "Fixer Clinic Mine",
+			});
+
+			await tx.insert(users).values([
 				{
 					id: testDoctorId,
 					organizationId: ORG_ID_MINE,
 					fullName: "Барабаш С.В.",
 					role: "doctor",
-					email: "doctor.fixer@clinic.local",
+					email: "doctor.egisz-fixer-11@clinic.local",
 				},
 				{
 					id: testAdminId,
 					organizationId: ORG_ID_MINE,
 					fullName: "Администратор ЗП Тест",
 					role: "admin",
-					email: "admin.fixer@clinic.local",
+					email: "admin.egisz-fixer-12@clinic.local",
 				},
-			]).onConflictDoNothing();
+			]);
 
-			await db.insert(patients).values({
+			await tx.insert(patients).values({
 				id: testPatientId,
 				organizationId: ORG_ID_MINE,
 				fullName: "Смирнова Елена Александровна",
 				phone: "+79991234567",
-			}).onConflictDoNothing();
+			});
 
-			await db.insert(visits).values({
+			await tx.insert(visits).values({
 				id: testVisitId,
 				organizationId: ORG_ID_MINE,
 				patientId: testPatientId,
 				status: "signed",
-			}).onConflictDoNothing();
+			});
 
-			await db.insert(egiszOutbox).values({
+			await tx.insert(egiszOutbox).values({
 				id: testDocId,
 				organizationId: ORG_ID_MINE,
 				visitId: testVisitId,
@@ -185,23 +196,24 @@ describe("egiszFixerSurgeon — EGISZ & N3.Health Fixes & Invariants", () => {
 				doctorSignaturePkcs7: "pkcs7-signature-data",
 				doctorCertSerial: "123456",
 				doctorCertSubject: "CN=Барабаш",
-				dedupeKey: `DOC-MINE-001-v1`,
+				dedupeKey: "DOC-MINE-001-v1",
 				remdDocumentId: "DOC-MINE-001",
-			}).onConflictDoNothing();
-		} catch {
-			// Seed conflicts or existing test state are safe to ignore
-		}
+			});
+		});
+
+		await withFixtureTenant(ORG_ID_ALIEN, async (tx) => {
+			await tx.insert(organizations).values({
+				id: ORG_ID_ALIEN,
+				name: "Fixer Clinic Alien",
+			});
+		});
 	});
 
 	after(async () => {
 		N3EventLogClient.prototype.getDocumentStatus = origGetDocStatus;
 		N3EventLogClient.prototype.queueForReexport = origQueueReexport;
-		try {
-			await db.delete(egiszOutbox).where(eq(egiszOutbox.id, testDocId));
-		} catch {
-			// cleanup
-		}
 		await app?.close();
+		await purgeFixtureOrganizations([ORG_ID_MINE, ORG_ID_ALIEN]);
 		process.env = originalEnv;
 		resetAuthSecretCacheForTests();
 	});
@@ -350,7 +362,7 @@ describe("egiszFixerSurgeon — EGISZ & N3.Health Fixes & Invariants", () => {
 				},
 			});
 			assert.equal(res.status, 400);
-			assert.ok(res.json?.error === "ValidationError" || res.json?.error === "Bad Request");
+			assert.equal(res.json?.error, "InvalidIdempotencyKey");
 		});
 
 		test("POST /api/egisz/outbox/dispatch rejects invalid idempotency-key with 400", async () => {
@@ -463,20 +475,19 @@ describe("egiszFixerSurgeon — EGISZ & N3.Health Fixes & Invariants", () => {
 	});
 
 	describe("4. Fixer Surgeon Idempotency & Tenant Isolation Gate (Mandates 8bo, 8ar, 8e)", () => {
-		test("POST /api/odontogram/tooth-state rejects invalid idempotency-key with 400", async () => {
-			const res = await inject("POST", "/api/odontogram/tooth-state", {
+		test("POST /api/patients/:patientId/tooth-states/batch rejects invalid idempotency-key with 400", async () => {
+			const res = await inject("POST", `/api/patients/${testPatientId}/tooth-states/batch`, {
 				token: clinicTokenMine,
 				extraHeaders: {
 					"idempotency-key": "not-a-valid-uuid",
 				},
 				body: {
-					patientId: testPatientId,
-					toothNumber: 16,
+					toothNumbers: [16],
 					state: "Caries",
 				},
 			});
 			assert.equal(res.status, 400);
-			assert.equal(res.json?.error, "ValidationError");
+			assert.equal(res.json?.error, "InvalidIdempotencyKey");
 		});
 
 		test("POST /api/odontogram/status rejects invalid idempotency-key with 400", async () => {
@@ -492,7 +503,7 @@ describe("egiszFixerSurgeon — EGISZ & N3.Health Fixes & Invariants", () => {
 				},
 			});
 			assert.equal(res.status, 400);
-			assert.equal(res.json?.error, "ValidationError");
+			assert.equal(res.json?.error, "InvalidIdempotencyKey");
 		});
 
 		test("POST /api/doctor/settlement-period/reopen rejects invalid idempotency-key with 400", async () => {
@@ -509,7 +520,7 @@ describe("egiszFixerSurgeon — EGISZ & N3.Health Fixes & Invariants", () => {
 				},
 			});
 			assert.equal(res.status, 400);
-			assert.equal(res.json?.error, "ValidationError");
+			assert.equal(res.json?.error, "InvalidIdempotencyKey");
 		});
 
 		test("POST /api/egisz/send rejects invalid idempotency-key with 400", async () => {
@@ -539,7 +550,7 @@ describe("egiszFixerSurgeon — EGISZ & N3.Health Fixes & Invariants", () => {
 				},
 			});
 			assert.equal(res.status, 400);
-			assert.equal(res.json?.error, "ValidationError");
+			assert.equal(res.json?.error, "InvalidIdempotencyKey");
 		});
 
 		test("POST /api/clinic/workflows/:id/toggle rejects invalid idempotency-key with 400", async () => {

@@ -58,7 +58,7 @@ export class OmnichannelBotEngine {
 		channel: BotChannel,
 		organizationId: string,
 		senderId: string,
-		operatorName = "Оператор",
+		operatorName = "",
 	): { success: boolean; chatId: string; interceptedBy: string } {
 		return this.router.takeoverChat(channel, organizationId, senderId, operatorName);
 	}

@@ -1102,7 +1102,6 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"POST /api/payments/sberbank/pos/transaction",
 	"POST /api/payments/sberbank/pos/void",
 	"POST /api/pharmacology/check-interactions",
-	"POST /api/pharmacology/prescriptions",
 	"POST /api/prescriptions/:param/verify",
 	"POST /api/prescriptions/preview-html",
 	"POST /api/prescriptions/validate",

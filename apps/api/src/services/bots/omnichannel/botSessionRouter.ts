@@ -20,6 +20,26 @@ function isBotChannel(value: string | undefined): value is BotChannel {
 }
 
 /**
+ * collaborative_chat_processing_states.chat_id is UUID (raw "telegram:<senderId>" fails with 22P02).
+ * Derive a deterministic RFC 4122-shaped v5 UUID scoped to (organizationId, channel, senderId).
+ */
+export function toPersistentChatLockUuid(
+	organizationId: string,
+	channel: BotChannel,
+	senderId: string,
+): string {
+	const digest = crypto
+		.createHash("sha256")
+		.update(`dente:bot-chat-lock:${organizationId}:${channel}:${senderId}`)
+		.digest();
+	const bytes = Buffer.from(digest.subarray(0, 16));
+	bytes.writeUInt8((bytes.readUInt8(6) & 0x0f) | 0x50, 6);
+	bytes.writeUInt8((bytes.readUInt8(8) & 0x3f) | 0x80, 8);
+	const hex = bytes.toString("hex");
+	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+
+/**
  * Token Bucket алгоритм для защиты от флуда и соблюдения лимитов Bot API.
  */
 export class TokenBucket {
@@ -79,6 +99,59 @@ export class BotSessionRouter {
 		maxEntries: 5000,
 		ttlMs: 60 * 60_000,
 	});
+	private readonly lockQueue = new BoundedTtlMap<string, Promise<void>>({
+		maxEntries: 5000,
+		ttlMs: 10 * 60_000,
+		touchOnGet: false,
+	});
+	private readonly chatEpochs = new BoundedTtlMap<string, number>({
+		maxEntries: 10000,
+		ttlMs: 24 * 60 * 60_000,
+	});
+	private lockSeq = 0;
+
+	private bumpChatEpoch(key: string): number {
+		const next = ++this.lockSeq;
+		this.chatEpochs.set(key, next);
+		return next;
+	}
+
+	private enqueueLockOp(
+		key: string,
+		channel: BotChannel,
+		organizationId: string,
+		senderId: string,
+		opName: "acquire" | "release",
+		task: () => Promise<void>,
+	): void {
+		const prev = this.lockQueue.get(key) ?? Promise.resolve();
+		const next = prev
+			.then(task)
+			.catch((err) => {
+				botRouterLogger.warn(
+					{ err: safeLogError(err), channel, organizationId, senderId, op: opName },
+					opName === "acquire"
+						? "Async ChatLockService.acquireLock failed; in-memory takeover active"
+						: "Async ChatLockService.releaseLock failed",
+				);
+			})
+			.finally(() => {
+				if (this.lockQueue.get(key) === next) {
+					this.lockQueue.delete(key);
+				}
+			});
+		this.lockQueue.set(key, next);
+	}
+
+	public async awaitPendingLocksForTesting(): Promise<void> {
+		while (this.lockQueue.size > 0) {
+			await Promise.all(Array.from(this.lockQueue.values()));
+		}
+	}
+
+	public getLockQueueSizeForTesting(): number {
+		return this.lockQueue.size;
+	}
 
 	public isChatIntercepted(channel: BotChannel, organizationId: string, senderId: string): boolean {
 		const key = `${channel}:${organizationId}:${senderId}`;
@@ -99,17 +172,32 @@ export class BotSessionRouter {
 		if (this.isChatIntercepted(channel, organizationId, senderId)) {
 			return true;
 		}
+		const key = `${channel}:${organizationId}:${senderId}`;
+		// While a local lock mutation (e.g. releaseChat) is queued/in-flight, PG18 may still hold the prior row.
+		if (this.lockQueue.has(key)) {
+			return this.isChatIntercepted(channel, organizationId, senderId);
+		}
+		const epochBefore = this.chatEpochs.get(key) ?? 0;
+		const lockChatId = toPersistentChatLockUuid(organizationId, channel, senderId);
 		try {
 			const status = await ChatLockService.getLockStatus({
 				organizationId,
-				chatId: `${channel}:${senderId}`,
+				chatId: lockChatId,
 			});
+			if ((this.chatEpochs.get(key) ?? 0) !== epochBefore || this.lockQueue.has(key)) {
+				return this.isChatIntercepted(channel, organizationId, senderId);
+			}
 			if (status.isLocked && status.lockedByAgent) {
-				const key = `${channel}:${organizationId}:${senderId}`;
+				const expiresAt = status.lockExpiresAt
+					? new Date(status.lockExpiresAt)
+					: new Date(Date.now() + 60 * 1000);
+				if (expiresAt.getTime() <= Date.now()) {
+					return false;
+				}
 				this.interceptedChats.set(key, {
 					interceptedAt: status.lockAcquiredAt ? new Date(status.lockAcquiredAt) : new Date(),
 					operatorName: status.lockedByAgent,
-					expiresAt: status.lockExpiresAt ? new Date(status.lockExpiresAt) : new Date(Date.now() + 60 * 1000),
+					expiresAt,
 				});
 				return true;
 			}
@@ -126,35 +214,50 @@ export class BotSessionRouter {
 		channel: BotChannel,
 		organizationId: string,
 		senderId: string,
-		operatorName = "Оператор",
+		operatorName = "",
 	): { success: boolean; chatId: string; interceptedBy: string } {
 		const key = `${channel}:${organizationId}:${senderId}`;
-		const chatId = `${channel}:${senderId}`;
+		const lockChatId = toPersistentChatLockUuid(organizationId, channel, senderId);
+		const normalizedOperator = operatorName.trim();
+		if (!normalizedOperator) {
+			return { success: false, chatId: key, interceptedBy: "" };
+		}
+
+		this.bumpChatEpoch(key);
 		this.interceptedChats.set(key, {
 			interceptedAt: new Date(),
-			operatorName,
+			operatorName: normalizedOperator,
 			expiresAt: new Date(Date.now() + 60 * 60 * 1000), // 1 hour takeover
 		});
 
-		// Персистентный захват в PostgreSQL collaborative_chat_processing_states + pg_advisory_xact_lock
-		void ChatLockService.acquireLock({
-			organizationId,
-			chatId,
-			agentName: operatorName,
-			durationMinutes: 60,
-		}).catch((err) => {
-			botRouterLogger.warn(
-				{ err: safeLogError(err), channel, organizationId, senderId },
-				"Async ChatLockService.acquireLock failed; in-memory takeover active",
-			);
+		// Сериализованный персистентный захват в PostgreSQL collaborative_chat_processing_states + pg_advisory_xact_lock
+		this.enqueueLockOp(key, channel, organizationId, senderId, "acquire", async () => {
+			const res = await ChatLockService.acquireLock({
+				organizationId,
+				chatId: lockChatId,
+				agentName: normalizedOperator,
+				durationMinutes: 60,
+			});
+			if (!res.success) {
+				botRouterLogger.warn(
+					{
+						channel,
+						organizationId,
+						senderId,
+						reason: res.reason,
+						lockedByAgent: res.lockedByAgent,
+					},
+					"Async ChatLockService.acquireLock returned conflict; in-memory takeover active",
+				);
+			}
 		});
 
 		wsBroker.broadcastToOrganization(organizationId, {
 			type: "INBOX_CHAT_TAKEOVER",
-			payload: { channel, senderId, interceptedBy: operatorName },
+			payload: { channel, senderId, interceptedBy: normalizedOperator },
 		});
 
-		return { success: true, chatId: key, interceptedBy: operatorName };
+		return { success: true, chatId: key, interceptedBy: normalizedOperator };
 	}
 
 	public releaseChat(
@@ -163,19 +266,29 @@ export class BotSessionRouter {
 		senderId: string,
 	): { success: boolean; chatId: string } {
 		const key = `${channel}:${organizationId}:${senderId}`;
-		const chatId = `${channel}:${senderId}`;
+		const lockChatId = toPersistentChatLockUuid(organizationId, channel, senderId);
+		this.bumpChatEpoch(key);
 		this.interceptedChats.delete(key);
 
-		// Персистентное снятие блокировки в PostgreSQL
-		void ChatLockService.releaseLock({
-			organizationId,
-			chatId,
-			force: true,
-		}).catch((err) => {
-			botRouterLogger.warn(
-				{ err: safeLogError(err), channel, organizationId, senderId },
-				"Async ChatLockService.releaseLock failed",
-			);
+		// Сериализованное персистентное снятие блокировки в PostgreSQL (строго после предшествующего acquireLock)
+		this.enqueueLockOp(key, channel, organizationId, senderId, "release", async () => {
+			const res = await ChatLockService.releaseLock({
+				organizationId,
+				chatId: lockChatId,
+				force: true,
+			});
+			if (!res.success) {
+				botRouterLogger.warn(
+					{
+						channel,
+						organizationId,
+						senderId,
+						reason: res.reason,
+						lockedByAgent: res.lockedByAgent,
+					},
+					"Async ChatLockService.releaseLock returned conflict",
+				);
+			}
 		});
 
 		wsBroker.broadcastToOrganization(organizationId, {
