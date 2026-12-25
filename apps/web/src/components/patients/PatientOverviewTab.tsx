@@ -1,6 +1,7 @@
 import { History } from "lucide-react";
-import React from "react";
+import React, { useRef, useState } from "react";
 import { useAppLogicContext } from "../../contexts/AppLogicContext";
+import { useClinicEvent } from "../../lib/clinicEventBus";
 import { usePatientStore } from "../../store/patientStore";
 import { PatientFamilyAndInsuranceWidget } from "./PatientFamilyAndInsuranceWidget";
 import { PatientNoShowRisk } from "./PatientNoShowRisk";
@@ -18,6 +19,20 @@ export function PatientOverviewTab(props: PatientOverviewTabProps = {}) {
 	const appLogic = useAppLogicContext();
 	const selectedPatientId = usePatientStore((s) => s.selectedPatientId);
 	const { selectedPatient } = appLogic;
+	const [crmAccordionOpen, setCrmAccordionOpen] = useState(false);
+	const crmDetailsRef = useRef<HTMLDetailsElement | null>(null);
+
+	useClinicEvent("patient:open-archive-panel", (payload) => {
+		const requestedId =
+			payload && typeof payload === "object" && "patientId" in payload && typeof payload.patientId === "string"
+				? payload.patientId
+				: undefined;
+		if (requestedId && selectedPatientId && requestedId !== selectedPatientId) return;
+		setCrmAccordionOpen(true);
+		window.requestAnimationFrame(() => {
+			crmDetailsRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+		});
+	});
 
 	if (!selectedPatientId || !selectedPatient) return null;
 
@@ -44,7 +59,12 @@ export function PatientOverviewTab(props: PatientOverviewTabProps = {}) {
 						patientPhone={selectedPatient?.phone || null}
 					/>
 
-					<details className="patient-secondary-accordion rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3">
+					<details
+						ref={crmDetailsRef}
+						open={crmAccordionOpen}
+						onToggle={(e) => setCrmAccordionOpen(e.currentTarget.open)}
+						className="patient-secondary-accordion rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3"
+					>
 						<summary className="cursor-pointer font-bold text-xs flex items-center justify-between text-[var(--ink)]">
 							<span className="flex items-center gap-2">
 								<History size={15} className="text-[var(--teal)] shrink-0" aria-hidden="true" />
@@ -55,7 +75,7 @@ export function PatientOverviewTab(props: PatientOverviewTabProps = {}) {
 						<div className="pt-3 flex flex-col gap-2">
 							<PatientCommunicationTimelineWidget patientId={selectedPatientId} />
 							<PatientArchiveAndBlacklistWidget patientId={selectedPatientId} />
-							<PatientDuplicateMergeQueuesWidget patientId={selectedPatientId} />
+							<PatientDuplicateMergeQueuesWidget patientId={selectedPatientId} compact />
 						</div>
 					</details>
 				</div>

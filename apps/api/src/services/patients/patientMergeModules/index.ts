@@ -13,6 +13,8 @@ export {
 
 export {
 	resolveUniqueConflicts,
+	reconcileToothStates,
+	reconcilePeriodontogramDrafts,
 	mergeBonusBalances,
 	removeSelfReferralLoops,
 	reconcileFamilyGroups,

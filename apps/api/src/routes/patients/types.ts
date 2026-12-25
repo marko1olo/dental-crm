@@ -101,6 +101,7 @@ export const patientArchiveBodySchema = z
 		isBlacklisted: z.boolean().default(false),
 		blacklistReason: z.string().optional(),
 		notes: z.string().optional(),
+		forceArchive: z.boolean().optional(),
 	})
 	.strict()
 	.refine((data) => Boolean(data.reasonCode || data.archiveReason), {

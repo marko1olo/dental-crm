@@ -17,6 +17,7 @@ import {
 	visits,
 } from "../../../db/schema.js";
 import { mergePatients } from "../../../services/patients/patientMergeModules/patientMergeExecutor.js";
+import { nameKey, phoneKey } from "../../../services/patients/duplicateFuzzyMetrics.js";
 import {
 	createOpenAIToolDefinition,
 	type DentalToolContext,
@@ -167,8 +168,8 @@ export const managePatientSchema = z.discriminatedUnion("action", [
 
 export type ManagePatientInput = z.infer<typeof managePatientSchema>;
 
-function normalizePhoneDigits(raw: string | null | undefined): string {
-	return (raw ?? "").replace(/\D+/g, "");
+function normalizePhoneForTool(raw: string | null | undefined): string {
+	return phoneKey(raw ?? null) ?? (raw ?? "").replace(/\D+/g, "");
 }
 
 export async function handleManagePatient(
@@ -306,17 +307,17 @@ export async function handleManagePatient(
 					const byPhone = new Map<string, typeof rows>();
 					const byName = new Map<string, typeof rows>();
 					for (const r of rows) {
-						const digits = normalizePhoneDigits(r.phone);
+						const digits = normalizePhoneForTool(r.phone);
 						if (digits.length >= 7) {
 							const list = byPhone.get(digits) ?? [];
 							list.push(r);
 							byPhone.set(digits, list);
 						}
-						const nameKey = r.fullName.trim().toLowerCase().replace(/\s+/g, " ");
-						if (nameKey.length >= 3) {
-							const list = byName.get(nameKey) ?? [];
+						const normalizedNameKey = nameKey(r.fullName);
+						if (normalizedNameKey.length >= 3) {
+							const list = byName.get(normalizedNameKey) ?? [];
 							list.push(r);
-							byName.set(nameKey, list);
+							byName.set(normalizedNameKey, list);
 						}
 					}
 
@@ -375,7 +376,7 @@ export async function handleManagePatient(
 				reason: args.reason ?? "Объединение дублей через ассистента",
 			});
 			if (!merged.ok) {
-				return buildConflictOutcome("Не удалось объединить карточки пациентов.");
+				return buildConflictOutcome(merged.reason || "Не удалось объединить карточки пациентов.");
 			}
 			return {
 				success: true,

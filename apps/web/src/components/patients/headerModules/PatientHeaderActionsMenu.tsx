@@ -28,7 +28,14 @@ export const PatientHeaderActionsMenu: React.FC<PatientHeaderActionsMenuProps> =
 	const openPlan = () => { onClose(); emitClinicEvent("desktop:open-treatment-plan", { patientId: pid }); showToast(`План лечения: ${fullName}`, "info"); };
 	const printCard = () => { onClose(); window.print(); showToast("Печать карты", "info"); };
 	const openCash = () => { onClose(); if (pid) usePatientStore.getState().setSelectedPatientId(pid); emitClinicEvent("cashbox:open", { mode: "checkout", patientId: pid, patientName: fullName, patientPhone: resolvedPatient?.phone }); };
-	const mergeDuplicates = () => { onClose(); useUiSurfaceStore.getState().openPrimaryModal("duplicate_merge", { patientId: pid }); showToast("Проверка слияния дубликатов", "info"); };
+	const mergeDuplicates = () => {
+		onClose();
+		useUiSurfaceStore.getState().openPrimaryModal("duplicate_merge", { patientId: pid });
+	};
+	const openArchivePanel = () => {
+		onClose();
+		emitClinicEvent("patient:open-archive-panel", { patientId: pid });
+	};
 	const sendWhatsApp = () => { onClose(); openWhatsAppChat(phone, `Здравствуйте, ${fullName}! Стоматологическая клиника DENTE приветствует вас.`); };
 
 	const items = [
@@ -42,7 +49,7 @@ export const PatientHeaderActionsMenu: React.FC<PatientHeaderActionsMenuProps> =
 		{ testId: "header-merge-duplicates-btn", Icon: GitMerge, cls: "text-indigo-600 dark:text-indigo-400", label: "Объединить дубликаты", action: mergeDuplicates },
 		...(phone ? [{ testId: "header-whatsapp-btn", Icon: MessageSquare, cls: "text-emerald-600 dark:text-emerald-400", label: "WhatsApp", action: sendWhatsApp }] : []),
 		...(onEditPatient ? [{ testId: "header-edit-patient-btn", Icon: Edit3, cls: "text-[var(--muted)]", label: "Изменить", action: () => { onClose(); onEditPatient(); } }] : []),
-		{ testId: "header-archive-btn", Icon: Archive, cls: "text-rose-500", label: "В архив / Деактивация", action: () => { onClose(); showToast(`Карта пациента ${fullName} перемещена в архив`, "info"); } },
+		{ testId: "header-archive-btn", Icon: Archive, cls: "text-rose-500", label: "Отправить в архив", action: openArchivePanel },
 	];
 
 	return (

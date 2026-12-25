@@ -43,6 +43,11 @@ const LoyaltyStudioModal = lazyWithRetry(() =>
 		default: m.LoyaltyStudioModal,
 	})),
 );
+const PatientDuplicateMergeModal = lazyWithRetry(() =>
+	import("../../components/crm/PatientDuplicateMergeModal.js").then((m) => ({
+		default: m.PatientDuplicateMergeModal,
+	})),
+);
 const SterilizationBatchCycleModal = lazyWithRetry(() =>
 	import("../../components/sanpin/SterilizationBatchCycleModal.js").then((m) => ({
 		default: m.SterilizationBatchCycleModal,
@@ -223,6 +228,16 @@ export function renderDocumentsAndSystemSurface(
 					initialPointsBalance={loyaltyPayload?.initialPointsBalance ?? 0}
 					currentInvoiceAmountKop={loyaltyPayload?.currentInvoiceAmountKop ?? 0}
 					medicalCardNumber={loyaltyPayload?.medicalCardNumber ?? ""}
+				/>
+			);
+		case "duplicate_merge":
+			return (
+				<PatientDuplicateMergeModal
+					key={remountKey}
+					isOpen={true}
+					onClose={handleClose}
+					patientId={effectiveSurface.patientId ?? resolvedPatientId}
+					patientName={resolvedPatientName}
 				/>
 			);
 		case "sanpin":

@@ -413,12 +413,17 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 			isBlacklisted,
 			blacklistReason,
 			notes,
+			forceArchive,
 		} = parsedBody.data;
 
 		const userId = principal.userId;
 
 		try {
-			const { PatientArchiveReasonService } = await import(
+			const {
+				PatientArchiveNotFoundError,
+				PatientArchivePreconditionError,
+				PatientArchiveReasonService,
+			} = await import(
 				"../../services/patients/PatientArchiveReasonService.js"
 			);
 			const result = await PatientArchiveReasonService.archivePatient(
@@ -430,6 +435,7 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 					isBlacklisted,
 					blacklistReason: blacklistReason ?? undefined,
 					notes: notes ?? undefined,
+					forceArchive,
 					actorUserId: userId ?? null,
 					tx,
 				},
@@ -440,8 +446,26 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 				isBookingBlocked: result.isBookingBlocked,
 				legalBasis: result.legalBasis,
 				reasonName: result.reasonName,
+				preconditions: result.preconditions,
 			});
 		} catch (e: unknown) {
+			const {
+				PatientArchiveNotFoundError,
+				PatientArchivePreconditionError,
+			} = await import(
+				"../../services/patients/PatientArchiveReasonService.js"
+			);
+			if (e instanceof PatientArchivePreconditionError) {
+				return reply.code(409).send({
+					error: e.code,
+					message: e.message,
+					blockers: e.preconditions,
+					canForceArchive: true,
+				});
+			}
+			if (e instanceof PatientArchiveNotFoundError) {
+				return sendPatientNotFound(reply);
+			}
 			req.log.error({ err: e }, "[Patients] Ошибка при архивации пациента");
 			return reply.code(500).send({
 				error: "PatientArchiveError",

@@ -1,8 +1,53 @@
-import { kopecksToNumericString, parseKopecks, type PatientAdministrativeProfile } from "@dental/shared";
-import { and, eq, or, sql } from "drizzle-orm";
+import { parseKopecks, type PatientAdministrativeProfile } from "@dental/shared";
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import type { TenantDb } from "../../../db/rls.js";
-import { familyGroups, patientReferrals, patients } from "../../../db/schema.js";
+import {
+	familyGroups,
+	patientBonusBalances,
+	patientReferrals,
+	patientRelationships,
+	patients,
+	periodontogramSnapshots,
+	toothStates,
+} from "../../../db/schema.js";
 import { rowCount, type UNIQUE_CONFLICT_TABLES } from "./patientReferenceInspector.js";
+
+function bigintKopecksToNumericString(kopecks: bigint): string {
+	const negative = kopecks < 0n;
+	const abs = negative ? -kopecks : kopecks;
+	const rubles = abs / 100n;
+	const frac = (abs % 100n).toString().padStart(2, "0");
+	return `${negative ? "-" : ""}${rubles.toString()}.${frac}`;
+}
+
+function isIntactToothRow(row: {
+	state: string;
+	surfaces: unknown;
+	notes: string | null;
+	clinicalData: unknown;
+	canalMeasurements: unknown;
+}): boolean {
+	const normalizedState = row.state.trim().toLowerCase();
+	if (normalizedState !== "healthy" && normalizedState !== "intact") {
+		return false;
+	}
+	const hasSurfaces =
+		Array.isArray(row.surfaces)
+			? row.surfaces.length > 0
+			: Boolean(row.surfaces && typeof row.surfaces === "object" && Object.keys(row.surfaces).length > 0);
+	const hasNotes = Boolean(row.notes && row.notes.trim().length > 0);
+	const hasClinicalData = Boolean(
+		row.clinicalData &&
+			typeof row.clinicalData === "object" &&
+			Object.keys(row.clinicalData).length > 0,
+	);
+	const hasCanals = Boolean(
+		row.canalMeasurements &&
+			typeof row.canalMeasurements === "object" &&
+			Object.keys(row.canalMeasurements).length > 0,
+	);
+	return !hasSurfaces && !hasNotes && !hasClinicalData && !hasCanals;
+}
 
 export interface PatientRecord {
 	id: string;
@@ -37,10 +82,15 @@ export async function resolveUniqueConflicts(
 	primaryPatientId: string,
 	duplicatePatientId: string,
 	existingConflictTables: typeof UNIQUE_CONFLICT_TABLES,
+	organizationId: string,
 ): Promise<Record<string, number>> {
 	const droppedConflicts: Record<string, number> = {};
 
 	for (const conflict of existingConflictTables) {
+		if (conflict.table === "tooth_states") {
+			// Конфликты tooth_states бережно разбирает reconcileToothStates.
+			continue;
+		}
 		const scopeMatch =
 			conflict.scope.length === 0
 				? sql`true`
@@ -51,26 +101,163 @@ export async function resolveUniqueConflicts(
 						),
 						sql` and `,
 					);
+		const orgFilterD = conflict.hasOrganizationId
+			? sql` and d.organization_id = ${organizationId}`
+			: sql``;
+		const orgFilterP = conflict.hasOrganizationId
+			? sql` and p.organization_id = ${organizationId}`
+			: sql``;
 
 		const deleted = await inner.execute(sql`
 			delete from ${sql.identifier(conflict.table)} d
 			where d.${sql.identifier(conflict.column)} = ${duplicatePatientId}
+				${orgFilterD}
 				and exists (
 					select 1 from ${sql.identifier(conflict.table)} p
 					where p.${sql.identifier(conflict.column)} = ${primaryPatientId}
+						${orgFilterP}
 						and ${scopeMatch}
 				)
 			returning d.${sql.identifier(conflict.column)}
 		`);
 		const count = rowCount(deleted);
-		if (count > 0) droppedConflicts[conflict.table] = count;
+		if (count > 0) {
+			droppedConflicts[conflict.table] = (droppedConflicts[conflict.table] ?? 0) + count;
+		}
 	}
 
 	return droppedConflicts;
 }
 
 /**
- * Объединение бонусных баллов перед удалением строки дубля.
+ * Бережное слияние одонтограммы (`tooth_states`) без `23505`:
+ * если у основной карты зуб отмечен как пустой `healthy`/`intact`, а в дубле
+ * есть реальное клиническое состояние — переносим клинику на основную карту;
+ * если у основной карты уже зафиксирована клиника (например, коронка) — побеждает основная.
+ */
+export async function reconcileToothStates(
+	inner: TenantDb,
+	primaryPatientId: string,
+	duplicatePatientId: string,
+	organizationId: string,
+): Promise<number> {
+	const rows = await inner
+		.select()
+		.from(toothStates)
+		.where(
+			and(
+				eq(toothStates.organizationId, organizationId),
+				inArray(toothStates.patientId, [primaryPatientId, duplicatePatientId]),
+			),
+		)
+		.orderBy(asc(toothStates.id))
+		.for("update");
+
+	const primaryByTooth = new Map<number, (typeof rows)[number]>();
+	const duplicateByTooth = new Map<number, (typeof rows)[number]>();
+	for (const row of rows) {
+		if (row.patientId === primaryPatientId) {
+			primaryByTooth.set(row.toothNumber, row);
+		} else if (row.patientId === duplicatePatientId) {
+			duplicateByTooth.set(row.toothNumber, row);
+		}
+	}
+
+	let droppedCount = 0;
+	for (const [toothNumber, dupRow] of duplicateByTooth.entries()) {
+		const primRow = primaryByTooth.get(toothNumber);
+		if (!primRow) continue;
+
+		if (isIntactToothRow(primRow) && !isIntactToothRow(dupRow)) {
+			await inner
+				.update(toothStates)
+				.set({
+					state: dupRow.state,
+					surfaces: dupRow.surfaces,
+					notes: dupRow.notes,
+					clinicalData: dupRow.clinicalData,
+					canalMeasurements: dupRow.canalMeasurements,
+					version: primRow.version + 1,
+					updatedAt: new Date(),
+				})
+				.where(
+					and(
+						eq(toothStates.id, primRow.id),
+						eq(toothStates.organizationId, organizationId),
+					),
+				);
+		}
+
+		await inner
+			.delete(toothStates)
+			.where(
+				and(
+					eq(toothStates.id, dupRow.id),
+					eq(toothStates.organizationId, organizationId),
+				),
+			);
+		droppedCount += 1;
+	}
+
+	return droppedCount;
+}
+
+/**
+ * Защита partial unique index `uq_perio_snap_one_draft_per_patient`:
+ * если у обеих карт открыт черновик пародонтограммы (`status = 'draft'`),
+ * черновик дубля не удаляется (чтобы не потерять замеры и не упасть по FK),
+ * а переводится в закрытый снимок (`closed`) перед переносом на основную карту.
+ */
+export async function reconcilePeriodontogramDrafts(
+	inner: TenantDb,
+	primaryPatientId: string,
+	duplicatePatientId: string,
+	organizationId: string,
+): Promise<number> {
+	const drafts = await inner
+		.select({
+			id: periodontogramSnapshots.id,
+			patientId: periodontogramSnapshots.patientId,
+			notes: periodontogramSnapshots.notes,
+		})
+		.from(periodontogramSnapshots)
+		.where(
+			and(
+				eq(periodontogramSnapshots.organizationId, organizationId),
+				eq(periodontogramSnapshots.status, "draft"),
+				inArray(periodontogramSnapshots.patientId, [primaryPatientId, duplicatePatientId]),
+			),
+		)
+		.orderBy(asc(periodontogramSnapshots.id))
+		.for("update");
+
+	const primaryHasDraft = drafts.some((d) => d.patientId === primaryPatientId);
+	if (!primaryHasDraft) return 0;
+
+	const duplicateDrafts = drafts.filter((d) => d.patientId === duplicatePatientId);
+	for (const dupDraft of duplicateDrafts) {
+		const nextNote = dupDraft.notes?.trim()
+			? `${dupDraft.notes.trim()}\nЧерновик закрыт при объединении карт пациента.`
+			: "Черновик закрыт при объединении карт пациента.";
+		await inner
+			.update(periodontogramSnapshots)
+			.set({
+				status: "closed",
+				notes: nextNote,
+				updatedAt: new Date(),
+			})
+			.where(
+				and(
+					eq(periodontogramSnapshots.id, dupDraft.id),
+					eq(periodontogramSnapshots.organizationId, organizationId),
+				),
+			);
+	}
+	return duplicateDrafts.length;
+}
+
+/**
+ * Объединение бонусных баллов перед удалением строки дубля (с детерминированным `FOR UPDATE`).
  */
 export async function mergeBonusBalances(
 	inner: TenantDb,
@@ -78,13 +265,26 @@ export async function mergeBonusBalances(
 	duplicatePatientId: string,
 	organizationId: string,
 ): Promise<void> {
+	await inner
+		.select({ id: patientBonusBalances.id })
+		.from(patientBonusBalances)
+		.where(
+			and(
+				eq(patientBonusBalances.organizationId, organizationId),
+				inArray(patientBonusBalances.patientId, [primaryPatientId, duplicatePatientId]),
+			),
+		)
+		.orderBy(asc(patientBonusBalances.id))
+		.for("update");
+
 	await inner.execute(sql`
 		update patient_bonus_balances p
-		set 
+		set
 			active_points = p.active_points + d.active_points,
 			pending_points = p.pending_points + d.pending_points,
 			lifetime_earned_points = p.lifetime_earned_points + d.lifetime_earned_points,
 			lifetime_spent_points = p.lifetime_spent_points + d.lifetime_spent_points,
+			lifetime_expired_points = p.lifetime_expired_points + d.lifetime_expired_points,
 			updated_at = now()
 		from patient_bonus_balances d
 		where p.patient_id = ${primaryPatientId}
@@ -95,7 +295,7 @@ export async function mergeBonusBalances(
 }
 
 /**
- * Снятие кольцевых и самореферальных связей между объединяемыми карточками.
+ * Снятие кольцевых, самореферальных и взаимных семейных связей между объединяемыми карточками.
  */
 export async function removeSelfReferralLoops(
 	inner: TenantDb,
@@ -116,6 +316,24 @@ export async function removeSelfReferralLoops(
 					and(
 						eq(patientReferrals.referrerPatientId, duplicatePatientId),
 						eq(patientReferrals.refereePatientId, primaryPatientId),
+					),
+				),
+			),
+		);
+
+	await inner
+		.delete(patientRelationships)
+		.where(
+			and(
+				eq(patientRelationships.organizationId, organizationId),
+				or(
+					and(
+						eq(patientRelationships.patientId, primaryPatientId),
+						eq(patientRelationships.relatedPatientId, duplicatePatientId),
+					),
+					and(
+						eq(patientRelationships.patientId, duplicatePatientId),
+						eq(patientRelationships.relatedPatientId, primaryPatientId),
 					),
 				),
 			),
@@ -170,21 +388,21 @@ export async function reconcileFamilyGroups(
 		);
 
 		if (dupFamily && primFamily) {
-			const dupBalKop =
+			const dupBalKop: bigint =
 				dupFamily.balanceKopecks != null
-					? Number(dupFamily.balanceKopecks)
-					: parseKopecks(dupFamily.balance);
-			if (dupBalKop > 0) {
-				const primBalKop =
+					? BigInt(dupFamily.balanceKopecks)
+					: BigInt(parseKopecks(dupFamily.balance));
+			if (dupBalKop > 0n) {
+				const primBalKop: bigint =
 					primFamily.balanceKopecks != null
-						? Number(primFamily.balanceKopecks)
-						: parseKopecks(primFamily.balance);
+						? BigInt(primFamily.balanceKopecks)
+						: BigInt(parseKopecks(primFamily.balance));
 				const totalBalKop = primBalKop + dupBalKop;
 				await inner
 					.update(familyGroups)
 					.set({
-						balance: kopecksToNumericString(totalBalKop),
-						balanceKopecks: BigInt(totalBalKop),
+						balance: bigintKopecksToNumericString(totalBalKop),
+						balanceKopecks: totalBalKop,
 						updatedAt: new Date(),
 					})
 					.where(
@@ -208,7 +426,7 @@ export async function reconcileFamilyGroups(
 						),
 					);
 				filledFields.push(
-					`семейный кошелек (${kopecksToNumericString(dupBalKop)} ₽ перенесено в основную группу)`,
+					`семейный кошелек (${bigintKopecksToNumericString(dupBalKop)} ₽ перенесено в основную группу)`,
 				);
 			}
 

@@ -1,9 +1,10 @@
 import React, { useEffect, useRef } from "react";
-import { CalendarCheck, Check, Edit3, FileText, Gift, Save, ShieldCheck, Users } from "lucide-react";
+import { Archive, CalendarCheck, Check, Edit3, FileText, Gift, GitMerge, Save, ShieldCheck, Users } from "lucide-react";
 import type { Patient } from "@dental/shared";
 import { printBlankMedicalConsent, printBlankMedicalContract } from "../blankContractPrint";
 import type { PatientHeaderRecord } from "../headerModules/patientHeaderTypes";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { useUiSurfaceStore } from "../../../store/uiSurfaceStore";
 import { DenteButton } from "../../ui";
 
 export interface PatientTopHeaderMenuProps {
@@ -38,6 +39,18 @@ export function PatientTopHeaderMenu({
 		if (selectedPatient?.id) {
 			emitClinicEvent("patient:open-family-wallet", { patientId: selectedPatient.id });
 		}
+	};
+
+	const handleOpenDuplicateMerge = () => {
+		onClose();
+		useUiSurfaceStore
+			.getState()
+			.openPrimaryModal("duplicate_merge", { patientId: selectedPatient?.id });
+	};
+
+	const handleOpenArchivePanel = () => {
+		onClose();
+		emitClinicEvent("patient:open-archive-panel", { patientId: selectedPatient?.id });
 	};
 
 	const itemCls = "w-full px-2.5 py-2.5 min-h-[44px] sm:min-h-[36px] sm:py-2 justify-start text-left font-semibold text-xs gap-2";
@@ -82,6 +95,13 @@ export function PatientTopHeaderMenu({
 			</DenteButton>
 			<DenteButton type="button" variant="ghost" onClick={() => { onClose(); void printBlankMedicalConsent(selectedPatient); }} className={itemCls} data-testid="header-print-blank-consent-btn" leftIcon={<ShieldCheck size={13} className="text-[var(--muted)] shrink-0" />}>
 				<span>Печать согласия на лечение</span>
+			</DenteButton>
+			<div className="h-px bg-[var(--line)] my-0.5" />
+			<DenteButton type="button" variant="ghost" onClick={handleOpenDuplicateMerge} className={itemCls} data-testid="header-merge-duplicates-btn" leftIcon={<GitMerge size={13} className="text-indigo-600 dark:text-indigo-400 shrink-0" />}>
+				<span>Объединить дубликаты</span>
+			</DenteButton>
+			<DenteButton type="button" variant="ghost" onClick={handleOpenArchivePanel} className={itemCls} data-testid="header-archive-btn" leftIcon={<Archive size={13} className="text-rose-500 shrink-0" />}>
+				<span>Отправить в архив</span>
 			</DenteButton>
 		</div>
 	);

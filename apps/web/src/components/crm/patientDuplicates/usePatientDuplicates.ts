@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
 import { useAppLogicContext } from "../../../contexts/AppLogicContext";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import {
 	type DuplicateCandidate,
@@ -11,6 +12,8 @@ import {
 	fetchDuplicatesForPatient,
 	mergeDuplicatePair,
 } from "../../../lib/patientDuplicatesApi";
+import { useClinicDomainInvalidation } from "../../../lib/query/index";
+import { usePatientStore } from "../../../store/patientStore";
 import { showToast } from "../../GlobalToast";
 import type { DuplicateConfirmState } from "./types";
 
@@ -21,9 +24,41 @@ function extractHttpStatus(err: unknown): number | null {
 	return null;
 }
 
-export function usePatientDuplicates(patientId?: string | undefined) {
+function redirectActivePatientContextAfterMerge(
+	mergedPatientId: string,
+	keepPatientId: string,
+): void {
+	const store = usePatientStore.getState();
+	if (store.selectedPatientId === mergedPatientId) {
+		store.setSelectedPatientId(keepPatientId);
+	}
+	if (typeof window !== "undefined" && typeof window.location?.hash === "string") {
+		const currentHash = window.location.hash;
+		if (currentHash.includes(mergedPatientId)) {
+			const nextHash = currentHash.replaceAll(mergedPatientId, keepPatientId);
+			window.history.replaceState(null, "", nextHash);
+		}
+	}
+}
+
+export interface UsePatientDuplicatesOptions {
+	readonly patientId?: string | undefined;
+	readonly autoOpenFirstComparison?: boolean | undefined;
+	readonly onMerged?: ((event: { keepPatientId: string; mergePatientId: string; summary: string }) => void) | undefined;
+}
+
+export function usePatientDuplicates(
+	patientIdOrOptions?: string | UsePatientDuplicatesOptions | undefined,
+) {
+	const options: UsePatientDuplicatesOptions =
+		typeof patientIdOrOptions === "string"
+			? { patientId: patientIdOrOptions }
+			: (patientIdOrOptions ?? {});
+	const { patientId, autoOpenFirstComparison = false, onMerged } = options;
+
 	const appLogic = useAppLogicContext();
 	const auth = appLogic?.auth;
+	const { invalidateDomains } = useClinicDomainInvalidation();
 	const [report, setReport] = useState<DuplicateReport | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [loading, setLoading] = useState(true);
@@ -38,21 +73,37 @@ export function usePatientDuplicates(patientId?: string | undefined) {
 		setError(null);
 		try {
 			const headers = auth ? auth.denteClinicalReadHeaders() : {};
+			let nextReport: DuplicateReport;
 			if (patientId) {
 				const candidates = await fetchDuplicatesForPatient(patientId, headers);
-				setReport({
+				nextReport = {
 					candidates,
 					examinedPatients: candidates.length,
 					dismissedPairs: 0,
 					note: "Показаны вероятные дубли для открытой карточки пациента.",
-				});
+				};
 			} else {
-				setReport(await fetchDuplicateReport(headers));
+				nextReport = await fetchDuplicateReport(headers);
+			}
+			setReport(nextReport);
+			if (autoOpenFirstComparison) {
+				const first = nextReport.candidates[0];
+				setConfirming((prev) => {
+					if (!first) return null;
+					if (prev && nextReport.candidates.some((c) => duplicatePairKey(c) === prev.key)) {
+						return prev;
+					}
+					const keepLeft =
+						patientId
+							? first.leftPatientId === patientId
+							: (first.left.visitsCount ?? 0) >= (first.right.visitsCount ?? 0);
+					return { key: duplicatePairKey(first), keepLeft };
+				});
 			}
 		} catch (loadError) {
 			showToast(
 				actionFailureToast(
-					"Ошибка выполнения операции",
+					"Не удалось загрузить список дублей",
 					extractHttpStatus(loadError),
 				),
 				"error",
@@ -62,7 +113,7 @@ export function usePatientDuplicates(patientId?: string | undefined) {
 		} finally {
 			setLoading(false);
 		}
-	}, [auth, patientId]);
+	}, [auth, autoOpenFirstComparison, patientId]);
 
 	useEffect(() => {
 		void load();
@@ -73,13 +124,15 @@ export function usePatientDuplicates(patientId?: string | undefined) {
 		const actionKey = `${key}:${keepLeft ? "left" : "right"}`;
 		const idempotencyKey = mergeKeysRef.current.get(actionKey) ?? generateUuidV7();
 		mergeKeysRef.current.set(actionKey, idempotencyKey);
+		const keepPatientId = keepLeft ? candidate.leftPatientId : candidate.rightPatientId;
+		const mergePatientId = keepLeft ? candidate.rightPatientId : candidate.leftPatientId;
 		setBusyPair(key);
 		setNotice(null);
 		try {
 			const data = await mergeDuplicatePair(
 				{
-					keepPatientId: keepLeft ? candidate.leftPatientId : candidate.rightPatientId,
-					mergePatientId: keepLeft ? candidate.rightPatientId : candidate.leftPatientId,
+					keepPatientId,
+					mergePatientId,
 					reason: "Объединено в разборе дублей",
 					idempotencyKey,
 				},
@@ -88,11 +141,19 @@ export function usePatientDuplicates(patientId?: string | undefined) {
 			mergeKeysRef.current.delete(actionKey);
 			setNotice(data.summary);
 			setConfirming(null);
+			redirectActivePatientContextAfterMerge(mergePatientId, keepPatientId);
+			emitClinicEvent("patient:updated", { patientId: keepPatientId, mergedPatientId: mergePatientId });
+			invalidateDomains(["patients", "schedule", "billing", "bootstrap"]);
+			if (appLogic?.refreshBrowserContinuity) {
+				void appLogic.refreshBrowserContinuity({ silent: true });
+			}
+			onMerged?.({ keepPatientId, mergePatientId, summary: data.summary });
+			showToast(data.summary, "success");
 			await load();
 		} catch (mergeError) {
 			showToast(
 				actionFailureToast(
-					"Ошибка выполнения операции",
+					"Не удалось объединить карточки",
 					extractHttpStatus(mergeError),
 				),
 				"error",
@@ -121,11 +182,12 @@ export function usePatientDuplicates(patientId?: string | undefined) {
 			);
 			dismissKeysRef.current.delete(key);
 			setNotice(data.message);
+			setConfirming((prev) => (prev?.key === key ? null : prev));
 			await load();
 		} catch (dismissError) {
 			showToast(
 				actionFailureToast(
-					"Ошибка выполнения операции",
+					"Не удалось скрыть пару дублей",
 					extractHttpStatus(dismissError),
 				),
 				"error",
@@ -144,6 +206,7 @@ export function usePatientDuplicates(patientId?: string | undefined) {
 		notice,
 		confirming,
 		setConfirming,
+		reload: load,
 		merge,
 		dismiss,
 	};

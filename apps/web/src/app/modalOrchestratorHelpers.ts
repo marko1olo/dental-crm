@@ -122,6 +122,11 @@ export function mapPrimaryModalToSurface(primaryModal: PrimaryModalState | null)
 				kind: "loyalty",
 				patientId: readPayloadString(payload, "patientId"),
 			};
+		case "duplicate_merge":
+			return {
+				kind: "duplicate_merge",
+				patientId: readPayloadString(payload, "patientId"),
+			};
 		case "emergency_rescue":
 			return { kind: "emergency_rescue" };
 		case "doctor_payroll":
@@ -185,6 +190,7 @@ export function withSurfacePatientId(
 		case "ukep":
 		case "dms":
 		case "loyalty":
+		case "duplicate_merge":
 		case "visiograph_comparison":
 		case "imaging_export":
 		case "cbct_direct":

@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { and, eq, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
+import { patientDuplicateDecisions } from "../../db/patientsSchema.js";
 import {
 	appointments,
 	chairs,
 	clinics,
 	organizations,
+	patientArchiveReasonsAndBlacklists,
 	patientInvoices,
 	patients,
 	payments,
@@ -18,6 +20,8 @@ import {
 import { registerPatientDuplicateRoutes } from "../../routes/patientDuplicates.js";
 import { registerScheduleRoutes } from "../../routes/schedule.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -109,6 +113,12 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 		try {
 			await withFixtureTenant(ORG_ID, async (tx) => {
 				await tx
+					.delete(patientDuplicateDecisions)
+					.where(eq(patientDuplicateDecisions.organizationId, ORG_ID));
+				await tx
+					.delete(patientArchiveReasonsAndBlacklists)
+					.where(eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_ID));
+				await tx
 					.delete(appointments)
 					.where(eq(appointments.organizationId, ORG_ID));
 				await tx
@@ -121,10 +131,12 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 					.delete(treatmentItems)
 					.where(eq(treatmentItems.organizationId, ORG_ID));
 				await tx.delete(chairs).where(eq(chairs.organizationId, ORG_ID));
+				await tx
+					.update(patients)
+					.set({ mergedIntoPatientId: null })
+					.where(eq(patients.organizationId, ORG_ID));
 				await tx.delete(patients).where(eq(patients.organizationId, ORG_ID));
-				await tx.delete(users).where(eq(users.organizationId, ORG_ID));
 			});
-			await purgeFixtureOrganizations([ORG_ID]);
 
 			await withFixtureTenant(ORG_ID, async (tx) => {
 				await tx
@@ -196,7 +208,7 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 							sunday: { start: "08:00", end: "20:00" },
 						},
 					},
-				]);
+				]).onConflictDoNothing();
 
 				// Пациенты А и Б (для теста расписания)
 				await tx.insert(patients).values([
@@ -270,6 +282,18 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 					},
 				]);
 			});
+
+			const staffSession = await issueStaffSession({
+				organizationId: ORG_ID,
+				user: {
+					id: DOCTOR_1_ID,
+					fullName: "Доктор Хирург Х.Х.",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			});
+			clinicHeaders["x-dente-staff-token"] = staffSession.staffToken;
 		} catch (error) {
 			if (!isDatabaseUnavailable(error)) throw error;
 			databaseAvailable = false;
@@ -277,9 +301,16 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(DOCTOR_1_ID, ORG_ID);
 		if (databaseAvailable) {
 			try {
 				await withFixtureTenant(ORG_ID, async (tx) => {
+					await tx
+						.delete(patientDuplicateDecisions)
+						.where(eq(patientDuplicateDecisions.organizationId, ORG_ID));
+					await tx
+						.delete(patientArchiveReasonsAndBlacklists)
+						.where(eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_ID));
 					await tx
 						.delete(appointments)
 						.where(eq(appointments.organizationId, ORG_ID));
@@ -293,10 +324,12 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 						.delete(treatmentItems)
 						.where(eq(treatmentItems.organizationId, ORG_ID));
 					await tx.delete(chairs).where(eq(chairs.organizationId, ORG_ID));
+					await tx
+						.update(patients)
+						.set({ mergedIntoPatientId: null })
+						.where(eq(patients.organizationId, ORG_ID));
 					await tx.delete(patients).where(eq(patients.organizationId, ORG_ID));
-					await tx.delete(users).where(eq(users.organizationId, ORG_ID));
 				});
-				await purgeFixtureOrganizations([ORG_ID]);
 			} catch (err) {
 				console.warn("prosecutorNinthWaveMergeCollisions cleanup error:", err);
 			}

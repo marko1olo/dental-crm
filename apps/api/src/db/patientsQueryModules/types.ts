@@ -12,6 +12,7 @@ export interface PatientUpdatedAtCursor {
 
 export interface GetPatientsOptions {
 	includeMerged?: boolean | undefined;
+	includeArchived?: boolean | undefined;
 	search?: string | undefined;
 	limit?: number | undefined;
 	cursor?: PatientKeysetCursor | undefined;

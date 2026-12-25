@@ -1,6 +1,11 @@
-import { and, eq, sql } from "drizzle-orm";
+import { formatKopecksToRub, rublesToKopecks } from "@dental/shared";
+import { and, asc, eq, gte, inArray, isNull, ne, sql } from "drizzle-orm";
 import { inMemoryBlacklist } from "../../db/patientArchiveReasonsAndBlacklistsQuery.js";
+import { patientAccountBalancesRub } from "../../db/patientsQueryModules/patientBalanceAndDebtsQuery.js";
 import {
+	appointments,
+	familyGroups,
+	installmentContracts,
 	patientArchiveReasons,
 	patientArchiveReasonsAndBlacklists,
 	patients,
@@ -11,6 +16,73 @@ import {
 	withTenantReadCtx,
 	withTenantWriteCtx,
 } from "../../db/rls.js";
+
+const ACTIVE_UPCOMING_APPOINTMENT_STATUSES = [
+	"planned",
+	"confirmed",
+	"arrived",
+	"in_treatment",
+] as const;
+
+export interface PatientArchivePreconditions {
+	readonly activeUpcomingAppointmentsCount: number;
+	readonly nextAppointmentAt: string | null;
+	readonly accountBalanceKopecks: number;
+	readonly unpaidDebtKopecks: number;
+	readonly depositKopecks: number;
+	readonly familyWalletKopecks: number;
+	readonly openInstallmentsCount: number;
+	readonly openInstallmentsRemainingKopecks: number;
+	readonly hasBlockers: boolean;
+}
+
+export class PatientArchivePreconditionError extends Error {
+	readonly code = "PatientArchivePreconditionBlocked" as const;
+	readonly preconditions: PatientArchivePreconditions;
+
+	constructor(preconditions: PatientArchivePreconditions, message: string) {
+		super(message);
+		this.name = "PatientArchivePreconditionError";
+		this.preconditions = preconditions;
+	}
+}
+
+export class PatientArchiveNotFoundError extends Error {
+	readonly code = "PatientNotFound" as const;
+
+	constructor(message = "Пациент не найден в этой клинике.") {
+		super(message);
+		this.name = "PatientArchiveNotFoundError";
+	}
+}
+
+function formatArchivePreconditionsMessage(preconditions: PatientArchivePreconditions): string {
+	const parts: string[] = [];
+	if (preconditions.activeUpcomingAppointmentsCount > 0) {
+		parts.push(
+			preconditions.activeUpcomingAppointmentsCount === 1
+				? "1 предстоящая запись"
+				: `предстоящих записей: ${preconditions.activeUpcomingAppointmentsCount}`,
+		);
+	}
+	if (preconditions.unpaidDebtKopecks > 0) {
+		parts.push(`долг ${formatKopecksToRub(preconditions.unpaidDebtKopecks)}`);
+	}
+	if (preconditions.depositKopecks > 0) {
+		parts.push(`переплата ${formatKopecksToRub(preconditions.depositKopecks)}`);
+	}
+	if (preconditions.familyWalletKopecks > 0) {
+		parts.push(`остаток семейного депозита ${formatKopecksToRub(preconditions.familyWalletKopecks)}`);
+	}
+	if (preconditions.openInstallmentsCount > 0) {
+		parts.push(
+			preconditions.openInstallmentsRemainingKopecks > 0
+				? `открытая рассрочка (${formatKopecksToRub(preconditions.openInstallmentsRemainingKopecks)})`
+				: `открытых рассрочек: ${preconditions.openInstallmentsCount}`,
+		);
+	}
+	return `Карту пока не отправили в архив — найдено: ${parts.join(", ")}. Отмените записи и закройте расчёты или подтвердите архивацию принудительно.`;
+}
 
 export interface ArchiveReasonDto {
 	id: string;
@@ -320,8 +392,121 @@ export class PatientArchiveReasonService {
 	}
 
 	/**
+	 * Проверяет активные будущие записи, долг, переплату и остаток семейного кошелька
+	 * перед переводом карты в архив.
+	 */
+	static async inspectArchivePreconditions(
+		organizationId: string,
+		patientId: string,
+		tx: TenantDb,
+		familyGroupId?: string | null,
+	): Promise<PatientArchivePreconditions> {
+		const now = new Date();
+		const upcomingRows = await tx
+			.select({
+				startsAt: appointments.startsAt,
+			})
+			.from(appointments)
+			.where(
+				and(
+					eq(appointments.organizationId, organizationId),
+					eq(appointments.patientId, patientId),
+					inArray(appointments.status, [...ACTIVE_UPCOMING_APPOINTMENT_STATUSES]),
+					gte(appointments.startsAt, now),
+				),
+			)
+			.orderBy(asc(appointments.startsAt));
+
+		const activeUpcomingAppointmentsCount = upcomingRows.length;
+		const nextAppointmentAt = upcomingRows[0]?.startsAt
+			? new Date(upcomingRows[0].startsAt).toISOString()
+			: null;
+
+		const balances = await patientAccountBalancesRub(organizationId, [patientId], tx);
+		const balanceRub = balances.get(patientId) ?? 0;
+		const accountBalanceKopecks =
+			typeof balanceRub === "number" && Number.isFinite(balanceRub)
+				? rublesToKopecks(balanceRub)
+				: 0;
+		const unpaidDebtKopecks = accountBalanceKopecks < 0 ? -accountBalanceKopecks : 0;
+		const depositKopecks = accountBalanceKopecks > 0 ? accountBalanceKopecks : 0;
+
+		let familyWalletKopecks = 0;
+		if (familyGroupId) {
+			const [group] = await tx
+				.select({
+					balanceKopecks: familyGroups.balanceKopecks,
+				})
+				.from(familyGroups)
+				.where(
+					and(
+						eq(familyGroups.id, familyGroupId),
+						eq(familyGroups.organizationId, organizationId),
+					),
+				)
+				.limit(1);
+			const groupBalanceKop = group?.balanceKopecks ? BigInt(group.balanceKopecks) : 0n;
+			if (groupBalanceKop > 0n) {
+				const [otherActiveMember] = await tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(
+						and(
+							eq(patients.organizationId, organizationId),
+							eq(patients.familyGroupId, familyGroupId),
+							eq(patients.status, "active"),
+							isNull(patients.mergedIntoPatientId),
+							ne(patients.id, patientId),
+						),
+					)
+					.limit(1);
+				if (!otherActiveMember) {
+					familyWalletKopecks = Number(groupBalanceKop);
+				}
+			}
+		}
+
+		const installmentRows = await tx
+			.select({
+				remainingAmountKopecks: installmentContracts.remainingAmountKopecks,
+			})
+			.from(installmentContracts)
+			.where(
+				and(
+					eq(installmentContracts.organizationId, organizationId),
+					eq(installmentContracts.patientId, patientId),
+					inArray(installmentContracts.status, ["active", "overdue"]),
+				),
+			);
+		const openInstallmentsCount = installmentRows.length;
+		const openInstallmentsRemainingKopecks = installmentRows.reduce(
+			(acc, row) => acc + Number(row.remainingAmountKopecks ?? 0n),
+			0,
+		);
+
+		const hasBlockers =
+			activeUpcomingAppointmentsCount > 0 ||
+			unpaidDebtKopecks > 0 ||
+			depositKopecks > 0 ||
+			familyWalletKopecks > 0 ||
+			openInstallmentsCount > 0;
+
+		return {
+			activeUpcomingAppointmentsCount,
+			nextAppointmentAt,
+			accountBalanceKopecks,
+			unpaidDebtKopecks,
+			depositKopecks,
+			familyWalletKopecks,
+			openInstallmentsCount,
+			openInstallmentsRemainingKopecks,
+			hasBlockers,
+		};
+	}
+
+	/**
 	 * Списание карты пациента в архив с фиксацией правового обоснования по 323-ФЗ
-	 * и блокировкой создания приемов.
+	 * и проверкой будущих записей, долга и депозита.
 	 */
 	static async archivePatient(
 		organizationId: string,
@@ -332,6 +517,7 @@ export class PatientArchiveReasonService {
 			notes?: string | undefined;
 			isBlacklisted?: boolean | undefined;
 			blacklistReason?: string | undefined;
+			forceArchive?: boolean | undefined;
 			actorUserId?: string | null | undefined;
 			tx?: TenantDb | undefined;
 		},
@@ -340,13 +526,18 @@ export class PatientArchiveReasonService {
 		isBookingBlocked: boolean;
 		legalBasis: string;
 		reasonName: string;
+		preconditions: PatientArchivePreconditions;
 	}> {
 		const run = async (tx: TenantDb) => {
 			await this.ensureDefaultReasons(organizationId, tx);
 
-			// 1. Проверяем пациента
+			// 1. Блокируем и проверяем пациента
 			const [patient] = await tx
-				.select({ id: patients.id, fullName: patients.fullName })
+				.select({
+					id: patients.id,
+					fullName: patients.fullName,
+					familyGroupId: patients.familyGroupId,
+				})
 				.from(patients)
 				.where(
 					and(
@@ -354,10 +545,26 @@ export class PatientArchiveReasonService {
 						eq(patients.organizationId, organizationId),
 					),
 				)
+				.orderBy(asc(patients.id))
+				.for("update")
 				.limit(1);
 
 			if (!patient) {
-				throw new Error("Пациент не найден в данной клинике.");
+				throw new PatientArchiveNotFoundError();
+			}
+
+			// 1б. Защита от тихой потери денег и предстоящих записей при архивации
+			const preconditions = await this.inspectArchivePreconditions(
+				organizationId,
+				input.patientId,
+				tx,
+				patient.familyGroupId,
+			);
+			if (preconditions.hasBlockers && input.forceArchive !== true) {
+				throw new PatientArchivePreconditionError(
+					preconditions,
+					formatArchivePreconditionsMessage(preconditions),
+				);
 			}
 
 			// 2. Ищем причину по коду или fallback
@@ -378,7 +585,7 @@ export class PatientArchiveReasonService {
 			// 3. Обновляем статус пациента
 			await tx
 				.update(patients)
-				.set({ status: "archived" })
+				.set({ status: "archived", updatedAt: new Date() })
 				.where(
 					and(
 						eq(patients.id, input.patientId),
@@ -417,6 +624,7 @@ export class PatientArchiveReasonService {
 				isBookingBlocked,
 				legalBasis,
 				reasonName,
+				preconditions,
 			};
 		};
 		return input.tx ? run(input.tx) : withTenantWriteCtx(organizationId, run);

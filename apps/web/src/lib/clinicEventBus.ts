@@ -54,9 +54,15 @@ export interface ClinicEventMap {
 	readonly "patient:open-recalls-hub": ClinicEventDetail;
 	readonly "patient:open-family-wallet": ClinicEventDetail;
 	readonly "patient:open-photo-protocol": ClinicEventDetail;
+	readonly "patient:open-archive-panel": { readonly patientId?: string | undefined } | ClinicEventDetail;
 	readonly "family:data-changed": ClinicEventDetail;
 	readonly "staff:switched": ClinicEventDetail;
 	readonly "auth:changed": ClinicEventDetail;
+	readonly "auth:session-expired": {
+		readonly rawUrl?: string | undefined;
+		readonly method?: string | undefined;
+		readonly reason?: string | undefined;
+	};
 	readonly "lan:changed": ClinicEventDetail;
 	readonly "lan:paired": ClinicEventDetail;
 	readonly "branch:changed": ClinicEventDetail;

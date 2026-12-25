@@ -1,6 +1,7 @@
 import { toPlainRecordOrNull } from "../../lib/safeHttpJson.js";
 import {
 	convertQwertyMistype,
+	extractPhoneSearchNeedle,
 	phoneKey,
 	transliterateLatinToCyrillic,
 } from "../../services/patients/duplicateDetection.js";
@@ -30,18 +31,20 @@ export function filterPatientsBySearchQuery<
 	const qLower = searchRaw.toLowerCase().trim();
 	if (!qLower) return patients;
 
-	const qwertySearch = convertQwertyMistype(qLower);
-	const translitSearch = transliterateLatinToCyrillic(qLower);
+	const qNormalized = qLower.replace(/ё/g, "е");
+	const qwertySearch = convertQwertyMistype(qLower).replace(/ё/g, "е");
+	const translitSearch = transliterateLatinToCyrillic(qLower).replace(/ё/g, "е");
 	const searchDigits = qLower.replace(/\D/g, "");
 	const searchPk = phoneKey(qLower);
+	const searchPhoneNeedle = extractPhoneSearchNeedle(qLower);
 
 	return patients.filter((p) => {
 		const nameStr = typeof p.fullName === "string" ? p.fullName : "";
-		const nameLower = nameStr.toLowerCase();
+		const nameLower = nameStr.toLowerCase().replace(/ё/g, "е");
 		const nameMatch =
-			nameLower.includes(qLower) ||
-			(qwertySearch !== qLower && nameLower.includes(qwertySearch)) ||
-			(translitSearch !== qLower && nameLower.includes(translitSearch));
+			nameLower.includes(qNormalized) ||
+			(qwertySearch !== qNormalized && nameLower.includes(qwertySearch)) ||
+			(translitSearch !== qNormalized && nameLower.includes(translitSearch));
 
 		const pPhone = typeof p.phone === "string" ? p.phone : "";
 		const phoneDigits = pPhone.replace(/\D/g, "");
@@ -49,6 +52,7 @@ export function filterPatientsBySearchQuery<
 		const phoneMatch =
 			pPhone.toLowerCase().includes(qLower) ||
 			(searchDigits.length >= 4 && phoneDigits.includes(searchDigits)) ||
+			(searchPhoneNeedle !== null && phoneDigits.includes(searchPhoneNeedle)) ||
 			(searchPk !== null && phonePk !== null && searchPk === phonePk);
 
 		const pEmail = typeof p.email === "string" ? p.email : "";

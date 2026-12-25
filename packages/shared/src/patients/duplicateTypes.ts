@@ -20,14 +20,17 @@ export type DuplicateReason =
 	/** Совпал государственный СНИЛС (11 цифр). */
 	| "same_snils";
 
-/** Карточка в паре. Телефон и дата рождения нужны, чтобы человек мог сверить. */
+/** Карточка в паре. Телефон, дата рождения и сводка нужны, чтобы человек мог сверить. */
 export type DuplicateSide = {
 	patientId: string;
 	fullName: string;
 	phone: string | null;
 	birthDate: string | null;
 	email: string | null;
-	snils?: string | null;
+	snils?: string | null | undefined;
+	visitsCount?: number | undefined;
+	balanceKopecks?: number | undefined;
+	bonusPoints?: number | undefined;
 };
 
 export type DuplicateCandidate = {

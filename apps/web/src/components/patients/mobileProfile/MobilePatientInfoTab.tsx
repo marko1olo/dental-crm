@@ -4,10 +4,13 @@
  */
 
 import type { Patient } from "@dental/shared";
+import { GitMerge } from "lucide-react";
 import React from "react";
 import type { PatientCoreDraft } from "../../../AppConstants";
+import { useUiSurfaceStore } from "../../../store/uiSurfaceStore";
 import { formatPhoneNumber } from "../../../utils/inputSanitation";
 import { DenteButton, DenteTextarea } from "../../ui";
+import { PatientArchiveAndBlacklistWidget } from "../PatientArchiveAndBlacklistWidget";
 import { MobilePatientToothQuadrantSelector } from "./MobilePatientToothQuadrantSelector";
 
 export interface MobilePatientInfoTabProps {
@@ -96,6 +99,26 @@ export const MobilePatientInfoTab: React.FC<MobilePatientInfoTabProps> = ({
 			</div>
 
 			<MobilePatientToothQuadrantSelector patientId={patient.id} />
+
+			<div className="p-3.5 rounded-2xl bg-[var(--paper)] border border-[var(--line)] shadow-2xs flex flex-col gap-2.5">
+				<h3 className="text-xs font-bold text-[var(--muted)] m-0">Дубликаты и управление картой</h3>
+				<DenteButton
+					type="button"
+					variant="secondary"
+					data-testid="mobile-merge-duplicates-btn"
+					onClick={() =>
+						useUiSurfaceStore
+							.getState()
+							.openPrimaryModal("duplicate_merge", { patientId: patient.id })
+					}
+					className="w-full min-h-[44px] rounded-xl text-sm font-semibold justify-center gap-2"
+					leftIcon={<GitMerge className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+				>
+					Объединить дубликаты
+				</DenteButton>
+			</div>
+
+			<PatientArchiveAndBlacklistWidget patientId={patient.id} />
 		</div>
 	);
 };

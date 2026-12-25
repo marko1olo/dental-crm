@@ -141,6 +141,10 @@ export type OrchestratedModalSurface =
 	| {
 			readonly kind: "doctor_payroll_detail";
 			readonly detail?: DoctorPayrollPayload | undefined;
+	  }
+	| {
+			readonly kind: "duplicate_merge";
+			readonly patientId?: string | undefined;
 	  };
 
 const CT_MODAL_KINDS = new Set<OrchestratedModalSurface["kind"]>([
@@ -152,6 +156,7 @@ const CT_MODAL_KINDS = new Set<OrchestratedModalSurface["kind"]>([
 
 export const ORCHESTRATED_PRIMARY_MODAL_IDS = new Set<string>([
 	"loyalty",
+	"duplicate_merge",
 	"emergency_rescue",
 	"doctor_payroll",
 	"payroll",

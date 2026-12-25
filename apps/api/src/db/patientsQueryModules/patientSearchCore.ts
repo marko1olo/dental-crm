@@ -12,6 +12,7 @@ import { buildDescTimestampIdKeysetCondition } from "../keysetPagination.js";
 import { isPlainRecord, toPlainRecord, toPlainRecordOrNull } from "../../lib/safeHttpJson.js";
 import {
 	convertQwertyMistype,
+	extractPhoneSearchNeedle,
 	phoneKey,
 	transliterateLatinToCyrillic,
 } from "../../services/patients/duplicateDetection.js";
@@ -273,20 +274,25 @@ export async function getPatientsFromDb(
 		if (!options.includeMerged) {
 			list = list.filter((p) => !p.mergedIntoPatientId);
 		}
+		if (options.includeArchived === false) {
+			list = list.filter((p) => p.status !== "archived");
+		}
 		if (options.search && options.search.trim().length > 0) {
 			const qLower = options.search.trim().toLowerCase();
-			const qwertySearch = convertQwertyMistype(qLower);
-			const translitSearch = transliterateLatinToCyrillic(qLower);
+			const qNormalized = qLower.replace(/ё/g, "е");
+			const qwertySearch = convertQwertyMistype(qLower).replace(/ё/g, "е");
+			const translitSearch = transliterateLatinToCyrillic(qLower).replace(/ё/g, "е");
 			const searchDigits = qLower.replace(/\D/g, "");
 			const searchPk = phoneKey(qLower);
+			const searchPhoneNeedle = extractPhoneSearchNeedle(qLower);
 
 			list = list.filter((p) => {
 				const nameStr = typeof p.fullName === "string" ? p.fullName : "";
-				const nameLower = nameStr.toLowerCase();
+				const nameLower = nameStr.toLowerCase().replace(/ё/g, "е");
 				const nameMatch =
-					nameLower.includes(qLower) ||
-					(qwertySearch !== qLower && nameLower.includes(qwertySearch)) ||
-					(translitSearch !== qLower && nameLower.includes(translitSearch));
+					nameLower.includes(qNormalized) ||
+					(qwertySearch !== qNormalized && nameLower.includes(qwertySearch)) ||
+					(translitSearch !== qNormalized && nameLower.includes(translitSearch));
 
 				const pPhone = typeof p.phone === "string" ? p.phone : "";
 				const phoneDigits = pPhone.replace(/\D/g, "");
@@ -294,6 +300,7 @@ export async function getPatientsFromDb(
 				const phoneMatch =
 					pPhone.toLowerCase().includes(qLower) ||
 					(searchDigits.length >= 4 && phoneDigits.includes(searchDigits)) ||
+					(searchPhoneNeedle !== null && phoneDigits.includes(searchPhoneNeedle)) ||
 					(searchPk !== null && phonePk !== null && searchPk === phonePk);
 
 				const pEmail = typeof p.email === "string" ? p.email : "";
@@ -377,6 +384,9 @@ export async function getPatientsFromDb(
 		if (!options.includeMerged) {
 			conditions.push(isNull(schema.patients.mergedIntoPatientId));
 		}
+		if (options.includeArchived === false) {
+			conditions.push(sql`${schema.patients.status} <> 'archived'`);
+		}
 		if (options.updatedAtCursor) {
 			const cursorTs =
 				options.updatedAtCursor.updatedAt instanceof Date
@@ -413,10 +423,12 @@ export async function getPatientsFromDb(
 			const qwerty = convertQwertyMistype(raw);
 			const translit = transliterateLatinToCyrillic(raw);
 			const rawDigits = raw.replace(/\D/g, "");
+			const phoneNeedle = extractPhoneSearchNeedle(raw);
 			const isPurePhoneDigitsQuery = rawDigits.length >= 3 && /^[\d+\-()\s]+$/.test(raw);
 
 			if (isPurePhoneDigitsQuery) {
-				const phoneSearchDigits = rawDigits.length >= 10 ? rawDigits.slice(-10) : rawDigits;
+				const phoneSearchDigits =
+					phoneNeedle ?? (rawDigits.length >= 10 ? rawDigits.slice(-10) : rawDigits);
 				const digitCondition = or(
 					sql`regexp_replace(coalesce(${schema.patients.phone}, ''), '\\D', '', 'g') LIKE ${`%${escapeLikePattern(phoneSearchDigits)}%`}`,
 					sql`${PATIENT_SEARCH_TEXT_EXPR} ILIKE ${`%${escapeLikePattern(rawDigits)}%`}`,
@@ -425,12 +437,20 @@ export async function getPatientsFromDb(
 					conditions.push(digitCondition);
 				}
 			} else {
-				const needles = Array.from(new Set([raw, qwerty, translit].filter((v) => v.length > 0)));
+				const needles = Array.from(
+					new Set(
+						[raw, qwerty, translit]
+							.map((v) => v.toLowerCase().replace(/ё/g, "е"))
+							.filter((v) => v.length > 0),
+					),
+				);
 				const searchOr = needles.map(
-					(needle) => sql`${PATIENT_SEARCH_TEXT_EXPR} ILIKE ${`%${escapeLikePattern(needle)}%`}`,
+					(needle) =>
+						sql`translate(lower(${PATIENT_SEARCH_TEXT_EXPR}), 'ё', 'е') LIKE ${`%${escapeLikePattern(needle)}%`}`,
 				);
 				if (rawDigits.length >= 4) {
-					const phoneSearchDigits = rawDigits.length >= 10 ? rawDigits.slice(-10) : rawDigits;
+					const phoneSearchDigits =
+						phoneNeedle ?? (rawDigits.length >= 10 ? rawDigits.slice(-10) : rawDigits);
 					searchOr.push(
 						sql`regexp_replace(coalesce(${schema.patients.phone}, ''), '\\D', '', 'g') LIKE ${`%${escapeLikePattern(phoneSearchDigits)}%`}`,
 					);

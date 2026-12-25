@@ -5,13 +5,12 @@
  * «Иванов Иван Иванович» на приёме. Дальше снимки в одной карточке, оплаты в
  * другой, долг не виден ни там, ни там, напоминание уходит дважды.
  *
- * Виджет PatientDuplicateMergeQueuesWidget существует и читает
- * /api/crm/patient-duplicate-merge-queues — этого маршрута не существует,
- * проверено живым запросом (404). Здесь появляется работающий разбор.
+ * Виджет PatientDuplicateMergeQueuesWidget и модалка разбора дублей читают
+ * эти канонические маршруты через apps/web/src/lib/patientDuplicatesApi.ts.
  *
- * ДОСТУП: чтение — patients.read, слияние — patients.write. Слияние медицинских
- * карт необратимо по смыслу, поэтому оно требует права на запись картотеки, а
- * не просто открытого раздела.
+ * ДОСТУП: чтение — patients.read, слияние и dismiss — patients.write со строгим
+ * requireStaffToken: true (необратимое слияние медкарт обязано фиксировать
+ * персонального actorUserId в audit_events).
  */
 
 import type { FastifyInstance, FastifyReply } from "fastify";
@@ -73,8 +72,12 @@ function validationError(reply: FastifyReply, message: string) {
 		.send({ error: "PatientDuplicateValidationError", message });
 }
 
-const duplicateAuthOptions = {
+const duplicateReadAuthOptions = {
 	allowClinicTokenWithoutStaff: true,
+} as const;
+
+const duplicateMutationAuthOptions = {
+	requireStaffToken: true,
 } as const;
 
 export async function registerPatientDuplicateRoutes(app: FastifyInstance) {
@@ -83,8 +86,8 @@ export async function registerPatientDuplicateRoutes(app: FastifyInstance) {
 		method: "GET",
 		path: "/api/patients/duplicates",
 		permission: "patients.read",
-		authOptions: duplicateAuthOptions,
-		handler: async ({ organizationId, request, reply }) => {
+		authOptions: duplicateReadAuthOptions,
+		handler: async ({ organizationId, tx, request, reply }) => {
 			const parsed = listQuerySchema.safeParse(request.query);
 			if (!parsed.success)
 				return validationError(
@@ -97,7 +100,7 @@ export async function registerPatientDuplicateRoutes(app: FastifyInstance) {
 				options.minConfidence = parsed.data.minConfidence;
 			if (parsed.data.limit !== undefined) options.limit = parsed.data.limit;
 
-			return findDuplicateCandidates(organizationId, options);
+			return findDuplicateCandidates(organizationId, options, tx);
 		},
 	});
 
@@ -106,8 +109,8 @@ export async function registerPatientDuplicateRoutes(app: FastifyInstance) {
 		method: "GET",
 		path: "/api/patients/:patientId/duplicates",
 		permission: "patients.read",
-		authOptions: duplicateAuthOptions,
-		handler: async ({ organizationId, request, reply }) => {
+		authOptions: duplicateReadAuthOptions,
+		handler: async ({ organizationId, tx, request, reply }) => {
 			const rawPatientId =
 				typeof request.params === "object" && request.params !== null
 					? Reflect.get(request.params, "patientId")
@@ -116,7 +119,7 @@ export async function registerPatientDuplicateRoutes(app: FastifyInstance) {
 			if (!patientId || !PATIENT_DUPLICATES_UUID_PATTERN.test(patientId)) {
 				return validationError(reply, "Некорректный идентификатор пациента (ожидается формат UUID).");
 			}
-			const belongs = await patientBelongsToOrganization(organizationId, patientId);
+			const belongs = await patientBelongsToOrganization(organizationId, patientId, tx);
 			if (!belongs) {
 				return reply.code(404).send({
 					error: "PatientNotFound",
@@ -124,7 +127,7 @@ export async function registerPatientDuplicateRoutes(app: FastifyInstance) {
 				});
 			}
 
-			const candidates = await duplicatesForPatient(organizationId, patientId);
+			const candidates = await duplicatesForPatient(organizationId, patientId, tx);
 			return { patientId, candidates };
 		},
 	});
@@ -137,9 +140,9 @@ export async function registerPatientDuplicateRoutes(app: FastifyInstance) {
 		method: "POST",
 		path: "/api/patients/duplicates/merge",
 		permission: "patients.write",
-		authOptions: duplicateAuthOptions,
+		authOptions: duplicateMutationAuthOptions,
 		idempotency: "optional_header",
-		handler: async ({ principal, organizationId, request, reply }) => {
+		handler: async ({ principal, organizationId, tx, request, reply }) => {
 			const parsed = mergeSchema.safeParse(request.body);
 			if (!parsed.success) {
 				return validationError(
@@ -154,6 +157,7 @@ export async function registerPatientDuplicateRoutes(app: FastifyInstance) {
 				duplicatePatientId: parsed.data.duplicatePatientId,
 				performedByUserId: principal.userId ?? null,
 				reason: parsed.data.reason ?? null,
+				tx,
 			});
 
 			if (!result.ok)
@@ -187,10 +191,10 @@ export async function registerPatientDuplicateRoutes(app: FastifyInstance) {
 		method: "POST",
 		path: "/api/patients/duplicates/dismiss",
 		permission: "patients.write",
-		authOptions: duplicateAuthOptions,
+		authOptions: duplicateMutationAuthOptions,
 		idempotency: "optional_header",
 		schema: duplicateMutationSchema,
-		handler: async ({ principal, organizationId, request, reply }) => {
+		handler: async ({ principal, organizationId, tx, request, reply }) => {
 			const parsed = dismissSchema.safeParse(request.body);
 			if (!parsed.success)
 				return validationError(reply, "Укажите две разные карточки.");
@@ -201,10 +205,18 @@ export async function registerPatientDuplicateRoutes(app: FastifyInstance) {
 				rightPatientId: parsed.data.rightPatientId,
 				performedByUserId: principal.userId ?? null,
 				reason: parsed.data.reason ?? null,
+				tx,
 			});
 
-			if (!result.ok)
-				return validationError(reply, result.reason ?? "Пара не сохранена.");
+			if (!result.ok) {
+				const isNotFound = result.reason?.includes("не найдена");
+				return isNotFound
+					? reply.code(404).send({
+							error: "PatientNotFound",
+							message: result.reason,
+						})
+					: validationError(reply, result.reason ?? "Пара не сохранена.");
+			}
 			return {
 				ok: true,
 				message: "Пара помечена как разные люди и больше не предлагается.",

@@ -26,12 +26,14 @@
  * автоматически нельзя ни при каких условиях.
  */
 
-import { and, eq, isNull, or } from "drizzle-orm";
-import { withTenantReadCtx } from "../../db/rls.js";
+import { rublesToKopecks } from "@dental/shared";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
+import { patientAccountBalancesRub } from "../../db/patientsQueryModules/patientBalanceAndDebtsQuery.js";
 import { queryPatientDuplicateCandidates } from "../../db/patientsQueryModules/patientMergeAndArchiveQuery.js";
 import { patientDuplicateDecisions } from "../../db/patientsSchema.js";
-import { patients } from "../../db/schema.js";
+import { patientBonusBalances, patients, visits } from "../../db/schema.js";
 export * from "./duplicateFuzzyMetrics.js";
 import {
 	areSurnamesMatching,
@@ -336,249 +338,368 @@ export type FindDuplicatesOptions = {
 };
 
 
+type SideMetrics = {
+	visitsCount: number;
+	balanceKopecks: number;
+	bonusPoints: number;
+};
+
+async function enrichCandidateMetrics(
+	executor: TenantDb,
+	organizationId: string,
+	candidates: DuplicateCandidate[],
+): Promise<DuplicateCandidate[]> {
+	if (candidates.length === 0) return candidates;
+	const idSet = new Set<string>();
+	for (const candidate of candidates) {
+		idSet.add(candidate.leftPatientId);
+		idSet.add(candidate.rightPatientId);
+	}
+	const patientIds = [...idSet];
+	if (patientIds.length === 0) return candidates;
+
+	const [visitCounts, balancesRub, bonusRows] = [
+		await executor
+			.select({
+				patientId: visits.patientId,
+				cnt: sql<number>`count(*)::int`,
+			})
+			.from(visits)
+			.where(
+				and(
+					eq(visits.organizationId, organizationId),
+					inArray(visits.patientId, patientIds),
+				),
+			)
+			.groupBy(visits.patientId),
+		await patientAccountBalancesRub(organizationId, patientIds, executor),
+		await executor
+			.select({
+				patientId: patientBonusBalances.patientId,
+				activePoints: patientBonusBalances.activePoints,
+			})
+			.from(patientBonusBalances)
+			.where(
+				and(
+					eq(patientBonusBalances.organizationId, organizationId),
+					inArray(patientBonusBalances.patientId, patientIds),
+				),
+			),
+	];
+
+	const metricsById = new Map<string, SideMetrics>();
+	for (const id of patientIds) {
+		const rawRub = balancesRub.get(id);
+		const balanceKopecks =
+			typeof rawRub === "number" && Number.isFinite(rawRub)
+				? rublesToKopecks(rawRub)
+				: 0;
+		metricsById.set(id, {
+			visitsCount: 0,
+			balanceKopecks,
+			bonusPoints: 0,
+		});
+	}
+	for (const row of visitCounts) {
+		const entry = metricsById.get(row.patientId);
+		if (entry && Number.isFinite(row.cnt)) {
+			entry.visitsCount = row.cnt;
+		}
+	}
+	for (const row of bonusRows) {
+		const entry = metricsById.get(row.patientId);
+		const parsed = Number(row.activePoints);
+		if (entry && Number.isFinite(parsed)) {
+			entry.bonusPoints = Math.round(parsed);
+		}
+	}
+
+	return candidates.map((candidate) => {
+		const leftMetrics = metricsById.get(candidate.leftPatientId);
+		const rightMetrics = metricsById.get(candidate.rightPatientId);
+		return {
+			...candidate,
+			left: leftMetrics
+				? {
+						...candidate.left,
+						visitsCount: leftMetrics.visitsCount,
+						balanceKopecks: leftMetrics.balanceKopecks,
+						bonusPoints: leftMetrics.bonusPoints,
+					}
+				: candidate.left,
+			right: rightMetrics
+				? {
+						...candidate.right,
+						visitsCount: rightMetrics.visitsCount,
+						balanceKopecks: rightMetrics.balanceKopecks,
+						bonusPoints: rightMetrics.bonusPoints,
+					}
+				: candidate.right,
+		};
+	});
+}
+
 export async function findDuplicateCandidates(
 	organizationId: string,
 	options: FindDuplicatesOptions = {},
+	tx?: TenantDb,
 ): Promise<DuplicateReport> {
 	const minConfidence = Math.max(0, Math.min(1, options.minConfidence ?? 0.3));
 	const limit = Math.max(1, Math.min(500, options.limit ?? 100));
 
-	const { rows: rawRows, decisions } = await withTenantReadCtx(
-		organizationId,
-		async (tx) => {
-			const patientRows = await tx
-				.select({
-					id: patients.id,
-					fullName: patients.fullName,
-					phone: patients.phone,
-					email: patients.email,
-					birthDate: patients.birthDate,
-					administrativeProfile: patients.administrativeProfile,
-				})
-				.from(patients)
-				.where(
-					and(
-						eq(patients.organizationId, organizationId),
-						eq(patients.status, "active"),
-						isNull(patients.mergedIntoPatientId),
-					),
-				);
+	const runScan = async (executor: TenantDb): Promise<DuplicateReport> => {
+		const rawRows = await executor
+			.select({
+				id: patients.id,
+				fullName: patients.fullName,
+				phone: patients.phone,
+				email: patients.email,
+				birthDate: patients.birthDate,
+				administrativeProfile: patients.administrativeProfile,
+			})
+			.from(patients)
+			.where(
+				and(
+					eq(patients.organizationId, organizationId),
+					eq(patients.status, "active"),
+					isNull(patients.mergedIntoPatientId),
+				),
+			);
 
-			// Пары, про которые человек уже сказал «это не дубли» или которые объединены.
-			const decisionRows = await tx
-				.select({
-					leftPatientId: patientDuplicateDecisions.leftPatientId,
-					rightPatientId: patientDuplicateDecisions.rightPatientId,
-				})
-				.from(patientDuplicateDecisions)
-				.where(eq(patientDuplicateDecisions.organizationId, organizationId));
+		// Пары, про которые человек уже сказал «это не дубли» или которые объединены.
+		const decisions = await executor
+			.select({
+				leftPatientId: patientDuplicateDecisions.leftPatientId,
+				rightPatientId: patientDuplicateDecisions.rightPatientId,
+			})
+			.from(patientDuplicateDecisions)
+			.where(eq(patientDuplicateDecisions.organizationId, organizationId));
 
-			return { rows: patientRows, decisions: decisionRows };
-		},
-	);
+		const rows: PatientRow[] = rawRows.map((r) => ({
+			id: r.id,
+			fullName: r.fullName,
+			phone: r.phone,
+			email: r.email,
+			birthDate: r.birthDate,
+			snils:
+				isPlainRecord(r.administrativeProfile) &&
+				typeof r.administrativeProfile.snils === "string"
+					? r.administrativeProfile.snils
+					: null,
+		}));
+		const hidden = new Set(
+			decisions.map((row) => pairKey(row.leftPatientId, row.rightPatientId)),
+		);
 
-	const rows: PatientRow[] = rawRows.map((r) => ({
-		id: r.id,
-		fullName: r.fullName,
-		phone: r.phone,
-		email: r.email,
-		birthDate: r.birthDate,
-		snils:
-			isPlainRecord(r.administrativeProfile) &&
-			typeof r.administrativeProfile.snils === "string"
-				? r.administrativeProfile.snils
-				: null,
-	}));
-	const hidden = new Set(
-		decisions.map((row) => pairKey(row.leftPatientId, row.rightPatientId)),
-	);
+		const byName = new Map<string, PatientRow[]>();
+		const byPhone = new Map<string, PatientRow[]>();
+		const byEmail = new Map<string, PatientRow[]>();
+		const bySnils = new Map<string, PatientRow[]>();
+		const byBirthDate = new Map<string, PatientRow[]>();
 
-	const byName = new Map<string, PatientRow[]>();
-	const byPhone = new Map<string, PatientRow[]>();
-	const byEmail = new Map<string, PatientRow[]>();
-	const bySnils = new Map<string, PatientRow[]>();
-
-	for (const row of rows) {
-		const name = nameKey(row.fullName);
-		if (name) {
-			const bucket = byName.get(name) ?? [];
-			bucket.push(row);
-			byName.set(name, bucket);
+		for (const row of rows) {
+			const name = nameKey(row.fullName);
+			if (name) {
+				const bucket = byName.get(name) ?? [];
+				bucket.push(row);
+				byName.set(name, bucket);
+			}
+			const pKeys = phoneKeys(row.phone);
+			for (const phone of pKeys) {
+				const bucket = byPhone.get(phone) ?? [];
+				bucket.push(row);
+				byPhone.set(phone, bucket);
+			}
+			const email = row.email?.trim().toLowerCase();
+			if (email) {
+				const bucket = byEmail.get(email) ?? [];
+				bucket.push(row);
+				byEmail.set(email, bucket);
+			}
+			const snils = snilsKey(row.snils);
+			if (snils) {
+				const bucket = bySnils.get(snils) ?? [];
+				bucket.push(row);
+				bySnils.set(snils, bucket);
+			}
+			const birthDate = row.birthDate?.trim();
+			if (birthDate) {
+				const bucket = byBirthDate.get(birthDate) ?? [];
+				bucket.push(row);
+				byBirthDate.set(birthDate, bucket);
+			}
 		}
-		const pKeys = phoneKeys(row.phone);
-		for (const phone of pKeys) {
-			const bucket = byPhone.get(phone) ?? [];
-			bucket.push(row);
-			byPhone.set(phone, bucket);
-		}
-		const email = row.email?.trim().toLowerCase();
-		if (email) {
-			const bucket = byEmail.get(email) ?? [];
-			bucket.push(row);
-			byEmail.set(email, bucket);
-		}
-		const snils = snilsKey(row.snils);
-		if (snils) {
-			const bucket = bySnils.get(snils) ?? [];
-			bucket.push(row);
-			bySnils.set(snils, bucket);
-		}
-	}
 
-	/** Сильнейшая причина на пару: одна пара не должна показываться трижды. */
-	const strongest = new Map<string, DuplicateCandidate>();
+		/** Сильнейшая причина на пару: одна пара не должна показываться трижды. */
+		const strongest = new Map<string, DuplicateCandidate>();
 
-	const consider = (
-		left: PatientRow,
-		right: PatientRow,
-		reason: DuplicateReason,
-	) => {
-		const key = pairKey(left.id, right.id);
-		if (hidden.has(key)) return;
+		const consider = (
+			left: PatientRow,
+			right: PatientRow,
+			reason: DuplicateReason,
+		) => {
+			const key = pairKey(left.id, right.id);
+			if (hidden.has(key)) return;
 
-		const meta = REASON_META[reason];
-		if (meta.confidence < minConfidence) return;
+			const meta = REASON_META[reason];
+			if (meta.confidence < minConfidence) return;
 
-		const existing = strongest.get(key);
-		if (existing && existing.confidence >= meta.confidence) return;
+			const existing = strongest.get(key);
+			if (existing && existing.confidence >= meta.confidence) return;
 
-		// Порядок в паре устойчив, чтобы список не «прыгал» между запросами.
-		const [first, second] = left.id < right.id ? [left, right] : [right, left];
-		const side = (row: PatientRow): DuplicateSide => ({
-			patientId: row.id,
-			fullName: row.fullName,
-			phone: row.phone,
-			birthDate: row.birthDate,
-			email: row.email,
-			snils: row.snils ?? null,
-		});
-		strongest.set(key, {
-			leftPatientId: first.id,
-			leftName: first.fullName,
-			left: side(first),
-			rightPatientId: second.id,
-			rightName: second.fullName,
-			right: side(second),
-			reason,
-			confidence: meta.confidence,
-			explanation: meta.explanation,
-			caution: meta.caution,
-		});
-	};
+			// Порядок в паре устойчив, чтобы список не «прыгал» между запросами.
+			const [first, second] = left.id < right.id ? [left, right] : [right, left];
+			const side = (row: PatientRow): DuplicateSide => ({
+				patientId: row.id,
+				fullName: row.fullName,
+				phone: row.phone,
+				birthDate: row.birthDate,
+				email: row.email,
+				snils: row.snils ?? null,
+			});
+			strongest.set(key, {
+				leftPatientId: first.id,
+				leftName: first.fullName,
+				left: side(first),
+				rightPatientId: second.id,
+				rightName: second.fullName,
+				right: side(second),
+				reason,
+				confidence: meta.confidence,
+				explanation: meta.explanation,
+				caution: meta.caution,
+			});
+		};
 
-	for (const bucket of byName.values()) {
-		if (bucket.length < 2) continue;
-		for (let i = 0; i < bucket.length; i += 1) {
-			for (let j = i + 1; j < bucket.length; j += 1) {
-				const left = bucket[i];
-				const right = bucket[j];
-				if (!left || !right) continue;
-				if (left.birthDate && right.birthDate) {
-					if (left.birthDate === right.birthDate)
-						consider(left, right, "same_name_and_birth_date");
-					// Одинаковое имя и РАЗНЫЕ даты рождения — это два разных человека,
-					// а не дубль. Такую пару не предлагаем вовсе.
-					continue;
+		for (const bucket of byName.values()) {
+			if (bucket.length < 2) continue;
+			for (let i = 0; i < bucket.length; i += 1) {
+				for (let j = i + 1; j < bucket.length; j += 1) {
+					const left = bucket[i];
+					const right = bucket[j];
+					if (!left || !right) continue;
+					if (left.birthDate && right.birthDate) {
+						if (left.birthDate === right.birthDate)
+							consider(left, right, "same_name_and_birth_date");
+						// Одинаковое имя и РАЗНЫЕ даты рождения — это два разных человека,
+						// а не дубль. Такую пару не предлагаем вовсе.
+						continue;
+					}
+					consider(left, right, "same_name_birth_date_unknown");
 				}
-				consider(left, right, "same_name_birth_date_unknown");
 			}
 		}
-	}
 
-	for (const bucket of byPhone.values()) {
-		if (bucket.length < 2) continue;
-		for (let i = 0; i < bucket.length; i += 1) {
-			for (let j = i + 1; j < bucket.length; j += 1) {
-				const left = bucket[i];
-				const right = bucket[j];
-				if (!left || !right) continue;
-				// Разные даты рождения при одном телефоне — почти наверняка родня.
-				if (
-					left.birthDate &&
-					right.birthDate &&
-					left.birthDate !== right.birthDate
-				)
-					continue;
-				const sameSurname = areSurnamesMatching(
-					surnameOf(left.fullName),
-					surnameOf(right.fullName),
-				);
-				consider(
-					left,
-					right,
-					sameSurname ? "same_phone_and_surname" : "same_phone_only",
-				);
+		for (const bucket of byPhone.values()) {
+			if (bucket.length < 2) continue;
+			for (let i = 0; i < bucket.length; i += 1) {
+				for (let j = i + 1; j < bucket.length; j += 1) {
+					const left = bucket[i];
+					const right = bucket[j];
+					if (!left || !right) continue;
+					// Разные даты рождения при одном телефоне — почти наверняка родня.
+					if (
+						left.birthDate &&
+						right.birthDate &&
+						left.birthDate !== right.birthDate
+					)
+						continue;
+					const sameSurname = areSurnamesMatching(
+						surnameOf(left.fullName),
+						surnameOf(right.fullName),
+					);
+					consider(
+						left,
+						right,
+						sameSurname ? "same_phone_and_surname" : "same_phone_only",
+					);
+				}
 			}
 		}
-	}
 
-	for (const bucket of byEmail.values()) {
-		if (bucket.length < 2) continue;
-		for (let i = 0; i < bucket.length; i += 1) {
-			for (let j = i + 1; j < bucket.length; j += 1) {
-				const left = bucket[i];
-				const right = bucket[j];
-				if (!left || !right) continue;
-				if (
-					left.birthDate &&
-					right.birthDate &&
-					left.birthDate !== right.birthDate
-				)
-					continue;
-				consider(left, right, "same_email");
+		for (const bucket of byEmail.values()) {
+			if (bucket.length < 2) continue;
+			for (let i = 0; i < bucket.length; i += 1) {
+				for (let j = i + 1; j < bucket.length; j += 1) {
+					const left = bucket[i];
+					const right = bucket[j];
+					if (!left || !right) continue;
+					if (
+						left.birthDate &&
+						right.birthDate &&
+						left.birthDate !== right.birthDate
+					)
+						continue;
+					consider(left, right, "same_email");
+				}
 			}
 		}
-	}
 
-	for (const bucket of bySnils.values()) {
-		if (bucket.length < 2) continue;
-		for (let i = 0; i < bucket.length; i += 1) {
-			for (let j = i + 1; j < bucket.length; j += 1) {
-				const left = bucket[i];
-				const right = bucket[j];
-				if (!left || !right) continue;
-				consider(left, right, "same_snils");
+		for (const bucket of bySnils.values()) {
+			if (bucket.length < 2) continue;
+			for (let i = 0; i < bucket.length; i += 1) {
+				for (let j = i + 1; j < bucket.length; j += 1) {
+					const left = bucket[i];
+					const right = bucket[j];
+					if (!left || !right) continue;
+					consider(left, right, "same_snils");
+				}
 			}
 		}
-	}
 
-	const candidates = [...strongest.values()]
-		.sort(
-			(a, b) =>
-				b.confidence - a.confidence || a.leftName.localeCompare(b.leftName),
-		)
-		.slice(0, limit);
+		// Опечатки в ФИО (1–2 буквы, ё/е, гомоглифы, переставленные слова) при совпадении даты рождения.
+		for (const bucket of byBirthDate.values()) {
+			if (bucket.length < 2 || bucket.length > 50) continue;
+			for (let i = 0; i < bucket.length; i += 1) {
+				for (let j = i + 1; j < bucket.length; j += 1) {
+					const left = bucket[i];
+					const right = bucket[j];
+					if (!left || !right) continue;
+					if (nameKey(left.fullName) === nameKey(right.fullName)) continue;
+					if (nameFuzzySimilarity(left.fullName, right.fullName) >= 0.8) {
+						consider(left, right, "same_name_and_birth_date");
+					}
+				}
+			}
+		}
 
-	return {
-		candidates,
-		examinedPatients: rows.length,
-		dismissedPairs: hidden.size,
-		note:
-			/*
-			 * Формулировка исправлена после просмотра снимка экрана. Было:
-			 * «Совпадение телефона само по себе дублем не является… такие пары не
-			 * предлагаются» — и прямо над этой строкой стояли две пары, найденные
-			 * ровно по телефону. Система в одном экране объявляла правило и тут же
-			 * его нарушала; после такого перестают верить и остальным пояснениям.
-			 * На деле пары по телефону предлагаются намеренно — с низкой
-			 * уверенностью и предупреждением, — а не предлагаются только тёзки с
-			 * разными датами рождения. Текст теперь говорит именно это.
-			 */
-			"Пары по одному телефону показываются с низкой уверенностью и пометкой: чаще всего это " +
-			"родственники, а не один человек. Не предлагаются вовсе только полные тёзки с разными " +
-			"датами рождения — это заведомо разные люди.",
+		const topCandidates = [...strongest.values()]
+			.sort(
+				(a, b) =>
+					b.confidence - a.confidence || a.leftName.localeCompare(b.leftName),
+			)
+			.slice(0, limit);
+
+		const candidates = await enrichCandidateMetrics(
+			executor,
+			organizationId,
+			topCandidates,
+		);
+
+		return {
+			candidates,
+			examinedPatients: rows.length,
+			dismissedPairs: hidden.size,
+			note:
+				"Пары по одному телефону показываются с низкой уверенностью и пометкой: чаще всего это " +
+				"родственники, а не один человек. Не предлагаются вовсе только полные тёзки с разными " +
+				"датами рождения — это заведомо разные люди.",
+		};
 	};
+
+	return tx ? runScan(tx) : withTenantReadCtx(organizationId, runScan);
 }
 
 /** Сводка для карточки пациента: есть ли у него вероятные дубли (O(candidates) вместо O(N²) полного дампа). */
 export async function duplicatesForPatient(
 	organizationId: string,
 	patientId: string,
+	tx?: TenantDb,
 ): Promise<DuplicateCandidate[]> {
 	const minConfidence = 0.3;
 
-	const loaded = await withTenantReadCtx(organizationId, async (tx) => {
-		const [targetRow] = await tx
+	const runForPatient = async (executor: TenantDb): Promise<DuplicateCandidate[]> => {
+		const [targetRow] = await executor
 			.select({
 				id: patients.id,
 				fullName: patients.fullName,
@@ -599,10 +720,10 @@ export async function duplicatesForPatient(
 			.limit(1);
 
 		if (!targetRow) {
-			return null;
+			return [];
 		}
 
-		const decisionRows = await tx
+		const decisionRows = await executor
 			.select({
 				leftPatientId: patientDuplicateDecisions.leftPatientId,
 				rightPatientId: patientDuplicateDecisions.rightPatientId,
@@ -628,131 +749,140 @@ export async function duplicatesForPatient(
 					? targetRow.administrativeProfile
 					: null,
 			},
-			tx,
+			executor,
 			patientId,
 		);
 
-		return { targetRow, decisionRows, candidateRows };
-	});
+		if (candidateRows.length === 0) {
+			return [];
+		}
 
-	if (!loaded || loaded.candidateRows.length === 0) {
-		return [];
-	}
-
-	const toRow = (r: {
-		id: string;
-		fullName: string;
-		phone?: string | null | undefined;
-		email?: string | null | undefined;
-		birthDate?: string | null | undefined;
-		administrativeProfile?: Record<string, unknown> | unknown | null | undefined;
-	}): PatientRow => ({
-		id: r.id,
-		fullName: r.fullName,
-		phone: r.phone ?? null,
-		email: r.email ?? null,
-		birthDate: r.birthDate ?? null,
-		snils:
-			isPlainRecord(r.administrativeProfile) &&
-			typeof r.administrativeProfile.snils === "string"
-				? r.administrativeProfile.snils
-				: null,
-	});
-
-	const target = toRow(loaded.targetRow);
-	const hidden = new Set(
-		loaded.decisionRows.map((row) => pairKey(row.leftPatientId, row.rightPatientId)),
-	);
-	const targetName = nameKey(target.fullName);
-	const targetPhones = new Set(phoneKeys(target.phone));
-	const targetEmail = target.email?.trim().toLowerCase() ?? "";
-	const targetSnils = snilsKey(target.snils);
-
-	const strongest = new Map<string, DuplicateCandidate>();
-	const consider = (right: PatientRow, reason: DuplicateReason) => {
-		const key = pairKey(target.id, right.id);
-		if (hidden.has(key)) return;
-		const meta = REASON_META[reason];
-		if (meta.confidence < minConfidence) return;
-		const existing = strongest.get(key);
-		if (existing && existing.confidence >= meta.confidence) return;
-
-		const [first, second] = target.id < right.id ? [target, right] : [right, target];
-		const side = (row: PatientRow): DuplicateSide => ({
-			patientId: row.id,
-			fullName: row.fullName,
-			phone: row.phone,
-			birthDate: row.birthDate,
-			email: row.email,
-			snils: row.snils ?? null,
+		const toRow = (r: {
+			id: string;
+			fullName: string;
+			phone?: string | null | undefined;
+			email?: string | null | undefined;
+			birthDate?: string | null | undefined;
+			administrativeProfile?: Record<string, unknown> | unknown | null | undefined;
+		}): PatientRow => ({
+			id: r.id,
+			fullName: r.fullName,
+			phone: r.phone ?? null,
+			email: r.email ?? null,
+			birthDate: r.birthDate ?? null,
+			snils:
+				isPlainRecord(r.administrativeProfile) &&
+				typeof r.administrativeProfile.snils === "string"
+					? r.administrativeProfile.snils
+					: null,
 		});
-		strongest.set(key, {
-			leftPatientId: first.id,
-			leftName: first.fullName,
-			left: side(first),
-			rightPatientId: second.id,
-			rightName: second.fullName,
-			right: side(second),
-			reason,
-			confidence: meta.confidence,
-			explanation: meta.explanation,
-			caution: meta.caution,
-		});
-	};
 
-	for (const rawCandidate of loaded.candidateRows) {
-		const candidate = toRow(rawCandidate);
-		if (candidate.id === target.id) continue;
+		const target = toRow(targetRow);
+		const hidden = new Set(
+			decisionRows.map((row) => pairKey(row.leftPatientId, row.rightPatientId)),
+		);
+		const targetName = nameKey(target.fullName);
+		const targetPhones = new Set(phoneKeys(target.phone));
+		const targetEmail = target.email?.trim().toLowerCase() ?? "";
+		const targetSnils = snilsKey(target.snils);
 
-		if (targetName && nameKey(candidate.fullName) === targetName) {
-			if (target.birthDate && candidate.birthDate) {
-				if (target.birthDate === candidate.birthDate) {
-					consider(candidate, "same_name_and_birth_date");
+		const strongest = new Map<string, DuplicateCandidate>();
+		const consider = (right: PatientRow, reason: DuplicateReason) => {
+			const key = pairKey(target.id, right.id);
+			if (hidden.has(key)) return;
+			const meta = REASON_META[reason];
+			if (meta.confidence < minConfidence) return;
+			const existing = strongest.get(key);
+			if (existing && existing.confidence >= meta.confidence) return;
+
+			const [first, second] = target.id < right.id ? [target, right] : [right, target];
+			const side = (row: PatientRow): DuplicateSide => ({
+				patientId: row.id,
+				fullName: row.fullName,
+				phone: row.phone,
+				birthDate: row.birthDate,
+				email: row.email,
+				snils: row.snils ?? null,
+			});
+			strongest.set(key, {
+				leftPatientId: first.id,
+				leftName: first.fullName,
+				left: side(first),
+				rightPatientId: second.id,
+				rightName: second.fullName,
+				right: side(second),
+				reason,
+				confidence: meta.confidence,
+				explanation: meta.explanation,
+				caution: meta.caution,
+			});
+		};
+
+		for (const rawCandidate of candidateRows) {
+			const candidate = toRow(rawCandidate);
+			if (candidate.id === target.id) continue;
+
+			if (targetName && nameKey(candidate.fullName) === targetName) {
+				if (target.birthDate && candidate.birthDate) {
+					if (target.birthDate === candidate.birthDate) {
+						consider(candidate, "same_name_and_birth_date");
+					}
+				} else {
+					consider(candidate, "same_name_birth_date_unknown");
 				}
-			} else {
-				consider(candidate, "same_name_birth_date_unknown");
+			} else if (
+				target.birthDate &&
+				candidate.birthDate &&
+				target.birthDate === candidate.birthDate &&
+				nameFuzzySimilarity(target.fullName, candidate.fullName) >= 0.8
+			) {
+				consider(candidate, "same_name_and_birth_date");
+			}
+
+			const candidatePhones = phoneKeys(candidate.phone);
+			if (
+				targetPhones.size > 0 &&
+				candidatePhones.some((p) => targetPhones.has(p)) &&
+				!(target.birthDate && candidate.birthDate && target.birthDate !== candidate.birthDate)
+			) {
+				const sameSurname = areSurnamesMatching(
+					surnameOf(target.fullName),
+					surnameOf(candidate.fullName),
+				);
+				consider(candidate, sameSurname ? "same_phone_and_surname" : "same_phone_only");
+			}
+
+			const candidateEmail = candidate.email?.trim().toLowerCase() ?? "";
+			if (
+				targetEmail &&
+				candidateEmail === targetEmail &&
+				!(target.birthDate && candidate.birthDate && target.birthDate !== candidate.birthDate)
+			) {
+				consider(candidate, "same_email");
+			}
+
+			if (targetSnils && snilsKey(candidate.snils) === targetSnils) {
+				consider(candidate, "same_snils");
 			}
 		}
 
-		const candidatePhones = phoneKeys(candidate.phone);
-		if (
-			targetPhones.size > 0 &&
-			candidatePhones.some((p) => targetPhones.has(p)) &&
-			!(target.birthDate && candidate.birthDate && target.birthDate !== candidate.birthDate)
-		) {
-			const sameSurname = areSurnamesMatching(
-				surnameOf(target.fullName),
-				surnameOf(candidate.fullName),
-			);
-			consider(candidate, sameSurname ? "same_phone_and_surname" : "same_phone_only");
-		}
+		const sorted = [...strongest.values()].sort(
+			(a, b) => b.confidence - a.confidence || a.leftName.localeCompare(b.leftName),
+		);
+		return enrichCandidateMetrics(executor, organizationId, sorted);
+	};
 
-		const candidateEmail = candidate.email?.trim().toLowerCase() ?? "";
-		if (
-			targetEmail &&
-			candidateEmail === targetEmail &&
-			!(target.birthDate && candidate.birthDate && target.birthDate !== candidate.birthDate)
-		) {
-			consider(candidate, "same_email");
-		}
-
-		if (targetSnils && snilsKey(candidate.snils) === targetSnils) {
-			consider(candidate, "same_snils");
-		}
-	}
-
-	return [...strongest.values()].sort(
-		(a, b) => b.confidence - a.confidence || a.leftName.localeCompare(b.leftName),
-	);
+	return tx ? runForPatient(tx) : withTenantReadCtx(organizationId, runForPatient);
 }
 
 /** Проверка существования пациента в организации — нужна маршрутам. */
 export async function patientBelongsToOrganization(
 	organizationId: string,
 	patientId: string,
+	tx?: TenantDb,
 ): Promise<boolean> {
-	return await withTenantReadCtx(organizationId, async (tx) => {
-		const [row] = await tx
+	const check = async (executor: TenantDb) => {
+		const [row] = await executor
 			.select({ id: patients.id })
 			.from(patients)
 			.where(
@@ -763,7 +893,8 @@ export async function patientBelongsToOrganization(
 			)
 			.limit(1);
 		return Boolean(row);
-	});
+	};
+	return tx ? check(tx) : withTenantReadCtx(organizationId, check);
 }
 
 export type PatientDuplicateOptions = {

@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAppLogicContext } from "../../../contexts/AppLogicContext";
 import { usePatientResource } from "../../../hooks/usePatientResource";
-import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { emitClinicEvent, useClinicEvent } from "../../../lib/clinicEventBus";
+import {
+	archivePatientWithPreconditionsApi,
+	type PatientArchivePreconditionBlockers,
+} from "../../../lib/patientArchiveApi";
 import { fetchPatientArchiveReasonsApi, type PatientArchiveReason } from "../../../services/emrApi";
 import { applyPatientArchiveOrBlacklistApi, unarchivePatientApi } from "../../../services/patientsApi";
 import { actionFailureToast, resolvePanelPhase, unconfirmedActionToast } from "../../../lib/panelStateText";
@@ -17,6 +21,8 @@ export function usePatientArchiveAndBlacklistLogic(patientId: string) {
 	const [archiveReason, setArchiveReason] = useState("");
 	const [modalIsBlacklisted, setModalIsBlacklisted] = useState(false);
 	const [blacklistReason, setBlacklistReason] = useState("");
+	const [archiveBlockers, setArchiveBlockers] = useState<PatientArchivePreconditionBlockers | null>(null);
+	const [archiveBlockersMessage, setArchiveBlockersMessage] = useState<string | null>(null);
 	const [optimisticBlacklist, setOptimisticBlacklist] = useState<boolean | null>(null);
 	const [optimisticArchived, setOptimisticArchived] = useState<boolean | null>(null);
 	const [archiveCatalogReasons, setArchiveCatalogReasons] = useState<PatientArchiveReason[]>([]);
@@ -64,7 +70,24 @@ export function usePatientArchiveAndBlacklistLogic(patientId: string) {
 		setArchiveReason("");
 		setBlacklistReason("");
 		setModalIsBlacklisted(false);
+		setArchiveBlockers(null);
+		setArchiveBlockersMessage(null);
 	}, [patientId]);
+
+	const closeConfirmModal = useCallback(() => {
+		setConfirmModalOpen(false);
+		setArchiveBlockers(null);
+		setArchiveBlockersMessage(null);
+	}, []);
+
+	useClinicEvent("patient:open-archive-panel", (payload) => {
+		const requestedId =
+			payload && typeof payload === "object" && "patientId" in payload && typeof payload.patientId === "string"
+				? payload.patientId
+				: undefined;
+		if (requestedId && requestedId !== patientId) return;
+		setConfirmModalOpen(true);
+	});
 
 	const patientIdRef = useRef(patientId);
 	patientIdRef.current = patientId;
@@ -83,13 +106,11 @@ export function usePatientArchiveAndBlacklistLogic(patientId: string) {
 
 	const patientName = matchedPatient?.fullName ?? null;
 
-	const handleApplyStatus = async () => {
+	const handleApplyStatus = async (forceArchive = false) => {
 		if (isApplying || loading) return;
 		const targetPatientId = patientId;
 		const newStatus = !isBlacklisted;
 		setIsApplying(true);
-		const endpoint = newStatus ? `/api/patients/${targetPatientId}/archive` : `/api/patients/${targetPatientId}/archive-status`;
-		const bodyPayload = newStatus ? { archiveReason, isBlacklisted: modalIsBlacklisted, blacklistReason } : { isBlacklisted: newStatus };
 
 		if (newStatus && !archiveReason.trim()) {
 			showToast(actionFailureToast("Укажите причину архивации", 400), "error");
@@ -98,29 +119,67 @@ export function usePatientArchiveAndBlacklistLogic(patientId: string) {
 		}
 
 		try {
+			if (newStatus) {
+				const archiveResult = await archivePatientWithPreconditionsApi(
+					targetPatientId,
+					{
+						archiveReason: archiveReason.trim(),
+						isBlacklisted: modalIsBlacklisted,
+						...(blacklistReason.trim() ? { blacklistReason: blacklistReason.trim() } : {}),
+						...(forceArchive ? { forceArchive: true } : {}),
+					},
+					auth ? auth.denteClinicalMutationHeaders() : {},
+				);
+				if (patientIdRef.current !== targetPatientId) return;
+				if (!archiveResult.ok) {
+					if (archiveResult.kind === "precondition_blocked") {
+						setArchiveBlockers(archiveResult.blockers);
+						setArchiveBlockersMessage(archiveResult.message);
+						return;
+					}
+					showToast(archiveResult.message, "error");
+					return;
+				}
+				setArchiveBlockers(null);
+				setArchiveBlockersMessage(null);
+				setOptimisticBlacklist(archiveResult.isBookingBlocked);
+				setOptimisticArchived(true);
+				setConfirmModalOpen(false);
+				reload();
+				emitClinicEvent("patient:updated", { patientId: targetPatientId });
+				showToast(
+					modalIsBlacklisted
+						? "Карта переведена в архив, запись заблокирована."
+						: "Карта пациента переведена в архив.",
+					"warning",
+				);
+				return;
+			}
+
 			const result = await applyPatientArchiveOrBlacklistApi(
 				targetPatientId,
-				newStatus,
-				bodyPayload,
+				false,
+				{ isBlacklisted: false },
 				auth ? { headers: auth.denteClinicalMutationHeaders() } : undefined,
 			);
 			if (!result.ok) {
-				showToast(actionFailureToast(newStatus ? "Пациент не добавлен в черный список" : "Блокировка записи не снята", result.status), "error");
+				showToast(actionFailureToast("Блокировка записи не снята", result.status), "error");
 				return;
 			}
 			const data = result.data;
 			if (!(data.success || data.isBlacklisted !== undefined)) {
-				showToast(unconfirmedActionToast(newStatus ? "Пациент не добавлен в черный список" : "Блокировка записи не снята"), "error");
+				showToast(unconfirmedActionToast("Блокировка записи не снята"), "error");
 				return;
 			}
 			if (patientIdRef.current !== targetPatientId) return;
-			setOptimisticBlacklist(newStatus);
+			setOptimisticBlacklist(false);
 			setConfirmModalOpen(false);
 			reload();
-			showToast(newStatus ? "Пациент добавлен в черный список." : "Разблокировано. Пациент восстановлен из черного списка.", newStatus ? "warning" : "success");
+			emitClinicEvent("patient:updated", { patientId: targetPatientId });
+			showToast("Запрет записи снят.", "success");
 		} catch (error) {
 			logger.error("[PatientArchiveAndBlacklistWidget apply error]:", error);
-			showToast(actionFailureToast(newStatus ? "Пациент не добавлен в черный список" : "Блокировка записи не снята", null), "error");
+			showToast(actionFailureToast(newStatus ? "Карта не отправлена в архив" : "Блокировка записи не снята", null), "error");
 		} finally {
 			setIsApplying(false);
 		}
@@ -156,8 +215,9 @@ export function usePatientArchiveAndBlacklistLogic(patientId: string) {
 
 	return {
 		loading, isApplying, isUnarchiving, isBlacklisted, isArchived, statusUnknown, failureStatus, reload,
-		confirmModalOpen, setConfirmModalOpen, archiveReason, setArchiveReason,
+		confirmModalOpen, setConfirmModalOpen, closeConfirmModal, archiveReason, setArchiveReason,
 		modalIsBlacklisted, setModalIsBlacklisted, blacklistReason, setBlacklistReason,
+		archiveBlockers, archiveBlockersMessage,
 		archiveCatalogReasons, archiveReasonsLoading, archiveReasonsError, loadArchiveCatalogReasons,
 		patientName, handleApplyStatus, handleUnarchivePatient,
 	};

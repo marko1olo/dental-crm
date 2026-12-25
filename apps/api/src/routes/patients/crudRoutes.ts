@@ -228,6 +228,15 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 			? { createdAt: parsedCursor.ts, id: parsedCursor.id.trim() }
 			: undefined;
 		const includeMergedVal = readQueryField(req.query, "includeMerged");
+		const includeArchivedVal = readQueryField(req.query, "includeArchived");
+		const includeArchived =
+			includeArchivedVal === true || includeArchivedVal === "true" || includeArchivedVal === "1"
+				? true
+				: includeArchivedVal === false || includeArchivedVal === "false" || includeArchivedVal === "0"
+					? false
+					: searchRaw
+						? false
+						: true;
 		const fetchLimit = limit + 1;
 
 		try {
@@ -261,6 +270,7 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 				{
 					includeMerged:
 						includeMergedVal === true || includeMergedVal === "true",
+					includeArchived,
 					search: searchRaw || undefined,
 					limit: fetchLimit,
 					cursor,

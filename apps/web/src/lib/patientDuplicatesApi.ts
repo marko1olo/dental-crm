@@ -86,6 +86,9 @@ const duplicateSideSchema: z.ZodType<DuplicateSide, z.ZodTypeDef, unknown> = z
 		birthDate: z.string().nullable(),
 		email: z.string().nullable(),
 		snils: z.string().nullable().optional(),
+		visitsCount: z.number().int().nonnegative().optional(),
+		balanceKopecks: z.number().int().optional(),
+		bonusPoints: z.number().int().nonnegative().optional(),
 	})
 	.transform((side): DuplicateSide => ({
 		patientId: side.patientId,
@@ -94,6 +97,9 @@ const duplicateSideSchema: z.ZodType<DuplicateSide, z.ZodTypeDef, unknown> = z
 		birthDate: side.birthDate,
 		email: side.email,
 		...(side.snils !== undefined ? { snils: side.snils } : {}),
+		...(side.visitsCount !== undefined ? { visitsCount: side.visitsCount } : {}),
+		...(side.balanceKopecks !== undefined ? { balanceKopecks: side.balanceKopecks } : {}),
+		...(side.bonusPoints !== undefined ? { bonusPoints: side.bonusPoints } : {}),
 	}));
 
 const duplicateCandidateSchema: z.ZodType<DuplicateCandidate, z.ZodTypeDef, unknown> = z.object({

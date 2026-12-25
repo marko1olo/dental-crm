@@ -21,58 +21,29 @@ export const PatientDuplicateActions: React.FC<Props> = ({
 	pendingConfirm,
 	onStartConfirm,
 	onCancelConfirm,
-	onMerge,
 	onDismiss,
 }) => {
-	if (pendingConfirm) {
-		return (
-			<div className="flex flex-wrap items-center gap-2">
-				<span className="ops-note basis-full">
-					Останется карточка «{pendingConfirm.keepLeft ? candidate.leftName : candidate.rightName}». Вторая станет архивной ссылкой, ничего не удалится.
-				</span>
-				<DenteButton
-					variant="secondary"
-					size="sm"
-					onClick={onCancelConfirm}
-				>
-					Отмена
-				</DenteButton>
-				<DenteButton
-					variant="primary"
-					size="sm"
-					loading={isBusy}
-					clinicalAutonomy
-					onClick={() => onMerge(candidate, pendingConfirm.keepLeft)}
-				>
-					{isBusy ? "Объединяю…" : "Подтвердить объединение"}
-				</DenteButton>
-			</div>
-		);
-	}
+	const isSelected = Boolean(pendingConfirm);
 
 	return (
 		<div className="flex flex-wrap items-center gap-1.5">
 			<DenteButton
+				type="button"
 				variant="secondary"
 				size="sm"
 				disabled={isBusy}
-				onClick={() => onStartConfirm(pairKey, true)}
+				onClick={() => (isSelected ? onCancelConfirm() : onStartConfirm(pairKey, true))}
+				className="min-h-[44px] sm:min-h-[32px]"
 			>
-				Оставить первую
+				{isSelected ? "Скрыть сравнение" : "Сравнить и объединить"}
 			</DenteButton>
 			<DenteButton
-				variant="secondary"
-				size="sm"
-				disabled={isBusy}
-				onClick={() => onStartConfirm(pairKey, false)}
-			>
-				Оставить вторую
-			</DenteButton>
-			<DenteButton
+				type="button"
 				variant="ghost"
 				size="sm"
 				disabled={isBusy}
 				onClick={() => onDismiss(candidate)}
+				className="min-h-[44px] sm:min-h-[32px]"
 			>
 				Это разные люди
 			</DenteButton>

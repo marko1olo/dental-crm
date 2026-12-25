@@ -82,9 +82,18 @@ export function phoneKey(raw: string | null): string | null {
 	let digits = firstSegment.replace(/\D/g, "");
 	if (!digits) return null;
 
-	// Европейский выход 007 -> 7
+	// Европейский выход 007 -> 7, 00375 -> 375, 00998 -> 998
 	if (digits.startsWith("007") && digits.length === 13) {
 		digits = digits.slice(2);
+	} else if (
+		(digits.startsWith("00375") || digits.startsWith("00998")) &&
+		digits.length === 14
+	) {
+		digits = digits.slice(2);
+	}
+	// Узбекистан +998 -> сохраняем полный 12-значный ключ 998XXXXXXXXX
+	if (digits.startsWith("998") && digits.length === 12) {
+		return digits;
 	}
 	// Беларусь +375 -> 9 цифр номера; 80 -> 9 цифр
 	if (digits.startsWith("375") && digits.length === 12) {
@@ -104,6 +113,38 @@ export function phoneKey(raw: string | null): string | null {
 	}
 	// В остальных случаях, если 10+ цифр, берем последние 10 цифр
 	return digits.length >= 10 ? digits.slice(-10) : null;
+}
+
+/**
+ * Извлекает нормализованную строку цифр для поиска по номеру телефона (включая частичный ввод):
+ * - `+7 (999) 123-45-67`, `89991234567`, `9991234567` → `9991234567`
+ * - `+7 (701) 123-45-67`, `87011234567` (КЗ) → `7011234567`
+ * - `+998 (90) 123-45-67` (УЗ) → `998901234567`
+ * - `8 (999) 123`, `+7 701 123`, `8701123`, `8999123` → снимаем российский/КЗ код `7`/`8`
+ * - последние 4 цифры `4567` → `4567`.
+ */
+export function extractPhoneSearchNeedle(raw: string | null | undefined): string | null {
+	if (!raw) return null;
+	const fullKey = phoneKey(raw);
+	if (fullKey) return fullKey;
+
+	const withoutExt = raw.replace(/(?:доб\.?|добавочный|ext\.?|extension|x|#)\s*\d+.*$/i, "").trim();
+	const digits = withoutExt.replace(/\D/g, "");
+	if (digits.length < 4) return null;
+
+	// Международные коды СНГ (Узбекистан +998, Беларусь +375) не режем как РФ/КЗ
+	if (digits.startsWith("998") || digits.startsWith("375")) {
+		return digits;
+	}
+
+	const startsWithRuOrKzPrefix =
+		withoutExt.startsWith("+7") ||
+		/^[78][\s\-().]/.test(withoutExt) ||
+		(digits.length >= 6 && /^[78][34789]/.test(digits));
+	if (startsWithRuOrKzPrefix && digits.length >= 5 && digits.length <= 11) {
+		return digits.slice(1);
+	}
+	return digits;
 }
 
 /**

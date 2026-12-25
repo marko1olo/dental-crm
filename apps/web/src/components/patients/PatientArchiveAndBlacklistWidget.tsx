@@ -110,13 +110,15 @@ export const PatientArchiveAndBlacklistWidget: React.FC<{
 					setModalIsBlacklisted={logic.setModalIsBlacklisted}
 					blacklistReason={logic.blacklistReason}
 					setBlacklistReason={logic.setBlacklistReason}
+					archiveBlockers={logic.archiveBlockers}
+					archiveBlockersMessage={logic.archiveBlockersMessage}
 					archiveCatalogReasons={logic.archiveCatalogReasons}
 					archiveReasonsLoading={logic.archiveReasonsLoading}
 					archiveReasonsError={logic.archiveReasonsError}
 					onRetryLoadReasons={() => void logic.loadArchiveCatalogReasons()}
 					isApplying={logic.isApplying}
-					onConfirm={logic.handleApplyStatus}
-					onCancel={() => logic.setConfirmModalOpen(false)}
+					onConfirm={(force) => void logic.handleApplyStatus(Boolean(force))}
+					onCancel={logic.closeConfirmModal}
 				/>
 			)}
 		</div>

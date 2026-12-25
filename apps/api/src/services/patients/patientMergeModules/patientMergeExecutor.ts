@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { inMemoryBlacklist } from "../../../db/patientArchiveReasonsAndBlacklistsQuery.js";
 import { patientDuplicateDecisions } from "../../../db/patientsSchema.js";
-import { onTenantTxCommit, withSavepoint, withTenantWriteCtx } from "../../../db/rls.js";
+import { onTenantTxCommit, withSavepoint, withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
 import {
 	auditEvents,
 	patientArchiveReasonsAndBlacklists,
@@ -18,6 +18,8 @@ import {
 	type PatientRecord,
 	reconcileFamilyGroups,
 	reconcilePatientProfiles,
+	reconcilePeriodontogramDrafts,
+	reconcileToothStates,
 	removeSelfReferralLoops,
 	resolveUniqueConflicts,
 } from "./patientMergeReconciliation.js";
@@ -42,6 +44,8 @@ export type MergePatientsInput = {
 	readonly duplicatePatientId: string;
 	readonly performedByUserId?: string | null;
 	readonly reason?: string | null;
+	/** Явная транзакция из routeFactories (0 вложенных соединений пула). */
+	readonly tx?: TenantDb | undefined;
 };
 
 function extractPgErrorCode(err: unknown): string {
@@ -89,8 +93,7 @@ export async function mergePatients(
 	const droppedConflicts: Record<string, number> = {};
 	const filledFields: string[] = [];
 
-	try {
-		const outcome = await withTenantWriteCtx(input.organizationId, async (tx) => {
+	const runMergeBody = async (tx: TenantDb) => {
 			const columns = await patientReferenceColumns(tx);
 			const availableReferenceColumns = new Set(
 				columns.map((column) => `${column.tableName}.${column.columnName}`),
@@ -196,16 +199,30 @@ export async function mergePatients(
 				);
 			}
 
-			// 5. Снимаем конфликты уникальности последовательно в транзакции
-			const resolvedConflicts = await resolveUniqueConflicts(
-				tx,
-				input.primaryPatientId,
-				input.duplicatePatientId,
-				existingConflictTables,
-			);
-			Object.assign(droppedConflicts, resolvedConflicts);
+			// 4б. Бережное слияние одонтограммы (`tooth_states`) без потери не-интактной клиники
+			if (availableReferenceColumns.has("tooth_states.patient_id")) {
+				const droppedTeeth = await reconcileToothStates(
+					tx,
+					input.primaryPatientId,
+					input.duplicatePatientId,
+					input.organizationId,
+				);
+				if (droppedTeeth > 0) {
+					droppedConflicts.tooth_states = droppedTeeth;
+				}
+			}
 
-			// 6. Снимаем кольцевые / самореферальные связи между объединяемыми картами
+			// 4в. Защита partial unique index черновиков пародонтограммы
+			if (availableReferenceColumns.has("periodontogram_snapshots.patient_id")) {
+				await reconcilePeriodontogramDrafts(
+					tx,
+					input.primaryPatientId,
+					input.duplicatePatientId,
+					input.organizationId,
+				);
+			}
+
+			// 5. Снимаем кольцевые / самореферальные и взаимные семейные связи между объединяемыми картами
 			await removeSelfReferralLoops(
 				tx,
 				input.primaryPatientId,
@@ -213,15 +230,29 @@ export async function mergePatients(
 				input.organizationId,
 			);
 
+			// 6. Снимаем конфликты уникальности последовательно в транзакции
+			const resolvedConflicts = await resolveUniqueConflicts(
+				tx,
+				input.primaryPatientId,
+				input.duplicatePatientId,
+				existingConflictTables,
+				input.organizationId,
+			);
+			Object.assign(droppedConflicts, resolvedConflicts);
+
 			// 7. Переносим ссылки во всех таблицах последовательно через SAVEPOINT (динамическая защита от 23505)
 			for (const column of columns) {
 				const refKey = `${column.tableName}.${column.columnName}`;
+				const orgClause = column.hasOrganizationId
+					? sql` and organization_id = ${input.organizationId}`
+					: sql``;
 				try {
 					const count = await withSavepoint(tx, async (sp) => {
 						const updated = await sp.execute(sql`
 							update ${sql.identifier(column.tableName)}
 							set ${sql.identifier(column.columnName)} = ${input.primaryPatientId}
 							where ${sql.identifier(column.columnName)} = ${input.duplicatePatientId}
+								${orgClause}
 							returning 1
 						`);
 						return rowCount(updated);
@@ -236,6 +267,7 @@ export async function mergePatients(
 						select ctid::text as row_ctid
 						from ${sql.identifier(column.tableName)}
 						where ${sql.identifier(column.columnName)} = ${input.duplicatePatientId}
+							${orgClause}
 					`);
 					const dupCtids = extractRowCtids(dupRowsResult);
 					let moved = 0;
@@ -247,6 +279,7 @@ export async function mergePatients(
 									update ${sql.identifier(column.tableName)}
 									set ${sql.identifier(column.columnName)} = ${input.primaryPatientId}
 									where ctid = ${rowCtid}::tid
+										${orgClause}
 								`);
 							});
 							moved += 1;
@@ -258,6 +291,7 @@ export async function mergePatients(
 								await sp.execute(sql`
 									delete from ${sql.identifier(column.tableName)}
 									where ctid = ${rowCtid}::tid
+										${orgClause}
 								`);
 							});
 							dropped += 1;
@@ -392,7 +426,12 @@ export async function mergePatients(
 				});
 
 			return { ok: true as const };
-		});
+		};
+
+	try {
+		const outcome = input.tx
+			? await withSavepoint(input.tx, runMergeBody)
+			: await withTenantWriteCtx(input.organizationId, runMergeBody);
 		if (outcome && !outcome.ok) {
 			return outcome;
 		}
@@ -423,6 +462,7 @@ export async function dismissDuplicatePair(input: {
 	readonly rightPatientId: string;
 	readonly performedByUserId?: string | null;
 	readonly reason?: string | null;
+	readonly tx?: TenantDb | undefined;
 }): Promise<{ ok: boolean; reason?: string }> {
 	if (input.leftPatientId === input.rightPatientId) {
 		return { ok: false, reason: "Указана одна и та же карточка." };
@@ -433,8 +473,24 @@ export async function dismissDuplicatePair(input: {
 			? [input.leftPatientId, input.rightPatientId]
 			: [input.rightPatientId, input.leftPatientId];
 
-	await withTenantWriteCtx(input.organizationId, async (tx) =>
-		tx
+	const runDismiss = async (tx: TenantDb): Promise<{ ok: boolean; reason?: string }> => {
+		const existingPatients = await tx
+			.select({ id: patients.id })
+			.from(patients)
+			.where(
+				and(
+					eq(patients.organizationId, input.organizationId),
+					inArray(patients.id, [left, right]),
+				),
+			);
+		if (existingPatients.length < 2) {
+			return {
+				ok: false,
+				reason: "Одна из карточек не найдена в этой клинике.",
+			};
+		}
+
+		await tx
 			.insert(patientDuplicateDecisions)
 			.values({
 				organizationId: input.organizationId,
@@ -456,10 +512,23 @@ export async function dismissDuplicatePair(input: {
 					reason: input.reason ?? null,
 					decidedAt: new Date(),
 				},
-			}),
-	);
+			});
 
-	return { ok: true };
+		return { ok: true };
+	};
+
+	return input.tx
+		? runDismiss(input.tx)
+		: withTenantWriteCtx(input.organizationId, runDismiss);
+}
+
+function pluralizeRu(n: number, one: string, few: string, many: string): string {
+	const abs = Math.abs(n) % 100;
+	const mod10 = abs % 10;
+	if (abs > 10 && abs < 20) return `${n} ${many}`;
+	if (mod10 === 1) return `${n} ${one}`;
+	if (mod10 >= 2 && mod10 <= 4) return `${n} ${few}`;
+	return `${n} ${many}`;
 }
 
 /**
@@ -473,11 +542,33 @@ export function formatMergeSummary(result: {
 		(total, count) => total + count,
 		0,
 	);
+	const details: string[] = [];
+	const visitsCount = result.movedRows["visits.patient_id"] ?? 0;
+	const apptsCount = result.movedRows["appointments.patient_id"] ?? 0;
+	const invoicesCount = result.movedRows["patient_invoices.patient_id"] ?? 0;
+	const paymentsCount = result.movedRows["payments.patient_id"] ?? 0;
+	const plansCount = result.movedRows["treatment_plans.patient_id"] ?? 0;
+	const imagingCount = result.movedRows["imaging_studies.patient_id"] ?? 0;
+	const labCount = result.movedRows["lab_orders.patient_id"] ?? 0;
+
+	if (visitsCount > 0) details.push(pluralizeRu(visitsCount, "визит", "визита", "визитов"));
+	if (apptsCount > 0) details.push(pluralizeRu(apptsCount, "запись", "записи", "записей"));
+	if (invoicesCount > 0) details.push(pluralizeRu(invoicesCount, "счёт", "счёта", "счетов"));
+	if (paymentsCount > 0) details.push(pluralizeRu(paymentsCount, "оплата", "оплаты", "оплат"));
+	if (plansCount > 0) details.push(pluralizeRu(plansCount, "план лечения", "плана лечения", "планов лечения"));
+	if (imagingCount > 0) details.push(pluralizeRu(imagingCount, "снимок", "снимка", "снимков"));
+	if (labCount > 0) details.push(pluralizeRu(labCount, "наряд в лабораторию", "наряда в лабораторию", "нарядов в лабораторию"));
+
+	const movedPhrase =
+		details.length > 0
+			? `Перенесено записей: ${movedTotal} (${details.join(", ")})`
+			: `Перенесено записей: ${movedTotal}`;
+
 	return (
-		`Карточки пациентов успешно объединены. Перенесено записей: ${movedTotal}` +
+		`Карточки объединены. ${movedPhrase}` +
 		(result.filledFields.length > 0
 			? `. Дозаполнено в основной карточке: ${result.filledFields.join(", ")}`
 			: "") +
-		". Вторая карточка архивирована с перенаправлением (152-ФЗ аудит сохранен)."
+		". Вторая карточка переведена в архив с сохранением истории."
 	);
 }
