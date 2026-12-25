@@ -46,7 +46,8 @@ import {
 } from "../../db/schema.js";
 import { requireExecutiveAccess } from "../../routes/analytics/executiveAccessGuard.js";
 import { resolveAiDiagnosticsRangeStartUtc } from "../../routes/analytics/diagnocatRoutes.js";
-import { invoicePayHandler } from "../../routes/billingRoutes/handlers/invoicePayWrapper.js";
+import { registerBillingRoutes } from "../../routes/billingRoutes/index.js";
+import { reconcileInvoiceBalanceInDb } from "../../routes/billingRoutes/invoiceBalanceReconciler.js";
 import { debitAdvanceOp } from "../../routes/cashbox/balanceModules/advanceDebitOp.js";
 import { validateAndLockDmsCoverage } from "../../routes/cashbox/paymentStages/dmsStage.js";
 import type { PaymentProcessingContext } from "../../routes/cashbox/paymentStages/types.js";
@@ -774,23 +775,36 @@ describe("Helium-192 P0/P1 Money, TX, BOLA, PnL, Loyalty & Inventory Fixes (PG18
 		assert.equal(linkRes.statusCode, 409);
 	});
 
-	it("5. invoicePayWrapper deducts fiscalReceipt.operationType === income_return as refund instead of payment", async () => {
+	it("5. invoiceBalanceReconciler deducts fiscalReceipt.operationType === income_return as refund and POST /api/finance/payments settles remaining 70_000 kopecks", async () => {
+		const balanceBefore = await withFixtureTenant(ORG_ID, (tx) =>
+			reconcileInvoiceBalanceInDb(tx, ORG_ID, INVOICE_RETURN_ID),
+		);
+		// Net paid on INVOICE_RETURN_ID: +50_000 (paid) - 20_000 (income_return) = 30_000 => remaining = 70_000 kopecks
+		assert.equal(balanceBefore.paidKopecks, 30_000);
+		assert.equal(balanceBefore.remainingKopecks, 70_000);
+		assert.equal(balanceBefore.isFullyPaid, false);
+
 		const app = createTenantTestApp();
-		app.post("/api/billing/invoices/:id/pay", async (req, rep) => invoicePayHandler(req, rep));
+		await registerBillingRoutes(app);
 		await app.ready();
 
 		const payIdem = fixtureUuid(NS, 95);
 		const payRes = await app.inject({
 			method: "POST",
-			url: `/api/billing/invoices/${INVOICE_RETURN_ID}/pay`,
+			url: "/api/finance/payments",
 			headers: {
 				...makeHeaders(ownerToken),
 				"idempotency-key": payIdem,
 			},
-			payload: { method: "card" },
+			payload: {
+				patientId: PATIENT_A,
+				documentId: INVOICE_RETURN_ID,
+				amountRub: balanceBefore.remainingKopecks / 100,
+				amountKopecks: balanceBefore.remainingKopecks,
+				method: "card",
+			},
 		});
 		await app.close();
-		// Net paid on INVOICE_RETURN_ID: +50_000 (paid) - 20_000 (income_return) = 30_000 => remaining = 70_000 kopecks
 		assert.ok(payRes.statusCode === 200 || payRes.statusCode === 201, `Unexpected status: ${payRes.statusCode} ${payRes.body}`);
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			const createdPayRows = await tx

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import Fastify from "fastify";
 import {
 	cashBoxes,
 	cashBoxShifts,
@@ -10,12 +9,12 @@ import {
 	users,
 } from "../db/schema.js";
 import { isPlainRecord } from "../lib/safeHttpJson.js";
+import { registerBillingRoutes } from "../routes/billingRoutes/index.js";
 import {
 	calculateShiftTenderTotals,
 	generateShiftFiscalMetadata,
 } from "../routes/cashbox/cashboxShiftModules/shiftReconciliationEngine.js";
 import { registerCashboxRefundRoutes } from "../routes/cashbox/cashboxRefundRoutes.js";
-import { invoicePayHandler } from "../routes/billingRoutes/handlers/invoicePayWrapper.js";
 import { authTokenSecret } from "../security/authSecret.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import {
@@ -193,30 +192,76 @@ describe("Red Team Fixer Surgeon 1: Cashbox 54-FZ & Billing Defect Verification"
 		}
 	});
 
-	it("SEV-2.1: invoicePayHandler rejects payment without Idempotency-Key with HTTP 400", async () => {
+	it("SEV-2.1: POST /api/finance/payments rejects payment without Idempotency-Key with HTTP 400 and removed /api/invoices/:id/pay returns 404", async () => {
+		const orgId = fixtureUuid("redteamCashboxSev21", 1);
+		const staffUserId = fixtureUuid("redteamCashboxSev21", 2);
+		const patientId = fixtureUuid("redteamCashboxSev21", 3);
 		const validUuid = "11111111-2222-3333-4444-555555555555";
-		const app = Fastify();
-		app.post("/api/invoices/:id/pay", (req, rep) => invoicePayHandler(req, rep));
+		await purgeFixtureOrganizations([orgId]);
+
+		const app = createTenantTestApp();
+		await registerBillingRoutes(app);
 		await app.ready();
 
 		try {
-			const res = await app.inject({
+			await withFixtureTenant(orgId, async (tx) => {
+				await tx.insert(organizations).values({
+					id: orgId,
+					name: "Клиника RedTeam SEV-2.1",
+				});
+				await tx.insert(users).values({
+					id: staffUserId,
+					organizationId: orgId,
+					fullName: "Админ RedTeam 2.1",
+					email: "admin-sev21@dente.local",
+					role: "admin",
+				});
+				await tx.insert(patients).values({
+					id: patientId,
+					organizationId: orgId,
+					fullName: "Пациент RedTeam 2.1",
+				});
+			});
+
+			const headers = {
+				"x-dente-clinic-token": signToken({ organizationId: orgId }, authTokenSecret()),
+				"x-dente-staff-token": signToken(
+					{ organizationId: orgId, userId: staffUserId, role: "admin" },
+					authTokenSecret(),
+				),
+			};
+
+			const removedRes = await app.inject({
 				method: "POST",
 				url: `/api/invoices/${validUuid}/pay`,
+				headers,
 				payload: {},
+			});
+			assert.equal(removedRes.statusCode, 404, "Removed 2FP alias /api/invoices/:id/pay must return 404");
+
+			const res = await app.inject({
+				method: "POST",
+				url: "/api/finance/payments",
+				headers,
+				payload: {
+					patientId,
+					amountRub: 1000,
+					method: "cash",
+				},
 			});
 
 			assert.equal(res.statusCode, 400, "Must return HTTP 400 Bad Request");
 			const parsed: unknown = JSON.parse(res.body);
 			assert.ok(isPlainRecord(parsed));
-			assert.equal(parsed.error, "IdempotencyKeyRequired");
+			assert.equal(parsed.code, "IdempotencyKeyRequired");
 			assert.ok(
 				typeof parsed.message === "string" &&
-					parsed.message.includes("обязателен уникальный ключ идемпотентности"),
+					parsed.message.includes("Idempotency-Key"),
 				"Must inform caller about mandatory idempotency key",
 			);
 		} finally {
 			await app.close();
+			await purgeFixtureOrganizations([orgId]);
 		}
 	});
 

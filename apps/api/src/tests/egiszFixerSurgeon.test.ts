@@ -9,15 +9,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import Fastify, { type FastifyInstance, type InjectOptions } from "fastify";
-import {
-	emkAddDocumentBodySchema,
-	emkCloseCaseBodySchema,
-	emkSendDocumentBodySchema,
-	eventLogReexportBodySchema,
-	pixFindPatientsBodySchema,
-	pixPatientBodySchema,
-} from "../routes/egisz/n3/n3Schemas.js";
-import { N3EventLogClient } from "@dental/shared";
 import { n3ConfigHeadersSchema } from "../routes/egisz/n3HealthRoutes.js";
 import { outboxHeadersSchema } from "../routes/egisz/outbox/outboxActionHandlers.js";
 import registerEgiszRoutes from "../routes/egisz.js";
@@ -91,9 +82,6 @@ describe("egiszFixerSurgeon — EGISZ & N3.Health Fixes & Invariants", () => {
 		};
 	}
 
-	const origGetDocStatus = N3EventLogClient.prototype.getDocumentStatus;
-	const origQueueReexport = N3EventLogClient.prototype.queueForReexport;
-
 	before(async () => {
 		process.env.NODE_ENV = "development";
 		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
@@ -108,25 +96,6 @@ describe("egiszFixerSurgeon — EGISZ & N3.Health Fixes & Invariants", () => {
 		process.env.EGISZ_N3_VIPNET_ACTIVE = "1";
 
 		resetAuthSecretCacheForTests();
-
-		N3EventLogClient.prototype.getDocumentStatus = async (idDocumentMis: string) => {
-			const now = new Date().toISOString();
-			return {
-				idDocumentMis,
-				status: "REGISTERED",
-				statusCode: 1,
-				statusDescription: "Зарегистрирован в РЭМД ЕГИСЗ",
-				timestamp: now,
-				lastCheckedAt: now,
-			};
-		};
-
-		N3EventLogClient.prototype.queueForReexport = async (idDocumentMis: string, queue?: "REMD" | "IEMK") => {
-			return {
-				success: true,
-				message: `Документ ${idDocumentMis} успешно поставлен в очередь ${queue ?? "REMD"}`,
-			};
-		};
 
 		clinicTokenMine = signToken({ organizationId: ORG_ID_MINE }, TEST_SECRET, 3600);
 		clinicTokenAlien = signToken({ organizationId: ORG_ID_ALIEN }, TEST_SECRET, 3600);
@@ -210,118 +179,42 @@ describe("egiszFixerSurgeon — EGISZ & N3.Health Fixes & Invariants", () => {
 	});
 
 	after(async () => {
-		N3EventLogClient.prototype.getDocumentStatus = origGetDocStatus;
-		N3EventLogClient.prototype.queueForReexport = origQueueReexport;
 		await app?.close();
 		await purgeFixtureOrganizations([ORG_ID_MINE, ORG_ID_ALIEN]);
 		process.env = originalEnv;
 		resetAuthSecretCacheForTests();
 	});
 
-	describe("1. Strict Zod Schemas Gate (.strict() enforcement)", () => {
-		test("emkAddDocumentBodySchema rejects unknown top-level and nested properties", () => {
-			const validPayload = {
-				idDocumentMis: "DOC-001",
-				documentName: "Протокол осмотра",
-				documentDate: "2026-11-24T10:00:00Z",
-				cdaXmlContent: "A".repeat(60),
-				patient: {
-					idPatientMis: "PAT-01",
-					snils: "11223344595",
-					familyName: "Иванов",
-					givenName: "Иван",
-					birthDate: "1990-01-01",
-					gender: "1" as const,
-				},
-				doctor: {
-					snils: "11223344595",
-					familyName: "Петров",
-					givenName: "Петр",
-				},
-			};
+	describe("1. Removed 2FP N3 Raw Proxy Routes Return 404 (Unified Outbox Door)", () => {
+		test("all 10 removed raw SOAP/FHIR N3 proxy routes return 404 while status/outbox remain active", async () => {
+			const statusRes = await inject("GET", "/api/egisz/n3health/status", { token: clinicTokenMine });
+			assert.equal(statusRes.status, 200);
 
-			const validCheck = emkAddDocumentBodySchema.safeParse(validPayload);
-			assert.equal(validCheck.success, true);
+			const removed: Array<{ method: "GET" | "POST"; url: string; body?: Record<string, unknown> }> = [
+				{ method: "POST", url: "/api/egisz/n3health/emk/add-document", body: {} },
+				{ method: "POST", url: "/api/egisz/n3health/emk/send-document", body: {} },
+				{ method: "POST", url: "/api/egisz/n3health/emk/close-case", body: {} },
+				{ method: "GET", url: "/api/egisz/n3health/eventlog/status/DOC-MINE-001" },
+				{ method: "POST", url: "/api/egisz/n3health/eventlog/reexport", body: { idDocumentMis: "DOC-MINE-001", queue: "REMD" } },
+				{ method: "GET", url: "/api/egisz/n3health/eventlog/queues" },
+				{ method: "GET", url: "/api/egisz/n3health/nsi/codesystem?oid=1.2.643" },
+				{ method: "GET", url: "/api/egisz/n3health/nsi/valueset?url=http://example.test" },
+				{ method: "POST", url: "/api/egisz/n3health/pix/add-patient", body: {} },
+				{ method: "POST", url: "/api/egisz/n3health/pix/find-patients", body: {} },
+			];
+			for (const route of removed) {
+				const res = await inject(route.method, route.url, {
+					token: clinicTokenMine,
+					...(route.body ? { body: route.body } : {}),
+				});
+				assert.equal(res.status, 404, `Expected 404 for removed ${route.method} ${route.url}, got ${res.status}`);
+			}
 
-			// Injected unknown top-level property
-			const hackedTopLevel = emkAddDocumentBodySchema.safeParse({
-				...validPayload,
-				injectedKey: "hacked",
+			// Outbox receipt enforces cross-tenant isolation via unified door
+			const alienReceipt = await inject("GET", `/api/egisz/outbox/${testDocId}/receipt`, {
+				token: clinicTokenAlien,
 			});
-			assert.equal(hackedTopLevel.success, false);
-
-			// Injected unknown nested property in patient
-			const hackedPatient = emkAddDocumentBodySchema.safeParse({
-				...validPayload,
-				patient: {
-					...validPayload.patient,
-					injectedPatientField: 12345,
-				},
-			});
-			assert.equal(hackedPatient.success, false);
-
-			// Injected unknown nested property in doctor
-			const hackedDoctor = emkAddDocumentBodySchema.safeParse({
-				...validPayload,
-				doctor: {
-					...validPayload.doctor,
-					injectedDoctorField: "fraud",
-				},
-			});
-			assert.equal(hackedDoctor.success, false);
-		});
-
-		test("emkSendDocumentBodySchema rejects unknown injected properties", () => {
-			const validPayload = {
-				idDocumentMis: "DOC-001",
-				targetSystem: "REMD" as const,
-			};
-			assert.equal(emkSendDocumentBodySchema.safeParse(validPayload).success, true);
-
-			const hackedPayload = {
-				...validPayload,
-				maliciousBypass: true,
-			};
-			assert.equal(emkSendDocumentBodySchema.safeParse(hackedPayload).success, false);
-		});
-
-		test("emkCloseCaseBodySchema rejects unknown properties", () => {
-			const validPayload = {
-				idCaseMis: "CASE-001",
-				closeDate: "2026-11-24",
-			};
-			assert.equal(emkCloseCaseBodySchema.safeParse(validPayload).success, true);
-
-			const hackedPayload = {
-				...validPayload,
-				extraField: "invalid",
-			};
-			assert.equal(emkCloseCaseBodySchema.safeParse(hackedPayload).success, false);
-		});
-
-		test("pixPatientBodySchema and pixFindPatientsBodySchema reject extra properties", () => {
-			const validPix = {
-				idPatientMis: "PAT-001",
-				familyName: "Иванов",
-				givenName: "Иван",
-				birthDate: "1980-05-15",
-				gender: "1" as const,
-				snils: "11223344595",
-			};
-			assert.equal(pixPatientBodySchema.safeParse(validPix).success, true);
-			assert.equal(pixPatientBodySchema.safeParse({ ...validPix, hacked: true }).success, false);
-
-			const validFind = {
-				snils: "11223344595",
-			};
-			assert.equal(pixFindPatientsBodySchema.safeParse(validFind).success, true);
-			assert.equal(pixFindPatientsBodySchema.safeParse({ ...validFind, alienParam: 99 }).success, false);
-		});
-
-		test("eventLogReexportBodySchema rejects extra properties", () => {
-			const valid = { idDocumentMis: "DOC-001", queue: "REMD" as const };
-			assert.equal(eventLogReexportBodySchema.safeParse(valid).success, true);
-			assert.equal(eventLogReexportBodySchema.safeParse({ ...valid, bypass: true }).success, false);
+			assert.equal(alienReceipt.status, 404);
 		});
 	});
 
@@ -373,104 +266,6 @@ describe("egiszFixerSurgeon — EGISZ & N3.Health Fixes & Invariants", () => {
 			});
 			assert.equal(res.status, 400);
 			assert.ok(res.json?.error === "ValidationError" || res.json?.error === "Bad Request");
-		});
-	});
-
-	describe("3. BOLA / IDOR Protection (Cross-Tenant Document Access)", () => {
-		test("GET /api/egisz/n3health/eventlog/status/:idDocumentMis returns 404 for alien document", async () => {
-			// Alien clinic requests status for DOC-MINE-001
-			const res = await inject("GET", "/api/egisz/n3health/eventlog/status/DOC-MINE-001", {
-				token: clinicTokenAlien,
-			});
-			assert.equal(res.status, 404);
-			assert.equal(res.json?.success, false);
-			assert.equal(res.json?.error, "Document not found or access denied");
-		});
-
-		test("GET /api/egisz/n3health/eventlog/status/:idDocumentMis returns 404 for non-existent document", async () => {
-			const res = await inject("GET", "/api/egisz/n3health/eventlog/status/NON-EXISTENT-DOC-999", {
-				token: clinicTokenMine,
-			});
-			assert.equal(res.status, 404);
-			assert.equal(res.json?.success, false);
-			assert.equal(res.json?.error, "Document not found or access denied");
-		});
-
-		test("POST /api/egisz/n3health/eventlog/reexport returns 404 for alien document", async () => {
-			const res = await inject("POST", "/api/egisz/n3health/eventlog/reexport", {
-				token: clinicTokenAlien,
-				body: {
-					idDocumentMis: "DOC-MINE-001",
-					queue: "REMD",
-				},
-			});
-			assert.equal(res.status, 404);
-			assert.equal(res.json?.success, false);
-			assert.equal(res.json?.error, "Document not found or access denied");
-		});
-
-		test("POST /api/egisz/n3health/emk/send-document returns 404 for alien document in live mode", async () => {
-			const res = await inject("POST", "/api/egisz/n3health/emk/send-document", {
-				token: clinicTokenAlien,
-				body: {
-					idDocumentMis: "DOC-MINE-001",
-					targetSystem: "REMD",
-					dryRun: false,
-				},
-			});
-			assert.equal(res.status, 404);
-			assert.equal(res.json?.success, false);
-			assert.equal(res.json?.error, "Document not found or access denied");
-		});
-
-		test("POST /api/egisz/n3health/emk/add-document returns 404 for non-existent patient in live mode", async () => {
-			const res = await inject("POST", "/api/egisz/n3health/emk/add-document", {
-				token: clinicTokenMine,
-				body: {
-					dryRun: false,
-					idDocumentMis: "DOC-NEW-001",
-					documentName: "Протокол осмотра",
-					documentDate: "2026-11-24T10:00:00Z",
-					cdaXmlContent: "B".repeat(60),
-					patient: {
-						idPatientMis: "99999999-9999-4999-8999-999999999999",
-						snils: "11223344595",
-						familyName: "Чужой",
-						givenName: "Пациент",
-						birthDate: "1990-01-01",
-						gender: "1",
-					},
-					doctor: {
-						snils: "11223344595",
-						familyName: "Барабаш",
-						givenName: "Сергей",
-					},
-				},
-			});
-			assert.equal(res.status, 404);
-			assert.equal(res.json?.error, "PatientNotFound");
-		});
-
-		test("GET /api/egisz/n3health/eventlog/status/:idDocumentMis returns 200 for document belonging to caller organization", async () => {
-			const res = await inject("GET", "/api/egisz/n3health/eventlog/status/DOC-MINE-001", {
-				token: clinicTokenMine,
-			});
-			assert.equal(res.status, 200);
-			assert.equal(res.json?.ok, true);
-			assert.equal(res.json?.idDocumentMis, "DOC-MINE-001");
-			assert.equal(res.json?.status, "REGISTERED");
-		});
-
-		test("POST /api/egisz/n3health/eventlog/reexport returns 200 for document belonging to caller organization", async () => {
-			const res = await inject("POST", "/api/egisz/n3health/eventlog/reexport", {
-				token: clinicTokenMine,
-				body: {
-					idDocumentMis: "DOC-MINE-001",
-					queue: "REMD",
-				},
-			});
-			assert.equal(res.status, 200);
-			assert.equal(res.json?.ok, true);
 		});
 	});
 

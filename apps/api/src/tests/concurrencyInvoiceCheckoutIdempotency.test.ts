@@ -170,11 +170,29 @@ describe("Fastify Concurrency: Invoice Checkout Idempotency & Split Payment Anti
 	test("1. Multi-click Storm: 10 concurrent requests to pay an invoice with identical Idempotency-Key execute exactly once with Idempotency-Replayed header", async () => {
 		const idempotencyKey = generateUuidV7();
 
+		// Removed 2FP alias POST /api/invoices/:id/pay must return 404
+		const removedAliasRes = await app.inject({
+			method: "POST",
+			url: `/api/invoices/${INVOICE_ID}/pay`,
+			headers: {
+				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": staffToken,
+				"idempotency-key": idempotencyKey,
+			},
+			payload: {
+				patientId: PATIENT_HEAD_ID,
+				amountRub: 4500,
+				method: "card",
+				clientMutationId: idempotencyKey,
+			},
+		});
+		assert.equal(removedAliasRes.statusCode, 404);
+
 		const responses = await Promise.all(
 			Array.from({ length: 10 }, () =>
 				app.inject({
 					method: "POST",
-					url: `/api/invoices/${INVOICE_ID}/pay`,
+					url: "/api/finance/payments",
 					headers: {
 						"x-dente-clinic-token": clinicToken,
 						"x-dente-staff-token": staffToken,
@@ -182,6 +200,7 @@ describe("Fastify Concurrency: Invoice Checkout Idempotency & Split Payment Anti
 					},
 					payload: {
 						patientId: PATIENT_HEAD_ID,
+						documentId: INVOICE_ID,
 						amountRub: 4500,
 						method: "card",
 						clientMutationId: idempotencyKey,
@@ -212,7 +231,7 @@ describe("Fastify Concurrency: Invoice Checkout Idempotency & Split Payment Anti
 		// Контрольный повтор после завершения первичной транзакции обязан вернуть кэшированный replay с idempotency-replayed: true
 		const postStormReplay = await app.inject({
 			method: "POST",
-			url: `/api/invoices/${INVOICE_ID}/pay`,
+			url: "/api/finance/payments",
 			headers: {
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": staffToken,
@@ -220,6 +239,7 @@ describe("Fastify Concurrency: Invoice Checkout Idempotency & Split Payment Anti
 			},
 			payload: {
 				patientId: PATIENT_HEAD_ID,
+				documentId: INVOICE_ID,
 				amountRub: 4500,
 				method: "card",
 				clientMutationId: idempotencyKey,

@@ -1,11 +1,7 @@
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
 import { after, before, describe, test } from "node:test";
-import {
-	generateUuidV7,
-	N3EventLogClient,
-	N3HealthVipnetGateway,
-} from "@dental/shared";
+import { generateUuidV7 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import {
@@ -15,7 +11,6 @@ import {
 import { withTenantReadCtx } from "../db/rls.js";
 import {
 	auditEvents,
-	egiszAuditLogs,
 	egiszOutbox,
 	organizations,
 	patients,
@@ -25,9 +20,7 @@ import {
 	visits,
 } from "../db/schema.js";
 import { getMigrationUploadRoot } from "../migration/uploadStore.js";
-import { registerN3EmkRoutes } from "../routes/egisz/n3/n3EmkRoutes.js";
-import { registerN3EventLogAndNsiRoutes } from "../routes/egisz/n3/n3EventLogAndNsiRoutes.js";
-import { registerN3PixRoutes } from "../routes/egisz/n3/n3PixRoutes.js";
+import { registerN3HealthRoutes } from "../routes/egisz/n3HealthRoutes.js";
 import { registerLicensingRoutes } from "../routes/licensingRoutes.js";
 import { registerL4L6MedLegalRoutes } from "../routes/medlegal/l4l6MedLegalRoutes.js";
 import { registerMigrationBundleRoutes } from "../routes/migrationRoutes/migrationBundleRoutes.js";
@@ -61,7 +54,6 @@ const SANDBOX_PATIENT_A_ID = fixtureUuid(NS, 21);
 const FOREIGN_PATIENT_B_ID = fixtureUuid(NS, 22);
 const VISIT_A_ID = fixtureUuid(NS, 30);
 const OUTBOX_SIBLING_ID = fixtureUuid(NS, 40);
-const OUTBOX_VERSIONED_ID = fixtureUuid(NS, 41);
 const MISSING_BUNDLE_ID = fixtureUuid(NS, 99);
 const SYNTHETIC_SECRET = "n3-sber-lic-dss-6g-synthetic-auth-secret-0123456789";
 
@@ -88,17 +80,6 @@ describe("Security 6G: N3 EMK/EventLog/PIX, SberPOS, DSS, Licensing Audit, Migra
 	let prevUploadDir: string | undefined;
 	let prevUploadRoot: string | undefined;
 
-	const origEmkAdd = N3HealthVipnetGateway.prototype.emkAddDocument;
-	const origEmkSend = N3HealthVipnetGateway.prototype.emkSendDocument;
-	const origPixAdd = N3HealthVipnetGateway.prototype.pixAddPatient;
-	const origPixFind = N3HealthVipnetGateway.prototype.pixFindPatients;
-	const origGetStatus = N3EventLogClient.prototype.getDocumentStatus;
-	const origQueueReexport = N3EventLogClient.prototype.queueForReexport;
-
-	let emkAddCalls = 0;
-	let pixAddCalls = 0;
-	let pixFindCalls = 0;
-
 	before(async () => {
 		prevAuthSecret = process.env.AUTH_TOKEN_SECRET;
 		prevN3Guid = process.env.EGISZ_N3_AUTH_GUID;
@@ -116,51 +97,6 @@ describe("Security 6G: N3 EMK/EventLog/PIX, SberPOS, DSS, Licensing Audit, Migra
 		process.env.EGISZ_N3_EVENTLOG_TOKEN = "n3-synthetic-eventlog-token-6g"; // gitleaks:allow
 		process.env.EGISZ_N3_VIPNET_ACTIVE = "1";
 		resetAuthSecretCacheForTests();
-
-		// Stub external ViPNet SOAP / HTTP network boundary only (routes, PG18, RLS, audit run live)
-		N3HealthVipnetGateway.prototype.emkAddDocument = async () => {
-			emkAddCalls += 1;
-			return {
-				success: true,
-				httpStatusCode: 200,
-				idDocumentGlobal: "GLB-DOC-6G-1",
-			};
-		};
-		N3HealthVipnetGateway.prototype.emkSendDocument = async () => ({
-			success: true,
-			httpStatusCode: 200,
-			idDocumentGlobal: "GLB-SEND-6G-1",
-		});
-		N3HealthVipnetGateway.prototype.pixAddPatient = async () => {
-			pixAddCalls += 1;
-			return {
-				success: true,
-				httpStatusCode: 200,
-				idPatientGlobal: "GLB-PAT-6G-1",
-			};
-		};
-		N3HealthVipnetGateway.prototype.pixFindPatients = async () => {
-			pixFindCalls += 1;
-			return {
-				success: true,
-				httpStatusCode: 200,
-			};
-		};
-		N3EventLogClient.prototype.getDocumentStatus = async (idDocumentMis: string) => {
-			const nowIso = new Date().toISOString();
-			return {
-				idDocumentMis,
-				status: "REGISTERED",
-				statusCode: 1,
-				statusDescription: "Зарегистрирован",
-				timestamp: nowIso,
-				lastCheckedAt: nowIso,
-			};
-		};
-		N3EventLogClient.prototype.queueForReexport = async (idDocumentMis: string) => ({
-			success: true,
-			message: `Поставлен ${idDocumentMis}`,
-		});
 
 		const { publicKey, privateKey } = generateKeyPairSync("ed25519");
 		licensePrivateKeyPem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
@@ -281,9 +217,7 @@ describe("Security 6G: N3 EMK/EventLog/PIX, SberPOS, DSS, Licensing Audit, Migra
 		ownerTokenA = issued.staffToken;
 
 		app = await createIdempotentTenantTestApp();
-		registerN3EmkRoutes(app);
-		registerN3EventLogAndNsiRoutes(app);
-		registerN3PixRoutes(app);
+		await registerN3HealthRoutes(app);
 		await registerSberPosWebhookRoutes(app);
 		await registerL4L6MedLegalRoutes(app);
 		await registerLicensingRoutes(app, {
@@ -295,13 +229,6 @@ describe("Security 6G: N3 EMK/EventLog/PIX, SberPOS, DSS, Licensing Audit, Migra
 	});
 
 	after(async () => {
-		N3HealthVipnetGateway.prototype.emkAddDocument = origEmkAdd;
-		N3HealthVipnetGateway.prototype.emkSendDocument = origEmkSend;
-		N3HealthVipnetGateway.prototype.pixAddPatient = origPixAdd;
-		N3HealthVipnetGateway.prototype.pixFindPatients = origPixFind;
-		N3EventLogClient.prototype.getDocumentStatus = origGetStatus;
-		N3EventLogClient.prototype.queueForReexport = origQueueReexport;
-
 		invalidateStaffSessionCache(OWNER_A_ID, ORG_A);
 		await closeAllTenantTestApps();
 		await purgeFixtureOrganizations([ORG_A, ORG_B]);
@@ -321,210 +248,46 @@ describe("Security 6G: N3 EMK/EventLog/PIX, SberPOS, DSS, Licensing Audit, Migra
 		resetAuthSecretCacheForTests();
 	});
 
-	test("1. N3 EMK add-document writes audit log without PHI and EventLog/EMK dedupeKey blocks adjacent prefixes", async () => {
+	test("1. Live N3 status/config remain guarded while removed 2FP raw N3 SOAP/FHIR proxy routes return 404", async () => {
 		const authHeaders = {
 			[CLINIC_TOKEN_HEADER]: clinicTokenA,
 			[STAFF_TOKEN_HEADER]: ownerTokenA,
 			"content-type": "application/json",
 		};
 
-		// Adjacent prefix isolation: DOC-ABC must NOT match DOC-ABC2-v1
-		const statusSibling = await app.inject({
+		const statusRes = await app.inject({
 			method: "GET",
-			url: "/api/egisz/n3health/eventlog/status/DOC-ABC",
+			url: "/api/egisz/n3health/status",
 			headers: authHeaders,
 		});
-		assert.equal(statusSibling.statusCode, 404, statusSibling.body);
+		assert.equal(statusRes.statusCode, 200, statusRes.body);
+		assert.equal(parseJsonRecord(statusRes.body).configured, true);
 
-		const reexportSibling = await app.inject({
-			method: "POST",
-			url: "/api/egisz/n3health/eventlog/reexport",
-			headers: { ...authHeaders, "idempotency-key": generateUuidV7() },
-			payload: { idDocumentMis: "DOC-ABC", queue: "REMD" },
-		});
-		assert.equal(reexportSibling.statusCode, 404, reexportSibling.body);
-
-		const sendSibling = await app.inject({
-			method: "POST",
-			url: "/api/egisz/n3health/emk/send-document",
-			headers: { ...authHeaders, "idempotency-key": generateUuidV7() },
-			payload: { idDocumentMis: "DOC-ABC", targetSystem: "REMD", dryRun: false },
-		});
-		assert.equal(sendSibling.statusCode, 404, sendSibling.body);
-
-		// Insert exact versioned row DOC-ABC-v1 -> DOC-ABC must match, while DOC-AB must NOT
-		await withFixtureTenant(ORG_A, async (tx) => {
-			await tx
-				.insert(egiszOutbox)
-				.values({
-					id: OUTBOX_VERSIONED_ID,
-					organizationId: ORG_A,
-					visitId: VISIT_A_ID,
-					patientId: PATIENT_A_ID,
-					doctorId: OWNER_A_ID,
-					docTypeNsiCode: "108",
-					status: "queued",
-					payloadXml: "<ClinicalDocument/>",
-					payloadHashSha256: "b".repeat(64),
-					doctorSignaturePkcs7: "U0lH",
-					doctorCertSerial: "1234",
-					doctorCertSubject: "CN=Doctor A",
-					dedupeKey: "DOC-ABC-v1",
-				})
-				.onConflictDoNothing();
-		});
-
-		const statusExactVersioned = await app.inject({
-			method: "GET",
-			url: "/api/egisz/n3health/eventlog/status/DOC-ABC",
-			headers: authHeaders,
-		});
-		assert.equal(statusExactVersioned.statusCode, 200, statusExactVersioned.body);
-
-		const statusShorterPrefix = await app.inject({
-			method: "GET",
-			url: "/api/egisz/n3health/eventlog/status/DOC-AB",
-			headers: authHeaders,
-		});
-		assert.equal(statusShorterPrefix.statusCode, 404, statusShorterPrefix.body);
-
-		// EMK add-document audit logging without raw CDA/SNILS
-		const cdaXml = `<ClinicalDocument>${"X".repeat(80)}</ClinicalDocument>`;
-		const addRes = await app.inject({
-			method: "POST",
-			url: "/api/egisz/n3health/emk/add-document",
-			headers: { ...authHeaders, "idempotency-key": generateUuidV7() },
-			payload: {
-				dryRun: false,
-				idDocumentMis: "DOC-ADD-6G-1",
-				idCaseMis: VISIT_A_ID,
-				documentType: "108",
-				documentName: "Осмотр терапевта",
-				documentDate: "2026-11-20T10:00:00Z",
-				cdaXmlContent: cdaXml,
-				patient: {
-					idPatientMis: PATIENT_A_ID,
-					snils: "11223344595",
-					familyName: "Боевой",
-					givenName: "Пациент",
-					birthDate: "1990-01-01",
-					gender: "1",
-				},
-				doctor: {
-					snils: "12345678964",
-					familyName: "Владелец",
-					givenName: "Доктор",
-				},
-			},
-		});
-		assert.equal(addRes.statusCode, 200, addRes.body);
-		assert.equal(emkAddCalls, 1);
-
-		const emkAudits = await withTenantReadCtx(ORG_A, (tx) =>
-			tx
-				.select()
-				.from(egiszAuditLogs)
-				.where(
-					and(
-						eq(egiszAuditLogs.organizationId, ORG_A),
-						eq(egiszAuditLogs.eventType, "N3_EMK_DOCUMENT_ADDED"),
-					),
-				),
-		);
-		assert.equal(emkAudits.length, 1);
-		assert.equal(emkAudits[0]?.entityId, "DOC-ADD-6G-1");
-		assert.equal(emkAudits[0]?.patientId, PATIENT_A_ID);
-		const emkPayloadStr = JSON.stringify(emkAudits[0]?.payloadJson);
-		assert.equal(emkPayloadStr.includes("11223344595"), false);
-		assert.equal(emkPayloadStr.includes("ClinicalDocument"), false);
-	});
-
-	test("2. N3 PIX rejects foreign patientId (404), blocks sandbox (403), and writes audit log without PHI", async () => {
-		const authHeaders = {
-			[CLINIC_TOKEN_HEADER]: clinicTokenA,
-			[STAFF_TOKEN_HEADER]: ownerTokenA,
-			"content-type": "application/json",
-		};
-		const basePix = {
-			dryRun: false,
-			familyName: "Тестов",
-			givenName: "Иван",
-			birthDate: "1985-05-05",
-			gender: "1",
-			snils: "11223344595",
-			phone: "+79001112233",
-		};
-
-		const addCallsBefore = pixAddCalls;
-		const foreignAdd = await app.inject({
-			method: "POST",
-			url: "/api/egisz/n3health/pix/add-patient",
-			headers: { ...authHeaders, "idempotency-key": generateUuidV7() },
-			payload: { ...basePix, idPatientMis: FOREIGN_PATIENT_B_ID },
-		});
-		assert.equal(foreignAdd.statusCode, 404, foreignAdd.body);
-		assert.equal(parseJsonRecord(foreignAdd.body).error, "PatientNotFound");
-		assert.equal(pixAddCalls, addCallsBefore);
-
-		const sandboxAdd = await app.inject({
-			method: "POST",
-			url: "/api/egisz/n3health/pix/add-patient",
-			headers: { ...authHeaders, "idempotency-key": generateUuidV7() },
-			payload: { ...basePix, idPatientMis: SANDBOX_PATIENT_A_ID },
-		});
-		assert.equal(sandboxAdd.statusCode, 403, sandboxAdd.body);
-		assert.equal(parseJsonRecord(sandboxAdd.body).error, "TrainingSandboxBlocked");
-		assert.equal(pixAddCalls, addCallsBefore);
-
-		const validAdd = await app.inject({
-			method: "POST",
-			url: "/api/egisz/n3health/pix/add-patient",
-			headers: { ...authHeaders, "idempotency-key": generateUuidV7() },
-			payload: { ...basePix, idPatientMis: PATIENT_A_ID },
-		});
-		assert.equal(validAdd.statusCode, 200, validAdd.body);
-		assert.equal(pixAddCalls, addCallsBefore + 1);
-
-		const findCallsBefore = pixFindCalls;
-		const foreignFind = await app.inject({
-			method: "POST",
-			url: "/api/egisz/n3health/pix/find-patients",
-			headers: { ...authHeaders, "idempotency-key": generateUuidV7() },
-			payload: { dryRun: false, idPatientMis: FOREIGN_PATIENT_B_ID, snils: "11223344595" },
-		});
-		assert.equal(foreignFind.statusCode, 404, foreignFind.body);
-		assert.equal(pixFindCalls, findCallsBefore);
-
-		const sandboxFind = await app.inject({
-			method: "POST",
-			url: "/api/egisz/n3health/pix/find-patients",
-			headers: { ...authHeaders, "idempotency-key": generateUuidV7() },
-			payload: { dryRun: false, idPatientMis: SANDBOX_PATIENT_A_ID },
-		});
-		assert.equal(sandboxFind.statusCode, 403, sandboxFind.body);
-		assert.equal(pixFindCalls, findCallsBefore);
-
-		const validFind = await app.inject({
-			method: "POST",
-			url: "/api/egisz/n3health/pix/find-patients",
-			headers: { ...authHeaders, "idempotency-key": generateUuidV7() },
-			payload: { dryRun: false, idPatientMis: PATIENT_A_ID, snils: "11223344595" },
-		});
-		assert.equal(validFind.statusCode, 200, validFind.body);
-		assert.equal(pixFindCalls, findCallsBefore + 1);
-
-		const pixAudits = await withTenantReadCtx(ORG_A, (tx) =>
-			tx.select().from(egiszAuditLogs).where(eq(egiszAuditLogs.organizationId, ORG_A)),
-		);
-		const addAudit = pixAudits.find((a) => a.eventType === "N3_PIX_PATIENT_ADDED");
-		const findAudit = pixAudits.find((a) => a.eventType === "N3_PIX_PATIENT_SEARCHED");
-		assert.ok(addAudit);
-		assert.ok(findAudit);
-		assert.equal(addAudit.patientId, PATIENT_A_ID);
-		assert.equal(findAudit.patientId, PATIENT_A_ID);
-		assert.equal(JSON.stringify(addAudit.payloadJson).includes("11223344595"), false);
-		assert.equal(JSON.stringify(findAudit.payloadJson).includes("11223344595"), false);
-		assert.equal(JSON.stringify(addAudit.payloadJson).includes("+79001112233"), false);
+		const removedN3Routes: ReadonlyArray<{ method: "GET" | "POST"; url: string; payload?: Record<string, unknown> }> = [
+			{ method: "POST", url: "/api/egisz/n3health/emk/add-document", payload: {} },
+			{ method: "POST", url: "/api/egisz/n3health/emk/send-document", payload: {} },
+			{ method: "POST", url: "/api/egisz/n3health/emk/close-case", payload: {} },
+			{ method: "GET", url: "/api/egisz/n3health/eventlog/status/DOC-ABC" },
+			{ method: "POST", url: "/api/egisz/n3health/eventlog/reexport", payload: { idDocumentMis: "DOC-ABC", queue: "REMD" } },
+			{ method: "GET", url: "/api/egisz/n3health/eventlog/queues" },
+			{ method: "GET", url: "/api/egisz/n3health/nsi/codesystem?oid=1.2.643" },
+			{ method: "GET", url: "/api/egisz/n3health/nsi/valueset?url=http://example.test" },
+			{ method: "POST", url: "/api/egisz/n3health/pix/add-patient", payload: {} },
+			{ method: "POST", url: "/api/egisz/n3health/pix/find-patients", payload: {} },
+		];
+		for (const route of removedN3Routes) {
+			const res = await app.inject({
+				method: route.method,
+				url: route.url,
+				headers: { ...authHeaders, "idempotency-key": generateUuidV7() },
+				...(route.payload ? { payload: route.payload } : {}),
+			});
+			assert.equal(
+				res.statusCode,
+				404,
+				`Removed 2FP route ${route.method} ${route.url} must return 404, got ${res.statusCode}`,
+			);
+		}
 	});
 
 	test("3. SberPOS transaction rejects foreign patientId (404) and invalid operation (400)", async () => {

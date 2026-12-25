@@ -17,6 +17,7 @@
  */
 
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
@@ -532,7 +533,7 @@ describe("Local LAN Hardware Integration & Resilience (54-FZ KKT, PACS/DICOM, We
 	// 3. LOCAL TELEPHONY (WebRTC SIP & ASTERISK / CLOUD FALLBACK)
 	// =========================================================================
 
-	it("3.1 POST /api/telephony/sip/credentials generates valid WebRTC SIP credentials for local Asterisk/FreePBX", async () => {
+	it("3.1 Removed 2FP mock route POST /api/telephony/sip/credentials returns 404", async () => {
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/telephony/sip/credentials",
@@ -547,14 +548,7 @@ describe("Local LAN Hardware Integration & Resilience (54-FZ KKT, PACS/DICOM, We
 			},
 		});
 
-		assert.equal(response.statusCode, 200);
-		const json = response.json();
-		assert.equal(json.success, true);
-		assert.equal(json.credentials.authorizationUser, "204");
-		assert.ok(json.credentials.wsServerUrl.startsWith("wss://"));
-		assert.ok(json.credentials.sipUri.includes("204@"));
-		assert.ok(json.credentials.passwordToken);
-		assert.ok(json.credentials.iceServers.length >= 1);
+		assert.equal(response.statusCode, 404);
 	});
 
 	it("3.2 GET /api/telephony/sip/status checks local PBX health and confirms cloud webhook fallback readiness", async () => {
@@ -589,7 +583,7 @@ describe("Local LAN Hardware Integration & Resilience (54-FZ KKT, PACS/DICOM, We
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-staff-token": staffTokenA,
-				"idempotency-key": "00000000-0000-7000-8000-000000000303",
+				"idempotency-key": randomUUID(),
 			},
 			payload: {
 				event: "Ringing",

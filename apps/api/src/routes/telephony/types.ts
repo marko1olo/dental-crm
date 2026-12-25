@@ -83,13 +83,6 @@ export const telephonyEndCallBodySchema = z
 	})
 	.strict();
 
-export const telephonySipCredentialsBodySchema = z
-	.object({
-		extension: z.string().trim().min(1).max(64).optional(),
-		staffFullName: z.string().trim().max(200).optional(),
-	})
-	.strict();
-
 export const telephonySipFailoverBodySchema = z
 	.object({
 		forceCloudFallback: z.boolean(),

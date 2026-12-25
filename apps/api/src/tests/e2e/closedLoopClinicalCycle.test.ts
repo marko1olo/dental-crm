@@ -55,6 +55,7 @@ import { registerPatientRoutes } from "../../routes/patients.js";
 import { registerScheduleRoutes } from "../../routes/schedule.js";
 import { treatmentConsumablesRoutes } from "../../routes/inventory/consumables/index.js";
 import { registerVisitRoutes } from "../../routes/visits.js";
+import { formatDateIsoInTimeZone } from "../../routes/payrollModules/payrollTypesAndQueries.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
@@ -76,6 +77,10 @@ const ITEM_COMPOSITE_ID = fixtureUuid(NAMESPACE, 8);
 const ITEM_BOND_ID = fixtureUuid(NAMESPACE, 9);
 const BATCH_EARLY_ID = fixtureUuid(NAMESPACE, 10);
 const BATCH_LATER_ID = fixtureUuid(NAMESPACE, 11);
+
+function futureClinicDateIso(daysAhead: number): string {
+	return formatDateIsoInTimeZone(new Date(Date.now() + daysAhead * 86_400_000), "Europe/Moscow");
+}
 
 describe("MANDATE INQUISITOR 2: Closed Loop Clinical Cycle & Financial/Stock Integrity", () => {
 	let app: FastifyInstance;
@@ -193,29 +198,29 @@ describe("MANDATE INQUISITOR 2: Closed Loop Clinical Cycle & Financial/Stock Int
 			]);
 
 			// Партии FEFO:
-			// Партия A (истекает раньше: 2026-11-01) — 4.000 г
-			// Партия B (истекает позже: 2027-11-01) — 6.000 г
+			// Партия A (истекает раньше: +90 дней) — 4.000 г
+			// Партия B (истекает позже: +365 дней) — 6.000 г
 			await tx.insert(stockBatches).values([
 				{
 					id: BATCH_EARLY_ID,
 					organizationId: ORG_ID,
 					inventoryItemId: ITEM_COMPOSITE_ID,
-					batchNumber: "LOT-2026-EARLY",
+					batchNumber: "LOT-FEFO-EARLY",
 					initialQty: "4.000",
 					remainingQty: "4.000",
 					purchasePricePerUnit: "1200.00",
-					expirationDate: "2026-11-01",
+					expirationDate: futureClinicDateIso(90),
 					status: "active",
 				},
 				{
 					id: BATCH_LATER_ID,
 					organizationId: ORG_ID,
 					inventoryItemId: ITEM_COMPOSITE_ID,
-					batchNumber: "LOT-2027-LATER",
+					batchNumber: "LOT-FEFO-LATER",
 					initialQty: "6.000",
 					remainingQty: "6.000",
 					purchasePricePerUnit: "1250.00",
-					expirationDate: "2027-11-01",
+					expirationDate: futureClinicDateIso(365),
 					status: "active",
 				},
 			]);
@@ -439,7 +444,7 @@ describe("MANDATE INQUISITOR 2: Closed Loop Clinical Cycle & Financial/Stock Int
 		// Партия LOT-2026-EARLY имеет 4.000 г. После списания 0.500 г должно остаться 3.500 г.
 		const fefoDeductRes = await app.inject({
 			method: "POST",
-			url: `/api/treatment-consumables/${ORG_ID}/deduct/visit`,
+			url: `/api/inventory/${ORG_ID}/auto-bom-deduct`,
 			headers: {
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": doctorStaffToken,
@@ -492,7 +497,7 @@ describe("MANDATE INQUISITOR 2: Closed Loop Clinical Cycle & Financial/Stock Int
 		// Адгезив ITEM_BOND_ID имеет остаток 0.000 мл на складе.
 		const overdraftRes = await app.inject({
 			method: "POST",
-			url: `/api/treatment-consumables/${ORG_ID}/deduct/visit`,
+			url: `/api/inventory/${ORG_ID}/auto-bom-deduct`,
 			headers: {
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": doctorStaffToken,
@@ -591,7 +596,7 @@ describe("MANDATE INQUISITOR 2: Closed Loop Clinical Cycle & Financial/Stock Int
 		const paymentMutationKey = randomUUID();
 		const paymentRes1 = await app.inject({
 			method: "POST",
-			url: "/api/billing/payments",
+			url: "/api/finance/payments",
 			headers: {
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": adminStaffToken,
@@ -625,7 +630,7 @@ describe("MANDATE INQUISITOR 2: Closed Loop Clinical Cycle & Financial/Stock Int
 		// -------------------------------------------------------------------------
 		const paymentRes2 = await app.inject({
 			method: "POST",
-			url: "/api/billing/payments",
+			url: "/api/finance/payments",
 			headers: {
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": adminStaffToken,

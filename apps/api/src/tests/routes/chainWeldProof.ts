@@ -447,7 +447,7 @@ async function main(): Promise<void> {
 		);
 		const paymentResponse = await app.inject({
 			method: "POST",
-			url: "/api/billing/payments",
+			url: "/api/finance/payments",
 			headers: {
 				"x-dente-clinic-token": clinicToken,
 				"content-type": "application/json",

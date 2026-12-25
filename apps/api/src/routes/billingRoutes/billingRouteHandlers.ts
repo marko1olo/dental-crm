@@ -1,27 +1,13 @@
 import { createPaymentSchema } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
-import { z } from "zod";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { paymentValidationDetail } from "./fiscalReceiptService.js";
 import { handleGetBillingPayments } from "./handlers/billingPaymentsHandler.js";
-import { invoicePayHandler } from "./handlers/invoicePayWrapper.js";
 import { handleCreatePayment } from "./handlers/paymentCreateHandler.js";
 
 export {
 	handleCreatePayment,
 	handleGetBillingPayments,
-};
-
-const billingPaymentMutationSchema = {
-	description:
-		"Billing payment mutation endpoint with mandatory RFC 9562 Idempotency-Key and organizationId tenant isolation",
-	headers: {
-		type: "object",
-		properties: {
-			"idempotency-key": { type: "string" },
-			"x-idempotency-key": { type: "string" },
-		},
-	},
 };
 
 // Financial read endpoints (finance.read) require a verified staff session so
@@ -35,12 +21,6 @@ const BILLING_READ_AUTH_OPTIONS = {
 const BILLING_MUTATION_AUTH_OPTIONS = {
 	requireStaffToken: true,
 } as const;
-
-const billingInvoiceParamsSchema = z
-	.object({
-		id: z.string().uuid("Некорректный идентификатор счёта (ожидается UUID)."),
-	})
-	.strict();
 
 export async function registerBillingRoutes(app: FastifyInstance): Promise<void> {
 	defineTenantQuery(app, {
@@ -62,7 +42,6 @@ export async function registerBillingRoutes(app: FastifyInstance): Promise<void>
 	// 2FP-алиас GET /api/billing/invoices удалён — канонический реестр счетов живёт в GET /api/invoices.
 
 	for (const path of [
-		"/api/billing/payments",
 		"/api/payments",
 		"/api/finance/payments",
 	]) {
@@ -80,22 +59,7 @@ export async function registerBillingRoutes(app: FastifyInstance): Promise<void>
 		});
 	}
 
-	for (const path of [
-		"/api/invoices/:id/pay",
-	]) {
-		defineTenantMutation(app, {
-			method: "POST",
-			path,
-			permission: "finance.write",
-			authOptions: BILLING_MUTATION_AUTH_OPTIONS,
-			idempotency: "required_header",
-			paramsSchema: billingInvoiceParamsSchema,
-			validationErrorCode: "BillingValidationError",
-			validationErrorMessage: "Некорректный идентификатор счёта (ожидается UUID).",
-			handler: async ({ organizationId, tx, request, reply }) =>
-				invoicePayHandler(request, reply, { organizationId, tx }),
-		});
-	}
-
+	// 2FP-алиасы POST /api/billing/payments и POST /api/invoices/:id/pay удалены —
+	// канонические маршруты оплаты: POST /api/finance/payments, POST /api/payments, POST /api/cashbox/payments.
 	// 2FP-алиасы /api/billing/fiscal-queue/* удалены — каноническая очередь живёт в /api/fiscal/queue*.
 }

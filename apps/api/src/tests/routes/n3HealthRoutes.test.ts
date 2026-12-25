@@ -105,128 +105,35 @@ describe("N3.Health ViPNet EGISZ Fastify Routes", () => {
 		assert.ok(!res.json.authGuidMasked.includes("11111111-2222-3333-4444-555555555555"));
 	});
 
-	test("POST /api/egisz/n3health/emk/add-document with dryRun returns SOAP envelope preview", async () => {
-		const res = await inject("POST", "/api/egisz/n3health/emk/add-document", {
-			body: {
-				dryRun: true,
-				idDocumentMis: "DOC-DENT-001",
-				idCaseMis: "CASE-01",
-				documentType: "108",
-				documentName: "Протокол стоматологического осмотра",
-				documentDate: "2026-09-21T10:00:00Z",
-				cdaXmlContent: "<ClinicalDocument>cda test content here with minimum 50 characters long text</ClinicalDocument>",
-				patient: {
-					idPatientMis: "P-100",
-					snils: "11223344595",
-					familyName: "Смирнова",
-					givenName: "Елена",
-					birthDate: "1990-01-01",
-					gender: "2",
-				},
-				doctor: {
-					snils: "12345678964",
-					familyName: "Барабаш",
-					givenName: "Сергей",
-				},
-			},
+	test("POST /api/egisz/n3health/config validates payload and rejects malformed input with 400", async () => {
+		const res = await inject("POST", "/api/egisz/n3health/config", {
+			body: { timeoutMs: "not-a-number" },
 		});
-
-		assert.equal(res.status, 200);
-		assert.equal(res.json.ok, true);
-		assert.equal(res.json.dryRun, true);
-		assert.equal(res.json.soapAction, "http://tempuri.org/IEMKService/AddDocument");
-		assert.ok(res.json.previewSnippet.includes("<tem:AddDocument>"));
-		assert.ok(res.json.previewSnippet.includes("<tem:AuthToken>"));
-	});
-
-	test("POST /api/egisz/n3health/emk/send-document with dryRun returns preview", async () => {
-		const res = await inject("POST", "/api/egisz/n3health/emk/send-document", {
-			body: {
-				dryRun: true,
-				idDocumentMis: "DOC-DENT-001",
-				targetSystem: "REMD",
-			},
-		});
-
-		assert.equal(res.status, 200);
-		assert.equal(res.json.ok, true);
-		assert.equal(res.json.dryRun, true);
-		assert.equal(res.json.soapAction, "http://tempuri.org/IEMKService/SendDocument");
-	});
-
-	test("POST /api/egisz/n3health/emk/close-case with dryRun returns preview", async () => {
-		const res = await inject("POST", "/api/egisz/n3health/emk/close-case", {
-			body: {
-				dryRun: true,
-				idCaseMis: "CASE-01",
-				closeDate: "2026-09-21",
-			},
-		});
-
-		assert.equal(res.status, 200);
-		assert.equal(res.json.ok, true);
-		assert.equal(res.json.dryRun, true);
-		assert.equal(res.json.soapAction, "http://tempuri.org/IEMKService/CloseCase");
-	});
-
-	test("POST /api/egisz/n3health/pix/add-patient with dryRun returns preview", async () => {
-		const res = await inject("POST", "/api/egisz/n3health/pix/add-patient", {
-			body: {
-				dryRun: true,
-				idPatientMis: "PAT-001",
-				familyName: "Иванов",
-				givenName: "Иван",
-				birthDate: "1980-05-15",
-				gender: "1",
-				snils: "11223344595",
-			},
-		});
-
-		assert.equal(res.status, 200);
-		assert.equal(res.json.ok, true);
-		assert.equal(res.json.dryRun, true);
-		assert.equal(res.json.soapAction, "http://tempuri.org/IPixService/AddPatient");
-	});
-
-	test("POST /api/egisz/n3health/pix/find-patients with dryRun returns preview", async () => {
-		const res = await inject("POST", "/api/egisz/n3health/pix/find-patients", {
-			body: {
-				dryRun: true,
-				snils: "11223344595",
-				familyName: "Иванов",
-			},
-		});
-
-		assert.equal(res.status, 200);
-		assert.equal(res.json.ok, true);
-		assert.equal(res.json.dryRun, true);
-		assert.equal(res.json.soapAction, "http://tempuri.org/IPixService/FindPatients");
-	});
-
-	test("POST /api/egisz/n3health/emk/add-document returns 400 on validation failure", async () => {
-		const res = await inject("POST", "/api/egisz/n3health/emk/add-document", {
-			body: {
-				dryRun: true,
-				// missing idDocumentMis, cdaXmlContent, etc.
-			},
-		});
-
 		assert.equal(res.status, 400);
 		assert.equal(res.json.ok, false);
 		assert.equal(res.json.error, "ValidationError");
 	});
 
-	test("POST /api/egisz/n3health/emk/close-case with dryRun=false rejects unknown/foreign idCaseMis with 404 CaseNotFound", async () => {
-		const res = await inject("POST", "/api/egisz/n3health/emk/close-case", {
-			body: {
-				dryRun: false,
-				idCaseMis: "00000000-0000-4000-8000-000000009997",
-				closeDate: "2026-09-21",
-			},
-		});
-
-		assert.equal(res.status, 404);
-		assert.equal(res.json.ok, false);
-		assert.equal(res.json.error, "CaseNotFound");
+	test("Removed 2FP raw N3 SOAP/FHIR proxy routes return 404 (traffic routes through egisz_outbox)", async () => {
+		const removedRoutes: Array<{ method: "GET" | "POST"; url: string; body?: unknown }> = [
+			{ method: "POST", url: "/api/egisz/n3health/emk/add-document", body: {} },
+			{ method: "POST", url: "/api/egisz/n3health/emk/send-document", body: {} },
+			{ method: "POST", url: "/api/egisz/n3health/emk/close-case", body: {} },
+			{ method: "GET", url: "/api/egisz/n3health/eventlog/status/DOC-DENT-001" },
+			{ method: "POST", url: "/api/egisz/n3health/eventlog/reexport", body: {} },
+			{ method: "GET", url: "/api/egisz/n3health/eventlog/queues" },
+			{ method: "GET", url: "/api/egisz/n3health/nsi/codesystem?oid=1.2.643" },
+			{ method: "GET", url: "/api/egisz/n3health/nsi/valueset?url=http://example.test" },
+			{ method: "POST", url: "/api/egisz/n3health/pix/add-patient", body: {} },
+			{ method: "POST", url: "/api/egisz/n3health/pix/find-patients", body: {} },
+		];
+		for (const route of removedRoutes) {
+			const res = await inject(route.method, route.url, route.body ? { body: route.body } : {});
+			assert.equal(
+				res.status,
+				404,
+				`Expected removed 2FP route ${route.method} ${route.url} to return 404, got ${res.status}`,
+			);
+		}
 	});
 });

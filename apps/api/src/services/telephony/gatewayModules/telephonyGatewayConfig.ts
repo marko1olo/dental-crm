@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import * as net from "node:net";
 import { eq } from "drizzle-orm";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
@@ -65,22 +64,6 @@ export interface LocalAsteriskPbxConfig {
 	readonly turnCredential?: string | undefined;
 }
 
-export interface WebRtcSipCredentials {
-	readonly wsServerUrl: string;
-	readonly sipUri: string;
-	readonly authorizationUser: string;
-	readonly passwordToken: string;
-	readonly realm: string;
-	readonly displayName: string;
-	readonly iceServers: Array<{
-		urls: string;
-		username?: string;
-		credential?: string;
-	}>;
-	readonly transport: "wss" | "ws";
-	readonly expiresAtIso: string;
-}
-
 export interface TelephonyGatewayStatus {
 	readonly organizationId: string;
 	readonly activeMode: TelephonyMode;
@@ -134,50 +117,6 @@ export function getDefaultAsteriskConfig(): LocalAsteriskPbxConfig {
 		realm,
 		defaultExtension: "101",
 		stunServer,
-	};
-}
-
-export function generateWebRtcSipCredentials(params: {
-	organizationId: string;
-	userId: string;
-	extension?: string | undefined;
-	staffFullName?: string | undefined;
-	config?: Partial<LocalAsteriskPbxConfig> | undefined;
-}): WebRtcSipCredentials {
-	const cfg = { ...getDefaultAsteriskConfig(), ...params.config };
-	const extension = params.extension || cfg.defaultExtension || "101";
-	const displayName = params.staffFullName || `Оператор ${extension}`;
-
-	const token = randomBytes(16).toString("hex");
-	const expiry = new Date(Date.now() + 86400000).toISOString();
-
-	const wsServerUrl = `wss://${cfg.host}:${cfg.wsPort}/ws`;
-	const sipUri = `sip:${extension}@${cfg.realm}`;
-
-	const iceServers: Array<{
-		urls: string;
-		username?: string;
-		credential?: string;
-	}> = [{ urls: cfg.stunServer || "stun:stun.l.google.com:19302" }];
-
-	if (cfg.turnServer) {
-		iceServers.push({
-			urls: cfg.turnServer,
-			...(cfg.turnUsername ? { username: cfg.turnUsername } : {}),
-			...(cfg.turnCredential ? { credential: cfg.turnCredential } : {}),
-		});
-	}
-
-	return {
-		wsServerUrl,
-		sipUri,
-		authorizationUser: extension,
-		passwordToken: token,
-		realm: cfg.realm,
-		displayName,
-		iceServers,
-		transport: "wss",
-		expiresAtIso: expiry,
 	};
 }
 

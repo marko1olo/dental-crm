@@ -135,7 +135,7 @@ describe("CHALLENGER 2: 100 CONCURRENT MUTATING PAYMENT REQUESTS & IDEMPOTENCY S
 		const paymentPromises = Array.from({ length: 100 }).map(() =>
 			app.inject({
 				method: "POST",
-				url: "/api/billing/payments",
+				url: "/api/finance/payments",
 				headers: {
 					"x-dente-clinic-token": clinicToken,
 					"x-dente-staff-token": staffToken,

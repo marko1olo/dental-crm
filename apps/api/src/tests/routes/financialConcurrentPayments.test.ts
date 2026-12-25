@@ -180,7 +180,7 @@ describe("FINANCIAL CONCURRENT PAYMENTS & PRECISION HARDENING SUITE", { concurre
 			const requests = Array.from({ length: 8 }).map(() =>
 				app.inject({
 					method: "POST",
-					url: "/api/billing/payments",
+					url: "/api/finance/payments",
 					headers: {
 						"x-dente-clinic-token": clinicToken,
 						"x-dente-staff-token": staffToken,
@@ -219,7 +219,7 @@ describe("FINANCIAL CONCURRENT PAYMENTS & PRECISION HARDENING SUITE", { concurre
 
 			const res1 = await app.inject({
 				method: "POST",
-				url: "/api/billing/payments",
+				url: "/api/finance/payments",
 				headers: {
 					"x-dente-clinic-token": clinicToken,
 					"x-dente-staff-token": staffToken,
@@ -235,7 +235,7 @@ describe("FINANCIAL CONCURRENT PAYMENTS & PRECISION HARDENING SUITE", { concurre
 
 			const res2 = await app.inject({
 				method: "POST",
-				url: "/api/billing/payments",
+				url: "/api/finance/payments",
 				headers: {
 					"x-dente-clinic-token": clinicToken,
 					"x-dente-staff-token": staffToken,
@@ -260,7 +260,7 @@ describe("FINANCIAL CONCURRENT PAYMENTS & PRECISION HARDENING SUITE", { concurre
 
 			const res1 = await app.inject({
 				method: "POST",
-				url: "/api/billing/payments",
+				url: "/api/finance/payments",
 				headers: {
 					"x-dente-clinic-token": clinicToken,
 					"x-dente-staff-token": staffToken,
@@ -271,7 +271,7 @@ describe("FINANCIAL CONCURRENT PAYMENTS & PRECISION HARDENING SUITE", { concurre
 
 			const res2 = await app.inject({
 				method: "POST",
-				url: "/api/billing/payments",
+				url: "/api/finance/payments",
 				headers: {
 					"x-dente-clinic-token": clinicToken,
 					"x-dente-staff-token": staffToken,

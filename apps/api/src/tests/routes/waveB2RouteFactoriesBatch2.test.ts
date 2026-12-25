@@ -277,7 +277,6 @@ describe("Wave B2 Phase 2 Batch 2 + D-14 — routeFactories, PG18 FORCE RLS, RBA
 				url: "/api/egisz/n3health/config",
 				payload: { isVipnetChannelActive: false },
 			},
-			{ method: "GET", url: "/api/egisz/n3health/eventlog/status/doc-1" },
 			{ method: "GET", url: "/api/insurance/registry" },
 			{
 				method: "POST",
@@ -333,16 +332,26 @@ describe("Wave B2 Phase 2 Batch 2 + D-14 — routeFactories, PG18 FORCE RLS, RBA
 		});
 		assert.equal(doctorOutboxRes.statusCode, 403);
 
-		// Doctor DOES have egisz.submit -> reaches PG18 runReadTx and gets honest 404 (not 403)
+		// Doctor DOES have egisz.submit -> reaches PG18 runReadTx on GET /api/egisz/n3health/status (200) and outbox receipt (404, not 403)
+		const doctorEgiszStatusRes = await app.inject({
+			method: "GET",
+			url: "/api/egisz/n3health/status",
+			headers: makeStaffHeaders(doctorToken),
+		});
+		assert.equal(
+			doctorEgiszStatusRes.statusCode,
+			200,
+			`Expected 200 for doctor with egisz.submit on n3health/status, got ${doctorEgiszStatusRes.statusCode}: ${doctorEgiszStatusRes.body}`,
+		);
 		const doctorEgiszRes = await app.inject({
 			method: "GET",
-			url: "/api/egisz/n3health/eventlog/status/nonexistent-doc-id",
+			url: "/api/egisz/outbox/00000000-0000-4000-8000-000000000999/receipt",
 			headers: makeStaffHeaders(doctorToken),
 		});
 		assert.equal(
 			doctorEgiszRes.statusCode,
 			404,
-			`Expected 404 for doctor with egisz.submit, got ${doctorEgiszRes.statusCode}: ${doctorEgiszRes.body}`,
+			`Expected 404 for doctor with egisz.submit on missing outbox receipt, got ${doctorEgiszRes.statusCode}: ${doctorEgiszRes.body}`,
 		);
 	});
 

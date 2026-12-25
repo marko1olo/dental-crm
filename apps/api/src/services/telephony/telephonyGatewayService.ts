@@ -8,7 +8,6 @@ import {
 	clearForcedFailoverCache,
 	clearLocalPbxCache,
 	evaluateTelephonyGatewayStatus,
-	generateWebRtcSipCredentials,
 	getDefaultAsteriskConfig,
 	setForcedFailover,
 	type AsteriskAmiEventPayload,
@@ -17,7 +16,6 @@ import {
 	type TelephonyGatewayStatus,
 	type TelephonyMode,
 	type TelephonyStructuredLogger,
-	type WebRtcSipCredentials,
 } from "./gatewayModules/telephonyGatewayConfig.js";
 import {
 	dispatchAsteriskOriginate,
@@ -42,7 +40,6 @@ export type {
 	TelephonyMode,
 	CloudProviderType,
 	LocalAsteriskPbxConfig,
-	WebRtcSipCredentials,
 	TelephonyGatewayStatus,
 	AsteriskAmiEventPayload,
 };
@@ -50,16 +47,6 @@ export type {
 export class TelephonyGatewayService {
 	public static getDefaultAsteriskConfig(): LocalAsteriskPbxConfig {
 		return getDefaultAsteriskConfig();
-	}
-
-	public static generateWebRtcSipCredentials(params: {
-		organizationId: string;
-		userId: string;
-		extension?: string | undefined;
-		staffFullName?: string | undefined;
-		config?: Partial<LocalAsteriskPbxConfig> | undefined;
-	}): WebRtcSipCredentials {
-		return generateWebRtcSipCredentials(params);
 	}
 
 	public static async evaluateTelephonyGatewayStatus(

@@ -2,11 +2,9 @@ import type { FastifyPluginAsync } from "fastify";
 import {
 	defineStreamRoute,
 	defineTenantMutation,
-	defineTenantQuery,
 } from "../../core/routeFactories.js";
 import { handleAsteriskAmiEvent } from "./sip/handleAsteriskAmiEvent.js";
 import { handleSipCallTransfer } from "./sip/handleSipCallTransfer.js";
-import { handleSipCredentials } from "./sip/handleSipCredentials.js";
 import { handleSipFailover, handleSipStatus } from "./sip/handleSipStatusAndFailover.js";
 
 const SIP_AUTH = {
@@ -14,16 +12,6 @@ const SIP_AUTH = {
 };
 
 export const telephonySipRoutes: FastifyPluginAsync = async (server) => {
-	// WebRTC SIP Credentials
-	defineTenantQuery(server, {
-		method: "POST",
-		path: "/sip/credentials",
-		permission: { anyOf: ["communications.read", "schedule.read", "clinical.read"] },
-		authOptions: SIP_AUTH,
-		handler: async ({ organizationId, principal, request, reply }) =>
-			handleSipCredentials(request, reply, { organizationId, userId: principal.userId }),
-	});
-
 	// Gateway Status (TCP socket probing outside PG TX)
 	defineStreamRoute(server, {
 		method: "GET",

@@ -29,8 +29,7 @@ import { generateConsentShareLink } from "../routes/consents/shareLink.js";
 import { isReceptionistAllowedPrimaryDoc } from "../routes/documents/query.js";
 import { register as registerDocumentsSignature } from "../routes/documents/signature.js";
 import { register as registerDocumentsSignUkep } from "../routes/documents/signUkep.js";
-import { registerN3EmkRoutes } from "../routes/egisz/n3/n3EmkRoutes.js";
-import { registerN3EventLogAndNsiRoutes } from "../routes/egisz/n3/n3EventLogAndNsiRoutes.js";
+import { registerN3HealthRoutes } from "../routes/egisz/n3HealthRoutes.js";
 import { formatOutboxRowForJournal } from "../routes/egisz/outbox/outboxRowFormatter.js";
 import { saveShiftAutoclaveRecords } from "../routes/sanpin/regulatoryExportModules/shiftCloseAutoclaveSaver.js";
 import { saveShiftBactericidalRecords } from "../routes/sanpin/regulatoryExportModules/shiftCloseBactericidalSaver.js";
@@ -204,8 +203,7 @@ describe("Helium-190 Security & SanPiN Fixes (Live PG18)", () => {
 		});
 
 		app = Fastify({ logger: false });
-		registerN3EmkRoutes(app);
-		registerN3EventLogAndNsiRoutes(app);
+		await registerN3HealthRoutes(app);
 		await registerDocumentsSignUkep(app);
 		await registerDocumentsSignature(app);
 		registerSanpinSterilizationRoutes(app);
@@ -252,7 +250,7 @@ describe("Helium-190 Security & SanPiN Fixes (Live PG18)", () => {
 		resetAuthSecretCacheForTests();
 	});
 
-	it("1. LIKE wildcard IDOR ('%' and '_') returns 404 on N3 eventlog/status, reexport & emk/send-document", async () => {
+	it("1. Removed 2FP raw N3 eventlog/emk proxy routes return 404 (no LIKE wildcard surface)", async () => {
 		const headers = {
 			[CLINIC_TOKEN_HEADER]: clinicToken,
 			[STAFF_TOKEN_HEADER]: doctorStaffToken,
@@ -264,7 +262,7 @@ describe("Helium-190 Security & SanPiN Fixes (Live PG18)", () => {
 				url: `/api/egisz/n3health/eventlog/status/${encodeURIComponent(wildcard)}`,
 				headers,
 			});
-			assert.equal(statusRes.statusCode, 404, `wildcard ${wildcard} must not match dedupeKey via LIKE`);
+			assert.equal(statusRes.statusCode, 404, `removed eventlog/status must return 404`);
 
 			const reexportRes = await app.inject({
 				method: "POST",
@@ -272,7 +270,7 @@ describe("Helium-190 Security & SanPiN Fixes (Live PG18)", () => {
 				headers,
 				payload: { idDocumentMis: wildcard, queue: "REMD" },
 			});
-			assert.equal(reexportRes.statusCode, 404, `reexport wildcard ${wildcard} must return 404`);
+			assert.equal(reexportRes.statusCode, 404, `removed reexport must return 404`);
 
 			const sendRes = await app.inject({
 				method: "POST",
@@ -280,7 +278,7 @@ describe("Helium-190 Security & SanPiN Fixes (Live PG18)", () => {
 				headers,
 				payload: { idDocumentMis: wildcard, targetSystem: "REMD", dryRun: false },
 			});
-			assert.equal(sendRes.statusCode, 404, `send-document wildcard ${wildcard} must return 404, got ${sendRes.statusCode}: ${sendRes.body}`);
+			assert.equal(sendRes.statusCode, 404, `removed send-document must return 404, got ${sendRes.statusCode}: ${sendRes.body}`);
 		}
 	});
 

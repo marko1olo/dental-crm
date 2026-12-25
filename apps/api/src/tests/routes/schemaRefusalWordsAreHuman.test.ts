@@ -166,14 +166,14 @@ type RouteCase = {
 const ROUTE_CASES: RouteCase[] = [
 	{
 		label: "касса, пустое тело оплаты",
-		url: "/api/billing/payments",
+		url: "/api/finance/payments",
 		payload: {},
 		machineCode: "BillingValidationError",
 		authorized: true,
 	},
 	{
 		label: "касса, сумма с запятой и способ оплаты своими словами",
-		url: "/api/billing/payments",
+		url: "/api/finance/payments",
 		payload: {
 			patientId: ORGANIZATION,
 			amountRub: "1500,50",

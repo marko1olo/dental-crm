@@ -18,7 +18,11 @@ import {
 	type TenantMutationContext,
 } from "../../core/routeFactories.js";
 import { recordAuditEventInDb } from "../../db/auditQuery.js";
-import { countStaffFutureAppointmentsInTx } from "../../db/settings/staffOffboardingSummary.js";
+import {
+	getStaffOffboardingSummaryInTx,
+	STAFF_AUDIT_ACTION_DEACTIVATED,
+	type StaffOffboardingSummary,
+} from "../../db/settings/staffOffboardingSummary.js";
 import { onTenantTxCommit } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
 import { invalidateStaffSessionCache } from "../../security/identity.js";
@@ -44,7 +48,7 @@ function readStaffIdParam(params: unknown): string | undefined {
 
 export async function registerStaffMutationRoutes(app: FastifyInstance) {
 	/**
-	 * PUT /api/staff/:staffId/profile & PUT /api/staff/:staffId — Сохранение полной расширенной карточки сотрудника
+	 * PUT /api/staff/:staffId/profile — Сохранение полной расширенной карточки сотрудника
 	 */
 	const updateStaffProfileHandler = async (
 		ctx: TenantMutationContext<typeof staffIdParamsSchema, undefined, undefined>,
@@ -525,7 +529,7 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 			await recordAuditEventInDb(organizationId, {
 				entityType: "user",
 				entityId: params.staffId,
-				action: "STAFF_DEACTIVATE",
+				action: STAFF_AUDIT_ACTION_DEACTIVATED,
 				actorUserId: callerUserId,
 				reason: `Деактивация сотрудника ${existingUser.fullName} (${existingUser.role}) через профиль`,
 			}, tx);
@@ -584,13 +588,7 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 		}
 
 		// Мгновенная инвалидация кэша и отзыв активных сессий при смене роли, полномочий или деактивации
-		let offboardingSummary:
-			| {
-					futureAppointmentsCount: number;
-					telegramUnlinkedCount: number;
-					sessionsRevokedCount: number;
-			  }
-			| undefined;
+		let offboardingSummary: StaffOffboardingSummary | undefined;
 		if (isRoleChanged || isActiveChanged || isAuthorityChanged) {
 			const { revokeAllStaffSessionsForUser } = await import(
 				"../../security/staffSessionService.js"
@@ -614,16 +612,15 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 					organizationId,
 					params.staffId,
 				);
-				const futureAppointmentsCount = await countStaffFutureAppointmentsInTx(
+				offboardingSummary = await getStaffOffboardingSummaryInTx(
 					tx,
 					organizationId,
 					params.staffId,
+					{
+						telegramUnlinkedCount,
+						sessionsRevokedCount: revokedRes.revokedCount,
+					},
 				);
-				offboardingSummary = {
-					futureAppointmentsCount,
-					telegramUnlinkedCount,
-					sessionsRevokedCount: revokedRes.revokedCount,
-				};
 			}
 			onTenantTxCommit(() => {
 				invalidateStaffSessionCache(params.staffId, organizationId);
@@ -698,24 +695,22 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 		},
 	} as const;
 
-	for (const path of ["/api/staff/:staffId", "/api/staff/:staffId/profile"] as const) {
-		defineTenantMutation(app, {
-			method: "PUT",
-			path,
-			permission: staffProfilePermission,
-			authOptions: {
-				requireStaffToken: true,
-				permissionDeniedCode: "Forbidden",
-				permissionDeniedMessage:
-					"Редактирование карточек других сотрудников доступно только Руководству клиники.",
-			},
-			paramsSchema: staffIdParamsSchema,
-			validationErrorCode: "ValidationError",
-			validationErrorMessage: "Некорректный идентификатор сотрудника (ожидается UUID).",
-			idempotency: "optional_header",
-			handler: updateStaffProfileHandler,
-		});
-	}
+	defineTenantMutation(app, {
+		method: "PUT",
+		path: "/api/staff/:staffId/profile",
+		permission: staffProfilePermission,
+		authOptions: {
+			requireStaffToken: true,
+			permissionDeniedCode: "Forbidden",
+			permissionDeniedMessage:
+				"Редактирование карточек других сотрудников доступно только Руководству клиники.",
+		},
+		paramsSchema: staffIdParamsSchema,
+		validationErrorCode: "ValidationError",
+		validationErrorMessage: "Некорректный идентификатор сотрудника (ожидается UUID).",
+		idempotency: "optional_header",
+		handler: updateStaffProfileHandler,
+	});
 
 	/**
 	 * POST /api/staff/:staffId/terminate-session — Принудительное завершение активной сессии

@@ -197,111 +197,147 @@ describe("D-01 & D-16 Financial Perimeter Hardening (PG18 6G)", () => {
 		await purgeFixtureOrganizations([ORG_ID, SOLO_ORG_ID]);
 
 		await withTenantWriteCtx(ORG_ID, async (tx) => {
-			await tx.insert(organizations).values({
-				id: ORG_ID,
-				name: "Клиника D01-D16 Финансовый Периметр",
-				clinicMode: "network_clinic",
-				currencyCode: "RUB",
-				minorUnitDigits: 2,
-				displayFractionDigits: 2,
-				regulatoryProfile: "rf_323fz",
-			});
-			await tx.insert(clinics).values({
-				id: CLINIC_ID,
-				organizationId: ORG_ID,
-				name: "Главный филиал D01-D16",
-				timezone: "Europe/Moscow",
-			});
-			await tx.insert(users).values([
-				{
-					id: OWNER_ID,
+			await tx
+				.insert(organizations)
+				.values({
+					id: ORG_ID,
+					name: "Клиника D01-D16 Финансовый Периметр",
+					clinicMode: "network_clinic",
+					currencyCode: "RUB",
+					minorUnitDigits: 2,
+					displayFractionDigits: 2,
+					regulatoryProfile: "rf_323fz",
+				})
+				.onConflictDoUpdate({
+					target: organizations.id,
+					set: {
+						name: "Клиника D01-D16 Финансовый Периметр",
+						clinicMode: "network_clinic",
+					},
+				});
+			await tx
+				.insert(clinics)
+				.values({
+					id: CLINIC_ID,
 					organizationId: ORG_ID,
-					email: "owner@d01d16.local",
-					fullName: "Владелец Клиники",
-					role: "owner",
-					isActive: true,
-				},
-				{
-					id: ACCOUNTANT_ID,
+					name: "Главный филиал D01-D16",
+					timezone: "Europe/Moscow",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values([
+					{
+						id: OWNER_ID,
+						organizationId: ORG_ID,
+						email: "owner@d01d16.local",
+						fullName: "Владелец Клиники",
+						role: "owner",
+						isActive: true,
+					},
+					{
+						id: ACCOUNTANT_ID,
+						organizationId: ORG_ID,
+						email: "accountant@d01d16.local",
+						fullName: "Главный Бухгалтер",
+						role: "accountant",
+						isActive: true,
+					},
+					{
+						id: REGISTRAR_ID,
+						organizationId: ORG_ID,
+						email: "registrar@d01d16.local",
+						fullName: "Регистратор Ресепшена",
+						role: "registrar",
+						isActive: true,
+					},
+					{
+						id: DOCTOR_ID,
+						organizationId: ORG_ID,
+						email: "doctor@d01d16.local",
+						fullName: "Врач Терапевт",
+						role: "doctor",
+						isActive: true,
+					},
+					{
+						id: ASSISTANT_ID,
+						organizationId: ORG_ID,
+						email: "assistant@d01d16.local",
+						fullName: "Ассистент Врача",
+						role: "assistant",
+						isActive: true,
+					},
+					{
+						id: CURATOR_ID,
+						organizationId: ORG_ID,
+						email: "curator@d01d16.local",
+						fullName: "Куратор Лечения",
+						role: "curator",
+						isActive: true,
+					},
+				])
+				.onConflictDoNothing();
+			await tx
+				.insert(patients)
+				.values({
+					id: PATIENT_ID,
 					organizationId: ORG_ID,
-					email: "accountant@d01d16.local",
-					fullName: "Главный Бухгалтер",
-					role: "accountant",
-					isActive: true,
-				},
-				{
-					id: REGISTRAR_ID,
+					fullName: "Петров Иван Алексеевич",
+					phone: "+79995550116",
+					status: "active",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(patientInvoices)
+				.values({
+					id: INVOICE_ID,
 					organizationId: ORG_ID,
-					email: "registrar@d01d16.local",
-					fullName: "Регистратор Ресепшена",
-					role: "registrar",
-					isActive: true,
-				},
-				{
-					id: DOCTOR_ID,
-					organizationId: ORG_ID,
-					email: "doctor@d01d16.local",
-					fullName: "Врач Терапевт",
-					role: "doctor",
-					isActive: true,
-				},
-				{
-					id: ASSISTANT_ID,
-					organizationId: ORG_ID,
-					email: "assistant@d01d16.local",
-					fullName: "Ассистент Врача",
-					role: "assistant",
-					isActive: true,
-				},
-				{
-					id: CURATOR_ID,
-					organizationId: ORG_ID,
-					email: "curator@d01d16.local",
-					fullName: "Куратор Лечения",
-					role: "curator",
-					isActive: true,
-				},
-			]);
-			await tx.insert(patients).values({
-				id: PATIENT_ID,
-				organizationId: ORG_ID,
-				fullName: "Петров Иван Алексеевич",
-				phone: "+79995550116",
-				status: "active",
-			});
-			await tx.insert(patientInvoices).values({
-				id: INVOICE_ID,
-				organizationId: ORG_ID,
-				patientId: PATIENT_ID,
-				totalPriceKopecks: 500_000n,
-				status: "draft",
-			});
+					patientId: PATIENT_ID,
+					totalPriceKopecks: 500_000n,
+					status: "draft",
+				})
+				.onConflictDoNothing();
 		});
 
 		await withTenantWriteCtx(SOLO_ORG_ID, async (tx) => {
-			await tx.insert(organizations).values({
-				id: SOLO_ORG_ID,
-				name: "Соло Кабинет D01-D16",
-				clinicMode: "solo_doctor",
-				currencyCode: "RUB",
-				minorUnitDigits: 2,
-				displayFractionDigits: 2,
-				regulatoryProfile: "rf_323fz",
-			});
-			await tx.insert(clinics).values({
-				id: SOLO_CLINIC_ID,
-				organizationId: SOLO_ORG_ID,
-				name: "Соло Кабинет",
-				timezone: "Europe/Moscow",
-			});
-			await tx.insert(users).values({
-				id: SOLO_DOCTOR_ID,
-				organizationId: SOLO_ORG_ID,
-				email: "solo@d01d16.local",
-				fullName: "Соло Врач",
-				role: "doctor",
-				isActive: true,
-			});
+			await tx
+				.insert(organizations)
+				.values({
+					id: SOLO_ORG_ID,
+					name: "Соло Кабинет D01-D16",
+					clinicMode: "solo_doctor",
+					currencyCode: "RUB",
+					minorUnitDigits: 2,
+					displayFractionDigits: 2,
+					regulatoryProfile: "rf_323fz",
+				})
+				.onConflictDoUpdate({
+					target: organizations.id,
+					set: {
+						name: "Соло Кабинет D01-D16",
+						clinicMode: "solo_doctor",
+					},
+				});
+			await tx
+				.insert(clinics)
+				.values({
+					id: SOLO_CLINIC_ID,
+					organizationId: SOLO_ORG_ID,
+					name: "Соло Кабинет",
+					timezone: "Europe/Moscow",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: SOLO_DOCTOR_ID,
+					organizationId: SOLO_ORG_ID,
+					email: "solo@d01d16.local",
+					fullName: "Соло Врач",
+					role: "doctor",
+					isActive: true,
+				})
+				.onConflictDoNothing();
 		});
 
 		const secret = authTokenSecret();
@@ -471,7 +507,7 @@ describe("D-01 & D-16 Financial Perimeter Hardening (PG18 6G)", () => {
 			{ method: "POST", url: "/api/cash/cash-withdrawal", payload: {} },
 			{ method: "POST", url: "/api/cash/cash-transfer", payload: {} },
 			{ method: "POST", url: "/api/installments", payload: {} },
-			{ method: "POST", url: `/api/invoices/${INVOICE_ID}/pay`, payload: {} },
+			{ method: "POST", url: "/api/finance/payments", payload: {} },
 			{ method: "POST", url: "/api/finance/accounting-periods/close", payload: { periodMonth: "2026-01" } },
 			{ method: "POST", url: "/api/finance/accounting-periods/reopen", payload: { periodMonth: "2026-01" } },
 		];
@@ -524,7 +560,6 @@ describe("D-01 & D-16 Financial Perimeter Hardening (PG18 6G)", () => {
 	it("2. D-01 RBAC: unauthorized staff roles get 403 on P&L, accounting periods, cashbox reads/writes while owner & accountant succeed", async () => {
 		const pnlRoutes = [
 			"/api/analytics/dashboard",
-			"/api/analytics/curators",
 			"/api/analytics/rebooking-conversion",
 			"/api/analytics/utilization",
 		];
@@ -555,6 +590,31 @@ describe("D-01 & D-16 Financial Perimeter Hardening (PG18 6G)", () => {
 					`${roleName} must access P&L route ${url}, got ${allowed.statusCode}: ${allowed.body}`,
 				);
 			}
+		}
+
+		// Curator funnel (/api/analytics/curators): registrar & assistant denied (403), owner/accountant/curator allowed (200)
+		for (const [roleName, hdrs] of [
+			["registrar", registrarHeaders],
+			["assistant", assistantHeaders],
+		] as const) {
+			const denied = await app.inject({ method: "GET", url: "/api/analytics/curators", headers: hdrs });
+			assert.equal(
+				denied.statusCode,
+				403,
+				`${roleName} must be denied curator funnel /api/analytics/curators with 403, got ${denied.statusCode}: ${denied.body}`,
+			);
+		}
+		for (const [roleName, hdrs] of [
+			["owner", ownerHeaders],
+			["accountant", accountantHeaders],
+			["curator", curatorHeaders],
+		] as const) {
+			const allowed = await app.inject({ method: "GET", url: "/api/analytics/curators", headers: hdrs });
+			assert.equal(
+				allowed.statusCode,
+				200,
+				`${roleName} must access curator funnel /api/analytics/curators, got ${allowed.statusCode}: ${allowed.body}`,
+			);
 		}
 
 		// Accounting periods close: registrar & multi-chair doctor -> 403, owner -> 200
@@ -692,11 +752,6 @@ describe("D-01 & D-16 Financial Perimeter Hardening (PG18 6G)", () => {
 			},
 			{
 				method: "POST",
-				url: `/api/invoices/${INVOICE_ID}/pay`,
-				payload: { patientId: PATIENT_ID, amountRub: 5000, method: "card" },
-			},
-			{
-				method: "POST",
 				url: "/api/finance/accounting-periods/close",
 				payload: { periodMonth: "2025-12" },
 			},
@@ -752,6 +807,25 @@ describe("D-01 & D-16 Financial Perimeter Hardening (PG18 6G)", () => {
 				`${item.method} ${item.url} returned unexpected error code for invalid key: ${invalidRes.body}`,
 			);
 		}
+
+		// Domain-managed finance/payments also rejects missing Idempotency-Key/clientMutationId with 400
+		const financeMissingKey = await app.inject({
+			method: "POST",
+			url: "/api/finance/payments",
+			headers: ownerHeaders,
+			payload: { patientId: PATIENT_ID, documentId: INVOICE_ID, amountRub: 5000, method: "card" },
+		});
+		assert.equal(financeMissingKey.statusCode, 400, financeMissingKey.body);
+		assert.equal(financeMissingKey.json().code, "IdempotencyKeyRequired");
+
+		// Removed 2FP alias POST /api/invoices/:id/pay returns 404
+		const removedInvoicePay = await app.inject({
+			method: "POST",
+			url: `/api/invoices/${INVOICE_ID}/pay`,
+			headers: { ...ownerHeaders, "idempotency-key": generateUuidV7() },
+			payload: { patientId: PATIENT_ID, amountRub: 5000, method: "card" },
+		});
+		assert.equal(removedInvoicePay.statusCode, 404);
 
 		const countsAfter = await countTableRows();
 		const mainBalanceAfter = await readCashBoxBalanceKopecks(mainBoxId);
@@ -957,16 +1031,17 @@ describe("D-01 & D-16 Financial Perimeter Hardening (PG18 6G)", () => {
 		});
 		assert.equal(instCollision.statusCode, 409, instCollision.body);
 
-		// 4.6 Invoice pay: 5,000 RUB card -> replay -> 409 on different amountRub
+		// 4.6 Invoice pay via canonical POST /api/finance/payments: 5,000 RUB card -> replay -> 409 on different amountRub
 		const invPayKey = generateUuidV7();
 		const invPayPayload = {
 			patientId: PATIENT_ID,
+			documentId: INVOICE_ID,
 			amountRub: 5_000,
 			method: "card",
 		};
 		const inv1 = await app.inject({
 			method: "POST",
-			url: `/api/invoices/${INVOICE_ID}/pay`,
+			url: "/api/finance/payments",
 			headers: { ...ownerHeaders, "idempotency-key": invPayKey },
 			payload: invPayPayload,
 		});
@@ -975,17 +1050,17 @@ describe("D-01 & D-16 Financial Perimeter Hardening (PG18 6G)", () => {
 
 		const inv2 = await app.inject({
 			method: "POST",
-			url: `/api/invoices/${INVOICE_ID}/pay`,
+			url: "/api/finance/payments",
 			headers: { ...ownerHeaders, "idempotency-key": invPayKey },
 			payload: invPayPayload,
 		});
-		assert.equal(inv2.statusCode, 201, inv2.body);
+		assert.equal(inv2.statusCode, 200, inv2.body);
 		assert.equal(inv2.headers["idempotency-replayed"], "true");
 		assert.equal(invoicePayResponseSchema.parse(inv2.json()).id, parsedInv1.id);
 
 		const invCollision = await app.inject({
 			method: "POST",
-			url: `/api/invoices/${INVOICE_ID}/pay`,
+			url: "/api/finance/payments",
 			headers: { ...ownerHeaders, "idempotency-key": invPayKey },
 			payload: { ...invPayPayload, amountRub: 7_777 },
 		});

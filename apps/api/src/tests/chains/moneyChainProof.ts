@@ -959,7 +959,7 @@ async function main(): Promise<void> {
 
 		step("ШАГ 7. ЧАСТИЧНАЯ ОПЛАТА: POST /api/billing/payments на 1000,00 ₽");
 		const firstPaymentKey = `money-chain-first-${nowMs}`;
-		const firstPayment = await call("POST", "/api/billing/payments", headersA, {
+		const firstPayment = await call("POST", "/api/finance/payments", headersA, {
 			patientId: PATIENT_A,
 			visitId,
 			amountRub: FIRST_PAYMENT,
@@ -1012,7 +1012,7 @@ async function main(): Promise<void> {
 
 		// ИДЕМПОТЕНТНОСТЬ: повтор с тем же ключом обязан вернуть ту же оплату, а не
 		// удвоить деньги. Двойное нажатие «Принять оплату» — типовое событие у кассы.
-		const repeated = await call("POST", "/api/billing/payments", headersA, {
+		const repeated = await call("POST", "/api/finance/payments", headersA, {
 			patientId: PATIENT_A,
 			visitId,
 			amountRub: FIRST_PAYMENT,
@@ -1066,7 +1066,7 @@ async function main(): Promise<void> {
 		const secondPaymentKey = `money-chain-second-${nowMs}`;
 		const secondPayment = await call(
 			"POST",
-			"/api/billing/payments",
+			"/api/finance/payments",
 			headersA,
 			{
 				patientId: PATIENT_A,
@@ -1137,7 +1137,7 @@ async function main(): Promise<void> {
 		 * виновата была неполная фикстура. Разрыв, найденный на недозаполненных
 		 * данных, — ложный, и он опаснее пропущенного.
 		 */
-		const overpay = await call("POST", "/api/billing/payments", headersA, {
+		const overpay = await call("POST", "/api/finance/payments", headersA, {
 			patientId: PATIENT_A,
 			visitId,
 			amountRub: OVERPAYMENT,
@@ -1543,7 +1543,7 @@ async function main(): Promise<void> {
 		const foreignKey = `money-chain-foreign-${nowMs}`;
 		const foreignPayment = await call(
 			"POST",
-			"/api/billing/payments",
+			"/api/finance/payments",
 			headersB,
 			{
 				patientId: PATIENT_B,
@@ -1562,7 +1562,7 @@ async function main(): Promise<void> {
 		}
 
 		// 1. Б пытается принять оплату за пациента А.
-		const crossPayment = await call("POST", "/api/billing/payments", headersB, {
+		const crossPayment = await call("POST", "/api/finance/payments", headersB, {
 			patientId: PATIENT_A,
 			amountRub: 100,
 			method: "cash",

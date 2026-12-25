@@ -454,7 +454,7 @@ PrivateKey: Present
 			assert.ok(res2.statusCode === 400 || res2.statusCode === 503);
 		});
 
-		it("GET /api/cryptopro/native/certificates/:thumbprint rejects invalid thumbprint with 400", async () => {
+		it("Removed 2FP alias GET /api/cryptopro/native/certificates/:thumbprint returns 404", async () => {
 			const app = Fastify();
 			await registerCryptoProNativeRoutes(app);
 
@@ -463,9 +463,7 @@ PrivateKey: Present
 				url: "/api/cryptopro/native/certificates/invalid-thumbprint-123",
 				headers: authHeaders,
 			});
-			assert.strictEqual(res.statusCode, 400);
-			const body = JSON.parse(res.body);
-			assert.strictEqual(body.code, "INVALID_THUMBPRINT");
+			assert.strictEqual(res.statusCode, 404);
 		});
 
 		it("POST /api/cryptopro/native/sign rejects invalid thumbprint format with 400", async () => {

@@ -45,6 +45,7 @@ const FOREIGN_OUTBOX_ID = fixtureUuid(FIXTURE_NS, 8);
 const DUMMY_UUID = "00000000-0000-4000-8000-000000000211";
 const ADMIN_SECRET = "h211-production-admin-secret-regression-0123456789";
 const TEST_AUTH_TOKEN_SECRET = "h211-prod-auth-token-secret-synthetic-fixture-0123456789";
+const TEST_CLINIC_ENCRYPTION_KEY = "h211-prod-encryption-key-synthetic-fixture-0123456789";
 
 interface RouteProbe {
 	readonly label: string;
@@ -55,30 +56,17 @@ interface RouteProbe {
 
 const HARDENED_PROBES: readonly RouteProbe[] = [
 	// inventory/batchTrackingRoutes.ts (2 flags)
-	{ label: "inventory batches org", method: "GET", url: `/api/inventory/${ORG_ID}/batches` },
 	{ label: "inventory batches", method: "GET", url: "/api/inventory/batches" },
-	{ label: "inventory batches expiring org", method: "GET", url: `/api/inventory/${ORG_ID}/batches/expiring` },
 	{ label: "inventory batches expiring", method: "GET", url: "/api/inventory/batches/expiring" },
-	{ label: "inventory receive-batch org", method: "POST", url: `/api/inventory/${ORG_ID}/receive-batch`, payload: {} },
 	{ label: "inventory receive-batch", method: "POST", url: "/api/inventory/receive-batch", payload: {} },
 	// inventory/consumables/techCardNormHandlers.ts (2 flags)
 	{ label: "consumables list", method: "GET", url: "/api/treatment-consumables" },
 	{ label: "consumables create", method: "POST", url: "/api/treatment-consumables", payload: {} },
 	{ label: "consumables delete", method: "DELETE", url: `/api/treatment-consumables/${DUMMY_UUID}` },
-	{ label: "consumables reorder-suggestions", method: "GET", url: "/api/treatment-consumables/reorder-suggestions" },
-	{ label: "consumables service recipe", method: "GET", url: `/api/treatment-consumables/${ORG_ID}/service/${DUMMY_UUID}` },
 	// inventory/itemCatalog/itemCatalogMutationRoutes.ts (1 flag)
 	{ label: "inventory item create org", method: "POST", url: `/api/inventory/${ORG_ID}`, payload: {} },
-	{ label: "inventory item create org items", method: "POST", url: `/api/inventory/${ORG_ID}/items`, payload: {} },
-	{ label: "inventory item create", method: "POST", url: "/api/inventory/items", payload: {} },
 	{ label: "inventory item put org", method: "PUT", url: `/api/inventory/${ORG_ID}/${DUMMY_UUID}`, payload: {} },
-	{ label: "inventory item put org items", method: "PUT", url: `/api/inventory/${ORG_ID}/items/${DUMMY_UUID}`, payload: {} },
-	{ label: "inventory item put", method: "PUT", url: `/api/inventory/items/${DUMMY_UUID}`, payload: {} },
 	{ label: "inventory item delete org", method: "DELETE", url: `/api/inventory/${ORG_ID}/${DUMMY_UUID}` },
-	{ label: "inventory item delete org items", method: "DELETE", url: `/api/inventory/${ORG_ID}/items/${DUMMY_UUID}` },
-	{ label: "inventory item delete", method: "DELETE", url: `/api/inventory/items/${DUMMY_UUID}` },
-	{ label: "inventory item patch org items", method: "PATCH", url: `/api/inventory/${ORG_ID}/items/${DUMMY_UUID}`, payload: {} },
-	{ label: "inventory item patch org", method: "PATCH", url: `/api/inventory/${ORG_ID}/${DUMMY_UUID}`, payload: {} },
 	{ label: "inventory item patch", method: "PATCH", url: `/api/inventory/items/${DUMMY_UUID}`, payload: {} },
 	// inventory/procedureRuleRoutes.ts (2 flags)
 	{ label: "inventory tech-cards", method: "GET", url: `/api/inventory/${ORG_ID}/tech-cards` },
@@ -90,21 +78,13 @@ const HARDENED_PROBES: readonly RouteProbe[] = [
 	{ label: "inventory rules delete service", method: "DELETE", url: `/api/inventory/${ORG_ID}/rules/service/${DUMMY_UUID}` },
 	// inventory/supplierInvoices/invoiceDraftAndItems.ts (1 flag)
 	{ label: "inventory waybills org", method: "GET", url: `/api/inventory/${ORG_ID}/waybills` },
-	{ label: "inventory waybills", method: "GET", url: "/api/inventory/waybills" },
-	{ label: "inventory invoices org", method: "GET", url: `/api/inventory/${ORG_ID}/invoices` },
-	{ label: "inventory invoices", method: "GET", url: "/api/inventory/invoices" },
 	// inventory/writeOffModules/writeOffAuditTrail.ts (1 flag)
 	{ label: "inventory auto-bom-deduct org", method: "POST", url: `/api/inventory/${ORG_ID}/auto-bom-deduct`, payload: {} },
 	{ label: "inventory auto-bom-deduct", method: "POST", url: "/api/inventory/auto-bom-deduct", payload: {} },
-	{ label: "inventory deduct visit org", method: "POST", url: `/api/inventory/${ORG_ID}/deduct/visit`, payload: {} },
-	{ label: "inventory deduct visit", method: "POST", url: "/api/inventory/deduct/visit", payload: {} },
 	// inventory/writeOffModules/writeOffFefoParties.ts (1 flag)
 	{ label: "inventory deduct org", method: "POST", url: `/api/inventory/${ORG_ID}/deduct`, payload: {} },
 	{ label: "inventory deduct", method: "POST", url: "/api/inventory/deduct", payload: {} },
-	{ label: "inventory write-off org", method: "POST", url: `/api/inventory/${ORG_ID}/write-off`, payload: {} },
-	{ label: "inventory write-off", method: "POST", url: "/api/inventory/write-off", payload: {} },
 	// inventory/writeOffModules/writeOffSoftOverdraft.ts (1 flag)
-	{ label: "inventory soft-overdraft-deduct org", method: "POST", url: `/api/inventory/${ORG_ID}/soft-overdraft-deduct`, payload: {} },
 	{ label: "inventory soft-overdraft-deduct", method: "POST", url: "/api/inventory/soft-overdraft-deduct", payload: {} },
 	// marketing.ts (1 flag)
 	{ label: "marketing attribution", method: "GET", url: "/api/marketing/attribution" },
@@ -123,20 +103,7 @@ const HARDENED_PROBES: readonly RouteProbe[] = [
 	{ label: "marketing campaigns post", method: "POST", url: "/api/marketing/campaigns", payload: {} },
 	{ label: "marketing romi-channels post", method: "POST", url: "/api/marketing/romi-channels", payload: {} },
 	{ label: "marketing romi-channels reset", method: "POST", url: "/api/marketing/romi-channels/reset", payload: {} },
-	// egisz/n3/n3EmkRoutes.ts (1 flag)
-	{ label: "egisz n3 emk add-document", method: "POST", url: "/api/egisz/n3health/emk/add-document", payload: {} },
-	{ label: "egisz n3 emk send-document", method: "POST", url: "/api/egisz/n3health/emk/send-document", payload: {} },
-	{ label: "egisz n3 emk close-case", method: "POST", url: "/api/egisz/n3health/emk/close-case", payload: {} },
-	// egisz/n3/n3EventLogAndNsiRoutes.ts (1 flag)
-	{ label: "egisz n3 eventlog status", method: "GET", url: `/api/egisz/n3health/eventlog/status/${DUMMY_UUID}` },
-	{ label: "egisz n3 eventlog reexport", method: "POST", url: "/api/egisz/n3health/eventlog/reexport", payload: {} },
-	{ label: "egisz n3 eventlog queues", method: "GET", url: "/api/egisz/n3health/eventlog/queues" },
-	{ label: "egisz n3 nsi codesystem", method: "GET", url: "/api/egisz/n3health/nsi/codesystem" },
-	{ label: "egisz n3 nsi valueset", method: "GET", url: "/api/egisz/n3health/nsi/valueset" },
-	// egisz/n3/n3PixRoutes.ts (1 flag)
-	{ label: "egisz n3 pix add-patient", method: "POST", url: "/api/egisz/n3health/pix/add-patient", payload: {} },
-	{ label: "egisz n3 pix find-patients", method: "POST", url: "/api/egisz/n3health/pix/find-patients", payload: {} },
-	// egisz/n3HealthRoutes.ts (1 flag)
+	// egisz/n3HealthRoutes.ts (1 flag; 10 raw SOAP/FHIR proxy aliases deleted via 2FP)
 	{ label: "egisz n3 status", method: "GET", url: "/api/egisz/n3health/status" },
 	{ label: "egisz n3 config", method: "POST", url: "/api/egisz/n3health/config", payload: {} },
 	// egisz/outboxRoutes.ts (1 flag)
@@ -160,26 +127,14 @@ const MARKETING_STAFF_REQUIRED_WRITES: readonly RouteProbe[] = [
 ];
 
 const FOREIGN_TENANT_PROBES: readonly RouteProbe[] = [
-	{ label: "foreign batches", method: "GET", url: `/api/inventory/${FOREIGN_ORG_ID}/batches` },
-	{ label: "foreign batches expiring", method: "GET", url: `/api/inventory/${FOREIGN_ORG_ID}/batches/expiring` },
-	{ label: "foreign receive-batch", method: "POST", url: `/api/inventory/${FOREIGN_ORG_ID}/receive-batch`, payload: {} },
-	{ label: "foreign consumables service recipe", method: "GET", url: `/api/treatment-consumables/${FOREIGN_ORG_ID}/service/${DUMMY_UUID}` },
 	{ label: "foreign item create", method: "POST", url: `/api/inventory/${FOREIGN_ORG_ID}`, payload: {} },
 	{ label: "foreign tech-cards", method: "GET", url: `/api/inventory/${FOREIGN_ORG_ID}/tech-cards` },
 	{ label: "foreign rules", method: "GET", url: `/api/inventory/${FOREIGN_ORG_ID}/rules` },
 	{ label: "foreign waybills", method: "GET", url: `/api/inventory/${FOREIGN_ORG_ID}/waybills` },
 	{ label: "foreign auto-bom-deduct", method: "POST", url: `/api/inventory/${FOREIGN_ORG_ID}/auto-bom-deduct`, payload: {} },
 	{ label: "foreign deduct", method: "POST", url: `/api/inventory/${FOREIGN_ORG_ID}/deduct`, payload: {} },
-	{ label: "foreign soft-overdraft-deduct", method: "POST", url: `/api/inventory/${FOREIGN_ORG_ID}/soft-overdraft-deduct`, payload: {} },
 	{ label: "foreign egisz visit cda", method: "GET", url: `/api/egisz/visits/${FOREIGN_VISIT_ID}/cda` },
 	{ label: "foreign egisz outbox receipt", method: "GET", url: `/api/egisz/outbox/${FOREIGN_OUTBOX_ID}/receipt` },
-	{ label: "foreign egisz eventlog status", method: "GET", url: `/api/egisz/n3health/eventlog/status/${FOREIGN_OUTBOX_ID}` },
-	{
-		label: "foreign egisz eventlog reexport",
-		method: "POST",
-		url: "/api/egisz/n3health/eventlog/reexport",
-		payload: { idDocumentMis: FOREIGN_OUTBOX_ID, queue: "REMD" },
-	},
 ];
 
 describe("Helium-211 allowAdminSecretBypass Batch 4 regression (PG18)", () => {
@@ -189,12 +144,18 @@ describe("Helium-211 allowAdminSecretBypass Batch 4 regression (PG18)", () => {
 	let revokedStaffToken = "";
 	const prevNodeEnv = process.env.NODE_ENV;
 	const prevAuthSecret = process.env.AUTH_TOKEN_SECRET;
+	const prevClinicEncKey = process.env.CLINIC_ENCRYPTION_KEY;
+	const prevClinicEncKeys = process.env.CLINIC_ENCRYPTION_KEYS;
+	const prevEncKeysJson = process.env.DENTE_ENCRYPTION_KEYS_JSON;
 	const prevSecret = process.env.DENTE_CLINICAL_ADMIN_SECRET;
 	const prevSettingsSecret = process.env.DENTE_SETTINGS_ADMIN_SECRET;
 
 	before(async () => {
 		process.env.NODE_ENV = "production";
 		process.env.AUTH_TOKEN_SECRET = TEST_AUTH_TOKEN_SECRET;
+		process.env.CLINIC_ENCRYPTION_KEY = TEST_CLINIC_ENCRYPTION_KEY;
+		delete process.env.CLINIC_ENCRYPTION_KEYS;
+		delete process.env.DENTE_ENCRYPTION_KEYS_JSON;
 		process.env.DENTE_CLINICAL_ADMIN_SECRET = ADMIN_SECRET;
 		process.env.DENTE_SETTINGS_ADMIN_SECRET = ADMIN_SECRET;
 		resetAuthSecretCacheForTests();
@@ -332,6 +293,12 @@ describe("Helium-211 allowAdminSecretBypass Batch 4 regression (PG18)", () => {
 		else process.env.NODE_ENV = prevNodeEnv;
 		if (prevAuthSecret === undefined) delete process.env.AUTH_TOKEN_SECRET;
 		else process.env.AUTH_TOKEN_SECRET = prevAuthSecret;
+		if (prevClinicEncKey === undefined) delete process.env.CLINIC_ENCRYPTION_KEY;
+		else process.env.CLINIC_ENCRYPTION_KEY = prevClinicEncKey;
+		if (prevClinicEncKeys === undefined) delete process.env.CLINIC_ENCRYPTION_KEYS;
+		else process.env.CLINIC_ENCRYPTION_KEYS = prevClinicEncKeys;
+		if (prevEncKeysJson === undefined) delete process.env.DENTE_ENCRYPTION_KEYS_JSON;
+		else process.env.DENTE_ENCRYPTION_KEYS_JSON = prevEncKeysJson;
 		if (prevSecret === undefined) delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
 		else process.env.DENTE_CLINICAL_ADMIN_SECRET = prevSecret;
 		if (prevSettingsSecret === undefined) delete process.env.DENTE_SETTINGS_ADMIN_SECRET;
@@ -393,9 +360,9 @@ describe("Helium-211 allowAdminSecretBypass Batch 4 regression (PG18)", () => {
 		const sampleProbes: readonly RouteProbe[] = [
 			{ label: "inventory batches", method: "GET", url: "/api/inventory/batches" },
 			{ label: "consumables list", method: "GET", url: "/api/treatment-consumables" },
-			{ label: "inventory item create", method: "POST", url: "/api/inventory/items", payload: {} },
+			{ label: "inventory item create", method: "POST", url: `/api/inventory/${ORG_ID}`, payload: {} },
 			{ label: "inventory rules", method: "GET", url: `/api/inventory/${ORG_ID}/rules` },
-			{ label: "inventory waybills", method: "GET", url: "/api/inventory/waybills" },
+			{ label: "inventory waybills", method: "GET", url: `/api/inventory/${ORG_ID}/waybills` },
 			{ label: "inventory auto-bom-deduct", method: "POST", url: "/api/inventory/auto-bom-deduct", payload: {} },
 			{ label: "inventory deduct", method: "POST", url: "/api/inventory/deduct", payload: {} },
 			{ label: "inventory soft-overdraft", method: "POST", url: "/api/inventory/soft-overdraft-deduct", payload: {} },
@@ -404,9 +371,6 @@ describe("Helium-211 allowAdminSecretBypass Batch 4 regression (PG18)", () => {
 			{ label: "marketing romi-channels", method: "GET", url: "/api/marketing/romi-channels" },
 			{ label: "marketingAccessGuard direct", method: "GET", url: "/__test/marketing-read-guard" },
 			{ label: "egisz n3 status", method: "GET", url: "/api/egisz/n3health/status" },
-			{ label: "egisz n3 emk add", method: "POST", url: "/api/egisz/n3health/emk/add-document", payload: {} },
-			{ label: "egisz n3 pix add", method: "POST", url: "/api/egisz/n3health/pix/add-patient", payload: {} },
-			{ label: "egisz n3 eventlog queues", method: "GET", url: "/api/egisz/n3health/eventlog/queues" },
 			{ label: "egisz outbox list", method: "GET", url: "/api/egisz/outbox" },
 			{ label: "egisz visit cda", method: "GET", url: `/api/egisz/visits/${DUMMY_UUID}/cda` },
 		];

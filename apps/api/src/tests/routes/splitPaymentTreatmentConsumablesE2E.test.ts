@@ -217,7 +217,7 @@ describe("E2E Integration: Split Payment (Card + SBP + Family Deposit) -> 54-FZ 
 		// 9 000 ₽ всего: 8 000 ₽ безналичные (5 000 ₽ карта + 3 000 ₽ СБП), 1 000 ₽ семейный депозит
 		const response = await app.inject({
 			method: "POST",
-			url: "/api/billing/payments",
+			url: "/api/finance/payments",
 			headers: {
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": staffToken,
@@ -410,7 +410,7 @@ describe("E2E Integration: Split Payment (Card + SBP + Family Deposit) -> 54-FZ 
 		// 10. Идемпотентность: повторный вызов с тем же clientMutationId возвращает 200 без повторного списания
 		const repeatResponse = await app.inject({
 			method: "POST",
-			url: "/api/billing/payments",
+			url: "/api/finance/payments",
 			headers: {
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": staffToken,

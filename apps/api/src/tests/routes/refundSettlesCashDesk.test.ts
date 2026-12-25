@@ -190,7 +190,7 @@ describe("выданное заявление на возврат снимает
 		fiscalReceiptNumber: string;
 		payerFullName: string;
 	}): Promise<string> {
-		const response = await call("POST", "/api/billing/payments", {
+		const response = await call("POST", "/api/finance/payments", {
 			patientId: options.patientId,
 			visitId: options.visitId,
 			amountRub: options.amountRub,

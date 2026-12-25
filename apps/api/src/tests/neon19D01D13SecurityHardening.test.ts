@@ -48,10 +48,8 @@ interface WriteRouteCase {
 }
 
 const WRITE_ROUTES: readonly WriteRouteCase[] = [
-	{ label: "billing payments", method: "POST", url: "/api/billing/payments", payload: {} },
 	{ label: "payments alias", method: "POST", url: "/api/payments", payload: {} },
 	{ label: "finance payments alias", method: "POST", url: "/api/finance/payments", payload: {} },
-	{ label: "invoice pay", method: "POST", url: `/api/invoices/${DUMMY_UUID}/pay`, payload: {} },
 	{ label: "fiscal x-report post", method: "POST", url: "/api/fiscal/x-report", payload: {} },
 	{ label: "acquiring payments", method: "POST", url: "/api/acquiring/payments", payload: {} },
 	{
@@ -441,7 +439,7 @@ describe("Neon-19 D-01: write routes reject bare clinic_token and accept real st
 
 				const prodDemoRes = await app.inject({
 					method: "POST",
-					url: "/api/billing/payments",
+					url: "/api/finance/payments",
 					headers: {
 						[CLINIC_TOKEN_HEADER]: "demo-showcase-token-owner",
 						[STAFF_TOKEN_HEADER]: "demo-showcase-staff-token-owner",
@@ -460,7 +458,7 @@ describe("Neon-19 D-01: write routes reject bare clinic_token and accept real st
 			// 2. In dev/test + DENTE_DEMO_MODE=1: bare demo clinic token gets 401 StaffAuthRequired on requireStaffToken routes
 			process.env.NODE_ENV = "test";
 			process.env.DENTE_DEMO_MODE = "1";
-			for (const url of ["/api/billing/payments", "/api/invoices", "/api/shifts/auto-close-check"]) {
+			for (const url of ["/api/finance/payments", "/api/invoices", "/api/shifts/auto-close-check"]) {
 				const bareDemoRes = await app.inject({
 					method: "POST",
 					url,
@@ -484,7 +482,7 @@ describe("Neon-19 D-01: write routes reject bare clinic_token and accept real st
 			}
 
 			// 3. In dev/test + DENTE_DEMO_MODE=1: demo staff token gets 403 DemoWriteForbidden on financial write routes
-			for (const url of ["/api/billing/payments", "/api/invoices", "/api/acquiring/payments"]) {
+			for (const url of ["/api/finance/payments", "/api/invoices", "/api/acquiring/payments"]) {
 				const demoWriteRes = await app.inject({
 					method: "POST",
 					url,
@@ -531,7 +529,7 @@ describe("Neon-19 D-01: write routes reject bare clinic_token and accept real st
 			for (const mixHeaders of mixCases) {
 				const mixRes = await app.inject({
 					method: "POST",
-					url: "/api/billing/payments",
+					url: "/api/finance/payments",
 					headers: {
 						...mixHeaders,
 						"content-type": "application/json",

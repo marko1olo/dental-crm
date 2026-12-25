@@ -227,12 +227,29 @@ describe("Fastify API Route Contracts & Error Hardening (CWE-209 & SQL 22P02 Def
 	// 2. Billing & Finance Contracts
 	// ==========================================
 	describe("2. Billing & Finance Contracts", () => {
-		test("POST /api/invoices/not-a-uuid/pay returns 400 BillingValidationError (not 500)", async () => {
-			const bareRes = await app.inject({
+		test("Removed 2FP aliases POST /api/invoices/:id/pay and POST /api/billing/payments return 404, while POST /api/finance/payments rejects bare clinic token (401) and non-UUID documentId (400)", async () => {
+			const removedInvoicePay = await app.inject({
 				method: "POST",
 				url: "/api/invoices/not-a-uuid/pay",
+				headers: staffHeaders,
+				payload: { amountRub: 1500 },
+			});
+			assert.strictEqual(removedInvoicePay.statusCode, 404);
+
+			const removedBillingPost = await app.inject({
+				method: "POST",
+				url: "/api/billing/payments",
+				headers: staffHeaders,
+				payload: { amountRub: 1500 },
+			});
+			assert.strictEqual(removedBillingPost.statusCode, 404);
+
+			const bareRes = await app.inject({
+				method: "POST",
+				url: "/api/finance/payments",
 				headers: clinicHeaders,
 				payload: {
+					documentId: "not-a-uuid",
 					amountRub: 1500,
 				},
 			});
@@ -240,17 +257,19 @@ describe("Fastify API Route Contracts & Error Hardening (CWE-209 & SQL 22P02 Def
 
 			const res = await app.inject({
 				method: "POST",
-				url: "/api/invoices/not-a-uuid/pay",
+				url: "/api/finance/payments",
 				headers: staffHeaders,
 				payload: {
+					documentId: "not-a-uuid",
 					amountRub: 1500,
+					method: "card",
+					clientMutationId: "123e4567-e89b-12d3-a456-426614174098",
 				},
 			});
 
 			assert.strictEqual(res.statusCode, 400);
 			const body = JSON.parse(res.body);
 			assert.strictEqual(body.error, "BillingValidationError");
-			assert.match(body.message, /Некорректный идентификатор счёта/);
 		});
 
 		test("POST /api/fiscal/queue/not-a-uuid/retry returns 400 ValidationError (not 500)", async () => {
@@ -266,10 +285,10 @@ describe("Fastify API Route Contracts & Error Hardening (CWE-209 & SQL 22P02 Def
 			assert.match(body.message, /Некорректный UUID записи фискальной очереди/);
 		});
 
-		test("POST /api/billing/payments with missing idempotency key returns 400 BillingValidationError", async () => {
+		test("POST /api/finance/payments with missing idempotency key returns 400 BillingValidationError", async () => {
 			const res = await app.inject({
 				method: "POST",
-				url: "/api/billing/payments",
+				url: "/api/finance/payments",
 				headers: staffHeaders,
 				payload: {
 					patientId: "123e4567-e89b-12d3-a456-426614174001",
@@ -283,10 +302,10 @@ describe("Fastify API Route Contracts & Error Hardening (CWE-209 & SQL 22P02 Def
 			assert.strictEqual(body.error, "BillingValidationError");
 		});
 
-		test("POST /api/billing/payments with negative amount returns 400 BillingValidationError", async () => {
+		test("POST /api/finance/payments with negative amount returns 400 BillingValidationError", async () => {
 			const res = await app.inject({
 				method: "POST",
-				url: "/api/billing/payments",
+				url: "/api/finance/payments",
 				headers: staffHeaders,
 				payload: {
 					patientId: "123e4567-e89b-12d3-a456-426614174001",
@@ -362,10 +381,10 @@ describe("Fastify API Route Contracts & Error Hardening (CWE-209 & SQL 22P02 Def
 	// 4. Inventory Catalog Mutation Contracts
 	// ==========================================
 	describe("4. Inventory Catalog Mutation Contracts", () => {
-		test("PUT /api/inventory/:org/items/not-a-uuid returns 404 Item not found (not 500)", async () => {
+		test("PUT /api/inventory/:org/not-a-uuid returns 404 Item not found (not 500)", async () => {
 			const res = await app.inject({
 				method: "PUT",
-				url: `/api/inventory/${ORG_ID}/items/not-a-uuid`,
+				url: `/api/inventory/${ORG_ID}/not-a-uuid`,
 				headers: staffHeaders,
 				payload: {
 					name: "Композит световой",
@@ -377,10 +396,10 @@ describe("Fastify API Route Contracts & Error Hardening (CWE-209 & SQL 22P02 Def
 			assert.strictEqual(body.error, "Item not found");
 		});
 
-		test("DELETE /api/inventory/:org/items/not-a-uuid returns 404 Item not found (not 500)", async () => {
+		test("DELETE /api/inventory/:org/not-a-uuid returns 404 Item not found (not 500)", async () => {
 			const res = await app.inject({
 				method: "DELETE",
-				url: `/api/inventory/${ORG_ID}/items/not-a-uuid`,
+				url: `/api/inventory/${ORG_ID}/not-a-uuid`,
 				headers: staffHeaders,
 			});
 
@@ -389,10 +408,10 @@ describe("Fastify API Route Contracts & Error Hardening (CWE-209 & SQL 22P02 Def
 			assert.strictEqual(body.error, "Item not found");
 		});
 
-		test("PATCH /api/inventory/:org/items/not-a-uuid returns 404 Item not found (not 500)", async () => {
+		test("PATCH /api/inventory/items/not-a-uuid returns 404 Item not found (not 500)", async () => {
 			const res = await app.inject({
 				method: "PATCH",
-				url: `/api/inventory/${ORG_ID}/items/not-a-uuid`,
+				url: "/api/inventory/items/not-a-uuid",
 				headers: staffHeaders,
 				payload: {
 					criticalThreshold: 10,
@@ -749,12 +768,12 @@ describe("Fastify API Route Contracts & Error Hardening (CWE-209 & SQL 22P02 Def
 			assert.strictEqual(JSON.parse(res.body).error, "ValidationError");
 		});
 
-		test("POST /api/inventory/not-a-uuid/storno returns 400 ValidationError", async () => {
+		test("POST /api/inventory/storno with invalid organizationId in body returns 400 ValidationError", async () => {
 			const res = await app.inject({
 				method: "POST",
-				url: "/api/inventory/not-a-uuid/storno",
+				url: "/api/inventory/storno",
 				headers: staffHeaders,
-				payload: {},
+				payload: { organizationId: "not-a-uuid" },
 			});
 
 			assert.strictEqual(res.statusCode, 400);

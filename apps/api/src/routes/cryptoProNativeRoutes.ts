@@ -58,12 +58,6 @@ const signPayloadBodySchema = z
 	})
 	.strict();
 
-const thumbprintParamSchema = z
-	.object({
-		thumbprint: z.string().trim().min(1, "Отпечаток сертификата обязателен"),
-	})
-	.strict();
-
 // ─── Multi-Tenant Security & Certificate Matching ──────────────────────────
 
 export interface TenantCryptoContext {
@@ -414,110 +408,6 @@ export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 					});
 				}
 				return handleCertificates(request, reply, organizationId);
-			},
-		});
-	}
-
-	const handleCertificateByThumbprint = async (
-		request: FastifyRequest,
-		reply: FastifyReply,
-		organizationId: string,
-	) => {
-		const paramCheck = thumbprintParamSchema.safeParse(request.params);
-		if (!paramCheck.success) {
-			return reply.status(400).send({
-				success: false,
-				code: "INVALID_THUMBPRINT",
-				message: "Некорректный отпечаток сертификата",
-			});
-		}
-
-		const cleanThumbprint = paramCheck.data.thumbprint.replace(/[\s:-]/g, "").toUpperCase();
-		if (!/^[A-F0-9]{40}$/i.test(cleanThumbprint)) {
-			return reply.status(400).send({
-				success: false,
-				code: "INVALID_THUMBPRINT",
-				message: "Некорректный отпечаток: ожидается 40-значный шестнадцатеричный SHA-1 отпечаток",
-			});
-		}
-
-		const installed = await isCryptoProInstalled();
-		if (!installed) {
-			return reply.status(503).send({
-				success: false,
-				code: "CSP_NOT_INSTALLED",
-				paperFallbackAvailable: true,
-				message:
-					"КриптоПро CSP не обнаружен в операционной системе. Доступна работа в автономном режиме и печать бумажного бланка для личной подписи врача.",
-			});
-		}
-
-		try {
-			const certs = await listInstalledCertificates();
-			const cert = certs.find((c) => c.thumbprint.replace(/[\s:-]/g, "").toUpperCase() === cleanThumbprint);
-
-			if (!cert) {
-				return reply.status(404).send({
-					success: false,
-					code: "CERTIFICATE_NOT_FOUND",
-					message: `Сертификат с отпечатком ${cleanThumbprint} не найден в хранилище uMy`,
-				});
-			}
-
-			const tenantContext = await getTenantCryptoContext(request, organizationId);
-			if (!isCertificateAllowedForTenant(cert, tenantContext)) {
-				return reply.status(403).send({
-					success: false,
-					code: "CERTIFICATE_ACCESS_DENIED",
-					message: "Сертификат с этим отпечатком принадлежит другой клинике или врачу",
-				});
-			}
-
-			if (!cert.hasPrivateKey) {
-				return reply.status(400).send({
-					success: false,
-					code: "CERTIFICATE_PRIVATE_KEY_MISSING",
-					message: "У этого сертификата нет закрытого ключа — подписать документ нельзя",
-					certificate: cert,
-				});
-			}
-
-			return reply.send({
-				success: true,
-				certificate: cert,
-			});
-		} catch (err: unknown) {
-			request.log.warn({ err, organizationId }, "[CryptoPro] Ошибка перечисления сертификатов");
-			const mapped = mapCryptoErrorToHttpStatus(err);
-			return reply.status(mapped.statusCode).send({
-				success: false,
-				code: mapped.code,
-				message: mapped.message,
-				paperFallbackAvailable: mapped.paperFallbackAvailable,
-			});
-		}
-	};
-
-	/**
-	 * GET /api/cryptopro/native/certificates/:thumbprint
-	 */
-	for (const path of [
-		"/api/cryptopro/native/certificates/:thumbprint",
-	] as const) {
-		defineStreamRoute(app, {
-			method: "GET",
-			path,
-			permission: { anyOf: ["clinical.read", "settings.read", "workstation.read"] },
-			authOptions: cryptoReadAuthOptions,
-			handler: async ({ organizationId, request, reply }) => {
-				if (!organizationId) {
-					return reply.status(401).send({
-						success: false,
-						code: "AUTH_REQUIRED",
-						message: "Требуется авторизация организации",
-					});
-				}
-				return handleCertificateByThumbprint(request, reply, organizationId);
 			},
 		});
 	}

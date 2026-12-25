@@ -10,9 +10,6 @@ import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactori
 import * as schema from "../../db/schema.js";
 import { n3HealthVipnetConfigSchema } from "@dental/shared";
 import { maskSecretToken, n3ConfigUpdateBodySchema, resolveN3HealthConfig } from "./n3/n3Config.js";
-import { registerN3EmkRoutes } from "./n3/n3EmkRoutes.js";
-import { registerN3PixRoutes } from "./n3/n3PixRoutes.js";
-import { registerN3EventLogAndNsiRoutes } from "./n3/n3EventLogAndNsiRoutes.js";
 
 export { n3ConfigUpdateBodySchema, resolveN3HealthConfig } from "./n3/n3Config.js";
 
@@ -115,8 +112,4 @@ export async function registerN3HealthRoutes(app: FastifyInstance) {
 			return { ok: true, configured: true, message: "Сохранили параметры N3.Health ViPNet.", clinicOid: validation.data.clinicOid, idLpu: validation.data.idLpu };
 		},
 	});
-
-	registerN3EmkRoutes(app);
-	registerN3PixRoutes(app);
-	registerN3EventLogAndNsiRoutes(app);
 }

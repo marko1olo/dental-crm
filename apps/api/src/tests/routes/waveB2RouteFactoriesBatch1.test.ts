@@ -265,7 +265,7 @@ describe("Wave B2 Phase 2 (Batch 1) — Typed Route Factories & PG18 RLS Securit
 			url: string;
 			payload?: Record<string, unknown>;
 		}> = [
-			{ method: "PUT", url: `/api/staff/${DOCTOR_A_ID}`, payload: { fullName: "Hack" } },
+			{ method: "PUT", url: `/api/staff/${DOCTOR_A_ID}/profile`, payload: { fullName: "Hack" } },
 			{ method: "GET", url: "/api/staff-chat/messages?channelId=general" },
 			{ method: "POST", url: "/api/staff-chat/messages", payload: { channelSlug: "general", text: "Hi" } },
 			{ method: "POST", url: "/api/staff-chat/intercom-ping", payload: { targetRoom: "Кабинет 1", urgency: "normal" } },
@@ -307,7 +307,7 @@ describe("Wave B2 Phase 2 (Batch 1) — Typed Route Factories & PG18 RLS Securit
 
 		const doctorEditOtherStaff = await app.inject({
 			method: "PUT",
-			url: `/api/staff/${OWNER_A_ID}`,
+			url: `/api/staff/${OWNER_A_ID}/profile`,
 			headers: doctorHeaders,
 			payload: { role: "assistant" },
 		});
@@ -340,7 +340,7 @@ describe("Wave B2 Phase 2 (Batch 1) — Typed Route Factories & PG18 RLS Securit
 
 		const crossOrgStaffEdit = await app.inject({
 			method: "PUT",
-			url: `/api/staff/${DOCTOR_A_ID}`,
+			url: `/api/staff/${DOCTOR_A_ID}/profile`,
 			headers: ownerBHeaders,
 			payload: { active: false },
 		});
@@ -373,7 +373,7 @@ describe("Wave B2 Phase 2 (Batch 1) — Typed Route Factories & PG18 RLS Securit
 		assert.equal(crossOrgReferral.statusCode, 403);
 	});
 
-	test("3. Мгновенная инвалидация кэша сессии при смене роли и деактивации сотрудника (PUT /api/staff/:staffId)", async () => {
+	test("3. Мгновенная инвалидация кэша сессии при смене роли и деактивации сотрудника (PUT /api/staff/:staffId/profile)", async () => {
 		const ownerAHeaders = buildStaffHeaders({
 			organizationId: ORG_A_ID,
 			userId: OWNER_A_ID,
@@ -395,10 +395,19 @@ describe("Wave B2 Phase 2 (Batch 1) — Typed Route Factories & PG18 RLS Securit
 		});
 		assert.equal(initialStatus.statusCode, 200);
 
+		// Удалённый 2FP-алиас PUT /api/staff/:staffId обязан возвращать 404
+		const removedStaffAliasRes = await app.inject({
+			method: "PUT",
+			url: `/api/staff/${DOCTOR_A_ID}`,
+			headers: ownerAHeaders,
+			payload: { role: "accountant" },
+		});
+		assert.equal(removedStaffAliasRes.statusCode, 404);
+
 		// Шаг 2: владелец меняет роль врача на accountant -> транзакция коммитит и инвалидирует кэш сессии
 		const roleChangeRes = await app.inject({
 			method: "PUT",
-			url: `/api/staff/${DOCTOR_A_ID}`,
+			url: `/api/staff/${DOCTOR_A_ID}/profile`,
 			headers: ownerAHeaders,
 			payload: { role: "accountant" },
 		});
@@ -424,7 +433,7 @@ describe("Wave B2 Phase 2 (Batch 1) — Typed Route Factories & PG18 RLS Securit
 		// Шаг 3: владелец деактивирует сотрудника -> currentSessionId сбрасывается и кэш сессии инвалидируется
 		const deactivateRes = await app.inject({
 			method: "PUT",
-			url: `/api/staff/${DOCTOR_A_ID}`,
+			url: `/api/staff/${DOCTOR_A_ID}/profile`,
 			headers: ownerAHeaders,
 			payload: { active: false },
 		});

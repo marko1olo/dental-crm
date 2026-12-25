@@ -277,7 +277,7 @@ describe("🏛️ Red Team Cashbox (54-FZ), Multi-Tender Split & Soft Negative S
 		// 500 000 + 300 000 + 200 000 === 1 000 000 kopecks (0 kopecks drift)
 		const response = await app.inject({
 			method: "POST",
-			url: "/api/billing/payments",
+			url: "/api/finance/payments",
 			headers: {
 				[CLINIC_TOKEN_HEADER]: clinicToken,
 				[STAFF_TOKEN_HEADER]: adminStaffToken,
@@ -385,7 +385,7 @@ describe("🏛️ Red Team Cashbox (54-FZ), Multi-Tender Split & Soft Negative S
 		const deductMutationId = generateUuidV7();
 		const response = await app.inject({
 			method: "POST",
-			url: `/api/treatment-consumables/${ORG_ID}/deduct/visit`,
+			url: `/api/inventory/${ORG_ID}/auto-bom-deduct`,
 			headers: {
 				[CLINIC_TOKEN_HEADER]: clinicToken,
 				[STAFF_TOKEN_HEADER]: doctorStaffToken,
@@ -669,7 +669,7 @@ describe("🏛️ Red Team Cashbox (54-FZ), Multi-Tender Split & Soft Negative S
 		// Повторяем сплит-платеж из Теста 1 с тем же clientMutationId (симуляция двойного клика кассира)
 		const repeatResponse = await app.inject({
 			method: "POST",
-			url: "/api/billing/payments",
+			url: "/api/finance/payments",
 			headers: {
 				[CLINIC_TOKEN_HEADER]: clinicToken,
 				[STAFF_TOKEN_HEADER]: adminStaffToken,

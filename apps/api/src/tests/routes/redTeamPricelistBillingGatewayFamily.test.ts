@@ -287,8 +287,8 @@ describe("Red Team Fixer 3 Integration Suite: Idempotency, Gateways, Pricelist, 
 		}
 	});
 
-	test("Block A2: idempotencyPlugin does not poison cached 401/403 across unauthenticated and authenticated requests", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("Block A2: idempotencyPlugin does not poison cached 401/403 across unauthenticated and authenticated requests", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const sharedKey = generateUuidV7();
 		const payload = {
@@ -313,8 +313,8 @@ describe("Red Team Fixer 3 Integration Suite: Idempotency, Gateways, Pricelist, 
 		assert.equal(authRes.statusCode, 201);
 	});
 
-	test("Block B1: SBP signature rejects raw secret & SberPOS void/reconcile-rrn reject missing orderId", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("Block B1: SBP signature rejects raw secret & SberPOS void/reconcile-rrn reject missing orderId", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		assert.equal(
 			verifySbpWebhookSignature(
@@ -344,8 +344,8 @@ describe("Red Team Fixer 3 Integration Suite: Idempotency, Gateways, Pricelist, 
 		assert.equal(reconcileRes.json().error, "MissingRrnOrOrderId");
 	});
 
-	test("Block B2: reconcileInvoiceBalanceInDb ignores unrelated visit payments when invoice.visitId is null & Sberbank refund enqueues income_return", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("Block B2: reconcileInvoiceBalanceInDb ignores unrelated visit payments when invoice.visitId is null & Sberbank refund enqueues income_return", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const isolatedInvoiceId = fixtureUuid(TEST_NS, 40);
 		const unrelatedOtherVisitId = fixtureUuid(TEST_NS, 41);
@@ -470,8 +470,8 @@ describe("Red Team Fixer 3 Integration Suite: Idempotency, Gateways, Pricelist, 
 		});
 	});
 
-	test("Block C1: seedBaseline804nServicesInDb recovers gracefully on re-seed via savepoint", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("Block C1: seedBaseline804nServicesInDb recovers gracefully on re-seed via savepoint", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const firstSeed = await seedBaseline804nServicesInDb(ORG_ID);
 		assert.equal(firstSeed.success, true);
@@ -498,13 +498,15 @@ describe("Red Team Fixer 3 Integration Suite: Idempotency, Gateways, Pricelist, 
 		const invoiceId = String(createInvRes.json().invoice?.id ?? "");
 		assert.ok(invoiceId);
 
-		// Partial pay: 1000 RUB via integer amountKopecks
+		// Partial pay: 1000 RUB via canonical POST /api/finance/payments + integer amountKopecks
 		const payPartRes = await app.inject({
 			method: "POST",
-			url: `/api/invoices/${invoiceId}/pay`,
+			url: "/api/finance/payments",
 			headers: authHeaders({ "idempotency-key": generateUuidV7() }),
 			payload: {
 				patientId: PATIENT_A_ID,
+				documentId: invoiceId,
+				amountRub: 1000,
 				amountKopecks: rublesToKopecks(1000),
 				method: "card",
 			},
@@ -530,13 +532,16 @@ describe("Red Team Fixer 3 Integration Suite: Idempotency, Gateways, Pricelist, 
 		assert.equal(partialInv.paidAmountKopecks, 100000);
 		assert.equal(partialInv.remainingAmountKopecks, 200000);
 
-		// Pay remaining balance without explicit amountRub/amountKopecks -> pays 2000 RUB
+		// Pay remaining 2000 RUB balance via canonical POST /api/finance/payments
 		const payRestRes = await app.inject({
 			method: "POST",
-			url: `/api/invoices/${invoiceId}/pay`,
+			url: "/api/finance/payments",
 			headers: authHeaders({ "idempotency-key": generateUuidV7() }),
 			payload: {
 				patientId: PATIENT_A_ID,
+				documentId: invoiceId,
+				amountRub: partialInv.remainingAmountKopecks / 100,
+				amountKopecks: partialInv.remainingAmountKopecks,
 				method: "card",
 			},
 		});
@@ -562,7 +567,7 @@ describe("Red Team Fixer 3 Integration Suite: Idempotency, Gateways, Pricelist, 
 		// Walk-in fallback against another patient's visit must fail preflight with 409
 		const mismatchRes = await app.inject({
 			method: "POST",
-			url: "/api/billing/payments",
+			url: "/api/finance/payments",
 			headers: authHeaders({ "idempotency-key": generateUuidV7() }),
 			payload: {
 				patientId: "pat-walkin",
@@ -574,8 +579,8 @@ describe("Red Team Fixer 3 Integration Suite: Idempotency, Gateways, Pricelist, 
 		assert.equal(mismatchRes.statusCode, 409);
 	});
 
-	test("Block D1: loyalty family link UUIDv7 + .strict(), family update 409 member conflict & .strict()", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("Block D1: loyalty family link UUIDv7 + .strict(), family update 409 member conflict & .strict()", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		// Invalid unknown field rejected by .strict()
 		const strictLinkRes = await app.inject({
@@ -630,8 +635,8 @@ describe("Red Team Fixer 3 Integration Suite: Idempotency, Gateways, Pricelist, 
 		assert.equal(strictPutRes.statusCode, 400);
 	});
 
-	test("Block D2: familyFnsTaxService rejects invalid taxYear/anonymous payer, maps ward->5, skips unconfirmed, honors amountRub when amountKopecks=0n", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("Block D2: familyFnsTaxService rejects invalid taxYear/anonymous payer, maps ward->5, skips unconfirmed, honors amountRub when amountKopecks=0n", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const currentYear = String(new Date().getFullYear());
 		const clinicInfo = {
