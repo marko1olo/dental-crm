@@ -1,4 +1,4 @@
-import { type ClinicLegalInfo, DEFAULT_CLINIC_LEGAL_INFO } from "@dental/shared";
+import { escapeHtml, type ClinicLegalInfo, DEFAULT_CLINIC_LEGAL_INFO } from "@dental/shared";
 import { SANPIN_DOSSIER_PRINT_CSS } from "./sanpinDossierHtmlStyles.js";
 import type { ShiftSanpinAutoCloseResult } from "./types.js";
 
@@ -9,29 +9,29 @@ export function generateShiftSanpinDossierPrintHtml(
 	const clinic = { ...DEFAULT_CLINIC_LEGAL_INFO, ...(clinicInfoInput || {}) };
 
 	const f257Rows = shift.form257Records
-		.map((c, i) => `<tr><td style="text-align:center;">${i + 1}</td><td><strong>${c.sterilizerBrandModel}</strong></td><td>${c.regimeNameRu}</td><td style="text-align:center;">${c.actualTemperatureCelsius}°C • ${c.actualPressureBar} бар • ${c.actualExposureMinutes} мин</td><td style="text-align:center;"><span class="norm">100% СРАБОТКА (5/5)</span></td><td style="font-size:7pt;">${c.chemicalIndicatorNameRu}</td><td style="text-align:center;">${c.packsCount}</td><td style="text-align:center;"><span class="norm">СТЕРИЛЬНО</span></td><td>${c.operatorStaffFullName}</td></tr>`)
+		.map((c, i) => `<tr><td style="text-align:center;">${i + 1}</td><td><strong>${escapeHtml(c.sterilizerBrandModel)}</strong></td><td>${escapeHtml(c.regimeNameRu)}</td><td style="text-align:center;">${escapeHtml(c.actualTemperatureCelsius)}°C • ${escapeHtml(c.actualPressureBar)} бар • ${escapeHtml(c.actualExposureMinutes)} мин</td><td style="text-align:center;"><span class="norm">100% СРАБОТКА (5/5)</span></td><td style="font-size:7pt;">${escapeHtml(c.chemicalIndicatorNameRu)}</td><td style="text-align:center;">${escapeHtml(c.packsCount)}</td><td style="text-align:center;"><span class="norm">СТЕРИЛЬНО</span></td><td>${escapeHtml(c.operatorStaffFullName)}</td></tr>`)
 		.join("");
 
 	const psoRows = shift.psoBatches
-		.map((p, i) => `<tr><td style="text-align:center;">${i + 1}</td><td>${p.instrumentName}</td><td style="text-align:center;"><strong>${p.batchItemCount}</strong> шт.</td><td style="text-align:center;">${p.testedSampleCount} шт.</td><td style="text-align:center;"><span class="norm">Отрицательно (Норма)</span></td><td style="text-align:center;"><span class="norm">Отрицательно (Норма)</span></td><td>${p.detergentBrand}</td><td style="text-align:center;"><span class="norm">ДОПУЩЕНО</span></td></tr>`)
+		.map((p, i) => `<tr><td style="text-align:center;">${i + 1}</td><td>${escapeHtml(p.instrumentName)}</td><td style="text-align:center;"><strong>${escapeHtml(p.batchItemCount)}</strong> шт.</td><td style="text-align:center;">${escapeHtml(p.testedSampleCount)} шт.</td><td style="text-align:center;"><span class="norm">Отрицательно (Норма)</span></td><td style="text-align:center;"><span class="norm">Отрицательно (Норма)</span></td><td>${escapeHtml(p.detergentBrand)}</td><td style="text-align:center;"><span class="norm">ДОПУЩЕНО</span></td></tr>`)
 		.join("");
 
 	return `<!DOCTYPE html>
 <html lang="ru">
 <head>
 	<meta charset="UTF-8">
-	<title>СанПиН 3.3686-21 — Сводный протокол смены ${shift.date}</title>
+	<title>СанПиН 3.3686-21 — Сводный протокол смены ${escapeHtml(shift.date)}</title>
 	<style>${SANPIN_DOSSIER_PRINT_CSS}</style>
 </head>
 <body>
 	<div class="hdr">
 		<div>
-			<div class="title">${clinic.name}</div>
-			<div class="sub">ОГРН: ${clinic.ogrn} • ИНН: ${clinic.inn} • Адрес: ${clinic.address}</div>
+			<div class="title">${escapeHtml(clinic.name)}</div>
+			<div class="sub">ОГРН: ${escapeHtml(clinic.ogrn)} • ИНН: ${escapeHtml(clinic.inn)} • Адрес: ${escapeHtml(clinic.address)}</div>
 		</div>
 		<div style="text-align: right; font-size: 8pt;">
 			<strong>СВОДНЫЙ СУТОЧНЫЙ ПРОТОКОЛ САНПИН 3.3686-21</strong><br/>
-			Дата смены: <strong>${shift.date}</strong> • ЭЦП: ${shift.digitalStampHash.slice(0, 16)}...
+			Дата смены: <strong>${escapeHtml(shift.date)}</strong> • ЭЦП: ${escapeHtml(shift.digitalStampHash.slice(0, 16))}...
 		</div>
 	</div>
 
@@ -67,19 +67,19 @@ export function generateShiftSanpinDossierPrintHtml(
 		</thead>
 		<tbody>
 			<tr>
-				<td style="text-align:center;"><span class="norm">+${shift.microclimate.refrigeratorLog.morningTempCelsius}°C / +${shift.microclimate.refrigeratorLog.eveningTempCelsius}°C</span> (Норма 2..8°C)</td>
-				<td style="text-align:center;"><span class="norm">+${shift.microclimate.psychrometerLog.morningTempCelsius}°C (${shift.microclimate.psychrometerLog.morningHumidityPercent}%)</span> (Норма 18..25°C / 40..60%)</td>
-				<td style="text-align:center;"><span class="norm">${shift.bactericidal.operatingHours} ч</span> (${shift.bactericidal.cumulativeLampHours}/8000 ч)</td>
-				<td style="text-align:center;"><strong>${shift.waste.classBWeightKg} кг</strong> (Обезврежено)</td>
-				<td style="text-align:center;">${shift.waste.classAWeightKg} кг</td>
+				<td style="text-align:center;"><span class="norm">+${escapeHtml(shift.microclimate.refrigeratorLog.morningTempCelsius)}°C / +${escapeHtml(shift.microclimate.refrigeratorLog.eveningTempCelsius)}°C</span> (Норма 2..8°C)</td>
+				<td style="text-align:center;"><span class="norm">+${escapeHtml(shift.microclimate.psychrometerLog.morningTempCelsius)}°C (${escapeHtml(shift.microclimate.psychrometerLog.morningHumidityPercent)}%)</span> (Норма 18..25°C / 40..60%)</td>
+				<td style="text-align:center;"><span class="norm">${escapeHtml(shift.bactericidal.operatingHours)} ч</span> (${escapeHtml(shift.bactericidal.cumulativeLampHours)}/8000 ч)</td>
+				<td style="text-align:center;"><strong>${escapeHtml(shift.waste.classBWeightKg)} кг</strong> (Обезврежено)</td>
+				<td style="text-align:center;">${escapeHtml(shift.waste.classAWeightKg)} кг</td>
 				<td style="text-align:center;"><span class="norm">100% СООТВЕТСТВИЕ САНПИН</span></td>
 			</tr>
 		</tbody>
 	</table>
 
 	<div class="footer">
-		<div>Ответственный по санитарному режиму: <strong>${shift.headNurseSignatureFullName}</strong> _________________ (подпись)</div>
-		<div>Главный врач клиники: <strong>${clinic.chiefDoctor}</strong> _________________ (подпись)</div>
+		<div>Ответственный по санитарному режиму: <strong>${escapeHtml(shift.headNurseSignatureFullName)}</strong> _________________ (подпись)</div>
+		<div>Главный врач клиники: <strong>${escapeHtml(clinic.chiefDoctor)}</strong> _________________ (подпись)</div>
 	</div>
 </body>
 </html>`;

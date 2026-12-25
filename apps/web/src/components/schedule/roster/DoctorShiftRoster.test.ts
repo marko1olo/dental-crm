@@ -437,7 +437,8 @@ describe("DoctorShiftRoster — Staff Statistics & T-13 Matrix", () => {
 		);
 		assert.ok(html.includes("<!DOCTYPE html>"));
 		assert.ok(html.includes("ГРАФИК СМЕННОСТИ"));
-		assert.ok(html.includes('ООО "Денте Клиник"'));
+		assert.ok(html.includes("ООО &quot;Денте Клиник&quot;"));
+		assert.equal(html.includes('ООО "Денте Клиник"'), false);
 	});
 });
 

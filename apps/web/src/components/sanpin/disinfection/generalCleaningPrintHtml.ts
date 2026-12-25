@@ -1,3 +1,4 @@
+import { escapeHtml } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import type { DisinfectionJournalRecord } from "./disinfectionTypes";
 
@@ -23,16 +24,16 @@ export function generateGeneralCleaningPrintHtml(params: {
 		const methodLabel = r.applicationMethod === "spraying" ? "Орошение" : r.applicationMethod === "immersion" ? "Погружение" : "Протирание";
 		return `<tr>
 			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${idx + 1}</td>
-			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${r.logDate}</td>
-			<td style="border: 1px solid #000; padding: 4px; font-weight: bold;">${r.roomName}</td>
-			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${typeLabel}</td>
-			<td style="border: 1px solid #000; padding: 4px; text-align: right;">${r.treatedAreaM2.toFixed(1)} м²</td>
-			<td style="border: 1px solid #000; padding: 4px;">${r.disinfectantName} (${r.concentrationPercent}%)</td>
-			<td style="border: 1px solid #000; padding: 4px; text-align: right;">${r.solutionVolumeLiters.toFixed(1)} л</td>
-			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${methodLabel}</td>
-			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${r.exposureMinutes} мин</td>
-			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${r.uvIrradiationMinutes} мин</td>
-			<td style="border: 1px solid #000; padding: 4px; font-size: 8pt;">${r.operatorStaffFullName}</td>
+			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${escapeHtml(r.logDate)}</td>
+			<td style="border: 1px solid #000; padding: 4px; font-weight: bold;">${escapeHtml(r.roomName)}</td>
+			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${escapeHtml(typeLabel)}</td>
+			<td style="border: 1px solid #000; padding: 4px; text-align: right;">${escapeHtml(r.treatedAreaM2.toFixed(1))} м²</td>
+			<td style="border: 1px solid #000; padding: 4px;">${escapeHtml(r.disinfectantName)} (${escapeHtml(r.concentrationPercent)}%)</td>
+			<td style="border: 1px solid #000; padding: 4px; text-align: right;">${escapeHtml(r.solutionVolumeLiters.toFixed(1))} л</td>
+			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${escapeHtml(methodLabel)}</td>
+			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${escapeHtml(r.exposureMinutes)} мин</td>
+			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${escapeHtml(r.uvIrradiationMinutes)} мин</td>
+			<td style="border: 1px solid #000; padding: 4px; font-size: 8pt;">${escapeHtml(r.operatorStaffFullName)}</td>
 			<td style="border: 1px solid #000; padding: 4px; text-align: center; font-size: 8pt;">${r.isInspectorVerified ? "Заверено" : "Подпись"}</td>
 		</tr>`;
 	}).join("\n");
@@ -53,9 +54,9 @@ export function generateGeneralCleaningPrintHtml(params: {
 </head>
 <body>
 	<div style="text-align: center; margin-bottom: 10px;">
-		<div style="font-weight: bold; font-size: 10pt;">${clinic}</div>
+		<div style="font-weight: bold; font-size: 10pt;">${escapeHtml(clinic)}</div>
 		<div style="font-size: 12pt; font-weight: bold; text-transform: uppercase;">ЖУРНАЛ УЧЕТА ПРОВЕДЕНИЯ ГЕНЕРАЛЬНЫХ УБОРОК И ДЕЗИНФЕКЦИОННОГО РЕЖИМА</div>
-		<div style="font-size: 8pt;">СанПиН 3.3686-21 • Период: ${period}</div>
+		<div style="font-size: 8pt;">СанПиН 3.3686-21 • Период: ${escapeHtml(period)}</div>
 	</div>
 	<table>
 		<thead>
@@ -71,8 +72,8 @@ export function generateGeneralCleaningPrintHtml(params: {
 		</tbody>
 	</table>
 	<div class="footer">
-		<div>Ответственный: ${nurse ? `${nurse} ` : ""}_________________</div>
-		<div style="text-align: right;">Утверждаю: ${chief ? `${chief} ` : ""}_________________</div>
+		<div>Ответственный: ${nurse ? `${escapeHtml(nurse)} ` : ""}_________________</div>
+		<div style="text-align: right;">Утверждаю: ${chief ? `${escapeHtml(chief)} ` : ""}_________________</div>
 	</div>
 </body>
 </html>`;

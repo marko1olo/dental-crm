@@ -6,6 +6,8 @@
  * ============================================================================
  */
 
+import { escapeHtml } from "../utils/strings.js";
+
 export interface DataMatrixSvgOptions {
 	readonly size?: number | undefined;
 	readonly color?: string | undefined;
@@ -45,7 +47,7 @@ const CODE128_B_PATTERNS: readonly string[] = [
 export function generateSanpinCode128Svg(value: string, options: SanpinCode128SvgOptions = {}): string {
 	const height = options.height ?? 40;
 	const showText = options.showText ?? true;
-	const barColor = options.barColor ?? "#000000";
+	const barColor = escapeHtml(options.barColor ?? "#000000");
 	const quietModules = options.quietZoneModules ?? 10;
 
 	const startCode = 104; // Start B
@@ -110,10 +112,10 @@ export function generateSanpinCode128Svg(value: string, options: SanpinCode128Sv
 	}
 
 	const textSvg = showText
-		? `<text x="${(totalWidth / 2).toFixed(1)}" y="${(height + 2).toFixed(1)}" font-family="monospace, monospace" font-size="10" font-weight="600" text-anchor="middle" fill="${barColor}">${value}</text>`
+		? `<text x="${(totalWidth / 2).toFixed(1)}" y="${(height + 2).toFixed(1)}" font-family="monospace, monospace" font-size="10" font-weight="600" text-anchor="middle" fill="${barColor}">${escapeHtml(value)}</text>`
 		: "";
 
-	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalWidth.toFixed(1)} ${height}" width="${options.width || totalWidth.toFixed(1)}" height="${height}" style="display:block;">${rects}${textSvg}</svg>`;
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalWidth.toFixed(1)} ${escapeHtml(height)}" width="${escapeHtml(options.width || totalWidth.toFixed(1))}" height="${escapeHtml(height)}" style="display:block;">${rects}${textSvg}</svg>`;
 }
 
 /**
@@ -194,8 +196,8 @@ export function generateSanpinDataMatrixSvg(
 	options: DataMatrixSvgOptions = {},
 ): string {
 	const size = options.size ?? 120;
-	const color = options.color ?? "#000000";
-	const bgColor = options.bgColor ?? "#ffffff";
+	const color = escapeHtml(options.color ?? "#000000");
+	const bgColor = escapeHtml(options.bgColor ?? "#ffffff");
 	const dimension = 20;
 	const grid = generateDataMatrixBitGrid(payload, dimension);
 
@@ -214,7 +216,7 @@ export function generateSanpinDataMatrixSvg(
 		}
 	}
 
-	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" style="background:${bgColor}; border-radius:3px; display:block;">${rects}</svg>`;
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${escapeHtml(size)} ${escapeHtml(size)}" width="${escapeHtml(size)}" height="${escapeHtml(size)}" style="background:${bgColor}; border-radius:3px; display:block;">${rects}</svg>`;
 }
 
 /**

@@ -1,3 +1,4 @@
+import { escapeHtml } from "@dental/shared";
 import type { PsoPrintRecordItem } from "./azopyramTypes";
 
 export function renderCleaningControlRowsHtml(records: readonly PsoPrintRecordItem[]): string {
@@ -14,21 +15,21 @@ export function renderCleaningControlRowsHtml(records: readonly PsoPrintRecordIt
 			return `<tr>
 				<td style="border: 1px solid #000; text-align: center; padding: 4px;">${i + 1}</td>
 				<td style="border: 1px solid #000; text-align: center; padding: 4px; white-space: nowrap;">
-					${dateStr}<br/><span style="font-size: 7.5pt; color: #333;">${timeStr}</span>
+					${escapeHtml(dateStr)}<br/><span style="font-size: 7.5pt; color: #333;">${escapeHtml(timeStr)}</span>
 				</td>
-				<td style="border: 1px solid #000; padding: 4px; font-weight: 600;">${r.instrumentName}</td>
-				<td style="border: 1px solid #000; text-align: center; padding: 4px;">${r.batchItemCount}</td>
-				<td style="border: 1px solid #000; text-align: center; padding: 4px; font-weight: 600;">${r.testedSampleCount}</td>
-				<td style="border: 1px solid #000; padding: 4px; font-size: 7.5pt;">${r.reagentLot}<br/><span style="color: #444;">${r.solutionTimeRu}</span></td>
-				<td style="border: 1px solid #000; text-align: center; padding: 4px; font-weight: ${r.isAzopyramNegative ? "normal" : "bold"}; color: ${r.isAzopyramNegative ? "#000" : "#b91c1c"};">${azoLabel}</td>
-				<td style="border: 1px solid #000; text-align: center; padding: 4px; font-weight: ${r.isPhenolphthaleinNegative ? "normal" : "bold"}; color: ${r.isPhenolphthaleinNegative ? "#000" : "#b91c1c"};">${phenolLabel}</td>
-				<td style="border: 1px solid #000; padding: 4px; font-size: 8pt;">${r.detergentBrand || "—"}</td>
+				<td style="border: 1px solid #000; padding: 4px; font-weight: 600;">${escapeHtml(r.instrumentName)}</td>
+				<td style="border: 1px solid #000; text-align: center; padding: 4px;">${escapeHtml(r.batchItemCount)}</td>
+				<td style="border: 1px solid #000; text-align: center; padding: 4px; font-weight: 600;">${escapeHtml(r.testedSampleCount)}</td>
+				<td style="border: 1px solid #000; padding: 4px; font-size: 7.5pt;">${escapeHtml(r.reagentLot)}<br/><span style="color: #444;">${escapeHtml(r.solutionTimeRu)}</span></td>
+				<td style="border: 1px solid #000; text-align: center; padding: 4px; font-weight: ${r.isAzopyramNegative ? "normal" : "bold"}; color: ${r.isAzopyramNegative ? "#000" : "#b91c1c"};">${escapeHtml(azoLabel)}</td>
+				<td style="border: 1px solid #000; text-align: center; padding: 4px; font-weight: ${r.isPhenolphthaleinNegative ? "normal" : "bold"}; color: ${r.isPhenolphthaleinNegative ? "#000" : "#b91c1c"};">${escapeHtml(phenolLabel)}</td>
+				<td style="border: 1px solid #000; padding: 4px; font-size: 8pt;">${escapeHtml(r.detergentBrand || "—")}</td>
 				<td style="border: 1px solid #000; text-align: center; padding: 4px; font-weight: bold; color: ${verdictColor};">
-					${verdictLabel}
-					${r.rejectionReason ? `<br/><span style="font-size: 7pt; font-weight: normal; color: #b91c1c;">${r.rejectionReason}</span>` : ""}
+					${escapeHtml(verdictLabel)}
+					${r.rejectionReason ? `<br/><span style="font-size: 7pt; font-weight: normal; color: #b91c1c;">${escapeHtml(r.rejectionReason)}</span>` : ""}
 				</td>
 				<td style="border: 1px solid #000; padding: 4px; font-size: 7.5pt;">
-					${r.operatorStaffFullName}<br/><span style="font-size: 7pt; color: #444;">${r.operatorStaffPosition}</span>
+					${escapeHtml(r.operatorStaffFullName)}<br/><span style="font-size: 7pt; color: #444;">${escapeHtml(r.operatorStaffPosition)}</span>
 					${r.electronicStampVerified ? `<br/><strong style="font-size: 6.5pt; color: #000;">[ЭЦП ВАЛИДНА]</strong>` : ""}
 				</td>
 			</tr>`;

@@ -6,6 +6,7 @@
  * Строго 0 мультяшных эмодзи (Мандат 8d, Грех №7) — только официальная медицинская типографика.
  */
 
+import { escapeHtml } from "@dental/shared";
 import { formatRuDateShort } from "../../../../utils/dateUtils";
 import { extractClinicRequisites, printHtmlViaIframe } from "./fastPrintDiaryBuilder";
 import type {
@@ -105,7 +106,7 @@ export function buildFastPrintPatientMemoHtml(params: FastPrintPatientMemoParams
 <html lang="ru">
 <head>
 	<meta charset="utf-8" />
-	<title>${memoTitle}${patientName ? ` — ${patientName}` : ""}</title>
+	<title>${escapeHtml(memoTitle)}${patientName ? ` — ${escapeHtml(patientName)}` : ""}</title>
 	<style>
 		@page { size: A5; margin: 12mm; }
 		body { font-family: "Times New Roman", Times, serif; font-size: 10pt; line-height: 1.4; color: #000; margin: 0; padding: 0; }
@@ -119,16 +120,16 @@ export function buildFastPrintPatientMemoHtml(params: FastPrintPatientMemoParams
 </head>
 <body>
 	<div class="header">
-		<div class="title">${params.clinicName || "Стоматологическая клиника DENTE"}</div>
-		<div class="sub">${memoTitle}</div>
+		<div class="title">${escapeHtml(params.clinicName || "Стоматологическая клиника DENTE")}</div>
+		<div class="sub">${escapeHtml(memoTitle)}</div>
 	</div>
-	<div style="margin-bottom: 6px;">${patientName ? `<strong>Уважаемый(ая) ${patientName}!</strong> ` : ""}Для успешного восстановления строго соблюдайте следующие предписания:</div>
+	<div style="margin-bottom: 6px;">${patientName ? `<strong>Уважаемый(ая) ${escapeHtml(patientName)}!</strong> ` : ""}Для успешного восстановления строго соблюдайте следующие предписания:</div>
 	<ol>
-		${memoPoints.map((p) => `<li>${p}</li>`).join("")}
+		${memoPoints.map((p) => `<li>${escapeHtml(p)}</li>`).join("")}
 	</ol>
 	${doctorName || phone ? `<div class="footer">
-		${doctorName ? `<div>Лечащий врач: <strong>${doctorName}</strong></div>` : ""}
-		${phone ? `<div>Экстренная связь: <strong>${phone}</strong></div>` : ""}
+		${doctorName ? `<div>Лечащий врач: <strong>${escapeHtml(doctorName)}</strong></div>` : ""}
+		${phone ? `<div>Экстренная связь: <strong>${escapeHtml(phone)}</strong></div>` : ""}
 	</div>` : ""}
 </body>
 </html>`;
@@ -168,7 +169,7 @@ export function executeFastPrintInformedConsent({
 <html lang="ru">
 <head>
 	<meta charset="utf-8">
-	<title>Информированное согласие${patientName ? ` — ${patientName}` : ""}</title>
+	<title>Информированное согласие${patientName ? ` — ${escapeHtml(patientName)}` : ""}</title>
 	<style>
 		@page { size: A4; margin: 15mm 15mm 15mm 20mm; }
 		body { font-family: "Times New Roman", Times, serif; font-size: 10.5pt; line-height: 1.35; color: #000; margin: 0; padding: 0; text-align: justify; }
@@ -183,17 +184,17 @@ export function executeFastPrintInformedConsent({
 </head>
 <body>
 	<div class="header">
-		<div class="clinic-title">${req.clinicName}</div>
-		<div style="font-size: 8.5pt; color: #444;">${req.clinicAddress} | Лицензия: ${req.license}</div>
+		<div class="clinic-title">${escapeHtml(req.clinicName)}</div>
+		<div style="font-size: 8.5pt; color: #444;">${escapeHtml(req.clinicAddress)} | Лицензия: ${escapeHtml(req.license)}</div>
 		<div class="doc-title">Информированное добровольное согласие на медицинское вмешательство</div>
 		<div style="font-size: 8.5pt; color: #444;">В соответствии со ст. 20 Федерального закона от 21.11.2011 № 323-ФЗ</div>
 	</div>
 
-	<p>Я, <strong>${patientName || "__________________________________"}</strong>, дата рождения: ${birthDate}, документ: ${passport}, даю информированное добровольное согласие на медицинское вмешательство: <strong>${interventionType}${toothInfo}</strong>${doctorName ? `, проводимое лечащим врачом <strong>${doctorName}</strong>${specialty ? ` (${specialty})` : ""}` : ""}.</p>
+	<p>Я, <strong>${patientName ? escapeHtml(patientName) : "__________________________________"}</strong>, дата рождения: ${escapeHtml(birthDate)}, документ: ${escapeHtml(passport)}, даю информированное добровольное согласие на медицинское вмешательство: <strong>${escapeHtml(interventionType)}${escapeHtml(toothInfo)}</strong>${doctorName ? `, проводимое лечащим врачом <strong>${escapeHtml(doctorName)}</strong>${specialty ? ` (${escapeHtml(specialty)})` : ""}` : ""}.</p>
 
 	<p>1. Мне разъяснены цели, методы оказания медицинской помощи, связанный с ними риск, возможные варианты медицинских вмешательств, их последствия, в том числе вероятность развития осложнений, а также предполагаемые результаты оказания медицинской помощи.</p>
 
-	<p>2. Я проинформирован(а) об установленном диагнозе: <strong>${diagnosis}</strong>. Мне разъяснена необходимость проведения лечебно-диагностических мероприятий, применения анестезии и материалов.</p>
+	<p>2. Я проинформирован(а) об установленном диагнозе: <strong>${escapeHtml(diagnosis)}</strong>. Мне разъяснена необходимость проведения лечебно-диагностических мероприятий, применения анестезии и материалов.</p>
 
 	<p>3. Я предупрежден(а) о необходимости соблюдения рекомендаций врача и режима лечения. Я подтверждаю, что сообщил(а) полные и достоверные сведения о состоянии своего здоровья, наличии соматических заболеваний, аллергических реакций и принимаемых препаратах.</p>
 
@@ -201,16 +202,16 @@ export function executeFastPrintInformedConsent({
 
 	<div class="sign-box">
 		<div class="sign-col">
-			<div>Пациент${patientName ? `: <strong>${patientName}</strong>` : ":"}</div>
+			<div>Пациент${patientName ? `: <strong>${escapeHtml(patientName)}</strong>` : ":"}</div>
 			<div class="line"></div>
 			<div style="font-size: 8pt; color: #555;">(подпись, расшифровка подписи)</div>
-			<div style="margin-top: 8px; font-size: 9pt;">Дата: ${currentDate}</div>
+			<div style="margin-top: 8px; font-size: 9pt;">Дата: ${escapeHtml(currentDate)}</div>
 		</div>
 		<div class="sign-col" style="text-align: right;">
-			<div>Врач${doctorName ? `: <strong>${doctorName}</strong>` : ":"}</div>
+			<div>Врач${doctorName ? `: <strong>${escapeHtml(doctorName)}</strong>` : ":"}</div>
 			<div class="line"></div>
 			<div style="font-size: 8pt; color: #555;">(подпись, личная печать)</div>
-			<div style="margin-top: 8px; font-size: 9pt;">Дата: ${currentDate}</div>
+			<div style="margin-top: 8px; font-size: 9pt;">Дата: ${escapeHtml(currentDate)}</div>
 		</div>
 	</div>
 </body>
@@ -240,7 +241,7 @@ export function executeFastPrintCompletedAct({
 <html lang="ru">
 <head>
 	<meta charset="utf-8">
-	<title>Акт оказанных услуг${patientName ? ` — ${patientName}` : ""}</title>
+	<title>Акт оказанных услуг${patientName ? ` — ${escapeHtml(patientName)}` : ""}</title>
 	<style>
 		@page { size: A4; margin: 15mm; }
 		body { font-family: "Times New Roman", Times, serif; font-size: 10pt; line-height: 1.35; color: #000; margin: 0; padding: 0; }
@@ -259,19 +260,19 @@ export function executeFastPrintCompletedAct({
 </head>
 <body>
 	<div class="header">
-		<div style="font-weight: bold; font-size: 11pt;">${req.clinicName}</div>
-		<div style="font-size: 8.5pt; color: #444;">${req.clinicAddress} | ИНН: ${req.clinicInn} | ОГРН: ${req.clinicOgrn}</div>
-		<div class="title">Акт оказанных медицинских услуг от ${visitDate}</div>
+		<div style="font-weight: bold; font-size: 11pt;">${escapeHtml(req.clinicName)}</div>
+		<div style="font-size: 8.5pt; color: #444;">${escapeHtml(req.clinicAddress)} | ИНН: ${escapeHtml(req.clinicInn)} | ОГРН: ${escapeHtml(req.clinicOgrn)}</div>
+		<div class="title">Акт оказанных медицинских услуг от ${escapeHtml(visitDate)}</div>
 	</div>
 
 	<table class="meta">
 		<tr>
 			<td style="width: 25%; font-weight: bold;">Пациент (Заказчик):</td>
-			<td>${patientName ? `${patientName} ` : ""}(Медкарта № ${cardNumber})</td>
+			<td>${patientName ? `${escapeHtml(patientName)} ` : ""}(Медкарта № ${escapeHtml(cardNumber)})</td>
 		</tr>
 		<tr>
 			<td style="font-weight: bold;">Исполнитель:</td>
-			<td>${req.clinicName}${doctorName ? ` (Врач: ${doctorName})` : ""}</td>
+			<td>${escapeHtml(req.clinicName)}${doctorName ? ` (Врач: ${escapeHtml(doctorName)})` : ""}</td>
 		</tr>
 	</table>
 
@@ -290,11 +291,11 @@ export function executeFastPrintCompletedAct({
 			${items.length > 0 ? items.map((item: FastPrintPlanItemContext, idx: number) => `
 			<tr>
 				<td style="text-align: center;">${idx + 1}</td>
-				<td style="text-align: center; font-family: monospace;">${item.code || item.code804n || "A16.07.002"}</td>
-				<td>${item.name || item.title || "Стоматологическая услуга"}</td>
-				<td style="text-align: center;">${item.quantity || 1}</td>
-				<td style="text-align: right;">${Number(item.priceRub || item.price || item.unitPriceRub || 0).toLocaleString("ru-RU")}</td>
-				<td style="text-align: right; font-weight: bold;">${(Number(item.priceRub || item.price || item.unitPriceRub || 0) * (Number(item.quantity) || 1)).toLocaleString("ru-RU")}</td>
+				<td style="text-align: center; font-family: monospace;">${escapeHtml(item.code || item.code804n || "A16.07.002")}</td>
+				<td>${escapeHtml(item.name || item.title || "Стоматологическая услуга")}</td>
+				<td style="text-align: center;">${escapeHtml(item.quantity || 1)}</td>
+				<td style="text-align: right;">${escapeHtml(Number(item.priceRub || item.price || item.unitPriceRub || 0).toLocaleString("ru-RU"))}</td>
+				<td style="text-align: right; font-weight: bold;">${escapeHtml((Number(item.priceRub || item.price || item.unitPriceRub || 0) * (Number(item.quantity) || 1)).toLocaleString("ru-RU"))}</td>
 			</tr>
 			`).join("") : `
 			<tr>
@@ -306,17 +307,17 @@ export function executeFastPrintCompletedAct({
 		</tbody>
 	</table>
 
-	<div class="total">Итого оказано услуг на сумму: ${totalSum.toLocaleString("ru-RU")} руб. 00 коп.</div>
+	<div class="total">Итого оказано услуг на сумму: ${escapeHtml(totalSum.toLocaleString("ru-RU"))} руб. 00 коп.</div>
 	<p style="font-size: 9pt; margin-top: 10px;">Вышеперечисленные услуги оказаны в полном объеме, своевременно и надлежащего качества. Стороны претензий по объему, качеству и срокам оказания услуг друг к другу не имеют.</p>
 
 	<div class="signs">
 		<div class="signs-col">
-			<div>Исполнитель${doctorName ? `: ${doctorName}` : ":"}</div>
+			<div>Исполнитель${doctorName ? `: ${escapeHtml(doctorName)}` : ":"}</div>
 			<div class="line"></div>
 			<div style="font-size: 8pt; color: #555;">(подпись врача, М.П.)</div>
 		</div>
 		<div class="signs-col" style="text-align: right;">
-			<div>Пациент${patientName ? `: ${patientName}` : ":"}</div>
+			<div>Пациент${patientName ? `: ${escapeHtml(patientName)}` : ":"}</div>
 			<div class="line"></div>
 			<div style="font-size: 8pt; color: #555;">(подпись пациента)</div>
 		</div>
@@ -349,7 +350,7 @@ export function executeFastPrintTreatmentPlanEstimate({
 <html lang="ru">
 <head>
 	<meta charset="utf-8">
-	<title>Смета плана лечения${patientName ? ` — ${patientName}` : ""}</title>
+	<title>Смета плана лечения${patientName ? ` — ${escapeHtml(patientName)}` : ""}</title>
 	<style>
 		@page { size: A4; margin: 15mm; }
 		body { font-family: "Times New Roman", Times, serif; font-size: 10pt; line-height: 1.35; color: #000; margin: 0; padding: 0; }
@@ -366,15 +367,15 @@ export function executeFastPrintTreatmentPlanEstimate({
 </head>
 <body>
 	<div class="header">
-		<div style="font-weight: bold; font-size: 11pt;">${req.clinicName}</div>
-		<div style="font-size: 8.5pt; color: #444;">${req.clinicAddress} | Тел: ${req.clinicPhone}</div>
-		<div class="title">Предварительная смета плана лечения от ${currentDate}</div>
-		<div style="font-size: 10pt; margin-top: 3px;">«${planName}»</div>
+		<div style="font-weight: bold; font-size: 11pt;">${escapeHtml(req.clinicName)}</div>
+		<div style="font-size: 8.5pt; color: #444;">${escapeHtml(req.clinicAddress)} | Тел: ${escapeHtml(req.clinicPhone)}</div>
+		<div class="title">Предварительная смета плана лечения от ${escapeHtml(currentDate)}</div>
+		<div style="font-size: 10pt; margin-top: 3px;">«${escapeHtml(planName)}»</div>
 	</div>
 
 	<div style="margin-bottom: 10px;">
-		<div>${patientName ? `Пациент: <strong>${patientName}</strong> (Медкарта № ${cardNumber})` : `Медкарта № ${cardNumber}`}</div>
-		${doctorName ? `<div>Врач-куратор: <strong>${doctorName}</strong></div>` : ""}
+		<div>${patientName ? `Пациент: <strong>${escapeHtml(patientName)}</strong> (Медкарта № ${escapeHtml(cardNumber)})` : `Медкарта № ${escapeHtml(cardNumber)}`}</div>
+		${doctorName ? `<div>Врач-куратор: <strong>${escapeHtml(doctorName)}</strong></div>` : ""}
 	</div>
 
 	<table class="table">
@@ -391,10 +392,10 @@ export function executeFastPrintTreatmentPlanEstimate({
 			${items.length > 0 ? items.map((item: FastPrintPlanItemContext, idx: number) => `
 			<tr>
 				<td style="text-align: center;">${idx + 1}</td>
-				<td style="text-align: center; font-weight: bold;">${item.tooth || item.toothNumber || "—"}</td>
-				<td>${item.name || item.title || "Этап лечения"}</td>
-				<td style="text-align: center;">${item.quantity || 1}</td>
-				<td style="text-align: right; font-weight: bold;">${Number(item.priceRub || item.price || item.unitPriceRub || 0).toLocaleString("ru-RU")}</td>
+				<td style="text-align: center; font-weight: bold;">${escapeHtml(item.tooth || item.toothNumber || "—")}</td>
+				<td>${escapeHtml(item.name || item.title || "Этап лечения")}</td>
+				<td style="text-align: center;">${escapeHtml(item.quantity || 1)}</td>
+				<td style="text-align: right; font-weight: bold;">${escapeHtml(Number(item.priceRub || item.price || item.unitPriceRub || 0).toLocaleString("ru-RU"))}</td>
 			</tr>
 			`).join("") : `
 			<tr>
@@ -406,16 +407,16 @@ export function executeFastPrintTreatmentPlanEstimate({
 		</tbody>
 	</table>
 
-	<div class="total">Предварительная стоимость плана лечения: ${totalSum.toLocaleString("ru-RU")} руб.</div>
+	<div class="total">Предварительная стоимость плана лечения: ${escapeHtml(totalSum.toLocaleString("ru-RU"))} руб.</div>
 	<p style="font-size: 8.5pt; color: #555; margin-top: 12px;">* Смета является предварительным финансовым расчетом. Окончательная стоимость определяется фактически оказанными медицинскими услугами в соответствии с действующим прейскурантом клиники на момент их оказания.</p>
 
 	<div class="signs">
 		<div class="signs-col">
-			<div>Врач-куратор${doctorName ? `: ${doctorName}` : ":"}</div>
+			<div>Врач-куратор${doctorName ? `: ${escapeHtml(doctorName)}` : ":"}</div>
 			<div class="line"></div>
 		</div>
 		<div class="signs-col" style="text-align: right;">
-			<div>С планом и сметой ознакомлен${patientName ? `: ${patientName}` : ":"}</div>
+			<div>С планом и сметой ознакомлен${patientName ? `: ${escapeHtml(patientName)}` : ":"}</div>
 			<div class="line"></div>
 		</div>
 	</div>

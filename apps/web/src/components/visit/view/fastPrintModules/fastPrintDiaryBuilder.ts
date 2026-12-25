@@ -9,7 +9,7 @@
 import { formatRuDateShort } from "../../../../utils/dateUtils";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { isPlainRecord, readOptionalStringProp } from "../../../../utils/typeGuards";
-import type { A4DocumentMedicalCardData } from "@dental/shared";
+import { escapeHtml, type A4DocumentMedicalCardData } from "@dental/shared";
 import type {
 	FastPrintPatientContext,
 	FastPrintDoctorContext,
@@ -216,7 +216,7 @@ export function buildFastPrintDiarySheetHtml(params: FastPrintDiarySheetParams):
 <html lang="ru">
 <head>
 	<meta charset="utf-8" />
-	<title>Дневник приёма — ${patientName} (${cardNumber})</title>
+	<title>Дневник приёма — ${escapeHtml(patientName)} (${escapeHtml(cardNumber)})</title>
 	<style>
 		@page { size: A4; margin: 15mm 15mm 15mm 20mm; }
 		body { font-family: "Times New Roman", Times, serif; font-size: 11pt; line-height: 1.35; color: #000; margin: 0; padding: 0; }
@@ -238,45 +238,45 @@ export function buildFastPrintDiarySheetHtml(params: FastPrintDiarySheetParams):
 <body>
 	${!params.isSigned ? `<div class="watermark">ЧЕРНОВИК</div>` : `<div class="watermark signed" style="color: rgba(13, 148, 136, 0.12);">ПОДПИСАНО ВРАЧОМ</div>`}
 	<div class="header">
-		<div class="clinic-title">${params.clinicName || "Стоматологическая клиника DENTE"}</div>
+		<div class="clinic-title">${escapeHtml(params.clinicName || "Стоматологическая клиника DENTE")}</div>
 		<div class="doc-sub">Дневник приёма стоматологического пациента<!-- Вкладыш в медицинскую карту стоматологического пациента № 043/у --></div>
 	</div>
 	<div class="meta-grid">
 		<div class="meta-row">
 			<div class="meta-cell meta-label">Дата приёма:</div>
-			<div class="meta-cell">${dateStr}</div>
+			<div class="meta-cell">${escapeHtml(dateStr)}</div>
 			<div class="meta-cell meta-label">Карта №:</div>
-			<div class="meta-cell">${cardNumber}</div>
+			<div class="meta-cell">${escapeHtml(cardNumber)}</div>
 		</div>
 		<div class="meta-row">
 			<div class="meta-cell meta-label">Пациент:</div>
-			<div class="meta-cell">${patientName}</div>
+			<div class="meta-cell">${escapeHtml(patientName)}</div>
 			${doctorName ? `<div class="meta-cell meta-label">Врач:</div>
-			<div class="meta-cell">${doctorName}${specialty ? ` (${specialty})` : ""}</div>` : ""}
+			<div class="meta-cell">${escapeHtml(doctorName)}${specialty ? ` (${escapeHtml(specialty)})` : ""}</div>` : ""}
 		</div>
 	</div>
 
 	<div class="section-title">Жалобы (Subjective):</div>
-	<div class="section-body">${complaints}</div>
+	<div class="section-body">${escapeHtml(complaints)}</div>
 
 	<div class="section-title">Анамнез заболевания и жизни:</div>
-	<div class="section-body">${anamnesis}</div>
+	<div class="section-body">${escapeHtml(anamnesis)}</div>
 
 	<div class="section-title">Объективный статус (Objective):</div>
-	<div class="section-body">${objective}</div>
+	<div class="section-body">${escapeHtml(objective)}</div>
 
 	<div class="section-title">Клинический диагноз (Assessment):</div>
-	<div class="section-body" style="font-weight: bold;">${diagnosis}</div>
+	<div class="section-body" style="font-weight: bold;">${escapeHtml(diagnosis)}</div>
 
 	<div class="section-title">Проведённое лечение (Plan):</div>
-	<div class="section-body">${treatmentPlan}</div>
+	<div class="section-body">${escapeHtml(treatmentPlan)}</div>
 
 	<div class="section-title">Рекомендации и назначения:</div>
-	<div class="section-body">${recommendations}</div>
+	<div class="section-body">${escapeHtml(recommendations)}</div>
 
 	<div class="sign-block">
 		<div class="sign-cell">
-			<div>Врач${doctorName ? `: ${doctorName}` : ":"}</div>
+			<div>Врач${doctorName ? `: ${escapeHtml(doctorName)}` : ":"}</div>
 			<div class="line-field"></div>
 			<div style="font-size: 8pt; color: #444;">(подпись, личная печать)</div>
 		</div>
@@ -398,7 +398,8 @@ export function executeFastPrintClinicalDiary({
 	const complaint = visitNoteForm?.complaint || "Жалоб на момент осмотра не предъявляет.";
 	const anamnesis = visitNoteForm?.anamnesis || "Соматически здоров. Аллергологический анамнез не отягощен.";
 	const objectiveStatus = visitNoteForm?.objectiveStatus || "Слизистая оболочка полости рта бледно-розовая, влажная. Прикус физиологический.";
-	const diagnosis = visitNoteForm?.diagnosis || (selectedToothForMenu ? `Зуб ${selectedToothForMenu}: K02.1 Кариес дентина` : "K02.1 Кариес дентина");
+	const toothCodeForDiag = typeof selectedToothForMenu === "object" && selectedToothForMenu !== null ? selectedToothForMenu.code : selectedToothForMenu;
+	const diagnosis = visitNoteForm?.diagnosis || (toothCodeForDiag ? `Зуб ${toothCodeForDiag}: K02.1 Кариес дентина` : "K02.1 Кариес дентина");
 	const treatmentPlan = visitNoteForm?.treatmentPlan || "Препарирование кариозной полости, медикаментозная обработка, постановка пломбы светового отверждения.";
 	const recommendations = visitNoteForm?.recommendations || "Соблюдение гигиены полости рта. Контрольный осмотр через 6 месяцев.";
 
@@ -406,7 +407,7 @@ export function executeFastPrintClinicalDiary({
 <html lang="ru">
 <head>
 	<meta charset="utf-8">
-	<title>Медицинская карта приёма — ${patientName}</title>
+	<title>Медицинская карта приёма — ${escapeHtml(patientName)}</title>
 	<style>
 		@page { size: A4; margin: 12mm 15mm 15mm 20mm; }
 		body { font-family: "Times New Roman", Times, serif; font-size: 11pt; line-height: 1.35; color: #000; margin: 0; padding: 0; }
@@ -427,21 +428,21 @@ export function executeFastPrintClinicalDiary({
 	</style>
 </head>
 <body>
-	${!isClosed ? `<div class="watermark">${watermarkText || "ЧЕРНОВИК"}</div>` : `<div class="watermark signed" style="color: rgba(13, 148, 136, 0.12);">ПОДПИСАНО ВРАЧОМ</div>`}
+	${!isClosed ? `<div class="watermark">${escapeHtml(watermarkText || "ЧЕРНОВИК")}</div>` : `<div class="watermark signed" style="color: rgba(13, 148, 136, 0.12);">ПОДПИСАНО ВРАЧОМ</div>`}
 
 	<div class="header">
-		<div class="clinic-name">${req.clinicName}</div>
-		<div class="clinic-info">Адрес: ${req.clinicAddress} | Тел: ${req.clinicPhone} | Лицензия: ${req.license}</div>
+		<div class="clinic-name">${escapeHtml(req.clinicName)}</div>
+		<div class="clinic-info">Адрес: ${escapeHtml(req.clinicAddress)} | Тел: ${escapeHtml(req.clinicPhone)} | Лицензия: ${escapeHtml(req.license)}</div>
 		<div class="form-title">Медицинская карта приёма стоматологического пациента</div>
 		<div class="clinic-info">Официальный клинический дневник стоматологического осмотра и лечения</div>
 	</div>
 
 	<table class="meta-table">
-		<tr><td class="meta-label">Номер карты:</td><td><strong>${cardNumber}</strong></td><td class="meta-label">Дата визита:</td><td>${visitDate}</td></tr>
-		<tr><td class="meta-label">Пациент (Ф.И.О.):</td><td colspan="3"><strong>${patientName}</strong></td></tr>
-		<tr><td class="meta-label">Дата рождения:</td><td>${birthDate}</td><td class="meta-label">Телефон:</td><td>${phone}</td></tr>
-		<tr><td class="meta-label">Адрес:</td><td colspan="3">${address}</td></tr>
-		${doctorName ? `<tr><td class="meta-label">Лечащий врач:</td><td colspan="3">${doctorName}${specialty ? ` (${specialty})` : ""}</td></tr>` : ""}
+		<tr><td class="meta-label">Номер карты:</td><td><strong>${escapeHtml(cardNumber)}</strong></td><td class="meta-label">Дата визита:</td><td>${escapeHtml(visitDate)}</td></tr>
+		<tr><td class="meta-label">Пациент (Ф.И.О.):</td><td colspan="3"><strong>${escapeHtml(patientName)}</strong></td></tr>
+		<tr><td class="meta-label">Дата рождения:</td><td>${escapeHtml(birthDate)}</td><td class="meta-label">Телефон:</td><td>${escapeHtml(phone)}</td></tr>
+		<tr><td class="meta-label">Адрес:</td><td colspan="3">${escapeHtml(address)}</td></tr>
+		${doctorName ? `<tr><td class="meta-label">Лечащий врач:</td><td colspan="3">${escapeHtml(doctorName)}${specialty ? ` (${escapeHtml(specialty)})` : ""}</td></tr>` : ""}
 	</table>
 
 	<div class="dmft-box">
@@ -453,31 +454,31 @@ export function executeFastPrintClinicalDiary({
 	</div>
 
 	<div class="section-header">1. Жалобы пациента</div>
-	<div class="section-content">${complaint}</div>
+	<div class="section-content">${escapeHtml(complaint)}</div>
 
 	<div class="section-header">2. Анамнез заболевания и соматический статус</div>
-	<div class="section-content">${anamnesis}</div>
+	<div class="section-content">${escapeHtml(anamnesis)}</div>
 
 	<div class="section-header">3. Данные объективного осмотра</div>
-	<div class="section-content">${objectiveStatus}</div>
+	<div class="section-content">${escapeHtml(objectiveStatus)}</div>
 
 	<div class="section-header">4. Диагноз по МКБ-10</div>
-	<div class="section-content"><strong>${diagnosis}</strong></div>
+	<div class="section-content"><strong>${escapeHtml(diagnosis)}</strong></div>
 
 	<div class="section-header">5. Проведённое лечение</div>
-	<div class="section-content">${treatmentPlan}</div>
+	<div class="section-content">${escapeHtml(treatmentPlan)}</div>
 
 	<div class="section-header">6. Рекомендации и назначения врача</div>
-	<div class="section-content">${recommendations}</div>
+	<div class="section-content">${escapeHtml(recommendations)}</div>
 
 	<div class="signature-block">
 		<div class="signature-cell">
-			<div>Врач: ${doctorName}</div>
+			<div>Врач: ${escapeHtml(doctorName)}</div>
 			<div class="underline"></div>
 			<div style="font-size: 8pt; color: #555;">(подпись, личная печать врача)</div>
 		</div>
 		<div class="signature-cell" style="text-align: right;">
-			<div>Пациент: ${patientName}</div>
+			<div>Пациент: ${escapeHtml(patientName)}</div>
 			<div class="underline"></div>
 			<div style="font-size: 8pt; color: #555;">(подпись пациента)</div>
 		</div>

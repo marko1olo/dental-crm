@@ -1,3 +1,4 @@
+import { escapeHtml } from "@dental/shared";
 import {
 	DEFAULT_CLINIC_REQUISITES,
 	STATUTORY_PACKAGING_TYPES,
@@ -15,19 +16,19 @@ export function generateSterilizationLogPrintHtml(
 			(r, idx) => `
 		<tr>
 			<td class="text-center">${idx + 1}</td>
-			<td>${r.date} ${r.time}</td>
-			<td class="text-center font-bold">${r.sterilizerCode}</td>
-			<td class="text-center">${r.cycleNumber}</td>
+			<td>${escapeHtml(r.date)} ${escapeHtml(r.time)}</td>
+			<td class="text-center font-bold">${escapeHtml(r.sterilizerCode)}</td>
+			<td class="text-center">${escapeHtml(r.cycleNumber)}</td>
 			<td>
-				<div class="font-semibold">${r.itemsDescriptionRu}</div>
-				<div class="subtext">Упаковка: ${STATUTORY_PACKAGING_TYPES[r.packagingType]?.nameRu ?? r.packagingType} (${r.packsCount} шт.)</div>
+				<div class="font-semibold">${escapeHtml(r.itemsDescriptionRu)}</div>
+				<div class="subtext">Упаковка: ${escapeHtml(STATUTORY_PACKAGING_TYPES[r.packagingType]?.nameRu ?? r.packagingType)} (${escapeHtml(r.packsCount)} шт.)</div>
 			</td>
 			<td>
-				<div>${r.regimeNameRu}</div>
-				<div class="subtext font-mono">${r.actualTemperatureCelsius}°C / ${r.actualPressureBar} бар / ${r.actualExposureMinutes} мин</div>
+				<div>${escapeHtml(r.regimeNameRu)}</div>
+				<div class="subtext font-mono">${escapeHtml(r.actualTemperatureCelsius)}°C / ${escapeHtml(r.actualPressureBar)} бар / ${escapeHtml(r.actualExposureMinutes)} мин</div>
 			</td>
 			<td>
-				<div>${r.indicatorTradeNameRu}</div>
+				<div>${escapeHtml(r.indicatorTradeNameRu)}</div>
 				<div class="subtext">${r.areAllIndicatorsPassed ? "Все КТ (1-5) ОК" : "Отказ индикатора"}</div>
 			</td>
 			<td class="text-center">
@@ -36,9 +37,9 @@ export function generateSterilizationLogPrintHtml(
 				</span>
 			</td>
 			<td>
-				<div>${r.operatorFullName}</div>
-				<div class="subtext">${r.operatorPosition}</div>
-				<div class="stamp-hash font-mono">${r.electronicSignatureHash}</div>
+				<div>${escapeHtml(r.operatorFullName)}</div>
+				<div class="subtext">${escapeHtml(r.operatorPosition)}</div>
+				<div class="stamp-hash font-mono">${escapeHtml(r.electronicSignatureHash)}</div>
 			</td>
 		</tr>
 	`,
@@ -56,9 +57,9 @@ export function generateSterilizationLogPrintHtml(
 	<table class="header-table">
 		<tr>
 			<td style="width: 60%;">
-				<div class="clinic-title">${clinicInfo.clinicName} (${clinicInfo.legalEntity})</div>
-				<div class="clinic-sub">Лицензия: ${clinicInfo.licenseNumber}</div>
-				<div class="clinic-sub">Адрес: ${clinicInfo.address}</div>
+				<div class="clinic-title">${escapeHtml(clinicInfo.clinicName)} (${escapeHtml(clinicInfo.legalEntity)})</div>
+				<div class="clinic-sub">Лицензия: ${escapeHtml(clinicInfo.licenseNumber)}</div>
+				<div class="clinic-sub">Адрес: ${escapeHtml(clinicInfo.address)}</div>
 			</td>
 			<td style="width: 40%; text-align: right;">
 				<div class="font-bold">МЕДИЦИНСКАЯ ДОКУМЕНТАЦИЯ</div>
@@ -93,10 +94,10 @@ export function generateSterilizationLogPrintHtml(
 	<table class="footer-table">
 		<tr>
 			<td style="width: 50%;">
-				Главный врач: <span class="sig-line"></span> / ${clinicInfo.chiefDoctorFullName}
+				Главный врач: <span class="sig-line"></span> / ${escapeHtml(clinicInfo.chiefDoctorFullName)}
 			</td>
 			<td style="width: 50%; text-align: right;">
-				Старшая медсестра: <span class="sig-line"></span> / ${clinicInfo.seniorNurseFullName}
+				Старшая медсестра: <span class="sig-line"></span> / ${escapeHtml(clinicInfo.seniorNurseFullName)}
 			</td>
 		</tr>
 	</table>

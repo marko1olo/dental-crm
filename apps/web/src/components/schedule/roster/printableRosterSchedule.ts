@@ -3,7 +3,7 @@
  * Simple schedule of doctor shifts by days of the week per Mandates 8e, 8n
  */
 
-import { shiftCalendarDay } from "@dental/shared";
+import { escapeHtml, shiftCalendarDay } from "@dental/shared";
 import {
 	type CabinetDefinition,
 	CLINIC_CABINETS_CATALOG,
@@ -52,11 +52,11 @@ export function generatePrintableRosterHtml(
 					shiftContent = dayShifts
 						.map((s) => {
 							const asst = s.assistantName
-								? `<br/><span style="color:#0f766e; font-size:10px;">Асст: ${s.assistantName}</span>`
+								? `<br/><span style="color:#0f766e; font-size:10px;">Асст: ${escapeHtml(s.assistantName)}</span>`
 								: "";
 							return `<div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:4px; padding:3px 4px; margin-bottom:2px; font-size:11px; text-align:left;">
-								<strong>${s.startTime}–${s.endTime}</strong><br/>
-								<span>${s.doctorName}</span>
+								<strong>${escapeHtml(s.startTime)}–${escapeHtml(s.endTime)}</strong><br/>
+								<span>${escapeHtml(s.doctorName)}</span>
 								${asst}
 							</div>`;
 						})
@@ -68,8 +68,8 @@ export function generatePrintableRosterHtml(
 
 			cabinetRowsHtml += `<tr>
 				<td style="border: 1px solid #cbd5e1; padding: 6px; font-size: 12px; font-weight: 600; background: #f8fafc;">
-					${cab.name}<br/>
-					<span style="font-size: 10px; font-weight: normal; color: #64748b;">${chair.name}</span>
+					${escapeHtml(cab.name)}<br/>
+					<span style="font-size: 10px; font-weight: normal; color: #64748b;">${escapeHtml(chair.name)}</span>
 				</td>
 				${cellsHtml}
 			</tr>`;
@@ -84,7 +84,7 @@ export function generatePrintableRosterHtml(
 			const bg = isWeekend ? "#fef2f2" : "#f1f5f9";
 			const color = isWeekend ? "#dc2626" : "#0f172a";
 			return `<th style="border: 1px solid #cbd5e1; padding: 6px; background: ${bg}; color: ${color}; font-size: 12px; text-align: center;">
-				${dayOfWeek}, ${d.substring(8, 10)}.${d.substring(5, 7)}
+				${escapeHtml(dayOfWeek)}, ${escapeHtml(d.substring(8, 10))}.${escapeHtml(d.substring(5, 7))}
 			</th>`;
 		})
 		.join("");
@@ -93,7 +93,7 @@ export function generatePrintableRosterHtml(
 <html lang="ru">
 <head>
 	<meta charset="utf-8">
-	<title>График сменности врачей — ${clinicName}</title>
+	<title>График сменности врачей — ${escapeHtml(clinicName)}</title>
 	<style>
 		@page { size: A4 landscape; margin: 10mm; }
 		body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; color: #0f172a; }
@@ -108,7 +108,7 @@ export function generatePrintableRosterHtml(
 	<div class="header-block">
 		<div>
 			<div class="title">УТВЕРЖДАЮ: ГРАФИК СМЕННОСТИ И РАСПИСАНИЯ ВРАЧЕЙ</div>
-			<div class="subtitle">${clinicName} | Период: с ${weekStartIso} по ${weekEndIso} (33-часовая рабочая неделя)</div>
+			<div class="subtitle">${escapeHtml(clinicName)} | Период: с ${escapeHtml(weekStartIso)} по ${escapeHtml(weekEndIso)} (33-часовая рабочая неделя)</div>
 		</div>
 		<div style="text-align: right; font-size: 11px;">
 			Главный врач: _________________ (подпись / печать)<br/>

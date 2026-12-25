@@ -3,7 +3,7 @@
  * Canonical implementation consolidated in shift domain.
  */
 
-import { kopecksToNumericString, kopecksToRub, rublesToKopecks } from "@dental/shared";
+import { escapeHtml, kopecksToNumericString, kopecksToRub, rublesToKopecks } from "@dental/shared";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	getClinicTodayYmd,
@@ -305,13 +305,13 @@ export function generateAcquiringReconciliationPrintHtml(
 			<tr style="border-bottom: 1px solid #e5e7eb; font-size: 11px;">
 				<td style="padding: 6px 8px; text-align: center;">${idx + 1}</td>
 				<td style="padding: 6px 8px;"><span style="color: ${badgeColor}; font-weight: bold;">${badgeText}</span></td>
-				<td style="padding: 6px 8px; font-family: monospace;">${item.terminalTx?.rrn || "—"}</td>
-				<td style="padding: 6px 8px;">${item.terminalTx?.panMasked || "—"}</td>
-				<td style="padding: 6px 8px; text-align: right; font-weight: bold;">${formatRubles(item.terminalAmountRub)} ₽</td>
-				<td style="padding: 6px 8px; font-family: monospace;">${item.kktRecord ? `ФД №${item.kktRecord.fiscalDocNumber}` : "—"}</td>
-				<td style="padding: 6px 8px; text-align: right; font-weight: bold;">${formatRubles(item.kktAmountRub)} ₽</td>
-				<td style="padding: 6px 8px; text-align: right; font-weight: bold; color: ${item.diffRub === 0 ? "#059669" : "#dc2626"};">${formatRubles(item.diffRub)} ₽</td>
-				<td style="padding: 6px 8px; color: #4b5563;">${item.explanationRu}</td>
+				<td style="padding: 6px 8px; font-family: monospace;">${escapeHtml(item.terminalTx?.rrn || "—")}</td>
+				<td style="padding: 6px 8px;">${escapeHtml(item.terminalTx?.panMasked || "—")}</td>
+				<td style="padding: 6px 8px; text-align: right; font-weight: bold;">${escapeHtml(formatRubles(item.terminalAmountRub))} ₽</td>
+				<td style="padding: 6px 8px; font-family: monospace;">${item.kktRecord ? `ФД №${escapeHtml(item.kktRecord.fiscalDocNumber)}` : "—"}</td>
+				<td style="padding: 6px 8px; text-align: right; font-weight: bold;">${escapeHtml(formatRubles(item.kktAmountRub))} ₽</td>
+				<td style="padding: 6px 8px; text-align: right; font-weight: bold; color: ${item.diffRub === 0 ? "#059669" : "#dc2626"};">${escapeHtml(formatRubles(item.diffRub))} ₽</td>
+				<td style="padding: 6px 8px; color: #4b5563;">${escapeHtml(item.explanationRu)}</td>
 			</tr>
 		`;
 		})
@@ -322,7 +322,7 @@ export function generateAcquiringReconciliationPrintHtml(
 <html lang="ru">
 <head>
 	<meta charset="utf-8">
-	<title>Акт сверки эквайринга с ККТ — ${date}</title>
+	<title>Акт сверки эквайринга с ККТ — ${escapeHtml(date)}</title>
 	<style>
 		body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 20px; color: #111827; }
 		h1 { font-size: 18px; margin-bottom: 4px; }
@@ -340,7 +340,7 @@ export function generateAcquiringReconciliationPrintHtml(
 </head>
 <body>
 	<h1>АКТ СВЕРКИ ОПЕРАЦИЙ ЭКВАЙРИНГА С КАССОВЫМИ ЧЕКАМИ ККТ</h1>
-	<div class="subtitle">${clinic} | Смена № ${shift} | Терминал: ${terminal} | Дата: ${date}</div>
+	<div class="subtitle">${escapeHtml(clinic)} | Смена № ${escapeHtml(shift)} | Терминал: ${escapeHtml(terminal)} | Дата: ${escapeHtml(date)}</div>
 
 	<div class="kpi-box">
 		<div class="kpi-card">
@@ -386,7 +386,7 @@ export function generateAcquiringReconciliationPrintHtml(
 		<div class="sign-col">
 			<div>Ответственный кассир-администратор:</div>
 			<div class="sign-line"></div>
-			<div style="color: #6b7280; font-size: 11px;">${cashier} / ______________</div>
+			<div style="color: #6b7280; font-size: 11px;">${escapeHtml(cashier)} / ______________</div>
 		</div>
 		<div class="sign-col">
 			<div>Главный бухгалтер / Руководитель клиники:</div>

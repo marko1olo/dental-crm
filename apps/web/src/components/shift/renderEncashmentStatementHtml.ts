@@ -1,3 +1,5 @@
+import { escapeHtml } from "@dental/shared";
+
 export interface PrintEncashmentOptions {
 	doctorFullName: string;
 	clinicName: string;
@@ -23,7 +25,7 @@ export function renderEncashmentStatementHtml(options: PrintEncashmentOptions): 
 <html lang="ru">
 <head>
 	<meta charset="utf-8">
-	<title>Ведомость инкассации — ${doctorFullName}</title>
+	<title>Ведомость инкассации — ${escapeHtml(doctorFullName)}</title>
 	<style>
 		@page { size: A4; margin: 15mm; }
 		body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11pt; color: #0f172a; margin: 0; padding: 12px; }
@@ -45,38 +47,38 @@ export function renderEncashmentStatementHtml(options: PrintEncashmentOptions): 
 <body>
 	<div class="head">
 		<h1>ВЕДОМОСТЬ ИНКАССАЦИИ И КАССОВЫЙ СРЕЗ СМЕНЫ</h1>
-		<p>${clinicName} • Касса и выручка смены</p>
+		<p>${escapeHtml(clinicName)} • Касса и выручка смены</p>
 	</div>
 	<div class="info-grid">
-		<div><strong>Врач / Кассир:</strong> ${doctorFullName}</div>
-		<div><strong>Дата:</strong> ${todayStr}</div>
+		<div><strong>Врач / Кассир:</strong> ${escapeHtml(doctorFullName)}</div>
+		<div><strong>Дата:</strong> ${escapeHtml(todayStr)}</div>
 		<div><strong>Статус кассы:</strong> Смена закрыта (Z-отчёт готов)</div>
-		<div><strong>Сумма инкассации:</strong> ${encashmentAmount.toLocaleString("ru-RU")} ₽</div>
+		<div><strong>Сумма инкассации:</strong> ${escapeHtml(encashmentAmount.toLocaleString("ru-RU"))} ₽</div>
 	</div>
 	<h3>Кассовая выручка по типам оплат</h3>
 	<table class="table">
 		<thead><tr><th>Вид поступления</th><th style="width: 150px; text-align: right;">Сумма</th></tr></thead>
 		<tbody>
-			<tr><td>Наличные денежные средства</td><td class="num">${cashRub.toLocaleString("ru-RU")} ₽</td></tr>
-			<tr><td>Безналичный расчет (Эквайринг/Терминал)</td><td class="num">${cardRub.toLocaleString("ru-RU")} ₽</td></tr>
-			<tr><td>Система быстрых платежей (СБП QR)</td><td class="num">${sbpRub.toLocaleString("ru-RU")} ₽</td></tr>
-			<tr><td>Списание с лицевого счета / Депозит</td><td class="num">${depositRub.toLocaleString("ru-RU")} ₽</td></tr>
+			<tr><td>Наличные денежные средства</td><td class="num">${escapeHtml(cashRub.toLocaleString("ru-RU"))} ₽</td></tr>
+			<tr><td>Безналичный расчет (Эквайринг/Терминал)</td><td class="num">${escapeHtml(cardRub.toLocaleString("ru-RU"))} ₽</td></tr>
+			<tr><td>Система быстрых платежей (СБП QR)</td><td class="num">${escapeHtml(sbpRub.toLocaleString("ru-RU"))} ₽</td></tr>
+			<tr><td>Списание с лицевого счета / Депозит</td><td class="num">${escapeHtml(depositRub.toLocaleString("ru-RU"))} ₽</td></tr>
 		</tbody>
 	</table>
 	<div class="total-box">
-		<div class="total-row"><span>Итого выручка за смену:</span><span>${effectiveTotalRub.toLocaleString("ru-RU")} ₽</span></div>
-		<div class="total-row"><span>Процент вознаграждения врача:</span><span>${doctorCommissionPct}%</span></div>
-		<div class="total-row strong"><span>Расчётное вознаграждение к начислению:</span><span>${estimatedDoctorPayoutRub.toLocaleString("ru-RU")} ₽</span></div>
+		<div class="total-row"><span>Итого выручка за смену:</span><span>${escapeHtml(effectiveTotalRub.toLocaleString("ru-RU"))} ₽</span></div>
+		<div class="total-row"><span>Процент вознаграждения врача:</span><span>${escapeHtml(doctorCommissionPct)}%</span></div>
+		<div class="total-row strong"><span>Расчётное вознаграждение к начислению:</span><span>${escapeHtml(estimatedDoctorPayoutRub.toLocaleString("ru-RU"))} ₽</span></div>
 		<div class="total-row strong" style="color: #0369a1; border-top: 1px dashed #0284c7; margin-top: 6px;">
 			<span>Передано в сейф клиники (инкассировано):</span>
-			<span>${encashmentAmount.toLocaleString("ru-RU")} ₽</span>
+			<span>${escapeHtml(encashmentAmount.toLocaleString("ru-RU"))} ₽</span>
 		</div>
 	</div>
 	<div class="signatures">
 		<div>
 			<div>Сдал (Врач-стоматолог):</div>
 			<div class="sig-line"></div>
-			<div style="font-size: 9pt; color: #64748b; margin-top: 4px;">${doctorFullName}</div>
+			<div style="font-size: 9pt; color: #64748b; margin-top: 4px;">${escapeHtml(doctorFullName)}</div>
 		</div>
 		<div>
 			<div>Принял (Главный бухгалтер / Администратор):</div>

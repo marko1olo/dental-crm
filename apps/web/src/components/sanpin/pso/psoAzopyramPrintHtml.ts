@@ -1,3 +1,4 @@
+import { escapeHtml } from "@dental/shared";
 import type { PsoPrintDocumentParams } from "./azopyramTypes";
 import { renderCleaningControlRowsHtml } from "./azopyramForm366RowsHtml";
 
@@ -35,11 +36,11 @@ export function generatePsoAzopyramPrintHtml(params: PsoPrintDocumentParams): st
 </head>
 <body>
 	<div class="doc-header">
-		<div class="clinic-title">${clinicName}</div>
-		<div class="clinic-sub">${clinicAddress} | ИНН: ${inn} | ОГРН: ${ogrn} | Лицензия: ${licenseInfo}</div>
+		<div class="clinic-title">${escapeHtml(clinicName)}</div>
+		<div class="clinic-sub">${escapeHtml(clinicAddress)} | ИНН: ${escapeHtml(inn)} | ОГРН: ${escapeHtml(ogrn)} | Лицензия: ${escapeHtml(licenseInfo)}</div>
 		<div class="doc-name">ЖУРНАЛ УЧЕТА КАЧЕСТВА ПРЕДСТЕРИЛИЗАЦИОННОЙ ОЧИСТКИ И АЗОПИРАМОВЫХ ПРОБ</div>
 		<div class="doc-meta">В соответствии с Регламентом стерилизации и предстерилизационной очистки изделий</div>
-		<div class="doc-period">${dateRangeTextRu}</div>
+		<div class="doc-period">${escapeHtml(dateRangeTextRu)}</div>
 	</div>
 
 	<table class="journal-table">
@@ -67,8 +68,8 @@ export function generatePsoAzopyramPrintHtml(params: PsoPrintDocumentParams): st
 	</table>
 
 	<div class="signatures-block">
-		<div class="sign-col">Ответственный за предстерилизационную очистку (медсестра ЦСО): ____________________ / ${headNurseFullName} /</div>
-		<div class="sign-col" style="text-align: right;">Главный врач медицинской организации: ____________________ / ${chiefDoctorFullName} /</div>
+		<div class="sign-col">Ответственный за предстерилизационную очистку (медсестра ЦСО): ____________________ / ${escapeHtml(headNurseFullName)} /</div>
+		<div class="sign-col" style="text-align: right;">Главный врач медицинской организации: ____________________ / ${escapeHtml(chiefDoctorFullName)} /</div>
 	</div>
 
 	<div class="regulatory-footnote">

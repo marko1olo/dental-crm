@@ -1,3 +1,4 @@
+import { escapeHtml } from "@dental/shared";
 import { getDecontaminationMethod, getMedicalWasteClass } from "./medicalWastePresets.js";
 import type { MedicalWasteJournalRecord, WasteThermalStickerOptions } from "./types";
 
@@ -20,7 +21,7 @@ export function generateWasteThermalStickerHtml(
 <html lang="ru">
 <head>
 	<meta charset="utf-8">
-	<title>Этикетка 58x40 мм СанПиН ${record.barcode}</title>
+	<title>Этикетка 58x40 мм СанПиН ${escapeHtml(record.barcode)}</title>
 	<style>
 		@page { size: 58mm 40mm; margin: 0; }
 		* { box-sizing: border-box; margin: 0; padding: 0; }
@@ -37,38 +38,38 @@ export function generateWasteThermalStickerHtml(
 	</style>
 </head>
 <body>
-	<div class="header">${clinic} • СанПиН 2.1.3684-21</div>
-	<div class="class-badge">ОТХОДЫ КЛАСС ${classDef.letterCode} (${bagColorText})</div>
+	<div class="header">${escapeHtml(clinic)} • СанПиН 2.1.3684-21</div>
+	<div class="class-badge">ОТХОДЫ КЛАСС ${escapeHtml(classDef.letterCode)} (${bagColorText})</div>
 	<div class="grid-info">
 		<div>
 			<div class="field-label">Подразделение:</div>
-			<div class="field-val" style="max-width: 32mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${record.departmentNameRu}</div>
+			<div class="field-val" style="max-width: 32mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(record.departmentNameRu)}</div>
 		</div>
 		<div style="text-align: right;">
 			<div class="field-label">Масса НЕТТО:</div>
-			<div class="field-val" style="font-size: 8.5pt;">${record.netWeightKg.toFixed(2)} кг</div>
+			<div class="field-val" style="font-size: 8.5pt;">${escapeHtml(record.netWeightKg.toFixed(2))} кг</div>
 		</div>
 	</div>
 	<div class="grid-info">
 		<div>
 			<div class="field-label">Дата/время:</div>
-			<div class="field-val">${record.timestamp.replace("T", " ")}</div>
+			<div class="field-val">${escapeHtml(record.timestamp.replace("T", " "))}</div>
 		</div>
 		<div style="text-align: right;">
 			<div class="field-label">Пломба / Мест:</div>
-			<div class="field-val">${record.sealNumber || "Б/П"} (${record.packageCount} шт)</div>
+			<div class="field-val">${escapeHtml(record.sealNumber || "Б/П")} (${escapeHtml(record.packageCount)} шт)</div>
 		</div>
 	</div>
 	<div style="font-size: 5.8pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-		<strong>Обезвреживание:</strong> ${decontamDef.nameRu.split("(")[0]}
+		<strong>Обезвреживание:</strong> ${escapeHtml(decontamDef.nameRu.split("(")[0])}
 	</div>
 	<div class="barcode-box">
-		<div class="barcode-graphic" role="img" aria-label="Штрихкод ${record.barcode}"></div>
-		<div class="barcode-font">${record.barcode}</div>
+		<div class="barcode-graphic" role="img" aria-label="Штрихкод ${escapeHtml(record.barcode)}"></div>
+		<div class="barcode-font">${escapeHtml(record.barcode)}</div>
 	</div>
 	<div class="footer">
-		<span>Отв: ${record.operatorStaffFullName}</span>
-		<span>${contract}</span>
+		<span>Отв: ${escapeHtml(record.operatorStaffFullName)}</span>
+		<span>${escapeHtml(contract)}</span>
 	</div>
 </body>
 </html>`;

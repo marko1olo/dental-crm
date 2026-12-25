@@ -4,6 +4,7 @@
  * Printable estimate generator for chairside visit services.
  */
 
+import { escapeHtml } from "@dental/shared";
 import { hardwarePrinter } from "../../services/hardware/HardwarePrinter.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import { showToast } from "../GlobalToast.js";
@@ -28,15 +29,15 @@ export function printVisitBillingEstimate({
 		.map(
 			(s, idx) => `<tr>
 				<td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0;">${idx + 1}</td>
-				<td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0;">${s.code804n}</td>
+				<td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0;">${escapeHtml(s.code804n)}</td>
 				<td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0;">
-					${s.toothCode ? `<span style="font-weight: 600; color: #4338ca;">[${s.toothCode.includes(",") ? `Зубы ${s.toothCode}` : `Зуб ${s.toothCode}`}]</span> ` : ""}${s.title}
+					${s.toothCode ? `<span style="font-weight: 600; color: #4338ca;">[${s.toothCode.includes(",") ? `Зубы ${escapeHtml(s.toothCode)}` : `Зуб ${escapeHtml(s.toothCode)}`}]</span> ` : ""}${escapeHtml(s.title)}
 					${s.isWarranty ? '<span style="color: #15803d; font-weight: bold;"> [Гарантия 100%]</span>' : ""}
 				</td>
-				<td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; text-align: center;">${s.quantity}</td>
-				<td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; text-align: right;">${s.unitPriceRub.toLocaleString("ru-RU")} ₽</td>
+				<td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; text-align: center;">${escapeHtml(s.quantity)}</td>
+				<td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; text-align: right;">${escapeHtml(s.unitPriceRub.toLocaleString("ru-RU"))} ₽</td>
 				<td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; text-align: right; font-weight: bold;">
-					${s.isWarranty ? "0 ₽" : `${(s.unitPriceRub * s.quantity).toLocaleString("ru-RU")} ₽`}
+					${s.isWarranty ? "0 ₽" : `${escapeHtml((s.unitPriceRub * s.quantity).toLocaleString("ru-RU"))} ₽`}
 				</td>
 			</tr>`
 		)
@@ -62,12 +63,12 @@ th { background: #f8fafc; font-weight: 700; padding: 10px 12px; border-bottom: 2
 <body>
 <div class="header">
   <h1>СМЕТА ОКАЗАННЫХ СТОМАТОЛОГИЧЕСКИХ УСЛУГ</h1>
-  <div class="clinic">${clinicLegalName} • Прейскурант услуг</div>
+  <div class="clinic">${escapeHtml(clinicLegalName)} • Прейскурант услуг</div>
 </div>
 <div class="patient">
-  <div><strong>Пациент:</strong> ${patientName}</div>
-  <div><strong>Лечащий врач:</strong> ${doctorName}</div>
-  <div><strong>Дата:</strong> ${new Date().toLocaleDateString("ru-RU")}</div>
+  <div><strong>Пациент:</strong> ${escapeHtml(patientName)}</div>
+  <div><strong>Лечащий врач:</strong> ${escapeHtml(doctorName)}</div>
+  <div><strong>Дата:</strong> ${escapeHtml(new Date().toLocaleDateString("ru-RU"))}</div>
 </div>
 <table>
   <thead>
@@ -85,9 +86,9 @@ th { background: #f8fafc; font-weight: 700; padding: 10px 12px; border-bottom: 2
   </tbody>
 </table>
 <div class="total-box">
-  <div>Сумма по прейскуранту: <strong>${totals.rawTotalRub.toLocaleString("ru-RU")} ₽</strong></div>
-  ${totals.discountRub > 0 ? `<div style="color: #b45309;">Скидка врача: <strong>-${totals.discountRub.toLocaleString("ru-RU")} ₽ (${totals.effectiveDiscountPercent}%)</strong></div>` : ""}
-  <div class="total-due">Итого к оплате: ${totals.isWarranty100 ? "0 ₽ (Скидка 100% — Гарантийный прием)" : `${totals.totalDueRub.toLocaleString("ru-RU")} ₽`}</div>
+  <div>Сумма по прейскуранту: <strong>${escapeHtml(totals.rawTotalRub.toLocaleString("ru-RU"))} ₽</strong></div>
+  ${totals.discountRub > 0 ? `<div style="color: #b45309;">Скидка врача: <strong>-${escapeHtml(totals.discountRub.toLocaleString("ru-RU"))} ₽ (${escapeHtml(totals.effectiveDiscountPercent)}%)</strong></div>` : ""}
+  <div class="total-due">Итого к оплате: ${totals.isWarranty100 ? "0 ₽ (Скидка 100% — Гарантийный прием)" : `${escapeHtml(totals.totalDueRub.toLocaleString("ru-RU"))} ₽`}</div>
 </div>
 </body>
 </html>`;

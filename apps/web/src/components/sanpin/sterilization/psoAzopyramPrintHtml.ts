@@ -1,3 +1,4 @@
+import { escapeHtml } from "@dental/shared";
 import {
 	DEFAULT_CLINIC_REQUISITES,
 	type ClinicRequisites,
@@ -14,15 +15,15 @@ export function generatePsoAzopyramPrintHtml(
 			(r, idx) => `
 		<tr>
 			<td class="text-center">${idx + 1}</td>
-			<td>${r.date} ${r.time}</td>
+			<td>${escapeHtml(r.date)} ${escapeHtml(r.time)}</td>
 			<td>
-				<div class="font-semibold">${r.instrumentName}</div>
-				<div class="subtext">Моющее: ${r.detergentBrand}</div>
+				<div class="font-semibold">${escapeHtml(r.instrumentName)}</div>
+				<div class="subtext">Моющее: ${escapeHtml(r.detergentBrand)}</div>
 			</td>
-			<td class="text-center font-bold">${r.batchItemCount} шт.</td>
+			<td class="text-center font-bold">${escapeHtml(r.batchItemCount)} шт.</td>
 			<td class="text-center">
-				<div>${r.testedSampleCount} шт.</div>
-				<div class="subtext">(норма: ${r.minSampleRequired})</div>
+				<div>${escapeHtml(r.testedSampleCount)} шт.</div>
+				<div class="subtext">(норма: ${escapeHtml(r.minSampleRequired)})</div>
 			</td>
 			<td class="text-center">
 				<span class="${r.isAzopyramNegative ? "badge-success" : "badge-danger"}">
@@ -38,11 +39,11 @@ export function generatePsoAzopyramPrintHtml(
 				<span class="${r.isBatchApproved ? "badge-success font-bold" : "badge-danger font-bold"}">
 					${r.isBatchApproved ? "ГОДНО" : "БРАК"}
 				</span>
-				${r.rejectionReason ? `<div class="subtext text-danger">${r.rejectionReason}</div>` : ""}
+				${r.rejectionReason ? `<div class="subtext text-danger">${escapeHtml(r.rejectionReason)}</div>` : ""}
 			</td>
 			<td>
-				<div>${r.operatorFullName}</div>
-				<div class="stamp-hash font-mono">${r.electronicSignatureHash}</div>
+				<div>${escapeHtml(r.operatorFullName)}</div>
+				<div class="stamp-hash font-mono">${escapeHtml(r.electronicSignatureHash)}</div>
 			</td>
 		</tr>
 	`,
@@ -60,9 +61,9 @@ export function generatePsoAzopyramPrintHtml(
 	<table class="header-table">
 		<tr>
 			<td style="width: 60%;">
-				<div class="clinic-title">${clinicInfo.clinicName}</div>
-				<div class="clinic-sub">Лицензия: ${clinicInfo.licenseNumber}</div>
-				<div class="clinic-sub">Адрес: ${clinicInfo.address}</div>
+				<div class="clinic-title">${escapeHtml(clinicInfo.clinicName)}</div>
+				<div class="clinic-sub">Лицензия: ${escapeHtml(clinicInfo.licenseNumber)}</div>
+				<div class="clinic-sub">Адрес: ${escapeHtml(clinicInfo.address)}</div>
 			</td>
 			<td style="width: 40%; text-align: right;">
 				<div class="font-bold">МЕДИЦИНСКАЯ ДОКУМЕНТАЦИЯ</div>
@@ -97,10 +98,10 @@ export function generatePsoAzopyramPrintHtml(
 	<table class="footer-table">
 		<tr>
 			<td style="width: 50%;">
-				Главный врач: <span class="sig-line"></span> / ${clinicInfo.chiefDoctorFullName}
+				Главный врач: <span class="sig-line"></span> / ${escapeHtml(clinicInfo.chiefDoctorFullName)}
 			</td>
 			<td style="width: 50%; text-align: right;">
-				Старшая медсестра: <span class="sig-line"></span> / ${clinicInfo.seniorNurseFullName}
+				Старшая медсестра: <span class="sig-line"></span> / ${escapeHtml(clinicInfo.seniorNurseFullName)}
 			</td>
 		</tr>
 	</table>

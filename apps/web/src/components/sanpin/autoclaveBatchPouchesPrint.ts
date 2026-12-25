@@ -1,4 +1,4 @@
-import { shiftCalendarDay, type SterilizationLogRecord } from "@dental/shared";
+import { escapeHtml, shiftCalendarDay, type SterilizationLogRecord } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { useAppStore } from "../../store/appStore.js";
 import { useDocumentBrandingStore } from "../../store/documentBrandingStore.js";
@@ -71,7 +71,7 @@ export function handlePrintBatchPouches(log: SterilizationLogRecord, count = 10)
 		<html lang="ru">
 		<head>
 			<meta charset="UTF-8">
-			<title>Пакет этикеток стерилизации (${count} шт., СанПиН 3.3686-21 / 30 дн.)</title>
+			<title>Пакет этикеток стерилизации (${escapeHtml(count)} шт., СанПиН 3.3686-21 / 30 дн.)</title>
 			<style>
 				@page { size: 58mm 40mm; margin: 0; }
 				body { margin: 0; padding: 0; background: #fff; }
