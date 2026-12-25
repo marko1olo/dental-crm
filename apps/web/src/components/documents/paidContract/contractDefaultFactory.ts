@@ -52,6 +52,7 @@ export function createDefaultPaidContract(params: CreateDefaultPaidContractParam
 		contractNumber: params.contractNumber || `ДПМУ-${year || fallbackYear}-001`,
 		contractDate: formattedDate,
 		city: params.city || (isDemo ? "г. Москва" : ""),
+		clinicTimezone: resolvedTz,
 		clinic: resolveDefaultClinic(params),
 		patient: resolveDefaultPatient(params, passport),
 		customer: resolveDefaultCustomer(params, passport),

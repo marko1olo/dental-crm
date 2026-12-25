@@ -80,6 +80,63 @@ export function formatInitials(fullName: string | null | undefined): string {
 	return [parts[0], firstInitial, secondInitial].filter(Boolean).join(" ");
 }
 
+export interface MinorLegalCapacityResult {
+	readonly ageYears: number | null;
+	readonly isMinorUnder15: boolean;
+	readonly isMinorUnder18: boolean;
+	/** По ст. 20 323-ФЗ ИДС за несовершеннолетнего младше 15 лет подписывает законный представитель. */
+	readonly requiresRepresentativeForConsent: boolean;
+	/** По ГК РФ ст. 26/28 и ПП РФ № 736 договор платных медуслуг до 18 лет заключается через/с законным представителем. */
+	readonly requiresRepresentativeForContract: boolean;
+	readonly isAdult: boolean;
+}
+
+function parseCalendarPartsInTz(
+	dateVal: unknown,
+	effectiveTz: string,
+): { year: number; month: number; day: number } | null {
+	if (dateVal instanceof Date) {
+		if (Number.isNaN(dateVal.getTime())) return null;
+		const parts = getClinicWallClockParts(dateVal, effectiveTz);
+		return { year: parts.year, month: parts.month, day: parts.day };
+	}
+	if (typeof dateVal === "number") {
+		const d = new Date(dateVal);
+		if (Number.isNaN(d.getTime())) return null;
+		const parts = getClinicWallClockParts(d, effectiveTz);
+		return { year: parts.year, month: parts.month, day: parts.day };
+	}
+	if (typeof dateVal === "string") {
+		const trimmed = dateVal.trim();
+		if (!trimmed) return null;
+		const dotMatch = trimmed.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+		if (dotMatch) {
+			const day = Number.parseInt(dotMatch[1] ?? "", 10);
+			const month = Number.parseInt(dotMatch[2] ?? "", 10);
+			const year = Number.parseInt(dotMatch[3] ?? "", 10);
+			if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+				return { year, month, day };
+			}
+			return null;
+		}
+		const isoDateMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+		if (isoDateMatch) {
+			const year = Number.parseInt(isoDateMatch[1] ?? "", 10);
+			const month = Number.parseInt(isoDateMatch[2] ?? "", 10);
+			const day = Number.parseInt(isoDateMatch[3] ?? "", 10);
+			if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+				return { year, month, day };
+			}
+			return null;
+		}
+		const parsed = new Date(trimmed);
+		if (Number.isNaN(parsed.getTime())) return null;
+		const parts = getClinicWallClockParts(parsed, effectiveTz);
+		return { year: parts.year, month: parts.month, day: parts.day };
+	}
+	return null;
+}
+
 export function calculatePatientAgeNumber(
 	birthDateVal: unknown,
 	clinicTimezone: string = DEFAULT_CLINIC_TIMEZONE,
@@ -90,51 +147,53 @@ export function calculatePatientAgeNumber(
 	const effectiveTz =
 		trimmedTz && isValidIanaTimeZone(trimmedTz) ? trimmedTz : DEFAULT_CLINIC_TIMEZONE;
 
-	let birthYear: number;
-	let birthMonth: number;
-	let birthDay: number;
+	const birthParts = parseCalendarPartsInTz(birthDateVal, effectiveTz);
+	if (!birthParts) return null;
 
-	if (birthDateVal instanceof Date) {
-		if (Number.isNaN(birthDateVal.getTime())) return null;
-		const bParts = getClinicWallClockParts(birthDateVal, effectiveTz);
-		birthYear = bParts.year;
-		birthMonth = bParts.month;
-		birthDay = bParts.day;
-	} else if (typeof birthDateVal === "string") {
-		const trimmed = birthDateVal.trim();
-		const dotMatch = trimmed.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
-		const isoDateMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-		if (dotMatch) {
-			birthDay = Number.parseInt(dotMatch[1] ?? "", 10);
-			birthMonth = Number.parseInt(dotMatch[2] ?? "", 10);
-			birthYear = Number.parseInt(dotMatch[3] ?? "", 10);
-		} else if (isoDateMatch) {
-			birthYear = Number.parseInt(isoDateMatch[1] ?? "", 10);
-			birthMonth = Number.parseInt(isoDateMatch[2] ?? "", 10);
-			birthDay = Number.parseInt(isoDateMatch[3] ?? "", 10);
-		} else {
-			const bDate = new Date(trimmed);
-			if (Number.isNaN(bDate.getTime())) return null;
-			const bParts = getClinicWallClockParts(bDate, effectiveTz);
-			birthYear = bParts.year;
-			birthMonth = bParts.month;
-			birthDay = bParts.day;
-		}
-	} else {
-		return null;
-	}
+	const nowParts = parseCalendarPartsInTz(nowInstant, effectiveTz);
+	if (!nowParts) return null;
 
-	if (!Number.isFinite(birthYear) || !Number.isFinite(birthMonth) || !Number.isFinite(birthDay)) {
-		return null;
-	}
-
-	const nowParts = getClinicWallClockParts(nowInstant, effectiveTz);
-	let age = nowParts.year - birthYear;
-	const mDiff = nowParts.month - birthMonth;
-	if (mDiff < 0 || (mDiff === 0 && nowParts.day < birthDay)) {
+	let age = nowParts.year - birthParts.year;
+	const mDiff = nowParts.month - birthParts.month;
+	if (mDiff < 0 || (mDiff === 0 && nowParts.day < birthParts.day)) {
 		age--;
 	}
 	return age < 0 ? 0 : age;
+}
+
+/**
+ * SSOT определения возрастной дееспособности пациента на дату документа строго в часовом поясе клиники:
+ * - < 15 лет: и ИДС (ст. 20 323-ФЗ), и договор платных услуг подписывает законный представитель.
+ * - 15..17 лет: ИДС пациент вправе подписать сам, но договор на платные услуги требует законного представителя.
+ * - >= 18 лет: полная дееспособность.
+ * Учитывает високосный день рождения 29 февраля (в невисокосный год полные годы наступают 1 марта по ст. 192 ГК РФ).
+ */
+export function resolveMinorLegalCapacity(
+	birthDateVal: unknown,
+	clinicTimezone: string = DEFAULT_CLINIC_TIMEZONE,
+	referenceInstant: Date | string | number = new Date(),
+): MinorLegalCapacityResult {
+	const ageYears = calculatePatientAgeNumber(birthDateVal, clinicTimezone, referenceInstant);
+	if (ageYears === null) {
+		return {
+			ageYears: null,
+			isMinorUnder15: false,
+			isMinorUnder18: false,
+			requiresRepresentativeForConsent: false,
+			requiresRepresentativeForContract: false,
+			isAdult: false,
+		};
+	}
+	const isMinorUnder15 = ageYears < 15;
+	const isMinorUnder18 = ageYears < 18;
+	return {
+		ageYears,
+		isMinorUnder15,
+		isMinorUnder18,
+		requiresRepresentativeForConsent: isMinorUnder15,
+		requiresRepresentativeForContract: isMinorUnder18,
+		isAdult: ageYears >= 18,
+	};
 }
 
 export function calculatePatientAgeString(birthDateVal: unknown): string {

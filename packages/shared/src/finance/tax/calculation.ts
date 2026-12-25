@@ -28,22 +28,44 @@ import {
 	toExactKopecks,
 } from "../../money.js";
 import { kopecksToWordsRu } from "../../moneyWordsRu.js";
+import { getClinicWallClockParts, resolveClinicTimeZone } from "../../time/clinicTime.js";
 
 /**
- * Safely extracts the tax calendar year from an ISO date string (YYYY-MM-DD...)
- * completely immune to local server timezone shift bugs.
+ * Safely extracts the tax calendar year from an ISO date string (YYYY-MM-DD...).
+ * When `clinicTimezone` is provided and `dateIso` is a timestamp with time/offset
+ * (e.g. `2026-12-31T21:30:00Z`), resolves the calendar year strictly in `clinicTimezone`
+ * so New Year midnight boundaries respect the clinic's local fiscal clock (Kaliningrad vs Moscow vs Vladivostok).
+ * Pure calendar dates (`YYYY-MM-DD`) always return their literal year.
  */
-export function extractTaxYearFromDate(dateIso: string): number {
+export function extractTaxYearFromDate(
+	dateIso: string,
+	clinicTimezone?: string | null | undefined,
+): number {
 	if (!dateIso || typeof dateIso !== "string") {
 		return Number.NaN;
 	}
 	const trimmed = dateIso.trim();
+	const pureDateMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+	if (pureDateMatch?.[1]) {
+		return Number.parseInt(pureDateMatch[1], 10);
+	}
+	const hasTimePart = /[T\s]\d{2}:\d{2}/.test(trimmed);
+	if (hasTimePart && typeof clinicTimezone === "string" && clinicTimezone.trim().length > 0) {
+		const parsed = new Date(trimmed);
+		if (!Number.isNaN(parsed.getTime())) {
+			return getClinicWallClockParts(parsed, resolveClinicTimeZone(clinicTimezone)).year;
+		}
+	}
 	const match = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})/);
 	if (match?.[1]) {
 		return Number.parseInt(match[1], 10);
 	}
 	const d = new Date(trimmed);
-	return Number.isNaN(d.getTime()) ? Number.NaN : d.getFullYear();
+	if (Number.isNaN(d.getTime())) return Number.NaN;
+	if (typeof clinicTimezone === "string" && clinicTimezone.trim().length > 0) {
+		return getClinicWallClockParts(d, resolveClinicTimeZone(clinicTimezone)).year;
+	}
+	return d.getFullYear();
 }
 
 /**
@@ -86,11 +108,12 @@ export function getTaxDeductionAbsKopecks(p: TaxDeductionPaymentItem): number {
  */
 export function normalizePaymentsForTaxCertificate(
 	payments: readonly TaxDeductionPaymentItem[],
-	targetYear: number
+	targetYear: number,
+	clinicTimezone?: string | null | undefined,
 ): TaxDeductionPaymentItem[] {
-	// Filter strictly for the target calendar year (01.01 - 31.12) with timezone immunity
+	// Filter strictly for the target calendar year (01.01 - 31.12) in clinicTimezone when provided
 	const yearPayments = payments.filter((p) => {
-		const year = extractTaxYearFromDate(p.dateIso);
+		const year = extractTaxYearFromDate(p.dateIso, clinicTimezone);
 		return year === targetYear;
 	});
 
@@ -183,15 +206,16 @@ export function normalizePaymentsForTaxCertificate(
  * Расчет сумм по годам и категориям вычета (Код 01 / Код 02) с копеечной точностью и чистым учетом возвратов (Net Paid).
  */
 export function calculateTaxDeductionSummary(
-	payments: readonly TaxDeductionPaymentItem[]
+	payments: readonly TaxDeductionPaymentItem[],
+	clinicTimezone?: string | null | undefined,
 ): TaxDeductionCalculationResult {
 	const yearMap = new Map<
 		number,
 		{
-			code01PosKop: number;
-			code01RefKop: number;
-			code02PosKop: number;
-			code02RefKop: number;
+			code01PosKop: bigint;
+			code01RefKop: bigint;
+			code02PosKop: bigint;
+			code02RefKop: bigint;
 			receiptsCount: number;
 		}
 	>();
@@ -199,7 +223,7 @@ export function calculateTaxDeductionSummary(
 	// Group payments by tax year first to check per-year refund representation
 	const paymentsByYear = new Map<number, TaxDeductionPaymentItem[]>();
 	for (const p of payments) {
-		const year = extractTaxYearFromDate(p.dateIso);
+		const year = extractTaxYearFromDate(p.dateIso, clinicTimezone);
 		if (Number.isNaN(year)) continue;
 		const list = paymentsByYear.get(year) || [];
 		list.push(p);
@@ -209,16 +233,16 @@ export function calculateTaxDeductionSummary(
 	for (const [year, yearItems] of paymentsByYear.entries()) {
 		const hasExplicitRefundEntries = yearItems.some(isTaxDeductionRefund);
 		const current = {
-			code01PosKop: 0,
-			code01RefKop: 0,
-			code02PosKop: 0,
-			code02RefKop: 0,
+			code01PosKop: 0n,
+			code01RefKop: 0n,
+			code02PosKop: 0n,
+			code02RefKop: 0n,
 			receiptsCount: 0,
 		};
 
 		for (const p of yearItems) {
 			const cat = p.taxCode || resolveTaxDeductionCategoryShared(p.code804n, p.serviceName);
-			const absKop = getTaxDeductionAbsKopecks(p);
+			const absKop = BigInt(getTaxDeductionAbsKopecks(p));
 			const isRefund = isTaxDeductionRefund(p);
 
 			if (isRefund) {
@@ -247,12 +271,17 @@ export function calculateTaxDeductionSummary(
 	const yearsSummary: TaxDeductionYearSummary[] = Array.from(yearMap.entries())
 		.sort(([yA], [yB]) => yB - yA)
 		.map(([taxYear, data]) => {
-			const netCode01Kop = Math.max(0, data.code01PosKop - data.code01RefKop);
-			const netCode02Kop = Math.max(0, data.code02PosKop - data.code02RefKop);
-			const code01Rub = kopecksToRub(netCode01Kop);
-			const code02Rub = kopecksToRub(netCode02Kop);
-			const totalKopecks = netCode01Kop + netCode02Kop;
-			const totalRub = kopecksToRub(totalKopecks);
+			const netCode01KopBi =
+				data.code01PosKop > data.code01RefKop ? data.code01PosKop - data.code01RefKop : 0n;
+			const netCode02KopBi =
+				data.code02PosKop > data.code02RefKop ? data.code02PosKop - data.code02RefKop : 0n;
+			const netCode01Kop = Number(netCode01KopBi);
+			const netCode02Kop = Number(netCode02KopBi);
+			const code01Rub = kopecksToRubles(netCode01KopBi);
+			const code02Rub = kopecksToRubles(netCode02KopBi);
+			const totalKopecksBi = netCode01KopBi + netCode02KopBi;
+			const totalKopecks = Number(totalKopecksBi);
+			const totalRub = kopecksToRubles(totalKopecksBi);
 
 			// Лимит социального вычета: 150 000 ₽ с 2024 года, 120 000 ₽ до 2024 года
 			const statutoryLimitRub = taxYear >= 2024 ? ANNUAL_TAX_DEDUCTION_LIMIT_RUB_2024 : ANNUAL_TAX_DEDUCTION_LIMIT_RUB_PRE2024;
@@ -360,8 +389,9 @@ export function calculateExactTaxSplitKopecks(
 	payments: readonly TaxDeductionPaymentItem[],
 	targetYear: number,
 	customLimitRub?: number,
+	clinicTimezone?: string | null | undefined,
 ): ExactTaxSplitKopecks {
-	const summary = calculateTaxDeductionSummary(payments);
+	const summary = calculateTaxDeductionSummary(payments, clinicTimezone);
 	const targetYearSummary = summary.yearsSummary.find((y) => y.taxYear === targetYear);
 	const code01Kop = BigInt(targetYearSummary?.code01Kopecks ?? 0);
 	const code02Kop = BigInt(targetYearSummary?.code02Kopecks ?? 0);

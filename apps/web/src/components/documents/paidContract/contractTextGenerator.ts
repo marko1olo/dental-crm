@@ -3,6 +3,8 @@
  * Plain text representation of medical services contract for archive (Mandate 8b <= 120 lines)
  */
 
+import { resolveMinorLegalCapacity } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { formatKopecksToRubAndKop } from "./money";
 import type { PaidContractData } from "./contractDataTypes";
 
@@ -11,6 +13,14 @@ export function generatePaidContractText(contract: PaidContractData): string {
 	const moneyInfo = formatKopecksToRubAndKop(contract.totalAmountKopecks || 0);
 	const cl = contract.clinic;
 	const pt = contract.patient;
+	const rep = contract.representative;
+	const capacity = resolveMinorLegalCapacity(
+		pt.birthDate,
+		contract.clinicTimezone ?? DEFAULT_CLINIC_TIMEZONE,
+		contract.contractDate || new Date(),
+	);
+	const requiresLegalRep = capacity.requiresRepresentativeForContract;
+	const showRep = Boolean(rep?.hasRepresentative || rep?.fullName?.trim() || requiresLegalRep);
 	const cust = contract.customer.isDifferentFromPatient ? contract.customer : contract.patient;
 
 	const servicesList = contract.services && contract.services.length > 0
@@ -19,21 +29,46 @@ export function generatePaidContractText(contract: PaidContractData): string {
 		).join("\n")
 		: `  ${contract.serviceScopeSummary || "Стоматологические медицинские услуги в соответствии со сметой / планом лечения"}`;
 
-	const passportText = (cust.passportSeries && cust.passportNumber)
-		? `серия ${cust.passportSeries} № ${cust.passportNumber}, выдан ${cust.passportIssuedBy || "___________________________"}, дата: ${cust.passportIssuedDate || "«___» _______ 20___ г."}, код: ${cust.passportDepartmentCode || "_______"}`
+	const passportText = (cust.passportSeries?.trim() && cust.passportNumber?.trim())
+		? `серия ${cust.passportSeries.trim()} № ${cust.passportNumber.trim()}, выдан ${cust.passportIssuedBy?.trim() || "___________________________"}, дата: ${cust.passportIssuedDate?.trim() || "«___» _______ 20___ г."}, код: ${cust.passportDepartmentCode?.trim() || "_______"}`
 		: "серия _____ № __________, выдан ____________________________________, дата: «___» _______ 20___ г., код: _______";
-	const addressText = cust.registrationAddress || "________________________________________________________";
-	const phoneText = cust.phone || "____________________";
+	const addressText = cust.registrationAddress?.trim() || "________________________________________________________";
+	const phoneText = cust.phone?.trim() || "____________________";
 	const costText = hasCost ? `${moneyInfo.formattedWithKopecks} (${moneyInfo.inWords})` : "____________________ руб. (________________________________________)";
+
+	const clinicNameText = cl.fullName?.trim() || "«________________________________________»";
+	const clinicShortText = cl.shortName?.trim() ? ` (сокращенное наименование: ${cl.shortName.trim()})` : "";
+	const clinicShortParen = cl.shortName?.trim() ? ` (${cl.shortName.trim()})` : "";
+	const directorPhrase = [cl.directorTitle?.trim(), cl.directorFullName?.trim()].filter(Boolean).join(" ") || "уполномоченного лица";
+	const clinicReqsParts = [
+		cl.ogrn?.trim() ? `ОГРН: ${cl.ogrn.trim()}` : "",
+		cl.inn?.trim() ? `ИНН: ${cl.inn.trim()}` : "",
+		cl.kpp?.trim() ? `КПП: ${cl.kpp.trim()}` : "",
+		cl.licenseNumber?.trim() ? `Лицензия: № ${cl.licenseNumber.trim()}` : "",
+	].filter(Boolean);
+	const clinicBankParts = [
+		cl.checkingAccount?.trim() ? `Р/с: ${cl.checkingAccount.trim()}` : "",
+		cl.bankName?.trim() ? `в ${cl.bankName.trim()}` : "",
+		cl.bik?.trim() ? `БИК: ${cl.bik.trim()}` : "",
+	].filter(Boolean);
+
+	const repNameText = rep?.fullName?.trim() || "________________________________________";
+	const ptNameText = pt.fullName?.trim() || "________________________________________________";
+	const custNameText = cust.fullName?.trim() || "________________________________________________";
+
+	const secondPartyLine =
+		requiresLegalRep && !contract.customer.isDifferentFromPatient
+			? `Законный представитель ${repNameText}, действующий(ая) в качестве «Заказчика» в интересах несовершеннолетнего Пациента ${ptNameText}`
+			: `Гражданин(ка) ${custNameText}, ${contract.customer.isDifferentFromPatient ? `именуемый(ая) в дальнейшем «Заказчик», в интересах Пациента ${ptNameText}` : "именуемый(ая) в дальнейшем «Пациент» (Заказчик)"}`;
 
 	return `ДОГОВОР № ${contract.contractNumber}
 НА ОКАЗАНИЕ ПЛАТНЫХ МЕДИЦИНСКИХ УСЛУГ
 (в соответствии с Постановлением Правительства РФ от 11.05.2023 № 736)
 
-${contract.city}                                                «${contract.contractDate}»
+${contract.city?.trim() || "г. ____________"}                                                «${contract.contractDate}»
 
-${cl.fullName} (сокращенное наименование: ${cl.shortName}), именуемое в дальнейшем «Исполнитель», в лице ${cl.directorTitle} ${cl.directorFullName}, действующего на основании ${cl.actingOnBasis}, осуществляющее деятельность на основании Лицензии № ${cl.licenseNumber}, с одной стороны, и
-Гражданин(ка) ${cust.fullName || "________________________________________________"}, ${contract.customer.isDifferentFromPatient ? `именуемый(ая) в дальнейшем «Заказчик», в интересах Пациента ${pt.fullName || "________________________________________________"}` : "именуемый(ая) в дальнейшем «Пациент» (Заказчик)"}, с другой стороны, заключили настоящий Договор:
+${clinicNameText}${clinicShortText}, именуемое в дальнейшем «Исполнитель», в лице ${directorPhrase}, действующего на основании ${cl.actingOnBasis?.trim() || "Устава"}, осуществляющее деятельность на основании Лицензии № ${cl.licenseNumber?.trim() || "________________"}, с одной стороны, и
+${secondPartyLine}, с другой стороны, заключили настоящий Договор:
 
 1. ПРЕДМЕТ ДОГОВОРА
 1.1. Оказание платных стоматологических услуг надлежащего качества по утвержденному плану лечения.
@@ -50,14 +85,13 @@ ${cl.fullName} (сокращенное наименование: ${cl.shortName}
 3.2. ${contract.warrantyTerms} Передача сведений в ЕГИСЗ (РЭМД) по законодательству РФ.
 
 ИСПОЛНИТЕЛЬ:
-${cl.fullName} (${cl.shortName})
-ОГРН: ${cl.ogrn}, ИНН: ${cl.inn}, КПП: ${cl.kpp}, Лицензия: № ${cl.licenseNumber}
-Р/с: ${cl.checkingAccount} в ${cl.bankName}, БИК: ${cl.bik}
-${cl.directorTitle}: _____________________ / ${cl.directorFullName || "________________________"} /
+${clinicNameText}${clinicShortParen}
+${clinicReqsParts.join(", ")}${clinicBankParts.length ? `\n${clinicBankParts.join(" ")}` : ""}
+${cl.directorTitle?.trim() || "Уполномоченное лицо"}: _____________________ / ${cl.directorFullName?.trim() || "________________________"} /
 
-ПАЦИЕНТ / ЗАКАЗЧИК:
-${cust.fullName} | Паспорт: ${passportText} | Адрес: ${addressText} | Тел: ${phoneText}
-Подпись: _____________________ / ${cust.fullName} /
+${requiresLegalRep ? "ПАЦИЕНТ (НЕСОВЕРШЕННОЛЕТНИЙ):" : "ПАЦИЕНТ / ЗАКАЗЧИК:"}
+${ptNameText} | Паспорт: ${passportText} | Адрес: ${addressText} | Тел: ${phoneText}
+${requiresLegalRep ? "Договор подписывает законный представитель несовершеннолетнего пациента." : `Подпись: _____________________ / ${custNameText} /`}
 Дата: «${contract.signedAt || contract.contractDate}»
-${contract.customer.isDifferentFromPatient ? `\nЗАКАЗЧИК (ПЛАТЕЛЬЩИК):\n${contract.customer.fullName || "________________________"}\nПодпись Заказчика: _____________________ / ${contract.customer.fullName || "________________________"} /` : ""}${contract.representative?.hasRepresentative ? `\nЗАКОННЫЙ ПРЕДСТАВИТЕЛЬ:\n${contract.representative.fullName || "________________________"}\nПодпись представителя: _____________________ / ${contract.representative.fullName || "________________________"} /` : ""}`;
+${contract.customer.isDifferentFromPatient ? `\nЗАКАЗЧИК (ПЛАТЕЛЬЩИК):\n${contract.customer.fullName?.trim() || "________________________"}\nПодпись Заказчика: _____________________ / ${contract.customer.fullName?.trim() || "________________________"} /` : ""}${showRep ? `\nЗАКОННЫЙ ПРЕДСТАВИТЕЛЬ:\n${repNameText}\nПодпись представителя: _____________________ / ${repNameText} /` : ""}`;
 }

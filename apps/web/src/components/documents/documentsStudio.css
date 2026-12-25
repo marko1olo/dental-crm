@@ -189,9 +189,11 @@
 .dente-docs-section-label {
 	font-size: 12px;
 	font-weight: 600;
+	line-height: 1.35;
 	letter-spacing: 0.01em;
 	color: var(--ink-muted, #64748b);
 	margin-bottom: 4px;
+	padding-top: 2px;
 }
 
 .dente-docs-package-list {
@@ -480,6 +482,7 @@
 	display: flex;
 	flex-direction: column;
 	gap: 6px;
+	scroll-margin-bottom: 16px;
 }
 
 .dente-signature-canvas {
@@ -489,6 +492,10 @@
 	border-radius: 8px;
 	border: 1px solid var(--line, #e2e8f0);
 	touch-action: none;
+	overscroll-behavior: contain;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
 	cursor: crosshair;
 }
 
@@ -641,7 +648,9 @@
 	.dente-docs-studio-body {
 		flex-direction: column;
 		overflow-y: auto;
-		padding-bottom: 12px;
+		padding-bottom: 16px;
+		scroll-padding-top: 12px;
+		scroll-padding-bottom: 16px;
 	}
 
 	.dente-docs-studio-body .dente-docs-mobile-hidden {
@@ -657,8 +666,8 @@
 		flex-shrink: 0;
 		border-right: 0;
 		border-bottom: 1px solid var(--line, #e2e8f0);
-		padding: 6px 12px;
-		gap: 4px;
+		padding: 12px 12px 20px;
+		gap: 8px;
 	}
 
 	.dente-docs-package-list {

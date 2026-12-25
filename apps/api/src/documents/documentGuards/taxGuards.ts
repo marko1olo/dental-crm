@@ -2,6 +2,7 @@ import {
 	type CreateDocumentInput,
 	type DocumentKind,
 	documentKindMetadata,
+	extractTaxYearFromDate,
 	legacyTaxDeductionCertificateMaxYear,
 	legacyTaxDeductionCertificateMinYear,
 	type Payment,
@@ -52,18 +53,22 @@ export function selectedTaxPaymentIds(
 	return input.payload?.taxPaymentSelection?.selectedPaymentIds ?? [];
 }
 
-export function paymentTaxYear(payment: Payment): number | null {
+export function paymentTaxYear(
+	payment: Payment,
+	clinicTimezone?: string | null | undefined,
+): number | null {
 	const sourceDate = payment.fiscalReceiptIssuedAt || payment.paidAt;
-	if (!sourceDate) return null;
-	const explicitYear = /^(\d{4})/.exec(sourceDate)?.[1];
-	if (explicitYear) return Number(explicitYear);
-	const parsed = new Date(sourceDate);
-	if (Number.isNaN(parsed.getTime())) return null;
-	return parsed.getFullYear();
+	if (!sourceDate || !sourceDate.trim()) return null;
+	const extracted = extractTaxYearFromDate(sourceDate, clinicTimezone);
+	return Number.isNaN(extracted) ? null : extracted;
 }
 
-export function paymentPaidInTaxYear(payment: Payment, taxYear: number): boolean {
-	return paymentTaxYear(payment) === taxYear;
+export function paymentPaidInTaxYear(
+	payment: Payment,
+	taxYear: number,
+	clinicTimezone?: string | null | undefined,
+): boolean {
+	return paymentTaxYear(payment, clinicTimezone) === taxYear;
 }
 
 export function normalizeInnDigits(value: string | null | undefined): string {

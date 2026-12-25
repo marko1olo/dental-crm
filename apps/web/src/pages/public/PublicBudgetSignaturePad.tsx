@@ -239,7 +239,9 @@ export const PublicBudgetSignaturePad: React.FC<PublicBudgetSignaturePadProps> =
 					onTouchStart={startDrawing}
 					onTouchMove={draw}
 					onTouchEnd={stopDrawing}
-					className="w-full h-full cursor-crosshair block relative z-10 bg-transparent"
+					onTouchCancel={stopDrawing}
+					style={{ touchAction: "none", userSelect: "none", overscrollBehavior: "contain" }}
+					className="w-full h-full cursor-crosshair block relative z-10 bg-transparent touch-none select-none overscroll-contain"
 				/>
 				{!hasStrokes && (
 					<div className="absolute inset-0 flex items-center justify-center pointer-events-none text-slate-400 dark:text-slate-500 text-xs font-medium z-0">

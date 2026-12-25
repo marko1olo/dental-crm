@@ -48,11 +48,20 @@ export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
 	toastType = "info",
 }) => {
 	const currentStatusLabel = signedStatusText || (hasSigned ? "Подписано" : "Ожидает росписи");
+	const padBoxRef = React.useRef<HTMLDivElement | null>(null);
+
+	React.useEffect(() => {
+		if (!isSignPadOpen || typeof window === "undefined") return;
+		const rafId = window.requestAnimationFrame(() => {
+			padBoxRef.current?.scrollIntoView({ block: "end", behavior: "auto" });
+		});
+		return () => window.cancelAnimationFrame(rafId);
+	}, [isSignPadOpen]);
 
 	return (
 		<div className="space-y-2">
 			{/* Интерактивная подпись пальцем/стилусом на Canvas */}
-			<div className="dente-signature-pad-box" data-testid="consent-signature-pad">
+			<div ref={padBoxRef} className="dente-signature-pad-box" data-testid="consent-signature-pad">
 				<div className="flex items-center justify-between">
 					<span className="text-xs font-semibold text-[var(--ink)] flex items-center gap-1.5">
 						<PenTool size={14} className="text-[var(--primary)]" />
@@ -63,7 +72,7 @@ export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
 						variant="ghost"
 						size="sm"
 						onClick={onToggleSignPad}
-						className="text-xs text-[var(--primary)] hover:underline"
+						className="text-xs text-[var(--primary)] hover:underline max-md:min-h-[44px]"
 					>
 						{isSignPadOpen ? "Скрыть" : "Открыть холст"}
 					</DenteButton>
@@ -81,7 +90,8 @@ export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
 							ref={canvasRef}
 							width={320}
 							height={90}
-							className="dente-signature-canvas"
+							className="dente-signature-canvas touch-none select-none overscroll-contain"
+							style={{ touchAction: "none", userSelect: "none", overscrollBehavior: "contain" }}
 							onMouseDown={onStartDrawing}
 							onMouseMove={onDraw}
 							onMouseUp={onStopDrawing}
@@ -89,6 +99,7 @@ export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
 							onTouchStart={onStartDrawing}
 							onTouchMove={onDraw}
 							onTouchEnd={onStopDrawing}
+							onTouchCancel={onStopDrawing}
 						/>
 						<div className="flex justify-between items-center mt-2">
 							<DenteButton
@@ -96,7 +107,7 @@ export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
 								variant="ghost"
 								size="sm"
 								onClick={onClearCanvas}
-								className="text-xs text-[var(--ink-muted)] hover:text-[var(--danger)]"
+								className="text-xs text-[var(--ink-muted)] hover:text-[var(--danger)] max-md:min-h-[44px]"
 							>
 								Очистить роспись
 							</DenteButton>

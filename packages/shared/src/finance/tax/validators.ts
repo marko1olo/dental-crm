@@ -230,7 +230,7 @@ export function validateTaxCertificateParams(
 
 	// Payments check
 	const yearPayments = params.payments.filter(
-		(p) => extractTaxYearFromDate(p.dateIso) === params.taxYear,
+		(p) => extractTaxYearFromDate(p.dateIso, params.clinicTimezone) === params.taxYear,
 	);
 	if (yearPayments.length === 0) {
 		warnings.push(`Отсутствуют фискальные чеки за ${params.taxYear} год`);

@@ -52,6 +52,7 @@ export function taxPaymentsForDocument(
 		document,
 		context.payments ?? [],
 		context.documents,
+		context.clinicProfile?.timezone,
 	);
 }
 
@@ -74,16 +75,19 @@ export function taxPaymentCodeLabel(code: "1" | "2" | null) {
  * 10101.000000000002.
  */
 export function taxPaymentSumKopecks(payments: Payment[], code: "1" | "2"): number {
-	return sumKopecks(
-		payments
-			.filter((payment) => taxPaymentCode(payment) === code)
-			.map((payment) => {
-				const rawKop: unknown = Reflect.get(payment, "amountKopecks");
-				if (typeof rawKop === "bigint") return Number(rawKop);
-				if (typeof rawKop === "number") return Math.round(rawKop);
-				return parseKopecks(payment.amountRub);
-			}),
-	);
+	let totalBi = 0n;
+	for (const payment of payments) {
+		if (taxPaymentCode(payment) !== code) continue;
+		const rawKop: unknown = Reflect.get(payment, "amountKopecks");
+		if (typeof rawKop === "bigint") {
+			totalBi += rawKop;
+		} else if (typeof rawKop === "number" && Number.isFinite(rawKop)) {
+			totalBi += BigInt(Math.round(rawKop));
+		} else {
+			totalBi += BigInt(parseKopecks(payment.amountRub));
+		}
+	}
+	return totalBi > 0n ? Number(totalBi) : 0;
 }
 
 export function taxPaymentSum(payments: Payment[], code: "1" | "2") {

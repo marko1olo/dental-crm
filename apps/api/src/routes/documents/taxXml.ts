@@ -13,6 +13,7 @@ import {
 } from "../../db/documentQuery.js";
 import { getPatientByIdFromDb } from "../../db/patientsQuery.js";
 import { getClinicSettingsFromDb } from "../../db/settingsQuery.js";
+import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import {
 	documentIssueBlockReason,
 	taxFiscalDocumentBlockReason,
@@ -166,6 +167,9 @@ async function handleGetTaxXml(
 			document.patientId,
 			tx,
 		);
+		const resolvedClinicTz = taxDocumentUsesPaymentSnapshot(document.kind)
+			? await clinicTimeZone(orgId, tx)
+			: undefined;
 		const taxPaymentSnapshot =
 			document.taxPaymentSnapshot ??
 			(taxDocumentUsesPaymentSnapshot(document.kind)
@@ -173,6 +177,7 @@ async function handleGetTaxXml(
 						document,
 						patientPayments,
 						await getDocumentsByPatientId(orgId, document.patientId, tx),
+						resolvedClinicTz,
 					)
 				: null);
 		if (taxDocumentUsesPaymentSnapshot(document.kind) && !taxPaymentSnapshot) {

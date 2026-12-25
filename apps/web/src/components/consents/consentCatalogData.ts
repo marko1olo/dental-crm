@@ -14,11 +14,17 @@ import {
 	escapeHtml,
 	formatKopecksCompactSpacedRu,
 	kopecksToNumericString,
+	resolveMinorLegalCapacity,
 	resolveNdflDeductionCode,
 	sanitizeImageDataUrl,
 	sanitizeSignatureSvg,
 } from "@dental/shared";
-import { getClinicYear } from "@dental/shared/time/clinicTime";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	getClinicYear,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
 import type React from "react";
 import {
 	ClipboardList,
@@ -82,6 +88,7 @@ export interface ConsentPartyContext {
 	readonly clinicName?: string | undefined;
 	readonly doctorName?: string | undefined;
 	readonly date?: string | undefined;
+	readonly clinicTimezone?: string | undefined;
 	readonly guardianName?: string | undefined;
 	readonly guardianPassport?: string | undefined;
 	readonly guardianRelation?: string | undefined;
@@ -360,24 +367,40 @@ export function generateConsentPrintHtml(
 	context?: Partial<ConsentPartyContext>,
 	signature?: { status: ConsentSignStatus; signedAt?: string | undefined; signatureSvg?: string | undefined },
 ): string {
+	const resolvedTz = resolveClinicTimeZone(context?.clinicTimezone ?? DEFAULT_CLINIC_TIMEZONE);
 	const pName = escapeHtml(context?.patientName) || "________________________________________________";
 	const bDate = escapeHtml(context?.birthDate) || "____.____.________";
 	const pass = escapeHtml(context?.passport) || "серия ______ № ________ выдан ________________________";
-	const cName = escapeHtml(context?.clinicName) || "Стоматологическая клиника «DENTE»";
-	const docName = escapeHtml(context?.doctorName) || "Лечащий врач-стоматолог";
-	const dateStr = escapeHtml(context?.date) || new Date().toLocaleDateString("ru-RU");
+	const cName = escapeHtml(context?.clinicName) || "«________________________________________»";
+	const docName = escapeHtml(context?.doctorName) || "________________________";
+	const dateStr =
+		escapeHtml(context?.date) ||
+		formatInClinicTz(new Date(), resolvedTz, "DD.MM.YYYY");
 	const status = signature?.status || doc.defaultStatus;
 	const signedAtStr = escapeHtml(signature?.signedAt) || dateStr;
+
+	const capacity = resolveMinorLegalCapacity(
+		context?.birthDate,
+		resolvedTz,
+		context?.date || new Date(),
+	);
+	const requiresRepForConsent = capacity.requiresRepresentativeForConsent;
 
 	const sectionsHtml = doc.sections
 		.map((s) => `<section class="sec"><h3>${escapeHtml(s.title)}</h3><p>${escapeHtml(s.content)}</p>${s.bullets?.length ? `<ul>${s.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join("")}</ul>` : ""}</section>`)
 		.join("");
 
-	const safeGuardianName = escapeHtml(context?.guardianName);
-	const signerName = safeGuardianName || pName;
-	let stampHtml = `<div class="sig-lines empty-stamp"><div class="row"><span>Подпись пациента: ________________ / ${pName} /</span></div>${safeGuardianName ? `<div class="row"><span>Законный представитель: ________________ / ${safeGuardianName} /</span></div>` : ""}<div class="row"><span>Лечащий врач: ________________ / ${docName} /</span></div><div class="date-row">Дата оформления: «____» ________________ 202___ г. М.П.</div></div>`;
+	const safeGuardianName = escapeHtml(context?.guardianName?.trim());
+	const effectiveRepName = safeGuardianName || "________________________________________";
+	const signerLabel = requiresRepForConsent
+		? "Подпись законного представителя (ст. 20 323-ФЗ)"
+		: "Подпись пациента";
+	const signerName = requiresRepForConsent ? effectiveRepName : (safeGuardianName || pName);
+	let stampHtml = requiresRepForConsent
+		? `<div class="sig-lines empty-stamp"><div class="row"><span>${signerLabel}: ________________ / ${effectiveRepName} /</span></div><div class="row"><span>В интересах несовершеннолетнего пациента: ${pName}</span></div><div class="row"><span>Лечащий врач: ________________ / ${docName} /</span></div><div class="date-row">Дата оформления: «____» ________________ 202___ г. М.П.</div></div>`
+		: `<div class="sig-lines empty-stamp"><div class="row"><span>Подпись пациента: ________________ / ${pName} /</span></div>${safeGuardianName ? `<div class="row"><span>Законный представитель: ________________ / ${safeGuardianName} /</span></div>` : ""}<div class="row"><span>Лечащий врач: ________________ / ${docName} /</span></div><div class="date-row">Дата оформления: «____» ________________ 202___ г. М.П.</div></div>`;
 	if (status === "signed_paper") {
-		stampHtml = `<div class="stamp paper"><strong>✓ ПОДПИСАНО НА БУМАЖНОМ НОСИТЕЛЕ</strong><div>Оригинал подписан пациентом собственноручно и хранится в архиве.</div><div class="meta">Дата: ${signedAtStr} • Врач: ${docName}</div></div><div class="sig-lines"><div>Подпись пациента: ________________ / ${signerName} /</div><div>Подпись врача: ________________ / ${docName} /</div></div>`;
+		stampHtml = `<div class="stamp paper"><strong>✓ ПОДПИСАНО НА БУМАЖНОМ НОСИТЕЛЕ</strong><div>Оригинал подписан ${requiresRepForConsent ? "законным представителем пациента" : "пациентом"} собственноручно и хранится в архиве.</div><div class="meta">Дата: ${signedAtStr} • Врач: ${docName}</div></div><div class="sig-lines"><div>${signerLabel}: ________________ / ${signerName} /</div><div>Подпись врача: ________________ / ${docName} /</div></div>`;
 	} else if (status === "signed_digital" && signature?.signatureSvg) {
 		const rawSig = signature.signatureSvg.trim();
 		const safeImgSrc = sanitizeImageDataUrl(rawSig);
@@ -386,14 +409,15 @@ export function generateConsentPrintHtml(
 			: safeImgSrc
 				? `<img src="${safeImgSrc}" alt="Подпись" style="max-height: 48px; max-width: 240px; object-fit: contain; display: block;" />`
 				: "";
-		stampHtml = `<div class="stamp digital"><strong>✓ ПОДПИСАНО ПРОСТОЙ ЭЛЕКТРОННОЙ ПОДПИСЬЮ (ПЭП)</strong><div>Подписано на планшете клиники. Юридическая сила подтверждена.</div><div class="meta">Дата: ${signedAtStr} • Пациент: ${signerName}</div></div><div class="sig-svg">${sigRender}</div><div class="sig-lines"><div>ЭЦП врача: ________________ / ${docName} /</div></div>`;
+		stampHtml = `<div class="stamp digital"><strong>✓ ПОДПИСАНО ПРОСТОЙ ЭЛЕКТРОННОЙ ПОДПИСЬЮ (ПЭП)</strong><div>Подписано на планшете клиники. Юридическая сила подтверждена.</div><div class="meta">Дата: ${signedAtStr} • ${requiresRepForConsent ? "Законный представитель" : "Пациент"}: ${signerName}</div></div><div class="sig-svg">${sigRender}</div><div class="sig-lines"><div>ЭЦП врача: ________________ / ${docName} /</div></div>`;
 	}
 
-	const safeGuardianPassport = escapeHtml(context?.guardianPassport);
-	const safeGuardianRelation = escapeHtml(context?.guardianRelation);
-	const guardianHtml = safeGuardianName
-		? `<div><strong>Законный представитель (родитель/опекун):</strong> ${safeGuardianName}${safeGuardianPassport ? ` • Паспорт: ${safeGuardianPassport}` : ""}${safeGuardianRelation ? ` (${safeGuardianRelation})` : ""}</div>`
-		: "";
+	const safeGuardianPassport = escapeHtml(context?.guardianPassport?.trim());
+	const safeGuardianRelation = escapeHtml(context?.guardianRelation?.trim());
+	const guardianHtml =
+		safeGuardianName || requiresRepForConsent
+			? `<div><strong>Законный представитель (родитель/опекун):</strong> ${effectiveRepName}${safeGuardianPassport ? ` • Паспорт: ${safeGuardianPassport}` : requiresRepForConsent ? " • Документ: ________________________" : ""}${safeGuardianRelation ? ` (${safeGuardianRelation})` : ""}</div>`
+			: "";
 	const safeToothOrArea = escapeHtml(context?.toothOrArea);
 	const toothAreaHtml = safeToothOrArea
 		? `<div><strong>Область вмешательства (зубы / челюсть):</strong> ${safeToothOrArea}</div>`
@@ -414,7 +438,7 @@ h1 { font-size: 13pt; font-weight: 700; margin: 6px 0 2px; color: #0f172a; }
 .meta-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 12px; margin: 10px 0; font-size: 9pt; }
 .sec { margin-bottom: 10px; } .sec h3 { font-size: 10pt; font-weight: 700; margin: 8px 0 3px; color: #0f172a; }
 .sec p { margin: 0 0 4px; text-align: justify; } .sec ul { margin: 3px 0 6px 20px; padding: 0; }
-.sig-box { margin-top: 18px; page-break-inside: avoid; }
+.sig-box { margin-top: 18px; break-inside: avoid; page-break-inside: avoid; }
 .stamp { padding: 8px 12px; border-radius: 6px; margin-bottom: 12px; font-size: 8.5pt; }
 .stamp.paper { background: #f0fdf4; border: 1px solid #86efac; color: #166534; }
 .stamp.digital { background: #f0fdfa; border: 1px solid #5eead4; color: #115e59; }
@@ -459,6 +483,10 @@ export interface PatientRequisites {
 	readonly address: string;
 	readonly phone: string;
 	readonly inn?: string | undefined;
+	readonly legalRepresentativeName?: string | undefined;
+	readonly legalRepresentativeRelation?: string | undefined;
+	readonly legalRepresentativeDocument?: string | undefined;
+	readonly legalRepresentativePhone?: string | undefined;
 }
 
 export interface DoctorRequisites {
@@ -587,10 +615,29 @@ export function generateContractTemplate(ctx: DocumentLegalContext): string {
 	const patientAddress = ctx.patient.address.trim() || "________________________________________________";
 	const city = extractCityFromAddress(ctx.clinic.address);
 	const clinicLicense = ctx.clinic.license?.trim() || "[Лицензия не указана в профиле]";
+	const capacity = resolveMinorLegalCapacity(
+		ctx.patient.birthDate,
+		ctx.clinicTimezone ?? DEFAULT_CLINIC_TIMEZONE,
+		ctx.referenceDate ?? (ctx.documentDate || new Date()),
+	);
+	const requiresLegalRep = capacity.requiresRepresentativeForContract;
+	const repName = ctx.patient.legalRepresentativeName?.trim() || "________________________________________________";
+	const repRelation = ctx.patient.legalRepresentativeRelation?.trim() || "родитель / опекун";
+	const repDoc = ctx.patient.legalRepresentativeDocument?.trim() || "паспорт: серия ____ № ______ выдан ________________________________";
+	const repPhone = ctx.patient.legalRepresentativePhone?.trim() || patientPhone;
+	const doctorLabel = ctx.doctor.fullName.trim() || "________________________";
 
 	const costSection = ctx.totalAmountKopecks > 0
 		? `3.1. Предварительная стоимость услуг по согласованному плану лечения составляет: ${formatKopecksCompactSpacedRu(ctx.totalAmountKopecks)}.`
 		: "3.1. Предварительная стоимость услуг: 0 ₽ (открытая цена по действующему прейскуранту клиники; окончательная сумма согласовывается сторонами в плане лечения). Сметная стоимость: ____________________ руб. (________________________________________).";
+
+	const partyLine = requiresLegalRep
+		? `Заказчик (Законный представитель несовершеннолетнего): ${repName} (${repRelation}), ${repDoc}, телефон: ${repPhone}.\nПациент (несовершеннолетний): ${patientName}, дата рождения: ${patientBirthDate}, ${patientPassport}, адрес: ${patientAddress}.`
+		: `Заказчик (Пациент): ${patientName}, дата рождения: ${patientBirthDate}, ${patientPassport}, телефон: ${patientPhone}, адрес: ${patientAddress}.`;
+
+	const signLine = requiresLegalRep
+		? `Исполнитель: _________________ / ${doctorLabel} /          Законный представитель (Заказчик): _________________ / ${repName} /`
+		: `Исполнитель: _________________ / ${doctorLabel} /          Пациент: _________________ / ${patientName} /`;
 
 	return `ДОГОВОР НА ОКАЗАНИЕ ПЛАТНЫХ МЕДИЦИНСКИХ УСЛУГ № ${ctx.documentNumber}
 
@@ -598,18 +645,18 @@ ${city ? `${city}                                                              `
 
 1. СТОРОНЫ ДОГОВОРА
 Исполнитель: ${ctx.clinic.name}, ОГРН ${ctx.clinic.ogrn}, ИНН ${ctx.clinic.inn}, адрес: ${ctx.clinic.address}, лицензия: ${clinicLicense}.
-Заказчик (Пациент): ${patientName}, дата рождения: ${patientBirthDate}, ${patientPassport}, телефон: ${patientPhone}, адрес: ${patientAddress}.
+${partyLine}
 
 2. ПРЕДМЕТ ДОГОВОРА
-2.1. Исполнитель обязуется оказать Пациенту квалифицированные стоматологические услуги в соответствии с медицинскими показаниями и стандартами качества, а Пациент обязуется оплатить оказанные услуги.
-2.2. Лечащий врач: ${ctx.doctor.fullName} (${ctx.doctor.specialty}).
+2.1. Исполнитель обязуется оказать Пациенту квалифицированные стоматологические услуги в соответствии с медицинскими показаниями и стандартами качества, а Заказчик обязуется оплатить оказанные услуги.
+2.2. Лечащий врач: ${doctorLabel} (${ctx.doctor.specialty}).
 
 3. СТОИМОСТЬ И ПОРЯДОК ОПЛАТЫ
 ${costSection}
 3.2. Оплата производится в кассу или на расчетный счет Исполнителя в день оказания услуг с обязательной выдачей кассового чека.
 
 4. ПОДПИСИ СТОРОН
-Исполнитель: _________________ / ${ctx.doctor.fullName} /          Пациент: _________________ / ${patientName} /`;
+${signLine}`;
 }
 
 export function generateInformedConsentTemplate(
@@ -630,14 +677,31 @@ export function generateInformedConsentTemplate(
 	const address = ctx.patient.address?.trim() || "________________________________________________";
 	const clinicName = ctx.clinic.name?.trim() || "________________________________________";
 	const doctorName = ctx.doctor.fullName?.trim() || "______________________";
+	const capacity = resolveMinorLegalCapacity(
+		ctx.patient.birthDate,
+		ctx.clinicTimezone ?? DEFAULT_CLINIC_TIMEZONE,
+		ctx.referenceDate ?? (ctx.documentDate || new Date()),
+	);
+	const requiresRepForConsent = capacity.requiresRepresentativeForConsent;
+	const repName = ctx.patient.legalRepresentativeName?.trim() || "________________________________________________";
+	const repRelation = ctx.patient.legalRepresentativeRelation?.trim() || "родитель / опекун";
+
+	const introLine = requiresRepForConsent
+		? `Я, ${repName}, являясь законным представителем (${repRelation}, ст. 20 323-ФЗ) несовершеннолетнего пациента ${patientName}, ${birthDate} г.р., проживающего по адресу: ${address},`
+		: `Я, ${patientName}, ${birthDate} г.р., проживающий по адресу: ${address},`;
+	const signLine = requiresRepForConsent
+		? `Врач: _________________ / ${doctorName} /          Законный представитель: _________________ / ${repName} /`
+		: `Врач: _________________ / ${doctorName} /          Пациент: _________________ / ${patientName} /`;
+
+	const clinicDisplayName = /[«»"“”]/.test(clinicName) ? clinicName : `«${clinicName}»`;
 
 	return `ИНФОРМИРОВАННОЕ ДОБРОВОЛЬНОЕ СОГЛАСИЕ НА ${cur.label}
 К медицинской карте пациента: ${patientName}
 
 ${city ? `${city}                                                              ` : ""}Дата: ${ctx.documentDate}
 
-Я, ${patientName}, ${birthDate} г.р., проживающий по адресу: ${address},
-уполномочиваю клинику «${clinicName}» и лечащего врача ${doctorName} провести стоматологическое вмешательство.
+${introLine}
+уполномочиваю клинику ${clinicDisplayName} и лечащего врача ${doctorName} провести стоматологическое вмешательство.
 
 1. СУТЬ И ЦЕЛЬ ВМЕШАТЕЛЬСТВА:
 ${cur.desc}
@@ -648,17 +712,30 @@ ${cur.risks}
 3. ОБЯЗАТЕЛЬСТВА ПАЦИЕНТА:
 Я обязуюсь строго выполнять клинические назначения врача, соблюдать рекомендации по уходу и являться на назначенные контрольные осмотры.
 
-Врач: _________________ / ${doctorName} /          Пациент: _________________ / ${patientName} /`;
+${signLine}`;
 }
 
 export function generateIntakePackageTemplate(ctx: DocumentLegalContext): string {
+	const capacity = resolveMinorLegalCapacity(
+		ctx.patient.birthDate,
+		ctx.clinicTimezone ?? DEFAULT_CLINIC_TIMEZONE,
+		ctx.referenceDate ?? (ctx.documentDate || new Date()),
+	);
+	const requiresRep = capacity.requiresRepresentativeForContract;
+	const patientName = ctx.patient.fullName?.trim() || "________________________________________________";
+	const doctorName = ctx.doctor.fullName?.trim() || "________________________";
+	const repName = ctx.patient.legalRepresentativeName?.trim() || "________________________________________________";
+	const signLeft = requiresRep
+		? `Подпись законного представителя (Заказчика): _________________ / ${repName} /`
+		: `Подпись пациента: _________________ / ${patientName} /`;
+
 	return `ПАКЕТ ДОКУМЕНТОВ ПЕРВИЧНОГО ПРИЁМА ПАЦИЕНТА
 Клиника: ${ctx.clinic.name}
-Пациент: ${ctx.patient.fullName} (${ctx.patient.birthDate} г.р.)
+Пациент: ${patientName}${ctx.patient.birthDate ? ` (${ctx.patient.birthDate} г.р.)` : ""}${requiresRep ? `\nЗаконный представитель (Заказчик): ${repName}` : ""}
 Дата оформления: ${ctx.documentDate}
 
 [ДОКУМЕНТ 1: ДОГОВОР НА ОКАЗАНИЕ ПЛАТНЫХ СТОМАТОЛОГИЧЕСКИХ УСЛУГ]
-Договор регулирует взаимные права и обязанности сторон. Исполнитель оказывает качественную стоматологическую помощь, Пациент производит оплату согласно прейскуранту.
+Договор регулирует взаимные права и обязанности сторон. Исполнитель оказывает качественную стоматологическую помощь, Заказчик производит оплату согласно прейскуранту.
 Примечание (152-ФЗ / 420-ФЗ): Согласие на обработку персональных данных НЕ включается в текст настоящего договора и оформляется отдельным самостоятельным документом А4 («Согласие на обработку данных»).
 
 [ДОКУМЕНТ 2: АНКЕТА ОБЩЕГО СОМАТИЧЕСКОГО ЗДОРОВЬЯ]
@@ -666,7 +743,7 @@ export function generateIntakePackageTemplate(ctx: DocumentLegalContext): string
 Сопутствующие хронические заболевания: отрицает.
 Артериальное давление в норме. Противопоказаний к приёму не установлено.
 
-Подпись пациента: _________________ / ${ctx.patient.fullName} /          Подпись врача: _________________ / ${ctx.doctor.fullName} /`;
+${signLeft}          Подпись врача: _________________ / ${doctorName} /`;
 }
 
 export function generateStandalonePdnConsentTemplate(

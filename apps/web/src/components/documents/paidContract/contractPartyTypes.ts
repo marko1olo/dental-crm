@@ -69,6 +69,7 @@ export interface PaidContractRepresentativeRequisites {
 	passportIssuedBy: string;
 	passportIssuedDate: string;
 	passportDepartmentCode: string;
+	registrationAddress?: string | undefined;
 	basisDocument: string;
 	phone: string;
 }

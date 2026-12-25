@@ -7,7 +7,12 @@
 
 import { useMemo } from "react";
 import type { Patient } from "@dental/shared";
-import { DEFAULT_CLINIC_TIMEZONE, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	calculateTaxDeductionSummary,
+	kopecksToRubles,
+	rublesToKopecks,
+} from "@dental/shared";
 import { parseStrictRublesToKopecks } from "../../../utils/strictNumberParsing";
 import { formatInClinicTz, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { getCurrentClinicTaxYear } from "../ndflXml/fnsNdflXmlPresets";
@@ -175,6 +180,31 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 	};
 
 	const patient: PatientRequisites = useMemo(() => {
+		const readRepFields = (source: object) => {
+			const adminProfile = asPlainObject(Reflect.get(source, "administrativeProfile"));
+			const legalRepresentativeName =
+				readStrField(source, "legalRepresentativeFullName") ||
+				readStrField(source, "legalRepresentativeName") ||
+				readStrField(adminProfile, "legalRepresentativeFullName");
+			const legalRepresentativeRelation =
+				readStrField(source, "legalRepresentativeRelationship") ||
+				readStrField(source, "legalRepresentativeRelation") ||
+				readStrField(adminProfile, "legalRepresentativeRelationship");
+			const legalRepresentativeDocument =
+				readStrField(source, "legalRepresentativeIdentityDocument") ||
+				readStrField(source, "legalRepresentativeDocument") ||
+				readStrField(adminProfile, "legalRepresentativeIdentityDocument");
+			const legalRepresentativePhone =
+				readStrField(source, "legalRepresentativePhone") ||
+				readStrField(adminProfile, "legalRepresentativePhone");
+			return {
+				...(legalRepresentativeName ? { legalRepresentativeName } : {}),
+				...(legalRepresentativeRelation ? { legalRepresentativeRelation } : {}),
+				...(legalRepresentativeDocument ? { legalRepresentativeDocument } : {}),
+				...(legalRepresentativePhone ? { legalRepresentativePhone } : {}),
+			};
+		};
+		const directRepFields = readRepFields(asPlainObject(directPatient));
 		if (patientContext) {
 			const ctxPassport = taxpayer?.passport || (typeof patientContext.passport === "string" ? patientContext.passport : "") || "";
 			return {
@@ -184,6 +214,7 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 				address: patientContext.address || "",
 				phone: patientContext.phone || "",
 				...(patientContext.inn || directPatientInn || taxpayer?.inn ? { inn: taxpayer?.inn || patientContext.inn || directPatientInn } : {}),
+				...directRepFields,
 			};
 		}
 		if (directPatient) {
@@ -198,6 +229,7 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 				address: dpAddress,
 				phone: readStrField(dp, "phone") || "",
 				...(dpInn ? { inn: dpInn } : {}),
+				...directRepFields,
 			};
 		}
 		if (directPatientName || directPatientBirthDate || directPatientInn || taxpayer?.passport) {
@@ -346,23 +378,37 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 		return [];
 	}, [backendTaxReceipts, payments]);
 
-	const taxTotalAmountKopecks = useMemo(() => {
-		return taxReceiptItems.reduce((acc, p) => acc + (p.amountKopecks || 0), 0);
-	}, [taxReceiptItems]);
-
-	const { taxCode01Kopecks, taxCode02Kopecks } = useMemo(() => {
-		let c1 = 0;
-		let c2 = 0;
+	const { taxCode01Kopecks, taxCode02Kopecks, taxTotalAmountKopecks } = useMemo(() => {
+		const summary = calculateTaxDeductionSummary(taxReceiptItems, resolvedClinicTz);
+		const yearSummary = summary.yearsSummary.find((y) => y.taxYear === taxYear);
+		if (yearSummary) {
+			return {
+				taxCode01Kopecks: yearSummary.code01Kopecks,
+				taxCode02Kopecks: yearSummary.code02Kopecks,
+				taxTotalAmountKopecks: yearSummary.totalKopecks,
+			};
+		}
+		// Fallback if receipts had non-matching/empty dates
+		let c1Bi = 0n;
+		let c2Bi = 0n;
 		for (const p of taxReceiptItems) {
-			const amt = p.amountKopecks || rublesToKopecks(p.amountRub);
+			const rawKop = p.amountKopecks ?? rublesToKopecks(p.amountRub);
+			const signedBi =
+				p.isRefund && rawKop > 0 ? -BigInt(Math.round(rawKop)) : BigInt(Math.round(rawKop));
 			if (p.taxCode === "2") {
-				c2 += amt;
+				c2Bi += signedBi;
 			} else {
-				c1 += amt;
+				c1Bi += signedBi;
 			}
 		}
-		return { taxCode01Kopecks: c1, taxCode02Kopecks: c2 };
-	}, [taxReceiptItems]);
+		const netC1 = c1Bi > 0n ? Number(c1Bi) : 0;
+		const netC2 = c2Bi > 0n ? Number(c2Bi) : 0;
+		return {
+			taxCode01Kopecks: netC1,
+			taxCode02Kopecks: netC2,
+			taxTotalAmountKopecks: netC1 + netC2,
+		};
+	}, [taxReceiptItems, resolvedClinicTz, taxYear]);
 
 	const clinicalTexts = useMemo(() => ({
 		diagnosis: diagnosisRu !== undefined ? diagnosisRu : (isDemo ? "К02.1 Кариес дентина зуба 4.6. Интактный зубной ряд." : ""),
@@ -380,6 +426,7 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 			: (effectivePatientId ? `Д-${currentYear}/${effectivePatientId.slice(0, 6)}` : `БЛ-${currentYear}/001`),
 		documentDate: currentDate,
 		taxYear,
+		clinicTimezone: resolvedClinicTz,
 		services: effectiveServices,
 		totalAmountKopecks,
 		diagnosisRu: clinicalTexts.diagnosis,
@@ -389,7 +436,7 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 	}), [clinicRequisites, patient, effectiveDoctorName, isDemo, effectivePatientId, currentDate, taxYear, effectiveServices, totalAmountKopecks, clinicalTexts, activeConsentSubKind]);
 
 	const hasNoConfirmedPayments = activePackage === "tax_certificate"
-		? taxReceiptItems.length === 0
+		? taxReceiptItems.length === 0 || taxTotalAmountKopecks <= 0
 		: (Array.isArray(payments) && payments.length === 0) && (!effectiveServices || effectiveServices.length === 0);
 
 	const renderedDocumentText = useMemo(() => {
@@ -404,10 +451,13 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 				return `${blankNotice}${generateInformedConsentTemplate(legalContext, activeConsentSubKind)}`;
 			case "tax_certificate": {
 				const effectivePassport = taxpayer?.passport || directPayerPassport || patient.passport || "";
-				if (taxReceiptItems.length === 0) {
+				if (taxReceiptItems.length === 0 || taxTotalAmountKopecks <= 0) {
 					const passportLine = effectivePassport ? `\nДокумент, удостоверяющий личность (паспорт): ${effectivePassport}` : "";
 					const patientLine = patient.fullName ? `Пациент: ${patient.fullName}, ${patient.birthDate || "дата рождения не указана"}${passportLine}\n\n` : "";
-					return `Справка об оплате медицинских услуг для налогового органа (вычет 13% НДФЛ)\n\n${patientLine}Нет подтвержденных фискальных оплат за ${taxYear} год.\n\nЗа выбранный налоговый период по данному пациенту не зарегистрировано подтверждённых кассовых оплат.\nДля формирования официальной справки необходимы зарегистрированные чеки ККТ.\n\n[Доступна печать чистого бланка справки со штампом клиники для ручного заполнения]`;
+					const zeroReason = taxReceiptItems.length > 0
+						? `Все оплаты за ${taxYear} год полностью возвращены (итого к вычету: 0 ₽).`
+						: `Нет подтвержденных фискальных оплат за ${taxYear} год.`;
+					return `Справка об оплате медицинских услуг для налогового органа (вычет 13% НДФЛ)\n\n${patientLine}${zeroReason}\n\nЗа выбранный налоговый период по данному пациенту отсутствуют облагаемые оплаченные суммы для налогового вычета.\nДля формирования официальной справки необходимы оплаченные чеки ККТ (за вычетом возвратов).\n\n[Доступна печать чистого бланка справки со штампом клиники для ручного заполнения]`;
 				}
 				const baseText = generateTaxCertificateTemplate({
 					...legalContext,

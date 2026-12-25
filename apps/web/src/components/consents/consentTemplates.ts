@@ -7,6 +7,15 @@
  */
 
 import {
+	escapeHtml,
+	resolveMinorLegalCapacity,
+} from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
+import {
 	CANONICAL_CONSENT_CATALOG,
 	generateConsentPrintHtml,
 	getConsentDocumentById,
@@ -74,6 +83,7 @@ export interface ConsentSubstitutionContext {
 	diagnosisIcd?: string;
 	toothNumbers?: string;
 	date?: string;
+	clinicTimezone?: string;
 	patientAgeYears?: number;
 	guardianName?: string;
 	guardianRelation?: string;
@@ -733,13 +743,21 @@ export function getMissingRequiredPlaceholders(
 export function substitutePlaceholders(text: string, context: ConsentSubstitutionContext = {}): string {
 	if (!text) return "";
 	let result = text;
+	const resolvedTz = resolveClinicTimeZone(context.clinicTimezone ?? DEFAULT_CLINIC_TIMEZONE);
+	const resolvedAge =
+		context.patientAgeYears !== undefined
+			? context.patientAgeYears
+			: resolveMinorLegalCapacity(context.birthDate, resolvedTz, context.date || new Date()).ageYears;
+	const requiresRepForConsent = resolvedAge !== null && resolvedAge < 15;
 
-	// Подстановка данных несовершеннолетнего и законного представителя
-	if (context.guardianName && context.patientAgeYears !== undefined && context.patientAgeYears < 15) {
-		const repPhrase = `Я, ${context.guardianName}, являясь законным представителем несовершеннолетнего ${context.patientName || ""},`;
+	// Подстановка данных несовершеннолетнего (<15 лет по ст. 20 323-ФЗ) и законного представителя
+	if (requiresRepForConsent) {
+		const repLabel = context.guardianName?.trim() || "________________________________________";
+		const repPhrase = `Я, ${repLabel}, являясь законным представителем несовершеннолетнего ${context.patientName || "________________________________________"},`;
 		result = result.replace(/Я,\s*\{\{PATIENT_NAME\}\},/g, repPhrase);
 	}
 
+	const fallbackDate = formatInClinicTz(new Date(), resolvedTz, "DD.MM.YYYY");
 	result = result.replace(/\{\{PATIENT_NAME\}\}/g, String(context.patientName || "—"));
 	result = result.replace(/\{\{BIRTH_DATE\}\}/g, String(context.birthDate || "—"));
 	result = result.replace(/\{\{PASSPORT\}\}/g, String(context.passport || "—"));
@@ -748,7 +766,7 @@ export function substitutePlaceholders(text: string, context: ConsentSubstitutio
 	result = result.replace(/\{\{CLINIC_LEGAL_NAME\}\}/g, String(context.clinicLegalName || context.clinicName || "—"));
 	result = result.replace(/\{\{DIAGNOSIS_ICD\}\}/g, String(context.diagnosisIcd || "—"));
 	result = result.replace(/\{\{TOOTH_NUMBERS\}\}/g, String(context.toothNumbers || "—"));
-	result = result.replace(/\{\{DATE\}\}/g, String(context.date || new Date().toLocaleDateString("ru-RU")));
+	result = result.replace(/\{\{DATE\}\}/g, String(context.date || fallbackDate));
 
 	return result;
 }
@@ -757,11 +775,19 @@ export function renderConsentTemplate(
 	template: ConsentTemplate,
 	context: ConsentSubstitutionContext = {},
 ): RenderedConsentTemplate {
+	const resolvedTz = resolveClinicTimeZone(context.clinicTimezone ?? DEFAULT_CLINIC_TIMEZONE);
+	const resolvedAge =
+		context.patientAgeYears !== undefined
+			? context.patientAgeYears
+			: resolveMinorLegalCapacity(context.birthDate, resolvedTz, context.date || new Date()).ageYears;
+	const requiresRepForConsent = resolvedAge !== null && resolvedAge < 15;
+	const repLabel = context.guardianName?.trim() || "________________________________________";
+
 	const renderedSections = template.sections.map((section, idx) => {
 		let content = substitutePlaceholders(section.content, context);
-		if (idx === 0 && context.guardianName && context.patientAgeYears !== undefined && context.patientAgeYears < 15) {
-			if (!content.includes(context.guardianName)) {
-				content = `Я, ${context.guardianName}, являясь законным представителем (мать/отец/опекун) несовершеннолетнего ${context.patientName || ""}, даю информированное согласие. ` + content;
+		if (idx === 0 && requiresRepForConsent) {
+			if (!content.includes(repLabel) && !content.includes("законным представителем")) {
+				content = `Я, ${repLabel}, являясь законным представителем (мать/отец/опекун) несовершеннолетнего ${context.patientName || "________________________________________"}, даю информированное согласие. ` + content;
 			}
 		}
 		return {
@@ -830,31 +856,37 @@ export interface GenerateMinorConsentPrintParams {
 	risks?: string | undefined;
 	alternatives?: string | undefined;
 	date?: string | undefined;
+	clinicTimezone?: string | undefined;
 	isBlank?: boolean | undefined;
 }
 
 export function generateMinorConsentPrintHtml(params?: GenerateMinorConsentPrintParams): string {
-	const clinicName = params?.clinicName || "ООО «Стоматологическая клиника ДЕНТЕ»";
+	const resolvedTz = resolveClinicTimeZone(params?.clinicTimezone ?? DEFAULT_CLINIC_TIMEZONE);
 	const blankLine = "______________________________";
-	const repName = params?.representativeName || blankLine;
-	const repRel = params?.representativeRelation ? ` (${params.representativeRelation})` : "";
-	const repDoc = params?.representativeDocument || (params?.isBlank ? `паспорт / иной документ: ${blankLine}` : blankLine);
-	const repPhone = params?.representativePhone || blankLine;
-	const repBasis = params?.representativeBasis || blankLine;
-	const accompanyingHtml = params?.accompanyingPerson
-		? `<br><strong>Сопровождающее лицо (по доверенности ст. 185 ГК РФ):</strong> ${params.accompanyingPerson}`
+	const clinicName = escapeHtml(params?.clinicName?.trim()) || "«________________________________________»";
+	const repName = escapeHtml(params?.representativeName?.trim()) || blankLine;
+	const repRel = params?.representativeRelation?.trim() ? ` (${escapeHtml(params.representativeRelation.trim())})` : "";
+	const repDoc = escapeHtml(params?.representativeDocument?.trim()) || (params?.isBlank ? `паспорт / иной документ: ${blankLine}` : blankLine);
+	const repPhone = escapeHtml(params?.representativePhone?.trim()) || blankLine;
+	const repBasis = escapeHtml(params?.representativeBasis?.trim()) || blankLine;
+	const accompanyingHtml = params?.accompanyingPerson?.trim()
+		? `<br><strong>Сопровождающее лицо (по доверенности ст. 185 ГК РФ):</strong> ${escapeHtml(params.accompanyingPerson.trim())}`
 		: "";
-	const childName = params?.childName || blankLine;
-	const childBirth = params?.childBirthDate ? ` (${params.childBirthDate} г.р.)` : "";
-	const childDoc = params?.childDocument || (params?.isBlank ? `свидетельство о рождении / паспорт: ${blankLine}` : blankLine);
-	const docName = params?.doctorName || "Детский врач-стоматолог";
-	const dateStr = params?.date || new Date().toLocaleDateString("ru-RU");
+	const childName = escapeHtml(params?.childName?.trim()) || blankLine;
+	const childBirth = params?.childBirthDate?.trim() ? ` (${escapeHtml(params.childBirthDate.trim())} г.р.)` : "";
+	const childDoc = escapeHtml(params?.childDocument?.trim()) || (params?.isBlank ? `свидетельство о рождении / паспорт: ${blankLine}` : blankLine);
+	const docName = escapeHtml(params?.doctorName?.trim()) || blankLine;
+	const dateStr =
+		escapeHtml(params?.date?.trim()) ||
+		formatInClinicTz(new Date(), resolvedTz, "DD.MM.YYYY");
 
 	return `<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><title>ИДС на лечение несовершеннолетнего</title>
-<style>@page { size: A4 portrait; margin: 12mm 10mm 12mm 20mm; } body { font-family: sans-serif; font-size: 10pt; line-height: 1.4; color: #0f172a; margin: 12mm 10mm 12mm 20mm; }
-.header { border-bottom: 2px solid #0d9488; padding-bottom: 8px; margin-bottom: 12px; } h1 { font-size: 13pt; font-weight: 700; margin: 6px 0 2px; }
-.meta { background: #fdf2f8; border: 1px solid #fbcfe8; padding: 8px; border-radius: 6px; margin: 10px 0; } .sig { margin-top: 20px; display: flex; justify-content: space-between; }</style></head>
-<body><div class="header"><div>${clinicName}</div><h1>ИНФОРМИРОВАННОЕ ДОБРОВОЛЬНОЕ СОГЛАСИЕ</h1><div>(на медицинское вмешательство несовершеннолетнему гражданину)</div></div>
+<style>@page { size: A4 portrait; margin: 12mm 10mm 12mm 20mm; } * { box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 10pt; line-height: 1.4; color: #0f172a; background: #ffffff; margin: 0; padding: 0; }
+.header { border-bottom: 1.5pt solid #0f172a; padding-bottom: 8px; margin-bottom: 12px; } h1 { font-size: 13pt; font-weight: 700; margin: 6px 0 2px; break-after: avoid; page-break-after: avoid; }
+.meta { background: #f8fafc; border: 1px solid #cbd5e1; padding: 8px 10px; border-radius: 4px; margin: 10px 0; break-inside: avoid; page-break-inside: avoid; }
+.sig { margin-top: 20px; display: flex; justify-content: space-between; gap: 16px; break-inside: avoid; page-break-inside: avoid; }</style></head>
+<body><div class="header"><div>${clinicName}</div><h1>ИНФОРМИРОВАННОЕ ДОБРОВОЛЬНОЕ СОГЛАСИЕ</h1><div>(на медицинское вмешательство несовершеннолетнему гражданину, ст. 20 323-ФЗ)</div></div>
 <div class="meta"><strong>Законный представитель:</strong> ${repName}${repRel}<br><strong>Документ представителя:</strong> ${repDoc} • Тел.: ${repPhone}<br><strong>Основание полномочий:</strong> ${repBasis}${accompanyingHtml}<br><strong>Ребенок:</strong> ${childName}${childBirth}<br><strong>Документ ребенка:</strong> ${childDoc}<br><strong>Врач:</strong> ${docName} • Дата: ${dateStr}</div>
 <p>Я, являясь законным представителем несовершеннолетнего, даю согласие на стоматологическое лечение в соответствии с законодательством РФ.</p>
 <div class="sig"><div>Подпись представителя: ________________ / ${repName} /</div><div>Подпись врача: ________________ / ${docName} /</div></div>
@@ -867,14 +899,16 @@ export function generateSingleConsentTemplatePrintHtml(
 ): string {
 	const doc = getConsentDocumentById(templateKey);
 	const ctx = options?.context;
+	const resolvedTz = resolveClinicTimeZone(ctx?.clinicTimezone ?? DEFAULT_CLINIC_TIMEZONE);
 	return generateConsentPrintHtml(doc, {
 		patientName: ctx?.patientName || "________________________________________________",
 		birthDate: ctx?.birthDate || "____.____.________",
 		passport: ctx?.passport || "серия ______ № ________ выдан ________________________",
 		phone: ctx?.phone,
-		clinicName: ctx?.clinicLegalName || ctx?.clinicName || "Стоматологическая клиника «DENTE»",
-		doctorName: ctx?.doctorName || "Лечащий врач-стоматолог",
-		date: ctx?.date || new Date().toLocaleDateString("ru-RU"),
+		clinicName: ctx?.clinicLegalName || ctx?.clinicName || "«________________________________________»",
+		doctorName: ctx?.doctorName || "________________________",
+		date: ctx?.date || formatInClinicTz(new Date(), resolvedTz, "DD.MM.YYYY"),
+		clinicTimezone: resolvedTz,
 		guardianName: ctx?.guardianName,
 		guardianPassport: ctx?.guardianDocument,
 		guardianRelation: ctx?.guardianRelation,

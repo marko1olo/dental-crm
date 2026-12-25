@@ -22,6 +22,7 @@ import { and, eq, inArray, or } from "drizzle-orm";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { familyGroups, patientRelationships, patients, payments } from "../../db/schema.js";
+import { clinicTimeZone } from "../reports/managerReports/timezone.js";
 import {
 	buildFnsKnd1151156Xml,
 	type FnsClinicInfo,
@@ -159,6 +160,7 @@ export async function generateFnsTaxCertificatesForFamilyLogic(params: {
 				),
 			);
 
+		const resolvedTz = await clinicTimeZone(organizationId, tx);
 		return {
 			family: familyRow,
 			payerPatient: payerRow,
@@ -166,6 +168,7 @@ export async function generateFnsTaxCertificatesForFamilyLogic(params: {
 			allPayments: paymentRows,
 			relationships: relationshipRows,
 			payerId: resolvedPayerId,
+			clinicTz: resolvedTz,
 		};
 	};
 	const {
@@ -175,6 +178,7 @@ export async function generateFnsTaxCertificatesForFamilyLogic(params: {
 		allPayments,
 		relationships,
 		payerId,
+		clinicTz,
 	} = txClient
 		? await loadFamilyData(txClient)
 		: await withTenantReadCtx(organizationId, loadFamilyData);
@@ -191,8 +195,20 @@ export async function generateFnsTaxCertificatesForFamilyLogic(params: {
 		// Исключаем транзакции пополнения/возврата авансового баланса семейного счета,
 		// чтобы исключить двойной учет (ст. 219 НК РФ: вычет строго за фактически оказанные медуслуги)
 		if (p.documentId === familyGroupId && p.method !== "family_wallet") return false;
+		// Ст. 219 НК РФ: исключаем ДМС (страховые), подарочные сертификаты и бонусные списания
+		const noteLower = (p.note ?? "").toLowerCase();
+		if (
+			p.method === "insurance" ||
+			p.method === "certificate" ||
+			noteLower.includes("дмс") ||
+			noteLower.includes("страхов") ||
+			noteLower.includes("бонус") ||
+			noteLower.includes("подарочн")
+		) {
+			return false;
+		}
 		const dateStr = p.paidAt ? p.paidAt.toISOString() : p.createdAt ? p.createdAt.toISOString() : "";
-		return extractTaxYearFromDate(dateStr) === targetYear;
+		return extractTaxYearFromDate(dateStr, clinicTz) === targetYear;
 	});
 
 	// Format Payer Info for FNS
@@ -288,7 +304,7 @@ export async function generateFnsTaxCertificatesForFamilyLogic(params: {
 			});
 		}
 
-		const normalizedItems = normalizePaymentsForTaxCertificate(mappedItems, targetYear);
+		const normalizedItems = normalizePaymentsForTaxCertificate(mappedItems, targetYear, clinicTz);
 		if (normalizedItems.length === 0) continue;
 
 		let code1KopecksBi = 0n;

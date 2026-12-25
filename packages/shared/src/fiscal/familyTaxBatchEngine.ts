@@ -39,6 +39,7 @@ export interface FamilyMemberPayerConfig {
 export interface GenerateFamilyTaxDeductionBatchOptions {
 	readonly clinic: TaxDeductionClinicParams;
 	readonly taxYear: number;
+	readonly clinicTimezone?: string | undefined;
 	readonly taxOfficeCode?: string | undefined;
 	readonly patient: TaxDeductionPersonParams;
 	readonly familyMembers?: readonly FamilyMemberPayerConfig[] | undefined;
@@ -96,7 +97,7 @@ export function generateFamilyTaxDeductionBatch(
 	const issueDateIso = options.issueDateIso || new Date().toISOString();
 	const taxOfficeCode = options.taxOfficeCode || "7701";
 	const yearPayments = options.payments.filter((p) => {
-		const year = extractTaxYearFromDate(p.dateIso);
+		const year = extractTaxYearFromDate(p.dateIso, options.clinicTimezone);
 		return year === options.taxYear;
 	});
 
@@ -146,11 +147,16 @@ export function generateFamilyTaxDeductionBatch(
 					};
 
 		const certNum = String(certCounter++);
-		const normalizedPayments = normalizePaymentsForTaxCertificate(relPayments, options.taxYear);
+		const normalizedPayments = normalizePaymentsForTaxCertificate(
+			relPayments,
+			options.taxYear,
+			options.clinicTimezone,
+		);
 		const certParams: TaxDeductionCertificateParams = {
 			certificateNumber: certNum,
 			issueDateIso,
 			taxYear: options.taxYear,
+			...(options.clinicTimezone ? { clinicTimezone: options.clinicTimezone } : {}),
 			taxOfficeCode,
 			clinic: options.clinic,
 			payer: {
@@ -164,7 +170,7 @@ export function generateFamilyTaxDeductionBatch(
 
 		certificates.push(certParams);
 
-		const summary = calculateTaxDeductionSummary(normalizedPayments);
+		const summary = calculateTaxDeductionSummary(normalizedPayments, options.clinicTimezone);
 		const targetYearSummary = summary.yearsSummary.find((y) => y.taxYear === options.taxYear) || {
 			code01Kopecks: 0,
 			code01Rub: 0,

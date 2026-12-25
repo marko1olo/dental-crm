@@ -760,7 +760,7 @@ export function printHtmlViaDenteEngine(
 			}
 		};
 
-		if (frameWindow) {
+		if (frameWindow && typeof frameWindow.addEventListener === "function") {
 			frameWindow.addEventListener(
 				"afterprint",
 				() => {

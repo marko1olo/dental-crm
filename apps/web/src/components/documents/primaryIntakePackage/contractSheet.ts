@@ -5,7 +5,7 @@ export function renderContractSheet(ctx: IntakeRequisitesContext): string {
 	const {
 		clinicName, clinicInn, clinicOgrn, clinicLicense, clinicAddress, clinicPhone,
 		clinicWebsite, clinicCity, todayFormatted, patientCardNumber, clinicDirectorTitle,
-		clinicDirector, hasRep, repFullName, repRelation, repBasis, repPassport, repPhone,
+		clinicDirector, hasRepForContract: hasRep, repFullName, repRelation, repBasis, repPassport, repPhone,
 		ptName, ptBirthDate, ptPassport, ptSnils, ptAddress, ptPhone, clinicDirectorDecoding, ptSignatureDecoding,
 	} = ctx;
 

@@ -577,6 +577,8 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 						patientId={effectivePatientId}
 						savedPreferredLocale={savedPatientLocale}
 						onLocaleChange={handleStudioLocaleChange}
+						activePackage={activePackage}
+						clinicTimezone={clinicTimezone}
 					/>
 				</div>
 

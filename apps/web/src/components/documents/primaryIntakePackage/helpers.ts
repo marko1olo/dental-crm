@@ -1,15 +1,18 @@
+import { resolveMinorLegalCapacity } from "@dental/shared";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	getClinicTodayYmd,
+	resolveClinicTimeZone,
 } from "@dental/shared/time/clinicTime";
 import { isDemoShowcaseMode } from "../../../utils/demoModeEngine";
 import { escapeHtml, formatDateRu } from "../documentPrintFormatters";
 import type { PrimaryIntakePackagePrintOptions, IntakeRequisitesContext } from "./types";
 
 export function buildIntakeRequisitesContext(options: PrimaryIntakePackagePrintOptions): IntakeRequisitesContext {
-	const { patient, representative, clinic, doctorFullName } = options;
+	const { patient, representative, clinic, doctorFullName, clinicTimezone, referenceDate } = options;
 	const isDemo = isDemoShowcaseMode();
-	const todayYmd = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
+	const effectiveTz = resolveClinicTimeZone(clinicTimezone ?? DEFAULT_CLINIC_TIMEZONE);
+	const todayYmd = getClinicTodayYmd(effectiveTz);
 	const todayFormatted = formatDateRu(todayYmd);
 
 	const clinicName = escapeHtml(clinic?.legalName || clinic?.fullName || clinic?.clinicName) || (isDemo ? "ООО «Стоматологическая клиника ДЕНТЕ»" : "«________________________________________»");
@@ -26,8 +29,16 @@ export function buildIntakeRequisitesContext(options: PrimaryIntakePackagePrintO
 	const clinicDirectorDecoding = clinicDirector ? ` / ${clinicDirector} /` : "";
 	const clinicDirectorTitle = escapeHtml(clinic?.directorTitle) || "Уполномоченное лицо";
 
-	const hasRep = Boolean(representative?.fullName);
-	const repFullName = escapeHtml(representative?.fullName) || "";
+	const capacity = resolveMinorLegalCapacity(
+		patient?.birthDate,
+		effectiveTz,
+		referenceDate ?? todayYmd,
+	);
+	const hasExplicitRep = Boolean(representative?.fullName?.trim());
+	const hasRepForContract = hasExplicitRep || capacity.requiresRepresentativeForContract;
+	const hasRepForConsent = hasExplicitRep || capacity.requiresRepresentativeForConsent;
+	const hasRep = hasRepForContract;
+	const repFullName = escapeHtml(representative?.fullName?.trim()) || "________________________________________";
 	const repRelation = escapeHtml(representative?.relationship) || "Законный представитель";
 	const repBasis = escapeHtml(representative?.basisDocument) || "свидетельство о рождении / акт опеки ____________________";
 	const repPhone = escapeHtml(representative?.phone) || "____________________";
@@ -66,7 +77,7 @@ export function buildIntakeRequisitesContext(options: PrimaryIntakePackagePrintO
 	return {
 		todayFormatted, clinicName, clinicAddress, clinicCity, clinicWebsite, clinicInn, clinicKpp, clinicOgrn,
 		clinicLicense, clinicPhone, clinicDirector, clinicDirectorDecoding, clinicDirectorTitle,
-		hasRep, repFullName, repRelation, repBasis, repPhone, repPassport,
+		hasRep, hasRepForContract, hasRepForConsent, repFullName, repRelation, repBasis, repPhone, repPassport,
 		ptName, ptSignatureDecoding, ptBirthDate, ptPhone, ptAddress, ptSnils, ptPassport,
 		docDoctorName: escapeHtml(doctorFullName) || "________________________",
 		patientCardNumber: escapeHtml(patient?.cardNumber) || "____",

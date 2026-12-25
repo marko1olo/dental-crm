@@ -2,7 +2,7 @@ import type { IntakeRequisitesContext } from "./types";
 
 export function renderConsentSheet(ctx: IntakeRequisitesContext): string {
 	const {
-		clinicName, clinicLicense, hasRep, repFullName, repRelation, repBasis, repPassport,
+		clinicName, clinicLicense, hasRepForConsent: hasRep, repFullName, repRelation, repBasis, repPassport,
 		repPhone, ptName, ptBirthDate, ptAddress, ptSnils, ptPassport, ptPhone, todayFormatted,
 		ptSignatureDecoding, docDoctorName,
 	} = ctx;

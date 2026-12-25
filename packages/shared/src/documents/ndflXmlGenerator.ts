@@ -130,14 +130,18 @@ export function mapCertificateParamsToFnsTaxPayload(
 	const payerFio = parseFioParts(params.payer.fullName);
 	const patientFio = isSamePerson ? payerFio : parseFioParts(params.patient.fullName);
 
-	const summary = calculateTaxDeductionSummary(params.payments);
+	const summary = calculateTaxDeductionSummary(params.payments, params.clinicTimezone);
 	const targetYear = summary.yearsSummary.find((y) => y.taxYear === params.taxYear) || {
 		code01Kopecks: 0,
 		code02Kopecks: 0,
 		totalKopecks: 0,
 	};
 
-	const yearPayments = normalizePaymentsForTaxCertificate(params.payments, params.taxYear);
+	const yearPayments = normalizePaymentsForTaxCertificate(
+		params.payments,
+		params.taxYear,
+		params.clinicTimezone,
+	);
 	const docDate = params.issueDateIso.slice(0, 10);
 	const isIp = params.clinic.isSoleProprietor ?? (params.clinic.inn.replace(/\D/g, "").length === 12);
 

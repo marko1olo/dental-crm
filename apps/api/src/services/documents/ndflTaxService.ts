@@ -42,7 +42,11 @@ import {
 	validateRussianOgrn,
 	validateRussianSnils,
 } from "@dental/shared";
-import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicDayBoundsUtc,
+	getClinicWallClockParts,
+} from "@dental/shared/time/clinicTime";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getPaymentsByPatientIdInDb } from "../../db/billingQuery.js";
@@ -232,34 +236,47 @@ export class NdflTaxService {
 		const targetYear = options.taxYear || currentYear;
 
 		let start: Date;
-		let end: Date;
+		let endExclusive: Date;
+		const pureDateRegex = /^\d{4}-\d{2}-\d{2}$/;
 
 		if (options.startDate !== undefined || options.endDate !== undefined) {
-			start = options.startDate
-				? new Date(options.startDate)
-				: new Date(Date.UTC(targetYear, 0, 1, 0, 0, 0, 0));
-			end = options.endDate
-				? new Date(options.endDate)
-				: new Date(Date.UTC(targetYear, 11, 31, 23, 59, 59, 999));
+			if (options.startDate && pureDateRegex.test(options.startDate.trim())) {
+				start = getClinicDayBoundsUtc(options.startDate.trim(), resolvedClinicTimeZone).startUtc;
+			} else {
+				start = options.startDate
+					? new Date(options.startDate)
+					: getClinicDayBoundsUtc(`${targetYear}-01-01`, resolvedClinicTimeZone).startUtc;
+			}
+			if (options.endDate && pureDateRegex.test(options.endDate.trim())) {
+				endExclusive = getClinicDayBoundsUtc(options.endDate.trim(), resolvedClinicTimeZone).endUtc;
+			} else if (options.endDate) {
+				const parsedEnd = new Date(options.endDate);
+				if (
+					!Number.isNaN(parsedEnd.getTime()) &&
+					parsedEnd.getUTCHours() === 0 &&
+					parsedEnd.getUTCMinutes() === 0 &&
+					parsedEnd.getUTCSeconds() === 0 &&
+					parsedEnd.getUTCMilliseconds() === 0
+				) {
+					endExclusive = new Date(parsedEnd.getTime() + 86_400_000);
+				} else {
+					endExclusive = new Date(parsedEnd.getTime() + 1);
+				}
+			} else {
+				endExclusive = getClinicDayBoundsUtc(`${targetYear}-12-31`, resolvedClinicTimeZone).endUtc;
+			}
 			if (
 				Number.isNaN(start.getTime()) ||
-				Number.isNaN(end.getTime()) ||
-				start.getTime() > end.getTime()
+				Number.isNaN(endExclusive.getTime()) ||
+				start.getTime() >= endExclusive.getTime()
 			) {
 				throw new NdflInvalidDateRangeError();
 			}
-			if (
-				options.endDate &&
-				end.getUTCHours() === 0 &&
-				end.getUTCMinutes() === 0 &&
-				end.getUTCSeconds() === 0
-			) {
-				end = new Date(end.getTime() + 86_399_999);
-			}
 		} else {
-			start = new Date(Date.UTC(targetYear, 0, 1, 0, 0, 0, 0));
-			end = new Date(Date.UTC(targetYear, 11, 31, 23, 59, 59, 999));
+			start = getClinicDayBoundsUtc(`${targetYear}-01-01`, resolvedClinicTimeZone).startUtc;
+			endExclusive = getClinicDayBoundsUtc(`${targetYear}-12-31`, resolvedClinicTimeZone).endUtc;
 		}
+		const end = new Date(endExclusive.getTime() - 1);
 
 		// 1. Проверка задолженности и анонимности (ст. 219 НК РФ, Приказ ФНС от 08.11.2023 № ЕА-7-11/824@)
 		const patientBalanceKop = Reflect.get(patient, "balanceKopecks");
@@ -327,8 +344,48 @@ export class NdflTaxService {
 			const date = p.paidAt || p.createdAt;
 			if (!date) return false;
 			const paidTime = new Date(date).getTime();
-			return paidTime >= start.getTime() && paidTime <= end.getTime();
+			return paidTime >= start.getTime() && paidTime < endExclusive.getTime();
 		});
+
+		const readRawAmountKopBi = (p: (typeof allPayments)[number]): bigint => {
+			const parsed = paymentSplitMetadataSchema.safeParse(p);
+			const meta = parsed.success ? parsed.data : {};
+			if (typeof meta.amountKopecks === "bigint") return meta.amountKopecks;
+			if (typeof meta.amountKopecks === "number") {
+				return kopecksFromStrictNumber(meta.amountKopecks, "paymentSplitMetadata.amountKopecks");
+			}
+			return BigInt(parseKopecks(p.amountRub));
+		};
+		const resolveParentPaymentId = (p: (typeof allPayments)[number]): string | null => {
+			const directParent = Reflect.get(p, "parentPaymentId");
+			if (typeof directParent === "string" && directParent.trim().length > 0) {
+				return directParent.trim();
+			}
+			const noteMatch = /\[ref:([^\]]+)\]/.exec(p.note ?? "");
+			return noteMatch?.[1]?.trim() || null;
+		};
+
+		const paymentById = new Map(allPayments.map((p) => [p.id, p]));
+		const inPeriodRefundedParentIds = new Set<string>();
+		const linkedCashboxRefundKopByParentId = new Map<string, bigint>();
+		for (const p of periodPayments) {
+			const amtBi = readRawAmountKopBi(p);
+			if (amtBi > 0n && p.status === "refunded") {
+				inPeriodRefundedParentIds.add(p.id);
+			}
+		}
+		for (const p of periodPayments) {
+			const amtBi = readRawAmountKopBi(p);
+			if (amtBi < 0n) {
+				const parentId = resolveParentPaymentId(p);
+				if (parentId && !inPeriodRefundedParentIds.has(parentId)) {
+					linkedCashboxRefundKopByParentId.set(
+						parentId,
+						(linkedCashboxRefundKopByParentId.get(parentId) ?? 0n) + -amtBi,
+					);
+				}
+			}
+		}
 
 		const splitLines: Array<{
 			amountKopecks: bigint;
@@ -373,11 +430,33 @@ export class NdflTaxService {
 			// Отрицательные кассовые возвраты (54-ФЗ возврат прихода) уменьшают сумму соответствующего кода вычета
 			if (rawAmountKopBi < 0n) {
 				const absRefundKopBi = -rawAmountKopBi;
+				const parentId = resolveParentPaymentId(pay);
+				const parentPayment = parentId ? paymentById.get(parentId) : undefined;
+				const parentMetaParsed = parentPayment
+					? paymentSplitMetadataSchema.safeParse(parentPayment)
+					: null;
+				const parentMeta = parentMetaParsed?.success ? parentMetaParsed.data : undefined;
 				const deductionCode = resolveServiceCode(
-					pay.taxDeductionCode,
-					serviceName,
-					payMeta.code804n,
+					pay.taxDeductionCode ?? parentPayment?.taxDeductionCode,
+					payMeta.serviceName || parentMeta?.serviceName || serviceName,
+					payMeta.code804n ?? parentMeta?.code804n,
 				);
+				if (parentId && inPeriodRefundedParentIds.has(parentId)) {
+					// Исходный платёж в этом же периоде уже помечен status='refunded' и полностью исключён:
+					// повторное вычитание контр-строки исказило бы сумму остальных оплат пациента.
+					receipts.push({
+						id: pay.id,
+						receiptNumber: pay.fiscalReceiptNumber || pay.id.slice(0, 8),
+						fiscalDocumentNumber: fiscalDocNum,
+						receiptDate,
+						serviceName: serviceName.toLowerCase().startsWith("возврат") ? serviceName : `Возврат средств: ${serviceName}`,
+						deductionCode,
+						amountRub: rublesFromKopecks(rawAmountKop),
+						isExcluded: true,
+						exclusionReason: "Возврат уже учтён: исходный платёж полностью возвращён и исключён из расчёта",
+					});
+					continue;
+				}
 				splitLines.push({
 					amountKopecks: absRefundKopBi,
 					deductionCode,
@@ -412,12 +491,17 @@ export class NdflTaxService {
 				continue;
 			}
 
-			const alreadyRefundedKopBi = BigInt(
+			const docRefundedKopBi = BigInt(
 				alreadyRefundedKopecksForPayment(pay.id, patientDocuments),
 			);
+			const linkedCashboxRefundKopBi = linkedCashboxRefundKopByParentId.get(pay.id) ?? 0n;
+			const extraDocRefundKopBi =
+				docRefundedKopBi > linkedCashboxRefundKopBi
+					? docRefundedKopBi - linkedCashboxRefundKopBi
+					: 0n;
 			const amountKopBi =
-				rawAmountKopBi > alreadyRefundedKopBi
-					? rawAmountKopBi - alreadyRefundedKopBi
+				rawAmountKopBi > extraDocRefundKopBi
+					? rawAmountKopBi - extraDocRefundKopBi
 					: 0n;
 			const amountKop = Number(amountKopBi);
 
@@ -451,6 +535,28 @@ export class NdflTaxService {
 					isExcluded: true,
 					exclusionReason:
 						"Оплата по договору ДМС со стороны страховой компании",
+				});
+				continue;
+			}
+
+			// Ст. 219 НК РФ: оплата подарочным сертификатом или бонусными баллами не является расходом налогоплательщика
+			const noteLower = note.toLowerCase();
+			if (
+				method === "certificate" ||
+				noteLower.includes("бонус") ||
+				noteLower.includes("подарочн")
+			) {
+				receipts.push({
+					id: pay.id,
+					receiptNumber: pay.fiscalReceiptNumber || pay.id.slice(0, 8),
+					fiscalDocumentNumber: fiscalDocNum,
+					receiptDate,
+					serviceName,
+					deductionCode: "1",
+					amountRub: rublesFromKopecks(amountKop),
+					isExcluded: true,
+					exclusionReason:
+						"Оплата подарочным сертификатом или бонусами не подлежит налоговому вычету (ст. 219 НК РФ)",
 				});
 				continue;
 			}
@@ -667,7 +773,10 @@ export class NdflTaxService {
 			});
 		}
 
-		if (receipts.filter((r) => !r.isExcluded).length === 0) {
+		if (
+			receipts.filter((r) => !r.isExcluded).length === 0 ||
+			splitSummary.totalPaidNetKopecks <= 0n
+		) {
 			validationIssues.push({
 				field: "receipts",
 				message:

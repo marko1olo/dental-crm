@@ -274,8 +274,15 @@ export const SelfCheckinSignatureCanvas: React.FC<SelfCheckinSignatureCanvasProp
 			>
 				<canvas
 					ref={canvasRef}
-					className="signature-pad-canvas"
-					style={{ width: "100%", height: "100%", display: "block" }}
+					className="signature-pad-canvas touch-none select-none overscroll-contain"
+					style={{
+						width: "100%",
+						height: "100%",
+						display: "block",
+						touchAction: "none",
+						userSelect: "none",
+						overscrollBehavior: "contain",
+					}}
 					onMouseDown={startDrawing}
 					onMouseMove={draw}
 					onMouseUp={stopDrawing}
@@ -283,6 +290,7 @@ export const SelfCheckinSignatureCanvas: React.FC<SelfCheckinSignatureCanvasProp
 					onTouchStart={startDrawing}
 					onTouchMove={draw}
 					onTouchEnd={stopDrawing}
+					onTouchCancel={stopDrawing}
 					data-testid="touchscreen-signature-canvas"
 				/>
 

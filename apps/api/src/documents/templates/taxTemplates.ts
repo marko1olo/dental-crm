@@ -54,6 +54,7 @@ import {
 	firstTaxPayment,
 	taxPaymentCodeLabel,
 	namePartsForTax,
+	normalizedTaxpayerRelationship,
 	taxPaymentSum,
 	taxCertificateNumber,
 	officialKnd1151156PrintBlock,
@@ -92,13 +93,17 @@ export function taxDeductionCertificate(
 	const payerFullName = payerNameForTax(taxpayerPayment, patient) || patient.fullName;
 	const payerInn = payerInnForTax(taxpayerPayment, patient) || undefined;
 	const payerBirthDate = payerBirthDateForTax(taxpayerPayment, patient) || undefined;
-	const rawRelationship = payerRelationshipForTax(taxpayerPayment);
+	const normalizedRel = normalizedTaxpayerRelationship(
+		taxpayerPayment?.payerRelationship,
+	);
 	const relationship: TaxDeductionRelationship =
-		rawRelationship === "spouse" ||
-		rawRelationship === "child" ||
-		rawRelationship === "parent"
-			? rawRelationship
-			: "patient";
+		normalizedRel === "spouse" ||
+		normalizedRel === "child" ||
+		normalizedRel === "parent"
+			? normalizedRel
+			: normalizedRel === "ward"
+				? "child"
+				: "patient";
 
 	const items: TaxDeductionPaymentItem[] = taxPayments.map((p) => {
 		const isCode2 =
@@ -188,6 +193,7 @@ export function taxDeductionCertificate(
 		certificateNumber: document.title || `СПР-${taxYear}/001`,
 		issueDateIso,
 		taxYear,
+		clinicTimezone: resolvedTz,
 		clinic: {
 			legalName: clinicLegalName,
 			inn: clinicInn,
@@ -248,8 +254,8 @@ export function legacyTaxDeductionCertificate(
     </table>
     <h2>Фискальные основания</h2>
     <table>
-      <tr><th>Дата оплаты</th><th>Документ/чек</th><th>Код услуги</th><th>Сумма</th></tr>
-      ${taxRegistryRows(taxPayments, document)}
+      <thead><tr><th>Дата оплаты</th><th>Документ/чек</th><th>Код услуги</th><th>Сумма</th></tr></thead>
+      <tbody>${taxRegistryRows(taxPayments, document)}</tbody>
     </table>
     <h2>Контроль перед выдачей</h2>
     ${checkList([
@@ -355,8 +361,8 @@ export function taxDeductionApplication(
 			taxPayments.length
 				? `<h2>Заявленные оплаты</h2>
     <table>
-      <tr><th>Дата оплаты</th><th>Документ/чек</th><th>Код услуги</th><th>Сумма</th></tr>
-      ${taxRegistryRows(taxPayments, document)}
+      <thead><tr><th>Дата оплаты</th><th>Документ/чек</th><th>Код услуги</th><th>Сумма</th></tr></thead>
+      <tbody>${taxRegistryRows(taxPayments, document)}</tbody>
     </table>`
 				: payload
 					? `<div class="notice">Фискальные чеки не включены в заявление автоматически. Администратор выберет оплаченные чеки перед выпуском справки или реестра.</div>`
@@ -384,8 +390,8 @@ export function taxDeductionRegistry(
 	return `<h2>Реестр оплат для налоговой справки КНД 1151156</h2>
     <p>Налоговый период: ${escapeHtml(documentTaxYear(document))}. Суммы ниже должны сверяться с кассовыми и фискальными данными именно за этот год.</p>
     <table>
-      <tr><th>Дата оплаты</th><th>Документ/чек</th><th>Код услуги</th><th>Сумма</th></tr>
-      ${taxRegistryRows(taxPayments, document)}
+      <thead><tr><th>Дата оплаты</th><th>Документ/чек</th><th>Код услуги</th><th>Сумма</th></tr></thead>
+      <tbody>${taxRegistryRows(taxPayments, document)}</tbody>
     </table>
     ${checkList([
 			"сверить все оплаты пациента/плательщика за налоговый период",

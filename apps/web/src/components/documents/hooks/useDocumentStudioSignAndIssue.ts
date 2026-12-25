@@ -27,7 +27,12 @@ import type {
 	DocumentPackageKey,
 	PatientRequisites,
 } from "../../consents/consentCatalogData";
-import { generateUuidV7, kopecksToRubles, type TaxDeductionRelationship } from "@dental/shared";
+import {
+	generateUuidV7,
+	kopecksToRubles,
+	normalizePaymentsForTaxCertificate,
+	type TaxDeductionRelationship,
+} from "@dental/shared";
 import { parseStrictRublesToKopecks } from "../../../utils/strictNumberParsing";
 import { getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { useAppStore } from "../../../store/appStore";
@@ -589,11 +594,13 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 		const payerInn = options.taxpayer?.inn || options.directPayerInn || options.patient.inn || undefined;
 		const payerBirthDate = options.taxpayer?.birthDate || options.directPayerBirthDate || options.patient.birthDate || undefined;
 		const payerRelationship = options.taxpayer?.relationship || options.directPayerRelationship || "patient";
+		const clinicTz = options.legalContext.clinicTimezone;
 
 		return {
 			certificateNumber: `СПР-${options.taxYear}/001`,
 			issueDateIso: new Date().toISOString(),
 			taxYear: options.taxYear,
+			...(clinicTz ? { clinicTimezone: clinicTz } : {}),
 			clinic: {
 				legalName: options.clinicRequisites.name,
 				inn: options.clinicRequisites.inn,
@@ -627,6 +634,7 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 		options.clinicRequisites,
 		options.effectiveDoctorName,
 		options.taxReceiptItems,
+		options.legalContext.clinicTimezone,
 	]);
 
 	const downloadTxtMutation = useCallback(() => {
@@ -751,7 +759,12 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 			const payerPassport = options.taxpayer?.passport || options.directPayerPassport || options.patient.passport;
 			const clinicInn = certParams.clinic.inn.replace(/\D/g, "");
 			const clinicOgrn = (certParams.clinic.ogrn || "").replace(/\D/g, "");
-			const receipts = certParams.payments
+			const normalizedCertPayments = normalizePaymentsForTaxCertificate(
+				certParams.payments,
+				certParams.taxYear,
+				certParams.clinicTimezone,
+			);
+			const receipts = normalizedCertPayments
 				.filter((item) => {
 					const kop = typeof item.amountKopecks === "number" ? item.amountKopecks : (parseStrictRublesToKopecks(item.amountRub) ?? 0);
 					return kop > 0;
@@ -770,6 +783,10 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 						amountKopecks: kop,
 					};
 				});
+			if (receipts.length === 0 || options.taxTotalAmountKopecks <= 0) {
+				options.showToast("За выбранный год нет облагаемых оплат после учёта возвратов", "error");
+				return;
+			}
 
 			const payload = {
 				documentNumber: certParams.certificateNumber,

@@ -54,6 +54,19 @@ export {
 
 // --- Package Module Re-exports ---
 export * from "./datetime/index.js";
+export {
+	CIS_CLINIC_TIMEZONES,
+	type CisClinicTimeZone,
+	type ClinicDateFormatPattern,
+	type ClinicDayBoundsUtc,
+	type ClinicWallClockParts,
+	formatDateIsoInTimeZone,
+	formatInClinicTz,
+	getClinicDayBoundsUtc,
+	getClinicWallClockParts,
+	isValidIanaTimeZone,
+	resolveClinicTimeZone,
+} from "./time/clinicTime.js";
 export * from "./demo/index.js";
 export type { Kopecks } from "./money.js";
 export {

@@ -1061,6 +1061,7 @@
 	.gost-digital-stamp,
 	.total-words-box,
 	.executive-requisites,
+	.requisites-grid,
 	.meta,
 	.notice,
 	.dmft-box,
@@ -1076,6 +1077,7 @@
 	.treatment-stage-section,
 	.prescription-blank-container,
 	.fiscal-receipt-print-wrapper,
+	.print-keep-together,
 	.print-avoid-break,
 	.page-break-avoid {
 		break-inside: avoid !important;

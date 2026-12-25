@@ -21,7 +21,7 @@ function parseRawReceiptItem(
 		typeof rawAmount === "number" || typeof rawAmount === "string"
 			? parseStrictRublesToKopecks(rawAmount)
 			: null;
-	if (amountKopecks === null || amountKopecks < 0) {
+	if (amountKopecks === null) {
 		clientLogger.warn(
 			"[useTaxDeduction] Пропущен чек с некорректной суммой amountRub",
 			{ idx, rawAmount },
@@ -31,6 +31,7 @@ function parseRawReceiptItem(
 	}
 	const rub = kopecksToRubles(amountKopecks);
 	const deductionCode = readOptionalStringProp(item, "deductionCode");
+	const isRefund = amountKopecks < 0 || item["isRefund"] === true;
 	return {
 		isExcluded: item["isExcluded"] === true,
 		entry: {
@@ -43,6 +44,7 @@ function parseRawReceiptItem(
 			amountRub: rub,
 			amountKopecks,
 			taxCode: deductionCode === "2" ? "2" : "1",
+			...(isRefund ? { isRefund: true } : {}),
 		},
 	};
 }

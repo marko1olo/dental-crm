@@ -4,6 +4,7 @@ import type {
 	TaxPaymentSnapshot,
 } from "@dental/shared";
 import {
+	extractTaxYearFromDate,
 	isDmsInsurancePayment,
 	isNonMedicalGood,
 	kopecksToNumericString,
@@ -54,13 +55,14 @@ export function taxDocumentDuplicateSensitive(
 	return duplicateSensitiveTaxCertificateKinds.has(kind);
 }
 
-export function taxPaymentYear(payment: Payment): number | null {
+export function taxPaymentYear(
+	payment: Payment,
+	clinicTimezone?: string | null | undefined,
+): number | null {
 	const sourceDate = payment.fiscalReceiptIssuedAt || payment.paidAt;
-	if (!sourceDate) return null;
-	const explicitYear = /^(\d{4})/.exec(sourceDate)?.[1];
-	if (explicitYear) return Number(explicitYear);
-	const parsed = new Date(sourceDate);
-	return Number.isNaN(parsed.getTime()) ? null : parsed.getFullYear();
+	if (!sourceDate || !sourceDate.trim()) return null;
+	const extracted = extractTaxYearFromDate(sourceDate, clinicTimezone);
+	return Number.isNaN(extracted) ? null : extracted;
 }
 
 function taxPaymentReceiptKey(
@@ -128,6 +130,14 @@ export function isRetailOrNonMedicalPayment(payment: Payment): boolean {
 	}
 	const noteLower = (payment.note ?? "").toLowerCase();
 	if (
+		payment.method === "certificate" ||
+		noteLower.includes("бонус") ||
+		noteLower.includes("сертификат") ||
+		noteLower.includes("подарочн")
+	) {
+		return true;
+	}
+	if (
 		calcSubject !== "service" &&
 		(noteLower.includes("розничн") ||
 			noteLower.includes("покупка у стойки") ||
@@ -162,9 +172,19 @@ export function isRetailOrNonMedicalPayment(payment: Payment): boolean {
 	return false;
 }
 
+function readRefundParentPaymentId(payment: Payment): string | null {
+	const directParent = Reflect.get(payment, "parentPaymentId");
+	if (typeof directParent === "string" && directParent.trim().length > 0) {
+		return directParent.trim();
+	}
+	const noteMatch = /\[ref:([^\]]+)\]/.exec(payment.note ?? "");
+	return noteMatch?.[1]?.trim() || null;
+}
+
 function paymentMatchesDocumentTaxScope(
 	document: GeneratedDocument,
 	payment: Payment,
+	clinicTimezone?: string | null | undefined,
 ): boolean {
 	return (
 		payment.patientId === document.patientId &&
@@ -172,7 +192,7 @@ function paymentMatchesDocumentTaxScope(
 		paymentAmountKopecks(payment) > 0 &&
 		!isDmsInsurancePayment(payment.method, payment.note ?? undefined) &&
 		!isRetailOrNonMedicalPayment(payment) &&
-		taxPaymentYear(payment) === document.taxYear &&
+		taxPaymentYear(payment, clinicTimezone) === document.taxYear &&
 		(!normalizedInn(document.taxPayerInn) ||
 			!normalizedInn(payment.payerInn) ||
 			normalizedInn(payment.payerInn) === normalizedInn(document.taxPayerInn))
@@ -183,11 +203,12 @@ function baseTaxPaymentsForDocument(
 	document: GeneratedDocument,
 	payments: readonly Payment[],
 	documents: readonly GeneratedDocument[] = [],
+	clinicTimezone?: string | null | undefined,
 ): Payment[] {
 	if (!document.taxYear) return [];
 	const selectedPaymentIds = selectedPaymentIdsForTaxDocument(document);
 	const matchingPayments = payments.filter((payment) =>
-		paymentMatchesDocumentTaxScope(document, payment),
+		paymentMatchesDocumentTaxScope(document, payment, clinicTimezone),
 	);
 	let scoped: Payment[];
 	if (taxDocumentUsesPaymentSnapshot(document.kind)) {
@@ -201,9 +222,52 @@ function baseTaxPaymentsForDocument(
 		scoped = linkedPayments.length ? linkedPayments : matchingPayments;
 	}
 
+	// Собираем отрицательные кассовые возвраты того же пациента и налогового года (BIGINT копейки)
+	const sameYearRefundedParentIds = new Set<string>();
+	for (const p of payments) {
+		if (
+			p.patientId === document.patientId &&
+			p.status === "refunded" &&
+			paymentAmountKopecks(p) > 0 &&
+			taxPaymentYear(p, clinicTimezone) === document.taxYear
+		) {
+			sameYearRefundedParentIds.add(p.id);
+		}
+	}
+	const linkedRefundKopByParentId = new Map<string, bigint>();
+	const unlinkedRefundByCode = { code1: 0n, code2: 0n, any: 0n };
+	for (const p of payments) {
+		if (p.patientId !== document.patientId) continue;
+		const amtKop = paymentAmountKopecks(p);
+		if (amtKop >= 0) continue;
+		if (taxPaymentYear(p, clinicTimezone) !== document.taxYear) continue;
+		if (
+			normalizedInn(document.taxPayerInn) &&
+			normalizedInn(p.payerInn) &&
+			normalizedInn(p.payerInn) !== normalizedInn(document.taxPayerInn)
+		) {
+			continue;
+		}
+		const absRefundBi = BigInt(-amtKop);
+		const parentId = readRefundParentPaymentId(p);
+		if (parentId) {
+			if (sameYearRefundedParentIds.has(parentId)) continue;
+			linkedRefundKopByParentId.set(
+				parentId,
+				(linkedRefundKopByParentId.get(parentId) ?? 0n) + absRefundBi,
+			);
+		} else if (p.taxDeductionCode === "2") {
+			unlinkedRefundByCode.code2 += absRefundBi;
+		} else if (p.taxDeductionCode === "1") {
+			unlinkedRefundByCode.code1 += absRefundBi;
+		} else {
+			unlinkedRefundByCode.any += absRefundBi;
+		}
+	}
+
 	const netPayments: Payment[] = [];
 	for (const payment of scoped) {
-		let grossKop = paymentAmountKopecks(payment);
+		let grossKopBi = BigInt(paymentAmountKopecks(payment));
 		const rawItems = payment.fiscalReceipt
 			? Reflect.get(payment.fiscalReceipt, "items")
 			: undefined;
@@ -235,16 +299,50 @@ function baseTaxPaymentsForDocument(
 			}
 			if (nonMedCount > 0 && totalItemKop > 0) {
 				if (medSumKop <= 0) continue;
-				grossKop = Math.min(grossKop, medSumKop);
+				const medSumBi = BigInt(medSumKop);
+				grossKopBi = grossKopBi < medSumBi ? grossKopBi : medSumBi;
 			}
 		}
-		const refundedKop = documents.length
-			? alreadyRefundedKopecksForPayment(payment.id, documents)
-			: 0;
-		const netKop = Math.max(0, grossKop - refundedKop);
-		if (netKop <= 0) continue;
+		const docRefundedKopBi = documents.length
+			? BigInt(alreadyRefundedKopecksForPayment(payment.id, documents))
+			: 0n;
+		const linkedCashboxRefundKopBi = linkedRefundKopByParentId.get(payment.id) ?? 0n;
+		const effectiveDirectRefundBi =
+			docRefundedKopBi > linkedCashboxRefundKopBi
+				? docRefundedKopBi
+				: linkedCashboxRefundKopBi;
+		let netKopBi =
+			grossKopBi > effectiveDirectRefundBi ? grossKopBi - effectiveDirectRefundBi : 0n;
+
+		// Применяем несвязанные отрицательные возвраты того же кода (BIGINT копейки, пол 0n)
+		if (netKopBi > 0n) {
+			if (payment.taxDeductionCode === "2" && unlinkedRefundByCode.code2 > 0n) {
+				const deduct =
+					unlinkedRefundByCode.code2 < netKopBi ? unlinkedRefundByCode.code2 : netKopBi;
+				netKopBi -= deduct;
+				unlinkedRefundByCode.code2 -= deduct;
+			} else if (payment.taxDeductionCode !== "2" && unlinkedRefundByCode.code1 > 0n) {
+				const deduct =
+					unlinkedRefundByCode.code1 < netKopBi ? unlinkedRefundByCode.code1 : netKopBi;
+				netKopBi -= deduct;
+				unlinkedRefundByCode.code1 -= deduct;
+			}
+		}
+		if (netKopBi > 0n && unlinkedRefundByCode.any > 0n) {
+			const deduct =
+				unlinkedRefundByCode.any < netKopBi ? unlinkedRefundByCode.any : netKopBi;
+			netKopBi -= deduct;
+			unlinkedRefundByCode.any -= deduct;
+		}
+
+		if (netKopBi <= 0n) continue;
+		const netKop = Number(netKopBi);
 		const hasExplicitKopecks = readOptionalAmountKopecks(payment) !== undefined;
-		if (refundedKop > 0 || hasExplicitKopecks || grossKop !== paymentAmountKopecks(payment)) {
+		if (
+			effectiveDirectRefundBi > 0n ||
+			hasExplicitKopecks ||
+			netKop !== paymentAmountKopecks(payment)
+		) {
 			const cloned: PaymentWithOptionalKopecks = clonePayment(payment);
 			cloned.amountKopecks = netKop;
 			cloned.amountRub = Number(kopecksToNumericString(netKop));
@@ -268,10 +366,11 @@ export function taxPaymentsForDocumentScope(
 	document: GeneratedDocument,
 	payments: readonly Payment[],
 	documents: readonly GeneratedDocument[] = [],
+	clinicTimezone?: string | null | undefined,
 ): Payment[] {
 	return (
 		snapshotPaymentsForDocument(document) ??
-		baseTaxPaymentsForDocument(document, payments, documents)
+		baseTaxPaymentsForDocument(document, payments, documents, clinicTimezone)
 	);
 }
 
@@ -330,27 +429,18 @@ export function taxPaymentsForIssueSnapshot(
 	document: GeneratedDocument,
 	payments: readonly Payment[],
 	documents: readonly GeneratedDocument[],
+	clinicTimezone?: string | null | undefined,
 ): Payment[] {
 	const selectedPayments = baseTaxPaymentsForDocument(
 		document,
 		payments,
 		documents,
+		clinicTimezone,
 	);
 	if (!taxDocumentDuplicateSensitive(document.kind)) {
 		return selectedPayments;
 	}
 
-	// БЫЛО: при явно выбранных платежах функция возвращалась здесь досрочно, не
-	// сверяясь с уже выданными справками. А для справок без явного выбора
-	// baseTaxPaymentsForDocument отдаёт пустой список (см. ветку snapshot-видов),
-	// и фильтр ниже всегда работал по пустому массиву. То есть защита от
-	// повторного включения платежа не срабатывала ни на одном пути:
-	// coveredIdentifiersForIssuedTaxCertificates была мёртвым кодом, и один и тот
-	// же чек мог попасть в две выданные справки за один налоговый год.
-	//
-	// Своих платежей документ при этом не теряет: sameTaxDocumentScope исключает
-	// сам документ по id и учитывает только уже выданные (issued) справки того же
-	// вида, пациента и года.
 	const covered = coveredIdentifiersForIssuedTaxCertificates(
 		document,
 		documents,
@@ -367,6 +457,7 @@ export function buildTaxPaymentSnapshotForIssue(
 	document: GeneratedDocument,
 	payments: readonly Payment[],
 	documents: readonly GeneratedDocument[],
+	clinicTimezone?: string | null | undefined,
 ): TaxPaymentSnapshot | null {
 	if (!taxDocumentUsesPaymentSnapshot(document.kind) || !document.taxYear)
 		return null;
@@ -375,6 +466,7 @@ export function buildTaxPaymentSnapshotForIssue(
 		document,
 		payments,
 		documents,
+		clinicTimezone,
 	);
 	if (!selectedPayments.length) return null;
 

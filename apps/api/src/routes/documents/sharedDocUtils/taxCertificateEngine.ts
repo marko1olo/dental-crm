@@ -498,7 +498,12 @@ export function buildKnd1151156Xml(
 		};
 	}
 
-	const scopedPayments = taxPaymentsForDocumentScope(document, context.payments);
+	const scopedPayments = taxPaymentsForDocumentScope(
+		document,
+		context.payments,
+		[],
+		context.clinicProfile?.timezone,
+	);
 	if (!scopedPayments.length) {
 		return {
 			ok: false,

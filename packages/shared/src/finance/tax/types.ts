@@ -89,6 +89,7 @@ export interface TaxDeductionCertificateParams {
 	readonly certificateNumber: string;
 	readonly issueDateIso: string;
 	readonly taxYear: number;
+	readonly clinicTimezone?: string | undefined;
 	readonly taxOfficeCode?: string | undefined;
 	readonly clinic: TaxDeductionClinicParams;
 	readonly payer: TaxDeductionPersonParams & {
@@ -106,6 +107,7 @@ export interface TaxDeductionCertificateParams {
 export interface TaxDeductionBatchParams {
 	readonly batchId?: string | undefined;
 	readonly taxYear: number;
+	readonly clinicTimezone?: string | undefined;
 	readonly taxOfficeCode: string;
 	readonly clinic: TaxDeductionClinicParams;
 	readonly certificates: readonly TaxDeductionCertificateParams[];

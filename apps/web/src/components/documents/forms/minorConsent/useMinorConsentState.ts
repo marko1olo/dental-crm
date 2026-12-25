@@ -1,4 +1,6 @@
 import { PEDIATRIC_MINOR_CONSENT_PRESET } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
+import { useAppStore } from "../../../../store/appStore";
 import { useDocumentStore } from "../../../../store/documentStore";
 import { usePatientStore } from "../../../../store/patientStore";
 import { readOptionalStringProp } from "../../../../utils/typeGuards";
@@ -46,6 +48,9 @@ export function useMinorConsentState(props: MinorLegalRepresentativeConsentFormP
 
 	const patientCoreDraft = usePatientStore((s) => s.patientCoreDraft);
 	const patientAdministrativeProfileDraft = usePatientStore((s) => s.patientAdministrativeProfileDraft);
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone ?? DEFAULT_CLINIC_TIMEZONE,
+	);
 
 	const applyPediatricPreset = () => {
 		setMinorConsentInterventionScope(PEDIATRIC_MINOR_CONSENT_PRESET.interventionScope);
@@ -64,12 +69,12 @@ export function useMinorConsentState(props: MinorLegalRepresentativeConsentFormP
 			childBirth: minorConsentPatientBirthDate || resolveValue(props.minorConsentPatientBirthDateValue) || patientCoreDraft.birthDate || "«___» _________ _____ г.",
 			childDoc: patientAdministrativeProfileDraft.identityDocument || readOptionalStringProp(patientCoreDraft, "passport") || "свидетельство о рождении ребенка / паспорт",
 			repBasis: minorRepresentativeAuthority || patientAdministrativeProfileDraft.legalRepresentativeIdentityDocument || "ст. 64 СК РФ (родитель) / свидетельство о рождении ребенка",
-			doctorName: minorConsentDoctorFullName || props.activeDoctorFullName || "Детский врач-стоматолог клиники",
+			doctorName: minorConsentDoctorFullName || props.activeDoctorFullName || "________________________",
 			interventionScope: minorConsentInterventionScope || resolveValue(props.minorConsentInterventionScopeValue) || "Детский стоматологический осмотр, диагностика, адаптационный протокол, лечение",
 			diagnosisOrIndication: minorConsentDiagnosisOrIndication || resolveValue(props.minorConsentDiagnosisOrIndicationValue) || "Санация полости рта ребенка, профилактика и лечение кариеса",
 			risks: minorConsentRisks,
 			alternatives: minorConsentAlternatives,
-			date: minorConsentSignedAt || new Date().toLocaleDateString("ru-RU"),
+			date: minorConsentSignedAt || formatInClinicTz(new Date(), resolveClinicTimeZone(clinicTimezone), "DD.MM.YYYY"),
 		});
 	};
 

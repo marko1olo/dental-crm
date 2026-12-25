@@ -291,6 +291,7 @@ export interface TaxCertificateDocumentData {
 	readonly certificateNumber: string;
 	readonly issueDateIso: string;
 	readonly taxYear: number;
+	readonly clinicTimezone?: string | undefined;
 	readonly clinic: TaxCertificateClinicInfo;
 	readonly taxpayer: TaxCertificatePartyInfo;
 	readonly patient: TaxCertificatePartyInfo;
@@ -309,18 +310,19 @@ export function isPaymentRefund(payment: TaxPaymentRecord): boolean {
 export function aggregatePatientPaymentsForTaxYear(
 	payments: readonly TaxPaymentRecord[],
 	taxYear: number,
+	clinicTimezone?: string | null | undefined,
 ): TaxYearAggregation {
-	let code01PosKopecks = 0;
-	let code01RefKopecks = 0;
-	let code02PosKopecks = 0;
-	let code02RefKopecks = 0;
-	let totalGrossKopecks = 0;
-	let refundedKopecks = 0;
+	let code01PosKopecksBi = 0n;
+	let code01RefKopecksBi = 0n;
+	let code02PosKopecksBi = 0n;
+	let code02RefKopecksBi = 0n;
+	let totalGrossKopecksBi = 0n;
+	let refundedKopecksBi = 0n;
 	let receiptsCount = 0;
 	const yearPayments: TaxPaymentRecord[] = [];
 
 	for (const p of payments) {
-		const year = extractTaxYearFromDate(p.dateIso);
+		const year = extractTaxYearFromDate(p.dateIso, clinicTimezone);
 		if (isNaN(year) || year !== taxYear) continue;
 
 		const rawKopecks =
@@ -331,25 +333,32 @@ export function aggregatePatientPaymentsForTaxYear(
 					: 0;
 
 		const isRefund = isPaymentRefund(p);
-		const absKopecks = Math.abs(rawKopecks);
+		const absKopecksBi = BigInt(Math.abs(rawKopecks));
 		const category = p.taxCode || resolveTaxDeductionCategoryShared(p.code804n, p.serviceName);
 
 		if (isRefund) {
-			refundedKopecks += absKopecks;
-			if (category === "2") code02RefKopecks += absKopecks;
-			else code01RefKopecks += absKopecks;
+			refundedKopecksBi += absKopecksBi;
+			if (category === "2") code02RefKopecksBi += absKopecksBi;
+			else code01RefKopecksBi += absKopecksBi;
 		} else {
-			totalGrossKopecks += absKopecks;
+			totalGrossKopecksBi += absKopecksBi;
 			receiptsCount += 1;
-			if (category === "2") code02PosKopecks += absKopecks;
-			else code01PosKopecks += absKopecks;
+			if (category === "2") code02PosKopecksBi += absKopecksBi;
+			else code01PosKopecksBi += absKopecksBi;
 			yearPayments.push(p);
 		}
 	}
 
-	const code01Kopecks = Math.max(0, code01PosKopecks - code01RefKopecks);
-	const code02Kopecks = Math.max(0, code02PosKopecks - code02RefKopecks);
-	const totalNetKopecks = code01Kopecks + code02Kopecks;
+	const code01KopecksBi =
+		code01PosKopecksBi > code01RefKopecksBi ? code01PosKopecksBi - code01RefKopecksBi : 0n;
+	const code02KopecksBi =
+		code02PosKopecksBi > code02RefKopecksBi ? code02PosKopecksBi - code02RefKopecksBi : 0n;
+	const totalNetKopecksBi = code01KopecksBi + code02KopecksBi;
+	const code01Kopecks = Number(code01KopecksBi);
+	const code02Kopecks = Number(code02KopecksBi);
+	const totalNetKopecks = Number(totalNetKopecksBi);
+	const totalGrossKopecks = Number(totalGrossKopecksBi);
+	const refundedKopecks = Number(refundedKopecksBi);
 	const statutoryLimitRub =
 		taxYear >= 2024
 			? ANNUAL_TAX_DEDUCTION_LIMIT_RUB_2024
@@ -363,11 +372,11 @@ export function aggregatePatientPaymentsForTaxYear(
 	return {
 		taxYear,
 		code01Kopecks,
-		code01Rub: kopecksToRubles(code01Kopecks),
+		code01Rub: kopecksToRubles(code01KopecksBi),
 		code02Kopecks,
-		code02Rub: kopecksToRubles(code02Kopecks),
+		code02Rub: kopecksToRubles(code02KopecksBi),
 		totalNetKopecks,
-		totalNetRub: kopecksToRubles(totalNetKopecks),
+		totalNetRub: kopecksToRubles(totalNetKopecksBi),
 		totalGrossKopecks,
 		refundedKopecks,
 		eligibleCode01Kopecks,
@@ -387,13 +396,17 @@ export const TAX_CERTIFICATE_KND1151156_CSS = `
     .top-bar { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 4pt; margin-bottom: 6pt; }
     .knd-stamp { font-size: 7.5pt; color: #334155; line-height: 1.25; }
     .barcode-container { display: flex; flex-direction: column; align-items: flex-end; }
-    h1 { font-size: 11pt; font-weight: 800; text-align: center; margin: 4pt 0 2pt 0; text-transform: uppercase; letter-spacing: 0.3pt; color: #0f172a; }
+    h1 { font-size: 11pt; font-weight: 800; text-align: center; margin: 4pt 0 2pt 0; letter-spacing: 0.3pt; color: #0f172a; break-after: avoid; page-break-after: avoid; }
     .sub-title { font-size: 8pt; text-align: center; color: #475569; margin-bottom: 8pt; }
-    .section-title { font-size: 8.5pt; font-weight: 700; text-transform: uppercase; background: #f1f5f9; padding: 2.5pt 6pt; border-left: 3px solid #0f172a; margin: 6pt 0 3pt 0; }
-    .details-table { width: 100%; border-collapse: collapse; margin-bottom: 4pt; font-size: 8.2pt; }
+    .section-title { font-size: 8.5pt; font-weight: 700; background: #f1f5f9; padding: 2.5pt 6pt; border-left: 3px solid #0f172a; margin: 6pt 0 3pt 0; break-after: avoid; page-break-after: avoid; }
+    .details-table { width: 100%; border-collapse: collapse; margin-bottom: 4pt; font-size: 8.2pt; page-break-inside: auto; }
+    .details-table tr { break-inside: avoid; page-break-inside: avoid; }
     .details-table td { padding: 2.5pt 4pt; vertical-align: top; border-bottom: 1px solid #e2e8f0; }
     .details-table td.label-col { width: 32%; color: #475569; font-weight: 600; }
-    .finance-grid { width: 100%; border-collapse: collapse; margin: 6pt 0; font-size: 8.5pt; }
+    .finance-grid { width: 100%; border-collapse: collapse; margin: 6pt 0; font-size: 8.5pt; page-break-inside: auto; }
+    .finance-grid thead { display: table-header-group; }
+    .finance-grid tfoot { display: table-footer-group; }
+    .finance-grid tr { break-inside: avoid; page-break-inside: avoid; }
     .finance-grid th, .finance-grid td { border: 1px solid #cbd5e1; padding: 4pt 6pt; text-align: left; }
     .finance-grid th { background: #f8fafc; font-weight: 700; color: #0f172a; }
     .finance-grid td.amount-col { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; width: 25%; }
@@ -485,9 +498,10 @@ export function generateTaxCertificateKnd1151156Html(data: TaxCertificateDocumen
 	const c2Str = formatKopecksToRubles(aggregation.code02Kopecks);
 	const totStr = formatKopecksToRubles(aggregation.totalNetKopecks);
 	const parsedIssueDate = new Date(issueDateIso);
+	const effectiveTz = data.clinicTimezone?.trim() || "Europe/Moscow";
 	const issueDate = Number.isNaN(parsedIssueDate.getTime())
 		? issueDateIso.slice(0, 10)
-		: new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Moscow" }).format(parsedIssueDate);
+		: new Intl.DateTimeFormat("sv-SE", { timeZone: effectiveTz }).format(parsedIssueDate);
 	const qrPayload = `https://lkfl2.nalog.ru/lkfl/deduction/verify?knd=1151156&inn=${encodeURIComponent(clinic.inn)}&cert=${encodeURIComponent(certificateNumber)}&date=${issueDate}&year=${taxYear}&payerInn=${encodeURIComponent(taxpayer.inn || "")}&c1=${c1Str}&c2=${c2Str}&sum=${totStr}`;
 	const qrSvg = generateQrCodeSvg(qrPayload, { size: 110, margin: 2, title: `Справка КНД 1151156 № ${certificateNumber}` });
 

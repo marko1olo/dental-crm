@@ -14,6 +14,7 @@ import {
 	issueGeneratedDocumentInDb,
 } from "../../db/documentQuery.js";
 import { getPatientByIdFromDb } from "../../db/patientsQuery.js";
+import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import { paymentRefundCorrectionSelectionErrorForDocument } from "../../documents/guards.js";
 import { settleRefundedPaymentsForPatient } from "../../documents/refundSettlement.js";
 import { syncDocumentToPatientConsent } from "../consents/queries.js";
@@ -202,11 +203,15 @@ export async function register(app: FastifyInstance) {
 					taxDocumentDuplicateSensitive(existing.kind)
 						? await getPaymentsByPatientIdInDb(orgId, existing.patientId, tx)
 						: [];
+				const resolvedClinicTz = taxDocumentUsesPaymentSnapshot(existing.kind)
+					? await clinicTimeZone(orgId, tx)
+					: undefined;
 				const taxPaymentSnapshot = taxDocumentUsesPaymentSnapshot(existing.kind)
 					? buildTaxPaymentSnapshotForIssue(
 							existing,
 							patientPayments,
 							await getDocumentsByPatientId(orgId, existing.patientId, tx),
+							resolvedClinicTz,
 						)
 					: null;
 				if (taxDocumentUsesPaymentSnapshot(existing.kind) && !taxPaymentSnapshot) {

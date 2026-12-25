@@ -18,6 +18,7 @@ import { generateFnsFormKnd1151156BarcodeSvg, generateCode128Svg } from "./barco
 import { generateQrCodeDataUri, generateQrCodeSvg, type QrSvgOptions } from "./qrGenerator.js";
 import { rubToKopecks, kopecksToRub } from "./kopecksArithmetic.js";
 import { formatKopecksToRub } from "../money.js";
+import { formatDateIsoInTimeZone, resolveClinicTimeZone } from "../time/clinicTime.js";
 import { escapeXml } from "../cda/c14n.js";
 import {
 	amountToWordsRu,
@@ -59,7 +60,7 @@ export const escapeXmlString = escapeXml;
  * по Приказу ФНС России от 08.11.2023 № ЕА-7-11/824@ с верификационным QR-кодом.
  */
 export function renderOfficialTaxCertificateKnd1151156Html(params: TaxDeductionCertificateParams): string {
-	const summary = calculateTaxDeductionSummary(params.payments);
+	const summary = calculateTaxDeductionSummary(params.payments, params.clinicTimezone);
 	const targetYear = summary.yearsSummary.find((y) => y.taxYear === params.taxYear) || {
 		taxYear: params.taxYear,
 		code01Rub: 0,
@@ -85,9 +86,13 @@ export function renderOfficialTaxCertificateKnd1151156Html(params: TaxDeductionC
 		width: 175,
 	});
 
-	const normalizedPayments = normalizePaymentsForTaxCertificate(params.payments, params.taxYear);
+	const normalizedPayments = normalizePaymentsForTaxCertificate(
+		params.payments,
+		params.taxYear,
+		params.clinicTimezone,
+	);
 	const yearPayments = normalizedPayments.filter(
-		(p) => extractTaxYearFromDate(p.dateIso) === params.taxYear
+		(p) => extractTaxYearFromDate(p.dateIso, params.clinicTimezone) === params.taxYear
 	);
 
 	const issueDateFormatted = formatDateToRussian(params.issueDateIso);
@@ -121,14 +126,17 @@ export function renderOfficialTaxCertificateKnd1151156Html(params: TaxDeductionC
 		.section-line { margin-bottom: 5px; font-size: 10.5pt; }
 		.label { font-weight: bold; }
 		.underline-val { border-bottom: 1px solid #000; padding-bottom: 1px; }
-		.table-summary { width: 100%; border-collapse: collapse; margin: 10px 0; }
+		.table-summary { width: 100%; border-collapse: collapse; margin: 10px 0; page-break-inside: auto; }
+		.table-summary thead, .table-checks thead { display: table-header-group; }
+		.table-summary tfoot, .table-checks tfoot { display: table-footer-group; }
+		.table-summary tr, .table-checks tr { break-inside: avoid; page-break-inside: avoid; }
 		.table-summary th, .table-summary td { border: 1px solid #000; padding: 4px 6px; font-size: 10pt; }
 		.table-summary th { background-color: #fff; text-align: center; font-weight: bold; }
-		.table-checks { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 8.5pt; }
+		.table-checks { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 8.5pt; page-break-inside: auto; }
 		.table-checks th, .table-checks td { border: 1px solid #000; padding: 3px 5px; text-align: left; }
 		.table-checks th { background-color: #fff; text-align: center; }
 		.num-cell { text-align: right; font-family: 'Courier New', Courier, monospace; font-weight: bold; }
-		.signatures-row { margin-top: 25px; display: flex; justify-content: space-between; align-items: flex-end; page-break-inside: avoid; }
+		.signatures-row { margin-top: 25px; display: flex; justify-content: space-between; align-items: flex-end; break-inside: avoid; page-break-inside: avoid; }
 		.stamp-container { display: flex; gap: 15px; align-items: center; }
 		.stamp-circle { width: 100px; height: 100px; border: 1px dashed #000; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 9pt; color: #000; text-align: center; }
 		.paid-stamp { border: 2px solid #000; color: #000; font-weight: 900; font-size: 11pt; padding: 4px 10px; transform: rotate(-6deg); letter-spacing: 2px; }
@@ -270,7 +278,11 @@ export function renderOfficialTaxCertificateKnd1151156Html(params: TaxDeductionC
 						(pay, i) => `
 				<tr>
 					<td style="text-align: center;">${i + 1}</td>
-					<td>${escapeXml(pay.dateIso.slice(0, 10))}</td>
+					<td>${escapeXml(
+						params.clinicTimezone && /[T\s]\d{2}:\d{2}/.test(pay.dateIso) && !Number.isNaN(new Date(pay.dateIso).getTime())
+							? formatDateIsoInTimeZone(new Date(pay.dateIso), resolveClinicTimeZone(params.clinicTimezone))
+							: pay.dateIso.slice(0, 10)
+					)}</td>
 					<td>${escapeXml(pay.receiptNumber || String(i + 1))}</td>
 					<td style="font-family: monospace;">${escapeXml(pay.fiscalDocumentNumber || "—")}</td>
 					<td style="font-family: monospace;">${escapeXml(pay.fiscalSign || "—")}</td>

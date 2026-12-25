@@ -50,6 +50,8 @@ export interface PrimaryIntakePackagePrintOptions {
 		website?: string | null | undefined;
 	} | null | undefined;
 	doctorFullName?: string | null | undefined;
+	clinicTimezone?: string | null | undefined;
+	referenceDate?: Date | string | null | undefined;
 	intakeNormApplied?: boolean | undefined;
 	questionnaireAnswers?: {
 		complaint?: string | null | undefined;
@@ -78,6 +80,8 @@ export interface IntakeRequisitesContext {
 	clinicDirectorDecoding: string;
 	clinicDirectorTitle: string;
 	hasRep: boolean;
+	hasRepForContract: boolean;
+	hasRepForConsent: boolean;
 	repFullName: string;
 	repRelation: string;
 	repBasis: string;

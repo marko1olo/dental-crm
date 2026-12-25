@@ -166,6 +166,13 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 		setPinLoading(false);
 		setPinError(null);
 		isDrawingRef.current = false;
+		const canvas = canvasRef.current;
+		if (canvas) {
+			const ctx = canvas.getContext("2d");
+			if (ctx) {
+				ctx.clearRect(0, 0, canvas.width, canvas.height);
+			}
+		}
 	}, []);
 
 	useEffect(() => {
@@ -204,13 +211,29 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 	const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
 		const canvas = canvasRef.current;
 		if (!canvas) return;
+		const rect = canvas.getBoundingClientRect();
+		const dpr = typeof window !== "undefined" ? Math.min(Math.max(window.devicePixelRatio || 1, 1), 3) : 1;
+		if (rect.width > 0 && rect.height > 0 && !hasSignatureStroke) {
+			const targetWidth = Math.round(rect.width * dpr);
+			const targetHeight = Math.round(rect.height * dpr);
+			if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
+				canvas.width = targetWidth;
+				canvas.height = targetHeight;
+			}
+		}
+		if (typeof canvas.setPointerCapture === "function") {
+			try {
+				canvas.setPointerCapture(e.pointerId);
+			} catch (err) {
+				logger.warn("[TabletPatientHandoffOverlay] setPointerCapture unavailable", err);
+			}
+		}
 		const ctx = canvas.getContext("2d");
 		if (!ctx) return;
-		const rect = canvas.getBoundingClientRect();
 		const scaleX = canvas.width / Math.max(1, rect.width);
 		const scaleY = canvas.height / Math.max(1, rect.height);
 		ctx.strokeStyle = "#0f766e";
-		ctx.lineWidth = 2.5;
+		ctx.lineWidth = 2.5 * dpr;
 		ctx.lineCap = "round";
 		ctx.lineJoin = "round";
 		ctx.beginPath();
@@ -578,10 +601,12 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 										width={720}
 										height={200}
 										data-testid="handoff-signature-canvas"
-										className="w-full h-44 rounded-xl border border-[var(--line)] bg-[var(--paper)] touch-none cursor-crosshair"
+										className="w-full h-44 rounded-xl border border-[var(--line)] bg-[var(--paper)] touch-none select-none overscroll-contain cursor-crosshair"
+										style={{ touchAction: "none", userSelect: "none", overscrollBehavior: "contain" }}
 										onPointerDown={handlePointerDown}
 										onPointerMove={handlePointerMove}
 										onPointerUp={handlePointerUp}
+										onPointerCancel={handlePointerUp}
 										onPointerLeave={handlePointerUp}
 									/>
 								</div>

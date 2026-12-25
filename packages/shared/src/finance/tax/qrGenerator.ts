@@ -149,7 +149,10 @@ export function generateTaxCertificateQrPayload(
 	params: TaxDeductionCertificateParams,
 	options: TaxCertificateQrPayloadOptions = {},
 ): string {
-	const summary = calculateTaxDeductionSummary(params.payments);
+	const summary = calculateTaxDeductionSummary(
+		params.payments,
+		options.clinicTimezone ?? params.clinicTimezone,
+	);
 	const targetYear = summary.yearsSummary.find((y) => y.taxYear === params.taxYear) || {
 		code01Kopecks: 0,
 		code02Kopecks: 0,

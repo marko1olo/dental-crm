@@ -51,6 +51,7 @@ export interface PaidContractData {
 	contractNumber: string;
 	contractDate: string;
 	city: string;
+	clinicTimezone?: string | undefined;
 	clinic: PaidContractClinicRequisites;
 	patient: PaidContractPatientRequisites;
 	customer: PaidContractCustomerRequisites;

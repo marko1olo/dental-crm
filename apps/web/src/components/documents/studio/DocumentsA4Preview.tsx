@@ -5,6 +5,8 @@
  * Живое отображение бланка клиники, реквизитов, статуса подписания и финансовых сумм.
  */
 import React from "react";
+import { resolveMinorLegalCapacity } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
 import type { SupportedUiLocale } from "../../../i18n/types.js";
 import { useAppSessionBridgeStore } from "../../../store/appSessionBridgeStore.js";
@@ -14,7 +16,11 @@ import {
 	buildLocalizedA4DocumentBodyLines,
 	resolvePrintI18nText,
 } from "../../print/printLocaleHelper.js";
-import { formatKopecksToRubles, type PatientRequisites } from "../../consents/consentCatalogData";
+import {
+	formatKopecksToRubles,
+	type DocumentPackageKey,
+	type PatientRequisites,
+} from "../../consents/consentCatalogData";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { NO_PATIENT_SELECTED_PLACEHOLDER } from "../types";
 
@@ -39,6 +45,8 @@ export interface DocumentsA4PreviewProps {
 	readonly showLocaleSwitcher?: boolean | undefined;
 	readonly localeSwitcherMobileOnly?: boolean | undefined;
 	readonly className?: string | undefined;
+	readonly activePackage?: DocumentPackageKey | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 function sanitizePreviewText(line: string, fallbackDate: string): string {
@@ -97,6 +105,8 @@ export const DocumentsA4Preview: React.FC<DocumentsA4PreviewProps> = ({
 	showLocaleSwitcher = true,
 	localeSwitcherMobileOnly = true,
 	className = "",
+	activePackage,
+	clinicTimezone,
 }) => {
 	const {
 		patientPreferredLocale,
@@ -190,6 +200,28 @@ export const DocumentsA4Preview: React.FC<DocumentsA4PreviewProps> = ({
 	const clinicAddress = resolvedClinic.address;
 	const clinicPhone = resolvedClinic.phone;
 	const clinicLicenseLine = resolvedClinic.license;
+
+	const minorCapacity = React.useMemo(
+		() =>
+			resolveMinorLegalCapacity(
+				patient.birthDate,
+				clinicTimezone ?? clinicProfileDraft.timezone ?? DEFAULT_CLINIC_TIMEZONE,
+				currentDate || new Date(),
+			),
+		[patient.birthDate, clinicTimezone, clinicProfileDraft.timezone, currentDate],
+	);
+	const requiresLegalRepSignature =
+		activePackage === "informed_consent"
+			? minorCapacity.requiresRepresentativeForConsent
+			: activePackage === "intake" ||
+				  activePackage === "pdn_consent" ||
+				  activePackage === "egisz_refusal"
+				? minorCapacity.requiresRepresentativeForContract
+				: false;
+	const signerRoleLabel = requiresLegalRepSignature ? "Законный представитель" : patientLabel;
+	const signerDisplayName = requiresLegalRepSignature
+		? patient.legalRepresentativeName?.trim() || "данные не указаны"
+		: patient.fullName.trim() || "данные не указаны";
 
 	return (
 		<main className={`dente-docs-preview-area ${className}`.trim()}>
@@ -314,10 +346,15 @@ export const DocumentsA4Preview: React.FC<DocumentsA4PreviewProps> = ({
 					</div>
 
 					<div className="text-end">
-						<div className="font-semibold text-[var(--ink)]">{patientLabel}:</div>
+						<div className="font-semibold text-[var(--ink)]">{signerRoleLabel}:</div>
 						<div className="text-[var(--ink-secondary)]">
-							<bdi>{patient.fullName.trim() || "данные не указаны"}</bdi>
+							<bdi>{signerDisplayName}</bdi>
 						</div>
+						{requiresLegalRepSignature && patient.fullName.trim() ? (
+							<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">
+								<bdi>за пациента: {patient.fullName.trim()}</bdi>
+							</div>
+						) : null}
 						<div className="mt-4 text-[var(--ink-muted)]">
 							{effectiveHasSigned ? (
 								`${signedByPatientLabel} ${signedAtTimeStr ? `${signedAtTimeStr} ` : ""}[OK]`
