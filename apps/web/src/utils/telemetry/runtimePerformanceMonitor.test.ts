@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
 	RuntimePerformanceMonitor,
 	getDynamicPerformanceSnapshot,
+	getRuntimePerformanceMonitor,
 	subscribeToPerformanceStateChange,
 } from "./runtimePerformanceMonitor.js";
 import {
@@ -243,5 +244,59 @@ describe("RuntimePerformanceMonitor Suite (Wave-HostTelemetry)", () => {
 		});
 		assert.equal(typeof unsub, "function");
 		unsub();
+	});
+
+	it("unrefs fallback setTimeout handles in Node without requestAnimationFrame and clears them on stop()", (t) => {
+		const originalSetTimeout = globalThis.setTimeout;
+		const originalClearTimeout = globalThis.clearTimeout;
+		const createdTimers: ReturnType<typeof setTimeout>[] = [];
+		const clearedTimers: unknown[] = [];
+
+		t.mock.method(globalThis, "setTimeout", (...args: Parameters<typeof setTimeout>) => {
+			const timer = originalSetTimeout(...args);
+			createdTimers.push(timer);
+			return timer;
+		});
+		t.mock.method(globalThis, "clearTimeout", (timer: Parameters<typeof clearTimeout>[0]) => {
+			if (timer !== undefined) clearedTimers.push(timer);
+			return originalClearTimeout(timer);
+		});
+
+		const monitor = new RuntimePerformanceMonitor({ samplingIntervalMs: 60_000, enableLongTasks: false });
+		const singleton = getRuntimePerformanceMonitor();
+		try {
+			monitor.start();
+			assert.ok(createdTimers.length >= 1, "start() must schedule initial burst timer");
+			for (const timer of createdTimers) {
+				if (typeof timer === "object" && timer !== null && "hasRef" in timer && typeof timer.hasRef === "function") {
+					assert.equal(timer.hasRef(), false, "samplerLoop timer must be unref'd");
+				}
+			}
+
+			// Trigger fallback RAF timer in Node (where requestAnimationFrame is undefined)
+			const countBeforeSample = createdTimers.length;
+			monitor.sampleNow();
+			assert.ok(createdTimers.length > countBeforeSample, "sampleNow() must schedule fallback RAF timer");
+			for (const timer of createdTimers.slice(countBeforeSample)) {
+				if (typeof timer === "object" && timer !== null && "hasRef" in timer && typeof timer.hasRef === "function") {
+					assert.equal(timer.hasRef(), false, "fallback RAF timer must be unref'd");
+				}
+			}
+
+			// Singleton start() must also keep its timer unref'd
+			const countBeforeSingleton = createdTimers.length;
+			singleton.start();
+			assert.ok(createdTimers.length > countBeforeSingleton, "singleton start() must schedule timer");
+			for (const timer of createdTimers.slice(countBeforeSingleton)) {
+				if (typeof timer === "object" && timer !== null && "hasRef" in timer && typeof timer.hasRef === "function") {
+					assert.equal(timer.hasRef(), false, "singleton timer must be unref'd");
+				}
+			}
+		} finally {
+			monitor.stop();
+			singleton.stop();
+		}
+
+		assert.ok(clearedTimers.length >= 2, "stop() must clear active fallback/sampler timers");
 	});
 });

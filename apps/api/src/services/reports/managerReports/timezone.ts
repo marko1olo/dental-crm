@@ -4,6 +4,7 @@
  * Канонический источник истины clinicTimeZone и postgresKnowsTimeZone.
  */
 
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { eq, sql } from "drizzle-orm";
 import { db } from "../../../db/client.js";
 import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
@@ -15,17 +16,19 @@ import { PG_TIMEZONE_SQL_LITERALS } from "./pgTimeZoneLiterals.js";
 const logger = createApiLogger("managerReportsTimezone");
 
 /**
- * Канонический часовой пояс по умолчанию из схемы клиники (clinics.timezone default 'Europe/Samara').
+ * Канонический часовой пояс по умолчанию (SSOT @dental/shared/time/clinicTime — "Europe/Moscow").
+ * Валидные сохранённые пояса клиник (включая "Europe/Samara") не перезаписываются.
+ * Примечание: SQL-дефолт колонки clinics.timezone остаётся "Europe/Samara" до отдельной DDL-миграции.
  */
-export const DEFAULT_CLINIC_TIME_ZONE = "Europe/Samara";
+export const DEFAULT_CLINIC_TIME_ZONE: string = DEFAULT_CLINIC_TIMEZONE;
 
 /**
  * ПОЯС, КОТОРЫЙ POSTGRESQL ЗНАЕТ. Иначе `AT TIME ZONE` бросает 22023
  * (`time zone "…" not recognized`) и отчёт превращается в 500.
  *
- * Проверять обязательно: `clinics.timezone` — свободный текст со значением по
- * умолчанию `Europe/Samara`, без ограничения на список
- * (`apps/api/src/db/schema.ts:298`). Единственная проверка при записи —
+ * Проверять обязательно: `clinics.timezone` — свободный текст (legacy SQL-дефолт
+ * `Europe/Samara`, программный SSOT `DEFAULT_CLINIC_TIMEZONE` = `Europe/Moscow`),
+ * без ограничения на список (`apps/api/src/db/schema/auth.ts:130`). Единственная проверка при записи —
  * `timeZoneSchema` в общем пакете, и она спрашивает ICU, а не PostgreSQL:
  * `pg_timezone_names` знает 598 имён, набор ICU другой. Значит имя, принятое
  * при записи, здесь может оказаться неизвестным.
@@ -65,9 +68,10 @@ export function inClinicZone(column: unknown, zone: string | null) {
  * вторым источником истины о поясе клиники — ровно та болезнь, из которой в этом
  * проекте выросли четыре разных расчёта долга.
  *
- * Отказ базы не роняет отчёт: пояс неизвестен, и вызывающий работает как раньше.
- * Выдумывать московский за клинику нельзя — в базе пояс по умолчанию
- * Europe/Samara, и подстановка сдвинула бы границы месяца на час.
+ * Отказ базы не роняет отчёт: пояс неизвестен (`null`), и вызывающий решает
+ * сам (например, подставляет `DEFAULT_CLINIC_TIME_ZONE` либо сохраняет пояс сессии).
+ * Тихо выдумывать пояс за клинику внутри чтения БД нельзя — у клиник с
+ * сохранённым `Europe/Samara` подстановка сдвинула бы границы месяца на час.
  */
 export async function clinicTimeZone(
 	organizationId: string,

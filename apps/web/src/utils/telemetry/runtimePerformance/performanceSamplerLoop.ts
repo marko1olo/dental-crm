@@ -15,6 +15,12 @@ export interface BurstSamplerContext {
 	onBurstComplete: (now: number) => void;
 }
 
+export function unrefTimeoutIfSupported(timer: ReturnType<typeof setTimeout>): void {
+	if (typeof timer === "object" && timer !== null && "unref" in timer && typeof timer.unref === "function") {
+		timer.unref();
+	}
+}
+
 export class PerformanceSamplerLoop {
 	private sampleTimerId: ReturnType<typeof setTimeout> | null = null;
 	private currentRafId: number | null = null;
@@ -33,10 +39,12 @@ export class PerformanceSamplerLoop {
 	public schedule(delayMs: number): void {
 		if (!this.ctx.isRunning() || !this.ctx.isTabVisible()) return;
 		this.cancel();
-		this.sampleTimerId = setTimeout(() => {
+		const timer = setTimeout(() => {
 			this.sampleTimerId = null;
 			this.startBurst();
 		}, delayMs);
+		unrefTimeoutIfSupported(timer);
+		this.sampleTimerId = timer;
 	}
 
 	public startBurst(): void {

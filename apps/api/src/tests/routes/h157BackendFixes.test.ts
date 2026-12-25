@@ -250,9 +250,9 @@ describe("H157 Backend Red Team Fixes (Real SUT Verification)", () => {
 		});
 	});
 
-	describe("3. API default clinic timezone SSOT remains Europe/Samara", () => {
-		it("preserves Europe/Samara default matching clinics.timezone schema", () => {
-			assert.equal(DEFAULT_CLINIC_TIME_ZONE, "Europe/Samara");
+	describe("3. API default clinic timezone SSOT follows Europe/Moscow", () => {
+		it("aligns DEFAULT_CLINIC_TIME_ZONE with @dental/shared/time/clinicTime (Europe/Moscow)", () => {
+			assert.equal(DEFAULT_CLINIC_TIME_ZONE, "Europe/Moscow");
 		});
 	});
 });

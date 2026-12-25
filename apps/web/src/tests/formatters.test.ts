@@ -114,7 +114,7 @@ describe("formatters.ts — Canonical SSOT Formatting Engine", () => {
 			assert.equal(formatRussianDateGost("2026-05-24"), "24.05.2026");
 			assert.equal(formatDateRu("2026-05-24"), "24.05.2026");
 			assert.equal(formatRussianDateGost("2026-05-24T14:30:00.000Z"), "24.05.2026");
-			assert.equal(formatRussianDateGost(new Date(2026, 4, 24)), "24.05.2026");
+			assert.equal(formatRussianDateGost(new Date(Date.UTC(2026, 4, 24, 12, 0))), "24.05.2026");
 			assert.equal(formatRussianDateGost("24.05.2026"), "24.05.2026");
 			assert.equal(formatRussianDateGost(null), "—");
 			assert.equal(formatRussianDateGost(undefined), "—");
@@ -128,10 +128,26 @@ describe("formatters.ts — Canonical SSOT Formatting Engine", () => {
 		});
 
 		it("formatRussianDateTime форматирует дату и время в ДД.ММ.ГГГГ ЧЧ:ММ", () => {
-			const d = new Date(Date.UTC(2026, 4, 24, 11, 30)); // 11:30 UTC = 15:30 Samara (+4)
-			const res = formatRussianDateTime(d, "Europe/Samara");
-			assert.ok(res.includes("24.05.2026"));
-			assert.ok(res.includes("15:30"));
+			const d = new Date(Date.UTC(2026, 4, 24, 11, 30)); // 11:30 UTC = 15:30 Samara (+4) / 14:30 MSK (+3)
+			const resSamara = formatRussianDateTime(d, "Europe/Samara");
+			assert.equal(resSamara, "24.05.2026 15:30");
+
+			// Default / empty / null / invalid fall back to SSOT Europe/Moscow
+			assert.equal(formatRussianDateTime(d), "24.05.2026 14:30");
+			assert.equal(formatRussianDateTime(d, ""), "24.05.2026 14:30");
+			assert.equal(formatRussianDateTime(d, null), "24.05.2026 14:30");
+			assert.equal(formatRussianDateTime(d, "Invalid/Zone"), "24.05.2026 14:30");
+
+			// Midnight crossings: 21:30Z and 22:30Z in MSK (+3), Samara (+4), Vladivostok (+10)
+			const t2130 = new Date("2026-05-10T21:30:00.000Z");
+			assert.equal(formatRussianDateTime(t2130), "11.05.2026 00:30");
+			assert.equal(formatRussianDateTime(t2130, "Europe/Samara"), "11.05.2026 01:30");
+			assert.equal(formatRussianDateTime(t2130, "Asia/Vladivostok"), "11.05.2026 07:30");
+
+			const t2230 = new Date("2026-05-10T22:30:00.000Z");
+			assert.equal(formatRussianDateTime(t2230), "11.05.2026 01:30");
+			assert.equal(formatRussianDateTime(t2230, "Europe/Samara"), "11.05.2026 02:30");
+			assert.equal(formatRussianDateTime(t2230, "Asia/Vladivostok"), "11.05.2026 08:30");
 		});
 
 		it("formatBirthDate форматирует дату рождения с расчетом возраста", () => {

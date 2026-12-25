@@ -247,7 +247,7 @@ export function formatDateTimeRu(
  */
 export function resolveValidIanaTimeZone(
 	timeZone: string | null | undefined,
-	fallbackTimeZone = "Europe/Samara",
+	fallbackTimeZone: string = DEFAULT_CLINIC_TIMEZONE,
 ): string {
 	const candidate = timeZone?.trim();
 	if (candidate && isValidIanaTimeZone(candidate)) {

@@ -225,11 +225,17 @@ export function localDateString(
  */
 export function formatRussianDateTime(
 	value: string | Date | number | null | undefined,
-	timeZone = "Europe/Samara",
+	timeZone: string | null = DEFAULT_CLINIC_TIMEZONE,
 ): string {
 	if (!value) return "—";
 	const d = value instanceof Date ? value : new Date(value);
 	if (Number.isNaN(d.getTime())) return "—";
+
+	const candidateTz = timeZone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz)
+			? candidateTz
+			: DEFAULT_CLINIC_TIMEZONE;
 
 	try {
 		const parts = new Intl.DateTimeFormat("ru-RU", {
@@ -238,7 +244,7 @@ export function formatRussianDateTime(
 			year: "numeric",
 			hour: "2-digit",
 			minute: "2-digit",
-			timeZone,
+			timeZone: resolvedTz,
 		}).formatToParts(d);
 
 		const day = parts.find((p) => p.type === "day")?.value ?? "01";

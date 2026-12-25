@@ -6,7 +6,7 @@ import { FpsTelemetrySampler } from "./fpsTelemetrySampler.js";
 import { LongTaskObserver } from "./longTaskObserver.js";
 import { processBurstMetrics } from "./performanceEvaluator.js";
 import { attachLifecycleObservers, detachLifecycleObservers, type LifecycleObservers } from "./performanceMonitorLifecycle.js";
-import { PerformanceSamplerLoop } from "./performanceSamplerLoop.js";
+import { PerformanceSamplerLoop, unrefTimeoutIfSupported } from "./performanceSamplerLoop.js";
 import { PerformanceStateStore, createInitialMetrics } from "./performanceStateStore.js";
 import { DEFAULT_MONITOR_OPTIONS, type DynamicLoadState, type DynamicPerformanceSnapshot, type RuntimePerformanceMonitorOptions } from "./performanceTypes.js";
 import { logger } from "../../logger.js";
@@ -29,11 +29,18 @@ export class RuntimePerformanceMonitor {
 	private readonly longTaskObs: LongTaskObserver;
 	private readonly samplerLoop: PerformanceSamplerLoop;
 	private readonly store: PerformanceStateStore;
+	private readonly clearFallbackTimers: () => void;
 	private observers: LifecycleObservers = { visibilityListener: null, performanceObserver: null };
 
 	constructor(options: RuntimePerformanceMonitorOptions = {}) {
 		const timerMap = new Map<number, ReturnType<typeof setTimeout>>();
 		let timerSeq = 1;
+		this.clearFallbackTimers = () => {
+			for (const timer of timerMap.values()) {
+				clearTimeout(timer);
+			}
+			timerMap.clear();
+		};
 		const getNow = options.now ?? (typeof performance !== "undefined" && typeof performance.now === "function" ? () => performance.now() : () => Date.now());
 		const getRaf = options.requestAnimationFrame ?? (typeof requestAnimationFrame === "function" ? (cb: (time: number) => void) => requestAnimationFrame(cb) : (cb: (time: number) => void) => {
 			const id = timerSeq++;
@@ -41,6 +48,7 @@ export class RuntimePerformanceMonitor {
 				timerMap.delete(id);
 				cb(getNow());
 			}, 16);
+			unrefTimeoutIfSupported(timer);
 			timerMap.set(id, timer);
 			return id;
 		});
@@ -89,7 +97,9 @@ export class RuntimePerformanceMonitor {
 		if (!this.isRunning) return;
 		this.isRunning = false;
 		this.samplerLoop.cancel();
+		this.clearFallbackTimers();
 		detachLifecycleObservers(this.observers);
+		this.observers = { visibilityListener: null, performanceObserver: null };
 	}
 
 	public getSnapshot(): DynamicPerformanceSnapshot { return this.store.currentSnapshot; }
@@ -115,6 +125,7 @@ export class RuntimePerformanceMonitor {
 		this.fpsSampler.reset();
 		this.longTaskObs.reset();
 		this.samplerLoop.cancel();
+		this.clearFallbackTimers();
 		this.store.update("HEALTHY", "HEALTHY", now, createInitialMetrics(this.isTabVisible), false, now, this.options.syncDomAttributes);
 	}
 

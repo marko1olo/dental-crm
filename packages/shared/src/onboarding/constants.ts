@@ -115,7 +115,7 @@ export const DEFAULT_SCHEDULE_DRAFT: ClinicScheduleDraft = {
 	appointmentBufferMinutes: 5,
 };
 
-export const DEFAULT_CLINIC_TIMEZONE = "Europe/Moscow";
+export { DEFAULT_CLINIC_TIMEZONE } from "../time/clinicTime.js";
 
 export interface TimezoneOption {
 	readonly value: string;
