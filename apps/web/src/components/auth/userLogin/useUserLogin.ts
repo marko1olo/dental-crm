@@ -44,7 +44,7 @@ export function useUserLogin(onSuccess: UserLoginProps["onSuccess"]) {
 		e.preventDefault();
 		const trimmedIdentity = identity.trim();
 		if (!trimmedIdentity || !password) { showToast("Введите Email, телефон или ID клиники и пароль", "warning"); return; }
-		if (password.length < 6) { showToast("Пароль должен содержать не менее 6 символов", "warning"); return; }
+		if (password.length < 8) { showToast("Пароль должен содержать не менее 8 символов", "warning"); return; }
 
 		setLoading(true);
 		try {

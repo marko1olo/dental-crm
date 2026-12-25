@@ -18,6 +18,11 @@ import {
 	replyPreTenantPolicyFailure,
 } from "../tokenHelpers.js";
 import {
+	checkPasswordLoginRateLimit,
+	recordPasswordLoginFailure,
+	resetPasswordLoginRateLimit,
+} from "./loginRateLimiter.js";
+import {
 	clinicLoginBodySchema,
 	clinicLoginValidationMessage,
 } from "./loginValidationSchemas.js";
@@ -50,6 +55,20 @@ export async function handleClinicLogin(
 		demoLoginAllowed() &&
 		loginId === "clinic@example.com" &&
 		password === "dente2026";
+
+	if (!isDemoClinicLogin) {
+		const pwLimit = checkPasswordLoginRateLimit(loginId, request.ip);
+		if (!pwLimit.allowed) {
+			const retryAfter = pwLimit.retryAfterSeconds ?? 900;
+			reply.header("Retry-After", String(retryAfter));
+			return reply.code(429).send({
+				error: "RateLimitExceeded",
+				message:
+					"Слишком много неудачных попыток входа. Повторите попытку позже или обратитесь к администратору клиники.",
+				retryAfter,
+			});
+		}
+	}
 
 	if (isDemoClinicLogin) {
 		try {
@@ -100,6 +119,7 @@ export async function handleClinicLogin(
 				passwordHash: null,
 			};
 		} else {
+			recordPasswordLoginFailure(loginId, request.ip);
 			await authFailureDelay();
 			return reply.code(401).send({
 				error: "AuthError",
@@ -115,6 +135,7 @@ export async function handleClinicLogin(
 		: isDemoClinicLogin;
 
 	if (!isMatch) {
+		recordPasswordLoginFailure(loginId, request.ip);
 		await authFailureDelay();
 		return reply.code(401).send({
 			error: "AuthError",
@@ -122,6 +143,7 @@ export async function handleClinicLogin(
 		});
 	}
 
+	resetPasswordLoginRateLimit(loginId, request.ip);
 	resetRateLimit(request);
 
 	const { token } = signTokenWithKeyRing(

@@ -21,6 +21,7 @@ import { recordAuditEventInDb } from "../../db/auditQuery.js";
 import { onTenantTxCommit } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
 import { invalidateStaffSessionCache } from "../../security/identity.js";
+import { revokeStaffTelegramChatLinksInTx } from "../../telegram/chatLinks.js";
 import { asPlainRecord, assembleStaffProfile, extractHrProfile } from "./staffHelpers.js";
 import type { ExtendedHrProfileStorage } from "./types.js";
 
@@ -359,6 +360,10 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 		};
 
 		const isDeactivating = data.active === false && existingUser.isActive !== false;
+		const isDemotingOwner =
+			existingUser.role === "owner" &&
+			data.role !== undefined &&
+			data.role !== "owner";
 		if (isDeactivating && isSelf) {
 			reply.code(403);
 			return {
@@ -372,6 +377,27 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 				error: "Forbidden",
 				message: "Деактивация учётной записи владельца клиники доступна только владельцу.",
 			};
+		}
+		if (existingUser.role === "owner" && (isDeactivating || isDemotingOwner)) {
+			const otherActiveOwners = await tx
+				.select({ id: schema.users.id })
+				.from(schema.users)
+				.where(
+					and(
+						eq(schema.users.organizationId, organizationId),
+						eq(schema.users.role, "owner"),
+						eq(schema.users.isActive, true),
+						ne(schema.users.id, params.staffId),
+					),
+				)
+				.limit(1);
+			if (otherActiveOwners.length === 0) {
+				reply.code(409);
+				return {
+					error: "LastOwnerProtected",
+					message: "В клинике должен оставаться хотя бы один активный владелец.",
+				};
+			}
 		}
 		const isRoleChanged = data.role !== undefined && data.role !== existingUser.role;
 		const isActiveChanged = data.active !== undefined && data.active !== existingUser.isActive;
@@ -574,6 +600,9 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 				actorUserId: callerUserId,
 				tx,
 			});
+			if (isDeactivating) {
+				await revokeStaffTelegramChatLinksInTx(tx, organizationId, params.staffId);
+			}
 			onTenantTxCommit(() => {
 				invalidateStaffSessionCache(params.staffId, organizationId);
 			});

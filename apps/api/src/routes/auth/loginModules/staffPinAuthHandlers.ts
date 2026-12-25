@@ -11,7 +11,7 @@ import { verifyTokenWithKeyRing } from "../../../security/keyRing.js";
 import { resetRateLimit } from "../../../security/rateLimit.js";
 import { authFailureDelay, demoLoginAllowed, parseAuthPayload } from "../tokenHelpers.js";
 import {
-	recordStaffPinFailure,
+	recordStaffPinFailureForUser,
 	resetStaffPinRateLimit,
 } from "./loginRateLimiter.js";
 import {
@@ -103,10 +103,7 @@ export async function handleStaffUnlock(
 
 	const { user, isMatch } = verificationResult;
 	if (!user || !isMatch) {
-		recordStaffPinFailure(rateLimitCheck.rateLimitKey);
-		if (rateLimitCheck.userRateLimitKey) {
-			recordStaffPinFailure(rateLimitCheck.userRateLimitKey);
-		}
+		recordStaffPinFailureForUser(orgId, input.userId, request.ip);
 		await authFailureDelay();
 		return reply.code(401).send({ error: "AuthError", message: "Неверный PIN-код." });
 	}

@@ -30,11 +30,14 @@ export interface StaffAuthContext {
 
 export interface StaffSessionTelemetry {
 	sessionId: string;
+	id?: string | undefined;
+	deviceLabel?: string | null | undefined;
 	ipAddress: string | null;
 	userAgent: string | null;
 	status: string;
 	connectedAt: string | null;
 	lastActivityAt: string | null;
+	isCurrent?: boolean | undefined;
 }
 
 export interface StaffSessionsReport {

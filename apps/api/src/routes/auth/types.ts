@@ -212,13 +212,28 @@ export const updatePasswordBodySchema = z
 		}
 	});
 
-export const updatePinBodySchema = z.object({
-	oldPin: z
-		.union([z.string(), z.number()])
-		.transform((value) => String(value))
-		.refine((value) => value.length > 0, { message: "required" }),
-	newPin: authPinSchema,
-}).strict();
+export const updatePinBodySchema = z
+	.object({
+		oldPin: z
+			.union([z.string(), z.number()])
+			.transform((value) => String(value).trim())
+			.optional(),
+		currentPassword: z.string().optional(),
+		newPin: authPinSchema,
+	})
+	.strict()
+	.superRefine((data, ctx) => {
+		const hasOldPin = typeof data.oldPin === "string" && data.oldPin.length > 0;
+		const hasCurrentPassword =
+			typeof data.currentPassword === "string" && data.currentPassword.length > 0;
+		if (!hasOldPin && !hasCurrentPassword) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				path: ["oldPin"],
+				message: "Введите текущий PIN-код или пароль от аккаунта.",
+			});
+		}
+	});
 
 export type AuthPayloadSchema<T> = {
 	safeParse: (

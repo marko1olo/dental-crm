@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
@@ -7,11 +7,12 @@ import {
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
 import { withTenantReadCtx } from "../../db/rls.js";
-import { users } from "../../db/schema.js";
+import { staffSessions, users } from "../../db/schema.js";
 import {
 	isStaffSessionActive,
 	verifyActiveStaffSession,
 } from "../../security/identity.js";
+import { roleHasPermission } from "../../security/permissions.js";
 import { isDevelopmentDemoClinicToken } from "../../security/bypass.js";
 import { resolveDemoTokenIdentity } from "../../security/identityModules/tokenSignerAndVerifier.js";
 import { verifyTokenWithKeyRing } from "../../security/keyRing.js";
@@ -31,6 +32,13 @@ const revokeAllBodySchema = z
 		includeCurrent: z.boolean().optional(),
 	})
 	.strict();
+
+const sessionIdParamsSchema = z.object({
+	sessionId: z.string().trim().min(1).max(160),
+});
+
+const UUID_PATTERN =
+	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function readHeaderToken(request: FastifyRequest, headerName: string): string | null {
 	const raw = request.headers[headerName];
@@ -339,7 +347,132 @@ export function registerSessionRoutes(app: FastifyInstance): void {
 				principal.userId,
 				tx,
 			);
-			return { ok: true, sessions };
+			return {
+				ok: true,
+				sessions: sessions.map((session) => ({
+					...session,
+					isCurrent: Boolean(
+						principal.sessionId && session.sessionKey === principal.sessionId,
+					),
+				})),
+			};
+		},
+	});
+
+	// ─── Revoke Specific Staff Session (08W-A) ───────────────────────────────────
+	defineTenantMutation(app, {
+		method: "DELETE",
+		path: "/api/auth/sessions/:sessionId",
+		permission: {
+			customCheck: async (principal) => Boolean(principal.userId),
+		},
+		authOptions: {
+			requireStaffToken: true,
+		},
+		paramsSchema: sessionIdParamsSchema,
+		validationErrorCode: "ValidationError",
+		validationErrorMessage: "Некорректный идентификатор сессии.",
+		idempotency: "optional_header",
+		handler: async ({ tx, principal, organizationId, params, reply }) => {
+			if (!principal.userId) {
+				reply.code(401);
+				return {
+					error: "AuthRequired",
+					message: "Требуется авторизация сотрудника.",
+				};
+			}
+
+			const sessionMatchCond = UUID_PATTERN.test(params.sessionId)
+				? or(
+						eq(staffSessions.sessionKey, params.sessionId),
+						eq(staffSessions.id, params.sessionId),
+					)
+				: eq(staffSessions.sessionKey, params.sessionId);
+
+			const [targetSession] = await tx
+				.select({
+					id: staffSessions.id,
+					userId: staffSessions.userId,
+					sessionKey: staffSessions.sessionKey,
+					revokedAt: staffSessions.revokedAt,
+				})
+				.from(staffSessions)
+				.where(
+					and(
+						eq(staffSessions.organizationId, organizationId),
+						sessionMatchCond,
+					),
+				)
+				.limit(1);
+
+			if (!targetSession) {
+				reply.code(404);
+				return {
+					error: "SessionNotFound",
+					message: "Сессия не найдена.",
+				};
+			}
+
+			const isOwnSession = targetSession.userId === principal.userId;
+			if (!isOwnSession) {
+				const callerRole = (principal.role ?? "").toLowerCase();
+				const canManageStaffSessions =
+					callerRole === "owner" ||
+					roleHasPermission(principal.role, "settings.write");
+				if (!canManageStaffSessions) {
+					reply.code(403);
+					return {
+						error: "Forbidden",
+						message: "Завершать сессии других сотрудников может только руководство клиники.",
+					};
+				}
+
+				const [targetUser] = await tx
+					.select({ id: users.id, role: users.role })
+					.from(users)
+					.where(
+						and(
+							eq(users.id, targetSession.userId),
+							eq(users.organizationId, organizationId),
+						),
+					)
+					.limit(1);
+
+				if (
+					targetUser &&
+					targetUser.role === "owner" &&
+					callerRole !== "owner"
+				) {
+					reply.code(403);
+					return {
+						error: "Forbidden",
+						message: "Завершать сессию владельца клиники может только владелец.",
+					};
+				}
+			}
+
+			if (targetSession.revokedAt !== null) {
+				return {
+					ok: true,
+					revokedCount: 0,
+					wsDisconnected: 0,
+					alreadyRevoked: true,
+				};
+			}
+
+			const result = await revokeStaffSession({
+				organizationId,
+				userId: targetSession.userId,
+				sessionId: targetSession.sessionKey,
+				reason: isOwnSession ? "user_revoke_single" : "admin_revoke_single",
+				tx,
+			});
+
+			return {
+				ok: true,
+				revokedCount: result.revokedCount,
+				wsDisconnected: result.wsDisconnected,
+			};
 		},
 	});
 

@@ -270,6 +270,8 @@ export const StaffProfilePayrollSection: React.FC<StaffProfilePayrollSectionProp
 						type="button"
 						variant="secondary"
 						size="sm"
+						multiline={true}
+						className="w-full sm:w-auto max-md:min-h-[44px] text-left"
 						onClick={() => {
 							onOpenFinanceCommissions?.();
 							openSettingsSection("finance", { subTab: "commissions" });

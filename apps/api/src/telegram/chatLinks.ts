@@ -233,6 +233,34 @@ export async function revokeDenteTelegramChatLink(
 }
 
 /**
+ * 152-ФЗ: мгновенно отзывает все активные Telegram-привязки сотрудника при деактивации,
+ * чтобы уволенный сотрудник перестал получать уведомления о пациентах и расписании.
+ */
+export async function revokeStaffTelegramChatLinksInTx(
+	tx: TenantDb,
+	organizationId: string,
+	staffUserId: string,
+): Promise<number> {
+	const revoked = await tx
+		.update(denteTelegramChatLinks)
+		.set({
+			status: "revoked",
+			revokedAt: sql`CURRENT_TIMESTAMP`,
+			lastUpdateAt: sql`CURRENT_TIMESTAMP`,
+		})
+		.where(
+			and(
+				eq(denteTelegramChatLinks.organizationId, organizationId),
+				eq(denteTelegramChatLinks.subjectType, "staff"),
+				eq(denteTelegramChatLinks.subjectId, staffUserId),
+				eq(denteTelegramChatLinks.status, "active"),
+			),
+		)
+		.returning({ id: denteTelegramChatLinks.id });
+	return revoked.length;
+}
+
+/**
  * Кладёт связку чата в базу и снимает прежние активные связки того же субъекта.
  *
  * Ключ конфликта — `(organization_id, bot_config_id, chat_fingerprint)`, то есть

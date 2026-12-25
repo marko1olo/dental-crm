@@ -411,6 +411,7 @@ const authSessionEntrySchema = z.object({
 	revokedReason: z.string().nullable().optional(),
 	lastSeenAt: z.string(),
 	createdAt: z.string(),
+	isCurrent: z.boolean().optional(),
 });
 
 export type AuthSessionEntryDto = z.infer<typeof authSessionEntrySchema>;
@@ -446,11 +447,14 @@ export type AuthActionMessageResult = z.infer<typeof authActionMessageResponseSc
 
 const staffTelemetrySessionSchema = z.object({
 	sessionId: z.string(),
+	id: z.string().optional(),
+	deviceLabel: z.string().nullable().optional(),
 	ipAddress: z.string().nullable(),
 	userAgent: z.string().nullable(),
 	status: z.string(),
 	connectedAt: z.string().nullable(),
 	lastActivityAt: z.string().nullable(),
+	isCurrent: z.boolean().optional(),
 });
 
 const staffSessionsTelemetryResponseSchema = z.object({
@@ -572,6 +576,71 @@ export async function fetchStaffSessionsTelemetryApi(
 		res,
 		staffSessionsTelemetryResponseSchema,
 		"Не удалось загрузить сессии сотрудника",
+	);
+}
+
+const revokeSingleSessionResponseSchema = z.object({
+	ok: z.boolean(),
+	revokedCount: z.number(),
+	wsDisconnected: z.number(),
+	alreadyRevoked: z.boolean().optional(),
+});
+
+export type RevokeSingleSessionResult = z.infer<typeof revokeSingleSessionResponseSchema>;
+
+export async function revokeSingleAuthSessionApi(
+	sessionId: string,
+): Promise<RevokeSingleSessionResult> {
+	const res = await fetch(
+		resolveApiUrl(`/api/auth/sessions/${encodeURIComponent(sessionId)}`),
+		{
+			method: "DELETE",
+			headers: denteClinicalMutationHeaders(buildJsonMutationHeaders()),
+		},
+	);
+	return parseJsonEnvelope(
+		res,
+		revokeSingleSessionResponseSchema,
+		"Не удалось завершить выбранную сессию",
+	);
+}
+
+export async function updateMyPinApi(params: {
+	readonly newPin: string;
+	readonly oldPin?: string | undefined;
+	readonly currentPassword?: string | undefined;
+}): Promise<AuthActionMessageResult> {
+	const res = await fetch(resolveApiUrl("/api/auth/user/update-pin"), {
+		method: "POST",
+		headers: denteClinicalMutationHeaders(buildJsonMutationHeaders()),
+		body: JSON.stringify({
+			newPin: params.newPin,
+			...(params.oldPin ? { oldPin: params.oldPin } : {}),
+			...(params.currentPassword ? { currentPassword: params.currentPassword } : {}),
+		}),
+	});
+	return parseJsonEnvelope(
+		res,
+		authActionMessageResponseSchema,
+		"Не удалось обновить PIN-код",
+	);
+}
+
+export async function unlockStaffPinLockoutApi(
+	staffId: string,
+): Promise<AuthActionMessageResult> {
+	const res = await fetch(
+		resolveApiUrl(`/api/auth/staff/${encodeURIComponent(staffId)}/unlock-pin`),
+		{
+			method: "POST",
+			headers: denteClinicalMutationHeaders(buildJsonMutationHeaders()),
+			body: JSON.stringify({}),
+		},
+	);
+	return parseJsonEnvelope(
+		res,
+		authActionMessageResponseSchema,
+		"Не удалось снять блокировку PIN-кода",
 	);
 }
 

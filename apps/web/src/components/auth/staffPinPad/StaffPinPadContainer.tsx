@@ -9,7 +9,7 @@ import { type StaffPinPadProps, toStaffUser } from "./staffPinPadTypes";
 export function StaffPinPad(props: StaffPinPadProps) {
 	const {
 		selectedUser, setSelectedUser, pin, setPin, errorShake, loading, errorText, setErrorText,
-		listPhase, activeStaff, handleKeyPress, handleBackspace, handleReset, submitPin,
+		listPhase, activeStaff, handleKeyPress, handleBackspace, handleReset, submitPin, submitPasswordLogin,
 	} = useStaffPinPad(props);
 
 	return (
@@ -45,6 +45,7 @@ export function StaffPinPad(props: StaffPinPadProps) {
 						setPin("1111");
 						void submitPin("1111", target);
 					}}
+					onPasswordUnlock={submitPasswordLogin}
 				/>
 			</div>
 		</div>

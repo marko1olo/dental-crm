@@ -4,7 +4,7 @@ import {
 	staffMemberSchema,
 	updateStaffWorkingHoursSchema,
 } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import {
 	defineStreamRoute,
@@ -25,6 +25,7 @@ import {
 } from "../../../db/settingsQuery.js";
 import { safeLogError } from "../../../observability/logger.js";
 import { revokeAllStaffSessionsForUser } from "../../../security/staffSessionService.js";
+import { revokeStaffTelegramChatLinksInTx } from "../../../telegram/chatLinks.js";
 import { hashCredential } from "../../../utils/cryptoHelper.js";
 import { isValidUuid } from "../../../utils/httpIdempotency.js";
 import {
@@ -446,6 +447,30 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 						message: "Назначать роль владельца клиники может только владелец.",
 					};
 				}
+				const isRemovingOwnerAuthority =
+					targetUser.role === "owner" &&
+					(input.active === false || (input.role !== undefined && input.role !== "owner"));
+				if (isRemovingOwnerAuthority) {
+					const otherActiveOwners = await tx
+						.select({ id: users.id })
+						.from(users)
+						.where(
+							and(
+								eq(users.organizationId, orgId),
+								eq(users.role, "owner"),
+								eq(users.isActive, true),
+								ne(users.id, staffId),
+							),
+						)
+						.limit(1);
+					if (otherActiveOwners.length === 0) {
+						reply.code(409);
+						return {
+							error: "LastOwnerProtected",
+							message: "В клинике должен оставаться хотя бы один активный владелец.",
+						};
+					}
+				}
 				await updateStaffMemberProfileInDb(orgId, staffId, input, tx);
 				if (input.role !== undefined || input.active === false) {
 					await revokeAllStaffSessionsForUser({
@@ -455,6 +480,9 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 						actorUserId: principal.userId,
 						tx,
 					});
+				}
+				if (input.active === false) {
+					await revokeStaffTelegramChatLinksInTx(tx, orgId, staffId);
 				}
 				try {
 					await withSavepoint(tx, (spTx) =>
@@ -537,6 +565,27 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 						message: "Деактивация учётной записи владельца клиники доступна только владельцу.",
 					};
 				}
+				if (targetUser.role === "owner") {
+					const otherActiveOwners = await tx
+						.select({ id: users.id })
+						.from(users)
+						.where(
+							and(
+								eq(users.organizationId, orgId),
+								eq(users.role, "owner"),
+								eq(users.isActive, true),
+								ne(users.id, staffId),
+							),
+						)
+						.limit(1);
+					if (otherActiveOwners.length === 0) {
+						reply.code(409);
+						return {
+							error: "LastOwnerProtected",
+							message: "В клинике должен оставаться хотя бы один активный владелец.",
+						};
+					}
+				}
 				await deactivateStaffMemberInDb(orgId, staffId, tx);
 				await revokeAllStaffSessionsForUser({
 					organizationId: orgId,
@@ -545,6 +594,7 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 					actorUserId: principal.userId,
 					tx,
 				});
+				await revokeStaffTelegramChatLinksInTx(tx, orgId, staffId);
 				try {
 					await withSavepoint(tx, (spTx) =>
 						recordAuditEventInDb(

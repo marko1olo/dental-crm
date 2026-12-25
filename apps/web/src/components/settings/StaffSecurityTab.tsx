@@ -7,19 +7,25 @@ import "./staffProfile.css";
 
 export interface StaffSecurityTabProps {
 	readonly staffMember: StaffProfileExtended;
+	readonly clinicTimezone?: string | null | undefined;
 	readonly onSaved?: (() => void) | undefined;
 	readonly onClose?: (() => void) | undefined;
 }
 
 export const StaffSecurityTab: React.FC<StaffSecurityTabProps> = ({
 	staffMember,
+	clinicTimezone,
 	onSaved,
 }) => {
 	return (
 		<div className="space-y-4 animate-fade-in" data-testid="staff-security-tab">
 			<StaffSecurityPasswordSection staffMember={staffMember} onSaved={onSaved} />
 			<StaffSecurityPinSection staffMember={staffMember} onSaved={onSaved} />
-			<StaffSecurityStatusAndSessions staffMember={staffMember} onSaved={onSaved} />
+			<StaffSecurityStatusAndSessions
+				staffMember={staffMember}
+				clinicTimezone={clinicTimezone}
+				onSaved={onSaved}
+			/>
 		</div>
 	);
 };

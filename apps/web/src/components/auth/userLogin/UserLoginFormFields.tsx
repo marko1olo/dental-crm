@@ -14,12 +14,13 @@ interface UserLoginFormFieldsProps {
 	loading: boolean;
 	detectedType: IdentityType;
 	onSwitchToDemoTour?: (() => void) | undefined;
+	onForgotPassword?: (() => void) | undefined;
 	onSubmit: (e: React.FormEvent) => void;
 }
 
 export function UserLoginFormFields({
 	identity, setIdentity, password, setPassword, showPassword, setShowPassword,
-	loading, detectedType, onSwitchToDemoTour, onSubmit,
+	loading, detectedType, onSwitchToDemoTour, onForgotPassword, onSubmit,
 }: UserLoginFormFieldsProps) {
 	const renderIdentityIcon = () => {
 		switch (detectedType) {
@@ -71,7 +72,7 @@ export function UserLoginFormFields({
 					<label htmlFor="universal-login-password" className="auth-label">
 						<KeyRound size={15} className="auth-icon-inline" /> Пароль
 					</label>
-					<span className="auth-input-subhint">От 6 символов</span>
+					<span className="auth-input-subhint">От 8 символов</span>
 				</div>
 				<DenteInput
 					id="universal-login-password"
@@ -95,6 +96,20 @@ export function UserLoginFormFields({
 						/>
 					}
 				/>
+				{onForgotPassword ? (
+					<div className="flex justify-end pt-1">
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={onForgotPassword}
+							className="auth-link-btn !h-7 !min-h-0 max-md:!min-h-[44px] max-md:!h-11 !px-2 !text-xs"
+							data-testid="user-login-forgot-password-btn"
+						>
+							Забыли пароль?
+						</DenteButton>
+					</div>
+				) : null}
 			</div>
 
 			<DenteButton

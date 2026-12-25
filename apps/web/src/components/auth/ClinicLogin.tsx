@@ -24,6 +24,7 @@ import { logger } from "../../utils/logger";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteInput } from "../ui/DenteInput";
+import { ForgotPasswordHelpPanel } from "./ForgotPasswordHelpPanel";
 
 interface ClinicLoginProps {
 	onLoginSuccess: (clinicProfile: {
@@ -49,6 +50,7 @@ export function ClinicLogin({
 		isDemoShowcaseMode() ? "dente2026" : "",
 	);
 	const [showPassword, setShowPassword] = useState(false);
+	const [showForgotHelp, setShowForgotHelp] = useState(false);
 	const [loading, setLoading] = useState(false);
 
 	const handleSubmit = async (e: React.FormEvent) => {
@@ -58,8 +60,8 @@ export function ClinicLogin({
 			return;
 		}
 
-		if (password.length < 6) {
-			showToast("Пароль должен содержать не менее 6 знаков", "warning");
+		if (password.length < 8) {
+			showToast("Пароль должен содержать не менее 8 символов", "warning");
 			return;
 		}
 
@@ -112,6 +114,12 @@ export function ClinicLogin({
 				</div>
 			</div>
 
+			{showForgotHelp ? (
+				<ForgotPasswordHelpPanel
+					mode="clinic"
+					onBack={() => setShowForgotHelp(false)}
+				/>
+			) : (
 			<form onSubmit={handleSubmit} className="auth-form">
 				<div className="auth-form-group">
 					<label htmlFor="clinic-login-email" className="auth-label">
@@ -134,7 +142,7 @@ export function ClinicLogin({
 						<label htmlFor="clinic-login-password" className="auth-label">
 							<KeyRound size={15} className="auth-icon-inline" /> Пароль
 						</label>
-						<span className="auth-input-subhint">От 6 знаков</span>
+						<span className="auth-input-subhint">От 8 символов</span>
 					</div>
 					<DenteInput
 						id="clinic-login-password"
@@ -158,6 +166,18 @@ export function ClinicLogin({
 							/>
 						}
 					/>
+					<div className="flex justify-end pt-1">
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => setShowForgotHelp(true)}
+							className="auth-link-btn !h-7 !min-h-0 max-md:!min-h-[44px] max-md:!h-11 !px-2 !text-xs"
+							data-testid="clinic-login-forgot-password-btn"
+						>
+							Забыли пароль?
+						</DenteButton>
+					</div>
 				</div>
 
 				<DenteButton type="submit" variant="primary" size="lg" fullWidth loading={loading} className="auth-submit-btn auth-submit-btn--glow" rightIcon={!loading ? <ArrowRight size={18} /> : undefined}>
@@ -176,6 +196,7 @@ export function ClinicLogin({
 					Быстрый вход в Демо-режим клиники (Без пароля)
 				</DenteButton>
 			</form>
+			)}
 
 			<div className="auth-footer-hints auth-footer-hints--border">
 				{onSwitchToUserLogin && (

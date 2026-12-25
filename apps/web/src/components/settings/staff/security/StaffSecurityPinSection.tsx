@@ -1,7 +1,9 @@
 import type { StaffProfileExtended } from "@dental/shared";
-import { KeyRound, Smartphone } from "lucide-react";
+import { KeyRound, Smartphone, Unlock } from "lucide-react";
 import React, { useState } from "react";
+import { HttpResponseError } from "../../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../../lib/panelStateText";
+import { unlockStaffPinLockoutApi } from "../../../../services/authApi";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { settingsRequestRawResult } from "../../../../services/settingsApi";
 import { showToast } from "../../../GlobalToast";
@@ -65,8 +67,30 @@ interface Props {
 export const StaffSecurityPinSection: React.FC<Props> = ({ staffMember, onSaved }) => {
 	const [pinDraft, setPinDraft] = useState("");
 	const [isSaving, setIsSaving] = useState(false);
+	const [isUnlocking, setIsUnlocking] = useState(false);
 
 	const isPinLengthValid = isValidStaffPinDraft(pinDraft);
+
+	const handleUnlockPin = async () => {
+		setIsUnlocking(true);
+		try {
+			const res = await unlockStaffPinLockoutApi(staffMember.id);
+			showToast(
+				res.message || "Блокировка PIN-кода снята — сотрудник может снова войти у кресла",
+				"success",
+			);
+			onSaved?.();
+		} catch (err: unknown) {
+			clientLogger.warn("[StaffSecurityPinSection] Failed to clear PIN lockout", err);
+			const msg =
+				err instanceof HttpResponseError && err.message.trim()
+					? err.message
+					: actionFailureToast("Блокировка PIN-кода не снята", err instanceof HttpResponseError ? err.status : null);
+			showToast(msg, "error");
+		} finally {
+			setIsUnlocking(false);
+		}
+	};
 
 	const handleUpdatePin = async (e: React.FormEvent) => {
 		e.preventDefault();
@@ -101,28 +125,45 @@ export const StaffSecurityPinSection: React.FC<Props> = ({ staffMember, onSaved 
 			<p className="text-xs text-[var(--muted)] m-0">
 				От 4 до 12 цифр для быстрого входа врача и ассистента на планшете у кресла.
 			</p>
-			<form onSubmit={handleUpdatePin} className="flex gap-2 items-center">
-				<div className="w-36 shrink-0">
-					<DenteInput
-						type="password"
-						aria-label="PIN-код для планшета"
-						maxLength={MAX_PIN_DIGITS}
-						placeholder="4–12 цифр"
-						value={pinDraft}
-						onChange={(e) => setPinDraft(sanitizeStaffPinDraft(e.target.value))}
-						className="text-center tracking-widest"
-					/>
+			<form onSubmit={handleUpdatePin} className="space-y-2.5">
+				<DenteInput
+					type="password"
+					inputMode="numeric"
+					aria-label="PIN-код для планшета"
+					maxLength={MAX_PIN_DIGITS}
+					placeholder="4–12 цифр"
+					value={pinDraft}
+					onChange={(e) => setPinDraft(sanitizeStaffPinDraft(e.target.value))}
+					className="text-center tracking-widest"
+				/>
+				<div className="flex flex-wrap items-center gap-2">
+					<DenteButton
+						type="submit"
+						variant="secondary"
+						clinicalAutonomy={true}
+						loading={isSaving}
+						disabled={isSaving || !isPinLengthValid}
+						className="min-h-[44px] sm:min-h-[36px] max-sm:w-full"
+						leftIcon={<KeyRound size={14} />}
+						data-testid="btn-staff-security-set-pin"
+					>
+						<span>{isSaving ? "Сохраняем" : "Установить PIN"}</span>
+					</DenteButton>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						multiline={true}
+						loading={isUnlocking}
+						disabled={isUnlocking}
+						onClick={() => void handleUnlockPin()}
+						className="min-h-[44px] sm:min-h-[36px] max-sm:w-full"
+						leftIcon={<Unlock size={14} />}
+						data-testid="btn-staff-security-unlock-pin"
+					>
+						Снять блокировку PIN
+					</DenteButton>
 				</div>
-				<DenteButton
-					type="submit"
-					variant="secondary"
-					clinicalAutonomy={false}
-					disabled={isSaving || !isPinLengthValid}
-					className="min-h-[44px] sm:min-h-[36px]"
-					leftIcon={<KeyRound size={14} />}
-				>
-					<span>{isSaving ? "Сохраняем" : "Установить PIN"}</span>
-				</DenteButton>
 			</form>
 		</div>
 	);

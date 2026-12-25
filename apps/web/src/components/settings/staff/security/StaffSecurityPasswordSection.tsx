@@ -1,5 +1,5 @@
 import { evaluatePasswordEntropy, type StaffProfileExtended } from "@dental/shared";
-import { Eye, EyeOff, Lock, ShieldCheck } from "lucide-react";
+import { Check, Copy, Eye, EyeOff, Lock, RefreshCw, ShieldCheck } from "lucide-react";
 import React, { useEffect, useMemo, useState } from "react";
 import { actionFailureToast } from "../../../../lib/panelStateText";
 import { clientLogger } from "../../../../services/logging/clientLogger";
@@ -8,8 +8,50 @@ import {
 	settingsRequestRawResult,
 } from "../../../../services/settingsApi";
 import { showToast } from "../../../GlobalToast";
-import { DenteButton, DenteInput } from "../../../ui";
+import { copyToClinicClipboard, DenteButton, DenteInput } from "../../../ui";
 import { parseStaffMutationPayload } from "../../settingsInviteRoles";
+
+const UPPER_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+const LOWER_CHARS = "abcdefghijkmnopqrstuvwxyz";
+const DIGIT_CHARS = "23456789";
+const ALL_PASSWORD_CHARS = `${UPPER_CHARS}${LOWER_CHARS}${DIGIT_CHARS}`;
+
+function nextCryptoIndex(maxExclusive: number): number {
+	if (maxExclusive <= 1) return 0;
+	const buf = new Uint32Array(1);
+	const limit = Math.floor(0x1_0000_0000 / maxExclusive) * maxExclusive;
+	for (;;) {
+		crypto.getRandomValues(buf);
+		const value = buf[0] ?? 0;
+		if (value < limit) return value % maxExclusive;
+	}
+}
+
+/**
+ * Генерирует криптостойкий 12-символьный временный пароль без путаных символов (`0/O/l/1/I`),
+ * гарантируя наличие заглавных, строчных букв и цифр.
+ */
+export function generateStrongTemporaryPassword(length = 12): string {
+	const safeLen = Math.max(12, Math.min(24, Math.trunc(length)));
+	const chars: string[] = [
+		UPPER_CHARS[nextCryptoIndex(UPPER_CHARS.length)] ?? "A",
+		LOWER_CHARS[nextCryptoIndex(LOWER_CHARS.length)] ?? "a",
+		DIGIT_CHARS[nextCryptoIndex(DIGIT_CHARS.length)] ?? "7",
+		UPPER_CHARS[nextCryptoIndex(UPPER_CHARS.length)] ?? "K",
+		LOWER_CHARS[nextCryptoIndex(LOWER_CHARS.length)] ?? "m",
+		DIGIT_CHARS[nextCryptoIndex(DIGIT_CHARS.length)] ?? "4",
+	];
+	while (chars.length < safeLen) {
+		chars.push(ALL_PASSWORD_CHARS[nextCryptoIndex(ALL_PASSWORD_CHARS.length)] ?? "x");
+	}
+	for (let i = chars.length - 1; i > 0; i -= 1) {
+		const j = nextCryptoIndex(i + 1);
+		const tmp = chars[i];
+		chars[i] = chars[j] ?? "";
+		chars[j] = tmp ?? "";
+	}
+	return chars.join("");
+}
 
 const TECHNICAL_ERROR_LEAK_RE = /\b(?:HTTP\s*\d{3}|SQL|UUID|JSON|ECONNREFUSED|FastifyError|TypeError|SyntaxError)\b/i;
 
@@ -56,11 +98,32 @@ export const StaffSecurityPasswordSection: React.FC<Props> = ({ staffMember, onS
 	const [passwordDraft, setPasswordDraft] = useState("");
 	const [showPassword, setShowPassword] = useState(false);
 	const [isSaving, setIsSaving] = useState(false);
+	const [copied, setCopied] = useState(false);
+	const [isGeneratedDraft, setIsGeneratedDraft] = useState(false);
 	const [serverEval, setServerEval] = useState<{
 		readonly scorePercent: number;
 		readonly labelRu: string;
 		readonly effectiveEntropyBits: number;
 	} | null>(null);
+
+	const handleGeneratePassword = () => {
+		const generated = generateStrongTemporaryPassword(12);
+		setPasswordDraft(generated);
+		setShowPassword(true);
+		setCopied(false);
+		setIsGeneratedDraft(true);
+	};
+
+	const handleCopyPassword = async () => {
+		if (!passwordDraft) return;
+		const ok = await copyToClinicClipboard(passwordDraft);
+		if (ok) {
+			setCopied(true);
+			showToast("Временный пароль скопирован — передайте его сотруднику", "success");
+		} else {
+			showToast("Не удалось скопировать пароль автоматически — выделите текст в поле", "warning");
+		}
+	};
 
 	const localEntropy = useMemo(() => evaluatePasswordEntropy(passwordDraft), [passwordDraft]);
 
@@ -120,6 +183,8 @@ export const StaffSecurityPasswordSection: React.FC<Props> = ({ staffMember, onS
 				return;
 			}
 			setPasswordDraft("");
+			setIsGeneratedDraft(false);
+			setCopied(false);
 			showToast("Пароль обновлён — старый пароль больше не работает", "success");
 			onSaved?.();
 		} finally {
@@ -140,7 +205,10 @@ export const StaffSecurityPasswordSection: React.FC<Props> = ({ staffMember, onS
 						aria-label="Новый надёжный пароль"
 						placeholder="Новый надёжный пароль"
 						value={passwordDraft}
-						onChange={(e) => setPasswordDraft(e.target.value)}
+						onChange={(e) => {
+							setPasswordDraft(e.target.value);
+							setIsGeneratedDraft(false);
+						}}
 						className="pr-10"
 					/>
 					<DenteButton
@@ -155,21 +223,63 @@ export const StaffSecurityPasswordSection: React.FC<Props> = ({ staffMember, onS
 					</DenteButton>
 				</div>
 				{passwordDraft && (
-					<div className="text-[11px] text-[var(--muted)] flex items-center justify-between">
-						<span>Надёжность: {entropy.scorePercent >= 60 ? "Высокая" : "Средняя / Слабая"} ({entropy.labelRu})</span>
-						<span>{entropy.effectiveEntropyBits} бит</span>
+					<div className="text-[11px] text-[var(--muted)] flex items-center justify-between gap-2">
+						<span className="min-w-0 break-words">Стойкость: {entropy.labelRu}</span>
+						<span className="whitespace-nowrap shrink-0 font-mono tabular-nums">
+							{Math.round(entropy.effectiveEntropyBits)} бит
+						</span>
 					</div>
 				)}
-				<DenteButton
-					type="submit"
-					variant="secondary"
-					clinicalAutonomy={false}
-					disabled={isSaving || !passwordDraft}
-					className="min-h-[44px] sm:min-h-[36px]"
-					leftIcon={<ShieldCheck size={14} />}
-				>
-					<span>{isSaving ? "Сохраняем" : "Сменить пароль"}</span>
-				</DenteButton>
+				{isGeneratedDraft && passwordDraft ? (
+					<p
+						className="m-0 text-xs text-[var(--warn-fg,var(--amber-fg,#b45309))] bg-[var(--warn-bg,var(--paper-soft))] border border-[var(--line)] rounded-lg px-2.5 py-1.5"
+						data-testid="staff-security-generated-unsaved-hint"
+					>
+						Новый пароль пока не применён — нажмите «Сменить пароль», иначе вход по нему не сработает.
+					</p>
+				) : null}
+				<div className="flex flex-wrap items-center gap-2 pt-0.5">
+					<DenteButton
+						type="submit"
+						variant="secondary"
+						multiline={true}
+						clinicalAutonomy={true}
+						loading={isSaving}
+						disabled={isSaving || !passwordDraft}
+						className="min-h-[44px] sm:min-h-[36px] max-sm:w-full"
+						leftIcon={<ShieldCheck size={14} />}
+						data-testid="btn-staff-security-save-password"
+					>
+						<span>{isSaving ? "Сохраняем" : "Сменить пароль"}</span>
+					</DenteButton>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						multiline={true}
+						disabled={isSaving}
+						onClick={handleGeneratePassword}
+						className="min-h-[44px] sm:min-h-[36px] max-sm:w-full"
+						leftIcon={<RefreshCw size={14} />}
+						data-testid="btn-staff-security-generate-password"
+					>
+						Сгенерировать пароль
+					</DenteButton>
+					{passwordDraft ? (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							multiline={true}
+							onClick={() => void handleCopyPassword()}
+							className="min-h-[44px] sm:min-h-[36px] max-sm:w-full"
+							leftIcon={copied ? <Check size={14} /> : <Copy size={14} />}
+							data-testid="btn-staff-security-copy-password"
+						>
+							{copied ? "Скопировано" : "Скопировать"}
+						</DenteButton>
+					) : null}
+				</div>
 			</form>
 		</div>
 	);

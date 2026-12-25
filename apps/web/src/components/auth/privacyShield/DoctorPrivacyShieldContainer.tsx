@@ -1,4 +1,10 @@
-import React from "react";
+import React, { useState } from "react";
+import { Eye, EyeOff, KeyRound } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
+import { DenteInput } from "../../ui/DenteInput";
+import { DENTE_CLINIC_TOKEN_KEY, DENTE_PRIVACY_SHIELD_LOCKED_KEY, DENTE_STAFF_TOKEN_KEY, safeLocalStorageRemoveItem, safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
+import { staffLoginApi } from "../../../services/authApi";
+import { showToast } from "../../GlobalToast";
 import { AuthArtBackground } from "../AuthArtBackground";
 import { DoctorPrivacyShieldPinPad } from "../DoctorPrivacyShieldPinPad";
 import type { DoctorPrivacyShieldProps } from "../doctorPrivacyShieldHelpers";
@@ -15,10 +21,61 @@ export function DoctorPrivacyShield({
 	onFullLock,
 	className = "",
 }: DoctorPrivacyShieldProps) {
+	const [passwordMode, setPasswordMode] = useState(false);
+	const [identityDraft, setIdentityDraft] = useState("");
+	const [passwordDraft, setPasswordDraft] = useState("");
+	const [showPassword, setShowPassword] = useState(false);
+	const [passwordLoading, setPasswordLoading] = useState(false);
+	const [passwordError, setPasswordError] = useState<string | null>(null);
+
 	const { pin, errorShake, loading, errorText, handleKeyPress, handleBackspace, handleClear } =
-		usePrivacyShieldPin(isOpen, doctor, onUnlock);
+		usePrivacyShieldPin(isOpen && !passwordMode, doctor, onUnlock);
 
 	if (!isOpen) return null;
+
+	const defaultIdentity =
+		typeof doctor?.email === "string" && doctor.email.trim()
+			? doctor.email.trim()
+			: typeof doctor?.phone === "string" && doctor.phone.trim()
+				? doctor.phone.trim()
+				: "";
+	const effectiveIdentity = identityDraft.trim() || defaultIdentity;
+
+	const handlePasswordUnlockSubmit = async (e: React.FormEvent) => {
+		e.preventDefault();
+		if (!effectiveIdentity || !passwordDraft) {
+			setPasswordError("Введите email или телефон и пароль.");
+			return;
+		}
+		setPasswordLoading(true);
+		setPasswordError(null);
+		try {
+			const res = await staffLoginApi(effectiveIdentity, passwordDraft);
+			if (!res.ok) {
+				const msg = res.message || "Неверный логин или пароль.";
+				setPasswordError(msg);
+				showToast(msg, "error");
+				return;
+			}
+			if (res.data.clinicToken) {
+				safeLocalStorageSetItem(DENTE_CLINIC_TOKEN_KEY, res.data.clinicToken);
+			}
+			safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, res.data.staffToken);
+			safeLocalStorageRemoveItem(DENTE_PRIVACY_SHIELD_LOCKED_KEY);
+			setPasswordDraft("");
+			setPasswordMode(false);
+			showToast("Приём возобновлён по паролю. Все данные на месте.", "success");
+			onUnlock(res.data.user);
+		} catch (err: unknown) {
+			const msg = err instanceof Error && err.message.trim()
+				? err.message
+				: "Ошибка связи с сервером при входе по паролю.";
+			setPasswordError(msg);
+			showToast(msg, "error");
+		} finally {
+			setPasswordLoading(false);
+		}
+	};
 
 	return (
 		<div
@@ -34,14 +91,107 @@ export function DoctorPrivacyShield({
 				}`}
 			>
 				<PrivacyShieldCardHeader doctor={doctor} />
-				<PrivacyShieldDotsAndError pin={pin} errorText={errorText} />
-				<DoctorPrivacyShieldPinPad
-					pin={pin}
-					loading={loading}
-					onKeyPress={handleKeyPress}
-					onClear={handleClear}
-					onBackspace={handleBackspace}
-				/>
+				{passwordMode ? (
+					<form
+						onSubmit={handlePasswordUnlockSubmit}
+						className="w-full space-y-3 text-left mt-3 mb-3"
+						data-testid="privacy-shield-password-form"
+					>
+						{passwordError ? (
+							<div
+								role="alert"
+								className="rounded-lg bg-[var(--bad-bg)] text-[var(--bad-fg)] px-3 py-2 text-xs text-center"
+							>
+								{passwordError}
+							</div>
+						) : null}
+						<DenteInput
+							type="text"
+							label="Email или телефон"
+							value={identityDraft || defaultIdentity}
+							onChange={(e) => setIdentityDraft(e.target.value)}
+							placeholder="doctor@clinic.ru"
+							disabled={passwordLoading}
+							autoComplete="username"
+							data-testid="privacy-shield-password-identity"
+						/>
+						<DenteInput
+							type={showPassword ? "text" : "password"}
+							label="Личный пароль"
+							value={passwordDraft}
+							onChange={(e) => setPasswordDraft(e.target.value)}
+							placeholder="Введите пароль"
+							disabled={passwordLoading}
+							autoComplete="current-password"
+							data-testid="privacy-shield-password-input"
+							rightSlot={
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									onClick={() => setShowPassword((v) => !v)}
+									aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
+									className="!h-7 !min-h-0 max-md:!h-11 max-md:!min-h-[44px] max-md:!min-w-[44px] !px-1.5"
+								>
+									{showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+								</DenteButton>
+							}
+						/>
+						<DenteButton
+							type="submit"
+							variant="primary"
+							size="md"
+							fullWidth
+							loading={passwordLoading}
+							disabled={passwordLoading || !effectiveIdentity || !passwordDraft}
+							className="max-md:min-h-[44px] max-md:h-11"
+							data-testid="privacy-shield-password-submit"
+						>
+							Разблокировать по паролю
+						</DenteButton>
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							fullWidth
+							disabled={passwordLoading}
+							onClick={() => {
+								setPasswordMode(false);
+								setPasswordDraft("");
+								setPasswordError(null);
+							}}
+							className="max-md:min-h-[44px] max-md:h-11"
+						>
+							Вернуться к PIN-коду
+						</DenteButton>
+					</form>
+				) : (
+					<>
+						<PrivacyShieldDotsAndError pin={pin} errorText={errorText} />
+						<DoctorPrivacyShieldPinPad
+							pin={pin}
+							loading={loading}
+							onKeyPress={handleKeyPress}
+							onClear={handleClear}
+							onBackspace={handleBackspace}
+						/>
+						<div className="pt-2 pb-1">
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="sm"
+								multiline={true}
+								disabled={loading}
+								onClick={() => setPasswordMode(true)}
+								className="text-[var(--ink-muted)] hover:text-[var(--ink)] text-xs max-md:min-h-[44px] max-md:h-11"
+								leftIcon={<KeyRound className="w-3.5 h-3.5 shrink-0" />}
+								data-testid="privacy-shield-forgot-pin-btn"
+							>
+								Забыли PIN? Войти по паролю
+							</DenteButton>
+						</div>
+					</>
+				)}
 				<PrivacyShieldFooter onFullLock={onFullLock} onClinicLogout={onClinicLogout} />
 			</div>
 		</div>

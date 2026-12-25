@@ -20,6 +20,12 @@ import {
 	readUnderBypass,
 	replyPreTenantPolicyFailure,
 } from "../tokenHelpers.js";
+import {
+	checkPasswordLoginRateLimit,
+	recordPasswordLoginFailure,
+	resetAllPinRateLimitsForUser,
+	resetPasswordLoginRateLimit,
+} from "./loginRateLimiter.js";
 import { loginBodySchema } from "./loginValidationSchemas.js";
 
 /**
@@ -82,6 +88,20 @@ export async function handleUniversalLogin(
 		demoLoginAllowed() &&
 		loginIdentifier === "clinic@example.com" &&
 		password === "dente2026";
+
+	if (!isDemoUserLogin && !isDemoClinicLogin) {
+		const pwLimit = checkPasswordLoginRateLimit(loginIdentifier, request.ip);
+		if (!pwLimit.allowed) {
+			const retryAfter = pwLimit.retryAfterSeconds ?? 900;
+			reply.header("Retry-After", String(retryAfter));
+			return reply.code(429).send({
+				error: "RateLimitExceeded",
+				message:
+					"Слишком много неудачных попыток входа. Повторите попытку позже или обратитесь к администратору клиники.",
+				retryAfter,
+			});
+		}
+	}
 
 	if (isDemoClinicLogin) {
 		try {
@@ -281,6 +301,7 @@ export async function handleUniversalLogin(
 			: false;
 
 		if (!isMatch) {
+			recordPasswordLoginFailure(loginIdentifier, request.ip);
 			await authFailureDelay();
 			return reply.code(401).send({
 				error: "AuthError",
@@ -288,6 +309,7 @@ export async function handleUniversalLogin(
 			});
 		}
 
+		resetPasswordLoginRateLimit(loginIdentifier, request.ip);
 		resetRateLimit(request);
 
 		// Находим исключительно активного владельца клиники (AUTH-P1-6: не пускать за случайного ассистента)
@@ -405,6 +427,7 @@ export async function handleUniversalLogin(
 				};
 			}
 		} else {
+			recordPasswordLoginFailure(loginIdentifier, request.ip);
 			await authFailureDelay();
 			return reply.code(401).send({
 				error: "AuthError",
@@ -420,12 +443,14 @@ export async function handleUniversalLogin(
 			? await verifyCredential(password, user.passwordHash)
 			: false);
 	if (!isMatch) {
+		recordPasswordLoginFailure(loginIdentifier, request.ip);
 		await authFailureDelay();
 		return reply
 			.code(401)
 			.send({ error: "AuthError", message: "Неверный email или пароль." });
 	}
 
+	resetPasswordLoginRateLimit(loginIdentifier, request.ip);
 	resetRateLimit(request);
 
 	// Арендатор здесь уже известен. БЫЛО: .catch(() => []) — ошибка чтения
@@ -471,6 +496,8 @@ export async function handleUniversalLogin(
 	} catch (sessErr) {
 		return replySessionIssueFailure(request, reply, sessErr);
 	}
+
+	resetAllPinRateLimitsForUser(userOrgId, user.id);
 
 	const { token: clinicToken } = signTokenWithKeyRing(
 		{

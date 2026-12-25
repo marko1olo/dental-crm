@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useState } from "react";
 import { Shield } from "lucide-react";
 import { DEFAULT_CLINIC_BRANDING, useClinicBranding } from "../../../providers/ClinicBrandingProvider";
+import { ForgotPasswordHelpPanel } from "../ForgotPasswordHelpPanel";
 import { UserLoginFooter } from "./UserLoginFooter";
 import { UserLoginFormFields } from "./UserLoginFormFields";
 import { UserLoginQuickResume } from "./UserLoginQuickResume";
@@ -14,6 +15,7 @@ export function UserLogin({
 	onSwitchToClinicMode,
 	onSwitchToDemoTour,
 }: UserLoginProps) {
+	const [showForgotHelp, setShowForgotHelp] = useState(false);
 	const {
 		identity, setIdentity, password, setPassword, showPassword, setShowPassword,
 		loading, isOnline, greeting, quickResume, detectedType, handleSubmit, handleQuickResumeLogin,
@@ -47,20 +49,30 @@ export function UserLogin({
 				</p>
 			</div>
 
-			<UserLoginQuickResume quickResume={quickResume} onResume={handleQuickResumeLogin} />
+			{showForgotHelp ? (
+				<ForgotPasswordHelpPanel
+					mode="user"
+					onBack={() => setShowForgotHelp(false)}
+				/>
+			) : (
+				<>
+					<UserLoginQuickResume quickResume={quickResume} onResume={handleQuickResumeLogin} />
 
-			<UserLoginFormFields
-				identity={identity}
-				setIdentity={setIdentity}
-				password={password}
-				setPassword={setPassword}
-				showPassword={showPassword}
-				setShowPassword={setShowPassword}
-				loading={loading}
-				detectedType={detectedType}
-				onSwitchToDemoTour={onSwitchToDemoTour}
-				onSubmit={handleSubmit}
-			/>
+					<UserLoginFormFields
+						identity={identity}
+						setIdentity={setIdentity}
+						password={password}
+						setPassword={setPassword}
+						showPassword={showPassword}
+						setShowPassword={setShowPassword}
+						loading={loading}
+						detectedType={detectedType}
+						onSwitchToDemoTour={onSwitchToDemoTour}
+						onForgotPassword={() => setShowForgotHelp(true)}
+						onSubmit={handleSubmit}
+					/>
+				</>
+			)}
 
 			<UserLoginFooter
 				onSwitchToRegister={onSwitchToRegister}

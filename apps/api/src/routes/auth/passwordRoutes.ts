@@ -1,6 +1,10 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { definePublicRoute } from "../../core/routeFactories.js";
+import { z } from "zod";
+import {
+	definePublicRoute,
+	defineTenantMutation,
+} from "../../core/routeFactories.js";
 import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	auditEvents,
@@ -39,9 +43,14 @@ import {
 	updatePasswordBodySchema,
 	updatePinBodySchema,
 } from "./types.js";
+import { resetAllPinRateLimitsForUser } from "./loginModules/loginRateLimiter.js";
 
 const UUID_PATTERN =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const unlockPinParamsSchema = z.object({
+	staffId: z.string().trim().uuid(),
+});
 
 function readStaffTokenFromHeaders(request: FastifyRequest): string | undefined {
 	const staffHeader = request.headers["x-dente-staff-token"];
@@ -309,7 +318,7 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 				const orgId = identity.organizationId;
 				const target = await withTenantReadCtx(orgId, async (tx) => {
 					const [row] = await tx
-						.select({ id: users.id })
+						.select({ id: users.id, role: users.role })
 						.from(users)
 						.where(
 							and(
@@ -324,6 +333,16 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 					return reply.code(404).send({
 						error: "UserNotFound",
 						message: "Сотрудник не найден в вашей организации.",
+					});
+				}
+				if (
+					target.role === "owner" &&
+					(identity.role ?? "").toLowerCase() !== "owner" &&
+					!hasValidSetupKey
+				) {
+					return reply.code(403).send({
+						error: "Forbidden",
+						message: "Изменять PIN-код владельца клиники может только владелец.",
 					});
 				}
 			}
@@ -365,7 +384,27 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 			}
 
 			const pinOrganizationId = targetOrganizationId;
-			const pinUpdated = await withTenantWriteCtx(pinOrganizationId, async (tx) => {
+			const pinOutcome = await withTenantWriteCtx(pinOrganizationId, async (tx) => {
+				const [targetRow] = await tx
+					.select({ id: users.id, role: users.role })
+					.from(users)
+					.where(
+						and(
+							eq(users.id, body.userId),
+							eq(users.organizationId, pinOrganizationId),
+						),
+					)
+					.limit(1);
+				if (!targetRow) return "not_found" as const;
+				if (
+					isOrgAdmin &&
+					targetRow.role === "owner" &&
+					(identity.role ?? "").toLowerCase() !== "owner" &&
+					!hasValidSetupKey
+				) {
+					return "forbidden_owner" as const;
+				}
+
 				const changed = await tx
 					.update(users)
 					.set({ pinCodeHash: hash })
@@ -376,7 +415,7 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 						),
 					)
 					.returning({ id: users.id });
-				if (!changed.length) return false;
+				if (!changed.length) return "not_found" as const;
 
 				await tx.insert(auditEvents).values({
 					organizationId: pinOrganizationId,
@@ -395,9 +434,18 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 					actorUserId: identity.userId ?? body.userId,
 					tx,
 				});
-				return true;
+				onTenantTxCommit(() => {
+					resetAllPinRateLimitsForUser(pinOrganizationId, body.userId);
+				});
+				return "ok" as const;
 			});
-			if (!pinUpdated) {
+			if (pinOutcome === "forbidden_owner") {
+				return reply.code(403).send({
+					error: "Forbidden",
+					message: "Изменять PIN-код владельца клиники может только владелец.",
+				});
+			}
+			if (pinOutcome === "not_found") {
 				return reply.code(404).send({
 					error: "UserNotFound",
 					message: "Сотрудник не найден в организации.",
@@ -499,6 +547,10 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 					.send({ error: "AuthError", message: "Старый пароль неверен." });
 			}
 
+			const currentSessionId =
+				typeof payload.sessionId === "string" && payload.sessionId.trim().length > 0
+					? payload.sessionId
+					: undefined;
 			const newPasswordHash = await hashCredential(newPassword);
 			await withTenantWriteCtx(user.organizationId, async (tx) => {
 				await tx
@@ -523,6 +575,7 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 					userId: user.id,
 					reason: "password_changed",
 					actorUserId: user.id,
+					...(currentSessionId ? { exceptSessionId: currentSessionId } : {}),
 					tx,
 				});
 			});
@@ -566,6 +619,12 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 			if (!sessionOk) return;
 			const parsed = updatePinBodySchema.safeParse(request.body ?? {});
 			if (!parsed.success) {
+				const rawRec = authBodyRecord(request.body);
+				const hasNewPinInRaw =
+					rawRec !== null &&
+					"newPin" in rawRec &&
+					typeof rawRec.newPin === "string" &&
+					rawRec.newPin.trim().length > 0;
 				const message = authSchemaMessage(
 					parsed.error,
 					"Введите старый и новый PIN-код.",
@@ -574,11 +633,26 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 							match: "PIN должен состоять из 4–12 цифр.",
 							message: "PIN должен состоять из 4–12 цифр.",
 						},
+						...(hasNewPinInRaw
+							? [
+									{
+										match: "Введите текущий PIN-код или пароль от аккаунта.",
+										message: "Введите текущий PIN-код или пароль от аккаунта.",
+									},
+								]
+							: []),
 					],
 				);
 				return reply.code(400).send({ error: "ValidationError", message });
 			}
-			const { oldPin, newPin } = parsed.data;
+			const { oldPin, currentPassword, newPin } = parsed.data;
+
+			if (!UUID_PATTERN.test(userId)) {
+				return reply.code(400).send({
+					error: "ValidationError",
+					message: "Некорректный идентификатор сотрудника.",
+				});
+			}
 
 			const userConditions = [eq(users.id, userId)];
 			if (orgId) {
@@ -603,25 +677,55 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 								.limit(1),
 						)
 					).row ?? null;
-			if (!user?.pinCodeHash)
+			if (!user) {
 				return reply.code(401).send({
 					error: "AuthError",
-					message: "Пользователь не найден или PIN не установлен.",
+					message: "Пользователь не найден.",
 				});
+			}
 
-			if (!UUID_PATTERN.test(userId)) {
+			const hasCurrentPassword =
+				typeof currentPassword === "string" && currentPassword.length > 0;
+			const hasOldPin = typeof oldPin === "string" && oldPin.length > 0;
+
+			if (hasCurrentPassword) {
+				if (!user.passwordHash) {
+					return reply.code(400).send({
+						error: "ValidationError",
+						message: "Для аккаунта не задан пароль — подтвердите смену текущим PIN-кодом.",
+					});
+				}
+				if (!(await verifyCredential(currentPassword, user.passwordHash))) {
+					await authFailureDelay();
+					return reply
+						.code(401)
+						.send({ error: "AuthError", message: "Текущий пароль неверен." });
+				}
+			} else if (hasOldPin) {
+				if (!user.pinCodeHash) {
+					return reply.code(400).send({
+						error: "PinNotSet",
+						message: "PIN ещё не задан — подтвердите установку текущим паролем.",
+					});
+				}
+				if (!(await verifyCredential(oldPin, user.pinCodeHash))) {
+					await authFailureDelay();
+					return reply
+						.code(401)
+						.send({ error: "AuthError", message: "Старый PIN-код неверен." });
+				}
+			} else {
 				return reply.code(400).send({
 					error: "ValidationError",
-					message: "Некорректный идентификатор сотрудника.",
+					message: "Введите текущий PIN-код или пароль от аккаунта.",
 				});
 			}
-			if (!(await verifyCredential(oldPin, user.pinCodeHash))) {
-				await authFailureDelay();
-				return reply
-					.code(401)
-					.send({ error: "AuthError", message: "Старый PIN-код неверен." });
-			}
 
+			const currentSessionId =
+				typeof payload.sessionId === "string" && payload.sessionId.trim().length > 0
+					? payload.sessionId
+					: undefined;
+			const isFirstPin = !user.pinCodeHash;
 			const newPinHash = await hashCredential(newPin);
 			await withTenantWriteCtx(user.organizationId, async (tx) => {
 				await tx
@@ -638,19 +742,91 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 					actorUserId: user.id,
 					entityType: "user",
 					entityId: user.id,
-					action: "staff_pin_changed",
-					reason: "Сотрудник сменил собственный PIN-код",
+					action: isFirstPin ? "staff_pin_created" : "staff_pin_changed",
+					reason: isFirstPin
+						? "Сотрудник установил первый PIN-код"
+						: "Сотрудник сменил собственный PIN-код",
 				});
 				await revokeAllStaffSessionsForUser({
 					organizationId: user.organizationId,
 					userId: user.id,
 					reason: "pin_changed",
 					actorUserId: user.id,
+					...(currentSessionId ? { exceptSessionId: currentSessionId } : {}),
 					tx,
+				});
+				onTenantTxCommit(() => {
+					resetAllPinRateLimitsForUser(user.organizationId, user.id);
 				});
 			});
 
-			return reply.send({ ok: true, message: "PIN-код изменен." });
+			return reply.send({
+				ok: true,
+				message: isFirstPin ? "PIN-код установлен." : "PIN-код изменен.",
+			});
+		},
+	});
+
+	// ─── Admin: Clear Staff PIN Lockout (08W-A) ──────────────────────────────────
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/auth/staff/:staffId/unlock-pin",
+		permission: "settings.write",
+		authOptions: {
+			requireStaffToken: true,
+		},
+		paramsSchema: unlockPinParamsSchema,
+		validationErrorCode: "ValidationError",
+		validationErrorMessage: "Некорректный идентификатор сотрудника.",
+		idempotency: "optional_header",
+		handler: async ({ tx, principal, organizationId, params, reply }) => {
+			const [targetUser] = await tx
+				.select({ id: users.id, role: users.role, fullName: users.fullName })
+				.from(users)
+				.where(
+					and(
+						eq(users.id, params.staffId),
+						eq(users.organizationId, organizationId),
+					),
+				)
+				.limit(1);
+
+			if (!targetUser) {
+				reply.code(404);
+				return {
+					error: "UserNotFound",
+					message: "Сотрудник не найден в вашей организации.",
+				};
+			}
+
+			if (
+				targetUser.role === "owner" &&
+				(principal.role ?? "").toLowerCase() !== "owner"
+			) {
+				reply.code(403);
+				return {
+					error: "Forbidden",
+					message: "Снимать блокировку PIN владельца клиники может только владелец.",
+				};
+			}
+
+			await tx.insert(auditEvents).values({
+				organizationId,
+				actorUserId: principal.userId ?? null,
+				entityType: "user",
+				entityId: targetUser.id,
+				action: "staff_pin_lockout_cleared",
+				reason: `Снятие блокировки PIN-кода сотрудника ${targetUser.fullName}`,
+			});
+
+			onTenantTxCommit(() => {
+				resetAllPinRateLimitsForUser(organizationId, targetUser.id);
+			});
+
+			return {
+				ok: true,
+				message: "Блокировка PIN-кода снята.",
+			};
 		},
 	});
 }

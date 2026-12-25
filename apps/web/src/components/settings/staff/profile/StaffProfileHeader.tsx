@@ -19,7 +19,7 @@ export const StaffProfileHeaderActions: React.FC<{
 	color: string;
 	setColor: (c: string) => void;
 }> = ({ color, setColor }) => (
-	<div className="flex items-center gap-1">
+	<div className="hidden md:flex items-center gap-1 shrink-0">
 		{PRESET_COLORS.map((c) => (
 			<DenteButton
 				key={c}
@@ -27,7 +27,7 @@ export const StaffProfileHeaderActions: React.FC<{
 				variant="ghost"
 				size="sm"
 				onClick={() => setColor(c)}
-				className={`!w-5 !h-5 !min-h-0 !p-0 rounded-full border ${color === c ? "ring-2 ring-offset-1 ring-[var(--teal)]" : "opacity-80"}`}
+				className={`!w-5 !h-5 !min-h-0 !min-w-0 !p-0 rounded-full border ${color === c ? "ring-2 ring-offset-1 ring-[var(--teal)]" : "opacity-80"}`}
 				style={{ backgroundColor: c }}
 				title="Цвет маркера в расписании"
 				aria-label={`Выбрать цвет маркера ${c}`}

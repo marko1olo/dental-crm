@@ -22,7 +22,7 @@ import { demoLoginAllowed } from "../../tokenHelpers.js";
 import {
 	checkStaffPinRateLimit,
 	getStaffPinRateLimitKeys,
-	recordStaffPinFailure,
+	recordStaffPinFailureForUser,
 	resetStaffPinRateLimit,
 } from "../loginRateLimiter.js";
 
@@ -269,10 +269,7 @@ export async function validateRoleSwitchPin(params: {
 			(await verifyCredential(pinCode, dbUser.pinCodeHash));
 
 		if (!pinOk) {
-			recordStaffPinFailure(limitCheck.rateLimitKey);
-			if (limitCheck.userRateLimitKey) {
-				recordStaffPinFailure(limitCheck.userRateLimitKey);
-			}
+			recordStaffPinFailureForUser(orgId, dbUser.id, ip);
 			return {
 				valid: false,
 				statusCode: 401,

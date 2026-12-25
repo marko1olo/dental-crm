@@ -8,6 +8,7 @@ import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
 import * as schema from "../../db/schema.js";
+import { roleHasPermission } from "../../security/permissions.js";
 import { assembleStaffProfile, extractHrProfile } from "./staffHelpers.js";
 import { evaluatePasswordBodySchema, staffCandidateSchema } from "./staffSchemas.js";
 import type { StaffSessionTelemetry } from "./types.js";
@@ -249,7 +250,8 @@ export async function registerStaffQueryRoutes(app: FastifyInstance) {
 			const canInspectOthers =
 				principal.role === "owner" ||
 				principal.role === "system_admin" ||
-				canManageStaffAuthority(principal.role);
+				canManageStaffAuthority(principal.role) ||
+				roleHasPermission(principal.role, "settings.write");
 			if (!isSelf && !canInspectOthers) {
 				reply.code(403);
 				return {
@@ -292,6 +294,7 @@ export async function registerStaffQueryRoutes(app: FastifyInstance) {
 					.select({
 						id: schema.staffSessions.id,
 						sessionKey: schema.staffSessions.sessionKey,
+						deviceLabel: schema.staffSessions.deviceLabel,
 						ipAddress: schema.staffSessions.ipAddress,
 						userAgent: schema.staffSessions.userAgent,
 						createdAt: schema.staffSessions.createdAt,
@@ -315,12 +318,19 @@ export async function registerStaffQueryRoutes(app: FastifyInstance) {
 					if (seenSessionIds.has(sid)) continue;
 					seenSessionIds.add(sid);
 					activeSessions.push({
+						id: s.id,
 						sessionId: sid,
+						deviceLabel: s.deviceLabel,
 						ipAddress: s.ipAddress,
 						userAgent: s.userAgent,
 						status: "online",
 						connectedAt: s.createdAt ? s.createdAt.toISOString() : null,
 						lastActivityAt: s.lastSeenAt ? s.lastSeenAt.toISOString() : null,
+						isCurrent: Boolean(
+							principal.userId === staffId &&
+								principal.sessionId &&
+								s.sessionKey === principal.sessionId,
+						),
 					});
 				}
 

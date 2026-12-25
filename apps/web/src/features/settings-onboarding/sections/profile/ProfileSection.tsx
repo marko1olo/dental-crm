@@ -40,7 +40,7 @@ export const ProfileSection: React.FC<ProfileSectionProps> = ({
 
 	return (
 		<div className="space-y-6" data-testid="settings-domain-profile">
-			<SettingsProfileTab props={settingsProps} />
+			<SettingsProfileTab props={{ ...settingsProps, ...(clinicTimezone ? { clinicTimezone } : {}) }} />
 			<ProfileSecuritySessionsCard
 				visibility={visibility}
 				settingsProps={settingsProps}
