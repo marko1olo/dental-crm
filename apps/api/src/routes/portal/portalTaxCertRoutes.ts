@@ -648,7 +648,7 @@ async function renderClinicalExtractHtml(tx: TenantDb, patientId: string, organi
 		? await tx
 				.select({ id: users.id, fullName: users.fullName })
 				.from(users)
-				.where(inArray(users.id, authorIds))
+				.where(and(eq(users.organizationId, organizationId), inArray(users.id, authorIds)))
 		: [];
 	const doctorName =
 		typeof authorRows[0]?.fullName === "string"

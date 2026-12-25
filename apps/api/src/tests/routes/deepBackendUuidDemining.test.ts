@@ -46,6 +46,7 @@ const PATIENT_ID = fixtureUuid(FIXTURE_NS, 2);
 const DOCTOR_ID = fixtureUuid(FIXTURE_NS, 3);
 const MARKETER_ID = fixtureUuid(FIXTURE_NS, 4);
 const REVOKED_DOCTOR_ID = fixtureUuid(FIXTURE_NS, 5);
+const OWNER_ID = fixtureUuid(FIXTURE_NS, 6);
 
 describe("Deep Backend UUID Demining & 22P02 Crash Prevention", () => {
 	const originalEnv = { ...process.env };
@@ -53,6 +54,7 @@ describe("Deep Backend UUID Demining & 22P02 Crash Prevention", () => {
 	let portalToken: string;
 	let clinicToken: string;
 	let staffToken: string;
+	let ownerToken: string;
 	let marketerToken: string;
 	let revokedStaffToken: string;
 
@@ -106,6 +108,15 @@ describe("Deep Backend UUID Demining & 22P02 Crash Prevention", () => {
 						canSignMedicalRecords: true,
 						isActive: true,
 					},
+					{
+						id: OWNER_ID,
+						organizationId: ORG_ID,
+						fullName: "Владелец Тестовый",
+						role: "owner",
+						isMedicalWorker: true,
+						canSignMedicalRecords: true,
+						isActive: true,
+					},
 				])
 				.onConflictDoNothing();
 		});
@@ -136,6 +147,18 @@ describe("Deep Backend UUID Demining & 22P02 Crash Prevention", () => {
 			},
 		});
 		staffToken = doctorSession.staffToken;
+
+		const ownerSession = await issueStaffSession({
+			organizationId: ORG_ID,
+			user: {
+				id: OWNER_ID,
+				fullName: "Владелец Тестовый",
+				role: "owner",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+			},
+		});
+		ownerToken = ownerSession.staffToken;
 
 		const marketerSession = await issueStaffSession({
 			organizationId: ORG_ID,
@@ -233,14 +256,28 @@ describe("Deep Backend UUID Demining & 22P02 Crash Prevention", () => {
 	});
 
 	// --- 3. egiszRoutes: PATCH /api/integrations/egisz-blank-permissions/:id ---
-	it("5. PATCH /api/integrations/egisz-blank-permissions/:id returns 400 when :id is not a valid UUID", async () => {
-		const res = await app.inject({
+	it("5. PATCH /api/integrations/egisz-blank-permissions/:id returns 400 for owner on invalid UUID and 403 for non-solo doctor", async () => {
+		const doctorRes = await app.inject({
 			method: "PATCH",
 			url: "/api/integrations/egisz-blank-permissions/not-a-uuid-at-all",
 			headers: {
 				"content-type": "application/json",
 				[CLINIC_TOKEN_HEADER]: clinicToken,
 				[STAFF_TOKEN_HEADER]: staffToken,
+			},
+			payload: {
+				isExportAllowed: true,
+			},
+		});
+		assert.equal(doctorRes.statusCode, 403);
+
+		const res = await app.inject({
+			method: "PATCH",
+			url: "/api/integrations/egisz-blank-permissions/not-a-uuid-at-all",
+			headers: {
+				"content-type": "application/json",
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: ownerToken,
 			},
 			payload: {
 				isExportAllowed: true,

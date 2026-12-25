@@ -50,6 +50,7 @@ import {
 	writeEmkCopyBundleOffTx,
 } from "../../services/medlegal/index.js";
 import { randomUUID } from "node:crypto";
+import { MEDLEGAL_PERMISSIONS } from "./medlegalRbac.js";
 
 const idParamsSchema = z.object({ id: z.string().uuid() }).strict();
 const cycleIdParamsSchema = z.object({ cycleId: z.string().uuid() }).strict();
@@ -76,7 +77,7 @@ export async function registerL3MedLegalRoutes(
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/warranty/certificates/:id/cycles",
-		permission: "clinical.read",
+		permission: MEDLEGAL_PERMISSIONS.warrantyRead,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		paramsSchema: idParamsSchema,
 		handler: async ({ tx, organizationId, params, reply }) => {
@@ -109,7 +110,7 @@ export async function registerL3MedLegalRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/warranty/cycles/:cycleId/complete",
-		permission: "clinical.write",
+		permission: MEDLEGAL_PERMISSIONS.warrantyWrite,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		idempotency: "optional_header",
 		paramsSchema: cycleIdParamsSchema,
@@ -126,7 +127,7 @@ export async function registerL3MedLegalRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/warranty/cycles/:cycleId/evaluate-miss",
-		permission: "clinical.write",
+		permission: MEDLEGAL_PERMISSIONS.warrantyWrite,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		idempotency: "optional_header",
 		paramsSchema: cycleIdParamsSchema,
@@ -144,7 +145,7 @@ export async function registerL3MedLegalRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/warranty/claims",
-		permission: "clinical.write",
+		permission: MEDLEGAL_PERMISSIONS.warrantyWrite,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		idempotency: "required_header",
 		bodySchema: createWarrantyClaimBodySchema,
@@ -163,7 +164,7 @@ export async function registerL3MedLegalRoutes(
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/warranty/claims",
-		permission: "clinical.read",
+		permission: MEDLEGAL_PERMISSIONS.warrantyRead,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		querySchema: patientOptionalQuerySchema,
 		handler: async ({ tx, organizationId, query }) => {
@@ -188,7 +189,7 @@ export async function registerL3MedLegalRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/medlegal/reclamations/:id/vkk-invitation",
-		permission: "patients.write",
+		permission: MEDLEGAL_PERMISSIONS.reclamationAdminAction,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		idempotency: "optional_header",
 		paramsSchema: idParamsSchema,
@@ -206,7 +207,7 @@ export async function registerL3MedLegalRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/medlegal/reclamations/:id/formal-response",
-		permission: "patients.write",
+		permission: MEDLEGAL_PERMISSIONS.reclamationAdminAction,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		idempotency: "optional_header",
 		paramsSchema: idParamsSchema,
@@ -224,7 +225,7 @@ export async function registerL3MedLegalRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/medlegal/reclamations/:id/vkk-protocol",
-		permission: "patients.write",
+		permission: MEDLEGAL_PERMISSIONS.vkkProtocolIssue,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		idempotency: "optional_header",
 		paramsSchema: idParamsSchema,
@@ -242,7 +243,7 @@ export async function registerL3MedLegalRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/medlegal/reclamations/:id/medical-extract",
-		permission: "patients.write",
+		permission: MEDLEGAL_PERMISSIONS.reclamationAdminAction,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		idempotency: "optional_header",
 		paramsSchema: idParamsSchema,
@@ -260,7 +261,7 @@ export async function registerL3MedLegalRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/medlegal/reclamations/:id/public-review-reply",
-		permission: "patients.write",
+		permission: MEDLEGAL_PERMISSIONS.reclamationAdminAction,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		idempotency: "optional_header",
 		paramsSchema: idParamsSchema,
@@ -279,7 +280,7 @@ export async function registerL3MedLegalRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/medlegal/orthodontics/handover-acts",
-		permission: { anyOf: ["clinical.write", "finance.write"] },
+		permission: MEDLEGAL_PERMISSIONS.warrantyWrite,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		idempotency: "required_header",
 		bodySchema: createOrthodonticHandoverActBodySchema,
@@ -298,7 +299,7 @@ export async function registerL3MedLegalRoutes(
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/medlegal/orthodontics/handover-acts",
-		permission: "clinical.read",
+		permission: MEDLEGAL_PERMISSIONS.warrantyRead,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		querySchema: patientOptionalQuerySchema,
 		handler: async ({ tx, organizationId, query }) => ({
@@ -314,7 +315,7 @@ export async function registerL3MedLegalRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/medlegal/emk-copy-requests",
-		permission: "patients.write",
+		permission: MEDLEGAL_PERMISSIONS.emkCopyWrite,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		idempotency: "required_header",
 		bodySchema: createEmkCopyRequestBodySchema,
@@ -333,7 +334,7 @@ export async function registerL3MedLegalRoutes(
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/medlegal/emk-copy-requests",
-		permission: "patients.read",
+		permission: MEDLEGAL_PERMISSIONS.emkCopyRead,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		querySchema: patientOptionalQuerySchema,
 		handler: async ({ tx, organizationId, query }) => ({
@@ -348,7 +349,7 @@ export async function registerL3MedLegalRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/medlegal/emk-copy-requests/:id/issue",
-		permission: "patients.write",
+		permission: MEDLEGAL_PERMISSIONS.emkCopyWrite,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		handler: async ({
 			organizationId,
@@ -404,7 +405,7 @@ export async function registerL3MedLegalRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/medlegal/judicial-dossier",
-		permission: { anyOf: ["clinical.read", "patients.read"] },
+		permission: MEDLEGAL_PERMISSIONS.judicialVaultBuild,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		handler: async ({
 			organizationId,
@@ -465,7 +466,7 @@ export async function registerL3MedLegalRoutes(
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/medlegal/judicial-dossier",
-		permission: "clinical.read",
+		permission: MEDLEGAL_PERMISSIONS.judicialVaultRead,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		querySchema: patientOptionalQuerySchema,
 		handler: async ({ tx, organizationId, query }) => ({
@@ -480,7 +481,7 @@ export async function registerL3MedLegalRoutes(
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/medlegal/judicial-dossier/:id/download",
-		permission: "clinical.read",
+		permission: MEDLEGAL_PERMISSIONS.judicialVaultRead,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		handler: async ({ organizationId, runReadTx, request, reply }) => {
 			const parsed = idParamsSchema.safeParse(request.params);

@@ -4,6 +4,7 @@ import { defineTenantQuery } from "../../core/routeFactories.js";
 import type { TenantDb } from "../../db/client.js";
 import { NdflTaxService } from "../../services/documents/ndflTaxService.js";
 import { fnsTaxPayloadSchema } from "@dental/shared";
+import { MEDLEGAL_PERMISSIONS } from "../medlegal/medlegalRbac.js";
 
 const ndflParamsSchema = z
 	.object({
@@ -119,7 +120,7 @@ export async function register(app: FastifyInstance) {
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/documents/tax-deduction/preview/:patientId",
-		permission: { anyOf: ["clinical.read", "finance.read"] },
+		permission: MEDLEGAL_PERMISSIONS.taxRead,
 		authOptions: ndflAuthOptions,
 		handler: async ({ organizationId, tx, req, reply }) =>
 			handlePreview(organizationId, tx, req, reply),
@@ -209,7 +210,7 @@ function extractPersonFamilyText(personObj: Record<string, unknown> | null): str
 	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/documents/tax-deduction/xml",
-		permission: { anyOf: ["clinical.read", "finance.read"] },
+		permission: MEDLEGAL_PERMISSIONS.taxRead,
 		authOptions: ndflAuthOptions,
 		handler: async ({ organizationId, req, reply }) =>
 			handleGenerateXml(organizationId, req, reply),

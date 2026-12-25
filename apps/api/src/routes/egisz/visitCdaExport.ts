@@ -15,6 +15,7 @@ import { extractIcd10, readGatewayConfig, readGenderFromProfile, readSnilsFromPr
 import { fetchDiaryRow, fetchVisitRow, resolveDoctorFromAppointmentOrDiary } from "./visitCda/fetchVisitCdaData.js";
 import { validateVisitCdaPrerequisites } from "./visitCda/validateVisitCdaData.js";
 import { assembleVisitCdaParams } from "./visitCda/buildVisitCdaParams.js";
+import { checkDoctorVisitOwnershipInTx } from "../medlegal/medlegalRbac.js";
 
 const visitCdaParamsSchema = z.object({ visitId: z.string().uuid() }).strict();
 
@@ -22,7 +23,7 @@ export function registerVisitCdaExportRoute(app: FastifyInstance): void {
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/egisz/visits/:visitId/cda",
-		permission: { anyOf: ["egisz.submit", "clinical.read"] },
+		permission: "egisz.submit",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
 		},
@@ -43,6 +44,20 @@ export function registerVisitCdaExportRoute(app: FastifyInstance): void {
 			const row = await fetchVisitRow(visitId, organizationId, tx);
 			if (!row) return reply.status(404).send({ error: "VisitNotFound", message: "Приём не найден." });
 			const diaryRow = await fetchDiaryRow(visitId, organizationId, tx);
+			const ownership = await checkDoctorVisitOwnershipInTx(tx, {
+				organizationId,
+				principal,
+				visitId,
+				preloadedAppointmentId: row.visit.appointmentId,
+				preloadedDiary: diaryRow,
+			});
+			if (ownership.kind === "forbidden") {
+				return reply.code(403).send({
+					ok: false,
+					error: "PermissionDenied",
+					message: "Выгрузка СЭМД CDA чужого приёма ограничена лечащему врачу и руководству клиники.",
+				});
+			}
 			const doctorRes = await resolveDoctorFromAppointmentOrDiary(row.visit.appointmentId, diaryRow, organizationId, tx);
 			const [clinicRow] = await tx
 				.select({ address: schema.clinics.address, phone: schema.clinics.phone })

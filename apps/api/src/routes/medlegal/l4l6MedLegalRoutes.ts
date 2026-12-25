@@ -16,6 +16,7 @@ import {
 } from "@dental/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
+import { MEDLEGAL_PERMISSIONS } from "./medlegalRbac.js";
 import {
 	defineStreamRoute,
 	defineTenantMutation,
@@ -66,7 +67,7 @@ export async function registerL4L6MedLegalRoutes(
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/medlegal/tax-deductions",
-		permission: { anyOf: ["finance.read", "clinical.read"] },
+		permission: MEDLEGAL_PERMISSIONS.taxRead,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		querySchema: taxSubmissionsListQuerySchema,
 		handler: async ({ tx, organizationId, query }) => ({
@@ -81,7 +82,7 @@ export async function registerL4L6MedLegalRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/medlegal/tax-deductions/batch-prepare",
-		permission: { anyOf: ["finance.write", "clinical.write"] },
+		permission: MEDLEGAL_PERMISSIONS.taxWrite,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		bodySchema: taxBatchPrepareBodySchema,
 		onHandlerError: (err, reply) => handleL4L6MedLegalError(err, reply),
@@ -99,7 +100,7 @@ export async function registerL4L6MedLegalRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/medlegal/tax-deductions/:id/correct",
-		permission: { anyOf: ["finance.write", "clinical.write"] },
+		permission: MEDLEGAL_PERMISSIONS.taxWrite,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		paramsSchema: uuidIdParamsSchema,
 		bodySchema: issueTaxCorrectionBodySchema,
@@ -119,7 +120,7 @@ export async function registerL4L6MedLegalRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/medlegal/tax-deductions/:id/export-tks-zip",
-		permission: { anyOf: ["finance.write", "clinical.write"] },
+		permission: MEDLEGAL_PERMISSIONS.taxWrite,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		paramsSchema: uuidIdParamsSchema,
 		bodySchema: exportTksZipBodySchema,
@@ -164,7 +165,7 @@ export async function registerL4L6MedLegalRoutes(
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/medlegal/egisz/sla-monitor",
-		permission: { anyOf: ["egisz.submit", "clinical.read"] },
+		permission: MEDLEGAL_PERMISSIONS.egiszSlaRead,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		querySchema: egiszSlaMonitorQuerySchema,
 		handler: async ({ tx, organizationId, query }) =>
@@ -174,7 +175,7 @@ export async function registerL4L6MedLegalRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/medlegal/egisz/batch-sign-mo",
-		permission: { anyOf: ["egisz.submit", "clinical.write"] },
+		permission: MEDLEGAL_PERMISSIONS.egiszMoSign,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		bodySchema: egiszBatchSignMoBodySchema,
 		handler: async ({ organizationId, principal, body, reply }) => {
@@ -195,7 +196,7 @@ export async function registerL4L6MedLegalRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/medlegal/egisz/dss-sign",
-		permission: { anyOf: ["egisz.submit", "clinical.write"] },
+		permission: MEDLEGAL_PERMISSIONS.egiszDssSign,
 		authOptions: { requireStaffToken: true, allowClinicTokenWithoutStaff: false },
 		bodySchema: egiszDssSignRequestBodySchema,
 		handler: async ({ organizationId, principal, body, reply }) => {
@@ -216,7 +217,7 @@ export async function registerL4L6MedLegalRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/medlegal/mdlp/batch-route",
-		permission: { anyOf: ["inventory.write", "clinical.write"] },
+		permission: MEDLEGAL_PERMISSIONS.mdlpWrite,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		bodySchema: mdlpBatchRouteBodySchema,
 		handler: async ({
@@ -256,7 +257,7 @@ export async function registerL4L6MedLegalRoutes(
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/medlegal/pdn-compliance",
-		permission: { anyOf: ["settings.read", "clinical.read"] },
+		permission: MEDLEGAL_PERMISSIONS.pdnRead,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		handler: async ({ tx, organizationId }) =>
 			getPdnComplianceOverviewInTx(tx, organizationId),
@@ -265,7 +266,7 @@ export async function registerL4L6MedLegalRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/medlegal/pdn-compliance/generate-lna",
-		permission: { anyOf: ["settings.write", "clinical.write"] },
+		permission: MEDLEGAL_PERMISSIONS.pdnWrite,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		bodySchema: generatePdnLnaBundleBodySchema,
 		onHandlerError: (err, reply) => handleL4L6MedLegalError(err, reply),
@@ -283,7 +284,7 @@ export async function registerL4L6MedLegalRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/medlegal/pdn-compliance/incidents",
-		permission: { anyOf: ["settings.write", "clinical.write"] },
+		permission: MEDLEGAL_PERMISSIONS.pdnWrite,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		bodySchema: createPdnIncidentBodySchema,
 		onHandlerError: (err, reply) => handleL4L6MedLegalError(err, reply),
@@ -301,7 +302,7 @@ export async function registerL4L6MedLegalRoutes(
 	defineTenantMutation(app, {
 		method: "PATCH",
 		path: "/api/medlegal/pdn-compliance/incidents/:id",
-		permission: { anyOf: ["settings.write", "clinical.write"] },
+		permission: MEDLEGAL_PERMISSIONS.pdnWrite,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		paramsSchema: uuidIdParamsSchema,
 		bodySchema: updatePdnIncidentBodySchema,
@@ -321,7 +322,7 @@ export async function registerL4L6MedLegalRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/medlegal/pdn-compliance/destruction-acts",
-		permission: { anyOf: ["settings.write", "clinical.write"] },
+		permission: MEDLEGAL_PERMISSIONS.pdnWrite,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		bodySchema: createPdnDestructionActBodySchema,
 		onHandlerError: (err, reply) => handleL4L6MedLegalError(err, reply),
@@ -339,7 +340,7 @@ export async function registerL4L6MedLegalRoutes(
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/medlegal/vkk-audits",
-		permission: { anyOf: ["clinical.read", "settings.read"] },
+		permission: MEDLEGAL_PERMISSIONS.vkkAuditRead,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		handler: async ({ tx, organizationId }) => ({
 			audits: await listVkkQualityAuditsInTx(tx, organizationId),
@@ -349,7 +350,7 @@ export async function registerL4L6MedLegalRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/medlegal/vkk-audits/generate",
-		permission: { anyOf: ["clinical.write", "settings.write"] },
+		permission: MEDLEGAL_PERMISSIONS.vkkAuditWrite,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		bodySchema: generateVkkAuditBodySchema,
 		onHandlerError: (err, reply) => handleL4L6MedLegalError(err, reply),
@@ -367,7 +368,7 @@ export async function registerL4L6MedLegalRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/medlegal/dms-registries/:id/preflight-legal",
-		permission: { anyOf: ["finance.write", "clinical.write"] },
+		permission: MEDLEGAL_PERMISSIONS.dmsPreflightWrite,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		paramsSchema: uuidIdParamsSchema,
 		bodySchema: dmsPreflightLegalBodySchema,

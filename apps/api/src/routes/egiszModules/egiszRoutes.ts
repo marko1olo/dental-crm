@@ -33,6 +33,7 @@ import {
 } from "./egiszTypes.js";
 import { dispatchPackageToVimis } from "./egiszVimisSender.js";
 import { checkEgiszBlankPermissionsAndOptOut } from "../../services/egisz/egiszOptOutPolicy.js";
+import { checkDoctorVisitOwnershipInTx, MEDLEGAL_PERMISSIONS } from "../medlegal/medlegalRbac.js";
 
 function normalizeBlankLabel(code: string, title: string): { formCode: string; fieldName: string } {
 	if (code.includes("043") || title.includes("043") || title.toLowerCase().includes("медицинская карта")) {
@@ -62,11 +63,11 @@ const EGISZ_AUTH_OPTIONS = {
 } as const;
 
 const EGISZ_READ_PERMISSION = {
-	anyOf: ["egisz.submit" as const, "clinical.read" as const],
+	anyOf: ["egisz.submit" as const],
 };
 
 const EGISZ_WRITE_PERMISSION = {
-	anyOf: ["egisz.submit" as const, "clinical.write" as const],
+	anyOf: ["egisz.submit" as const],
 };
 
 const egiszBlankPermissionIdParamsSchema = z
@@ -87,7 +88,7 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/clinical/egisz/integration-status",
-		permission: EGISZ_READ_PERMISSION,
+		permission: MEDLEGAL_PERMISSIONS.egiszSettingsRead,
 		authOptions: EGISZ_AUTH_OPTIONS,
 		handler: async ({ reply }) => {
 			return reply.status(200).send(resolveEgiszIntegrationStatus());
@@ -145,7 +146,7 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/integrations/egisz-blank-permissions",
-		permission: EGISZ_READ_PERMISSION,
+		permission: MEDLEGAL_PERMISSIONS.egiszSettingsRead,
 		authOptions: EGISZ_AUTH_OPTIONS,
 		handler: async ({ organizationId, runReadTx, runWriteTx, reply }) => {
 			let rows = await runReadTx((tx) =>
@@ -211,7 +212,7 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "PATCH",
 		path: "/api/integrations/egisz-blank-permissions/:id",
-		permission: EGISZ_WRITE_PERMISSION,
+		permission: MEDLEGAL_PERMISSIONS.egiszSettingsWrite,
 		authOptions: EGISZ_AUTH_OPTIONS,
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId, request, reply }) => {
@@ -371,6 +372,23 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 				}
 
 				const diaryRow = await fetchDiaryRow(body.visitId, organizationId, tx);
+				const ownership = await checkDoctorVisitOwnershipInTx(tx, {
+					organizationId,
+					principal,
+					visitId: body.visitId,
+					preloadedAppointmentId: row.visit.appointmentId,
+					preloadedDiary: diaryRow,
+				});
+				if (ownership.kind === "forbidden") {
+					return {
+						kind: "err" as const,
+						status: 403,
+						payload: {
+							error: "PermissionDenied",
+							message: "Отправка чужого приёма в ЕГИСЗ ограничена лечащему врачу и руководству клиники.",
+						},
+					};
+				}
 				const doctorRes = await resolveDoctorFromAppointmentOrDiary(row.visit.appointmentId, diaryRow, organizationId, tx);
 				let doctorId = diaryRow?.doctorId || actorUserId || null;
 				if (!doctorId) {
@@ -573,8 +591,24 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 			const actorUserId = principal?.userId ?? undefined;
 
 			const pkgPreflight = await runReadTx(async (tx) => {
-				const [visit] = await tx.select({ id: schema.visits.id, patientId: schema.visits.patientId }).from(schema.visits).where(and(eq(schema.visits.id, rawVisitId), eq(schema.visits.organizationId, organizationId))).limit(1);
+				const [visit] = await tx.select({ id: schema.visits.id, patientId: schema.visits.patientId, appointmentId: schema.visits.appointmentId }).from(schema.visits).where(and(eq(schema.visits.id, rawVisitId), eq(schema.visits.organizationId, organizationId))).limit(1);
 				if (!visit) return { kind: "err" as const, status: 404, payload: { error: "VisitNotFound", message: "Приём не найден в текущей клинике." } };
+				const ownership = await checkDoctorVisitOwnershipInTx(tx, {
+					organizationId,
+					principal,
+					visitId: visit.id,
+					preloadedAppointmentId: visit.appointmentId,
+				});
+				if (ownership.kind === "forbidden") {
+					return {
+						kind: "err" as const,
+						status: 403,
+						payload: {
+							error: "PermissionDenied",
+							message: "Отправка чужого приёма в ЕГИСЗ ограничена лечащему врачу и руководству клиники.",
+						},
+					};
+				}
 				if (await isTrainingSandboxRecordInTx(tx, organizationId, { patientId: visit.patientId, visitId: visit.id })) {
 					return { kind: "err" as const, status: 403, payload: { error: "TrainingSandboxBlocked", message: "Учебная карточка песочницы не подлежит отправке в ЕГИСЗ." } };
 				}

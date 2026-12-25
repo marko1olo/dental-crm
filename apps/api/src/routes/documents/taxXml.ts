@@ -25,6 +25,7 @@ import {
 import { getRequestIdentity } from "../../security/identity.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { buildPdfContentDispositionHeader } from "./pdf.js";
+import { MEDLEGAL_PERMISSIONS } from "../medlegal/medlegalRbac.js";
 import {
 	apiError,
 	buildKnd1151156Xml,
@@ -55,7 +56,7 @@ export async function register(app: FastifyInstance) {
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/documents/:id/tax-xml",
-		permission: { anyOf: ["clinical.read", "finance.read"] },
+		permission: MEDLEGAL_PERMISSIONS.taxRead,
 		paramsSchema: documentIdParamsSchema,
 		querySchema: taxXmlQuerySchema,
 		authOptions: {

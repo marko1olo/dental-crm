@@ -13,6 +13,7 @@ import {
 	handleOutboxSyncStatus,
 	outboxDispatchSchema,
 } from "./outbox/outboxActionHandlers.js";
+import { MEDLEGAL_PERMISSIONS } from "../medlegal/medlegalRbac.js";
 
 const EGISZ_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
@@ -23,7 +24,7 @@ export function registerEgiszOutboxRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/egisz/outbox/dispatch",
-		permission: "egisz.submit",
+		permission: MEDLEGAL_PERMISSIONS.egiszMoSign,
 		authOptions: EGISZ_AUTH_OPTIONS,
 		schema: outboxDispatchSchema,
 		handler: async ({ organizationId, request, reply }) =>
@@ -33,7 +34,7 @@ export function registerEgiszOutboxRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/egisz/outbox/sync-status",
-		permission: "egisz.submit",
+		permission: MEDLEGAL_PERMISSIONS.egiszMoSign,
 		authOptions: EGISZ_AUTH_OPTIONS,
 		handler: async ({ organizationId, request, reply }) =>
 			handleOutboxSyncStatus(request, reply, organizationId ?? ""),
@@ -41,7 +42,7 @@ export function registerEgiszOutboxRoutes(app: FastifyInstance): void {
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/egisz/outbox/status",
-		permission: "egisz.submit",
+		permission: MEDLEGAL_PERMISSIONS.egiszSlaRead,
 		authOptions: EGISZ_AUTH_OPTIONS,
 		handler: async ({ organizationId, request, reply }) =>
 			handleOutboxStatus(request, reply, organizationId),
@@ -50,21 +51,21 @@ export function registerEgiszOutboxRoutes(app: FastifyInstance): void {
 	// Journal & Queue list queries
 	defineTenantQuery(app, {
 		path: "/api/clinical/egisz/outbox",
-		permission: "egisz.submit",
+		permission: MEDLEGAL_PERMISSIONS.egiszSlaRead,
 		authOptions: EGISZ_AUTH_OPTIONS,
 		handler: async ({ tx, organizationId, request, reply }) =>
 			handleEgiszJournalQuery(request, reply, "egisz outbox list", tx, organizationId),
 	});
 	defineTenantQuery(app, {
 		path: "/api/egisz/outbox",
-		permission: "egisz.submit",
+		permission: MEDLEGAL_PERMISSIONS.egiszSlaRead,
 		authOptions: EGISZ_AUTH_OPTIONS,
 		handler: async ({ tx, organizationId, request, reply }) =>
 			handleEgiszJournalQuery(request, reply, "egisz outbox list", tx, organizationId),
 	});
 	defineTenantQuery(app, {
 		path: "/api/egisz/journal",
-		permission: "egisz.submit",
+		permission: MEDLEGAL_PERMISSIONS.egiszSlaRead,
 		authOptions: EGISZ_AUTH_OPTIONS,
 		handler: async ({ tx, organizationId, request, reply }) =>
 			handleEgiszJournalQuery(request, reply, "egisz journal list", tx, organizationId),
@@ -73,7 +74,7 @@ export function registerEgiszOutboxRoutes(app: FastifyInstance): void {
 	// Receipt route (0-caller alias GET /api/clinical/egisz/visits/:visitId/receipt removed)
 	defineTenantQuery(app, {
 		path: "/api/egisz/outbox/:outboxId/receipt",
-		permission: "egisz.submit",
+		permission: MEDLEGAL_PERMISSIONS.egiszSlaRead,
 		authOptions: EGISZ_AUTH_OPTIONS,
 		handler: async ({ organizationId, request, reply }) =>
 			handleOutboxReceipt(request, reply, organizationId),

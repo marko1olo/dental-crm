@@ -19,7 +19,7 @@ export async function register(app: FastifyInstance) {
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
 		},
-		handler: async ({ organizationId: orgId, request, reply }) => {
+		handler: async ({ organizationId: orgId, tx, request, reply }) => {
 			const parsedParams = documentIdParamsSchema.safeParse(request.params);
 			if (!parsedParams.success) {
 				return reply
@@ -30,12 +30,12 @@ export async function register(app: FastifyInstance) {
 			}
 			const { id } = parsedParams.data;
 
-			const document = await getDocumentById(orgId, id);
+			const document = await getDocumentById(orgId, id, tx);
 			if (!document) {
 				return reply.code(404).send(apiError("Документ не найден"));
 			}
 
-			const patient = await getPatientByIdFromDb(orgId, document.patientId);
+			const patient = await getPatientByIdFromDb(orgId, document.patientId, tx);
 			if (!patient) {
 				return reply.code(404).send(apiError("Пациент не найден"));
 			}

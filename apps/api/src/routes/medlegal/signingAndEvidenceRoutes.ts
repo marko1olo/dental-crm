@@ -48,6 +48,7 @@ import {
 	verifyPepOtpInTx,
 } from "../documents/pepOtpCore.js";
 import { resolveDocumentRenderContext } from "../documents/shared.js";
+import { checkDoctorVisitOwnershipInTx, MEDLEGAL_PERMISSIONS } from "./medlegalRbac.js";
 
 const visitIdParamsSchema = z.object({ visitId: z.string().uuid() }).strict();
 const documentIdParamsSchema = z.object({ id: z.string().uuid() }).strict();
@@ -73,11 +74,31 @@ export async function registerSigningAndEvidenceRoutes(
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/medlegal/visits/:visitId/evidence-score",
-		permission: "clinical.read",
+		permission: MEDLEGAL_PERMISSIONS.visitEvidenceRead,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		paramsSchema: visitIdParamsSchema,
-		handler: async ({ tx, organizationId, params, reply }) => {
+		handler: async ({ tx, organizationId, principal, params, reply }) => {
 			try {
+				const ownership = await checkDoctorVisitOwnershipInTx(tx, {
+					organizationId,
+					principal,
+					visitId: params.visitId,
+				});
+				if (ownership.kind === "not_found") {
+					return reply.code(404).send({
+						error: "VisitNotFound",
+						message: "Визит не найден.",
+					});
+				}
+				if (ownership.kind === "forbidden") {
+					return reply.code(403).send({
+						error: "PermissionDenied",
+						permission: "clinical.visit.own",
+						role: principal.role,
+						message:
+							"Доступ к оценке полноты чужого приёма ограничен лечащему врачу и руководству клиники.",
+					});
+				}
 				return await computeVisitClinicalEvidenceReadOnlyInTx(tx, {
 					organizationId,
 					visitId: params.visitId,
@@ -92,7 +113,7 @@ export async function registerSigningAndEvidenceRoutes(
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/medlegal/digest/daily",
-		permission: "clinical.read",
+		permission: MEDLEGAL_PERMISSIONS.dailyDigestRead,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		querySchema: dailyEvidenceDigestQuerySchema,
 		handler: async ({ tx, organizationId, query, reply }) => {
@@ -112,7 +133,7 @@ export async function registerSigningAndEvidenceRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/medlegal/pep-agreement",
-		permission: { anyOf: ["patients.write", "clinical.write"] },
+		permission: MEDLEGAL_PERMISSIONS.signingWrite,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		idempotency: "required_header",
 		bodySchema: createPepAgreementBodySchema,
@@ -131,12 +152,28 @@ export async function registerSigningAndEvidenceRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/medlegal/signing-packets",
-		permission: { anyOf: ["clinical.write", "patients.write"] },
+		permission: MEDLEGAL_PERMISSIONS.signingWrite,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		idempotency: "required_header",
 		bodySchema: createSigningPacketBodySchema,
 		onHandlerError: handleMedLegalError,
 		handler: async ({ tx, organizationId, principal, body, reply }) => {
+			if (body.visitId) {
+				const ownership = await checkDoctorVisitOwnershipInTx(tx, {
+					organizationId,
+					principal,
+					visitId: body.visitId,
+				});
+				if (ownership.kind === "forbidden") {
+					return reply.code(403).send({
+						error: "PermissionDenied",
+						permission: "clinical.visit.own",
+						role: principal.role,
+						message:
+							"Создание пакета подписания по чужому приёму ограничено лечащему врачу и руководству клиники.",
+					});
+				}
+			}
 			const result = await createSigningPacketInTx(tx, {
 				organizationId,
 				actorUserId: principal.userId ?? null,
@@ -154,7 +191,7 @@ export async function registerSigningAndEvidenceRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/medlegal/documents/:id/freeze",
-		permission: { anyOf: ["clinical.write", "patients.write"] },
+		permission: MEDLEGAL_PERMISSIONS.signingWrite,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		handler: async ({
 			organizationId,
@@ -185,7 +222,12 @@ export async function registerSigningAndEvidenceRoutes(
 				const issuedHtml = await readIssuedDocumentSnapshot(doc);
 				const context = issuedHtml
 					? null
-					: await resolveDocumentRenderContext(organizationId, doc.patientId);
+					: await resolveDocumentRenderContext(
+							organizationId,
+							doc.patientId,
+							request.log,
+							tx,
+						);
 				return { kind: "ok" as const, doc, patient, issuedHtml, context };
 			});
 
