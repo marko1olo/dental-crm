@@ -9,16 +9,19 @@
  * 5. CRUD настроек и маппингов врачей.
  */
 
-import { createHmac, randomBytes } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import Fastify, { type FastifyInstance } from "fastify";
-import { db } from "../../../../db/client.js";
+import { withTenantReadCtx } from "../../../../db/rls.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../../../../tests/support/fixtureOrganizations.js";
 import {
 	appointments,
-	medflexDoctorMappings,
 	medflexIntegrations,
-	medflexWebhookLogs,
 	organizations,
 	users,
 } from "../../../../db/schema.js";
@@ -38,8 +41,8 @@ import { eq } from "drizzle-orm";
 
 describe("MedFlex & ProDoctorov Integration Suite (Mandates 8e, 8n, Red Team)", () => {
 	let app: FastifyInstance;
-	let testOrgId: string;
-	let testDoctorId: string;
+	const testOrgId = fixtureUuid("medflexIntegration", 1);
+	const testDoctorId = fixtureUuid("medflexIntegration", 2);
 	let testClinicExternalId: string;
 	const testWebhookSecret = "test-secret-medflex-inquisition-2026";
 
@@ -48,72 +51,38 @@ describe("MedFlex & ProDoctorov Integration Suite (Mandates 8e, 8n, Red Team)", 
 		await registerProdoctorovRouteEndpoints(app);
 		await app.ready();
 
-		// Находим или создаем тестовую организацию в БД
-		const [firstOrg] = await db.select({ id: organizations.id }).from(organizations).limit(1);
-		if (firstOrg) {
-			testOrgId = firstOrg.id;
-		} else {
-			const [createdOrg] = await db
-				.insert(organizations)
-				.values({
-					name: "Тестовая клиника МедФлекс",
-					loginId: `test-org-${Date.now()}`,
-				})
-				.returning({ id: organizations.id });
-			testOrgId = createdOrg!.id;
-		}
-
-		// Находим или создаем активного врача в организации
-		const [doc] = await db
-			.select({ id: users.id })
-			.from(users)
-			.where(eq(users.organizationId, testOrgId))
-			.limit(1);
-
-		if (doc) {
-			testDoctorId = doc.id;
-		} else {
-			const [createdDoc] = await db
-				.insert(users)
-				.values({
-					organizationId: testOrgId,
-					fullName: "Доктор Медфлексов И.И.",
-					role: "doctor",
-					isActive: true,
-				})
-				.returning({ id: users.id });
-			testDoctorId = createdDoc!.id;
-		}
-
+		await purgeFixtureOrganizations([testOrgId]);
 		testClinicExternalId = `mf-test-${Date.now().toString(36)}`;
 
-		// Создаем тестовую запись интеграции в medflex_integrations
-		await db.insert(medflexIntegrations).values({
-			organizationId: testOrgId,
-			clinicExternalId: testClinicExternalId,
-			apiKey: "test-api-key-12345",
-			webhookSecret: testWebhookSecret,
-			isActive: true,
-			autoConfirmBookings: true,
+		await withFixtureTenant(testOrgId, async (tx) => {
+			await tx.insert(organizations).values({
+				id: testOrgId,
+				name: "Тестовая клиника МедФлекс",
+				loginId: `test-org-${Date.now()}`,
+			});
+
+			await tx.insert(users).values({
+				id: testDoctorId,
+				organizationId: testOrgId,
+				fullName: "Доктор Медфлексов И.И.",
+				role: "doctor",
+				isActive: true,
+			});
+
+			await tx.insert(medflexIntegrations).values({
+				organizationId: testOrgId,
+				clinicExternalId: testClinicExternalId,
+				apiKey: "test-api-key-12345",
+				webhookSecret: testWebhookSecret,
+				isActive: true,
+				autoConfirmBookings: true,
+			});
 		});
 	});
 
 	after(async () => {
-		// Очистка тестовых данных
-		try {
-			await db
-				.delete(medflexWebhookLogs)
-				.where(eq(medflexWebhookLogs.organizationId, testOrgId));
-			await db
-				.delete(medflexDoctorMappings)
-				.where(eq(medflexDoctorMappings.organizationId, testOrgId));
-			await db
-				.delete(medflexIntegrations)
-				.where(eq(medflexIntegrations.clinicExternalId, testClinicExternalId));
-		} catch {
-			// Non-blocking cleanup
-		}
 		await app.close();
+		await purgeFixtureOrganizations([testOrgId]);
 	});
 
 	it("1. Изоляция тенантов: несуществующий clinicExternalId возвращает детерминированный 404 Not Found", async () => {
@@ -250,7 +219,9 @@ describe("MedFlex & ProDoctorov Integration Suite (Mandates 8e, 8n, Red Team)", 
 
 		// Уборка созданного визита
 		if (appointmentId) {
-			await db.delete(appointments).where(eq(appointments.id, appointmentId));
+			await withFixtureTenant(testOrgId, async (tx) => {
+				await tx.delete(appointments).where(eq(appointments.id, appointmentId));
+			});
 		}
 	});
 
@@ -316,7 +287,9 @@ describe("MedFlex & ProDoctorov Integration Suite (Mandates 8e, 8n, Red Team)", 
 
 		// Уборка
 		if (apptId1) {
-			await db.delete(appointments).where(eq(appointments.id, apptId1));
+			await withFixtureTenant(testOrgId, async (tx) => {
+				await tx.delete(appointments).where(eq(appointments.id, apptId1));
+			});
 		}
 	});
 
@@ -334,28 +307,30 @@ describe("MedFlex & ProDoctorov Integration Suite (Mandates 8e, 8n, Red Team)", 
 	});
 
 	it("6. Сервисный слой: CRUD настроек и маппингов врачей МедФлекс", async () => {
-		const settings = await getOrCreateMedflexSettings(db, testOrgId);
-		assert.ok(settings.clinicExternalId);
+		await withFixtureTenant(testOrgId, async (tx) => {
+			const settings = await getOrCreateMedflexSettings(tx, testOrgId);
+			assert.ok(settings.clinicExternalId);
 
-		const updated = await updateMedflexSettings(db, testOrgId, {
-			autoConfirmBookings: false,
+			const updated = await updateMedflexSettings(tx, testOrgId, {
+				autoConfirmBookings: false,
+			});
+			assert.equal(updated.autoConfirmBookings, false);
+
+			// Маппинг врачей
+			const saveRes = await saveMedflexDoctorMappings(tx, testOrgId, [
+				{
+					staffId: testDoctorId,
+					externalDoctorId: "doc-pd-777",
+					isSyncEnabled: true,
+				},
+			]);
+			assert.ok(saveRes.savedCount >= 1);
+
+			const mappings = await getMedflexDoctorMappings(tx, testOrgId);
+			const found = mappings.find((m) => m.staffId === testDoctorId);
+			assert.ok(found);
+			assert.equal(found.externalDoctorId, "doc-pd-777");
 		});
-		assert.equal(updated.autoConfirmBookings, false);
-
-		// Маппинг врачей
-		const saveRes = await saveMedflexDoctorMappings(db, testOrgId, [
-			{
-				staffId: testDoctorId,
-				externalDoctorId: "doc-pd-777",
-				isSyncEnabled: true,
-			},
-		]);
-		assert.ok(saveRes.savedCount >= 1);
-
-		const mappings = await getMedflexDoctorMappings(db, testOrgId);
-		const found = mappings.find((m) => m.staffId === testDoctorId);
-		assert.ok(found);
-		assert.equal(found.externalDoctorId, "doc-pd-777");
 	});
 
 	it("7. Изоляция тенантов (DEF-PD-05): отсутствие авторизации и контекста организации отклоняется 401/403", async () => {
@@ -437,13 +412,17 @@ describe("MedFlex & ProDoctorov Integration Suite (Mandates 8e, 8n, Red Team)", 
 		assert.equal(cancelBody.ignored, true);
 
 		// 3. Проверяем в БД, что запись Пациента А осталась активной (НЕ cancelled!)
-		const [stillActive] = await db
-			.select({ status: appointments.status })
-			.from(appointments)
-			.where(eq(appointments.id, apptId));
+		const [stillActive] = await withTenantReadCtx(testOrgId, async (tx) =>
+			tx
+				.select({ status: appointments.status })
+				.from(appointments)
+				.where(eq(appointments.id, apptId)),
+		);
 		assert.ok(stillActive);
 		assert.notEqual(stillActive.status, "cancelled", "Чужой приём на тот же startsAt не должен отменяться!");
 
-		await db.delete(appointments).where(eq(appointments.id, apptId));
+		await withFixtureTenant(testOrgId, async (tx) => {
+			await tx.delete(appointments).where(eq(appointments.id, apptId));
+		});
 	});
 });

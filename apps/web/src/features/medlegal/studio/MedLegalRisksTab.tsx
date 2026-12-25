@@ -40,15 +40,18 @@ function formatProfileLabelRu(profile: string): string {
 export interface MedLegalRisksTabProps {
 	readonly patients?: readonly StudioPatientOption[] | undefined;
 	readonly onOpenPatientCard?: ((patientId: string) => void) | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export const MedLegalRisksTab: React.FC<MedLegalRisksTabProps> = ({
 	patients = [],
 	onOpenPatientCard,
+	clinicTimezone: explicitClinicTimezone,
 }) => {
-	const clinicTimezone = useAppStore(
+	const storeClinicTimezone = useAppStore(
 		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone ?? null,
 	);
+	const clinicTimezone = explicitClinicTimezone ?? storeClinicTimezone;
 	const patientNameById = useMemo(
 		() => new Map(patients.map((p) => [p.id, p.fullName])),
 		[patients],

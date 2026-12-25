@@ -429,7 +429,10 @@ describe("Neon-5 Clinical UI Depth, No Fake Data & Oraxis CBCT Parity", () => {
 			assert.equal(errHtml.includes("text-[#f8fafc]"), false);
 			assert.equal(errHtml.includes("text-[#e2e8f0]"), false);
 			assert.ok(errHtml.includes("text-[var(--ink)]"));
-			assert.ok(errHtml.includes("bg-[var(--bad-bg)]"));
+			assert.ok(errHtml.includes("bg-[var(--paper)]"));
+			assert.ok(errHtml.includes("border-[var(--line)]"));
+			assert.ok(errHtml.includes("border-l-[var(--bad-line)]"));
+			assert.equal(errHtml.includes("bg-[var(--bad-bg)]"), false, "Calm Darkroom error banner must not use loud pink bad-bg fill");
 		});
 	});
 
@@ -544,8 +547,17 @@ describe("Neon-5 Clinical UI Depth, No Fake Data & Oraxis CBCT Parity", () => {
 					consolidatedAllergyChip={null}
 				/>,
 			);
-			assert.strictEqual(cleanHeaderHtml.includes("Аллергии не выявлены"), false);
-			assert.strictEqual(cleanHeaderHtml.includes("Аллергий нет"), false);
+			assert.strictEqual(cleanHeaderHtml.includes('data-testid="visit-focus-allergy-alert"'), false);
+			assert.ok(
+				/<span class="sr-only" data-testid="visit-focus-allergy-clean"/.test(cleanHeaderHtml),
+				"Clean allergy status must stay strictly sr-only (0px visual noise)",
+			);
+			const visibleCleanHeaderHtml = cleanHeaderHtml.replace(
+				/<span class="sr-only" data-testid="visit-focus-allergy-clean"[\s\S]*?<\/span><\/span><\/span>/,
+				"",
+			);
+			assert.strictEqual(visibleCleanHeaderHtml.includes("Аллергии не выявлены"), false);
+			assert.strictEqual(visibleCleanHeaderHtml.includes("Аллергий нет"), false);
 
 			const allergyHeaderHtml = renderToString(
 				<PatientAvatarAndInfoSection
@@ -579,7 +591,18 @@ describe("Neon-5 Clinical UI Depth, No Fake Data & Oraxis CBCT Parity", () => {
 			);
 			assert.ok(paletteHtml.includes("Классификатор"));
 			assert.strictEqual(paletteHtml.includes("Классификатор (91)"), false);
-			assert.strictEqual(paletteHtml.includes("background-color:#"), false, "Inactive first-layer stamp chips must not emit rainbow inline hex colors");
+			const stampButtons = [...paletteHtml.matchAll(/<button[^>]*odontogram-stamp-tool-btn[\s\S]*?<\/button>/g)];
+			assert.ok(stampButtons.length >= 7, "Stamp palette must render clinical stamp buttons");
+			for (const [btnHtml] of stampButtons) {
+				const btnOpenTag = btnHtml.match(/^<button[^>]*>/)?.[0] ?? "";
+				assert.strictEqual(
+					/background-color:\s*#/i.test(btnOpenTag),
+					false,
+					"Inactive stamp button container must stay neutral without rainbow inline hex background",
+				);
+			}
+			const dotMatches = [...paletteHtml.matchAll(/<span[^>]*class="[^"]*w-2 h-2 rounded-full[^"]*"[^>]*>/g)];
+			assert.ok(dotMatches.length >= 7, "Each stamp button renders its 8px semantic indicator dot");
 
 			const archHtml = renderToString(
 				<WheelerToothArch teethData={[{ toothNumber: 36, state: "Planned_Implant" }]} renderMode="raster3d" />,

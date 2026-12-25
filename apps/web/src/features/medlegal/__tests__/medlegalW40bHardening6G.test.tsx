@@ -184,6 +184,7 @@ describe("MedLegal W40-B Hardening 6G: strict money inputs, clinicTimezone & cli
 	it("5. Renders PatientMedLegalQuickPanel, MedLegalRisksTab, and MedLegalTaxAndGatewaysTab with clinicTimezone & zero UI jargon", () => {
 		useAppStore.getState().setClinicProfileDraft({ timezone: "Asia/Vladivostok" });
 		const expectedToday = resolveClinicTodayDateKey("Asia/Vladivostok");
+		const expectedNyToday = resolveClinicTodayDateKey("America/New_York");
 		const expectedYear = String(resolveClinicCalendarYear(new Date(), "Asia/Vladivostok"));
 
 		const quickHtml = renderToStaticMarkup(
@@ -197,14 +198,24 @@ describe("MedLegal W40-B Hardening 6G: strict money inputs, clinicTimezone & cli
 		const risksHtml = renderToStaticMarkup(
 			React.createElement(MedLegalRisksTab, {
 				patients: [{ id: TEST_PATIENT.id, fullName: TEST_PATIENT.fullName }],
+				clinicTimezone: "Asia/Vladivostok",
 			}),
 		);
-		assert.ok(risksHtml.includes(expectedToday));
+		assert.ok(risksHtml.includes(`value="${expectedToday}"`));
 		assert.equal(/043\/у|54-ФЗ|804н|UUID|indexeddb|ReAct/i.test(risksHtml), false);
+
+		const nyRisksHtml = renderToStaticMarkup(
+			React.createElement(MedLegalRisksTab, {
+				patients: [{ id: TEST_PATIENT.id, fullName: TEST_PATIENT.fullName }],
+				clinicTimezone: "America/New_York",
+			}),
+		);
+		assert.ok(nyRisksHtml.includes(`value="${expectedNyToday}"`));
 
 		const taxHtml = renderToStaticMarkup(
 			React.createElement(MedLegalTaxAndGatewaysTab, {
 				patients: [{ id: TEST_PATIENT.id, fullName: TEST_PATIENT.fullName }],
+				clinicTimezone: "Asia/Vladivostok",
 			}),
 		);
 		assert.ok(taxHtml.includes(`value="${expectedYear}"`));

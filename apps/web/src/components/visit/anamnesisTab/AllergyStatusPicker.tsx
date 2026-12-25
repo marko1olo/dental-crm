@@ -32,15 +32,11 @@ export const AllergyStatusPicker: React.FC<AllergyStatusPickerProps> = ({
 					<Pill className="w-4 h-4 text-rose-500" />
 					<span>1. Аллергологический статус (Стоматологические препараты)</span>
 				</label>
-				<span className="text-[11px] text-[var(--muted,#64748b)]">
-					{selectedAllergyCount > 0 ? (
-						<span className="font-bold text-[#ef4444]">
-							Выбрано аллергенов: {selectedAllergyCount}
-						</span>
-					) : (
-						"Аллергии не выявлены"
-					)}
-				</span>
+				{selectedAllergyCount > 0 ? (
+					<span className="text-[11px] font-bold text-[#ef4444]">
+						Выбрано аллергенов: {selectedAllergyCount}
+					</span>
+				) : null}
 			</div>
 
 			<div className="space-y-2.5">

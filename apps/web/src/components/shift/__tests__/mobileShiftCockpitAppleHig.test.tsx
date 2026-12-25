@@ -35,8 +35,9 @@ describe("MobileShiftCockpit Apple iOS HIG & Anti-Desktop-Squeeze Invariants", (
 		);
 		const html = cleanSsrHtml(rawHtml);
 
-		// Grouped Card & Doctor Row
-		assert.ok(html.includes("Смена врача"));
+		// Grouped Card & Doctor Row (Mandate 8n: role-aware topbar title)
+		assert.ok(html.includes("Смена регистратуры"));
+		assert.equal(html.includes("Смена врача"), false, "Administrator shift header must show 'Смена регистратуры', not 'Смена врача'");
 		assert.ok(html.includes("Открыта"));
 		assert.ok(html.includes("Д-р Смирнова Е.В."));
 		assert.ok(html.includes("Кабинет 1 (Основной)"));
@@ -92,6 +93,8 @@ describe("MobileShiftCockpit Apple iOS HIG & Anti-Desktop-Squeeze Invariants", (
 				}),
 			),
 		);
+		assert.ok(doctorHtml.includes("Смена врача"), "Doctor role keeps 'Смена врача' topbar title");
+		assert.equal(doctorHtml.includes("Смена регистратуры"), false);
 		assert.equal(doctorHtml.includes("Наличные"), false);
 		assert.equal(doctorHtml.includes("POS карты"), false);
 		assert.equal(doctorHtml.includes("СБП QR"), false);

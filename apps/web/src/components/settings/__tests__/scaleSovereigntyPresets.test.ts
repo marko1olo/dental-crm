@@ -92,7 +92,12 @@ describe("Scale Sovereignty Presets (Мгновенный старт без ту
 				React.createElement(MigrationWizard),
 			),
 		);
-		assert.ok(wizardHtml.includes("Источник"));
+		assert.ok(wizardHtml.includes("Перенос базы клиники"));
+		assert.ok(wizardHtml.includes("Файлы и архивы"));
+		assert.ok(wizardHtml.includes("Локальная база"));
+		assert.ok(wizardHtml.includes("Облачная система"));
+		assert.ok(wizardHtml.includes("Найти программы на ПК"));
+		assert.ok(wizardHtml.includes("Перетащите файлы или архив базы"));
 		assert.equal(EMOJI_REGEX.test(wizardHtml), false);
 		assert.equal(wizardHtml.includes('disabled=""'), false);
 	});

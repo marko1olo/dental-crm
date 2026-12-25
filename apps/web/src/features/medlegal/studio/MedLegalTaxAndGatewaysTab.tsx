@@ -55,20 +55,23 @@ type SubMode = "tax" | "protocols" | "labeling";
 export interface MedLegalTaxAndGatewaysTabProps {
 	readonly patients: readonly StudioPatientOption[];
 	readonly initialPatientId?: string | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export const MedLegalTaxAndGatewaysTab: React.FC<MedLegalTaxAndGatewaysTabProps> = ({
 	patients,
 	initialPatientId,
+	clinicTimezone: explicitClinicTimezone,
 }) => {
 	const [subMode, setSubMode] = useState<SubMode>("tax");
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
 	// Tax deduction state
-	const clinicTimezone = useAppStore(
+	const storeClinicTimezone = useAppStore(
 		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone ?? null,
 	);
+	const clinicTimezone = explicitClinicTimezone ?? storeClinicTimezone;
 	const currentYear = resolveClinicCalendarYear(new Date(), clinicTimezone);
 	const [taxYear, setTaxYear] = useState(String(currentYear));
 	const [selectedPatientId, setSelectedPatientId] = useState(
