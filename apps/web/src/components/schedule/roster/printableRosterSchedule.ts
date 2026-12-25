@@ -5,6 +5,11 @@
 
 import { escapeHtml, shiftCalendarDay } from "@dental/shared";
 import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
+import {
 	type CabinetDefinition,
 	CLINIC_CABINETS_CATALOG,
 } from "./doctorShiftRosterPresets";
@@ -19,7 +24,11 @@ export function generatePrintableRosterHtml(
 	weekEndIso: string,
 	clinicName = "Стоматологическая клиника",
 	cabinets: CabinetDefinition[] = CLINIC_CABINETS_CATALOG,
+	clinicTimezone?: string | null,
 ): string {
+	const candidateTz = typeof clinicTimezone === "string" ? clinicTimezone.trim() : "";
+	const resolvedTz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
+	const approvalDateRu = formatInClinicTz(new Date(), resolvedTz, "DD.MM.YYYY");
 	const activeShifts = shifts.filter(
 		(s) => s.dateIso >= weekStartIso && s.dateIso <= weekEndIso && s.status !== "cancelled",
 	);
@@ -78,9 +87,10 @@ export function generatePrintableRosterHtml(
 
 	const headerDaysHtml = days
 		.map((d) => {
-			const dateObj = new Date(d);
-			const dayOfWeek = dayNamesRu[dateObj.getDay()];
-			const isWeekend = dateObj.getDay() === 0 || dateObj.getDay() === 6;
+			const dateObj = new Date(`${d}T00:00:00Z`);
+			const utcDay = dateObj.getUTCDay();
+			const dayOfWeek = dayNamesRu[utcDay];
+			const isWeekend = utcDay === 0 || utcDay === 6;
 			const bg = isWeekend ? "#fef2f2" : "#f1f5f9";
 			const color = isWeekend ? "#dc2626" : "#0f172a";
 			return `<th style="border: 1px solid #cbd5e1; padding: 6px; background: ${bg}; color: ${color}; font-size: 12px; text-align: center;">
@@ -112,7 +122,7 @@ export function generatePrintableRosterHtml(
 		</div>
 		<div style="text-align: right; font-size: 11px;">
 			Главный врач: _________________ (подпись / печать)<br/>
-			Дата утверждения: "${new Date().toLocaleDateString("ru-RU")}"
+			Дата утверждения: "${escapeHtml(approvalDateRu)}"
 		</div>
 	</div>
 

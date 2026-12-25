@@ -10,6 +10,7 @@
  */
 
 import { escapeHtml, generateUuidV7 } from "@dental/shared";
+import { stripExecutablePrintScripts } from "./desktop/fiscalPrintingBridge";
 import {
 	acquireDesktopVisiographImage,
 	getDesktopNativeApi,
@@ -284,7 +285,7 @@ export async function dispatchThermalLabelPrint(
 				logger.warn("[HardwareDispatcher] window.open failed, trying iframe fallback", openErr);
 			}
 
-			const fullHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Печать этикетки</title><style>@media print { body { margin: 0; padding: 2px; } }</style></head><body>${params.html}</body></html>`;
+			const fullHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Печать этикетки</title><style>@media print { body { margin: 0; padding: 2px; } }</style></head><body>${stripExecutablePrintScripts(params.html)}</body></html>`;
 
 			if (printWindow && !printWindow.closed) {
 				printWindow.document.write(fullHtml);
@@ -386,7 +387,9 @@ export async function dispatchEscPosReceiptPrint(
 				}
 			}
 
-			const content = params.html || `<pre style="font-family:monospace;font-size:11px;padding:3mm;">${escapeHtml(receiptText || "Чек")}</pre>`;
+			const content = params.html
+				? stripExecutablePrintScripts(params.html)
+				: `<pre style="font-family:monospace;font-size:11px;padding:3mm;">${escapeHtml(receiptText || "Чек")}</pre>`;
 			const fullHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Печать чека</title><style>@media print { body { margin: 0; padding: 2px; } }</style></head><body>${content}</body></html>`;
 
 			if (printWindow && !printWindow.closed) {

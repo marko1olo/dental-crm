@@ -1,9 +1,15 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import Fastify from "fastify";
-import type { ImportPreviewRequest } from "@dental/shared";
-import { organizations } from "../db/schema.js";
+import { generateUuidV7, type ImportPreviewRequest } from "@dental/shared";
+import { organizations, users } from "../db/schema.js";
 import { authTokenSecret } from "../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	STAFF_TOKEN_HEADER,
+} from "../security/identity.js";
+import { issueStaffSession } from "../security/staffSessionService.js";
 import {
 	fixtureUuid,
 	isDatabaseUnavailable,
@@ -23,6 +29,7 @@ const OWNER_A_ID = fixtureUuid("routesImportsTest", 3);
 
 describe("buildPatientImportIntake & /api/imports/patients/* (Real PG18 + FORCE RLS)", () => {
 	let dbAvailable = true;
+	let ownerStaffToken = "";
 
 	before(async () => {
 		try {
@@ -36,8 +43,29 @@ describe("buildPatientImportIntake & /api/imports/patients/* (Real PG18 + FORCE 
 						.insert(organizations)
 						.values({ id, name, clinicMode: "solo_doctor" })
 						.onConflictDoNothing();
+					if (id === ORG_A_ID) {
+						await tx
+							.insert(users)
+							.values({
+								id: OWNER_A_ID,
+								organizationId: ORG_A_ID,
+								fullName: "Владелец Импорта",
+								role: "owner",
+								isActive: true,
+							})
+							.onConflictDoNothing();
+					}
 				});
 			}
+			const issued = await issueStaffSession({
+				organizationId: ORG_A_ID,
+				user: {
+					id: OWNER_A_ID,
+					fullName: "Владелец Импорта",
+					role: "owner",
+				},
+			});
+			ownerStaffToken = issued.staffToken;
 		} catch (err) {
 			if (isDatabaseUnavailable(err)) {
 				dbAvailable = false;
@@ -49,6 +77,7 @@ describe("buildPatientImportIntake & /api/imports/patients/* (Real PG18 + FORCE 
 
 	after(async () => {
 		if (dbAvailable) {
+			invalidateStaffSessionCache(OWNER_A_ID, ORG_A_ID);
 			await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
 		}
 	});
@@ -139,15 +168,13 @@ describe("buildPatientImportIntake & /api/imports/patients/* (Real PG18 + FORCE 
 		assert.strictEqual(intakeB.preview.readyRows, 1);
 	});
 
-	test("Fastify routes /api/imports/patients/{intake,preview,commit} work end-to-end", async (t) => {
+	test("Fastify routes /api/imports/patients/{intake,commit} work end-to-end and reject unauthenticated/unregistered sessions", async (t) => {
 		if (!dbAvailable) return t.skip("Database not available");
 
-		process.env.AUTH_TOKEN_SECRET =
-			process.env.AUTH_TOKEN_SECRET || "test-only-synthetic-secret-32chars-min";
 		const secret = authTokenSecret();
 		const clinicToken = signToken({ organizationId: ORG_A_ID }, secret, 3600);
-		const staffToken = signToken(
-			{ organizationId: ORG_A_ID, userId: OWNER_A_ID, role: "owner" },
+		const forgedStaffToken = signToken(
+			{ organizationId: ORG_A_ID, userId: fixtureUuid("routesImportsTest", 99), role: "owner" },
 			secret,
 			3600,
 		);
@@ -157,12 +184,61 @@ describe("buildPatientImportIntake & /api/imports/patients/* (Real PG18 + FORCE 
 		await app.ready();
 
 		try {
+			// Negative check: unregistered/forged session must be rejected fail-closed (401 invalid_session)
+			const unauthRes = await app.inject({
+				method: "POST",
+				url: "/api/imports/patients/commit",
+				headers: {
+					[CLINIC_TOKEN_HEADER]: clinicToken,
+					[STAFF_TOKEN_HEADER]: forgedStaffToken,
+				},
+				payload: {
+					sourceName: "forged.csv",
+					sourceKind: "csv_text",
+					rawText: "ФИО;Телефон\nФейк Пациент;+79030000001",
+				},
+			});
+			assert.strictEqual(unauthRes.statusCode, 401, unauthRes.body);
+
+			// Positive intake check with live staff_sessions row
+			const intakeRes = await app.inject({
+				method: "POST",
+				url: "/api/imports/patients/intake",
+				headers: {
+					[CLINIC_TOKEN_HEADER]: clinicToken,
+					[STAFF_TOKEN_HEADER]: ownerStaffToken,
+				},
+				payload: {
+					sourceName: "http-route.csv",
+					sourceKind: "csv_text",
+					rawText: "ФИО;Телефон\nОрлова Елена;+79031112299",
+				},
+			});
+			assert.strictEqual(intakeRes.statusCode, 200, intakeRes.body);
+			const intakeBody = intakeRes.json() as { preview: { readyRows: number } };
+			assert.strictEqual(intakeBody.preview.readyRows, 1);
+
+			// Validation error check: empty payload -> 400
+			const invalidRes = await app.inject({
+				method: "POST",
+				url: "/api/imports/patients/commit",
+				headers: {
+					[CLINIC_TOKEN_HEADER]: clinicToken,
+					[STAFF_TOKEN_HEADER]: ownerStaffToken,
+					"idempotency-key": generateUuidV7(),
+				},
+				payload: {},
+			});
+			assert.strictEqual(invalidRes.statusCode, 400, invalidRes.body);
+
+			// Positive commit check with live staff_sessions row + UUIDv7 Idempotency-Key
 			const res = await app.inject({
 				method: "POST",
 				url: "/api/imports/patients/commit",
 				headers: {
-					"x-dente-clinic-token": clinicToken,
-					"x-dente-staff-token": staffToken,
+					[CLINIC_TOKEN_HEADER]: clinicToken,
+					[STAFF_TOKEN_HEADER]: ownerStaffToken,
+					"idempotency-key": generateUuidV7(),
 				},
 				payload: {
 					sourceName: "http-route.csv",

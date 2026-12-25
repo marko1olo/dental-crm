@@ -318,6 +318,16 @@ export function buildMedicalCardDataFromFastPrintParams(params: FastPrintClinica
 	const diagnosisIcd10 = icd10Match?.[1] ? icd10Match[1].toUpperCase() : "Z01.2";
 	const diagnosisDescription = rawDiagnosis.replace(/^[A-Z]\d{2}(?:\.\d+)?\s*/i, "").trim() || "Стоматологическое обследование и лечение";
 
+	const dashboardRec = isPlainRecord(params.dashboard) ? params.dashboard : undefined;
+	const clinicSettings = isPlainRecord(dashboardRec?.clinicSettings) ? dashboardRec.clinicSettings : undefined;
+	const profile = isPlainRecord(clinicSettings?.profile) ? clinicSettings.profile : undefined;
+	const organization = isPlainRecord(dashboardRec?.organization) ? dashboardRec.organization : undefined;
+	const clinicCity =
+		readOptionalStringProp(organization, "city") ||
+		readOptionalStringProp(clinicSettings, "city") ||
+		readOptionalStringProp(profile, "city") ||
+		"";
+
 	return {
 		cardNumber,
 		visitDate,
@@ -332,7 +342,7 @@ export function buildMedicalCardDataFromFastPrintParams(params: FastPrintClinica
 			ogrn: req.clinicOgrn,
 			licenseNumber: req.license,
 			licenseDate: "",
-			city: "г. Москва",
+			city: clinicCity,
 		},
 		patient: {
 			fullName: patientName || "—",

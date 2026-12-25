@@ -19,8 +19,8 @@ export function renderCertificateItemsRows(items: WarrantyItem[], calculation: W
         <td class="col-tooth"><strong>—</strong></td>
         <td class="col-work"><div class="work-title">Стоматологическое лечение / конструкция</div><div class="work-cat">По регламенту клиники</div></td>
         <td class="col-material"><div class="mat-name">Сертифицированные материалы клиники</div><div class="mat-meta">Сертификат соответствия / Регистрационное удостоверение</div></td>
-        <td class="col-warranty"><div class="war-period">${calculation.adjustedWarrantyMonths} мес.</div></td>
-        <td class="col-life">${calculation.adjustedServiceLifeMonths} мес.</td>
+        <td class="col-warranty"><div class="war-period">${escapeHtml(calculation.adjustedWarrantyMonths)} мес.</div></td>
+        <td class="col-life">${escapeHtml(calculation.adjustedServiceLifeMonths)} мес.</td>
       </tr>
     `;
 	}
@@ -71,8 +71,8 @@ export function renderCertificateCheckups(schedule: CheckupScheduleItem[]): stri
 		.slice(0, 6)
 		.map((chk) => `
       <div class="checkup-pill">
-        <span class="chk-num">Визит ${chk.index}</span>
-        <strong class="chk-date">${chk.formattedDate}</strong>
+        <span class="chk-num">Визит ${escapeHtml(chk.index)}</span>
+        <strong class="chk-date">${escapeHtml(chk.formattedDate)}</strong>
         <span class="chk-status">Бесплатный осмотр</span>
       </div>
     `)
@@ -93,7 +93,7 @@ export function renderCertificateRemediations(remediations?: WarrantyRemediation
             <th style="width: 15%;">Акт №</th>
             <th style="width: 12%;">Дата</th>
             <th style="width: 8%;">Зуб</th>
-            <th style="width: 35%;">Характер дефекта & манипуляция</th>
+            <th style="width: 35%;">Характер дефекта и манипуляция</th>
             <th style="width: 18%;">Списание со склада</th>
             <th style="width: 12%; text-align: right;">К оплате</th>
           </tr>

@@ -359,6 +359,17 @@ export async function switchDesktopLocalDatabaseMode(mode: string) {
 	};
 }
 
+export function stripExecutablePrintScripts(rawHtml: string): string {
+	return rawHtml
+		.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+		.replace(/<script\b[^>]*\/?>/gi, "")
+		.replace(/(?:[\s/]+)on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, " ")
+		.replace(
+			/(href|src)\s*=\s*(?:"\s*(?:javascript|vbscript|data:\s*text\/html)[^"]*"|'\s*(?:javascript|vbscript|data:\s*text\/html)[^']*'|(?:\s*(?:javascript|vbscript|data:\s*text\/html)[^\s>]*))/gi,
+			'$1=""',
+		);
+}
+
 function isHtmlIFrameElement(el: Element | null): el is HTMLIFrameElement {
 	return (
 		el !== null &&
@@ -438,7 +449,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 </style>
 </head>
 <body>
-${options.htmlContent || ""}
+${stripExecutablePrintScripts(options.htmlContent || "")}
 </body>
 </html>`);
 				doc.close();

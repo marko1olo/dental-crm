@@ -21,13 +21,14 @@ export { generateWarrantyRemediationActHtml } from "./warrantyRemediationActHtml
 export function generateWarrantyCertificateHtml(data: WarrantyCertificateData): string {
 	const { patient, doctor, clinic, items, calculation, certificateId, issueDate, qrCodeSvg, integrityHash } = data;
 
-	const clinicName = clinic?.name || "Стоматологическая клиника";
-	const clinicLegalName = clinic?.legalName || clinicName;
-	const clinicLicenseNumber = clinic?.licenseNumber || "ЛО41-01137-77/00584930";
-	const clinicAddress = clinic?.address || "";
-	const clinicPhone = clinic?.phone || "";
-	const doctorFullName = doctor?.fullName || "________________________";
-	const patientFullName = patient?.fullName || "________________________";
+	const clinicName = clinic?.name?.trim() || "Стоматологическая клиника";
+	const clinicLegalName = clinic?.legalName?.trim() || clinicName;
+	const clinicLicenseNumber = clinic?.licenseNumber?.trim() || "";
+	const clinicAddress = clinic?.address?.trim() || "";
+	const clinicPhone = clinic?.phone?.trim() || "";
+	const contactMeta = [clinicAddress, clinicPhone ? `Тел: ${clinicPhone}` : ""].filter(Boolean).join(" • ");
+	const doctorFullName = doctor?.fullName?.trim() || "________________________";
+	const patientFullName = patient?.fullName?.trim() || "________________________";
 
 	const itemsRows = renderCertificateItemsRows(items, calculation, issueDate);
 	const conditionsList = renderCertificateConditions();
@@ -54,8 +55,8 @@ ${WARRANTY_CERTIFICATE_TABLE_CSS}
         <div class="clinic-emblem">D</div>
         <div class="clinic-info">
           <h1>${escapeHtml(clinicName)}</h1>
-          <div class="legal">${escapeHtml(clinicLegalName)} • Лицензия № ${escapeHtml(clinicLicenseNumber)}</div>
-          <div class="legal">${escapeHtml(clinicAddress)} • Тел: ${escapeHtml(clinicPhone)}</div>
+          <div class="legal">${escapeHtml(clinicLegalName)}${clinicLicenseNumber ? ` • Лицензия № ${escapeHtml(clinicLicenseNumber)}` : ""}</div>
+          ${contactMeta ? `<div class="legal">${escapeHtml(contactMeta)}</div>` : ""}
         </div>
       </div>
       <div class="cert-title-badge">

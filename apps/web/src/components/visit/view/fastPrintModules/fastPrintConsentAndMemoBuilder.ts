@@ -6,8 +6,9 @@
  * Строго 0 мультяшных эмодзи (Мандат 8d, Грех №7) — только официальная медицинская типографика.
  */
 
-import { escapeHtml } from "@dental/shared";
+import { escapeHtml, formatKopecksToRub, sumKopecks } from "@dental/shared";
 import { formatRuDateShort } from "../../../../utils/dateUtils";
+import { parseStrictFiniteNumber, parseStrictRublesToKopecks } from "../../../../utils/strictNumberParsing";
 import { extractClinicRequisites, printHtmlViaIframe } from "./fastPrintDiaryBuilder";
 import type {
 	FastPrintAppointmentContext,
@@ -220,6 +221,27 @@ export function executeFastPrintInformedConsent({
 	printHtmlViaIframe(html, patientName ? `ИДС_${patientName}` : "ИДС");
 }
 
+function resolvePlanItemQuantity(raw: unknown): number {
+	const parsed = parseStrictFiniteNumber(raw);
+	return parsed !== null && parsed > 0 ? parsed : 1;
+}
+
+function resolvePlanItemUnitPriceKopecks(item: FastPrintPlanItemContext): number {
+	const candidate = item.priceRub ?? item.price ?? item.unitPriceRub;
+	const parsed = parseStrictRublesToKopecks(candidate);
+	return parsed !== null && parsed >= 0 ? parsed : 0;
+}
+
+function resolvePlanItemLineTotalKopecks(item: FastPrintPlanItemContext, preferTotalRub: boolean): number {
+	if (preferTotalRub && item.totalRub !== undefined && item.totalRub !== null) {
+		const totalKop = parseStrictRublesToKopecks(item.totalRub);
+		if (totalKop !== null && totalKop >= 0) return totalKop;
+	}
+	const unitKop = resolvePlanItemUnitPriceKopecks(item);
+	const qty = resolvePlanItemQuantity(item.quantity);
+	return Math.round(unitKop * qty);
+}
+
 export function executeFastPrintCompletedAct({
 	activePatient,
 	activeDoctor,
@@ -229,13 +251,13 @@ export function executeFastPrintCompletedAct({
 }: FastPrintCompletedActParams) {
 	const req = extractClinicRequisites(dashboard);
 	const patientName = activePatient?.fullName?.trim() || activePatient?.name?.trim() || "";
-	const cardNumber = activePatient?.cardNumber || activePatient?.medicalCardNumber || activePatient?.medCardNumber || activePatient?.id || "001";
+	const cardNumber = activePatient?.cardNumber || activePatient?.medicalCardNumber || activePatient?.medCardNumber || activePatient?.id || "—";
 	const doctorName = activeDoctor?.fullName?.trim() || activeDoctor?.name?.trim() || "";
 	const visitDate = activeAppointment?.startsAt ? formatRuDateShort(activeAppointment.startsAt) : new Date().toLocaleDateString("ru-RU");
 
 	const items: readonly FastPrintPlanItemContext[] = Array.isArray(activePlan?.items) ? activePlan.items : [];
 
-	const totalSum = items.reduce((acc: number, item: FastPrintPlanItemContext) => acc + (Number(item.totalRub || item.priceRub || 0) * (Number(item.quantity) || 1)), 0);
+	const totalKopecks = sumKopecks(items.map((item) => resolvePlanItemLineTotalKopecks(item, true)));
 
 	const html = `<!DOCTYPE html>
 <html lang="ru">
@@ -288,16 +310,21 @@ export function executeFastPrintCompletedAct({
 			</tr>
 		</thead>
 		<tbody>
-			${items.length > 0 ? items.map((item: FastPrintPlanItemContext, idx: number) => `
+			${items.length > 0 ? items.map((item: FastPrintPlanItemContext, idx: number) => {
+				const qty = resolvePlanItemQuantity(item.quantity);
+				const unitKop = resolvePlanItemUnitPriceKopecks(item);
+				const lineKop = resolvePlanItemLineTotalKopecks(item, true);
+				return `
 			<tr>
 				<td style="text-align: center;">${idx + 1}</td>
-				<td style="text-align: center; font-family: monospace;">${escapeHtml(item.code || item.code804n || "A16.07.002")}</td>
+				<td style="text-align: center; font-family: monospace;">${escapeHtml(item.code || item.code804n || "—")}</td>
 				<td>${escapeHtml(item.name || item.title || "Стоматологическая услуга")}</td>
-				<td style="text-align: center;">${escapeHtml(item.quantity || 1)}</td>
-				<td style="text-align: right;">${escapeHtml(Number(item.priceRub || item.price || item.unitPriceRub || 0).toLocaleString("ru-RU"))}</td>
-				<td style="text-align: right; font-weight: bold;">${escapeHtml((Number(item.priceRub || item.price || item.unitPriceRub || 0) * (Number(item.quantity) || 1)).toLocaleString("ru-RU"))}</td>
+				<td style="text-align: center;">${escapeHtml(qty)}</td>
+				<td style="text-align: right;">${escapeHtml(formatKopecksToRub(unitKop))}</td>
+				<td style="text-align: right; font-weight: bold;">${escapeHtml(formatKopecksToRub(lineKop))}</td>
 			</tr>
-			`).join("") : `
+			`;
+			}).join("") : `
 			<tr>
 				<td colspan="6" style="text-align: center; padding: 12px; color: #666; font-style: italic;">
 					Услуги не выбраны
@@ -307,7 +334,7 @@ export function executeFastPrintCompletedAct({
 		</tbody>
 	</table>
 
-	<div class="total">Итого оказано услуг на сумму: ${escapeHtml(totalSum.toLocaleString("ru-RU"))} руб. 00 коп.</div>
+	<div class="total">Итого оказано услуг на сумму: ${escapeHtml(formatKopecksToRub(totalKopecks))}</div>
 	<p style="font-size: 9pt; margin-top: 10px;">Вышеперечисленные услуги оказаны в полном объеме, своевременно и надлежащего качества. Стороны претензий по объему, качеству и срокам оказания услуг друг к другу не имеют.</p>
 
 	<div class="signs">
@@ -337,14 +364,14 @@ export function executeFastPrintTreatmentPlanEstimate({
 }: FastPrintEstimateParams) {
 	const req = extractClinicRequisites(dashboard);
 	const patientName = activePatient?.fullName?.trim() || activePatient?.name?.trim() || "";
-	const cardNumber = activePatient?.cardNumber || activePatient?.medicalCardNumber || activePatient?.medCardNumber || activePatient?.id || "001";
+	const cardNumber = activePatient?.cardNumber || activePatient?.medicalCardNumber || activePatient?.medCardNumber || activePatient?.id || "—";
 	const doctorName = activeDoctor?.fullName?.trim() || activeDoctor?.name?.trim() || "";
 	const currentDate = activeAppointment?.startsAt ? formatRuDateShort(activeAppointment.startsAt) : new Date().toLocaleDateString("ru-RU");
 	const planName = activePlan?.title || activePlan?.name || "Основной план лечения";
 
 	const items: readonly FastPrintPlanItemContext[] = Array.isArray(activePlan?.items) ? activePlan.items : [];
 
-	const totalSum = items.reduce((acc: number, item: FastPrintPlanItemContext) => acc + (Number(item.priceRub || item.price || item.unitPriceRub || 0) * (Number(item.quantity) || 1)), 0);
+	const totalKopecks = sumKopecks(items.map((item) => resolvePlanItemLineTotalKopecks(item, false)));
 
 	const html = `<!DOCTYPE html>
 <html lang="ru">
@@ -389,15 +416,19 @@ export function executeFastPrintTreatmentPlanEstimate({
 			</tr>
 		</thead>
 		<tbody>
-			${items.length > 0 ? items.map((item: FastPrintPlanItemContext, idx: number) => `
+			${items.length > 0 ? items.map((item: FastPrintPlanItemContext, idx: number) => {
+				const qty = resolvePlanItemQuantity(item.quantity);
+				const unitKop = resolvePlanItemUnitPriceKopecks(item);
+				return `
 			<tr>
 				<td style="text-align: center;">${idx + 1}</td>
 				<td style="text-align: center; font-weight: bold;">${escapeHtml(item.tooth || item.toothNumber || "—")}</td>
 				<td>${escapeHtml(item.name || item.title || "Этап лечения")}</td>
-				<td style="text-align: center;">${escapeHtml(item.quantity || 1)}</td>
-				<td style="text-align: right; font-weight: bold;">${escapeHtml(Number(item.priceRub || item.price || item.unitPriceRub || 0).toLocaleString("ru-RU"))}</td>
+				<td style="text-align: center;">${escapeHtml(qty)}</td>
+				<td style="text-align: right; font-weight: bold;">${escapeHtml(formatKopecksToRub(unitKop))}</td>
 			</tr>
-			`).join("") : `
+			`;
+			}).join("") : `
 			<tr>
 				<td colspan="5" style="text-align: center; padding: 12px; color: #666; font-style: italic;">
 					Позиции плана лечения не указаны
@@ -407,7 +438,7 @@ export function executeFastPrintTreatmentPlanEstimate({
 		</tbody>
 	</table>
 
-	<div class="total">Предварительная стоимость плана лечения: ${escapeHtml(totalSum.toLocaleString("ru-RU"))} руб.</div>
+	<div class="total">Предварительная стоимость плана лечения: ${escapeHtml(formatKopecksToRub(totalKopecks))}</div>
 	<p style="font-size: 8.5pt; color: #555; margin-top: 12px;">* Смета является предварительным финансовым расчетом. Окончательная стоимость определяется фактически оказанными медицинскими услугами в соответствии с действующим прейскурантом клиники на момент их оказания.</p>
 
 	<div class="signs">

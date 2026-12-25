@@ -277,9 +277,9 @@ export function generateAcquiringReconciliationPrintHtml(
 		clinicInfo.reconciliationDate ||
 		getClinicTodayYmd(resolvedTz, clinicInfo.referenceDate);
 	const clinic = clinicInfo.clinicName?.trim() || "Стоматологическая клиника";
-	const cashier = clinicInfo.cashierName || "Кассир-администратор";
-	const shift = clinicInfo.shiftNumber || 1;
-	const terminal = clinicInfo.terminalId || "POS-TERM-01";
+	const cashier = clinicInfo.cashierName?.trim() || "______________";
+	const shift = clinicInfo.shiftNumber ?? 1;
+	const terminal = clinicInfo.terminalId?.trim() || "—";
 
 	const rowsHtml = report.reconciledItems
 		.map((item, idx) => {
