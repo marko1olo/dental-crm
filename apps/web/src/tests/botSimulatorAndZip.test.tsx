@@ -8,8 +8,8 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { BotMessagePreviewCard as TelegramPhoneSimulator } from "../components/settings/telegram/BotMessagePreviewCard";
-import { CLINICAL_BOT_PRESETS } from "../components/settings/telegram/telegramBotPresets";
+import { BotMessagePreviewCard as TelegramPhoneSimulator } from "../features/settings-onboarding/sections/integrations/BotMessagePreviewCard";
+import { CLINICAL_BOT_PRESETS } from "../features/settings-onboarding/sections/integrations/botPresets";
 import {
 	generateBotSourceEntries,
 	buildZipArchive,
@@ -116,38 +116,30 @@ describe("BotSimulator & botZipGenerator Suite", () => {
 		const preset = CLINICAL_BOT_PRESETS.premium;
 
 		const tgHtml = renderToStaticMarkup(
-			<TelegramPhoneSimulator preset={preset} channel="telegram" />,
+			<TelegramPhoneSimulator preset={preset} channel="telegram" clinicName="Клиника ДЕНТЕ" />,
 		);
-		expect(tgHtml).toContain("channel-telegram");
-		expect(tgHtml).toContain("header-telegram");
+		expect(tgHtml).toContain('data-testid="bot-message-preview-card"');
+		expect(tgHtml).toContain("Telegram");
+		expect(tgHtml).toContain("Клиника ДЕНТЕ");
+		expect(tgHtml).toContain("Приветствие");
+		expect(tgHtml).toContain("Напоминание");
+		expect(tgHtml).toContain("Отзыв");
+		expect(tgHtml).toContain("Запись к куратору");
 
 		const vkHtml = renderToStaticMarkup(
 			<TelegramPhoneSimulator preset={preset} channel="vk" />,
 		);
-		expect(vkHtml).toContain("channel-vk");
-		expect(vkHtml).toContain("сообщество онлайн");
+		expect(vkHtml).toContain("ВКонтакте");
 
 		const waHtml = renderToStaticMarkup(
 			<TelegramPhoneSimulator preset={preset} channel="whatsapp" />,
 		);
-		expect(waHtml).toContain("channel-whatsapp");
-		expect(waHtml).toContain("официальный бизнес-аккаунт");
+		expect(waHtml).toContain("WhatsApp");
 
-		const bookingHtml = renderToStaticMarkup(
-			<TelegramPhoneSimulator preset={preset} channel="telegram" previewScreenId="booking" />,
+		const maxHtml = renderToStaticMarkup(
+			<TelegramPhoneSimulator preset={preset} channel="max" />,
 		);
-		expect(bookingHtml).toContain("Онлайн-запись на приём");
-
-		const remindersHtml = renderToStaticMarkup(
-			<TelegramPhoneSimulator preset={preset} channel="telegram" previewScreenId="reminders" />,
-		);
-		expect(remindersHtml).toContain("Напоминание о визите");
-		expect(remindersHtml).toContain("Да, я буду (Подтвердить)");
-
-		const reviewsHtml = renderToStaticMarkup(
-			<TelegramPhoneSimulator preset={preset} channel="telegram" previewScreenId="reviews" />,
-		);
-		expect(reviewsHtml).toContain("Яндекс.Карты");
-		expect(reviewsHtml).toContain("2ГИС");
+		expect(maxHtml).toContain("MAX Мессенджер");
+		expect(maxHtml).not.toContain("1С:Медицина");
 	});
 });

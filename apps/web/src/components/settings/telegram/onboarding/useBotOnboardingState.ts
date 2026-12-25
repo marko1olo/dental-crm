@@ -3,7 +3,7 @@ import { isDemoShowcaseMode } from "../../../../lib/demoMode";
 import { useAppStore } from "../../../../store/appStore";
 import { CLINICAL_BOT_PRESETS, type BotPreset, type BotTone } from "../telegramBotPresets";
 import { downloadBotZipBundle } from "../../../../features/settings-onboarding/sections/integrations/botZipGenerator";
-import type { BotChannelType } from "../BotMessagePreviewCard";
+import type { BotChannelType } from "../../../../features/settings-onboarding/sections/integrations/BotMessagePreviewCard";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import {

@@ -6,7 +6,6 @@ import {
 } from "../../../../lib/apiResponseHandler.js";
 import {
 	denteClinicalMutationHeaders,
-	denteClinicalReadHeaders,
 } from "../../../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../../../services/logging/clientLogger.js";
 import type { PsoQualityRecord } from "./types.js";
@@ -58,32 +57,5 @@ export async function saveQuickPsoRecordToApi(
 				? err.message
 				: "Сетевой сбой при сохранении контроля очистки";
 		return { ok: false, error: msg };
-	}
-}
-
-export async function fetchPsoLogsFromApi(): Promise<
-	Record<string, unknown>[]
-> {
-	try {
-		const res = await fetch("/api/registers/pso", {
-			headers: {
-				"Content-Type": "application/json",
-				...denteClinicalReadHeaders(),
-			},
-		});
-		if (!res.ok) {
-			const errMsg = await readApiErrorMessage(
-				res,
-				"Ошибка загрузки журнала контроля очистки",
-			);
-			throw new Error(errMsg);
-		}
-		const raw: unknown = await res.json();
-		const unwrapped = unwrapApiEnvelope(raw);
-		if (!Array.isArray(unwrapped)) return [];
-		return unwrapped.filter((item): item is Record<string, unknown> => isPlainRecord(item));
-	} catch (err) {
-		clientLogger.warn("[psoApi] Failed to fetch PSO logs:", err);
-		throw err;
 	}
 }

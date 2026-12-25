@@ -8,7 +8,7 @@ import {
 	Info,
 	Radio,
 } from "lucide-react";
-import type { BotChannelType } from "../BotMessagePreviewCard";
+import type { BotChannelType } from "../../../../features/settings-onboarding/sections/integrations/BotMessagePreviewCard";
 import { DenteButton, DenteInput } from "../../../ui";
 import type { BotTokenStepProps } from "./types";
 

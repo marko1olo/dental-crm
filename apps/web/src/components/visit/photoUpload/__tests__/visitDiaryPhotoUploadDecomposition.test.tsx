@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { VisitDiaryPhotoUpload, type DiaryPrintPhoto } from "../../../VisitDiaryPhotoUpload";
+import { VisitDiaryPhotoUpload, type DiaryPrintPhoto } from "../VisitDiaryPhotoUpload";
 import { VisitDiaryPhotoActionsToolbar } from "../VisitDiaryPhotoActionsToolbar";
 import { VisitDiaryPhotoThumbnailGrid } from "../VisitDiaryPhotoThumbnailGrid";
 

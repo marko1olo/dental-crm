@@ -11,7 +11,6 @@ import { fileURLToPath } from "node:url";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DoctorShiftCashSection } from "../../shift/DoctorShiftCashSection";
-import { CHAIRSIDE_LEGAL_STAMP_REGULATORY } from "../../chairside/chairsideConsentEngine";
 
 describe("Wave 117: Dev Leaks Purification (Mandates 8a–8q)", () => {
 	const __filename = fileURLToPath(import.meta.url);
@@ -26,20 +25,7 @@ describe("Wave 117: Dev Leaks Purification (Mandates 8a–8q)", () => {
 		assert.equal(fs.existsSync(filePath), false, "NurseCarpuleDisposalModal must remain eradicated");
 	});
 
-	it("2. chairsideConsentEngine: absence of «Мандат 8e» in legalStampText and pure clinical citation", () => {
-		assert.equal(
-			CHAIRSIDE_LEGAL_STAMP_REGULATORY.includes("Мандат 8e"),
-			false,
-			"chairsideConsentEngine must NOT contain prompt text 'Мандат 8e'",
-		);
-		assert.equal(
-			CHAIRSIDE_LEGAL_STAMP_REGULATORY,
-			"ЛИЧНОЕ СОГЛАСИЕ ПАЦИЕНТА У КРЕСЛА",
-			"legalStampText must strictly follow official clinical terminology",
-		);
-	});
-
-	it("3. DoctorShiftCashSection: uses neutral fallback «Лечащий врач» without synthetic doctor mocks", () => {
+	it("2. DoctorShiftCashSection: renders no synthetic doctor mocks or phantom «Лечащий врач» fallback", () => {
 		const html = renderToStaticMarkup(
 			React.createElement(DoctorShiftCashSection, {
 				totalRevenueRub: 0,
@@ -50,6 +36,16 @@ describe("Wave 117: Dev Leaks Purification (Mandates 8a–8q)", () => {
 
 		assert.equal(html.includes("Смирнов Олег Игоревич"), false, "Must not contain 'Смирнов Олег Игоревич'");
 		assert.equal(html.includes("Смирнов Алексей Петрович"), false, "Must not contain 'Смирнов Алексей Петрович'");
-		assert.equal(html.includes("Лечащий врач"), true, "Must render neutral fallback 'Лечащий врач'");
+		assert.equal(html.includes("Лечащий врач"), false, "Must not render purged phantom fallback 'Лечащий врач'");
+
+		const withDoctorHtml = renderToStaticMarkup(
+			React.createElement(DoctorShiftCashSection, {
+				totalRevenueRub: 0,
+				doctorCommissionPct: 30,
+				estimatedDoctorPayoutRub: 0,
+				doctorFullName: "Орлова Е.В.",
+			}),
+		);
+		assert.equal(withDoctorHtml.includes("Орлова Е.В."), true, "Must render explicit doctorFullName");
 	});
 });

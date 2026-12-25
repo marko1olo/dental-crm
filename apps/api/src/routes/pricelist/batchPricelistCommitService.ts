@@ -29,20 +29,6 @@ export interface CommitMutationStats {
 	skippedCount: number;
 }
 
-export interface IngestItemToCommit {
-	category: string;
-	specialty: string;
-	code?: string | null | undefined;
-	serviceCode?: string | null | undefined;
-	code804n?: string | null | undefined;
-	order804nCode?: string | null | undefined;
-	suggestedAction?: string | null | undefined;
-	matchedExistingServiceId?: string | null | undefined;
-	cleanedTitle: string;
-	priceRub: number;
-	costRub?: number | null | undefined;
-}
-
 /**
  * ACID-транзакционная фиксация элементов пакетного импорта с сохранением внутренних кодов клиники.
  */
@@ -209,92 +195,5 @@ export async function commitScanAndImportItems(
 		}
 
 		return { createdCount, updatedCount, skippedCount };
-	});
-}
-
-/**
- * ACID-транзакционная фиксация разобранных строк прайса.
- */
-export async function commitIngestedPriceListItems(
-	orgId: string,
-	itemsToCommit: IngestItemToCommit[],
-): Promise<number> {
-	let committedCount = 0;
-
-	if (!itemsToCommit || itemsToCommit.length === 0) {
-		return 0;
-	}
-
-	return await withTenantWriteCtx(orgId, async (tx) => {
-		for (const item of itemsToCommit) {
-			const category = normalizeCategory(item.category);
-			const specialty = normalizeSpecialty(item.specialty);
-
-			const rawInternalCode = item.code?.trim() || item.serviceCode?.trim();
-			const statutoryOrder804nCode =
-				(item.order804nCode && item.order804nCode.trim().length > 0 ? item.order804nCode.trim() : undefined) ||
-				(item.code804n && item.code804n.trim().length > 0 ? item.code804n.trim() : undefined) ||
-				null;
-			const internalCode =
-				rawInternalCode || statutoryOrder804nCode || STATUTORY_CATEGORY_CODES[category] || "A16.07.002";
-
-			const durationMinutes = STATUTORY_CATEGORY_DURATIONS[category] || 30;
-
-			if (
-				item.suggestedAction === "update_existing" &&
-				item.matchedExistingServiceId
-			) {
-				await updateServiceCatalogItemInDb(
-					orgId,
-					item.matchedExistingServiceId,
-					{
-						code: internalCode,
-						order804nCode: statutoryOrder804nCode,
-						title: item.cleanedTitle,
-						basePriceRub: item.priceRub,
-						category,
-						specialty,
-					},
-					tx,
-				);
-				committedCount++;
-			} else if (
-				item.suggestedAction === "link_existing" &&
-				item.matchedExistingServiceId
-			) {
-				await updateServiceCatalogItemInDb(
-					orgId,
-					item.matchedExistingServiceId,
-					{
-						code: internalCode,
-						order804nCode: statutoryOrder804nCode,
-						basePriceRub: item.priceRub,
-					},
-					tx,
-				);
-				committedCount++;
-			} else if (
-				item.suggestedAction === "create_new" ||
-				!item.matchedExistingServiceId
-			) {
-				await createServiceCatalogItemInDb(
-					orgId,
-					{
-						code: internalCode,
-						order804nCode: statutoryOrder804nCode,
-						title: item.cleanedTitle,
-						category,
-						specialty,
-						basePriceRub: item.priceRub,
-						durationMinutes,
-						taxDeductible: true,
-						active: true,
-					},
-					tx,
-				);
-				committedCount++;
-			}
-		}
-		return committedCount;
 	});
 }
