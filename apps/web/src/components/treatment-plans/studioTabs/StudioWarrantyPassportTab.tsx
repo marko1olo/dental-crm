@@ -21,6 +21,7 @@ import {
 	ExternalLink,
 	AlertCircle,
 } from "lucide-react";
+import { escapeHtml } from "@dental/shared";
 import { generateCertificateId, generateSha256 } from "../../warranty/warrantyIdUtils";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { registerWarrantyCertificateApi } from "../../../services/treatmentPlansApi";
@@ -36,6 +37,155 @@ export interface StudioWarrantyPassportTabProps {
 	readonly patientId?: string | undefined;
 	readonly clinicName?: string | undefined;
 	readonly onOpenWarrantyPassportStudio?: (() => void) | undefined;
+}
+
+export interface StudioWarrantyPassportPrintInput {
+	readonly effectiveClinicName: string;
+	readonly sanitizedTitle: string;
+	readonly warrantyYears: string | number;
+	readonly serviceLifeYears: number;
+	readonly patientName: string;
+	readonly doctorFullName: string;
+	readonly certificateNumber: string;
+	readonly integritySha256: string;
+	readonly materialStandards: ReadonlyArray<{
+		readonly name: string;
+		readonly cert: string;
+		readonly warranty: string;
+	}>;
+}
+
+export function buildStudioWarrantyPassportHtml(input: StudioWarrantyPassportPrintInput): string {
+	const standardsRows = input.materialStandards
+		.map(
+			(m) =>
+				`<tr><td><strong>${escapeHtml(m.name)}</strong><br/><small style="color:#64748b">${escapeHtml(m.cert)}</small></td><td style="color:#0f766e;font-weight:600">${escapeHtml(m.warranty)}</td></tr>`,
+		)
+		.join("");
+
+	const trimmedPatient = input.patientName.trim();
+	const trimmedDoctor = input.doctorFullName.trim();
+	const warrantyUnit = input.warrantyYears === 1 ? "год" : input.warrantyYears === 3 ? "года" : "лет";
+
+	return `<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"/>
+<title>Гарантийный паспорт — Тариф «${escapeHtml(input.sanitizedTitle)}»</title>
+<style>
+  @page { size: A4 portrait; margin: 15mm; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0f172a; line-height: 1.5; margin: 0; padding: 0; font-size: 13px; }
+  .header { border-bottom: 2px solid #0d9488; padding-bottom: 12px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end; }
+  .clinic-name { font-size: 16px; font-weight: 800; color: #0d9488; letter-spacing: 0.5px; }
+  .doc-title { font-size: 20px; font-weight: 800; color: #0f172a; margin-top: 4px; }
+  .cert-badge { font-size: 11px; font-weight: 700; color: #0f766e; background: #f0fdfa; border: 1px solid #ccfbf1; padding: 3px 8px; border-radius: 6px; display: inline-block; margin-top: 4px; }
+  .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; font-size: 13px; }
+  .meta-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 14px; }
+  .highlight-row { display: flex; gap: 16px; margin-bottom: 18px; }
+  .highlight-card { flex: 1; border: 1.5px solid #0d9488; border-radius: 8px; padding: 12px; background: #f0fdfa; text-align: center; }
+  .highlight-val { font-size: 22px; font-weight: 800; color: #0f766e; }
+  .highlight-lbl { font-size: 11px; color: #64748b; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 18px; font-size: 12px; }
+  th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
+  th { background: #f1f5f9; font-weight: 700; color: #334155; }
+  .rules-box { border: 1px dashed #0d9488; border-radius: 8px; padding: 12px; font-size: 11px; color: #334155; margin-bottom: 20px; background: #fafafa; }
+  .rules-box ul { margin: 6px 0 0 16px; padding: 0; }
+  .footer-sign { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 28px; font-size: 12px; }
+  .sign-col { width: 200px; }
+  .sign-line { border-bottom: 1px solid #0f172a; margin-top: 36px; }
+  .sign-hint { font-size: 10px; color: #64748b; text-align: center; margin-top: 4px; }
+  .qr-box { text-align: center; font-size: 10px; color: #64748b; }
+  .qr-svg { width: 64px; height: 64px; margin: 0 auto 4px; }
+  .hash-line { margin-top: 16px; padding-top: 8px; border-top: 1px solid #e2e8f0; font-size: 10px; font-family: monospace; color: #64748b; text-align: center; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <div class="clinic-name">${escapeHtml(input.effectiveClinicName)}</div>
+      <div class="doc-title">Гарантийный паспорт и сертификат качества</div>
+      <div class="cert-badge">№ ${escapeHtml(input.certificateNumber)} · Реестр гарантий DENTE CRM</div>
+    </div>
+    <div style="text-align: right; font-size: 11px; color: #64748b;">
+      Дата выдачи: ${escapeHtml(new Date().toLocaleDateString("ru-RU"))}<br/>
+      Тариф лечения: <strong>«${escapeHtml(input.sanitizedTitle)}»</strong>
+    </div>
+  </div>
+
+  ${trimmedPatient || trimmedDoctor ? `<div class="meta-grid">
+    ${trimmedPatient ? `<div class="meta-box">
+      <span style="color: #64748b; font-size: 11px;">Пациент:</span><br/>
+      <strong>${escapeHtml(trimmedPatient)}</strong>
+    </div>` : ""}
+    ${trimmedDoctor ? `<div class="meta-box">
+      <span style="color: #64748b; font-size: 11px;">Лечащий врач-стоматолог:</span><br/>
+      <strong>${escapeHtml(trimmedDoctor)}</strong>
+    </div>` : ""}
+  </div>` : ""}
+
+  <div class="highlight-row">
+    <div class="highlight-card">
+      <div class="highlight-val">${escapeHtml(input.warrantyYears)} ${warrantyUnit}</div>
+      <div class="highlight-lbl">Безусловная гарантия клиники</div>
+    </div>
+    <div class="highlight-card">
+      <div class="highlight-val">до ${escapeHtml(input.serviceLifeYears)} лет</div>
+      <div class="highlight-lbl">Прогнозируемый срок службы</div>
+    </div>
+  </div>
+
+  <h4 style="margin: 0 0 8px; font-size: 13px; color: #0f172a;">Спецификация сертифицированных биосовместимых материалов</h4>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 70%;">Материал и стандарт сертификации</th>
+        <th style="width: 30%;">Гарантийное обязательство</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${standardsRows}
+    </tbody>
+  </table>
+
+  <div class="rules-box">
+    <strong>Правила сохранения и пролонгации гарантии:</strong>
+    <ul>
+      <li>Прохождение профилактического осмотра и профессиональной гигиены не реже 1 раза в 6 месяцев.</li>
+      <li>Соблюдение рекомендаций врача по индивидуальной домашней гигиене полости рта.</li>
+      <li>При возникновении любого дискомфорта — немедленное обращение в клинику без самостоятельных вмешательств.</li>
+    </ul>
+  </div>
+
+  <div class="footer-sign">
+    <div class="sign-col">
+      Врач: ____________________<br/>
+      <div class="sign-line"></div>
+      <div class="sign-hint">подпись / личная печать врача</div>
+    </div>
+    <div class="qr-box">
+      <svg class="qr-svg" viewBox="0 0 24 24" fill="none" stroke="#0d9488" stroke-width="2">
+        <rect x="3" y="3" width="7" height="7"></rect>
+        <rect x="14" y="3" width="7" height="7"></rect>
+        <rect x="3" y="14" width="7" height="7"></rect>
+        <path d="M14 14h3v3h-3z"></path>
+        <path d="M17 17h4v4h-4z"></path>
+        <path d="M14 20h3"></path>
+        <path d="M20 14v3"></path>
+      </svg>
+      <div>Электронная верификация QR</div>
+    </div>
+    <div class="sign-col">
+      Пациент: ____________________<br/>
+      <div class="sign-line"></div>
+      <div class="sign-hint">с условиями гарантии ознакомлен(а)</div>
+    </div>
+  </div>
+
+  <div class="hash-line">
+    Контрольный криптографический хеш подлинности бланка (SHA-256): ${escapeHtml(input.integritySha256)}
+  </div>
+</body>
+</html>`;
 }
 
 export const StudioWarrantyPassportTab: React.FC<StudioWarrantyPassportTabProps> = ({
@@ -364,133 +514,17 @@ export const StudioWarrantyPassportTab: React.FC<StudioWarrantyPassportTabProps>
 
 	const handlePrintPassport = async () => {
 		const cert = await registerCertificateInDatabase();
-
-		const standardsRows = materialStandards
-			.map(
-				(m) =>
-					`<tr><td><strong>${m.name}</strong><br/><small style="color:#64748b">${m.cert}</small></td><td style="color:#0f766e;font-weight:600">${m.warranty}</td></tr>`,
-			)
-			.join("");
-
-		const html = `<!DOCTYPE html>
-<html lang="ru">
-<head>
-<meta charset="utf-8"/>
-<title>Гарантийный паспорт — Тариф «${sanitizedTitle}»</title>
-<style>
-  @page { size: A4 portrait; margin: 15mm; }
-  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0f172a; line-height: 1.5; margin: 0; padding: 0; font-size: 13px; }
-  .header { border-bottom: 2px solid #0d9488; padding-bottom: 12px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end; }
-  .clinic-name { font-size: 16px; font-weight: 800; color: #0d9488; letter-spacing: 0.5px; }
-  .doc-title { font-size: 20px; font-weight: 800; color: #0f172a; margin-top: 4px; }
-  .cert-badge { font-size: 11px; font-weight: 700; color: #0f766e; background: #f0fdfa; border: 1px solid #ccfbf1; padding: 3px 8px; border-radius: 6px; display: inline-block; margin-top: 4px; }
-  .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; font-size: 13px; }
-  .meta-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 14px; }
-  .highlight-row { display: flex; gap: 16px; margin-bottom: 18px; }
-  .highlight-card { flex: 1; border: 1.5px solid #0d9488; border-radius: 8px; padding: 12px; background: #f0fdfa; text-align: center; }
-  .highlight-val { font-size: 22px; font-weight: 800; color: #0f766e; }
-  .highlight-lbl { font-size: 11px; color: #64748b; font-weight: 600; }
-  table { width: 100%; border-collapse: collapse; margin-bottom: 18px; font-size: 12px; }
-  th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
-  th { background: #f1f5f9; font-weight: 700; color: #334155; }
-  .rules-box { border: 1px dashed #0d9488; border-radius: 8px; padding: 12px; font-size: 11px; color: #334155; margin-bottom: 20px; background: #fafafa; }
-  .rules-box ul { margin: 6px 0 0 16px; padding: 0; }
-  .footer-sign { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 28px; font-size: 12px; }
-  .sign-col { width: 200px; }
-  .sign-line { border-bottom: 1px solid #0f172a; margin-top: 36px; }
-  .sign-hint { font-size: 10px; color: #64748b; text-align: center; margin-top: 4px; }
-  .qr-box { text-align: center; font-size: 10px; color: #64748b; }
-  .qr-svg { width: 64px; height: 64px; margin: 0 auto 4px; }
-  .hash-line { margin-top: 16px; padding-top: 8px; border-top: 1px solid #e2e8f0; font-size: 10px; font-family: monospace; color: #64748b; text-align: center; }
-</style>
-</head>
-<body>
-  <div class="header">
-    <div>
-      <div class="clinic-name">${effectiveClinicName}</div>
-      <div class="doc-title">Гарантийный паспорт и сертификат качества</div>
-      <div class="cert-badge">№ ${cert.certificateNumber} · Реестр гарантий DENTE CRM</div>
-    </div>
-    <div style="text-align: right; font-size: 11px; color: #64748b;">
-      Дата выдачи: ${new Date().toLocaleDateString("ru-RU")}<br/>
-      Тариф лечения: <strong>«${sanitizedTitle}»</strong>
-    </div>
-  </div>
-
-  ${patientName.trim() || doctorFullName.trim() ? `<div class="meta-grid">
-    ${patientName.trim() ? `<div class="meta-box">
-      <span style="color: #64748b; font-size: 11px;">Пациент:</span><br/>
-      <strong>${patientName.trim()}</strong>
-    </div>` : ""}
-    ${doctorFullName.trim() ? `<div class="meta-box">
-      <span style="color: #64748b; font-size: 11px;">Лечащий врач-стоматолог:</span><br/>
-      <strong>${doctorFullName.trim()}</strong>
-    </div>` : ""}
-  </div>` : ""}
-
-  <div class="highlight-row">
-    <div class="highlight-card">
-      <div class="highlight-val">${activeTier.warrantyYears} ${activeTier.warrantyYears === 1 ? "год" : activeTier.warrantyYears === 3 ? "года" : "лет"}</div>
-      <div class="highlight-lbl">Безусловная гарантия клиники</div>
-    </div>
-    <div class="highlight-card">
-      <div class="highlight-val">до ${serviceLifeYears} лет</div>
-      <div class="highlight-lbl">Прогнозируемый срок службы</div>
-    </div>
-  </div>
-
-  <h4 style="margin: 0 0 8px; font-size: 13px; color: #0f172a;">Спецификация сертифицированных биосовместимых материалов</h4>
-  <table>
-    <thead>
-      <tr>
-        <th style="width: 70%;">Материал и стандарт сертификации</th>
-        <th style="width: 30%;">Гарантийное обязательство</th>
-      </tr>
-    </thead>
-    <tbody>
-      ${standardsRows}
-    </tbody>
-  </table>
-
-  <div class="rules-box">
-    <strong>Правила сохранения и пролонгации гарантии:</strong>
-    <ul>
-      <li>Прохождение профилактического осмотра и профессиональной гигиены не реже 1 раза в 6 месяцев.</li>
-      <li>Соблюдение рекомендаций врача по индивидуальной домашней гигиене полости рта.</li>
-      <li>При возникновении любого дискомфорта — немедленное обращение в клинику без самостоятельных вмешательств.</li>
-    </ul>
-  </div>
-
-  <div class="footer-sign">
-    <div class="sign-col">
-      Врач: ____________________<br/>
-      <div class="sign-line"></div>
-      <div class="sign-hint">подпись / личная печать врача</div>
-    </div>
-    <div class="qr-box">
-      <svg class="qr-svg" viewBox="0 0 24 24" fill="none" stroke="#0d9488" stroke-width="2">
-        <rect x="3" y="3" width="7" height="7"></rect>
-        <rect x="14" y="3" width="7" height="7"></rect>
-        <rect x="3" y="14" width="7" height="7"></rect>
-        <path d="M14 14h3v3h-3z"></path>
-        <path d="M17 17h4v4h-4z"></path>
-        <path d="M14 20h3"></path>
-        <path d="M20 14v3"></path>
-      </svg>
-      <div>Электронная верификация QR</div>
-    </div>
-    <div class="sign-col">
-      Пациент: ____________________<br/>
-      <div class="sign-line"></div>
-      <div class="sign-hint">с условиями гарантии ознакомлен(а)</div>
-    </div>
-  </div>
-
-  <div class="hash-line">
-    Контрольный криптографический хеш подлинности бланка (SHA-256): ${cert.integritySha256}
-  </div>
-</body>
-</html>`;
+		const html = buildStudioWarrantyPassportHtml({
+			effectiveClinicName,
+			sanitizedTitle,
+			warrantyYears: activeTier.warrantyYears ?? numericWarrantyYears,
+			serviceLifeYears,
+			patientName,
+			doctorFullName,
+			certificateNumber: cert.certificateNumber,
+			integritySha256: cert.integritySha256,
+			materialStandards,
+		});
 
 		printHtmlViaIframe(html, "dente-studio-warranty-print-iframe");
 	};

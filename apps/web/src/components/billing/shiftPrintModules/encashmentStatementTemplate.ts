@@ -2,7 +2,7 @@
  * encashmentStatementTemplate.ts — Modern Encashment Statement HTML Template.
  * Mandate 8b: <= 120 lines. Zero Soviet bureaucracy.
  */
-import { formatKopecksToRub, rublesToKopecks } from "@dental/shared";
+import { escapeHtml, formatKopecksToRub, rublesToKopecks } from "@dental/shared";
 import type { EncashmentStatementData } from "./types.js";
 
 export function generateEncashmentStatementHtml(stmt: EncashmentStatementData): string {
@@ -10,7 +10,7 @@ export function generateEncashmentStatementHtml(stmt: EncashmentStatementData): 
 <html lang="ru">
 <head>
 	<meta charset="UTF-8">
-	<title>Ведомость инкассации № ${stmt.statementNumber}</title>
+	<title>Ведомость инкассации № ${escapeHtml(stmt.statementNumber)}</title>
 	<style>
 		@page { size: A4 portrait; margin: 15mm; }
 		body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 10pt; color: #0f172a; line-height: 1.35; }
@@ -26,29 +26,29 @@ export function generateEncashmentStatementHtml(stmt: EncashmentStatementData): 
 </head>
 <body>
 	<div class="header">
-		<div class="org-name">${stmt.clinic.legalName}</div>
-		<div style="font-size: 8.5pt; color: #64748b;">ИНН: ${stmt.clinic.inn} • Адрес: ${stmt.clinic.address}</div>
+		<div class="org-name">${escapeHtml(stmt.clinic.legalName)}</div>
+		<div style="font-size: 8.5pt; color: #64748b;">ИНН: ${escapeHtml(stmt.clinic.inn)} • Адрес: ${escapeHtml(stmt.clinic.address)}</div>
 	</div>
 	<div class="doc-title">Ведомость инкассации и передачи выручки</div>
-	<div class="doc-subtitle">№ <strong>${stmt.statementNumber}</strong> • Смена № <strong>${stmt.shiftNumber}</strong> от <strong>${stmt.dateRu} г.</strong></div>
+	<div class="doc-subtitle">№ <strong>${escapeHtml(stmt.statementNumber)}</strong> • Смена № <strong>${escapeHtml(stmt.shiftNumber)}</strong> от <strong>${escapeHtml(stmt.dateRu)} г.</strong></div>
 
 	<table class="grid-table">
-		<tr><td style="width: 35%;"><strong>Куда передается:</strong></td><td>${stmt.destinationLabel}</td></tr>
-		<tr><td><strong>Сейф-пакет / Пломба:</strong></td><td>${stmt.bagNumber || "—"} / ${stmt.sealNumber || "—"}</td></tr>
-		<tr><td><strong>Сумма цифрами:</strong></td><td style="font-size: 11pt; font-weight: 700;">${formatKopecksToRub(rublesToKopecks(stmt.encashmentAmountRub))}</td></tr>
-		<tr><td><strong>Сумма прописью:</strong></td><td style="font-weight: 600;">${stmt.encashmentAmountWordsRu}</td></tr>
+		<tr><td style="width: 35%;"><strong>Куда передается:</strong></td><td>${escapeHtml(stmt.destinationLabel)}</td></tr>
+		<tr><td><strong>Сейф-пакет / Пломба:</strong></td><td>${escapeHtml(stmt.bagNumber || "—")} / ${escapeHtml(stmt.sealNumber || "—")}</td></tr>
+		<tr><td><strong>Сумма цифрами:</strong></td><td style="font-size: 11pt; font-weight: 700;">${escapeHtml(formatKopecksToRub(rublesToKopecks(stmt.encashmentAmountRub)))}</td></tr>
+		<tr><td><strong>Сумма прописью:</strong></td><td style="font-weight: 600;">${escapeHtml(stmt.encashmentAmountWordsRu)}</td></tr>
 	</table>
 
 	<div style="margin-top: 16px; padding: 12px; border: 1px solid #cbd5e1; border-radius: 6px; background-color: #f8fafc;">
 		<div style="font-weight: 600; font-size: 10pt; color: #0f766e; margin-bottom: 6px;">Сведения о передаче вложений:</div>
 		<div style="font-size: 9.5pt; color: #334155; line-height: 1.5;">
-			Денежные средства вложены в опломбированный сейф-пакет <strong>№ ${stmt.bagNumber || "б/н"}</strong> (индикаторная пломба <strong>№ ${stmt.sealNumber || "б/н"}</strong>).
+			Денежные средства вложены в опломбированный сейф-пакет <strong>№ ${escapeHtml(stmt.bagNumber || "б/н")}</strong> (индикаторная пломба <strong>№ ${escapeHtml(stmt.sealNumber || "б/н")}</strong>).
 			Целостность защитных элементов подтверждена ответственным лицом при сдаче.
 		</div>
 	</div>
 
 	<div class="sig-block">
-		<div><strong>Сдал (кассир):</strong> ___________________ (${stmt.cashierFullName})</div>
+		<div><strong>Сдал (кассир):</strong> ___________________ (${escapeHtml(stmt.cashierFullName)})</div>
 		<div><strong>Принял:</strong> ___________________ </div>
 	</div>
 </body>

@@ -1,3 +1,4 @@
+import { escapeHtml } from "@dental/shared";
 import { DentePrintEngine } from "../../print/DentePrintEngine";
 
 export interface PrintParentMemoOptions {
@@ -8,25 +9,25 @@ export interface PrintParentMemoOptions {
 	readonly clinicPhone?: string | undefined;
 }
 
-export function printParentMemo({
+export function buildParentMemoHtml({
 	patientName,
 	memoText,
 	clinicName,
 	doctorName,
 	clinicPhone,
-}: PrintParentMemoOptions): void {
+}: PrintParentMemoOptions): string {
 	const dateStr = new Date().toLocaleDateString("ru-RU", {
 		day: "numeric",
 		month: "long",
 		year: "numeric",
 	});
 
-	const html = `
+	return `
 		<!DOCTYPE html>
 		<html lang="ru">
 		<head>
 			<meta charset="UTF-8">
-			<title>Памятка родителям — ${patientName}</title>
+			<title>Памятка родителям — ${escapeHtml(patientName)}</title>
 			<style>
 				@page { size: A4 portrait; margin: 14mm 14mm 16mm 18mm; }
 				* { box-sizing: border-box; }
@@ -45,22 +46,26 @@ export function printParentMemo({
 		<body>
 			<div class="header">
 				<div>
-					<div class="clinic">${clinicName}</div>
+					<div class="clinic">${escapeHtml(clinicName)}</div>
 					<h1 class="title">Памятка родителям юного пациента</h1>
-					<div style="font-size: 14px; font-weight: bold; color: #334155;">Пациент: ${patientName}</div>
+					<div style="font-size: 14px; font-weight: bold; color: #334155;">Пациент: ${escapeHtml(patientName)}</div>
 				</div>
-				<div style="text-align: right; font-size: 12px; color: #64748b;">Дата: ${dateStr}</div>
+				<div style="text-align: right; font-size: 12px; color: #64748b;">Дата: ${escapeHtml(dateStr)}</div>
 			</div>
-			<div class="content">${memoText}</div>
+			<div class="content">${escapeHtml(memoText)}</div>
 			<div class="footer">
-				<div>Лечащий врач: ${doctorName}</div>
-				<div>Телефон клиники для экстренной связи: ${clinicPhone && clinicPhone.trim() ? clinicPhone.trim() : "Уточните телефон на стойке администратора"}</div>
+				<div>Лечащий врач: ${escapeHtml(doctorName)}</div>
+				<div>Телефон клиники для экстренной связи: ${escapeHtml(clinicPhone && clinicPhone.trim() ? clinicPhone.trim() : "Уточните телефон на стойке администратора")}</div>
 			</div>
 		</body>
 		</html>
 	`;
+}
+
+export function printParentMemo(options: PrintParentMemoOptions): void {
+	const html = buildParentMemoHtml(options);
 	DentePrintEngine.printHtml(html, {
 		iframeId: "dente-parent-memo-print-iframe",
-		title: `Памятка родителям — ${patientName}`,
+		title: `Памятка родителям — ${options.patientName}`,
 	});
 }

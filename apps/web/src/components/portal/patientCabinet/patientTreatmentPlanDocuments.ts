@@ -9,7 +9,7 @@
  * - 63-ФЗ ст. 5 / ст. 6: Простая электронная подпись (ПЭП) с SHA-256 аудитом и оттиском штампа.
  */
 
-import { sha256Hex } from "@dental/shared";
+import { escapeHtml, sha256Hex } from "@dental/shared";
 import type {
 	ConsentSignatureAudit,
 	PatientPersonalCabinetData,
@@ -72,11 +72,11 @@ export function generateTreatmentPlanEstimateHtml(
 	const clinicAddress = meta.clinicAddress;
 	const clinicPhone = meta.clinicPhone;
 	const legalParts = [
-		clinicInn ? `ИНН: ${clinicInn}` : "",
-		clinicKpp ? `КПП: ${clinicKpp}` : "",
-		clinicLicense ? `Лицензия: ${clinicLicense}` : "",
+		clinicInn ? `ИНН: ${escapeHtml(clinicInn)}` : "",
+		clinicKpp ? `КПП: ${escapeHtml(clinicKpp)}` : "",
+		clinicLicense ? `Лицензия: ${escapeHtml(clinicLicense)}` : "",
 	].filter(Boolean);
-	const contactParts = [clinicAddress, clinicPhone ? `Тел: ${clinicPhone}` : ""].filter(Boolean);
+	const contactParts = [escapeHtml(clinicAddress), clinicPhone ? `Тел: ${escapeHtml(clinicPhone)}` : ""].filter(Boolean);
 
 	const clinicTz = resolvePortalClinicTimeZone(data.clinicInfo?.timezone);
 	const createdDateRu = plan.createdAtIso
@@ -91,7 +91,7 @@ export function generateTreatmentPlanEstimateHtml(
 	// Таблица этапов плана лечения
 	const stagesRowsHtml = plan.stages
 		.map((stage, idx) => {
-			const proceduresList = stage.procedures.map((p) => `<li>${p}</li>`).join("");
+			const proceduresList = stage.procedures.map((p) => `<li>${escapeHtml(p)}</li>`).join("");
 			const teethStr =
 				stage.teethFdi && stage.teethFdi.length > 0
 					? stage.teethFdi.join(", ")
@@ -99,21 +99,21 @@ export function generateTreatmentPlanEstimateHtml(
 
 			return `
       <tr>
-        <td style="text-align: center; vertical-align: top; font-weight: 700;">${stage.orderIndex || idx + 1}</td>
+        <td style="text-align: center; vertical-align: top; font-weight: 700;">${escapeHtml(stage.orderIndex || idx + 1)}</td>
         <td style="vertical-align: top;">
-          <strong>${stage.titleRu}</strong>
+          <strong>${escapeHtml(stage.titleRu)}</strong>
           <div style="font-size: 11px; color: #475569; margin-top: 2px;">
-            Категория: ${stage.categoryRu || "Стоматология"} &bull; Срок: ${stage.targetDateRu || "По плану"}
+            Категория: ${escapeHtml(stage.categoryRu || "Стоматология")} &bull; Срок: ${escapeHtml(stage.targetDateRu || "По плану")}
           </div>
           <ul style="margin: 4px 0 0 16px; padding: 0; font-size: 11px; color: #334155;">
             ${proceduresList}
           </ul>
         </td>
         <td style="text-align: center; vertical-align: top; font-weight: 600; font-family: monospace;">
-          ${teethStr}
+          ${escapeHtml(teethStr)}
         </td>
         <td style="text-align: right; vertical-align: top; font-weight: 700; white-space: nowrap;">
-          ${formatRubles(stage.costRub)}
+          ${escapeHtml(formatRubles(stage.costRub))}
         </td>
       </tr>`;
 		})
@@ -127,26 +127,26 @@ export function generateTreatmentPlanEstimateHtml(
         СМЕТА И ПЛАН ЛЕЧЕНИЯ СОГЛАСОВАНЫ ПРОСТОЙ ЭЛЕКТРОННОЙ ПОДПИСЬЮ (63-ФЗ)
       </div>
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; color: #134e4a;">
-        <div><strong>Пациент:</strong> ${data.fullName}</div>
-        <div><strong>Телефон верификации:</strong> ${plan.approvalAudit.phone}</div>
+        <div><strong>Пациент:</strong> ${escapeHtml(data.fullName)}</div>
+        <div><strong>Телефон верификации:</strong> ${escapeHtml(plan.approvalAudit.phone)}</div>
         <div><strong>Способ согласования:</strong> SMS/OTP код подтверждения (63-ФЗ)</div>
-        <div><strong>Дата и время согласования:</strong> ${new Date(plan.approvalAudit.timestamp).toLocaleString("ru-RU", { timeZone: clinicTz })}</div>
+        <div><strong>Дата и время согласования:</strong> ${escapeHtml(new Date(plan.approvalAudit.timestamp).toLocaleString("ru-RU", { timeZone: clinicTz }))}</div>
       </div>
       <div style="margin-top: 8px; padding-top: 6px; border-top: 1px dashed #5eead4; font-family: monospace; font-size: 10px; color: #0f766e; word-break: break-all;">
-        <strong>Хеш целостности SHA-256:</strong> ${plan.approvalAudit.integrityHash}
+        <strong>Хеш целостности SHA-256:</strong> ${escapeHtml(plan.approvalAudit.integrityHash)}
       </div>
     </div>`
 		: `
     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-top: 32px; padding-top: 16px; border-top: 1px dashed #cbd5e1; font-size: 11px;">
       <div>
         <strong>Пациент (Заказчик):</strong>
-        <div style="margin-top: 4px;">${data.fullName}</div>
+        <div style="margin-top: 4px;">${escapeHtml(data.fullName)}</div>
         <div style="margin-top: 32px; border-bottom: 1px solid #334155;"></div>
         <div style="font-size: 10px; color: #64748b; margin-top: 4px;">(Подпись пациента / расшифровка)</div>
       </div>
       <div>
         <strong>Куратор плана лечения:</strong>
-        <div style="margin-top: 4px;">${plan.curatingDoctor}</div>
+        <div style="margin-top: 4px;">${escapeHtml(plan.curatingDoctor)}</div>
         <div style="margin-top: 32px; border-bottom: 1px solid #334155;"></div>
         <div style="font-size: 10px; color: #64748b; margin-top: 4px;">(Подпись врача / М.П. Клиники)</div>
       </div>
@@ -156,7 +156,7 @@ export function generateTreatmentPlanEstimateHtml(
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <title>Смета к плану лечения № ${plan.planNumber} — ${data.fullName}</title>
+  <title>Смета к плану лечения № ${escapeHtml(plan.planNumber)} — ${escapeHtml(data.fullName)}</title>
   <style>
     @page { size: A4 portrait; margin: 12mm 15mm; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 12px; color: #0f172a; margin: 0; padding: 20px; line-height: 1.45; }
@@ -197,25 +197,25 @@ export function generateTreatmentPlanEstimateHtml(
     <div class="header">
       <div class="header-top">
         <div class="header-clinic">
-          <h1>${clinicName}</h1>
+          <h1>${escapeHtml(clinicName)}</h1>
           ${legalParts.length > 0 ? `<p>${legalParts.join(" &bull; ")}</p>` : ""}
           ${contactParts.length > 0 ? `<p>${contactParts.join(" &bull; ")}</p>` : ""}
         </div>
         <div class="header-doc-title">
           <h2>СМЕТА УСЛУГ</h2>
-          <p>к Плану лечения № ${plan.planNumber}</p>
-          <p>Дата составления: ${createdDateRu}</p>
+          <p>к Плану лечения № ${escapeHtml(plan.planNumber)}</p>
+          <p>Дата составления: ${escapeHtml(createdDateRu)}</p>
         </div>
       </div>
     </div>
 
     <div class="meta-box">
       <div class="meta-grid">
-        <div><strong>Пациент:</strong> ${data.fullName}</div>
-        <div><strong>Медицинская карта:</strong> № ${data.cardNumber}</div>
-        <div><strong>Телефон:</strong> ${data.phone}</div>
-        <div><strong>Куратор плана лечения:</strong> ${plan.curatingDoctor}</div>
-        <div><strong>Наименование плана:</strong> ${plan.titleRu}</div>
+        <div><strong>Пациент:</strong> ${escapeHtml(data.fullName)}</div>
+        <div><strong>Медицинская карта:</strong> № ${escapeHtml(data.cardNumber)}</div>
+        <div><strong>Телефон:</strong> ${escapeHtml(data.phone)}</div>
+        <div><strong>Куратор плана лечения:</strong> ${escapeHtml(plan.curatingDoctor)}</div>
+        <div><strong>Наименование плана:</strong> ${escapeHtml(plan.titleRu)}</div>
         <div><strong>Статус согласования:</strong> ${isApproved ? "Согласован (ПЭП 63-ФЗ)" : "Ожидает согласования"}</div>
       </div>
     </div>
@@ -261,7 +261,7 @@ export function generateTreatmentPlanEstimateHtml(
     </div>
 
     <div class="legal-notice">
-      Смета составлена в соответствии с Федеральным законом № 323-ФЗ «Об основах охраны здоровья граждан в РФ» и Правилами предоставления медицинскими организациями платных медицинских услуг (Постановление Правительства РФ № 736). Оплата производится поэтапно по факту выполнения клинических этапов. Гарантийные обязательства клиники действуют в соответствии с Положением о гарантиях ${clinicName}.
+      Смета составлена в соответствии с Федеральным законом № 323-ФЗ «Об основах охраны здоровья граждан в РФ» и Правилами предоставления медицинскими организациями платных медицинских услуг (Постановление Правительства РФ № 736). Оплата производится поэтапно по факту выполнения клинических этапов. Гарантийные обязательства клиники действуют в соответствии с Положением о гарантиях ${escapeHtml(clinicName)}.
     </div>
 
     ${pepStampHtml}

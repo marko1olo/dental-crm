@@ -6,6 +6,7 @@
 import {
 	buildEscPosAppointmentTicketBuffer,
 	encodeCp866,
+	escapeHtml,
 } from "@dental/shared";
 import { KktLanPrinterService } from "../kktLanPrinter.js";
 import type {
@@ -251,11 +252,11 @@ export function generatePrintableReceiptDocumentHtml(
 		.map(
 			(item, idx) => `
 			<div style="margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px dashed #ddd;">
-				<div style="font-weight: bold; font-size: 11px;">${idx + 1}. ${item.name}</div>
-				${item.medicalServiceCode804n ? `<div style="font-size: 10px; color: #555;">Код услуги: ${item.medicalServiceCode804n}</div>` : ""}
-				${item.markingCode ? `<div style="font-size: 10px; color: #555;">[М] DataMatrix: ${item.markingCode.slice(0, 16)}...</div>` : ""}
+				<div style="font-weight: bold; font-size: 11px;">${idx + 1}. ${escapeHtml(item.name)}</div>
+				${item.medicalServiceCode804n ? `<div style="font-size: 10px; color: #555;">Код услуги: ${escapeHtml(item.medicalServiceCode804n)}</div>` : ""}
+				${item.markingCode ? `<div style="font-size: 10px; color: #555;">[М] DataMatrix: ${escapeHtml(item.markingCode.slice(0, 16))}...</div>` : ""}
 				<div style="display: flex; justify-content: space-between; font-size: 11px; margin-top: 2px;">
-					<span>${item.quantity} шт. &times; ${item.priceRub.toFixed(2)} ₽</span>
+					<span>${escapeHtml(item.quantity)} шт. &times; ${item.priceRub.toFixed(2)} ₽</span>
 					<span style="font-weight: bold;">${item.amountRub.toFixed(2)} ₽</span>
 				</div>
 			</div>
@@ -268,7 +269,7 @@ export function generatePrintableReceiptDocumentHtml(
 <head>
 	<meta charset="utf-8">
 	<meta name="description" content="Кассовый чек 54-ФЗ">
-	<title>Кассовый чек - ${payload.clinicName || "Стоматологическая клиника"}</title>
+	<title>Кассовый чек - ${escapeHtml(payload.clinicName || "Стоматологическая клиника")}</title>
 	<style>
 		@page { size: ${config.paperWidthMm === 80 ? "80mm auto" : "58mm auto"}; margin: 0; }
 		* { box-sizing: border-box; }
@@ -294,16 +295,16 @@ export function generatePrintableReceiptDocumentHtml(
 	</style>
 </head>
 <body>
-	<div class="center bold" style="font-size: 13px;">${payload.clinicName || "Стоматологическая клиника"}</div>
-	${payload.cashierInn ? `<div class="center" style="font-size: 10px;">ИНН: ${payload.cashierInn}</div>` : ""}
+	<div class="center bold" style="font-size: 13px;">${escapeHtml(payload.clinicName || "Стоматологическая клиника")}</div>
+	${payload.cashierInn ? `<div class="center" style="font-size: 10px;">ИНН: ${escapeHtml(payload.cashierInn)}</div>` : ""}
 	<div class="divider"></div>
 	<div class="center bold" style="font-size: 12px;">
 		${isReturn ? "КАССОВЫЙ ЧЕК / ВОЗВРАТ ПРИХОДА" : "КАССОВЫЙ ЧЕК / ПРИХОД"}
 	</div>
 	<div class="divider"></div>
-	<div>Дата: ${dateFormatted}</div>
-	<div>Кассир: ${payload.cashierFullName}</div>
-	${payload.customerContact ? `<div>Покупатель: ${payload.customerContact}</div>` : ""}
+	<div>Дата: ${escapeHtml(dateFormatted)}</div>
+	<div>Кассир: ${escapeHtml(payload.cashierFullName)}</div>
+	${payload.customerContact ? `<div>Покупатель: ${escapeHtml(payload.customerContact)}</div>` : ""}
 	<div class="divider"></div>
 	<div>${itemsHtml}</div>
 	<div class="divider"></div>
@@ -325,22 +326,12 @@ export function generatePrintableReceiptDocumentHtml(
 	<div style="font-size: 10px;">Сайт ФНС: www.nalog.gov.ru</div>
 	<div class="qr-box">
 		<div class="bold" style="margin-bottom: 2px;">ПРОВЕРКА ЧЕКА В ФНС:</div>
-		<div>${qrString}</div>
+		<div>${escapeHtml(qrString)}</div>
 	</div>
 	<div class="center" style="margin-top: 8px; font-size: 10px;">
 		<div>Спасибо за доверие!</div>
 		<div>Здоровья вашим зубам!</div>
 	</div>
-	<script>
-		window.onload = function() {
-			try {
-				window.focus();
-				window.print();
-			} catch {
-				/* browser print dialog blocked or unsupported */
-			}
-		};
-	</script>
 </body>
 </html>`;
 }
@@ -399,16 +390,13 @@ export function generatePrintableBankSlipDocumentHtml(
 	config: HardwarePrinterConfig,
 	clinicName = "Стоматологическая клиника",
 ): string {
-	const escapedSlip = slipText
-		.replace(/&/g, "&amp;")
-		.replace(/</g, "&lt;")
-		.replace(/>/g, "&gt;");
+	const escapedSlip = escapeHtml(slipText);
 
 	return `<!DOCTYPE html>
 <html lang="ru">
 <head>
 	<meta charset="utf-8">
-	<title>Банковский слип - ${clinicName}</title>
+	<title>Банковский слип - ${escapeHtml(clinicName)}</title>
 	<style>
 		@page { size: ${config.paperWidthMm === 80 ? "80mm auto" : "58mm auto"}; margin: 0; }
 		* { box-sizing: border-box; }
@@ -432,16 +420,6 @@ export function generatePrintableBankSlipDocumentHtml(
 </head>
 <body>
 <pre style="margin: 0; font-family: inherit; font-size: inherit; white-space: pre-wrap;">${escapedSlip}</pre>
-	<script>
-		window.onload = function() {
-			try {
-				window.focus();
-				window.print();
-			} catch {
-				/* browser print dialog blocked or unsupported */
-			}
-		};
-	</script>
 </body>
 </html>`;
 }

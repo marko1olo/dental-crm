@@ -4,6 +4,7 @@
  */
 
 import React from "react";
+import { escapeHtml, sanitizeSignatureSvg } from "@dental/shared";
 import { ADULT_FDI_TEETH } from "./radiologyMath.js";
 import type {
 	CbctDiagnosticGoal,
@@ -191,12 +192,14 @@ export function generateRadiologyReferralHtml(data: RadiologyReferralPrintData):
 	} = data;
 
 	const today = new Date().toLocaleDateString("ru-RU");
+	const safeBarcodeSvg = sanitizeSignatureSvg(barcodeSvg);
+	const safeQrCodeSvg = sanitizeSignatureSvg(qrCodeSvg);
 
 	return `<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<title>Направление на КЛКТ № ${referralNumber}</title>
+<title>Направление на КЛКТ № ${escapeHtml(referralNumber)}</title>
 <style>
   @page { size: A4 portrait; margin: 12mm 15mm; }
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; font-size: 9.5pt; color: #0f172a; line-height: 1.4; margin: 0; padding: 0; background: #fff; }
@@ -226,24 +229,24 @@ export function generateRadiologyReferralHtml(data: RadiologyReferralPrintData):
 <div class="doc-container">
   <div class="header-grid">
     <div class="clinic-info">
-      <div class="clinic-title">${clinic}</div>
-      <div>Лицензия: ${license}</div>
-      <div>Адрес: ${address} | Тел: ${phone}</div>
+      <div class="clinic-title">${escapeHtml(clinic)}</div>
+      <div>Лицензия: ${escapeHtml(license)}</div>
+      <div>Адрес: ${escapeHtml(address)} | Тел: ${escapeHtml(phone)}</div>
     </div>
     <div class="doc-requisites">
       <div class="doc-title">НАПРАВЛЕНИЕ НА КЛКТ</div>
-      <div class="doc-number">№ ${referralNumber} от ${today}</div>
-      <div style="font-size:8pt; color:#0f766e; font-weight:bold; margin-top:2px;">Куда: ${partner.nameRu}</div>
+      <div class="doc-number">№ ${escapeHtml(referralNumber)} от ${escapeHtml(today)}</div>
+      <div style="font-size:8pt; color:#0f766e; font-weight:bold; margin-top:2px;">Куда: ${escapeHtml(partner.nameRu)}</div>
     </div>
   </div>
 
   <div class="barcodes-row">
-    <div>${barcodeSvg}</div>
+    <div>${safeBarcodeSvg}</div>
     <div style="text-align:right; display:flex; align-items:center; gap:8px;">
       <div style="font-size:7.5pt; color:#475569; text-align:right;">
         <strong>Электронный QR-код</strong><br>для моментального сканирования<br>в рентген-центре
       </div>
-      <div>${qrCodeSvg}</div>
+      <div>${safeQrCodeSvg}</div>
     </div>
   </div>
 
@@ -251,23 +254,23 @@ export function generateRadiologyReferralHtml(data: RadiologyReferralPrintData):
     <tbody>
       <tr>
         <td class="label">Пациент (Ф.И.О.):</td>
-        <td><strong>${patientFullName}</strong></td>
+        <td><strong>${escapeHtml(patientFullName)}</strong></td>
         <td class="label" style="width:18%;">Дата рожд.:</td>
-        <td style="width:20%;">${patientBirth}</td>
+        <td style="width:20%;">${escapeHtml(patientBirth)}</td>
       </tr>
       <tr>
         <td class="label">Номер мед. карты:</td>
-        <td><strong>${patientCard}</strong></td>
+        <td><strong>${escapeHtml(patientCard)}</strong></td>
         <td class="label">Телефон:</td>
-        <td>${patientPhoneStr}</td>
+        <td>${escapeHtml(patientPhoneStr)}</td>
       </tr>
       ${docName.trim() ? `<tr>
         <td class="label">Направивший врач:</td>
-        <td colspan="3"><strong>${docName.trim()}</strong>${docSpec.trim() ? ` (${docSpec.trim()})` : ""}</td>
+        <td colspan="3"><strong>${escapeHtml(docName.trim())}</strong>${docSpec.trim() ? ` (${escapeHtml(docSpec.trim())})` : ""}</td>
       </tr>` : ""}
       <tr>
         <td class="label">Диагноз (МКБ-10):</td>
-        <td colspan="3"><strong style="color:#0f766e;">${diagnosisIcd10}</strong> — Стоматологическое обследование / ${goal.titleRu}</td>
+        <td colspan="3"><strong style="color:#0f766e;">${escapeHtml(diagnosisIcd10)}</strong> — Стоматологическое обследование / ${escapeHtml(goal.titleRu)}</td>
       </tr>
     </tbody>
   </table>
@@ -276,14 +279,14 @@ export function generateRadiologyReferralHtml(data: RadiologyReferralPrintData):
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
       <div>
         <strong style="font-size:10pt; color:#0f766e; text-transform:uppercase;">1. Клиническая зона сканирования (FOV):</strong>
-        <span class="fov-badge">${fov.fovDimensions}</span>
+        <span class="fov-badge">${escapeHtml(fov.fovDimensions)}</span>
         ${fov.isHighResolution ? '<span class="fov-badge" style="background:#0284c7;">Высокое разрешение 75 мкм</span>' : ""}
         ${fov.isDualPhase ? '<span class="fov-badge" style="background:#7c3aed;">Двухфазный (Закрыт/Открыт)</span>' : ""}
       </div>
-      <div style="font-size:8.5pt; font-weight:bold; color:#0f766e;">Доза ~${fov.typicalDoseMicrosv} мкЗв</div>
+      <div style="font-size:8.5pt; font-weight:bold; color:#0f766e;">Доза ~${escapeHtml(fov.typicalDoseMicrosv)} мкЗв</div>
     </div>
-    <div style="font-size:9pt; margin-bottom:4px;"><strong>Зона:</strong> ${fov.titleRu}</div>
-    <div style="font-size:8.5pt; color:#334155;"><strong>Описание:</strong> ${fov.description}</div>
+    <div style="font-size:9pt; margin-bottom:4px;"><strong>Зона:</strong> ${escapeHtml(fov.titleRu)}</div>
+    <div style="font-size:8.5pt; color:#334155;"><strong>Описание:</strong> ${escapeHtml(fov.description)}</div>
   </div>
 
   <div style="margin-bottom:10px;">
@@ -291,9 +294,9 @@ export function generateRadiologyReferralHtml(data: RadiologyReferralPrintData):
       2. Клиническая цель и задачи исследования:
     </div>
     <div style="font-size:9pt; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:6px 10px;">
-      <div style="font-weight:bold; color:#0f766e; margin-bottom:2px;">${goal.titleRu} — ${goal.description}</div>
-      <div style="font-size:8pt; color:#475569;">Задачи: ${goal.clinicalTasks.join("; ")}.</div>
-      ${clinicalNotes ? `<div style="font-size:8pt; color:#0f172a; margin-top:4px; border-top:1px dashed #cbd5e1; padding-top:2px;"><strong>Особые указания:</strong> ${clinicalNotes}</div>` : ""}
+      <div style="font-weight:bold; color:#0f766e; margin-bottom:2px;">${escapeHtml(goal.titleRu)} — ${escapeHtml(goal.description)}</div>
+      <div style="font-size:8pt; color:#475569;">Задачи: ${escapeHtml(goal.clinicalTasks.join("; "))}.</div>
+      ${clinicalNotes ? `<div style="font-size:8pt; color:#0f172a; margin-top:4px; border-top:1px dashed #cbd5e1; padding-top:2px;"><strong>Особые указания:</strong> ${escapeHtml(clinicalNotes)}</div>` : ""}
     </div>
   </div>
 
@@ -313,7 +316,7 @@ export function generateRadiologyReferralHtml(data: RadiologyReferralPrintData):
         ${["31","32","33","34","35","36","37","38"].map((t) => `<td class="${selectedTeeth.includes(t) ? "target" : ""}">${t}</td>`).join("")}
       </tr>
     </table>
-    <div style="font-size:8pt; color:#0f766e; font-weight:bold;">Отмеченные зубы/сегмент: ${targetTeethDisplay}</div>
+    <div style="font-size:8pt; color:#0f766e; font-weight:bold;">Отмеченные зубы/сегмент: ${escapeHtml(targetTeethDisplay)}</div>
   </div>
 
   <div class="safety-box">
@@ -324,7 +327,7 @@ export function generateRadiologyReferralHtml(data: RadiologyReferralPrintData):
 
   <div class="signatures">
     <div>
-      <div>Направивший врач:${docName.trim() ? ` <strong>${docName.trim()}</strong>` : ""}</div>
+      <div>Направивший врач:${docName.trim() ? ` <strong>${escapeHtml(docName.trim())}</strong>` : ""}</div>
       <div class="sig-line"></div>
       <div style="font-size:8pt; color:#64748b;">(подпись врача)</div>
     </div>

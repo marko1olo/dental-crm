@@ -2,7 +2,7 @@
  * medicalPaymentReceiptTemplate.ts — Modern Medical Payment Receipt HTML Template.
  * Mandate 8b: <= 120 lines. Zero Soviet bureaucracy (KO-1 / Goskomstat removed).
  */
-import { formatKopecksToRub, rublesToKopecks } from "@dental/shared";
+import { escapeHtml, formatKopecksToRub, rublesToKopecks } from "@dental/shared";
 import type { PaymentReceiptPrintData, Ko1CashInflowVoucher } from "./types.js";
 
 export function generatePaymentReceiptHtml(receipt: PaymentReceiptPrintData): string {
@@ -10,7 +10,7 @@ export function generatePaymentReceiptHtml(receipt: PaymentReceiptPrintData): st
 <html lang="ru">
 <head>
 	<meta charset="UTF-8">
-	<title>Квитанция об оплате медицинских услуг № ${receipt.docNumber}</title>
+	<title>Квитанция об оплате медицинских услуг № ${escapeHtml(receipt.docNumber)}</title>
 	<style>
 		@page { size: A5 landscape; margin: 10mm; }
 		body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 10pt; color: #0f172a; line-height: 1.4; margin: 0; }
@@ -32,27 +32,27 @@ export function generatePaymentReceiptHtml(receipt: PaymentReceiptPrintData): st
 	<div class="receipt-card">
 		<div class="header">
 			<div>
-				<div class="clinic-title">${receipt.clinic.legalName}</div>
-				<div style="font-size: 8.5pt; color: #64748b;">ИНН: ${receipt.clinic.inn} • ${receipt.clinic.address}</div>
+				<div class="clinic-title">${escapeHtml(receipt.clinic.legalName)}</div>
+				<div style="font-size: 8.5pt; color: #64748b;">ИНН: ${escapeHtml(receipt.clinic.inn)} • ${escapeHtml(receipt.clinic.address)}</div>
 			</div>
 			<div class="doc-badge">ОПЛАЧЕНО</div>
 		</div>
 
 		<div class="title-row">
 			<div class="title">Квитанция об оплате медицинских услуг</div>
-			<div style="font-size: 9.5pt; color: #64748b;">№ <strong>${receipt.docNumber}</strong> от <strong>${receipt.dateRu}</strong></div>
+			<div style="font-size: 9.5pt; color: #64748b;">№ <strong>${escapeHtml(receipt.docNumber)}</strong> от <strong>${escapeHtml(receipt.dateRu)}</strong></div>
 		</div>
 
 		<table class="meta-table">
-			<tr><td class="label">Пациент / Плательщик:</td><td class="val">${receipt.patientFullName}</td></tr>
-			<tr><td class="label">Назначение платежа:</td><td class="val">${receipt.basisRu}</td></tr>
-			<tr><td class="label">Способ оплаты:</td><td class="val">${receipt.paymentMethodTitle || "Безналичный расчет / Наличные"}</td></tr>
-			<tr><td class="label">Сумма к оплате:</td><td class="val amount-highlight">${formatKopecksToRub(rublesToKopecks(receipt.amountRub))}</td></tr>
-			<tr><td class="label">Сумма прописью:</td><td class="val" style="font-style: italic;">${receipt.amountWordsRu}</td></tr>
+			<tr><td class="label">Пациент / Плательщик:</td><td class="val">${escapeHtml(receipt.patientFullName)}</td></tr>
+			<tr><td class="label">Назначение платежа:</td><td class="val">${escapeHtml(receipt.basisRu)}</td></tr>
+			<tr><td class="label">Способ оплаты:</td><td class="val">${escapeHtml(receipt.paymentMethodTitle || "Безналичный расчет / Наличные")}</td></tr>
+			<tr><td class="label">Сумма к оплате:</td><td class="val amount-highlight">${escapeHtml(formatKopecksToRub(rublesToKopecks(receipt.amountRub)))}</td></tr>
+			<tr><td class="label">Сумма прописью:</td><td class="val" style="font-style: italic;">${escapeHtml(receipt.amountWordsRu)}</td></tr>
 		</table>
 
 		<div class="footer">
-			<div>Кассир / Администратор: <strong>${receipt.cashierFullName}</strong> _________</div>
+			<div>Кассир / Администратор: <strong>${escapeHtml(receipt.cashierFullName)}</strong> _________</div>
 			<div>CRM DENTE • Касса и чеки</div>
 		</div>
 	</div>

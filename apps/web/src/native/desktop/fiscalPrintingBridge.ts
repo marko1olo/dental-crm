@@ -8,6 +8,7 @@
  * - Local offline PostgreSQL / SQLite engine health telemetry.
  */
 
+import { escapeHtml } from "@dental/shared";
 import { logger } from "../../utils/logger";
 import { getDesktopNativeApi } from "./platformDetection";
 import type {
@@ -427,7 +428,7 @@ export async function printDesktopDocumentSilent(
 <html>
 <head>
 <meta charset="utf-8">
-<title>${options.title || "Документ DENTE"}</title>
+<title>${escapeHtml(options.title || "Документ DENTE")}</title>
 <style>
 @page { margin: 10mm; size: A4 portrait; }
 body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #000; margin: 0; }

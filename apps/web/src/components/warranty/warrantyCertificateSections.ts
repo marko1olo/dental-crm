@@ -4,6 +4,7 @@
  * Mandate 8b: strict file length budget <= 120 lines.
  */
 
+import { escapeHtml } from "@dental/shared";
 import { getWarrantyPreset, MANDATORY_WARRANTY_CONDITIONS } from "./warrantyPresets.js";
 import type { CheckupScheduleItem, WarrantyCalculationResult, WarrantyItem } from "./warrantyEngineTypes.js";
 import type { WarrantyRemediationOrder } from "./warrantyRemediationTypes.js";
@@ -34,21 +35,21 @@ export function renderCertificateItemsRows(items: WarrantyItem[], calculation: W
 			return `
       <tr class="item-row">
         <td class="col-num">${idx + 1}</td>
-        <td class="col-tooth"><strong>${item.toothNumber}</strong></td>
+        <td class="col-tooth"><strong>${escapeHtml(item.toothNumber)}</strong></td>
         <td class="col-work">
-          <div class="work-title">${item.clinicalWorkTitle}</div>
-          <div class="work-cat">${preset.shortTitle} • Код услуги: <code>${serviceCode}</code></div>
+          <div class="work-title">${escapeHtml(item.clinicalWorkTitle)}</div>
+          <div class="work-cat">${escapeHtml(preset.shortTitle)} • Код услуги: <code>${escapeHtml(serviceCode)}</code></div>
         </td>
         <td class="col-material">
-          <div class="mat-name">${item.materialName}</div>
-          <div class="mat-meta">${item.manufacturer} (${item.country})${item.vitaShade ? ` • Оттенок VITA: ${item.vitaShade}` : ""}${item.labOrderNumber ? ` • Наряд ЗТЛ: <code>${item.labOrderNumber}</code>` : ""}</div>
-          ${item.lotNumber ? `<div class="mat-lot">LOT / UDI: <code>${item.lotNumber}</code></div>` : ""}
+          <div class="mat-name">${escapeHtml(item.materialName)}</div>
+          <div class="mat-meta">${escapeHtml(item.manufacturer)} (${escapeHtml(item.country)})${item.vitaShade ? ` • Оттенок VITA: ${escapeHtml(item.vitaShade)}` : ""}${item.labOrderNumber ? ` • Наряд ЗТЛ: <code>${escapeHtml(item.labOrderNumber)}</code>` : ""}</div>
+          ${item.lotNumber ? `<div class="mat-lot">LOT / UDI: <code>${escapeHtml(item.lotNumber)}</code></div>` : ""}
         </td>
         <td class="col-warranty">
-          <div class="war-period">${warrantyMonths} мес.</div>
-          <div class="war-date">до ${formatShortDate(expDate)}</div>
+          <div class="war-period">${escapeHtml(warrantyMonths)} мес.</div>
+          <div class="war-date">до ${escapeHtml(formatShortDate(expDate))}</div>
         </td>
-        <td class="col-life">${serviceLifeMonths} мес.</td>
+        <td class="col-life">${escapeHtml(serviceLifeMonths)} мес.</td>
       </tr>
     `;
 		})
@@ -100,15 +101,15 @@ export function renderCertificateRemediations(remediations?: WarrantyRemediation
         <tbody>
           ${remediations.map((r) => `
             <tr>
-              <td><strong>${r.orderNumber}</strong></td>
-              <td>${formatShortDate(r.performedAtIso.slice(0, 10))}</td>
-              <td style="color: #0f766e; font-weight: 800;">${r.toothNumber}</td>
+              <td><strong>${escapeHtml(r.orderNumber)}</strong></td>
+              <td>${escapeHtml(formatShortDate(r.performedAtIso.slice(0, 10)))}</td>
+              <td style="color: #0f766e; font-weight: 800;">${escapeHtml(r.toothNumber)}</td>
               <td>
-                <div style="font-weight: 700; color: #0f172a;">${r.defectTitle}</div>
-                <div style="font-size: 8pt; color: #475569;">${r.remediationAction}</div>
+                <div style="font-weight: 700; color: #0f172a;">${escapeHtml(r.defectTitle)}</div>
+                <div style="font-size: 8pt; color: #475569;">${escapeHtml(r.remediationAction)}</div>
               </td>
               <td style="font-size: 8pt; color: #475569;">
-                ${r.materialsDeducted.map((m) => `${m.name} (${m.quantity} ${m.unit})`).join(", ")}
+                ${r.materialsDeducted.map((m) => `${escapeHtml(m.name)} (${escapeHtml(m.quantity)} ${escapeHtml(m.unit)})`).join(", ")}
               </td>
               <td style="text-align: right; font-weight: 800; color: #059669;">0 ₽ (100%)</td>
             </tr>

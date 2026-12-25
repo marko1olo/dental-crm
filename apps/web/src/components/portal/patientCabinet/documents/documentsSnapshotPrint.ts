@@ -1,3 +1,4 @@
+import { escapeHtml } from "@dental/shared";
 import type { PatientPersonalCabinetData, GeneratedDocumentSummary } from "../patientCabinetEngine.js";
 import {
 	formatRussianDateIso,
@@ -21,7 +22,7 @@ export function generateDocumentSnapshotHtml(
 		doc.dateIso || doc.issueDateIso || getPortalClinicTodayYmd(data.clinicInfo?.timezone),
 	);
 
-	return `<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><title>${doc.title} — ${clinicName}</title>
+	return `<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><title>${escapeHtml(doc.title)} — ${escapeHtml(clinicName)}</title>
 <style>
 @page { size: A4 portrait; margin: 15mm; }
 body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11.5px; color: #0f172a; margin: 0; padding: 20px; line-height: 1.4; }
@@ -35,26 +36,26 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 <body>
 <div class="doc-container">
   <div class="header">
-    <h1 style="margin:0 0 4px 0; font-size:15px; font-weight:800; text-transform:uppercase;">${clinicName}</h1>
-    ${requisitesLine ? `<p style="margin:2px 0; font-size:11px; color:#475569;">${requisitesLine}</p>` : ""}
-    <h2 style="font-size:13px; margin:8px 0 0; color:#0d9488;">${doc.title}</h2>
-    <p style="font-weight:600; color:#0f172a;">от ${docDate} г.</p>
+    <h1 style="margin:0 0 4px 0; font-size:15px; font-weight:800;">${escapeHtml(clinicName)}</h1>
+    ${requisitesLine ? `<p style="margin:2px 0; font-size:11px; color:#475569;">${escapeHtml(requisitesLine)}</p>` : ""}
+    <h2 style="font-size:13px; margin:8px 0 0; color:#0d9488;">${escapeHtml(doc.title)}</h2>
+    <p style="font-weight:600; color:#0f172a;">от ${escapeHtml(docDate)} г.</p>
   </div>
   <div class="meta-box">
-    <div class="meta-row"><span>Пациент:</span><strong>${data.fullName}</strong></div>
-    <div class="meta-row"><span>Медицинская карта:</span><strong>${data.cardNumber}</strong></div>
-    <div class="meta-row"><span>Лечащий врач:</span><strong>${data.curatingDoctor}</strong></div>
-    ${doc.documentNumber ? `<div class="meta-row"><span>Номер документа:</span><strong>${doc.documentNumber}</strong></div>` : ""}
-    ${doc.totalAmountRub !== undefined ? `<div class="meta-row"><span>Сумма:</span><strong>${formatRubles(doc.totalAmountRub)}</strong></div>` : ""}
+    <div class="meta-row"><span>Пациент:</span><strong>${escapeHtml(data.fullName)}</strong></div>
+    <div class="meta-row"><span>Медицинская карта:</span><strong>${escapeHtml(data.cardNumber)}</strong></div>
+    <div class="meta-row"><span>Лечащий врач:</span><strong>${escapeHtml(data.curatingDoctor)}</strong></div>
+    ${doc.documentNumber ? `<div class="meta-row"><span>Номер документа:</span><strong>${escapeHtml(doc.documentNumber)}</strong></div>` : ""}
+    ${doc.totalAmountRub !== undefined ? `<div class="meta-row"><span>Сумма:</span><strong>${escapeHtml(formatRubles(doc.totalAmountRub))}</strong></div>` : ""}
   </div>
   <div style="padding: 12px 0; font-size: 11.5px; line-height: 1.5;">
-    <p>Официальный медицинский документ сформирован в медицинской информационной системе клиники «${clinicName}» в соответствии с законодательством РФ (323-ФЗ) и Правилами платных медицинских услуг (ПП РФ № 736).</p>
+    <p>Официальный медицинский документ сформирован в медицинской информационной системе клиники «${escapeHtml(clinicName)}» в соответствии с законодательством РФ (323-ФЗ) и Правилами платных медицинских услуг (ПП РФ № 736).</p>
     <p>Электронная архивная копия документа зарегистрирована в защищенном реестре клиники со статусом «${doc.status === "issued" ? "Выдан и действителен" : "Черновик"}».</p>
   </div>
-  ${doc.sha256 ? `<div class="stamp-box"><div><strong>Цифровой отпечаток архивной копии (SHA-256):</strong></div><div style="font-family:monospace; color:#0d9488; margin-top:3px;">${doc.sha256}</div><div style="color:#64748b; margin-top:3px;">Целостность и неизменность документа подтверждены криптографическим аудитом.</div></div>` : ""}
+  ${doc.sha256 ? `<div class="stamp-box"><div><strong>Цифровой отпечаток архивной копии (SHA-256):</strong></div><div style="font-family:monospace; color:#0d9488; margin-top:3px;">${escapeHtml(doc.sha256)}</div><div style="color:#64748b; margin-top:3px;">Целостность и неизменность документа подтверждены криптографическим аудитом.</div></div>` : ""}
   <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 24px; padding-top: 14px; border-top: 1px dashed #cbd5e1; font-size: 11px;">
-    <div><strong>От клиники:</strong><div>Врач: ${data.curatingDoctor}</div><div style="margin-top:28px; border-bottom:1px solid #334155;"></div><div style="font-size:10px; color:#64748b; margin-top:4px;">М.П. ${clinicName}</div></div>
-    <div><strong>Пациент:</strong><div>${data.fullName}</div><div style="margin-top:28px; border-bottom:1px solid #334155;"></div><div style="font-size:10px; color:#64748b; margin-top:4px;">Подпись пациента</div></div>
+    <div><strong>От клиники:</strong><div>Врач: ${escapeHtml(data.curatingDoctor)}</div><div style="margin-top:28px; border-bottom:1px solid #334155;"></div><div style="font-size:10px; color:#64748b; margin-top:4px;">М.П. ${escapeHtml(clinicName)}</div></div>
+    <div><strong>Пациент:</strong><div>${escapeHtml(data.fullName)}</div><div style="margin-top:28px; border-bottom:1px solid #334155;"></div><div style="font-size:10px; color:#64748b; margin-top:4px;">Подпись пациента</div></div>
   </div>
 </div>
 </body></html>`;

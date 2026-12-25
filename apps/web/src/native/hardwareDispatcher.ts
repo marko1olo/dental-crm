@@ -9,7 +9,7 @@
  * Routes hardware calls to the optimal native driver or network fallback.
  */
 
-import { generateUuidV7 } from "@dental/shared";
+import { escapeHtml, generateUuidV7 } from "@dental/shared";
 import {
 	acquireDesktopVisiographImage,
 	getDesktopNativeApi,
@@ -386,7 +386,7 @@ export async function dispatchEscPosReceiptPrint(
 				}
 			}
 
-			const content = params.html || `<pre style="font-family:monospace;font-size:11px;padding:3mm;">${receiptText || "Чек"}</pre>`;
+			const content = params.html || `<pre style="font-family:monospace;font-size:11px;padding:3mm;">${escapeHtml(receiptText || "Чек")}</pre>`;
 			const fullHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Печать чека</title><style>@media print { body { margin: 0; padding: 2px; } }</style></head><body>${content}</body></html>`;
 
 			if (printWindow && !printWindow.closed) {

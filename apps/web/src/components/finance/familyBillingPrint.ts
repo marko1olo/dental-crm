@@ -4,7 +4,7 @@
  * 2. Справки об оплате медицинских услуг для ИФНС по форме КНД 1151156 (Приказ ФНС от 08.11.2023 № ЕД-7-11/824@).
  */
 
-import type { CombinedFamilyBillingResult } from "@dental/shared";
+import { escapeHtml, type CombinedFamilyBillingResult } from "@dental/shared";
 import { generateQrCodeSvg } from "@dental/shared/fiscal/qrGenerator";
 import { DentePrintEngine } from "../print/DentePrintEngine.js";
 
@@ -15,7 +15,7 @@ export interface PrintSbpQrOptions {
 	readonly familyGroupName: string;
 }
 
-export function printSbpQrReceipt(options: PrintSbpQrOptions): void {
+export function buildSbpQrReceiptHtml(options: PrintSbpQrOptions): string {
 	const { sbp, clinicName, payerFullName, familyGroupName } = options;
 
 	const qrSvg = generateQrCodeSvg(sbp.nspkUrl, {
@@ -24,12 +24,12 @@ export function printSbpQrReceipt(options: PrintSbpQrOptions): void {
 		title: "QR-код СБП",
 	});
 
-	const html = `
+	return `
 <!DOCTYPE html>
 <html lang="ru">
 <head>
 	<meta charset="utf-8">
-	<title>QR-код СБП — ${clinicName}</title>
+	<title>QR-код СБП — ${escapeHtml(clinicName)}</title>
 	<style>
 		body { font-family: monospace; padding: 20px; text-align: center; max-width: 300px; margin: 0 auto; }
 		.qr { margin: 15px auto; display: flex; justify-content: center; }
@@ -39,21 +39,24 @@ export function printSbpQrReceipt(options: PrintSbpQrOptions): void {
 	</style>
 </head>
 <body>
-	<h3>${clinicName}</h3>
+	<h3>${escapeHtml(clinicName)}</h3>
 	<p class="meta">Оплата по СБП (Система Быстрых Платежей)</p>
 	<hr style="border: 0.5px dashed #999;">
-	<div class="sum">${sbp.sumFormattedRu}</div>
-	<p class="meta">Плательщик: ${payerFullName}</p>
-	<p class="meta">Семья: ${familyGroupName}</p>
+	<div class="sum">${escapeHtml(sbp.sumFormattedRu)}</div>
+	<p class="meta">Плательщик: ${escapeHtml(payerFullName)}</p>
+	<p class="meta">Семья: ${escapeHtml(familyGroupName)}</p>
 	<div class="qr">
 		${qrSvg}
 	</div>
-	<p class="meta" style="word-break: break-all; font-size: 9px;">${sbp.nspkUrl}</p>
+	<p class="meta" style="word-break: break-all; font-size: 9px;">${escapeHtml(sbp.nspkUrl)}</p>
 	<p class="meta">Наведите камеру смартфона или отсканируйте в приложении любого банка</p>
-	<script>window.print();</script>
 </body>
 </html>
 	`;
+}
+
+export function printSbpQrReceipt(options: PrintSbpQrOptions): void {
+	const html = buildSbpQrReceiptHtml(options);
 
 	DentePrintEngine.printHtml(html, {
 		iframeId: "dente-sbp-qr-print-iframe",
@@ -67,11 +70,11 @@ export interface PrintTaxCertificatesOptions {
 	readonly clinicInn: string;
 }
 
-export function printTaxCertificates(options: PrintTaxCertificatesOptions): void {
+export function buildTaxCertificatesHtml(options: PrintTaxCertificatesOptions): string {
 	const { certs, clinicName, clinicInn } = options;
-	if (!certs.length) return;
+	if (!certs.length) return "";
 
-	const html = `
+	return `
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -106,34 +109,34 @@ ${certs
 		</div>
 		<div class="title">
 			СПРАВКА ОБ ОПЛАТЕ МЕДИЦИНСКИХ УСЛУГ<br>
-			ДЛЯ ПРЕДСТАВЛЕНИЯ В НАЛОГОВЫЙ ОРГАН № ${cert.certificateNumber}
+			ДЛЯ ПРЕДСТАВЛЕНИЯ В НАЛОГОВЫЙ ОРГАН № ${escapeHtml(cert.certificateNumber)}
 		</div>
 		<div class="section">
 			<div class="field-label">1. Медицинская организация:</div>
-			<div class="field-val">${clinicName}, ИНН: ${clinicInn}</div>
+			<div class="field-val">${escapeHtml(clinicName)}, ИНН: ${escapeHtml(clinicInn)}</div>
 		</div>
 		<div class="section grid">
 			<div>
 				<div class="field-label">2. Налогоплательщик (плательщик):</div>
-				<div class="field-val">${cert.payerFullName}</div>
+				<div class="field-val">${escapeHtml(cert.payerFullName)}</div>
 			</div>
 			<div>
 				<div class="field-label">ИНН налогоплательщика:</div>
-				<div class="field-val">${cert.payerInn || "—"}</div>
+				<div class="field-val">${escapeHtml(cert.payerInn || "—")}</div>
 			</div>
 		</div>
 		<div class="section grid">
 			<div>
 				<div class="field-label">3. Пациент:</div>
-				<div class="field-val">${cert.patientFullName}</div>
+				<div class="field-val">${escapeHtml(cert.patientFullName)}</div>
 			</div>
 			<div>
 				<div class="field-label">Код родства с налогоплательщиком:</div>
-				<div class="field-val">${cert.patientFnsCode} (${cert.patientRelationshipRu})</div>
+				<div class="field-val">${escapeHtml(cert.patientFnsCode)} (${escapeHtml(cert.patientRelationshipRu)})</div>
 			</div>
 		</div>
 		<div class="section">
-			<div class="field-label">4. Стоимость оказанных медицинских услуг за ${cert.taxYear} год:</div>
+			<div class="field-label">4. Стоимость оказанных медицинских услуг за ${escapeHtml(cert.taxYear)} год:</div>
 			<table>
 				<thead>
 					<tr>
@@ -175,10 +178,14 @@ ${certs
 `,
 	)
 	.join("")}
-	<script>window.print();</script>
 </body>
 </html>
 	`;
+}
+
+export function printTaxCertificates(options: PrintTaxCertificatesOptions): void {
+	const html = buildTaxCertificatesHtml(options);
+	if (!html) return;
 
 	DentePrintEngine.printHtml(html, {
 		iframeId: "dente-family-tax-print-iframe",
@@ -212,7 +219,7 @@ export function buildFamilyLedgerStatementHtml(options: PrintFamilyLedgerOptions
 <html lang="ru">
 <head>
 	<meta charset="utf-8">
-	<title>Семейный гроссбух — ${familyGroupName}</title>
+	<title>Семейный гроссбух — ${escapeHtml(familyGroupName)}</title>
 	<style>
 		@page { size: A4; margin: 15mm; }
 		body { font-family: "Times New Roman", Times, serif; font-size: 13px; line-height: 1.3; color: #000; padding: 10px; }
@@ -230,15 +237,15 @@ export function buildFamilyLedgerStatementHtml(options: PrintFamilyLedgerOptions
 </head>
 <body>
 	<div class="header">
-		<h3>${clinicName}</h3>
+		<h3>${escapeHtml(clinicName)}</h3>
 		<div class="title">ВЫПИСКА ИЗ СЕМЕЙНОГО ГРОССБУХА (ДЕПОЗИТ И СПИСАНИЯ)</div>
 		<div class="meta">Дата формирования: ${new Date().toLocaleString("ru-RU")}</div>
 	</div>
 
 	<div class="summary-box">
 		<div>
-			<strong>Семейная группа:</strong> ${familyGroupName}<br>
-			<strong>Глава семьи (ответственный):</strong> ${headFullName.trim() || "—"}
+			<strong>Семейная группа:</strong> ${escapeHtml(familyGroupName)}<br>
+			<strong>Глава семьи (ответственный):</strong> ${escapeHtml(headFullName.trim() || "—")}
 		</div>
 		<div style="text-align: right;">
 			<strong>Текущий доступный баланс:</strong><br>
@@ -281,9 +288,9 @@ export function buildFamilyLedgerStatementHtml(options: PrintFamilyLedgerOptions
 						<td style="text-align: center;">${idx + 1}</td>
 						<td style="white-space: nowrap;">${new Date(entry.createdAt).toLocaleDateString("ru-RU")}</td>
 						<td>${typeRu}</td>
-						<td>${entry.payerFullName || "—"}</td>
-						<td>${entry.targetPatientFullName || "—"}</td>
-						<td>${entry.actNumber || entry.visitId || entry.notes || "—"}</td>
+						<td>${escapeHtml(entry.payerFullName || "—")}</td>
+						<td>${escapeHtml(entry.targetPatientFullName || "—")}</td>
+						<td>${escapeHtml(entry.actNumber || entry.visitId || entry.notes || "—")}</td>
 						<td class="${isPlus ? "amount-plus" : "amount-minus"}">
 							${sign} ${entry.amountRub.toLocaleString("ru-RU", { minimumFractionDigits: 2 })} ₽
 						</td>
@@ -303,8 +310,6 @@ export function buildFamilyLedgerStatementHtml(options: PrintFamilyLedgerOptions
 			Плательщик (глава семьи): __________________ / _______________ /
 		</div>
 	</div>
-
-	<script>window.print();</script>
 </body>
 </html>
 	`;

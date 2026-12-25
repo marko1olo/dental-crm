@@ -2,6 +2,7 @@
  * shiftClosingActTemplate.ts — Modern Cash Shift Closing & Inventory Act HTML Template.
  * Mandate 8b: <= 120 lines. Zero Soviet bureaucracy.
  */
+import { escapeHtml } from "@dental/shared";
 import type { ShiftClosingActData } from "./types.js";
 
 export function generateShiftClosingActHtml(act: ShiftClosingActData): string {
@@ -10,7 +11,7 @@ export function generateShiftClosingActHtml(act: ShiftClosingActData): string {
 <html lang="ru">
 <head>
 	<meta charset="UTF-8">
-	<title>Отчет о закрытии смены № ${rec.shiftNumber}</title>
+	<title>Отчет о закрытии смены № ${escapeHtml(rec.shiftNumber)}</title>
 	<style>
 		@page { size: A4 portrait; margin: 12mm; }
 		body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 10pt; color: #0f172a; line-height: 1.3; margin: 0; }
@@ -24,18 +25,18 @@ export function generateShiftClosingActHtml(act: ShiftClosingActData): string {
 </head>
 <body>
 	<div class="header">
-		<strong>${act.clinic.legalName}</strong> • ИНН: ${act.clinic.inn} • ККТ: ${act.clinic.kktRegNumber}
+		<strong>${escapeHtml(act.clinic.legalName)}</strong> • ИНН: ${escapeHtml(act.clinic.inn)} • ККТ: ${escapeHtml(act.clinic.kktRegNumber)}
 	</div>
 	<div class="title">Акт закрытия кассовой смены и инвентаризации кассы</div>
 	<div style="text-align: center; font-size: 9.5pt; margin-bottom: 10px;">
-		№ <strong>${act.actNumber}</strong> • Смена № <strong>${rec.shiftNumber}</strong> • Дата: <strong>${act.dateRu}</strong>
+		№ <strong>${escapeHtml(act.actNumber)}</strong> • Смена № <strong>${escapeHtml(rec.shiftNumber)}</strong> • Дата: <strong>${escapeHtml(act.dateRu)}</strong>
 	</div>
 
 	<table>
 		<tr><th colspan="2">1. ФИСКАЛЬНЫЕ ИТОГИ СМЕНЫ (КАССОВЫЕ ЧЕКИ)</th></tr>
 		<tr>
 			<td style="width: 60%;">Всего чеков прихода / возврата:</td>
-			<td style="font-weight: 600; text-align: right;">${rec.receiptsCount} / ${rec.returnsCount}</td>
+			<td style="font-weight: 600; text-align: right;">${escapeHtml(rec.receiptsCount)} / ${escapeHtml(rec.returnsCount)}</td>
 		</tr>
 		<tr><td>Наличные:</td><td style="text-align: right;">${rec.tenders.cashIncomeRub.toFixed(2)} ₽</td></tr>
 		<tr><td>Банковская карта:</td><td style="text-align: right;">${rec.tenders.cardIncomeRub.toFixed(2)} ₽</td></tr>
@@ -56,7 +57,7 @@ export function generateShiftClosingActHtml(act: ShiftClosingActData): string {
 				${rec.status === "balanced" ? "СВЕРЕНО (0.00 ₽)" : `${rec.status === "surplus" ? "ИЗЛИШЕК" : "НЕДОСТАЧА"} (${rec.differenceRub.toFixed(2)} ₽)`}
 			</td>
 		</tr>
-		${rec.isExplanationRequired ? `<tr><td>Причина расхождения:</td><td>${rec.discrepancyReasonLabel}${rec.cashierExplanation ? `<br><em>Объяснение: ${rec.cashierExplanation}</em>` : ""}</td></tr>` : ""}
+		${rec.isExplanationRequired ? `<tr><td>Причина расхождения:</td><td>${escapeHtml(rec.discrepancyReasonLabel)}${rec.cashierExplanation ? `<br><em>Объяснение: ${escapeHtml(rec.cashierExplanation)}</em>` : ""}</td></tr>` : ""}
 
 		<tr><th colspan="2">3. ИНКАССАЦИЯ И ПЕРЕДАЧА ВЫРУЧКИ</th></tr>
 		<tr><td>Сдано в инкассацию (сейф/банк):</td><td style="font-weight: 600; text-align: right;">${rec.encashmentAmountRub.toFixed(2)} ₽</td></tr>
@@ -64,8 +65,8 @@ export function generateShiftClosingActHtml(act: ShiftClosingActData): string {
 	</table>
 
 	<div class="sig-grid">
-		<div><strong>Кассир-операционист:</strong> ________________ (${rec.cashierFullName})</div>
-		<div><strong>Руководитель клиники:</strong> ________________ (${act.clinic.chiefExecutiveFullName})</div>
+		<div><strong>Кассир-операционист:</strong> ________________ (${escapeHtml(rec.cashierFullName)})</div>
+		<div><strong>Руководитель клиники:</strong> ________________ (${escapeHtml(act.clinic.chiefExecutiveFullName)})</div>
 	</div>
 </body>
 </html>`;

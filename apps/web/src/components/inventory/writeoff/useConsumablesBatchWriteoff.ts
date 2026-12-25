@@ -7,6 +7,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
+	escapeHtml,
 	generateUuidV7,
 	processClinicalMaterialWriteoff,
 	formatClinicalMaterialWriteoffAct,
@@ -154,6 +155,25 @@ export interface UseConsumablesBatchWriteoffOptions {
 	onDeductionComplete?: (() => void | Promise<void>) | undefined;
 	onConfirmWriteoff?: ((doc?: ShiftBatchWriteoffData) => void | Promise<void>) | undefined;
 	onClose: () => void;
+}
+
+export function buildConsumablesWriteoffActHtml(
+	data: ShiftBatchWriteoffData,
+	twoLevelWriteoff: ClinicalMaterialWriteoffResult,
+): string {
+	const actText = formatClinicalMaterialWriteoffAct(twoLevelWriteoff);
+	const rowsHtml = data.consumablesSummary.map((c, i) => `
+			<tr>
+				<td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${i + 1}</td>
+				<td style="border:1px solid #cbd5e1;padding:6px;text-align:left;">${escapeHtml(c.itemName)}${c.isOmitted ? " (ВН: не использован)" : ""}</td>
+				<td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${escapeHtml(c.unit)}</td>
+				<td style="border:1px solid #cbd5e1;padding:6px;text-align:center;font-weight:bold;">${escapeHtml(c.isOmitted ? 0 : c.qtyToDeduct)}</td>
+				<td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${escapeHtml(c.currentStock)}</td>
+				<td style="border:1px solid #cbd5e1;padding:6px;text-align:center;color:${c.isOverdraft ? "#b45309" : "#0f172a"};">${escapeHtml(c.projectedStock)}${c.isOverdraft ? " (овердрафт)" : ""}</td>
+			</tr>`).join("");
+	return `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"/><title>Акт списания материалов — ${escapeHtml(data.date)}</title>
+			<style>body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:24px;color:#0f172a}table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13px}th{background:#f8fafc;border:1px solid #cbd5e1;padding:8px}pre{background:#f8fafc;border:1px solid #e2e8f0;padding:12px;border-radius:8px;font-size:11px;white-space:pre-wrap}.footer{margin-top:32px;display:flex;justify-content:space-between;font-size:13px}</style>
+			</head><body><h2>Акт 2-уровневого списания материалов смены (${escapeHtml(data.date)})</h2><p style="font-size:13px;color:#64748b">Завершено приёмов: <strong>${escapeHtml(data.shiftStats.completedVisitsCount)}</strong></p><table><thead><tr><th>№</th><th>Материал</th><th>Ед.</th><th>Списано</th><th>Было</th><th>Остаток</th></tr></thead><tbody>${rowsHtml}</tbody></table><pre>${escapeHtml(actText)}</pre><div class="footer"><div>Отпустил со склада: _________</div><div>Принял в кабинете: _________</div></div></body></html>`;
 }
 
 export function useConsumablesBatchWriteoff({
@@ -354,19 +374,7 @@ export function useConsumablesBatchWriteoff({
 	};
 
 	const handlePrintAct = () => {
-		const actText = formatClinicalMaterialWriteoffAct(twoLevelWriteoff);
-		const rowsHtml = data.consumablesSummary.map((c, i) => `
-			<tr>
-				<td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${i + 1}</td>
-				<td style="border:1px solid #cbd5e1;padding:6px;text-align:left;">${c.itemName}${c.isOmitted ? " (ВН: не использован)" : ""}</td>
-				<td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${c.unit}</td>
-				<td style="border:1px solid #cbd5e1;padding:6px;text-align:center;font-weight:bold;">${c.isOmitted ? 0 : c.qtyToDeduct}</td>
-				<td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${c.currentStock}</td>
-				<td style="border:1px solid #cbd5e1;padding:6px;text-align:center;color:${c.isOverdraft ? "#b45309" : "#0f172a"};">${c.projectedStock}${c.isOverdraft ? " (овердрафт)" : ""}</td>
-			</tr>`).join("");
-		const html = `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"/><title>Акт списания материалов — ${data.date}</title>
-			<style>body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:24px;color:#0f172a}table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13px}th{background:#f8fafc;border:1px solid #cbd5e1;padding:8px}pre{background:#f8fafc;border:1px solid #e2e8f0;padding:12px;border-radius:8px;font-size:11px;white-space:pre-wrap}.footer{margin-top:32px;display:flex;justify-content:space-between;font-size:13px}</style>
-			</head><body><h2>Акт 2-уровневого списания материалов смены (${data.date})</h2><p style="font-size:13px;color:#64748b">Завершено приёмов: <strong>${data.shiftStats.completedVisitsCount}</strong></p><table><thead><tr><th>№</th><th>Материал</th><th>Ед.</th><th>Списано</th><th>Было</th><th>Остаток</th></tr></thead><tbody>${rowsHtml}</tbody></table><pre>${actText}</pre><div class="footer"><div>Отпустил со склада: _________</div><div>Принял в кабинете: _________</div></div></body></html>`;
+		const html = buildConsumablesWriteoffActHtml(data, twoLevelWriteoff);
 		DentePrintEngine.printHtml(html, {
 			iframeId: "dente-writeoff-act-print-iframe",
 			title: `Акт списания материалов — ${data.date}`,

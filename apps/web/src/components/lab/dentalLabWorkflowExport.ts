@@ -4,7 +4,7 @@
  * Канонический экспорт и печать наряда ЗТЛ по Мандатам 8b, 8e.
  */
 
-import { escapeCsvCell, generateQrCodeSvg as sharedGenerateQrCodeSvg } from "@dental/shared";
+import { escapeCsvCell, escapeHtml, generateQrCodeSvg as sharedGenerateQrCodeSvg } from "@dental/shared";
 import { generateBarcodeSvg as canonicalCode128BarcodeSvg } from "./labMath";
 import type { DentalLabWorkflowOrder } from "./dentalLabWorkflowModel";
 import {
@@ -143,9 +143,9 @@ export function renderImplantComponentsSection(order: DentalLabWorkflowOrder): s
 		<table style="width: 100%; border-collapse: collapse; font-size: 10px;">
 			<thead><tr style="border-bottom: 1px solid #cbd5e1; color: #475569; text-align: left;"><th style="padding: 2px 4px;">Компонент</th><th style="padding: 2px 4px; width: 90px; text-align: center;">Кол-во</th><th style="padding: 2px 4px; width: 140px;">Примечание</th></tr></thead>
 			<tbody>
-				<tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 2px 4px; font-weight: 600;">Трансферы слепочные</td><td style="padding: 2px 4px; text-align: center; font-weight: 700;">${order.implantComponents?.transfersCount ?? (order.workTypeId === "custom_abutment" ? order.selectedTeeth.length : 0)} шт.</td><td style="padding: 2px 4px; color: #64748b;">Возврат в клинику</td></tr>
-				<tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 2px 4px; font-weight: 600;">Лабораторные аналоги имплантатов</td><td style="padding: 2px 4px; text-align: center; font-weight: 700;">${order.implantComponents?.analogsCount ?? (order.workTypeId === "custom_abutment" ? order.selectedTeeth.length : 0)} шт.</td><td style="padding: 2px 4px; color: #64748b;">Возврат на модели</td></tr>
-				<tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 2px 4px; font-weight: 600;">Винты клинические / лабораторные</td><td style="padding: 2px 4px; text-align: center; font-weight: 700;">${order.implantComponents?.screwsCount ?? (order.workTypeId === "custom_abutment" ? order.selectedTeeth.length : 0)} шт.</td><td style="padding: 2px 4px; color: #64748b;">По паспорту системы</td></tr>
+				<tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 2px 4px; font-weight: 600;">Трансферы слепочные</td><td style="padding: 2px 4px; text-align: center; font-weight: 700;">${escapeHtml(order.implantComponents?.transfersCount ?? (order.workTypeId === "custom_abutment" ? order.selectedTeeth.length : 0))} шт.</td><td style="padding: 2px 4px; color: #64748b;">Возврат в клинику</td></tr>
+				<tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 2px 4px; font-weight: 600;">Лабораторные аналоги имплантатов</td><td style="padding: 2px 4px; text-align: center; font-weight: 700;">${escapeHtml(order.implantComponents?.analogsCount ?? (order.workTypeId === "custom_abutment" ? order.selectedTeeth.length : 0))} шт.</td><td style="padding: 2px 4px; color: #64748b;">Возврат на модели</td></tr>
+				<tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 2px 4px; font-weight: 600;">Винты клинические / лабораторные</td><td style="padding: 2px 4px; text-align: center; font-weight: 700;">${escapeHtml(order.implantComponents?.screwsCount ?? (order.workTypeId === "custom_abutment" ? order.selectedTeeth.length : 0))} шт.</td><td style="padding: 2px 4px; color: #64748b;">По паспорту системы</td></tr>
 			</tbody>
 		</table>
 	</div>`;
@@ -164,9 +164,9 @@ export function renderTechStagesSection(order: DentalLabWorkflowOrder, sectionNu
 					const statusText = isDone ? "ВЫПОЛНЕНО" : isCurrent ? "В РАБОТЕ" : "ОЖИДАНИЕ";
 					const statusColor = isDone ? "#059669" : isCurrent ? "var(--primary)" : "#94a3b8";
 					return `<tr style="background: ${isCurrent ? "#f0fdfa" : "transparent"}; border-bottom: 1px solid #f1f5f9;">
-						<td style="padding: 2px 4px; font-weight: 700; color: #64748b;">${sDef.stepNumber}</td>
-						<td style="padding: 2px 4px; font-weight: ${isCurrent ? "700" : "500"}; color: ${isCurrent ? "#0f766e" : "#0f172a"};">${sDef.nameRu}</td>
-						<td style="padding: 2px 4px; color: #64748b;">${sDef.departmentRu}</td>
+						<td style="padding: 2px 4px; font-weight: 700; color: #64748b;">${escapeHtml(sDef.stepNumber)}</td>
+						<td style="padding: 2px 4px; font-weight: ${isCurrent ? "700" : "500"}; color: ${isCurrent ? "#0f766e" : "#0f172a"};">${escapeHtml(sDef.nameRu)}</td>
+						<td style="padding: 2px 4px; color: #64748b;">${escapeHtml(sDef.departmentRu)}</td>
 						<td style="padding: 2px 4px; text-align: center; font-weight: 700; color: ${statusColor}; font-size: 9.5px;">${statusText}</td>
 					</tr>`;
 				}).join("")}
@@ -177,9 +177,9 @@ export function renderTechStagesSection(order: DentalLabWorkflowOrder, sectionNu
 
 export function renderSignaturesSection(order: DentalLabWorkflowOrder): string {
 	return `<div class="signatures">
-		<div class="sig-col"><div class="sig-line"></div><div class="sig-sub">Врач-ортопед (${order.doctorName})</div></div>
+		<div class="sig-col"><div class="sig-line"></div><div class="sig-sub">Врач-ортопед (${escapeHtml(order.doctorName)})</div></div>
 		<div class="sig-col"><div class="sig-line"></div><div class="sig-sub">Курьер (Принял / Передал)</div></div>
-		<div class="sig-col"><div class="sig-line"></div><div class="sig-sub">Зубной техник (${order.labName})</div></div>
+		<div class="sig-col"><div class="sig-line"></div><div class="sig-sub">Зубной техник (${escapeHtml(order.labName)})</div></div>
 	</div>`;
 }
 
@@ -193,67 +193,67 @@ export function generateDentalLabOrderA4PrintBlank(order: DentalLabWorkflowOrder
 	const odontogramSvg = generateOdontogramSvg(order.selectedTeeth);
 	const hasImplants = Boolean(order.implantComponents?.hasImplantComponents || order.workTypeId === "custom_abutment" || order.implantPlatform);
 
-	return `<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><title>Наряд-заказ ЗТЛ № ${order.orderNumber}</title><style>${A4_PRINT_BLANK_CSS}</style></head>
+	return `<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><title>Наряд-заказ ЗТЛ № ${escapeHtml(order.orderNumber)}</title><style>${A4_PRINT_BLANK_CSS}</style></head>
 <body>
 	<table class="header-table">
 		<tr>
 			<td style="vertical-align: middle;">
-				<h1 class="title">Наряд-заказ № ${order.orderNumber} ${order.isWarrantyRework ? '<span style="color: #f43f5e; font-size: 12px; background: #ffe4e6; border: 1px solid #f43f5e; border-radius: 4px; padding: 2px 8px; vertical-align: middle; margin-left: 8px;">ГАРАНТИЙНАЯ ПЕРЕДЕЛКА (0 ₽)</span>' : ''}</h1>
-				<p class="subtitle">${order.clinicName} • Зуботехническая лаборатория «${order.labName}»</p>
+				<h1 class="title">Наряд-заказ № ${escapeHtml(order.orderNumber)} ${order.isWarrantyRework ? '<span style="color: #f43f5e; font-size: 12px; background: #ffe4e6; border: 1px solid #f43f5e; border-radius: 4px; padding: 2px 8px; vertical-align: middle; margin-left: 8px;">ГАРАНТИЙНАЯ ПЕРЕДЕЛКА (0 ₽)</span>' : ''}</h1>
+				<p class="subtitle">${escapeHtml(order.clinicName)} • Зуботехническая лаборатория «${escapeHtml(order.labName)}»</p>
 			</td>
 			<td style="text-align: right; vertical-align: middle;">${barcodeSvg}</td>
 		</tr>
 	</table>
 	${order.isWarrantyRework ? `<div class="box" style="background: #fff1f2; border: 1px solid #fecdd3; margin-bottom: 6px;">
-		<div class="data-row"><span class="label" style="color: #e11d48; width: 180px;">Основание переделки:</span> <span class="value" style="color: #9f1239;">${order.reworkReason || "Гарантийная рекламация: скол облицовки / коррекция прилегания"}</span></div>
-		${order.originalOrderNumber ? `<div class="data-row"><span class="label" style="color: #e11d48; width: 180px;">Исходный наряд-заказ:</span> <span class="value">№ ${order.originalOrderNumber}</span></div>` : ""}
+		<div class="data-row"><span class="label" style="color: #e11d48; width: 180px;">Основание переделки:</span> <span class="value" style="color: #9f1239;">${escapeHtml(order.reworkReason || "Гарантийная рекламация: скол облицовки / коррекция прилегания")}</span></div>
+		${order.originalOrderNumber ? `<div class="data-row"><span class="label" style="color: #e11d48; width: 180px;">Исходный наряд-заказ:</span> <span class="value">№ ${escapeHtml(order.originalOrderNumber)}</span></div>` : ""}
 		<div class="data-row"><span class="label" style="color: #e11d48; width: 180px;">Стоимость для пациента:</span> <span class="value" style="color: #15803d; font-weight: 800;">0 ₽ (БЕЗУСЛОВНАЯ ГАРАНТИЯ КЛИНИКИ)</span></div>
 	</div>` : ""}
 	<div class="grid-2">
 		<div class="col">
-			<div class="data-row"><span class="label">Пациент (Ф.И.О.):</span> <span class="value">${order.patientName}</span></div>
-			<div class="data-row"><span class="label">№ Медкарты:</span> <span class="value">${order.patientChartNumber || "—"}</span></div>
-			<div class="data-row"><span class="label">Врач-ортопед:</span> <span class="value">${order.doctorName}</span></div>
-			<div class="data-row"><span class="label">Телефон врача:</span> <span class="value">${order.doctorPhone || "—"}</span></div>
+			<div class="data-row"><span class="label">Пациент (Ф.И.О.):</span> <span class="value">${escapeHtml(order.patientName)}</span></div>
+			<div class="data-row"><span class="label">№ Медкарты:</span> <span class="value">${escapeHtml(order.patientChartNumber || "—")}</span></div>
+			<div class="data-row"><span class="label">Врач-ортопед:</span> <span class="value">${escapeHtml(order.doctorName)}</span></div>
+			<div class="data-row"><span class="label">Телефон врача:</span> <span class="value">${escapeHtml(order.doctorPhone || "—")}</span></div>
 		</div>
 		<div class="col">
-			<div class="data-row"><span class="label">Дата наряда:</span> <span class="value">${formatRussianDate(order.orderDateIso)}</span></div>
-			<div class="data-row"><span class="label">Срок сдачи ЗТЛ:</span> <span class="value" style="color: var(--primary);">${formatRussianDate(order.expectedLabDateIso)}</span></div>
-			<div class="data-row"><span class="label">Дата примерки:</span> <span class="value">${order.fittingDate ? formatRussianDate(order.fittingDate) : (order.scheduledVisitDateIso ? formatRussianDate(order.scheduledVisitDateIso) : "По согласованию")}</span></div>
-			<div class="data-row"><span class="label">Текущий статус:</span> <span class="value">${stage.nameRu}</span></div>
+			<div class="data-row"><span class="label">Дата наряда:</span> <span class="value">${escapeHtml(formatRussianDate(order.orderDateIso))}</span></div>
+			<div class="data-row"><span class="label">Срок сдачи ЗТЛ:</span> <span class="value" style="color: var(--primary);">${escapeHtml(formatRussianDate(order.expectedLabDateIso))}</span></div>
+			<div class="data-row"><span class="label">Дата примерки:</span> <span class="value">${escapeHtml(order.fittingDate ? formatRussianDate(order.fittingDate) : (order.scheduledVisitDateIso ? formatRussianDate(order.scheduledVisitDateIso) : "По согласованию"))}</span></div>
+			<div class="data-row"><span class="label">Текущий статус:</span> <span class="value">${escapeHtml(stage.nameRu)}</span></div>
 		</div>
 	</div>
 	<div class="status-strip">
 		<div class="status-cell ${order.currentStage === "draft" ? "active" : ""}">1. Черновик</div>
 		<div class="status-cell ${order.currentStage === "sent_to_lab" ? "active" : ""}">2. Отправлено в ЗТЛ</div>
-		<div class="status-cell ${order.currentStage === "fitting_scheduled" ? "active" : ""}">3. Примерка (${order.fittingDate ? formatRussianDate(order.fittingDate) : "Дата"})</div>
+		<div class="status-cell ${order.currentStage === "fitting_scheduled" ? "active" : ""}">3. Примерка (${escapeHtml(order.fittingDate ? formatRussianDate(order.fittingDate) : "Дата")})</div>
 		<div class="status-cell ${order.currentStage === "installed_completed" ? "active" : ""}">4. Сдано пациенту</div>
 		<div class="status-cell ${order.currentStage === "warranty_rework" ? "active" : ""}" style="${order.currentStage === "warranty_rework" ? "background: #f43f5e; color: #ffffff;" : ""}">5. Гарантия (0 ₽)</div>
 	</div>
 	<div class="section-title">1. Зубная формула и локализация протезирования (FDI)</div>
-	<div class="teeth-block">${odontogramSvg}<p style="margin: 3px 0 0 0; font-size: 11px; font-weight: 700;">Выбранные зубы: ${teethFormatted} (всего единиц: ${order.financials.unitsCount})</p></div>
+	<div class="teeth-block">${odontogramSvg}<p style="margin: 3px 0 0 0; font-size: 11px; font-weight: 700;">Выбранные зубы: ${escapeHtml(teethFormatted)} (всего единиц: ${escapeHtml(order.financials.unitsCount)})</p></div>
 	<div class="section-title">2. Спецификация ортопедической конструкции</div>
 	<div class="box">
-		<div class="data-row"><span class="label">Вид конструкции:</span> <span class="value">${preset.nameRu}</span></div>
-		<div class="data-row"><span class="label">Материал:</span> <span class="value">${order.materialName}</span></div>
-		<div class="data-row"><span class="label">Оттенок (VITA):</span> <span class="value" style="color: var(--primary); font-size: 12.5px;">${order.shadeCode} (${order.shadeSystem.toUpperCase()})</span>${order.stumpShadeCode ? `<span style="margin-left: 14px;"><span class="label" style="width: auto;">Культя (ND):</span> <span class="value">${order.stumpShadeCode}</span></span>` : ""}</div>
-		<div class="data-row"><span class="label">Прозрачность:</span> <span class="value">${order.translucency}</span><span style="margin-left: 14px;"><span class="label" style="width: auto;">Текстура:</span> <span class="value">${order.surfaceTexture}</span></span></div>
+		<div class="data-row"><span class="label">Вид конструкции:</span> <span class="value">${escapeHtml(preset.nameRu)}</span></div>
+		<div class="data-row"><span class="label">Материал:</span> <span class="value">${escapeHtml(order.materialName)}</span></div>
+		<div class="data-row"><span class="label">Оттенок (VITA):</span> <span class="value" style="color: var(--primary); font-size: 12.5px;">${escapeHtml(order.shadeCode)} (${escapeHtml(order.shadeSystem.toUpperCase())})</span>${order.stumpShadeCode ? `<span style="margin-left: 14px;"><span class="label" style="width: auto;">Культя (ND):</span> <span class="value">${escapeHtml(order.stumpShadeCode)}</span></span>` : ""}</div>
+		<div class="data-row"><span class="label">Прозрачность:</span> <span class="value">${escapeHtml(order.translucency)}</span><span style="margin-left: 14px;"><span class="label" style="width: auto;">Текстура:</span> <span class="value">${escapeHtml(order.surfaceTexture)}</span></span></div>
 		${order.implantPlatform ? `<div class="data-row"><span class="label">Платформа имплантата:</span> <span class="value">${order.implantPlatform === "conical" ? "Конус Морзе" : "Шестигранник"}</span></div>` : ""}
-		${order.abutmentType ? `<div class="data-row"><span class="label">Тип абатмента:</span> <span class="value">${ABUTMENT_TYPE_OPTIONS.find((a) => a.id === order.abutmentType)?.nameRu || order.abutmentType}</span></div>` : ""}
+		${order.abutmentType ? `<div class="data-row"><span class="label">Тип абатмента:</span> <span class="value">${escapeHtml(ABUTMENT_TYPE_OPTIONS.find((a) => a.id === order.abutmentType)?.nameRu || order.abutmentType)}</span></div>` : ""}
 		${order.fixationType ? `<div class="data-row"><span class="label">Тип фиксации:</span> <span class="value">${order.fixationType === "screw_retained" ? "Винтовая фиксация" : "Цементная фиксация"}</span></div>` : ""}
-		${order.occlusalScheme ? `<div class="data-row"><span class="label">Окклюзия:</span> <span class="value">${order.occlusalScheme}</span></div>` : ""}
-		${order.contactTightness ? `<div class="data-row"><span class="label">Контакты:</span> <span class="value">${order.contactTightness}</span></div>` : ""}
+		${order.occlusalScheme ? `<div class="data-row"><span class="label">Окклюзия:</span> <span class="value">${escapeHtml(order.occlusalScheme)}</span></div>` : ""}
+		${order.contactTightness ? `<div class="data-row"><span class="label">Контакты:</span> <span class="value">${escapeHtml(order.contactTightness)}</span></div>` : ""}
 	</div>
 	${renderImplantComponentsSection(order)}
 	${renderTechStagesSection(order, hasImplants ? 4 : 3)}
 	<div class="section-title">${hasImplants ? "5" : "4"}. Клинические указания врачу и лаборатории</div>
-	<div class="box" style="min-height: 32px;">${order.clinicalNotes ? `<p style="margin: 0; font-size: 11.5px;">${order.clinicalNotes}</p>` : '<p style="margin: 0; color: #94a3b8; font-style: italic; font-size: 11.5px;">Изготовление строго по анатомическим нормам и силиконовому ключу.</p>'}</div>
+	<div class="box" style="min-height: 32px;">${order.clinicalNotes ? `<p style="margin: 0; font-size: 11.5px;">${escapeHtml(order.clinicalNotes)}</p>` : '<p style="margin: 0; color: #94a3b8; font-style: italic; font-size: 11.5px;">Изготовление строго по анатомическим нормам и силиконовому ключу.</p>'}</div>
 	<div class="section-title">${hasImplants ? "6" : "5"}. Взаиморасчеты и финансовый контроль</div>
 	<div class="grid-2">
 		<div class="col">
-			<div class="data-row"><span class="label">Стоимость для пациента:</span> <span class="value" ${order.isWarrantyRework ? 'style="color: #15803d; font-weight: 800;"' : ''}>${order.financials.patientPriceTotalRub.toLocaleString("ru-RU")} ₽ ${order.isWarrantyRework ? '(0 ₽ гарантия)' : ''}</span></div>
-			<div class="data-row"><span class="label">Себестоимость ЗТЛ:</span> <span class="value">${order.financials.labCostTotalRub.toLocaleString("ru-RU")} ₽</span></div>
-			<div class="data-row"><span class="label">Маржа клиники:</span> <span class="value" style="color: var(--primary);">${order.financials.clinicGrossMarginRub.toLocaleString("ru-RU")} ₽ (${order.financials.grossMarginPercent}%)</span></div>
+			<div class="data-row"><span class="label">Стоимость для пациента:</span> <span class="value" ${order.isWarrantyRework ? 'style="color: #15803d; font-weight: 800;"' : ''}>${escapeHtml(order.financials.patientPriceTotalRub.toLocaleString("ru-RU"))} ₽ ${order.isWarrantyRework ? '(0 ₽ гарантия)' : ''}</span></div>
+			<div class="data-row"><span class="label">Себестоимость ЗТЛ:</span> <span class="value">${escapeHtml(order.financials.labCostTotalRub.toLocaleString("ru-RU"))} ₽</span></div>
+			<div class="data-row"><span class="label">Маржа клиники:</span> <span class="value" style="color: var(--primary);">${escapeHtml(order.financials.clinicGrossMarginRub.toLocaleString("ru-RU"))} ₽ (${escapeHtml(order.financials.grossMarginPercent)}%)</span></div>
 		</div>
 		<div class="col" style="text-align: right;">${qrSvg}</div>
 	</div>

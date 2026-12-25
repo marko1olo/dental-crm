@@ -443,7 +443,7 @@ export const InvoicesTab: React.FC<InvoicesTabProps> = ({
 											</DenteButton>
 
 											<a
-												href={inv.fiscalReceiptUrl || generateFnsReceiptCheckUrl(inv)}
+												href={generateFnsReceiptCheckUrl(inv)}
 												target="_blank"
 												rel="noreferrer"
 												className="pc-btn-secondary pc-fns-link-btn"

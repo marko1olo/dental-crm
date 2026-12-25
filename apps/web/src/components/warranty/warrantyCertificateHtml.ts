@@ -4,6 +4,7 @@
  * Mandate 8b: strict file length budget <= 120 lines.
  */
 
+import { escapeHtml, sanitizeSignatureSvg } from "@dental/shared";
 import { formatRussianDate } from "./warrantyDateUtils.js";
 import type { WarrantyCertificateData } from "./warrantyRemediationTypes.js";
 import { WARRANTY_CERTIFICATE_BASE_CSS } from "./warrantyCertificateBaseStyles.js";
@@ -33,11 +34,13 @@ export function generateWarrantyCertificateHtml(data: WarrantyCertificateData): 
 	const checkupsGrid = renderCertificateCheckups(calculation.checkupSchedule || []);
 	const remediationsBlock = renderCertificateRemediations(data.remediations);
 
+	const safeQrCodeSvg = qrCodeSvg ? sanitizeSignatureSvg(qrCodeSvg) : "";
+
 	return `<!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <title>Гарантийный паспорт — ${certificateId}</title>
+  <title>Гарантийный паспорт — ${escapeHtml(certificateId)}</title>
   <style>
 ${WARRANTY_CERTIFICATE_BASE_CSS}
 ${WARRANTY_CERTIFICATE_TABLE_CSS}
@@ -50,14 +53,14 @@ ${WARRANTY_CERTIFICATE_TABLE_CSS}
       <div class="clinic-logo-block">
         <div class="clinic-emblem">D</div>
         <div class="clinic-info">
-          <h1>${clinicName}</h1>
-          <div class="legal">${clinicLegalName} • Лицензия № ${clinicLicenseNumber}</div>
-          <div class="legal">${clinicAddress} • Тел: ${clinicPhone}</div>
+          <h1>${escapeHtml(clinicName)}</h1>
+          <div class="legal">${escapeHtml(clinicLegalName)} • Лицензия № ${escapeHtml(clinicLicenseNumber)}</div>
+          <div class="legal">${escapeHtml(clinicAddress)} • Тел: ${escapeHtml(clinicPhone)}</div>
         </div>
       </div>
       <div class="cert-title-badge">
-        <div class="cert-number">${certificateId}</div>
-        <div class="cert-issue-date">Выдан: ${formatRussianDate(issueDate)}</div>
+        <div class="cert-number">${escapeHtml(certificateId)}</div>
+        <div class="cert-issue-date">Выдан: ${escapeHtml(formatRussianDate(issueDate))}</div>
       </div>
     </div>
     <div class="cert-main-title">
@@ -65,9 +68,9 @@ ${WARRANTY_CERTIFICATE_TABLE_CSS}
       <p>Официальные гарантийные обязательства в соответствии с Законом РФ «О защите прав потребителей» и Положением СтАР</p>
     </div>
     <div class="patient-card-strip">
-      <div><div class="label">Пациент:</div><div class="val">${patientFullName}</div></div>
-      <div><div class="label">Медицинская карта:</div><div class="val">${patient?.cardNumber || "ЭМК"}</div></div>
-      <div><div class="label">Лечащий врач:</div><div class="val">${doctorFullName}</div></div>
+      <div><div class="label">Пациент:</div><div class="val">${escapeHtml(patientFullName)}</div></div>
+      <div><div class="label">Медицинская карта:</div><div class="val">${escapeHtml(patient?.cardNumber || "ЭМК")}</div></div>
+      <div><div class="label">Лечащий врач:</div><div class="val">${escapeHtml(doctorFullName)}</div></div>
     </div>
     <table class="items-table">
       <thead><tr>
@@ -88,19 +91,19 @@ ${WARRANTY_CERTIFICATE_TABLE_CSS}
     <div class="signatures-block">
       <div class="sign-col">
         <div class="sign-title">Лечащий врач-стоматолог:</div><div class="sign-line"></div>
-        <div class="sign-name">${doctorFullName}</div>
+        <div class="sign-name">${escapeHtml(doctorFullName)}</div>
       </div>
       <div class="sign-col">
         <div class="sign-title">Пациент с условиями ознакомлен:</div><div class="sign-line"></div>
-        <div class="sign-name">${patientFullName}</div>
+        <div class="sign-name">${escapeHtml(patientFullName)}</div>
       </div>
       <div class="qr-col">
-        ${qrCodeSvg || ""}
+        ${safeQrCodeSvg}
         <div class="qr-note">Электронная верификация паспорта</div>
       </div>
     </div>
     <div class="hash-footer">
-      Контрольный криптографический хеш подлинности бланка (SHA-256): ${integrityHash || "—"}
+      Контрольный криптографический хеш подлинности бланка (SHA-256): ${escapeHtml(integrityHash || "—")}
     </div>
   </div>
 </body>

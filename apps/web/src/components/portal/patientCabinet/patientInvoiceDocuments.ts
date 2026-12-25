@@ -10,6 +10,7 @@
  * - 54-ФЗ / ФФД 1.2: Кассовые чеки с QR-кодом для проверки в мобильном приложении ФНС РФ.
  */
 
+import { escapeHtml } from "@dental/shared";
 import type {
 	PatientInvoiceItem,
 	PatientPersonalCabinetData,
@@ -28,8 +29,9 @@ import { resolveClinicDocumentMeta } from "./documents/clinicRequisitesHelper.js
  * Генерирует официальную ссылку на проверку фискального чека в ФНС России
  */
 export function generateFnsReceiptCheckUrl(invoice: PatientInvoiceItem): string {
-	if (invoice.fiscalReceiptUrl) {
-		return invoice.fiscalReceiptUrl;
+	const candidate = invoice.fiscalReceiptUrl?.trim();
+	if (candidate && /^https?:\/\//i.test(candidate)) {
+		return candidate;
 	}
 	const receiptId = (invoice.fiscalReceiptNumber || invoice.id).replace(/\D/g, "");
 	return `https://check.nalog.ru/rec/${receiptId || "check"}`;
@@ -91,14 +93,14 @@ export function generatePaymentInvoiceHtml(
       <tr>
         <td style="padding: 7px 8px; border: 1px solid #cbd5e1; text-align: center; font-weight: 600;">${idx + 1}</td>
         <td style="padding: 7px 8px; border: 1px solid #cbd5e1;">
-          <div style="font-weight: 700; color: #0f172a;">${item.titleRu}</div>
+          <div style="font-weight: 700; color: #0f172a;">${escapeHtml(item.titleRu)}</div>
           <div style="font-size: 11px; color: #64748b;">
-            Код услуги: ${item.code}${item.toothFdi ? ` &bull; Область / Зуб №${item.toothFdi}` : ""}
+            Код услуги: ${escapeHtml(item.code)}${item.toothFdi ? ` &bull; Область / Зуб №${escapeHtml(item.toothFdi)}` : ""}
           </div>
         </td>
-        <td style="padding: 7px 8px; border: 1px solid #cbd5e1; text-align: center;">${item.quantity}</td>
-        <td style="padding: 7px 8px; border: 1px solid #cbd5e1; text-align: right; white-space: nowrap;">${formatRubles(item.priceRub)}</td>
-        <td style="padding: 7px 8px; border: 1px solid #cbd5e1; text-align: right; font-weight: 700; white-space: nowrap;">${formatRubles(item.totalRub)}</td>
+        <td style="padding: 7px 8px; border: 1px solid #cbd5e1; text-align: center;">${escapeHtml(item.quantity)}</td>
+        <td style="padding: 7px 8px; border: 1px solid #cbd5e1; text-align: right; white-space: nowrap;">${escapeHtml(formatRubles(item.priceRub))}</td>
+        <td style="padding: 7px 8px; border: 1px solid #cbd5e1; text-align: right; font-weight: 700; white-space: nowrap;">${escapeHtml(formatRubles(item.totalRub))}</td>
       </tr>`,
 		)
 		.join("");
@@ -107,7 +109,7 @@ export function generatePaymentInvoiceHtml(
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <title>Счет на оплату № ${invoice.invoiceNumber} — ${data.fullName}</title>
+  <title>Счет на оплату № ${escapeHtml(invoice.invoiceNumber)} — ${escapeHtml(data.fullName)}</title>
   <style>
     @page { size: A4 portrait; margin: 12mm 15mm; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 12px; color: #0f172a; margin: 0; padding: 20px; line-height: 1.45; }
@@ -150,42 +152,42 @@ export function generatePaymentInvoiceHtml(
       <tr>
         <td colspan="2" rowspan="2" style="width: 55%;">
           <div>Банк получателя:</div>
-          <div style="font-weight: 700; margin-top: 3px;">${bankName || "—"}</div>
+          <div style="font-weight: 700; margin-top: 3px;">${escapeHtml(bankName || "—")}</div>
         </td>
         <td style="width: 15%;">БИК</td>
-        <td style="width: 30%; font-weight: 700;">${bankBic || "—"}</td>
+        <td style="width: 30%; font-weight: 700;">${escapeHtml(bankBic || "—")}</td>
       </tr>
       <tr>
         <td>Сч. №</td>
-        <td style="font-weight: 700;">${bankCorrAccount || "—"}</td>
+        <td style="font-weight: 700;">${escapeHtml(bankCorrAccount || "—")}</td>
       </tr>
       <tr>
-        <td>${clinicInn ? `ИНН ${clinicInn}` : "ИНН —"}</td>
-        <td>${clinicKpp ? `КПП ${clinicKpp}` : "КПП —"}</td>
+        <td>${clinicInn ? `ИНН ${escapeHtml(clinicInn)}` : "ИНН —"}</td>
+        <td>${clinicKpp ? `КПП ${escapeHtml(clinicKpp)}` : "КПП —"}</td>
         <td rowspan="2">Сч. №</td>
-        <td rowspan="2" style="font-weight: 700; vertical-align: middle;">${clinicCheckingAccount || "—"}</td>
+        <td rowspan="2" style="font-weight: 700; vertical-align: middle;">${escapeHtml(clinicCheckingAccount || "—")}</td>
       </tr>
       <tr>
         <td colspan="2">
           <div>Получатель:</div>
-          <div style="font-weight: 700; margin-top: 2px;">${clinicName}</div>
+          <div style="font-weight: 700; margin-top: 2px;">${escapeHtml(clinicName)}</div>
         </td>
       </tr>
     </table>` : ""}
 
     <div class="header-doc-line">
-      <h1>СЧЕТ НА ОПЛАТУ № ${invoice.invoiceNumber} от ${issueDateRu}</h1>
+      <h1>СЧЕТ НА ОПЛАТУ № ${escapeHtml(invoice.invoiceNumber)} от ${escapeHtml(issueDateRu)}</h1>
     </div>
 
     <div class="parties-grid">
       <div class="parties-label">Исполнитель:</div>
-      <div class="parties-value">${executorDetails}</div>
+      <div class="parties-value">${escapeHtml(executorDetails)}</div>
 
       <div class="parties-label">Заказчик:</div>
-      <div class="parties-value">${data.fullName}${data.cardNumber ? `, Медицинская карта № ${data.cardNumber}` : ""}${data.phone ? `, тел: ${data.phone}` : ""}</div>
+      <div class="parties-value">${escapeHtml(data.fullName)}${data.cardNumber ? `, Медицинская карта № ${escapeHtml(data.cardNumber)}` : ""}${data.phone ? `, тел: ${escapeHtml(data.phone)}` : ""}</div>
       
       <div class="parties-label">Основание:</div>
-      <div class="parties-value">Договор на оказание платных медицинских услуг &bull; ${invoice.titleRu}</div>
+      <div class="parties-value">Договор на оказание платных медицинских услуг &bull; ${escapeHtml(invoice.titleRu)}</div>
     </div>
 
     <table class="items-table">
@@ -244,13 +246,13 @@ export function generatePaymentInvoiceHtml(
 
     <div class="signatures-row">
       <div class="sig-block">
-        <div><strong>Руководитель клиники:</strong> ${meta.directorName}</div>
+        <div><strong>Руководитель клиники:</strong> ${escapeHtml(meta.directorName)}</div>
         <div class="sig-line"></div>
         <div class="sig-hint">(Подпись / М.П. Клиники)</div>
       </div>
 
       <div class="sig-block">
-        <div><strong>Лечащий врач / Кассир:</strong> ${data.curatingDoctor}</div>
+        <div><strong>Лечащий врач / Кассир:</strong> ${escapeHtml(data.curatingDoctor)}</div>
         <div class="sig-line"></div>
         <div class="sig-hint">(Подпись)</div>
       </div>

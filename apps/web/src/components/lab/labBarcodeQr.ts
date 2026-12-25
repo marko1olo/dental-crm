@@ -3,7 +3,7 @@
  * for Dental Lab Orders & Statutory Form ZTL-1.
  */
 
-import { generateQrCodeSvg as sharedGenerateQrCodeSvg, type QrSvgOptions } from "@dental/shared";
+import { escapeHtml, generateQrCodeSvg as sharedGenerateQrCodeSvg, type QrSvgOptions } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 
 // Canonical Code 128 (ISO/IEC 15417) Patterns for Symbol Indexes 0 to 106
@@ -84,12 +84,7 @@ export function generateBarcodeSvg(data: string, width = 240, height = 50): stri
 			x += width;
 		}
 	}
-	const safeLabel = rawText
-		.replace(/&/g, "&amp;")
-		.replace(/</g, "&lt;")
-		.replace(/>/g, "&gt;")
-		.replace(/"/g, "&quot;")
-		.replace(/'/g, "&#39;");
+	const safeLabel = escapeHtml(rawText);
 	const totalWidth = Math.max(x + 10, 160);
 	return `<svg viewBox="0 0 ${totalWidth} 50" width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg" class="w-full h-12" style="max-width: 100%; height: auto;"><rect width="100%" height="100%" fill="#ffffff"/>${bars}<text x="${totalWidth / 2}" y="47" font-size="7.5" font-weight="700" font-family="monospace" text-anchor="middle" fill="#0f172a">${safeLabel}</text></svg>`;
 }
