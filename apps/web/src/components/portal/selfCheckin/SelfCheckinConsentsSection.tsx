@@ -10,6 +10,7 @@
  */
 
 import React, { memo } from "react";
+import { sanitizeSignatureSvg } from "@dental/shared";
 import { ArrowRight, Check, CheckCircle2, FileSignature, ShieldCheck } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton";
 import { DenteSegmented } from "../../ui/DenteSegmented";
@@ -165,7 +166,7 @@ export const SelfCheckinConsentsSection: React.FC<SelfCheckinConsentsSectionProp
 							<div
 								className="selfcheckin-signed-preview"
 								dangerouslySetInnerHTML={{
-									__html: currentConsent.signatureSvg,
+									__html: sanitizeSignatureSvg(currentConsent.signatureSvg),
 								}}
 							/>
 						)}

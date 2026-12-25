@@ -6,6 +6,8 @@
  * ============================================================================
  */
 
+import { escapeHtml } from "../utils/strings.js";
+
 export interface Code128SvgOptions {
 	readonly height?: number | undefined;
 	readonly width?: number | undefined;
@@ -34,16 +36,34 @@ const CODE128_B_PATTERNS: readonly string[] = [
 	"114131", "311141", "411131", "211412", "211214", "211232", "2331112", // 100-106 (104=StartB, 106=Stop)
 ];
 
+function sanitizeBarcodeColor(value: string | undefined, fallback = "#000000"): string {
+	if (typeof value !== "string") return fallback;
+	const trimmed = value.trim();
+	if (/^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(trimmed)) return trimmed;
+	if (/^[a-zA-Z]{1,32}$/.test(trimmed)) return trimmed;
+	if (/^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)$/.test(trimmed)) return trimmed;
+	return fallback;
+}
+
 /**
  * Generates pure vector SVG for Code 128 (Subset B) barcode.
  */
 export function generateCode128Svg(value: string, options: Code128SvgOptions = {}): string {
-	const height = options.height ?? 38;
+	const height =
+		typeof options.height === "number" && Number.isFinite(options.height)
+			? Math.max(12, Math.min(400, options.height))
+			: 38;
 	const showText = options.showText ?? true;
-	const barColor = options.barColor ?? "#000000";
-	const quietModules = options.quietZoneModules ?? 10;
+	const barColor = sanitizeBarcodeColor(options.barColor, "#000000");
+	const quietModules =
+		typeof options.quietZoneModules === "number" && Number.isFinite(options.quietZoneModules)
+			? Math.max(0, Math.min(40, Math.round(options.quietZoneModules)))
+			: 10;
 	const customText = options.customText ?? value;
-	const fontSize = options.fontSize ?? 9.5;
+	const fontSize =
+		typeof options.fontSize === "number" && Number.isFinite(options.fontSize)
+			? Math.max(4, Math.min(48, options.fontSize))
+			: 9.5;
 
 	const startCode = 104; // Start B
 	const values: number[] = [startCode];
@@ -105,10 +125,13 @@ export function generateCode128Svg(value: string, options: Code128SvgOptions = {
 	}
 
 	const textSvg = showText
-		? `<text x="${(totalWidth / 2).toFixed(1)}" y="${(height).toFixed(1)}" font-family="'Courier New', Courier, monospace" font-size="${fontSize}" font-weight="700" letter-spacing="1.5px" text-anchor="middle" fill="${barColor}">${customText}</text>`
+		? `<text x="${(totalWidth / 2).toFixed(1)}" y="${(height).toFixed(1)}" font-family="'Courier New', Courier, monospace" font-size="${fontSize}" font-weight="700" letter-spacing="1.5px" text-anchor="middle" fill="${barColor}">${escapeHtml(customText)}</text>`
 		: "";
 
-	const svgWidth = options.width || Math.round(totalWidth);
+	const svgWidth =
+		typeof options.width === "number" && Number.isFinite(options.width) && options.width > 0
+			? Math.min(4096, Math.round(options.width))
+			: Math.round(totalWidth);
 
 	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalWidth.toFixed(1)} ${height}" width="${svgWidth}" height="${height}" style="display:block;">${rects}${textSvg}</svg>`;
 }

@@ -1,7 +1,35 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { escapeHtml } from "@dental/shared";
+import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { CheckCircle2, FileSignature, RotateCcw } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton";
 import { triggerHaptic } from "../../../native/mobileBridge";
+import { useAppStore } from "../../../store/appStore";
+
+const STRICT_PNG_DATA_URL_RE = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/i;
+const MAX_SIGNATURE_PNG_DATA_URL_CHARS = 512 * 1024; // 512 KB cap for 4 GB RAM safety
+
+export function buildSelfCheckinTouchSignatureSvg(params: {
+	readonly signaturePng: string;
+	readonly signerPhone?: string | undefined;
+	readonly now?: Date | undefined;
+	readonly clinicTimezone?: string | null | undefined;
+}): string {
+	const trimmedPng = String(params.signaturePng ?? "").trim();
+	const safePngHref =
+		trimmedPng.length <= MAX_SIGNATURE_PNG_DATA_URL_CHARS && STRICT_PNG_DATA_URL_RE.test(trimmedPng)
+			? escapeHtml(trimmedPng)
+			: "";
+	const imageEl = safePngHref
+		? `<image href="${safePngHref}" x="12" y="10" width="140" height="70" preserveAspectRatio="xMidYMid meet"/>`
+		: "";
+	const clinicTz = resolveClinicTimeZone(params.clinicTimezone);
+	const nowStr = escapeHtml(formatInClinicTz(params.now ?? new Date(), clinicTz, "DD.MM.YYYY HH:mm"));
+	const phoneFormatted = escapeHtml(
+		params.signerPhone ? `***-**-${params.signerPhone.slice(-4)}` : "Терминал / Смартфон",
+	);
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 90" width="340" height="90"><rect width="100%" height="100%" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="4,4" rx="8"/>${imageEl}<text x="165" y="32" font-family="sans-serif" font-size="11" font-weight="bold" fill="#15803d">ЛИЧНАЯ ПОДПИСЬ ПАЦИЕНТА</text><text x="165" y="50" font-family="sans-serif" font-size="10" fill="#166534">Сенсорный экран • ${phoneFormatted}</text><text x="165" y="68" font-family="sans-serif" font-size="9" fill="#64748b">${nowStr}</text></svg>`;
+}
 
 export interface SelfCheckinSignatureCanvasProps {
 	readonly consentTitle: string;
@@ -170,10 +198,14 @@ export const SelfCheckinSignatureCanvas: React.FC<SelfCheckinSignatureCanvasProp
 
 		triggerHaptic("success");
 		const signaturePng = canvasRef.current.toDataURL("image/png");
-		const nowStr = new Date().toLocaleString("ru-RU");
-		const phoneFormatted = signerPhone ? `***-**-${signerPhone.slice(-4)}` : "Терминал / Смартфон";
-
-		const signatureSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 90" width="340" height="90"><rect width="100%" height="100%" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="4,4" rx="8"/><image href="${signaturePng}" x="12" y="10" width="140" height="70" preserveAspectRatio="xMidYMid meet"/><text x="165" y="32" font-family="sans-serif" font-size="11" font-weight="bold" fill="#15803d">ЛИЧНАЯ ПОДПИСЬ ПАЦИЕНТА</text><text x="165" y="50" font-family="sans-serif" font-size="10" fill="#166534">Сенсорный экран • ${phoneFormatted}</text><text x="165" y="68" font-family="sans-serif" font-size="9" fill="#64748b">${nowStr}</text></svg>`;
+		const storeTz = useAppStore.getState();
+		const clinicTz =
+			storeTz.clinicProfileDraft?.timezone ?? storeTz.dashboard?.clinicSettings?.profile?.timezone;
+		const signatureSvg = buildSelfCheckinTouchSignatureSvg({
+			signaturePng,
+			signerPhone,
+			clinicTimezone: clinicTz,
+		});
 
 		onConfirmSignature(signatureSvg);
 	};

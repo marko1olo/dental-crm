@@ -6,6 +6,7 @@
  */
 
 import React from "react";
+import { sanitizeSignatureSvg } from "@dental/shared";
 
 interface SbpQrUnderplateProps {
 	readonly svg: string;
@@ -20,7 +21,7 @@ export const SbpQrUnderplate: React.FC<SbpQrUnderplateProps> = ({ svg }) => {
 		>
 			<div
 				className="w-[160px] h-[160px] flex items-center justify-center overflow-hidden"
-				dangerouslySetInnerHTML={{ __html: svg }}
+				dangerouslySetInnerHTML={{ __html: sanitizeSignatureSvg(svg) }}
 				data-testid="sbp-qr-svg-canvas"
 			/>
 		</div>

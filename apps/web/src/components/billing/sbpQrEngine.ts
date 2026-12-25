@@ -15,7 +15,7 @@
  */
 
 import { z } from "zod";
-import { generateQrCodeSvg, generateUuidV7, rublesToKopecks } from "@dental/shared";
+import { generateQrCodeSvg, generateUuidV7, rublesToKopecks, sanitizeSignatureSvg } from "@dental/shared";
 import { unwrapApiEnvelope } from "../../lib/apiResponseHandler.js";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
@@ -124,9 +124,11 @@ export async function fetchSbpDynamicQr(config: SbpDynamicQrConfig): Promise<Sbp
 			};
 		}
 
-		// Сервер присылает готовый SVG. Если он не собрался — честно отрисовываем
+		// Сервер присылает готовый SVG — обязательно санитизируем перед вставкой в DOM.
+		// Если он не собрался или отклонён санитайзером — честно отрисовываем
 		// возвращённую сервером ссылку локальным рендером (только визуализация payload).
-		const rawSvg = data.qrSvg || generateQrCodeSvg(data.payloadUrl, { size: 160, margin: 2 });
+		const sanitizedServerSvg = data.qrSvg ? sanitizeSignatureSvg(data.qrSvg) : "";
+		const rawSvg = sanitizedServerSvg || generateQrCodeSvg(data.payloadUrl, { size: 160, margin: 2 });
 		const svg = injectSbpCenterLogo(rawSvg, 160);
 
 		return {

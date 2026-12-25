@@ -1,4 +1,5 @@
 import React from "react";
+import { sanitizeSignatureSvg } from "@dental/shared";
 import { CheckCircle2, Info, QrCode, RefreshCw, X } from "lucide-react";
 import {
 	formatRubles,
@@ -82,7 +83,7 @@ export const SbpPaymentSheet: React.FC<SbpPaymentSheetProps> = ({
 				{/* Dynamic QR Code */}
 				<div
 					className="pc-qr-container"
-					dangerouslySetInnerHTML={{ __html: sbpPayload.qrSvg }}
+					dangerouslySetInnerHTML={{ __html: sanitizeSignatureSvg(sbpPayload.qrSvg) }}
 					data-testid="sbp-qr-svg-wrapper"
 				/>
 

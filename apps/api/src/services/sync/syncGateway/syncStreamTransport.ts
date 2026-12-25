@@ -38,6 +38,10 @@ const streamKeysetPointSchema = z.object({
 	id: z.string(),
 });
 
+const streamIdKeysetPointSchema = z.object({
+	id: z.string(),
+});
+
 const compositeSyncPullCursorSchema = z.object({
 	sinceIso: z.string(),
 	vectors: streamKeysetPointSchema.optional(),
@@ -49,6 +53,14 @@ const compositeSyncPullCursorSchema = z.object({
 	toothStates: streamKeysetPointSchema.optional(),
 	invoices: streamKeysetPointSchema.optional(),
 	tombstones: streamKeysetPointSchema.optional(),
+	treatmentPlans: streamKeysetPointSchema.optional(),
+	treatmentItems: streamIdKeysetPointSchema.optional(),
+	clinicalTasks: streamKeysetPointSchema.optional(),
+	serviceCatalogItems: streamIdKeysetPointSchema.optional(),
+	chairs: streamIdKeysetPointSchema.optional(),
+	users: streamKeysetPointSchema.optional(),
+	familyGroups: streamKeysetPointSchema.optional(),
+	dmsGuaranteeLetters: streamKeysetPointSchema.optional(),
 });
 
 const seqPullCursorSchema = z.object({
@@ -58,6 +70,10 @@ const seqPullCursorSchema = z.object({
 
 export interface StreamKeysetPoint {
 	ts: string;
+	id: string;
+}
+
+export interface StreamIdKeysetPoint {
 	id: string;
 }
 
@@ -72,6 +88,14 @@ export interface CompositeSyncPullCursor {
 	toothStates?: StreamKeysetPoint | undefined;
 	invoices?: StreamKeysetPoint | undefined;
 	tombstones?: StreamKeysetPoint | undefined;
+	treatmentPlans?: StreamKeysetPoint | undefined;
+	treatmentItems?: StreamIdKeysetPoint | undefined;
+	clinicalTasks?: StreamKeysetPoint | undefined;
+	serviceCatalogItems?: StreamIdKeysetPoint | undefined;
+	chairs?: StreamIdKeysetPoint | undefined;
+	users?: StreamKeysetPoint | undefined;
+	familyGroups?: StreamKeysetPoint | undefined;
+	dmsGuaranteeLetters?: StreamKeysetPoint | undefined;
 }
 
 export interface SeqPullCursor {
@@ -133,40 +157,68 @@ export function decodeSyncPullCursor(
 }
 
 function buildTupleKeysetWhere(
-	tsColumn: AnyPgColumn,
+	tsColumn: AnyPgColumn | SQL,
 	idColumn: AnyPgColumn,
 	point: StreamKeysetPoint | undefined,
 	fallbackSince: Date,
 	isInitialSync: boolean,
 ): SQL | undefined {
-	if (point) {
+	const tsExpr = sql`${tsColumn}`;
+	if (point && UUID_REGEX.test(point.id)) {
 		const cursorTs = new Date(point.ts);
 		if (!Number.isNaN(cursorTs.getTime())) {
 			return or(
-				gt(tsColumn, cursorTs),
-				and(eq(tsColumn, cursorTs), gt(idColumn, point.id)),
+				gt(tsExpr, cursorTs),
+				and(eq(tsExpr, cursorTs), gt(idColumn, point.id)),
 			);
 		}
 	}
 	if (isInitialSync) {
 		return undefined;
 	}
-	return gte(tsColumn, fallbackSince);
+	return gte(tsExpr, fallbackSince);
+}
+
+function buildIdKeysetWhere(
+	idColumn: AnyPgColumn,
+	point: StreamIdKeysetPoint | undefined,
+): SQL | undefined {
+	if (point && UUID_REGEX.test(point.id)) {
+		return gt(idColumn, point.id);
+	}
+	return undefined;
 }
 
 function extractLastPoint(
 	rows: readonly Record<string, unknown>[],
 	tsField: string,
 	prev: StreamKeysetPoint | undefined,
+	fallbackTsField?: string,
 ): StreamKeysetPoint | undefined {
 	if (rows.length === 0) return prev;
 	const last = rows[rows.length - 1];
 	if (!last || typeof last.id !== "string") return prev;
-	const rawTs = last[tsField];
+	const primaryTs = last[tsField];
+	const rawTs =
+		primaryTs !== null && primaryTs !== undefined
+			? primaryTs
+			: fallbackTsField
+				? last[fallbackTsField]
+				: undefined;
 	if (!(rawTs instanceof Date) && typeof rawTs !== "string") return prev;
 	const dateObj = rawTs instanceof Date ? rawTs : new Date(rawTs);
 	if (Number.isNaN(dateObj.getTime())) return prev;
 	return { ts: dateObj.toISOString(), id: last.id };
+}
+
+function extractLastIdPoint(
+	rows: readonly Record<string, unknown>[],
+	prev: StreamIdKeysetPoint | undefined,
+): StreamIdKeysetPoint | undefined {
+	if (rows.length === 0) return prev;
+	const last = rows[rows.length - 1];
+	if (!last || typeof last.id !== "string") return prev;
+	return { id: last.id };
 }
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -315,7 +367,7 @@ export class SyncStreamTransport {
 	private static selectSafeUsersProjection(
 		tx: TenantDb,
 		organizationId: string,
-		whereExpr: SQL,
+		whereExpr: SQL | undefined,
 		limitCount: number,
 	) {
 		return tx
@@ -334,7 +386,11 @@ export class SyncStreamTransport {
 				createdAt: users.createdAt,
 			})
 			.from(users)
-			.where(and(eq(users.organizationId, organizationId), whereExpr))
+			.where(
+				whereExpr
+					? and(eq(users.organizationId, organizationId), whereExpr)
+					: eq(users.organizationId, organizationId),
+			)
 			.orderBy(asc(users.createdAt), asc(users.id))
 			.limit(limitCount);
 	}
@@ -690,6 +746,15 @@ export class SyncStreamTransport {
 			const toothKeyset = buildTupleKeysetWhere(toothStates.updatedAt, toothStates.id, legacyCursor?.toothStates, since, isInitialSync);
 			const invoiceKeyset = buildTupleKeysetWhere(patientInvoices.updatedAt, patientInvoices.id, legacyCursor?.invoices, since, isInitialSync);
 			const tombstonesKeyset = buildTupleKeysetWhere(syncTombstones.deletedAt, syncTombstones.id, legacyCursor?.tombstones, since, isInitialSync);
+			const plansKeyset = buildTupleKeysetWhere(treatmentPlans.updatedAt, treatmentPlans.id, legacyCursor?.treatmentPlans, since, isInitialSync);
+			const itemsKeyset = buildIdKeysetWhere(treatmentItems.id, legacyCursor?.treatmentItems);
+			const tasksKeyset = buildTupleKeysetWhere(clinicalTasks.createdAt, clinicalTasks.id, legacyCursor?.clinicalTasks, since, isInitialSync);
+			const catalogKeyset = buildIdKeysetWhere(serviceCatalogItems.id, legacyCursor?.serviceCatalogItems);
+			const chairsKeyset = buildIdKeysetWhere(chairs.id, legacyCursor?.chairs);
+			const usersKeyset = buildTupleKeysetWhere(users.createdAt, users.id, legacyCursor?.users, since, isInitialSync);
+			const familyGroupsTsExpr = sql<Date>`COALESCE(${familyGroups.updatedAt}, ${familyGroups.createdAt})`;
+			const familyGroupsKeyset = buildTupleKeysetWhere(familyGroupsTsExpr, familyGroups.id, legacyCursor?.familyGroups, since, isInitialSync);
+			const dmsLettersKeyset = buildTupleKeysetWhere(dmsGuaranteeLetters.updatedAt, dmsGuaranteeLetters.id, legacyCursor?.dmsGuaranteeLetters, since, isInitialSync);
 
 			const rawVectors = await tx.select().from(syncEntityVectors).where(vectorsKeyset ? and(eq(syncEntityVectors.organizationId, organizationId), vectorsKeyset) : eq(syncEntityVectors.organizationId, organizationId)).orderBy(asc(syncEntityVectors.updatedAt), asc(syncEntityVectors.id)).limit(queryLimit);
 			const rawPatients = await tx.select().from(patients).where(patientsKeyset ? and(eq(patients.organizationId, organizationId), patientsKeyset) : eq(patients.organizationId, organizationId)).orderBy(asc(patients.updatedAt), asc(patients.id)).limit(queryLimit);
@@ -700,8 +765,8 @@ export class SyncStreamTransport {
 			const rawToothStates = await tx.select().from(toothStates).where(toothKeyset ? and(eq(toothStates.organizationId, organizationId), toothKeyset) : eq(toothStates.organizationId, organizationId)).orderBy(asc(toothStates.updatedAt), asc(toothStates.id)).limit(queryLimit);
 			const rawInvoices = await tx.select().from(patientInvoices).where(invoiceKeyset ? and(eq(patientInvoices.organizationId, organizationId), invoiceKeyset) : eq(patientInvoices.organizationId, organizationId)).orderBy(asc(patientInvoices.updatedAt), asc(patientInvoices.id)).limit(queryLimit);
 			const rawTombstones = await tx.select().from(syncTombstones).where(tombstonesKeyset ? and(eq(syncTombstones.organizationId, organizationId), tombstonesKeyset) : eq(syncTombstones.organizationId, organizationId)).orderBy(asc(syncTombstones.deletedAt), asc(syncTombstones.id)).limit(queryLimit);
-			const rawPlans = await tx.select().from(treatmentPlans).where(eq(treatmentPlans.organizationId, organizationId)).orderBy(asc(treatmentPlans.updatedAt), asc(treatmentPlans.id)).limit(limit);
-			const rawItems = await tx.select().from(treatmentItems).where(eq(treatmentItems.organizationId, organizationId)).orderBy(asc(treatmentItems.id)).limit(limit);
+			const rawPlans = await tx.select().from(treatmentPlans).where(plansKeyset ? and(eq(treatmentPlans.organizationId, organizationId), plansKeyset) : eq(treatmentPlans.organizationId, organizationId)).orderBy(asc(treatmentPlans.updatedAt), asc(treatmentPlans.id)).limit(queryLimit);
+			const rawItems = await tx.select().from(treatmentItems).where(itemsKeyset ? and(eq(treatmentItems.organizationId, organizationId), itemsKeyset) : eq(treatmentItems.organizationId, organizationId)).orderBy(asc(treatmentItems.id)).limit(queryLimit);
 			const rawTasks = await tx
 				.select({
 					id: clinicalTasks.id,
@@ -717,14 +782,14 @@ export class SyncStreamTransport {
 					createdAt: clinicalTasks.createdAt,
 				})
 				.from(clinicalTasks)
-				.where(eq(clinicalTasks.organizationId, organizationId))
+				.where(tasksKeyset ? and(eq(clinicalTasks.organizationId, organizationId), tasksKeyset) : eq(clinicalTasks.organizationId, organizationId))
 				.orderBy(asc(clinicalTasks.createdAt), asc(clinicalTasks.id))
-				.limit(limit);
-			const rawCatalog = await tx.select().from(serviceCatalogItems).where(eq(serviceCatalogItems.organizationId, organizationId)).orderBy(asc(serviceCatalogItems.id)).limit(limit);
-			const rawChairs = await tx.select().from(chairs).where(eq(chairs.organizationId, organizationId)).orderBy(asc(chairs.id)).limit(limit);
-			const rawUsers = await this.selectSafeUsersProjection(tx, organizationId, sql`TRUE`, limit);
-			const rawFamilyGroups = await tx.select().from(familyGroups).where(eq(familyGroups.organizationId, organizationId)).orderBy(asc(familyGroups.updatedAt), asc(familyGroups.id)).limit(limit);
-			const rawDmsLetters = await tx.select().from(dmsGuaranteeLetters).where(eq(dmsGuaranteeLetters.organizationId, organizationId)).orderBy(asc(dmsGuaranteeLetters.id)).limit(limit);
+				.limit(queryLimit);
+			const rawCatalog = await tx.select().from(serviceCatalogItems).where(catalogKeyset ? and(eq(serviceCatalogItems.organizationId, organizationId), catalogKeyset) : eq(serviceCatalogItems.organizationId, organizationId)).orderBy(asc(serviceCatalogItems.id)).limit(queryLimit);
+			const rawChairs = await tx.select().from(chairs).where(chairsKeyset ? and(eq(chairs.organizationId, organizationId), chairsKeyset) : eq(chairs.organizationId, organizationId)).orderBy(asc(chairs.id)).limit(queryLimit);
+			const rawUsers = await this.selectSafeUsersProjection(tx, organizationId, usersKeyset, queryLimit);
+			const rawFamilyGroups = await tx.select().from(familyGroups).where(familyGroupsKeyset ? and(eq(familyGroups.organizationId, organizationId), familyGroupsKeyset) : eq(familyGroups.organizationId, organizationId)).orderBy(asc(familyGroupsTsExpr), asc(familyGroups.id)).limit(queryLimit);
+			const rawDmsLetters = await tx.select().from(dmsGuaranteeLetters).where(dmsLettersKeyset ? and(eq(dmsGuaranteeLetters.organizationId, organizationId), dmsLettersKeyset) : eq(dmsGuaranteeLetters.organizationId, organizationId)).orderBy(asc(dmsGuaranteeLetters.updatedAt), asc(dmsGuaranteeLetters.id)).limit(queryLimit);
 
 			const changedPatients = rawPatients.slice(0, limit);
 			const changedVisits = rawVisits.slice(0, limit);
@@ -735,6 +800,14 @@ export class SyncStreamTransport {
 			const changedInvoices = rawInvoices.slice(0, limit);
 			const changedTombstones = rawTombstones.slice(0, limit);
 			const changedVectors = rawVectors.slice(0, limit);
+			const changedPlans = rawPlans.slice(0, limit);
+			const changedItems = rawItems.slice(0, limit);
+			const changedTasks = rawTasks.slice(0, limit);
+			const changedCatalog = rawCatalog.slice(0, limit);
+			const changedChairs = rawChairs.slice(0, limit);
+			const changedUsers = rawUsers.slice(0, limit);
+			const changedFamilyGroups = rawFamilyGroups.slice(0, limit);
+			const changedDmsLetters = rawDmsLetters.slice(0, limit);
 
 			const hasMore =
 				rawVectors.length > limit ||
@@ -745,7 +818,15 @@ export class SyncStreamTransport {
 				rawAppointments.length > limit ||
 				rawToothStates.length > limit ||
 				rawInvoices.length > limit ||
-				rawTombstones.length > limit;
+				rawTombstones.length > limit ||
+				rawPlans.length > limit ||
+				rawItems.length > limit ||
+				rawTasks.length > limit ||
+				rawCatalog.length > limit ||
+				rawChairs.length > limit ||
+				rawUsers.length > limit ||
+				rawFamilyGroups.length > limit ||
+				rawDmsLetters.length > limit;
 
 			const nextCursor = hasMore
 				? encodeSyncPullCursor({
@@ -759,6 +840,14 @@ export class SyncStreamTransport {
 						toothStates: extractLastPoint(changedToothStates, "updatedAt", legacyCursor?.toothStates),
 						invoices: extractLastPoint(changedInvoices, "updatedAt", legacyCursor?.invoices),
 						tombstones: extractLastPoint(changedTombstones, "deletedAt", legacyCursor?.tombstones),
+						treatmentPlans: extractLastPoint(changedPlans, "updatedAt", legacyCursor?.treatmentPlans),
+						treatmentItems: extractLastIdPoint(changedItems, legacyCursor?.treatmentItems),
+						clinicalTasks: extractLastPoint(changedTasks, "createdAt", legacyCursor?.clinicalTasks),
+						serviceCatalogItems: extractLastIdPoint(changedCatalog, legacyCursor?.serviceCatalogItems),
+						chairs: extractLastIdPoint(changedChairs, legacyCursor?.chairs),
+						users: extractLastPoint(changedUsers, "createdAt", legacyCursor?.users),
+						familyGroups: extractLastPoint(changedFamilyGroups, "updatedAt", legacyCursor?.familyGroups, "createdAt"),
+						dmsGuaranteeLetters: extractLastPoint(changedDmsLetters, "updatedAt", legacyCursor?.dmsGuaranteeLetters),
 					})
 				: null;
 
@@ -785,14 +874,14 @@ export class SyncStreamTransport {
 				vectors: changedVectors,
 				tombstones: serializedTombstones,
 				invoices: changedInvoices,
-				treatmentPlans: rawPlans,
-				treatmentItems: rawItems,
-				clinicalTasks: rawTasks,
-				serviceCatalogItems: rawCatalog,
-				chairs: rawChairs,
-				users: rawUsers,
-				familyGroups: rawFamilyGroups,
-				dmsGuaranteeLetters: rawDmsLetters,
+				treatmentPlans: changedPlans,
+				treatmentItems: changedItems,
+				clinicalTasks: changedTasks,
+				serviceCatalogItems: changedCatalog,
+				chairs: changedChairs,
+				users: changedUsers,
+				familyGroups: changedFamilyGroups,
+				dmsGuaranteeLetters: changedDmsLetters,
 			};
 		};
 

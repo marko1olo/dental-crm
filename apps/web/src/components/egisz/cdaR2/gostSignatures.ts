@@ -40,7 +40,7 @@ export function generateGostSignatureStampHtml(params: {
 	</div>` : ""}
 	<div style="display: flex; gap: 6px;">
 		<span style="font-weight: bold; min-width: 75px;">Действителен:</span>
-		<span>с ${validFromStr} по ${validToStr}</span>
+		<span>с ${escapeXml(validFromStr)} по ${escapeXml(validToStr)}</span>
 	</div>
 </div>`.trim();
 }
@@ -69,6 +69,6 @@ export function generateGostSignatureStampSvg(params: {
 	<text x="12" y="78" font-family="'Times New Roman', serif" font-size="9" font-weight="bold" fill="#0056b3">Организация:</text>
 	<text x="88" y="78" font-family="'Times New Roman', serif" font-size="9" fill="#0f172a">${escapeXml(params.orgName.slice(0, 32))}</text>` : ""}
 	<text x="12" y="96" font-family="'Times New Roman', serif" font-size="10" font-weight="bold" fill="#0056b3">Действителен:</text>
-	<text x="88" y="96" font-family="'Times New Roman', serif" font-size="10" fill="#0f172a">с ${validFromStr} по ${validToStr}</text>
+	<text x="88" y="96" font-family="'Times New Roman', serif" font-size="10" fill="#0f172a">с ${escapeXml(validFromStr)} по ${escapeXml(validToStr)}</text>
 </svg>`;
 }

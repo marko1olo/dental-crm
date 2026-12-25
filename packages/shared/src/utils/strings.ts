@@ -70,15 +70,20 @@ export function escapeHtml(value: unknown): string {
  */
 export function sanitizeSignatureSvg(rawSvg: string): string {
 	const trimmed = String(rawSvg ?? "").trim();
-	if (!/^<svg[\s>]/i.test(trimmed)) return "";
+	if (!/^<svg[\s/>]/i.test(trimmed)) return "";
 	return trimmed
 		.replace(/<script[\s\S]*?<\/script>/gi, "")
 		.replace(/<script\b[^>]*\/?>/gi, "")
 		.replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, "")
 		.replace(/<foreignObject\b[^>]*\/?>/gi, "")
-		.replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-		.replace(/(?:href|xlink:href)\s*=\s*(?:"\s*(?:javascript|vbscript|data:text\/html)[^"]*"|'\s*(?:javascript|vbscript|data:text\/html)[^']*')/gi, "")
-		.replace(/(?:javascript|vbscript|data:text\/html)\s*:/gi, "blocked:");
+		.replace(/<(?:iframe|object|embed|animate|set|handler)[\s\S]*?<\/(?:iframe|object|embed|animate|set|handler)>/gi, "")
+		.replace(/<(?:iframe|object|embed|animate|set|handler)\b[^>]*\/?>/gi, "")
+		.replace(/(?:[\s/]+)on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, " ")
+		.replace(
+			/(?:href|xlink:href)\s*=\s*(?:"\s*(?:javascript|vbscript|data:\s*text\/html|data:\s*image\/svg\+xml)[^"]*"|'\s*(?:javascript|vbscript|data:\s*text\/html|data:\s*image\/svg\+xml)[^']*'|(?:\s*(?:javascript|vbscript|data:\s*text\/html|data:\s*image\/svg\+xml)[^\s>]*))/gi,
+			"",
+		)
+		.replace(/(?:javascript|vbscript|data:\s*text\/html|data:\s*image\/svg\+xml)\s*:/gi, "blocked:");
 }
 
 /**

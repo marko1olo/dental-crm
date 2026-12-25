@@ -6,7 +6,7 @@
  * и понятная детализация счетов (без сложной латыни и номенклатуры 804н).
  */
 
-import { isValidFdiToothNumber } from "@dental/shared";
+import { escapeHtml, isValidFdiToothNumber, sanitizeSignatureSvg } from "@dental/shared";
 import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
 import { generateQrCodeSvg, getPortalClinicTodayYmd } from "./patientCabinetEngine.js";
 import {
@@ -388,10 +388,10 @@ export function generateCareMemoPrintHtml(memo: Omit<PatientCareMemo, "printHtml
 			(rec) => `
       <div style="margin-bottom: 10px; padding: 8px 12px; background: #f8fafc; border-left: 4px solid ${rec.isUrgent ? "#ef4444" : "#0d9488"}; border-radius: 4px;">
         <div style="font-weight: 700; color: #0f172a; font-size: 13px; display: flex; align-items: center; justify-content: space-between;">
-          <span>${rec.title}</span>
-          ${rec.badgeText ? `<span style="font-size: 10px; background: ${rec.isUrgent ? "#fee2e2" : "#ccfbf1"}; color: ${rec.isUrgent ? "#b91c1c" : "#0f766e"}; padding: 2px 6px; border-radius: 4px; font-weight: 800;">${rec.badgeText}</span>` : ""}
+          <span>${escapeHtml(rec.title)}</span>
+          ${rec.badgeText ? `<span style="font-size: 10px; background: ${rec.isUrgent ? "#fee2e2" : "#ccfbf1"}; color: ${rec.isUrgent ? "#b91c1c" : "#0f766e"}; padding: 2px 6px; border-radius: 4px; font-weight: 800;">${escapeHtml(rec.badgeText)}</span>` : ""}
         </div>
-        <div style="font-size: 11.5px; color: #334155; margin-top: 3px; line-height: 1.4;">${rec.description}</div>
+        <div style="font-size: 11.5px; color: #334155; margin-top: 3px; line-height: 1.4;">${escapeHtml(rec.description)}</div>
       </div>
     `,
 		)
@@ -419,11 +419,11 @@ export function generateCareMemoPrintHtml(memo: Omit<PatientCareMemo, "printHtml
 								(med) => `
               <tr>
                 <td style="padding: 6px 8px; border: 1px solid #cbd5e1; font-weight: 700; color: #0f172a;">
-                  ${med.name}<br><span style="font-weight: 400; color: #64748b; font-size: 10px;">${med.formRu}</span>
+                  ${escapeHtml(med.name)}<br><span style="font-weight: 400; color: #64748b; font-size: 10px;">${escapeHtml(med.formRu)}</span>
                 </td>
-                <td style="padding: 6px 8px; border: 1px solid #cbd5e1; color: #334155;">${med.dosageRu}</td>
-                <td style="padding: 6px 8px; border: 1px solid #cbd5e1; color: #334155;">${med.frequencyRu}</td>
-                <td style="padding: 6px 8px; border: 1px solid #cbd5e1; font-weight: 600; color: #0f172a;">${med.durationRu}</td>
+                <td style="padding: 6px 8px; border: 1px solid #cbd5e1; color: #334155;">${escapeHtml(med.dosageRu)}</td>
+                <td style="padding: 6px 8px; border: 1px solid #cbd5e1; color: #334155;">${escapeHtml(med.frequencyRu)}</td>
+                <td style="padding: 6px 8px; border: 1px solid #cbd5e1; font-weight: 600; color: #0f172a;">${escapeHtml(med.durationRu)}</td>
               </tr>
             `,
 							)
@@ -435,14 +435,28 @@ export function generateCareMemoPrintHtml(memo: Omit<PatientCareMemo, "printHtml
 			: "";
 
 	const warningsHtml = memo.warningSigns
-		.map((w) => `<li style="margin-bottom: 2px;">${w}</li>`)
+		.map((w) => `<li style="margin-bottom: 2px;">${escapeHtml(w)}</li>`)
 		.join("");
+
+	const safePatientName = escapeHtml(memo.patientName);
+	const safeClinicName = escapeHtml(memo.clinicName);
+	const safeClinicPhone = escapeHtml(memo.clinicPhone);
+	const safeClinicEmergencyPhone = escapeHtml(memo.clinicEmergencyPhone);
+	const safeMemoDateIso = escapeHtml(memo.memoDateIso);
+	const safeMemoId = escapeHtml(memo.id);
+	const safeDoctorName = escapeHtml(memo.doctorName);
+	const safeDoctorSpecialty = escapeHtml(memo.doctorSpecialty);
+	const safeProcedureName = escapeHtml(memo.procedureName);
+	const safeToothFdi = escapeHtml(memo.toothFdi);
+	const safeInterventionTypeNameRu = escapeHtml(memo.interventionTypeNameRu);
+	const safeNextVisitText = escapeHtml(memo.nextVisitRecommendedText);
+	const safeQrSvg = sanitizeSignatureSvg(memo.qrCodeSvg);
 
 	return `<!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <title>Памятка пациента — ${memo.patientName} — ${memo.clinicName}</title>
+  <title>Памятка пациента — ${safePatientName} — ${safeClinicName}</title>
   <style>
     @page { size: A4 portrait; margin: 12mm; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11.5px; color: #0f172a; margin: 0; padding: 0; line-height: 1.35; }
@@ -465,27 +479,27 @@ export function generateCareMemoPrintHtml(memo: Omit<PatientCareMemo, "printHtml
   <div class="memo-container">
     <div class="header">
       <div>
-        <h1 class="clinic-title">${memo.clinicName}</h1>
-        ${memo.clinicPhone ? `<div class="clinic-sub">Телефон: ${memo.clinicPhone}</div>` : ""}
-        ${memo.clinicEmergencyPhone ? `<div class="clinic-sub" style="font-weight: 800; color: #b91c1c;">Горячая линия дежурного врача (круглосуточно): ${memo.clinicEmergencyPhone}</div>` : ""}
+        <h1 class="clinic-title">${safeClinicName}</h1>
+        ${memo.clinicPhone ? `<div class="clinic-sub">Телефон: ${safeClinicPhone}</div>` : ""}
+        ${memo.clinicEmergencyPhone ? `<div class="clinic-sub" style="font-weight: 800; color: #b91c1c;">Горячая линия дежурного врача (круглосуточно): ${safeClinicEmergencyPhone}</div>` : ""}
       </div>
       <div class="doc-meta">
-        <div><strong>Дата:</strong> ${memo.memoDateIso}</div>
-        <div><strong>Памятка №:</strong> ${memo.id}</div>
-        <div><strong>Врач:</strong> ${memo.doctorName || "—"}</div>
-        <div style="font-size: 9.5px; color: #64748b;">${memo.doctorSpecialty}</div>
+        <div><strong>Дата:</strong> ${safeMemoDateIso}</div>
+        <div><strong>Памятка №:</strong> ${safeMemoId}</div>
+        <div><strong>Врач:</strong> ${safeDoctorName || "—"}</div>
+        <div style="font-size: 9.5px; color: #64748b;">${safeDoctorSpecialty}</div>
       </div>
     </div>
 
     <div class="patient-banner">
       <div>
-        <div style="font-size: 13px; font-weight: 800; color: #0f172a;">Пациент: ${memo.patientName}</div>
+        <div style="font-size: 13px; font-weight: 800; color: #0f172a;">Пациент: ${safePatientName}</div>
         <div style="font-size: 11px; color: #0f766e; margin-top: 2px;">
-          Процедура: <strong>${memo.procedureName}</strong>${memo.toothFdi ? ` (Зуб №<strong>${memo.toothFdi}</strong>)` : ""}
+          Процедура: <strong>${safeProcedureName}</strong>${memo.toothFdi ? ` (Зуб №<strong>${safeToothFdi}</strong>)` : ""}
         </div>
       </div>
       <div style="background: #0d9488; color: #ffffff; padding: 4px 10px; border-radius: 4px; font-weight: 800; font-size: 11px;">
-        ${memo.interventionTypeNameRu}
+        ${safeInterventionTypeNameRu}
       </div>
     </div>
 
@@ -506,16 +520,16 @@ export function generateCareMemoPrintHtml(memo: Omit<PatientCareMemo, "printHtml
     </div>
 
     <div style="margin-top: 10px; font-size: 11px; color: #334155; background: #f8fafc; padding: 6px 10px; border-radius: 4px; border: 1px solid #e2e8f0;">
-      <strong>Следующий плановый визит:</strong> ${memo.nextVisitRecommendedText}
+      <strong>Следующий плановый визит:</strong> ${safeNextVisitText}
     </div>
 
     <div class="footer">
       <div>
         <div>Памятка составлена в соответствии с клиническими рекомендациями Стоматологической Ассоциации России (СтАР).</div>
-        <div style="margin-top: 4px;">Подпись лечащего врача: ____________________${memo.doctorName ? ` / ${memo.doctorName} /` : ""} М.П.</div>
+        <div style="margin-top: 4px;">Подпись лечащего врача: ____________________${memo.doctorName ? ` / ${safeDoctorName} /` : ""} М.П.</div>
       </div>
       <div class="qr-block">
-        <div style="display: flex; justify-content: center;">${memo.qrCodeSvg}</div>
+        <div style="display: flex; justify-content: center;">${safeQrSvg}</div>
         <div style="font-size: 8.5px; color: #64748b; margin-top: 2px;">Открыть в смартфоне</div>
       </div>
     </div>

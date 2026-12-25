@@ -10,8 +10,13 @@
  */
 
 import { useEffect, useMemo, useState } from "react";
+import { escapeHtml, sanitizeSignatureSvg } from "@dental/shared";
 import { generateQrCodeSvg } from "@dental/shared/fiscal/qrGenerator";
-import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
+import {
+	formatInClinicTz,
+	getClinicWallClockParts,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { isDemoPatientId, isDemoShowcaseMode } from "../../../lib/demoMode";
 import { submitPortalSelfCheckinApi } from "../../../services/portalApi";
 import { useAppStore } from "../../../store/appStore";
@@ -26,6 +31,35 @@ import {
 	INITIAL_SOMATIC_QUESTIONNAIRE,
 	type SomaticQuestionnaireData,
 } from "./SomaticQuestionnaireEngine";
+
+function resolveActiveClinicTimeZone(): string {
+	const storeTz = useAppStore.getState();
+	const rawTz =
+		storeTz.clinicProfileDraft?.timezone ?? storeTz.dashboard?.clinicSettings?.profile?.timezone;
+	return resolveClinicTimeZone(rawTz);
+}
+
+export function buildSelfCheckinElectronicStampSvg(
+	phoneDigits: string,
+	now: Date = new Date(),
+	clinicTimezone?: string | null,
+): string {
+	const clinicTz = resolveClinicTimeZone(clinicTimezone);
+	const dtStr = escapeHtml(formatInClinicTz(now, clinicTz, "DD.MM.YYYY HH:mm"));
+	const safePhoneLabel = escapeHtml(
+		phoneDigits ? `***-**-${phoneDigits}` : "+7 (***) ***-**-**",
+	);
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 80" width="320" height="80"><rect width="100%" height="100%" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="4,4" rx="8"/><text x="160" y="30" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="bold" fill="#15803d">ПОДПИСАНО ЭЛЕКТРОННО</text><text x="160" y="48" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#166534">Код SMS / Киоск • ${safePhoneLabel}</text><text x="160" y="65" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#64748b">${dtStr}</text></svg>`;
+}
+
+export function buildSelfCheckinPaperStampSvg(
+	now: Date = new Date(),
+	clinicTimezone?: string | null,
+): string {
+	const clinicTz = resolveClinicTimeZone(clinicTimezone);
+	const dtStr = escapeHtml(formatInClinicTz(now, clinicTz, "DD.MM.YYYY HH:mm"));
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 80" width="320" height="80"><rect width="100%" height="100%" fill="#f8fafc" stroke="#475569" stroke-width="1.5" stroke-dasharray="4,4" rx="8"/><text x="160" y="30" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="bold" fill="#334155">НА БУМАГЕ (СТОЙКА РЕГИСТРАЦИИ)</text><text x="160" y="48" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#475569">Подшито в медицинскую карту пациента</text><text x="160" y="65" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#64748b">${dtStr}</text></svg>`;
+}
 
 export type CheckinStep = "phone_auth" | "consents" | "somatic" | "completed";
 
@@ -204,13 +238,7 @@ export function useMobileSelfCheckinState(props: UseMobileSelfCheckinStateProps)
 		for (let i = 0; i < raw.length; i++) {
 			hash = (hash * 31 + raw.charCodeAt(i)) & 0x7fffffff;
 		}
-		const storeTz = useAppStore.getState();
-		const rawTz =
-			storeTz.clinicProfileDraft?.timezone ?? storeTz.dashboard?.clinicSettings?.profile?.timezone;
-		const clinicTz =
-			typeof rawTz === "string" && isValidIanaTimeZone(rawTz.trim())
-				? rawTz.trim()
-				: DEFAULT_CLINIC_TIMEZONE;
+		const clinicTz = resolveActiveClinicTimeZone();
 		const suffix = ((hash % 9000) + 1000).toString();
 		return `CK-${getClinicWallClockParts(new Date(), clinicTz).year}-${suffix}`;
 	}, [effectivePatientName, effectiveAppointmentTime]);
@@ -351,11 +379,13 @@ export function useMobileSelfCheckinState(props: UseMobileSelfCheckinStateProps)
 		const updated = [...consents];
 		const current = updated[activeConsentIndex];
 		if (current) {
+			const now = new Date();
+			const clinicTz = resolveActiveClinicTimeZone();
+			const safeCustomSvg = signatureSvgCustom ? sanitizeSignatureSvg(signatureSvgCustom) : "";
 			current.isSigned = true;
 			current.signatureSvg =
-				signatureSvgCustom ||
-				`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 80" width="320" height="80"><rect width="100%" height="100%" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="4,4" rx="8"/><text x="160" y="30" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="bold" fill="#15803d">ПОДПИСАНО ЭЛЕКТРОННО</text><text x="160" y="48" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#166534">Код SMS / Киоск • ${phoneDigits ? `***-**-${phoneDigits}` : "+7 (***) ***-**-**"}</text><text x="160" y="65" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#64748b">${new Date().toLocaleString("ru-RU")}</text></svg>`;
-			current.signedAtIso = new Date().toISOString();
+				safeCustomSvg || buildSelfCheckinElectronicStampSvg(phoneDigits, now, clinicTz);
+			current.signedAtIso = now.toISOString();
 		}
 		setConsents(updated);
 		setConsentNotice(null);
@@ -370,9 +400,11 @@ export function useMobileSelfCheckinState(props: UseMobileSelfCheckinStateProps)
 		const updated = [...consents];
 		const current = updated[activeConsentIndex];
 		if (current) {
+			const now = new Date();
+			const clinicTz = resolveActiveClinicTimeZone();
 			current.isSigned = true;
-			current.signatureSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 80" width="320" height="80"><rect width="100%" height="100%" fill="#f8fafc" stroke="#475569" stroke-width="1.5" stroke-dasharray="4,4" rx="8"/><text x="160" y="30" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="bold" fill="#334155">НА БУМАГЕ (СТОЙКА РЕГИСТРАЦИИ)</text><text x="160" y="48" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#475569">Подшито в медицинскую карту пациента</text><text x="160" y="65" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#64748b">${new Date().toLocaleString("ru-RU")}</text></svg>`;
-			current.signedAtIso = new Date().toISOString();
+			current.signatureSvg = buildSelfCheckinPaperStampSvg(now, clinicTz);
+			current.signedAtIso = now.toISOString();
 		}
 		setConsents(updated);
 		setConsentNotice(null);
@@ -384,12 +416,15 @@ export function useMobileSelfCheckinState(props: UseMobileSelfCheckinStateProps)
 	};
 
 	const handleSignAllConsentsWithPep = () => {
-		const dtStr = new Date().toLocaleString("ru-RU");
+		const now = new Date();
+		const clinicTz = resolveActiveClinicTimeZone();
+		const stampSvg = buildSelfCheckinElectronicStampSvg(phoneDigits, now, clinicTz);
+		const signedAtIso = now.toISOString();
 		const signed = consents.map((c) => ({
 			...c,
 			isSigned: true,
-			signatureSvg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 80" width="320" height="80"><rect width="100%" height="100%" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="4,4" rx="8"/><text x="160" y="30" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="bold" fill="#15803d">ПОДПИСАНО ЭЛЕКТРОННО</text><text x="160" y="48" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#166534">Код SMS / Киоск • ${phoneDigits ? `***-**-${phoneDigits}` : "+7 (***) ***-**-**"}</text><text x="160" y="65" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#64748b">${dtStr}</text></svg>`,
-			signedAtIso: new Date().toISOString(),
+			signatureSvg: stampSvg,
+			signedAtIso,
 		}));
 		setConsents(signed);
 		setConsentNotice(null);

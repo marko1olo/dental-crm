@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from "react";
+import { sanitizeSignatureSvg } from "@dental/shared";
 import { isPlainRecord } from "../../../../../lib/apiResponseHandler.js";
 import { clientLogger } from "../../../../../services/logging/clientLogger";
 import {
@@ -92,9 +93,12 @@ export function useCabinetSbpState(
 			});
 			const rawSbp = Reflect.get(raw, "sbpPayload");
 			if (isSbpQrPayload(rawSbp)) {
-				setActiveSbpPayload(rawSbp);
-				setSbpStatusMessage(null);
-				return;
+				const sanitizedQrSvg = sanitizeSignatureSvg(rawSbp.qrSvg);
+				if (sanitizedQrSvg) {
+					setActiveSbpPayload({ ...rawSbp, qrSvg: sanitizedQrSvg });
+					setSbpStatusMessage(null);
+					return;
+				}
 			}
 			const rawMsg = Reflect.get(raw, "message");
 			tryLocalFallback(typeof rawMsg === "string" ? rawMsg : undefined);

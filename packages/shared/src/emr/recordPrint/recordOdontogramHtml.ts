@@ -34,7 +34,7 @@ export function renderOdontogramSectionHtml(dental: ClinicalDentalStatusData): s
     <tr>
       <td colspan="3">
         <strong>Состояние СОПР, десен и пародонта:</strong>
-        Слизистая ${dental.oralMucosaStatus?.color === "pale_pink_normal" ? "бледно-розовая, умеренно увлажнена" : "гиперемирована"}, патологических элементов ${dental.oralMucosaStatus?.pathologicalElements || "нет"}.
+        Слизистая ${dental.oralMucosaStatus?.color === "pale_pink_normal" ? "бледно-розовая, умеренно увлажнена" : "гиперемирована"}, патологических элементов ${escapeHtml(dental.oralMucosaStatus?.pathologicalElements || "нет")}.
         Десневые сосочки ${dental.oralMucosaStatus?.gingivalPapillae === "normal_pointed" ? "остроконечные, плотно прилежат к шейкам зубов" : "гипертрофированы"}.
         Язык: ${escapeHtml(dental.oralMucosaStatus?.tongueStatus || "чистый, влажный")}.
         Лимфоузлы: ${escapeHtml(dental.oralMucosaStatus?.regionalLymphNodes || "не увеличены, безболезненны")}.
@@ -45,7 +45,7 @@ export function renderOdontogramSectionHtml(dental: ClinicalDentalStatusData): s
       <td colspan="3">
         <strong>Рентгенологическое обследование (ОПТГ / КЛКТ):</strong>
         ${escapeHtml(dental.xrayFindingsDescription)}
-        ${dental.xrayRadiationDoseMsv ? ` <em>(Суммарная лучевая нагрузка: ${dental.xrayRadiationDoseMsv} мЗв)</em>` : ""}
+        ${dental.xrayRadiationDoseMsv ? ` <em>(Суммарная лучевая нагрузка: ${escapeHtml(dental.xrayRadiationDoseMsv)} мЗв)</em>` : ""}
       </td>
     </tr>
   </table>`;
