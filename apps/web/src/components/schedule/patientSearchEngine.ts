@@ -1,30 +1,23 @@
 /**
- * patientSearchEngine.ts — Fast live patient search with phone fragment, name tokenization,
- * fuzzy Levenshtein scoring, match highlighting, and 150ms debounce scoring for Reception and Schedule.
+ * patientSearchEngine.ts — Thin re-export facade delegating to the canonical
+ * patient search SSOT (`../patients/patientSearch`).
  */
 
-import { parseSearchQueryForQuickPatient as parseSearchQueryImpl } from "./patientSearchEngine/quickPatientPrefill";
-
-export interface QuickPatientPrefill {
-	readonly fullName: string;
-	readonly phone: string;
-}
+import type { PatientSearchResultItem } from "../patients/patientSearch";
 
 export type {
-	SearchablePatient,
+	QuickPatientPrefill,
 	SearchMatchHighlightPart,
 	PatientSearchResultItem,
 	FindPotentialDuplicatesCriteria,
 	PotentialDuplicateItem,
-	PatientWithSearchableData,
-} from "./patientSearchEngine/searchEngineTypes";
+} from "../patients/patientSearch";
 
-export type QuickPatientSearchResult = import("./patientSearchEngine/searchEngineTypes").PatientSearchResultItem;
+export type QuickPatientSearchResult = PatientSearchResultItem;
 
-export { highlightSearchMatches } from "./patientSearchEngine/searchMatchHighlighter";
-export { searchPatientsQuick } from "./patientSearchEngine/patientQuickSearcher";
-export { findPotentialDuplicates } from "./patientSearchEngine/patientDuplicateFinder";
-
-export function parseSearchQueryForQuickPatient(rawQuery: string): QuickPatientPrefill {
-	return parseSearchQueryImpl(rawQuery);
-}
+export {
+	findPotentialDuplicates,
+	highlightSearchMatches,
+	parseSearchQueryForQuickPatient,
+	searchPatientsQuick,
+} from "../patients/patientSearch";

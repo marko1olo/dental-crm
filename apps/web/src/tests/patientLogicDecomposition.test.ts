@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { patientAdministrativeProfileSchema, rubToKopecks, type Patient } from "@dental/shared";
-import { matchesPatientSearch } from "../utils/patientSearchUtils";
+import { matchesPatientSearch } from "../components/patients/patientSearch";
 import { CRITICAL_ALLERGEN_PATTERNS } from "../hooks/appLogic/appLogicModules/useAppEmergencyHandlers";
 import { viewFromHash } from "../utils/routeUtils";
 

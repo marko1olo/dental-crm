@@ -94,7 +94,7 @@ export function checkSnilsAndPolicyMatch(
 	if (policyVal) {
 		const normPolicy = normalizeCyrillicText(policyVal);
 		const policyDigits = policyVal.replace(/\D/g, "");
-		if (normPolicy.includes(normalizedQuery) || (queryDigits.length >= 3 && policyDigits.includes(queryDigits))) {
+		if ((normalizedQuery && normPolicy.includes(normalizedQuery)) || (queryDigits.length >= 3 && policyDigits.includes(queryDigits))) {
 			return { isMatch: true, score: 80, matchedBy: "policy", isExact: normPolicy === normalizedQuery || (queryDigits.length >= 6 && policyDigits === queryDigits), isFuzzy: false };
 		}
 	}

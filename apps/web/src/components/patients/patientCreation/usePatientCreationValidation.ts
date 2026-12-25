@@ -1,7 +1,7 @@
 import { calculateAge, type Patient } from "@dental/shared";
 import { useEffect, useMemo, useState } from "react";
 import type { PatientAdministrativeProfileDraft } from "../../../AppConstants";
-import { findPotentialDuplicates, type PotentialDuplicateItem } from "../../schedule/patientSearchEngine";
+import { findPotentialDuplicates, type PotentialDuplicateItem } from "../patientSearch";
 import { type PatientFieldRequirements, validatePatientDraftWithRequirements } from "../patientFieldRequirementsConfig";
 
 export interface UsePatientCreationValidationParams {

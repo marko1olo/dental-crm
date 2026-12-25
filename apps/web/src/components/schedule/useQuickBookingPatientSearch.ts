@@ -1,10 +1,9 @@
-import type { Appointment, Dashboard, Patient } from "@dental/shared";
+import { normalizePhoneToNational, type Appointment, type Dashboard, type Patient } from "@dental/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isPlainRecord } from "../../lib/apiResponseHandler";
 import { quickCreateSchedulePatient } from "../../services/scheduleApi";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { logger } from "../../utils/logger";
-import { normalizePhoneToNational } from "../../utils/patientSearchUtils";
 import { showToast } from "../GlobalToast";
 import { useDebounce } from "../../hooks/useDebounce";
 import {

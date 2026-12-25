@@ -12,6 +12,7 @@ export type {
 	FindPotentialDuplicatesCriteria,
 	PotentialDuplicateItem,
 	MergedPatientResult,
+	QuickPatientPrefill,
 } from "./types";
 
 // Layer 0: Нормализаторы строк и телефонов
@@ -45,3 +46,6 @@ export {
 	findPotentialDuplicates,
 	mergePatientRecordsNonDestructive,
 } from "./duplicateDetector";
+
+// Layer 2: Предзаполнение формы быстрого создания пациента из строки поиска
+export { parseSearchQueryForQuickPatient } from "./quickPatientPrefill";

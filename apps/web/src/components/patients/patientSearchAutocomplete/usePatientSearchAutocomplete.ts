@@ -2,11 +2,11 @@ import type { Patient } from "@dental/shared";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
 	findPotentialDuplicates,
+	parseSearchQueryForQuickPatient,
 	searchPatientsQuick,
 	type PatientSearchResultItem,
 	type PotentialDuplicateItem,
-} from "../patientSearchFuzzy";
-import { parseSearchQueryForQuickPatient } from "../../schedule/patientSearchEngine";
+} from "../patientSearch";
 import type { PatientSearchAutocompleteProps } from "./types";
 
 export function usePatientSearchAutocomplete({

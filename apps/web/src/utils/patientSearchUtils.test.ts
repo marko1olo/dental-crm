@@ -5,7 +5,7 @@ import {
 	normalizeCyrillicText,
 	normalizePhoneToNational,
 	type PatientSearchableFields,
-} from "./patientSearchUtils";
+} from "../components/patients/patientSearch";
 
 describe("patientSearchUtils Suite", () => {
 	const samplePatient: PatientSearchableFields = {

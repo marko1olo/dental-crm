@@ -1,7 +1,7 @@
 import type { Dashboard, Patient } from "@dental/shared";
 import { useMemo } from "react";
 import { findPatient } from "../../../AppHelpers";
-import { matchesPatientSearch } from "../../../utils/patientSearchUtils";
+import { matchesPatientSearch } from "../../../components/patients/patientSearch";
 import {
 	NIL_VISIT_UUID,
 	type UsePatientSearchAndFilterProps,

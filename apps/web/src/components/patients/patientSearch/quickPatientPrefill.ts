@@ -1,23 +1,23 @@
 /**
- * quickPatientPrefill.ts — Parses search query strings into prefill data for 1-click quick patient creation.
- * Mandate 8e & 8n: Zero Dead-Ends for Solo Doctor and Small Clinic Reception.
+ * quickPatientPrefill.ts — Parses a patient search query into name/phone prefill fields
+ * for fast inline patient creation without losing what the receptionist already typed.
  */
 
-import type { QuickPatientPrefill } from "./searchEngineTypes";
+import { formatPhoneDisplay } from "@dental/shared";
+import type { QuickPatientPrefill } from "./types";
 
 function formatPhoneForInput(raw: string, digits: string): string {
-	if (digits.length === 10) {
-		return `+7 (${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6, 8)}-${digits.slice(8, 10)}`;
-	}
-	if (digits.length === 11 && (digits.startsWith("7") || digits.startsWith("8"))) {
-		const core = digits.slice(1);
-		return `+7 (${core.slice(0, 3)}) ${core.slice(3, 6)}-${core.slice(6, 8)}-${core.slice(8, 10)}`;
+	if (
+		digits.length === 10 ||
+		(digits.length === 11 && (digits.startsWith("7") || digits.startsWith("8")))
+	) {
+		return formatPhoneDisplay(digits);
 	}
 	return raw.startsWith("+") ? raw : `+7 ${raw}`;
 }
 
 export function parseSearchQueryForQuickPatient(rawQuery: string): QuickPatientPrefill {
-	const query = (rawQuery || "").trim();
+	const query = rawQuery.trim();
 	if (!query) {
 		return { fullName: "", phone: "" };
 	}

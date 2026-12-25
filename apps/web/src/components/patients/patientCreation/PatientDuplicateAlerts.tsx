@@ -1,5 +1,5 @@
 import React from "react";
-import type { PotentialDuplicateItem } from "../../schedule/patientSearchEngine";
+import type { PotentialDuplicateItem } from "../patientSearch";
 import { PatientDuplicateConflictAlert } from "./PatientDuplicateConflictAlert";
 import { PatientPotentialDuplicatesList } from "./PatientPotentialDuplicatesList";
 

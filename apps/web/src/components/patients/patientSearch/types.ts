@@ -87,3 +87,8 @@ export interface MergedPatientResult {
 	readonly unitedSafetyFlags: string[];
 	readonly summary: string;
 }
+
+export interface QuickPatientPrefill {
+	readonly fullName: string;
+	readonly phone: string;
+}

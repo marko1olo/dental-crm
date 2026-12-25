@@ -1,7 +1,6 @@
-import type { Patient } from "@dental/shared";
+import { normalizePhoneToNational, type Patient } from "@dental/shared";
 import { HttpResponseError } from "../../lib/apiResponseHandler";
 import { quickCreateSchedulePatient } from "../../services/scheduleApi";
-import { normalizePhoneToNational } from "../../utils/patientSearchUtils";
 import { logger } from "../../utils/logger";
 import { showToast } from "../GlobalToast";
 import type { QuickBookingAppointmentType } from "./patientReliabilityScore";

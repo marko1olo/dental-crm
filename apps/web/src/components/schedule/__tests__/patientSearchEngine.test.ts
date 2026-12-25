@@ -5,6 +5,7 @@ import { createTestPatient } from "./scheduleTestFixtures";
 import {
 	findPotentialDuplicates,
 	highlightSearchMatches,
+	parseSearchQueryForQuickPatient,
 	searchPatientsQuick,
 } from "../patientSearchEngine";
 
@@ -183,5 +184,161 @@ describe("Patient Quick Search & Highlighting Engine", () => {
 			phone: "+7 (999) 000-11-22",
 		});
 		assert.equal(noMatch.length, 0);
+	});
+
+	it("1.11 searchPatientsQuick — Finds patient by additional phone and highlights matched number", () => {
+		const patientsWithAltPhone: Patient[] = [
+			Object.assign(
+				createTestPatient({
+					id: "pat-alt",
+					fullName: "Орлов Максим Дмитриевич",
+					phone: "+7 (916) 111-00-00",
+				}),
+				{ mobilePhone: "+7 (905) 555-88-11" },
+			),
+			Object.assign(
+				createTestPatient({
+					id: "pat-admin-alt",
+					fullName: "Белова Анна Сергеевна",
+					phone: null,
+				}),
+				{
+					contactPhone: "+7 (904) 333-77-55",
+					administrativeProfile: {
+						patientPhone: "+7 (909) 444-22-33",
+					},
+				},
+			),
+		];
+
+		const resMobile = searchPatientsQuick(patientsWithAltPhone, "8811");
+		assert.equal(resMobile.length, 1);
+		assert.equal(resMobile[0]?.patient.id, "pat-alt");
+		assert.equal(resMobile[0]?.matchedBy, "phone");
+		assert.equal(
+			resMobile[0]?.phoneHighlights.some((part) => part.isMatch && part.text.replace(/\D/g, "") === "8811"),
+			true,
+		);
+
+		const resContact = searchPatientsQuick(patientsWithAltPhone, "7755");
+		assert.equal(resContact.length, 1);
+		assert.equal(resContact[0]?.patient.id, "pat-admin-alt");
+		assert.equal(resContact[0]?.matchedBy, "phone");
+		assert.equal(
+			resContact[0]?.phoneHighlights.some((part) => part.isMatch && part.text.replace(/\D/g, "") === "7755"),
+			true,
+		);
+
+		const resAdmin = searchPatientsQuick(patientsWithAltPhone, "2233");
+		assert.equal(resAdmin.length, 1);
+		assert.equal(resAdmin[0]?.patient.id, "pat-admin-alt");
+		assert.equal(resAdmin[0]?.matchedBy, "phone");
+		assert.equal(
+			resAdmin[0]?.phoneHighlights.some((part) => part.isMatch && part.text.replace(/\D/g, "") === "2233"),
+			true,
+		);
+	});
+
+	it("1.12 searchPatientsQuick — Finds patient typed in wrong keyboard layout ('Bdfyjd' -> 'Иванов') and Latin translit", () => {
+		const resMistype = searchPatientsQuick(samplePatients, "Bdfyjd");
+		assert.equal(resMistype.length >= 1, true);
+		assert.equal(resMistype[0]?.patient.id, "pat-1");
+		assert.equal(
+			resMistype[0]?.fullNameHighlights.some((part) => part.isMatch && part.text === "Иванов"),
+			true,
+		);
+
+		const resLatin = searchPatientsQuick(samplePatients, "Ivanov");
+		assert.equal(resLatin.length >= 1, true);
+		assert.equal(resLatin[0]?.patient.id, "pat-1");
+	});
+
+	it("1.13 searchPatientsQuick — Empty query fallback, whitespace, yo/case, hyphenated, family phone, child rep, CapsLock, and regex-DoS guards", () => {
+		const emptyNamePatients: Patient[] = [
+			createTestPatient({ id: "pat-no-name-phone", fullName: "   ", phone: "+7 (999) 222-33-44" }),
+			createTestPatient({ id: "pat-no-name-no-phone", fullName: "", phone: null }),
+		];
+		const emptyResults = searchPatientsQuick(emptyNamePatients, "");
+		assert.equal(emptyResults[0]?.fullNameHighlights[0]?.text, "+7 (999) 222-33-44");
+		assert.equal(emptyResults[1]?.fullNameHighlights[0]?.text, "ФИО не заполнено");
+		const whitespaceResults = searchPatientsQuick(emptyNamePatients, "   ");
+		assert.equal(whitespaceResults.length, 2);
+		assert.equal(whitespaceResults[1]?.fullNameHighlights[0]?.text, "ФИО не заполнено");
+		assert.deepEqual(highlightSearchMatches("", "Иванов"), []);
+		assert.deepEqual(highlightSearchMatches(null, "Иванов"), []);
+
+		const yoAndHyphenPatients: Patient[] = [
+			createTestPatient({
+				id: "pat-yo",
+				fullName: "Ёжиков Пётр",
+				phone: "+7 (901) 000-00-02",
+			}),
+			createTestPatient({
+				id: "pat-hyphen",
+				fullName: "Петрова-Водкина Анна",
+				phone: "+7 (902) 111-22-33",
+			}),
+			createTestPatient({
+				id: "pat-family-1",
+				fullName: "Морозов Алексей",
+				phone: "+7 (915) 777-88-99",
+			}),
+			createTestPatient({
+				id: "pat-family-2",
+				fullName: "Морозова Елена",
+				phone: "+7 (915) 777-88-99",
+			}),
+			createTestPatient({
+				id: "pat-child-rep",
+				fullName: "Морозов Тимур",
+				phone: null,
+				administrativeProfile: {
+					legalRepresentativeFullName: "Морозова Елена Викторовна",
+					legalRepresentativePhone: "+7 (915) 777-88-99",
+				},
+			}),
+		];
+		assert.equal(searchPatientsQuick(yoAndHyphenPatients, "ежиков")[0]?.patient.id, "pat-yo");
+		assert.equal(searchPatientsQuick(yoAndHyphenPatients, "ЁЖИКОВ")[0]?.patient.id, "pat-yo");
+		assert.equal(searchPatientsQuick(yoAndHyphenPatients, "петрова-водкина")[0]?.patient.id, "pat-hyphen");
+		assert.equal(searchPatientsQuick(yoAndHyphenPatients, "Водкина")[0]?.patient.id, "pat-hyphen");
+		assert.equal(searchPatientsQuick(yoAndHyphenPatients, "BDFYJD").length, 0);
+		assert.equal(searchPatientsQuick(samplePatients, "BDFYJD")[0]?.patient.id, "pat-1");
+
+		const sharedFamily = searchPatientsQuick(yoAndHyphenPatients, "8899");
+		const familyIds = sharedFamily.map((item) => item.patient.id).sort();
+		assert.deepEqual(familyIds, ["pat-child-rep", "pat-family-1", "pat-family-2"]);
+
+		const repNameMatch = searchPatientsQuick(yoAndHyphenPatients, "Морозова Елена Викторовна");
+		assert.equal(repNameMatch.some((item) => item.patient.id === "pat-child-rep"), true);
+
+		assert.deepEqual(searchPatientsQuick(yoAndHyphenPatients, "([\\*+]+".repeat(40)), []);
+		assert.equal(searchPatientsQuick(yoAndHyphenPatients, "И".repeat(600)).length, 0);
+
+		const taggedPatient: Patient = Object.assign(
+			createTestPatient({ id: "pat-tag", fullName: "Волков Олег", phone: "+7 (901) 000-00-01" }),
+			{ tags: ["VIP"], insurancePolicyNumber: "1234567890" },
+		);
+		assert.equal(searchPatientsQuick([taggedPatient], "---").length, 0);
+	});
+
+	it("1.14 parseSearchQueryForQuickPatient — Preserves exact formatting contract for fragments and international numbers", () => {
+		assert.deepEqual(parseSearchQueryForQuickPatient("916"), { fullName: "", phone: "+7 916" });
+		assert.deepEqual(parseSearchQueryForQuickPatient("9161234567"), {
+			fullName: "",
+			phone: "+7 (916) 123-45-67",
+		});
+		assert.deepEqual(parseSearchQueryForQuickPatient("89161234567"), {
+			fullName: "",
+			phone: "+7 (916) 123-45-67",
+		});
+		assert.deepEqual(parseSearchQueryForQuickPatient("+12345678901"), {
+			fullName: "",
+			phone: "+12345678901",
+		});
+		assert.deepEqual(parseSearchQueryForQuickPatient("Иванов +7 (916) 123-45-67"), {
+			fullName: "Иванов",
+			phone: "+7 (916) 123-45-67",
+		});
 	});
 });

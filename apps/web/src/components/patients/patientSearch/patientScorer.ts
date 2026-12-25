@@ -59,7 +59,7 @@ export function scorePatientSearch(
 	const snilsOrPolicyMatch = checkSnilsAndPolicyMatch(patient, normalizedQuery, queryDigits);
 	if (snilsOrPolicyMatch) return snilsOrPolicyMatch;
 
-	if (patient.tags) {
+	if (patient.tags && normalizedQuery) {
 		const tagsList = Array.isArray(patient.tags) ? patient.tags : [String(patient.tags)];
 		for (const t of tagsList) {
 			const normTag = normalizeCyrillicText(t);

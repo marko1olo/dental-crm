@@ -7,7 +7,7 @@ import { PatientSearchAutocomplete } from "../PatientSearchAutocomplete.js";
 import { PatientSearchDuplicateHint } from "../patientSearchAutocomplete/PatientSearchDuplicateHint.js";
 import { PatientSearchResultRow } from "../patientSearchAutocomplete/PatientSearchResultRow.js";
 import { PatientSearchDropdown } from "../patientSearchAutocomplete/PatientSearchDropdown.js";
-import { parseSearchQueryForQuickPatient } from "../../schedule/patientSearchEngine.js";
+import { parseSearchQueryForQuickPatient } from "../patientSearch/index.js";
 
 const samplePatients: Patient[] = [
 	{

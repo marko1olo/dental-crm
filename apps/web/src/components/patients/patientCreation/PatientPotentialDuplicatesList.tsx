@@ -1,7 +1,7 @@
 import { AlertTriangle, ExternalLink, Phone } from "lucide-react";
 import React from "react";
 import { DenteButton } from "../../ui";
-import type { PotentialDuplicateItem } from "../../schedule/patientSearchEngine";
+import type { PotentialDuplicateItem } from "../patientSearch";
 
 export interface PatientPotentialDuplicatesListProps {
 	readonly potentialDuplicates: readonly PotentialDuplicateItem[];

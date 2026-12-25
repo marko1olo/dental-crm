@@ -5,7 +5,7 @@
 import type { Patient } from "@dental/shared";
 import type React from "react";
 import type { PatientCoreDraft } from "../../../AppConstants";
-import type { PotentialDuplicateItem } from "../../schedule/patientSearchEngine";
+import type { PotentialDuplicateItem } from "../patientSearch";
 import type { PatientFieldRequirements } from "../patientFieldRequirementsConfig";
 
 export * from "./usePatientCreationTypes";
