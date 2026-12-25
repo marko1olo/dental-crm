@@ -159,12 +159,18 @@ export async function registerSigningAndEvidenceRoutes(
 		onHandlerError: handleMedLegalError,
 		handler: async ({ tx, organizationId, principal, body, reply }) => {
 			if (body.visitId) {
-				const ownership = await checkDoctorVisitOwnershipInTx(tx, {
+				const explicitVisitOwnership = await checkDoctorVisitOwnershipInTx(tx, {
 					organizationId,
 					principal,
 					visitId: body.visitId,
 				});
-				if (ownership.kind === "forbidden") {
+				if (explicitVisitOwnership.kind === "not_found") {
+					return reply.code(404).send({
+						error: "VisitNotFound",
+						message: "Визит не найден.",
+					});
+				}
+				if (explicitVisitOwnership.kind === "forbidden") {
 					return reply.code(403).send({
 						error: "PermissionDenied",
 						permission: "clinical.visit.own",
@@ -172,6 +178,56 @@ export async function registerSigningAndEvidenceRoutes(
 						message:
 							"Создание пакета подписания по чужому приёму ограничено лечащему врачу и руководству клиники.",
 					});
+				}
+			}
+			if (body.documentIds.length > 0) {
+				const docVisits = await tx
+					.select({
+						id: generatedDocuments.id,
+						visitId: generatedDocuments.visitId,
+					})
+					.from(generatedDocuments)
+					.where(
+						and(
+							eq(generatedDocuments.organizationId, organizationId),
+							inArray(generatedDocuments.id, body.documentIds),
+						),
+					);
+				const foundDocIds = new Set(docVisits.map((row) => row.id));
+				const missingDocIds = body.documentIds.filter((id) => !foundDocIds.has(id));
+				if (missingDocIds.length > 0) {
+					return reply.code(404).send({
+						error: "DocumentNotFound",
+						message: "Один или несколько документов не найдены.",
+					});
+				}
+				const derivedVisitIds = new Set<string>();
+				for (const row of docVisits) {
+					if (row.visitId && row.visitId !== body.visitId) {
+						derivedVisitIds.add(row.visitId);
+					}
+				}
+				for (const visitId of derivedVisitIds) {
+					const ownership = await checkDoctorVisitOwnershipInTx(tx, {
+						organizationId,
+						principal,
+						visitId,
+					});
+					if (ownership.kind === "not_found") {
+						return reply.code(404).send({
+							error: "VisitNotFound",
+							message: "Визит не найден.",
+						});
+					}
+					if (ownership.kind === "forbidden") {
+						return reply.code(403).send({
+							error: "PermissionDenied",
+							permission: "clinical.visit.own",
+							role: principal.role,
+							message:
+								"Создание пакета подписания по чужому приёму ограничено лечащему врачу и руководству клиники.",
+						});
+					}
 				}
 			}
 			const result = await createSigningPacketInTx(tx, {
@@ -194,6 +250,7 @@ export async function registerSigningAndEvidenceRoutes(
 		permission: MEDLEGAL_PERMISSIONS.signingWrite,
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		handler: async ({
+			principal,
 			organizationId,
 			runReadTx,
 			runWriteTx,
@@ -212,6 +269,19 @@ export async function registerSigningAndEvidenceRoutes(
 			const source = await runReadTx(async (tx) => {
 				const doc = await getDocumentById(organizationId, id, tx);
 				if (!doc) return { kind: "not_found" as const };
+				if (doc.visitId) {
+					const ownership = await checkDoctorVisitOwnershipInTx(tx, {
+						organizationId,
+						principal,
+						visitId: doc.visitId,
+					});
+					if (ownership.kind === "not_found") {
+						return { kind: "not_found" as const };
+					}
+					if (ownership.kind === "forbidden") {
+						return { kind: "forbidden" as const };
+					}
+				}
 				if (doc.status === "voided") return { kind: "voided" as const };
 				const patient = await getPatientByIdFromDb(
 					organizationId,
@@ -235,6 +305,15 @@ export async function registerSigningAndEvidenceRoutes(
 				return reply.code(404).send({
 					error: "DocumentNotFound",
 					message: "Документ не найден.",
+				});
+			}
+			if (source.kind === "forbidden") {
+				return reply.code(403).send({
+					error: "PermissionDenied",
+					permission: "clinical.visit.own",
+					role: principal.role,
+					message:
+						"Фиксация документа по чужому приёму ограничена лечащему врачу и руководству клиники.",
 				});
 			}
 			if (source.kind === "voided") {

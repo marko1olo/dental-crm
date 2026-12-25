@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { and, eq, sql } from "drizzle-orm";
-import { db } from "../../db/client.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	clinics,
 	egiszAuditLogs,
@@ -312,28 +312,30 @@ describe("EGISZ REMD: CDA R3 Statutory Validation & Outbox DLQ (PostgreSQL 18.4)
 
 		test("2.2 Live PostgreSQL 18.4 Outbox: HTTP 502/503 network error triggers exponential backoff", async () => {
 			// Enqueue a real package into egisz_outbox in PostgreSQL 18.4
-			const [insertedRow] = await db
-				.insert(egiszOutbox)
-				.values({
-					organizationId: ORG_ID,
-					visitId: VISIT_ID,
-					patientId: PATIENT_ID,
-					doctorId: DOCTOR_ID,
-					docTypeNsiCode: "108",
-					status: "ready_for_dispatch",
-					payloadXml: "<ClinicalDocument>Test 502</ClinicalDocument>",
-					payloadHashSha256: "a".repeat(64),
-					doctorSignaturePkcs7: "MIIFakeDoctorSig==",
-					doctorCertSerial: "1234567890",
-					doctorCertSubject: "CN=Стоматологов",
-					doctorSignedAt: new Date(),
-					attempts: 0,
-					maxAttempts: 5,
-					scheduledAt: new Date(),
-					nextAttemptAt: new Date(Date.now() - 1000), // Due now
-					dedupeKey: `audit-502-${Date.now()}`,
-				})
-				.returning();
+			const [insertedRow] = await withTenantWriteCtx(ORG_ID, async (tx) =>
+				tx
+					.insert(egiszOutbox)
+					.values({
+						organizationId: ORG_ID,
+						visitId: VISIT_ID,
+						patientId: PATIENT_ID,
+						doctorId: DOCTOR_ID,
+						docTypeNsiCode: "108",
+						status: "ready_for_dispatch",
+						payloadXml: "<ClinicalDocument>Test 502</ClinicalDocument>",
+						payloadHashSha256: "a".repeat(64),
+						doctorSignaturePkcs7: "MIIFakeDoctorSig==",
+						doctorCertSerial: "1234567890",
+						doctorCertSubject: "CN=Стоматологов",
+						doctorSignedAt: new Date(),
+						attempts: 0,
+						maxAttempts: 5,
+						scheduledAt: new Date(),
+						nextAttemptAt: new Date(Date.now() - 1000), // Due now
+						dedupeKey: `audit-502-${Date.now()}`,
+					})
+					.returning(),
+			);
 
 			assert.ok(insertedRow?.id, "Must insert outbox row into PostgreSQL 18.4");
 
@@ -364,10 +366,12 @@ describe("EGISZ REMD: CDA R3 Statutory Validation & Outbox DLQ (PostgreSQL 18.4)
 			assert.equal(processRes.failedCount, 1, "Must record 1 failure");
 
 			// Inspect row in PostgreSQL 18.4
-			const [updatedRow] = await db
-				.select()
-				.from(egiszOutbox)
-				.where(eq(egiszOutbox.id, insertedRow.id));
+			const [updatedRow] = await withTenantReadCtx(ORG_ID, async (tx) =>
+				tx
+					.select()
+					.from(egiszOutbox)
+					.where(eq(egiszOutbox.id, insertedRow.id)),
+			);
 
 			assert.ok(updatedRow);
 			assert.equal(updatedRow.status, "failed", "Status must transition to 'failed' on network error");
@@ -382,15 +386,17 @@ describe("EGISZ REMD: CDA R3 Statutory Validation & Outbox DLQ (PostgreSQL 18.4)
 			);
 
 			// Inspect audit log entry in PostgreSQL 18.4
-			const auditLogs = await db
-				.select()
-				.from(egiszAuditLogs)
-				.where(
-					and(
-						eq(egiszAuditLogs.organizationId, ORG_ID),
-						eq(egiszAuditLogs.entityId, insertedRow.id),
+			const auditLogs = await withTenantReadCtx(ORG_ID, async (tx) =>
+				tx
+					.select()
+					.from(egiszAuditLogs)
+					.where(
+						and(
+							eq(egiszAuditLogs.organizationId, ORG_ID),
+							eq(egiszAuditLogs.entityId, insertedRow.id),
+						),
 					),
-				);
+			);
 
 			assert.ok(auditLogs.length > 0, "Must record audit entry");
 			const retryLog = auditLogs.find((l) => l.eventType === "REMD_SEMD_RETRY_SCHEDULED");
@@ -399,28 +405,30 @@ describe("EGISZ REMD: CDA R3 Statutory Validation & Outbox DLQ (PostgreSQL 18.4)
 
 		test("2.3 Live PostgreSQL 18.4 DLQ Exhaustion: row enters Dead Letter Queue after 5 failed attempts", async () => {
 			// Enqueue package with attempts = 4 (1 attempt left before maxAttempts = 5)
-			const [dlqRow] = await db
-				.insert(egiszOutbox)
-				.values({
-					organizationId: ORG_ID,
-					visitId: VISIT_ID_2,
-					patientId: PATIENT_ID,
-					doctorId: DOCTOR_ID,
-					docTypeNsiCode: "108",
-					status: "failed",
-					payloadXml: "<ClinicalDocument>Test DLQ</ClinicalDocument>",
-					payloadHashSha256: "b".repeat(64),
-					doctorSignaturePkcs7: "MIIFakeDoctorSig2==",
-					doctorCertSerial: "1234567891",
-					doctorCertSubject: "CN=Стоматологов",
-					doctorSignedAt: new Date(),
-					attempts: 4,
-					maxAttempts: 5,
-					scheduledAt: new Date(),
-					nextAttemptAt: new Date(Date.now() - 1000), // Due now
-					dedupeKey: `audit-dlq-${Date.now()}`,
-				})
-				.returning();
+			const [dlqRow] = await withTenantWriteCtx(ORG_ID, async (tx) =>
+				tx
+					.insert(egiszOutbox)
+					.values({
+						organizationId: ORG_ID,
+						visitId: VISIT_ID_2,
+						patientId: PATIENT_ID,
+						doctorId: DOCTOR_ID,
+						docTypeNsiCode: "108",
+						status: "failed",
+						payloadXml: "<ClinicalDocument>Test DLQ</ClinicalDocument>",
+						payloadHashSha256: "b".repeat(64),
+						doctorSignaturePkcs7: "MIIFakeDoctorSig2==",
+						doctorCertSerial: "1234567891",
+						doctorCertSubject: "CN=Стоматологов",
+						doctorSignedAt: new Date(),
+						attempts: 4,
+						maxAttempts: 5,
+						scheduledAt: new Date(),
+						nextAttemptAt: new Date(Date.now() - 1000), // Due now
+						dedupeKey: `audit-dlq-${Date.now()}`,
+					})
+					.returning(),
+			);
 
 			assert.ok(dlqRow?.id);
 
@@ -449,10 +457,12 @@ describe("EGISZ REMD: CDA R3 Statutory Validation & Outbox DLQ (PostgreSQL 18.4)
 			assert.ok(processRes.processedCount >= 1, "Must process the due row");
 
 			// Verify row state in PostgreSQL 18.4
-			const [exhaustedRow] = await db
-				.select()
-				.from(egiszOutbox)
-				.where(eq(egiszOutbox.id, dlqRow.id));
+			const [exhaustedRow] = await withTenantReadCtx(ORG_ID, async (tx) =>
+				tx
+					.select()
+					.from(egiszOutbox)
+					.where(eq(egiszOutbox.id, dlqRow.id)),
+			);
 
 			assert.ok(exhaustedRow);
 			assert.equal(exhaustedRow.status, "failed", "Status must remain failed (DLQ)");
@@ -468,15 +478,17 @@ describe("EGISZ REMD: CDA R3 Statutory Validation & Outbox DLQ (PostgreSQL 18.4)
 			);
 
 			// Verify DLQ audit event in PostgreSQL 18.4
-			const dlqAuditLogs = await db
-				.select()
-				.from(egiszAuditLogs)
-				.where(
-					and(
-						eq(egiszAuditLogs.organizationId, ORG_ID),
-						eq(egiszAuditLogs.entityId, dlqRow.id),
+			const dlqAuditLogs = await withTenantReadCtx(ORG_ID, async (tx) =>
+				tx
+					.select()
+					.from(egiszAuditLogs)
+					.where(
+						and(
+							eq(egiszAuditLogs.organizationId, ORG_ID),
+							eq(egiszAuditLogs.entityId, dlqRow.id),
+						),
 					),
-				);
+			);
 
 			const dlqEvent = dlqAuditLogs.find((l) => l.eventType === "REMD_DLQ_EXHAUSTED");
 			assert.ok(dlqEvent, "Must record REMD_DLQ_EXHAUSTED audit event");

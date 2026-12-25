@@ -4,6 +4,7 @@ import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactori
 import { getPatientByIdFromDb } from "../../db/patientsQuery.js";
 import { warrantyCertificates } from "../../db/schema.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
+import { MEDLEGAL_PERMISSIONS } from "../medlegal/medlegalRbac.js";
 import {
 	PATIENT_CLINIC_AUTH_OPTIONS,
 	PATIENT_ID_UUID_PATTERN,
@@ -78,7 +79,7 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/patients/:patientId/reclamations",
-		permission: "patients.write",
+		permission: MEDLEGAL_PERMISSIONS.reclamationAdminAction,
 		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
 		handler: async ({ principal, organizationId: orgId, tx, req, reply }) => {
@@ -212,7 +213,7 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/patients/:patientId/reclamations/:reclamationId",
-		permission: "patients.write",
+		permission: MEDLEGAL_PERMISSIONS.reclamationAdminAction,
 		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
 		handler: async ({ organizationId: orgId, tx, req, reply }) => {
@@ -288,7 +289,7 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "DELETE",
 		path: "/api/patients/:patientId/reclamations/:reclamationId",
-		permission: "patients.write",
+		permission: MEDLEGAL_PERMISSIONS.reclamationAdminAction,
 		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
 		handler: async ({ organizationId: orgId, tx, req, reply }) => {

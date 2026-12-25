@@ -5,6 +5,7 @@ import type { FastifyInstance } from "fastify";
 import { eq } from "drizzle-orm";
 import {
 	clinics,
+	generatedDocuments,
 	organizations,
 	patients,
 	patientReclamations,
@@ -20,6 +21,7 @@ import { register as registerNdflRoutes } from "../../routes/documents/ndflCalcu
 import { register as registerTaxXmlRoutes } from "../../routes/documents/taxXml.js";
 import { registerEgiszModularRoutes } from "../../routes/egiszModules/egiszRoutes.js";
 import { registerMedLegalRoutes } from "../../routes/medlegal/index.js";
+import { registerPatientReclamationRoutes } from "../../routes/patients/reclamationRoutes.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import {
 	CLINIC_TOKEN_HEADER,
@@ -56,6 +58,8 @@ const OTHER_OWNER = fixtureUuid(NS, 27);
 const ADMIN_BARE_ID = fixtureUuid(NS, 28);
 const ADMIN_MEDICAL_ID = fixtureUuid(NS, 29);
 const DOCTOR_TWO_ID = fixtureUuid(NS, 30);
+const DOC_SMALL_VISIT = fixtureUuid(NS, 31);
+const DOC_OTHER = fixtureUuid(NS, 32);
 const DUMMY_UUID = fixtureUuid(NS, 99);
 
 const TEST_ROLES = [
@@ -254,6 +258,19 @@ describe("MedLegal Server RBAC Parity 1:1 (12+ roles + solo_doctor + BOLA, PG18 
 						status: "under_review",
 					})
 					.onConflictDoNothing();
+
+				await tx
+					.insert(generatedDocuments)
+					.values({
+						id: DOC_SMALL_VISIT,
+						organizationId: ORG_SMALL,
+						patientId: PATIENT_SMALL,
+						visitId: VISIT_SMALL,
+						kind: "informed_consent",
+						status: "draft",
+						title: "ИДС по визиту врача #1",
+					})
+					.onConflictDoNothing();
 			});
 
 			await withFixtureTenant(ORG_SOLO, async (tx) => {
@@ -362,6 +379,18 @@ describe("MedLegal Server RBAC Parity 1:1 (12+ roles + solo_doctor + BOLA, PG18 
 						doctorId: OTHER_OWNER,
 						complicationDetails: "Чужая претензия BOLA",
 						status: "under_review",
+					})
+					.onConflictDoNothing();
+
+				await tx
+					.insert(generatedDocuments)
+					.values({
+						id: DOC_OTHER,
+						organizationId: ORG_OTHER,
+						patientId: PATIENT_OTHER,
+						kind: "informed_consent",
+						status: "draft",
+						title: "Чужой документ другой клиники",
 					})
 					.onConflictDoNothing();
 			});
@@ -490,6 +519,7 @@ describe("MedLegal Server RBAC Parity 1:1 (12+ roles + solo_doctor + BOLA, PG18 
 
 			app = await createTenantTestApp();
 			await app.register(registerMedLegalRoutes);
+			await app.register(registerPatientReclamationRoutes);
 			await app.register(registerDiaryRevisionRoutes);
 			await app.register(registerNdflRoutes);
 			await app.register(registerTaxXmlRoutes);
@@ -1601,6 +1631,124 @@ describe("MedLegal Server RBAC Parity 1:1 (12+ roles + solo_doctor + BOLA, PG18 
 			})).statusCode,
 			200,
 			"solo_doctor can read own visit evidence-score",
+		);
+	});
+
+	it("7. Closes reclamation mutation leaks (call_center/marketer/lab/assistant/curator/doctor -> 403) and blocks document.visitId BOLA on freeze & signing-packets", async () => {
+		for (const role of [
+			"call_center_operator",
+			"marketer",
+			"lab_technician",
+			"assistant",
+			"senior_nurse",
+			"curator",
+			"doctor",
+			"accountant",
+			"system_admin",
+		] as const) {
+			assert.equal(
+				(await app.inject({
+					method: "POST",
+					url: `/api/patients/${PATIENT_SMALL}/reclamations`,
+					headers: mutHeaders(headersFor(role)),
+					payload: {
+						complicationDetails: `Попытка ${role}`,
+						doctorId: roleUserId(100, TEST_ROLES.indexOf("doctor")),
+					},
+				})).statusCode,
+				403,
+				`POST /api/patients/:id/reclamations must block ${role}`,
+			);
+			assert.equal(
+				(await app.inject({
+					method: "PUT",
+					url: `/api/patients/${PATIENT_SMALL}/reclamations/${REC_SMALL}`,
+					headers: mutHeaders(headersFor(role)),
+					payload: { status: "resolved" },
+				})).statusCode,
+				403,
+				`PUT /api/patients/:id/reclamations/:id must block ${role}`,
+			);
+			assert.equal(
+				(await app.inject({
+					method: "DELETE",
+					url: `/api/patients/${PATIENT_SMALL}/reclamations/${REC_SMALL}`,
+					headers: {
+						...headersFor(role),
+						"idempotency-key": generateUuidV7(),
+					},
+				})).statusCode,
+				403,
+				`DELETE /api/patients/:id/reclamations/:id must block ${role}`,
+			);
+		}
+
+		// Allowed roles pass RBAC on reclamations (registrar, senior_admin, owner, head_doctor, solo_doctor)
+		for (const hdrs of [
+			headersFor("registrar"),
+			headersFor("head_doctor"),
+			headersFor("owner"),
+			soloDoctorHeaders,
+		]) {
+			const res = await app.inject({
+				method: "POST",
+				url: `/api/patients/${hdrs === soloDoctorHeaders ? PATIENT_SOLO : PATIENT_SMALL}/reclamations`,
+				headers: mutHeaders(hdrs),
+				payload: { complicationDetails: "   " },
+			});
+			assert.equal(res.statusCode, 400, `Allowed role must pass RBAC -> 400 validation, got ${res.statusCode}: ${res.body}`);
+		}
+
+		// Doctor #2 cannot freeze Doctor #1's document (derived via document.visitId even without visitId param)
+		assert.equal(
+			(await app.inject({
+				method: "POST",
+				url: `/api/medlegal/documents/${DOC_SMALL_VISIT}/freeze`,
+				headers: mutHeaders(doctorTwoHeaders),
+				payload: {},
+			})).statusCode,
+			403,
+			"doctorTwo must be blocked (403) from freezing doctorOne's document via document.visitId",
+		);
+
+		// Doctor #2 cannot create signing-packet for Doctor #1's document without explicit visitId
+		assert.equal(
+			(await app.inject({
+				method: "POST",
+				url: "/api/medlegal/signing-packets",
+				headers: mutHeaders(doctorTwoHeaders),
+				payload: {
+					patientId: PATIENT_SMALL,
+					documentIds: [DOC_SMALL_VISIT],
+				},
+			})).statusCode,
+			403,
+			"doctorTwo must be blocked (403) from creating signing-packet for doctorOne's document without visitId",
+		);
+
+		// Cross-tenant documentId MUST return 404 (no existence or visitId leak)
+		assert.equal(
+			(await app.inject({
+				method: "POST",
+				url: `/api/medlegal/documents/${DOC_OTHER}/freeze`,
+				headers: mutHeaders(headersFor("doctor")),
+				payload: {},
+			})).statusCode,
+			404,
+			"Cross-tenant document freeze must return 404",
+		);
+		assert.equal(
+			(await app.inject({
+				method: "POST",
+				url: "/api/medlegal/signing-packets",
+				headers: mutHeaders(headersFor("doctor")),
+				payload: {
+					patientId: PATIENT_SMALL,
+					documentIds: [DOC_OTHER],
+				},
+			})).statusCode,
+			404,
+			"Cross-tenant documentId in signing-packets must return 404",
 		);
 	});
 });
