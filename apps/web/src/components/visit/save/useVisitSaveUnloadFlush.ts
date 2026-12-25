@@ -1,6 +1,6 @@
 import { useEffect, type MutableRefObject } from "react";
 import { generateUuidV7, type DentalSpecialty } from "@dental/shared";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
+import { autosaveVisitDraftRawApi } from "../../../services/visitApi";
 import type { VisitNoteForm } from "../../../AppHelpers";
 import { queuePendingVisitSave, visitNoteDraftFromForm } from "../../../AppHelpers";
 import { flushPendingStorageWrites } from "../../../lib/safeLocalStorage";
@@ -59,14 +59,9 @@ export async function flushVisitDraftKeepaliveOnExit(params: {
 		return false;
 	}
 	try {
-		const res = await fetch(`/api/visits/${params.visitId}/draft/autosave`, {
-			method: "PUT",
+		const res = await autosaveVisitDraftRawApi(params.visitId, unloadPayload, {
 			keepalive: true,
-			headers: denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
-				"Idempotency-Key": params.idempotencyKey || generateUuidV7(),
-			}),
-			body: unloadPayload,
+			idempotencyKey: params.idempotencyKey || generateUuidV7(),
 		});
 		if (!res.ok) {
 			clientLogger.warn("[useVisitSaveUnloadFlush] keepalive autosave returned non-OK", {

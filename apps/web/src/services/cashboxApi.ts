@@ -1491,3 +1491,72 @@ export async function closeCashboxShiftRequest(
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
 }
+
+function buildOptionalBranchQuerySuffix(clinicId: string | undefined): string {
+	const trimmedClinicId = clinicId?.trim();
+	return trimmedClinicId && trimmedClinicId !== "default" && trimmedClinicId !== "all"
+		? `?clinicId=${encodeURIComponent(trimmedClinicId)}`
+		: "";
+}
+
+/**
+ * Канонический GET /api/cash/cash-box (SSOT для кассовых ящиков, рассрочек и смены).
+ */
+export async function fetchCashBoxesRawRequest(
+	options?: ReadApiRequestOptions & { readonly clinicId?: string | undefined },
+): Promise<Response> {
+	const querySuffix = buildOptionalBranchQuerySuffix(options?.clinicId);
+	return fetch(`/api/cash/cash-box${querySuffix}`, {
+		method: "GET",
+		credentials: "same-origin",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+}
+
+/**
+ * Канонический GET /api/cashbox/shift (SSOT для текущего состояния кассовой смены).
+ */
+export async function fetchCashboxShiftRawRequest(
+	options?: ReadApiRequestOptions & { readonly clinicId?: string | undefined },
+): Promise<Response> {
+	const querySuffix = buildOptionalBranchQuerySuffix(options?.clinicId);
+	return fetch(`/api/cashbox/shift${querySuffix}`, {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+}
+
+/**
+ * Канонический POST /api/cashbox/payments (SSOT для оплаты счетов и гарантийных проводок).
+ * Сохраняет переданный вызывающим UUIDv7 Idempotency-Key без перегенерации на ретраях.
+ */
+export async function createCashboxPaymentRawRequest(
+	payload: Record<string, unknown> | string,
+	options?: CashboxRequestOptions,
+): Promise<Response> {
+	const serializedBody = typeof payload === "string" ? payload : JSON.stringify(payload);
+	return fetch("/api/cashbox/payments", {
+		method: "POST",
+		headers: buildCashboxMutHeaders(options),
+		body: serializedBody,
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+}
+
+/**
+ * Канонический POST /api/installments (SSOT для внутренней и банковской рассрочки).
+ * Сохраняет переданный вызывающим UUIDv7 Idempotency-Key без перегенерации на ретраях.
+ */
+export async function createInstallmentContractRawRequest(
+	payload: Record<string, unknown>,
+	options?: CashboxRequestOptions,
+): Promise<Response> {
+	return fetch("/api/installments", {
+		method: "POST",
+		headers: buildCashboxMutHeaders(options),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+}

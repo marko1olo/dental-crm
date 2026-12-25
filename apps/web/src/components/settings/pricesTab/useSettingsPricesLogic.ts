@@ -29,7 +29,7 @@ import {
 } from "./pricesExportPrintHelpers";
 import { showToast } from "../../GlobalToast";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
-import { exportPricelistApi } from "../../../services/pricelistApi";
+import { exportPricelistApi, scanAndImportPricelistApi } from "../../../services/pricelistApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import {
 	readSettingsErrorMessage,
@@ -454,14 +454,10 @@ export function useSettingsPricesLogic(propsOverrides?: UseSettingsPricesLogicPr
 				...(opts.fileBase64 ? { fileBase64: opts.fileBase64 } : {}),
 				...(opts.rawContent ? { rawContent: opts.rawContent } : {}),
 			};
-			const rawData = await settingsMutateUnknown(
-				"POST",
-				"/api/pricelist/scan-and-import",
-				payload,
-				{ headers },
-				"Ошибка сканирования прейскуранта",
-			);
-			const data = isPlainRecord(rawData) ? rawData : {};
+			const data = await scanAndImportPricelistApi(payload, {
+				headers,
+				fallbackErrorMessage: "Ошибка сканирования прейскуранта",
+			});
 			const scanResultNode = isPlainRecord(data.scanResult) ? data.scanResult : null;
 			const itemsList = (scanResultNode?.items ?? data.items) as Parameters<typeof mapScanItemsToDiffItems>[0];
 			if (itemsList && itemsList.length > 0) {
@@ -513,14 +509,10 @@ export function useSettingsPricesLogic(propsOverrides?: UseSettingsPricesLogicPr
 				})),
 				filename: scannerFile?.name || "pricelist.csv",
 			};
-			const rawData = await settingsMutateUnknown(
-				"POST",
-				"/api/pricelist/scan-and-import",
-				payload,
-				{ headers },
-				"Ошибка сохранения прейскуранта",
-			);
-			const data = isPlainRecord(rawData) ? rawData : {};
+			const data = await scanAndImportPricelistApi(payload, {
+				headers,
+				fallbackErrorMessage: "Ошибка сохранения прейскуранта",
+			});
 			const count = typeof data.committedCount === "number" ? data.committedCount : approvedItems.length;
 			showToast(`Прейскурант сохранён: ${count} услуг в каталоге клиники`, "success");
 			setIsMappingDiffOpen(false);
@@ -554,14 +546,10 @@ export function useSettingsPricesLogic(propsOverrides?: UseSettingsPricesLogicPr
 				...(opts.fileBase64 ? { fileBase64: opts.fileBase64 } : {}),
 				...(opts.rawContent ? { rawContent: opts.rawContent } : {}),
 			};
-			const rawData = await settingsMutateUnknown(
-				"POST",
-				"/api/pricelist/scan-and-import",
-				payload,
-				{ headers },
-				"Ошибка импорта прейскуранта",
-			);
-			const data = isPlainRecord(rawData) ? rawData : {};
+			const data = await scanAndImportPricelistApi(payload, {
+				headers,
+				fallbackErrorMessage: "Ошибка импорта прейскуранта",
+			});
 			const scanResultNode = isPlainRecord(data.scanResult) ? data.scanResult : null;
 			const scanItemsCount = Array.isArray(scanResultNode?.items) ? scanResultNode.items.length : 0;
 			const count = typeof data.committedCount === "number" ? data.committedCount : scanItemsCount;

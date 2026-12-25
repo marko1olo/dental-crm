@@ -5,7 +5,7 @@ import type { VisitNoteForm } from "../../../AppHelpers";
 import { queuePendingVisitSave, visitNoteDraftFromForm } from "../../../AppHelpers";
 import { enqueueOfflineMutation } from "../../../services/offline/offlineStorage";
 import { mergeClinical043DiariesNonDestructive } from "../../../services/sync/conflictResolver";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
+import { autosaveVisitDraftRawApi } from "../../../services/visitApi";
 import { showToast } from "../../GlobalToast";
 import { broadcastClinicalEntityChange } from "../../../services/storage";
 import { unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
@@ -143,13 +143,9 @@ export function useVisitSaveExecutor(params: UseVisitSaveExecutorParams) {
 
 			try {
 				const idempotencyKey = generateUuidV7();
-				const response = await fetch(`/api/visits/${effectiveVisitId}/draft/autosave`, {
-					method: "PUT",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": idempotencyKey,
-					}),
-					body: JSON.stringify({
+				const response = await autosaveVisitDraftRawApi(
+					effectiveVisitId,
+					{
 						patientId: effectivePatientId,
 						selectedSpecialty: toDentalSpecialty(selectedSpecialty),
 						transcript: tr,
@@ -157,8 +153,9 @@ export function useVisitSaveExecutor(params: UseVisitSaveExecutorParams) {
 						baseRevision: activeVisit?.revision ?? null,
 						clientDraftId: `visit-draft-${effectiveVisitId}`,
 						clientSavedAt,
-					}),
-				});
+					},
+					{ idempotencyKey },
+				);
 
 				if (response.status === 409) {
 					let serverConflictDraft: VisitDraftAutosave | null = null;

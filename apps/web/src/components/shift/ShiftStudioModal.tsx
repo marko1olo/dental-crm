@@ -18,8 +18,7 @@ import React, { useState, useEffect, useId, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { Calendar, CheckCircle2, FileText, Layers, RefreshCw, ShieldCheck, X } from "lucide-react";
 import { generateUuidV7, kopecksToRub, rubToKopecks } from "@dental/shared";
-import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
-import { closeCashboxShiftRequest } from "../../services/cashboxApi";
+import { closeCashboxShiftRequest, fetchCashboxShiftRawRequest } from "../../services/cashboxApi";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { useAppStore } from "../../store/appStore";
 import { showToast } from "../GlobalToast";
@@ -207,7 +206,7 @@ export const ShiftStudioModal: React.FC<ShiftStudioModalProps> = ({
 		const loadLiveShiftData = async () => {
 			try {
 				const [shiftRes, journalRes] = await Promise.all([
-					fetch("/api/cashbox/shift", { headers: denteClinicalReadHeaders() }),
+					fetchCashboxShiftRawRequest(),
 					fetchCashboxShiftsRaw(),
 				]);
 

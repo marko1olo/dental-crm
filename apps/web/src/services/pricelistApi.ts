@@ -17,8 +17,10 @@ import { generateUuidV7 } from "@dental/shared";
 import {
 	HttpResponseError,
 	extractCleanServerErrorMessage,
+	isPlainRecord,
 	parseContentDispositionFilename,
 	readApiErrorPayload,
+	unwrapApiEnvelope,
 } from "../lib/apiResponseHandler";
 import {
 	denteAdminSecretHeaderName,
@@ -573,4 +575,71 @@ export async function bulkAdjustPricelistApi(
 	}
 
 	return parsed.data;
+}
+
+/**
+ * Канонический POST /api/pricelist/scan-and-import (SSOT для превью, коммита диффа и плоского импорта прайса).
+ * При передаче FormData заголовок Content-Type не выставляется — boundary формирует браузер.
+ */
+export async function scanAndImportPricelistApi(
+	payload: Record<string, unknown> | FormData,
+	options?: PricelistRequestOptions & {
+		readonly idempotencyKey?: string | undefined;
+		readonly fallbackErrorMessage?: string | undefined;
+	},
+): Promise<Record<string, unknown>> {
+	const isFormData = typeof FormData !== "undefined" && payload instanceof FormData;
+	const rawExtra = stripForbiddenAdminSecret(options?.headers);
+	const extra: Record<string, string> = {};
+	for (const [key, val] of Object.entries(rawExtra)) {
+		if (isFormData && key.toLowerCase() === "content-type") continue;
+		extra[key] = val;
+	}
+	const baseHeaders: Record<string, string> = {
+		Accept: "application/json",
+		...(isFormData ? {} : { "Content-Type": "application/json" }),
+		...extra,
+	};
+	const existingKey = Object.entries(extra).find(
+		([key, val]) => key.toLowerCase() === "idempotency-key" && val.trim().length > 0,
+	)?.[1];
+	const resolvedKey = options?.idempotencyKey?.trim() || existingKey?.trim() || generateUuidV7();
+	const res = await fetch("/api/pricelist/scan-and-import", {
+		method: "POST",
+		headers: denteClinicalMutationHeaders({
+			...baseHeaders,
+			"Idempotency-Key": resolvedKey,
+		}),
+		body: isFormData ? payload : JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+
+	if (!res.ok) {
+		throw await buildCleanPricelistError(
+			res,
+			(status) =>
+				buildStandardReadErrorMessage(
+					status,
+					options?.fallbackErrorMessage ?? "импорта прейскуранта",
+					"Маршрут импорта прейскуранта не найден.",
+				),
+		);
+	}
+
+	let raw: unknown;
+	try {
+		raw = await res.json();
+	} catch (err: unknown) {
+		clientLogger.warn(
+			"[pricelistApi] Некорректный JSON при сканировании/импорте прейскуранта",
+			err,
+			{ module: "Network" },
+		);
+		throw new HttpResponseError(
+			`${options?.fallbackErrorMessage ?? "Ошибка сканирования прейскуранта"}: повреждённый ответ сервера.`,
+			res.status,
+		);
+	}
+	const unwrapped = unwrapApiEnvelope(raw);
+	return isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : {};
 }

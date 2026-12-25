@@ -2,7 +2,9 @@ import type { SpeechChunkUploadInput, SpeechRecordingAssembly, SpeechTranscripti
 import { useCallback, useRef } from "react";
 import { loadPendingSpeechChunks, operatorReadableErrorDetail, operatorWorkflowFailureMessage, removePendingSpeechChunkById, responseErrorMessage, responseStatusFailureLabel, speechGatewayCanUpload } from "../../../AppHelpers";
 import { showToast } from "../../../components/GlobalToast";
+import { HttpResponseError, isPlainRecord } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
+import { postSpeechTranscribeChunkRaw } from "../../../services/voice/offlineQueue/offlineQueueNetworkSync";
 import { useAppStore } from "../../../store/appStore";
 import { useVisitStore } from "../../../store/visitStore";
 import { logger } from "../../../utils/logger";
@@ -19,16 +21,35 @@ export function useVisitSpeechTranscription({
 	const speechUploadPromisesRef = useRef<Set<Promise<void>>>(new Set());
 
 	const submitSpeechChunk = useCallback(async (input: SpeechChunkUploadInput): Promise<SpeechTranscriptionResponse> => {
-		const res = await fetchWithHandling("/api/speech/transcribe-chunk", {
-			method: "POST", headers: auth.denteClinicalMutationHeaders({ "Content-Type": "application/json" }), body: JSON.stringify(input),
+		const res = await postSpeechTranscribeChunkRaw(JSON.stringify(input), {
+			headers: auth.denteClinicalMutationHeaders(),
 		});
+		if (!res.ok) {
+			let rawDetail: string | null = null;
+			try {
+				const errJson: unknown = await res.json();
+				if (isPlainRecord(errJson)) {
+					rawDetail =
+						typeof errJson.message === "string"
+							? errJson.message
+							: typeof errJson.error === "string"
+								? errJson.error
+								: null;
+				}
+			} catch (parseErr: unknown) {
+				logger.warn("[useVisitSpeechTranscription] Failed to parse error JSON:", parseErr);
+			}
+			throw new HttpResponseError(
+				`Распознавание речи не выполнено: ${operatorReadableErrorDetail(rawDetail) ?? responseStatusFailureLabel(res)}`,
+				res.status,
+			);
+		}
 		const payload = (await res.json()) as SpeechTranscriptionResponse & { error?: unknown; message?: unknown };
 		if (payload.chunk?.status === "needs_provider_key" && !payload.chunk.transcript.trim()) {
-			throw new Error("Серверное распознавание сейчас недоступно; аудио осталось в локальной очереди.");
-		}
-		if (!res.ok) {
-			const rawDetail = typeof payload.message === "string" ? payload.message : typeof payload.error === "string" ? payload.error : null;
-			throw new Error(`Распознавание речи не выполнено: ${operatorReadableErrorDetail(rawDetail) ?? responseStatusFailureLabel(res)}`);
+			throw new HttpResponseError(
+				"Серверное распознавание сейчас недоступно; аудио осталось в локальной очереди.",
+				res.status,
+			);
 		}
 		return payload;
 	}, [auth.denteClinicalMutationHeaders]);

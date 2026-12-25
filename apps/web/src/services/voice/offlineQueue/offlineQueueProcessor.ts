@@ -30,7 +30,7 @@ export async function processPendingQueue(
 		try {
 			const syncResult = options.syncHandler
 				? await options.syncHandler(record)
-				: await executeDefaultSyncHandler(record, options.syncEndpoint ?? "/api/speech/transcribe-chunk");
+				: await executeDefaultSyncHandler(record, options.syncEndpoint);
 
 			if (syncResult.success) {
 				const syncedRec: PendingTranscriptionRecord = {

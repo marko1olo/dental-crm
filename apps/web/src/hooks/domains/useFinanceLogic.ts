@@ -1,4 +1,3 @@
-import { z } from "zod";
 import {
 	type Dashboard,
 	type GeneratedDocument,
@@ -18,10 +17,8 @@ import { showToast } from "../../components/GlobalToast";
 import { getErrorStatus } from "../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../lib/panelStateText";
 import {
-	clinicQueryKeys,
 	resolveActiveClinicQueryOrgId,
 	useClinicDomainInvalidation,
-	useClinicMutation,
 } from "../../lib/query/index";
 import {
 	normalizeRubAmountInput,
@@ -30,7 +27,7 @@ import {
 import { useAppStore } from "../../store/appStore";
 import { useDocumentStore } from "../../store/documentStore";
 import { StaffActionAuditService } from "../../services/audit/staffActionAuditService";
-import { fetchWithHandling } from "../../utils/networkUtils";
+import { createCashboxPaymentRawRequest } from "../../services/cashboxApi";
 import { enqueueOfflinePayment } from "../../offline/offlinePaymentQueue";
 import { useShallow } from "zustand/react/shallow";
 
@@ -66,17 +63,6 @@ export function useFinanceLogic({
 	const paymentMutationIdRef = useRef<string | null>(null);
 	const activeOrgId = resolveActiveClinicQueryOrgId();
 	const invalidateDomains = useClinicDomainInvalidation(activeOrgId);
-	useClinicMutation<Record<string, unknown>, Record<string, unknown>>({
-		endpoint: "/api/cashbox/payments",
-		method: "POST",
-		responseSchema: z.record(z.string(), z.unknown()),
-		invalidates: () => [
-			clinicQueryKeys.billing.all(activeOrgId),
-			clinicQueryKeys.invoices.all(activeOrgId),
-			clinicQueryKeys.patients.all(activeOrgId),
-		],
-		offlinePolicy: "enqueue_outbox",
-	});
 
 	const { isPaymentSaving, setIsPaymentSaving } = useAppStore(useShallow((s) => ({ isPaymentSaving: s.isPaymentSaving, setIsPaymentSaving: s.setIsPaymentSaving })));
 
@@ -186,14 +172,8 @@ export function useFinanceLogic({
 				? "family_wallet"
 				: paymentMethod;
 
-			response = await fetchWithHandling("/api/cashbox/payments", {
-				method: "POST",
-				headers: auth.denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": paymentClientMutationId,
-					// Canonical SSOT routing: "Idempotency-Key": familyClientMutationId
-				}),
-				body: JSON.stringify({
+			response = await createCashboxPaymentRawRequest(
+				{
 					patientId: documentPatient.id,
 					visitId: realActiveVisitId ?? undefined,
 					invoiceId: documentForPayment?.id ?? undefined,
@@ -204,8 +184,15 @@ export function useFinanceLogic({
 					payerFullName: paymentPayerName || documentPatient.fullName,
 					buyerInn: normalizedPayerInn || undefined,
 					note: "Оплата из рабочего экрана CRM",
-				}),
-			});
+				},
+				{
+					headers: auth.denteClinicalMutationHeaders(),
+					idempotencyKey: paymentClientMutationId,
+				},
+			);
+			if (response.status === 502 || response.status === 503 || response.status === 504) {
+				throw new Error(`HTTP ${response.status} ${response.statusText}`);
+			}
 			if (!response.ok) {
 				setError(await responseErrorMessage(response, "Оплата не записана"));
 				return false;

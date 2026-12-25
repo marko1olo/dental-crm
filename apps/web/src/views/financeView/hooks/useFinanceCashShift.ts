@@ -11,6 +11,8 @@ import {
 } from "../../../lib/query/index";
 import {
 	closeCashboxShiftRequest,
+	fetchCashBoxesRawRequest,
+	fetchCashboxShiftRawRequest,
 	openCashboxShiftRequest,
 } from "../../../services/cashboxApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
@@ -162,10 +164,6 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 	const activeOrgId = resolveActiveClinicQueryOrgId();
 	const activeBranchId = useAppStore((s) => s.activeClinicId) ?? "default";
 	const scopeKey = `${activeOrgId}:${activeBranchId}`;
-	const branchQuerySuffix =
-		activeBranchId !== "default" && activeBranchId !== "all"
-			? `?clinicId=${encodeURIComponent(activeBranchId)}`
-			: "";
 	const openStorageKey = buildCashShiftStorageKey("dente_cash_shift_open", activeOrgId, activeBranchId);
 	const numberStorageKey = buildCashShiftStorageKey("dente_cash_shift_number", activeOrgId, activeBranchId);
 	const deltaKopStorageKey = buildCashShiftStorageKey("dente_cash_shift_delta_kop", activeOrgId, activeBranchId);
@@ -206,7 +204,8 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 
 	const cashBoxQuery = useClinicQuery({
 		queryKey: clinicQueryKeys.billing.cashShift(activeOrgId, `${activeBranchId}:cash-box`),
-		endpoint: `/api/cash/cash-box${branchQuerySuffix}`,
+		responseFn: ({ signal, headers }) =>
+			fetchCashBoxesRawRequest({ clinicId: activeBranchId, signal, headers }),
 		responseSchema: cashBoxResponseSchema,
 		enabled: typeof window !== "undefined",
 		staleTime: 15_000,
@@ -215,7 +214,8 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 
 	const shiftQuery = useClinicQuery({
 		queryKey: clinicQueryKeys.billing.cashShift(activeOrgId, `${activeBranchId}:shift`),
-		endpoint: `/api/cashbox/shift${branchQuerySuffix}`,
+		responseFn: ({ signal, headers }) =>
+			fetchCashboxShiftRawRequest({ clinicId: activeBranchId, signal, headers }),
 		responseSchema: cashShiftSnapshotSchema,
 		enabled: typeof window !== "undefined",
 		staleTime: 15_000,

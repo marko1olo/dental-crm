@@ -72,6 +72,20 @@ function resolveCategory(raw: string | undefined): DoctorCompletedServiceItem["c
 	return "therapy";
 }
 
+export async function fetchPayrollCalculationsRawRequest(
+	query: URLSearchParams | Readonly<Record<string, string>>,
+	options?: {
+		readonly headers?: Readonly<Record<string, string>> | undefined;
+		readonly signal?: AbortSignal | undefined;
+	},
+): Promise<Response> {
+	const params = query instanceof URLSearchParams ? query : new URLSearchParams(query);
+	return fetch(`/api/v1/payroll/calculations?${params.toString()}`, {
+		headers: getDenteAuthHeaders(options?.headers ? { ...options.headers } : {}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+}
+
 export async function fetchDoctorEarningsWithStatusApi(
 	params: FetchDoctorEarningsParams,
 ): Promise<FetchDoctorEarningsWithStatusResult> {
@@ -87,11 +101,8 @@ export async function fetchDoctorEarningsWithStatusApi(
 	if (params.commissionPercent !== undefined) {
 		queryObj.commissionPercent = String(params.commissionPercent);
 	}
-	const query = new URLSearchParams(queryObj);
 
-	const res = await fetch(`/api/v1/payroll/calculations?${query.toString()}`, {
-		headers: getDenteAuthHeaders(),
-	});
+	const res = await fetchPayrollCalculationsRawRequest(queryObj);
 	const data = await parseJsonEnvelope(
 		res,
 		fetchCalculationsResponseSchema,

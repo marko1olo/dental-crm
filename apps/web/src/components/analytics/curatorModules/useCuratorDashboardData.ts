@@ -4,6 +4,7 @@ import { showToast } from "../../GlobalToast";
 import { isPlainRecord, parseJsonEnvelope } from "../../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { updatePatientAdministrativeProfileRawRequest } from "../../../services/patientsApi";
 import { normalizeToCuratorFunnelStage } from "../../treatment-plans/curatorStageMapping";
 
 export function formatCuratorLoadError(status?: number): string {
@@ -162,15 +163,10 @@ export function useCuratorDashboardData(initialError?: string | null) {
 				body: JSON.stringify({ patientId, treatmentPlanId, stage: nextStage }),
 			});
 			if (!res.ok) {
-				const fallbackRes = await fetch(`/api/patients/${encodeURIComponent(patientId)}/administrative-profile`, {
-					method: "PUT",
-					headers: {
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-						...denteClinicalMutationHeaders(),
-					},
-					body: JSON.stringify({ curatorFunnelStage: nextStage, treatmentPlanId }),
-				});
+				const fallbackRes = await updatePatientAdministrativeProfileRawRequest(
+					patientId,
+					{ curatorFunnelStage: nextStage, treatmentPlanId },
+				);
 				if (!fallbackRes.ok) {
 					throw new Error(`Stage persistence rejected (${fallbackRes.status})`);
 				}

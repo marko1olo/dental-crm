@@ -18,7 +18,7 @@ import {
 import { denteQueryClient } from "../queryClient.js";
 import {
 	parseJsonEnvelope,
-	type HttpResponseError,
+	HttpResponseError,
 	type JsonValidator,
 } from "../apiResponseHandler.js";
 import { denteClinicalReadHeaders } from "../denteRequestHeaders.js";
@@ -35,8 +35,14 @@ export {
 	type CombinedAbortSignalResult,
 };
 
+export interface ClinicQueryCustomResponseArgs {
+	readonly signal: AbortSignal;
+	readonly headers: Record<string, string>;
+}
+
 export interface FetchClinicQueryParams<TOutput> {
-	readonly endpoint: string;
+	readonly endpoint?: string | undefined;
+	readonly responseFn?: ((args: ClinicQueryCustomResponseArgs) => Promise<Response>) | undefined;
 	readonly responseSchema: JsonValidator<TOutput>;
 	readonly signal?: AbortSignal | undefined;
 	readonly timeoutMs?: number | undefined;
@@ -65,12 +71,19 @@ export async function fetchClinicQueryData<TOutput>(
 
 	try {
 		const headers = denteClinicalReadHeaders(params.headers ?? {});
-		const targetUrl = resolveApiUrl(params.endpoint);
-		const response = await fetchImpl(targetUrl, {
-			method: "GET",
-			headers,
-			signal,
-		});
+		let response: Response;
+		if (params.responseFn) {
+			response = await params.responseFn({ signal, headers });
+		} else if (params.endpoint !== undefined) {
+			const targetUrl = resolveApiUrl(params.endpoint);
+			response = await fetchImpl(targetUrl, {
+				method: "GET",
+				headers,
+				signal,
+			});
+		} else {
+			throw new HttpResponseError("Не указан адрес запроса клиники.", 400);
+		}
 		return await parseJsonEnvelope(
 			response,
 			params.responseSchema,
@@ -83,7 +96,8 @@ export async function fetchClinicQueryData<TOutput>(
 
 export interface ClinicQueryOptions<TOutput, TSelected = TOutput> {
 	readonly queryKey: QueryKey;
-	readonly endpoint: string;
+	readonly endpoint?: string | undefined;
+	readonly responseFn?: ((args: ClinicQueryCustomResponseArgs) => Promise<Response>) | undefined;
 	readonly responseSchema: JsonValidator<TOutput>;
 	readonly enabled?: boolean | undefined;
 	readonly staleTime?: number | undefined;
@@ -111,6 +125,7 @@ export function useClinicQuery<TOutput, TSelected = TOutput>(
 		queryFn: ({ signal }) =>
 			fetchClinicQueryData({
 				endpoint: options.endpoint,
+				...(options.responseFn !== undefined ? { responseFn: options.responseFn } : {}),
 				responseSchema: options.responseSchema,
 				signal,
 				timeoutMs: options.timeoutMs,

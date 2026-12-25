@@ -98,8 +98,17 @@ export type ClinicMutationOutcome<TOutput> =
 	| ClinicMutationSuccessOutcome<TOutput>
 	| ClinicMutationQueuedOutcome;
 
+export interface ClinicMutationRequestArgs<TInput> {
+	readonly input: TInput;
+	readonly headers: Record<string, string>;
+	readonly idempotencyKey: string;
+	readonly signal: AbortSignal;
+	readonly body: BodyInit | undefined;
+}
+
 export interface ClinicMutationOptions<TInput, TOutput> {
-	readonly endpoint: string | ((input: TInput) => string);
+	readonly endpoint?: string | ((input: TInput) => string) | undefined;
+	readonly requestFn?: ((args: ClinicMutationRequestArgs<TInput>) => Promise<Response>) | undefined;
 	readonly method: "POST" | "PUT" | "PATCH" | "DELETE";
 	readonly responseSchema: JsonValidator<TOutput>;
 	readonly invalidates: (output: TOutput, input: TInput) => readonly QueryKey[];
@@ -275,7 +284,7 @@ export async function executeClinicMutation<TInput, TOutput>(
 	const resolvedEndpoint =
 		typeof options.endpoint === "function"
 			? options.endpoint(input)
-			: options.endpoint;
+			: (options.endpoint ?? "");
 	const { serializedBody, rawBody } = resolveBodyPayload(options, input);
 	const errorTitle = options.errorTitle ?? "Не удалось сохранить изменения";
 
@@ -343,12 +352,23 @@ export async function executeClinicMutation<TInput, TOutput>(
 			};
 			const headers = denteClinicalMutationHeaders(baseHeaders);
 
-			const response = await fetchImpl(targetUrl, {
-				method: options.method,
-				headers,
-				...(serializedBody !== undefined ? { body: serializedBody } : {}),
-				signal,
-			});
+			let response: Response;
+			if (options.requestFn) {
+				response = await options.requestFn({
+					input,
+					headers,
+					idempotencyKey,
+					signal,
+					body: serializedBody,
+				});
+			} else {
+				response = await fetchImpl(targetUrl, {
+					method: options.method,
+					headers,
+					...(serializedBody !== undefined ? { body: serializedBody } : {}),
+					signal,
+				});
+			}
 
 			if (
 				(response.status === 502 ||

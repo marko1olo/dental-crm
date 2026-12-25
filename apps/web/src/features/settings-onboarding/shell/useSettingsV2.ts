@@ -27,6 +27,8 @@ import { clientLogger } from "../../../services/logging/clientLogger";
 import {
 	extractSettingsFieldErrors,
 	readSettingsErrorMessage,
+	saveSettingsBatchRawRequest,
+	type SettingsBatchRequestPayload,
 } from "../../../services/settingsApi";
 import { saveServerUiPreferencesApi } from "../../../services/uiPreferencesApi";
 import { useThemeStore } from "../../../store/themeStore";
@@ -336,8 +338,12 @@ export function useSettingsV2(options: UseSettingsV2Options = {}) {
 		errorTitle: "Не удалось загрузить историю изменений настроек",
 	});
 
-	const batchSaveMutation = useClinicMutation({
-		endpoint: "/api/settings/v2/batch",
+	const batchSaveMutation = useClinicMutation<
+		SettingsBatchRequestPayload,
+		z.infer<typeof batchSaveResponseSchema>
+	>({
+		requestFn: ({ input, headers, idempotencyKey, signal }) =>
+			saveSettingsBatchRawRequest(input, { headers, idempotencyKey, signal }),
 		method: "PUT",
 		responseSchema: batchSaveResponseSchema,
 		offlinePolicy: "online_only_with_retry_toast",

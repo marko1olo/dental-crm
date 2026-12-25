@@ -15,6 +15,7 @@ import {
 	resolveActiveClinicQueryOrgId,
 	useClinicMutation,
 } from "../../../lib/query/index.js";
+import { createCashboxPaymentRawRequest } from "../../../services/cashboxApi.js";
 import { saveStoredInvoices } from "../invoicesStorage.js";
 import { isUuid } from "../usePatientInstallmentsApi.js";
 import { showToast } from "../../GlobalToast.js";
@@ -32,7 +33,12 @@ export function useInvoicesViewLogic(
 		Record<string, unknown>,
 		z.infer<typeof warrantyPaymentResponseSchema>
 	>({
-		endpoint: "/api/cashbox/payments",
+		requestFn: ({ input, headers, idempotencyKey, signal }) =>
+			createCashboxPaymentRawRequest(input, {
+				headers,
+				idempotencyKey,
+				signal,
+			}),
 		method: "POST",
 		responseSchema: warrantyPaymentResponseSchema,
 		invalidates: () => [clinicQueryKeys.invoices.all(activeOrgId), clinicQueryKeys.billing.all(activeOrgId)],

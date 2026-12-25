@@ -10,6 +10,7 @@ import {
 	denteClinicalReadHeaders,
 } from "../../lib/denteRequestHeaders";
 import { fetchPatientConsents } from "../../components/documents/services/documentsApiClient";
+import { saveSettingsBatchRawRequest } from "../../services/settingsApi";
 import {
 	AUTOPILOT_SETTINGS_KEYS,
 	attributedPaymentsReportSchema,
@@ -457,24 +458,17 @@ export async function toggleAutopilotSettingRequest(params: {
 	readonly key: string;
 	readonly value: boolean;
 }): Promise<void> {
-	const res = await fetch("/api/settings/v2/batch", {
-		method: "PUT",
-		headers: denteClinicalMutationHeaders({
-			"Content-Type": "application/json",
-			"Idempotency-Key": generateUuidV7(),
-		}),
-		body: JSON.stringify({
-			items: [
-				{
-					scopeType: "org",
-					scopeId: null,
-					key: params.key,
-					value: params.value,
-				},
-			],
-			changeSource: "ui",
-			reason: "Переключение параметра автопилота выручки",
-		}),
+	const res = await saveSettingsBatchRawRequest({
+		items: [
+			{
+				scopeType: "org",
+				scopeId: null,
+				key: params.key,
+				value: params.value,
+			},
+		],
+		changeSource: "ui",
+		reason: "Переключение параметра автопилота выручки",
 	});
 	await parseJsonEnvelope(
 		res,

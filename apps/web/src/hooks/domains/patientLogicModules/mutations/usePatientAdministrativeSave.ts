@@ -25,6 +25,7 @@ import {
 	useClinicDomainInvalidation,
 	useClinicMutation,
 } from "../../../../lib/query/index";
+import { updatePatientAdministrativeProfileRawRequest } from "../../../../services/patientsApi";
 import { usePatientStore } from "../../../../store/patientStore";
 import type { PatientMutationAuthContext } from "../patientLogicTypes";
 
@@ -83,7 +84,15 @@ export function usePatientAdministrativeSave({
 		},
 		Patient
 	>({
-		endpoint: (input) => `/api/patients/${input.patientId}/administrative-profile`,
+		requestFn: ({ input, headers, idempotencyKey, signal }) =>
+			updatePatientAdministrativeProfileRawRequest(
+				input.patientId,
+				{
+					...input.payload,
+					...(input.expectedUpdatedAt ? { expectedUpdatedAt: input.expectedUpdatedAt } : {}),
+				},
+				{ headers, idempotencyKey, signal },
+			),
 		method: "PUT",
 		responseSchema: patientSchema,
 		invalidates: () => [clinicQueryKeys.patients.all(activeOrgId)],

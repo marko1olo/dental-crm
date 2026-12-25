@@ -8,11 +8,11 @@
 import React, { useCallback, useState } from "react";
 import { AlertTriangle, FileBarChart2, Settings2, ShieldCheck } from "lucide-react";
 import {
+	fetchCashBoxesRawRequest,
 	fetchFiscalXReportApi,
 	updateCashBoxApi,
 	type FiscalXReportResponse,
 } from "../../../services/cashboxApi.js";
-import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders.js";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler.js";
 import { parseNonNegativeRublesDraft } from "../../../utils/strictNumberParsing.js";
 import { showToast } from "../../GlobalToast.js";
@@ -161,7 +161,7 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 		setIsLoadingBoxes(true);
 		setBoxEditorError(null);
 		try {
-			const res = await fetch("/api/cash/cash-box", { headers: denteClinicalReadHeaders() });
+			const res = await fetchCashBoxesRawRequest();
 			if (!res.ok) {
 				throw new Error("Не удалось загрузить список кассовых ящиков.");
 			}

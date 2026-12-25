@@ -12,6 +12,7 @@ import { resolveApiUrl } from "../../../lib/resolveApiUrl";
 import { resolveClinicWsUrl } from "../../../lib/wsUrlResolver";
 import { logger } from "../../../utils/logger";
 import type { PendingTranscriptionRecord, VoiceOfflineQueue } from "../VoiceOfflineQueue";
+import { postSpeechTranscribeChunkRaw } from "../offlineQueue/offlineQueueNetworkSync";
 import { calculatePcmDurationMs, combineBufferedPcmChunks, encodeBlobToBase64, encodePcm16ToBase64 } from "./pcmAudioProcessor";
 import type { InternalUnifiedAudioClientOptions, PcmAudioChunk, UnifiedAudioMode, UnifiedAudioState } from "./types";
 
@@ -444,14 +445,8 @@ export class AudioStreamTransport {
 			const patientUuid = toCleanUuid(opts.patientId);
 			const visitUuid = toCleanUuid(opts.visitId);
 			const normalizedSource = normalizeTranscriptionSource(opts.source, visitUuid);
-			const response = await fetch(resolveApiUrl("/api/speech/transcribe-chunk"), {
-				method: "POST",
-				credentials: "include",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({
+			const response = await postSpeechTranscribeChunkRaw(
+				JSON.stringify({
 					recordingId: this.host.getRecordingId(),
 					chunkIndex: currentChunkIdx,
 					mimeType: "audio/wav" as const,
@@ -467,7 +462,11 @@ export class AudioStreamTransport {
 						? { preferredProvider: "on_device_stt" as const }
 						: {}),
 				}),
-			});
+				{
+					credentials: "include",
+					idempotencyKey: generateUuidV7(),
+				},
+			);
 
 			if (!response.ok) throw new Error(`Voice backend returned status ${response.status}`);
 			const rawJson: unknown = await response.json();

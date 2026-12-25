@@ -1,8 +1,9 @@
 import { useState, useEffect, useMemo } from "react";
 import { generateUuidV7, getAppointmentDoctorId, type Dashboard } from "@dental/shared";
-import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../lib/denteRequestHeaders";
+import { denteClinicalMutationHeaders } from "../lib/denteRequestHeaders";
 import {
 	closeCashboxShiftRequest,
+	fetchCashboxShiftRawRequest,
 	openCashboxShiftRequest,
 } from "../services/cashboxApi";
 import { unwrapApiEnvelope } from "../lib/apiResponseHandler";
@@ -179,8 +180,7 @@ export function useShiftViewController({
 					if (err instanceof Error && err.name === "AbortError") return;
 					logger.warn("[useShiftViewController] auto-close-check failed:", err);
 				}
-				const res = await fetch("/api/cashbox/shift", {
-					headers: denteClinicalReadHeaders(),
+				const res = await fetchCashboxShiftRawRequest({
 					signal: controller.signal,
 				});
 				if (!res.ok) return;

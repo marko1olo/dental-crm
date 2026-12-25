@@ -11,8 +11,8 @@ import {
 } from "../../../lib/apiResponseHandler";
 import {
 	denteClinicalMutationHeaders,
-	denteClinicalReadHeaders,
 } from "../../../lib/denteRequestHeaders";
+import { fetchCashBoxesRawRequest } from "../../../services/cashboxApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import {
@@ -56,10 +56,7 @@ export function useCashFlowLogic(props: CashFlowModalProps) {
 		setCashBoxesLoadError(null);
 		const loadCashBoxes = async () => {
 			try {
-				const res = await fetch("/api/cash/cash-box", {
-					credentials: "same-origin",
-					headers: denteClinicalReadHeaders(),
-				});
+				const res = await fetchCashBoxesRawRequest();
 				if (!res.ok) {
 					const errMsg = await readApiErrorMessage(res, "Не удалось загрузить список касс");
 					clientLogger.warn("[useCashFlowLogic] Ошибка загрузки касс", { status: res.status, message: errMsg }, { module: "Finance" });

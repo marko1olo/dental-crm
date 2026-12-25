@@ -9,8 +9,8 @@ import React, { Suspense, useCallback, useEffect, useState } from "react";
 import { kopecksToRubles, resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
 import { isDemoShowcaseMode } from "../../../lib/demoMode.js";
 import { lazyWithRetry } from "../../../lib/lazyWithRetry.js";
-import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders.js";
 import { parseJsonEnvelope } from "../../../lib/apiResponseHandler.js";
+import { fetchPayrollCalculationsRawRequest } from "../../payroll/fetchDoctorEarningsApi.js";
 import { useAppStore } from "../../../store/appStore.js";
 import { showToast } from "../../GlobalToast.js";
 import { DenteSkeleton, ResponsiveModalSurface } from "../../ui/index.js";
@@ -81,10 +81,7 @@ export const DoctorWalletOverlayModal: React.FC<DoctorWalletOverlayModalProps> =
 			setIsLoading(true);
 			const { from: startDate, to: endDate } = getMonthBounds(selectedMonth, resolvedTz);
 			try {
-				const res = await fetch(
-					`/api/v1/payroll/calculations?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`,
-					{ headers: getDenteAuthHeaders() },
-				);
+				const res = await fetchPayrollCalculationsRawRequest({ startDate, endDate });
 				const rawData = await parseJsonEnvelope<CanonicalPayrollApiResponse>(
 					res,
 					isPayrollApiResponse,

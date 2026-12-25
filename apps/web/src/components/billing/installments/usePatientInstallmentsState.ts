@@ -16,6 +16,7 @@ import {
 	isPlainRecord,
 	readApiErrorMessage,
 } from "../../../lib/apiResponseHandler.js";
+import { fetchCashBoxesRawRequest } from "../../../services/cashboxApi.js";
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { showToast } from "../../GlobalToast.js";
@@ -126,10 +127,7 @@ export function usePatientInstallmentsState(props: PatientInstallmentsModalProps
 			appLogic?.auth?.denteClinicalReadHeaders?.() ?? denteClinicalReadHeaders();
 		const loadCashBoxes = async () => {
 			try {
-				const res = await fetch("/api/cash/cash-box", {
-					credentials: "same-origin",
-					headers,
-				});
+				const res = await fetchCashBoxesRawRequest({ headers });
 				if (!res.ok) {
 					const errMsg = await readApiErrorMessage(
 						res,

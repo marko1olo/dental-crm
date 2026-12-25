@@ -45,7 +45,7 @@ import {
 	fetchVisitDiaryByVisitIdApi,
 	lockDiaryEntryApi,
 } from "../../../services/emrApi";
-import { completeVisitWorkOrderApi } from "../../../services/visitApi";
+import { autosaveVisitDraftRawApi, completeVisitWorkOrderApi } from "../../../services/visitApi";
 import { fetchPatientTreatmentPlansListApi } from "../../../services/treatmentPlansApi";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
@@ -146,13 +146,9 @@ export async function executeDraftAutosave(
 	try {
 		const storeSnap = useVisitStore.getState();
 		const currentForm = storeSnap.visitNoteForm;
-		await fetchWithHandling(`/api/visits/${targetVisitId}/draft/autosave`, {
-			method: "PUT",
-			headers: denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-			}),
-			body: JSON.stringify({
+		const autosaveRes = await autosaveVisitDraftRawApi(
+			targetVisitId,
+			{
 				patientId: ctx.effectivePatientId,
 				selectedSpecialty: storeSnap.selectedSpecialty || "therapist",
 				transcript:
@@ -185,10 +181,12 @@ export async function executeDraftAutosave(
 				clientDraftId: `completion-${targetVisitId}`,
 				clientSavedAt: new Date().toISOString(),
 				baseRevision: ctx.activeVisit?.revision ?? null,
-			}),
-		}).catch((err) => {
-			logger.warn("[visitCompletionPipeline] Мягкое фоновое автосохранение:", err);
-		});
+			},
+			{ idempotencyKey: generateUuidV7() },
+		);
+		if (!autosaveRes.ok) {
+			logger.warn("[visitCompletionPipeline] Мягкое фоновое автосохранение:", new Error(`HTTP ${autosaveRes.status}`));
+		}
 	} catch (err) {
 		logger.warn("[visitCompletionPipeline] executeDraftAutosave failed:", err);
 	}

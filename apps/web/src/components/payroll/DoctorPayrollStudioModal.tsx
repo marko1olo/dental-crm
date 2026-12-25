@@ -27,6 +27,7 @@ import {
 	printDoctorPayslip,
 } from "./doctorPayrollModalUtils";
 import { closeSettlementPeriodApi } from "./closeSettlementPeriodApi";
+import { fetchPayrollCalculationsRawRequest } from "./fetchDoctorEarningsApi";
 import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
 import {
 	isPlainRecord,
@@ -331,9 +332,7 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 		const query = new URLSearchParams(queryObj);
 		const loadCalculations = async () => {
 			try {
-				const r = await fetch(`/api/v1/payroll/calculations?${query.toString()}`, {
-					headers: getDenteAuthHeaders(),
-				});
+				const r = await fetchPayrollCalculationsRawRequest(query);
 				if (!r.ok) {
 					const errMsg = await readApiErrorMessage(r, "Не удалось загрузить расчёт зарплаты. Закрытые периоды не затронуты — нажмите «Повторить».");
 					clientLogger.warn(

@@ -830,3 +830,28 @@ export async function saveVisitPerioApi(
 		},
 	);
 }
+
+export interface VisitDraftAutosaveRequestOptions extends ClinicalRequestOptions {
+	readonly keepalive?: boolean | undefined;
+}
+
+/**
+ * Канонический PUT /api/visits/:visitId/draft/autosave (SSOT для пайплайна, автосейва, unload keepalive и ортодонтии).
+ */
+export async function autosaveVisitDraftRawApi(
+	visitId: string,
+	body: string | Record<string, unknown>,
+	options?: VisitDraftAutosaveRequestOptions,
+): Promise<Response> {
+	const serializedBody = typeof body === "string" ? body : JSON.stringify(body);
+	return fetch(resolveApiUrl(`/api/visits/${encodeURIComponent(visitId)}/draft/autosave`), {
+		method: "PUT",
+		headers: buildClinicalMutationHeaders(
+			stripVisitAdminSecret(options?.headers),
+			options?.idempotencyKey,
+		),
+		body: serializedBody,
+		...(options?.keepalive ? { keepalive: true } : {}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+}

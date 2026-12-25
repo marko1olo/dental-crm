@@ -1,9 +1,8 @@
 import { saveWorkspaceFlags } from "../../../hooks/useWorkspaceProfile";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { saveSettingsBatchRawRequest } from "../../../services/settingsApi";
 import { useSettingsStore } from "../../../store/settingsStore";
 import { showToast } from "../../GlobalToast";
-import { generateUuidV7 } from "../../warranty/warrantyIdUtils";
 import type {
 	ClinicOperationalMode,
 	ClinicProfileOnboarding,
@@ -191,17 +190,10 @@ export async function applyScalePresetStores(
 
 	if (typeof fetch === "function") {
 		try {
-			const res = await fetch("/api/settings/v2/batch", {
-				method: "PUT",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({
-					items: v2ClinicalItems,
-					changeSource: "preset",
-					reason: `scale_preset_${presetId}`,
-				}),
+			const res = await saveSettingsBatchRawRequest({
+				items: v2ClinicalItems,
+				changeSource: "preset",
+				reason: `scale_preset_${presetId}`,
 			});
 			if (!res.ok) {
 				clientLogger.warn(

@@ -6,6 +6,7 @@ import {
 } from "../../../lib/denteRequestHeaders";
 import { showToast } from "../../GlobalToast";
 import { copyToClinicClipboard } from "../../ui/CopyableValue";
+import { createInstallmentContractRawRequest } from "../../../services/cashboxApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import {
 	BANK_INSTALLMENT_PROVIDERS,
@@ -185,21 +186,19 @@ export const useBankInstallmentLogic = (props: BankInstallmentQrModalProps) => {
 						? curr
 						: best,
 				);
-			const res = await fetch("/api/installments", {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": mutationId,
-					"X-Idempotency-Key": mutationId,
-				}),
-				body: JSON.stringify({
+			const res = await createInstallmentContractRawRequest(
+				{
 					patientId: cleanPatientId,
 					totalAmountRub: Math.max(1, kopecksToRubles(stageAmountKopecks)),
 					downPaymentRub: 0,
 					monthsCount: normalizedMonths,
 					notes: `Банковская рассрочка (${activeProviderConfig.name}): ${stageTitle}`,
-				}),
-			});
+				},
+				{
+					idempotencyKey: mutationId,
+					headers: { "X-Idempotency-Key": mutationId },
+				},
+			);
 			let parsedBody: {
 				data?: { contract?: { id?: string; contractNumber?: string } };
 				contract?: { id?: string; contractNumber?: string };

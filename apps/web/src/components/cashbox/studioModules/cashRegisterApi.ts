@@ -7,11 +7,12 @@ import { generateUuidV7, kopecksToRubles } from "@dental/shared";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import {
 	closeCashboxShiftRequest,
+	createCashboxPaymentRawRequest,
+	createInstallmentContractRawRequest,
 	openCashboxShiftRequest,
 	printFiscalXReportRequest,
 } from "../../../services/cashboxApi.js";
 import {
-	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from "../../../lib/denteRequestHeaders.js";
 import {
@@ -257,14 +258,8 @@ export async function submitInstallmentContractApi(params: {
 	installmentMonths: 3 | 6 | 12;
 	clientMutationId: string;
 }): Promise<{ contract?: { contractNumber?: string } | undefined }> {
-	const headers = denteClinicalMutationHeaders({
-		"Content-Type": "application/json",
-		"Idempotency-Key": params.clientMutationId,
-	});
-	const res = await fetch("/api/installments", {
-		method: "POST",
-		headers,
-		body: JSON.stringify({
+	const res = await createInstallmentContractRawRequest(
+		{
 			patientId: params.patientId,
 			invoiceId: params.invoiceId || undefined,
 			visitId: params.visitId,
@@ -272,8 +267,9 @@ export async function submitInstallmentContractApi(params: {
 			downPaymentRub: 0,
 			monthsCount: params.installmentMonths,
 			notes: `Внутренняя рассрочка клиники 0% на ${params.installmentMonths} мес. (счёт ${params.invoiceId || "б/н"})`,
-		}),
-	});
+		},
+		{ idempotencyKey: params.clientMutationId },
+	);
 	if (!res.ok) {
 		const errRaw = await parseJsonUnknownLogged(res, "installments:error");
 		throw new Error(extractApiErrorMessage(errRaw) || `Ошибка оформления рассрочки (код ${res.status})`);
@@ -295,14 +291,8 @@ export async function submitCashboxPaymentApi(params: {
 	clientMutationId: string;
 	fallbackResult: Record<string, unknown>;
 }): Promise<Record<string, unknown>> {
-	const headers = denteClinicalMutationHeaders({
-		"Content-Type": "application/json",
-		"Idempotency-Key": params.clientMutationId,
-	});
-	const res = await fetch("/api/cashbox/payments", {
-		method: "POST",
-		headers,
-		body: JSON.stringify(params.payload),
+	const res = await createCashboxPaymentRawRequest(params.payload, {
+		idempotencyKey: params.clientMutationId,
 	});
 	if (!res.ok) {
 		if ([502, 503, 504].includes(res.status)) {

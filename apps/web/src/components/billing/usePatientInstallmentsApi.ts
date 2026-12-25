@@ -29,6 +29,7 @@ import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from "../../lib/denteRequestHeaders.js";
+import { createInstallmentContractRawRequest } from "../../services/cashboxApi.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import { showToast } from "../GlobalToast.js";
 
@@ -301,26 +302,23 @@ export function usePatientInstallmentsApi(options: {
 				const existingMutationHeaders = getMutationHeadersRef.current
 					? getMutationHeadersRef.current()
 					: denteClinicalMutationHeaders();
-				const headers: Record<string, string> = {
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-					...existingMutationHeaders,
-				};
-				if (!headers["Idempotency-Key"] && !headers["idempotency-key"]) {
-					headers["Idempotency-Key"] = generateUuidV7();
-				}
-				const res = await fetch("/api/installments", {
-					method: "POST",
-					headers,
-					body: JSON.stringify({
+				const existingKey =
+					existingMutationHeaders["Idempotency-Key"] ||
+					existingMutationHeaders["idempotency-key"];
+				const res = await createInstallmentContractRawRequest(
+					{
 						patientId: params.patientId,
 						totalAmountRub: params.totalAmountRub,
 						downPaymentRub: params.downPaymentRub,
 						monthsCount: params.monthsCount,
 						...(params.cashBoxId ? { cashBoxId: params.cashBoxId } : {}),
 						notes: params.notes,
-					}),
-				});
+					},
+					{
+						headers: existingMutationHeaders,
+						idempotencyKey: existingKey?.trim() || generateUuidV7(),
+					},
+				);
 				if (!res.ok) {
 					const errMsg = await readApiErrorMessage(
 						res,

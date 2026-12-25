@@ -631,6 +631,7 @@ async function executeApiAuthFetch(
 		// Фоновые polling-запросы не должны зацикливать модалку.
 		if (
 			response.status === 401 &&
+			!init?.keepalive &&
 			!useDemoFallback &&
 			staffToken &&
 			registeredReauthHandler &&

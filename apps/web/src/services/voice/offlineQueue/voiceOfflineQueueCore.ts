@@ -30,7 +30,7 @@ export class VoiceOfflineQueue {
 			dbName: options.dbName ?? VOICE_OFFLINE_DB_NAME,
 			dbVersion: options.dbVersion ?? VOICE_OFFLINE_DB_VERSION,
 			maxRetries: options.maxRetries ?? 5,
-			syncEndpoint: options.syncEndpoint ?? "/api/speech/transcribe-chunk",
+			...(options.syncEndpoint !== undefined ? { syncEndpoint: options.syncEndpoint } : {}),
 			autoSyncIntervalMs: options.autoSyncIntervalMs ?? 30000,
 			autoProcessOnEnqueue: options.autoProcessOnEnqueue ?? (options.autoSyncIntervalMs !== undefined ? options.autoSyncIntervalMs > 0 : true),
 			syncHandler: options.syncHandler,

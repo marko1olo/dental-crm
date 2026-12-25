@@ -14,6 +14,7 @@ import {
 	resolveActiveClinicQueryOrgId,
 	useClinicMutation,
 } from "../../../lib/query/index";
+import { autosaveVisitDraftRawApi } from "../../../services/visitApi";
 import { fetchWithHandling } from "../../../utils/networkUtils";
 import { visitDraftSignature } from "./helpers";
 import type { UseVisitAutosaveParams, UseVisitAutosaveReturn } from "./types";
@@ -65,7 +66,12 @@ export function useVisitAutosave({
 		{ visitId: string; body: Record<string, unknown> },
 		z.infer<typeof visitDraftAutosaveResponseSchema>
 	>({
-		endpoint: (input) => `/api/visits/${input.visitId}/draft/autosave`,
+		requestFn: ({ input, headers, idempotencyKey, signal }) =>
+			autosaveVisitDraftRawApi(input.visitId, input.body, {
+				headers,
+				idempotencyKey,
+				signal,
+			}),
 		method: "PUT",
 		responseSchema: visitDraftAutosaveResponseSchema,
 		invalidates: () => [clinicQueryKeys.visit.all(activeOrgId)],

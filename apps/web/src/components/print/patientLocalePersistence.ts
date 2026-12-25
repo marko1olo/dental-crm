@@ -1,6 +1,5 @@
 import {
 	clinicLocaleCodeSchema,
-	generateUuidV7,
 	patientSchema,
 	type ClinicLocaleCode,
 	type Patient,
@@ -8,9 +7,9 @@ import {
 import type { QueryClient } from "@tanstack/react-query";
 import { isSupportedUiLocale, type SupportedUiLocale } from "../../i18n/types.js";
 import { readApiErrorMessage, unwrapApiEnvelope } from "../../lib/apiResponseHandler.js";
-import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
 import { clinicQueryKeys, resolveActiveClinicQueryOrgId } from "../../lib/query/index.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
+import { updatePatientAdministrativeProfileRawRequest } from "../../services/patientsApi.js";
 import { useAppStore } from "../../store/appStore.js";
 
 export function resolvePatientPreferredLocale(
@@ -92,18 +91,11 @@ export async function savePatientPreferredLocale(
 		validatedLocale = parsedLocale.data;
 	}
 
-	const fetchImpl = params.fetchFn ?? fetch;
 	try {
-		const res = await fetchImpl(
-			`/api/patients/${encodeURIComponent(trimmedPatientId)}/administrative-profile`,
-			{
-				method: "PUT",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({ preferredLocale: validatedLocale }),
-			},
+		const res = await updatePatientAdministrativeProfileRawRequest(
+			trimmedPatientId,
+			{ preferredLocale: validatedLocale },
+			...(params.fetchFn ? [{ fetchImpl: params.fetchFn }] : []),
 		);
 
 		if (!res.ok) {

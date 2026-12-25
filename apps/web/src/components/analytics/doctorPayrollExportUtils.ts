@@ -8,7 +8,7 @@
  */
 
 import { escapeCsvCell, formatRubles } from "@dental/shared";
-import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
+import { fetchPayrollCalculationsRawRequest } from "../payroll/fetchDoctorEarningsApi";
 
 export interface DoctorPayrollItem {
 	readonly doctorId: string;
@@ -112,9 +112,10 @@ export async function requestDoctorPayouts(
 	bounds: { readonly from: string; readonly to: string },
 	headers: Record<string, string>,
 ): Promise<Response> {
-	const query = new URLSearchParams({ from: bounds.from, to: bounds.to });
-	const authHeaders = denteClinicalReadHeaders(headers);
-	return fetch(`/api/v1/payroll/calculations?${query.toString()}`, { headers: authHeaders });
+	return fetchPayrollCalculationsRawRequest(
+		{ from: bounds.from, to: bounds.to },
+		{ headers },
+	);
 }
 
 /**

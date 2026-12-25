@@ -24,6 +24,7 @@ import {
 	type ReadApiRequestOptions,
 	readClinicalJsonStrict,
 } from "./emrApi";
+import { autosaveVisitDraftRawApi } from "./visitApi";
 
 export interface PortalOrthoCheckinInput {
 	readonly clinicSlug?: string | null | undefined;
@@ -195,12 +196,7 @@ export async function autosaveVisitDraftFromOrthoApi(
 	payload: Record<string, unknown>,
 	options?: ClinicalRequestOptions,
 ): Promise<void> {
-	const res = await fetch(resolveApiUrl(`/api/visits/${encodeURIComponent(visitId)}/draft/autosave`), {
-		method: "PUT",
-		headers: buildClinicalMutationHeaders(options?.headers, options?.idempotencyKey),
-		body: JSON.stringify(payload),
-		...(options?.signal ? { signal: options.signal } : {}),
-	});
+	const res = await autosaveVisitDraftRawApi(visitId, payload, options);
 	await ensureClinicalResponseOk(res, "Не удалось сохранить черновик ортодонтического визита");
 }
 

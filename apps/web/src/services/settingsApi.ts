@@ -506,19 +506,55 @@ export async function fetchResolvedSettingsMapApi(
 	return {};
 }
 
+export interface SettingsBatchItemPayload {
+	readonly scopeType: "org" | "branch" | "workstation" | "user";
+	readonly scopeId?: string | null | undefined;
+	readonly key: string;
+	readonly value: unknown;
+}
+
+export interface SettingsBatchRequestPayload {
+	readonly items: ReadonlyArray<SettingsBatchItemPayload>;
+	readonly changeSource?: string | undefined;
+	readonly reason?: string | undefined;
+}
+
+/**
+ * Канонический PUT /api/settings/v2/batch (SSOT для настроек, пресетов масштаба и автопилота выручки).
+ */
+export async function saveSettingsBatchRawRequest(
+	payload: SettingsBatchRequestPayload,
+	options?: SettingsRequestOptions,
+): Promise<Response> {
+	const headers = buildSettingsMutationHeaders(
+		options?.headers,
+		options?.idempotencyKey,
+		true,
+	);
+	return fetch(resolveTargetUrl("/api/settings/v2/batch", options), {
+		method: "PUT",
+		headers,
+		body: JSON.stringify({
+			items: payload.items.map((item) => ({
+				scopeType: item.scopeType,
+				...(item.scopeId !== undefined ? { scopeId: item.scopeId } : {}),
+				key: item.key,
+				value: item.value,
+			})),
+			changeSource: payload.changeSource ?? "ui",
+			...(payload.reason ? { reason: payload.reason } : {}),
+		}),
+		...(options?.credentials ? { credentials: options.credentials } : {}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+}
+
 export async function saveSettingsBatchItemsApi(
-	items: ReadonlyArray<{
-		readonly scopeType: "org" | "branch" | "workstation" | "user";
-		readonly scopeId?: string | null | undefined;
-		readonly key: string;
-		readonly value: unknown;
-	}>,
+	items: ReadonlyArray<SettingsBatchItemPayload>,
 	reason?: string,
 	options?: SettingsRequestOptions,
 ): Promise<unknown> {
-	return settingsMutateUnknown(
-		"PUT",
-		"/api/settings/v2/batch",
+	const res = await saveSettingsBatchRawRequest(
 		{
 			items: items.map((item) => ({
 				scopeType: item.scopeType,
@@ -530,8 +566,12 @@ export async function saveSettingsBatchItemsApi(
 			...(reason ? { reason } : {}),
 		},
 		options,
-		"Не удалось сохранить настройки",
 	);
+	if (!res.ok) {
+		throw await buildSettingsHttpError(res, "Не удалось сохранить настройки");
+	}
+	const text = await res.text();
+	return parseEnvelopeFromText(text);
 }
 
 export async function saveClinicBranchApi(

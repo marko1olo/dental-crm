@@ -16,10 +16,12 @@ import {
 } from "../../../lib/apiResponseHandler";
 import {
 	denteClinicalMutationHeaders,
-	denteClinicalReadHeaders,
 } from "../../../lib/denteRequestHeaders";
 import { searchPatientsList } from "../../../services/patientsApi";
-import { closeCashboxShiftRequest } from "../../../services/cashboxApi";
+import {
+	closeCashboxShiftRequest,
+	fetchCashboxShiftRawRequest,
+} from "../../../services/cashboxApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 
 export interface ZReportData {
@@ -149,9 +151,7 @@ function readNum(obj: Record<string, unknown>, key: string): number | undefined 
 }
 
 export async function fetchCurrentCashShift(): Promise<CashShiftAutoFetchedData> {
-	const res = await fetch("/api/cashbox/shift", {
-		headers: denteClinicalReadHeaders(),
-	});
+	const res = await fetchCashboxShiftRawRequest();
 	if (!res.ok) {
 		const msg = await readApiErrorMessage(
 			res,

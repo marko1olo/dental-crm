@@ -8,11 +8,12 @@ import {
 } from "@dental/shared";
 import { generateUuidV7 } from "@dental/shared/sync/hashing";
 import { z } from "zod";
-import { isPlainRecord, parseJsonResponse } from "../../../lib/apiResponseHandler";
+import { HttpResponseError, isPlainRecord, parseJsonResponse } from "../../../lib/apiResponseHandler";
 import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from "../../../lib/denteRequestHeaders";
+import { resolveApiUrl } from "../../../lib/resolveApiUrl";
 import { logger } from "../../../utils/logger";
 import type { PendingTranscriptionRecord } from "./types";
 
@@ -48,19 +49,77 @@ function unwrapEnvelope(json: unknown): Record<string, unknown> {
 	return isPlainRecord(json) ? json : {};
 }
 
+export interface PostSpeechTranscribeChunkOptions {
+	readonly headers?: Readonly<Record<string, string>> | undefined;
+	readonly idempotencyKey?: string | undefined;
+	readonly signal?: AbortSignal | undefined;
+	readonly useAbortTimeout?: boolean | undefined;
+	readonly endpoint?: string | undefined;
+	readonly credentials?: RequestCredentials | undefined;
+	readonly omitJsonContentType?: boolean | undefined;
+	readonly throwOnNonOk?: boolean | undefined;
+}
+
+/**
+ * Канонический POST /api/speech/transcribe-chunk (SSOT для потоковой диктовки, очереди и приёма).
+ */
+export async function postSpeechTranscribeChunkRaw(
+	body: BodyInit,
+	options?: PostSpeechTranscribeChunkOptions,
+): Promise<Response> {
+	const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
+	const omitJsonContentType = isFormData || Boolean(options?.omitJsonContentType);
+	const callerHeaders: Record<string, string> = {};
+	if (options?.headers) {
+		for (const [key, value] of Object.entries(options.headers)) {
+			if (omitJsonContentType && key.toLowerCase() === "content-type") continue;
+			callerHeaders[key] = value;
+		}
+	}
+	const existingKey = Object.entries(callerHeaders).find(
+		([key, value]) => key.toLowerCase() === "idempotency-key" && value.trim().length > 0,
+	)?.[1];
+	const headers = denteClinicalMutationHeaders({
+		...(omitJsonContentType ? {} : { "Content-Type": "application/json" }),
+		...callerHeaders,
+		"Idempotency-Key": options?.idempotencyKey?.trim() || existingKey?.trim() || generateUuidV7(),
+	});
+	const controller =
+		options?.useAbortTimeout && !options.signal && typeof AbortController !== "undefined"
+			? new AbortController()
+			: null;
+	const timer = controller ? setTimeout(() => controller.abort(), VOICE_SYNC_FETCH_TIMEOUT_MS) : null;
+	if (timer && typeof timer === "object" && "unref" in timer && typeof timer.unref === "function") {
+		timer.unref();
+	}
+	try {
+		const res = await fetch(resolveApiUrl(options?.endpoint ?? "/api/speech/transcribe-chunk"), {
+			method: "POST",
+			...(options?.credentials !== undefined ? { credentials: options.credentials } : {}),
+			headers,
+			body,
+			...(options?.signal ? { signal: options.signal } : controller ? { signal: controller.signal } : {}),
+		});
+		if (options?.throwOnNonOk && !res.ok) {
+			const errorMsg = `HTTP ${res.status} ${res.statusText} for speech chunk upload`;
+			logger.error(`[networkUtils] ${errorMsg}`);
+			throw new HttpResponseError(errorMsg, res.status);
+		}
+		return res;
+	} finally {
+		if (timer) clearTimeout(timer);
+	}
+}
+
 export async function executeDefaultSyncHandler(
 	record: PendingTranscriptionRecord,
-	syncEndpoint: string,
+	syncEndpoint?: string,
 ): Promise<{ success: boolean; text?: string; error?: string }> {
 	if (typeof fetch === "undefined") {
 		return { success: false, error: "fetch API is not available" };
 	}
 
 	const deterministicKey = record.idempotencyKey ?? generateUuidV7();
-	const headers: Record<string, string> = denteClinicalMutationHeaders({
-		"Content-Type": "application/json",
-		"Idempotency-Key": deterministicKey,
-	});
 
 	if (record.audioBase64) {
 		const visitId = toCleanUuid(record.context?.visitId);
@@ -80,11 +139,11 @@ export async function executeDefaultSyncHandler(
 			language: "ru",
 		};
 
-		const response = await fetchWithAbortTimeout(syncEndpoint, {
-			method: "POST",
+		const response = await postSpeechTranscribeChunkRaw(JSON.stringify(payload), {
+			endpoint: syncEndpoint,
 			credentials: "include",
-			headers,
-			body: JSON.stringify(payload),
+			idempotencyKey: deterministicKey,
+			useAbortTimeout: true,
 		});
 
 		if (!response.ok) {

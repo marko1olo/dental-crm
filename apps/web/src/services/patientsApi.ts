@@ -264,12 +264,13 @@ export async function updatePatientCoreRecord(
 	);
 }
 
-export async function updatePatientAdministrativeProfileRecord(
+export async function updatePatientAdministrativeProfileRawRequest(
 	patientId: string,
 	payload: Record<string, unknown>,
 	options?: PatientsRequestOptions,
-): Promise<Patient | null> {
-	const res = await fetch(
+): Promise<Response> {
+	const fetcher = options?.fetchImpl ?? fetch;
+	return fetcher(
 		`/api/patients/${encodeURIComponent(patientId)}/administrative-profile`,
 		{
 			method: "PUT",
@@ -277,6 +278,18 @@ export async function updatePatientAdministrativeProfileRecord(
 			body: JSON.stringify(payload),
 			...(options?.signal ? { signal: options.signal } : {}),
 		},
+	);
+}
+
+export async function updatePatientAdministrativeProfileRecord(
+	patientId: string,
+	payload: Record<string, unknown>,
+	options?: PatientsRequestOptions,
+): Promise<Patient | null> {
+	const res = await updatePatientAdministrativeProfileRawRequest(
+		patientId,
+		payload,
+		options,
 	);
 	const raw = await readJsonPayloadStrict(
 		res,
