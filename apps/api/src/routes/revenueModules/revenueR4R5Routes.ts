@@ -20,7 +20,6 @@ import {
 	callAiAnalyses,
 	organizations,
 } from "../../db/schema.js";
-import { enqueueMessage } from "../../services/communications/dispatcher.js";
 import { MessageTemplateEngine } from "../../services/communications/MessageTemplateEngine.js";
 import {
 	queryRevenueAttributionReport,
@@ -34,6 +33,7 @@ import {
 import { enqueueViaRevenueDispatchGate } from "../../services/revenue/dispatch/revenueDispatchGate.js";
 import {
 	createClinicalHandoffInTx,
+	GrowthLoopDomainError,
 	listClinicalHandoffsInTx,
 	runGrowthLoopsTickInTx,
 } from "../../services/revenue/growth/growthLoopsService.js";
@@ -137,51 +137,28 @@ export async function registerRevenueR4R5Routes(
 			}
 
 			const dedupeKey = `call_ai_rescue:${analysis.id}`;
-			let dispatchOutcome: { ok: boolean; reason?: string | undefined } = { ok: false };
-			if (analysis.patientId) {
-				const gated = await enqueueViaRevenueDispatchGate(
-					{
-						organizationId,
-						clinicId: analysis.clinicId,
-						patientId: analysis.patientId,
-						requestedChannel: body.channel,
-						recipientAddress: analysis.phoneE164,
-						intent: "appointment_confirmation",
-						scope: "service",
-						priorityTier: "P0",
-						body: messageText,
-						fallbackSmsBody: messageText,
-						dedupeKey,
-						attributionKind: "call_ai_rescue",
-						attributionEntityId: analysis.id,
-						allowUnconfiguredChannelFallback: true,
-					},
-					{ tx },
-				);
-				dispatchOutcome = gated.ok
-					? { ok: true }
-					: { ok: false, reason: gated.blockedReason };
-			} else {
-				const fallbackChannel =
-					body.channel === "auto" ? "whatsapp" : body.channel;
-				const direct = await enqueueMessage({
+			const gated = await enqueueViaRevenueDispatchGate(
+				{
 					organizationId,
 					clinicId: analysis.clinicId,
-					patientId: null,
-					channel: fallbackChannel,
+					patientId: analysis.patientId,
+					requestedChannel: body.channel,
+					recipientAddress: analysis.phoneE164,
 					intent: "appointment_confirmation",
 					scope: "service",
 					priorityTier: "P0",
-					recipientAddress: analysis.phoneE164,
 					body: messageText,
+					fallbackSmsBody: messageText,
 					dedupeKey,
 					attributionKind: "call_ai_rescue",
 					attributionEntityId: analysis.id,
-				});
-				dispatchOutcome = direct.ok
-					? { ok: true }
-					: { ok: false, reason: direct.reason };
-			}
+					allowUnconfiguredChannelFallback: true,
+				},
+				{ tx },
+			);
+			const dispatchOutcome: { ok: boolean; reason?: string | undefined } = gated.ok
+				? { ok: true }
+				: { ok: false, reason: gated.blockedReason };
 
 			const [updated] = await tx
 				.update(callAiAnalyses)
@@ -268,6 +245,12 @@ export async function registerRevenueR4R5Routes(
 				const handoff = await createClinicalHandoffInTx(tx, organizationId, body);
 				return reply.code(201).send({ ok: true, handoff });
 			} catch (err) {
+				if (err instanceof GrowthLoopDomainError) {
+					return reply.code(err.statusCode).send({
+						error: err.code,
+						message: err.message,
+					});
+				}
 				if (err instanceof Error && err.message === "SOLO_DOCTOR_HANDOFFS_DISABLED") {
 					return reply.code(403).send({
 						error: "SoloDoctorModeRestriction",
@@ -290,6 +273,12 @@ export async function registerRevenueR4R5Routes(
 			const now = body.referenceDateIso
 				? new Date(body.referenceDateIso)
 				: new Date();
+			if (Number.isNaN(now.getTime())) {
+				return reply.code(400).send({
+					error: "InvalidReferenceDate",
+					message: "Некорректная опорная дата расчёта.",
+				});
+			}
 			const growth = await runGrowthLoopsTickInTx(tx, organizationId, {
 				now,
 				includeWarrantyRecall: body.includeWarrantyRecall,

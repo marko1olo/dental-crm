@@ -455,25 +455,26 @@ export async function listLabOrderRevisions(
 	orderId: string,
 	partnerFilterId?: string | undefined,
 ): Promise<LabOrderRevisionRow[]> {
+	const orderConditions = [
+		eq(labOrders.organizationId, organizationId),
+		eq(labOrders.id, orderId),
+	];
 	if (partnerFilterId) {
-		const [order] = await tx
-			.select({ id: labOrders.id })
-			.from(labOrders)
-			.where(
-				and(
-					eq(labOrders.organizationId, organizationId),
-					eq(labOrders.id, orderId),
-					eq(labOrders.labPartnerId, partnerFilterId),
-				),
-			)
-			.limit(1);
-		if (!order) {
-			throw new LabExchangeDomainError(
-				404,
-				"LabOrderNotFound",
-				"Наряд-заказ не найден или не назначен этой лаборатории.",
-			);
-		}
+		orderConditions.push(eq(labOrders.labPartnerId, partnerFilterId));
+	}
+	const [order] = await tx
+		.select({ id: labOrders.id })
+		.from(labOrders)
+		.where(and(...orderConditions))
+		.limit(1);
+	if (!order) {
+		throw new LabExchangeDomainError(
+			404,
+			"LabOrderNotFound",
+			partnerFilterId
+				? "Наряд-заказ не найден или не назначен этой лаборатории."
+				: "Наряд-заказ не найден.",
+		);
 	}
 
 	return tx

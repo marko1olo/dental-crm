@@ -3,6 +3,7 @@ import type {
 	GenerateLabSettlementActBody,
 	ReconcileLabSettlementActBody,
 } from "@dental/shared";
+import { getClinicDayBoundsUtc, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { and, asc, desc, eq, gte, inArray, isNull, lt, ne, or } from "drizzle-orm";
 import { recordAuditEventInDb } from "../../db/auditQuery.js";
 import type { TenantDb } from "../../db/rls.js";
@@ -15,9 +16,16 @@ import {
 	type LabSettlementActRow,
 } from "../../db/schema.js";
 import { assertAccountingPeriodOpen } from "../finance/accountingPeriodsService.js";
+import {
+	clinicTimeZone,
+	DEFAULT_CLINIC_TIME_ZONE,
+} from "../reports/managerReports/timezone.js";
 import { LabExchangeDomainError } from "./labExchangeErrors.js";
 
-function computePeriodUtcBounds(periodYm: string): { start: Date; end: Date } {
+function computePeriodUtcBoundsInTz(
+	periodYm: string,
+	timeZone: string,
+): { start: Date; end: Date } {
 	const [yearStr, monthStr] = periodYm.split("-");
 	const year = Number.parseInt(yearStr ?? "", 10);
 	const month = Number.parseInt(monthStr ?? "", 10);
@@ -28,9 +36,15 @@ function computePeriodUtcBounds(periodYm: string): { start: Date; end: Date } {
 			`Некорректный формат периода: ${periodYm}`,
 		);
 	}
-	const start = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0, 0));
-	const end = new Date(Date.UTC(year, month, 1, 0, 0, 0, 0));
-	return { start, end };
+	const safeTz = resolveClinicTimeZone(timeZone);
+	const startYmd = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-01`;
+	const nextYear = month === 12 ? year + 1 : year;
+	const nextMonth = month === 12 ? 1 : month + 1;
+	const endYmd = `${String(nextYear).padStart(4, "0")}-${String(nextMonth).padStart(2, "0")}-01`;
+	return {
+		start: getClinicDayBoundsUtc(startYmd, safeTz).startUtc,
+		end: getClinicDayBoundsUtc(endYmd, safeTz).startUtc,
+	};
 }
 
 export async function listLabSettlementActs(
@@ -92,7 +106,8 @@ export async function generateLabSettlementAct(
 		);
 	}
 
-	const { start, end } = computePeriodUtcBounds(body.periodYm);
+	const tz = (await clinicTimeZone(organizationId, tx)) ?? DEFAULT_CLINIC_TIME_ZONE;
+	const { start, end } = computePeriodUtcBoundsInTz(body.periodYm, tz);
 
 	const unsettledOrders = await tx
 		.select()

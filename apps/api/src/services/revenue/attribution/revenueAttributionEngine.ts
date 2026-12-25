@@ -1,5 +1,6 @@
 import type { RevenueAttributionQuery } from "@dental/shared";
-import { and, asc, desc, eq, gte, lte, ne, or, sql } from "drizzle-orm";
+import { getClinicDayBoundsUtc, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
+import { and, asc, desc, eq, gte, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { TenantDb } from "../../../db/rls.js";
 import {
 	autopilotSequences,
@@ -15,6 +16,10 @@ import {
 	type RevenueAttributionKind,
 } from "../../../db/schema.js";
 import { toSafeKopecksNumber } from "../../../lib/moneyBigint.js";
+import {
+	clinicTimeZone,
+	DEFAULT_CLINIC_TIME_ZONE,
+} from "../../reports/managerReports/timezone.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -488,8 +493,32 @@ export async function queryRevenueAttributionReport(
 	query: RevenueAttributionQuery,
 ) {
 	const conditions = [eq(revenueAttributionEvents.organizationId, organizationId)];
-	if (query.from) conditions.push(gte(revenueAttributionEvents.attributedAt, new Date(query.from)));
-	if (query.to) conditions.push(lte(revenueAttributionEvents.attributedAt, new Date(query.to)));
+	if (query.from || query.to) {
+		const tz = resolveClinicTimeZone(
+			(await clinicTimeZone(organizationId, tx)) ?? DEFAULT_CLINIC_TIME_ZONE,
+		);
+		if (query.from) {
+			const trimmed = query.from.trim();
+			const startUtc = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
+				? getClinicDayBoundsUtc(trimmed, tz).startUtc
+				: new Date(trimmed);
+			if (!Number.isNaN(startUtc.getTime())) {
+				conditions.push(gte(revenueAttributionEvents.attributedAt, startUtc));
+			}
+		}
+		if (query.to) {
+			const trimmed = query.to.trim();
+			if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+				const endUtc = getClinicDayBoundsUtc(trimmed, tz).endUtc;
+				conditions.push(lt(revenueAttributionEvents.attributedAt, endUtc));
+			} else {
+				const toDate = new Date(trimmed);
+				if (!Number.isNaN(toDate.getTime())) {
+					conditions.push(lte(revenueAttributionEvents.attributedAt, toDate));
+				}
+			}
+		}
+	}
 	if (query.sourceChannel) {
 		conditions.push(eq(revenueAttributionEvents.sourceChannel, query.sourceChannel));
 	}

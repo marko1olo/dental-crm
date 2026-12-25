@@ -3,6 +3,7 @@ import type {
 	V3B6AcquiringProvider,
 } from "@dental/shared";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { recordAuditEventInDb } from "../../../db/auditQuery.js";
 import type { TenantDb } from "../../../db/rls.js";
 import {
 	acquiringReconciliationItems,
@@ -244,6 +245,29 @@ export async function resolveAcquiringReconciliationItemInTx(
 	actorUserId: string | null | undefined,
 	body: ResolveAcquiringReconciliationItemBody,
 ): Promise<ResolveAcquiringReconciliationItemResult> {
+	// Deterministic lock order: parent reconciliation -> child item prevents double-resolve race & deadlocks.
+	const [recon] = await tx
+		.select({ id: acquiringShiftReconciliations.id })
+		.from(acquiringShiftReconciliations)
+		.where(
+			and(
+				eq(acquiringShiftReconciliations.organizationId, organizationId),
+				eq(acquiringShiftReconciliations.id, reconciliationId),
+			),
+		)
+		.orderBy(asc(acquiringShiftReconciliations.id))
+		.for("update")
+		.limit(1);
+
+	if (!recon) {
+		return {
+			ok: false,
+			statusCode: 404,
+			error: "AcquiringReconciliationNotFound",
+			message: "Акт эквайринговой сверки не найден.",
+		};
+	}
+
 	const [item] = await tx
 		.select()
 		.from(acquiringReconciliationItems)
@@ -264,6 +288,15 @@ export async function resolveAcquiringReconciliationItemInTx(
 			statusCode: 404,
 			error: "AcquiringItemNotFound",
 			message: "Позиция эквайринговой сверки не найдена.",
+		};
+	}
+
+	if (item.resolvedAt !== null) {
+		return {
+			ok: false,
+			statusCode: 409,
+			error: "AcquiringItemAlreadyResolved",
+			message: "Позиция эквайринговой сверки уже урегулирована.",
 		};
 	}
 
@@ -325,6 +358,18 @@ export async function resolveAcquiringReconciliationItemInTx(
 				eq(acquiringShiftReconciliations.id, reconciliationId),
 			),
 		);
+
+	await recordAuditEventInDb(
+		organizationId,
+		{
+			entityType: "acquiring_reconciliation_item",
+			entityId: updatedItem.id,
+			action: body.resolvedStatus,
+			actorUserId: validActorId ?? undefined,
+			reason: `reconciliation=${reconciliationId};nextStatus=${nextReconStatus};note=${body.resolutionNote}`,
+		},
+		tx,
+	);
 
 	return {
 		ok: true,

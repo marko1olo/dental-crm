@@ -57,12 +57,68 @@ function getCadStorageRoot(overrideRoot?: string | undefined): string {
 	);
 }
 
+function containsUnsafePathToken(value: string): boolean {
+	return (
+		value.includes("\0") ||
+		value.includes("..") ||
+		value.includes("/") ||
+		value.includes("\\") ||
+		/%2e/i.test(value) ||
+		/%2f/i.test(value) ||
+		/%5c/i.test(value) ||
+		/%00/i.test(value)
+	);
+}
+
 function sanitizeCadFileName(rawName: string | undefined): {
 	safeFileName: string;
 	format: LabCadFormat;
 } {
-	const base = path.basename((rawName ?? "model.stl").trim());
-	const clean = base.replace(/[^a-zA-Z0-9._-]/g, "_");
+	const candidate = (rawName ?? "model.stl").trim();
+	if (!candidate) {
+		throw new LabExchangeDomainError(
+			400,
+			"InvalidCadFile",
+			"Имя CAD-файла не может быть пустым.",
+		);
+	}
+	if (containsUnsafePathToken(candidate)) {
+		throw new LabExchangeDomainError(
+			400,
+			"InvalidCadFile",
+			"Имя CAD-файла содержит недопустимые символы пути.",
+		);
+	}
+	let decoded = candidate;
+	try {
+		for (let i = 0; i < 2; i += 1) {
+			const next = decodeURIComponent(decoded);
+			if (next === decoded) break;
+			if (containsUnsafePathToken(next)) {
+				throw new LabExchangeDomainError(
+					400,
+					"InvalidCadFile",
+					"Имя CAD-файла содержит закодированный обход каталога.",
+				);
+			}
+			decoded = next;
+		}
+	} catch (err: unknown) {
+		if (err instanceof LabExchangeDomainError) throw err;
+		throw new LabExchangeDomainError(
+			400,
+			"InvalidCadFile",
+			"Некорректная кодировка имени CAD-файла.",
+		);
+	}
+	const clean = path.basename(decoded).replace(/[^a-zA-Z0-9._-]/g, "_");
+	if (!clean || clean.startsWith(".")) {
+		throw new LabExchangeDomainError(
+			400,
+			"InvalidCadFile",
+			"Имя CAD-файла должно содержать корректное базовое имя.",
+		);
+	}
 	const dotIdx = clean.lastIndexOf(".");
 	if (dotIdx <= 0 || dotIdx === clean.length - 1) {
 		throw new LabExchangeDomainError(
@@ -93,6 +149,7 @@ function resolveCadPathInJail(
 	const normalized = storageKey.replace(/\\/g, "/").trim();
 	if (
 		!normalized ||
+		normalized.includes("\0") ||
 		normalized.includes("..") ||
 		normalized.startsWith("/") ||
 		!/^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}_[a-zA-Z0-9._-]+$/i.test(
@@ -115,6 +172,86 @@ function resolveCadPathInJail(
 		);
 	}
 	return resolved;
+}
+
+async function assertNoSymlinkEscape(
+	rootDir: string,
+	targetPath: string,
+	checkExistingTarget: boolean,
+): Promise<fs.Stats | null> {
+	let realRoot: string;
+	try {
+		const rootLstat = await fs.promises.lstat(rootDir);
+		if (rootLstat.isSymbolicLink()) {
+			throw new LabExchangeDomainError(
+				403,
+				"InvalidCadFile",
+				"Корневой каталог CAD не должен быть символьной ссылкой.",
+			);
+		}
+		realRoot = await fs.promises.realpath(rootDir);
+	} catch (err: unknown) {
+		if (err instanceof LabExchangeDomainError) throw err;
+		throw new LabExchangeDomainError(
+			404,
+			"CadFileNotFound",
+			"Каталог CAD-файлов недоступен.",
+		);
+	}
+
+	const relative = path.relative(rootDir, targetPath);
+	if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) {
+		throw new LabExchangeDomainError(
+			403,
+			"InvalidCadFile",
+			"Доступ за пределы каталога CAD запрещён.",
+		);
+	}
+
+	const segments = relative.split(path.sep);
+	let cursor = rootDir;
+	for (let i = 0; i < segments.length - 1; i += 1) {
+		cursor = path.join(cursor, segments[i] ?? "");
+		const dirStat = await fs.promises.lstat(cursor);
+		if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) {
+			throw new LabExchangeDomainError(
+				403,
+				"InvalidCadFile",
+				"Обнаружена недопустимая символьная ссылка в каталоге CAD.",
+			);
+		}
+	}
+
+	const realParent = await fs.promises.realpath(path.dirname(targetPath));
+	if (realParent !== realRoot && !realParent.startsWith(realRoot + path.sep)) {
+		throw new LabExchangeDomainError(
+			403,
+			"InvalidCadFile",
+			"Доступ за пределы реального каталога CAD запрещён.",
+		);
+	}
+
+	if (!checkExistingTarget) {
+		return null;
+	}
+
+	const targetLstat = await fs.promises.lstat(targetPath);
+	if (targetLstat.isSymbolicLink() || !targetLstat.isFile()) {
+		throw new LabExchangeDomainError(
+			403,
+			"InvalidCadFile",
+			"Чтение символьных ссылок вместо CAD-файла запрещено.",
+		);
+	}
+	const realTarget = await fs.promises.realpath(targetPath);
+	if (!realTarget.startsWith(realRoot + path.sep)) {
+		throw new LabExchangeDomainError(
+			403,
+			"InvalidCadFile",
+			"Файл CAD ссылается за пределы разрешённого каталога.",
+		);
+	}
+	return targetLstat;
 }
 
 export interface StreamCadUploadInput {
@@ -192,7 +329,9 @@ export async function streamCadUploadToOrder(
 	const destinationPath = resolveCadPathInJail(storageKey, input.storageRootDir);
 	const tempPath = `${destinationPath}.part_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
 
+	const rootDir = getCadStorageRoot(input.storageRootDir);
 	await fs.promises.mkdir(path.dirname(destinationPath), { recursive: true });
+	await assertNoSymlinkEscape(rootDir, destinationPath, false);
 
 	const hash = crypto.createHash("sha256");
 	let bytesWritten = 0;
@@ -258,7 +397,11 @@ export async function streamCadUploadToOrder(
 				}
 
 				const [order] = await tx
-					.select({ id: labOrders.id, labPartnerId: labOrders.labPartnerId })
+					.select({
+						id: labOrders.id,
+						labPartnerId: labOrders.labPartnerId,
+						status: labOrders.status,
+					})
 					.from(labOrders)
 					.where(and(...conditions))
 					.orderBy(asc(labOrders.id))
@@ -269,6 +412,13 @@ export async function streamCadUploadToOrder(
 						404,
 						"LabOrderNotFound",
 						"Наряд-заказ не найден.",
+					);
+				}
+				if (order.status === "completed" || order.status === "cancelled") {
+					throw new LabExchangeDomainError(
+						409,
+						"InvalidStageTransition",
+						"Нельзя загружать CAD-файл в закрытый или отменённый наряд.",
 					);
 				}
 
@@ -444,14 +594,32 @@ export async function openCadDownloadStream(input: {
 		return rev;
 	});
 
-	const resolvedPath = resolveCadPathInJail(
-		metadata.cadStorageKey ?? "",
-		input.storageRootDir,
-	);
+	const expectedPrefix = `${input.organizationId}/${input.orderId}/`;
+	const storageKey = metadata.cadStorageKey ?? "";
+	if (!storageKey.toLowerCase().startsWith(expectedPrefix.toLowerCase())) {
+		throw new LabExchangeDomainError(
+			403,
+			"InvalidCadFile",
+			"Ключ CAD-файла не соответствует запрашиваемой организации или наряду.",
+		);
+	}
+	const rootDir = getCadStorageRoot(input.storageRootDir);
+	const resolvedPath = resolveCadPathInJail(storageKey, input.storageRootDir);
 	let statResult: fs.Stats;
 	try {
-		statResult = await fs.promises.stat(resolvedPath);
+		const checkedStat = await assertNoSymlinkEscape(rootDir, resolvedPath, true);
+		if (!checkedStat) {
+			throw new LabExchangeDomainError(
+				404,
+				"CadFileNotFound",
+				"Файл CAD не найден на диске.",
+			);
+		}
+		statResult = checkedStat;
 	} catch (err: unknown) {
+		if (err instanceof LabExchangeDomainError && err.statusCode === 403) {
+			throw err;
+		}
 		cadLog.warn(
 			{ err: safeLogError(err), resolvedPath },
 			"CAD file missing from disk storage",

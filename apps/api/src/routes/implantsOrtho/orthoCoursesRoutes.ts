@@ -163,16 +163,19 @@ export async function registerOrthoCoursesRoutes(
 			params,
 			body,
 			idempotencyKey,
+			reply,
 		}) => {
-			const resolvedKey =
-				typeof idempotencyKey === "string" && idempotencyKey.length > 0
-					? idempotencyKey
-					: params.id;
+			if (typeof idempotencyKey !== "string" || idempotencyKey.trim().length === 0) {
+				return reply.code(400).send({
+					error: "MissingIdempotencyKey",
+					message: "Для расторжения ортодонтического курса обязателен заголовок Idempotency-Key.",
+				});
+			}
 			return executeOrthoZozppTerminationInTx(tx, {
 				organizationId,
 				actorUserId: principal.userId ?? null,
 				courseId: params.id,
-				idempotencyKey: resolvedKey,
+				idempotencyKey: idempotencyKey.trim(),
 				body,
 			});
 		},

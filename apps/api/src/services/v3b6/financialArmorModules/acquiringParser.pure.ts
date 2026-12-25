@@ -133,7 +133,12 @@ export function parseAcquiringReconcileInputOutsideTx(
 						amountKopecks = rublesToKopecks(parsedRub);
 					}
 				}
-				if (!Number.isInteger(amountKopecks) || amountKopecks <= 0) continue;
+				if (
+					!Number.isSafeInteger(amountKopecks) ||
+					amountKopecks <= 0
+				) {
+					continue;
+				}
 
 				const rrnVal =
 					rrnIdx >= 0 && rowCols[rrnIdx] ? (rowCols[rrnIdx] ?? null) : null;
@@ -165,10 +170,16 @@ export function parseAcquiringReconcileInputOutsideTx(
 		(acc, item) => acc + item.grossAmountKopecks,
 		0,
 	);
+	if (!Number.isSafeInteger(computedTotal)) {
+		throw new Error("Итоговая сумма реестра терминала превышает безопасный диапазон целых чисел.");
+	}
 	const terminalTotalKopecks =
 		body.terminalTotalKopecks !== undefined
 			? body.terminalTotalKopecks
 			: computedTotal;
+	if (!Number.isSafeInteger(terminalTotalKopecks) || terminalTotalKopecks < 0) {
+		throw new Error("Некорректная итоговая сумма реестра терминала.");
+	}
 
 	return {
 		items: normalized,

@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import type {
 	MediaBackfillStatus,
 	MigrationMediaBackfillCreateInput,
@@ -12,6 +12,7 @@ import {
 	type MigrationMediaBackfillJobRow,
 } from "../../../db/schema/index.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
+import { DEFAULT_CLINIC_TIME_ZONE } from "../../reports/managerReports/timezone.js";
 import { M7DomainError } from "./errors.js";
 
 const logger = createApiLogger("mediaBackfillScheduler");
@@ -77,7 +78,7 @@ export async function createOrUpdateMediaBackfillJob(params: {
 			.where(eq(clinics.organizationId, params.organizationId))
 			.limit(1);
 
-		const clinicTimezone = clinic?.timezone ?? "Europe/Samara";
+		const clinicTimezone = clinic?.timezone ?? DEFAULT_CLINIC_TIME_ZONE;
 
 		const sources = await tx
 			.select({ runId: migrationBundleSources.runId })
@@ -138,6 +139,8 @@ export async function createOrUpdateMediaBackfillJob(params: {
 					eq(migrationMediaBackfillJobs.bundleId, params.bundleId),
 				),
 			)
+			.orderBy(asc(migrationMediaBackfillJobs.id))
+			.for("update")
 			.limit(1);
 
 		const existingHotCopied = Math.min(hotTotalFiles, existingJob?.hotCopiedFiles ?? 0);
@@ -265,6 +268,8 @@ export async function updateMediaBackfillJobAction(params: {
 					eq(migrationMediaBackfillJobs.id, params.jobId),
 				),
 			)
+			.orderBy(asc(migrationMediaBackfillJobs.id))
+			.for("update")
 			.limit(1);
 
 		if (!job) {
@@ -276,7 +281,7 @@ export async function updateMediaBackfillJobAction(params: {
 			.from(clinics)
 			.where(eq(clinics.organizationId, params.organizationId))
 			.limit(1);
-		const localHour = getLocalHourInTimezone(now, clinic?.timezone ?? "Europe/Samara");
+		const localHour = getLocalHourInTimezone(now, clinic?.timezone ?? DEFAULT_CLINIC_TIME_ZONE);
 		const inNight = isWithinNightWindow({
 			localHour,
 			startHour: job.nightWindowStartHour,

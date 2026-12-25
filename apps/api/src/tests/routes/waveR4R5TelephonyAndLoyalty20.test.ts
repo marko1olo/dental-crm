@@ -1039,7 +1039,7 @@ describe("Wave R4+R5 Telephony Intelligence, Loyalty 2.0, Attribution & Clinical
 		assert.ok(brief);
 		assert.equal(brief.aiPrivacyMaskedUsed, true);
 		assert.equal(maskedBriefPrompt.includes("Иванова"), false);
-		assert.ok(brief.ndfl13DeductionEstimateKopecks > 0);
+		assert.equal(brief.ndfl13DeductionEstimateKopecks, 1_560_000);
 
 		const briefHttp = await app.inject({
 			method: "POST",

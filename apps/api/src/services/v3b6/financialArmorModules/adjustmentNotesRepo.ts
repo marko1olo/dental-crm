@@ -124,12 +124,21 @@ export async function createAccountingAdjustmentNoteInTx(
 		.for("update")
 		.limit(1);
 
+	if (body.cashBoxId && !lockedBox) {
+		return {
+			ok: false,
+			statusCode: 404,
+			error: "CashBoxNotFound",
+			message: "Указанный кассовый счёт не найден в текущей организации.",
+		};
+	}
+
 	let insertedCashOp: typeof cashOperations.$inferSelect | null = null;
 	if (lockedBox) {
 		let shiftIdToUse: string | null = null;
 		if (body.shiftId) {
 			const [shiftRow] = await tx
-				.select({ id: cashBoxShifts.id })
+				.select({ id: cashBoxShifts.id, cashBoxId: cashBoxShifts.cashBoxId })
 				.from(cashBoxShifts)
 				.where(
 					and(
@@ -138,7 +147,23 @@ export async function createAccountingAdjustmentNoteInTx(
 					),
 				)
 				.limit(1);
-			shiftIdToUse = shiftRow?.id ?? null;
+			if (!shiftRow) {
+				return {
+					ok: false,
+					statusCode: 404,
+					error: "ShiftNotFound",
+					message: "Указанная кассовая смена не найдена в текущей организации.",
+				};
+			}
+			if (shiftRow.cashBoxId !== lockedBox.id) {
+				return {
+					ok: false,
+					statusCode: 400,
+					error: "ShiftCashBoxMismatch",
+					message: "Указанная кассовая смена принадлежит другому кассовому счёту.",
+				};
+			}
+			shiftIdToUse = shiftRow.id;
 		} else {
 			const [openShift] = await tx
 				.select({ id: cashBoxShifts.id })
@@ -158,6 +183,14 @@ export async function createAccountingAdjustmentNoteInTx(
 		const beforeKop = BigInt(lockedBox.balanceKopecks ?? 0n);
 		const deltaKopBig = BigInt(body.signedDeltaKopecks);
 		const afterKop = beforeKop + deltaKopBig;
+		if (afterKop < 0n) {
+			return {
+				ok: false,
+				statusCode: 409,
+				error: "InsufficientCashBoxBalance",
+				message: "Недостаточно средств на выбранном кассовом счёте для проведения корректировки.",
+			};
+		}
 		const absAmountKop = deltaKopBig < 0n ? -deltaKopBig : deltaKopBig;
 
 		const [op] = await tx

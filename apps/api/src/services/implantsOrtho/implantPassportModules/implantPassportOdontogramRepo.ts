@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { TenantDb } from "../../../db/rls.js";
 import { toothStateHistory, toothStates } from "../../../db/schema.js";
 import { buildToothImplantMerge } from "./implantPassport.pure.js";
@@ -27,6 +27,8 @@ export async function upsertToothImplantStateInTx(
 				eq(toothStates.toothNumber, params.toothNumber),
 			),
 		)
+		.orderBy(asc(toothStates.id))
+		.for("update")
 		.limit(1);
 
 	const { mergedSurfaces, mergedNotes } = buildToothImplantMerge({

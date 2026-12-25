@@ -25,10 +25,12 @@ import {
 } from "../../services/labExchange/labCadStreamService.js";
 import { sendLabExchangeErrorReply } from "../../services/labExchange/labExchangeErrors.js";
 import {
+	attachDownloadStreamAbortCleanup,
 	cadDownloadQuerySchema,
 	cadUploadQuerySchema,
 	extractReadableBodyStream,
 	registerCadBinaryParsers,
+	sanitizeContentDispositionFilename,
 } from "./cadStreamRouteHelpers.js";
 import {
 	addLabOrderRevision,
@@ -532,7 +534,7 @@ export async function registerLabExchangeClinicRoutes(
 			permission: "clinical.read",
 			paramsSchema: orderIdParamsSchema,
 			querySchema: cadDownloadQuerySchema,
-			handler: async ({ organizationId, params, query, reply }) => {
+			handler: async ({ organizationId, params, query, request, reply }) => {
 				try {
 					const file = await openCadDownloadStream({
 						organizationId,
@@ -540,14 +542,17 @@ export async function registerLabExchangeClinicRoutes(
 						partnerFilterId: null,
 						assetId: query.assetId,
 					});
+					attachDownloadStreamAbortCleanup(request, reply, file.stream);
+					const safeFileName = sanitizeContentDispositionFilename(file.fileName);
 					return reply
 						.header("Content-Type", file.mimeType)
 						.header("Content-Length", String(file.sizeBytes))
+						.header("X-Content-Type-Options", "nosniff")
 						.header("X-CAD-SHA256", file.sha256)
 						.header("X-CAD-Asset-Id", file.cadFileAssetId)
 						.header(
 							"Content-Disposition",
-							`attachment; filename="${file.fileName}"`,
+							`attachment; filename="${safeFileName}"`,
 						)
 						.send(file.stream);
 				} catch (err: unknown) {

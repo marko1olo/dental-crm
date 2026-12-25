@@ -600,7 +600,7 @@ export async function getCashflowForecastInTx(
 				eq(installmentTranches.isPaid, false),
 				lte(
 					installmentTranches.dueDate,
-					new Date(Date.now() + horizonDays * 86_400_000),
+					new Date(Date.now() + (horizonDays + 1) * 86_400_000),
 				),
 			),
 		);

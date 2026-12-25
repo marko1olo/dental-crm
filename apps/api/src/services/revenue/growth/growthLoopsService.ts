@@ -1,13 +1,21 @@
-import { formatDateKeyInTimeZone, type CreateClinicalHandoffBody } from "@dental/shared";
-import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, sql } from "drizzle-orm";
+import crypto from "node:crypto";
+import {
+	formatDateKeyInTimeZone,
+	type CreateClinicalHandoffBody,
+} from "@dental/shared";
+import { getClinicDayBoundsUtc } from "@dental/shared/time/clinicTime";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, sql } from "drizzle-orm";
 import { withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
 import {
 	autopilotSequences,
+	clinics,
 	internalClinicalHandoffs,
 	organizations,
 	patientCommunicationConsents,
 	patients,
 	payments,
+	treatmentPlans,
+	users,
 	warrantyCertificates,
 } from "../../../db/schema.js";
 import { executeBonusAccrual } from "../../../routes/loyaltyModules/bonusBalanceService.js";
@@ -23,6 +31,18 @@ export interface GrowthTickSummary {
 	readonly ndflCampaignsEnrolled: number;
 	readonly birthdayCongratsEnrolled: number;
 	readonly overdueHandoffsMarkedLost: number;
+}
+
+export function buildYearlySequenceEntityUuid(
+	entityType: "ndfl_year" | "birthday_year",
+	year: number,
+	patientId: string,
+): string {
+	const hex = crypto
+		.createHash("sha256")
+		.update(`${entityType}:${year}:${patientId}`)
+		.digest("hex");
+	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
 function resolveCalendarMonthDayInZone(
@@ -139,8 +159,8 @@ export async function runGrowthLoopsTickInTx(
 	// 2. Tax deduction 13% КНД 1151156 (active in Jan-Mar for prior year payments >= 30 000 RUB)
 	if (includeNdfl && cal.month >= 1 && cal.month <= 3) {
 		const prevYear = cal.year - 1;
-		const yearStart = new Date(Date.UTC(prevYear, 0, 1, 0, 0, 0));
-		const yearEnd = new Date(Date.UTC(cal.year, 0, 1, 0, 0, 0));
+		const yearStart = getClinicDayBoundsUtc(`${prevYear}-01-01`, timeZone).startUtc;
+		const yearEnd = getClinicDayBoundsUtc(`${cal.year}-01-01`, timeZone).startUtc;
 
 		const eligiblePayers = await tx
 			.select({
@@ -162,7 +182,7 @@ export async function runGrowthLoopsTickInTx(
 					eq(patients.status, "active"),
 					isNull(patients.mergedIntoPatientId),
 					gte(payments.paidAt, yearStart),
-					lte(payments.paidAt, yearEnd),
+					lt(payments.paidAt, yearEnd),
 				),
 			)
 			.groupBy(payments.patientId)
@@ -175,7 +195,7 @@ export async function runGrowthLoopsTickInTx(
 				patientId: payer.patientId,
 				sequenceKind: "tax_deduction_13",
 				entityType: "ndfl_year",
-				entityId: `${prevYear}:${payer.patientId}`,
+				entityId: buildYearlySequenceEntityUuid("ndfl_year", prevYear, payer.patientId),
 				nextStepAt: now,
 				metadataJson: {
 					taxYear: prevYear,
@@ -239,8 +259,11 @@ export async function runGrowthLoopsTickInTx(
 				patientId: p.id,
 				sequenceKind: "birthday_congrats",
 				entityType: "birthday_year",
-				entityId: `${cal.year}:${p.id}`,
+				entityId: buildYearlySequenceEntityUuid("birthday_year", cal.year, p.id),
 				nextStepAt: now,
+				metadataJson: {
+					birthdayYear: cal.year,
+				},
 			});
 
 			if (res.inserted) {
@@ -309,6 +332,18 @@ export async function runGrowthLoopsTick(
 	);
 }
 
+export class GrowthLoopDomainError extends Error {
+	readonly statusCode: number;
+	readonly code: string;
+
+	constructor(statusCode: number, code: string, message: string) {
+		super(message);
+		this.name = "GrowthLoopDomainError";
+		this.statusCode = statusCode;
+		this.code = code;
+	}
+}
+
 export async function createClinicalHandoffInTx(
 	tx: TenantDb,
 	organizationId: string,
@@ -322,6 +357,63 @@ export async function createClinicalHandoffInTx(
 
 	if (org?.clinicMode === "solo_doctor") {
 		throw new Error("SOLO_DOCTOR_HANDOFFS_DISABLED");
+	}
+
+	const [patientRow] = await tx
+		.select({ id: patients.id })
+		.from(patients)
+		.where(and(eq(patients.organizationId, organizationId), eq(patients.id, input.patientId)))
+		.limit(1);
+	if (!patientRow) {
+		throw new GrowthLoopDomainError(404, "PatientNotFound", "Пациент не найден в текущей организации.");
+	}
+
+	if (input.clinicId) {
+		const [clinicRow] = await tx
+			.select({ id: clinics.id })
+			.from(clinics)
+			.where(and(eq(clinics.organizationId, organizationId), eq(clinics.id, input.clinicId)))
+			.limit(1);
+		if (!clinicRow) {
+			throw new GrowthLoopDomainError(404, "ClinicNotFound", "Филиал не найден в текущей организации.");
+		}
+	}
+
+	if (input.treatmentPlanId) {
+		const [planRow] = await tx
+			.select({ id: treatmentPlans.id })
+			.from(treatmentPlans)
+			.where(
+				and(
+					eq(treatmentPlans.organizationId, organizationId),
+					eq(treatmentPlans.id, input.treatmentPlanId),
+					eq(treatmentPlans.patientId, input.patientId),
+				),
+			)
+			.limit(1);
+		if (!planRow) {
+			throw new GrowthLoopDomainError(404, "TreatmentPlanNotFound", "План лечения не найден для этого пациента.");
+		}
+	}
+
+	const [fromDoc] = await tx
+		.select({ id: users.id })
+		.from(users)
+		.where(and(eq(users.organizationId, organizationId), eq(users.id, input.fromDoctorId)))
+		.limit(1);
+	if (!fromDoc) {
+		throw new GrowthLoopDomainError(404, "FromDoctorNotFound", "Направляющий врач не найден в текущей организации.");
+	}
+
+	if (input.toDoctorId) {
+		const [toDoc] = await tx
+			.select({ id: users.id })
+			.from(users)
+			.where(and(eq(users.organizationId, organizationId), eq(users.id, input.toDoctorId)))
+			.limit(1);
+		if (!toDoc) {
+			throw new GrowthLoopDomainError(404, "ToDoctorNotFound", "Принимающий врач не найден в текущей организации.");
+		}
 	}
 
 	const slaDueAt = new Date(Date.now() + input.slaHours * 3600_000);

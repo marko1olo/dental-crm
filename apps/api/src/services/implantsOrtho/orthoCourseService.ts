@@ -23,6 +23,9 @@ import {
 	patients,
 	payments,
 	payrollClawbackAdjustments,
+	treatmentPlans,
+	users,
+	visits,
 } from "../../db/schema.js";
 import { executeCashRefundTransaction } from "../../routes/cashbox/refundModules/refundExecutionEngine.js";
 import { assertAccountingPeriodOpen } from "../finance/accountingPeriodsService.js";
@@ -124,6 +127,74 @@ export async function createOrthoCourseInTx(
 			"PatientNotFound",
 			"Пациент не найден в текущей клинике.",
 		);
+	}
+
+	if (body.treatmentPlanId) {
+		const [planRow] = await tx
+			.select({ id: treatmentPlans.id })
+			.from(treatmentPlans)
+			.where(
+				and(
+					eq(treatmentPlans.organizationId, organizationId),
+					eq(treatmentPlans.id, body.treatmentPlanId),
+					eq(treatmentPlans.patientId, body.patientId),
+				),
+			)
+			.limit(1);
+		if (!planRow) {
+			throw new ImplantOrthoDomainError(
+				404,
+				"TreatmentPlanNotFound",
+				"План лечения не найден для этого пациента.",
+			);
+		}
+	}
+
+	if (body.doctorUserId) {
+		const [docRow] = await tx
+			.select({ id: users.id })
+			.from(users)
+			.where(
+				and(
+					eq(users.organizationId, organizationId),
+					eq(users.id, body.doctorUserId),
+				),
+			)
+			.limit(1);
+		if (!docRow) {
+			throw new ImplantOrthoDomainError(
+				404,
+				"DoctorNotFound",
+				"Врач не найден в текущей клинике.",
+			);
+		}
+	}
+
+	const milestoneLabOrderIds = [
+		...new Set(
+			(body.milestones ?? [])
+				.map((m) => m.labOrderId)
+				.filter((id): id is string => typeof id === "string" && id.length > 0),
+		),
+	];
+	if (milestoneLabOrderIds.length > 0) {
+		const validLabOrders = await tx
+			.select({ id: labOrders.id })
+			.from(labOrders)
+			.where(
+				and(
+					eq(labOrders.organizationId, organizationId),
+					eq(labOrders.patientId, body.patientId),
+					inArray(labOrders.id, milestoneLabOrderIds),
+				),
+			);
+		if (validLabOrders.length !== milestoneLabOrderIds.length) {
+			throw new ImplantOrthoDomainError(
+				404,
+				"LabOrderNotFound",
+				"Один или несколько указанных наряд-заказов лаборатории не найдены для этого пациента.",
+			);
+		}
 	}
 
 	const totalPaidKopecks = body.totalPaidKopecks ?? 0;
@@ -327,6 +398,52 @@ export async function completeOrthoMilestoneInTx(
 	}
 
 	const now = new Date();
+	const timeZone =
+		(await clinicTimeZone(organizationId, tx)) ?? DEFAULT_CLINIC_TIME_ZONE;
+	await assertAccountingPeriodOpen(tx, organizationId, now, timeZone);
+
+	if (body.visitId) {
+		const [visitRow] = await tx
+			.select({ id: visits.id })
+			.from(visits)
+			.where(
+				and(
+					eq(visits.organizationId, organizationId),
+					eq(visits.id, body.visitId),
+					eq(visits.patientId, course.patientId),
+				),
+			)
+			.limit(1);
+		if (!visitRow) {
+			throw new ImplantOrthoDomainError(
+				404,
+				"VisitNotFound",
+				"Приём не найден для этого пациента.",
+			);
+		}
+	}
+
+	if (body.labOrderId) {
+		const [labRow] = await tx
+			.select({ id: labOrders.id })
+			.from(labOrders)
+			.where(
+				and(
+					eq(labOrders.organizationId, organizationId),
+					eq(labOrders.id, body.labOrderId),
+					eq(labOrders.patientId, course.patientId),
+				),
+			)
+			.limit(1);
+		if (!labRow) {
+			throw new ImplantOrthoDomainError(
+				404,
+				"LabOrderNotFound",
+				"Наряд-заказ лаборатории не найден для этого пациента.",
+			);
+		}
+	}
+
 	const priceKop = BigInt(toExactKopecks(milestone.milestonePriceKopecks));
 	const prevRecognizedKop = BigInt(
 		toExactKopecks(course.recognizedRevenueKopecks),
@@ -856,7 +973,27 @@ export async function executeOrthoZozppTerminationInTx(
 		let sourcePaymentId = body.originalPaymentId ?? null;
 		let sourcePaidAt = course.startedAt;
 
-		if (!sourcePaymentId) {
+		if (sourcePaymentId) {
+			const [explicitPayment] = await tx
+				.select({ id: payments.id, paidAt: payments.paidAt })
+				.from(payments)
+				.where(
+					and(
+						eq(payments.organizationId, organizationId),
+						eq(payments.patientId, course.patientId),
+						eq(payments.id, sourcePaymentId),
+					),
+				)
+				.limit(1);
+			if (!explicitPayment) {
+				throw new ImplantOrthoDomainError(
+					404,
+					"PaymentNotFound",
+					"Указанный исходный платёж не найден для этого пациента.",
+				);
+			}
+			sourcePaidAt = explicitPayment.paidAt;
+		} else {
 			const [latestPatientPayment] = await tx
 				.select({ id: payments.id, paidAt: payments.paidAt })
 				.from(payments)

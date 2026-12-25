@@ -10,6 +10,7 @@ import {
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
 import {
+	FraudAuditDomainError,
 	listFraudAuditAlertsInTx,
 	resolveFraudAuditAlertInTx,
 	runFraudAuditScanInTx,
@@ -53,11 +54,21 @@ export async function registerFraudAuditRoutes(
 		idempotency: "required_header",
 		bodySchema: runFraudAuditScanBodySchema,
 		handler: async ({ tx, organizationId, body, reply }) => {
-			const scan = await runFraudAuditScanInTx(tx, organizationId, body);
-			return reply.code(200).send({
-				ok: true,
-				...scan,
-			});
+			try {
+				const scan = await runFraudAuditScanInTx(tx, organizationId, body);
+				return reply.code(200).send({
+					ok: true,
+					...scan,
+				});
+			} catch (err: unknown) {
+				if (err instanceof FraudAuditDomainError) {
+					return reply.code(err.statusCode).send({
+						error: err.code,
+						message: err.message,
+					});
+				}
+				throw err;
+			}
 		},
 	});
 

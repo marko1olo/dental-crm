@@ -43,6 +43,18 @@ interface PendingAnomalyAlert {
 	dedupeKey: string;
 }
 
+export class FraudAuditDomainError extends Error {
+	readonly statusCode: number;
+	readonly code: string;
+
+	constructor(statusCode: number, code: string, message: string) {
+		super(message);
+		this.name = "FraudAuditDomainError";
+		this.statusCode = statusCode;
+		this.code = code;
+	}
+}
+
 async function resolveScanTimeZone(
 	tx: TenantDb,
 	organizationId: string,
@@ -56,7 +68,14 @@ async function resolveScanTimeZone(
 				and(eq(clinics.organizationId, organizationId), eq(clinics.id, clinicId)),
 			)
 			.limit(1);
-		const valid = await postgresKnowsTimeZone(row?.timezone, tx);
+		if (!row) {
+			throw new FraudAuditDomainError(
+				404,
+				"ClinicNotFound",
+				"Указанный филиал не найден в текущей организации.",
+			);
+		}
+		const valid = await postgresKnowsTimeZone(row.timezone, tx);
 		if (valid) return valid;
 	}
 	const fallback = await clinicTimeZone(organizationId, tx);

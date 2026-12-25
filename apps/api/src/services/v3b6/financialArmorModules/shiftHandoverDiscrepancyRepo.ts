@@ -1,5 +1,6 @@
 import type { RecordShiftHandoverDiscrepancyBody } from "@dental/shared";
 import { and, asc, eq } from "drizzle-orm";
+import { recordAuditEventInDb } from "../../../db/auditQuery.js";
 import type { TenantDb } from "../../../db/rls.js";
 import {
 	cashBoxes,
@@ -9,6 +10,14 @@ import {
 	clinicAnomalyAlerts,
 	users,
 } from "../../../db/schema.js";
+import {
+	AccountingPeriodClosedError,
+	assertAccountingPeriodOpen,
+} from "../../finance/accountingPeriodsService.js";
+import {
+	clinicTimeZone,
+	DEFAULT_CLINIC_TIME_ZONE,
+} from "../../reports/managerReports/timezone.js";
 import {
 	type RecordShiftHandoverDiscrepancyResult,
 	SHIFT_DISCREPANCY_ALERT_THRESHOLD_KOPECKS,
@@ -41,6 +50,27 @@ export async function recordShiftHandoverDiscrepancyInTx(
 			error: "ShiftNotFound",
 			message: "Кассовая смена не найдена.",
 		};
+	}
+
+	const timeZone =
+		(await clinicTimeZone(organizationId, tx)) ?? DEFAULT_CLINIC_TIME_ZONE;
+	try {
+		await assertAccountingPeriodOpen(
+			tx,
+			organizationId,
+			shift.closedAt ?? shift.openedAt,
+			timeZone,
+		);
+	} catch (err: unknown) {
+		if (err instanceof AccountingPeriodClosedError) {
+			return {
+				ok: false,
+				statusCode: err.statusCode,
+				error: err.code,
+				message: err.message,
+			};
+		}
+		throw err;
 	}
 
 	const [existingDiscrepancy] = await tx
@@ -86,17 +116,18 @@ export async function recordShiftHandoverDiscrepancyInTx(
 		};
 	}
 
-	const expectedCashKopecks =
-		body.expectedCashKopecks ??
-		Number(
-			shift.closingBalanceKopecks ??
-				Number(shift.startBalanceKopecks ?? 0) +
-					Number(shift.incomeTotalKopecks ?? 0) -
-					Number(shift.expenseTotalKopecks ?? 0),
-		);
-	const deltaKopecks = body.countedCashKopecks - expectedCashKopecks;
+	const expectedCashKopBig =
+		body.expectedCashKopecks !== undefined
+			? BigInt(body.expectedCashKopecks)
+			: shift.closingBalanceKopecks !== null
+				? BigInt(shift.closingBalanceKopecks)
+				: BigInt(shift.startBalanceKopecks ?? 0n) +
+					BigInt(shift.incomeTotalKopecks ?? 0n) -
+					BigInt(shift.expenseTotalKopecks ?? 0n);
+	const countedCashKopBig = BigInt(body.countedCashKopecks);
+	const deltaKopBig = countedCashKopBig - expectedCashKopBig;
 
-	if (deltaKopecks === 0) {
+	if (deltaKopBig === 0n) {
 		return {
 			ok: false,
 			statusCode: 400,
@@ -105,6 +136,9 @@ export async function recordShiftHandoverDiscrepancyInTx(
 				"Фактический остаток наличных совпадает с расчётным; расхождение отсутствует.",
 		};
 	}
+
+	const expectedCashKopecks = Number(expectedCashKopBig);
+	const deltaKopecks = Number(deltaKopBig);
 
 	let validOutgoingUserId: string | null = null;
 	if (outgoingUserId) {
@@ -130,12 +164,27 @@ export async function recordShiftHandoverDiscrepancyInTx(
 				),
 			)
 			.limit(1);
-		validIncomingUserId = u?.id ?? null;
+		if (!u) {
+			return {
+				ok: false,
+				statusCode: 404,
+				error: "IncomingCashierNotFound",
+				message: "Принимающий кассир не найден в текущей организации.",
+			};
+		}
+		validIncomingUserId = u.id;
 	}
 
 	const boxBalanceBefore = BigInt(lockedBox.balanceKopecks ?? 0n);
-	const deltaKopBig = BigInt(deltaKopecks);
 	const boxBalanceAfter = boxBalanceBefore + deltaKopBig;
+	if (boxBalanceAfter < 0n) {
+		return {
+			ok: false,
+			statusCode: 409,
+			error: "InsufficientCashBoxBalance",
+			message: "Остаток на кассовом счёте недостаточен для отражения недостачи смены.",
+		};
+	}
 	const absDeltaBig = deltaKopBig < 0n ? -deltaKopBig : deltaKopBig;
 
 	const [adjustingOperation] = await tx
@@ -183,9 +232,9 @@ export async function recordShiftHandoverDiscrepancyInTx(
 			organizationId,
 			cashShiftId: shift.id,
 			cashBoxId: lockedBox.id,
-			expectedCashKopecks: BigInt(expectedCashKopecks),
-			countedCashKopecks: BigInt(body.countedCashKopecks),
-			deltaKopecks: BigInt(deltaKopecks),
+			expectedCashKopecks: expectedCashKopBig,
+			countedCashKopecks: countedCashKopBig,
+			deltaKopecks: deltaKopBig,
 			adjustingCashOperationId: adjustingOperation.id,
 			resolutionMode: body.resolutionMode,
 			outgoingCashierUserId: validOutgoingUserId,
@@ -199,8 +248,8 @@ export async function recordShiftHandoverDiscrepancyInTx(
 	}
 
 	let alertCreated = false;
-	if (Math.abs(deltaKopecks) >= SHIFT_DISCREPANCY_ALERT_THRESHOLD_KOPECKS) {
-		const severity = Math.abs(deltaKopecks) >= 500_000 ? "critical" : "high";
+	if (absDeltaBig >= BigInt(SHIFT_DISCREPANCY_ALERT_THRESHOLD_KOPECKS)) {
+		const severity = absDeltaBig >= 500_000n ? "critical" : "high";
 		await tx
 			.insert(clinicAnomalyAlerts)
 			.values({
@@ -210,7 +259,7 @@ export async function recordShiftHandoverDiscrepancyInTx(
 				entityType: "cash_box_shift",
 				entityId: shift.id,
 				actorUserId: validOutgoingUserId,
-				estimatedExposureKopecks: BigInt(Math.abs(deltaKopecks)),
+				estimatedExposureKopecks: absDeltaBig,
 				evidence: {
 					shiftId: shift.id,
 					shiftNumber: shift.shiftNumber,
@@ -231,6 +280,18 @@ export async function recordShiftHandoverDiscrepancyInTx(
 			});
 		alertCreated = true;
 	}
+
+	await recordAuditEventInDb(
+		organizationId,
+		{
+			entityType: "cash_shift_handover_discrepancy",
+			entityId: discrepancy.id,
+			action: "handover_discrepancy_recorded",
+			actorUserId: validOutgoingUserId ?? undefined,
+			reason: `shift=${shift.shiftNumber};delta=${deltaKopBig.toString()};mode=${body.resolutionMode}`,
+		},
+		tx,
+	);
 
 	return {
 		ok: true,

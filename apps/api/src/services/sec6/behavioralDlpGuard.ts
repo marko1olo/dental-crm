@@ -12,7 +12,7 @@ import {
 import { and, desc, eq, gte, lte, ne, or } from "drizzle-orm";
 import { recordAuditEventInDb } from "../../db/auditQuery.js";
 import type { TenantDb } from "../../db/client.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { appointments, dlpExfiltrationIncidents, users } from "../../db/schema.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
@@ -586,7 +586,10 @@ export async function resolveDlpIncident(params: {
 
 	if (!updated) return null;
 	if (patch.clearSoftBlock) {
-		clearActorDlpSoftBlock(organizationId, updated.actorUserId);
+		const actorToClear = updated.actorUserId;
+		onTenantTxCommit(() => {
+			clearActorDlpSoftBlock(organizationId, actorToClear);
+		});
 	}
 	return serializeDlpIncidentRow(updated);
 }

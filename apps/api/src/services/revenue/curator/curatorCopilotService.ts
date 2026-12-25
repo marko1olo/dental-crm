@@ -1,4 +1,9 @@
-import { formatKopecksToRub, percentageOfKopecks } from "@dental/shared";
+import {
+	basisPointsFromPercent,
+	formatKopecksToRub,
+	percentageOfKopecks,
+} from "@dental/shared";
+import { getClinicDayBoundsUtc, getClinicYear, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { createChatCompletion } from "../../../ai/agentRouterClient.js";
 import { routeClinicalTask } from "../../../ai/clinicalModelRouter.js";
@@ -19,6 +24,10 @@ import {
 	treatmentPlans,
 } from "../../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
+import {
+	clinicTimeZone,
+	DEFAULT_CLINIC_TIME_ZONE,
+} from "../../reports/managerReports/timezone.js";
 
 const curatorLogger = createApiLogger("curatorCopilotService");
 
@@ -143,7 +152,13 @@ export async function generateCuratorPreCallBrief(
 			.orderBy(desc(callAiAnalyses.createdAt))
 			.limit(5);
 
-		const currentYearStart = new Date(Date.UTC(new Date().getUTCFullYear(), 0, 1));
+		const tz = resolveClinicTimeZone(
+			(await clinicTimeZone(input.organizationId, tx)) ?? DEFAULT_CLINIC_TIME_ZONE,
+		);
+		const currentYearStart = getClinicDayBoundsUtc(
+			`${getClinicYear(tz)}-01-01`,
+			tz,
+		).startUtc;
 		const [paidSumRow] = await tx
 			.select({
 				paidKop: sql<number>`coalesce(sum(${payments.amountKopecks}), 0)::bigint`,
@@ -187,7 +202,10 @@ export async function generateCuratorPreCallBrief(
 	const planTotalKop = Math.max(0, Number(snapshot.plan.totalPriceKopecks ?? 0));
 	// 13% tax deduction under NK RF st. 219 up to 150 000 RUB base (or expensive treatment unlimited)
 	const taxBaseKop = Math.max(planTotalKop, snapshot.paidCurrentYearKop);
-	const ndfl13DeductionEstimateKopecks = percentageOfKopecks(taxBaseKop, 13);
+	const ndfl13DeductionEstimateKopecks = percentageOfKopecks(
+		taxBaseKop,
+		basisPointsFromPercent(13),
+	);
 
 	// Phase 2: AiPrivacySession masks PHI strictly BEFORE LLM invocation OUTSIDE PG TX
 	const privacyPolicy = await resolveClinicAiPrivacyPolicy(input.organizationId);

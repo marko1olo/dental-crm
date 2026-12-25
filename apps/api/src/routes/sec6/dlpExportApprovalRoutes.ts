@@ -59,7 +59,8 @@ export async function registerDlpExportApprovalRoutes(app: FastifyInstance): Pro
 				exportScope: body.exportScope,
 			});
 			if (!result.ok) {
-				return reply.code(400).send({
+				const statusCode = result.error === "DlpOtpRateLimited" ? 429 : 400;
+				return reply.code(statusCode).send({
 					error: result.error,
 					message: result.message,
 				});

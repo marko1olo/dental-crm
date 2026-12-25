@@ -19,10 +19,12 @@ import {
 } from "../../services/labExchange/labExchangePortalService.js";
 import { authenticateLabPartnerRequest } from "../../services/labExchange/labPartnerService.js";
 import {
+	attachDownloadStreamAbortCleanup,
 	cadDownloadQuerySchema,
 	cadUploadQuerySchema,
 	extractReadableBodyStream,
 	registerCadBinaryParsers,
+	sanitizeContentDispositionFilename,
 } from "./cadStreamRouteHelpers.js";
 
 const orderIdParamsSchema = z
@@ -177,14 +179,17 @@ export async function registerLabExchangePartnerRoutes(
 						partnerFilterId: ctx.partner.id,
 						assetId: query.assetId,
 					});
+					attachDownloadStreamAbortCleanup(request, reply, file.stream);
+					const safeFileName = sanitizeContentDispositionFilename(file.fileName);
 					return reply
 						.header("Content-Type", file.mimeType)
 						.header("Content-Length", String(file.sizeBytes))
+						.header("X-Content-Type-Options", "nosniff")
 						.header("X-CAD-SHA256", file.sha256)
 						.header("X-CAD-Asset-Id", file.cadFileAssetId)
 						.header(
 							"Content-Disposition",
-							`attachment; filename="${file.fileName}"`,
+							`attachment; filename="${safeFileName}"`,
 						)
 						.send(file.stream);
 				} catch (err: unknown) {

@@ -1,6 +1,6 @@
 import { Readable } from "node:stream";
 import { LAB_REVISION_STAGE_VALUES } from "@dental/shared";
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 
 export const CAD_BINARY_CONTENT_TYPES = [
@@ -43,4 +43,41 @@ export function extractReadableBodyStream(request: FastifyRequest): Readable {
 		return body;
 	}
 	return request.raw;
+}
+
+export function sanitizeContentDispositionFilename(rawName: string): string {
+	const base = rawName.split(/[\\/]/).pop() ?? "model.stl";
+	let cleaned = "";
+	for (let i = 0; i < base.length; i += 1) {
+		const ch = base[i] ?? "";
+		const code = base.charCodeAt(i);
+		if (code < 0x20 || code === 0x7f || ch === '"' || ch === "'" || ch === ";" || ch === "\\") {
+			cleaned += "_";
+		} else {
+			cleaned += ch;
+		}
+	}
+	const safe = cleaned.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 140);
+	if (!safe || safe === "." || safe === ".." || safe.startsWith(".")) {
+		return "model.stl";
+	}
+	return safe;
+}
+
+export function attachDownloadStreamAbortCleanup(
+	request: FastifyRequest,
+	reply: FastifyReply,
+	stream: Readable,
+): void {
+	const cleanup = () => {
+		if (!stream.destroyed && !stream.readableEnded) {
+			stream.destroy();
+		}
+	};
+	request.raw.once("aborted", cleanup);
+	reply.raw.once("close", () => {
+		if (!reply.raw.writableEnded) {
+			cleanup();
+		}
+	});
 }

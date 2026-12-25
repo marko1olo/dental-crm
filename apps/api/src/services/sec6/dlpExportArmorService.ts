@@ -37,10 +37,16 @@ import { getEffectiveDlpPolicy } from "./dlpPolicyService.js";
 const logger = createApiLogger("dlpExportArmor");
 
 const TELEGRAM_OTP_TTL_MS = 5 * 60 * 1000;
+const TELEGRAM_OTP_MAX_ATTEMPTS = 5;
+const TELEGRAM_OTP_MAX_CHALLENGES_PER_WINDOW = 3;
 const telegramOtpChallenges = new BoundedTtlMap<
 	string,
-	{ codeHash: string; scope: DlpExportScope }
+	{ codeHash: string; scope: DlpExportScope; attempts: number }
 >({
+	maxEntries: 2_000,
+	ttlMs: TELEGRAM_OTP_TTL_MS,
+});
+const telegramOtpIssueRate = new BoundedTtlMap<string, { count: number }>({
 	maxEntries: 2_000,
 	ttlMs: TELEGRAM_OTP_TTL_MS,
 });
@@ -68,6 +74,7 @@ function escapePdfAscii(text: string): string {
 
 export function resetDlpExportChallengesForTests(): void {
 	telegramOtpChallenges.clear();
+	telegramOtpIssueRate.clear();
 }
 
 export async function issueTelegramExportOtpChallenge(params: {
@@ -76,6 +83,15 @@ export async function issueTelegramExportOtpChallenge(params: {
 	exportScope: DlpExportScope;
 }): Promise<{ ok: true; expiresInSeconds: number } | { ok: false; error: string; message: string }> {
 	const { organizationId, ownerUserId, exportScope } = params;
+	const rateKey = `${organizationId}:${ownerUserId}`;
+	const issuedEntry = telegramOtpIssueRate.get(rateKey);
+	if (issuedEntry && issuedEntry.count >= TELEGRAM_OTP_MAX_CHALLENGES_PER_WINDOW) {
+		return {
+			ok: false,
+			error: "DlpOtpRateLimited",
+			message: "Слишком много запросов одноразового кода. Повторите попытку через 5 минут.",
+		};
+	}
 	const runtime = await resolveTelegramRuntimeContextWithDb(organizationId);
 	if (!runtime.ok || runtime.context.settings.mode === "disabled" || !runtime.context.botToken) {
 		return {
@@ -107,9 +123,13 @@ export async function issueTelegramExportOtpChallenge(params: {
 	}
 
 	const otpCode = String(crypto.randomInt(100000, 999999));
-	telegramOtpChallenges.set(`${organizationId}:${ownerUserId}`, {
+	telegramOtpChallenges.set(rateKey, {
 		codeHash: sha256Hex(otpCode),
 		scope: exportScope,
+		attempts: 0,
+	});
+	telegramOtpIssueRate.set(rateKey, {
+		count: (issuedEntry?.count ?? 0) + 1,
 	});
 
 	const sent = await sendTelegramTextMessage({
@@ -119,6 +139,7 @@ export async function issueTelegramExportOtpChallenge(params: {
 		timeoutMs: 5000,
 	});
 	if (!sent.ok) {
+		telegramOtpChallenges.delete(rateKey);
 		return {
 			ok: false,
 			error: DlpVerificationMethodUnavailable,
@@ -196,6 +217,21 @@ export async function issueExportApprovalToken(params: {
 			crypto.timingSafeEqual(providedHash, expectedHash);
 		if (verified) {
 			telegramOtpChallenges.delete(challengeKey);
+		} else {
+			const nextAttempts = challenge.attempts + 1;
+			if (nextAttempts >= TELEGRAM_OTP_MAX_ATTEMPTS) {
+				telegramOtpChallenges.delete(challengeKey);
+				return {
+					ok: false,
+					statusCode: 429,
+					error: DlpVerificationFailed,
+					message: "Превышено число попыток ввода одноразового кода. Запросите новый код.",
+				};
+			}
+			telegramOtpChallenges.set(challengeKey, {
+				...challenge,
+				attempts: nextAttempts,
+			});
 		}
 	} else {
 		return {
@@ -304,7 +340,7 @@ export async function authorizeAndConsumeBulkExport(params: {
 	const meta = await runReadTx(async (tx) => {
 		const resolved = await getEffectiveDlpPolicy(organizationId, tx);
 		const tz = (await clinicTimeZone(organizationId, tx)) ?? DEFAULT_CLINIC_TIME_ZONE;
-		let actorFullName = "Руководитель клиники";
+		let actorFullName = "";
 		if (principal.userId) {
 			const [u] = await tx
 				.select({ fullName: users.fullName })
@@ -367,6 +403,17 @@ export async function authorizeAndConsumeBulkExport(params: {
 		};
 	}
 
+	const ownerUserId = principal.userId;
+	if (!ownerUserId) {
+		return {
+			allowed: false,
+			statusCode: 403,
+			error: OwnerExportOnly,
+			message:
+				"Для массовой выгрузки требуется персонифицированная учётная запись владельца клиники.",
+		};
+	}
+
 	const tokenHash = sha256Hex(rawToken);
 	const consumed = await runWriteTx(async (tx) => {
 		const [row] = await tx
@@ -379,9 +426,7 @@ export async function authorizeAndConsumeBulkExport(params: {
 					eq(dlpExportApprovals.exportScope, exportScope),
 					isNull(dlpExportApprovals.consumedAt),
 					gt(dlpExportApprovals.expiresAt, sql`NOW()`),
-					...(principal.userId
-						? [eq(dlpExportApprovals.ownerUserId, principal.userId)]
-						: []),
+					eq(dlpExportApprovals.ownerUserId, ownerUserId),
 				),
 			)
 			.returning({ id: dlpExportApprovals.id, ownerUserId: dlpExportApprovals.ownerUserId });
@@ -395,7 +440,7 @@ export async function authorizeAndConsumeBulkExport(params: {
 				entityId: row.id,
 				action: "exported",
 				reason: `scope=${exportScope}`,
-				actorUserId: principal.userId ?? row.ownerUserId,
+				actorUserId: ownerUserId,
 			},
 			tx,
 		);
@@ -502,7 +547,10 @@ export function buildExportPdfWatermarkText(params: {
 		);
 	}
 	const ipPart = params.ipAddress?.trim() || "internal";
-	return `Конфиденциально · Выгрузил: ${params.actorFullName} · ${formattedDate} (${params.timezone}) · IP ${ipPart}`;
+	const actorPart = params.actorFullName.trim();
+	return actorPart
+		? `Конфиденциально · Выгрузил: ${actorPart} · ${formattedDate} (${params.timezone}) · IP ${ipPart}`
+		: `Конфиденциально · ${formattedDate} (${params.timezone}) · IP ${ipPart}`;
 }
 
 export function injectPdfExportWatermarkHtml(html: string, watermarkText: string): string {
