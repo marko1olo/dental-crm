@@ -61,13 +61,18 @@ export async function saveCtPlanningMarkup(
 export async function loadCtPlanningMarkup(
 	patientId: string,
 	studyInstanceUid: string,
+	signal?: AbortSignal,
 ): Promise<CtPlanningLoadOutcome> {
 	let response: Response;
 	try {
 		response = await fetch(ctPlanningLoadUrl(patientId, studyInstanceUid), {
 			headers: denteClinicalReadHeaders(),
+			...(signal ? { signal } : {}),
 		});
-	} catch {
+	} catch (err: unknown) {
+		if (signal?.aborted || (err instanceof DOMException && err.name === "AbortError")) {
+			throw err;
+		}
 		return { status: "refused", message: ctPlanningLoadRefusalText(null, null) };
 	}
 	const body = await jsonBodyOf(response);

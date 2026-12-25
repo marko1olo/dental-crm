@@ -224,13 +224,23 @@ describe("SanPiN & Medical Waste Fixer Surgeon — Invariants & SSOT", () => {
 			);
 			assert.equal(
 				standaloneSterilApp.hasRoute({ method: "POST", url: "/api/sanpin/sterilization/scan" }),
-				true,
-				"Kraft-pack scan must be registered in SSOT",
+				false,
+				"Banned per-packet kraft scan tracker must be eliminated per 8y/8aa",
 			);
 			assert.equal(
 				standaloneSterilApp.hasRoute({ method: "POST", url: "/api/sanpin/sterilization/link" }),
-				true,
-				"Kraft-pack link must be registered in SSOT",
+				false,
+				"Banned per-packet kraft link tracker must be eliminated per 8y/8aa",
+			);
+			assert.equal(
+				standaloneSterilApp.hasRoute({ method: "POST", url: "/api/sanpin/sterilization/generate-barcode" }),
+				false,
+				"Banned per-packet barcode generator must be eliminated per 8y/8aa",
+			);
+			assert.equal(
+				standaloneSterilApp.hasRoute({ method: "POST", url: "/api/sanpin/sterilization/unseal" }),
+				false,
+				"Banned per-packet unseal tracker must be eliminated per 8y/8aa",
 			);
 		});
 

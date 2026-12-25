@@ -18,13 +18,7 @@ import {
 	handleGetDailyTests,
 	handleGetSterilizationLogs,
 	handleQuickNormCycle,
-	handleScanSterilization,
 } from "./sterilizationModules/sterilizationLogHandlers.js";
-import {
-	handleGenerateBarcode,
-	handleSterilizationLink,
-	handleUnsealKraftPackage,
-} from "./sterilizationModules/sterilizationKraftHandlers.js";
 import {
 	handleCreateSterilizerEquipment,
 	handleDeleteSterilizerEquipment,
@@ -145,43 +139,7 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		handler: handleDeleteSterilizerEquipment,
 	});
 
-	// Сканирование, привязка крафт-пакетов и маркировка штрихкодами
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/sanpin/sterilization/scan",
-		permission: "inventory.write",
-		authOptions: SANPIN_STERILIZATION_AUTH,
-		idempotency: "optional_header",
-		schema: sanpinMutationSchema,
-		handler: handleScanSterilization,
-	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/sanpin/sterilization/link",
-		permission: "inventory.write",
-		authOptions: SANPIN_STERILIZATION_AUTH,
-		idempotency: "optional_header",
-		schema: sanpinMutationSchema,
-		handler: handleSterilizationLink,
-	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/sanpin/sterilization/generate-barcode",
-		permission: "inventory.write",
-		authOptions: SANPIN_STERILIZATION_AUTH,
-		idempotency: "optional_header",
-		schema: sanpinMutationSchema,
-		handler: handleGenerateBarcode,
-	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/sanpin/sterilization/unseal",
-		permission: "inventory.write",
-		authOptions: SANPIN_STERILIZATION_AUTH,
-		idempotency: "optional_header",
-		schema: sanpinMutationSchema,
-		handler: handleUnsealKraftPackage,
-	});
+	// Поштучные крафт-пакет трекеры (/scan, /link, /generate-barcode, /unseal) удалены по 8y/8aa (2FP: 0 UI-вызывающих).
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/sanpin/sterilization/autoclave-import",
@@ -215,7 +173,6 @@ export const registerSterilizationRoutes = registerSanpinSterilizationRoutes;
 
 export * from "./sterilizationModules/sterilizationCycleEngine.js";
 export * from "./sterilizationModules/sterilizationHelpers.js";
-export * from "./sterilizationModules/sterilizationKraftHandlers.js";
 export * from "./sterilizationModules/sterilizationLogHandlers.js";
 export * from "./sterilizationModules/sterilizationSchemas.js";
 export * from "./sterilizationModules/sterilizationStockDeduction.js";

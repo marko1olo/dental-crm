@@ -7,10 +7,6 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import {
 	createSterilizationDailyTestApi,
-	generateSterilizationBarcodeApi,
-	linkSterilizationToVisitApi,
-	scanSterilizationBarcodeApi,
-	unsealSterilizationPackageApi,
 } from "../../components/sanpin/sterilizerEquipment/sterilizerEquipmentFormApi";
 import { HttpResponseError } from "../../lib/apiResponseHandler";
 import {
@@ -526,22 +522,6 @@ describe("Batch 6 wired lab mutations and clinic *Api.ts clients (45 routes)", (
 		mockFetch(201, JSON.stringify({ success: true, test: { id: "dt-1" } }));
 		await createSterilizationDailyTestApi({ autoclaveId: "АК-01" });
 		assert.equal(calls.at(-1)?.url, "/api/sanpin/sterilization/daily-tests");
-
-		mockFetch(200, JSON.stringify({ success: true, barcode: "BC-1" }));
-		await generateSterilizationBarcodeApi({ cycleId: 1, trayCode: "T1" });
-		assert.equal(calls.at(-1)?.url, "/api/sanpin/sterilization/generate-barcode");
-
-		mockFetch(201, JSON.stringify({ id: "log-1" }));
-		await scanSterilizationBarcodeApi({ barcode: "BC-1" });
-		assert.equal(calls.at(-1)?.url, "/api/sanpin/sterilization/scan");
-
-		mockFetch(200, JSON.stringify({ success: true }));
-		await linkSterilizationToVisitApi({ visitId: "01945000-0000-7000-8000-000000000901" });
-		assert.equal(calls.at(-1)?.url, "/api/sanpin/sterilization/link");
-
-		mockFetch(200, JSON.stringify({ success: true }));
-		await unsealSterilizationPackageApi({ barcode: "BC-1" });
-		assert.equal(calls.at(-1)?.url, "/api/sanpin/sterilization/unseal");
 
 		mockFetch(
 			200,

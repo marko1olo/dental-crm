@@ -24,9 +24,6 @@ export {
 	handleSterilizationShiftBatch,
 } from "./handlers/sterilizationShiftBatchHandler.js";
 export {
-	handleScanSterilization,
-} from "./handlers/sterilizationBarcodeHandler.js";
-export {
 	executeSterilizationConsumablesDeduction,
 	type SterilizationDeductionParams,
 	type SterilizationDeductionResult,
