@@ -3,10 +3,16 @@
  * Mandate 8b compliant (<= 120 lines).
  */
 
+import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
+import { egiszOutbox } from "../../../db/schema.js";
 
 export function escapeLikePattern(raw: string): string {
 	return raw.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
+export function buildEgiszDedupeKeyMatchSql(idDocumentMis: string): SQL {
+	return sql`(${egiszOutbox.dedupeKey} = ${idDocumentMis} OR (left(${egiszOutbox.dedupeKey}, length(${idDocumentMis}) + 2) = ${`${idDocumentMis}-v`} AND substring(${egiszOutbox.dedupeKey} from length(${idDocumentMis}) + 3) ~ '^[0-9]+$'))`;
 }
 
 export const emkAddDocumentBodySchema = z.object({

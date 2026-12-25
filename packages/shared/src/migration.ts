@@ -503,6 +503,7 @@ export const migrationAnalyzeRequestSchema = z
 		/** Код чужой системы, если оператор знает его точно. */
 		vendorProfile: z.string().max(60).optional(),
 	})
+	.strict()
 	.refine((value) => Boolean(value.rawText || value.contentBase64), {
 		message: "Нужен либо rawText, либо contentBase64.",
 	});
@@ -569,13 +570,16 @@ export const migrationRunRequestSchema = z
 		/** Ручные поправки карты соответствия, заданные оператором в мастере. */
 		mappingOverrides: z
 			.array(
-				z.object({
-					sourceColumn: z.string(),
-					targetField: migrationTargetFieldSchema,
-				}),
+				z
+					.object({
+						sourceColumn: z.string(),
+						targetField: migrationTargetFieldSchema,
+					})
+					.strict(),
 			)
 			.default([]),
 	})
+	.strict()
 	.refine((value) => Boolean(value.rawText || value.contentBase64), {
 		message: "Нужен либо rawText, либо contentBase64.",
 	});

@@ -14,6 +14,7 @@ import { createRun } from "../../migration/runStore.js";
 import { detectSourceShape } from "../../migration/streamStage.js";
 import {
 	deleteUpload,
+	getMigrationUploadRoot,
 	MAX_UPLOAD_BYTES,
 	storeUploadStream,
 	UploadTooLargeError,
@@ -104,10 +105,7 @@ async function resolveSafeMigrationPath(rawPath: string): Promise<string> {
 		}
 	}
 
-	const uploadsBase = path.resolve(
-		process.env.DENTAL_MIGRATION_UPLOAD_ROOT?.trim() ||
-			path.join(process.cwd(), ".data", "migration-uploads"),
-	);
+	const uploadsBase = path.resolve(getMigrationUploadRoot());
 	if (isInsideRoot(canonical, uploadsBase)) {
 		throw new Error("Прямое чтение внутреннего хранилища загрузок запрещено.");
 	}

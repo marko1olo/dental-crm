@@ -52,6 +52,7 @@ const FOREIGN_PATIENT_ID = fixtureUuid(FIXTURE_NS, 20);
 const DUMMY_UUID = "00000000-0000-4000-8000-000000000225";
 const ADMIN_SECRET = "h225-production-admin-secret-regression-0123456789";
 const TEST_AUTH_TOKEN_SECRET = "h225-prod-auth-token-secret-synthetic-fixture-0123456789";
+const TEST_CLINIC_ENCRYPTION_KEY = "h225-prod-encryption-key-synthetic-fixture-0123456789";
 
 interface RouteProbe {
 	readonly label: string;
@@ -260,12 +261,18 @@ describe("Helium-225 allowAdminSecretBypass Batch 11 regression (PG18)", () => {
 	let revokedStaffToken = "";
 	const prevNodeEnv = process.env.NODE_ENV;
 	const prevAuthSecret = process.env.AUTH_TOKEN_SECRET;
+	const prevClinicEncKey = process.env.CLINIC_ENCRYPTION_KEY;
+	const prevClinicEncKeys = process.env.CLINIC_ENCRYPTION_KEYS;
+	const prevEncKeysJson = process.env.DENTE_ENCRYPTION_KEYS_JSON;
 	const prevSecret = process.env.DENTE_CLINICAL_ADMIN_SECRET;
 	const prevSettingsSecret = process.env.DENTE_SETTINGS_ADMIN_SECRET;
 
 	before(async () => {
 		process.env.NODE_ENV = "production";
 		process.env.AUTH_TOKEN_SECRET = TEST_AUTH_TOKEN_SECRET;
+		process.env.CLINIC_ENCRYPTION_KEY = TEST_CLINIC_ENCRYPTION_KEY;
+		delete process.env.CLINIC_ENCRYPTION_KEYS;
+		delete process.env.DENTE_ENCRYPTION_KEYS_JSON;
 		process.env.DENTE_CLINICAL_ADMIN_SECRET = ADMIN_SECRET;
 		process.env.DENTE_SETTINGS_ADMIN_SECRET = ADMIN_SECRET;
 		resetAuthSecretCacheForTests();
@@ -425,6 +432,12 @@ describe("Helium-225 allowAdminSecretBypass Batch 11 regression (PG18)", () => {
 		else process.env.NODE_ENV = prevNodeEnv;
 		if (prevAuthSecret === undefined) delete process.env.AUTH_TOKEN_SECRET;
 		else process.env.AUTH_TOKEN_SECRET = prevAuthSecret;
+		if (prevClinicEncKey === undefined) delete process.env.CLINIC_ENCRYPTION_KEY;
+		else process.env.CLINIC_ENCRYPTION_KEY = prevClinicEncKey;
+		if (prevClinicEncKeys === undefined) delete process.env.CLINIC_ENCRYPTION_KEYS;
+		else process.env.CLINIC_ENCRYPTION_KEYS = prevClinicEncKeys;
+		if (prevEncKeysJson === undefined) delete process.env.DENTE_ENCRYPTION_KEYS_JSON;
+		else process.env.DENTE_ENCRYPTION_KEYS_JSON = prevEncKeysJson;
 		if (prevSecret === undefined) delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
 		else process.env.DENTE_CLINICAL_ADMIN_SECRET = prevSecret;
 		if (prevSettingsSecret === undefined) delete process.env.DENTE_SETTINGS_ADMIN_SECRET;

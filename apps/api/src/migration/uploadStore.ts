@@ -30,8 +30,10 @@ const logger = createApiLogger("migrationUploadStore");
  */
 
 /** Корень хранилища. Настраивается, потому что в контейнере /tmp может быть мал. */
-function uploadRoot(): string {
-	const configured = process.env.DENTAL_MIGRATION_UPLOAD_DIR?.trim();
+export function getMigrationUploadRoot(): string {
+	const configured =
+		process.env.DENTAL_MIGRATION_UPLOAD_DIR?.trim() ||
+		process.env.DENTAL_MIGRATION_UPLOAD_ROOT?.trim();
 	if (configured) return configured;
 	// По умолчанию — рядом с данными приложения, а не в системном /tmp: файл
 	// должен переживать перезапуск процесса, иначе возобновление невозможно.
@@ -105,7 +107,7 @@ export async function storeUploadStream(
 	rawFileName: string | undefined,
 	maxBytes = MAX_UPLOAD_BYTES,
 ): Promise<StoredUpload> {
-	const root = uploadRoot();
+	const root = getMigrationUploadRoot();
 	await mkdir(root, { recursive: true });
 
 	const fileName = safeUploadFileName(rawFileName);
@@ -168,7 +170,7 @@ async function _storeUploadBuffer(
 	content: Buffer,
 	rawFileName: string | undefined,
 ): Promise<StoredUpload> {
-	const root = uploadRoot();
+	const root = getMigrationUploadRoot();
 	await mkdir(root, { recursive: true });
 	const fileName = safeUploadFileName(rawFileName);
 	const filePath = path.join(root, `${randomUUID()}__${fileName}`);
@@ -262,7 +264,7 @@ export async function deleteUpload(
 export async function cleanupExpiredUploads(
 	maxAgeMs = 24 * 60 * 60 * 1000,
 ): Promise<number> {
-	const root = uploadRoot();
+	const root = getMigrationUploadRoot();
 	let removed = 0;
 	let entries: string[];
 	try {

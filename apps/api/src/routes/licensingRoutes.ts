@@ -74,13 +74,22 @@ export async function registerLicensingRoutes(
 			return false;
 		},
 		execute: async ({ tx, organizationId, principal, body, reply }) => {
+			const actorUserId = resolveActorUserId(principal.userId);
 			const license = await activateOfflineLicenseCertificate(
 				tx,
 				organizationId,
-				resolveActorUserId(principal.userId),
+				actorUserId,
 				body.certificate,
 				getEvalOptions(),
 			);
+			await tx.insert(auditEvents).values({
+				organizationId,
+				actorUserId,
+				entityType: "organization_subscription",
+				entityId: organizationId,
+				action: "offline_certificate_activated",
+				reason: `Активирован офлайн-сертификат лицензии (id ${license.licenseId ?? "n/a"}, тариф ${license.planTier}, кресел ${license.maxChairs}, kid ${license.keyId ?? "n/a"})`,
+			});
 			return reply.code(200).send({
 				success: true,
 				license,

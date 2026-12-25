@@ -25,6 +25,7 @@ import {
 	getMigrationBundleDetail,
 	ingestUploadedFilesIntoBundle,
 	listMigrationBundles,
+	MigrationBundleNotFoundError,
 	registerBundleSources,
 	rollbackMigrationBundle,
 } from "../../migration/bundleEngine.js";
@@ -98,9 +99,12 @@ export async function registerMigrationBundleRoutes(
 		permission: "settings.read",
 		authOptions: MIGRATION_READ_AUTH_OPTIONS,
 		querySchema: listBundlesQuerySchema,
-		handler: async ({ tx, organizationId, query }) => {
+		handler: async ({ tx, organizationId, query, reply }) => {
 			if (!organizationId) {
-				throw new Error("Требуется контекст клиники.");
+				return reply.code(401).send({
+					error: "AuthRequired",
+					message: "Требуется контекст клиники.",
+				});
 			}
 			const bundles = await listMigrationBundles(
 				organizationId,
@@ -187,7 +191,7 @@ export async function registerMigrationBundleRoutes(
 				return reply.code(200).send(detail);
 			} catch (error) {
 				const msg = errorMessageOf(error);
-				const statusCode = msg.includes("не найден") ? 404 : 400;
+				const statusCode = error instanceof MigrationBundleNotFoundError ? 404 : 400;
 				return reply.code(statusCode).send({
 					error:
 						statusCode === 404 ? "MigrationBundleNotFound" : "BundleSourceError",
@@ -318,7 +322,7 @@ export async function registerMigrationBundleRoutes(
 				});
 			} catch (error) {
 				const msg = errorMessageOf(error);
-				const statusCode = msg.includes("не найден") ? 404 : 409;
+				const statusCode = error instanceof MigrationBundleNotFoundError ? 404 : 409;
 				request.log.warn(
 					{ err: safeLogError(error), bundleId: params.bundleId },
 					"[migrationBundleRoutes] Bundle execution error",
@@ -357,7 +361,7 @@ export async function registerMigrationBundleRoutes(
 				return reply.code(200).send(result);
 			} catch (error) {
 				const msg = errorMessageOf(error);
-				const statusCode = msg.includes("не найден") ? 404 : 409;
+				const statusCode = error instanceof MigrationBundleNotFoundError ? 404 : 409;
 				return reply.code(statusCode).send({
 					error:
 						statusCode === 404

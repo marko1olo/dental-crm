@@ -47,6 +47,15 @@ import { detectSourceShape, streamSourceRows } from "./streamStage.js";
 
 const logger = createApiLogger("migrationBundleEngine");
 
+export class MigrationBundleNotFoundError extends Error {
+	readonly code = "MIGRATION_BUNDLE_NOT_FOUND";
+
+	constructor(message = "Пакет миграции не найден в этой организации.") {
+		super(message);
+		this.name = "MigrationBundleNotFoundError";
+	}
+}
+
 function parseOptionalBigInt(value: string | null | undefined): bigint | null {
 	if (value === null || value === undefined || value === "") return null;
 	return BigInt(value);
@@ -264,7 +273,7 @@ export async function registerBundleSources(input: {
 		input.organizationId,
 	);
 	if (!existingDetail) {
-		throw new Error("Пакет миграции не найден в этой организации.");
+		throw new MigrationBundleNotFoundError("Пакет миграции не найден в этой организации.");
 	}
 
 	const normalizedInputs = input.sources.map((src) => {
@@ -458,7 +467,7 @@ export async function registerBundleSources(input: {
 		input.organizationId,
 	);
 	if (!refreshed) {
-		throw new Error("Пакет миграции исчез после регистрации источников.");
+		throw new MigrationBundleNotFoundError("Пакет миграции исчез после регистрации источников.");
 	}
 	return refreshed;
 }
@@ -609,7 +618,7 @@ export async function executeMigrationBundle(
 		input.organizationId,
 	);
 	if (!detail) {
-		throw new Error("Пакет миграции не найден в этой организации.");
+		throw new MigrationBundleNotFoundError("Пакет миграции не найден в этой организации.");
 	}
 	const effectiveSyncMode = input.syncMode ?? detail.bundle.syncMode;
 
@@ -844,7 +853,7 @@ export async function executeMigrationBundle(
 		input.organizationId,
 	);
 	if (!finalDetail) {
-		throw new Error("Пакет миграции не найден после выполнения.");
+		throw new MigrationBundleNotFoundError("Пакет миграции не найден после выполнения.");
 	}
 
 	emitBundleProgress({
@@ -890,7 +899,7 @@ export async function rollbackMigrationBundle(input: {
 		input.organizationId,
 	);
 	if (!detail) {
-		throw new Error("Пакет миграции не найден в этой организации.");
+		throw new MigrationBundleNotFoundError("Пакет миграции не найден в этой организации.");
 	}
 
 	const reverseSources = [...detail.sources].sort((a, b) =>

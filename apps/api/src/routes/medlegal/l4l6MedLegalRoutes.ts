@@ -196,7 +196,7 @@ export async function registerL4L6MedLegalRoutes(
 		method: "POST",
 		path: "/api/medlegal/egisz/dss-sign",
 		permission: { anyOf: ["egisz.submit", "clinical.write"] },
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { requireStaffToken: true, allowClinicTokenWithoutStaff: false },
 		bodySchema: egiszDssSignRequestBodySchema,
 		handler: async ({ organizationId, principal, body, reply }) => {
 			try {

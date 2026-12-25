@@ -64,13 +64,6 @@ export interface SberPosRouteTxContext {
 	readonly userId?: string | null | undefined;
 }
 
-function parseSberPosOperation(value: unknown): SberPosOperationType {
-	if (value === "refund" || value === "void" || value === "sale") {
-		return value;
-	}
-	return "sale";
-}
-
 export const initiateSberPosPaymentHandler = async (
 	request: FastifyRequest,
 	reply: FastifyReply,
@@ -517,7 +510,7 @@ export const sberPosTransactionHandler = async (
 		input.orderId ||
 		`POS-${crypto.randomUUID().slice(0, 18).toUpperCase()}`;
 	const nowIso = new Date().toISOString();
-	const op = parseSberPosOperation(input.operation);
+	const op: SberPosOperationType = input.operation;
 
 	const run = async (tx: TenantDb) => {
 		await acquireSberTxAdvisoryLock(tx, orgId, orderId);
@@ -621,6 +614,20 @@ export const sberPosTransactionHandler = async (
 				error: "PatientRequired",
 				message: "Необходимо указать идентификатор пациента (patientId) для проведения транзакции.",
 			});
+		}
+
+		if (!existingTx) {
+			const [patient] = await tx
+				.select({ id: patients.id })
+				.from(patients)
+				.where(and(eq(patients.organizationId, orgId), eq(patients.id, patientId)))
+				.limit(1);
+			if (!patient) {
+				return reply.code(404).send({
+					error: "PatientNotFound",
+					message: `Пациент с ID '${patientId}' не найден.`,
+				});
+			}
 		}
 
 		if (existingTx) {
