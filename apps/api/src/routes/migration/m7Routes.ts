@@ -115,20 +115,17 @@ export async function registerMigrationM7Routes(app: FastifyInstance): Promise<v
 		path: "/api/migration/bundles/:bundleId/revenue-audit.pdf",
 		permission: "settings.read",
 		paramsSchema: BundleParamsSchema,
-		handler: async ({ runReadTx, runWriteTx, organizationId, params, principal, reply }) => {
+		handler: async ({ runReadTx, organizationId, params, reply }) => {
 			try {
-				let report = await runReadTx((tx) =>
+				const report = await runReadTx((tx) =>
 					getTrojanRevenueAuditReport(organizationId, params.bundleId, tx),
 				);
 				if (!report) {
-					report = await runWriteTx((tx) =>
-						generateTrojanRevenueAuditReport({
-							tx,
-							organizationId,
-							bundleId: params.bundleId,
-							actorUserId: principal.userId,
-						}),
-					);
+					return reply.code(404).send({
+						ok: false,
+						error: "REVENUE_AUDIT_NOT_FOUND",
+						message: "Аудит упущенной выручки для этого пакета ещё не сформирован. Сначала выполните расчёт аудита.",
+					});
 				}
 				const pdfBuffer = buildTrojanRevenueAuditPdfBuffer(report);
 				return reply

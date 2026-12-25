@@ -21,6 +21,7 @@
  * пользоваться подбором.
  */
 
+import { resolveValidIanaTimeZone } from "@dental/shared";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
@@ -309,7 +310,7 @@ export function matchWaitlistRowsToSlot(
 ): WaitlistMatchReport {
 
 	const now = new Date();
-	const effectiveTimeZone = slot.timezone || "Europe/Samara";
+	const effectiveTimeZone = resolveValidIanaTimeZone(slot.timezone);
 	const localSlot = utcToLocalWallTime(slot.startsAt, effectiveTimeZone);
 	const slotStartMinute = localSlot.hours * 60 + localSlot.minutes;
 

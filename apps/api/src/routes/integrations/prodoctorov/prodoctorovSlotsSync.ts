@@ -3,9 +3,15 @@
  * Layer 1: Расчет свободных слотов расписания врачей и генерация YML-прейскуранта 804н.
  */
 
-import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
+import { formatInClinicTz, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import { and, eq, lt, ne, sql } from "drizzle-orm";
-import { formatDateKeyInTimeZone, formatKopecksToRubles, rublesToKopecks } from "@dental/shared";
+import {
+	formatDateKeyInTimeZone,
+	formatKopecksToRubles,
+	isValidIanaTimeZone,
+	resolveValidIanaTimeZone,
+	rublesToKopecks,
+} from "@dental/shared";
 import { type TenantDb } from "../../../db/client.js";
 import { isReservationMatchingChair } from "../../../db/appointmentsQueryModules/scheduleReservationLockHelpers.js";
 import { withSavepoint } from "../../../db/rls.js";
@@ -33,17 +39,15 @@ import {
 const slotsSyncLogger = createApiLogger("prodoctorovSlotsSync");
 
 function resolveValidTimeZone(rawTimeZone: string | null | undefined): string {
-	const candidate = (rawTimeZone || "").trim() || "Europe/Samara";
-	try {
-		new Intl.DateTimeFormat("en-US", { timeZone: candidate });
-		return candidate;
-	} catch (err: unknown) {
+	const candidate = (rawTimeZone || "").trim();
+	const resolved = resolveValidIanaTimeZone(candidate);
+	if (candidate && !isValidIanaTimeZone(candidate)) {
 		slotsSyncLogger.warn(
-			{ err: safeLogError(err), candidate },
-			"[ProdoctorovSlotsSync] Invalid clinic timezone, falling back to Europe/Samara",
+			{ candidate, fallback: resolved },
+			"[ProdoctorovSlotsSync] Invalid clinic timezone, falling back to default clinic timezone",
 		);
-		return "Europe/Samara";
 	}
+	return resolved;
 }
 
 function zonedWallClockToUtcDate(
@@ -255,12 +259,9 @@ export async function generatePricelistXml(
 	const clinicUrl = org?.website || "https://dente-clinic.ru";
 	const clinicPhone = clinic?.phone || "";
 
+	const clinicTz = resolveValidTimeZone(clinic?.timezone);
 	const now = new Date();
-	const dateStr = now
-		.toISOString()
-		.replace(/T/, " ")
-		.replace(/\..+/, "")
-		.slice(0, 16);
+	const dateStr = `${formatDateKeyInTimeZone(now, clinicTz)} ${formatInClinicTz(now, clinicTz, "HH:mm")}`;
 
 	// Категории: строго разрешенные номенклатурные категории 804н
 	const categoriesXml = Object.values(ALLOWED_NOMENCLATURE_CATEGORIES)

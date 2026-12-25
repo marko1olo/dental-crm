@@ -362,6 +362,7 @@ export async function buildCommerceMlInspectionSliceInTx(
 			includePayroll: false,
 		},
 		tx,
+		{ persistExportRecord: false },
 	);
 
 	if (slice === "shifts") {

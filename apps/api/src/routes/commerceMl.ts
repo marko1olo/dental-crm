@@ -44,6 +44,8 @@ export async function registerCommerceMlRoutes(
 		);
 	}
 
+	// GET /export intentionally writes the exported package SHA-256 to `commerceml_exported_packages`
+	// so `checkDoublePosting` can warn accountants against duplicate 1C ledger posting.
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/v1/integrations/1c/commerceml/export",
@@ -148,7 +150,7 @@ export async function registerCommerceMlRoutes(
 	const handleInspectionSlice = async (
 		slice: "shifts" | "acts" | "materials",
 		organizationId: string,
-		runWriteTx: <T>(fn: (tx: TenantDb) => Promise<T>) => Promise<T>,
+		tx: TenantDb,
 		request: FastifyRequest,
 		reply: FastifyReply,
 	) => {
@@ -162,37 +164,40 @@ export async function registerCommerceMlRoutes(
 				details: parsedQuery.error.issues,
 			});
 		}
-		const payload = await runWriteTx((tx) =>
-			buildCommerceMlInspectionSliceInTx(organizationId, slice, parsedQuery.data, tx),
+		const payload = await buildCommerceMlInspectionSliceInTx(
+			organizationId,
+			slice,
+			parsedQuery.data,
+			tx,
 		);
 		return reply.send(payload);
 	};
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/v1/integrations/1c/commerceml/shifts",
 		permission: commerceMlPermission("integrations.commerceml.export"),
 		authOptions: { requireStaffToken: true },
-		handler: ({ organizationId, runWriteTx, request, reply }) =>
-			handleInspectionSlice("shifts", organizationId, runWriteTx, request, reply),
+		handler: ({ organizationId, tx, request, reply }) =>
+			handleInspectionSlice("shifts", organizationId, tx, request, reply),
 	});
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/v1/integrations/1c/commerceml/acts",
 		permission: commerceMlPermission("integrations.commerceml.export"),
 		authOptions: { requireStaffToken: true },
-		handler: ({ organizationId, runWriteTx, request, reply }) =>
-			handleInspectionSlice("acts", organizationId, runWriteTx, request, reply),
+		handler: ({ organizationId, tx, request, reply }) =>
+			handleInspectionSlice("acts", organizationId, tx, request, reply),
 	});
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/v1/integrations/1c/commerceml/materials",
 		permission: commerceMlPermission("integrations.commerceml.export"),
 		authOptions: { requireStaffToken: true },
-		handler: ({ organizationId, runWriteTx, request, reply }) =>
-			handleInspectionSlice("materials", organizationId, runWriteTx, request, reply),
+		handler: ({ organizationId, tx, request, reply }) =>
+			handleInspectionSlice("materials", organizationId, tx, request, reply),
 	});
 }
 

@@ -32,6 +32,24 @@ export function shouldRunBackgroundWorkersForRole(
 	return role === "all" || role === "worker";
 }
 
+/**
+ * Single SSOT contract governing when `defaultDaemonScheduler` starts:
+ * - `app_init` (`createDenteApiApp`): opt-in (`optionValue === true`) so embedded apps/tests stay quiet.
+ * - `server_listen` (`startDenteApiServer` post-listen): opt-out (`optionValue !== false`) so prod runs it once port binds.
+ * - Never runs on `DENTE_PROCESS_ROLE=api`.
+ */
+export function shouldStartDaemonScheduler(params: {
+	readonly phase: "app_init" | "server_listen";
+	readonly processRole?: DenteProcessRole | undefined;
+	readonly optionValue: boolean | undefined;
+}): boolean {
+	const role = params.processRole ?? resolveDenteProcessRole();
+	if (!shouldRunBackgroundWorkersForRole(role)) return false;
+	return params.phase === "app_init"
+		? params.optionValue === true
+		: params.optionValue !== false;
+}
+
 export function resolveMaxBackgroundConcurrency(): number {
 	const raw = process.env.DENTE_MAX_BACKGROUND_CONCURRENCY;
 	if (!raw || raw.trim() === "") return 1;

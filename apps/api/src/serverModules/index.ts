@@ -33,14 +33,22 @@ import {
 	type WorkerHandle,
 } from "../services/TaskQueueService.js";
 import { dicomCrawlerDaemon } from "../services/dicom/DicomCrawlerDaemon.js";
-import { stopCloudRelayClient } from "../services/cloudRelayClient.js";
-import { stopBiAnalyticsWorker } from "../services/biAnalyticsWorker.js";
+import {
+	loadCloudRelayConfigFromEnv,
+	startCloudRelayClient,
+	stopCloudRelayClient,
+} from "../services/cloudRelayClient.js";
+import {
+	startBiAnalyticsWorker,
+	stopBiAnalyticsWorker,
+} from "../services/biAnalyticsWorker.js";
 import { getLanMeshService, resetLanMeshServiceForTest } from "../services/lanMeshService.js";
 import { resetLanMeshAutoJoinServiceForTest } from "../services/lanMeshAutoJoinService.js";
 import { startPoolWatchdog, stopPoolWatchdog } from "../db/poolWatchdog.js";
 import {
 	resolveDenteProcessRole,
 	shouldRunBackgroundWorkersForRole,
+	shouldStartDaemonScheduler,
 } from "../lib/backgroundTaskGovernor.js";
 import { wsBroker } from "../services/websocketBroker.js";
 import { defaultSanpinDaemonScheduler } from "../services/daemons/sanpinDaemon/daemonScheduler.js";
@@ -185,6 +193,7 @@ export async function startDenteApiServer(
 	startPoolWatchdog();
 	const app = await createDenteApiApp({
 		...options,
+		// Defer start to post-listen `server_listen` phase via `shouldStartDaemonScheduler`.
 		startDaemonScheduler: false,
 	});
 
@@ -346,10 +355,12 @@ export async function startDenteApiServer(
 						{ name: "backupDaemon", run: () => stopBackupDaemon() },
 						{ name: "lanDiscovery", run: () => stopLanDiscoveryService() },
 						{ name: "daemonScheduler", run: () => defaultDaemonScheduler.stop() },
+						// Defensive cleanup only: scheduled SanPiN audit lives in `defaultDaemonScheduler`.
 						{ name: "sanpinDaemonScheduler", run: () => defaultSanpinDaemonScheduler.stop() },
 						{ name: "migrationWorker", run: () => stopMigrationWorker() },
 						{ name: "pinRateLimiter", run: () => stopPinRateLimiterCleanup() },
 						{ name: "modelManifestSync", run: () => stopModelManifestAutoSync() },
+						// Defensive per-org cleanup for dynamically started fiscal health pollers.
 						{ name: "fiscalHealthChecker", run: () => FiscalHealthChecker.stopBackgroundWorker() },
 						{ name: "fiscalQueueRetryWorker", run: () => FiscalQueueRetryWorker.stopAutoRetryLoop() },
 						{ name: "telegramSupervisor", run: () => telegramMultiTenantSupervisor.shutdown() },
@@ -407,9 +418,37 @@ export async function startDenteApiServer(
 			// Резервное копирование базы.
 			startBackupDaemon();
 
-			// Фоновый шедулер клинических демонов (08:00 ZTL, 21:00 EMR Savior, Weekly Retention)
-			if (options.startDaemonScheduler !== false) {
+			// Фоновый шедулер клинических демонов (08:00 ZTL, 21:00 EMR Savior, 21:30 SanPiN, Weekly Retention)
+			if (
+				shouldStartDaemonScheduler({
+					phase: "server_listen",
+					processRole,
+					optionValue: options.startDaemonScheduler,
+				})
+			) {
 				defaultDaemonScheduler.start({ logger: app.log });
+			}
+
+			// Opt-in BI snapshot loop (off by default until coordinated under daemonScheduler advisory lock).
+			if (process.env.DENTE_BI_ANALYTICS_WORKER_ENABLED === "1") {
+				startBiAnalyticsWorker();
+			}
+
+			// On-prem edge NAT traversal tunnel (never starts on cloud SaaS pods without CLOUD_RELAY_TOKEN + ws(s):// URL).
+			const relayConfig = loadCloudRelayConfigFromEnv();
+			if (relayConfig.enabled) {
+				if (/^wss?:\/\//i.test(relayConfig.relayUrl)) {
+					startCloudRelayClient(app, relayConfig);
+					app.log.info(
+						{ clinicId: relayConfig.clinicId },
+						"[Server] CloudRelayClient edge tunnel started",
+					);
+				} else {
+					app.log.warn(
+						{ relayUrl: relayConfig.relayUrl },
+						"[Server] Skipping CloudRelayClient autostart: CLOUD_RELAY_URL must use ws:// or wss://",
+					);
+				}
 			}
 		} else {
 			app.log.info(

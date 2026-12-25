@@ -47,6 +47,7 @@ import { registerLanTlsCloseHook } from "./lanTlsListener.js";
 import {
 	resolveDenteProcessRole,
 	shouldRunBackgroundWorkersForRole,
+	shouldStartDaemonScheduler,
 } from "../lib/backgroundTaskGovernor.js";
 import type { CreateDenteApiAppOptions } from "./types.js";
 
@@ -274,7 +275,13 @@ export async function setupBackgroundWorkers(
 		});
 	}
 
-	if (allowBackgroundWorkers && options.startDaemonScheduler === true) {
+	if (
+		shouldStartDaemonScheduler({
+			phase: "app_init",
+			processRole,
+			optionValue: options.startDaemonScheduler,
+		})
+	) {
 		defaultDaemonScheduler.start({ logger: app.log });
 		app.addHook("onClose", async () => {
 			defaultDaemonScheduler.stop();
@@ -308,15 +315,20 @@ export async function setupBackgroundWorkers(
 		await vatechDirectBridgeService.stop();
 		dicomCrawlerDaemon.stop();
 		defaultDaemonScheduler.stop();
+		// Defensive cleanup only: nightly 21:30 SanPiN audit runs inside `defaultDaemonScheduler`
+		// (`daemonJobRegistry.ts` job `sanpin_inventory_2130`), not via this standalone singleton.
 		defaultSanpinDaemonScheduler.stop();
 		stopMigrationWorker();
 		stopBackupDaemon();
 		stopPinRateLimiterCleanup();
+		// Defensive per-org cleanup: workers start dynamically per organizationId (verified in shutdown tests).
 		FiscalHealthChecker.stopBackgroundWorker();
 		FiscalQueueRetryWorker.stopAutoRetryLoop();
 		await telegramMultiTenantSupervisor.shutdown();
+		// Stops opt-in on-prem edge relay agent (started in `startDenteApiServer` when CLOUD_RELAY_ENABLED & ws(s):// URL).
 		stopCloudRelayClient();
 		stopCommunicationDispatchWorker();
+		// Defensive cleanup for opt-in BI snapshot worker (started when DENTE_BI_ANALYTICS_WORKER_ENABLED=1).
 		stopBiAnalyticsWorker();
 		stopModelManifestAutoSync();
 		wsBroker.stopHeartbeat();

@@ -76,32 +76,42 @@ export async function findIntegrationByClinicExternalId(
 }
 
 /**
- * Получение или автосоздание безопасных дефолтных настроек интеграции для организации.
+ * Чтение настроек интеграции МедФлекс без записи в БД.
  */
-export async function getOrCreateMedflexSettings(
+export async function findMedflexSettings(
 	tx: TenantDb,
 	organizationId: string,
-): Promise<MedflexSettingsDto> {
+): Promise<MedflexSettingsDto | null> {
 	const [existing] = await tx
 		.select()
 		.from(medflexIntegrations)
 		.where(eq(medflexIntegrations.organizationId, organizationId))
 		.limit(1);
 
-	if (existing) {
-		return {
-			id: existing.id,
-			organizationId: existing.organizationId,
-			clinicExternalId: existing.clinicExternalId,
-			apiKey: existing.apiKey,
-			webhookSecret: existing.webhookSecret,
-			isActive: existing.isActive,
-			autoConfirmBookings: existing.autoConfirmBookings,
-			defaultChairId: existing.defaultChairId ?? null,
-			createdAt: existing.createdAt,
-			updatedAt: existing.updatedAt,
-		};
-	}
+	if (!existing) return null;
+	return {
+		id: existing.id,
+		organizationId: existing.organizationId,
+		clinicExternalId: existing.clinicExternalId,
+		apiKey: existing.apiKey,
+		webhookSecret: existing.webhookSecret,
+		isActive: existing.isActive,
+		autoConfirmBookings: existing.autoConfirmBookings,
+		defaultChairId: existing.defaultChairId ?? null,
+		createdAt: existing.createdAt,
+		updatedAt: existing.updatedAt,
+	};
+}
+
+/**
+ * Получение или автосоздание безопасных дефолтных настроек интеграции для организации.
+ */
+export async function getOrCreateMedflexSettings(
+	tx: TenantDb,
+	organizationId: string,
+): Promise<MedflexSettingsDto> {
+	const existing = await findMedflexSettings(tx, organizationId);
+	if (existing) return existing;
 
 	const generatedSecret = randomBytes(24).toString("hex");
 	const defaultExternalId = `mf-${randomBytes(8).toString("hex")}`;

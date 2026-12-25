@@ -8,8 +8,6 @@ import { db } from "./client.js";
 import type { TenantDb } from "./rls.js";
 import { clinics, uisSmsChatQuotas } from "./schema.js";
 
-const DEFAULT_QUOTA_TIMEZONE = "Europe/Samara";
-
 async function resolveClinicQuotaDateKey(
 	tx: TenantDb,
 	organizationId: string,
@@ -20,10 +18,7 @@ async function resolveClinicQuotaDateKey(
 		.from(clinics)
 		.where(eq(clinics.organizationId, organizationId))
 		.limit(1);
-	const effectiveTz = resolveValidIanaTimeZone(
-		clinicRow?.timezone,
-		DEFAULT_QUOTA_TIMEZONE,
-	);
+	const effectiveTz = resolveValidIanaTimeZone(clinicRow?.timezone);
 	return formatDateKeyInTimeZone(moment, effectiveTz);
 }
 

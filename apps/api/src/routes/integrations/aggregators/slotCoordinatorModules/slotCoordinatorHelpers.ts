@@ -1,3 +1,4 @@
+import { resolveValidIanaTimeZone } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { TenantDb } from "../../../../db/rls.js";
 import { clinicSettingsV2 } from "../../../../db/schema.js";
@@ -14,7 +15,7 @@ export function escapeLikePattern(raw: string): string {
 export function defaultFallbackTimeZoneForChannel(channel: AggregatorChannel): string {
 	if (channel === "idoctor_kz") return "Asia/Almaty";
 	if (channel === "one_zero_three_by") return "Europe/Minsk";
-	return "Europe/Samara";
+	return resolveValidIanaTimeZone(undefined);
 }
 
 export function toBigIntKopecks(

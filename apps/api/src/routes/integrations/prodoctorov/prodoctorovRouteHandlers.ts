@@ -24,6 +24,7 @@ import {
 } from "./hmacSignatureAuth.js";
 import {
 	findIntegrationByClinicExternalId,
+	findMedflexSettings,
 	generateSecureWebhookSecret,
 	getMedflexDoctorMappings,
 	getMedflexWebhookLogs,
@@ -420,14 +421,15 @@ export async function registerProdoctorovRouteEndpoints(
 		path: "/api/integrations/medflex/settings",
 		permission: "settings.read",
 		authOptions: PRODOCTOROV_AUTH_OPTIONS,
-		handler: async ({ organizationId, runWriteTx, reply }) => {
+		handler: async ({ organizationId, runReadTx, runWriteTx, reply }) => {
 			if (!organizationId) {
 				reply.status(401).send({ error: "AuthRequired" });
 				return;
 			}
-			const settings = await runWriteTx((tx) =>
-				getOrCreateMedflexSettings(tx, organizationId),
-			);
+			// Steady-state GET stays READ ONLY; write TX runs only once to initialize default settings & secret.
+			const settings =
+				(await runReadTx((tx) => findMedflexSettings(tx, organizationId))) ??
+				(await runWriteTx((tx) => getOrCreateMedflexSettings(tx, organizationId)));
 			return { success: true, settings };
 		},
 	});

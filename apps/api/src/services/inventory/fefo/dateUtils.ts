@@ -50,9 +50,13 @@ export function normalizeDateToIso(
 /**
  * Дефолтный срок годности для партий без явного указания (по умолчанию +3 года).
  */
-export function getDefaultExpirationDate(yearsAhead = 3, timeZone = "Europe/Samara"): string {
+export function getDefaultExpirationDate(
+	yearsAhead = 3,
+	timeZone?: string | null,
+	now: Date = new Date(),
+): string {
 	const resolvedTz = resolveValidIanaTimeZone(timeZone);
-	const [yearStr = "1970", monthStr = "01", dayStr = "01"] = todayDateKeyInTimeZone(resolvedTz).split("-");
+	const [yearStr = "1970", monthStr = "01", dayStr = "01"] = todayDateKeyInTimeZone(resolvedTz, now).split("-");
 	const targetYear = Number(yearStr) + yearsAhead;
 	const month = Number(monthStr);
 	let day = Number(dayStr);

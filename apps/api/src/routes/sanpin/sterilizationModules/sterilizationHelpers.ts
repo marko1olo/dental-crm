@@ -105,7 +105,7 @@ export function buildUnsealKraftPackageResponse(
 ): UnsealKraftPackageResponse {
 	const now = params.now ?? new Date();
 	const operator = params.operatorName || "Медсестра ЦСО";
-	const tz = resolveValidIanaTimeZone(params.timeZone, "Europe/Samara");
+	const tz = resolveValidIanaTimeZone(params.timeZone);
 	const effectiveBarcode =
 		(params.barcode || "").trim() ||
 		`BATCH-SHIFT-${formatDateKeyInTimeZone(now, tz).replace(/-/g, "")}`;

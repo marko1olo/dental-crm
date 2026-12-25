@@ -3,6 +3,8 @@
  * @description Layer 0: Canonical fixture identifiers, timestamps, and default timezone constants.
  */
 
+import { resolveValidIanaTimeZone } from "@dental/shared";
+
 const organizationId = "4a3420d1-6ffb-4459-bd8f-7f7087f5e191";
 const doctorUserId = "8356141b-7cfa-4221-95f7-70f47e7344b1";
 const assistantUserId = "f365da0c-7094-4f80-b52d-59b7b1254791";
@@ -15,7 +17,7 @@ const activeVisitId = "af94df45-a669-4cae-b400-6e4f020f9120";
 
 const nowIso = new Date().toISOString();
 const appointmentReminderDispatchGraceMs = 2 * 60 * 60 * 1000;
-const defaultClinicTimezone = "Europe/Samara";
+const defaultClinicTimezone = resolveValidIanaTimeZone(undefined);
 
 export {
 	organizationId,

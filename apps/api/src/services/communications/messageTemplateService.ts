@@ -190,6 +190,26 @@ async function queryFilteredMessageTemplates(
 	return rows.map((r) => mapTemplateRow(r));
 }
 
+export async function hasAnyMessageTemplates(
+	organizationId: string,
+	tx: TenantDb,
+): Promise<boolean> {
+	const [row] = await tx
+		.select({ id: schema.communicationTemplates.id })
+		.from(schema.communicationTemplates)
+		.where(eq(schema.communicationTemplates.organizationId, organizationId))
+		.limit(1);
+	return Boolean(row);
+}
+
+export async function queryMessageTemplatesReadOnly(
+	organizationId: string,
+	filter: MessageTemplateFilter,
+	tx: TenantDb,
+): Promise<MessageTemplate[]> {
+	return queryFilteredMessageTemplates(tx, organizationId, filter);
+}
+
 export async function getMessageTemplates(
 	organizationId: string,
 	filter: MessageTemplateFilter = {},
@@ -199,14 +219,9 @@ export async function getMessageTemplates(
 		await ensureDefaultMessageTemplatesSeeded(organizationId, tx);
 		return queryFilteredMessageTemplates(tx, organizationId, filter);
 	}
-	const hasAny = await withTenantReadCtx(organizationId, async (readTx) => {
-		const [row] = await readTx
-			.select({ id: schema.communicationTemplates.id })
-			.from(schema.communicationTemplates)
-			.where(eq(schema.communicationTemplates.organizationId, organizationId))
-			.limit(1);
-		return Boolean(row);
-	});
+	const hasAny = await withTenantReadCtx(organizationId, (readTx) =>
+		hasAnyMessageTemplates(organizationId, readTx),
+	);
 	if (!hasAny) {
 		await ensureDefaultMessageTemplatesSeeded(organizationId);
 	}

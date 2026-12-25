@@ -2,7 +2,7 @@
  * Entity extraction helpers from Infodent CSV rows.
  */
 import { InfodentCsvParser } from "./infodentParser.js";
-import { kopecksToRubles, todayDateKeyInTimeZone } from "@dental/shared";
+import { kopecksToRubles, resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import {
   PATIENT_HEADER_ALIASES,
@@ -122,6 +122,7 @@ export class InfodentExtractors {
 		rows: string[][],
 		startLineNumber: number,
 		warnings: string[],
+		clinicTimeZone?: string | null,
 	): InfodentVisitRecord[] {
 		const mapping = InfodentCsvParser.buildColumnMapping(
 			headers,
@@ -146,7 +147,7 @@ export class InfodentExtractors {
 
 			const date =
 				InfodentCsvParser.normalizeDate(getValue("date")) ||
-				todayDateKeyInTimeZone("Europe/Samara");
+				todayDateKeyInTimeZone(resolveValidIanaTimeZone(clinicTimeZone));
 			const time = getValue("time") || null;
 			let startsAt: string | null = null;
 			let endsAt: string | null = null;
@@ -216,6 +217,7 @@ export class InfodentExtractors {
 		rows: string[][],
 		startLineNumber: number,
 		warnings: string[],
+		clinicTimeZone?: string | null,
 	): InfodentPaymentRecord[] {
 		const mapping = InfodentCsvParser.buildColumnMapping(
 			headers,
@@ -243,7 +245,7 @@ export class InfodentExtractors {
 			const amountRub = kopecksToRubles(amountKopecks);
 			const paidAt =
 				InfodentCsvParser.normalizeDate(getValue("paidAt")) ||
-				todayDateKeyInTimeZone("Europe/Samara");
+				todayDateKeyInTimeZone(resolveValidIanaTimeZone(clinicTimeZone));
 
 			const rawMethod = getValue("method").toLowerCase();
 			let method: InfodentPaymentRecord["method"] = "cash";

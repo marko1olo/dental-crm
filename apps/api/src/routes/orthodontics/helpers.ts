@@ -1,4 +1,4 @@
-import { shiftCalendarDay, todayDateKeyInTimeZone } from "@dental/shared";
+import { resolveValidIanaTimeZone, shiftCalendarDay, todayDateKeyInTimeZone } from "@dental/shared";
 import type { OrthodonticProgressRecord } from "./types.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
@@ -87,7 +87,7 @@ export function parseOrthoData(raw: unknown): OrthodonticProgressRecord | null {
 		totalAligners: hasAlignerSignals
 			? (Number.isFinite(totalAlignersNum) && totalAlignersNum > 0 ? totalAlignersNum : 24)
 			: undefined,
-		startDate: String(parsed.startDate ?? parsed.start ?? todayDateKeyInTimeZone("Europe/Samara")),
+		startDate: String(parsed.startDate ?? parsed.start ?? todayDateKeyInTimeZone(resolveValidIanaTimeZone(undefined))),
 		currentStage: Number.isFinite(currentStage) && currentStage > 0 ? currentStage : 1,
 		stageTitle: parsed.stageTitle ? String(parsed.stageTitle) : "Диагностика и начало нивелирования",
 		archwire: parsed.archwire ? String(parsed.archwire) : undefined,
@@ -121,7 +121,7 @@ export function createInitialOrthoRecord(params?: {
 	return {
 		currentAligner: isAligners ? 1 : undefined,
 		totalAligners: isAligners ? (params?.totalAligners || 24) : undefined,
-		startDate: todayDateKeyInTimeZone(params?.timeZone ?? "Europe/Samara"),
+		startDate: todayDateKeyInTimeZone(resolveValidIanaTimeZone(params?.timeZone)),
 		currentStage: 1,
 		stageTitle: "Диагностика и начало нивелирования",
 		wearDaysPerAligner: isAligners ? (params?.wearDaysPerAligner || 14) : undefined,
@@ -129,5 +129,5 @@ export function createInitialOrthoRecord(params?: {
 }
 
 export function calculateNextDate(daysToAdd: number, timeZone?: string | null): string {
-	return shiftCalendarDay(todayDateKeyInTimeZone(timeZone ?? "Europe/Samara"), daysToAdd);
+	return shiftCalendarDay(todayDateKeyInTimeZone(resolveValidIanaTimeZone(timeZone)), daysToAdd);
 }

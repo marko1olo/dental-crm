@@ -886,7 +886,7 @@ export async function createAcquiringPaymentLinkService(
  * 2. Checks live payment status from provider strictly outside PG TX.
  */
 export async function getAcquiringPaymentStatusService(
-	txRunner: AcquiringTxRunner,
+	txRunner: Pick<AcquiringTxRunner, "runReadTx">,
 	params: {
 		readonly organizationId: string;
 		readonly provider: AcquiringProviderCode;

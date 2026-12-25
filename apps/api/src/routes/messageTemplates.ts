@@ -17,6 +17,8 @@ import {
 	deleteMessageTemplate,
 	getMessageTemplateById,
 	getMessageTemplates,
+	hasAnyMessageTemplates,
+	queryMessageTemplatesReadOnly,
 	renderMessageTemplate,
 	updateMessageTemplate,
 } from "../services/communications/messageTemplateService.js";
@@ -80,7 +82,7 @@ export async function registerMessageTemplateRoutes(app: FastifyInstance) {
 		path: "/api/v1/message-templates",
 		permission: readPermission,
 		authOptions: templateAuthOptions,
-		handler: async ({ organizationId, runWriteTx, request, reply }) => {
+		handler: async ({ organizationId, runReadTx, runWriteTx, request, reply }) => {
 			if (!organizationId) {
 				return reply.code(401).send({ error: "Unauthorized" });
 			}
@@ -93,9 +95,15 @@ export async function registerMessageTemplateRoutes(app: FastifyInstance) {
 				});
 			}
 
-			const templates = await runWriteTx((tx) =>
-				getMessageTemplates(orgId, query.data, tx),
-			);
+			// Steady-state GET stays strictly on PG18 READ ONLY; write TX opens only to seed an empty org.
+			const readResult = await runReadTx(async (tx) => {
+				const exists = await hasAnyMessageTemplates(orgId, tx);
+				if (!exists) return null;
+				return queryMessageTemplatesReadOnly(orgId, query.data, tx);
+			});
+			const templates =
+				readResult ??
+				(await runWriteTx((tx) => getMessageTemplates(orgId, query.data, tx)));
 			return reply.send({
 				success: true,
 				data: templates,

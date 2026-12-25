@@ -54,6 +54,8 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 			if (!orgId) return reply;
 
 			try {
+				// `hydrationQueryExecutor` lazily seeds tasks/events/labOrders for DEMO_SHOWCASE_ORG_ID only;
+				// all real clinic tenants stay strictly on PG18 READ ONLY.
 				return orgId === DEMO_SHOWCASE_ORG_ID
 					? await runWriteTx((tx) => getDashboardFromDb(orgId, tx))
 					: await runReadTx((tx) => getDashboardFromDb(orgId, tx));

@@ -5,6 +5,7 @@ import { updatePatientAdministrativeProfileInDb } from "../../db/patientsQuery.j
 import { patients } from "../../db/schema.js";
 import { treatmentPlans, treatmentPlanStages } from "../../db/schema/clinical/treatmentPlansSchema.js";
 import { toPlainRecord } from "../../lib/safeHttpJson.js";
+import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import { createInitialOrthoRecord, parseOrthoData } from "./helpers.js";
 import { deductOrthoMaterialSafely } from "./materialDeduction.js";
 import { deductOrthoMaterialsSchema, patientParamsSchema, rebracketSchema, stageAdvanceSchema, type OrthodonticProgressRecord } from "./types.js";
@@ -94,7 +95,8 @@ export function registerStageAndMaterialRoutes(app: FastifyInstance, prefix = "/
 			}
 
 			const adminProfile = toPlainRecord(patient.administrativeProfile);
-			const currentProgress = parseOrthoData(adminProfile.orthodonticProgress) ?? createInitialOrthoRecord();
+			const tz = await clinicTimeZone(orgId, tx);
+			const currentProgress = parseOrthoData(adminProfile.orthodonticProgress) ?? createInitialOrthoRecord({ timeZone: tz });
 			const updatedProgress: OrthodonticProgressRecord = {
 				...currentProgress,
 				currentStage: body.nextStage,
@@ -207,7 +209,8 @@ export function registerStageAndMaterialRoutes(app: FastifyInstance, prefix = "/
 			}
 
 			const adminProfile = toPlainRecord(patient.administrativeProfile);
-			const currentProgress = parseOrthoData(adminProfile.orthodonticProgress) ?? createInitialOrthoRecord();
+			const tz = await clinicTimeZone(orgId, tx);
+			const currentProgress = parseOrthoData(adminProfile.orthodonticProgress) ?? createInitialOrthoRecord({ timeZone: tz });
 			const updatedProgress: OrthodonticProgressRecord = {
 				...currentProgress, lastActionDate: new Date().toISOString(), lastActionSummary: actionSummary,
 			};

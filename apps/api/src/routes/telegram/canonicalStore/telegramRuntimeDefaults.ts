@@ -1,5 +1,6 @@
-import type {
-	ClinicProfile,
+import {
+	resolveValidIanaTimeZone,
+	type ClinicProfile,
 	ClinicScheduleDefaults,
 	DenteTelegramBotSettings,
 	DenteTelegramChatLink,
@@ -22,7 +23,7 @@ import {
 
 export type { DomainState };
 
-export const defaultClinicTimezone = "Europe/Samara";
+export const defaultClinicTimezone = resolveValidIanaTimeZone(undefined);
 
 const UNCONFIGURED_PLACEHOLDER_ORG_ID = "00000000-0000-0000-0000-000000000000";
 

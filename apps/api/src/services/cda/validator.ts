@@ -10,7 +10,7 @@ import {
 	validateFdiToothNumber,
 	type CdaValidationResult,
 } from "@dental/shared/cda";
-import { formatDateKeyInTimeZone, validateRussianInn, validateRussianOgrn } from "@dental/shared";
+import { formatDateKeyInTimeZone, resolveValidIanaTimeZone, validateRussianInn, validateRussianOgrn } from "@dental/shared";
 
 export {
 	validateFdiToothNumber as validateFdiTooth,
@@ -111,7 +111,10 @@ export function validateCdaParams(p: CdaValidationInput): CdaValidationResult {
 				typeof patientBirthDateRaw === "string"
 					? patientBirthDateRaw
 					: patientBirthDateRaw
-						? formatDateKeyInTimeZone(patientBirthDateRaw, "Europe/Samara")
+						? formatDateKeyInTimeZone(
+								patientBirthDateRaw,
+								resolveValidIanaTimeZone(readStr(obj, "clinicTimeZone") ?? readStr(obj, "timeZone")),
+							)
 						: "1980-01-01",
 			gender: patientGender,
 		},

@@ -3,7 +3,7 @@
  */
 import { D4wXmlTokenizer, type XmlNode } from "./d4wXmlTokenizer.js";
 import { Dental4WindowsXmlParser } from "./d4wParser.js";
-import { kopecksToRubles, todayDateKeyInTimeZone } from "@dental/shared";
+import { kopecksToRubles, resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
 import type {
   D4WAppointmentRecord,
   D4WInvoiceRecord,
@@ -175,6 +175,7 @@ export class D4wExtractors {
 	public static extractAppointments(
 		root: XmlNode,
 		warnings: string[],
+		clinicTimeZone?: string | null,
 	): D4WAppointmentRecord[] {
 		const apptNodes = D4wXmlTokenizer.findNodes(root, [
 			"appointment",
@@ -221,7 +222,7 @@ export class D4wExtractors {
 				null;
 			const date =
 				Dental4WindowsXmlParser.normalizeDate(rawDate) ||
-				todayDateKeyInTimeZone("Europe/Samara");
+				todayDateKeyInTimeZone(resolveValidIanaTimeZone(clinicTimeZone));
 
 			const startTime =
 				values["starttime"] ||
@@ -307,6 +308,7 @@ export class D4wExtractors {
 	public static extractInvoices(
 		root: XmlNode,
 		warnings: string[],
+		clinicTimeZone?: string | null,
 	): D4WInvoiceRecord[] {
 		const invoiceNodes = D4wXmlTokenizer.findNodes(root, [
 			"invoice",
@@ -347,7 +349,7 @@ export class D4wExtractors {
 				null;
 			const date =
 				Dental4WindowsXmlParser.normalizeDate(rawDate) ||
-				todayDateKeyInTimeZone("Europe/Samara");
+				todayDateKeyInTimeZone(resolveValidIanaTimeZone(clinicTimeZone));
 
 			const totalKopecks =
 				Dental4WindowsXmlParser.parseKopecks(

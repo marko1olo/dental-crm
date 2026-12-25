@@ -9,7 +9,7 @@ import {
 	generateCommerceMl209PackageXml,
 	validatePackageIntegrity,
 } from "@dental/shared";
-import { type TenantDb, withTenantWriteCtx } from "../../../../db/rls.js";
+import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../../../db/rls.js";
 import { clinics, organizations, warehouses } from "../../../../db/schema.js";
 import { resolvePeriodDateBoundsInTimeZone } from "../../../../routes/payrollModules/payrollTypesAndQueries.js";
 import { exportCommerceMlParamsSchema, type CommerceMlPackageResult, type ExportCommerceMlParams } from "../types.js";
@@ -21,7 +21,9 @@ import { registerExportedPackageTx } from "./reconciliationStore.js";
 export async function buildCommerceMlPackage(
 	params: ExportCommerceMlParams,
 	externalTx?: TenantDb,
+	options?: { readonly persistExportRecord?: boolean | undefined },
 ): Promise<CommerceMlPackageResult> {
+	const persistExportRecord = options?.persistExportRecord !== false;
 	const parsed = exportCommerceMlParamsSchema.parse(params);
 	const orgId = parsed.organizationId;
 	const { startDateIso, endDateIso } = parsed;
@@ -140,15 +142,20 @@ export async function buildCommerceMlPackage(
 		const sha256 = pkg.sha256Hash;
 		const integrity = validatePackageIntegrity(pkg);
 
-		await registerExportedPackageTx(tx, orgId, sha256, {
-			exportedAtIso: pkg.generatedAtIso,
-			packageId: pkg.packageId,
-			packageKind: "shift_export",
-			documentCount: 1 + pkg.medicalActs.length + (pkg.payrollDocument ? 1 : 0) + 1,
-			totalAmountKopecks: BigInt(salesDoc.totalRevenueKopecks),
-		});
+		if (persistExportRecord) {
+			await registerExportedPackageTx(tx, orgId, sha256, {
+				exportedAtIso: pkg.generatedAtIso,
+				packageId: pkg.packageId,
+				packageKind: "shift_export",
+				documentCount: 1 + pkg.medicalActs.length + (pkg.payrollDocument ? 1 : 0) + 1,
+				totalAmountKopecks: BigInt(salesDoc.totalRevenueKopecks),
+			});
+		}
 
 		return { package: pkg, xml, sha256, integrity };
 	};
-	return externalTx ? runBuild(externalTx) : withTenantWriteCtx(orgId, runBuild);
+	if (externalTx) return runBuild(externalTx);
+	return persistExportRecord
+		? withTenantWriteCtx(orgId, runBuild)
+		: withTenantReadCtx(orgId, runBuild);
 }

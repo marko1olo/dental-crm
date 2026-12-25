@@ -165,7 +165,7 @@ export async function generateYandexMedicineYmlFeed(
 		.limit(500);
 
 	const rawTz = await loadClinicTimeZone(params.organizationId, tx);
-	const tz = resolveValidIanaTimeZone(rawTz ?? clinic?.timezone, "Europe/Samara");
+	const tz = resolveValidIanaTimeZone(rawTz ?? clinic?.timezone);
 	const now = new Date();
 	const ymlDate = `${formatDateKeyInTimeZone(now, tz)} ${formatInClinicTz(now, tz, "HH:mm")}`;
 

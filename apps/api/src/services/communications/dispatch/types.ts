@@ -4,6 +4,7 @@
  * and interface definitions for omnichannel communications dispatch.
  */
 
+import { resolveValidIanaTimeZone } from "@dental/shared";
 import type {
 	ChannelCredentialSet,
 	CommunicationChannelCode,
@@ -48,7 +49,7 @@ export type ResolvedCommunicationSettings = QuietHoursSettings &
  * Часовой пояс последней надежды, когда у организации нет ни строки настроек
  * связи, ни ни одной клиники.
  */
-export const FALLBACK_COMMUNICATION_TIMEZONE = "Europe/Samara";
+export const FALLBACK_COMMUNICATION_TIMEZONE = resolveValidIanaTimeZone(undefined);
 
 export const DEFAULT_COMMUNICATION_SETTINGS: ResolvedCommunicationSettings = {
 	timezone: FALLBACK_COMMUNICATION_TIMEZONE,

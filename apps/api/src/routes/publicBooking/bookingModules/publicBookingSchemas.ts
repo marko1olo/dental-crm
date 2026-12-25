@@ -1,10 +1,11 @@
+import { resolveValidIanaTimeZone } from "@dental/shared";
 import { z } from "zod";
 
 // --- Abuse protection constants & defaults ---
 export const RATE_LIMIT_WINDOW_MS = 60_000;
 export const RATE_LIMIT_MAX_REQUESTS = 30;
 
-export const DEFAULT_TIMEZONE = "Europe/Samara";
+export const DEFAULT_TIMEZONE = resolveValidIanaTimeZone(undefined);
 export const DEFAULT_OPEN_MINUTE = 9 * 60;
 export const DEFAULT_CLOSE_MINUTE = 18 * 60;
 export const DEFAULT_SLOT_MINUTES = 30;

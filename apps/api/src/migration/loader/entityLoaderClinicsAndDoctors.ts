@@ -3,7 +3,7 @@
  * Layer 2: Clinics, Chairs & Doctors Loaders (`<= 250` batch + `sp` savepoints + Delta Cutover).
  */
 
-import type { MigrationSyncMode } from "@dental/shared";
+import { resolveValidIanaTimeZone, type MigrationSyncMode } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import { withTenantWriteCtx } from "../../db/rls.js";
 import {
@@ -179,7 +179,7 @@ export async function loadClinics(input: {
 			const name = readString(v, "name") ?? `Клиника #${item.row.sourceRowNumber}`;
 			const phone = readString(v, "phone");
 			const address = readString(v, "address");
-			const timezone = readString(v, "timezone") ?? "Europe/Samara";
+			const timezone = resolveValidIanaTimeZone(readString(v, "timezone"));
 			const rawExtId = sourceEntityIdOf(item.row);
 			const existingId = resolver.resolveClinicId(name);
 
@@ -296,9 +296,9 @@ export async function loadClinics(input: {
 											`Клиника #${item.row.sourceRowNumber}`,
 										address: readString(item.row.transformed.values, "address"),
 										phone: readString(item.row.transformed.values, "phone"),
-										timezone:
-											readString(item.row.transformed.values, "timezone") ??
-											"Europe/Samara",
+										timezone: resolveValidIanaTimeZone(
+											readString(item.row.transformed.values, "timezone"),
+										),
 									})),
 								)
 								.returning({ id: clinics.id, name: clinics.name, phone: clinics.phone });

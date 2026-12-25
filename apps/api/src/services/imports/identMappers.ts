@@ -2,7 +2,7 @@
  * Entity mapping functions for IDENT / StomX JSON exports.
  */
 import { IdentJsonParser } from "./identParser.js";
-import { kopecksToRubles, todayDateKeyInTimeZone } from "@dental/shared";
+import { kopecksToRubles, resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
 import type {
   IdentInvoiceRecord,
   IdentInvoiceServiceItem,
@@ -188,6 +188,7 @@ export class IdentMappers {
 	public static mapVisitObject(
 		obj: Record<string, unknown>,
 		index: number,
+		clinicTimeZone?: string | null,
 	): IdentVisitRecord {
 		const id = String(
 			obj["id"] ||
@@ -224,7 +225,7 @@ export class IdentMappers {
 		);
 		const date =
 			IdentJsonParser.normalizeDate(rawDate) ||
-			todayDateKeyInTimeZone("Europe/Samara");
+			todayDateKeyInTimeZone(resolveValidIanaTimeZone(clinicTimeZone));
 
 		const time = obj["time"]
 			? String(obj["time"])
@@ -293,6 +294,7 @@ export class IdentMappers {
 	public static mapInvoiceObject(
 		obj: Record<string, unknown>,
 		index: number,
+		clinicTimeZone?: string | null,
 	): IdentInvoiceRecord {
 		const id = String(
 			obj["id"] ||
@@ -319,7 +321,7 @@ export class IdentMappers {
 		);
 		const date =
 			IdentJsonParser.normalizeDate(rawDate) ||
-			todayDateKeyInTimeZone("Europe/Samara");
+			todayDateKeyInTimeZone(resolveValidIanaTimeZone(clinicTimeZone));
 
 		const rawAmount = toStringOrNumber(
 			obj["amount"] ??

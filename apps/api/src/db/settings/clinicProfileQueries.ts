@@ -14,6 +14,7 @@ import {
 	dentalSpecialtySchema,
 	getCisCurrencyConfig,
 	isDateLikeString,
+	resolveValidIanaTimeZone,
 	staffRoleSchema,
 	staffWorkingHoursSchema,
 } from "@dental/shared";
@@ -186,7 +187,7 @@ export async function getClinicSettingsFromDb(
 			signatoryName: org.signatoryName || null,
 			signatoryTitle: org.signatoryTitle || null,
 			mode: resolvedMode,
-			timezone: clinic?.timezone || "Europe/Samara",
+			timezone: resolveValidIanaTimeZone(clinic?.timezone),
 			defaultVisitMinutes: savedDefaultVisitMinutes,
 			scheduleDefaults: narrowScheduleDefaults(org.clinicSchedule),
 			networkEnabled:
@@ -409,7 +410,7 @@ export async function updateClinicProfileInDb(
 					name: input.clinicName?.trim() ?? "",
 					address: input.address ?? null,
 					phone: input.phone ?? null,
-					timezone: input.timezone ?? "Europe/Samara",
+					timezone: resolveValidIanaTimeZone(input.timezone),
 				});
 			}
 		}

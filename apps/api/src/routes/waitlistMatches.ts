@@ -10,6 +10,7 @@
  * меняет — он отвечает на вопрос «кому звонить», и записывает потом человек.
  */
 
+import { resolveValidIanaTimeZone } from "@dental/shared";
 import { and, eq, gt, inArray, lte } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
@@ -67,7 +68,7 @@ export async function registerWaitlistMatchRoutes(app: FastifyInstance) {
 					.from(clinics)
 					.where(eq(clinics.organizationId, organizationId))
 					.limit(1);
-				const timeZone = clinic?.timezone ?? "Europe/Samara";
+				const timeZone = resolveValidIanaTimeZone(clinic?.timezone);
 
 				const rows = await tx
 					.select({
@@ -200,7 +201,7 @@ export async function registerWaitlistMatchRoutes(app: FastifyInstance) {
 					.where(eq(clinics.organizationId, organizationId))
 					.limit(1);
 
-				const timeZone = clinic?.timezone ?? "Europe/Samara";
+				const timeZone = resolveValidIanaTimeZone(clinic?.timezone);
 
 				if (!appointment) {
 					return reply.code(404).send({

@@ -285,13 +285,10 @@ export async function registerAcquiringRoutes(
 		permission: "finance.read",
 		authOptions: ACQUIRING_READ_AUTH_OPTIONS,
 		paramsSchema: paymentIdParamsSchema,
-		handler: async ({ organizationId, params, request, reply }) => {
+		handler: async ({ organizationId, params, runReadTx, request, reply }) => {
 			try {
 				const status = await getAcquiringPaymentStatusService(
-					{
-						runReadTx: (fn) => withTenantReadCtx(organizationId, fn),
-						runWriteTx: (fn) => withTenantWriteCtx(organizationId, fn),
-					},
+					{ runReadTx },
 					{
 						organizationId,
 						provider: params.provider,
