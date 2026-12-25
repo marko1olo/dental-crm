@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,6 +11,7 @@ import { COMPETITOR_MIGRATIONS } from "../src/data/competitorMigrations";
 import { LEGAL_DOCUMENTS } from "../src/data/legalDocuments";
 import { CASE_STUDIES, FEATURE_PAGES, SUITABLE_ROLES } from "../src/data/siteCatalog";
 import { BaseLayout } from "../src/layouts/BaseLayout";
+import { scanWebsiteHtmlForCspViolations } from "../src/shell/cspAudit";
 import {
 	VariantAPage,
 	VariantBPage,
@@ -55,9 +57,62 @@ interface RouteSpec {
 	readonly element: React.ReactElement;
 }
 
+function collectHtmlFiles(dir: string, acc: string[]): void {
+	for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+		const fullPath = path.join(dir, entry.name);
+		if (entry.isDirectory()) {
+			collectHtmlFiles(fullPath, acc);
+		} else if (entry.isFile() && entry.name.toLowerCase().endsWith(".html")) {
+			acc.push(fullPath);
+		}
+	}
+}
+
+function writeHashedShellScript(): string {
+	const shellSrcPath = path.resolve(ROOT_DIR, "src", "shell", "siteShell.js");
+	const shellSource = fs.readFileSync(shellSrcPath, "utf8");
+	const hash = createHash("sha256").update(shellSource, "utf8").digest("hex").slice(0, 10);
+	const fileName = `site-shell-${hash}.js`;
+	const assetsDir = path.join(DIST_DIR, "assets");
+	fs.mkdirSync(assetsDir, { recursive: true });
+	fs.writeFileSync(path.join(assetsDir, fileName), shellSource, "utf8");
+	return `/assets/${fileName}`;
+}
+
+function assertDistCspCompliance(requiredShellJsHref: string): number {
+	const htmlFiles: string[] = [];
+	collectHtmlFiles(DIST_DIR, htmlFiles);
+	if (htmlFiles.length === 0) {
+		throw new Error(`В ${DIST_DIR} не найдено ни одного HTML-файла для проверки CSP`);
+	}
+	const distPrefix = `${path.resolve(DIST_DIR)}${path.sep}`;
+	for (const htmlFile of htmlFiles) {
+		const relPath = path.relative(DIST_DIR, htmlFile).replace(/\\/g, "/");
+		const html = fs.readFileSync(htmlFile, "utf8");
+		const result = scanWebsiteHtmlForCspViolations(html, relPath);
+		if (result.violations.length > 0) {
+			const formatted = result.violations
+				.map((v) => `${v.file} [${v.kind}] ${v.detail}`)
+				.join("\n  - ");
+			throw new Error(`Нарушение CSP script-src 'self':\n  - ${formatted}`);
+		}
+		if (!result.scriptSrcs.includes(requiredShellJsHref)) {
+			throw new Error(`Страница ${relPath} не подключает ${requiredShellJsHref}`);
+		}
+		for (const src of result.scriptSrcs) {
+			const resolved = path.resolve(DIST_DIR, src.replace(/^\/+/, ""));
+			if (!resolved.startsWith(distPrefix) || !fs.existsSync(resolved) || fs.statSync(resolved).size === 0) {
+				throw new Error(`Страница ${relPath} ссылается на отсутствующий или пустой скрипт ${src}`);
+			}
+		}
+	}
+	return htmlFiles.length;
+}
+
 function writePage(
 	spec: RouteSpec,
 	cssHref: string,
+	shellJsHref: string,
 	islandsJsHref: string,
 ): void {
 	const html =
@@ -69,6 +124,7 @@ function writePage(
 				canonicalPath={spec.canonicalPath ?? spec.routePath}
 				robotsMeta={spec.robotsMeta}
 				cssHref={cssHref}
+				shellJsHref={shellJsHref}
 				islandsJsHref={spec.needsIslands ? islandsJsHref : undefined}
 				currentPath={spec.routePath}
 				jsonLd={spec.jsonLd}
@@ -116,6 +172,7 @@ async function runBuild(): Promise<void> {
 	}
 
 	const cssHref = `/${cssEntry.file}`;
+	const shellJsHref = writeHashedShellScript();
 	const islandsJsHref = `/${islandsEntry.file}`;
 
 	// Проверяем бюджет размера WheelerHeroIsland <= 38 КБ gzip
@@ -322,8 +379,13 @@ async function runBuild(): Promise<void> {
 	}
 
 	for (const spec of routes) {
-		writePage(spec, cssHref, islandsJsHref);
+		writePage(spec, cssHref, shellJsHref, islandsJsHref);
 	}
+
+	const checkedHtmlCount = assertDistCspCompliance(shellJsHref);
+	process.stdout.write(
+		`[website-ssg] CSP check passed: ${checkedHtmlCount} HTML files, 0 inline executable scripts, 0 inline handlers (${shellJsHref})\n`,
+	);
 
 	const sitemapUrls = routes
 		.filter((r) => r.includeInSitemap !== false)

@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -13,6 +17,7 @@ import { SelfServiceCheckoutIsland } from "../islands/SelfServiceCheckoutIsland"
 import { WheelerHeroIsland, computeHeroPlanTotals } from "../islands/WheelerHeroIsland";
 import { WhiteLabelPhonePreviewIsland, buildShortClinicName } from "../islands/WhiteLabelPhonePreviewIsland";
 import { BaseLayout } from "../layouts/BaseLayout";
+import { scanWebsiteHtmlForCspViolations } from "../shell/cspAudit";
 import {
 	buildCheckoutPayloadSignature,
 	buildControlPlaneCheckoutPayload,
@@ -440,7 +445,13 @@ describe("Horizon-G2 Website Domain & Islands", () => {
 				canonicalPath="/"
 				robotsMeta="noindex,follow"
 				cssHref="/assets/style.css"
+				shellJsHref="/assets/site-shell-test.js"
 				currentPath="/"
+				jsonLd={{
+					"@context": "https://schema.org",
+					"@type": "WebSite",
+					name: "DENTE </script>",
+				}}
 			>
 				<HomePage />
 				<TariffsPage />
@@ -456,6 +467,14 @@ describe("Horizon-G2 Website Domain & Islands", () => {
 		);
 		assert.ok(pagesHtml.includes('<meta name="robots" content="noindex,follow"/>'));
 		assert.ok(pagesHtml.includes('<link rel="canonical" href="https://dentecrm.ru/"/>'));
+		assert.ok(pagesHtml.includes('<script src="/assets/site-shell-test.js"></script>'));
+		const headSlice = pagesHtml.slice(0, pagesHtml.indexOf("</head>"));
+		const shellTagMatch = /<script[^>]*src="\/assets\/site-shell-test\.js"[^>]*>/.exec(headSlice);
+		assert.ok(shellTagMatch?.[0], "Скрипт темы и меню должен подключаться в <head>");
+		assert.equal(/\b(defer|async|type="module")\b/i.test(shellTagMatch[0]), false);
+		const cspReport = scanWebsiteHtmlForCspViolations(pagesHtml, "BaseLayout");
+		assert.deepEqual(cspReport.violations, []);
+		assert.deepEqual(cspReport.scriptSrcs, ["/assets/site-shell-test.js"]);
 
 		const visible = extractVisibleText(pagesHtml);
 		for (const pattern of BANNED_8ZG_AND_COPY_WORDS) {
@@ -488,5 +507,189 @@ describe("Horizon-G2 Website Domain & Islands", () => {
 			);
 		}
 		assert.ok(islandText.includes("152-ФЗ"));
+	});
+
+	it("10. CSP audit catches executable inline scripts, external script src, and inline handlers while allowing JSON-LD", () => {
+		const inlineJs = scanWebsiteHtmlForCspViolations("<html><head><script>alert(1)</script></head></html>", "a.html");
+		assert.equal(inlineJs.violations.some((v) => v.kind === "inline-script"), true);
+
+		const inlineModule = scanWebsiteHtmlForCspViolations(
+			'<script type="module">import "./x.js";</script>',
+			"b.html",
+		);
+		assert.equal(inlineModule.violations.some((v) => v.kind === "inline-script"), true);
+
+		const externalSrc = scanWebsiteHtmlForCspViolations(
+			'<script src="https://cdn.example/app.js"></script>',
+			"c.html",
+		);
+		assert.equal(externalSrc.violations.some((v) => v.kind === "external-script-src"), true);
+
+		const protoRelative = scanWebsiteHtmlForCspViolations(
+			'<script src="//cdn.example/app.js"></script>',
+			"d.html",
+		);
+		assert.equal(protoRelative.violations.some((v) => v.kind === "external-script-src"), true);
+
+		const inlineHandler = scanWebsiteHtmlForCspViolations(
+			'<button type="button" onclick="alert(1)">Tap</button>',
+			"e.html",
+		);
+		assert.equal(inlineHandler.violations.some((v) => v.kind === "inline-event-handler"), true);
+
+		const invalidLd = scanWebsiteHtmlForCspViolations(
+			'<script type="application/ld+json">{broken</script>',
+			"f.html",
+		);
+		assert.equal(invalidLd.violations.some((v) => v.kind === "invalid-jsonld"), true);
+
+		const clean = scanWebsiteHtmlForCspViolations(
+			'<html><head><script type="application/ld+json">{"@type":"Offer"}</script><script src="/assets/site-shell-1.js"></script></head><body><button data-action="onClick">text onclick=noop</button></body></html>',
+			"clean.html",
+		);
+		assert.deepEqual(clean.violations, []);
+		assert.deepEqual(clean.scriptSrcs, ["/assets/site-shell-1.js"]);
+	});
+
+	it("11. External siteShell.js sets theme synchronously, toggles theme/menu, and logs storage failures", () => {
+		const testDir = path.dirname(fileURLToPath(import.meta.url));
+		const shellCode = fs.readFileSync(path.resolve(testDir, "../shell/siteShell.js"), "utf8");
+
+		function runShellScenario(opts: {
+			readonly savedTheme?: string | null;
+			readonly throwRead?: boolean;
+			readonly throwWrite?: boolean;
+			readonly prefersDark?: boolean;
+			readonly readyState?: "loading" | "complete";
+		}) {
+			const attrs = new Map<string, string>([["data-theme", "light"]]);
+			const warnings: unknown[][] = [];
+			const docListeners = new Map<string, Array<() => void>>();
+			const panelClasses = new Set<string>(["hidden"]);
+			const storageMap = new Map<string, string>();
+			if (opts.savedTheme !== undefined && opts.savedTheme !== null) {
+				storageMap.set("dente-site-theme", opts.savedTheme);
+			}
+
+			const makeEl = (handlers: Map<string, Array<() => void>>, extra: Record<string, unknown> = {}) => ({
+				...extra,
+				addEventListener: (event: string, fn: () => void) => {
+					const list = handlers.get(event) ?? [];
+					list.push(fn);
+					handlers.set(event, list);
+				},
+			});
+
+			const themeHandlers = new Map<string, Array<() => void>>();
+			const navHandlers = new Map<string, Array<() => void>>();
+			const closeHandlers = new Map<string, Array<() => void>>();
+			const navBtnAttrs = new Map<string, string>([["aria-expanded", "false"]]);
+
+			const elements = new Map<string, ReturnType<typeof makeEl>>([
+				["[data-theme-toggle]", makeEl(themeHandlers)],
+				[
+					"[data-mobile-nav-toggle]",
+					makeEl(navHandlers, {
+						setAttribute: (k: string, v: string) => navBtnAttrs.set(k, v),
+					}),
+				],
+				[
+					"[data-mobile-nav-panel]",
+					makeEl(new Map(), {
+						classList: {
+							contains: (cls: string) => panelClasses.has(cls),
+							toggle: (cls: string, force?: boolean) => {
+								const next = force ?? !panelClasses.has(cls);
+								if (next) panelClasses.add(cls);
+								else panelClasses.delete(cls);
+							},
+						},
+					}),
+				],
+				["[data-mobile-nav-close]", makeEl(closeHandlers)],
+			]);
+
+			const sandbox = {
+				document: {
+					readyState: opts.readyState ?? "loading",
+					documentElement: {
+						getAttribute: (k: string) => attrs.get(k) ?? null,
+						setAttribute: (k: string, v: string) => attrs.set(k, v),
+					},
+					addEventListener: (event: string, fn: () => void) => {
+						const list = docListeners.get(event) ?? [];
+						list.push(fn);
+						docListeners.set(event, list);
+					},
+					querySelector: (selector: string) => elements.get(selector) ?? null,
+				},
+				window: {
+					matchMedia: () => ({ matches: Boolean(opts.prefersDark) }),
+				},
+				localStorage: {
+					getItem: (key: string) => {
+						if (opts.throwRead) throw new Error("storage blocked");
+						return storageMap.get(key) ?? null;
+					},
+					setItem: (key: string, val: string) => {
+						if (opts.throwWrite) throw new Error("quota exceeded");
+						storageMap.set(key, val);
+					},
+				},
+				console: {
+					warn: (...args: unknown[]) => warnings.push(args),
+				},
+			};
+
+			vm.runInNewContext(shellCode, sandbox, { filename: "siteShell.js" });
+			const themeBeforeDomReady = attrs.get("data-theme");
+			for (const fn of docListeners.get("DOMContentLoaded") ?? []) {
+				fn();
+			}
+
+			return {
+				themeBeforeDomReady,
+				getTheme: () => attrs.get("data-theme"),
+				getSavedTheme: () => storageMap.get("dente-site-theme") ?? null,
+				isPanelHidden: () => panelClasses.has("hidden"),
+				getNavExpanded: () => navBtnAttrs.get("aria-expanded"),
+				warnings,
+				clickTheme: () => {
+					for (const fn of themeHandlers.get("click") ?? []) fn();
+				},
+				clickNav: () => {
+					for (const fn of navHandlers.get("click") ?? []) fn();
+				},
+				clickClose: () => {
+					for (const fn of closeHandlers.get("click") ?? []) fn();
+				},
+			};
+		}
+
+		const savedDark = runShellScenario({ savedTheme: "dark" });
+		assert.equal(savedDark.themeBeforeDomReady, "dark");
+		savedDark.clickTheme();
+		assert.equal(savedDark.getTheme(), "light");
+		assert.equal(savedDark.getSavedTheme(), "light");
+		assert.equal(savedDark.warnings.length, 0);
+
+		savedDark.clickNav();
+		assert.equal(savedDark.isPanelHidden(), false);
+		assert.equal(savedDark.getNavExpanded(), "true");
+		savedDark.clickClose();
+		assert.equal(savedDark.isPanelHidden(), true);
+		assert.equal(savedDark.getNavExpanded(), "false");
+
+		const systemDark = runShellScenario({ savedTheme: "invalid", prefersDark: true, readyState: "complete" });
+		assert.equal(systemDark.themeBeforeDomReady, "dark");
+		systemDark.clickNav();
+		assert.equal(systemDark.isPanelHidden(), false);
+
+		const blockedStorage = runShellScenario({ throwRead: true, throwWrite: true, prefersDark: true });
+		assert.equal(blockedStorage.themeBeforeDomReady, "light");
+		assert.equal(blockedStorage.warnings.length, 1);
+		blockedStorage.clickTheme();
+		assert.equal(blockedStorage.getTheme(), "dark");
+		assert.equal(blockedStorage.warnings.length, 2);
 	});
 });

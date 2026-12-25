@@ -18,7 +18,7 @@ describe("cloud-relay R4A — Modular & Cloptima Sticky Multi-Key Routing", () =
 	it("pins Modular upstream key deterministically by sessionId across repeated turns and blocks cross-provider keys", () => {
 		const route1 = resolveRfPolicyUpstreamRoute({
 			kind: "chat",
-			licenseDataResidency: "global_allowed",
+			licenseDataResidency: "standard",
 			model: "deepseek/deepseek-v4.1-flash-1214",
 			providerHint: "modular",
 			sessionId: "sess-clinic-001",
@@ -38,7 +38,7 @@ describe("cloud-relay R4A — Modular & Cloptima Sticky Multi-Key Routing", () =
 		for (let i = 0; i < 5; i++) {
 			const repeat = resolveRfPolicyUpstreamRoute({
 				kind: "chat",
-				licenseDataResidency: "global_allowed",
+				licenseDataResidency: "standard",
 				model: "deepseek/deepseek-v4.1-flash-1214",
 				providerHint: "modular",
 				sessionId: "sess-clinic-001",
@@ -53,7 +53,7 @@ describe("cloud-relay R4A — Modular & Cloptima Sticky Multi-Key Routing", () =
 	it("routes Cloptima Gemini models to api.cloptima.ai with dente-crm/1.0 User-Agent and strict clop_vk_ key isolation", () => {
 		const route = resolveRfPolicyUpstreamRoute({
 			kind: "chat",
-			licenseDataResidency: "global_allowed",
+			licenseDataResidency: "standard",
 			model: "gemini-3.7-flash",
 			providerHint: "cloptima",
 			sessionId: "sess-clop-42",

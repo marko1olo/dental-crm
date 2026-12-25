@@ -9,62 +9,12 @@ export interface BaseLayoutProps {
 	readonly canonicalPath: string;
 	readonly robotsMeta?: string | undefined;
 	readonly cssHref: string;
+	readonly shellJsHref: string;
 	readonly islandsJsHref?: string | undefined;
 	readonly currentPath: string;
 	readonly jsonLd?: Record<string, unknown> | undefined;
 	readonly children: React.ReactNode;
 }
-
-const THEME_AND_MENU_SCRIPT = `
-(function () {
-  var root = document.documentElement;
-  try {
-    var saved = localStorage.getItem('dente-site-theme');
-    var theme = saved === 'dark' || saved === 'light'
-      ? saved
-      : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-    root.setAttribute('data-theme', theme);
-  } catch (readErr) {
-    root.setAttribute('data-theme', 'light');
-    if (typeof console !== 'undefined' && console.warn) {
-      console.warn('[dente-website] theme preference read fallback', readErr);
-    }
-  }
-  document.addEventListener('DOMContentLoaded', function () {
-    var themeBtn = document.querySelector('[data-theme-toggle]');
-    if (themeBtn) {
-      themeBtn.addEventListener('click', function () {
-        var cur = root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
-        var next = cur === 'dark' ? 'light' : 'dark';
-        root.setAttribute('data-theme', next);
-        try {
-          localStorage.setItem('dente-site-theme', next);
-        } catch (writeErr) {
-          if (typeof console !== 'undefined' && console.warn) {
-            console.warn('[dente-website] theme preference persist skipped', writeErr);
-          }
-        }
-      });
-    }
-    var navBtn = document.querySelector('[data-mobile-nav-toggle]');
-    var navPanel = document.querySelector('[data-mobile-nav-panel]');
-    var closeBtn = document.querySelector('[data-mobile-nav-close]');
-    function setOpen(open) {
-      if (!navPanel || !navBtn) return;
-      navPanel.classList.toggle('hidden', !open);
-      navBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    }
-    if (navBtn && navPanel) {
-      navBtn.addEventListener('click', function () {
-        setOpen(navPanel.classList.contains('hidden'));
-      });
-    }
-    if (closeBtn) {
-      closeBtn.addEventListener('click', function () { setOpen(false); });
-    }
-  });
-})();
-`.trim();
 
 export const IslandSlot: React.FC<{
 	readonly name: string;
@@ -86,6 +36,7 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 	canonicalPath,
 	robotsMeta,
 	cssHref,
+	shellJsHref,
 	islandsJsHref,
 	currentPath,
 	jsonLd,
@@ -109,10 +60,12 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 				{jsonLd && (
 					<script
 						type="application/ld+json"
-						dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+						dangerouslySetInnerHTML={{
+							__html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+						}}
 					/>
 				)}
-				<script dangerouslySetInnerHTML={{ __html: THEME_AND_MENU_SCRIPT }} />
+				<script src={shellJsHref} />
 			</head>
 			<body className="dente-site-shell antialiased flex flex-col min-h-dvh">
 				<header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[var(--paper)]/95 backdrop-blur-md">
