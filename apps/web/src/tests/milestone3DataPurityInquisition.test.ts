@@ -19,8 +19,54 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { TreatmentPipeline } from "../pages/coordinator/TreatmentPipeline";
 import { DoctorPayrollStudioModal } from "../components/payroll/DoctorPayrollStudioModal";
 import { setRuntimeDemoMode } from "../lib/demoMode";
-import { buildFastPrintCompletedActHtml } from "../components/visit/view/fastPrintModules/fastPrintConsentAndMemoBuilder";
+import {
+	executeFastPrintCompletedAct,
+	executeFastPrintTreatmentPlanEstimate,
+} from "../components/visit/view/fastPrintModules/fastPrintConsentAndMemoBuilder";
 import { extractClinicRequisites } from "../components/visit/view/fastPrintModules/fastPrintDiaryBuilder";
+
+function captureIframeWrite(run: () => void): string {
+	let captured = "";
+	const prevDescriptor = Object.getOwnPropertyDescriptor(globalThis, "document");
+	const fakeIframe = {
+		style: { position: "", right: "", bottom: "", width: "", height: "", border: "" },
+		title: "",
+		onload: null as null | (() => void),
+		contentWindow: {
+			document: {
+				open() {},
+				write(html: string) {
+					captured = html;
+				},
+				close() {},
+			},
+			focus() {},
+			print() {},
+		},
+	};
+	Object.defineProperty(globalThis, "document", {
+		configurable: true,
+		writable: true,
+		value: {
+			createElement: () => fakeIframe,
+			body: {
+				appendChild() {},
+				contains: () => false,
+				removeChild() {},
+			},
+		},
+	});
+	try {
+		run();
+	} finally {
+		if (prevDescriptor) {
+			Object.defineProperty(globalThis, "document", prevDescriptor);
+		} else {
+			Reflect.deleteProperty(globalThis, "document");
+		}
+	}
+	return captured;
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -71,18 +117,41 @@ describe("Milestone 3: Data Purity & Zero Hardcoded Fallbacks Inquisition", () =
 	});
 
 	it("5. fastPrintConsentAndMemoBuilder eliminates synthetic prices and extracts clinicSettings cleanly", () => {
-		const actHtml = buildFastPrintCompletedActHtml({
-			activePatient: { id: "pat-1", fullName: "Тест Пациент" },
-			activePlan: { id: "plan-1", items: [] },
-			dashboard: {
-				clinicSettings: {
-					profile: { clinicName: "Клиника Тест", legalName: "ООО Клиника Тест", inn: "7701234567" },
+		const actHtml = captureIframeWrite(() => {
+			executeFastPrintCompletedAct({
+				activePatient: { id: "pat-1", fullName: "Тест Пациент" },
+				activePlan: { id: "plan-1", items: [] },
+				dashboard: {
+					clinicSettings: {
+						profile: { clinicName: "Клиника Тест", legalName: "ООО Клиника Тест", inn: "7701234567" },
+					},
 				},
-			},
+			});
 		});
 		assert.ok(actHtml.includes("Услуги не выбраны"), "Must render clean empty state in completed act");
 		assert.equal(actHtml.includes("1 500"), false);
+		assert.equal(actHtml.includes("4 500"), false);
+		assert.equal(actHtml.includes("4 800"), false);
+		assert.equal(actHtml.includes("5 500"), false);
 		assert.equal(actHtml.includes("12 500"), false);
+
+		const estimateHtml = captureIframeWrite(() => {
+			executeFastPrintTreatmentPlanEstimate({
+				activePatient: { id: "pat-1", fullName: "Тест Пациент" },
+				activePlan: { id: "plan-1", items: [] },
+				dashboard: {
+					clinicSettings: {
+						profile: { clinicName: "Клиника Тест", legalName: "ООО Клиника Тест", inn: "7701234567" },
+					},
+				},
+			});
+		});
+		assert.ok(
+			estimateHtml.includes("Позиции плана лечения не указаны"),
+			"Must render clean empty state in treatment plan estimate",
+		);
+		assert.equal(estimateHtml.includes("1 500"), false);
+		assert.equal(estimateHtml.includes("12 500"), false);
 
 		const req = extractClinicRequisites({
 			clinicSettings: {

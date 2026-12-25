@@ -13,6 +13,7 @@ import {
 	getClinicTodayYmd,
 	isValidIanaTimeZone,
 } from "../../time/clinicTime.js";
+import { isPermanentFdiTooth } from "../../schemas/implantologyAndPrescriptionSchemas.js";
 import type {
 	FastImplantPassportData,
 	MischBoneDensity,
@@ -278,12 +279,19 @@ export function normalizeCapTypeToKind(capType?: string | null): ImplantCapKind 
 	return "fdm";
 }
 
+function resolveValidImplantToothFdi(toothFdi: number | null | undefined): number | null {
+	return typeof toothFdi === "number" && Number.isInteger(toothFdi) && isPermanentFdiTooth(toothFdi)
+		? toothFdi
+		: null;
+}
+
 /**
  * Создание канонической записи гарантийного паспорта имплантата.
  * Без хардкода тестовых персонажей (Мандат 8z).
  */
 export function generateWarrantyPassportRecord(
-	data: Partial<FastImplantPassportData> & {
+	data: Omit<Partial<FastImplantPassportData>, "toothFdi"> & {
+		toothFdi?: number | null | undefined;
 		implantBrand?: string;
 		implantModel?: string;
 		insertionTorqueNcm?: number;
@@ -302,9 +310,10 @@ export function generateWarrantyPassportRecord(
 		candidateTz && isValidIanaTimeZone(candidateTz)
 			? candidateTz
 			: DEFAULT_CLINIC_TIMEZONE;
+	const resolvedToothFdi = resolveValidImplantToothFdi(data.toothFdi);
 
 	return {
-		toothFdi: data.toothFdi ?? 46,
+		toothFdi: resolvedToothFdi,
 		brand: spec.name.split(" ")[0] || brandStr,
 		model: modelStr,
 		diameterMm: data.diameterMm ?? spec.defaultDiameterMm,
@@ -317,9 +326,9 @@ export function generateWarrantyPassportRecord(
 		serialNumber: data.serialNumber?.trim() || undefined,
 		catalogArticle: data.catalogArticle || `${spec.id.toUpperCase()}-${data.diameterMm ?? spec.defaultDiameterMm}-${data.lengthMm ?? spec.defaultLengthMm}`,
 		dateIso: data.dateIso || data.installationDateIso || getClinicTodayYmd(resolvedTz),
-		patientName: data.patientName?.trim() || "Пациент не выбран",
+		patientName: data.patientName?.trim() || "",
 		patientId: data.patientId,
-		doctorName: data.doctorName?.trim() || "Врач-хирург",
+		doctorName: data.doctorName?.trim() || "",
 		doctorId: data.doctorId,
 		notes: data.notes || undefined,
 		passportId: data.passportId,
@@ -337,9 +346,14 @@ export function buildImplantProtocolText(data: FastImplantPassportData): string 
 	const capLabel = CAP_TYPE_LABELS[capType] || "Формирователь десны (ФДМ)";
 	const boneLabel = MISCH_BONE_LABELS[data.boneDensity] || data.boneDensity;
 	const isqText = data.isqDay0 ? `. RFA стабильность ISQ: ${data.isqDay0}` : "";
+	const validToothFdi = resolveValidImplantToothFdi(data.toothFdi);
+	const toothLocation =
+		validToothFdi !== null
+			? `в области зуба FDI #${validToothFdi}`
+			: "(область не указана)";
 
 	return (
-		`Операция дентальной имплантации в области зуба FDI #${data.toothFdi}. ` +
+		`Операция дентальной имплантации ${toothLocation}. ` +
 		`Под местной анестезией отслоен слизисто-надкостничный лоскут. Скелетирована кость (${boneLabel}). ` +
 		`Сформировано костное ложе ступенчатыми фрезами с обильным физиологическим охлаждением. ` +
 		`Установлен имплантат ${data.brand} ${data.model} Ø${data.diameterMm} × ${data.lengthMm} мм (партия: ${data.lotNumber || "б/н"}). ` +

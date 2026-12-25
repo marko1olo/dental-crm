@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
+import { generateWarrantyPassportRecord } from "@dental/shared";
 import { createDefaultPassportRecord } from "../implantQuickPresets";
 import { ImplantPassportCard } from "../ImplantPassportCard";
 
@@ -116,5 +117,20 @@ describe("Implant Passport Card Component (Mandates 8e, 8x)", () => {
 			assert.ok(match[0].includes(`aria-label="${label}"`), `Missing aria-label on ${testId}`);
 			assert.ok(match[0].includes("dente-ui-btn--icon-only"), `Expected icon-only class on ${testId}`);
 		}
+	});
+
+	it("39. renders honest empty state without phantom #46 or actors when toothFdi is null", () => {
+		const record = generateWarrantyPassportRecord({ toothFdi: 0 });
+		assert.equal(record.toothFdi, null);
+		assert.equal(record.patientName, "");
+		assert.equal(record.doctorName, "");
+		const html = renderToString(<ImplantPassportCard data={record} />);
+		assert.ok(html.includes("Зуб FDI #____"));
+		assert.ok(html.includes("Схема зубного ряда (зуб не выбран)"));
+		assert.equal(html.includes("FDI #46"), false);
+		assert.equal(html.includes("#null"), false);
+		assert.equal(/#\s*0\b/.test(html), false, "Must not render tooth #0");
+		assert.equal(html.includes("Пациент не выбран"), false);
+		assert.equal(html.includes("Врач-хирург"), false);
 	});
 });

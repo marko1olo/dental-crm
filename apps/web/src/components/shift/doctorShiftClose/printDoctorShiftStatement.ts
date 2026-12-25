@@ -1,3 +1,4 @@
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { StaffActionAuditService } from "../../../services/audit/staffActionAuditService";
 import type { DoctorShiftStats } from "../controlBarModules/shiftControlBarTypes";
 import type { DoctorShiftCompensationModel } from "./doctorShiftCloseTypes";
@@ -33,14 +34,88 @@ export function printDoctorShiftStatement(params: PrintDoctorShiftStatementParam
 		title: `Сводка смены врача — ${params.doctorFullName}`,
 	});
 
-	const printWin = window.open("", "_blank", "width=800,height=900");
+	let printWin: Window | null = null;
+	try {
+		printWin = window.open("", "_blank", "width=800,height=900");
+	} catch (err) {
+		clientLogger.warn("[printDoctorShiftStatement] window.open failed", err, {
+			module: "printDoctorShiftStatement",
+		});
+		return;
+	}
+
 	if (!printWin) {
-		window.print();
+		clientLogger.warn(
+			"[printDoctorShiftStatement] Print popup was blocked; falling back to current window print",
+			undefined,
+			{ module: "printDoctorShiftStatement" },
+		);
+		try {
+			window.print();
+		} catch (err) {
+			clientLogger.warn("[printDoctorShiftStatement] Fallback window.print failed", err, {
+				module: "printDoctorShiftStatement",
+			});
+		}
+		return;
+	}
+
+	if (printWin.closed) {
+		clientLogger.warn("[printDoctorShiftStatement] Print window closed before write", undefined, {
+			module: "printDoctorShiftStatement",
+		});
 		return;
 	}
 
 	const html = renderDoctorShiftStatementHtml(params);
-	printWin.document.open();
-	printWin.document.write(html);
-	printWin.document.close();
+	let hasTriggeredPrint = false;
+	const triggerPrint = () => {
+		if (hasTriggeredPrint) return;
+		hasTriggeredPrint = true;
+		if (typeof printWin.removeEventListener === "function") {
+			printWin.removeEventListener("load", triggerPrint);
+		}
+		try {
+			if (printWin.closed) {
+				clientLogger.warn("[printDoctorShiftStatement] Print window closed before print", undefined, {
+					module: "printDoctorShiftStatement",
+				});
+				return;
+			}
+			printWin.focus();
+			printWin.print();
+		} catch (err) {
+			clientLogger.warn("[printDoctorShiftStatement] Failed to invoke print dialog", err, {
+				module: "printDoctorShiftStatement",
+			});
+		}
+	};
+
+	try {
+		printWin.document.open();
+		if (typeof printWin.addEventListener === "function") {
+			printWin.addEventListener("load", triggerPrint, { once: true });
+		}
+		printWin.document.write(html);
+		printWin.document.close();
+		try {
+			printWin.opener = null;
+		} catch (err) {
+			clientLogger.warn("[printDoctorShiftStatement] Failed to clear print window opener", err, {
+				module: "printDoctorShiftStatement",
+			});
+		}
+	} catch (err) {
+		clientLogger.warn("[printDoctorShiftStatement] Failed to write statement HTML", err, {
+			module: "printDoctorShiftStatement",
+		});
+		return;
+	}
+
+	if (
+		typeof printWin.addEventListener !== "function" ||
+		printWin.document.readyState === "complete"
+	) {
+		triggerPrint();
+	}
 }

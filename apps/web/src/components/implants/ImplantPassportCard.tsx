@@ -30,7 +30,7 @@ export function getToothCoords(index: number, isUpper: boolean): { x: number; y:
 	return { x, y };
 }
 
-export function getToothAnatomicalDescription(toothFdi: number): string {
+export function getToothAnatomicalDescription(toothFdi: number | null | undefined): string {
 	if (!toothFdi || toothFdi < 11 || toothFdi > 48) return "Область дентальной имплантации";
 	const quadrant = Math.floor(toothFdi / 10);
 	const num = toothFdi % 10;
@@ -47,14 +47,14 @@ export function getToothAnatomicalDescription(toothFdi: number): string {
 }
 
 export const AnatomicalJawArchSchema: React.FC<{
-	readonly selectedFdi: number;
+	readonly selectedFdi: number | null | undefined;
 	readonly brand?: string;
 	readonly diameterMm?: number;
 	readonly lengthMm?: number;
 }> = ({ selectedFdi, brand = "Имплантат", diameterMm, lengthMm }) => {
 	const renderTooth = (tooth: number, idx: number, isUpper: boolean) => {
 		const { x, y } = getToothCoords(idx, isUpper);
-		const isTarget = tooth === selectedFdi;
+		const isTarget = selectedFdi !== null && selectedFdi !== undefined && tooth === selectedFdi;
 		return (
 			<g key={tooth} className="tooth-node">
 				{isTarget ? (
@@ -91,7 +91,7 @@ export const AnatomicalJawArchSchema: React.FC<{
 				</div>
 			</div>
 			<div className="w-full overflow-x-auto py-1">
-				<svg viewBox="0 0 490 114" className="w-full h-auto max-h-[140px] text-[var(--ink)] select-none" role="img" aria-label={`Схема зубного ряда #${selectedFdi}`}>
+				<svg viewBox="0 0 490 114" className="w-full h-auto max-h-[140px] text-[var(--ink)] select-none" role="img" aria-label={selectedFdi ? `Схема зубного ряда #${selectedFdi}` : "Схема зубного ряда (зуб не выбран)"}>
 					<path d="M 24 22 Q 242 46 460 22" fill="none" stroke="var(--line)" strokeDasharray="3 3" opacity="0.5" />
 					<path d="M 24 88 Q 242 64 460 88" fill="none" stroke="var(--line)" strokeDasharray="3 3" opacity="0.5" />
 					<line x1="242" y1="14" x2="242" y2="98" stroke="var(--line-strong)" strokeDasharray="2 2" opacity="0.4" />

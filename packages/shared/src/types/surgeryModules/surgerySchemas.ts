@@ -145,7 +145,7 @@ export type ImplantCapKind = "fdm" | "plug";
 
 export interface FastImplantPassportData {
 	readonly passportId?: string | undefined;
-	readonly toothFdi: number;
+	readonly toothFdi: number | null;
 	readonly brand: string;
 	readonly model: string;
 	readonly catalogArticle?: string | undefined;
