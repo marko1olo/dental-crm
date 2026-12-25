@@ -14,6 +14,7 @@ import crypto from "node:crypto";
 import { generateUuidV7, isUuidV7 } from "@dental/shared";
 import { normalizeHamiltonVatRate } from "@dental/shared/finance";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
+import { timingSafeSecretEqual } from "../../utils/timingSafeSecretEqual.js";
 import {
 	AcquiringConfigError,
 	AcquiringGatewayError,
@@ -208,6 +209,7 @@ function verifyOptionalYookassaHmac(
 	headers: Readonly<Record<string, string | string[] | undefined>>,
 	secret: string,
 ): boolean {
+	if (!secret || !secret.trim()) return false;
 	const signature =
 		readHeaderCaseInsensitive(headers, "x-yookassa-signature") ??
 		readHeaderCaseInsensitive(headers, "x-webhook-signature");
@@ -218,12 +220,7 @@ function verifyOptionalYookassaHmac(
 		.createHmac("sha256", secret)
 		.update(rawBody)
 		.digest("hex");
-	const expectedBuf = Buffer.from(expectedHex, "hex");
-	const actualBuf = Buffer.from(cleaned, "hex");
-	return (
-		expectedBuf.length === actualBuf.length &&
-		crypto.timingSafeEqual(expectedBuf, actualBuf)
-	);
+	return timingSafeSecretEqual(cleaned, expectedHex.toLowerCase());
 }
 
 export class YookassaV3Adapter implements AcquiringProviderAdapter {
@@ -498,7 +495,7 @@ export class YookassaV3Adapter implements AcquiringProviderAdapter {
 			);
 		}
 
-		if (this.config.webhookHmacSecret) {
+		if (this.config.webhookHmacSecret !== undefined) {
 			const hmacOk = verifyOptionalYookassaHmac(
 				input.rawBodyBuffer,
 				input.headers,

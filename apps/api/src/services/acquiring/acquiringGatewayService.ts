@@ -1624,13 +1624,31 @@ export async function processAcquiringWebhookService(
 
 		const isSbp = Boolean(lockedSaga?.paymentChannel.endsWith("_sbp"));
 		const paymentMethod = isSbp ? "online" : "card";
+		const lockedTxStatusLower = lockedTx.status.toLowerCase();
+		const isTerminalDeclined =
+			lockedTxStatusLower === "failed" ||
+			lockedTxStatusLower === "canceled" ||
+			lockedTxStatusLower === "cancelled" ||
+			lockedSaga?.state === "TERMINAL_DECLINED";
 
 		if (
 			verifiedEvent.eventType === "refunded" ||
 			verifiedEvent.eventType === "partial_refunded"
 		) {
+			if (isTerminalDeclined) {
+				return {
+					statusCode: 200,
+					body: {
+						success: true,
+						processed: false,
+						reason: "already_canceled",
+						status: lockedTx.status,
+					},
+				};
+			}
+
 			if (
-				lockedTx.status.toLowerCase() === "refunded" &&
+				lockedTxStatusLower === "refunded" ||
 				lockedPayment?.status === "refunded"
 			) {
 				return {
@@ -1645,7 +1663,13 @@ export async function processAcquiringWebhookService(
 			}
 
 			const refundKop =
-				verifiedEvent.refundedKopecks ?? verifiedEvent.amountKopecks;
+				verifiedEvent.refundedKopecks !== undefined
+					? verifiedEvent.refundedKopecks
+					: verifiedEvent.amountKopecks > 0n
+						? verifiedEvent.amountKopecks
+						: verifiedEvent.eventType === "refunded"
+							? expectedKop
+							: 0n;
 			if (refundKop <= 0n || refundKop > expectedKop) {
 				logger.warn(
 					{
@@ -1665,7 +1689,75 @@ export async function processAcquiringWebhookService(
 					},
 				};
 			}
-			const isFull = refundKop >= expectedKop;
+
+			const refundMutationId = `acquiring:${compositeOrderId}:webhook_refund:${refundKop.toString()}`;
+			const [existingWebhookRefund] = await tx
+				.select({ id: payments.id })
+				.from(payments)
+				.where(
+					and(
+						eq(payments.organizationId, organizationId),
+						eq(payments.clientMutationId, refundMutationId),
+					),
+				)
+				.limit(1);
+			if (existingWebhookRefund) {
+				return {
+					statusCode: 200,
+					body: {
+						success: true,
+						processed: false,
+						reason: "already_refunded",
+						status: lockedTx.status,
+					},
+				};
+			}
+
+			const priorRefundRows = await tx
+				.select({ amountKopecks: payments.amountKopecks })
+				.from(payments)
+				.where(
+					and(
+						eq(payments.organizationId, organizationId),
+						eq(payments.status, "refunded"),
+						lockedPayment
+							? or(
+									eq(payments.parentPaymentId, lockedPayment.id),
+									sql`${payments.note} like ${`%[ref:${lockedPayment.id}]%`}`,
+									sql`${payments.clientMutationId} like ${`acquiring:${compositeOrderId}:%refund%`}`,
+								)
+							: sql`${payments.clientMutationId} like ${`acquiring:${compositeOrderId}:%refund%`}`,
+					),
+				);
+			let alreadyRefundedKop = 0n;
+			for (const row of priorRefundRows) {
+				const val = BigInt(row.amountKopecks ?? 0);
+				if (val < 0n) {
+					alreadyRefundedKop += -val;
+				}
+			}
+			if (alreadyRefundedKop + refundKop > expectedKop) {
+				logger.warn(
+					{
+						provider: input.provider,
+						organizationId,
+						orderId: compositeOrderId,
+						expectedKopecks: expectedKop.toString(),
+						alreadyRefundedKopecks: alreadyRefundedKop.toString(),
+						refundKopecks: refundKop.toString(),
+					},
+					"Rejected acquiring refund webhook: cumulative refunds exceed order amount",
+				);
+				return {
+					statusCode: 400,
+					body: {
+						error: "AmountMismatch",
+						message: "Суммарная сумма возвратов по заказу превышает сумму платежа.",
+					},
+				};
+			}
+
+			const isFull = alreadyRefundedKop + refundKop >= expectedKop;
 
 			if (isFull) {
 				await tx
@@ -1694,7 +1786,6 @@ export async function processAcquiringWebhookService(
 				}
 			}
 
-			const refundMutationId = `acquiring:${compositeOrderId}:webhook_refund:${refundKop.toString()}`;
 			const [insertedRefund] = await tx
 				.insert(payments)
 				.values({
@@ -1702,6 +1793,7 @@ export async function processAcquiringWebhookService(
 					patientId: lockedTx.patientId,
 					visitId: lockedTx.visitId ?? null,
 					documentId: lockedTx.invoiceId ?? lockedTx.documentId ?? null,
+					parentPaymentId: lockedPayment?.id ?? null,
 					invoiceId:
 						lockedTx.invoiceId && isValidUuid(lockedTx.invoiceId)
 							? lockedTx.invoiceId
@@ -1722,6 +1814,18 @@ export async function processAcquiringWebhookService(
 					target: [payments.organizationId, payments.clientMutationId],
 				})
 				.returning();
+
+			if (!insertedRefund) {
+				return {
+					statusCode: 200,
+					body: {
+						success: true,
+						processed: false,
+						reason: "already_refunded",
+						status: isFull ? "refunded" : "partial_refunded",
+					},
+				};
+			}
 
 			if (insertedRefund) {
 				await applyCashlessAcquiringBoxOnlyInTx(tx, {
@@ -1797,7 +1901,7 @@ export async function processAcquiringWebhookService(
 
 		if (verifiedEvent.eventType === "succeeded") {
 			if (
-				lockedTx.status.toLowerCase() === "refunded" ||
+				lockedTxStatusLower === "refunded" ||
 				lockedPayment?.status === "refunded"
 			) {
 				return {
@@ -1811,8 +1915,20 @@ export async function processAcquiringWebhookService(
 				};
 			}
 
+			if (isTerminalDeclined) {
+				return {
+					statusCode: 200,
+					body: {
+						success: true,
+						processed: false,
+						reason: "already_canceled",
+						status: lockedTx.status,
+					},
+				};
+			}
+
 			if (
-				lockedTx.status.toLowerCase() === "success" ||
+				lockedTxStatusLower === "success" ||
 				lockedPayment?.status === "paid"
 			) {
 				return {
@@ -1955,41 +2071,77 @@ export async function processAcquiringWebhookService(
 			};
 		}
 
-		// Canceled / rejected / waiting_for_capture
+		// Canceled / rejected / waiting_for_capture — strictly monotonic state transitions
 		if (
-			lockedTx.status.toLowerCase() !== "success" &&
-			lockedTx.status.toLowerCase() !== "refunded"
+			lockedTxStatusLower === "refunded" ||
+			lockedPayment?.status === "refunded"
 		) {
-			const nextTxStatus =
-				verifiedEvent.eventType === "waiting_for_capture"
-					? "approved"
-					: "failed";
+			return {
+				statusCode: 200,
+				body: {
+					success: true,
+					processed: false,
+					reason: "already_refunded",
+					status: "refunded",
+				},
+			};
+		}
+		if (
+			lockedTxStatusLower === "success" ||
+			lockedPayment?.status === "paid"
+		) {
+			return {
+				statusCode: 200,
+				body: {
+					success: true,
+					processed: false,
+					reason: "already_processed",
+					status: "success",
+					paymentId: lockedPayment?.id,
+				},
+			};
+		}
+		if (isTerminalDeclined) {
+			return {
+				statusCode: 200,
+				body: {
+					success: true,
+					processed: false,
+					reason: "already_canceled",
+					status: lockedTx.status,
+				},
+			};
+		}
+
+		const nextTxStatus =
+			verifiedEvent.eventType === "waiting_for_capture"
+				? "approved"
+				: "failed";
+		await tx
+			.update(sberbankTransactions)
+			.set({ status: nextTxStatus, updatedAt: new Date() })
+			.where(
+				and(
+					eq(sberbankTransactions.id, lockedTx.id),
+					eq(sberbankTransactions.organizationId, organizationId),
+				),
+			);
+		if (lockedSaga) {
 			await tx
-				.update(sberbankTransactions)
-				.set({ status: nextTxStatus, updatedAt: new Date() })
+				.update(paymentExecutionSagas)
+				.set({
+					state:
+						verifiedEvent.eventType === "waiting_for_capture"
+							? "TERMINAL_APPROVED"
+							: "TERMINAL_DECLINED",
+					updatedAt: new Date(),
+				})
 				.where(
 					and(
-						eq(sberbankTransactions.id, lockedTx.id),
-						eq(sberbankTransactions.organizationId, organizationId),
+						eq(paymentExecutionSagas.id, lockedSaga.id),
+						eq(paymentExecutionSagas.organizationId, organizationId),
 					),
 				);
-			if (lockedSaga) {
-				await tx
-					.update(paymentExecutionSagas)
-					.set({
-						state:
-							verifiedEvent.eventType === "waiting_for_capture"
-								? "TERMINAL_APPROVED"
-								: "TERMINAL_DECLINED",
-						updatedAt: new Date(),
-					})
-					.where(
-						and(
-							eq(paymentExecutionSagas.id, lockedSaga.id),
-							eq(paymentExecutionSagas.organizationId, organizationId),
-						),
-					);
-			}
 		}
 
 		return {

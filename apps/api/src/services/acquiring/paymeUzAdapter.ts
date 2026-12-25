@@ -9,9 +9,9 @@
  *   `PerformTransaction`, `CancelTransaction`, `CheckTransaction`) with Basic Auth `timingSafeEqual`
  */
 
-import crypto from "node:crypto";
 import { validateUzIkpu } from "@dental/shared";
 import { normalizeHamiltonVatRate } from "@dental/shared/finance";
+import { timingSafeSecretEqual } from "../../utils/timingSafeSecretEqual.js";
 import {
 	AcquiringConfigError,
 	AcquiringGatewayError,
@@ -186,12 +186,7 @@ export function verifyPaymeBasicAuth(
 	const pass = decoded.slice(colonIdx + 1);
 	if (login !== "Paycom") return false;
 
-	const expectedBuf = Buffer.from(secretKey.trim(), "utf8");
-	const actualBuf = Buffer.from(pass, "utf8");
-	return (
-		expectedBuf.length === actualBuf.length &&
-		crypto.timingSafeEqual(expectedBuf, actualBuf)
-	);
+	return timingSafeSecretEqual(pass, secretKey.trim());
 }
 
 function mapPaymeStateToNormalized(
@@ -484,7 +479,7 @@ export class PaymeUzAdapter implements AcquiringProviderAdapter {
 			providerPaymentId,
 			...(orderId ? { orderNumber: orderId } : {}),
 			eventType,
-			amountKopecks: amountTiyin > 0n ? amountTiyin : 1n,
+			amountKopecks: amountTiyin > 0n ? amountTiyin : 0n,
 			...(eventType === "refunded" && amountTiyin > 0n
 				? { refundedKopecks: amountTiyin }
 				: {}),

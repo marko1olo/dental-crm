@@ -1,7 +1,16 @@
-import { and, asc, desc, eq, gt, isNotNull, lte, sql } from "drizzle-orm";
-import { getLoyaltyTierDefinition, type LoyaltyTierId, kopecksToNumericString, parseKopecks, sumKopecks } from "@dental/shared";
+import { and, asc, eq, gt, isNotNull, lte, sql } from "drizzle-orm";
+import {
+	getLoyaltyTierDefinition,
+	isExpiredInClinicTimeZone,
+	type LoyaltyTierId,
+	kopecksToNumericString,
+	parseKopecks,
+	resolveValidIanaTimeZone,
+	sumKopecks,
+} from "@dental/shared";
 import { withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import { bonusTransactions, patientBonusBalances, patients } from "../../db/schema.js";
+import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 
 type DatabaseTransaction = TenantDb;
 
@@ -31,6 +40,10 @@ export async function executeBonusAccrual(params: AccruePointsParams, txClient?:
 		relatedInvoiceId,
 		clientMutationId,
 	} = params;
+
+	if (!Number.isFinite(amountPoints) || amountPoints <= 0) {
+		throw new RangeError("Сумма начисления бонусов должна быть строго больше нуля.");
+	}
 
 	let expiresAt: Date;
 	if (customExpiresAt) {
@@ -214,7 +227,7 @@ export async function deductUnspentPointsFifo(
 	const { orgId, patientId, pointsToDeduct } = params;
 	if (pointsToDeduct <= 0) return { deductedPoints: 0 };
 
-	const activeAccruals = await tx
+	const lockedAccruals = await tx
 		.select()
 		.from(bonusTransactions)
 		.where(
@@ -225,8 +238,17 @@ export async function deductUnspentPointsFifo(
 				gt(sql`cast(${bonusTransactions.amountPoints} as numeric)`, 0),
 			),
 		)
-		.orderBy(asc(bonusTransactions.expiresAt), asc(bonusTransactions.createdAt))
+		.orderBy(asc(bonusTransactions.id))
 		.for("update");
+
+	// Детерминированная блокировка по id ASC (0 deadlock 40P01), затем FIFO по expiresAt ASC, createdAt ASC
+	const activeAccruals = [...lockedAccruals].sort((a, b) => {
+		const expA = a.expiresAt?.getTime() ?? Number.POSITIVE_INFINITY;
+		const expB = b.expiresAt?.getTime() ?? Number.POSITIVE_INFINITY;
+		if (expA !== expB) return expA - expB;
+		const crDiff = (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0);
+		return crDiff !== 0 ? crDiff : a.id.localeCompare(b.id);
+	});
 
 	let remainingToDeductKop = parseKopecks(pointsToDeduct);
 
@@ -270,7 +292,7 @@ export async function restoreUnspentPointsOnRelease(
 	const { orgId, patientId, pointsToRestore } = params;
 	if (pointsToRestore <= 0) return;
 
-	const accrualBatches = await tx
+	const lockedBatches = await tx
 		.select()
 		.from(bonusTransactions)
 		.where(
@@ -280,8 +302,17 @@ export async function restoreUnspentPointsOnRelease(
 				gt(sql`cast(${bonusTransactions.amountPoints} as numeric)`, 0),
 			),
 		)
-		.orderBy(desc(bonusTransactions.expiresAt), desc(bonusTransactions.createdAt))
+		.orderBy(asc(bonusTransactions.id))
 		.for("update");
+
+	// Детерминированная блокировка по id ASC (0 deadlock 40P01), затем LIFO-восстановление по expiresAt DESC
+	const accrualBatches = [...lockedBatches].sort((a, b) => {
+		const expA = a.expiresAt?.getTime() ?? Number.POSITIVE_INFINITY;
+		const expB = b.expiresAt?.getTime() ?? Number.POSITIVE_INFINITY;
+		if (expA !== expB) return expB - expA;
+		const crDiff = (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0);
+		return crDiff !== 0 ? crDiff : b.id.localeCompare(a.id);
+	});
 
 	let remainingKop = parseKopecks(pointsToRestore);
 	for (const batch of accrualBatches) {
@@ -313,7 +344,9 @@ export async function processPatientExpiredBonuses(
 	readonly expiredPoints: number;
 	readonly expiredTransactionsCount: number;
 }> {
-	const expiredAccruals = await tx
+	const clinicTz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
+	const tzWindowCutoff = new Date(asOfDate.getTime() + 86_400_000);
+	const candidateAccruals = await tx
 		.select()
 		.from(bonusTransactions)
 		.where(
@@ -321,12 +354,16 @@ export async function processPatientExpiredBonuses(
 				eq(bonusTransactions.organizationId, orgId),
 				eq(bonusTransactions.patientId, patientId),
 				isNotNull(bonusTransactions.expiresAt),
-				lte(bonusTransactions.expiresAt, asOfDate),
+				lte(bonusTransactions.expiresAt, tzWindowCutoff),
 				gt(sql`cast(${bonusTransactions.unspentPoints} as numeric)`, 0),
 			),
 		)
 		.orderBy(asc(bonusTransactions.id))
 		.for("update");
+
+	const expiredAccruals = candidateAccruals.filter(
+		(row) => row.expiresAt && isExpiredInClinicTimeZone(row.expiresAt, clinicTz, asOfDate),
+	);
 
 	if (expiredAccruals.length === 0) {
 		return { expiredPoints: 0, expiredTransactionsCount: 0 };
@@ -410,7 +447,8 @@ export async function processExpiredBonuses(
 	readonly expiredTransactionsCount: number;
 }> {
 	const run = async (tx: DatabaseTransaction) => {
-		// Find all distinct patientIds with expired unspent bonuses
+		// Find all distinct patientIds with potentially expired unspent bonuses (clinicTimezone-safe +24h window)
+		const tzWindowCutoff = new Date(asOfDate.getTime() + 86_400_000);
 		const expiredCandidates = await tx
 			.selectDistinct({ patientId: bonusTransactions.patientId })
 			.from(bonusTransactions)
@@ -418,7 +456,7 @@ export async function processExpiredBonuses(
 				and(
 					eq(bonusTransactions.organizationId, orgId),
 					isNotNull(bonusTransactions.expiresAt),
-					lte(bonusTransactions.expiresAt, asOfDate),
+					lte(bonusTransactions.expiresAt, tzWindowCutoff),
 					gt(sql`cast(${bonusTransactions.unspentPoints} as numeric)`, 0),
 				),
 			);
@@ -481,7 +519,7 @@ export async function getPatientBonusBalance(params: {
 			.where(and(eq(patientBonusBalances.organizationId, orgId), eq(patientBonusBalances.patientId, patientId)))
 			.limit(1);
 
-		// 3. Find nearest expiring accrual
+		// 3. Find nearest expiring active accrual (already purged overdue rows in clinicTimezone above)
 		const [nearestExpiring] = await tx
 			.select({
 				expiresAt: bonusTransactions.expiresAt,
@@ -493,7 +531,6 @@ export async function getPatientBonusBalance(params: {
 					eq(bonusTransactions.organizationId, orgId),
 					eq(bonusTransactions.patientId, patientId),
 					isNotNull(bonusTransactions.expiresAt),
-					gt(bonusTransactions.expiresAt, asOfDate),
 					gt(sql`cast(${bonusTransactions.unspentPoints} as numeric)`, 0),
 				),
 			)

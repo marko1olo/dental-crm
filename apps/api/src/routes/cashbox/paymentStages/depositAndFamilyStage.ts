@@ -342,7 +342,7 @@ export async function processDepositAndFamilyStage(
 			const newFamilyBalKop = familyBalanceKop - requiredDepositKopecks;
 			const newFamilyBalStr = kopecksToNumericString(Number(newFamilyBalKop));
 
-			await tx
+			const [updatedFamily] = await tx
 				.update(familyGroups)
 				.set({
 					balance: newFamilyBalStr,
@@ -354,7 +354,19 @@ export async function processDepositAndFamilyStage(
 						eq(familyGroups.id, lockedFamilyGroup.id),
 						eq(familyGroups.organizationId, orgId),
 					),
-				);
+				)
+				.returning({ id: familyGroups.id, balanceKopecks: familyGroups.balanceKopecks });
+
+			if (!updatedFamily || updatedFamily.balanceKopecks < 0n) {
+				return {
+					failure: {
+						kind: "insufficient_deposit",
+						availableRub: kopecksToNumericString(Number(guardAvailableKop)),
+						requiredRub: kopecksToNumericString(Number(requiredDepositKopecks)),
+						isFamilyWallet: true,
+					},
+				};
+			}
 
 			onTenantTxCommit(() => {
 				wsBroker.broadcastToOrganization(orgId, {

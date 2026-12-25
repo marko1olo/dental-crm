@@ -11,6 +11,7 @@
 import crypto from "node:crypto";
 import { validateUzIkpu } from "@dental/shared";
 import { normalizeHamiltonVatRate } from "@dental/shared/finance";
+import { timingSafeSecretEqual } from "../../utils/timingSafeSecretEqual.js";
 import {
 	AcquiringConfigError,
 	AcquiringGatewayError,
@@ -352,6 +353,13 @@ export class ClickUzAdapter implements AcquiringProviderAdapter {
 	async verifyAndParseWebhook(
 		input: AcquiringWebhookVerifyInput,
 	): Promise<AcquiringWebhookVerifiedEvent> {
+		if (!this.config.secretKey || !this.config.secretKey.trim()) {
+			throw new AcquiringWebhookVerificationError(
+				"click",
+				"Секретный ключ Click не настроен.",
+				401,
+			);
+		}
 		const body = input.parsedBody;
 		const clickTransId = readScalarStr(body, "click_trans_id") ?? "";
 		const serviceId = readScalarStr(body, "service_id") ?? "";
@@ -396,12 +404,7 @@ export class ClickUzAdapter implements AcquiringProviderAdapter {
 			action: actionRaw,
 			signTime,
 		});
-		const expectedBuf = Buffer.from(expectedHex, "hex");
-		const actualBuf = Buffer.from(providedSign, "hex");
-		if (
-			expectedBuf.length !== actualBuf.length ||
-			!crypto.timingSafeEqual(expectedBuf, actualBuf)
-		) {
+		if (!timingSafeSecretEqual(providedSign, expectedHex.toLowerCase())) {
 			throw new AcquiringWebhookVerificationError(
 				"click",
 				"Неверная подпись sign_string уведомления Click.",
@@ -409,7 +412,17 @@ export class ClickUzAdapter implements AcquiringProviderAdapter {
 			);
 		}
 
-		const amountTiyin = parseDecimalStringToKopecksBigInt(amountStr);
+		let amountTiyin = 0n;
+		try {
+			amountTiyin = parseDecimalStringToKopecksBigInt(amountStr);
+		} catch {
+			throw new AcquiringWebhookVerificationError(
+				"click",
+				"Некорректный формат суммы платежа в уведомлении Click.",
+				401,
+				"ACQUIRING_AMOUNT_MISMATCH",
+			);
+		}
 		if (amountTiyin <= 0n) {
 			throw new AcquiringWebhookVerificationError(
 				"click",
@@ -420,8 +433,17 @@ export class ClickUzAdapter implements AcquiringProviderAdapter {
 		}
 
 		const errorCode = readScalarStr(body, "error") ?? "0";
+		if (!/^-?\d+$/.test(errorCode)) {
+			throw new AcquiringWebhookVerificationError(
+				"click",
+				"Некорректный код error в уведомлении Click.",
+				401,
+				"ACQUIRING_INVALID_RESPONSE",
+			);
+		}
+		const parsedError = Number.parseInt(errorCode, 10);
 		let eventType: AcquiringWebhookEventType;
-		if (Number.parseInt(errorCode, 10) < 0) {
+		if (parsedError !== 0) {
 			eventType = "canceled";
 		} else if (actionRaw === "0") {
 			eventType = "waiting_for_capture";

@@ -76,6 +76,13 @@ async function buildRedeemReplayResponse(
 }
 
 export async function executeBonusRedeem(p: ExecuteRedeemParams) {
+	if (!Number.isFinite(p.pointsToRedeem) || p.pointsToRedeem <= 0) {
+		return {
+			invalidInvoice: true as const,
+			message: "Количество списываемых бонусов должно быть строго больше нуля",
+			code: 400,
+		};
+	}
 	const runInTx = async (tx: TenantDb) => {
 		if (p.clientMutationId) {
 			await tx.execute(

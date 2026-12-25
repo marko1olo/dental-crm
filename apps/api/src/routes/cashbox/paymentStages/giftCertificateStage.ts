@@ -5,9 +5,16 @@
  * Governed by Mandate 8e, 8bm, 8bo (Luhn-16, Integer Math & Float Defect Elimination).
  */
 
-import { and, asc, eq, or, sql } from "drizzle-orm";
-import { kopecksToNumericString, parseKopecks } from "@dental/shared";
+import { and, asc, eq, gte, or, sql } from "drizzle-orm";
+import {
+	isExpiredInClinicTimeZone,
+	kopecksToNumericString,
+	parseKopecks,
+	resolveExpirationCalendarYmdInClinicTz,
+	resolveValidIanaTimeZone,
+} from "@dental/shared";
 import { giftCertificates } from "../../../db/schema.js";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import type { PaymentProcessingContext, StageStepResult, TenantTransaction } from "./types.js";
 
 export async function validateAndLockGiftCertificate(
@@ -68,14 +75,17 @@ export async function validateAndLockGiftCertificate(
 	}
 
 	const now = new Date();
-	if (cert.expiresAt && new Date(cert.expiresAt) < now) {
-		return {
-			failure: {
-				kind: "certificate_expired",
-				certificateNumber,
-				expiresAt: cert.expiresAt.toISOString(),
-			},
-		};
+	if (cert.expiresAt) {
+		const clinicTz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
+		if (isExpiredInClinicTimeZone(cert.expiresAt, clinicTz, now)) {
+			return {
+				failure: {
+					kind: "certificate_expired",
+					certificateNumber,
+					expiresAt: resolveExpirationCalendarYmdInClinicTz(cert.expiresAt, clinicTz),
+				},
+			};
+		}
 	}
 
 	// [FLOAT-DEFECT FIX]: Чтение точных копеек из currentBalanceKopecks
@@ -113,18 +123,12 @@ export async function finalizeGiftCertificateDeduction(
 		return;
 	}
 
-	const { orgId, body, lockedCertificate, newCertBalanceRub, newCertBalanceKopecks } = ctx;
-	const newBalKopBig =
-		newCertBalanceKopecks !== undefined
-			? newCertBalanceKopecks
-			: BigInt(parseKopecks(newCertBalanceRub));
-	const isDepleted = newBalKopBig <= 0n;
-
-	await tx
+	const { orgId, body, lockedCertificate, certAmountToDeductKop } = ctx;
+	const [updatedCert] = await tx
 		.update(giftCertificates)
 		.set({
-			currentBalanceKopecks: newBalKopBig,
-			status: isDepleted ? "depleted" : "active",
+			currentBalanceKopecks: sql`${giftCertificates.currentBalanceKopecks} - ${certAmountToDeductKop}`,
+			status: sql`CASE WHEN ${giftCertificates.currentBalanceKopecks} - ${certAmountToDeductKop} <= 0 THEN 'depleted' ELSE 'active' END`,
 			notes: body.invoiceId
 				? `${lockedCertificate.notes || ""}; Оплата счета ${body.invoiceId}`.trim().slice(0, 500)
 				: lockedCertificate.notes,
@@ -134,6 +138,22 @@ export async function finalizeGiftCertificateDeduction(
 			and(
 				eq(giftCertificates.id, lockedCertificate.id),
 				eq(giftCertificates.organizationId, orgId),
+				gte(giftCertificates.currentBalanceKopecks, certAmountToDeductKop),
 			),
+		)
+		.returning({
+			id: giftCertificates.id,
+			currentBalanceKopecks: giftCertificates.currentBalanceKopecks,
+		});
+
+	if (!updatedCert) {
+		throw new Error(
+			`Недостаточно средств на сертификате «${lockedCertificate.serialNumber}» при атомарном списании.`,
 		);
+	}
+	const updatedBalKop = BigInt(updatedCert.currentBalanceKopecks ?? 0n);
+	ctx.newCertBalanceKopecks = updatedBalKop;
+	ctx.newCertBalanceRub = kopecksToNumericString(
+		Number(updatedBalKop >= 0n ? updatedBalKop : BigInt(parseKopecks("0.00"))),
+	);
 }

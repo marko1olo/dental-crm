@@ -281,7 +281,7 @@ export async function executeCashRefundTransaction(
 					isRefund: true,
 					isDepositRefund,
 					...(method ? { refundMethod: method } : {}),
-					...(linkedPayment ? { originalPaymentId: linkedPayment.id } : {}),
+					...(effectivePayment ? { originalPaymentId: effectivePayment.id } : {}),
 				},
 			})
 			.returning();
@@ -315,7 +315,7 @@ export async function executeCashRefundTransaction(
 			}
 
 			if (isDepositRefund) {
-				if (linkedPayment?.method === "family_wallet") {
+				if (effectivePayment?.method === "family_wallet") {
 					let targetFamilyGroupId = pat?.familyGroupId || null;
 					if (!targetFamilyGroupId) {
 						const [headFg] = await tx
@@ -443,7 +443,7 @@ export async function executeCashRefundTransaction(
 							patientName,
 							depositAmountKopecks: refundKopBig,
 							taggedTargetType: "family_wallet_refund",
-							taggedTargetName: `Возврат средств на семейный кошелек (${linkedInvoice?.id || linkedPayment?.id || "б/н"})`,
+							taggedTargetName: `Возврат средств на семейный кошелек (${linkedInvoice?.id || effectivePayment?.id || "б/н"})`,
 							allocationStatus: "unallocated",
 						});
 					}
@@ -454,7 +454,7 @@ export async function executeCashRefundTransaction(
 						patientName,
 						depositAmountKopecks: refundKopBig,
 						taggedTargetType: "deposit_refund",
-						taggedTargetName: `Возврат средств на авансовый депозит (${linkedInvoice?.id || linkedPayment?.id || "б/н"})`,
+						taggedTargetName: `Возврат средств на авансовый депозит (${linkedInvoice?.id || effectivePayment?.id || "б/н"})`,
 						allocationStatus: "unallocated",
 					});
 				}
@@ -483,7 +483,7 @@ export async function executeCashRefundTransaction(
 		// До подтверждения от ККТ номер ФД строго null
 		const refundReceiptNumber = null;
 		const isFamilyWalletRefund =
-			isDepositRefund && linkedPayment?.method === "family_wallet";
+			isDepositRefund && effectivePayment?.method === "family_wallet";
 		const refundMethod = isFamilyWalletRefund
 			? "family_wallet"
 			: isDepositRefund

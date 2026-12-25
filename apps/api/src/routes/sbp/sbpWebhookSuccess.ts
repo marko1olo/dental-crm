@@ -59,6 +59,24 @@ export async function handleSbpWebhookSuccess(params: {
 		};
 	}
 
+	if (
+		txStatusUpper === "FAILED" ||
+		txStatusUpper === "CANCELED" ||
+		txStatusUpper === "CANCELLED" ||
+		txStatusUpper === "DISPUTE"
+	) {
+		return {
+			statusCode: 200,
+			body: {
+				success: true,
+				processed: false,
+				reason: "already_canceled",
+				status: "FAILED",
+				paymentId: lockedPayment?.id ?? undefined,
+			},
+		};
+	}
+
 	if ((lockedSberTx && lockedSberTx.status === "success") || (lockedPayment && lockedPayment.status === "paid")) {
 		return {
 			statusCode: 200,

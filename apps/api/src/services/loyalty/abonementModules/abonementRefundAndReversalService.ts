@@ -2,6 +2,7 @@ import {
 	calculateZoZppAbonementRefund,
 	formatDateKeyInTimeZone,
 	type RefundAbonementBody,
+	resolveValidIanaTimeZone,
 } from "@dental/shared";
 import { and, asc, eq } from "drizzle-orm";
 import { type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
@@ -13,6 +14,7 @@ import {
 import { toSafeKopecksNumber } from "../../../lib/moneyBigint.js";
 import { createApiLogger } from "../../../observability/logger.js";
 import { assertAccountingPeriodOpen } from "../../finance/accountingPeriodsService.js";
+import { clinicTimeZone } from "../../reports/managerReports/timezone.js";
 import {
 	buildRefundFiscalPayload,
 	computeRefundBonusState,
@@ -230,7 +232,7 @@ export async function reverseAbonementUsageOnVisitCancel(
 		}
 
 		if (abonement?.purchasePaymentId && usage.doctorUserId) {
-			const tz = "Europe/Moscow";
+			const tz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
 			const redeemedMonth = formatDateKeyInTimeZone(usage.redeemedAt, tz).slice(0, 7);
 			const currentMonth = formatDateKeyInTimeZone(new Date(), tz).slice(0, 7);
 			if (redeemedMonth !== currentMonth) {

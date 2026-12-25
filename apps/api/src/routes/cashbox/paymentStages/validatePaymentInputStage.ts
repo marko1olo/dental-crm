@@ -293,6 +293,29 @@ export function validatePaymentInput(
 		}
 	}
 
+	const combinedNonCashKopecks =
+		requiredDepositKopecks +
+		requiredBonusKopecks +
+		requiredCertificateKopecks +
+		requiredDmsKopecks;
+	if (!isWarrantyPayment && combinedNonCashKopecks > totalKopecks) {
+		return {
+			outcome: {
+				statusCode: 400,
+				body: {
+					error: "SplitTenderSumMismatch",
+					message:
+						"Сумма комбинированных списаний (депозит, бонусы, сертификат, ДМС) превышает итог к оплате",
+					details: {
+						totalKopecks: Number(totalKopecks),
+						sumSplitKopecks: Number(combinedNonCashKopecks),
+						diffKopecks: Number(totalKopecks - combinedNonCashKopecks),
+					},
+				},
+			},
+		};
+	}
+
 	if (requiredCertificateKopecks > 0n && !isWarrantyPayment) {
 		if (!certificateNumber) {
 			return {

@@ -13,6 +13,7 @@
 import crypto from "node:crypto";
 import { normalizeHamiltonVatRate } from "@dental/shared/finance";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
+import { timingSafeSecretEqual } from "../../utils/timingSafeSecretEqual.js";
 import {
 	AcquiringConfigError,
 	AcquiringGatewayError,
@@ -163,21 +164,23 @@ function verifyTochkaJwtToken(
 	}
 
 	let sigOk = false;
-	if (alg === "HS256" && config.webhookSecret) {
+	const hsSecret = config.webhookSecret?.trim();
+	const rsPublicKey = config.webhookPublicKeyPem?.trim();
+	if (alg === "HS256" && hsSecret) {
 		const expectedBuf = crypto
-			.createHmac("sha256", config.webhookSecret)
+			.createHmac("sha256", hsSecret)
 			.update(signingInput, "utf8")
 			.digest();
 		const actualBuf = Buffer.from(sigB64, "base64url");
 		sigOk =
 			expectedBuf.length === actualBuf.length &&
 			crypto.timingSafeEqual(expectedBuf, actualBuf);
-	} else if (alg === "RS256" && config.webhookPublicKeyPem) {
+	} else if (alg === "RS256" && rsPublicKey) {
 		try {
 			sigOk = crypto.verify(
 				"RSA-SHA256",
 				Buffer.from(signingInput, "utf8"),
-				config.webhookPublicKeyPem,
+				rsPublicKey,
 				Buffer.from(sigB64, "base64url"),
 			);
 		} catch (err: unknown) {
@@ -209,6 +212,7 @@ function verifyTochkaHmacSignature(
 	headers: Readonly<Record<string, string | string[] | undefined>>,
 	secret: string,
 ): boolean {
+	if (!secret || !secret.trim()) return false;
 	const sig =
 		readHeaderCaseInsensitive(headers, "x-tochka-signature") ??
 		readHeaderCaseInsensitive(headers, "x-signature");
@@ -216,15 +220,11 @@ function verifyTochkaHmacSignature(
 	const cleaned = sig.replace(/^sha256=/i, "").trim().toLowerCase();
 	if (!/^[0-9a-f]{64}$/.test(cleaned)) return false;
 
-	const expectedBuf = crypto
+	const expectedHex = crypto
 		.createHmac("sha256", secret)
 		.update(rawBody)
-		.digest();
-	const actualBuf = Buffer.from(cleaned, "hex");
-	return (
-		expectedBuf.length === actualBuf.length &&
-		crypto.timingSafeEqual(expectedBuf, actualBuf)
-	);
+		.digest("hex");
+	return timingSafeSecretEqual(cleaned, expectedHex.toLowerCase());
 }
 
 export class TochkaBankAdapter implements AcquiringProviderAdapter {
@@ -510,7 +510,7 @@ export class TochkaBankAdapter implements AcquiringProviderAdapter {
 			}
 			payload = verifiedJwt;
 		} else {
-			if (!this.config.webhookSecret) {
+			if (!this.config.webhookSecret?.trim()) {
 				throw new AcquiringWebhookVerificationError(
 					"tochka",
 					"Секрет вебхука Точка Банка не настроен.",
@@ -520,7 +520,7 @@ export class TochkaBankAdapter implements AcquiringProviderAdapter {
 			const hmacOk = verifyTochkaHmacSignature(
 				input.rawBodyBuffer,
 				input.headers,
-				this.config.webhookSecret,
+				this.config.webhookSecret.trim(),
 			);
 			if (!hmacOk) {
 				throw new AcquiringWebhookVerificationError(

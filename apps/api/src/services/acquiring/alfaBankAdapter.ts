@@ -12,6 +12,7 @@
 import crypto from "node:crypto";
 import { normalizeHamiltonVatRate } from "@dental/shared/finance";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
+import { timingSafeSecretEqual } from "../../utils/timingSafeSecretEqual.js";
 import {
 	AcquiringConfigError,
 	AcquiringGatewayError,
@@ -204,17 +205,12 @@ export function verifyAlfaWebhookSignature(
 	secret: string,
 	providedSig: string,
 ): boolean {
-	if (!secret || !providedSig) return false;
+	if (!secret || !secret.trim() || !providedSig || !providedSig.trim()) return false;
 	const cleaned = providedSig.replace(/^sha256=/i, "").trim().toLowerCase();
 	if (!/^[0-9a-f]{64}$/.test(cleaned)) return false;
 
-	const actualBuf = Buffer.from(cleaned, "hex");
 	const expectedCanonical = computeAlfaWebhookHmacHex(payload, secret);
-	const canonicalBuf = Buffer.from(expectedCanonical, "hex");
-	if (
-		canonicalBuf.length === actualBuf.length &&
-		crypto.timingSafeEqual(canonicalBuf, actualBuf)
-	) {
+	if (timingSafeSecretEqual(cleaned, expectedCanonical.toLowerCase())) {
 		return true;
 	}
 
@@ -222,10 +218,7 @@ export function verifyAlfaWebhookSignature(
 		.createHmac("sha256", secret)
 		.update(rawBody)
 		.digest("hex");
-	const rawBuf = Buffer.from(rawHmac, "hex");
-	return (
-		rawBuf.length === actualBuf.length && crypto.timingSafeEqual(rawBuf, actualBuf)
-	);
+	return timingSafeSecretEqual(cleaned, rawHmac.toLowerCase());
 }
 
 function mapAlfaOrderStatusToNormalized(
@@ -557,14 +550,19 @@ export class AlfaBankAdapter implements AcquiringProviderAdapter {
 			readStringProp(payload, "status") ??
 			""
 		).toLowerCase();
-		const statusOk =
-			readStringProp(payload, "status") === "1" ||
-			readStringProp(payload, "status") === undefined;
+		const rawStatusProp = payload.status;
+		const statusStr =
+			typeof rawStatusProp === "string"
+				? rawStatusProp.trim()
+				: typeof rawStatusProp === "number" && Number.isFinite(rawStatusProp)
+					? String(rawStatusProp)
+					: undefined;
+		const statusOk = statusStr === "1" || statusStr === undefined;
 
 		let eventType: AcquiringWebhookEventType;
 		if (operation === "refunded" || operation === "refund") {
 			eventType = "refunded";
-		} else if (operation === "reversed" || operation === "declinedByTimeout") {
+		} else if (operation === "reversed" || operation === "declinedbytimeout") {
 			eventType = "canceled";
 		} else if (
 			(operation === "deposited" || operation === "paid" || operation === "success") &&

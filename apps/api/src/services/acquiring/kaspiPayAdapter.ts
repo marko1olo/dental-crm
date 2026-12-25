@@ -10,6 +10,7 @@
  */
 
 import crypto from "node:crypto";
+import { timingSafeSecretEqual } from "../../utils/timingSafeSecretEqual.js";
 import {
 	AcquiringConfigError,
 	AcquiringGatewayError,
@@ -251,13 +252,20 @@ export class KaspiPayAdapter implements AcquiringProviderAdapter {
 		);
 		const node = isPlainRecord(data.data) ? data.data : data;
 		const rawStatus = readStringProp(node, "status") ?? "Wait";
-		const amountTiyn =
-			readBigIntProp(node, "amountTiyn") ??
-			(readStringProp(node, "amountKzt")
-				? parseDecimalStringToKopecksBigInt(
-						readStringProp(node, "amountKzt") ?? "0",
-					)
-				: 0n);
+		let amountTiyn = readBigIntProp(node, "amountTiyn") ?? 0n;
+		const amountKztStr = readStringProp(node, "amountKzt");
+		if (amountTiyn === 0n && amountKztStr) {
+			try {
+				amountTiyn = parseDecimalStringToKopecksBigInt(amountKztStr);
+			} catch {
+				throw new AcquiringGatewayError(
+					"kaspi",
+					"ACQUIRING_INVALID_RESPONSE",
+					"Некорректный формат суммы amountKzt в ответе Kaspi Pay.",
+					502,
+				);
+			}
+		}
 
 		return {
 			providerCode: "kaspi",
@@ -318,6 +326,13 @@ export class KaspiPayAdapter implements AcquiringProviderAdapter {
 	async verifyAndParseWebhook(
 		input: AcquiringWebhookVerifyInput,
 	): Promise<AcquiringWebhookVerifiedEvent> {
+		if (!this.config.webhookSecret || !this.config.webhookSecret.trim()) {
+			throw new AcquiringWebhookVerificationError(
+				"kaspi",
+				"Секрет вебхука Kaspi Pay не настроен.",
+				401,
+			);
+		}
 		const sigHeader = readHeaderCaseInsensitive(
 			input.headers,
 			"x-kaspi-signature",
@@ -341,12 +356,7 @@ export class KaspiPayAdapter implements AcquiringProviderAdapter {
 			input.rawBodyBuffer,
 			this.config.webhookSecret,
 		);
-		const expectedBuf = Buffer.from(expectedHex, "hex");
-		const actualBuf = Buffer.from(cleanedSig, "hex");
-		if (
-			expectedBuf.length !== actualBuf.length ||
-			!crypto.timingSafeEqual(expectedBuf, actualBuf)
-		) {
+		if (!timingSafeSecretEqual(cleanedSig, expectedHex.toLowerCase())) {
 			throw new AcquiringWebhookVerificationError(
 				"kaspi",
 				"Неверная HMAC-SHA256 подпись Kaspi Pay.",
@@ -407,13 +417,20 @@ export class KaspiPayAdapter implements AcquiringProviderAdapter {
 			);
 		}
 
-		const amountTiyn =
-			readBigIntProp(body, "amountTiyn") ??
-			(readStringProp(body, "amountKzt")
-				? parseDecimalStringToKopecksBigInt(
-						readStringProp(body, "amountKzt") ?? "0",
-					)
-				: 0n);
+		let amountTiyn = readBigIntProp(body, "amountTiyn") ?? 0n;
+		const bodyAmountKzt = readStringProp(body, "amountKzt");
+		if (amountTiyn === 0n && bodyAmountKzt) {
+			try {
+				amountTiyn = parseDecimalStringToKopecksBigInt(bodyAmountKzt);
+			} catch {
+				throw new AcquiringWebhookVerificationError(
+					"kaspi",
+					"Некорректный формат суммы amountKzt в уведомлении Kaspi Pay.",
+					401,
+					"ACQUIRING_AMOUNT_MISMATCH",
+				);
+			}
+		}
 		if (amountTiyn <= 0n) {
 			throw new AcquiringWebhookVerificationError(
 				"kaspi",

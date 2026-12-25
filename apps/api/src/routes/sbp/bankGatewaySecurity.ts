@@ -12,6 +12,9 @@ export function verifySbpWebhookSignature(
 	secret: string,
 	incomingSignature: string,
 ): boolean {
+	if (!secret || !secret.trim() || !incomingSignature || !incomingSignature.trim()) {
+		return false;
+	}
 	const cleanPayload: Record<string, string> = {};
 	for (const [key, value] of Object.entries(payload)) {
 		if (

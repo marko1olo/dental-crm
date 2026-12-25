@@ -37,7 +37,7 @@ export async function refundPersonalAdvanceOp(
 		reasonText,
 	} = params;
 
-	if (amountKopecks <= 0) {
+	if (!Number.isInteger(amountKopecks) || amountKopecks <= 0) {
 		throw new PatientBalanceError(
 			"ValidationError",
 			"Сумма возврата аванса должна быть строго больше нуля.",
@@ -75,7 +75,7 @@ export async function refundPersonalAdvanceOp(
 		throw new PatientBalanceError("PatientNotFound", "Пациент не найден.", 404);
 	}
 
-	const advanceRows = await tx
+	const lockedAdvanceRows = await tx
 		.select()
 		.from(advanceDepositTaggings)
 		.where(
@@ -85,8 +85,13 @@ export async function refundPersonalAdvanceOp(
 				inArray(advanceDepositTaggings.allocationStatus, ["pinned", "unallocated"]),
 			),
 		)
-		.orderBy(advanceDepositTaggings.createdAt)
+		.orderBy(asc(advanceDepositTaggings.id))
 		.for("update");
+
+	const advanceRows = [...lockedAdvanceRows].sort((a, b) => {
+		const diff = (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0);
+		return diff !== 0 ? diff : a.id.localeCompare(b.id);
+	});
 
 	const lockedPersonalAdvanceKop = advanceRows.reduce((acc, row) => {
 		const kop = Number(row.depositAmountKopecks ?? 0n);

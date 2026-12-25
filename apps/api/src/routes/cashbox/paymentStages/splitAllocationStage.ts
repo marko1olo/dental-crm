@@ -65,22 +65,29 @@ export async function processSplitAllocationStage(
 			}
 		}
 	} else {
+		const nonCashOffsetKop =
+			requiredDepositKopecks +
+			requiredBonusKopecks +
+			requiredCertificateKopecks +
+			requiredDmsKopecks;
+		const defaultMethodRemainderKop =
+			totalKopecks > nonCashOffsetKop ? Number(totalKopecks - nonCashOffsetKop) : 0;
 		resolvedCashKop =
 			body.cashAmountKopecks ??
 			(body.cashAmountRub !== undefined ? rublesToKopecks(body.cashAmountRub) : undefined) ??
-			(body.method === "cash" ? Number(totalKopecks) : 0);
+			(body.method === "cash" ? defaultMethodRemainderKop : 0);
 		resolvedCardKop =
 			body.electronicAmountKopecks ??
 			(body.electronicAmountRub !== undefined
 				? rublesToKopecks(body.electronicAmountRub)
 				: undefined) ??
-			(body.method === "card" ? Number(totalKopecks) : 0);
+			(body.method === "card" ? defaultMethodRemainderKop : 0);
 		resolvedSbpKop =
 			body.sbpAmountKopecks ??
 			(body.sbpAmountRub !== undefined
 				? rublesToKopecks(body.sbpAmountRub)
 				: undefined) ??
-			(body.method === "sbp" || body.method === "online" ? Number(totalKopecks) : 0);
+			(body.method === "sbp" || body.method === "online" ? defaultMethodRemainderKop : 0);
 	}
 
 	const resolvedElecKop = resolvedCardKop + resolvedSbpKop;

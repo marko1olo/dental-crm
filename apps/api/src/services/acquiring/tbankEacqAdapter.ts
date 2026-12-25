@@ -11,6 +11,7 @@
 
 import crypto from "node:crypto";
 import { normalizeHamiltonVatRate } from "@dental/shared/finance";
+import { timingSafeSecretEqual } from "../../utils/timingSafeSecretEqual.js";
 import {
 	AcquiringConfigError,
 	AcquiringGatewayError,
@@ -89,7 +90,7 @@ export function verifyTbankWebhookToken(
 	password: string,
 	providedTokenOverride?: string | undefined,
 ): boolean {
-	if (!password) return false;
+	if (!password || !password.trim()) return false;
 	const rawToken =
 		providedTokenOverride?.trim() ||
 		(typeof payload.Token === "string" ? payload.Token.trim() : "");
@@ -97,12 +98,7 @@ export function verifyTbankWebhookToken(
 		return false;
 	}
 	const expectedHex = computeTbankToken(payload, password);
-	const expectedBuf = Buffer.from(expectedHex, "hex");
-	const actualBuf = Buffer.from(rawToken.toLowerCase(), "hex");
-	if (expectedBuf.length !== actualBuf.length) {
-		return false;
-	}
-	return crypto.timingSafeEqual(expectedBuf, actualBuf);
+	return timingSafeSecretEqual(rawToken.toLowerCase(), expectedHex.toLowerCase());
 }
 
 export function mapTaxSystemToTbankTaxation(taxSystem: AcquiringTaxSystem): string {

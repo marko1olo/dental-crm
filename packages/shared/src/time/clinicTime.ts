@@ -438,3 +438,49 @@ export function isQuietHoursInClinicTz(
 	// Same-day quiet window (e.g. 13:00 -> 15:00)
 	return hour >= startHour && hour < endHour;
 }
+
+/**
+ * Resolves the canonical expiration calendar date `YYYY-MM-DD` in `ianaTz`.
+ * Exact UTC midnight (`00:00:00.000Z`, produced by date-only `new Date("YYYY-MM-DD")`)
+ * preserves its UTC calendar date; all other timestamps convert to wall-clock date in `ianaTz`.
+ */
+export function resolveExpirationCalendarYmdInClinicTz(
+	expiresAt: Date | string | number,
+	ianaTz?: string | null,
+): string {
+	const tz = resolveClinicTimeZone(ianaTz);
+	if (typeof expiresAt === "string") {
+		const trimmed = expiresAt.trim();
+		if (YMD_RE.test(trimmed)) {
+			parseCalendarYmd(trimmed);
+			return trimmed;
+		}
+	}
+	const d = toValidDate(expiresAt);
+	if (
+		d.getUTCHours() === 0 &&
+		d.getUTCMinutes() === 0 &&
+		d.getUTCSeconds() === 0 &&
+		d.getUTCMilliseconds() === 0
+	) {
+		return `${pad4(d.getUTCFullYear())}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+	}
+	return formatDateIsoInTimeZone(d, tz);
+}
+
+/**
+ * Checks whether an expiration date (`expiresAt`) has passed in the clinic's IANA timezone.
+ * An item expiring on `YYYY-MM-DD` stays valid through `YYYY-MM-DD 23:59:59.999` in `ianaTz`
+ * and expires strictly at `nextDay 00:00:00.000` in `ianaTz` (`now >= endUtc`).
+ */
+export function isExpiredInClinicTimeZone(
+	expiresAt: Date | string | number,
+	ianaTz?: string | null,
+	now: Date | string | number = new Date(),
+): boolean {
+	const tz = resolveClinicTimeZone(ianaTz);
+	const expiresYmd = resolveExpirationCalendarYmdInClinicTz(expiresAt, tz);
+	const nowDate = toValidDate(now);
+	const { endUtc } = getClinicDayBoundsUtc(expiresYmd, tz);
+	return nowDate.getTime() >= endUtc.getTime();
+}

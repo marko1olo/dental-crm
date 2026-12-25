@@ -315,6 +315,23 @@ export async function registerSberbankWebhookRoutes(app: FastifyInstance): Promi
 				};
 			}
 
+			const lockedStatusLower = lockedTx.status.toLowerCase();
+			if (
+				lockedStatusLower === "failed" ||
+				lockedStatusLower === "canceled" ||
+				lockedStatusLower === "cancelled"
+			) {
+				return {
+					statusCode: 200 as const,
+					body: {
+						success: true,
+						processed: false,
+						reason: "already_canceled",
+						status: lockedTx.status,
+					},
+				};
+			}
+
 			// 3. Approved (Hold) handling — forbid downgrading already-settled/paid transaction
 			if (operation === "approved" || rawStatus === "approved") {
 				if (isSberSettledOrPaid(lockedTx.status) || lockedPayment?.status === "paid") {

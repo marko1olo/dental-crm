@@ -38,7 +38,7 @@ export async function debitAdvanceOp(tx: TenantDb, params: DebitAdvanceParams) {
 		notes,
 	} = params;
 
-	if (amountKopecks <= 0) {
+	if (!Number.isInteger(amountKopecks) || amountKopecks <= 0) {
 		throw new PatientBalanceError(
 			"ValidationError",
 			"Сумма списания аванса должна быть строго больше нуля.",
@@ -135,26 +135,40 @@ export async function debitAdvanceOp(tx: TenantDb, params: DebitAdvanceParams) {
 	let personalDebitedKop = 0;
 	let familyDebitedKop = 0;
 
-	// 1. Списание из личного аванса advanceDepositTaggings под блокировкой FOR UPDATE
-	if (balance.personalAdvanceKopecks > 0) {
-		const advanceRows = await tx
-			.select()
-			.from(advanceDepositTaggings)
-			.where(
-				and(
-					eq(advanceDepositTaggings.organizationId, organizationId),
-					eq(advanceDepositTaggings.patientId, patientId),
-					inArray(advanceDepositTaggings.allocationStatus, ["pinned", "unallocated"]),
-				),
-			)
-			.orderBy(advanceDepositTaggings.createdAt)
-			.for("update");
+	// 1. Списание из личного аванса advanceDepositTaggings под блокировкой ORDER BY id ASC FOR UPDATE
+	const lockedAdvanceRows = await tx
+		.select()
+		.from(advanceDepositTaggings)
+		.where(
+			and(
+				eq(advanceDepositTaggings.organizationId, organizationId),
+				eq(advanceDepositTaggings.patientId, patientId),
+				inArray(advanceDepositTaggings.allocationStatus, ["pinned", "unallocated"]),
+			),
+		)
+		.orderBy(asc(advanceDepositTaggings.id))
+		.for("update");
 
-		const lockedPersonalKop = advanceRows.reduce((acc, row) => {
-			const kop = Number(row.depositAmountKopecks ?? 0n);
-			return acc + Math.max(0, kop);
-		}, 0);
+	// FIFO-сортировка в памяти после детерминированной блокировки по id ASC (0 deadlock 40P01)
+	const advanceRows = [...lockedAdvanceRows].sort((a, b) => {
+		const diff = (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0);
+		return diff !== 0 ? diff : a.id.localeCompare(b.id);
+	});
 
+	const lockedPersonalKop = advanceRows.reduce((acc, row) => {
+		const kop = Number(row.depositAmountKopecks ?? 0n);
+		return acc + Math.max(0, kop);
+	}, 0);
+
+	if (!allowFamilyFallback && lockedPersonalKop < amountKopecks) {
+		throw new PatientBalanceError(
+			"InsufficientPersonalAdvance",
+			`Недостаточно личного аванса для зачета. Доступно лично: ${kopecksToRubles(lockedPersonalKop)} ₽, требуется: ${kopecksToRubles(amountKopecks)} ₽.`,
+			400,
+		);
+	}
+
+	if (lockedPersonalKop > 0) {
 		const canDebitPersonal = Math.min(lockedPersonalKop, remainingNeededKop);
 		personalDebitedKop = canDebitPersonal;
 		remainingNeededKop -= canDebitPersonal;
@@ -163,6 +177,7 @@ export async function debitAdvanceOp(tx: TenantDb, params: DebitAdvanceParams) {
 		for (const row of advanceRows) {
 			if (debitAcc <= 0) break;
 			const rowKop = Number(row.depositAmountKopecks ?? 0);
+			if (rowKop <= 0) continue;
 			if (rowKop <= debitAcc) {
 				await tx
 					.update(advanceDepositTaggings)
@@ -263,7 +278,7 @@ export async function debitAdvanceOp(tx: TenantDb, params: DebitAdvanceParams) {
 				402,
 			);
 		}
-		await tx
+		const [updatedFamily] = await tx
 			.update(familyGroups)
 			.set({
 				balance: kopecksToNumericString(toSafeKopecksNumber(newFamilyBalKopBig)),
@@ -275,7 +290,15 @@ export async function debitAdvanceOp(tx: TenantDb, params: DebitAdvanceParams) {
 					eq(familyGroups.id, lockedFamilyGroupId),
 					eq(familyGroups.organizationId, organizationId),
 				),
+			)
+			.returning({ id: familyGroups.id, balanceKopecks: familyGroups.balanceKopecks });
+		if (!updatedFamily || updatedFamily.balanceKopecks < 0n) {
+			throw new PatientBalanceError(
+				"InsufficientFamilyBalance",
+				"Недостаточно средств на семейном кошельке.",
+				402,
 			);
+		}
 	}
 
 	const isPersonalAdvanceOnly = familyDebitedKop === 0 && personalDebitedKop > 0;

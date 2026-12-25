@@ -1,9 +1,11 @@
 import {
 	computeAbonementUnitAllocations,
 	type CreatePatientAbonementBody,
+	isExpiredInClinicTimeZone,
 	type RedeemAbonementBody,
+	resolveValidIanaTimeZone,
 } from "@dental/shared";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, gte, sql } from "drizzle-orm";
 import { type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	fiscalReceiptQueue,
@@ -11,6 +13,7 @@ import {
 	patientAbonementUsages,
 } from "../../../db/schema.js";
 import { toBigIntKopecks } from "../../../lib/moneyBigint.js";
+import { clinicTimeZone } from "../../reports/managerReports/timezone.js";
 import {
 	buildRedeemOffsetFiscalPayload,
 	buildSaleFiscalPayload,
@@ -157,8 +160,16 @@ export async function redeemPatientAbonementUnit(
 	abonementId: string,
 	input: RedeemAbonementBody,
 	externalTx?: TenantDb,
+	asOfDate: Date = new Date(),
 ): Promise<RedeemPatientAbonementResult> {
 	const run = async (tx: TenantDb): Promise<RedeemPatientAbonementResult> => {
+		if (!Number.isInteger(input.unitsToDeduct) || input.unitsToDeduct <= 0) {
+			throw new AbonementDomainError(
+				400,
+				"InvalidAbonementUnits",
+				"Количество списываемых единиц абонемента должно быть положительным целым числом",
+			);
+		}
 		await tx.execute(
 			sql`SELECT pg_advisory_xact_lock(hashtext(${orgId} || ':abonement_redeem:' || ${abonementId}))`,
 		);
@@ -171,12 +182,20 @@ export async function redeemPatientAbonementUnit(
 				`Абонемент в статусе ${abonement.status} не может быть списан`,
 			);
 		}
-		if (abonement.expiresAt && abonement.expiresAt.getTime() < Date.now()) {
-			await tx
-				.update(patientAbonements)
-				.set({ status: "expired", updatedAt: new Date() })
-				.where(eq(patientAbonements.id, abonement.id));
-			throw new AbonementDomainError(409, "AbonementExpired", "Срок действия абонемента истёк");
+		if (abonement.expiresAt) {
+			const clinicTz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
+			if (isExpiredInClinicTimeZone(abonement.expiresAt, clinicTz, asOfDate)) {
+				await tx
+					.update(patientAbonements)
+					.set({ status: "expired", updatedAt: asOfDate })
+					.where(
+						and(
+							eq(patientAbonements.id, abonement.id),
+							eq(patientAbonements.organizationId, orgId),
+						),
+					);
+				throw new AbonementDomainError(409, "AbonementExpired", "Срок действия абонемента истёк");
+			}
 		}
 		if (abonement.remainingUnits < input.unitsToDeduct) {
 			throw new AbonementDomainError(
@@ -247,14 +266,28 @@ export async function redeemPatientAbonementUnit(
 			})
 			.returning();
 
-		await tx
+		const [updatedAbonement] = await tx
 			.update(patientAbonements)
 			.set({
-				remainingUnits: newRemainingUnits,
+				remainingUnits: sql`${patientAbonements.remainingUnits} - ${input.unitsToDeduct}`,
 				status: nextStatus,
 				updatedAt: new Date(),
 			})
-			.where(eq(patientAbonements.id, abonement.id));
+			.where(
+				and(
+					eq(patientAbonements.id, abonement.id),
+					eq(patientAbonements.organizationId, orgId),
+					gte(patientAbonements.remainingUnits, input.unitsToDeduct),
+				),
+			)
+			.returning({ id: patientAbonements.id });
+		if (!updatedAbonement) {
+			throw new AbonementDomainError(
+				409,
+				"InsufficientAbonementUnits",
+				"Недостаточно единиц в абонементе при атомарном списании",
+			);
+		}
 
 		if (usage) {
 			await unlockProportionalBonusOnRedeemInTx(tx, {

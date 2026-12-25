@@ -8,8 +8,15 @@ import {
 	DEFAULT_CLINIC_TIMEZONE,
 	formatDateIsoInTimeZone,
 	formatInClinicTz,
+	isExpiredInClinicTimeZone,
 	isValidIanaTimeZone,
+	resolveExpirationCalendarYmdInClinicTz,
 } from "../time/clinicTime.js";
+
+export {
+	isExpiredInClinicTimeZone,
+	resolveExpirationCalendarYmdInClinicTz,
+};
 
 function resolveClinicTz(timeZone?: string | null): string {
 	const candidate = timeZone?.trim();

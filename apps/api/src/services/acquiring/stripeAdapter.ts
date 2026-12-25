@@ -10,6 +10,7 @@
  */
 
 import crypto from "node:crypto";
+import { timingSafeSecretEqual } from "../../utils/timingSafeSecretEqual.js";
 import {
 	AcquiringConfigError,
 	AcquiringGatewayError,
@@ -71,7 +72,7 @@ export function verifyStripeWebhookSignature(params: {
 	readonly toleranceSeconds?: number | undefined;
 	readonly nowSeconds?: number | undefined;
 }): { readonly ok: true; readonly timestampSec: number } | { readonly ok: false; readonly reason: string } {
-	if (!params.webhookSecret) {
+	if (!params.webhookSecret || !params.webhookSecret.trim()) {
 		return { ok: false, reason: "Не настроен секрет подписи Stripe." };
 	}
 	const headerVal = params.signatureHeader?.trim();
@@ -87,9 +88,11 @@ export function verifyStripeWebhookSignature(params: {
 		const key = part.slice(0, eqIdx).trim();
 		const value = part.slice(eqIdx + 1).trim();
 		if (key === "t") {
-			const num = Number.parseInt(value, 10);
-			if (Number.isInteger(num) && num > 0) {
-				parsedTimestamp = num;
+			if (/^\d+$/.test(value)) {
+				const num = Number.parseInt(value, 10);
+				if (Number.isSafeInteger(num) && num > 0) {
+					parsedTimestamp = num;
+				}
 			}
 		} else if (key === "v1" && /^[0-9a-f]{64}$/i.test(value)) {
 			v1Signatures.push(value.toLowerCase());
@@ -113,15 +116,11 @@ export function verifyStripeWebhookSignature(params: {
 	const expectedHex = crypto
 		.createHmac("sha256", params.webhookSecret)
 		.update(signedPayload, "utf8")
-		.digest("hex");
-	const expectedBuf = Buffer.from(expectedHex, "hex");
+		.digest("hex")
+		.toLowerCase();
 
 	for (const candidateHex of v1Signatures) {
-		const actualBuf = Buffer.from(candidateHex, "hex");
-		if (
-			expectedBuf.length === actualBuf.length &&
-			crypto.timingSafeEqual(expectedBuf, actualBuf)
-		) {
+		if (timingSafeSecretEqual(candidateHex, expectedHex)) {
 			return { ok: true, timestampSec: parsedTimestamp };
 		}
 	}
@@ -475,10 +474,18 @@ export class StripeAdapter implements AcquiringProviderAdapter {
 		const refundedKop = readBigIntProp(obj, "amount_refunded");
 
 		let eventType: AcquiringWebhookEventType;
-		if (
-			eventTypeStr === "checkout.session.completed" ||
-			eventTypeStr === "payment_intent.succeeded"
-		) {
+		if (eventTypeStr === "checkout.session.completed") {
+			const paymentStatus = readStringProp(obj, "payment_status")?.toLowerCase();
+			if (
+				paymentStatus &&
+				paymentStatus !== "paid" &&
+				paymentStatus !== "no_payment_required"
+			) {
+				eventType = "waiting_for_capture";
+			} else {
+				eventType = "succeeded";
+			}
+		} else if (eventTypeStr === "payment_intent.succeeded") {
 			eventType = "succeeded";
 		} else if (eventTypeStr === "charge.refunded") {
 			const effRefund = refundedKop ?? amountKop;

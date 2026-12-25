@@ -6,14 +6,14 @@
  */
 
 import {
-	formatDateKeyInTimeZone,
+	isExpiredInClinicTimeZone,
 	parseKopecks,
-	kopecksToNumericString,
 	kopecksToRubles,
+	resolveExpirationCalendarYmdInClinicTz,
 	resolveValidIanaTimeZone,
 	type RedeemCertificateBody,
 } from "@dental/shared";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
 import { withSavepoint, withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import {
@@ -125,6 +125,7 @@ export async function executeRedeemGiftCertificate(
 	data: RedeemCertificateBody,
 	clientMutationId?: string | null | undefined,
 	txClient?: TenantDb | undefined,
+	asOfDate: Date = new Date(),
 ): Promise<RedeemCertificateResult> {
 	const {
 		serialNumber,
@@ -255,11 +256,11 @@ export async function executeRedeemGiftCertificate(
 		if (cert.status === "cancelled") {
 			return { error: true, message: "Сертификат аннулирован администрацией клиники", code: 400 };
 		}
-		if (new Date() > cert.expiresAt) {
-			const clinicTz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
+		const clinicTz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
+		if (isExpiredInClinicTimeZone(cert.expiresAt, clinicTz, asOfDate)) {
 			return {
 				error: true,
-				message: `Срок действия сертификата истек ${formatDateKeyInTimeZone(cert.expiresAt, clinicTz)}`,
+				message: `Срок действия сертификата истек ${resolveExpirationCalendarYmdInClinicTz(cert.expiresAt, clinicTz)}`,
 				code: 400,
 			};
 		}
@@ -305,24 +306,35 @@ export async function executeRedeemGiftCertificate(
 		if (redeemedKop <= 0) {
 			return { error: true, message: "Сумма списания сертификата должна быть больше 0", code: 400 };
 		}
+		const redeemedBig = BigInt(redeemedKop);
 		const redeemedRub = kopecksToRubles(redeemedKop);
-		const newBalanceKop = Math.max(0, currentBalanceKop - redeemedKop);
-		const newBalanceRub = kopecksToRubles(newBalanceKop);
-		const newStatus = newBalanceKop <= 0 ? "depleted" : "active";
 
-		await tx
+		const [updatedCert] = await tx
 			.update(giftCertificates)
 			.set({
-				currentBalanceKopecks: BigInt(newBalanceKop),
-				status: newStatus,
+				currentBalanceKopecks: sql`${giftCertificates.currentBalanceKopecks} - ${redeemedBig}`,
+				status: sql`CASE WHEN ${giftCertificates.currentBalanceKopecks} - ${redeemedBig} <= 0 THEN 'depleted' ELSE 'active' END`,
 				updatedAt: new Date(),
 			})
 			.where(
 				and(
 					eq(giftCertificates.id, cert.id),
 					eq(giftCertificates.organizationId, orgId),
+					gte(giftCertificates.currentBalanceKopecks, redeemedBig),
 				),
-			);
+			)
+			.returning({
+				currentBalanceKopecks: giftCertificates.currentBalanceKopecks,
+				status: giftCertificates.status,
+			});
+
+		if (!updatedCert) {
+			return { error: true, message: "Недостаточно средств на сертификате", code: 409 };
+		}
+
+		const newBalanceKop = Math.max(0, Number(updatedCert.currentBalanceKopecks ?? 0n));
+		const newBalanceRub = kopecksToRubles(newBalanceKop);
+		const newStatus = updatedCert.status;
 
 		let paymentId: string | null = null;
 		let invoicePaid = false;

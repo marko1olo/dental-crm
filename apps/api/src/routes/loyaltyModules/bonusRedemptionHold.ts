@@ -31,6 +31,13 @@ export interface ExecuteHoldParams {
 }
 
 export async function executeBonusHold(p: ExecuteHoldParams) {
+	if (!Number.isFinite(p.pointsToHold) || p.pointsToHold <= 0) {
+		return {
+			invalidInvoice: true as const,
+			message: "Количество резервируемых бонусов должно быть строго больше нуля",
+			code: 400,
+		};
+	}
 	const runInTx = async (tx: TenantDb) => {
 		if (p.clientMutationId) {
 			await tx.execute(

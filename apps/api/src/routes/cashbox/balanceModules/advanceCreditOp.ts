@@ -38,7 +38,7 @@ export async function creditPersonalAdvanceOp(
 		notes,
 	} = params;
 
-	if (amountKopecks <= 0) {
+	if (!Number.isInteger(amountKopecks) || amountKopecks <= 0) {
 		throw new PatientBalanceError(
 			"ValidationError",
 			"Сумма пополнения аванса должна быть строго больше нуля.",

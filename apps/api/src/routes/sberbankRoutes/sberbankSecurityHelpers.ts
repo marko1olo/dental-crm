@@ -12,6 +12,9 @@ export function verifySberbankChecksum(
 	secret: string,
 	incomingChecksum: string,
 ): boolean {
+	if (!secret || !secret.trim() || !incomingChecksum || !incomingChecksum.trim()) {
+		return false;
+	}
 	const cleanPayload: Record<string, string> = {};
 	for (const [key, value] of Object.entries(payload)) {
 		if (

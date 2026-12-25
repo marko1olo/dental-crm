@@ -9,13 +9,16 @@ import crypto from "node:crypto";
 import {
 	assertIntegerKopecks,
 	generateLuhn16Certificate,
+	isExpiredInClinicTimeZone,
 	parseKopecks,
 	kopecksToRubles,
+	resolveValidIanaTimeZone,
 	rublesToKopecks,
 	type IssueCertificateBody,
 } from "@dental/shared";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { withSavepoint, withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
+import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import {
 	cashBoxes,
 	cashOperations,
@@ -191,6 +194,13 @@ export async function executeIssueGiftCertificate(
 		: data.nominalRub != null
 			? rublesToKopecks(data.nominalRub)
 			: parseKopecks(0);
+	if (!Number.isInteger(nominalKopExact) || nominalKopExact <= 0) {
+		throw new CertificateIssuanceError(
+			"Номинал подарочного сертификата должен быть строго больше нуля",
+			400,
+			"InvalidCertificateNominal",
+		);
+	}
 	const nominalRub = kopecksToRubles(nominalKopExact);
 	const nominalRubNum = Number(nominalRub);
 	const expiresInDays = data.expiresInDays ?? 365;
@@ -425,6 +435,7 @@ export async function lookupGiftCertificateBySerial(
 	orgId: string,
 	rawSerial: string,
 	txClient?: TenantDb | undefined,
+	asOfDate: Date = new Date(),
 ): Promise<{ readonly found: boolean; readonly certificate?: FormattedCertificateDto | undefined }> {
 	const cleaned = rawSerial.replace(/[\s-]/g, "");
 	const canonicalFormatted = `${cleaned.slice(0, 4)}-${cleaned.slice(4, 8)}-${cleaned.slice(8, 12)}-${cleaned.slice(12, 16)}`;
@@ -446,12 +457,13 @@ export async function lookupGiftCertificateBySerial(
 		}
 
 		let effectiveStatus = cert.status;
-		const isExpired = new Date() > cert.expiresAt;
+		const clinicTz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
+		const isExpired = isExpiredInClinicTimeZone(cert.expiresAt, clinicTz, asOfDate);
 		if (isExpired && cert.status === "active") {
 			effectiveStatus = "expired";
 			await tx
 				.update(giftCertificates)
-				.set({ status: "expired", updatedAt: new Date() })
+				.set({ status: "expired", updatedAt: asOfDate })
 				.where(and(eq(giftCertificates.id, cert.id), eq(giftCertificates.organizationId, orgId)));
 		}
 
