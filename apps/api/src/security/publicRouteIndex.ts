@@ -165,7 +165,10 @@ function readCandidateOrgIds(meta: Record<string, unknown>, primaryOrgId: string
 export async function resolvePublicRouteIndex(
 	kind: PublicRouteIndexKind,
 	rawToken: string,
-	options: { readonly activeAt?: Date | undefined } = {},
+	options: {
+		readonly activeAt?: Date | undefined;
+		readonly includeExpired?: boolean | undefined;
+	} = {},
 ): Promise<PublicRouteIndexLookupResult> {
 	const clean = rawToken.trim();
 	if (!clean) return { status: "not_found" };
@@ -221,7 +224,7 @@ export async function resolvePublicRouteIndex(
 	}
 
 	const effectiveActiveAt = options.activeAt ?? new Date();
-	if (row.expiresAt && row.expiresAt <= effectiveActiveAt) {
+	if (!options.includeExpired && row.expiresAt && row.expiresAt <= effectiveActiveAt) {
 		return { status: "not_found" };
 	}
 

@@ -185,8 +185,9 @@ export async function resolveLabOrderTokenTenant(
 
 export async function resolveAppointmentActionCodeTenant(
 	rawCode: string,
+	options?: { readonly includeExpired?: boolean | undefined },
 ): Promise<{ readonly organizationId: string } | null> {
-	const res = await resolvePublicRouteIndex("appointment_action_code", rawCode);
+	const res = await resolvePublicRouteIndex("appointment_action_code", rawCode, options);
 	return res.status === "found" ? { organizationId: res.organizationId } : null;
 }
 

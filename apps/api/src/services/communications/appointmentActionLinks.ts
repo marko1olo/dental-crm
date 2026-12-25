@@ -189,7 +189,7 @@ export async function resolveActionCode(
 	if (code.length < 8 || code.length > 32 || !/^[A-Za-z0-9]+$/.test(code))
 		return null;
 
-	const resolved = await resolveAppointmentActionCodeTenant(code);
+	const resolved = await resolveAppointmentActionCodeTenant(code, { includeExpired: true });
 	if (!resolved) return null;
 
 	const [row] = await withTenantReadCtx(resolved.organizationId, async (tx) =>
@@ -253,7 +253,7 @@ export async function markActionCodeUsed(
 		return withTenantWriteCtx(organizationId, run);
 	}
 	const resolved = await resolveActionCode(code, now);
-	if (!resolved) return false;
+	if (!resolved || resolved.expired) return false;
 	return withTenantWriteCtx(resolved.organizationId, async (tenantTx) => {
 		const [consumed] = await tenantTx
 			.update(appointmentActionCodes)
