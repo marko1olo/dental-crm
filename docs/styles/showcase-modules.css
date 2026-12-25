@@ -1,6 +1,6 @@
 /* ==========================================================================
    DENTE Dental CRM — Showcase Modules & Doctor Autonomy
-   Interactive Comparison • 3D DICOM Canvas • 54-FZ Split Cashier • Schedule HIG
+   Interactive Comparison • 3D DICOM Canvas • Split Cashier • Schedule HIG
    ========================================================================== */
 
 /* Section Spacing */
@@ -43,10 +43,9 @@
 
 .autonomy-table th {
   background: var(--bg-surface-raised);
-  font-size: 0.75rem;
+  font-size: 0.78rem;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.01em;
   color: var(--text-dim);
 }
 
@@ -90,19 +89,25 @@
 }
 
 .badge-win {
-  background: rgba(52, 211, 153, 0.15);
+  background: rgba(52, 211, 153, 0.14);
   color: var(--accent-success);
-  border: 1px solid rgba(52, 211, 153, 0.3);
+  border: 1px solid rgba(52, 211, 153, 0.32);
 }
 
 .badge-fail {
   background: rgba(248, 113, 113, 0.12);
   color: var(--accent-danger);
-  border: 1px solid rgba(248, 113, 113, 0.25);
+  border: 1px solid rgba(248, 113, 113, 0.3);
+}
+
+.badge-warn {
+  background: rgba(251, 191, 36, 0.14);
+  color: var(--accent-warn);
+  border: 1px solid rgba(251, 191, 36, 0.32);
 }
 
 /* ==========================================================================
-   2. Interactive Modules Showcase (3D DICOM, 54-FZ Cashier, Schedule)
+   2. Interactive Modules Showcase (3D DICOM, Split Cashier, Schedule)
    ========================================================================== */
 .modules-tabs-nav {
   display: flex;
@@ -224,10 +229,9 @@
 }
 
 .control-group-title {
-  font-size: 0.75rem;
+  font-size: 0.78rem;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.01em;
   color: var(--text-dim);
   margin-bottom: 0.5rem;
 }
@@ -297,7 +301,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
 }
 
 /* ==========================================================================
-   3. Cash Desk 54-FZ & Split Payment Calculator
+   3. Cash Desk & Split Payment Calculator
    ========================================================================== */
 .cashier-calc-card {
   background: var(--bg-surface);
@@ -366,6 +370,92 @@ input[type="range"]::-webkit-slider-thumb:hover {
   font-size: 0.85rem;
   color: var(--text-dim);
   margin-left: 0.35rem;
+}
+
+.cashier-due-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+  gap: 0.75rem;
+}
+
+.cashier-due-label {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--text-main);
+}
+
+.cashier-due-amount {
+  font-family: var(--font-mono);
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--accent-light);
+}
+
+.cashier-summary-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.8rem 1rem;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-raised);
+  border: 1px solid var(--border-strong);
+}
+
+.cashier-summary-total {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.cashier-summary-total strong {
+  font-family: var(--font-mono);
+  font-size: 0.98rem;
+  color: var(--text-main);
+  margin-left: 0.35rem;
+}
+
+.cashier-validation-note {
+  font-size: 0.8rem;
+  color: var(--accent-danger);
+  min-height: 1.1em;
+}
+
+.receipt-spacer {
+  margin-top: 0.5rem;
+}
+
+.receipt-footer-note {
+  border-top: 1px dashed #94a3b8;
+  padding-top: 0.5rem;
+  margin-top: 0.5rem;
+  font-size: 0.72rem;
+  color: #475569;
+  text-align: center;
+}
+
+.schedule-header-title {
+  font-weight: 700;
+  font-size: 0.85rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-main);
+}
+
+.appointment-meta {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.timeline-empty-note {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  font-style: italic;
 }
 
 /* Fiscal Receipt Preview Ticket */
@@ -453,7 +543,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
 .timeline-row {
   display: grid;
   grid-template-columns: 80px 1fr;
-  height: 48px;
+  min-height: 48px;
   border-bottom: 1px solid var(--border-subtle);
   align-items: center;
 }
@@ -479,12 +569,13 @@ input[type="range"]::-webkit-slider-thumb:hover {
 
 .appointment-chip {
   width: 100%;
-  height: 36px;
+  min-height: 36px;
   border-radius: var(--radius-xs);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 0.85rem;
+  gap: 0.75rem;
+  padding: 0.35rem 0.85rem;
   font-size: 0.8rem;
   font-weight: 600;
   transition: transform var(--transition-fast);
@@ -620,5 +711,29 @@ input[type="range"]::-webkit-slider-thumb:hover {
   .gallery-grid,
   .gallery-grid-mobile {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .dicom-hud-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.35rem;
+  }
+  .appointment-chip {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.15rem;
+  }
+  .tender-row {
+    flex-wrap: wrap;
+  }
+  .tender-input-wrap {
+    width: 100%;
+  }
+  .schedule-header-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
   }
 }

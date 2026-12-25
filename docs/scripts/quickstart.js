@@ -8,53 +8,43 @@
 
   var CLI_OUTPUTS = {
     'doctor': [
+      '# Пример вывода команды npm run dente:doctor',
       '========================================================================',
       '  DENTE Dental CRM — Environment Diagnostic Doctor',
       '========================================================================',
       '  <span class="out-ok">[OK]</span>    OS Platform             : Linux / macOS / Windows (x64/arm64)',
-      '  <span class="out-ok">[OK]</span>    Node.js Engine          : v24.x (Node.js >= 22 verified)',
+      '  <span class="out-ok">[OK]</span>    Node.js Engine          : Node.js &gt;= 22 required',
       '  <span class="out-ok">[OK]</span>    Port 4000 (API/Web)     : Available (Ready to bind)',
       '  <span class="out-ok">[OK]</span>    Port 4100 (WS Broker)   : Available (Ready to bind)',
       '  <span class="out-ok">[OK]</span>    PostgreSQL Ports        : 5432 (Default PostgreSQL Listening)',
-      '  <span class="out-ok">[OK]</span>    LAN Network IP          : 192.168.1.100 (Tablet access endpoint)',
-      '  <span class="out-ok">[OK]</span>    Disk Space (&gt;2 GB)      : 120.40 GB free (Min: 2.0 GB required)',
-      '  <span class="out-ok">[OK]</span>    Database Connection     : Connected to dental_crm (PostgreSQL 18)',
+      '  <span class="out-ok">[OK]</span>    LAN Network IP          : 192.168.1.100 (example LAN address)',
+      '  <span class="out-ok">[OK]</span>    Database Connection     : PostgreSQL 18 ready',
       '------------------------------------------------------------------------',
-      '<span class="out-cyan">Diagnostic Summary: 8 passed, 0 warnings, 0 failures.</span>'
+      '<span class="out-cyan">Sample output — actual checks depend on your local machine.</span>'
     ].join('\n'),
 
     'preflight': [
+      '# Пример вывода команды npm run dente:preflight',
       '========================================================================',
-      '  DENTE Dental CRM — Preflight & Cluster Arbitration Engine',
+      '  DENTE Dental CRM — Preflight &amp; Cluster Arbitration Engine',
       '========================================================================',
       '  <span class="out-ok">[OK]</span>    Crash Recovery (PID)    : Clean shutdown state verified (no postmaster.pid lock)',
       '  <span class="out-ok">[OK]</span>    DB Port Arbitration     : Port 5432 active and responding (PostgreSQL Default)',
-      '  <span class="out-ok">[OK]</span>    Schema Migrations       : Drizzle SQL migrations verified on disk (up to 0334)',
+      '  <span class="out-ok">[OK]</span>    Schema Migrations       : 39 SQL migrations on disk (0000..0356)',
       '------------------------------------------------------------------------',
-      '  <span class="out-cyan">[OK] Preflight checks passed. DENTE CRM cluster is ready to boot.</span>'
+      '  <span class="out-cyan">[OK] Sample preflight output. Actual migration state is read from disk and DB.</span>'
     ].join('\n'),
 
     'info': [
+      '# Пример вывода команды npm run dente:info',
       '========================================================================',
-      '  DENTE Dental CRM — Instant Tablet & Network Access Cockpit',
+      '  DENTE Dental CRM — Instant Tablet &amp; Network Access Cockpit',
       '========================================================================',
       '  Local Access   : http://localhost:4000',
-      '  Tablet Access  : http://192.168.1.100:4000',
-      '  Dev Frontend   : http://127.0.0.1:5173 (API proxy -> 127.0.0.1:4100)',
+      '  Tablet Access  : http://&lt;your-lan-ip&gt;:4000',
+      '  Dev Frontend   : http://127.0.0.1:5173 (API proxy -&gt; 127.0.0.1:4100)',
       '------------------------------------------------------------------------',
-      '  Scan the terminal QR code below on an iPad, Android Tablet or Phone:',
-      '<span class="out-ok">█████████████████████████████</span>',
-      '<span class="out-ok">██ ▄▄▄▄▄ █▀▀▀ ▄▀█ ▄█ ▄▄▄▄▄ ██</span>',
-      '<span class="out-ok">██ █   █ ██ ▄▀███▄██ █   █ ██</span>',
-      '<span class="out-ok">██ █▄▄▄█ █▄▀▄▀▄▀█  █ █▄▄▄█ ██</span>',
-      '<span class="out-ok">██▄▄▄▄▄▄▄█▄▀ █▄▀▄▀▄█▄▄▄▄▄▄▄██</span>',
-      '<span class="out-ok">██▄▀▄█▄█▄▀██ █▀  ███▀▀▄██▄▀██</span>',
-      '<span class="out-ok">█████  ▀▄█▄▄▀▀▄  █ ▀   █▄ ▄██</span>',
-      '<span class="out-ok">███▀█▀█▄▄▀ ▀   ▄ ▄▄▀  █ █▄ ██</span>',
-      '<span class="out-ok">██▄▀▀▀ ▄▄▀ █▀▄  ▄▀▄ ▀ ▄▀▄ ▄██</span>',
-      '<span class="out-ok">██▄███▄█▄█ █  ▄  ▄ ▄▄▄  ▀▀▀██</span>',
-      '<span class="out-ok">██ ▄▄▄▄▄ ██ ▀▀▄▀█  █▄█ ▀█▄▄██</span>',
-      '<span class="out-ok">█████████████████████████████</span>'
+      '  Actual command prints a scannable QR code for your clinic LAN IP.'
     ].join('\n')
   };
 
@@ -65,10 +55,14 @@
     tabs.forEach(function (tab) {
       tab.addEventListener('click', function () {
         var targetId = tab.getAttribute('data-tab');
-        tabs.forEach(function (t) { t.classList.remove('active'); });
+        tabs.forEach(function (t) {
+          t.classList.remove('active');
+          t.setAttribute('aria-selected', 'false');
+        });
         panels.forEach(function (p) { p.classList.remove('active'); });
 
         tab.classList.add('active');
+        tab.setAttribute('aria-selected', 'true');
         var targetPanel = document.getElementById(targetId);
         if (targetPanel) targetPanel.classList.add('active');
       });
@@ -82,10 +76,14 @@
     tabs.forEach(function (tab) {
       tab.addEventListener('click', function () {
         var targetId = tab.getAttribute('data-target');
-        tabs.forEach(function (t) { t.classList.remove('active'); });
+        tabs.forEach(function (t) {
+          t.classList.remove('active');
+          t.setAttribute('aria-selected', 'false');
+        });
         panes.forEach(function (p) { p.classList.remove('active'); });
 
         tab.classList.add('active');
+        tab.setAttribute('aria-selected', 'true');
         var targetPane = document.getElementById(targetId);
         if (targetPane) targetPane.classList.add('active');
       });
@@ -119,14 +117,34 @@
         if (!codeEl) return;
 
         var text = codeEl.textContent.trim();
-        navigator.clipboard.writeText(text).then(function () {
-          var original = btn.innerHTML;
-          btn.innerHTML = '<svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg> Скопировано';
-          btn.style.color = '#34d399';
+        var original = btn.textContent;
+        function showCopied() {
+          btn.textContent = 'Скопировано';
+          btn.classList.remove('copy-error');
+          btn.classList.add('copied');
           setTimeout(function () {
-            btn.innerHTML = original;
-            btn.style.color = '';
+            btn.textContent = original;
+            btn.classList.remove('copied');
           }, 2000);
+        }
+        function showCopyError() {
+          btn.textContent = 'Выделите вручную';
+          btn.classList.remove('copied');
+          btn.classList.add('copy-error');
+          setTimeout(function () {
+            btn.textContent = original;
+            btn.classList.remove('copy-error');
+          }, 2500);
+        }
+
+        if (!navigator.clipboard || !navigator.clipboard.writeText) {
+          showCopyError();
+          return;
+        }
+
+        navigator.clipboard.writeText(text).then(showCopied).catch(function (err) {
+          console.warn('Clipboard copy failed:', err);
+          showCopyError();
         });
       });
     });

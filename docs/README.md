@@ -9,7 +9,7 @@
 | Документ | Назначение |
 | --- | --- |
 | [README.md](../README.md) | Главная витрина проекта, обзор возможностей, актуальные скриншоты и Quickstart |
-| [README_ARCHITECTURE.md](../README_ARCHITECTURE.md) | Карта модулей монорепозитория, БД (`323` Drizzle / `324` PG18 табл., `DDL 0346`) и OpenAPI (`1 661` ops) |
+| [README_ARCHITECTURE.md](../README_ARCHITECTURE.md) | Карта модулей монорепозитория, БД (`327` `pgTable` / `49` `pgEnum` в коде, `39` SQL-миграций `0000..0356`) и OpenAPI (`1 598` ops) |
 | [PROJECT.md](../PROJECT.md) | Паспорт проекта: назначение, стек, статус подсистем, машинные гейты |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Подробное описание архитектуры UI, API, БД, 3D КЛКТ/MPR и защиты данных |
 | [00-product-architecture.md](00-product-architecture.md) | Продуктовая архитектура, роли сотрудников и клинические потоки |
@@ -30,6 +30,7 @@
 | [apps/web/README.md](../apps/web/README.md) | Веб-клиент и PWA `@dental/web` (React 19, Vite 6, Cornerstone3D) |
 | [apps/website/README.md](../apps/website/README.md) | Статический сайт-витрина `@dental/website` (SSG) |
 | [apps/cloud-relay/README.md](../apps/cloud-relay/README.md) | WebSocket-ретранслятор `@dental/cloud-relay` |
+| [apps/control-plane/package.json](../apps/control-plane/package.json) | Zero-PHI сервис лицензий, подписок и тарифов `@dental/control-plane` (`dente_control_plane`) |
 | [packages/shared/README.md](../packages/shared/README.md) | Общие доменные схемы, типы и арифметика в целых копейках `@dental/shared` |
 
 ---
@@ -41,7 +42,7 @@
 - **Участие в разработке:** [`CONTRIBUTING.md`](../CONTRIBUTING.md)
 - **Доступность (Accessibility):** [`ACCESSIBILITY.md`](../ACCESSIBILITY.md)
 - **Политика безопасности:** [`SECURITY.md`](../SECURITY.md)
-- **Лицензирование:** [`LICENSE.md`](../LICENSE.md) — Source-Available Commercial License.  Поле `license` в `package.json` (корень, `apps/web`, `apps/website`, `electron`) указывает на `LICENSE.md`; `packages/n8n-nodes-dente` сохраняет `MIT` для реестра community-нод n8n.
+- **Лицензирование:** [`LICENSE.md`](../LICENSE.md) — Source-Available Commercial License. Поле `license` в `package.json` (корень, `apps/web`, `apps/website`, `electron`) указывает на `LICENSE.md`; `packages/n8n-nodes-dente` сохраняет `MIT` для реестра community-нод n8n.
 
 ---
 

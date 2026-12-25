@@ -19,17 +19,22 @@ Security fixes are applied to the active development line:
 
 DENTE processes sensitive medical and financial clinic records. Security controls focus on the following boundaries:
 
-1. **Multi-Tenant Isolation (PostgreSQL `FORCE ROW LEVEL SECURITY`):**
-   Tenant tables enforce `app.current_tenant` session context inside scoped database transactions (`withTenantReadCtx` / `withTenantWriteCtx`), preventing cross-clinic reads or writes even when queries omit explicit filters.
+1. **Multi-Tenant Isolation (PostgreSQL `FORCE ROW LEVEL SECURITY` & `routeFactories`):**
+   Tenant tables enforce `app.current_tenant` session context inside scoped database transactions (`defineTenantQuery`, `defineTenantMutation`, `defineStreamRoute` in `apps/api/src/core/routeFactories.ts`; legacy `withTenantReadCtx` / `withTenantWriteCtx` paths continue migrating), preventing cross-clinic reads or writes even when queries omit explicit filters.
+   Runtime PostgreSQL roles must have `NOSUPERUSER NOBYPASSRLS`; migrations `0349–0351` harden RLS policies across tenant tables.
 2. **Authentication, Sessions & Webhooks:**
-   Session tokens are signed using `AUTH_TOKEN_SECRET` (never hardcoded fallbacks outside `development`/`test`). Staff revocation checks validate active sessions, and inbound webhooks (`VK`, `MAX`, `WhatsApp`, `telephony`, SMS delivery receipts) require configured HMAC/secret verification outside local development.
-3. **Financial Integrity & Idempotency:**
+   Session tokens are signed using `AUTH_TOKEN_SECRET` (never hardcoded fallbacks outside `development`/`test`). `verifyActiveStaffSession` validates non-revoked active staff sessions, and inbound webhooks (`VK`, `MAX`, `WhatsApp`, `telephony`, SMS delivery receipts) require configured HMAC/secret verification outside local development. Migration `0353` introduces HMAC pepper indexing for public lookup routes; `0355` adds auth recovery tokens and security policy tables.
+3. **Output Escaping, SVG Sanitization & Desktop Hardening:**
+   HTML document renderers escape dynamic values through shared `escapeHtml` helpers (`packages/shared/src/`), and signature rendering uses sanitization rather than trusting raw SVG markup.
+   In Electron (`electron/`, hardened in `380f17936e`): `osControl` is removed from `electron/preload.cjs` so web renderers cannot invoke OS automation; CBCT popout windows run without preload; Windows process termination enforces process-name allowlist checks; and the local hardware bridge (`dente-hw-agent`) binds strictly to `127.0.0.1` with `X-Dente-Agent-Token` authentication and a strict `outputDir` allowlist (`403 OUTPUT_DIR_FORBIDDEN`).
+4. **Financial Integrity & Idempotency:**
    Monetary calculations run in integer minor units (`BIGINT` kopecks). Mutating endpoints require `Idempotency-Key` protection inside the database transaction to prevent duplicate charges or ledger drift.
-4. **Medical File & DICOM Parsing Boundaries:**
-   DICOM, XML, and archive uploads are size-bounded (`API_BODY_LIMIT_BYTES`), stream-parsed where applicable, and sanitized against path traversal (`..`) and XML/ZIP expansion abuse.
-5. **PII / PHI Hygiene:**
-   Logs use structured Fastify logging (`request.log`) without printing raw patient payloads or credentials. Client-side telemetry and error summaries avoid exposing sensitive medical records.
-6. **Secret & Env Contract Hygiene:**
+5. **Medical File, Archive & DICOM Parsing Boundaries:**
+   DICOM, XML, and archive uploads are size-bounded (`API_BODY_LIMIT_BYTES`), stream-parsed where applicable, and sanitized against path traversal (`..`), symlinks, and XML/ZIP expansion abuse.
+6. **PII / PHI Hygiene & Optional Data Locality:**
+   Logs use structured Fastify logging (`request.log`) without printing raw patient payloads or credentials. Optional PHI masking and regional-only AI modes are opt-in and do not leak credentials into client bundles. The licensing service (`apps/control-plane/`, database `dente_control_plane`) is strictly Zero-PHI.
+7. **Encrypted Disaster Recovery (`DENTETB2`) & Secret Hygiene:**
+   - Encrypted streaming backup/restore (`apps/api/src/services/backup/`) validates authentication tags before commit and restores via a 2-pass FK-DAG without `SET session_replication_role = 'replica'`.
    - Never commit `.env`, API keys, bot tokens, or private certificates to Git.
    - Pre-commit hooks and CI (`security-performance-baseline.yml`) run `gitleaks` secret scanning, and `npm run check:env-contract` verifies all mandatory production variables are declared in `.env.example`.
    - GitHub Pages workflows deploy **only** the `docs/` directory (`path: 'docs'`), never the repository root.
@@ -42,7 +47,7 @@ DENTE processes sensitive medical and financial clinic records. Security control
 
 Please report suspected vulnerabilities privately:
 
-1. Open the **Security** tab on `marko1olo/dental-crm` -> **Advisories** -> **Report a vulnerability**.
+1. Open the **Security** tab on `marko1olo/dental-crm` -> **Advisories** -> **Report a vulnerability** (private GitHub Security Advisories — no unverified external email or PGP key is published here).
 2. Include as much detail as possible:
    - Affected subsystem, endpoint, or file path.
    - Minimal reproduction steps or proof-of-concept request.

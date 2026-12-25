@@ -1,82 +1,128 @@
 /**
  * DENTE Dental CRM — Cashbox & Split Payment Interactive Showcase
- * Multi-tender Split (Cash + Card + SBP QR + Deposit) • Warranty Act
+ * Multi-tender Split (Cash + Card + SBP QR + Deposit) • Integer Kopecks • Warranty Act
  */
 
 (function () {
   'use strict';
 
-  var INVOICE_AMOUNT = 18500;
-  var tenders = {
+  var INVOICE_KOPECKS = 1850000;
+  var INITIAL_TENDERS = {
     cash: 5000,
     card: 10000,
     sbp: 3500,
     deposit: 0
   };
 
-  function formatMoney(num) {
-    return num.toLocaleString('ru-RU') + ' ₽';
+  function kopecksToDisplayParts(kopecks) {
+    var sign = kopecks < 0 ? '-' : '';
+    var abs = Math.abs(Math.trunc(kopecks));
+    var str = String(abs).padStart(3, '0');
+    var rublesStr = str.slice(0, -2);
+    var kop = str.slice(-2);
+    var rubles = Number(rublesStr);
+    return {
+      sign: sign,
+      rubles: rubles.toLocaleString('ru-RU'),
+      kop: kop,
+      hasFraction: kop !== '00'
+    };
+  }
+
+  function formatKopecks(kopecks) {
+    var p = kopecksToDisplayParts(kopecks);
+    return p.sign + p.rubles + ',' + p.kop + ' ₽';
+  }
+
+  function formatRubSummary(kopecks) {
+    var p = kopecksToDisplayParts(kopecks);
+    return p.sign + p.rubles + (p.hasFraction ? ',' + p.kop : '') + ' ₽';
+  }
+
+  function parseInputKopecks(inputId) {
+    var el = document.getElementById(inputId);
+    if (!el) return { value: 0, error: null };
+    var raw = String(el.value).replace(/\s+/g, '').replace(',', '.');
+    if (raw === '') return { value: 0, error: null };
+    if (!/^\d+(?:\.\d{1,2})?$/.test(raw)) {
+      return { value: 0, error: 'Введите неотрицательную сумму (до двух знаков после запятой).' };
+    }
+    var parts = raw.split('.');
+    var rubles = Number(parts[0]);
+    var frac = (parts[1] || '').padEnd(2, '0');
+    var kop = Number(frac);
+    var resultKop = Number(String(rubles) + frac);
+    if (!Number.isSafeInteger(resultKop)) {
+      return { value: 0, error: 'Сумма выходит за допустимый диапазон.' };
+    }
+    return { value: resultKop, error: null };
   }
 
   function recalculateCashier() {
-    var cashVal = parseFloat(document.getElementById('inputCash')?.value || 0) || 0;
-    var cardVal = parseFloat(document.getElementById('inputCard')?.value || 0) || 0;
-    var sbpVal = parseFloat(document.getElementById('inputSbp')?.value || 0) || 0;
-    var depositVal = parseFloat(document.getElementById('inputDeposit')?.value || 0) || 0;
+    var cash = parseInputKopecks('inputCash');
+    var card = parseInputKopecks('inputCard');
+    var sbp = parseInputKopecks('inputSbp');
+    var deposit = parseInputKopecks('inputDeposit');
 
-    var totalPaid = cashVal + cardVal + sbpVal + depositVal;
-    var diff = INVOICE_AMOUNT - totalPaid;
+    var validationEl = document.getElementById('cashierValidationNote');
+    var firstError = cash.error || card.error || sbp.error || deposit.error;
+    if (validationEl) {
+      validationEl.textContent = firstError || '';
+    }
+
+    var totalPaidKop = cash.value + card.value + sbp.value + deposit.value;
+    var diffKop = INVOICE_KOPECKS - totalPaidKop;
 
     var totalPaidEl = document.getElementById('cashierTotalPaid');
-    if (totalPaidEl) totalPaidEl.textContent = formatMoney(totalPaid);
+    if (totalPaidEl) totalPaidEl.textContent = formatRubSummary(totalPaidKop);
 
     var balanceEl = document.getElementById('cashierBalanceStatus');
     var guaranteeBanner = document.getElementById('guaranteeActBanner');
 
-    if (totalPaid === 0 && INVOICE_AMOUNT === 0) {
+    if (totalPaidKop === 0 && INVOICE_KOPECKS === 0) {
       if (balanceEl) {
-        balanceEl.textContent = 'Гарантийное обслуживание (0.00 ₽)';
+        balanceEl.textContent = 'Гарантийный акт (0 ₽)';
         balanceEl.className = 'status-badge badge-win';
       }
       if (guaranteeBanner) guaranteeBanner.classList.add('active');
-    } else if (diff === 0) {
+    } else if (diffKop === 0) {
       if (balanceEl) {
-        balanceEl.textContent = 'Оплачено полностью (Баланс 0.00 ₽)';
+        balanceEl.textContent = 'Оплачено полностью';
         balanceEl.className = 'status-badge badge-win';
       }
       if (guaranteeBanner) guaranteeBanner.classList.remove('active');
-    } else if (diff > 0) {
+    } else if (diffKop > 0) {
       if (balanceEl) {
-        balanceEl.textContent = 'К доплате: ' + formatMoney(diff);
-        balanceEl.className = 'status-badge badge-fail';
+        balanceEl.textContent = 'К доплате: ' + formatRubSummary(diffKop);
+        balanceEl.className = 'status-badge badge-warn';
       }
       if (guaranteeBanner) guaranteeBanner.classList.remove('active');
     } else {
       if (balanceEl) {
-        balanceEl.textContent = 'Сдача пациенту: ' + formatMoney(Math.abs(diff));
+        balanceEl.textContent = 'Сдача пациенту: ' + formatRubSummary(Math.abs(diffKop));
         balanceEl.className = 'status-badge badge-win';
       }
       if (guaranteeBanner) guaranteeBanner.classList.remove('active');
     }
 
-    updateReceiptTicket(cashVal, cardVal, sbpVal, depositVal);
+    updateReceiptTicket(cash.value, card.value, sbp.value, deposit.value);
   }
 
-  function updateReceiptTicket(cash, card, sbp, deposit) {
+  function updateReceiptTicket(cashKop, cardKop, sbpKop, depositKop) {
     var rTotal = document.getElementById('receiptTotal');
-    if (rTotal) rTotal.textContent = formatMoney(INVOICE_AMOUNT);
+    if (rTotal) rTotal.textContent = formatKopecks(INVOICE_KOPECKS);
 
     var rCash = document.getElementById('receiptCash');
-    if (rCash) rCash.textContent = formatMoney(cash);
+    if (rCash) rCash.textContent = formatKopecks(cashKop);
 
     var rCard = document.getElementById('receiptCard');
-    if (rCard) rCard.textContent = formatMoney(card);
+    if (rCard) rCard.textContent = formatKopecks(cardKop);
 
     var rSbp = document.getElementById('receiptSbp');
-    if (rSbp) rSbp.textContent = formatMoney(sbp);
+    if (rSbp) rSbp.textContent = formatKopecks(sbpKop);
 
     var rDeposit = document.getElementById('receiptDeposit');
-    if (rDeposit) rDeposit.textContent = formatMoney(deposit);
+    if (rDeposit) rDeposit.textContent = formatKopecks(depositKop);
 
     var rDate = document.getElementById('receiptDate');
     if (rDate) {
@@ -85,21 +131,21 @@
     }
   }
 
-  function setTenders(cash, card, sbp, deposit, invoice) {
-    if (typeof invoice === 'number') {
-      INVOICE_AMOUNT = invoice;
+  function setTenders(cashRub, cardRub, sbpRub, depositRub, invoiceKop) {
+    if (typeof invoiceKop === 'number') {
+      INVOICE_KOPECKS = invoiceKop;
       var invEl = document.getElementById('cashierInvoiceDue');
-      if (invEl) invEl.textContent = formatMoney(INVOICE_AMOUNT);
+      if (invEl) invEl.textContent = formatRubSummary(INVOICE_KOPECKS);
     }
     var cIn = document.getElementById('inputCash');
     var dIn = document.getElementById('inputCard');
     var sIn = document.getElementById('inputSbp');
     var pIn = document.getElementById('inputDeposit');
 
-    if (cIn) cIn.value = cash;
-    if (dIn) dIn.value = card;
-    if (sIn) sIn.value = sbp;
-    if (pIn) pIn.value = deposit;
+    if (cIn) cIn.value = String(cashRub);
+    if (dIn) dIn.value = String(cardRub);
+    if (sIn) sIn.value = String(sbpRub);
+    if (pIn) pIn.value = String(depositRub);
 
     recalculateCashier();
   }
@@ -115,21 +161,21 @@
     var btnFullCard = document.getElementById('btnSplit100Card');
     if (btnFullCard) {
       btnFullCard.addEventListener('click', function () {
-        setTenders(0, 18500, 0, 0, 18500);
+        setTenders(0, 18500, 0, 0, 1850000);
       });
     }
 
     var btnFullSbp = document.getElementById('btnSplit100Sbp');
     if (btnFullSbp) {
       btnFullSbp.addEventListener('click', function () {
-        setTenders(0, 0, 18500, 0, 18500);
+        setTenders(0, 0, 18500, 0, 1850000);
       });
     }
 
     var btnHalfSplit = document.getElementById('btnSplitHalf');
     if (btnHalfSplit) {
       btnHalfSplit.addEventListener('click', function () {
-        setTenders(5000, 10000, 3500, 0, 18500);
+        setTenders(5000, 10000, 3500, 0, 1850000);
       });
     }
 
@@ -140,7 +186,7 @@
       });
     }
 
-    setTenders(tenders.cash, tenders.card, tenders.sbp, tenders.deposit, INVOICE_AMOUNT);
+    setTenders(INITIAL_TENDERS.cash, INITIAL_TENDERS.card, INITIAL_TENDERS.sbp, INITIAL_TENDERS.deposit, INVOICE_KOPECKS);
   }
 
   if (document.readyState === 'loading') {

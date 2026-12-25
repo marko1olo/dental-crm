@@ -17,6 +17,8 @@
   <meta property="og:description" content="Открытая архитектура для соло-врачей и стоматологических клиник: расписание, одонтограмма FDI, 3D КЛКТ/DICOM, планы лечения, сплит-касса и клиентский портал.">
   <meta property="og:image" content="https://marko1olo.github.io/dental-crm/screenshots/showcase/chairside-odontogram.png">
 
+  <!-- Content Security Policy: self-first, zero external CDN or inline executable scripts -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
   <!-- Modular Stylesheets -->
   <link rel="stylesheet" href="styles/variables.css">
   <link rel="stylesheet" href="styles/header-hero.css">
@@ -50,6 +52,7 @@
           <li><a href="#doctorAutonomy" class="nav-link">Принципы</a></li>
           <li><a href="#clinicalModules" class="nav-link">Интерактив</a></li>
           <li><a href="#quickstartInstall" class="nav-link">Запуск</a></li>
+          <li><a href="README.md" class="nav-link">Документация</a></li>
           <li><a href="https://github.com/marko1olo/dental-crm" class="nav-link" target="_blank" rel="noopener noreferrer">GitHub</a></li>
         </ul>
       </nav>
@@ -57,8 +60,8 @@
       <div class="header-actions">
         <!-- 5-Theme Switcher Dropdown -->
         <div class="theme-selector-wrap">
-          <button type="button" class="theme-btn" id="themeToggleBtn" aria-label="Выбрать тему оформления" aria-haspopup="true">
-            <svg class="icon icon-sm" viewBox="0 0 24 24">
+          <button type="button" class="theme-btn" id="themeToggleBtn" aria-label="Выбрать тему оформления" aria-haspopup="menu" aria-expanded="false" aria-controls="themeDropdown">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="12" r="5"/>
               <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
             </svg>
@@ -66,19 +69,19 @@
           </button>
           <div class="theme-dropdown" id="themeDropdown" role="menu">
             <button type="button" class="theme-opt-btn active" data-theme-val="dark" role="menuitem">
-              <span class="theme-dot" style="background: #2ccab5;"></span> Dark Slate
+              <span class="theme-dot theme-dot-dark" aria-hidden="true"></span> Dark Slate
             </button>
             <button type="button" class="theme-opt-btn" data-theme-val="light" role="menuitem">
-              <span class="theme-dot" style="background: #0d9488;"></span> Light Clinical
+              <span class="theme-dot theme-dot-light" aria-hidden="true"></span> Light Clinical
             </button>
             <button type="button" class="theme-opt-btn" data-theme-val="cyber-xray" role="menuitem">
-              <span class="theme-dot" style="background: #00f0ff;"></span> Cyber X-Ray
+              <span class="theme-dot theme-dot-cyber" aria-hidden="true"></span> Cyber X-Ray
             </button>
             <button type="button" class="theme-opt-btn" data-theme-val="ocean" role="menuitem">
-              <span class="theme-dot" style="background: #468189;"></span> Ocean Deep
+              <span class="theme-dot theme-dot-ocean" aria-hidden="true"></span> Ocean Deep
             </button>
             <button type="button" class="theme-opt-btn" data-theme-val="calm-teal" role="menuitem">
-              <span class="theme-dot" style="background: #70a9a1;"></span> Calm Teal
+              <span class="theme-dot theme-dot-calm" aria-hidden="true"></span> Calm Teal
             </button>
           </div>
         </div>
@@ -101,7 +104,7 @@
       <div class="container">
         <div class="hero-header">
           <div class="hero-pill">
-            <span class="hero-dot"></span>
+            <span class="hero-dot" aria-hidden="true"></span>
             <span>PostgreSQL 18 · Fastify 5 · React 19 · DICOM 3D MPR · Electron 35 · Capacitor 8</span>
           </div>
           <h1 class="hero-title">
@@ -146,9 +149,9 @@
             <div>
               <div class="arch-header">Верхняя челюсть (18..11 · 21..28)</div>
               <div class="arch-row">
-                <div id="upperRightArch" style="display:flex;gap:0.35rem;"></div>
+                <div id="upperRightArch" class="flex-row-gap-sm"></div>
                 <div class="arch-separator"></div>
-                <div id="upperLeftArch" style="display:flex;gap:0.35rem;"></div>
+                <div id="upperLeftArch" class="flex-row-gap-sm"></div>
               </div>
             </div>
 
@@ -156,9 +159,9 @@
             <div>
               <div class="arch-header">Нижняя челюсть (48..41 · 31..38)</div>
               <div class="arch-row">
-                <div id="lowerRightArch" style="display:flex;gap:0.35rem;"></div>
+                <div id="lowerRightArch" class="flex-row-gap-sm"></div>
                 <div class="arch-separator"></div>
-                <div id="lowerLeftArch" style="display:flex;gap:0.35rem;"></div>
+                <div id="lowerLeftArch" class="flex-row-gap-sm"></div>
               </div>
             </div>
           </div>
@@ -198,7 +201,7 @@
         <span class="section-tag">Живой интерфейс</span>
         <h2 class="section-title">Ключевые экраны системы</h2>
         <p class="section-desc">
-          Актуальные снимки рабочего интерфейса React 19 + Fastify 5 (десктоп 1440×900 в светлой/тёмной темах и мобильный контур 390×844).
+          Снимки рабочего интерфейса React 19 + Fastify 5 (десктоп 1440×900 в светлой и тёмной темах, мобильный контур 390×844 и 780×1688 2×).
         </p>
 
         <div class="gallery-grid">
@@ -295,7 +298,7 @@
               <img src="screenshots/showcase/documents-catalog.png" alt="Реестр медицинских документов и бланков" loading="lazy">
             </div>
             <div class="gallery-caption">
-              <span class="gallery-badge">Документы · 17 бланков</span>
+              <span class="gallery-badge">Документы · Конструктор</span>
               <h3 class="gallery-title">Реестр клинических форм и договоров</h3>
               <p class="gallery-desc">Быстрый выпуск договоров, информированных согласий, справок на вычет КНД 1151156 и печатных бланков из контекста пациента.</p>
             </div>
@@ -363,7 +366,7 @@
               <img src="screenshots/showcase/schedule-mobile.png" alt="Мобильное расписание 390x844" loading="lazy">
             </div>
             <div class="gallery-caption">
-              <span class="gallery-badge">Mobile · HIG</span>
+              <span class="gallery-badge">Mobile · 780×1688 (2×)</span>
               <h3 class="gallery-title">Расписание для планшета и телефона</h3>
               <p class="gallery-desc">Компактная недельная полоса без нагромождения и плавающая кнопка новой записи внизу экрана.</p>
             </div>
@@ -509,38 +512,38 @@
         </p>
 
         <!-- Module Tabs Navigation -->
-        <div class="modules-tabs-nav">
-          <button type="button" class="mod-tab-btn active" data-tab="tabDicom">
-            <svg class="icon icon-sm" viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+        <div class="modules-tabs-nav" role="tablist" aria-label="Интерактивные модули">
+          <button type="button" class="mod-tab-btn active" data-tab="tabDicom" role="tab" aria-selected="true" aria-controls="tabDicom">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
             <span>Срез КЛКТ / HU</span>
           </button>
-          <button type="button" class="mod-tab-btn" data-tab="tabCashier">
-            <svg class="icon icon-sm" viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+          <button type="button" class="mod-tab-btn" data-tab="tabCashier" role="tab" aria-selected="false" aria-controls="tabCashier">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
             <span>Сплит-касса</span>
           </button>
-          <button type="button" class="mod-tab-btn" data-tab="tabSchedule">
-            <svg class="icon icon-sm" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <button type="button" class="mod-tab-btn" data-tab="tabSchedule" role="tab" aria-selected="false" aria-controls="tabSchedule">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
             <span>Сетка расписания</span>
           </button>
         </div>
 
         <!-- Tab 1: 3D DICOM Viewer Studio -->
-        <div class="module-panel active" id="tabDicom">
+        <div class="module-panel active" id="tabDicom" role="tabpanel">
           <div class="dicom-card">
             <div class="dicom-grid">
               <div class="dicom-viewport">
-                <canvas id="dicomCanvas" width="640" height="420"></canvas>
+                <canvas id="dicomCanvas" width="640" height="420" aria-label="Симулятор аксиального среза КЛКТ с измерением плотности"></canvas>
                 <div class="dicom-hud-top">
-                  <div class="dicom-hud-pill" id="dicomHudSlice">СРЕЗ: 32 / 64 (Z: 0.0 мм)</div>
+                  <div class="dicom-hud-pill" id="dicomHudSlice">Срез: 32 / 64 (Z: 0.0 мм)</div>
                   <div class="dicom-hud-pill" id="dicomHudWindow">WW: 2800 HU | WL: 600 HU</div>
-                  <div class="dicom-hud-pill" id="dicomHudProbe">ЗОНД: Наведите курсор</div>
+                  <div class="dicom-hud-pill" id="dicomHudProbe">Зонд: наведите курсор</div>
                 </div>
               </div>
 
               <div class="dicom-controls-sidebar">
                 <div class="dicom-slider-item">
                   <div class="slider-label-row">
-                    <span>Позиция среза (Z-ось)</span>
+                    <label for="dicomSliceSlider">Позиция среза (Z-ось)</label>
                     <span class="slider-value-badge" id="dicomSliceVal">32 / 64</span>
                   </div>
                   <input type="range" id="dicomSliceSlider" min="1" max="64" value="32">
@@ -548,7 +551,7 @@
 
                 <div class="dicom-slider-item">
                   <div class="slider-label-row">
-                    <span>Window Level (Яркость)</span>
+                    <label for="dicomWlSlider">Window Level (Яркость)</label>
                     <span class="slider-value-badge" id="dicomWlVal">600 HU</span>
                   </div>
                   <input type="range" id="dicomWlSlider" min="-200" max="1400" step="50" value="600">
@@ -564,8 +567,8 @@
                 </div>
 
                 <div>
-                  <button type="button" class="btn btn-secondary btn-sm" id="btnDicomCrosshair" style="width:100%;">
-                    <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/></svg>
+                  <button type="button" class="btn btn-secondary btn-sm w-full" id="btnDicomCrosshair">
+                    <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/></svg>
                     <span>Перекрестие визира</span>
                   </button>
                 </div>
@@ -575,60 +578,66 @@
         </div>
 
         <!-- Tab 2: Cash Desk & Split Payment Calculator -->
-        <div class="module-panel" id="tabCashier">
+        <div class="module-panel" id="tabCashier" role="tabpanel">
           <div class="cashier-calc-card">
             <div class="cashier-grid">
               <div class="cashier-tenders">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
-                  <span style="font-weight:700;font-size:0.95rem;">Счёт на оплату:</span>
-                  <span style="font-family:var(--font-mono);font-size:1.15rem;font-weight:800;color:var(--accent-light);" id="cashierInvoiceDue">18 500 ₽</span>
+                <div class="cashier-due-header">
+                  <span class="cashier-due-label">Счёт на оплату:</span>
+                  <span class="cashier-due-amount" id="cashierInvoiceDue">18 500 ₽</span>
                 </div>
 
                 <div class="tender-row">
-                  <div class="tender-label">
-                    <svg class="icon icon-sm" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/></svg>
+                  <label class="tender-label" for="inputCash">
+                    <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/></svg>
                     <span>Наличные</span>
-                  </div>
+                  </label>
                   <div class="tender-input-wrap">
-                    <input type="number" class="tender-input" id="inputCash" value="5000">
+                    <input type="number" min="0" step="0.01" class="tender-input" id="inputCash" value="5000">
                     <span class="currency-sym">₽</span>
                   </div>
                 </div>
 
                 <div class="tender-row">
-                  <div class="tender-label">
-                    <svg class="icon icon-sm" viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+                  <label class="tender-label" for="inputCard">
+                    <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
                     <span>Банковская карта (Эквайринг)</span>
-                  </div>
+                  </label>
                   <div class="tender-input-wrap">
-                    <input type="number" class="tender-input" id="inputCard" value="10000">
+                    <input type="number" min="0" step="0.01" class="tender-input" id="inputCard" value="10000">
                     <span class="currency-sym">₽</span>
                   </div>
                 </div>
 
                 <div class="tender-row">
-                  <div class="tender-label">
-                    <svg class="icon icon-sm" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                  <label class="tender-label" for="inputSbp">
+                    <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
                     <span>СБП QR</span>
-                  </div>
+                  </label>
                   <div class="tender-input-wrap">
-                    <input type="number" class="tender-input" id="inputSbp" value="3500">
+                    <input type="number" min="0" step="0.01" class="tender-input" id="inputSbp" value="3500">
                     <span class="currency-sym">₽</span>
                   </div>
                 </div>
 
                 <div class="tender-row">
-                  <div class="tender-label">
-                    <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                  <label class="tender-label" for="inputDeposit">
+                    <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                     <span>Депозит / Семейный баланс</span>
-                  </div>
+                  </label>
                   <div class="tender-input-wrap">
-                    <input type="number" class="tender-input" id="inputDeposit" value="0">
+                    <input type="number" min="0" step="0.01" class="tender-input" id="inputDeposit" value="0">
                     <span class="currency-sym">₽</span>
                   </div>
                 </div>
 
-                <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-top:0.5rem;">
+                <div class="cashier-summary-bar" aria-live="polite">
+                  <span class="cashier-summary-total">Итого внесено:<strong id="cashierTotalPaid">18 500 ₽</strong></span>
+                  <span class="status-badge badge-win" id="cashierBalanceStatus">Оплачено полностью</span>
+                </div>
+                <p class="cashier-validation-note" id="cashierValidationNote" role="alert"></p>
+
+                <div class="flex-row-wrap-gap">
                   <button type="button" class="preset-btn" id="btnSplit100Card">Всё на карту</button>
                   <button type="button" class="preset-btn" id="btnSplit100Sbp">Всё через СБП</button>
                   <button type="button" class="preset-btn" id="btnSplitHalf">Комбинированный сплит</button>
@@ -640,45 +649,44 @@
               <div>
                 <div class="receipt-ticket">
                   <div class="receipt-header">
-                    <div class="receipt-clinic-name">ООО «ДЕНТЕ СТОМАТОЛОГИЯ»</div>
-                    <div>ИНН 7701234567 · г. Москва</div>
-                    <div>КАССОВЫЙ ЧЕК / ПРИХОД</div>
-                    <div id="receiptDate">26.09.2026 21:28</div>
+                    <div class="receipt-clinic-name">Пример чека клиники</div>
+                    <div>Кассовый чек · Приход (демо-образец)</div>
+                    <div id="receiptDate">Демо-дата</div>
                   </div>
                   <div>
                     <div class="receipt-row">
                       <span>Лечение периодонтита K04.5</span>
-                      <span>18 500.00 ₽</span>
+                      <span>18 500,00 ₽</span>
                     </div>
                     <div class="receipt-row receipt-total-row">
-                      <span>ИТОГО К ОПЛАТЕ:</span>
-                      <span id="receiptTotal">18 500.00 ₽</span>
+                      <span>Итого к оплате:</span>
+                      <span id="receiptTotal">18 500,00 ₽</span>
                     </div>
-                    <div class="receipt-row" style="margin-top:0.5rem;">
-                      <span>НАЛИЧНЫМИ:</span>
-                      <span id="receiptCash">5 000.00 ₽</span>
+                    <div class="receipt-row receipt-spacer">
+                      <span>Наличными:</span>
+                      <span id="receiptCash">5 000,00 ₽</span>
                     </div>
                     <div class="receipt-row">
-                      <span>БАНКОВСКОЙ КАРТОЙ:</span>
-                      <span id="receiptCard">10 000.00 ₽</span>
+                      <span>Банковской картой:</span>
+                      <span id="receiptCard">10 000,00 ₽</span>
                     </div>
                     <div class="receipt-row">
                       <span>СБП QR:</span>
-                      <span id="receiptSbp">3 500.00 ₽</span>
+                      <span id="receiptSbp">3 500,00 ₽</span>
                     </div>
                     <div class="receipt-row">
-                      <span>ДЕПОЗИТ:</span>
-                      <span id="receiptDeposit">0.00 ₽</span>
+                      <span>Депозит:</span>
+                      <span id="receiptDeposit">0,00 ₽</span>
                     </div>
                   </div>
-                  <div style="border-top:1px dashed #94a3b8;padding-top:0.5rem;font-size:0.7rem;color:#64748b;text-align:center;">
-                    Фискальный чек · Без скрытых комиссий
+                  <div class="receipt-footer-note">
+                    Расчёт в целых копейках · Демонстрационный предпросмотр
                   </div>
                 </div>
 
                 <div class="guarantee-act-banner" id="guaranteeActBanner">
-                  <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-                  <span>Гарантийное обслуживание: оформляется внутренний гарантийный акт без ошибки нулевого чека ККТ.</span>
+                  <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                  <span>Гарантийное обслуживание: оформляется внутренний гарантийный акт без ошибки нулевого чека.</span>
                 </div>
               </div>
             </div>
@@ -686,11 +694,11 @@
         </div>
 
         <!-- Tab 3: Dense Clinical Schedule HIG -->
-        <div class="module-panel" id="tabSchedule">
+        <div class="module-panel" id="tabSchedule" role="tabpanel">
           <div class="schedule-preview-card">
             <div class="schedule-header-bar">
-              <div style="font-weight:700;font-size:0.85rem;display:flex;align-items:center;gap:0.5rem;">
-                <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              <div class="schedule-header-title">
+                <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                 <span>Клиническое расписание: Кабинет 1</span>
               </div>
               <span class="badge-win status-badge">Врач: Смирнова А.В. (Терапевт)</span>
@@ -701,7 +709,7 @@
                 <div class="timeline-slot-cell">
                   <div class="appointment-chip chip-therapy">
                     <span>Иванов П.С. · Кариес 26 · Медкарта заполнена</span>
-                    <span style="font-family:var(--font-mono);font-size:0.75rem;">09:00–10:00 · 4 200 ₽</span>
+                    <span class="appointment-meta">09:00–10:00 · 4 200 ₽</span>
                   </div>
                 </div>
               </div>
@@ -710,7 +718,7 @@
                 <div class="timeline-slot-cell">
                   <div class="appointment-chip chip-surgery">
                     <span>Кузнецов Д.А. · Удаление ретинированного 38 зуба</span>
-                    <span style="font-family:var(--font-mono);font-size:0.75rem;">10:00–11:00 · 8 500 ₽</span>
+                    <span class="appointment-meta">10:00–11:00 · 8 500 ₽</span>
                   </div>
                 </div>
               </div>
@@ -719,14 +727,14 @@
                 <div class="timeline-slot-cell">
                   <div class="appointment-chip chip-ortho">
                     <span>Васильева Е.М. · Фиксация циркониевой коронки 21</span>
-                    <span style="font-family:var(--font-mono);font-size:0.75rem;">11:00–12:00 · 18 000 ₽</span>
+                    <span class="appointment-meta">11:00–12:00 · 18 000 ₽</span>
                   </div>
                 </div>
               </div>
               <div class="timeline-row">
                 <div class="timeline-time-cell">12:00</div>
                 <div class="timeline-slot-cell">
-                  <span style="font-size:0.78rem;color:var(--text-dim);font-style:italic;">Свободное окно (запись без обязательного выбора ассистента)</span>
+                  <span class="timeline-empty-note">Свободное окно (запись без обязательного выбора ассистента)</span>
                 </div>
               </div>
             </div>
@@ -747,16 +755,16 @@
         </p>
 
         <!-- OS Selection Tabs -->
-        <div class="install-tabs">
-          <button type="button" class="install-tab-btn active" data-target="paneSource">Локальный запуск (Dev)</button>
-          <button type="button" class="install-tab-btn" data-target="paneMac">macOS (LaunchAgent)</button>
-          <button type="button" class="install-tab-btn" data-target="paneWin">Windows (Service)</button>
-          <button type="button" class="install-tab-btn" data-target="paneCli">DENTE CLI</button>
-          <button type="button" class="install-tab-btn" data-target="paneDocker">Docker Compose</button>
+        <div class="install-tabs" role="tablist" aria-label="Способы запуска">
+          <button type="button" class="install-tab-btn active" data-target="paneSource" role="tab" aria-selected="true" aria-controls="paneSource">Локальный запуск (Dev)</button>
+          <button type="button" class="install-tab-btn" data-target="paneMac" role="tab" aria-selected="false" aria-controls="paneMac">macOS (LaunchAgent)</button>
+          <button type="button" class="install-tab-btn" data-target="paneWin" role="tab" aria-selected="false" aria-controls="paneWin">Windows (Service)</button>
+          <button type="button" class="install-tab-btn" data-target="paneCli" role="tab" aria-selected="false" aria-controls="paneCli">DENTE CLI</button>
+          <button type="button" class="install-tab-btn" data-target="paneDocker" role="tab" aria-selected="false" aria-controls="paneDocker">Docker Compose</button>
         </div>
 
         <!-- Pane: Local Source Dev -->
-        <div class="install-pane active" id="paneSource">
+        <div class="install-pane active" id="paneSource" role="tabpanel">
           <div class="terminal-card">
             <div class="terminal-header">
               <div class="terminal-dots">
@@ -782,7 +790,7 @@
         </div>
 
         <!-- Pane: macOS -->
-        <div class="install-pane" id="paneMac">
+        <div class="install-pane" id="paneMac" role="tabpanel">
           <div class="terminal-card">
             <div class="terminal-header">
               <div class="terminal-dots">
@@ -809,7 +817,7 @@
         </div>
 
         <!-- Pane: Windows -->
-        <div class="install-pane" id="paneWin">
+        <div class="install-pane" id="paneWin" role="tabpanel">
           <div class="terminal-card">
             <div class="terminal-header">
               <div class="terminal-dots">
@@ -835,7 +843,7 @@
         </div>
 
         <!-- Pane: CLI -->
-        <div class="install-pane" id="paneCli">
+        <div class="install-pane" id="paneCli" role="tabpanel">
           <div class="terminal-card">
             <div class="terminal-header">
               <div class="terminal-dots">
@@ -855,27 +863,25 @@
                 <code class="cmd-code" id="cliTerminalCmd">npm run dente:doctor</code>
                 <button type="button" class="cmd-copy-btn">Копировать</button>
               </div>
-              <div class="terminal-output" id="cliTerminalOutput">
+              <div class="terminal-output" id="cliTerminalOutput"># Пример вывода команды npm run dente:doctor
 ========================================================================
   DENTE Dental CRM — Environment Diagnostic Doctor
 ========================================================================
   <span class="out-ok">[OK]</span>    OS Platform             : Linux / macOS / Windows (x64/arm64)
-  <span class="out-ok">[OK]</span>    Node.js Engine          : v24.x (Node.js &gt;= 22 verified)
+  <span class="out-ok">[OK]</span>    Node.js Engine          : Node.js &gt;= 22 required
   <span class="out-ok">[OK]</span>    Port 4000 (API/Web)     : Available (Ready to bind)
   <span class="out-ok">[OK]</span>    Port 4100 (WS Broker)   : Available (Ready to bind)
   <span class="out-ok">[OK]</span>    PostgreSQL Ports        : 5432 (Default PostgreSQL Listening)
-  <span class="out-ok">[OK]</span>    LAN Network IP          : 192.168.1.100 (Tablet access endpoint)
-  <span class="out-ok">[OK]</span>    Disk Space (&gt;2 GB)      : 120.40 GB free (Min: 2.0 GB required)
-  <span class="out-ok">[OK]</span>    Database Connection     : Connected to dental_crm (PostgreSQL 18)
+  <span class="out-ok">[OK]</span>    LAN Network IP          : 192.168.1.100 (example LAN address)
+  <span class="out-ok">[OK]</span>    Database Connection     : PostgreSQL 18 ready
 ------------------------------------------------------------------------
-<span class="out-cyan">Diagnostic Summary: 8 passed, 0 warnings, 0 failures.</span>
-              </div>
+<span class="out-cyan">Sample output — actual checks depend on your local machine.</span></div>
             </div>
           </div>
         </div>
 
         <!-- Pane: Docker -->
-        <div class="install-pane" id="paneDocker">
+        <div class="install-pane" id="paneDocker" role="tabpanel">
           <div class="terminal-card">
             <div class="terminal-header">
               <div class="terminal-dots">
@@ -973,7 +979,7 @@ Service web       Running (Nginx serving Vite build on port 80)
 
       <div class="footer-bottom-bar">
         <div>© 2026 DENTE Dental CRM · React 19, Fastify 5, PostgreSQL 18.</div>
-        <div class="tars-badge">LOCAL-FIRST · INTEGER MONEY · MULTI-PLATFORM</div>
+        <div class="footer-meta-badge">Local-first · Integer money · Multi-platform</div>
       </div>
     </div>
   </footer>

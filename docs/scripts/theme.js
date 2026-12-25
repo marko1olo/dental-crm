@@ -17,10 +17,27 @@
 
   var STORAGE_KEY = 'dente-theme-pref';
 
+  function safeReadStorage(key) {
+    try {
+      return window.localStorage ? window.localStorage.getItem(key) : null;
+    } catch (err) {
+      console.warn('Theme storage read skipped:', err);
+      return null;
+    }
+  }
+
+  function safeWriteStorage(key, val) {
+    try {
+      if (window.localStorage) window.localStorage.setItem(key, val);
+    } catch (err) {
+      console.warn('Theme storage write skipped:', err);
+    }
+  }
+
   function applyTheme(themeKey) {
     if (!THEMES[themeKey]) themeKey = 'dark';
     document.documentElement.setAttribute('data-theme', themeKey);
-    localStorage.setItem(STORAGE_KEY, themeKey);
+    safeWriteStorage(STORAGE_KEY, themeKey);
     syncThemeUi(themeKey);
   }
 
@@ -56,7 +73,7 @@
   }
 
   function initTheme() {
-    var saved = localStorage.getItem(STORAGE_KEY);
+    var saved = safeReadStorage(STORAGE_KEY);
     if (!saved) {
       if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
         saved = 'light';
@@ -69,19 +86,28 @@
     var triggerBtn = document.getElementById('themeToggleBtn');
     var dropdown = document.getElementById('themeDropdown');
 
+    function setDropdownOpen(isOpen) {
+      if (!dropdown || !triggerBtn) return;
+      dropdown.classList.toggle('open', isOpen);
+      triggerBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    }
+
     if (triggerBtn && dropdown) {
+      setDropdownOpen(false);
       triggerBtn.addEventListener('click', function (e) {
         e.stopPropagation();
-        var isOpen = dropdown.classList.contains('open');
-        if (isOpen) {
-          dropdown.classList.remove('open');
-        } else {
-          dropdown.classList.add('open');
-        }
+        setDropdownOpen(!dropdown.classList.contains('open'));
       });
 
       document.addEventListener('click', function () {
-        dropdown.classList.remove('open');
+        setDropdownOpen(false);
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && dropdown.classList.contains('open')) {
+          setDropdownOpen(false);
+          triggerBtn.focus();
+        }
       });
 
       dropdown.addEventListener('click', function (e) {
@@ -89,7 +115,8 @@
         if (opt) {
           var targetTheme = opt.getAttribute('data-theme-val');
           applyTheme(targetTheme);
-          dropdown.classList.remove('open');
+          setDropdownOpen(false);
+          triggerBtn.focus();
         }
       });
     }
@@ -97,7 +124,7 @@
     // React to system color scheme changes if user hasn't explicitly set preference
     if (window.matchMedia) {
       window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
-        if (!localStorage.getItem(STORAGE_KEY)) {
+        if (!safeReadStorage(STORAGE_KEY)) {
           applyTheme(e.matches ? 'dark' : 'light');
         }
       });

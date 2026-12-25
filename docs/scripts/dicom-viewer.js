@@ -129,7 +129,7 @@
     var zCoord = ((currentSlice - 32) * 0.5).toFixed(1);
     var sliceEl = document.getElementById('dicomHudSlice');
     if (sliceEl) {
-      sliceEl.textContent = 'СРЕЗ: ' + currentSlice + ' / ' + totalSlices + ' (Z: ' + (zCoord > 0 ? '+' : '') + zCoord + ' мм)';
+      sliceEl.textContent = 'Срез: ' + currentSlice + ' / ' + totalSlices + ' (Z: ' + (zCoord > 0 ? '+' : '') + zCoord + ' мм)';
     }
 
     var winEl = document.getElementById('dicomHudWindow');
@@ -142,10 +142,22 @@
       if (isHovered) {
         var hu = Math.round(calculateHU(mouseX, mouseY, currentSlice));
         var tissue = hu > 1200 ? 'Кортикальная кость' : (hu > 400 ? 'Губчатая кость' : (hu > 0 ? 'Мягкие ткани' : 'Воздух'));
-        probeEl.textContent = 'ЗОНД: ' + (hu > 0 ? '+' : '') + hu + ' HU (' + tissue + ')';
+        probeEl.textContent = 'Зонд: ' + (hu > 0 ? '+' : '') + hu + ' HU (' + tissue + ')';
       } else {
-        probeEl.textContent = 'ЗОНД: Наведите курсор на срез';
+        probeEl.textContent = 'Зонд: наведите курсор на срез';
       }
+    }
+  }
+
+  function resizeCanvas() {
+    if (!canvas) return;
+    var rect = canvas.getBoundingClientRect();
+    var targetW = Math.round(rect.width);
+    var targetH = Math.round(rect.height);
+    if (targetW > 0 && targetH > 0) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+      renderSlice();
     }
   }
 
@@ -154,10 +166,8 @@
     if (!canvas) return;
     ctx = canvas.getContext('2d');
 
-    // Resize canvas to internal display pixel ratio
-    var rect = canvas.getBoundingClientRect();
-    canvas.width = rect.width || 640;
-    canvas.height = rect.height || 420;
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
 
     // Slice Slider
     var sliceSlider = document.getElementById('dicomSliceSlider');
@@ -212,17 +222,19 @@
       });
     }
 
-    // Canvas Mouse Listeners
-    canvas.addEventListener('mousemove', function (e) {
+    function updateProbeFromEvent(e) {
       var r = canvas.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return;
       mouseX = (e.clientX - r.left) * (canvas.width / r.width);
       mouseY = (e.clientY - r.top) * (canvas.height / r.height);
       isHovered = true;
       updateHUD();
       renderSlice();
-    });
+    }
 
-    canvas.addEventListener('mouseleave', function () {
+    canvas.addEventListener('pointermove', updateProbeFromEvent);
+    canvas.addEventListener('pointerdown', updateProbeFromEvent);
+    canvas.addEventListener('pointerleave', function () {
       isHovered = false;
       updateHUD();
       renderSlice();

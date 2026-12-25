@@ -43,7 +43,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #041014;
+  color: var(--accent-on-primary);
   box-shadow: 0 2px 8px var(--accent-glow);
   flex-shrink: 0;
 }
@@ -63,10 +63,9 @@
 }
 
 .brand-subtitle {
-  font-size: 0.65rem;
+  font-size: 0.68rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.03em;
   color: var(--accent-light);
   white-space: nowrap;
 }
@@ -85,6 +84,7 @@
   color: var(--text-muted);
   transition: color var(--transition-fast);
   padding: 0.4rem 0.2rem;
+  white-space: nowrap;
 }
 .nav-link:hover {
   color: var(--text-main);
@@ -169,6 +169,11 @@
   border-radius: 50%;
   flex-shrink: 0;
 }
+.theme-dot-dark { background: #2ccab5; }
+.theme-dot-light { background: #0f766e; }
+.theme-dot-cyber { background: #00f0ff; }
+.theme-dot-ocean { background: #5ea1a9; }
+.theme-dot-calm { background: #7ab3ab; }
 
 /* ==========================================================================
    Hero Section
@@ -189,16 +194,17 @@
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   color: var(--accent-light);
   background: var(--accent-glow);
   border: 1px solid var(--border-subtle);
-  padding: 0.3rem 0.85rem;
+  padding: 0.35rem 0.9rem;
   border-radius: var(--radius-full);
   margin-bottom: 1.25rem;
+  flex-wrap: wrap;
+  justify-content: center;
 }
 
 .hero-dot {
@@ -333,13 +339,12 @@
 }
 
 .arch-header {
-  font-size: 0.7rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   color: var(--text-dim);
   text-align: center;
-  margin-bottom: 0.4rem;
+  margin-bottom: 0.45rem;
 }
 
 .arch-row {
@@ -400,12 +405,11 @@
 }
 
 .tooth-status-code {
-  font-size: 0.65rem;
+  font-size: 0.68rem;
   font-weight: 800;
   line-height: 1;
   padding: 0.1rem 0.25rem;
   border-radius: 3px;
-  text-transform: uppercase;
 }
 
 /* Tooth Status States */
@@ -496,9 +500,8 @@
 }
 
 .hud-metric-label {
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font-size: 0.75rem;
+  letter-spacing: 0.01em;
   color: var(--text-dim);
   font-weight: 600;
 }

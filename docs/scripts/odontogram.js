@@ -45,8 +45,8 @@
       gain.connect(audioCtx.destination);
       osc.start();
       osc.stop(audioCtx.currentTime + 0.06);
-    } catch (e) {
-      // Audio autoplay policy fallback
+    } catch (err) {
+      console.warn('Web Audio feedback skipped:', err);
     }
   }
 
@@ -54,12 +54,15 @@
     return '<svg class="tooth-icon-svg" viewBox="0 0 24 24"><path d="M12 2C8 2 6 5 6 9c0 4 2 8 3 13 0 .5.5 1 1 1s1-.5 1-1c.5-3 1-5 1-8 0 3 .5 5 1 8 0 .5.5 1 1 1s1-.5 1-1c1-5 3-9 3-13 0-4-2-7-6-7z"/></svg>';
   }
 
-  function formatMoney(num) {
-    return num.toLocaleString('ru-RU') + ' ₽';
+  function formatMinorUnits(minorUnits) {
+    var str = String(Math.abs(Math.trunc(minorUnits))).padStart(3, '0');
+    var rubles = Number(str.slice(0, -2));
+    var kop = str.slice(-2);
+    return rubles.toLocaleString('ru-RU') + (kop !== '00' ? ',' + kop : '') + ' ₽';
   }
 
   function recalculateEstimate() {
-    var total = 0;
+    var totalMinorUnits = 0;
     var pathologies = 0;
     var soundCount = 0;
 
@@ -67,7 +70,7 @@
       var stateKey = dentitionState[fdi];
       var stateObj = TEETH_STATES.find(function (s) { return s.key === stateKey; });
       if (stateObj) {
-        total += stateObj.price;
+        totalMinorUnits += stateObj.minorUnits;
         if (stateKey !== 'sound') {
           pathologies++;
         } else {
@@ -77,7 +80,7 @@
     });
 
     var totalEl = document.getElementById('cockpitTotalAmount');
-    if (totalEl) totalEl.textContent = formatMoney(total);
+    if (totalEl) totalEl.textContent = formatMinorUnits(totalMinorUnits);
 
     var countEl = document.getElementById('cockpitPathologyCount');
     if (countEl) countEl.textContent = pathologies + ' зуб.';
@@ -101,7 +104,9 @@
     var codeEl = el.querySelector('.tooth-status-code');
     if (codeEl) codeEl.textContent = stateObj ? stateObj.code : 'S';
 
-    el.setAttribute('title', 'Зуб FDI ' + fdi + ' — ' + (stateObj ? stateObj.label : 'Здоров'));
+    var labelText = 'Зуб FDI ' + fdi + ' — ' + (stateObj ? stateObj.label : 'Здоров');
+    el.setAttribute('title', labelText);
+    el.setAttribute('aria-label', labelText + '. Нажмите для смены статуса');
   }
 
   function cycleTooth(fdi) {
@@ -120,7 +125,7 @@
 
     var statusInfo = document.getElementById('cockpitSelectedToothInfo');
     if (statusInfo) {
-      statusInfo.textContent = 'Зуб FDI ' + fdi + ': ' + nextState.label + (nextState.price > 0 ? ' (' + formatMoney(nextState.price) + ')' : ' [Норма]');
+      statusInfo.textContent = 'Зуб FDI ' + fdi + ': ' + nextState.label + (nextState.minorUnits > 0 ? ' (' + formatMinorUnits(nextState.minorUnits) + ')' : ' · норма');
     }
   }
 
@@ -216,7 +221,11 @@
     a.href = url;
     a.download = 'dente-treatment-plan-' + Date.now() + '.json';
     a.click();
-    URL.revokeObjectURL(url);
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        URL.revokeObjectURL(url);
+      });
+    });
   }
 
   function initOdontogram() {
