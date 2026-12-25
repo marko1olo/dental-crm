@@ -44,6 +44,8 @@ export interface OfflineStore {
 	lastSyncAt: string | null;
 	lastSyncError: string | null;
 	activeOrganizationId: string | null;
+	activeBranchId: string | null;
+	setActiveBranchId: (branchId: string | null) => void;
 	draftsByKey: Record<string, OfflineDraft>;
 	metrics: OfflineQueueMetrics;
 
@@ -146,6 +148,14 @@ export const useOfflineStore = create<OfflineStore>((set, get) => ({
 	lastSyncAt: null,
 	lastSyncError: null,
 	activeOrganizationId: null,
+	activeBranchId: null,
+	setActiveBranchId: (branchId) => {
+		const trimmed = typeof branchId === "string" ? branchId.trim() : "";
+		const normalized = trimmed.length > 0 && trimmed !== "all" ? trimmed : null;
+		set((state) =>
+			state.activeBranchId === normalized ? state : { activeBranchId: normalized },
+		);
+	},
 	draftsByKey: {},
 	metrics: initialMetrics,
 

@@ -1,3 +1,7 @@
+import {
+	safeLocalStorageRemoveItem,
+	safeLocalStorageSetItem,
+} from "../../lib/safeLocalStorage";
 import { getInitialNavigationAndThemeState } from "./initialAppState";
 import type { AppSliceCreator, NavigationAndThemeSlice } from "./types";
 
@@ -60,14 +64,16 @@ export const createNavigationAndThemeSlice: AppSliceCreator<
 		setNewRulePatientText: (val) => set({ newRulePatientText: val }),
 		setOhifBaseUrl: (val) => set({ ohifBaseUrl: val }),
 		setActiveClinicId: (val) => {
-			if (typeof window !== "undefined") {
-				if (val) {
-					window.localStorage.setItem("dente_active_branch_id", val);
-				} else {
-					window.localStorage.removeItem("dente_active_branch_id");
-				}
+			const trimmed = typeof val === "string" ? val.trim() : "";
+			const normalized = trimmed.length > 0 && trimmed !== "all" ? trimmed : null;
+			if (normalized) {
+				safeLocalStorageSetItem("dente_active_branch_id", normalized);
+			} else {
+				safeLocalStorageRemoveItem("dente_active_branch_id");
 			}
-			set({ activeClinicId: val });
+			set((state) =>
+				state.activeClinicId === normalized ? state : { activeClinicId: normalized },
+			);
 		},
 	};
 };

@@ -7,12 +7,19 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { validateExternalHttpUrl } from "../../../ai/c1c4/ssrfEgressGuard.js";
 import { outboundCircuitBreakerRegistry } from "../../../lib/outboundCircuitBreaker.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
-import type {
-	AggregatorChannel,
-	AggregatorHttpTransportOptions,
-	AggregatorOutboundResult,
-	AggregatorResolvedConfig,
-	AggregatorWebhookBody,
+import {
+	buildIntegrationAuthMessageRu,
+	isProviderAuthFailure,
+	isTimeoutOrAbortError,
+	isTokenExpiredAt,
+} from "../integrationAuthHealth.js";
+import {
+	AGGREGATOR_DISPLAY_NAMES_RU,
+	type AggregatorChannel,
+	type AggregatorHttpTransportOptions,
+	type AggregatorOutboundResult,
+	type AggregatorResolvedConfig,
+	type AggregatorWebhookBody,
 } from "./aggregatorTypes.js";
 
 const logger = createApiLogger("aggregatorTransport");
@@ -176,6 +183,7 @@ export async function ssrfSafeAggregatorFetch(
 		async (breakerSignal) => {
 			const timeoutController = new AbortController();
 			const timer = setTimeout(() => timeoutController.abort(), timeoutMs);
+			timer.unref?.();
 			const combinedSignal =
 				typeof AbortSignal.any === "function"
 					? AbortSignal.any([breakerSignal, timeoutController.signal])
@@ -255,18 +263,40 @@ export async function executeStandardOutboundJsonPost(input: {
 			input.transport,
 		);
 		if (!res.ok) {
+			const displayName = AGGREGATOR_DISPLAY_NAMES_RU[input.channel];
+			if (isProviderAuthFailure(res.status, res.rawText)) {
+				return {
+					ok: false,
+					statusCode: res.status === 403 ? 403 : 401,
+					latencyMs: res.latencyMs,
+					errorCode: "AGGREGATOR_REAUTH_REQUIRED",
+					connectionStatus: "reauth_required",
+					needsReauth: true,
+					retryable: false,
+					humanMessageRu: buildIntegrationAuthMessageRu({
+						status: "reauth_required",
+						integrationName: displayName,
+					}),
+				};
+			}
 			return {
 				ok: false,
 				statusCode: res.status,
 				latencyMs: res.latencyMs,
 				errorCode: `AGGREGATOR_HTTP_${res.status}`,
-				humanMessageRu: `Площадка ${input.channel} вернула HTTP ${res.status}`,
+				connectionStatus: "network_error",
+				needsReauth: false,
+				retryable: res.status >= 500 || res.status === 429,
+				humanMessageRu: `Площадка «${displayName}» временно не ответила. Повторите попытку позже.`,
 			};
 		}
 		return {
 			ok: true,
 			statusCode: res.status,
 			latencyMs: res.latencyMs,
+			connectionStatus: "connected",
+			needsReauth: false,
+			retryable: false,
 			humanMessageRu: input.successMessageRu,
 		};
 	} catch (err: unknown) {
@@ -277,15 +307,19 @@ export async function executeStandardOutboundJsonPost(input: {
 			{ channel: input.channel, err: safeLogError(err) },
 			"Aggregator outbound request failed",
 		);
+		const isTimeout = isTimeoutOrAbortError(err);
 		return {
 			ok: false,
-			statusCode: 502,
+			statusCode: isTimeout ? 504 : 502,
 			latencyMs: 0,
-			errorCode: "AGGREGATOR_NETWORK_ERROR",
-			humanMessageRu:
-				err instanceof Error
-					? err.message
-					: "Ошибка сетевого обмена с агрегатором.",
+			errorCode: isTimeout ? "AGGREGATOR_TIMEOUT" : "AGGREGATOR_NETWORK_ERROR",
+			connectionStatus: "network_error",
+			needsReauth: false,
+			retryable: true,
+			humanMessageRu: buildIntegrationAuthMessageRu({
+				status: "network_error",
+				integrationName: AGGREGATOR_DISPLAY_NAMES_RU[input.channel],
+			}),
 		};
 	}
 }
@@ -297,13 +331,34 @@ export async function executeStandardHealthProbe(input: {
 	readonly overrideUrl?: string | undefined;
 	readonly transport?: AggregatorHttpTransportOptions | undefined;
 }): Promise<AggregatorOutboundResult> {
+	if (isTokenExpiredAt(input.config.tokenExpiresAt)) {
+		return {
+			ok: false,
+			statusCode: 401,
+			latencyMs: 0,
+			errorCode: "AGGREGATOR_TOKEN_EXPIRED",
+			connectionStatus: "expired",
+			needsReauth: true,
+			retryable: false,
+			tokenExpiresAt: input.config.tokenExpiresAt ?? null,
+			humanMessageRu: buildIntegrationAuthMessageRu({
+				status: "expired",
+				integrationName: input.displayName,
+				expiresAtIso: input.config.tokenExpiresAt,
+			}),
+		};
+	}
+
 	const targetUrl = input.overrideUrl ?? input.config.healthProbeUrl ?? input.config.webhookUrl;
 	if (!targetUrl) {
 		return {
 			ok: true,
 			statusCode: 200,
 			latencyMs: 1,
-			humanMessageRu: `${input.displayName}: локальный режим (внешний URL синхронизации не задан)`,
+			connectionStatus: "connected",
+			needsReauth: false,
+			retryable: false,
+			humanMessageRu: `${input.displayName}: локальный режим (внешний адрес синхронизации не задан)`,
 		};
 	}
 
@@ -318,28 +373,78 @@ export async function executeStandardHealthProbe(input: {
 		headers.Authorization = `Bearer ${input.config.apiToken}`;
 	}
 
-	const res = await ssrfSafeAggregatorFetch(
-		input.channel,
-		targetUrl,
-		{
-			method: "GET",
-			headers,
-		},
-		mergedTransport,
-	);
+	let res: Awaited<ReturnType<typeof ssrfSafeAggregatorFetch>>;
+	try {
+		res = await ssrfSafeAggregatorFetch(
+			input.channel,
+			targetUrl,
+			{
+				method: "GET",
+				headers,
+			},
+			mergedTransport,
+		);
+	} catch (err: unknown) {
+		if (err instanceof AggregatorGatewayError) {
+			throw err;
+		}
+		logger.warn(
+			{ channel: input.channel, err: safeLogError(err) },
+			"Aggregator health probe network error",
+		);
+		const isTimeout = isTimeoutOrAbortError(err);
+		return {
+			ok: false,
+			statusCode: isTimeout ? 504 : 502,
+			latencyMs: 0,
+			errorCode: isTimeout ? "AGGREGATOR_TIMEOUT" : "AGGREGATOR_NETWORK_ERROR",
+			connectionStatus: "network_error",
+			needsReauth: false,
+			retryable: true,
+			humanMessageRu: buildIntegrationAuthMessageRu({
+				status: "network_error",
+				integrationName: input.displayName,
+			}),
+		};
+	}
+
 	if (!res.ok) {
+		if (isProviderAuthFailure(res.status, res.rawText)) {
+			return {
+				ok: false,
+				statusCode: res.status === 403 ? 403 : 401,
+				latencyMs: res.latencyMs,
+				errorCode: "AGGREGATOR_REAUTH_REQUIRED",
+				connectionStatus: "reauth_required",
+				needsReauth: true,
+				retryable: false,
+				humanMessageRu: buildIntegrationAuthMessageRu({
+					status: "reauth_required",
+					integrationName: input.displayName,
+				}),
+			};
+		}
 		return {
 			ok: false,
 			statusCode: res.status,
 			latencyMs: res.latencyMs,
 			errorCode: `AGGREGATOR_PROBE_HTTP_${res.status}`,
-			humanMessageRu: `${input.displayName}: ошибка подключения (HTTP ${res.status})`,
+			connectionStatus: "network_error",
+			needsReauth: false,
+			retryable: res.status >= 500 || res.status === 429,
+			humanMessageRu: buildIntegrationAuthMessageRu({
+				status: "network_error",
+				integrationName: input.displayName,
+			}),
 		};
 	}
 	return {
 		ok: true,
 		statusCode: res.status,
 		latencyMs: res.latencyMs,
+		connectionStatus: "connected",
+		needsReauth: false,
+		retryable: false,
 		humanMessageRu: `Связь с площадкой «${input.displayName}» работает`,
 	};
 }

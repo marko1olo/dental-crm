@@ -13,6 +13,13 @@ import {
 } from "../../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../../observability/index.js";
 import {
+	evaluateStoredIntegrationHealth,
+	isStoredTokenMarkedRevoked,
+	isTokenExpiredAt,
+	parseTokenExpiryIso,
+	type IntegrationConnectionStatus,
+} from "../../../routes/integrations/integrationAuthHealth.js";
+import {
 	resolveOperationalVaultSecret,
 	upsertClinicSecret,
 } from "../../settings/clinicSecretVaultService.js";
@@ -87,6 +94,8 @@ export async function loadDoctorCaldavContextInTx(
 		settingKeyForDoctor(doctorUserId, "sync_token"),
 		settingKeyForDoctor(doctorUserId, "etag_map"),
 		settingKeyForDoctor(doctorUserId, "token_version"),
+		settingKeyForDoctor(doctorUserId, "token_expires_at"),
+		settingKeyForDoctor(doctorUserId, "auth_status"),
 	];
 
 	const settingRows = await tx
@@ -181,6 +190,25 @@ export async function loadDoctorCaldavContextInTx(
 		organizationId,
 	);
 
+	const rawTokenExpiresAt = map.get(settingKeyForDoctor(doctorUserId, "token_expires_at"));
+	const tokenExpiresAt =
+		parseTokenExpiryIso(rawTokenExpiresAt) ??
+		parseTokenExpiryIso(credential) ??
+		parseTokenExpiryIso(doctorRow?.yandexCalendarToken);
+	const rawAuthStatus = map.get(settingKeyForDoctor(doctorUserId, "auth_status"));
+	const lastAuthStatus = typeof rawAuthStatus === "string" ? rawAuthStatus : null;
+	const revoked = isStoredTokenMarkedRevoked(doctorRow?.yandexCalendarToken);
+
+	const authHealth = evaluateStoredIntegrationHealth({
+		isConfigured: Boolean(calendarUrl),
+		hasCredential: Boolean(credential),
+		tokenExpiresAt,
+		lastAuthStatus,
+		revoked,
+		integrationName: "Внешний календарь",
+		clinicTimezone,
+	});
+
 	return {
 		config: {
 			provider,
@@ -192,12 +220,34 @@ export async function loadDoctorCaldavContextInTx(
 			...(syncToken ? { syncToken } : {}),
 			etagMap,
 			tokenVersion,
+			tokenExpiresAt: authHealth.tokenExpiresAt,
+			connectionStatus: authHealth.connectionStatus,
+			needsReauth: authHealth.needsReauth,
+			statusMessageRu: authHealth.statusMessageRu,
 		},
 		credential,
 		clinicTimezone,
 		clinicName,
 		doctorName: doctorRow?.fullName?.trim() || "Врач",
 	};
+}
+
+export async function persistDoctorCalendarAuthStatusInTx(
+	tx: TenantDb,
+	params: {
+		readonly organizationId: string;
+		readonly doctorUserId: string;
+		readonly actorUserId: string;
+		readonly authStatus: IntegrationConnectionStatus;
+	},
+): Promise<void> {
+	await upsertSettingInTx(
+		tx,
+		params.organizationId,
+		params.actorUserId,
+		settingKeyForDoctor(params.doctorUserId, "auth_status"),
+		params.authStatus,
+	);
 }
 
 export async function upsertSettingInTx(
@@ -279,6 +329,16 @@ export async function saveDoctorCaldavConfigInTx(
 		syncEnabled,
 	);
 
+	if (input.tokenExpiresAt !== undefined) {
+		await upsertSettingInTx(
+			tx,
+			input.organizationId,
+			input.actorUserId,
+			settingKeyForDoctor(input.doctorUserId, "token_expires_at"),
+			parseTokenExpiryIso(input.tokenExpiresAt),
+		);
+	}
+
 	if (input.passwordOrToken && input.passwordOrToken.trim().length > 0) {
 		await upsertClinicSecret({
 			organizationId: input.organizationId,
@@ -289,8 +349,26 @@ export async function saveDoctorCaldavConfigInTx(
 			plaintextValue: input.passwordOrToken.trim(),
 			actorUserId: input.actorUserId,
 			changeSource: "api",
-			reason: "Сохранение учётных данных CalDAV врача",
+			reason: "Сохранение учётных данных внешнего календаря врача",
 			tx,
+		});
+		const nextExpiry =
+			input.tokenExpiresAt !== undefined
+				? parseTokenExpiryIso(input.tokenExpiresAt)
+				: parseTokenExpiryIso(input.passwordOrToken);
+		await persistDoctorCalendarAuthStatusInTx(tx, {
+			organizationId: input.organizationId,
+			doctorUserId: input.doctorUserId,
+			actorUserId: input.actorUserId,
+			authStatus: isTokenExpiredAt(nextExpiry) ? "expired" : "connected",
+		});
+	} else if (input.tokenExpiresAt !== undefined) {
+		const nextExpiry = parseTokenExpiryIso(input.tokenExpiresAt);
+		await persistDoctorCalendarAuthStatusInTx(tx, {
+			organizationId: input.organizationId,
+			doctorUserId: input.doctorUserId,
+			actorUserId: input.actorUserId,
+			authStatus: isTokenExpiredAt(nextExpiry) ? "expired" : "connected",
 		});
 	}
 

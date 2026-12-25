@@ -25,6 +25,7 @@ import {
 	indexAggregatorPublicRoutes,
 	listAggregatorConfigsInTx,
 	loadAggregatorConfigInTx,
+	recordAggregatorAuthStatusInTx,
 	resolveAggregatorOrgByClinicExternalId,
 	resolveAggregatorOrgBySlug,
 	saveAggregatorSettingsInTx,
@@ -494,6 +495,15 @@ export async function registerAggregatorsRouteEndpoints(
 						config.allowTestLoopback ??
 						false,
 				});
+				if (probe.connectionStatus) {
+					await withTenantWriteCtx(organizationId, (tx) =>
+						recordAggregatorAuthStatusInTx(tx, {
+							organizationId,
+							channel: params.channel,
+							authStatus: probe.connectionStatus ?? (probe.ok ? "connected" : "network_error"),
+						}),
+					);
+				}
 				return reply.status(200).send(probe);
 			} catch (err: unknown) {
 				if (err instanceof AggregatorGatewayError) {

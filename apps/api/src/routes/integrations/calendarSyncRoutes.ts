@@ -35,6 +35,7 @@ import {
 	syncDoctorCaldavOutbound,
 	verifySignedCalendarFeedToken,
 } from "../../services/calendar/index.js";
+import { maskIntegrationSecret } from "./integrationAuthHealth.js";
 
 const CALENDAR_AUTH_OPTIONS = {
 	requireStaffToken: true,
@@ -61,6 +62,7 @@ const saveCaldavConfigBodySchema = z
 		calendarUrl: z.string().trim().url().max(1000),
 		username: z.string().trim().max(240).optional(),
 		passwordOrToken: z.string().trim().min(1).max(2048).optional(),
+		tokenExpiresAt: z.string().datetime({ offset: true }).nullable().optional(),
 		zeroPhiMode: z.boolean().default(true),
 		syncEnabled: z.boolean().default(true),
 	})
@@ -138,6 +140,11 @@ export async function registerCalendarSyncRoutes(
 				doctorUserId: target.doctorUserId,
 				clinicTimezone: loaded.clinicTimezone,
 				hasCredential: Boolean(loaded.credential),
+				credentialMasked: maskIntegrationSecret(loaded.credential),
+				connectionStatus: loaded.config.connectionStatus,
+				needsReauth: loaded.config.needsReauth,
+				tokenExpiresAt: loaded.config.tokenExpiresAt ?? null,
+				statusMessageRu: loaded.config.statusMessageRu,
 				config: loaded.config,
 			};
 		},
@@ -187,6 +194,7 @@ export async function registerCalendarSyncRoutes(
 					calendarUrl: body.calendarUrl,
 					username: body.username,
 					passwordOrToken: body.passwordOrToken,
+					tokenExpiresAt: body.tokenExpiresAt,
 					zeroPhiMode: body.zeroPhiMode,
 					syncEnabled: body.syncEnabled,
 				}),
@@ -306,6 +314,14 @@ export async function registerCalendarSyncRoutes(
 				if (err instanceof CaldavGatewayError) {
 					return reply.code(err.statusCode).send({
 						error: err.code,
+						needsReauth: err.code === "CALDAV_AUTH_FAILED",
+						status:
+							err.code === "CALDAV_AUTH_FAILED"
+								? "reauth_required"
+								: err.code === "CALDAV_TIMEOUT"
+									? "network_error"
+									: "error",
+						retryable: err.code === "CALDAV_TIMEOUT" || err.statusCode >= 500,
 						message: err.message,
 					});
 				}
@@ -347,6 +363,14 @@ export async function registerCalendarSyncRoutes(
 				if (err instanceof CaldavGatewayError) {
 					return reply.code(err.statusCode).send({
 						error: err.code,
+						needsReauth: err.code === "CALDAV_AUTH_FAILED",
+						status:
+							err.code === "CALDAV_AUTH_FAILED"
+								? "reauth_required"
+								: err.code === "CALDAV_TIMEOUT"
+									? "network_error"
+									: "error",
+						retryable: err.code === "CALDAV_TIMEOUT" || err.statusCode >= 500,
 						message: err.message,
 					});
 				}

@@ -27,6 +27,14 @@ import {
 	isPlainRecord,
 } from "./aggregatorTransport.js";
 import {
+	evaluateStoredIntegrationHealth,
+	isTokenExpiredAt,
+	maskIntegrationSecret,
+	normalizeStoredConnectionStatus,
+	parseTokenExpiryIso,
+	type IntegrationConnectionStatus,
+} from "../integrationAuthHealth.js";
+import {
 	AGGREGATOR_CHANNELS,
 	AGGREGATOR_DISPLAY_NAMES_RU,
 	type AggregatorChannel,
@@ -106,6 +114,8 @@ function parseStoredConfig(
 	const healthProbeUrl = readStrProp(rec, "healthProbeUrl");
 	const defaultChairId = readStrProp(rec, "defaultChairId") ?? null;
 	const allowTestLoopback = rec.allowTestLoopback === true ? true : undefined;
+	const tokenExpiresAt = parseTokenExpiryIso(rec.tokenExpiresAt);
+	const lastAuthStatus = normalizeStoredConnectionStatus(rec.lastAuthStatus) ?? undefined;
 
 	return {
 		channel,
@@ -122,6 +132,8 @@ function parseStoredConfig(
 		slotHorizonDays: Math.min(90, Math.max(1, readIntProp(rec, "slotHorizonDays", 14))),
 		defaultChairId,
 		...(allowTestLoopback ? { allowTestLoopback } : {}),
+		...(tokenExpiresAt ? { tokenExpiresAt } : {}),
+		...(lastAuthStatus ? { lastAuthStatus } : {}),
 		updatedAtIso: readStrProp(rec, "updatedAtIso") ?? new Date(0).toISOString(),
 	};
 }
@@ -199,9 +211,17 @@ export async function listAggregatorConfigsInTx(
 		readonly slotHorizonDays: number;
 		readonly hasApiToken: boolean;
 		readonly hasWebhookSecret: boolean;
+		readonly apiTokenMasked: string | null;
+		readonly webhookSecretMasked: string | null;
+		readonly tokenExpiresAt: string | null;
+		readonly connectionStatus: IntegrationConnectionStatus;
+		readonly needsReauth: boolean;
+		readonly retryable: boolean;
+		readonly statusMessageRu: string;
 		readonly updatedAtIso: string;
 	}>
 > {
+	const clinicPrimary = await resolveClinicPrimaryIdInTx(tx, organizationId);
 	const keys = AGGREGATOR_CHANNELS.map(aggregatorSettingKey);
 	const rows = await tx
 		.select({
@@ -240,6 +260,13 @@ export async function listAggregatorConfigsInTx(
 		readonly slotHorizonDays: number;
 		readonly hasApiToken: boolean;
 		readonly hasWebhookSecret: boolean;
+		readonly apiTokenMasked: string | null;
+		readonly webhookSecretMasked: string | null;
+		readonly tokenExpiresAt: string | null;
+		readonly connectionStatus: IntegrationConnectionStatus;
+		readonly needsReauth: boolean;
+		readonly retryable: boolean;
+		readonly statusMessageRu: string;
 		readonly updatedAtIso: string;
 	}> = [];
 
@@ -255,6 +282,14 @@ export async function listAggregatorConfigsInTx(
 			organizationId,
 			aggregatorSecretKey(channel, "webhook_secret"),
 		);
+		const authHealth = evaluateStoredIntegrationHealth({
+			isConfigured: stored.isEnabled && Boolean(stored.clinicExternalId),
+			hasCredential: Boolean(apiToken || webhookSecret),
+			tokenExpiresAt: stored.tokenExpiresAt ?? parseTokenExpiryIso(apiToken),
+			lastAuthStatus: stored.lastAuthStatus,
+			integrationName: AGGREGATOR_DISPLAY_NAMES_RU[channel],
+			clinicTimezone: clinicPrimary.timezone,
+		});
 		out.push({
 			channel,
 			displayName: AGGREGATOR_DISPLAY_NAMES_RU[channel],
@@ -271,6 +306,13 @@ export async function listAggregatorConfigsInTx(
 			slotHorizonDays: stored.slotHorizonDays,
 			hasApiToken: Boolean(apiToken),
 			hasWebhookSecret: Boolean(webhookSecret),
+			apiTokenMasked: maskIntegrationSecret(apiToken),
+			webhookSecretMasked: maskIntegrationSecret(webhookSecret),
+			tokenExpiresAt: authHealth.tokenExpiresAt,
+			connectionStatus: authHealth.connectionStatus,
+			needsReauth: authHealth.needsReauth,
+			retryable: authHealth.retryable,
+			statusMessageRu: authHealth.statusMessageRu,
 			updatedAtIso: stored.updatedAtIso,
 		});
 	}
@@ -305,6 +347,13 @@ export async function saveAggregatorSettingsInTx(
 }> {
 	const { organizationId, body } = params;
 	const now = new Date();
+	const parsedExpiry =
+		body.tokenExpiresAt !== undefined
+			? parseTokenExpiryIso(body.tokenExpiresAt)
+			: parseTokenExpiryIso(body.apiToken);
+	const initialAuthStatus: IntegrationConnectionStatus = isTokenExpiredAt(parsedExpiry)
+		? "expired"
+		: "connected";
 	const stored: AggregatorStoredChannelConfig = {
 		channel: body.channel,
 		isEnabled: body.isEnabled,
@@ -320,6 +369,8 @@ export async function saveAggregatorSettingsInTx(
 		slotHorizonDays: body.slotHorizonDays,
 		...(body.defaultChairId !== undefined ? { defaultChairId: body.defaultChairId } : {}),
 		...(body.allowTestLoopback ? { allowTestLoopback: true } : {}),
+		...(parsedExpiry ? { tokenExpiresAt: parsedExpiry } : {}),
+		lastAuthStatus: initialAuthStatus,
 		updatedAtIso: now.toISOString(),
 	};
 
@@ -394,6 +445,52 @@ export async function saveAggregatorSettingsInTx(
 		config: stored,
 		publicIndexTokens: tokens,
 	};
+}
+
+export async function recordAggregatorAuthStatusInTx(
+	tx: TenantDb,
+	params: {
+		readonly organizationId: string;
+		readonly channel: AggregatorChannel;
+		readonly authStatus: IntegrationConnectionStatus;
+	},
+): Promise<void> {
+	const settingKey = aggregatorSettingKey(params.channel);
+	const [existing] = await tx
+		.select({ valueJson: clinicSettingsV2.valueJson })
+		.from(clinicSettingsV2)
+		.where(
+			and(
+				eq(clinicSettingsV2.organizationId, params.organizationId),
+				eq(clinicSettingsV2.scopeType, "org"),
+				eq(clinicSettingsV2.scopeId, params.organizationId),
+				eq(clinicSettingsV2.settingKey, settingKey),
+			),
+		)
+		.limit(1);
+
+	if (!existing || !isPlainRecord(existing.valueJson)) {
+		return;
+	}
+	const now = new Date();
+	await tx
+		.update(clinicSettingsV2)
+		.set({
+			valueJson: {
+				...existing.valueJson,
+				lastAuthStatus: params.authStatus,
+				updatedAtIso: now.toISOString(),
+			},
+			updatedAt: now,
+		})
+		.where(
+			and(
+				eq(clinicSettingsV2.organizationId, params.organizationId),
+				eq(clinicSettingsV2.scopeType, "org"),
+				eq(clinicSettingsV2.scopeId, params.organizationId),
+				eq(clinicSettingsV2.settingKey, settingKey),
+			),
+		);
 }
 
 export async function indexAggregatorPublicRoutes(

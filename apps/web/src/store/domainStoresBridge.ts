@@ -11,6 +11,7 @@
  *    не записываются обратно в `useAppStore` — гарантируя 0 ре-рендеров корневого контекста!
  */
 
+import { handleExternalBranchIdChange } from "../lib/branchSwitchBarrier";
 import { useAppStore } from "./appStore";
 import { useModalOrchestratorStore } from "./modalOrchestratorStore";
 import { useOfflineStore } from "./offlineStore";
@@ -118,6 +119,7 @@ export function ensureDomainStoresBridgeInitialized(): void {
 				state.activeClinicId !== prev.activeClinicId &&
 				shell.activeBranchId !== state.activeClinicId
 			) {
+				handleExternalBranchIdChange(prev.activeClinicId, state.activeClinicId);
 				shell.setActiveBranchId(state.activeClinicId);
 			}
 			if (state.uiLanguage !== prev.uiLanguage && shell.uiLanguage !== state.uiLanguage) {
@@ -216,6 +218,7 @@ export function ensureDomainStoresBridgeInitialized(): void {
 				state.activeBranchId !== prev.activeBranchId &&
 				app.activeClinicId !== state.activeBranchId
 			) {
+				handleExternalBranchIdChange(prev.activeBranchId, state.activeBranchId);
 				app.setActiveClinicId(state.activeBranchId);
 			}
 		}),

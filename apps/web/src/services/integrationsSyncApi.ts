@@ -64,6 +64,12 @@ export const calendarSyncConfigDtoSchema = z
 		tokenVersion: z.number().int().optional(),
 		lastSyncAt: z.string().nullable().optional(),
 		lastError: z.string().nullable().optional(),
+		tokenExpiresAt: z.string().nullable().optional(),
+		connectionStatus: z
+			.enum(["connected", "reauth_required", "expired", "network_error", "not_configured"])
+			.optional(),
+		needsReauth: z.boolean().optional(),
+		statusMessageRu: z.string().optional(),
 	})
 	.passthrough();
 export type CalendarSyncConfigDto = z.infer<typeof calendarSyncConfigDtoSchema>;
@@ -73,6 +79,13 @@ export const calendarSyncConfigResponseSchema = z
 		doctorUserId: z.string(),
 		clinicTimezone: z.string().optional(),
 		hasCredential: z.boolean().optional(),
+		credentialMasked: z.string().nullable().optional(),
+		connectionStatus: z
+			.enum(["connected", "reauth_required", "expired", "network_error", "not_configured"])
+			.optional(),
+		needsReauth: z.boolean().optional(),
+		tokenExpiresAt: z.string().nullable().optional(),
+		statusMessageRu: z.string().optional(),
 		config: calendarSyncConfigDtoSchema,
 	})
 	.passthrough();
@@ -107,6 +120,9 @@ export const calendarProbeResponseSchema = z
 	.object({
 		ok: z.boolean(),
 		status: z.string().optional(),
+		needsReauth: z.boolean().optional(),
+		retryable: z.boolean().optional(),
+		tokenExpiresAt: z.string().nullable().optional(),
 		latencyMs: z.number().nonnegative().optional(),
 		message: z.string().optional(),
 		humanMessageRu: z.string().optional(),

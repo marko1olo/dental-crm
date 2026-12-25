@@ -1,4 +1,5 @@
 import type { TenantDb } from "../../../db/client.js";
+import type { IntegrationConnectionStatus } from "../../../routes/integrations/integrationAuthHealth.js";
 import type { CaldavAuthConfig, CaldavClient, CaldavTransportOptions } from "../caldavClient.js";
 import type { CalendarPhiDisclosureMode } from "../icalGenerator.js";
 
@@ -19,6 +20,10 @@ export interface DoctorCaldavPublicConfig {
 	readonly syncToken?: string | undefined;
 	readonly etagMap: Readonly<Record<string, string>>;
 	readonly tokenVersion: number;
+	readonly tokenExpiresAt?: string | null | undefined;
+	readonly connectionStatus: IntegrationConnectionStatus;
+	readonly needsReauth: boolean;
+	readonly statusMessageRu: string;
 }
 
 export interface CalendarSyncServiceDeps {
@@ -44,6 +49,7 @@ export interface SaveCaldavConfigInput {
 	readonly calendarUrl: string;
 	readonly username?: string | undefined;
 	readonly passwordOrToken?: string | undefined;
+	readonly tokenExpiresAt?: string | null | undefined;
 	readonly zeroPhiMode?: boolean | undefined;
 	readonly syncEnabled?: boolean | undefined;
 }

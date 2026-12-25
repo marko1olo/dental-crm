@@ -14,6 +14,10 @@ import { validateExternalHttpUrl } from "../../ai/c1c4/ssrfEgressGuard.js";
 import { outboundCircuitBreakerRegistry } from "../../lib/outboundCircuitBreaker.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
 import {
+	isProviderAuthFailure,
+	isTimeoutOrAbortError,
+} from "../../routes/integrations/integrationAuthHealth.js";
+import {
 	parseInboundCaldavIcsEvents,
 	type ParsedInboundCaldavEvent,
 } from "./icalGenerator.js";
@@ -44,6 +48,7 @@ export class CaldavGatewayError extends Error {
 		| "CALDAV_SSRF_BLOCKED"
 		| "CALDAV_ETAG_CONFLICT"
 		| "CALDAV_AUTH_FAILED"
+		| "CALDAV_TIMEOUT"
 		| "CALDAV_HTTP_ERROR"
 		| "CALDAV_INVALID_RESPONSE";
 	readonly statusCode: number;
@@ -205,37 +210,57 @@ export async function ssrfSafeCaldavFetch(
 		Math.max(500, transport.timeoutMs ?? DEFAULT_CALDAV_TIMEOUT_MS),
 	);
 
-	const response = await outboundCircuitBreakerRegistry.execute<Response>(
-		circuitKey,
-		async (breakerSignal) => {
-			const timeoutController = new AbortController();
-			const timer = setTimeout(() => timeoutController.abort(), timeoutMs);
-			const combinedSignal =
-				typeof AbortSignal.any === "function"
-					? AbortSignal.any([breakerSignal, timeoutController.signal])
-					: timeoutController.signal;
-			try {
-				return await fetchImpl(check.normalizedUrl ?? rawUrl, {
-					...init,
-					redirect: "error",
-					signal: combinedSignal,
-				});
-			} finally {
-				clearTimeout(timer);
-			}
-		},
-		{
-			requestTimeoutMs: timeoutMs,
-			classifyResultFailure: (res) =>
-				res.status >= 500 || res.status === 429
-					? {
-							failed: true,
-							reason: `CalDAV HTTP ${res.status}`,
-							statusCode: res.status,
-						}
-					: null,
-		},
-	);
+	let response: Response;
+	try {
+		response = await outboundCircuitBreakerRegistry.execute<Response>(
+			circuitKey,
+			async (breakerSignal) => {
+				const timeoutController = new AbortController();
+				const timer = setTimeout(() => timeoutController.abort(), timeoutMs);
+				timer.unref?.();
+				const combinedSignal =
+					typeof AbortSignal.any === "function"
+						? AbortSignal.any([breakerSignal, timeoutController.signal])
+						: timeoutController.signal;
+				try {
+					return await fetchImpl(check.normalizedUrl ?? rawUrl, {
+						...init,
+						redirect: "error",
+						signal: combinedSignal,
+					});
+				} finally {
+					clearTimeout(timer);
+				}
+			},
+			{
+				requestTimeoutMs: timeoutMs,
+				classifyResultFailure: (res) =>
+					res.status >= 500 || res.status === 429
+						? {
+								failed: true,
+								reason: `CalDAV HTTP ${res.status}`,
+								statusCode: res.status,
+							}
+						: null,
+			},
+		);
+	} catch (err: unknown) {
+		if (err instanceof CaldavGatewayError) {
+			throw err;
+		}
+		if (isTimeoutOrAbortError(err)) {
+			throw new CaldavGatewayError(
+				"CALDAV_TIMEOUT",
+				"Сервер календаря не ответил вовремя. Проверьте подключение и повторите попытку.",
+				504,
+			);
+		}
+		throw new CaldavGatewayError(
+			"CALDAV_HTTP_ERROR",
+			"Не удалось связаться с сервером календаря. Проверьте сеть и повторите попытку.",
+			502,
+		);
+	}
 
 	const text = await response.text();
 	const etag = normalizeEtag(response.headers.get("etag"));
@@ -292,11 +317,11 @@ export class CaldavClient {
 			this.transport,
 		);
 
-		if (res.status === 401 || res.status === 403) {
+		if (isProviderAuthFailure(res.status, res.text)) {
 			throw new CaldavGatewayError(
 				"CALDAV_AUTH_FAILED",
-				"Ошибка авторизации CalDAV (проверьте логин, app-specific пароль или OAuth токен).",
-				res.status,
+				"Доступ к внешнему календарю истёк или был отозван. Подключите календарь заново.",
+				res.status === 403 ? 403 : 401,
 			);
 		}
 		if (!res.ok && res.status !== 207) {
@@ -351,11 +376,11 @@ export class CaldavClient {
 				412,
 			);
 		}
-		if (res.status === 401 || res.status === 403) {
+		if (isProviderAuthFailure(res.status, res.text)) {
 			throw new CaldavGatewayError(
 				"CALDAV_AUTH_FAILED",
-				"Ошибка доступа к CalDAV при записи события.",
-				res.status,
+				"Доступ к внешнему календарю истёк или был отозван. Подключите календарь заново.",
+				res.status === 403 ? 403 : 401,
 			);
 		}
 		if (!res.ok && res.status !== 201 && res.status !== 204) {
@@ -400,6 +425,13 @@ export class CaldavClient {
 				"CALDAV_ETAG_CONFLICT",
 				`Конфликт ETag при удалении события ${params.uid} в CalDAV.`,
 				412,
+			);
+		}
+		if (isProviderAuthFailure(res.status, res.text)) {
+			throw new CaldavGatewayError(
+				"CALDAV_AUTH_FAILED",
+				"Доступ к внешнему календарю истёк или был отозван. Подключите календарь заново.",
+				res.status === 403 ? 403 : 401,
 			);
 		}
 		if (!res.ok && res.status !== 404) {
@@ -467,11 +499,11 @@ export class CaldavClient {
 				this.transport,
 			);
 
-			if (res.status === 401 || res.status === 403) {
+			if (isProviderAuthFailure(res.status, res.text)) {
 				throw new CaldavGatewayError(
 					"CALDAV_AUTH_FAILED",
-					"Ошибка авторизации CalDAV при чтении событий.",
-					res.status,
+					"Доступ к внешнему календарю истёк или был отозван. Подключите календарь заново.",
+					res.status === 403 ? 403 : 401,
 				);
 			}
 			if (!res.ok && res.status !== 207) {

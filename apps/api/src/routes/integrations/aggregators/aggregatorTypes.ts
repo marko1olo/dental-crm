@@ -5,6 +5,7 @@
 
 import { z } from "zod";
 import type { TenantDb } from "../../../db/rls.js";
+import type { IntegrationConnectionStatus } from "../integrationAuthHealth.js";
 
 export const AGGREGATOR_CHANNELS = [
 	"yandex_maps",
@@ -190,6 +191,7 @@ export const aggregatorSettingsUpdateSchema = z
 		webhookUrl: z.string().trim().url().max(512).nullable().optional(),
 		healthProbeUrl: z.string().trim().url().max(512).nullable().optional(),
 		apiToken: z.string().trim().min(4).max(512).optional(),
+		tokenExpiresAt: z.string().datetime({ offset: true }).nullable().optional(),
 		webhookSecret: z.string().trim().min(4).max(512).optional(),
 		autoConfirmBookings: z.boolean().default(true),
 		yandexBusinessPaidContract: z.boolean().default(false),
@@ -270,6 +272,8 @@ export interface AggregatorStoredChannelConfig {
 	readonly slotHorizonDays: number;
 	readonly defaultChairId?: string | null | undefined;
 	readonly allowTestLoopback?: boolean | undefined;
+	readonly tokenExpiresAt?: string | null | undefined;
+	readonly lastAuthStatus?: IntegrationConnectionStatus | undefined;
 	readonly updatedAtIso: string;
 }
 
@@ -318,6 +322,10 @@ export interface AggregatorOutboundResult {
 	readonly statusCode: number;
 	readonly latencyMs: number;
 	readonly errorCode?: string | undefined;
+	readonly connectionStatus?: IntegrationConnectionStatus | undefined;
+	readonly needsReauth?: boolean | undefined;
+	readonly retryable?: boolean | undefined;
+	readonly tokenExpiresAt?: string | null | undefined;
 	readonly humanMessageRu: string;
 }
 

@@ -14,7 +14,11 @@
 
 import type { ClinicMode, StaffRole, UiLanguage } from "@dental/shared";
 import { create } from "zustand";
-import { safeLocalStorageGetItem, safeLocalStorageSetItem } from "../lib/safeLocalStorage";
+import {
+	safeLocalStorageGetItem,
+	safeLocalStorageRemoveItem,
+	safeLocalStorageSetItem,
+} from "../lib/safeLocalStorage";
 import { defaultUiPreferences, loadUiPreferences } from "../utils/preferencesUtils";
 import { type AppView, type SettingsTab, settingsTabFromHash, viewFromHash } from "../utils/routeUtils";
 import { type Updater, resolveUpdater } from "./updater";
@@ -37,7 +41,8 @@ function detectInitialLowSpecMode(): boolean {
 
 function readInitialBranchId(): string | null {
 	const raw = safeLocalStorageGetItem(ACTIVE_BRANCH_STORAGE_KEY);
-	return raw && raw.trim().length > 0 ? raw.trim() : null;
+	const trimmed = raw ? raw.trim() : "";
+	return trimmed.length > 0 && trimmed !== "all" ? trimmed : null;
 }
 
 function readInitialSidebarCollapsed(): boolean {
@@ -137,9 +142,12 @@ export const useClinicShellStore = create<ClinicShellState>((set) => ({
 		),
 
 	setActiveBranchId: (branchId) => {
-		const normalized = branchId && branchId.trim().length > 0 ? branchId.trim() : null;
+		const trimmed = branchId ? branchId.trim() : "";
+		const normalized = trimmed.length > 0 && trimmed !== "all" ? trimmed : null;
 		if (normalized) {
 			safeLocalStorageSetItem(ACTIVE_BRANCH_STORAGE_KEY, normalized);
+		} else {
+			safeLocalStorageRemoveItem(ACTIVE_BRANCH_STORAGE_KEY);
 		}
 		set((state) =>
 			state.activeBranchId === normalized ? state : { activeBranchId: normalized },

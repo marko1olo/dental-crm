@@ -32,13 +32,17 @@ export function WorkspaceTopBarStatusAndSearch({
 	return (
 		<div className="topbar-context flex-1 sm:flex-initial sm:shrink min-w-0 flex items-center flex-nowrap overflow-visible gap-1.5 sm:gap-2.5 z-10">
 			{/* Бренд логотип DENTE */}
-			<div className="topbar-brand w-6 h-6 flex items-center justify-center text-[var(--primary-text,var(--teal-text,#0f766e))] shrink-0">
+			<div
+				className={`topbar-brand w-6 h-6 items-center justify-center text-[var(--primary-text,var(--teal-text,#0f766e))] shrink-0 ${
+					hasBranchSelector ? "hidden sm:flex" : "flex"
+				}`}
+			>
 				<Stethoscope size={18} className="text-[var(--primary-text,var(--teal-text,#0f766e))]" aria-hidden="true" />
 			</div>
 
 			{/* Название клиники и дата */}
 			<div
-				className={`topbar-clinic ${hasBranchSelector ? "hidden sm:flex sm:max-w-[220px] lg:max-w-[280px] 2xl:max-w-[340px]" : "flex sm:max-w-[300px] md:max-w-[340px] lg:max-w-[380px] 2xl:max-w-[440px]"} flex-1 sm:flex-initial min-w-0 flex-col justify-center leading-tight`}
+				className={`topbar-clinic ${hasBranchSelector ? "hidden sm:flex sm:max-w-[160px] lg:max-w-[200px] 2xl:max-w-[280px]" : "flex sm:max-w-[300px] md:max-w-[340px] lg:max-w-[380px] 2xl:max-w-[440px]"} flex-1 sm:flex-initial min-w-0 flex-col justify-center leading-tight`}
 			>
 				<p className="eyebrow truncate leading-none text-xs m-0 mb-0.5 text-[var(--muted)] hidden sm:block">
 					{formatTopBarDateSentenceCase(formattedDate)}

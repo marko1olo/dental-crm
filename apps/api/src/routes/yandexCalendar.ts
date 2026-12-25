@@ -34,6 +34,13 @@ import {
 import { authTokenSecret } from "../security/authSecret.js";
 import type { VerifiedPrincipal } from "../security/unifiedAuthPerimeter.js";
 import { signToken, verifyToken } from "../utils/cryptoHelper.js";
+import {
+	buildIntegrationAuthMessageRu,
+	evaluateStoredIntegrationHealth,
+	isStoredTokenMarkedRevoked,
+	isTokenExpiredAt,
+	parseTokenExpiryIso,
+} from "./integrations/integrationAuthHealth.js";
 
 // Re-export shared functions for module and test backward compatibility
 export {
@@ -441,12 +448,48 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 						yandexCalendarId: yandexCalendarSyncs.yandexCalendarId,
 						syncStatus: yandexCalendarSyncs.syncStatus,
 						lastSyncedAt: yandexCalendarSyncs.lastSyncAt,
+						errorMessage: yandexCalendarSyncs.errorMessage,
+						yandexCalendarToken: users.yandexCalendarToken,
 					})
 					.from(yandexCalendarSyncs)
 					.innerJoin(users, eq(yandexCalendarSyncs.doctorId, users.id))
 					.where(eq(yandexCalendarSyncs.organizationId, orgId));
 
-				return syncs;
+				return syncs.map((row) => {
+					const tokenExpiresAt = parseTokenExpiryIso(row.yandexCalendarToken);
+					const revoked = isStoredTokenMarkedRevoked(row.yandexCalendarToken);
+					const hasCredential = Boolean(row.yandexCalendarToken);
+					const authHealth = evaluateStoredIntegrationHealth({
+						isConfigured: Boolean(row.yandexCalendarId),
+						hasCredential,
+						tokenExpiresAt,
+						lastAuthStatus: row.syncStatus,
+						revoked,
+						integrationName: "Яндекс Календарь",
+					});
+
+					const effectiveStatus = authHealth.needsReauth
+						? authHealth.connectionStatus
+						: authHealth.connectionStatus === "network_error"
+							? "network_error"
+							: row.syncStatus;
+
+					return {
+						id: row.id,
+						organizationId: row.organizationId,
+						doctorName: row.doctorName,
+						yandexCalendarId: row.yandexCalendarId,
+						syncStatus: effectiveStatus,
+						connectionStatus: authHealth.connectionStatus,
+						needsReauth: authHealth.needsReauth,
+						retryable: authHealth.retryable,
+						tokenExpiresAt: authHealth.tokenExpiresAt,
+						statusMessageRu: authHealth.needsReauth
+							? authHealth.statusMessageRu
+							: row.errorMessage ?? authHealth.statusMessageRu,
+						lastSyncedAt: row.lastSyncedAt,
+					};
+				});
 			} catch (error: unknown) {
 				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.status(500).send({
@@ -487,9 +530,15 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 				if (!staffInfo?.yandexCalendarId || !staffInfo?.yandexCalendarToken) {
 					return reply.code(400).send({
 						error: "YandexCalendarNotConnected",
-						message: "Яндекс.Календарь не подключён для этого сотрудника.",
+						needsReauth: false,
+						status: "not_configured",
+						message: "Яндекс Календарь не подключён для этого сотрудника.",
 					});
 				}
+
+				const tokenExpiresAt = parseTokenExpiryIso(staffInfo.yandexCalendarToken);
+				const tokenRevoked = isStoredTokenMarkedRevoked(staffInfo.yandexCalendarToken);
+				const tokenExpired = isTokenExpiredAt(tokenExpiresAt);
 
 				const [existingSync] = await tx
 					.select({ id: yandexCalendarSyncs.id })
@@ -500,6 +549,45 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 							eq(yandexCalendarSyncs.doctorId, staffId),
 						),
 					);
+
+				if (tokenExpired || tokenRevoked) {
+					const nextStatus = tokenExpired ? "expired" : "reauth_required";
+					const message = buildIntegrationAuthMessageRu({
+						status: nextStatus,
+						integrationName: "Яндекс Календарь",
+						expiresAtIso: tokenExpiresAt,
+					});
+					if (existingSync) {
+						await tx
+							.update(yandexCalendarSyncs)
+							.set({
+								yandexCalendarId: staffInfo.yandexCalendarId,
+								syncStatus: nextStatus,
+								errorMessage: message,
+							})
+							.where(
+								and(
+									eq(yandexCalendarSyncs.id, existingSync.id),
+									eq(yandexCalendarSyncs.organizationId, orgId),
+								),
+							);
+					} else {
+						await tx.insert(yandexCalendarSyncs).values({
+							organizationId: orgId,
+							doctorId: staffId,
+							yandexCalendarId: staffInfo.yandexCalendarId,
+							syncStatus: nextStatus,
+							errorMessage: message,
+						});
+					}
+					return reply.code(401).send({
+						error: "YandexCalendarReauthRequired",
+						status: nextStatus,
+						needsReauth: true,
+						tokenExpiresAt,
+						message,
+					});
+				}
 
 				if (existingSync) {
 					await tx

@@ -101,7 +101,7 @@ export function WorkspaceTopBarCommandHub() {
 	};
 
 	return (
-		<div className="topbar-command-hub flex-initial w-[112px] sm:w-[136px] md:w-[168px] lg:w-[200px] 2xl:w-[260px] min-w-[88px] max-w-[320px] shrink 2xl:mx-auto flex items-center gap-1.5 z-10">
+		<div className="topbar-command-hub flex-initial w-auto sm:w-[144px] md:w-[160px] lg:w-[180px] 2xl:w-[248px] min-w-[44px] sm:min-w-[144px] max-w-[300px] shrink-0 2xl:mx-auto flex items-center gap-1.5 z-10">
 			<DenteButton
 				type="button"
 				variant="secondary"
@@ -109,7 +109,7 @@ export function WorkspaceTopBarCommandHub() {
 				id="topbar-command-hud-btn"
 				data-testid="topbar-command-hud-btn"
 				onClick={() => handleOpenCommandHud()}
-				className="flex-1 min-w-[76px] sm:min-w-[88px] justify-start sm:justify-between px-2.5 sm:px-3 bg-[var(--paper-soft)] hover:bg-[var(--paper)] hover:border-[var(--primary)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+				className="flex-1 min-w-0 max-sm:flex-none max-sm:w-11 max-sm:min-w-[44px] max-sm:px-0 max-sm:justify-center justify-start sm:justify-between px-2.5 sm:px-3 bg-[var(--paper-soft)] hover:bg-[var(--paper)] hover:border-[var(--primary)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
 				title={workspaceTopbarLabels.commandHud.title}
 				aria-label={workspaceTopbarLabels.commandHud.label}
 				rightIcon={
@@ -118,10 +118,10 @@ export function WorkspaceTopBarCommandHub() {
 					</kbd>
 				}
 			>
-				<span className="flex items-center gap-2 min-w-0 text-xs text-[var(--ink-muted)] font-medium">
+				<span className="flex items-center justify-center sm:justify-start gap-2 min-w-0 text-xs text-[var(--ink-muted)] font-medium">
 					<Search size={14} className="text-[var(--primary)] shrink-0 opacity-80" aria-hidden="true" />
 					<span className="hidden 2xl:inline whitespace-nowrap">Поиск или команда</span>
-					<span className="2xl:hidden whitespace-nowrap">Поиск</span>
+					<span className="hidden sm:inline 2xl:hidden whitespace-nowrap">Поиск</span>
 				</span>
 			</DenteButton>
 
@@ -130,7 +130,7 @@ export function WorkspaceTopBarCommandHub() {
 				variant={isRecording ? "destructive" : "secondary"}
 				size="sm"
 				onClick={handleMicClick}
-				className={`btn-header-voice-search ${
+				className={`btn-header-voice-search shrink-0 max-sm:hidden ${
 					isRecording
 						? "animate-pulse"
 						: "bg-[var(--paper-soft)] hover:bg-[var(--paper)] hover:border-[var(--primary)] text-[var(--primary)]"

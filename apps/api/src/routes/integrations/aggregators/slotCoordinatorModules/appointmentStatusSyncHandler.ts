@@ -13,6 +13,7 @@ import {
 	computeExpectedCommissionBigInt,
 	loadAggregatorConfigInTx,
 	mapAggregatorToBookingChannelCode,
+	recordAggregatorAuthStatusInTx,
 	resolveClinicPrimaryIdInTx,
 } from "../aggregatorConfigService.js";
 import { getAggregatorAdapter } from "../aggregatorRegistry.js";
@@ -210,9 +211,16 @@ export async function syncAppointmentStatusWithTxSplit(
 		mergedTransport,
 	);
 
-	// TX 2: короткая Write TX — фиксация итога обратной синхронизации
+	// TX 2: короткая Write TX — фиксация итога обратной синхронизации и статуса авторизации
 	await txRunner.runWriteTx(async (tx) => {
 		const now = new Date();
+		if (outboundResult.connectionStatus) {
+			await recordAggregatorAuthStatusInTx(tx, {
+				organizationId,
+				channel,
+				authStatus: outboundResult.connectionStatus,
+			});
+		}
 		const syncMetaKey = `${aggregatorSettingKey(channel)}.last_status_sync`;
 		await tx
 			.insert(clinicSettingsV2)

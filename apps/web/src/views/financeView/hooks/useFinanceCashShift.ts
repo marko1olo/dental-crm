@@ -162,6 +162,10 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 	const activeOrgId = resolveActiveClinicQueryOrgId();
 	const activeBranchId = useAppStore((s) => s.activeClinicId) ?? "default";
 	const scopeKey = `${activeOrgId}:${activeBranchId}`;
+	const branchQuerySuffix =
+		activeBranchId !== "default" && activeBranchId !== "all"
+			? `?clinicId=${encodeURIComponent(activeBranchId)}`
+			: "";
 	const openStorageKey = buildCashShiftStorageKey("dente_cash_shift_open", activeOrgId, activeBranchId);
 	const numberStorageKey = buildCashShiftStorageKey("dente_cash_shift_number", activeOrgId, activeBranchId);
 	const deltaKopStorageKey = buildCashShiftStorageKey("dente_cash_shift_delta_kop", activeOrgId, activeBranchId);
@@ -187,6 +191,8 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 	const [isLocalBalanceFallback, setIsLocalBalanceFallback] = useState<boolean>(false);
 
 	const prevScopeKeyRef = useRef<string>(scopeKey);
+	const activeScopeRef = useRef<string>(scopeKey);
+	activeScopeRef.current = scopeKey;
 	useEffect(() => {
 		if (prevScopeKeyRef.current === scopeKey) return;
 		prevScopeKeyRef.current = scopeKey;
@@ -199,8 +205,8 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 	}, [scopeKey, activeOrgId, activeBranchId]);
 
 	const cashBoxQuery = useClinicQuery({
-		queryKey: clinicQueryKeys.billing.cashShift(activeOrgId, "cash-box"),
-		endpoint: "/api/cash/cash-box",
+		queryKey: clinicQueryKeys.billing.cashShift(activeOrgId, `${activeBranchId}:cash-box`),
+		endpoint: `/api/cash/cash-box${branchQuerySuffix}`,
 		responseSchema: cashBoxResponseSchema,
 		enabled: typeof window !== "undefined",
 		staleTime: 15_000,
@@ -208,8 +214,8 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 	});
 
 	const shiftQuery = useClinicQuery({
-		queryKey: clinicQueryKeys.billing.cashShift(activeOrgId, "shift"),
-		endpoint: "/api/cashbox/shift",
+		queryKey: clinicQueryKeys.billing.cashShift(activeOrgId, `${activeBranchId}:shift`),
+		endpoint: `/api/cashbox/shift${branchQuerySuffix}`,
 		responseSchema: cashShiftSnapshotSchema,
 		enabled: typeof window !== "undefined",
 		staleTime: 15_000,
@@ -220,11 +226,13 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 	const refetchShift = shiftQuery.refetch;
 
 	useEffect(() => {
+		if (activeScopeRef.current !== scopeKey) return;
 		if (cashBoxQuery.isError) {
 			clientLogger.warn("[useFinanceCashShift] Server cashbox returned error", cashBoxQuery.error, { module: "Finance" });
 			setIsLocalBalanceFallback(true);
 			return;
 		}
+		if (cashBoxQuery.isFetching && cashBoxQuery.dataUpdatedAt === 0) return;
 		const payload = cashBoxQuery.data;
 		if (!payload) return;
 		const rawList = Array.isArray(payload)
@@ -247,9 +255,11 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 				setIsLocalBalanceFallback(false);
 			}
 		}
-	}, [cashBoxQuery.data, cashBoxQuery.isError, cashBoxQuery.error]);
+	}, [cashBoxQuery.data, cashBoxQuery.isError, cashBoxQuery.error, cashBoxQuery.isFetching, cashBoxQuery.dataUpdatedAt, scopeKey]);
 
 	useEffect(() => {
+		if (activeScopeRef.current !== scopeKey) return;
+		if (shiftQuery.isFetching && shiftQuery.dataUpdatedAt === 0) return;
 		const shiftObj = shiftQuery.data;
 		if (!shiftObj) return;
 		const openOnServer = shiftObj.hasOpenShift === true;
@@ -287,7 +297,7 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 				netRevenueRub: 0,
 			});
 		}
-	}, [shiftQuery.data, openStorageKey, numberStorageKey]);
+	}, [shiftQuery.data, shiftQuery.isFetching, shiftQuery.dataUpdatedAt, openStorageKey, numberStorageKey, scopeKey]);
 
 	const fetchServerCashBoxBalance = useCallback(async () => {
 		await Promise.all([refetchCashBox(), refetchShift()]);
@@ -333,6 +343,7 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 	const startingBalanceRub = serverShiftSnapshot?.startingBalanceRub ?? 0;
 
 	const handleOpenShift = useCallback(async () => {
+		const capturedScopeKey = activeScopeRef.current;
 		let serverShiftNumber: number | undefined;
 		if (propsOnOpenShift) {
 			await propsOnOpenShift();
@@ -362,6 +373,7 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 				return;
 			}
 		}
+		if (activeScopeRef.current !== capturedScopeKey) return;
 		setIsShiftOpen(true);
 		safeLocalStorageSetItem(openStorageKey, "true");
 		if (serverShiftNumber !== undefined) {
@@ -373,6 +385,7 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 	}, [propsOnOpenShift, paymentFiscalCashierName, openStorageKey, numberStorageKey, invalidateDomains, fetchServerCashBoxBalance]);
 
 	const handleCloseShift = useCallback(async () => {
+		const capturedScopeKey = activeScopeRef.current;
 		if (propsOnCloseShift) {
 			await propsOnCloseShift();
 		} else {
@@ -397,6 +410,7 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 				return;
 			}
 		}
+		if (activeScopeRef.current !== capturedScopeKey) return;
 		setIsShiftOpen(false);
 		safeLocalStorageSetItem(openStorageKey, "false");
 		setManualCashDeltaRub(0);
@@ -410,6 +424,7 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 
 	const handleCashIn = useCallback(
 		async (amountRub: number, basis: string, typeAlias?: string) => {
+			const capturedScopeKey = activeScopeRef.current;
 			if (propsOnCashIn) {
 				await propsOnCashIn(amountRub, basis, typeAlias);
 			} else {
@@ -426,6 +441,7 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 					throw err;
 				}
 			}
+			if (activeScopeRef.current !== capturedScopeKey) return;
 			setManualCashDeltaRub((prev) => {
 				const nextKop = rublesToKopecks(prev) + rublesToKopecks(amountRub);
 				const next = kopecksToRubles(nextKop);
@@ -445,6 +461,7 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 			recipientFio?: string,
 			typeAlias?: string,
 		) => {
+			const capturedScopeKey = activeScopeRef.current;
 			if (propsOnCashOut) {
 				await propsOnCashOut(amountRub, basis, recipientFio, typeAlias);
 			} else {
@@ -466,6 +483,7 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 					throw err;
 				}
 			}
+			if (activeScopeRef.current !== capturedScopeKey) return;
 			setManualCashDeltaRub((prev) => {
 				const nextKop = rublesToKopecks(prev) - rublesToKopecks(amountRub);
 				const next = kopecksToRubles(nextKop);

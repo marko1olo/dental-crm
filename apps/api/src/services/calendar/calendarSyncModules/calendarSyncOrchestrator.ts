@@ -1,5 +1,10 @@
 import { createApiLogger, safeLogError } from "../../../observability/index.js";
 import {
+	buildIntegrationAuthMessageRu,
+	isTokenExpiredAt,
+	type IntegrationConnectionStatus,
+} from "../../../routes/integrations/integrationAuthHealth.js";
+import {
 	type CaldavAuthConfig,
 	CaldavClient,
 	CaldavGatewayError,
@@ -12,8 +17,12 @@ import {
 	applyInboundBusyBlocksInTx,
 	loadUpcomingAppointmentsForCaldavInTx,
 	persistOutboundSyncMetadataInTx,
+	recordSyncStatusInTx,
 } from "./calendarAppointmentsRepo.js";
-import { loadDoctorCaldavContextInTx } from "./calendarConfigRepo.js";
+import {
+	loadDoctorCaldavContextInTx,
+	persistDoctorCalendarAuthStatusInTx,
+} from "./calendarConfigRepo.js";
 import { buildZeroPhiCalendarEventInput } from "./calendarFeedToken.pure.js";
 import type {
 	CalendarSyncServiceDeps,
@@ -56,6 +65,36 @@ function buildCaldavClient(
 	});
 }
 
+async function persistCalendarFailureStatus(
+	txRunner: CalendarTxRunner,
+	params: {
+		readonly organizationId: string;
+		readonly doctorUserId: string;
+		readonly actorUserId: string;
+		readonly calendarUrl: string;
+		readonly status: IntegrationConnectionStatus;
+		readonly errorMessage: string;
+	},
+): Promise<void> {
+	await txRunner.runWriteTx(async (tx) => {
+		await persistDoctorCalendarAuthStatusInTx(tx, {
+			organizationId: params.organizationId,
+			doctorUserId: params.doctorUserId,
+			actorUserId: params.actorUserId,
+			authStatus: params.status,
+		});
+		if (params.calendarUrl) {
+			await recordSyncStatusInTx(tx, {
+				organizationId: params.organizationId,
+				doctorUserId: params.doctorUserId,
+				calendarId: params.calendarUrl,
+				status: params.status,
+				errorMessage: params.errorMessage,
+			});
+		}
+	});
+}
+
 /**
  * Outbound CalDAV push strictly following TX-Split (Micro-Read TX -> Off-TX HTTP -> Micro-Write TX).
  */
@@ -82,7 +121,7 @@ export async function syncDoctorCaldavOutbound(
 		if (!ctx.config.calendarUrl || !ctx.credential) {
 			throw new CaldavGatewayError(
 				"CALDAV_AUTH_FAILED",
-				"CalDAV календарь врача не настроен (отсутствует URL или токен/пароль).",
+				"Внешний календарь врача не настроен. Укажите адрес календаря и ключ доступа.",
 				400,
 			);
 		}
@@ -96,6 +135,24 @@ export async function syncDoctorCaldavOutbound(
 		return { ctx, aptRows };
 	});
 
+	if (isTokenExpiredAt(preflight.ctx.config.tokenExpiresAt)) {
+		const expiredMsg = buildIntegrationAuthMessageRu({
+			status: "expired",
+			integrationName: "Внешний календарь",
+			expiresAtIso: preflight.ctx.config.tokenExpiresAt,
+			clinicTimezone: preflight.ctx.clinicTimezone,
+		});
+		await persistCalendarFailureStatus(txRunner, {
+			organizationId: params.organizationId,
+			doctorUserId: params.doctorUserId,
+			actorUserId: params.actorUserId,
+			calendarUrl: preflight.ctx.config.calendarUrl,
+			status: "expired",
+			errorMessage: expiredMsg,
+		});
+		throw new CaldavGatewayError("CALDAV_AUTH_FAILED", expiredMsg, 401);
+	}
+
 	// 2. External CalDAV HTTP strictly OUTSIDE PG TX
 	const client = buildCaldavClient(
 		params.organizationId,
@@ -104,7 +161,36 @@ export async function syncDoctorCaldavOutbound(
 		deps,
 	);
 
-	const collectionMeta = await client.propfindCollection();
+	let collectionMeta: Awaited<ReturnType<CaldavClient["propfindCollection"]>>;
+	try {
+		collectionMeta = await client.propfindCollection();
+	} catch (err: unknown) {
+		if (err instanceof CaldavGatewayError && err.code === "CALDAV_AUTH_FAILED") {
+			const reauthMsg = buildIntegrationAuthMessageRu({
+				status: "reauth_required",
+				integrationName: "Внешний календарь",
+				clinicTimezone: preflight.ctx.clinicTimezone,
+			});
+			await persistCalendarFailureStatus(txRunner, {
+				organizationId: params.organizationId,
+				doctorUserId: params.doctorUserId,
+				actorUserId: params.actorUserId,
+				calendarUrl: preflight.ctx.config.calendarUrl,
+				status: "reauth_required",
+				errorMessage: reauthMsg,
+			});
+		} else if (err instanceof CaldavGatewayError && err.code === "CALDAV_TIMEOUT") {
+			await persistCalendarFailureStatus(txRunner, {
+				organizationId: params.organizationId,
+				doctorUserId: params.doctorUserId,
+				actorUserId: params.actorUserId,
+				calendarUrl: preflight.ctx.config.calendarUrl,
+				status: "network_error",
+				errorMessage: err.message,
+			});
+		}
+		throw err;
+	}
 	const nextEtagMap: Record<string, string> = { ...preflight.ctx.config.etagMap };
 	let pushedCount = 0;
 	let skippedCount = 0;
@@ -135,6 +221,25 @@ export async function syncDoctorCaldavOutbound(
 		} catch (err: unknown) {
 			if (
 				err instanceof CaldavGatewayError &&
+				err.code === "CALDAV_AUTH_FAILED"
+			) {
+				const reauthMsg = buildIntegrationAuthMessageRu({
+					status: "reauth_required",
+					integrationName: "Внешний календарь",
+					clinicTimezone: preflight.ctx.clinicTimezone,
+				});
+				await persistCalendarFailureStatus(txRunner, {
+					organizationId: params.organizationId,
+					doctorUserId: params.doctorUserId,
+					actorUserId: params.actorUserId,
+					calendarUrl: preflight.ctx.config.calendarUrl,
+					status: "reauth_required",
+					errorMessage: reauthMsg,
+				});
+				throw err;
+			}
+			if (
+				err instanceof CaldavGatewayError &&
 				err.code === "CALDAV_ETAG_CONFLICT"
 			) {
 				conflictCount += 1;
@@ -153,8 +258,14 @@ export async function syncDoctorCaldavOutbound(
 	}
 
 	// 3. Short WRITE TX: update etags, syncToken & yandexCalendarSyncs status
-	await txRunner.runWriteTx((tx) =>
-		persistOutboundSyncMetadataInTx(tx, {
+	await txRunner.runWriteTx(async (tx) => {
+		await persistDoctorCalendarAuthStatusInTx(tx, {
+			organizationId: params.organizationId,
+			doctorUserId: params.doctorUserId,
+			actorUserId: params.actorUserId,
+			authStatus: "connected",
+		});
+		await persistOutboundSyncMetadataInTx(tx, {
 			organizationId: params.organizationId,
 			doctorUserId: params.doctorUserId,
 			actorUserId: params.actorUserId,
@@ -162,8 +273,8 @@ export async function syncDoctorCaldavOutbound(
 			nextEtagMap,
 			syncToken: collectionMeta.syncToken,
 			conflictCount,
-		}),
-	);
+		});
+	});
 
 	return {
 		pushedCount,
@@ -196,9 +307,27 @@ export async function syncDoctorCaldavInbound(
 	if (!ctx.config.calendarUrl || !ctx.credential) {
 		throw new CaldavGatewayError(
 			"CALDAV_AUTH_FAILED",
-			"CalDAV календарь врача не настроен.",
+			"Внешний календарь врача не настроен.",
 			400,
 		);
+	}
+
+	if (isTokenExpiredAt(ctx.config.tokenExpiresAt)) {
+		const expiredMsg = buildIntegrationAuthMessageRu({
+			status: "expired",
+			integrationName: "Внешний календарь",
+			expiresAtIso: ctx.config.tokenExpiresAt,
+			clinicTimezone: ctx.clinicTimezone,
+		});
+		await persistCalendarFailureStatus(txRunner, {
+			organizationId: params.organizationId,
+			doctorUserId: params.doctorUserId,
+			actorUserId: params.actorUserId,
+			calendarUrl: ctx.config.calendarUrl,
+			status: "expired",
+			errorMessage: expiredMsg,
+		});
+		throw new CaldavGatewayError("CALDAV_AUTH_FAILED", expiredMsg, 401);
 	}
 
 	// 2. External CalDAV REPORT strictly OUTSIDE PG TX
@@ -208,18 +337,53 @@ export async function syncDoctorCaldavInbound(
 		ctx.credential,
 		deps,
 	);
-	const report = await client.reportEvents({
-		defaultTimezone: ctx.clinicTimezone,
-		syncToken: ctx.config.syncToken,
-	});
+	let report: Awaited<ReturnType<CaldavClient["reportEvents"]>>;
+	try {
+		report = await client.reportEvents({
+			defaultTimezone: ctx.clinicTimezone,
+			syncToken: ctx.config.syncToken,
+		});
+	} catch (err: unknown) {
+		if (err instanceof CaldavGatewayError && err.code === "CALDAV_AUTH_FAILED") {
+			const reauthMsg = buildIntegrationAuthMessageRu({
+				status: "reauth_required",
+				integrationName: "Внешний календарь",
+				clinicTimezone: ctx.clinicTimezone,
+			});
+			await persistCalendarFailureStatus(txRunner, {
+				organizationId: params.organizationId,
+				doctorUserId: params.doctorUserId,
+				actorUserId: params.actorUserId,
+				calendarUrl: ctx.config.calendarUrl,
+				status: "reauth_required",
+				errorMessage: reauthMsg,
+			});
+		} else if (err instanceof CaldavGatewayError && err.code === "CALDAV_TIMEOUT") {
+			await persistCalendarFailureStatus(txRunner, {
+				organizationId: params.organizationId,
+				doctorUserId: params.doctorUserId,
+				actorUserId: params.actorUserId,
+				calendarUrl: ctx.config.calendarUrl,
+				status: "network_error",
+				errorMessage: err.message,
+			});
+		}
+		throw err;
+	}
 
 	const externalBusyEvents: ParsedInboundCaldavEvent[] = report.events.filter(
 		(evt) => evt.isBusy && !evt.uid.startsWith("dente-apt-"),
 	);
 
 	// 3. Short WRITE TX: store anonymized busy blocks & detect overlaps with clinic appointments
-	const writeOutcome = await txRunner.runWriteTx((tx) =>
-		applyInboundBusyBlocksInTx(tx, {
+	const writeOutcome = await txRunner.runWriteTx(async (tx) => {
+		await persistDoctorCalendarAuthStatusInTx(tx, {
+			organizationId: params.organizationId,
+			doctorUserId: params.doctorUserId,
+			actorUserId: params.actorUserId,
+			authStatus: "connected",
+		});
+		return applyInboundBusyBlocksInTx(tx, {
 			organizationId: params.organizationId,
 			doctorUserId: params.doctorUserId,
 			actorUserId: params.actorUserId,
@@ -227,8 +391,8 @@ export async function syncDoctorCaldavInbound(
 			clinicTimezone: ctx.clinicTimezone,
 			externalBusyEvents,
 			syncToken: report.syncToken,
-		}),
-	);
+		});
+	});
 
 	return {
 		fetchedCount: report.events.length,
@@ -246,8 +410,12 @@ export async function probeDoctorCaldavHealth(
 	deps: CalendarSyncServiceDeps = {},
 ): Promise<{
 	readonly ok: boolean;
+	readonly status: IntegrationConnectionStatus;
+	readonly needsReauth: boolean;
+	readonly retryable: boolean;
 	readonly latencyMs: number;
 	readonly humanMessageRu: string;
+	readonly tokenExpiresAt?: string | null | undefined;
 	readonly ctag?: string | undefined;
 	readonly syncToken?: string | undefined;
 }> {
@@ -258,8 +426,37 @@ export async function probeDoctorCaldavHealth(
 	if (!ctx.config.calendarUrl || !ctx.credential) {
 		return {
 			ok: false,
+			status: "not_configured",
+			needsReauth: false,
+			retryable: false,
 			latencyMs: 0,
-			humanMessageRu: "Внешний календарь CalDAV не настроен",
+			humanMessageRu: "Внешний календарь ещё не подключён.",
+		};
+	}
+
+	if (isTokenExpiredAt(ctx.config.tokenExpiresAt)) {
+		const expiredMsg = buildIntegrationAuthMessageRu({
+			status: "expired",
+			integrationName: "Внешний календарь",
+			expiresAtIso: ctx.config.tokenExpiresAt,
+			clinicTimezone: ctx.clinicTimezone,
+		});
+		await persistCalendarFailureStatus(txRunner, {
+			organizationId,
+			doctorUserId,
+			actorUserId: doctorUserId,
+			calendarUrl: ctx.config.calendarUrl,
+			status: "expired",
+			errorMessage: expiredMsg,
+		});
+		return {
+			ok: false,
+			status: "expired",
+			needsReauth: true,
+			retryable: false,
+			latencyMs: 0,
+			tokenExpiresAt: ctx.config.tokenExpiresAt,
+			humanMessageRu: expiredMsg,
 		};
 	}
 
@@ -271,21 +468,72 @@ export async function probeDoctorCaldavHealth(
 			deps,
 		);
 		const meta = await client.propfindCollection();
+		await txRunner.runWriteTx((tx) =>
+			persistDoctorCalendarAuthStatusInTx(tx, {
+				organizationId,
+				doctorUserId,
+				actorUserId: doctorUserId,
+				authStatus: "connected",
+			}),
+		);
 		return {
 			ok: true,
+			status: "connected",
+			needsReauth: false,
+			retryable: false,
 			latencyMs: Math.max(0, Date.now() - startedAt),
-			humanMessageRu: "Связь с сервером CalDAV работает",
+			tokenExpiresAt: ctx.config.tokenExpiresAt,
+			humanMessageRu: "Связь с внешним календарём работает",
 			...(meta.ctag ? { ctag: meta.ctag } : {}),
 			...(meta.syncToken ? { syncToken: meta.syncToken } : {}),
 		};
 	} catch (err: unknown) {
+		const latencyMs = Math.max(0, Date.now() - startedAt);
+		if (err instanceof CaldavGatewayError && err.code === "CALDAV_AUTH_FAILED") {
+			const reauthMsg = buildIntegrationAuthMessageRu({
+				status: "reauth_required",
+				integrationName: "Внешний календарь",
+				clinicTimezone: ctx.clinicTimezone,
+			});
+			await persistCalendarFailureStatus(txRunner, {
+				organizationId,
+				doctorUserId,
+				actorUserId: doctorUserId,
+				calendarUrl: ctx.config.calendarUrl,
+				status: "reauth_required",
+				errorMessage: reauthMsg,
+			});
+			return {
+				ok: false,
+				status: "reauth_required",
+				needsReauth: true,
+				retryable: false,
+				latencyMs,
+				tokenExpiresAt: ctx.config.tokenExpiresAt,
+				humanMessageRu: reauthMsg,
+			};
+		}
+		const networkMsg = buildIntegrationAuthMessageRu({
+			status: "network_error",
+			integrationName: "Внешний календарь",
+			clinicTimezone: ctx.clinicTimezone,
+		});
+		await persistCalendarFailureStatus(txRunner, {
+			organizationId,
+			doctorUserId,
+			actorUserId: doctorUserId,
+			calendarUrl: ctx.config.calendarUrl,
+			status: "network_error",
+			errorMessage: networkMsg,
+		});
 		return {
 			ok: false,
-			latencyMs: Math.max(0, Date.now() - startedAt),
-			humanMessageRu:
-				err instanceof Error
-					? err.message
-					: "Не удалось подключиться к серверу CalDAV",
+			status: "network_error",
+			needsReauth: false,
+			retryable: true,
+			latencyMs,
+			tokenExpiresAt: ctx.config.tokenExpiresAt,
+			humanMessageRu: networkMsg,
 		};
 	}
 }

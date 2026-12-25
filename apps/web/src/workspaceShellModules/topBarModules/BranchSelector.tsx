@@ -8,9 +8,14 @@
  */
 
 import React, { useEffect, useMemo, useState } from "react";
-import { Building2, Check, ChevronDown, Globe2 } from "lucide-react";
+import { AlertTriangle, Building2, Check, ChevronDown, Globe2 } from "lucide-react";
 import { DenteButton } from "../../components/ui/DenteButton";
 import { DentePopover } from "../../components/ui/DentePopover";
+import {
+	getBranchSwitchPendingReason,
+	normalizeBranchId,
+	switchActiveBranchWithIsolation,
+} from "../../lib/branchSwitchBarrier.js";
 import {
 	NETWORK_EXECUTIVE_ROLE_SET,
 	useActiveBranchContext,
@@ -40,6 +45,11 @@ export function BranchContextSwitcher({
 	onSelectOverride,
 }: BranchContextSwitcherProps) {
 	const [isOpen, setIsOpen] = useState(false);
+	const [pendingDirtySwitch, setPendingDirtySwitch] = useState<{
+		readonly branchId: string | null;
+		readonly branchName: string;
+		readonly reason: string;
+	} | null>(null);
 	const branchContext = useActiveBranchContext();
 
 	const effectiveIsSolo =
@@ -101,20 +111,58 @@ export function BranchContextSwitcher({
 			defaultClinicName ||
 			"Филиал";
 
-	const handleSelect = (nextClinicId: string | null) => {
+	const commitSelection = (
+		nextClinicId: string | null,
+		branchName: string,
+		force: boolean,
+	) => {
 		if (onSelectOverride) {
 			onSelectOverride(nextClinicId);
 		} else {
-			branchContext.selectActiveClinic(nextClinicId);
+			switchActiveBranchWithIsolation({
+				nextBranchId: nextClinicId,
+				branchName,
+				force,
+			});
 		}
+		setPendingDirtySwitch(null);
 		setIsOpen(false);
 	};
 
+	const handleSelect = (nextClinicId: string | null) => {
+		const normCurrent = normalizeBranchId(effectiveActiveClinicId);
+		const normNext = normalizeBranchId(nextClinicId);
+		if (normCurrent === normNext) {
+			setPendingDirtySwitch(null);
+			setIsOpen(false);
+			return;
+		}
+		const targetName =
+			effectiveBranches.find((b) => b.id === normNext)?.name ?? "Все филиалы";
+		const pendingReason = getBranchSwitchPendingReason();
+		if (pendingReason) {
+			setPendingDirtySwitch({
+				branchId: normNext,
+				branchName: targetName,
+				reason: pendingReason,
+			});
+			return;
+		}
+		commitSelection(normNext, targetName, false);
+	};
+
+	const handleOpenChange = (nextOpen: boolean) => {
+		setIsOpen(nextOpen);
+		if (!nextOpen) {
+			setPendingDirtySwitch(null);
+		}
+	};
+
 	return (
-		<div className={`relative inline-flex items-center shrink-0 ${className}`}>
+		<div className={`relative inline-flex items-center min-w-0 max-w-full flex-1 sm:flex-initial sm:shrink-0 ${className}`}>
 			<DentePopover
 				open={isOpen}
-				onOpenChange={setIsOpen}
+				onOpenChange={handleOpenChange}
 				align="start"
 				widthPx={280}
 				ariaLabel="Переключатель филиала сети"
@@ -123,8 +171,8 @@ export function BranchContextSwitcher({
 						type="button"
 						variant="secondary"
 						size="sm"
-						onClick={() => setIsOpen((prev) => !prev)}
-						className="h-8 px-2 sm:px-2.5 gap-1 sm:gap-2 text-xs max-w-full shrink-0 max-[768px]:min-h-[44px] max-[768px]:h-11 max-[768px]:min-w-[44px]"
+						onClick={() => handleOpenChange(!isOpen)}
+						className="h-8 px-2 sm:px-2.5 gap-1 sm:gap-1.5 text-xs min-w-0 max-w-full max-sm:w-full max-sm:justify-between max-sm:px-2 max-sm:text-xs sm:shrink-0 max-[768px]:min-h-[44px] max-[768px]:h-11 max-[768px]:min-w-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--primary)]"
 						aria-expanded={isOpen}
 						aria-haspopup="true"
 						data-testid="branch-selector-button"
@@ -145,15 +193,15 @@ export function BranchContextSwitcher({
 					>
 						{isAllSelected ? (
 							<>
-								<span className="hidden sm:inline max-w-[240px] font-medium truncate">
+								<span className="hidden sm:inline font-medium whitespace-nowrap">
 									Все филиалы (HQ)
 								</span>
 								<span className="sm:hidden font-medium whitespace-nowrap">
-									HQ
+									Все филиалы
 								</span>
 							</>
 						) : (
-							<span className="font-medium whitespace-nowrap sm:max-w-[240px] sm:truncate">
+							<span className="font-medium whitespace-nowrap">
 								{displayName}
 							</span>
 						)}
@@ -165,6 +213,50 @@ export function BranchContextSwitcher({
 						Филиалы сети ({effectiveBranches.length})
 					</div>
 
+					{pendingDirtySwitch ? (
+						<div
+							data-testid="branch-dirty-draft-guard"
+							className="mx-1.5 my-1.5 p-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 space-y-2"
+						>
+							<div className="flex items-start gap-2 text-xs text-[var(--ink)]">
+								<AlertTriangle
+									size={14}
+									className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5"
+									aria-hidden="true"
+								/>
+								<p className="m-0 leading-snug">
+									{pendingDirtySwitch.reason} Переключить на «{pendingDirtySwitch.branchName}»?
+								</p>
+							</div>
+							<div className="flex items-center justify-end gap-1.5">
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="sm"
+									onClick={() => setPendingDirtySwitch(null)}
+									data-testid="branch-switch-stay-btn"
+								>
+									Остаться
+								</DenteButton>
+								<DenteButton
+									type="button"
+									variant="destructive"
+									size="sm"
+									onClick={() =>
+										commitSelection(
+											pendingDirtySwitch.branchId,
+											pendingDirtySwitch.branchName,
+											true,
+										)
+									}
+									data-testid="branch-switch-confirm-dirty"
+								>
+									Переключить
+								</DenteButton>
+							</div>
+						</div>
+					) : null}
+
 					<div className="space-y-0.5 my-1 max-h-64 overflow-y-auto">
 						{canViewHqAll && (
 							<DenteButton
@@ -172,8 +264,9 @@ export function BranchContextSwitcher({
 								variant="ghost"
 								size="sm"
 								fullWidth
+								multiline
 								onClick={() => handleSelect(null)}
-								className={`h-auto min-h-[36px] max-[768px]:min-h-[44px] px-2.5 py-1.5 justify-between text-left text-xs ${
+								className={`h-auto min-h-[36px] max-[768px]:min-h-[44px] px-2.5 py-1.5 justify-start text-left text-xs ${
 									isAllSelected
 										? "bg-[var(--paper-soft)] font-semibold text-[var(--primary)]"
 										: "text-[var(--ink)]"
@@ -181,13 +274,13 @@ export function BranchContextSwitcher({
 								role="menuitem"
 								data-testid="branch-item-all"
 							>
-								<div className="flex items-center justify-between gap-2 w-full min-w-0">
-									<div className="flex items-center gap-2 min-w-0">
+								<div className="flex items-center justify-between gap-2 w-full min-w-0 text-left">
+									<div className="flex items-center gap-2 min-w-0 flex-1 text-left">
 										<Globe2 size={14} className="text-[var(--primary)] shrink-0" />
-										<div className="min-w-0">
-											<div className="truncate text-xs">Все филиалы (HQ)</div>
+										<div className="min-w-0 flex-1 text-left">
+											<div className="truncate text-xs">Все филиалы</div>
 											<div className="text-xs text-[var(--ink-muted)] truncate">
-												Консолидированный срез сети
+												Сводный вид по всей сети
 											</div>
 										</div>
 									</div>
@@ -207,8 +300,9 @@ export function BranchContextSwitcher({
 									variant="ghost"
 									size="sm"
 									fullWidth
+									multiline
 									onClick={() => handleSelect(branch.id)}
-									className={`h-auto min-h-[36px] max-[768px]:min-h-[44px] px-2.5 py-1.5 justify-between text-left text-xs ${
+									className={`h-auto min-h-[36px] max-[768px]:min-h-[44px] px-2.5 py-1.5 justify-start text-left text-xs ${
 										isSelected
 											? "bg-[var(--paper-soft)] font-semibold text-[var(--primary)]"
 											: "text-[var(--ink)]"
@@ -216,8 +310,8 @@ export function BranchContextSwitcher({
 									role="menuitem"
 									data-testid={`branch-item-${branch.id}`}
 								>
-									<div className="flex items-center justify-between gap-2 w-full min-w-0">
-										<div className="min-w-0 flex-1">
+									<div className="flex items-center justify-between gap-2 w-full min-w-0 text-left">
+										<div className="min-w-0 flex-1 text-left">
 											<div className="truncate text-xs">{branch.name}</div>
 											{branch.address && (
 												<div className="text-xs text-[var(--ink-muted)] truncate">

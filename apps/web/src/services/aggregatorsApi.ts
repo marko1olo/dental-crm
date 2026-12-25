@@ -77,6 +77,17 @@ export const aggregatorStoredChannelSchema = z
 		commissionKopecks: z.number().int().nonnegative().optional(),
 		commissionBps: z.number().int().min(0).max(10000).optional(),
 		slotHorizonDays: z.number().int().min(1).max(90).optional(),
+		hasApiToken: z.boolean().optional(),
+		hasWebhookSecret: z.boolean().optional(),
+		apiTokenMasked: z.string().nullable().optional(),
+		webhookSecretMasked: z.string().nullable().optional(),
+		tokenExpiresAt: z.string().nullable().optional(),
+		connectionStatus: z
+			.enum(["connected", "reauth_required", "expired", "network_error", "not_configured"])
+			.optional(),
+		needsReauth: z.boolean().optional(),
+		retryable: z.boolean().optional(),
+		statusMessageRu: z.string().optional(),
 		updatedAtIso: z.string().optional(),
 	})
 	.passthrough();
@@ -100,6 +111,12 @@ export const aggregatorProbeResponseSchema = z
 		latencyMs: z.number().nonnegative().optional(),
 		humanMessageRu: z.string().optional(),
 		errorCode: z.string().nullable().optional(),
+		connectionStatus: z
+			.enum(["connected", "reauth_required", "expired", "network_error", "not_configured"])
+			.optional(),
+		needsReauth: z.boolean().optional(),
+		retryable: z.boolean().optional(),
+		tokenExpiresAt: z.string().nullable().optional(),
 	})
 	.passthrough();
 export type AggregatorProbeResponse = z.infer<

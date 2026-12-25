@@ -2,10 +2,10 @@ import { generateUuidV7 } from "@dental/shared";
 import {
 	AlertTriangle,
 	CalendarDays,
-	CheckCircle2,
 	Clock,
 	Globe,
 	Info,
+	KeyRound,
 	RefreshCcw,
 	ShieldCheck,
 } from "lucide-react";
@@ -52,9 +52,34 @@ export interface YandexSyncItem {
 	yandexCalendarId: string;
 	syncStatus: string;
 	lastSyncedAt: string | null;
+	needsReauth?: boolean;
+	retryable?: boolean;
+	tokenExpiresAt?: string | null;
+	statusMessageRu?: string | null;
 	syncHorizonDays?: number;
 	timezone?: "MSK" | "local";
 	overlapCount?: number;
+}
+
+export function isItemReauthRequired(item: Pick<YandexSyncItem, "syncStatus" | "needsReauth" | "tokenExpiresAt">): boolean {
+	if (item.needsReauth === true) return true;
+	const norm = item.syncStatus.trim().toLowerCase();
+	if (
+		norm === "reauth_required" ||
+		norm === "expired" ||
+		norm === "token_expired" ||
+		norm === "revoked" ||
+		norm === "auth_failed"
+	) {
+		return true;
+	}
+	if (item.tokenExpiresAt) {
+		const parsed = Date.parse(item.tokenExpiresAt);
+		if (!Number.isNaN(parsed) && parsed <= Date.now()) {
+			return true;
+		}
+	}
+	return false;
 }
 
 export function classifyHttp(status: number): YandexLoadState {
@@ -99,6 +124,32 @@ export function readSyncItems(raw: unknown): YandexLoadState {
 						: typeof r.last_sync_at === "string"
 							? r.last_sync_at
 							: null;
+		const tokenExpiresAt =
+			typeof r.tokenExpiresAt === "string"
+				? r.tokenExpiresAt
+				: typeof r.token_expires_at === "string"
+					? r.token_expires_at
+					: null;
+		const statusMessageRu =
+			typeof r.statusMessageRu === "string" && r.statusMessageRu.trim().length > 0
+				? r.statusMessageRu.trim()
+				: typeof r.errorMessage === "string" && r.errorMessage.trim().length > 0
+					? r.errorMessage.trim()
+					: null;
+		const explicitNeedsReauth =
+			r.needsReauth === true || r.needs_reauth === true;
+		const explicitRetryable = r.retryable === true;
+		const computedNeedsReauth = isItemReauthRequired({
+			syncStatus,
+			needsReauth: explicitNeedsReauth,
+			tokenExpiresAt,
+		});
+		const effectiveSyncStatus = computedNeedsReauth
+			? syncStatus.trim().toLowerCase() === "expired" ||
+				(tokenExpiresAt !== null && !Number.isNaN(Date.parse(tokenExpiresAt)) && Date.parse(tokenExpiresAt) <= Date.now())
+				? "expired"
+				: "reauth_required"
+			: syncStatus;
 		items.push({
 			id,
 			organizationId:
@@ -109,8 +160,14 @@ export function readSyncItems(raw: unknown): YandexLoadState {
 						: "",
 			doctorName,
 			yandexCalendarId,
-			syncStatus,
+			syncStatus: effectiveSyncStatus,
 			lastSyncedAt,
+			needsReauth: computedNeedsReauth,
+			retryable:
+				explicitRetryable ||
+				effectiveSyncStatus.trim().toLowerCase() === "network_error",
+			tokenExpiresAt,
+			statusMessageRu,
 			syncHorizonDays: 8,
 			timezone: "MSK",
 			overlapCount: 0,
@@ -124,13 +181,38 @@ export function readSyncItems(raw: unknown): YandexLoadState {
 export function syncStatusBadge(status: string): {
 	label: string;
 	className: string;
+	needsReauth?: boolean;
+	retryable?: boolean;
 } {
 	const normalized = status.trim().toLowerCase();
+	if (
+		normalized === "reauth_required" ||
+		normalized === "expired" ||
+		normalized === "token_expired" ||
+		normalized === "revoked" ||
+		normalized === "auth_failed"
+	) {
+		return {
+			label: "Требуется переподключение",
+			className:
+				"bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/40",
+			needsReauth: true,
+		};
+	}
+	if (normalized === "network_error" || normalized === "timeout") {
+		return {
+			label: "Нет связи с сервисом",
+			className:
+				"bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/30",
+			retryable: true,
+		};
+	}
 	if (
 		normalized === "synced" ||
 		normalized === "ok" ||
 		normalized === "success" ||
-		normalized === "active"
+		normalized === "active" ||
+		normalized === "connected"
 	) {
 		return {
 			label: "Синхронизировано",
@@ -147,6 +229,7 @@ export function syncStatusBadge(status: string): {
 			label: "Ошибка синхронизации",
 			className:
 				"bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/30",
+			retryable: true,
 		};
 	}
 	if (
@@ -232,13 +315,42 @@ export function stateCopy(state: YandexLoadState): {
 				tone: "info",
 				canRetry: true,
 			};
-		case "ok":
+		case "ok": {
+			const reauthCount = state.items.filter((item) => isItemReauthRequired(item)).length;
+			const networkCount = state.items.filter(
+				(item) =>
+					!isItemReauthRequired(item) &&
+					(item.retryable === true ||
+						item.syncStatus.trim().toLowerCase() === "network_error"),
+			).length;
+			if (reauthCount > 0) {
+				return {
+					headline:
+						reauthCount === 1
+							? "Требуется переподключение календаря"
+							: `Требуется переподключение календарей: ${String(reauthCount)}`,
+					detail:
+						"Срок доступа к внешнему календарю истёк или был отозван. Нажмите «Переподключить», чтобы продолжить обмен расписанием.",
+					tone: "warning",
+					canRetry: true,
+				};
+			}
+			if (networkCount > 0) {
+				return {
+					headline: "Временный сбой связи с календарём",
+					detail:
+						"Внешний сервис не ответил вовремя. Ключ доступа не отозван — нажмите «Повторить» чуть позже.",
+					tone: "danger",
+					canRetry: true,
+				};
+			}
 			return {
 				headline: `Подключено календарей: ${String(state.items.length)}`,
 				detail: "Синхронизация слотов на 8 дней вперёд с проверкой наложений.",
 				tone: "info",
 				canRetry: true,
 			};
+		}
 	}
 }
 
@@ -257,10 +369,19 @@ const TONE_HEADLINE: Record<"neutral" | "info" | "warning" | "danger", string> =
 		danger: "text-rose-800 dark:text-rose-300",
 	};
 
-export const YandexCalendarSyncsWidget: React.FC = () => {
-	const [state, setState] = useState<YandexLoadState>({ kind: "loading" });
+export interface YandexCalendarSyncsWidgetProps {
+	readonly initialState?: YandexLoadState | undefined;
+	readonly onReconnect?: ((item?: YandexSyncItem) => void | Promise<void>) | undefined;
+}
+
+export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps> = ({
+	initialState,
+	onReconnect,
+} = {}) => {
+	const [state, setState] = useState<YandexLoadState>(initialState ?? { kind: "loading" });
 	const [syncTimezone, setSyncTimezone] = useState<"MSK" | "local">("MSK");
 	const [isBackgroundSyncing, setIsBackgroundSyncing] = useState<boolean>(false);
+	const [isReconnecting, setIsReconnecting] = useState<boolean>(false);
 	const [collisionGuardEnabled, setCollisionGuardEnabled] = useState<boolean>(true);
 
 	const load = useCallback(async (signal?: AbortSignal) => {
@@ -289,6 +410,7 @@ export const YandexCalendarSyncsWidget: React.FC = () => {
 	}, []);
 
 	useEffect(() => {
+		if (initialState) return;
 		const controller = new AbortController();
 		void load(controller.signal);
 
@@ -303,7 +425,59 @@ export const YandexCalendarSyncsWidget: React.FC = () => {
 			controller.abort();
 			clearInterval(intervalId);
 		};
-	}, [load]);
+	}, [load, initialState]);
+
+	const handleReconnectCalendar = useCallback(
+		async (targetItem?: YandexSyncItem) => {
+			if (isReconnecting) return;
+			if (onReconnect) {
+				await onReconnect(targetItem);
+				return;
+			}
+			setIsReconnecting(true);
+			try {
+				const timeoutSignal = AbortSignal.timeout(8000);
+				const res = await fetch("/api/integrations/yandex-calendar/auth", {
+					method: "GET",
+					headers: auth.denteClinicalReadHeaders(),
+					signal: timeoutSignal,
+				});
+				if (!res.ok) {
+					showToast(
+						"Не удалось получить ссылку переподключения. Повторите попытку чуть позже.",
+						"warning",
+					);
+					return;
+				}
+				const payload = unwrapApiEnvelope(await res.json());
+				const authUrl =
+					isPlainRecord(payload) && typeof payload.authUrl === "string"
+						? payload.authUrl.trim()
+						: "";
+				if (authUrl && typeof window !== "undefined" && typeof window.open === "function") {
+					window.open(authUrl, "_blank", "noopener,noreferrer");
+					showToast(
+						"Открыто окно повторного подключения Яндекс Календаря.",
+						"info",
+					);
+				} else {
+					showToast(
+						"Ссылка переподключения не получена. Проверьте настройки интеграции.",
+						"warning",
+					);
+				}
+			} catch (err: unknown) {
+				clientLogger.warn("[YandexCalendarSyncsWidget] Reconnect request failed", err);
+				showToast(
+					"Не удалось связаться с сервером для переподключения. Проверьте сеть и повторите.",
+					"error",
+				);
+			} finally {
+				setIsReconnecting(false);
+			}
+		},
+		[isReconnecting, onReconnect],
+	);
 
 	// Запуск неблокирующей фоновой синхронизации
 	const handleTriggerManualSync = async () => {
@@ -342,11 +516,19 @@ export const YandexCalendarSyncsWidget: React.FC = () => {
 					clientLogger.warn("[YandexCalendarSyncsWidget] Non-JSON error response:", parseErr);
 				}
 				clientLogger.warn("[YandexCalendarSyncsWidget] Manual sync rejected", { status: res.status });
-				showToast(msg, "warning");
+				if (res.status === 401 || res.status === 403) {
+					showToast(
+						"Срок доступа к Яндекс Календарю истёк. Нажмите «Переподключить».",
+						"warning",
+					);
+					await load();
+				} else {
+					showToast(msg, "warning");
+				}
 			}
 		} catch (err: unknown) {
 			clientLogger.warn("[YandexCalendarSyncsWidget] Manual sync network error", err);
-			showToast("Не удалось связаться с сервером синхронизации", "error");
+			showToast("Не удалось связаться с сервером синхронизации. Проверьте сеть и повторите.", "error");
 		} finally {
 			setIsBackgroundSyncing(false);
 		}
@@ -354,6 +536,7 @@ export const YandexCalendarSyncsWidget: React.FC = () => {
 
 	const copy = stateCopy(state);
 	const items = state.kind === "ok" ? state.items : [];
+	const hasReauthItems = items.some((item) => isItemReauthRequired(item));
 	const isLoading = state.kind === "loading";
 	const StateIcon =
 		state.kind === "missing"
@@ -368,7 +551,7 @@ export const YandexCalendarSyncsWidget: React.FC = () => {
 		<div
 			data-testid="yandex-calendar-syncs-widget"
 			data-yandex-sync-state={state.kind}
-			className="p-4 bg-[var(--paper-strong,var(--paper,#ffffff))] border border-[var(--line,#e2e8f0)] rounded-xl text-[var(--ink,#0f172a)] shadow-xs my-4"
+			className="scroll-mt-20 p-4 bg-[var(--paper-strong,var(--paper,#ffffff))] border border-[var(--line,#e2e8f0)] rounded-xl text-[var(--ink,#0f172a)] shadow-xs my-4"
 		>
 			{/* Верхний компактный тулбар виджета (<= 36px высота) */}
 			<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3 border-b border-[var(--line,#e2e8f0)] pb-2.5">
@@ -457,7 +640,7 @@ export const YandexCalendarSyncsWidget: React.FC = () => {
 					</DenteButton>
 				</div>
 
-				<div className="flex items-center gap-2">
+				<div className="flex items-center gap-2 flex-wrap">
 					{copy.canRetry && (
 						<DenteButton
 							type="button"
@@ -471,6 +654,7 @@ export const YandexCalendarSyncsWidget: React.FC = () => {
 								void load();
 							}}
 							aria-busy={isLoading}
+							data-testid="yandex-calendar-retry-btn"
 							leftIcon={
 								<RefreshCcw
 									className={`w-4 h-4 shrink-0 ${isLoading ? "animate-spin" : ""}`}
@@ -478,22 +662,43 @@ export const YandexCalendarSyncsWidget: React.FC = () => {
 								/>
 							}
 						>
-							Проверить
+							{state.kind === "network" || state.kind === "server_error"
+								? "Повторить"
+								: "Проверить"}
 						</DenteButton>
 					)}
 
-					<DenteButton
-						type="button"
-						variant="primary"
-						size="sm"
-						loading={isBackgroundSyncing}
-						onClick={() => void handleTriggerManualSync()}
-						leftIcon={
-							<RefreshCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
-						}
-					>
-						{isBackgroundSyncing ? "Синхронизация…" : "Синхронизировать"}
-					</DenteButton>
+					{hasReauthItems ? (
+						<DenteButton
+							type="button"
+							variant="primary"
+							size="sm"
+							loading={isReconnecting}
+							onClick={() =>
+								void handleReconnectCalendar(
+									items.find((item) => isItemReauthRequired(item)),
+								)
+							}
+							data-testid="yandex-calendar-reconnect-btn"
+							leftIcon={<KeyRound className="w-4 h-4 shrink-0" aria-hidden="true" />}
+						>
+							Переподключить
+						</DenteButton>
+					) : (
+						<DenteButton
+							type="button"
+							variant="primary"
+							size="sm"
+							loading={isBackgroundSyncing}
+							onClick={() => void handleTriggerManualSync()}
+							data-testid="yandex-calendar-sync-btn"
+							leftIcon={
+								<RefreshCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
+							}
+						>
+							{isBackgroundSyncing ? "Синхронизация…" : "Синхронизировать"}
+						</DenteButton>
+					)}
 				</div>
 			</div>
 
@@ -501,7 +706,8 @@ export const YandexCalendarSyncsWidget: React.FC = () => {
 			{items.length > 0 && (
 				<div className="divide-y divide-[var(--line,#e2e8f0)] border-t border-[var(--line,#e2e8f0)] mt-3">
 					{items.map((item) => {
-						const badge = syncStatusBadge(item.syncStatus);
+						const itemNeedsReauth = isItemReauthRequired(item);
+						const badge = syncStatusBadge(itemNeedsReauth ? "reauth_required" : item.syncStatus);
 						return (
 							<div
 								key={item.id}
@@ -511,27 +717,41 @@ export const YandexCalendarSyncsWidget: React.FC = () => {
 									<div className="text-xs sm:text-sm font-bold text-[var(--ink,#0f172a)] leading-tight">
 										{item.doctorName}
 									</div>
-									<div className="text-[11px] text-[var(--muted,#64748b)] mt-0.5 flex items-center gap-2 flex-wrap">
+									<div className="text-[11px] text-[var(--muted,#64748b)] mt-1 flex items-center gap-x-3 gap-y-1 flex-wrap">
 										<span>
-											ID: <span className="font-mono text-amber-700 dark:text-amber-300 font-semibold">{item.yandexCalendarId}</span>
+											Календарь: <span className="font-mono text-amber-700 dark:text-amber-300 font-semibold">{item.yandexCalendarId}</span>
 										</span>
-										<span>·</span>
 										<span>Слоты: 8 дней (наложения исключены)</span>
 										{item.lastSyncedAt && (
-											<>
-												<span>·</span>
-												<span>
-													Обновлено: {new Date(item.lastSyncedAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}
-												</span>
-											</>
+											<span>
+												Обновлено: {new Date(item.lastSyncedAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}
+											</span>
 										)}
 									</div>
+									{itemNeedsReauth && (
+										<p className="m-0 mt-1 text-xs text-amber-800 dark:text-amber-300">
+											{item.statusMessageRu ??
+												"Срок доступа к календарю истёк. Подключите его заново, чтобы расписание снова обновлялось."}
+										</p>
+									)}
 								</div>
 
-								<div className="flex items-center gap-2 shrink-0">
+								<div className="flex items-center gap-2 shrink-0 flex-wrap">
 									<span className={`px-2 py-0.5 rounded text-[11px] font-bold ${badge.className}`}>
 										{badge.label}
 									</span>
+									{itemNeedsReauth && (
+										<DenteButton
+											type="button"
+											variant="secondary"
+											size="sm"
+											onClick={() => void handleReconnectCalendar(item)}
+											data-testid={`yandex-calendar-item-reconnect-${item.id}`}
+											leftIcon={<KeyRound className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+										>
+											Переподключить
+										</DenteButton>
+									)}
 								</div>
 							</div>
 						);
