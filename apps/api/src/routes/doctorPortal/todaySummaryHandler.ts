@@ -83,10 +83,11 @@ export async function handleGetDoctorTodaySummary(
 			data: {
 				earnedTodayKopecks: 0,
 				grossTodayKopecks: 0,
-				commissionPercent: 25,
+				commissionPercent: 0,
 				completedVisitsCount: 0,
 				plannedEarningsKopecks: 0,
 			},
+			commissionRateConfigured: false,
 		});
 	}
 
@@ -101,12 +102,13 @@ export async function handleGetDoctorTodaySummary(
 			dateIso,
 		});
 	};
-	const { summary } = externalTx
+	const { summary, commissionRateConfigured } = externalTx
 		? await runSummary(externalTx)
 		: await withTenantReadCtx(orgId, runSummary);
 
 	return reply.send({
 		success: true,
 		data: summary,
+		commissionRateConfigured,
 	});
 }

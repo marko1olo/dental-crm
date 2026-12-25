@@ -98,7 +98,7 @@ export function defaultAppointmentStartLocal(
 		workingDays: [1, 2, 3, 4, 5],
 		appointmentBufferMinutes: 10,
 	};
-	const timezone = profile?.timezone || "Europe/Samara";
+	const timezone = profile?.timezone?.trim() || DEFAULT_CLINIC_TIMEZONE;
 	const now = new Date();
 	for (let offset = 0; offset < 21; offset += 1) {
 		const candidateDate = new Date(now.getTime() + offset * 86_400_000);
@@ -195,7 +195,7 @@ export function clinicProfileDraftFromProfile(
 		bankDetails: profile.bankDetails ?? "",
 		signatoryName: profile.signatoryName ?? "",
 		signatoryTitle: profile.signatoryTitle ?? "",
-		timezone: profile.timezone ?? "Europe/Samara",
+		timezone: profile.timezone?.trim() || DEFAULT_CLINIC_TIMEZONE,
 		defaultVisitMinutes: String(profile.defaultVisitMinutes ?? 45),
 		workdayStart: schedule.workdayStart ?? "09:00",
 		workdayEnd: schedule.workdayEnd ?? "18:00",
@@ -466,7 +466,7 @@ export function buildClinicProfileUpdatePayload(
 		bankDetails: nullableClinicDraftValue(draft.bankDetails),
 		signatoryName: nullableClinicDraftValue(draft.signatoryName),
 		signatoryTitle: nullableClinicDraftValue(draft.signatoryTitle),
-		timezone: draft.timezone.trim() || "Europe/Samara",
+		timezone: draft.timezone.trim() || DEFAULT_CLINIC_TIMEZONE,
 		defaultVisitMinutes: Number.isFinite(defaultVisitMinutes)
 			? Math.max(5, Math.min(defaultVisitMinutes, 480))
 			: 45,

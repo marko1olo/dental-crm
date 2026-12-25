@@ -90,26 +90,23 @@ export function dateInputValuePlusDays(
 	return shiftCalendarDay(calendarDayInTimeZone(new Date(), timeZone), days);
 }
 
-export function formatTime(value: string, timeZone = "Europe/Samara") {
+export function formatTime(value: string, timeZone: string = DEFAULT_CLINIC_TIMEZONE) {
 	const parsed = new Date(value);
 	if (Number.isNaN(parsed.getTime())) return "—";
-	try {
-		return new Intl.DateTimeFormat("ru-RU", {
-			hour: "2-digit",
-			minute: "2-digit",
-			timeZone,
-		}).format(parsed);
-	} catch (err: unknown) {
+	const candidateTz = timeZone.trim();
+	const effectiveTz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
+	if (candidateTz && !isValidIanaTimeZone(candidateTz)) {
 		clientLogger.warn(
-			"[dateTimeUtils] Некорректный часовой пояс в formatTime, используем системный",
-			{ timeZone, error: err instanceof Error ? err.message : String(err) },
+			"[dateTimeUtils] Некорректный часовой пояс в formatTime, используем пояс клиники по умолчанию",
+			{ timeZone: candidateTz },
 			{ module: "dateTimeUtils" },
 		);
-		return new Intl.DateTimeFormat("ru-RU", {
-			hour: "2-digit",
-			minute: "2-digit",
-		}).format(parsed);
 	}
+	return new Intl.DateTimeFormat("ru-RU", {
+		hour: "2-digit",
+		minute: "2-digit",
+		timeZone: effectiveTz,
+	}).format(parsed);
 }
 
 /**
@@ -132,54 +129,45 @@ export function minutesLabel(value: number) {
 	return minutes ? `${hours} ч ${minutes} мин` : `${hours} ч`;
 }
 
-export function formatDateTime(value: string, timeZone = "Europe/Samara") {
+export function formatDateTime(value: string, timeZone: string = DEFAULT_CLINIC_TIMEZONE) {
 	const parsed = new Date(value);
 	if (Number.isNaN(parsed.getTime())) return "—";
-	try {
-		return new Intl.DateTimeFormat("ru-RU", {
-			day: "2-digit",
-			month: "2-digit",
-			hour: "2-digit",
-			minute: "2-digit",
-			timeZone,
-		}).format(parsed);
-	} catch (err: unknown) {
+	const candidateTz = timeZone.trim();
+	const effectiveTz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
+	if (candidateTz && !isValidIanaTimeZone(candidateTz)) {
 		clientLogger.warn(
-			"[dateTimeUtils] Некорректный часовой пояс в formatDateTime, используем системный",
-			{ timeZone, error: err instanceof Error ? err.message : String(err) },
+			"[dateTimeUtils] Некорректный часовой пояс в formatDateTime, используем пояс клиники по умолчанию",
+			{ timeZone: candidateTz },
 			{ module: "dateTimeUtils" },
 		);
-		return new Intl.DateTimeFormat("ru-RU", {
-			day: "2-digit",
-			month: "2-digit",
-			hour: "2-digit",
-			minute: "2-digit",
-		}).format(parsed);
 	}
+	return new Intl.DateTimeFormat("ru-RU", {
+		day: "2-digit",
+		month: "2-digit",
+		hour: "2-digit",
+		minute: "2-digit",
+		timeZone: effectiveTz,
+	}).format(parsed);
 }
 
-export function formatShortDate(value: string, timeZone = "Europe/Samara") {
+export function formatShortDate(value: string, timeZone: string = DEFAULT_CLINIC_TIMEZONE) {
 	const parsed = new Date(value);
 	if (Number.isNaN(parsed.getTime())) return "—";
-	try {
-		return new Intl.DateTimeFormat("ru-RU", {
-			day: "2-digit",
-			month: "2-digit",
-			year: "2-digit",
-			timeZone,
-		}).format(parsed);
-	} catch (err: unknown) {
+	const candidateTz = timeZone.trim();
+	const effectiveTz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
+	if (candidateTz && !isValidIanaTimeZone(candidateTz)) {
 		clientLogger.warn(
-			"[dateTimeUtils] Некорректный часовой пояс в formatShortDate, используем системный",
-			{ timeZone, error: err instanceof Error ? err.message : String(err) },
+			"[dateTimeUtils] Некорректный часовой пояс в formatShortDate, используем пояс клиники по умолчанию",
+			{ timeZone: candidateTz },
 			{ module: "dateTimeUtils" },
 		);
-		return new Intl.DateTimeFormat("ru-RU", {
-			day: "2-digit",
-			month: "2-digit",
-			year: "2-digit",
-		}).format(parsed);
 	}
+	return new Intl.DateTimeFormat("ru-RU", {
+		day: "2-digit",
+		month: "2-digit",
+		year: "2-digit",
+		timeZone: effectiveTz,
+	}).format(parsed);
 }
 
 export function validClockTime(value: string): boolean {

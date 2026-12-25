@@ -61,6 +61,7 @@ export interface DoctorProfitabilityItem {
 	materialsCostKopecks?: number | undefined;
 	doctorPayrollRub: number;
 	doctorPayrollKopecks?: number | undefined;
+	commissionRateConfigured?: boolean | undefined;
 	clinicMarginRub: number;
 	clinicMarginKopecks?: number | undefined;
 }
@@ -242,10 +243,12 @@ export async function calculateDoctorProfitability(
 		const commMap = new Map<string, number>();
 		for (const c of commRows) {
 			const docKey = c.userId || c.doctorId;
-			if (docKey) {
-				const rate = Number(c.commissionPercent || c.commissionPct || 25);
-				commMap.set(docKey, rate);
-			}
+			if (!docKey) continue;
+			const rawRate = c.commissionPercent?.trim() || c.commissionPct?.trim();
+			if (!rawRate) continue;
+			const rate = Number(rawRate);
+			if (!Number.isFinite(rate) || rate < 0) continue;
+			commMap.set(docKey, rate);
 		}
 
 		// 2d. Себестоимость списанных материалов по врачам
@@ -325,7 +328,13 @@ export async function calculateDoctorProfitability(
 						tx,
 					});
 
-					const commissionRate = commMap.get(docId) ?? 25;
+					const commissionRate = commMap.get(docId) ?? 0;
+					if (!commMap.has(docId)) {
+						logger.warn(
+							{ organizationId: orgId, doctorId: docId },
+							"Doctor commission rate is not configured; operative payroll kept at 0%",
+						);
+					}
 					const docName = docMap.get(docId) || "Врач";
 					const specialtyId = docSpecialtyMap.get(docId) ?? "therapy";
 
@@ -432,6 +441,7 @@ export async function calculateDoctorProfitability(
 					materialsCostKopecks,
 					doctorPayrollRub,
 					doctorPayrollKopecks,
+					...(docId ? { commissionRateConfigured: commMap.has(docId) } : {}),
 					clinicMarginRub,
 					clinicMarginKopecks,
 				};

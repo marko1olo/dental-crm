@@ -6,6 +6,7 @@
  */
 
 import { resolveValidIanaTimeZone } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { eq } from "drizzle-orm";
 import { clinics, organizations } from "../../../db/schema.js";
 import { type DentalToolContext, type DentalToolEntry, createOpenAIToolDefinition } from "../types.js";
@@ -79,7 +80,8 @@ export async function handleConfigureClinicSetup(args: ConfigureClinicSetupInput
 			.limit(1);
 
 		const resolvedTimezone = resolveValidIanaTimeZone(
-			parsedArgs.schedule.timezone?.trim() || existingClinics[0]?.timezone || "Europe/Samara",
+			parsedArgs.schedule.timezone?.trim() || existingClinics[0]?.timezone || DEFAULT_CLINIC_TIMEZONE,
+			DEFAULT_CLINIC_TIMEZONE,
 		);
 		const existingFlags = toPlainFlagsRecord(existingOrg?.workspaceFeatureFlags);
 		const mergedFlags: Record<string, unknown> = {

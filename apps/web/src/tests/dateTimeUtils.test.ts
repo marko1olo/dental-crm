@@ -6,6 +6,11 @@ import {
 	toDateTimeLocalValue as toDateTimeLocalFromFacade,
 } from "../utils/dateUtils";
 import {
+	buildClinicProfileUpdatePayload,
+	clinicProfileDraftFromProfile,
+	emptyClinicProfileDraft,
+} from "../utils/clinicProfileUtils";
+import {
 	addMinutesToClinicDateTimeLocal,
 	calendarDayInTimeZone,
 	currentLocalDateTimeInputValue,
@@ -172,6 +177,79 @@ describe("dateTimeUtils - Single Source of Truth (SSOT)", () => {
 				"Europe/Moscow",
 			);
 			assert.equal(res, "2026-07-30T01:30");
+		});
+	});
+
+	describe("default clinic timezone is Europe/Moscow (midnight boundary parity)", () => {
+		const MIDNIGHT_UTC_ISO = "2026-05-10T20:30:00.000Z";
+
+		it("formatTime defaults to Europe/Moscow (23:30) and honors Vladivostok / Samara overrides", () => {
+			assert.equal(formatTime(MIDNIGHT_UTC_ISO), "23:30");
+			assert.equal(formatTime(MIDNIGHT_UTC_ISO, "Asia/Vladivostok"), "06:30");
+			assert.equal(formatTime(MIDNIGHT_UTC_ISO, "Europe/Samara"), "00:30");
+		});
+
+		it("formatTime/formatDateTime/formatShortDate handle 21:30Z (day flip MSK+3) vs 22:30Z and invalid TZ safely without throwing", () => {
+			assert.match(formatDateTime("2026-05-10T21:30:00.000Z", "Europe/Moscow"), /11\.05.*00:30/);
+			assert.match(formatDateTime("2026-05-10T21:30:00.000Z", "Asia/Vladivostok"), /11\.05.*07:30/);
+			assert.match(formatDateTime("2026-05-10T22:30:00.000Z", "Europe/Moscow"), /11\.05.*01:30/);
+			assert.match(formatDateTime("2026-05-10T22:30:00.000Z", "Asia/Vladivostok"), /11\.05.*08:30/);
+			assert.equal(formatShortDate("2026-05-10T20:30:00.000Z", "Mars/Olympus"), "10.05.26");
+			assert.equal(formatTime("2026-05-10T20:30:00.000Z", "Mars/Olympus"), "23:30");
+			assert.match(formatDateTime("2026-05-10T20:30:00.000Z", ""), /10\.05.*23:30/);
+		});
+
+		it("formatDateTime defaults to Europe/Moscow (10.05 23:30) and crosses day for Vladivostok / Samara", () => {
+			assert.match(formatDateTime(MIDNIGHT_UTC_ISO), /10\.05.*23:30/);
+			assert.match(formatDateTime(MIDNIGHT_UTC_ISO, "Asia/Vladivostok"), /11\.05.*06:30/);
+			assert.match(formatDateTime(MIDNIGHT_UTC_ISO, "Europe/Samara"), /11\.05.*00:30/);
+		});
+
+		it("formatShortDate defaults to Europe/Moscow (10.05.26) and shifts to 11.05.26 in Vladivostok / Samara", () => {
+			assert.equal(formatShortDate(MIDNIGHT_UTC_ISO), "10.05.26");
+			assert.equal(formatShortDate(MIDNIGHT_UTC_ISO, "Asia/Vladivostok"), "11.05.26");
+			assert.equal(formatShortDate(MIDNIGHT_UTC_ISO, "Europe/Samara"), "11.05.26");
+		});
+
+		it("clinicProfileUtils defaults blank or missing timezone to Europe/Moscow", () => {
+			const draft = emptyClinicProfileDraft();
+			assert.equal(draft.timezone, "Europe/Moscow");
+
+			const fromEmptyTzProfile = clinicProfileDraftFromProfile({
+				clinicName: "Клиника Тест",
+				legalName: null,
+				inn: null,
+				kpp: null,
+				ogrn: null,
+				address: null,
+				phone: null,
+				email: null,
+				website: null,
+				medicalLicenseNumber: null,
+				medicalLicenseIssuedAt: null,
+				medicalLicenseIssuer: null,
+				bankDetails: null,
+				signatoryName: null,
+				signatoryTitle: null,
+				timezone: "   ",
+				defaultVisitMinutes: 45,
+				scheduleDefaults: {
+					workdayStart: "09:00",
+					workdayEnd: "18:00",
+					workingDays: [1, 2, 3, 4, 5],
+					appointmentBufferMinutes: 10,
+				},
+				egiszEnabled: false,
+				egiszAutonomousMode: true,
+			});
+			assert.equal(fromEmptyTzProfile.timezone, "Europe/Moscow");
+
+			const payload = buildClinicProfileUpdatePayload({
+				...draft,
+				clinicName: "Клиника Тест",
+				timezone: "   ",
+			});
+			assert.equal(payload.timezone, "Europe/Moscow");
 		});
 	});
 });

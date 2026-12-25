@@ -1,7 +1,6 @@
 import { and, eq, gte, inArray, lte, or, sql } from "drizzle-orm";
 import {
 	basisPointsFromPercent,
-	DEFAULT_CATEGORY_COMMISSION_PERCENT,
 	percentageOfKopecks,
 	rublesToKopecks,
 	type DoctorTodayEarningsSummary,
@@ -43,11 +42,15 @@ export interface ComputeDoctorTodayEarningsParams {
 export interface ComputeDoctorTodayEarningsResult {
 	readonly summary: DoctorTodayEarningsSummary;
 	readonly visitEarningsDeltaKopecks: number;
+	readonly commissionRateConfigured: boolean;
 }
 
-function resolvePositivePercent(raw: unknown): number | null {
-	const num = Number(raw);
-	if (!Number.isFinite(num) || num <= 0 || num > 100) {
+function resolveNonNegativePercent(raw: unknown): number | null {
+	if (raw === null || raw === undefined) return null;
+	const text = typeof raw === "string" ? raw.trim() : String(raw);
+	if (!text) return null;
+	const num = Number(text);
+	if (!Number.isFinite(num) || num < 0 || num > 100) {
 		return null;
 	}
 	return num;
@@ -83,7 +86,6 @@ export async function computeDoctorTodayEarningsInTx(
 		dayStr,
 		clinicTimeZone,
 	);
-	const defaultPercent = DEFAULT_CATEGORY_COMMISSION_PERCENT.therapy ?? 25;
 
 	const commRecords = await tx
 		.select({
@@ -146,8 +148,8 @@ export async function computeDoctorTodayEarningsInTx(
 
 	for (const comm of commRecords) {
 		const pct =
-			resolvePositivePercent(comm.commissionPercent) ??
-			resolvePositivePercent(comm.commissionPct);
+			resolveNonNegativePercent(comm.commissionPercent) ??
+			resolveNonNegativePercent(comm.commissionPct);
 		if (pct === null) continue;
 		if (comm.serviceCategory) {
 			const key = comm.serviceCategory.toLowerCase();
@@ -159,16 +161,17 @@ export async function computeDoctorTodayEarningsInTx(
 		}
 	}
 
+	let commissionRateConfigured = baseCommissionPercent !== null || categoryRatesMap.size > 0;
 	if (baseCommissionPercent === null) {
 		const firstCategoryRate = categoryRatesMap.values().next().value;
 		baseCommissionPercent =
-			typeof firstCategoryRate === "number" ? firstCategoryRate : defaultPercent;
+			typeof firstCategoryRate === "number" ? firstCategoryRate : 0;
 	}
 
 	const pricelistPercentByCode = new Map<string, number>();
 	const pricelistPercentByName = new Map<string, number>();
 	for (const pr of pricelistRows) {
-		const pct = resolvePositivePercent(pr.doctorPayrollPercent);
+		const pct = resolveNonNegativePercent(pr.doctorPayrollPercent);
 		if (pct === null) continue;
 		if (pr.serviceCode) {
 			pricelistPercentByCode.set(pr.serviceCode.trim().toLowerCase(), pct);
@@ -193,7 +196,7 @@ export async function computeDoctorTodayEarningsInTx(
 		}
 		const catPct = categoryRatesMap.get(category.toLowerCase());
 		if (catPct !== undefined) return catPct;
-		return baseCommissionPercent ?? defaultPercent;
+		return baseCommissionPercent ?? 0;
 	};
 
 	let grossTodayKopecks = 0;
@@ -289,5 +292,6 @@ export async function computeDoctorTodayEarningsInTx(
 			plannedEarningsKopecks: Math.max(0, Math.round(plannedEarningsKopecks)),
 		},
 		visitEarningsDeltaKopecks: Math.max(0, Math.round(visitEarningsDeltaKopecks)),
+		commissionRateConfigured,
 	};
 }

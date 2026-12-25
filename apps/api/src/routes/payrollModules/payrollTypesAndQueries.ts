@@ -55,6 +55,7 @@ export interface DoctorPayrollProfileDto {
 	specialtyId: string;
 	specialtyTitleRu: string;
 	commissionPercent: number;
+	commissionRateConfigured?: boolean | undefined;
 	payoutModel: "percentage" | "chair_rental";
 	motivationScheme: "net_percentage" | "chair_rental";
 	defaultShiftRateKop: number;
@@ -296,6 +297,7 @@ export function computePayrollPeriodKey(periodStart: string, periodEnd: string):
 
 export interface DoctorCommissionResolutionContext {
 	basePercent: number;
+	rateConfigured: boolean;
 	categoryRatesMap: Partial<Record<
 		"therapy" | "orthopedics" | "surgery" | "orthodontics" | "hygiene" | "retail_hygiene" | "pediatric",
 		number
@@ -307,6 +309,17 @@ export interface DoctorCommissionResolutionContext {
 		serviceName?: string,
 		serviceCode?: string,
 	) => number;
+}
+
+function parseNonNegativeCommissionPercent(
+	primary: string | null | undefined,
+	secondary: string | null | undefined,
+): number | null {
+	const raw = primary?.trim() || secondary?.trim();
+	if (!raw) return null;
+	const parsed = Number(raw);
+	if (!Number.isFinite(parsed) || parsed < 0) return null;
+	return parsed;
 }
 
 export async function resolveDoctorCommissionContext(
@@ -356,12 +369,12 @@ export async function resolveDoctorCommissionContext(
 	let basePercent =
 		options?.fallbackBasePercent !== undefined && Number.isFinite(options.fallbackBasePercent)
 			? options.fallbackBasePercent
-			: 25;
+			: 0;
 	let hasBaseRate = false;
 
 	for (const comm of comms) {
-		const val = Number(comm.commissionPercent || comm.commissionPct);
-		if (!Number.isFinite(val) || val <= 0) continue;
+		const val = parseNonNegativeCommissionPercent(comm.commissionPercent, comm.commissionPct);
+		if (val === null) continue;
 		if (comm.serviceCategory) {
 			const catKey = normalizeClinicalCategory(comm.serviceCategory);
 			if (categoryRatesMap[catKey] === undefined) {
@@ -374,8 +387,11 @@ export async function resolveDoctorCommissionContext(
 	}
 
 	if (!hasBaseRate && comms.length > 0) {
-		const firstVal = Number(comms[0]?.commissionPercent || comms[0]?.commissionPct);
-		if (Number.isFinite(firstVal) && firstVal > 0) {
+		const firstVal = parseNonNegativeCommissionPercent(
+			comms[0]?.commissionPercent,
+			comms[0]?.commissionPct,
+		);
+		if (firstVal !== null) {
 			basePercent = firstVal;
 		}
 	}
@@ -388,7 +404,7 @@ export async function resolveDoctorCommissionContext(
 	const pricelistPercentByName = new Map<string, number>();
 	for (const pr of prRows) {
 		const pct = Number(pr.doctorPayrollPercent);
-		if (Number.isFinite(pct) && pct > 0) {
+		if (Number.isFinite(pct) && pct >= 0) {
 			if (pr.serviceCode) {
 				pricelistPercentByCode.set(pr.serviceCode.trim().toLowerCase(), pct);
 			}
@@ -397,6 +413,14 @@ export async function resolveDoctorCommissionContext(
 			}
 		}
 	}
+
+	const hasFallbackBase =
+		options?.fallbackBasePercent !== undefined && Number.isFinite(options.fallbackBasePercent);
+	const rateConfigured =
+		hasBaseRate ||
+		Object.keys(categoryRatesMap).length > 0 ||
+		(overrideBasePercent !== undefined && Number.isFinite(overrideBasePercent)) ||
+		hasFallbackBase;
 
 	const resolveServiceCommissionPercent = (
 		category: string,
@@ -422,6 +446,7 @@ export async function resolveDoctorCommissionContext(
 
 	return {
 		basePercent,
+		rateConfigured,
 		categoryRatesMap,
 		pricelistPercentByCode,
 		pricelistPercentByName,
@@ -475,8 +500,8 @@ export async function fetchActiveDoctorProfiles(
 		for (const c of commRows) {
 			const docKey = c.userId || c.doctorId;
 			if (!docKey) continue;
-			const rate = Number(c.commissionPercent || c.commissionPct || 25);
-			if (!Number.isFinite(rate) || rate <= 0) continue;
+			const rate = parseNonNegativeCommissionPercent(c.commissionPercent, c.commissionPct);
+			if (rate === null) continue;
 			if (c.serviceCategory) {
 				const catMap = catRatesByDoc.get(docKey) ?? {};
 				const normCat = normalizeClinicalCategory(c.serviceCategory);
@@ -498,6 +523,8 @@ export async function fetchActiveDoctorProfiles(
 			const settings = resolveDoctorPayrollSettings(u.uiPreferences);
 			const categoryRates = catRatesByDoc.get(u.id);
 			const firstCatRate = categoryRates ? Object.values(categoryRates)[0] : undefined;
+			const resolvedBaseRate = commMap.get(u.id) ?? firstCatRate;
+			const commissionRateConfigured = resolvedBaseRate !== undefined;
 
 			return {
 				id: u.id,
@@ -505,7 +532,8 @@ export async function fetchActiveDoctorProfiles(
 				initials,
 				specialtyId: specId,
 				specialtyTitleRu: specTitle,
-				commissionPercent: commMap.get(u.id) ?? firstCatRate ?? 25,
+				commissionPercent: resolvedBaseRate ?? 0,
+				commissionRateConfigured,
 				payoutModel: settings.payoutModel,
 				motivationScheme: settings.payoutModel === "chair_rental" ? "chair_rental" : "net_percentage",
 				defaultShiftRateKop: settings.defaultShiftRateKop,
