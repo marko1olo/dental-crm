@@ -1,12 +1,10 @@
 import { and, eq, ilike, or, type SQL } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { defineTenantQuery } from "../../../core/routeFactories.js";
 import { dmsGuaranteeLetters } from "../../../db/schema.js";
-import {
-	formatDateIsoInTimeZone,
-	resolveClinicTimeZone,
-} from "../../payrollModules/payrollTypesAndQueries.js";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { guaranteeLetterQuerySchema } from "../types.js";
 import { formatGuaranteeLetterResponse } from "./guaranteeLetterFormatters.js";
 
@@ -55,15 +53,14 @@ export function registerGuaranteeLetterQueryRoutes(app: FastifyInstance) {
 				}
 			}
 
-			const clinicTz = await resolveClinicTimeZone(tx, orgId);
+			const clinicTz = resolveClinicTimeZone(await clinicTimeZone(orgId, tx));
 			const letters = await tx
 				.select()
 				.from(dmsGuaranteeLetters)
 				.where(and(...conditions))
 				.orderBy(dmsGuaranteeLetters.createdAt);
 
-			const todayIso = formatDateIsoInTimeZone(new Date(), clinicTz);
-			return letters.map((l) => formatGuaranteeLetterResponse(l, todayIso));
+			return letters.map((l) => formatGuaranteeLetterResponse(l, clinicTz));
 		},
 	});
 
@@ -80,7 +77,7 @@ export function registerGuaranteeLetterQueryRoutes(app: FastifyInstance) {
 			const orgId = principal.organizationId;
 			const { letterId } = params;
 
-			const clinicTz = await resolveClinicTimeZone(tx, orgId);
+			const clinicTz = resolveClinicTimeZone(await clinicTimeZone(orgId, tx));
 			const [letter] = await tx
 				.select()
 				.from(dmsGuaranteeLetters)
@@ -99,8 +96,7 @@ export function registerGuaranteeLetterQueryRoutes(app: FastifyInstance) {
 				});
 			}
 
-			const todayIso = formatDateIsoInTimeZone(new Date(), clinicTz);
-			return formatGuaranteeLetterResponse(letter, todayIso);
+			return formatGuaranteeLetterResponse(letter, clinicTz);
 		},
 	});
 }

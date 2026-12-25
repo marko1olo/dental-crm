@@ -31,6 +31,8 @@ export const recordUsageBodySchema = z
 	.object({
 		amountRub: nonNegativeMoneyRubSchema.optional(),
 		amountKopecks: z.number().int().positive("Сумма списания должна быть больше 0 коп.").optional(),
+		action: z.enum(["debit", "release"]).optional().default("debit"),
+		strictLimitCheck: z.boolean().optional(),
 		invoiceId: z.string().uuid("Некорректный ID счёта").optional(),
 		notes: z.string().optional(),
 		reason: z.string().optional(),
@@ -46,7 +48,7 @@ export const recordUsageBodySchema = z
 			(v.amountKopecks !== undefined && v.amountKopecks > 0) ||
 			(v.amountRub !== undefined && v.amountRub > 0),
 		{
-			message: "Укажите сумму списания по ГП (amountKopecks или amountRub > 0).",
+			message: "Укажите сумму операции по гарантийному письму (amountKopecks или amountRub > 0).",
 		},
 	);
 

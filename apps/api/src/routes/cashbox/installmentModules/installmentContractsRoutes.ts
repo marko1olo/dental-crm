@@ -2,16 +2,16 @@
  * installmentContractsRoutes.ts — Contract Creation (with 54-FZ Down Payment) & Queries.
  */
 
-import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import {
-	generate0PercentInstallmentSchedule,
-	kopecksToRubles,
+	getClinicWallClockParts,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
+import {
 	nonNegativeMoneyRubSchema,
 	positiveMoneyRubSchema,
-	resolveValidIanaTimeZone,
 	rublesToKopecks,
 } from "@dental/shared";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { randomInt } from "node:crypto";
 import { z } from "zod";
@@ -37,6 +37,8 @@ import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { reconcileInvoiceBalanceInDb } from "../../billingRoutes/invoiceBalanceReconciler.js";
 import {
+	buildClinicTzInstallmentSchedule,
+	computeContractOverdueSummary,
 	resolveCashBoxPaymentMethod,
 	resolveLockedCashBoxForInstallment,
 	serializeInstallmentContractDto,
@@ -87,6 +89,7 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 		organizationId: orgId,
 		idempotencyKey: headerIdempotencyKey,
 		body,
+		request,
 		reply,
 	}: TenantMutationContext<undefined, undefined, typeof createContractBodySchema>) => {
 		const {
@@ -143,16 +146,13 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 		const downPaymentKop = rublesToKopecks(downPaymentRub);
 		const remainingKop = totalKop - downPaymentKop;
 
-		const schedule = generate0PercentInstallmentSchedule(
-			remainingKop,
-			monthsCount,
-			startDateIso ?? new Date().toISOString(),
-		);
-
 		const result = await (async () => {
 			await tx.execute(
 				sql`SELECT pg_advisory_xact_lock(hashtext(${orgId} || ':installment_contract:' || ${idempotencyKey}))`,
 			);
+
+			const clinicTz = resolveClinicTimeZone(await clinicTimeZone(orgId, tx));
+			const now = new Date();
 
 			const idempTag = `[idempotency:${idempotencyKey}]`;
 			const [existingContract] = await tx
@@ -184,7 +184,32 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 					tranches: existingTranches,
 					downPaymentOperation: undefined,
 					downPaymentPayment: undefined,
+					clinicTz,
+					now,
 					isDuplicate: true,
+				};
+			}
+
+			let schedule: ReturnType<typeof buildClinicTzInstallmentSchedule>;
+			try {
+				schedule = buildClinicTzInstallmentSchedule(
+					BigInt(remainingKop),
+					monthsCount,
+					clinicTz,
+					startDateIso,
+					now,
+				);
+			} catch (err: unknown) {
+				request.log.warn(
+					{ err, orgId, startDateIso },
+					"Rejected installment contract creation due to invalid startDateIso",
+				);
+				return {
+					kind: "invalid_start_date" as const,
+					message:
+						err instanceof Error
+							? err.message
+							: "Некорректная дата начала графика рассрочки.",
 				};
 			}
 
@@ -249,10 +274,8 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 				targetBox = boxRes.box;
 			}
 
-			const now = new Date();
 			await assertAccountingPeriodOpen(tx, orgId, now);
-			const tz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
-			const contractYear = getClinicWallClockParts(now, tz).year;
+			const contractYear = getClinicWallClockParts(now, clinicTz).year;
 			const contractNumber = `РАСС-${contractYear}-${randomInt(100000, 1000000)}`;
 			const invoiceTag = lockedInvoice ? ` [invoice:${lockedInvoice.id}]` : "";
 			const compositeNotes = `[idempotency:${idempotencyKey}]${invoiceTag} ${notes || ""}`.trim();
@@ -301,9 +324,9 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 					contractId: contract.id,
 					organizationId: orgId,
 					trancheNumber: item.monthIndex,
-					amountKopecks: BigInt(item.amountKopecks),
+					amountKopecks: item.amountKopecks,
 					paidAmountKopecks: 0n,
-					dueDate: new Date(item.paymentDateIso),
+					dueDate: item.dueDate,
 					isPaid: false,
 					status: "pending",
 				})),
@@ -475,9 +498,19 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 				tranches: createdTranches,
 				downPaymentOperation,
 				downPaymentPayment,
+				clinicTz,
+				now,
 				isDuplicate: false,
 			};
 		})();
+
+		if (result.kind === "invalid_start_date") {
+			reply.code(400);
+			return {
+				error: "ValidationError",
+				message: result.message,
+			};
+		}
 
 		if (result.kind === "patient_not_found") {
 			reply.code(404);
@@ -520,11 +553,20 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 			reply.header("x-idempotency-replayed", "true");
 		}
 
+		const overdueSummary = computeContractOverdueSummary(
+			result.tranches,
+			result.clinicTz,
+			result.now,
+			result.contract.status,
+		);
+
 		return {
 			success: true,
-			message: `Договор рассрочки ${result.contract.contractNumber} на ${monthsCount} мес. успешно оформлен.`,
-			contract: serializeInstallmentContractDto(result.contract),
-			tranches: result.tranches.map(serializeInstallmentTrancheDto),
+			message: `Договор рассрочки ${result.contract.contractNumber} на ${monthsCount} мес. оформлен.`,
+			contract: serializeInstallmentContractDto(result.contract, overdueSummary),
+			tranches: result.tranches.map((t) =>
+				serializeInstallmentTrancheDto(t, result.clinicTz, result.now, result.contract.status),
+			),
 			downPaymentOperation: result.downPaymentOperation,
 			downPaymentPayment: result.downPaymentPayment,
 			isDuplicate: Boolean(result.isDuplicate),
@@ -558,11 +600,15 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 		validationErrorCode: "ValidationError",
 		validationErrorMessage: "Некорректные параметры фильтрации договоров рассрочки.",
 		handler: async ({ tx, organizationId: orgId, query: filter }) => {
+			const clinicTz = resolveClinicTimeZone(await clinicTimeZone(orgId, tx));
+			const now = new Date();
+			const filterWantsOverdue = filter.status === "overdue";
+
 			const conditions = [eq(installmentContracts.organizationId, orgId)];
 			if (filter.patientId) {
 				conditions.push(eq(installmentContracts.patientId, filter.patientId));
 			}
-			if (filter.status) {
+			if (filter.status && !filterWantsOverdue) {
 				conditions.push(eq(installmentContracts.status, filter.status));
 			}
 
@@ -583,10 +629,44 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 				.where(and(...conditions))
 				.orderBy(desc(installmentContracts.createdAt));
 
-			const serializedContracts = contractsList.map((row) => ({
-				...row,
-				contract: serializeInstallmentContractDto(row.contract),
-			}));
+			const contractIds = contractsList.map((row) => row.contract.id);
+			const tranchesByContract = new Map<string, Array<typeof installmentTranches.$inferSelect>>();
+			if (contractIds.length > 0) {
+				const allTranches = await tx
+					.select()
+					.from(installmentTranches)
+					.where(
+						and(
+							eq(installmentTranches.organizationId, orgId),
+							inArray(installmentTranches.contractId, contractIds),
+						),
+					)
+					.orderBy(asc(installmentTranches.trancheNumber), asc(installmentTranches.id));
+				for (const tr of allTranches) {
+					const bucket = tranchesByContract.get(tr.contractId);
+					if (bucket) {
+						bucket.push(tr);
+					} else {
+						tranchesByContract.set(tr.contractId, [tr]);
+					}
+				}
+			}
+
+			const serializedContracts = contractsList
+				.map((row) => {
+					const rowTranches = tranchesByContract.get(row.contract.id) ?? [];
+					const overdueSummary = computeContractOverdueSummary(
+						rowTranches,
+						clinicTz,
+						now,
+						row.contract.status,
+					);
+					return {
+						...row,
+						contract: serializeInstallmentContractDto(row.contract, overdueSummary),
+					};
+				})
+				.filter((row) => (!filterWantsOverdue ? true : row.contract.status === "overdue"));
 
 			return { success: true, data: serializedContracts, total: serializedContracts.length };
 		},
@@ -626,6 +706,8 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 				};
 			}
 
+			const clinicTz = resolveClinicTimeZone(await clinicTimeZone(orgId, tx));
+			const now = new Date();
 			const tranches = await tx
 				.select()
 				.from(installmentTranches)
@@ -635,14 +717,23 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 						eq(installmentTranches.organizationId, orgId),
 					),
 				)
-				.orderBy(installmentTranches.trancheNumber);
+				.orderBy(asc(installmentTranches.trancheNumber), asc(installmentTranches.id));
+
+			const overdueSummary = computeContractOverdueSummary(
+				tranches,
+				clinicTz,
+				now,
+				contract.contract.status,
+			);
 
 			return {
 				success: true,
 				data: {
 					...contract,
-					contract: serializeInstallmentContractDto(contract.contract),
-					tranches: tranches.map(serializeInstallmentTrancheDto),
+					contract: serializeInstallmentContractDto(contract.contract, overdueSummary),
+					tranches: tranches.map((t) =>
+						serializeInstallmentTrancheDto(t, clinicTz, now, contract.contract.status),
+					),
 				},
 			};
 		},

@@ -6,8 +6,17 @@
  */
 
 import { and, asc, eq, or } from "drizzle-orm";
-import { kopecksToNumericString, kopecksToRubles, parseKopecks } from "@dental/shared";
+import {
+	formatKopecksToRub,
+	kopecksToRubles,
+} from "@dental/shared";
+import {
+	getClinicTodayYmd,
+	isExpiredInClinicTimeZone,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { dmsGuaranteeLetters } from "../../../db/schema.js";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import type { PaymentProcessingContext, StageStepResult, TenantTransaction } from "./types.js";
 
 export async function validateAndLockDmsCoverage(
@@ -50,6 +59,8 @@ export async function validateAndLockDmsCoverage(
 	let isDmsExhausted = false;
 	const isUuidString = (val?: string | null): boolean =>
 		Boolean(val && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val));
+	const clinicTz = resolveClinicTimeZone(await clinicTimeZone(orgId, tx));
+	const todayYmd = getClinicTodayYmd(clinicTz);
 
 	if (isEmergencyLetterAlias || (isUrgentCarePayment && !guaranteeLetterId)) {
 		// Mandate 8e: Acute pain / emergency bypass - proceed with pending letter
@@ -66,10 +77,6 @@ export async function validateAndLockDmsCoverage(
 							eq(dmsGuaranteeLetters.id, guaranteeLetterId),
 							eq(dmsGuaranteeLetters.organizationId, orgId),
 							...(resolvedPatientId ? [eq(dmsGuaranteeLetters.patientId, resolvedPatientId)] : []),
-							or(
-								eq(dmsGuaranteeLetters.status, "active"),
-								eq(dmsGuaranteeLetters.status, "approved"),
-							),
 						),
 					)
 					.orderBy(asc(dmsGuaranteeLetters.id))
@@ -78,7 +85,7 @@ export async function validateAndLockDmsCoverage(
 				lockedDmsLetter = matched ?? null;
 			}
 		} else if (resolvedPatientId) {
-			const activeLetters = await tx
+			const candidateLetters = await tx
 				.select()
 				.from(dmsGuaranteeLetters)
 				.where(
@@ -93,7 +100,22 @@ export async function validateAndLockDmsCoverage(
 				)
 				.orderBy(asc(dmsGuaranteeLetters.id))
 				.for("update");
-			lockedDmsLetter = activeLetters[0] ?? null;
+			const usableLetters = candidateLetters.filter((letter) => {
+				if (letter.validFrom && letter.validFrom > todayYmd) return false;
+				if (letter.validUntil && isExpiredInClinicTimeZone(letter.validUntil, clinicTz)) return false;
+				const maxCov = BigInt(letter.maxCoverageKopecks ?? 0n);
+				const usedCov = BigInt(letter.usedAmountKopecks ?? 0n);
+				return maxCov <= 0n || usedCov < maxCov;
+			});
+			if (usableLetters.length > 1) {
+				return {
+					failure: {
+						kind: "dms_letter_ambiguous",
+						letterCount: usableLetters.length,
+					},
+				};
+			}
+			lockedDmsLetter = usableLetters[0] ?? candidateLetters[0] ?? null;
 		}
 
 		if (!lockedDmsLetter) {
@@ -109,8 +131,79 @@ export async function validateAndLockDmsCoverage(
 				};
 			}
 		} else {
+			if (lockedDmsLetter.status === "cancelled") {
+				if (!isUrgentCarePayment) {
+					return {
+						failure: {
+							kind: "dms_letter_cancelled",
+							letterNumber: lockedDmsLetter.letterNumber,
+						},
+					};
+				}
+			}
+
+			if (
+				!isUrgentCarePayment &&
+				lockedDmsLetter.validFrom &&
+				lockedDmsLetter.validFrom > todayYmd
+			) {
+				return {
+					failure: {
+						kind: "dms_letter_not_yet_valid",
+						letterNumber: lockedDmsLetter.letterNumber,
+						validFrom: lockedDmsLetter.validFrom,
+					},
+				};
+			}
+
+			if (
+				!isUrgentCarePayment &&
+				(lockedDmsLetter.status === "expired" ||
+					(lockedDmsLetter.validUntil &&
+						isExpiredInClinicTimeZone(lockedDmsLetter.validUntil, clinicTz)))
+			) {
+				return {
+					failure: {
+						kind: "dms_letter_expired",
+						letterNumber: lockedDmsLetter.letterNumber,
+						validUntil: lockedDmsLetter.validUntil,
+					},
+				};
+			}
+
 			const curUsedKop = BigInt(lockedDmsLetter.usedAmountKopecks ?? 0n);
 			const maxCovKop = BigInt(lockedDmsLetter.maxCoverageKopecks ?? 0n);
+			const availableDmsKop = maxCovKop > curUsedKop ? maxCovKop - curUsedKop : 0n;
+
+			if (
+				!isUrgentCarePayment &&
+				(lockedDmsLetter.status === "exhausted" ||
+					(maxCovKop > 0n && availableDmsKop <= 0n))
+			) {
+				return {
+					failure: {
+						kind: "insufficient_dms_coverage",
+						letterNumber: lockedDmsLetter.letterNumber,
+						availableRub: formatKopecksToRub(0n),
+						requiredRub: formatKopecksToRub(requiredDmsKopecks),
+						availableKopecks: 0,
+						requiredKopecks: Number(requiredDmsKopecks),
+					},
+				};
+			}
+
+			if (
+				!isUrgentCarePayment &&
+				lockedDmsLetter.status !== "active" &&
+				lockedDmsLetter.status !== "approved"
+			) {
+				return {
+					failure: {
+						kind: "dms_letter_not_found",
+						guaranteeLetterId: guaranteeLetterId || lockedDmsLetter.id,
+					},
+				};
+			}
 
 			if (maxCovKop > 0n && curUsedKop + requiredDmsKopecks > maxCovKop) {
 				if (isUrgentCarePayment) {
@@ -121,19 +214,22 @@ export async function validateAndLockDmsCoverage(
 					newDmsUsedRub = kopecksToRubles(Number(nextUsedKop));
 					isDmsExhausted = true;
 				} else {
-					// Soft Split: Mandate 8e & 8v - credit available remainder to DMS, exhaust letter,
-					// and redirect remaining amount to patient co-pay without blocking chairside checkout!
-					const availableDmsKop = maxCovKop > curUsedKop ? maxCovKop - curUsedKop : 0n;
-					if (availableDmsKop <= 0n && requiredDmsKopecks >= ctx.totalKopecks) {
+					const isPureDmsWithoutPatientTender =
+						requiredDmsKopecks >= ctx.totalKopecks;
+					if (availableDmsKop <= 0n || isPureDmsWithoutPatientTender) {
 						return {
 							failure: {
 								kind: "insufficient_dms_coverage",
 								letterNumber: lockedDmsLetter.letterNumber,
-								availableRub: kopecksToNumericString(0),
-								requiredRub: kopecksToNumericString(Number(requiredDmsKopecks)),
+								availableRub: formatKopecksToRub(availableDmsKop),
+								requiredRub: formatKopecksToRub(requiredDmsKopecks),
+								availableKopecks: Number(availableDmsKop),
+								requiredKopecks: Number(requiredDmsKopecks),
 							},
 						};
 					}
+					// Split tender (patient tender + DMS): credit exact available DMS remainder,
+					// exhaust letter at maxCovKop (never exceeding limit), and report patientCoPayKopecks.
 					dmsAmountToDeductKop = availableDmsKop;
 					const patientCoPayKop = requiredDmsKopecks - availableDmsKop;
 					const nextUsedKop = curUsedKop + dmsAmountToDeductKop;
@@ -160,6 +256,80 @@ export async function validateAndLockDmsCoverage(
 	ctx.isDmsExhausted = isDmsExhausted;
 
 	return { success: true };
+}
+
+export async function releaseDmsCoverageUsageTx(
+	tx: TenantTransaction,
+	params: {
+		readonly orgId: string;
+		readonly letterId: string;
+		readonly releaseKopecks: bigint;
+		readonly now?: Date;
+	},
+): Promise<{
+	readonly released: boolean;
+	readonly letterId: string;
+	readonly previousUsedKopecks: bigint;
+	readonly newUsedKopecks: bigint;
+	readonly remainingKopecks: bigint;
+	readonly status: string;
+} | null> {
+	if (params.releaseKopecks <= 0n) {
+		return null;
+	}
+	const [letter] = await tx
+		.select()
+		.from(dmsGuaranteeLetters)
+		.where(
+			and(
+				eq(dmsGuaranteeLetters.id, params.letterId),
+				eq(dmsGuaranteeLetters.organizationId, params.orgId),
+			),
+		)
+		.orderBy(asc(dmsGuaranteeLetters.id))
+		.for("update")
+		.limit(1);
+
+	if (!letter) {
+		return null;
+	}
+
+	const prevUsedKop = BigInt(letter.usedAmountKopecks ?? 0n);
+	const maxCovKop = BigInt(letter.maxCoverageKopecks ?? 0n);
+	const nextUsedKop = prevUsedKop > params.releaseKopecks ? prevUsedKop - params.releaseKopecks : 0n;
+	const remainingKop = maxCovKop > nextUsedKop ? maxCovKop - nextUsedKop : 0n;
+
+	const clinicTz = resolveClinicTimeZone(await clinicTimeZone(params.orgId, tx));
+	const isExpired = Boolean(
+		letter.validUntil && isExpiredInClinicTimeZone(letter.validUntil, clinicTz, params.now),
+	);
+	let nextStatus = letter.status;
+	if (letter.status === "exhausted" && (maxCovKop <= 0n || nextUsedKop < maxCovKop)) {
+		nextStatus = isExpired ? "expired" : "active";
+	}
+
+	await tx
+		.update(dmsGuaranteeLetters)
+		.set({
+			usedAmountKopecks: nextUsedKop,
+			status: nextStatus,
+			updatedAt: params.now ?? new Date(),
+		})
+		.where(
+			and(
+				eq(dmsGuaranteeLetters.id, letter.id),
+				eq(dmsGuaranteeLetters.organizationId, params.orgId),
+			),
+		);
+
+	return {
+		released: prevUsedKop !== nextUsedKop,
+		letterId: letter.id,
+		previousUsedKopecks: prevUsedKop,
+		newUsedKopecks: nextUsedKop,
+		remainingKopecks: remainingKop,
+		status: nextStatus,
+	};
 }
 
 export async function finalizeDmsDeduction(

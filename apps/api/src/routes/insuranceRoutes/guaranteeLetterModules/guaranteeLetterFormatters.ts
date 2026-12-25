@@ -2,8 +2,11 @@ import {
 	type DmsGuaranteeLetter,
 	kopecksToRubles,
 	rublesToKopecks,
-	todayDateKeyInTimeZone,
 } from "@dental/shared";
+import {
+	isExpiredInClinicTimeZone,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
 import type { dmsGuaranteeLetters, insuranceContracts } from "../../../db/schema.js";
 import { DEFAULT_CLINIC_TIME_ZONE } from "../../../services/reports/managerReports/timezone.js";
 
@@ -83,7 +86,10 @@ function toStringArray(value: unknown): string[] {
 	return value.filter((item): item is string => typeof item === "string");
 }
 
-export function formatGuaranteeLetterResponse(l: DbGuaranteeLetterRow, todayIso: string = todayDateKeyInTimeZone(DEFAULT_CLINIC_TIME_ZONE)) {
+export function formatGuaranteeLetterResponse(
+	l: DbGuaranteeLetterRow,
+	clinicTzOrTodayIso: string = DEFAULT_CLINIC_TIME_ZONE,
+) {
 	const limitKop = resolveDbKopecks(l.maxCoverageKopecks, null);
 	const usedKop = resolveDbKopecks(l.usedAmountKopecks, null);
 	const remainingLimitKop = Math.max(0, limitKop - usedKop);
@@ -91,8 +97,19 @@ export function formatGuaranteeLetterResponse(l: DbGuaranteeLetterRow, todayIso:
 	const maxRub = kopecksToRubles(limitKop);
 	const usedRub = kopecksToRubles(usedKop);
 
+	const isYmdDate = /^\d{4}-\d{2}-\d{2}$/.test(clinicTzOrTodayIso);
+	const isExpired = Boolean(
+		l.validUntil &&
+			(isYmdDate
+				? l.validUntil < clinicTzOrTodayIso
+				: isExpiredInClinicTimeZone(
+						l.validUntil,
+						resolveClinicTimeZone(clinicTzOrTodayIso),
+					)),
+	);
+
 	let computedStatus = l.status;
-	if ((l.status === "active" || l.status === "approved") && l.validUntil && l.validUntil < todayIso) {
+	if ((l.status === "active" || l.status === "approved") && isExpired) {
 		computedStatus = "expired";
 	} else if ((l.status === "active" || l.status === "approved") && limitKop > 0 && usedKop >= limitKop) {
 		computedStatus = "exhausted";

@@ -1,9 +1,9 @@
 import {
 	dmsGuaranteeLetterCreateSchema,
 	dmsGuaranteeLetterUpdateSchema,
-	kopecksToRubles,
 	rublesToKopecks,
 } from "@dental/shared";
+import { resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { and, asc, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -12,6 +12,7 @@ import type { TenantDb } from "../../../db/client.js";
 import { withTenantWriteCtx } from "../../../db/rls.js";
 import { dmsGuaranteeLetters, insuranceContracts, patients } from "../../../db/schema.js";
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import {
 	formatGuaranteeLetterResponse,
 	isValidUuid,
@@ -167,7 +168,8 @@ async function executeCreateGuaranteeLetter(
 		return;
 	}
 
-	const formatted = formatGuaranteeLetterResponse(inserted);
+	const clinicTz = resolveClinicTimeZone(await clinicTimeZone(orgId, tx));
+	const formatted = formatGuaranteeLetterResponse(inserted, clinicTz);
 	reply.code(201).send(formatted);
 	return formatted;
 }
@@ -339,7 +341,8 @@ async function executeUpdateGuaranteeLetter(
 		return;
 	}
 
-	const formatted = formatGuaranteeLetterResponse(updated);
+	const clinicTz = resolveClinicTimeZone(await clinicTimeZone(orgId, tx));
+	const formatted = formatGuaranteeLetterResponse(updated, clinicTz);
 	reply.code(200).send(formatted);
 	return formatted;
 }

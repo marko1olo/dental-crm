@@ -69,6 +69,15 @@ export type CashboxPaymentOutcome =
 				error: string;
 				message: string;
 				invoiceId?: string;
+				details?: unknown;
+			};
+	  }
+	| {
+			statusCode: 422;
+			body: {
+				error: string;
+				message: string;
+				details?: unknown;
 			};
 	  };
 
@@ -88,7 +97,18 @@ export type StageFailure =
 	| { kind: "certificate_expired"; certificateNumber: string; expiresAt: string }
 	| { kind: "insufficient_certificate"; certificateNumber: string; availableRub: string; requiredRub: string }
 	| { kind: "dms_letter_not_found"; guaranteeLetterId: string }
-	| { kind: "insufficient_dms_coverage"; letterNumber?: string | null; availableRub: string; requiredRub: string }
+	| { kind: "dms_letter_ambiguous"; letterCount: number }
+	| { kind: "dms_letter_cancelled"; letterNumber?: string | null }
+	| { kind: "dms_letter_not_yet_valid"; letterNumber?: string | null; validFrom: string }
+	| { kind: "dms_letter_expired"; letterNumber?: string | null; validUntil: string }
+	| {
+			kind: "insufficient_dms_coverage";
+			letterNumber?: string | null;
+			availableRub: string;
+			requiredRub: string;
+			availableKopecks?: number;
+			requiredKopecks?: number;
+	  }
 	| { kind: "shift_expired"; shiftNumber?: number | null; openedAt?: Date | null };
 
 export type StageStepResult =
@@ -230,12 +250,54 @@ export function stageFailureToOutcome(failure: StageFailure): CashboxPaymentOutc
 					message: `Гарантийное письмо ДМС («${failure.guaranteeLetterId}») не найдено для пациента в этой клинике.`,
 				},
 			};
+		case "dms_letter_ambiguous":
+			return {
+				statusCode: 409,
+				body: {
+					error: "AmbiguousDmsGuaranteeLetter",
+					message: `У пациента несколько активных гарантийных писем ДМС (${failure.letterCount}). Выберите конкретное письмо для оплаты.`,
+				},
+			};
+		case "dms_letter_cancelled":
+			return {
+				statusCode: 409,
+				body: {
+					error: "DmsLetterCancelled",
+					message: `Гарантийное письмо ДМС «${failure.letterNumber || "б/н"}» аннулировано и не подходит для оплаты.`,
+				},
+			};
+		case "dms_letter_not_yet_valid":
+			return {
+				statusCode: 422,
+				body: {
+					error: "DmsLetterNotYetValid",
+					message: `Срок действия гарантийного письма ДМС «${failure.letterNumber || "б/н"}» начнётся только с ${failure.validFrom}.`,
+				},
+			};
+		case "dms_letter_expired":
+			return {
+				statusCode: 422,
+				body: {
+					error: "DmsLetterExpired",
+					message: `Срок действия гарантийного письма ДМС «${failure.letterNumber || "б/н"}» истёк (${failure.validUntil}). Запросите новое письмо или выберите другой способ оплаты.`,
+				},
+			};
 		case "insufficient_dms_coverage":
 			return {
-				statusCode: 400,
+				statusCode: 409,
 				body: {
 					error: "InsufficientDmsCoverage",
-					message: `Превышен лимит покрытия по гарантийному письму ДМС «${failure.letterNumber || "б/н"}». Доступно: ${failure.availableRub} ₽, требуется: ${failure.requiredRub} ₽`,
+					message: `Превышен лимит покрытия по гарантийному письму ДМС «${failure.letterNumber || "б/н"}». Остаток лимита: ${failure.availableRub}, запрошено: ${failure.requiredRub}.`,
+					details: {
+						availableRub: failure.availableRub,
+						requiredRub: failure.requiredRub,
+						...(failure.availableKopecks !== undefined
+							? { availableKopecks: failure.availableKopecks }
+							: {}),
+						...(failure.requiredKopecks !== undefined
+							? { requiredKopecks: failure.requiredKopecks }
+							: {}),
+					},
 				},
 			};
 		case "shift_expired":

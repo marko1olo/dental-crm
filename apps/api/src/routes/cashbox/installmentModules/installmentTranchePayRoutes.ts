@@ -2,7 +2,13 @@
  * installmentTranchePayRoutes.ts — Atomic Tranche Payment & 54-FZ Fiscal Queueing.
  */
 
-import { kopecksToRubles, positiveMoneyRubSchema, rublesToKopecks } from "@dental/shared";
+import {
+	formatKopecksToRub,
+	kopecksToRubles,
+	positiveMoneyRubSchema,
+	rublesToKopecks,
+} from "@dental/shared";
+import { resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -22,8 +28,11 @@ import {
 import { isValidUuid } from "../../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { assertAccountingPeriodOpen } from "../../../services/finance/accountingPeriodsService.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { reconcileInvoiceBalanceInDb } from "../../billingRoutes/invoiceBalanceReconciler.js";
 import {
+	bigintToSafeInstallmentKopecks,
+	computeContractOverdueSummary,
 	parseHeaderIdempotencyKey,
 	resolveCashBoxPaymentMethod,
 	resolveLockedCashBoxForInstallment,
@@ -108,6 +117,9 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 				)
 				.limit(1);
 
+			const clinicTz = resolveClinicTimeZone(await clinicTimeZone(orgId, tx));
+			const now = new Date();
+
 			if (existingPayment || existingOp) {
 				const [currentTranche] = await tx
 					.select()
@@ -134,6 +146,17 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 					return { kind: "contract_not_found" as const };
 				}
 
+				const currentAllTranches = await tx
+					.select()
+					.from(installmentTranches)
+					.where(
+						and(
+							eq(installmentTranches.contractId, currentContract.id),
+							eq(installmentTranches.organizationId, orgId),
+						),
+					)
+					.orderBy(asc(installmentTranches.trancheNumber), asc(installmentTranches.id));
+
 				const replayAmountKopecks = existingPayment
 					? resolveSafeKopecks(existingPayment.amountKopecks)
 					: existingOp
@@ -144,61 +167,40 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 				return {
 					kind: "ok" as const,
 					tranche: currentTranche,
+					allTranches: currentAllTranches,
 					contract: currentContract,
 					cashOperation: existingOp,
 					payment: existingPayment,
+					paymentKop: BigInt(replayAmountKopecks),
 					paymentRub: replayAmountRub,
 					isTrancheFullyPaid: currentTranche.isPaid,
+					clinicTz,
+					now,
 					isReplay: true,
 				};
 			}
 
-			const [tranche] = await tx
-				.select()
+			// Canonical lock order: contract FIRST, then all tranches ORDER BY id ASC FOR UPDATE
+			// (prevents deadlocks under Promise.all across tranches of the same contract and guarantees atomic FIFO)
+			const [trancheRef] = await tx
+				.select({
+					id: installmentTranches.id,
+					contractId: installmentTranches.contractId,
+				})
 				.from(installmentTranches)
 				.where(and(eq(installmentTranches.id, id), eq(installmentTranches.organizationId, orgId)))
-				.orderBy(asc(installmentTranches.id))
-				.for("update")
 				.limit(1);
 
-			if (!tranche) {
+			if (!trancheRef) {
 				return { kind: "tranche_not_found" as const };
 			}
-
-			if (tranche.isPaid) {
-				return { kind: "already_paid" as const };
-			}
-
-			const trancheNominalKop = Number(tranche.amountKopecks ?? 0);
-			const currentPaidKop =
-				tranche.paidAmountKopecks !== null && tranche.paidAmountKopecks !== undefined
-					? Number(tranche.paidAmountKopecks)
-					: tranche.isPaid
-						? trancheNominalKop
-						: 0;
-
-			const trancheRemainingKop = Math.max(0, trancheNominalKop - currentPaidKop);
-			if (trancheRemainingKop <= 0) {
-				return { kind: "already_paid" as const };
-			}
-
-			const requestedKop =
-				payData.amountPaidKopecks ??
-				(payData.amountRub ? rublesToKopecks(payData.amountRub) : null);
-			const paymentKop =
-				requestedKop !== null ? Math.min(trancheRemainingKop, requestedKop) : trancheRemainingKop;
-			const paymentRub = kopecksToRubles(paymentKop);
-
-			const newPaidKop = currentPaidKop + paymentKop;
-			const remainingTrancheKop = Math.max(0, trancheNominalKop - newPaidKop);
-			const isTrancheFullyPaid = remainingTrancheKop === 0;
 
 			const [contract] = await tx
 				.select()
 				.from(installmentContracts)
 				.where(
 					and(
-						eq(installmentContracts.id, tranche.contractId),
+						eq(installmentContracts.id, trancheRef.contractId),
 						eq(installmentContracts.organizationId, orgId),
 					),
 				)
@@ -209,6 +211,150 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 			if (!contract) {
 				return { kind: "contract_not_found" as const };
 			}
+
+			if (contract.status === "cancelled") {
+				return { kind: "contract_cancelled" as const };
+			}
+
+			const lockedTranchesById = await tx
+				.select()
+				.from(installmentTranches)
+				.where(
+					and(
+						eq(installmentTranches.contractId, contract.id),
+						eq(installmentTranches.organizationId, orgId),
+					),
+				)
+				.orderBy(asc(installmentTranches.id))
+				.for("update");
+
+			const allTranchesOrdered = [...lockedTranchesById].sort((a, b) =>
+				a.trancheNumber !== b.trancheNumber
+					? a.trancheNumber - b.trancheNumber
+					: a.id.localeCompare(b.id),
+			);
+			const tranche = allTranchesOrdered.find((t) => t.id === id);
+			if (!tranche) {
+				return { kind: "tranche_not_found" as const };
+			}
+
+			if (tranche.isPaid || tranche.status === "paid") {
+				return { kind: "already_paid" as const };
+			}
+
+			const trancheNominalKop = BigInt(tranche.amountKopecks ?? 0n);
+			const currentPaidKop = BigInt(tranche.paidAmountKopecks ?? 0n);
+			const trancheRemainingKop =
+				trancheNominalKop > currentPaidKop ? trancheNominalKop - currentPaidKop : 0n;
+			if (trancheRemainingKop <= 0n) {
+				return { kind: "already_paid" as const };
+			}
+
+			const totalOpenTranchesKop = allTranchesOrdered.reduce((acc, item) => {
+				if (item.isPaid || item.status === "paid" || item.status === "cancelled") {
+					return acc;
+				}
+				const nom = BigInt(item.amountKopecks ?? 0n);
+				const paid = BigInt(item.paidAmountKopecks ?? 0n);
+				return acc + (nom > paid ? nom - paid : 0n);
+			}, 0n);
+			const contractTotalKop = BigInt(contract.totalAmountKopecks ?? 0n);
+			const prevContractPaidKop = BigInt(contract.paidAmountKopecks ?? 0n);
+			const contractRemainingByTotals =
+				contractTotalKop > prevContractPaidKop ? contractTotalKop - prevContractPaidKop : 0n;
+			const contractRemainingKop =
+				totalOpenTranchesKop < contractRemainingByTotals
+					? totalOpenTranchesKop
+					: contractRemainingByTotals;
+
+			if (contractRemainingKop <= 0n) {
+				return { kind: "already_paid" as const };
+			}
+
+			const requestedKop =
+				payData.amountPaidKopecks !== undefined
+					? BigInt(payData.amountPaidKopecks)
+					: payData.amountRub !== undefined
+						? BigInt(rublesToKopecks(payData.amountRub))
+						: null;
+
+			if (requestedKop !== null && requestedKop <= 0n) {
+				return { kind: "invalid_amount" as const };
+			}
+
+			// Overpayment above total remaining debt of the contract is strictly rejected (422)
+			if (requestedKop !== null && requestedKop > contractRemainingKop) {
+				return {
+					kind: "overpayment" as const,
+					requestedKop,
+					remainingContractKop: contractRemainingKop,
+					remainingTrancheKop: trancheRemainingKop,
+				};
+			}
+
+			const paymentKopBig = requestedKop !== null ? requestedKop : trancheRemainingKop;
+			const paymentKop = bigintToSafeInstallmentKopecks(paymentKopBig);
+			const paymentRub = kopecksToRubles(paymentKop);
+
+			// FIFO allocation starting from the requested tranche, then subsequent open tranches in schedule order
+			// (supports partial payment on target tranche, 1.5-tranche payment, and full early payoff with 0 kopeck drift)
+			const fifoTargets = [
+				tranche,
+				...allTranchesOrdered.filter(
+					(t) =>
+						t.id !== tranche.id &&
+						!t.isPaid &&
+						t.status !== "paid" &&
+						t.status !== "cancelled",
+				),
+			];
+
+			let unallocatedKop = paymentKopBig;
+			const plannedTrancheUpdates: Array<{
+				readonly id: string;
+				readonly nominalKop: bigint;
+				readonly nextPaidKop: bigint;
+				readonly isPaid: boolean;
+				readonly status: string;
+			}> = [];
+
+			for (const target of fifoTargets) {
+				if (unallocatedKop <= 0n) break;
+				const nom = BigInt(target.amountKopecks ?? 0n);
+				const alreadyPaid = BigInt(target.paidAmountKopecks ?? 0n);
+				const rem = nom > alreadyPaid ? nom - alreadyPaid : 0n;
+				if (rem <= 0n) continue;
+				const applied = unallocatedKop >= rem ? rem : unallocatedKop;
+				unallocatedKop -= applied;
+				const nextPaid = alreadyPaid + applied;
+				const fullyPaid = nextPaid >= nom;
+				plannedTrancheUpdates.push({
+					id: target.id,
+					nominalKop: nom,
+					nextPaidKop: nextPaid,
+					isPaid: fullyPaid,
+					status: fullyPaid ? "paid" : "partially_paid",
+				});
+			}
+
+			if (unallocatedKop > 0n) {
+				return {
+					kind: "overpayment" as const,
+					requestedKop: paymentKopBig,
+					remainingContractKop: contractRemainingKop,
+					remainingTrancheKop: trancheRemainingKop,
+				};
+			}
+
+			const targetUpdate = plannedTrancheUpdates.find((u) => u.id === tranche.id);
+			const isTrancheFullyPaid = Boolean(targetUpdate?.isPaid);
+			const remainingTrancheKopBig = targetUpdate
+				? targetUpdate.nominalKop > targetUpdate.nextPaidKop
+					? targetUpdate.nominalKop - targetUpdate.nextPaidKop
+					: 0n
+				: trancheRemainingKop;
+			const remainingTrancheKop = bigintToSafeInstallmentKopecks(remainingTrancheKopBig);
+			const affectedMultiTranches = plannedTrancheUpdates.length > 1;
 
 			const boxRes = await resolveLockedCashBoxForInstallment(
 				tx,
@@ -235,10 +381,8 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 				.for("update")
 				.limit(1);
 
-			const paymentKopBig = BigInt(paymentKop);
 			const beforeKop = BigInt(targetBox.balanceKopecks ?? 0n);
 			const afterKop = beforeKop + paymentKopBig;
-			const now = new Date();
 			await assertAccountingPeriodOpen(tx, orgId, now);
 
 			await tx
@@ -261,9 +405,18 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 					.where(and(eq(cashBoxShifts.id, activeShift.id), eq(cashBoxShifts.organizationId, orgId)));
 			}
 
-			const operationReasonText = isTrancheFullyPaid
-				? `Оплата взноса №${tranche.trancheNumber} по договору рассрочки ${contract.contractNumber}`
-				: `Частичная оплата взноса №${tranche.trancheNumber} по договору рассрочки ${contract.contractNumber} (остаток долга: ${kopecksToRubles(remainingTrancheKop)} ₽)`;
+			const newPaidKopTotal = prevContractPaidKop + paymentKopBig;
+			const newRemainingKopTotal =
+				contractTotalKop > newPaidKopTotal ? contractTotalKop - newPaidKopTotal : 0n;
+			const isFullyPaid = newRemainingKopTotal <= 0n;
+
+			const operationReasonText = isFullyPaid && affectedMultiTranches
+				? `Досрочное погашение договора рассрочки ${contract.contractNumber}`
+				: affectedMultiTranches
+					? `Оплата взносов по договору рассрочки ${contract.contractNumber} (начиная с взноса №${tranche.trancheNumber})`
+					: isTrancheFullyPaid
+						? `Оплата взноса №${tranche.trancheNumber} по договору рассрочки ${contract.contractNumber}`
+						: `Частичная оплата взноса №${tranche.trancheNumber} по договору рассрочки ${contract.contractNumber} (остаток долга: ${formatKopecksToRub(remainingTrancheKop)})`;
 
 			const noteInvoiceMatch = /\[invoice:([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\]/.exec(
 				contract.notes || "",
@@ -372,30 +525,39 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 				retryCount: 0,
 			});
 
-			// Номинал amountKopecks сохраняется неизменным; факт оплаты фиксируется в paidAmountKopecks
-			const [updatedTranche] = await tx
-				.update(installmentTranches)
-				.set({
-					amountKopecks: BigInt(trancheNominalKop),
-					paidAmountKopecks: BigInt(newPaidKop),
-					isPaid: isTrancheFullyPaid,
-					paidAt: now,
-					status: isTrancheFullyPaid ? "paid" : "partially_paid",
-					cashOperationId: operation.id,
-				})
-				.where(and(eq(installmentTranches.id, tranche.id), eq(installmentTranches.organizationId, orgId)))
-				.returning();
+			// Номинал amountKopecks сохраняется неизменным; факт оплаты фиксируется в paidAmountKopecks по FIFO
+			const updatedTranchesMap = new Map<string, typeof installmentTranches.$inferSelect>();
+			for (const upd of plannedTrancheUpdates) {
+				const [savedTr] = await tx
+					.update(installmentTranches)
+					.set({
+						amountKopecks: upd.nominalKop,
+						paidAmountKopecks: upd.nextPaidKop,
+						isPaid: upd.isPaid,
+						paidAt: now,
+						status: upd.status,
+						cashOperationId: operation.id,
+					})
+					.where(
+						and(
+							eq(installmentTranches.id, upd.id),
+							eq(installmentTranches.organizationId, orgId),
+						),
+					)
+					.returning();
+				if (savedTr) {
+					updatedTranchesMap.set(savedTr.id, savedTr);
+				}
+			}
 
+			const updatedTranche = updatedTranchesMap.get(tranche.id);
 			if (!updatedTranche) {
 				throw new Error("Не удалось обновить статус транша рассрочки");
 			}
 
-			const prevPaidKop = BigInt(contract.paidAmountKopecks ?? 0n);
-			const contractTotalKop = BigInt(contract.totalAmountKopecks ?? 0n);
-			const newPaidKopTotal = prevPaidKop + paymentKopBig;
-			const newRemainingKopTotal =
-				contractTotalKop > newPaidKopTotal ? contractTotalKop - newPaidKopTotal : 0n;
-			const isFullyPaid = newRemainingKopTotal <= 0n;
+			const refreshedAllTranches = allTranchesOrdered.map(
+				(t) => updatedTranchesMap.get(t.id) ?? t,
+			);
 
 			const [updatedContract] = await tx
 				.update(installmentContracts)
@@ -420,11 +582,15 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 			return {
 				kind: "ok" as const,
 				tranche: updatedTranche,
+				allTranches: refreshedAllTranches,
 				contract: updatedContract,
 				cashOperation: operation,
 				payment: paymentRecord,
+				paymentKop: paymentKopBig,
 				paymentRub,
 				isTrancheFullyPaid,
+				clinicTz,
+				now,
 				isReplay: false,
 			};
 		})();
@@ -436,9 +602,32 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 			});
 		}
 		if (result.kind === "already_paid") {
-			return reply.code(400).send({
+			return reply.code(409).send({
 				error: "AlreadyPaid",
 				message: "Этот взнос рассрочки уже оплачен.",
+			});
+		}
+		if (result.kind === "contract_cancelled") {
+			return reply.code(409).send({
+				error: "ContractCancelled",
+				message: "Договор рассрочки отменён — оплата по нему недоступна.",
+			});
+		}
+		if (result.kind === "invalid_amount") {
+			return reply.code(400).send({
+				error: "ValidationError",
+				message: "Сумма оплаты по рассрочке должна быть больше 0 ₽.",
+			});
+		}
+		if (result.kind === "overpayment") {
+			return reply.code(422).send({
+				error: "InstallmentOverpayment",
+				message: `Сумма оплаты (${formatKopecksToRub(result.requestedKop)}) превышает остаток по договору рассрочки (${formatKopecksToRub(result.remainingContractKop)}).`,
+				details: {
+					requestedKopecks: bigintToSafeInstallmentKopecks(result.requestedKop),
+					remainingContractKopecks: bigintToSafeInstallmentKopecks(result.remainingContractKop),
+					remainingTrancheKopecks: bigintToSafeInstallmentKopecks(result.remainingTrancheKop),
+				},
 			});
 		}
 		if (result.kind === "contract_not_found") {
@@ -471,30 +660,44 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 			reply.header("x-idempotency-replayed", "true");
 		}
 
-		const remainingTrancheDebtRub = kopecksToRubles(
-			Math.max(
-				0,
-				Number(result.tranche.amountKopecks ?? 0) -
-					Number(result.tranche.paidAmountKopecks ?? 0),
-			),
+		const remainingTrancheDebtKopBig =
+			BigInt(result.tranche.amountKopecks ?? 0n) > BigInt(result.tranche.paidAmountKopecks ?? 0n)
+				? BigInt(result.tranche.amountKopecks ?? 0n) -
+					BigInt(result.tranche.paidAmountKopecks ?? 0n)
+				: 0n;
+		const remainingTrancheDebtKop = bigintToSafeInstallmentKopecks(remainingTrancheDebtKopBig);
+		const overdueSummary = computeContractOverdueSummary(
+			result.allTranches,
+			result.clinicTz,
+			result.now,
+			result.contract.status,
 		);
 
 		return {
 			success: true,
 			message: result.isTrancheFullyPaid
-				? `Платеж по рассрочке на сумму ${result.paymentRub} ₽ успешно проведен.`
-				: `Частичный платеж на сумму ${result.paymentRub} ₽ принят. Остаток долга по взносу: ${remainingTrancheDebtRub} ₽.`,
-			tranche: serializeInstallmentTrancheDto(result.tranche),
-			contract: serializeInstallmentContractDto(result.contract),
+				? `Платёж по рассрочке на сумму ${formatKopecksToRub(result.paymentKop)} проведён.`
+				: `Частичный платёж на сумму ${formatKopecksToRub(result.paymentKop)} принят. Остаток по взносу: ${formatKopecksToRub(remainingTrancheDebtKop)}.`,
+			tranche: serializeInstallmentTrancheDto(
+				result.tranche,
+				result.clinicTz,
+				result.now,
+				result.contract.status,
+			),
+			tranches: result.allTranches.map((t) =>
+				serializeInstallmentTrancheDto(t, result.clinicTz, result.now, result.contract.status),
+			),
+			contract: serializeInstallmentContractDto(result.contract, overdueSummary),
 			cashOperation: result.cashOperation
 				? {
 						...result.cashOperation,
 						amountRub: kopecksToRubles(
-							Number(result.cashOperation.amountKopecks ?? 0),
+							bigintToSafeInstallmentKopecks(BigInt(result.cashOperation.amountKopecks ?? 0n)),
 						),
 					}
 				: result.cashOperation,
 			payment: result.payment,
+			paymentKopecks: bigintToSafeInstallmentKopecks(result.paymentKop),
 			paymentRub: result.paymentRub,
 			isFullyPaid: result.isTrancheFullyPaid,
 			isDuplicate: result.isReplay,

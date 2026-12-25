@@ -1,7 +1,8 @@
 import { and, asc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
-import { rublesToKopecks, sumPaymentFlowBigInt } from "@dental/shared";
+import { sumPaymentFlowBigInt } from "@dental/shared";
 import { onTenantTxCommit, withSavepoint, type TenantDb } from "../../db/rls.js";
 import {
+	dmsGuaranteeLetters,
 	installmentContracts,
 	patientInvoices,
 	payments,
@@ -10,6 +11,8 @@ import {
 import { createApiLogger } from "../../observability/logger.js";
 import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { TaskQueueService } from "../../services/tasks/TaskQueueService.js";
+import { reconcileInstallmentContractFromPaymentsTx } from "../cashbox/installmentModules/installmentHelpers.js";
+import { releaseDmsCoverageUsageTx } from "../cashbox/paymentStages/dmsStage.js";
 import { reverseVisitConsumablesTx } from "../inventory/storno/stornoOperationHandlers.js";
 
 const reconcilerLogger = createApiLogger("invoiceBalanceReconciler");
@@ -258,6 +261,8 @@ export async function reconcileInvoiceBalanceInDb(
 		.select({
 			amountKopecks: payments.amountKopecks,
 			status: payments.status,
+			method: payments.method,
+			documentId: payments.documentId,
 			fiscalReceipt: payments.fiscalReceipt,
 		})
 		.from(payments)
@@ -313,6 +318,63 @@ export async function reconcileInvoiceBalanceInDb(
 				eq(patientInvoices.id, invoiceId),
 			),
 		);
+
+	if (hasAnyRefund && linkedContractIds.length > 0) {
+		for (const contractId of linkedContractIds) {
+			await reconcileInstallmentContractFromPaymentsTx(tx, organizationId, contractId);
+		}
+	}
+
+	// If DMS/insurance payments on this invoice were refunded, release only the refunded DMS share back to its guarantee letter
+	// (never release patient card/cash refunds into DMS limit, and never drive used_amount_kopecks < 0n).
+	if (hasAnyRefund) {
+		const dmsRefundByLetter = new Map<string, bigint>();
+		for (const row of invoicePayments) {
+			if (row.method !== "insurance") continue;
+			if (!row.documentId || !isValidUuid(row.documentId) || row.documentId === invoice.id) {
+				continue;
+			}
+			const amt = BigInt(row.amountKopecks ?? 0n);
+			const statusLower = (row.status ?? "").trim().toLowerCase();
+			let refundedDmsKop = 0n;
+			if (amt < 0n) {
+				refundedDmsKop = -amt;
+			} else if (statusLower === "refunded" && amt > 0n) {
+				const isInPlace =
+					typeof row.fiscalReceipt === "object" &&
+					row.fiscalReceipt !== null &&
+					Reflect.get(row.fiscalReceipt, "refundedInPlace") === true;
+				if (!isInPlace) {
+					refundedDmsKop = amt;
+				}
+			}
+			if (refundedDmsKop > 0n) {
+				dmsRefundByLetter.set(
+					row.documentId,
+					(dmsRefundByLetter.get(row.documentId) ?? 0n) + refundedDmsKop,
+				);
+			}
+		}
+		for (const [letterId, refundDmsKop] of dmsRefundByLetter.entries()) {
+			const [letterExists] = await tx
+				.select({ id: dmsGuaranteeLetters.id })
+				.from(dmsGuaranteeLetters)
+				.where(
+					and(
+						eq(dmsGuaranteeLetters.id, letterId),
+						eq(dmsGuaranteeLetters.organizationId, organizationId),
+					),
+				)
+				.limit(1);
+			if (letterExists) {
+				await releaseDmsCoverageUsageTx(tx, {
+					orgId: organizationId,
+					letterId,
+					releaseKopecks: refundDmsKop,
+				});
+			}
+		}
+	}
 
 	if (flowSummary.netKopecks <= 0n && hasAnyRefund) {
 		await revertTreatmentItemsOnFullRefundTx(tx, organizationId, {

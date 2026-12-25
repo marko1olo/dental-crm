@@ -1,9 +1,13 @@
 import {
+	formatKopecksToRub,
 	kopecksToRubles,
-	resolveValidIanaTimeZone,
 	rublesToKopecks,
-	todayDateKeyInTimeZone,
 } from "@dental/shared";
+import {
+	getClinicTodayYmd,
+	isExpiredInClinicTimeZone,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { and, asc, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -57,8 +61,11 @@ async function executeRecordGuaranteeLetterUsage(
 	}
 
 	const amountKop = parsed.data.amountKopecks ?? rublesToKopecks(parsed.data.amountRub ?? 0);
+	const amountKopBig = BigInt(amountKop);
 	const amountRub = kopecksToRubles(amountKop);
 	const isUrgentCare = Boolean(parsed.data.isEmergency || parsed.data.hasAcutePain || parsed.data.allowOverdraft);
+	const isReleaseMode = parsed.data.action === "release";
+	const strictLimitCheck = Boolean(parsed.data.strictLimitCheck);
 
 	// Mandate 8zp/8bo: require Idempotency-Key even if called without global plugin in isolated tests
 	const rawIdemKey =
@@ -153,7 +160,72 @@ async function executeRecordGuaranteeLetterUsage(
 		return;
 	}
 
+	const existingUsedKopBig = BigInt(letter.usedAmountKopecks ?? 0n);
 	const existingUsedKop = resolveDbKopecks(letter.usedAmountKopecks, null);
+	const maxCoverageKopBig = BigInt(letter.maxCoverageKopecks ?? 0n);
+	const maxCoverageKop = resolveDbKopecks(letter.maxCoverageKopecks, null);
+	const clinicTz = resolveClinicTimeZone(await clinicTimeZone(orgId, tx));
+
+	if (isReleaseMode) {
+		const nextUsedKopBig =
+			existingUsedKopBig > amountKopBig ? existingUsedKopBig - amountKopBig : 0n;
+		const actuallyReleasedKopBig = existingUsedKopBig - nextUsedKopBig;
+		const remainingAfterBig =
+			maxCoverageKopBig > nextUsedKopBig ? maxCoverageKopBig - nextUsedKopBig : 0n;
+		const isLetterExpired = Boolean(
+			letter.validUntil && isExpiredInClinicTimeZone(letter.validUntil, clinicTz),
+		);
+		let nextStatus = letter.status;
+		if (
+			letter.status === "exhausted" &&
+			(maxCoverageKopBig <= 0n || nextUsedKopBig < maxCoverageKopBig)
+		) {
+			nextStatus = isLetterExpired ? "expired" : "active";
+		}
+
+		const [updated] = await tx
+			.update(dmsGuaranteeLetters)
+			.set({
+				usedAmountKopecks: nextUsedKopBig,
+				status: nextStatus,
+				updatedAt: new Date(),
+			})
+			.where(
+				and(
+					eq(dmsGuaranteeLetters.id, letterId),
+					eq(dmsGuaranteeLetters.organizationId, orgId),
+				),
+			)
+			.returning();
+
+		if (!updated) {
+			reply.code(404).send({
+				error: "guarantee_letter_not_found",
+				message: "Гарантийное письмо не найдено в транзакции",
+			});
+			return;
+		}
+
+		const releasedKopNum = Number(actuallyReleasedKopBig);
+		const nextUsedKopNum = Number(nextUsedKopBig);
+		const remainingKopNum = Number(remainingAfterBig);
+		reply.header("Idempotency-Key", idempotencyKey);
+		const payload = {
+			success: true,
+			persisted: true,
+			action: "release",
+			letterId: updated.id,
+			releasedAmountRub: kopecksToRubles(releasedKopNum),
+			releasedAmountKopecks: releasedKopNum,
+			usedAmountRub: kopecksToRubles(nextUsedKopNum),
+			usedAmountKopecks: nextUsedKopNum,
+			remainingCoverageRub: kopecksToRubles(remainingKopNum),
+			remainingCoverageKopecks: remainingKopNum,
+			status: updated.status,
+		};
+		reply.code(200).send(payload);
+		return payload;
+	}
 
 	if (letter.status === "cancelled") {
 		if (isUrgentCare) {
@@ -184,8 +256,7 @@ async function executeRecordGuaranteeLetterUsage(
 		return;
 	}
 
-	const clinicTz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
-	const todayIso = todayDateKeyInTimeZone(clinicTz);
+	const todayIso = getClinicTodayYmd(clinicTz);
 	if (letter.validFrom && letter.validFrom > todayIso) {
 		if (isUrgentCare) {
 			reply.header("Idempotency-Key", idempotencyKey);
@@ -215,7 +286,10 @@ async function executeRecordGuaranteeLetterUsage(
 		return;
 	}
 
-	if (letter.validUntil && letter.validUntil < todayIso) {
+	if (
+		letter.status === "expired" ||
+		(letter.validUntil && isExpiredInClinicTimeZone(letter.validUntil, clinicTz))
+	) {
 		if (isUrgentCare) {
 			reply.header("Idempotency-Key", idempotencyKey);
 			const payload = {
@@ -244,7 +318,6 @@ async function executeRecordGuaranteeLetterUsage(
 		return;
 	}
 
-	const maxCoverageKop = resolveDbKopecks(letter.maxCoverageKopecks, null);
 	const currentUsedKop = existingUsedKop;
 	const remainingBeforeKop = Math.max(0, maxCoverageKop - currentUsedKop);
 
@@ -256,7 +329,7 @@ async function executeRecordGuaranteeLetterUsage(
 			const [updated] = await tx
 				.update(dmsGuaranteeLetters)
 				.set({
-					usedAmountKopecks: BigInt(Math.round(Number(newUsedAmountKop))),
+					usedAmountKopecks: existingUsedKopBig + amountKopBig,
 					status: "exhausted",
 					updatedAt: new Date(),
 				})
@@ -295,6 +368,18 @@ async function executeRecordGuaranteeLetterUsage(
 			return payload;
 		}
 
+		if (strictLimitCheck) {
+			reply.code(409).send({
+				error: "InsufficientDmsCoverage",
+				message: `Лимит гарантийного письма «${letter.letterNumber}» исчерпан. Остаток: ${formatKopecksToRub(0n)}, запрошено: ${formatKopecksToRub(amountKopBig)}.`,
+				details: {
+					remainingCoverageKopecks: 0,
+					requestedKopecks: amountKop,
+				},
+			});
+			return;
+		}
+
 		// Если лимит ГП исчерпан, возвращаем 200 с переносом всей суммы в сооплату пациента (без записи в БД)
 		reply.header("Idempotency-Key", idempotencyKey);
 		const payload = {
@@ -318,6 +403,18 @@ async function executeRecordGuaranteeLetterUsage(
 	}
 
 	if (amountKop > remainingBeforeKop) {
+		if (strictLimitCheck) {
+			reply.code(409).send({
+				error: "InsufficientDmsCoverage",
+				message: `Недостаточно лимита по гарантийному письму «${letter.letterNumber}». Остаток: ${formatKopecksToRub(remainingBeforeKop)}, запрошено: ${formatKopecksToRub(amountKopBig)}.`,
+				details: {
+					remainingCoverageKopecks: remainingBeforeKop,
+					requestedKopecks: amountKop,
+				},
+			});
+			return;
+		}
+
 		// Автономия врача: списываем доступный остаток на СК, остальное — в сооплату пациента
 		const debitedDmsKop = remainingBeforeKop;
 		const patientCoPayKop = amountKop - remainingBeforeKop;
@@ -327,7 +424,7 @@ async function executeRecordGuaranteeLetterUsage(
 		const [updated] = await tx
 			.update(dmsGuaranteeLetters)
 			.set({
-				usedAmountKopecks: BigInt(Math.round(Number(newUsedAmountKop))),
+				usedAmountKopecks: existingUsedKopBig + BigInt(debitedDmsKop),
 				status: "exhausted",
 				updatedAt: new Date(),
 			})
@@ -353,6 +450,7 @@ async function executeRecordGuaranteeLetterUsage(
 			persisted: true,
 			letterId: updated.id,
 			debitedAmountRub: kopecksToRubles(debitedDmsKop),
+			debitedAmountKopecks: debitedDmsKop,
 			debitedDmsKopecks: debitedDmsKop,
 			patientCoPayRub: kopecksToRubles(patientCoPayKop),
 			patientCoPayKopecks: patientCoPayKop,
@@ -377,7 +475,7 @@ async function executeRecordGuaranteeLetterUsage(
 	const [updated] = await tx
 		.update(dmsGuaranteeLetters)
 		.set({
-			usedAmountKopecks: BigInt(Math.round(Number(newUsedAmountKop))),
+			usedAmountKopecks: existingUsedKopBig + amountKopBig,
 			status: newStatus,
 			updatedAt: new Date(),
 		})

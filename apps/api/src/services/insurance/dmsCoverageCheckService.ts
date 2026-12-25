@@ -1,10 +1,13 @@
 import {
 	type DmsCoverageCheckItemOutcome,
 	type DmsCoverageCheckRequest,
-	resolveValidIanaTimeZone,
-	todayDateKeyInTimeZone,
 } from "@dental/shared";
-import { and, desc, eq, gte, lte } from "drizzle-orm";
+import {
+	getClinicTodayYmd,
+	isExpiredInClinicTimeZone,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
+import { and, asc, desc, eq, gte, lte, or } from "drizzle-orm";
 import type { TenantDb } from "../../db/rls.js";
 import { dmsCoverageRules, dmsGuaranteeLetters } from "../../db/schema.js";
 import { toBigIntKopecks, toSafeKopecksNumber } from "../../lib/moneyBigint.js";
@@ -109,13 +112,17 @@ export async function checkDmsCoverageInTx(
 	organizationId: string,
 	input: DmsCoverageCheckRequest,
 ): Promise<DmsCoverageCheckResponse> {
-	const tz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));
-	const today = todayDateKeyInTimeZone(tz);
+	const tz = resolveClinicTimeZone(await clinicTimeZone(organizationId, tx));
+	const today = getClinicTodayYmd(tz);
 
+	const activeStatusCondition = or(
+		eq(dmsGuaranteeLetters.status, "active"),
+		eq(dmsGuaranteeLetters.status, "approved"),
+	);
 	const letterConditions = [
 		eq(dmsGuaranteeLetters.organizationId, organizationId),
 		eq(dmsGuaranteeLetters.patientId, input.patientId),
-		eq(dmsGuaranteeLetters.status, "active"),
+		...(activeStatusCondition ? [activeStatusCondition] : []),
 	];
 	if (input.guaranteeLetterId) {
 		letterConditions.push(eq(dmsGuaranteeLetters.id, input.guaranteeLetterId));
@@ -128,7 +135,7 @@ export async function checkDmsCoverageInTx(
 		.select()
 		.from(dmsGuaranteeLetters)
 		.where(and(...letterConditions))
-		.orderBy(desc(dmsGuaranteeLetters.createdAt))
+		.orderBy(desc(dmsGuaranteeLetters.createdAt), asc(dmsGuaranteeLetters.id))
 		.limit(1);
 
 	if (!letter) {
@@ -147,7 +154,7 @@ export async function checkDmsCoverageInTx(
 		);
 	}
 
-	if (letter.validUntil && letter.validUntil < today) {
+	if (letter.validUntil && isExpiredInClinicTimeZone(letter.validUntil, tz)) {
 		return emptyLetterResponse(
 			input,
 			`Срок действия гарантийного письма истёк (${letter.validUntil}).`,
