@@ -434,8 +434,8 @@ export function loadSavedClinicAutoclaves(): ClinicAutoclaveDeviceItem[] {
 		}
 	}
 	return [
-		{ id: "AUTO-MELAG-01", code: "АК-01", brandModelRu: "Melag Vacuklav 23 B+ (B-класс)", serialNumber: "SN-MEL-88412", chamberVolumeLiters: 22, methodType: "steam_autoclave" },
-		{ id: "AUTO-EURONDA-01", code: "АК-02", brandModelRu: "Euronda E9 Next (B-класс)", serialNumber: "SN-EUR-99824", chamberVolumeLiters: 24, methodType: "steam_autoclave" },
+		{ id: "AUTO-MELAG-01", code: "АК-01", brandModelRu: "Melag Vacuklav 23 B+ (B-класс)", serialNumber: "", chamberVolumeLiters: 22, methodType: "steam_autoclave" },
+		{ id: "AUTO-EURONDA-01", code: "АК-02", brandModelRu: "Euronda E9 Next (B-класс)", serialNumber: "", chamberVolumeLiters: 24, methodType: "steam_autoclave" },
 	];
 }
 

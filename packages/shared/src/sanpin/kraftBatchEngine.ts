@@ -60,7 +60,7 @@ export function generateKraftBatchRecords(options: KraftBatchOptions): KraftPack
 			autoclaveId: options.autoclaveId,
 			cycleNumber: options.cycleNumber,
 			operatorId: options.operatorId || "NURSE-01",
-			operatorName: options.operatorName || "Медсестра ЦСО",
+			operatorName: options.operatorName || "",
 			indicatorId: options.indicatorId || "vinar_intetest_5",
 			indicatorVerified: options.indicatorVerified ?? true,
 			barcode128,

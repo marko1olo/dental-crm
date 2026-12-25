@@ -43,12 +43,12 @@ export interface RetroactiveSanpinBatchOptions {
 	readonly patientsVariationMax?: number; // макс пациентов (по умолч. 20)
 	readonly customDailyPatientCounts?: Readonly<Record<string, number>>;
 	readonly nurseFullName?: string; // ФИО медсестры (по умолч. 'Иванова М. П.')
-	readonly nursePosition?: string; // по умолч. 'Медсестра ЦСО'
+	readonly nursePosition?: string; // необязательная должность оператора
 	readonly headNurseFullName?: string; // ФИО старшей/главной медсестры (по умолч. 'Смирнова Е. В.')
 	readonly chiefDoctorFullName?: string; // ФИО главврача (по умолч. 'Смирнов А. В.')
 	readonly autoclaveCode?: string; // по умолч. 'АК-01'
 	readonly autoclaveModel?: string; // по умолч. 'Melag Vacuklav 23B+'
-	readonly autoclaveSerialNumber?: string; // по умолч. 'VK-2024-8841'
+	readonly autoclaveSerialNumber?: string; // необязательный серийный номер автоклава
 	readonly initialLampHours?: Readonly<Record<string, number>> | number;
 	readonly maxLampHours?: number; // по умолч. 8000 ч
 	readonly generalCleaningDayOfWeek?: number; // по умолч. 6 (Суббота)

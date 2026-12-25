@@ -41,14 +41,26 @@ const CODE128_B_PATTERNS: readonly string[] = [
 	"114131", "311141", "411131", "211412", "211214", "211232", "2331112", // 100-106 (104=StartB, 106=Stop)
 ];
 
+function sanitizeSvgColor(raw: string | undefined, fallback: string): string {
+	const trimmed = typeof raw === "string" ? raw.trim() : "";
+	if (/^#[0-9a-fA-F]{3,8}$/.test(trimmed) || /^(?:rgb|hsl)a?\(\s*[0-9.,%\s]+\)$/.test(trimmed) || /^[a-zA-Z]{3,20}$/.test(trimmed)) {
+		return trimmed;
+	}
+	return fallback;
+}
+
+function sanitizePositiveFiniteNumber(raw: number | undefined, fallback: number, min = 1, max = 4096): number {
+	return typeof raw === "number" && Number.isFinite(raw) ? Math.max(min, Math.min(max, raw)) : fallback;
+}
+
 /**
  * Generates Code 128 (Subset B) vector SVG string.
  */
 export function generateSanpinCode128Svg(value: string, options: SanpinCode128SvgOptions = {}): string {
-	const height = options.height ?? 40;
+	const height = sanitizePositiveFiniteNumber(options.height, 40, 16, 1024);
 	const showText = options.showText ?? true;
-	const barColor = escapeHtml(options.barColor ?? "#000000");
-	const quietModules = options.quietZoneModules ?? 10;
+	const barColor = sanitizeSvgColor(options.barColor, "#000000");
+	const quietModules = sanitizePositiveFiniteNumber(options.quietZoneModules, 10, 0, 100);
 
 	const startCode = 104; // Start B
 	const values: number[] = [startCode];
@@ -115,7 +127,8 @@ export function generateSanpinCode128Svg(value: string, options: SanpinCode128Sv
 		? `<text x="${(totalWidth / 2).toFixed(1)}" y="${(height + 2).toFixed(1)}" font-family="monospace, monospace" font-size="10" font-weight="600" text-anchor="middle" fill="${barColor}">${escapeHtml(value)}</text>`
 		: "";
 
-	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalWidth.toFixed(1)} ${escapeHtml(height)}" width="${escapeHtml(options.width || totalWidth.toFixed(1))}" height="${escapeHtml(height)}" style="display:block;">${rects}${textSvg}</svg>`;
+	const widthAttr = sanitizePositiveFiniteNumber(options.width, totalWidth, 1, 8192);
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalWidth.toFixed(1)} ${height.toFixed(1)}" width="${widthAttr.toFixed(1)}" height="${height.toFixed(1)}" style="display:block;">${rects}${textSvg}</svg>`;
 }
 
 /**
@@ -195,9 +208,9 @@ export function generateSanpinDataMatrixSvg(
 	payload: string,
 	options: DataMatrixSvgOptions = {},
 ): string {
-	const size = options.size ?? 120;
-	const color = escapeHtml(options.color ?? "#000000");
-	const bgColor = escapeHtml(options.bgColor ?? "#ffffff");
+	const size = sanitizePositiveFiniteNumber(options.size, 120, 16, 2048);
+	const color = sanitizeSvgColor(options.color, "#000000");
+	const bgColor = sanitizeSvgColor(options.bgColor, "#ffffff");
 	const dimension = 20;
 	const grid = generateDataMatrixBitGrid(payload, dimension);
 
@@ -216,7 +229,7 @@ export function generateSanpinDataMatrixSvg(
 		}
 	}
 
-	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${escapeHtml(size)} ${escapeHtml(size)}" width="${escapeHtml(size)}" height="${escapeHtml(size)}" style="background:${bgColor}; border-radius:3px; display:block;">${rects}</svg>`;
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" style="background:${bgColor}; border-radius:3px; display:block;">${rects}</svg>`;
 }
 
 /**

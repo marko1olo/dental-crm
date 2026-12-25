@@ -81,7 +81,13 @@ export const GeneralCleaningOptionsMenu: React.FC<GeneralCleaningOptionsMenuProp
 					fullWidth
 					className="justify-start"
 					leftIcon={<Download strokeWidth={1.75} />}
-					onClick={() => { setIsOpen(false); exportGeneralCleaningLogsCsv([...filteredLogs]); }}
+					onClick={() => {
+						setIsOpen(false);
+						exportGeneralCleaningLogsCsv(
+							[...filteredLogs],
+							appLogic?.clinicTimezone ?? appLogic?.clinic?.timezone ?? appLogic?.dashboard?.clinicSettings?.profile?.timezone,
+						);
+					}}
 				>
 					Экспорт журнала в CSV
 				</DenteButton>

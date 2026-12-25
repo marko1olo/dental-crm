@@ -12,6 +12,11 @@
  */
 
 import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	resolveClinicTimeZone,
+} from "../../time/clinicTime.js";
+import {
 	DEFAULT_CLINIC_LEGAL,
 	escapeCsvField,
 	formatRussianSheetsCount,
@@ -19,15 +24,19 @@ import {
 } from "./sanpinNorms.js";
 import type { ConsolidatedSanpinJournalData } from "./types.js";
 
-export function exportSanpinConsolidatedArchiveToCsv(data: ConsolidatedSanpinJournalData): string {
+export function exportSanpinConsolidatedArchiveToCsv(
+	data: ConsolidatedSanpinJournalData & { readonly clinicTimezone?: string | null | undefined },
+): string {
 	const clinic = data.clinicInfo || data.clinicLegalInfo || DEFAULT_CLINIC_LEGAL;
+	const tz = resolveClinicTimeZone(data.clinicTimezone ?? DEFAULT_CLINIC_TIMEZONE);
+	const todayFormatted = formatInClinicTz(new Date(), tz, "DD.MM.YYYY");
 	const license = clinic.licenseNumber || "";
 	const volume = data.volumeNumber || clinic.volumeNumber || 1;
 	const periodLabel = data.periodLabelRu
 		? data.periodLabelRu
 		: data.dateRange
 			? `с ${data.dateRange.from} по ${data.dateRange.to}`
-			: `за текущий отчетный период (${new Date().toLocaleDateString("ru-RU")})`;
+			: `за текущий отчетный период (${todayFormatted})`;
 
 	const psoRecords = data.psoRecords || [];
 	const form257Records = resolveConsolidatedForm257Records(data);
@@ -374,7 +383,7 @@ export function exportSanpinConsolidatedArchiveToCsv(data: ConsolidatedSanpinJou
 	lines.push(`"Главный врач";${escapeCsvField(clinic.chiefDoctor)}`);
 	lines.push(`"Главная медсестра";${escapeCsvField(clinic.headNurse)}`);
 	lines.push(`"Медицинская лицензия";${escapeCsvField(license || "не указана")}`);
-	lines.push(`"Дата заверения";${escapeCsvField(new Date().toLocaleDateString("ru-RU"))}`);
+	lines.push(`"Дата заверения";${escapeCsvField(todayFormatted)}`);
 
 	return `\uFEFF${lines.join("\r\n")}`;
 }

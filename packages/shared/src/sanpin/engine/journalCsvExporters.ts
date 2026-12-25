@@ -5,6 +5,11 @@
  * ============================================================================
  */
 
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	resolveClinicTimeZone,
+} from "../../time/clinicTime.js";
 import { escapeCsvField } from "./sanpinNorms.js";
 import type {
 	BactericidalSessionRecord,
@@ -230,7 +235,11 @@ export function exportDisinfectantJournalToCsv(records: readonly DisinfectantJou
 	return `\uFEFF${[headers.join(";"), ...rows.map((r) => r.join(";"))].join("\r\n")}`;
 }
 
-export function exportCabinetReadinessToCsv(records: readonly CabinetReadinessRecord[]): string {
+export function exportCabinetReadinessToCsv(
+	records: readonly CabinetReadinessRecord[],
+	clinicTimezone?: string | null,
+): string {
+	const tz = resolveClinicTimeZone(clinicTimezone ?? DEFAULT_CLINIC_TIMEZONE);
 	const headers = [
 		"ID Записи",
 		"Дата и время",
@@ -249,9 +258,12 @@ export function exportCabinetReadinessToCsv(records: readonly CabinetReadinessRe
 		"Примечания",
 	];
 
-	const rows = records.map((r) => [
-		escapeCsvField(r.id),
-		escapeCsvField(new Date(r.timestamp).toLocaleString("ru-RU")),
+	const rows = records.map((r) => {
+		const ts = new Date(r.timestamp);
+		const formattedTs = Number.isNaN(ts.getTime()) ? r.timestamp : formatInClinicTz(ts, tz, "DD.MM.YYYY HH:mm");
+		return [
+			escapeCsvField(r.id),
+			escapeCsvField(formattedTs),
 		escapeCsvField(r.cabinetNumber),
 		escapeCsvField(r.appointmentTypeTitleRu),
 		escapeCsvField(r.isFullyReady ? "ГОТОВ К ПРИЁМУ" : "НЕ ГОТОВ"),
@@ -265,7 +277,8 @@ export function exportCabinetReadinessToCsv(records: readonly CabinetReadinessRe
 		escapeCsvField(`${r.operatorStaffFullName} (${r.operatorStaffPosition})`),
 		escapeCsvField(r.digitalStampHash),
 		escapeCsvField(r.notes ?? ""),
-	]);
+	];
+	});
 
 	const csvBody = [headers.join(";"), ...rows.map((row) => row.join(";"))].join("\r\n");
 	return `\uFEFF${csvBody}`;

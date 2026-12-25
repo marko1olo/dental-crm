@@ -7,6 +7,12 @@
  */
 
 import { renderDigitalSignatureStampHtml } from "../../crypto/visualSignatureStamp.js";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	resolveClinicTimeZone,
+} from "../../time/clinicTime.js";
+import { escapeHtml } from "../../utils/strings.js";
 import { DEFAULT_CLINIC_LEGAL } from "./sanpinNorms.js";
 import type {
 	BactericidalEquipmentRecord,
@@ -19,9 +25,25 @@ import type {
 	TemperatureHumidityLogRecord,
 } from "./types.js";
 
+function formatReportDate(value: string | Date, clinicTimezone?: string | null): string {
+	const parsed = value instanceof Date ? value : new Date(value);
+	if (Number.isNaN(parsed.getTime())) {
+		return typeof value === "string" ? value : "";
+	}
+	return formatInClinicTz(parsed, resolveClinicTimeZone(clinicTimezone ?? DEFAULT_CLINIC_TIMEZONE), "DD.MM.YYYY");
+}
+
+function formatReportDateTime(value: string | Date, clinicTimezone?: string | null): string {
+	const parsed = value instanceof Date ? value : new Date(value);
+	if (Number.isNaN(parsed.getTime())) {
+		return typeof value === "string" ? value : "";
+	}
+	return formatInClinicTz(parsed, resolveClinicTimeZone(clinicTimezone ?? DEFAULT_CLINIC_TIMEZONE), "DD.MM.YYYY HH:mm");
+}
+
 export function renderSanpinOfficialStampsHtml(
 	clinic: ClinicLegalInfo,
-	roleLabel = "Медсестра ЦСО / Ответственная за стерилизацию",
+	roleLabel = "Ответственный за стерилизацию",
 	ukepOptions?: {
 		certificateSerialNumber?: string | undefined;
 		certificateSubject?: string | undefined;
@@ -31,10 +53,15 @@ export function renderSanpinOfficialStampsHtml(
 		signedAt?: string | undefined;
 	},
 ): string {
+	const safeClinicName = escapeHtml(clinic.name);
+	const safeOgrn = escapeHtml(clinic.ogrn);
+	const safeHeadNurse = escapeHtml(clinic.headNurse);
+	const safeRoleLabel = escapeHtml(roleLabel);
+
 	if (ukepOptions?.certificateSerialNumber) {
 		const stampHtml = renderDigitalSignatureStampHtml({
 			certificateSerialNumber: ukepOptions.certificateSerialNumber,
-			certificateSubject: ukepOptions.certificateSubject || `${clinic.headNurse} (${roleLabel})`,
+			certificateSubject: ukepOptions.certificateSubject || (clinic.headNurse ? `${clinic.headNurse} (${roleLabel})` : roleLabel),
 			certificateIssuer: ukepOptions.certificateIssuer || "Минцифры России / Федеральное казначейство РФ",
 			validFrom: ukepOptions.validFrom || "2026-01-01T00:00:00Z",
 			validTo: ukepOptions.validTo || "2027-01-01T23:59:59Z",
@@ -49,9 +76,9 @@ export function renderSanpinOfficialStampsHtml(
 			${stampHtml}
 		</div>
 		<div style="text-align: center; border: 2px dashed #003399; border-radius: 50%; width: 115px; height: 115px; display: flex; flex-direction: column; justify-content: center; align-items: center; color: #003399; font-size: 6.5pt; line-height: 1.15; padding: 4px; box-sizing: border-box;">
-			<span style="font-size: 5.5pt; text-transform: uppercase;">${clinic.name}</span>
+			<span style="font-size: 5.5pt;">${safeClinicName}</span>
 			<strong style="font-size: 7.5pt; margin: 2px 0;">ДЛЯ МЕДИЦИНСКИХ<br/>ДОКУМЕНТОВ</strong>
-			<span style="font-size: 6pt;">ОГРН ${clinic.ogrn}</span>
+			<span style="font-size: 6pt;">ОГРН ${safeOgrn}</span>
 			<span style="font-size: 5.5pt; color: #444;">СанПиН 3.3686-21</span>
 		</div>
 	</div>`;
@@ -60,48 +87,50 @@ export function renderSanpinOfficialStampsHtml(
 	return `
 	<div style="margin-top: 18px; display: flex; justify-content: space-between; align-items: flex-end; page-break-inside: avoid;">
 		<div style="font-size: 8.5pt; line-height: 1.5; color: #1e293b;">
-			<div style="font-weight: 600;">Ответственное лицо: ______________________ / ${clinic.headNurse} /</div>
-			<div style="font-size: 7.5pt; color: #64748b; font-style: italic;">(${roleLabel})</div>
+			<div style="font-weight: 600;">Ответственное лицо: ______________________ / ${safeHeadNurse} /</div>
+			<div style="font-size: 7.5pt; color: #64748b; font-style: italic;">(${safeRoleLabel})</div>
 			<div style="font-size: 8pt; color: #475569; margin-top: 4px;">Дата: «____» ____________ 2026 г.</div>
 		</div>
 		<div style="text-align: center; border: 2px dashed #003399; border-radius: 50%; width: 115px; height: 115px; display: flex; flex-direction: column; justify-content: center; align-items: center; color: #003399; font-size: 6.5pt; line-height: 1.15; padding: 4px; box-sizing: border-box;">
-			<span style="font-size: 5.5pt; text-transform: uppercase;">${clinic.name}</span>
+			<span style="font-size: 5.5pt;">${safeClinicName}</span>
 			<strong style="font-size: 7.5pt; margin: 2px 0;">ДЛЯ МЕДИЦИНСКИХ<br/>ДОКУМЕНТОВ</strong>
-			<span style="font-size: 6pt;">ОГРН ${clinic.ogrn}</span>
+			<span style="font-size: 6pt;">ОГРН ${safeOgrn}</span>
 			<span style="font-size: 5.5pt; color: #444;">СанПиН 3.3686-21</span>
 		</div>
 	</div>`;
 }
 
 /**
- * 1-клик генерация официального печатного макета Журнала ПСО (Форма № 366/у)
+ * Генерация официального печатного макета Журнала предстерилизационной очистки
  */
 export function generatePsoJournalPrintHtml(params: {
 	records: readonly PsoJournalRecord[];
 	clinicInfo?: ClinicLegalInfo | undefined;
 	dateRange?: { from: string; to: string } | undefined;
+	clinicTimezone?: string | null | undefined;
 }): string {
 	const clinic = params.clinicInfo || DEFAULT_CLINIC_LEGAL;
+	const tz = params.clinicTimezone;
 	const range = params.dateRange
-		? `Период: с ${params.dateRange.from} по ${params.dateRange.to}`
-		: `Дата формирования: ${new Date().toLocaleDateString("ru-RU")}`;
+		? `Период: с ${escapeHtml(params.dateRange.from)} по ${escapeHtml(params.dateRange.to)}`
+		: `Дата формирования: ${escapeHtml(formatReportDate(new Date(), tz))}`;
 
 	const rowsHtml = params.records
 		.map((r, i) => {
 			return `<tr>
 				<td style="border: 1px solid #000; padding: 4px; text-align: center;">${i + 1}</td>
-				<td style="border: 1px solid #000; padding: 4px; white-space: nowrap;">${new Date(r.timestamp).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" })}</td>
-				<td style="border: 1px solid #000; padding: 4px; font-weight: bold;">${r.instrumentName}</td>
-				<td style="border: 1px solid #000; padding: 4px; text-align: center;">${r.batchItemCount}</td>
-				<td style="border: 1px solid #000; padding: 4px; text-align: center;">${r.testedSampleCount}</td>
+				<td style="border: 1px solid #000; padding: 4px; white-space: nowrap;">${escapeHtml(formatReportDateTime(r.timestamp, tz))}</td>
+				<td style="border: 1px solid #000; padding: 4px; font-weight: bold;">${escapeHtml(r.instrumentName)}</td>
+				<td style="border: 1px solid #000; padding: 4px; text-align: center;">${escapeHtml(r.batchItemCount)}</td>
+				<td style="border: 1px solid #000; padding: 4px; text-align: center;">${escapeHtml(r.testedSampleCount)}</td>
 				<td style="border: 1px solid #000; padding: 4px; text-align: center;">${r.isAzopyramNegative ? "Отрицат." : "ПОЛОЖИТ. (Кровь)"}</td>
 				<td style="border: 1px solid #000; padding: 4px; text-align: center;">${r.isPhenolphthaleinNegative ? "Отрицат." : "ПОЛОЖИТ. (Щелочь)"}</td>
-				<td style="border: 1px solid #000; padding: 4px;">${r.detergentBrand || "—"}</td>
+				<td style="border: 1px solid #000; padding: 4px;">${escapeHtml(r.detergentBrand || "—")}</td>
 				<td style="border: 1px solid #000; padding: 4px; font-weight: bold; text-align: center; color: ${r.isBatchApproved ? "#000" : "#d00"};">
 					${r.isBatchApproved ? "Допущено" : "БРАК"}
 				</td>
 				<td style="border: 1px solid #000; padding: 4px; font-size: 8pt;">
-					${r.operatorStaffFullName}<br>
+					${escapeHtml(r.operatorStaffFullName)}<br>
 					<span style="font-size: 7pt; color: #444;">${r.electronicStampVerified ? "[ЭЦП заверен]" : ""}</span>
 				</td>
 			</tr>`;
@@ -128,8 +157,8 @@ export function generatePsoJournalPrintHtml(params: {
 </head>
 <body>
 	<div class="header">
-		<div class="clinic-name">${clinic.name}</div>
-		<div style="font-size: 8pt;">ИНН ${clinic.inn} | ОГРН ${clinic.ogrn} | ${clinic.address}</div>
+		<div class="clinic-name">${escapeHtml(clinic.name)}</div>
+		<div style="font-size: 8pt;">ИНН ${escapeHtml(clinic.inn)} | ОГРН ${escapeHtml(clinic.ogrn)} | ${escapeHtml(clinic.address)}</div>
 		<div class="title">ЖУРНАЛ УЧЕТА КАЧЕСТВА ПРЕДСТЕРИЛИЗАЦИОННОЙ ОБРАБОТКИ</div>
 		<div class="subtitle">В соответствии с требованиями СанПиН 3.3686-21 «Профилактика инфекционных болезней» (раздел IV)</div>
 		<div style="margin-top: 4px; font-size: 8.5pt;"><strong>${range}</strong></div>
@@ -157,10 +186,10 @@ export function generatePsoJournalPrintHtml(params: {
 
 	<div class="signatures">
 		<div class="sign-col">
-			Главная медицинская сестра: ________________ / ${clinic.headNurse} /
+			Главная медицинская сестра: ________________ / ${escapeHtml(clinic.headNurse)} /
 		</div>
 		<div class="sign-col" style="text-align: right;">
-			Главный врач: ________________ / ${clinic.chiefDoctor} /
+			Главный врач: ________________ / ${escapeHtml(clinic.chiefDoctor)} /
 		</div>
 	</div>
 
@@ -170,7 +199,7 @@ export function generatePsoJournalPrintHtml(params: {
 }
 
 /**
- * 1-клик генерация официального печатного макета Журнала работы стерилизаторов и автоклавирования
+ * Генерация официального печатного макета Журнала работы стерилизаторов и автоклавирования
  */
 export function generateAutoclaveJournalPrintHtml(
 	records: readonly Form257Record[],
@@ -179,11 +208,12 @@ export function generateAutoclaveJournalPrintHtml(
 ): string {
 	const rowsHtml = records
 		.map((rec, index) => {
-			const pt1 = rec.chamberPoints.find((p) => p.pointIndex === 1)?.status === "passed" ? "+" : "-";
-			const pt2 = rec.chamberPoints.find((p) => p.pointIndex === 2)?.status === "passed" ? "+" : "-";
-			const pt3 = rec.chamberPoints.find((p) => p.pointIndex === 3)?.status === "passed" ? "+" : "-";
-			const pt4 = rec.chamberPoints.find((p) => p.pointIndex === 4)?.status === "passed" ? "+" : "-";
-			const pt5 = rec.chamberPoints.find((p) => p.pointIndex === 5)?.status === "passed" ? "+" : "-";
+			const pts = rec.chamberPoints || [];
+			const pt1 = pts.find((p) => p.pointIndex === 1)?.status === "passed" ? "+" : "-";
+			const pt2 = pts.find((p) => p.pointIndex === 2)?.status === "passed" ? "+" : "-";
+			const pt3 = pts.find((p) => p.pointIndex === 3)?.status === "passed" ? "+" : "-";
+			const pt4 = pts.find((p) => p.pointIndex === 4)?.status === "passed" ? "+" : "-";
+			const pt5 = pts.find((p) => p.pointIndex === 5)?.status === "passed" ? "+" : "-";
 
 			const verdictLabel = rec.isCyclePassed ? "СТЕРИЛЬНО" : "БРАК";
 
@@ -191,36 +221,36 @@ export function generateAutoclaveJournalPrintHtml(
 				<tr>
 					<td style="border: 1px solid #000; text-align:center; font-weight:600;">${index + 1}</td>
 					<td style="border: 1px solid #000; text-align:center; white-space:nowrap;">
-						${rec.date}<br/>
-						<span style="font-size:7.5pt; color:#475569;">Цикл №${rec.cycleNumber}</span>
+						${escapeHtml(rec.date)}<br/>
+						<span style="font-size:7.5pt; color:#475569;">Цикл №${escapeHtml(rec.cycleNumber)}</span>
 					</td>
 					<td style="border: 1px solid #000;">
-						<strong>${rec.sterilizerCode}</strong> (${rec.sterilizerBrandModel})<br/>
-						<span style="font-size:7pt; color:#64748b;">Зав. № ${rec.sterilizerSerialNumber}</span>
+						<strong>${escapeHtml(rec.sterilizerCode)}</strong> (${escapeHtml(rec.sterilizerBrandModel)})<br/>
+						<span style="font-size:7pt; color:#64748b;">Зав. № ${escapeHtml(rec.sterilizerSerialNumber)}</span>
 					</td>
-					<td style="border: 1px solid #000;">${rec.itemsDescriptionRu}</td>
+					<td style="border: 1px solid #000;">${escapeHtml(rec.itemsDescriptionRu)}</td>
 					<td style="border: 1px solid #000; text-align:center;">
-						${rec.packsCount}<br/>
-						<span style="font-size:7pt; color:#64748b;">${rec.packagingNameRu}</span>
+						${escapeHtml(rec.packsCount)}<br/>
+						<span style="font-size:7pt; color:#64748b;">${escapeHtml(rec.packagingNameRu)}</span>
 					</td>
 					<td style="border: 1px solid #000; text-align:center; white-space:nowrap;">
-						${rec.actualTemperatureCelsius}°C / ${rec.actualPressureBar} бар<br/>
-						<strong>${rec.actualExposureMinutes} мин</strong>
+						${escapeHtml(rec.actualTemperatureCelsius)}°C / ${escapeHtml(rec.actualPressureBar)} бар<br/>
+						<strong>${escapeHtml(rec.actualExposureMinutes)} мин</strong>
 					</td>
 					<td style="border: 1px solid #000; font-size:7.5pt;">
-						${rec.chemicalIndicatorNameRu}<br/>
+						${escapeHtml(rec.chemicalIndicatorNameRu)}<br/>
 						<span style="font-family:monospace; font-weight:bold;">КТ: [${pt1}][${pt2}][${pt3}][${pt4}][${pt5}]</span>
 					</td>
 					<td style="border: 1px solid #000; text-align:center; font-weight:bold; color:${rec.isCyclePassed ? "#000" : "#d00"};">
 						${verdictLabel}
-						${rec.rejectionReason ? `<br/><span style="font-size:7pt; font-weight:normal; color:#dc2626;">${rec.rejectionReason}</span>` : ""}
+						${rec.rejectionReason ? `<br/><span style="font-size:7pt; font-weight:normal; color:#dc2626;">${escapeHtml(rec.rejectionReason)}</span>` : ""}
 					</td>
 					<td style="border: 1px solid #000; font-size:7.5pt;">
-						${rec.operatorStaffFullName}<br/>
-						<span style="font-size:6.5pt; color:#64748b;">${rec.operatorStaffPosition}</span>
+						${escapeHtml(rec.operatorStaffFullName)}<br/>
+						<span style="font-size:6.5pt; color:#64748b;">${escapeHtml(rec.operatorStaffPosition)}</span>
 					</td>
 					<td style="border: 1px solid #000; font-size:7pt; text-align:center;">
-						${rec.isHeadNurseVerified ? `<strong style="color:#059669;">Заверено</strong><br/>${rec.headNurseSignatureFullName || ""}` : "—"}
+						${rec.isHeadNurseVerified ? `<strong style="color:#059669;">Заверено</strong><br/>${escapeHtml(rec.headNurseSignatureFullName || "")}` : "—"}
 					</td>
 				</tr>
 			`;
@@ -246,14 +276,14 @@ export function generateAutoclaveJournalPrintHtml(
 </head>
 <body>
 	<div class="header">
-		<div class="clinic-title">${clinicInfo.name}</div>
-		<div style="font-size: 7.5pt;">ИНН ${clinicInfo.inn} | ОГРН ${clinicInfo.ogrn} | ${clinicInfo.address}</div>
+		<div class="clinic-title">${escapeHtml(clinicInfo.name)}</div>
+		<div style="font-size: 7.5pt;">ИНН ${escapeHtml(clinicInfo.inn)} | ОГРН ${escapeHtml(clinicInfo.ogrn)} | ${escapeHtml(clinicInfo.address)}</div>
 		<div class="form-stamp" style="font-size: 8pt; margin-top: 4px;">
 			Журнал контроля работы стерилизаторов и автоклавирования<br/>
 			СанПиН 3.3686-21
 		</div>
 		<div class="form-title">ЖУРНАЛ АВТОКЛАВИРОВАНИЯ И СТЕРИЛИЗАЦИИ — ЖУРНАЛ КОНТРОЛЯ РАБОТЫ СТЕРИЛИЗАТОРОВ</div>
-		<div style="font-size: 7.5pt; color: #333;">В соответствии с требованиями СанПиН 3.3686-21 «Профилактика инфекционных болезней» (${periodLabelRu})</div>
+		<div style="font-size: 7.5pt; color: #333;">В соответствии с требованиями СанПиН 3.3686-21 «Профилактика инфекционных болезней» (${escapeHtml(periodLabelRu)})</div>
 	</div>
 
 	<table>
@@ -278,10 +308,10 @@ export function generateAutoclaveJournalPrintHtml(
 
 	<div class="signatures">
 		<div class="sign-col">
-			Главная медицинская сестра / Ответственный за стерилизацию в ЦСО: ________________ / ${clinicInfo.headNurse} /
+			Главная медицинская сестра / Ответственный за стерилизацию в ЦСО: ________________ / ${escapeHtml(clinicInfo.headNurse)} /
 		</div>
 		<div class="sign-col" style="text-align: right;">
-			Главный врач клиники: ________________ / ${clinicInfo.chiefDoctor} /
+			Главный врач клиники: ________________ / ${escapeHtml(clinicInfo.chiefDoctor)} /
 		</div>
 	</div>
 
@@ -304,14 +334,14 @@ export function generateBactericidalJournalPrintHtml(params: {
 		.map((s, i) => {
 			return `<tr>
 				<td style="border: 1px solid #000; padding: 4px; text-align: center;">${i + 1}</td>
-				<td style="border: 1px solid #000; padding: 4px; text-align: center;">${s.date}</td>
-				<td style="border: 1px solid #000; padding: 4px; text-align: center;">${s.sessionStartTime} — ${s.sessionEndTime}</td>
-				<td style="border: 1px solid #000; padding: 4px; text-align: center; font-weight: bold;">${s.durationMinutes} мин (${s.durationHours} ч)</td>
+				<td style="border: 1px solid #000; padding: 4px; text-align: center;">${escapeHtml(s.date)}</td>
+				<td style="border: 1px solid #000; padding: 4px; text-align: center;">${escapeHtml(s.sessionStartTime)} — ${escapeHtml(s.sessionEndTime)}</td>
+				<td style="border: 1px solid #000; padding: 4px; text-align: center; font-weight: bold;">${escapeHtml(s.durationMinutes)} мин (${escapeHtml(s.durationHours)} ч)</td>
 				<td style="border: 1px solid #000; padding: 4px;">
 					${s.operatingMode === "continuous_presence" ? "В присутствии людей" : s.operatingMode === "pre_op_preparation" ? "Предоперационный" : s.operatingMode === "post_cleaning" ? "После генеральной уборки" : "Периодический"}
 				</td>
-				<td style="border: 1px solid #000; padding: 4px; text-align: center; font-weight: bold;">${s.cumulativeHoursAfterSession} ч</td>
-				<td style="border: 1px solid #000; padding: 4px; font-size: 8pt;">${s.operatorStaffFullName}</td>
+				<td style="border: 1px solid #000; padding: 4px; text-align: center; font-weight: bold;">${escapeHtml(s.cumulativeHoursAfterSession)} ч</td>
+				<td style="border: 1px solid #000; padding: 4px; font-size: 8pt;">${escapeHtml(s.operatorStaffFullName)}</td>
 			</tr>`;
 		})
 		.join("\n");
@@ -320,7 +350,7 @@ export function generateBactericidalJournalPrintHtml(params: {
 <html lang="ru">
 <head>
 	<meta charset="utf-8">
-	<title>Журнал регистрации работы бактерицидной установки — ${eq.roomName}</title>
+	<title>Журнал регистрации работы бактерицидной установки — ${escapeHtml(eq.roomName)}</title>
 	<style>
 		@page { size: A4 portrait; margin: 12mm; }
 		body { font-family: 'Times New Roman', serif; font-size: 9.5pt; line-height: 1.25; color: #000; }
@@ -333,18 +363,18 @@ export function generateBactericidalJournalPrintHtml(params: {
 </head>
 <body>
 	<div class="header">
-		<div style="font-weight: bold;">${clinic.name}</div>
+		<div style="font-weight: bold;">${escapeHtml(clinic.name)}</div>
 		<div class="title">ЖУРНАЛ РЕГИСТРАЦИИ И КОНТРОЛЯ РАБОТЫ БАКТЕРИЦИДНОЙ УСТАНОВКИ</div>
 		<div style="font-size: 8.5pt; color: #333;">(Руководство Р 3.5.1904-04 / СанПиН 3.3686-21)</div>
 	</div>
 
 	<div class="passport-box">
 		<strong>Паспортные данные установки:</strong><br>
-		- Помещение: <strong>${eq.roomName}</strong> (Объем: ${eq.roomVolumeM3} м³)<br>
-		- Марка / модель: <strong>${eq.deviceBrand}</strong>, Заводской номер: <strong>${eq.serialNumber}</strong><br>
+		- Помещение: <strong>${escapeHtml(eq.roomName)}</strong> (Объем: ${escapeHtml(eq.roomVolumeM3)} м³)<br>
+		- Марка / модель: <strong>${escapeHtml(eq.deviceBrand)}</strong>, Заводской номер: <strong>${escapeHtml(eq.serialNumber)}</strong><br>
 		- Тип аппарата: ${eq.deviceType === "recirculator_closed" ? "Рециркулятор закрытого типа" : "Открытый облучатель"}<br>
-		- Установленные лампы: ${eq.lampType} (${eq.lampCount} шт.), Паспортный ресурс: <strong>${eq.maxLampHours} часов</strong><br>
-		- Текущая суммарная наработка: <strong>${eq.totalOperatingHours} часов</strong> (Остаток: ${eq.remainingLampHours} ч / ${eq.remainingLampPercent}%)
+		- Установленные лампы: ${escapeHtml(eq.lampType)} (${escapeHtml(eq.lampCount)} шт.), Паспортный ресурс: <strong>${escapeHtml(eq.maxLampHours)} часов</strong><br>
+		- Текущая суммарная наработка: <strong>${escapeHtml(eq.totalOperatingHours)} часов</strong> (Остаток: ${escapeHtml(eq.remainingLampHours)} ч / ${escapeHtml(eq.remainingLampPercent)}%)
 	</div>
 
 	<table>
@@ -366,10 +396,10 @@ export function generateBactericidalJournalPrintHtml(params: {
 
 	<div style="display: flex; justify-content: space-between; margin-top: 20px; font-size: 8.5pt;">
 		<div style="width: 45%;">
-			Ответственный за эксплуатацию бактерицидных установок: ________________ / ${clinic.headNurse} /
+			Ответственный за эксплуатацию бактерицидных установок: ________________ / ${escapeHtml(clinic.headNurse)} /
 		</div>
 		<div style="width: 45%; text-align: right;">
-			Главный врач: ________________ / ${clinic.chiefDoctor} /
+			Главный врач: ________________ / ${escapeHtml(clinic.chiefDoctor)} /
 		</div>
 	</div>
 
@@ -383,37 +413,42 @@ export function generateGeneralCleaningJournalPrintHtml(
 		records: readonly GeneralCleaningJournalRecord[];
 		clinicInfo?: ClinicLegalInfo | undefined;
 		periodLabelRu?: string | undefined;
+		clinicTimezone?: string | null | undefined;
 	},
 	clinicInfoArg?: ClinicLegalInfo | undefined,
 	periodLabelArg?: string | undefined,
+	clinicTimezoneArg?: string | null | undefined,
 ): string {
 	let records: readonly GeneralCleaningJournalRecord[];
 	let clinic: ClinicLegalInfo;
 	let periodLabel: string | undefined;
+	let clinicTimezone: string | null | undefined;
 
 	if ("records" in recordsOrParams) {
 		records = recordsOrParams.records || [];
 		clinic = recordsOrParams.clinicInfo || DEFAULT_CLINIC_LEGAL;
 		periodLabel = recordsOrParams.periodLabelRu;
+		clinicTimezone = recordsOrParams.clinicTimezone;
 	} else {
 		records = recordsOrParams;
 		clinic = clinicInfoArg || DEFAULT_CLINIC_LEGAL;
 		periodLabel = periodLabelArg;
+		clinicTimezone = clinicTimezoneArg;
 	}
 
 	const rowsHtml = records
 		.map((r, i) => {
 			return `<tr>
 				<td style="border: 1px solid #000; padding: 4px; text-align: center;">${i + 1}</td>
-				<td style="border: 1px solid #000; padding: 4px; text-align: center;">${r.scheduledDate}</td>
-				<td style="border: 1px solid #000; padding: 4px; text-align: center;">${new Date(r.actualDateTime).toLocaleDateString("ru-RU")}</td>
-				<td style="border: 1px solid #000; padding: 4px; font-weight: bold;">${r.roomName}</td>
-				<td style="border: 1px solid #000; padding: 4px; text-align: center;">${r.treatedAreaM2} м²</td>
-				<td style="border: 1px solid #000; padding: 4px;">${r.disinfectantName} (${r.solutionConcentrationPercent}%)</td>
-				<td style="border: 1px solid #000; padding: 4px; text-align: center;">${r.exposureTimeMinutes} мин</td>
-				<td style="border: 1px solid #000; padding: 4px; text-align: center;">${r.uvIrradiationMinutes} мин</td>
-				<td style="border: 1px solid #000; padding: 4px; text-align: center;">${r.ventilationMinutes} мин</td>
-				<td style="border: 1px solid #000; padding: 4px; font-size: 8pt;">${r.operatorStaffFullName}</td>
+				<td style="border: 1px solid #000; padding: 4px; text-align: center;">${escapeHtml(r.scheduledDate)}</td>
+				<td style="border: 1px solid #000; padding: 4px; text-align: center;">${escapeHtml(formatReportDate(r.actualDateTime, clinicTimezone))}</td>
+				<td style="border: 1px solid #000; padding: 4px; font-weight: bold;">${escapeHtml(r.roomName)}</td>
+				<td style="border: 1px solid #000; padding: 4px; text-align: center;">${escapeHtml(r.treatedAreaM2)} м²</td>
+				<td style="border: 1px solid #000; padding: 4px;">${escapeHtml(r.disinfectantName)} (${escapeHtml(r.solutionConcentrationPercent)}%)</td>
+				<td style="border: 1px solid #000; padding: 4px; text-align: center;">${escapeHtml(r.exposureTimeMinutes)} мин</td>
+				<td style="border: 1px solid #000; padding: 4px; text-align: center;">${escapeHtml(r.uvIrradiationMinutes)} мин</td>
+				<td style="border: 1px solid #000; padding: 4px; text-align: center;">${escapeHtml(r.ventilationMinutes)} мин</td>
+				<td style="border: 1px solid #000; padding: 4px; font-size: 8pt;">${escapeHtml(r.operatorStaffFullName)}</td>
 				<td style="border: 1px solid #000; padding: 4px; font-size: 8pt; text-align: center;">${r.isInspectorVerified ? "Заверено" : "—"}</td>
 			</tr>`;
 		})
@@ -435,9 +470,9 @@ export function generateGeneralCleaningJournalPrintHtml(
 </head>
 <body>
 	<div class="header">
-		<div style="font-weight: bold;">${clinic.name}</div>
+		<div style="font-weight: bold;">${escapeHtml(clinic.name)}</div>
 		<div class="title">ЖУРНАЛ ПРОВЕДЕНИЯ ГЕНЕРАЛЬНЫХ УБОРОК И ДЕЗИНФЕКЦИИ ПОМЕЩЕНИЙ</div>
-		<div style="font-size: 8pt; color: #333;">(В соответствии с требованиями СанПиН 3.3686-21, разд. IV)${periodLabel ? ` • Период: ${periodLabel}` : ""}</div>
+		<div style="font-size: 8pt; color: #333;">(В соответствии с требованиями СанПиН 3.3686-21, разд. IV)${periodLabel ? ` • Период: ${escapeHtml(periodLabel)}` : ""}</div>
 	</div>
 
 	<table>
@@ -463,10 +498,10 @@ export function generateGeneralCleaningJournalPrintHtml(
 
 	<div style="display: flex; justify-content: space-between; margin-top: 20px; font-size: 8.5pt;">
 		<div style="width: 45%;">
-			Ответственный за генеральные уборки и дезинфекцию: ________________ / ${clinic.headNurse} /
+			Ответственный за генеральные уборки и дезинфекцию: ________________ / ${escapeHtml(clinic.headNurse)} /
 		</div>
 		<div style="width: 45%; text-align: right;">
-			Главный врач клиники: ________________ / ${clinic.chiefDoctor} /
+			Главный врач клиники: ________________ / ${escapeHtml(clinic.chiefDoctor)} /
 		</div>
 	</div>
 
@@ -478,21 +513,23 @@ export function generateGeneralCleaningJournalPrintHtml(
 export function generateCabinetReadinessPrintHtml(params: {
 	records: readonly CabinetReadinessRecord[];
 	clinicInfo?: ClinicLegalInfo | undefined;
+	clinicTimezone?: string | null | undefined;
 }): string {
 	const clinic = params.clinicInfo || DEFAULT_CLINIC_LEGAL;
+	const tz = params.clinicTimezone;
 
 	const rowsHtml = params.records
 		.map((r, i) => {
 			return `<tr>
 				<td style="border: 1px solid #000; padding: 4px; text-align: center;">${i + 1}</td>
-				<td style="border: 1px solid #000; padding: 4px; white-space: nowrap;">${new Date(r.timestamp).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" })}</td>
-				<td style="border: 1px solid #000; padding: 4px; text-align: center; font-weight: bold;">${r.cabinetNumber}</td>
-				<td style="border: 1px solid #000; padding: 4px;">${r.appointmentTypeTitleRu}</td>
+				<td style="border: 1px solid #000; padding: 4px; white-space: nowrap;">${escapeHtml(formatReportDateTime(r.timestamp, tz))}</td>
+				<td style="border: 1px solid #000; padding: 4px; text-align: center; font-weight: bold;">${escapeHtml(r.cabinetNumber)}</td>
+				<td style="border: 1px solid #000; padding: 4px;">${escapeHtml(r.appointmentTypeTitleRu)}</td>
 				<td style="border: 1px solid #000; padding: 4px; text-align: center; font-weight: bold; color: ${r.isFullyReady ? "#059669" : "#dc2626"};">
 					${r.isFullyReady ? "ГОТОВ" : "НЕ ГОТОВ"}
 				</td>
 				<td style="border: 1px solid #000; padding: 4px; font-size: 8pt;">
-					${r.surfaceDisinfection.disinfectantBrand} (${r.surfaceDisinfection.exposureMinutes} мин)
+					${escapeHtml(r.surfaceDisinfection.disinfectantBrand)} (${escapeHtml(r.surfaceDisinfection.exposureMinutes)} мин)
 				</td>
 				<td style="border: 1px solid #000; padding: 4px; text-align: center; font-size: 8pt;">
 					${r.handpiecesSterility.class5IndicatorsVerified ? "Индикаторы 5 кл. ОК" : "Не проверены"}
@@ -501,8 +538,8 @@ export function generateCabinetReadinessPrintHtml(params: {
 					${r.sterileTray.isCompleted ? "Лоток ОК" : "Не укомплектован"}
 				</td>
 				<td style="border: 1px solid #000; padding: 4px; font-size: 8pt;">
-					${r.operatorStaffFullName}<br>
-					<span style="font-size: 7pt; color: #64748b;">${r.digitalStampHash}</span>
+					${escapeHtml(r.operatorStaffFullName)}<br>
+					<span style="font-size: 7pt; color: #64748b;">${escapeHtml(r.digitalStampHash)}</span>
 				</td>
 			</tr>`;
 		})
@@ -524,7 +561,7 @@ export function generateCabinetReadinessPrintHtml(params: {
 </head>
 <body>
 	<div class="header">
-		<div style="font-weight: bold;">${clinic.name}</div>
+		<div style="font-weight: bold;">${escapeHtml(clinic.name)}</div>
 		<div class="title">ЖУРНАЛ ЭКСПРЕСС-КОНТРОЛЯ ГОТОВНОСТИ КАБИНЕТОВ И СТОМАТОЛОГИЧЕСКИХ УСТАНОВОК К ПРИЁМУ</div>
 		<div style="font-size: 8pt; color: #333;">(В соответствии с требованиями СанПиН 3.3686-21)</div>
 	</div>
@@ -555,35 +592,39 @@ export function generateTemperatureHumidityJournalPrintHtml(params: {
 	records: readonly TemperatureHumidityLogRecord[];
 	clinicInfo?: ClinicLegalInfo | undefined;
 	periodLabelRu?: string | undefined;
+	clinicTimezone?: string | null | undefined;
 }): string {
 	const clinic = params.clinicInfo || DEFAULT_CLINIC_LEGAL;
-	const period = params.periodLabelRu || `Дата формирования: ${new Date().toLocaleDateString("ru-RU")}`;
+	const tz = params.clinicTimezone;
+	const period = params.periodLabelRu
+		? escapeHtml(params.periodLabelRu)
+		: `Дата формирования: ${escapeHtml(formatReportDate(new Date(), tz))}`;
 
 	const rowsHtml = params.records
 		.map((r, i) => {
 			return `<tr>
 				<td style="border: 1px solid #000; padding: 4px; text-align: center;">${i + 1}</td>
-				<td style="border: 1px solid #000; padding: 4px; text-align: center;">${r.measurementDate}</td>
-				<td style="border: 1px solid #000; padding: 4px; text-align: center;">${r.measurementPeriod === "morning" ? "Утро (09:00)" : r.measurementPeriod === "evening" ? "Вечер (18:00)" : r.measurementPeriod}</td>
+				<td style="border: 1px solid #000; padding: 4px; text-align: center;">${escapeHtml(r.measurementDate)}</td>
+				<td style="border: 1px solid #000; padding: 4px; text-align: center;">${r.measurementPeriod === "morning" ? "Утро (09:00)" : r.measurementPeriod === "evening" ? "Вечер (18:00)" : escapeHtml(r.measurementPeriod)}</td>
 				<td style="border: 1px solid #000; padding: 4px;">
-					<strong>${r.equipmentName}</strong><br>
-					<span style="font-size: 7.5pt; color: #444;">${r.location} (Прибор: ${r.meterDeviceName}${r.meterSerialNumber ? ` №${r.meterSerialNumber}` : ""})</span>
+					<strong>${escapeHtml(r.equipmentName)}</strong><br>
+					<span style="font-size: 7.5pt; color: #444;">${escapeHtml(r.location)} (Прибор: ${escapeHtml(r.meterDeviceName)}${r.meterSerialNumber ? ` №${escapeHtml(r.meterSerialNumber)}` : ""})</span>
 				</td>
 				<td style="border: 1px solid #000; padding: 4px; text-align: center; font-weight: bold; color: ${r.isWithinNorm ? "#000" : "#dc2626"};">
-					${r.temperatureCelsius}°C
+					${escapeHtml(r.temperatureCelsius)}°C
 				</td>
 				<td style="border: 1px solid #000; padding: 4px; text-align: center;">
-					${r.relativeHumidityPercent !== undefined && r.relativeHumidityPercent !== null ? `${r.relativeHumidityPercent}%` : "—"}
+					${r.relativeHumidityPercent !== undefined && r.relativeHumidityPercent !== null ? `${escapeHtml(r.relativeHumidityPercent)}%` : "—"}
 				</td>
 				<td style="border: 1px solid #000; padding: 4px; text-align: center; font-size: 8pt;">
-					${r.targetTempMinCelsius}..${r.targetTempMaxCelsius}°C
+					${escapeHtml(r.targetTempMinCelsius)}..${escapeHtml(r.targetTempMaxCelsius)}°C
 				</td>
 				<td style="border: 1px solid #000; padding: 4px; text-align: center; font-weight: bold; color: ${r.isWithinNorm ? "#059669" : "#dc2626"};">
 					${r.isWithinNorm ? "Норма" : "ОТКЛОНЕНИЕ"}
-					${r.correctiveAction ? `<br><span style="font-size: 7pt; font-weight: normal; color: #dc2626;">${r.correctiveAction}</span>` : ""}
+					${r.correctiveAction ? `<br><span style="font-size: 7pt; font-weight: normal; color: #dc2626;">${escapeHtml(r.correctiveAction)}</span>` : ""}
 				</td>
 				<td style="border: 1px solid #000; padding: 4px; font-size: 8pt;">
-					${r.operatorStaffFullName}
+					${escapeHtml(r.operatorStaffFullName)}
 				</td>
 			</tr>`;
 		})
@@ -609,8 +650,8 @@ export function generateTemperatureHumidityJournalPrintHtml(params: {
 </head>
 <body>
 	<div class="header">
-		<div class="clinic-name">${clinic.name}</div>
-		<div style="font-size: 7.5pt;">ИНН ${clinic.inn} | ОГРН ${clinic.ogrn} | ${clinic.licenseNumber ? `Лицензия ${clinic.licenseNumber} | ` : ""}${clinic.address}</div>
+		<div class="clinic-name">${escapeHtml(clinic.name)}</div>
+		<div style="font-size: 7.5pt;">ИНН ${escapeHtml(clinic.inn)} | ОГРН ${escapeHtml(clinic.ogrn)} | ${clinic.licenseNumber ? `Лицензия ${escapeHtml(clinic.licenseNumber)} | ` : ""}${escapeHtml(clinic.address)}</div>
 		<div class="title">ЖУРНАЛ РЕГИСТРАЦИИ ТЕМПЕРАТУРНОГО РЕЖИМА И ВЛАЖНОСТИ В ХОЛОДИЛЬНИКАХ И ЗОНАХ ХРАНЕНИЯ ЛЕКАРСТВЕННЫХ СРЕДСТВ</div>
 		<div class="subtitle">(Приказ Минздравсоцразвития РФ № 706н / Приказ Минздрава РФ № 646н • ${period})</div>
 	</div>
@@ -636,10 +677,10 @@ export function generateTemperatureHumidityJournalPrintHtml(params: {
 
 	<div class="signatures">
 		<div class="sign-col">
-			Ответственное лицо: ________________ / ${clinic.headNurse} /
+			Ответственное лицо: ________________ / ${escapeHtml(clinic.headNurse)} /
 		</div>
 		<div class="sign-col" style="text-align: right;">
-			Главный врач: ________________ / ${clinic.chiefDoctor} /
+			Главный врач: ________________ / ${escapeHtml(clinic.chiefDoctor)} /
 		</div>
 	</div>
 </body>

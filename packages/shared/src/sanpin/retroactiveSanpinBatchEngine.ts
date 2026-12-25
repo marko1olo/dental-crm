@@ -93,11 +93,11 @@ export function generateRetroactiveSanpinBatch(
 	};
 
 	const nurseFullName = options.nurseFullName || clinicInfo.headNurse || "";
-	const nursePosition = options.nursePosition || "Медсестра ЦСО";
+	const nursePosition = options.nursePosition || "";
 	const headNurseFullName = clinicInfo.headNurse;
 	const autoclaveCode = options.autoclaveCode || "АК-01";
 	const autoclaveModel = options.autoclaveModel || "Melag Vacuklav 23B+";
-	const autoclaveSerial = options.autoclaveSerialNumber || "VK-2024-8841";
+	const autoclaveSerial = options.autoclaveSerialNumber || "";
 	const psoDetergent = options.psoDetergentBrand || "Оптимакс Про 1.0%";
 	const cleaningDisf = options.generalCleaningDisinfectant || "Оптимакс 2.0%";
 	const genCleaningDow = options.generalCleaningDayOfWeek ?? 6; // Суббота

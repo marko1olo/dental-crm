@@ -74,18 +74,44 @@ export async function persistShiftSanpinAutoClose(
 					messageRu: msg,
 				};
 			}
+
+			clientLogger.warn("[shiftAutoCloserEngine] Сервер отклонил фиксацию смены СанПиН", {
+				status: res.status,
+				date,
+			});
+			const errorMsg =
+				res.status === 401 || res.status === 403
+					? `Нет прав для сохранения смены ${date}. Черновик остался в браузере — войдите в аккаунт и повторите.`
+					: `Не удалось сохранить смену ${date} на сервере (код ${res.status}). Черновик остался в браузере — нажмите «Повторить».`;
+			options.onToast?.(errorMsg, "error");
+			return {
+				success: false,
+				persistedOnline: false,
+				date,
+				digitalStampHash,
+				messageRu: errorMsg,
+			};
 		} catch (err) {
 			clientLogger.warn("[shiftAutoCloserEngine] Фоновая фиксация смены в API отложена (офлайн-режим):", err);
+			const networkMsg = `Не удалось отправить смену ${date} — нет связи с сервером. Черновик остался в браузере — повторите позже.`;
+			options.onToast?.(networkMsg, "warning");
+			return {
+				success: false,
+				persistedOnline: false,
+				date,
+				digitalStampHash,
+				messageRu: networkMsg,
+			};
 		}
 	}
 
-	const offlineMsg = `Смена ${date} сохранена локально. Документы СанПиН оформлены.`;
-	options.onToast?.(offlineMsg, "info");
+	const unavailableMsg = `Не удалось отправить смену ${date} на сервер. Черновик остался в браузере.`;
+	options.onToast?.(unavailableMsg, "warning");
 	return {
-		success: true,
+		success: false,
 		persistedOnline: false,
 		date,
 		digitalStampHash,
-		messageRu: offlineMsg,
+		messageRu: unavailableMsg,
 	};
 }

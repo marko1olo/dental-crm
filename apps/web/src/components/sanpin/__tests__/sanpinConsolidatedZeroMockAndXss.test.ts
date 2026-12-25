@@ -152,10 +152,8 @@ describe("SanPiN consolidated, print helpers & shiftCloser Zero-Mock + TZ + XSS"
 		assert.equal(cycles[0]?.headNurseSignatureFullName, "");
 		assert.equal(cycles[0]?.isHeadNurseVerified, false);
 		assert.equal(JSON.stringify(cycles).includes("SN-EUR-99824"), false);
-		// NOTE: packages/shared/src/sanpin/engine/autoclaveValidation/autoclaveRecordFactory.ts (stop-zone!)
-		// falls back to "VK-2024-8841" and "Медсестра ЦСО" when empty strings are passed.
-		assert.equal(cycles[0]?.sterilizerSerialNumber, "VK-2024-8841");
-		assert.equal(cycles[0]?.operatorStaffPosition, "Медсестра ЦСО");
+		assert.equal(cycles[0]?.sterilizerSerialNumber, "");
+		assert.equal(cycles[0]?.operatorStaffPosition, "");
 
 		const shift = executeShiftSanpinAutoClose({
 			clinicTimezone: "Europe/Samara",

@@ -171,27 +171,29 @@ describe("Auto-SanPiN & 1-Click Batch Shift Journal Automation (Mandates 8e, 8k,
 	// 3. POZIS PHARMACEUTICAL REFRIGERATOR (4°C) & DENTAL VIT-2 PSYCHROMETER
 	// ─────────────────────────────────────────────────────────────────────────
 	describe("3. Pozis Refrigerator (+4°C) and Dental Office VIT-2 Psychrometer (21°C / 55%)", () => {
-		it("compiles morning and evening Pozis refrigerator checks within statutory 2.0°C .. 8.0°C range", () => {
+		it("compiles morning and evening refrigerator checks within statutory 2.0°C .. 8.0°C range without fake serials", () => {
 			const micro = compileShiftMicroclimateLogs({
 				refrigeratorTempCelsius: 4.2,
 			});
 
-			assert.ok(micro.refrigeratorLog.equipmentName.includes("Pozis"));
+			assert.ok(micro.refrigeratorLog.equipmentName.includes("Холодильник"));
+			assert.equal(micro.refrigeratorLog.meterSerialNumber, "");
 			assert.equal(micro.refrigeratorLog.morningTempCelsius, 4.2);
 			assert.equal(micro.refrigeratorLog.eveningTempCelsius, 4.5);
 			assert.equal(micro.refrigeratorLog.isWithinNorm, true);
 			assert.equal(micro.refrigeratorLog.targetMinCelsius, 2.0);
 			assert.equal(micro.refrigeratorLog.targetMaxCelsius, 8.0);
-			assert.ok(micro.refrigeratorLog.meterDeviceName.includes("ТМН-1"));
+			assert.ok(micro.refrigeratorLog.meterDeviceName.includes("термометр"));
 		});
 
-		it("compiles dental office VIT-2 psychrometer temperature and humidity within statutory norm (18..25°C, 40..60%)", () => {
+		it("compiles dental office psychrometer temperature and humidity within statutory norm (18..25°C, 40..60%) without fake serials", () => {
 			const micro = compileShiftMicroclimateLogs({
 				roomTempCelsius: 21.2,
 				roomHumidityPercent: 55,
 			});
 
-			assert.ok(micro.psychrometerLog.equipmentName.includes("ВИТ-2"));
+			assert.ok(micro.psychrometerLog.equipmentName.includes("Психрометр"));
+			assert.equal(micro.psychrometerLog.meterSerialNumber, "");
 			assert.equal(micro.psychrometerLog.morningTempCelsius, 21.2);
 			assert.equal(micro.psychrometerLog.morningHumidityPercent, 55);
 			assert.equal(micro.psychrometerLog.isWithinNorm, true);
@@ -203,15 +205,16 @@ describe("Auto-SanPiN & 1-Click Batch Shift Journal Automation (Mandates 8e, 8k,
 	});
 
 	// ─────────────────────────────────────────────────────────────────────────
-	// 4. DEZAR-4 BACTERICIDAL RECIRCULATOR OPERATING HOURS
+	// 4. BACTERICIDAL RECIRCULATOR OPERATING HOURS
 	// ─────────────────────────────────────────────────────────────────────────
-	describe("4. Dezar-4 Bactericidal Recirculator Operating Hours", () => {
-		it("logs Dezar-4 operating hours and tracks lamp runtime against 8000 hours limit", () => {
+	describe("4. Bactericidal Recirculator Operating Hours", () => {
+		it("logs recirculator operating hours without fake cumulative lamp hours", () => {
 			const bac = compileShiftBactericidalLog({
 				dezarOperatingHours: 1.5,
 			});
 
-			assert.ok(bac.deviceBrand.includes("Дезар-4"));
+			assert.ok(bac.deviceBrand.includes("рециркулятор"));
+			assert.equal(bac.cumulativeLampHours, 0);
 			assert.equal(bac.operatingHours, 1.5);
 			assert.equal(bac.sessionsCount, 2);
 			assert.equal(bac.morningSessionDurationMin, 30);

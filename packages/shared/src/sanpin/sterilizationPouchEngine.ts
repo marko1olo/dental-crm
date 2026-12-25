@@ -113,7 +113,7 @@ export const DEFAULT_CHAIRSIDE_AUTOCLAVE_PARAMS: ChairsideAutoclaveParams = {
 	dateIso: getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
 	shiftName: "Смена 1 (утро)",
 	cycleNumber: 1,
-	operatorName: "Медсестра ЦСО",
+	operatorName: "",
 };
 
 export const DEFAULT_CHAIRSIDE_INDICATOR_STATE: ChairsideIndicatorState = {

@@ -63,7 +63,7 @@ export function parseAndValidateKraftBarcode(
 ): ParsedKraftBarcode {
 	const trimmed = (rawInput || "").trim();
 	const refDate = normalizeDate(options.referenceDate, getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE));
-	const operatorName = options.defaultOperatorName || "Медсестра ЦСО";
+	const operatorName = options.defaultOperatorName || "";
 	const autoclaveId = options.defaultAutoclaveId || "Автоклав №1";
 
 	if (!trimmed) {

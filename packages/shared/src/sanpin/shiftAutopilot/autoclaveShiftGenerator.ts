@@ -45,7 +45,7 @@ export function createCanonicalShiftAutoclaveBatch(
 	const date = options.date || getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 	const cycleNumber = options.cycleNumber ?? 1;
 	const packsCount = options.packsCount ?? 18;
-	const operatorFullName = options.operatorFullName || "Медсестра ЦСО";
+	const operatorFullName = options.operatorFullName || "";
 	const operatorPosition = options.operatorPosition || "Медицинская сестра ЦСО";
 	const headNurseFullName = options.headNurseFullName || "Главная медсестра";
 	const melagApp = resolvePrimaryAutoclaveModel();

@@ -25,10 +25,10 @@ export function compileShiftMicroclimateLogs(
 
 	return {
 		refrigeratorLog: {
-			equipmentName: "Фармацевтический холодильник Pozis ХФ-250 №1",
-			locationRoom: "Центральное стерилизационное отделение (ЦСО) / Процедурный",
-			meterDeviceName: "Медицинский термометр ТМН-1 с действующей поверкой",
-			meterSerialNumber: "SN-ТМН-4819",
+			equipmentName: "Холодильник для медикаментов",
+			locationRoom: "ЦСО / Процедурный кабинет",
+			meterDeviceName: "Медицинский термометр",
+			meterSerialNumber: "",
 			morningTempCelsius: refTemp,
 			eveningTempCelsius: Number((refTemp + 0.3).toFixed(1)),
 			targetMinCelsius: 2.0,
@@ -36,10 +36,10 @@ export function compileShiftMicroclimateLogs(
 			isWithinNorm: refTemp >= 2.0 && refTemp <= 8.0,
 		},
 		psychrometerLog: {
-			equipmentName: "Психрометр гигрометрический ВИТ-2 №1",
-			locationRoom: "Кабинет терапевтической стоматологии №1",
-			meterDeviceName: "Психрометр ВИТ-2 (диапазон 15-40°C, поверка 2026)",
-			meterSerialNumber: "SN-ВИТ-9812",
+			equipmentName: "Психрометр гигрометрический",
+			locationRoom: "Кабинет №1",
+			meterDeviceName: "Психрометр ВИТ-2",
+			meterSerialNumber: "",
 			morningTempCelsius: roomT,
 			morningHumidityPercent: roomHum,
 			eveningTempCelsius: Number((roomT + 0.4).toFixed(1)),
@@ -59,13 +59,13 @@ export function compileShiftBactericidalLog(
 	const hours = options.dezarOperatingHours ?? 1.5;
 
 	return {
-		deviceBrand: "Дезар-4 (ОРУБн-3-3 КРОНТ настенно-передвижной)",
-		locationRoom: "Кабинет терапевтической стоматологии №1",
+		deviceBrand: "Бактерицидный рециркулятор",
+		locationRoom: "Кабинет №1",
 		operatingHours: hours,
 		sessionsCount: 2,
 		morningSessionDurationMin: 30, // 08:00 - 08:30 предсменная подготовка
 		intraShiftSessionDurationMin: Math.round((hours - 0.5) * 60), // перерыв/текущее
-		cumulativeLampHours: 1422.5,
+		cumulativeLampHours: 0,
 		maxLampHours: 8000,
 		isLampNorm: true,
 	};

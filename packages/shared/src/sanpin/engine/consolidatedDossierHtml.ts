@@ -12,6 +12,12 @@
  */
 
 import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	resolveClinicTimeZone,
+} from "../../time/clinicTime.js";
+import { escapeHtml } from "../../utils/strings.js";
+import {
 	DEFAULT_CLINIC_LEGAL,
 	formatRussianSheetsCount,
 	resolveConsolidatedForm257Records,
@@ -22,6 +28,22 @@ import type {
 	Form257Record,
 	PsoJournalRecord,
 } from "./types.js";
+
+function formatDossierDate(value: string | Date, clinicTimezone?: string | null): string {
+	const parsed = value instanceof Date ? value : new Date(value);
+	if (Number.isNaN(parsed.getTime())) {
+		return typeof value === "string" ? value : "";
+	}
+	return formatInClinicTz(parsed, resolveClinicTimeZone(clinicTimezone ?? DEFAULT_CLINIC_TIMEZONE), "DD.MM.YYYY");
+}
+
+function formatDossierDateTime(value: string | Date, clinicTimezone?: string | null): string {
+	const parsed = value instanceof Date ? value : new Date(value);
+	if (Number.isNaN(parsed.getTime())) {
+		return typeof value === "string" ? value : "";
+	}
+	return formatInClinicTz(parsed, resolveClinicTimeZone(clinicTimezone ?? DEFAULT_CLINIC_TIMEZONE), "DD.MM.YYYY HH:mm");
+}
 
 export interface RegulatoryPsoRecordInput {
 	readonly id?: string | undefined;
@@ -39,15 +61,27 @@ export interface RegulatoryPsoRecordInput {
 	readonly notes?: string | undefined;
 }
 
-export function generateSanpinConsolidatedInspectionHtml(data: ConsolidatedSanpinJournalData): string {
+export function generateSanpinConsolidatedInspectionHtml(
+	data: ConsolidatedSanpinJournalData & { readonly clinicTimezone?: string | null | undefined },
+): string {
 	const clinic = data.clinicInfo || data.clinicLegalInfo || DEFAULT_CLINIC_LEGAL;
+	const tz = data.clinicTimezone;
 	const license = clinic.licenseNumber || "";
 	const volume = data.volumeNumber || clinic.volumeNumber || 1;
 	const periodLabel = data.periodLabelRu
-		? data.periodLabelRu
+		? escapeHtml(data.periodLabelRu)
 		: data.dateRange
-			? `с ${data.dateRange.from} по ${data.dateRange.to}`
-			: `за текущий отчетный период (${new Date().toLocaleDateString("ru-RU")})`;
+			? `с ${escapeHtml(data.dateRange.from)} по ${escapeHtml(data.dateRange.to)}`
+			: `за текущий отчетный период (${escapeHtml(formatDossierDate(new Date(), tz))})`;
+
+	const safeClinicName = escapeHtml(clinic.name);
+	const safeClinicInn = escapeHtml(clinic.inn);
+	const safeClinicOgrn = escapeHtml(clinic.ogrn);
+	const safeClinicAddress = escapeHtml(clinic.address);
+	const safeClinicChiefDoctor = escapeHtml(clinic.chiefDoctor);
+	const safeClinicHeadNurse = escapeHtml(clinic.headNurse);
+	const safeLicense = escapeHtml(license);
+	const safeVolume = escapeHtml(volume);
 
 	const psoRecords = data.psoRecords || [];
 	const form257Records = resolveConsolidatedForm257Records(data);
@@ -71,18 +105,18 @@ export function generateSanpinConsolidatedInspectionHtml(data: ConsolidatedSanpi
 	const psoRowsHtml = psoRecords
 		.map((r, i) => `<tr>
 			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${i + 1}</td>
-			<td style="border: 1px solid #000; padding: 4px; white-space: nowrap;">${new Date(r.timestamp).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" })}</td>
-			<td style="border: 1px solid #000; padding: 4px; font-weight: bold;">${r.instrumentName}</td>
-			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${r.batchItemCount}</td>
-			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${r.testedSampleCount}</td>
+			<td style="border: 1px solid #000; padding: 4px; white-space: nowrap;">${escapeHtml(formatDossierDateTime(r.timestamp, tz))}</td>
+			<td style="border: 1px solid #000; padding: 4px; font-weight: bold;">${escapeHtml(r.instrumentName)}</td>
+			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${escapeHtml(r.batchItemCount)}</td>
+			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${escapeHtml(r.testedSampleCount)}</td>
 			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${r.isAzopyramNegative ? "Отрицат." : "ПОЛОЖИТ. (Кровь)"}</td>
 			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${r.isPhenolphthaleinNegative ? "Отрицат." : "ПОЛОЖИТ. (Щелочь)"}</td>
-			<td style="border: 1px solid #000; padding: 4px;">${r.detergentBrand || "—"}</td>
+			<td style="border: 1px solid #000; padding: 4px;">${escapeHtml(r.detergentBrand || "—")}</td>
 			<td style="border: 1px solid #000; padding: 4px; font-weight: bold; text-align: center; color: ${r.isBatchApproved ? "#000" : "#d00"};">
 				${r.isBatchApproved ? "Допущено" : "БРАК"}
 			</td>
 			<td style="border: 1px solid #000; padding: 4px; font-size: 8pt;">
-				${r.operatorStaffFullName}<br>
+				${escapeHtml(r.operatorStaffFullName)}<br>
 				<span style="font-size: 7pt; color: #444;">${r.electronicStampVerified ? "[ЭЦП заверен]" : ""}</span>
 			</td>
 		</tr>`)
@@ -91,46 +125,47 @@ export function generateSanpinConsolidatedInspectionHtml(data: ConsolidatedSanpi
 	// Section 2: Form 257 rows
 	const f257RowsHtml = (form257Records || [])
 		.map((rec, index) => {
-			const pt1 = (rec.chamberPoints || []).find((p) => p.pointIndex === 1)?.status === "passed" ? "+" : "-";
-			const pt2 = (rec.chamberPoints || []).find((p) => p.pointIndex === 2)?.status === "passed" ? "+" : "-";
-			const pt3 = (rec.chamberPoints || []).find((p) => p.pointIndex === 3)?.status === "passed" ? "+" : "-";
-			const pt4 = (rec.chamberPoints || []).find((p) => p.pointIndex === 4)?.status === "passed" ? "+" : "-";
-			const pt5 = (rec.chamberPoints || []).find((p) => p.pointIndex === 5)?.status === "passed" ? "+" : "-";
+			const pts = rec.chamberPoints || [];
+			const pt1 = pts.find((p) => p.pointIndex === 1)?.status === "passed" ? "+" : "-";
+			const pt2 = pts.find((p) => p.pointIndex === 2)?.status === "passed" ? "+" : "-";
+			const pt3 = pts.find((p) => p.pointIndex === 3)?.status === "passed" ? "+" : "-";
+			const pt4 = pts.find((p) => p.pointIndex === 4)?.status === "passed" ? "+" : "-";
+			const pt5 = pts.find((p) => p.pointIndex === 5)?.status === "passed" ? "+" : "-";
 			const verdictLabel = rec.isCyclePassed ? "СТЕРИЛЬНО" : "БРАК";
 
 			return `<tr>
 				<td style="border: 1px solid #000; text-align:center; font-weight:600;">${index + 1}</td>
 				<td style="border: 1px solid #000; text-align:center; white-space:nowrap;">
-					${rec.date}<br/>
-					<span style="font-size:7.5pt; color:#475569;">Цикл №${rec.cycleNumber}</span>
+					${escapeHtml(rec.date)}<br/>
+					<span style="font-size:7.5pt; color:#475569;">Цикл №${escapeHtml(rec.cycleNumber)}</span>
 				</td>
 				<td style="border: 1px solid #000;">
-					<strong>${rec.sterilizerCode}</strong> (${rec.sterilizerBrandModel})<br/>
-					<span style="font-size:7pt; color:#64748b;">Зав. № ${rec.sterilizerSerialNumber}</span>
+					<strong>${escapeHtml(rec.sterilizerCode)}</strong> (${escapeHtml(rec.sterilizerBrandModel)})<br/>
+					<span style="font-size:7pt; color:#64748b;">Зав. № ${escapeHtml(rec.sterilizerSerialNumber)}</span>
 				</td>
-				<td style="border: 1px solid #000;">${rec.itemsDescriptionRu}</td>
+				<td style="border: 1px solid #000;">${escapeHtml(rec.itemsDescriptionRu)}</td>
 				<td style="border: 1px solid #000; text-align:center;">
-					${rec.packsCount}<br/>
-					<span style="font-size:7pt; color:#64748b;">${rec.packagingNameRu}</span>
+					${escapeHtml(rec.packsCount)}<br/>
+					<span style="font-size:7pt; color:#64748b;">${escapeHtml(rec.packagingNameRu)}</span>
 				</td>
 				<td style="border: 1px solid #000; text-align:center; white-space:nowrap;">
-					${rec.actualTemperatureCelsius}°C / ${rec.actualPressureBar} бар<br/>
-					<strong>${rec.actualExposureMinutes} мин</strong>
+					${escapeHtml(rec.actualTemperatureCelsius)}°C / ${escapeHtml(rec.actualPressureBar)} бар<br/>
+					<strong>${escapeHtml(rec.actualExposureMinutes)} мин</strong>
 				</td>
 				<td style="border: 1px solid #000; font-size:7.5pt;">
-					${rec.chemicalIndicatorNameRu}<br/>
+					${escapeHtml(rec.chemicalIndicatorNameRu)}<br/>
 					<span style="font-family:monospace; font-weight:bold;">КТ: [${pt1}][${pt2}][${pt3}][${pt4}][${pt5}]</span>
 				</td>
 				<td style="border: 1px solid #000; text-align:center; font-weight:bold; color:${rec.isCyclePassed ? "#000" : "#d00"};">
 					${verdictLabel}
-					${rec.rejectionReason ? `<br/><span style="font-size:7pt; font-weight:normal; color:#dc2626;">${rec.rejectionReason}</span>` : ""}
+					${rec.rejectionReason ? `<br/><span style="font-size:7pt; font-weight:normal; color:#dc2626;">${escapeHtml(rec.rejectionReason)}</span>` : ""}
 				</td>
 				<td style="border: 1px solid #000; font-size:7.5pt;">
-					${rec.operatorStaffFullName}<br/>
-					<span style="font-size:6.5pt; color:#64748b;">${rec.operatorStaffPosition}</span>
+					${escapeHtml(rec.operatorStaffFullName)}<br/>
+					<span style="font-size:6.5pt; color:#64748b;">${escapeHtml(rec.operatorStaffPosition)}</span>
 				</td>
 				<td style="border: 1px solid #000; font-size:7pt; text-align:center;">
-					${rec.isHeadNurseVerified ? `<strong style="color:#059669;">Заверено</strong><br/>${rec.headNurseSignatureFullName || ""}` : "—"}
+					${rec.isHeadNurseVerified ? `<strong style="color:#059669;">Заверено</strong><br/>${escapeHtml(rec.headNurseSignatureFullName || "")}` : "—"}
 				</td>
 			</tr>`;
 		})
@@ -140,12 +175,12 @@ export function generateSanpinConsolidatedInspectionHtml(data: ConsolidatedSanpi
 	const sterilizerEquipRowsHtml = (sterilizerEquipments || [])
 		.map((eq, i) => `<tr>
 			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${i + 1}</td>
-			<td style="border: 1px solid #000; padding: 4px;"><strong>${eq.name || eq.brandModel}</strong></td>
-			<td style="border: 1px solid #000; padding: 4px; font-family: monospace; font-size: 7.5pt; text-align: center;">${eq.serialNumber || "—"}</td>
-			<td style="border: 1px solid #000; padding: 4px; text-align: center;">Класс ${eq.deviceClass || "B"} (${eq.deviceType || "Паровой"})</td>
-			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${eq.chamberVolumeLiters ? `${eq.chamberVolumeLiters} л` : "—"}</td>
-			<td style="border: 1px solid #000; padding: 4px;">${eq.locationRoom || "ЦСО"}</td>
-			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${eq.verificationExpiryDate || "Действует"}</td>
+			<td style="border: 1px solid #000; padding: 4px;"><strong>${escapeHtml(eq.name || eq.brandModel)}</strong></td>
+			<td style="border: 1px solid #000; padding: 4px; font-family: monospace; font-size: 7.5pt; text-align: center;">${escapeHtml(eq.serialNumber || "—")}</td>
+			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${eq.deviceClass ? `Класс ${escapeHtml(eq.deviceClass)}` : "—"}${eq.deviceType ? ` (${escapeHtml(eq.deviceType)})` : ""}</td>
+			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${eq.chamberVolumeLiters ? `${escapeHtml(eq.chamberVolumeLiters)} л` : "—"}</td>
+			<td style="border: 1px solid #000; padding: 4px;">${escapeHtml(eq.locationRoom || "—")}</td>
+			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${escapeHtml(eq.verificationExpiryDate || "—")}</td>
 			<td style="border: 1px solid #000; padding: 4px; text-align: center; font-weight: bold; color: ${eq.status === "decommissioned" ? "#d00" : "#059669"};">
 				${eq.status === "decommissioned" ? "Списан" : "Допущен"}
 			</td>
@@ -156,14 +191,14 @@ export function generateSanpinConsolidatedInspectionHtml(data: ConsolidatedSanpi
 	const bacEquipRowsHtml = (bactericidalEquipments || [])
 		.map((eq, i) => `<tr>
 			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${i + 1}</td>
-			<td style="border: 1px solid #000; padding: 4px;"><strong>${eq.roomName}</strong></td>
-			<td style="border: 1px solid #000; padding: 4px;">${eq.deviceBrand}</td>
-			<td style="border: 1px solid #000; padding: 4px; font-family: monospace; font-size: 7.5pt; text-align: center;">${eq.serialNumber || "—"}</td>
+			<td style="border: 1px solid #000; padding: 4px;"><strong>${escapeHtml(eq.roomName)}</strong></td>
+			<td style="border: 1px solid #000; padding: 4px;">${escapeHtml(eq.deviceBrand)}</td>
+			<td style="border: 1px solid #000; padding: 4px; font-family: monospace; font-size: 7.5pt; text-align: center;">${escapeHtml(eq.serialNumber || "—")}</td>
 			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${eq.deviceType === "recirculator_closed" ? "Рециркулятор (закрытый)" : eq.deviceType === "irradiator_open" ? "Облучатель (открытый)" : "Комбинированный"}</td>
-			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${eq.lampType} (${eq.lampCount} шт)</td>
-			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${eq.maxLampHours} ч</td>
-			<td style="border: 1px solid #000; padding: 4px; text-align: center; font-weight: bold;">${eq.totalOperatingHours} ч</td>
-			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${eq.remainingLampHours} ч (${eq.remainingLampPercent}%)</td>
+			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${escapeHtml(eq.lampType)} (${escapeHtml(eq.lampCount)} шт)</td>
+			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${escapeHtml(eq.maxLampHours)} ч</td>
+			<td style="border: 1px solid #000; padding: 4px; text-align: center; font-weight: bold;">${escapeHtml(eq.totalOperatingHours)} ч</td>
+			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${escapeHtml(eq.remainingLampHours)} ч (${escapeHtml(eq.remainingLampPercent)}%)</td>
 			<td style="border: 1px solid #000; padding: 4px; text-align: center; font-weight: bold; color: ${eq.isLampCritical ? "#d00" : "#059669"};">
 				${eq.lampStatus === "expired_replace_now" ? "Замена ламп!" : eq.lampStatus === "warning_replace_soon" ? "Внимание" : "Норма"}
 			</td>
@@ -174,15 +209,15 @@ export function generateSanpinConsolidatedInspectionHtml(data: ConsolidatedSanpi
 	const bacRowsHtml = bactericidalSessions
 		.map((s, i) => `<tr>
 			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${i + 1}</td>
-			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${s.date}</td>
-			<td style="border: 1px solid #000; padding: 4px;"><strong>${s.roomName}</strong> (${s.deviceBrand})</td>
-			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${s.sessionStartTime} — ${s.sessionEndTime}</td>
-			<td style="border: 1px solid #000; padding: 4px; text-align: center; font-weight: bold;">${s.durationMinutes} мин (${s.durationHours} ч)</td>
+			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${escapeHtml(s.date)}</td>
+			<td style="border: 1px solid #000; padding: 4px;"><strong>${escapeHtml(s.roomName)}</strong> (${escapeHtml(s.deviceBrand)})</td>
+			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${escapeHtml(s.sessionStartTime)} — ${escapeHtml(s.sessionEndTime)}</td>
+			<td style="border: 1px solid #000; padding: 4px; text-align: center; font-weight: bold;">${escapeHtml(s.durationMinutes)} мин (${escapeHtml(s.durationHours)} ч)</td>
 			<td style="border: 1px solid #000; padding: 4px;">
 				${s.operatingMode === "continuous_presence" ? "В присутствии людей" : s.operatingMode === "pre_op_preparation" ? "Предоперационный" : s.operatingMode === "post_cleaning" ? "После генеральной уборки" : "Периодический"}
 			</td>
-			<td style="border: 1px solid #000; padding: 4px; text-align: center; font-weight: bold;">${s.cumulativeHoursAfterSession} ч</td>
-			<td style="border: 1px solid #000; padding: 4px; font-size: 8pt;">${s.operatorStaffFullName}</td>
+			<td style="border: 1px solid #000; padding: 4px; text-align: center; font-weight: bold;">${escapeHtml(s.cumulativeHoursAfterSession)} ч</td>
+			<td style="border: 1px solid #000; padding: 4px; font-size: 8pt;">${escapeHtml(s.operatorStaffFullName)}</td>
 		</tr>`)
 		.join("\n");
 
@@ -190,15 +225,15 @@ export function generateSanpinConsolidatedInspectionHtml(data: ConsolidatedSanpi
 	const cleanRowsHtml = generalCleanings
 		.map((r, i) => `<tr>
 			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${i + 1}</td>
-			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${r.scheduledDate}</td>
-			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${new Date(r.actualDateTime).toLocaleDateString("ru-RU")}</td>
-			<td style="border: 1px solid #000; padding: 4px; font-weight: bold;">${r.roomName}</td>
-			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${r.treatedAreaM2} м²</td>
-			<td style="border: 1px solid #000; padding: 4px;">${r.disinfectantName} (${r.solutionConcentrationPercent}%)</td>
-			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${r.exposureTimeMinutes} мин</td>
-			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${r.uvIrradiationMinutes} мин</td>
-			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${r.ventilationMinutes} мин</td>
-			<td style="border: 1px solid #000; padding: 4px; font-size: 8pt;">${r.operatorStaffFullName}</td>
+			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${escapeHtml(r.scheduledDate)}</td>
+			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${escapeHtml(formatDossierDate(r.actualDateTime, tz))}</td>
+			<td style="border: 1px solid #000; padding: 4px; font-weight: bold;">${escapeHtml(r.roomName)}</td>
+			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${escapeHtml(r.treatedAreaM2)} м²</td>
+			<td style="border: 1px solid #000; padding: 4px;">${escapeHtml(r.disinfectantName)} (${escapeHtml(r.solutionConcentrationPercent)}%)</td>
+			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${escapeHtml(r.exposureTimeMinutes)} мин</td>
+			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${escapeHtml(r.uvIrradiationMinutes)} мин</td>
+			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${escapeHtml(r.ventilationMinutes)} мин</td>
+			<td style="border: 1px solid #000; padding: 4px; font-size: 8pt;">${escapeHtml(r.operatorStaffFullName)}</td>
 			<td style="border: 1px solid #000; padding: 4px; font-size: 8pt; text-align: center;">${r.isInspectorVerified ? "Заверено" : "—"}</td>
 		</tr>`)
 		.join("\n");
@@ -207,27 +242,27 @@ export function generateSanpinConsolidatedInspectionHtml(data: ConsolidatedSanpi
 	const tempRowsHtml = temperatureLogs
 		.map((r, i) => `<tr>
 			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${i + 1}</td>
-			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${r.measurementDate}</td>
-			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${r.measurementPeriod === "morning" ? "Утро (09:00)" : r.measurementPeriod === "evening" ? "Вечер (18:00)" : r.measurementPeriod}</td>
+			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${escapeHtml(r.measurementDate)}</td>
+			<td style="border: 1px solid #000; padding: 4px; text-align: center;">${r.measurementPeriod === "morning" ? "Утро (09:00)" : r.measurementPeriod === "evening" ? "Вечер (18:00)" : escapeHtml(r.measurementPeriod)}</td>
 			<td style="border: 1px solid #000; padding: 4px;">
-				<strong>${r.equipmentName}</strong><br>
-				<span style="font-size: 7.5pt; color: #444;">${r.location} (Прибор: ${r.meterDeviceName}${r.meterSerialNumber ? ` №${r.meterSerialNumber}` : ""})</span>
+				<strong>${escapeHtml(r.equipmentName)}</strong><br>
+				<span style="font-size: 7.5pt; color: #444;">${escapeHtml(r.location)} (Прибор: ${escapeHtml(r.meterDeviceName)}${r.meterSerialNumber ? ` №${escapeHtml(r.meterSerialNumber)}` : ""})</span>
 			</td>
 			<td style="border: 1px solid #000; padding: 4px; text-align: center; font-weight: bold; color: ${r.isWithinNorm ? "#000" : "#dc2626"};">
-				${r.temperatureCelsius}°C
+				${escapeHtml(r.temperatureCelsius)}°C
 			</td>
 			<td style="border: 1px solid #000; padding: 4px; text-align: center;">
-				${r.relativeHumidityPercent !== undefined && r.relativeHumidityPercent !== null ? `${r.relativeHumidityPercent}%` : "—"}
+				${r.relativeHumidityPercent !== undefined && r.relativeHumidityPercent !== null ? `${escapeHtml(r.relativeHumidityPercent)}%` : "—"}
 			</td>
 			<td style="border: 1px solid #000; padding: 4px; text-align: center; font-size: 8pt;">
-				${r.targetTempMinCelsius}..${r.targetTempMaxCelsius}°C
+				${escapeHtml(r.targetTempMinCelsius)}..${escapeHtml(r.targetTempMaxCelsius)}°C
 			</td>
 			<td style="border: 1px solid #000; padding: 4px; text-align: center; font-weight: bold; color: ${r.isWithinNorm ? "#059669" : "#dc2626"};">
 				${r.isWithinNorm ? "Норма" : "ОТКЛОНЕНИЕ"}
-				${r.correctiveAction ? `<br><span style="font-size: 7pt; font-weight: normal; color: #dc2626;">${r.correctiveAction}</span>` : ""}
+				${r.correctiveAction ? `<br><span style="font-size: 7pt; font-weight: normal; color: #dc2626;">${escapeHtml(r.correctiveAction)}</span>` : ""}
 			</td>
 			<td style="border: 1px solid #000; padding: 4px; font-size: 8pt;">
-				${r.operatorStaffFullName}
+				${escapeHtml(r.operatorStaffFullName)}
 			</td>
 		</tr>`)
 		.join("\n");
@@ -236,13 +271,13 @@ export function generateSanpinConsolidatedInspectionHtml(data: ConsolidatedSanpi
 <html lang="ru">
 <head>
 	<meta charset="utf-8">
-	<title>Сводный журнал производственного контроля СанПиН (Том №${volume}) — ${clinic.name}</title>
+	<title>Сводный журнал производственного контроля СанПиН (Том №${safeVolume}) — ${safeClinicName}</title>
 	<style>
 		@page {
 			size: A4 landscape;
 			margin: 12mm 10mm 12mm 10mm;
 			@bottom-right {
-				content: "Том №${volume} • Лист " counter(page);
+				content: "Том №${safeVolume.replace(/["'\\]/g, "")} • Лист " counter(page);
 				font-family: 'Times New Roman', serif;
 				font-size: 8pt;
 			}
@@ -511,9 +546,9 @@ export function generateSanpinConsolidatedInspectionHtml(data: ConsolidatedSanpi
 	<div class="cover-page">
 		<div>
 			<div class="cover-gov">МИНИСТЕРСТВО ЗДРАВООХРАНЕНИЯ РОССИЙСКОЙ ФЕДЕРАЦИИ • ОРГАНЫ ГОСУДАРСТВЕННОГО САНИТАРНО-ЭПИДЕМИОЛОГИЧЕСКОГО НАДЗОРА</div>
-			<div class="cover-clinic">${clinic.name}</div>
-			<div class="cover-legal">ИНН: ${clinic.inn} | ОГРН: ${clinic.ogrn} | Адрес: ${clinic.address}</div>
-			<div class="cover-license-badge">Лицензия на медицинскую деятельность: ${license || "не указана"}</div>
+			<div class="cover-clinic">${safeClinicName}</div>
+			<div class="cover-legal">ИНН: ${safeClinicInn} | ОГРН: ${safeClinicOgrn} | Адрес: ${safeClinicAddress}</div>
+			<div class="cover-license-badge">Лицензия на медицинскую деятельность: ${safeLicense || "не указана"}</div>
 		</div>
 
 		<div>
@@ -521,7 +556,7 @@ export function generateSanpinConsolidatedInspectionHtml(data: ConsolidatedSanpi
 				СВОДНЫЙ ЖУРНАЛ ПРОИЗВОДСТВЕННОГО КОНТРОЛЯ<br>
 				СОБЛЮДЕНИЯ САНИТАРНО-ПРОТИВОЭПИДЕМИЧЕСКОГО РЕЖИМА
 			</div>
-			<div class="cover-volume">ТОМ № ${volume}</div>
+			<div class="cover-volume">ТОМ № ${safeVolume}</div>
 			<div class="cover-period">Отчетный период: <strong>${periodLabel}</strong></div>
 			<div class="cover-subrules">
 				В соответствии с требованиями Федерального закона № 52-ФЗ «О санитарно-эпидемиологическом благополучии населения»,
@@ -534,13 +569,13 @@ export function generateSanpinConsolidatedInspectionHtml(data: ConsolidatedSanpi
 				<div style="width: 48%;">
 					<strong>УТВЕРЖДАЮ:</strong><br>
 					Главный врач клиники<br>
-					___________________ / ${clinic.chiefDoctor} /<br>
+					___________________ / ${safeClinicChiefDoctor} /<br>
 					<span style="font-size: 8pt; color: #444;">«___» ____________ 2026 г. [ М.П. ]</span>
 				</div>
 				<div style="width: 48%; text-align: right;">
 					<strong>ОТВЕТСТВЕННЫЙ ЗА КОНТРОЛЬ:</strong><br>
 					Главная медицинская сестра<br>
-					___________________ / ${clinic.headNurse} /<br>
+					___________________ / ${safeClinicHeadNurse} /<br>
 					<span style="font-size: 8pt; color: #444;">«___» ____________ 2026 г.</span>
 				</div>
 			</div>
@@ -556,7 +591,7 @@ export function generateSanpinConsolidatedInspectionHtml(data: ConsolidatedSanpi
 	<div class="section-header">
 		<div class="section-number">Раздел 1 • СанПиН 3.3686-21 (п. 3584)</div>
 		<div class="section-title">ЖУРНАЛ ПРЕДСТЕРИЛИЗАЦИОННОЙ ОЧИСТКИ И АЗОПИРАМОВЫХ ПРОБ</div>
-		<div class="section-legal-ref">Азопирамовая, фенолфталеиновая и масляная пробы (выборка 1% от партии изделий, не менее 3–5 единиц) • ${clinic.name}</div>
+		<div class="section-legal-ref">Азопирамовая, фенолфталеиновая и масляная пробы (выборка 1% от партии изделий, не менее 3–5 единиц) • ${safeClinicName}</div>
 	</div>
 
 	<table>
@@ -587,7 +622,7 @@ export function generateSanpinConsolidatedInspectionHtml(data: ConsolidatedSanpi
 	<div class="section-header">
 		<div class="section-number">Раздел 2 • СанПиН 3.3686-21 (п. 3624, Таблица 3.13)</div>
 		<div class="section-title">ЖУРНАЛ АВТОКЛАВИРОВАНИЯ И КОНТРОЛЯ РАБОТЫ СТЕРИЛИЗАТОРОВ</div>
-		<div class="section-legal-ref">Физический, химический (5 точек камеры КТ 1–5) и бактериологический контроль стерилизации • ${clinic.name}</div>
+		<div class="section-legal-ref">Физический, химический (5 точек камеры КТ 1–5) и бактериологический контроль стерилизации • ${safeClinicName}</div>
 	</div>
 
 	${sterilizerEquipRowsHtml ? `
@@ -639,7 +674,7 @@ export function generateSanpinConsolidatedInspectionHtml(data: ConsolidatedSanpi
 	<div class="section-header">
 		<div class="section-number">Раздел 3 • Часть 1 • Руководство Р 3.5.1904-04 / СанПиН 3.3686-21</div>
 		<div class="section-title">ЖУРНАЛ РЕГИСТРАЦИИ И КОНТРОЛЯ РАБОТЫ БАКТЕРИЦИДНЫХ УСТАНОВОК</div>
-		<div class="section-legal-ref">Учет наработки часов ультрафиолетовых ламп и режимов обеззараживания воздуха помещений • ${clinic.name}</div>
+		<div class="section-legal-ref">Учет наработки часов ультрафиолетовых ламп и режимов обеззараживания воздуха помещений • ${safeClinicName}</div>
 	</div>
 
 	${bacEquipRowsHtml ? `
@@ -686,7 +721,7 @@ export function generateSanpinConsolidatedInspectionHtml(data: ConsolidatedSanpi
 	<div style="margin-top: 12px;" class="section-header">
 		<div class="section-number">Раздел 3 • Часть 2 • СанПиН 3.3686-21 (раздел IV)</div>
 		<div class="section-title">ЖУРНАЛ ПРОВЕДЕНИЯ ГЕНЕРАЛЬНЫХ УБОРОК И ЗАКЛЮЧИТЕЛЬНОЙ ДЕЗИНФЕКЦИИ</div>
-		<div class="section-legal-ref">График 1 раз в 7 дней для клинических кабинетов и ЦСО • ${clinic.name}</div>
+		<div class="section-legal-ref">График 1 раз в 7 дней для клинических кабинетов и ЦСО • ${safeClinicName}</div>
 	</div>
 
 	<table>
@@ -718,7 +753,7 @@ export function generateSanpinConsolidatedInspectionHtml(data: ConsolidatedSanpi
 	<div class="section-header">
 		<div class="section-number">Раздел 4 • Приказ Минздравсоцразвития РФ № 706н / Приказ Минздрава РФ № 646н</div>
 		<div class="section-title">ЖУРНАЛ РЕГИСТРАЦИИ ТЕМПЕРАТУРНОГО РЕЖИМА И ВЛАЖНОСТИ В ХОЛОДИЛЬНИКАХ</div>
-		<div class="section-legal-ref">Ежедневный двукратный контроль условий хранения лекарственных средств и термолабильных препаратов • ${clinic.name}</div>
+		<div class="section-legal-ref">Ежедневный двукратный контроль условий хранения лекарственных средств и термолабильных препаратов • ${safeClinicName}</div>
 	</div>
 
 	<table>
@@ -747,24 +782,24 @@ export function generateSanpinConsolidatedInspectionHtml(data: ConsolidatedSanpi
 	<!-- ===================================================================== -->
 	<div class="cert-sheet-container">
 		<div class="cert-sheet-box">
-			<div class="cert-title">ЗАВЕРИТЕЛЬНАЯ НАДПИСЬ СШИВА ТОМА № ${volume}</div>
+			<div class="cert-title">ЗАВЕРИТЕЛЬНАЯ НАДПИСЬ СШИВА ТОМА № ${safeVolume}</div>
 			<div class="cert-statement">
 				В настоящем Сводном журнале производственного контроля соблюдения санитарно-противоэпидемического режима
 				(СанПиН 3.3686-21, СанПиН 2.1.3684-21, Приказ 706н) за период <strong>${periodLabel}</strong><br><br>
 				пронумеровано, прошнуровано и скреплено оттиском печати:<br><br>
 				<span style="font-size: 14pt; font-weight: bold; text-decoration: underline;">
-					${sheetsFormatted.formattedRu}
+					${escapeHtml(sheetsFormatted.formattedRu)}
 				</span>
 			</div>
 
 			<div class="cert-signatures">
 				<div style="width: 48%;">
 					Главный врач клиники:<br><br>
-					___________________ / ${clinic.chiefDoctor} /
+					___________________ / ${safeClinicChiefDoctor} /
 				</div>
 				<div style="width: 48%; text-align: right;">
 					Главная медицинская сестра:<br><br>
-					___________________ / ${clinic.headNurse} /
+					___________________ / ${safeClinicHeadNurse} /
 				</div>
 			</div>
 
@@ -775,8 +810,8 @@ export function generateSanpinConsolidatedInspectionHtml(data: ConsolidatedSanpi
 			</div>
 
 			<div style="margin-top: 15px; font-size: 8pt; color: #444;">
-				Медицинская организация: ${clinic.name} (ИНН: ${clinic.inn}, ОГРН: ${clinic.ogrn})<br>
-				Лицензия на осуществление медицинской деятельности: ${license || "не указана"}<br>
+				Медицинская организация: ${safeClinicName} (ИНН: ${safeClinicInn}, ОГРН: ${safeClinicOgrn})<br>
+				Лицензия на осуществление медицинской деятельности: ${safeLicense || "не указана"}<br>
 				Дата оформления и опломбирования сшива: «___» ____________ 2026 г.
 			</div>
 		</div>
@@ -791,51 +826,37 @@ export function generateRegulatorySanpinInspectionHtml(data: {
 	psoRecords?: readonly (PsoJournalRecord | RegulatoryPsoRecordInput)[];
 	clinicInfo?: ClinicLegalInfo;
 	periodLabelRu?: string;
+	clinicTimezone?: string | null | undefined;
 }): string {
 	const clinicInfo = data.clinicInfo ?? DEFAULT_CLINIC_LEGAL;
-	const periodLabelRu = data.periodLabelRu ?? "за текущий отчетный период";
-	const printDateStr = new Date().toLocaleDateString("ru-RU", { day: "2-digit", month: "long", year: "numeric" });
+	const tz = resolveClinicTimeZone(data.clinicTimezone ?? DEFAULT_CLINIC_TIMEZONE);
+	const periodLabelRu = escapeHtml(data.periodLabelRu ?? "за текущий отчетный период");
+	const printDateStr = escapeHtml(formatDossierDate(new Date(), tz));
 
-	const psoList: readonly RegulatoryPsoRecordInput[] = data.psoRecords && data.psoRecords.length > 0
-		? data.psoRecords
-		: [
-			{
-				id: "pso-def-1", date: getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
-				instrumentName: "Стоматологический инструментарий терапевтического приема (зеркала, зонды, пинцеты)",
-				batchItemCount: 120, testedSampleCount: 5, isAzopyramNegative: true,
-				isPhenolphthaleinNegative: true, isBatchApproved: true, detergentBrand: "Биолот 0.5% + Аламинол 1%",
-				operatorFullName: clinicInfo.headNurse || "Сотрудник ЦСО", notes: "Азопирамовая проба отрицательна",
-			},
-			{
-				id: "pso-def-2", date: getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
-				instrumentName: "Стоматологические боры твердосплавные и алмазные, наконечники турбинные",
-				batchItemCount: 95, testedSampleCount: 4, isAzopyramNegative: true,
-				isPhenolphthaleinNegative: true, isBatchApproved: true, detergentBrand: "Биолот 0.5%",
-				operatorFullName: clinicInfo.headNurse || "Сотрудник ЦСО", notes: "Следов крови не обнаружено",
-			},
-		];
+	const psoList: readonly RegulatoryPsoRecordInput[] = data.psoRecords ?? [];
 
 	const f257RowsHtml = (data.form257Records || [])
 		.map((rec, index) => {
-			const pt1 = rec.chamberPoints.find((p) => p.pointIndex === 1)?.status === "passed" ? "+" : "-";
-			const pt2 = rec.chamberPoints.find((p) => p.pointIndex === 2)?.status === "passed" ? "+" : "-";
-			const pt3 = rec.chamberPoints.find((p) => p.pointIndex === 3)?.status === "passed" ? "+" : "-";
-			const pt4 = rec.chamberPoints.find((p) => p.pointIndex === 4)?.status === "passed" ? "+" : "-";
-			const pt5 = rec.chamberPoints.find((p) => p.pointIndex === 5)?.status === "passed" ? "+" : "-";
+			const pts = rec.chamberPoints || [];
+			const pt1 = pts.find((p) => p.pointIndex === 1)?.status === "passed" ? "+" : "-";
+			const pt2 = pts.find((p) => p.pointIndex === 2)?.status === "passed" ? "+" : "-";
+			const pt3 = pts.find((p) => p.pointIndex === 3)?.status === "passed" ? "+" : "-";
+			const pt4 = pts.find((p) => p.pointIndex === 4)?.status === "passed" ? "+" : "-";
+			const pt5 = pts.find((p) => p.pointIndex === 5)?.status === "passed" ? "+" : "-";
 			const verdictClass = rec.isCyclePassed ? "pass-text" : "fail-text";
 			const verdictLabel = rec.isCyclePassed ? "СТЕРИЛЬНО" : "БРАК";
 
 			return `
 				<tr>
 					<td style="text-align:center;">${index + 1}</td>
-					<td style="text-align:center;">${rec.date}<br/><strong>Цикл #${rec.cycleNumber}</strong></td>
-					<td><strong>${rec.sterilizerCode}</strong> (${rec.sterilizerBrandModel})</td>
-					<td>${rec.itemsDescriptionRu}</td>
-					<td style="text-align:center;">${rec.packsCount} упак.<br/><span style="font-size:7pt; color:#64748b;">${rec.packagingNameRu}</span></td>
-					<td style="text-align:center;">${rec.actualTemperatureCelsius}°C • ${rec.actualPressureBar} бар<br/><strong>${rec.actualExposureMinutes} мин</strong></td>
-					<td style="text-align:center; font-family: monospace;">1:${pt1} 2:${pt2} 3:${pt3} 4:${pt4} 5:${pt5}<br/><span style="font-size:6.5pt;">${rec.chemicalIndicatorNameRu}</span></td>
+					<td style="text-align:center;">${escapeHtml(rec.date)}<br/><strong>Цикл #${escapeHtml(rec.cycleNumber)}</strong></td>
+					<td><strong>${escapeHtml(rec.sterilizerCode)}</strong> (${escapeHtml(rec.sterilizerBrandModel)})</td>
+					<td>${escapeHtml(rec.itemsDescriptionRu)}</td>
+					<td style="text-align:center;">${escapeHtml(rec.packsCount)} упак.<br/><span style="font-size:7pt; color:#64748b;">${escapeHtml(rec.packagingNameRu)}</span></td>
+					<td style="text-align:center;">${escapeHtml(rec.actualTemperatureCelsius)}°C • ${escapeHtml(rec.actualPressureBar)} бар<br/><strong>${escapeHtml(rec.actualExposureMinutes)} мин</strong></td>
+					<td style="text-align:center; font-family: monospace;">1:${pt1} 2:${pt2} 3:${pt3} 4:${pt4} 5:${pt5}<br/><span style="font-size:6.5pt;">${escapeHtml(rec.chemicalIndicatorNameRu)}</span></td>
 					<td style="text-align:center;" class="${verdictClass}"><strong>${verdictLabel}</strong></td>
-					<td style="font-size:7.5pt; word-break:break-word;">${rec.operatorStaffFullName || clinicInfo.headNurse || "Медсестра ЦСО"}</td>
+					<td style="font-size:7.5pt; word-break:break-word;">${escapeHtml(rec.operatorStaffFullName || clinicInfo.headNurse || "")}</td>
 					<td style="font-size:7.5pt; text-align:center;">${rec.isHeadNurseVerified ? "Заверено" : "—"}</td>
 				</tr>
 			`;
@@ -846,15 +867,15 @@ export function generateRegulatorySanpinInspectionHtml(data: {
 		.map((pso, idx) => `
 			<tr>
 				<td style="text-align:center;">${idx + 1}</td>
-				<td style="text-align:center;">${pso.date || (pso.timestamp ? pso.timestamp.slice(0, 10) : "—")}</td>
-				<td>${pso.instrumentName}</td>
-				<td style="text-align:center;">${pso.batchItemCount}</td>
-				<td style="text-align:center;"><strong>${pso.testedSampleCount}</strong> (1%)</td>
-				<td style="text-align:center; color:#166534;"><strong>${pso.isAzopyramNegative ? "Отрицат." : "ПОЛОЖИТ."}</strong></td>
-				<td style="text-align:center; color:#166534;"><strong>${pso.isPhenolphthaleinNegative ? "Отрицат." : "ПОЛОЖИТ."}</strong></td>
-				<td>${pso.detergentBrand || "Биолот 0.5%"}</td>
-				<td style="text-align:center; color:#166534;"><strong>${pso.isBatchApproved ? "ДОПУЩЕНО" : "БРАК"}</strong></td>
-				<td style="font-size:7.5pt; word-break:break-word;">${pso.operatorFullName || pso.operatorStaffFullName || clinicInfo.headNurse || "Медсестра ЦСО"}</td>
+				<td style="text-align:center;">${escapeHtml(pso.date || (pso.timestamp ? formatDossierDate(pso.timestamp, tz) : "—"))}</td>
+				<td>${escapeHtml(pso.instrumentName)}</td>
+				<td style="text-align:center;">${escapeHtml(pso.batchItemCount)}</td>
+				<td style="text-align:center;"><strong>${escapeHtml(pso.testedSampleCount)}</strong> (1%)</td>
+				<td style="text-align:center; color:${pso.isAzopyramNegative ? "#166534" : "#dc2626"};"><strong>${pso.isAzopyramNegative ? "Отрицат." : "ПОЛОЖИТ."}</strong></td>
+				<td style="text-align:center; color:${pso.isPhenolphthaleinNegative ? "#166534" : "#dc2626"};"><strong>${pso.isPhenolphthaleinNegative ? "Отрицат." : "ПОЛОЖИТ."}</strong></td>
+				<td>${escapeHtml(pso.detergentBrand || "—")}</td>
+				<td style="text-align:center; color:${pso.isBatchApproved ? "#166534" : "#dc2626"};"><strong>${pso.isBatchApproved ? "ДОПУЩЕНО" : "БРАК"}</strong></td>
+				<td style="font-size:7.5pt; word-break:break-word;">${escapeHtml(pso.operatorFullName || pso.operatorStaffFullName || clinicInfo.headNurse || "")}</td>
 			</tr>
 		`)
 		.join("\n");
@@ -874,9 +895,10 @@ table.form-table th { background-color: #f8fafc; font-weight: bold; text-align: 
 .sterility-presumption-card { margin-top: 10px; padding: 6px 10px; border: 1px solid #0d9488; background: #f0fdf4; border-radius: 4px; font-size: 8pt; }
 .footer-sign { margin-top: 12px; display: flex; justify-content: space-between; font-size: 8.5pt; }
 .sign-col { width: 45%; } .sign-line { border-bottom: 1px solid #000; margin-top: 16px; display: flex; justify-content: space-between; font-size: 7.5pt; }
+.pass-text { color: #166534; } .fail-text { color: #dc2626; }
 @media print { .no-print { display: none !important; } }
 </style></head><body>
-<div class="header-box"><div><div class="clinic-title">${clinicInfo.name}</div><div class="clinic-sub">ОГРН: ${clinicInfo.ogrn} • ИНН: ${clinicInfo.inn} • Адрес: ${clinicInfo.address}</div></div>
+<div class="header-box"><div><div class="clinic-title">${escapeHtml(clinicInfo.name)}</div><div class="clinic-sub">ОГРН: ${escapeHtml(clinicInfo.ogrn)} • ИНН: ${escapeHtml(clinicInfo.inn)} • Адрес: ${escapeHtml(clinicInfo.address)}</div></div>
 <div class="form-stamp"><strong>ОФИЦИАЛЬНАЯ ВЫГРУЗКА ДЛЯ ПРОВЕРОК РОСПОТРЕБНАДЗОРА</strong><br/>СанПиН 3.3686-21 «Профилактика инфекционных болезней» (раздел III)<br/>Журнал автоклавирования и стерилизации • Контроль предстерилизационной очистки</div></div>
 <div style="text-align: center; margin: 8px 0 4px 0;"><h1 style="font-size: 12pt; margin: 0; font-weight: bold; text-transform: uppercase;">СВОДНЫЙ РЕГЛАМЕНТНЫЙ ОТЧЕТ СТЕРИЛИЗАЦИИ И ПРЕДСТЕРИЛИЗАЦИОННОЙ ОЧИСТКИ</h1><div style="font-size: 9pt; color: #333;">Отчетный период: ${periodLabelRu} • Дата выгрузки: ${printDateStr}</div></div>
 <div class="section-header">1. ЖУРНАЛ АВТОКЛАВИРОВАНИЯ И СТЕРИЛИЗАЦИИ (КОНТРОЛЬ РАБОТЫ АВТОКЛАВОВ)</div>
@@ -884,12 +906,11 @@ table.form-table th { background-color: #f8fafc; font-weight: bold; text-align: 
 <tbody>${f257RowsHtml || '<tr><td colspan="10" style="text-align:center; padding:12px;">Записи отсутствуют</td></tr>'}</tbody></table>
 <div class="section-header" style="margin-top: 14px;">2. КОНТРОЛЬ ПРЕДСТЕРИЛИЗАЦИОННОЙ ОЧИСТКИ (ЖУРНАЛ КАЧЕСТВА ОЧИСТКИ)</div>
 <table class="form-table"><thead><tr><th style="width:3%;">№</th><th style="width:8%;">Дата</th><th style="width:24%;">Наименование изделий</th><th style="width:7%;">Партия</th><th style="width:9%;">Выборка (1%)</th><th style="width:11%;">Азопирам (кровь)</th><th style="width:11%;">Фенолфталеин (СМС)</th><th style="width:11%;">Моющее средство</th><th style="width:8%;">Результат</th><th style="width:8%;">Ответственный</th></tr></thead>
-<tbody>${psoRowsHtml}</tbody></table>
+<tbody>${psoRowsHtml || '<tr><td colspan="10" style="text-align:center; padding:12px;">Записи отсутствуют</td></tr>'}</tbody></table>
 <div class="sterility-presumption-card"><strong>СанПиН 3.3686-21 — Презумпция стерильности лотка у кресла врача:</strong><br/>Инструментальные наборы на приеме у кресла врача-стоматолога стерильны по умолчанию. Контроль стерильности гарантирован валидированными циклами автоклавирования и химическими индикаторами 5 точек в каждом цикле.</div>
-<div class="footer-sign"><div class="sign-col"><div>Ответственный по сан.-эпид. режиму: <strong>${clinicInfo.headNurse}</strong></div><div class="sign-line"><span>(должность)</span><span>(подпись)</span><span>(расшифровка подписи)</span></div></div>
-<div class="sign-col"><div>Главный врач: <strong>${clinicInfo.chiefDoctor}</strong></div><div class="sign-line"><span>(должность)</span><span>(подпись)</span><span>(расшифровка подписи)</span></div></div></div>
+<div class="footer-sign"><div class="sign-col"><div>Ответственный по сан.-эпид. режиму: <strong>${escapeHtml(clinicInfo.headNurse)}</strong></div><div class="sign-line"><span>(должность)</span><span>(подпись)</span><span>(расшифровка подписи)</span></div></div>
+<div class="sign-col"><div>Главный врач: <strong>${escapeHtml(clinicInfo.chiefDoctor)}</strong></div><div class="sign-line"><span>(должность)</span><span>(подпись)</span><span>(расшифровка подписи)</span></div></div></div>
 </body></html>`;
 }
 
 export { DEFAULT_CLINIC_LEGAL as DEFAULT_CLINIC_LEGAL_INFO } from "./sanpinNorms.js";
-import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../../time/clinicTime.js";
