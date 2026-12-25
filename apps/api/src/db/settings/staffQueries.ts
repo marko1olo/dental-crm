@@ -288,6 +288,7 @@ export async function updateStaffCredentialsInDb(
 		passwordHash?: string;
 		pinCodeHash?: string;
 		passwordEntropyBits?: number;
+		mustChangePassword?: boolean;
 	},
 	externalTx?: TenantDb | undefined,
 ) {

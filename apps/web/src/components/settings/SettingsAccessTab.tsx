@@ -4,13 +4,14 @@ import { GranularRoleMatrixView } from "./GranularRoleMatrixView";
 import { AccessSecurityGuaranteesGrid } from "./access/AccessSecurityGuaranteesGrid";
 import { AccessSecurityHero } from "./access/AccessSecurityHero";
 import { ActiveWorkspaceProfileCard } from "./access/ActiveWorkspaceProfileCard";
+import { ClinicSecurityPolicyCard } from "./access/ClinicSecurityPolicyCard";
 import { InviteStaffCard } from "./access/InviteStaffCard";
 
 export interface SettingsAccessTabProps {
 	props?: {
 		dashboard?: {
 			clinicSettings?: {
-				profile?: { mode?: string };
+				profile?: { mode?: string; timezone?: string | null };
 			};
 		};
 		activeWorkspaceProfile?: import("./access/ActiveWorkspaceProfileCard").WorkspaceProfileItem | null | undefined;
@@ -31,6 +32,7 @@ export function SettingsAccessTab({ props = {} }: SettingsAccessTabProps) {
 		staffRoleLabels = {},
 	} = props || {};
 	const viewLabels = (workspaceViewLabels || {}) as Record<string, string>;
+	const clinicTimezone = props?.dashboard?.clinicSettings?.profile?.timezone ?? null;
 
 	return (
 		<section
@@ -38,6 +40,7 @@ export function SettingsAccessTab({ props = {} }: SettingsAccessTabProps) {
 			aria-label="Доступы, рабочие профили и роли"
 		>
 			<AccessSecurityHero />
+			<ClinicSecurityPolicyCard clinicTimezone={clinicTimezone} />
 			<GranularRoleMatrixView />
 			<AccessSecurityGuaranteesGrid />
 			<InviteStaffCard />

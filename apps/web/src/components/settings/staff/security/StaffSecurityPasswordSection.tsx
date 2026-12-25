@@ -1,14 +1,20 @@
 import { evaluatePasswordEntropy, type StaffProfileExtended } from "@dental/shared";
-import { Check, Copy, Eye, EyeOff, Lock, RefreshCw, ShieldCheck } from "lucide-react";
+import { Check, Copy, Eye, EyeOff, Link2, Lock, RefreshCw, ShieldCheck } from "lucide-react";
 import React, { useEffect, useMemo, useState } from "react";
+import { HttpResponseError } from "../../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../../lib/panelStateText";
+import {
+	issueStaffRecoveryLinkApi,
+	type StaffRecoveryLinkResult,
+} from "../../../../services/authApi";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import {
 	evaluateStaffPasswordApi,
 	settingsRequestRawResult,
 } from "../../../../services/settingsApi";
 import { showToast } from "../../../GlobalToast";
-import { copyToClinicClipboard, DenteButton, DenteInput } from "../../../ui";
+import { copyToClinicClipboard, DenteButton, DenteCheckbox, DenteInput } from "../../../ui";
+import { formatSessionTimestampInClinicTz } from "../../profile/ProfileSessionsSection";
 import { parseStaffMutationPayload } from "../../settingsInviteRoles";
 
 const UPPER_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -65,12 +71,18 @@ export function resolveServerPasswordError(status: number, serverMessage: string
 export async function submitStaffSecurityPasswordUpdate(params: {
 	readonly staffId: string;
 	readonly password: string;
+	readonly requirePasswordChange?: boolean | undefined;
 }): Promise<{ readonly ok: true } | { readonly ok: false; readonly toastText: string }> {
 	try {
 		const res = await settingsRequestRawResult(
 			"POST",
 			`/api/settings/staff/${encodeURIComponent(params.staffId)}/credentials`,
-			{ password: params.password },
+			{
+				password: params.password,
+				...(params.requirePasswordChange !== undefined
+					? { requirePasswordChange: params.requirePasswordChange }
+					: {}),
+			},
 		);
 		const outcome = parseStaffMutationPayload(res.status, res.text);
 		if (!outcome.ok) {
@@ -92,18 +104,26 @@ export async function submitStaffSecurityPasswordUpdate(params: {
 interface Props {
 	staffMember: StaffProfileExtended;
 	onSaved?: (() => void) | undefined;
+	clinicTimezone?: string | null | undefined;
 }
 
-export const StaffSecurityPasswordSection: React.FC<Props> = ({ staffMember, onSaved }) => {
+export const StaffSecurityPasswordSection: React.FC<Props> = ({
+	staffMember,
+	onSaved,
+	clinicTimezone,
+}) => {
 	const [passwordDraft, setPasswordDraft] = useState("");
 	const [showPassword, setShowPassword] = useState(false);
 	const [isSaving, setIsSaving] = useState(false);
 	const [copied, setCopied] = useState(false);
 	const [isGeneratedDraft, setIsGeneratedDraft] = useState(false);
+	const [requirePasswordChange, setRequirePasswordChange] = useState(false);
+	const [issuingLink, setIssuingLink] = useState(false);
+	const [recoveryLink, setRecoveryLink] = useState<StaffRecoveryLinkResult | null>(null);
+	const [linkCopied, setLinkCopied] = useState(false);
 	const [serverEval, setServerEval] = useState<{
 		readonly scorePercent: number;
 		readonly labelRu: string;
-		readonly effectiveEntropyBits: number;
 	} | null>(null);
 
 	const handleGeneratePassword = () => {
@@ -112,6 +132,45 @@ export const StaffSecurityPasswordSection: React.FC<Props> = ({ staffMember, onS
 		setShowPassword(true);
 		setCopied(false);
 		setIsGeneratedDraft(true);
+		setRequirePasswordChange(true);
+	};
+
+	const handleIssueRecoveryLink = async () => {
+		setIssuingLink(true);
+		setLinkCopied(false);
+		try {
+			const res = await issueStaffRecoveryLinkApi(staffMember.id);
+			setRecoveryLink(res);
+			showToast(
+				"Одноразовая ссылка создана — она действует 15 минут",
+				"success",
+			);
+		} catch (err: unknown) {
+			clientLogger.warn("[StaffSecurityPasswordSection] Recovery link issue failed", err);
+			const msg =
+				err instanceof HttpResponseError && err.message.trim()
+					? err.message
+					: actionFailureToast("Не удалось выдать ссылку сброса", null);
+			showToast(msg, "error");
+		} finally {
+			setIssuingLink(false);
+		}
+	};
+
+	const handleCopyRecoveryLink = async () => {
+		if (!recoveryLink) return;
+		const origin =
+			typeof window !== "undefined" && window.location?.origin
+				? window.location.origin
+				: "";
+		const fullUrl = origin ? `${origin}/${recoveryLink.recoveryPath}` : recoveryLink.recoveryPath;
+		const ok = await copyToClinicClipboard(fullUrl);
+		if (ok) {
+			setLinkCopied(true);
+			showToast("Одноразовая ссылка скопирована", "success");
+		} else {
+			showToast("Не удалось скопировать ссылку автоматически", "warning");
+		}
 	};
 
 	const handleCopyPassword = async () => {
@@ -143,11 +202,7 @@ export const StaffSecurityPasswordSection: React.FC<Props> = ({ staffMember, onS
 						typeof res.labelRu === "string" && res.labelRu.trim()
 							? res.labelRu
 							: localEntropy.labelRu;
-					const effectiveEntropyBits =
-						typeof res.effectiveEntropyBits === "number"
-							? res.effectiveEntropyBits
-							: localEntropy.effectiveEntropyBits;
-					setServerEval({ scorePercent, labelRu, effectiveEntropyBits });
+					setServerEval({ scorePercent, labelRu });
 				})
 				.catch((err: unknown) => {
 					if (controller.signal.aborted) return;
@@ -162,7 +217,7 @@ export const StaffSecurityPasswordSection: React.FC<Props> = ({ staffMember, onS
 			clearTimeout(timer);
 			controller.abort();
 		};
-	}, [passwordDraft, localEntropy.scorePercent, localEntropy.labelRu, localEntropy.effectiveEntropyBits]);
+	}, [passwordDraft, localEntropy.scorePercent, localEntropy.labelRu]);
 
 	const entropy = serverEval ?? localEntropy;
 
@@ -177,6 +232,7 @@ export const StaffSecurityPasswordSection: React.FC<Props> = ({ staffMember, onS
 			const result = await submitStaffSecurityPasswordUpdate({
 				staffId: staffMember.id,
 				password: passwordDraft,
+				requirePasswordChange,
 			});
 			if (!result.ok) {
 				showToast(result.toastText, "error");
@@ -184,6 +240,7 @@ export const StaffSecurityPasswordSection: React.FC<Props> = ({ staffMember, onS
 			}
 			setPasswordDraft("");
 			setIsGeneratedDraft(false);
+			setRequirePasswordChange(false);
 			setCopied(false);
 			showToast("Пароль обновлён — старый пароль больше не работает", "success");
 			onSaved?.();
@@ -223,13 +280,26 @@ export const StaffSecurityPasswordSection: React.FC<Props> = ({ staffMember, onS
 					</DenteButton>
 				</div>
 				{passwordDraft && (
-					<div className="text-[11px] text-[var(--muted)] flex items-center justify-between gap-2">
-						<span className="min-w-0 break-words">Стойкость: {entropy.labelRu}</span>
-						<span className="whitespace-nowrap shrink-0 font-mono tabular-nums">
-							{Math.round(entropy.effectiveEntropyBits)} бит
-						</span>
+					<div className="space-y-1">
+						<div className="text-xs text-[var(--muted)] flex items-center justify-between gap-2">
+							<span className="min-w-0 break-words">Стойкость: {entropy.labelRu}</span>
+						</div>
+						<div className="h-1.5 w-full rounded-full bg-[var(--paper-soft)] overflow-hidden">
+							<div
+								className="h-full rounded-full bg-[var(--primary)] transition-all"
+								style={{ width: `${Math.max(8, Math.min(100, entropy.scorePercent))}%` }}
+							/>
+						</div>
 					</div>
 				)}
+				{passwordDraft ? (
+					<DenteCheckbox
+						checked={requirePasswordChange}
+						onCheckedChange={setRequirePasswordChange}
+						label="Попросить сотрудника сменить пароль при входе"
+						data-testid="checkbox-require-password-change"
+					/>
+				) : null}
 				{isGeneratedDraft && passwordDraft ? (
 					<p
 						className="m-0 text-xs text-[var(--warn-fg,var(--amber-fg,#b45309))] bg-[var(--warn-bg,var(--paper-soft))] border border-[var(--line)] rounded-lg px-2.5 py-1.5"
@@ -265,6 +335,20 @@ export const StaffSecurityPasswordSection: React.FC<Props> = ({ staffMember, onS
 					>
 						Сгенерировать пароль
 					</DenteButton>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						multiline={true}
+						loading={issuingLink}
+						disabled={isSaving || issuingLink}
+						onClick={() => void handleIssueRecoveryLink()}
+						className="min-h-[44px] sm:min-h-[36px] max-sm:w-full"
+						leftIcon={<Link2 size={14} />}
+						data-testid="btn-staff-security-issue-recovery-link"
+					>
+						Ссылка на 15 мин
+					</DenteButton>
 					{passwordDraft ? (
 						<DenteButton
 							type="button"
@@ -280,6 +364,32 @@ export const StaffSecurityPasswordSection: React.FC<Props> = ({ staffMember, onS
 						</DenteButton>
 					) : null}
 				</div>
+				{recoveryLink ? (
+					<div
+						className="mt-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)]/70 p-3 space-y-2"
+						data-testid="staff-security-recovery-link-box"
+					>
+						<div className="text-xs text-[var(--ink)] font-medium">
+							Одноразовая ссылка для {recoveryLink.targetStaffName}
+						</div>
+						<div className="text-[11px] text-[var(--muted)]">
+							Действует до {formatSessionTimestampInClinicTz(recoveryLink.expiresAt, clinicTimezone)}. После использования перестанет работать.
+						</div>
+						<div className="flex flex-wrap items-center gap-2">
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={() => void handleCopyRecoveryLink()}
+								leftIcon={linkCopied ? <Check size={14} /> : <Copy size={14} />}
+								className="min-h-[44px] sm:min-h-[32px]"
+								data-testid="btn-staff-security-copy-recovery-link"
+							>
+								{linkCopied ? "Ссылка скопирована" : "Скопировать ссылку"}
+							</DenteButton>
+						</div>
+					</div>
+				) : null}
 			</form>
 		</div>
 	);

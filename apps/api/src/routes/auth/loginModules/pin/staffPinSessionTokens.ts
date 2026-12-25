@@ -28,11 +28,13 @@ export interface StaffAuthResponseUser {
 	role: string;
 	phone?: string | null;
 	email?: string | null;
+	mustChangePassword?: boolean;
 }
 
 export interface StaffAuthSuccessResult {
 	ok: true;
 	staffToken: string;
+	mustChangePassword?: boolean;
 	user: StaffAuthResponseUser;
 }
 
@@ -71,7 +73,6 @@ export async function issueStaffSessionToken(params: {
 		const res = await deps.issueStaffSession({
 			organizationId: orgId,
 			user,
-			ttlSeconds: 60 * 60 * 8,
 			request,
 			tx,
 		});
@@ -100,15 +101,18 @@ export async function issueStaffSessionToken(params: {
 		return res;
 	});
 
+	const mustChangePassword = Boolean(user.mustChangePassword);
 	return {
 		ok: true,
 		staffToken: issued.staffToken,
+		mustChangePassword,
 		user: {
 			id: user.id,
 			fullName: user.fullName,
 			role: user.role,
 			phone: user.phone,
 			email: user.email,
+			mustChangePassword,
 		},
 	};
 }

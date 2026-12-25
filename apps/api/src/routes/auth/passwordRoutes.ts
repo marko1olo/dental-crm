@@ -555,7 +555,7 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 			await withTenantWriteCtx(user.organizationId, async (tx) => {
 				await tx
 					.update(users)
-					.set({ passwordHash: newPasswordHash })
+					.set({ passwordHash: newPasswordHash, mustChangePassword: false })
 					.where(
 						and(
 							eq(users.id, user.id),

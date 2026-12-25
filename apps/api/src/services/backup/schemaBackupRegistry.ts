@@ -18,6 +18,7 @@ export const EXPLICIT_NON_TENANT_TABLES: ReadonlySet<string> = new Set([
 	"sync_idempotency_records",
 	"portal_otp_codes",
 	"portal_revoked_tokens",
+	"auth_recovery_tokens",
 	"dente_telegram_link_codes",
 	"public_route_index",
 	// Глобальные неизменяемые клинические и документооборотные каталоги
@@ -65,6 +66,7 @@ const SUPPORT_SANITIZE_NULL_COLUMNS: ReadonlyMap<string, ReadonlySet<string>> = 
 		new Set([
 			"password_hash",
 			"login_id",
+			"owner_recovery_key_hash",
 			"sberbank_webhook_secret",
 			"sbp_webhook_secret",
 			"sber_pos_webhook_secret",

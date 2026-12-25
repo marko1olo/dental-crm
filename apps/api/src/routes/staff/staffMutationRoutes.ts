@@ -18,6 +18,7 @@ import {
 	type TenantMutationContext,
 } from "../../core/routeFactories.js";
 import { recordAuditEventInDb } from "../../db/auditQuery.js";
+import { countStaffFutureAppointmentsInTx } from "../../db/settings/staffOffboardingSummary.js";
 import { onTenantTxCommit } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
 import { invalidateStaffSessionCache } from "../../security/identity.js";
@@ -583,6 +584,13 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 		}
 
 		// Мгновенная инвалидация кэша и отзыв активных сессий при смене роли, полномочий или деактивации
+		let offboardingSummary:
+			| {
+					futureAppointmentsCount: number;
+					telegramUnlinkedCount: number;
+					sessionsRevokedCount: number;
+			  }
+			| undefined;
 		if (isRoleChanged || isActiveChanged || isAuthorityChanged) {
 			const { revokeAllStaffSessionsForUser } = await import(
 				"../../security/staffSessionService.js"
@@ -593,7 +601,7 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 					: isRoleChanged
 						? "role_changed"
 						: "authority_changed";
-			await revokeAllStaffSessionsForUser({
+			const revokedRes = await revokeAllStaffSessionsForUser({
 				organizationId,
 				userId: params.staffId,
 				reason: revokeReason,
@@ -601,7 +609,21 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 				tx,
 			});
 			if (isDeactivating) {
-				await revokeStaffTelegramChatLinksInTx(tx, organizationId, params.staffId);
+				const telegramUnlinkedCount = await revokeStaffTelegramChatLinksInTx(
+					tx,
+					organizationId,
+					params.staffId,
+				);
+				const futureAppointmentsCount = await countStaffFutureAppointmentsInTx(
+					tx,
+					organizationId,
+					params.staffId,
+				);
+				offboardingSummary = {
+					futureAppointmentsCount,
+					telegramUnlinkedCount,
+					sessionsRevokedCount: revokedRes.revokedCount,
+				};
 			}
 			onTenantTxCommit(() => {
 				invalidateStaffSessionCache(params.staffId, organizationId);
@@ -639,12 +661,20 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 			};
 		}
 
-		return assembleStaffProfile(
+		const assembled = assembleStaffProfile(
 			freshUser,
 			freshComm,
 			callerRole,
 			callerUserId,
 		);
+		if (offboardingSummary) {
+			return {
+				...assembled,
+				futureAppointmentsCount: offboardingSummary.futureAppointmentsCount,
+				offboardingSummary,
+			};
+		}
+		return assembled;
 	};
 
 	const staffProfilePermission = {

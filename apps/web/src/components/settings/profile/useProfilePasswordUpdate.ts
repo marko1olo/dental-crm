@@ -1,10 +1,10 @@
 import type React from "react";
 import { useState } from "react";
+import { HttpResponseError } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
-import { settingsRequestRawResult } from "../../../services/settingsApi";
+import { updateMyPasswordApi } from "../../../services/authApi";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
-import { parseStaffMutationPayload } from "../settingsInviteRoles";
 
 export function useProfilePasswordUpdate() {
 	const [oldPassword, setOldPassword] = useState("");
@@ -32,23 +32,19 @@ export function useProfilePasswordUpdate() {
 
 		setPasswordLoading(true);
 		try {
-			const r = await settingsRequestRawResult("POST", "/api/auth/user/update-password", {
-				oldPassword,
-				newPassword,
-			});
-			const outcome = parseStaffMutationPayload(r.status, r.text);
-			if (!outcome.ok) {
-				logger.error("[мой профиль] пароль не изменён, ответ", outcome.status);
-				showToast(outcome.message ?? actionFailureToast("Пароль не изменён", outcome.status), "error");
-				return;
-			}
+			await updateMyPasswordApi({ oldPassword, newPassword });
 			showToast("Пароль изменён. На других устройствах входите уже новым.", "success");
 			setOldPassword("");
 			setNewPassword("");
 			setConfirmPassword("");
-		} catch (err) {
-			logger.error("[мой профиль] смена пароля не дошла до сервера", err);
-			showToast(actionFailureToast("Пароль не изменён", null), "error");
+		} catch (err: unknown) {
+			if (err instanceof HttpResponseError) {
+				logger.error("[мой профиль] пароль не изменён, ответ", err.status);
+				showToast(err.message || actionFailureToast("Пароль не изменён", err.status), "error");
+			} else {
+				logger.error("[мой профиль] смена пароля не дошла до сервера", err);
+				showToast(actionFailureToast("Пароль не изменён", null), "error");
+			}
 		} finally {
 			setPasswordLoading(false);
 		}

@@ -433,6 +433,67 @@ function ensureStableMutationIdempotencyKey(
 
 let capturedNativeFetch: typeof fetch | null = null;
 
+export interface ReauthOverlayRequestContext {
+	readonly prevStaffToken: string | null;
+	readonly rawUrl: string;
+	readonly method: string;
+}
+
+export type ReauthOverlayResult =
+	| { readonly outcome: "reauthed_same_user"; readonly staffToken: string }
+	| { readonly outcome: "switched_user" }
+	| { readonly outcome: "cancelled" };
+
+export type ReauthOverlayHandler = (
+	context: ReauthOverlayRequestContext,
+) => Promise<ReauthOverlayResult>;
+
+const BACKGROUND_POLL_PATH_RE =
+	/^\/api\/(?:notifications|heartbeat|health|realtime|sync\/status|auth\/status|auth\/sessions|metrics)(?:\/|$)/;
+
+export function isBackgroundPollRequest(rawUrl: string, headers?: Headers): boolean {
+	if (headers?.get("x-dente-background-poll") === "1") {
+		return true;
+	}
+	try {
+		const parsed = new URL(rawUrl, "http://localhost");
+		return BACKGROUND_POLL_PATH_RE.test(parsed.pathname);
+	} catch (err: unknown) {
+		clientLogger.debug(
+			"Skipped background poll URL check for malformed URL",
+			{
+				rawUrl,
+				error: err instanceof Error ? err.message : String(err),
+			},
+			{ module: "apiAuthFetch" },
+		);
+		return false;
+	}
+}
+
+let registeredReauthHandler: ReauthOverlayHandler | null = null;
+let inFlightReauthPromise: Promise<ReauthOverlayResult> | null = null;
+
+/**
+ * Регистрирует корневой обработчик бесшовной переавторизации (`ReauthOverlay`, 08W-B).
+ * Когда он активен, 401 на защищённом запросе не сбрасывает экран и черновик,
+ * а открывает компактную модалку повторного входа и повторяет запрос после обновления токена.
+ */
+export function registerReauthOverlayHandler(handler: ReauthOverlayHandler): () => void {
+	registeredReauthHandler = handler;
+	return () => {
+		if (registeredReauthHandler === handler) {
+			registeredReauthHandler = null;
+			inFlightReauthPromise = null;
+		}
+	};
+}
+
+export function unregisterReauthOverlayHandler(): void {
+	registeredReauthHandler = null;
+	inFlightReauthPromise = null;
+}
+
 /**
  * S10: 401 при подставленном токене = протухшая/отозванная сессия.
  * Однократно вычищаем протухшие креды (localStorage + in-memory кэш) и
@@ -565,7 +626,61 @@ async function executeApiAuthFetch(
 				? { idempotencyKey: mutationIdempotencyKey }
 				: {}),
 		});
-		// S10: 401 при живой сессии — чистим протухшие креды однократно (без петли).
+		// 08W-B: если смонтирован ReauthOverlay, не сносим экран и черновик — поднимаем модалку
+		// переавторизации (одну на все параллельные 401), обновляем staffToken и 1 раз повторяем запрос для того же сотрудника.
+		// Фоновые polling-запросы не должны зацикливать модалку.
+		if (
+			response.status === 401 &&
+			!useDemoFallback &&
+			staffToken &&
+			registeredReauthHandler &&
+			!isBackgroundPollRequest(rawUrl, headers)
+		) {
+			if (!inFlightReauthPromise) {
+				safeLocalStorageRemoveItem(STAFF_TOKEN_STORAGE_KEY);
+				cachedStaffToken = null;
+				emitClinicEvent("auth:session-expired", {
+					rawUrl,
+					method,
+					reason: "session_expired_401",
+				});
+				const activeHandler = registeredReauthHandler;
+				inFlightReauthPromise = activeHandler({
+					prevStaffToken: staffToken,
+					rawUrl,
+					method,
+				}).finally(() => {
+					inFlightReauthPromise = null;
+				});
+			}
+			const reauthOutcome = await inFlightReauthPromise;
+			if (reauthOutcome.outcome === "reauthed_same_user" && reauthOutcome.staffToken.trim()) {
+				const retryHeaders = new Headers(headers);
+				retryHeaders.set(STAFF_TOKEN_HEADER, reauthOutcome.staffToken);
+				retryHeaders.set("Authorization", `Bearer ${reauthOutcome.staffToken}`);
+				const retryRewritten = rewriteRelativeApiInput(input, rawUrl, retryHeaders);
+				return resilientFetch(
+					retryRewritten.nextInput,
+					{
+						...(init ?? {}),
+						headers: retryHeaders,
+						signal,
+					},
+					{
+						fetchFn: originalFetch,
+						...(mutationIdempotencyKey !== undefined
+							? { idempotencyKey: mutationIdempotencyKey }
+							: {}),
+					},
+				);
+			}
+			if (reauthOutcome.outcome === "cancelled") {
+				purgeStaleAuthCredentialsOn401(staffToken, clinicToken);
+			}
+			// При outcome === "switched_user" НЕ повторяем чужую мутацию под новым сотрудником!
+			return response;
+		}
+		// S10: 401 при живой сессии (без ReauthOverlay) — чистим протухшие креды однократно (без петли).
 		if (response.status === 401 && !useDemoFallback) {
 			purgeStaleAuthCredentialsOn401(staffToken, clinicToken);
 		}

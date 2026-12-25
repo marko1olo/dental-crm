@@ -8,7 +8,10 @@ import React, { useEffect } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { ClinicalErrorBoundary } from "./components/common/ClinicalErrorBoundary";
 import { DoctorPrivacyShield } from "./components/auth/DoctorPrivacyShield";
+import { MustChangePasswordModal } from "./components/auth/MustChangePasswordModal";
+import { ReauthOverlay } from "./components/auth/ReauthOverlay";
 import type { StaffUser } from "./components/auth/staffPinPad/staffPinPadTypes";
+import { cacheActiveStaffUser } from "./lib/offlineStorage";
 import { safeLocalStorageRemoveItem } from "./lib/safeLocalStorage";
 import { useClinicBootstrapQuery } from "./lib/query/index";
 import { useAppLogic } from "./useAppLogic";
@@ -127,6 +130,36 @@ export function App() {
 					}}
 					onClinicLogout={sessionAuth.handleClinicLogout}
 					onFullLock={sessionAuth.handleFullStaffLock}
+				/>
+				<ReauthOverlay
+					activeUser={sessionAuth.activeStaffUser}
+					onSameUserReauthed={(nextUser, staffToken) => {
+						if (nextUser) {
+							sessionAuth.setActiveStaffUser(nextUser);
+							cacheActiveStaffUser(nextUser);
+						}
+						void staffToken;
+					}}
+					onUserSwitched={(nextUser) => {
+						sessionAuth.setActiveStaffUser(nextUser);
+						sessionAuth.setStaffAuthed(true);
+					}}
+					onCancelled={() => {
+						sessionAuth.handleFullStaffLock();
+					}}
+				/>
+				<MustChangePasswordModal
+					isOpen={sessionAuth.activeStaffUser?.mustChangePassword === true}
+					userFullName={sessionAuth.activeStaffUser?.fullName}
+					onCompleted={() => {
+						if (!sessionAuth.activeStaffUser) return;
+						const updated: StaffUser = {
+							...sessionAuth.activeStaffUser,
+							mustChangePassword: false,
+						};
+						sessionAuth.setActiveStaffUser(updated);
+						cacheActiveStaffUser(updated);
+					}}
 				/>
 			</AppSessionProviders>
 		</ClinicLocaleProvider>

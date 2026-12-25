@@ -6,7 +6,7 @@
  */
 
 import crypto from "node:crypto";
-import { and, desc, eq, isNull, ne, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import {
 	onTenantTxCommit,
@@ -19,6 +19,7 @@ import { auditEvents, staffSessions, users } from "../db/schema.js";
 import { revokePushSubscriptionsForStaffUser } from "../services/whitelabel/webPushService.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 import { wsBroker } from "../services/websocketBroker.js";
+import { readClinicSecurityPolicyInTx } from "./clinicSecurityPolicy.js";
 import { invalidateStaffSessionCache } from "./identity.js";
 import { signTokenWithKeyRing } from "./keyRing.js";
 
@@ -87,33 +88,47 @@ export interface IssuedStaffSession {
 export async function issueStaffSession(
 	input: IssueStaffSessionInput,
 ): Promise<IssuedStaffSession> {
-	const ttlSeconds = input.ttlSeconds ?? DEFAULT_STAFF_SESSION_TTL_SECONDS;
 	const sessionId = input.sessionId ?? crypto.randomUUID();
-	const expiresAt = new Date(Date.now() + ttlSeconds * 1000);
-
-	const payload: Record<string, unknown> = {
-		userId: input.user.id,
-		fullName: input.user.fullName,
-		role: input.user.role,
-		organizationId: input.organizationId,
-		sessionId,
-	};
-	if (typeof input.user.canSignMedicalRecords === "boolean") {
-		payload.canSignMedicalRecords = input.user.canSignMedicalRecords;
-	}
-	if (typeof input.user.isMedicalWorker === "boolean") {
-		payload.isMedicalWorker = input.user.isMedicalWorker;
-	}
-	if (Array.isArray(input.user.specialties)) {
-		payload.specialties = input.user.specialties;
-	}
-
-	const { token, keyId } = signTokenWithKeyRing(payload, ttlSeconds);
-	const tokenHash = hashSessionToken(token);
 	const meta = readRequestMeta(input.request);
 
-	const persist = async (tx: TenantDb): Promise<void> => {
-		if (input.updateUserCurrentSession !== false && UUID_PATTERN.test(input.user.id)) {
+	const run = async (tx: TenantDb): Promise<IssuedStaffSession> => {
+		const now = new Date();
+		const policySnapshot = UUID_PATTERN.test(input.organizationId)
+			? await readClinicSecurityPolicyInTx(tx, input.organizationId)
+			: null;
+		const effectiveTtlSeconds =
+			input.ttlSeconds ??
+			(policySnapshot
+				? policySnapshot.policy.sessionTtlHours * 3600
+				: DEFAULT_STAFF_SESSION_TTL_SECONDS);
+		const maxConcurrentDevices =
+			policySnapshot?.policy.maxConcurrentDevices ?? 5;
+		const expiresAt = new Date(now.getTime() + effectiveTtlSeconds * 1000);
+
+		const payload: Record<string, unknown> = {
+			userId: input.user.id,
+			fullName: input.user.fullName,
+			role: input.user.role,
+			organizationId: input.organizationId,
+			sessionId,
+		};
+		if (typeof input.user.canSignMedicalRecords === "boolean") {
+			payload.canSignMedicalRecords = input.user.canSignMedicalRecords;
+		}
+		if (typeof input.user.isMedicalWorker === "boolean") {
+			payload.isMedicalWorker = input.user.isMedicalWorker;
+		}
+		if (Array.isArray(input.user.specialties)) {
+			payload.specialties = input.user.specialties;
+		}
+
+		const { token, keyId } = signTokenWithKeyRing(payload, effectiveTtlSeconds);
+		const tokenHash = hashSessionToken(token);
+
+		if (
+			input.updateUserCurrentSession !== false &&
+			UUID_PATTERN.test(input.user.id)
+		) {
 			await tx
 				.update(users)
 				.set({ currentSessionId: sessionId })
@@ -125,6 +140,51 @@ export async function issueStaffSession(
 				);
 		}
 		if (UUID_PATTERN.test(input.user.id)) {
+			// Enforce maxConcurrentDevices atomically in the same TX with LRU eviction (lastSeenAt ASC)
+			const activeRows = await tx
+				.select({
+					id: staffSessions.id,
+					sessionKey: staffSessions.sessionKey,
+				})
+				.from(staffSessions)
+				.where(
+					and(
+						eq(staffSessions.organizationId, input.organizationId),
+						eq(staffSessions.userId, input.user.id),
+						isNull(staffSessions.revokedAt),
+						gt(staffSessions.expiresAt, now),
+						ne(staffSessions.sessionKey, sessionId),
+					),
+				)
+				.orderBy(
+					asc(staffSessions.lastSeenAt),
+					asc(staffSessions.createdAt),
+					asc(staffSessions.id),
+				)
+				.for("update");
+
+			const allowedExisting = Math.max(0, maxConcurrentDevices - 1);
+			if (activeRows.length > allowedExisting) {
+				const excessCount = activeRows.length - allowedExisting;
+				const idsToEvict = activeRows
+					.slice(0, excessCount)
+					.map((row) => row.id);
+				if (idsToEvict.length > 0) {
+					await tx
+						.update(staffSessions)
+						.set({
+							revokedAt: now,
+							revokedReason: "max_concurrent_devices_evicted",
+						})
+						.where(
+							and(
+								eq(staffSessions.organizationId, input.organizationId),
+								inArray(staffSessions.id, idsToEvict),
+							),
+						);
+				}
+			}
+
 			await tx
 				.insert(staffSessions)
 				.values({
@@ -137,6 +197,7 @@ export async function issueStaffSession(
 					ipAddress: meta.ipAddress,
 					userAgent: meta.userAgent,
 					expiresAt,
+					lastSeenAt: now,
 				})
 				.onConflictDoUpdate({
 					target: [staffSessions.organizationId, staffSessions.tokenHash],
@@ -146,29 +207,30 @@ export async function issueStaffSession(
 						expiresAt,
 						revokedAt: null,
 						revokedReason: null,
-						lastSeenAt: new Date(),
+						lastSeenAt: now,
 					},
 				});
 		}
+
+		return {
+			staffToken: token,
+			sessionId,
+			keyId,
+			tokenHash,
+			expiresAt,
+		};
 	};
 
 	if (input.tx) {
-		await persist(input.tx);
+		const issued = await run(input.tx);
 		onTenantTxCommit(() => {
 			invalidateStaffSessionCache(input.user.id, input.organizationId);
 		});
-	} else {
-		await withTenantWriteCtx(input.organizationId, persist);
-		invalidateStaffSessionCache(input.user.id, input.organizationId);
+		return issued;
 	}
-
-	return {
-		staffToken: token,
-		sessionId,
-		keyId,
-		tokenHash,
-		expiresAt,
-	};
+	const issued = await withTenantWriteCtx(input.organizationId, run);
+	invalidateStaffSessionCache(input.user.id, input.organizationId);
+	return issued;
 }
 
 export interface RevokeSessionInput {
@@ -469,4 +531,113 @@ export async function listStaffSessionsForUser(
 	};
 
 	return tx ? run(tx) : withTenantReadCtx(organizationId, run);
+}
+
+/**
+ * Экстренный сброс всех активных сессий клиники (владелец: «Выйти на всех устройствах клиники»).
+ */
+export async function revokeAllClinicSessionsInOrg(input: {
+	organizationId: string;
+	actorUserId?: string | null | undefined;
+	reason: string;
+	exceptSessionId?: string | null | undefined;
+	tx?: TenantDb | undefined;
+}): Promise<{ revokedCount: number; affectedUsersCount: number }> {
+	const now = new Date();
+	const run = async (
+		tx: TenantDb,
+	): Promise<{
+		revokedCount: number;
+		affectedUserIds: string[];
+	}> => {
+		const sessionConds = [
+			eq(staffSessions.organizationId, input.organizationId),
+			isNull(staffSessions.revokedAt),
+		];
+		if (input.exceptSessionId) {
+			sessionConds.push(ne(staffSessions.sessionKey, input.exceptSessionId));
+		}
+
+		const revokedRows = await tx
+			.update(staffSessions)
+			.set({
+				revokedAt: now,
+				revokedReason: input.reason,
+			})
+			.where(and(...sessionConds))
+			.returning({ id: staffSessions.id, userId: staffSessions.userId });
+
+		const userConds = [eq(users.organizationId, input.organizationId)];
+		if (input.exceptSessionId) {
+			userConds.push(
+				or(
+					isNull(users.currentSessionId),
+					ne(users.currentSessionId, input.exceptSessionId),
+				) ?? ne(users.currentSessionId, input.exceptSessionId),
+			);
+		}
+		const updatedUsers = await tx
+			.update(users)
+			.set({
+				currentSessionId: sql`'revoked-' || gen_random_uuid()::text`,
+			})
+			.where(and(...userConds))
+			.returning({ id: users.id });
+
+		const affectedSet = new Set<string>();
+		for (const row of revokedRows) affectedSet.add(row.userId);
+		for (const row of updatedUsers) affectedSet.add(row.id);
+
+		try {
+			await withSavepoint(tx, async (sp) => {
+				await sp.insert(auditEvents).values({
+					organizationId: input.organizationId,
+					actorUserId: input.actorUserId ?? null,
+					entityType: "organization",
+					entityId: input.organizationId,
+					action: "clinic_sessions_revoked_all",
+					reason: `Экстренное завершение сессий всех сотрудников клиники (${input.reason}).`,
+				});
+			});
+		} catch (auditErr) {
+			logger.warn(
+				{
+					err: safeLogError(auditErr),
+					organizationId: input.organizationId,
+				},
+				"Failed to record clinic-wide session revocation audit",
+			);
+		}
+
+		return {
+			revokedCount: revokedRows.length,
+			affectedUserIds: Array.from(affectedSet),
+		};
+	};
+
+	const notifyAfterCommit = (affectedUserIds: string[]): void => {
+		invalidateStaffSessionCache(null, input.organizationId);
+		for (const uid of affectedUserIds) {
+			if (input.exceptSessionId && uid === input.actorUserId) continue;
+			wsBroker.disconnectUser(input.organizationId, uid, input.reason);
+		}
+	};
+
+	if (input.tx) {
+		const res = await run(input.tx);
+		onTenantTxCommit(() => {
+			notifyAfterCommit(res.affectedUserIds);
+		});
+		return {
+			revokedCount: res.revokedCount,
+			affectedUsersCount: res.affectedUserIds.length,
+		};
+	}
+
+	const res = await withTenantWriteCtx(input.organizationId, run);
+	notifyAfterCommit(res.affectedUserIds);
+	return {
+		revokedCount: res.revokedCount,
+		affectedUsersCount: res.affectedUserIds.length,
+	};
 }

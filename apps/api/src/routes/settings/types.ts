@@ -43,6 +43,7 @@ export const updateStaffCredentialsSchema = z
 		email: z.string().max(240).optional(),
 		password: z.string().max(500).optional(),
 		pinCode: z.string().max(64).optional(),
+		requirePasswordChange: z.boolean().optional(),
 	})
 	.strict();
 

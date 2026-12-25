@@ -75,6 +75,7 @@ export function AppBootScreens({ sessionAuth, appLogic }: AppBootScreensProps) {
 								...(typeof up.organizationId === "string" ? { organizationId: up.organizationId } : {}),
 								...(typeof up.email === "string" ? { email: up.email } : {}),
 								...(typeof up.phone === "string" ? { phone: up.phone } : {}),
+								...(up.mustChangePassword === true ? { mustChangePassword: true } : {}),
 							};
 							sessionAuth.setStaffAuthed(true);
 							sessionAuth.setActiveStaffUser(staffUser);

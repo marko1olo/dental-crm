@@ -27,6 +27,7 @@ import { AcceptInvite } from "./AcceptInvite";
 import { AuthArtBackground } from "./AuthArtBackground";
 import { ClinicLogin } from "./ClinicLogin";
 import { DemoTourSelector } from "./DemoTourSelector";
+import { ForgotPasswordHelpPanel } from "./ForgotPasswordHelpPanel";
 import { Register } from "./Register";
 import { UserLogin } from "./UserLogin";
 
@@ -46,7 +47,8 @@ export type AuthHubView =
 	| "clinic_login"
 	| "register"
 	| "demo_tour"
-	| "accept_invite";
+	| "accept_invite"
+	| "reset_password";
 
 export function AuthHub({ onSuccess }: AuthHubProps) {
 	const isDesktopShell = typeof window !== "undefined" && Boolean(window.denteDesktopNative);
@@ -68,6 +70,7 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 		return "user_login";
 	});
 	const [inviteToken, setInviteToken] = useState<string | null>(null);
+	const [recoveryToken, setRecoveryToken] = useState<string | null>(null);
 
 	useEffect(() => {
 		if (typeof window === "undefined") return;
@@ -83,6 +86,8 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 					const hash = window.location.hash;
 					if (
 						!hash.startsWith("#/auth/accept-invite") &&
+						!hash.startsWith("#/auth/reset-password") &&
+						!hash.startsWith("#/reset-password") &&
 						hash !== "#/auth/register" &&
 						hash !== "#/auth/demo"
 					) {
@@ -118,6 +123,22 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 						setInviteToken(token);
 						setView("accept_invite");
 					}
+				} else if (
+					hash.startsWith("#/auth/reset-password") ||
+					hash.startsWith("#/reset-password")
+				) {
+					const urlParams = new URLSearchParams(hash.split("?")[1]);
+					const token = urlParams.get("token")?.trim() ?? "";
+					// Immediately strip secret recovery token from address bar / browser history.
+					if (typeof window !== "undefined" && typeof window.history?.replaceState === "function") {
+						window.history.replaceState(
+							null,
+							"",
+							`${window.location.pathname}${window.location.search}#/auth/reset-password`,
+						);
+					}
+					setRecoveryToken(token || null);
+					setView("reset_password");
 				} else if (hash === "#/auth/topology") {
 					setView("topology_step0");
 				} else if (hash === "#/auth/register") {
@@ -158,12 +179,12 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 		<div style={{ position: "fixed", inset: 0, overflow: "hidden" }}>
 			<AuthArtBackground surfaceVariant="auth_split" />
 
-			<div className={`auth-overlay ${view === "topology_step0" ? "!items-start sm:!items-center overflow-y-auto py-3 sm:py-6" : ""}`}>
+			<div className="auth-overlay overflow-y-auto py-4 px-2 sm:px-4">
 				<div className="auth-glow auth-glow--left" />
 				<div className="auth-glow auth-glow--right" />
 
 				<div
-					className={`auth-modal auth-glass-surface ${view === "demo_tour" || view === "topology_step0" ? "auth-modal--demo-tour" : ""} ${view === "topology_step0" ? "max-h-[calc(100dvh-24px)] overflow-hidden my-auto flex flex-col max-sm:!p-4" : ""}`}
+					className={`auth-modal auth-glass-surface !my-auto ${view === "demo_tour" || view === "topology_step0" ? "auth-modal--demo-tour" : ""} ${view === "topology_step0" ? "max-h-[calc(100dvh-24px)] overflow-hidden flex flex-col max-sm:!p-4" : "max-h-[calc(100dvh-32px)] overflow-y-auto"}`}
 				>
 					{/* Unified Segmented Navigation Tab Bar */}
 					{view !== "topology_step0" ? (
@@ -279,6 +300,24 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 							onLoginSuccess={(cp) => onSuccess(cp, null)}
 							onSwitchToUserLogin={() => setView("user_login")}
 							onSwitchToDemoTour={() => setView("demo_tour")}
+						/>
+					)}
+
+					{view === "reset_password" && (
+						<ForgotPasswordHelpPanel
+							mode="user"
+							initialTab={recoveryToken ? "confirm" : "request"}
+							initialToken={recoveryToken ?? ""}
+							onBack={() => {
+								setRecoveryToken(null);
+								navigateClinicHash("");
+								setView("user_login");
+							}}
+							onResetCompleted={() => {
+								setRecoveryToken(null);
+								navigateClinicHash("");
+								setView("user_login");
+							}}
 						/>
 					)}
 

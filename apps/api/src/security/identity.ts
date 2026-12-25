@@ -531,10 +531,18 @@ export async function isStaffSessionActive(
 			!state.found ||
 			!state.isActive ||
 			state.sessionRecordStatus === "revoked" ||
-			state.sessionRecordStatus === "expired" ||
-			!state.currentSessionId ||
-			state.currentSessionId !== sessionId
+			state.sessionRecordStatus === "expired"
 		) {
+			return false;
+		}
+		// 08W-B Multi-Device SSOT: if a live (non-revoked, non-expired) row exists in
+		// `staff_sessions`, allow concurrent devices (PC + phone/tablet) without requiring
+		// single-slot `users.currentSessionId === sessionId`.
+		if (state.sessionRecordStatus === "active") {
+			return true;
+		}
+		// Legacy / fixture fallback when no `staff_sessions` row exists for this token:
+		if (!state.currentSessionId || state.currentSessionId !== sessionId) {
 			return false;
 		}
 		return true;

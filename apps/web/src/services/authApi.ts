@@ -74,11 +74,13 @@ export interface StaffLoginResult {
 	readonly clinicToken: string;
 	readonly staffToken: string;
 	readonly organizationId?: string | undefined;
+	readonly mustChangePassword?: boolean | undefined;
 	readonly user: {
 		readonly id?: string | undefined;
 		readonly fullName?: string | undefined;
 		readonly role?: string | undefined;
 		readonly organizationId?: string | undefined;
+		readonly mustChangePassword?: boolean | undefined;
 		readonly [key: string]: unknown;
 	};
 }
@@ -218,13 +220,19 @@ export async function staffLoginApi(
 	if (!staffToken) {
 		throw new HttpResponseError("Сервер не выдал персональный токен сотрудника", res.status);
 	}
+	const mustChangePassword =
+		data.mustChangePassword === true || user.mustChangePassword === true;
 	return {
 		ok: true,
 		data: {
 			clinicToken,
 			staffToken,
 			...(typeof data.organizationId === "string" ? { organizationId: data.organizationId } : {}),
-			user,
+			...(mustChangePassword ? { mustChangePassword: true } : {}),
+			user: {
+				...user,
+				...(mustChangePassword ? { mustChangePassword: true } : {}),
+			},
 		},
 	};
 }
@@ -388,6 +396,7 @@ const authStatusUserSchema = z.object({
 	id: z.string(),
 	fullName: z.string(),
 	role: z.string(),
+	mustChangePassword: z.boolean().optional(),
 });
 
 const authStatusResponseSchema = z.object({
@@ -685,5 +694,250 @@ export async function setupInitClinicApi(
 		res,
 		setupInitResponseSchema,
 		"Некорректный ответ первичной настройки клиники",
+	);
+}
+
+// ─── Wave 08W-B: Security Policy, Recovery Links, BIP-39 & Local Reset ────────
+
+const clinicSecurityPolicySchema = z.object({
+	autoLockMinutes: z.union([z.literal(0), z.literal(5), z.literal(15), z.literal(30)]),
+	sessionTtlHours: z.union([z.literal(12), z.literal(168), z.literal(720)]),
+	maxConcurrentDevices: z.number().int().min(1).max(5),
+});
+
+const clinicSecurityPolicyResponseSchema = z.object({
+	ok: z.boolean(),
+	policy: clinicSecurityPolicySchema,
+	clinicMode: z.string(),
+	hasOwnerRecoveryKey: z.boolean(),
+	ownerRecoveryKeyGeneratedAt: z.string().nullable(),
+	isOwner: z.boolean(),
+});
+
+export type ClinicSecurityPolicyDto = z.infer<typeof clinicSecurityPolicySchema>;
+export type ClinicSecurityPolicyResponseDto = z.infer<typeof clinicSecurityPolicyResponseSchema>;
+
+export async function fetchClinicSecurityPolicyApi(): Promise<ClinicSecurityPolicyResponseDto> {
+	const res = await fetch(resolveApiUrl("/api/settings/security-policy"), {
+		method: "GET",
+		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+	});
+	return parseJsonEnvelope(
+		res,
+		clinicSecurityPolicyResponseSchema,
+		"Не удалось загрузить настройки безопасности клиники",
+	);
+}
+
+export async function updateClinicSecurityPolicyApi(
+	patch: Partial<ClinicSecurityPolicyDto>,
+): Promise<ClinicSecurityPolicyResponseDto> {
+	const res = await fetch(resolveApiUrl("/api/settings/security-policy"), {
+		method: "PATCH",
+		headers: denteClinicalMutationHeaders(buildJsonMutationHeaders()),
+		body: JSON.stringify(patch),
+	});
+	return parseJsonEnvelope(
+		res,
+		clinicSecurityPolicyResponseSchema,
+		"Не удалось сохранить настройки безопасности клиники",
+	);
+}
+
+const revokeAllClinicSessionsResponseSchema = z.object({
+	ok: z.boolean(),
+	revokedCount: z.number(),
+	affectedUsersCount: z.number(),
+	message: z.string(),
+});
+
+export type RevokeAllClinicSessionsResult = z.infer<
+	typeof revokeAllClinicSessionsResponseSchema
+>;
+
+export async function revokeAllClinicSessionsApi(params?: {
+	readonly keepCurrent?: boolean | undefined;
+}): Promise<RevokeAllClinicSessionsResult> {
+	const res = await fetch(
+		resolveApiUrl("/api/settings/security-policy/revoke-all-sessions"),
+		{
+			method: "POST",
+			headers: denteClinicalMutationHeaders(buildJsonMutationHeaders()),
+			body: JSON.stringify(
+				params?.keepCurrent !== undefined
+					? { keepCurrent: params.keepCurrent }
+					: {},
+			),
+		},
+	);
+	return parseJsonEnvelope(
+		res,
+		revokeAllClinicSessionsResponseSchema,
+		"Не удалось завершить сессии сотрудников клиники",
+	);
+}
+
+const ownerRecoveryKeyGenerateResponseSchema = z.object({
+	ok: z.boolean(),
+	words: z.array(z.string()).length(12),
+	mnemonic: z.string().min(1),
+	generatedAt: z.string(),
+	clinicName: z.string(),
+});
+
+export type OwnerRecoveryKeyGenerateResult = z.infer<
+	typeof ownerRecoveryKeyGenerateResponseSchema
+>;
+
+export async function generateOwnerRecoveryKeyApi(): Promise<OwnerRecoveryKeyGenerateResult> {
+	const res = await fetch(resolveApiUrl("/api/auth/owner/recovery-key/generate"), {
+		method: "POST",
+		headers: denteClinicalMutationHeaders(buildJsonMutationHeaders()),
+		body: JSON.stringify({}),
+	});
+	return parseJsonEnvelope(
+		res,
+		ownerRecoveryKeyGenerateResponseSchema,
+		"Не удалось выпустить лист восстановления владельца",
+	);
+}
+
+const staffRecoveryLinkResponseSchema = z.object({
+	ok: z.boolean(),
+	recoveryToken: z.string().min(1),
+	recoveryPath: z.string().min(1),
+	expiresAt: z.string(),
+	expiresInMinutes: z.number(),
+	targetStaffName: z.string(),
+});
+
+export type StaffRecoveryLinkResult = z.infer<typeof staffRecoveryLinkResponseSchema>;
+
+export async function issueStaffRecoveryLinkApi(
+	staffId: string,
+): Promise<StaffRecoveryLinkResult> {
+	const res = await fetch(
+		resolveApiUrl(`/api/auth/staff/${encodeURIComponent(staffId)}/recovery-link`),
+		{
+			method: "POST",
+			headers: denteClinicalMutationHeaders(buildJsonMutationHeaders()),
+			body: JSON.stringify({}),
+		},
+	);
+	return parseJsonEnvelope(
+		res,
+		staffRecoveryLinkResponseSchema,
+		"Не удалось выдать одноразовую ссылку сброса пароля",
+	);
+}
+
+export async function requestPasswordRecoveryApi(params: {
+	readonly identifier: string;
+	readonly channel?: "auto" | "email" | "telegram" | "admin_request" | undefined;
+}): Promise<AuthActionMessageResult> {
+	const res = await fetch(resolveApiUrl("/api/auth/recovery/request"), {
+		method: "POST",
+		headers: buildJsonMutationHeaders(),
+		body: JSON.stringify({
+			identifier: params.identifier.trim(),
+			...(params.channel ? { channel: params.channel } : {}),
+		}),
+	});
+	return parseJsonEnvelope(
+		res,
+		authActionMessageResponseSchema,
+		"Не удалось отправить запрос на восстановление пароля",
+	);
+}
+
+export async function confirmPasswordRecoveryApi(params: {
+	readonly token: string;
+	readonly newPassword: string;
+}): Promise<AuthActionMessageResult> {
+	const res = await fetch(resolveApiUrl("/api/auth/recovery/confirm"), {
+		method: "POST",
+		headers: buildJsonMutationHeaders(),
+		body: JSON.stringify({
+			token: params.token.trim(),
+			newPassword: params.newPassword,
+		}),
+	});
+	return parseJsonEnvelope(
+		res,
+		authActionMessageResponseSchema,
+		"Не удалось установить новый пароль по коду восстановления",
+	);
+}
+
+const ownerRecoveryKeyResetResponseSchema = z.object({
+	ok: z.boolean(),
+	requiresKeyReissue: z.boolean().optional(),
+	message: z.string(),
+});
+
+export type OwnerRecoveryKeyResetResult = z.infer<
+	typeof ownerRecoveryKeyResetResponseSchema
+>;
+
+export async function resetOwnerPasswordByRecoveryKeyApi(params: {
+	readonly identifier: string;
+	readonly recoveryPhrase: string;
+	readonly newPassword: string;
+}): Promise<OwnerRecoveryKeyResetResult> {
+	const res = await fetch(resolveApiUrl("/api/auth/owner/recovery-key/reset"), {
+		method: "POST",
+		headers: buildJsonMutationHeaders(),
+		body: JSON.stringify({
+			identifier: params.identifier.trim(),
+			recoveryPhrase: params.recoveryPhrase.trim(),
+			newPassword: params.newPassword,
+		}),
+	});
+	return parseJsonEnvelope(
+		res,
+		ownerRecoveryKeyResetResponseSchema,
+		"Не удалось восстановить пароль владельца по 12 словам",
+	);
+}
+
+export async function updateMyPasswordApi(params: {
+	readonly oldPassword: string;
+	readonly newPassword: string;
+}): Promise<AuthActionMessageResult> {
+	const res = await fetch(resolveApiUrl("/api/auth/user/update-password"), {
+		method: "POST",
+		headers: denteClinicalMutationHeaders(buildJsonMutationHeaders()),
+		body: JSON.stringify({
+			oldPassword: params.oldPassword,
+			newPassword: params.newPassword,
+		}),
+	});
+	return parseJsonEnvelope(
+		res,
+		authActionMessageResponseSchema,
+		"Не удалось обновить пароль",
+	);
+}
+
+export async function localPhysicalOwnerResetApi(params: {
+	readonly identifier: string;
+	readonly newPassword: string;
+	readonly hwAgentChallenge: string;
+	readonly hwAgentSignature: string;
+}): Promise<AuthActionMessageResult> {
+	const res = await fetch(resolveApiUrl("/api/auth/owner/local-physical-reset"), {
+		method: "POST",
+		headers: buildJsonMutationHeaders(),
+		body: JSON.stringify({
+			identifier: params.identifier.trim(),
+			newPassword: params.newPassword,
+			hwAgentChallenge: params.hwAgentChallenge.trim(),
+			hwAgentSignature: params.hwAgentSignature.trim(),
+		}),
+	});
+	return parseJsonEnvelope(
+		res,
+		authActionMessageResponseSchema,
+		"Не удалось выполнить локальный сброс пароля владельца",
 	);
 }

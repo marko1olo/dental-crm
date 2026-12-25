@@ -23,6 +23,12 @@ import { DEFAULT_CLINIC_MODE } from "./_common.js";
 import { patients } from "./patients.js";
 import { appointments, chairs } from "./schedule.js";
 
+export interface ClinicSecurityPolicyStorage {
+	autoLockMinutes: number;
+	sessionTtlHours: number;
+	maxConcurrentDevices: number;
+}
+
 export const organizations = pgTable("organizations", {
 	id: uuid("id").primaryKey().default(sql`uuidv7()`),
 	name: text("name").notNull(),
@@ -93,6 +99,16 @@ export const organizations = pgTable("organizations", {
 		.$type<RegulatoryProfile>()
 		.notNull()
 		.default("rf_323fz"),
+	ownerRecoveryKeyHash: text("owner_recovery_key_hash"),
+	ownerRecoveryKeyGeneratedAt: timestamp("owner_recovery_key_generated_at", {
+		withTimezone: true,
+	}),
+	securityPolicy: jsonb("security_policy")
+		.$type<ClinicSecurityPolicyStorage>()
+		.notNull()
+		.default(
+			sql`'{"autoLockMinutes":15,"sessionTtlHours":12,"maxConcurrentDevices":5}'::jsonb`,
+		),
 	createdAt: timestamp("created_at", { withTimezone: true })
 		.notNull()
 		.defaultNow(),
@@ -145,6 +161,7 @@ export const users = pgTable(
 		snils: text("snils"),
 		passwordHash: text("password_hash"),
 		pinCodeHash: text("pin_code_hash"),
+		mustChangePassword: boolean("must_change_password").notNull().default(false),
 		isActive: boolean("is_active").notNull().default(true),
 		/**
 		 * ПОЛНОМОЧИЯ, КОТОРЫЕ БАЗА ХРАНИТ ПОФАМИЛЬНО.
@@ -252,6 +269,42 @@ export const staffSessions = pgTable(
 		orgSessionKeyIdx: index("idx_staff_sessions_org_session_key").on(
 			t.organizationId,
 			t.sessionKey,
+		),
+	}),
+);
+
+export const authRecoveryTokens = pgTable(
+	"auth_recovery_tokens",
+	{
+		id: uuid("id").primaryKey().default(sql`uuidv7()`),
+		organizationId: uuid("organization_id")
+			.notNull()
+			.references(() => organizations.id, { onDelete: "restrict" }),
+		userId: uuid("user_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "restrict" }),
+		tokenHash: text("token_hash").notNull(),
+		channel: text("channel").notNull(),
+		createdByUserId: uuid("created_by_user_id").references(() => users.id, {
+			onDelete: "restrict",
+		}),
+		expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+		usedAt: timestamp("used_at", { withTimezone: true }),
+		revokedAt: timestamp("revoked_at", { withTimezone: true }),
+		requestIp: text("request_ip"),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+	},
+	(t) => ({
+		orgTokenHashIdx: index("idx_auth_recovery_tokens_org_token_hash").on(
+			t.organizationId,
+			t.tokenHash,
+		),
+		orgUserCreatedIdx: index("idx_auth_recovery_tokens_org_user_created").on(
+			t.organizationId,
+			t.userId,
+			t.createdAt,
 		),
 	}),
 );

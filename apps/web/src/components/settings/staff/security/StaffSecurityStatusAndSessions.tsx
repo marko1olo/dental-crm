@@ -1,8 +1,9 @@
 import type { StaffProfileExtended } from "@dental/shared";
-import { AlertCircle, LogOut, MonitorSmartphone, RefreshCw, UserCheck, UserX } from "lucide-react";
+import { AlertCircle, CalendarClock, LogOut, MonitorSmartphone, RefreshCw, UserCheck, UserX } from "lucide-react";
 import React, { useCallback, useEffect, useState } from "react";
-import { HttpResponseError } from "../../../../lib/apiResponseHandler";
+import { HttpResponseError, unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
 import { hasAuthenticatedSession } from "../../../../lib/denteRequestHeaders";
+import { navigateClinicHash } from "../../../../router/hashRouteBus";
 import {
 	fetchStaffSessionsTelemetryApi,
 	revokeSingleAuthSessionApi,
@@ -12,20 +13,55 @@ import { clientLogger } from "../../../../services/logging/clientLogger";
 import {
 	readSettingsErrorMessage,
 	settingsMutateVoid,
+	settingsRequestRawResult,
 } from "../../../../services/settingsApi";
 import { showToast } from "../../../GlobalToast";
 import { DenteBadge, DenteButton } from "../../../ui";
+import { parseStaffMutationPayload } from "../../settingsInviteRoles";
 import {
 	formatReadableDeviceLabel,
 	formatSessionLocationIp,
 	formatSessionTimestampInClinicTz,
 } from "../../profile/ProfileSessionsSection";
 
+export function extractFutureAppointmentsCount(rawText: string): number {
+	if (!rawText.trim()) return 0;
+	try {
+		const parsed: unknown = JSON.parse(rawText);
+		const unwrapped = unwrapApiEnvelope(parsed);
+		const candidate =
+			typeof unwrapped === "object" && unwrapped !== null
+				? unwrapped
+				: typeof parsed === "object" && parsed !== null
+					? parsed
+					: null;
+		if (!candidate) return 0;
+		const topCount = Reflect.get(candidate, "futureAppointmentsCount");
+		if (typeof topCount === "number" && Number.isFinite(topCount) && topCount > 0) {
+			return Math.trunc(topCount);
+		}
+		const summary = Reflect.get(candidate, "offboardingSummary");
+		if (typeof summary === "object" && summary !== null) {
+			const nestedCount = Reflect.get(summary, "futureAppointmentsCount");
+			if (typeof nestedCount === "number" && Number.isFinite(nestedCount) && nestedCount > 0) {
+				return Math.trunc(nestedCount);
+			}
+		}
+		return 0;
+	} catch (err: unknown) {
+		clientLogger.debug("[StaffSecurityStatusAndSessions] Could not parse offboarding summary", {
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return 0;
+	}
+}
+
 interface Props {
 	staffMember: StaffProfileExtended;
 	onSaved?: (() => void) | undefined;
 	clinicTimezone?: string | null | undefined;
 	initialSessions?: readonly StaffTelemetrySessionDto[] | undefined;
+	initialFutureAppointmentsCount?: number | undefined;
 	skipInitialFetch?: boolean | undefined;
 }
 
@@ -34,11 +70,15 @@ export const StaffSecurityStatusAndSessions: React.FC<Props> = ({
 	onSaved,
 	clinicTimezone,
 	initialSessions,
+	initialFutureAppointmentsCount = 0,
 	skipInitialFetch = false,
 }) => {
 	const [isActive, setIsActive] = useState<boolean>(staffMember.active !== false);
 	const [isToggling, setIsToggling] = useState(false);
 	const [isLoggingOut, setIsLoggingOut] = useState(false);
+	const [futureAppointmentsWarning, setFutureAppointmentsWarning] = useState<number>(
+		initialFutureAppointmentsCount,
+	);
 	const [sessions, setSessions] = useState<StaffTelemetrySessionDto[]>(
 		() => (initialSessions ? [...initialSessions] : []),
 	);
@@ -83,21 +123,32 @@ export const StaffSecurityStatusAndSessions: React.FC<Props> = ({
 		const nextState = !isActive;
 		setIsToggling(true);
 		try {
-			await settingsMutateVoid(
+			const res = await settingsRequestRawResult(
 				"PUT",
 				`/api/staff/${encodeURIComponent(staffMember.id)}/profile`,
 				{ active: nextState },
-				undefined,
-				"Не удалось изменить статус сотрудника",
 			);
+			const outcome = parseStaffMutationPayload(res.status, res.text);
+			if (!outcome.ok) {
+				showToast(
+					outcome.message ?? "Не удалось изменить статус сотрудника",
+					"error",
+				);
+				return;
+			}
 			setIsActive(nextState);
 			if (!nextState) {
+				const futureCount = extractFutureAppointmentsCount(res.text);
+				setFutureAppointmentsWarning(futureCount);
 				setSessions([]);
 				showToast(
-					"Сотрудник деактивирован: активные сессии завершены, уведомления в Telegram отключены",
-					"success",
+					futureCount > 0
+						? `Сотрудник отключён. Осталось будущих записей: ${futureCount}.`
+						: "Сотрудник деактивирован: активные сессии завершены, уведомления в Telegram отключены",
+					futureCount > 0 ? "warning" : "success",
 				);
 			} else {
+				setFutureAppointmentsWarning(0);
 				showToast("Сотрудник снова активен в клинике", "success");
 			}
 			onSaved?.();
@@ -182,6 +233,35 @@ export const StaffSecurityStatusAndSessions: React.FC<Props> = ({
 					<span>{isActive ? "Активен" : "Заблокирован"}</span>
 				</DenteButton>
 			</div>
+
+			{!isActive && futureAppointmentsWarning > 0 ? (
+				<div
+					role="status"
+					className="rounded-lg border border-[var(--line)] bg-[var(--warn-bg,var(--paper-soft))] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs text-[var(--ink)]"
+					data-testid="staff-offboarding-future-appointments-banner"
+				>
+					<span className="inline-flex items-center gap-2 min-w-0">
+						<CalendarClock className="w-4 h-4 shrink-0 text-[var(--warn-fg,var(--primary))]" aria-hidden="true" />
+						<span className="break-words">
+							У сотрудника осталось будущих записей в расписании:{" "}
+							<strong className="font-semibold tabular-nums">
+								{futureAppointmentsWarning}
+							</strong>
+							. Перенесите их к другому врачу.
+						</span>
+					</span>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={() => navigateClinicHash("#schedule")}
+						className="min-h-[44px] sm:min-h-[32px] shrink-0"
+						data-testid="btn-offboarding-open-schedule"
+					>
+						Открыть расписание
+					</DenteButton>
+				</div>
+			) : null}
 
 			<div className="pt-3 border-t border-[var(--line-subtle)] space-y-3">
 				<div className="flex items-center justify-between flex-wrap gap-2">

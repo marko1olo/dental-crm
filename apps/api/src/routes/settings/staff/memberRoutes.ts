@@ -23,6 +23,7 @@ import {
 	updateStaffMemberProfileInDb,
 	updateStaffWorkingHoursInDb,
 } from "../../../db/settingsQuery.js";
+import { countStaffFutureAppointmentsInTx } from "../../../db/settings/staffOffboardingSummary.js";
 import { safeLogError } from "../../../observability/logger.js";
 import { revokeAllStaffSessionsForUser } from "../../../security/staffSessionService.js";
 import { revokeStaffTelegramChatLinksInTx } from "../../../telegram/chatLinks.js";
@@ -188,7 +189,7 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 					message: staffCredentialsValidationMessage,
 				};
 			}
-			const { email, password, pinCode } = input;
+			const { email, password, pinCode, requirePasswordChange } = input;
 			if (!email && !password && !pinCode) {
 				reply.code(400);
 				return {
@@ -227,12 +228,16 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 				passwordHash?: string;
 				pinCodeHash?: string;
 				passwordEntropyBits?: number;
+				mustChangePassword?: boolean;
 			} = {};
 			if (email) updates.email = email.toLowerCase().trim();
 			if (password) {
 				const entropy = evaluatePasswordEntropy(password);
 				updates.passwordHash = await hashCredential(password);
 				updates.passwordEntropyBits = entropy.effectiveEntropyBits;
+				if (requirePasswordChange !== undefined) {
+					updates.mustChangePassword = requirePasswordChange;
+				}
 			}
 			if (pinCode) updates.pinCodeHash = await hashCredential(pinCode);
 
@@ -472,17 +477,22 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 					}
 				}
 				await updateStaffMemberProfileInDb(orgId, staffId, input, tx);
+				let sessionsRevokedCount = 0;
+				let telegramUnlinkedCount = 0;
+				let futureAppointmentsCount = 0;
 				if (input.role !== undefined || input.active === false) {
-					await revokeAllStaffSessionsForUser({
+					const revokedRes = await revokeAllStaffSessionsForUser({
 						organizationId: orgId,
 						userId: staffId,
 						reason: input.active === false ? "deactivated" : "role_changed",
 						actorUserId: principal.userId,
 						tx,
 					});
+					sessionsRevokedCount = revokedRes.revokedCount;
 				}
 				if (input.active === false) {
-					await revokeStaffTelegramChatLinksInTx(tx, orgId, staffId);
+					telegramUnlinkedCount = await revokeStaffTelegramChatLinksInTx(tx, orgId, staffId);
+					futureAppointmentsCount = await countStaffFutureAppointmentsInTx(tx, orgId, staffId);
 				}
 				try {
 					await withSavepoint(tx, (spTx) =>
@@ -506,7 +516,19 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 				const settings = await getClinicSettingsFromDb(orgId, tx);
 				const found = settings.staff.find((s) => s.id === staffId);
 				if (!found) throw new Error("Сотрудник не найден.");
-				return staffMemberSchema.parse(found);
+				const parsedMember = staffMemberSchema.parse(found);
+				if (input.active === false) {
+					return {
+						...parsedMember,
+						futureAppointmentsCount,
+						offboardingSummary: {
+							futureAppointmentsCount,
+							telegramUnlinkedCount,
+							sessionsRevokedCount,
+						},
+					};
+				}
+				return parsedMember;
 			} catch (error) {
 				return staffMutationRejection(
 					reply,
@@ -587,14 +609,15 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 					}
 				}
 				await deactivateStaffMemberInDb(orgId, staffId, tx);
-				await revokeAllStaffSessionsForUser({
+				const revokedRes = await revokeAllStaffSessionsForUser({
 					organizationId: orgId,
 					userId: staffId,
 					reason: "deactivated",
 					actorUserId: principal.userId,
 					tx,
 				});
-				await revokeStaffTelegramChatLinksInTx(tx, orgId, staffId);
+				const telegramUnlinkedCount = await revokeStaffTelegramChatLinksInTx(tx, orgId, staffId);
+				const futureAppointmentsCount = await countStaffFutureAppointmentsInTx(tx, orgId, staffId);
 				try {
 					await withSavepoint(tx, (spTx) =>
 						recordAuditEventInDb(
@@ -617,7 +640,15 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 				const settings = await getClinicSettingsFromDb(orgId, tx);
 				const found = settings.staff.find((s) => s.id === staffId);
 				if (!found) throw new Error("Сотрудник не найден.");
-				return staffMemberSchema.parse(found);
+				return {
+					...staffMemberSchema.parse(found),
+					futureAppointmentsCount,
+					offboardingSummary: {
+						futureAppointmentsCount,
+						telegramUnlinkedCount,
+						sessionsRevokedCount: revokedRes.revokedCount,
+					},
+				};
 			} catch (error) {
 				return staffMutationRejection(
 					reply,

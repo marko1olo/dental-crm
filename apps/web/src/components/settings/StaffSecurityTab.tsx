@@ -19,7 +19,11 @@ export const StaffSecurityTab: React.FC<StaffSecurityTabProps> = ({
 }) => {
 	return (
 		<div className="space-y-4 animate-fade-in" data-testid="staff-security-tab">
-			<StaffSecurityPasswordSection staffMember={staffMember} onSaved={onSaved} />
+			<StaffSecurityPasswordSection
+				staffMember={staffMember}
+				clinicTimezone={clinicTimezone}
+				onSaved={onSaved}
+			/>
 			<StaffSecurityPinSection staffMember={staffMember} onSaved={onSaved} />
 			<StaffSecurityStatusAndSessions
 				staffMember={staffMember}

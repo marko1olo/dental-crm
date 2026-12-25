@@ -156,6 +156,7 @@ export function resolveDemoUser(
 			snils: null,
 			passwordHash: null,
 			pinCodeHash: null,
+			mustChangePassword: false,
 			isActive: true,
 			canSignMedicalRecords: true,
 			canManageMoney: false,

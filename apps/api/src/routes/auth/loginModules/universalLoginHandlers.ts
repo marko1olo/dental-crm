@@ -348,7 +348,6 @@ export async function handleUniversalLogin(
 			const issued = await deps.issueStaffSession({
 				organizationId: matchedOrg.id,
 				user: ownerUser,
-				ttlSeconds: 60 * 60 * 24 * 7,
 				request,
 			});
 			staffToken = issued.staffToken;
@@ -378,15 +377,18 @@ export async function handleUniversalLogin(
 			request.log.warn({ auditErr: safeLogError(auditErr), organizationId: matchedOrg.id }, "[AUTH_AUDIT_WARN]");
 		}
 
+		const ownerMustChangePassword = Boolean(ownerUser.mustChangePassword);
 		return reply.send({
 			ok: true,
 			clinicToken,
 			staffToken,
+			mustChangePassword: ownerMustChangePassword,
 			user: {
 				id: ownerUser.id,
 				fullName: ownerUser.fullName,
 				role: ownerUser.role,
 				email: ownerUser.email,
+				mustChangePassword: ownerMustChangePassword,
 			},
 		});
 	}
@@ -489,7 +491,6 @@ export async function handleUniversalLogin(
 		const issued = await deps.issueStaffSession({
 			organizationId: userOrgId,
 			user,
-			ttlSeconds: 60 * 60 * 24 * 7,
 			request,
 		});
 		staffToken = issued.staffToken;
@@ -521,15 +522,20 @@ export async function handleUniversalLogin(
 		request.log.warn({ auditErr: safeLogError(auditErr), organizationId: userOrgId }, "[AUTH_AUDIT_WARN]");
 	}
 
+	const userMustChangePassword = Boolean(
+		"mustChangePassword" in user && user.mustChangePassword,
+	);
 	return reply.send({
 		ok: true,
 		clinicToken,
 		staffToken,
+		mustChangePassword: userMustChangePassword,
 		user: {
 			id: user.id,
 			fullName: user.fullName,
 			role: user.role,
 			email: user.email,
+			mustChangePassword: userMustChangePassword,
 		},
 	});
 }

@@ -119,6 +119,7 @@ export function registerSessionRoutes(app: FastifyInstance): void {
 				id: string;
 				fullName: string;
 				role: string;
+				mustChangePassword: boolean;
 			}
 			let activeUser: ActiveUserSummary | null = null;
 			if (
@@ -147,7 +148,12 @@ export function registerSessionRoutes(app: FastifyInstance): void {
 				if (staffPayload) {
 					activeUser = await withTenantReadCtx(clinicOrgId, async (tx) => {
 						const [user] = await tx
-							.select({ id: users.id, fullName: users.fullName, role: users.role })
+							.select({
+								id: users.id,
+								fullName: users.fullName,
+								role: users.role,
+								mustChangePassword: users.mustChangePassword,
+							})
 							.from(users)
 							.where(
 								and(
@@ -218,6 +224,7 @@ export function registerSessionRoutes(app: FastifyInstance): void {
 				email: string | null;
 				organizationId: string;
 				isActive: boolean;
+				mustChangePassword: boolean;
 				yandexCalendarId: string | null;
 				yandexCalendarToken: unknown;
 			} | null = null;
@@ -231,6 +238,7 @@ export function registerSessionRoutes(app: FastifyInstance): void {
 							email: users.email,
 							organizationId: users.organizationId,
 							isActive: users.isActive,
+							mustChangePassword: users.mustChangePassword,
 							yandexCalendarId: users.yandexCalendarId,
 							yandexCalendarToken: users.yandexCalendarToken,
 						})
@@ -255,6 +263,7 @@ export function registerSessionRoutes(app: FastifyInstance): void {
 							email: users.email,
 							organizationId: users.organizationId,
 							isActive: users.isActive,
+							mustChangePassword: users.mustChangePassword,
 							yandexCalendarId: users.yandexCalendarId,
 							yandexCalendarToken: users.yandexCalendarToken,
 						})
