@@ -150,7 +150,7 @@ describe("Fastify Concurrency: Warehouse Soft Negative Stock & Deadlock Immunity
 			Array.from({ length: parallelVisits }, (_, idx) =>
 				app.inject({
 					method: "POST",
-					url: `/api/inventory/${ORG_ID}/soft-overdraft-deduct`,
+					url: "/api/inventory/soft-overdraft-deduct",
 					headers: {
 						"x-dente-clinic-token": clinicToken,
 						"x-dente-staff-token": staffToken,

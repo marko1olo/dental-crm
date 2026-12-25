@@ -173,12 +173,12 @@ describe("Shift Batch Auto-Deduction & Soft Overdraft (Mandates 8e, 8n)", () => 
 		}
 	});
 
-	it("1. GET /api/inventory/:orgId/shift-summary возвращает сводку процедур и расходников с расчетом овердрафта", async (t) => {
-		if (!databaseReady) return t.skip("Database is down");
+	it("1. GET /api/inventory/shift-summary возвращает сводку процедур и расходников с расчетом овердрафта", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для shiftBatchDeduction");
 
 		const res = await app.inject({
 			method: "GET",
-			url: `/api/inventory/${ORG_ID}/shift-summary`,
+			url: "/api/inventory/shift-summary",
 			headers: authHeaders(),
 		});
 
@@ -208,12 +208,12 @@ describe("Shift Batch Auto-Deduction & Soft Overdraft (Mandates 8e, 8n)", () => 
 		assert.equal(needleItem.deficit, 6);
 	});
 
-	it("2. POST /api/inventory/:orgId/shift-batch-deduct выполняет пакетное списание с Soft Negative Stock", async (t) => {
-		if (!databaseReady) return t.skip("Database is down");
+	it("2. POST /api/inventory/shift-batch-deduct выполняет пакетное списание с Soft Negative Stock", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для shiftBatchDeduction");
 
 		const res = await app.inject({
 			method: "POST",
-			url: `/api/inventory/${ORG_ID}/shift-batch-deduct`,
+			url: "/api/inventory/shift-batch-deduct",
 			headers: authHeaders({ "content-type": "application/json" }),
 			payload: {
 				notes: "Тестовое пакетное списание смены",
@@ -256,19 +256,19 @@ describe("Shift Batch Auto-Deduction & Soft Overdraft (Mandates 8e, 8n)", () => 
 		});
 	});
 
-	it("3. Dual-Route Parity: GET /api/warehouse/:orgId/shift-summary и POST /shift-batch-deduct", async (t) => {
-		if (!databaseReady) return t.skip("Database is down");
+	it("3. Dual-Route Parity: GET /api/warehouse/shift-summary и POST /api/warehouse/shift-batch-deduct", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для shiftBatchDeduction");
 
 		const summaryRes = await app.inject({
 			method: "GET",
-			url: `/api/warehouse/${ORG_ID}/shift-summary`,
+			url: "/api/warehouse/shift-summary",
 			headers: authHeaders(),
 		});
 		assert.equal(summaryRes.statusCode, 200, summaryRes.body);
 
 		const deductRes = await app.inject({
 			method: "POST",
-			url: `/api/warehouse/${ORG_ID}/shift-batch-deduct`,
+			url: "/api/warehouse/shift-batch-deduct",
 			headers: authHeaders({ "content-type": "application/json" }),
 			payload: {
 				items: [{ itemId: ITEM_ARTICAINE_ID, qty: 1 }],
@@ -280,12 +280,12 @@ describe("Shift Batch Auto-Deduction & Soft Overdraft (Mandates 8e, 8n)", () => 
 		assert.equal(deductData.success, true);
 	});
 
-	it("4. DEF-WARE-02: при 0 визитов за смену возвращает честный пустой список без навязанных списаний", async (t) => {
-		if (!databaseReady) return t.skip("Database is down");
+	it("4. DEF-WARE-02: при 0 визитов за смену возвращает честный пустой список без навязанных списаний", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для shiftBatchDeduction");
 
 		const res = await app.inject({
 			method: "GET",
-			url: `/api/inventory/${ORG_ID}/shift-summary?date=2020-01-01`,
+			url: "/api/inventory/shift-summary?date=2020-01-01",
 			headers: authHeaders(),
 		});
 

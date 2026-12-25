@@ -104,7 +104,7 @@ describe("Red Team [WH-04]: Package Multiplier Inbound & Consumption Invariant",
 	});
 
 	it("1. Оприходование 5 коробок Септанеста учитывает packageMultiplier = 50 и зачисляет 250 карпул", async (t) => {
-		if (!databaseReady) return t.skip("Database is down");
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для packageMultiplierFefoInquisition");
 
 		const waybillRes = await app.inject({
 			method: "POST",
@@ -165,12 +165,12 @@ describe("Red Team [WH-04]: Package Multiplier Inbound & Consumption Invariant",
 		});
 	});
 
-	it("2. Списание 1 карпулы не объявляет ложный овердрафт: остаток становится 249 карпул", async (t) => {
-		if (!databaseReady) return t.skip("Database is down");
+	it("2. Списание 1 карпулы не объявляет ложный овердрафт: остаток становится 249 карпул", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для packageMultiplierFefoInquisition");
 
 		const deductRes = await app.inject({
 			method: "POST",
-			url: `/api/inventory/${ORG_ID}/deduct/visit`,
+			url: `/api/inventory/${ORG_ID}/auto-bom-deduct`,
 			headers: authHeaders(),
 			payload: {
 				visitId: VISIT_ID,

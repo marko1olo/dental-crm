@@ -8,11 +8,13 @@
 import type React from "react";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 
+export type CanvasDataUrlSource = Pick<HTMLCanvasElement, "toDataURL">;
+
 /**
  * Compresses canvas frame to WebP/JPEG (0.85 quality) with fallback to PNG.
  * Preserves high diagnostic fidelity while keeping payload sizes under 200KB.
  */
-export function captureCompressedCanvasDataUrl(canvas: HTMLCanvasElement): string {
+export function captureCompressedCanvasDataUrl(canvas: CanvasDataUrlSource): string {
 	try {
 		const webpUrl = canvas.toDataURL("image/webp", 0.85);
 		if (webpUrl && webpUrl.startsWith("data:image/webp")) {
@@ -40,7 +42,7 @@ export function captureCompressedCanvasDataUrl(canvas: HTMLCanvasElement): strin
  * Safely locates and captures high-resolution dataUrl from provided ref or querySelector.
  */
 export function captureSliceFromDOMOrRef(
-	crossSectionCanvasRef?: React.RefObject<HTMLCanvasElement | null> | undefined,
+	crossSectionCanvasRef?: React.RefObject<CanvasDataUrlSource | null> | undefined,
 ): string | null {
 	try {
 		if (crossSectionCanvasRef?.current) {

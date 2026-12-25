@@ -106,7 +106,7 @@ export function normalizeVisitDeductionBody(rawBody: unknown): unknown {
 		...b,
 		visitId: rawVisitId,
 		...(services !== undefined ? { services } : {}),
-		items,
+		...(items !== undefined ? { items } : {}),
 		// Мандат 8n: Soft Negative Stock включен по умолчанию для всех клинических списаний
 		allowOverdraft: b.allowOverdraft ?? b.allowSoftOverdraft ?? b.clamp_at_zero ?? true,
 	};

@@ -13,31 +13,69 @@ import { clientLogger } from "../services/logging/clientLogger";
 import { PatientCardModal } from "../components/patients/PatientCardModal";
 import { PatientCardModalFooter } from "../components/patients/patientCardModalModules/PatientCardModalFooter";
 import { PatientCardSomaticAlert } from "../components/patients/patientCardModalModules/PatientCardSomaticAlert";
+import { DEFAULT_PATIENT_FIELD_REQUIREMENTS } from "../components/patients/patientFieldRequirementsConfig";
+import type { UsePatientCreationFormResult } from "../components/patients/patientCreation/usePatientCreationTypes";
+import type { PatientSafetyEvaluationResult } from "../components/patients/safetyMath";
+import { emptyPatientAdministrativeProfileDraft } from "../utils/draftDefaults";
 import { MedicalRecordStudioModal } from "../components/emr/MedicalRecordStudioModal";
 import { ClinicalProtocolsCatalogModal } from "../components/visit/clinicalCatalog/ClinicalProtocolsCatalogModal";
 import {
 	captureCompressedCanvasDataUrl,
 	captureSliceFromDOMOrRef,
+	type CanvasDataUrlSource,
 } from "../components/radiology/mpr/exports/cbctCanvasCapture";
 
-const noopCreationForm = {
+const noopCreationForm: UsePatientCreationFormResult = {
+	fieldRequirements: DEFAULT_PATIENT_FIELD_REQUIREMENTS,
+	advertisingSource: "",
+	setAdvertisingSource: () => {},
+	showDocFields: false,
+	setShowDocFields: () => {},
+	isEmergencyOrPrimary: false,
+	setIsEmergencyOrPrimary: () => {},
+	isSomaticNorm: true,
+	setIsSomaticNorm: () => {},
+	isMinorUnder14: false,
+	isChild: false,
+	isChildManual: false,
+	setIsChildManual: () => {},
+	parentRole: "",
+	setParentRole: () => {},
+	parentName: "",
+	setParentName: () => {},
+	parentPhone: "",
+	setParentPhone: () => {},
+	nameInputRef: { current: null },
+	potentialDuplicates: [],
+	duplicateConflict: null,
+	validationResult: {
+		isValid: true,
+		errors: {},
+		missingRequiredLabels: [],
+		guidanceMessage: null,
+	},
+	patientCreateReady: true,
+	patientCreateGuidance: null,
+	quickActionReady: true,
+	handlePrintBlankContract: () => {},
+	handleCreate: async () => {},
+	handleCreateAndBook: async () => {},
+	handleCreateAndOpenVisit: async () => {},
+	handleCreateAsNewDuplicate: async () => {},
+	handleQuickCreateKeyDown: () => {},
+	handleToggleAnonymous: () => {},
 	newPatientName: "",
 	setNewPatientName: () => {},
 	newPatientPhone: "",
 	setNewPatientPhone: () => {},
-	newPatientBirthDate: "",
+	effectivePhone: "",
+	effectiveBirthDate: "",
 	setNewPatientBirthDate: () => {},
-	isNewPatientChild: false,
-	setIsNewPatientChild: () => {},
-	patientCoreDraft: {},
-	updateField: () => {},
-	duplicateCandidates: [],
 	isPatientCreating: false,
-	handleCreate: async () => null,
-	handleCreateAndBook: async () => null,
-	handleCreateAndOpenVisit: async () => null,
-	handlePrintBlankContract: () => {},
-} as unknown as React.ComponentProps<typeof PatientCardModalFooter>["creationForm"];
+	setSelectedPatientId: () => {},
+	patientAdministrativeProfileDraft: emptyPatientAdministrativeProfileDraft(),
+	setPatientAdministrativeProfileDraft: () => {},
+};
 
 describe("Wave 6: PatientCardModal Flat Stack, EMR Drawer & cbctCanvasCapture (Part 6Г Behavioral/DOM)", () => {
 	it("1. PatientCardModal renders single unified footer without floating savebar or Matryoshka opacity-0 overlay", () => {
@@ -110,21 +148,33 @@ describe("Wave 6: PatientCardModal Flat Stack, EMR Drawer & cbctCanvasCapture (P
 	});
 
 	it("3. PatientCardSomaticAlert uses semantic CSS tokens without rose/amber hardcoded classes", () => {
+		const safetyEvaluation: PatientSafetyEvaluationResult = {
+			hasCriticalStopFlags: true,
+			hasHighRiskFlags: false,
+			totalAlertCount: 1,
+			maxSeverity: "critical",
+			activeFlags: [
+				{
+					id: "allergy_lidocaine",
+					category: "anesthesia_allergy",
+					titleRu: "Аллергия на лидокаин",
+					shortBadge: "Лидокаин",
+					description: "Анафилаксия в анамнезе",
+					severity: "critical",
+					forbiddenProcedures: ["lidocaine_anesthesia"],
+					mandatoryPrecautions: ["Использовать альтернативный анестетик"],
+					source: "structured_profile",
+				},
+			],
+			forbiddenProcedures: ["lidocaine_anesthesia"],
+			mandatoryPrecautions: ["Использовать альтернативный анестетик"],
+			anestheticRecommendations: [],
+			formattedSummaryLine: "Аллергия на лидокаин",
+			formattedDiarySection: "Аллергия на лидокаин: анафилаксия в анамнезе",
+		};
 		const html = renderToStaticMarkup(
 			<PatientCardSomaticAlert
-				safetyEvaluation={{
-					hasCriticalStopFlags: true,
-					hasAlerts: true,
-					activeFlags: [
-						{
-							id: "allergy_lidocaine",
-							titleRu: "Аллергия на лидокаин",
-							shortBadge: "Лидокаин",
-							description: "Анафилаксия в анамнезе",
-							severity: "critical",
-						},
-					],
-				} as unknown as React.ComponentProps<typeof PatientCardSomaticAlert>["safetyEvaluation"]}
+				safetyEvaluation={safetyEvaluation}
 				onOpenAnamnesis={() => {}}
 			/>,
 		);
@@ -212,24 +262,25 @@ describe("Wave 6: PatientCardModal Flat Stack, EMR Drawer & cbctCanvasCapture (P
 
 	it("6. cbctCanvasCapture logs structured warnings on WebP/JPEG/DOM failures and falls back to PNG", () => {
 		const logsBefore = clientLogger.getLogs().length;
-		const throwingCanvas = {
+		const throwingCanvas: CanvasDataUrlSource = {
 			toDataURL(mime?: string) {
 				if (mime === "image/webp" || mime === "image/jpeg") {
 					throw new Error(`Unsupported ${mime}`);
 				}
 				return "data:image/png;base64,iVBORw0KGgo=";
 			},
-		} as unknown as HTMLCanvasElement;
+		};
 
 		const url = captureCompressedCanvasDataUrl(throwingCanvas);
 		assert.strictEqual(url, "data:image/png;base64,iVBORw0KGgo=");
 
+		const taintedCanvas: CanvasDataUrlSource = {
+			toDataURL() {
+				throw new Error("Tainted canvas");
+			},
+		};
 		const sliceResult = captureSliceFromDOMOrRef({
-			current: {
-				toDataURL() {
-					throw new Error("Tainted canvas");
-				},
-			} as unknown as HTMLCanvasElement,
+			current: taintedCanvas,
 		});
 		assert.strictEqual(sliceResult, null);
 

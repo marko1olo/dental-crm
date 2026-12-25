@@ -393,6 +393,7 @@ describe("DEMO SHOWCASE & LIVE DOCTOR HOT-PATH INQUISITOR (8c, 8e, 8n, 8y)", () 
 		const diploma = generateDemoDiplomaForBravery("Иванов Петя (7 лет)");
 		assert.equal(diploma.patientName, "Иванов Петя (7 лет)");
 		assert.equal(diploma.diplomaNumber, "Диплом-2026-01");
-		assert.ok(diploma.awardReasonRu.includes("смелость"));
+		assert.ok(diploma.awardReasonRu.includes("мужество"));
+		assert.ok(diploma.awardReasonRu.includes("спокойствие"));
 	});
 });

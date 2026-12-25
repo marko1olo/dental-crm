@@ -124,6 +124,4 @@ export async function registerFefoPartiesRoutes(server: FastifyInstance): Promis
 
 	registerDeduct("/:organizationId/deduct");
 	registerDeduct("/deduct");
-	registerDeduct("/:organizationId/write-off");
-	registerDeduct("/write-off");
 }

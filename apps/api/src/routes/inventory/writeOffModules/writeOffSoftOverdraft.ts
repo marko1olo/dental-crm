@@ -174,6 +174,5 @@ export async function registerSoftOverdraftRoutes(server: FastifyInstance): Prom
 		});
 	};
 
-	registerOverdraftRoute("/:organizationId/soft-overdraft-deduct");
 	registerOverdraftRoute("/soft-overdraft-deduct");
 }

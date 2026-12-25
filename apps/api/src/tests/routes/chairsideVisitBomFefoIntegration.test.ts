@@ -31,6 +31,7 @@ import {
 	users,
 } from "../../db/schema.js";
 import { inventoryRoutes } from "../../routes/inventory.js";
+import { formatDateIsoInTimeZone } from "../../routes/payrollModules/payrollTypesAndQueries.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../../security/identity.js";
 import { signToken } from "../../utils/cryptoHelper.js";
@@ -57,6 +58,10 @@ const ITEM_COMPOSITE_ID = fixtureUuid(NAMESPACE, 20);
 const BATCH_COMPOSITE_ID = fixtureUuid(NAMESPACE, 21);
 
 const ITEM_ZERO_STOCK_ID = fixtureUuid(NAMESPACE, 30);
+
+function futureClinicDateIso(daysAhead: number): string {
+	return formatDateIsoInTimeZone(new Date(Date.now() + daysAhead * 86_400_000), "Europe/Moscow");
+}
 
 function isDbDown(error: unknown): boolean {
 	if (isDatabaseUnavailable(error)) return true;
@@ -133,27 +138,27 @@ describe("Chairside Clinical Protocol & Inventory Pipeline E2E Integration (FEFO
 					unitCostKopecks: 1450000n, // 145 руб за карпулу = 14500 руб за пачку 100 шт
 				});
 
-				// Early Batch: Expires 2026-06-01, remaining 0.02 pack (2 carpules)
+				// Early Batch: Expires in +90 days, remaining 0.02 pack (2 carpules)
 				await tx.insert(stockBatches).values({
 					id: BATCH_ANES_EARLY_ID,
 					organizationId: ORG_ID,
 					inventoryItemId: ITEM_ANESTHETIC_ID,
-					batchNumber: "LOT-ART-2026-06-EARLY",
+					batchNumber: "LOT-ART-EARLY",
 					initialQty: "0.500",
 					remainingQty: "0.020",
-					expirationDate: "2026-06-01",
+					expirationDate: futureClinicDateIso(90),
 					status: "active",
 				});
 
-				// Late Batch: Expires 2026-12-01, remaining 0.50 pack (50 carpules)
+				// Late Batch: Expires in +270 days, remaining 0.50 pack (50 carpules)
 				await tx.insert(stockBatches).values({
 					id: BATCH_ANES_LATE_ID,
 					organizationId: ORG_ID,
 					inventoryItemId: ITEM_ANESTHETIC_ID,
-					batchNumber: "LOT-ART-2026-12-LATE",
+					batchNumber: "LOT-ART-LATE",
 					initialQty: "1.000",
 					remainingQty: "0.500",
-					expirationDate: "2026-12-01",
+					expirationDate: futureClinicDateIso(270),
 					status: "active",
 				});
 
@@ -175,10 +180,10 @@ describe("Chairside Clinical Protocol & Inventory Pipeline E2E Integration (FEFO
 					id: BATCH_COMPOSITE_ID,
 					organizationId: ORG_ID,
 					inventoryItemId: ITEM_COMPOSITE_ID,
-					batchNumber: "LOT-FILTEK-2027-01",
+					batchNumber: "LOT-FILTEK-FUTURE",
 					initialQty: "4.000",
 					remainingQty: "2.000",
-					expirationDate: "2027-01-01",
+					expirationDate: futureClinicDateIso(365),
 					status: "active",
 				});
 
@@ -224,12 +229,12 @@ describe("Chairside Clinical Protocol & Inventory Pipeline E2E Integration (FEFO
 	});
 
 	it("1. Visit Completion with 804n Services executes FEFO batch deduction & unit conversion", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для chairsideVisitBomFefoIntegration");
 
 		// Doctor completes visit rendering tooth restoration (A16.07.002.001) and 3 carpules of anesthetic
 		const res = await app.inject({
 			method: "POST",
-			url: `/api/inventory/${ORG_ID}/deduct/visit`,
+			url: `/api/inventory/${ORG_ID}/auto-bom-deduct`,
 			headers: authHeaders({ "content-type": "application/json" }),
 			payload: {
 				visitId: VISIT_ID,
@@ -294,14 +299,14 @@ describe("Chairside Clinical Protocol & Inventory Pipeline E2E Integration (FEFO
 	});
 
 	it("2. Soft Overdraft Autonomy (Mandates 8e, 8n): zero stock never blocks clinical care", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для chairsideVisitBomFefoIntegration");
 
 		const OVERDRAFT_VISIT_ID = fixtureUuid(NAMESPACE, 99);
 
 		// Deduct item with 0 stock (Коффердам)
 		const res = await app.inject({
 			method: "POST",
-			url: `/api/inventory/${ORG_ID}/deduct/visit`,
+			url: `/api/inventory/${ORG_ID}/auto-bom-deduct`,
 			headers: authHeaders({ "content-type": "application/json" }),
 			payload: {
 				visitId: OVERDRAFT_VISIT_ID,
@@ -352,10 +357,10 @@ describe("Chairside Clinical Protocol & Inventory Pipeline E2E Integration (FEFO
 	});
 
 	it("3. Idempotency Protection: duplicate mutations with same key do not double deduct", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для chairsideVisitBomFefoIntegration");
 
 		const IDEMPOTENT_VISIT_ID = fixtureUuid(NAMESPACE, 88);
-		const MUTATION_KEY = "MUT-IDEMPOTENT-FEFO-KEY-12345";
+		const MUTATION_KEY = fixtureUuid(NAMESPACE, 89);
 
 		const payload = {
 			visitId: IDEMPOTENT_VISIT_ID,
@@ -373,7 +378,7 @@ describe("Chairside Clinical Protocol & Inventory Pipeline E2E Integration (FEFO
 		// First call
 		const res1 = await app.inject({
 			method: "POST",
-			url: `/api/inventory/${ORG_ID}/deduct/visit`,
+			url: `/api/inventory/${ORG_ID}/auto-bom-deduct`,
 			headers: authHeaders({ "content-type": "application/json" }),
 			payload,
 		});
@@ -388,15 +393,22 @@ describe("Chairside Clinical Protocol & Inventory Pipeline E2E Integration (FEFO
 		// Second duplicate call with same clientMutationId
 		const res2 = await app.inject({
 			method: "POST",
-			url: `/api/inventory/${ORG_ID}/deduct/visit`,
+			url: `/api/inventory/${ORG_ID}/auto-bom-deduct`,
 			headers: authHeaders({ "content-type": "application/json" }),
 			payload,
 		});
 		assert.strictEqual(res2.statusCode, 200);
 		const data2 = res2.json();
+		const replayedByHttp =
+			res2.headers["x-idempotency-replayed"] === "true" || data2.replayed === true;
+		const replayedByDomain =
+			Array.isArray(data2.warnings) &&
+			data2.warnings.some((w: { message?: string }) =>
+				typeof w?.message === "string" && w.message.includes("Повторный запрос"),
+			);
 		assert.ok(
-			data2.warnings.some((w: any) => w.message.includes("Повторный запрос")),
-			"Предупреждение об идемпотентной дедупликации",
+			replayedByHttp || replayedByDomain,
+			"Повторный запрос с тем же clientMutationId обязан дедуплицироваться (x-idempotency-replayed или доменное предупреждение)",
 		);
 
 		// Stock must NOT have decreased further
@@ -406,14 +418,14 @@ describe("Chairside Clinical Protocol & Inventory Pipeline E2E Integration (FEFO
 		assert.strictEqual(Number(itemAfterSecond?.stockQuantity), stockFirst, "Повторный запрос не должен повторно уменьшать остаток");
 	});
 
-	it("4. Dual-Route Parity: unparameterized /api/inventory/deduct/visit resolves organization from auth", async () => {
-		if (!databaseReady) return;
+	it("4. Dual-Route Parity: unparameterized /api/inventory/auto-bom-deduct resolves organization from auth", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для chairsideVisitBomFefoIntegration");
 
 		const DUAL_VISIT_ID = fixtureUuid(NAMESPACE, 77);
 
 		const res = await app.inject({
 			method: "POST",
-			url: "/api/inventory/deduct/visit",
+			url: "/api/inventory/auto-bom-deduct",
 			headers: authHeaders({ "content-type": "application/json" }),
 			payload: {
 				visitId: DUAL_VISIT_ID,

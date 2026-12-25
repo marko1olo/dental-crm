@@ -49,13 +49,6 @@ const standardKitBodySchema = z.object({
 	notes: z.string().nullable().optional(),
 }).strict();
 
-const sterilizationKitBodySchema = z.object({
-	organizationId: z.string().uuid().optional(),
-	count: z.number().finite().positive().optional(),
-	visitId: z.string().nullable().optional(),
-	notes: z.string().nullable().optional(),
-}).strict();
-
 const carpulesBodySchema = z.object({
 	carpulesCount: z.number().finite().positive().optional(),
 	count: z.number().finite().positive().optional(),
@@ -85,13 +78,6 @@ const visitBundleBodySchema = z.object({
 		"orthopedics_cementation",
 		"hygiene",
 	]).optional(),
-	visitId: z.string().nullable().optional(),
-	notes: z.string().nullable().optional(),
-}).strict();
-
-const orthopedicProtocolBodySchema = z.object({
-	protocolId: z.string().optional(),
-	toothNumber: z.union([z.string(), z.number()]).optional(),
 	visitId: z.string().nullable().optional(),
 	notes: z.string().nullable().optional(),
 }).strict();
@@ -222,23 +208,7 @@ export async function registerBatchDeductionRoutes(server: FastifyInstance): Pro
 	};
 	defineTenantMutation(server, {
 		method: "POST",
-		path: "/:organizationId/shift-batch-deduct",
-		permission: "inventory.write",
-		authOptions: INVENTORY_WRITE_AUTH,
-		idempotency: "optional_header",
-		handler: handleShiftDeduct,
-	});
-	defineTenantMutation(server, {
-		method: "POST",
 		path: "/shift-batch-deduct",
-		permission: "inventory.write",
-		authOptions: INVENTORY_WRITE_AUTH,
-		idempotency: "optional_header",
-		handler: handleShiftDeduct,
-	});
-	defineTenantMutation(server, {
-		method: "POST",
-		path: "/batch-writeoff",
 		permission: "inventory.write",
 		authOptions: INVENTORY_WRITE_AUTH,
 		idempotency: "optional_header",
@@ -262,12 +232,6 @@ export async function registerBatchDeductionRoutes(server: FastifyInstance): Pro
 			parsedQuery.data.date,
 		);
 	};
-	defineTenantQuery(server, {
-		path: "/:organizationId/shift-summary",
-		permission: "inventory.read",
-		authOptions: INVENTORY_READ_AUTH,
-		handler: handleShiftSummary,
-	});
 	defineTenantQuery(server, {
 		path: "/shift-summary",
 		permission: "inventory.read",
@@ -297,33 +261,6 @@ export async function registerBatchDeductionRoutes(server: FastifyInstance): Pro
 			});
 		},
 	});
-
-	const registerSteril = (p: string) => {
-		defineTenantMutation(server, {
-			method: "POST",
-			path: p,
-			permission: "inventory.write",
-			authOptions: INVENTORY_WRITE_AUTH,
-			idempotency: "optional_header",
-			handler: async ({ tx, organizationId: resolved, request: req, reply: rep }) => {
-				const org = resolveScopedOrgId(req, rep, resolved); if (!org) return;
-				const parsed = sterilizationKitBodySchema.safeParse(req.body ?? {});
-				if (!parsed.success) return sendValidationError(rep, parsed.error.issues);
-				const uid = getRequestIdentity(req).userId ?? req.user?.id ?? null;
-				const idempotencyKey = readHeaderIdempotencyKey(req);
-				return TreatmentConsumablesService.quickWriteoffSterilizationKit(tx, {
-					organizationId: org,
-					count: parsed.data.count ?? 1,
-					userId: uid,
-					visitId: parsed.data.visitId,
-					notes: parsed.data.notes,
-					idempotencyKey,
-				});
-			},
-		});
-	};
-	registerSteril("/:organizationId/quick-writeoff-sterilization-kit");
-	registerSteril("/quick-writeoff-sterilization-kit");
 
 	const handleCarp: (args: WriteOffBatchHandlerArgs) => Promise<unknown> = async ({
 		tx,
@@ -428,31 +365,6 @@ export async function registerBatchDeductionRoutes(server: FastifyInstance): Pro
 		handler: handleVisitBundle,
 	});
 
-	defineTenantMutation(server, {
-		method: "POST",
-		path: "/:organizationId/quick-writeoff-orthopedic",
-		permission: "inventory.write",
-		authOptions: INVENTORY_WRITE_AUTH,
-		idempotency: "optional_header",
-		handler: async ({ tx, organizationId: resolved, request: req, reply: rep }) => {
-			const org = resolveScopedOrgId(req, rep, resolved); if (!org) return;
-			const parsed = orthopedicProtocolBodySchema.safeParse(req.body ?? {});
-			if (!parsed.success) return sendValidationError(rep, parsed.error.issues);
-			const b = parsed.data;
-			const uid = getRequestIdentity(req).userId ?? req.user?.id ?? null;
-			const idempotencyKey = readHeaderIdempotencyKey(req);
-			return TreatmentConsumablesService.quickWriteoffOrthopedicProtocol(tx, {
-				organizationId: org,
-				protocolId: b.protocolId || "ortho_prep_zirconia_emax",
-				userId: uid,
-				toothNumber: b.toothNumber,
-				visitId: b.visitId,
-				notes: b.notes,
-				idempotencyKey,
-			});
-		},
-	});
-
 	const handleSurg: (args: WriteOffBatchHandlerArgs) => Promise<unknown> = async ({
 		tx,
 		organizationId: resolved,
@@ -476,14 +388,6 @@ export async function registerBatchDeductionRoutes(server: FastifyInstance): Pro
 			idempotencyKey,
 		});
 	};
-	defineTenantMutation(server, {
-		method: "POST",
-		path: "/:organizationId/quick-writeoff-surgery",
-		permission: "inventory.write",
-		authOptions: INVENTORY_WRITE_AUTH,
-		idempotency: "optional_header",
-		handler: handleSurg,
-	});
 	defineTenantMutation(server, {
 		method: "POST",
 		path: "/quick-writeoff-surgery",
@@ -513,14 +417,6 @@ export async function registerBatchDeductionRoutes(server: FastifyInstance): Pro
 			idempotencyKey,
 		});
 	};
-	defineTenantMutation(server, {
-		method: "POST",
-		path: "/:organizationId/quick-writeoff-hygiene",
-		permission: "inventory.write",
-		authOptions: INVENTORY_WRITE_AUTH,
-		idempotency: "optional_header",
-		handler: handleHygiene,
-	});
 	defineTenantMutation(server, {
 		method: "POST",
 		path: "/quick-writeoff-hygiene",
@@ -595,6 +491,5 @@ export async function registerBatchDeductionRoutes(server: FastifyInstance): Pro
 			},
 		});
 	};
-	registerAntishock("/:organizationId/quick-writeoff-emergency-antishock");
 	registerAntishock("/quick-writeoff-emergency-antishock");
 }

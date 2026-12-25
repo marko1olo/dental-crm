@@ -518,8 +518,4 @@ export const registerSupplierInvoiceReceiptExecution = (
 
 	registerPostWaybill("/:organizationId/acceptance-waybill");
 	registerPostWaybill("/acceptance-waybill");
-	registerPostWaybill("/:organizationId/waybills");
-	registerPostWaybill("/waybills");
-	registerPostWaybill("/:organizationId/invoices");
-	registerPostWaybill("/invoices");
 };

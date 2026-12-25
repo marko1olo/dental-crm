@@ -171,13 +171,14 @@ describe("Sterilization Kit 1-Click Write-Off & Soft Negative Stock Inquisitor G
 		assert.strictEqual(kraft.remainingStock, -3);
 	});
 
-	it("3. HTTP POST /:organizationId/quick-writeoff-sterilization-kit returns 200 with soft overdraft", async () => {
+	it("3. HTTP POST /api/inventory/:organizationId/quick-writeoff-package (packageId=sterilization_kit) returns 200 with soft overdraft", async () => {
 		const res = await app.inject({
 			method: "POST",
-			url: `/api/inventory/${ORG_ID}/quick-writeoff-sterilization-kit`,
+			url: `/api/inventory/${ORG_ID}/quick-writeoff-package`,
 			headers: authHeaders(),
 			payload: {
-				count: 1,
+				packageId: "sterilization_kit",
+				quantityMultiplier: 1,
 				notes: "Стерилизация смены",
 			},
 		});
@@ -189,14 +190,14 @@ describe("Sterilization Kit 1-Click Write-Off & Soft Negative Stock Inquisitor G
 		assert.strictEqual(json.deductedItems.length, 4);
 	});
 
-	it("4. HTTP POST /quick-writeoff-sterilization-kit works via Dual-Route Parity", async () => {
+	it("4. HTTP POST /api/inventory/quick-writeoff-package (packageId=sterilization_kit) works via canonical unparameterized route", async () => {
 		const res = await app.inject({
 			method: "POST",
-			url: "/api/inventory/quick-writeoff-sterilization-kit",
+			url: "/api/inventory/quick-writeoff-package",
 			headers: authHeaders(),
 			payload: {
-				count: 2,
-				organizationId: ORG_ID,
+				packageId: "sterilization_kit",
+				quantityMultiplier: 2,
 			},
 		});
 

@@ -4,12 +4,18 @@
  */
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { visitStockDeductionRequestSchema } from "@dental/shared";
+import {
+	processClinicalMaterialWriteoff,
+	type ClinicalMaterialWriteoffResult,
+} from "@dental/shared";
 import { defineTenantMutation } from "../../../core/routeFactories.js";
 import { withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
+import * as schema from "../../../db/schema.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import { TreatmentConsumablesService } from "../../../services/treatmentConsumablesService.js";
+import { visitDeductWithOptionalNormsSchema } from "../consumables/types.js";
 import { normalizeVisitDeductionBody } from "./writeOffValidation.js";
 
 const INVENTORY_WRITE_AUTH = {
@@ -24,38 +30,100 @@ export async function handleDeductVisitRequest(
 	executor?: TenantDb,
 ) {
 	const normalizedBody = normalizeVisitDeductionBody(rawBody);
-	const parsedBody = visitStockDeductionRequestSchema.safeParse(normalizedBody);
+	const parsedBody = visitDeductWithOptionalNormsSchema.safeParse(normalizedBody);
 	if (!parsedBody.success) {
 		return reply.status(400).send({ error: "ValidationError", message: parsedBody.error.errors[0]?.message ?? "Неверные параметры запроса списания" });
 	}
 
+	const data = parsedBody.data;
 	const identity = getRequestIdentity(request);
-	const effectiveUserId = parsedBody.data.userId ?? identity.userId ?? request.user?.id ?? null;
+	const effectiveUserId = data.userId ?? identity.userId ?? request.user?.id ?? null;
 
 	try {
-		const runDeduct = async (tx: TenantDb) =>
-			TreatmentConsumablesService.deductForVisit(tx, {
+		const runDeduct = async (tx: TenantDb) => {
+			const clinicalNorms = "clinicalNorms" in data ? data.clinicalNorms : undefined;
+			let twoLevelWriteoff: ClinicalMaterialWriteoffResult | undefined;
+			let mergedItems = data.items ? [...data.items] : [];
+
+			if (clinicalNorms && clinicalNorms.length > 0) {
+				const materialIds = clinicalNorms.map((n) => n.inventoryItemId);
+				const dbItems =
+					materialIds.length > 0
+						? await tx
+								.select({
+									id: schema.inventoryItems.id,
+									stockQuantity: schema.inventoryItems.stockQuantity,
+								})
+								.from(schema.inventoryItems)
+								.where(
+									and(
+										eq(schema.inventoryItems.organizationId, organizationId),
+										inArray(schema.inventoryItems.id, materialIds),
+									),
+								)
+						: [];
+				const currentStocks: Record<string, number> = {};
+				for (const row of dbItems) {
+					currentStocks[row.id] = Number(row.stockQuantity ?? 0);
+				}
+
+				twoLevelWriteoff = processClinicalMaterialWriteoff({
+					visitId: data.visitId,
+					treatmentServiceId:
+						("treatmentServiceId" in data ? data.treatmentServiceId : undefined) ??
+						"visit-clinical-bom",
+					treatmentServiceTitle:
+						("treatmentServiceTitle" in data ? data.treatmentServiceTitle : undefined) ??
+						"Клиническое списание по приёму",
+					norms: clinicalNorms,
+					currentStocks,
+					allowOverdraft: data.allowOverdraft ?? true,
+				});
+
+				const activeNormItems = [
+					...twoLevelWriteoff.overheadItems,
+					...twoLevelWriteoff.clinicalItems,
+				]
+					.filter((line) => !line.isOmitted && line.quantity > 0)
+					.map((line) => ({
+						inventoryItemId: line.inventoryItemId,
+						quantity: line.quantity,
+						reason:
+							line.tier === "cheap_overhead"
+								? "Уровень 1 · общеклинический норматив"
+								: "Уровень 2 · клинический расходник (ВН/ВИ)",
+					}));
+
+				mergedItems = [...mergedItems, ...activeNormItems];
+			}
+
+			const deductionRes = await TreatmentConsumablesService.deductForVisit(tx, {
 				organizationId,
-				visitId: parsedBody.data.visitId,
+				visitId: data.visitId,
 				clientMutationId:
-					parsedBody.data.clientMutationId ??
+					data.clientMutationId ??
 					(typeof request.headers["idempotency-key"] === "string"
 						? request.headers["idempotency-key"]
 						: null),
 				userId: effectiveUserId,
-				transactionType: parsedBody.data.transactionType,
-				services: parsedBody.data.services,
-				items: parsedBody.data.items,
-				carpulesCount: parsedBody.data.carpulesCount,
-				drugName: parsedBody.data.drugName,
-				paperJournalAcknowledged: parsedBody.data.paperJournalAcknowledged,
-				allowOverdraft: parsedBody.data.allowOverdraft ?? true,
+				...(data.transactionType !== undefined ? { transactionType: data.transactionType } : {}),
+				...(data.services !== undefined ? { services: data.services } : {}),
+				...(mergedItems.length > 0 ? { items: mergedItems } : {}),
+				...(data.carpulesCount !== undefined ? { carpulesCount: data.carpulesCount } : {}),
+				...(data.drugName !== undefined ? { drugName: data.drugName } : {}),
+				...(data.paperJournalAcknowledged !== undefined
+					? { paperJournalAcknowledged: data.paperJournalAcknowledged }
+					: {}),
+				allowOverdraft: data.allowOverdraft ?? true,
 			});
+
+			return twoLevelWriteoff ? { ...deductionRes, twoLevelWriteoff } : deductionRes;
+		};
 		const result = executor ? await runDeduct(executor) : await withTenantWriteCtx(organizationId, runDeduct);
 		return reply.send({ success: true, ...result, is_overdraft: Boolean(result.isOverdraft) });
 	} catch (err: unknown) {
 		request.log.error(
-			{ err, organizationId, visitId: parsedBody.data.visitId },
+			{ err, organizationId, visitId: data.visitId },
 			"Failed to execute visit inventory deduction",
 		);
 		return reply.status(500).send({
@@ -104,6 +172,4 @@ export async function registerAuditTrailRoutes(server: FastifyInstance): Promise
 
 	registerVisit("/:organizationId/auto-bom-deduct");
 	registerVisit("/auto-bom-deduct");
-	registerVisit("/:organizationId/deduct/visit");
-	registerVisit("/deduct/visit");
 }

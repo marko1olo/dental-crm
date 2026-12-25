@@ -261,11 +261,11 @@ describe("Frontend-Backend API Wiring & Orphan Discovery Verification", () => {
 	// =========================================================================
 	// 2. WAREHOUSE VISIT BOM DEDUCTION & SOFT OVERDRAFT
 	// =========================================================================
-	describe("2. Warehouse Visit BOM Deduction & Soft Overdraft (/api/inventory/:orgId/deduct/visit)", () => {
+	describe("2. Warehouse Visit BOM Deduction & Soft Overdraft (/api/inventory/:orgId/auto-bom-deduct)", () => {
 		test("Rejects unauthenticated request without token or tenant with 401", async () => {
 			const res = await app.inject({
 				method: "POST",
-				url: `/api/inventory/${ORG_ID}/deduct/visit`,
+				url: `/api/inventory/${ORG_ID}/auto-bom-deduct`,
 				headers: { "content-type": "application/json" },
 				payload: {
 					items: [{ inventory_item_id: INVENTORY_ITEM_ID, quantity: 1 }],
@@ -276,12 +276,12 @@ describe("Frontend-Backend API Wiring & Orphan Discovery Verification", () => {
 		});
 
 		test("Executes visit deduction with soft overdraft (Mandate 8e/8n: Never blocks doctor)", async () => {
-			if (!databaseReady) return;
+			assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для outpatientTemplatesAndBomSanpinWiring");
 
 			// Request 10 units when only 5 are in stock
 			const res = await app.inject({
 				method: "POST",
-				url: `/api/inventory/${ORG_ID}/deduct/visit`,
+				url: `/api/inventory/${ORG_ID}/auto-bom-deduct`,
 				headers: {
 					"content-type": "application/json",
 					"x-dente-staff-token": staffToken,
@@ -312,7 +312,7 @@ describe("Frontend-Backend API Wiring & Orphan Discovery Verification", () => {
 		test("Validation: rejects non-UUID item IDs with 400", async () => {
 			const res = await app.inject({
 				method: "POST",
-				url: `/api/inventory/${ORG_ID}/deduct/visit`,
+				url: `/api/inventory/${ORG_ID}/auto-bom-deduct`,
 				headers: {
 					"content-type": "application/json",
 					"x-dente-staff-token": staffToken,
@@ -349,7 +349,7 @@ describe("Frontend-Backend API Wiring & Orphan Discovery Verification", () => {
 		});
 
 		test("POST /api/registers/sanpin/shift-close commits shift auto-close records atomically", async () => {
-			if (!databaseReady) return;
+			assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для outpatientTemplatesAndBomSanpinWiring");
 
 			const payload = {
 				shiftDate: "2026-09-25",
@@ -444,7 +444,7 @@ describe("Frontend-Backend API Wiring & Orphan Discovery Verification", () => {
 	// =========================================================================
 	describe("4. 1-Click Batch Tomorrow Reminders Dispatch (/api/schedule/tomorrow-reminders/dispatch)", () => {
 		test("Dispatches tomorrow reminders in 1 click with quiet-hours override", async () => {
-			if (!databaseReady) return;
+			assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для outpatientTemplatesAndBomSanpinWiring");
 
 			const res = await app.inject({
 				method: "POST",
@@ -468,7 +468,7 @@ describe("Frontend-Backend API Wiring & Orphan Discovery Verification", () => {
 		});
 
 		test("GET /api/schedule/day-confirmations returns summary and planned rows", async () => {
-			if (!databaseReady) return;
+			assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для outpatientTemplatesAndBomSanpinWiring");
 
 			const res = await app.inject({
 				method: "GET",
@@ -491,7 +491,7 @@ describe("Frontend-Backend API Wiring & Orphan Discovery Verification", () => {
 	// =========================================================================
 	describe("5. 1-Click 54-FZ Fiscal Shift Closing (/api/fiscal/shift/close)", () => {
 		test("Opens shift and closes shift atomically with full tender breakdown and Z-report", async () => {
-			if (!databaseReady) return;
+			assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для outpatientTemplatesAndBomSanpinWiring");
 
 			// First open shift
 			const openRes = await app.inject({

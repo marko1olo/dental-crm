@@ -17,7 +17,7 @@ import {
 	visits,
 } from "../../db/schema.js";
 import { registerEgiszModularRoutes } from "../../routes/egiszModules/egiszRoutes.js";
-import { registerVisitWriteOffHandlers } from "../../routes/inventory/consumables/visitWriteOffHandlers.js";
+import { registerAuditTrailRoutes } from "../../routes/inventory/writeOffModules/writeOffAuditTrail.js";
 import { registerInvoiceRoutes } from "../../routes/invoiceRoutes/index.js";
 import { registerStatusRoutes } from "../../routes/odontogram/statusRoutes.js";
 import { authTokenSecret } from "../../security/authSecret.js";
@@ -154,7 +154,7 @@ describe("Competitor Parity Core Integration Suite (Warehouse VN/VI, Jaw Codes, 
 		app = createTenantTestApp();
 		await app.register(
 			async (warehouseInstance) => {
-				await registerVisitWriteOffHandlers(warehouseInstance);
+				await registerAuditTrailRoutes(warehouseInstance);
 			},
 			{ prefix: "/api/inventory" },
 		);
@@ -181,14 +181,11 @@ describe("Competitor Parity Core Integration Suite (Warehouse VN/VI, Jaw Codes, 
 		}
 	});
 
-	test("1. Warehouse VN/VI: clinicalMaterialWriteoffEngine omits canOmit(isOmitted), adjusts ВИ, and keeps soft negative stock", async (t) => {
-		if (!databaseReady) {
-			t.skip("PostgreSQL unavailable");
-			return;
-		}
+	test("1. Warehouse VN/VI: clinicalMaterialWriteoffEngine omits canOmit(isOmitted), adjusts ВИ, and keeps soft negative stock", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для competitorParityCore");
 		const res = await app.inject({
 			method: "POST",
-			url: `/api/inventory/${ORG_ID}/deduct/visit`,
+			url: `/api/inventory/${ORG_ID}/auto-bom-deduct`,
 			headers,
 			payload: {
 				visitId: VISIT_ID,
@@ -256,10 +253,7 @@ describe("Competitor Parity Core Integration Suite (Warehouse VN/VI, Jaw Codes, 
 	});
 
 	test("2. Odontogram Jaw Codes: accepts JU/JL/C and 100/101/102 in POST /api/odontogram/status and returns jawCode in GET", async (t) => {
-		if (!databaseReady) {
-			t.skip("PostgreSQL unavailable");
-			return;
-		}
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для competitorParityCore");
 		const postRes = await app.inject({
 			method: "POST",
 			url: "/api/odontogram/status",
@@ -301,10 +295,7 @@ describe("Competitor Parity Core Integration Suite (Warehouse VN/VI, Jaw Codes, 
 	});
 
 	test("3. PriceLockEngine: generateInvoiceHandler returns priceLockStatus & supplementaryAgreement HTML when price differs", async (t) => {
-		if (!databaseReady) {
-			t.skip("PostgreSQL unavailable");
-			return;
-		}
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для competitorParityCore");
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/invoices/generate-from-plan",
@@ -347,10 +338,7 @@ describe("Competitor Parity Core Integration Suite (Warehouse VN/VI, Jaw Codes, 
 	});
 
 	test("4. EGISZ Blank Guard: enforces egiszBlankPermissions (isAllowed=false and patientOptOutRespect)", async (t) => {
-		if (!databaseReady) {
-			t.skip("PostgreSQL unavailable");
-			return;
-		}
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для competitorParityCore");
 		await withTenantWriteCtx(ORG_ID, async (tx) => {
 			await tx.insert(egiszBlankPermissions).values({
 				organizationId: ORG_ID,

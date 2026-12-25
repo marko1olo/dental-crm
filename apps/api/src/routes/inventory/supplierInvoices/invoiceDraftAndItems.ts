@@ -379,7 +379,4 @@ export const registerSupplierInvoiceQueries = (server: FastifyInstance): void =>
 	};
 
 	registerGetWaybills("/:organizationId/waybills");
-	registerGetWaybills("/waybills");
-	registerGetWaybills("/:organizationId/invoices");
-	registerGetWaybills("/invoices");
 };

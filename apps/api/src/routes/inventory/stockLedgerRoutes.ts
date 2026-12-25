@@ -436,16 +436,6 @@ export const stockLedgerRoutes: FastifyPluginAsync = async (
 			handleBatchStockAdjustment(tx, organizationId, request, reply, params.organizationId),
 	});
 
-	defineTenantMutation(server, {
-		method: "POST",
-		path: "/stock/batch-adjust",
-		permission: "inventory.write",
-		authOptions: INVENTORY_WRITE_AUTH,
-		idempotency: "optional_header",
-		handler: async ({ tx, organizationId, request, reply }) =>
-			handleBatchStockAdjustment(tx, organizationId, request, reply),
-	});
-
 	// PATCH adjust stock quantity (staff/admin only)
 	defineTenantMutation(server, {
 		method: "PATCH",
@@ -458,16 +448,5 @@ export const stockLedgerRoutes: FastifyPluginAsync = async (
 			const paramOrgId = parsedParams.success ? parsedParams.data.organizationId : undefined;
 			return handleStockAdjustment(tx, organizationId, request, reply, paramOrgId);
 		},
-	});
-
-	// Dual-Route Parity: unparameterized route using session / token organizationId (Mandate 8n)
-	defineTenantMutation(server, {
-		method: "PATCH",
-		path: "/:itemId/stock",
-		permission: "inventory.write",
-		authOptions: INVENTORY_WRITE_AUTH,
-		idempotency: "optional_header",
-		handler: async ({ tx, organizationId, request, reply }) =>
-			handleStockAdjustment(tx, organizationId, request, reply),
 	});
 };
