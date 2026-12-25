@@ -54,6 +54,16 @@ export interface MaterialBomStats {
 	readonly avgCostFormatted: string;
 }
 
+export interface MaterialBomWarehouseItem {
+	readonly id: string;
+	readonly name: string;
+	readonly stockQuantity: number;
+	readonly criticalThreshold?: number | null | undefined;
+	readonly unitCostRub: string;
+	readonly updatedAt: string;
+	readonly unit?: string | undefined;
+}
+
 export interface ServiceOption {
 	readonly id: string;
 	readonly code: string;

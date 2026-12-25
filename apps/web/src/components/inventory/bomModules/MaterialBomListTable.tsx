@@ -1,16 +1,16 @@
 import { Package, RefreshCw, Sparkles } from "lucide-react";
 import React from "react";
 import { DenteEmptyState } from "../../ui/index.js";
-import type { InventoryItem } from "../inventoryDataMappers.js";
 import { MaterialBomServiceCard } from "./MaterialBomServiceCard.js";
 import type {
+	MaterialBomWarehouseItem,
 	ProcedureMaterialRuleViewItem,
 	ServiceGroupViewItem,
 } from "./materialBomTypes.js";
 
 export interface MaterialBomListTableProps {
 	readonly groupedServices: readonly ServiceGroupViewItem[];
-	readonly warehouseItems: readonly InventoryItem[];
+	readonly warehouseItems: readonly MaterialBomWarehouseItem[];
 	readonly isLoading: boolean;
 	readonly searchQuery: string;
 	readonly isSeeding: boolean;

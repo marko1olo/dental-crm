@@ -131,16 +131,16 @@ export async function checkExistingIdempotentReceipt(
 			replayed: true,
 			queueId: existingRow.id,
 			status: existingRow.status,
-			fnSerial: readOptionalString(storedPayload["fnSerial"]) ?? null,
-			fiscalDocumentNumber: readOptionalString(storedPayload["fiscalDocumentNumber"]) ?? (isZeroAct ? "0" : null),
-			fiscalSign: readOptionalString(storedPayload["fiscalSign"]) ?? (isZeroAct ? "0000000000" : null),
+			fnSerial: isZeroAct ? null : (readOptionalString(storedPayload["fnSerial"]) ?? null),
+			fiscalDocumentNumber: isZeroAct ? null : (readOptionalString(storedPayload["fiscalDocumentNumber"]) ?? null),
+			fiscalSign: isZeroAct ? null : (readOptionalString(storedPayload["fiscalSign"]) ?? null),
 			receiptIssuedAt: existingRow.printedAt
 				? existingRow.printedAt.toISOString()
 				: null,
-			ofdVerificationUrl:
-				readOptionalString(storedPayload["ofdVerificationUrl"]) ??
-				(isZeroAct ? "" : null),
-			qrString: readOptionalString(storedPayload["qrString"]),
+			ofdVerificationUrl: isZeroAct
+				? ""
+				: (readOptionalString(storedPayload["ofdVerificationUrl"]) ?? null),
+			qrString: isZeroAct ? null : (readOptionalString(storedPayload["qrString"]) ?? null),
 			compiledReceipt: storedPayload,
 			hardwareWarning: existingRow.lastError,
 		};

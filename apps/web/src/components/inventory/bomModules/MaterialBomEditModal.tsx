@@ -10,13 +10,16 @@
 import React from "react";
 import { createPortal } from "react-dom";
 import { MaterialBomsRuleModal } from "../MaterialBomsRuleModal.js";
-import type { InventoryItem } from "../inventoryDataMappers.js";
-import type { MaterialBomModalState, ServiceOption } from "./materialBomTypes.js";
+import type {
+	MaterialBomModalState,
+	MaterialBomWarehouseItem,
+	ServiceOption,
+} from "./materialBomTypes.js";
 
 export interface MaterialBomEditModalProps {
 	readonly modalState: MaterialBomModalState | null;
 	readonly availableServices: readonly ServiceOption[];
-	readonly warehouseItems: readonly InventoryItem[];
+	readonly warehouseItems: readonly MaterialBomWarehouseItem[];
 	readonly isSaving: boolean;
 	readonly onClose: () => void;
 	readonly onSave: (e: React.FormEvent) => void;

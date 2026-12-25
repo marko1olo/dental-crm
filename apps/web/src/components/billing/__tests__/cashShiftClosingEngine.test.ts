@@ -438,6 +438,21 @@ describe("cashShiftClosingEngine — 54-FZ Shift Closing & Encashment", () => {
 			});
 			assert.ok(zTape80.includes("ОТЧЕТ О ЗАКРЫТИИ СМЕНЫ (Z)"));
 			assert.ok(zTape80.length > 0);
+
+			// Defaults must never fabricate fake FN/KKT serials or fake FD/FPD when omitted
+			assert.equal(DEFAULT_CLINIC_FISCAL_DETAILS.fnSerialNumber, "");
+			assert.equal(DEFAULT_CLINIC_FISCAL_DETAILS.kktRegNumber, "");
+			assert.equal(DEFAULT_CLINIC_FISCAL_DETAILS.kktSerialNumber, "");
+			const previewTape = generateMonospacedTapeText({
+				reportType: "x_report",
+				reconciliation: rec,
+			});
+			assert.equal(previewTape.includes("9960440302145896"), false);
+			assert.equal(previewTape.includes("0004829104058291"), false);
+			assert.equal(previewTape.includes("3920194821"), false);
+			assert.equal(previewTape.includes("ФН №:"), false);
+			assert.equal(previewTape.includes("ФД №:"), false);
+			assert.equal(previewTape.includes("ФПД:"), false);
 		});
 	});
 

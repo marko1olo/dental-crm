@@ -2,7 +2,7 @@ import {
 	type Ffd12CorrectionType,
 	type Ffd12OperationType,
 	type Ffd12TaxationSystem,
-	computeFpd54Fz,
+	format54FzFtsQrString,
 	formatDateKeyInTimeZone,
 	kopecksToNumericString,
 	resolveValidIanaTimeZone,
@@ -47,6 +47,10 @@ export interface GenerateFiscalReceiptParams {
 	readonly payerType?: "individual" | "legal_entity" | undefined;
 	readonly buyerInn?: string | undefined;
 	readonly buyerName?: string | undefined;
+	readonly fnSerial?: string | undefined;
+	readonly fiscalDocumentNumber?: string | number | undefined;
+	readonly fiscalSign?: string | undefined;
+	readonly ofdUrl?: string | undefined;
 	readonly clinicTimezone?: string | null | undefined;
 	readonly now?: Date | undefined;
 }
@@ -72,12 +76,13 @@ export function generateFiscalReceipt(params: GenerateFiscalReceiptParams): Fisc
 
 	const {
 		items, splitPayment, patientId, patientName, customerContact,
-		cashierFullName = "Кассир-администратор", cashierInn, clinicLegalName = defaultClinicName,
+		cashierFullName = "", cashierInn, clinicLegalName = defaultClinicName,
 		clinicInn = defaultClinicInn, clinicAddress = defaultClinicAddress, taxationSystem = "usn_income",
-		customReceiptNumber, shiftNumber = 42, operationType = "income", isCorrection = false,
+		customReceiptNumber, shiftNumber = 0, operationType = "income", isCorrection = false,
 		correctionType, correctionDocDate, correctionDocNumber, correctionReason, originalReceiptNumber,
 		originalFiscalDocumentNumber, originalFiscalSign, refundReason, payerType = "individual", buyerInn, buyerName,
-		clinicTimezone, now: nowParam,
+		fnSerial: passedFnSerial, fiscalDocumentNumber: passedFiscalDocumentNumber, fiscalSign: passedFiscalSign,
+		ofdUrl: passedOfdUrl, clinicTimezone, now: nowParam,
 	} = params;
 
 	const fiscalData = mapTreatmentItemsToFiscalReceipt(items);
@@ -88,10 +93,40 @@ export function generateFiscalReceipt(params: GenerateFiscalReceiptParams): Fisc
 	const isWarrantyZeroAct = payments.totalKopecks === 0;
 	const prefix = isWarrantyZeroAct ? "АКТ-ГАР" : operationType === "income_return" ? "CHK-RET" : isCorrection ? "CHK-COR" : "CHK";
 	const receiptNumber = customReceiptNumber || `${prefix}-${clinicYear}-0001`;
-	const fnSerial = isWarrantyZeroAct ? "" : "9960440301234567";
-	const fiscalDocumentNumber = isWarrantyZeroAct ? "" : "1001";
-	const fiscalSign = isWarrantyZeroAct ? "" : computeFpd54Fz({ fnSerial, fiscalDocumentNumber, issuedAt: now, totalKopecks: payments.totalKopecks, operationType, clinicTimezone: resolvedTz });
-	const ofdUrl = isWarrantyZeroAct ? "" : `https://ofd.ru/check?fn=${fnSerial}&fd=${fiscalDocumentNumber}&fpd=${fiscalSign}&s=${kopecksToNumericString(payments.totalKopecks)}&n=${operationType === "income_return" ? "2" : "1"}`;
+	const rawFnSerial = !isWarrantyZeroAct && typeof passedFnSerial === "string" ? passedFnSerial.trim() : "";
+	const rawFiscalDocNumber =
+		!isWarrantyZeroAct &&
+		(typeof passedFiscalDocumentNumber === "string" || typeof passedFiscalDocumentNumber === "number")
+			? String(passedFiscalDocumentNumber).trim()
+			: "";
+	const rawFiscalSign = !isWarrantyZeroAct && typeof passedFiscalSign === "string" ? passedFiscalSign.trim() : "";
+	const hasRealKktRequisites =
+		!isWarrantyZeroAct &&
+		rawFnSerial.length > 0 &&
+		rawFiscalDocNumber.length > 0 &&
+		rawFiscalSign.length > 0;
+
+	const fnSerial = hasRealKktRequisites ? rawFnSerial : "";
+	const fiscalDocumentNumber = hasRealKktRequisites ? rawFiscalDocNumber : "";
+	const fiscalSign = hasRealKktRequisites ? rawFiscalSign : "";
+	const operationCode =
+		operationType === "income_return" ? 2 : operationType === "expense" ? 3 : operationType === "expense_return" ? 4 : 1;
+	const ofdUrl = hasRealKktRequisites
+		? (passedOfdUrl?.trim() ||
+			`https://ofd.ru/check?fn=${encodeURIComponent(fnSerial)}&fd=${encodeURIComponent(fiscalDocumentNumber)}&fpd=${encodeURIComponent(fiscalSign)}&s=${kopecksToNumericString(payments.totalKopecks)}&n=${operationCode}`)
+		: "";
+	const qrString = hasRealKktRequisites
+		? format54FzFtsQrString({
+				issuedAt: now,
+				totalKopecks: payments.totalKopecks,
+				fnSerial,
+				fiscalDocumentNumber,
+				fiscalSign,
+				operationType: operationCode,
+				clinicTimezone: resolvedTz,
+			})
+		: undefined;
+	const isNonFiscalPreview = !isWarrantyZeroAct && !hasRealKktRequisites;
 
 	let sbpPayloadUrl: string | undefined;
 	let sbpCrc16: string | undefined;
@@ -113,6 +148,9 @@ export function generateFiscalReceipt(params: GenerateFiscalReceiptParams): Fisc
 		...(splitPayment.guaranteeLetterNumber ? { guaranteeLetterNumber: splitPayment.guaranteeLetterNumber } : {}),
 		patientCoPayRub: payments.patientCoPayRub, taxDeductionCategory: fiscalData.taxDeductionSummaryCode,
 		taxDeductionBreakdown: calculateTaxDeductionBreakdown(fiscalData.items), ofdUrl,
+		...(qrString ? { qrString } : {}),
+		isFiscalized: hasRealKktRequisites,
+		isNonFiscalPreview,
 		...(sbpPayloadUrl ? { sbpPayloadUrl } : {}), ...(sbpCrc16 ? { sbpCrc16 } : {}),
 		operationType, operationTypeName: FFD12_OPERATION_LABELS[operationType] || "Приход",
 		...(isCorrection ? { isCorrection: true } : {}), ...(correctionType ? { correctionType, correctionTypeName: FFD12_CORRECTION_LABELS[correctionType] } : {}),

@@ -6,11 +6,12 @@ import {
 } from "../../../lib/apiResponseHandler.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { isDemoShowcaseMode } from "../../../utils/demoModeEngine.js";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
 import { showToast } from "../../GlobalToast.js";
-import type { InventoryItem } from "../inventoryDataMappers.js";
 import {
 	buildCanonicalFallbackBomRules,
 	buildCanonicalFallbackWarehouseItems,
+	type MaterialBomWarehouseItem,
 	type ProcedureMaterialRuleViewItem,
 } from "./materialBomTypes.js";
 import { useMaterialBomsComputations } from "./useMaterialBomsComputations.js";
@@ -25,6 +26,31 @@ function isBomRuleItem(value: unknown): value is ProcedureMaterialRuleViewItem {
 	);
 }
 
+export function mapRawWarehouseItemForBom(
+	r: Record<string, unknown>,
+): MaterialBomWarehouseItem {
+	const parsedStock = parseStrictFiniteNumber(
+		r.stockQuantity ?? r.stock_quantity ?? r.currentQty ?? r.current_qty,
+	);
+	const parsedThreshold = parseStrictFiniteNumber(
+		r.criticalThreshold ?? r.critical_threshold ?? r.minQty ?? r.min_qty,
+	);
+	const parsedUnitCost = parseStrictFiniteNumber(
+		r.unitCostRub ?? r.unit_cost_rub ?? r.pricePerUnit ?? r.price_per_unit,
+	);
+	return {
+		id: String(r.id ?? ""),
+		name: String(r.name ?? ""),
+		stockQuantity: parsedStock ?? 0,
+		criticalThreshold:
+			parsedThreshold !== null && parsedThreshold >= 0 ? parsedThreshold : null,
+		unitCostRub:
+			parsedUnitCost !== null && parsedUnitCost >= 0 ? String(parsedUnitCost) : "0",
+		updatedAt: String(r.updatedAt ?? ""),
+		unit: String(r.unit ?? "шт."),
+	};
+}
+
 export interface UseMaterialBomsDataParams {
 	readonly orgId: string;
 	readonly getHeaders: (extra?: Record<string, string>) => Record<string, string>;
@@ -37,7 +63,7 @@ export function useMaterialBomsData({
 	dashboardServices,
 }: UseMaterialBomsDataParams) {
 	const [rules, setRules] = useState<ProcedureMaterialRuleViewItem[]>([]);
-	const [warehouseItems, setWarehouseItems] = useState<InventoryItem[]>([]);
+	const [warehouseItems, setWarehouseItems] = useState<MaterialBomWarehouseItem[]>([]);
 	const [isLoading, setIsLoading] = useState(true);
 	const [loadError, setLoadError] = useState<string | null>(null);
 	const [searchQuery, setSearchQuery] = useState("");
@@ -94,17 +120,7 @@ export function useMaterialBomsData({
 			setRules(loadedRules);
 
 			if (rawItems.length > 0) {
-				setWarehouseItems(
-					rawItems.map((r) => ({
-						id: String(r.id ?? ""),
-						name: String(r.name ?? ""),
-						stockQuantity: Number(r.stockQuantity ?? r.currentQty ?? 0),
-						criticalThreshold: Number(r.criticalThreshold ?? 0),
-						unitCostRub: String(r.unitCostRub ?? "0"),
-						updatedAt: String(r.updatedAt ?? ""),
-						unit: String(r.unit ?? "шт."),
-					})),
-				);
+				setWarehouseItems(rawItems.map(mapRawWarehouseItemForBom));
 			} else if (isDemo) {
 				setWarehouseItems(buildCanonicalFallbackWarehouseItems());
 			} else {

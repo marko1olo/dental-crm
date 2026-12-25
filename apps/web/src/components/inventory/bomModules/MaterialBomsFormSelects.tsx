@@ -1,12 +1,12 @@
 import React from "react";
 import type { ProcedureRuleModalState } from "../MaterialBomsRuleModal.js";
-import type { InventoryItem } from "../useInventoryLogic.js";
+import type { MaterialBomWarehouseItem } from "./materialBomTypes.js";
 import { DenteSelect } from "../../ui/index.js";
 
 export interface MaterialBomsFormSelectsProps {
 	readonly modalState: ProcedureRuleModalState;
 	readonly availableServices: readonly { id: string; code?: string | null; title: string }[];
-	readonly warehouseItems: readonly InventoryItem[];
+	readonly warehouseItems: readonly MaterialBomWarehouseItem[];
 	readonly onChangeModalState: (next: ProcedureRuleModalState) => void;
 	readonly serviceError?: string | undefined;
 	readonly inventoryItemError?: string | undefined;

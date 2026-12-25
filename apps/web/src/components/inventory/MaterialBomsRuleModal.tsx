@@ -9,7 +9,7 @@ import { showToast } from "../GlobalToast";
 import { ResponsiveModalSurface } from "../ui/index.js";
 import { MaterialBomsQuickCatalogContent } from "./MaterialBomsQuickCatalogModal.js";
 import { MaterialBomsRuleForm } from "./bomModules/MaterialBomsRuleForm.js";
-import type { InventoryItem } from "./useInventoryLogic.js";
+import type { MaterialBomWarehouseItem } from "./bomModules/materialBomTypes.js";
 
 export interface ProcedureRuleModalState {
 	isOpen: boolean;
@@ -22,7 +22,7 @@ export interface ProcedureRuleModalState {
 export interface MaterialBomsRuleModalProps {
 	readonly modalState: ProcedureRuleModalState | null;
 	readonly availableServices: readonly { id: string; code?: string | null; title: string }[];
-	readonly warehouseItems: readonly InventoryItem[];
+	readonly warehouseItems: readonly MaterialBomWarehouseItem[];
 	readonly isSaving: boolean;
 	readonly onClose: () => void;
 	readonly onSave: (e: React.FormEvent) => void;

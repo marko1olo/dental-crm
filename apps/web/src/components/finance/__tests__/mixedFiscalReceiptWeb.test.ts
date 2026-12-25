@@ -201,6 +201,9 @@ describe("Web 54-FZ Mixed Fiscal Receipts & Gift Certificates Suite", () => {
 			patientName: "Иванов Иван Иванович",
 			customerContact: "+7 999 123-45-67",
 			payerType: "individual", // Physical person: NO INN required
+			fnSerial: "7284440500998877",
+			fiscalDocumentNumber: "2048",
+			fiscalSign: "2718281828",
 		});
 
 		assert.equal(receipt.totalRub, 6200);
@@ -214,7 +217,26 @@ describe("Web 54-FZ Mixed Fiscal Receipts & Gift Certificates Suite", () => {
 		assert.equal(receipt.buyerInn, undefined);
 		assert.equal(receipt.payerType, "individual");
 
-		// OFD url contains exact amount
+		// OFD url contains exact amount and real KKT requisites
+		assert.equal(receipt.isFiscalized, true);
 		assert.ok(receipt.ofdUrl.includes("s=6200.00"));
+		assert.ok(receipt.ofdUrl.includes("fn=7284440500998877"));
+		assert.ok(receipt.ofdUrl.includes("fd=2048"));
+		assert.ok(receipt.ofdUrl.includes("fpd=2718281828"));
+
+		// Preview without KKT requisites must not fabricate FN/FD/FPD or OFD URL
+		const preview = generateFiscalReceipt54Fz({
+			items: [medicalItem, retailCuraprox],
+			splitPayment: { cardRub: 6200 },
+			patientId: "pat-12345",
+			patientName: "Иванов Иван Иванович",
+			customerContact: "+7 999 123-45-67",
+			payerType: "individual",
+		});
+		assert.equal(preview.isNonFiscalPreview, true);
+		assert.equal(preview.fnSerial, "");
+		assert.equal(preview.fiscalDocumentNumber, "");
+		assert.equal(preview.fiscalSign, "");
+		assert.equal(preview.ofdUrl, "");
 	});
 });

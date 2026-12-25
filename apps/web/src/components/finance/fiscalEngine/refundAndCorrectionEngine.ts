@@ -114,7 +114,7 @@ export function generateFiscalRefundReceipt(params: {
 		refundReason,
 		splitRefund,
 		customReceiptNumber,
-		cashierFullName = originalReceipt.cashierFullName || "Кассир-администратор",
+		cashierFullName = originalReceipt.cashierFullName?.trim() || "",
 	} = params;
 
 	const fiscalItemsData = mapTreatmentItemsToFiscalReceipt(items);

@@ -53,6 +53,9 @@ export interface FiscalReceiptResult {
 	readonly taxDeductionCategory: "1" | "2";
 	readonly taxDeductionBreakdown?: TaxDeductionReceiptBreakdown | undefined;
 	readonly ofdUrl: string;
+	readonly qrString?: string | undefined;
+	readonly isFiscalized?: boolean | undefined;
+	readonly isNonFiscalPreview?: boolean | undefined;
 	readonly sbpPayloadUrl?: string | undefined;
 	readonly sbpCrc16?: string | undefined;
 	readonly operationType: Ffd12OperationType;

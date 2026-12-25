@@ -585,7 +585,84 @@ describe("🏛️ Red Team Cashbox (54-FZ), Multi-Tender Split & Soft Negative S
 			result.warrantyActNumber && result.warrantyActNumber.startsWith("АКТ-ГАР-"),
 			`Номер акта должен иметь формат АКТ-ГАР-... (получен: ${result.warrantyActNumber})`,
 		);
-		assert.strictEqual(result.fiscalDocumentNumber, "0", "Фискальный номер для внутреннего акта должен быть 0");
+		assert.strictEqual(result.fnSerial, null, "Гарантийный акт 0 ₽ не должен фабриковать ФН (0000000000000000)");
+		assert.strictEqual(result.fiscalDocumentNumber, null, "Гарантийный акт 0 ₽ не должен фабриковать ФД (0)");
+		assert.strictEqual(result.fiscalSign, null, "Гарантийный акт 0 ₽ не должен фабриковать ФПД (0000000000)");
+		assert.strictEqual(result.ofdVerificationUrl, "", "OFD URL для внутреннего акта 0 ₽ должен быть пустым");
+		assert.strictEqual(result.qrString, null, "QR-строка ФН для внутреннего акта 0 ₽ должна быть null");
+		assert.ok(!response.body.includes("0000000000000000"), "Ответ API не должен содержать фейковый ФН 0000000000000000");
+		assert.ok(!response.body.includes("0000000000"), "Ответ API не должен содержать фейковый ФПД 0000000000");
+
+		// Проверяем, что в БД fiscal_receipt_queue.payload_json тоже нет фейковых нулевых реквизитов
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			const [storedRow] = await tx
+				.select()
+				.from(fiscalReceiptQueue)
+				.where(
+					and(
+						eq(fiscalReceiptQueue.id, result.queueId),
+						eq(fiscalReceiptQueue.organizationId, ORG_ID),
+					),
+				)
+				.limit(1);
+			assert.ok(storedRow, "Гарантийный акт должен быть сохранён в fiscal_receipt_queue");
+			const storedPayload = storedRow.payloadJson as Record<string, unknown>;
+			assert.strictEqual(storedPayload.fnSerial, null);
+			assert.strictEqual(storedPayload.fiscalDocumentNumber, null);
+			assert.strictEqual(storedPayload.fiscalSign, null);
+			assert.strictEqual(storedPayload.ofdVerificationUrl, "");
+			assert.strictEqual(storedPayload.qrString, null);
+			const serialized = JSON.stringify(storedPayload);
+			assert.ok(!serialized.includes("0000000000000000"), "payloadJson не должен содержать фейковый ФН");
+			assert.ok(!serialized.includes("0000000000"), "payloadJson не должен содержать фейковый ФПД");
+		});
+
+		// Идемпотентный повторный запрос гарантийного акта тоже не должен возвращать фейковые ФН/ФД/ФПД
+		const replayResponse = await app.inject({
+			method: "POST",
+			url: "/api/fiscal/receipts",
+			headers: {
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: adminStaffToken,
+				"idempotency-key": mutationId,
+			},
+			payload: {
+				patientId: PATIENT_ID,
+				payerType: "physical_person",
+				customerContact: "+79991112233",
+				customerName: "Иванов Иван Иванович",
+				cashierFullName: "Д-р Смирнов А. В.",
+				totalKopecks: 0,
+				cashKopecks: 0,
+				electronicCardKopecks: 0,
+				sbpKopecks: 0,
+				prepaidKopecks: 0,
+				items: [
+					{
+						name: "Гарантийная коррекция реставрации (100% скидка врача)",
+						priceKopecks: 0,
+						quantity: 1,
+						amountKopecks: 0,
+						medicalServiceCode804n: "A16.07.002.099",
+						subject: "service",
+						method: "full_payment",
+						vatRate: "vat_none",
+						measure: "piece",
+					},
+				],
+			},
+		});
+		assert.strictEqual(replayResponse.statusCode, 200, `Идемпотентный повтор должен вернуть 200 OK. Ответ: ${replayResponse.body}`);
+		const replayBody = replayResponse.json();
+		assert.strictEqual(replayBody.replayed, true);
+		assert.strictEqual(replayBody.isWarrantyZeroAct, true);
+		assert.strictEqual(replayBody.fnSerial, null);
+		assert.strictEqual(replayBody.fiscalDocumentNumber, null);
+		assert.strictEqual(replayBody.fiscalSign, null);
+		assert.strictEqual(replayBody.ofdVerificationUrl, "");
+		assert.strictEqual(replayBody.qrString, null);
+		assert.ok(!replayResponse.body.includes("0000000000000000"));
+		assert.ok(!replayResponse.body.includes("0000000000"));
 	});
 
 	test("5. Mandate 8zp: ACID Idempotency prevents double-charging and repeat mutations", async () => {

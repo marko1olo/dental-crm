@@ -414,7 +414,10 @@ export async function applyCashBoxFiscalReceipt(
 			amountKopecks: cashKopBig,
 			balanceBeforeKopecks: balanceBeforeKop,
 			balanceAfterKopecks: balanceAfterKop,
-			reasonText: `Кассовый чек (наличные) №${printResult.fiscalDocumentNumber || "б/н"}`,
+			reasonText:
+				data.totalKopecks === 0
+					? "Акт гарантийного обслуживания / списания услуг (скидка 100%, 0.00 ₽)"
+					: `Кассовый чек (наличные) №${printResult.fiscalDocumentNumber || "б/н"}`,
 			operatorName: data.cashierFullName || null,
 			patientId: validPatientId,
 			kkmDocNumber: printResult.fiscalDocumentNumber ? String(printResult.fiscalDocumentNumber) : null,

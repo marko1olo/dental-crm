@@ -3,14 +3,14 @@ import React, { useState } from "react";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui/index.js";
 import type { ProcedureRuleModalState } from "../MaterialBomsRuleModal.js";
-import type { InventoryItem } from "../useInventoryLogic.js";
+import type { MaterialBomWarehouseItem } from "./materialBomTypes.js";
 import { MaterialBomsFormSelects } from "./MaterialBomsFormSelects.js";
 import { MaterialBomsQuantityGroup } from "./MaterialBomsQuantityGroup.js";
 
 export interface MaterialBomsRuleFormProps {
 	readonly modalState: ProcedureRuleModalState;
 	readonly availableServices: readonly { id: string; code?: string | null; title: string }[];
-	readonly warehouseItems: readonly InventoryItem[];
+	readonly warehouseItems: readonly MaterialBomWarehouseItem[];
 	readonly isSaving: boolean;
 	readonly onSave: (e: React.FormEvent) => void;
 	readonly onClose: () => void;

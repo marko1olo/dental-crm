@@ -28,7 +28,7 @@ function formatFiscalTapeTimestamp(iso: string | null | undefined, tz: string): 
 }
 
 export function generateMonospacedTapeText(params: FiscalTapeParams): string {
-	const { reportType, reconciliation: rec, tapeWidth = "58mm", fiscalDocNumber = "00042", fiscalSign = "3920194821" } = params;
+	const { reportType, reconciliation: rec, tapeWidth = "58mm", fiscalDocNumber = "", fiscalSign = "" } = params;
 	const tz = resolveClinicTimeZone(params.clinicTimezone);
 	const clinic: ClinicFiscalDetails = { ...DEFAULT_CLINIC_FISCAL_DETAILS, ...(params.clinic || {}) };
 	const cols = tapeWidth === "80mm" ? 44 : 32;
@@ -95,12 +95,12 @@ export function generateMonospacedTapeText(params: FiscalTapeParams): string {
 		row("Сдано в инкассацию:", fmt(rec.encashmentAmountRub)),
 		row("Остаток на след. смену:", fmt(rec.retainedNextShiftChangeFundRub)),
 		divLine,
-		row("РН ККТ:", clinic.kktRegNumber),
-		row("ЗН ККТ:", clinic.kktSerialNumber),
-		row("ФН №:", clinic.fnSerialNumber),
-		row("ФД №:", fiscalDocNumber),
-		row("ФПД:", fiscalSign),
-		row("ОФД:", clinic.ofdName),
+		...(clinic.kktRegNumber ? [row("РН ККТ:", clinic.kktRegNumber)] : []),
+		...(clinic.kktSerialNumber ? [row("ЗН ККТ:", clinic.kktSerialNumber)] : []),
+		...(clinic.fnSerialNumber ? [row("ФН №:", clinic.fnSerialNumber)] : []),
+		...(fiscalDocNumber ? [row("ФД №:", fiscalDocNumber)] : []),
+		...(fiscalSign ? [row("ФПД:", fiscalSign)] : []),
+		...(clinic.ofdName ? [row("ОФД:", clinic.ofdName)] : []),
 		divLine,
 		center("СПАСИБО ЗА РАБОТУ!"),
 		center("CRM DENTE • Касса и чеки"),

@@ -103,7 +103,7 @@ export async function handleFiscalReceipt(
 				.returning();
 
 			await applyCashBoxFiscalReceipt(tx, orgId, data, {
-				fiscalDocumentNumber: "0",
+				fiscalDocumentNumber: null,
 				ofdVerificationUrl: "",
 			});
 
@@ -115,9 +115,9 @@ export async function handleFiscalReceipt(
 				queueId: queueRow?.id,
 				status: "printed",
 				queueStatus: "printed",
-				fnSerial: "0000000000000000",
-				fiscalDocumentNumber: "0",
-				fiscalSign: "0000000000",
+				fnSerial: null,
+				fiscalDocumentNumber: null,
+				fiscalSign: null,
 				receiptIssuedAt: now.toISOString(),
 				ofdVerificationUrl: "",
 				qrString: null,
