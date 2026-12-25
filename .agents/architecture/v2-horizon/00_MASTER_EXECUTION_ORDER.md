@@ -117,22 +117,25 @@ flowchart TD
   L1 --> A --> B1 --> B2 --> B3 --> C
 ```
 
-### Оперативный конвейер (`2026-12-24`, `HEAD = d8b33617fd`, `DDL 0354`, Тихое окно — `0` активных слотов)
+### Оперативный конвейер (`2026-12-25`, `HEAD = 828aaa275f`, **`DDL 0355`**, Тихое окно — `0` активных слотов)
 
 > 📦 *Закрытые срезы `09.12–15.12.2026` перенесены 1:1 в [`_archive/README_ARCHIVE.md`](./_archive/README_ARCHIVE.md) §3; полная история Claim-замков `09.12–22.12.2026` — в [`SYSTEMIC_ROT_RATCHET_ARCHIVE.md`](file:///C:/Clinic_MVP/dental-crm/SYSTEMIC_ROT_RATCHET_ARCHIVE.md).*
 
-| Волна / Слот | Статус (`2026-12-24`) | Коммит в `origin/main` | Инструментальный итог |
+| Волна / Слот | Статус (`2026-12-25`) | Коммит в `origin/main` | Инструментальный итог |
 |---|---|---|---|
-| `ROT-034` (`Wave 0 + 1 + 2A + 2B + 3A + Final Free-11`) | **✅ DONE (все 11 свободных закрыты)** | `6a1c5a7891`, `66c2290547`, `bdf05de99a`, `67666938c9`, `559c8aa2eb`, `2bbb2717e2` | `ZERO_UI_CALLER_API_EXPORTS`: **`181 → 39`** (`only_unmounted_ui_callers: 1 → 0`), `multipleImplementations`: **`289 → 286`**, `2× flash ACCEPT 9.2–9.5/10`; остались 39 `Кат. C` V3/Control-Plane |
+| `08X` Радар забытых зон (`18` зон) | **✅ DONE (`18/18`)** | `e67418bf45`, `f22130b6eb`, `d7a837453f`, `0fa4ef3a6c`, `0169777a38`, `e590eba06b`, `6b48e13229`, `9039e08b0f`, `6521906e65`, `0034a22418`, `ec0ed08ae0` | 8 эквайринг-адаптеров, гонки записи/ДМС/рассрочек/merge/инвайтов, ТВ-зал 152-ФЗ, ЗТЛ/FEFO, HEIC OOM, A4/НДФЛ net `BIGINT`, импорт BOM/кодировки, нишевые студии (`2× flash ACCEPT 9.5–9.7/10`) |
+| `08W` Пароли, PIN, сессии, BIP-39 (`A + B`) | **✅ DONE (`DDL 0355`)** | `9a9191a2d8`, `810c88bd81` | `auth_recovery_tokens` (`FORCE RLS`+`initPlan`), 12 слов BIP-39 A4, анти-DoS `(ip+id)`, strict loopback, LRU-сессии, `ReauthOverlay`, `clinicSecurityPolicy`, 0 `бит` (`2× flash ACCEPT 9.2–9.5/10`, `migration-drift = 0`) |
+| `DeadRoutes Batch 1+2` | **✅ DONE** | `340e628d6b`, `be5ed3d5e8` | `KNOWN_DEAD_ROUTES: 63 → 37`, **`ZERO_UI_CALLER_API_EXPORTS: 39 → 0`** (`0/665`), `multipleImplementations: 285 → 273` (`2× flash ACCEPT 9.2/10`) |
+| `Pricelist BigInt` + `API SSOT` + `apptConfirm:501` | **✅ DONE** | `d6eed7ed1a`, `020e6d3e57`, `828aaa275f` | Единый `BigInt` half-up пересчёт, `serviceIds: []` guard, SSOT `escapeCsvCell`, 2FP `orthoBillingService`, `wave8` `11/11`, `neon12` `9/9`, `appointmentConfirmation` `21/21` |
+| `ROT-034` (`Wave 0 + 1 + 2A + 2B + 3A + Final Free-11`) | **✅ DONE** | `6a1c5a7891`, `66c2290547`, `bdf05de99a`, `67666938c9`, `559c8aa2eb`, `2bbb2717e2` | `ZERO_UI_CALLER_API_EXPORTS: 181 → 39 → 0`, `2× flash ACCEPT 9.2–9.5/10` |
 | `AgentHarness-R4B` + `R4C` (`08S §13`) | **✅ DONE** | `e72b5156c0`, `b6d3827372` | 4-слойная прозрачность (`reason_ru`, `step_note`, `stepOutcome`, `CopilotTurnSummaryCard`), `2× flash ACCEPT 9.5–9.6/10` |
 | `08V` LAN Topology + Watchdog + Red-Team | **✅ DONE** | `e135a037b9` | PIN `429`, DHCP auto-rebind, Split-Brain, CMOS `-24ч`, атомарный `DENTETB2`, 8-проверочный Watchdog (`2× flash ACCEPT 9.3/10`, `60/60 PASS`) |
-| `GuardHardener` + `AntiBypass-V2` + `ZeroNewLegacyDebt` | **✅ DONE** | `5d879b5416`, `78fb10df9f`, `d8b33617fd` | 10+ обходов халтурщиков закрыто, `scripts = 205/205`, 4 новых AST-правила обнулены (`0/0/0/0`), `sanitary-baseline` затянут (`floors.tests = 23 119`) |
-| Сквозная чистка фантомов & тихих нулей (`Shared+API`, `Web`, `ClinicalModals`, `Documents`, `Payroll+Settings`) | **✅ DONE (Волна 1)** | `871845e5d9`, `d0c3188423`, `ff577eeb52`, `f447292510`, `79876ebfb9` | `shared+api` `silent-number-zero-fallback = 0`; по монорепо: `phantom-clinical-default 110→62`, `phantom-actor-fallback 539→351`, `silent-number-zero-fallback 308→155` |
-| `W74 / H-75` Api ClinicTimezone & FakeRequisites | **✅ DONE (`apps/api`)** | `fa64f57b34` | `clinicTime: 23 → 0`, `locale_date_missing_timezone: 9 → 0`, 3-поясные полночные 6Г-тесты (`6/6 PASS`) |
+| `GuardHardener` + `AntiBypass-V2` + `ZeroNewLegacyDebt` | **✅ DONE** | `5d879b5416`, `78fb10df9f`, `d8b33617fd` | `scripts = 205/205`, **33/37** AST-правил в чистом `0` (`phantom-clinical-default = 0`, `silent-number-zero-fallback = 0`, `phantom-actor-fallback = 269`, `type-assertion = 1510`, `floors.tests = 23 462`) |
 
 **Очередь следующего такта:**
-1. Добить остаточные фронтовые фантомы (`phantom-clinical-default: 62 → 0`, `silent-number-zero-fallback: 155 → 0`, `phantom-actor-fallback: 351 → 0`) и `W74` `clinicTime` во фронтенде.
-2. Предрелизные волны `W78–W80` (`08T`) → `W30/W31` 70-Screen E2E & 15 DoD.
+1. **`DDL 0356` (`clinical_tasks`):** выровнять `completed_at`/`updated_at` с `0000`/Drizzle, снести 2 дубля индексов и `getClinicalTaskColumns()`.
+2. **`BulkPriceAdjusterSheet.tsx` + `Lab` фантомы (`22+` из `269`) + `csvExport.ts` SSOT** (4-State PNG).
+3. **Остаточные `37` `KNOWN_DEAD_ROUTES`** (`11` `migration/*`, `10` `egisz/n3health/*`, `3` `sberbank/pos/*`) → предрелизные волны `W78–W80` (`08T`) → `W30/W31` 70-Screen E2E & 15 DoD.
 
 ### 2.1. Эшелон XVII — «Правда, Целостность и Приёмка» (`W71–W76`, `H-72..H-77`, `0` DDL, добавлен L1 `2026-12-20`)
 

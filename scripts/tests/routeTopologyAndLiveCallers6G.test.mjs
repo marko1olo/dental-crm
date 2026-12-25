@@ -487,8 +487,8 @@ test("KNOWN_DEAD_ROUTES и MAX_MULTIPLE_IMPLEMENTATIONS в scripts/check-route-c
 			"Запрещено добавлять маршруты в KNOWN_DEAD_ROUTES! Подключи *Api.ts + UI или удали дубль по 2FP (05C).",
 	);
 	assert.ok(
-		maxMulti !== null && maxMulti <= 274,
-		`MAX_MULTIPLE_IMPLEMENTATIONS нарушил храповик (потолок 274, стало ${maxMulti}). ` +
+		maxMulti !== null && maxMulti <= 273,
+		`MAX_MULTIPLE_IMPLEMENTATIONS нарушил храповик (потолок 273, стало ${maxMulti}). ` +
 			"Запрещено поднимать потолок клиентских дублей — консолидируй вызовы в *Api.ts (05C H-57C)!",
 	);
 

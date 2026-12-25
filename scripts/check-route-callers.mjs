@@ -1005,7 +1005,7 @@ console.log(
 	`ZERO_UI_CALLER_API_EXPORTS (*Api*.ts):   ${zeroUiApiReport.zeroUiExports.length} из ${zeroUiApiReport.totalExports} (живых: ${zeroUiApiReport.liveDirectCount} прямых + ${zeroUiApiReport.liveTransitiveCount} транзитивных; ${zeroUiApiDurationMs} мс)`,
 );
 
-const MAX_MULTIPLE_IMPLEMENTATIONS = 274;
+const MAX_MULTIPLE_IMPLEMENTATIONS = 273;
 const MAX_ZERO_UI_CALLER_API_EXPORTS = 0;
 
 /**

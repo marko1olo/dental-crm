@@ -7,7 +7,7 @@
     "double-cast": 0,
     "as-never": 0,
     "record-cast": 0,
-    "type-assertion": 1518,
+    "type-assertion": 1510,
     "non-null-assertion": 0,
     "ts-suppression": 0,
     "linter-suppression": 0,
@@ -20,9 +20,9 @@
     "prod-imports-test-code": 0,
     "test-env-sniff": 0,
     "float-money-division": 0,
-    "phantom-clinical-default": 62,
-    "phantom-actor-fallback": 351,
-    "silent-number-zero-fallback": 155,
+    "phantom-clinical-default": 0,
+    "phantom-actor-fallback": 269,
+    "silent-number-zero-fallback": 0,
     "uppercase-button": 0,
     "test-no-assertion": 0,
     "test-sut-verify-as-assertion": 0,
@@ -41,8 +41,8 @@
     "test-unsafe-double-cast": 495
   },
   "floors": {
-    "prodFiles": 12591,
-    "testFiles": 3083,
-    "tests": 23119
+    "prodFiles": 12629,
+    "testFiles": 3141,
+    "tests": 23462
   }
 }
