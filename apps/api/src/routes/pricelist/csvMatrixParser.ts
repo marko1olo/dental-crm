@@ -1,21 +1,4 @@
 /**
- * Escapes a cell value for RFC 4180 CSV compliance.
- */
-export function escapeCsvCell(value: unknown, delimiter = ";"): string {
-	if (value === null || value === undefined) return "";
-	const str = String(value);
-	if (
-		str.includes(delimiter) ||
-		str.includes('"') ||
-		str.includes("\n") ||
-		str.includes("\r")
-	) {
-		return `"${str.replace(/"/g, '""')}"`;
-	}
-	return str;
-}
-
-/**
  * Universal CSV / TSV text to matrix parser (RFC 4180 compliant with UTF-8 BOM stripping).
  */
 export function parseCsvToMatrix(text: string): string[][] {

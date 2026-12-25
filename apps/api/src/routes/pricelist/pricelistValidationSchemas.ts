@@ -1,3 +1,4 @@
+import { moneyRubSchema } from "@dental/shared";
 import { z } from "zod";
 
 export const seedBodySchema = z
@@ -9,23 +10,27 @@ export type SeedBodyInput = z.infer<typeof seedBodySchema>;
 
 export const batchRepriceBodySchema = z
 	.object({
-		percentChange: z.number().min(-90).max(500).optional(),
-		fixedRubChange: z.number().min(-100000).max(100000).optional(),
+		percentChange: z.number().finite().min(-90).max(500).optional(),
+		fixedRubChange: moneyRubSchema
+			.refine((v) => v >= -100_000 && v <= 100_000, {
+				message: "Фиксированная корректировка в рублях должна быть в диапазоне от -100 000 до 100 000 ₽.",
+			})
+			.optional(),
 		roundMode: z.enum(["none", "round_10", "round_50", "round_100"]).default("none"),
-		category: z.string().optional(),
-		specialty: z.string().optional(),
-		serviceIds: z.array(z.string().uuid()).optional(),
+		category: z.string().trim().min(1).max(64).optional(),
+		specialty: z.string().trim().min(1).max(64).optional(),
+		serviceIds: z.array(z.string().uuid()).max(2000).optional(),
 	})
 	.strict();
 export type BatchRepriceBody = z.infer<typeof batchRepriceBodySchema>;
 
 export const bulkPriceAdjustBodySchema = z
 	.object({
-		percentChange: z.number().min(-90).max(500).optional(),
+		percentChange: z.number().finite().min(-90).max(500).optional(),
 		fixedKopecksChange: z.number().int().min(-100_000_000).max(100_000_000).optional(),
 		roundMode: z.enum(["none", "round_10", "round_50", "round_100", "round_500"]).default("none"),
-		category: z.string().trim().min(1).optional(),
-		specialty: z.string().trim().min(1).optional(),
+		category: z.string().trim().min(1).max(64).optional(),
+		specialty: z.string().trim().min(1).max(64).optional(),
 		serviceIds: z.array(z.string().uuid()).min(1).max(2000).optional(),
 		dryRun: z.boolean().default(false),
 	})

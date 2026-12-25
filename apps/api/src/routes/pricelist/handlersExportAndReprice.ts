@@ -126,6 +126,12 @@ export async function handleBulkAdjustPricelist(
 					"Хранилище прейскуранта отключено: настройте базу данных для сохранения изменений.",
 			});
 		}
+		if (error instanceof RangeError) {
+			return reply.code(400).send({
+				error: "PricelistValidationError",
+				message: error.message,
+			});
+		}
 		request.log.error({ err: error }, "Ошибка при массовой индексации прейскуранта");
 		return reply.code(500).send({
 			error: "PricelistBulkAdjustError",
@@ -159,6 +165,12 @@ export async function handleBatchReprice(
 			return reply.code(503).send({
 				error: "ServiceCatalogStorageDisabled",
 				message: "Хранилище прейскуранта отключено: настройте базу данных для сохранения изменений.",
+			});
+		}
+		if (error instanceof RangeError) {
+			return reply.code(400).send({
+				error: "PricelistValidationError",
+				message: error.message,
 			});
 		}
 		request.log.error({ err: error }, "Ошибка при пакетной переоценке услуг");

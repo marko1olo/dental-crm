@@ -180,8 +180,29 @@ export interface BulkPriceAdjustResult {
 	readonly items: ServiceCatalogItem[];
 }
 
+const MAX_SAFE_KOPECKS = BigInt(Number.MAX_SAFE_INTEGER);
+const MAX_ABS_PERCENT_CHANGE = 1_000;
+
+function resolveRoundingStepKopecks(
+	roundMode?: BulkPriceRoundingRule,
+): bigint {
+	switch (roundMode) {
+		case "round_10":
+			return 1_000n;
+		case "round_50":
+			return 5_000n;
+		case "round_100":
+			return 10_000n;
+		case "round_500":
+			return 50_000n;
+		case "none":
+		default:
+			return 0n;
+	}
+}
+
 /**
- * Целочисленная индексация цены строго в копейках (BIGINT) без float-погрешностей.
+ * Целочисленная индексация цены строго в копейках (BIGINT) с half-up делением без float-погрешностей.
  */
 export function computeBulkAdjustedKopecks(
 	currentPriceKopecks: number,
@@ -191,39 +212,63 @@ export function computeBulkAdjustedKopecks(
 		roundMode?: BulkPriceRoundingRule | undefined;
 	},
 ): number {
-	const safeBase = Number.isFinite(currentPriceKopecks)
-		? Math.max(0, Math.round(currentPriceKopecks))
-		: 0;
-	let nextKop = safeBase;
+	if (!Number.isFinite(currentPriceKopecks)) {
+		throw new RangeError("Исходная цена в копейках должна быть конечным числом.");
+	}
+	const roundedBase = Math.round(currentPriceKopecks);
+	if (!Number.isSafeInteger(roundedBase)) {
+		throw new RangeError("Исходная цена в копейках превышает безопасный диапазон целых чисел.");
+	}
+	let adjusted = roundedBase > 0 ? BigInt(roundedBase) : 0n;
 
-	if (options.percentChange !== undefined && Number.isFinite(options.percentChange)) {
-		const absBasisPoints = BigInt(basisPointsFromPercent(Math.abs(options.percentChange)));
-		const baseBig = BigInt(nextKop);
-		const deltaBig = (baseBig * absBasisPoints + 5_000n) / 10_000n;
-		const adjusted = options.percentChange >= 0 ? baseBig + deltaBig : baseBig - deltaBig;
-		nextKop = adjusted > 0n ? Number(adjusted) : 0;
+	if (options.percentChange !== undefined) {
+		if (!Number.isFinite(options.percentChange)) {
+			throw new RangeError("Процент изменения цены должен быть конечным числом.");
+		}
+		if (
+			options.percentChange > MAX_ABS_PERCENT_CHANGE ||
+			options.percentChange < -MAX_ABS_PERCENT_CHANGE
+		) {
+			throw new RangeError(
+				`Процент изменения цены должен быть в диапазоне от -${MAX_ABS_PERCENT_CHANGE}% до ${MAX_ABS_PERCENT_CHANGE}%.`,
+			);
+		}
+		if (options.percentChange <= -100) {
+			adjusted = 0n;
+		} else if (options.percentChange !== 0) {
+			const absBasisPoints = BigInt(basisPointsFromPercent(Math.abs(options.percentChange)));
+			const deltaBig = (adjusted * absBasisPoints + 5_000n) / 10_000n;
+			adjusted =
+				options.percentChange >= 0
+					? adjusted + deltaBig
+					: adjusted > deltaBig
+						? adjusted - deltaBig
+						: 0n;
+		}
 	}
 
-	if (options.fixedKopecksChange !== undefined && Number.isFinite(options.fixedKopecksChange)) {
-		nextKop = Math.max(0, nextKop + Math.round(options.fixedKopecksChange));
+	if (options.fixedKopecksChange !== undefined) {
+		if (!Number.isFinite(options.fixedKopecksChange)) {
+			throw new RangeError("Фиксированная корректировка в копейках должна быть конечным числом.");
+		}
+		const roundedFixed = Math.round(options.fixedKopecksChange);
+		if (!Number.isSafeInteger(roundedFixed)) {
+			throw new RangeError("Фиксированная корректировка в копейках превышает безопасный диапазон целых чисел.");
+		}
+		const next = adjusted + BigInt(roundedFixed);
+		adjusted = next > 0n ? next : 0n;
 	}
 
-	const stepKopecks =
-		options.roundMode === "round_10"
-			? 1_000
-			: options.roundMode === "round_50"
-				? 5_000
-				: options.roundMode === "round_100"
-					? 10_000
-					: options.roundMode === "round_500"
-						? 50_000
-						: 0;
-
-	if (stepKopecks > 0) {
-		nextKop = Math.max(0, Math.round(nextKop / stepKopecks) * stepKopecks);
+	const stepBig = resolveRoundingStepKopecks(options.roundMode);
+	if (stepBig > 0n && adjusted > 0n) {
+		adjusted = ((adjusted + stepBig / 2n) / stepBig) * stepBig;
 	}
 
-	return nextKop;
+	if (adjusted > MAX_SAFE_KOPECKS) {
+		throw new RangeError("Рассчитанная цена в копейках превышает безопасный диапазон целых чисел.");
+	}
+
+	return Number(adjusted);
 }
 
 function normalizePricelistCategoryFilter(category?: string): string | undefined {
@@ -248,36 +293,22 @@ export function computeRepricedAmount(
 	fixedRubChange?: number,
 	roundMode?: PriceRoundingRule,
 ): number {
-	let currentPriceKopecks = rublesToKopecks(Math.max(0, currentPriceRub));
-
-	if (percentChange !== undefined && Number.isFinite(percentChange)) {
-		const bp = basisPointsFromPercent(Math.abs(percentChange));
-		const deltaKopecks = Math.round((currentPriceKopecks * bp) / 10_000);
-		currentPriceKopecks =
-			percentChange >= 0
-				? currentPriceKopecks + deltaKopecks
-				: Math.max(0, currentPriceKopecks - deltaKopecks);
+	if (!Number.isFinite(currentPriceRub)) {
+		throw new RangeError("Исходная цена в рублях должна быть конечным числом.");
 	}
-
-	if (fixedRubChange !== undefined && Number.isFinite(fixedRubChange)) {
-		const deltaKopecks = rublesToKopecks(Math.abs(fixedRubChange));
-		currentPriceKopecks =
-			fixedRubChange >= 0
-				? currentPriceKopecks + deltaKopecks
-				: Math.max(0, currentPriceKopecks - deltaKopecks);
+	const baseKopecks = currentPriceRub > 0 ? rublesToKopecks(currentPriceRub) : 0;
+	if (fixedRubChange !== undefined && !Number.isFinite(fixedRubChange)) {
+		throw new RangeError("Фиксированная корректировка в рублях должна быть конечным числом.");
 	}
-
-	switch (roundMode) {
-		case "round_10":
-			return kopecksToRubles(Math.round(currentPriceKopecks / 1000) * 1000);
-		case "round_50":
-			return kopecksToRubles(Math.round(currentPriceKopecks / 5000) * 5000);
-		case "round_100":
-			return kopecksToRubles(Math.round(currentPriceKopecks / 10000) * 10000);
-		case "none":
-		default:
-			return kopecksToRubles(currentPriceKopecks);
-	}
+	const fixedKopecksChange =
+		fixedRubChange !== undefined ? rublesToKopecks(fixedRubChange) : undefined;
+	return kopecksToRubles(
+		computeBulkAdjustedKopecks(baseKopecks, {
+			percentChange,
+			fixedKopecksChange,
+			roundMode,
+		}),
+	);
 }
 
 /**
@@ -289,6 +320,17 @@ export async function bulkAdjustPricelistInDb(
 	options: BulkPriceAdjustOptions,
 ): Promise<BulkPriceAdjustResult> {
 	if (useInMemory()) throw new ServiceCatalogStorageDisabledError();
+
+	if (options.serviceIds !== undefined && options.serviceIds.length === 0) {
+		return {
+			success: true,
+			dryRun: Boolean(options.dryRun),
+			updatedCount: 0,
+			previewCount: 0,
+			preview: [],
+			items: [],
+		};
+	}
 
 	const targetServiceIdSet =
 		options.serviceIds && options.serviceIds.length > 0

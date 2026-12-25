@@ -1,5 +1,5 @@
-import { type ServiceCatalogItem } from "@dental/shared";
-import { escapeCsvCell, parseCsvToMatrix } from "./csvMatrixParser.js";
+import { escapeCsvCell, type ServiceCatalogItem } from "@dental/shared";
+import { parseCsvToMatrix } from "./csvMatrixParser.js";
 import {
 	extractScanInputFromBuffer,
 	parseSpreadsheetBuffer,
@@ -24,7 +24,9 @@ const PRICELIST_CSV_HEADERS = [
 ] as const;
 
 export function formatPricelistCsvHeader(): string {
-	return PRICELIST_CSV_HEADERS.map((h) => escapeCsvCell(h, PRICELIST_CSV_DELIMITER)).join(PRICELIST_CSV_DELIMITER);
+	return PRICELIST_CSV_HEADERS.map((h) =>
+		escapeCsvCell(h, { delimiter: PRICELIST_CSV_DELIMITER }),
+	).join(PRICELIST_CSV_DELIMITER);
 }
 
 export function formatPricelistCsvRow(item: ServiceCatalogItem): string {
@@ -43,7 +45,9 @@ export function formatPricelistCsvRow(item: ServiceCatalogItem): string {
 		item.taxDeductible ? "Да" : "Нет",
 		item.active ? "Активна" : "В архиве",
 	];
-	return row.map((val) => escapeCsvCell(val, PRICELIST_CSV_DELIMITER)).join(PRICELIST_CSV_DELIMITER);
+	return row
+		.map((val) => escapeCsvCell(val, { delimiter: PRICELIST_CSV_DELIMITER }))
+		.join(PRICELIST_CSV_DELIMITER);
 }
 
 /**
