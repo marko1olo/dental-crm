@@ -65,6 +65,7 @@ export const PatientRadiologyModals: React.FC<PatientRadiologyModalsProps> = ({
 					onClose={() => setActiveScan3dStudy(null)}
 					modelUrl={activeScan3dStudy.viewerUrl || activeScan3dStudy.previewUrl || undefined}
 					modelFormat={toScan3dModelFormat(activeScan3dStudy.modality)}
+					patientId={patientId || activeScan3dStudy.patientId || undefined}
 					patientName={patientName || activeScan3dStudy.patientFullName || undefined}
 					scanTitle={activeScan3dStudy.title || "Интраоральный 3D-скан челюсти"}
 				/>

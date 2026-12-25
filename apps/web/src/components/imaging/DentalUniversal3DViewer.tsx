@@ -13,11 +13,17 @@
 
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { UploadCloud, AlertCircle, Loader2, Box, X } from "lucide-react";
+import { UploadCloud, AlertCircle, Loader2, Box, X, Save, History } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton.js";
+import { showToast } from "../GlobalToast.js";
 import { isLowSpecDevice } from "../../lib/hardwareCapabilities/domAdapter.js";
-import { isPlainRecord } from "../../lib/apiResponseHandler.js";
-import { fetchScanSessionManifestApi } from "../../services/imagingApi.js";
+import {
+	fetchScanSessionManifestApi,
+	listPatientScanSessionsApi,
+	uploadIntraoralScanSessionApi,
+	type IntraoralScanSessionSummary,
+} from "../../services/imagingApi.js";
+import { clientLogger } from "../../services/logging/clientLogger.js";
 import { openImagingFilePicker } from "./imagingFilePicker.js";
 import type {
 	DentalArchLayer,
@@ -45,6 +51,7 @@ function inferMeshFormat(fileNameOrUrl: string, fallback: "ply" | "stl" | "obj" 
 
 export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = ({
 	sessionId,
+	patientId,
 	modelUrl,
 	modelFormat,
 	upperArchUrl,
@@ -73,7 +80,54 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 	const [isDragOver, setIsDragOver] = useState(false);
 	const [isFullscreen, setIsFullscreen] = useState(false);
 	const [hasModelsLoaded, setHasModelsLoaded] = useState(false);
+	const [activeSessionId, setActiveSessionId] = useState<string | undefined>(sessionId);
+	const [patientSessions, setPatientSessions] = useState<readonly IntraoralScanSessionSummary[]>([]);
+	const [sessionsLoading, setSessionsLoading] = useState(false);
+	const [sessionsError, setSessionsError] = useState<string | null>(null);
+	const [pendingUploadFile, setPendingUploadFile] = useState<File | null>(null);
+	const [isUploadingSession, setIsUploadingSession] = useState(false);
 	const isLowSpec = isLowSpecDevice();
+
+	useEffect(() => {
+		setActiveSessionId(sessionId);
+	}, [sessionId]);
+
+	const loadPatientSessions = useCallback(
+		async (signal?: AbortSignal) => {
+			if (!patientId || typeof fetch === "undefined") return;
+			setSessionsLoading(true);
+			setSessionsError(null);
+			try {
+				const list = await listPatientScanSessionsApi(
+					patientId,
+					signal ? { signal } : undefined,
+				);
+				if (signal?.aborted) return;
+				setPatientSessions(list);
+			} catch (err: unknown) {
+				if (signal?.aborted || (err instanceof Error && err.name === "AbortError")) return;
+				clientLogger.warn("[DentalUniversal3DViewer] Failed to load patient 3D scan sessions", err);
+				setSessionsError(
+					err instanceof Error
+						? err.message
+						: "Не удалось загрузить сохранённые 3D-сканы пациента.",
+				);
+			} finally {
+				if (!signal?.aborted) setSessionsLoading(false);
+			}
+		},
+		[patientId],
+	);
+
+	useEffect(() => {
+		if (!patientId) {
+			setPatientSessions([]);
+			return;
+		}
+		const controller = new AbortController();
+		void loadPatientSessions(controller.signal);
+		return () => controller.abort();
+	}, [patientId, loadPatientSessions]);
 
 	// Viewer Controls State
 	const [materialMode, setMaterialMode] = useState<DentalMaterialMode>(initialMaterialMode);
@@ -175,10 +229,10 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 				let loadedAny = false;
 
 				// 1. If backend sessionId is provided, fetch scan session
-				if (sessionId && typeof fetch !== "undefined") {
+				if (activeSessionId && typeof fetch !== "undefined") {
 					try {
 						setLoadingMessage("Загрузка сессии интраорального сканирования...");
-						const session = await fetchScanSessionManifestApi(sessionId, {
+						const session = await fetchScanSessionManifestApi(activeSessionId, {
 							signal: abortController.signal,
 						});
 						if (!abortController.signal.aborted) {
@@ -206,8 +260,8 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 							}
 						}
 					} catch (manifestErr) {
-						// Non-fatal, fallback to direct URLs or procedural
-						console.warn("[DentalUniversal3DViewer] Study manifest fallback:", manifestErr);
+						// Non-fatal, fallback to direct URLs or empty state
+						clientLogger.warn("[DentalUniversal3DViewer] Study manifest fallback", manifestErr);
 					}
 				}
 
@@ -273,7 +327,7 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 			isCancelled = true;
 			abortController.abort();
 		};
-	}, [sessionId, modelUrl, modelFormat, upperArchUrl, lowerArchUrl, biteRegistrationUrl, prepUrl, scanbodyUrl]);
+	}, [activeSessionId, modelUrl, modelFormat, upperArchUrl, lowerArchUrl, biteRegistrationUrl, prepUrl, scanbodyUrl]);
 
 	// Handlers for Toolbar
 	const handleToggleLayer = useCallback((layer: DentalArchLayer) => {
@@ -319,7 +373,7 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 
 	// Laboratory work order trigger
 	const handleOpenLabOrder = useCallback(() => {
-		const teethList = activeTeeth || (toothCode ? [String(toothCode)] : ["16"]);
+		const teethList = activeTeeth || (toothCode ? [String(toothCode)] : []);
 		if (onOpenLabOrder) {
 			onOpenLabOrder({
 				teeth: teethList,
@@ -327,6 +381,34 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 			});
 		}
 	}, [activeTeeth, toothCode, materialMode, onOpenLabOrder]);
+
+	// Save loaded local scan file to patient EMR session on backend
+	const handleSaveScanToPatientCard = useCallback(async () => {
+		if (!patientId || !pendingUploadFile) return;
+		setIsUploadingSession(true);
+		setErrorMessage(null);
+		try {
+			const formData = new FormData();
+			formData.append("file", pendingUploadFile, pendingUploadFile.name);
+			formData.append("patientId", patientId);
+			formData.append("vendor", "manual_upload");
+			const saved = await uploadIntraoralScanSessionApi(formData);
+			setPatientSessions((prev) => [saved, ...prev.filter((item) => item.id !== saved.id)]);
+			setActiveSessionId(saved.id);
+			setPendingUploadFile(null);
+			showToast("3D-скан сохранён в карту пациента", "success");
+		} catch (err: unknown) {
+			clientLogger.warn("[DentalUniversal3DViewer] Failed to upload 3D scan session", err);
+			const msg =
+				err instanceof Error
+					? err.message
+					: "Не удалось сохранить 3D-скан в карту пациента. Повторите попытку.";
+			setErrorMessage(msg);
+			showToast(msg, "error");
+		} finally {
+			setIsUploadingSession(false);
+		}
+	}, [patientId, pendingUploadFile]);
 
 	// Drag & Drop File Ingestion (PLY, STL, OBJ, ZIP)
 	const processFile = useCallback(async (file: File) => {
@@ -349,10 +431,12 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 					await engine.loadGeometryFromBuffer(item.buffer, item.format, item.layer, item.name);
 				}
 				setHasModelsLoaded(true);
+				if (patientId) setPendingUploadFile(file);
 			} else {
 				setLoadingMessage(`Чтение 3D скана: ${file.name}...`);
 				await engine.loadArchFromFile(file);
 				setHasModelsLoaded(true);
+				if (patientId) setPendingUploadFile(file);
 			}
 		} catch (err: unknown) {
 			const msg = err instanceof Error ? err.message : "Не удалось прочитать файл";
@@ -360,7 +444,7 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 		} finally {
 			setIsLoading(false);
 		}
-	}, []);
+	}, [patientId]);
 
 	const handleDrop = useCallback(
 		(e: React.DragEvent) => {
@@ -490,8 +574,72 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 							Загрузить скан (.stl / .ply)
 						</DenteButton>
 					</div>
+					{patientId && (patientSessions.length > 0 || sessionsLoading || sessionsError) ? (
+						<div
+							className="mt-4 w-full max-w-md rounded-xl border border-[#1e2933] bg-[#0f151b]/90 p-3 text-left space-y-2"
+							data-testid="viewer3d-patient-sessions-list"
+						>
+							<div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-200">
+								<span className="inline-flex items-center gap-1.5">
+									<History className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
+									<span>Сохранённые 3D-сканы пациента</span>
+								</span>
+								{sessionsLoading ? <span className="text-slate-400 font-normal">Загрузка</span> : null}
+							</div>
+							{sessionsError ? (
+								<div className="flex items-center justify-between gap-2 text-xs text-amber-300">
+									<span>{sessionsError}</span>
+									<DenteButton
+										type="button"
+										variant="secondary"
+										size="sm"
+										onClick={() => void loadPatientSessions()}
+									>
+										Повторить
+									</DenteButton>
+								</div>
+							) : (
+								<div className="flex flex-wrap gap-1.5">
+									{patientSessions.slice(0, 6).map((session, idx) => (
+										<DenteButton
+											key={session.id}
+											type="button"
+											variant="secondary"
+											size="sm"
+											onClick={() => setActiveSessionId(session.id)}
+											data-testid={`viewer3d-session-btn-${session.id}`}
+										>
+											{session.scannerModel || session.vendor || `Скан №${idx + 1}`}
+										</DenteButton>
+									))}
+								</div>
+							)}
+						</div>
+					) : null}
 				</div>
 			)}
+
+			{hasModelsLoaded && patientId && pendingUploadFile ? (
+				<div
+					className="absolute bottom-4 left-4 z-30 flex items-center gap-2 rounded-xl border border-[#1e2933] bg-[#0f151b]/95 px-3 py-2 shadow-xl"
+					data-testid="viewer3d-save-session-bar"
+				>
+					<span className="text-xs text-slate-300 truncate max-w-[200px]">
+						{pendingUploadFile.name}
+					</span>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						loading={isUploadingSession}
+						onClick={() => void handleSaveScanToPatientCard()}
+						data-testid="btn-save-3d-scan-session"
+						leftIcon={<Save className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+					>
+						Сохранить в карту
+					</DenteButton>
+				</div>
+			) : null}
 
 			{/* Loading Spinner Indicator */}
 			{isLoading && (

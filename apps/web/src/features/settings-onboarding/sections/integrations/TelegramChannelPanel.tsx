@@ -27,7 +27,9 @@ import {
 	ConnectionTesterCard,
 } from "../../shared";
 import { BotMessagePreviewCard } from "./BotMessagePreviewCard";
+import { TelegramPersonalAccountCard } from "./TelegramPersonalAccountCard";
 import { TelegramStudioModal } from "./TelegramStudioModal";
+import { TelegramSupervisorAndBillingCard } from "./TelegramSupervisorAndBillingCard";
 import { CLINICAL_BOT_PRESETS } from "./botPresets";
 import {
 	connectTelegramBot,
@@ -683,6 +685,10 @@ export const TelegramChannelPanel: React.FC<TelegramChannelPanelProps> = ({
 					</div>
 				</details>
 			</DenteCard>
+
+			<TelegramPersonalAccountCard />
+
+			<TelegramSupervisorAndBillingCard />
 
 			<TelegramStudioModal
 				isOpen={isStudioOpen}

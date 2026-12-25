@@ -46,6 +46,7 @@ export interface IntraoralScan3DViewerModalProps {
 	readonly onClose: () => void;
 	readonly modelUrl?: string | undefined;
 	readonly modelFormat?: ("stl" | "obj" | "ply") | undefined;
+	readonly patientId?: string | undefined;
 	readonly patientName?: string | undefined;
 	readonly scanTitle?: string | undefined;
 	readonly title?: string | undefined;
@@ -69,6 +70,7 @@ export const IntraoralScan3DViewerModal: React.FC<IntraoralScan3DViewerModalProp
 	onClose,
 	modelUrl,
 	modelFormat = "stl",
+	patientId,
 	patientName,
 	scanTitle = "Интраоральный 3D-скан (STL / OBJ / PLY)",
 	title,
@@ -293,6 +295,7 @@ export const IntraoralScan3DViewerModal: React.FC<IntraoralScan3DViewerModalProp
 						<DentalUniversal3DViewer
 							modelUrl={modelUrl}
 							modelFormat={modelFormat}
+							patientId={patientId}
 							patientName={patientName}
 							toothCode={toothCode}
 							onPopout={handlePopout}

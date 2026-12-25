@@ -104,15 +104,16 @@ export const BotMessagePreviewCard: React.FC<BotMessagePreviewCardProps> = ({
 			<div className="dente-bot-preview-bubble">{replacePlaceholders(rawText)}</div>
 
 			{scenario === "welcome" ? (
-				<div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+				<div className="grid grid-cols-1 gap-1.5">
 					{preset.buttons.map((btn) => (
 						<DenteButton
 							key={btn.label}
 							type="button"
 							variant="secondary"
 							size="sm"
+							multiline={true}
 							onClick={() => onButtonClick?.(btn.action)}
-							className="dente-bot-preview-action hover:border-[var(--primary)]"
+							className="dente-bot-preview-action h-auto min-h-[36px] py-1.5 hover:border-[var(--primary)]"
 							leftIcon={renderPreviewButtonIcon(btn.icon)}
 						>
 							{btn.label}

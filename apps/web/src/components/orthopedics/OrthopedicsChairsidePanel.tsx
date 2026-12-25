@@ -174,6 +174,7 @@ export function OrthopedicsChairsidePanel(props: OrthopedicsChairsidePanelProps)
 						}
 					>
 						<DentalUniversal3DViewer
+							patientId={props.patientId}
 							patientName={props.patientName}
 							toothCode={state.activeTeethInput}
 							activeTeeth={state.activeTeethInput.split(/[\s,;-]+/).filter(Boolean)}

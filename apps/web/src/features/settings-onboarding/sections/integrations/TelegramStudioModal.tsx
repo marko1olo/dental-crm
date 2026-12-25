@@ -10,6 +10,7 @@ import {
 	DenteTextarea,
 	ResponsiveModalSurface,
 } from "../../../../components/ui";
+import { exportBotSourceZipStreamApi } from "../../../../services/communicationsApi";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import {
 	applyTelegramBotPresetApi,
@@ -53,6 +54,7 @@ export const TelegramStudioModal: React.FC<TelegramStudioModalProps> = ({
 	const [guideError, setGuideError] = useState<string | null>(null);
 	const [applyTokenDraft, setApplyTokenDraft] = useState("");
 	const [isApplyingPreset, setIsApplyingPreset] = useState(false);
+	const [isExportingZip, setIsExportingZip] = useState(false);
 
 	const activePreset = CLINICAL_BOT_PRESETS[presetId];
 
@@ -162,23 +164,49 @@ export const TelegramStudioModal: React.FC<TelegramStudioModalProps> = ({
 		}
 	};
 
-	const handleExportBundle = () => {
-		downloadBotZipBundle({
-			channel,
-			clinicName,
-			botToken: "",
-			botUsername,
-			welcomeText,
-			enabledPlugins: {
-				onlineBooking,
-				reminders,
-				reviews,
-				priceFaq: true,
-				adminEscalation: true,
-			},
-			serverWebhookUrl,
-		});
-		showToast("Архив конфигурации бота сохранён", "success");
+	const handleExportBundle = async () => {
+		setIsExportingZip(true);
+		try {
+			const exported = await exportBotSourceZipStreamApi(channel);
+			const blob = await exported.response.blob();
+			if (typeof URL !== "undefined" && typeof document !== "undefined") {
+				const objectUrl = URL.createObjectURL(blob);
+				try {
+					const link = document.createElement("a");
+					link.href = objectUrl;
+					link.download = exported.filename || `dente-${channel}-bot.zip`;
+					document.body.appendChild(link);
+					link.click();
+					document.body.removeChild(link);
+				} finally {
+					URL.revokeObjectURL(objectUrl);
+				}
+			}
+			showToast("Серверный архив бота сохранён", "success");
+		} catch (err: unknown) {
+			clientLogger.warn(
+				"[TelegramStudioModal] Server bot ZIP export failed, falling back to local bundle",
+				err,
+			);
+			downloadBotZipBundle({
+				channel,
+				clinicName,
+				botToken: "",
+				botUsername,
+				welcomeText,
+				enabledPlugins: {
+					onlineBooking,
+					reminders,
+					reviews,
+					priceFaq: true,
+					adminEscalation: true,
+				},
+				serverWebhookUrl,
+			});
+			showToast("Локальный архив конфигурации бота сохранён", "info");
+		} finally {
+			setIsExportingZip(false);
+		}
 	};
 
 	return (
@@ -198,7 +226,8 @@ export const TelegramStudioModal: React.FC<TelegramStudioModalProps> = ({
 					type="button"
 					variant="secondary"
 					size="sm"
-					onClick={handleExportBundle}
+					loading={isExportingZip}
+					onClick={() => void handleExportBundle()}
 					data-testid="bot-studio-export-zip-btn"
 					className="max-sm:min-h-[44px]"
 					leftIcon={<Download className="w-4 h-4 shrink-0" aria-hidden="true" />}

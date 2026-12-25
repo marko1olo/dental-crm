@@ -1,6 +1,6 @@
 import type { MessageTemplate, MessageTemplateChannel } from "@dental/shared";
 import { z } from "zod";
-import { isPlainRecord } from "../../../../lib/apiResponseHandler";
+import { HttpResponseError, isPlainRecord } from "../../../../lib/apiResponseHandler";
 import {
 	settingsGetUnknown,
 	settingsMutateUnknown,
@@ -200,23 +200,27 @@ export async function fetchWhatsappQrStatusRaw(): Promise<WhatsappRawApiResult> 
 }
 
 export async function startWhatsappQrSession(): Promise<WhatsappGatewayStatusDto> {
-	const payload = await settingsMutateUnknown(
-		"POST",
-		"/api/whatsapp/qr/session/start",
-		{},
-		undefined,
-		"Не удалось запустить QR-сессию WhatsApp",
-	);
-	return parseWhatsappGatewayStatus(payload);
+	const res = await startWhatsappQrSessionRaw({});
+	if (!res.ok) {
+		const errMsg =
+			isPlainRecord(res.data) && typeof res.data.message === "string" && res.data.message.trim()
+				? res.data.message.trim()
+				: "Не удалось запустить QR-сессию WhatsApp";
+		throw new HttpResponseError(errMsg, res.status);
+	}
+	return parseWhatsappGatewayStatus(res.data);
 }
 
 export async function fetchWhatsappQrStatus(): Promise<WhatsappGatewayStatusDto> {
-	const payload = await settingsGetUnknown(
-		"/api/whatsapp/qr/session/status",
-		undefined,
-		"Не удалось проверить статус WhatsApp-шлюза",
-	);
-	return parseWhatsappGatewayStatus(payload);
+	const res = await fetchWhatsappQrStatusRaw();
+	if (!res.ok) {
+		const errMsg =
+			isPlainRecord(res.data) && typeof res.data.message === "string" && res.data.message.trim()
+				? res.data.message.trim()
+				: "Не удалось проверить статус WhatsApp-шлюза";
+		throw new HttpResponseError(errMsg, res.status);
+	}
+	return parseWhatsappGatewayStatus(res.data);
 }
 
 export async function disconnectWhatsappQrSession(): Promise<void> {

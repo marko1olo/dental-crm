@@ -39,6 +39,8 @@ export interface DentalScanModelSource {
 export interface DentalUniversal3DViewerProps {
 	/** Intraoral scan session ID from backend (/api/v1/scans/sessions/:id) */
 	readonly sessionId?: string | undefined;
+	/** Patient UUID for loading saved 3D scan sessions and uploading new scans to EMR */
+	readonly patientId?: string | undefined;
 	/** Single fallback or generic model URL (auto-mapped to upper or lower) */
 	readonly modelUrl?: string | undefined;
 	/** Model format for modelUrl ('stl' | 'obj' | 'ply') */
