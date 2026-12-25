@@ -1,9 +1,11 @@
 import crypto from "node:crypto";
+import { resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { definePublicRoute } from "../../core/routeFactories.js";
 import { withTenantWriteCtx } from "../../db/rls.js";
 import {
+	cashBoxes,
 	chairs,
 	clinics,
 	organizations,
@@ -332,7 +334,7 @@ export function registerRegistrationRoutes(app: FastifyInstance): void {
 				tx
 					.select({ id: organizations.id })
 					.from(organizations)
-					.where(eq(organizations.loginId, loginId))
+					.where(sql`lower(trim(${organizations.loginId})) = ${loginId}`)
 					.limit(1),
 			);
 			if (!duplicateOrg.row && !duplicateOrg.bypassActive) {
@@ -345,14 +347,15 @@ export function registerRegistrationRoutes(app: FastifyInstance): void {
 			if (duplicateOrg.row)
 				return reply.code(409).send({
 					error: "Conflict",
-					message: "Организация с таким логином уже существует.",
+					message:
+						"Клиника или пользователь с таким email уже зарегистрированы — попробуйте войти.",
 				});
 
 			const duplicateUser = await readUnderBypass((tx) =>
 				tx
 					.select({ id: users.id })
 					.from(users)
-					.where(eq(users.email, loginId))
+					.where(sql`lower(trim(${users.email})) = ${loginId}`)
 					.limit(1),
 			);
 			if (!duplicateUser.row && !duplicateUser.bypassActive) {
@@ -365,7 +368,8 @@ export function registerRegistrationRoutes(app: FastifyInstance): void {
 			if (duplicateUser.row)
 				return reply.code(409).send({
 					error: "Conflict",
-					message: "Пользователь с таким email уже существует.",
+					message:
+						"Клиника или пользователь с таким email уже зарегистрированы — попробуйте войти.",
 				});
 
 			// БЫЛО: PIN владельца всегда '0000' — предсказуемый вход в любую свежую клинику.
@@ -396,16 +400,10 @@ export function registerRegistrationRoutes(app: FastifyInstance): void {
 			try {
 				created = await withTenantWriteCtx(organizationId, async (tx) => {
 					const duplicateKind = await findRegistrationDuplicateUnderLockInTx(tx, loginId);
-					if (duplicateKind === "organization") {
+					if (duplicateKind === "organization" || duplicateKind === "user") {
 						return {
-							conflictMessage: "Организация с таким логином уже существует.",
-							organization: null,
-							owner: null,
-						};
-					}
-					if (duplicateKind === "user") {
-						return {
-							conflictMessage: "Пользователь с таким email уже существует.",
+							conflictMessage:
+								"Клиника или пользователь с таким email уже зарегистрированы — попробуйте войти.",
 							organization: null,
 							owner: null,
 						};
@@ -450,8 +448,20 @@ export function registerRegistrationRoutes(app: FastifyInstance): void {
 						.values({
 							organizationId,
 							name: clinicName || (isSolo ? "Кабинет врача" : "Основная клиника"),
+							timezone: resolveClinicTimeZone(undefined),
 						})
 						.returning();
+
+					await tx.insert(cashBoxes).values({
+						organizationId,
+						name: "Основная",
+						type: "main",
+						balanceKopecks: 0n,
+						isMain: true,
+						isCashless: false,
+						kkmActive: false,
+						displayOrder: 1,
+					});
 
 					let createdChairs: Array<{ id: string; name: string }> = [];
 					if (clinic) {
@@ -514,7 +524,8 @@ export function registerRegistrationRoutes(app: FastifyInstance): void {
 				if (isPgUniqueViolation(err)) {
 					return reply.code(409).send({
 						error: "Conflict",
-						message: "Организация или пользователь с таким email уже существует.",
+						message:
+							"Клиника или пользователь с таким email уже зарегистрированы — попробуйте войти.",
 					});
 				}
 				throw err;

@@ -90,20 +90,21 @@ export async function findRegistrationDuplicateUnderLockInTx(
 	tx: TenantDb,
 	loginId: string,
 ): Promise<"organization" | "user" | null> {
+	const normalized = loginId.toLowerCase().trim();
 	await tx.execute(
-		sql`SELECT pg_advisory_xact_lock(hashtext(${`register:${loginId}`}))`,
+		sql`SELECT pg_advisory_xact_lock(hashtext(${`register:${normalized}`}))`,
 	);
 	return withCrossTenantInfra(async (bypassTx) => {
 		const existingOrg = await bypassTx
 			.select({ id: organizations.id })
 			.from(organizations)
-			.where(eq(organizations.loginId, loginId))
+			.where(sql`lower(trim(${organizations.loginId})) = ${normalized}`)
 			.limit(1);
 		if (existingOrg.length > 0) return "organization";
 		const existingUser = await bypassTx
 			.select({ id: users.id })
 			.from(users)
-			.where(eq(users.email, loginId))
+			.where(sql`lower(trim(${users.email})) = ${normalized}`)
 			.limit(1);
 		if (existingUser.length > 0) return "user";
 		return null;

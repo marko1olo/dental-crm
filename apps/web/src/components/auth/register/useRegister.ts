@@ -1,10 +1,16 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { HttpResponseError, sanitizeServerErrorMessage } from "../../../lib/apiResponseHandler";
 import { cacheActiveStaffUser } from "../../../lib/offlineStorage";
-import { DENTE_CLINIC_TOKEN_KEY, DENTE_STAFF_TOKEN_KEY, safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
+import {
+	DENTE_CLINIC_TOKEN_KEY,
+	DENTE_STAFF_TOKEN_KEY,
+	safeLocalStorageRemoveItem,
+	safeLocalStorageSetItem,
+} from "../../../lib/safeLocalStorage";
 import { registerClinicApi, type RegisterClinicInput, type RegisterClinicResult } from "../../../services/authApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { useOnboardingStore } from "../../../store/onboardingStore";
+import { disableDemoShowcaseMode } from "../../../utils/demoModeModules/predicates";
 import { showToast, type ToastType } from "../../GlobalToast";
 import { normalizeContactInput, type PracticeScale, type RegisterProps } from "./registerHelpers";
 
@@ -66,8 +72,8 @@ export async function submitClinicRegistration(
 		const message = "Укажите email или телефон для входа";
 		return { outcome: "validation_error", message };
 	}
-	if (!input.password || input.password.length < 6) {
-		const message = "Пароль должен быть не короче 6 символов";
+	if (!input.password || input.password.length < 8) {
+		const message = "Пароль должен быть не короче 8 символов.";
 		return { outcome: "validation_error", message };
 	}
 
@@ -123,9 +129,12 @@ export function useRegister(onSuccess: RegisterProps["onSuccess"]) {
 	const [seedDemoData, setSeedDemoData] = useState(false);
 	const [loading, setLoading] = useState(false);
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
+	const submitInFlightRef = useRef(false);
 
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
+		if (submitInFlightRef.current || loading) return;
+		submitInFlightRef.current = true;
 		setErrorMessage(null);
 		setLoading(true);
 		try {
@@ -136,6 +145,9 @@ export function useRegister(onSuccess: RegisterProps["onSuccess"]) {
 					notify: (text, type, duration) => showToast(text, type, duration),
 					warn: (msg, err) => clientLogger.warn(msg, err),
 					onOnlineSuccess: ({ clinicTitle, ownerTitle, loginIdentifier, scale: chosenScale, data }) => {
+						disableDemoShowcaseMode();
+						safeLocalStorageRemoveItem(DENTE_CLINIC_TOKEN_KEY);
+						safeLocalStorageRemoveItem(DENTE_STAFF_TOKEN_KEY);
 						safeLocalStorageSetItem(DENTE_CLINIC_TOKEN_KEY, data.clinicToken);
 						safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, data.staffToken);
 						const userProfile = {
@@ -161,6 +173,7 @@ export function useRegister(onSuccess: RegisterProps["onSuccess"]) {
 				setErrorMessage(result.message);
 			}
 		} finally {
+			submitInFlightRef.current = false;
 			setLoading(false);
 		}
 	};

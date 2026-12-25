@@ -598,6 +598,9 @@ describe("Helium-205: Auth, Licensing Ed25519, Audit, Bootstrap, Comms & OpenPla
 				sql`DELETE FROM staff_sessions WHERE organization_id = ${createdOrgId}::uuid`,
 			);
 			await tx.execute(
+				sql`DELETE FROM cash_boxes WHERE organization_id = ${createdOrgId}::uuid`,
+			);
+			await tx.execute(
 				sql`DELETE FROM chairs WHERE organization_id = ${createdOrgId}::uuid`,
 			);
 			await tx.execute(

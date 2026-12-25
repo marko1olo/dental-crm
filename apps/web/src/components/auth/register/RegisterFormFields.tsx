@@ -29,16 +29,19 @@ export function RegisterFormFields({
 	return (
 		<form onSubmit={onSubmit} className="auth-form">
 			<div className="auth-form-group">
-				<label htmlFor="register-name-input" className="auth-label">
-					{scale === "solo" ? <User size={15} /> : <Building size={15} />}
-					{scale === "solo" ? "ФИО врача" : "Название клиники"}
-				</label>
+				<div className="auth-label-row">
+					<label htmlFor="register-name-input" className="auth-label">
+						{scale === "solo" ? <User size={15} /> : <Building size={15} />}
+						{scale === "solo" ? "ФИО врача" : "Название клиники"}
+					</label>
+					<span className="auth-input-subhint">Необязательно</span>
+				</div>
 				<DenteInput
 					id="register-name-input"
 					type="text"
 					value={name}
 					onChange={(e) => setName(e.target.value)}
-					placeholder={scale === "solo" ? "Иванов Иван Иванович (или оставьте пустым)" : "Дентал Клиник (или оставьте пустым)"}
+					placeholder={scale === "solo" ? "Иванов Иван Иванович" : "Стоматология Улыбка"}
 					className="auth-input"
 					disabled={loading}
 					autoComplete="name"
@@ -66,7 +69,7 @@ export function RegisterFormFields({
 					<label htmlFor="register-password-input" className="auth-label">
 						<KeyRound size={15} /> Пароль
 					</label>
-					<span className="auth-input-subhint">От 6 знаков</span>
+					<span className="auth-input-subhint">От 8 символов</span>
 				</div>
 				<DenteInput
 					id="register-password-input"

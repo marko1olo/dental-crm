@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { staffRoleSchema } from "@dental/shared";
-import { and, eq, gt, or } from "drizzle-orm";
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import { and, eq, gt, or, sql } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
 import { definePublicRoute } from "../../core/routeFactories.js";
 import { withTenantWriteCtx } from "../../db/rls.js";
 import {
@@ -10,7 +10,7 @@ import {
 	userInvitations,
 	users,
 } from "../../db/schema.js";
-import { ADMIN_ROLES, verifyActiveStaffSession } from "../../security/identity.js";
+import { verifyActiveStaffSession } from "../../security/identity.js";
 import {
 	signTokenWithKeyRing,
 	verifyTokenWithKeyRing,
@@ -19,32 +19,27 @@ import { issueStaffSession } from "../../security/staffSessionService.js";
 import { hashCredential } from "../../utils/cryptoHelper.js";
 import { safeLogError } from "../../observability/logger.js";
 import {
+	acceptInviteFlexibleBodySchema,
+	classifyInviteForAcceptance,
+	formatInviteDto,
+	hashInviteToken,
+	INVITE_TTL_MS,
+	type InviteTerminalRejection,
+	isAdminRole,
+	isPgUniqueViolation,
+	readInviteStaffToken,
+	registerInvitationManagementRoutes,
+} from "./invitationManagementRoutes.js";
+import {
 	authSchemaMessage,
 	readUnderBypass,
 	replyPreTenantPolicyFailure,
 } from "./tokenHelpers.js";
-import {
-	acceptInviteBodySchema,
-	createInviteBodySchema,
-} from "./types.js";
-
-function hashInviteToken(rawToken: string): string {
-	return crypto.createHash("sha256").update(rawToken, "utf8").digest("hex");
-}
-
-function readInviteStaffToken(request: FastifyRequest): string | undefined {
-	const staffHeader = request.headers["x-dente-staff-token"];
-	const fromCustom = Array.isArray(staffHeader) ? staffHeader[0] : staffHeader;
-	if (fromCustom) return fromCustom;
-	const authHeader = request.headers.authorization;
-	const authValue = Array.isArray(authHeader) ? authHeader[0] : authHeader;
-	if (authValue && authValue.toLowerCase().startsWith("bearer ")) {
-		return authValue.slice(7).trim() || undefined;
-	}
-	return undefined;
-}
+import { createInviteBodySchema } from "./types.js";
 
 export function registerInvitationRoutes(app: FastifyInstance): void {
+	registerInvitationManagementRoutes(app);
+
 	// ─── SaaS Create Invite ──────────────────────────────────────────────────────
 	definePublicRoute(app, {
 		method: "POST",
@@ -63,29 +58,7 @@ export function registerInvitationRoutes(app: FastifyInstance): void {
 				staffPayload = null;
 			}
 
-			/*
-			 * БЫЛО: `staffPayload.role !== 'owner' && staffPayload.role !== 'admin'` —
-			 * своя пара написаний прямо в условии. Роли `admin` в staffRoleSchema нет
-			 * (там owner, doctor, administrator, assistant, manager), поэтому настоящий
-			 * администратор клиники получал 403 и приглашать сотрудников мог только
-			 * владелец.
-			 *
-			 * Свой список ролей здесь не заводится: в проекте уже есть единственный
-			 * ADMIN_ROLES (security/identity.ts) — «роли, которым разрешены
-			 * административные действия», и тем же списком пользуются два соседних
-			 * маршрута этого файла. Легаси-написание `admin` в нём
-			 * оставлено сознательно, и здесь оно тоже сохраняется: два списка одной
-			 * правды — ровно та болезнь, которую этот продукт уже проходил.
-			 * Сравнение в нижнем регистре, как у соседей.
-			 */
-			// Мандат 45 / досье S62-D1 (P1): подписанный токен — не сессия.
-			// Отозванный/вышедший staff-токен не имеет права создавать приглашения:
-			// обязательна проверка активной сессии staff_sessions, как на всех
-			// канонических маршрутах (passwordRoutes, sessionRoutes).
-			if (
-				staffPayload &&
-				typeof staffPayload.userId === "string"
-			) {
+			if (staffPayload && typeof staffPayload.userId === "string") {
 				const sessionOk = await verifyActiveStaffSession(
 					request,
 					reply,
@@ -93,7 +66,9 @@ export function registerInvitationRoutes(app: FastifyInstance): void {
 						? staffPayload.organizationId
 						: null,
 					staffPayload.userId,
-					typeof staffPayload.sessionId === "string" ? staffPayload.sessionId : null,
+					typeof staffPayload.sessionId === "string"
+						? staffPayload.sessionId
+						: null,
 				);
 				if (!sessionOk) return;
 			} else {
@@ -105,16 +80,14 @@ export function registerInvitationRoutes(app: FastifyInstance): void {
 				typeof staffPayload?.organizationId === "string"
 					? staffPayload.organizationId
 					: "";
-			if (
-				!invOrgId ||
-				!ADMIN_ROLES.some((allowed) => allowed === invitingRole)
-			) {
+			if (!invOrgId || !isAdminRole(invitingRole)) {
 				return reply.code(403).send({
 					error: "Forbidden",
 					message:
 						"Приглашать сотрудников может владелец клиники или администратор.",
 				});
 			}
+
 			// AUTH first, then body — same order as set-password/set-pin.
 			const parsedBody = createInviteBodySchema.safeParse(request.body ?? {});
 			if (!parsedBody.success) {
@@ -124,18 +97,6 @@ export function registerInvitationRoutes(app: FastifyInstance): void {
 			}
 			const { email, role } = parsedBody.data;
 
-			/*
-			 * РОЛЬ ПРОВЕРЯЕТСЯ ПО СХЕМЕ, а не принимается как есть. Прежде значение из
-			 * тела запроса ложилось в user_invitations.role напрямую, а
-			 * /api/auth/invites/accept переносит его в users.role тоже без проверки.
-			 * Экран настроек до недавнего исправления отправлял `admin` — роль, которой
-			 * нет в схеме, — и она доживала до users.role. Дальше getFilteredAppViews
-			 * на незнакомой роли доходит до ветки «вернуть все разделы», и приглашённый
-			 * администратор получал права владельца: 14 разделов вместо 9.
-			 *
-			 * Экранную часть уже починили (59a886a2c, список ролей выведен из схемы), но
-			 * сервер обязан отказывать сам: клиент — не место для проверки прав.
-			 */
 			const parsedRole = staffRoleSchema.exclude(["admin"]).safeParse(role);
 			if (!parsedRole.success) {
 				return reply.code(400).send({
@@ -145,13 +106,7 @@ export function registerInvitationRoutes(app: FastifyInstance): void {
 				});
 			}
 
-			/*
-			 * S14-1: ЭСКАЛАЦИЯ ДО ВЛАДЕЛЬЦА. Роль `owner` проходит схему выше, поэтому
-			 * администратор клиники приглашал владельца, а /invites/accept переносил
-			 * роль в users.role без повторной проверки: приглашённый получал полный
-			 * доступ — P&L, настройки безопасности, роли. Назначить владельца может
-			 * только владелец; проверка на сервере, до записи в базу.
-			 */
+			// S14-1: Назначать владельца клиники может только владелец.
 			if (parsedRole.data === "owner" && invitingRole !== "owner") {
 				return reply.code(403).send({
 					error: "Forbidden",
@@ -161,81 +116,129 @@ export function registerInvitationRoutes(app: FastifyInstance): void {
 			}
 
 			const normalizedEmail = email.toLowerCase().trim();
+			const now = new Date();
 			const tokenUuid = crypto.randomUUID();
 			const tokenHash = hashInviteToken(tokenUuid);
-			const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+			const expiresAt = new Date(now.getTime() + INVITE_TTL_MS);
 			const actorUserId =
 				typeof staffPayload?.userId === "string" ? staffPayload.userId : null;
 
-			const createOutcome = await withTenantWriteCtx(invOrgId, async (tx) => {
-				const existingUser = await tx
-					.select({ id: users.id })
-					.from(users)
-					.where(
-						and(
-							eq(users.organizationId, invOrgId),
-							eq(users.email, normalizedEmail),
-						),
-					)
-					.limit(1);
-				if (existingUser.length > 0) {
-					return { status: "user_exists" as const };
-				}
-				const existingInvite = await tx
-					.select({ id: userInvitations.id })
-					.from(userInvitations)
-					.where(
-						and(
-							eq(userInvitations.organizationId, invOrgId),
-							eq(userInvitations.email, normalizedEmail),
-							eq(userInvitations.status, "pending"),
-							gt(userInvitations.expiresAt, new Date()),
-						),
-					)
-					.limit(1);
-				if (existingInvite.length > 0) {
-					return { status: "invite_exists" as const };
-				}
+			let createOutcome:
+				| { readonly status: "user_exists" }
+				| { readonly status: "archived_user_exists" }
+				| { readonly status: "invite_exists" }
+				| {
+						readonly status: "created";
+						readonly invite: ReturnType<typeof formatInviteDto> | null;
+				  };
+			try {
+				createOutcome = await withTenantWriteCtx(invOrgId, async (tx) => {
+					await tx.execute(
+						sql`SELECT pg_advisory_xact_lock(hashtext(${`invite_create:${invOrgId}:${normalizedEmail}`}))`,
+					);
+					const [existingUser] = await tx
+						.select({ id: users.id, isActive: users.isActive })
+						.from(users)
+						.where(
+							and(
+								eq(users.organizationId, invOrgId),
+								sql`lower(trim(${users.email})) = ${normalizedEmail}`,
+							),
+						)
+						.limit(1);
+					if (existingUser) {
+						return existingUser.isActive === false
+							? { status: "archived_user_exists" as const }
+							: { status: "user_exists" as const };
+					}
 
-				const [insertedInvite] = await tx
-					.insert(userInvitations)
-					.values({
+					const existingInvite = await tx
+						.select({ id: userInvitations.id })
+						.from(userInvitations)
+						.where(
+							and(
+								eq(userInvitations.organizationId, invOrgId),
+								sql`lower(trim(${userInvitations.email})) = ${normalizedEmail}`,
+								eq(userInvitations.status, "pending"),
+								gt(userInvitations.expiresAt, now),
+							),
+						)
+						.limit(1);
+					if (existingInvite.length > 0) {
+						return { status: "invite_exists" as const };
+					}
+
+					const [insertedInvite] = await tx
+						.insert(userInvitations)
+						.values({
+							organizationId: invOrgId,
+							email: normalizedEmail,
+							role: parsedRole.data,
+							inviteToken: tokenHash,
+							expiresAt,
+							status: "pending",
+						})
+						.returning({
+							id: userInvitations.id,
+							email: userInvitations.email,
+							role: userInvitations.role,
+							status: userInvitations.status,
+							expiresAt: userInvitations.expiresAt,
+							createdAt: userInvitations.createdAt,
+						});
+
+					await tx.insert(auditEvents).values({
 						organizationId: invOrgId,
-						email: normalizedEmail,
-						role: parsedRole.data,
-						inviteToken: tokenHash,
-						expiresAt,
-						status: "pending",
-					})
-					.returning({ id: userInvitations.id });
-
-				await tx.insert(auditEvents).values({
-					organizationId: invOrgId,
-					actorUserId,
-					entityType: "user_invitation",
-					entityId: insertedInvite?.id ?? invOrgId,
-					action: "invite_created",
-					reason: `Создано приглашение на роль ${parsedRole.data}`,
+						actorUserId,
+						entityType: "user_invitation",
+						entityId: insertedInvite?.id ?? invOrgId,
+						action: "invite_created",
+						reason: `Создано приглашение на роль ${parsedRole.data}`,
+					});
+					return {
+						status: "created" as const,
+						invite: insertedInvite ? formatInviteDto(insertedInvite, now) : null,
+					};
 				});
-				return { status: "created" as const };
-			});
+			} catch (err: unknown) {
+				if (isPgUniqueViolation(err)) {
+					return reply.code(409).send({
+						error: "InviteAlreadyExists",
+						code: "invite_exists",
+						message: "Для этой почты уже есть активное приглашение.",
+					});
+				}
+				throw err;
+			}
 
+			if (createOutcome.status === "archived_user_exists") {
+				return reply.code(409).send({
+					error: "ArchivedUserExists",
+					code: "archived_user_exists",
+					message:
+						"Сотрудник с этой почтой находится в архиве клиники. Восстановите его в разделе «Персонал → Архив».",
+				});
+			}
 			if (createOutcome.status === "user_exists") {
 				return reply.code(409).send({
 					error: "UserAlreadyExists",
-					message: "Сотрудник с таким email уже состоит в организации.",
+					code: "user_exists",
+					message: "Сотрудник с этой почтой уже работает в клинике.",
 				});
 			}
 			if (createOutcome.status === "invite_exists") {
 				return reply.code(409).send({
 					error: "InviteAlreadyExists",
-					message: "Для этого email уже есть активное приглашение.",
+					code: "invite_exists",
+					message:
+						"Для этой почты уже есть активное приглашение. Обновите ссылку или отзовите его в списке ниже.",
 				});
 			}
 
 			return reply.send({
 				ok: true,
 				inviteLink: `/#/auth/accept-invite?token=${tokenUuid}`,
+				...(createOutcome.invite ? { invite: createOutcome.invite } : {}),
 			});
 		},
 	});
@@ -246,7 +249,7 @@ export function registerInvitationRoutes(app: FastifyInstance): void {
 		path: "/api/auth/invites/accept",
 		rateLimit: { max: 10, timeWindow: "1 minute" },
 		handler: async ({ request, reply }) => {
-			const parsed = acceptInviteBodySchema.safeParse(request.body ?? {});
+			const parsed = acceptInviteFlexibleBodySchema.safeParse(request.body ?? {});
 			if (!parsed.success) {
 				const message = authSchemaMessage(parsed.error, "Заполните все поля.", [
 					{
@@ -262,10 +265,6 @@ export function registerInvitationRoutes(app: FastifyInstance): void {
 			}
 			const { token, fullName, password, pinCode } = parsed.data;
 
-			// ОПЕРАЦИЯ «ДО АРЕНДАТОРА». Приглашение опознаётся по одноразовой ссылке,
-			// и никакого токена клиники у приглашённого ещё нет: организация станет
-			// известна только из найденной строки. Замер: без контекста этот SELECT
-			// отдаёт ноль строк, под обходом — строку. Обход накрывает ровно его.
 			const tokenHash = hashInviteToken(token);
 			const now = new Date();
 			const inviteLookup = await readUnderBypass((tx) =>
@@ -273,12 +272,9 @@ export function registerInvitationRoutes(app: FastifyInstance): void {
 					.select()
 					.from(userInvitations)
 					.where(
-						and(
-							or(
-								eq(userInvitations.inviteToken, tokenHash),
-								eq(userInvitations.inviteToken, token),
-							),
-							eq(userInvitations.status, "pending"),
+						or(
+							eq(userInvitations.inviteToken, tokenHash),
+							eq(userInvitations.inviteToken, token),
 						),
 					)
 					.limit(1),
@@ -291,19 +287,72 @@ export function registerInvitationRoutes(app: FastifyInstance): void {
 				);
 			}
 			const invite = inviteLookup.row;
-			if (!invite || now > invite.expiresAt)
-				return reply.code(400).send({
-					error: "InvalidToken",
-					message: "Приглашение недействительно или истекло.",
+			const preCheck = classifyInviteForAcceptance(invite, now);
+			if (!preCheck.ok || !invite) {
+				const rejection = preCheck.ok
+					? classifyInviteForAcceptance(undefined, now)
+					: preCheck;
+				if (!rejection.ok) {
+					return reply.code(rejection.httpStatus).send({
+						error: rejection.error,
+						code: rejection.status,
+						message: rejection.message,
+					});
+				}
+				return reply.code(404).send({
+					error: "InviteNotFound",
+					code: "not_found",
+					message: "Ссылка-приглашение не найдена.",
 				});
+			}
 
 			// Хеши считаются до транзакции: pbkdf2 не должен держать соединение пула.
 			const passwordHash = await hashCredential(password);
-			const pinCodeHash = await hashCredential(pinCode);
+			const normalizedPin = pinCode?.trim() ?? "";
+			const pinCodeHash = normalizedPin
+				? await hashCredential(normalizedPin)
+				: null;
+			const normalizedInviteEmail = invite.email.toLowerCase().trim();
 
-			const accepted = await withTenantWriteCtx(
-				invite.organizationId,
-				async (tx) => {
+			type AcceptTxOutcome =
+				| {
+						readonly kind: "accepted";
+						readonly user: typeof users.$inferSelect;
+						readonly clinicName: string | null;
+						readonly staffToken: string;
+				  }
+				| { readonly kind: "user_exists" }
+				| { readonly kind: "archived_user_exists" }
+				| {
+						readonly kind: "race_rejected";
+						readonly rejection: InviteTerminalRejection;
+				  }
+				| { readonly kind: "insert_failed" };
+
+			let accepted: AcceptTxOutcome;
+			try {
+				accepted = await withTenantWriteCtx(invite.organizationId, async (tx) => {
+					// Сериализуем конкурентное принятие инвайтов для того же email внутри клиники
+					await tx.execute(
+						sql`SELECT pg_advisory_xact_lock(hashtext(${`invite_accept:${invite.organizationId}:${normalizedInviteEmail}`}))`,
+					);
+					const [existingUser] = await tx
+						.select({ id: users.id, isActive: users.isActive })
+						.from(users)
+						.where(
+							and(
+								eq(users.organizationId, invite.organizationId),
+								sql`lower(trim(${users.email})) = ${normalizedInviteEmail}`,
+							),
+						)
+						.limit(1);
+					if (existingUser) {
+						return existingUser.isActive === false
+							? { kind: "archived_user_exists" as const }
+							: { kind: "user_exists" as const };
+					}
+
+					const claimNow = new Date();
 					const claimed = await tx
 						.update(userInvitations)
 						.set({ status: "accepted" })
@@ -311,12 +360,36 @@ export function registerInvitationRoutes(app: FastifyInstance): void {
 							and(
 								eq(userInvitations.id, invite.id),
 								eq(userInvitations.status, "pending"),
-								gt(userInvitations.expiresAt, new Date()),
+								gt(userInvitations.expiresAt, claimNow),
 							),
 						)
 						.returning({ id: userInvitations.id });
-					if (!claimed.length)
-						return { claimed: false, user: null, clinicName: null };
+
+					if (!claimed.length) {
+						const [latest] = await tx
+							.select({
+								status: userInvitations.status,
+								expiresAt: userInvitations.expiresAt,
+							})
+							.from(userInvitations)
+							.where(eq(userInvitations.id, invite.id))
+							.limit(1);
+						const classified = classifyInviteForAcceptance(latest, claimNow);
+						if (!classified.ok) {
+							return { kind: "race_rejected" as const, rejection: classified };
+						}
+						return {
+							kind: "race_rejected" as const,
+							rejection: {
+								ok: false,
+								httpStatus: 409,
+								status: "accepted",
+								error: "InviteAlreadyAccepted",
+								message:
+									"Это приглашение уже использовано. Войдите в систему по своей почте и паролю.",
+							},
+						};
+					}
 
 					const initialSessionId = crypto.randomUUID();
 					const [createdUser] = await tx
@@ -325,7 +398,7 @@ export function registerInvitationRoutes(app: FastifyInstance): void {
 							organizationId: invite.organizationId,
 							fullName,
 							role: invite.role,
-							email: invite.email,
+							email: normalizedInviteEmail,
 							passwordHash,
 							pinCodeHash,
 							currentSessionId: initialSessionId,
@@ -337,7 +410,7 @@ export function registerInvitationRoutes(app: FastifyInstance): void {
 							.update(userInvitations)
 							.set({ status: "pending" })
 							.where(eq(userInvitations.id, invite.id));
-						return { claimed: true, user: null, clinicName: null };
+						return { kind: "insert_failed" as const };
 					}
 
 					await tx.insert(auditEvents).values({
@@ -364,42 +437,70 @@ export function registerInvitationRoutes(app: FastifyInstance): void {
 						updateUserCurrentSession: false,
 					});
 					return {
-						claimed: true,
+						kind: "accepted" as const,
 						user: createdUser,
 						clinicName: org?.name ?? null,
 						staffToken: issuedSession.staffToken,
 					};
-				},
-			);
+				});
+			} catch (err: unknown) {
+				if (isPgUniqueViolation(err)) {
+					return reply.code(409).send({
+						error: "UserAlreadyExists",
+						code: "user_exists",
+						message:
+							"Сотрудник с этой почтой уже зарегистрирован в клинике. Попробуйте войти в систему.",
+					});
+				}
+				throw err;
+			}
 
-			if (!accepted.claimed) {
-				return reply.code(400).send({
-					error: "InvalidToken",
-					message: "Приглашение уже использовано.",
+			if (accepted.kind === "archived_user_exists") {
+				return reply.code(409).send({
+					error: "ArchivedUserExists",
+					code: "archived_user_exists",
+					message:
+						"Профиль с этой почтой находится в архиве клиники. Попросите администратора восстановить его в разделе «Персонал → Архив».",
 				});
 			}
-			const user = accepted.user;
-			if (!user || !accepted.staffToken) {
+			if (accepted.kind === "user_exists") {
+				return reply.code(409).send({
+					error: "UserAlreadyExists",
+					code: "user_exists",
+					message:
+						"Сотрудник с этой почтой уже зарегистрирован в клинике. Войдите в систему по почте и паролю.",
+				});
+			}
+			if (accepted.kind === "race_rejected") {
+				return reply.code(accepted.rejection.httpStatus).send({
+					error: accepted.rejection.error,
+					code: accepted.rejection.status,
+					message: accepted.rejection.message,
+				});
+			}
+			if (accepted.kind !== "accepted") {
 				return reply.code(500).send({
 					error: "InternalError",
-					message: "Не удалось создать пользователя.",
+					message: "Не удалось создать профиль сотрудника. Повторите попытку.",
 				});
 			}
 
+			const { user, clinicName, staffToken } = accepted;
 			const { token: clinicToken } = signTokenWithKeyRing(
 				{
 					organizationId: user.organizationId,
-					clinicName: accepted.clinicName ?? "Clinic",
+					clinicName: clinicName ?? "Clinic",
 				},
 				60 * 60 * 24 * 7,
 			);
-			const staffToken = accepted.staffToken;
 			return reply.send({
 				ok: true,
+				organizationId: user.organizationId,
 				clinicToken,
 				staffToken,
 				user: {
 					id: user.id,
+					organizationId: user.organizationId,
 					fullName: user.fullName,
 					role: user.role,
 					email: user.email,

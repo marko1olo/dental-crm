@@ -629,12 +629,15 @@ describe("auth routes", () => {
 					.where(eq(patients.organizationId, data.organizationId));
 				assert.strictEqual(orgPatients.length, 4);
 
-				// Проверяем, что созданы демо-записи в расписании (6 штук)
+				// Проверяем, что созданы демо-записи в расписании (минимум 6 базовых + 60-дневная история аналитики)
 				const orgAppointments = await tx
 					.select()
 					.from(appointments)
 					.where(eq(appointments.organizationId, data.organizationId));
-				assert.strictEqual(orgAppointments.length, 6);
+				assert.ok(
+					orgAppointments.length >= 6,
+					`Expected at least 6 demo appointments (baseline + 60d analytics history), got ${orgAppointments.length}`,
+				);
 				assert.strictEqual(orgAppointments[0]?.doctorUserId, data.userId);
 
 				// Чистим за собой все демо-сущности в порядке внешних ключей (без хардкода неполного списка таблиц)
@@ -730,6 +733,9 @@ describe("auth routes", () => {
 				assert.strictEqual(orgAppointments.length, 0);
 
 				// Чистим за собой
+				await tx.execute(
+					sql`DELETE FROM cash_boxes WHERE organization_id = ${data.organizationId}::uuid`,
+				);
 				await tx.delete(chairs).where(eq(chairs.organizationId, data.organizationId));
 				await tx.delete(clinics).where(eq(clinics.organizationId, data.organizationId));
 				await tx.delete(users).where(eq(users.organizationId, data.organizationId));
