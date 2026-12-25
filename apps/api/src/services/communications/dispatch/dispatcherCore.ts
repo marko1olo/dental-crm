@@ -411,7 +411,7 @@ export async function processRow(
 
 	if (result.ok) {
 		await withTenantWriteCtx(row.organizationId, async (tx) => {
-			await tx
+			const updated = await tx
 				.update(communicationOutbox)
 				.set({
 					status: "sent",
@@ -429,10 +429,13 @@ export async function processRow(
 					and(
 						eq(communicationOutbox.organizationId, row.organizationId),
 						eq(communicationOutbox.id, row.id),
+						eq(communicationOutbox.status, "sending"),
+						...(row.lockedBy ? [eq(communicationOutbox.lockedBy, row.lockedBy)] : []),
 					),
-				);
+				)
+				.returning({ id: communicationOutbox.id });
 
-			if (row.taskId) {
+			if (updated.length > 0 && row.taskId) {
 				await tx
 					.update(communicationTasks)
 					.set({
@@ -484,6 +487,8 @@ export async function processRow(
 					and(
 						eq(communicationOutbox.organizationId, row.organizationId),
 						eq(communicationOutbox.id, row.id),
+						eq(communicationOutbox.status, "sending"),
+						...(row.lockedBy ? [eq(communicationOutbox.lockedBy, row.lockedBy)] : []),
 					),
 				),
 		);
@@ -579,7 +584,7 @@ export async function processRow(
 	}
 
 	await withTenantWriteCtx(row.organizationId, async (tx) => {
-		await tx
+		const updated = await tx
 			.update(communicationOutbox)
 			.set({
 				status: outcome.kind === "suppressed" ? "suppressed" : "failed",
@@ -594,10 +599,13 @@ export async function processRow(
 				and(
 					eq(communicationOutbox.organizationId, row.organizationId),
 					eq(communicationOutbox.id, row.id),
+					eq(communicationOutbox.status, "sending"),
+					...(row.lockedBy ? [eq(communicationOutbox.lockedBy, row.lockedBy)] : []),
 				),
-			);
+			)
+			.returning({ id: communicationOutbox.id });
 
-		if (row.taskId) {
+		if (updated.length > 0 && row.taskId) {
 			await tx
 				.update(communicationTasks)
 				.set({

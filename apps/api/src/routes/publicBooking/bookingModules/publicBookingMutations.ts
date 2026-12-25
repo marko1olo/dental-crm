@@ -30,7 +30,10 @@ import {
 	resolveDoctorEffectiveWindows,
 	resolveLocalSlotMinutes,
 } from "../slotAvailabilityEngine.js";
-import { loadDoctorRosterIntervalsForDate } from "./publicBookingSlotEngine.js";
+import {
+	calculateAvailableSlots,
+	loadDoctorRosterIntervalsForDate,
+} from "./publicBookingSlotEngine.js";
 import {
 	isRateLimited,
 	verifyPhoneOtp,
@@ -127,7 +130,7 @@ export async function executePublicBookingAppointment(
 ): Promise<BookingMutationResult> {
 	const result = await executeBookingTransaction(tx, params);
 
-	if (!("blocked" in result) && !result.conflict && result.appointment) {
+	if (!("blocked" in result) && !result.conflict && !result.replayed && result.appointment) {
 		const createdAppointment = result.appointment;
 		onTenantTxCommit(() => {
 			wsBroker.broadcastToOrganization(params.organizationId, {
@@ -422,27 +425,30 @@ export async function handleBookAppointment(
 					idempotencyKey: effectiveIdempotencyKey,
 					status: isConfirmed ? "confirmed" : "planned",
 					hasAgreedToPrivacy: parsed.data.hasAgreedToPrivacy,
+					timeZone: bookingTimeZone,
 				});
 
 				if (bookingResult.conflict || ("blocked" in bookingResult && bookingResult.blocked)) {
 					return bookingResult;
 				}
 
-				// Honest First-Principles: create/sync CRM Lead with marketing source & UTM attribution
-				await createCrmLeadFromPublicIntake(tx, {
-					organizationId,
-					patientName,
-					patientPhone,
-					patientId: ("appointment" in bookingResult && bookingResult.appointment?.patientId) || ("patientId" in bookingResult ? bookingResult.patientId : undefined),
-					source: effectiveSource,
-					receiptStatus: isConfirmed || Boolean("appointment" in bookingResult && bookingResult.appointment) ? "CONFIRMED" : "PRELIMINARY",
-					comment: comment
-						? `Приём врача: ${comment}${isConfirmed ? "" : " [Предварительная / Требует звонка]"}`
-						: isConfirmed
-						? (isVerified ? "Онлайн-запись подтверждена кодом" : "Онлайн-запись авторизована через Telegram")
-						: "Предварительная бронь без СМС (требуется звонок администратора)",
-					doctorId,
-				});
+				if (!bookingResult.replayed) {
+					// Honest First-Principles: create/sync CRM Lead with marketing source & UTM attribution
+					await createCrmLeadFromPublicIntake(tx, {
+						organizationId,
+						patientName,
+						patientPhone,
+						patientId: ("appointment" in bookingResult && bookingResult.appointment?.patientId) || ("patientId" in bookingResult ? bookingResult.patientId : undefined),
+						source: effectiveSource,
+						receiptStatus: isConfirmed || Boolean("appointment" in bookingResult && bookingResult.appointment) ? "CONFIRMED" : "PRELIMINARY",
+						comment: comment
+							? `Приём врача: ${comment}${isConfirmed ? "" : " [Предварительная / Требует звонка]"}`
+							: isConfirmed
+							? (isVerified ? "Онлайн-запись подтверждена кодом" : "Онлайн-запись авторизована через Telegram")
+							: "Предварительная бронь без СМС (требуется звонок администратора)",
+						doctorId,
+					});
+				}
 
 				return bookingResult;
 			});
@@ -455,8 +461,24 @@ export async function handleBookAppointment(
 			}
 
 			if (result.conflict) {
+				const slotCalc = await calculateAvailableSlots(tenantTx, {
+					organizationId,
+					date: localSlot.dateIso,
+					requestedDoctorId: doctorId,
+				});
+				const nearestAlternativeSlots = slotCalc.success
+					? slotCalc.slots
+							.sort((a, b) => {
+								const distA = Math.abs(new Date(a.startsAt).getTime() - startDate.getTime());
+								const distB = Math.abs(new Date(b.startsAt).getTime() - startDate.getTime());
+								return distA - distB;
+							})
+							.slice(0, 4)
+					: [];
 				return reply.status(409).send({
-					error: "Выбранное время уже занято. Обновите список слотов.",
+					error: "SlotConflict",
+					message: "Это время только что заняли — выберите ближайший свободный слот.",
+					nearestAlternativeSlots,
 				});
 			}
 
@@ -516,7 +538,9 @@ export async function handleBookAppointment(
 				errorMessage.includes("overlap_excl")
 			) {
 				return reply.status(409).send({
-					error: "Выбранное время уже занято. Обновите список слотов.",
+					error: "SlotConflict",
+					message: "Это время только что заняли — выберите ближайший свободный слот.",
+					nearestAlternativeSlots: [],
 				});
 			}
 			request.log.error(

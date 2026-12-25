@@ -1,3 +1,4 @@
+import { resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { and, asc, eq, gte, inArray, like, lte } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineTenantQuery } from "../../core/routeFactories.js";
@@ -42,7 +43,7 @@ export function registerDayConfirmationQueryRoute(app: FastifyInstance): void {
 				.from(clinics)
 				.where(eq(clinics.organizationId, organizationId))
 				.limit(1);
-			const timeZone = clinic?.timezone ?? "Europe/Moscow";
+			const timeZone = resolveClinicTimeZone(clinic?.timezone);
 
 			const date =
 				parsed.data.date ??

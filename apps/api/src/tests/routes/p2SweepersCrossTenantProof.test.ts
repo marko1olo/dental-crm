@@ -19,7 +19,10 @@ import {
 	systemBackgroundJobs,
 } from "../../db/schema.js";
 import { cleanupStaleRingingCalls } from "../../routes/telephony/telephonyCallLifecycleHandler.js";
-import { scheduleAppointmentReminders } from "../../services/communications/appointmentReminders.js";
+import {
+	buildAppointmentReminderDedupeKey,
+	scheduleAppointmentReminders,
+} from "../../services/communications/appointmentReminders.js";
 import {
 	completeFinishedCampaigns,
 	launchScheduledCampaigns,
@@ -474,7 +477,10 @@ describe("Wave 3 P2 cross-tenant sweepers & explicit organizationId WHERE (PG18)
 					.where(
 						and(
 							eq(communicationOutbox.organizationId, ORG_A),
-							eq(communicationOutbox.dedupeKey, `reminder:${APPT_A}:24`),
+							eq(
+								communicationOutbox.dedupeKey,
+								buildAppointmentReminderDedupeKey(APPT_A, 24, apptStart),
+							),
 						),
 					),
 			),
@@ -485,7 +491,10 @@ describe("Wave 3 P2 cross-tenant sweepers & explicit organizationId WHERE (PG18)
 					.where(
 						and(
 							eq(communicationOutbox.organizationId, ORG_B),
-							eq(communicationOutbox.dedupeKey, `reminder:${APPT_B}:24`),
+							eq(
+								communicationOutbox.dedupeKey,
+								buildAppointmentReminderDedupeKey(APPT_B, 24, apptStart),
+							),
 						),
 					),
 			),

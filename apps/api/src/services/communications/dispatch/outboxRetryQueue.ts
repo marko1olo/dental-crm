@@ -312,7 +312,7 @@ export async function markSuppressed(
 		throw new Error("markSuppressed: organizationId is required");
 	}
 	await withTenantWriteCtx(organizationId, async (tx: TenantDb) => {
-		await tx
+		const updated = await tx
 			.update(communicationOutbox)
 			.set({
 				status: "suppressed",
@@ -326,10 +326,13 @@ export async function markSuppressed(
 				and(
 					eq(communicationOutbox.organizationId, organizationId),
 					eq(communicationOutbox.id, row.id),
+					eq(communicationOutbox.status, "sending"),
+					...(row.lockedBy ? [eq(communicationOutbox.lockedBy, row.lockedBy)] : []),
 				),
-			);
+			)
+			.returning({ id: communicationOutbox.id });
 
-		if (row.taskId) {
+		if (updated.length > 0 && row.taskId) {
 			await tx
 				.update(communicationTasks)
 				.set({
@@ -373,6 +376,8 @@ export async function markDeferred(
 				and(
 					eq(communicationOutbox.organizationId, organizationId),
 					eq(communicationOutbox.id, row.id),
+					eq(communicationOutbox.status, "sending"),
+					...(row.lockedBy ? [eq(communicationOutbox.lockedBy, row.lockedBy)] : []),
 				),
 			);
 	});

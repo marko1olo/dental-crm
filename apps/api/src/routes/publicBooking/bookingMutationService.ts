@@ -44,6 +44,7 @@ export interface BookingMutationParams {
 	idempotencyKey?: string | undefined;
 	status?: "planned" | "confirmed" | undefined;
 	hasAgreedToPrivacy?: boolean | undefined;
+	timeZone?: string | undefined;
 }
 
 export type BookingMutationResult =
@@ -58,6 +59,7 @@ export type BookingMutationResult =
 	| {
 			conflict: false;
 			blocked?: false | undefined;
+			replayed?: boolean | undefined;
 			appointment: typeof appointments.$inferSelect;
 			patientId?: string | undefined;
 	  };
@@ -124,6 +126,7 @@ export async function executeBookingTransaction(
 			if (cachedAppt) {
 				return {
 					conflict: false as const,
+					replayed: true as const,
 					appointment: cachedAppt,
 					...(cachedAppt.patientId ? { patientId: cachedAppt.patientId } : {}),
 				};
@@ -149,6 +152,9 @@ export async function executeBookingTransaction(
 	await acquireCanonicalScheduleAdvisoryLocks(tx, organizationId, {
 		chairIds: sortedChairs.map((c) => c.id),
 		doctorUserId: doctorId,
+		startsAt: startDate,
+		endsAt: endDate,
+		timeZone: params.timeZone,
 	});
 
 	if (sortedChairs.length > 0) {
@@ -196,6 +202,7 @@ export async function executeBookingTransaction(
 				endsAt: endDate,
 				chairId: chair.id,
 				chairName: chair.name,
+				...(params.timeZone ? { timeZone: params.timeZone } : {}),
 			});
 			if (reserved) continue;
 
@@ -228,6 +235,7 @@ export async function executeBookingTransaction(
 		const reserved = await findConflictingTimeReservation(tx, organizationId, {
 			startsAt: startDate,
 			endsAt: endDate,
+			...(params.timeZone ? { timeZone: params.timeZone } : {}),
 		});
 		if (reserved) {
 			return { conflict: true as const };
@@ -542,7 +550,7 @@ export async function executeBookingTransaction(
 			existing.doctorUserId === doctorId &&
 			new Date(existing.startsAt).getTime() === startDate.getTime()
 		) {
-			return { conflict: false as const, appointment: existing, patientId };
+			return { conflict: false as const, replayed: true as const, appointment: existing, patientId };
 		}
 
 		// DEF-40-11: Проверяем, вызван ли конфликт только выбранным креслом.
@@ -560,6 +568,7 @@ export async function executeBookingTransaction(
 					endsAt: endDate,
 					chairId: altChair.id,
 					chairName: altChair.name,
+					...(params.timeZone ? { timeZone: params.timeZone } : {}),
 				});
 				if (altReserved) continue;
 

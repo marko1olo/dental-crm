@@ -1,4 +1,5 @@
-import { and, eq, gte, inArray, like, lte } from "drizzle-orm";
+import { resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
+import { and, asc, eq, gte, inArray, like, lte, sql } from "drizzle-orm";
 import {
 	type TenantDb,
 	withTenantReadCtx,
@@ -70,20 +71,33 @@ export function shortDoctorName(fullName: string): string {
 	return initials ? `${surname} ${initials}` : surname;
 }
 
+export function buildAppointmentReminderDedupeKey(
+	appointmentId: string,
+	leadHours: number,
+	startsAt: Date,
+): string {
+	const epochMinutes = Math.floor(startsAt.getTime() / 60_000);
+	return `reminder:${appointmentId}:${leadHours}:${epochMinutes}`;
+}
+
 function formatInTimeZone(
 	date: Date,
 	timeZone: string,
 	options: Intl.DateTimeFormatOptions,
 ): string {
+	const safeZone = resolveClinicTimeZone(timeZone);
 	try {
-		return new Intl.DateTimeFormat("ru-RU", { ...options, timeZone }).format(
+		return new Intl.DateTimeFormat("ru-RU", { ...options, timeZone: safeZone }).format(
 			date,
 		);
 	} catch (err: unknown) {
-		remindersLogger.debug({ err: safeLogError(err), timeZone }, "Invalid reminder timeZone, falling back to UTC");
+		remindersLogger.debug(
+			{ err: safeLogError(err), timeZone },
+			"Invalid reminder timeZone, falling back to default clinic timezone",
+		);
 		return new Intl.DateTimeFormat("ru-RU", {
 			...options,
-			timeZone: "UTC",
+			timeZone: resolveClinicTimeZone(undefined),
 		}).format(date);
 	}
 }
@@ -220,6 +234,15 @@ async function scheduleForOrganization(
 	},
 	namedSkips: Map<string, ReminderSkip>,
 ): Promise<void> {
+	// Transaction-scoped non-blocking advisory lock prevents 2 parallel worker instances
+	// from racing on appointment_action_codes and duplicating work for the same clinic.
+	const lockRes = await tx.execute<{ acquired?: boolean }>(
+		sql`SELECT pg_try_advisory_xact_lock(hashtext(${organizationId}), hashtext('appointment_reminders')) AS acquired`,
+	);
+	if (lockRes.rows[0]?.acquired !== true) {
+		return;
+	}
+
 	const [settingsRow] = await tx
 		.select({
 			leadHoursJson: communicationSettings.appointmentReminderLeadHoursJson,
@@ -267,15 +290,19 @@ async function scheduleForOrganization(
 		.from(organizations)
 		.where(eq(organizations.id, organizationId))
 		.limit(1);
-	const [clinic] = await tx
+	const clinicRows = await tx
 		.select({
+			id: clinics.id,
 			name: clinics.name,
 			phone: clinics.phone,
 			address: clinics.address,
+			timezone: clinics.timezone,
 		})
 		.from(clinics)
 		.where(eq(clinics.organizationId, organizationId))
-		.limit(1);
+		.orderBy(asc(clinics.createdAt));
+	const clinic = clinicRows[0];
+	const clinicById = new Map(clinicRows.map((row) => [row.id, row]));
 
 	for (const hours of leadHours) {
 		const leadMs = hours * 60 * 60 * 1000;
@@ -299,7 +326,8 @@ async function scheduleForOrganization(
 					gte(appointments.startsAt, windowStart),
 					lte(appointments.startsAt, windowEnd),
 				),
-			);
+			)
+			.orderBy(asc(appointments.id));
 
 		const duePatientIds = [
 			...new Set(
@@ -349,7 +377,7 @@ async function scheduleForOrganization(
 		const chairRows =
 			dueChairIds.length > 0
 				? await tx
-						.select({ id: chairs.id, name: chairs.name })
+						.select({ id: chairs.id, name: chairs.name, clinicId: chairs.clinicId })
 						.from(chairs)
 						.where(
 							and(
@@ -380,29 +408,35 @@ async function scheduleForOrganization(
 			const consents: ConsentRecord[] =
 				consentsByPatient.get(appointment.patientId) ?? [];
 
-			const values: Record<string, string> = {
-				patient: addressableName(patient.fullName),
-				patientFullName: patient.fullName.trim(),
-				clinic: clinic?.name?.trim() ?? organization?.name?.trim() ?? "",
-				date: formatInTimeZone(appointment.startsAt, settings.timezone, {
-					day: "numeric",
-					month: "long",
-				}),
-				time: formatInTimeZone(appointment.startsAt, settings.timezone, {
-					hour: "2-digit",
-					minute: "2-digit",
-				}),
-				weekday: formatInTimeZone(appointment.startsAt, settings.timezone, {
-					weekday: "long",
-				}),
-			};
-			if (clinic?.phone) values.clinicPhone = clinic.phone;
-			if (clinic?.address) values.clinicAddress = clinic.address;
-			if (doctor?.fullName) values.doctor = shortDoctorName(doctor.fullName);
-
 			const chair = appointment.chairId
 				? chairById.get(appointment.chairId)
 				: undefined;
+			const branchClinic =
+				(chair?.clinicId ? clinicById.get(chair.clinicId) : undefined) ?? clinic;
+			const effectiveTimeZone = resolveClinicTimeZone(
+				branchClinic?.timezone || settings.timezone,
+			);
+
+			const values: Record<string, string> = {
+				patient: addressableName(patient.fullName),
+				patientFullName: patient.fullName.trim(),
+				clinic: branchClinic?.name?.trim() ?? organization?.name?.trim() ?? "",
+				date: formatInTimeZone(appointment.startsAt, effectiveTimeZone, {
+					day: "numeric",
+					month: "long",
+				}),
+				time: formatInTimeZone(appointment.startsAt, effectiveTimeZone, {
+					hour: "2-digit",
+					minute: "2-digit",
+				}),
+				weekday: formatInTimeZone(appointment.startsAt, effectiveTimeZone, {
+					weekday: "long",
+				}),
+			};
+			if (branchClinic?.phone) values.clinicPhone = branchClinic.phone;
+			if (branchClinic?.address) values.clinicAddress = branchClinic.address;
+			if (doctor?.fullName) values.doctor = shortDoctorName(doctor.fullName);
+
 			if (chair?.name) {
 				values.cabinet = chair.name;
 				values.chair = chair.name;
@@ -429,8 +463,10 @@ async function scheduleForOrganization(
 			const outcome = await enqueueReminderForAppointment(tx, {
 				organizationId,
 				appointmentId: appointment.id,
+				startsAt: appointment.startsAt,
 				patientId: appointment.patientId,
 				hours,
+				now,
 				values,
 				consents,
 				channelOrder: settings.channelFallback,
@@ -491,8 +527,10 @@ async function enqueueReminderForAppointment(
 	input: {
 		organizationId: string;
 		appointmentId: string;
+		startsAt: Date;
 		patientId: string;
 		hours: number;
+		now: Date;
 		values: Record<string, string>;
 		consents: ConsentRecord[];
 		channelOrder: CommunicationChannelCode[];
@@ -537,7 +575,12 @@ async function enqueueReminderForAppointment(
 				recipientAddress: recipient.address,
 				subject: template.title,
 				body: rendered.text,
-				dedupeKey: `reminder:${input.appointmentId}:${input.hours}`,
+				scheduledAt: input.now,
+				dedupeKey: buildAppointmentReminderDedupeKey(
+					input.appointmentId,
+					input.hours,
+					input.startsAt,
+				),
 			},
 			tx,
 		);

@@ -1,3 +1,4 @@
+import { resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import { safeLogError } from "../../observability/logger.js";
 import type { FastifyInstance } from "fastify";
@@ -64,7 +65,7 @@ export function registerDayConfirmationDispatchRoutes(
 				const chairClinicIdMap = new Map(chairRows.map((ch) => [ch.id, ch.clinicId]));
 				const clinicById = new Map(clinicList.map((c) => [c.id, c]));
 				const clinic = clinicList[0];
-				const timeZone = clinic?.timezone?.trim() || "Europe/Moscow";
+				const timeZone = resolveClinicTimeZone(clinic?.timezone);
 
 				const date =
 					parsed.date ??
@@ -282,7 +283,7 @@ export function registerDayConfirmationDispatchRoutes(
 						recipientAddress = phone || "";
 					}
 
-					const dedupeKey = `reminder:appointment:${appt.id}:batch`;
+					const dedupeKey = `reminder:appointment:${appt.id}:batch:${Math.floor(appt.startsAt.getTime() / 60_000)}`;
 
 					const timeStr = appt.startsAt.toLocaleTimeString("ru-RU", {
 						timeZone: apptTimeZone,

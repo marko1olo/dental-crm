@@ -1,3 +1,4 @@
+import { formatDateIsoInTimeZone, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { and, eq, sql } from "drizzle-orm";
 import * as schema from "../schema.js";
 import type { DbClientOrTransaction } from "./appointmentValidationHelpers.js";
@@ -21,6 +22,9 @@ export async function acquireCanonicalScheduleAdvisoryLocks(
 		chairIds?: readonly (string | null | undefined)[];
 		doctorUserId?: string | null | undefined;
 		doctorIds?: readonly (string | null | undefined)[];
+		startsAt?: Date | undefined;
+		endsAt?: Date | undefined;
+		timeZone?: string | null | undefined;
 	},
 ): Promise<void> {
 	if (process.env.DENTAL_STATE_PERSISTENCE === "off") return;
@@ -43,7 +47,23 @@ export async function acquireCanonicalScheduleAdvisoryLocks(
 
 	const lockKeys = [...chairKeys, ...doctorKeys];
 	if (lockKeys.length === 0) {
-		lockKeys.push("slot-lease");
+		if (resources.startsAt instanceof Date && !Number.isNaN(resources.startsAt.getTime())) {
+			const tz = resolveClinicTimeZone(resources.timeZone);
+			const dayKeys = new Set<string>([
+				`any-doctor:${formatDateIsoInTimeZone(resources.startsAt, tz)}`,
+			]);
+			if (
+				resources.endsAt instanceof Date &&
+				!Number.isNaN(resources.endsAt.getTime()) &&
+				resources.endsAt.getTime() > resources.startsAt.getTime()
+			) {
+				const inclusiveEnd = new Date(resources.endsAt.getTime() - 1);
+				dayKeys.add(`any-doctor:${formatDateIsoInTimeZone(inclusiveEnd, tz)}`);
+			}
+			lockKeys.push(...Array.from(dayKeys).sort());
+		} else {
+			lockKeys.push("slot-lease");
+		}
 	}
 
 	for (const lockKey of lockKeys) {

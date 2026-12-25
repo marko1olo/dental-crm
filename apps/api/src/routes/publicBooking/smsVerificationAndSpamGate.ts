@@ -5,7 +5,7 @@
  * Eliminates backdoor passwords, enforces cryptographic OTP checks & SMS abuse guards.
  */
 
-import { randomInt, randomUUID, timingSafeEqual } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { isValidUuid } from "@dental/shared";
 import { and, desc, eq, gt, isNull, or } from "drizzle-orm";
 import { namedDevelopmentModeActive } from "../../security/bypass.js";
@@ -15,6 +15,7 @@ import { organizations, patients, portalOtpCodes } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { hashCredential, verifyCredential } from "../../utils/cryptoHelper.js";
+import { timingSafeSecretEqual } from "../../utils/timingSafeSecretEqual.js";
 import { resolveChannelCredentials, sendThroughChannel } from "../../services/communications/channelRouter.js";
 import { RATE_LIMIT_MAX_REQUESTS, RATE_LIMIT_WINDOW_MS } from "./types.js";
 
@@ -393,9 +394,7 @@ export class BookingVerificationEngine {
 			return { valid: false, error: "Превышено максимальное число попыток ввода кода. Запросите новый код." };
 		}
 
-		const isMatch =
-			Buffer.byteLength(challenge.code) === Buffer.byteLength(trimmedCode) &&
-			timingSafeEqual(Buffer.from(challenge.code), Buffer.from(trimmedCode));
+		const isMatch = timingSafeSecretEqual(challenge.code, trimmedCode);
 
 		if (!isMatch) {
 			challenge.failedAttempts++;

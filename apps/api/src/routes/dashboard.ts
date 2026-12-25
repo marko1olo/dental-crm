@@ -1,9 +1,26 @@
+import {
+	formatLoungeDoctorDisplay,
+	formatLoungeDoctorRoleRu,
+	type LoungeQueueItemDto,
+	type LoungeQueueResponseDto,
+	type LoungeQueueStatus,
+	maskLoungePatientName,
+	resolveLoungeCabinetMeta,
+} from "@dental/shared";
+import {
+	formatInClinicTz,
+	getClinicDayBoundsUtc,
+	getClinicTodayYmd,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
+import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../core/routeFactories.js";
+import { defineStreamRoute, defineTenantQuery } from "../core/routeFactories.js";
 import {
 	ClinicOrganizationMissingError,
 	getDashboardFromDb,
 } from "../db/dashboardQuery.js";
+import { appointments, chairs, clinics, organizations, patients, users } from "../db/schema.js";
 import { requireOrganizationId } from "../security/identity.js";
 import {
 	DEMO_SHOWCASE_ORG_ID,
@@ -96,6 +113,182 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 					message: "Не удалось загрузить сводные данные клиники.",
 				});
 			}
+		},
+	});
+
+	/**
+	 * 152-ФЗ / 323-ФЗ ст. 13: Специализированная обезличенная выдача для ТВ-табло зоны ожидания.
+	 * Полные ФИО, телефоны, даты рождения, диагнозы, причины визита и финансы НИКОГДА не
+	 * сериализуются в HTTP JSON — маскирование выполняется строго на сервере.
+	 */
+	defineTenantQuery(app, {
+		method: "GET",
+		path: "/api/dashboard/lounge-queue",
+		permission: {
+			anyOf: [
+				"schedule.read",
+				"patients.read",
+				"clinical.read",
+				"analytics.read",
+				"settings.read",
+			],
+		},
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+		},
+		handler: async ({ tx, organizationId }): Promise<LoungeQueueResponseDto> => {
+			const [orgRow] = await tx
+				.select({
+					name: organizations.name,
+				})
+				.from(organizations)
+				.where(eq(organizations.id, organizationId))
+				.limit(1);
+
+			const [clinicRow] = await tx
+				.select({
+					name: clinics.name,
+					phone: clinics.phone,
+					timezone: clinics.timezone,
+				})
+				.from(clinics)
+				.where(eq(clinics.organizationId, organizationId))
+				.orderBy(asc(clinics.createdAt))
+				.limit(1);
+
+			const timezone = resolveClinicTimeZone(clinicRow?.timezone);
+			const now = new Date();
+			const dateYmd = getClinicTodayYmd(timezone, now);
+			const { startUtc, endUtc } = getClinicDayBoundsUtc(dateYmd, timezone);
+
+			const todayAppointments = await tx
+				.select({
+					id: appointments.id,
+					startsAt: appointments.startsAt,
+					status: appointments.status,
+					chairId: appointments.chairId,
+					doctorUserId: appointments.doctorUserId,
+					patientId: appointments.patientId,
+				})
+				.from(appointments)
+				.where(
+					and(
+						eq(appointments.organizationId, organizationId),
+						inArray(appointments.status, ["planned", "confirmed", "arrived", "in_treatment"]),
+						gte(appointments.startsAt, startUtc),
+						lt(appointments.startsAt, endUtc),
+					),
+				)
+				.orderBy(asc(appointments.startsAt), asc(appointments.id))
+				.limit(12);
+
+			const chairIds = [
+				...new Set(
+					todayAppointments
+						.map((row) => row.chairId)
+						.filter((id): id is string => typeof id === "string" && id.length > 0),
+				),
+			];
+			const doctorIds = [
+				...new Set(
+					todayAppointments
+						.map((row) => row.doctorUserId)
+						.filter((id): id is string => typeof id === "string" && id.length > 0),
+				),
+			];
+			const patientIds = [
+				...new Set(
+					todayAppointments
+						.map((row) => row.patientId)
+						.filter((id): id is string => typeof id === "string" && id.length > 0),
+				),
+			];
+
+			const chairRows =
+				chairIds.length > 0
+					? await tx
+							.select({ id: chairs.id, name: chairs.name })
+							.from(chairs)
+							.where(
+								and(
+									eq(chairs.organizationId, organizationId),
+									inArray(chairs.id, chairIds),
+								),
+							)
+					: [];
+			const chairNameById = new Map(chairRows.map((row) => [row.id, row.name]));
+
+			const doctorRows =
+				doctorIds.length > 0
+					? await tx
+							.select({
+								id: users.id,
+								fullName: users.fullName,
+								role: users.role,
+							})
+							.from(users)
+							.where(
+								and(
+									eq(users.organizationId, organizationId),
+									inArray(users.id, doctorIds),
+								),
+							)
+					: [];
+			const doctorById = new Map(doctorRows.map((row) => [row.id, row]));
+
+			// ФИО читается в памяти сервера исключительно для немедленного 152-ФЗ маскирования.
+			const patientRows =
+				patientIds.length > 0
+					? await tx
+							.select({
+								id: patients.id,
+								fullName: patients.fullName,
+							})
+							.from(patients)
+							.where(
+								and(
+									eq(patients.organizationId, organizationId),
+									inArray(patients.id, patientIds),
+								),
+							)
+					: [];
+			const patientNameById = new Map(patientRows.map((row) => [row.id, row.fullName]));
+
+			const items: LoungeQueueItemDto[] = todayAppointments.slice(0, 6).map((appt, index) => {
+				const chairName = appt.chairId ? chairNameById.get(appt.chairId) : undefined;
+				const doctor = appt.doctorUserId ? doctorById.get(appt.doctorUserId) : undefined;
+				const rawPatientName = appt.patientId ? patientNameById.get(appt.patientId) : undefined;
+				const cabinet = resolveLoungeCabinetMeta(chairName, index);
+
+				let status: LoungeQueueStatus = "waiting";
+				if (appt.status === "arrived") status = "calling";
+				else if (appt.status === "in_treatment") status = "in_treatment";
+
+				return {
+					id: appt.id,
+					cabinetNumber: cabinet.cabinetNumber,
+					cabinetName: cabinet.cabinetName,
+					doctorName: formatLoungeDoctorDisplay(doctor?.fullName),
+					doctorRole: formatLoungeDoctorRoleRu(doctor?.role),
+					patientDisplay: maskLoungePatientName(rawPatientName),
+					status,
+					scheduledTime: formatInClinicTz(appt.startsAt, timezone, "HH:mm"),
+				};
+			});
+
+			const clinicName = clinicRow?.name?.trim() || orgRow?.name?.trim() || null;
+			const clinicPhone = clinicRow?.phone?.trim() || null;
+
+			return {
+				clinic: {
+					name: clinicName,
+					phone: clinicPhone,
+					guestWifiSsid: null,
+					timezone,
+				},
+				dateYmd,
+				items,
+			};
 		},
 	});
 }

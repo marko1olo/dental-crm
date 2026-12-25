@@ -18,6 +18,7 @@ import { registerCommunicationOutboxRoutes } from "../../routes/communicationsOu
 import { authTokenSecret } from "../../security/authSecret.js";
 import {
 	addressableName,
+	buildAppointmentReminderDedupeKey,
 	scheduleAppointmentReminders,
 	shortDoctorName,
 } from "../../services/communications/appointmentReminders.js";
@@ -293,7 +294,10 @@ describe("автоматические напоминания о приёме", 
 				.where(
 					and(
 						eq(communicationOutbox.organizationId, ORG_ID),
-						eq(communicationOutbox.dedupeKey, `reminder:${APPOINTMENT_ID}:24`),
+						eq(
+							communicationOutbox.dedupeKey,
+							buildAppointmentReminderDedupeKey(APPOINTMENT_ID, 24, appointmentStart),
+						),
 					),
 				),
 		);
@@ -335,7 +339,10 @@ describe("автоматические напоминания о приёме", 
 				.where(
 					and(
 						eq(communicationOutbox.organizationId, ORG_ID),
-						eq(communicationOutbox.dedupeKey, `reminder:${APPOINTMENT_ID}:24`),
+						eq(
+							communicationOutbox.dedupeKey,
+							buildAppointmentReminderDedupeKey(APPOINTMENT_ID, 24, appointmentStart),
+						),
 					),
 				),
 		);

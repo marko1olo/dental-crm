@@ -18,6 +18,7 @@ import {
 	users,
 } from "../../db/schema.js";
 import { FREED_APPOINTMENT_STATUSES } from "../appointmentErrors.js";
+import { invalidateAppointmentReminders } from "../../services/communications/appointmentReminders.js";
 import { resolveClinicTimeZone } from "../payrollModules/payrollTypesAndQueries.js";
 import { loadDoctorRosterIntervalsForDate } from "../publicBooking/bookingModules/publicBookingSlotEngine.js";
 import {
@@ -40,6 +41,7 @@ import {
 	isValidUuid,
 	resolveValidIanaTimeZone,
 } from "@dental/shared";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
 
 const portalAppointmentIdParamsSchema = z
 	.object({
@@ -53,6 +55,118 @@ type PortalGuardRejection = {
 	readonly error: string;
 	readonly message: string;
 };
+
+const NON_MUTABLE_PORTAL_STATUSES = new Set([
+	"cancelled",
+	"completed",
+	"in_treatment",
+	"arrived",
+	"no_show",
+]);
+
+function extractCancellationCutoffHours(clinicSchedule: unknown): number {
+	if (!clinicSchedule || typeof clinicSchedule !== "object" || Array.isArray(clinicSchedule)) {
+		return 0;
+	}
+	const record = Object.fromEntries(Object.entries(clinicSchedule));
+	const candidates = [
+		record.minCancellationHours,
+		record.cancellationCutoffHours,
+		record.cancelDeadlineHours,
+	];
+	for (const candidate of candidates) {
+		if (typeof candidate === "number" && Number.isFinite(candidate) && candidate > 0) {
+			return Math.min(168, candidate);
+		}
+	}
+	return 0;
+}
+
+function checkPortalAppointmentMutable(params: {
+	readonly status: string;
+	readonly startsAt: Date;
+	readonly nowMs: number;
+	readonly cutoffHours: number;
+	readonly clinicTz: string;
+	readonly action: "cancel" | "reschedule";
+}): PortalGuardRejection | null {
+	const { status, startsAt, nowMs, cutoffHours, clinicTz, action } = params;
+	if (status === "cancelled") {
+		return {
+			ok: false,
+			status: 409,
+			error: action === "cancel" ? "AppointmentAlreadyCancelled" : "CannotReschedule",
+			message:
+				action === "cancel"
+					? "Эта запись уже отменена."
+					: "Нельзя перенести уже отменённую запись.",
+		};
+	}
+	if (status === "completed") {
+		return {
+			ok: false,
+			status: 409,
+			error: action === "cancel" ? "CannotCancelCompleted" : "CannotReschedule",
+			message:
+				action === "cancel"
+					? "Нельзя отменить уже завершённый приём."
+					: "Нельзя перенести уже завершённый приём.",
+		};
+	}
+	if (status === "in_treatment" || status === "arrived") {
+		return {
+			ok: false,
+			status: 409,
+			error: action === "cancel" ? "CannotCancelInProgress" : "CannotReschedule",
+			message:
+				action === "cancel"
+					? "Приём уже начался — отменить его онлайн нельзя. Обратитесь к администратору."
+					: "Приём уже начался — перенести его онлайн нельзя. Обратитесь к администратору.",
+		};
+	}
+	if (NON_MUTABLE_PORTAL_STATUSES.has(status)) {
+		return {
+			ok: false,
+			status: 409,
+			error: action === "cancel" ? "CannotCancelClosed" : "CannotReschedule",
+			message:
+				action === "cancel"
+					? "Эту запись уже нельзя отменить онлайн."
+					: "Эту запись уже нельзя перенести онлайн.",
+		};
+	}
+
+	const startMs = startsAt.getTime();
+	if (startMs <= nowMs) {
+		return {
+			ok: false,
+			status: 409,
+			error: action === "cancel" ? "CannotCancelPastAppointment" : "CannotReschedulePastAppointment",
+			message:
+				action === "cancel"
+					? "Время приёма уже наступило или прошло — отменить запись онлайн нельзя."
+					: "Время приёма уже наступило или прошло — перенести запись онлайн нельзя.",
+		};
+	}
+
+	if (cutoffHours > 0) {
+		const remainingMs = startMs - nowMs;
+		if (remainingMs < cutoffHours * 3_600_000) {
+			const formattedStart = formatInClinicTz(startsAt, clinicTz, "DD.MM.YYYY HH:mm");
+			return {
+				ok: false,
+				status: 409,
+				error: action === "cancel" ? "CancellationCutoffExceeded" : "RescheduleCutoffExceeded",
+				message:
+					action === "cancel"
+						? `Отменить запись онлайн можно не позднее чем за ${cutoffHours} ч до приёма (${formattedStart}). Позвоните в клинику — администратор поможет.`
+						: `Перенести запись онлайн можно не позднее чем за ${cutoffHours} ч до приёма (${formattedStart}). Позвоните в клинику — администратор поможет.`,
+			};
+		}
+	}
+
+	return null;
+}
 
 async function assertPortalPatientCanBook(
 	tx: TenantDb,
@@ -230,6 +344,9 @@ async function lockAndSelectPortalChair(
 	await acquireCanonicalScheduleAdvisoryLocks(tx, organizationId, {
 		chairIds: canonicalChairs.map((c) => c.id),
 		doctorUserId: doctorId,
+		startsAt: startDate,
+		endsAt: endDate,
+		timeZone: tz,
 	});
 
 	if (canonicalChairs.length > 0) {
@@ -733,15 +850,29 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 					};
 				}
 
-				if (appRow.status === "cancelled") {
-					return { success: true, appointment: appRow, message: "Запись уже отменена." };
-				}
-
-				if (appRow.status === "completed") {
-					reply.status(400);
+				const [orgScheduleRow] = await tx
+					.select({ clinicSchedule: organizations.clinicSchedule })
+					.from(organizations)
+					.where(eq(organizations.id, auth.organizationId))
+					.limit(1);
+				const clinicTz = resolveValidIanaTimeZone(
+					await resolveClinicTimeZone(tx, auth.organizationId),
+					DEFAULT_CLINIC_TIMEZONE,
+				);
+				const cutoffHours = extractCancellationCutoffHours(orgScheduleRow?.clinicSchedule);
+				const cancelRejection = checkPortalAppointmentMutable({
+					status: appRow.status,
+					startsAt: appRow.startsAt,
+					nowMs: Date.now(),
+					cutoffHours,
+					clinicTz,
+					action: "cancel",
+				});
+				if (cancelRejection) {
+					reply.status(cancelRejection.status);
 					return {
-						error: "CannotCancelCompleted",
-						message: "Нельзя отменить уже завершённый приём.",
+						error: cancelRejection.error,
+						message: cancelRejection.message,
 					};
 				}
 
@@ -749,6 +880,7 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 					.update(appointments)
 					.set({
 						status: "cancelled",
+						updatedAt: new Date(),
 						comment: appRow.comment
 							? `${appRow.comment} | [Отмена: ${cancelReason}]`
 							: `[Отмена: ${cancelReason}]`,
@@ -760,6 +892,13 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 						),
 					)
 					.returning();
+
+				await invalidateAppointmentReminders(
+					auth.organizationId,
+					appointmentId,
+					"Приём отменён пациентом в личном кабинете",
+					tx,
+				);
 
 				return { success: true, appointment: updated };
 			});
@@ -863,11 +1002,29 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 					};
 				}
 
-				if (appRow.status === "cancelled" || appRow.status === "completed") {
-					reply.status(400);
+				const [orgScheduleRow] = await tx
+					.select({ clinicSchedule: organizations.clinicSchedule })
+					.from(organizations)
+					.where(eq(organizations.id, auth.organizationId))
+					.limit(1);
+				let clinicTz = resolveValidIanaTimeZone(
+					await resolveClinicTimeZone(tx, auth.organizationId),
+					DEFAULT_CLINIC_TIMEZONE,
+				);
+				const cutoffHours = extractCancellationCutoffHours(orgScheduleRow?.clinicSchedule);
+				const initialRescheduleRejection = checkPortalAppointmentMutable({
+					status: appRow.status,
+					startsAt: appRow.startsAt,
+					nowMs: Date.now(),
+					cutoffHours,
+					clinicTz,
+					action: "reschedule",
+				});
+				if (initialRescheduleRejection) {
+					reply.status(initialRescheduleRejection.status);
 					return {
-						error: "CannotReschedule",
-						message: "Нельзя перенести отменённую или уже завершённую запись.",
+						error: initialRescheduleRejection.error,
+						message: initialRescheduleRejection.message,
 					};
 				}
 
@@ -883,10 +1040,6 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 				}
 
 				// 1. Проверка активного врача-клинициста, таймзоны клиники и графика смен (rosters -> workingHours)
-				let clinicTz = resolveValidIanaTimeZone(
-					await resolveClinicTimeZone(tx, auth.organizationId),
-					DEFAULT_CLINIC_TIMEZONE,
-				);
 				if (appRow.doctorUserId) {
 					const scheduleCheck = await validatePortalDoctorAndWorkingWindow(tx, {
 						organizationId: auth.organizationId,
@@ -947,9 +1100,9 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 					.limit(1)
 					.for("update");
 
-				// 3b. Lock Appointment row FOR UPDATE and re-verify status
+				// 3b. Lock Appointment row FOR UPDATE and re-verify status & window
 				const [lockedAppRow] = await tx
-					.select({ id: appointments.id, status: appointments.status })
+					.select({ id: appointments.id, status: appointments.status, startsAt: appointments.startsAt })
 					.from(appointments)
 					.where(
 						and(
@@ -961,11 +1114,26 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 					.orderBy(asc(appointments.id))
 					.limit(1)
 					.for("update");
-				if (!lockedAppRow || lockedAppRow.status === "cancelled" || lockedAppRow.status === "completed") {
-					reply.status(409);
+				const lockedRescheduleRejection = lockedAppRow
+					? checkPortalAppointmentMutable({
+							status: lockedAppRow.status,
+							startsAt: lockedAppRow.startsAt,
+							nowMs: Date.now(),
+							cutoffHours,
+							clinicTz,
+							action: "reschedule",
+						})
+					: ({
+							ok: false as const,
+							status: 404,
+							error: "AppointmentNotFound",
+							message: "Запись на приём не найдена.",
+						});
+				if (lockedRescheduleRejection) {
+					reply.status(lockedRescheduleRejection.status);
 					return {
-						error: "CannotReschedule",
-						message: "Нельзя перенести отменённую или уже завершённую запись.",
+						error: lockedRescheduleRejection.error,
+						message: lockedRescheduleRejection.message,
 					};
 				}
 
@@ -1009,6 +1177,7 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 						startsAt: startDate,
 						endsAt: endDate,
 						chairId: selectedChairId,
+						updatedAt: new Date(),
 						comment: appRow.comment
 							? `${appRow.comment} | [Перенос: ${rescheduleReason}]`
 							: `[Перенос: ${rescheduleReason}]`,
@@ -1020,6 +1189,13 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 						),
 					)
 					.returning();
+
+				await invalidateAppointmentReminders(
+					auth.organizationId,
+					appointmentId,
+					"Приём перенесён пациентом в личном кабинете",
+					tx,
+				);
 
 				return { success: true, appointment: updated };
 			});

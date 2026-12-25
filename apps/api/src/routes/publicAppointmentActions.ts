@@ -1,4 +1,5 @@
 import { escapeHtml } from "@dental/shared";
+import { resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { and, eq, inArray } from "drizzle-orm";
 import type { FastifyBaseLogger, FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { definePublicRoute } from "../core/routeFactories.js";
@@ -124,7 +125,7 @@ async function resolveClinicMeta(
 	if (resolvedClinic?.name) {
 		return {
 			title: resolvedClinic.name,
-			timezone: resolvedClinic.timezone?.trim() || "Europe/Moscow",
+			timezone: resolveClinicTimeZone(resolvedClinic.timezone),
 		};
 	}
 
@@ -135,7 +136,7 @@ async function resolveClinicMeta(
 		.limit(1);
 	return {
 		title: organization?.name?.trim() ?? "",
-		timezone: resolvedClinic?.timezone?.trim() || "Europe/Moscow",
+		timezone: resolveClinicTimeZone(resolvedClinic?.timezone),
 	};
 }
 
@@ -144,21 +145,23 @@ function formatAppointmentMoment(
 	timezone: string,
 	logger?: FastifyBaseLogger,
 ): string {
+	const safeZone = resolveClinicTimeZone(timezone);
 	try {
 		return new Intl.DateTimeFormat("ru-RU", {
-			timeZone: timezone,
+			timeZone: safeZone,
 			day: "numeric",
 			month: "long",
 			hour: "2-digit",
 			minute: "2-digit",
 		}).format(startsAt);
 	} catch (err) {
+		const fallbackZone = resolveClinicTimeZone(undefined);
 		logger?.warn(
 			{ err, timezone },
-			"[publicAppointmentActions] formatAppointmentMoment failed, using Europe/Moscow",
+			`[publicAppointmentActions] formatAppointmentMoment failed, using ${fallbackZone}`,
 		);
 		return new Intl.DateTimeFormat("ru-RU", {
-			timeZone: "Europe/Moscow",
+			timeZone: fallbackZone,
 			day: "numeric",
 			month: "long",
 			hour: "2-digit",

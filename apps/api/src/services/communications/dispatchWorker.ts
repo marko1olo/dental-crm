@@ -15,6 +15,7 @@ import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
 import { withTenantWriteCtx } from "../../db/rls.js";
 import { withCrossTenantInfra } from "../../security/publicTokenResolver.js";
 import { communicationTasks } from "../../db/schema.js";
+import { runEphemeralRecordsRetentionBatch } from "../daemons/ephemeralRecordsRetentionService.js";
 import { processInboundEvents } from "../messengerIngestion.js";
 import { purgeExpiredActionCodes } from "./appointmentActionLinks.js";
 import {
@@ -137,11 +138,11 @@ export async function dispatchDueCareTasks(
 			return { queued, problems };
 		}
 
-		const claimedTasks: Array<typeof communicationTasks.$inferSelect> = [];
+		let remainingBudget = 50;
 		for (const orgId of candidateOrgIds) {
-			if (claimedTasks.length >= 50) break;
+			if (remainingBudget <= 0) break;
 			await withTenantWriteCtx(orgId, async (tx) => {
-				if (claimedTasks.length >= 50) return;
+				if (remainingBudget <= 0) return;
 				if (!(await isAutopilotMasterEnabled(orgId, { tx }))) return;
 				const due = await tx
 					.select()
@@ -153,90 +154,85 @@ export async function dispatchDueCareTasks(
 							lte(communicationTasks.dueAt, now),
 						),
 					)
-					.orderBy(asc(communicationTasks.dueAt))
+					.orderBy(asc(communicationTasks.dueAt), asc(communicationTasks.id))
 					.for("update", { skipLocked: true })
-					.limit(50 - claimedTasks.length);
+					.limit(remainingBudget);
 
 				if (due.length === 0) {
 					return;
 				}
+				remainingBudget -= due.length;
 
-				const claimedIds = due.map((row) => row.id);
-				await tx
-					.update(communicationTasks)
-					.set({ status: "queued", lastEventAt: now })
-					.where(
-						and(
-							eq(communicationTasks.organizationId, orgId),
-							eq(communicationTasks.status, "scheduled"),
-							inArray(communicationTasks.id, claimedIds),
-						),
-					);
+				const queuedIds: string[] = [];
+				const failedEntries: Array<{ id: string; reason: string }> = [];
 
-				claimedTasks.push(...due);
-			});
-		}
+				// Enqueue atomically inside the same tenant TX (no network I/O) so a process crash
+				// between claim and outbox insert can never strand tasks in status='queued'.
+				for (const task of due) {
+					try {
+						const res = await enqueueMessage(
+							{
+								organizationId: task.organizationId,
+								clinicId: task.clinicId,
+								patientId: task.patientId,
+								taskId: task.id,
+								channel: toChannelCode(task.channel),
+								intent: toIntentCode(task.intent),
+								scope: "service",
+								body: task.body || task.title,
+								dedupeKey: `care_task:${task.id}`,
+								scheduledAt: now,
+							},
+							tx,
+						);
 
-		// Claimed tasks are already persisted with status='queued' and lastEventAt=now;
-		// batch only failed transitions per organization (1 UPDATE ... FROM (VALUES ...) per org).
-		const failedByOrg = new Map<string, Array<{ id: string; reason: string }>>();
-		const recordFailure = (orgId: string, id: string, reason: string) => {
-			let list = failedByOrg.get(orgId);
-			if (!list) {
-				list = [];
-				failedByOrg.set(orgId, list);
-			}
-			list.push({ id, reason });
-		};
-
-		for (const task of claimedTasks) {
-			try {
-				const res = await enqueueMessage({
-					organizationId: task.organizationId,
-					clinicId: task.clinicId,
-					patientId: task.patientId,
-					taskId: task.id,
-					channel: toChannelCode(task.channel),
-					intent: toIntentCode(task.intent),
-					scope: "service",
-					body: task.body || task.title,
-					dedupeKey: `care_task:${task.id}`,
-					scheduledAt: now,
-				});
-
-				if (res.ok) {
-					queued++;
-				} else {
-					problems.push(`Task ${task.id}: ${res.reason}`);
-					recordFailure(task.organizationId, task.id, res.reason);
+						if (res.ok) {
+							queuedIds.push(task.id);
+							if (!res.duplicate) {
+								queued += 1;
+							}
+						} else {
+							problems.push(`Task ${task.id}: ${res.reason}`);
+							failedEntries.push({ id: task.id, reason: res.reason });
+						}
+					} catch (taskErr) {
+						const errMsg = taskErr instanceof Error ? taskErr.message : String(taskErr);
+						problems.push(`Task ${task.id}: ${errMsg}`);
+						failedEntries.push({ id: task.id, reason: errMsg });
+					}
 				}
-			} catch (taskErr) {
-				const errMsg = taskErr instanceof Error ? taskErr.message : String(taskErr);
-				problems.push(`Task ${task.id}: ${errMsg}`);
-				recordFailure(task.organizationId, task.id, errMsg);
-			}
-		}
 
-		const failureUpdatedAt = new Date();
-		for (const [orgId, failedEntries] of failedByOrg.entries()) {
-			if (failedEntries.length === 0) continue;
-			const valuesSql = sql.join(
-				failedEntries.map(
-					(entry) => sql`(${entry.id}::uuid, ${entry.reason}::text)`,
-				),
-				sql`, `,
-			);
-			await withTenantWriteCtx(orgId, async (tx) => {
-				await tx.execute(sql`
-					UPDATE communication_tasks AS ct
-					SET
-						status = 'failed',
-						last_error_message = v.reason,
-						last_event_at = ${failureUpdatedAt}
-					FROM (VALUES ${valuesSql}) AS v(id, reason)
-					WHERE ct.id = v.id
-						AND ct.organization_id = ${orgId}::uuid
-				`);
+				if (queuedIds.length > 0) {
+					await tx
+						.update(communicationTasks)
+						.set({ status: "queued", lastEventAt: now })
+						.where(
+							and(
+								eq(communicationTasks.organizationId, orgId),
+								eq(communicationTasks.status, "scheduled"),
+								inArray(communicationTasks.id, queuedIds),
+							),
+						);
+				}
+
+				if (failedEntries.length > 0) {
+					const valuesSql = sql.join(
+						failedEntries.map(
+							(entry) => sql`(${entry.id}::uuid, ${entry.reason}::text)`,
+						),
+						sql`, `,
+					);
+					await tx.execute(sql`
+						UPDATE communication_tasks AS ct
+						SET
+							status = 'failed',
+							last_error_message = v.reason,
+							last_event_at = ${now}
+						FROM (VALUES ${valuesSql}) AS v(id, reason)
+						WHERE ct.id = v.id
+							AND ct.organization_id = ${orgId}::uuid
+					`);
+				}
 			});
 		}
 	} catch (err) {
@@ -499,6 +495,14 @@ export function startCommunicationDispatchWorker(
 				);
 				if (purged > 0)
 					logger?.info({ purged }, "Просроченные ссылки подтверждения убраны");
+
+				const retention = await runEphemeralRecordsRetentionBatch();
+				if (retention.totalDeleted > 0) {
+					logger?.info(
+						{ ...retention },
+						"Плановая очистка просроченных эфемерных записей (OTP/токены/лизы/сессии)",
+					);
+				}
 
 				const reminders = await scheduleAppointmentReminders();
 				if (reminders.queued > 0 || reminders.problems.length > 0) {
