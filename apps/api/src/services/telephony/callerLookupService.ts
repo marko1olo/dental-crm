@@ -17,9 +17,9 @@
  * - Associated CRM Lead if unknown patient
  */
 
-import { and, desc, eq, gt, gte, ilike, lt, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
-import { withTenantReadCtx } from "../../db/rls.js";
+import { withSavepoint, withTenantReadCtx } from "../../db/rls.js";
 import {
 	appointments,
 	crmLeads,
@@ -34,6 +34,7 @@ import {
 	normalizePhoneNumber,
 	UUID_REGEX,
 } from "./telephonySecurity.js";
+import { findActivePatientsByPhoneInTx } from "./telephonyPatientLookup.js";
 import {
 	formatKopecksToRub,
 	kopecksToRubles,
@@ -179,59 +180,48 @@ export class CallerLookupService {
 		};
 
 		const normalized = phone ? normalizePhoneNumber(phone) : null;
-		const searchConditions: SQL<unknown>[] = [];
+		const validPatientId = patientId && UUID_REGEX.test(patientId) ? patientId : undefined;
 
-		if (patientId && UUID_REGEX.test(patientId)) {
-			searchConditions.push(eq(patients.id, patientId));
-		}
-
-		if (normalized && normalized.isValid) {
-			searchConditions.push(eq(patients.phone, normalized.e164));
-
-			// Поиск по последним 10 цифрам (E.164 / мобильный федеральный формат)
-			if (normalized.cleanDigits.length >= 10) {
-				const digits10 = normalized.cleanDigits.slice(-10);
-				searchConditions.push(ilike(patients.phone, `%${digits10}%`));
-				searchConditions.push(
-					sql`regexp_replace(coalesce(${patients.phone}, ''), '[^0-9]', '', 'g') LIKE ${`%${digits10}%`}`,
-				);
-				searchConditions.push(
-					sql`regexp_replace(coalesce(${patients.administrativeProfile}->>'legalRepresentativePhone', ''), '[^0-9]', '', 'g') LIKE ${`%${digits10}%`}`,
-				);
-			}
-
-			// Поиск по последним 7 цифрам (городские и прямые номера)
-			if (normalized.cleanDigits.length >= 7) {
-				const digits7 = normalized.cleanDigits.slice(-7);
-				searchConditions.push(ilike(patients.phone, `%${digits7}%`));
-				searchConditions.push(
-					sql`regexp_replace(coalesce(${patients.phone}, ''), '[^0-9]', '', 'g') LIKE ${`%${digits7}%`}`,
-				);
-				searchConditions.push(
-					sql`regexp_replace(coalesce(${patients.administrativeProfile}->>'legalRepresentativePhone', ''), '[^0-9]', '', 'g') LIKE ${`%${digits7}%`}`,
-				);
-			}
-		}
-
-		if (searchConditions.length === 0) {
+		if (!validPatientId && (!normalized || !normalized.isValid)) {
 			return defaultEmptyResult;
 		}
 
-		// 1. Query patient with tenant isolation (support family cards when relatives share phone)
-		const matchedPatients = await tx
-			.select()
-			.from(patients)
-			.where(
-				and(
-					eq(patients.organizationId, organizationId),
-					or(...searchConditions),
-				),
-			)
-			.limit(10);
+		// 1. Query active (non-archived, non-merged) patients with tenant isolation (supports family cards sharing a phone)
+		let effectivePatientId = validPatientId;
+		if (validPatientId) {
+			const [requestedRow] = await tx
+				.select({
+					id: patients.id,
+					status: patients.status,
+					mergedIntoPatientId: patients.mergedIntoPatientId,
+				})
+				.from(patients)
+				.where(
+					and(
+						eq(patients.organizationId, organizationId),
+						eq(patients.id, validPatientId),
+					),
+				)
+				.limit(1);
+			if (requestedRow?.mergedIntoPatientId) {
+				effectivePatientId = requestedRow.mergedIntoPatientId;
+			}
+		}
 
-		const matchedPatient = (patientId ? matchedPatients.find((p) => p.id === patientId) : null)
-			|| matchedPatients[0]
-			|| null;
+		const matchedPatients = await findActivePatientsByPhoneInTx(tx, {
+			organizationId,
+			normalized,
+			patientId: effectivePatientId,
+			limit: 10,
+			includeLegalRepresentativePhone: true,
+		});
+
+		const matchedPatient =
+			(effectivePatientId
+				? matchedPatients.find((p) => p.id === effectivePatientId)
+				: null) ||
+			matchedPatients[0] ||
+			null;
 
 		const familyMembers: CallerLookupFamilyMember[] = matchedPatients.map((p) => {
 			const adminProfile = isPlainRecord(p.administrativeProfile)
@@ -299,12 +289,14 @@ export class CallerLookupService {
 		// 3. Resolve Financial Balance & Debt from real ledger
 		let balanceRub = 0;
 		try {
-			const balances = await patientAccountBalancesRub(
-				organizationId,
-				[matchedPatient.id],
-				tx,
-			);
-			balanceRub = balances.get(matchedPatient.id) ?? 0;
+			balanceRub = await withSavepoint(tx, async (spTx) => {
+				const balances = await patientAccountBalancesRub(
+					organizationId,
+					[matchedPatient.id],
+					spTx,
+				);
+				return balances.get(matchedPatient.id) ?? 0;
+			});
 		} catch (err) {
 			const activeLogger = params.logger || defaultStructuredLogger;
 			activeLogger.warn({ err, organizationId, patientId: matchedPatient.id }, "[CallerLookupService] Balance calculation warning");
@@ -414,25 +406,28 @@ export class CallerLookupService {
 		};
 
 		try {
-			const activePlans = await tx
-				.select()
-				.from(treatmentPlans)
-				.where(
-					and(
-						eq(treatmentPlans.organizationId, organizationId),
-						eq(treatmentPlans.patientId, matchedPatient.id),
-						or(
-							eq(treatmentPlans.status, "Active"),
-							eq(treatmentPlans.status, "Approved"),
+			const resolvedPlan = await withSavepoint(tx, async (spTx) => {
+				const activePlans = await spTx
+					.select()
+					.from(treatmentPlans)
+					.where(
+						and(
+							eq(treatmentPlans.organizationId, organizationId),
+							eq(treatmentPlans.patientId, matchedPatient.id),
+							or(
+								eq(treatmentPlans.status, "Active"),
+								eq(treatmentPlans.status, "Approved"),
+							),
 						),
-					),
-				)
-				.limit(1);
+					)
+					.limit(1);
 
-			if (activePlans.length > 0 && activePlans[0]) {
+				if (activePlans.length === 0 || !activePlans[0]) {
+					return null;
+				}
 				const plan = activePlans[0];
 
-				const stages = await tx
+				const stages = await spTx
 					.select()
 					.from(treatmentPlanStages)
 					.where(
@@ -450,7 +445,7 @@ export class CallerLookupService {
 						: toExactKopecks(0);
 
 				if (totalCostKopecks === 0) {
-					const items = await tx
+					const items = await spTx
 						.select({
 							priceKopecks: treatmentPlanItemsNew.priceKopecks,
 							price: treatmentPlanItemsNew.price,
@@ -500,7 +495,7 @@ export class CallerLookupService {
 				);
 				const nextService = nextStage?.stageName || stages[0]?.stageName || plan.title || null;
 
-				activeTreatmentPlan = {
+				return {
 					hasActivePlan: true,
 					planTitle: plan.title || plan.name || "План лечения",
 					totalCostRub: Math.round(totalCostRub),
@@ -510,7 +505,10 @@ export class CallerLookupService {
 					pendingCount,
 					progressPercent,
 					nextService,
-				};
+				} satisfies PatientActiveTreatmentPlanSummary;
+			});
+			if (resolvedPlan) {
+				activeTreatmentPlan = resolvedPlan;
 			}
 		} catch (planErr) {
 			const activeLogger = params.logger || defaultStructuredLogger;

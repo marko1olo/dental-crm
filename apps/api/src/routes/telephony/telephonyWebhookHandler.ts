@@ -1,17 +1,20 @@
 import { and, eq, ilike, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { maskPhoneDisplay, parseStrictFiniteNumber } from "@dental/shared";
-import { onTenantTxCommit, withSavepoint, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
-import { crmLeads, patients } from "../../db/schema.js";
+import { withSavepoint, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { crmLeads } from "../../db/schema.js";
 import { CallerLookupService } from "../../services/telephony/callerLookupService.js";
 import { MissedCallService } from "../../services/telephony/missedCallService.js";
+import {
+	buildTelephonyLeadAdvisoryLockKey,
+	findActivePatientByPhoneInTx,
+} from "../../services/telephony/telephonyPatientLookup.js";
 import {
 	authenticatePbxWebhook,
 	detectMarketingAttribution,
 	normalizePhoneNumber,
 	validateSsrfSafeRecordingUrl,
 } from "../../services/telephony/telephonySecurity.js";
-import { wsBroker } from "../../services/websocketBroker.js";
 import {
 	checkReplayTimestamp,
 	detectTelephonyProvider,
@@ -148,8 +151,9 @@ export async function telephonyWebhookHandler(
 
 	if (event === "missed" || (event === "ended" && durationSeconds === 0)) {
 		const rawWait = data.wait_time ?? data.waiting_duration ?? data.duration ?? data.duration_seconds;
-		const waitSec = rawWait != null ? Number(rawWait) : undefined;
-		const isShortSpam = waitSec !== undefined && !Number.isNaN(waitSec) && waitSec > 0 && waitSec < 5;
+		const parsedWait = rawWait != null ? parseStrictFiniteNumber(rawWait) : null;
+		const waitSec = parsedWait !== null ? parsedWait : undefined;
+		const isShortSpam = waitSec !== undefined && waitSec > 0 && waitSec < 5;
 
 		if (isShortSpam) {
 			request.log.info({ callerPhone: maskPhoneDisplay(callerPhone.e164), waitSec }, "[Telephony] Suppressing spam lead for short dropped call (<5s)");
@@ -178,22 +182,20 @@ export async function telephonyWebhookHandler(
 	if (event === "answered") {
 		if (callerPhone.national10.length >= 7) {
 			await withTenantWriteCtx(resolvedOrgId, async (tx) => {
-				const searchPatient = await tx.select({ id: patients.id }).from(patients).where(
-					and(
-						eq(patients.organizationId, resolvedOrgId),
-						or(
-							eq(patients.phone, callerPhone.e164),
-							ilike(patients.phone, `%${escapedNational10}%`),
-							sql`regexp_replace(coalesce(${patients.phone}, ''), '[^0-9]', '', 'g') LIKE ${`%${escapedNational10}%`}`,
-						),
-					),
-				).limit(1);
+				const activePatient = await findActivePatientByPhoneInTx(tx, {
+					organizationId: resolvedOrgId,
+					normalized: callerPhone,
+				});
 
-				if (searchPatient.length === 0) {
+				if (!activePatient) {
 					try {
 						await withSavepoint(tx, async (spTx) => {
+							const lockKey = buildTelephonyLeadAdvisoryLockKey(
+								resolvedOrgId,
+								callerPhone.national10,
+							);
 							await spTx.execute(
-								sql`SELECT pg_advisory_xact_lock(hashtext(${`telephony:lead:${resolvedOrgId}:${callerPhone.national10}`}))`,
+								sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`,
 							);
 							const calculatedIdempotencyKey = `telephony:lead:answered:${resolvedOrgId}:${callId || callerPhone.national10}`;
 							const existing = await spTx.select().from(crmLeads).where(
@@ -252,16 +254,10 @@ export async function telephonyWebhookHandler(
 
 	if (event === "ended") {
 		return withTenantWriteCtx(resolvedOrgId, async (tx) => {
-			const searchPatient = await tx.select().from(patients).where(
-				and(
-					eq(patients.organizationId, resolvedOrgId),
-					or(
-						eq(patients.phone, callerPhone.e164),
-						ilike(patients.phone, `%${escapedNational10}%`),
-						sql`regexp_replace(coalesce(${patients.phone}, ''), '[^0-9]', '', 'g') LIKE ${`%${escapedNational10}%`}`,
-					),
-				),
-			).limit(1);
+			const matchedPatient = await findActivePatientByPhoneInTx(tx, {
+				organizationId: resolvedOrgId,
+				normalized: callerPhone,
+			});
 			return handleEndedEvent({
 				request, resolvedOrgId, callerPhone, callId, recordingUrl,
 				preVerifiedRecordingUrl,
@@ -269,7 +265,7 @@ export async function telephonyWebhookHandler(
 				fullTranscript,
 				aiSummary,
 				sentiment,
-				matchedPatient: searchPatient[0] || null,
+				matchedPatient,
 				utm_source: data.utm_source,
 				utm_campaign: data.utm_campaign,
 				utm_medium: data.utm_medium,

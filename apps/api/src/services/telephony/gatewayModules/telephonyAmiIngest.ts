@@ -1,7 +1,12 @@
 import { and, eq, ilike, or, sql } from "drizzle-orm";
 import { parseStrictFiniteNumber } from "@dental/shared";
-import { onTenantTxCommit, type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
-import { communicationEvents, crmLeads, patients } from "../../../db/schema.js";
+import { onTenantTxCommit, type TenantDb, withSavepoint, withTenantWriteCtx } from "../../../db/rls.js";
+import { communicationEvents, crmLeads } from "../../../db/schema.js";
+import {
+	buildTelephonyLeadAdvisoryLockKey,
+	findActivePatientByPhoneInTx,
+} from "../telephonyPatientLookup.js";
+import { normalizePhoneNumber } from "../telephonySecurity.js";
 import { wsBroker } from "../../websocketBroker.js";
 import type { AsteriskAmiEventPayload } from "./telephonyGatewayConfig.js";
 
@@ -35,64 +40,60 @@ export async function processAsteriskAmiEvent(
 	}
 
 	const callerPhoneRaw = payload.callerIdNum || payload.callerIdName || "";
-	const cleanDigits = callerPhoneRaw.replace(/\D/g, "");
-	const national10 =
-		cleanDigits.length >= 10 ? cleanDigits.slice(-10) : cleanDigits;
-	const e164 =
-		cleanDigits.startsWith("8") || cleanDigits.startsWith("7")
-			? `+7${national10}`
-			: `+${cleanDigits}`;
+	const normalizedPhone = normalizePhoneNumber(callerPhoneRaw);
+	const cleanDigits = normalizedPhone.cleanDigits;
+	const national10 = normalizedPhone.national10;
+	const e164 = normalizedPhone.isValid
+		? normalizedPhone.e164
+		: cleanDigits
+			? `+${cleanDigits}`
+			: "";
 	const escapedNational10 = escapeLikePattern(national10);
 
 	const runIngest = async (tx: TenantDb) => {
-			const matchedPatients = national10
-				? await tx
-						.select({ id: patients.id, fullName: patients.fullName })
-						.from(patients)
-						.where(
-							and(
-								eq(patients.organizationId, organizationId),
-								or(
-									eq(patients.phone, e164),
-									ilike(patients.phone, `%${escapedNational10}%`),
-									sql`regexp_replace(coalesce(${patients.phone}, ''), '[^0-9]', '', 'g') LIKE ${`%${escapedNational10}%`}`,
-								),
-							),
-						)
-						.limit(1)
-				: [];
-
-			const foundPatient = matchedPatients[0] || null;
+			const foundPatient = normalizedPhone.isValid
+				? await findActivePatientByPhoneInTx(tx, {
+						organizationId,
+						normalized: normalizedPhone,
+					})
+				: null;
 			const resolvedName = foundPatient?.fullName || `Звонок Asterisk ${e164}`;
 
 			if (event === "ringing") {
 				if (!foundPatient && national10.length >= 7) {
-					await tx.execute(
-						sql`SELECT pg_advisory_xact_lock(hashtext('telephony:lead:asterisk:' || ${organizationId} || ':' || ${national10}));`,
-					);
-					const existingLead = await tx
-						.select({ id: crmLeads.id })
-						.from(crmLeads)
-						.where(
-							and(
-								eq(crmLeads.organizationId, organizationId),
-								or(
-									eq(crmLeads.phone, e164),
-									ilike(crmLeads.phone, `%${escapedNational10}%`),
-								),
-							),
-						)
-						.limit(1);
-
-					if (existingLead.length === 0) {
-						await tx.insert(crmLeads).values({
+					await withSavepoint(tx, async (spTx) => {
+						const lockKey = buildTelephonyLeadAdvisoryLockKey(
 							organizationId,
-							phone: e164,
-							name: `Лид Asterisk ${e164}`,
-							source: "telephony_asterisk",
-							status: "new",
-						});
-					}
+							national10,
+						);
+						await spTx.execute(
+							sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`,
+						);
+						const existingLead = await spTx
+							.select({ id: crmLeads.id })
+							.from(crmLeads)
+							.where(
+								and(
+									eq(crmLeads.organizationId, organizationId),
+									or(
+										eq(crmLeads.phone, e164),
+										ilike(crmLeads.phone, `%${escapedNational10}%`),
+										sql`regexp_replace(coalesce(${crmLeads.phone}, ''), '[^0-9]', '', 'g') LIKE ${`%${escapedNational10}%`}`,
+									),
+								),
+							)
+							.limit(1);
+
+						if (existingLead.length === 0) {
+							await spTx.insert(crmLeads).values({
+								organizationId,
+								phone: e164,
+								name: `Лид Asterisk ${e164}`,
+								source: "telephony_asterisk",
+								status: "new",
+							});
+						}
+					});
 				}
 
 				onTenantTxCommit(() => {

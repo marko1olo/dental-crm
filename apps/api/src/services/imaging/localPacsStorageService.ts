@@ -19,21 +19,34 @@ import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
 const logger = createApiLogger("localPacsStorageService");
 
+/** Grace period по умолчанию (1 час): свежие .tmp-загрузки никогда не удаляются уборщиком. */
+export const DEFAULT_ORPHAN_TEMP_GRACE_MS = 60 * 60 * 1000;
+
+function isEnoentErr(err: unknown): boolean {
+	return typeof err === "object" && err !== null && "code" in err && err.code === "ENOENT";
+}
+
 async function cleanupPartialFile(targetPath: string): Promise<void> {
 	try {
 		await fs.unlink(targetPath);
 	} catch (err: unknown) {
-		logger.warn({ err: safeLogError(err), targetPath }, "Failed to remove partial PACS file");
+		if (!isEnoentErr(err)) {
+			logger.warn({ err: safeLogError(err), targetPath }, "Failed to remove partial PACS file");
+		}
 	}
 }
 
 export * from "./localPacsSanitizer.js";
 import {
 	InvalidMagicBytesError,
+	PathTraversalError,
+	TenantIsolationError,
 	type AllowedImagingFormat,
+	assertPacsPathNoSymlinkEscape,
 	detectImagingMagicBytes,
 	getPacsStorageRoot,
 	getPacsTenantStorageDir,
+	isOrphanTempFileName,
 	resolvePacsTenantStoragePath,
 	validateAndResolvePacsLocalFilePath,
 	toNormalizedRelativePacsStoragePath,
@@ -102,6 +115,7 @@ export class LocalPacsStorageService {
 
 		const uniqueName = `${Date.now()}_${crypto.randomUUID()}_${safeName}`;
 		const targetPath = path.join(tenantDir, uniqueName);
+		const tempPath = `${targetPath}.tmp-${crypto.randomUUID()}`;
 
 		const hash = crypto.createHash("sha256");
 		let totalBytes = 0;
@@ -109,7 +123,7 @@ export class LocalPacsStorageService {
 		let detectedFormat: AllowedImagingFormat | null = null;
 		let formatChecked = false;
 
-		const writeStream = createWriteStream(targetPath);
+		const writeStream = createWriteStream(tempPath, { flags: "wx" });
 
 		const inspector = new Transform({
 			transform(chunk: Buffer, _encoding, callback) {
@@ -148,13 +162,20 @@ export class LocalPacsStorageService {
 		try {
 			await pipeline(sourceStream, inspector, writeStream);
 		} catch (err) {
-			await cleanupPartialFile(targetPath);
+			await cleanupPartialFile(tempPath);
 			throw err;
 		}
 
 		if (!detectedFormat) {
-			await cleanupPartialFile(targetPath);
+			await cleanupPartialFile(tempPath);
 			throw new InvalidMagicBytesError("Не удалось определить формат файла по сигнатуре (magic bytes).");
+		}
+
+		try {
+			await fs.rename(tempPath, targetPath);
+		} catch (renameErr) {
+			await cleanupPartialFile(tempPath);
+			throw renameErr;
 		}
 
 		const normalizedRelative = path.posix.join("uploads", "pacs", organizationId, uniqueName);
@@ -244,6 +265,7 @@ export class LocalPacsStorageService {
 
 		const uniqueName = `${Date.now()}_${crypto.randomUUID()}_${safeName}`;
 		const targetPath = path.join(tenantDir, uniqueName);
+		const tempPath = `${targetPath}.tmp-${crypto.randomUUID()}`;
 
 		const hash = createHash("sha256");
 		const hasher = new Transform({
@@ -253,9 +275,14 @@ export class LocalPacsStorageService {
 			},
 		});
 		try {
-			await pipeline(Readable.from(buffer), hasher, createWriteStream(targetPath));
+			await pipeline(
+				Readable.from(buffer),
+				hasher,
+				createWriteStream(tempPath, { flags: "wx" }),
+			);
+			await fs.rename(tempPath, targetPath);
 		} catch (err) {
-			await cleanupPartialFile(targetPath);
+			await cleanupPartialFile(tempPath);
 			throw err;
 		}
 
@@ -288,12 +315,20 @@ export class LocalPacsStorageService {
 		rangeEnd?: number;
 		contentLength: number;
 	}> {
+		const tenantDir = this.getTenantStorageDir(organizationId);
 		const resolved = this.resolveTenantStoragePath(organizationId, storagePathOrName);
-		let stat: Awaited<ReturnType<typeof fs.stat>>;
+		let stat: Awaited<ReturnType<typeof fs.lstat>>;
 		try {
-			stat = await fs.stat(resolved);
+			const verified = await assertPacsPathNoSymlinkEscape(tenantDir, resolved);
+			stat = verified.lstat;
 		} catch (err: unknown) {
+			if (err instanceof PathTraversalError || err instanceof TenantIsolationError) {
+				throw err;
+			}
 			logger.debug({ err: safeLogError(err), organizationId, resolved }, "PACS study file stat failed");
+			throw new Error("Файл снимка не найден на диске клиники.");
+		}
+		if (!stat.isFile()) {
 			throw new Error("Файл снимка не найден на диске клиники.");
 		}
 		const totalSize = stat.size;
@@ -366,13 +401,129 @@ export class LocalPacsStorageService {
 		organizationId: string,
 		storagePathOrName: string,
 	): Promise<boolean> {
+		const tenantDir = this.getTenantStorageDir(organizationId);
 		const resolved = this.resolveTenantStoragePath(organizationId, storagePathOrName);
 		try {
+			await assertPacsPathNoSymlinkEscape(tenantDir, resolved);
 			await fs.unlink(resolved);
 			return true;
 		} catch (err: unknown) {
+			if (err instanceof PathTraversalError || err instanceof TenantIsolationError) {
+				throw err;
+			}
 			logger.debug({ err: safeLogError(err), organizationId, resolved }, "PACS file deletion skipped or file absent");
 			return false;
 		}
+	}
+
+	/**
+	 * Safely and idempotently purges stale orphan temporary upload files (`*.tmp*`, `*.part`)
+	 * on clinic HDD while respecting a grace period (default 1 hour) and never following symlinks.
+	 */
+	public static async purgeOrphanTempFiles(
+		options: {
+			organizationId?: string | undefined;
+			maxAgeMs?: number | undefined;
+			nowMs?: number | undefined;
+			dryRun?: boolean | undefined;
+			includeSubdirs?: boolean | undefined;
+		} = {},
+	): Promise<{
+		scanned: number;
+		removed: number;
+		freedBytes: number;
+		skippedFresh: number;
+		skippedSymlinks: number;
+	}> {
+		const maxAgeMs =
+			options.maxAgeMs !== undefined && Number.isFinite(options.maxAgeMs) && options.maxAgeMs >= 0
+				? options.maxAgeMs
+				: DEFAULT_ORPHAN_TEMP_GRACE_MS;
+		const nowMs =
+			options.nowMs !== undefined && Number.isFinite(options.nowMs)
+				? options.nowMs
+				: Date.now();
+		const dryRun = options.dryRun === true;
+		const includeSubdirs = options.includeSubdirs !== false;
+
+		const rootTarget = options.organizationId
+			? this.getTenantStorageDir(options.organizationId)
+			: this.getStorageRoot();
+
+		const stats = {
+			scanned: 0,
+			removed: 0,
+			freedBytes: 0,
+			skippedFresh: 0,
+			skippedSymlinks: 0,
+		};
+
+		const walk = async (dirPath: string, depth: number): Promise<void> => {
+			if (depth > 4) return;
+			let entries: string[];
+			try {
+				entries = await fs.readdir(dirPath);
+			} catch (err: unknown) {
+				if (!isEnoentErr(err)) {
+					logger.warn({ err: safeLogError(err), dirPath }, "Failed to scan PACS directory for orphan temp files");
+				}
+				return;
+			}
+
+			for (const entryName of entries) {
+				const fullPath = path.join(dirPath, entryName);
+				let entryStat: Awaited<ReturnType<typeof fs.lstat>>;
+				try {
+					entryStat = await fs.lstat(fullPath);
+				} catch (err: unknown) {
+					if (!isEnoentErr(err)) {
+						logger.debug({ err: safeLogError(err), fullPath }, "Skipping unreadable PACS entry during orphan purge");
+					}
+					continue;
+				}
+
+				if (entryStat.isSymbolicLink()) {
+					stats.skippedSymlinks += 1;
+					continue;
+				}
+
+				if (entryStat.isDirectory()) {
+					if (includeSubdirs) {
+						await walk(fullPath, depth + 1);
+					}
+					continue;
+				}
+
+				if (!entryStat.isFile() || !isOrphanTempFileName(entryName)) {
+					continue;
+				}
+
+				stats.scanned += 1;
+				const ageMs = nowMs - entryStat.mtimeMs;
+				if (ageMs < maxAgeMs) {
+					stats.skippedFresh += 1;
+					continue;
+				}
+
+				if (dryRun) {
+					stats.removed += 1;
+					stats.freedBytes += entryStat.size;
+					continue;
+				}
+
+				try {
+					await fs.unlink(fullPath);
+					stats.removed += 1;
+					stats.freedBytes += entryStat.size;
+				} catch (unlinkErr: unknown) {
+					if (!isEnoentErr(unlinkErr)) {
+						logger.warn({ err: safeLogError(unlinkErr), fullPath }, "Failed to unlink orphan temp PACS file");
+					}
+				}
+			}
+		};
+
+		await walk(rootTarget, 0);
+		return stats;
 	}
 }

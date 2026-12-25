@@ -181,6 +181,7 @@ export async function authenticatePbxWebhook(
 	const orgSecrets = await resolveOrgTelephonySecrets(organizationId);
 	const hasAnyOrgSecret = Boolean(
 		orgSecrets.webhookSecret?.trim() ||
+			orgSecrets.mangoApiSalt?.trim() ||
 			orgSecrets.sipuniSecret?.trim() ||
 			orgSecrets.uisSecret?.trim() ||
 			orgSecrets.gravitelSecret?.trim() ||
@@ -287,7 +288,9 @@ export async function authenticatePbxWebhook(
 		extractHeader(request, "x-mango-signature") ||
 		extractHeader(request, "x-signature");
 	const mangoKey = payload.vpbx_api_key || payload.api_key;
-	const mangoSalt = orgSecrets.mangoApiSalt?.trim() || process.env.MANGO_API_SALT?.trim() || primarySecret;
+	const mangoSalt =
+		orgSecrets.mangoApiSalt?.trim() ||
+		(hasAnyOrgSecret ? primarySecret : process.env.MANGO_API_SALT?.trim() || primarySecret);
 
 	if (mangoSign && mangoKey && mangoSalt) {
 		let rawJsonStr: string | null = null;
@@ -341,8 +344,7 @@ export async function authenticatePbxWebhook(
 		extractHeader(request, "x-sipuni-signature");
 	const sipuniSecret =
 		orgSecrets.sipuniSecret?.trim() ||
-		process.env.SIPUNI_API_SECRET?.trim() ||
-		primarySecret;
+		(hasAnyOrgSecret ? primarySecret : process.env.SIPUNI_API_SECRET?.trim() || primarySecret);
 	if (sipuniHash && sipuniSecret && isPlainRecord(request.body)) {
 		const clone: Record<string, unknown> = { ...request.body };
 		delete clone.hash;
@@ -366,8 +368,7 @@ export async function authenticatePbxWebhook(
 		extractHeader(request, "x-comagic-signature");
 	const uisSecret =
 		orgSecrets.uisSecret?.trim() ||
-		process.env.UIS_API_SECRET?.trim() ||
-		primarySecret;
+		(hasAnyOrgSecret ? primarySecret : process.env.UIS_API_SECRET?.trim() || primarySecret);
 	if (uisSign && uisSecret && request.body) {
 		const rawBodyStr =
 			typeof request.body === "string" ? request.body : JSON.stringify(request.body);
@@ -417,9 +418,11 @@ export async function authenticatePbxWebhook(
 	const gravitelSign = rawGravitelSign ? String(rawGravitelSign).trim() : null;
 	const gravitelSecret =
 		orgSecrets.gravitelSecret?.trim() ||
-		process.env.GRAVITEL_API_SECRET?.trim() ||
-		process.env.GRAVITEL_WEBHOOK_SECRET?.trim() ||
-		primarySecret;
+		(hasAnyOrgSecret
+			? primarySecret
+			: process.env.GRAVITEL_API_SECRET?.trim() ||
+				process.env.GRAVITEL_WEBHOOK_SECRET?.trim() ||
+				primarySecret);
 	if (gravitelSign && gravitelSecret) {
 		if (timingSafeSecretEqual(gravitelSign, gravitelSecret)) {
 			return true;
@@ -508,7 +511,7 @@ export async function authenticatePbxWebhook(
 	}
 
 	request.log.warn(
-		{ organizationId, ip: request.ip, url: request.url },
+		{ organizationId, ip: request.ip, url: request.url.split("?")[0] },
 		"[TelephonyAuth] Rejected PBX webhook with invalid signature or secret.",
 	);
 	reply.status(401).send({
@@ -519,8 +522,26 @@ export async function authenticatePbxWebhook(
 }
 
 export function isForbiddenPrivateIp(ipAddress: string): boolean {
-	if (ipAddress.includes(".")) {
-		const parts = ipAddress.split(".").map((p) => Number.parseInt(p, 10));
+	const cleaned = ipAddress.trim().replace(/^\[|\]$/g, "").split("%")[0]?.toLowerCase() ?? "";
+	if (!cleaned) return true;
+
+	// IPv4-mapped / IPv4-compatible IPv6 dotted form: ::ffff:127.0.0.1 or ::127.0.0.1
+	const v4MappedDotted = cleaned.match(/^(?:::ffff:|0:0:0:0:0:ffff:|::)(\d+\.\d+\.\d+\.\d+)$/);
+	if (v4MappedDotted?.[1]) {
+		return isForbiddenPrivateIp(v4MappedDotted[1]);
+	}
+
+	// IPv4-mapped IPv6 hex form: ::ffff:7f00:0001
+	const v4MappedHex = cleaned.match(/^(?:::ffff:|0:0:0:0:0:ffff:)([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+	if (v4MappedHex?.[1] && v4MappedHex[2]) {
+		const hi = Number.parseInt(v4MappedHex[1], 16);
+		const lo = Number.parseInt(v4MappedHex[2], 16);
+		const v4 = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+		return isForbiddenPrivateIp(v4);
+	}
+
+	if (cleaned.includes(".") && !cleaned.includes(":")) {
+		const parts = cleaned.split(".").map((p) => Number.parseInt(p, 10));
 		if (
 			parts.length !== 4 ||
 			parts.some((p) => Number.isNaN(p) || p < 0 || p > 255)
@@ -545,18 +566,15 @@ export function isForbiddenPrivateIp(ipAddress: string): boolean {
 		return false;
 	}
 
-	const normalizedV6 = ipAddress.toLowerCase().trim();
 	if (
-		normalizedV6 === "::1" ||
-		normalizedV6 === "::" ||
-		normalizedV6.startsWith("fc00:") ||
-		normalizedV6.startsWith("fd00:") ||
-		normalizedV6.startsWith("fe80:") ||
-		normalizedV6.startsWith("::ffff:127.") ||
-		normalizedV6.startsWith("::ffff:10.") ||
-		normalizedV6.startsWith("::ffff:192.168.") ||
-		normalizedV6.startsWith("::ffff:172.") ||
-		normalizedV6.startsWith("::ffff:169.254.")
+		cleaned === "::1" ||
+		cleaned === "::" ||
+		cleaned === "0:0:0:0:0:0:0:1" ||
+		cleaned === "0:0:0:0:0:0:0:0" ||
+		/^(?:fc|fd)[0-9a-f]{2}:/.test(cleaned) || // RFC 4193 Unique Local (fc00::/7)
+		/^fe[89ab][0-9a-f]:/.test(cleaned) || // Link-local (fe80::/10)
+		/^ff[0-9a-f]{2}:/.test(cleaned) || // Multicast (ff00::/8)
+		cleaned.startsWith("64:ff9b:") // NAT64 well-known prefix
 	) {
 		return true;
 	}
@@ -579,7 +597,7 @@ export async function validateSsrfSafeRecordingUrl(
 	try {
 		parsedUrl = new URL(rawUrl);
 	} catch (err) {
-		logger.warn({ err, rawUrl }, "validateSsrfSafeRecordingUrl rejected invalid URL syntax");
+		logger.warn({ err: safeLogError(err) }, "validateSsrfSafeRecordingUrl rejected invalid URL syntax");
 		return { valid: false, error: "Invalid URL syntax" };
 	}
 
@@ -587,16 +605,21 @@ export async function validateSsrfSafeRecordingUrl(
 		return { valid: false, error: `Disallowed protocol: ${parsedUrl.protocol}` };
 	}
 
+	if (parsedUrl.username || parsedUrl.password) {
+		return { valid: false, error: "URL credentials are forbidden" };
+	}
+
 	if (!namedDevelopmentModeActive() && parsedUrl.protocol !== "https:") {
 		return { valid: false, error: "Production audio streaming requires HTTPS" };
 	}
 
 	const hostname = parsedUrl.hostname;
-	if (!hostname || hostname.trim() === "") {
+	const bareHostname = hostname.replace(/^\[|\]$/g, "");
+	if (!bareHostname || bareHostname.trim() === "") {
 		return { valid: false, error: "Missing hostname" };
 	}
 
-	if (net.isIP(hostname) && isForbiddenPrivateIp(hostname)) {
+	if (net.isIP(bareHostname) && isForbiddenPrivateIp(bareHostname)) {
 		return {
 			valid: false,
 			error: "Access to private or local IP addresses is forbidden",
@@ -605,8 +628,8 @@ export async function validateSsrfSafeRecordingUrl(
 
 	try {
 		const lookupResults = options?.dnsLookup
-			? await options.dnsLookup(hostname)
-			: await dns.lookup(hostname, { all: true });
+			? await options.dnsLookup(bareHostname)
+			: await dns.lookup(bareHostname, { all: true });
 		if (!lookupResults || lookupResults.length === 0) {
 			return { valid: false, error: "Hostname cannot be resolved via DNS" };
 		}

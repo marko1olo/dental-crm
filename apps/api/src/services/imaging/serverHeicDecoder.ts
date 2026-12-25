@@ -24,6 +24,15 @@ import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
 const logger = createApiLogger("serverHeicDecoder");
 
+/** Верхний предел размера входного изображения по умолчанию (30 МБ) для защиты 4 ГБ ОЗУ. */
+export const DEFAULT_MAX_HEIC_INPUT_BYTES = 30 * 1024 * 1024;
+/** Абсолютный потолок размера входного буфера (100 МБ). */
+export const HARD_MAX_HEIC_INPUT_BYTES = 100 * 1024 * 1024;
+/** Лимит входных пикселей по умолчанию (~7071×7071) против декомпрессионных OOM-бомб. */
+export const DEFAULT_LIMIT_INPUT_PIXELS = 50_000_000;
+/** Абсолютный потолок лимита входных пикселей. */
+export const HARD_LIMIT_INPUT_PIXELS = 100_000_000;
+
 function toValidExifOrientation(raw: number | undefined): ExifOrientation {
 	switch (raw) {
 		case EXIF_ORIENTATIONS.NORMAL:
@@ -40,12 +49,23 @@ function toValidExifOrientation(raw: number | undefined): ExifOrientation {
 	}
 }
 
+function orientationSwapsAxes(orientation: ExifOrientation): boolean {
+	return (
+		orientation === EXIF_ORIENTATIONS.TRANSPOSE ||
+		orientation === EXIF_ORIENTATIONS.ROTATE_90_CW ||
+		orientation === EXIF_ORIENTATIONS.TRANSVERSE ||
+		orientation === EXIF_ORIENTATIONS.ROTATE_270_CW
+	);
+}
+
 export interface ServerHeicDecodeOptions {
-	targetFormat?: "webp" | "jpeg" | "png";
-	quality?: number; // default 92
-	maxDimension?: number; // default 2048
-	generateThumbnail?: boolean; // default true
-	thumbnailSize?: number; // default 200
+	targetFormat?: "webp" | "jpeg" | "png" | undefined;
+	quality?: number | undefined; // default 92 (1..100)
+	maxDimension?: number | undefined; // default 2048 (16..16384)
+	generateThumbnail?: boolean | undefined; // default true
+	thumbnailSize?: number | undefined; // default 200 (16..2048)
+	maxInputBytes?: number | undefined; // default 30 MB
+	limitInputPixels?: number | undefined; // default 50_000_000
 }
 
 export interface ServerHeicDecodeResult {
@@ -65,49 +85,177 @@ export interface ServerHeicDecodeResult {
 	warnings: string[];
 }
 
+function buildDecodeFailure(params: {
+	targetFormat: "webp" | "jpeg" | "png";
+	isHeic: boolean;
+	originalSizeBytes: number;
+	startTime: number;
+	warnings: string[];
+}): ServerHeicDecodeResult {
+	return {
+		success: false,
+		width: 0,
+		height: 0,
+		format: params.targetFormat,
+		colorSpace: COLOR_SPACES.SRGB,
+		isHeic: params.isHeic,
+		outputBuffer: Buffer.alloc(0),
+		buffer: Buffer.alloc(0),
+		exif: {
+			colorSpace: COLOR_SPACES.SRGB,
+			orientation: EXIF_ORIENTATIONS.NORMAL,
+			hasWideGamutP3: false,
+			captureTimestampIso: new Date().toISOString(),
+			pixelWidth: 0,
+			pixelHeight: 0,
+		},
+		sizeBytes: 0,
+		originalSizeBytes: params.originalSizeBytes,
+		durationMs: Date.now() - params.startTime,
+		warnings: params.warnings,
+	};
+}
+
 export async function decodeServerHeicImage(
 	inputBuffer: Buffer,
 	options: ServerHeicDecodeOptions = {},
 ): Promise<ServerHeicDecodeResult> {
 	const startTime = Date.now();
 	const warnings: string[] = [];
-	const originalSizeBytes = inputBuffer.length;
-	const maxDimension = options.maxDimension || 2048;
-	const quality = options.quality || 92;
-	const targetFormat = options.targetFormat || "webp";
-	const thumbnailSize = options.thumbnailSize || 200;
+	const originalSizeBytes = inputBuffer?.length ?? 0;
+	const targetFormat = options.targetFormat ?? "webp";
+
+	if (options.quality !== undefined) {
+		if (!Number.isFinite(options.quality) || options.quality < 1 || options.quality > 100) {
+			return buildDecodeFailure({
+				targetFormat,
+				isHeic: false,
+				originalSizeBytes,
+				startTime,
+				warnings: ["Недопустимое значение качества сжатия: укажите число от 1 до 100."],
+			});
+		}
+	}
+	if (options.maxDimension !== undefined) {
+		if (!Number.isFinite(options.maxDimension) || options.maxDimension < 16 || options.maxDimension > 16384) {
+			return buildDecodeFailure({
+				targetFormat,
+				isHeic: false,
+				originalSizeBytes,
+				startTime,
+				warnings: ["Недопустимый максимальный размер стороны изображения (разрешено от 16 до 16384 пикселей)."],
+			});
+		}
+	}
+	if (options.thumbnailSize !== undefined) {
+		if (!Number.isFinite(options.thumbnailSize) || options.thumbnailSize < 16 || options.thumbnailSize > 2048) {
+			return buildDecodeFailure({
+				targetFormat,
+				isHeic: false,
+				originalSizeBytes,
+				startTime,
+				warnings: ["Недопустимый размер миниатюры (разрешено от 16 до 2048 пикселей)."],
+			});
+		}
+	}
+	if (options.maxInputBytes !== undefined) {
+		if (!Number.isFinite(options.maxInputBytes) || options.maxInputBytes <= 0) {
+			return buildDecodeFailure({
+				targetFormat,
+				isHeic: false,
+				originalSizeBytes,
+				startTime,
+				warnings: ["Недопустимый лимит размера входного файла."],
+			});
+		}
+	}
+	if (options.limitInputPixels !== undefined) {
+		if (!Number.isFinite(options.limitInputPixels) || options.limitInputPixels <= 0) {
+			return buildDecodeFailure({
+				targetFormat,
+				isHeic: false,
+				originalSizeBytes,
+				startTime,
+				warnings: ["Недопустимый лимит разрешения входного изображения."],
+			});
+		}
+	}
+
+	const maxDimension = Math.round(options.maxDimension ?? 2048);
+	const quality = Math.round(options.quality ?? 92);
+	const thumbnailSize = Math.round(options.thumbnailSize ?? 200);
+	const maxInputBytes = Math.min(
+		Math.floor(options.maxInputBytes ?? DEFAULT_MAX_HEIC_INPUT_BYTES),
+		HARD_MAX_HEIC_INPUT_BYTES,
+	);
+	const limitInputPixels = Math.min(
+		Math.floor(options.limitInputPixels ?? DEFAULT_LIMIT_INPUT_PIXELS),
+		HARD_LIMIT_INPUT_PIXELS,
+	);
 
 	if (!inputBuffer || inputBuffer.length === 0) {
-		return {
-			success: false,
-			width: 0,
-			height: 0,
-			format: targetFormat,
-			colorSpace: COLOR_SPACES.SRGB,
+		return buildDecodeFailure({
+			targetFormat,
 			isHeic: false,
-			outputBuffer: Buffer.alloc(0),
-			buffer: Buffer.alloc(0),
-			exif: {
-				colorSpace: COLOR_SPACES.SRGB,
-				orientation: EXIF_ORIENTATIONS.NORMAL,
-				hasWideGamutP3: false,
-				captureTimestampIso: new Date().toISOString(),
-				pixelWidth: 0,
-				pixelHeight: 0,
-			},
-			sizeBytes: 0,
 			originalSizeBytes: 0,
-			durationMs: 0,
+			startTime,
 			warnings: ["Пустой буфер изображения."],
-		};
+		});
 	}
 
 	const isHeic = isHeicOrHeifBuffer(inputBuffer);
 
+	if (inputBuffer.length > maxInputBytes) {
+		const maxMb = Math.max(1, Math.round(maxInputBytes / (1024 * 1024)));
+		return buildDecodeFailure({
+			targetFormat,
+			isHeic,
+			originalSizeBytes,
+			startTime,
+			warnings: [`Размер изображения превышает допустимый лимит (${maxMb} МБ).`],
+		});
+	}
+
+	const sharpOptions: sharp.SharpOptions = {
+		failOn: "none",
+		limitInputPixels,
+		sequentialRead: true,
+	};
+
 	try {
-		// Single-instance sharp pipeline
-		const image = sharp(inputBuffer, { failOn: "none" });
-		const metadata = await image.metadata();
+		// Metadata probe with strict pixel ceiling & sequentialRead for 4 GB RAM workstations
+		const metadata = await sharp(inputBuffer, sharpOptions).metadata();
+
+		const rawWidth = metadata.width;
+		const rawHeight = metadata.height;
+		if (
+			typeof rawWidth !== "number" ||
+			typeof rawHeight !== "number" ||
+			!Number.isFinite(rawWidth) ||
+			!Number.isFinite(rawHeight) ||
+			rawWidth <= 0 ||
+			rawHeight <= 0
+		) {
+			return buildDecodeFailure({
+				targetFormat,
+				isHeic,
+				originalSizeBytes,
+				startTime,
+				warnings: ["Не удалось определить размеры изображения — файл повреждён или имеет неподдерживаемый формат."],
+			});
+		}
+
+		if (rawWidth * rawHeight > limitInputPixels) {
+			return buildDecodeFailure({
+				targetFormat,
+				isHeic,
+				originalSizeBytes,
+				startTime,
+				warnings: [
+					`Разрешение изображения (${rawWidth}×${rawHeight}) превышает безопасный лимит (${limitInputPixels.toLocaleString("ru-RU")} пикселей).`,
+				],
+			});
+		}
 
 		let colorSpace: ColorSpace = COLOR_SPACES.SRGB;
 		let hasWideGamutP3 = false;
@@ -123,19 +271,20 @@ export async function decodeServerHeicImage(
 		}
 
 		const orientation = toValidExifOrientation(metadata.orientation);
+		const swapsAxes = orientationSwapsAxes(orientation);
+		const orientedWidth = swapsAxes ? rawHeight : rawWidth;
+		const orientedHeight = swapsAxes ? rawWidth : rawHeight;
 
-		// Rotate according to EXIF and resize within maxDimension bounding box
-		let pipeline = sharp(inputBuffer, { failOn: "none" })
-			.rotate() // Auto-orient using EXIF
-			.toColorspace("srgb"); // Apple Display P3 -> standard sRGB conversion without tint distortion
+		// .rotate() strictly BEFORE .resize() so EXIF orientation (e.g. iPhone Orientation 6 = 90° CW)
+		// is baked into pixel layout and both rotated axes fit inside maxDimension.
+		let pipeline = sharp(inputBuffer, sharpOptions)
+			.rotate()
+			.toColorspace("srgb");
 
-		const srcWidth = metadata.width || 1920;
-		const srcHeight = metadata.height || 1080;
-
-		if (srcWidth > maxDimension || srcHeight > maxDimension) {
+		if (orientedWidth > maxDimension || orientedHeight > maxDimension) {
 			pipeline = pipeline.resize({
-				width: srcWidth >= srcHeight ? maxDimension : undefined,
-				height: srcHeight > srcWidth ? maxDimension : undefined,
+				width: maxDimension,
+				height: maxDimension,
 				fit: "inside",
 				withoutEnlargement: true,
 			});
@@ -153,12 +302,15 @@ export async function decodeServerHeicImage(
 		}
 
 		const outputBuffer = outputResult.data;
-		const finalWidth = outputResult.info.width || srcWidth;
-		const finalHeight = outputResult.info.height || srcHeight;
+		const finalWidth = outputResult.info.width || orientedWidth;
+		const finalHeight = outputResult.info.height || orientedHeight;
 
 		let thumbnailBuffer: Buffer | undefined;
 		if (options.generateThumbnail !== false) {
-			thumbnailBuffer = await sharp(outputBuffer)
+			thumbnailBuffer = await sharp(outputBuffer, {
+				limitInputPixels,
+				sequentialRead: true,
+			})
 				.resize(thumbnailSize, thumbnailSize, {
 					fit: "cover",
 					position: "center",
@@ -169,8 +321,7 @@ export async function decodeServerHeicImage(
 
 		const durationMs = Date.now() - startTime;
 
-		let make = "Apple";
-		let model = "Camera";
+		let make: string | undefined;
 		let captureTimestampIso = new Date().toISOString();
 
 		if (metadata.exif && metadata.exif.length > 0) {
@@ -180,11 +331,13 @@ export async function decodeServerHeicImage(
 				else if (exifStr.includes("Canon")) make = "Canon";
 				else if (exifStr.includes("Nikon")) make = "Nikon";
 				else if (exifStr.includes("Sony")) make = "Sony";
+				else if (exifStr.includes("Samsung")) make = "Samsung";
+				else if (exifStr.includes("Google")) make = "Google";
 
 				const dtMatch = exifStr.match(/(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})/);
 				if (dtMatch && dtMatch[1] && dtMatch[2] && dtMatch[3] && dtMatch[4] && dtMatch[5] && dtMatch[6]) {
 					const parsedDate = new Date(`${dtMatch[1]}-${dtMatch[2]}-${dtMatch[3]}T${dtMatch[4]}:${dtMatch[5]}:${dtMatch[6]}.000Z`);
-					if (!isNaN(parsedDate.getTime())) {
+					if (!Number.isNaN(parsedDate.getTime())) {
 						captureTimestampIso = parsedDate.toISOString();
 					}
 				}
@@ -199,8 +352,7 @@ export async function decodeServerHeicImage(
 		}
 
 		const exif: ExifImageMetadata = {
-			make,
-			model,
+			...(make ? { make } : {}),
 			colorSpace,
 			orientation,
 			hasWideGamutP3,
@@ -227,27 +379,12 @@ export async function decodeServerHeicImage(
 		};
 	} catch (err) {
 		const errMsg = err instanceof Error ? err.message : String(err);
-		return {
-			success: false,
-			width: 0,
-			height: 0,
-			format: targetFormat,
-			colorSpace: COLOR_SPACES.SRGB,
+		return buildDecodeFailure({
+			targetFormat,
 			isHeic,
-			outputBuffer: Buffer.alloc(0),
-			buffer: Buffer.alloc(0),
-			exif: {
-				colorSpace: COLOR_SPACES.SRGB,
-				orientation: EXIF_ORIENTATIONS.NORMAL,
-				hasWideGamutP3: false,
-				captureTimestampIso: new Date().toISOString(),
-				pixelWidth: 0,
-				pixelHeight: 0,
-			},
-			sizeBytes: 0,
 			originalSizeBytes,
-			durationMs: Date.now() - startTime,
-			warnings: [`Ошибка декодирования Sharp: ${errMsg}`],
-		};
+			startTime,
+			warnings: [`Не удалось обработать изображение: ${errMsg}`],
+		});
 	}
 }

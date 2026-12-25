@@ -1,8 +1,12 @@
-import { and, eq, ilike, or, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import type { TenantDb } from "../../db/client.js";
-import { onTenantTxCommit, withTenantWriteCtx } from "../../db/rls.js";
-import { crmLeads, patients } from "../../db/schema.js";
+import { onTenantTxCommit, withSavepoint, withTenantWriteCtx } from "../../db/rls.js";
+import { crmLeads } from "../../db/schema.js";
+import {
+	buildTelephonyLeadAdvisoryLockKey,
+	findActivePatientByPhoneInTx,
+} from "../../services/telephony/telephonyPatientLookup.js";
 import {
 	detectMarketingAttribution,
 	type NormalizedPhone,
@@ -11,7 +15,15 @@ import { wsBroker } from "../../services/websocketBroker.js";
 import { escapeLikePattern, type TelephonyProvider, type TelephonyWebhookPayload } from "./types.js";
 
 export interface HandleRingingParams {
-	request: FastifyRequest;
+	request:
+		| FastifyRequest
+		| {
+				log: {
+					info: (obj: unknown, msg?: string) => void;
+					warn: (obj: unknown, msg?: string) => void;
+					error: (obj: unknown, msg?: string) => void;
+				};
+		  };
 	resolvedOrgId: string;
 	callerPhone: NormalizedPhone;
 	targetPhone: NormalizedPhone;
@@ -26,19 +38,11 @@ export interface HandleRingingParams {
 
 async function runRingingInTx(tx: TenantDb, p: HandleRingingParams) {
 	const escapedNational10 = escapeLikePattern(p.callerPhone.national10);
-	const searchPatient = await tx.select().from(patients).where(
-		and(
-			eq(patients.organizationId, p.resolvedOrgId),
-			or(
-				eq(patients.phone, p.callerPhone.e164),
-				ilike(patients.phone, `%${escapedNational10}%`),
-				sql`regexp_replace(coalesce(${patients.phone}, ''), '[^0-9]', '', 'g') LIKE ${`%${escapedNational10}%`}`,
-				sql`regexp_replace(coalesce(${patients.administrativeProfile}->>'legalRepresentativePhone', ''), '[^0-9]', '', 'g') LIKE ${`%${escapedNational10}%`}`,
-			),
-		),
-	).limit(1);
-
-	const matchedPatient = searchPatient[0] || null;
+	const matchedPatient = await findActivePatientByPhoneInTx(tx, {
+		organizationId: p.resolvedOrgId,
+		normalized: p.callerPhone,
+		includeLegalRepresentativePhone: true,
+	});
 	let matchedLead: typeof crmLeads.$inferSelect | null = null;
 
 	const attribution = detectMarketingAttribution({
@@ -53,19 +57,29 @@ async function runRingingInTx(tx: TenantDb, p: HandleRingingParams) {
 
 	if (!matchedPatient && p.callerPhone.national10.length >= 7) {
 		try {
-			const existing = await tx.select().from(crmLeads).where(
-				and(
-					eq(crmLeads.organizationId, p.resolvedOrgId),
-					or(
-						eq(crmLeads.phone, p.callerPhone.e164),
-						ilike(crmLeads.phone, `%${escapedNational10}%`),
-						sql`regexp_replace(coalesce(${crmLeads.phone}, ''), '[^0-9]', '', 'g') LIKE ${`%${escapedNational10}%`}`,
-					),
-				),
-			).limit(1);
-			if (existing.length > 0) {
-				matchedLead = existing[0] ?? null;
-			}
+			matchedLead = await withSavepoint(tx, async (spTx) => {
+				const lockKey = buildTelephonyLeadAdvisoryLockKey(
+					p.resolvedOrgId,
+					p.callerPhone.national10,
+				);
+				await spTx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`);
+				const existing = await spTx
+					.select()
+					.from(crmLeads)
+					.where(
+						and(
+							eq(crmLeads.organizationId, p.resolvedOrgId),
+							or(
+								eq(crmLeads.phone, p.callerPhone.e164),
+								ilike(crmLeads.phone, `%${escapedNational10}%`),
+								sql`regexp_replace(coalesce(${crmLeads.phone}, ''), '[^0-9]', '', 'g') LIKE ${`%${escapedNational10}%`}`,
+							),
+						),
+					)
+					.orderBy(desc(crmLeads.createdAt))
+					.limit(1);
+				return existing[0] ?? null;
+			});
 		} catch (leadErr) {
 			p.request.log.warn({ leadErr, orgId: p.resolvedOrgId }, "[Telephony] Lead lookup warning");
 		}

@@ -20,11 +20,6 @@ export type StreamRecordingRouteGeneric = {
 	Querystring: {
 		eventId?: string;
 		id?: string;
-		url?: string;
-		token?: string;
-		clinicToken?: string;
-		staffToken?: string;
-		adminSecret?: string;
 	};
 };
 
@@ -32,9 +27,44 @@ const STREAM_RECORDING_PERMISSION = {
 	anyOf: ["communications.read", "clinical.read"],
 } as const;
 
+// Аудиозаписи звонков содержат ПДн пациентов (152-ФЗ) — требуется верифицированная сессия сотрудника (staffToken).
 const STREAM_RECORDING_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
+
+const FORBIDDEN_QUERY_SECRET_PARAMS = new Set([
+	"adminsecret",
+	"admin_secret",
+	"stafftoken",
+	"staff_token",
+	"clinictoken",
+	"clinic_token",
+	"token",
+	"secret",
+	"access_token",
+	"api_key",
+	"apikey",
+]);
+
+function detectForbiddenQuerySecretParam(request: FastifyRequest): string | null {
+	if (typeof request.query === "object" && request.query !== null) {
+		for (const key of Object.keys(request.query)) {
+			if (FORBIDDEN_QUERY_SECRET_PARAMS.has(key.toLowerCase())) {
+				return key;
+			}
+		}
+	}
+	const qIndex = request.url.indexOf("?");
+	if (qIndex !== -1) {
+		const search = new URLSearchParams(request.url.slice(qIndex + 1));
+		for (const key of search.keys()) {
+			if (FORBIDDEN_QUERY_SECRET_PARAMS.has(key.toLowerCase())) {
+				return key;
+			}
+		}
+	}
+	return null;
+}
 
 const MAX_AUDIO_STREAM_BYTES = 100 * 1024 * 1024;
 
@@ -85,6 +115,18 @@ async function executeStreamRecording(params: {
 	reply: FastifyReply;
 }) {
 	const { orgId, runReadTx, request, reply } = params;
+	const forbiddenQueryKey = detectForbiddenQuerySecretParam(request);
+	if (forbiddenQueryKey) {
+		request.log.warn(
+			{ path: request.url.split("?")[0], forbiddenParam: forbiddenQueryKey },
+			"[TelephonyStream] Rejected secret/token passed in URL query string",
+		);
+		return reply.status(400).send({
+			error: "QuerySecretForbidden",
+			message: "Передача токенов и секретов в адресной строке запрещена. Используйте заголовки авторизации.",
+		});
+	}
+
 	const { rawOrgId, eventId } = readRecordingParams(request);
 	if (rawOrgId && rawOrgId !== orgId) {
 		return reply.status(403).send({
@@ -478,8 +520,19 @@ export async function handleStreamRecording(
 	request: FastifyRequest<StreamRecordingRouteGeneric>,
 	reply: FastifyReply,
 ) {
-	// Авторизация передается строго через HTTP-заголовки (x-dente-clinic-token, x-dente-staff-token, Authorization).
+	// Авторизация передается строго через HTTP-заголовки (x-dente-staff-token, Authorization).
 	// Передача токенов и секретов в открытом GET query запрещена в целях безопасности ПДн и предотвращения утечки в логах.
+	const forbiddenQueryKey = detectForbiddenQuerySecretParam(request);
+	if (forbiddenQueryKey) {
+		request.log.warn(
+			{ path: request.url.split("?")[0], forbiddenParam: forbiddenQueryKey },
+			"[TelephonyStream] Rejected secret/token passed in URL query string",
+		);
+		return reply.status(400).send({
+			error: "QuerySecretForbidden",
+			message: "Передача токенов и секретов в адресной строке запрещена. Используйте заголовки авторизации.",
+		});
+	}
 	const principal = await requireVerifiedPrincipal(
 		request,
 		reply,

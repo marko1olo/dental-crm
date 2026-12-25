@@ -8,13 +8,13 @@
  * 4. Proactive Alert generation for Copilot SSE stream and WebSocket broadcast for reception desk.
  */
 
-import { and, desc, eq, gt, ilike, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, or, sql } from "drizzle-orm";
 import { onTenantTxCommit, withSavepoint, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	communicationEvents,
 	communicationTasks,
 	crmLeads,
-	patients,
+	type patients,
 } from "../../db/schema.js";
 import { maskPhoneDisplay } from "@dental/shared";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
@@ -22,6 +22,7 @@ import {
 	clinicTimeZone,
 	DEFAULT_CLINIC_TIME_ZONE,
 } from "../reports/managerReports/timezone.js";
+import { findActivePatientByPhoneInTx } from "./telephonyPatientLookup.js";
 import { normalizePhoneNumber } from "./telephonySecurity.js";
 import { isGlobalAutopilotKillSwitchActive } from "../communications/dispatcher.js";
 import { TaskQueueService } from "../tasks/TaskQueueService.js";
@@ -32,10 +33,6 @@ const defaultStructuredLogger = {
 	warn: (obj: unknown, msg?: string) => missedCallLogger.warn({ details: obj }, msg || ""),
 	error: (obj: unknown, msg?: string) => missedCallLogger.error({ details: obj }, msg || ""),
 };
-
-function escapeLikePattern(raw: string): string {
-	return raw.replace(/[\\%_]/g, (ch) => `\\${ch}`);
-}
 
 export interface MissedCallEventParams {
 	organizationId: string;
@@ -76,7 +73,6 @@ export class MissedCallService {
 		const normalized = normalizePhoneNumber(params.phone || params.rawPhone);
 		const callerPhoneE164 = normalized.isValid ? normalized.e164 : params.phone;
 		const national10 = normalized.national10;
-		const escapedNational10 = escapeLikePattern(national10);
 		const callId = (params.callId || "").trim();
 
 		return await withTenantWriteCtx(organizationId, async (tx) => {
@@ -142,30 +138,16 @@ export class MissedCallService {
 				}
 			}
 
-			// 2. Find matching patient
+			// 2. Find matching active (non-archived, non-merged) patient
 			let matchedPatient: typeof patients.$inferSelect | null = null;
 			let isNewLead = false;
 
 			if (national10 && national10.length >= 7) {
-				const existingPatients = await tx
-					.select()
-					.from(patients)
-					.where(
-						and(
-							eq(patients.organizationId, organizationId),
-							or(
-								eq(patients.phone, callerPhoneE164),
-								ilike(patients.phone, `%${escapedNational10}%`),
-								sql`regexp_replace(coalesce(${patients.phone}, ''), '[^0-9]', '', 'g') LIKE ${`%${escapedNational10}%`}`,
-								sql`regexp_replace(coalesce(${patients.administrativeProfile}->>'legalRepresentativePhone', ''), '[^0-9]', '', 'g') LIKE ${`%${escapedNational10}%`}`,
-							),
-						),
-					)
-					.limit(1);
-
-				if (existingPatients.length > 0) {
-					matchedPatient = existingPatients[0] ?? null;
-				}
+				matchedPatient = await findActivePatientByPhoneInTx(tx, {
+					organizationId,
+					normalized,
+					includeLegalRepresentativePhone: true,
+				});
 			}
 
 			let patientId: string | null = null;

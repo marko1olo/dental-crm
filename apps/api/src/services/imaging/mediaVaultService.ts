@@ -8,6 +8,7 @@
  * 4. Queueing and keyset-paginated inspection of `migration_media_backfill_queue` under PG18 `FORCE RLS`.
  */
 
+import crypto from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -368,7 +369,12 @@ export async function generateTier1ScoutPreview(params: {
 		params.organizationId,
 		params.sourceLocalPath,
 	);
-	const sourceStat = await fs.stat(resolvedSource);
+	const sourceStat = await fs.lstat(resolvedSource);
+	if (sourceStat.isSymbolicLink()) {
+		throw new PathTraversalError(
+			"Доступ к символическим ссылкам при генерации превью снимка запрещён.",
+		);
+	}
 	if (!sourceStat.isFile()) {
 		throw new Error("Исходный снимок не является обычным файлом.");
 	}
@@ -388,7 +394,21 @@ export async function generateTier1ScoutPreview(params: {
 	await fs.mkdir(path.dirname(absPath), { recursive: true });
 
 	if (canDirectCopyScout && browserMime) {
-		await pipeline(createReadStream(resolvedSource), createWriteStream(absPath));
+		const tempScoutPath = `${absPath}.tmp-${crypto.randomUUID()}`;
+		try {
+			await pipeline(
+				createReadStream(resolvedSource),
+				createWriteStream(tempScoutPath, { flags: "wx" }),
+			);
+			await fs.rename(tempScoutPath, absPath);
+		} catch (copyErr: unknown) {
+			try {
+				await fs.unlink(tempScoutPath);
+			} catch (cleanupErr: unknown) {
+				logger.debug({ err: safeLogError(cleanupErr), tempScoutPath }, "Failed to remove temp scout file");
+			}
+			throw copyErr;
+		}
 		const scoutStat = await fs.stat(absPath);
 		if (scoutStat.size > 0 && scoutStat.size <= MAX_SCOUT_PREVIEW_BYTES) {
 			return {
@@ -412,7 +432,18 @@ export async function generateTier1ScoutPreview(params: {
 	if (scoutPng.length > MAX_SCOUT_PREVIEW_BYTES) {
 		throw new Error("Сгенерированное скаут-превью превышает лимит 1 МБ.");
 	}
-	await fs.writeFile(pngAbsPath, scoutPng);
+	const tempPngPath = `${pngAbsPath}.tmp-${crypto.randomUUID()}`;
+	try {
+		await fs.writeFile(tempPngPath, scoutPng, { flag: "wx" });
+		await fs.rename(tempPngPath, pngAbsPath);
+	} catch (writeErr: unknown) {
+		try {
+			await fs.unlink(tempPngPath);
+		} catch (cleanupErr: unknown) {
+			logger.debug({ err: safeLogError(cleanupErr), tempPngPath }, "Failed to remove temp scout png");
+		}
+		throw writeErr;
+	}
 	const finalStat = await fs.stat(pngAbsPath);
 
 	return {
@@ -505,7 +536,12 @@ async function checkSafeFileStat(
 	if (!candidatePath || candidatePath.trim().length === 0) return null;
 	try {
 		const resolved = validateAndResolvePacsLocalFilePath(organizationId, candidatePath);
-		const st = await fs.stat(resolved);
+		const st = await fs.lstat(resolved);
+		if (st.isSymbolicLink()) {
+			throw new PathTraversalError(
+				"Доступ к символическим ссылкам в файловом хранилище снимков запрещён.",
+			);
+		}
 		if (!st.isFile()) return null;
 		return { resolvedPath: resolved, sizeBytes: st.size };
 	} catch (err: unknown) {

@@ -10,8 +10,12 @@ import {
 	withTenantWriteCtx,
 } from "../../db/rls.js";
 import { withCrossTenantInfra } from "../../security/publicTokenResolver.js";
-import { communicationEvents, crmLeads, patients } from "../../db/schema.js";
+import { communicationEvents, crmLeads } from "../../db/schema.js";
 import { requireVerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
+import {
+	buildTelephonyLeadAdvisoryLockKey,
+	findActivePatientByPhoneInTx,
+} from "../../services/telephony/telephonyPatientLookup.js";
 import {
 	detectMarketingAttribution,
 	normalizePhoneNumber,
@@ -19,6 +23,7 @@ import {
 	validateSsrfSafeRecordingUrl,
 } from "../../services/telephony/telephonySecurity.js";
 import { wsBroker } from "../../services/websocketBroker.js";
+import { maskRecordingUrlForLog } from "./telephonyRecordingStreamHandler.js";
 import {
 	escapeLikePattern,
 	telephonyAnswerCallBodySchema,
@@ -110,27 +115,21 @@ async function executeAnswerCallInTx(params: {
 	// Постоянный лид регистрируется при ответе на звонок (event: "answered"), исключая спам первого гудка
 	if (callerPhone.isValid && callerPhone.national10.length >= 7) {
 		const escapedNational10 = escapeLikePattern(callerPhone.national10);
+		const leadLockKey = buildTelephonyLeadAdvisoryLockKey(
+			resolvedOrgId,
+			callerPhone.national10,
+		);
 		await tx.execute(
-			sql`SELECT pg_advisory_xact_lock(hashtext('telephony:lead:' || ${resolvedOrgId} || ':' || ${callerPhone.national10}))`,
+			sql`SELECT pg_advisory_xact_lock(hashtext(${leadLockKey}))`,
 		);
 
 		let targetPatientId: string | null = body.patientId || null;
 		if (!targetPatientId) {
-			const searchPatient = await tx
-				.select({ id: patients.id })
-				.from(patients)
-				.where(
-					and(
-						eq(patients.organizationId, resolvedOrgId),
-						or(
-							eq(patients.phone, callerPhone.e164),
-							ilike(patients.phone, `%${escapedNational10}%`),
-							sql`regexp_replace(coalesce(${patients.phone}, ''), '[^0-9]', '', 'g') LIKE ${`%${escapedNational10}%`}`,
-						),
-					),
-				)
-				.limit(1);
-			targetPatientId = searchPatient[0]?.id || null;
+			const activePatient = await findActivePatientByPhoneInTx(tx, {
+				organizationId: resolvedOrgId,
+				normalized: callerPhone,
+			});
+			targetPatientId = activePatient?.id || null;
 		}
 
 		if (!targetPatientId) {
@@ -276,7 +275,10 @@ async function executeEndCall(params: {
 		if (ssrf.valid) {
 			verifiedRecordingUrl = body.recordingUrl.trim();
 		} else {
-			request.log.warn({ url: body.recordingUrl, err: ssrf.error }, "[Telephony] SSRF rejected recordingUrl on endCall");
+			request.log.warn(
+				{ url: maskRecordingUrlForLog(body.recordingUrl.trim()), err: ssrf.error },
+				"[Telephony] SSRF rejected recordingUrl on endCall",
+			);
 		}
 	}
 
@@ -285,18 +287,12 @@ async function executeEndCall(params: {
 		if (body.patientId && UUID_REGEX.test(body.patientId)) {
 			targetPatientId = body.patientId;
 		} else if (callerPhone.isValid && callerPhone.national10.length >= 7) {
-			const found = await tx.select({ id: patients.id }).from(patients).where(
-				and(
-					eq(patients.organizationId, orgId),
-					or(
-						eq(patients.phone, callerPhone.e164),
-						ilike(patients.phone, `%${escapedNational10}%`),
-						sql`regexp_replace(coalesce(${patients.phone}, ''), '[^0-9]', '', 'g') LIKE ${`%${escapedNational10}%`}`,
-					),
-				),
-			).limit(1);
-			if (found.length > 0 && found[0]?.id) {
-				targetPatientId = found[0].id;
+			const activePatient = await findActivePatientByPhoneInTx(tx, {
+				organizationId: orgId,
+				normalized: callerPhone,
+			});
+			if (activePatient?.id) {
+				targetPatientId = activePatient.id;
 			}
 		}
 
@@ -363,8 +359,12 @@ async function executeEndCall(params: {
 
 		// Если пациент не найден и телефон валиден — синхронизируем crmLeads в той же ACID транзакции
 		if (!targetPatientId && callerPhone.isValid && callerPhone.national10.length >= 7) {
+			const endLeadLockKey = buildTelephonyLeadAdvisoryLockKey(
+				orgId,
+				callerPhone.national10,
+			);
 			await tx.execute(
-				sql`SELECT pg_advisory_xact_lock(hashtext('telephony:lead:' || ${orgId} || ':' || ${callerPhone.national10}))`,
+				sql`SELECT pg_advisory_xact_lock(hashtext(${endLeadLockKey}))`,
 			);
 			const existing = await tx
 				.select({ id: crmLeads.id })

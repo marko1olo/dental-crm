@@ -4,48 +4,52 @@
  */
 
 import assert from "node:assert";
-import { describe, test } from "node:test";
+import { after, before, describe, test } from "node:test";
 import { MissedCallService } from "./missedCallService.js";
-import { db } from "../../db/client.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { crmLeads, organizations, patients } from "../../db/schema.js";
 import { eq, and } from "drizzle-orm";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../../tests/support/fixtureOrganizations.js";
 
-async function getOrCreateTestOrg(): Promise<string> {
-	const existing = await db
-		.select({ id: organizations.id })
-		.from(organizations)
-		.limit(1);
-	if (existing.length > 0 && existing[0]?.id) {
-		return existing[0].id;
-	}
-	const [created] = await db
-		.insert(organizations)
-		.values({
-			name: "Тестовая Стоматология DENTE",
-			loginId: `test_clinic_${Date.now()}`,
-		})
-		.returning({ id: organizations.id });
-	if (!created?.id) {
-		throw new Error("Failed to create test organization");
-	}
-	return created.id;
-}
+const NS = "missedCallTaskService";
+const TEST_ORG_ID = fixtureUuid(NS, 1);
 
 describe("MissedCallService — Telecom Interception & Urgent Task Engine", () => {
+	before(async () => {
+		await purgeFixtureOrganizations([TEST_ORG_ID]);
+		await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+			await tx.insert(organizations).values({
+				id: TEST_ORG_ID,
+				name: "Тестовая Стоматология DENTE",
+				loginId: `test_clinic_${Date.now()}`,
+			});
+		});
+	});
+
+	after(async () => {
+		await purgeFixtureOrganizations([TEST_ORG_ID]);
+	});
+
 	test("Missed call from known patient creates urgent task with 60s callback SLA and avoids duplicate lead", async () => {
-		const orgId = await getOrCreateTestOrg();
+		const orgId = TEST_ORG_ID;
 		const testPhone = `+7999${Math.floor(1000000 + Math.random() * 9000000)}`;
 
-		// Create existing patient
-		const [createdPatient] = await db
-			.insert(patients)
-			.values({
-				organizationId: orgId,
-				fullName: "Иванов Иван Иванович",
-				phone: testPhone,
-				status: "active",
-			})
-			.returning();
+		// Create existing patient inside tenant write context
+		const [createdPatient] = await withTenantWriteCtx(orgId, (tx) =>
+			tx
+				.insert(patients)
+				.values({
+					organizationId: orgId,
+					fullName: "Иванов Иван Иванович",
+					phone: testPhone,
+					status: "active",
+				})
+				.returning(),
+		);
 		assert.ok(createdPatient, "Patient must be created for test");
 
 		const result = await MissedCallService.handleMissedCall({
@@ -64,7 +68,7 @@ describe("MissedCallService — Telecom Interception & Urgent Task Engine", () =
 	});
 
 	test("Unknown caller missed call creates CRM lead only, NEVER pollutes patients table", async () => {
-		const orgId = await getOrCreateTestOrg();
+		const orgId = TEST_ORG_ID;
 		const testPhone = `+7916${Math.floor(1000000 + Math.random() * 9000000)}`;
 
 		const result = await MissedCallService.handleMissedCall({
@@ -82,10 +86,12 @@ describe("MissedCallService — Telecom Interception & Urgent Task Engine", () =
 		assert.ok(result.leadId, "Should return created CRM lead ID");
 
 		// SANE INVARIANT: verify that NO fake patient was inserted into patients table
-		const foundPatients = await db
-			.select()
-			.from(patients)
-			.where(and(eq(patients.organizationId, orgId), eq(patients.phone, testPhone)));
+		const foundPatients = await withTenantReadCtx(orgId, (tx) =>
+			tx
+				.select()
+				.from(patients)
+				.where(and(eq(patients.organizationId, orgId), eq(patients.phone, testPhone))),
+		);
 		assert.strictEqual(
 			foundPatients.length,
 			0,
@@ -93,10 +99,12 @@ describe("MissedCallService — Telecom Interception & Urgent Task Engine", () =
 		);
 
 		// Verify lead was created in crmLeads
-		const foundLeads = await db
-			.select()
-			.from(crmLeads)
-			.where(and(eq(crmLeads.organizationId, orgId), eq(crmLeads.phone, testPhone)));
+		const foundLeads = await withTenantReadCtx(orgId, (tx) =>
+			tx
+				.select()
+				.from(crmLeads)
+				.where(and(eq(crmLeads.organizationId, orgId), eq(crmLeads.phone, testPhone))),
+		);
 		assert.ok(foundLeads.length > 0, "Lead must be created in crmLeads");
 		assert.strictEqual(foundLeads[0]?.status, "new");
 	});

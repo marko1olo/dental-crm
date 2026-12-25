@@ -5,6 +5,7 @@
  * and magic bytes validation for medical imaging scans per Mandate 8b and 152-FZ.
  */
 
+import fs from "node:fs/promises";
 import path from "node:path";
 import { isHeicOrHeifBuffer } from "@dental/shared";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
@@ -340,4 +341,45 @@ export function toNormalizedRelativePacsStoragePath(
 
 	// Relative filename or subpath
 	return path.posix.join("uploads", subfolder, organizationId, clean);
+}
+
+function normalizePathForJailComparison(targetPath: string): string {
+	const resolved = path.resolve(targetPath);
+	return process.platform === "win32" ? resolved.toLowerCase() : resolved;
+}
+
+/**
+ * Checks whether a filename matches temporary/in-flight PACS upload staging files (*.tmp, *.tmp-<id>, *.part).
+ */
+export function isOrphanTempFileName(fileName: string): boolean {
+	return /\.(?:tmp(?:-[a-z0-9_-]+)?|part)$/i.test(fileName);
+}
+
+/**
+ * Verifies on disk that `targetPath` is not a symbolic link and that its resolved realpath
+ * stays strictly inside `jailDir` (prevents symlink escape attacks).
+ */
+export async function assertPacsPathNoSymlinkEscape(
+	jailDir: string,
+	targetPath: string,
+): Promise<{ lstat: Awaited<ReturnType<typeof fs.lstat>>; realPath: string }> {
+	const targetStat = await fs.lstat(targetPath);
+	if (targetStat.isSymbolicLink()) {
+		throw new PathTraversalError(
+			"Доступ к символическим ссылкам в файловом хранилище снимков запрещён.",
+		);
+	}
+
+	const realJail = await fs.realpath(jailDir);
+	const realTarget = await fs.realpath(targetPath);
+	const cmpJail = normalizePathForJailComparison(realJail);
+	const cmpTarget = normalizePathForJailComparison(realTarget);
+
+	if (cmpTarget !== cmpJail && !cmpTarget.startsWith(cmpJail + path.sep)) {
+		throw new PathTraversalError(
+			"Обнаружен выход за пределы каталога организации через символическую ссылку.",
+		);
+	}
+
+	return { lstat: targetStat, realPath: realTarget };
 }

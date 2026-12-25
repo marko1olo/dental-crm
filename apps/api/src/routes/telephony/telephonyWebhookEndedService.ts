@@ -9,8 +9,10 @@ import {
 	detectMarketingAttribution,
 	validateSsrfSafeRecordingUrl,
 } from "../../services/telephony/telephonySecurity.js";
+import { buildTelephonyLeadAdvisoryLockKey } from "../../services/telephony/telephonyPatientLookup.js";
 import { TaskQueueService } from "../../services/tasks/TaskQueueService.js";
 import { wsBroker } from "../../services/websocketBroker.js";
+import { maskRecordingUrlForLog } from "./telephonyRecordingStreamHandler.js";
 import { escapeLikePattern } from "./types.js";
 
 export interface HandleEndedParams {
@@ -162,8 +164,12 @@ async function runEndedInTx(
 		});
 
 		if (!p.matchedPatient && p.callerPhone.national10.length >= 7) {
+			const leadLockKey = buildTelephonyLeadAdvisoryLockKey(
+				p.resolvedOrgId,
+				p.callerPhone.national10,
+			);
 			await tx.execute(
-				sql`SELECT pg_advisory_xact_lock(hashtext(${`telephony:lead:${p.resolvedOrgId}:${p.callerPhone.national10}`}))`,
+				sql`SELECT pg_advisory_xact_lock(hashtext(${leadLockKey}))`,
 			);
 			const leadIdempotencyKey = `telephony:lead:ended:${p.resolvedOrgId}:${cleanCallId || p.callerPhone.national10}`;
 			const existingLead = await tx
@@ -292,6 +298,11 @@ async function runEndedInTx(
 	}
 
 	// Fallback для звонков без provider call_id (по recordingUrl или новый insert)
+	const fallbackEventLockKey = `telephony:ended:fallback:${p.resolvedOrgId}:${p.recordingUrl || p.callerPhone.national10}`;
+	await tx.execute(
+		sql`SELECT pg_advisory_xact_lock(hashtext(${fallbackEventLockKey}))`,
+	);
+
 	if (p.recordingUrl) {
 		const existing = await tx
 			.select({
@@ -357,8 +368,12 @@ async function runEndedInTx(
 	}
 
 	if (!p.matchedPatient && p.callerPhone.national10.length >= 7) {
+		const fallbackLeadLockKey = buildTelephonyLeadAdvisoryLockKey(
+			p.resolvedOrgId,
+			p.callerPhone.national10,
+		);
 		await tx.execute(
-			sql`SELECT pg_advisory_xact_lock(hashtext(${`telephony:lead:${p.resolvedOrgId}:${p.callerPhone.national10}`}))`,
+			sql`SELECT pg_advisory_xact_lock(hashtext(${fallbackLeadLockKey}))`,
 		);
 		const fallbackLeadKey = `telephony:lead:ended:fallback:${p.resolvedOrgId}:${p.callerPhone.national10}`;
 		const existingLead = await tx
@@ -499,7 +514,10 @@ export async function handleEndedEvent(p: HandleEndedParams) {
 		if (ssrf.valid) {
 			verifiedRecUrl = p.recordingUrl;
 		} else {
-			p.request.log.warn({ url: p.recordingUrl, err: ssrf.error }, "[Telephony] SSRF rejected recording URL");
+			p.request.log.warn(
+				{ url: maskRecordingUrlForLog(p.recordingUrl), err: ssrf.error },
+				"[Telephony] SSRF rejected recording URL",
+			);
 		}
 	}
 
