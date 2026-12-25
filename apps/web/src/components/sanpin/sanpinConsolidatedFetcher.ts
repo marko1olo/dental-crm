@@ -3,6 +3,7 @@ import {
 	DEFAULT_CLINIC_TIMEZONE,
 	formatInClinicTz,
 	getClinicWallClockParts,
+	isValidIanaTimeZone,
 } from "@dental/shared/time/clinicTime";
 import { fetchSterilizationCyclesApi } from "../../services/sanpinApi.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
@@ -35,6 +36,9 @@ export interface SanpinAppLogicClinicContext {
 	readonly inn?: string | null | undefined;
 	readonly address?: string | null | undefined;
 	readonly licenseNumber?: string | null | undefined;
+	readonly chiefDoctor?: string | null | undefined;
+	readonly headNurse?: string | null | undefined;
+	readonly timezone?: string | null | undefined;
 }
 
 export interface SanpinAppLogicContext {
@@ -44,6 +48,14 @@ export interface SanpinAppLogicContext {
 	readonly clinicInfo?: {
 		readonly name?: string | null | undefined;
 		readonly address?: string | null | undefined;
+	} | null | undefined;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly dashboard?: {
+		readonly clinicSettings?: {
+			readonly profile?: {
+				readonly timezone?: string | null | undefined;
+			} | null | undefined;
+		} | null | undefined;
 	} | null | undefined;
 }
 
@@ -126,24 +138,53 @@ function isRawTemperatureLogDto(item: unknown): item is RawTemperatureLogDto {
 	return typeof item === "object" && item !== null;
 }
 
+export function resolveSanpinContextTimezone(ctx: FetchSanpinContext): string {
+	const candidate = (
+		ctx.appLogic?.clinicTimezone ||
+		ctx.appLogic?.clinic?.timezone ||
+		ctx.appLogic?.dashboard?.clinicSettings?.profile?.timezone ||
+		""
+	).trim();
+	return candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+}
+
 async function extractJsonList<T>(
 	res: PromiseSettledResult<Response>,
 	guard: (item: unknown) => item is T,
+	endpoint: string,
 ): Promise<T[]> {
-	if (res.status === "fulfilled" && res.value.ok) {
-		try {
-			const data: unknown = await res.value.json();
-			if (Array.isArray(data)) {
-				return data.filter(guard);
-			}
-		} catch (err) {
-			clientLogger.warn("Ошибка разбора JSON списка СанПиН", err, {
-				module: "sanpinConsolidatedFetcher",
-			});
-			return [];
-		}
+	if (res.status === "rejected") {
+		clientLogger.warn("Сбой сети при загрузке журнала СанПиН", res.reason, {
+			module: "sanpinConsolidatedFetcher",
+			endpoint,
+		});
+		return [];
 	}
-	return [];
+	if (!res.value.ok) {
+		clientLogger.warn("Сервер вернул ошибку при загрузке журнала СанПиН", {
+			module: "sanpinConsolidatedFetcher",
+			endpoint,
+			status: res.value.status,
+		});
+		return [];
+	}
+	try {
+		const data: unknown = await res.value.json();
+		if (Array.isArray(data)) {
+			return data.filter(guard);
+		}
+		clientLogger.warn("Неожиданный формат списка СанПиН (ожидался массив)", {
+			module: "sanpinConsolidatedFetcher",
+			endpoint,
+		});
+		return [];
+	} catch (err) {
+		clientLogger.warn("Ошибка разбора JSON списка СанПиН", err, {
+			module: "sanpinConsolidatedFetcher",
+			endpoint,
+		});
+		return [];
+	}
 }
 
 export async function fetchLiveConsolidatedSanpinData(ctx: FetchSanpinContext): Promise<ConsolidatedSanpinJournalData> {
@@ -169,39 +210,52 @@ export async function fetchLiveConsolidatedSanpinData(ctx: FetchSanpinContext): 
 		fetch("/api/registers/temperature-humidity/logs", { headers }),
 	]);
 
-	const rawPso = await extractJsonList(psoRes, isRawPsoRecordDto);
+	const rawPso = await extractJsonList(psoRes, isRawPsoRecordDto, "/api/registers/pso");
+	if (sterilizationRes.status === "rejected") {
+		clientLogger.warn("Сбой загрузки циклов стерилизации для сводного отчёта", sterilizationRes.reason, {
+			module: "sanpinConsolidatedFetcher",
+			endpoint: "/api/sanpin/sterilization",
+		});
+	}
 	const rawSterilization: RawSterilizationCycleDto[] =
 		sterilizationRes.status === "fulfilled"
 			? sterilizationRes.value.filter(isRawSterilizationCycleDto)
 			: [];
+	if (sterilizersRes.status === "rejected") {
+		clientLogger.warn("Сбой загрузки парка автоклавов для сводного отчёта", sterilizersRes.reason, {
+			module: "sanpinConsolidatedFetcher",
+			endpoint: "/api/sanpin/sterilization/equipments",
+		});
+	}
 	const rawSterilizers: RawSterilizerEquipmentDto[] =
 		sterilizersRes.status === "fulfilled"
 			? sterilizersRes.value.filter(isRawSterilizerEquipmentDto)
 			: [];
-	const rawBacLogs = await extractJsonList(bacLogsRes, isRawBactericidalLogDto);
-	const rawBacEquip = await extractJsonList(bacEquipRes, isRawBactericidalEquipmentDto);
-	const rawCleaning = await extractJsonList(cleaningRes, isRawGeneralCleaningDto);
-	const rawTempLogs = await extractJsonList(tempLogsRes, isRawTemperatureLogDto);
+	const rawBacLogs = await extractJsonList(bacLogsRes, isRawBactericidalLogDto, "/api/registers/bactericidal/logs");
+	const rawBacEquip = await extractJsonList(bacEquipRes, isRawBactericidalEquipmentDto, "/api/registers/bactericidal/equipments");
+	const rawCleaning = await extractJsonList(cleaningRes, isRawGeneralCleaningDto, "/api/registers/cleaning");
+	const rawTempLogs = await extractJsonList(tempLogsRes, isRawTemperatureLogDto, "/api/registers/temperature-humidity/logs");
 
+	const resolvedTz = resolveSanpinContextTimezone(ctx);
 	const psoRecords = mapRawPsoRecords(rawPso, ctx);
-	const { sterilizerEquipments, form257Records } = mapRawSterilizersAndCycles(rawSterilizers, rawSterilization, ctx);
+	const { sterilizerEquipments, form257Records } = mapRawSterilizersAndCycles(rawSterilizers, rawSterilization, ctx, resolvedTz);
 	const { bactericidalEquipments, bactericidalSessions } = mapRawBactericidalData(rawBacEquip, rawBacLogs, ctx);
 	const { generalCleanings, temperatureLogs } = mapRawCleaningAndTemp(rawCleaning, rawTempLogs);
 
 	const now = new Date();
-	const wall = getClinicWallClockParts(now, DEFAULT_CLINIC_TIMEZONE);
+	const wall = getClinicWallClockParts(now, resolvedTz);
 	const monthStart = `01.${String(wall.month).padStart(2, "0")}.${wall.year}`;
-	const todayRu = formatInClinicTz(now, DEFAULT_CLINIC_TIMEZONE, "DD.MM.YYYY");
+	const todayRu = formatInClinicTz(now, resolvedTz, "DD.MM.YYYY");
 	const periodLabelRu = `за период с ${monthStart} по ${todayRu}`;
 
 	return {
 		clinicInfo: {
-			name: ctx.appLogic?.clinicName || ctx.appLogic?.clinic?.clinicName || "Стоматологическая клиника",
+			name: ctx.appLogic?.clinicName || ctx.appLogic?.clinic?.clinicName || ctx.appLogic?.clinicInfo?.name || "",
 			ogrn: ctx.appLogic?.clinic?.ogrn || "",
 			inn: ctx.appLogic?.clinic?.inn || "",
-			address: ctx.appLogic?.clinic?.address || "",
-			chiefDoctor: "Главный врач",
-			headNurse: "Главная медсестра",
+			address: ctx.appLogic?.clinic?.address || ctx.appLogic?.clinicInfo?.address || "",
+			chiefDoctor: ctx.appLogic?.clinic?.chiefDoctor?.trim() || "",
+			headNurse: ctx.appLogic?.clinic?.headNurse?.trim() || "",
 			licenseNumber: ctx.appLogic?.clinic?.licenseNumber || "",
 			volumeNumber: 1,
 		},

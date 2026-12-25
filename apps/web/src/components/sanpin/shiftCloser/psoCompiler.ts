@@ -26,7 +26,7 @@ export function compileShiftPsoBatches(
 	const visitsCount = options.visitsCount !== undefined && options.visitsCount >= 0 ? options.visitsCount : 12;
 	const traysCount = options.traysCount !== undefined && options.traysCount > 0 ? options.traysCount : Math.max(4, visitsCount * 4);
 
-	const operatorName = options.operatorStaffFullName || "Дежурный ассистент / медсестра";
+	const operatorName = options.operatorStaffFullName?.trim() || "";
 	const detergent = options.detergentBrand || "Биолот 0.5% + Аламинол 1.5%";
 
 	// Партия 1: Базовый терапевтический инструментарий (70% объема)

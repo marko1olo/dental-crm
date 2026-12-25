@@ -1,6 +1,7 @@
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	getClinicTodayYmd,
+	isValidIanaTimeZone,
 } from "@dental/shared/time/clinicTime";
 import type {
 	ChamberPointEvaluation,
@@ -9,6 +10,7 @@ import type {
 	PsoJournalRecord,
 	SterilizerEquipmentRecord,
 } from "@dental/shared";
+import { parseStrictFiniteNumber } from "../../utils/strictNumberParsing.js";
 import type { FetchSanpinContext } from "./sanpinConsolidatedFetcher.js";
 
 export interface RawPsoRecordDto {
@@ -73,105 +75,155 @@ function normalizePsoTestType(val: string | null | undefined): PsoChemicalTestId
 	return "both_standard";
 }
 
+function resolveMapperTimezone(
+	ctx: FetchSanpinContext,
+	explicitTimezone?: string | null,
+): string {
+	const candidate = (
+		explicitTimezone ||
+		ctx.appLogic?.clinicTimezone ||
+		ctx.appLogic?.clinic?.timezone ||
+		ctx.appLogic?.dashboard?.clinicSettings?.profile?.timezone ||
+		""
+	).trim();
+	return candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+}
+
+function parsePositiveNumberOrNull(raw: number | string | null | undefined): number | null {
+	const parsed = parseStrictFiniteNumber(raw);
+	return parsed !== null && parsed > 0 ? parsed : null;
+}
+
+function parseNonNegativeNumberOrNull(raw: number | string | null | undefined): number | null {
+	const parsed = parseStrictFiniteNumber(raw);
+	return parsed !== null && parsed >= 0 ? parsed : null;
+}
+
 export function mapRawPsoRecords(
 	rawPso: readonly RawPsoRecordDto[],
 	ctx: FetchSanpinContext,
 ): PsoJournalRecord[] {
-	return rawPso.map((item: RawPsoRecordDto, idx: number) => ({
-		id: item.id || `PSO-${idx + 1}`,
-		timestamp: item.timestamp || item.createdAt || new Date().toISOString(),
-		instrumentName: item.instrumentName || item.notes || "Стоматологический инструментарий",
-		categoryId: "therapeutic_kit",
-		batchItemCount: Number(item.batchItemCount) || 1,
-		testedSampleCount: Number(item.testedSampleCount) || 1,
-		testType: normalizePsoTestType(item.testType),
-		isAzopyramNegative: item.isAzopyramNegative ?? true,
-		isPhenolphthaleinNegative: item.isPhenolphthaleinNegative ?? true,
-		isSudanNegative: true,
-		detergentBrand: item.detergentBrand || "Биолот 0.5% + Аламинол 1.0%",
-		isBatchApproved: item.isBatchApproved ?? true,
-		rejectionReason: item.rejectionReason || undefined,
-		operatorStaffFullName:
-			item.operatorName ||
-			ctx.appLogic?.activeDoctor?.fullName ||
-			ctx.appLogic?.activeDoctor?.name ||
-			"Медсестра ЦСО",
-		operatorStaffPosition: "Медсестра ЦСО",
-		electronicStampVerified: true,
-		notes: item.notes || undefined,
-	}));
+	return rawPso.map((item: RawPsoRecordDto, idx: number) => {
+		const isAzopyramNegative = item.isAzopyramNegative === true;
+		const isPhenolphthaleinNegative = item.isPhenolphthaleinNegative === true;
+		const isBatchApproved = item.isBatchApproved === true;
+		const batchCount = parsePositiveNumberOrNull(item.batchItemCount);
+		const sampleCount = parsePositiveNumberOrNull(item.testedSampleCount);
+		return {
+			id: item.id || `PSO-${idx + 1}`,
+			timestamp: item.timestamp || item.createdAt || "",
+			instrumentName: item.instrumentName?.trim() || item.notes?.trim() || "",
+			categoryId: "therapeutic_kit",
+			batchItemCount: batchCount ?? 0,
+			testedSampleCount: sampleCount ?? 0,
+			testType: normalizePsoTestType(item.testType),
+			isAzopyramNegative,
+			isPhenolphthaleinNegative,
+			isSudanNegative: false,
+			detergentBrand: item.detergentBrand?.trim() || "",
+			isBatchApproved,
+			...(item.rejectionReason?.trim() ? { rejectionReason: item.rejectionReason.trim() } : {}),
+			operatorStaffFullName:
+				item.operatorName?.trim() ||
+				ctx.appLogic?.activeDoctor?.fullName?.trim() ||
+				ctx.appLogic?.activeDoctor?.name?.trim() ||
+				"",
+			operatorStaffPosition: "",
+			electronicStampVerified: false,
+			...(item.notes?.trim() ? { notes: item.notes.trim() } : {}),
+		};
+	});
 }
 
 export function mapRawSterilizersAndCycles(
 	rawSterilizers: readonly RawSterilizerEquipmentDto[],
 	rawSterilization: readonly RawSterilizationCycleDto[],
 	ctx: FetchSanpinContext,
+	explicitTimezone?: string | null,
 ): { sterilizerEquipments: SterilizerEquipmentRecord[]; form257Records: Form257Record[] } {
-	const sterilizerEquipments: SterilizerEquipmentRecord[] = rawSterilizers.map((eq: RawSterilizerEquipmentDto) => ({
-		id: eq.id,
-		name: eq.name || eq.brandModel || "Автоклав",
-		brandModel: eq.brandModel || "Euronda E9 Next",
-		serialNumber: eq.serialNumber || "—",
-		inventoryNumber: eq.inventoryNumber ?? null,
-		deviceType: eq.deviceType || "Паровой",
-		deviceClass: eq.deviceClass ?? "B",
-		chamberVolumeLiters: eq.chamberVolumeLiters ? Number(eq.chamberVolumeLiters) : 18,
-		locationRoom: eq.locationRoom ?? "ЦСО",
-		verificationExpiryDate: eq.verificationExpiryDate ?? null,
-		lastMaintenanceDate: eq.lastMaintenanceDate ?? null,
-		nextMaintenanceDate: eq.nextMaintenanceDate ?? null,
-		status: eq.status ?? "active",
-		notes: eq.notes ?? null,
-	}));
+	const resolvedTz = resolveMapperTimezone(ctx, explicitTimezone);
+	const sterilizerEquipments: SterilizerEquipmentRecord[] = rawSterilizers.map((eq: RawSterilizerEquipmentDto) => {
+		const chamberVolumeLiters = parsePositiveNumberOrNull(eq.chamberVolumeLiters);
+		return {
+			id: eq.id,
+			name: eq.name?.trim() || eq.brandModel?.trim() || "",
+			brandModel: eq.brandModel?.trim() || "",
+			serialNumber: eq.serialNumber?.trim() || "",
+			inventoryNumber: eq.inventoryNumber ?? null,
+			deviceType: eq.deviceType?.trim() || "",
+			deviceClass: eq.deviceClass ?? null,
+			...(chamberVolumeLiters !== null ? { chamberVolumeLiters } : {}),
+			locationRoom: eq.locationRoom ?? null,
+			verificationExpiryDate: eq.verificationExpiryDate ?? null,
+			lastMaintenanceDate: eq.lastMaintenanceDate ?? null,
+			nextMaintenanceDate: eq.nextMaintenanceDate ?? null,
+			status: eq.status ?? null,
+			notes: eq.notes ?? null,
+		};
+	});
 
 	const form257Records: Form257Record[] = rawSterilization.map((item: RawSterilizationCycleDto, idx: number) => {
 		const eq = sterilizerEquipments.find((e) => e.id === item.autoclaveId);
-		const isPassed = item.status === "completed" || item.status === "passed" || item.status === "sterile_passed" || item.passedIndicator === true;
-		const indicatorTradeName = item.indicatorType || "Медтест 134/5";
+		const isPassed =
+			item.passedIndicator === true ||
+			(item.passedIndicator !== false &&
+				(item.status === "completed" || item.status === "passed" || item.status === "sterile_passed"));
+		const isFailed =
+			item.passedIndicator === false ||
+			item.status === "failed" ||
+			item.status === "rejected_defect" ||
+			item.status === "rejected";
+		const pointStatus: ChamberPointEvaluation["status"] = isPassed ? "passed" : isFailed ? "failed" : "untested";
+		const indicatorTradeName = item.indicatorType?.trim() || "";
 		const chamberPoints: ChamberPointEvaluation[] = [
-			{ pointIndex: 1, code: "KT-1", nameRu: "Верхний левый угол", indicatorId: "medtest-134", indicatorTradeNameRu: indicatorTradeName, status: isPassed ? "passed" : "failed", initialColorRu: "Желтый", actualColorRu: isPassed ? "Темно-коричневый" : "Желтый" },
-			{ pointIndex: 2, code: "KT-2", nameRu: "Верхний правый угол", indicatorId: "medtest-134", indicatorTradeNameRu: indicatorTradeName, status: isPassed ? "passed" : "failed", initialColorRu: "Желтый", actualColorRu: isPassed ? "Темно-коричневый" : "Желтый" },
-			{ pointIndex: 3, code: "KT-3", nameRu: "Центр камеры", indicatorId: "medtest-134", indicatorTradeNameRu: indicatorTradeName, status: isPassed ? "passed" : "failed", initialColorRu: "Желтый", actualColorRu: isPassed ? "Темно-коричневый" : "Желтый" },
-			{ pointIndex: 4, code: "KT-4", nameRu: "Нижний левый угол", indicatorId: "medtest-134", indicatorTradeNameRu: indicatorTradeName, status: isPassed ? "passed" : "failed", initialColorRu: "Желтый", actualColorRu: isPassed ? "Темно-коричневый" : "Желтый" },
-			{ pointIndex: 5, code: "KT-5", nameRu: "Точка стока конденсата", indicatorId: "medtest-134", indicatorTradeNameRu: indicatorTradeName, status: isPassed ? "passed" : "failed", initialColorRu: "Желтый", actualColorRu: isPassed ? "Темно-коричневый" : "Желтый" },
+			{ pointIndex: 1, code: "KT-1", nameRu: "Верхний левый угол", indicatorId: "", indicatorTradeNameRu: indicatorTradeName, status: pointStatus, initialColorRu: "", actualColorRu: "" },
+			{ pointIndex: 2, code: "KT-2", nameRu: "Верхний правый угол", indicatorId: "", indicatorTradeNameRu: indicatorTradeName, status: pointStatus, initialColorRu: "", actualColorRu: "" },
+			{ pointIndex: 3, code: "KT-3", nameRu: "Центр камеры", indicatorId: "", indicatorTradeNameRu: indicatorTradeName, status: pointStatus, initialColorRu: "", actualColorRu: "" },
+			{ pointIndex: 4, code: "KT-4", nameRu: "Нижний левый угол", indicatorId: "", indicatorTradeNameRu: indicatorTradeName, status: pointStatus, initialColorRu: "", actualColorRu: "" },
+			{ pointIndex: 5, code: "KT-5", nameRu: "Точка стока конденсата", indicatorId: "", indicatorTradeNameRu: indicatorTradeName, status: pointStatus, initialColorRu: "", actualColorRu: "" },
 		];
+		const cycleNum = parsePositiveNumberOrNull(item.cycleNumber);
+		const actualTemp = parseNonNegativeNumberOrNull(item.temperatureCelsius);
+		const actualPressure = parseNonNegativeNumberOrNull(item.pressureBar);
+		const actualDuration = parseNonNegativeNumberOrNull(item.durationMin);
+		const cycleDate = item.timestamp ? getClinicTodayYmd(resolvedTz, item.timestamp) : "";
+		const headNurseSignature = ctx.appLogic?.clinic?.headNurse?.trim() || undefined;
 
+		const rejectionReason = !isPassed ? (item.rejectionReason?.trim() || undefined) : undefined;
 		return {
 			id: item.id || `F257-${idx + 1}`,
-			date: item.timestamp
-				? getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE, item.timestamp)
-				: getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
-			cycleNumber: Number(item.cycleNumber) || (idx + 1),
-			sterilizerId: item.autoclaveId || eq?.id || "autoclave-01",
-			sterilizerCode: item.deviceName || eq?.brandModel || "АВТОКЛАВ-01",
-			sterilizerBrandModel: eq?.brandModel || item.deviceName || "Euronda E9 Next (Класс B)",
-			sterilizerSerialNumber: eq?.serialNumber || "SN-EUR-99824",
+			date: cycleDate,
+			cycleNumber: cycleNum ?? (idx + 1),
+			sterilizerId: item.autoclaveId || eq?.id || "",
+			sterilizerCode: item.deviceName?.trim() || eq?.brandModel || "",
+			sterilizerBrandModel: eq?.brandModel || item.deviceName?.trim() || "",
+			sterilizerSerialNumber: eq?.serialNumber || "",
 			regimeId: item.cycleMode === "prion" ? "steam_134_20min" : "steam_134_5min",
 			regimeNameRu: item.cycleMode === "prion" ? "134°C Прион (20 мин)" : "134°C Универсальный (5 мин)",
 			targetTemperatureCelsius: 134,
 			targetPressureBar: 2.1,
 			targetExposureMinutes: item.cycleMode === "prion" ? 20 : 5,
-			actualTemperatureCelsius: Number(item.temperatureCelsius) || 134.5,
-			actualPressureBar: Number(item.pressureBar) || 2.15,
-			actualExposureMinutes: Number(item.durationMin) || 5.5,
-			itemsDescriptionRu: item.itemsDescription || "Стоматологический инструментарий (крафт-пакеты)",
-			packsCount: 1,
-			packagingType: item.packagingType || "kraft_pouch",
-			packagingNameRu: "Пакеты комбинированные самоклеящиеся",
-			shelfLifeDays: 50,
+			actualTemperatureCelsius: actualTemp ?? 0,
+			actualPressureBar: actualPressure ?? 0,
+			actualExposureMinutes: actualDuration ?? 0,
+			itemsDescriptionRu: item.itemsDescription?.trim() || "",
+			packsCount: 0,
+			packagingType: item.packagingType?.trim() || "",
+			packagingNameRu: item.packagingType?.trim() || "",
+			shelfLifeDays: 0,
 			chamberPoints,
 			areAllPointsPassed: isPassed,
-			chemicalIndicatorNameRu: item.indicatorType || "Медтест 134/5 (5 класс)",
+			chemicalIndicatorNameRu: indicatorTradeName,
 			isCyclePassed: isPassed,
-			rejectionReason: !isPassed ? (item.rejectionReason || "Не пройден тест индикатора") : undefined,
-			status: isPassed ? "sterile_passed" : "rejected_defect",
-			operatorStaffFullName: item.operatorName || ctx.appLogic?.activeDoctor?.fullName || "Медсестра ЦСО",
-			operatorStaffPosition: "Медсестра ЦСО",
-			headNurseSignatureFullName: ctx.appLogic?.clinic?.legalEntityName || "Главная медсестра",
-			isHeadNurseVerified: true,
-			verificationTimestamp: item.createdAt || new Date().toISOString(),
-			digitalStampHash: `STAMP-${item.barcode || (item.id ? item.id.slice(0, 8) : "VERIFIED")}-ECP`,
-			createdAt: item.createdAt || new Date().toISOString(),
+			...(rejectionReason ? { rejectionReason } : {}),
+			status: isPassed ? "sterile_passed" : isFailed ? "rejected_defect" : "quarantine",
+			operatorStaffFullName: item.operatorName?.trim() || ctx.appLogic?.activeDoctor?.fullName?.trim() || "",
+			operatorStaffPosition: "",
+			...(headNurseSignature ? { headNurseSignatureFullName: headNurseSignature } : {}),
+			isHeadNurseVerified: Boolean(headNurseSignature),
+			...(item.createdAt ? { verificationTimestamp: item.createdAt } : {}),
+			digitalStampHash: item.barcode || item.id ? `STAMP-${item.barcode || item.id?.slice(0, 8)}` : "",
+			createdAt: item.createdAt || "",
 		};
 	});
 

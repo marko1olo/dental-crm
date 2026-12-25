@@ -27,18 +27,18 @@ function getDeviceBrandModel(d: ClinicAutoclaveDeviceLike | ClinicSterilizerDevi
 	if ("brandModelRu" in d && d.brandModelRu) return d.brandModelRu;
 	if ("model" in d && d.model) return d.model;
 	if ("name" in d && d.name) return d.name;
-	return "Автоклав";
+	return "";
 }
 
 function isDeviceActive(d: ClinicAutoclaveDeviceLike | ClinicSterilizerDevice): boolean {
 	if ("isOperational" in d && typeof d.isOperational === "boolean") return d.isOperational;
 	if ("isCompliant" in d && typeof d.isCompliant === "boolean") return d.isCompliant;
-	return true;
+	return false;
 }
 
 function getDeviceCode(d: ClinicAutoclaveDeviceLike | ClinicSterilizerDevice): string {
 	if ("inventoryNumber" in d && d.inventoryNumber) return d.inventoryNumber;
-	return d.id || "АК-01";
+	return d.id || "";
 }
 
 export function handleGenerateMonthlySterilizationLog(
@@ -65,10 +65,10 @@ export function handleGenerateMonthlySterilizationLog(
 		? devices.find((d) => d.id === sterilizerId || getDeviceBrandModel(d).includes(sterilizerId))
 		: devices.find((d) => isDeviceActive(d)) || devices[0];
 
-	const targetSterilizerId = matchedDevice?.id || "autoclave-melag-vacuklav-23b";
-	const targetSterilizerCode = matchedDevice ? getDeviceCode(matchedDevice) : "АК-01";
-	const targetSterilizerBrandModel = matchedDevice ? getDeviceBrandModel(matchedDevice) : "Melag Vacuklav 23 B+";
-	const targetSterilizerSerialNumber = matchedDevice?.serialNumber || "MEL-2024-9812";
+	const targetSterilizerId = matchedDevice?.id || "";
+	const targetSterilizerCode = matchedDevice ? getDeviceCode(matchedDevice) : "";
+	const targetSterilizerBrandModel = matchedDevice ? getDeviceBrandModel(matchedDevice) : "";
+	const targetSterilizerSerialNumber = matchedDevice?.serialNumber?.trim() || "";
 
 	const generatedRecords: Form257Record[] = [];
 
@@ -92,10 +92,10 @@ export function handleGenerateMonthlySterilizationLog(
 				packsCount: 18,
 				packagingType: "kraft_pouch_sealed",
 				chamberPoints: createDefault5ChamberPoints("intetest_v_134_5", true),
-				operatorStaffFullName: "Сотрудник клиники",
-				operatorStaffPosition: "Сотрудник ЦСО / Врач",
-				headNurseSignatureFullName: "Ответственный по СанПиН",
-				isHeadNurseVerified: true,
+				operatorStaffFullName: "",
+				operatorStaffPosition: "",
+				headNurseSignatureFullName: "",
+				isHeadNurseVerified: false,
 				notes: "Утренний цикл, тест Бови-Дика пройден перед сменой (Норма)",
 			}),
 		);
@@ -114,10 +114,10 @@ export function handleGenerateMonthlySterilizationLog(
 				packsCount: 12,
 				packagingType: "cassette_bipack",
 				chamberPoints: createDefault5ChamberPoints("intetest_v_134_5", true),
-				operatorStaffFullName: "Сотрудник клиники",
-				operatorStaffPosition: "Сотрудник ЦСО / Врач",
-				headNurseSignatureFullName: "Ответственный по СанПиН",
-				isHeadNurseVerified: true,
+				operatorStaffFullName: "",
+				operatorStaffPosition: "",
+				headNurseSignatureFullName: "",
+				isHeadNurseVerified: false,
 				notes: "Хирургический усиленный цикл, индикаторы 5 точек в норме",
 			}),
 		);

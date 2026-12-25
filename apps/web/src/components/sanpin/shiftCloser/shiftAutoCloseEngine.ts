@@ -31,9 +31,9 @@ export function executeShiftSanpinAutoClose(
 	const visitsCount = options.visitsCount !== undefined && options.visitsCount >= 0 ? options.visitsCount : 12;
 	const traysCount = options.traysCount !== undefined && options.traysCount > 0 ? options.traysCount : Math.max(4, visitsCount * 4);
 
-	const operatorName = options.operatorStaffFullName || "Дежурный ассистент / медсестра";
-	const operatorPosition = options.operatorStaffPosition || "Ассистент врача-стоматолога";
-	const headNurseName = options.headNurseSignatureFullName || "Главная медсестра / Ответственный по СанПиН";
+	const operatorName = options.operatorStaffFullName?.trim() || "";
+	const operatorPosition = options.operatorStaffPosition?.trim() || "";
+	const headNurseName = options.headNurseSignatureFullName?.trim() || "";
 
 	const resolvedDate = options.date || date;
 	const effectiveOptions = options.date ? options : { ...options, date: resolvedDate };
@@ -48,16 +48,18 @@ export function executeShiftSanpinAutoClose(
 	const totalPsoItems = psoBatches.reduce((acc, r) => acc + r.batchItemCount, 0);
 	const totalPsoSamplesTested = psoBatches.reduce((acc, r) => acc + r.testedSampleCount, 0);
 
-	const stampRaw = `DENTE-AUTOCLOSE-${date}-V${visitsCount}-T${traysCount}-C${totalAutoclaveCycles}-OK`;
+	const allCyclesPassed = form257Records.length > 0 && form257Records.every((r) => r.isCyclePassed);
+	const allPsoCompliant = psoBatches.length > 0 && psoBatches.every((p) => p.isBatchApproved);
+	const stampRaw = `DENTE-AUTOCLOSE-${date}-V${visitsCount}-T${traysCount}-C${totalAutoclaveCycles}`;
 	const digitalStampHash = calculateDigitalStampHash({
 		id: `SHIFT-${date}`,
 		date,
 		cycleNumber: totalAutoclaveCycles,
-		sterilizerCode: form257Records[0]?.sterilizerCode || "AUTOCLAVE-01",
-		actualTemp: form257Records[0]?.actualTemperatureCelsius || 134.4,
-		actualPressure: form257Records[0]?.actualPressureBar || 2.15,
-		actualTime: form257Records[0]?.actualExposureMinutes || 5.5,
-		isPassed: true,
+		sterilizerCode: form257Records[0]?.sterilizerCode || "",
+		actualTemp: form257Records[0]?.actualTemperatureCelsius ?? 0,
+		actualPressure: form257Records[0]?.actualPressureBar ?? 0,
+		actualTime: form257Records[0]?.actualExposureMinutes ?? 0,
+		isPassed: allCyclesPassed,
 		operatorName,
 	});
 
@@ -77,7 +79,7 @@ export function executeShiftSanpinAutoClose(
 		psoBatches,
 		totalPsoItems,
 		totalPsoSamplesTested,
-		isPsoCompliant: true,
+		isPsoCompliant: allPsoCompliant,
 		microclimate,
 		bactericidal,
 		waste,

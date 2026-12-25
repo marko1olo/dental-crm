@@ -9,6 +9,7 @@ import {
 	type GeneralCleaningLog,
 	generateGeneralCleaningJournalPrintHtml,
 } from "@dental/shared";
+import { parseStrictFiniteNumber } from "../../utils/strictNumberParsing.js";
 import { showToast } from "../GlobalToast";
 import { DentePrintEngine } from "../print/DentePrintEngine";
 import type { SanpinAppLogicContext } from "./sanpinConsolidatedExportHelpers";
@@ -26,41 +27,50 @@ export function printGeneralCleaningJournal(
 	logs: GeneralCleaningLog[],
 	appLogic?: SanpinAppLogicContext | null,
 ): void {
-	const mappedRecords: GeneralCleaningJournalRecord[] = logs.map((log) => ({
-		id: log.id,
-		roomType: "surgical",
-		roomName: log.roomName,
-		scheduledDate: log.scheduledDate,
-		actualDateTime: log.actualDateTime,
-		treatedAreaM2: Number(log.treatedAreaM2) || 30,
-		disinfectantName: log.disinfectantName,
-		activeIngredient: log.activeIngredient || "ЧАС + Альдегиды",
-		solutionConcentrationPercent: Number(log.solutionConcentrationPercent) || 1.5,
-		applicationMethodRu: log.applicationMethod === "spraying" ? "Орошение" : "Двукратное протирание",
-		exposureTimeMinutes: Number(log.exposureTimeMinutes) || 60,
-		uvIrradiationMinutes: Number(log.uvIrradiationMinutes) || 60,
-		ventilationMinutes: Number(log.ventilationMinutes) || 15,
-		operatorStaffFullName:
-			log.operatorName ||
-			appLogic?.activeDoctor?.fullName ||
-			appLogic?.activeDoctor?.name ||
-			"Ассистент стоматолога",
-		inspectorStaffFullName: log.inspectorName || undefined,
-		isInspectorVerified: Boolean(log.inspectorName || log.status === "verified_by_inspector"),
-		status: normalizeCleaningStatus(log.status),
-		notes: log.notes || undefined,
-	}));
+	const mappedRecords: GeneralCleaningJournalRecord[] = logs.map((log) => {
+		const inspector = log.inspectorName?.trim();
+		const notes = log.notes?.trim();
+		return {
+			id: log.id,
+			roomType: "surgical",
+			roomName: log.roomName,
+			scheduledDate: log.scheduledDate,
+			actualDateTime: log.actualDateTime,
+			treatedAreaM2: parseStrictFiniteNumber(log.treatedAreaM2) ?? 0,
+			disinfectantName: log.disinfectantName,
+			activeIngredient: log.activeIngredient?.trim() || "",
+			solutionConcentrationPercent: parseStrictFiniteNumber(log.solutionConcentrationPercent) ?? 0,
+			applicationMethodRu:
+				log.applicationMethod === "spraying"
+					? "Орошение"
+					: log.applicationMethod === "double_wiping" || log.applicationMethod === "wiping"
+						? "Двукратное протирание"
+						: "",
+			exposureTimeMinutes: parseStrictFiniteNumber(log.exposureTimeMinutes) ?? 0,
+			uvIrradiationMinutes: parseStrictFiniteNumber(log.uvIrradiationMinutes) ?? 0,
+			ventilationMinutes: parseStrictFiniteNumber(log.ventilationMinutes) ?? 0,
+			operatorStaffFullName:
+				log.operatorName?.trim() ||
+				appLogic?.activeDoctor?.fullName?.trim() ||
+				appLogic?.activeDoctor?.name?.trim() ||
+				"",
+			...(inspector ? { inspectorStaffFullName: inspector } : {}),
+			isInspectorVerified: Boolean(inspector || log.status === "verified_by_inspector"),
+			status: normalizeCleaningStatus(log.status),
+			...(notes ? { notes } : {}),
+		};
+	});
 
 	const html = generateGeneralCleaningJournalPrintHtml({
 		records: mappedRecords,
 		clinicInfo: {
-			name: appLogic?.clinicName || "Стоматологическая клиника",
-			inn: appLogic?.clinic?.inn || "",
-			ogrn: appLogic?.clinic?.ogrn || "",
-			address: appLogic?.clinic?.address || "",
-			licenseNumber: appLogic?.clinic?.licenseNumber || "",
-			chiefDoctor: "Главный врач",
-			headNurse: "Главная медсестра",
+			name: appLogic?.clinicName?.trim() || appLogic?.clinic?.clinicName?.trim() || appLogic?.clinicInfo?.name?.trim() || "",
+			inn: appLogic?.clinic?.inn?.trim() || "",
+			ogrn: appLogic?.clinic?.ogrn?.trim() || "",
+			address: appLogic?.clinic?.address?.trim() || appLogic?.clinicInfo?.address?.trim() || "",
+			licenseNumber: appLogic?.clinic?.licenseNumber?.trim() || "",
+			chiefDoctor: appLogic?.clinic?.chiefDoctor?.trim() || "",
+			headNurse: appLogic?.clinic?.headNurse?.trim() || "",
 		},
 	});
 

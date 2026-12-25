@@ -31,14 +31,14 @@ export function compileShiftSterilizationRecords(
 	const visitsCount = options.visitsCount !== undefined && options.visitsCount >= 0 ? options.visitsCount : 12;
 	const traysCount = options.traysCount !== undefined && options.traysCount > 0 ? options.traysCount : Math.max(4, visitsCount * 4);
 
-	const operatorName = options.operatorStaffFullName || "Дежурный ассистент / медсестра";
-	const operatorPosition = options.operatorStaffPosition || "Ассистент врача-стоматолога";
-	const headNurseName = options.headNurseSignatureFullName || "Главная медсестра / Ответственный по СанПиН";
+	const operatorName = options.operatorStaffFullName?.trim() || "";
+	const operatorPosition = options.operatorStaffPosition?.trim() || "";
+	const headNurseName = options.headNurseSignatureFullName?.trim() || "";
 
-	const sterilizerId = options.sterilizerId || "AUTO-EURONDA-01";
-	const sterilizerCode = options.sterilizerCode || "АВТОКЛАВ-01";
-	const sterilizerBrand = options.sterilizerBrandModel || "Euronda E9 Next (Класс B)";
-	const serialNumber = options.sterilizerSerialNumber || "SN-EUR-99824";
+	const sterilizerId = options.sterilizerId?.trim() || "";
+	const sterilizerCode = options.sterilizerCode?.trim() || "";
+	const sterilizerBrand = options.sterilizerBrandModel?.trim() || "";
+	const serialNumber = options.sterilizerSerialNumber?.trim() || "";
 
 	// Вместимость автоклава: стандартная загрузка ~14 крафт-пакетов
 	const packsPerCycle = 14;
@@ -66,6 +66,9 @@ export function compileShiftSterilizationRecords(
 			date,
 			cycleNumber: cycleNum,
 			sterilizerId,
+			...(sterilizerCode ? { sterilizerCode } : {}),
+			...(sterilizerBrand ? { sterilizerBrandModel: sterilizerBrand } : {}),
+			...(serialNumber ? { sterilizerSerialNumber: serialNumber } : {}),
 			regimeId,
 			sensors: {
 				actualTemperatureCelsius: Number((134.3 + (cycleNum * 0.1)).toFixed(1)),
@@ -79,7 +82,7 @@ export function compileShiftSterilizationRecords(
 			operatorStaffFullName: operatorName,
 			operatorStaffPosition: operatorPosition,
 			headNurseSignatureFullName: headNurseName,
-			isHeadNurseVerified: true,
+			isHeadNurseVerified: Boolean(headNurseName),
 			notes: `Валидированный цикл B-класса. 5 контрольных точек КТ-1..КТ-5 норма (100% переход индикатора).`,
 		});
 

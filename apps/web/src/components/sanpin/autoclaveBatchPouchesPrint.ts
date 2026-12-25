@@ -1,5 +1,5 @@
 import { escapeHtml, shiftCalendarDay, type SterilizationLogRecord } from "@dental/shared";
-import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { useAppStore } from "../../store/appStore.js";
 import { useDocumentBrandingStore } from "../../store/documentBrandingStore.js";
 import { showToast } from "../GlobalToast.js";
@@ -10,14 +10,20 @@ import {
 } from "./kraft/kraftPackageEngine.js";
 
 export function handlePrintBatchPouches(log: SterilizationLogRecord, count = 10): void {
-	const clinicName =
-		useDocumentBrandingStore.getState().clinicName.trim() || "Стоматологическая клиника";
+	const clinicName = useDocumentBrandingStore.getState().clinicName.trim();
 
 	const daysLifespan = 30;
-	const clinicTz = useAppStore.getState().dashboard?.clinicSettings?.profile?.timezone || DEFAULT_CLINIC_TIMEZONE;
-	const packDate = getClinicTodayYmd(clinicTz, new Date(log.timestamp));
+	const rawTz = useAppStore.getState().dashboard?.clinicSettings?.profile?.timezone?.trim();
+	const clinicTz = rawTz && isValidIanaTimeZone(rawTz) ? rawTz : DEFAULT_CLINIC_TIMEZONE;
+	const logDate = new Date(log.timestamp);
+	const validLogDate = Number.isNaN(logDate.getTime()) ? new Date() : logDate;
+	const packDate = getClinicTodayYmd(clinicTz, validLogDate);
 	const expDate = shiftCalendarDay(packDate, daysLifespan);
-	const baseBarcode = log.barcode || `STER-${log.id.slice(0, 6).toUpperCase()}`;
+	const baseBarcode = log.barcode?.trim() || `STER-${log.id.slice(0, 6).toUpperCase()}`;
+	const safeDeviceName = log.deviceName?.trim() || "";
+	const safeOperatorName = log.operatorName?.trim() || "";
+	const safeOperatorId = log.operatorId?.trim() || "";
+	const safeItemsDescription = log.itemsDescription?.trim() || "";
 
 	const stickersHtml: string[] = [];
 
@@ -33,29 +39,29 @@ export function handlePrintBatchPouches(log: SterilizationLogRecord, count = 10)
 					: "paper_self_seal_single",
 			packageSize: "size_100x200",
 			toolSetId: "set_therapeutic_tray",
-			toolSetNameRu: (log.itemsDescription || "Стоматологический набор").slice(0, 32),
-			itemsListRu: [log.itemsDescription || "Инструментальный набор"],
+			toolSetNameRu: safeItemsDescription.slice(0, 32),
+			itemsListRu: safeItemsDescription ? [safeItemsDescription] : [],
 			packDate,
 			expDate,
 			daysLifespan,
 			daysRemaining: daysLifespan,
-			status: "sterile_valid",
-			autoclaveId: log.deviceName || "АК-01",
-			cycleNumber: log.cycleNumber || 1,
-			operatorId: log.operatorId || "NURSE-01",
-			operatorName: log.operatorName || "Сотрудник клиники",
+			status: log.passedIndicator === true ? "sterile_valid" : "quarantine",
+			autoclaveId: safeDeviceName,
+			cycleNumber: log.cycleNumber,
+			operatorId: safeOperatorId,
+			operatorName: safeOperatorName,
 			indicatorId:
 				log.indicatorType === "class6_emulating"
 					? "vinar_inte_6"
 					: log.indicatorType === "class5_integrating"
 						? "vinar_inte_5"
 						: "vinar_steritest_4",
-			indicatorVerified: log.passedIndicator ?? true,
+			indicatorVerified: log.passedIndicator === true,
 			barcode128: itemBarcode,
-			barcodeDataMatrixPayload: `${itemBarcode}|${log.deviceName || "АК-01"}|CYC${log.cycleNumber}|${packDate}|${expDate}|${log.operatorName || "ЦСО"}`,
+			barcodeDataMatrixPayload: `${itemBarcode}|${safeDeviceName}|CYC${log.cycleNumber}|${packDate}|${expDate}|${safeOperatorName}`,
 			isBreached: false,
 			notes: log.notes || "",
-			createdAt: new Date(log.timestamp).toISOString(),
+			createdAt: validLogDate.toISOString(),
 		};
 
 		stickersHtml.push(

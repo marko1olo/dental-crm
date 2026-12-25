@@ -28,7 +28,7 @@ describe("ДОМЕН 2: САНПИН, СТЕРИЛИЗАЦИЯ И ЖУРНАЛЫ
 			assert.ok(html.includes("Основной автоклав клиники"));
 			assert.ok(html.includes("134°C • Стандартная"));
 			assert.ok(html.includes("121°C • Бережная"));
-			assert.ok(html.includes("Химический индикатор 5 класса: Пройден"));
+			assert.ok(html.includes("Химический индикатор 5 класса: норма (подтвердится при сохранении)"));
 			assert.ok(html.includes("Будет списано со склада"));
 			assert.ok(html.includes('data-testid="confirm-sterilization-cycle-btn"'));
 			assert.ok(html.includes("z-50"), "Must use canonical backdrop z-50");
