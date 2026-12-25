@@ -205,31 +205,6 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineTenantQuery(app, {
-		method: "POST",
-		path: "/api/sync/pull",
-		permission: SYNC_READ_PERMISSION,
-		authOptions: SYNC_AUTH_OPTIONS,
-		handler: async ({ tx, organizationId, request, reply }) => {
-			const parsed = syncPullQuerySchema.safeParse(request.body ?? {});
-			if (!parsed.success) {
-				return reply.code(400).send({
-					error: "ValidationError",
-					message: "Некорректное тело запроса синхронизации.",
-					issues: parsed.error.issues,
-				});
-			}
-			const result = await SyncStreamTransport.pullChanges(organizationId, parsed.data.since, {
-				limit: parsed.data.limit,
-				cursor: parsed.data.cursor,
-				sinceSeq: parsed.data.sinceSeq,
-				tx,
-			});
-			reply.header(SERVER_TIME_HEADER, String(result.serverTimeMs ?? Date.now()));
-			return reply.code(200).send(result);
-		},
-	});
-
 	/**
 	 * Административные маршруты управления очередью синхронизации и аудита коллизий.
 	 */

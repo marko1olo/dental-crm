@@ -356,4 +356,14 @@ describe("archive-status отдаёт запрет записи только п�
 			assert.equal(response.json().error, "ValidationError");
 		}
 	});
+
+	test("удалённый 2FP-алиас PUT archive-status возвращает 404 (канон — POST)", async () => {
+		const response = await app.inject({
+			method: "PUT",
+			url: `/api/patients/${PATIENT_MINE}/archive-status`,
+			headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+			payload: { isBlacklisted: true },
+		});
+		assert.equal(response.statusCode, 404, response.body);
+	});
 });

@@ -445,21 +445,26 @@ describe("Horizon V2.9-E Live Mines & Fiscal/M5-Prep (6G PG18 Suite)", () => {
 					},
 				})
 			).staffToken;
-			for (const url of [
-				"/api/settings/v2/clinic-public-lookup",
-				"/api/imports/smart/clinic-public-lookup",
-			]) {
-				const httpRes = await app.inject({
-					method: "POST",
-					url,
-					headers: {
-						[CLINIC_TOKEN_HEADER]: clinicToken,
-						[STAFF_TOKEN_HEADER]: staffToken,
-					},
-					payload: { inn: "7707083893" },
-				});
-				assert.equal(httpRes.statusCode, 200, `${url} should succeed`);
-			}
+			const httpRes = await app.inject({
+				method: "POST",
+				url: "/api/settings/v2/clinic-public-lookup",
+				headers: {
+					[CLINIC_TOKEN_HEADER]: clinicToken,
+					[STAFF_TOKEN_HEADER]: staffToken,
+				},
+				payload: { inn: "7707083893" },
+			});
+			assert.equal(httpRes.statusCode, 200, "/api/settings/v2/clinic-public-lookup should succeed");
+			const removedAliasRes = await app.inject({
+				method: "POST",
+				url: "/api/imports/smart/clinic-public-lookup",
+				headers: {
+					[CLINIC_TOKEN_HEADER]: clinicToken,
+					[STAFF_TOKEN_HEADER]: staffToken,
+				},
+				payload: { inn: "7707083893" },
+			});
+			assert.equal(removedAliasRes.statusCode, 404, "removed legacy lookup alias must return 404");
 		} finally {
 			await app.close();
 		}

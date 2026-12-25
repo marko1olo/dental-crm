@@ -4,7 +4,7 @@
  * Проверка инвариантов:
  * 1. Охрана доступа:
  *    - POST /api/sync/gateway требует права на клинические мутации
- *    - GET /api/sync/pull и POST /api/sync/pull требуют права на чтение клинических данных
+ *    - GET /api/sync/pull требует права на чтение клинических данных
  * 2. Валидация схемы:
  *    - Отказ 400 SyncBatchValidationError при некорректном или пустом теле пакета
  * 3. Контроль целостности и безопасность (SHA-256):
@@ -99,8 +99,8 @@ describe("Sync Gateway Routes (/api/sync) — Access Guard & Validation", () => 
 			},
 			payload: {},
 		});
-		assert.strictEqual(adminSecretOnlyRes.statusCode, 403);
-		assert.strictEqual(adminSecretOnlyRes.json().error, "OrgRequired");
+		assert.strictEqual(adminSecretOnlyRes.statusCode, 401);
+		assert.strictEqual(adminSecretOnlyRes.json().error, "AuthRequired");
 
 		const clinicTokenRes = await app.inject({
 			method: "POST",
@@ -294,15 +294,21 @@ describe("Sync Gateway Routes (/api/sync) — Access Guard & Validation", () => 
 		assert.notStrictEqual(res.statusCode, 403);
 	});
 
-	test("10. Pull endpoint: POST /api/sync/pull accepts JSON body", async () => {
-		const res = await app.inject({
+	test("10. Pull endpoint: removed 2FP alias POST /api/sync/pull returns 404 and strict GET rejects unknown query params", async () => {
+		const postRes = await app.inject({
 			method: "POST",
 			url: "/api/sync/pull",
 			headers: clinicHeaders,
 			payload: { since: "2026-08-23T00:00:00.000Z" },
 		});
+		assert.strictEqual(postRes.statusCode, 404);
 
-		assert.notStrictEqual(res.statusCode, 400);
-		assert.notStrictEqual(res.statusCode, 403);
+		const badQueryRes = await app.inject({
+			method: "GET",
+			url: "/api/sync/pull?unknownParam=1",
+			headers: clinicHeaders,
+		});
+		assert.strictEqual(badQueryRes.statusCode, 400);
+		assert.strictEqual(badQueryRes.json().error, "ValidationError");
 	});
 });

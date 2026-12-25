@@ -613,13 +613,24 @@ describe("Critical 5 AI RBAC, Payroll markPaid, Backup Parity & Invoice Contract
 		assert.equal(draftAfter?.totalPriceKopecks, 80_000n);
 		assert.equal(draftAfter?.version, 2);
 
-		// GET /api/invoices/:id route sanity after removing loop wrapper
-		const getRes = await app.inject({
+		// Canonical GET /api/invoices reflects updated draft total, while removed 2FP GET /api/invoices/:id returns 404
+		const removedGetRes = await app.inject({
 			method: "GET",
 			url: `/api/invoices/${INVOICE_DRAFT_ID}`,
 			headers: staffHeaders(TEAM_ORG_ID, OWNER_ID),
 		});
-		assert.equal(getRes.statusCode, 200, getRes.body);
+		assert.equal(removedGetRes.statusCode, 404, removedGetRes.body);
+
+		const listRes = await app.inject({
+			method: "GET",
+			url: `/api/invoices?patientId=${TEAM_PATIENT_ID}`,
+			headers: staffHeaders(TEAM_ORG_ID, OWNER_ID),
+		});
+		assert.equal(listRes.statusCode, 200, listRes.body);
+		const listBody = listRes.json() as { invoices?: Array<{ id?: string; totalAmountKopecks?: number }> };
+		const listedDraft = listBody.invoices?.find((inv) => inv.id === INVOICE_DRAFT_ID);
+		assert.ok(listedDraft, "Draft invoice must be present in GET /api/invoices");
+		assert.equal(listedDraft.totalAmountKopecks, 80_000);
 	});
 
 	test("8. manage_inventory_and_lab.storno parity with POST /api/inventory/storno (visitId, items, transactionId, BOLA isolation)", async () => {

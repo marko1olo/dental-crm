@@ -751,7 +751,12 @@ describe("Neon-3 Final Auth Perimeter Closure (35 route files + DLP + ROI RBAC, 
 
 		// Owner from ORG_ID must not read or mutate FOREIGN_ORG_ID entities
 		const foreignResourceProbes: readonly RouteProbe[] = [
-			{ label: "foreign invoice get", method: "GET", url: `/api/invoices/${FOREIGN_INVOICE_ID}` },
+			{
+				label: "foreign invoice patch",
+				method: "PATCH",
+				url: `/api/invoices/${FOREIGN_INVOICE_ID}`,
+				payload: { status: "issued" },
+			},
 			{ label: "foreign waitlist delete", method: "DELETE", url: `/api/waitlist/${FOREIGN_WAITLIST_ID}` },
 			{
 				label: "foreign telephony call patch",

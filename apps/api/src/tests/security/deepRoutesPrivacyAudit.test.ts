@@ -21,7 +21,7 @@
  * 13. GET /api/diaries/visit/:visitIdB под токеном клиники А -> 404 VisitNotFound (чужой дневник недостижим)
  * 14. GET /api/treatment-plans/:planIdB под токеном клиники А -> 404 TreatmentPlanNotFound
  * 15. PUT /api/lab/orders/:labOrderIdB под токеном клиники А -> 404 LabOrderNotFound
- * 16. GET /api/invoices/:invoiceIdB под токеном клиники А -> 404 InvoiceNotFound
+ * 16. PATCH /api/invoices/:invoiceIdB под токеном клиники А -> 404 InvoiceNotFound + GET /api/invoices?patientId=B -> 0 строк
  * 17. Контрольный опыт целостности: Врач клиники А успешно читает СВОЕГО пациента, СВОЙ план лечения и СВОЙ счёт (200 OK)
  */
 
@@ -749,25 +749,44 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 		assert.strictEqual(body.error, "LabOrderNotFound");
 	});
 
-	test("16. Multi-Tenant Isolation: GET /api/invoices/:invoiceIdB from Org A returns 404 InvoiceNotFound", async () => {
+	test("16. Multi-Tenant Isolation: PATCH /api/invoices/:invoiceIdB returns 404 InvoiceNotFound and GET /api/invoices leaks 0 rows from Org B", async () => {
 		assert.ok(databaseReady, "PostgreSQL 18 недоступен для теста");
 
-		const res = await app.inject({
-			method: "GET",
+		const patchRes = await app.inject({
+			method: "PATCH",
 			url: `/api/invoices/${INVOICE_B}`,
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-staff-token": doctorStaffTokenA,
 			},
+			payload: {
+				status: "issued",
+			},
 		});
 
 		assert.strictEqual(
-			res.statusCode,
+			patchRes.statusCode,
 			404,
-			`Чтение счёта чужой клиники обязано блокироваться 404! Получен: ${res.statusCode}`,
+			`Мутация счёта чужой клиники обязана блокироваться 404! Получен: ${patchRes.statusCode}`,
 		);
-		const body = JSON.parse(res.payload);
-		assert.strictEqual(body.error, "InvoiceNotFound");
+		const patchBody = JSON.parse(patchRes.payload);
+		assert.strictEqual(patchBody.error, "InvoiceNotFound");
+
+		const listRes = await app.inject({
+			method: "GET",
+			url: `/api/invoices?patientId=${PATIENT_B}`,
+			headers: {
+				"x-dente-clinic-token": clinicTokenA,
+				"x-dente-staff-token": doctorStaffTokenA,
+			},
+		});
+		assert.strictEqual(listRes.statusCode, 200);
+		const listBody = JSON.parse(listRes.payload) as { invoices?: Array<{ id?: string }> };
+		assert.strictEqual(
+			(listBody.invoices ?? []).some((inv) => inv.id === INVOICE_B),
+			false,
+			"Счёт чужой клиники не должен попадать в GET /api/invoices",
+		);
 	});
 
 	test("17. Positive Control: Legitimate Doctor from Org A accesses OWN patient, plan, and invoice (200 OK)", async () => {
@@ -799,17 +818,21 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 		const planData = JSON.parse(planRes.payload);
 		assert.strictEqual(planData.plan.name, "План терапевтического лечения А");
 
-		// 3. Свой счёт
+		// 3. Свой счёт (канонический GET /api/invoices)
 		const invoiceRes = await app.inject({
 			method: "GET",
-			url: `/api/invoices/${INVOICE_A}`,
+			url: `/api/invoices?patientId=${PATIENT_A}`,
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-staff-token": doctorStaffTokenA,
 			},
 		});
 		assert.strictEqual(invoiceRes.statusCode, 200);
-		const invoiceData = JSON.parse(invoiceRes.payload);
-		assert.strictEqual(invoiceData.totalAmountRub, 15000);
+		const invoiceList = JSON.parse(invoiceRes.payload) as {
+			invoices?: Array<{ id?: string; totalAmountRub?: number }>;
+		};
+		const ownInvoice = invoiceList.invoices?.find((inv) => inv.id === INVOICE_A);
+		assert.ok(ownInvoice, "Свой счёт должен возвращаться в GET /api/invoices");
+		assert.strictEqual(ownInvoice.totalAmountRub, 15000);
 	});
 });

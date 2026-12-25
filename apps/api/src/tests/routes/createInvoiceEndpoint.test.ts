@@ -267,17 +267,29 @@ describe("RED TEAM AUDIT: Real Visit Invoice Creation & PostgreSQL 18 Persistenc
 		assert.strictEqual(body.invoice.totalAmountRub, 4850);
 	});
 
-	it("5. POST /api/visits/:visitId/invoice accepts visitId from URL route parameter", async (t) => {
+	it("5. POST /api/invoices accepts visitId in body and removed visit alias returns 404", async (t) => {
 		if (!databaseReady) return t.skip("Database is unavailable in this test environment");
 
-		const res = await app.inject({
+		const aliasRes = await app.inject({
 			method: "POST",
 			url: `/api/visits/${VISIT_2_ID}/invoice`,
 			headers: {
 				Authorization: `Bearer ${token}`,
 				"Content-Type": "application/json",
 			},
+			payload: { patientId: PATIENT_ID },
+		});
+		assert.strictEqual(aliasRes.statusCode, 404);
+
+		const res = await app.inject({
+			method: "POST",
+			url: "/api/invoices",
+			headers: {
+				Authorization: `Bearer ${token}`,
+				"Content-Type": "application/json",
+			},
 			payload: {
+				visitId: VISIT_2_ID,
 				patientId: PATIENT_ID,
 				items: [
 					{

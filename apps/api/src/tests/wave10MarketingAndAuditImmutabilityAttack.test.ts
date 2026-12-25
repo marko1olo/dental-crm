@@ -365,15 +365,15 @@ test("RED-TEAM HAMMER: WAVE 10 — Marketing Attribution, Files & Audit Immutabi
 	});
 
 	// =========================================================================
-	// АТАКА 3: GET & POST /api/files/patients/:patientId/attachments — ВЛОЖЕНИЯ
+	// АТАКА 3: GET /api/patients/:patientId/attachments — ВЛОЖЕНИЯ
 	// =========================================================================
-	await suite.test("ATTACK 3: Patient attachments alias routes and archived patient secrecy gate", async (t) => {
+	await suite.test("ATTACK 3: Patient attachments route and archived patient secrecy gate", async (t) => {
 		if (!databaseReady) return t.skip("БД недоступна");
 
-		// 1. Маркетолог запрашивает вложения архивированного пациента через зеркальный эндпоинт /api/files/patients/:id/attachments
+		// 1. Маркетолог запрашивает вложения архивированного пациента через канонический /api/patients/:id/attachments
 		const archivedFilesRes = await app.inject({
 			method: "GET",
-			url: `/api/files/patients/${ARCHIVED_PATIENT_ID}/attachments`,
+			url: `/api/patients/${ARCHIVED_PATIENT_ID}/attachments`,
 			headers: {
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": marketerToken,
@@ -381,7 +381,7 @@ test("RED-TEAM HAMMER: WAVE 10 — Marketing Attribution, Files & Audit Immutabi
 		});
 
 		console.log(
-			"\n[RED-TEAM AUDIT 3.1: GET /api/files/patients/:id/attachments for Archived Patient]\nStatus:",
+			"\n[RED-TEAM AUDIT 3.1: GET /api/patients/:id/attachments for Archived Patient]\nStatus:",
 			archivedFilesRes.statusCode,
 			"\nPayload:",
 			archivedFilesRes.body,
@@ -395,10 +395,10 @@ test("RED-TEAM HAMMER: WAVE 10 — Marketing Attribution, Files & Audit Immutabi
 		const archivedBody = JSON.parse(archivedFilesRes.body);
 		assert.equal(archivedBody.permission, "patients.archived.attachments");
 
-		// 2. Врач запрашивает вложения активного пациента через /api/files/patients/:id/attachments
+		// 2. Врач запрашивает вложения активного пациента через /api/patients/:id/attachments
 		const doctorFilesRes = await app.inject({
 			method: "GET",
-			url: `/api/files/patients/${ACTIVE_PATIENT_ID}/attachments`,
+			url: `/api/patients/${ACTIVE_PATIENT_ID}/attachments`,
 			headers: {
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": doctorToken,
@@ -406,7 +406,7 @@ test("RED-TEAM HAMMER: WAVE 10 — Marketing Attribution, Files & Audit Immutabi
 		});
 
 		console.log(
-			"[RED-TEAM AUDIT 3.2: GET /api/files/patients/:id/attachments by Doctor]\nStatus:",
+			"[RED-TEAM AUDIT 3.2: GET /api/patients/:id/attachments by Doctor]\nStatus:",
 			doctorFilesRes.statusCode,
 		);
 
@@ -415,7 +415,18 @@ test("RED-TEAM HAMMER: WAVE 10 — Marketing Attribution, Files & Audit Immutabi
 		assert.ok(Array.isArray(doctorBody.files), "Ответ должен содержать массив файлов");
 		assert.equal(doctorBody.files[0]?.id, ATTACHMENT_ID);
 
-		console.log("✔ АТАКА 3 ОТБИТА: Эндпоинт /api/files/patients/:id/attachments поддержан и защищен 152-ФЗ.");
+		// 3. Снесённый GET alias /api/files/patients/:id/attachments должен возвращать 404
+		const removedAliasRes = await app.inject({
+			method: "GET",
+			url: `/api/files/patients/${ACTIVE_PATIENT_ID}/attachments`,
+			headers: {
+				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": doctorToken,
+			},
+		});
+		assert.equal(removedAliasRes.statusCode, 404, "Legacy GET alias must return 404");
+
+		console.log("✔ АТАКА 3 ОТБИТА: Эндпоинт /api/patients/:id/attachments поддержан и защищен 152-ФЗ, GET-алиас удалён.");
 	});
 
 	// =========================================================================

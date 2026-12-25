@@ -295,18 +295,18 @@ const PATIENT_WRITE_AUTH_OPTIONS = {
 } as const;
 
 export function registerPatientAttachmentsRoutes(app: FastifyInstance) {
+	defineTenantQuery(app, {
+		method: "GET",
+		path: "/api/patients/:patientId/attachments",
+		permission: "patients.read",
+		authOptions: PATIENT_READ_AUTH_OPTIONS,
+		paramsSchema: patientAttachmentParamsSchema,
+		handler: handleGetPatientAttachments,
+	});
 	for (const path of [
 		"/api/patients/:patientId/attachments",
 		"/api/files/patients/:patientId/attachments",
 	]) {
-		defineTenantQuery(app, {
-			method: "GET",
-			path,
-			permission: "patients.read",
-			authOptions: PATIENT_READ_AUTH_OPTIONS,
-			paramsSchema: patientAttachmentParamsSchema,
-			handler: handleGetPatientAttachments,
-		});
 		defineStreamRoute(app, {
 			method: "POST",
 			path,

@@ -125,63 +125,6 @@ export function registerBranchesRoutes(app: FastifyInstance): void {
 		},
 	});
 
-	// GET /api/branches/:id — Получение данных конкретного филиала
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/branches/:id",
-		permission: { anyOf: ["settings.read", "schedule.read", "clinical.read"] },
-		authOptions: branchAuthOptions,
-		handler: async ({ tx, organizationId: orgId, request, reply }) => {
-			const parsedParams = branchIdParamSchema.safeParse(request.params);
-			if (!parsedParams.success) {
-				reply.code(400);
-				return {
-					error: "ValidationError",
-					message: "Некорректный ID филиала.",
-				};
-			}
-
-			const [branch] = await tx
-				.select()
-				.from(schema.clinics)
-				.where(
-					and(
-						eq(schema.clinics.id, parsedParams.data.id),
-						eq(schema.clinics.organizationId, orgId),
-					),
-				)
-				.limit(1);
-
-			if (!branch) {
-				reply.code(404);
-				return {
-					error: "NotFound",
-					message: "Филиал не найден.",
-				};
-			}
-
-			const chairs = await tx
-				.select()
-				.from(schema.chairs)
-				.where(
-					and(
-						eq(schema.chairs.clinicId, branch.id),
-						eq(schema.chairs.organizationId, orgId),
-					),
-				);
-
-			reply.code(200);
-			return {
-				success: true,
-				data: {
-					...branch,
-					chairs,
-					chairCount: chairs.filter((c) => c.isActive).length,
-				},
-			};
-		},
-	});
-
 	// POST /api/branches — Создание нового филиала клиники
 	defineTenantMutation(app, {
 		method: "POST",

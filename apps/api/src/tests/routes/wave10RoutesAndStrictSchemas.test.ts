@@ -224,7 +224,6 @@ describe("Wave 10 Red Team: Remaining Routes, Multi-Tenant Isolation & Strict Sc
 			for (const url of [
 				"/api/migration/discover",
 				"/api/settings/v2/clinic-public-lookup",
-				"/api/imports/smart/clinic-public-lookup",
 			]) {
 				const res = await app.inject({
 					method: "POST",
@@ -519,13 +518,13 @@ describe("Wave 10 Red Team: Remaining Routes, Multi-Tenant Isolation & Strict Sc
 			});
 			assert.equal(badSyncGet.statusCode, 400);
 
-			const badSyncPost = await app.inject({
+			const removedSyncPost = await app.inject({
 				method: "POST",
 				url: "/api/sync/pull",
 				headers: makeHeaders(ORG_A),
 				payload: { extraParam: 1 },
 			});
-			assert.equal(badSyncPost.statusCode, 400);
+			assert.equal(removedSyncPost.statusCode, 404);
 
 			// R10: Strict diagnocat analytics query
 			const badAiStats = await app.inject({

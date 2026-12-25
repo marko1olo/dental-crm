@@ -93,12 +93,6 @@ const HARDENED_PROBES: readonly RouteProbe[] = [
 		url: "/api/telephony/calls/end",
 		payload: { callId: "h215-end-probe", phone: "+79991234567", durationSeconds: 0 },
 	},
-	{
-		label: "telephony calls cleanup-stale",
-		method: "POST",
-		url: "/api/telephony/calls/cleanup-stale",
-		payload: {},
-	},
 	{ label: "telephony lookup", method: "GET", url: "/api/telephony/lookup?phone=+79991234567" },
 	{ label: "telephony recording stream", method: "GET", url: `/api/telephony/recordings/${DUMMY_UUID}/stream` },
 	{ label: "telephony recording direct", method: "GET", url: `/api/telephony/recordings/${DUMMY_UUID}` },
@@ -718,5 +712,22 @@ describe("Helium-215 allowAdminSecretBypass Batch 7 regression (PG18)", () => {
 				`${probe.label}: valid active staffToken hit AuthRequired`,
 			);
 		}
+
+		// Removed 2FP HTTP route POST /api/telephony/calls/cleanup-stale must return 404
+		const removedCleanupRes = await app.inject({
+			method: "POST",
+			url: "/api/telephony/calls/cleanup-stale",
+			headers: {
+				"content-type": "application/json",
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: staffToken,
+			},
+			payload: {},
+		});
+		assert.equal(
+			removedCleanupRes.statusCode,
+			404,
+			`Removed POST /api/telephony/calls/cleanup-stale must return 404, got ${removedCleanupRes.statusCode}`,
+		);
 	});
 });

@@ -53,6 +53,7 @@ const FOREIGN_DOC_ID = fixtureUuid(FIXTURE_NS, 7);
 const DUMMY_UUID = "00000000-0000-4000-8000-000000000210";
 const ADMIN_SECRET = "h210-production-admin-secret-regression-0123456789";
 const TEST_AUTH_TOKEN_SECRET = "h210-prod-auth-token-secret-synthetic-fixture-0123456789";
+const TEST_CLINIC_ENCRYPTION_KEY = "h210-prod-encryption-key-synthetic-fixture-0123456789";
 
 interface RouteProbe {
 	readonly label: string;
@@ -79,7 +80,6 @@ const HARDENED_PROBES: readonly RouteProbe[] = [
 	{ label: "documents tax-xml", method: "GET", url: `/api/documents/${DUMMY_UUID}/tax-xml` },
 	// settings/ (7 files / 10 flags)
 	{ label: "branches list", method: "GET", url: "/api/branches" },
-	{ label: "branches get", method: "GET", url: `/api/branches/${DUMMY_UUID}` },
 	{ label: "branches create", method: "POST", url: "/api/branches", payload: {} },
 	{ label: "branches patch", method: "PATCH", url: `/api/branches/${DUMMY_UUID}`, payload: {} },
 	{ label: "branding get", method: "GET", url: "/api/settings/branding" },
@@ -93,16 +93,11 @@ const HARDENED_PROBES: readonly RouteProbe[] = [
 	{ label: "clinic profile get", method: "GET", url: "/api/settings/clinic/profile" },
 	{ label: "clinic fiscal get", method: "GET", url: "/api/settings/clinic/fiscal" },
 	{ label: "clinic fiscal put", method: "PUT", url: "/api/settings/clinic/fiscal", payload: {} },
-	{ label: "clinic fiscal patch", method: "PATCH", url: "/api/settings/clinic/fiscal", payload: {} },
 	{ label: "clinic mode post", method: "POST", url: "/api/settings/clinic/mode", payload: {} },
 	{ label: "clinic scale-preset patch", method: "PATCH", url: "/api/settings/clinic/scale-preset", payload: {} },
-	{ label: "clinic scale-preset post", method: "POST", url: "/api/settings/clinic/scale-preset", payload: {} },
 	{ label: "clinic profile put", method: "PUT", url: "/api/settings/clinic/profile", payload: {} },
 	{ label: "clinic profile patch", method: "PATCH", url: "/api/settings/clinic/profile", payload: {} },
 	{ label: "clinic profile post", method: "POST", url: "/api/settings/clinic/profile", payload: {} },
-	{ label: "clinic put", method: "PUT", url: "/api/settings/clinic", payload: {} },
-	{ label: "clinic patch", method: "PATCH", url: "/api/settings/clinic", payload: {} },
-	{ label: "clinic post", method: "POST", url: "/api/settings/clinic", payload: {} },
 	{ label: "protocols create", method: "POST", url: "/api/settings/protocols", payload: {} },
 	{ label: "protocols put", method: "PUT", url: `/api/settings/protocols/${DUMMY_UUID}`, payload: {} },
 	{ label: "protocols delete", method: "DELETE", url: `/api/settings/protocols/${DUMMY_UUID}` },
@@ -163,11 +158,10 @@ const STAFF_REQUIRED_PROBES: readonly RouteProbe[] = [
 	{ label: "chairs put", method: "PUT", url: `/api/settings/chairs/${DUMMY_UUID}`, payload: {} },
 	{ label: "chairs delete", method: "DELETE", url: `/api/settings/chairs/${DUMMY_UUID}` },
 	{ label: "clinic fiscal put", method: "PUT", url: "/api/settings/clinic/fiscal", payload: {} },
-	{ label: "clinic fiscal patch", method: "PATCH", url: "/api/settings/clinic/fiscal", payload: {} },
 	{ label: "clinic mode post", method: "POST", url: "/api/settings/clinic/mode", payload: {} },
 	{ label: "clinic scale-preset patch", method: "PATCH", url: "/api/settings/clinic/scale-preset", payload: {} },
 	{ label: "clinic profile put", method: "PUT", url: "/api/settings/clinic/profile", payload: {} },
-	{ label: "clinic patch", method: "PATCH", url: "/api/settings/clinic", payload: {} },
+	{ label: "clinic profile patch", method: "PATCH", url: "/api/settings/clinic/profile", payload: {} },
 	{ label: "protocols create", method: "POST", url: "/api/settings/protocols", payload: {} },
 	{ label: "protocols put", method: "PUT", url: `/api/settings/protocols/${DUMMY_UUID}`, payload: {} },
 	{ label: "protocols delete", method: "DELETE", url: `/api/settings/protocols/${DUMMY_UUID}` },
@@ -180,7 +174,6 @@ const FOREIGN_TENANT_RESOURCE_PROBES: readonly RouteProbe[] = [
 	{ label: "foreign document html", method: "GET", url: `/api/documents/${FOREIGN_DOC_ID}/html` },
 	{ label: "foreign document pdf", method: "GET", url: `/api/documents/${FOREIGN_DOC_ID}/pdf` },
 	{ label: "foreign document tax-xml", method: "GET", url: `/api/documents/${FOREIGN_DOC_ID}/tax-xml` },
-	{ label: "foreign branch get", method: "GET", url: `/api/branches/${FOREIGN_CLINIC_ID}` },
 	{ label: "foreign branch patch", method: "PATCH", url: `/api/branches/${FOREIGN_CLINIC_ID}`, payload: { name: "Attempted" } },
 	{ label: "foreign patient recent visits", method: "GET", url: `/api/patients/${FOREIGN_PATIENT_ID}/visits/recent-summary` },
 	{ label: "foreign patient ndfl preview", method: "GET", url: `/api/documents/tax-deduction/preview/${FOREIGN_PATIENT_ID}` },
@@ -196,12 +189,18 @@ describe("Helium-210 allowAdminSecretBypass Batch 3 regression (PG18)", () => {
 	let revokedStaffToken = "";
 	const prevNodeEnv = process.env.NODE_ENV;
 	const prevAuthSecret = process.env.AUTH_TOKEN_SECRET;
+	const prevClinicEncKey = process.env.CLINIC_ENCRYPTION_KEY;
+	const prevClinicEncKeys = process.env.CLINIC_ENCRYPTION_KEYS;
+	const prevEncKeysJson = process.env.DENTE_ENCRYPTION_KEYS_JSON;
 	const prevSecret = process.env.DENTE_CLINICAL_ADMIN_SECRET;
 	const prevSettingsSecret = process.env.DENTE_SETTINGS_ADMIN_SECRET;
 
 	before(async () => {
 		process.env.NODE_ENV = "production";
 		process.env.AUTH_TOKEN_SECRET = TEST_AUTH_TOKEN_SECRET;
+		process.env.CLINIC_ENCRYPTION_KEY = TEST_CLINIC_ENCRYPTION_KEY;
+		delete process.env.CLINIC_ENCRYPTION_KEYS;
+		delete process.env.DENTE_ENCRYPTION_KEYS_JSON;
 		process.env.DENTE_CLINICAL_ADMIN_SECRET = ADMIN_SECRET;
 		process.env.DENTE_SETTINGS_ADMIN_SECRET = ADMIN_SECRET;
 		resetAuthSecretCacheForTests();
@@ -325,6 +324,12 @@ describe("Helium-210 allowAdminSecretBypass Batch 3 regression (PG18)", () => {
 		else process.env.NODE_ENV = prevNodeEnv;
 		if (prevAuthSecret === undefined) delete process.env.AUTH_TOKEN_SECRET;
 		else process.env.AUTH_TOKEN_SECRET = prevAuthSecret;
+		if (prevClinicEncKey === undefined) delete process.env.CLINIC_ENCRYPTION_KEY;
+		else process.env.CLINIC_ENCRYPTION_KEY = prevClinicEncKey;
+		if (prevClinicEncKeys === undefined) delete process.env.CLINIC_ENCRYPTION_KEYS;
+		else process.env.CLINIC_ENCRYPTION_KEYS = prevClinicEncKeys;
+		if (prevEncKeysJson === undefined) delete process.env.DENTE_ENCRYPTION_KEYS_JSON;
+		else process.env.DENTE_ENCRYPTION_KEYS_JSON = prevEncKeysJson;
 		if (prevSecret === undefined) delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
 		else process.env.DENTE_CLINICAL_ADMIN_SECRET = prevSecret;
 		if (prevSettingsSecret === undefined) delete process.env.DENTE_SETTINGS_ADMIN_SECRET;
@@ -472,6 +477,29 @@ describe("Helium-210 allowAdminSecretBypass Batch 3 regression (PG18)", () => {
 				res.body.includes("AuthRequired"),
 				false,
 				`${probe.label}: valid active staffToken hit AuthRequired`,
+			);
+		}
+	});
+
+	test("Removed 2FP aliases POST /api/settings/clinic and GET /api/branches/:id return 404", async () => {
+		for (const removed of [
+			{ method: "POST" as const, url: "/api/settings/clinic", payload: {} },
+			{ method: "GET" as const, url: `/api/branches/${DUMMY_UUID}` },
+		]) {
+			const res = await app.inject({
+				method: removed.method,
+				url: removed.url,
+				headers: {
+					...(removed.payload ? { "content-type": "application/json" } : {}),
+					[CLINIC_TOKEN_HEADER]: clinicToken,
+					[STAFF_TOKEN_HEADER]: staffToken,
+				},
+				...(removed.payload ? { payload: removed.payload } : {}),
+			});
+			assert.equal(
+				res.statusCode,
+				404,
+				`${removed.method} ${removed.url} must not be registered, got ${res.statusCode}`,
 			);
 		}
 	});

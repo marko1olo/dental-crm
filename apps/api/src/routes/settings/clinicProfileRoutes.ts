@@ -114,16 +114,14 @@ export function registerClinicProfileRoutes(app: FastifyInstance): void {
 		return updateClinicFiscalSettingsInDb(orgId, input, tx);
 	};
 
-	for (const method of ["PUT", "PATCH"] as const) {
-		defineTenantMutation(app, {
-			method,
-			path: "/api/settings/clinic/fiscal",
-			permission: "settings.write",
-			authOptions: settingsMutationAuthOptions,
-			idempotency: method === "PUT" ? "exempt_idempotent_put_or_delete" : "optional_header",
-			handler: handleUpdateFiscalSettings,
-		});
-	}
+	defineTenantMutation(app, {
+		method: "PUT",
+		path: "/api/settings/clinic/fiscal",
+		permission: "settings.write",
+		authOptions: settingsMutationAuthOptions,
+		idempotency: "exempt_idempotent_put_or_delete",
+		handler: handleUpdateFiscalSettings,
+	});
 
 	defineTenantMutation(app, {
 		method: "POST",
@@ -172,16 +170,14 @@ export function registerClinicProfileRoutes(app: FastifyInstance): void {
 		return clinicSettingsSchema.parse(settings);
 	};
 
-	for (const method of ["PATCH", "POST"] as const) {
-		defineTenantMutation(app, {
-			method,
-			path: "/api/settings/clinic/scale-preset",
-			permission: "settings.write",
-			authOptions: settingsMutationAuthOptions,
-			idempotency: "optional_header",
-			handler: handleApplyScalePreset,
-		});
-	}
+	defineTenantMutation(app, {
+		method: "PATCH",
+		path: "/api/settings/clinic/scale-preset",
+		permission: "settings.write",
+		authOptions: settingsMutationAuthOptions,
+		idempotency: "optional_header",
+		handler: handleApplyScalePreset,
+	});
 
 	const handleUpdateClinicProfile = async ({
 		tx,
@@ -223,9 +219,6 @@ export function registerClinicProfileRoutes(app: FastifyInstance): void {
 		["PUT", "/api/settings/clinic/profile"],
 		["PATCH", "/api/settings/clinic/profile"],
 		["POST", "/api/settings/clinic/profile"],
-		["PUT", "/api/settings/clinic"],
-		["PATCH", "/api/settings/clinic"],
-		["POST", "/api/settings/clinic"],
 	] as const) {
 		defineTenantMutation(app, {
 			method,

@@ -4,8 +4,8 @@
  * Verification of Invoice Line Items Restoration & Persistence in PostgreSQL 18.
  * Proves:
  * 1. POST /api/invoices stores line items in treatment_items and returns them in invoice.items.
- * 2. GET /api/invoices/:id returns all line items attached to the invoice.
- * 3. GET /api/invoices includes line items on each invoice in the list.
+ * 2. Removed 2FP alias GET /api/invoices/:id returns 404.
+ * 3. GET /api/invoices includes all persisted line items on each invoice in the list.
  */
 
 import { strict as assert } from "node:assert";
@@ -30,7 +30,7 @@ function parseJsonRecord(rawBody: string): Record<string, unknown> {
 }
 
 describe("Invoice Line Items Restoration & Persistence SSOT", () => {
-	it("creates invoice with line items, restores them on GET by ID, and lists them in invoices list", async () => {
+	it("creates invoice with line items, returns 404 on removed GET /api/invoices/:id, and lists full items in GET /api/invoices", async () => {
 		const orgId = fixtureUuid("invRestore", 1);
 		const patientId = fixtureUuid("invRestore", 2);
 		const staffUserId = fixtureUuid("invRestore", 3);
@@ -119,22 +119,19 @@ describe("Invoice Line Items Restoration & Persistence SSOT", () => {
 			const invoiceId = String(createdInvoice.id ?? "");
 			assert.ok(invoiceId);
 
-			// GET /api/invoices/:id
-			const getRes = await app.inject({
+			// Removed 2FP alias GET /api/invoices/:id must return 404
+			const removedGetRes = await app.inject({
 				method: "GET",
 				url: `/api/invoices/${invoiceId}`,
 				headers,
 			});
-			const getBody = parseJsonRecord(getRes.body);
+			assert.equal(
+				removedGetRes.statusCode,
+				404,
+				"Removed 2FP alias GET /api/invoices/:id must return 404",
+			);
 
-			assert.equal(getRes.statusCode, 200, "Must retrieve invoice with 200 OK");
-			assert.ok(Array.isArray(getBody.items), "GET invoice must include items array");
-			assert.equal(getBody.items.length, 2, "Must retrieve all 2 line items from treatment_items");
-			const firstGotItem = getBody.items[0];
-			assert.ok(isPlainRecord(firstGotItem));
-			assert.equal(firstGotItem.title, "Лечение кариеса эмали 1.6");
-
-			// GET /api/invoices (list)
+			// GET /api/invoices (canonical list with full items[])
 			const listRes = await app.inject({
 				method: "GET",
 				url: "/api/invoices",
@@ -151,6 +148,25 @@ describe("Invoice Line Items Restoration & Persistence SSOT", () => {
 			assert.ok(foundInvoice, "Must find invoice in list");
 			assert.ok(Array.isArray(foundInvoice.items), "Invoice in list must have items array");
 			assert.equal(foundInvoice.items.length, 2, "Invoice in list must have 2 items attached");
+			const restoredTitles = foundInvoice.items.map((item) =>
+				isPlainRecord(item) ? String(item.title ?? "") : "",
+			);
+			assert.ok(
+				restoredTitles.includes("Лечение кариеса эмали 1.6"),
+				"Must restore caries treatment line item from invoice_items",
+			);
+			assert.ok(
+				restoredTitles.includes("Анестезия инфильтрационная Артикаин"),
+				"Must restore anesthesia line item from invoice_items",
+			);
+			for (const item of foundInvoice.items) {
+				assert.ok(isPlainRecord(item));
+				assert.match(
+					String(item.id ?? ""),
+					/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+					"Listed invoice item ID must be a real database UUID",
+				);
+			}
 		} finally {
 			await app.close();
 			await purgeFixtureOrganizations([orgId]);

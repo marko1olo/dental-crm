@@ -350,14 +350,6 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
 		handler: handleArchiveStatus,
 	});
-	defineTenantMutation(app, {
-		method: "PUT",
-		path: "/api/patients/:patientId/archive-status",
-		permission: "patients.write",
-		idempotency: "optional_header",
-		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
-		handler: handleArchiveStatus,
-	});
 
 	defineTenantMutation(app, {
 		method: "POST",

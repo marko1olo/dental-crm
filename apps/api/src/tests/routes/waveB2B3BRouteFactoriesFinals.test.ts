@@ -250,7 +250,6 @@ describe("Wave B2 Phase 2 / B3-B Finals — Route Factories & RBAC Security Peri
 			{ method: "GET", url: "/api/v1/integrations/1c/commerceml/export" },
 			{ method: "POST", url: "/api/imports/patients/intake", payload: {} },
 			{ method: "POST", url: "/api/settings/v2/clinic-public-lookup", payload: {} },
-			{ method: "POST", url: "/api/imports/smart/clinic-public-lookup", payload: {} },
 		];
 
 		for (const item of routes) {
@@ -507,19 +506,14 @@ describe("Wave B2 Phase 2 / B3-B Finals — Route Factories & RBAC Security Peri
 		assert.equal(docsRes.statusCode, 200);
 		assert.ok(doctorsListSchema.parse(docsRes.json()).doctors.length >= 1);
 
-		// Strict schema on clinicPublicLookupRoutes (canonical & alias) rejects unknown field with 400
-		for (const lookupUrl of [
-			"/api/settings/v2/clinic-public-lookup",
-			"/api/imports/smart/clinic-public-lookup",
-		]) {
-			const badSmartLookup = await app.inject({
-				method: "POST",
-				url: lookupUrl,
-				headers: ownerAHeaders,
-				payload: { inn: "7700000000", unexpectedField: 123 },
-			});
-			assert.equal(badSmartLookup.statusCode, 400);
-		}
+		// Strict schema on clinicPublicLookupRoutes (canonical) rejects unknown field with 400
+		const badSmartLookup = await app.inject({
+			method: "POST",
+			url: "/api/settings/v2/clinic-public-lookup",
+			headers: ownerAHeaders,
+			payload: { inn: "7700000000", unexpectedField: 123 },
+		});
+		assert.equal(badSmartLookup.statusCode, 400);
 
 		// AST inspector confirms zero public-permission / legacy tenant ctx / accessGuard regressions
 		const astResult = inspectRouteFactorySource(

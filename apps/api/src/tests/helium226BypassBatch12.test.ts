@@ -89,7 +89,6 @@ const HARDENED_PROBES: readonly RouteProbe[] = [
 	// periodontogram (5 files)
 	{ label: "perio patient get", method: "GET", url: `/api/periodontogram/${OWN_PATIENT_ID}` },
 	{ label: "perio patient post", method: "POST", url: `/api/periodontogram/${OWN_PATIENT_ID}`, payload: {} },
-	{ label: "perio patient put", method: "PUT", url: `/api/periodontogram/${OWN_PATIENT_ID}`, payload: {} },
 	{ label: "perio schedule spt recall", method: "POST", url: `/api/periodontogram/${OWN_PATIENT_ID}/schedule-spt-recall`, payload: {} },
 	{ label: "perio patient snapshots get", method: "GET", url: `/api/periodontogram/patients/${OWN_PATIENT_ID}/snapshots` },
 	{ label: "perio healing timeline get", method: "GET", url: `/api/periodontogram/patients/${OWN_PATIENT_ID}/healing-timeline` },
@@ -119,7 +118,6 @@ const HARDENED_PROBES: readonly RouteProbe[] = [
 	// radiology3dRoutes (1)
 	{ label: "cbct digital-plan get", method: "GET", url: `/api/imaging/cbct/${DUMMY_UUID}/digital-plan` },
 	{ label: "cbct stl-registration put", method: "PUT", url: "/api/imaging/cbct/stl-registration", payload: {} },
-	{ label: "cbct stl-registration post", method: "POST", url: "/api/imaging/cbct/stl-registration", payload: {} },
 	{ label: "cbct multi-implant-plan put", method: "PUT", url: `/api/imaging/cbct/${DUMMY_UUID}/multi-implant-plan`, payload: {} },
 	{ label: "cbct sinus-gbr-assess post", method: "POST", url: "/api/imaging/cbct/sinus-gbr-assess", payload: {} },
 	{ label: "cbct endo-critic post", method: "POST", url: "/api/imaging/cbct/endo-critic", payload: {} },

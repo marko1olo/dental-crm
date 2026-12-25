@@ -173,17 +173,11 @@ const CLINIC_OR_STAFF_PROBES: readonly RouteProbe[] = [
 	// scheduleModules/scheduleWorkplacesRoutes.ts (2)
 	{ label: "schedule workplaces", method: "GET", url: "/api/schedule/workplaces" },
 	{ label: "schedule slots", method: "GET", url: "/api/schedule/slots?date=2027-06-01" },
-	// settingsV2/clinicPublicLookupRoutes.ts (canonical + legacy alias)
+	// settingsV2/clinicPublicLookupRoutes.ts (canonical)
 	{
 		label: "settingsV2 clinic-public-lookup",
 		method: "POST",
 		url: "/api/settings/v2/clinic-public-lookup",
-		payload: {},
-	},
-	{
-		label: "imports smart clinic-public-lookup alias",
-		method: "POST",
-		url: "/api/imports/smart/clinic-public-lookup",
 		payload: {},
 	},
 	// settingsV2/connectionTestersRoutes.ts (2)
@@ -225,11 +219,10 @@ const CLINIC_OR_STAFF_PROBES: readonly RouteProbe[] = [
 	{ label: "staff-chat messages get", method: "GET", url: `/api/staff-chat/messages?channelId=${DUMMY_UUID}` },
 	{ label: "staff-chat messages post", method: "POST", url: "/api/staff-chat/messages", payload: {} },
 	{ label: "staff-chat read post", method: "POST", url: "/api/staff-chat/read", payload: {} },
-	// sync/index.ts (9)
+	// sync/index.ts (8)
 	{ label: "sync gateway", method: "POST", url: "/api/sync/gateway", payload: {} },
 	{ label: "sync reconcile", method: "POST", url: "/api/sync/reconcile", payload: {} },
 	{ label: "sync pull get", method: "GET", url: "/api/sync/pull" },
-	{ label: "sync pull post", method: "POST", url: "/api/sync/pull", payload: {} },
 	{ label: "sync admin queue stats", method: "GET", url: "/api/sync/admin/queue/stats" },
 	{ label: "sync admin dlq", method: "GET", url: "/api/sync/admin/dlq" },
 	{ label: "sync admin replay", method: "POST", url: "/api/sync/admin/replay", payload: {} },

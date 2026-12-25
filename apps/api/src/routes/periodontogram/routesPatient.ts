@@ -260,17 +260,6 @@ export async function registerPatientPeriodontogramRoutes(
 				return handlePost(organizationId, principal.userId ?? null, tx, request, reply);
 			},
 		});
-		defineTenantMutation(app, {
-			method: "PUT",
-			path,
-			permission: PERIO_WRITE_PERMISSION,
-			authOptions: PERIO_WRITE_AUTH,
-			idempotency: "optional_header",
-			execute: async ({ principal, organizationId, tx, request, reply }) => {
-				if (!ensurePeriodontogramClinicalAccess(principal, reply, "clinical.write")) return undefined;
-				return handlePost(organizationId, principal.userId ?? null, tx, request, reply);
-			},
-		});
 	}
 
 	defineTenantMutation(app, {

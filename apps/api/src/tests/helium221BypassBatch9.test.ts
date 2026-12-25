@@ -140,7 +140,6 @@ const FILE_PROBES: readonly RouteProbe[] = [
 	{ label: "attachment download", method: "GET", url: `/api/attachments/${DUMMY_UUID}/download` },
 	{ label: "patients attachments get", method: "GET", url: `/api/patients/${DUMMY_UUID}/attachments` },
 	{ label: "patients attachments post", method: "POST", url: `/api/patients/${DUMMY_UUID}/attachments`, payload: {} },
-	{ label: "files patients attachments get", method: "GET", url: `/api/files/patients/${DUMMY_UUID}/attachments` },
 	{ label: "files patients attachments post", method: "POST", url: `/api/files/patients/${DUMMY_UUID}/attachments`, payload: {} },
 	{ label: "files visits attachments get", method: "GET", url: `/api/files/visits/${DUMMY_UUID}/attachments` },
 	{ label: "files visits attachments post", method: "POST", url: `/api/files/visits/${DUMMY_UUID}/attachments`, payload: {} },

@@ -638,25 +638,4 @@ export const telephonyCallLifecycleRoutes: FastifyPluginAsync = async (server) =
 			});
 		},
 	});
-
-	defineTenantMutation(server, {
-		method: "POST",
-		path: "/calls/cleanup-stale",
-		permission: TELEPHONY_LIFECYCLE_PERMISSION,
-		authOptions: TELEPHONY_LIFECYCLE_AUTH_OPTIONS,
-		idempotency: "optional_header",
-		handler: async ({ tx, organizationId, request, reply }) => {
-			const rawOrgId = readRawOrgIdParam(request.params);
-			if (rawOrgId && rawOrgId !== organizationId) {
-				reply.status(403);
-				return {
-					error: "OrganizationMismatch",
-					message: "Несовпадение идентификатора организации",
-				};
-			}
-			const result = await cleanupStaleRingingCalls(organizationId, 300, tx);
-			reply.status(200);
-			return { success: true, ...result };
-		},
-	});
 };

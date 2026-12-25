@@ -482,8 +482,8 @@ describe("Red Team Fixer 3 Integration Suite: Idempotency, Gateways, Pricelist, 
 		assert.equal(secondSeed.createdCount, 0);
 	});
 
-	test("Block C2: partial & remaining invoice pay via amountKopecks + preflight walk-in visit mismatch check", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("Block C2: partial & remaining invoice pay via amountKopecks + preflight walk-in visit mismatch check", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
 		const createInvRes = await app.inject({
 			method: "POST",
@@ -514,11 +514,18 @@ describe("Red Team Fixer 3 Integration Suite: Idempotency, Gateways, Pricelist, 
 
 		const getPartialRes = await app.inject({
 			method: "GET",
-			url: `/api/invoices/${invoiceId}`,
+			url: `/api/invoices?patientId=${PATIENT_A_ID}`,
 			headers: authHeaders(),
 		});
 		assert.equal(getPartialRes.statusCode, 200, getPartialRes.body);
-		const partialInv = getPartialRes.json();
+		const partialInvoices = getPartialRes.json().invoices as Array<{
+			id: string;
+			status: string;
+			paidAmountKopecks: number;
+			remainingAmountKopecks: number;
+		}>;
+		const partialInv = partialInvoices.find((inv) => inv.id === invoiceId);
+		assert.ok(partialInv, "Partially paid invoice must be present in GET /api/invoices");
 		assert.equal(partialInv.status, "partially_paid");
 		assert.equal(partialInv.paidAmountKopecks, 100000);
 		assert.equal(partialInv.remainingAmountKopecks, 200000);
@@ -538,12 +545,19 @@ describe("Red Team Fixer 3 Integration Suite: Idempotency, Gateways, Pricelist, 
 
 		const getPaidRes = await app.inject({
 			method: "GET",
-			url: `/api/invoices/${invoiceId}`,
+			url: `/api/invoices?patientId=${PATIENT_A_ID}`,
 			headers: authHeaders(),
 		});
 		assert.equal(getPaidRes.statusCode, 200, getPaidRes.body);
-		assert.equal(getPaidRes.json().status, "paid");
-		assert.equal(getPaidRes.json().remainingAmountKopecks, 0);
+		const paidInvoices = getPaidRes.json().invoices as Array<{
+			id: string;
+			status: string;
+			remainingAmountKopecks: number;
+		}>;
+		const paidInv = paidInvoices.find((inv) => inv.id === invoiceId);
+		assert.ok(paidInv, "Paid invoice must be present in GET /api/invoices");
+		assert.equal(paidInv.status, "paid");
+		assert.equal(paidInv.remainingAmountKopecks, 0);
 
 		// Walk-in fallback against another patient's visit must fail preflight with 409
 		const mismatchRes = await app.inject({

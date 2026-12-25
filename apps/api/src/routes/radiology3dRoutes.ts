@@ -88,25 +88,23 @@ export async function registerRadiology3dRoutes(
 		},
 	});
 
-	for (const method of ["PUT", "POST"] as const) {
-		defineTenantMutation(app, {
-			method,
-			path: "/api/imaging/cbct/stl-registration",
-			permission: RADIOLOGY_3D_WRITE_PERMISSION,
-			authOptions: RADIOLOGY_3D_AUTH_OPTIONS,
-			idempotency: "optional_header",
-			bodySchema: cbctStlRegistrationUpsertSchema,
-			onHandlerError: handleDomainError,
-			execute: async ({ tx, principal, organizationId, body }) => {
-				return upsertStlRegistration(
-					tx,
-					organizationId,
-					principal.userId || null,
-					body,
-				);
-			},
-		});
-	}
+	defineTenantMutation(app, {
+		method: "PUT",
+		path: "/api/imaging/cbct/stl-registration",
+		permission: RADIOLOGY_3D_WRITE_PERMISSION,
+		authOptions: RADIOLOGY_3D_AUTH_OPTIONS,
+		idempotency: "optional_header",
+		bodySchema: cbctStlRegistrationUpsertSchema,
+		onHandlerError: handleDomainError,
+		execute: async ({ tx, principal, organizationId, body }) => {
+			return upsertStlRegistration(
+				tx,
+				organizationId,
+				principal.userId || null,
+				body,
+			);
+		},
+	});
 
 	defineTenantMutation(app, {
 		method: "PUT",
