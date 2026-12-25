@@ -8,7 +8,10 @@ export function getStratificationPreset(
 	primaryShade: string,
 	mode: "natural" | "monochrome" | "youth_translucent" = "natural",
 ): StratificationZones {
-	const shade = (primaryShade || "A2").trim();
+	const shade = (primaryShade ?? "").trim();
+	if (!shade) {
+		return { cervical: "", body: "", incisal: "" };
+	}
 	if (mode === "monochrome") {
 		return { cervical: shade, body: shade, incisal: shade };
 	}

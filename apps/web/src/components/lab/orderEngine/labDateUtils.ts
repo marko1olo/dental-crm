@@ -1,4 +1,4 @@
-import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 
 export function parseDateOnly(
 	val?: string | Date | null,
@@ -44,4 +44,26 @@ export function calculateLabReadinessDate(
 ): string {
 	const d = addWorkingDaysRu(startDate, Math.max(1, turnaroundWorkingDays));
 	return toIsoDate(d);
+}
+
+export function isLabOrderOverdueByClinicDate(
+	order: { readonly dueDate?: string | null | undefined; readonly status?: string | null | undefined },
+	clinicTimezone?: string | null,
+	referenceDate: Date | string | number = new Date(),
+): boolean {
+	if (!order.dueDate || order.status === "completed" || order.status === "cancelled") {
+		return false;
+	}
+	const candidate = clinicTimezone?.trim();
+	const tz = candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+	const trimmed = order.dueDate.trim();
+	let dueYmd: string;
+	if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+		dueYmd = trimmed;
+	} else {
+		const parsed = new Date(trimmed);
+		if (Number.isNaN(parsed.getTime())) return false;
+		dueYmd = formatDateIsoInTimeZone(parsed, tz);
+	}
+	return dueYmd < getClinicTodayYmd(tz, referenceDate);
 }

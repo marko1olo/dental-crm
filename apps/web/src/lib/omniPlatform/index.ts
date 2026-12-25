@@ -86,4 +86,4 @@ export {
 	type RuntimeDatabaseRouting,
 	type RuntimeCacheRouting,
 	type RuntimeHardwareRouting,
-} from "../../native/runtimeRouter.js";
+} from "../../utils/runtimeRouter.js";

@@ -1,6 +1,6 @@
 import React from "react";
 import { lazyWithRetry } from "../../lib/lazyWithRetry.js";
-import { createOfflineFallbackDashboard, getCachedClinicDashboard } from "../../lib/offlineStorage.js";
+import { createOfflineFallbackDashboard, getCachedClinicDashboard } from "../../services/offline/offlineStorage.js";
 import { ResponsiveModalSurface } from "../../components/ui/ResponsiveModalSurface";
 import { buildDoctorPayrollDetailProps } from "../modalOrchestratorHelpers.js";
 import { specialtyLabels } from "../../workspaceUiLabels.js";

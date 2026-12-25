@@ -19,7 +19,7 @@ import { buildLabOrderLookupMaps } from "../components/schedule/appointmentCardH
 import { MobileShiftCockpit } from "../components/shift";
 import { ShiftDesktopViewWrap } from "../shiftViewModules/ShiftDesktopViewWrap";
 import { canRoleSyncShiftCashbox } from "../shiftViewModules/useShiftViewController";
-import { createOfflineFallbackDashboard } from "../lib/offlineStorage";
+import { createOfflineFallbackDashboard } from "../services/offline/offlineStorage";
 import { useAppStore } from "../store/appStore";
 import { useSettingsStore } from "../store/settingsStore";
 import { getFallbackAppView, getFilteredAppViews } from "../utils/routeUtils";

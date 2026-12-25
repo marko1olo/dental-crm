@@ -4,6 +4,7 @@
  * DENTE Dental CRM — Хелперы маппинга и нормализации параметров наряда ЗТЛ (Мандаты 8b, 8e, 8bf).
  */
 
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { CANONICAL_LAB_MATERIALS, type DentalLabOrderEntry } from "../dentalLabCatalogData.js";
 import type { DentalLabOrderData } from "../labMath.js";
 import { isPlainRecord } from "../../../utils/typeGuards.js";
@@ -74,13 +75,21 @@ export function resolveOrderLab(order: DentalLabOrderData | DentalLabOrderEntry 
 	return readFirstNonEmptyOrderString(order, ["laboratoryName", "labName", "technicianName", "lab_name"]);
 }
 
-export function resolveOrderDueDate(order: DentalLabOrderData | DentalLabOrderEntry | null | undefined): string | null {
+export function resolveOrderDueDate(
+	order: DentalLabOrderData | DentalLabOrderEntry | null | undefined,
+	clinicTimezone?: string | null,
+): string | null {
 	if (!order) return null;
 	const d = readFirstNonEmptyOrderString(order, ["dueDate", "expectedLabDateIso", "fittingDate", "deliveryDate"]);
-	if (d) {
-		return d.includes("T") ? (d.split("T")[0] ?? d.slice(0, 10)) : d.slice(0, 10);
+	if (!d) return null;
+	if (/^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
+	const parsed = new Date(d);
+	if (!Number.isNaN(parsed.getTime())) {
+		const candidate = clinicTimezone?.trim();
+		const tz = candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+		return formatDateIsoInTimeZone(parsed, tz);
 	}
-	return null;
+	return d.includes("T") ? (d.split("T")[0] ?? d.slice(0, 10)) : d.slice(0, 10);
 }
 
 export function resolveOrderNotes(order: DentalLabOrderData | DentalLabOrderEntry | null | undefined): string | null {

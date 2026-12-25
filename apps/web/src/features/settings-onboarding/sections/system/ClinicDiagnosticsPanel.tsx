@@ -44,7 +44,7 @@ import {
 	extractCachedStaffRole,
 	type WorkstationInfraVisibilityInput,
 } from "../../../../native/workstation/workstationStandbyAndLeaseClient";
-import { getCachedActiveStaffUser } from "../../../../lib/offlineStorage";
+import { getCachedActiveStaffUser } from "../../../../services/offline/offlineStorage";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { triggerBrowserBlobDownload } from "../../../../services/settingsApi";
 import {

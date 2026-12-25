@@ -19,7 +19,7 @@ import React, { Suspense } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Dashboard } from "@dental/shared";
-import { createOfflineFallbackDashboard } from "../../lib/offlineStorage.js";
+import { createOfflineFallbackDashboard } from "../../services/offline/offlineStorage.js";
 import {
 	InlinePanelLoadingFallback,
 	OverlayLoadingFallback,

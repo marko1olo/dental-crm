@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { isOfflineAutonomyMode } from "../../../lib/offlineStorage";
+import { isOfflineAutonomyMode } from "../../../services/offline/offlineStorage";
 
 export function useKickoffNetworkState(isOffline?: boolean | undefined) {
 	const [offlineMode, setOfflineMode] = useState<boolean>(() => {

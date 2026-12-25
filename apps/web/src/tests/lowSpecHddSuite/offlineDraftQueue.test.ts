@@ -14,6 +14,7 @@ import {
 	getPendingOfflineMutations,
 	loadOfflineDraft,
 	loadVisitDraftSync,
+	measureIndexedDbDiskSpeed as measureOfflineDiskSpeed,
 	queueBatchedStorePut,
 	saveForm043DraftDebounced,
 	saveOfflineDraftDebounced,
@@ -31,7 +32,6 @@ import {
 	setCachedDiskBenchmark,
 	setForcedLowSpecMode,
 } from "../../utils/lowSpecHddOptimizer";
-import { measureIndexedDbDiskSpeed as measureOfflineDiskSpeed } from "../../services/offline/lowSpecHddOptimizer";
 
 describe("lowSpecHddOptimizer — DebouncedBatchFlusher (пакетная отложенная запись)", () => {
 	it("группирует элементы и вызывает сброс единой пачкой", async () => {
@@ -328,7 +328,7 @@ describe("lowSpecHddOptimizer — Автоматическое определе�
 		assert.strictEqual(res.chunkBytes, 100 * 1024);
 	});
 
-	it("фасад services/offline/lowSpecHddOptimizer идентичен utils/lowSpecHddOptimizer", () => {
+	it("barrel services/offline реэкспортирует канонический utils/lowSpecHddOptimizer", () => {
 		assert.strictEqual(typeof measureOfflineDiskSpeed, "function");
 		assert.strictEqual(measureOfflineDiskSpeed, measureIndexedDbDiskSpeed);
 	});

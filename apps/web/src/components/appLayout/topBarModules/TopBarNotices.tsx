@@ -6,7 +6,7 @@ import React, { type Dispatch, type SetStateAction } from "react";
 import { AlertTriangle, Bot, Rocket } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { isDemoShowcaseMode, disableDemoShowcaseMode } from "../../../lib/demoMode";
-import { clearOfflineClinicCaches } from "../../../lib/offlineStorage";
+import { clearOfflineClinicCaches } from "../../../services/offline/offlineStorage";
 import { DENTE_CLINIC_TOKEN_KEY, DENTE_STAFF_TOKEN_KEY, safeLocalStorageRemoveItem } from "../../../lib/safeLocalStorage";
 import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useClinicShellStore } from "../../../store/useClinicShellStore";

@@ -7,7 +7,7 @@ import React, { Suspense } from "react";
 import { AppLoadingState, AppUnlockState } from "../AppBootState";
 import { operatorWorkflowFailureMessage } from "../AppHelpers";
 import { lazyWithRetry } from "../lib/lazyWithRetry";
-import { cacheActiveStaffUser, getCachedStaffList } from "../lib/offlineStorage";
+import { cacheActiveStaffUser, getCachedStaffList } from "../services/offline/offlineStorage";
 import { invalidateClinicDomains, useSafeClinicQueryClient } from "../lib/query/index";
 import type { StaffUser } from "../components/auth/staffPinPad/staffPinPadTypes";
 import type { AppSessionAuthState } from "./appStateTypes";

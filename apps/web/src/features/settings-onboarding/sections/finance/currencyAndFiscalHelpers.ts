@@ -10,7 +10,7 @@ import {
 	type RegulatoryProfile,
 } from "@dental/shared";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler";
-import { getCachedActiveStaffUser } from "../../../../lib/offlineStorage";
+import { getCachedActiveStaffUser } from "../../../../services/offline/offlineStorage";
 import { extractCachedStaffRole } from "../../../../native/workstation/workstationStandbyAndLeaseClient";
 import {
 	parseStrictFiniteNumber,

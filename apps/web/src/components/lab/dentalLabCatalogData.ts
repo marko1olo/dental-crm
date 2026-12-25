@@ -15,7 +15,7 @@ import {
 	toExactKopecks,
 	percentageOfKopecks,
 } from "@dental/shared";
-import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, getClinicDayBoundsUtc, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { isDemoShowcaseMode } from "../../lib/demoMode.js";
 
 export type DentalLabStage =
@@ -417,13 +417,21 @@ export function getMaterialMeta(materialId: string): OrthopedicMaterialMeta {
 export function isOrderOverdue(
 	order: DentalLabOrderEntry,
 	clinicTimezone?: string | null,
+	referenceDate: Date | string | number = new Date(),
 ): boolean {
-	if (order.stage === "in_clinic" || order.stage === "seated") return false;
+	if (order.stage === "in_clinic" || order.stage === "seated" || !order.dueDate) return false;
 	const candidate = clinicTimezone?.trim();
 	const tz = candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
-	const todayStartUtcMs = getClinicDayBoundsUtc(getClinicTodayYmd(tz), tz).startUtc.getTime();
-	const due = new Date(order.dueDate).getTime();
-	return due < todayStartUtcMs;
+	const trimmed = order.dueDate.trim();
+	let dueYmd: string;
+	if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+		dueYmd = trimmed;
+	} else {
+		const parsed = new Date(trimmed);
+		if (Number.isNaN(parsed.getTime())) return false;
+		dueYmd = formatDateIsoInTimeZone(parsed, tz);
+	}
+	return dueYmd < getClinicTodayYmd(tz, referenceDate);
 }
 
 export const SEED_LAB_ORDERS: readonly DentalLabOrderEntry[] = Object.freeze([

@@ -72,8 +72,8 @@ export function formatMobileDeadlineAndTimer(
 	const prefix = isFitting ? "Примерка: " : "Сдача: ";
 
 	if (diffDays < 0) return { text: `${prefix}Просрочено на ${Math.abs(diffDays)} дн.`, isUrgent: true, isReady: false };
-	if (diffDays === 0) return { text: `${prefix}Сегодня в 14:00`, isUrgent: false, isReady: true };
-	if (diffDays === 1) return { text: `${prefix}Завтра в 14:00`, isUrgent: false, isReady: true };
+	if (diffDays === 0) return { text: `${prefix}Сегодня`, isUrgent: false, isReady: true };
+	if (diffDays === 1) return { text: `${prefix}Завтра`, isUrgent: false, isReady: true };
 	if (diffDays <= 3) {
 		return { text: `${prefix}Через ${diffDays} дн. (${targetDate.toLocaleDateString("ru-RU", { day: "numeric", month: "short", timeZone: tz })})`, isUrgent: false, isReady: false };
 	}

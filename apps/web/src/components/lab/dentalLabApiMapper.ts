@@ -3,6 +3,12 @@
  */
 
 import { kopecksToRubles } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatDateIsoInTimeZone,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import type { DentalLabWorkflowOrder, LabWorkflowStatus, OrthopedicWorkTypeId } from "./dentalLabWorkflowEngine";
 import { checkLabDeadlineAndAlert } from "./dentalLabWorkflowEngine";
 import type { DentalLabOrderData } from "./labMath";
@@ -215,13 +221,33 @@ function normalizeStageHistory(
 	});
 }
 
+function resolveMapperClinicTz(clinicTimezone?: string | null): string {
+	const candidate = clinicTimezone?.trim();
+	return candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+}
+
+function toClinicYmdOrUndefined(value: string | null | undefined, tz: string): string | undefined {
+	if (!value) return undefined;
+	const trimmed = value.trim();
+	if (!trimmed) return undefined;
+	if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+	const parsed = new Date(trimmed);
+	if (!Number.isNaN(parsed.getTime())) {
+		return formatDateIsoInTimeZone(parsed, tz);
+	}
+	return trimmed.slice(0, 10);
+}
+
 export function mapRawApiOrderToWorkflowOrder(
 	raw: RawDentalLabOrderApiRecord | DentalLabOrderData,
 	idx: number,
 	defaultPatientId?: string,
 	defaultPatientName?: string,
 	defaultDoctorName?: string,
+	clinicTimezone?: string | null,
 ): DentalLabWorkflowOrder {
+	const tz = resolveMapperClinicTz(clinicTimezone);
+	const todayYmd = getClinicTodayYmd(tz);
 	const explicitTeeth =
 		"selectedTeeth" in raw && Array.isArray(raw.selectedTeeth) && raw.selectedTeeth.length > 0
 			? raw.selectedTeeth
@@ -314,11 +340,11 @@ export function mapRawApiOrderToWorkflowOrder(
 			typeof raw.createdAt === "string" ? raw.createdAt : new Date().toISOString(),
 			typeof raw.doctorName === "string" ? raw.doctorName : defaultDoctorName || "",
 		),
-		orderDateIso: (raw.orderDateIso || raw.createdAt || new Date().toISOString()).slice(0, 10),
-		expectedLabDateIso: (raw.expectedLabDateIso || raw.dueDate || new Date().toISOString()).slice(0, 10),
-		scheduledVisitDateIso: raw.scheduledVisitDateIso?.slice(0, 10),
-		fittingDate: raw.fittingDate?.slice(0, 10),
-		fittingDateIso: (raw.fittingDateIso || raw.fittingDate)?.slice(0, 10),
+		orderDateIso: toClinicYmdOrUndefined(raw.orderDateIso || raw.createdAt, tz) ?? todayYmd,
+		expectedLabDateIso: toClinicYmdOrUndefined(raw.expectedLabDateIso || raw.dueDate, tz) ?? todayYmd,
+		scheduledVisitDateIso: toClinicYmdOrUndefined(raw.scheduledVisitDateIso, tz),
+		fittingDate: toClinicYmdOrUndefined(raw.fittingDate, tz),
+		fittingDateIso: toClinicYmdOrUndefined(raw.fittingDateIso || raw.fittingDate, tz),
 		appointmentId: raw.appointmentId || undefined,
 		financials: {
 			unitsCount: count,

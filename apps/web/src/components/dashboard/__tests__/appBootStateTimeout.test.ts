@@ -6,7 +6,7 @@ import { AppLoadingState, AppUnlockState } from "../../../AppBootState";
 import {
 	isOfflineAutonomyMode,
 	setOfflineAutonomyMode,
-} from "../../../lib/offlineStorage";
+} from "../../../services/offline/offlineStorage";
 
 describe("AppBootState & 2.5s Freeze Protection Suite", () => {
 	it("renders AppLoadingState with clinical branding and initial message via SSR", () => {

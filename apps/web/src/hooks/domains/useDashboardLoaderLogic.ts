@@ -12,7 +12,7 @@ import {
 	createOfflineFallbackDashboard,
 	getCachedClinicDashboard,
 	setOfflineAutonomyMode,
-} from "../../lib/offlineStorage";
+} from "../../services/offline/offlineStorage";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { resolveClinicMode } from "../../lib/clinicCapabilities";
 import { denteQueryClient } from "../../lib/queryClient";

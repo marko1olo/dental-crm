@@ -36,11 +36,11 @@ export function calculateZtlWageFinancials(params: CalculateZtlFinancialsParams)
 	const count = Math.max(1, Math.round(params.unitsCount || 1));
 	const unitPriceKop = Math.max(
 		0,
-		Math.round(params.patientPriceKopecks ?? (params.patientPriceRub != null ? rublesToKopecks(params.patientPriceRub) : 2400000)),
+		Math.round(params.patientPriceKopecks ?? (params.patientPriceRub != null ? rublesToKopecks(params.patientPriceRub) : 0)),
 	);
 	const unitCostKop = Math.max(
 		0,
-		Math.round(params.ztlCostKopecks ?? (params.ztlCostRub != null ? rublesToKopecks(params.ztlCostRub) : 750000)),
+		Math.round(params.ztlCostKopecks ?? (params.ztlCostRub != null ? rublesToKopecks(params.ztlCostRub) : 0)),
 	);
 	const docPct = Math.max(0, Math.min(100, params.doctorSharePercent ?? 20));
 	const isWarranty = Boolean(params.isWarrantyRework);

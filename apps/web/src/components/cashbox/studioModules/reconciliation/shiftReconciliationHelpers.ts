@@ -4,7 +4,7 @@
  */
 
 import { isPlainRecord } from "../../../../lib/apiResponseHandler.js";
-import { getCachedActiveStaffUser } from "../../../../lib/offlineStorage.js";
+import { getCachedActiveStaffUser } from "../../../../services/offline/offlineStorage.js";
 import { extractCachedStaffRole } from "../../../../native/workstation/workstationStandbyAndLeaseClient.js";
 import { parseStrictKopecksBigInt } from "../../../../utils/strictNumberParsing.js";
 

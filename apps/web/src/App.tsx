@@ -11,7 +11,7 @@ import { DoctorPrivacyShield } from "./components/auth/DoctorPrivacyShield";
 import { MustChangePasswordModal } from "./components/auth/MustChangePasswordModal";
 import { ReauthOverlay } from "./components/auth/ReauthOverlay";
 import type { StaffUser } from "./components/auth/staffPinPad/staffPinPadTypes";
-import { cacheActiveStaffUser } from "./lib/offlineStorage";
+import { cacheActiveStaffUser } from "./services/offline/offlineStorage";
 import { safeLocalStorageRemoveItem } from "./lib/safeLocalStorage";
 import { useClinicBootstrapQuery } from "./lib/query/index";
 import { useAppLogic } from "./useAppLogic";

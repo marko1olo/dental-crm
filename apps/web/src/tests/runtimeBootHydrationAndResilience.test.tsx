@@ -16,7 +16,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { Dashboard } from "@dental/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AppLoadingState } from "../AppBootState";
-import { createOfflineFallbackDashboard } from "../lib/offlineStorage";
+import { createOfflineFallbackDashboard } from "../services/offline/offlineStorage";
 import { GlobalToastView } from "../components/GlobalToast";
 import { onClinicEvent } from "../lib/clinicEventBus";
 import {

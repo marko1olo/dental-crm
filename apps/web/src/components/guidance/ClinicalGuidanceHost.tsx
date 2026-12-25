@@ -22,7 +22,7 @@ import { useShallow } from "zustand/react/shallow";
 import { onClinicEvent } from "../../lib/clinicEventBus";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { DENTE_STAFF_TOKEN_KEY, safeLocalStorageGetItem } from "../../lib/safeLocalStorage";
-import { getCachedActiveStaffUser } from "../../lib/offlineStorage";
+import { getCachedActiveStaffUser } from "../../services/offline/offlineStorage";
 import { useWorkspaceProfile } from "../../hooks/useWorkspaceProfile";
 import { useOnboardingMyProgressQuery } from "../../features/settings-onboarding/onboarding/useOnboardingV2Queries";
 import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";

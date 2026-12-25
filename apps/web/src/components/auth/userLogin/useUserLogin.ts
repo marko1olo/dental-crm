@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { DEMO_SHOWCASE_ORG_ID, enableDemoShowcaseMode, isDemoShowcaseMode } from "../../../lib/demoMode";
-import { cacheActiveStaffUser } from "../../../lib/offlineStorage";
+import { cacheActiveStaffUser } from "../../../services/offline/offlineStorage";
 import { DENTE_CLINIC_TOKEN_KEY, DENTE_STAFF_TOKEN_KEY, safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
 import { clinicLoginApi, staffLoginApi } from "../../../services/authApi";
 import { showToast } from "../../GlobalToast";

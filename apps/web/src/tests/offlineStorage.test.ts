@@ -10,7 +10,7 @@ import {
 	clearOfflineClinicCaches,
 	setOfflineAutonomyMode,
 	isOfflineAutonomyMode,
-} from "../lib/offlineStorage.js";
+} from "../services/offline/offlineStorage.js";
 import { clearInMemoryStorageCache } from "../lib/safeLocalStorage.js";
 
 describe("offlineStorage: resilient offline caching", () => {

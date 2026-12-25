@@ -242,8 +242,8 @@ export function createDentalLabOrder(params: CreateDentalLabOrderParams): Dental
 	const techStage: LabTechnologicalStageId = params.techStage || "impression_scan";
 
 	return {
-		id, orderNumber, clinicName: params.clinicName || "Стоматологическая клиника DENTE",
-		labName: params.labName || "Центральная зуботехническая лаборатория",
+		id, orderNumber, clinicName: (params.clinicName ?? "").trim(),
+		labName: (params.labName ?? "").trim(),
 		labContactPhone: params.labContactPhone || "", patientId: params.patientId,
 		patientName: params.patientName, patientChartNumber: params.patientChartNumber || undefined,
 		doctorId: params.doctorId, doctorName: params.doctorName, doctorPhone: params.doctorPhone,

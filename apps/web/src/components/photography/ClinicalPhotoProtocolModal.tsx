@@ -30,7 +30,7 @@ import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
 import { DenteButton } from '../ui/DenteButton';
 import { DenteSegmented } from '../ui/DenteSegmented';
 import { dataUrlToBlob } from '../../services/imagingApi';
-import { getCachedActiveStaffUser } from '../../lib/offlineStorage';
+import { getCachedActiveStaffUser } from '../../services/offline/offlineStorage';
 import { useAppStore } from '../../store/appStore';
 import { openPhotoFilePicker } from './photoFilePicker';
 

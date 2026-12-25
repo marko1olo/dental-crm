@@ -5,7 +5,7 @@ import { DenteInput } from "./components/ui/DenteInput";
 import {
 	getCachedClinicDashboard,
 	setOfflineAutonomyMode,
-} from "./lib/offlineStorage";
+} from "./services/offline/offlineStorage";
 import { logger } from "./utils/logger";
 
 export type AppLoadingStateProps = {

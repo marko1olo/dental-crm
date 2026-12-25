@@ -15,7 +15,7 @@ import { DenteSelect } from "../../../../components/ui/DenteSelect";
 import { DenteStatusBanner } from "../../../../components/ui/DenteStatusBanner";
 import { showToast } from "../../../../components/GlobalToast";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler";
-import { getCachedActiveStaffUser } from "../../../../lib/offlineStorage";
+import { getCachedActiveStaffUser } from "../../../../services/offline/offlineStorage";
 import { extractCachedStaffRole } from "../../../../native/workstation/workstationStandbyAndLeaseClient";
 import {
 	triggerOffsiteBackupPushApi,

@@ -33,7 +33,7 @@ import {
 } from "../utils/demoModeEngine.js";
 import { DEMO_ROLES } from "../components/auth/DemoTourSelector.js";
 import { DemoModeBanner } from "../components/demo/DemoModeBanner.js";
-import { createOfflineFallbackDashboard } from "../lib/offlineStorage.js";
+import { createOfflineFallbackDashboard } from "../services/offline/offlineStorage.js";
 import { getFilteredAppViews, getFallbackAppView } from "../utils/routeUtils.js";
 import {
 	CLINICAL_STANDARD_PRICE_CATALOG,

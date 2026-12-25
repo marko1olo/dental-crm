@@ -7,6 +7,7 @@
  */
 
 import { generateUuidV7, kopecksToRubles } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import {
 	extractErrorMessageFromPayload,
 	isPlainRecord,
@@ -15,9 +16,9 @@ import {
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
+import { addWorkingDaysRu, formatRuDate } from "./dentalLabCatalogData";
 import {
 	ONE_CLICK_LAB_DEFAULTS,
-	addWorkingDays,
 	calculateMaterialTotalCostKopecks,
 } from "./labMath";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
@@ -28,6 +29,7 @@ export interface ExpressLabOrderRequest {
 	readonly targetTeeth: readonly number[];
 	readonly sourceContext?: "treatment_plan" | "odontogram" | string | undefined;
 	readonly currentTierTitle?: string | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export interface ExpressLabOrderResult {
@@ -37,7 +39,7 @@ export interface ExpressLabOrderResult {
 }
 
 /**
- * Оформляет наряд ЗТЛ у кресла за 1 клик с безопасными клиническими дефолтами (Цирконий A2).
+ * Оформляет экспресс-наряд ЗТЛ у кресла с базовыми клиническими параметрами (Цирконий A2).
  */
 export async function submitExpressLabOrder({
 	patientId,
@@ -45,6 +47,7 @@ export async function submitExpressLabOrder({
 	targetTeeth,
 	sourceContext,
 	currentTierTitle,
+	clinicTimezone,
 }: ExpressLabOrderRequest): Promise<ExpressLabOrderResult> {
 	if (!targetTeeth || targetTeeth.length === 0) {
 		const msg = "Выберите зубы для оформления наряда ЗТЛ";
@@ -52,13 +55,16 @@ export async function submitExpressLabOrder({
 		return { success: false, error: msg };
 	}
 
-	const due = addWorkingDays(new Date(), ONE_CLICK_LAB_DEFAULTS.workingDays);
-	const dueDateIso = due.toISOString();
-	const dueDateFormatted = due.toLocaleDateString("ru-RU");
+	const tzCandidate = clinicTimezone?.trim();
+	const tz = tzCandidate && isValidIanaTimeZone(tzCandidate) ? tzCandidate : DEFAULT_CLINIC_TIMEZONE;
+	const due = addWorkingDaysRu(new Date(), ONE_CLICK_LAB_DEFAULTS.workingDays, tz);
+	const dueDateIso = formatDateIsoInTimeZone(due, tz);
+	const dueDateFormatted = formatRuDate(dueDateIso, tz);
 	const isBridge = targetTeeth.length > 1;
-	const priceKopecks =
-		calculateMaterialTotalCostKopecks(ONE_CLICK_LAB_DEFAULTS.materialId, targetTeeth.length) ||
-		650000 * targetTeeth.length;
+	const priceKopecks = calculateMaterialTotalCostKopecks(
+		ONE_CLICK_LAB_DEFAULTS.materialId,
+		targetTeeth.length,
+	);
 	const priceRub = kopecksToRubles(priceKopecks);
 	const toothFdiStr = targetTeeth.join(", ");
 
@@ -112,7 +118,7 @@ export async function submitExpressLabOrder({
 		const savedOrder = isPlainRecord(rawSaved) ? rawSaved : {};
 
 		showToast(
-			`Наряд ЗТЛ успешно оформлен для зубов ${toothFdiStr} (Цирконий A2, срок до ${dueDateFormatted})!`,
+			`Наряд ЗТЛ оформлен для зубов ${toothFdiStr} (Цирконий A2, срок до ${dueDateFormatted})`,
 			"success",
 			6000,
 		);

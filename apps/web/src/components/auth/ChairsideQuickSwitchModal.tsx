@@ -11,7 +11,7 @@ import { AlertCircle, Check, Loader2, Lock } from "lucide-react";
 import { staffRoleSchema, type StaffRole } from "@dental/shared";
 import { HttpResponseError, isPlainRecord } from "../../lib/apiResponseHandler";
 import { switchChairsideOperator } from "../../lib/chairsideSessionBarrier";
-import { getCachedActiveStaffUser, getCachedStaffList } from "../../lib/offlineStorage";
+import { getCachedActiveStaffUser, getCachedStaffList } from "../../services/offline/offlineStorage";
 import {
 	fetchStaffDirectoryApi,
 	switchStaffRoleApi,

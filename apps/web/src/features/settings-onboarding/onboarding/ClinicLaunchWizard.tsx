@@ -6,7 +6,7 @@ import {
 	type OnboardingV2CompleteBody,
 } from "@dental/shared";
 import { ArrowLeft, ArrowRight, Sparkles, Zap } from "lucide-react";
-import { getCachedActiveStaffUser } from "../../../lib/offlineStorage";
+import { getCachedActiveStaffUser } from "../../../services/offline/offlineStorage";
 import {
 	DENTE_CLINIC_TOKEN_KEY,
 	DENTE_STAFF_TOKEN_KEY,

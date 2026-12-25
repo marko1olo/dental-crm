@@ -23,7 +23,7 @@ import {
 	DenteMoney,
 	DenteStatusBanner,
 } from "../../../../components/ui";
-import { getCachedActiveStaffUser } from "../../../../lib/offlineStorage";
+import { getCachedActiveStaffUser } from "../../../../services/offline/offlineStorage";
 import type {
 	DesktopBranchLeaseStatus,
 	DesktopWarmStandbyStatus,

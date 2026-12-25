@@ -25,7 +25,7 @@ import { actionFailureToast } from "../../../lib/panelStateText";
 import { useAppStore } from "../../../store/appStore";
 import { logger } from "../../../utils/logger";
 import { fetchWithHandling } from "../../../utils/networkUtils";
-import { cacheClinicDashboard } from "../../../lib/offlineStorage";
+import { cacheClinicDashboard } from "../../../services/offline/offlineStorage";
 import { cacheClinicalRecord } from "../../../services/storage/clinicalCacheStorage";
 import type {
 	UseVisitOfflineQueueParams,

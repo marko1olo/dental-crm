@@ -8,7 +8,7 @@ import {
 	type ReauthOverlayResult,
 } from "../../lib/apiAuthFetch";
 import { switchChairsideOperator } from "../../lib/chairsideSessionBarrier";
-import { cacheActiveStaffUser } from "../../lib/offlineStorage";
+import { cacheActiveStaffUser } from "../../services/offline/offlineStorage";
 import {
 	staffLoginApi,
 	unlockStaffByPinApi,

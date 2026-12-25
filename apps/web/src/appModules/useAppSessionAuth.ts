@@ -10,7 +10,7 @@ import type { AppSessionAuthState } from "./appStateTypes";
 import type { StaffUser } from "../components/auth/staffPinPad/staffPinPadTypes";
 import type { StaffRole } from "../store/appStoreModules/types";
 import { isDemoUrlActive } from "./appRoutingHelpers";
-import { getCachedActiveStaffUser } from "../lib/offlineStorage";
+import { getCachedActiveStaffUser } from "../services/offline/offlineStorage";
 import { clearApiCache, setApiCacheScope } from "../lib/apiCache/index";
 import { clearClinicQueryCache } from "../lib/queryClient";
 import { clearCatalogEtagCache } from "../lib/query/index";

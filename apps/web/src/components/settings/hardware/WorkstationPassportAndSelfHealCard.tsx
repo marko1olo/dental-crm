@@ -17,7 +17,7 @@ import type {
 	HardwareNodeRole,
 	WorkstationPassportState,
 } from "../../../hooks/useHardwareSettings";
-import { getCachedActiveStaffUser } from "../../../lib/offlineStorage.js";
+import { getCachedActiveStaffUser } from "../../../services/offline/offlineStorage.js";
 import type {
 	DesktopBranchLeaseStatus,
 	DesktopWarmStandbyStatus,

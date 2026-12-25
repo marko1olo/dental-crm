@@ -199,7 +199,7 @@ export function generateDentalLabOrderA4PrintBlank(order: DentalLabWorkflowOrder
 		<tr>
 			<td style="vertical-align: middle;">
 				<h1 class="title">Наряд-заказ № ${escapeHtml(order.orderNumber)} ${order.isWarrantyRework ? '<span style="color: #f43f5e; font-size: 12px; background: #ffe4e6; border: 1px solid #f43f5e; border-radius: 4px; padding: 2px 8px; vertical-align: middle; margin-left: 8px;">ГАРАНТИЙНАЯ ПЕРЕДЕЛКА (0 ₽)</span>' : ''}</h1>
-				<p class="subtitle">${escapeHtml(order.clinicName)} • Зуботехническая лаборатория «${escapeHtml(order.labName)}»</p>
+				<p class="subtitle">${[order.clinicName.trim() ? escapeHtml(order.clinicName.trim()) : "", order.labName.trim() ? `Зуботехническая лаборатория «${escapeHtml(order.labName.trim())}»` : ""].filter(Boolean).join(" • ")}</p>
 			</td>
 			<td style="text-align: right; vertical-align: middle;">${barcodeSvg}</td>
 		</tr>

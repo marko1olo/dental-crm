@@ -3,7 +3,7 @@ import { isPlainRecord } from "../../lib/apiResponseHandler";
 import {
 	getCachedActiveStaffUser,
 	getCachedClinicProfile,
-} from "../../lib/offlineStorage";
+} from "../../services/offline/offlineStorage";
 import type { StaffUser } from "./staffPinPad/staffPinPadTypes";
 import { DEMO_SHOWCASE_ORG_ID } from "../../lib/demoMode";
 

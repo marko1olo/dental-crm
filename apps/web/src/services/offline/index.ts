@@ -15,7 +15,7 @@ export * from "./offlineBackupService";
 export * from "./offlineIntegrityService";
 
 export * from "./lanP2PDispatcher";
-export * from "./lowSpecHddOptimizer";
+export * from "../../utils/lowSpecHddOptimizer";
 export * from "./storageQuotaGuard";
 
 // Domain queues & network resilience (Mandate 8c, 8e, 8n)

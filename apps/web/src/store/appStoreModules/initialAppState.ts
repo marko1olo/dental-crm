@@ -45,7 +45,7 @@ import {
 	createOfflineFallbackDashboard,
 	getCachedClinicDashboard,
 	isOfflineAutonomyMode,
-} from "../../lib/offlineStorage";
+} from "../../services/offline/offlineStorage";
 import { isDemoShowcaseMode } from "../../utils/demoModeEngine";
 import type {
 	ModalsAndSelectionSlice,

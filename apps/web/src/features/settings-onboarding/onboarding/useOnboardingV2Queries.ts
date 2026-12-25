@@ -5,7 +5,7 @@ import type {
 	OnboardingV2MyProgressPatch,
 } from "@dental/shared";
 import { clinicQueryKeys, resolveActiveClinicQueryOrgId } from "../../../lib/query/clinicQueryKeys";
-import { getCachedActiveStaffUser } from "../../../lib/offlineStorage";
+import { getCachedActiveStaffUser } from "../../../services/offline/offlineStorage";
 import { useAppStore } from "../../../store/appStore";
 import {
 	completeOnboardingV2,

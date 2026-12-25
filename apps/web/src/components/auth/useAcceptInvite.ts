@@ -1,7 +1,7 @@
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HttpResponseError, sanitizeServerErrorMessage } from "../../lib/apiResponseHandler";
-import { cacheActiveStaffUser } from "../../lib/offlineStorage";
+import { cacheActiveStaffUser } from "../../services/offline/offlineStorage";
 import {
 	DENTE_CLINIC_TOKEN_KEY,
 	DENTE_STAFF_TOKEN_KEY,

@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo } from "react";
 import { UNIVERSAL_SENSOR_CATALOG, autoDetectConnectedSensor, testSensorConnection } from "../../radiology/sensorGateway/index.js";
 import { useHardwareSettings } from "../../../hooks/useHardwareSettings.js";
-import { getCachedActiveStaffUser } from "../../../lib/offlineStorage.js";
+import { getCachedActiveStaffUser } from "../../../services/offline/offlineStorage.js";
 import {
 	canAccessWorkstationPassportInfra,
 	extractCachedStaffRole,

@@ -1,11 +1,17 @@
 import { useState, useMemo } from "react";
+import { useAppStore } from "../../../../store/appStore";
 import type { DentalLabOrderData } from "../../labMath";
 import type { DentalLabMetrics, LabOrdersViewMode } from "../types";
 import { CANONICAL_STAGE_FILTERS } from "../constants";
 import { mapRawApiOrderToWorkflowOrder } from "../../dentalLabApiMapper";
-import type { DentalLabWorkflowOrder, LabWorkflowStatus } from "../../dentalLabWorkflowEngine";
+import type { DentalLabWorkflowOrder } from "../../dentalLabWorkflowEngine";
+import { isLabOrderOverdueByClinicDate } from "../../orderEngine/labDateUtils";
 
-export function useLabOrdersFiltering(orders: DentalLabOrderData[]) {
+export { isLabOrderOverdueByClinicDate };
+
+export function useLabOrdersFiltering(orders: DentalLabOrderData[], explicitClinicTimezone?: string | null) {
+	const storeClinicTimezone = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.timezone);
+	const clinicTimezone = explicitClinicTimezone ?? storeClinicTimezone;
 	const [searchQuery, setSearchQuery] = useState("");
 	const [statusFilter, setStatusFilter] = useState("all");
 	const [doctorFilter, setDoctorFilter] = useState("all");
@@ -28,11 +34,7 @@ export function useLabOrdersFiltering(orders: DentalLabOrderData[]) {
 		const matched = CANONICAL_STAGE_FILTERS.find((f) => f.id === statusFilter);
 		return orders.filter((o) => {
 			if (statusFilter === "overdue") {
-				if (!o.dueDate || o.status === "completed" || o.status === "cancelled") {
-					return false;
-				}
-				const due = new Date(o.dueDate).getTime();
-				if (Number.isNaN(due) || due >= Date.now()) {
+				if (!isLabOrderOverdueByClinicDate(o, clinicTimezone)) {
 					return false;
 				}
 			} else if (statusFilter !== "all" && matched) {
@@ -52,7 +54,7 @@ export function useLabOrdersFiltering(orders: DentalLabOrderData[]) {
 			}
 			return true;
 		});
-	}, [orders, statusFilter, doctorFilter, searchQuery]);
+	}, [orders, statusFilter, doctorFilter, searchQuery, clinicTimezone]);
 
 	const metrics: DentalLabMetrics = useMemo(() => {
 		const total = orders.length;
@@ -60,13 +62,9 @@ export function useLabOrdersFiltering(orders: DentalLabOrderData[]) {
 		const tryIn = stageCounts.fitting ?? 0;
 		const ready = (stageCounts.in_clinic ?? 0) + (stageCounts.completed ?? 0);
 		const completed = stageCounts.completed ?? 0;
-		const overdue = orders.filter((o) => {
-			if (!o.dueDate || o.status === "completed" || o.status === "cancelled") return false;
-			const due = new Date(o.dueDate).getTime();
-			return !Number.isNaN(due) && due < Date.now();
-		}).length;
+		const overdue = orders.filter((o) => isLabOrderOverdueByClinicDate(o, clinicTimezone)).length;
 		return { total, inProgress, tryIn, ready, completed, overdue };
-	}, [orders, stageCounts]);
+	}, [orders, stageCounts, clinicTimezone]);
 
 	const doctorsList = useMemo(() => {
 		const set = new Set<string>();
@@ -85,7 +83,7 @@ export function useLabOrdersFiltering(orders: DentalLabOrderData[]) {
 			warranty_rework: [],
 		};
 		filteredOrders.forEach((raw, idx) => {
-			const wf = mapRawApiOrderToWorkflowOrder(raw, idx, raw.patientId, raw.patientName, raw.doctorName ?? undefined);
+			const wf = mapRawApiOrderToWorkflowOrder(raw, idx, raw.patientId, raw.patientName, raw.doctorName ?? undefined, clinicTimezone);
 			const stage: string = wf.currentStage;
 			if (["in_progress", "framework_fitting", "cad_modeling", "milling_casting"].includes(stage)) {
 				map.in_progress?.push(wf);
@@ -96,7 +94,7 @@ export function useLabOrdersFiltering(orders: DentalLabOrderData[]) {
 			}
 		});
 		return map;
-	}, [filteredOrders]);
+	}, [filteredOrders, clinicTimezone]);
 
 	return {
 		searchQuery, setSearchQuery, statusFilter, setStatusFilter,

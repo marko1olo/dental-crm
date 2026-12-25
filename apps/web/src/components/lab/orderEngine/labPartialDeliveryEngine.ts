@@ -60,10 +60,11 @@ export function processPartialDeliveryAndRework(params: PartialDeliveryParams): 
 				"order.toothFdi",
 			)
 		: [];
+	const fallbackCombinedTeeth = [...readyTeeth, ...reworkTeeth];
 	const allTeeth =
-		order.selectedTeeth ||
-		order.teeth ||
-		(parsedOrderTeeth.length > 0 ? parsedOrderTeeth : [16]);
+		(order.selectedTeeth && order.selectedTeeth.length > 0 ? order.selectedTeeth : null) ||
+		(order.teeth && order.teeth.length > 0 ? order.teeth : null) ||
+		(parsedOrderTeeth.length > 0 ? parsedOrderTeeth : fallbackCombinedTeeth);
 	const totalCount = Math.max(1, allTeeth.length);
 	const readyCount = readyTeeth.length;
 	const reworkCount = reworkTeeth.length;

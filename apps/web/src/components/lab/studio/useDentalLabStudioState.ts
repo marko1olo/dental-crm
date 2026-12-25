@@ -364,7 +364,7 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 		() => formatDateKeyInTimeZone(addWorkingDaysRu(new Date(), selectedMaterial.defaultDurationDays), clinicTimezone),
 		[selectedMaterial, clinicTimezone],
 	);
-	const [customDueDate, setCustomDueDate] = useState<string>(() => resolveOrderDueDate(targetOrder) || "");
+	const [customDueDate, setCustomDueDate] = useState<string>(() => resolveOrderDueDate(targetOrder, clinicTimezone) || "");
 
 	useEffect(() => {
 		if (!targetOrder) return;
@@ -379,7 +379,7 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 			setSelectedLab(lab);
 			setCustomLabs((prev) => (prev.includes(lab) || getClinicLaboratories().includes(lab) ? prev : [...prev, lab]));
 		}
-		const date = resolveOrderDueDate(targetOrder);
+		const date = resolveOrderDueDate(targetOrder, clinicTimezone);
 		if (date) setCustomDueDate(date);
 		const n = resolveOrderNotes(targetOrder);
 		if (n != null) setNotes(n);
@@ -432,7 +432,7 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 			patientPriceKopecks: Number(readOrderNumber(targetOrder, "patientPriceKopecks") ?? totalPatientPriceKopecks),
 			laboratoryName: resolveOrderLab(targetOrder) || selectedLab,
 			createdAt: String(readOrderString(targetOrder, "createdAt") || new Date().toISOString()),
-			dueDate: resolveOrderDueDate(targetOrder) || calculatedDueDate,
+			dueDate: resolveOrderDueDate(targetOrder, clinicTimezone) || calculatedDueDate,
 			notes: resolveOrderNotes(targetOrder) || undefined,
 			isUrgent: Boolean(targetOrder.isUrgent),
 			isWarranty: Boolean(targetOrder.isWarranty || targetOrder.isWarrantyRework),
@@ -484,7 +484,7 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 							shadeCode: String(item.shadeVita || item.shadeCode || item.colorVita || ""), stage: mapDbStatusToStage(rawStatus),
 							labCostKopecks: rawLabCost > 0 ? rawLabCost : fallbackCost,
 							patientPriceKopecks: Math.max(0, Math.round(rawPatientPrice)),
-							laboratoryName: String(item.laboratoryName || item.labName || "Лаборатория"), createdAt: String(item.createdAt || new Date().toISOString()),
+							laboratoryName: String(item.laboratoryName || item.labName || ""), createdAt: String(item.createdAt || new Date().toISOString()),
 							dueDate: String(item.dueDate || calculatedDueDate), notes: String(item.notes || item.clinicalNotes || item.comment || "") || undefined, isUrgent: Boolean(item.isUrgent || item.urgent),
 							isWarranty: Boolean(item.isWarranty || item.isWarrantyRework),
 							isWarrantyRework: Boolean(item.isWarrantyRework || item.isWarranty),
@@ -636,7 +636,7 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 					const eventDetail = { ...(resPayload ?? {}), id: effectiveSavedId };
 					window.dispatchEvent(new CustomEvent(isEditMode ? "dente:lab:order-status-changed" : "dente:lab:order-created", { detail: eventDetail }));
 				}
-				showTimedFeedback(`Заказ-наряд ${confirmedEntry.orderNumber} успешно ${isEditMode ? "обновлен" : "создан"} и сохранен в базе данных`, 3500);
+				showTimedFeedback(`Заказ-наряд ${confirmedEntry.orderNumber} ${isEditMode ? "обновлён" : "создан"}`, 3500);
 			} else {
 				let parsedErrMsg: string | undefined;
 				try {
@@ -748,7 +748,7 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 		const todayKey = todayDateKeyInTimeZone(clinicTimezone);
 		return {
 			id: "draft-print-order", orderNumber: "НЗ-ЧЕРНОВИК", patientName: currentPatientName,
-			doctorName: effectiveDoctorName || "", laboratoryName: selectedLab || "Зуботехническая лаборатория",
+			doctorName: effectiveDoctorName || "", laboratoryName: selectedLab || "",
 			teeth: selectedTeeth, materialId: selectedMaterialId, shadeCode: selectedShade,
 			createdAt: todayKey, dueDate: shiftCalendarDay(todayKey, 5), stage: "scan_sent",
 			labCostKopecks: totalLabCostKopecks, patientPriceKopecks: totalPatientPriceKopecks,

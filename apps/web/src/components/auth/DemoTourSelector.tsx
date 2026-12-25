@@ -25,7 +25,7 @@ import {
 	DEMO_ADMIN_ID,
 	enableDemoShowcaseMode,
 } from "../../lib/demoMode";
-import { cacheActiveStaffUser } from "../../lib/offlineStorage";
+import { cacheActiveStaffUser } from "../../services/offline/offlineStorage";
 import {
 	DENTE_CLINIC_TOKEN_KEY,
 	DENTE_STAFF_TOKEN_KEY,

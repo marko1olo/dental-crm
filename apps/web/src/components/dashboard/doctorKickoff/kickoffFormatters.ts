@@ -1,6 +1,6 @@
 import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { countLabel } from "../../../lib/russianPlural";
-import { getCachedActiveStaffUser } from "../../../lib/offlineStorage";
+import { getCachedActiveStaffUser } from "../../../services/offline/offlineStorage";
 
 /**
  * Вычисляет приветствие по текущему времени суток
