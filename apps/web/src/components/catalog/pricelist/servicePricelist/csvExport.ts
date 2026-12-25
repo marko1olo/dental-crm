@@ -16,13 +16,6 @@ import type { CsvExportOptions } from "./types";
 
 export const UTF8_BOM = "\uFEFF";
 
-export function escapeCsvCell(
-	value: string | number | undefined | null,
-	delimiter = ";",
-): string {
-	return sharedEscapeCsvCell(value, { delimiter });
-}
-
 /**
  * Exports catalog items into standard RFC 4180 CSV with UTF-8 BOM for Microsoft Excel.
  */
@@ -51,7 +44,7 @@ export function exportPricelistToCsv(
 	];
 
 	const rows: string[] = [
-		headers.map((h) => escapeCsvCell(h, delimiter)).join(delimiter),
+		headers.map((h) => sharedEscapeCsvCell(h, { delimiter })).join(delimiter),
 	];
 
 	for (const item of items) {
@@ -74,7 +67,7 @@ export function exportPricelistToCsv(
 			item.estimatedDurationMin,
 			item.isArchived ? "В архиве" : item.isActive ? "Активна" : "Отключена",
 		];
-		rows.push(row.map((val) => escapeCsvCell(val, delimiter)).join(delimiter));
+		rows.push(row.map((val) => sharedEscapeCsvCell(val, { delimiter })).join(delimiter));
 	}
 
 	return UTF8_BOM + rows.join("\r\n");

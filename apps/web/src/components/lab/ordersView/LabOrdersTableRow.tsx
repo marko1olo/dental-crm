@@ -57,7 +57,7 @@ export function LabOrdersTableRow(props: LabOrdersTableRowProps): React.JSX.Elem
 			</td>
 			<td className="px-1.5 py-1.5 whitespace-nowrap align-middle w-[126px] overflow-hidden">
 				<div className="flex items-center gap-1 flex-nowrap min-w-0">
-					<span className="font-bold text-xs text-[var(--ink)] truncate max-w-[112px]" title={order.patientName}>{order.patientName || "Пациент"}</span>
+					<span className="font-bold text-xs text-[var(--ink)] truncate max-w-[112px]" title={order.patientName?.trim() || undefined}>{order.patientName?.trim() || "—"}</span>
 					{order.stageNumber ? (
 						<span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 shrink-0">
 							Этап {order.stageNumber}

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
-import { FlaskConical, Plus, RefreshCw } from "lucide-react";
-import { DenteButton, DenteSegmented } from "../../ui/index.js";
+import { FlaskConical, RefreshCw } from "lucide-react";
+import { DenteSegmented } from "../../ui/index.js";
 import type { DentalLabOrderData } from "../labMath";
 import { LabSettlementActsPanel } from "../LabSettlementActsPanel";
 import { LabPartnersAndTokensPanel } from "../LabPartnersAndTokensPanel";
@@ -75,6 +75,7 @@ export const MobileLabOrdersTimeline: React.FC<MobileLabOrdersTimelineProps> = R
 					searchQuery={searchQuery} setSearchQuery={setSearchQuery}
 					statusFilter={statusFilter} setStatusFilter={setStatusFilter}
 					filterTabs={filterTabs} isLoading={isLoading} onRefresh={onRefresh}
+					onOpenNewOrder={onOpenNewOrder}
 					onOpenTrackerModal={onOpenTrackerModal}
 					showOrdersControls={mobileSection === "orders"}
 				/>
@@ -82,6 +83,7 @@ export const MobileLabOrdersTimeline: React.FC<MobileLabOrdersTimelineProps> = R
 				<div className="px-3 pt-2">
 					<DenteSegmented
 						size="sm"
+						fullWidth
 						ariaLabel="Раздел лаборатории"
 						value={mobileSection}
 						onChange={setMobileSection}
@@ -121,23 +123,6 @@ export const MobileLabOrdersTimeline: React.FC<MobileLabOrdersTimelineProps> = R
 						))
 					)}
 				</div>
-
-				{mobileSection === "orders" && (
-					<div className="mobile-lab-thumb-bar">
-						<DenteButton
-							type="button"
-							variant="primary"
-							size="lg"
-							fullWidth
-							onClick={onOpenNewOrder}
-							className="mobile-lab-primary-cta"
-							data-testid="mobile-lab-add-order-btn"
-							leftIcon={<Plus className="w-4 h-4" />}
-						>
-							Новый наряд
-						</DenteButton>
-					</div>
-				)}
 
 				<MobileLabOrderStatusSheet
 					isOpen={Boolean(selectedOrderForSheet)}

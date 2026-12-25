@@ -74,7 +74,7 @@ export function checkDentalLabFinancialGate(
 		gateStatus === "BLOCKED_REQUIRES_ADVANCE"
 			? `Аванс ${minAdvancePercent}% ожидает внесения (пациент оплатит на примерке). Внимание: этап не оплачен. Недостающий аванс: ${missingStr}. Лечащий врач вправе отправить наряд в ЗТЛ под личную ответственность.`
 			: gateStatus === "CHIEF_DOCTOR_OVERRIDE"
-				? `Финансовый контроль пройден: авторизовано под ответственность Главного врача (${activeOverride?.doctorName || "Главврач"}).`
+				? `Финансовый контроль пройден: авторизовано под ответственность Главного врача${activeOverride?.doctorName?.trim() ? ` (${activeOverride.doctorName.trim()})` : ""}.`
 				: "Финансовый контроль пройден: аванс за этап внесен.";
 	const detailedReasonRu =
 		gateStatus === "BLOCKED_REQUIRES_ADVANCE"

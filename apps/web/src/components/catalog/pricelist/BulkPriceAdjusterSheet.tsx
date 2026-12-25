@@ -1,14 +1,18 @@
 /**
  * BulkPriceAdjusterSheet.tsx — Выдвижная шторка массовой индексации цен (DenteDrawer)
- * Целочисленная копеечная математика с предпросмотром До/После и вызовом POST /api/pricelist/bulk-adjust.
+ * Целочисленная BigInt half-up математика с предпросмотром До/После и вызовом bulkAdjustPricelistApi.
  */
 
-import React, { useMemo, useState } from "react";
-import { generateUuidV7, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { basisPointsFromPercent, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { ArrowRight } from "lucide-react";
-import { parseJsonResponse } from "../../../lib/apiResponseHandler";
-import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
+import { countLabel } from "../../../lib/russianPlural";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import {
+	bulkAdjustPricelistApi,
+	type BulkPriceAdjustRequest,
+	type BulkPriceAdjustResponse,
+} from "../../../services/pricelistApi";
 import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing";
 import { showToast } from "../../GlobalToast";
 import { DenteBadge } from "../../ui/DenteBadge";
@@ -39,12 +43,19 @@ export interface BulkPriceAdjusterSheetProps {
 	readonly onApplied: (updatedMap: ReadonlyMap<string, number>) => Promise<void> | void;
 }
 
+const MAX_SAFE_KOPECKS = BigInt(Number.MAX_SAFE_INTEGER);
+const MAX_ABS_PERCENT_CHANGE = 1_000;
+const MIN_SERVER_PERCENT_CHANGE = -90;
+const MAX_SERVER_PERCENT_CHANGE = 500;
+const MAX_ABS_FIXED_KOPECKS = 100_000_000;
+const PERCENT_PRESETS = [-10, -5, 5, 10, 15] as const;
+
 export function parseBulkAdjustInput(raw: string): number {
 	return parseStrictFiniteNumber(raw) ?? 0;
 }
 
 /**
- * Клиентский предпросмотр копеечного пересчёта (идентичен серверному BigInt расчёту).
+ * Клиентский предпросмотр копеечного пересчёта (паритет с серверным BigInt half-up движком).
  */
 export function computeBulkAdjustedClientKopecks(
 	currentPriceKopecks: number,
@@ -52,44 +63,146 @@ export function computeBulkAdjustedClientKopecks(
 	fixedRubDelta: number,
 	roundMode: BulkPriceRoundMode,
 ): number {
-	const safeBase = Number.isFinite(currentPriceKopecks)
-		? Math.max(0, Math.round(currentPriceKopecks))
-		: 0;
-	let nextKop = safeBase;
+	if (!Number.isFinite(currentPriceKopecks)) {
+		return 0;
+	}
+	const roundedBase = Math.round(currentPriceKopecks);
+	if (!Number.isSafeInteger(roundedBase)) {
+		throw new RangeError("Исходная цена в копейках превышает безопасный диапазон целых чисел.");
+	}
+	let adjusted = roundedBase > 0 ? BigInt(roundedBase) : 0n;
 
-	if (Number.isFinite(percentChange) && percentChange !== 0) {
-		const absBps = BigInt(Math.round(Math.abs(percentChange) * 100));
-		const baseBig = BigInt(nextKop);
-		const deltaBig = (baseBig * absBps + 5_000n) / 10_000n;
-		const adjusted = percentChange >= 0 ? baseBig + deltaBig : baseBig - deltaBig;
-		nextKop = adjusted > 0n ? Number(adjusted) : 0;
+	if (Number.isFinite(percentChange)) {
+		if (
+			percentChange > MAX_ABS_PERCENT_CHANGE ||
+			percentChange < -MAX_ABS_PERCENT_CHANGE
+		) {
+			throw new RangeError(
+				`Процент изменения цены должен быть в диапазоне от -${MAX_ABS_PERCENT_CHANGE}% до ${MAX_ABS_PERCENT_CHANGE}%.`,
+			);
+		}
+		if (percentChange <= -100) {
+			adjusted = 0n;
+		} else if (percentChange !== 0) {
+			const absBps = BigInt(basisPointsFromPercent(Math.abs(percentChange)));
+			const deltaBig = (adjusted * absBps + 5_000n) / 10_000n;
+			adjusted =
+				percentChange >= 0
+					? adjusted + deltaBig
+					: adjusted > deltaBig
+						? adjusted - deltaBig
+						: 0n;
+		}
 	}
 
 	if (Number.isFinite(fixedRubDelta) && fixedRubDelta !== 0) {
-		nextKop = Math.max(0, nextKop + rublesToKopecks(fixedRubDelta));
+		const fixedKopecks = rublesToKopecks(fixedRubDelta);
+		if (!Number.isSafeInteger(fixedKopecks)) {
+			throw new RangeError("Фиксированная корректировка превышает безопасный диапазон целых чисел.");
+		}
+		const next = adjusted + BigInt(fixedKopecks);
+		adjusted = next > 0n ? next : 0n;
 	}
 
-	const stepKopecks =
+	const stepBig =
 		roundMode === "round_10"
-			? 1_000
+			? 1_000n
 			: roundMode === "round_50"
-				? 5_000
+				? 5_000n
 				: roundMode === "round_100"
-					? 10_000
-					: 0;
+					? 10_000n
+					: 0n;
 
-	if (stepKopecks > 0) {
-		nextKop = Math.max(0, Math.round(nextKop / stepKopecks) * stepKopecks);
+	if (stepBig > 0n && adjusted > 0n) {
+		adjusted = ((adjusted + stepBig / 2n) / stepBig) * stepBig;
 	}
 
-	return nextKop;
+	if (adjusted > MAX_SAFE_KOPECKS) {
+		throw new RangeError("Рассчитанная цена в копейках превышает безопасный диапазон целых чисел.");
+	}
+
+	return Number(adjusted);
 }
 
-function isPlainRecord(v: unknown): v is Record<string, unknown> {
-	return typeof v === "object" && v !== null && !Array.isArray(v);
+export interface BulkAdjustValidationResult {
+	readonly percent: number | null;
+	readonly fixedRub: number | null;
+	readonly percentError?: string | undefined;
+	readonly fixedRubError?: string | undefined;
 }
 
-const PERCENT_PRESETS = [-10, -5, 5, 10, 15] as const;
+export function validateBulkAdjustInputs(
+	percentInput: string,
+	fixedRubInput: string,
+): BulkAdjustValidationResult {
+	const trimmedPercent = percentInput.trim();
+	const parsedPercentStrict =
+		trimmedPercent === "" ? 0 : parseStrictFiniteNumber(percentInput);
+	let percentError: string | undefined;
+	if (trimmedPercent !== "" && parsedPercentStrict === null) {
+		percentError = "Укажите процент цифрами, например 10 или -5";
+	} else if (
+		parsedPercentStrict !== null &&
+		(parsedPercentStrict < MIN_SERVER_PERCENT_CHANGE ||
+			parsedPercentStrict > MAX_SERVER_PERCENT_CHANGE)
+	) {
+		percentError = `Укажите процент от ${MIN_SERVER_PERCENT_CHANGE} до ${MAX_SERVER_PERCENT_CHANGE}`;
+	}
+
+	const trimmedFixed = fixedRubInput.trim();
+	const parsedFixedStrict =
+		trimmedFixed === "" ? 0 : parseStrictFiniteNumber(fixedRubInput);
+	let fixedRubError: string | undefined;
+	if (trimmedFixed !== "" && parsedFixedStrict === null) {
+		fixedRubError = "Укажите сумму цифрами, например 500 или -250,50";
+	} else if (parsedFixedStrict !== null) {
+		const fixedKop = rublesToKopecks(parsedFixedStrict);
+		if (!Number.isSafeInteger(fixedKop) || Math.abs(fixedKop) > MAX_ABS_FIXED_KOPECKS) {
+			fixedRubError = "Укажите сумму от -1 000 000 до 1 000 000 ₽";
+		}
+	}
+
+	return {
+		percent: percentError ? null : parsedPercentStrict,
+		fixedRub: fixedRubError ? null : parsedFixedStrict,
+		...(percentError ? { percentError } : {}),
+		...(fixedRubError ? { fixedRubError } : {}),
+	};
+}
+
+export interface BulkAdjustServerOutcome {
+	readonly kind: "updated" | "empty" | "incomplete";
+	readonly updatedCount: number;
+	readonly updatedMap: Map<string, number>;
+}
+
+/**
+ * Разбирает ответ сервера без локальной фабрикации цен при пустом или неполном ответе.
+ */
+export function resolveBulkAdjustResponseOutcome(
+	data: BulkPriceAdjustResponse,
+): BulkAdjustServerOutcome {
+	const updatedMap = new Map<string, number>();
+	for (const entry of data.items) {
+		const kopecks =
+			entry.priceKopecks !== undefined && Number.isFinite(entry.priceKopecks)
+				? Math.round(entry.priceKopecks)
+				: entry.basePriceRub !== undefined && Number.isFinite(entry.basePriceRub)
+					? rublesToKopecks(entry.basePriceRub)
+					: null;
+		if (entry.id && kopecks !== null && Number.isSafeInteger(kopecks)) {
+			updatedMap.set(entry.id, kopecks);
+		}
+	}
+
+	if (data.updatedCount === 0) {
+		return { kind: "empty", updatedCount: 0, updatedMap: new Map() };
+	}
+	if (updatedMap.size === 0) {
+		return { kind: "incomplete", updatedCount: data.updatedCount, updatedMap };
+	}
+	return { kind: "updated", updatedCount: data.updatedCount, updatedMap };
+}
 
 export const BulkPriceAdjusterSheet: React.FC<BulkPriceAdjusterSheetProps> = ({
 	open,
@@ -102,13 +215,36 @@ export const BulkPriceAdjusterSheet: React.FC<BulkPriceAdjusterSheetProps> = ({
 }) => {
 	const hasSelection = selectedIds.length > 0;
 	const hasCategoryFilter = Boolean(activeCategory && activeCategory !== "all");
+	const initialScope: BulkAdjustScope = hasSelection
+		? "selected"
+		: hasCategoryFilter
+			? "category"
+			: "all";
+	const initialScopeRef = useRef<BulkAdjustScope>(initialScope);
+	initialScopeRef.current = initialScope;
 
-	const [scope, setScope] = useState<BulkAdjustScope>(hasSelection ? "selected" : hasCategoryFilter ? "category" : "all");
+	const [scope, setScope] = useState<BulkAdjustScope>(initialScope);
 	const [percentInput, setPercentInput] = useState<string>("10");
 	const [fixedRubInput, setFixedRubInput] = useState<string>("0");
 	const [roundMode, setRoundMode] = useState<BulkPriceRoundMode>("round_50");
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [submitError, setSubmitError] = useState<string | null>(null);
+	const wasOpenRef = useRef(open);
+
+	const resetDraft = () => {
+		setScope(initialScopeRef.current);
+		setPercentInput("10");
+		setFixedRubInput("0");
+		setRoundMode("round_50");
+		setSubmitError(null);
+	};
+
+	useEffect(() => {
+		if (open && !wasOpenRef.current) {
+			resetDraft();
+		}
+		wasOpenRef.current = open;
+	}, [open]);
 
 	const effectiveScope: BulkAdjustScope =
 		scope === "selected" && !hasSelection
@@ -130,25 +266,28 @@ export const BulkPriceAdjusterSheet: React.FC<BulkPriceAdjusterSheetProps> = ({
 		return allItems;
 	}, [effectiveScope, hasSelection, selectedIds, allItems, hasCategoryFilter, visibleCategoryItems]);
 
-	const parsedPercentStrict = percentInput.trim() === "" ? 0 : parseStrictFiniteNumber(percentInput);
-	const parsedFixedRubStrict = fixedRubInput.trim() === "" ? 0 : parseStrictFiniteNumber(fixedRubInput);
-	const percentInputError =
-		percentInput.trim() !== "" && parsedPercentStrict === null
-			? "Укажите процент цифрами, например 10 или -5"
-			: undefined;
-	const fixedRubInputError =
-		fixedRubInput.trim() !== "" && parsedFixedRubStrict === null
-			? "Укажите сумму цифрами, например 500 или -250,50"
-			: undefined;
-	const parsedPercent = parsedPercentStrict ?? 0;
-	const parsedFixedRub = parsedFixedRubStrict ?? 0;
+	const validation = useMemo(
+		() => validateBulkAdjustInputs(percentInput, fixedRubInput),
+		[percentInput, fixedRubInput],
+	);
+	const hasInputError = Boolean(validation.percentError || validation.fixedRubError);
 
 	const previewRows = useMemo(() => {
-		return targetItems.slice(0, 8).map((item) => {
+		return targetItems.slice(0, 8).map((item): BulkAdjustCandidateItem & {
+			readonly afterKopecks: number | null;
+			readonly deltaKopecks: number | null;
+		} => {
+			if (hasInputError || validation.percent === null || validation.fixedRub === null) {
+				return {
+					...item,
+					afterKopecks: null,
+					deltaKopecks: null,
+				};
+			}
 			const afterKopecks = computeBulkAdjustedClientKopecks(
 				item.priceKopecks,
-				parsedPercent,
-				parsedFixedRub,
+				validation.percent,
+				validation.fixedRub,
 				roundMode,
 			);
 			return {
@@ -157,7 +296,7 @@ export const BulkPriceAdjusterSheet: React.FC<BulkPriceAdjusterSheetProps> = ({
 				deltaKopecks: afterKopecks - item.priceKopecks,
 			};
 		});
-	}, [targetItems, parsedPercent, parsedFixedRub, roundMode]);
+	}, [targetItems, hasInputError, validation.percent, validation.fixedRub, roundMode]);
 
 	const scopeOptions = useMemo(() => {
 		const opts: Array<{ value: BulkAdjustScope; label: string }> = [];
@@ -171,69 +310,68 @@ export const BulkPriceAdjusterSheet: React.FC<BulkPriceAdjusterSheetProps> = ({
 		return opts;
 	}, [hasSelection, selectedIds.length, hasCategoryFilter, visibleCategoryItems.length, allItems.length]);
 
+	const resetDraftAndClose = () => {
+		resetDraft();
+		onClose();
+	};
+
 	const handleSubmit = async () => {
-		if (percentInputError || fixedRubInputError) {
-			setSubmitError(percentInputError ?? fixedRubInputError ?? "Проверьте введённые значения");
+		if (hasInputError || validation.percent === null || validation.fixedRub === null) {
+			setSubmitError(
+				validation.percentError ?? validation.fixedRubError ?? "Проверьте введённые значения",
+			);
 			return;
 		}
+		if (targetItems.length === 0) {
+			setSubmitError("Нет позиций для пересчёта — выберите услуги или измените фильтр.");
+			return;
+		}
+		const fixedKopecksChange = rublesToKopecks(validation.fixedRub);
+		if (validation.percent === 0 && fixedKopecksChange === 0 && roundMode === "none") {
+			setSubmitError("Укажите процент, фиксированный сдвиг или правило округления.");
+			return;
+		}
+
 		setSubmitError(null);
 		setIsSubmitting(true);
 		try {
-			const bodyPayload: Record<string, unknown> = {
-				percentChange: parsedPercent,
-				fixedKopecksChange: rublesToKopecks(parsedFixedRub),
+			const payload: BulkPriceAdjustRequest = {
+				percentChange: validation.percent,
+				fixedKopecksChange,
 				roundMode,
 				dryRun: false,
+				...(effectiveScope === "selected" && hasSelection
+					? { serviceIds: [...selectedIds] }
+					: effectiveScope === "category" && activeCategory && activeCategory !== "all"
+						? { category: activeCategory }
+						: {}),
 			};
-			if (effectiveScope === "selected" && hasSelection) {
-				bodyPayload.serviceIds = [...selectedIds];
-			} else if (effectiveScope === "category" && activeCategory && activeCategory !== "all") {
-				bodyPayload.category = activeCategory;
+
+			const data = await bulkAdjustPricelistApi(payload);
+			const outcome = resolveBulkAdjustResponseOutcome(data);
+
+			if (outcome.kind === "empty") {
+				const msg = "Ни одна позиция не обновилась — проверьте фильтр или список услуг.";
+				setSubmitError(msg);
+				showToast(msg, "warning");
+				return;
+			}
+			if (outcome.kind === "incomplete") {
+				clientLogger.warn("BulkPriceAdjusterSheet received updatedCount without item prices", {
+					updatedCount: outcome.updatedCount,
+				});
+				const msg = "Не удалось применить индексацию: сервер не вернул обновлённые цены.";
+				setSubmitError(msg);
+				showToast(msg, "warning");
+				return;
 			}
 
-			const res = await fetch("/api/pricelist/bulk-adjust", {
-				method: "POST",
-				headers: {
-					...getDenteAuthHeaders({ "Content-Type": "application/json" }),
-					"Idempotency-Key": generateUuidV7(),
-				},
-				body: JSON.stringify(bodyPayload),
-			});
-
-			const data = await parseJsonResponse<Record<string, unknown>>(
-				res,
-				isPlainRecord,
-				"Не удалось выполнить индексацию цен",
+			await onApplied(outcome.updatedMap);
+			showToast(
+				`Цены обновлены для ${countLabel(outcome.updatedCount, "позиции", "позиций", "позиций")}`,
+				"success",
 			);
-
-			const updatedMap = new Map<string, number>();
-			const rawItems = Array.isArray(data.items) ? data.items : [];
-			for (const entry of rawItems) {
-				if (!isPlainRecord(entry)) continue;
-				const id = typeof entry.id === "string" ? entry.id : null;
-				const kopecks =
-					typeof entry.priceKopecks === "number" && Number.isFinite(entry.priceKopecks)
-						? Math.round(entry.priceKopecks)
-						: typeof entry.basePriceRub === "number" && Number.isFinite(entry.basePriceRub)
-							? rublesToKopecks(entry.basePriceRub)
-							: null;
-				if (id && kopecks !== null) {
-					updatedMap.set(id, kopecks);
-				}
-			}
-
-			if (updatedMap.size === 0) {
-				for (const item of targetItems) {
-					updatedMap.set(
-						item.id,
-						computeBulkAdjustedClientKopecks(item.priceKopecks, parsedPercent, parsedFixedRub, roundMode),
-					);
-				}
-			}
-
-			await onApplied(updatedMap);
-			const updatedCount = typeof data.updatedCount === "number" ? data.updatedCount : targetItems.length;
-			showToast(`Цены обновлены для ${updatedCount} позиций`, "success");
+			resetDraft();
 			onClose();
 		} catch (err) {
 			const message = err instanceof Error ? err.message : "Ошибка сохранения новых цен";
@@ -244,34 +382,38 @@ export const BulkPriceAdjusterSheet: React.FC<BulkPriceAdjusterSheetProps> = ({
 		}
 	};
 
-	const resetDraftAndClose = () => {
-		setSubmitError(null);
-		onClose();
-	};
+	const applyButtonLabel = `Применить к ${countLabel(targetItems.length, "позиции", "позициям", "позициям")}`;
 
 	return (
 		<DenteDrawer
 			open={open}
 			onClose={resetDraftAndClose}
 			title="Массовая индексация цен"
-			subtitle="Массовый пересчёт прайса и предпросмотр"
+			subtitle="Предпросмотр новых цен перед сохранением"
 			side="right"
 			widthPx={440}
 			testId="bulk-price-adjuster-sheet"
-			footer={
+					footer={
 				<>
-					<DenteButton variant="secondary" size="md" type="button" onClick={resetDraftAndClose}>
+					<DenteButton
+						variant="secondary"
+						size="md"
+						type="button"
+						className="max-md:w-full"
+						onClick={resetDraftAndClose}
+					>
 						Отмена
 					</DenteButton>
 					<DenteButton
 						variant="primary"
 						size="md"
 						type="button"
+						className="max-md:w-full"
 						loading={isSubmitting}
 						onClick={() => void handleSubmit()}
 						data-testid="bulk-adjust-apply-btn"
 					>
-						Применить к {targetItems.length} позициям
+						{applyButtonLabel}
 					</DenteButton>
 				</>
 			}
@@ -293,7 +435,10 @@ export const BulkPriceAdjusterSheet: React.FC<BulkPriceAdjusterSheetProps> = ({
 					<span className="text-xs font-medium text-[var(--ink-muted)]">Быстрая корректировка, %</span>
 					<div className="flex flex-wrap gap-1.5">
 						{PERCENT_PRESETS.map((preset) => {
-							const active = parsedPercent === preset;
+							const active =
+								!validation.percentError &&
+								percentInput.trim() !== "" &&
+								validation.percent === preset;
 							return (
 								<DenteButton
 									key={preset}
@@ -301,20 +446,23 @@ export const BulkPriceAdjusterSheet: React.FC<BulkPriceAdjusterSheetProps> = ({
 									size="sm"
 									type="button"
 									className={active ? "border-[var(--primary)] text-[var(--primary)]" : ""}
-									onClick={() => setPercentInput(String(preset))}
+									onClick={() => {
+										setPercentInput(String(preset));
+										if (submitError) setSubmitError(null);
+									}}
 								>
 									{preset > 0 ? `+${preset}%` : `${preset}%`}
 								</DenteButton>
 							);
 						})}
 					</div>
-					<div className="grid grid-cols-2 gap-3 pt-1">
+					<div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3 pt-1">
 						<DenteInput
 							label="Процент изменения, %"
 							type="text"
 							inputMode="decimal"
 							value={percentInput}
-							error={percentInputError}
+							error={validation.percentError}
 							onChange={(e) => {
 								setPercentInput(e.target.value);
 								if (submitError) setSubmitError(null);
@@ -326,7 +474,7 @@ export const BulkPriceAdjusterSheet: React.FC<BulkPriceAdjusterSheetProps> = ({
 							type="text"
 							inputMode="decimal"
 							value={fixedRubInput}
-							error={fixedRubInputError}
+							error={validation.fixedRubError}
 							onChange={(e) => {
 								setFixedRubInput(e.target.value);
 								if (submitError) setSubmitError(null);
@@ -354,7 +502,11 @@ export const BulkPriceAdjusterSheet: React.FC<BulkPriceAdjusterSheetProps> = ({
 				</div>
 
 				{submitError && (
-					<div className="p-3 rounded-xl border border-[var(--bad-fg)]/30 bg-[var(--bad-bg)] text-xs text-[var(--bad-fg)]">
+					<div
+						className="p-3 rounded-xl border border-[var(--bad-fg)]/30 bg-[var(--bad-bg)] text-xs text-[var(--bad-fg)]"
+						role="alert"
+						data-testid="bulk-adjust-submit-error"
+					>
 						{submitError}
 					</div>
 				)}
@@ -370,13 +522,13 @@ export const BulkPriceAdjusterSheet: React.FC<BulkPriceAdjusterSheetProps> = ({
 					<div className="rounded-xl border border-[var(--line)] bg-[var(--paper)] divide-y divide-[var(--line)] overflow-hidden">
 						{previewRows.length === 0 ? (
 							<div className="p-4 text-center text-xs text-[var(--ink-muted)]">
-								Нет позиций для пересчёта
+								Нет позиций для пересчёта — выберите услуги или измените фильтр
 							</div>
 						) : (
 							previewRows.map((row) => (
 								<div key={row.id} className="px-3 py-2.5 flex items-center justify-between gap-2 text-xs">
 									<div className="min-w-0 flex-1">
-										<div className="font-medium text-[var(--ink)] truncate">{row.title}</div>
+										<div className="font-medium text-[var(--ink)] break-words leading-snug">{row.title}</div>
 										<div className="text-[11px] text-[var(--ink-muted)]">
 											{row.code || `${Math.round(kopecksToRubles(row.priceKopecks))} ₽`}
 										</div>
@@ -384,11 +536,26 @@ export const BulkPriceAdjusterSheet: React.FC<BulkPriceAdjusterSheetProps> = ({
 									<div className="flex items-center gap-1.5 shrink-0">
 										<DenteMoney kopecks={row.priceKopecks} size="xs" emphasize="muted" />
 										<ArrowRight className="w-3 h-3 text-[var(--ink-muted)]" />
-										<DenteMoney
-											kopecks={row.afterKopecks}
-											size="sm"
-											emphasize={row.deltaKopecks > 0 ? "positive" : row.deltaKopecks < 0 ? "debt" : "default"}
-										/>
+										{row.afterKopecks === null || row.deltaKopecks === null ? (
+											<span
+												className="font-mono text-sm font-semibold text-[var(--ink-muted)]"
+												data-testid="bulk-adjust-preview-invalid"
+											>
+												—
+											</span>
+										) : (
+											<DenteMoney
+												kopecks={row.afterKopecks}
+												size="sm"
+												emphasize={
+													row.deltaKopecks > 0
+														? "positive"
+														: row.deltaKopecks < 0
+															? "debt"
+															: "default"
+												}
+											/>
+										)}
 									</div>
 								</div>
 							))

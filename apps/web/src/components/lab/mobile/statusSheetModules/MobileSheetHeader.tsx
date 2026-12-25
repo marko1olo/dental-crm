@@ -22,7 +22,7 @@ export function MobileSheetHeader({ order, onClose }: MobileSheetHeaderProps): R
 			<div className="mobile-lab-sheet-header">
 				<div className="min-w-0 flex-1">
 					<div className="mobile-lab-sheet-title truncate">
-						{order.patientName || "Пациент"}
+						{order.patientName?.trim() || "—"}
 					</div>
 					<div className="mobile-lab-sheet-subtitle flex items-center gap-2">
 						<span className="font-mono font-bold text-[var(--primary)]">

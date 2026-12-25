@@ -36,10 +36,10 @@ export function LabOrderCardHeader({
 				</span>
 				<div className="min-w-0 flex-1">
 					<h3 className="text-xs sm:text-sm font-bold text-[var(--ink)] m-0 break-words leading-snug">
-						{order.patientName || "Пациент"}
+						{order.patientName?.trim() || "—"}
 					</h3>
 					<span className="text-xs text-[var(--muted)] block break-words leading-snug">
-						Врач: {order.doctorName || "Не указан"}
+						Врач: {order.doctorName?.trim() || "—"}
 					</span>
 				</div>
 			</div>

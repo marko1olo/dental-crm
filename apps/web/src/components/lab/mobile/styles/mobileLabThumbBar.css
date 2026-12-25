@@ -7,15 +7,24 @@
 	right: 0;
 	width: 100%;
 	z-index: 25;
-	padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px));
+	padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px));
 	box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
-	background: color-mix(in srgb, var(--paper-strong) 92%, transparent);
-	backdrop-filter: blur(20px);
-	-webkit-backdrop-filter: blur(20px);
+	background: var(--paper-strong);
 	border-top: 1px solid var(--line);
 	display: flex;
 	align-items: center;
 	justify-content: center;
+}
+
+body:has(.dnt-bottom-nav, .mobile-tab-bar, .dente-mobile-tab-bar) .mobile-lab-thumb-bar {
+	position: relative;
+	left: auto;
+	right: auto;
+	bottom: auto;
+	z-index: 10;
+	margin-top: 4px;
+	padding: 10px 12px calc(var(--mobile-nav-height, 68px) + 16px + env(safe-area-inset-bottom, 0px));
+	box-shadow: none;
 }
 
 .mobile-lab-primary-cta {

@@ -60,7 +60,7 @@ export function useLabOrdersModals() {
 			id: order.id || "ztl-order",
 			orderNumber: String(order.orderNumber || (order.id ? order.id.slice(0, 8) : "ЗТЛ-1")),
 			patientId: order.patientId ?? undefined,
-			patientName: order.patientName || "Пациент",
+			patientName: order.patientName?.trim() || "—",
 			doctorName: order.doctorName ?? undefined,
 			doctorId: order.doctorId ?? undefined,
 			toothFdi: order.toothFdi ?? undefined,

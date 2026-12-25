@@ -27,16 +27,17 @@ export interface DentalLabFinancialGateProps {
 export const DentalLabFinancialGate: React.FC<DentalLabFinancialGateProps> = ({
 	gateResult,
 	isOpen = true,
+	doctorName,
+	defaultDoctorName,
 	variant = "banner",
 	onConfirmOverride,
 }) => {
 	if (!isOpen) return null;
 
+	const resolvedDoctorName = doctorName?.trim() || defaultDoctorName?.trim() || "";
 	const isPaid =
 		gateResult.paidPercent >= 100 ||
 		(gateResult.isGatePassed && gateResult.missingAdvanceRub <= 0);
-	const missingRub = gateResult.missingAdvanceRub || 0;
-	const missingFormatted = `${missingRub.toLocaleString("ru-RU")} ₽`;
 	const debtLabel = "Аванс 50% ожидает внесения (пациент оплатит на примерке)";
 	const label = isPaid ? "Оплачено 100%" : debtLabel;
 
@@ -45,6 +46,7 @@ export const DentalLabFinancialGate: React.FC<DentalLabFinancialGateProps> = ({
 			<DentalLabFinancialGateModal
 				isPaid={isPaid}
 				label={label}
+				doctorName={resolvedDoctorName}
 				onConfirmOverride={onConfirmOverride}
 			/>
 		);
@@ -55,6 +57,7 @@ export const DentalLabFinancialGate: React.FC<DentalLabFinancialGateProps> = ({
 			gateResult={gateResult}
 			isPaid={isPaid}
 			label={label}
+			doctorName={resolvedDoctorName}
 			onConfirmOverride={onConfirmOverride}
 		/>
 	);

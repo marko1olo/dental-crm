@@ -90,7 +90,7 @@ export function useLabTrackingState({
 			return;
 		}
 		if ((stageToSet === "in_progress" || stageToSet === "sent" || stageToSet === "sent_to_lab") && !financialGateResult.isGatePassed && !gateOverride) {
-			setGateOverride(createDoctorClinicalOverride(order.doctorName || "Лечащий врач", "Перевод этапа ЗТЛ — автономия врача"));
+			setGateOverride(createDoctorClinicalOverride(order.doctorName?.trim() || "", "Перевод этапа ЗТЛ — автономия врача"));
 		}
 		setIsUpdating(true);
 		try {

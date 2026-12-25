@@ -5,7 +5,7 @@
 	flex-direction: column;
 	flex: 1 1 auto;
 	gap: 12px;
-	padding: 4px 12px 16px;
+	padding: 4px 12px calc(var(--mobile-nav-height, 68px) + 16px + env(safe-area-inset-bottom, 0px));
 	width: 100%;
 }
 

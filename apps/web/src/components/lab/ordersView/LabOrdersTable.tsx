@@ -177,9 +177,9 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "orderNumber",
 				header: "№ Наряда",
-				widthClass: "w-[74px]",
+				widthClass: "w-[146px] overflow-hidden",
 				render: (order) => (
-					<span className="font-mono font-bold text-xs text-[var(--teal-text)] whitespace-nowrap">
+					<span className="font-mono font-bold text-xs text-[var(--teal-text)] whitespace-nowrap block truncate" title={formatLabOrderDisplayNumber(order)}>
 						{formatLabOrderDisplayNumber(order)}
 					</span>
 				),
@@ -187,11 +187,11 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "patient",
 				header: "Пациент",
-				widthClass: "w-[126px]",
+				widthClass: "w-[122px]",
 				render: (order) => (
 					<div className="flex items-center gap-1 flex-wrap min-w-0">
-						<span className="font-bold text-xs text-[var(--ink)] break-words leading-snug" title={order.patientName}>
-							{order.patientName || "Пациент"}
+						<span className="font-bold text-xs text-[var(--ink)] break-words leading-snug" title={order.patientName?.trim() || undefined}>
+							{order.patientName?.trim() || "—"}
 						</span>
 						{order.stageNumber ? (
 							<span className="px-1.5 py-0.5 rounded text-xs font-semibold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 shrink-0">
@@ -204,7 +204,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "tooth",
 				header: "Зуб",
-				widthClass: "w-[80px]",
+				widthClass: "w-[66px]",
 				align: "center",
 				render: (order) => (
 					<span
@@ -218,7 +218,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "construction",
 				header: "Конструкция и материал",
-				widthClass: "min-w-[144px]",
+				widthClass: "min-w-[132px]",
 				render: (order) => {
 					const title = formatLabConstructionTitle(order.constructionType, order.material ?? undefined);
 					const displayMaterial = formatLabMaterial(order.material);
@@ -256,19 +256,19 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "status",
 				header: "Статус ЗТЛ",
-				widthClass: "w-[148px] whitespace-nowrap",
+				widthClass: "w-[128px] whitespace-nowrap",
 				render: (order) => rowProps.getStatusBadge(order.status),
 			},
 			{
 				key: "dueDate",
 				header: "Срок",
-				widthClass: "w-[136px] whitespace-nowrap",
+				widthClass: "w-[116px] whitespace-nowrap",
 				render: (order) => renderLabDueBadge(order),
 			},
 			{
 				key: "price",
 				header: "Стоимость",
-				widthClass: "w-[84px]",
+				widthClass: "w-[78px]",
 				align: "right",
 				render: (order) => {
 					const kopecks = resolveOrderPriceKopecks(order);
@@ -299,7 +299,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "actions",
 				header: "Действия",
-				widthClass: "w-[286px] whitespace-nowrap",
+				widthClass: "w-[266px] whitespace-nowrap pr-2",
 				align: "right",
 				render: (order) => (
 					<div onClick={(e) => e.stopPropagation()} className="flex items-center justify-end">
@@ -352,7 +352,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 					getRowKey={(order, idx) => order.id || `lab-ord-${idx}`}
 					rowHeightPx={56}
 					containerHeightPx={560}
-					className="[&_table]:table-fixed [&_table]:min-w-[1150px] [&_th]:px-1.5 [&_td]:px-1.5"
+					className="[&_table]:table-fixed [&_table]:w-full [&_table]:min-w-[1100px] [&_th]:px-1 [&_td]:px-1"
 					ariaLabel="Реестр заказ-нарядов в зуботехническую лабораторию"
 					onRowClick={(order) => {
 						if (order.id) rowProps.onSelectTimelineOrder(order.id);
@@ -390,7 +390,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 												</div>
 											)}
 											<span className="font-mono font-bold text-xs text-[var(--primary)]">{num}</span>
-											<span className="font-semibold text-sm text-[var(--ink)] truncate">{order.patientName || "Пациент"}</span>
+											<span className="font-semibold text-sm text-[var(--ink)] truncate">{order.patientName?.trim() || "—"}</span>
 										</div>
 										{rowProps.getStatusBadge(order.status)}
 									</div>

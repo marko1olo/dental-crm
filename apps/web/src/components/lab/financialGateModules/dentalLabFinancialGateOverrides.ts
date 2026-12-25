@@ -4,7 +4,7 @@ export function createDoctorClinicalOverride(
 ) {
 	return {
 		authorized: true,
-		doctorName: doctorName.trim() || "Лечащий врач",
+		doctorName: doctorName.trim(),
 		timestampIso: new Date().toISOString(),
 		reason: reason.trim(),
 	};
@@ -16,7 +16,7 @@ export function createChiefDoctorOverride(
 ) {
 	return {
 		authorized: true,
-		doctorName: doctorName.trim() || "Главный врач клиники",
+		doctorName: doctorName.trim(),
 		timestampIso: new Date().toISOString(),
 		reason: reason.trim(),
 	};

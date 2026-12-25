@@ -190,7 +190,7 @@ export const DenteDrawer: React.FC<DenteDrawerProps> = ({
 					{children}
 				</div>
 				{footer ? (
-					<div className="modal-footer px-4 py-3 border-t border-[var(--line-strong)] bg-[var(--paper-soft)] flex items-center justify-end gap-2 shrink-0">
+					<div className="modal-footer relative z-10 px-4 py-3 border-t border-[var(--line-strong)] bg-[var(--paper)] flex items-center justify-end gap-2 shrink-0 max-md:flex-col-reverse max-md:items-stretch max-md:gap-2.5 max-md:pb-[max(16px,env(safe-area-inset-bottom,16px))]">
 						{footer}
 					</div>
 				) : null}

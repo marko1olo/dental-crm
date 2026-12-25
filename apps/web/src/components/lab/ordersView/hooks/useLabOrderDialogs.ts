@@ -4,9 +4,12 @@ export function createTechnicianCommentPrompt(
 	order: DentalLabOrderData,
 	onSubmit: (comment: string) => Promise<void> | void,
 ) {
+	const patientLabel = order.patientName?.trim();
 	return {
 		title: `Комментарий зубному технику · ${order.orderNumber || (order.id ? `#${order.id.slice(0, 8)}` : "ЗТЛ")}`,
-		description: `Сообщение для техника ЗТЛ по наряду пациента ${order.patientName || "Пациент"}:`,
+		description: patientLabel
+			? `Сообщение для техника ЗТЛ по наряду пациента ${patientLabel}:`
+			: "Сообщение для техника ЗТЛ по наряду:",
 		submitLabel: "Отправить технику",
 		submitVariant: "teal" as const,
 		multiline: true,

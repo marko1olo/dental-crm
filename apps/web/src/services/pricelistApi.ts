@@ -13,6 +13,7 @@
  */
 
 import { z } from "zod";
+import { generateUuidV7 } from "@dental/shared";
 import {
 	HttpResponseError,
 	extractCleanServerErrorMessage,
@@ -21,6 +22,7 @@ import {
 } from "../lib/apiResponseHandler";
 import {
 	denteAdminSecretHeaderName,
+	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from "../lib/denteRequestHeaders";
 import {
@@ -467,4 +469,108 @@ export async function updateServiceBomApi(
 		);
 	}
 	return parsed.data.bom;
+}
+
+export const bulkPriceAdjustItemSchema = z
+	.object({
+		id: z.string(),
+		priceKopecks: bigintKopecksJsonSchema.optional(),
+		basePriceRub: z.number().finite().optional(),
+	})
+	.passthrough();
+
+export const bulkPriceAdjustResponseSchema = z
+	.object({
+		success: z.literal(true),
+		dryRun: z.boolean().optional(),
+		updatedCount: z.number().int().nonnegative(),
+		previewCount: z.number().int().nonnegative().optional(),
+		items: z.array(bulkPriceAdjustItemSchema),
+	})
+	.passthrough();
+
+export type BulkPriceAdjustResponse = z.infer<typeof bulkPriceAdjustResponseSchema>;
+
+export interface BulkPriceAdjustRequest {
+	readonly percentChange?: number | undefined;
+	readonly fixedKopecksChange?: number | undefined;
+	readonly roundMode: "none" | "round_10" | "round_50" | "round_100" | "round_500";
+	readonly category?: string | undefined;
+	readonly specialty?: string | undefined;
+	readonly serviceIds?: readonly string[] | undefined;
+	readonly dryRun?: boolean | undefined;
+}
+
+function defaultBulkAdjustError(status: number): string {
+	switch (status) {
+		case 400:
+			return "Проверьте параметры индексации цен и повторите попытку.";
+		case 401:
+			return "Требуется вход в систему для изменения цен прейскуранта.";
+		case 403:
+			return "Недостаточно прав для массового изменения цен.";
+		case 409:
+			return "Цены изменились параллельно. Обновите прейскурант и повторите попытку.";
+		case 422:
+			return "Сервер отклонил параметры индексации. Проверьте процент и сдвиг.";
+		case 429:
+			return "Слишком много запросов. Подождите немного и повторите попытку.";
+		default:
+			if (status >= 500) {
+				return "Не удалось выполнить индексацию цен из-за сбоя сервера. Повторите попытку позже.";
+			}
+			return "Не удалось выполнить индексацию цен. Повторите попытку.";
+	}
+}
+
+export async function bulkAdjustPricelistApi(
+	payload: BulkPriceAdjustRequest,
+	options?: PricelistRequestOptions & { readonly idempotencyKey?: string | undefined },
+): Promise<BulkPriceAdjustResponse> {
+	const res = await fetch("/api/pricelist/bulk-adjust", {
+		method: "POST",
+		headers: {
+			...denteClinicalMutationHeaders({
+				"Content-Type": "application/json",
+				...stripForbiddenAdminSecret(options?.headers),
+			}),
+			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+		},
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+
+	if (!res.ok) {
+		throw await buildCleanPricelistError(res, defaultBulkAdjustError);
+	}
+
+	let raw: unknown;
+	try {
+		raw = await res.json();
+	} catch (err: unknown) {
+		clientLogger.warn(
+			"[pricelistApi] Некорректный JSON при массовой индексации цен",
+			err,
+			{ module: "Network" },
+		);
+		throw new HttpResponseError(
+			"Не удалось прочитать ответ индексации цен: повреждённый ответ сервера.",
+			res.status,
+		);
+	}
+
+	const parsed = bulkPriceAdjustResponseSchema.safeParse(raw);
+	if (!parsed.success) {
+		clientLogger.warn(
+			"[pricelistApi] Ответ массовой индексации цен не прошёл проверку структуры",
+			{ status: res.status },
+			{ module: "Network" },
+		);
+		throw new HttpResponseError(
+			"Не удалось применить индексацию цен: неожиданный формат ответа сервера.",
+			res.status,
+		);
+	}
+
+	return parsed.data;
 }

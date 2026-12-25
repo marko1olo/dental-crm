@@ -23,7 +23,7 @@ export function LabAttachHeader({
 			<div className="min-w-0">
 				<p className="text-[11px] text-[var(--ink-muted)] m-0 truncate">
 					Наряд #{order.id ? order.id.slice(0, 8) : ""} ·{" "}
-					{order.patientName || "Пациент"} (зуб {order.toothFdi || "—"})
+					{order.patientName?.trim() || "—"} (зуб {order.toothFdi || "—"})
 				</p>
 			</div>
 		</div>
@@ -214,7 +214,7 @@ export function LabAttachScanModal({
 			open={isOpen}
 			onClose={onClose}
 			title="Прикрепление 3D-скана и фото (ЗТЛ)"
-			subtitle={`Наряд #${order.id ? order.id.slice(0, 8) : ""} · ${order.patientName || "Пациент"} (зуб ${order.toothFdi || "—"})`}
+			subtitle={`Наряд #${order.id ? order.id.slice(0, 8) : ""} · ${order.patientName?.trim() || "—"} (зуб ${order.toothFdi || "—"})`}
 			size="md"
 			testId="lab-attach-scan-modal"
 		>

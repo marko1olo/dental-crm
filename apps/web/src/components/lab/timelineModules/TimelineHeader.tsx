@@ -22,7 +22,7 @@ export function TimelineHeader({ order, collision }: TimelineHeaderProps): React
 							Клинико-лабораторный маршрут ЗТЛ (6 этапов)
 						</h4>
 						<p className="text-[11px] text-[var(--muted)] m-0">
-							Наряд: <strong className="font-mono text-teal-600 dark:text-teal-400">{orderNum}</strong> · Пациент: {order.patientName || "Пациент"}
+							Наряд: <strong className="font-mono text-teal-600 dark:text-teal-400">{orderNum}</strong> · Пациент: {order.patientName?.trim() || "—"}
 						</p>
 					</div>
 				</div>

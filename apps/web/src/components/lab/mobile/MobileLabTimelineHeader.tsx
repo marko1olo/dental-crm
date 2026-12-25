@@ -1,5 +1,5 @@
 import React from "react";
-import { FlaskConical, Layers, RefreshCw, Search, X } from "lucide-react";
+import { FlaskConical, Layers, Plus, RefreshCw, Search, X } from "lucide-react";
 import { DenteButton, DenteInput } from "../../ui/index.js";
 import { CopilotContextActionButton } from "../../copilot/CopilotContextActionButton";
 
@@ -11,6 +11,7 @@ export interface MobileLabTimelineHeaderProps {
 	readonly filterTabs: readonly { id: string; label: string; count: number }[];
 	readonly isLoading: boolean;
 	readonly onRefresh: () => void;
+	readonly onOpenNewOrder?: (() => void) | undefined;
 	readonly onOpenTrackerModal: () => void;
 	readonly showOrdersControls?: boolean | undefined;
 }
@@ -18,7 +19,7 @@ export interface MobileLabTimelineHeaderProps {
 export function MobileLabTimelineHeader(props: MobileLabTimelineHeaderProps): React.JSX.Element {
 	const {
 		searchQuery, setSearchQuery, statusFilter, setStatusFilter,
-		filterTabs, isLoading, onRefresh, onOpenTrackerModal, showOrdersControls = true,
+		filterTabs, isLoading, onRefresh, onOpenNewOrder, onOpenTrackerModal, showOrdersControls = true,
 	} = props;
 
 	return (
@@ -72,6 +73,19 @@ export function MobileLabTimelineHeader(props: MobileLabTimelineHeaderProps): Re
 							title="Трекер этапов лаборатории"
 							data-testid="mobile-lab-open-tracker-btn"
 							leftIcon={<Layers className="w-4 h-4 text-[var(--ink-muted)]" />}
+						/>
+					)}
+					{showOrdersControls && onOpenNewOrder && (
+						<DenteButton
+							type="button"
+							variant="primary"
+							size="md"
+							onClick={onOpenNewOrder}
+							className="w-11 h-11 min-w-[44px] min-h-[44px] px-0 rounded-xl shrink-0"
+							aria-label="Новый наряд"
+							title="Новый наряд"
+							data-testid="mobile-lab-add-order-btn"
+							leftIcon={<Plus className="w-4 h-4 shrink-0" />}
 						/>
 					)}
 				</div>

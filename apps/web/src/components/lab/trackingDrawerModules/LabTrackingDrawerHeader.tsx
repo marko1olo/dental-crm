@@ -28,7 +28,7 @@ export function LabTrackingDrawerHeader({
 						</span>
 					</div>
 					<p className="text-xs text-[var(--ink-muted)] m-0 mt-0.5">
-						Пациент: <span className="font-bold text-[var(--ink)]">{order.patientName || "Пациент"}</span> · Врач: <span className="font-bold text-[var(--ink)]">{order.doctorName || "Лечащий врач"}</span>
+						Пациент: <span className="font-bold text-[var(--ink)]">{order.patientName?.trim() || "—"}</span> · Врач: <span className="font-bold text-[var(--ink)]">{order.doctorName?.trim() || "—"}</span>
 					</p>
 				</div>
 			</div>

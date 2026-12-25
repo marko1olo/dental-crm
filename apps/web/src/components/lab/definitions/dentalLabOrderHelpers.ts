@@ -26,7 +26,9 @@ export function formatLabConstructionTitle(type?: string | null, material?: stri
 		aligner_splint: "Каппа / элайнер",
 		surgical_guide: "Хирургический шаблон",
 	};
-	return map[raw] || raw;
+	if (map[raw]) return map[raw];
+	const formattedMaterial = formatLabMaterial(raw);
+	return formattedMaterial || raw;
 }
 
 /**

@@ -17,8 +17,8 @@ export function MobileLabOrderCard({ order, onSelect }: MobileLabOrderCardProps)
 	const toothDisplay = order.toothFdi ? `Зуб ${order.toothFdi}` : order.selectedTeeth?.length ? `Зуб ${order.selectedTeeth.join(", ")}` : "Челюсть";
 	const constructionDisplay = formatLabConstructionTitle(order.constructionType, order.material ?? undefined);
 	const swatchBg = SHADE_SWATCH_MAP[order.colorVita?.toUpperCase() ?? ""]?.bg || "#f4eedb";
-	const labName = order.labName || "Центральная CAD/CAM лаборатория";
-	const techName = order.technicianName || "Дежурный техник";
+	const labName = order.labName?.trim() || "—";
+	const techName = order.technicianName?.trim() || "";
 	const labPhone = order.labPhone?.trim() || "";
 	const stageIdx = getOrderStageIndex(order);
 	const deadline = formatMobileDeadlineAndTimer(order);
@@ -42,7 +42,7 @@ export function MobileLabOrderCard({ order, onSelect }: MobileLabOrderCardProps)
 		<article className="mobile-lab-card" onClick={() => onSelect(order)} data-testid={`mobile-lab-order-card-${order.id}`}>
 			<div className="mobile-lab-card-header">
 				<div className="mobile-lab-patient-block">
-					<div className="mobile-lab-patient-name" title={order.patientName}>{order.patientName || "Пациент"}</div>
+					<div className="mobile-lab-patient-name" title={order.patientName?.trim() || undefined}>{order.patientName?.trim() || "—"}</div>
 					<div className="flex items-center gap-1.5 flex-wrap">
 						<span className="mobile-lab-order-id">{orderNum}</span>
 						<span
@@ -78,7 +78,7 @@ export function MobileLabOrderCard({ order, onSelect }: MobileLabOrderCardProps)
 				)}
 				<div className="mobile-lab-info-block">
 					<div className="mobile-lab-name-text">{labName}</div>
-					<div className="mobile-lab-tech-text">{techName}</div>
+					{techName ? <div className="mobile-lab-tech-text">{techName}</div> : null}
 				</div>
 			</div>
 

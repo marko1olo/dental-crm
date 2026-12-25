@@ -27,7 +27,7 @@ export function LabTrackingDrawer({
 			<BankInstallmentQrModal
 				isOpen={state.isInstallmentModalOpen} onClose={() => state.setIsInstallmentModalOpen(false)}
 				stageTitle={`Наряд ЗТЛ (${order.constructionType || "Протезирование"})`}
-				stageAmountKopecks={rublesToKopecks(order.priceRub || 0)} patientId={order.patientId} patientName={order.patientName || "Пациент"}
+				stageAmountKopecks={rublesToKopecks(order.priceRub || 0)} patientId={order.patientId} patientName={order.patientName?.trim() || "—"}
 				onInstallmentApproved={() => { showToast(`Рассрочка на ${(order.priceRub || 0).toLocaleString("ru-RU")} ₽ одобрена!`, "success"); state.handleAdvanceStage(); }}
 			/>
 		);
@@ -41,7 +41,7 @@ export function LabTrackingDrawer({
 			open={isOpen}
 			onClose={onClose}
 			title={formatGostOrderNumber(order.secureToken)}
-			subtitle={`Пациент: ${order.patientName || "Пациент"} · Врач: ${order.doctorName || "Лечащий врач"}`}
+			subtitle={`Пациент: ${order.patientName?.trim() || "—"} · Врач: ${order.doctorName?.trim() || "—"}`}
 			widthPx={640}
 			testId="lab-tracking-drawer"
 			footer={
@@ -63,7 +63,7 @@ export function LabTrackingDrawer({
 			<div className="space-y-6">
 				<LabTrackingRestorationSummary
 					order={order} financialSplit={state.financialSplit} financialGateResult={state.financialGateResult}
-					gateOverride={state.gateOverride} onConfirmOverride={(o) => { state.setGateOverride(o); showToast(`Автономия: ${o.doctorName}`, "success"); }}
+					gateOverride={state.gateOverride} onConfirmOverride={(o) => { state.setGateOverride(o); const actor = o.doctorName.trim(); showToast(actor ? `Автономия: ${actor}` : "Наряд отправлен по решению врача", "success"); }}
 					onOpenInstallmentModal={() => state.setIsInstallmentModalOpen(true)}
 				/>
 				<LabTrackingPipelineStages activeStage={state.activeStage} currentStageIndex={state.currentStageIndex} handleAdvanceStage={state.handleAdvanceStage} />

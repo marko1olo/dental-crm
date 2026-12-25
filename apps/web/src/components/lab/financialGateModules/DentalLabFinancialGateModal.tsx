@@ -5,6 +5,7 @@ import { DenteButton } from "../../ui/index.js";
 export interface DentalLabFinancialGateModalProps {
 	readonly isPaid: boolean;
 	readonly label: string;
+	readonly doctorName?: string | undefined;
 	readonly hasOverride?: boolean;
 	readonly onConfirmOverride?: ((override: {
 		authorized: boolean;
@@ -17,6 +18,7 @@ export interface DentalLabFinancialGateModalProps {
 export function DentalLabFinancialGateModal({
 	isPaid,
 	label,
+	doctorName,
 	hasOverride = false,
 	onConfirmOverride,
 }: DentalLabFinancialGateModalProps) {
@@ -74,7 +76,7 @@ export function DentalLabFinancialGateModal({
 						onClick={() =>
 							onConfirmOverride({
 								authorized: true,
-								doctorName: "Лечащий врач",
+								doctorName: doctorName?.trim() || "",
 								timestampIso: new Date().toISOString(),
 								reason: "Клиническое решение лечащего врача",
 							})

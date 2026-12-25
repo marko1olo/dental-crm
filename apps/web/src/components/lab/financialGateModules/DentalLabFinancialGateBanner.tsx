@@ -7,6 +7,7 @@ export interface DentalLabFinancialGateBannerProps {
 	readonly gateResult: DentalLabFinancialGateResult;
 	readonly isPaid: boolean;
 	readonly label: string;
+	readonly doctorName?: string | undefined;
 	readonly hasOverride?: boolean;
 	readonly onConfirmOverride?: ((override: {
 		authorized: boolean;
@@ -20,6 +21,7 @@ export function DentalLabFinancialGateBanner({
 	gateResult,
 	isPaid,
 	label,
+	doctorName,
 	hasOverride = false,
 	onConfirmOverride,
 }: DentalLabFinancialGateBannerProps) {
@@ -77,7 +79,7 @@ export function DentalLabFinancialGateBanner({
 						onClick={() =>
 							onConfirmOverride({
 								authorized: true,
-								doctorName: "Лечащий врач",
+								doctorName: doctorName?.trim() || "",
 								timestampIso: new Date().toISOString(),
 								reason: "Клиническое решение лечащего врача",
 							})

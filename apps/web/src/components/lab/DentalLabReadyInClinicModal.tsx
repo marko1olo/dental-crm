@@ -59,7 +59,7 @@ export function generateReadyInClinicWhatsAppTemplate(
 		orderNumber: order.orderNumber,
 		toothFdi: order.toothFdi,
 		material: order.material,
-		doctorName: order.doctorName || "лечащий врач",
+		doctorName: order.doctorName?.trim() || undefined,
 		clinicName,
 		clinicPhone,
 		bookingUrl,
