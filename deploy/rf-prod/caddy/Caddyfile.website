@@ -1,0 +1,41 @@
+# ==============================================================================
+# DENTE CRM — STATIC SSG WEBSITE SERVER (apps/website/dist, 0 Node-RAM runtime)
+# ==============================================================================
+# Runs behind the edge Caddy reverse proxy (dentecrm.ru / partners.dentecrm.ru).
+# Listens on unprivileged port 8080 (read_only rootfs, cap_drop: ALL).
+# ==============================================================================
+
+{
+	auto_https off
+	admin off
+}
+
+:8080 {
+	root * /srv/website
+
+	handle /healthz {
+		header Content-Type "text/plain; charset=utf-8"
+		header Cache-Control "no-store"
+		respond "ok" 200
+	}
+
+	handle /assets/* {
+		header Cache-Control "public, max-age=31536000, immutable"
+		encode zstd gzip
+		file_server
+	}
+
+	handle /ab/* {
+		header Cache-Control "private, no-store"
+		encode zstd gzip
+		try_files {path} {path}/index.html =404
+		file_server
+	}
+
+	handle {
+		header Cache-Control "public, max-age=300, must-revalidate"
+		encode zstd gzip
+		try_files {path} {path}/index.html {path}.html =404
+		file_server
+	}
+}

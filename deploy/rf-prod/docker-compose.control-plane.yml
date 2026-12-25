@@ -105,6 +105,7 @@ services:
       - no-new-privileges:true
     mem_limit: 768m
     cpus: "1.0"
+    # G-3: Bind strictly to loopback (127.0.0.1) or private WireGuard/VPC IP — NEVER 0.0.0.0 on public NIC.
     ports:
       - "${RELAY_BIND_HOST:-127.0.0.1}:4050:4050"
     tmpfs:
@@ -122,6 +123,7 @@ services:
       - CONTROL_PLANE_REQUIRE_DB=true
       - CONTROL_PLANE_AUTO_MIGRATE=${CONTROL_PLANE_AUTO_MIGRATE:-true}
       - CONTROL_PLANE_RATE_LIMIT_PER_MIN=${CONTROL_PLANE_RATE_LIMIT_PER_MIN:-30}
+      - MARKETING_EVENT_RATE_LIMIT_PER_MIN=${MARKETING_EVENT_RATE_LIMIT_PER_MIN:-60}
       - CLOUD_RELAY_TOKEN=${RELAY_AUTH_TOKEN:?RELAY_AUTH_TOKEN is required}
       - DENTE_CONTROL_PLANE_ADMIN_SECRET=${CONTROL_PLANE_ADMIN_SECRET:?CONTROL_PLANE_ADMIN_SECRET is required}
       - DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM=${DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM:?DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM is required}
@@ -131,10 +133,8 @@ services:
       - CLOUD_RELAY_TRUSTED_PROXY_CIDRS=${CLOUD_RELAY_TRUSTED_PROXY_CIDRS:-127.0.0.1/32,172.16.0.0/12}
       - GATEWAY_SESSION_TOKEN_PUBLIC_KEYS_JSON=${GATEWAY_SESSION_TOKEN_PUBLIC_KEYS_JSON:-{}}
       - CLOUD_RELAY_CLINIC_PUBLIC_KEYS_JSON=${CLOUD_RELAY_CLINIC_PUBLIC_KEYS_JSON:-{}}
-      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
-      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
-      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
-      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      # G-6 (152-FZ isolation): RF Control-Plane node stores ONLY RF-resident AI provider keys.
+      # Foreign LLM/STT keys (GEMINI/OPENAI/ANTHROPIC/GROQ) belong strictly on deploy/sealed-vps/docker-compose.yml.
       - YANDEX_API_KEY=${YANDEX_API_KEY:-}
       - YANDEX_FOLDER_ID=${YANDEX_FOLDER_ID:-}
       - GIGACHAT_API_KEY=${GIGACHAT_API_KEY:-}
@@ -187,8 +187,98 @@ services:
     networks:
       - dente-control-plane-edge-net
 
+  # ----------------------------------------------------------------------------
+  # STATIC SSG MARKETING WEBSITE (G-2: Caddy, 0 Node-RAM at runtime, read-only)
+  # ----------------------------------------------------------------------------
+  dente-website:
+    image: caddy:2.9-alpine
+    container_name: dente-rf-website
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 96m
+    cpus: "0.25"
+    ports:
+      - "${WEBSITE_BIND_HOST:-127.0.0.1}:8080:8080"
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+      - /data:rw,noexec,nosuid,size=16m
+      - /config:rw,noexec,nosuid,size=16m
+    volumes:
+      - ./caddy/Caddyfile.website:/etc/caddy/Caddyfile:ro
+      - ${WEBSITE_DIST_DIR:-../../apps/website/dist}:/srv/website:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 4s
+      retries: 3
+      start_period: 5s
+    networks:
+      - dente-control-plane-edge-net
+
+  # ----------------------------------------------------------------------------
+  # CONTROL-PLANE PG18 BACKUP SIDECAR (G-2 / G-9: fail-closed pg_dump + metrics)
+  # ----------------------------------------------------------------------------
+  pg18-control-plane-backup:
+    image: postgres:18-bookworm
+    container_name: dente-rf-pg18-control-plane-backup
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    cpus: "0.5"
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    environment:
+      - TZ=${TZ:-Europe/Moscow}
+      - PGHOST=pg18-control-plane
+      - PGPORT=5432
+      - PGDATABASE=${PG_CONTROL_PLANE_DB:-dente_control_plane}
+      - PGUSER=${PG_CONTROL_PLANE_USER:?PG_CONTROL_PLANE_USER is required}
+      - PGPASSWORD=${PG_CONTROL_PLANE_PASSWORD:?PG_CONTROL_PLANE_PASSWORD is required}
+      - CP_BACKUP_DIR=/var/backups/control-plane
+      - CP_BACKUP_METRICS_DIR=/var/lib/dente-cp-metrics
+      - CP_BACKUP_RETAIN_DAYS=${CP_BACKUP_RETAIN_DAYS:-90}
+      - CP_BACKUP_HOUR_MSK=${CP_BACKUP_HOUR_MSK:-04}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        mkdir -p /var/backups/control-plane /var/lib/dente-cp-metrics
+        chown postgres:postgres /var/backups/control-plane /var/lib/dente-cp-metrics
+        exec gosu postgres /bin/sh -c 'while true; do /opt/dente-backup/control-plane-pgdump.sh --daemon-tick; sleep 300; done'
+    volumes:
+      - ./backup/control-plane-pgdump.sh:/opt/dente-backup/control-plane-pgdump.sh:ro
+      - pg18_control_plane_backups:/var/backups/control-plane
+      - cp_backup_metrics:/var/lib/dente-cp-metrics
+    depends_on:
+      pg18-control-plane:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/cp-backup-heartbeat.json && grep -q '\"status\":\"ok\"' /tmp/cp-backup-heartbeat.json && [ -f /var/lib/dente-cp-metrics/control_plane_backup.prom ] && grep -q '^dente_control_plane_last_pg_dump_success 1$' /var/lib/dente-cp-metrics/control_plane_backup.prom && [ $$(( $$(date -u +%s) - $$(awk '/^dente_control_plane_last_pg_dump_timestamp_seconds /{print $$2}' /var/lib/dente-cp-metrics/control_plane_backup.prom) )) -lt 93600 ]"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    networks:
+      - dente-control-plane-db-net
+
 volumes:
   pg18_control_plane_data:
+  pg18_control_plane_backups:
+  cp_backup_metrics:
   gateway_state:
 
 networks:

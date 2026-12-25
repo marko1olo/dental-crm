@@ -323,18 +323,33 @@ function validateAiGatewayConfig(env, errors, warnings) {
 		}
 	}
 
+	const foreignProviderKeyNames = new Set([
+		"GEMINI_API_KEY",
+		"OPENAI_API_KEY",
+		"ANTHROPIC_API_KEY",
+		"GROQ_API_KEY",
+		"DEEPSEEK_API_KEY",
+		"OPENROUTER_API_KEY",
+	]);
 	const providerKeyNames = [
 		"GEMINI_API_KEY",
 		"OPENAI_API_KEY",
 		"ANTHROPIC_API_KEY",
 		"GROQ_API_KEY",
+		"DEEPSEEK_API_KEY",
+		"OPENROUTER_API_KEY",
 		"YANDEX_API_KEY",
 		"GIGACHAT_API_KEY",
 		"SALUTESPEECH_API_KEY",
 	];
+	const contour = String(env.DENTE_CONTOUR ?? "").trim().toLowerCase();
+	const isRfContour = contour === "rf_phi" || contour === "rf_cp";
+	const allowForeignInRf = String(env.DENTE_RF_CONTOUR_ALLOW_FOREIGN_AI_KEYS ?? "").trim() === "1";
+
 	for (const keyName of providerKeyNames) {
 		const rawVal = typeof env[keyName] === "string" ? env[keyName].trim() : "";
 		if (!rawVal) continue;
+		let matchedPlaceholder = false;
 		for (const pattern of FORBIDDEN_SECRET_PATTERNS) {
 			if (pattern.test(rawVal)) {
 				errors.push({
@@ -342,9 +357,33 @@ function validateAiGatewayConfig(env, errors, warnings) {
 					key: keyName,
 					message: `${keyName} matches a forbidden placeholder pattern (value redacted)`,
 				});
+				matchedPlaceholder = true;
 				break;
 			}
 		}
+		if (!matchedPlaceholder && foreignProviderKeyNames.has(keyName) && !allowForeignInRf) {
+			if (isRfContour) {
+				errors.push({
+					code: "FOREIGN_AI_KEY_IN_RF_CONTOUR",
+					key: keyName,
+					message: `${keyName} must not be deployed on RF contour "${contour}"; keep foreign AI keys strictly on deploy/sealed-vps`,
+				});
+			} else {
+				warnings.push(
+					`${keyName} is set in RF preflight env; keep foreign AI keys strictly on deploy/sealed-vps (CLOUD_RELAY_DISABLE_CONTROL_PLANE_API=true)`,
+				);
+			}
+		}
+	}
+
+	// G-3: forbid wildcard bind hosts when RELAY_BIND_HOST is explicitly configured
+	const relayBindHost = typeof env.RELAY_BIND_HOST === "string" ? env.RELAY_BIND_HOST.trim() : "";
+	if (relayBindHost === "0.0.0.0" || relayBindHost === "::" || relayBindHost === "[::]") {
+		errors.push({
+			code: "INSECURE_RELAY_BIND_HOST",
+			key: "RELAY_BIND_HOST",
+			message: `RELAY_BIND_HOST="${relayBindHost}" exposes port 4050 publicly; bind to 127.0.0.1 or a private WireGuard/VPC IP`,
+		});
 	}
 }
 

@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 /**
- * DENTE CRM — External Foreign CDN Zero-Dependency Gate (RKN/TSPU Resilience).
+ * DENTE CRM — External Foreign CDN & Tracker Zero-Dependency Gate (RKN/TSPU & 152-FZ Resilience).
  *
- * Scans apps/web/index.html and apps/web/dist/ (or custom paths) to guarantee
- * ZERO runtime references to foreign CDNs that can break clinic operations under RKN/TSPU blocks:
- *   - fonts.googleapis.com / fonts.gstatic.com / ajax.googleapis.com
+ * Scans apps/web/index.html, apps/web/dist/, and apps/website/dist/ (or custom paths) to guarantee
+ * ZERO runtime references to foreign CDNs, trackers, analytics pixels, or video embeds:
+ *   - fonts.googleapis.com / fonts.gstatic.com / fonts.bunny.net / ajax.googleapis.com
  *   - cloudflare.com / cdnjs.cloudflare.com / challenges.cloudflare.com
- *   - jsdelivr.net / cdn.jsdelivr.net
- *   - unpkg.com
+ *   - jsdelivr.net / cdn.jsdelivr.net / unpkg.com / polyfill.io / cdn.tailwindcss.com / bootstrapcdn.com
  *   - github.com / raw.githubusercontent.com / objects.githubusercontent.com / github.io
- *   - cdn.tailwindcss.com / bootstrapcdn.com / polyfill.io
+ *   - google-analytics.com / googletagmanager.com / doubleclick.net / connect.facebook.net
+ *   - mc.yandex.ru / metrika.yandex.ru (blocked by default unless --allow-yandex-metrika)
+ *   - hotjar.com / amplitude.com / mixpanel.com / intercom.io / youtube.com / youtu.be / vimeo.com
  *
  * Comments (HTML <!-- ... --> and JS/CSS /* ... * / & // ...) are stripped before scanning
  * so upstream OSS license attribution comments in vendored bundles do not cause false positives.
@@ -19,9 +20,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+export const YANDEX_METRIKA_HOSTS = [
+	"mc.yandex.ru",
+	"metrika.yandex.ru",
+];
+
 export const FORBIDDEN_EXTERNAL_CDN_HOSTS = [
 	"fonts.googleapis.com",
 	"fonts.gstatic.com",
+	"fonts.bunny.net",
 	"ajax.googleapis.com",
 	"cdnjs.cloudflare.com",
 	"challenges.cloudflare.com",
@@ -36,6 +43,20 @@ export const FORBIDDEN_EXTERNAL_CDN_HOSTS = [
 	"cdn.tailwindcss.com",
 	"bootstrapcdn.com",
 	"polyfill.io",
+	"ssl.google-analytics.com",
+	"www.google-analytics.com",
+	"google-analytics.com",
+	"googletagmanager.com",
+	"doubleclick.net",
+	"connect.facebook.net",
+	"hotjar.com",
+	"amplitude.com",
+	"mixpanel.com",
+	"intercom.io",
+	"youtube.com",
+	"youtu.be",
+	"vimeo.com",
+	...YANDEX_METRIKA_HOSTS,
 ];
 
 const SCANNABLE_EXTENSIONS = new Set([".html", ".htm", ".css", ".js", ".mjs", ".cjs", ".webmanifest", ".json", ".svg"]);
@@ -44,11 +65,20 @@ function escapeRegex(value) {
 	return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-// Matches protocol-relative or full URLs targeting any forbidden CDN host
-const FORBIDDEN_CDN_URL_RE = new RegExp(
-	`(?:https?:)?\\/\\/[a-z0-9.-]*(?:${FORBIDDEN_EXTERNAL_CDN_HOSTS.map(escapeRegex).join("|")})(?:[^"'\\s<>)]*)`,
-	"gi",
-);
+function buildForbiddenHostList(options = {}) {
+	if (options.allowYandexMetrika === true) {
+		const allowed = new Set(YANDEX_METRIKA_HOSTS);
+		return FORBIDDEN_EXTERNAL_CDN_HOSTS.filter((host) => !allowed.has(host));
+	}
+	return FORBIDDEN_EXTERNAL_CDN_HOSTS;
+}
+
+function buildForbiddenCdnUrlRegex(hostList) {
+	return new RegExp(
+		`(?:https?:)?\\/\\/(?:[a-z0-9-]+\\.)*(?:${hostList.map(escapeRegex).join("|")})(?:[^"'\\s<>)]*)`,
+		"gi",
+	);
+}
 
 // Non-network static metadata identifiers inside vendored DICOM/medical standards (e.g. dcmjs TID 1500 SR)
 const ALLOWED_STATIC_METADATA_CONTEXTS = [
@@ -93,7 +123,9 @@ function isAllowedStaticMetadataContext(lineText, matchIndex) {
 /**
  * Scans a single file's content for active foreign CDN references.
  */
-export function scanHtmlOrAssetContent(content, filePath = "<inline>") {
+export function scanHtmlOrAssetContent(content, filePath = "<inline>", options = {}) {
+	const hostList = buildForbiddenHostList(options);
+	const forbiddenUrlRe = buildForbiddenCdnUrlRegex(hostList);
 	const ext = path.extname(filePath).toLowerCase();
 	let sanitized = String(content);
 	if (ext === ".html" || ext === ".htm" || ext === ".svg") {
@@ -106,16 +138,15 @@ export function scanHtmlOrAssetContent(content, filePath = "<inline>") {
 	const lines = sanitized.split(/\r?\n/);
 	for (let idx = 0; idx < lines.length; idx += 1) {
 		const lineText = lines[idx];
-		FORBIDDEN_CDN_URL_RE.lastIndex = 0;
-		let match = FORBIDDEN_CDN_URL_RE.exec(lineText);
+		forbiddenUrlRe.lastIndex = 0;
+		let match = forbiddenUrlRe.exec(lineText);
 		while (match !== null) {
 			if (isAllowedStaticMetadataContext(lineText, match.index)) {
-				match = FORBIDDEN_CDN_URL_RE.exec(lineText);
+				match = forbiddenUrlRe.exec(lineText);
 				continue;
 			}
 			const rawHit = match[0].trim();
-			const matchedHost =
-				FORBIDDEN_EXTERNAL_CDN_HOSTS.find((host) => rawHit.toLowerCase().includes(host)) ?? rawHit;
+			const matchedHost = hostList.find((host) => rawHit.toLowerCase().includes(host)) ?? rawHit;
 			const snippetStart = Math.max(0, match.index - 40);
 			const snippetEnd = Math.min(lineText.length, match.index + rawHit.length + 40);
 			violations.push({
@@ -124,7 +155,7 @@ export function scanHtmlOrAssetContent(content, filePath = "<inline>") {
 				host: matchedHost,
 				snippet: lineText.slice(snippetStart, snippetEnd).trim(),
 			});
-			match = FORBIDDEN_CDN_URL_RE.exec(lineText);
+			match = forbiddenUrlRe.exec(lineText);
 		}
 	}
 	return violations;
@@ -159,7 +190,7 @@ function collectFilesRecursive(targetPath, accumulator) {
 /**
  * Scans an array of files and/or directories for forbidden external CDN URLs.
  */
-export function scanTargetPaths(targetPaths) {
+export function scanTargetPaths(targetPaths, options = {}) {
 	const files = [];
 	for (const target of targetPaths) {
 		collectFilesRecursive(path.resolve(target), files);
@@ -167,7 +198,7 @@ export function scanTargetPaths(targetPaths) {
 	const violations = [];
 	for (const filePath of files) {
 		const content = fs.readFileSync(filePath, "utf8");
-		const hits = scanHtmlOrAssetContent(content, filePath);
+		const hits = scanHtmlOrAssetContent(content, filePath, options);
 		for (const hit of hits) {
 			violations.push(hit);
 		}
@@ -180,22 +211,25 @@ export function scanTargetPaths(targetPaths) {
 }
 
 function runCli(argv) {
+	const allowYandexMetrika = argv.includes("--allow-yandex-metrika");
+	const pathArgs = argv.filter((arg) => arg !== "--allow-yandex-metrika");
 	const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 	const defaultTargets = [
 		path.join(repoRoot, "apps", "web", "index.html"),
 		path.join(repoRoot, "apps", "web", "dist"),
+		path.join(repoRoot, "apps", "website", "dist"),
 	].filter((p) => fs.existsSync(p));
 
-	const targets = argv.length > 0 ? argv.map((arg) => path.resolve(arg)) : defaultTargets;
+	const targets = pathArgs.length > 0 ? pathArgs.map((arg) => path.resolve(arg)) : defaultTargets;
 	if (targets.length === 0) {
-		process.stderr.write("FAIL: no scan targets found (pass paths or build apps/web/dist first)\n");
+		process.stderr.write("FAIL: no scan targets found (pass paths or build apps/web/dist / apps/website/dist first)\n");
 		process.exit(1);
 	}
 
-	const report = scanTargetPaths(targets);
+	const report = scanTargetPaths(targets, { allowYandexMetrika });
 	if (!report.ok) {
 		process.stderr.write(
-			`FAIL: detected ${report.violations.length} forbidden external CDN reference(s) across ${report.scannedFiles} file(s):\n`,
+			`FAIL: detected ${report.violations.length} forbidden external CDN/tracker reference(s) across ${report.scannedFiles} file(s):\n`,
 		);
 		for (const hit of report.violations) {
 			process.stderr.write(`  - ${hit.file}:${hit.line} [${hit.host}] ${hit.snippet}\n`);
@@ -204,7 +238,7 @@ function runCli(argv) {
 	}
 
 	process.stdout.write(
-		`PASS: 0 external foreign CDN references found across ${report.scannedFiles} scanned file(s).\n`,
+		`PASS: 0 external foreign CDN/tracker references found across ${report.scannedFiles} scanned file(s).\n`,
 	);
 }
 

@@ -114,3 +114,46 @@ groups:
         annotations:
           summary: "Zero-PHI cloud-relay is unreachable"
           description: "Sealed AI Gateway and CGNAT clinic tunnels are degraded; local clinic LAN nodes continue offline."
+
+  - name: dente-rf-prod-website-and-control-plane
+    interval: 30s
+    rules:
+      - alert: WebsiteDown
+        expr: probe_success{job="dente-website"} == 0 or up{job="dente-website"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          contour: control-plane-zero-phi
+        annotations:
+          summary: "Public marketing website (dentecrm.ru) is unreachable"
+          description: "Inspect dente-website Caddy container health and edge TLS routing on Node CP."
+
+      - alert: DenteCheckoutErrorsHigh
+        expr: (sum(rate(http_requests_total{job="cloud-relay",route="/api/control-plane/checkout",status=~"5.."}[5m])) / clamp_min(sum(rate(http_requests_total{job="cloud-relay",route="/api/control-plane/checkout"}[5m])), 1)) > 0.01
+        for: 3m
+        labels:
+          severity: critical
+          contour: control-plane-zero-phi
+        annotations:
+          summary: "Control-plane /api/control-plane/checkout 5xx error rate exceeded 1% over 5m"
+          description: "Inspect cloud-relay logs and pg18-control-plane connectivity; roll back A/B traffic to Variant A if needed."
+
+      - alert: DenteControlPlanePgBackupStale
+        expr: (time() - dente_control_plane_last_pg_dump_timestamp_seconds) > 93600
+        for: 15m
+        labels:
+          severity: critical
+          contour: control-plane-zero-phi
+        annotations:
+          summary: "dente_control_plane pg_dump backup overdue (> 26h)"
+          description: "Run deploy/rf-prod/backup/control-plane-pgdump.sh --dump and inspect pg18-control-plane-backup logs."
+
+      - alert: DenteControlPlanePgBackupFailed
+        expr: dente_control_plane_last_pg_dump_success == 0
+        for: 5m
+        labels:
+          severity: critical
+          contour: control-plane-zero-phi
+        annotations:
+          summary: "Last dente_control_plane pg_dump backup verification failed"
+          description: "Check pg_dump output, disk space, and pg_restore TOC verification in pg18-control-plane-backup."

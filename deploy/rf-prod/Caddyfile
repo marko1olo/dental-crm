@@ -1,5 +1,5 @@
 # ==============================================================================
-# DENTE CRM — RF PRODUCTION CADDYFILE (6 RUSSIAN DOMAINS, 0 FOREIGN CDN)
+# DENTE CRM — RF PRODUCTION CADDYFILE (10 RUSSIAN DOMAINS, 0 FOREIGN CDN)
 # ==============================================================================
 # DNS Authority: Russian NS (Selectel DNS / Timeweb DNS) — ZERO Cloudflare!
 # TLS: Automatic Let's Encrypt primary + ZeroSSL fallback (DNS-01 for wildcards)
@@ -36,6 +36,34 @@
 		Cross-Origin-Opener-Policy "same-origin"
 		Cross-Origin-Embedder-Policy "credentialless"
 		Cross-Origin-Resource-Policy "same-origin"
+	}
+}
+
+# Narrow self-only security headers for public marketing & partner sites (G-4).
+# Zero third-party origins, zero clinical API / loopback / WebSocket allowances.
+(dente_website_security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "microphone=(), camera=(), geolocation=(), payment=()"
+		-Server
+	}
+}
+
+# Isolated sandbox security headers for demo.dentecrm.ru (G-1): never talks to prod app.*
+(dente_demo_security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://demo.dentecrm.ru wss://demo.dentecrm.ru; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		X-Robots-Tag "noindex, nofollow"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "microphone=(self), camera=(self), geolocation=(), payment=()"
+		-Server
 	}
 }
 
@@ -340,5 +368,251 @@ status.dentecrm.ru {
 
 	handle {
 		respond "Resolve clinic LAN node via local Plex-Direct DNS A-record" 421
+	}
+}
+
+# ------------------------------------------------------------------------------
+# 7. WWW CANONICAL REDIRECT (www.dentecrm.ru -> 301 apex dentecrm.ru) (G-1)
+# ------------------------------------------------------------------------------
+www.dentecrm.ru {
+	import dente_website_security_headers
+	redir https://dentecrm.ru{uri} permanent
+}
+
+# ------------------------------------------------------------------------------
+# 8. PUBLIC MARKETING SITE WITH COOKIE-LESS A/B ROUTING (dentecrm.ru) (G-1 / G-4)
+#    Static SSG served by dente-website:8080 (0 Node-RAM at runtime).
+#    Same-origin proxy for /api/control-plane/* & Zero-PHI /api/marketing/event.
+# ------------------------------------------------------------------------------
+dentecrm.ru {
+	import dente_website_security_headers
+
+	# Normalize explicit ?variant=A|B|C|D or ?ab=a|b|c|d strictly to lowercase
+	map "{query.variant}:{query.ab}" {ab_query} {
+		~(?i)^(a):  a
+		~(?i)^(b):  b
+		~(?i)^(c):  c
+		~(?i)^(d):  d
+		~(?i):(a)$  a
+		~(?i):(b)$  b
+		~(?i):(c)$  c
+		~(?i):(d)$  d
+		default     ""
+	}
+
+	# Search & preview bots always receive canonical Variant A without cookies
+	map {header.User-Agent} {ab_is_bot} {
+		~(?i)(Yandex|Googlebot|Bingbot|Mail\.RU_Bot|DuckDuckBot|TelegramBot|vkShare|facebookexternalhit|Twitterbot|Slurp|Applebot)  1
+		default  0
+	}
+
+	# Sticky first-party 1-byte technical flag (zero UUID, zero PHI, zero IP hashing)
+	map {header.Cookie} {ab_cookie} {
+		~(?i)(?:^|;\s*)dente_ab=a(?:;|$)  a
+		~(?i)(?:^|;\s*)dente_ab=b(?:;|$)  b
+		~(?i)(?:^|;\s*)dente_ab=c(?:;|$)  c
+		~(?i)(?:^|;\s*)dente_ab=d(?:;|$)  d
+		default                           ""
+	}
+
+	# Uniform cookie-less 4-way bucket from Caddy request UUID hex suffix
+	map {http.request.uuid} {ab_bucket} {
+		~[0-3]$  a
+		~[4-7]$  b
+		~[8-b]$  c
+		~[c-f]$  d
+		default  a
+	}
+
+	map "{ab_query}|{ab_is_bot}|{ab_cookie}|{ab_bucket}" {ab_variant} {
+		~^([abcd])\|        ${1}
+		~^\|1\|             a
+		~^\|0\|([abcd])\|   ${1}
+		~^\|0\|\|([abcd])$  ${1}
+		default             a
+	}
+
+	map "{ab_query}|{ab_is_bot}|{ab_cookie}" {ab_should_set_cookie} {
+		~^[abcd]\|0\|  1
+		~^\|0\|$       1
+		default        0
+	}
+
+	# Admin-only control-plane mutations are blocked at the public website edge
+	@cp_admin_only {
+		path_regexp ^/api/control-plane/(checkout/[^/]+/confirm|partner/[^/]+/payout|tenants/reserve-slug)/?$
+	}
+	handle @cp_admin_only {
+		respond "Forbidden" 403
+	}
+
+	handle /api/marketing/event {
+		header Cache-Control "no-store"
+		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4050} {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle /api/control-plane/* {
+		encode zstd gzip
+		header Cache-Control "no-store"
+		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4050} {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle /assets/* {
+		encode zstd gzip
+		header Cache-Control "public, max-age=31536000, immutable"
+		reverse_proxy {$WEBSITE_UPSTREAM:dente-website:8080} {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	@ab_set_cookie vars {ab_should_set_cookie} 1
+	handle / {
+		header Cache-Control "private, no-store"
+		header Vary "Cookie, User-Agent"
+		header @ab_set_cookie +Set-Cookie "dente_ab={ab_variant}; Path=/; Max-Age=2592000; SameSite=Lax; Secure"
+		rewrite * /ab/{ab_variant}/index.html
+		encode zstd gzip
+		reverse_proxy {$WEBSITE_UPSTREAM:dente-website:8080} {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	# Clean static SSG routes (/solo, /pereezd, /klkt-i-ai, /legal/*, /tariffs, /demo, /trust, /partner, /changelog)
+	handle {
+		encode zstd gzip
+		reverse_proxy {$WEBSITE_UPSTREAM:dente-website:8080} {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+}
+
+# ------------------------------------------------------------------------------
+# 9. B2B PARTNER PORTAL (partners.dentecrm.ru) (G-1 / G-4)
+# ------------------------------------------------------------------------------
+partners.dentecrm.ru {
+	import dente_website_security_headers
+
+	@partner_admin_only {
+		path_regexp ^/api/control-plane/partner/[^/]+/payout/?$
+	}
+	handle @partner_admin_only {
+		respond "Forbidden" 403
+	}
+
+	handle /api/marketing/event {
+		header Cache-Control "no-store"
+		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4050} {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle /api/control-plane/partner/* {
+		encode zstd gzip
+		header Cache-Control "no-store"
+		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4050} {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle /assets/* {
+		encode zstd gzip
+		header Cache-Control "public, max-age=31536000, immutable"
+		reverse_proxy {$WEBSITE_UPSTREAM:dente-website:8080} {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle / {
+		rewrite * /partner/index.html
+		encode zstd gzip
+		reverse_proxy {$WEBSITE_UPSTREAM:dente-website:8080} {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle {
+		encode zstd gzip
+		reverse_proxy {$WEBSITE_UPSTREAM:dente-website:8080} {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+}
+
+# ------------------------------------------------------------------------------
+# 10. ISOLATED INTERACTIVE SANDBOX (demo.dentecrm.ru) (G-1)
+#     Separate tenant backend with zero cross-origin access to prod app.dentecrm.ru.
+# ------------------------------------------------------------------------------
+demo.dentecrm.ru {
+	import dente_demo_security_headers
+
+	handle /api/agent/* {
+		reverse_proxy {$DEMO_API_UPSTREAM:dente-api-demo:4100} {
+			health_uri /api/health
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+			header_up X-Dente-Demo-Tenant "isolated-sandbox"
+		}
+	}
+
+	handle /api/speech/* {
+		reverse_proxy {$DEMO_API_UPSTREAM:dente-api-demo:4100} {
+			health_uri /api/health
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+			header_up X-Dente-Demo-Tenant "isolated-sandbox"
+		}
+	}
+
+	handle /api/events/sse* {
+		reverse_proxy {$DEMO_API_UPSTREAM:dente-api-demo:4100} {
+			health_uri /api/health
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+			header_up X-Dente-Demo-Tenant "isolated-sandbox"
+		}
+	}
+
+	handle /api/ws/* {
+		reverse_proxy {$DEMO_API_UPSTREAM:dente-api-demo:4100} {
+			health_uri /api/health
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+			header_up X-Dente-Demo-Tenant "isolated-sandbox"
+		}
+	}
+
+	handle /api/* {
+		encode zstd gzip
+		header Cache-Control "no-store"
+		reverse_proxy {$DEMO_API_UPSTREAM:dente-api-demo:4100} {
+			health_uri /api/health
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+			header_up X-Dente-Demo-Tenant "isolated-sandbox"
+		}
+	}
+
+	handle {
+		import dente_cbct_cross_origin_isolation
+		encode zstd gzip
+		reverse_proxy {$DEMO_WEB_UPSTREAM:dente-web:80}
 	}
 }

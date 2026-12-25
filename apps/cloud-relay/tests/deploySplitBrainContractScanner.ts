@@ -5,7 +5,14 @@ export interface DeployManifestContractReport {
 	readonly legacyReferences: readonly string[];
 	readonly cloudComposeBlock: string;
 	readonly rfControlComposeBlock: string;
+	readonly rfWebsiteComposeBlock: string;
+	readonly rfCpBackupComposeBlock: string;
+	readonly rfProdCompose: string;
+	readonly rfControlCompose: string;
 	readonly rfCaddyfile: string;
+	readonly rfWebsiteCaddyfile: string;
+	readonly rfCpPgDumpScript: string;
+	readonly rfAlertsYml: string;
 	readonly relayDockerfile: string;
 }
 
@@ -43,10 +50,23 @@ export async function inspectDeploySplitBrainContract(
 		}
 	}
 
-	const [cloudCompose, rfControlCompose, rfCaddyfile, relayDockerfile] = await Promise.all([
+	const [
+		cloudCompose,
+		rfProdCompose,
+		rfControlCompose,
+		rfCaddyfile,
+		rfWebsiteCaddyfile,
+		rfCpPgDumpScript,
+		rfAlertsYml,
+		relayDockerfile,
+	] = await Promise.all([
 		readFile(path.join(repoRoot, "deploy/docker-compose.prod.yml"), "utf8"),
+		readFile(path.join(repoRoot, "deploy/rf-prod/docker-compose.prod.yml"), "utf8"),
 		readFile(path.join(repoRoot, "deploy/rf-prod/docker-compose.control-plane.yml"), "utf8"),
 		readFile(path.join(repoRoot, "deploy/rf-prod/Caddyfile"), "utf8"),
+		readFile(path.join(repoRoot, "deploy/rf-prod/caddy/Caddyfile.website"), "utf8"),
+		readFile(path.join(repoRoot, "deploy/rf-prod/backup/control-plane-pgdump.sh"), "utf8"),
+		readFile(path.join(repoRoot, "deploy/rf-prod/monitoring/alerts.yml"), "utf8"),
 		readFile(path.join(repoRoot, "apps/cloud-relay/Dockerfile"), "utf8"),
 	]);
 
@@ -54,7 +74,14 @@ export async function inspectDeploySplitBrainContract(
 		legacyReferences,
 		cloudComposeBlock: extractComposeServiceBlock(cloudCompose, "cloud-relay"),
 		rfControlComposeBlock: extractComposeServiceBlock(rfControlCompose, "cloud-relay"),
+		rfWebsiteComposeBlock: extractComposeServiceBlock(rfControlCompose, "dente-website"),
+		rfCpBackupComposeBlock: extractComposeServiceBlock(rfControlCompose, "pg18-control-plane-backup"),
+		rfProdCompose,
+		rfControlCompose,
 		rfCaddyfile,
+		rfWebsiteCaddyfile,
+		rfCpPgDumpScript,
+		rfAlertsYml,
 		relayDockerfile,
 	};
 }

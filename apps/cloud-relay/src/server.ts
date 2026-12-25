@@ -48,6 +48,15 @@ import {
 	SaasCheckoutInputSchema,
 } from "./controlPlane/controlPlaneSchema.js";
 import {
+	buildControlPlanePlansCatalog,
+	createMarketingEventCounters,
+	DEFAULT_MARKETING_EVENT_RATE_LIMIT_PER_MIN,
+	detectZeroPhiMarketingViolation,
+	MARKETING_EVENT_MAX_BODY_BYTES,
+	MarketingEventInputSchema,
+	type MarketingEventCounters,
+} from "./controlPlane/marketingZeroPhi.js";
+import {
 	ControlPlaneBillingError,
 	ControlPlaneSaasBillingService,
 } from "./saasBilling/saasBillingService.js";
@@ -79,6 +88,7 @@ export interface CloudRelayServerConfig {
 	readonly controlPlaneAutoMigrate?: boolean | undefined;
 	readonly trustedProxyCidrs?: readonly string[] | undefined;
 	readonly controlPlaneRateLimitPerMinute?: number | undefined;
+	readonly marketingEventRateLimitPerMinute?: number | undefined;
 	readonly aiGateway?: AiGatewayRouterConfig | undefined;
 	readonly geminiLive?: GeminiLiveProxyConfig | undefined;
 	readonly offsiteVault?: {
@@ -143,12 +153,18 @@ const legacyResponseSchema = z
 	})
 	.passthrough();
 
-function sendJson(res: ServerResponse, statusCode: number, body: Record<string, unknown>): void {
+function sendJson(
+	res: ServerResponse,
+	statusCode: number,
+	body: Record<string, unknown>,
+	extraHeaders?: Readonly<Record<string, string>>,
+): void {
 	if (res.headersSent) return;
 	const json = JSON.stringify(body);
 	res.writeHead(statusCode, {
 		"content-type": "application/json; charset=utf-8",
 		"content-length": Buffer.byteLength(json, "utf8"),
+		...(extraHeaders ?? {}),
 	});
 	res.end(json);
 }
@@ -220,10 +236,20 @@ export class CloudRelayServer {
 	readonly geminiLiveProxy: GeminiLiveProxy;
 	private readonly trustedProxyCidrs: readonly string[];
 	private readonly controlPlaneRateLimitPerMinute: number;
+	private readonly marketingEventRateLimitPerMinute: number;
 	private readonly controlPlaneIpRateLimits = new BoundedTtlMap<string, number>({
 		maxEntries: 20_000,
 		ttlMs: 60_000,
 	});
+	private readonly marketingEventIpRateLimits = new BoundedTtlMap<string, number>({
+		maxEntries: 50_000,
+		ttlMs: 60_000,
+	});
+	private readonly marketingEventDedup = new BoundedTtlMap<string, true>({
+		maxEntries: 50_000,
+		ttlMs: 24 * 60 * 60_000,
+	});
+	private readonly marketingCounters: MarketingEventCounters = createMarketingEventCounters();
 	private readonly backpressuredStreamsByWs = new WeakMap<WebSocket, Set<string>>();
 	private heartbeatTimer: NodeJS.Timeout | null = null;
 	private started = false;
@@ -237,6 +263,8 @@ export class CloudRelayServer {
 		});
 		this.trustedProxyCidrs = config.trustedProxyCidrs ?? [];
 		this.controlPlaneRateLimitPerMinute = config.controlPlaneRateLimitPerMinute ?? 30;
+		this.marketingEventRateLimitPerMinute =
+			config.marketingEventRateLimitPerMinute ?? DEFAULT_MARKETING_EVENT_RATE_LIMIT_PER_MIN;
 		const controlPlaneEnabled = config.controlPlaneEnabled !== false;
 		this.saasBilling = controlPlaneEnabled
 			? new ControlPlaneSaasBillingService({
@@ -297,6 +325,10 @@ export class CloudRelayServer {
 		return this.registry;
 	}
 
+	public getMarketingEventCounters(): Readonly<MarketingEventCounters> {
+		return { ...this.marketingCounters };
+	}
+
 	public getAddress(): { readonly host: string; readonly port: number } | null {
 		const addr = this.httpServer.address();
 		if (!addr || typeof addr === "string") return null;
@@ -311,6 +343,7 @@ export class CloudRelayServer {
 		if (this.saasBilling && this.config.controlPlaneAutoMigrate) {
 			await this.saasBilling.ensureBaselineSchema();
 		}
+		// Fail closed against unauthenticated wildcard bindings in server.ts; compose passes CLOUD_RELAY_HOST=0.0.0.0 inside internal bridge network.
 		const host = this.config.host ?? "127.0.0.1";
 		const port = this.config.port ?? 0;
 
@@ -729,6 +762,10 @@ export class CloudRelayServer {
 		}
 
 		const pathOnly = rawUrl.split("?")[0] ?? "/";
+		if (pathOnly === "/api/marketing/event") {
+			await this.handleMarketingEventHttpRequest(req, res);
+			return;
+		}
 		if (req.method === "POST" && pathOnly === "/api/offsite-vault/ingest") {
 			await this.handleOffsiteVaultIngest(req, res);
 			return;
@@ -1107,6 +1144,110 @@ export class CloudRelayServer {
 		return count > maxPerMinute;
 	}
 
+	private isMarketingEventRateLimited(
+		req: IncomingMessage,
+		maxPerMinute = this.marketingEventRateLimitPerMinute,
+	): boolean {
+		const ip = resolveClientIpWithTrustedProxies(req, this.trustedProxyCidrs);
+		const count = (this.marketingEventIpRateLimits.get(ip) ?? 0) + 1;
+		this.marketingEventIpRateLimits.set(ip, count);
+		return count > maxPerMinute;
+	}
+
+	private async handleMarketingEventHttpRequest(
+		req: IncomingMessage,
+		res: ServerResponse,
+	): Promise<void> {
+		if (req.method !== "POST") {
+			sendJson(res, 405, { ok: false, error: "METHOD_NOT_ALLOWED" }, { allow: "POST" });
+			return;
+		}
+		if (this.isMarketingEventRateLimited(req)) {
+			this.marketingCounters.rateLimited += 1;
+			sendJson(res, 429, { ok: false, error: "RATE_LIMIT_EXCEEDED" }, { "retry-after": "60" });
+			return;
+		}
+		try {
+			const rawBody = await this.readLimitedJsonBody(req, MARKETING_EVENT_MAX_BODY_BYTES);
+			const phiViolation = detectZeroPhiMarketingViolation(rawBody);
+			if (phiViolation) {
+				this.marketingCounters.rejectedPhi += 1;
+				this.logger.warn({ reason: phiViolation }, "Rejected marketing event containing PII/PHI");
+				sendJson(res, 400, {
+					ok: false,
+					error: "ZERO_PHI_VIOLATION",
+					message: "Маркетинговое событие не должно содержать персональные данные.",
+				});
+				return;
+			}
+			const parsed = MarketingEventInputSchema.safeParse(rawBody);
+			if (!parsed.success) {
+				this.marketingCounters.rejectedValidation += 1;
+				sendJson(res, 400, {
+					ok: false,
+					error: "VALIDATION_ERROR",
+					issues: parsed.error.issues,
+				});
+				return;
+			}
+			const dedupKey = `${parsed.data.sessionKey}:${parsed.data.eventName}`;
+			if (this.marketingEventDedup.has(dedupKey)) {
+				this.marketingCounters.deduplicated += 1;
+				sendJson(res, 202, {
+					ok: true,
+					accepted: true,
+					deduplicated: true,
+					persisted: false,
+				});
+				return;
+			}
+			this.marketingEventDedup.set(dedupKey, true);
+			this.marketingCounters.accepted += 1;
+			this.logger.info(
+				{
+					kind: "marketing_funnel_event",
+					eventName: parsed.data.eventName,
+					variant: parsed.data.variant,
+					path: parsed.data.landingPath,
+					landingPath: parsed.data.landingPath,
+					utmSource: parsed.data.utmSource,
+					utmMedium: parsed.data.utmMedium,
+					utmCampaign: parsed.data.utmCampaign,
+					utmContent: parsed.data.utmContent,
+					deviceClass: parsed.data.deviceClass,
+					calcType: parsed.data.calcType,
+					chairsBucket: parsed.data.chairsBucket,
+					demoRole: parsed.data.demoRole,
+					leadType: parsed.data.leadType,
+					planCode: parsed.data.planCode,
+				},
+				"Zero-PHI marketing event accepted",
+			);
+			sendJson(res, 202, {
+				ok: true,
+				accepted: true,
+				deduplicated: false,
+				persisted: false,
+			});
+		} catch (err) {
+			if (err instanceof ControlPlaneBillingError) {
+				sendJson(res, err.statusCode, {
+					ok: false,
+					error: err.code,
+					message: err.message,
+				});
+				return;
+			}
+			if (err instanceof SyntaxError) {
+				this.marketingCounters.rejectedValidation += 1;
+				sendJson(res, 400, { ok: false, error: "INVALID_JSON" });
+				return;
+			}
+			this.logger.error({ err: serializeRelayError(err) }, "Marketing event HTTP failure");
+			sendJson(res, 500, { ok: false, error: "INTERNAL_MARKETING_EVENT_ERROR" });
+		}
+	}
+
 	private verifyNodeSlugReservationSignature(
 		req: IncomingMessage,
 		rawBody: string,
@@ -1156,6 +1297,20 @@ export class CloudRelayServer {
 		const idempotencyKey = this.readOptionalHeaderString(req, "idempotency-key");
 
 		try {
+			if (req.method === "GET" && pathOnly === "/api/control-plane/plans") {
+				if (this.isControlPlaneRateLimited(req, Math.max(this.controlPlaneRateLimitPerMinute, 120))) {
+					sendJson(res, 429, { ok: false, error: "RATE_LIMIT_EXCEEDED" }, { "retry-after": "60" });
+					return;
+				}
+				sendJson(
+					res,
+					200,
+					{ ok: true, data: buildControlPlanePlansCatalog() },
+					{ "cache-control": "public, max-age=300" },
+				);
+				return;
+			}
+
 			if (req.method === "POST" && pathOnly === "/api/control-plane/tenants/reserve-slug") {
 				if (this.isControlPlaneRateLimited(req)) {
 					sendJson(res, 429, { ok: false, error: "RATE_LIMIT_EXCEEDED" });
@@ -1401,7 +1556,7 @@ export function loadCloudRelayServerConfigFromEnv(): CloudRelayServerConfig {
 	const controlPlaneAdminSecret = process.env.DENTE_CONTROL_PLANE_ADMIN_SECRET || undefined;
 
 	return {
-		host: process.env.CLOUD_RELAY_HOST || "127.0.0.1",
+		host: process.env.CLOUD_RELAY_HOST || process.env.RELAY_BIND_HOST || "127.0.0.1",
 		port: Number(process.env.CLOUD_RELAY_PORT || 4050),
 		authToken: process.env.CLOUD_RELAY_TOKEN || process.env.EDGE_AUTH_TOKEN || undefined,
 		relayPrivateKeyPem: process.env.CLOUD_RELAY_PRIVATE_KEY_PEM || undefined,
@@ -1420,6 +1575,9 @@ export function loadCloudRelayServerConfigFromEnv(): CloudRelayServerConfig {
 			process.env.NODE_ENV === "production",
 		trustedProxyCidrs: parseTrustedProxyCidrsFromEnv(process.env),
 		controlPlaneRateLimitPerMinute: Number(process.env.CONTROL_PLANE_RATE_LIMIT_PER_MIN || 30),
+		marketingEventRateLimitPerMinute: Number(
+			process.env.MARKETING_EVENT_RATE_LIMIT_PER_MIN || DEFAULT_MARKETING_EVENT_RATE_LIMIT_PER_MIN,
+		),
 		aiGateway: {
 			adminSecret: controlPlaneAdminSecret,
 			egressProxyUrl,
