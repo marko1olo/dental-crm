@@ -1,2 +1,2 @@
-export * from "./ActMaterialsTableRow";
+export * from "../completedActPrint/ActMaterialsTableRow";
 export * from "./TreatmentPlanActMaterialsTable";

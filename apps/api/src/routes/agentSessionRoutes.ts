@@ -8,7 +8,6 @@
  * - PATCH  /api/agent/sessions/:id                 — Update session metadata (HLC LWW: title, pinned, archivedAt, pendingDraftJson)
  * - DELETE /api/agent/sessions/:id                 — Soft-delete session (tombstone) and broadcast sync event
  * - GET    /api/agent/sessions/:id/messages        — Get message history for session (with runtimeMode/seq)
- * - POST   /api/agent/sessions/:id/messages        — Append message to session + monotonic event log
  * - GET    /api/agent/sessions/:id/events          — Keyset delta events (`?afterSeq=0&limit=100`)
  * - POST   /api/agent/sessions/:id/runs/:runId/stop — Stop active run + broadcast `run_stopped`
  */
@@ -36,7 +35,6 @@ import {
 	updateSessionInDb,
 } from "../ai/session/copilotSessionDb.js";
 import {
-	addMessageToDb,
 	getMessagesFromDb,
 } from "../ai/session/copilotMessageDb.js";
 import {
@@ -174,19 +172,6 @@ const updateSessionBodySchema = z
 		hlcTs: hlcTimestampStringSchema.optional(),
 		deviceId: z.string().min(1).max(128).optional(),
 		runtimeMode: runtimeModeInputSchema.optional(),
-	})
-	.strict();
-
-const addMessageBodySchema = z
-	.object({
-		role: z.enum(["user", "assistant", "system", "tool"]),
-		content: z.string().min(1, "Содержимое сообщения не может быть пустым"),
-		toolCalls: z.array(z.record(z.unknown())).nullable().optional(),
-		autoCompact: z.boolean().optional(),
-		deviceId: z.string().min(1).max(128).optional(),
-		runtimeMode: runtimeModeInputSchema.optional(),
-		runId: z.string().uuid().optional(),
-		hlcTs: hlcTimestampStringSchema.optional(),
 	})
 	.strict();
 
@@ -587,66 +572,6 @@ export async function registerAgentSessionRoutes(server: FastifyInstance): Promi
 					data: messages,
 					total: messages.length,
 				};
-			},
-		});
-
-		// ─── POST append message to session ────────────────────────────────────────
-		defineTenantMutation(server, {
-			method: "POST",
-			path: "/api/agent/sessions/:id/messages",
-			permission: "agent.write",
-			authOptions: { allowClinicTokenWithoutStaff: true },
-			idempotency: "optional_header",
-			paramsSchema: sessionIdParamsSchema,
-			execute: async ({ tx, principal, organizationId, params, request, reply }) => {
-				const { id } = params;
-				if (!UUID_REGEX.test(id)) {
-					return reply.code(400).send({ error: "InvalidUUID", message: "ID сессии должен быть UUID" });
-				}
-
-				const parseResult = addMessageBodySchema.safeParse(request.body ?? {});
-				if (!parseResult.success) {
-					return reply.code(400).send({
-						error: "ValidationError",
-						message: "Некорректное сообщение для сессии",
-						details: parseResult.error.format(),
-					});
-				}
-
-				const body = parseResult.data;
-				const existingSession = await getSessionFromDb(id, organizationId, tx);
-				if (!existingSession) {
-					return reply.code(404).send({
-						error: "NotFound",
-						message: "Сессия диалога не найдена",
-					});
-				}
-				if (isForeignUserSession(existingSession.userId, principal.userId)) {
-					return reply.code(403).send({
-						error: "Forbidden",
-						message: "Доступ к чужой сессии ассистента запрещён",
-					});
-				}
-
-				const message = await addMessageToDb(
-					{
-						sessionId: id,
-						organizationId,
-						userId: principal?.userId ?? null,
-						role: body.role,
-						content: body.content,
-						toolCalls: body.toolCalls,
-						autoCompact: body.autoCompact,
-						deviceId: body.deviceId ?? readHeaderString(request, "x-device-id"),
-						runtimeMode: resolveRequestRuntimeMode(request, body.runtimeMode),
-						clientMutationId: readClientMutationIdFromRequest(request),
-						runId: body.runId,
-						hlcTs: body.hlcTs,
-					},
-					tx,
-				);
-
-				return reply.code(201).send({ ok: true, data: message, ...message });
 			},
 		});
 

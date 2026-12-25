@@ -329,23 +329,30 @@ describe("API Prescriptions Routes & Fastify Real Injects (Order 1094n)", () => 
 		assert.equal(json.permission, "clinical.prescription.write");
 	});
 
-	it("8. POST /api/prescriptions/:id/sign-ukep rejects non-clinical roles (403 PermissionDenied)", async () => {
+	it("8. GET /api/prescriptions/:id rejects non-clinical roles (403) and removed sign-ukep returns 404", async () => {
 		const res = await app.inject({
-			method: "POST",
-			url: `/api/prescriptions/${PATIENT_ID}/sign-ukep`,
+			method: "GET",
+			url: `/api/prescriptions/${PATIENT_ID}`,
 			headers: {
-				"content-type": "application/json",
 				...receptionistHeaders(),
-			},
-			payload: {
-				pkcs7Signature: "MIIBogYJKoZIhvcNAQcCoIIBkzCCAZMCAQExDzANBglghkgBZQMEAgEFADALBgkqhkiG9w0BBwGg...",
 			},
 		});
 
 		assert.equal(res.statusCode, 403);
 		const json = JSON.parse(res.body);
 		assert.equal(json.error, "PermissionDenied");
-		assert.equal(json.permission, "clinical.prescription.sign_ukep");
+		assert.equal(json.permission, "clinical.prescription.read");
+
+		const removedRes = await app.inject({
+			method: "POST",
+			url: `/api/prescriptions/${PATIENT_ID}/sign-ukep`,
+			headers: {
+				"content-type": "application/json",
+				...doctorHeaders(),
+			},
+			payload: {},
+		});
+		assert.equal(removedRes.statusCode, 404);
 	});
 
 	it("9. GET /api/prescriptions/:id/print-html without existing prescription returns 404", async () => {

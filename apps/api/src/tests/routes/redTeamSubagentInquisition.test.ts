@@ -18,7 +18,6 @@ import { registerLabOrderRoutes } from "../../routes/lab/index.js";
 import { registerPrescriptionRoutes } from "../../routes/prescriptions.js";
 import {
 	calculateAnestheticSafety,
-	createDemonstrationGostCmsSignature,
 } from "@dental/shared";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
@@ -620,107 +619,64 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 	});
 
 	// =========================================================================
-	// 3. РЕЦЕПТЫ И УКЭП (ПРИКАЗ 1094н / 63-ФЗ)
+	// 3. РЕЦЕПТЫ: РОЛЕВОЙ БАРЬЕР И ИЗОЛЯЦИЯ ТЕНАНТОВ
 	// =========================================================================
-	describe("3. ПЕНТЕСТ РЕЦЕПТОВ: ПОДПИСАНИЕ УКЭП И РОЛЕВОЙ БАРЬЕР", () => {
-		it("3.1. Запрещает подписание рецепта УКЭП неклиническому сотруднику без прав врача (HTTP 403)", async () => {
+	describe("3. ПЕНТЕСТ РЕЦЕПТОВ: РОЛЕВОЙ БАРЬЕР И ИЗОЛЯЦИЯ КЛИНИК", () => {
+		it("3.1. Запрещает чтение рецепта неклиническому сотруднику без прав врача (HTTP 403)", async () => {
 			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
 
-			// Администратор ресепшена пытается подписать рецепт
 			const res = await app.inject({
-				method: "POST",
-				url: `/api/prescriptions/${PRESCRIPTION_A_ID}/sign-ukep`,
+				method: "GET",
+				url: `/api/prescriptions/${PRESCRIPTION_A_ID}`,
 				headers: { "x-dente-clinic-token": tokenReceptionistA, "x-dente-staff-token": tokenReceptionistA },
-				payload: {
-					pkcs7Signature: "MIIBogYJKoZIhvcNAQcCoIIBkzCCAZMCAQExDzANBglghkgBZQMEAgEFADALBgkqhkiG9w0BBwGg...",
-				},
 			});
 
-			console.log(`[PENTEST 3.1] sign-ukep without doctor role status: ${res.statusCode} | body: ${res.body}`);
 			assert.equal(res.statusCode, 403);
 			const body = JSON.parse(res.body);
 			assert.equal(body.error, "PermissionDenied");
-			assert.equal(body.permission, "clinical.prescription.sign_ukep");
+			assert.equal(body.permission, "clinical.prescription.read");
 		});
 
-		it("3.2. Блокирует подписание рецепта чужой клиники (HTTP 404)", async () => {
+		it("3.2. Блокирует доступ к рецепту чужой клиники (HTTP 404)", async () => {
 			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
 
-			const genuineSig = createDemonstrationGostCmsSignature({
-				documentId: PRESCRIPTION_A_ID,
-				documentKind: "prescription",
-				documentHashHex: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-				doctorFullName: "Доктор Пациентов А.С.",
-			});
-
-			// Доктор Б из Клиники Б пытается подписать рецепт PRESCRIPTION_A_ID Клиники А
 			const res = await app.inject({
-				method: "POST",
-				url: `/api/prescriptions/${PRESCRIPTION_A_ID}/sign-ukep`,
+				method: "GET",
+				url: `/api/prescriptions/${PRESCRIPTION_A_ID}`,
 				headers: { "x-dente-clinic-token": tokenDoctorB, "x-dente-staff-token": tokenDoctorB },
-				payload: {
-					pkcs7Signature: genuineSig.signatureBase64,
-				},
 			});
 
-			console.log(`[PENTEST 3.2] sign-ukep foreign clinic prescription status: ${res.statusCode} | body: ${res.body}`);
 			assert.equal(res.statusCode, 404);
 			const body = JSON.parse(res.body);
 			assert.equal(body.error, "PrescriptionNotFound");
 		});
 
-		it("3.3. Легитимное подписание рецепта УКЭП лечащим врачом клиники завершается успехом (HTTP 200)", async () => {
+		it("3.3. Легитимное чтение рецепта лечащим врачом клиники завершается успехом (HTTP 200)", async () => {
 			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
 
-			const genuineSig = createDemonstrationGostCmsSignature({
-				documentId: PRESCRIPTION_A_ID,
-				documentKind: "prescription",
-				documentHashHex: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-				doctorFullName: "Доктор Пациентов А.С.",
-			});
-
 			const res = await app.inject({
-				method: "POST",
-				url: `/api/prescriptions/${PRESCRIPTION_A_ID}/sign-ukep`,
+				method: "GET",
+				url: `/api/prescriptions/${PRESCRIPTION_A_ID}`,
 				headers: { "x-dente-clinic-token": tokenDoctorA, "x-dente-staff-token": tokenDoctorA },
-				payload: {
-					pkcs7Signature: genuineSig.signatureBase64,
-					certificateIssuer: "Минцифры РФ / УЦ Такском",
-					signatureAlgorithm: "ГОСТ Р 34.10-2012 (256 бит)",
-				},
 			});
 
-			console.log(`[PENTEST 3.3] legitimate sign-ukep status: ${res.statusCode}`);
 			assert.equal(res.statusCode, 200);
 			const body = JSON.parse(res.body);
 			assert.equal(body.success, true);
-			assert.equal(body.status, "signed");
-			assert.ok(body.id);
+			assert.equal(body.prescription?.id, PRESCRIPTION_A_ID);
 		});
 
-		it("3.4. Повторная попытка подписать уже подписанный рецепт отклоняется с конфликтом (HTTP 409)", async () => {
+		it("3.4. Удалённый маршрут POST /api/prescriptions/:id/sign-ukep возвращает HTTP 404", async () => {
 			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
-
-			const genuineSig = createDemonstrationGostCmsSignature({
-				documentId: PRESCRIPTION_A_ID,
-				documentKind: "prescription",
-				documentHashHex: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-				doctorFullName: "Доктор Пациентов А.С.",
-			});
 
 			const res = await app.inject({
 				method: "POST",
 				url: `/api/prescriptions/${PRESCRIPTION_A_ID}/sign-ukep`,
 				headers: { "x-dente-clinic-token": tokenDoctorA, "x-dente-staff-token": tokenDoctorA },
-				payload: {
-					pkcs7Signature: genuineSig.signatureBase64,
-				},
+				payload: {},
 			});
 
-			console.log(`[PENTEST 3.4] double sign-ukep status: ${res.statusCode} | body: ${res.body}`);
-			assert.equal(res.statusCode, 409);
-			const body = JSON.parse(res.body);
-			assert.equal(body.error, "AlreadySigned");
+			assert.equal(res.statusCode, 404);
 		});
 	});
 });

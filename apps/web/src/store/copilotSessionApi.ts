@@ -473,32 +473,6 @@ export async function fetchRemoteMessages(sessionId: string): Promise<unknown[] 
 	}
 }
 
-export async function appendRemoteMessage(sessionId: string, message: {
-	role: "user" | "assistant" | "system" | "tool";
-	content: string;
-	toolCalls?: unknown[] | null;
-}): Promise<boolean> {
-	if (!isSessionUuid(sessionId) || !hasClinicalAuthToken()) return false;
-	try {
-		const res = await fetch(resolveApiUrl(`/api/agent/sessions/${encodeURIComponent(sessionId)}/messages`), {
-			method: "POST",
-			credentials: "include",
-			headers: { ...getMutationAuthHeaders(), "Idempotency-Key": generateUuidV7() },
-			body: JSON.stringify(message),
-		});
-		if (!res.ok) {
-			logger.error(`[copilotSessionApi] appendRemoteMessage HTTP ${res.status}`);
-			showToast("Не удалось сохранить сообщение в историю сессии", "error");
-			return false;
-		}
-		return true;
-	} catch (err) {
-		logger.error("[copilotSessionApi] appendRemoteMessage failed:", err);
-		showToast("Не удалось сохранить сообщение в историю сессии", "error");
-		return false;
-	}
-}
-
 export async function fetchRemoteMemoryFacts(): Promise<AiMemoryFact[] | null> {
 	if (!hasClinicalAuthToken()) return null;
 	try {

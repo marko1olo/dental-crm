@@ -8,9 +8,9 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import {
-	appendRemoteMessage,
 	createRemoteSession,
 	deleteRemoteSession,
+	fetchCopilotSessionEvents,
 	fetchRemoteMemoryFacts,
 	fetchRemoteMessages,
 	fetchRemoteSessions,
@@ -18,6 +18,7 @@ import {
 	fetchSpeechGatewayHealth,
 	saveRemoteMemoryFacts,
 	saveRemoteSettings,
+	stopRemoteCopilotRun,
 	updateRemoteSession,
 } from "../../../store/copilotSessionApi";
 import { useCopilotStore } from "../../../store/copilotStore";
@@ -129,7 +130,8 @@ describe("Unauth 401 guards for /api/agent/* and /api/speech/*", () => {
 		assert.equal(await createRemoteSession({ id: SESSION_UUID, title: "Тест" }), false);
 		assert.equal(await updateRemoteSession(SESSION_UUID, { summary: "Обновлено" }), false);
 		assert.equal(await deleteRemoteSession(SESSION_UUID), false);
-		assert.equal(await appendRemoteMessage(SESSION_UUID, { role: "user", content: "Привет" }), false);
+		assert.equal(await fetchCopilotSessionEvents(SESSION_UUID, 0), null);
+		assert.equal(await stopRemoteCopilotRun(SESSION_UUID, SESSION_UUID), false);
 		assert.equal(await saveRemoteMemoryFacts([]), false);
 		assert.equal(await saveRemoteSettings({}), false);
 		assert.equal(await fetchSpeechGatewayHealth(), null);

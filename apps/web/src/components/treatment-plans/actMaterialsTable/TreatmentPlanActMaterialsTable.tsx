@@ -9,7 +9,7 @@ import type { CompletedWorksActAndWriteOffData } from "../types";
 import type { DocumentBrandColorPalette } from "../../../store/documentBrandingStore";
 import type { Kopecks } from "@dental/shared";
 import { formatMoneyExact } from "../treatmentPlanActFormatters";
-import { ActMaterialsTableRow } from "./ActMaterialsTableRow";
+import { ActMaterialsTableRow } from "../completedActPrint/ActMaterialsTableRow";
 
 export interface TreatmentPlanActMaterialsTableProps {
 	readonly actData: CompletedWorksActAndWriteOffData;

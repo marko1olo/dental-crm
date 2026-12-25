@@ -101,18 +101,3 @@ export const createPrescriptionBodySchema = z
 			}
 		}
 	});
-
-/** Schema for UKEP signing */
-export const signUkepBodySchema = z
-	.object({
-		pkcs7Signature: z.string().min(1, { message: "pkcs7Signature is required" }),
-		certificateSerialNumber: z.string().max(64).optional(),
-		certificateThumbprint: z.string().max(64).optional(),
-		certificateIssuer: z.string().max(160).optional(),
-		certificateValidFrom: z.string().max(32).optional(),
-		certificateValidTo: z.string().max(32).optional(),
-		doctorSnils: z.string().max(32).optional(),
-		signatureAlgorithm: z.string().max(64).default("ГОСТ Р 34.10-2012 (256 бит)"),
-		egiszDocumentId: z.string().max(64).optional(),
-	})
-	.strict();

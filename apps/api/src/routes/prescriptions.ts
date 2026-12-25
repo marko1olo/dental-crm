@@ -22,9 +22,7 @@ import {
 import {
 	FORBIDDEN_NARCOTIC_INN_PATTERNS,
 	createPrescriptionBodySchema,
-	signUkepBodySchema,
 } from "./prescriptions/prescriptionSchemas.js";
-import { handleSignUkepPrescription } from "./prescriptions/prescriptionSignUkepHandler.js";
 import {
 	handleValidatePrescription,
 	handleVerifyPrescription,
@@ -33,7 +31,6 @@ import {
 export {
 	FORBIDDEN_NARCOTIC_INN_PATTERNS,
 	createPrescriptionBodySchema,
-	signUkepBodySchema,
 };
 
 const PRESCRIPTION_READ_PERM = { anyOf: ["clinical.read", "patients.read"] } as const;
@@ -111,7 +108,7 @@ export async function registerPrescriptionRoutes(app: FastifyInstance) {
 		handler: async (ctx) => handleGetPrescriptionById(ctx),
 	});
 
-	// 4. Clinical authoring & UKEP signing
+	// 4. Clinical authoring
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/prescriptions",
@@ -120,15 +117,6 @@ export async function registerPrescriptionRoutes(app: FastifyInstance) {
 		idempotency: "optional_header",
 		schema: prescriptionMutationSchema,
 		handler: async (ctx) => handleCreatePrescription(ctx),
-	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/prescriptions/:id/sign-ukep",
-		permission: PRESCRIPTION_WRITE_PERM,
-		authOptions: PRESCRIPTION_WRITE_AUTH,
-		idempotency: "optional_header",
-		schema: prescriptionMutationSchema,
-		handler: async (ctx) => handleSignUkepPrescription(ctx),
 	});
 
 	// 5. Official print-ready HTML

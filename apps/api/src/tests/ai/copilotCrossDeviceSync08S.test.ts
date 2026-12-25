@@ -23,6 +23,7 @@ import {
 	persistSessionTaintedLabels,
 	registerActiveCopilotRun,
 } from "../../ai/session/copilotEventLogDb.js";
+import { addMessageToDb } from "../../ai/session/copilotMessageDb.js";
 import { createSessionInDb, getSessionFromDb } from "../../ai/session/copilotSessionDb.js";
 import { registerAgentSessionRoutes } from "../../routes/agentSessionRoutes.js";
 import { authTokenSecret } from "../../security/authSecret.js";
@@ -224,39 +225,37 @@ describe("08S-SYNC Cross-Device Copilot Event Log (Live PG18 + Fastify + WS)", (
 		});
 		assert.equal(createRes.statusCode, 201);
 
-		const msg1Res = await app.inject({
-			method: "POST",
-			url: `/api/agent/sessions/${sessionId}/messages`,
-			headers: {
-				...headersA1,
-				"x-device-id": "desktop-1",
-				"x-agent-runtime": "desktop_native",
-				"idempotency-key": generateUuidV7(),
-			},
-			payload: {
-				role: "user",
-				content: "Проверь снимок КЛКТ по зубу 36",
-				runtimeMode: "desktop_native",
-			},
-		});
-		assert.equal(msg1Res.statusCode, 201);
+		await withTenantWriteCtx(ORG_A, (tx) =>
+			addMessageToDb(
+				{
+					sessionId,
+					organizationId: ORG_A,
+					userId: USER_A1,
+					role: "user",
+					content: "Проверь снимок КЛКТ по зубу 36",
+					deviceId: "desktop-1",
+					runtimeMode: "desktop_native",
+					clientMutationId: generateUuidV7(),
+				},
+				tx,
+			),
+		);
 
-		const msg2Res = await app.inject({
-			method: "POST",
-			url: `/api/agent/sessions/${sessionId}/messages`,
-			headers: {
-				...headersA1,
-				"x-device-id": "android-1",
-				"x-agent-runtime": "android_capacitor",
-				"idempotency-key": generateUuidV7(),
-			},
-			payload: {
-				role: "assistant",
-				content: "Костный гребень 11 мм, канал прослеживается.",
-				runtimeMode: "android_capacitor",
-			},
-		});
-		assert.equal(msg2Res.statusCode, 201);
+		await withTenantWriteCtx(ORG_A, (tx) =>
+			addMessageToDb(
+				{
+					sessionId,
+					organizationId: ORG_A,
+					userId: USER_A1,
+					role: "assistant",
+					content: "Костный гребень 11 мм, канал прослеживается.",
+					deviceId: "android-1",
+					runtimeMode: "android_capacitor",
+					clientMutationId: generateUuidV7(),
+				},
+				tx,
+			),
+		);
 
 		// Delta from afterSeq=1 must return seq 2 (desktop_native) and seq 3 (android_capacitor)
 		const deltaRes = await app.inject({

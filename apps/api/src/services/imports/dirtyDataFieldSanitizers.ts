@@ -5,6 +5,7 @@
 
 import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import {
+	escapeCsvCell,
 	isValidDateParts,
 	normalizePhone,
 	normalizePhoneDigits,
@@ -512,11 +513,19 @@ export function normalizeTextHeader(value: string): string {
 		.replace(/\s+/g, " ");
 }
 
-function escapeCsvCell(value: string | null): string {
+const SAFE_E164_PHONE_RE = /^\+\d{10,15}$/;
+
+function sanitizeImportCsvField(
+	value: string | null,
+	options?: { readonly preserveE164Phone?: boolean | undefined },
+): string {
 	if (!value) return "";
 	const clean = value.replace(/\s+/g, " ").trim();
-	if (!/[;"\n]/.test(clean)) return clean;
-	return `"${clean.replaceAll('"', '""')}"`;
+	if (!clean) return "";
+	if (options?.preserveE164Phone && SAFE_E164_PHONE_RE.test(clean)) {
+		return clean;
+	}
+	return escapeCsvCell(clean, { delimiter: ";" });
 }
 
 function extractNameFromFreeText(
@@ -579,7 +588,12 @@ export function normalizePatientImportText(rawText: string): string {
 			null;
 		const birthDate = sanitizeDateValue(rawDate, { rejectFuture: true }).dateIso;
 		const fullName = extractNameFromFreeText(line, phone, rawDate);
-		return [fullName, phone, birthDate, line].map(escapeCsvCell).join(";");
+		return [
+			sanitizeImportCsvField(fullName),
+			sanitizeImportCsvField(phone, { preserveE164Phone: true }),
+			sanitizeImportCsvField(birthDate),
+			sanitizeImportCsvField(line),
+		].join(";");
 	});
 
 	return ["ФИО;Телефон;Дата рождения;Комментарий", ...rows].join("\n");

@@ -345,12 +345,6 @@ describe("Clinical Access Context Matrix (2-arg evaluateClinicalAccess & env-sni
 				payload: { patientId: PATIENT_ID },
 			},
 			{
-				name: "POST prescription sign-ukep",
-				method: "POST",
-				url: `/api/prescriptions/${PRESCRIPTION_ID}/sign-ukep`,
-				payload: { pkcs7Signature: "dummy" },
-			},
-			{
 				name: "GET prescription print-html",
 				method: "GET",
 				url: `/api/prescriptions/${PRESCRIPTION_ID}/print-html`,

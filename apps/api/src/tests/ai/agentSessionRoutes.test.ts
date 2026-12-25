@@ -12,7 +12,8 @@ import assert from "node:assert/strict";
 import { describe, it, before, after } from "node:test";
 import Fastify, { type FastifyInstance } from "fastify";
 import { inArray } from "drizzle-orm";
-import { withSuperuserBypass } from "../../db/rls.js";
+import { addMessageToDb } from "../../ai/session/copilotMessageDb.js";
+import { withSuperuserBypass, withTenantWriteCtx } from "../../db/rls.js";
 import { organizations } from "../../db/schema.js";
 import { registerAgentRoutes } from "../../routes/agentRoutes.js";
 import { authTokenSecret } from "../../security/authSecret.js";
@@ -106,7 +107,7 @@ describe("Agent Session & Dialogue History Routes", () => {
 		assert.ok(dataB.sessions.every((s: { organizationId: string }) => s.organizationId === orgIdB));
 	});
 
-	it("4. Appends and retrieves messages in a session", async () => {
+	it("4. Retrieves messages persisted via chat pipeline and rejects removed POST /messages route", async () => {
 		// Create session
 		const createRes = await server.inject({
 			method: "POST",
@@ -117,32 +118,46 @@ describe("Agent Session & Dialogue History Routes", () => {
 		const session = createRes.json();
 		const sessionId = session.id;
 
-		// Post user message
-		const postMsgRes1 = await server.inject({
+		// Removed orphan POST /api/agent/sessions/:id/messages route returns 404
+		const removedPostRes = await server.inject({
 			method: "POST",
 			url: `/api/agent/sessions/${sessionId}/messages`,
 			headers: { [CLINIC_TOKEN_HEADER]: tokenA },
 			payload: {
 				role: "user",
-				content: "Пациент жалуется на ноющие боли в зубе 46",
+				content: "Должно отклониться",
 			},
 		});
-		assert.equal(postMsgRes1.statusCode, 201);
-		const msg1 = postMsgRes1.json();
+		assert.equal(removedPostRes.statusCode, 404);
+
+		// Persist messages via canonical DB layer (used by POST /api/agent/chat)
+		const msg1 = await withTenantWriteCtx(orgIdA, (tx) =>
+			addMessageToDb(
+				{
+					sessionId,
+					organizationId: orgIdA,
+					userId: null,
+					role: "user",
+					content: "Пациент жалуется на ноющие боли в зубе 46",
+				},
+				tx,
+			),
+		);
 		assert.equal(msg1.sessionId, sessionId);
 		assert.equal(msg1.content, "Пациент жалуется на ноющие боли в зубе 46");
 
-		// Post assistant response message
-		const postMsgRes2 = await server.inject({
-			method: "POST",
-			url: `/api/agent/sessions/${sessionId}/messages`,
-			headers: { [CLINIC_TOKEN_HEADER]: tokenA },
-			payload: {
-				role: "assistant",
-				content: "Рекомендуется термодиагностика и прицельный снимок зуба 46.",
-			},
-		});
-		assert.equal(postMsgRes2.statusCode, 201);
+		await withTenantWriteCtx(orgIdA, (tx) =>
+			addMessageToDb(
+				{
+					sessionId,
+					organizationId: orgIdA,
+					userId: null,
+					role: "assistant",
+					content: "Рекомендуется термодиагностика и прицельный снимок зуба 46.",
+				},
+				tx,
+			),
+		);
 
 		// Get all messages
 		const getMsgsRes = await server.inject({
@@ -216,16 +231,18 @@ describe("Agent Session & Dialogue History Routes", () => {
 		assert.equal(createRes.statusCode, 201);
 		const sessionAId = createRes.json().id;
 
-		const addMsgRes = await server.inject({
-			method: "POST",
-			url: `/api/agent/sessions/${sessionAId}/messages`,
-			headers: { [CLINIC_TOKEN_HEADER]: tokenA },
-			payload: {
-				role: "user",
-				content: "УникальныйТокенПоиска9842 жалоба на зуб 36",
-			},
-		});
-		assert.equal(addMsgRes.statusCode, 201);
+		await withTenantWriteCtx(orgIdA, (tx) =>
+			addMessageToDb(
+				{
+					sessionId: sessionAId,
+					organizationId: orgIdA,
+					userId: null,
+					role: "user",
+					content: "УникальныйТокенПоиска9842 жалоба на зуб 36",
+				},
+				tx,
+			),
+		);
 
 		const searchRes = await server.inject({
 			method: "GET",
