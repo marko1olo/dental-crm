@@ -222,48 +222,48 @@ export type CdaSemd108Params = CdaSemd101Params;
 // ─── Параметры для генерации СЭМД 109 / 043-1/у: Карта ортодонтического пациента ───
 
 export interface CdaOrthodonticAnthropometry {
-	facialType?: "leptoprosopic" | "mesoprosopic" | "euryprosopic" | undefined;
-	profileType?: "straight" | "convex" | "concave" | undefined;
-	facialSymmetry?: "symmetric" | "chin_deviation_left" | "chin_deviation_right" | undefined;
-	chinDeviationMm?: number | undefined;
-	nasolabialAngleDegrees?: number | undefined;
-	mentolabialSulcus?: "normal" | "deep_pronounced" | "smoothed" | undefined;
-	lipCompetenceAtRest?: "competent_closed" | "incompetent_open" | "closed_with_strain" | undefined;
-	incisalDisplayAtSmileMm?: number | undefined;
-	gummySmileMm?: number | undefined;
-	photoProtocolCompleted?: boolean | undefined;
+	facialType?: "leptoprosopic" | "mesoprosopic" | "euryprosopic" | null | undefined;
+	profileType?: "straight" | "convex" | "concave" | null | undefined;
+	facialSymmetry?: "symmetric" | "chin_deviation_left" | "chin_deviation_right" | null | undefined;
+	chinDeviationMm?: number | null | undefined;
+	nasolabialAngleDegrees?: number | null | undefined;
+	mentolabialSulcus?: "normal" | "deep_pronounced" | "smoothed" | null | undefined;
+	lipCompetenceAtRest?: "competent_closed" | "incompetent_open" | "closed_with_strain" | null | undefined;
+	incisalDisplayAtSmileMm?: number | null | undefined;
+	gummySmileMm?: number | null | undefined;
+	photoProtocolCompleted?: boolean | null | undefined;
 }
 
 export interface CdaOrthodonticCephalometry {
-	snaAngle?: number | undefined;
-	snbAngle?: number | undefined;
-	anbAngle?: number | undefined;
-	witsAppraisalMm?: number | undefined;
-	fmaAngle?: number | undefined;
-	snGoGnAngle?: number | undefined;
-	upperIncisorToNaAngle?: number | undefined;
-	upperIncisorToNaMm?: number | undefined;
-	lowerIncisorToNbAngle?: number | undefined;
-	lowerIncisorToNbMm?: number | undefined;
-	interincisalAngle?: number | undefined;
-	growthPattern?: "normodivergent" | "hyperdivergent_vertical" | "hypodivergent_horizontal" | undefined;
-	skeletalClass?: "class_1" | "class_2_sub_1" | "class_2_sub_2" | "class_3" | undefined;
+	snaAngle?: number | null | undefined;
+	snbAngle?: number | null | undefined;
+	anbAngle?: number | null | undefined;
+	witsAppraisalMm?: number | null | undefined;
+	fmaAngle?: number | null | undefined;
+	snGoGnAngle?: number | null | undefined;
+	upperIncisorToNaAngle?: number | null | undefined;
+	upperIncisorToNaMm?: number | null | undefined;
+	lowerIncisorToNbAngle?: number | null | undefined;
+	lowerIncisorToNbMm?: number | null | undefined;
+	interincisalAngle?: number | null | undefined;
+	growthPattern?: "normodivergent" | "hyperdivergent_vertical" | "hypodivergent_horizontal" | null | undefined;
+	skeletalClass?: "class_1" | "class_2_sub_1" | "class_2_sub_2" | "class_3" | null | undefined;
 }
 
 export interface CdaOrthodonticIndices {
-	tonnIndexNotes?: string | undefined;
-	pontIndexNotes?: string | undefined;
-	boltonIndexNotes?: string | undefined;
-	korkhausIndexNotes?: string | undefined;
+	tonnIndexNotes?: string | null | undefined;
+	pontIndexNotes?: string | null | undefined;
+	boltonIndexNotes?: string | null | undefined;
+	korkhausIndexNotes?: string | null | undefined;
 }
 
 export interface CdaOrthodonticAppliancePlan {
-	applianceType?: string | undefined;
-	alignerStepsCount?: number | undefined;
-	extractionPlan?: string | undefined;
-	treatmentStages?: string[] | undefined;
-	estimatedDurationMonths?: number | undefined;
-	retentionProtocol?: string | undefined;
+	applianceType?: string | null | undefined;
+	alignerStepsCount?: number | null | undefined;
+	extractionPlan?: string | null | undefined;
+	treatmentStages?: string[] | null | undefined;
+	estimatedDurationMonths?: number | null | undefined;
+	retentionProtocol?: string | null | undefined;
 }
 
 export interface CdaSemd043_1uParams {

@@ -14,6 +14,8 @@ import type {
 	MedicalRecordExtractPayload,
 	MedicalRecordExtractPayloadInput,
 	MinorLegalRepresentativeConsentPayload,
+	OrthodonticCard043_1uPayload,
+	OrthodonticCard043_1uPayloadInput,
 	PaidMedicalServicesContractPayload,
 	PaidMedicalServicesContractPayloadInput,
 	PatientIntakeQuestionnairePayload,
@@ -504,71 +506,7 @@ export type CreateDocumentInput = {
 			isClosed?: boolean | undefined;
 			revisionCount?: number | undefined;
 		} | undefined;
-		orthodonticCard043_1u?: {
-			formNumber: NonNullable<DocumentPayload["orthodonticCard043_1u"]>["formNumber"];
-			clinicLegalName: string;
-			medicalCardNumber: string;
-			cardOpenedDate: string;
-			patientFullName: string;
-			patientBirthDate: string;
-			patientSex: "male" | "female";
-			orthodontistFullName: string;
-			orthodonticDiagnosis: string;
-			icd10DiagnosisCode: string;
-			angleMolarClassRight: "class_1" | "class_3" | "class_2_sub_1" | "class_2_sub_2";
-			angleMolarClassLeft: "class_1" | "class_3" | "class_2_sub_1" | "class_2_sub_2";
-			angleCanineClassRight: "class_1" | "class_2" | "class_3";
-			angleCanineClassLeft: "class_1" | "class_2" | "class_3";
-			anthropometry: {
-				facialType: "leptoprosopic" | "mesoprosopic" | "euryprosopic";
-				profileType: "straight" | "convex" | "concave";
-				facialSymmetry: "symmetric" | "chin_deviation_left" | "chin_deviation_right";
-				chinDeviationMm: number;
-				nasolabialAngleDegrees: number;
-				mentolabialSulcus: "normal" | "deep_pronounced" | "smoothed";
-				lipCompetenceAtRest: "competent_closed" | "incompetent_open" | "closed_with_strain";
-				incisalDisplayAtSmileMm: number;
-				gummySmileMm: number;
-				photoProtocolCompleted: boolean;
-			};
-			cephalometry: {
-				snaAngle: number;
-				snbAngle: number;
-				anbAngle: number;
-				witsAppraisalMm: number;
-				fmaAngle: number;
-				snGoGnAngle: number;
-				upperIncisorToNaAngle: number;
-				upperIncisorToNaMm: number;
-				lowerIncisorToNbAngle: number;
-				lowerIncisorToNbMm: number;
-				interincisalAngle: number;
-				growthPattern: "normodivergent" | "hyperdivergent_vertical" | "hypodivergent_horizontal";
-				skeletalClass: "class_1" | "class_3" | "class_2_sub_1" | "class_2_sub_2";
-			};
-			tonnIndexNotes: string;
-			pontIndexNotes: string;
-			boltonIndexNotes: string;
-			korkhausIndexNotes: string;
-			appliancePlan: {
-				applianceType: "metal_braces_standard" | "metal_braces_self_ligating" | "ceramic_braces_aesthetic" | "lingual_braces" | "clear_aligners"
-					| "rapid_palatal_expander_haas" | "functional_twin_block" | "plate_removable_orthodontic" | "skeletal_anchorage_miniscrews";
-				alignerStepsCount: number;
-				extractionPlan: "non_extraction" | "premolars_extraction" | "wisdom_teeth_extraction" | "asymmetric_extraction";
-				treatmentStages: string[];
-				estimatedDurationMonths: number;
-				retentionProtocol: string;
-			};
-			clinicAddress?: string | null | undefined;
-			clinicOgrn?: string | null | undefined;
-			clinicInn?: string | null | undefined;
-			clinicLicenseNumber?: string | null | undefined;
-			clinicLicenseDate?: string | null | undefined;
-			clinicLicenseIssuer?: string | null | undefined;
-			patientPhone?: string | null | undefined;
-			patientAddress?: string | null | undefined;
-			legalRepresentativeFullName?: string | null | undefined;
-		} | undefined;
+		orthodonticCard043_1u?: OrthodonticCard043_1uPayload | undefined;
 		dailyDentistDiary037u?: Record<string, unknown> | undefined;
 		summaryDentistStatement039u?: Record<string, unknown> | undefined;
 		medicalCardExtract003vu?: {
@@ -941,72 +879,7 @@ export type CreateDocumentInputInput = {
 			isClosed?: boolean | undefined;
 			revisionCount?: number | undefined;
 		} | undefined;
-		orthodonticCard043_1u?: {
-			formNumber: NonNullable<DocumentPayload["orthodonticCard043_1u"]>["formNumber"];
-			clinicLegalName: string;
-			medicalCardNumber: string;
-			cardOpenedDate: string;
-			patientFullName: string;
-			patientBirthDate: string;
-			orthodontistFullName: string;
-			orthodonticDiagnosis: string;
-			clinicAddress?: string | null | undefined;
-			clinicOgrn?: string | null | undefined;
-			clinicInn?: string | null | undefined;
-			clinicLicenseNumber?: string | null | undefined;
-			clinicLicenseDate?: string | null | undefined;
-			clinicLicenseIssuer?: string | null | undefined;
-			patientSex?: "male" | "female" | undefined;
-			patientPhone?: string | null | undefined;
-			patientAddress?: string | null | undefined;
-			legalRepresentativeFullName?: string | null | undefined;
-			icd10DiagnosisCode?: string | undefined;
-			angleMolarClassRight?: "class_1" | "class_3" | "class_2_sub_1" | "class_2_sub_2" | undefined;
-			angleMolarClassLeft?: "class_1" | "class_3" | "class_2_sub_1" | "class_2_sub_2" | undefined;
-			angleCanineClassRight?: "class_1" | "class_2" | "class_3" | undefined;
-			angleCanineClassLeft?: "class_1" | "class_2" | "class_3" | undefined;
-			anthropometry?: {
-				facialType?: "leptoprosopic" | "mesoprosopic" | "euryprosopic" | undefined;
-				profileType?: "straight" | "convex" | "concave" | undefined;
-				facialSymmetry?: "symmetric" | "chin_deviation_left" | "chin_deviation_right" | undefined;
-				chinDeviationMm?: number | undefined;
-				nasolabialAngleDegrees?: number | undefined;
-				mentolabialSulcus?: "normal" | "deep_pronounced" | "smoothed" | undefined;
-				lipCompetenceAtRest?: "competent_closed" | "incompetent_open" | "closed_with_strain" | undefined;
-				incisalDisplayAtSmileMm?: number | undefined;
-				gummySmileMm?: number | undefined;
-				photoProtocolCompleted?: boolean | undefined;
-			} | undefined;
-			cephalometry?: {
-				snaAngle?: number | undefined;
-				snbAngle?: number | undefined;
-				anbAngle?: number | undefined;
-				witsAppraisalMm?: number | undefined;
-				fmaAngle?: number | undefined;
-				snGoGnAngle?: number | undefined;
-				upperIncisorToNaAngle?: number | undefined;
-				upperIncisorToNaMm?: number | undefined;
-				lowerIncisorToNbAngle?: number | undefined;
-				lowerIncisorToNbMm?: number | undefined;
-				interincisalAngle?: number | undefined;
-				growthPattern?: "normodivergent" | "hyperdivergent_vertical" | "hypodivergent_horizontal" | undefined;
-				skeletalClass?: "class_1" | "class_3" | "class_2_sub_1" | "class_2_sub_2" | undefined;
-			} | undefined;
-			tonnIndexNotes?: string | undefined;
-			pontIndexNotes?: string | undefined;
-			boltonIndexNotes?: string | undefined;
-			korkhausIndexNotes?: string | undefined;
-			appliancePlan?: {
-				applianceType?: "metal_braces_standard" | "metal_braces_self_ligating" | "ceramic_braces_aesthetic" | "lingual_braces"
-					| "clear_aligners" | "rapid_palatal_expander_haas" | "functional_twin_block" | "plate_removable_orthodontic"
-					| "skeletal_anchorage_miniscrews" | undefined;
-				alignerStepsCount?: number | undefined;
-				extractionPlan?: "non_extraction" | "premolars_extraction" | "wisdom_teeth_extraction" | "asymmetric_extraction" | undefined;
-				treatmentStages?: string[] | undefined;
-				estimatedDurationMonths?: number | undefined;
-				retentionProtocol?: string | undefined;
-			} | undefined;
-		} | undefined;
+		orthodonticCard043_1u?: OrthodonticCard043_1uPayloadInput | undefined;
 		dailyDentistDiary037u?: Record<string, unknown> | undefined;
 		summaryDentistStatement039u?: Record<string, unknown> | undefined;
 		medicalCardExtract003vu?: {

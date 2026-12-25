@@ -5,6 +5,8 @@ import {
 	calculateTonnIndex,
 	calculatePontIndex,
 	calculateBoltonIndex,
+	calculateSnaginaIndex,
+	orthodonticCard043_1uPayloadSchema,
 	calculateAnnualRadiationDose,
 	renderForm043uHtml,
 	renderForm043_1uHtml,
@@ -65,9 +67,152 @@ test("Form 043-1/u: Orthodontic model indices (Tonn, Pont, Bolton)", () => {
 
 	// Bolton Index: Anterior 6 ratio = (sum lower 6 / sum upper 6) * 100 = (40 / 52) * 100 = 76.92%
 	const bolton = calculateBoltonIndex(52.0, 40.0, 100.0, 91.3);
+	assert.equal(bolton.anteriorCalculated, true);
+	assert.equal(bolton.overallCalculated, true);
 	assert.equal(bolton.anteriorRatioPercent > 76.0 && bolton.anteriorRatioPercent < 78.0, true);
 	assert.equal(bolton.overallRatioPercent, 91.3);
 	assert.equal(bolton.overallDiscrepancyMm, 0.0);
+});
+
+test("Form 043-1/u: Honest zero/incomplete index math (no fake macrodontia, narrowing, norm, or x1.8 fabrication)", () => {
+	// Tonn: 0, negative, NaN, partial array -> insufficient_data, never lower_macrodontia or normal
+	for (const res of [
+		calculateTonnIndex(0, 0),
+		calculateTonnIndex(31, 0),
+		calculateTonnIndex(0, 23),
+		calculateTonnIndex(-10, 23),
+		calculateTonnIndex(Number.NaN, 23),
+		calculateTonnIndex([8, 0, 8, 8], [6, 6, 6, 6]),
+	]) {
+		assert.equal(res.discrepancyType, "insufficient_data");
+		assert.equal(res.ratio, 0);
+		assert.equal(res.interpretation.toLowerCase().includes("макродентия"), false);
+		assert.equal(res.interpretation.toLowerCase().includes("норма"), false);
+		assert.equal(res.interpretation.includes("Недостаточно данных"), true);
+	}
+
+	// Bolton: (0, 0) -> neither anterior nor overall calculated, zero fake excess
+	const boltonZero = calculateBoltonIndex(0, 0);
+	assert.equal(boltonZero.anteriorCalculated, false);
+	assert.equal(boltonZero.overallCalculated, false);
+	assert.equal(boltonZero.anteriorRatio, 0);
+	assert.equal(boltonZero.overallRatio, 0);
+	assert.equal(boltonZero.anteriorDiscrepancyInterpretation.includes("Избыток"), false);
+	assert.equal(boltonZero.overallDiscrepancyInterpretation.includes("Избыток"), false);
+
+	// Bolton: (45, 35) without 12-tooth sums -> must NOT fabricate upperInput * 1.8 / lowerInput * 1.8!
+	const boltonAnteriorOnly = calculateBoltonIndex(45, 35);
+	assert.equal(boltonAnteriorOnly.anteriorCalculated, true);
+	assert.equal(boltonAnteriorOnly.anteriorRatio, 77.8);
+	assert.equal(boltonAnteriorOnly.overallCalculated, false);
+	assert.equal(boltonAnteriorOnly.sumUpper12Mm, 0);
+	assert.equal(boltonAnteriorOnly.sumLower12Mm, 0);
+	assert.equal(boltonAnteriorOnly.overallRatio, 0);
+	assert.equal(boltonAnteriorOnly.overallDiscrepancyMm, 0);
+	assert.equal(boltonAnteriorOnly.overallDiscrepancyInterpretation.includes("Недостаточно данных"), true);
+	assert.equal(boltonAnteriorOnly.overallDiscrepancyInterpretation.includes("Избыток верхнего зубного ряда"), false);
+
+	// Pont: (0, 0, 0) and partial (32, 0, 48) -> insufficient_data, never fake narrowing
+	const pontZero = calculatePontIndex(0, 0, 0);
+	assert.equal(pontZero.premolars.status, "insufficient_data");
+	assert.equal(pontZero.molars.status, "insufficient_data");
+	assert.equal(pontZero.premolarDiscrepancyMm, 0);
+	assert.equal(pontZero.molarDiscrepancyMm, 0);
+	assert.equal(pontZero.interpretation.includes("сужение"), false);
+
+	const pontPartial = calculatePontIndex(32, 0, 48);
+	assert.equal(pontPartial.premolars.status, "insufficient_data");
+	assert.equal(pontPartial.premolars.discrepancyMm, 0);
+	assert.equal(pontPartial.molars.status, "narrowed");
+	assert.equal(pontPartial.molars.discrepancyMm, -2.0);
+	assert.equal(pontPartial.interpretation.includes("сужение в области премоляров"), false);
+
+	// Snagina: (0, 0) and (31, 0) -> insufficient_data, never fake "норма"
+	for (const res of [
+		calculateSnaginaIndex(0, 0, "maxilla"),
+		calculateSnaginaIndex(31, 0, "maxilla"),
+		calculateSnaginaIndex(0, 50.5, "mandible"),
+		calculateSnaginaIndex(Number.NaN, 50.5, "maxilla"),
+	]) {
+		assert.equal(res.discrepancyType, "insufficient_data");
+		assert.equal(res.ratioPercent, 0);
+		assert.equal(res.interpretation.includes("— норма"), false);
+		assert.equal(res.interpretation.includes("недостаточно данных"), true);
+	}
+});
+
+test("Form 043-1/u: Zod schema rejects phantom clinical defaults and invalid angles while accepting honest null card", () => {
+	// 1. Minimal empty card (only patient, doctor, date) -> passes with null clinical values
+	const emptyParse = orthodonticCard043_1uPayloadSchema.safeParse({
+		formNumber: "ortho_card",
+		cardOpenedDate: "2026-08-19",
+		patientFullName: "Иванова Мария Петровна",
+		orthodontistFullName: "Лебедева Елена Викторовна",
+	});
+	assert.equal(emptyParse.success, true);
+	if (!emptyParse.success) return;
+	assert.equal(emptyParse.data.patientSex, null);
+	assert.equal(emptyParse.data.icd10DiagnosisCode, "");
+	assert.equal(emptyParse.data.orthodonticDiagnosis, "");
+	assert.equal(emptyParse.data.angleMolarClassRight, null);
+	assert.equal(emptyParse.data.anthropometry.photoProtocolCompleted, false);
+	assert.equal(emptyParse.data.anthropometry.nasolabialAngleDegrees, null);
+	assert.equal(emptyParse.data.anthropometry.facialType, null);
+	assert.equal(emptyParse.data.cephalometry.snaAngle, null);
+	assert.equal(emptyParse.data.cephalometry.snbAngle, null);
+	assert.equal(emptyParse.data.cephalometry.anbAngle, null);
+	assert.equal(emptyParse.data.cephalometry.skeletalClass, null);
+	assert.equal(emptyParse.data.tonnIndexNotes, "");
+	assert.equal(emptyParse.data.pontIndexNotes, "");
+	assert.equal(emptyParse.data.boltonIndexNotes, "");
+	assert.equal(emptyParse.data.korkhausIndexNotes, "");
+	assert.deepEqual(emptyParse.data.appliancePlan.treatmentStages, []);
+	assert.equal(emptyParse.data.appliancePlan.estimatedDurationMonths, null);
+
+	// 2. Out-of-range non-null clinical values must fail validation
+	for (const badPayload of [
+		{
+			formNumber: "ortho_card",
+			cardOpenedDate: "2026-08-19",
+			patientFullName: "Иванова Мария Петровна",
+			orthodontistFullName: "Лебедева Елена Викторовна",
+			cephalometry: { snaAngle: 0 },
+		},
+		{
+			formNumber: "ortho_card",
+			cardOpenedDate: "2026-08-19",
+			patientFullName: "Иванова Мария Петровна",
+			orthodontistFullName: "Лебедева Елена Викторовна",
+			cephalometry: { snaAngle: 200 },
+		},
+		{
+			formNumber: "ortho_card",
+			cardOpenedDate: "2026-08-19",
+			patientFullName: "Иванова Мария Петровна",
+			orthodontistFullName: "Лебедева Елена Викторовна",
+			anthropometry: { nasolabialAngleDegrees: 10 },
+		},
+	]) {
+		const res = orthodonticCard043_1uPayloadSchema.safeParse(badPayload);
+		assert.equal(res.success, false, `Expected invalid payload to fail: ${JSON.stringify(badPayload)}`);
+	}
+
+	// 3. Rendered A4 HTML for empty null card must NOT fabricate 82°, Damon Q2, 1.33, or allow XSS
+	const emptyHtml = renderForm043_1uHtml({
+		...emptyParse.data,
+		patientFullName: '<script>alert("xss")</script>Иванова М.П.',
+	});
+	assert.equal(emptyHtml.includes("<script>"), false, "Must escape HTML in patient name");
+	assert.equal(emptyHtml.includes("&lt;script&gt;"), true);
+	assert.equal(emptyHtml.includes("Damon"), false, "Must not fabricate commercial brand Damon");
+	assert.equal(emptyHtml.includes("82.0°"), false, "Must not fabricate SNA 82.0°");
+	assert.equal(emptyHtml.includes("80.0°"), false, "Must not fabricate SNB 80.0°");
+	assert.equal(emptyHtml.includes("25.0°"), false, "Must not fabricate FMA 25.0°");
+	assert.equal(emptyHtml.includes("null°"), false, "Must not render null°");
+	assert.equal(emptyHtml.includes("0°"), false, "Must not render 0° for unmeasured TRG");
+	assert.equal(emptyHtml.includes("NaN"), false, "Must not render NaN");
+	assert.equal(emptyHtml.includes("Женский"), false, "Must not fabricate female sex when null");
+	assert.equal(emptyHtml.includes("Не проводилось"), true, "Must show honest unmeasured state");
 });
 
 test("Radiation Dose Sheet: SanPiN 2.6.1.1192-03 cumulative dose calculation & thresholds", () => {

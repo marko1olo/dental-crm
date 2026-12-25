@@ -30,64 +30,112 @@ export interface OrthodonticCardRenderPayload {
 	readonly doctor?: { readonly fullName?: string | null } | undefined;
 	readonly orthodontistFullName?: string | null | undefined;
 	readonly treatmentPlan?: {
-		readonly applianceType?: string | undefined;
-		readonly applianceName?: string | undefined;
-		readonly diagnosis?: string | undefined;
-		readonly estimatedDurationMonths?: number | undefined;
-		readonly treatmentStages?: readonly string[] | string | undefined;
-		readonly retentionProtocol?: string | undefined;
-		readonly retentionPlan?: string | undefined;
-	} | undefined;
+		readonly applianceType?: string | null | undefined;
+		readonly applianceName?: string | null | undefined;
+		readonly diagnosis?: string | null | undefined;
+		readonly estimatedDurationMonths?: number | null | undefined;
+		readonly treatmentStages?: readonly string[] | string | null | undefined;
+		readonly retentionProtocol?: string | null | undefined;
+		readonly retentionPlan?: string | null | undefined;
+	} | null | undefined;
 	readonly appliancePlan?: {
-		readonly applianceType?: string | undefined;
-		readonly applianceName?: string | undefined;
-		readonly diagnosis?: string | undefined;
-		readonly estimatedDurationMonths?: number | undefined;
-		readonly treatmentStages?: readonly string[] | string | undefined;
-		readonly retentionProtocol?: string | undefined;
-		readonly retentionPlan?: string | undefined;
-	} | undefined;
-	readonly orthodonticDiagnosis?: string | undefined;
+		readonly applianceType?: string | null | undefined;
+		readonly applianceName?: string | null | undefined;
+		readonly diagnosis?: string | null | undefined;
+		readonly estimatedDurationMonths?: number | null | undefined;
+		readonly treatmentStages?: readonly string[] | string | null | undefined;
+		readonly retentionProtocol?: string | null | undefined;
+		readonly retentionPlan?: string | null | undefined;
+	} | null | undefined;
+	readonly orthodonticDiagnosis?: string | null | undefined;
 	readonly morphometry?: {
-		readonly faceType?: string | undefined;
-		readonly facialType?: string | undefined;
-		readonly profile?: string | undefined;
-		readonly profileType?: string | undefined;
-		readonly smileLine?: string | undefined;
-	} | undefined;
+		readonly faceType?: string | null | undefined;
+		readonly facialType?: string | null | undefined;
+		readonly profile?: string | null | undefined;
+		readonly profileType?: string | null | undefined;
+		readonly smileLine?: string | null | undefined;
+	} | null | undefined;
 	readonly anthropometry?: {
-		readonly faceType?: string | undefined;
-		readonly facialType?: string | undefined;
-		readonly profile?: string | undefined;
-		readonly profileType?: string | undefined;
-		readonly smileLine?: string | undefined;
-	} | undefined;
+		readonly faceType?: string | null | undefined;
+		readonly facialType?: string | null | undefined;
+		readonly profile?: string | null | undefined;
+		readonly profileType?: string | null | undefined;
+		readonly smileLine?: string | null | undefined;
+		readonly nasolabialAngleDegrees?: number | null | undefined;
+		readonly photoProtocolCompleted?: boolean | null | undefined;
+	} | null | undefined;
 	readonly cephalometry?: {
-		readonly sna?: number | string | undefined;
-		readonly snaAngle?: number | string | undefined;
-		readonly snb?: number | string | undefined;
-		readonly snbAngle?: number | string | undefined;
-		readonly anb?: number | string | undefined;
-		readonly anbAngle?: number | string | undefined;
-		readonly wits?: number | string | undefined;
-		readonly witsAppraisalMm?: number | string | undefined;
-		readonly fma?: number | string | undefined;
-		readonly fmaAngle?: number | string | undefined;
-	} | undefined;
+		readonly sna?: number | string | null | undefined;
+		readonly snaAngle?: number | string | null | undefined;
+		readonly snb?: number | string | null | undefined;
+		readonly snbAngle?: number | string | null | undefined;
+		readonly anb?: number | string | null | undefined;
+		readonly anbAngle?: number | string | null | undefined;
+		readonly wits?: number | string | null | undefined;
+		readonly witsAppraisalMm?: number | string | null | undefined;
+		readonly fma?: number | string | null | undefined;
+		readonly fmaAngle?: number | string | null | undefined;
+	} | null | undefined;
 	readonly indices?: {
-		readonly tonn?: { readonly ratio?: number | string | undefined; readonly interpretation?: string | undefined } | undefined;
-		readonly pont?: { readonly premolarsExpectedWidthMm?: number | string | undefined; readonly molarsExpectedWidthMm?: number | string | undefined; readonly interpretation?: string | undefined } | undefined;
-		readonly bolton?: { readonly anteriorRatio?: number | string | undefined; readonly interpretation?: string | undefined } | undefined;
-	} | undefined;
+		readonly tonn?: { readonly ratio?: number | string | null | undefined; readonly interpretation?: string | null | undefined } | null | undefined;
+		readonly pont?: { readonly premolarsExpectedWidthMm?: number | string | null | undefined; readonly molarsExpectedWidthMm?: number | string | null | undefined; readonly interpretation?: string | null | undefined } | null | undefined;
+		readonly bolton?: { readonly anteriorRatio?: number | string | null | undefined; readonly interpretation?: string | null | undefined } | null | undefined;
+	} | null | undefined;
+	readonly tonnIndexNotes?: string | null | undefined;
+	readonly pontIndexNotes?: string | null | undefined;
+	readonly boltonIndexNotes?: string | null | undefined;
+	readonly korkhausIndexNotes?: string | null | undefined;
 	readonly isClosed?: boolean | undefined;
 	readonly status?: string | undefined;
 	readonly watermarkText?: string | null | undefined;
 	readonly [key: string]: unknown;
 }
 
+const FACIAL_TYPE_PRINT_LABELS: Record<string, string> = {
+	leptoprosopic: "Лептопрозопический (узкий)",
+	mesoprosopic: "Мезопрозопический (гармоничный)",
+	euryprosopic: "Эурипрозопический (широкий)",
+};
+
+const PROFILE_PRINT_LABELS: Record<string, string> = {
+	straight: "Прямой",
+	convex: "Выпуклый",
+	concave: "Вогнутый",
+};
+
+const APPLIANCE_PRINT_LABELS: Record<string, string> = {
+	metal_braces_standard: "Металлическая лигатурная брекет-система",
+	metal_braces_self_ligating: "Металлическая самолигирующая брекет-система",
+	ceramic_braces_aesthetic: "Керамическая эстетическая брекет-система",
+	lingual_braces: "Лингвальная брекет-система",
+	clear_aligners: "Прозрачные элайнеры (каппы)",
+	rapid_palatal_expander_haas: "Несъёмный нёбный расширитель (Haas)",
+	functional_twin_block: "Функциональный аппарат Twin Block",
+	plate_removable_orthodontic: "Пластиночный съёмный аппарат",
+	skeletal_anchorage_miniscrews: "Микроимпланты / скелетный анкораж",
+};
+
+function formatMeasure(value: number | string | null | undefined, unit: string): string {
+	if (value === null || value === undefined) return "—";
+	if (typeof value === "number") {
+		if (!Number.isFinite(value)) return "—";
+		return `${escapeHtml(String(value))}${unit}`;
+	}
+	const trimmed = value.trim();
+	if (!trimmed) return "—";
+	return `${escapeHtml(trimmed)}${unit}`;
+}
+
+function formatRatioValue(value: number | string | null | undefined, digits: number, suffix = ""): string {
+	if (value === null || value === undefined) return "—";
+	const parsed = typeof value === "number" ? value : Number(String(value).trim());
+	if (!Number.isFinite(parsed) || parsed <= 0) return "—";
+	return `${escapeHtml(parsed.toFixed(digits))}${suffix}`;
+}
+
 /** 2. Рендерер Формы № 043-1/у — Медицинская карта ортодонтического пациента */
 export function renderForm043_1uHtml(payload: OrthodonticCardRenderPayload): string {
-	const clinicName = payload.organization?.fullName || payload.clinicLegalName || payload.clinic?.name || "Стоматологическая клиника";
+	const clinicName = payload.organization?.fullName || payload.clinicLegalName || payload.clinic?.name || "—";
 	const clinicAddress = payload.organization?.address || payload.clinicAddress || payload.clinic?.address || "";
 	const clinicOgrn = payload.organization?.ogrn || payload.clinicOgrn || "—";
 	const clinicInn = payload.organization?.inn || payload.clinicInn || "—";
@@ -95,16 +143,82 @@ export function renderForm043_1uHtml(payload: OrthodonticCardRenderPayload): str
 	const cardOpened = payload.cardOpenedDate || payload.patient?.cardOpenedAt || getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 	const patientName = payload.patient?.fullName || payload.patientFullName || "—";
 	const patientBirth = payload.patient?.birthDate || payload.patientBirthDate || "—";
-	const patientSex = (payload.patient?.gender || payload.patientSex || "female") === "male" ? "Мужской" : "Женский";
+	const rawSex = payload.patient?.gender || payload.patientSex || null;
+	const patientSex = rawSex === "male" ? "Мужской" : rawSex === "female" ? "Женский" : "—";
 	const patientPhone = payload.patient?.phone || payload.patientPhone || "—";
 	const patientAddress = payload.patient?.address || payload.patientAddress || "—";
-	const doctorName = payload.treatingOrthodontist?.fullName || payload.doctor?.fullName || payload.orthodontistFullName || "Врач-ортодонт";
-	const applianceName = payload.treatmentPlan?.applianceType || payload.treatmentPlan?.applianceName || payload.appliancePlan?.applianceType || "Брекет-система Damon Q2";
+	const doctorName = payload.treatingOrthodontist?.fullName || payload.doctor?.fullName || payload.orthodontistFullName || "—";
+
+	const plan = payload.treatmentPlan || payload.appliancePlan || {};
+	const rawAppliance = plan.applianceName || plan.applianceType || null;
+	const applianceName = rawAppliance
+		? APPLIANCE_PRINT_LABELS[rawAppliance] ?? rawAppliance
+		: "Не назначена";
 
 	const morph = payload.morphometry || payload.anthropometry || {};
+	const rawFaceType = morph.faceType || morph.facialType || null;
+	const faceTypeDisplay = rawFaceType
+		? FACIAL_TYPE_PRINT_LABELS[rawFaceType] ?? rawFaceType
+		: "—";
+	const rawProfile = morph.profile || morph.profileType || null;
+	const profileDisplay = rawProfile
+		? PROFILE_PRINT_LABELS[rawProfile] ?? rawProfile
+		: "—";
+	const faceAndProfileDisplay =
+		faceTypeDisplay === "—" && profileDisplay === "—"
+			? "Не проводилось"
+			: `${faceTypeDisplay}, профиль: ${profileDisplay}`;
+	const smileLineDisplay = morph.smileLine?.trim() || "—";
+
 	const ceph = payload.cephalometry || {};
+	const snaValue = ceph.sna ?? ceph.snaAngle;
+	const snbValue = ceph.snb ?? ceph.snbAngle;
+	const anbValue = ceph.anb ?? ceph.anbAngle;
+	const witsValue = ceph.wits ?? ceph.witsAppraisalMm;
+	const fmaValue = ceph.fma ?? ceph.fmaAngle;
+	const hasAnySnaSnbAnb =
+		(snaValue !== null && snaValue !== undefined && snaValue !== "") ||
+		(snbValue !== null && snbValue !== undefined && snbValue !== "") ||
+		(anbValue !== null && anbValue !== undefined && anbValue !== "");
+	const hasAnyWitsFma =
+		(witsValue !== null && witsValue !== undefined && witsValue !== "") ||
+		(fmaValue !== null && fmaValue !== undefined && fmaValue !== "");
+	const snaSnbAnbDisplay = hasAnySnaSnbAnb
+		? `SNA: ${formatMeasure(snaValue, "°")}, SNB: ${formatMeasure(snbValue, "°")}, ANB: ${formatMeasure(anbValue, "°")}`
+		: "Не проводилось";
+	const witsFmaDisplay = hasAnyWitsFma
+		? `Wits: ${formatMeasure(witsValue, " мм")}, FMA: ${formatMeasure(fmaValue, "°")}`
+		: "Не проводилось";
+
 	const ind = payload.indices || {};
-	const plan = payload.treatmentPlan || payload.appliancePlan || {};
+	const tonnRatioDisplay = formatRatioValue(ind.tonn?.ratio, 2);
+	const tonnConclusion = ind.tonn?.interpretation?.trim() || payload.tonnIndexNotes?.trim() || "Не проводилось";
+
+	const pontPremolarExpected = formatMeasure(ind.pont?.premolarsExpectedWidthMm, " мм");
+	const pontMolarExpected = formatMeasure(ind.pont?.molarsExpectedWidthMm, " мм");
+	const pontNormDisplay =
+		pontPremolarExpected !== "—" || pontMolarExpected !== "—"
+			? `Премоляры: ${pontPremolarExpected} | Моляры: ${pontMolarExpected}`
+			: "SI × 100 / 80 | SI × 100 / 64";
+	const pontConclusion = ind.pont?.interpretation?.trim() || payload.pontIndexNotes?.trim() || "Не проводилось";
+	const pontCalcDisplay = pontConclusion !== "Не проводилось" ? "См. заключение" : "—";
+
+	const boltonRatioDisplay = formatRatioValue(ind.bolton?.anteriorRatio, 1, "%");
+	const boltonConclusion = ind.bolton?.interpretation?.trim() || payload.boltonIndexNotes?.trim() || "Не проводилось";
+
+	const diagnosisDisplay = plan.diagnosis?.trim() || payload.orthodonticDiagnosis?.trim() || "Не указан";
+	const durationDisplay =
+		typeof plan.estimatedDurationMonths === "number" && Number.isFinite(plan.estimatedDurationMonths) && plan.estimatedDurationMonths > 0
+			? `${escapeHtml(String(plan.estimatedDurationMonths))} мес.`
+			: "—";
+	const rawStages = Array.isArray(plan.treatmentStages)
+		? plan.treatmentStages.filter((s) => typeof s === "string" && s.trim().length > 0).join("; ")
+		: typeof plan.treatmentStages === "string"
+			? plan.treatmentStages.trim()
+			: "";
+	const stagesDisplay = rawStages || "Не указаны";
+	const retentionDisplay = plan.retentionProtocol?.trim() || plan.retentionPlan?.trim() || "Не указан";
+
 	const isClosed = payload.isClosed ?? (payload.status === "signed" || payload.status === "completed");
 	const watermark = payload.watermarkText ?? (isClosed ? "ПОДПИСАНО ВРАЧОМ" : "ЧЕРНОВИК — ДЛЯ ПРЕДВАРИТЕЛЬНОГО ОЗНАКОМЛЕНИЯ / БЕЗ ЭЦП");
 
@@ -143,7 +257,7 @@ export function renderForm043_1uHtml(payload: OrthodonticCardRenderPayload): str
       <td style="width:20%;"><strong>Пациент:</strong></td>
       <td style="width:45%;"><strong>${escapeHtml(patientName)}</strong></td>
       <td style="width:15%;"><strong>Пол / Д.Р.:</strong></td>
-      <td style="width:20%;">${patientSex} / ${escapeHtml(patientBirth)}</td>
+      <td style="width:20%;">${escapeHtml(patientSex)} / ${escapeHtml(patientBirth)}</td>
     </tr>
     <tr>
       <td><strong>Телефон:</strong></td>
@@ -157,41 +271,41 @@ export function renderForm043_1uHtml(payload: OrthodonticCardRenderPayload): str
   <table class="data-table">
     <tr>
       <td style="width:25%;"><strong>Тип лица / Профиль:</strong></td>
-      <td>${escapeHtml(morph.faceType || morph.facialType || "Мезопрозопический")}, профиль ${escapeHtml(morph.profile || morph.profileType || "Прямой")}</td>
+      <td>${escapeHtml(faceAndProfileDisplay)}</td>
       <td style="width:20%;"><strong>Линия улыбки:</strong></td>
-      <td>${escapeHtml(morph.smileLine || "Средняя (гармоничная)")}</td>
+      <td>${escapeHtml(smileLineDisplay)}</td>
     </tr>
     <tr>
       <td><strong>Углы SNA / SNB / ANB:</strong></td>
-      <td>SNA: ${ceph.sna ?? ceph.snaAngle ?? "82.0"}°, SNB: ${ceph.snb ?? ceph.snbAngle ?? "80.0"}°, ANB: ${ceph.anb ?? ceph.anbAngle ?? "2.0"}°</td>
+      <td>${snaSnbAnbDisplay}</td>
       <td><strong>Wits / FMA:</strong></td>
-      <td>Wits: ${ceph.wits ?? ceph.witsAppraisalMm ?? "0"} мм, FMA: ${ceph.fma ?? ceph.fmaAngle ?? "25.0"}°</td>
+      <td>${witsFmaDisplay}</td>
     </tr>
   </table>
 
   <div class="section-title">3. Биометрические индексы гипсовых / цифровых моделей</div>
   <table class="data-table">
     <thead>
-      <tr><th>Индекс</th><th>Клиническая норма</th><th>Расчетное значение</th><th>Заключение</th></tr>
+      <tr><th>Индекс</th><th>Клиническая норма</th><th>Расчётное значение</th><th>Заключение</th></tr>
     </thead>
     <tbody>
       <tr>
         <td><strong>Индекс Тона (SI/Si)</strong></td>
         <td>1.33 (пост.) / 1.30 (мол.)</td>
-        <td>${ind.tonn?.ratio ? Number(ind.tonn.ratio).toFixed(2) : "1.33"}</td>
-        <td>${escapeHtml(ind.tonn?.interpretation || "Пропорциональное соотношение резцов")}</td>
+        <td>${tonnRatioDisplay}</td>
+        <td>${escapeHtml(tonnConclusion)}</td>
       </tr>
       <tr>
         <td><strong>Индекс Пона</strong></td>
-        <td>Премоляры: ${ind.pont?.premolarsExpectedWidthMm ?? "36.0"} мм | Моляры: ${ind.pont?.molarsExpectedWidthMm ?? "45.0"} мм</td>
-        <td>Ширина дуг соответствует норме</td>
-        <td>${escapeHtml(ind.pont?.interpretation || "Нормогнатия, трансверзального сужения нет")}</td>
+        <td>${pontNormDisplay}</td>
+        <td>${escapeHtml(pontCalcDisplay)}</td>
+        <td>${escapeHtml(pontConclusion)}</td>
       </tr>
       <tr>
         <td><strong>Индекс Болтона</strong></td>
         <td>Передний: 77.2% | Полный: 91.3%</td>
-        <td>Передний: ${ind.bolton?.anteriorRatio ? Number(ind.bolton.anteriorRatio).toFixed(1) : "77.2"}%</td>
-        <td>${escapeHtml(ind.bolton?.interpretation || "Гармоничное соотношение зубных рядов")}</td>
+        <td>${boltonRatioDisplay !== "—" ? `Передний: ${boltonRatioDisplay}` : "—"}</td>
+        <td>${escapeHtml(boltonConclusion)}</td>
       </tr>
     </tbody>
   </table>
@@ -200,21 +314,21 @@ export function renderForm043_1uHtml(payload: OrthodonticCardRenderPayload): str
   <table class="data-table">
     <tr>
       <td style="width:25%;"><strong>Клинический диагноз:</strong></td>
-      <td colspan="3"><strong>${escapeHtml(plan.diagnosis || payload.orthodonticDiagnosis || "K07.2 Аномалии соотношения зубных дуг")}</strong></td>
+      <td colspan="3"><strong>${escapeHtml(diagnosisDisplay)}</strong></td>
     </tr>
     <tr>
       <td><strong>Лечебная аппаратура:</strong></td>
       <td><strong>${escapeHtml(applianceName)}</strong></td>
       <td><strong>Срок лечения:</strong></td>
-      <td>${plan.estimatedDurationMonths ?? 18} месяцев</td>
+      <td>${durationDisplay}</td>
     </tr>
     <tr>
       <td><strong>Этапы лечения:</strong></td>
-      <td colspan="3">${escapeHtml(Array.isArray(plan.treatmentStages) ? plan.treatmentStages.join("; ") : (plan.treatmentStages || "1. Нивелирование дугами NiTi. 2. Юстировка и торк стальными дугами TMA. 3. Детализация контактов. 4. Ретенция."))}</td>
+      <td colspan="3">${escapeHtml(stagesDisplay)}</td>
     </tr>
     <tr>
       <td><strong>Ретенционный протокол:</strong></td>
-      <td colspan="3">${escapeHtml(plan.retentionProtocol || plan.retentionPlan || "Несъемные проволочные ретейнеры 33-43, 13-23 + прозрачные ночные капы")}</td>
+      <td colspan="3">${escapeHtml(retentionDisplay)}</td>
     </tr>
   </table>
 

@@ -211,48 +211,48 @@ export const cdaSemd104Schema = z.object({
 // ─── СЭМД 109 / 043-1/у: Карта ортодонтического пациента ──────────────────
 
 export const cdaOrthodonticAnthropometrySchema = z.object({
-	facialType: z.enum(["leptoprosopic", "mesoprosopic", "euryprosopic"]).optional(),
-	profileType: z.enum(["straight", "convex", "concave"]).optional(),
-	facialSymmetry: z.enum(["symmetric", "chin_deviation_left", "chin_deviation_right"]).optional(),
-	chinDeviationMm: z.number().nonnegative().optional(),
-	nasolabialAngleDegrees: z.number().optional(),
-	mentolabialSulcus: z.enum(["normal", "deep_pronounced", "smoothed"]).optional(),
-	lipCompetenceAtRest: z.enum(["competent_closed", "incompetent_open", "closed_with_strain"]).optional(),
-	incisalDisplayAtSmileMm: z.number().optional(),
-	gummySmileMm: z.number().nonnegative().optional(),
-	photoProtocolCompleted: z.boolean().optional(),
+	facialType: z.enum(["leptoprosopic", "mesoprosopic", "euryprosopic"]).nullable().optional(),
+	profileType: z.enum(["straight", "convex", "concave"]).nullable().optional(),
+	facialSymmetry: z.enum(["symmetric", "chin_deviation_left", "chin_deviation_right"]).nullable().optional(),
+	chinDeviationMm: z.number().nonnegative().nullable().optional(),
+	nasolabialAngleDegrees: z.number().nullable().optional(),
+	mentolabialSulcus: z.enum(["normal", "deep_pronounced", "smoothed"]).nullable().optional(),
+	lipCompetenceAtRest: z.enum(["competent_closed", "incompetent_open", "closed_with_strain"]).nullable().optional(),
+	incisalDisplayAtSmileMm: z.number().nullable().optional(),
+	gummySmileMm: z.number().nonnegative().nullable().optional(),
+	photoProtocolCompleted: z.boolean().nullable().optional(),
 });
 
 export const cdaOrthodonticCephalometrySchema = z.object({
-	snaAngle: z.number().optional(),
-	snbAngle: z.number().optional(),
-	anbAngle: z.number().optional(),
-	witsAppraisalMm: z.number().optional(),
-	fmaAngle: z.number().optional(),
-	snGoGnAngle: z.number().optional(),
-	upperIncisorToNaAngle: z.number().optional(),
-	upperIncisorToNaMm: z.number().optional(),
-	lowerIncisorToNbAngle: z.number().optional(),
-	lowerIncisorToNbMm: z.number().optional(),
-	interincisalAngle: z.number().optional(),
-	growthPattern: z.enum(["normodivergent", "hyperdivergent_vertical", "hypodivergent_horizontal"]).optional(),
-	skeletalClass: z.enum(["class_1", "class_2_sub_1", "class_2_sub_2", "class_3"]).optional(),
+	snaAngle: z.number().nullable().optional(),
+	snbAngle: z.number().nullable().optional(),
+	anbAngle: z.number().nullable().optional(),
+	witsAppraisalMm: z.number().nullable().optional(),
+	fmaAngle: z.number().nullable().optional(),
+	snGoGnAngle: z.number().nullable().optional(),
+	upperIncisorToNaAngle: z.number().nullable().optional(),
+	upperIncisorToNaMm: z.number().nullable().optional(),
+	lowerIncisorToNbAngle: z.number().nullable().optional(),
+	lowerIncisorToNbMm: z.number().nullable().optional(),
+	interincisalAngle: z.number().nullable().optional(),
+	growthPattern: z.enum(["normodivergent", "hyperdivergent_vertical", "hypodivergent_horizontal"]).nullable().optional(),
+	skeletalClass: z.enum(["class_1", "class_2_sub_1", "class_2_sub_2", "class_3"]).nullable().optional(),
 });
 
 export const cdaOrthodonticIndicesSchema = z.object({
-	tonnIndexNotes: z.string().optional(),
-	pontIndexNotes: z.string().optional(),
-	boltonIndexNotes: z.string().optional(),
-	korkhausIndexNotes: z.string().optional(),
+	tonnIndexNotes: z.string().nullable().optional(),
+	pontIndexNotes: z.string().nullable().optional(),
+	boltonIndexNotes: z.string().nullable().optional(),
+	korkhausIndexNotes: z.string().nullable().optional(),
 });
 
 export const cdaOrthodonticAppliancePlanSchema = z.object({
-	applianceType: z.string().optional(),
-	alignerStepsCount: z.number().int().nonnegative().optional(),
-	extractionPlan: z.string().optional(),
-	treatmentStages: z.array(z.string()).optional(),
-	estimatedDurationMonths: z.number().int().positive().optional(),
-	retentionProtocol: z.string().optional(),
+	applianceType: z.string().nullable().optional(),
+	alignerStepsCount: z.number().int().nonnegative().nullable().optional(),
+	extractionPlan: z.string().nullable().optional(),
+	treatmentStages: z.array(z.string()).nullable().optional(),
+	estimatedDurationMonths: z.number().int().positive().nullable().optional(),
+	retentionProtocol: z.string().nullable().optional(),
 });
 
 export const cdaSemd043_1uSchema = z.object({

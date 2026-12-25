@@ -144,13 +144,15 @@ export function generateSemd043_1uXml(params: CdaSemd043_1uParams): string {
 		if (anthro.facialType) anthroRows.push(`<tr><td>Тип лица</td><td>${escapeXml(FACIAL_TYPE_LABELS[anthro.facialType] || anthro.facialType)}</td></tr>`);
 		if (anthro.profileType) anthroRows.push(`<tr><td>Профиль лица</td><td>${escapeXml(PROFILE_LABELS[anthro.profileType] || anthro.profileType)}</td></tr>`);
 		if (anthro.facialSymmetry) anthroRows.push(`<tr><td>Симметрия лица</td><td>${anthro.facialSymmetry === "symmetric" ? "Симметрично" : anthro.facialSymmetry === "chin_deviation_left" ? "Смещение подбородка влево" : "Смещение подбородка вправо"}</td></tr>`);
-		if (anthro.chinDeviationMm !== undefined) anthroRows.push(`<tr><td>Смещение подбородка</td><td>${anthro.chinDeviationMm} мм</td></tr>`);
-		if (anthro.nasolabialAngleDegrees !== undefined) anthroRows.push(`<tr><td>Носогубный угол</td><td>${anthro.nasolabialAngleDegrees}° (норма 90-110°)</td></tr>`);
+		if (typeof anthro.chinDeviationMm === "number" && Number.isFinite(anthro.chinDeviationMm)) anthroRows.push(`<tr><td>Смещение подбородка</td><td>${anthro.chinDeviationMm} мм</td></tr>`);
+		if (typeof anthro.nasolabialAngleDegrees === "number" && Number.isFinite(anthro.nasolabialAngleDegrees)) anthroRows.push(`<tr><td>Носогубный угол</td><td>${anthro.nasolabialAngleDegrees}° (норма 90-110°)</td></tr>`);
 		if (anthro.mentolabialSulcus) anthroRows.push(`<tr><td>Подбородочно-губная борозда</td><td>${anthro.mentolabialSulcus === "normal" ? "Выражена умеренно (норма)" : anthro.mentolabialSulcus === "deep_pronounced" ? "Глубокая" : "Сглажена"}</td></tr>`);
 		if (anthro.lipCompetenceAtRest) anthroRows.push(`<tr><td>Смыкание губ в покое</td><td>${anthro.lipCompetenceAtRest === "competent_closed" ? "Смыкаются без напряжения" : anthro.lipCompetenceAtRest === "incompetent_open" ? "Не смыкаются" : "Смыкаются с напряжением"}</td></tr>`);
-		if (anthro.incisalDisplayAtSmileMm !== undefined) anthroRows.push(`<tr><td>Экспозиция резцов при улыбке</td><td>${anthro.incisalDisplayAtSmileMm} мм</td></tr>`);
-		if (anthro.gummySmileMm !== undefined) anthroRows.push(`<tr><td>Десневая улыбка</td><td>${anthro.gummySmileMm > 0 ? `${anthro.gummySmileMm} мм` : "Отсутствует (норма)"}</td></tr>`);
-		anthroRows.push(`<tr><td>Фотопротокол</td><td>${anthro.photoProtocolCompleted ? "Выполнен в полном объеме (анфас, профиль, внутриротовые)" : "Не выполнен"}</td></tr>`);
+		if (typeof anthro.incisalDisplayAtSmileMm === "number" && Number.isFinite(anthro.incisalDisplayAtSmileMm)) anthroRows.push(`<tr><td>Экспозиция резцов при улыбке</td><td>${anthro.incisalDisplayAtSmileMm} мм</td></tr>`);
+		if (typeof anthro.gummySmileMm === "number" && Number.isFinite(anthro.gummySmileMm)) anthroRows.push(`<tr><td>Десневая улыбка</td><td>${anthro.gummySmileMm > 0 ? `${anthro.gummySmileMm} мм` : "Отсутствует (норма)"}</td></tr>`);
+		if (typeof anthro.photoProtocolCompleted === "boolean") {
+			anthroRows.push(`<tr><td>Фотопротокол</td><td>${anthro.photoProtocolCompleted ? "Выполнен в полном объеме (анфас, профиль, внутриротовые)" : "Не выполнен"}</td></tr>`);
+		}
 	}
 
 	const anthropometrySection = anthroRows.length > 0
@@ -176,15 +178,15 @@ export function generateSemd043_1uXml(params: CdaSemd043_1uParams): string {
 	if (ceph) {
 		if (ceph.skeletalClass) cephRows.push(`<tr><td>Скелетный класс</td><td>${escapeXml(SKELETAL_CLASS_LABELS[ceph.skeletalClass] || ceph.skeletalClass)}</td></tr>`);
 		if (ceph.growthPattern) cephRows.push(`<tr><td>Тип роста</td><td>${ceph.growthPattern === "normodivergent" ? "Нормодивергентный" : ceph.growthPattern === "hyperdivergent_vertical" ? "Вертикальный (гипердивергентный)" : "Горизонтальный (гиподивергентный)"}</td></tr>`);
-		if (ceph.snaAngle !== undefined) cephRows.push(`<tr><td>Угол SNA (положение в/ч)</td><td>${ceph.snaAngle}° (норма 82° ± 2°)</td></tr>`);
-		if (ceph.snbAngle !== undefined) cephRows.push(`<tr><td>Угол SNB (положение н/ч)</td><td>${ceph.snbAngle}° (норма 80° ± 2°)</td></tr>`);
-		if (ceph.anbAngle !== undefined) cephRows.push(`<tr><td>Угол ANB (межчелюстной сагиттальный)</td><td>${ceph.anbAngle}° (норма 2° ± 1°)</td></tr>`);
-		if (ceph.witsAppraisalMm !== undefined) cephRows.push(`<tr><td>Число Wits</td><td>${ceph.witsAppraisalMm} мм (норма -1..0 мм)</td></tr>`);
-		if (ceph.fmaAngle !== undefined) cephRows.push(`<tr><td>Угол FMA (Франкфурт-мандибулярный)</td><td>${ceph.fmaAngle}° (норма 25° ± 3°)</td></tr>`);
-		if (ceph.snGoGnAngle !== undefined) cephRows.push(`<tr><td>Угол Sn-GoGn (вертикальный)</td><td>${ceph.snGoGnAngle}° (норма 32° ± 3°)</td></tr>`);
-		if (ceph.upperIncisorToNaAngle !== undefined) cephRows.push(`<tr><td>Наклон верхних резцов (1-NA)</td><td>${ceph.upperIncisorToNaAngle}° (норма 22°)</td></tr>`);
-		if (ceph.lowerIncisorToNbAngle !== undefined) cephRows.push(`<tr><td>Наклон нижних резцов (1-NB)</td><td>${ceph.lowerIncisorToNbAngle}° (норма 25°)</td></tr>`);
-		if (ceph.interincisalAngle !== undefined) cephRows.push(`<tr><td>Межрезцовый угол</td><td>${ceph.interincisalAngle}° (норма 130° ± 5°)</td></tr>`);
+		if (typeof ceph.snaAngle === "number" && Number.isFinite(ceph.snaAngle)) cephRows.push(`<tr><td>Угол SNA (положение в/ч)</td><td>${ceph.snaAngle}° (норма 82° ± 2°)</td></tr>`);
+		if (typeof ceph.snbAngle === "number" && Number.isFinite(ceph.snbAngle)) cephRows.push(`<tr><td>Угол SNB (положение н/ч)</td><td>${ceph.snbAngle}° (норма 80° ± 2°)</td></tr>`);
+		if (typeof ceph.anbAngle === "number" && Number.isFinite(ceph.anbAngle)) cephRows.push(`<tr><td>Угол ANB (межчелюстной сагиттальный)</td><td>${ceph.anbAngle}° (норма 2° ± 1°)</td></tr>`);
+		if (typeof ceph.witsAppraisalMm === "number" && Number.isFinite(ceph.witsAppraisalMm)) cephRows.push(`<tr><td>Число Wits</td><td>${ceph.witsAppraisalMm} мм (норма -1..0 мм)</td></tr>`);
+		if (typeof ceph.fmaAngle === "number" && Number.isFinite(ceph.fmaAngle)) cephRows.push(`<tr><td>Угол FMA (Франкфурт-мандибулярный)</td><td>${ceph.fmaAngle}° (норма 25° ± 3°)</td></tr>`);
+		if (typeof ceph.snGoGnAngle === "number" && Number.isFinite(ceph.snGoGnAngle)) cephRows.push(`<tr><td>Угол Sn-GoGn (вертикальный)</td><td>${ceph.snGoGnAngle}° (норма 32° ± 3°)</td></tr>`);
+		if (typeof ceph.upperIncisorToNaAngle === "number" && Number.isFinite(ceph.upperIncisorToNaAngle)) cephRows.push(`<tr><td>Наклон верхних резцов (1-NA)</td><td>${ceph.upperIncisorToNaAngle}° (норма 22°)</td></tr>`);
+		if (typeof ceph.lowerIncisorToNbAngle === "number" && Number.isFinite(ceph.lowerIncisorToNbAngle)) cephRows.push(`<tr><td>Наклон нижних резцов (1-NB)</td><td>${ceph.lowerIncisorToNbAngle}° (норма 25°)</td></tr>`);
+		if (typeof ceph.interincisalAngle === "number" && Number.isFinite(ceph.interincisalAngle)) cephRows.push(`<tr><td>Межрезцовый угол</td><td>${ceph.interincisalAngle}° (норма 130° ± 5°)</td></tr>`);
 	}
 
 	const cephalometricsSection = cephRows.length > 0
