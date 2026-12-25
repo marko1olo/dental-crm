@@ -62,6 +62,8 @@ const OWNER_B = fixtureUuid("waveC1C4", 6);
 const WORKSTATION_A = fixtureUuid("waveC1C4", 7);
 const CASHBOX_A = fixtureUuid("waveC1C4", 8);
 
+const TEST_DESKTOP_ATTEST_SECRET = "wave-c1c4-synthetic-desktop-attest-0123456789";
+
 function makeHeaders(opts: {
 	orgId: string;
 	userId: string;
@@ -97,8 +99,14 @@ describe("Horizon C1-C4: AI Configurator, True Skills, Real MCP Hub & Heartbeat 
 	let tempDir = "";
 	let mockMcpServerPath = "";
 	let mockMcpServerSha256 = "";
+	const prevIsDesktopExe = process.env.IS_DESKTOP_EXE;
+	const prevWorkstationMode = process.env.WORKSTATION_MODE;
+	const prevDesktopAttestSecret = process.env.DENTE_DESKTOP_ATTESTATION_SECRET;
 
 	before(async () => {
+		process.env.IS_DESKTOP_EXE = "true";
+		delete process.env.WORKSTATION_MODE;
+		process.env.DENTE_DESKTOP_ATTESTATION_SECRET = TEST_DESKTOP_ATTEST_SECRET;
 		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 
 		await withTenantWriteCtx(ORG_A, async (tx) => {
@@ -283,6 +291,21 @@ await server.connect(transport);
 	});
 
 	after(async () => {
+		if (prevIsDesktopExe === undefined) {
+			delete process.env.IS_DESKTOP_EXE;
+		} else {
+			process.env.IS_DESKTOP_EXE = prevIsDesktopExe;
+		}
+		if (prevWorkstationMode === undefined) {
+			delete process.env.WORKSTATION_MODE;
+		} else {
+			process.env.WORKSTATION_MODE = prevWorkstationMode;
+		}
+		if (prevDesktopAttestSecret === undefined) {
+			delete process.env.DENTE_DESKTOP_ATTESTATION_SECRET;
+		} else {
+			process.env.DENTE_DESKTOP_ATTESTATION_SECRET = prevDesktopAttestSecret;
+		}
 		await app?.close();
 		await new Promise<void>((resolve) => {
 			if (!mockHttpServer) return resolve();
@@ -716,6 +739,11 @@ await server.connect(transport);
 			role: "owner",
 			email: "owner-c1c4@test.local",
 		});
+		const desktopOwnerHeaders: Record<string, string> = {
+			...ownerHeaders,
+			"x-agent-runtime": "desktop_native",
+			"x-dente-loopback-attest": TEST_DESKTOP_ATTEST_SECRET,
+		};
 
 		// Ban npx -y launcher
 		const npxBanRes = await app.inject({
@@ -734,7 +762,8 @@ await server.connect(transport);
 		assert.equal(npxBanRes.statusCode, 403);
 		assert.equal(npxBanRes.json<{ error: string }>().error, "ERR_MCP_UNSAFE_LAUNCHER_BANNED");
 
-		// Register server with wrong SHA-256 -> discover must fail ERR_MCP_BINARY_HASH_MISMATCH
+		// Register server with wrong SHA-256 -> web_browser / bad attestation must fail DESKTOP_DENIED,
+		// while attested desktop_native must fail ERR_MCP_BINARY_HASH_MISMATCH.
 		await app.inject({
 			method: "POST",
 			url: "/api/agent/mcp/servers",
@@ -749,10 +778,33 @@ await server.connect(transport);
 				binarySha256: "0".repeat(64),
 			},
 		});
+		const webDeniedDiscover = await app.inject({
+			method: "POST",
+			url: "/api/agent/mcp/bad-hash-mcp/discover",
+			headers: {
+				...ownerHeaders,
+				"x-agent-runtime": "web_browser",
+			},
+		});
+		assert.equal(webDeniedDiscover.statusCode, 403);
+		assert.equal(webDeniedDiscover.json<{ error: string }>().error, "DESKTOP_DENIED");
+
+		const badAttestDiscover = await app.inject({
+			method: "POST",
+			url: "/api/agent/mcp/bad-hash-mcp/discover",
+			headers: {
+				...ownerHeaders,
+				"x-agent-runtime": "desktop_native",
+				"x-dente-loopback-attest": "invalid-attestation-secret",
+			},
+		});
+		assert.equal(badAttestDiscover.statusCode, 403);
+		assert.equal(badAttestDiscover.json<{ error: string }>().error, "DESKTOP_DENIED");
+
 		const badHashDiscover = await app.inject({
 			method: "POST",
 			url: "/api/agent/mcp/bad-hash-mcp/discover",
-			headers: ownerHeaders,
+			headers: desktopOwnerHeaders,
 		});
 		assert.equal(badHashDiscover.statusCode, 403);
 		assert.equal(badHashDiscover.json<{ error: string }>().error, "ERR_MCP_BINARY_HASH_MISMATCH");
@@ -778,7 +830,7 @@ await server.connect(transport);
 		const discoverRes = await app.inject({
 			method: "POST",
 			url: "/api/agent/mcp/valid-stdio-mcp/discover",
-			headers: ownerHeaders,
+			headers: desktopOwnerHeaders,
 		});
 		assert.equal(discoverRes.statusCode, 200);
 		const discoverJson = discoverRes.json<{
@@ -800,7 +852,7 @@ await server.connect(transport);
 		const callRes = await app.inject({
 			method: "POST",
 			url: "/api/agent/mcp/valid-stdio-mcp/call",
-			headers: ownerHeaders,
+			headers: desktopOwnerHeaders,
 			payload: { toolName: "huge_catalog", arguments: {} },
 		});
 		assert.equal(callRes.statusCode, 200);
@@ -817,7 +869,7 @@ await server.connect(transport);
 		const resRead = await app.inject({
 			method: "GET",
 			url: "/api/agent/mcp/valid-stdio-mcp/resources?uri=dente%3A%2F%2Fhandbook%2Fmain",
-			headers: ownerHeaders,
+			headers: desktopOwnerHeaders,
 		});
 		assert.equal(resRead.statusCode, 200);
 		assert(resRead.json<{ wrappedOutput: string }>().wrappedOutput.includes("Регламент стерилизации"));
@@ -825,7 +877,7 @@ await server.connect(transport);
 		const promptRes = await app.inject({
 			method: "POST",
 			url: "/api/agent/mcp/valid-stdio-mcp/prompts",
-			headers: ownerHeaders,
+			headers: desktopOwnerHeaders,
 			payload: { promptName: "morning-brief" },
 		});
 		assert.equal(promptRes.statusCode, 200);

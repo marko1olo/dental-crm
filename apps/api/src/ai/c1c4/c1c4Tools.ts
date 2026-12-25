@@ -9,7 +9,10 @@ import {
 	UpsertAgentSkillInputSchema,
 } from "@dental/shared";
 import { z } from "zod";
+import { roleHasPermissionWithOverrides } from "../../security/permissions.js";
+import { fetchRoleMatrixOverrides } from "../../security/permissionsModules/index.js";
 import { zodToJsonSchema, type DentalToolEntry } from "../dentalTools/types.js";
+import { McpSecurityError } from "./mcpClientPool.js";
 import {
 	callMcpToolOnHub,
 	createOrUpsertMcpServer,
@@ -540,6 +543,23 @@ export const registerOrTestMcpServerTool: DentalToolEntry<
 		},
 	},
 	async handler(args, context) {
+		const rawRole = context.userRole?.trim().toLowerCase() ?? "";
+		const isDirectPrivileged =
+			rawRole === "owner" ||
+			rawRole === "system_admin" ||
+			(context.clinicMode === "solo_doctor" && rawRole === "doctor");
+		let canManageMcp = isDirectPrivileged;
+		if (!canManageMcp && rawRole !== "") {
+			const overrides = await fetchRoleMatrixOverrides(context.organizationId);
+			canManageMcp = roleHasPermissionWithOverrides(rawRole, "settings.write", overrides);
+		}
+		if (!canManageMcp) {
+			throw new McpSecurityError(
+				403,
+				"ERR_MCP_FORBIDDEN",
+				"Регистрация, изменение и проверка внешних MCP-серверов доступны только владельцу, системному администратору или роли с правом изменения настроек.",
+			);
+		}
 		if (args.action === "register") {
 			if (!args.serverConfig) {
 				throw new Error("Для регистрации требуется serverConfig.");

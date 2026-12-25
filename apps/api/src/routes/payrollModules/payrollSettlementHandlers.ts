@@ -8,6 +8,7 @@ import { and, asc, eq, gte, lte } from "drizzle-orm";
 import { calculateDoctorPeriodPayroll, isValidUuid, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import { doctorPayrollStatements, payments, users } from "../../db/schema.js";
+import { permissionRefusalMessage, roleHasPermission } from "../../security/permissions.js";
 import { requirePayoutAccess } from "../billingRoutes/payoutAccessService.js";
 import {
 	closeSettlementPeriodInDb,
@@ -101,6 +102,14 @@ export async function closeSettlementHandler(
 	}
 
 	const effectiveMarkPaid = isOwnDoctor ? false : (body.markPaid ?? true);
+	if (effectiveMarkPaid && !roleHasPermission(payoutAccess.role, "finance.write")) {
+		return reply.code(403).send({
+			error: "PermissionDenied",
+			permission: "finance.write",
+			role: payoutAccess.role,
+			message: permissionRefusalMessage(payoutAccess.role, "finance.write"),
+		});
+	}
 
 	const rawIdemKey = request.headers["idempotency-key"] || request.headers["x-idempotency-key"] || body.idempotencyKey;
 	const idempotencyKey = typeof rawIdemKey === "string" && rawIdemKey.trim().length > 0 ? rawIdemKey.trim() : undefined;

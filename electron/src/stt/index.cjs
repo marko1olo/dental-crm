@@ -1,6 +1,16 @@
 /**
  * @file electron/src/stt/index.cjs
  * @description Unified facade and IPC handler registrar for W05 Offline Voice OS.
+ *
+ * STATUS: V3 / PENDING RELEASE (intentionally NOT wired into electron/main.cjs or electron/preload.cjs yet).
+ * - All 8 catalog entries in sttCatalog.cjs carry PENDING_RELEASE_SHA256 ("0".repeat(64));
+ *   SttPackageDownloader.downloadPackage() rejects them with STT_SHA256_PENDING_RELEASE.
+ * - LocalSttRunner requires DENTE_SHERPA_ONNX_BIN (not bundled in the installer yet).
+ * - Live UI voice service (apps/web/src/services/voice/onDeviceSttService.ts) talks to
+ *   Fastify HTTP /api/speech/on-device/*, and OfflineVoiceSettingsCard.tsx:125 checks
+ *   window.denteDesktop.stt instead of the preload namespace window.denteDesktopNative.
+ * Wire registerSttIpcHandlers + contextBridge stt namespace once signed weights, bundled
+ * sherpa-onnx binary, and the OfflineVoiceSettingsCard bridge name land together.
  */
 
 const sttCatalog = require("./sttCatalog.cjs");

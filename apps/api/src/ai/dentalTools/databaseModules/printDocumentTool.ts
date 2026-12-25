@@ -9,6 +9,7 @@ import type { DocumentKind } from "@dental/shared";
 import { type DentalToolContext, type DentalToolEntry, createOpenAIToolDefinition } from "../types.js";
 import { createGeneratedDocumentInDb } from "../../../db/documentQuery.js";
 import { aiLogger } from "../../aiLogger.js";
+import { checkToolPermission } from "./domainToolGuards.js";
 
 const DOCUMENT_KIND_MAP: Record<string, DocumentKind> = {
 	emr_card: "dental_medical_card_043u",
@@ -93,6 +94,25 @@ export async function handlePrintDocument(args: PrintDocumentInput, context: Den
 			downloadUrl: "",
 			actionDirective: "NONE",
 			message: "Не удалось сформировать документ: не определена клиника. Повторите попытку.",
+		};
+	}
+
+	const permDenied = checkToolPermission(context, "clinical.write", {
+		allowSoloDoctorOverride: true,
+	});
+	if (permDenied) {
+		return {
+			success: false,
+			code: permDenied.code,
+			error: permDenied.error,
+			documentId: "",
+			documentType: canonicalDocType,
+			patientId: args.patientId,
+			format: args.format,
+			printJobId: jobId,
+			downloadUrl: "",
+			actionDirective: "NONE",
+			message: permDenied.message,
 		};
 	}
 

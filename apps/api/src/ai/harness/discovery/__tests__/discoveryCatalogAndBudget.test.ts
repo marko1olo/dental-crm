@@ -9,7 +9,21 @@ import path from "node:path";
 import { performance } from "node:perf_hooks";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import Fastify from "fastify";
 import { z } from "zod";
+import { registerAgentC1C4Routes } from "../../../../routes/agent/agentC1C4Routes.js";
+import { registerAgentSettingsAndMemoryRoutes } from "../../../../routes/agent/agentSettingsAndMemoryRoutes.js";
+import { registerShiftLifecycleRoutes } from "../../../../routes/cashbox/cashboxShiftModules/shiftLifecycleRoutes.js";
+import { registerHardwareRoutes } from "../../../../routes/hardware.js";
+import { registerInvoiceRoutes } from "../../../../routes/invoiceRoutes/index.js";
+import { registerOrdersCrudRoutes } from "../../../../routes/lab/ordersCrudRoutes.js";
+import { registerLabExchangeClinicRoutes } from "../../../../routes/labExchange/labExchangeClinicRoutes.js";
+import { registerLeadBatchOperationsRoutes } from "../../../../routes/leadsModules/leadBatchOperationsRoutes.js";
+import { registerCandidateRoutes } from "../../../../routes/patientRecall/candidateRoutes.js";
+import { registerPayrollRoutes } from "../../../../routes/payroll.js";
+import { registerPricelistRoutes } from "../../../../routes/pricelist/routeHandlers.js";
+import { registerClinicProfileRoutes } from "../../../../routes/settings/clinicProfileRoutes.js";
+import { treatmentPlanRoutes } from "../../../../routes/treatmentPlanRoutes.js";
 import { ROLE_PERMISSIONS } from "../../../../security/permissions.js";
 import { TAINT_LOCKED_MULTIPLEXER_ACTIONS } from "../../../c1c4/untrustedDataGuard.js";
 import { CopilotActionManager } from "../../../copilotActionManager.js";
@@ -44,6 +58,7 @@ import {
 	didYouMeanToolNames,
 	discoverCrmActions,
 	estimateTokensBpe,
+	findCrmActionSpec,
 	findForbiddenStrictSchemaKeywords,
 	formatDiscoveryResultForToolMessage,
 	getFrozenCoreTools,
@@ -91,6 +106,45 @@ function loadOpenApiRoutePaths(): string[] {
 	const raw = fs.readFileSync(OPENAPI_PATH, "utf8");
 	const parsed = JSON.parse(raw) as { paths?: Record<string, unknown> };
 	return Object.keys(parsed.paths ?? {});
+}
+
+function normalizeFastifyRoutePath(url: string): string {
+	return url.replace(/:([A-Za-z0-9_]+)/g, "{$1}");
+}
+
+async function collectLiveFastifyRoutes(): Promise<Set<string>> {
+	const app = Fastify({ logger: false });
+	const routes = new Set<string>();
+	app.addHook("onRoute", (routeOptions) => {
+		const methods = Array.isArray(routeOptions.method)
+			? routeOptions.method
+			: [routeOptions.method];
+		const normalizedPath = normalizeFastifyRoutePath(routeOptions.url);
+		for (const method of methods) {
+			if (method !== "HEAD") {
+				routes.add(`${method.toUpperCase()} ${normalizedPath}`);
+			}
+		}
+	});
+	try {
+		await registerInvoiceRoutes(app);
+		await app.register(treatmentPlanRoutes);
+		registerShiftLifecycleRoutes(app);
+		await registerHardwareRoutes(app);
+		await registerOrdersCrudRoutes(app);
+		await registerLabExchangeClinicRoutes(app);
+		await registerLeadBatchOperationsRoutes(app);
+		registerCandidateRoutes(app);
+		await registerPayrollRoutes(app);
+		await registerPricelistRoutes(app);
+		await registerAgentC1C4Routes(app);
+		await registerAgentSettingsAndMemoryRoutes(app);
+		registerClinicProfileRoutes(app);
+		await app.ready();
+		return routes;
+	} finally {
+		await app.close();
+	}
 }
 
 test("token budget: all 3 profiles satisfy Gemini 4 floor (>=4096) and budget ceilings with honest before->after table", () => {
@@ -202,7 +256,7 @@ test("DeepSeek strict schema compliance: zero forbidden keywords across all 39 u
 	}
 });
 
-test("catalog integrity: 18 domains, 100% real OpenAPI routePrefixes, 100% real existingToolRef, and HARD_LOCK/TAINT parity with Neon-12", () => {
+test("catalog integrity: 18 domains, 100% real OpenAPI/live routePrefixes, 100% real existingToolRef, and HARD_LOCK/TAINT parity with Neon-12", async () => {
 	assert.equal(CRM_DOMAINS.length, 18);
 	const domainSet = new Set(CRM_DOMAINS.map((d) => d.id));
 	for (const id of CRM_DOMAIN_IDS) {
@@ -214,14 +268,17 @@ test("catalog integrity: 18 domains, 100% real OpenAPI routePrefixes, 100% real 
 	}
 
 	const openApiPaths = loadOpenApiRoutePaths();
+	const liveRoutes = await collectLiveFastifyRoutes();
+	const livePaths = Array.from(liveRoutes, (entry) => entry.slice(entry.indexOf(" ") + 1));
+	const knownPaths = Array.from(new Set([...openApiPaths, ...livePaths]));
 	const registeredToolNames = new Set(dentalToolsRegistry.map((t) => t.name));
 	const manageActionSets = extractRealToolActionSets();
 
 	for (const spec of CRM_DOMAIN_ACTIONS) {
-		// 1. Every routePrefix must match at least one real path in openapi.generated.json
+		// 1. Every routePrefix must match at least one real path in openapi.generated.json or live Fastify routes
 		assert.ok(spec.routePrefixes.length > 0, `${spec.domain}.${spec.action} missing routePrefixes`);
 		for (const prefix of spec.routePrefixes) {
-			const matched = openApiPaths.some((p) => p === prefix || p.startsWith(`${prefix}/`) || p.startsWith(prefix));
+			const matched = knownPaths.some((p) => p === prefix || p.startsWith(`${prefix}/`) || p.startsWith(prefix));
 			assert.equal(
 				matched,
 				true,
@@ -350,6 +407,175 @@ test("security isolation: solo_doctor hides leads/staff_payroll and RBAC hides a
 		grantedPermissions: ROLE_PERMISSIONS.owner ?? [],
 	});
 	assert.equal(ownerPnlHits[0]?.spec.action, "get_executive_kpi_pnl");
+});
+
+test("live Fastify route & RBAC parity: aligned domainCatalog actions match real HTTP routes and deny unauthorized roles", async () => {
+	const liveRoutes = await collectLiveFastifyRoutes();
+
+	// Removed duplicate pricelist aliases must stay absent from live Fastify routing
+	assert.equal(liveRoutes.has("POST /api/pricelist/batch-reprice"), false);
+	assert.equal(liveRoutes.has("POST /api/pricelist/seed-baseline"), false);
+	assert.equal(liveRoutes.has("POST /api/pricelist/bulk-adjust"), true);
+	assert.equal(liveRoutes.has("POST /api/pricelist/seed-baseline-804n"), true);
+
+	const expectedBindings: ReadonlyArray<{
+		domain: string;
+		action: string;
+		method: string;
+		permission: string;
+		requiredLiveRoutes: readonly string[];
+	}> = [
+		{
+			domain: "plans",
+			action: "delete_item",
+			method: "POST",
+			permission: "clinical.write",
+			requiredLiveRoutes: ["POST /api/patients/{patientId}/treatment-plans"],
+		},
+		{
+			domain: "billing",
+			action: "apply_discount",
+			method: "POST",
+			permission: "finance.write",
+			requiredLiveRoutes: ["POST /api/invoices/generate-from-plan"],
+		},
+		{
+			domain: "billing",
+			action: "void_invoice",
+			method: "PATCH",
+			permission: "finance.write",
+			requiredLiveRoutes: ["PATCH /api/invoices/{id}"],
+		},
+		{
+			domain: "cashbox",
+			action: "close_shift",
+			method: "POST",
+			permission: "finance.write",
+			requiredLiveRoutes: ["POST /api/cashbox/shift/close"],
+		},
+		{
+			domain: "documents",
+			action: "print",
+			method: "POST",
+			permission: "clinical.write",
+			requiredLiveRoutes: ["POST /api/hardware/test-print"],
+		},
+		{
+			domain: "lab",
+			action: "list_lab_orders",
+			method: "GET",
+			permission: "clinical.read",
+			requiredLiveRoutes: ["GET /api/lab/orders", "GET /api/lab-exchange/sla-alerts"],
+		},
+		{
+			domain: "leads",
+			action: "bulk_assign",
+			method: "POST",
+			permission: "patients.write",
+			requiredLiveRoutes: ["POST /api/leads/batch-stage"],
+		},
+		{
+			domain: "leads",
+			action: "list_recalls",
+			method: "GET",
+			permission: "patients.read",
+			requiredLiveRoutes: ["GET /api/recalls/candidates"],
+		},
+		{
+			domain: "staff_payroll",
+			action: "payout",
+			method: "POST",
+			permission: "payroll.read",
+			requiredLiveRoutes: ["POST /api/doctor/close-settlement-period"],
+		},
+		{
+			domain: "settings_ops",
+			action: "update_service_price",
+			method: "PATCH",
+			permission: "settings.write",
+			requiredLiveRoutes: ["PATCH /api/pricelist/{serviceId}", "POST /api/pricelist/bulk-adjust"],
+		},
+		{
+			domain: "settings_ops",
+			action: "rollback",
+			method: "POST",
+			permission: "settings.write",
+			requiredLiveRoutes: ["POST /api/agent/configurator/rollback"],
+		},
+		{
+			domain: "settings_ops",
+			action: "test_connection",
+			method: "POST",
+			permission: "settings.write",
+			requiredLiveRoutes: ["POST /api/agent/validate-key", "POST /api/settings/clinic"],
+		},
+		{
+			domain: "settings_ops",
+			action: "register_mcp",
+			method: "POST",
+			permission: "settings.write",
+			requiredLiveRoutes: ["POST /api/agent/mcp/servers"],
+		},
+	];
+
+	for (const binding of expectedBindings) {
+		const spec = findCrmActionSpec(binding.domain, binding.action);
+		assert.ok(spec, `Missing domainCatalog entry ${binding.domain}.${binding.action}`);
+		assert.equal(spec.method, binding.method, `${binding.domain}.${binding.action} method mismatch`);
+		assert.equal(spec.permission, binding.permission, `${binding.domain}.${binding.action} permission mismatch`);
+		for (const liveRoute of binding.requiredLiveRoutes) {
+			assert.equal(
+				liveRoutes.has(liveRoute),
+				true,
+				`${binding.domain}.${binding.action} expects live Fastify route '${liveRoute}'`,
+			);
+		}
+	}
+
+	// Ensure runtime discovery RBAC gating hides restricted actions from unauthorized roles
+	const canDiscover = (role: string, domain: string, action: string): boolean => {
+		const perms = ROLE_PERMISSIONS[role];
+		assert.ok(perms, `Missing ROLE_PERMISSIONS for '${role}'`);
+		const spec = findCrmActionSpec(domain, action);
+		assert.ok(spec, `Missing domainCatalog entry ${domain}.${action}`);
+		return discoverCrmActions({
+			query: spec.keywords[0] ?? spec.action,
+			domain: domain as Parameters<typeof discoverCrmActions>[0]["domain"],
+			grantedPermissions: perms,
+			limit: 12,
+		}).some((hit) => hit.spec.action === action);
+	};
+
+	const roleChecks: ReadonlyArray<[string, string, string, boolean]> = [
+		["owner", "documents", "print", true],
+		["registrar", "documents", "print", false],
+		["owner", "lab", "list_lab_orders", true],
+		["accountant", "lab", "list_lab_orders", false],
+		["owner", "leads", "bulk_assign", true],
+		["marketer", "leads", "bulk_assign", false],
+		["marketer", "leads", "list_recalls", true],
+		["system_admin", "leads", "list_recalls", false],
+		["owner", "staff_payroll", "payout", true],
+		["administrator", "staff_payroll", "payout", false],
+		["registrar", "staff_payroll", "payout", false],
+		["doctor", "staff_payroll", "payout", false],
+		["owner", "settings_ops", "test_connection", true],
+		["manager", "settings_ops", "test_connection", false],
+		["doctor", "settings_ops", "test_connection", false],
+		["owner", "settings_ops", "register_mcp", true],
+		["doctor", "settings_ops", "register_mcp", false],
+		["administrator", "settings_ops", "register_mcp", false],
+		["owner", "settings_ops", "backup_restore", true],
+		["admin", "settings_ops", "backup_restore", false],
+	];
+
+	for (const [role, domain, action, expected] of roleChecks) {
+		assert.equal(
+			canDiscover(role, domain, action),
+			expected,
+			`Role '${role}' discovery of ${domain}.${action} expected ${expected}`,
+		);
+	}
 });
 
 test("BM25 eval: 25 realistic Russian doctor/admin queries achieve top-3 >= 92% and avg latency < 2 ms", () => {

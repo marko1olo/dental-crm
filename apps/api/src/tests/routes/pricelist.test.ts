@@ -222,7 +222,7 @@ describe("Pricelist Routes, 804n Nomenclature & Category Validation", () => {
 			assert.strictEqual(body.error, "PricelistValidationError");
 		});
 
-		it("POST /api/pricelist/seed-baseline alias behaves identically on validation error", async () => {
+		it("POST /api/pricelist/seed-baseline removed alias returns 404", async () => {
 			const app = Fastify();
 			await registerPricelistRoutes(app);
 
@@ -230,14 +230,10 @@ describe("Pricelist Routes, 804n Nomenclature & Category Validation", () => {
 				method: "POST",
 				url: "/api/pricelist/seed-baseline",
 				headers: authHeadersFor("org-test-seed"),
-				payload: {
-					replace: "not-a-boolean",
-				},
+				payload: {},
 			});
 
-			assert.strictEqual(response.statusCode, 400);
-			const body = JSON.parse(response.body);
-			assert.strictEqual(body.error, "PricelistValidationError");
+			assert.strictEqual(response.statusCode, 404);
 		});
 
 		it("POST /api/pricelist/seed alias behaves identically on validation error", async () => {
@@ -345,14 +341,17 @@ describe("Pricelist Routes, 804n Nomenclature & Category Validation", () => {
 			assert.strictEqual(repriced, 3700);
 		});
 
-		it("POST /api/pricelist/batch-reprice validates payload and handles errors cleanly", async () => {
+		it("POST /api/pricelist/bulk-adjust validates payload and removed batch-reprice returns 404", async () => {
 			const app = Fastify();
 			await registerPricelistRoutes(app);
 
 			const invalidResponse = await app.inject({
 				method: "POST",
-				url: "/api/pricelist/batch-reprice",
-				headers: authHeadersFor("org-test-reprice"),
+				url: "/api/pricelist/bulk-adjust",
+				headers: {
+					...authHeadersFor("org-test-reprice"),
+					"idempotency-key": "01945000-0000-7000-8000-000000000101",
+				},
 				payload: {
 					percentChange: 99999, // exceeds max: 500
 				},
@@ -361,6 +360,14 @@ describe("Pricelist Routes, 804n Nomenclature & Category Validation", () => {
 			assert.strictEqual(invalidResponse.statusCode, 400);
 			const errBody = JSON.parse(invalidResponse.body);
 			assert.strictEqual(errBody.error, "PricelistValidationError");
+
+			const removedResponse = await app.inject({
+				method: "POST",
+				url: "/api/pricelist/batch-reprice",
+				headers: authHeadersFor("org-test-reprice"),
+				payload: { percentChange: 5 },
+			});
+			assert.strictEqual(removedResponse.statusCode, 404);
 		});
 
 		it("computeBulkAdjustedKopecks performs exact integer basis-point math and kopeck rounding", () => {

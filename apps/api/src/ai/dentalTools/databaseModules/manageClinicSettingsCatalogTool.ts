@@ -45,6 +45,7 @@ import {
 	buildNotFoundOutcome,
 	buildValidationOutcome,
 	checkOwnerOrAdminPermission,
+	checkOwnerOrSystemAdminPermission,
 	checkToolPermission,
 	checkTwoPhaseConfirmation,
 	effectiveUserRole,
@@ -738,7 +739,7 @@ export async function handleManageClinicSettingsCatalog(
 		}
 
 		case "backup_restore": {
-			const denied = checkOwnerOrAdminPermission(context, "Резервное копирование базы клиники");
+			const denied = checkOwnerOrSystemAdminPermission(context, "Резервное копирование базы клиники");
 			if (denied) return denied;
 			if (args.mode === "status") {
 				return handleManageClinicSettingsCatalog({ action: "get_bots_and_backup_status" }, context);

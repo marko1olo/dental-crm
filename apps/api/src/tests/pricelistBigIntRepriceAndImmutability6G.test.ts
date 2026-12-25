@@ -488,7 +488,7 @@ describe("Pricelist BigInt Repricing, Immutability, Concurrency & CSV Security (
 		assert.equal(checked, pricesRub.length * percents.length * fixedRubs.length * roundModes.length);
 	});
 
-	test("3. Zod validation blocks NaN/giant percents, sub-kopeck fixedRubChange, extra fields & >2000 serviceIds", async () => {
+	test("3. Zod validation blocks NaN/giant percents, sub-kopeck deltas, extra fields & >2000 serviceIds; removed batch-reprice returns 404", async () => {
 		const authHeaders = {
 			authorization: `Bearer ${tokenA}`,
 			"content-type": "application/json",
@@ -499,6 +499,8 @@ describe("Pricelist BigInt Repricing, Immutability, Concurrency & CSV Security (
 			{ percentChange: 1e12, roundMode: "none" },
 			{ percentChange: 501, roundMode: "none" },
 			{ percentChange: -91, roundMode: "none" },
+			{ fixedKopecksChange: 10.5, roundMode: "none" },
+			{ fixedKopecksChange: 100_000_001, roundMode: "none" },
 			{ percentChange: 10, extraForbidden: true },
 			{ serviceIds: [], percentChange: 10 },
 			{
@@ -518,24 +520,13 @@ describe("Pricelist BigInt Repricing, Immutability, Concurrency & CSV Security (
 			assert.equal(res.json().error, "PricelistValidationError");
 		}
 
-		const badBatchPayloads: Array<Record<string, unknown>> = [
-			{ percentChange: -999_999 },
-			{ percentChange: 1e12 },
-			{ fixedRubChange: 10.123 },
-			{ fixedRubChange: 1_000_000 },
-			{ percentChange: 5, extraForbidden: true },
-		];
-
-		for (const payload of badBatchPayloads) {
-			const res = await app.inject({
-				method: "POST",
-				url: "/api/pricelist/batch-reprice",
-				headers: { ...authHeaders, "idempotency-key": generateUuidV7() },
-				payload,
-			});
-			assert.equal(res.statusCode, 400, `batch-reprice must reject ${JSON.stringify(payload)}, got ${res.statusCode}: ${res.body}`);
-			assert.equal(res.json().error, "PricelistValidationError");
-		}
+		const removedRes = await app.inject({
+			method: "POST",
+			url: "/api/pricelist/batch-reprice",
+			headers: { ...authHeaders, "idempotency-key": generateUuidV7() },
+			payload: { percentChange: 5 },
+		});
+		assert.equal(removedRes.statusCode, 404, `removed batch-reprice must return 404, got ${removedRes.statusCode}`);
 	});
 
 	test("4. PG18 dryRun: true produces exact preview with zero writes (xmin, ctid, prices, sync_change_log unchanged)", async () => {
@@ -592,10 +583,10 @@ describe("Pricelist BigInt Repricing, Immutability, Concurrency & CSV Security (
 	});
 
 	test("5. PG18 concurrent bulkAdjust + batchReprice (no 40P01), BOLA isolation, empty serviceIds safety & invoice/plan immutability", async () => {
-		// Explicit empty serviceIds: [] must return 0 updates without touching the catalog
-		const emptyRes = await app.inject({
+		// Canonical HTTP bulk-adjust rejects empty serviceIds: []; direct DB helper returns 0 updates safely
+		const emptyHttpRes = await app.inject({
 			method: "POST",
-			url: "/api/pricelist/batch-reprice",
+			url: "/api/pricelist/bulk-adjust",
 			headers: {
 				authorization: `Bearer ${tokenA}`,
 				"content-type": "application/json",
@@ -606,8 +597,18 @@ describe("Pricelist BigInt Repricing, Immutability, Concurrency & CSV Security (
 				serviceIds: [],
 			},
 		});
-		assert.equal(emptyRes.statusCode, 200, emptyRes.body);
-		assert.equal(emptyRes.json().updatedCount, 0);
+		assert.equal(emptyHttpRes.statusCode, 400, emptyHttpRes.body);
+		assert.equal(emptyHttpRes.json().error, "PricelistValidationError");
+
+		const emptyDbRes = await withTenantWriteCtx(ORG_A, (tx) =>
+			bulkAdjustPricelistInDb(tx, ORG_A, {
+				percentChange: 50,
+				roundMode: "none",
+				serviceIds: [],
+				dryRun: false,
+			}),
+		);
+		assert.equal(emptyDbRes.updatedCount, 0);
 
 		const afterEmpty = await snapshotServiceRows(ORG_A, [SRV_A1, SRV_A2]);
 		assert.equal(afterEmpty.find((r) => r.id === SRV_A1)?.price_kopecks, "252000");

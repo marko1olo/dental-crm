@@ -29,6 +29,7 @@ import { saveShiftAutoclaveRecords } from "../../../routes/sanpin/regulatoryExpo
 import { saveShiftPsoRecords } from "../../../routes/sanpin/regulatoryExportModules/shiftClosePsoSaver.js";
 import { fefoStockService } from "../../../services/inventory/fefoStockService.js";
 import { reconcileLabSettlementActPayment } from "../../../services/labExchange/labSettlementService.js";
+import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
 import {
 	createOpenAIToolDefinition,
 	type DentalToolContext,
@@ -36,11 +37,13 @@ import {
 } from "../types.js";
 import {
 	buildConflictOutcome,
+	buildForbiddenOutcome,
 	buildNotFoundOutcome,
 	buildValidationOutcome,
 	checkCashboxStaffAllowed,
 	checkToolPermission,
 	checkTwoPhaseConfirmation,
+	effectiveUserRole,
 	formatMoney,
 	readActionName,
 	resolvePatientId,
@@ -206,6 +209,15 @@ export async function handleManageInventoryLab(
 			allowSoloDoctorOverride: true,
 		});
 		if (finDenied) return finDenied;
+	} else if (args.action === "list_lab_orders") {
+		const clinDenied = checkToolPermission(context, "clinical.read", {
+			allowSoloDoctorOverride: true,
+		});
+		if (clinDenied) return clinDenied;
+		const evalAccess = evaluateClinicalAccess(effectiveUserRole(context) ?? null);
+		if (!evalAccess.hasClinicalAccess) {
+			return buildForbiddenOutcome(`Отказ в доступе к нарядам лаборатории: ${evalAccess.reason}`);
+		}
 	} else {
 		const permDenied = checkToolPermission(
 			context,

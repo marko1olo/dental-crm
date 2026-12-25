@@ -43,6 +43,7 @@ const REVOKED_SESSION_ID = randomUUID();
 const DUMMY_UUID = "00000000-0000-4000-8000-000000000206";
 const ADMIN_SECRET = "h206-production-admin-secret-regression-0123456789";
 const TEST_AUTH_TOKEN_SECRET = "h206-prod-auth-token-secret-synthetic-fixture-0123456789";
+const TEST_CLINIC_ENCRYPTION_KEY = "h206-prod-encryption-key-synthetic-fixture-0123456789";
 
 interface RouteProbe {
 	readonly label: string;
@@ -93,16 +94,13 @@ const HARDENED_PROBES: readonly RouteProbe[] = [
 	{ label: "pricelist bom get", method: "GET", url: `/api/pricelist/${DUMMY_UUID}/bom` },
 	{ label: "pricelist bom put", method: "PUT", url: `/api/pricelist/${DUMMY_UUID}/bom`, payload: {} },
 	{ label: "pricelist analyze", method: "POST", url: "/api/pricelist/analyze", payload: {} },
-	{ label: "pricelist ingest", method: "POST", url: "/api/pricelist/ingest", payload: {} },
 	{ label: "pricelist parse-file", method: "POST", url: "/api/pricelist/parse-file", payload: {} },
 	{ label: "pricelist scan-and-import", method: "POST", url: "/api/pricelist/scan-and-import", payload: {} },
 	{ label: "pricelist batch-import", method: "POST", url: "/api/pricelist/batch-import", payload: {} },
 	{ label: "pricelist seed-standard-catalog", method: "POST", url: "/api/pricelist/seed-standard-catalog", payload: {} },
 	{ label: "pricelist seed-baseline-804n", method: "POST", url: "/api/pricelist/seed-baseline-804n", payload: {} },
-	{ label: "pricelist seed-baseline", method: "POST", url: "/api/pricelist/seed-baseline", payload: {} },
 	{ label: "pricelist seed", method: "POST", url: "/api/pricelist/seed", payload: {} },
 	{ label: "pricelist export", method: "GET", url: "/api/pricelist/export" },
-	{ label: "pricelist batch-reprice", method: "POST", url: "/api/pricelist/batch-reprice", payload: {} },
 	{ label: "pricelist bulk-adjust", method: "POST", url: "/api/pricelist/bulk-adjust", payload: {} },
 	// inventory/stornoRoutes.ts (1 flag)
 	{ label: "inventory overdraft-alert org", method: "POST", url: `/${ORG_ID}/overdraft-alert`, payload: {} },
@@ -164,12 +162,18 @@ describe("Helium-206 allowAdminSecretBypass Batch 2 regression (PG18)", () => {
 	let revokedStaffToken = "";
 	const prevNodeEnv = process.env.NODE_ENV;
 	const prevAuthSecret = process.env.AUTH_TOKEN_SECRET;
+	const prevClinicEncKey = process.env.CLINIC_ENCRYPTION_KEY;
+	const prevClinicEncKeys = process.env.CLINIC_ENCRYPTION_KEYS;
+	const prevEncKeysJson = process.env.DENTE_ENCRYPTION_KEYS_JSON;
 	const prevSecret = process.env.DENTE_CLINICAL_ADMIN_SECRET;
 	const prevSettingsSecret = process.env.DENTE_SETTINGS_ADMIN_SECRET;
 
 	before(async () => {
 		process.env.NODE_ENV = "production";
 		process.env.AUTH_TOKEN_SECRET = TEST_AUTH_TOKEN_SECRET;
+		process.env.CLINIC_ENCRYPTION_KEY = TEST_CLINIC_ENCRYPTION_KEY;
+		delete process.env.CLINIC_ENCRYPTION_KEYS;
+		delete process.env.DENTE_ENCRYPTION_KEYS_JSON;
 		process.env.DENTE_CLINICAL_ADMIN_SECRET = ADMIN_SECRET;
 		process.env.DENTE_SETTINGS_ADMIN_SECRET = ADMIN_SECRET;
 		resetAuthSecretCacheForTests();
@@ -261,6 +265,12 @@ describe("Helium-206 allowAdminSecretBypass Batch 2 regression (PG18)", () => {
 		else process.env.NODE_ENV = prevNodeEnv;
 		if (prevAuthSecret === undefined) delete process.env.AUTH_TOKEN_SECRET;
 		else process.env.AUTH_TOKEN_SECRET = prevAuthSecret;
+		if (prevClinicEncKey === undefined) delete process.env.CLINIC_ENCRYPTION_KEY;
+		else process.env.CLINIC_ENCRYPTION_KEY = prevClinicEncKey;
+		if (prevClinicEncKeys === undefined) delete process.env.CLINIC_ENCRYPTION_KEYS;
+		else process.env.CLINIC_ENCRYPTION_KEYS = prevClinicEncKeys;
+		if (prevEncKeysJson === undefined) delete process.env.DENTE_ENCRYPTION_KEYS_JSON;
+		else process.env.DENTE_ENCRYPTION_KEYS_JSON = prevEncKeysJson;
 		if (prevSecret === undefined) delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
 		else process.env.DENTE_CLINICAL_ADMIN_SECRET = prevSecret;
 		if (prevSettingsSecret === undefined) delete process.env.DENTE_SETTINGS_ADMIN_SECRET;
@@ -407,5 +417,20 @@ describe("Helium-206 allowAdminSecretBypass Batch 2 regression (PG18)", () => {
 				`${probe.label}: valid active staffToken hit AuthRequired`,
 			);
 		}
+	});
+
+	test("NODE_ENV=production: removed orphan POST /api/pricelist/ingest returns 404 even with active staffToken", async () => {
+		const res = await app.inject({
+			method: "POST",
+			url: "/api/pricelist/ingest",
+			headers: {
+				"content-type": "application/json",
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: staffToken,
+				"idempotency-key": "01940000-0000-7000-8000-000000000208",
+			},
+			payload: { rawContent: "A16.07.002 Пломба 4500" },
+		});
+		assert.equal(res.statusCode, 404, `Expected removed /api/pricelist/ingest to return 404, got ${res.statusCode}`);
 	});
 });

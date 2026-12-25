@@ -505,6 +505,21 @@ export const testClinicConnectionTool: DentalToolEntry<
 		},
 	},
 	async handler(args, context) {
+		const rawRole = context.userRole?.trim().toLowerCase() ?? "";
+		const isDirectPrivileged =
+			rawRole === "owner" ||
+			rawRole === "system_admin" ||
+			(context.clinicMode === "solo_doctor" && rawRole === "doctor");
+		let canTestConnection = isDirectPrivileged;
+		if (!canTestConnection && rawRole !== "") {
+			const overrides = await fetchRoleMatrixOverrides(context.organizationId);
+			canTestConnection = roleHasPermissionWithOverrides(rawRole, "settings.write", overrides);
+		}
+		if (!canTestConnection) {
+			throw new ConfiguratorRbacError(
+				"Проверка подключений и метаданных секретов доступна только владельцу, системному администратору или роли с правом изменения настроек.",
+			);
+		}
 		const actor = actorFrom(context);
 		let urlSafe: { ok: boolean; error?: string; host?: string } = {
 			ok: true,

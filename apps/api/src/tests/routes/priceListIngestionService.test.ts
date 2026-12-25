@@ -3,6 +3,8 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import type { FastifyInstance } from "fastify";
 import type { ServiceCatalogItem } from "@dental/shared";
+import { organizations, users } from "../../db/schema.js";
+import { registerPricelistRoutes } from "../../routes/pricelist/routeHandlers.js";
 import {
 	extractLinesFromPriceList,
 	extractPriceAndTitleFromLine,
@@ -10,11 +12,20 @@ import {
 	crossReferenceWithExistingCatalog,
 	ingestPriceList,
 } from "../../services/ai/priceListIngestionService.js";
-import { createDenteApiApp } from "../../server.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import { authTokenSecret } from "../../security/authSecret.js";
-import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../../security/identity.js";
-import { fixtureUuid } from "../support/fixtureOrganizations.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	STAFF_TOKEN_HEADER,
+} from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
+import { createIdempotentTenantTestApp } from "../support/tenantTestApp.js";
 
 const NAMESPACE = "priceIngestTest";
 const ORG_ID = fixtureUuid(NAMESPACE, 1);
@@ -152,42 +163,51 @@ describe("Minzdrav Order 804n Price List Ingestion Service & Ingest Route Tests"
 	});
 });
 
-describe("POST /api/pricelist/ingest Route Integration", () => {
+describe("POST /api/pricelist/ingest removed orphan route verification", () => {
 	let app: FastifyInstance;
-	let clinicToken: string;
-	let staffToken: string;
+	let clinicToken = "";
+	let staffToken = "";
 
 	before(async () => {
-		process.env.NODE_ENV = "test";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.DENTAL_STATE_PERSISTENCE = "off";
-		process.env.AUTH_TOKEN_SECRET =
-			process.env.AUTH_TOKEN_SECRET || "dente-test-secret-at-least-32-chars-long!!";
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(organizations).values({
+				id: ORG_ID,
+				name: "Price Ingest Test Clinic",
+			});
+			await tx.insert(users).values({
+				id: USER_ID,
+				organizationId: ORG_ID,
+				fullName: "Владелец Прайс Тест",
+				role: "owner",
+				loginId: `price-ingest-${USER_ID.slice(0, 8)}`,
+				isActive: true,
+			});
+		});
 
 		clinicToken = signToken({ organizationId: ORG_ID }, authTokenSecret());
-		staffToken = signToken(
-			{
-				organizationId: ORG_ID,
-				userId: USER_ID,
-				role: "admin",
+		const issued = await issueStaffSession({
+			organizationId: ORG_ID,
+			user: {
+				id: USER_ID,
+				fullName: "Владелец Прайс Тест",
+				role: "owner",
 			},
-			authTokenSecret(),
-		);
-
-		app = await createDenteApiApp({
-			startTelegramWorker: false,
-			startCommunicationWorker: false,
-			startMigrationWorker: false,
 		});
+		staffToken = issued.staffToken;
+
+		app = await createIdempotentTenantTestApp();
+		await registerPricelistRoutes(app);
 		await app.ready();
 	});
 
 	after(async () => {
 		await app.close();
+		invalidateStaffSessionCache(USER_ID, ORG_ID);
+		await purgeFixtureOrganizations([ORG_ID]);
 	});
 
-	it("returns 400 for empty or invalid payload", async () => {
+	it("returns 404 because dead 0-UI route POST /api/pricelist/ingest was removed (canonical: /api/pricelist/scan-and-import)", async () => {
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/pricelist/ingest",
@@ -197,42 +217,11 @@ describe("POST /api/pricelist/ingest Route Integration", () => {
 				"Idempotency-Key": randomUUID(),
 			},
 			payload: {
-				rawContent: "",
-			},
-		});
-		assert.equal(res.statusCode, 400);
-	});
-
-	it("successfully parses legacy price list and returns proposals with 804n mapping", async () => {
-		const rawPricelist = `
-			A16.07.002.001 Восстановление зуба светоотверждаемым композитом 4 500,50 руб.
-			Удаление постоянного зуба сложное 3500 ₽
-			Внутрикостная дентальная имплантация Straumann 45000 руб
-		`;
-
-		const res = await app.inject({
-			method: "POST",
-			url: "/api/pricelist/ingest",
-			headers: {
-				[CLINIC_TOKEN_HEADER]: clinicToken,
-				[STAFF_TOKEN_HEADER]: staffToken,
-				"Idempotency-Key": randomUUID(),
-			},
-			payload: {
-				rawContent: rawPricelist,
+				rawContent: "A16.07.002.001 Восстановление зуба светоотверждаемым композитом 4 500,50 руб.",
 				sourceType: "text",
 				commit: false,
 			},
 		});
-
-		assert.equal(res.statusCode, 200);
-		const data = JSON.parse(res.body);
-		assert.equal(data.success, true);
-		assert.ok(Array.isArray(data.proposals));
-		assert.equal(data.proposals.length, 3);
-		assert.equal(data.proposals[0].code804n, "A16.07.002.001");
-		assert.equal(data.proposals[0].priceRub, 4500.50);
-		assert.equal(data.proposals[0].priceKopecks, 450050);
-		assert.ok(data.stats.recognizedCount === 3);
+		assert.equal(res.statusCode, 404);
 	});
 });

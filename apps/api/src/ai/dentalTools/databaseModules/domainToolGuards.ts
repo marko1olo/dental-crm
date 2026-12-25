@@ -146,6 +146,32 @@ export function checkExecutivePnlPermission(
 }
 
 /**
+ * Strict owner / system_admin guard (aligned with backupRoutes.ts).
+ * Also allows a practicing solo_doctor owner in single-chair solo_doctor mode.
+ * Strictly denies legacy admin, administrator, manager, head_doctor, non-solo doctor, registrar, etc.
+ */
+export function checkOwnerOrSystemAdminPermission(
+	context: DentalToolContext,
+	actionLabelRu: string,
+): ToolErrorOutcome | null {
+	const role = effectiveUserRole(context);
+	if (!role) {
+		return buildForbiddenOutcome(
+			`Роль сотрудника не определена. Действие «${actionLabelRu}» запрещено.`,
+		);
+	}
+	if (role === "owner" || role === "system_admin") {
+		return null;
+	}
+	if (role === "doctor" && isSoloDoctorMode(context)) {
+		return null;
+	}
+	return buildForbiddenOutcome(
+		`Действие «${actionLabelRu}» доступно только владельцу или системному администратору клиники.`,
+	);
+}
+
+/**
  * Strict owner / admin / system_admin guard for audit log & RBAC-sensitive actions.
  * Strictly denies doctor, registrar, curator, assistant, marketer, etc.
  */

@@ -17,10 +17,17 @@ import {
 	Tier0RouteRequestSchema,
 	UpsertAgentSkillInputSchema,
 } from "@dental/shared";
-import type { FastifyInstance, FastifyReply } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { withTenantReadCtx } from "../../db/rls.js";
 import { organizations } from "../../db/schema.js";
+import {
+	fetchRoleMatrixOverrides,
+	permissionRefusalMessage,
+	roleHasPermissionWithOverrides,
+} from "../../security/permissionsModules/index.js";
+import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import { resolveRuntimeMode } from "./agentChatRoutes.js";
 import {
 	applySettingsDiffBatch,
@@ -80,6 +87,46 @@ import { SettingsEngineValidationError } from "../../services/settings/clinicSet
 
 const C1C4_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
+} as const;
+
+const MCP_ADMIN_AUTH_OPTIONS = {
+	requireStaffToken: true,
+} as const;
+
+const MCP_ADMIN_PERMISSION = {
+	customCheck: async (
+		principal: VerifiedPrincipal,
+		_request: FastifyRequest,
+		reply: FastifyReply,
+	): Promise<boolean> => {
+		const role = principal.role.trim().toLowerCase();
+		if (role === "owner" || role === "system_admin") {
+			return true;
+		}
+		const overrides = await fetchRoleMatrixOverrides(principal.organizationId);
+		if (roleHasPermissionWithOverrides(role, "settings.write", overrides)) {
+			return true;
+		}
+		if (role === "doctor") {
+			const [orgRow] = await withTenantReadCtx(principal.organizationId, (tx) =>
+				tx
+					.select({ clinicMode: organizations.clinicMode })
+					.from(organizations)
+					.where(eq(organizations.id, principal.organizationId))
+					.limit(1),
+			);
+			if (orgRow?.clinicMode === "solo_doctor") {
+				return true;
+			}
+		}
+		reply.code(403).send({
+			error: "PermissionDenied",
+			permission: "settings.write",
+			role: principal.role,
+			message: permissionRefusalMessage(principal.role, "settings.write"),
+		});
+		return false;
+	},
 } as const;
 
 const searchSettingsQuerySchema = z
@@ -570,8 +617,8 @@ export async function registerAgentC1C4Routes(
 	defineTenantMutation(server, {
 		method: "POST",
 		path: "/api/agent/mcp/servers",
-		permission: "agent.write",
-		authOptions: C1C4_AUTH_OPTIONS,
+		permission: MCP_ADMIN_PERMISSION,
+		authOptions: MCP_ADMIN_AUTH_OPTIONS,
 		idempotency: "optional_header",
 		bodySchema: CreateMcpServerInputSchema,
 		onHandlerError: handleC1C4Error,
@@ -589,8 +636,8 @@ export async function registerAgentC1C4Routes(
 	defineTenantMutation(server, {
 		method: "PATCH",
 		path: "/api/agent/mcp/servers/:slug",
-		permission: "agent.write",
-		authOptions: C1C4_AUTH_OPTIONS,
+		permission: MCP_ADMIN_PERMISSION,
+		authOptions: MCP_ADMIN_AUTH_OPTIONS,
 		idempotency: "optional_header",
 		paramsSchema: slugParamsSchema,
 		bodySchema: PatchMcpServerInputSchema,
@@ -616,8 +663,8 @@ export async function registerAgentC1C4Routes(
 	defineStreamRoute(server, {
 		method: "POST",
 		path: "/api/agent/mcp/import-config",
-		permission: "agent.write",
-		authOptions: C1C4_AUTH_OPTIONS,
+		permission: MCP_ADMIN_PERMISSION,
+		authOptions: MCP_ADMIN_AUTH_OPTIONS,
 		bodySchema: ImportMcpConfigJsonInputSchema,
 		handler: async ({ principal, organizationId, body, reply }) => {
 			return runWithC1C4Errors(reply, () =>
@@ -633,8 +680,8 @@ export async function registerAgentC1C4Routes(
 	defineStreamRoute(server, {
 		method: "POST",
 		path: "/api/agent/mcp/:slug/discover",
-		permission: "agent.write",
-		authOptions: C1C4_AUTH_OPTIONS,
+		permission: MCP_ADMIN_PERMISSION,
+		authOptions: MCP_ADMIN_AUTH_OPTIONS,
 		paramsSchema: slugParamsSchema,
 		handler: async ({ organizationId, params, request, reply }) => {
 			return runWithC1C4Errors(reply, async () => {
@@ -658,8 +705,8 @@ export async function registerAgentC1C4Routes(
 	defineStreamRoute(server, {
 		method: "POST",
 		path: "/api/agent/mcp/:slug/call",
-		permission: "agent.write",
-		authOptions: C1C4_AUTH_OPTIONS,
+		permission: MCP_ADMIN_PERMISSION,
+		authOptions: MCP_ADMIN_AUTH_OPTIONS,
 		paramsSchema: slugParamsSchema,
 		bodySchema: McpToolCallRequestSchema,
 		handler: async ({ organizationId, params, body, request, reply }) => {

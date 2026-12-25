@@ -820,8 +820,13 @@ export async function handleManageBillingCashbox(
 					.for("update")
 					.limit(1);
 				if (!inv) return buildNotFoundOutcome("Счёт пациента не найден в текущей клинике.");
-				if (inv.status === "paid" || inv.status === "refunded" || inv.status === "voided") {
+				if (inv.status === "paid" || inv.status === "refunded" || inv.status === "voided" || inv.status === "cancelled") {
 					return buildConflictOutcome(`Нельзя применить скидку к счёту в статусе «${inv.status}».`);
+				}
+				if (inv.status !== "draft") {
+					return buildConflictOutcome(
+						"Скидку можно применить только к счёту в статусе черновика. Выставленный счёт сначала аннулируйте и создайте новый с нужной суммой.",
+					);
 				}
 				const originalKop = inv.totalPriceKopecks;
 				let discountKop: bigint;
@@ -843,6 +848,7 @@ export async function handleManageBillingCashbox(
 					.update(patientInvoices)
 					.set({
 						totalPriceKopecks: nextTotalKop,
+						version: sql`${patientInvoices.version} + 1`,
 						updatedAt: new Date(),
 					})
 					.where(

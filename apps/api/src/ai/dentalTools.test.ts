@@ -8,11 +8,23 @@
  */
 
 import assert from "node:assert/strict";
-import test, { describe } from "node:test";
+import test, { after, before, describe } from "node:test";
+import { and, eq } from "drizzle-orm";
 import { db as apiDb, type TenantDb } from "../db/client.js";
+import { generatedDocuments, organizations, patients } from "../db/schema.js";
 import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../tests/support/fixtureOrganizations.js";
+import {
+	c1c4ToolsRegistry,
+	configuratorToolsRegistry,
 	createAppointmentTool,
 	createInvoiceDraftTool,
+	crmCoreMetaToolsRegistry,
+	dentalToolsRegistry,
+	desktopSystemTools,
 	executeDentalTool,
 	getDentalTools,
 	getPatientEmrTool,
@@ -23,8 +35,14 @@ import {
 	searchServicesTool,
 	updateToothStatusTool,
 } from "./dentalTools.js";
+import { databaseToolsRegistry } from "./dentalTools/databaseModules/databaseToolsRegistry.js";
 
 const TEST_ORG_ID = "11111111-1111-1111-1111-111111111111";
+const FIXTURE_NS = "dentalToolsTest";
+const PRINT_ORG_ID = fixtureUuid(FIXTURE_NS, 1);
+const FOREIGN_ORG_ID = fixtureUuid(FIXTURE_NS, 2);
+const PRINT_PATIENT_ID = fixtureUuid(FIXTURE_NS, 10);
+const FOREIGN_PATIENT_ID = fixtureUuid(FIXTURE_NS, 11);
 
 interface MockDbHandlers {
 	select?: () => {
@@ -80,6 +98,52 @@ function createMockDb(overrides?: Partial<MockDbHandlers>): TenantDb {
 }
 
 describe("Dental Tool Arsenal — CRM, База данных и Прейскурант услуг", () => {
+	before(async () => {
+		await purgeFixtureOrganizations([PRINT_ORG_ID, FOREIGN_ORG_ID]);
+		await withFixtureTenant(PRINT_ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: PRINT_ORG_ID,
+					name: "DentalTools Print Clinic",
+					clinicMode: "small_clinic",
+				})
+				.onConflictDoNothing({ target: organizations.id });
+			await tx
+				.insert(patients)
+				.values({
+					id: PRINT_PATIENT_ID,
+					organizationId: PRINT_ORG_ID,
+					fullName: "Тестов Печать Пациент",
+					phone: "+79990007701",
+				})
+				.onConflictDoNothing({ target: patients.id });
+		});
+		await withFixtureTenant(FOREIGN_ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: FOREIGN_ORG_ID,
+					name: "DentalTools Foreign Clinic",
+					clinicMode: "small_clinic",
+				})
+				.onConflictDoNothing({ target: organizations.id });
+			await tx
+				.insert(patients)
+				.values({
+					id: FOREIGN_PATIENT_ID,
+					organizationId: FOREIGN_ORG_ID,
+					fullName: "Чужой Пациент Тест",
+					phone: "+79990007702",
+				})
+				.onConflictDoNothing({ target: patients.id });
+		});
+	});
+
+	after(async () => {
+		await purgeFixtureOrganizations([PRINT_ORG_ID, FOREIGN_ORG_ID]);
+	});
+
 	test("search_clinic_services_and_prices: находит услуги по нормативному каталогу через мягкий фолбек", async () => {
 		const mockDb = createMockDb();
 
@@ -161,63 +225,164 @@ describe("Dental Tool Arsenal — CRM, База данных и Прейскур
 		assert.strictEqual(res.totalAmountRub, 5000);
 	});
 
-	test("print_document: разделяет поведение для web_browser и desktop_native", async () => {
+	test("print_document: разделяет поведение для web_browser и desktop_native и блокирует чужого пациента (PG18)", async () => {
 		// Web browser
 		const webRes = await handlePrintDocument(
 			{
 				documentType: "form_043",
-				patientId: "22222222-2222-2222-2222-222222222222",
+				patientId: PRINT_PATIENT_ID,
 				format: "pdf",
 			},
-			{ organizationId: TEST_ORG_ID, runtimeMode: "web_browser" },
+			{ organizationId: PRINT_ORG_ID, userRole: "doctor", runtimeMode: "web_browser" },
 		);
+		assert.strictEqual(webRes.success, true);
+		assert.ok(webRes.documentId.length > 0);
 		assert.strictEqual(webRes.actionDirective, "TRIGGER_BROWSER_PRINT");
 
 		// Desktop native
 		const deskRes = await handlePrintDocument(
 			{
 				documentType: "form_043",
-				patientId: "22222222-2222-2222-2222-222222222222",
+				patientId: PRINT_PATIENT_ID,
 				format: "pdf",
 			},
-			{ organizationId: TEST_ORG_ID, runtimeMode: "desktop_native" },
+			{ organizationId: PRINT_ORG_ID, userRole: "doctor", runtimeMode: "desktop_native" },
 		);
+		assert.strictEqual(deskRes.success, true);
+		assert.ok(deskRes.documentId.length > 0);
 		assert.strictEqual(deskRes.actionDirective, "DESKTOP_PRINT_DISPATCHED");
 
 		// Семантические алиасы: dental_medical_card & clinical_record_entry (Мандат 8x)
 		const cardRes = await handlePrintDocument(
 			{
 				documentType: "dental_medical_card",
-				patientId: "22222222-2222-2222-2222-222222222222",
+				patientId: PRINT_PATIENT_ID,
 				format: "pdf",
 			},
-			{ organizationId: TEST_ORG_ID, runtimeMode: "web_browser" },
+			{ organizationId: PRINT_ORG_ID, userRole: "doctor", runtimeMode: "web_browser" },
 		);
 		assert.strictEqual(cardRes.success, true);
 		assert.strictEqual(cardRes.documentType, "dental_medical_card");
+		assert.strictEqual(cardRes.actionDirective, "TRIGGER_BROWSER_PRINT");
 		assert.match(cardRes.printJobId, /^job_\d+_[0-9a-f]{8}$/);
 
 		const entryRes = await handlePrintDocument(
 			{
 				documentType: "clinical_record_entry",
-				patientId: "22222222-2222-2222-2222-222222222222",
+				patientId: PRINT_PATIENT_ID,
 				format: "pdf",
 			},
-			{ organizationId: TEST_ORG_ID, runtimeMode: "web_browser" },
+			{ organizationId: PRINT_ORG_ID, userRole: "doctor", runtimeMode: "web_browser" },
 		);
 		assert.strictEqual(entryRes.success, true);
 		assert.strictEqual(entryRes.documentType, "clinical_record_entry");
+		assert.strictEqual(entryRes.actionDirective, "TRIGGER_BROWSER_PRINT");
 		assert.match(entryRes.printJobId, /^job_\d+_[0-9a-f]{8}$/);
+
+		// Негативный BOLA-кейс: пациент чужой организации должен быть отклонён без вставок в БД
+		const foreignRes = await handlePrintDocument(
+			{
+				documentType: "dental_medical_card",
+				patientId: FOREIGN_PATIENT_ID,
+				format: "pdf",
+			},
+			{ organizationId: PRINT_ORG_ID, userRole: "doctor", runtimeMode: "web_browser" },
+		);
+		assert.strictEqual(foreignRes.success, false);
+		assert.strictEqual(foreignRes.code, "DOCUMENT_PERSIST_FAILED");
+		assert.strictEqual(foreignRes.actionDirective, "NONE");
+		assert.strictEqual(foreignRes.documentId, "");
+		assert.strictEqual(foreignRes.downloadUrl, "");
+
+		const leakedInPrintOrg = await withFixtureTenant(PRINT_ORG_ID, async (tx) =>
+			tx
+				.select({ id: generatedDocuments.id })
+				.from(generatedDocuments)
+				.where(
+					and(
+						eq(generatedDocuments.organizationId, PRINT_ORG_ID),
+						eq(generatedDocuments.patientId, FOREIGN_PATIENT_ID),
+					),
+				),
+		);
+		assert.strictEqual(leakedInPrintOrg.length, 0);
+
+		const leakedInForeignOrg = await withFixtureTenant(FOREIGN_ORG_ID, async (tx) =>
+			tx
+				.select({ id: generatedDocuments.id })
+				.from(generatedDocuments)
+				.where(
+					and(
+						eq(generatedDocuments.organizationId, FOREIGN_ORG_ID),
+						eq(generatedDocuments.patientId, FOREIGN_PATIENT_ID),
+					),
+				),
+		);
+		assert.strictEqual(leakedInForeignOrg.length, 0);
 	});
 });
 
 describe("Dental Tool Arsenal — Матрица рантаймов web_browser vs desktop_native", () => {
-	test("getDentalTools: фильтрует инструменты по рантайму", () => {
+	test("getDentalTools: фильтрует инструменты по рантайму без дублей и соответствует составу реестров", () => {
 		const webTools = getDentalTools("web_browser");
 		const deskTools = getDentalTools("desktop_native");
 
-		// В браузере 41 инструмент (17 базовых клинических/CRM/plan + 24 configurator & C1-C4)
-		assert.strictEqual(webTools.length, 41);
+		const registryNames = dentalToolsRegistry.map((entry) => entry.name);
+		assert.strictEqual(
+			new Set(registryNames).size,
+			registryNames.length,
+			"В dentalToolsRegistry обнаружены дублирующиеся имена инструментов",
+		);
+		const registryNameSet = new Set(registryNames);
+
+		for (const subRegistry of [
+			databaseToolsRegistry,
+			configuratorToolsRegistry,
+			c1c4ToolsRegistry,
+			crmCoreMetaToolsRegistry,
+			desktopSystemTools,
+		]) {
+			for (const entry of subRegistry) {
+				assert.ok(
+					registryNameSet.has(entry.name),
+					`Инструмент ${entry.name} из подреестра отсутствует в dentalToolsRegistry`,
+				);
+			}
+		}
+
+		const expectedWebNames = dentalToolsRegistry
+			.filter((entry) => entry.supportedModes.includes("web_browser"))
+			.map((entry) => entry.name);
+		const expectedDeskNames = dentalToolsRegistry
+			.filter((entry) => entry.supportedModes.includes("desktop_native"))
+			.map((entry) => entry.name);
+
+		assert.ok(webTools.length >= 41, `Ожидалось >= 41 web-инструментов, получено ${webTools.length}`);
+		assert.ok(deskTools.length > webTools.length, "desktop_native должен содержать больше инструментов, чем web_browser");
+		assert.deepStrictEqual(webTools.map((t) => t.function.name), expectedWebNames);
+		assert.deepStrictEqual(deskTools.map((t) => t.function.name), expectedDeskNames);
+
+		for (const tools of [webTools, deskTools]) {
+			const names = tools.map((t) => t.function.name);
+			assert.strictEqual(new Set(names).size, names.length, "В выгрузке getDentalTools обнаружены дубли имён");
+			for (const tool of tools) {
+				assert.ok(
+					tool.function.description.trim().length > 0,
+					`Пустое описание у инструмента ${tool.function.name}`,
+				);
+				assert.strictEqual(
+					tool.function.parameters.type,
+					"object",
+					`parameters.type должен быть object у ${tool.function.name}`,
+				);
+				assert.ok(
+					typeof tool.function.parameters.properties === "object" &&
+						tool.function.parameters.properties !== null,
+					`Отсутствует parameters.properties у ${tool.function.name}`,
+				);
+			}
+		}
+
 		assert.ok(webTools.some((t) => t.function.name === "manage_task_plan"));
 		assert.ok(webTools.some((t) => t.function.name === "record_treatment"));
 		assert.ok(webTools.some((t) => t.function.name === "check_somatic_risks_and_contraindications"));
@@ -228,9 +393,6 @@ describe("Dental Tool Arsenal — Матрица рантаймов web_browser 
 		assert.ok(!webTools.some((t) => t.function.name === "launch_workstation_app"));
 		assert.ok(!webTools.some((t) => t.function.name === "read_local_clinical_file"));
 
-		// На десктопе все 56 инструментов доступны (41 веб/CRM/план + 15 нативных десктопных)
-		assert.strictEqual(deskTools.length, 56);
-		assert.strictEqual(deskTools.length - webTools.length, 15);
 		assert.ok(deskTools.some((t) => t.function.name === "manage_task_plan"));
 		assert.ok(deskTools.some((t) => t.function.name === "launch_workstation_app"));
 		assert.ok(deskTools.some((t) => t.function.name === "open_patient_dropzone_folder"));

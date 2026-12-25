@@ -488,19 +488,61 @@ describe("CRM Database AI Tools — Поиск пациентов и парси�
 });
 
 describe("CRM Database AI Tools — Реестр и Словарь O(1)", () => {
-	test("databaseToolsRegistry и databaseToolsMap содержат все 11 инструментов БД", () => {
-		assert.strictEqual(databaseToolsRegistry.length, 11);
-		assert.ok(databaseToolsMap["get_patient_emr_and_odontogram"]);
-		assert.ok(databaseToolsMap["search_clinic_services_and_prices"]);
-		assert.ok(databaseToolsMap["update_tooth_status"]);
-		assert.ok(databaseToolsMap["create_appointment"]);
-		assert.ok(databaseToolsMap["get_available_slots"]);
-		assert.ok(databaseToolsMap["create_invoice_draft"]);
-		assert.ok(databaseToolsMap["patient_search"]);
-		assert.ok(databaseToolsMap["record_treatment"]);
-		assert.ok(databaseToolsMap["print_document"]);
-		assert.ok(databaseToolsMap["configure_clinic_setup"]);
-		assert.ok(databaseToolsMap["import_clinic_data_file"]);
+	test("databaseToolsRegistry и databaseToolsMap согласованы, без дублей и со всеми валидными схемами", () => {
+		const expectedToolNames = [
+			"get_patient_emr_and_odontogram",
+			"patient_search",
+			"manage_patient",
+			"search_clinic_services_and_prices",
+			"update_tooth_status",
+			"manage_clinical_specialties",
+			"manage_treatment_plans",
+			"create_appointment",
+			"get_available_slots",
+			"get_schedule_overview",
+			"update_appointment_status_or_reschedule",
+			"create_invoice_draft",
+			"get_patient_billing_and_debts",
+			"manage_billing_and_cashbox",
+			"get_clinic_operations_snapshot",
+			"manage_inventory_and_lab",
+			"create_clinic_follow_up_task",
+			"manage_communications",
+			"manage_staff_and_analytics",
+			"navigate_crm_ui",
+			"record_treatment",
+			"print_document",
+			"manage_documents_and_consents",
+			"configure_clinic_setup",
+			"manage_clinic_settings_and_catalog",
+			"import_clinic_data_file",
+		] as const;
+
+		const actualNames = databaseToolsRegistry.map((entry) => entry.name);
+		assert.strictEqual(new Set(actualNames).size, actualNames.length, "В реестре БД есть дублирующиеся имена инструментов");
+		assert.deepStrictEqual([...actualNames].sort(), [...expectedToolNames].sort());
+		assert.strictEqual(Object.keys(databaseToolsMap).length, databaseToolsRegistry.length);
+
+		for (const entry of databaseToolsRegistry) {
+			assert.strictEqual(databaseToolsMap[entry.name], entry);
+			assert.strictEqual(entry.definition.function.name, entry.name);
+			assert.ok(
+				entry.definition.function.description.trim().length > 0,
+				`Пустое description у инструмента ${entry.name}`,
+			);
+			const params = entry.definition.function.parameters;
+			assert.strictEqual(params.type, "object", `parameters.type должен быть object у ${entry.name}`);
+			assert.ok(
+				typeof params.properties === "object" && params.properties !== null,
+				`Отсутствует parameters.properties у ${entry.name}`,
+			);
+			const parsed = entry.schema.safeParse(null);
+			assert.strictEqual(
+				typeof parsed.success,
+				"boolean",
+				`Zod-схема ${entry.name} должна возвращать boolean в safeParse`,
+			);
+		}
 	});
 });
 
@@ -589,22 +631,21 @@ describe("CRM Database AI Tools — Поиск услуг, печать и ЭМ�
 
 	test("handlePrintDocument: формирует корректный actionDirective и downloadUrl для web и desktop_native", async () => {
 		const patientId = "22222222-2222-2222-2222-222222222222";
-		const webRes = await handlePrintDocument(
+		const noOrgRes = await handlePrintDocument(
 			{ documentType: "informed_consent", patientId, format: "pdf" },
-			{ organizationId: "", runtimeMode: "web_browser" },
+			{ organizationId: "", userRole: "doctor", runtimeMode: "web_browser" },
 		);
-		assert.strictEqual(webRes.success, true);
-		assert.strictEqual(webRes.actionDirective, "TRIGGER_BROWSER_PRINT");
-		assert.ok(webRes.downloadUrl.startsWith("/api/documents/"));
-		assert.ok(webRes.downloadUrl.endsWith("/pdf"));
+		assert.strictEqual(noOrgRes.success, false);
+		assert.strictEqual(noOrgRes.code, "ORGANIZATION_REQUIRED");
+		assert.strictEqual(noOrgRes.actionDirective, "NONE");
 
-		const desktopRes = await handlePrintDocument(
-			{ documentType: "treatment_act", patientId, format: "system_printer", printerName: "HP-101" },
-			{ organizationId: "", runtimeMode: "desktop_native" },
+		const deniedRes = await handlePrintDocument(
+			{ documentType: "informed_consent", patientId, format: "pdf" },
+			{ organizationId: TEST_ORG_ID, userRole: "registrar", runtimeMode: "web_browser" },
 		);
-		assert.strictEqual(desktopRes.success, true);
-		assert.strictEqual(desktopRes.actionDirective, "DESKTOP_PRINT_DISPATCHED");
-		assert.ok(desktopRes.message.includes("HP-101"));
+		assert.strictEqual(deniedRes.success, false);
+		assert.strictEqual(deniedRes.code, "FORBIDDEN_ROLE");
+		assert.strictEqual(deniedRes.actionDirective, "NONE");
 	});
 
 	test("W11-AI-BE-04: createInvoiceDraftSchema и speechChunkUploadSchema отклоняют лишние поля (.strict()) и поддерживают копейки / organizationId: null", () => {
