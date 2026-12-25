@@ -64,7 +64,10 @@ const DEFAULT_PSO_DEMO_LOGS: PsoCleaningLog[] = [
 	},
 ];
 
-export function usePsoRegisterLogic(appLogic?: SanpinAppLogicContext | null) {
+export function usePsoRegisterLogic(
+	appLogic?: SanpinAppLogicContext | null,
+	clinicTimezone?: string | null,
+) {
 	const [logs, setLogs] = useState<PsoCleaningLog[]>(() => isDemoShowcaseMode() ? DEFAULT_PSO_DEMO_LOGS : []);
 	const [loading, setLoading] = useState(false);
 	const [searchQuery, setSearchQuery] = useState("");
@@ -137,7 +140,7 @@ export function usePsoRegisterLogic(appLogic?: SanpinAppLogicContext | null) {
 		}
 	};
 
-	const handlePrintJournal = () => printPsoJournal(logs, nurseName, appLogic, stampedRows);
+	const handlePrintJournal = () => printPsoJournal(logs, nurseName, appLogic, stampedRows, clinicTimezone);
 
 	const filteredLogs = useMemo(() => {
 		return logs.filter((log) => {

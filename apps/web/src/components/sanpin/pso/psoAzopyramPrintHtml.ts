@@ -5,10 +5,18 @@ import { renderCleaningControlRowsHtml } from "./azopyramForm366RowsHtml";
 export function generatePsoAzopyramPrintHtml(params: PsoPrintDocumentParams): string {
 	const {
 		clinicName, clinicAddress, ogrn, inn, licenseInfo,
-		chiefDoctorFullName, headNurseFullName, dateRangeTextRu, records,
+		chiefDoctorFullName, headNurseFullName, dateRangeTextRu, clinicTimezone, records,
 	} = params;
 
-	const rowsHtml = renderCleaningControlRowsHtml(records);
+	const rowsHtml = renderCleaningControlRowsHtml(records, clinicTimezone);
+	const clinicSubParts = [
+		clinicAddress ? escapeHtml(clinicAddress) : "",
+		inn ? `ИНН: ${escapeHtml(inn)}` : "",
+		ogrn ? `ОГРН: ${escapeHtml(ogrn)}` : "",
+		licenseInfo ? `Лицензия: ${escapeHtml(licenseInfo)}` : "",
+	].filter(Boolean);
+	const headNurseSuffix = headNurseFullName ? ` / ${escapeHtml(headNurseFullName)} /` : "";
+	const chiefDoctorSuffix = chiefDoctorFullName ? ` / ${escapeHtml(chiefDoctorFullName)} /` : "";
 
 	return `<!DOCTYPE html>
 <html lang="ru">
@@ -37,7 +45,7 @@ export function generatePsoAzopyramPrintHtml(params: PsoPrintDocumentParams): st
 <body>
 	<div class="doc-header">
 		<div class="clinic-title">${escapeHtml(clinicName)}</div>
-		<div class="clinic-sub">${escapeHtml(clinicAddress)} | ИНН: ${escapeHtml(inn)} | ОГРН: ${escapeHtml(ogrn)} | Лицензия: ${escapeHtml(licenseInfo)}</div>
+		${clinicSubParts.length > 0 ? `<div class="clinic-sub">${clinicSubParts.join(" | ")}</div>` : ""}
 		<div class="doc-name">ЖУРНАЛ УЧЕТА КАЧЕСТВА ПРЕДСТЕРИЛИЗАЦИОННОЙ ОЧИСТКИ И АЗОПИРАМОВЫХ ПРОБ</div>
 		<div class="doc-meta">В соответствии с Регламентом стерилизации и предстерилизационной очистки изделий</div>
 		<div class="doc-period">${escapeHtml(dateRangeTextRu)}</div>
@@ -63,13 +71,13 @@ export function generatePsoAzopyramPrintHtml(params: PsoPrintDocumentParams): st
 			</tr>
 		</thead>
 		<tbody>
-			${rowsHtml || '<tr><td colspan="11" style="text-align: center; padding: 18px; border: 1px solid #000;">Записи в журнале предстерилизационной очистки за указанный период отсутствуют. Честный Zero-Mock учет.</td></tr>'}
+			${rowsHtml || '<tr><td colspan="11" style="text-align: center; padding: 18px; border: 1px solid #000;">Записи в журнале предстерилизационной очистки за указанный период отсутствуют.</td></tr>'}
 		</tbody>
 	</table>
 
 	<div class="signatures-block">
-		<div class="sign-col">Ответственный за предстерилизационную очистку (медсестра ЦСО): ____________________ / ${escapeHtml(headNurseFullName)} /</div>
-		<div class="sign-col" style="text-align: right;">Главный врач медицинской организации: ____________________ / ${escapeHtml(chiefDoctorFullName)} /</div>
+		<div class="sign-col">Ответственный за предстерилизационную очистку (медсестра ЦСО): ____________________${headNurseSuffix}</div>
+		<div class="sign-col" style="text-align: right;">Главный врач медицинской организации: ____________________${chiefDoctorSuffix}</div>
 	</div>
 
 	<div class="regulatory-footnote">

@@ -14,6 +14,15 @@ export function generateCombinedInspectionDossierHtml(params: {
 	clinicInfo?: ClinicRequisites;
 }): string {
 	const clinic = params.clinicInfo || DEFAULT_CLINIC_REQUISITES;
+	const rejectedPsoCount = params.psoRecords.filter((p) => !p.isBatchApproved).length;
+	const psoQualitySummary =
+		params.psoRecords.length === 0
+			? "0"
+			: `${escapeHtml(params.psoRecords.length)} (брак: ${rejectedPsoCount})`;
+	const responsibleParts = [
+		clinic.chiefDoctorFullName ? `Главный врач ${escapeHtml(clinic.chiefDoctorFullName)}` : "",
+		clinic.seniorNurseFullName ? `Старшая медсестра ${escapeHtml(clinic.seniorNurseFullName)}` : "",
+	].filter(Boolean);
 
 	return `<!DOCTYPE html>
 <html lang="ru">
@@ -44,22 +53,22 @@ export function generateCombinedInspectionDossierHtml(params: {
 </head>
 <body>
 	<div class="cover-page">
-		<div class="cover-clinic">${escapeHtml(clinic.clinicName)} (${escapeHtml(clinic.legalEntity)})</div>
-		<div>Лицензия на осуществление медицинской деятельности: ${escapeHtml(clinic.licenseNumber)}</div>
-		<div>Адрес места осуществления деятельности: ${escapeHtml(clinic.address)}</div>
+		<div class="cover-clinic">${escapeHtml(clinic.clinicName)}${clinic.legalEntity ? ` (${escapeHtml(clinic.legalEntity)})` : ""}</div>
+		<div>Лицензия на осуществление медицинской деятельности: ${escapeHtml(clinic.licenseNumber || "—")}</div>
+		<div>Адрес места осуществления деятельности: ${escapeHtml(clinic.address || "—")}</div>
 		<div class="cover-title">ДОСЬЕ ПРОИЗВОДСТВЕННОГО САНИТАРНОГО КОНТРОЛЯ</div>
 		<div class="cover-sub">Журнал автоклавирования и журнал предстерилизационной очистки за ${escapeHtml(params.monthFormattedRu)}</div>
 		<div class="cover-box">
 			<div><b>Нормативное основание:</b> ${escapeHtml(SANPIN_REGULATORY_META.standardRu)}, ${escapeHtml(SANPIN_REGULATORY_META.guidelinePsoRu)}</div>
 			<div style="margin-top: 5px;"><b>Всего циклов стерилизации:</b> ${escapeHtml(params.cycles.length)}</div>
-			<div><b>Всего проверено серий ПСО:</b> ${escapeHtml(params.psoRecords.length)} (Качество 100% — брак 0%)</div>
-			<div><b>Ответственное лицо:</b> Главный врач ${escapeHtml(clinic.chiefDoctorFullName)} / Старшая медсестра ${escapeHtml(clinic.seniorNurseFullName)}</div>
+			<div><b>Всего проверено серий ПСО:</b> ${psoQualitySummary}</div>
+			<div><b>Ответственное лицо:</b> ${responsibleParts.length > 0 ? responsibleParts.join(" / ") : "—"}</div>
 		</div>
 		<div style="margin-top: 50px;">
 			<table style="width: 100%; border-collapse: collapse;">
 				<tr>
-					<td style="width: 50%; text-align: left;">Главный врач: <span class="sig-line"></span> / ${escapeHtml(clinic.chiefDoctorFullName)}</td>
-					<td style="width: 50%; text-align: right;">Старшая медсестра: <span class="sig-line"></span> / ${escapeHtml(clinic.seniorNurseFullName)}</td>
+					<td style="width: 50%; text-align: left;">Главный врач: <span class="sig-line"></span>${clinic.chiefDoctorFullName ? ` / ${escapeHtml(clinic.chiefDoctorFullName)}` : ""}</td>
+					<td style="width: 50%; text-align: right;">Старшая медсестра: <span class="sig-line"></span>${clinic.seniorNurseFullName ? ` / ${escapeHtml(clinic.seniorNurseFullName)}` : ""}</td>
 				</tr>
 			</table>
 		</div>
@@ -81,7 +90,7 @@ export function generateCombinedInspectionDossierHtml(params: {
 						<td class="text-center font-bold">${escapeHtml(c.sterilizerCode)}</td><td class="text-center">${escapeHtml(c.cycleNumber)}</td>
 						<td>${escapeHtml(c.itemsDescriptionRu)} (${escapeHtml(c.packsCount)} уп.)</td><td>${escapeHtml(c.regimeNameRu)}</td>
 						<td class="text-center">${c.areAllIndicatorsPassed ? "КТ 1-5 ОК" : "Отказ"}</td>
-						<td class="text-center badge-success">СТЕРИЛЬНО</td><td class="font-mono">${escapeHtml(c.operatorFullName)}</td>
+						<td class="text-center ${c.cycleStatus === "passed" ? "badge-success" : ""}">${c.cycleStatus === "passed" ? "СТЕРИЛЬНО" : "БРАК"}</td><td class="font-mono">${escapeHtml(c.operatorFullName)}</td>
 					</tr>
 				`).join("")}
 			</tbody>
@@ -103,8 +112,8 @@ export function generateCombinedInspectionDossierHtml(params: {
 						<td class="text-center">${i + 1}</td><td>${escapeHtml(p.date)} ${escapeHtml(p.time)}</td><td>${escapeHtml(p.instrumentName)}</td>
 						<td class="text-center font-bold">${escapeHtml(p.batchItemCount)} шт</td>
 						<td class="text-center">${escapeHtml(p.testedSampleCount)} шт (норм: ${escapeHtml(p.minSampleRequired)})</td>
-						<td class="text-center badge-success">Отрицательная</td><td class="text-center badge-success">Отрицательная</td>
-						<td class="text-center font-bold badge-success">ГОДНО</td><td class="font-mono">${escapeHtml(p.operatorFullName)}</td>
+						<td class="text-center ${p.isAzopyramNegative ? "badge-success" : ""}">${p.isAzopyramNegative ? "Отрицательная" : "ПОЛОЖИТ. (Кровь)"}</td><td class="text-center ${p.isPhenolphthaleinNegative ? "badge-success" : ""}">${p.isPhenolphthaleinNegative ? "Отрицательная" : "ПОЛОЖИТ. (Щелочь)"}</td>
+						<td class="text-center font-bold ${p.isBatchApproved ? "badge-success" : ""}">${p.isBatchApproved ? "ГОДНО" : "БРАК"}</td><td class="font-mono">${escapeHtml(p.operatorFullName)}</td>
 					</tr>
 				`).join("")}
 			</tbody>

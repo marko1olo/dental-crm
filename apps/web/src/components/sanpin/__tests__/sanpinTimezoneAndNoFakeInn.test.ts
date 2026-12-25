@@ -137,6 +137,8 @@ describe("SanPiN TimeZone Rollover (2026 -> 2027) & Zero Fake Clinic/Staff Regre
 		assert.equal(emptyPayload.licenseInfo, "");
 		assert.equal(emptyPayload.clinicName, "");
 		assert.equal(emptyPayload.clinicAddress, "");
+		assert.equal(emptyPayload.chiefDoctorFullName, "");
+		assert.equal(emptyPayload.headNurseFullName, "");
 		assert.ok(emptyPayload.dateRangeTextRu.includes("2027"), `Expected Jan 2027 MSK, got: ${emptyPayload.dateRangeTextRu}`);
 
 		const utcPayload = buildPsoPrintHtmlPayload(logs, "", null, {}, "UTC", mskNewYearInstant);

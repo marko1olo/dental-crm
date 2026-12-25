@@ -61,8 +61,8 @@ export interface PsoPrintRecordItem {
 	readonly id: string;
 	readonly timestamp: string;
 	readonly instrumentName: string;
-	readonly batchItemCount: number;
-	readonly testedSampleCount: number;
+	readonly batchItemCount?: number | null | undefined;
+	readonly testedSampleCount?: number | null | undefined;
 	readonly reagentLot: string;
 	readonly solutionTimeRu: string;
 	readonly isAzopyramNegative: boolean;
@@ -85,5 +85,6 @@ export interface PsoPrintDocumentParams {
 	readonly chiefDoctorFullName: string;
 	readonly headNurseFullName: string;
 	readonly dateRangeTextRu: string;
+	readonly clinicTimezone?: string | undefined;
 	readonly records: readonly PsoPrintRecordItem[];
 }

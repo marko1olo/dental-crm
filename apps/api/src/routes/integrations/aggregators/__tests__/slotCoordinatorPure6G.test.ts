@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { resolveValidIanaTimeZone } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import {
 	defaultFallbackTimeZoneForChannel,
 	escapeLikePattern,
@@ -61,7 +63,15 @@ describe("W23-B / H-17: Aggregator Slot Coordinator Pure Modules 6G", () => {
 		assert.equal(escapeLikePattern("100%_test\\id"), "100\\%\\_test\\\\id");
 		assert.equal(defaultFallbackTimeZoneForChannel("idoctor_kz"), "Asia/Almaty");
 		assert.equal(defaultFallbackTimeZoneForChannel("one_zero_three_by"), "Europe/Minsk");
-		assert.equal(defaultFallbackTimeZoneForChannel("yandex_maps"), "Europe/Samara");
+		assert.equal(defaultFallbackTimeZoneForChannel("yandex_maps"), DEFAULT_CLINIC_TIMEZONE);
+		assert.equal(
+			resolveValidIanaTimeZone("Europe/Samara", defaultFallbackTimeZoneForChannel("yandex_maps")),
+			"Europe/Samara",
+		);
+		assert.equal(
+			resolveValidIanaTimeZone(undefined, defaultFallbackTimeZoneForChannel("yandex_maps")),
+			"Europe/Moscow",
+		);
 		assert.equal(
 			eventIdempKey("sberhealth", "ext-42", "booked"),
 			"aggregator-evt:sberhealth:ext-42:booked",

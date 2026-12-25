@@ -10,12 +10,12 @@ export interface ClinicRequisites {
 }
 
 export const DEFAULT_CLINIC_REQUISITES: ClinicRequisites = {
-	clinicName: "Стоматологическая клиника «ДЕНТЕ»",
-	legalEntity: "ООО «ДЕНТЕ КЛИНИК»",
-	licenseNumber: "ЛО41-01137-77/00368412 от 14.10.2021",
-	address: "г. Москва, ул. Профсоюзная, д. 45",
-	chiefDoctorFullName: "Главный врач",
-	seniorNurseFullName: "Главная медсестра",
+	clinicName: "",
+	legalEntity: "",
+	licenseNumber: "",
+	address: "",
+	chiefDoctorFullName: "",
+	seniorNurseFullName: "",
 };
 
 export interface MonthlySanpinGenerationOptions {

@@ -1,6 +1,6 @@
 import type { PsoCleaningLog } from "@dental/shared";
-import { DEFAULT_CLINIC_TIMEZONE, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
-import { generateStatutoryPsoForm366PrintHtml, STATUTORY_PSO_REAGENTS } from "../sanpinAzopyramEngine";
+import { resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
+import { generateStatutoryPsoForm366PrintHtml } from "../sanpinAzopyramEngine";
 import { showToast } from "../../GlobalToast";
 import type { SanpinAppLogicContext } from "../sanpinConsolidatedExportHelpers";
 import { DentePrintEngine } from "../../print/DentePrintEngine";
@@ -13,26 +13,31 @@ export function buildPsoPrintHtmlPayload(
 	clinicTimezone?: string | null,
 	referenceDate?: Date | string | number,
 ) {
-	const candidateTz = clinicTimezone?.trim();
-	const resolvedTz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
+	const resolvedTz = resolveClinicTimeZone(clinicTimezone);
 	const refInstant = referenceDate !== undefined ? new Date(referenceDate) : new Date();
 	const validInstant = Number.isNaN(refInstant.getTime()) ? new Date() : refInstant;
 	const recordsToPrint = logs.map((l, idx) => ({
 		id: l.id || `pso-${idx}`,
-		timestamp: l.timestamp || l.createdAt || validInstant.toISOString(),
-		instrumentName: l.instrumentName || "Инструментарий терапевтический и хирургический",
-		batchItemCount: l.batchItemCount || 50,
-		testedSampleCount: l.testedSampleCount || 3,
-		reagentLot: STATUTORY_PSO_REAGENTS.azopyram.standardLotNumber,
-		solutionTimeRu: "08:30 (годен до 2 ч)",
-		isAzopyramNegative: l.isAzopyramNegative ?? true,
-		isPhenolphthaleinNegative: l.isPhenolphthaleinNegative ?? true,
-		detergentBrand: l.detergentBrand || "Биолот 0.5% + Аламинол 1%",
-		isBatchApproved: l.isBatchApproved ?? true,
+		timestamp: l.timestamp || l.createdAt || "",
+		instrumentName: l.instrumentName || "",
+		batchItemCount:
+			typeof l.batchItemCount === "number" && Number.isFinite(l.batchItemCount) && l.batchItemCount > 0
+				? l.batchItemCount
+				: null,
+		testedSampleCount:
+			typeof l.testedSampleCount === "number" && Number.isFinite(l.testedSampleCount) && l.testedSampleCount > 0
+				? l.testedSampleCount
+				: null,
+		reagentLot: "",
+		solutionTimeRu: "",
+		isAzopyramNegative: l.isAzopyramNegative,
+		isPhenolphthaleinNegative: l.isPhenolphthaleinNegative,
+		detergentBrand: l.detergentBrand || "",
+		isBatchApproved: l.isBatchApproved,
 		rejectionReason: l.rejectionReason || undefined,
-		operatorStaffFullName: l.operatorName || nurseName || "Сотрудник клиники",
-		operatorStaffPosition: "Медсестра ЦСО / Врач",
-		electronicStampVerified: stampedRows[l.id] || Boolean(l.notes?.includes("ЭЦП")),
+		operatorStaffFullName: l.operatorName || nurseName || "",
+		operatorStaffPosition: "",
+		electronicStampVerified: Boolean(stampedRows[l.id] || l.notes?.includes("ЭЦП")),
 		notes: l.notes || undefined,
 	}));
 
@@ -42,9 +47,10 @@ export function buildPsoPrintHtmlPayload(
 		ogrn: appLogic?.clinic?.ogrn || "",
 		inn: appLogic?.clinic?.inn || "",
 		licenseInfo: appLogic?.clinic?.licenseNumber || "",
-		chiefDoctorFullName: appLogic?.activeDoctor?.fullName || "Главный врач клиники",
-		headNurseFullName: nurseName || "Главная медицинская сестра",
+		chiefDoctorFullName: appLogic?.activeDoctor?.fullName || "",
+		headNurseFullName: nurseName || "",
 		dateRangeTextRu: `Журнал за ${validInstant.toLocaleDateString("ru-RU", { month: "long", year: "numeric", timeZone: resolvedTz })}`,
+		clinicTimezone: resolvedTz,
 		records: recordsToPrint,
 	};
 }

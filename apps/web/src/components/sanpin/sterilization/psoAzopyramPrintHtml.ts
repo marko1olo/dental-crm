@@ -62,8 +62,8 @@ export function generatePsoAzopyramPrintHtml(
 		<tr>
 			<td style="width: 60%;">
 				<div class="clinic-title">${escapeHtml(clinicInfo.clinicName)}</div>
-				<div class="clinic-sub">Лицензия: ${escapeHtml(clinicInfo.licenseNumber)}</div>
-				<div class="clinic-sub">Адрес: ${escapeHtml(clinicInfo.address)}</div>
+				<div class="clinic-sub">Лицензия: ${escapeHtml(clinicInfo.licenseNumber || "—")}</div>
+				<div class="clinic-sub">Адрес: ${escapeHtml(clinicInfo.address || "—")}</div>
 			</td>
 			<td style="width: 40%; text-align: right;">
 				<div class="font-bold">МЕДИЦИНСКАЯ ДОКУМЕНТАЦИЯ</div>
@@ -98,10 +98,10 @@ export function generatePsoAzopyramPrintHtml(
 	<table class="footer-table">
 		<tr>
 			<td style="width: 50%;">
-				Главный врач: <span class="sig-line"></span> / ${escapeHtml(clinicInfo.chiefDoctorFullName)}
+				Главный врач: <span class="sig-line"></span>${clinicInfo.chiefDoctorFullName ? ` / ${escapeHtml(clinicInfo.chiefDoctorFullName)}` : ""}
 			</td>
 			<td style="width: 50%; text-align: right;">
-				Старшая медсестра: <span class="sig-line"></span> / ${escapeHtml(clinicInfo.seniorNurseFullName)}
+				Старшая медсестра: <span class="sig-line"></span>${clinicInfo.seniorNurseFullName ? ` / ${escapeHtml(clinicInfo.seniorNurseFullName)}` : ""}
 			</td>
 		</tr>
 	</table>

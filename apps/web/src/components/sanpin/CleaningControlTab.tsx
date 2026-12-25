@@ -40,7 +40,7 @@ export function CleaningControlTab({ className = "" }: CleaningControlTabProps) 
 	const isMobile = useIsMobile();
 	const clinicTimezone = appLogic?.dashboard?.clinicSettings?.profile?.timezone;
 	const fallbackTodayDate = todayDateKeyInTimeZone(clinicTimezone);
-	const logic = usePsoRegisterLogic(appLogic);
+	const logic = usePsoRegisterLogic(appLogic, clinicTimezone);
 
 	const psoColumns = useMemo<readonly DenteVirtualColumn<PsoCleaningLog>[]>(
 		() => [
