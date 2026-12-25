@@ -2,7 +2,6 @@ import { generateUuidV7 } from "@dental/shared";
 import { z } from "zod";
 import {
 	HttpResponseError,
-	isPlainRecord,
 	parseJsonEnvelope,
 } from "../../lib/apiResponseHandler";
 import {
@@ -675,10 +674,4 @@ export async function fetchPatientAutopilotContext(
 		serviceConsentGranted,
 		marketingConsentGranted,
 	};
-}
-
-export function extractSafeRecordString(obj: unknown, key: string): string | null {
-	if (!isPlainRecord(obj)) return null;
-	const value = obj[key];
-	return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
 }

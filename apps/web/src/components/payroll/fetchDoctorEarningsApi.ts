@@ -132,10 +132,3 @@ export async function fetchDoctorEarningsWithStatusApi(
 		settlementStatement: data.summary ?? null,
 	};
 }
-
-export async function fetchDoctorEarningsApi(
-	params: FetchDoctorEarningsParams,
-): Promise<DoctorCompletedServiceItem[]> {
-	const res = await fetchDoctorEarningsWithStatusApi(params);
-	return res.services;
-}

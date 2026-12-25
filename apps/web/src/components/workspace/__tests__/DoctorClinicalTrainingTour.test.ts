@@ -17,10 +17,12 @@ import {
 	CLINICAL_TRAINING_STEPS,
 	DENTE_TOUR_STORAGE_KEY,
 	DoctorClinicalTrainingTour,
-	completeTourPermanently,
-	isTourCompleted,
-	resetDoctorTour,
 } from "../DoctorClinicalTrainingTour";
+import {
+	dismissQuestTourPermanently,
+	loadQuestProgress,
+	resetQuestProgress,
+} from "../ClinicalQuestTourEngine";
 import { TrainingTourTargetBeacon } from "../trainingTourModules/TrainingTourTargetBeacon";
 import {
 	TOUR_BEACON_Z_INDEX,
@@ -132,17 +134,19 @@ test("DoctorClinicalTrainingTour — Clinical Operations & Ergonomics Verificati
 
 		try {
 			// Initially not completed
-			assert.strictEqual(isTourCompleted(), false);
+			const initialProgress = loadQuestProgress();
+			assert.strictEqual(initialProgress.isDismissedPermanently, false);
+			assert.strictEqual(initialProgress.tracksProgress.solo_doctor.completed, false);
 
 			// Complete tour
-			completeTourPermanently();
+			dismissQuestTourPermanently();
 			assert.strictEqual(mockStorage.getItem(DENTE_TOUR_STORAGE_KEY), "true");
-			assert.strictEqual(isTourCompleted(), true);
+			assert.strictEqual(loadQuestProgress().isDismissedPermanently, true);
 
 			// Reset tour
-			resetDoctorTour();
+			resetQuestProgress();
 			assert.strictEqual(mockStorage.getItem(DENTE_TOUR_STORAGE_KEY), null);
-			assert.strictEqual(isTourCompleted(), false);
+			assert.strictEqual(loadQuestProgress().isDismissedPermanently, false);
 		} finally {
 			// Restore original
 			if (hadWindow) {

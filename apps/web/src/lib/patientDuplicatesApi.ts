@@ -281,16 +281,3 @@ export async function dismissDuplicatePair(
 	);
 	return { message: result.message };
 }
-
-/**
- * Сторона пары, которая НЕ является данной карточкой. Нужно предупреждению в
- * карточке: показывать надо вторую карточку, а не ту, что уже открыта.
- */
-export function otherSideOf(
-	candidate: DuplicateCandidate,
-	patientId: string,
-): DuplicateSide {
-	return candidate.leftPatientId === patientId
-		? candidate.right
-		: candidate.left;
-}

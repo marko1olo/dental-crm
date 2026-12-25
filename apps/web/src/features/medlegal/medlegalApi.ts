@@ -40,7 +40,6 @@ import {
 	taxBatchPrepareResponseSchema,
 	taxCorrectionResponseSchema,
 	taxDeductionsListResponseSchema,
-	taxExportJsonResponseSchema,
 	vkkAuditSingleResponseSchema,
 	vkkAuditsListResponseSchema,
 	vkkProtocolGenerateResponseSchema,
@@ -897,24 +896,6 @@ export async function exportTaxSubmissionTksZip(
 	);
 	const blob = await res.blob();
 	triggerBrowserBlobDownload(blob, `tax-deduction-${submissionId.slice(0, 8)}.zip`);
-}
-
-export async function exportTaxSubmissionTksMetadata(submissionId: string) {
-	const fallbackMessage = "Не удалось подтвердить выгрузку налоговой справки.";
-	const res = await requestTaxSubmissionTksExport(
-		submissionId,
-		{
-			responseFormat: "json",
-			notifyPatient: false,
-		},
-		fallbackMessage,
-	);
-	return parseJsonEnvelope(
-		res,
-		(raw): raw is ReturnType<typeof taxExportJsonResponseSchema.parse> =>
-			taxExportJsonResponseSchema.safeParse(raw).success,
-		fallbackMessage,
-	);
 }
 
 // ── L5: Regulatory SLA Monitor & Medication Labeling Queue ───────────────────

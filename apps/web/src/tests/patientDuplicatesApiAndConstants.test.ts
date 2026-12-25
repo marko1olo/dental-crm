@@ -12,7 +12,6 @@ import {
 	fetchDuplicateReport,
 	fetchDuplicatesForPatient,
 	mergeDuplicatePair,
-	otherSideOf,
 	type DuplicateCandidate,
 	type DuplicateReport,
 } from "../lib/patientDuplicatesApi.js";
@@ -442,11 +441,5 @@ describe("patientDuplicatesApi runtime Zod contract validation", () => {
 				},
 			);
 		}
-	});
-
-	test("otherSideOf returns opposite patient side", () => {
-		const candidate = makeCandidate();
-		assert.strictEqual(otherSideOf(candidate, candidate.leftPatientId), candidate.right);
-		assert.strictEqual(otherSideOf(candidate, candidate.rightPatientId), candidate.left);
 	});
 });
