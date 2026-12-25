@@ -2,255 +2,635 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
   <title>Личный кабинет пациента — DENTE</title>
   <link rel="manifest" href="/manifest.json">
-  <meta name="theme-color" content="#0284c7">
+  <meta name="theme-color" content="#0d9488">
   <style>
     :root {
-      --primary: #0284c7;
-      --bg: #090d16;
-      --surface: #141c2e;
-      --surface-card: #1e293b;
-      --border: #334155;
-      --text: #f8fafc;
-      --text-muted: #94a3b8;
-      --green: #10b981;
+      --primary: #0d9488;
+      --primary-hover: #0f766e;
+      --primary-soft: rgba(13, 148, 136, 0.14);
+      --bg: #0f1419;
+      --paper: #161d24;
+      --paper-soft: #1d262f;
+      --line: #2a3542;
+      --text: #f3f6f9;
+      --text-muted: #9aa7b5;
+      --success: #10b981;
+      --success-soft: rgba(16, 185, 129, 0.14);
+      --warning: #f59e0b;
+      --warning-soft: rgba(245, 158, 11, 0.14);
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.14);
       --radius: 14px;
     }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f4f7f8;
+        --paper: #ffffff;
+        --paper-soft: #eef3f5;
+        --line: #d6e0e5;
+        --text: #111827;
+        --text-muted: #4b5563;
+        --primary-soft: rgba(13, 148, 136, 0.1);
+        --success-soft: rgba(16, 185, 129, 0.12);
+        --warning-soft: rgba(245, 158, 11, 0.12);
+        --danger-soft: rgba(239, 68, 68, 0.1);
+      }
+    }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background: var(--bg); color: var(--text); padding-bottom: 70px; min-height: 100vh; }
-    .header-bar { padding: 16px 20px; background: rgba(20, 28, 46, 0.85); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center; }
-    .brand { font-size: 18px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 8px; }
-    .logout-btn { background: none; border: none; color: var(--text-muted); font-size: 13px; cursor: pointer; }
+    html, body { max-width: 100vw; overflow-x: clip; }
+    body { background: var(--bg); color: var(--text); padding-bottom: calc(32px + env(safe-area-inset-bottom)); min-height: 100dvh; line-height: 1.45; }
+    .header-bar { padding: 12px 16px; padding-top: calc(12px + env(safe-area-inset-top)); background: var(--paper); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .brand { font-size: 17px; font-weight: 700; color: var(--text); }
     .container { max-width: 580px; margin: 0 auto; padding: 16px; }
 
-    /* Auth Box */
-    .auth-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; text-align: center; margin-top: 40px; box-shadow: 0 8px 30px rgba(0,0,0,0.4); }
+    .card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+    .auth-card { margin-top: 24px; }
     .auth-title { font-size: 20px; font-weight: 700; margin-bottom: 8px; }
     .auth-subtitle { color: var(--text-muted); font-size: 14px; margin-bottom: 20px; }
-    .input-field { width: 100%; padding: 12px 14px; border-radius: 8px; border: 1px solid var(--border); background: #0b1120; color: var(--text); font-size: 16px; margin-bottom: 14px; outline: none; }
-    .input-field:focus { border-color: var(--primary); }
-    .primary-btn { width: 100%; padding: 13px; border-radius: 9px; background: var(--primary); color: #fff; border: none; font-size: 15px; font-weight: 600; cursor: pointer; }
+    .field-group { margin-bottom: 14px; text-align: left; }
+    .field-label { display: block; font-size: 13px; font-weight: 500; color: var(--text-muted); margin-bottom: 6px; }
+    .input-field { width: 100%; min-height: 44px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 16px; outline: none; }
+    .input-field:focus { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft); }
 
-    /* Profile Badge */
-    .profile-card { background: linear-gradient(135deg, #1e293b, #0f172a); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+    .primary-btn { width: 100%; min-height: 44px; padding: 11px 16px; border-radius: 10px; background: var(--primary); color: #ffffff; border: none; font-size: 15px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: background 0.15s ease; }
+    .primary-btn:hover { background: var(--primary-hover); }
+    .secondary-btn { min-height: 44px; padding: 10px 14px; border-radius: 10px; background: var(--paper-soft); color: var(--text); border: 1px solid var(--line); font-size: 14px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .secondary-btn:hover { border-color: var(--primary); }
+    .ghost-btn { min-height: 44px; padding: 8px 12px; border-radius: 10px; background: transparent; border: none; color: var(--text-muted); font-size: 14px; font-weight: 500; cursor: pointer; }
+    .ghost-btn:hover { color: var(--text); }
+    .btn-row { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+
+    .notice { border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; font-size: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .notice-error { background: var(--danger-soft); border: 1px solid var(--danger); color: var(--text); }
+    .notice-warning { background: var(--warning-soft); border: 1px solid var(--warning); color: var(--text); }
+    .notice-info { background: var(--primary-soft); border: 1px solid var(--primary); color: var(--text); }
+    .notice-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
     .patient-name { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
-    .patient-sub { color: var(--text-muted); font-size: 12px; margin-bottom: 16px; }
+    .patient-sub { color: var(--text-muted); font-size: 13px; margin-bottom: 16px; }
     .fin-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .fin-box { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 10px 12px; border-radius: 10px; }
-    .fin-label { font-size: 11px; color: var(--text-muted); }
-    .fin-val { font-size: 17px; font-weight: 700; color: var(--green); margin-top: 2px; }
+    .fin-box { background: var(--paper-soft); border: 1px solid var(--line); padding: 12px; border-radius: 12px; }
+    .fin-label { font-size: 12px; color: var(--text-muted); }
+    .fin-val { font-size: 18px; font-weight: 700; color: var(--text); margin-top: 4px; font-variant-numeric: tabular-nums; }
 
-    /* Tabs */
-    .tab-nav { display: flex; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 3px; margin-bottom: 16px; }
-    .tab-btn { flex: 1; padding: 8px 0; background: none; border: none; color: var(--text-muted); font-size: 13px; font-weight: 500; border-radius: 7px; cursor: pointer; transition: all 0.15s; }
-    .tab-btn.active { background: var(--primary); color: #fff; font-weight: 600; }
+    .tab-nav { display: flex; gap: 4px; background: var(--paper-soft); border: 1px solid var(--line); border-radius: 12px; padding: 4px; margin-bottom: 16px; }
+    .tab-btn { flex: 1; min-height: 44px; padding: 8px 10px; background: transparent; border: none; color: var(--text-muted); font-size: 14px; font-weight: 500; border-radius: 9px; cursor: pointer; transition: background 0.15s ease, color 0.15s ease; }
+    .tab-btn.active { background: var(--paper); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
 
-    /* Content Cards */
-    .item-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; }
-    .item-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+    .item-card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; }
+    .item-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
     .item-title { font-size: 15px; font-weight: 600; }
-    .item-badge { font-size: 11px; padding: 3px 8px; border-radius: 12px; background: rgba(16, 185, 129, 0.15); color: var(--green); font-weight: 600; }
-    .item-row { font-size: 13px; color: var(--text-muted); margin-bottom: 4px; }
-    .progress-bar-bg { width: 100%; height: 6px; background: #334155; border-radius: 3px; margin: 10px 0 6px 0; overflow: hidden; }
-    .progress-bar-fill { height: 100%; background: var(--primary); border-radius: 3px; }
-    .tax-banner { background: rgba(2, 132, 199, 0.1); border: 1px solid rgba(2, 132, 199, 0.3); border-radius: 10px; padding: 12px; font-size: 12px; color: #bae6fd; display: flex; align-items: center; justify-content: space-between; margin-top: 12px; }
-    .tax-btn { padding: 5px 10px; background: var(--primary); border: none; color: #fff; border-radius: 6px; font-size: 11px; cursor: pointer; }
+    .item-badge { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: var(--success-soft); color: var(--success); font-weight: 600; flex-shrink: 0; }
+    .item-row { font-size: 14px; color: var(--text-muted); margin-bottom: 4px; }
+    .item-money { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text); }
+    .progress-bar-bg { width: 100%; height: 6px; background: var(--paper-soft); border-radius: 4px; margin: 10px 0 8px 0; overflow: hidden; }
+    .progress-bar-fill { height: 100%; background: var(--primary); border-radius: 4px; }
+    .plan-steps { font-size: 13px; color: var(--text); margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+    .empty-state { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px 16px; text-align: center; color: var(--text-muted); font-size: 14px; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+    .empty-title { font-size: 15px; font-weight: 600; color: var(--text); }
+    .hidden { display: none !important; }
+
+    @media (max-width: 420px) {
+      .fin-row { grid-template-columns: 1fr; }
+      .tab-btn { font-size: 13px; padding: 8px 6px; }
+    }
   </style>
 </head>
 <body>
-  <div class="header-bar">
-    <div class="brand">🦷 DENTE Пациент</div>
-    <button type="button" class="logout-btn" id="logoutBtn" style="display:none;" onclick="logout()">Выйти</button>
-  </div>
+  <header class="header-bar">
+    <div class="brand">Личный кабинет пациента</div>
+    <button type="button" class="ghost-btn hidden" id="logoutBtn">Выйти</button>
+  </header>
 
-  <div class="container">
-    <!-- 1. Экран входа по OTP -->
-    <div id="authSection" class="auth-card">
-      <div class="auth-title">Вход в личный кабинет</div>
-      <div class="auth-subtitle">Введите номер телефона для получения SMS-кода</div>
+  <main class="container">
+    <section id="authSection" class="card auth-card">
+      <h1 class="auth-title">Вход в личный кабинет</h1>
+      <p class="auth-subtitle">Укажите номер телефона, который вы оставляли в клинике. Мы отправим код подтверждения в SMS.</p>
+
+      <div id="authNotice" class="notice notice-error hidden" role="alert"></div>
+
       <div id="phoneStep">
-        <input type="tel" id="loginPhone" class="input-field" placeholder="+7 (999) 000-00-00">
-        <button type="button" class="primary-btn" onclick="sendOtp()">Получить код</button>
+        <div class="field-group">
+          <label class="field-label" for="loginPhone">Телефон</label>
+          <input type="tel" id="loginPhone" class="input-field" placeholder="+7 999 123-45-67" autocomplete="tel">
+        </div>
+        <button type="button" id="sendOtpBtn" class="primary-btn">Получить код</button>
       </div>
-      <div id="codeStep" style="display:none;">
-        <input type="text" id="loginOtp" class="input-field" placeholder="Код из SMS (демо: 1234)" maxlength="6">
-        <button type="button" class="primary-btn" onclick="verifyOtp()">Войти</button>
-      </div>
-    </div>
 
-    <!-- 2. Личный кабинет после авторизации -->
-    <div id="portalSection" style="display:none;">
-      <div class="profile-card">
-        <div class="patient-name" id="userNameDisplay">Пациент Клиники</div>
-        <div class="patient-sub" id="userCardDisplay">Электронная карта: 043-у/2026</div>
-        <div class="fin-row">
-          <div class="fin-box">
-            <div class="fin-label">Депозит клиники</div>
-            <div class="fin-val" id="userBalanceDisplay">12 500 ₽</div>
-          </div>
-          <div class="fin-box">
-            <div class="fin-label">Бонусы программы</div>
-            <div class="fin-val" id="userCashbackDisplay">1 800 ₽</div>
-          </div>
+      <div id="codeStep" class="hidden">
+        <div class="field-group">
+          <label class="field-label" for="loginOtp">Код из SMS</label>
+          <input type="text" id="loginOtp" class="input-field" inputmode="numeric" autocomplete="one-time-code" placeholder="4 или 6 цифр" maxlength="6">
+        </div>
+        <div class="btn-row">
+          <button type="button" id="verifyOtpBtn" class="primary-btn">Войти в кабинет</button>
+          <button type="button" id="changePhoneBtn" class="secondary-btn">Изменить номер телефона</button>
         </div>
       </div>
+    </section>
 
-      <div class="tab-nav">
-        <button type="button" class="tab-btn active" onclick="switchTab('appointments')">Визиты</button>
-        <button type="button" class="tab-btn" onclick="switchTab('plans')">Планы лечения</button>
-        <button type="button" class="tab-btn" onclick="switchTab('invoices')">Счета и вычет</button>
+    <section id="portalSection" class="hidden">
+      <div id="portalNotice" class="notice notice-warning hidden" role="status"></div>
+
+      <div id="portalLoadingCard" class="empty-state hidden">
+        <div class="empty-title">Загружаем данные карты</div>
+        <div>Получаем ваши визиты, планы лечения и баланс из клиники.</div>
       </div>
 
-      <div id="tabAppointments">
-        <div class="item-card">
-          <div class="item-header">
-            <div class="item-title">Предстоящий приём</div>
-            <div class="item-badge">Подтверждён</div>
-          </div>
-          <div class="item-row">📅 <strong>2 октября 2026, 15:00</strong></div>
-          <div class="item-row">👨‍⚕️ Врач: Барабаш С.В. (Стоматолог-ортопед)</div>
-          <div class="item-row">📍 Кабинет: №1 (Главный ортопедический)</div>
-          <div class="item-row" style="margin-top:6px; color:#e2e8f0;">Услуга: Фиксация безметалловой коронки E.max</div>
-        </div>
-      </div>
-
-      <div id="tabPlans" style="display:none;">
-        <div class="item-card">
-          <div class="item-header">
-            <div class="item-title">Комплексная санация и ортопедия</div>
-            <div class="item-badge">В процессе</div>
-          </div>
-          <div class="progress-bar-bg"><div class="progress-bar-fill" style="width: 66%;"></div></div>
-          <div class="item-row" style="display:flex; justify-content:space-between;">
-            <span>Оплачено: 98 000 ₽</span>
-            <span>Всего: 148 000 ₽</span>
-          </div>
-          <div style="font-size:12px; margin-top:10px; border-top:1px solid #334155; padding-top:8px;">
-            ✓ Профгигиена AirFlow и снятие зубных отложений<br>
-            ✓ Лечение кариеса 1.6, 2.5 под микроскопом<br>
-            ⏳ Установка коронки E.max на зуб 1.6
+      <div id="portalContent" class="hidden">
+        <div class="card">
+          <div class="patient-name" id="userNameDisplay"></div>
+          <div class="patient-sub" id="userCardDisplay"></div>
+          <div class="fin-row">
+            <div class="fin-box">
+              <div class="fin-label">Депозит в клинике</div>
+              <div class="fin-val" id="userBalanceDisplay">—</div>
+            </div>
+            <div class="fin-box">
+              <div class="fin-label">Бонусы</div>
+              <div class="fin-val" id="userCashbackDisplay">—</div>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div id="tabInvoices" style="display:none;">
-        <div class="item-card">
-          <div class="item-header">
-            <div class="item-title">Счёт №2026-89</div>
-            <div class="item-badge">Оплачен онлайн</div>
-          </div>
-          <div class="item-row">Сумма: <strong>14 500 ₽</strong> • Дата: 18.09.2026</div>
-          <div class="tax-banner">
-            <div>📄 Справка для налогового вычета 13% НДФЛ (ФНС КНД 1151156)</div>
-            <button type="button" class="tax-btn" onclick="alert('Справка сформирована и отправлена на email')">Заказать</button>
-          </div>
-        </div>
+        <nav class="tab-nav" aria-label="Разделы кабинета">
+          <button type="button" class="tab-btn active" data-tab="appointments">Визиты</button>
+          <button type="button" class="tab-btn" data-tab="plans">Планы лечения</button>
+          <button type="button" class="tab-btn" data-tab="invoices">Счета</button>
+        </nav>
+
+        <div id="tabAppointments"></div>
+        <div id="tabPlans" class="hidden"></div>
+        <div id="tabInvoices" class="hidden"></div>
       </div>
-    </div>
-  </div>
+    </section>
+  </main>
 
   <script>
-    let authToken = localStorage.getItem("dente_patient_token");
+    (function () {
+      const STORAGE_KEY = "dente_patient_token";
+      let authToken = safeGetStorage(STORAGE_KEY);
+      let activeTab = "appointments";
+      let isBusy = false;
 
-    function checkAuth() {
-      if (authToken) {
-        document.getElementById("authSection").style.display = "none";
-        document.getElementById("portalSection").style.display = "block";
-        document.getElementById("logoutBtn").style.display = "block";
-        loadPortalData();
-      } else {
-        document.getElementById("authSection").style.display = "block";
-        document.getElementById("portalSection").style.display = "none";
-        document.getElementById("logoutBtn").style.display = "none";
+      function safeGetStorage(key) {
+        try {
+          return window.localStorage.getItem(key);
+        } catch (err) {
+          console.warn("[PatientPortal] Storage read failed:", err);
+          return null;
+        }
       }
-    }
 
-    async function sendOtp() {
-      const phone = document.getElementById("loginPhone").value.trim();
-      if (phone.replace(/\D/g, "").length < 10) {
-        alert("Введите корректный номер телефона");
-        return;
-      }
-      try {
-        const res = await fetch("/api/portal/auth/request-otp", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ phone })
-        });
-        const d = await res.json();
-        if (d.success) {
-          document.getElementById("phoneStep").style.display = "none";
-          document.getElementById("codeStep").style.display = "block";
-          if (d.devCodeHint) {
-            document.getElementById("loginOtp").value = d.devCodeHint;
+      function safeSetStorage(key, value) {
+        try {
+          if (value === null) {
+            window.localStorage.removeItem(key);
+          } else {
+            window.localStorage.setItem(key, value);
           }
+        } catch (err) {
+          console.warn("[PatientPortal] Storage write failed:", err);
         }
-      } catch (e) {
-        alert("Ошибка сети");
       }
-    }
 
-    async function verifyOtp() {
-      const phone = document.getElementById("loginPhone").value.trim();
-      const code = document.getElementById("loginOtp").value.trim();
-      try {
-        const res = await fetch("/api/portal/auth/verify-otp", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ phone, code })
+      function formatRuPhone(rawValue) {
+        let digits = String(rawValue || "").replace(/\D/g, "");
+        if (!digits) return "";
+        if (digits.startsWith("8") || digits.startsWith("7")) {
+          digits = digits.slice(1);
+        }
+        digits = digits.slice(0, 10);
+        if (!digits) return "+7";
+        let out = "+7 (" + digits.slice(0, 3);
+        if (digits.length > 3) out += ") " + digits.slice(3, 6);
+        if (digits.length > 6) out += "-" + digits.slice(6, 8);
+        if (digits.length > 8) out += "-" + digits.slice(8, 10);
+        return out;
+      }
+
+      function formatRubles(rubValue, kopecksValue) {
+        if (typeof kopecksValue === "number" && Number.isFinite(kopecksValue)) {
+          const rub = Math.round(kopecksValue) / 100;
+          return rub.toLocaleString("ru-RU", { minimumFractionDigits: rub % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 }) + " ₽";
+        }
+        if (typeof rubValue === "number" && Number.isFinite(rubValue)) {
+          return rubValue.toLocaleString("ru-RU") + " ₽";
+        }
+        return "—";
+      }
+
+      async function readJsonSafe(res) {
+        try {
+          return await res.json();
+        } catch (err) {
+          console.warn("[PatientPortal] Non-JSON response:", err);
+          return null;
+        }
+      }
+
+      function showNotice(el, message, variant, retryHandler) {
+        el.className = "notice " + variant;
+        el.replaceChildren();
+        const text = document.createElement("div");
+        text.textContent = message;
+        el.appendChild(text);
+        if (typeof retryHandler === "function") {
+          const actions = document.createElement("div");
+          actions.className = "notice-actions";
+          const retryBtn = document.createElement("button");
+          retryBtn.type = "button";
+          retryBtn.className = "secondary-btn";
+          retryBtn.textContent = "Повторить";
+          retryBtn.addEventListener("click", retryHandler);
+          actions.appendChild(retryBtn);
+          el.appendChild(actions);
+        }
+      }
+
+      function hideNotice(el) {
+        el.className = "notice hidden";
+        el.replaceChildren();
+      }
+
+      function createEmptyState(title, description) {
+        const box = document.createElement("div");
+        box.className = "empty-state";
+        const h = document.createElement("div");
+        h.className = "empty-title";
+        h.textContent = title;
+        const p = document.createElement("div");
+        p.textContent = description;
+        box.appendChild(h);
+        box.appendChild(p);
+        return box;
+      }
+
+      function renderAppointments(items) {
+        const container = document.getElementById("tabAppointments");
+        container.replaceChildren();
+        if (!Array.isArray(items) || items.length === 0) {
+          container.appendChild(
+            createEmptyState(
+              "Записей пока нет",
+              "Здесь появятся ваши предстоящие и прошедшие приёмы в клинике."
+            )
+          );
+          return;
+        }
+        for (const item of items) {
+          const card = document.createElement("article");
+          card.className = "item-card";
+
+          const header = document.createElement("div");
+          header.className = "item-header";
+          const title = document.createElement("div");
+          title.className = "item-title";
+          title.textContent = item.title || item.serviceName || "Приём в клинике";
+          header.appendChild(title);
+
+          if (item.statusLabel || item.status) {
+            const badge = document.createElement("span");
+            badge.className = "item-badge";
+            badge.textContent = String(item.statusLabel || item.status);
+            header.appendChild(badge);
+          }
+          card.appendChild(header);
+
+          if (item.dateTime || item.date) {
+            const row = document.createElement("div");
+            row.className = "item-row";
+            row.textContent = "Время: " + String(item.dateTime || item.date);
+            card.appendChild(row);
+          }
+          if (item.doctorName) {
+            const row = document.createElement("div");
+            row.className = "item-row";
+            row.textContent = "Врач: " + String(item.doctorName);
+            card.appendChild(row);
+          }
+          if (item.cabinet || item.chairName) {
+            const row = document.createElement("div");
+            row.className = "item-row";
+            row.textContent = "Кабинет: " + String(item.cabinet || item.chairName);
+            card.appendChild(row);
+          }
+          container.appendChild(card);
+        }
+      }
+
+      function renderPlans(items) {
+        const container = document.getElementById("tabPlans");
+        container.replaceChildren();
+        if (!Array.isArray(items) || items.length === 0) {
+          container.appendChild(
+            createEmptyState(
+              "Планов лечения пока нет",
+              "После осмотра врач добавит согласованный план лечения, и он появится здесь."
+            )
+          );
+          return;
+        }
+        for (const plan of items) {
+          const card = document.createElement("article");
+          card.className = "item-card";
+
+          const header = document.createElement("div");
+          header.className = "item-header";
+          const title = document.createElement("div");
+          title.className = "item-title";
+          title.textContent = plan.title || "План лечения";
+          header.appendChild(title);
+          if (plan.statusLabel || plan.status) {
+            const badge = document.createElement("span");
+            badge.className = "item-badge";
+            badge.textContent = String(plan.statusLabel || plan.status);
+            header.appendChild(badge);
+          }
+          card.appendChild(header);
+
+          const progress = typeof plan.progressPercent === "number"
+            ? Math.max(0, Math.min(100, plan.progressPercent))
+            : null;
+          if (progress !== null) {
+            const bg = document.createElement("div");
+            bg.className = "progress-bar-bg";
+            const fill = document.createElement("div");
+            fill.className = "progress-bar-fill";
+            fill.style.width = progress + "%";
+            bg.appendChild(fill);
+            card.appendChild(bg);
+          }
+
+          if (plan.totalRub !== undefined || plan.totalKopecks !== undefined) {
+            const row = document.createElement("div");
+            row.className = "item-row";
+            const paidText = formatRubles(plan.paidRub, plan.paidKopecks);
+            const totalText = formatRubles(plan.totalRub, plan.totalKopecks);
+            row.textContent = "Оплачено: " + paidText + " · Итого: " + totalText;
+            card.appendChild(row);
+          }
+
+          if (Array.isArray(plan.steps) && plan.steps.length > 0) {
+            const ul = document.createElement("ul");
+            ul.className = "plan-steps";
+            for (const step of plan.steps) {
+              const li = document.createElement("li");
+              li.textContent = typeof step === "string" ? step : String(step.title || "");
+              if (li.textContent) ul.appendChild(li);
+            }
+            if (ul.childElementCount > 0) card.appendChild(ul);
+          }
+          container.appendChild(card);
+        }
+      }
+
+      function renderInvoices(items) {
+        const container = document.getElementById("tabInvoices");
+        container.replaceChildren();
+        if (!Array.isArray(items) || items.length === 0) {
+          container.appendChild(
+            createEmptyState(
+              "Счетов пока нет",
+              "Здесь отображаются выставленные счета и оплаты по вашим приёмам."
+            )
+          );
+          return;
+        }
+        for (const inv of items) {
+          const card = document.createElement("article");
+          card.className = "item-card";
+
+          const header = document.createElement("div");
+          header.className = "item-header";
+          const title = document.createElement("div");
+          title.className = "item-title";
+          title.textContent = inv.number ? "Счёт №" + String(inv.number) : "Счёт на оплату";
+          header.appendChild(title);
+          if (inv.statusLabel || inv.status) {
+            const badge = document.createElement("span");
+            badge.className = "item-badge";
+            badge.textContent = String(inv.statusLabel || inv.status);
+            header.appendChild(badge);
+          }
+          card.appendChild(header);
+
+          const row = document.createElement("div");
+          row.className = "item-row";
+          const sumSpan = document.createElement("span");
+          sumSpan.className = "item-money";
+          sumSpan.textContent = formatRubles(inv.amountRub, inv.amountKopecks);
+          row.appendChild(document.createTextNode("Сумма: "));
+          row.appendChild(sumSpan);
+          if (inv.date) {
+            row.appendChild(document.createTextNode(" · Дата: " + String(inv.date)));
+          }
+          card.appendChild(row);
+          container.appendChild(card);
+        }
+      }
+
+      function switchTab(tab) {
+        activeTab = tab;
+        document.querySelectorAll(".tab-btn").forEach(function (btn) {
+          btn.classList.toggle("active", btn.getAttribute("data-tab") === tab);
         });
-        const d = await res.json();
-        if (d.success) {
-          authToken = d.token;
-          localStorage.setItem("dente_patient_token", authToken);
-          checkAuth();
+        document.getElementById("tabAppointments").classList.toggle("hidden", tab !== "appointments");
+        document.getElementById("tabPlans").classList.toggle("hidden", tab !== "plans");
+        document.getElementById("tabInvoices").classList.toggle("hidden", tab !== "invoices");
+      }
+
+      function resetToAuth(noticeMessage) {
+        authToken = null;
+        safeSetStorage(STORAGE_KEY, null);
+        document.getElementById("authSection").classList.remove("hidden");
+        document.getElementById("portalSection").classList.add("hidden");
+        document.getElementById("logoutBtn").classList.add("hidden");
+        document.getElementById("portalContent").classList.add("hidden");
+        document.getElementById("portalLoadingCard").classList.add("hidden");
+        document.getElementById("phoneStep").classList.remove("hidden");
+        document.getElementById("codeStep").classList.add("hidden");
+        document.getElementById("loginOtp").value = "";
+        hideNotice(document.getElementById("portalNotice"));
+        if (noticeMessage) {
+          showNotice(document.getElementById("authNotice"), noticeMessage, "notice-warning");
         } else {
-          alert(d.message || "Неверный код");
+          hideNotice(document.getElementById("authNotice"));
         }
-      } catch (e) {
-        alert("Ошибка входа");
       }
-    }
 
-    async function loadPortalData() {
-      try {
-        const res = await fetch("/api/portal/data", {
-          headers: { "Authorization": `Bearer ${authToken}` }
-        });
-        if (res.ok) {
-          const d = await res.json();
-          document.getElementById("userNameDisplay").textContent = d.patient.name;
-          document.getElementById("userCardDisplay").textContent = `Электронная карта: ${d.patient.cardNumber}`;
-          document.getElementById("userBalanceDisplay").textContent = `${d.patient.balanceRub.toLocaleString()} ₽`;
-          document.getElementById("userCashbackDisplay").textContent = `${d.patient.cashbackRub.toLocaleString()} ₽`;
+      function checkAuth() {
+        if (authToken) {
+          document.getElementById("authSection").classList.add("hidden");
+          document.getElementById("portalSection").classList.remove("hidden");
+          document.getElementById("logoutBtn").classList.remove("hidden");
+          loadPortalData();
+        } else {
+          resetToAuth("");
         }
-      } catch (e) {}
-    }
+      }
 
-    function switchTab(tab) {
-      document.querySelectorAll(".tab-btn").forEach((b, idx) => {
-        const tabs = ['appointments', 'plans', 'invoices'];
-        if (tabs[idx] === tab) b.classList.add("active");
-        else b.classList.remove("active");
+      async function sendOtp() {
+        if (isBusy) return;
+        const phoneInput = document.getElementById("loginPhone");
+        const phone = phoneInput.value.trim();
+        const noticeEl = document.getElementById("authNotice");
+        if (phone.replace(/\D/g, "").length < 10) {
+          showNotice(noticeEl, "Проверьте номер телефона: нужны 10–11 цифр, например +7 999 123-45-67.", "notice-error");
+          return;
+        }
+        hideNotice(noticeEl);
+        isBusy = true;
+        const btn = document.getElementById("sendOtpBtn");
+        btn.textContent = "Отправляем код";
+        try {
+          const res = await fetch("/api/portal/auth/request-otp", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ phone: phone })
+          });
+          const data = await readJsonSafe(res);
+          if (res.ok && data && data.success) {
+            document.getElementById("phoneStep").classList.add("hidden");
+            document.getElementById("codeStep").classList.remove("hidden");
+            document.getElementById("loginOtp").focus();
+            showNotice(
+              noticeEl,
+              data.message || "Код подтверждения отправлен в SMS.",
+              "notice-info"
+            );
+          } else {
+            const msg = (data && data.message) || "Не удалось отправить код. Повторите попытку через минуту или позвоните в клинику.";
+            showNotice(noticeEl, msg, res.status === 503 ? "notice-warning" : "notice-error", sendOtp);
+          }
+        } catch (err) {
+          console.warn("[PatientPortal] request-otp failed:", err);
+          showNotice(noticeEl, "Нет связи с сервером — код не отправлен. Проверьте интернет и нажмите «Повторить».", "notice-error", sendOtp);
+        } finally {
+          isBusy = false;
+          btn.textContent = "Получить код";
+        }
+      }
+
+      async function verifyOtp() {
+        if (isBusy) return;
+        const phone = document.getElementById("loginPhone").value.trim();
+        const code = document.getElementById("loginOtp").value.trim();
+        const noticeEl = document.getElementById("authNotice");
+        if (!code) {
+          showNotice(noticeEl, "Введите код из SMS, чтобы открыть кабинет.", "notice-error");
+          return;
+        }
+        hideNotice(noticeEl);
+        isBusy = true;
+        const btn = document.getElementById("verifyOtpBtn");
+        btn.textContent = "Проверяем код";
+        try {
+          const res = await fetch("/api/portal/auth/verify-otp", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ phone: phone, code: code })
+          });
+          const data = await readJsonSafe(res);
+          if (res.ok && data && data.success && typeof data.token === "string" && data.token) {
+            authToken = data.token;
+            safeSetStorage(STORAGE_KEY, authToken);
+            checkAuth();
+          } else {
+            const msg = (data && data.message) || "Код не подошёл или истёк. Проверьте цифры или запросите новый код.";
+            showNotice(noticeEl, msg, "notice-error");
+          }
+        } catch (err) {
+          console.warn("[PatientPortal] verify-otp failed:", err);
+          showNotice(noticeEl, "Нет связи с сервером — не удалось проверить код. Нажмите «Повторить».", "notice-error", verifyOtp);
+        } finally {
+          isBusy = false;
+          btn.textContent = "Войти в кабинет";
+        }
+      }
+
+      async function loadPortalData() {
+        const noticeEl = document.getElementById("portalNotice");
+        const loadingEl = document.getElementById("portalLoadingCard");
+        const contentEl = document.getElementById("portalContent");
+        hideNotice(noticeEl);
+        contentEl.classList.add("hidden");
+        loadingEl.classList.remove("hidden");
+
+        try {
+          const res = await fetch("/api/portal/data", {
+            headers: { "Authorization": "Bearer " + authToken }
+          });
+          const data = await readJsonSafe(res);
+          loadingEl.classList.add("hidden");
+
+          if (res.status === 401) {
+            resetToAuth((data && data.message) || "Сеанс завершился. Войдите снова по коду из SMS.");
+            return;
+          }
+          if (!res.ok || !data || typeof data !== "object") {
+            const msg = (data && data.message) || "Нет связи с базой клиники — данные карты временно недоступны. Нажмите «Повторить» чуть позже.";
+            showNotice(noticeEl, msg, res.status === 503 ? "notice-warning" : "notice-error", loadPortalData);
+            return;
+          }
+
+          const patient = data.patient && typeof data.patient === "object" ? data.patient : {};
+          document.getElementById("userNameDisplay").textContent = patient.name ? String(patient.name) : "Карта пациента";
+          document.getElementById("userCardDisplay").textContent = patient.cardNumber
+            ? "Номер карты: " + String(patient.cardNumber)
+            : (patient.phone ? "Телефон: " + String(patient.phone) : "");
+          document.getElementById("userBalanceDisplay").textContent = formatRubles(patient.balanceRub, patient.balanceKopecks);
+          document.getElementById("userCashbackDisplay").textContent = formatRubles(patient.cashbackRub, patient.cashbackKopecks);
+
+          renderAppointments(data.appointments);
+          renderPlans(data.plans);
+          renderInvoices(data.invoices);
+          switchTab(activeTab);
+          contentEl.classList.remove("hidden");
+        } catch (err) {
+          console.warn("[PatientPortal] loadPortalData failed:", err);
+          loadingEl.classList.add("hidden");
+          showNotice(
+            noticeEl,
+            "Нет связи с сервером — не удалось загрузить данные карты. Проверьте интернет и нажмите «Повторить».",
+            "notice-error",
+            loadPortalData
+          );
+        }
+      }
+
+      document.getElementById("loginPhone").addEventListener("input", function (event) {
+        event.target.value = formatRuPhone(event.target.value);
       });
-      document.getElementById("tabAppointments").style.display = tab === "appointments" ? "block" : "none";
-      document.getElementById("tabPlans").style.display = tab === "plans" ? "block" : "none";
-      document.getElementById("tabInvoices").style.display = tab === "invoices" ? "block" : "none";
-    }
+      document.getElementById("sendOtpBtn").addEventListener("click", sendOtp);
+      document.getElementById("verifyOtpBtn").addEventListener("click", verifyOtp);
+      document.getElementById("changePhoneBtn").addEventListener("click", function () {
+        document.getElementById("codeStep").classList.add("hidden");
+        document.getElementById("phoneStep").classList.remove("hidden");
+        document.getElementById("loginOtp").value = "";
+        hideNotice(document.getElementById("authNotice"));
+      });
+      document.getElementById("logoutBtn").addEventListener("click", function () {
+        resetToAuth("");
+      });
+      document.querySelectorAll(".tab-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const targetTab = btn.getAttribute("data-tab");
+          if (targetTab) switchTab(targetTab);
+        });
+      });
 
-    function logout() {
-      localStorage.removeItem("dente_patient_token");
-      authToken = null;
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("/sw.js").catch(function (err) {
+          console.warn("[PatientPortal] Service worker registration skipped:", err);
+        });
+      }
+
       checkAuth();
-    }
-
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
-    }
-
-    checkAuth();
+    })();
   </script>
 </body>
 </html>

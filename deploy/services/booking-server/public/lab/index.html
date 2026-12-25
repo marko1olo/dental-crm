@@ -2,112 +2,501 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
   <title>Портал зуботехнической лаборатории — DENTE</title>
   <style>
     :root {
-      --primary: #0284c7;
-      --bg: #0b0f19;
-      --surface: #151d2f;
-      --border: #26334d;
-      --text: #f1f5f9;
-      --text-muted: #8492a6;
-      --green: #10b981;
-      --amber: #f59e0b;
+      --primary: #0d9488;
+      --primary-hover: #0f766e;
+      --primary-soft: rgba(13, 148, 136, 0.14);
+      --bg: #0f1419;
+      --paper: #161d24;
+      --paper-soft: #1d262f;
+      --line: #2a3542;
+      --text: #f3f6f9;
+      --text-muted: #9aa7b5;
+      --success: #10b981;
+      --success-soft: rgba(16, 185, 129, 0.14);
+      --warning: #f59e0b;
+      --warning-soft: rgba(245, 158, 11, 0.14);
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.14);
+      --radius: 14px;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f4f7f8;
+        --paper: #ffffff;
+        --paper-soft: #eef3f5;
+        --line: #d6e0e5;
+        --text: #111827;
+        --text-muted: #4b5563;
+        --primary-soft: rgba(13, 148, 136, 0.1);
+        --success-soft: rgba(16, 185, 129, 0.12);
+        --warning-soft: rgba(245, 158, 11, 0.12);
+        --danger-soft: rgba(239, 68, 68, 0.1);
+      }
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background: var(--bg); color: var(--text); padding: 20px; }
+    html, body { max-width: 100vw; overflow-x: clip; }
+    body { background: var(--bg); color: var(--text); padding: 16px; padding-bottom: calc(28px + env(safe-area-inset-bottom)); min-height: 100dvh; line-height: 1.45; }
     .container { max-width: 900px; margin: 0 auto; }
-    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
-    .title { font-size: 20px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
-    .status-badge { font-size: 12px; padding: 4px 10px; border-radius: 12px; background: rgba(16, 185, 129, 0.15); color: var(--green); }
-    .orders-grid { display: grid; gap: 16px; }
-    .order-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
-    .order-top { display: flex; justify-content: space-between; align-items: flex-start; }
-    .order-id { font-family: monospace; font-size: 14px; color: var(--primary); font-weight: bold; }
-    .order-deadline { font-size: 13px; color: var(--amber); }
-    .order-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; font-size: 13px; }
-    .info-label { color: var(--text-muted); font-size: 11px; text-transform: uppercase; }
-    .info-val { font-weight: 600; margin-top: 2px; }
-    .status-select { padding: 8px 12px; border-radius: 6px; background: #0b0f19; border: 1px solid var(--border); color: var(--text); font-size: 13px; outline: none; }
+
+    .header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+    .title { font-size: 20px; font-weight: 700; color: var(--text); }
+    .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .status-badge { font-size: 13px; padding: 6px 12px; border-radius: 999px; font-weight: 600; background: var(--paper-soft); color: var(--text-muted); border: 1px solid var(--line); }
+    .status-badge.online { background: var(--success-soft); color: var(--success); border-color: transparent; }
+    .status-badge.offline { background: var(--warning-soft); color: var(--warning); border-color: transparent; }
+
+    .card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+    .auth-card { max-width: 480px; margin: 24px auto; }
+    .auth-title { font-size: 19px; font-weight: 700; margin-bottom: 8px; }
+    .auth-subtitle { font-size: 14px; color: var(--text-muted); margin-bottom: 18px; }
+
+    .field-group { margin-bottom: 14px; }
+    .field-label { display: block; font-size: 13px; font-weight: 500; color: var(--text-muted); margin-bottom: 6px; }
+    .token-row { display: flex; gap: 8px; }
+    .input-field { width: 100%; min-height: 44px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 15px; outline: none; }
+    .input-field:focus { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft); }
+
+    .primary-btn { min-height: 44px; padding: 10px 18px; border-radius: 10px; background: var(--primary); color: #ffffff; border: none; font-size: 15px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: background 0.15s ease; }
+    .primary-btn:hover { background: var(--primary-hover); }
+    .primary-btn.full { width: 100%; }
+    .secondary-btn { min-height: 44px; padding: 10px 14px; border-radius: 10px; background: var(--paper-soft); color: var(--text); border: 1px solid var(--line); font-size: 14px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex-shrink: 0; }
+    .secondary-btn:hover { border-color: var(--primary); }
+
+    .notice { border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; font-size: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .notice-error { background: var(--danger-soft); border: 1px solid var(--danger); color: var(--text); }
+    .notice-warning { background: var(--warning-soft); border: 1px solid var(--warning); color: var(--text); }
+    .notice-success { background: var(--success-soft); border: 1px solid var(--success); color: var(--text); }
+    .notice-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .toolbar-count { font-size: 14px; color: var(--text-muted); }
+
+    .orders-grid { display: grid; gap: 14px; }
+    .order-card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+    .order-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+    .order-id { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; color: var(--primary); font-weight: 700; }
+    .order-patient { font-size: 13px; color: var(--text-muted); margin-left: 8px; }
+    .order-deadline { font-size: 13px; color: var(--warning); font-weight: 600; }
+    .order-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; font-size: 14px; }
+    .info-label { color: var(--text-muted); font-size: 12px; }
+    .info-val { font-weight: 600; margin-top: 2px; color: var(--text); }
+    .order-footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 12px; }
+    .status-label { font-size: 13px; color: var(--text-muted); }
+    .status-select { min-height: 44px; min-width: 220px; padding: 8px 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); color: var(--text); font-size: 14px; outline: none; }
+    .status-select:focus { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft); }
+
+    .empty-state { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 28px 18px; text-align: center; color: var(--text-muted); font-size: 14px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+    .empty-title { font-size: 16px; font-weight: 600; color: var(--text); }
+    .hidden { display: none !important; }
+
+    @media (max-width: 520px) {
+      .status-select { width: 100%; min-width: 0; }
+      .token-row { flex-direction: column; }
+    }
   </style>
 </head>
 <body>
   <div class="container">
-    <div class="header">
-      <div class="title">🔬 DENTE • Портал зуботехнической лаборатории (ЗТЛ)</div>
-      <div class="status-badge">⚡ Облачный шлюз активен</div>
-    </div>
+    <header class="header">
+      <div class="title">Портал зуботехнической лаборатории</div>
+      <div class="header-actions">
+        <div class="status-badge" id="gatewayBadge">Требуется вход</div>
+        <button type="button" class="secondary-btn hidden" id="logoutBtn">Выйти</button>
+      </div>
+    </header>
 
-    <div class="orders-grid" id="ordersList">
-      <div style="text-align:center; padding: 40px; color: var(--text-muted);">Загрузка нарядов лаборатории...</div>
-    </div>
+    <section id="authSection" class="card auth-card">
+      <h1 class="auth-title">Вход по ключу лаборатории</h1>
+      <p class="auth-subtitle">Вставьте токен доступа, который передала клиника. Ключ хранится только в текущей вкладке браузера.</p>
+
+      <div id="authNotice" class="notice notice-error hidden" role="alert"></div>
+
+      <form id="authForm">
+        <div class="field-group">
+          <label class="field-label" for="labTokenInput">Токен доступа лаборатории</label>
+          <div class="token-row">
+            <input type="password" id="labTokenInput" class="input-field" autocomplete="off" spellcheck="false" placeholder="Вставьте ключ доступа">
+            <button type="button" id="toggleTokenBtn" class="secondary-btn">Показать</button>
+          </div>
+        </div>
+        <button type="submit" id="loginSubmitBtn" class="primary-btn full">Войти в портал</button>
+      </form>
+    </section>
+
+    <section id="portalSection" class="hidden">
+      <div id="portalNotice" class="notice hidden" role="status"></div>
+
+      <div class="toolbar">
+        <div class="toolbar-count" id="ordersSummary">Загружаем наряды</div>
+        <button type="button" id="refreshOrdersBtn" class="secondary-btn">Обновить список</button>
+      </div>
+
+      <div class="orders-grid" id="ordersList"></div>
+    </section>
   </div>
 
   <script>
-    async function loadOrders() {
-      try {
-        const res = await fetch("/api/lab/orders");
-        const data = await res.json();
+    (function () {
+      const STORAGE_KEY = "dente_lab_token";
+      const LAB_STATUS_OPTIONS = [
+        { value: "new", label: "Новый наряд" },
+        { value: "modeling", label: "3D-моделирование" },
+        { value: "milling", label: "Фрезеровка" },
+        { value: "layering", label: "Нанесение керамики" },
+        { value: "quality_check", label: "Проверка качества" },
+        { value: "ready", label: "Готово к примерке" },
+        { value: "shipped", label: "Отправлено в клинику" },
+        { value: "completed", label: "Выполнено" }
+      ];
+
+      let labToken = safeReadSession(STORAGE_KEY);
+
+      function safeReadSession(key) {
+        try {
+          return window.sessionStorage.getItem(key) || "";
+        } catch (err) {
+          console.warn("[LabPortal] sessionStorage read failed:", err);
+          return "";
+        }
+      }
+
+      function safeWriteSession(key, value) {
+        try {
+          if (!value) {
+            window.sessionStorage.removeItem(key);
+          } else {
+            window.sessionStorage.setItem(key, value);
+          }
+        } catch (err) {
+          console.warn("[LabPortal] sessionStorage write failed:", err);
+        }
+      }
+
+      function authHeaders(extraHeaders) {
+        const headers = Object.assign({}, extraHeaders || {});
+        headers["Authorization"] = "Bearer " + labToken;
+        return headers;
+      }
+
+      async function readJsonSafe(res) {
+        try {
+          return await res.json();
+        } catch (err) {
+          console.warn("[LabPortal] Non-JSON response:", err);
+          return null;
+        }
+      }
+
+      function setGatewayBadge(text, stateClass) {
+        const badge = document.getElementById("gatewayBadge");
+        badge.textContent = text;
+        badge.className = "status-badge" + (stateClass ? " " + stateClass : "");
+      }
+
+      function showNotice(el, message, variant, retryHandler) {
+        el.className = "notice " + variant;
+        el.replaceChildren();
+        const text = document.createElement("div");
+        text.textContent = message;
+        el.appendChild(text);
+        if (typeof retryHandler === "function") {
+          const actions = document.createElement("div");
+          actions.className = "notice-actions";
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "secondary-btn";
+          btn.textContent = "Повторить";
+          btn.addEventListener("click", retryHandler);
+          actions.appendChild(btn);
+          el.appendChild(actions);
+        }
+      }
+
+      function hideNotice(el) {
+        el.className = "notice hidden";
+        el.replaceChildren();
+      }
+
+      function showAuthScreen(message) {
+        labToken = "";
+        safeWriteSession(STORAGE_KEY, "");
+        document.getElementById("authSection").classList.remove("hidden");
+        document.getElementById("portalSection").classList.add("hidden");
+        document.getElementById("logoutBtn").classList.add("hidden");
+        document.getElementById("ordersList").replaceChildren();
+        setGatewayBadge("Требуется вход", "");
+        hideNotice(document.getElementById("portalNotice"));
+        if (message) {
+          showNotice(document.getElementById("authNotice"), message, "notice-error");
+        } else {
+          hideNotice(document.getElementById("authNotice"));
+        }
+      }
+
+      function createInfoBlock(labelText, valueText) {
+        const wrap = document.createElement("div");
+        const label = document.createElement("div");
+        label.className = "info-label";
+        label.textContent = labelText;
+        const val = document.createElement("div");
+        val.className = "info-val";
+        val.textContent = valueText || "—";
+        wrap.appendChild(label);
+        wrap.appendChild(val);
+        return wrap;
+      }
+
+      function renderOrders(orders) {
         const container = document.getElementById("ordersList");
-        
-        container.innerHTML = data.orders.map(o => `
-          <div class="order-card" id="card-${o.id}">
-            <div class="order-top">
-              <div>
-                <span class="order-id">${o.id}</span>
-                <span style="margin-left: 8px; font-size: 13px; color: var(--text-muted)">Пациент: ${o.patientCode}</span>
-              </div>
-              <div class="order-deadline">Срок: ${o.deadline}</div>
-            </div>
-            <div class="order-info">
-              <div>
-                <div class="info-label">Врач-ортопед</div>
-                <div class="info-val">${o.doctorName}</div>
-              </div>
-              <div>
-                <div class="info-label">Зубная формула</div>
-                <div class="info-val">${o.teeth}</div>
-              </div>
-              <div>
-                <div class="info-label">Конструкция</div>
-                <div class="info-val">${o.type}</div>
-              </div>
-              <div>
-                <div class="info-label">Цвет (VITA)</div>
-                <div class="info-val">${o.color}</div>
-              </div>
-            </div>
-            <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--border); padding-top:12px; margin-top:4px;">
-              <span style="font-size: 13px; color: var(--text-muted)">Текущий статус наряда:</span>
-              <select class="status-select" onchange="updateStatus('${o.id}', this.value)">
-                <option value="modeling" ${o.status==='modeling'?'selected':''}>3D Моделирование (Exocad)</option>
-                <option value="milling" ${o.status==='milling'?'selected':''}>Фрезеровка на станке</option>
-                <option value="layering" ${o.status==='layering'?'selected':''}>Нанесение керамики</option>
-                <option value="ready" ${o.status==='ready'?'selected':''}>Готово к примерке</option>
-              </select>
-            </div>
-          </div>
-        `).join("");
-      } catch (err) {
-        document.getElementById("ordersList").innerHTML = "<div style='color:red; text-align:center;'>Ошибка загрузки нарядов</div>";
-      }
-    }
+        const summary = document.getElementById("ordersSummary");
+        container.replaceChildren();
 
-    async function updateStatus(id, newStatus) {
-      try {
-        await fetch(`/api/lab/orders/${id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ status: newStatus })
-        });
-        alert(`Статус наряда ${id} обновлен! Клиника уведомлена.`);
-      } catch (e) {
-        alert("Сбой обновления статуса");
-      }
-    }
+        if (!Array.isArray(orders) || orders.length === 0) {
+          summary.textContent = "Активных нарядов: 0";
+          const empty = document.createElement("div");
+          empty.className = "empty-state";
+          const title = document.createElement("div");
+          title.className = "empty-title";
+          title.textContent = "Активных нарядов пока нет";
+          const desc = document.createElement("div");
+          desc.textContent = "Когда клиника отправит заказ в лабораторию, карточка наряда появится здесь.";
+          const refresh = document.createElement("button");
+          refresh.type = "button";
+          refresh.className = "secondary-btn";
+          refresh.textContent = "Обновить список";
+          refresh.addEventListener("click", loadOrders);
+          empty.appendChild(title);
+          empty.appendChild(desc);
+          empty.appendChild(refresh);
+          container.appendChild(empty);
+          return;
+        }
 
-    loadOrders();
+        summary.textContent = "Активных нарядов: " + orders.length;
+
+        for (const order of orders) {
+          const orderId = String(order.id || "");
+          const card = document.createElement("article");
+          card.className = "order-card";
+
+          const top = document.createElement("div");
+          top.className = "order-top";
+
+          const idWrap = document.createElement("div");
+          const idSpan = document.createElement("span");
+          idSpan.className = "order-id";
+          idSpan.textContent = order.orderNumber ? String(order.orderNumber) : orderId;
+          idWrap.appendChild(idSpan);
+
+          if (order.patientCode) {
+            const patientSpan = document.createElement("span");
+            patientSpan.className = "order-patient";
+            patientSpan.textContent = "Пациент: " + String(order.patientCode);
+            idWrap.appendChild(patientSpan);
+          }
+          top.appendChild(idWrap);
+
+          if (order.deadline) {
+            const deadline = document.createElement("div");
+            deadline.className = "order-deadline";
+            deadline.textContent = "Срок: " + String(order.deadline);
+            top.appendChild(deadline);
+          }
+          card.appendChild(top);
+
+          const info = document.createElement("div");
+          info.className = "order-info";
+          info.appendChild(createInfoBlock("Врач", order.doctorName ? String(order.doctorName) : "—"));
+          info.appendChild(createInfoBlock("Зубы", order.teeth ? String(order.teeth) : "—"));
+          info.appendChild(createInfoBlock("Конструкция", order.type ? String(order.type) : "—"));
+          info.appendChild(createInfoBlock("Цвет VITA", order.color ? String(order.color) : "—"));
+          card.appendChild(info);
+
+          const footer = document.createElement("div");
+          footer.className = "order-footer";
+
+          const statusLabel = document.createElement("label");
+          statusLabel.className = "status-label";
+          statusLabel.textContent = "Статус наряда";
+          const selectId = "status-" + orderId.replace(/[^A-Za-z0-9_-]/g, "_");
+          statusLabel.setAttribute("for", selectId);
+
+          const select = document.createElement("select");
+          select.className = "status-select";
+          select.id = selectId;
+          const currentStatus = String(order.status || "new");
+
+          for (const opt of LAB_STATUS_OPTIONS) {
+            const optionEl = document.createElement("option");
+            optionEl.value = opt.value;
+            optionEl.textContent = opt.label;
+            if (opt.value === currentStatus) optionEl.selected = true;
+            select.appendChild(optionEl);
+          }
+
+          let lastConfirmedStatus = currentStatus;
+          select.addEventListener("change", function () {
+            const nextStatus = select.value;
+            updateStatus(orderId, nextStatus, select, lastConfirmedStatus, function (savedStatus) {
+              lastConfirmedStatus = savedStatus;
+            });
+          });
+
+          footer.appendChild(statusLabel);
+          footer.appendChild(select);
+          card.appendChild(footer);
+          container.appendChild(card);
+        }
+      }
+
+      async function loadOrders() {
+        if (!labToken) {
+          showAuthScreen("");
+          return;
+        }
+        document.getElementById("authSection").classList.add("hidden");
+        document.getElementById("portalSection").classList.remove("hidden");
+        document.getElementById("logoutBtn").classList.remove("hidden");
+
+        const noticeEl = document.getElementById("portalNotice");
+        const container = document.getElementById("ordersList");
+        hideNotice(noticeEl);
+        document.getElementById("ordersSummary").textContent = "Загружаем наряды";
+        container.replaceChildren();
+        const loading = document.createElement("div");
+        loading.className = "empty-state";
+        loading.textContent = "Получаем список нарядов из клиники";
+        container.appendChild(loading);
+
+        try {
+          const res = await fetch("/api/lab/orders", {
+            method: "GET",
+            headers: authHeaders()
+          });
+          const data = await readJsonSafe(res);
+
+          if (res.status === 401) {
+            showAuthScreen((data && data.message) || "Ключ доступа не подошёл или истёк. Введите действующий токен лаборатории.");
+            return;
+          }
+
+          if (!res.ok) {
+            setGatewayBadge("Нет связи с клиникой", "offline");
+            container.replaceChildren();
+            document.getElementById("ordersSummary").textContent = "Список недоступен";
+            const msg = (data && data.message) || "Нет связи с базой клиники — наряды временно недоступны. Нажмите «Повторить».";
+            showNotice(noticeEl, msg, res.status === 503 ? "notice-warning" : "notice-error", loadOrders);
+            return;
+          }
+
+          setGatewayBadge("Связь с клиникой активна", "online");
+          const orders = data && Array.isArray(data.orders) ? data.orders : [];
+          renderOrders(orders);
+        } catch (err) {
+          console.warn("[LabPortal] loadOrders failed:", err);
+          setGatewayBadge("Нет связи с клиникой", "offline");
+          container.replaceChildren();
+          document.getElementById("ordersSummary").textContent = "Список недоступен";
+          showNotice(
+            noticeEl,
+            "Нет связи с сервером — не удалось загрузить наряды. Проверьте интернет и нажмите «Повторить».",
+            "notice-error",
+            loadOrders
+          );
+        }
+      }
+
+      async function updateStatus(orderId, nextStatus, selectEl, prevStatus, onSaved) {
+        const noticeEl = document.getElementById("portalNotice");
+        hideNotice(noticeEl);
+
+        try {
+          const res = await fetch("/api/lab/orders/" + encodeURIComponent(orderId), {
+            method: "PATCH",
+            headers: authHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({ status: nextStatus })
+          });
+          const data = await readJsonSafe(res);
+
+          if (res.status === 401) {
+            showAuthScreen((data && data.message) || "Ключ доступа истёк. Войдите снова, чтобы менять статусы нарядов.");
+            return;
+          }
+
+          if (!res.ok) {
+            selectEl.value = prevStatus;
+            const msg = (data && data.message) || "Статус наряда не сохранился. Проверьте связь и нажмите «Повторить».";
+            showNotice(
+              noticeEl,
+              msg,
+              res.status === 503 ? "notice-warning" : "notice-error",
+              function () {
+                selectEl.value = nextStatus;
+                updateStatus(orderId, nextStatus, selectEl, prevStatus, onSaved);
+              }
+            );
+            return;
+          }
+
+          onSaved(nextStatus);
+          showNotice(
+            noticeEl,
+            "Статус наряда " + orderId + " обновлён. Клиника получила уведомление.",
+            "notice-success"
+          );
+        } catch (err) {
+          console.warn("[LabPortal] updateStatus failed:", err);
+          selectEl.value = prevStatus;
+          showNotice(
+            noticeEl,
+            "Нет связи с сервером — статус наряда не сохранился. Нажмите «Повторить».",
+            "notice-error",
+            function () {
+              selectEl.value = nextStatus;
+              updateStatus(orderId, nextStatus, selectEl, prevStatus, onSaved);
+            }
+          );
+        }
+      }
+
+      document.getElementById("authForm").addEventListener("submit", function (event) {
+        event.preventDefault();
+        const input = document.getElementById("labTokenInput");
+        const candidate = input.value.trim();
+        if (!candidate) {
+          showNotice(document.getElementById("authNotice"), "Вставьте токен доступа, который выдала клиника.", "notice-error");
+          return;
+        }
+        labToken = candidate;
+        safeWriteSession(STORAGE_KEY, labToken);
+        input.value = "";
+        loadOrders();
+      });
+
+      document.getElementById("toggleTokenBtn").addEventListener("click", function () {
+        const input = document.getElementById("labTokenInput");
+        const btn = document.getElementById("toggleTokenBtn");
+        const isHidden = input.type === "password";
+        input.type = isHidden ? "text" : "password";
+        btn.textContent = isHidden ? "Скрыть" : "Показать";
+      });
+
+      document.getElementById("logoutBtn").addEventListener("click", function () {
+        showAuthScreen("");
+      });
+
+      document.getElementById("refreshOrdersBtn").addEventListener("click", loadOrders);
+
+      if (labToken) {
+        loadOrders();
+      } else {
+        showAuthScreen("");
+      }
+    })();
   </script>
 </body>
 </html>

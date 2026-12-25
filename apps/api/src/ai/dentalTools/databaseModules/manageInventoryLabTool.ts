@@ -14,7 +14,6 @@ import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	inventoryItems,
 	inventorySuppliers,
-	inventoryTransactions,
 	labOrders,
 	labSettlementActs,
 	patients,
@@ -48,6 +47,7 @@ import {
 	readActionName,
 	resolvePatientId,
 } from "./domainToolGuards.js";
+import { executeInventoryStornoAction } from "./inventoryStornoToolAction.js";
 
 const READ_ACTIONS = new Set([
 	"list_inventory",
@@ -179,8 +179,21 @@ export const manageInventoryLabSchema = z.discriminatedUnion("action", [
 	}).strict(),
 	z.object({
 		action: z.literal("storno"),
-		transactionId: z.string().uuid(),
+		transactionId: z.string().uuid().optional(),
+		visitId: z.string().uuid().optional(),
+		items: z.array(z.object({
+			inventoryItemId: z.string().uuid().optional(),
+			name: z.string().trim().min(1).max(200).optional(),
+			quantity: z.number().finite().positive(),
+		}).strict()).min(1).max(50).optional(),
+		services: z.array(z.object({
+			serviceId: z.string().uuid().optional(),
+			serviceCode: z.string().trim().min(1).max(60).optional(),
+			title: z.string().trim().min(1).max(240).optional(),
+			quantity: z.number().finite().positive().default(1),
+		}).strict()).min(1).max(20).optional(),
 		reason: z.string().trim().min(2).max(400),
+		notes: z.string().trim().max(400).optional(),
 		confirmed: z.boolean().optional(),
 	}).strict(),
 	z.object({
@@ -716,119 +729,8 @@ export async function handleManageInventoryLab(
 			});
 		}
 
-		case "storno": {
-			const guard = checkTwoPhaseConfirmation(
-				args.confirmed,
-				context,
-				`сторно складской операции ${args.transactionId} (${args.reason})`,
-			);
-			if (guard) return guard;
-			return withTenantWriteCtx(orgId, async (tx) => {
-				const [orig] = await tx
-					.select()
-					.from(inventoryTransactions)
-					.where(
-						and(
-							eq(inventoryTransactions.id, args.transactionId),
-							eq(inventoryTransactions.organizationId, orgId),
-						),
-					)
-					.orderBy(asc(inventoryTransactions.id))
-					.for("update")
-					.limit(1);
-				if (!orig) {
-					return buildNotFoundOutcome("Складская операция не найдена.");
-				}
-				if (orig.transactionType === "storno") {
-					return buildConflictOutcome("Нельзя сторнировать уже сторнирующую проводку.");
-				}
-				const origMeta = orig.metadata ?? {};
-				if (origMeta.stornoed === true) {
-					return buildConflictOutcome("Эта складская операция уже была сторнирована.");
-				}
-				const rawDelta = Number(orig.quantityChanged ?? orig.qty ?? 0);
-				if (!Number.isFinite(rawDelta) || rawDelta === 0) {
-					return buildValidationOutcome("У исходной операции отсутствует корректное количество для сторно.");
-				}
-				const reversalDelta = -rawDelta;
-				const itemId = orig.inventoryItemId ?? orig.itemId;
-				if (orig.batchId) {
-					const [batch] = await tx
-						.select()
-						.from(stockBatches)
-						.where(and(eq(stockBatches.id, orig.batchId), eq(stockBatches.organizationId, orgId)))
-						.orderBy(asc(stockBatches.id))
-						.for("update")
-						.limit(1);
-					if (batch) {
-						const nextBatchQty = Number(batch.remainingQty ?? 0) + reversalDelta;
-						await tx
-							.update(stockBatches)
-							.set({
-								remainingQty: nextBatchQty.toFixed(3),
-								status: nextBatchQty > 0 ? "active" : "depleted",
-								updatedAt: new Date(),
-							})
-							.where(and(eq(stockBatches.id, batch.id), eq(stockBatches.organizationId, orgId)));
-					}
-				}
-				if (itemId) {
-					const [item] = await tx
-						.select()
-						.from(inventoryItems)
-						.where(and(eq(inventoryItems.id, itemId), eq(inventoryItems.organizationId, orgId)))
-						.orderBy(asc(inventoryItems.id))
-						.for("update")
-						.limit(1);
-					if (item) {
-						const nextQty = Number(item.currentQty ?? 0) + reversalDelta;
-						await tx
-							.update(inventoryItems)
-							.set({
-								currentQty: nextQty.toFixed(3),
-								stockQuantity: nextQty.toFixed(3),
-								updatedAt: new Date(),
-							})
-							.where(and(eq(inventoryItems.id, item.id), eq(inventoryItems.organizationId, orgId)));
-					}
-				}
-				const [stornoTx] = await tx
-					.insert(inventoryTransactions)
-					.values({
-						organizationId: orgId,
-						itemId: itemId ?? null,
-						inventoryItemId: itemId ?? null,
-						batchId: orig.batchId ?? null,
-						warehouseId: orig.warehouseId ?? null,
-						visitId: orig.visitId ?? null,
-						transactionType: "storno",
-						qty: reversalDelta.toFixed(3),
-						quantityChanged: reversalDelta.toFixed(3),
-						unitCostKopecks: orig.unitCostKopecks,
-						userId: context.userId ?? context.doctorId ?? null,
-						notes: `Сторно ${orig.id}: ${args.reason}`,
-						metadata: { reversedTransactionId: orig.id, reason: args.reason },
-					})
-					.returning({ id: inventoryTransactions.id });
-				await tx
-					.update(inventoryTransactions)
-					.set({
-						metadata: {
-							...origMeta,
-							stornoed: true,
-							stornoTransactionId: stornoTx?.id ?? null,
-						},
-					})
-					.where(and(eq(inventoryTransactions.id, orig.id), eq(inventoryTransactions.organizationId, orgId)));
-				return {
-					success: true,
-					reversedTransactionId: orig.id,
-					stornoTransactionId: stornoTx?.id ?? null,
-					quantityDelta: Number(reversalDelta.toFixed(3)),
-					message: `Выполнено сторно операции ${orig.id}: остаток скорректирован на ${reversalDelta.toFixed(3)}.`,
-				};
-			});
-		}
+		case "storno":
+			return executeInventoryStornoAction(args, context);
 
 		case "pay_order": {
 			if (!args.actId && !args.labOrderId) {

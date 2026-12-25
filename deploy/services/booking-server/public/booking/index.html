@@ -2,342 +2,676 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
   <title>Онлайн-запись на приём — DENTE</title>
+  <meta name="theme-color" content="#0d9488">
   <style>
     :root {
-      --primary: #0284c7;
-      --primary-hover: #0369a1;
-      --primary-soft: rgba(2, 132, 199, 0.1);
-      --bg: #0f172a;
-      --surface: #1e293b;
-      --surface-border: #334155;
-      --text: #f8fafc;
-      --text-muted: #94a3b8;
+      --primary: #0d9488;
+      --primary-hover: #0f766e;
+      --primary-soft: rgba(13, 148, 136, 0.14);
+      --bg: #0f1419;
+      --paper: #161d24;
+      --paper-soft: #1d262f;
+      --line: #2a3542;
+      --text: #f3f6f9;
+      --text-muted: #9aa7b5;
       --success: #10b981;
+      --success-soft: rgba(16, 185, 129, 0.14);
+      --warning: #f59e0b;
+      --warning-soft: rgba(245, 158, 11, 0.14);
       --danger: #ef4444;
-      --radius: 12px;
+      --danger-soft: rgba(239, 68, 68, 0.14);
+      --radius: 14px;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f4f7f8;
+        --paper: #ffffff;
+        --paper-soft: #eef3f5;
+        --line: #d6e0e5;
+        --text: #111827;
+        --text-muted: #4b5563;
+        --primary-soft: rgba(13, 148, 136, 0.1);
+        --success-soft: rgba(16, 185, 129, 0.12);
+        --warning-soft: rgba(245, 158, 11, 0.12);
+        --danger-soft: rgba(239, 68, 68, 0.1);
+      }
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background: var(--bg); color: var(--text); padding: 16px; min-height: 100vh; display: flex; justify-content: center; }
-    .widget-container { max-width: 520px; width: 100%; margin: auto 0; }
-    .header { text-align: center; margin-bottom: 24px; }
-    .header h1 { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+    html, body { max-width: 100vw; overflow-x: clip; }
+    body { background: var(--bg); color: var(--text); padding: 16px; padding-bottom: calc(28px + env(safe-area-inset-bottom)); min-height: 100dvh; display: flex; justify-content: center; line-height: 1.45; }
+    .widget-container { max-width: 540px; width: 100%; margin: 0 auto; }
+
+    .header { text-align: center; margin-bottom: 20px; }
+    .header h1 { font-size: 22px; font-weight: 700; margin-bottom: 6px; color: var(--text); }
     .header p { color: var(--text-muted); font-size: 14px; }
-    .step-card { background: var(--surface); border: 1px solid var(--surface-border); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.25); }
-    .step-title { font-size: 15px; font-weight: 600; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
-    .step-num { width: 24px; height: 24px; border-radius: 50%; background: var(--primary); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: bold; }
-    
-    /* Doctor Selection */
-    .doctor-item { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 10px; border: 1px solid var(--surface-border); margin-bottom: 8px; cursor: pointer; transition: all 0.15s ease; }
-    .doctor-item:hover { border-color: var(--primary); background: var(--primary-soft); }
+    .clinic-phone-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 6px 14px; margin-top: 8px; border-radius: 10px; background: var(--paper); border: 1px solid var(--line); color: var(--primary); font-size: 14px; font-weight: 600; text-decoration: none; }
+    .clinic-phone-link:hover { border-color: var(--primary); }
+
+    .step-card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; }
+    .step-title { font-size: 15px; font-weight: 600; margin-bottom: 14px; display: flex; align-items: center; gap: 10px; }
+    .step-num { width: 24px; height: 24px; border-radius: 50%; background: var(--primary); color: #ffffff; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+
+    .doctor-item { width: 100%; text-align: left; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--paper-soft); color: var(--text); margin-bottom: 8px; cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease; }
+    .doctor-item:last-child { margin-bottom: 0; }
+    .doctor-item:hover { border-color: var(--primary); }
     .doctor-item.active { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 1px var(--primary); }
-    .doctor-avatar { font-size: 24px; width: 40px; height: 40px; border-radius: 50%; background: #334155; display: flex; align-items: center; justify-content: center; }
-    .doctor-info { flex: 1; }
-    .doctor-name { font-weight: 600; font-size: 14px; }
-    .doctor-spec { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
-    
-    /* Date & Slot Picker */
-    .date-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 16px; scrollbar-width: none; }
-    .date-chip { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--surface-border); text-align: center; cursor: pointer; min-width: 65px; flex-shrink: 0; }
-    .date-chip.active { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
-    .date-chip .day-name { font-size: 11px; text-transform: uppercase; color: var(--text-muted); }
-    .date-chip.active .day-name { color: #e0f2fe; }
-    .date-chip .day-num { font-size: 16px; font-weight: bold; margin-top: 2px; }
-    
-    .slots-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; max-height: 180px; overflow-y: auto; padding-right: 4px; }
-    .slot-btn { padding: 9px 0; border: 1px solid var(--surface-border); background: transparent; color: var(--text); border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer; transition: 0.15s; }
-    .slot-btn:hover:not(:disabled) { border-color: var(--primary); background: var(--primary-soft); }
-    .slot-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
-    .slot-btn:disabled { opacity: 0.3; cursor: not-allowed; text-decoration: line-through; }
-    
-    /* Input Fields */
+    .doctor-avatar { font-size: 15px; font-weight: 700; width: 40px; height: 40px; border-radius: 50%; background: var(--paper); border: 1px solid var(--line); color: var(--primary); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .doctor-info { flex: 1; min-width: 0; }
+    .doctor-name { font-weight: 600; font-size: 15px; }
+    .doctor-spec { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+
+    .date-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 14px; scrollbar-width: thin; }
+    .date-chip { min-height: 54px; min-width: 72px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--paper-soft); color: var(--text); text-align: center; cursor: pointer; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+    .date-chip:hover { border-color: var(--primary); }
+    .date-chip.active { background: var(--primary); border-color: var(--primary); color: #ffffff; font-weight: 600; }
+    .date-chip .day-name { font-size: 12px; color: var(--text-muted); }
+    .date-chip.active .day-name { color: #e6fffb; }
+    .date-chip .day-num { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    .slots-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .slot-btn { min-height: 44px; padding: 8px 4px; border: 1px solid var(--line); background: var(--paper-soft); color: var(--text); border-radius: 10px; font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease; }
+    .slot-btn:hover:not(:disabled) { border-color: var(--primary); }
+    .slot-btn.active { background: var(--primary); border-color: var(--primary); color: #ffffff; font-weight: 600; }
+    .slot-btn:disabled { opacity: 0.38; cursor: not-allowed; text-decoration: line-through; }
+
+    .notice { border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; font-size: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .notice-warning { background: var(--warning-soft); border: 1px solid var(--warning); color: var(--text); }
+    .notice-error { background: var(--danger-soft); border: 1px solid var(--danger); color: var(--text); }
+    .notice-info { background: var(--primary-soft); border: 1px solid var(--primary); color: var(--text); }
+    .notice-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    .offline-time-box { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; }
+    .offline-time-label { font-size: 13px; color: var(--text-muted); font-weight: 500; }
+    .custom-time-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .custom-time-input { min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 15px; font-variant-numeric: tabular-nums; }
+
     .form-group { margin-bottom: 14px; }
-    .form-label { display: block; font-size: 13px; color: var(--text-muted); margin-bottom: 6px; }
-    .form-input { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--surface-border); background: #0f172a; color: var(--text); font-size: 14px; outline: none; }
+    .form-label { display: block; font-size: 13px; font-weight: 500; color: var(--text-muted); margin-bottom: 6px; }
+    .form-input { width: 100%; min-height: 44px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 16px; outline: none; }
     .form-input:focus { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft); }
-    
-    /* Submit Button */
-    .submit-btn { width: 100%; padding: 14px; border-radius: 10px; background: var(--primary); color: #fff; border: none; font-size: 15px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: background 0.15s; }
+
+    .submit-btn { width: 100%; min-height: 48px; padding: 12px 16px; border-radius: 12px; background: var(--primary); color: #ffffff; border: none; font-size: 15px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: background 0.15s ease; }
     .submit-btn:hover { background: var(--primary-hover); }
-    .submit-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-    
-    /* Success Screen */
-    .success-card { text-align: center; padding: 32px 20px; display: none; }
-    .success-icon { font-size: 48px; margin-bottom: 16px; color: var(--success); }
-    .success-title { font-size: 20px; font-weight: 700; margin-bottom: 8px; }
-    .success-desc { color: var(--text-muted); font-size: 14px; margin-bottom: 24px; line-height: 1.5; }
-    .booking-id-badge { display: inline-block; padding: 6px 14px; background: #334155; border-radius: 20px; font-family: monospace; font-size: 15px; margin-bottom: 16px; letter-spacing: 1px; color: #38bdf8; }
-    .info-footer { font-size: 12px; color: var(--text-muted); text-align: center; margin-top: 16px; }
+    .secondary-btn { min-height: 44px; padding: 8px 14px; border-radius: 10px; background: var(--paper-soft); color: var(--text); border: 1px solid var(--line); font-size: 14px; font-weight: 500; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+    .secondary-btn:hover { border-color: var(--primary); }
+
+    .success-card { text-align: center; padding: 28px 18px; }
+    .success-icon { width: 52px; height: 52px; border-radius: 50%; background: var(--success-soft); color: var(--success); display: inline-flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 700; margin-bottom: 14px; }
+    .success-title { font-size: 20px; font-weight: 700; margin-bottom: 10px; }
+    .success-desc { color: var(--text-muted); font-size: 14px; margin-bottom: 20px; }
+    .booking-id-badge { display: inline-block; padding: 6px 14px; background: var(--paper-soft); border: 1px solid var(--line); border-radius: 999px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 15px; font-weight: 600; margin-bottom: 14px; color: var(--primary); }
+    .info-footer { font-size: 12px; color: var(--text-muted); text-align: center; margin-top: 12px; }
+    .muted-state { padding: 12px 4px; color: var(--text-muted); font-size: 14px; text-align: center; }
+    .hidden { display: none !important; }
+
+    @media (max-width: 420px) {
+      .slots-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
   </style>
 </head>
 <body>
-  <div class="widget-container">
-    <div class="header">
-      <h1 id="clinicName">Стоматология ДЕНТЕ</h1>
-      <p id="clinicHours">Онлайн-запись на удобное время 24/7</p>
-    </div>
+  <main class="widget-container">
+    <header class="header">
+      <h1 id="clinicName">Онлайн-запись на приём</h1>
+      <p id="clinicHours">Выберите удобный день и время визита</p>
+      <a id="clinicPhoneLink" class="clinic-phone-link hidden" href="#"></a>
+    </header>
 
     <div id="bookingForm">
-      <!-- Шаг 1: Выбор врача -->
-      <div class="step-card">
+      <section class="step-card">
         <div class="step-title"><span class="step-num">1</span> Выберите специалиста</div>
+        <div id="doctorsNotice" class="notice hidden" role="status"></div>
         <div id="doctorsList">
-          <div style="text-align:center; padding: 20px; color: var(--text-muted)">Загрузка врачей...</div>
+          <div class="muted-state">Загружаем список врачей</div>
         </div>
-      </div>
+      </section>
 
-      <!-- Шаг 2: Дата и время -->
-      <div class="step-card">
-        <div class="step-title"><span class="step-num">2</span> Выберите дату и время приёма</div>
+      <section class="step-card">
+        <div class="step-title"><span class="step-num">2</span> Выберите дату и время</div>
         <div class="date-row" id="datesContainer"></div>
+        <div id="slotsNotice" class="notice hidden" role="status"></div>
         <div class="slots-grid" id="slotsContainer">
-          <div style="grid-column: span 4; text-align: center; padding: 10px; color: var(--text-muted)">Выберите день</div>
+          <div class="muted-state" style="grid-column: 1 / -1;">Загружаем свободное время</div>
         </div>
-      </div>
-
-      <!-- Шаг 3: Контакты пациента -->
-      <div class="step-card">
-        <div class="step-title"><span class="step-num">3</span> Ваши контактные данные</div>
-        <div class="form-group">
-          <label class="form-label">Ваше имя и фамилия</label>
-          <input type="text" id="patientName" class="form-input" placeholder="Иван Иванов" required>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Номер телефона для подтверждения</label>
-          <input type="tel" id="patientPhone" class="form-input" placeholder="+7 (999) 000-00-00" required>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Что вас беспокоит? (необязательно)</label>
-          <input type="text" id="patientComment" class="form-input" placeholder="Консультация, острая боль, профгигиена...">
-        </div>
-
-        <button type="button" id="submitBookingBtn" class="submit-btn">
-          Записаться на приём
-        </button>
-      </div>
-    </div>
-
-    <!-- Экран подтверждения -->
-    <div id="successView" class="step-card success-card">
-      <div class="success-icon">✓</div>
-      <div class="success-title">Запись оформлена!</div>
-      <div class="booking-id-badge" id="bookedIdDisplay">DNT-2026-0000</div>
-      <p class="success-desc" id="bookedMessageDisplay">
-        Ваша заявка принята. Администратор клиники подтвердит запись по телефону или в мессенджере.
-      </p>
-      <button type="button" class="submit-btn" onclick="location.reload()">
-        Оформить ещё одну запись
-      </button>
-    </div>
-
-    <div class="info-footer">
-      🔒 Защищено сквозным шифрованием TLS • DENTE Cloud Engine 24/7
-    </div>
-  </div>
-
-  <script>
-    let selectedDoctorId = null;
-    let selectedDate = null;
-    let selectedTime = null;
-    let doctors = [];
-
-    // Format Date helper
-    function getDaysList() {
-      const days = [];
-      const now = new Date();
-      const dayNames = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
-
-      for (let i = 0; i < 14; i++) {
-        const d = new Date(now);
-        d.setDate(now.getDate() + i);
-        const yyyy = d.getFullYear();
-        const mm = String(d.getMonth() + 1).padStart(2, "0");
-        const dd = String(d.getDate()).padStart(2, "0");
-        days.push({
-          dateStr: `${yyyy}-${mm}-${dd}`,
-          dayName: i === 0 ? "Сегодня" : i === 1 ? "Завтра" : dayNames[d.getDay()],
-          dayNum: d.getDate()
-        });
-      }
-      return days;
-    }
-
-    async function init() {
-      // 1. Fetch Clinic Info
-      try {
-        const cRes = await fetch("/api/booking/clinic");
-        if (cRes.ok) {
-          const cData = await cRes.json();
-          document.getElementById("clinicName").textContent = cData.name;
-          document.getElementById("clinicHours").textContent = `${cData.workHours} • ${cData.address}`;
-        }
-      } catch (e) {}
-
-      // 2. Fetch Doctors
-      try {
-        const dRes = await fetch("/api/booking/doctors");
-        doctors = await dRes.json();
-        renderDoctors();
-      } catch (e) {
-        document.getElementById("doctorsList").innerHTML = "<p style='color:var(--danger)'>Не удалось загрузить врачей</p>";
-      }
-
-      // 3. Render Dates
-      renderDates();
-    }
-
-    function renderDoctors() {
-      const container = document.getElementById("doctorsList");
-      container.innerHTML = doctors.map(doc => `
-        <div class="doctor-item ${doc.id === selectedDoctorId ? 'active' : ''}" onclick="selectDoctor('${doc.id}')">
-          <div class="doctor-avatar">${doc.avatar || '👨‍⚕️'}</div>
-          <div class="doctor-info">
-            <div class="doctor-name">${doc.name}</div>
-            <div class="doctor-spec">${doc.specialty} • Стаж ${doc.experienceYears} лет</div>
+        <div id="offlineTimeBox" class="offline-time-box hidden">
+          <div class="offline-time-label">Выберите желаемое время — заявка сразу попадёт в очередь клиники</div>
+          <div class="slots-grid" id="offlinePresetSlots"></div>
+          <div class="custom-time-row">
+            <label class="offline-time-label" for="customTimeInput">Или укажите точное время</label>
+            <input type="time" id="customTimeInput" class="custom-time-input" min="08:00" max="21:00" step="900">
           </div>
         </div>
-      `).join("");
-      if (!selectedDoctorId && doctors.length > 0) {
-        selectDoctor(doctors[0].id);
-      }
-    }
+      </section>
 
-    function selectDoctor(id) {
-      selectedDoctorId = id;
-      renderDoctors();
-      if (selectedDate) loadSlots();
-    }
+      <section class="step-card">
+        <div class="step-title"><span class="step-num">3</span> Контакты для подтверждения</div>
+        <div id="formNotice" class="notice notice-error hidden" role="alert"></div>
 
-    function renderDates() {
-      const dates = getDaysList();
-      const container = document.getElementById("datesContainer");
-      selectedDate = dates[0].dateStr;
-
-      container.innerHTML = dates.map(d => `
-        <div class="date-chip ${d.dateStr === selectedDate ? 'active' : ''}" onclick="selectDate('${d.dateStr}')">
-          <div class="day-name">${d.dayName}</div>
-          <div class="day-num">${d.dayNum}</div>
+        <div class="form-group">
+          <label class="form-label" for="patientName">Имя и фамилия</label>
+          <input type="text" id="patientName" class="form-input" placeholder="Иван Иванов" autocomplete="name" required>
         </div>
-      `).join("");
+        <div class="form-group">
+          <label class="form-label" for="patientPhone">Телефон</label>
+          <input type="tel" id="patientPhone" class="form-input" placeholder="+7 999 123-45-67" autocomplete="tel" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="patientComment">Повод обращения (необязательно)</label>
+          <input type="text" id="patientComment" class="form-input" placeholder="Осмотр, острая боль, профессиональная чистка">
+        </div>
 
-      loadSlots();
-    }
+        <button type="button" id="submitBookingBtn" class="submit-btn">Записаться на приём</button>
+      </section>
+    </div>
 
-    function selectDate(dateStr) {
-      selectedDate = dateStr;
-      renderDatesUi();
-      loadSlots();
-    }
+    <section id="successView" class="step-card success-card hidden">
+      <div class="success-icon" aria-hidden="true">✓</div>
+      <div class="success-title">Заявка принята</div>
+      <div class="booking-id-badge" id="bookedIdDisplay"></div>
+      <p class="success-desc" id="bookedMessageDisplay"></p>
+      <button type="button" id="newBookingBtn" class="submit-btn">Записать ещё раз</button>
+    </section>
 
-    function renderDatesUi() {
-      document.querySelectorAll(".date-chip").forEach(el => {
-        const onclick = el.getAttribute("onclick");
-        if (onclick && onclick.includes(selectedDate)) {
-          el.classList.add("active");
-        } else {
-          el.classList.remove("active");
+    <footer class="info-footer">
+      Передача данных защищена. Заявка сохраняется даже в нерабочее время клиники.
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      const OFFLINE_TIME_PRESETS = ["09:00", "10:00", "11:00", "12:00", "14:00", "16:00", "18:00", "19:00"];
+      const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+      let selectedDoctorId = null;
+      let selectedDate = null;
+      let selectedTime = null;
+      let doctors = [];
+      let clinicInfo = { name: "", phone: "", address: "", workHours: "" };
+      let isSubmitting = false;
+
+      function getDaysList() {
+        const days = [];
+        const now = new Date();
+        const dayNames = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
+        for (let i = 0; i < 14; i += 1) {
+          const d = new Date(now);
+          d.setDate(now.getDate() + i);
+          const yyyy = d.getFullYear();
+          const mm = String(d.getMonth() + 1).padStart(2, "0");
+          const dd = String(d.getDate()).padStart(2, "0");
+          days.push({
+            dateStr: yyyy + "-" + mm + "-" + dd,
+            dayName: i === 0 ? "Сегодня" : i === 1 ? "Завтра" : dayNames[d.getDay()],
+            dayNum: String(d.getDate())
+          });
         }
-      });
-    }
-
-    async function loadSlots() {
-      const container = document.getElementById("slotsContainer");
-      container.innerHTML = "<div style='grid-column: span 4; text-align:center; padding:15px; color:var(--text-muted)'>Загрузка слотов...</div>";
-
-      try {
-        const res = await fetch(`/api/booking/slots?doctorId=${selectedDoctorId || ''}&date=${selectedDate}`);
-        const data = await res.json();
-        
-        container.innerHTML = data.slots.map(s => `
-          <button type="button" class="slot-btn ${s.time === selectedTime ? 'active' : ''}" 
-                  ${!s.available ? 'disabled' : ''} onclick="selectSlot('${s.time}')">
-            ${s.time}
-          </button>
-        `).join("");
-      } catch (err) {
-        container.innerHTML = "<div style='grid-column: span 4; color:var(--danger); text-align:center;'>Ошибка загрузки слотов</div>";
+        return days;
       }
-    }
 
-    function selectSlot(timeStr) {
-      selectedTime = timeStr;
-      document.querySelectorAll(".slot-btn").forEach(btn => {
-        if (btn.textContent.trim() === timeStr) {
-          btn.classList.add("active");
-        } else {
-          btn.classList.remove("active");
+      function formatRuPhone(rawValue) {
+        let digits = String(rawValue || "").replace(/\D/g, "");
+        if (!digits) return "";
+        if (digits.startsWith("8") || digits.startsWith("7")) {
+          digits = digits.slice(1);
         }
-      });
-    }
-
-    // Phone input auto-formatter
-    const phoneInput = document.getElementById("patientPhone");
-    phoneInput.addEventListener("input", (e) => {
-      let x = e.target.value.replace(/\D/g, '').match(/(\d{0,1})(\d{0,3})(\d{0,3})(\d{0,2})(\d{0,2})/);
-      if (!x[2]) {
-        e.target.value = x[1] ? `+7 (${x[1]}` : '';
-      } else {
-        e.target.value = `+7 (${x[2]}` + (x[3] ? `) ${x[3]}` : '') + (x[4] ? `-${x[4]}` : '') + (x[5] ? `-${x[5]}` : '');
-      }
-    });
-
-    // Booking Submission
-    document.getElementById("submitBookingBtn").addEventListener("click", async () => {
-      const name = document.getElementById("patientName").value.trim();
-      const phone = document.getElementById("patientPhone").value.trim();
-      const comment = document.getElementById("patientComment").value.trim();
-
-      if (!name) {
-        alert("Пожалуйста, введите ваше имя");
-        return;
-      }
-      if (phone.replace(/\D/g, "").length < 10) {
-        alert("Пожалуйста, укажите верный номер телефона");
-        return;
-      }
-      if (!selectedTime) {
-        alert("Пожалуйста, выберите время визита");
-        return;
+        digits = digits.slice(0, 10);
+        if (!digits) return "+7";
+        let out = "+7 (" + digits.slice(0, 3);
+        if (digits.length > 3) out += ") " + digits.slice(3, 6);
+        if (digits.length > 6) out += "-" + digits.slice(6, 8);
+        if (digits.length > 8) out += "-" + digits.slice(8, 10);
+        return out;
       }
 
-      const btn = document.getElementById("submitBookingBtn");
-      btn.disabled = true;
-      btn.textContent = "Отправка записи...";
+      function toSafeTelHref(rawPhone) {
+        const cleaned = String(rawPhone || "").replace(/[^\d+]/g, "");
+        return cleaned.length >= 6 ? "tel:" + cleaned : "";
+      }
 
-      try {
-        const res = await fetch("/api/booking/book", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            patientName: name,
-            phone,
-            doctorId: selectedDoctorId,
-            date: selectedDate,
-            time: selectedTime,
-            comment
-          })
+      function initialsFromName(name) {
+        const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+        if (parts.length === 0) return "Вр";
+        if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+        return (parts[0][0] + parts[1][0]).toUpperCase();
+      }
+
+      function formatExperience(years) {
+        const n = Number(years);
+        if (!Number.isFinite(n) || n <= 0) return "";
+        const mod100 = n % 100;
+        const mod10 = n % 10;
+        let suffix = "лет";
+        if (mod100 < 11 || mod100 > 14) {
+          if (mod10 === 1) suffix = "год";
+          else if (mod10 >= 2 && mod10 <= 4) suffix = "года";
+        }
+        return "Стаж " + n + " " + suffix;
+      }
+
+      async function readJsonSafe(res) {
+        try {
+          return await res.json();
+        } catch (err) {
+          console.warn("[BookingWidget] Non-JSON response:", err);
+          return null;
+        }
+      }
+
+      function showNotice(el, message, variant, actionsConfig) {
+        el.className = "notice " + variant;
+        el.replaceChildren();
+        const text = document.createElement("div");
+        text.textContent = message;
+        el.appendChild(text);
+
+        if (actionsConfig && (actionsConfig.retry || actionsConfig.phone)) {
+          const actions = document.createElement("div");
+          actions.className = "notice-actions";
+          if (typeof actionsConfig.retry === "function") {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "secondary-btn";
+            btn.textContent = actionsConfig.retryLabel || "Повторить";
+            btn.addEventListener("click", actionsConfig.retry);
+            actions.appendChild(btn);
+          }
+          if (actionsConfig.phone) {
+            const telHref = toSafeTelHref(actionsConfig.phone);
+            if (telHref) {
+              const link = document.createElement("a");
+              link.className = "secondary-btn";
+              link.href = telHref;
+              link.textContent = "Позвонить " + actionsConfig.phone;
+              actions.appendChild(link);
+            }
+          }
+          el.appendChild(actions);
+        }
+      }
+
+      function hideNotice(el) {
+        el.className = "notice hidden";
+        el.replaceChildren();
+      }
+
+      function renderDoctors() {
+        const container = document.getElementById("doctorsList");
+        container.replaceChildren();
+
+        if (!Array.isArray(doctors) || doctors.length === 0) {
+          const info = document.createElement("div");
+          info.className = "muted-state";
+          info.textContent = "Администратор подберёт подходящего специалиста при подтверждении записи.";
+          container.appendChild(info);
+          return;
+        }
+
+        if (!selectedDoctorId && doctors[0] && doctors[0].id) {
+          selectedDoctorId = String(doctors[0].id);
+        }
+
+        for (const doc of doctors) {
+          const docId = String(doc.id || "");
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "doctor-item" + (docId === selectedDoctorId ? " active" : "");
+
+          const avatar = document.createElement("div");
+          avatar.className = "doctor-avatar";
+          avatar.textContent = initialsFromName(doc.name);
+
+          const info = document.createElement("div");
+          info.className = "doctor-info";
+
+          const nameEl = document.createElement("div");
+          nameEl.className = "doctor-name";
+          nameEl.textContent = doc.name ? String(doc.name) : "Дежурный врач";
+
+          const specParts = [];
+          if (doc.specialty) specParts.push(String(doc.specialty));
+          const expLabel = formatExperience(doc.experienceYears);
+          if (expLabel) specParts.push(expLabel);
+
+          info.appendChild(nameEl);
+          if (specParts.length > 0) {
+            const specEl = document.createElement("div");
+            specEl.className = "doctor-spec";
+            specEl.textContent = specParts.join(" · ");
+            info.appendChild(specEl);
+          }
+
+          btn.appendChild(avatar);
+          btn.appendChild(info);
+          btn.addEventListener("click", function () {
+            selectedDoctorId = docId;
+            selectedTime = null;
+            renderDoctors();
+            if (selectedDate) loadSlots();
+          });
+          container.appendChild(btn);
+        }
+      }
+
+      function renderDates() {
+        const dates = getDaysList();
+        const container = document.getElementById("datesContainer");
+        container.replaceChildren();
+        if (!selectedDate && dates[0]) {
+          selectedDate = dates[0].dateStr;
+        }
+
+        for (const day of dates) {
+          const chip = document.createElement("button");
+          chip.type = "button";
+          chip.className = "date-chip" + (day.dateStr === selectedDate ? " active" : "");
+          chip.setAttribute("data-date", day.dateStr);
+
+          const nameEl = document.createElement("span");
+          nameEl.className = "day-name";
+          nameEl.textContent = day.dayName;
+
+          const numEl = document.createElement("span");
+          numEl.className = "day-num";
+          numEl.textContent = day.dayNum;
+
+          chip.appendChild(nameEl);
+          chip.appendChild(numEl);
+          chip.addEventListener("click", function () {
+            selectedDate = day.dateStr;
+            selectedTime = null;
+            updateDateSelectionUi();
+            loadSlots();
+          });
+          container.appendChild(chip);
+        }
+      }
+
+      function updateDateSelectionUi() {
+        document.querySelectorAll(".date-chip").forEach(function (chip) {
+          chip.classList.toggle("active", chip.getAttribute("data-date") === selectedDate);
+        });
+      }
+
+      function selectTime(timeStr) {
+        selectedTime = timeStr;
+        document.querySelectorAll(".slot-btn").forEach(function (btn) {
+          btn.classList.toggle("active", btn.getAttribute("data-time") === timeStr);
+        });
+        const customInput = document.getElementById("customTimeInput");
+        if (customInput && TIME_REGEX.test(timeStr)) {
+          customInput.value = timeStr;
+        }
+      }
+
+      function showOfflineTimePicker(message) {
+        const slotsNotice = document.getElementById("slotsNotice");
+        const slotsContainer = document.getElementById("slotsContainer");
+        const offlineBox = document.getElementById("offlineTimeBox");
+        const presetsContainer = document.getElementById("offlinePresetSlots");
+
+        slotsContainer.replaceChildren();
+        showNotice(slotsNotice, message, "notice-warning", {
+          retry: loadSlots,
+          retryLabel: "Обновить расписание",
+          phone: clinicInfo.phone
         });
 
-        const result = await res.json();
-        if (result.success) {
-          document.getElementById("bookingForm").style.display = "none";
-          document.getElementById("successView").style.display = "block";
-          document.getElementById("bookedIdDisplay").textContent = result.bookingId;
-          document.getElementById("bookedMessageDisplay").textContent = result.message;
-        } else {
-          alert(result.message || "Ошибка бронирования");
-          btn.disabled = false;
+        presetsContainer.replaceChildren();
+        for (const timeStr of OFFLINE_TIME_PRESETS) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "slot-btn" + (timeStr === selectedTime ? " active" : "");
+          btn.setAttribute("data-time", timeStr);
+          btn.textContent = timeStr;
+          btn.addEventListener("click", function () {
+            selectTime(timeStr);
+          });
+          presetsContainer.appendChild(btn);
+        }
+
+        if (!selectedTime) {
+          selectTime("10:00");
+        }
+        offlineBox.classList.remove("hidden");
+      }
+
+      async function loadSlots() {
+        const slotsNotice = document.getElementById("slotsNotice");
+        const container = document.getElementById("slotsContainer");
+        const offlineBox = document.getElementById("offlineTimeBox");
+
+        hideNotice(slotsNotice);
+        offlineBox.classList.add("hidden");
+        container.replaceChildren();
+
+        const loading = document.createElement("div");
+        loading.className = "muted-state";
+        loading.style.gridColumn = "1 / -1";
+        loading.textContent = "Загружаем свободное время";
+        container.appendChild(loading);
+
+        const params = new URLSearchParams({ date: selectedDate || "" });
+        if (selectedDoctorId) params.set("doctorId", selectedDoctorId);
+
+        try {
+          const res = await fetch("/api/booking/slots?" + params.toString());
+          const data = await readJsonSafe(res);
+
+          if (res.status === 503) {
+            const offlineMsg = (data && data.message) || "Расписание клиники временно недоступно — выберите желаемое время и отправьте заявку или позвоните в клинику.";
+            showOfflineTimePicker(offlineMsg);
+            return;
+          }
+
+          if (!res.ok) {
+            const errMsg = (data && data.message) || "Не удалось загрузить свободное время. Вы можете указать желаемое время для заявки или нажать «Обновить расписание».";
+            showOfflineTimePicker(errMsg);
+            return;
+          }
+
+          const rawSlots = Array.isArray(data)
+            ? data
+            : (data && Array.isArray(data.slots) ? data.slots : []);
+
+          container.replaceChildren();
+          if (rawSlots.length === 0) {
+            const empty = document.createElement("div");
+            empty.className = "muted-state";
+            empty.style.gridColumn = "1 / -1";
+            empty.textContent = "На выбранный день свободных окон нет. Выберите другую дату или оставьте заявку на желаемое время.";
+            container.appendChild(empty);
+            showOfflineTimePicker("На эту дату все окна заняты — выберите другой день или оставьте заявку, администратор предложит ближайшее время.");
+            return;
+          }
+
+          for (const slot of rawSlots) {
+            const timeStr = typeof slot === "string" ? slot : String(slot.time || "");
+            if (!timeStr) continue;
+            const available = typeof slot === "string" ? true : slot.available !== false;
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "slot-btn" + (timeStr === selectedTime ? " active" : "");
+            btn.setAttribute("data-time", timeStr);
+            btn.textContent = timeStr;
+            btn.disabled = !available;
+            if (available) {
+              btn.addEventListener("click", function () {
+                selectTime(timeStr);
+              });
+            }
+            container.appendChild(btn);
+          }
+        } catch (err) {
+          console.warn("[BookingWidget] loadSlots failed:", err);
+          showOfflineTimePicker("Нет связи с расписанием клиники — выберите желаемое время и отправьте заявку, администратор подтвердит запись.");
+        }
+      }
+
+      async function loadClinicInfo() {
+        try {
+          const res = await fetch("/api/booking/clinic");
+          if (!res.ok) return;
+          const data = await readJsonSafe(res);
+          if (!data || typeof data !== "object") return;
+          clinicInfo = {
+            name: typeof data.name === "string" ? data.name.trim() : "",
+            phone: typeof data.phone === "string" ? data.phone.trim() : "",
+            address: typeof data.address === "string" ? data.address.trim() : "",
+            workHours: typeof data.workHours === "string" ? data.workHours.trim() : ""
+          };
+          if (clinicInfo.name) {
+            document.getElementById("clinicName").textContent = clinicInfo.name;
+          }
+          const subtitleParts = [clinicInfo.workHours, clinicInfo.address].filter(Boolean);
+          if (subtitleParts.length > 0) {
+            document.getElementById("clinicHours").textContent = subtitleParts.join(" · ");
+          }
+          const telHref = toSafeTelHref(clinicInfo.phone);
+          const phoneLink = document.getElementById("clinicPhoneLink");
+          if (telHref) {
+            phoneLink.href = telHref;
+            phoneLink.textContent = "Позвонить: " + clinicInfo.phone;
+            phoneLink.classList.remove("hidden");
+          }
+        } catch (err) {
+          console.warn("[BookingWidget] Failed to load clinic info:", err);
+        }
+      }
+
+      async function loadDoctors() {
+        const noticeEl = document.getElementById("doctorsNotice");
+        hideNotice(noticeEl);
+        try {
+          const res = await fetch("/api/booking/doctors");
+          const data = await readJsonSafe(res);
+          if (!res.ok || !Array.isArray(data)) {
+            doctors = [];
+            renderDoctors();
+            showNotice(
+              noticeEl,
+              "Не удалось загрузить список врачей — вы всё равно можете отправить заявку, администратор подберёт специалиста.",
+              "notice-warning",
+              { retry: loadDoctors, retryLabel: "Обновить врачей" }
+            );
+            return;
+          }
+          doctors = data;
+          renderDoctors();
+        } catch (err) {
+          console.warn("[BookingWidget] loadDoctors failed:", err);
+          doctors = [];
+          renderDoctors();
+          showNotice(
+            noticeEl,
+            "Нет связи со списком врачей — заявку можно отправить без выбора врача, администратор поможет при подтверждении.",
+            "notice-warning",
+            { retry: loadDoctors, retryLabel: "Обновить врачей" }
+          );
+        }
+      }
+
+      async function submitBooking() {
+        if (isSubmitting) return;
+        const formNotice = document.getElementById("formNotice");
+        hideNotice(formNotice);
+
+        const name = document.getElementById("patientName").value.trim();
+        const phone = document.getElementById("patientPhone").value.trim();
+        const comment = document.getElementById("patientComment").value.trim();
+
+        if (name.length < 2) {
+          showNotice(formNotice, "Укажите имя и фамилию, чтобы администратор знал, как к вам обратиться.", "notice-error");
+          document.getElementById("patientName").focus();
+          return;
+        }
+        if (phone.replace(/\D/g, "").length < 10) {
+          showNotice(formNotice, "Проверьте номер телефона: нужны 10–11 цифр, например +7 999 123-45-67.", "notice-error");
+          document.getElementById("patientPhone").focus();
+          return;
+        }
+        if (!selectedDate || !selectedTime || !TIME_REGEX.test(selectedTime)) {
+          showNotice(formNotice, "Выберите дату и время приёма в шаге 2.", "notice-error");
+          return;
+        }
+
+        isSubmitting = true;
+        const btn = document.getElementById("submitBookingBtn");
+        btn.setAttribute("aria-busy", "true");
+        btn.textContent = "Отправляем заявку";
+
+        try {
+          const res = await fetch("/api/booking/book", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              patientName: name,
+              phone: phone,
+              doctorId: selectedDoctorId,
+              date: selectedDate,
+              time: selectedTime,
+              comment: comment
+            })
+          });
+          const result = await readJsonSafe(res);
+          if (res.ok && result && result.success) {
+            document.getElementById("bookingForm").classList.add("hidden");
+            document.getElementById("successView").classList.remove("hidden");
+            document.getElementById("bookedIdDisplay").textContent = result.bookingId ? String(result.bookingId) : "Заявка сохранена";
+            document.getElementById("bookedMessageDisplay").textContent = result.message
+              ? String(result.message)
+              : "Заявка принята. Администратор подтвердит запись по телефону.";
+          } else {
+            const msg = (result && result.message) || "Не удалось оформить заявку. Проверьте выбранное время или позвоните в клинику.";
+            showNotice(formNotice, msg, "notice-error", { phone: clinicInfo.phone });
+          }
+        } catch (err) {
+          console.warn("[BookingWidget] submitBooking failed:", err);
+          showNotice(
+            formNotice,
+            "Нет связи с сервером — заявка не ушла. Ваши данные остались в форме, нажмите «Записаться на приём» ещё раз.",
+            "notice-error",
+            { phone: clinicInfo.phone }
+          );
+        } finally {
+          isSubmitting = false;
+          btn.removeAttribute("aria-busy");
           btn.textContent = "Записаться на приём";
         }
-      } catch (err) {
-        alert("Сбой сети. Попробуйте еще раз.");
-        btn.disabled = false;
-        btn.textContent = "Записаться на приём";
       }
-    });
 
-    init();
+      document.getElementById("patientPhone").addEventListener("input", function (event) {
+        event.target.value = formatRuPhone(event.target.value);
+      });
+      document.getElementById("customTimeInput").addEventListener("change", function (event) {
+        const val = String(event.target.value || "").trim();
+        if (TIME_REGEX.test(val)) {
+          selectTime(val);
+        }
+      });
+      document.getElementById("submitBookingBtn").addEventListener("click", submitBooking);
+      document.getElementById("newBookingBtn").addEventListener("click", function () {
+        document.getElementById("patientName").value = "";
+        document.getElementById("patientPhone").value = "";
+        document.getElementById("patientComment").value = "";
+        document.getElementById("customTimeInput").value = "";
+        selectedTime = null;
+        clearNotice(formNotice);
+        document.getElementById("successView").classList.add("hidden");
+        document.getElementById("bookingForm").classList.remove("hidden");
+        void loadSlots();
+      });
+
+      async function init() {
+        await loadClinicInfo();
+        await loadDoctors();
+        renderDates();
+        await loadSlots();
+      }
+
+      init();
+    })();
   </script>
 </body>
 </html>

@@ -513,6 +513,20 @@ test("live Fastify route & RBAC parity: aligned domainCatalog actions match real
 		},
 		{
 			domain: "settings_ops",
+			action: "update_clinic_capabilities",
+			method: "PUT",
+			permission: "settings.write",
+			requiredLiveRoutes: ["PUT /api/settings/clinic/profile", "POST /api/settings/clinic/mode"],
+		},
+		{
+			domain: "settings_ops",
+			action: "update_discount_rules",
+			method: "PUT",
+			permission: "settings.write",
+			requiredLiveRoutes: ["PUT /api/settings/clinic/profile"],
+		},
+		{
+			domain: "settings_ops",
 			action: "test_connection",
 			method: "POST",
 			permission: "settings.write",
@@ -546,6 +560,68 @@ test("live Fastify route & RBAC parity: aligned domainCatalog actions match real
 	assert.notEqual(stornoSpec.method, "DELETE", "inventory.storno must never map to DELETE");
 	assert.equal(stornoSpec.routePrefixes.includes("/api/inventory/{itemId}"), false);
 	assert.equal(stornoSpec.routePrefixes.includes("/api/treatment-consumables/{id}"), false);
+	for (const expectedArg of ["visitId", "items", "services", "transactionId", "reason"]) {
+		assert.equal(
+			stornoSpec.argsHint.includes(expectedArg),
+			true,
+			`inventory.storno argsHint must document '${expectedArg}' for POST /api/inventory/storno parity`,
+		);
+	}
+	const inventoryToolEntry = getDentalToolEntry("manage_inventory_and_lab");
+	assert.ok(inventoryToolEntry, "Missing manage_inventory_and_lab tool entry");
+	assert.equal(
+		inventoryToolEntry.schema.safeParse({
+			action: "storno",
+			visitId: "01945000-0000-7000-8000-000000000111",
+			reason: "Отмена услуги",
+			confirmed: true,
+		}).success,
+		true,
+	);
+	assert.equal(
+		inventoryToolEntry.schema.safeParse({
+			action: "storno",
+			items: [{ inventoryItemId: "01945000-0000-7000-8000-000000000222", quantity: 2 }],
+			reason: "Возврат на склад",
+			confirmed: true,
+		}).success,
+		true,
+	);
+	assert.equal(
+		inventoryToolEntry.schema.safeParse({
+			action: "storno",
+			services: [{ serviceCode: "A16.07.002", quantity: 1 }],
+			reason: "Отмена лечения кариеса",
+			confirmed: true,
+		}).success,
+		true,
+	);
+	assert.equal(
+		inventoryToolEntry.schema.safeParse({
+			action: "storno",
+			transactionId: "01945000-0000-7000-8000-000000000333",
+			reason: "Ошибочная проводка",
+			confirmed: true,
+		}).success,
+		true,
+	);
+
+	// PUT /api/settings/clinic does not exist in clinicProfileRoutes (only PUT /api/settings/clinic/profile & GET /api/settings/clinic)
+	assert.equal(liveRoutes.has("PUT /api/settings/clinic"), false);
+	assert.equal(liveRoutes.has("PUT /api/settings/clinic/profile"), true);
+	assert.equal(liveRoutes.has("GET /api/settings/clinic"), true);
+
+	const capabilitiesSpec = findCrmActionSpec("settings_ops", "update_clinic_capabilities");
+	assert.ok(capabilitiesSpec, "Missing domainCatalog entry settings_ops.update_clinic_capabilities");
+	assert.equal(capabilitiesSpec.routePrefixes.includes("/api/settings/clinic"), false);
+	assert.equal(capabilitiesSpec.routePrefixes.includes("/api/settings/clinic/profile"), true);
+	assert.equal(capabilitiesSpec.argsHint.includes("featureFlags"), true);
+	assert.equal(capabilitiesSpec.argsHint.includes("modules"), false);
+
+	const discountRulesSpec = findCrmActionSpec("settings_ops", "update_discount_rules");
+	assert.ok(discountRulesSpec, "Missing domainCatalog entry settings_ops.update_discount_rules");
+	assert.equal(discountRulesSpec.routePrefixes.includes("/api/settings/clinic"), false);
+	assert.equal(discountRulesSpec.routePrefixes.includes("/api/settings/clinic/profile"), true);
 
 	const testConnSpec = findCrmActionSpec("settings_ops", "test_connection");
 	assert.ok(testConnSpec, "Missing domainCatalog entry settings_ops.test_connection");

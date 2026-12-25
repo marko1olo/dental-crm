@@ -23,11 +23,15 @@ import {
 	clinicMcpServers,
 	doctorPayrollStatements,
 	generatedDocuments,
+	inventoryItems,
+	inventoryTransactions,
 	labOrders,
 	organizations,
 	patientInvoices,
 	patients,
+	stockBatches,
 	users,
+	visits,
 } from "../../db/schema.js";
 import { registerAgentC1C4Routes } from "../../routes/agent/agentC1C4Routes.js";
 import { registerInvoiceCrudRoutes } from "../../routes/invoiceRoutes/invoiceCrudHandlers.js";
@@ -616,5 +620,214 @@ describe("Critical 5 AI RBAC, Payroll markPaid, Backup Parity & Invoice Contract
 			headers: staffHeaders(TEAM_ORG_ID, OWNER_ID),
 		});
 		assert.equal(getRes.statusCode, 200, getRes.body);
+	});
+
+	test("8. manage_inventory_and_lab.storno parity with POST /api/inventory/storno (visitId, items, transactionId, BOLA isolation)", async () => {
+		const TEAM_VISIT_ID = fixtureUuid(NS, 70);
+		const SOLO_VISIT_ID = fixtureUuid(NS, 71);
+		const TEAM_ITEM_ID = fixtureUuid(NS, 72);
+		const SOLO_ITEM_ID = fixtureUuid(NS, 73);
+		const TEAM_BATCH_ID = fixtureUuid(NS, 74);
+		const TEAM_TX_VISIT_ID = fixtureUuid(NS, 75);
+		const TEAM_TX_SINGLE_ID = fixtureUuid(NS, 76);
+		const SOLO_TX_ID = fixtureUuid(NS, 77);
+
+		await withFixtureTenant(TEAM_ORG_ID, async (tx) => {
+			await tx.insert(visits).values({
+				id: TEAM_VISIT_ID,
+				organizationId: TEAM_ORG_ID,
+				patientId: TEAM_PATIENT_ID,
+				status: "signed",
+			});
+			await tx.insert(inventoryItems).values({
+				id: TEAM_ITEM_ID,
+				organizationId: TEAM_ORG_ID,
+				name: "Композит Сторно Тест",
+				unit: "шт",
+				stockQuantity: "5.000",
+				currentQty: "5.000",
+				minQty: "1.000",
+				criticalThreshold: "1.000",
+				unitCostKopecks: 150_000n,
+				pricePerUnitKopecks: 150_000n,
+			});
+			await tx.insert(stockBatches).values({
+				id: TEAM_BATCH_ID,
+				organizationId: TEAM_ORG_ID,
+				inventoryItemId: TEAM_ITEM_ID,
+				batchNumber: "STORNO-LOT-1",
+				expirationDate: "2028-12-31",
+				initialQty: "10.000",
+				remainingQty: "5.000",
+				purchasePricePerUnitKopecks: 150_000n,
+				status: "active",
+			});
+			await tx.insert(inventoryTransactions).values([
+				{
+					id: TEAM_TX_VISIT_ID,
+					organizationId: TEAM_ORG_ID,
+					itemId: TEAM_ITEM_ID,
+					inventoryItemId: TEAM_ITEM_ID,
+					batchId: TEAM_BATCH_ID,
+					visitId: TEAM_VISIT_ID,
+					transactionType: "auto_deduct",
+					qty: "-2.000",
+					quantityChanged: "-2.000",
+					unitCostKopecks: 150_000n,
+				},
+				{
+					id: TEAM_TX_SINGLE_ID,
+					organizationId: TEAM_ORG_ID,
+					itemId: TEAM_ITEM_ID,
+					inventoryItemId: TEAM_ITEM_ID,
+					batchId: TEAM_BATCH_ID,
+					transactionType: "manual_writeoff",
+					qty: "-1.000",
+					quantityChanged: "-1.000",
+					unitCostKopecks: 150_000n,
+				},
+			]);
+		});
+
+		await withFixtureTenant(SOLO_ORG_ID, async (tx) => {
+			await tx.insert(visits).values({
+				id: SOLO_VISIT_ID,
+				organizationId: SOLO_ORG_ID,
+				patientId: SOLO_PATIENT_ID,
+				status: "signed",
+			});
+			await tx.insert(inventoryItems).values({
+				id: SOLO_ITEM_ID,
+				organizationId: SOLO_ORG_ID,
+				name: "Композит Чужой Клиники",
+				unit: "шт",
+				stockQuantity: "4.000",
+				currentQty: "4.000",
+				minQty: "1.000",
+				criticalThreshold: "1.000",
+				unitCostKopecks: 100_000n,
+				pricePerUnitKopecks: 100_000n,
+			});
+			await tx.insert(inventoryTransactions).values({
+				id: SOLO_TX_ID,
+				organizationId: SOLO_ORG_ID,
+				itemId: SOLO_ITEM_ID,
+				inventoryItemId: SOLO_ITEM_ID,
+				visitId: SOLO_VISIT_ID,
+				transactionType: "auto_deduct",
+				qty: "-2.000",
+				quantityChanged: "-2.000",
+				unitCostKopecks: 100_000n,
+			});
+		});
+
+		const ownerCtx = {
+			organizationId: TEAM_ORG_ID,
+			userId: OWNER_ID,
+			userRole: "owner",
+			clinicMode: "small_clinic" as const,
+		};
+
+		// 1. Validation: missing target or mixed transactionId + visitId must fail cleanly
+		const emptyTarget = await handleManageInventoryLab(
+			{ action: "storno", reason: "Без цели", confirmed: true },
+			ownerCtx,
+		);
+		assert.equal(Reflect.get(Object(emptyTarget), "success"), false);
+		assert.equal(Reflect.get(Object(emptyTarget), "code"), "VALIDATION_ERROR");
+
+		const mixedTarget = await handleManageInventoryLab(
+			{ action: "storno", transactionId: TEAM_TX_SINGLE_ID, visitId: TEAM_VISIT_ID, reason: "Смешано", confirmed: true },
+			ownerCtx,
+		);
+		assert.equal(Reflect.get(Object(mixedTarget), "success"), false);
+		assert.equal(Reflect.get(Object(mixedTarget), "code"), "VALIDATION_ERROR");
+
+		// 2. Two-phase confirmation required when confirmed is false (or requireConfirmation is set)
+		const needConfirm = await handleManageInventoryLab(
+			{ action: "storno", visitId: TEAM_VISIT_ID, reason: "Отмена приёма", confirmed: false },
+			ownerCtx,
+		);
+		assert.equal(Reflect.get(Object(needConfirm), "success"), false);
+		assert.equal(Reflect.get(Object(needConfirm), "code"), "CONFIRMATION_REQUIRED");
+		assert.equal(Reflect.get(Object(needConfirm), "confirmationRequired"), true);
+
+		// 3. Tenant / BOLA isolation: TEAM_ORG_ID cannot storno SOLO_ORG_ID visit, item, or transaction
+		for (const bolaInput of [
+			{ action: "storno" as const, visitId: SOLO_VISIT_ID, reason: "Чужой визит", confirmed: true },
+			{ action: "storno" as const, items: [{ inventoryItemId: SOLO_ITEM_ID, quantity: 1 }], reason: "Чужой материал", confirmed: true },
+			{ action: "storno" as const, transactionId: SOLO_TX_ID, reason: "Чужая проводка", confirmed: true },
+		]) {
+			const res = await handleManageInventoryLab(bolaInput, ownerCtx);
+			assert.equal(Reflect.get(Object(res), "success"), false);
+			assert.equal(Reflect.get(Object(res), "code"), "NOT_FOUND");
+		}
+		const [soloItemAfterBola] = await withFixtureTenant(SOLO_ORG_ID, (tx) =>
+			tx.select().from(inventoryItems).where(eq(inventoryItems.id, SOLO_ITEM_ID)),
+		);
+		assert.equal(Number(soloItemAfterBola?.currentQty), 4);
+
+		// 4. Visit-based storno (API parity with POST /api/inventory/storno): restores +2 to item & batch
+		const visitStornoRes = await handleManageInventoryLab(
+			{ action: "storno", visitId: TEAM_VISIT_ID, reason: "Отмена услуги визита", confirmed: true },
+			ownerCtx,
+		);
+		assert.equal(Reflect.get(Object(visitStornoRes), "success"), true);
+		assert.equal(Reflect.get(Object(visitStornoRes), "stornoCount"), 1);
+
+		const [afterVisitItem] = await withFixtureTenant(TEAM_ORG_ID, (tx) =>
+			tx.select().from(inventoryItems).where(eq(inventoryItems.id, TEAM_ITEM_ID)),
+		);
+		const [afterVisitBatch] = await withFixtureTenant(TEAM_ORG_ID, (tx) =>
+			tx.select().from(stockBatches).where(eq(stockBatches.id, TEAM_BATCH_ID)),
+		);
+		assert.equal(Number(afterVisitItem?.currentQty), 7);
+		assert.equal(Number(afterVisitBatch?.remainingQty), 7);
+
+		// Re-running visit storno restores 0 additional items (net deducted is already 0)
+		const repeatVisitStorno = await handleManageInventoryLab(
+			{ action: "storno", visitId: TEAM_VISIT_ID, reason: "Повторная отмена", confirmed: true },
+			ownerCtx,
+		);
+		assert.equal(Reflect.get(Object(repeatVisitStorno), "success"), true);
+		assert.equal(Reflect.get(Object(repeatVisitStorno), "stornoCount"), 0);
+
+		// 5. Explicit items storno restores +1.5
+		const itemsStornoRes = await handleManageInventoryLab(
+			{
+				action: "storno",
+				items: [{ inventoryItemId: TEAM_ITEM_ID, quantity: 1.5 }],
+				reason: "Возврат неиспользованного материала",
+				confirmed: true,
+			},
+			ownerCtx,
+		);
+		assert.equal(Reflect.get(Object(itemsStornoRes), "success"), true);
+		assert.equal(Reflect.get(Object(itemsStornoRes), "stornoCount"), 1);
+
+		const [afterItemsStock] = await withFixtureTenant(TEAM_ORG_ID, (tx) =>
+			tx.select().from(inventoryItems).where(eq(inventoryItems.id, TEAM_ITEM_ID)),
+		);
+		assert.equal(Number(afterItemsStock?.currentQty), 8.5);
+
+		// 6. Transaction-level storno restores +1 and rejects double storno with 409 CONFLICT
+		const txStornoRes = await handleManageInventoryLab(
+			{ action: "storno", transactionId: TEAM_TX_SINGLE_ID, reason: "Ошибочное списание", confirmed: true },
+			ownerCtx,
+		);
+		assert.equal(Reflect.get(Object(txStornoRes), "success"), true);
+		assert.equal(Reflect.get(Object(txStornoRes), "quantityDelta"), 1);
+
+		const [afterTxStock] = await withFixtureTenant(TEAM_ORG_ID, (tx) =>
+			tx.select().from(inventoryItems).where(eq(inventoryItems.id, TEAM_ITEM_ID)),
+		);
+		assert.equal(Number(afterTxStock?.currentQty), 9.5);
+
+		const dupTxStorno = await handleManageInventoryLab(
+			{ action: "storno", transactionId: TEAM_TX_SINGLE_ID, reason: "Повтор", confirmed: true },
+			ownerCtx,
+		);
+		assert.equal(Reflect.get(Object(dupTxStorno), "success"), false);
+		assert.equal(Reflect.get(Object(dupTxStorno), "code"), "CONFLICT");
 	});
 });

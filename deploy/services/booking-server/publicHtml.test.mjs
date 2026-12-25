@@ -1,0 +1,575 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { after, before, describe, it } from "node:test";
+import vm from "node:vm";
+import { createBookingServer } from "./server.js";
+
+const VHOST_BY_SUBDIR = {
+  booking: "booking.dente.pro",
+  patient: "my.dente.pro",
+  lab: "lab.dente.pro",
+};
+
+const servedPages = new Map();
+
+function loadPublicPage(subdir) {
+  const cached = servedPages.get(subdir);
+  assert.ok(cached, `Page ${subdir} must be served by createBookingServer before test`);
+  return cached;
+}
+
+class FakeClassList {
+  constructor(initial = "") {
+    this._set = new Set(String(initial).split(/\s+/).filter(Boolean));
+  }
+  add(...names) {
+    for (const n of names) if (n) this._set.add(n);
+  }
+  remove(...names) {
+    for (const n of names) this._set.delete(n);
+  }
+  contains(name) {
+    return this._set.has(name);
+  }
+  toggle(name, force) {
+    if (force === undefined) {
+      if (this._set.has(name)) {
+        this._set.delete(name);
+        return false;
+      }
+      this._set.add(name);
+      return true;
+    }
+    if (force) this._set.add(name);
+    else this._set.delete(name);
+    return Boolean(force);
+  }
+  toString() {
+    return [...this._set].join(" ");
+  }
+}
+
+class FakeElement {
+  constructor(tagName, ownerDocument) {
+    this.tagName = String(tagName || "div").toUpperCase();
+    this.ownerDocument = ownerDocument;
+    this.children = [];
+    this.attributes = new Map();
+    this.listeners = new Map();
+    this.style = {};
+    this._textContent = "";
+    this.value = "";
+    this.type = "";
+    this.disabled = false;
+    this.selected = false;
+    this.href = "";
+    this.id = "";
+    this.classList = new FakeClassList("");
+  }
+
+  get className() {
+    return this.classList.toString();
+  }
+  set className(val) {
+    this.classList = new FakeClassList(val);
+  }
+  get childElementCount() {
+    return this.children.filter((c) => c instanceof FakeElement).length;
+  }
+  get textContent() {
+    if (this.children.length === 0) return this._textContent;
+    return this.children.map((c) => c.textContent).join("");
+  }
+  set textContent(val) {
+    this.children = [];
+    this._textContent = String(val ?? "");
+  }
+  set innerHTML(_val) {
+    throw new Error("XSS_INNERHTML_FORBIDDEN: innerHTML assignment is banned in public booking-server pages");
+  }
+  get innerHTML() {
+    return "";
+  }
+  setAttribute(name, value) {
+    const str = String(value);
+    this.attributes.set(name, str);
+    if (name === "id") {
+      this.id = str;
+      this.ownerDocument._byId.set(str, this);
+    } else if (name === "class") {
+      this.className = str;
+    } else if (name === "type") {
+      this.type = str;
+    } else if (name === "href") {
+      this.href = str;
+    }
+  }
+  getAttribute(name) {
+    if (name === "id") return this.id || null;
+    if (name === "class") return this.className || null;
+    return this.attributes.has(name) ? this.attributes.get(name) : null;
+  }
+  removeAttribute(name) {
+    this.attributes.delete(name);
+  }
+  appendChild(node) {
+    this.children.push(node);
+    if (node instanceof FakeElement && node.id) {
+      this.ownerDocument._byId.set(node.id, node);
+    }
+    return node;
+  }
+  replaceChildren(...nodes) {
+    this.children = [];
+    this._textContent = "";
+    for (const n of nodes) this.appendChild(n);
+  }
+  addEventListener(type, fn) {
+    const list = this.listeners.get(type) ?? [];
+    list.push(fn);
+    this.listeners.set(type, list);
+  }
+  focus() {
+    this.ownerDocument.activeElement = this;
+  }
+  async dispatch(type, extraEvent = {}) {
+    const list = this.listeners.get(type) ?? [];
+    const event = {
+      type,
+      target: this,
+      preventDefault() {},
+      ...extraEvent,
+    };
+    for (const fn of list) {
+      await fn(event);
+    }
+  }
+  findAll(predicate, acc = []) {
+    for (const child of this.children) {
+      if (child instanceof FakeElement) {
+        if (predicate(child)) acc.push(child);
+        child.findAll(predicate, acc);
+      }
+    }
+    return acc;
+  }
+}
+
+function createFakeStorage(initial = {}) {
+  const map = new Map(Object.entries(initial));
+  return {
+    getItem(k) {
+      return map.has(k) ? map.get(k) : null;
+    },
+    setItem(k, v) {
+      map.set(String(k), String(v));
+    },
+    removeItem(k) {
+      map.delete(String(k));
+    },
+    _map: map,
+  };
+}
+
+function createDomFromHtml(html) {
+  const doc = {
+    _byId: new Map(),
+    _root: null,
+    activeElement: null,
+    createElement(tag) {
+      return new FakeElement(tag, doc);
+    },
+    createTextNode(text) {
+      return { textContent: String(text ?? "") };
+    },
+    getElementById(id) {
+      return doc._byId.get(id) ?? null;
+    },
+    querySelectorAll(selector) {
+      if (selector.startsWith(".")) {
+        const cls = selector.slice(1);
+        return doc._root.findAll((el) => el.classList.contains(cls));
+      }
+      return [];
+    },
+  };
+  doc._root = new FakeElement("body", doc);
+
+  const tagRegex = /<([a-zA-Z0-9]+)([^>]*)>/g;
+  for (const match of html.matchAll(tagRegex)) {
+    const tag = match[1].toLowerCase();
+    if (["html", "head", "meta", "title", "link", "style", "script", "body"].includes(tag)) continue;
+    const attrs = match[2];
+    const el = new FakeElement(tag, doc);
+    for (const attrMatch of attrs.matchAll(/([a-zA-Z0-9_-]+)\s*=\s*"([^"]*)"/g)) {
+      el.setAttribute(attrMatch[1], attrMatch[2]);
+    }
+    doc._root.appendChild(el);
+  }
+  return doc;
+}
+
+function createJsonResponse(status, body) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    async json() {
+      return body;
+    },
+  };
+}
+
+async function flushMicrotasks(rounds = 8) {
+  for (let i = 0; i < rounds; i += 1) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+}
+
+function runPageScript(subdir, options = {}) {
+  const { html, scriptCode } = loadPublicPage(subdir);
+  const document = createDomFromHtml(html);
+  const localStorage = createFakeStorage(options.localStorage);
+  const sessionStorage = createFakeStorage(options.sessionStorage);
+  const calls = [];
+  const fetchImpl = async (url, init = {}) => {
+    calls.push({ url: String(url), init });
+    if (options.fetchHandler) {
+      return options.fetchHandler(String(url), init);
+    }
+    return createJsonResponse(200, {});
+  };
+
+  let reloaded = false;
+  const windowObj = {
+    localStorage,
+    sessionStorage,
+    location: {
+      reload() {
+        reloaded = true;
+      },
+    },
+  };
+
+  const sandbox = {
+    window: windowObj,
+    document,
+    fetch: fetchImpl,
+    URLSearchParams,
+    navigator: {},
+    console: { warn() {}, error() {}, log() {} },
+    Date,
+    Number,
+    String,
+    Array,
+    Object,
+    Boolean,
+    Math,
+    RegExp,
+    JSON,
+    encodeURIComponent,
+    setTimeout,
+    clearTimeout,
+  };
+  const compiled = new vm.Script(scriptCode, { filename: `${subdir}/index.html` });
+  compiled.runInNewContext(sandbox);
+
+  return {
+    html,
+    scriptCode,
+    document,
+    localStorage,
+    sessionStorage,
+    calls,
+    wasReloaded: () => reloaded,
+  };
+}
+
+describe("booking-server public HTML pages: syntax, XSS safety, auth & 503 resilience", () => {
+  let serverInstance = null;
+  let tmpDataDir = null;
+
+  before(async () => {
+    tmpDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "dente-public-html-"));
+    serverInstance = await createBookingServer({
+      jwtSecret: "test-public-html-secret-0123456789abcdef",
+      domain: "dente.pro",
+      dataDir: tmpDataDir,
+      flushIntervalMs: 0,
+    });
+    for (const [subdir, host] of Object.entries(VHOST_BY_SUBDIR)) {
+      const res = await serverInstance.app.inject({
+        method: "GET",
+        url: "/",
+        headers: { host },
+      });
+      assert.equal(res.statusCode, 200, `GET / for ${host} must return 200`);
+      const html = res.body;
+      const scriptMatches = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
+      assert.ok(scriptMatches.length >= 1, `${subdir}/index.html must contain an inline <script>`);
+      servedPages.set(subdir, {
+        html,
+        scriptCode: scriptMatches.map((m) => m[1]).join("\n"),
+      });
+    }
+  });
+
+  after(async () => {
+    if (serverInstance) {
+      await serverInstance.close();
+      serverInstance = null;
+    }
+    if (tmpDataDir) {
+      fs.rmSync(tmpDataDir, { recursive: true, force: true });
+      tmpDataDir = null;
+    }
+  });
+
+  it("compiles all 3 inline scripts cleanly and enforces clean UI/CSS hygiene", () => {
+    for (const subdir of ["booking", "patient", "lab"]) {
+      const { html, scriptCode } = loadPublicPage(subdir);
+      assert.doesNotThrow(() => new vm.Script(scriptCode, { filename: `${subdir}.js` }));
+      assert.equal(scriptCode.includes("innerHTML"), false, `${subdir} must not use innerHTML`);
+      assert.equal(html.includes("text-transform: uppercase"), false, `${subdir} must not use uppercase transform`);
+      assert.equal(html.includes("maximum-scale=1.0"), false, `${subdir} must not lock viewport zoom`);
+      assert.equal(html.includes("interactive-widget=resizes-content"), true, `${subdir} must configure mobile keyboard viewport`);
+      assert.equal(html.includes("#0d9488"), true, `${subdir} must use DENTE primary color #0d9488`);
+      assert.equal(html.includes("..."), false, `${subdir} must not contain ellipsis placeholders/buttons`);
+    }
+  });
+
+  it("patient/index.html has zero demo hardcodes, handles 503 honestly, clears token on 401, and blocks XSS", async () => {
+    const { html } = loadPublicPage("patient");
+    for (const forbidden of [
+      "Барабаш",
+      "12 500",
+      "1 800",
+      "98 000",
+      "148 000",
+      "14 500",
+      "043-у",
+      "043/у",
+      "1234",
+      "devCodeHint",
+      "Счёт №2026-89",
+    ]) {
+      assert.equal(html.includes(forbidden), false, `patient/index.html leaked demo string: ${forbidden}`);
+    }
+
+    // 1. 503 on /api/portal/data -> shows clinic offline banner with retry and hides fake portal content
+    const offlineRun = runPageScript("patient", {
+      localStorage: { dente_patient_token: "patient-jwt-token" },
+      fetchHandler: async (url, init) => {
+        if (url === "/api/portal/data") {
+          assert.equal(init.headers?.Authorization, "Bearer patient-jwt-token");
+          return createJsonResponse(503, {
+            error: "ClinicOffline",
+            message: "Нет связи с базой клиники — данные карты временно недоступны.",
+          });
+        }
+        return createJsonResponse(404, {});
+      },
+    });
+    await flushMicrotasks();
+
+    assert.equal(offlineRun.document.getElementById("portalContent").classList.contains("hidden"), true);
+    const noticeText = offlineRun.document.getElementById("portalNotice").textContent;
+    assert.equal(noticeText.includes("Нет связи с базой клиники"), true);
+    assert.equal(noticeText.includes("Повторить"), true);
+
+    // 2. 401 on /api/portal/data -> clears stored token and returns to login screen
+    const unauthRun = runPageScript("patient", {
+      localStorage: { dente_patient_token: "expired-jwt" },
+      fetchHandler: async () => createJsonResponse(401, { message: "Требуется авторизация пациента по SMS-коду." }),
+    });
+    await flushMicrotasks();
+
+    assert.equal(unauthRun.localStorage.getItem("dente_patient_token"), null);
+    assert.equal(unauthRun.document.getElementById("authSection").classList.contains("hidden"), false);
+    assert.equal(unauthRun.document.getElementById("portalSection").classList.contains("hidden"), true);
+
+    // 3. 200 OK renders escaped/textContent data safely (XSS payload does not trigger innerHTML)
+    const xssPayload = "<img src=x onerror=alert(1)>";
+    const okRun = runPageScript("patient", {
+      localStorage: { dente_patient_token: "valid-jwt" },
+      fetchHandler: async () =>
+        createJsonResponse(200, {
+          patient: {
+            name: `Иван ${xssPayload}`,
+            cardNumber: "К-42",
+            balanceKopecks: 350000,
+            cashbackKopecks: 15000,
+          },
+          appointments: [
+            { title: "Осмотр", doctorName: `Петров ${xssPayload}`, dateTime: "2026-12-28 11:00" },
+          ],
+          plans: [],
+          invoices: [],
+        }),
+    });
+    await flushMicrotasks();
+
+    assert.equal(okRun.document.getElementById("portalContent").classList.contains("hidden"), false);
+    assert.equal(okRun.document.getElementById("userNameDisplay").textContent, `Иван ${xssPayload}`);
+    assert.equal(okRun.document.getElementById("userBalanceDisplay").textContent.includes("3"), true);
+    assert.equal(okRun.document.getElementById("tabAppointments").textContent.includes(xssPayload), true);
+    assert.equal(okRun.document.getElementById("tabPlans").textContent.includes("Планов лечения пока нет"), true);
+    assert.equal(okRun.document.getElementById("tabInvoices").textContent.includes("Счетов пока нет"), true);
+  });
+
+  it("lab/index.html stores token in sessionStorage, sends Authorization Bearer on GET/PATCH, and handles 401/503 + rollback", async () => {
+    const xssOrderId = "LAB-101";
+    const xssDoctor = "<script>evil()</script>Сидоров";
+    let patchStatusCode = 503;
+    const seenAuthHeaders = [];
+
+    const run = runPageScript("lab", {
+      fetchHandler: async (url, init) => {
+        seenAuthHeaders.push({ method: init.method || "GET", url, auth: init.headers?.Authorization });
+        if (url === "/api/lab/orders") {
+          if (init.headers?.Authorization !== "Bearer secret-lab-token") {
+            return createJsonResponse(401, { message: "Требуется авторизация зуботехнической лаборатории." });
+          }
+          return createJsonResponse(200, {
+            orders: [
+              {
+                id: xssOrderId,
+                patientCode: "P-09",
+                deadline: "2026-12-30",
+                doctorName: xssDoctor,
+                teeth: "16",
+                type: "Коронка цирконий",
+                color: "A2",
+                status: "modeling",
+              },
+            ],
+          });
+        }
+        if (url === `/api/lab/orders/${encodeURIComponent(xssOrderId)}` && init.method === "PATCH") {
+          if (patchStatusCode === 503) {
+            return createJsonResponse(503, { message: "Нет связи с базой клиники — статус наряда не сохранён." });
+          }
+          return createJsonResponse(200, { success: true });
+        }
+        return createJsonResponse(404, {});
+      },
+    });
+    await flushMicrotasks();
+
+    // Without token: stays on auth screen, makes 0 unauthenticated API calls
+    assert.equal(seenAuthHeaders.length, 0);
+    assert.equal(run.document.getElementById("authSection").classList.contains("hidden"), false);
+
+    // Submit token -> saved strictly to sessionStorage (not localStorage)
+    run.document.getElementById("labTokenInput").value = "secret-lab-token";
+    await run.document.getElementById("authForm").dispatch("submit");
+    await flushMicrotasks();
+
+    assert.equal(run.sessionStorage.getItem("dente_lab_token"), "secret-lab-token");
+    assert.equal(run.localStorage.getItem("dente_lab_token"), null);
+    assert.equal(seenAuthHeaders[0]?.auth, "Bearer secret-lab-token");
+    assert.equal(run.document.getElementById("portalSection").classList.contains("hidden"), false);
+    assert.equal(run.document.getElementById("ordersList").textContent.includes(xssDoctor), true);
+
+    // Trigger PATCH with 503 -> must send Bearer header AND rollback select to previous status "modeling"
+    const selects = run.document.querySelectorAll(".status-select");
+    assert.equal(selects.length, 1);
+    const statusSelect = selects[0];
+    assert.equal(statusSelect.children.length, 8, "Lab status dropdown must support all 8 server.js statuses");
+    statusSelect.value = "ready";
+    await statusSelect.dispatch("change");
+    await flushMicrotasks();
+
+    assert.equal(seenAuthHeaders[1]?.method, "PATCH");
+    assert.equal(seenAuthHeaders[1]?.auth, "Bearer secret-lab-token");
+    assert.equal(statusSelect.value, "modeling", "Select must rollback to previous confirmed status on 503");
+    assert.equal(
+      run.document.getElementById("portalNotice").textContent.includes("статус наряда не сохранён"),
+      true,
+    );
+
+    // Logout clears sessionStorage and returns to auth screen
+    await run.document.getElementById("logoutBtn").dispatch("click");
+    assert.equal(run.sessionStorage.getItem("dente_lab_token"), null);
+    assert.equal(run.document.getElementById("authSection").classList.contains("hidden"), false);
+
+    // 401 on GET clears invalid token and shows auth form
+    const badAuthRun = runPageScript("lab", {
+      sessionStorage: { dente_lab_token: "bad-token" },
+      fetchHandler: async () => createJsonResponse(401, { message: "Неверный токен лаборатории." }),
+    });
+    await flushMicrotasks();
+    assert.equal(badAuthRun.sessionStorage.getItem("dente_lab_token"), null);
+    assert.equal(badAuthRun.document.getElementById("authSection").classList.contains("hidden"), false);
+    assert.equal(badAuthRun.document.getElementById("authNotice").textContent.includes("Неверный токен"), true);
+  });
+
+  it("booking/index.html blocks DOM XSS and allows night-queue booking when /api/booking/slots returns 503", async () => {
+    const xssName = "<img src=x onerror=alert(1)>Орлов А.В.";
+    let submittedPayload = null;
+
+    const run = runPageScript("booking", {
+      fetchHandler: async (url, init) => {
+        if (url === "/api/booking/clinic") {
+          return createJsonResponse(200, {
+            name: "Клиника Улыбка",
+            phone: "+7 (495) 555-01-99",
+            address: "ул. Мира, 10",
+            workHours: "09:00–21:00",
+          });
+        }
+        if (url === "/api/booking/doctors") {
+          return createJsonResponse(200, [
+            { id: "doc-1", name: xssName, specialty: "Терапевт", experienceYears: 8 },
+          ]);
+        }
+        if (url.startsWith("/api/booking/slots")) {
+          return createJsonResponse(503, {
+            error: "ClinicOffline",
+            message: "Расписание клиники временно недоступно — выберите день и оставьте заявку или позвоните в клинику.",
+          });
+        }
+        if (url === "/api/booking/book" && init.method === "POST") {
+          submittedPayload = JSON.parse(init.body);
+          return createJsonResponse(200, {
+            success: true,
+            bookingId: "DNT-20261226-123456",
+            status: "queued",
+            message: "Заявка принята в ночную очередь.",
+          });
+        }
+        return createJsonResponse(404, {});
+      },
+    });
+    await flushMicrotasks();
+
+    // XSS doctor name rendered via textContent without innerHTML
+    assert.equal(run.document.getElementById("doctorsList").textContent.includes(xssName), true);
+    assert.equal(run.document.getElementById("clinicPhoneLink").href, "tel:+74955550199");
+
+    // 503 fallback exposes offline time picker + clinic phone + non-blocked CTA
+    assert.equal(run.document.getElementById("offlineTimeBox").classList.contains("hidden"), false);
+    assert.equal(
+      run.document.getElementById("slotsNotice").textContent.includes("Расписание клиники временно недоступно"),
+      true,
+    );
+
+    // Phone formatter handles raw 10-digit input starting with 9 without eating the first digit
+    const phoneInput = run.document.getElementById("patientPhone");
+    phoneInput.value = "9991234567";
+    await phoneInput.dispatch("input");
+    assert.equal(phoneInput.value, "+7 (999) 123-45-67");
+
+    run.document.getElementById("patientName").value = "Анна Смирнова";
+    await run.document.getElementById("submitBookingBtn").dispatch("click");
+    await flushMicrotasks();
+
+    assert.ok(submittedPayload, "Booking must be submitted to /api/booking/book even when slots returned 503");
+    assert.equal(submittedPayload.patientName, "Анна Смирнова");
+    assert.equal(submittedPayload.doctorId, "doc-1");
+    assert.match(submittedPayload.time, /^\d{2}:\d{2}$/);
+    assert.equal(run.document.getElementById("successView").classList.contains("hidden"), false);
+    assert.equal(run.document.getElementById("bookedIdDisplay").textContent, "DNT-20261226-123456");
+  });
+});
