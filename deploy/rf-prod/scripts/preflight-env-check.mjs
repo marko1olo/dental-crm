@@ -11,6 +11,7 @@
  *   6. NTP time synchronization check (chronyc tracking / timedatectl) against MINE-24 drift.
  */
 
+import { createPublicKey } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -58,6 +59,257 @@ export const SECRET_SPECS = [
 
 const FORBIDDEN_CORS_HOSTS = new Set(["localhost", "127.0.0.1", "0.0.0.0", "::1", "[::1]"]);
 const FOREIGN_S3_HOST_RE = /(?:^|\.)amazonaws\.com$/i;
+export const VALID_DENTE_PROCESS_ROLES = new Set(["all", "api", "worker"]);
+
+function isPlainRecord(value) {
+	return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function validateEd25519PublicKeyPem(pemValue, keyName, label, errors) {
+	const pem = typeof pemValue === "string" ? pemValue.trim() : "";
+	if (!pem) {
+		errors.push({
+			code: "INVALID_LICENSE_PUBLIC_KEY_PEM",
+			key: keyName,
+			message: `${label} is empty`,
+		});
+		return false;
+	}
+	for (const pattern of FORBIDDEN_SECRET_PATTERNS) {
+		if (pattern.test(pem)) {
+			errors.push({
+				code: "FORBIDDEN_DEFAULT_SECRET",
+				key: keyName,
+				message: `${label} matches a forbidden placeholder pattern (value redacted)`,
+			});
+			return false;
+		}
+	}
+	if (/-----BEGIN (?:[A-Z0-9 ]* )?PRIVATE KEY-----/i.test(pem)) {
+		errors.push({
+			code: "PRIVATE_KEY_IN_PUBLIC_KEY_ENV",
+			key: keyName,
+			message: `${label} contains a PRIVATE key block; provide only an Ed25519 SPKI PUBLIC key (value redacted)`,
+		});
+		return false;
+	}
+	try {
+		const keyObj = createPublicKey(pem);
+		if (keyObj.asymmetricKeyType !== "ed25519") {
+			errors.push({
+				code: "INVALID_LICENSE_PUBLIC_KEY_PEM",
+				key: keyName,
+				message: `${label} must be an Ed25519 public key (got "${keyObj.asymmetricKeyType ?? "unknown"}")`,
+			});
+			return false;
+		}
+	} catch {
+		errors.push({
+			code: "INVALID_LICENSE_PUBLIC_KEY_PEM",
+			key: keyName,
+			message: `${label} is not a valid Ed25519 SPKI PEM public key (value redacted)`,
+		});
+		return false;
+	}
+	return true;
+}
+
+function validateOfflineLicensePublicKeys(env, errors, warnings) {
+	const rawJson = typeof env.DENTE_LICENSE_PUBLIC_KEYS_JSON === "string"
+		? env.DENTE_LICENSE_PUBLIC_KEYS_JSON.trim()
+		: "";
+	const rawSinglePem = typeof env.DENTE_LICENSE_PUBLIC_KEY_PEM === "string"
+		? env.DENTE_LICENSE_PUBLIC_KEY_PEM.trim()
+		: "";
+	const rawSingleKid = typeof env.DENTE_LICENSE_PUBLIC_KEY_ID === "string"
+		? env.DENTE_LICENSE_PUBLIC_KEY_ID
+		: "";
+
+	if (!rawJson && !rawSinglePem) {
+		warnings.push(
+			"Neither DENTE_LICENSE_PUBLIC_KEYS_JSON nor DENTE_LICENSE_PUBLIC_KEY_PEM is set; offline Ed25519 license certificate verification will return UnknownSigningKey",
+		);
+		return;
+	}
+
+	if (rawJson) {
+		let parsed;
+		try {
+			parsed = JSON.parse(rawJson);
+		} catch {
+			errors.push({
+				code: "INVALID_LICENSE_PUBLIC_KEYS_JSON",
+				key: "DENTE_LICENSE_PUBLIC_KEYS_JSON",
+				message: "DENTE_LICENSE_PUBLIC_KEYS_JSON is not valid JSON (value redacted)",
+			});
+		}
+		if (parsed !== undefined) {
+			if (Array.isArray(parsed)) {
+				if (parsed.length === 0) {
+					errors.push({
+						code: "INVALID_LICENSE_PUBLIC_KEYS_JSON",
+						key: "DENTE_LICENSE_PUBLIC_KEYS_JSON",
+						message: "DENTE_LICENSE_PUBLIC_KEYS_JSON array must contain at least one { keyId, publicKeyPem } entry",
+					});
+				} else {
+					const seenKids = new Set();
+					for (let i = 0; i < parsed.length; i += 1) {
+						const item = parsed[i];
+						if (!isPlainRecord(item)) {
+							errors.push({
+								code: "INVALID_LICENSE_PUBLIC_KEYS_JSON",
+								key: "DENTE_LICENSE_PUBLIC_KEYS_JSON",
+								message: `DENTE_LICENSE_PUBLIC_KEYS_JSON[${i}] must be an object with keyId and publicKeyPem`,
+							});
+							continue;
+						}
+						const kid = typeof item.keyId === "string" ? item.keyId.trim() : "";
+						if (!kid) {
+							errors.push({
+								code: "INVALID_LICENSE_PUBLIC_KEYS_JSON",
+								key: "DENTE_LICENSE_PUBLIC_KEYS_JSON",
+								message: `DENTE_LICENSE_PUBLIC_KEYS_JSON[${i}].keyId must be a non-empty string`,
+							});
+							continue;
+						}
+						if (seenKids.has(kid)) {
+							errors.push({
+								code: "INVALID_LICENSE_PUBLIC_KEYS_JSON",
+								key: "DENTE_LICENSE_PUBLIC_KEYS_JSON",
+								message: `DENTE_LICENSE_PUBLIC_KEYS_JSON contains duplicate keyId "${kid}"`,
+							});
+							continue;
+						}
+						seenKids.add(kid);
+						if (typeof item.publicKeyPem !== "string") {
+							errors.push({
+								code: "INVALID_LICENSE_PUBLIC_KEYS_JSON",
+								key: "DENTE_LICENSE_PUBLIC_KEYS_JSON",
+								message: `DENTE_LICENSE_PUBLIC_KEYS_JSON[${i}].publicKeyPem must be a string`,
+							});
+							continue;
+						}
+						validateEd25519PublicKeyPem(
+							item.publicKeyPem,
+							"DENTE_LICENSE_PUBLIC_KEYS_JSON",
+							`DENTE_LICENSE_PUBLIC_KEYS_JSON["${kid}"]`,
+							errors,
+						);
+					}
+				}
+			} else if (isPlainRecord(parsed)) {
+				const entries = Object.entries(parsed);
+				if (entries.length === 0) {
+					errors.push({
+						code: "INVALID_LICENSE_PUBLIC_KEYS_JSON",
+						key: "DENTE_LICENSE_PUBLIC_KEYS_JSON",
+						message: "DENTE_LICENSE_PUBLIC_KEYS_JSON object must contain at least one keyId -> PEM entry",
+					});
+				} else {
+					for (const [rawKid, val] of entries) {
+						const kid = rawKid.trim();
+						if (!kid) {
+							errors.push({
+								code: "INVALID_LICENSE_PUBLIC_KEYS_JSON",
+								key: "DENTE_LICENSE_PUBLIC_KEYS_JSON",
+								message: "DENTE_LICENSE_PUBLIC_KEYS_JSON contains an empty keyId",
+							});
+							continue;
+						}
+						if (typeof val !== "string") {
+							errors.push({
+								code: "INVALID_LICENSE_PUBLIC_KEYS_JSON",
+								key: "DENTE_LICENSE_PUBLIC_KEYS_JSON",
+								message: `DENTE_LICENSE_PUBLIC_KEYS_JSON["${kid}"] must be a PEM string`,
+							});
+							continue;
+						}
+						validateEd25519PublicKeyPem(
+							val,
+							"DENTE_LICENSE_PUBLIC_KEYS_JSON",
+							`DENTE_LICENSE_PUBLIC_KEYS_JSON["${kid}"]`,
+							errors,
+						);
+					}
+				}
+			} else {
+				errors.push({
+					code: "INVALID_LICENSE_PUBLIC_KEYS_JSON",
+					key: "DENTE_LICENSE_PUBLIC_KEYS_JSON",
+					message: "DENTE_LICENSE_PUBLIC_KEYS_JSON must be a JSON object or array of { keyId, publicKeyPem }",
+				});
+			}
+		}
+	}
+
+	if (rawSinglePem) {
+		validateEd25519PublicKeyPem(
+			rawSinglePem,
+			"DENTE_LICENSE_PUBLIC_KEY_PEM",
+			"DENTE_LICENSE_PUBLIC_KEY_PEM",
+			errors,
+		);
+		if (env.DENTE_LICENSE_PUBLIC_KEY_ID !== undefined && !rawSingleKid.trim()) {
+			warnings.push(
+				'DENTE_LICENSE_PUBLIC_KEY_ID is blank; runtime falls back to keyId "default"',
+			);
+		}
+	}
+}
+
+function validateProcessRoleAndRuntimeFlags(env, errors, warnings) {
+	const rawRole = typeof env.DENTE_PROCESS_ROLE === "string" ? env.DENTE_PROCESS_ROLE.trim() : "";
+	if (rawRole) {
+		const normalized = rawRole.toLowerCase();
+		if (!VALID_DENTE_PROCESS_ROLES.has(normalized)) {
+			errors.push({
+				code: "INVALID_DENTE_PROCESS_ROLE",
+				key: "DENTE_PROCESS_ROLE",
+				message: `DENTE_PROCESS_ROLE must be one of "all", "api", "worker" (got "${rawRole}")`,
+			});
+		}
+	}
+
+	const trustProxy = typeof env.TRUST_PROXY === "string" ? env.TRUST_PROXY.trim() : "";
+	if (trustProxy && trustProxy !== "0" && trustProxy !== "1") {
+		warnings.push(
+			`TRUST_PROXY="${trustProxy}" is ignored by Fastify serverModules (expects exact "1" to enable)`,
+		);
+	}
+
+	const denteTrustProxy = typeof env.DENTE_TRUST_PROXY === "string" ? env.DENTE_TRUST_PROXY.trim() : "";
+	if (denteTrustProxy && denteTrustProxy !== "true" && denteTrustProxy !== "false") {
+		warnings.push(
+			`DENTE_TRUST_PROXY="${denteTrustProxy}" is ignored by whitelabelRoutes (expects exact "true" to enable)`,
+		);
+	}
+
+	const disableMdns = typeof env.DENTE_DISABLE_MDNS === "string" ? env.DENTE_DISABLE_MDNS.trim() : "";
+	if (disableMdns && disableMdns !== "0" && disableMdns !== "1") {
+		warnings.push(
+			`DENTE_DISABLE_MDNS="${disableMdns}" is ignored by lanDiscoveryService (expects exact "1" to disable)`,
+		);
+	}
+
+	const disableLanDiscovery = typeof env.DENTE_DISABLE_LAN_DISCOVERY === "string"
+		? env.DENTE_DISABLE_LAN_DISCOVERY.trim().toLowerCase()
+		: "";
+	if (
+		disableLanDiscovery &&
+		!["0", "1", "true", "false"].includes(disableLanDiscovery)
+	) {
+		warnings.push(
+			`DENTE_DISABLE_LAN_DISCOVERY="${env.DENTE_DISABLE_LAN_DISCOVERY.trim()}" is unexpected (expects "1", "true", "0", or "false")`,
+		);
+	}
+
+	const disableLanMesh = typeof env.DISABLE_LAN_MESH === "string" ? env.DISABLE_LAN_MESH.trim() : "";
+	if (disableLanMesh && disableLanMesh !== "true" && disableLanMesh !== "false") {
+		warnings.push(
+			`DISABLE_LAN_MESH="${disableLanMesh}" is ignored by startDenteApiServer (expects exact "true" to disable)`,
+		);
+	}
+}
 
 /**
  * Calculates Shannon entropy in bits per character.
@@ -567,6 +819,8 @@ export function validateProductionEnv(env) {
 	validateDualDbIsolation(env, errors);
 	validatePgBouncerAndPubSub(env, errors, warnings);
 	validateAiGatewayConfig(env, errors, warnings);
+	validateOfflineLicensePublicKeys(env, errors, warnings);
+	validateProcessRoleAndRuntimeFlags(env, errors, warnings);
 
 	const awsEndpoint = env.AWS_ENDPOINT?.trim();
 	if (awsEndpoint) {

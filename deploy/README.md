@@ -140,3 +140,33 @@ RELAY_SECRET=тот_же_секрет_что_и_в_deploy_env
 - **Файрвол UFW:** Открыты только порты 22 (SSH), 80 (HTTP) и 443 (HTTPS/QUIC). Порты баз данных и внутренних микросервисов изолированы внутри Docker сети.
 - **Заголовки безопасности:** Автоматические HSTS (`max-age=31536000`), CSP, `X-Content-Type-Options: nosniff`.
 - **Защита от сбоев:** При перезагрузке VPS контейнеры поднимаются автоматически (`restart: always`).
+
+---
+
+## 🇷🇺 Боевой кластер РФ (152-ФЗ): `deploy/rf-prod/`
+
+Файл `deploy/docker-compose.prod.yml` предназначен только для лёгкого VPS (онлайн-запись `booking-server`, туннель `cloud-relay`, `caddy`, `redis`). Полный продакшен-кластер с медицинской БД (`dente-api-1/2`, PG18 с `FORCE RLS`, PgBouncer, Valkey, WAL-G и отдельным Control Plane без ПДн) находится в `deploy/rf-prod/`:
+
+- `deploy/rf-prod/docker-compose.prod.yml` — узел 1 (мед. контур `dente_tenant_med`).
+- `deploy/rf-prod/docker-compose.control-plane.yml` — узел 2 (Zero-PHI `dente_control_plane` + `cloud-relay`).
+- `deploy/rf-prod/.env.prod.example` — шаблон переменных окружения без реальных секретов.
+
+Ключевые переменные окружения для `dente-api`:
+
+| Переменная | Назначение |
+| --- | --- |
+| `PG_TENANT_APP_USER` / `PG_TENANT_APP_PASSWORD` | Выделенная runtime-роль PG18 (`NOSUPERUSER NOBYPASSRLS`) для обязательного `FORCE RLS` |
+| `DENTE_PROCESS_ROLE` | Роль процесса API: `all`, `api` или `worker` |
+| `DENTE_DISABLE_MDNS` | `1` отключает mDNS-обзор в облачных контейнерах |
+| `DENTE_DISABLE_LAN_DISCOVERY` | `1` или `true` отключает UDP/mDNS LAN-ответчик |
+| `DISABLE_LAN_MESH` | `true` отключает UDP multicast LAN Mesh (`:4101`) |
+| `TRUST_PROXY` / `DENTE_TRUST_PROXY` | `TRUST_PROXY=1` (Fastify) и `DENTE_TRUST_PROXY=true` (`whitelabelRoutes`) за доверенным Caddy |
+| `DENTE_LICENSE_PUBLIC_KEYS_JSON` | JSON-словарь `{ "<keyId>": "<SPKI PEM>" }` или массив `[{ "keyId": "...", "publicKeyPem": "..." }]` публичных ключей Ed25519 для офлайн-сертификатов лицензий |
+| `DENTE_LICENSE_PUBLIC_KEY_PEM` / `DENTE_LICENSE_PUBLIC_KEY_ID` | Одиночный публичный ключ Ed25519 SPKI PEM и его идентификатор (по умолчанию `"default"`, должен совпадать с `DENTE_SAAS_LICENSE_KEY_ID` на узле 2) |
+
+Перед каждым выкатом запустите проверку окружения и прав runtime-роли БД:
+
+```bash
+node deploy/rf-prod/scripts/preflight-env-check.mjs --env-file deploy/rf-prod/.env.prod
+node deploy/rf-prod/scripts/preflight-env-check.mjs --env-file deploy/rf-prod/.env.prod --check-db-role
+```

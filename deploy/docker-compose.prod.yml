@@ -1,6 +1,10 @@
 # ==============================================================================
-# DENTE DENTAL CRM — PRODUCTION CLOUD VPS DOCKER COMPOSE
+# DENTE DENTAL CRM — LIGHTWEIGHT 24/7 CLOUD VPS DOCKER COMPOSE
 # ==============================================================================
+# Scope: booking-server + cloud-relay + caddy + redis (clinic edge tunnel & 24/7 booking).
+# For the full 152-FZ RF production cluster (dente-api-1/2, PG18 FORCE RLS, PgBouncer,
+# Valkey, WAL-G, Control Plane), use deploy/rf-prod/docker-compose.prod.yml and
+# deploy/rf-prod/docker-compose.control-plane.yml (validated via preflight-env-check.mjs).
 # Services:
 #   1. caddy: Auto TLS (Let's Encrypt / ZeroSSL), HTTP/3 QUIC, Zstd/Gzip
 #   2. cloud-relay: WebSocket tunnel gateway for clinic PC & lab technicians
@@ -99,6 +103,7 @@ services:
     expose:
       - "3000"
     environment:
+      - NODE_ENV=production
       - PORT=3000
       - DOMAIN=${DOMAIN:?DOMAIN is required in .env}
       - CLINIC_NAME=${CLINIC_NAME:?CLINIC_NAME is required in .env}

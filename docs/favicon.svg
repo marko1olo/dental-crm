@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <rect width="100" height="100" rx="20" fill="#090d16"/>
-  <path d="M30 70 L50 25 L70 70 L55 70 L50 55 L45 70 Z" fill="#00ffcc"/>
-  <circle cx="50" cy="40" r="6" fill="#ff3366"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="DENTE">
+  <rect width="64" height="64" rx="14" fill="#0f172a"/>
+  <path d="M18 16h14c10.5 0 18 7.2 18 16s-7.5 16-18 16H18V16zm9 8v16h5c5.8 0 10-3.4 10-8s-4.2-8-10-8h-5z" fill="#0d9488"/>
+  <rect x="18" y="16" width="9" height="32" rx="2" fill="#2ccab5"/>
 </svg>

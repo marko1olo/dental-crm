@@ -137,6 +137,14 @@ services:
       - HOST=0.0.0.0
       - TZ=${TZ:-Europe/Moscow}
       - DENTE_DEPLOYMENT_MODE=cloud_saas
+      - DENTE_PROCESS_ROLE=${DENTE_PROCESS_ROLE:-all}
+      - DENTE_DISABLE_MDNS=${DENTE_DISABLE_MDNS:-1}
+      - DENTE_DISABLE_LAN_DISCOVERY=${DENTE_DISABLE_LAN_DISCOVERY:-1}
+      - DISABLE_LAN_MESH=${DISABLE_LAN_MESH:-true}
+      # Both proxy flags are intentionally set behind Caddy on internal dente-tenant-app-net
+      # (serverModules reads TRUST_PROXY=1; whitelabelRoutes reads DENTE_TRUST_PROXY=true).
+      - TRUST_PROXY=${TRUST_PROXY:-1}
+      - DENTE_TRUST_PROXY=${DENTE_TRUST_PROXY:-true}
       - PGBOUNCER_TRANSACTION_MODE=1
       - PG_POOL_MAX=10
       - DATABASE_URL=postgresql://${PG_TENANT_APP_USER:?PG_TENANT_APP_USER is required}:${PG_TENANT_APP_PASSWORD:?PG_TENANT_APP_PASSWORD is required}@pgbouncer:6432/${PG_TENANT_DB:-dente_tenant_med}?sslmode=prefer
@@ -154,6 +162,11 @@ services:
       - DENTE_WEBHOOK_SECRET=${DENTE_WEBHOOK_SECRET:?DENTE_WEBHOOK_SECRET is required}
       - VAULT_KEK_HEX=${VAULT_KEK_HEX:?VAULT_KEK_HEX is required}
       - ED25519_MANIFEST_PUBLIC_KEY_B64=${ED25519_MANIFEST_PUBLIC_KEY_B64:?ED25519_MANIFEST_PUBLIC_KEY_B64 is required}
+      # Offline Ed25519 license verification keys (ed25519LicenseCrypto.ts).
+      # Supply either DENTE_LICENSE_PUBLIC_KEYS_JSON (object map or array) or single PEM + KEY_ID matching Node 2 DENTE_SAAS_LICENSE_KEY_ID.
+      - DENTE_LICENSE_PUBLIC_KEYS_JSON=${DENTE_LICENSE_PUBLIC_KEYS_JSON:-}
+      - DENTE_LICENSE_PUBLIC_KEY_PEM=${DENTE_LICENSE_PUBLIC_KEY_PEM:-}
+      - DENTE_LICENSE_PUBLIC_KEY_ID=${DENTE_LICENSE_PUBLIC_KEY_ID:-}
     depends_on:
       pgbouncer:
         condition: service_healthy
@@ -197,6 +210,14 @@ services:
       - HOST=0.0.0.0
       - TZ=${TZ:-Europe/Moscow}
       - DENTE_DEPLOYMENT_MODE=cloud_saas
+      - DENTE_PROCESS_ROLE=${DENTE_PROCESS_ROLE:-all}
+      - DENTE_DISABLE_MDNS=${DENTE_DISABLE_MDNS:-1}
+      - DENTE_DISABLE_LAN_DISCOVERY=${DENTE_DISABLE_LAN_DISCOVERY:-1}
+      - DISABLE_LAN_MESH=${DISABLE_LAN_MESH:-true}
+      # Both proxy flags are intentionally set behind Caddy on internal dente-tenant-app-net
+      # (serverModules reads TRUST_PROXY=1; whitelabelRoutes reads DENTE_TRUST_PROXY=true).
+      - TRUST_PROXY=${TRUST_PROXY:-1}
+      - DENTE_TRUST_PROXY=${DENTE_TRUST_PROXY:-true}
       - PGBOUNCER_TRANSACTION_MODE=1
       - PG_POOL_MAX=10
       - DATABASE_URL=postgresql://${PG_TENANT_APP_USER:?PG_TENANT_APP_USER is required}:${PG_TENANT_APP_PASSWORD:?PG_TENANT_APP_PASSWORD is required}@pgbouncer:6432/${PG_TENANT_DB:-dente_tenant_med}?sslmode=prefer
@@ -214,6 +235,11 @@ services:
       - DENTE_WEBHOOK_SECRET=${DENTE_WEBHOOK_SECRET:?DENTE_WEBHOOK_SECRET is required}
       - VAULT_KEK_HEX=${VAULT_KEK_HEX:?VAULT_KEK_HEX is required}
       - ED25519_MANIFEST_PUBLIC_KEY_B64=${ED25519_MANIFEST_PUBLIC_KEY_B64:?ED25519_MANIFEST_PUBLIC_KEY_B64 is required}
+      # Offline Ed25519 license verification keys (ed25519LicenseCrypto.ts).
+      # Supply either DENTE_LICENSE_PUBLIC_KEYS_JSON (object map or array) or single PEM + KEY_ID matching Node 2 DENTE_SAAS_LICENSE_KEY_ID.
+      - DENTE_LICENSE_PUBLIC_KEYS_JSON=${DENTE_LICENSE_PUBLIC_KEYS_JSON:-}
+      - DENTE_LICENSE_PUBLIC_KEY_PEM=${DENTE_LICENSE_PUBLIC_KEY_PEM:-}
+      - DENTE_LICENSE_PUBLIC_KEY_ID=${DENTE_LICENSE_PUBLIC_KEY_ID:-}
     depends_on:
       pgbouncer:
         condition: service_healthy

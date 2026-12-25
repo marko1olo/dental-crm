@@ -37,6 +37,7 @@ import {
 	printThermalReceipt,
 	printSanpinLabel,
 } from "../lib/hardwarePrinting";
+import { getRuntimePerformanceMonitor } from "../utils/telemetry/runtimePerformanceMonitor";
 import {
 	detectPlatform,
 	isDesktopExe,
@@ -114,6 +115,10 @@ function restoreGlobals(): void {
 }
 
 test("Omni-Platform Adaptor & Multi-Environment Invariants Suite", async (t) => {
+	t.after(() => {
+		getRuntimePerformanceMonitor().stop();
+		restoreGlobals();
+	});
 	t.afterEach(() => {
 		restoreGlobals();
 	});
@@ -350,11 +355,13 @@ test("Omni-Platform Adaptor & Multi-Environment Invariants Suite", async (t) => 
 	await t.test("10. OmniPlatform Contract: unified adapter interface", async () => {
 		setMockWindow({
 			innerWidth: 1440,
+			location: { hostname: "localhost", protocol: "https:" },
 			matchMedia: (query: string) => ({
 				matches: query === "(pointer: fine)",
 			}),
 		});
 		setMockNavigator({ maxTouchPoints: 0, onLine: true });
+		setMockFetch(async () => ({ ok: true, status: 200 }));
 
 		assert.ok(omniPlatform, "omniPlatform singleton must exist");
 		assert.equal(omniPlatform.environment, "web_browser");
@@ -625,10 +632,52 @@ test("Omni-Platform Adaptor & Multi-Environment Invariants Suite", async (t) => 
 
 		assert.equal(isServiceWorkerSupported(), true);
 		assert.equal(await isServiceWorkerActive(), true);
+
+		// Web/PWA on HTTPS allows registration
+		setMockWindow({
+			location: { protocol: "https:" },
+			matchMedia: () => ({ matches: false }),
+		});
 		const regSuccess = await registerPwaServiceWorker("/custom-sw.js");
 		assert.equal(regSuccess, true);
 		assert.equal(registeredUrl, "/custom-sw.js");
 		assert.equal(registeredScope, "/");
+
+		// Non-HTTP(S) schemes (Electron file://, Capacitor capacitor://) must skip SW registration
+		registeredUrl = "";
+		setMockWindow({
+			location: { protocol: "file:" },
+			matchMedia: () => ({ matches: false }),
+		});
+		assert.equal(await registerPwaServiceWorker("/blocked-file-sw.js"), false);
+		assert.equal(registeredUrl, "");
+
+		setMockWindow({
+			location: { protocol: "capacitor:" },
+			matchMedia: () => ({ matches: false }),
+		});
+		assert.equal(await registerPwaServiceWorker("/blocked-cap-sw.js"), false);
+		assert.equal(registeredUrl, "");
+
+		// Native Electron / Android APK must skip SW registration even on https://
+		setMockWindow({
+			location: { protocol: "https:" },
+			electron: {},
+			matchMedia: () => ({ matches: false }),
+		});
+		assert.equal(await registerPwaServiceWorker("/blocked-electron-sw.js"), false);
+		assert.equal(registeredUrl, "");
+
+		setMockWindow({
+			location: { protocol: "https:" },
+			Capacitor: {
+				isNativePlatform: () => true,
+				getPlatform: () => "android",
+			},
+			matchMedia: () => ({ matches: false }),
+		});
+		assert.equal(await registerPwaServiceWorker("/blocked-android-sw.js"), false);
+		assert.equal(registeredUrl, "");
 	});
 
 	await t.test("15. Desktop EXE: Direct TCP socket ESC/POS printing (bypasses Windows print dialog)", async () => {
