@@ -9,10 +9,10 @@ export function renderCleaningControlRowsHtml(
 	const resolvedTz = resolveClinicTimeZone(clinicTimezone);
 	return records
 		.map((r, i) => {
-			const dt = new Date(r.timestamp);
+			const dt = r.timestamp ? new Date(r.timestamp) : new Date(Number.NaN);
 			const isValidDt = !Number.isNaN(dt.getTime());
-			const dateStr = isValidDt ? formatInClinicTz(dt, resolvedTz, "DD.MM.YYYY") : "—";
-			const timeStr = isValidDt ? formatInClinicTz(dt, resolvedTz, "HH:mm") : "";
+			const dateStr = isValidDt ? formatInClinicTz(dt, resolvedTz, "DD.MM.YYYY") : (r.displayDateRu || "—");
+			const timeStr = isValidDt ? formatInClinicTz(dt, resolvedTz, "HH:mm") : (r.displayTimeRu || "");
 			const azoLabel = r.isAzopyramNegative ? "Отрицат." : "ПОЛОЖИТ. (Кровь)";
 			const phenolLabel = r.isPhenolphthaleinNegative ? "Отрицат." : "ПОЛОЖИТ. (Щелочь)";
 			const verdictLabel = r.isBatchApproved ? "Допущено" : "БРАК (Повторная очистка)";
@@ -33,6 +33,9 @@ export function renderCleaningControlRowsHtml(
 			const operatorPositionHtml = r.operatorStaffPosition
 				? `<br/><span style="font-size: 7pt; color: #444;">${escapeHtml(r.operatorStaffPosition)}</span>`
 				: "";
+			const signatureHashHtml = r.electronicSignatureHash
+				? `<br/><span style="font-size: 6.5pt; color: #333; font-family: monospace;">${escapeHtml(r.electronicSignatureHash)}</span>`
+				: "";
 
 			return `<tr>
 				<td style="border: 1px solid #000; text-align: center; padding: 4px;">${i + 1}</td>
@@ -51,7 +54,7 @@ export function renderCleaningControlRowsHtml(
 					${r.rejectionReason ? `<br/><span style="font-size: 7pt; font-weight: normal; color: #b91c1c;">${escapeHtml(r.rejectionReason)}</span>` : ""}
 				</td>
 				<td style="border: 1px solid #000; padding: 4px; font-size: 7.5pt;">
-					${escapeHtml(operatorNameDisplay)}${operatorPositionHtml}
+					${escapeHtml(operatorNameDisplay)}${operatorPositionHtml}${signatureHashHtml}
 					${r.electronicStampVerified ? `<br/><strong style="font-size: 6.5pt; color: #000;">[ЭЦП ВАЛИДНА]</strong>` : ""}
 				</td>
 			</tr>`;

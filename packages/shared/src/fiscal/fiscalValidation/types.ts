@@ -12,6 +12,7 @@ export interface Format54FzFtsQrParams {
 	readonly fiscalDocumentNumber: number | string;
 	readonly fiscalSign: number | string;
 	readonly operationType: Ffd12OperationType | number;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export interface Parsed54FzQrResult {
@@ -33,6 +34,7 @@ export interface ComputeFpd54FzParams {
 	readonly issuedAt: Date | string;
 	readonly totalKopecks: number;
 	readonly operationType?: Ffd12OperationType | number | string | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export interface CashChangeResult {

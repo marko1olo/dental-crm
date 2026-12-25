@@ -14,7 +14,7 @@ import {
 import { renderCleaningControlRowsHtml } from "../pso/azopyramForm366RowsHtml.js";
 import { buildPsoPrintHtmlPayload } from "../pso/psoPrintHelper.js";
 import { DEFAULT_CLINIC_REQUISITES } from "../sterilization/types/bundleTypes.js";
-import { generatePsoAzopyramPrintHtml as generateSterilizationPsoHtml } from "../sterilization/psoAzopyramPrintHtml.js";
+import { generatePsoAzopyramPrintHtml as generateSterilizationPsoHtml } from "../sterilization/form366PrintHtml.js";
 import { generateSterilizationLogPrintHtml } from "../sterilization/sterilizationLogPrintHtml.js";
 import { generateCombinedInspectionDossierHtml } from "../sterilization/combinedInspectionDossierHtml.js";
 
@@ -128,6 +128,7 @@ describe("Журнал контроля предстерилизационной
 		assert.equal(azopyramHtml.includes("Zero-Mock"), false);
 		assert.equal(azopyramHtml.includes("undefined"), false);
 		assert.equal(azopyramHtml.includes("null"), false);
+		assert.equal(azopyramHtml.includes("text-transform: uppercase"), false);
 	});
 
 	it("не подставляет фейковые реквизиты, актёров, числа 50/3 и Zero-Mock при пустых данных", () => {
@@ -203,6 +204,8 @@ describe("Журнал контроля предстерилизационной
 		assert.equal(tbodyHtml.includes(">50<"), false, "Must not fabricate batchItemCount=50");
 		assert.equal(tbodyHtml.includes(">3<"), false, "Must not fabricate testedSampleCount=3");
 		assert.equal(outputs[0]?.includes('<div class="clinic-sub">'), false, "Empty clinic subheader must be omitted");
+		assert.equal(outputs[2]?.includes("text-transform: uppercase"), false, "Merged sterilization PSO HTML must not use text-transform: uppercase");
+		assert.equal(outputs[2]?.includes('<div class="clinic-sub">'), false, "Empty sterilization clinic subheader must be omitted");
 	});
 
 	it("рендерит azopyramForm366RowsHtml строго в clinicTimezone на переходе суток 21:30Z и 22:30Z", () => {

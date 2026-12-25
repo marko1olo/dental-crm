@@ -6,7 +6,18 @@
 import type { Ffd12OperationType } from "../ffd12Types.js";
 import { sha256Hex } from "../../sync/hashing.js";
 import { kopecksToNumericString, kopecksToRubles, safeParseKopecks, toExactKopecks } from "../../money.js";
+import { getClinicWallClockParts, resolveClinicTimeZone } from "../../time/clinicTime.js";
 import type { ComputeFpd54FzParams, Format54FzFtsQrParams, Parsed54FzQrResult } from "./types.js";
+
+function formatFfd12Timestamp(dateObj: Date, clinicTimezone?: string | null): string {
+	const parts = getClinicWallClockParts(dateObj, resolveClinicTimeZone(clinicTimezone));
+	const year = String(parts.year).padStart(4, "0");
+	const month = String(parts.month).padStart(2, "0");
+	const day = String(parts.day).padStart(2, "0");
+	const hours = String(parts.hour).padStart(2, "0");
+	const minutes = String(parts.minute).padStart(2, "0");
+	return `${year}${month}${day}T${hours}${minutes}`;
+}
 
 /**
  * Computes deterministic statutory 54-FZ FFD 1.2 Fiscal Sign (ФПД / ФП, Tag 1077).
@@ -27,12 +38,7 @@ export function computeFpd54Fz(params: ComputeFpd54FzParams): string {
 		throw new Error("Некорректная дата чека для вычисления ФПД");
 	}
 
-	const year = dateObj.getFullYear();
-	const month = String(dateObj.getMonth() + 1).padStart(2, "0");
-	const day = String(dateObj.getDate()).padStart(2, "0");
-	const hours = String(dateObj.getHours()).padStart(2, "0");
-	const minutes = String(dateObj.getMinutes()).padStart(2, "0");
-	const timeStr = `${year}${month}${day}T${hours}${minutes}`;
+	const timeStr = formatFfd12Timestamp(dateObj, params.clinicTimezone);
 
 	let operCode = 1;
 	if (typeof params.operationType === "number") {
@@ -81,12 +87,7 @@ export function format54FzFtsQrString(params: Format54FzFtsQrParams): string {
 		throw new Error("Некорректная дата фискального чека для QR-кода");
 	}
 
-	const year = dateObj.getFullYear();
-	const month = String(dateObj.getMonth() + 1).padStart(2, "0");
-	const day = String(dateObj.getDate()).padStart(2, "0");
-	const hours = String(dateObj.getHours()).padStart(2, "0");
-	const minutes = String(dateObj.getMinutes()).padStart(2, "0");
-	const t = `${year}${month}${day}T${hours}${minutes}`;
+	const t = formatFfd12Timestamp(dateObj, params.clinicTimezone);
 
 	const s = kopecksToNumericString(toExactKopecks(Math.round(params.totalKopecks)));
 
@@ -196,6 +197,18 @@ export function parseAndValidate54FzFtsQrString(qrString: string): Parsed54FzQrR
 	}
 
 	const parsedDate = new Date(Date.UTC(year, month - 1, day, hours, minutes, seconds));
+	if (
+		Number.isNaN(parsedDate.getTime()) ||
+		parsedDate.getUTCFullYear() !== year ||
+		parsedDate.getUTCMonth() !== month - 1 ||
+		parsedDate.getUTCDate() !== day
+	) {
+		return {
+			isValid: false,
+			errorMessage: `Значение даты/времени '${tVal}' выходит за допустимые календарные пределы`,
+			rawParams: params,
+		};
+	}
 	const issuedAtIso = parsedDate.toISOString();
 
 	// 3. Validate sum 's' (format: XXXX.XX)

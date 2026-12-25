@@ -10,39 +10,56 @@ import {
 	type DisinfectantJournalRecord,
 	type GeneralCleaningJournalRecord,
 } from "../sanpinRegistryEngine.js";
-import type { ShiftAutopilotTemperatureRecord, ShiftAutopilotWasteRecord } from "./types.js";
+import type {
+	ShiftAutopilotBactericidalDeviceConfig,
+	ShiftAutopilotTemperatureEquipmentConfig,
+	ShiftAutopilotTemperatureRecord,
+	ShiftAutopilotWasteRecord,
+} from "./types.js";
 
-export function generateShiftBactericidalSessions(date: string, operatorFullName: string): BactericidalSessionRecord[] {
+export function generateShiftBactericidalSessions(
+	date: string,
+	operatorFullName: string,
+	devices?: readonly ShiftAutopilotBactericidalDeviceConfig[],
+): BactericidalSessionRecord[] {
+	const firstDevice = devices?.[0];
+	const secondDevice = devices?.[1];
+	const firstCumulative = firstDevice?.cumulativeHoursBeforeSession !== undefined
+		? firstDevice.cumulativeHoursBeforeSession + 0.5
+		: 0.5;
+	const secondCumulative = secondDevice?.cumulativeHoursBeforeSession !== undefined
+		? secondDevice.cumulativeHoursBeforeSession + 0.5
+		: 0.5;
 	return [
 		{
 			id: `bac-${date}-01`,
-			equipmentId: "BAC-DEZAR4-01",
-			roomName: "Кабинет №1 (Терапевтическая стоматология)",
-			deviceBrand: "Дезар-4 (КРОНТ-802)",
+			equipmentId: firstDevice?.equipmentId?.trim() || "BAC-01",
+			roomName: firstDevice?.roomName?.trim() || "Кабинет №1 (Терапевтическая стоматология)",
+			deviceBrand: firstDevice?.deviceBrand?.trim() || "",
 			date,
 			sessionStartTime: "08:00",
 			sessionEndTime: "08:30",
 			durationMinutes: 30,
 			durationHours: 0.5,
 			operatingMode: "pre_op_preparation",
-			cumulativeHoursAfterSession: 1421.0,
+			cumulativeHoursAfterSession: firstCumulative,
 			operatorStaffFullName: operatorFullName,
-			notes: "Предсменная подготовка воздуха. Наработка ламп 1421/8000 ч (Норма).",
+			notes: "Предсменная подготовка воздуха (норма).",
 		},
 		{
 			id: `bac-${date}-02`,
-			equipmentId: "BAC-DEZAR7-02",
-			roomName: "Кабинет №2 (Хирургическая стоматология / Имплантация)",
-			deviceBrand: "Дезар-7 (КРОНТ-803 настенный)",
+			equipmentId: secondDevice?.equipmentId?.trim() || "BAC-02",
+			roomName: secondDevice?.roomName?.trim() || "Кабинет №2 (Хирургическая стоматология / Имплантация)",
+			deviceBrand: secondDevice?.deviceBrand?.trim() || "",
 			date,
 			sessionStartTime: "14:00",
 			sessionEndTime: "14:30",
 			durationMinutes: 30,
 			durationHours: 0.5,
 			operatingMode: "post_cleaning",
-			cumulativeHoursAfterSession: 981.0,
+			cumulativeHoursAfterSession: secondCumulative,
 			operatorStaffFullName: operatorFullName,
-			notes: "Заключительное УФ-обеззараживание после уборки. Наработка 981/8000 ч (Норма).",
+			notes: "Заключительное УФ-обеззараживание после уборки (норма).",
 		},
 	];
 }
@@ -98,16 +115,24 @@ export function generateShiftDisinfectantRecords(date: string, operatorFullName:
 	];
 }
 
-export function generateShiftTemperatureRecords(date: string, operatorFullName: string): ShiftAutopilotTemperatureRecord[] {
+export function generateShiftTemperatureRecords(
+	date: string,
+	operatorFullName: string,
+	equipment?: ShiftAutopilotTemperatureEquipmentConfig,
+): ShiftAutopilotTemperatureRecord[] {
+	const equipmentName = equipment?.equipmentName?.trim() || "Фармацевтический холодильник";
+	const location = equipment?.location?.trim() || "Центральное стерилизационное отделение (ЦСО)";
+	const meterDeviceName = equipment?.meterDeviceName?.trim() || "Термометр медицинский";
+	const meterSerialNumber = equipment?.meterSerialNumber?.trim() || "";
 	return [
 		{
 			id: `temp-${date}-01`,
 			measurementDate: date,
 			measurementPeriod: "morning",
-			equipmentName: "Фармацевтический холодильник Pozis ХФ-250 №1",
-			location: "Центральное стерилизационное отделение (ЦСО)",
-			meterDeviceName: "Термометр ТМН-1 с поверкой",
-			meterSerialNumber: "SN-ТМН-4819",
+			equipmentName,
+			location,
+			meterDeviceName,
+			meterSerialNumber,
 			temperatureCelsius: 4.2,
 			relativeHumidityPercent: 55,
 			targetTempMinCelsius: 2.0,
@@ -119,10 +144,10 @@ export function generateShiftTemperatureRecords(date: string, operatorFullName: 
 			id: `temp-${date}-02`,
 			measurementDate: date,
 			measurementPeriod: "evening",
-			equipmentName: "Фармацевтический холодильник Pozis ХФ-250 №1",
-			location: "Центральное стерилизационное отделение (ЦСО)",
-			meterDeviceName: "Термометр ТМН-1 с поверкой",
-			meterSerialNumber: "SN-ТМН-4819",
+			equipmentName,
+			location,
+			meterDeviceName,
+			meterSerialNumber,
 			temperatureCelsius: 4.5,
 			relativeHumidityPercent: 54,
 			targetTempMinCelsius: 2.0,

@@ -231,6 +231,67 @@ describe("54-FZ FFD 1.2 Fiscal Validation & Decomposition Suite", () => {
 		it("rejects corrupted or incomplete QR strings", () => {
 			assert.equal(parseAndValidate54FzFtsQrString("").isValid, false);
 			assert.equal(parseAndValidate54FzFtsQrString("t=20261010T1545&s=100.00").isValid, false);
+			// Impossible calendar dates must be rejected instead of rolling over into March/May
+			assert.equal(
+				parseAndValidate54FzFtsQrString("t=20260230T1200&s=100.00&fn=9999078900012345&i=1&fp=1234567890&n=1").isValid,
+				false,
+			);
+			assert.equal(
+				parseAndValidate54FzFtsQrString("t=20250229T1200&s=100.00&fn=9999078900012345&i=1&fp=1234567890&n=1").isValid,
+				false,
+			);
+			assert.equal(
+				parseAndValidate54FzFtsQrString("t=20260229T1200&s=100.00&fn=9999078900012345&i=1&fp=1234567890&n=1").isValid,
+				false,
+			);
+			assert.equal(
+				parseAndValidate54FzFtsQrString("t=20260431T1200&s=100.00&fn=9999078900012345&i=1&fp=1234567890&n=1").isValid,
+				false,
+			);
+			// Leap day in leap year 2024 is valid
+			assert.equal(
+				parseAndValidate54FzFtsQrString("t=20240229T1200&s=100.00&fn=9999078900012345&i=1&fp=1234567890&n=1").isValid,
+				true,
+			);
+		});
+
+		it("formats QR timestamp and computes FPD strictly in clinicTimezone across midnight boundaries (MSK/Samara/Vladivostok)", () => {
+			const midnightInstant = "2026-12-31T20:30:00Z";
+			const baseQr = {
+				issuedAt: midnightInstant,
+				totalKopecks: 150000,
+				fnSerial: "9999078900012345",
+				fiscalDocumentNumber: 101,
+				fiscalSign: "1234567890",
+				operationType: "income" as const,
+			};
+
+			const qrDefault = format54FzFtsQrString(baseQr);
+			const qrMoscow = format54FzFtsQrString({ ...baseQr, clinicTimezone: "Europe/Moscow" });
+			const qrSamara = format54FzFtsQrString({ ...baseQr, clinicTimezone: "Europe/Samara" });
+			const qrVladivostok = format54FzFtsQrString({ ...baseQr, clinicTimezone: "Asia/Vladivostok" });
+
+			assert.equal(qrDefault, qrMoscow);
+			assert.ok(qrMoscow.startsWith("t=20261231T2330&"), `Expected MSK 20261231T2330, got ${qrMoscow}`);
+			assert.ok(qrSamara.startsWith("t=20270101T0030&"), `Expected Samara 20270101T0030, got ${qrSamara}`);
+			assert.ok(qrVladivostok.startsWith("t=20270101T0630&"), `Expected Vladivostok 20270101T0630, got ${qrVladivostok}`);
+
+			const baseFpd = {
+				fnSerial: "9999078900012345",
+				fiscalDocumentNumber: 101,
+				issuedAt: midnightInstant,
+				totalKopecks: 150000,
+				operationType: "income" as const,
+			};
+			const fpdDefault = computeFpd54Fz(baseFpd);
+			const fpdMoscow = computeFpd54Fz({ ...baseFpd, clinicTimezone: "Europe/Moscow" });
+			const fpdSamara = computeFpd54Fz({ ...baseFpd, clinicTimezone: "Europe/Samara" });
+			const fpdVladivostok = computeFpd54Fz({ ...baseFpd, clinicTimezone: "Asia/Vladivostok" });
+
+			assert.equal(fpdDefault, fpdMoscow);
+			assert.notEqual(fpdMoscow, fpdSamara);
+			assert.notEqual(fpdMoscow, fpdVladivostok);
+			assert.notEqual(fpdSamara, fpdVladivostok);
 		});
 	});
 

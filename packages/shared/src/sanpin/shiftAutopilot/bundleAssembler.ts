@@ -32,10 +32,10 @@ export function generateSanpinShiftAutopilotBundle(
 
 	const psoRecords = generateShiftPsoRecords(date, operatorFullName, operatorPosition);
 	const form257Records = generateShiftAutoclaveRecords(date, operatorFullName, operatorPosition, headNurseFullName);
-	const bactericidalSessions = generateShiftBactericidalSessions(date, operatorFullName);
+	const bactericidalSessions = generateShiftBactericidalSessions(date, operatorFullName, options.bactericidalDevices);
 	const cleaningRecords = generateShiftCleaningRecords(date, operatorFullName, headNurseFullName);
 	const disinfectantRecords = generateShiftDisinfectantRecords(date, operatorFullName);
-	const temperatureRecords = generateShiftTemperatureRecords(date, operatorFullName);
+	const temperatureRecords = generateShiftTemperatureRecords(date, operatorFullName, options.temperatureEquipment);
 	const wasteRecords = generateShiftWasteRecords(date, operatorFullName);
 
 	const totalPsoBatches = psoRecords.length;
@@ -73,7 +73,7 @@ export function generateSanpinShiftAutopilotBundle(
 			totalTempChecks,
 			totalWasteKg,
 			allProtocolsCompliant: true,
-			complianceStatementRu: `Смена ${date} полностью опечатана: ${totalPsoBatches} партии предстерилизационной очистки (${totalPsoItems} изд. / ${totalPsoSamplesTested} проб — норма 100%), ${totalSterilizationCycles} цикла стерилизации (${totalSterilePacks} пакетов, все 5 точек КТ ОК), рециркуляторы Дезар (${totalBactericidalMinutes} мин), термометрия (+4.2°C .. +4.5°C). Досье готово к проверке.`,
+			complianceStatementRu: `Смена ${date} полностью опечатана: ${totalPsoBatches} партии предстерилизационной очистки (${totalPsoItems} изд. / ${totalPsoSamplesTested} проб — норма 100%), ${totalSterilizationCycles} цикла стерилизации (${totalSterilePacks} пакетов, все 5 точек КТ ОК), бактерицидные рециркуляторы (${totalBactericidalMinutes} мин), термометрия (+4.2°C .. +4.5°C). Досье готово к проверке.`,
 		},
 	};
 }

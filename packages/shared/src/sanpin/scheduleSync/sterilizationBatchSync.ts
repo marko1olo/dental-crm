@@ -28,8 +28,8 @@ export function generateRetrospectivePsoRecordsFromDailyLoad(
 		return [];
 	}
 
-	const operatorName = options.operatorStaffFullName || "Смирнова А.В.";
-	const operatorPosition = options.operatorStaffPosition || "Медсестра ЦСО";
+	const operatorName = options.operatorStaffFullName?.trim() || "";
+	const operatorPosition = options.operatorStaffPosition || "";
 	const detergent = options.detergentBrand || "Оптимакс Про 1.0%";
 
 	const records: PsoJournalRecord[] = [];
@@ -130,11 +130,11 @@ export function generateRetrospectiveAutoclaveRecordsFromDailyLoad(
 		return [];
 	}
 
-	const operatorName = options.operatorStaffFullName || "Смирнова А.В.";
-	const operatorPosition = options.operatorStaffPosition || "Медсестра ЦСО";
-	const headNurse = options.headNurseFullName || "Иванова М.П.";
-	const sterilizerBrand = options.autoclaveBrandModel || "Melag Vacuklav 23B+";
-	const serialNumber = options.autoclaveSerialNumber || "VK-2024-8841";
+	const operatorName = options.operatorStaffFullName?.trim() || "";
+	const operatorPosition = options.operatorStaffPosition || "";
+	const headNurse = options.headNurseFullName?.trim() || "";
+	const sterilizerBrand = options.autoclaveBrandModel?.trim() || "";
+	const serialNumber = options.autoclaveSerialNumber || "";
 	const pkgMaterial = options.packageMaterial || "paper_self_seal_single";
 	const materialDef = getKraftMaterialDefinition(pkgMaterial);
 
@@ -211,7 +211,7 @@ export function generateRetrospectiveKraftPackagesFromDailyLoad(
 	}
 
 	const pkgMaterial = options.packageMaterial || "paper_self_seal_single";
-	const operatorName = options.operatorStaffFullName || "Смирнова А.В.";
+	const operatorName = options.operatorStaffFullName?.trim() || "";
 
 	const allRecords: KraftPackageRecord[] = [];
 

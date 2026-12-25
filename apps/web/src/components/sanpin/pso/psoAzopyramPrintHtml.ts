@@ -1,6 +1,90 @@
 import { escapeHtml } from "@dental/shared";
-import type { PsoPrintDocumentParams } from "./azopyramTypes";
+import type { PsoPrintDocumentParams, PsoPrintRecordItem } from "./azopyramTypes";
 import { renderCleaningControlRowsHtml } from "./azopyramForm366RowsHtml";
+
+export interface PsoTestRecordPrintInput {
+	readonly id: string;
+	readonly date: string;
+	readonly time: string;
+	readonly instrumentName: string;
+	readonly batchItemCount: number;
+	readonly testedSampleCount: number;
+	readonly isAzopyramNegative: boolean;
+	readonly isPhenolphthaleinNegative: boolean;
+	readonly detergentBrand: string;
+	readonly isBatchApproved: boolean;
+	readonly rejectionReason?: string | null | undefined;
+	readonly operatorFullName: string;
+	readonly operatorPosition?: string | undefined;
+	readonly electronicSignatureHash?: string | undefined;
+	readonly notes?: string | undefined;
+	readonly createdAt?: string | undefined;
+}
+
+export interface PsoClinicRequisitesInput {
+	readonly clinicName?: string | undefined;
+	readonly licenseNumber?: string | undefined;
+	readonly address?: string | undefined;
+	readonly ogrn?: string | undefined;
+	readonly inn?: string | undefined;
+	readonly chiefDoctorFullName?: string | undefined;
+	readonly seniorNurseFullName?: string | undefined;
+}
+
+function formatPsoDateDisplay(rawDate: string): string {
+	const trimmed = rawDate.trim();
+	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+	if (match) {
+		return `${match[3]}.${match[2]}.${match[1]}`;
+	}
+	return trimmed;
+}
+
+export function mapPsoTestRecordsToPrintDocumentParams(
+	records: readonly PsoTestRecordPrintInput[],
+	clinicInfo?: PsoClinicRequisitesInput,
+	options?: { readonly clinicTimezone?: string | undefined; readonly dateRangeTextRu?: string | undefined },
+): PsoPrintDocumentParams {
+	const mappedRecords: PsoPrintRecordItem[] = records.map((r) => {
+		const hasDisplayDate = r.date.trim().length > 0;
+		const displayDateRu = hasDisplayDate ? formatPsoDateDisplay(r.date) : undefined;
+		const displayTimeRu = r.time.trim() || undefined;
+		return {
+			id: r.id,
+			timestamp: hasDisplayDate ? "" : (r.createdAt || ""),
+			displayDateRu,
+			displayTimeRu,
+			instrumentName: r.instrumentName,
+			batchItemCount: Number.isFinite(r.batchItemCount) && r.batchItemCount > 0 ? r.batchItemCount : null,
+			testedSampleCount: Number.isFinite(r.testedSampleCount) && r.testedSampleCount > 0 ? r.testedSampleCount : null,
+			reagentLot: "",
+			solutionTimeRu: "",
+			isAzopyramNegative: r.isAzopyramNegative,
+			isPhenolphthaleinNegative: r.isPhenolphthaleinNegative,
+			detergentBrand: r.detergentBrand,
+			isBatchApproved: r.isBatchApproved,
+			rejectionReason: r.rejectionReason ?? undefined,
+			operatorStaffFullName: r.operatorFullName,
+			operatorStaffPosition: r.operatorPosition ?? "",
+			electronicStampVerified: false,
+			electronicSignatureHash: r.electronicSignatureHash || undefined,
+			notes: r.notes,
+		};
+	});
+
+	return {
+		clinicName: clinicInfo?.clinicName ?? "",
+		clinicAddress: clinicInfo?.address ?? "",
+		ogrn: clinicInfo?.ogrn ?? "",
+		inn: clinicInfo?.inn ?? "",
+		licenseInfo: clinicInfo?.licenseNumber ?? "",
+		chiefDoctorFullName: clinicInfo?.chiefDoctorFullName ?? "",
+		headNurseFullName: clinicInfo?.seniorNurseFullName ?? "",
+		dateRangeTextRu: options?.dateRangeTextRu ?? "",
+		clinicTimezone: options?.clinicTimezone,
+		records: mappedRecords,
+	};
+}
 
 export function generatePsoAzopyramPrintHtml(params: PsoPrintDocumentParams): string {
 	const {
@@ -29,9 +113,9 @@ export function generatePsoAzopyramPrintHtml(params: PsoPrintDocumentParams): st
 		* { box-sizing: border-box; }
 		body { font-family: 'Times New Roman', Times, serif; font-size: 8.5pt; line-height: 1.15; color: #000; background: #fff; margin: 0; padding: 0; }
 		.doc-header { text-align: center; margin-bottom: 8px; }
-		.clinic-title { font-size: 11pt; font-weight: bold; text-transform: uppercase; }
+		.clinic-title { font-size: 11pt; font-weight: bold; }
 		.clinic-sub { font-size: 7.5pt; color: #222; margin-top: 1px; }
-		.doc-name { font-size: 11.5pt; font-weight: bold; text-transform: uppercase; margin-top: 5px; letter-spacing: 0.5px; }
+		.doc-name { font-size: 11.5pt; font-weight: bold; margin-top: 5px; letter-spacing: 0.5px; }
 		.doc-meta { font-size: 7.5pt; margin-top: 2px; color: #333; }
 		.doc-period { font-size: 8.5pt; font-weight: bold; margin-top: 3px; }
 		table.journal-table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 8pt; }
@@ -48,7 +132,7 @@ export function generatePsoAzopyramPrintHtml(params: PsoPrintDocumentParams): st
 		${clinicSubParts.length > 0 ? `<div class="clinic-sub">${clinicSubParts.join(" | ")}</div>` : ""}
 		<div class="doc-name">ЖУРНАЛ УЧЕТА КАЧЕСТВА ПРЕДСТЕРИЛИЗАЦИОННОЙ ОЧИСТКИ И АЗОПИРАМОВЫХ ПРОБ</div>
 		<div class="doc-meta">В соответствии с Регламентом стерилизации и предстерилизационной очистки изделий</div>
-		<div class="doc-period">${escapeHtml(dateRangeTextRu)}</div>
+		${dateRangeTextRu ? `<div class="doc-period">${escapeHtml(dateRangeTextRu)}</div>` : ""}
 	</div>
 
 	<table class="journal-table">

@@ -313,7 +313,7 @@ describe("54-FZ Fiscal Receipt Factory & FFD 1.2 Suite", () => {
 	});
 
 	it("1.11 Validates 54-FZ FTS QR-code string formatting and parsing compliance", () => {
-		const issuedAt = new Date(2026, 7, 23, 14, 30, 0); // Month is 0-indexed: 7 = August
+		const issuedAt = "2026-08-23T11:30:00.000Z"; // 14:30 in Europe/Moscow (+03:00)
 		const qrString = format54FzFtsQrString({
 			issuedAt,
 			totalKopecks: 450000,
@@ -321,6 +321,7 @@ describe("54-FZ Fiscal Receipt Factory & FFD 1.2 Suite", () => {
 			fiscalDocumentNumber: "12345",
 			fiscalSign: "9876543210",
 			operationType: "income",
+			clinicTimezone: "Europe/Moscow",
 		});
 
 		assert.equal(qrString, "t=20260823T1430&s=4500.00&fn=9960440301234567&i=12345&fp=9876543210&n=1");

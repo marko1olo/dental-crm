@@ -60,6 +60,8 @@ export interface PsoEvaluationResult {
 export interface PsoPrintRecordItem {
 	readonly id: string;
 	readonly timestamp: string;
+	readonly displayDateRu?: string | undefined;
+	readonly displayTimeRu?: string | undefined;
 	readonly instrumentName: string;
 	readonly batchItemCount?: number | null | undefined;
 	readonly testedSampleCount?: number | null | undefined;
@@ -73,6 +75,7 @@ export interface PsoPrintRecordItem {
 	readonly operatorStaffFullName: string;
 	readonly operatorStaffPosition: string;
 	readonly electronicStampVerified: boolean;
+	readonly electronicSignatureHash?: string | undefined;
 	readonly notes?: string | undefined;
 }
 

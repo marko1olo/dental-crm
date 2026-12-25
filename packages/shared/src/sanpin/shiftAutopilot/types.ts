@@ -13,13 +13,29 @@ import type {
 	PsoJournalRecord,
 } from "../sanpinRegistryEngine.js";
 
+export interface ShiftAutopilotBactericidalDeviceConfig {
+	readonly equipmentId?: string | undefined;
+	readonly roomName?: string | undefined;
+	readonly deviceBrand?: string | undefined;
+	readonly cumulativeHoursBeforeSession?: number | undefined;
+}
+
+export interface ShiftAutopilotTemperatureEquipmentConfig {
+	readonly equipmentName?: string | undefined;
+	readonly location?: string | undefined;
+	readonly meterDeviceName?: string | undefined;
+	readonly meterSerialNumber?: string | undefined;
+}
+
 export interface SanpinShiftAutopilotOptions {
-	date?: string;
-	operatorFullName?: string;
-	operatorPosition?: string;
-	headNurseFullName?: string;
-	clinicInfo?: Partial<ClinicLegalInfo>;
-	shiftNumber?: number;
+	date?: string | undefined;
+	operatorFullName?: string | undefined;
+	operatorPosition?: string | undefined;
+	headNurseFullName?: string | undefined;
+	clinicInfo?: Partial<ClinicLegalInfo> | undefined;
+	shiftNumber?: number | undefined;
+	bactericidalDevices?: readonly ShiftAutopilotBactericidalDeviceConfig[] | undefined;
+	temperatureEquipment?: ShiftAutopilotTemperatureEquipmentConfig | undefined;
 }
 
 export interface ShiftAutopilotWasteRecord {

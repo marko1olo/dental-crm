@@ -34,6 +34,7 @@ import {
 	generateZplLabelCode,
 } from "../kraftPackageGenerator.js";
 import type { KraftPackageRecord } from "../kraftPackageTypes.js";
+import { generateSanpinShiftAutopilotBundle } from "../sanpinShiftAutopilot.js";
 
 const XSS_SCRIPT = "<script>alert(1)</script>";
 const XSS_IMG = '<img src=x onerror=alert(1)>';
@@ -468,5 +469,45 @@ describe("Shared SanPiN XSS escaping, command-injection safety, Zero-Mock & TZ/D
 		assert.throws(() => calculatePackageExpiration("", "paper_self_seal_single"), RangeError);
 		assert.throws(() => calculatePackageExpiration("2026-02-31", "paper_self_seal_single"), RangeError);
 		assert.equal(evaluateKraftPackageStatus("not-a-date", false, "2026-10-01"), "expired");
+	});
+
+	it("shiftAutopilot secondary logs emit zero hardcoded fake serials/brands by default and honor passed equipment config", () => {
+		const defaultBundle = generateSanpinShiftAutopilotBundle({ date: "2026-10-01" });
+		const serialized = JSON.stringify(defaultBundle);
+		for (const forbidden of [
+			"SN-ТМН-4819",
+			"Pozis ХФ-250",
+			"ТМН-1",
+			"Дезар-4",
+			"Дезар-7",
+			"Дезар",
+			"КРОНТ",
+			"Смирнова А.В.",
+			"Иванова М.П.",
+		]) {
+			assert.equal(serialized.includes(forbidden), false, `Default shift bundle must not contain fake "${forbidden}"`);
+		}
+		assert.equal(defaultBundle.operatorFullName, "");
+		assert.equal(defaultBundle.temperatureRecords[0]?.meterSerialNumber, "");
+		assert.equal(defaultBundle.bactericidalSessions[0]?.deviceBrand, "");
+
+		const configuredBundle = generateSanpinShiftAutopilotBundle({
+			date: "2026-10-01",
+			operatorFullName: "Орлова И.К.",
+			bactericidalDevices: [
+				{ equipmentId: "REC-1", roomName: "Кабинет А", deviceBrand: "Рециркулятор А", cumulativeHoursBeforeSession: 10 },
+			],
+			temperatureEquipment: {
+				equipmentName: "Холодильник №3",
+				location: "Кабинет А",
+				meterDeviceName: "Термометр Л-1",
+				meterSerialNumber: "SN-9901",
+			},
+		});
+		assert.equal(configuredBundle.bactericidalSessions[0]?.equipmentId, "REC-1");
+		assert.equal(configuredBundle.bactericidalSessions[0]?.deviceBrand, "Рециркулятор А");
+		assert.equal(configuredBundle.bactericidalSessions[0]?.cumulativeHoursAfterSession, 10.5);
+		assert.equal(configuredBundle.temperatureRecords[0]?.equipmentName, "Холодильник №3");
+		assert.equal(configuredBundle.temperatureRecords[0]?.meterSerialNumber, "SN-9901");
 	});
 });

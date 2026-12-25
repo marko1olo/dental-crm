@@ -39,10 +39,14 @@ describe("SanPiN Registers — Synthetic Names Elimination & Regulatory Roles Ve
 		}
 	});
 
-	it("verifies regulatory statutory roles are used as clean defaults", () => {
+	it("verifies regulatory statutory roles and empty operator defaults without fake equipment serials", () => {
 		const bundle = generateSanpinShiftAutopilotBundle();
-		assert.equal(bundle.operatorFullName, "Медсестра ЦСО");
+		assert.equal(bundle.operatorFullName, "");
 		assert.equal(bundle.headNurseFullName, "Главная медсестра");
+		const bundleJson = JSON.stringify(bundle);
+		for (const forbidden of ["SN-ТМН-4819", "Pozis ХФ-250", "ТМН-1", "Дезар-4", "Дезар-7"]) {
+			assert.equal(bundleJson.includes(forbidden), false, `Shift bundle must not contain fake "${forbidden}"`);
+		}
 
 		const wasteB = createQuickClassBWasteRecord();
 		assert.equal(wasteB.operatorStaffFullName, "Медсестра процедурного кабинета");

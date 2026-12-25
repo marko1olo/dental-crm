@@ -365,7 +365,13 @@ describe("SanPiN 3.3686-21 Schedule & Appointments Synchronization Engine", () =
 				assert.strictEqual(r.isPhenolphthaleinNegative, true);
 				assert.ok(r.testedSampleCount >= 3);
 				assert.ok(r.id.startsWith("PSO-20260825-"));
+				assert.strictEqual(r.operatorStaffFullName, "");
 			}
+
+			const psoWithOperator = generateRetrospectivePsoRecordsFromDailyLoad(dailyLoad, {
+				operatorStaffFullName: "Кузнецова О.П.",
+			});
+			assert.strictEqual(psoWithOperator[0]?.operatorStaffFullName, "Кузнецова О.П.");
 		});
 
 		test("generates valid Form 257/у Autoclave records with digital stamps", () => {
@@ -380,6 +386,18 @@ describe("SanPiN 3.3686-21 Schedule & Appointments Synchronization Engine", () =
 			assert.strictEqual(r.chamberPoints.length, 5);
 			assert.strictEqual(r.areAllPointsPassed, true);
 			assert.ok(r.digitalStampHash.startsWith("DENTE-CSO-257-"));
+			assert.strictEqual(r.operatorStaffFullName, "");
+			assert.strictEqual(r.headNurseSignatureFullName, "");
+			assert.strictEqual(r.sterilizerBrandModel, "");
+
+			const autoWithStaff = generateRetrospectiveAutoclaveRecordsFromDailyLoad(dailyLoad, {
+				operatorStaffFullName: "Кузнецова О.П.",
+				headNurseFullName: "Морозова Е.Н.",
+				autoclaveBrandModel: "Euronda E10",
+			});
+			assert.strictEqual(autoWithStaff[0]?.operatorStaffFullName, "Кузнецова О.П.");
+			assert.strictEqual(autoWithStaff[0]?.headNurseSignatureFullName, "Морозова Е.Н.");
+			assert.strictEqual(autoWithStaff[0]?.sterilizerBrandModel, "Euronda E10");
 		});
 
 		test("generates KraftPackageRecord items with valid barcodes", () => {
@@ -391,6 +409,7 @@ describe("SanPiN 3.3686-21 Schedule & Appointments Synchronization Engine", () =
 				assert.strictEqual(pack.daysLifespan, 50);
 				assert.ok(pack.barcodeDataMatrixPayload.includes("АК-01"));
 				assert.ok(pack.barcodeDataMatrixPayload.includes("CYC"));
+				assert.strictEqual(pack.operatorName, "");
 			}
 		});
 	});

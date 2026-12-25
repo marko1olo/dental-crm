@@ -290,6 +290,34 @@ describe("Shared Fiscal 54-FZ & FFD 1.2 Suite", () => {
 		const res3 = parseAndValidate54FzFtsQrString(invalidN);
 		assert.equal(res3.isValid, false);
 		assert.ok(res3.errorMessage?.includes("Недопустимый признак расчета"));
+
+		// Impossible calendar date (Feb 30) must be rejected
+		const impossibleDate = "t=20260230T1200&s=25000.00&fn=9960440302145896&i=8491&fp=2910485910&n=1";
+		const res4 = parseAndValidate54FzFtsQrString(impossibleDate);
+		assert.equal(res4.isValid, false);
+		assert.ok(res4.errorMessage?.includes("календарные пределы"));
+	});
+
+	it("1.13b format54FzFtsQrString & computeFpd54Fz respect clinicTimezone across New Year midnight (MSK / Samara / Vladivostok)", () => {
+		const instant = "2026-12-31T20:30:00Z";
+		const common = {
+			issuedAt: instant,
+			totalKopecks: 1250050,
+			fnSerial: "9960440301234567",
+			fiscalDocumentNumber: 4821,
+			fiscalSign: "3920194821",
+			operationType: "income" as const,
+		};
+
+		assert.ok(format54FzFtsQrString({ ...common, clinicTimezone: "Europe/Moscow" }).startsWith("t=20261231T2330&"));
+		assert.ok(format54FzFtsQrString({ ...common, clinicTimezone: "Europe/Samara" }).startsWith("t=20270101T0030&"));
+		assert.ok(format54FzFtsQrString({ ...common, clinicTimezone: "Asia/Vladivostok" }).startsWith("t=20270101T0630&"));
+
+		const fpdMsk = computeFpd54Fz({ ...common, clinicTimezone: "Europe/Moscow" });
+		const fpdSam = computeFpd54Fz({ ...common, clinicTimezone: "Europe/Samara" });
+		const fpdVvo = computeFpd54Fz({ ...common, clinicTimezone: "Asia/Vladivostok" });
+		assert.notEqual(fpdMsk, fpdSam);
+		assert.notEqual(fpdSam, fpdVvo);
 	});
 
 	it("1.14 calculateProportionalMultiTenderRefund — Zero-loss proportional multi-tender partial refund", () => {
