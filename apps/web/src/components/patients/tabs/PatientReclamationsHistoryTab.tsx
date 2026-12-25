@@ -86,7 +86,7 @@ export interface PatientReclamationsHistoryTabProps {
 export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryTabProps> = React.memo(
 	function PatientReclamationsHistoryTab({
 		patientId,
-		patientName = "Пациент",
+		patientName = "",
 		doctorId,
 		doctorName,
 		onOpenWarrantyPassport,
@@ -244,7 +244,7 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 			if (onOpenWarrantyPassport) {
 				onOpenWarrantyPassport();
 			} else if (typeof window !== "undefined") {
-				emitClinicEvent("visit:open-warranty-passport", { patientId, patientName });
+				emitClinicEvent("visit:open-warranty-passport", { patientId, ...(patientName?.trim() ? { patientName: patientName.trim() } : {}) });
 			}
 		};
 
@@ -339,8 +339,8 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 						</div>
 						<div className="col-span-2 sm:col-span-1 p-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex flex-col gap-0.5">
 							<span className="text-[11px] font-semibold text-[var(--muted)]">Лечащий врач</span>
-							<span className="text-xs font-bold text-[var(--ink)] truncate" title={doctorName || "Врач клиники"}>
-								{doctorName || "Врач клиники"}
+							<span className="text-xs font-bold text-[var(--ink)] truncate" title={doctorName?.trim() || "—"}>
+								{doctorName?.trim() || "—"}
 							</span>
 						</div>
 					</div>
@@ -488,7 +488,7 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 							Претензий и рекламаций по качеству не зафиксировано
 						</h4>
 						<p className="text-xs text-[var(--muted)] max-w-md m-0 leading-relaxed">
-							Все выполненные клинические работы находятся на штатной гарантии клиники. По карте пациента {patientName} претензий по качеству лечения не зафиксировано.
+							Все выполненные клинические работы находятся на штатной гарантии клиники. {patientName?.trim() ? `По карте пациента ${patientName.trim()} претензий по качеству лечения не зафиксировано.` : "Претензий по качеству лечения не зафиксировано."}
 						</p>
 					</div>
 				)}
@@ -638,7 +638,7 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 									</div>
 									<ReclamationMedLegalActions
 										reclamationId={rec.id}
-										patientName={patientName ?? undefined}
+										patientName={patientName?.trim() || undefined}
 										receivedAt={rec.receivedAt}
 										zozppDeadlineAt={rec.zozppDeadlineAt}
 										vkkScheduledAt={rec.vkkScheduledAt}

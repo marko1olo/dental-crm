@@ -196,7 +196,7 @@ function formatMm(value: number | null): string {
  */
 export function buildAlveolarRidgeSoapProtocol(
 	measurement: AlveolarRidgeMeasurement,
-	patientName = "Пациент",
+	patientName = "",
 ): {
 	statusLocalis: string;
 	treatmentDescription: string;
@@ -214,7 +214,7 @@ export function buildAlveolarRidgeSoapProtocol(
 			: "не измерялась (требуется КЛКТ-замер врачом)";
 
 	const statusLocalis =
-		`КЛКТ-морфометрия ${jawRu} в области зуба #${measurement.toothFdi} (${patientName}):\n` +
+		`КЛКТ-морфометрия ${jawRu} в области зуба #${measurement.toothFdi}${patientName.trim() ? ` (${patientName.trim()})` : ""}:\n` +
 		`1. Объективные замеры костного гребня:\n` +
 		`   • ${heightLabelRu}: ${formatMm(measurement.crestHeightH_Mm)}.\n` +
 		`   • W2 (ширина гребня на 2 мм апикальнее вершины): ${formatMm(measurement.crestWidthW2_Mm)}.\n` +
@@ -243,7 +243,7 @@ export function buildAlveolarRidgeSoapProtocol(
  */
 export function exportAlveolarRidgeToEmr(
 	measurement: AlveolarRidgeMeasurement,
-	patientName = "Пациент",
+	patientName = "",
 	onApplyCallback?: ((diaryText: string) => void) | undefined,
 ): void {
 	const soap = buildAlveolarRidgeSoapProtocol(measurement, patientName);

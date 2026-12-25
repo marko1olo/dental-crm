@@ -43,7 +43,7 @@ export interface LoyaltyStudioModalProps {
 export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => {
 	const {
 		isOpen, onClose, clinicName = "", patientId,
-		patientName = "Пациент", medicalCardNumber = "№ —", currentInvoiceAmountKop = 0,
+		patientName = "", medicalCardNumber = "№ —", currentInvoiceAmountKop = 0,
 	} = props;
 	const clinicLabel = clinicName.trim() ? `${clinicName.trim()} • ` : "";
 
@@ -120,7 +120,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 			open={isOpen}
 			onClose={onClose}
 			title="Программа лояльности и скидок"
-			subtitle={`${clinicLabel}${patientName} • Медкарта ${medicalCardNumber}`}
+			subtitle={`${clinicLabel}${[patientName.trim(), `Медкарта ${medicalCardNumber}`].filter(Boolean).join(" • ")}`}
 			size="xl"
 			testId="loyalty-studio-modal"
 		>
@@ -426,7 +426,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 												type="text"
 												value={state.newFamilyGroupName}
 												onChange={(e) => state.setNewFamilyGroupName(e.target.value)}
-												placeholder={`Например: Семья ${patientName.split(" ")[0] || "Пациента"}`}
+												placeholder={patientName.trim() ? `Например: Семья ${patientName.trim().split(" ")[0]}` : "Название семейного кошелька"}
 												containerClassName="flex-1 min-w-[180px]"
 											/>
 											<DenteButton variant="secondary" size="md" onClick={state.handleCreateFamilyGroup}>

@@ -88,7 +88,7 @@ function printTaxCertificateHtml(
 	try {
 		const resolvedTz = resolveTaxTimeZone(clinicProfile?.timezone);
 		const issueDateRu = formatInClinicTz(new Date(), resolvedTz, "DD.MM.YYYY");
-		const signatoryName = cert.signatoryName ?? clinicProfile?.signatoryName ?? "Главный врач";
+		const signatoryName = cert.signatoryName?.trim() || clinicProfile?.signatoryName?.trim() || "—";
 		const html = `<!DOCTYPE html>
 <html lang="ru">
 <head>

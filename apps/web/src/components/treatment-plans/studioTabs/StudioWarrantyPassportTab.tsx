@@ -40,8 +40,8 @@ export interface StudioWarrantyPassportTabProps {
 
 export const StudioWarrantyPassportTab: React.FC<StudioWarrantyPassportTabProps> = ({
 	activeTier,
-	patientName = "Пациент",
-	doctorFullName = "Лечащий врач",
+	patientName = "",
+	doctorFullName = "",
 	patientId,
 	clinicName,
 	onOpenWarrantyPassportStudio,
@@ -333,7 +333,9 @@ export const StudioWarrantyPassportTab: React.FC<StudioWarrantyPassportTabProps>
 				expiresAt: expiresAtDate.toISOString(),
 				nextRecallDate: nextRecallDate.toISOString(),
 				integritySha256,
-				notes: `Оформлен гарантийный паспорт по тарифу «${sanitizedTitle}». Врач: ${doctorFullName}. Клиника: ${effectiveClinicName}.`,
+				notes: doctorFullName.trim()
+					? `Оформлен гарантийный паспорт по тарифу «${sanitizedTitle}». Врач: ${doctorFullName.trim()}. Клиника: ${effectiveClinicName}.`
+					: `Оформлен гарантийный паспорт по тарифу «${sanitizedTitle}». Клиника: ${effectiveClinicName}.`,
 			});
 			const result = {
 				certificateNumber: certNumber,
@@ -415,16 +417,16 @@ export const StudioWarrantyPassportTab: React.FC<StudioWarrantyPassportTabProps>
     </div>
   </div>
 
-  <div class="meta-grid">
-    <div class="meta-box">
+  ${patientName.trim() || doctorFullName.trim() ? `<div class="meta-grid">
+    ${patientName.trim() ? `<div class="meta-box">
       <span style="color: #64748b; font-size: 11px;">Пациент:</span><br/>
-      <strong>${patientName}</strong>
-    </div>
-    <div class="meta-box">
+      <strong>${patientName.trim()}</strong>
+    </div>` : ""}
+    ${doctorFullName.trim() ? `<div class="meta-box">
       <span style="color: #64748b; font-size: 11px;">Лечащий врач-стоматолог:</span><br/>
-      <strong>${doctorFullName}</strong>
-    </div>
-  </div>
+      <strong>${doctorFullName.trim()}</strong>
+    </div>` : ""}
+  </div>` : ""}
 
   <div class="highlight-row">
     <div class="highlight-card">
@@ -588,8 +590,14 @@ export const StudioWarrantyPassportTab: React.FC<StudioWarrantyPassportTabProps>
 				</div>
 
 				<div className="text-xs text-[var(--muted)] leading-relaxed">
-					Пациент: <strong className="text-[var(--ink)]">{patientName}</strong> · Лечащий врач:{" "}
-					<strong className="text-[var(--ink)]">{doctorFullName}</strong>.
+					{patientName.trim() || doctorFullName.trim() ? (
+						<>
+							{patientName.trim() ? <>Пациент: <strong className="text-[var(--ink)]">{patientName.trim()}</strong></> : null}
+							{patientName.trim() && doctorFullName.trim() ? " · " : null}
+							{doctorFullName.trim() ? <>Лечащий врач: <strong className="text-[var(--ink)]">{doctorFullName.trim()}</strong></> : null}
+							{". "}
+						</>
+					) : null}
 					При возникновении любых вопросов по состоянию выполненных работ гарантийное обслуживание проводится бесплатно в приоритетном порядке.
 				</div>
 

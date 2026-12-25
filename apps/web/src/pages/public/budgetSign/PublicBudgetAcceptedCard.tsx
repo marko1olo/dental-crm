@@ -57,7 +57,7 @@ export const PublicBudgetAcceptedCard: React.FC<PublicBudgetAcceptedCardProps> =
 				<div className="rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] p-3.5">
 					<div className="text-xs text-[var(--ink-muted)]">Подписал(а)</div>
 					<div className="text-sm font-semibold text-[var(--ink)] mt-0.5">
-						{budget.signerName || budget.patientFirstName || "Пациент"}
+						{budget.signerName?.trim() || budget.patientFirstName?.trim() || "—"}
 					</div>
 					{budget.signedAt && (
 						<div className="text-xs text-[var(--ink-muted)] mt-0.5">

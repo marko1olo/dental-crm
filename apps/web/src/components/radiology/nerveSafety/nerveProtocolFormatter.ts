@@ -61,7 +61,11 @@ export function performCbctPlanningAudit(params: PerformCbctPlanningAuditParams)
 	const diaryLines = [
 		"============================================================",
 		"ПРОТОКОЛ ОПЕРАЦИИ ДЕНТАЛЬНОЙ ИМПЛАНТАЦИИ (ФОРМА 043/У)",
-		`Пациент: ${params.patientName || "Пациент"} | Клиника: ${params.clinicName || "Стоматологический центр DENTE"} | Зуб: FDI #${params.toothFdi}`,
+		[
+			params.patientName?.trim() ? `Пациент: ${params.patientName.trim()}` : "",
+			`Клиника: ${params.clinicName || "Стоматологический центр DENTE"}`,
+			`Зуб: FDI #${params.toothFdi}`,
+		].filter(Boolean).join(" | "),
 		"============================================================",
 		"1. ХАРАКТЕРИСТИКИ ИМПЛАНТАТА:",
 		`   - Система: ${params.implantPose.implantSpec.brandName} (${params.implantPose.implantSpec.lineName})`,

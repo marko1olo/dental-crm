@@ -47,10 +47,12 @@ export const ExportContextCard: React.FC<ExportContextCardProps> = ({
 				<span className="text-[var(--ink-muted)]">Амб. карта:</span>
 				<span className="font-mono text-[11px]">{cardNum}</span>
 			</div>
-			<div className="flex items-center justify-between">
-				<span className="text-[var(--ink-muted)]">Врач:</span>
-				<span>{doctorName} (ЭЦП ГОСТ Р 34.10)</span>
-			</div>
+			{doctorName.trim() ? (
+				<div className="flex items-center justify-between">
+					<span className="text-[var(--ink-muted)]">Врач:</span>
+					<span>{doctorName.trim()}</span>
+				</div>
+			) : null}
 			{rulers && (rulers.length > 0 || (angles && angles.length > 0) || (lesions && lesions.length > 0)) && (
 				<div className="flex items-center justify-between border-t border-[var(--line)] pt-1 mt-0.5">
 					<span className="text-[var(--ink-muted)]">Замеры на снимке:</span>

@@ -188,7 +188,7 @@ export function useImplantWorkspaceState(props: ImplantWorkspaceProps) {
 		if (!hasLoadedVolume || !volume || edentulousTooth === null) return null;
 		return getAlveolarRidgeMeasurement(edentulousTooth, volume, archCurve);
 	}, [hasLoadedVolume, edentulousTooth, volume, archCurve]);
-	const resolvedPatient = patientDisplayName?.trim() || "Пациент";
+	const resolvedPatient = patientDisplayName?.trim() || "";
 
 	const [isEditing043, setIsEditing043] = useState<boolean>(false);
 	const [isProtocolDirty, setIsProtocolDirty] = useState<boolean>(false);

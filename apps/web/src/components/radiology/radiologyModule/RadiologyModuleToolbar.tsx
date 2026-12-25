@@ -58,7 +58,7 @@ export function RadiologyModuleToolbar({
 					<div className="min-w-0">
 						<h3 className="text-sm font-bold text-[var(--ink)] truncate">Цифровая рентгенология и КЛКТ</h3>
 						<p className="text-xs text-[var(--muted)] leading-snug">
-							<strong className="text-[var(--ink)]">{patientName}</strong> · {cardNum}
+							{patientName.trim() ? <><strong className="text-[var(--ink)]">{patientName.trim()}</strong> · </> : null}{cardNum}
 						</p>
 					</div>
 				</div>
@@ -102,12 +102,16 @@ export function RadiologyModuleToolbar({
 						shortLabel="Ассистент"
 						iconOnlyOnMobile
 						title="Спросить ассистента по снимкам и непривязанным исследованиям"
-						prompt={`Помоги описать снимок и проверить непривязанные исследования пациента ${patientName} (${cardNum}).`}
+						prompt={
+							patientName.trim()
+								? `Помоги описать снимок и проверить непривязанные исследования пациента ${patientName.trim()} (${cardNum}).`
+								: `Помоги описать снимок и проверить непривязанные исследования (${cardNum}).`
+						}
 						sourceView="imaging"
 						focusedEntity={{
 							kind: "imaging",
 							id: cardNum || null,
-							label: `Снимки: ${patientName}`,
+							label: patientName.trim() ? `Снимки: ${patientName.trim()}` : "Снимки",
 							summary: `Карта ${cardNum}, режим: ${activeView === "archive" ? "архив" : "протоколы"}`,
 						}}
 						data-testid="btn-radiology-ask-copilot"

@@ -184,7 +184,7 @@ export function parseMultiFrameDicomHeader(buffer: ArrayBuffer): MultiFrameDicom
   let windowWidth = 4400.0;
   let pixelDataByteOffset = -1;
   let pixelDataByteLength = 0;
-  let patientName = "Не указан";
+  let patientName = "";
   let patientId = "";
   let studyDate = "";
   let seriesDescription = "";

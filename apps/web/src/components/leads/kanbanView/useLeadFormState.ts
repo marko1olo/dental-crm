@@ -42,7 +42,7 @@ export function useLeadFormState(opts: LeadFormStateOptions) {
 		e.preventDefault();
 		try {
 			const payload = {
-				name: editForm.name || "Без имени",
+				name: editForm.name?.trim() || "",
 				phone: editForm.phone || "",
 				source: editForm.source || "",
 				expectedRevenue: editForm.expectedRevenue

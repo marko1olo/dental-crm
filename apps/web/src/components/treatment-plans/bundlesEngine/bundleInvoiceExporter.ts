@@ -100,7 +100,7 @@ export function createBundleInvoiceExport(
 
 	return {
 		patientId: options.patientId ?? "patient-walkin",
-		patientName: options.patientName ?? "Пациент",
+		patientName: options.patientName?.trim() ?? "",
 		invoiceId: `inv-chairside-${bundleId}-${Date.now()}`,
 		invoiceNumber: `ПАКЕТ-${Date.now().toString().slice(-6)}`,
 		items: planItems,

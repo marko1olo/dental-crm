@@ -82,7 +82,7 @@ export const DirectRvgSensorTelemetryHeader: React.FC<DirectRvgSensorTelemetryHe
 		? (currentSensor.name.split("(")[0]?.trim() || "Визиограф RVG")
 		: "Визиограф RVG";
 	const formattedCard = formatHeaderCardLabel(patientCardNumber);
-	const displayPatient = patientName?.trim() || "Пациент";
+	const displayPatient = patientName?.trim() || "";
 	const rawDoctor = doctorName?.trim() ?? "";
 	const displayDoctor = rawDoctor && rawDoctor !== "—" && rawDoctor !== "Лечащий врач" ? rawDoctor : "";
 	const subtitleTitle = [

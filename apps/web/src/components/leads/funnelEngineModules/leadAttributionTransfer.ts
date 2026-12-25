@@ -23,12 +23,12 @@ export function createPatientAttributionRecord(
 	options: { consentMarketing?: boolean; consentMedical?: boolean } = {},
 ): PatientAttributionRecord {
 	const attr = extractLeadAttribution(lead);
-	const patientName =
+	const patientName = (
 		lead.name ||
 		("patientName" in lead && typeof lead.patientName === "string"
 			? lead.patientName
-			: "") ||
-		"Пациент";
+			: "")
+	).trim();
 	const phone = lead.phone ? lead.phone.trim() : null;
 	const medicalCareProcessing = options.consentMedical ?? true;
 	const marketingPromotions = options.consentMarketing ?? false;

@@ -65,10 +65,10 @@ export function ClinicControlCenterPopover({
 							Пульт клиники
 						</h3>
 						<p className="text-[10px] text-[var(--muted,#475569)] truncate">
-							{dashboard?.clinicName || "Клиника DENTE"} ·{" "}
+							{dashboard?.clinicName || "Клиника DENTE"}
 							{ctx?.selectedWorkspaceRole
-								? (staffRoleLabels[ctx.selectedWorkspaceRole] ?? String(ctx.selectedWorkspaceRole))
-								: "Администратор"}
+								? ` · ${staffRoleLabels[ctx.selectedWorkspaceRole] ?? String(ctx.selectedWorkspaceRole)}`
+								: ""}
 						</p>
 					</div>
 				</div>

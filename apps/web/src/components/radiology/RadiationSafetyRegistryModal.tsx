@@ -35,7 +35,7 @@ export const RadiationSafetyRegistryModal: React.FC<
 	isOpen,
 	onClose,
 	patientId,
-	patientName = "Пациент",
+	patientName = "",
 	patientCardNumber = "МК-2026",
 	patientBirthDate = "—",
 	initialRecords = [],
@@ -48,7 +48,7 @@ export const RadiationSafetyRegistryModal: React.FC<
 			open={isOpen}
 			onClose={onClose}
 			title="Архив лучевой нагрузки пациента"
-			subtitle={`${patientName} · Карта: ${patientCardNumber} · ${currentYear} год`}
+			subtitle={[patientName.trim(), `Карта: ${patientCardNumber}`, `${currentYear} год`].filter(Boolean).join(" · ")}
 			size="xl"
 			testId="radiation-safety-registry-modal"
 			footer={

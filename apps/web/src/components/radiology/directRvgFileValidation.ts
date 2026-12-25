@@ -332,7 +332,7 @@ export function exportDirectRvgImageOrDicom({
 				patientId: patientId || "PAT-001",
 				patientFullName: patientName || "UNKNOWN^PATIENT",
 				clinicName: "ООО «Денте Стоматология»",
-				doctorFullName: doctorName || "Лечащий врач",
+				doctorFullName: doctorName?.trim() || "",
 				modality: "IO",
 				toothCode: selectedTeeth.join(", "),
 				scaleMmPerPixel: pixelSpacingMm || 0.035,

@@ -111,7 +111,7 @@ export const INITIAL_HOT_FOLDER_ITEMS: HotFolderItem[] = [
 		status: "new",
 		isFresh: true,
 		patientMatch: {
-			patientName: "Пациент",
+			patientName: "",
 			cardNumber: "Медицинская карта приёма № 2026/891",
 			confidence: 98,
 		},
@@ -146,7 +146,7 @@ export const INITIAL_HOT_FOLDER_ITEMS: HotFolderItem[] = [
 		status: "new",
 		isFresh: true,
 		patientMatch: {
-			patientName: "Пациент",
+			patientName: "",
 			cardNumber: "Медицинская карта приёма № 2026/891",
 			confidence: 95,
 		},
@@ -176,7 +176,7 @@ export const INITIAL_HOT_FOLDER_ITEMS: HotFolderItem[] = [
 		status: "new",
 		isFresh: false,
 		patientMatch: {
-			patientName: "Пациент",
+			patientName: "",
 			cardNumber: "МК-2026/891",
 			confidence: 92,
 		},
@@ -206,7 +206,7 @@ export const INITIAL_HOT_FOLDER_ITEMS: HotFolderItem[] = [
 		status: "new",
 		isFresh: false,
 		patientMatch: {
-			patientName: "Пациент",
+			patientName: "",
 			cardNumber: "МК-2026/891",
 			confidence: 90,
 		},

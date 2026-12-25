@@ -80,7 +80,7 @@ export function useRadiationSafetyRegistry(
 							apparatusName: sourceName || "Цифровой аппарат DENTE",
 							effectiveDoseMsv: doseMsv,
 							effectiveDoseMicrosv: Number((doseMsv * 1000).toFixed(1)),
-							doctorName: "Врач клиники",
+							doctorName: "",
 						};
 					});
 
@@ -116,7 +116,7 @@ export function useRadiationSafetyRegistry(
 				apparatusName: "Цифровой радиовизиограф",
 				effectiveDoseMsv: standardMsv,
 				effectiveDoseMicrosv: Number((standardMsv * 1000).toFixed(1)),
-				doctorName: "Лечащий врач",
+				doctorName: "",
 			},
 			...prev,
 		]);

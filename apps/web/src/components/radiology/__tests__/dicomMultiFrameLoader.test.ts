@@ -8,7 +8,7 @@
  * 4. Volume reconstruction buildVolumeFromMultiFrameDicom (dimensions, Int16Array HU data, min/max HU)
  * 5. Orientation alignment (cranial/caudal vs inferior/superior)
  * 6. Slicing with extractMprSlice
- * 7. Clean defaults: removal of hardcoded patient name ("Не указан" fallback)
+ * 7. Clean defaults: removal of hardcoded patient name ("" when tag (0010,0010) is absent)
  * 8. Integration with realDicomVolumeLoader: single multi-frame file auto-routing
  */
 
@@ -443,7 +443,7 @@ describe("DICOM Multi-Frame Enhanced CT Loader", () => {
     );
   });
 
-  it("correctly falls back patientName to 'Не указан' when tag (0010,0010) is absent", () => {
+  it("returns empty patientName when tag (0010,0010) is absent", () => {
     // Preamble + DICM without PatientName tag
     const buf = new ArrayBuffer(200);
     const u8 = new Uint8Array(buf);
@@ -455,15 +455,15 @@ describe("DICOM Multi-Frame Enhanced CT Loader", () => {
     const sliceHeader = parseDicomSliceHeader(buf);
     assert.equal(
       sliceHeader.patientName,
-      "Не указан",
-      "Must not contain hardcoded 'Барабаш С.В.' placeholder!",
+      "",
+      "Must not contain hardcoded 'Барабаш С.В.' or phantom placeholder!",
     );
 
     const mfHeader = parseMultiFrameDicomHeader(buf);
     assert.equal(
       mfHeader.patientName,
-      "Не указан",
-      "Multi-frame header must also default to 'Не указан'",
+      "",
+      "Multi-frame header must also default to empty string",
     );
   });
 

@@ -100,7 +100,7 @@ export function generateMedicalCardExtractHtml(
 				title: item.titleRu,
 				tooth: item.toothFdi || (item.toothNumber ? String(item.toothNumber) : "—"),
 				date: invDate,
-				doctor: data.curatingDoctor || "Лечащий врач",
+				doctor: data.curatingDoctor?.trim() || "—",
 			});
 		}
 	}
@@ -113,7 +113,7 @@ export function generateMedicalCardExtractHtml(
 					title: stage.titleRu,
 					tooth: stage.teethFdi.join(", ") || "—",
 					date: stage.targetDateRu || docDate,
-					doctor: plan.curatingDoctor || data.curatingDoctor || "Лечащий врач",
+					doctor: plan.curatingDoctor?.trim() || data.curatingDoctor?.trim() || "—",
 				});
 			}
 		}
@@ -249,7 +249,7 @@ export function generateMedicalCardExtractHtml(
       </tr>
       <tr>
         <td class="lbl">Лечащий врач:</td>
-        <td class="val">${data.curatingDoctor}</td>
+        <td class="val">${data.curatingDoctor?.trim() || "—"}</td>
         <td class="lbl">Дата первого приёма:</td>
         <td class="val">${primaryVisitDate}</td>
       </tr>
@@ -323,7 +323,7 @@ export function generateMedicalCardExtractHtml(
           </div>
           <div class="doctor-stamp-card">
             <div class="stamp-title">Врач-стоматолог</div>
-            <div class="stamp-name">${data.curatingDoctor}</div>
+            ${data.curatingDoctor?.trim() ? `<div class="stamp-name">${data.curatingDoctor.trim()}</div>` : ""}
             <div class="stamp-reg">Сертификат действителен &bull; Личная печать</div>
           </div>
         </div>

@@ -143,7 +143,7 @@ export function buildTrgPrintReportHtml(input: TrgPrintReportInput): string {
 	`;
 
 	return buildSwissPrintHtml({
-		title: `Отчёт ТРГ из КТ — ${input.patientName.trim() || "Пациент"}`,
+		title: input.patientName.trim() ? `Отчёт ТРГ из КТ — ${input.patientName.trim()}` : "Отчёт ТРГ из КТ",
 		bodyHtml,
 		extraCss: TRG_PRINT_EXTRA_CSS,
 	});

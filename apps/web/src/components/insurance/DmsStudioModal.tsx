@@ -161,7 +161,10 @@ export const DmsStudioModal: React.FC<DmsStudioModalProps> = ({
 			open={isOpen}
 			onClose={onClose}
 			title={`ДМС: ${patient.fullName}`}
-			subtitle={`${patient.birthDate ? `Дата рождения: ${patient.birthDate} • ` : ""}Полис: ${patient.policyNumber || "Не указан"}`}
+			subtitle={[
+				patient.birthDate ? `Дата рождения: ${patient.birthDate}` : "",
+				patient.policyNumber?.trim() ? `Полис: ${patient.policyNumber.trim()}` : "",
+			].filter(Boolean).join(" • ")}
 			size="xl"
 			testId="dms-studio-modal"
 			footer={

@@ -36,14 +36,14 @@ export function getZakharovRidgeMeasurement(
 
 export function buildZakharov043SoapProtocol(
 	measurement: ZakharovRidgeMeasurement,
-	patientName = "Пациент",
+	patientName = "",
 ) {
 	return buildAlveolarRidgeSoapProtocol(measurement, patientName);
 }
 
 export function exportZakharovRidgeTo043Emr(
 	measurement: ZakharovRidgeMeasurement,
-	patientName = "Пациент",
+	patientName = "",
 	onApplyCallback?: ((diaryText: string) => void) | undefined,
 ): void {
 	return exportAlveolarRidgeToEmr(measurement, patientName, onApplyCallback);

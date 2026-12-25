@@ -20,7 +20,7 @@ export function generatePatientTaxCertificate1151156(
 ): string {
 	const isDemo = isDemoShowcaseMode();
 	const nameParts = data.fullName.trim().split(/\s+/).filter(Boolean);
-	const family = nameParts[0] || "Пациент";
+	const family = nameParts[0] || "";
 	const given = nameParts[1] || "";
 	const patronymic = nameParts.slice(2).join(" ") || undefined;
 
@@ -120,14 +120,18 @@ export async function downloadPatientTaxCertificate1151156(
 	taxYear = getPortalClinicYear(data.clinicInfo?.timezone),
 	tokenOverride?: string | null,
 ): Promise<void> {
-	const sanitizedName = data.fullName.replace(/\s+/g, "_");
-	const filename = `Spravka_FNS_KND_1151156_${sanitizedName}_${taxYear}.html`;
+	const sanitizedName = data.fullName.trim().replace(/\s+/g, "_");
+	const filename = sanitizedName
+		? `Spravka_FNS_KND_1151156_${sanitizedName}_${taxYear}.html`
+		: `Spravka_FNS_KND_1151156_${taxYear}.html`;
 
 	// Попытка скачивания официального PDF с канонического API бэкенда для ЛК Налогоплательщика
 	try {
 		const blob = await downloadPortalTaxCertificatePdfApi(taxYear, tokenOverride);
 		if (blob) {
-			const pdfFilename = `Spravka_FNS_KND_1151156_${sanitizedName}_${taxYear}.pdf`;
+			const pdfFilename = sanitizedName
+				? `Spravka_FNS_KND_1151156_${sanitizedName}_${taxYear}.pdf`
+				: `Spravka_FNS_KND_1151156_${taxYear}.pdf`;
 			const url = URL.createObjectURL(blob);
 			const a = document.createElement("a");
 			a.href = url;

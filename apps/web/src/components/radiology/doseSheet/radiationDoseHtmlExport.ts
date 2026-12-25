@@ -18,7 +18,7 @@ export function generateDoseSheetHtml(
 	options: DoseSheetHtmlOptions = {},
 ): string {
 	const clinicName = options.clinicName?.trim() || "";
-	const patientName = options.patientFullName || "Пациент";
+	const patientName = options.patientFullName?.trim() || "";
 	const cardNum = options.medicalCardNumber || "МК-0001";
 	const reportingYear = options.reportingYear || resolveDoseYearInClinicTz();
 
@@ -45,7 +45,7 @@ export function generateDoseSheetHtml(
 <html>
 <head>
 <meta charset="utf-8" />
-<title>ЛИСТ УЧЕТА ДОЗОВЫХ НАГРУЗОК — ${escapeHtml(patientName)}</title>
+<title>${patientName ? `ЛИСТ УЧЕТА ДОЗОВЫХ НАГРУЗОК — ${escapeHtml(patientName)}` : "ЛИСТ УЧЕТА ДОЗОВЫХ НАГРУЗОК"}</title>
 <style>
 body { font-family: system-ui, sans-serif; font-size: 12px; color: #1e293b; padding: 20px; }
 table { width: 100%; border-collapse: collapse; margin-top: 12px; }
@@ -58,7 +58,12 @@ th { background: #f8fafc; font-weight: 600; }
 <body>
 <div class="header">
 	<h2>ЛИСТ УЧЕТА ДОЗОВЫХ НАГРУЗОК ПАЦИЕНТА</h2>
-	<p>${clinicName ? `Клиника: ${escapeHtml(clinicName)} | ` : ""}Карта: ${escapeHtml(cardNum)} | Пациент: ${escapeHtml(patientName)}${options.patientBirthDate ? ` (${escapeHtml(options.patientBirthDate)})` : ""} | Год: ${reportingYear}</p>
+	<p>${[
+		clinicName ? `Клиника: ${escapeHtml(clinicName)}` : "",
+		`Карта: ${escapeHtml(cardNum)}`,
+		patientName ? `Пациент: ${escapeHtml(patientName)}${options.patientBirthDate ? ` (${escapeHtml(options.patientBirthDate)})` : ""}` : "",
+		`Год: ${reportingYear}`,
+	].filter(Boolean).join(" | ")}</p>
 	<p>Норматив: СанПиН 2.6.1.1192-03 (предел 1.0 мЗв/год). Автономия врача: без стационарных комиссий.</p>
 </div>
 <table>

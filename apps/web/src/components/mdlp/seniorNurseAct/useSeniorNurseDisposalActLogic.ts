@@ -22,7 +22,7 @@ export function useSeniorNurseDisposalActLogic(props: SeniorNurseDisposalActModa
 	const {
 		isOpen, onClose, items, organizationName = "", organizationInn = "", organizationAddress = "",
 		departmentName = "Стоматологическое отделение", cabinetName = "Кабинет №1 (Терапия / Хирургия)",
-		initialSeniorNurseName = "Старшая медсестра", initialChiefDoctorName = "Главный врач",
+		initialSeniorNurseName = "Старшая медсестра", initialChiefDoctorName = "",
 		initialDentistName = "Врач-стоматолог", onApproveAct, initialApproverRole = "doctor",
 		initialPaperJournalAcknowledged = true, backgroundMode = false, autoApproveOnMount = false,
 	} = props;

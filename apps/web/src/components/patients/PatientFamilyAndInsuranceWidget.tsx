@@ -92,7 +92,7 @@ export function PatientFamilyAndInsuranceWidget({
 								headPatientId: familyData.headPatientId,
 								members: familyData.members?.map((m) => ({
 									id: m.id || m.patientId || "",
-									fullName: m.fullName || m.patientName || "Пациент",
+									fullName: m.fullName?.trim() || m.patientName?.trim() || "—",
 									phone: m.phone,
 									personalBalanceRub: m.individualBalanceRub,
 									roleRu: m.role,

@@ -21,7 +21,7 @@ export { SPECIALTY_FILTERS, DEFAULT_CLINICAL_VISITS };
 
 export const PatientHistoryTab: React.FC<PatientHistoryTabProps> = React.memo(
 	function PatientHistoryTab(props) {
-		const { patientId, patientName = "Пациент", onNewAppointment, onNavigateToVisit, className = "" } = props;
+		const { patientId, patientName = "", onNewAppointment, onNavigateToVisit, className = "" } = props;
 		const state = usePatientHistory(props);
 
 		return (

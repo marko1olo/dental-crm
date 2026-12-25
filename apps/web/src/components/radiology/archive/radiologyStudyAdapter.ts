@@ -59,7 +59,7 @@ export function convertImagingStudyToRadiologyStudy(
 		? study.patientFullName
 		: (typeof study.dicomPatientName === "string" && study.dicomPatientName.trim().length > 0)
 			? study.dicomPatientName
-			: "Пациент";
+			: "";
 
 	const effectiveStudyDate = (typeof study.capturedAt === "string" && study.capturedAt)
 		|| (typeof study.studyDate === "string" && study.studyDate)

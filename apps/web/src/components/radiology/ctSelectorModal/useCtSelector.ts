@@ -115,7 +115,7 @@ export function useCtSelector(props: CtSelectorModalProps) {
 				filePath: it.path,
 				fileSizeBytes: it.sizeBytes,
 				detectedAtIso: it.createdAt,
-				patientName: it.patientHint || "Неизвестный пациент",
+				patientName: it.patientHint?.trim() || "—",
 				modality: "cbct",
 				source: "downloads",
 				isZip: it.fileName.toLowerCase().endsWith(".zip"),

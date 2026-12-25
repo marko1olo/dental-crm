@@ -57,7 +57,7 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 		isOpen,
 		onClose,
 		patientId,
-		patientName = 'Пациент',
+		patientName = '',
 		patientCardNumber,
 		doctorName,
 		clinicName = 'DENTE CLINIC',
@@ -78,7 +78,7 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 			? cachedStaff.fullName.trim()
 			: '';
 	const explicitDoctorProp = doctorName?.trim() && doctorName.trim() !== 'Лечащий врач' ? doctorName.trim() : '';
-	const effectiveDoctorName = explicitDoctorProp || cachedDoctorName || storeDoctorName?.trim() || 'Лечащий врач';
+	const effectiveDoctorName = explicitDoctorProp || cachedDoctorName || storeDoctorName?.trim() || '';
 
 	const createdBlobUrlsRef = useRef<Set<string>>(new Set());
 	useEffect(() => () => { createdBlobUrlsRef.current.forEach((u) => URL.revokeObjectURL(u)); }, []);

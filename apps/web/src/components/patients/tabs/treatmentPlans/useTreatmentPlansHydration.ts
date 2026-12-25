@@ -588,8 +588,8 @@ export function useTreatmentPlansHydration(params: UseTreatmentPlansHydrationPar
 			stage: targetStage,
 			contractNumber: `D-${contractYear}-${(effectivePatientId || "000000").slice(0, 6).toUpperCase()}`,
 			patientId: effectivePatientId || "",
-			patientName: patient?.fullName || "Пациент",
-			doctorFullName: "Лечащий врач",
+			patientName: patient?.fullName?.trim() || "",
+			doctorFullName: "",
 			clinicName: "Клиника DENTE",
 		});
 	}, [planStages, activePlan, activeTierData, effectivePatientId, patient]);

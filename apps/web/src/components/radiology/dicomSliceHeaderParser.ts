@@ -213,7 +213,7 @@ export function parseDicomSliceHeader(buffer: ArrayBuffer): ParsedDicomSliceHead
   let pixelDataOffset = -1;
   let pixelDataLength = 0;
   let numberOfFrames = 1;
-  let patientName = "Не указан";
+  let patientName = "";
   let studyDate = "";
   let imageType: string | undefined;
   let transferSyntaxUid: string | undefined;

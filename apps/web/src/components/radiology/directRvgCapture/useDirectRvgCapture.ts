@@ -40,7 +40,7 @@ export function useDirectRvgCapture(props: DirectRvgCaptureModalProps) {
 		isOpen,
 		onClose,
 		patientId = "",
-		patientName = "Пациент",
+		patientName = "",
 		patientCardNumber = "",
 		doctorName = "",
 		initialToothFdi = "",

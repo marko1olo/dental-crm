@@ -9,9 +9,9 @@ import { useHotFolderEmrDispatcher } from "./useHotFolderEmrDispatcher";
 
 export function useHotFolderIntakeLogic({
 	patientId = "PAT-001",
-	patientName = "Пациент",
+	patientName = "",
 	patientCardNumber = "Медицинская карта приёма № 2026/891",
-	doctorName = "Лечащий врач",
+	doctorName = "",
 	activeToothFdi,
 	flipV,
 	setFlipV,

@@ -46,7 +46,7 @@ describe("Photo Protocol SSOT, Empty State & Persistence Inquisition Suite", () 
 		);
 		assert.equal(openHtml.includes('data-testid="clinical-photo-protocol-modal"'), true);
 		assert.equal(openHtml.includes("К-PAT-12"), true);
-		assert.equal(openHtml.includes("Лечащий врач"), true);
+		assert.equal(openHtml.includes("Лечащий врач"), false);
 	});
 
 	it("[PHO-05] BeforeAfterSplitter delegates directly to BeforeAfterSplitSlider empty state", () => {
@@ -109,7 +109,7 @@ describe("Photo Protocol SSOT, Empty State & Persistence Inquisition Suite", () 
 		assert.equal(drawerHtml.includes("К-8492"), false);
 		assert.equal(drawerHtml.includes("Д-р Смирнова Е. В."), false);
 		assert.equal(modalHtml.includes("Медкарта"), true);
-		assert.equal(modalHtml.includes("Лечащий врач"), true);
+		assert.equal(modalHtml.includes("Лечащий врач"), false);
 	});
 
 	it("[PHO-08] Keyword slot mapping on batch upload maps clinical filenames cleanly", () => {

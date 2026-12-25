@@ -12,7 +12,7 @@ export function generateCompletedWorksActHtml(
 	const requisitesLine = formatClinicRequisitesLine(meta);
 	const actNumber = `АКТ-${invoice.invoiceNumber.replace(/^[^\d]*/, "") || invoice.id.slice(-6).toUpperCase()}`;
 	const actDate = formatRussianDateIso(invoice.paidAtIso?.slice(0, 10) || invoice.issueDateIso);
-	const doctor = data.curatingDoctor || "Лечащий врач";
+	const doctor = data.curatingDoctor?.trim() || "";
 	const fiscalReceipt = invoice.fiscalReceiptNumber || `ФД-${invoice.invoiceNumber}`;
 
 	const itemsHtml = invoice.items
@@ -58,7 +58,7 @@ th { background: #f8fafc; padding: 6px; text-align: left; font-weight: 700; bord
   <table style="margin-bottom:12px;">
     <tr><td style="color:#64748b; width:30%;">Пациент (Заказчик):</td><td style="font-weight:600;">${data.fullName}</td></tr>
     <tr><td style="color:#64748b;">Номер медицинской карты:</td><td style="font-weight:600;">${data.cardNumber}</td></tr>
-    <tr><td style="color:#64748b;">Лечащий врач:</td><td style="font-weight:600;">${doctor}</td></tr>
+    ${doctor ? `<tr><td style="color:#64748b;">Лечащий врач:</td><td style="font-weight:600;">${doctor}</td></tr>` : ""}
     <tr><td style="color:#64748b;">Счет на оплату / Чек:</td><td style="font-weight:600;">${invoice.invoiceNumber} • ${fiscalReceipt}</td></tr>
   </table>
   <table>
@@ -73,7 +73,7 @@ th { background: #f8fafc; padding: 6px; text-align: left; font-weight: 700; bord
     Медицинские услуги оказаны надлежащим образом, в полном объеме и установленные сроки. Заказчик (Пациент) подтверждает приемку оказанных услуг и отсутствие претензий.
   </div>
   <div class="signatures">
-    <div><strong>Исполнитель:</strong><div>Врач: ${doctor}</div><div style="margin-top:28px; border-bottom:1px solid #334155;"></div><div style="font-size:10px; color:#64748b; margin-top:4px;">М.П. ${clinicName}</div></div>
+    <div><strong>Исполнитель:</strong>${doctor ? `<div>Врач: ${doctor}</div>` : ""}<div style="margin-top:28px; border-bottom:1px solid #334155;"></div><div style="font-size:10px; color:#64748b; margin-top:4px;">М.П. ${clinicName}</div></div>
     <div><strong>Заказчик (Пациент):</strong><div>${data.fullName}</div><div style="margin-top:28px; border-bottom:1px solid #334155;"></div><div style="font-size:10px; color:#64748b; margin-top:4px;">Подпись пациента</div></div>
   </div>
 </div>

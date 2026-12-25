@@ -214,7 +214,7 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 	const handlePrint = useCallback(() => {
 		printHygieneHomeCareMemo({
 			patientName: patientName || "Пациент приёма",
-			doctorName: doctorName || "Лечащий врач",
+			doctorName: doctorName?.trim() || "",
 			carePlan: selectedCarePlan,
 			ohiS: selectedOhiS,
 		});

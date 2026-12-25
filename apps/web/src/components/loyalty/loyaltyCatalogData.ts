@@ -225,7 +225,7 @@ export interface CreditFamilySharedBalanceResult {
 export function creditFamilySharedBalance(input: CreditFamilySharedBalanceInput): CreditFamilySharedBalanceResult {
 	const amountToAddRub = Math.max(0, input.amountToAddRub), newFamilyBalanceRub = input.currentFamilyBalanceRub + amountToAddRub, timestampIso = new Date().toLocaleString("ru-RU");
 	const ledgerEntry: LoyaltyLedgerEntry = {
-		id: `fam-cr-${crypto.randomUUID().slice(0, 8)}`, timestampIso, patientId: input.payerPatientId, patientName: input.payerFullName, medicalCardNumber: "", operationType: "accrual", operationTypeRu: "Пополнение семейного баланса", invoiceAmountKop: 0, pointsDeltaRub: amountToAddRub, balanceAfterRub: newFamilyBalanceRub, paymentMethodRu: "Пополнение семейного кошелька", staffNameRu: input.staffNameRu ?? "Администратор", noteRu: input.reasonRu ?? `Пополнение общего семейного счета «${input.familyName}» плательщиком ${input.payerFullName}`,
+		id: `fam-cr-${crypto.randomUUID().slice(0, 8)}`, timestampIso, patientId: input.payerPatientId, patientName: input.payerFullName, medicalCardNumber: "", operationType: "accrual", operationTypeRu: "Пополнение семейного баланса", invoiceAmountKop: 0, pointsDeltaRub: amountToAddRub, balanceAfterRub: newFamilyBalanceRub, paymentMethodRu: "Пополнение семейного кошелька", ...(input.staffNameRu?.trim() ? { staffNameRu: input.staffNameRu.trim() } : {}), noteRu: input.reasonRu ?? `Пополнение общего семейного счета «${input.familyName}» плательщиком ${input.payerFullName}`,
 	};
 	return { familyGroupId: input.familyGroupId, payerPatientId: input.payerPatientId, payerFullName: input.payerFullName, creditedPointsRub: amountToAddRub, newFamilyBalanceRub, ledgerEntry, messageRu: `Семейный баланс «${input.familyName}» пополнен на ${amountToAddRub.toLocaleString("ru-RU")} ₽. Доступно: ${newFamilyBalanceRub.toLocaleString("ru-RU")} ₽` };
 }
@@ -308,8 +308,9 @@ export function creditReferralBonus(paramsOrReferral: { readonly currentBalanceR
 	const bonusRub = referral.rewardRub ?? (referral.rewardPreset?.referrerRewardRub ?? 500), updatedBalanceRub = currentBalanceRub + bonusRub;
 	const timestampIso = new Date().toLocaleString("ru-RU"), friendName = referral.referredPatientName || referral.invitedPatientName || "Приглашенный пациент";
 	const updatedReferral: PatientReferralRecord = { ...referral, status: "reward_credited", statusRu: "Бонус начислен", isRewardCredited: true, rewardedAtIso: timestampIso };
+	const resolvedStaffNameRu = isObjectParam ? (paramsOrReferral.staffNameRu?.trim() || "") : "";
 	const ledgerEntry: LoyaltyLedgerEntry = {
-		id: `ref-tx-${crypto.randomUUID().slice(0, 8)}`, timestampIso, patientId: referral.referrerPatientId, patientName: referral.referrerPatientName || "Пациент", medicalCardNumber: "", operationType: "referral_reward", operationTypeRu: "Бонус «Привёл друга»", invoiceAmountKop: referral.firstVisitInvoiceKop ?? 0, pointsDeltaRub: bonusRub, balanceAfterRub: updatedBalanceRub, paymentMethodRu: "Реферальная программа", staffNameRu: isObjectParam ? paramsOrReferral.staffNameRu ?? "Администратор" : "Администратор", noteRu: `Вознаграждение за рекомендацию: ${friendName}`,
+		id: `ref-tx-${crypto.randomUUID().slice(0, 8)}`, timestampIso, patientId: referral.referrerPatientId, patientName: referral.referrerPatientName?.trim() || "", medicalCardNumber: "", operationType: "referral_reward", operationTypeRu: "Бонус «Привёл друга»", invoiceAmountKop: referral.firstVisitInvoiceKop ?? 0, pointsDeltaRub: bonusRub, balanceAfterRub: updatedBalanceRub, paymentMethodRu: "Реферальная программа", ...(resolvedStaffNameRu ? { staffNameRu: resolvedStaffNameRu } : {}), noteRu: `Вознаграждение за рекомендацию: ${friendName}`,
 	};
 	return { updatedBalanceRub, newBalanceRub: updatedBalanceRub, updatedReferral, ledgerEntry, bonusRub };
 }

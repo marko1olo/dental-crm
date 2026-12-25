@@ -113,7 +113,7 @@ export const ReportA4PrintableSheet: React.FC<ReportA4PrintableSheetProps> = ({
 
 						<div>
 							<div className="radiology-meta-label">Врач</div>
-							<div className="radiology-meta-value text-[11px]">{doctorName}</div>
+							<div className="radiology-meta-value text-[11px]">{doctorName.trim() || "—"}</div>
 							<div className="text-[9.5px] text-slate-500">Стоматолог-терапевт</div>
 						</div>
 

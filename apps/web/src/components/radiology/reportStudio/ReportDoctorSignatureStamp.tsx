@@ -52,13 +52,13 @@ export const ReportDoctorSignatureStamp: React.FC<ReportDoctorSignatureStampProp
 		clinicLicense?.trim() ||
 		storeProfile?.medicalLicenseNumber?.trim() ||
 		"";
-	const resolvedDoctorName = doctorName.trim() || "Дежурный врач-рентгенолог";
+	const resolvedDoctorName = doctorName.trim();
 	const shortSignature = formatDoctorSignatureInitials(resolvedDoctorName);
 
 	return (
 		<footer className="radiology-signature-row">
 			<div className="radiology-signature-doctor">
-				<div className="radiology-signature-doc-name">Врач: {resolvedDoctorName}</div>
+				{resolvedDoctorName ? <div className="radiology-signature-doc-name">Врач: {resolvedDoctorName}</div> : null}
 				<div className="radiology-signature-doc-role">{doctorRole}</div>
 				{isElectronicSigned && (
 					<div

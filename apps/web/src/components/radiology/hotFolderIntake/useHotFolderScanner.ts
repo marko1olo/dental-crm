@@ -23,7 +23,7 @@ export interface UseHotFolderScannerProps {
 }
 
 export function useHotFolderScanner({
-	patientName = "Пациент",
+	patientName = "",
 	patientCardNumber = "Медицинская карта приёма № 2026/891",
 	onTeethDetected,
 }: UseHotFolderScannerProps) {

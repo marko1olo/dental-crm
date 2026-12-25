@@ -36,7 +36,7 @@ export interface StudioCuratorAssignmentTabProps {
 }
 
 export const StudioCuratorAssignmentTab: React.FC<StudioCuratorAssignmentTabProps> = ({
-	doctorFullName = "Лечащий врач",
+	doctorFullName = "",
 	planId,
 	initialCuratorId,
 	initialFunnelStage,
@@ -139,7 +139,7 @@ export const StudioCuratorAssignmentTab: React.FC<StudioCuratorAssignmentTabProp
 							ariaLabel="Ответственный куратор плана"
 							value={selectedCuratorId}
 							options={[
-								{ value: "doctor_self", label: `Веду сам (${doctorFullName})` },
+								{ value: "doctor_self", label: doctorFullName.trim() ? `Веду сам (${doctorFullName.trim()})` : "Веду сам" },
 								...staffList.map((member) => ({
 									value: member.id,
 									label: `${member.name} (${member.role})`,

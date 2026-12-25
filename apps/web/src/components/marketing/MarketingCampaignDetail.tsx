@@ -74,7 +74,7 @@ export const MarketingCampaignDetail: React.FC<MarketingCampaignDetailProps> = (
 		clinicName.trim() ||
 		clinicSettingsTyped?.name?.trim() ||
 		clinicSettingsTyped?.profile?.legalName?.trim() ||
-		"Клиника";
+		"";
 	const clinicBookingUrl =
 		clinicSettingsTyped?.website?.trim() ||
 		(typeof window !== "undefined" && window.location?.origin ? `${window.location.origin}/#booking` : "");
@@ -83,7 +83,7 @@ export const MarketingCampaignDetail: React.FC<MarketingCampaignDetailProps> = (
 		channel === "whatsapp" ? promo.templates.whatsapp : channel === "telegram" ? promo.templates.telegram : promo.templates.sms
 	)
 		.replace(/\{Имя\}/g, "Пациент")
-		.replace(/\{Клиника\}/g, resolvedClinicName)
+		.replace(/\{Клиника\}/g, resolvedClinicName || "{Клиника}")
 		.replace(/\{Скидка\}/g, promo.discountText)
 		.replace(/\{Промокод\}/g, promo.promoCode)
 		.replace(/\{Срок\}/g, promo.validUntil)

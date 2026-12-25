@@ -411,7 +411,7 @@ export function renderCbctReportHtml(data: CbctReportData, options: CbctReportRe
     <div class="info-group">
       <div class="info-item">Пациент: <b>${escapeHtml(patient.patientName)}</b></div>
       <div class="info-item">Карта: <b>${escapeHtml(patient.cardRecordNumber || "Медицинская карта")}</b></div>
-      <div class="info-item">Врач: <b>${escapeHtml((patient.doctorName || "Лечащий врач").trim().replace(/^Врач[-:\s]*/i, ""))}</b></div>
+      ${(patient.doctorName || "").trim().replace(/^Врач[-:\s]*/i, "") ? `<div class="info-item">Врач: <b>${escapeHtml((patient.doctorName || "").trim().replace(/^Врач[-:\s]*/i, ""))}</b></div>` : ""}
       <div class="info-item">FOV: <b>${escapeHtml(fovText)}</b></div>
       <div class="info-item">HU: <b>${escapeHtml(wlText)}</b></div>
     </div>

@@ -42,7 +42,7 @@ export const LiveInvoiceFiscalBridge: React.FC<
 			totalDueKopecks={effectiveKopecks}
 			amountKopecks={effectiveKopecks}
 			patientId={patientId}
-			patientName={patientName || "Пациент"}
+			patientName={patientName?.trim() || undefined}
 			serviceTitle={serviceTitle}
 			onClose={onClose}
 			onSuccess={() => {

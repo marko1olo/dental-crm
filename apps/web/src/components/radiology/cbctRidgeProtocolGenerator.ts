@@ -27,7 +27,7 @@ export type Ridge043ProtocolResult = RidgeProtocolResult;
  */
 export function generateRidgeProtocolText(
 	caliper: AlveolarRidgeCaliperResult,
-	patientName = "Пациент",
+	patientName = "",
 	toothFdi?: string,
 ): RidgeProtocolResult {
 	const effectiveTooth = toothFdi || caliper.toothFdiOrSite || "implant_site";
@@ -102,7 +102,7 @@ export function generateRidgeProtocolText(
 		`═══════════════════════════════════════════════════════════════════════════════\n` +
 		`ПРОТОКОЛ РЕНТГЕНОЛОГИЧЕСКОГО ИССЛЕДОВАНИЯ КЛКТ (МЕДИЦИНСКАЯ КАРТА ПРИЁМА)\n` +
 		`═══════════════════════════════════════════════════════════════════════════════\n` +
-		`Пациент:                   ${patientName}\n` +
+		`${patientName.trim() ? `Пациент:                   ${patientName.trim()}\n` : ""}` +
 		`Область обследования:      Дефект зубного ряда, область отсутствующего зуба FDI #${effectiveTooth}\n` +
 		`Анатомическая зона:        ${isMaxilla ? "Верхняя челюсть (Maxilla)" : "Нижняя челюсть (Mandible)"}\n` +
 		`───────────────────────────────────────────────────────────────────────────────\n` +

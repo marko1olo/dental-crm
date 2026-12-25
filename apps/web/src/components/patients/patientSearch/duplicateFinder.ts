@@ -66,7 +66,7 @@ export function findPotentialDuplicates(
 
 		const fullNameHighlights = name.length >= 2
 			? highlightSearchMatches(patient.fullName, name)
-			: [{ text: patient.fullName || "Пациент", isMatch: false }];
+			: [{ text: patient.fullName?.trim() || "—", isMatch: false }];
 		const phoneHighlights = phoneDigits.length >= 3
 			? highlightSearchMatches(patient.phone, phone)
 			: [{ text: patient.phone || "—", isMatch: false }];

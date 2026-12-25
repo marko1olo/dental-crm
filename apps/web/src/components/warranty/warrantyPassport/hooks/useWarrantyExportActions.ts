@@ -84,7 +84,9 @@ export function useWarrantyExportActions({
 					expiresAt: certificateData.calculation.warrantyExpirationDate ? new Date(certificateData.calculation.warrantyExpirationDate).toISOString() : null,
 					nextRecallDate: certificateData.calculation.nextCheckupDueDate ? new Date(certificateData.calculation.nextCheckupDueDate).toISOString() : null,
 					integritySha256: certificateData.integrityHash,
-					notes: `Оформлен гарантийный паспорт. Врач: ${doctorName || "Лечащий врач"}.`,
+					notes: doctorName?.trim()
+						? `Оформлен гарантийный паспорт. Врач: ${doctorName.trim()}.`
+						: "Оформлен гарантийный паспорт.",
 				},
 				{ idempotencyKey: generateUuidV7() },
 			);

@@ -254,7 +254,7 @@ export async function generateSynchronizedReportSnapshots(
 		windowLevel = 1300,
 		targetToothFdi = 46,
 		tonerSaving = true,
-		patientName = "Пациент",
+		patientName = "",
 		clinicName = "Стоматологический центр DENTE",
 		clinicTimezone,
 		studyDate = formatReportDateInClinicTz(clinicTimezone),
@@ -468,7 +468,7 @@ export function buildCbctReportData(params: {
 	readonly clinicLogoSvg?: string | undefined;
 }): CbctReportData {
 	const {
-		patientName = "Пациент",
+		patientName = "",
 		clinicName = "Стоматологический центр DENTE",
 		doctorName = "Врач-стоматолог-хирург-имплантолог",
 		clinicTimezone,

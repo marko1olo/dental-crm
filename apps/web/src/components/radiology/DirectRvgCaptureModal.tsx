@@ -73,7 +73,7 @@ export const DirectRvgCaptureModal: React.FC<DirectRvgCaptureModalProps> = (prop
 			</svg>
 			<div className="rvg-capture-modal" data-theme="dark" style={{ colorScheme: "dark" }} data-testid="direct-rvg-capture-modal">
 				<DirectRvgDeviceSelector
-					modalId={logic.modalId} patientName={props.patientName || "Пациент"} patientCardNumber={props.patientCardNumber || ""} doctorName={props.doctorName?.trim() || ""} onClose={props.onClose}
+					modalId={logic.modalId} patientName={props.patientName?.trim() || ""} patientCardNumber={props.patientCardNumber || ""} doctorName={props.doctorName?.trim() || ""} onClose={props.onClose}
 					sensorStatus={logic.sensorStatus} acquisitionProgress={logic.acquisitionProgress} selectedSensorModel={logic.selectedSensorModel} onSelectSensorModel={logic.setSelectedSensorModel} availableSensors={logic.availableSensors}
 					onTriggerCapture={logic.handleTriggerCapture} onAutoDetectSensor={logic.handleAutoDetectSensor} onTestSensorConnection={logic.handleTestSensorConnection} isDetectingSensor={logic.isDetectingSensor} sensorStatusMessage={logic.sensorHealthStatus}
 					fileInputRef={logic.fileInputRef} onFileInputChange={logic.handleFileInputChange} onProcessFile={logic.handleProcessFile} onOpenCatalog={logic.handleOpenCatalog}
@@ -210,7 +210,7 @@ export const DirectRvgCaptureModal: React.FC<DirectRvgCaptureModalProps> = (prop
 							: "";
 						const html = `<div style="font-family:sans-serif;padding:24px;max-width:760px;margin:0 auto;">
 							<h2 style="margin:0 0 8px 0;">Протокол прицельной рентгенографии (RVG)</h2>
-							<p style="margin:4px 0;"><strong>Пациент:</strong> ${safeEsc(props.patientName || "Пациент")}</p>
+							${props.patientName?.trim() ? `<p style="margin:4px 0;"><strong>Пациент:</strong> ${safeEsc(props.patientName.trim())}</p>` : ""}
 							${doctorLine}
 							<p style="margin:4px 0;"><strong>Зубы (FDI):</strong> ${safeEsc(logic.selectedTeeth.join(", ") || "—")} | <strong>Доза:</strong> ${logic.calculatedDoseMicrosv} мкЗв</p>
 							${logic.clinicalNotes ? `<p style="margin:8px 0;"><strong>Примечание:</strong> ${safeEsc(logic.clinicalNotes)}</p>` : ""}

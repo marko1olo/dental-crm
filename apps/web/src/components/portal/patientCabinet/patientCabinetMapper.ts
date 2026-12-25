@@ -315,7 +315,7 @@ export function mapServerPortalMeToCabinetData(
 				doctorName:
 					getStr(apt, "doctorName") ||
 					getStr(adminProfile, "curatorFullName") ||
-					"Лечащий врач",
+					"",
 				doctorSpecialtyRu: getStr(apt, "doctorSpecialtyRu") || "Стоматолог-терапевт",
 				roomNumber: getStr(apt, "roomNumber") || "Кабинет 1",
 				clinicName: resolvedClinicName,
@@ -484,7 +484,7 @@ export function mapServerPortalMeToCabinetData(
 			id: getStr(pl, "id") || `plan-${index}`,
 			planNumber: getStr(pl, "planNumber") || `ПЛ-${String(pl.id || index).slice(0, 6).toUpperCase()}`,
 			titleRu: getStr(pl, "title", "titleRu") || "План комплексного лечения",
-			curatingDoctor: getStr(pl, "curatingDoctor") || getStr(adminProfile, "curatorFullName") || "Лечащий врач",
+			curatingDoctor: getStr(pl, "curatingDoctor") || getStr(adminProfile, "curatorFullName") || "",
 			createdAtIso: !Number.isNaN(plDate.getTime())
 				? formatPortalCalendarDate(plDate, clinicTimeZone)
 				: todayYmd,
@@ -556,7 +556,7 @@ export function mapServerPortalMeToCabinetData(
 				durationRu: getStr(rx, "durationRu", "duration") || "5–7 дней",
 				dateIso: getStr(rx, "dateIso") || todayYmd,
 				doctorName:
-					getStr(rx, "doctorName") || getStr(adminProfile, "curatorFullName") || "Лечащий врач",
+					getStr(rx, "doctorName") || getStr(adminProfile, "curatorFullName") || "",
 				validityDays: rx.validityDays ? Number(rx.validityDays) : 60,
 				status: getStr(rx, "status") || "active",
 				orderNumber: getRawStr(rx, "orderNumber"),
@@ -592,7 +592,7 @@ export function mapServerPortalMeToCabinetData(
 					doctorName:
 						pmo.prescribingDoctorFullName ||
 						getStr(adminProfile, "curatorFullName") ||
-						"Лечащий врач",
+						"",
 					validityDays: pmo.validityDays ? Number(pmo.validityDays) : 60,
 					status: doc.status === "issued" ? "active" : "draft",
 					orderNumber: pmo.prescriptionSeriesAndNumber || getRawStr(doc, "documentNumber"),
@@ -626,7 +626,7 @@ export function mapServerPortalMeToCabinetData(
 			: undefined,
 		inn: getStr(p, "inn") || getStr(adminProfile, "taxpayerInn"),
 		cardNumber: getStr(p, "cardNumber") || (p.id ? `КРТ-${String(p.id).slice(0, 6).toUpperCase()}` : "КРТ-001"),
-		curatingDoctor: getStr(adminProfile, "curatorFullName") || (appointments[0]?.doctorName) || "Лечащий врач",
+		curatingDoctor: getStr(adminProfile, "curatorFullName") || (appointments[0]?.doctorName) || "",
 		loyaltyBonusBalance: bonusPoints,
 		loyaltyTierRu,
 		cashbackEarnedRub: bonusPoints > 0 ? bonusPoints * 10 : 0,

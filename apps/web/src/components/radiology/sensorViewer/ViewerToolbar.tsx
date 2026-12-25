@@ -67,7 +67,7 @@ export const ViewerToolbar: React.FC<ViewerToolbarProps> = ({ state, props }) =>
 	const activePatientName =
 		activeStudy && "patientName" in activeStudy && typeof activeStudy.patientName === "string"
 			? activeStudy.patientName
-			: patientName || "Пациент";
+			: patientName?.trim() || "—";
 	const activeModalityLabel =
 		activeStudy && "modalityLabel" in activeStudy && typeof activeStudy.modalityLabel === "string"
 			? activeStudy.modalityLabel

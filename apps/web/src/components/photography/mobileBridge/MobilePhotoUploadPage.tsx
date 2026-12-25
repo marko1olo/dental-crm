@@ -148,7 +148,7 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 			const patientInitials =
 				typeof data.patientInitials === "string" && data.patientInitials.trim().length > 0
 					? data.patientInitials
-					: "Пациент";
+					: "";
 			const expiresAt =
 				typeof data.expiresAt === "number" && Number.isFinite(data.expiresAt)
 					? data.expiresAt
@@ -406,7 +406,7 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 					</div>
 					<div className="truncate">
 						<div className="text-xs font-bold truncate flex items-center gap-1.5">
-							<span>{sessionData?.patientInitials || "Пациент"}</span>
+							<span>{sessionData?.patientInitials || "—"}</span>
 							<span className="text-xs font-medium text-[var(--ink)] bg-[var(--primary-soft)] border border-[var(--primary)]/25 px-1.5 rounded-full">
 								{uploadedCount}/{totalSlotsCount}
 							</span>

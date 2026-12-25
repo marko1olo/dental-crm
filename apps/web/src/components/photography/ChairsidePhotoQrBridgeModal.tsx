@@ -104,7 +104,7 @@ export const ChairsidePhotoQrBridgeModal: React.FC<ChairsidePhotoQrBridgeModalPr
 	isOpen,
 	onClose,
 	patientId,
-	patientName = "Пациент",
+	patientName = "",
 	visitId,
 	presetId = "express_6_slots",
 	onPhotoReceived,

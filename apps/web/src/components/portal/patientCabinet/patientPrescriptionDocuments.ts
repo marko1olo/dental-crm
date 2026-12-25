@@ -28,7 +28,7 @@ export function generatePrescription107PrintHtml(
 	const rxDate = formatRussianDateIso(
 		rx.dateIso || getPortalClinicTodayYmd(data.clinicInfo?.timezone),
 	);
-	const doctor = rx.doctorName || data.curatingDoctor || "Лечащий врач";
+	const doctor = rx.doctorName?.trim() || data.curatingDoctor?.trim() || "";
 	const validity = rx.validityDays ? `${rx.validityDays} дней` : "60 дней";
 	const patientBirth = data.birthDate ? formatRussianDateIso(data.birthDate) : "Не указана";
 
@@ -108,8 +108,8 @@ export function generatePrescription107PrintHtml(
       <div class="val">${patientBirth}</div>
       <div class="lbl">Номер медкарты:</div>
       <div class="val">${data.cardNumber}</div>
-      <div class="lbl">Лечащий врач (Ф.И.О.):</div>
-      <div class="val">${doctor} (Врач-стоматолог)</div>
+      ${doctor ? `<div class="lbl">Лечащий врач (Ф.И.О.):</div>
+      <div class="val">${doctor} (Врач-стоматолог)</div>` : ""}
       <div class="lbl">Дата выписки:</div>
       <div class="val">${rxDate} г.</div>
     </div>
@@ -149,7 +149,7 @@ export function generatePrescription107PrintHtml(
         <div style="border-bottom: 1px solid #0f172a; width: 150px; height: 24px; margin-bottom: 8px;"></div>
         <div class="doctor-stamp">
           <div style="font-weight: 800; font-size: 9.5px; text-transform: uppercase;">Врач-стоматолог</div>
-          <div style="font-weight: 900; font-size: 11px;">${doctor}</div>
+          ${doctor ? `<div style="font-weight: 900; font-size: 11px;">${doctor}</div>` : ""}
           <div style="font-size: 8.5px; color: #115e59;">Личная печать &bull; Сертификат действителен</div>
         </div>
       </div>

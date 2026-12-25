@@ -42,7 +42,7 @@ export const BookingSheet: React.FC<BookingSheetProps> = ({
 }) => {
 	if (!isOpen) return null;
 
-	const resolvedName = patientName || data?.fullName || "Пациент";
+	const resolvedName = patientName?.trim() || data?.fullName?.trim() || "";
 	const resolvedPhone = patientPhone || data?.phone || undefined;
 	const effectiveOrgId = data?.organizationId || undefined;
 
@@ -111,7 +111,7 @@ export const BookingSheet: React.FC<BookingSheetProps> = ({
 							onBookAppointment({
 								specialty: selectedGoal,
 								preferredDate: `${booking.date} ${booking.time}`,
-								doctorName: booking.doctor?.fullName || "Лечащий врач",
+								...(booking.doctor?.fullName?.trim() ? { doctorName: booking.doctor.fullName.trim() } : {}),
 								note: booking.comment || selectedGoal,
 								...(booking.doctor?.id ? { doctorId: booking.doctor.id } : {}),
 							});

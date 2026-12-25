@@ -38,7 +38,7 @@ export const OdontogramLiveInvoice: React.FC<OdontogramLiveInvoiceProps> = ({
 	onCreateInvoice,
 	onPrintEstimate,
 	patientId,
-	patientName = "Пациент",
+	patientName = "",
 	className = "",
 }) => {
 	const invoice = useLiveInvoiceState({

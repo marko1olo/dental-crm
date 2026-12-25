@@ -16,7 +16,7 @@ import {
 export type { ImagingExportModalProps };
 
 export function ImagingExportModal(props: ImagingExportModalProps) {
-	const { isOpen, onClose, toothCode, doctorName = "Лечащий врач", rulers, angles, lesions } = props;
+	const { isOpen, onClose, toothCode, doctorName = "", rulers, angles, lesions } = props;
 	const {
 		options, setOptions, isAnonymized, setIsAnonymized, isSaving, effectiveStudy,
 		patientName, cardNum, handleDownload, handleSendTelegram, handlePrint,

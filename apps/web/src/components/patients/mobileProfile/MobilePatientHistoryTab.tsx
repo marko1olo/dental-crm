@@ -79,7 +79,7 @@ export const MobilePatientHistoryTab: React.FC<MobilePatientHistoryTabProps> = (
 								{appt.reason && <p className="text-xs text-[var(--ink)] m-0 font-medium line-clamp-2">{appt.reason}</p>}
 
 								<div className="flex items-center justify-between pt-1 border-t border-[var(--line-subtle,#f1f5f9)] text-xs">
-									<span className="text-[var(--muted)] text-[11px]">Врач: {appt.doctorFullName || "Врач клиники"}</span>
+									{appt.doctorFullName?.trim() ? <span className="text-[var(--muted)] text-[11px]">Врач: {appt.doctorFullName.trim()}</span> : <span />}
 									<DenteButton
 										type="button"
 										variant="ghost"

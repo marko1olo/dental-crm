@@ -115,7 +115,7 @@ export function createQuickAnesthesiaPackageWriteoffDocument(
 	const cabinetId = params.cabinetId || "cab-01";
 	const cabinetNameRu = params.cabinetNameRu || "Кабинет терапевтической стоматологии №1";
 	const actDate = params.actDate || getInventoryClinicTodayYmd();
-	const practitionerName = params.nurseFullName || params.doctorFullName || "Дежурный врач";
+	const practitionerName = params.nurseFullName?.trim() || params.doctorFullName?.trim() || "";
 	const practitionerRole = params.nurseRole || params.doctorSpecialty || "Врач-стоматолог";
 
 	const carpuleCount = Math.max(1, params.carpuleCount ?? 1);

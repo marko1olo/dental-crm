@@ -78,11 +78,11 @@ export function useRadiologyReferralController(p: RadiologyReferralModalProps) {
 	const targetTeethDisplay = customTeethInput || (selectedTeeth.length > 0 ? selectedTeeth.join(", ") : "По протоколу FOV");
 	const referralSummary = formatCbctReferralSummary({
 		referralNumber, fovProtocol: currentFov, goal: currentGoal, teeth: targetTeethDisplay,
-		partner: currentPartner, doctorName: p.doctorName || "Лечащий врач", icd10: diagnosisIcd10,
+		partner: currentPartner, doctorName: p.doctorName?.trim() || "", icd10: diagnosisIcd10,
 	});
 
 	const barcodeSvg = generateReferralBarcodeSvg(referralNumber, 240, 48);
-	const qrPayloadData = `CT-REF:${referralNumber}|CLINIC:${p.clinicName || "Клиника"}|PATIENT:${p.patient?.fullName || "Пациент"}|FOV:${currentFov.fovDimensions}|TEETH:${targetTeethDisplay}|GOAL:${currentGoal.titleRu}|DATE:${todayYmd}`;
+	const qrPayloadData = `CT-REF:${referralNumber}|CLINIC:${p.clinicName?.trim() || ""}|PATIENT:${p.patient?.fullName?.trim() || ""}|FOV:${currentFov.fovDimensions}|TEETH:${targetTeethDisplay}|GOAL:${currentGoal.titleRu}|DATE:${todayYmd}`;
 	const qrCodeSvg = generateReferralQrCodeSvg(qrPayloadData, 96);
 
 	const handleInsertToDiary = () => {
@@ -98,9 +98,9 @@ export function useRadiologyReferralController(p: RadiologyReferralModalProps) {
 		const html = generateRadiologyReferralHtml({
 			clinic: p.clinicName || "Стоматологическая клиника", license: p.clinicLicense || "",
 			address: p.clinicAddress || "", phone: p.clinicPhone || "", referralNumber,
-			partner: currentPartner, barcodeSvg, qrCodeSvg, patientFullName: p.patient?.fullName || "Пациент",
+			partner: currentPartner, barcodeSvg, qrCodeSvg, patientFullName: p.patient?.fullName?.trim() || "",
 			patientBirth: p.patient?.birthDate || "", patientCard: p.patient?.medicalCardNumber || p.patient?.cardNumber || "",
-			patientPhoneStr: p.patient?.phone || "", docName: p.doctorName || "Лечащий врач",
+			patientPhoneStr: p.patient?.phone || "", docName: p.doctorName?.trim() || "",
 			docSpec: p.doctorSpecialty || "Врач-стоматолог", diagnosisIcd10, goal: currentGoal, fov: currentFov,
 			clinicalNotes, selectedTeeth, targetTeethDisplay, isPregnancyExcluded, hasMetallicArtifacts, isTmjOpenClosedProtocol,
 		});

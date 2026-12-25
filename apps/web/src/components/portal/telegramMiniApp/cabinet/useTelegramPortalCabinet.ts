@@ -267,7 +267,7 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 										scanType: modality === "cbct" ? "cbct_3d" : modality === "optg" ? "optg_pano" : "rvg_2d",
 										scanTypeLabel: modalityLabel || "Радиовизиография 2D",
 										dateStr: studyDateIso,
-										doctorName: "Лечащий врач",
+										doctorName: "",
 										radiationDoseMsv: effectiveDoseMicrosv !== null ? effectiveDoseMicrosv / 1000 : 0.002,
 										doctorNotes: diagnosticConclusion || "Заключение врача не добавлено",
 										diagnosisBadge: toothFdi.length ? `Зуб ${toothFdi.join(", ")}` : "Диагностика",
@@ -382,7 +382,7 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 							id: String(visit.id),
 							dateStr,
 							timeStr,
-							doctorName: visit.doctorName || "Лечащий врач",
+							doctorName: visit.doctorName?.trim() || "",
 							doctorRole: visit.doctorSpecialty || "Врач-стоматолог",
 							cabinet: visit.cabinetName || visit.roomName || (isDemo ? "Кабинет 1" : "—"),
 							procedureTitle: visit.diagnosis || "Стоматологический приём",
@@ -559,12 +559,12 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 
 		const cabinetData: PatientPersonalCabinetData = {
 			patientId: propPatientId || "telegram-patient",
-			fullName: payerFullName.trim() || "Пациент",
+			fullName: payerFullName.trim(),
 			phone: "",
 			inn: payerInn.trim() || undefined,
 			birthDate: undefined,
 			cardNumber: `TG-${(propPatientId || "PATIENT").slice(0, 6).toUpperCase()}`,
-			curatingDoctor: appointments[0]?.doctorName || "Лечащий врач",
+			curatingDoctor: appointments[0]?.doctorName?.trim() || "",
 			loyaltyBonusBalance: bonusBalance,
 			loyaltyTierRu: "Базовый",
 			appointments: appointments.map((app) => ({

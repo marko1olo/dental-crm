@@ -60,7 +60,8 @@ export const ClinicalPhotoProtocolHeader: React.FC<ClinicalPhotoProtocolHeaderPr
 	const hasExplicitPatientName =
 		Boolean(trimmedName) &&
 		!/^(?:пациент(?:\s+не\s+выбран|\s*#.*)?|медкарта\s+приёма)$/i.test(trimmedName);
-	const compactDoctorName = formatCompactPersonName(doctorName);
+	const trimmedDoctor = doctorName.trim();
+	const compactDoctorName = formatCompactPersonName(trimmedDoctor);
 	const compactPatientName = formatCompactPersonName(trimmedName);
 
 	return (
@@ -75,7 +76,7 @@ export const ClinicalPhotoProtocolHeader: React.FC<ClinicalPhotoProtocolHeaderPr
 								<strong className="font-semibold text-[var(--ink)] max-sm:hidden">{trimmedName}</strong>
 								<strong className="font-semibold text-[var(--ink)] sm:hidden">{compactPatientName}</strong>
 								<span className="max-sm:hidden">
-									{patientCardNumber && patientCardNumber !== 'Медкарта' ? ` (${patientCardNumber})` : ''} • Врач: {doctorName}
+									{patientCardNumber && patientCardNumber !== 'Медкарта' ? ` (${patientCardNumber})` : ''}{trimmedDoctor ? ` • Врач: ${trimmedDoctor}` : ''}
 								</span>
 								<span className="sm:hidden">
 									{compactDoctorName && !/^лечащий\s+врач$/i.test(compactDoctorName)
@@ -88,7 +89,7 @@ export const ClinicalPhotoProtocolHeader: React.FC<ClinicalPhotoProtocolHeaderPr
 								{patientCardNumber && patientCardNumber !== 'Медкарта'
 									? `Медкарта (${patientCardNumber})`
 									: 'Медкарта приёма'}
-								<span className="max-sm:hidden"> • Врач: {doctorName}</span>
+								{trimmedDoctor ? <span className="max-sm:hidden"> • Врач: {trimmedDoctor}</span> : null}
 								<span className="sm:hidden">
 									{compactDoctorName && !/^лечащий\s+врач$/i.test(compactDoctorName)
 										? ` • Врач: ${compactDoctorName}`

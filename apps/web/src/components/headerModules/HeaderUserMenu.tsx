@@ -140,7 +140,7 @@ export function HeaderUserMenu({
 
 						<div className="hidden sm:flex flex-col text-left leading-tight min-w-0 max-w-[120px] lg:max-w-[160px]">
 							<span className="text-xs font-semibold text-[var(--ink,#0f172a)] truncate">
-								{user.name || "Врач клиники"}
+								{user.name?.trim() || "—"}
 							</span>
 							<span className="text-[10px] text-[var(--muted,#64748b)] truncate">
 								{user.role || "Сотрудник"}

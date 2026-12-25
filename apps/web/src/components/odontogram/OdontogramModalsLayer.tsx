@@ -360,7 +360,7 @@ export const OdontogramModalsLayer: React.FC<OdontogramModalsLayerProps> = ({
 								}
 							}}
 							patientId={patientId}
-							patientName={activePatient?.name || activePatient?.fullName || "Пациент"}
+							patientName={activePatient?.name?.trim() || activePatient?.fullName?.trim() || ""}
 							teeth={teethData}
 						/>
 					</React.Suspense>

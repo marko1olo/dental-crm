@@ -18,7 +18,7 @@ export function useLiveInvoiceState({
 	teethData,
 	clinicServiceCatalog,
 	patientId,
-	patientName = "Пациент",
+	patientName = "",
 	onGenerateTreatmentPlan,
 	onCreateInvoice,
 }: UseLiveInvoiceStateParams) {

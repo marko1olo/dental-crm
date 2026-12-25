@@ -19,7 +19,7 @@ export const FamilyMemberAppointmentBanner: React.FC<FamilyMemberAppointmentBann
 					{formatRussianDateIso(member.nextAppointmentDateIso)} в {member.nextAppointmentTimeRu || "12:00"}
 				</span>
 				<span className="text-[var(--pc-text-muted)]">
-					{member.nextAppointmentTitleRu} ({member.nextAppointmentDoctor || "Врач клиники"})
+					{member.nextAppointmentTitleRu}{member.nextAppointmentDoctor?.trim() ? ` (${member.nextAppointmentDoctor.trim()})` : ""}
 				</span>
 			</div>
 		</div>

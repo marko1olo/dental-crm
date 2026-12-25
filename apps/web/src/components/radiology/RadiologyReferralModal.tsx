@@ -23,10 +23,10 @@ export const RadiologyReferralModal: React.FC<RadiologyReferralModalProps> = (pr
 	const { isOpen, onClose, patient, doctorName, clinicName, clinicLicense, clinicPhone, initialTeeth = EMPTY_TEETH_LIST as string[] } = props;
 	const ctrl = useRadiologyReferralController(props);
 
-	const patientFullName = patient?.fullName || "Пациент";
+	const patientFullName = patient?.fullName?.trim() || "";
 	const patientBirth = patient?.birthDate || "";
 	const patientCard = patient?.medicalCardNumber || patient?.cardNumber || "";
-	const docName = doctorName || "Лечащий врач";
+	const docName = doctorName?.trim() || "";
 	const clinic = clinicName || "Стоматологическая клиника";
 
 	const handleCopyText = async () => {
@@ -43,7 +43,11 @@ export const RadiologyReferralModal: React.FC<RadiologyReferralModalProps> = (pr
 			open={isOpen}
 			onClose={onClose}
 			title="Направление на КЛКТ и 3D-диагностику"
-			subtitle={`Пациент: ${patientFullName}${patientCard ? ` · Карта: ${patientCard}` : ""} · Направил: ${docName}`}
+			subtitle={[
+				patientFullName ? `Пациент: ${patientFullName}` : "",
+				patientCard ? `Карта: ${patientCard}` : "",
+				docName ? `Направил: ${docName}` : "",
+			].filter(Boolean).join(" · ")}
 			size="xl"
 			testId="radiology-referral-generator-modal"
 			headerActions={

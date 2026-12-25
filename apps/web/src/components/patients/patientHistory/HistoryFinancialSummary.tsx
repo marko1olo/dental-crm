@@ -14,7 +14,7 @@ export interface HistoryFinancialSummaryProps {
 export const HistoryFinancialSummary: React.FC<HistoryFinancialSummaryProps> = React.memo(
 	function HistoryFinancialSummary({
 		summary,
-		patientName = "Пациент",
+		patientName = "",
 		className = "",
 	}) {
 		if (summary.visitsCount === 0) {
@@ -23,8 +23,11 @@ export const HistoryFinancialSummary: React.FC<HistoryFinancialSummaryProps> = R
 
 		const handleTaxDeductionClick = () => {
 			if (typeof window !== "undefined") {
+				const trimmedPatientName = (patientName ?? "").trim();
 				showToast(
-					`Сформирована справка для налогового вычета по расходам на лечение: ${patientName} (${summary.totalPaidRub.toLocaleString("ru-RU")} ₽)`,
+					trimmedPatientName
+						? `Сформирована справка для налогового вычета по расходам на лечение: ${trimmedPatientName} (${summary.totalPaidRub.toLocaleString("ru-RU")} ₽)`
+						: `Сформирована справка для налогового вычета по расходам на лечение (${summary.totalPaidRub.toLocaleString("ru-RU")} ₽)`,
 					"success",
 				);
 			}

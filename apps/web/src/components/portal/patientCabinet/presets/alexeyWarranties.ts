@@ -120,8 +120,8 @@ export async function fetchPatientWarranties(
 				adjustedWarrantyMonths: Number(Reflect.get(c, "warrantyMonths") || 12),
 				doctorName:
 					typeof notes === "string" && notes.includes("Врач:")
-						? notes.split("Врач:")[1]?.split(".")[0]?.trim() || "Лечащий врач"
-						: "Лечащий врач",
+						? notes.split("Врач:")[1]?.split(".")[0]?.trim() || ""
+						: "",
 				status,
 				nextCheckupDueDateIso,
 				checkupIntervalMonths: 6,

@@ -450,12 +450,14 @@ export function printHygieneHomeCareMemo(params: {
 	readonly ohiS: OhiSPreset;
 }): void {
 	if (typeof window === "undefined") return;
+	const cleanPatientName = params.patientName.trim();
+	const cleanDoctorName = params.doctorName.trim();
 	const html = `
 		<!DOCTYPE html>
 		<html lang="ru">
 		<head>
 			<meta charset="utf-8" />
-			<title>Памятка домашнего ухода — ${params.patientName}</title>
+			<title>${cleanPatientName ? `Памятка домашнего ухода — ${cleanPatientName}` : "Памятка домашнего ухода"}</title>
 			<style>
 				@page { size: A4 portrait; margin: 15mm; }
 				body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 0; padding: 10px; }
@@ -473,7 +475,7 @@ export function printHygieneHomeCareMemo(params: {
 		<body>
 			<div class="header">
 				<div><div class="logo">DENTE Clinic</div><div class="sub">Персональная карта домашнего ухода</div></div>
-				<div style="text-align: right; font-size: 9pt;"><div><strong>Пациент:</strong> ${params.patientName}</div><div><strong>Дата:</strong> ${new Date().toLocaleDateString("ru-RU")}</div></div>
+				<div style="text-align: right; font-size: 9pt;">${cleanPatientName ? `<div><strong>Пациент:</strong> ${cleanPatientName}</div>` : ""}<div><strong>Дата:</strong> ${new Date().toLocaleDateString("ru-RU")}</div></div>
 			</div>
 			<h1>Рекомендации по индивидуальной гигиене</h1>
 			<div class="score-box"><strong>Текущий индекс гигиены OHI-S:</strong> ${params.ohiS.score} — ${params.ohiS.label}<br/><span style="font-size: 9pt; color: #475569;">${params.ohiS.statusDescription}</span></div>
@@ -483,7 +485,7 @@ export function printHygieneHomeCareMemo(params: {
 			<div class="item"><div class="item-title">4. Зубная паста и реминерализация</div><div class="item-desc">${params.carePlan.toothpaste}</div></div>
 			<div class="item"><div class="item-title">5. Ирригатор полости рта</div><div class="item-desc">${params.carePlan.irrigator}</div></div>
 			<div class="item"><div class="item-title">6. Клинические советы</div><div class="item-desc">${params.carePlan.clinicalAdvice}</div></div>
-			<div class="footer">DENTE Dental CRM • Контрольный осмотр через ${params.carePlan.recallMonths} месяцев. Врач: ${params.doctorName}</div>
+			<div class="footer">DENTE Dental CRM • Контрольный осмотр через ${params.carePlan.recallMonths} месяцев.${cleanDoctorName ? ` Врач: ${cleanDoctorName}` : ""}</div>
 		</body>
 		</html>
 	`;

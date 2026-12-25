@@ -127,7 +127,7 @@ export const TelegramMiniAppBooking: React.FC<TelegramMiniAppBookingProps> = mem
 						id: booking.referenceNumber,
 						dateStr: booking.date,
 						timeStr: booking.time,
-						doctorName: booking.doctor?.fullName || "Врач клиники",
+						doctorName: booking.doctor?.fullName?.trim() || "",
 						doctorRole: booking.doctor?.specialties?.[0] || "Врач-стоматолог",
 						cabinet: booking.cabinetNumber || "Кабинет клиники",
 						procedureTitle: booking.service?.title || booking.category?.title || "Стоматологический приём",

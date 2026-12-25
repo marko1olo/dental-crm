@@ -76,21 +76,30 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
 		if (token) {
 			seenWsKeysRef.current.add(dedupKey);
 		}
-		const patientName =
-			(typeof payload.patientFirstName === "string" && payload.patientFirstName) ||
-			(typeof payload.signerName === "string" && payload.signerName) ||
-			"Пациент";
+		const rawPatientName =
+			(typeof payload.patientFirstName === "string" && payload.patientFirstName.trim()) ||
+			(typeof payload.signerName === "string" && payload.signerName.trim()) ||
+			"";
+		const patientName = rawPatientName || null;
 		const patientId =
 			typeof payload.patientId === "string" ? payload.patientId : null;
 
 		if (lastMessage.type === "TREATMENT_PLAN_VIEWED") {
-			showToast(`${patientName} открыл интерактивный план лечения`, "info", 5500);
+			showToast(
+				rawPatientName
+					? `${rawPatientName} открыл интерактивный план лечения`
+					: "Открыт интерактивный план лечения",
+				"info",
+				5500,
+			);
 			setLivePlanEvents((prev) => [
 				{
 					id: `plan-viewed-${token || Date.now()}`,
 					category: "financial",
 					title: "Пациент просматривает план лечения",
-					description: `${patientName} открыл отправленную смету и сравнивает варианты`,
+					description: rawPatientName
+						? `${rawPatientName} открыл отправленную смету и сравнивает варианты`
+						: "Открыта отправленная смета, идёт сравнение вариантов",
 					timestamp:
 						typeof payload.viewedAt === "string"
 							? payload.viewedAt
@@ -104,13 +113,21 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
 				...prev.slice(0, 14),
 			]);
 		} else {
-			showToast(`${patientName} подписал план лечения`, "success", 6000);
+			showToast(
+				rawPatientName
+					? `${rawPatientName} подписал план лечения`
+					: "План лечения подписан онлайн",
+				"success",
+				6000,
+			);
 			setLivePlanEvents((prev) => [
 				{
 					id: `plan-signed-${token || Date.now()}`,
 					category: "financial",
 					title: "План лечения согласован пациентом",
-					description: `${patientName} подписал смету онлайн`,
+					description: rawPatientName
+						? `${rawPatientName} подписал смету онлайн`
+						: "Смета подписана онлайн",
 					timestamp:
 						typeof payload.signedAt === "string"
 							? payload.signedAt

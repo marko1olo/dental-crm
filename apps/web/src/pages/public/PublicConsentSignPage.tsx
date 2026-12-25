@@ -133,13 +133,15 @@ export const PublicConsentSignPage: React.FC<PublicConsentSignPageProps> = ({
 
 			try {
 				// DEF-DOM-Q-01 / 63-ФЗ: Вычисляем канонический SHA-256 хеш целостности снапшота документа
+				const effectivePatientName = (info?.patientName ?? "").trim();
+				const effectiveSignerName = (signerName || info?.patientName || "").trim();
 				const snapshotPayload = JSON.stringify({
 					title: info?.title || "Информированное добровольное согласие",
 					clinic: info?.clinicName || "Стоматологическая клиника",
-					patient: info?.patientName || "Пациент",
+					patient: effectivePatientName,
 					patientId: info?.patientId || "",
 					statutoryText: CONSENT_LEGAL_TEXT,
-					signer: (signerName || info?.patientName || "Пациент").trim(),
+					signer: effectiveSignerName,
 					token,
 				});
 				const integrityHash = sha256Hex(snapshotPayload);
@@ -160,7 +162,9 @@ export const PublicConsentSignPage: React.FC<PublicConsentSignPageProps> = ({
 						signatureSvg,
 						integrityHash,
 						signatureType: "tablet_stylus",
-						notes: `Дистанционная цифровая подпись (${signerName || info?.patientName || "Пациент"})`,
+						notes: effectiveSignerName
+							? `Дистанционная цифровая подпись (${effectiveSignerName})`
+							: "Дистанционная цифровая подпись",
 					}),
 				});
 
@@ -281,9 +285,11 @@ export const PublicConsentSignPage: React.FC<PublicConsentSignPageProps> = ({
 					<h1 className="text-lg font-semibold tracking-tight text-[var(--ink,#0f172a)]">
 						{info?.title || "Информированное добровольное согласие"}
 					</h1>
-					<p className="text-xs text-[var(--ink-muted,#64748b)] mt-1">
-						Пациент: <span className="font-medium text-[var(--ink,#0f172a)]">{info?.patientName || "Пациент"}</span>
-					</p>
+					{info?.patientName?.trim() ? (
+						<p className="text-xs text-[var(--ink-muted,#64748b)] mt-1">
+							Пациент: <span className="font-medium text-[var(--ink,#0f172a)]">{info.patientName.trim()}</span>
+						</p>
+					) : null}
 				</div>
 
 				{/* Текст согласия */}

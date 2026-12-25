@@ -31,7 +31,7 @@ export function usePatientWhatsappSend({ patientId, patientPhone, patientName }:
 	const [lastOk, setLastOk] = useState<string | null>(null);
 
 	const pid = (patientId ?? "").trim();
-	const nameHint = (patientName ?? "").trim() || "Пациент";
+	const nameHint = (patientName ?? "").trim();
 	const phoneHint = (patientPhone ?? "").trim();
 	const clinicName = dashboard?.clinicSettings?.profile?.clinicName || "клиника DENTE";
 	const clinicAddress = dashboard?.clinicSettings?.profile?.address ?? null;
@@ -89,7 +89,11 @@ export function usePatientWhatsappSend({ patientId, patientPhone, patientName }:
 
 	const handleOpenWebWhatsApp = useCallback(() => {
 		if (!phoneHint) { showToast("У пациента не указан номер телефона", "warning"); return; }
-		const text = message.trim() || `Здравствуйте, ${nameHint}! Вас приветствует стоматологическая клиника ${clinicName}.`;
+		const text =
+			message.trim() ||
+			(nameHint
+				? `Здравствуйте, ${nameHint}! Вас приветствует стоматологическая клиника ${clinicName}.`
+				: `Здравствуйте! Вас приветствует стоматологическая клиника ${clinicName}.`);
 		openWhatsAppChat(phoneHint, text);
 		showToast("Чат WhatsApp открыт в новой вкладке", "success");
 	}, [clinicName, message, nameHint, phoneHint]);

@@ -172,7 +172,7 @@ export const PatientDocumentsModalsWrapper: React.FC<PatientDocumentsModalsWrapp
 							signatureSvg: "",
 							mode: "simple_electronic_signature",
 							signedAt: new Date().toISOString(),
-							recipientFullName: patient.fullName || "Пациент",
+							recipientFullName: patient.fullName?.trim() || "",
 							recipientRole: "patient",
 							sha256Fingerprint: "sha256-pep-verified",
 						});

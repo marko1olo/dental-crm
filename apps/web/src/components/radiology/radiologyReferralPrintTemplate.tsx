@@ -261,10 +261,10 @@ export function generateRadiologyReferralHtml(data: RadiologyReferralPrintData):
         <td class="label">Телефон:</td>
         <td>${patientPhoneStr}</td>
       </tr>
-      <tr>
+      ${docName.trim() ? `<tr>
         <td class="label">Направивший врач:</td>
-        <td colspan="3"><strong>${docName}</strong> (${docSpec})</td>
-      </tr>
+        <td colspan="3"><strong>${docName.trim()}</strong>${docSpec.trim() ? ` (${docSpec.trim()})` : ""}</td>
+      </tr>` : ""}
       <tr>
         <td class="label">Диагноз (МКБ-10):</td>
         <td colspan="3"><strong style="color:#0f766e;">${diagnosisIcd10}</strong> — Стоматологическое обследование / ${goal.titleRu}</td>
@@ -324,7 +324,7 @@ export function generateRadiologyReferralHtml(data: RadiologyReferralPrintData):
 
   <div class="signatures">
     <div>
-      <div>Направивший врач: <strong>${docName}</strong></div>
+      <div>Направивший врач:${docName.trim() ? ` <strong>${docName.trim()}</strong>` : ""}</div>
       <div class="sig-line"></div>
       <div style="font-size:8pt; color:#64748b;">(подпись врача)</div>
     </div>
@@ -403,22 +403,30 @@ export const RadiologyReferralPreviewDetails: React.FC<RadiologyReferralPreviewD
 	<>
 		{/* Patient Info */}
 		<div className="border-b border-[var(--line)] pb-2 grid grid-cols-2 gap-1.5 text-xs">
-			<div>
-				<span className="text-[var(--muted)]">Пациент: </span>
-				<strong className="text-[var(--ink)]">{patientFullName}</strong>
-			</div>
-			<div>
-				<span className="text-[var(--muted)]">Дата рожд.: </span>
-				<strong className="text-[var(--ink)]">{patientBirth}</strong>
-			</div>
-			<div>
-				<span className="text-[var(--muted)]">Мед. карта: </span>
-				<strong className="text-[var(--ink)]">{patientCard}</strong>
-			</div>
-			<div>
-				<span className="text-[var(--muted)]">Врач: </span>
-				<strong className="text-[var(--ink)]">{docName}</strong>
-			</div>
+			{patientFullName.trim() ? (
+				<div>
+					<span className="text-[var(--muted)]">Пациент: </span>
+					<strong className="text-[var(--ink)]">{patientFullName.trim()}</strong>
+				</div>
+			) : null}
+			{patientBirth.trim() ? (
+				<div>
+					<span className="text-[var(--muted)]">Дата рожд.: </span>
+					<strong className="text-[var(--ink)]">{patientBirth.trim()}</strong>
+				</div>
+			) : null}
+			{patientCard.trim() ? (
+				<div>
+					<span className="text-[var(--muted)]">Мед. карта: </span>
+					<strong className="text-[var(--ink)]">{patientCard.trim()}</strong>
+				</div>
+			) : null}
+			{docName.trim() ? (
+				<div>
+					<span className="text-[var(--muted)]">Врач: </span>
+					<strong className="text-[var(--ink)]">{docName.trim()}</strong>
+				</div>
+			) : null}
 		</div>
 
 		{/* Clinical Study Box */}
@@ -454,7 +462,7 @@ export const RadiologyReferralPreviewDetails: React.FC<RadiologyReferralPreviewD
 		{/* Signatures */}
 		<div className="border-t border-[var(--line)] pt-2.5 flex justify-between items-end text-xs text-[var(--muted)]">
 			<div>
-				<div>Направил: <strong>{docName}</strong></div>
+				{docName.trim() ? <div>Направил: <strong>{docName.trim()}</strong></div> : null}
 				<div className="text-[10px] text-[var(--muted)] mt-0.5">
 					Дата: {new Date().toLocaleDateString("ru-RU")}
 				</div>
