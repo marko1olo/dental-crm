@@ -1,74 +1,141 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 430" role="img" aria-labelledby="title description">
-  <title id="title">DENTE connected clinic workflow</title>
-  <desc id="description">A visual map from schedule through patient context and visit workflow to imaging, documents, payments, and follow-up. It describes repository direction and does not claim production or clinical certification.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 318" width="1280" height="318" role="img" aria-labelledby="cp-title cp-desc">
+  <title id="cp-title">DENTE Connected Clinic Workflow</title>
+  <desc id="cp-desc">Six connected stages of outpatient dental operations: Schedule, Chairside 2.5D Odontogram and Voice, 3D CBCT Darkroom, Economy/Optimum/Premium Care Plans, Split Cashbox and Payroll, and Offline Sync with DENTETB2 Disaster Recovery.</desc>
   <defs>
-    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#061318"/>
-      <stop offset="55%" stop-color="#08272d"/>
-      <stop offset="100%" stop-color="#11253b"/>
+    <linearGradient id="cp-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070c12"/>
+      <stop offset="55%" stop-color="#0b131f"/>
+      <stop offset="100%" stop-color="#091720"/>
     </linearGradient>
-    <linearGradient id="flow" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#2ccab5"/>
-      <stop offset="100%" stop-color="#78a6ff"/>
+    <linearGradient id="cp-rail-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#14b8a6" stop-opacity="0.5"/>
+      <stop offset="50%" stop-color="#38bdf8" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#14b8a6" stop-opacity="0.5"/>
     </linearGradient>
-    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
-      <feGaussianBlur stdDeviation="5" result="blur"/>
-      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
+    <linearGradient id="cp-card-teal" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0e2029"/>
+      <stop offset="100%" stop-color="#0a1620"/>
+    </linearGradient>
+    <linearGradient id="cp-card-cyan" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0d1e2e"/>
+      <stop offset="100%" stop-color="#0a1522"/>
+    </linearGradient>
+    <clipPath id="cp-frame-clip">
+      <rect width="1280" height="318" rx="20"/>
+    </clipPath>
   </defs>
-  <rect width="1600" height="430" rx="28" fill="url(#background)"/>
-  <rect x="1" y="1" width="1598" height="428" rx="27" fill="none" stroke="#23636a" stroke-opacity="0.9"/>
-  <path d="M0 354 C220 281 310 404 505 334 S815 261 1008 332 S1340 396 1600 280" fill="none" stroke="#2ccab5" stroke-opacity="0.11" stroke-width="2"/>
-  <path d="M0 374 C220 301 310 424 505 354 S815 281 1008 352 S1340 416 1600 300" fill="none" stroke="#78a6ff" stroke-opacity="0.08" stroke-width="2"/>
-  <g font-family="DejaVu Sans, sans-serif">
-    <text x="74" y="72" fill="#8ff3e3" font-size="17" font-weight="700" letter-spacing="3.2">DENTE / CONNECTED CLINIC PATH</text>
-    <text x="74" y="111" fill="#f2fffd" font-size="31" font-weight="700">One operational thread, not disconnected screens</text>
-    <text x="74" y="143" fill="#a8c9ca" font-size="16">Repository direction: an inspectable workspace prototype. Clinical, legal, and deployment validation remain separate responsibilities.</text>
 
-    <line x1="202" y1="258" x2="1386" y2="258" stroke="url(#flow)" stroke-opacity="0.54" stroke-width="3"/>
-    <g fill="#2ccab5" filter="url(#glow)">
-      <circle cx="202" cy="258" r="7"/><circle cx="498" cy="258" r="7"/><circle cx="794" cy="258" r="7"/><circle cx="1090" cy="258" r="7"/><circle cx="1386" cy="258" r="7"/>
+  <g clip-path="url(#cp-frame-clip)">
+    <rect width="1280" height="318" fill="url(#cp-bg)"/>
+
+    <!-- Header -->
+    <g font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif">
+      <text x="50" y="42" fill="#5eead4" font-size="10.5" font-weight="700" letter-spacing="1.8">END-TO-END CLINIC WORKFLOW</text>
+      <text x="50" y="72" fill="#f8fafc" font-size="23" font-weight="700" letter-spacing="-0.4">One connected clinical thread — from booking to offline backup</text>
+      <text x="1230" y="71" fill="#94a3b8" font-size="12" text-anchor="end">Zero dead-end screens · Primary CTA never locks</text>
     </g>
 
-    <g transform="translate(72 184)">
-      <rect width="260" height="148" rx="18" fill="#0b2a2f" stroke="#28777b"/>
-      <text x="28" y="44" fill="#8ff3e3" font-size="14" font-weight="700" letter-spacing="2">01 / OPERATIONS</text>
-      <text x="28" y="81" fill="#f2fffd" font-size="23" font-weight="700">Schedule</text>
-      <text x="28" y="112" fill="#aac8c8" font-size="15">Clinic readiness and chair context</text>
-    </g>
-    <g transform="translate(368 184)">
-      <rect width="260" height="148" rx="18" fill="#0b2a2f" stroke="#28777b"/>
-      <text x="28" y="44" fill="#8ff3e3" font-size="14" font-weight="700" letter-spacing="2">02 / CONTEXT</text>
-      <text x="28" y="81" fill="#f2fffd" font-size="23" font-weight="700">Patient context</text>
-      <text x="28" y="112" fill="#aac8c8" font-size="15">Profile and structured visit preparation</text>
-    </g>
-    <g transform="translate(664 184)">
-      <rect width="260" height="148" rx="18" fill="#0b2a2f" stroke="#28777b"/>
-      <text x="28" y="44" fill="#8ff3e3" font-size="14" font-weight="700" letter-spacing="2">03 / VISIT</text>
-      <text x="28" y="81" fill="#f2fffd" font-size="23" font-weight="700">Clinical workflow</text>
-      <text x="28" y="112" fill="#aac8c8" font-size="15">Records and rule-aware controls</text>
-    </g>
-    <g transform="translate(960 184)">
-      <rect width="260" height="148" rx="18" fill="#102941" stroke="#3c6f96"/>
-      <text x="28" y="44" fill="#a8caff" font-size="14" font-weight="700" letter-spacing="2">04 / ARTIFACTS</text>
-      <text x="28" y="81" fill="#f2fffd" font-size="23" font-weight="700">Imaging &amp; documents</text>
-      <text x="28" y="112" fill="#b6cce2" font-size="15">Browser tools and lifecycle routes</text>
-    </g>
-    <g transform="translate(1256 184)">
-      <rect width="260" height="148" rx="18" fill="#102941" stroke="#3c6f96"/>
-      <text x="28" y="44" fill="#a8caff" font-size="14" font-weight="700" letter-spacing="2">05 / CONTINUITY</text>
-      <text x="28" y="81" fill="#f2fffd" font-size="23" font-weight="700">Finance &amp; follow-up</text>
-      <text x="28" y="112" fill="#b6cce2" font-size="15">Payments, tasks, accountable handoff</text>
+    <!-- Connector chevrons between cards (y=165 center) -->
+    <g fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 233 165 L 245 165 M 240 159 L 246 165 L 240 171" stroke="#2dd4bf" stroke-opacity="0.75"/>
+      <path d="M 433 165 L 445 165 M 440 159 L 446 165 L 440 171" stroke="#2dd4bf" stroke-opacity="0.75"/>
+      <path d="M 633 165 L 645 165 M 640 159 L 646 165 L 640 171" stroke="#38bdf8" stroke-opacity="0.75"/>
+      <path d="M 833 165 L 845 165 M 840 159 L 846 165 L 840 171" stroke="#38bdf8" stroke-opacity="0.75"/>
+      <path d="M 1033 165 L 1045 165 M 1040 159 L 1046 165 L 1040 171" stroke="#2dd4bf" stroke-opacity="0.75"/>
     </g>
 
-    <text x="74" y="386" fill="#8ff3e3" font-size="14" font-weight="700">WEB</text>
-    <text x="132" y="386" fill="#a8c9ca" font-size="14">React 19 + Vite</text>
-    <circle cx="304" cy="381" r="3" fill="#2ccab5"/>
-    <text x="322" y="386" fill="#8ff3e3" font-size="14" font-weight="700">API</text>
-    <text x="369" y="386" fill="#a8c9ca" font-size="14">Fastify 5 + Drizzle</text>
-    <circle cx="542" cy="381" r="3" fill="#2ccab5"/>
-    <text x="560" y="386" fill="#8ff3e3" font-size="14" font-weight="700">CONTRACTS</text>
-    <text x="658" y="386" fill="#a8c9ca" font-size="14">shared TypeScript package</text>
+    <!-- 6 Workflow Stage Cards (width=180, gap=20, x=50..1230) -->
+    <g font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif">
+      <!-- 01 Schedule -->
+      <g transform="translate(50, 102)">
+        <rect width="180" height="126" rx="14" fill="url(#cp-card-teal)" stroke="#1e444a" stroke-width="1.1"/>
+        <rect x="16" y="16" width="32" height="20" rx="6" fill="#0d9488" fill-opacity="0.22" stroke="#14b8a6" stroke-opacity="0.5"/>
+        <text x="32" y="30" fill="#5eead4" font-size="10.5" font-weight="700" text-anchor="middle">01</text>
+        <text x="16" y="64" fill="#f8fafc" font-size="15.5" font-weight="700">Schedule</text>
+        <text x="16" y="88" fill="#cbd5e1" font-size="12">Day grid &amp; agenda</text>
+        <text x="16" y="108" fill="#94a3b8" font-size="11">waitlist · lounge display</text>
+      </g>
+
+      <!-- 02 Chairside 2.5D -->
+      <g transform="translate(250, 102)">
+        <rect width="180" height="126" rx="14" fill="url(#cp-card-teal)" stroke="#1e444a" stroke-width="1.1"/>
+        <rect x="16" y="16" width="32" height="20" rx="6" fill="#0d9488" fill-opacity="0.22" stroke="#14b8a6" stroke-opacity="0.5"/>
+        <text x="32" y="30" fill="#5eead4" font-size="10.5" font-weight="700" text-anchor="middle">02</text>
+        <text x="16" y="64" fill="#f8fafc" font-size="15.5" font-weight="700">Chairside 2.5D</text>
+        <text x="16" y="88" fill="#cbd5e1" font-size="12">FDI 11–85 &amp; voice</text>
+        <text x="16" y="108" fill="#94a3b8" font-size="11">norm defaults · autosave</text>
+      </g>
+
+      <!-- 03 3D CBCT -->
+      <g transform="translate(450, 102)">
+        <rect width="180" height="126" rx="14" fill="url(#cp-card-cyan)" stroke="#1f3c56" stroke-width="1.1"/>
+        <rect x="16" y="16" width="32" height="20" rx="6" fill="#0284c7" fill-opacity="0.22" stroke="#38bdf8" stroke-opacity="0.5"/>
+        <text x="32" y="30" fill="#7dd3fc" font-size="10.5" font-weight="700" text-anchor="middle">03</text>
+        <text x="16" y="64" fill="#f8fafc" font-size="15.5" font-weight="700">3D CBCT</text>
+        <text x="16" y="88" fill="#cbd5e1" font-size="12">MPR &amp; curved OPG</text>
+        <text x="16" y="108" fill="#94a3b8" font-size="11">WebGL2 · Darkroom</text>
+      </g>
+
+      <!-- 04 Care Plans -->
+      <g transform="translate(650, 102)">
+        <rect width="180" height="126" rx="14" fill="url(#cp-card-cyan)" stroke="#1f3c56" stroke-width="1.1"/>
+        <rect x="16" y="16" width="32" height="20" rx="6" fill="#0284c7" fill-opacity="0.22" stroke="#38bdf8" stroke-opacity="0.5"/>
+        <text x="32" y="30" fill="#7dd3fc" font-size="10.5" font-weight="700" text-anchor="middle">04</text>
+        <text x="16" y="64" fill="#f8fafc" font-size="15.5" font-weight="700">Care Plans</text>
+        <text x="16" y="88" fill="#cbd5e1" font-size="12">Good · Better · Best</text>
+        <text x="16" y="108" fill="#94a3b8" font-size="11">Economy · Opt · Premium</text>
+      </g>
+
+      <!-- 05 Split Cashbox -->
+      <g transform="translate(850, 102)">
+        <rect width="180" height="126" rx="14" fill="url(#cp-card-teal)" stroke="#1e444a" stroke-width="1.1"/>
+        <rect x="16" y="16" width="32" height="20" rx="6" fill="#0d9488" fill-opacity="0.22" stroke="#14b8a6" stroke-opacity="0.5"/>
+        <text x="32" y="30" fill="#5eead4" font-size="10.5" font-weight="700" text-anchor="middle">05</text>
+        <text x="16" y="64" fill="#f8fafc" font-size="15.5" font-weight="700">Split Cashbox</text>
+        <text x="16" y="88" fill="#cbd5e1" font-size="12">BIGINT kopecks</text>
+        <text x="16" y="108" fill="#94a3b8" font-size="11">refunds · doctor payroll</text>
+      </g>
+
+      <!-- 06 Sync & DR -->
+      <g transform="translate(1050, 102)">
+        <rect width="180" height="126" rx="14" fill="url(#cp-card-teal)" stroke="#1e444a" stroke-width="1.1"/>
+        <rect x="16" y="16" width="32" height="20" rx="6" fill="#0d9488" fill-opacity="0.22" stroke="#14b8a6" stroke-opacity="0.5"/>
+        <text x="32" y="30" fill="#5eead4" font-size="10.5" font-weight="700" text-anchor="middle">06</text>
+        <text x="16" y="64" fill="#f8fafc" font-size="15.5" font-weight="700">Sync &amp; DR</text>
+        <text x="16" y="88" fill="#cbd5e1" font-size="12">Outbox &amp; LAN TLS</text>
+        <text x="16" y="108" fill="#94a3b8" font-size="11">DENTETB2 · WAL-G</text>
+      </g>
+    </g>
+
+    <!-- Return Sync Loop Indicators from Cards 01..06 to Bottom Rail -->
+    <g stroke="#1e3c45" stroke-width="1.2" stroke-dasharray="3 3">
+      <line x1="140" y1="228" x2="140" y2="250"/>
+      <line x1="340" y1="228" x2="340" y2="250"/>
+      <line x1="540" y1="228" x2="540" y2="250"/>
+      <line x1="740" y1="228" x2="740" y2="250"/>
+      <line x1="940" y1="228" x2="940" y2="250"/>
+      <line x1="1140" y1="228" x2="1140" y2="250"/>
+    </g>
+
+    <!-- Bottom Continuity Rail -->
+    <g transform="translate(50, 250)">
+      <rect width="1180" height="42" rx="10" fill="#0a1620" stroke="url(#cp-rail-grad)" stroke-width="1"/>
+      <text x="590" y="25" fill="#94a3b8" font-family="JetBrains Mono, SFMono-Regular, Consolas, Liberation Mono, monospace" font-size="11.5" text-anchor="middle">
+        <tspan fill="#5eead4" font-weight="600">SHARED BACKBONE</tspan>
+        <tspan dx="12" fill="#334155">·</tspan>
+        <tspan dx="12">AI Copilot Harness v2 (24/25/38 tools)</tspan>
+        <tspan dx="12" fill="#334155">·</tspan>
+        <tspan dx="12">Offline queue + idempotency</tspan>
+        <tspan dx="12" fill="#334155">·</tspan>
+        <tspan dx="12">sync_tombstones</tspan>
+        <tspan dx="12" fill="#334155">·</tspan>
+        <tspan dx="12">PG18 FORCE RLS</tspan>
+        <tspan dx="12" fill="#334155">·</tspan>
+        <tspan dx="12">DENTETB2 DR</tspan>
+      </text>
+    </g>
   </g>
+
+  <rect x="0.75" y="0.75" width="1278.5" height="316.5" rx="19.25" fill="none" stroke="#1f3244" stroke-width="1.5"/>
 </svg>
