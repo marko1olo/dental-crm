@@ -92,8 +92,8 @@ describe("Marketing, Recalls API & Apple HIG Render Verification", () => {
 		}
 	});
 
-	it("3. PatientRecallsHubModal renders Apple HIG drag handle & unlocked buttons without raw emojis", () => {
-		const html = renderToStaticMarkup(
+	it("3. PatientRecallsHubModal hides drag handle when embedded and renders Apple HIG drag handle in modal mode with unlocked buttons", () => {
+		const embeddedHtml = renderToStaticMarkup(
 			React.createElement(PatientRecallsHubModal, {
 				isOpen: true,
 				embedded: true,
@@ -101,9 +101,25 @@ describe("Marketing, Recalls API & Apple HIG Render Verification", () => {
 				initialCandidates: [],
 			}),
 		);
-		assert.ok(html.includes('data-testid="patient-recalls-hub-modal"'));
-		assert.ok(html.includes("recall-drag-handle"));
-		assert.equal(/<button[^>]*\sdisabled(?:=|\s|>|\/)/i.test(html), false, "No disabled buttons allowed");
+		assert.ok(embeddedHtml.includes('data-testid="patient-recalls-hub-modal"'));
+		assert.equal(
+			embeddedHtml.includes("recall-drag-handle"),
+			false,
+			"Embedded tab mode must not render mobile bottom-sheet drag handle",
+		);
+		assert.equal(/<button[^>]*\sdisabled(?:=|\s|>|\/)/i.test(embeddedHtml), false, "No disabled buttons allowed");
+
+		const modalHtml = renderToStaticMarkup(
+			React.createElement(PatientRecallsHubModal, {
+				isOpen: true,
+				embedded: false,
+				clinicName: "Денте Плюс",
+				initialCandidates: [],
+			}),
+		);
+		assert.ok(modalHtml.includes('data-testid="patient-recalls-hub-modal"'));
+		assert.ok(modalHtml.includes("recall-drag-handle"), "Standalone bottom-sheet modal must render drag handle");
+		assert.equal(/<button[^>]*\sdisabled(?:=|\s|>|\/)/i.test(modalHtml), false, "No disabled buttons allowed");
 	});
 
 	it("4. MarketingRomiTableHeader renders single primary CTA and secondary sync/audit buttons", () => {

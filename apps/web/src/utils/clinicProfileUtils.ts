@@ -8,6 +8,7 @@ import type {
 	UpdateClinicProfileInput,
 	UpdatePatientAdministrativeProfileInput,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import type { PatientAdministrativeProfileDraft } from "../constants/onboardingConstants";
 import { specialtyLabels, staffRoleLabels } from "../workspaceUiLabels";
 import {
@@ -158,7 +159,7 @@ export function emptyClinicProfileDraft(): ClinicProfileDraft {
 		bankDetails: "",
 		signatoryName: "",
 		signatoryTitle: "",
-		timezone: "Europe/Samara",
+		timezone: DEFAULT_CLINIC_TIMEZONE,
 		defaultVisitMinutes: "45",
 		workdayStart: "09:00",
 		workdayEnd: "18:00",

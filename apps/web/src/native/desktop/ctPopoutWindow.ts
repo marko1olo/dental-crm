@@ -65,15 +65,6 @@ export async function openInNewWindow(params: {
 	studyId?: string | undefined;
 	patientId?: string | undefined;
 }): Promise<{ success: boolean; error?: string | undefined }> {
-	const api = getDesktopNativeApi();
-	if (api?.openInNewWindow) {
-		try {
-			return await api.openInNewWindow(params);
-		} catch (err: unknown) {
-			logger.warn("[desktopBridge] openInNewWindow failed:", err);
-			return { success: false, error: err instanceof Error ? err.message : "Сбой запуска отдельного окна" };
-		}
-	}
 	const popoutParams: Parameters<typeof openCbctPopoutWindow>[0] = { url: params.url };
 	if (params.title !== undefined) popoutParams.title = params.title;
 	if (params.studyId !== undefined) popoutParams.studyId = params.studyId;

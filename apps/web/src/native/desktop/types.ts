@@ -533,6 +533,348 @@ export interface DesktopRollbackResult {
 	readonly error?: string | undefined;
 }
 
+export interface DesktopExternalCtMediaFile {
+	readonly path: string;
+	readonly sizeBytes: number;
+}
+
+export interface DesktopScanExternalCtMediaParams {
+	readonly rootPath: string;
+	readonly maxFiles?: number | undefined;
+	readonly maxDepth?: number | undefined;
+}
+
+export interface DesktopScanExternalCtMediaResult {
+	readonly rootPath: string;
+	readonly hasDicomDir: boolean;
+	readonly dicomFiles: readonly DesktopExternalCtMediaFile[];
+	readonly archiveFiles: readonly DesktopExternalCtMediaFile[];
+	readonly skippedExecutableFilesCount: number;
+	readonly skippedSymlinkCount: number;
+}
+
+export interface DesktopPosTerminalConfig {
+	readonly driver?: "sb_pilot" | "inpas_dcservice" | "tbank_smartpos" | string | undefined;
+	readonly sbPilotPath?: string | undefined;
+	readonly workDir?: string | undefined;
+	readonly host?: string | undefined;
+	readonly port?: number | undefined;
+	readonly terminalId?: string | undefined;
+	readonly timeoutMs?: number | undefined;
+}
+
+export interface DesktopPosTerminalCommand {
+	readonly operation?: "sale" | "refund" | "void" | "settlement" | "ping" | "status" | string | undefined;
+	readonly amountKopecks?: number | undefined;
+	readonly rrn?: string | undefined;
+	readonly sagaId?: string | undefined;
+	readonly timeoutMs?: number | undefined;
+}
+
+export type DesktopPosTerminalParams =
+	| {
+			readonly command: string | DesktopPosTerminalCommand;
+			readonly config?: DesktopPosTerminalConfig | undefined;
+	  }
+	| DesktopPosTerminalConfig;
+
+export interface DesktopPosTerminalResult {
+	readonly approved: boolean;
+	readonly hostCode: string;
+	readonly humanMessage: string;
+	readonly rrn?: string | undefined;
+	readonly authCode?: string | undefined;
+	readonly cardMask?: string | undefined;
+	readonly slipText?: string | undefined;
+}
+
+export interface DesktopDisplayBounds {
+	readonly x: number;
+	readonly y: number;
+	readonly width: number;
+	readonly height: number;
+}
+
+export interface DesktopDisplayInfo {
+	readonly id: string;
+	readonly label: string;
+	readonly bounds: DesktopDisplayBounds;
+	readonly isPrimary: boolean;
+}
+
+export interface DesktopSecondDisplaySceneInput {
+	readonly mode?: string | undefined;
+	readonly title?: string | undefined;
+	readonly subtitle?: string | undefined;
+	readonly amountKopecks?: number | undefined;
+	readonly qrPayload?: string | undefined;
+	readonly imageUrl?: string | undefined;
+	readonly documentSummary?: string | undefined;
+}
+
+export interface DesktopSecondDisplayUpdateParams {
+	readonly reset?: boolean | undefined;
+	readonly clinicBrandTitle?: string | undefined;
+	readonly patientId?: string | undefined;
+	readonly scene?: DesktopSecondDisplaySceneInput | undefined;
+}
+
+export interface DesktopSecondDisplayState {
+	readonly mode: string;
+	readonly title: string;
+	readonly subtitle?: string | undefined;
+	readonly amountKopecks?: number | undefined;
+	readonly qrPayload?: string | undefined;
+	readonly imageUrl?: string | undefined;
+	readonly documentSummary?: string | undefined;
+	readonly privacyMasked: boolean;
+	readonly updatedAt: string;
+}
+
+export interface DesktopSealedAiKeySaveParams {
+	readonly providerId: string;
+	readonly apiKey: string;
+}
+
+export interface DesktopSealedAiKeySaveResult {
+	readonly ok: boolean;
+	readonly providerId: string;
+	readonly configured: boolean;
+	readonly fingerprint: string;
+	readonly updatedAt: string;
+}
+
+export interface DesktopSealedAiKeyDeleteResult {
+	readonly ok: boolean;
+	readonly removed: boolean;
+}
+
+export interface DesktopSealedAiProviderKeyStatus {
+	readonly providerId: string;
+	readonly configured: boolean;
+	readonly fingerprint: string;
+	readonly updatedAt: string;
+}
+
+export interface DesktopSealedAiKeysStatus {
+	readonly configuredCount: number;
+	readonly providers: readonly DesktopSealedAiProviderKeyStatus[];
+	readonly error?: string | undefined;
+}
+
+export interface DesktopSttStorageInfo {
+	readonly storageRootPath: string;
+	readonly excludedFromBackup: boolean;
+}
+
+export interface DesktopAiManifestSyncParams {
+	readonly loopbackUrl?: string | undefined;
+	readonly authToken?: string | undefined;
+	readonly clinicToken?: string | undefined;
+}
+
+export interface DesktopAiManifestSyncResult {
+	readonly synced?: boolean | undefined;
+	readonly httpStatus?: number | undefined;
+	readonly errorCode?: string | undefined;
+	readonly errorMessage?: string | undefined;
+	readonly [key: string]: unknown;
+}
+
+export interface DesktopBootSlotState {
+	readonly activeSlot: "slot_a" | "slot_b";
+	readonly standbySlot: "slot_a" | "slot_b";
+	readonly activeVersion: string;
+	readonly pendingVersion: string | null;
+	readonly bootConfirmationsRemaining: number;
+	readonly quarantinedVersions: readonly string[];
+	readonly lastRollbackReason: string | null;
+	readonly updatedAtIso: string;
+}
+
+export interface DesktopUpgradeSafetyGateParams {
+	readonly targetDir?: string | undefined;
+	readonly pgdataSizeBytes?: number | undefined;
+	readonly activeFiscalSagasCount?: number | undefined;
+	readonly activeKktPrintsCount?: number | undefined;
+	readonly activeOfflineLeasesCount?: number | undefined;
+	readonly targetVersion?: string | undefined;
+}
+
+export type DesktopUpgradeSafetyGateCode =
+	| "VERSION_QUARANTINED"
+	| "ACTIVE_FISCAL_SAGA_IN_FLIGHT"
+	| "ACTIVE_KKT_PRINT_IN_FLIGHT"
+	| "INSUFFICIENT_DISK_SPACE"
+	| "GATE_OPEN";
+
+export interface DesktopUpgradeSafetyGateResult {
+	readonly allowed: boolean;
+	readonly code: DesktopUpgradeSafetyGateCode | string;
+	readonly reason: string;
+	readonly requiredFreeBytes?: number | undefined;
+}
+
+export interface DesktopResourceLeaseParams {
+	readonly workload?: string | undefined;
+	readonly holderId?: string | undefined;
+	readonly requestedRamMb?: number | undefined;
+	readonly ttlMs?: number | undefined;
+}
+
+export interface DesktopResourceLease {
+	readonly leaseId: string;
+	readonly workload: string;
+	readonly holderId: string;
+	readonly priority: number;
+	readonly grantedRamMb: number;
+	readonly expiresAtMs: number;
+	readonly preemptedLeaseIds: readonly string[];
+}
+
+export interface DesktopResourceLeaseResult {
+	readonly granted: boolean;
+	readonly reason: "granted" | "denied_hard_cap" | "denied_higher_priority_active" | string;
+	readonly lease: DesktopResourceLease | null;
+}
+
+export interface DesktopNetworkOnlineRecoveredEvent {
+	readonly recoveredAt: string;
+}
+
+export interface DesktopOsControlResult {
+	readonly ok: boolean;
+	readonly code?: string | undefined;
+	readonly error?: string | undefined;
+	readonly [key: string]: unknown;
+}
+
+export interface DesktopOsWindowActionParams {
+	readonly action?: "list" | "focus" | "move_resize" | "minimize" | "maximize" | "restore" | "close" | undefined;
+	readonly hwnd?: number | undefined;
+	readonly x?: number | undefined;
+	readonly y?: number | undefined;
+	readonly width?: number | undefined;
+	readonly height?: number | undefined;
+}
+
+export interface DesktopOsClipboardActionParams {
+	readonly action: "read_text" | "write_text" | "read_image" | "write_image";
+	readonly text?: string | undefined;
+	readonly imageBase64?: string | undefined;
+	readonly dataUri?: string | undefined;
+}
+
+export interface DesktopOsInputActionParams {
+	readonly action: "mouse_move" | "mouse_click" | "mouse_drag" | "scroll" | "type_text" | "press_key" | "hotkey";
+	readonly x?: number | undefined;
+	readonly y?: number | undefined;
+	readonly fromX?: number | undefined;
+	readonly fromY?: number | undefined;
+	readonly toX?: number | undefined;
+	readonly toY?: number | undefined;
+	readonly button?: "left" | "right" | "middle" | undefined;
+	readonly clicks?: number | undefined;
+	readonly deltaY?: number | undefined;
+	readonly text?: string | undefined;
+	readonly key?: string | undefined;
+	readonly keys?: readonly string[] | undefined;
+}
+
+export interface DesktopOsUiTreeActionParams {
+	readonly action?: "tree" | "find" | "click_element" | "set_value" | "read_value" | undefined;
+	readonly hwnd?: number | undefined;
+	readonly name?: string | undefined;
+	readonly automationId?: string | undefined;
+	readonly controlType?: string | undefined;
+	readonly value?: string | undefined;
+	readonly maxDepth?: number | undefined;
+	readonly maxNodes?: number | undefined;
+	readonly maxResults?: number | undefined;
+}
+
+export interface DesktopOsScreenCaptureParams {
+	readonly targetScreenIndex?: number | undefined;
+	readonly roi?: DesktopDisplayBounds | undefined;
+	readonly maxWidth?: number | undefined;
+	readonly saveToDisk?: boolean | undefined;
+}
+
+export interface DesktopOsScreenCaptureResult {
+	readonly ok: boolean;
+	readonly source?: string | undefined;
+	readonly width?: number | undefined;
+	readonly height?: number | undefined;
+	readonly screenIndex?: number | undefined;
+	readonly bytes?: number | undefined;
+	readonly sizeBytes?: number | undefined;
+	readonly sha256?: string | undefined;
+	readonly filePath?: string | null | undefined;
+	readonly savedPath?: string | null | undefined;
+	readonly dataUriThumbnail?: string | undefined;
+	readonly code?: string | undefined;
+	readonly error?: string | undefined;
+}
+
+export interface DesktopOsProcessActionParams {
+	readonly action?: "list" | "inspect" | "kill" | undefined;
+	readonly filterName?: string | undefined;
+	readonly pid?: number | undefined;
+}
+
+export interface DesktopOsProcessInfo {
+	readonly pid: number;
+	readonly name: string;
+	readonly windowTitle: string;
+	readonly memoryMb: number;
+	readonly cpuSeconds: number | null;
+	readonly protected: boolean;
+}
+
+export interface DesktopOsProcessResult {
+	readonly ok: boolean;
+	readonly processes?: readonly DesktopOsProcessInfo[] | undefined;
+	readonly process?: DesktopOsProcessInfo | undefined;
+	readonly killed?: boolean | undefined;
+	readonly pid?: number | undefined;
+	readonly code?: string | undefined;
+	readonly error?: string | undefined;
+}
+
+export interface DesktopOsSystemStatus {
+	readonly ok: boolean;
+	readonly platform: string;
+	readonly hostname: string;
+	readonly uptimeSeconds: number;
+	readonly cpu: {
+		readonly model: string;
+		readonly cores: number;
+		readonly loadAvg: readonly number[];
+	};
+	readonly memory: {
+		readonly totalBytes: number;
+		readonly freeBytes: number;
+		readonly usedBytes: number;
+	};
+	readonly disk: {
+		readonly path: string;
+		readonly totalBytes: number;
+		readonly freeBytes: number;
+	} | null;
+	readonly printers: readonly DesktopPrinterInfo[];
+	readonly serialPorts: readonly DesktopSerialPortInfo[];
+}
+
+export interface DesktopOsControlApi {
+	readonly windows: (params?: DesktopOsWindowActionParams | undefined) => Promise<DesktopOsControlResult>;
+	readonly clipboard: (params: DesktopOsClipboardActionParams) => Promise<DesktopOsControlResult>;
+	readonly input: (params: DesktopOsInputActionParams) => Promise<DesktopOsControlResult>;
+	readonly uiTree: (params?: DesktopOsUiTreeActionParams | undefined) => Promise<DesktopOsControlResult>;
+	readonly captureScreen: (params?: DesktopOsScreenCaptureParams | undefined) => Promise<DesktopOsScreenCaptureResult>;
+	readonly processes: (params?: DesktopOsProcessActionParams | undefined) => Promise<DesktopOsProcessResult>;
+	readonly systemStatus: () => Promise<DesktopOsSystemStatus>;
+}
+
 export interface DesktopNativeApi {
 	isDesktop: boolean;
 	platform: "win32" | "darwin" | "linux" | "web";
@@ -575,6 +917,11 @@ export interface DesktopNativeApi {
 		timeoutMs?: number | undefined;
 		payloadJson: string;
 	}) => Promise<DesktopFiscalPrintResult>;
+	/**
+	 * @remarks Optional — NOT currently exposed by `electron/preload.cjs` or `electron/src/ipcHandlers.cjs`
+	 * (no COM/USB serial IPC driver implemented yet). Retained for live bridge/dispatcher callers & tests
+	 * that gracefully fall back to the offline receipt queue / error response.
+	 */
 	printFiscalReceiptSerial?: (params: {
 		port: string;
 		baudRate?: number | undefined;
@@ -582,6 +929,10 @@ export interface DesktopNativeApi {
 		timeoutMs?: number | undefined;
 		payloadJson: string;
 	}) => Promise<DesktopFiscalPrintResult>;
+	/**
+	 * @remarks Optional — NOT currently exposed by `electron/preload.cjs` or `electron/src/ipcHandlers.cjs`
+	 * (no raw serial write IPC driver implemented yet). Retained for live bridge callers & tests.
+	 */
 	sendSerialCommand?: (params: {
 		port: string;
 		baudRate?: number | undefined;
@@ -666,9 +1017,6 @@ export interface DesktopNativeApi {
 	scanDownloadsForCt?: (options?: ScanDownloadsCtOptions) => Promise<RecentDownloadsCtItem[]>;
 	detectInstalledCtViewers?: () => Promise<InstalledCtViewerInfo[]>;
 	launchExternalCtViewer?: (params: LaunchCtViewerParams) => Promise<LaunchCtViewerResult>;
-	detectExternalCtViewers?: () => Promise<DesktopExternalViewerInfo[]>;
-	openInExternalViewer?: (params: { viewerId: string; filePath?: string | undefined; archivePath?: string | undefined }) => Promise<{ success: boolean; error?: string | undefined; canFallbackToInternalStudio?: boolean | undefined }>;
-	openInNewWindow?: (params: { url: string; title?: string | undefined; studyId?: string | undefined; patientId?: string | undefined }) => Promise<{ success: boolean; error?: string | undefined }>;
 	getLoopbackUrl?: () => Promise<{ loopbackUrl: string | null }>;
 	getStartupProgress?: () => Promise<{ stage: string; progressPercent: number; messageRu: string }>;
 	onStartupProgress?: (callback: (payload: { stage: string; progressPercent: number; messageRu: string }) => void) => () => void;
@@ -747,6 +1095,22 @@ export interface DesktopNativeApi {
 		width?: number | undefined;
 		height?: number | undefined;
 	}) => Promise<{ success: boolean; windowId?: number | undefined; isNewWindow?: boolean | undefined; url?: string | undefined; error?: string | undefined }>;
+	scanExternalCtMedia?: (params?: DesktopScanExternalCtMediaParams | undefined) => Promise<DesktopScanExternalCtMediaResult>;
+	executePosTerminal?: (params: DesktopPosTerminalParams) => Promise<DesktopPosTerminalResult>;
+	secondDisplayGetDisplays?: () => Promise<DesktopDisplayInfo[]>;
+	secondDisplayUpdate?: (params: DesktopSecondDisplayUpdateParams) => Promise<DesktopSecondDisplayState>;
+	secondDisplayGetState?: () => Promise<DesktopSecondDisplayState>;
+	onSecondDisplayState?: (callback: (state: DesktopSecondDisplayState) => void) => () => void;
+	saveSealedAiProviderKey?: (params: DesktopSealedAiKeySaveParams) => Promise<DesktopSealedAiKeySaveResult>;
+	deleteSealedAiProviderKey?: (providerId: string) => Promise<DesktopSealedAiKeyDeleteResult>;
+	getSealedAiProviderKeysStatus?: () => Promise<DesktopSealedAiKeysStatus>;
+	getSttStorageInfo?: () => Promise<DesktopSttStorageInfo>;
+	triggerAiManifestSync?: (params?: DesktopAiManifestSyncParams | undefined) => Promise<DesktopAiManifestSyncResult>;
+	getBootSlotState?: () => Promise<DesktopBootSlotState>;
+	evaluateUpgradeSafetyGate?: (params?: DesktopUpgradeSafetyGateParams | undefined) => Promise<DesktopUpgradeSafetyGateResult>;
+	acquireResourceLease?: (params?: DesktopResourceLeaseParams | undefined) => Promise<DesktopResourceLeaseResult>;
+	onNetworkOnlineRecovered?: (callback: (payload: DesktopNetworkOnlineRecoveredEvent) => void) => () => void;
+	osControl?: DesktopOsControlApi | undefined;
 }
 
 declare global {

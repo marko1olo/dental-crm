@@ -12,6 +12,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { updateClinicProfileSchema } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import {
 	buildClinicProfileUpdatePayload,
 	emptyClinicProfileDraft,
@@ -26,6 +27,7 @@ describe("Settings, Migration & Vault Inquisitor Suite", () => {
 	describe("1. Clinic Profile Autonomy & Legal Sanitization (Mandate 8e, 8n)", () => {
 		it("сохраняет название клиники и расписание даже при полностью пустых реквизитах", () => {
 			const draft = emptyClinicProfileDraft();
+			assert.equal(draft.timezone, DEFAULT_CLINIC_TIMEZONE);
 			draft.clinicName = "Клиника ДЕНТЕ Плюс";
 			draft.phone = "+7 (999) 000-00-00";
 			draft.workdayStart = "08:30";
@@ -37,6 +39,7 @@ describe("Settings, Migration & Vault Inquisitor Suite", () => {
 
 			const payload = buildClinicProfileUpdatePayload(draft);
 			assert.equal(payload.clinicName, "Клиника ДЕНТЕ Плюс");
+			assert.equal(payload.timezone, "Europe/Moscow");
 			assert.equal(payload.phone, "+7 (999) 000-00-00");
 			assert.equal(payload.inn, null);
 			assert.equal(payload.kpp, null);
