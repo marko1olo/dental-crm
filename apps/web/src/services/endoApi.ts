@@ -69,19 +69,25 @@ function parseToothEndoPayload(raw: unknown): ToothEndoLoadResult | null {
 	};
 }
 
+function resolveEndoRequestUrl(path: string, baseUrl?: string): string {
+	return baseUrl ? `${baseUrl}${path}` : resolveApiUrl(path);
+}
+
 export async function fetchToothEndoDataApi(
 	patientId: string,
 	toothNumber: number,
 	options?: ClinicalRequestOptions,
 ): Promise<ToothEndoLoadResult | null> {
-	const url = resolveApiUrl(
-		`/api/patients/${encodeURIComponent(patientId)}/tooth-states/${encodeURIComponent(String(toothNumber))}/endo`,
+	const res = await fetch(
+		resolveApiUrl(
+			`/api/patients/${encodeURIComponent(patientId)}/tooth-states/${encodeURIComponent(String(toothNumber))}/endo`,
+		),
+		{
+			method: "GET",
+			headers: buildClinicalReadHeaders(options?.headers),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
 	);
-	const res = await fetch(url, {
-		method: "GET",
-		headers: buildClinicalReadHeaders(options?.headers),
-		...(options?.signal ? { signal: options.signal } : {}),
-	});
 	if (res.status === 404) {
 		return null;
 	}
@@ -95,14 +101,18 @@ export async function saveToothEndoProtocolApi(
 	payload: SaveToothEndoProtocolPayload | EndoToothClinicalData | Record<string, unknown>,
 	options?: ClinicalRequestOptions & { readonly baseUrl?: string | undefined },
 ): Promise<void> {
-	const path = `/api/patients/${encodeURIComponent(patientId)}/tooth-states/${encodeURIComponent(String(toothNumber))}/endo`;
-	const url = options?.baseUrl ? `${options.baseUrl}${path}` : resolveApiUrl(path);
-	const res = await fetch(url, {
-		method: "POST",
-		headers: buildClinicalMutationHeaders(options?.headers, options?.idempotencyKey),
-		body: JSON.stringify(payload),
-		...(options?.signal ? { signal: options.signal } : {}),
-	});
+	const res = await fetch(
+		resolveEndoRequestUrl(
+			`/api/patients/${encodeURIComponent(patientId)}/tooth-states/${encodeURIComponent(String(toothNumber))}/endo`,
+			options?.baseUrl,
+		),
+		{
+			method: "POST",
+			headers: buildClinicalMutationHeaders(options?.headers, options?.idempotencyKey),
+			body: JSON.stringify(payload),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
 	await ensureClinicalResponseOk(res, "Не удалось сохранить протокол корневых каналов");
 }
 
@@ -110,9 +120,7 @@ export async function deductEndoInventoryMaterialsApi(
 	payload: DeductEndoMaterialsPayload,
 	options?: ClinicalRequestOptions & { readonly baseUrl?: string | undefined },
 ): Promise<void> {
-	const path = "/api/inventory/deduct";
-	const url = options?.baseUrl ? `${options.baseUrl}${path}` : resolveApiUrl(path);
-	const res = await fetch(url, {
+	const res = await fetch(resolveEndoRequestUrl("/api/inventory/deduct", options?.baseUrl), {
 		method: "POST",
 		headers: buildClinicalMutationHeaders(options?.headers, options?.idempotencyKey),
 		body: JSON.stringify(payload),

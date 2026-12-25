@@ -482,13 +482,13 @@ test("KNOWN_DEAD_ROUTES и MAX_MULTIPLE_IMPLEMENTATIONS в scripts/check-route-c
 	const maxMulti = loadMaxMultipleImplementations();
 
 	assert.ok(
-		deadSet.size > 0 && deadSet.size <= 63,
-		`KNOWN_DEAD_ROUTES нарушил храповик (потолок 63, стало ${deadSet.size}). ` +
+		deadSet.size > 0 && deadSet.size <= 53,
+		`KNOWN_DEAD_ROUTES нарушил храповик (потолок 53, стало ${deadSet.size}). ` +
 			"Запрещено добавлять маршруты в KNOWN_DEAD_ROUTES! Подключи *Api.ts + UI или удали дубль по 2FP (05C).",
 	);
 	assert.ok(
-		maxMulti !== null && maxMulti <= 290,
-		`MAX_MULTIPLE_IMPLEMENTATIONS нарушил храповик (потолок 290, стало ${maxMulti}). ` +
+		maxMulti !== null && maxMulti <= 276,
+		`MAX_MULTIPLE_IMPLEMENTATIONS нарушил храповик (потолок 276, стало ${maxMulti}). ` +
 			"Запрещено поднимать потолок клиентских дублей — консолидируй вызовы в *Api.ts (05C H-57C)!",
 	);
 

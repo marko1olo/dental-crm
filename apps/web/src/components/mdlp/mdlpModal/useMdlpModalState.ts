@@ -146,6 +146,8 @@ export function useMdlpModalState(props: MdlpScanningModalProps) {
 		handleQuickShiftCarpulesDisposal: actions.handleQuickShiftCarpulesDisposal,
 		handleEmergencyDispense: actions.handleEmergencyDispense,
 		handleSyncOfflineQueue: actions.handleSyncOfflineQueue,
+		handleRemoveOfflinePackage: actions.handleRemoveOfflinePackage,
+		handleClearOfflineQueue: actions.handleClearOfflineQueue,
 		handleConfirmDisposal: actions.handleConfirmDisposal,
 		handleScanSubmit, handleRemoveItem, handleClearAll,
 		handleGenerateXml: xml.handleGenerateXml,

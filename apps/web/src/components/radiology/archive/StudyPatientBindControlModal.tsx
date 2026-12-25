@@ -5,10 +5,8 @@ import { generateUuidV7 } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { clientLogger } from "../../../services/logging/clientLogger";
-import {
-	denteClinicalMutationHeaders,
-	denteClinicalReadHeaders,
-} from "../../../lib/denteRequestHeaders";
+import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
+import { searchPatientsList } from "../../../services/patientsApi";
 import {
 	type PatientSearchCandidate,
 	StudyPatientBindStudyPreview,
@@ -18,10 +16,6 @@ import {
 	isPlainRecord,
 	unwrapApiEnvelope,
 } from "../../../lib/apiResponseHandler";
-
-function isPatientSearchCandidate(item: unknown): item is PatientSearchCandidate {
-	return isPlainRecord(item) && typeof item.id === "string" && typeof item.fullName === "string";
-}
 import { DenteButton, ResponsiveModalSurface } from "../../ui";
 import {
 	DEMO_FALLBACK_PATIENTS,
@@ -104,43 +98,18 @@ export const StudyPatientBindControlModal: React.FC<StudyPatientBindControlModal
 
 		setIsSearching(true);
 		try {
-			const res = await fetch(`/api/patients?search=${encodeURIComponent(trimmed)}`, {
-				headers: denteClinicalReadHeaders(),
+			const items = await searchPatientsList(trimmed, 20, {
 				signal: controller.signal,
 			});
 			if (seq !== searchSeqRef.current) return;
-
-			if (res.ok) {
-				const rawData: unknown = unwrapApiEnvelope(await res.json());
-				if (seq !== searchSeqRef.current) return;
-				const rawItems = Array.isArray(rawData)
-					? rawData
-					: isPlainRecord(rawData) && Array.isArray(rawData.items)
-						? rawData.items
-						: [];
-				const items: PatientSearchCandidate[] = rawItems.filter(isPatientSearchCandidate);
-				if (items.length > 0 || !isDemoShowcaseMode()) {
-					setSearchResults(items);
-				} else {
-					setSearchResults(
-						DEMO_FALLBACK_PATIENTS.filter(
-							(p) => p.fullName.toLowerCase().includes(trimmed) || (p.phone && p.phone.includes(trimmed)),
-						),
-					);
-				}
+			if (items.length > 0 || !isDemoShowcaseMode()) {
+				setSearchResults(items);
 			} else {
-				clientLogger.warn("[StudyPatientBindControlModal] Patient search returned non-OK status", {
-					status: res.status,
-				});
-				if (isDemoShowcaseMode()) {
-					setSearchResults(
-						DEMO_FALLBACK_PATIENTS.filter(
-							(p) => p.fullName.toLowerCase().includes(trimmed) || (p.phone && p.phone.includes(trimmed)),
-						),
-					);
-				} else {
-					setSearchResults([]);
-				}
+				setSearchResults(
+					DEMO_FALLBACK_PATIENTS.filter(
+						(p) => p.fullName.toLowerCase().includes(trimmed) || (p.phone && p.phone.includes(trimmed)),
+					),
+				);
 			}
 		} catch (err: unknown) {
 			if (err instanceof Error && err.name === "AbortError") return;

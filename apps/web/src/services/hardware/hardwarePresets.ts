@@ -517,6 +517,58 @@ export function saveHardwareConfigs(configs: HardwareDeviceConfig[]): void {
 	}
 }
 
+export interface HardwareSensorStatusQuery {
+	readonly modelId?: string | undefined;
+	readonly hotFolder?: string | undefined;
+	readonly timeoutMs?: number | undefined;
+	readonly signal?: AbortSignal | undefined;
+}
+
+export interface HardwareSensorStatusRawResponse {
+	readonly ok: boolean;
+	readonly status: number;
+	readonly data: Record<string, unknown> | null;
+}
+
+/**
+ * Единый SSOT-метод диагностики шлюза датчиков и папки автозахвата (`GET /api/hardware/sensor-status`).
+ */
+export async function fetchHardwareSensorStatusApi(
+	query?: HardwareSensorStatusQuery,
+): Promise<HardwareSensorStatusRawResponse> {
+	const params = new URLSearchParams();
+	if (query?.modelId?.trim()) {
+		params.set("modelId", query.modelId.trim());
+	}
+	if (query?.hotFolder?.trim()) {
+		params.set("hotFolder", query.hotFolder.trim());
+	}
+	const qs = params.toString();
+	const timeoutMs = query?.timeoutMs;
+	const resolvedSignal =
+		query?.signal ??
+		(typeof timeoutMs === "number" &&
+		timeoutMs > 0 &&
+		typeof AbortSignal !== "undefined" &&
+		"timeout" in AbortSignal
+			? AbortSignal.timeout(timeoutMs)
+			: undefined);
+	const resp = await fetch(`/api/hardware/sensor-status${qs ? `?${qs}` : ""}`, {
+		method: "GET",
+		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+		...(resolvedSignal ? { signal: resolvedSignal } : {}),
+	});
+	if (!resp.ok) {
+		return { ok: false, status: resp.status, data: null };
+	}
+	const rawJson: unknown = unwrapApiEnvelope(await resp.json());
+	return {
+		ok: true,
+		status: resp.status,
+		data: isPlainRecord(rawJson) ? rawJson : null,
+	};
+}
+
 export interface HardwareConnectionTestResult {
 	readonly success: boolean;
 	readonly status: HardwareDeviceStatus;
@@ -618,17 +670,16 @@ export async function testHardwareConnection(
 	}
 
 	try {
-		const queryUrl = `/api/hardware/sensor-status?modelId=${encodeURIComponent(config.presetId)}&hotFolder=${encodeURIComponent(trimmed)}`;
-		const resp = await fetch(queryUrl, {
-			headers: denteClinicalReadHeaders({ Accept: "application/json" }),
-			signal: typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(1500) : null,
+		const resp = await fetchHardwareSensorStatusApi({
+			modelId: config.presetId,
+			hotFolder: trimmed,
+			timeoutMs: 1500,
 		});
 
 		const latencyMs = Math.max(1, Math.round(performance.now() - startTime));
 
 		if (resp.ok) {
-			const rawJson: unknown = unwrapApiEnvelope(await resp.json());
-			const parsed = isPlainRecord(rawJson) ? rawJson : {};
+			const parsed = resp.data ?? {};
 			const connected = parsed.connected === true;
 			const isDetected = parsed.isDetected === true;
 			const statusMessage = typeof parsed.statusMessage === "string" ? parsed.statusMessage : undefined;

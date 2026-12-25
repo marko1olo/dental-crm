@@ -5,12 +5,14 @@ import { getApIsolationDiagnostics, type LanServerInterfaceItem } from "../lanQr
 
 export interface LanTroubleshootingGuideProps {
 	readonly interfaces?: readonly LanServerInterfaceItem[] | undefined;
+	readonly pingMs?: number | null | undefined;
 	readonly showDetails: boolean;
 	readonly onToggleDetails: () => void;
 }
 
 export const LanTroubleshootingGuide: React.FC<LanTroubleshootingGuideProps> = ({
 	interfaces,
+	pingMs,
 	showDetails,
 	onToggleDetails,
 }) => {
@@ -18,6 +20,14 @@ export const LanTroubleshootingGuide: React.FC<LanTroubleshootingGuideProps> = (
 
 	return (
 		<div className="space-y-3.5">
+			{pingMs !== null && pingMs !== undefined && (
+				<div className="px-3.5 py-2.5 rounded-xl bg-[var(--paper-soft,#f8fafc)] border border-[var(--line,#e2e8f0)] text-xs flex items-center justify-between gap-2">
+					<span className="text-[var(--ink-muted,var(--muted,#64748b))]">Задержка отклика локального сервера:</span>
+					<span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
+						{`${pingMs} мс`}
+					</span>
+				</div>
+			)}
 			<div className="p-4 rounded-xl bg-[var(--paper-soft,#f8fafc)] border border-[var(--line,#e2e8f0)] text-xs space-y-2">
 				<div className="flex items-center gap-2 text-[var(--teal,#0d9488)] font-semibold text-sm">
 					<Info className="w-4 h-4 shrink-0" />

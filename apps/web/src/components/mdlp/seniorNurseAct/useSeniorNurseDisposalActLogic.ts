@@ -7,7 +7,9 @@ import {
 import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { useEffect, useMemo, useState } from "react";
 import { useAppStore } from "../../../store/appStore.js";
+import { logger } from "../../../utils/logger.js";
 import { showToast } from "../../GlobalToast.js";
+import { generateMdlpDisposalActApi } from "../mdlpApiClient.js";
 import {
 	type DeductionLineItem,
 	type SupplierPurchaseOrderView,
@@ -53,11 +55,50 @@ export function useSeniorNurseDisposalActLogic(props: SeniorNurseDisposalActModa
 	const [dentistName] = useState<string>(initialDentistName);
 	const [isSingleSigner] = useState<boolean>(true);
 	const [isApproved, setIsApproved] = useState<boolean>(false);
+	const [serverActHtml, setServerActHtml] = useState<string | null>(null);
 	const [notes, setNotes] = useState<string>("");
 	const [showPoModal, setShowPoModal] = useState<boolean>(false);
 	const [showMoreActions, setShowMoreActions] = useState<boolean>(false);
 
 	const handleApproveAct = async (_isPaperLog = paperJournalAcknowledged) => {
+		try {
+			const serverResult = await generateMdlpDisposalActApi({
+				actNumber,
+				actDate,
+				organizationName,
+				organizationInn,
+				organizationAddress,
+				departmentName,
+				cabinetName,
+				seniorNurseName: approverRole === "senior_nurse" ? approverName : seniorNurseName,
+				chiefDoctorName: isSingleSigner ? undefined : chiefDoctorName,
+				dentistName: approverRole === "doctor" ? approverName : dentistName,
+				approverRole,
+				approverName,
+				approvedByFullName: approverName,
+				paperJournalAcknowledged: _isPaperLog,
+				notes: notes.trim() || undefined,
+				useQueue: items.length === 0,
+				items:
+					items.length > 0
+						? items.map((it) => ({
+								id: it.id,
+								rawBarcode: it.rawBarcode,
+								sgtin: it.sgtin,
+								costRub: it.costRub ?? null,
+							}))
+						: undefined,
+			});
+			setServerActHtml(serverResult.html);
+		} catch (err: unknown) {
+			logger.warn("[useSeniorNurseDisposalActLogic] Server disposal act generation failed, keeping local preview", err);
+			showToast(
+				err instanceof Error
+					? `${err.message}. Акт подготовлен локально для печати.`
+					: "Не удалось сохранить печатную форму акта на сервере — акт подготовлен локально.",
+				"warning",
+			);
+		}
 		setIsApproved(true);
 		const message = `Акт списания №${actNumber} утверждён`;
 		showToast(message, "info");
@@ -89,7 +130,8 @@ export function useSeniorNurseDisposalActLogic(props: SeniorNurseDisposalActModa
 		seniorNurseName, chiefDoctorName, dentistName, approverRole, approverName, paperJournalAcknowledged,
 		isSingleSigner, notes, items]);
 
-	const actHtml = useMemo(() => generateSeniorNurseDisposalActHtml(actData), [actData]);
+	const localActHtml = useMemo(() => generateSeniorNurseDisposalActHtml(actData), [actData]);
+	const actHtml = serverActHtml ?? localActHtml;
 
 	const deductionLines = useMemo<DeductionLineItem[]>(() => {
 		if (!items || items.length === 0) {

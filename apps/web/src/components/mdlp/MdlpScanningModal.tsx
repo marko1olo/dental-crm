@@ -59,6 +59,8 @@ export const MdlpScanningModal: React.FC<MdlpScanningModalProps> = (props) => {
 				onToggleEmergencyScannerBypass={() => state.setShowEmergencyScannerBypass((prev) => !prev)}
 				onEmergencyDispense={state.handleEmergencyDispense}
 				onSyncOfflineQueue={state.handleSyncOfflineQueue}
+				onRemoveOfflinePackage={state.handleRemoveOfflinePackage}
+				onClearOfflineQueue={state.handleClearOfflineQueue}
 			/>
 
 			<main className="mdlp-body">

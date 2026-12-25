@@ -14,7 +14,11 @@ import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandle
 import { isDemoShowcaseMode } from "../../../lib/demoMode.js";
 import { useAppStore } from "../../../store/appStore.js";
 import { logger } from "../../../utils/logger.js";
-import { submitMdlpBatchDisposalRawApi } from "../mdlpApiClient.js";
+import {
+	clearMdlpQueueApi,
+	removeMdlpQueueItemApi,
+	submitMdlpBatchDisposalRawApi,
+} from "../mdlpApiClient.js";
 import {
 	type MdlpOfflinePackage,
 	createShiftCarpulesBatch,
@@ -137,6 +141,7 @@ export function useMdlpDisposalActions(
 			totalCostRub: itemsToQueue.reduce((acc, it) => acc + (it.costRub ?? 0), 0),
 			items: itemsToQueue, status: "queued", reason: "Списание при оказании медпомощи",
 			patientId: patientId ?? undefined, visitId: visitId ?? undefined,
+			idempotencyKey: generateUuidV7(),
 		};
 		const updated = [newPkg, ...offlineQueue];
 		setOfflineQueue(updated);
@@ -322,10 +327,52 @@ export function useMdlpDisposalActions(
 		}
 	};
 
+	const handleRemoveOfflinePackage = async (pkg: MdlpOfflinePackage) => {
+		const targetItemId = pkg.items[0]?.sgtin || pkg.id;
+		try {
+			await removeMdlpQueueItemApi(targetItemId);
+			setOfflineQueue((prev) => prev.filter((item) => item.id !== pkg.id));
+			showToast("Позиция убрана из очереди списания", "info");
+		} catch (err: unknown) {
+			logger.warn("[useMdlpDisposalActions] removeMdlpQueueItemApi failed:", err);
+			showToast(
+				err instanceof Error
+					? err.message
+					: "Не удалось убрать позицию из очереди маркировки. Повторите попытку.",
+				"error",
+			);
+		}
+	};
+
+	const handleClearOfflineQueue = async () => {
+		if (offlineQueue.length === 0) {
+			showToast("Очередь списания уже пуста", "info");
+			return;
+		}
+		try {
+			const res = await clearMdlpQueueApi();
+			setOfflineQueue([]);
+			showToast(
+				res.clearedCount > 0
+					? `Очередь очищена: возвращено в остатки ${res.clearedCount}`
+					: "Очередь списания очищена",
+				"info",
+			);
+		} catch (err: unknown) {
+			logger.warn("[useMdlpDisposalActions] clearMdlpQueueApi failed:", err);
+			showToast(
+				err instanceof Error
+					? err.message
+					: "Не удалось очистить очередь маркировки. Повторите попытку.",
+				"error",
+			);
+		}
+	};
+
 	return {
 		crptStatus, crptMessage, offlineQueue, setOfflineQueue, showOfflineDrawer, setShowOfflineDrawer,
 		showEmergencyScannerBypass, setShowEmergencyScannerBypass,
 		handleDeferredDisposal, handleQuickShiftCarpulesDisposal, handleEmergencyDispense,
-		handleSyncOfflineQueue, handleConfirmDisposal, playBeep: playMdlpBeep,
+		handleSyncOfflineQueue, handleRemoveOfflinePackage, handleClearOfflineQueue, handleConfirmDisposal, playBeep: playMdlpBeep,
 	};
 }

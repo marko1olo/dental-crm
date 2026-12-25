@@ -1,5 +1,11 @@
 import React, { useState } from "react";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { Activity, RefreshCw, RotateCw, Webhook } from "lucide-react";
+import { useAppStore } from "../../../../store/appStore";
 import { showToast } from "../../../../components/GlobalToast";
 import {
 	DenteBadge,
@@ -15,6 +21,7 @@ import {
 	testOutboundWebhook,
 	type OpsQueueDomain,
 } from "./itAdminApi";
+import { ItAdminSyncControlCard } from "./ItAdminSyncControlCard";
 
 const DOMAIN_LABELS_RU: Readonly<Record<OpsQueueDomain, string>> = {
 	background_jobs: "Фоновые задачи",
@@ -24,18 +31,19 @@ const DOMAIN_LABELS_RU: Readonly<Record<OpsQueueDomain, string>> = {
 	communications: "Рассылки",
 };
 
-function formatShortTime(iso: string): string {
+function formatShortTime(
+	iso: string,
+	clinicTimeZone: string = DEFAULT_CLINIC_TIMEZONE,
+): string {
 	const d = new Date(iso);
 	if (Number.isNaN(d.getTime())) return iso;
-	return d.toLocaleString("ru-RU", {
-		day: "2-digit",
-		month: "2-digit",
-		hour: "2-digit",
-		minute: "2-digit",
-	});
+	return formatInClinicTz(d, resolveClinicTimeZone(clinicTimeZone), "DD.MM.YYYY HH:mm");
 }
 
 export const ItAdminQueuesTab: React.FC = () => {
+	const clinicTimeZone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone ?? DEFAULT_CLINIC_TIMEZONE,
+	);
 	const [domainFilter, setDomainFilter] = useState<"all" | OpsQueueDomain>("all");
 	const [retryingId, setRetryingId] = useState<string | null>(null);
 	const [testingWebhookId, setTestingWebhookId] = useState<string | null>(null);
@@ -78,6 +86,8 @@ export const ItAdminQueuesTab: React.FC = () => {
 
 	return (
 		<div className="space-y-4" data-testid="it-admin-queues-tab">
+			<ItAdminSyncControlCard />
+
 			<DenteCard
 				title="Очереди задач и отложенных отправок"
 				subtitle="Контроль фоновых процессов, чеков, госсистем и повторный запуск зависших задач."
@@ -198,7 +208,7 @@ export const ItAdminQueuesTab: React.FC = () => {
 													</div>
 													<div className="text-xs text-[var(--ink-muted)] flex flex-wrap items-center gap-2">
 														<span>Попыток: {item.attempts}</span>
-														<span>• Создано: {formatShortTime(item.createdAt)}</span>
+														<span>• Создано: {formatShortTime(item.createdAt, clinicTimeZone)}</span>
 														{item.lastError ? (
 															<span className="text-[var(--bad-fg)] break-words">
 																• {item.lastError}

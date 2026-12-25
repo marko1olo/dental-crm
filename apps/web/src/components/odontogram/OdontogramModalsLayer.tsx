@@ -24,6 +24,7 @@ import type {
 	CashboxTenderType,
 	CheckoutPaymentMethodType,
 } from "../cashbox/cashRegisterCatalogData";
+import { saveToothEndoProtocolApi } from "../../services/endoApi";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { lazyWithRetry } from "../../lib/lazyWithRetry";
 import { DenteModalLoadingFallback } from "../ui";
@@ -321,36 +322,25 @@ export const OdontogramModalsLayer: React.FC<OdontogramModalsLayerProps> = ({
 							const state = tooth?.state || "Pulpitis";
 							const surfaces = tooth?.surfaces || [];
 							try {
-								const res = await fetch(
-									`/api/patients/${patientId}/tooth-states/${endoTooth}/endo`,
-									{
-										method: "POST",
-										headers: denteClinicalMutationHeaders({
-											"Content-Type": "application/json",
-											"Idempotency-Key": generateUuidV7(),
-										}),
-										body: JSON.stringify({
-											canals: canals || clinicalData?.canals || [],
-											irrigation: clinicalData?.irrigation ?? null,
-											rotarySystem: clinicalData?.rotarySystem ?? null,
-											radiologyControl: clinicalData?.radiologyControl ?? null,
-											apexLocator: clinicalData?.apexLocator ?? null,
-											notes: clinicalData?.notes ?? "",
-											stageStamp: clinicalData?.stageStamp ?? "COMPLETED",
-											state,
-											surfaces: surfaces.length > 0 ? surfaces : undefined,
-										}),
-									},
-								);
-								if (!res.ok) {
-									showToast(
-										"Не удалось сохранить параметры каналов в БД",
-										"error",
-									);
-								}
+								await saveToothEndoProtocolApi(patientId, endoTooth, {
+									canals: canals || clinicalData?.canals || [],
+									irrigation: clinicalData?.irrigation ?? null,
+									rotarySystem: clinicalData?.rotarySystem ?? null,
+									radiologyControl: clinicalData?.radiologyControl ?? null,
+									apexLocator: clinicalData?.apexLocator ?? null,
+									notes: clinicalData?.notes ?? "",
+									stageStamp: clinicalData?.stageStamp ?? "COMPLETED",
+									state,
+									surfaces: surfaces.length > 0 ? surfaces : undefined,
+								});
 							} catch (err) {
 								logger.error("[OdontogramModule] Save endo canals error", err);
-								showToast("Ошибка сети при сохранении параметров каналов", "error");
+								showToast(
+									err instanceof Error
+										? err.message
+										: "Не удалось сохранить параметры каналов в БД",
+									"error",
+								);
 							}
 						}}
 					/>

@@ -3,15 +3,18 @@ import {
 	buildCanonicalLanHttpsOrigin,
 	CANONICAL_LAN_HTTPS_PORT,
 } from "@dental/shared";
-import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
+import { isPlainRecord, readApiErrorMessage, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
+import { showToast } from "../../GlobalToast";
 import { logger } from "../../../utils/logger";
 import { type DeviceRole, type LanServerInfoResponse, generateLanPairingQr, isWindowsHotspotIp } from "../lanQrEngine";
 import {
 	copyTextSafely,
 	fetchClinicLanInfoResponse,
+	fetchLanAutoJoinStatusResponse,
+	fetchLanMeshStatusResponse,
 	formatSecondsToTimer,
 	generateLanPairingTokenResponse,
-	getClinicAuthHeaders,
+	rotateLanAutoJoinPinResponse,
 } from "./lanConnectionHelpers";
 import type { LanWizardMode } from "./LanWizardModeTabs";
 
@@ -74,20 +77,20 @@ export function useLanConnection(isOpen: boolean, initialRole: DeviceRole = "doc
 	const [activePairingToken, setActivePairingToken] = useState(""), [pairingPin, setPairingPin] = useState<string | null>(null);
 	const [autoJoinPin, setAutoJoinPin] = useState<string | null>(null);
 	const [requiresAuth, setRequiresAuth] = useState(false), [loading, setLoading] = useState(false);
-	const [error, setError] = useState<string | null>(null), [copied, setCopied] = useState(false);
-	const [isRefreshing, setIsRefreshing] = useState(false), [showHotspotDetails, setShowHotspotDetails] = useState(false);
+	const [error, setError] = useState<string | null>(null), [errorSource, setErrorSource] = useState<"load" | "rotate" | null>(null), [copied, setCopied] = useState(false);
+	const [isRefreshing, setIsRefreshing] = useState(false), [isRotatingPin, setIsRotatingPin] = useState(false), [showHotspotDetails, setShowHotspotDetails] = useState(false);
 	const [activeTab, setActiveTab] = useState<"qr" | "diagnostics">("qr"), [timeRemainingSeconds, setTimeRemainingSeconds] = useState(900);
 	const [pingMs, setPingMs] = useState<number | null>(null), [connectedPeersCount, setConnectedPeersCount] = useState(0);
 
 	const fetchLanInfo = useCallback(async (targetRole?: DeviceRole) => {
 		try {
-			setLoading(true); setError(null);
-			const r = targetRole || role, headers = getClinicAuthHeaders();
+			setLoading(true); setError(null); setErrorSource(null);
+			const r = targetRole || role;
 			const res = await fetchClinicLanInfoResponse();
 			if (!res.ok) throw new Error(`Ошибка сети: ${res.status}`);
 			let autoRes: Response | null = null;
 			try {
-				autoRes = await fetch("/api/network/mesh/auto-join/status", { headers });
+				autoRes = await fetchLanAutoJoinStatusResponse();
 			} catch (autoErr) {
 				if (autoErr instanceof Error && autoErr.name === "AbortError") throw autoErr;
 				logger.warn("[useLanConnection] Failed to load auto-join status", autoErr);
@@ -121,6 +124,7 @@ export function useLanConnection(isOpen: boolean, initialRole: DeviceRole = "doc
 			}
 		} catch (err) {
 			setError(err instanceof Error ? err.message : String(err));
+			setErrorSource("load");
 			setSelectedIp(typeof window !== "undefined" ? window.location.hostname : "127.0.0.1");
 		} finally { setLoading(false); }
 	}, [role]);
@@ -142,10 +146,7 @@ export function useLanConnection(isOpen: boolean, initialRole: DeviceRole = "doc
 			}
 
 			try {
-				const statusRes = await fetch("/api/network/lan-mesh/status", {
-					cache: "no-store",
-					headers: getClinicAuthHeaders(),
-				});
+				const statusRes = await fetchLanMeshStatusResponse();
 				if (!statusRes.ok) {
 					logger.warn("[useLanConnection] LAN mesh status HTTP error", { status: statusRes.status });
 					return;
@@ -182,6 +183,59 @@ export function useLanConnection(isOpen: boolean, initialRole: DeviceRole = "doc
 		setIsRefreshing(true);
 		await fetchLanInfo(role);
 		setIsRefreshing(false);
+	};
+
+	const handleRotateAutoJoinPin = async () => {
+		if (isRotatingPin) return;
+		setIsRotatingPin(true);
+		setError(null);
+		setErrorSource(null);
+		try {
+			const res = await rotateLanAutoJoinPinResponse();
+			if (!res.ok) {
+				const msg = await readApiErrorMessage(
+					res,
+					"Не удалось обновить код подключения. Проверьте права доступа и повторите попытку.",
+				);
+				setError(msg);
+				setErrorSource("rotate");
+				showToast(msg, "error");
+				return;
+			}
+			const rawJson: unknown = await res.json();
+			const unwrapped = unwrapApiEnvelope(rawJson);
+			const pinInfo =
+				isPlainRecord(unwrapped) && isPlainRecord(unwrapped.pinInfo)
+					? unwrapped.pinInfo
+					: null;
+			if (!pinInfo || typeof pinInfo.pin !== "string") {
+				const msg = "Сервер вернул некорректный код подключения. Повторите попытку.";
+				setError(msg);
+				setErrorSource("rotate");
+				showToast(msg, "error");
+				return;
+			}
+			setAutoJoinPin(pinInfo.pin);
+			setPairingPin(pinInfo.pin);
+			if (typeof pinInfo.remainingSeconds === "number" && Number.isFinite(pinInfo.remainingSeconds)) {
+				setTimeRemainingSeconds(pinInfo.remainingSeconds);
+			}
+			if (typeof pinInfo.token === "string" && pinInfo.token.trim().length > 0) {
+				setActivePairingToken(pinInfo.token);
+			}
+			showToast(`Код подключения обновлён: ${pinInfo.pin}`, "success");
+		} catch (err: unknown) {
+			const msg =
+				err instanceof Error
+					? err.message
+					: "Не удалось обновить код подключения — нет связи с сервером клиники.";
+			logger.warn("[useLanConnection] Rotate auto-join PIN failed", err);
+			setError(msg);
+			setErrorSource("rotate");
+			showToast(msg, "error");
+		} finally {
+			setIsRotatingPin(false);
+		}
 	};
 
 	const handleRoleChange = async (newRole: DeviceRole) => {
@@ -256,9 +310,9 @@ export function useLanConnection(isOpen: boolean, initialRole: DeviceRole = "doc
 	const mobileConfigDownloadUrl = `${canonicalBaseOrigin}/api/network/lan-ca.mobileconfig`;
 
 	return {
-		wizardMode, setWizardMode, role, lanInfo, selectedIp, activePairingToken, pairingPin, autoJoinPin, requiresAuth, loading, error, copied,
-		isRefreshing, activeTab, setActiveTab, showHotspotDetails, setShowHotspotDetails, pingMs, connectedPeersCount,
+		wizardMode, setWizardMode, role, lanInfo, selectedIp, activePairingToken, pairingPin, autoJoinPin, requiresAuth, loading, error, errorSource, copied,
+		isRefreshing, isRotatingPin, activeTab, setActiveTab, showHotspotDetails, setShowHotspotDetails, pingMs, connectedPeersCount,
 		qrResult, physicalInterfaces, hasActiveHotspot, formattedTime, caDownloadUrl, mobileConfigDownloadUrl,
-		handleRefreshToken, handleRoleChange, handleCopyUrl, handleSelectAdapter: setSelectedIp,
+		handleRefreshToken, handleRotateAutoJoinPin, handleRoleChange, handleCopyUrl, handleSelectAdapter: setSelectedIp,
 	};
 }

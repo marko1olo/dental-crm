@@ -21,4 +21,7 @@ export {
 	fetchMdlpLiveQueue,
 	fetchMdlpStatus,
 	fetchMdlpInStockItems,
+	removeMdlpQueueItemApi,
+	clearMdlpQueueApi,
+	generateMdlpDisposalActApi,
 } from "./mdlpApiClient.js";

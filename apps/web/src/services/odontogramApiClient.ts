@@ -298,16 +298,21 @@ export async function fetchToothConnectionsApi(
 	toothNumber: number,
 	options?: OdontogramReadOptions,
 ): Promise<ToothConnectionsResponse> {
-	const path = `/api/odontogram/tooth-connections/${encodeURIComponent(patientId)}/${encodeURIComponent(String(toothNumber))}`;
-	const url = resolveApiUrl(
-		appendPaginationSearch(path, options?.limit, options?.offset),
+	const res = await fetch(
+		resolveApiUrl(
+			appendPaginationSearch(
+				`/api/odontogram/tooth-connections/${encodeURIComponent(patientId)}/${encodeURIComponent(String(toothNumber))}`,
+				options?.limit,
+				options?.offset,
+			),
+		),
+		{
+			method: "GET",
+			headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+			credentials: "same-origin",
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
 	);
-	const res = await fetch(url, {
-		method: "GET",
-		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
-		credentials: "same-origin",
-		...(options?.signal ? { signal: options.signal } : {}),
-	});
 	return parseJsonResponse(
 		res,
 		toothConnectionsResponseSchema,
@@ -323,16 +328,21 @@ export async function fetchToothHistoryTimelineApi(
 	toothNumber: number,
 	options?: OdontogramReadOptions,
 ): Promise<ToothHistoryPagedResponse> {
-	const path = `/api/odontogram/tooth-history/${encodeURIComponent(patientId)}/${encodeURIComponent(String(toothNumber))}`;
-	const url = resolveApiUrl(
-		appendPaginationSearch(path, options?.limit, options?.offset),
+	const res = await fetch(
+		resolveApiUrl(
+			appendPaginationSearch(
+				`/api/odontogram/tooth-history/${encodeURIComponent(patientId)}/${encodeURIComponent(String(toothNumber))}`,
+				options?.limit,
+				options?.offset,
+			),
+		),
+		{
+			method: "GET",
+			headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+			credentials: "same-origin",
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
 	);
-	const res = await fetch(url, {
-		method: "GET",
-		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
-		credentials: "same-origin",
-		...(options?.signal ? { signal: options.signal } : {}),
-	});
 	return parseJsonResponse(
 		res,
 		toothHistoryPagedResponseSchema,
@@ -436,20 +446,20 @@ export async function saveToothStateApi(
 	options?: OdontogramMutationOptions,
 ): Promise<ToothStateMutationResponse> {
 	const idempotencyKey = options?.idempotencyKey?.trim() || generateUuidV7();
-	const url = resolveApiUrl(
-		`/api/patients/${encodeURIComponent(patientId)}/odontogram/status`,
+	const res = await fetch(
+		resolveApiUrl(`/api/patients/${encodeURIComponent(patientId)}/odontogram/status`),
+		{
+			method: "POST",
+			headers: denteClinicalMutationHeaders({
+				Accept: "application/json",
+				"Content-Type": "application/json",
+				"Idempotency-Key": idempotencyKey,
+			}),
+			credentials: "same-origin",
+			body: JSON.stringify(payload),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
 	);
-	const res = await fetch(url, {
-		method: "POST",
-		headers: denteClinicalMutationHeaders({
-			Accept: "application/json",
-			"Content-Type": "application/json",
-			"Idempotency-Key": idempotencyKey,
-		}),
-		credentials: "same-origin",
-		body: JSON.stringify(payload),
-		...(options?.signal ? { signal: options.signal } : {}),
-	});
 	if (!res.ok) {
 		const message = await readApiErrorMessage(res, "Не удалось сохранить статус зуба");
 		throw new HttpResponseError(message, res.status);

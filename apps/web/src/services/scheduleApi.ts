@@ -940,96 +940,50 @@ export async function quickCreateSchedulePatient(
 	},
 	options?: ScheduleRequestOptions,
 ): Promise<QuickCreateSchedulePatientResult> {
-	if (!options?.apiUrlPrefix) {
-		try {
-			const unwrapped = await createPatientRecord(
-				{ ...payload },
-				{
-					headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
-					idempotencyKey: options?.idempotencyKey,
-					signal: options?.signal,
-				},
-			);
-			return {
-				patient: isPatientRecord(unwrapped) ? unwrapped : null,
-				wasConflict: false,
-			};
-		} catch (err: unknown) {
-			if (err instanceof PatientConflictError && err.status === 409) {
-				const unwrapped = unwrapApiEnvelope(err.duplicateData);
-				let existingPatient: Patient | null = null;
-				let existingPatientId: string | undefined;
-				if (isPlainRecord(unwrapped)) {
-					if (isPatientRecord(unwrapped.existingPatient)) {
-						existingPatient = unwrapped.existingPatient;
-					} else if (
-						isPlainRecord(unwrapped.existingPatient) &&
-						typeof unwrapped.existingPatient.id === "string"
-					) {
-						existingPatientId = unwrapped.existingPatient.id;
-					}
-					if (typeof unwrapped.existingPatientId === "string") {
-						existingPatientId = unwrapped.existingPatientId;
-					}
-				}
-				return {
-					patient: existingPatient,
-					...(existingPatientId ? { existingPatientId } : {}),
-					wasConflict: true,
-				};
-			}
-			throw err;
-		}
-	}
-	const res = await fetch(buildUrl("/api/patients", options?.apiUrlPrefix), {
-		method: "POST",
-		headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
-		body: JSON.stringify(payload),
-		...(options?.signal ? { signal: options.signal } : {}),
-	});
-
-	if (res.status === 409) {
-		const rawErr = await readApiErrorPayload(res);
-		const unwrapped = unwrapApiEnvelope(rawErr);
-		let existingPatient: Patient | null = null;
-		let existingPatientId: string | undefined;
-		if (isPlainRecord(unwrapped)) {
-			if (isPatientRecord(unwrapped.existingPatient)) {
-				existingPatient = unwrapped.existingPatient;
-			} else if (
-				isPlainRecord(unwrapped.existingPatient) &&
-				typeof unwrapped.existingPatient.id === "string"
-			) {
-				existingPatientId = unwrapped.existingPatient.id;
-			}
-			if (typeof unwrapped.existingPatientId === "string") {
-				existingPatientId = unwrapped.existingPatientId;
-			}
-		}
+	try {
+		const unwrapped = await createPatientRecord(
+			{ ...payload },
+			{
+				headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
+				idempotencyKey: options?.idempotencyKey,
+				signal: options?.signal,
+				apiUrlPrefix: options?.apiUrlPrefix,
+			},
+		);
+		const candidate =
+			isPlainRecord(unwrapped) && "patient" in unwrapped
+				? unwrapped.patient
+				: unwrapped;
 		return {
-			patient: existingPatient,
-			...(existingPatientId ? { existingPatientId } : {}),
-			wasConflict: true,
+			patient: isPatientRecord(candidate) ? candidate : null,
+			wasConflict: false,
 		};
+	} catch (err: unknown) {
+		if (err instanceof PatientConflictError && err.status === 409) {
+			const unwrapped = unwrapApiEnvelope(err.duplicateData);
+			let existingPatient: Patient | null = null;
+			let existingPatientId: string | undefined;
+			if (isPlainRecord(unwrapped)) {
+				if (isPatientRecord(unwrapped.existingPatient)) {
+					existingPatient = unwrapped.existingPatient;
+				} else if (
+					isPlainRecord(unwrapped.existingPatient) &&
+					typeof unwrapped.existingPatient.id === "string"
+				) {
+					existingPatientId = unwrapped.existingPatient.id;
+				}
+				if (typeof unwrapped.existingPatientId === "string") {
+					existingPatientId = unwrapped.existingPatientId;
+				}
+			}
+			return {
+				patient: existingPatient,
+				...(existingPatientId ? { existingPatientId } : {}),
+				wasConflict: true,
+			};
+		}
+		throw err;
 	}
-
-	if (!res.ok) {
-		const message = await readApiErrorMessage(res, "Не удалось создать пациента");
-		throw new HttpResponseError(message, res.status);
-	}
-
-	const rawBody = await parseJsonResponse(
-		res,
-		(v): v is unknown => isPlainRecord(v),
-		"Некорректный ответ при создании пациента",
-		{ unwrapEnvelope: false },
-	);
-	const body = unwrapApiEnvelope(rawBody);
-	const candidate = isPlainRecord(body) && "patient" in body ? body.patient : body;
-	return {
-		patient: isPatientRecord(candidate) ? candidate : null,
-		wasConflict: false,
-	};
 }
 
 export const scheduleSlotItemSchema = z

@@ -506,35 +506,19 @@ export async function importExternalCtSeries(
 export async function fetchClinicPatientsForCtBind(
 	fetchImpl?: typeof fetch,
 ): Promise<readonly PatientSelectOption[]> {
-	if (!fetchImpl || fetchImpl === fetch) {
-		const candidates = await searchPatientsList("", 30);
+	try {
+		const candidates = await searchPatientsList("", 30, {
+			...(fetchImpl ? { fetchImpl } : {}),
+		});
 		return candidates.map((row) => ({
 			id: row.id,
 			fullName: row.fullName.trim(),
-			birthDate: null,
+			birthDate: row.birthDate ?? null,
 		}));
-	}
-	const res = await fetchImpl("/api/patients?limit=30", {
-		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
-	});
-	if (!res.ok) {
+	} catch (err: unknown) {
+		clientLogger.warn("[dicomAndCtApi] Failed to fetch patients for CT bind", err);
 		return [];
 	}
-	const raw: unknown = await res.json();
-	const unwrapped = unwrapApiEnvelope(raw);
-	const list = Array.isArray(unwrapped)
-		? unwrapped
-		: isPlainRecord(unwrapped) && Array.isArray(unwrapped.patients)
-			? unwrapped.patients
-			: [];
-	const out: PatientSelectOption[] = [];
-	for (const row of list) {
-		if (!isPlainRecord(row) || typeof row.id !== "string") continue;
-		const fullName = typeof row.fullName === "string" ? row.fullName.trim() : "";
-		const birthDate = typeof row.birthDate === "string" ? row.birthDate : null;
-		out.push({ id: row.id, fullName, birthDate });
-	}
-	return out;
 }
 
 export const CHARSET_LABELS: Readonly<Record<DicomCharsetProfile, string>> = {

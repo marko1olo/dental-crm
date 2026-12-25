@@ -167,6 +167,54 @@ export async function fetchClinicLanInfoResponse(options?: {
 }
 
 /**
+ * Canonical single-source fetch for `GET /api/network/mesh/auto-join/status`.
+ */
+export async function fetchLanAutoJoinStatusResponse(options?: {
+	readonly signal?: AbortSignal | undefined;
+}): Promise<Response> {
+	return await fetch("/api/network/mesh/auto-join/status", {
+		method: "GET",
+		cache: "no-store",
+		headers: getClinicAuthHeaders(),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+}
+
+/**
+ * Canonical single-source fetch for `GET /api/network/lan-mesh/status`.
+ */
+export async function fetchLanMeshStatusResponse(options?: {
+	readonly signal?: AbortSignal | undefined;
+}): Promise<Response> {
+	return await fetch("/api/network/lan-mesh/status", {
+		method: "GET",
+		cache: "no-store",
+		headers: getClinicAuthHeaders(),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+}
+
+/**
+ * Canonical single-source mutation for `POST /api/network/mesh/auto-join/rotate`
+ * (rotates 6-digit clinic LAN auto-join PIN with UUIDv7 Idempotency-Key).
+ */
+export async function rotateLanAutoJoinPinResponse(options?: {
+	readonly idempotencyKey?: string | undefined;
+	readonly signal?: AbortSignal | undefined;
+}): Promise<Response> {
+	const idempotencyKey = options?.idempotencyKey?.trim() || generateUuidV7();
+	return await fetch("/api/network/mesh/auto-join/rotate", {
+		method: "POST",
+		headers: {
+			...getClinicAuthHeaders(),
+			"Idempotency-Key": idempotencyKey,
+		},
+		body: JSON.stringify({}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+}
+
+/**
  * Canonical single-source fetch for `POST /api/network/pair/generate` with UUIDv7 Idempotency-Key.
  */
 export async function generateLanPairingTokenResponse(

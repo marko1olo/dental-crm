@@ -16,6 +16,7 @@ export const LanDeviceRoleTabs: React.FC<LanDeviceRoleTabsProps> = ({
 		<DenteSegmented
 			ariaLabel="Выбор роли устройства"
 			fullWidth
+			mobileLayout="grid2"
 			size="md"
 			value={role}
 			onChange={onRoleChange}
@@ -23,12 +24,14 @@ export const LanDeviceRoleTabs: React.FC<LanDeviceRoleTabsProps> = ({
 				{
 					value: "doctor",
 					label: "Врач у кресла (Планшет)",
+					shortLabel: "Врач (Планшет)",
 					icon: <Tablet className="w-4 h-4 shrink-0" />,
 					testId: "lan-qr-role-doctor-btn",
 				},
 				{
 					value: "assistant",
 					label: "Ассистент (Телефон)",
+					shortLabel: "Ассистент",
 					icon: <Smartphone className="w-4 h-4 shrink-0" />,
 					testId: "lan-qr-role-assistant-btn",
 				},

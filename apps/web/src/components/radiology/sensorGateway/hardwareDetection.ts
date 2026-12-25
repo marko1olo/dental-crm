@@ -13,9 +13,8 @@ import type {
 } from "./types";
 import { UNIVERSAL_SENSOR_CATALOG } from "./sensorCatalogs";
 import { lookupSensorByUsbVidPid, NON_CONFLICTING_USB_POLICY } from "./twainAndUsbDrivers";
-import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
-import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import { fetchHardwareSensorStatusApi } from "../../../services/hardware/hardwarePresets";
 import { logger } from "../../../utils/logger";
 
 function normalizeIntakeProtocol(value: unknown): SensorIntakeProtocol {
@@ -83,17 +82,14 @@ export async function autoDetectConnectedSensor(): Promise<SensorDetectionResult
 		}
 	}
 
-	// 2. Query local hardware bridge or Fastify hardware route (/api/hardware/sensor-status)
+	// 2. Query local hardware bridge or Fastify hardware route via SSOT fetchHardwareSensorStatusApi
 	try {
 		if (typeof fetch === "function") {
-			const resp = await fetch("/api/hardware/sensor-status", {
-				headers: { Accept: "application/json", ...denteClinicalReadHeaders() },
-				signal: typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(500) : null,
-			});
+			const resp = await fetchHardwareSensorStatusApi({ timeoutMs: 500 });
 			if (resp.ok) {
-				const data = unwrapApiEnvelope(await resp.json());
+				const data = resp.data;
 				if (
-					isPlainRecord(data) &&
+					data &&
 					Boolean(data.isDetected) &&
 					typeof data.sensorModelId === "string" &&
 					data.sensorModelId.length > 0 &&
@@ -229,16 +225,13 @@ export async function testSensorConnection(sensorModelId: string): Promise<Senso
 		}
 	}
 
-	// 2. Query hardware bridge status
+	// 2. Query hardware bridge status via SSOT fetchHardwareSensorStatusApi
 	try {
 		if (typeof fetch === "function") {
-			const resp = await fetch(`/api/hardware/sensor-status?modelId=${encodeURIComponent(sensor.id)}`, {
-				headers: { Accept: "application/json", ...denteClinicalReadHeaders() },
-				signal: typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(500) : null,
-			});
+			const resp = await fetchHardwareSensorStatusApi({ modelId: sensor.id, timeoutMs: 500 });
 			if (resp.ok) {
-				const data = unwrapApiEnvelope(await resp.json());
-				if (isPlainRecord(data) && Boolean(data.connected)) {
+				const data = resp.data;
+				if (data && Boolean(data.connected)) {
 					return {
 						isReady: true,
 						statusText:

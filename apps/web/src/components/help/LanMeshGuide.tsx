@@ -23,7 +23,10 @@ import {
 } from "lucide-react";
 import type { ClinicalGuideProps } from "./index";
 import { startDoctorTour } from "../workspace/DoctorClinicalTrainingTour";
-import { getClinicAuthHeaders } from "../network/lanQrModal/lanConnectionHelpers";
+import {
+	fetchLanAutoJoinStatusResponse,
+	fetchLanMeshStatusResponse,
+} from "../network/lanQrModal/lanConnectionHelpers";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { DenteButton } from "../ui/DenteButton";
 
@@ -55,10 +58,9 @@ export const LanMeshGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 		setIsLoading(true);
 		setLoadError(null);
 		try {
-			const headers = getClinicAuthHeaders();
 			const [meshRes, joinRes] = await Promise.all([
-				fetch("/api/network/lan-mesh/status", { headers, cache: "no-store" }),
-				fetch("/api/network/mesh/auto-join/status", { headers, cache: "no-store" }),
+				fetchLanMeshStatusResponse(),
+				fetchLanAutoJoinStatusResponse(),
 			]);
 			if (meshRes.ok) {
 				const rawMesh = (await meshRes.json()) as { data?: { ok?: boolean; peers?: LiveMeshPeer[] }; ok?: boolean; peers?: LiveMeshPeer[] };

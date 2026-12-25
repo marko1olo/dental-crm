@@ -53,6 +53,8 @@ export interface PatientsRequestOptions {
 	readonly headers?: HeadersInit | undefined;
 	readonly idempotencyKey?: string | undefined;
 	readonly signal?: AbortSignal | undefined;
+	readonly fetchImpl?: typeof fetch | undefined;
+	readonly apiUrlPrefix?: string | undefined;
 }
 
 export class PatientConflictError extends HttpResponseError {
@@ -167,6 +169,7 @@ export interface PatientSearchCandidate {
 	readonly id: string;
 	readonly fullName: string;
 	readonly phone?: string | null | undefined;
+	readonly birthDate?: string | null | undefined;
 }
 
 export async function searchPatientsList(
@@ -175,10 +178,12 @@ export async function searchPatientsList(
 	options?: PatientsRequestOptions,
 ): Promise<PatientSearchCandidate[]> {
 	const qs = new URLSearchParams({
-		search: search.trim(),
+		...(search.trim() ? { search: search.trim() } : {}),
 		limit: String(limit),
 	});
-	const res = await fetch(`/api/patients?${qs.toString()}`, {
+	const fetcher = options?.fetchImpl ?? fetch;
+	const prefix = options?.apiUrlPrefix ? options.apiUrlPrefix.replace(/\/+$/, "") : "";
+	const res = await fetcher(`${prefix}/api/patients?${qs.toString()}`, {
 		method: "GET",
 		headers: buildPatientsReadHeaders(options?.headers),
 		...(options?.signal ? { signal: options.signal } : {}),
@@ -201,6 +206,7 @@ export async function searchPatientsList(
 			id: row.id,
 			fullName: row.fullName,
 			...(typeof row.phone === "string" || row.phone === null ? { phone: row.phone } : {}),
+			...(typeof row.birthDate === "string" || row.birthDate === null ? { birthDate: row.birthDate } : {}),
 		});
 	}
 	return results;
@@ -210,7 +216,9 @@ export async function createPatientRecord(
 	payload: Record<string, unknown>,
 	options?: PatientsRequestOptions,
 ): Promise<Record<string, unknown>> {
-	const res = await fetch("/api/patients", {
+	const fetcher = options?.fetchImpl ?? fetch;
+	const prefix = options?.apiUrlPrefix ? options.apiUrlPrefix.replace(/\/+$/, "") : "";
+	const res = await fetcher(`${prefix}/api/patients`, {
 		method: "POST",
 		headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
 		body: JSON.stringify(payload),

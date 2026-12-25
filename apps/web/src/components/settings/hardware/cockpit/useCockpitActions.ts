@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { KktLanPrinterService } from "../../../../services/hardware/kktLanPrinter.js";
+import { fetchHardwareSensorStatusApi } from "../../../../services/hardware/hardwarePresets.js";
 import { chairsideMemoryShield } from "../../../../services/storage/chairsideMemoryShield.js";
 import { showToast } from "../../../GlobalToast.js";
 import { clientLogger } from "../../../../services/logging/clientLogger.js";
@@ -41,17 +42,13 @@ export function useCockpitActions({ onTestHotFolder, hotFolderStatus }: Options)
 		const folder = hotFolderStatus || "C:\\DentalImages\\Incoming";
 		try {
 			onTestHotFolder?.();
-			const res = await settingsRequestRawResult(
-				"GET",
-				`/api/hardware/sensor-status?hotFolder=${encodeURIComponent(folder)}`,
-			);
+			const res = await fetchHardwareSensorStatusApi({
+				hotFolder: folder,
+				timeoutMs: 3000,
+			});
 			if (res.ok) {
 				const rawData = res.data;
-				const connected =
-					typeof rawData === "object" &&
-					rawData !== null &&
-					"connected" in rawData &&
-					Boolean(rawData.connected);
+				const connected = rawData !== null && Boolean(rawData.connected);
 				if (connected) {
 					showToast(`Папка автозахвата «${folder}» подтверждена на сервере и доступна`, "success");
 				} else {

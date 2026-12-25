@@ -38,6 +38,8 @@ export interface MdlpHeaderProps {
 	readonly onToggleEmergencyScannerBypass: () => void;
 	readonly onEmergencyDispense: (preset: (typeof EMERGENCY_DISPENSE_PRESETS)[0]) => void;
 	readonly onSyncOfflineQueue: () => void;
+	readonly onRemoveOfflinePackage?: ((pkg: MdlpOfflinePackage) => void) | undefined;
+	readonly onClearOfflineQueue?: (() => void) | undefined;
 }
 
 export const MdlpHeader: React.FC<MdlpHeaderProps> = ({
@@ -56,6 +58,8 @@ export const MdlpHeader: React.FC<MdlpHeaderProps> = ({
 	onToggleEmergencyScannerBypass,
 	onEmergencyDispense,
 	onSyncOfflineQueue,
+	onRemoveOfflinePackage,
+	onClearOfflineQueue,
 }) => {
 	const isAcceptance = isAcceptanceMode(mode);
 	const isCareDispense = isCareDispenseMode(mode);
@@ -302,6 +306,8 @@ export const MdlpHeader: React.FC<MdlpHeaderProps> = ({
 				offlineQueue={offlineQueue}
 				onToggle={onToggleOfflineDrawer}
 				onSyncOfflineQueue={onSyncOfflineQueue}
+				onRemoveOfflinePackage={onRemoveOfflinePackage}
+				onClearOfflineQueue={onClearOfflineQueue}
 			/>
 		</div>
 	);

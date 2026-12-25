@@ -48,6 +48,22 @@ const mdlpQueueListResponseSchema = z.object({
 	queue: z.array(mdlpQueueRowSchema).optional(),
 });
 
+const mdlpQueueRemoveResponseSchema = z.object({
+	success: z.boolean().optional(),
+	removed: z.boolean().optional(),
+});
+
+const mdlpQueueClearResponseSchema = z.object({
+	success: z.boolean().optional(),
+	clearedCount: z.number().int().nonnegative().optional(),
+});
+
+const mdlpDisposalActResponseSchema = z.object({
+	success: z.boolean().optional(),
+	actData: z.record(z.string(), z.unknown()).optional(),
+	html: z.string(),
+});
+
 /** Отправка отсканированного 2D DataMatrix в API (/api/mdlp/scan) */
 export async function submitMdlpBarcodeScan(
 	rawBarcode: string,
@@ -258,4 +274,118 @@ export async function fetchMdlpLiveQueue(signal?: AbortSignal): Promise<MdlpOffl
 		logger.warn("[MDLP ApiClient] fetchMdlpLiveQueue failed:", err);
 		throw err instanceof Error ? err : new Error("Не удалось загрузить очередь МДЛП");
 	}
+}
+
+/** Удаление одной позиции из серверной очереди списания МДЛП (/api/mdlp/queue/remove) */
+export async function removeMdlpQueueItemApi(
+	itemId: string,
+	options?: {
+		readonly idempotencyKey?: string | undefined;
+		readonly signal?: AbortSignal | undefined;
+	},
+): Promise<{ readonly removed: boolean }> {
+	const idempotencyKey = options?.idempotencyKey?.trim() || generateUuidV7();
+	const res = await fetch("/api/mdlp/queue/remove", {
+		method: "POST",
+		headers: {
+			"Content-Type": "application/json",
+			"Idempotency-Key": idempotencyKey,
+			"X-Idempotency-Key": idempotencyKey,
+			...denteClinicalMutationHeaders(),
+		},
+		body: JSON.stringify({ itemId }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		throw new Error(`Не удалось убрать позицию из очереди маркировки (${res.status})`);
+	}
+	const data = await parseJsonEnvelope(
+		res,
+		mdlpQueueRemoveResponseSchema,
+		"Некорректный ответ удаления позиции из очереди МДЛП",
+	);
+	return { removed: Boolean(data.removed ?? data.success ?? true) };
+}
+
+/** Полная очистка серверной очереди списания МДЛП (/api/mdlp/queue/clear) */
+export async function clearMdlpQueueApi(options?: {
+	readonly idempotencyKey?: string | undefined;
+	readonly signal?: AbortSignal | undefined;
+}): Promise<{ readonly clearedCount: number }> {
+	const idempotencyKey = options?.idempotencyKey?.trim() || generateUuidV7();
+	const res = await fetch("/api/mdlp/queue/clear", {
+		method: "POST",
+		headers: {
+			"Content-Type": "application/json",
+			"Idempotency-Key": idempotencyKey,
+			"X-Idempotency-Key": idempotencyKey,
+			...denteClinicalMutationHeaders(),
+		},
+		body: JSON.stringify({}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		throw new Error(`Не удалось очистить очередь маркировки (${res.status})`);
+	}
+	const data = await parseJsonEnvelope(
+		res,
+		mdlpQueueClearResponseSchema,
+		"Некорректный ответ очистки очереди МДЛП",
+	);
+	return { clearedCount: data.clearedCount ?? 0 };
+}
+
+/** Серверная генерация печатного акта списания медикаментов МДЛП (/api/mdlp/disposal-act) */
+export async function generateMdlpDisposalActApi(
+	payload: {
+		readonly actNumber?: string | undefined;
+		readonly actDate?: string | undefined;
+		readonly organizationName?: string | undefined;
+		readonly organizationInn?: string | undefined;
+		readonly organizationAddress?: string | undefined;
+		readonly departmentName?: string | undefined;
+		readonly cabinetName?: string | undefined;
+		readonly seniorNurseName?: string | undefined;
+		readonly chiefDoctorName?: string | undefined;
+		readonly dentistName?: string | undefined;
+		readonly approverRole?: "senior_nurse" | "doctor" | "administrator" | "authorized_staff" | undefined;
+		readonly approverName?: string | undefined;
+		readonly approvedByFullName?: string | undefined;
+		readonly approvedByPositionRu?: string | undefined;
+		readonly paperJournalAcknowledged?: boolean | undefined;
+		readonly notes?: string | undefined;
+		readonly useQueue?: boolean | undefined;
+		readonly items?: readonly {
+			readonly id?: string | undefined;
+			readonly rawBarcode?: string | null | undefined;
+			readonly sgtin?: string | null | undefined;
+			readonly costRub?: number | null | undefined;
+		}[] | undefined;
+	},
+	options?: {
+		readonly idempotencyKey?: string | undefined;
+		readonly signal?: AbortSignal | undefined;
+	},
+): Promise<{ readonly html: string; readonly actData: Record<string, unknown> | null }> {
+	const idempotencyKey = options?.idempotencyKey?.trim() || generateUuidV7();
+	const res = await fetch("/api/mdlp/disposal-act", {
+		method: "POST",
+		headers: {
+			"Content-Type": "application/json",
+			"Idempotency-Key": idempotencyKey,
+			"X-Idempotency-Key": idempotencyKey,
+			...denteClinicalMutationHeaders(),
+		},
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		throw new Error(`Не удалось сформировать акт списания на сервере (${res.status})`);
+	}
+	const data = await parseJsonEnvelope(
+		res,
+		mdlpDisposalActResponseSchema,
+		"Некорректный ответ генерации акта списания МДЛП",
+	);
+	return { html: data.html, actData: data.actData ?? null };
 }

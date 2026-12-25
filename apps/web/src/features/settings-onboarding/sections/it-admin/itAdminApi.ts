@@ -202,11 +202,9 @@ const outboundWebhooksResponseSchema = z.object({
 export async function fetchConfigBundleExport(
 	clinicId?: string | null,
 ): Promise<ClinicConfigBundleV2> {
-	const url = clinicId
-		? `/api/settings/v2/config-bundle/export?clinicId=${encodeURIComponent(clinicId)}`
-		: "/api/settings/v2/config-bundle/export";
+	const qs = clinicId ? `?clinicId=${encodeURIComponent(clinicId)}` : "";
 	const parsed = await settingsGetJson(
-		url,
+		`/api/settings/v2/config-bundle/export${qs}`,
 		(d) => configExportResponseSchema.safeParse(d),
 		undefined,
 		"Не удалось экспортировать конфигурацию",
@@ -258,11 +256,8 @@ export async function fetchConfigBundleAuditSnapshots(options: {
 		params.set("targetClinicId", options.targetClinicId);
 	}
 	const qs = params.toString();
-	const url = qs
-		? `/api/settings/v2/config-bundle/audit-snapshots?${qs}`
-		: "/api/settings/v2/config-bundle/audit-snapshots";
 	const parsed = await settingsGetJson(
-		url,
+		`/api/settings/v2/config-bundle/audit-snapshots${qs ? `?${qs}` : ""}`,
 		(d) => configAuditSnapshotsResponseSchema.safeParse(d),
 		undefined,
 		"Не удалось загрузить историю клонирования конфигурации",
@@ -274,9 +269,8 @@ export async function exportConfigBundleAuditSnapshot(
 	batchId: string,
 	format: "json" | "markdown" = "markdown",
 ): Promise<{ readonly fileName: string; readonly snapshot: ConfigAuditSnapshot }> {
-	const url = `/api/settings/v2/config-bundle/audit-snapshots/${encodeURIComponent(batchId)}/export?format=${encodeURIComponent(format)}`;
 	const parsed = await settingsGetJson(
-		url,
+		`/api/settings/v2/config-bundle/audit-snapshots/${encodeURIComponent(batchId)}/export?format=${encodeURIComponent(format)}`,
 		(d) => configAuditSnapshotExportResponseSchema.safeParse(d),
 		undefined,
 		"Не удалось выгрузить отчёт изменений",

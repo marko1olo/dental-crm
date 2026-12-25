@@ -17,6 +17,7 @@ export const LanWizardModeTabs: React.FC<LanWizardModeTabsProps> = ({
 		<DenteSegmented
 			ariaLabel="Режим настройки локальной сети"
 			fullWidth
+			mobileLayout="grid2"
 			size="md"
 			value={mode}
 			onChange={onChange}
@@ -24,12 +25,14 @@ export const LanWizardModeTabs: React.FC<LanWizardModeTabsProps> = ({
 				{
 					value: "host",
 					label: "Главный ПК клиники",
+					shortLabel: "Главный ПК",
 					icon: <Monitor className="w-4 h-4 shrink-0" />,
 					testId: "lan-wizard-mode-host",
 				},
 				{
 					value: "client",
 					label: "Подключиться к клинике",
+					shortLabel: "Подключиться",
 					icon: <Smartphone className="w-4 h-4 shrink-0" />,
 					testId: "lan-wizard-mode-client",
 				},

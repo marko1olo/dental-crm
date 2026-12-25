@@ -1005,7 +1005,7 @@ console.log(
 	`ZERO_UI_CALLER_API_EXPORTS (*Api*.ts):   ${zeroUiApiReport.zeroUiExports.length} из ${zeroUiApiReport.totalExports} (живых: ${zeroUiApiReport.liveDirectCount} прямых + ${zeroUiApiReport.liveTransitiveCount} транзитивных; ${zeroUiApiDurationMs} мс)`,
 );
 
-const MAX_MULTIPLE_IMPLEMENTATIONS = 286;
+const MAX_MULTIPLE_IMPLEMENTATIONS = 276;
 const MAX_ZERO_UI_CALLER_API_EXPORTS = 39;
 
 /**
@@ -1089,9 +1089,6 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"GET /api/prescriptions/:param/print-html",
 	"GET /api/prescriptions/reference-catalog",
 	"GET /api/revenue/handoffs",
-	"GET /api/sync/admin/dlq",
-	"GET /api/sync/admin/queue/stats",
-	"GET /api/sync/admin/vectors",
 	"POST /api/egisz/n3health/emk/add-document",
 	"POST /api/egisz/n3health/emk/close-case",
 	"POST /api/egisz/n3health/emk/send-document",
@@ -1104,9 +1101,6 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"POST /api/imports/torture/reconciliation.pdf",
 	"POST /api/imports/torture/revenue-audit.pdf",
 	"POST /api/licensing/offline-certificate",
-	"POST /api/mdlp/disposal-act",
-	"POST /api/mdlp/queue/clear",
-	"POST /api/mdlp/queue/remove",
 	"POST /api/medlegal/egisz/dss-sign",
 	"POST /api/migration/:param/stage",
 	"POST /api/migration/analyze",
@@ -1116,7 +1110,6 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"POST /api/migration/import",
 	"POST /api/migration/run",
 	"POST /api/network/clearing/warranty-remake-recharge",
-	"POST /api/network/mesh/auto-join/rotate",
 	"POST /api/onboarding/import/commit",
 	"POST /api/onboarding/import/upload",
 	"POST /api/payments/sberbank/pos/transaction",
@@ -1130,9 +1123,6 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"POST /api/revenue/handoffs",
 	"POST /api/settings/mobile-app/build-apk",
 	"POST /api/settings/mobile-app/keystore",
-	"POST /api/sync/admin/recover-stale",
-	"POST /api/sync/admin/replay",
-	"POST /api/sync/reconcile",
 ]);
 
 const currentDeadKeys = new Set(internalWithoutCallers.map((e) => e.key));
